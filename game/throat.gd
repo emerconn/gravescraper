@@ -1,42 +1,42 @@
 extends RefCounted
-# One of them at the end of your arm, by its throat. It wants to eat you more than anybody behind it: it holds on to your sleeve,
-# snaps at you, and now and then its other hand gets through. What comes from ahead hits it and not you, and takes it apart, until all
-# you're holding is an arm, or a head that still snaps (club.gd). That's the only clock there is, and your own shots wind it up as well:
-# they go past its ear, or right through its face if that's where you point your gun.
-# F lets go of it, V kicks it off, and the right mouse button puts your gun under its chin.
+# A zombie at the end of the player's arm, by the throat. The zombie wants to eat the player more than any zombie behind does: the zombie holds on to the player's sleeve,
+# snaps at the player, and now and then the zombie's other hand gets through. What comes from ahead hits the zombie and not the player, and takes the zombie apart, until all
+# the player is holding is an arm, or a head that still snaps (club.gd). The coming apart is the only clock there is, and the player's own shots wind the clock up as well:
+# the shots go past the zombie's ear, or right through the zombie's face if the player's gun points there.
+# F lets go of the zombie, V kicks the zombie off, and the right mouse button puts the player's gun under the zombie's chin.
 #
-# What it is decides what it's good for: the bloated one hangs over you by its leg like a balloon, about to burst (throw it), a spitter
-# has its back to you and spits where you look, a frozen one slides, and one that burns sets fire to whoever it touches (that's
-# smith.gd's fire). A host you kick away hatches where it lands, but blows open its chest, and then you have a moment before what's in
-# there comes out at you. And a parasite that leaps at you from ahead lands on its back (`rider`), and climbs over its head to yours.
+# The kind of zombie decides the use: the floater hangs over the player by one leg like a balloon, about to burst (throw the floater), a spitter
+# faces away from the player and spits where the player looks, a frozen zombie slides, and a burning zombie sets fire to every enemy the burning zombie touches (the fire is
+# smith.gd's). A host the player kicks away hatches where the host lands, but blows open the host's chest, and then the player has a moment before the parasite in
+# there comes out at the player. And a parasite that leaps at the player from ahead lands on the zombie's back (`rider`), and climbs over the zombie's head to the player's.
 #
-# enemy.gd calls `step` instead of its own, `show_at` puts it at the end of your arm for every frame, and your fist goes where `fist`
-# says (limbs.gd). It never collides with anything itself: `room` pulls it in at a wall, and pushes you back if that isn't enough.
+# enemy.gd calls `step` instead of the zombie's own `step`, `show_at` puts the zombie at the end of the player's arm for every frame, and the player's fist goes where `fist`
+# says (limbs.gd). The held zombie never collides with anything: `room` pulls the zombie in at a wall, and pushes the player back if that isn't enough.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Orb := preload("res://game/orb.gd")
 const Club := preload("res://game/club.gd")
 const KINDS := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"] # nobody holds a brute like that
-const FAR := 0.86 # metres from your eyes to its neck: as far as an arm goes
-const TOES := 0.09 # you hold it up that far, so it stands on its toes
-const ASIDE := 0.46 # and how far to the left it is, in radians, so you can shoot past its ear
-const LEAST := 0.52 # nearer than that it can't come, not even between you and a wall
+const FAR := 0.86 # metres from the player's eyes to the zombie's neck: as far as an arm goes
+const TOES := 0.09 # the player holds the zombie up that far, so the zombie stands on tiptoe
+const ASIDE := 0.46 # and how far to the left the zombie is, in radians, so the player can shoot past the zombie's ear
+const LEAST := 0.52 # nearer than that the zombie can't come, not even between the player and a wall
 const CLOSES := 0.13 # seconds until your fist is there
-const SURE := 0.4 # and until F lets go of it again
-const COVERS := 0.42 # what comes from further to the side than this gets past it
-const HARD := 1.5 # times as hard as they usually hit, and it's torn out of your hand
-const TRAILS := 0.6 # how far it can hang behind when you turn, in radians
+const SURE := 0.4 # and until F lets go of the zombie again
+const COVERS := 0.42 # what comes from further to the side than this gets past the zombie
+const HARD := 1.5 # times as hard as enemies usually hit, and the zombie is torn out of the player's hand
+const TRAILS := 0.6 # how far the zombie can hang behind when the player turns, in radians
 const KICK := {speed = 14.0, cost = 0.1, lands = 0.09, over = 0.44}
-const CLAWS := {first = 3.4, again = [2.2, 3.4], winds = 0.5, over = 0.85} # when its other hand comes for you
+const CLAWS := {first = 3.4, again = [2.2, 3.4], winds = 0.5, over = 0.85} # when the zombie's other hand comes for the player
 const SPITS := {first = 0.5, again = 1.0, speed = 17.0}
 const FUSE := 0.55 # how much slower a bloated one swells in your hand than over your head
-const LIFTS := 0.42 # and how much further up you hold it when you look up: over your head, against what comes from there
+const LIFTS := 0.42 # and how much further up the player holds the zombie when the player looks up: over the player's head, against what comes from there
 const BURNS := [0.7, 4] # every so many seconds one that burns costs you this much
-const HEIGHT := 1.3 # of its throat over the floor, when it has no legs to stand on
-const OPENS := 3 # blows until you see what a host has in its chest
-const HATCHES := 1.9 # seconds from then on until it comes out at you
-const SHOWS := 0.2 # and how much further up you hold him meanwhile, to see what that is
+const HEIGHT := 1.3 # of the zombie's throat over the floor, when the zombie has no legs to stand on
+const OPENS := 3 # blows until the player sees what a host has in the chest
+const HATCHES := 1.9 # seconds from then on until the parasite comes out at the player
+const SHOWS := 0.2 # and how much further up the player holds the host meanwhile, to see what the host has in the chest
 const FLAT := Vector3(1, 0, 1)
 
 var me: CharacterBody3D
@@ -47,33 +47,33 @@ var over := false
 var hushes := 0.0 # seconds before the tag says anything
 var by_leg := false # a balloon
 var back_to_you := false
-var from := Vector2.ZERO # how far to the side and away it was
-var turned := 0.0 # it's turned round by that much
-var lag := 0.0 # how far it hangs behind when you turn
+var from := Vector2.ZERO # how far to the side and away the zombie was
+var turned := 0.0 # the zombie is turned round by that much
+var lag := 0.0 # how far the zombie hangs behind when the player turns
 var lag_speed := 0.0
 var yaw_was := 0.0
-var press := Arena.Player.Spring.new(90, 11) # x: nearer to you, because it pushes, y: down, because it's heavy
-var squeezed := 0.0 # by a wall behind it
-var low := 0.0 # what it stands on, under your feet
+var press := Arena.Player.Spring.new(90, 11) # x: nearer to the player, because the zombie pushes, y: down, because the zombie is heavy
+var squeezed := 0.0 # by a wall behind the zombie
+var low := 0.0 # what the zombie stands on, under the player's feet
 var was := Vector3.INF
 var next_snap := 0.7
-var snap := 9.0 # seconds since it last lunged at your face
+var snap := 9.0 # seconds since the zombie last lunged at the player's face
 var next_claw: float = CLAWS.first
 var claw := 9.0
 var next_spit: float = SPITS.first
 var next_noise := 0.9
 var next_burn := 0.6
-var chin := 0.0 # how far your gun is under its chin, 0-1
-var own := false # it's hitting you itself
-var torn := 0 # how many blows it has taken for you
+var chin := 0.0 # how far the player's gun is under the zombie's chin, 0-1
+var own := false # the held zombie is hitting the player
+var torn := 0 # how many blows the zombie has taken for the player
 var kick_it := false # you pressed V before your fist had closed
 var door: Variant = null # the shut one you reach through
 var hatching := -1.0 # seconds until what's in a host comes out
-var rider: Node3D # a parasite on its back (leech.gd)
+var rider: Node3D # a parasite on the zombie's back (leech.gd)
 var clock := randf() * 9
-var bulk: CapsuleShape3D # how much room it needs
+var bulk: CapsuleShape3D # how much room the zombie needs
 
-# Whether your hand gets there: null if there's a wall, the cell of a shut door if somebody's hammering on it, or true.
+# Whether the player's hand gets to the zombie: null if there's a wall, the cell of a shut door if a zombie is hammering on the door, or true.
 static func way_to(e: Node3D, player: CharacterBody3D) -> Variant:
 	var eyes: Vector3 = player.camera.global_position
 	var hit: Dictionary = player.arena.ray(eyes, e.position + Vector3.UP * minf(1.3, eyes.y - e.position.y), Arena.WORLD)
@@ -83,7 +83,7 @@ static func way_to(e: Node3D, player: CharacterBody3D) -> Variant:
 		return null
 	return hit.collider.get_meta("door")
 
-# Whether it's somebody you could hold. Your arm decides how near (grabs.gd).
+# Whether the player could hold this zombie. The player's arm decides how near (grabs.gd).
 static func can_hold(e: Node3D, player: CharacterBody3D) -> bool:
 	var off: Vector3 = e.position - player.position
 	if off.length_squared() > 12 or e.kind not in KINDS or e.health <= 0 or e.clutch or e.upset or e.gear and e.gear.what == "axe": # that one you take by the haft
@@ -112,7 +112,7 @@ func _init(player: CharacterBody3D, e: CharacterBody3D) -> void:
 	if e.casting >= 0:
 		e.stop_casting()
 	e.clutch = self
-	e.collision_layer = Arena.PLAYER # so your own shots go past it, and what's meant for you meets it
+	e.collision_layer = Arena.PLAYER # so the player's own shots go past the zombie, and what's meant for the player meets the zombie
 	e.strike = 9.0
 	e.reeling = 0
 	e.pinned = 0
@@ -128,7 +128,7 @@ func _init(player: CharacterBody3D, e: CharacterBody3D) -> void:
 func still() -> bool:
 	return is_instance_valid(it) and it.clutch == self and it.health > 0 and it.parts.is_empty()
 
-# The lighter it gets, the faster you walk.
+# The lighter the zombie gets, the faster the player walks.
 func pace() -> float:
 	return lerpf(0.5, 0.72, clampf(torn / 7.0, 0, 1))
 
@@ -140,9 +140,9 @@ func says() -> String:
 	if is_instance_valid(rider):
 		return "[V] Kick both enemies off"
 	if hatching > 0:
-		return "[V] Kick the enemy off, before it's out"
+		return "[V] Kick the enemy off, before the parasite is out"
 	if by_leg:
-		return "[V] Throw it, before it bursts" if hud.learnt("throw") < 3 else ""
+		return "[V] Throw the floater, before the floater bursts" if hud.learnt("throw") < 3 else ""
 	if hud.learnt("tip") < 3 and at_edge(1.9):
 		return "[F] Tip the enemy over the edge"
 	if t < 0.4 or t > 6 or chin > 0:
@@ -157,8 +157,8 @@ func use() -> void:
 	if t > SURE: # not the same F twice, if you were in a hurry
 		drop()
 
-# Something stronger has you, it's dead, or it's not yours any more.
-# falls: it's you who lets it drop, and not something else that throws it.
+# Something stronger has the player, the zombie is dead, or the zombie doesn't belong to the player any more.
+# falls: the player lets the zombie drop, and nothing else throws the zombie.
 func let_go(falls := true) -> void:
 	if over:
 		return
@@ -188,7 +188,7 @@ func let_go(falls := true) -> void:
 func drop() -> void:
 	arena.play("hand_slips", null, 0.85)
 	arena.hud.learn.call("dropped")
-	if at_edge(1.9) and not by_leg and it.frozen <= 0: # over it goes, backwards
+	if at_edge(1.9) and not by_leg and it.frozen <= 0: # over the edge the zombie goes, backwards
 		var e := it
 		let_go(false)
 		me.body.speed += Vector3(0, -0.3, -1.3)
@@ -202,32 +202,32 @@ func drop() -> void:
 		arena.play("shield_slump", it.position, 1.1, -4)
 	let_go()
 
-# Up and backwards over the parapet, heels last. For half a second nothing of it catches on that.
+# Up and backwards over the parapet, heels last. For half a second no part of the zombie catches on the parapet.
 func tip(e: CharacterBody3D) -> void:
 	var there: Dictionary = e.Brink.edge(e, ahead(), 2.0)
-	if there: # and your eyes go after him
+	if there: # and the player's eyes go after the zombie
 		me.ledge.after_him(e)
 		e.Brink.gape(arena, there.rim, e)
 	e.launch(ahead(), 2.8)
 	arena.play_for_all("kicking", e.position + Vector3.UP, e.throat * 1.1, 2)
 	for b: RigidBody3D in e.parts:
-		b.linear_velocity = ahead() * (0.8 + 3.2 * clampf((b.position.y - me.position.y) / 1.5, 0, 1)) + Vector3.UP * 4.7 # its head goes first
+		b.linear_velocity = ahead() * (0.8 + 3.2 * clampf((b.position.y - me.position.y) / 1.5, 0, 1)) + Vector3.UP * 4.7 # the zombie's head goes first
 	if e.parts:
 		e.slips_through(0.5)
 		e.parts[0].angular_velocity = me.basis.x * -5
 
-# Whether there's an edge right in front of you, and only a parapet before it.
+# Whether there's an edge right in front of the player, and only a parapet before the edge.
 func at_edge(far: float) -> bool:
 	var from_here := me.position + Vector3.UP * 0.7
 	var hit: Dictionary = arena.ray(from_here, from_here + ahead() * far, Arena.WORLD)
 	return hit and arena.is_low_edge(hit.position + ahead() * 0.1)
 
-# --- Where it is ---
+# --- Where the zombie is ---
 
 func ahead() -> Vector3:
 	return -me.basis.z
 
-# The way from you to it.
+# The way from the player to the zombie.
 func way() -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.UP, me.rotation.y + aside())
 
@@ -242,7 +242,7 @@ func distance() -> float:
 func neck(base: Vector3) -> Vector3:
 	return base + me.basis.x * me.lean * me.LEAN.x + way() * distance()
 
-# Where its feet are, so that its throat is in your fist.
+# Where the zombie's feet are, so that the zombie's throat is in the player's fist.
 func stands(base: Vector3) -> Transform3D:
 	var turn := Basis(Vector3.UP, me.rotation.y + aside() + PI + turned + sin(clock * 0.9) * 0.05)
 	var of := held_part()
@@ -257,11 +257,11 @@ func stands(base: Vector3) -> Transform3D:
 		at.y = lerpf(floor_y, maxf(base.y + HEIGHT - high, floor_y), dangles()) + (TOES + SHOWS * smoothstep(0, 0.4, HATCHES - hatching) * float(hatching > 0)) * smoothstep(0.1, 0.5, t) * (1 - dangles()) - press.at.y * dangles() + LIFTS * lifted()
 	return Transform3D(turn, at)
 
-# How far you hold it up, 0-1.
+# How far the player holds the zombie up, 0-1.
 func lifted() -> float:
 	return smoothstep(0.35, 0.85, me.camera.rotation.x) * smoothstep(0.3, 0.6, t)
 
-# 1 with nothing to stand on: both legs gone, held up, or no floor under it.
+# 1 with nothing to stand on: both legs gone, held up, or no floor under the zombie.
 func dangles() -> float:
 	return clampf(lifted() + float(it.pieces[2].has("gone") or it.pieces[7].has("gone")) * 0.5 + float(it.pieces[4].has("gone") or it.pieces[9].has("gone")) * 0.5 + float(low < -0.5), 0, 1)
 
@@ -270,11 +270,11 @@ func held_part() -> Dictionary:
 		return it.pieces[7] if not it.pieces[7].has("gone") else it.pieces[9] if not it.pieces[9].has("gone") else it.pieces[0]
 	return it.pieces[1]
 
-# Where on that: the ankle, or the throat, right under its jaw.
+# Where on that part: the ankle, or the throat, right under the zombie's jaw.
 func grip_on(of: Dictionary) -> Vector3:
 	return Vector3(0, -0.24, 0) if by_leg and of != it.pieces[0] else Vector3.ZERO
 
-# Every frame, before your arms are drawn: it hangs on your arm, not on the clock of the physics.
+# Every frame, before the player's arms are drawn: the zombie hangs on the player's arm, not on the clock of the physics.
 func show_at(base: Vector3, delta: float) -> void:
 	delta = minf(delta, 0.05)
 	var yaw := me.rotation.y
@@ -291,7 +291,7 @@ func show_at(base: Vector3, delta: float) -> void:
 	if is_instance_valid(rider):
 		rider.sit(it.pieces[1].node.global_transform)
 
-# Your fist. It goes round the front of its throat, under its chin, and no wrist bends.
+# The player's fist. The fist goes round the front of the zombie's throat, under the chin, and no wrist bends.
 func fist() -> Transform3D:
 	if not is_instance_valid(it):
 		return me.limbs.held
@@ -302,7 +302,7 @@ func fist() -> Transform3D:
 		at += Vector3.UP * 0.04 - into * 0.1
 	return me.limbs.clenched(at if by_leg else at - Vector3.UP * 0.02 - into * 0.15, into)
 
-# --- Sixty times a second, instead of its own step ---
+# --- Sixty times a second, instead of the zombie's own step ---
 
 func step(delta: float) -> void:
 	t += delta
@@ -319,7 +319,7 @@ func step(delta: float) -> void:
 	it.slow = 0
 	room(delta)
 	struggle(delta)
-	if over: # that was the end of you, or of it
+	if over: # the player or the zombie died
 		return
 	if hatching > 0:
 		hatches(delta)
@@ -343,12 +343,12 @@ func step(delta: float) -> void:
 		it.balloon(delta, me.position.y)
 	else:
 		pose(delta, moved.length())
-	if not over: # it may have died of that
+	if not over: # the zombie may have died in the pose
 		aim_at_chin(delta)
 
-# Your fist closes, and you pull it in.
+# The player's fist closes, and the player pulls the zombie in.
 func closes() -> void:
-	if door != null and arena.shell and door in arena.shell.doors: # right through the wood, and he comes out by the hole
+	if door != null and arena.shell and door in arena.shell.doors: # right through the wood, and the zombie comes out by the hole
 		arena.play("door_fist", it.position + Vector3.UP)
 		arena.shell.break_door(door, ahead())
 		arena.hud.learn.call("punch")
@@ -366,7 +366,7 @@ func closes() -> void:
 	if kick_it:
 		hit()
 
-# What's behind it keeps it nearer to you, and if there's no room at all you give way.
+# What's behind the zombie keeps the zombie nearer to the player, and if there's no room at all the player gives way.
 func room(delta: float) -> void:
 	if not bulk:
 		bulk = CapsuleShape3D.new()
@@ -387,7 +387,7 @@ func room(delta: float) -> void:
 	var under: Dictionary = arena.ray(neck(me.position) + Vector3.UP * 0.8, neck(me.position) + Vector3.DOWN * 1.4, Arena.SOLID)
 	low = lerpf(low, clampf(under.position.y - me.position.y, -1, 0.6) if under else -1.0, 1 - exp(-delta * 9))
 
-# What it does to get at you.
+# What the zombie does to get at the player.
 func struggle(delta: float) -> void:
 	if it.frozen > 0 or t < 0.3 or by_leg:
 		return
@@ -408,7 +408,7 @@ func struggle(delta: float) -> void:
 		spit(delta)
 		return
 	next_snap -= delta * (1.5 if it.kind == "runner" else 1.0)
-	if next_snap <= 0: # it throws itself at your face, and your arm gives a little
+	if next_snap <= 0: # the zombie lunges at the player's face, and the player's arm gives a little
 		next_snap = randf_range(0.6, 1.6)
 		snap = 0.0
 		press.speed.x += randf_range(1.3, 2.1)
@@ -426,7 +426,7 @@ func struggle(delta: float) -> void:
 		me.hurt(maxi(it.damage / 2, 5), it.position)
 		own = false
 
-# A spitter has its back to you, and spits at whatever you point it at.
+# A held spitter faces away from the player, and spits wherever the player points the spitter.
 func spit(delta: float) -> void:
 	if it.casting < 0:
 		next_spit -= delta
@@ -454,7 +454,7 @@ func spit(delta: float) -> void:
 		it.stop_casting()
 		next_spit = SPITS.again
 
-# Its feet step along with you, its weight is on your arm, one hand holds on to your sleeve, and the other comes for your face.
+# The zombie's feet step along with the player, the zombie's weight is on the player's arm, one hand holds on to the player's sleeve, and the other hand comes for the player's face.
 func pose(delta: float, moved: float) -> void:
 	it.close = true
 	it.gaze = 0.0
@@ -469,7 +469,7 @@ func pose(delta: float, moved: float) -> void:
 		it.brood.rotation = Vector3(sin(clock * 3.7) * 0.4, sin(clock * 3.1) * 0.5, sin(clock * 4.3) * 0.4)
 	var hangs := dangles()
 	var lunge := sin(clampf(snap / 0.42, 0, 1) * PI)
-	if hangs > 0: # it hangs from your fist, and what's left of its legs kicks
+	if hangs > 0: # the zombie hangs from the player's fist, and what's left of the zombie's legs kicks
 		it.turn(it.HIPS, 0.15 * hangs - lag * 0.6, 0, lag * 1.2, 0.3)
 		for k in 2:
 			var beat := sin(clock * (7.1 if it.pieces[7 + k * 2].has("gone") else 5.3) + k * PI)
@@ -484,7 +484,7 @@ func pose(delta: float, moved: float) -> void:
 				it.turn(8 + k * 2, 0.6 + 0.5 * sin(clock * 7.1 + k * 1.7), 0, 0, 0.3)
 			it.turn(1, -0.1 + 0.15 * sin(clock * 5.7), sin(clock * 3.3) * 0.5, it.tilt * 0.5, 0.25)
 		return
-	# Your fist forces its chin up, and it comes down again to bite.
+	# The player's fist forces the zombie's chin up, and the chin comes down again to bite.
 	it.turn(1, 0.85 - lunge * 1.0 * (1 - chin), sin(clock * 2.3) * 0.22 * (1 - lunge), it.tilt * 0.35 + sin(clock * 1.7) * 0.12, 0.45)
 	it.turn(0, -0.12 - lunge * 0.3 + it.jolt.x, it.jolt.y + sin(clock * 1.3) * 0.12, sin(clock * 1.9) * 0.06, 0.35)
 	var into: Transform3D = it.body.global_transform.affine_inverse()
@@ -502,19 +502,19 @@ func pose(delta: float, moved: float) -> void:
 		var gropes := eyes * Vector3(-0.05 + sin(clock * 3.7) * 0.08, -0.3 + sin(clock * 4.9 + 1) * 0.08 + lunge * 0.1, -0.5 + sin(clock * 5.7) * 0.06 + lunge * 0.14) # short of your gun, or you'd see nothing of that
 		it.reach(3, into * gropes, Vector3(-0.8, -0.5, 0.2), 0.3)
 
-# --- What it takes for you ---
+# --- What the zombie takes for the player ---
 
-# A blow from there. True if it hit whoever you're holding.
+# A blow from there. True if the blow hit the zombie the player is holding.
 func catches(damage: int, at: Vector3) -> bool:
 	if own or over or by_leg or not is_instance_valid(it) or t < CLOSES:
 		return false
 	var off := (at - me.position) * FLAT
-	if at.y - me.position.y > 1.9 and off.length() < 1.6: # from above. If you hold it over you, that's an umbrella
+	if at.y - me.position.y > 1.9 and off.length() < 1.6: # from above. A zombie held over the player is an umbrella
 		if lifted() < 0.5:
 			return false
 	elif off.length() > 0.25 and off.normalized().dot(way()) < COVERS:
 		return false
-	me.safe = maxf(me.safe, 0.22) # so a crowd doesn't take it apart in one go
+	me.safe = maxf(me.safe, 0.22) # so a crowd doesn't take the zombie apart in one go
 	var out := -off.normalized() if off.length() > 0.25 else -way()
 	press.speed += Vector3(1.6, 0.5, 0)
 	lag_speed += randf_range(-1.6, 1.6)
@@ -523,7 +523,7 @@ func catches(damage: int, at: Vector3) -> bool:
 	me.shake = maxf(me.shake, 0.4)
 	it.trunk.speed += Vector3(-4, randf_range(-6, 6), randf_range(-3, 3))
 	arena.play("shield_hit", it.position + Vector3.UP, 0.8, 3)
-	if it.frozen > 0: # that's the end of it
+	if it.frozen > 0: # a frozen zombie shatters
 		it.hurt(1)
 		return true
 	var usual := mini(12 + arena.wave / 2, 25)
@@ -537,19 +537,19 @@ func catches(damage: int, at: Vector3) -> bool:
 		cracks_open()
 	return true
 
-# It flinches, and that's all it feels: this isn't what kills it, not even while one hit is enough for everybody else.
+# The zombie flinches, and feels no more than that: blows meant for the player don't kill the zombie, not even while one hit is enough for every other enemy.
 func smarts() -> void:
 	it.flinch = 1.0
 	arena.by_itself(arena.burst.bind(it.middle(), Color("6a0808"), 6, 0.055))
 	it.skin.emission_energy_multiplier = 0.5
 	it.create_tween().tween_property(it.skin, "emission_energy_multiplier", 0.0, 0.15)
 
-# Whether what comes from there meets it first.
+# Whether what comes from there meets the zombie first.
 func covers(at: Vector3) -> bool:
 	var off := (at - me.position) * FLAT
 	return not over and not by_leg and t >= CLOSES and is_instance_valid(it) and off.length() > 0.25 and off.normalized().dot(way()) >= COVERS
 
-# Your own shot, on its way past its ear. Or through its face, if that's where you point your gun.
+# The player's own shot, on the way past the zombie's ear. Or through the zombie's face, if the player's gun points there.
 func shot_through(from_here: Vector3, dir: Vector3, s: Dictionary) -> void:
 	if over or t < CLOSES or not is_instance_valid(it) or it.frozen > 0:
 		return
@@ -561,12 +561,12 @@ func shot_through(from_here: Vector3, dir: Vector3, s: Dictionary) -> void:
 	it.flinch = 1.0
 	press.speed.x -= 0.5
 	arena.spray(met.position, dir, 0.8)
-	if by_leg: # it's full of gas
+	if by_leg: # the floater is full of gas
 		it.hurt(s.damage)
 
 # --- What's in a host ---
 
-# The hump on its chest splits, right in front of you. Now it knows where you are.
+# The hump on the host's chest splits, right in front of the player. Now the parasite knows where the player is.
 func cracks_open() -> void:
 	hatching = HATCHES
 	var chest: Dictionary = it.pieces[0]
@@ -580,7 +580,7 @@ func hatches(delta: float) -> void:
 	if not it.brood:
 		hatching = -1
 		return
-	if fmod(before, 0.38) < fmod(hatching, 0.38): # it throws itself about in there
+	if fmod(before, 0.38) < fmod(hatching, 0.38): # the parasite thrashes about in there
 		arena.play("hatch_tick", it.mouth(), 0.9 + (HATCHES - hatching) * 0.25, 2)
 		it.jolt += Vector3(randf_range(0.2, 0.5), randf_range(-0.3, 0.3), 0)
 		press.speed += Vector3(1.0, 0.2, 0)
@@ -598,7 +598,7 @@ func hatches(delta: float) -> void:
 	e.kick = ahead() * 3 + Vector3.UP
 	e.hurt(e.health * 20)
 
-# Another piece of it is gone: what sticks out first, then its hips, and its chest only when there's nothing else.
+# Another piece of the zombie is gone: what sticks out first, then the hips, and the chest only when there's nothing else.
 func take_apart(out: Vector3) -> void:
 	var there := func(i: int) -> bool: return not it.pieces[i].has("gone")
 	var goes: Array = [7, 9, 8].filter(there)
@@ -619,7 +619,7 @@ func take_apart(out: Vector3) -> void:
 	if not over:
 		press.speed.y -= 0.8 # lighter
 
-# The rest of it is torn away, and what you're holding is an arm. Or its head, if it had none left.
+# The rest of the zombie is torn away, and what the player is holding is an arm. Or the zombie's head, if the zombie had no arm left.
 func all_thats_left() -> void:
 	var e := it
 	var i := 5 if e.kind != "necromancer" and not e.pieces[5].has("gone") and not e.pieces[10].has("gone") else 3 if not e.pieces[3].has("gone") and not e.pieces[8].has("gone") else 1
@@ -642,7 +642,7 @@ func all_thats_left() -> void:
 		arena.later.append([e.get_instance_id(), "blow_apart", [0.7]])
 	Club.new(me, "head" if i == 1 else "arm%d" % int(i == 5), Club.code_of(e, int(i == 5)), at)
 
-# A brute doesn't care whom you're holding.
+# A brute doesn't care which zombie the player is holding.
 func ripped_away(off: Vector3) -> void:
 	var e := it
 	var aside_of: Vector3 = off.normalized().cross(Vector3.UP) * [-1.0, 1.0].pick_random()
@@ -661,7 +661,7 @@ func ripped_away(off: Vector3) -> void:
 
 # --- V ---
 
-# Your boot in its belly.
+# The player's boot in the zombie's belly.
 func hit() -> bool:
 	if t < CLOSES:
 		kick_it = true
@@ -695,7 +695,7 @@ func boot() -> void:
 	me.body.speed += Vector3(0, -0.7, -2.0)
 	me.neck.speed += Vector3(-1.0, -0.2, -0.3)
 	me.shake = maxf(me.shake, 0.55)
-	me.velocity -= out * 1.5 # it's 70 kilos
+	me.velocity -= out * 1.5 # the zombie weighs 70 kilos
 	arena.play("shield_boot", null, 0.86, 3)
 	if arena.coop:
 		arena.coop.net.tell("heard", ["shield_boot", e.position + Vector3.UP, 0.86, 3.0])
@@ -704,11 +704,11 @@ func boot() -> void:
 	me.scuff(-out, 14)
 	thrown_off(e, out)
 
-# It's off your arm, and flies: into the others, or over the edge.
+# The zombie is off the player's arm, and flies: into the other zombies, or over the edge.
 func thrown_off(e: CharacterBody3D, out: Vector3) -> void:
 	var bug := rider
 	let_go(false)
-	if is_instance_valid(bug): # and that goes with it
+	if is_instance_valid(bug): # and the parasite goes with the zombie
 		bug.falls_off(out * KICK.speed * 0.9 + Vector3.UP * 2.5)
 	if e.health <= 0:
 		return
@@ -721,24 +721,24 @@ func thrown_off(e: CharacterBody3D, out: Vector3) -> void:
 	else:
 		e.launch(out, KICK.speed)
 		var high := 7.5 if at_edge(6.0) else 3.4 + clampf(me.camera.rotation.x * 6, -1, 4)
-		e.shove(out * KICK.speed + Vector3.UP * high) # over the edge if there is one, or right into the rest of them
+		e.shove(out * KICK.speed + Vector3.UP * high) # over the edge if there is one, or right into the other enemies
 		e.bowls = 0.8
 		e.impact = e.max_health / 3
-		if e.kind == "host": # what's in it doesn't stay in there for that
+		if e.kind == "host": # what's in the host doesn't stay in there for that
 			var id: int = e.get_instance_id()
 			me.get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
 				var host: Variant = instance_from_id(id)
 				if host and host.health > 0:
 					host.hurt(host.max_health * 3))
 
-# --- The right mouse button: your gun under its chin ---
+# --- The right mouse button: the player's gun under the zombie's chin ---
 
 func aim_at_chin(delta: float) -> void:
 	var g: Dictionary = me.weapon()
 	var wants: bool = Input.is_action_pressed("aim") and t > 0.3 and me.reloading <= 0 and not by_leg and not back_to_you and g.stats.get("mode") != "swing" and not g.has("away") and me.drawn > me.DRAW * 0.7
 	chin = move_toward(chin, float(wants), delta / 0.15)
 
-# From where your gun would be to where it is then.
+# From where the player's gun would be to where the gun is then.
 func under_chin(hip: Transform3D) -> Transform3D:
 	if chin <= 0 or not is_instance_valid(it) or me.one.arrow():
 		return hip
@@ -754,7 +754,7 @@ func under_chin(hip: Transform3D) -> Transform3D:
 func ready() -> bool:
 	return chin > 0.75 and is_instance_valid(it) and not over
 
-# The shot goes through its head, and what comes out of that hits whoever is behind it.
+# The shot goes through the zombie's head, and what comes out of the head hits every enemy behind the zombie.
 func point_blank(s: Dictionary) -> void:
 	var e := it
 	arena.hud.learn.call("chin")
@@ -764,7 +764,7 @@ func point_blank(s: Dictionary) -> void:
 	if mode == "frost":
 		e.chill(s.chill * 2, s.damage, s.shatter)
 		return
-	if mode == "well": # it hangs on to nothing any more
+	if mode == "well": # the zombie hangs on to nothing any more
 		let_go(false)
 		me.caught = [e]
 		me.fling(s)
@@ -787,7 +787,7 @@ func point_blank(s: Dictionary) -> void:
 			other.lose_track(2.0)
 			arena.splat(other.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.4, 0.8))
 
-# You rack your pistol on its teeth.
+# The player racks the pistol on the zombie's teeth.
 func bites_on_it() -> void:
 	if by_leg or not is_instance_valid(it):
 		return

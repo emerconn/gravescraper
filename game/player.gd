@@ -30,15 +30,15 @@ const Graft := preload("res://game/graft.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
-const REST_TIME := 5.0 # seconds to get it all back
+const REST_TIME := 5.0 # seconds to get all the breath back
 const REST_DELAY := 0.8
-const WINDED := 0.35 # once it's gone, you need this much back before you can run again
+const WINDED := 0.35 # once the breath is gone, the player needs this much back before running again
 const TROPHY := 0.05 # more damage for each
 const TROPHIES := 20 # at most
-const DODGE := {speed = 13.0, time = 0.4, lands = 0.27, cost = 0.28, safe = 0.38, again = 0.65} # nothing hits you while it's safe. lands: when your foot comes down
+const DODGE := {speed = 13.0, time = 0.4, lands = 0.27, cost = 0.28, safe = 0.38, again = 0.65} # nothing hits the player while the dodge is safe. lands: when the player's foot comes down
 const BACK := 0.72 # as fast as forwards
 const ASIDE := 0.85
-const GRIP := 34.0 # how hard your boots can push, in m/s². Half of it when the roof is wet
+const GRIP := 34.0 # how hard the player's boots can push, in m/s². Half as hard when the roof is wet
 const AIR_ACCEL := 9.0
 const TWIST := 0.8 # how far you turn on the spot before a foot has to follow
 const JUMP := 7.1
@@ -46,7 +46,7 @@ const GRAVITY := 18.0
 const SENSITIVITY := 0.0022
 const BASE_HEALTH := 100
 const HEADSHOT := 2.0 # a pistol needs two, so you see the first one take a chunk
-const LIMB := 0.6 # arms and legs come off before they kill
+const LIMB := 0.6 # arms and legs come off before the shots kill
 const EYES := 1.6
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
@@ -54,7 +54,7 @@ const SLOTS := 2
 const CLICK := 0.2 # a click this early still counts
 const OVERHEAT := 2.5
 # The scythe: where the hands are, which way the handle points and which way the blade does, as seen by the camera.
-# Each slash winds up, passes in front of you and follows through. Slashes in a row go through all of them.
+# Each slash winds up, passes in front of the player and follows through. Slashes in a row go through the whole list.
 const CARRY := [Vector3(0.44, -0.46, -0.66), Vector3(-0.2, 0.93, -0.3), Vector3(-0.9, -0.2, -0.4)]
 const SLASHES := [
 	[[Vector3(0.45, -0.12, -0.35), Vector3(0.85, 0.35, -0.4), Vector3(-0.4, 0, -0.9)], [Vector3(0.05, -0.22, -0.85), Vector3(0.05, 0.05, -1), Vector3(-1, 0, 0)], [Vector3(-0.45, -0.3, -0.4), Vector3(-0.9, -0.15, -0.4), Vector3(-0.4, 0, 0.9)]],
@@ -70,18 +70,18 @@ const COMBO := 1.4 # seconds before the slashes start over
 const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
 const FOV := 80.0
 const LAGS := {least = 0.16, most = 0.3, end = 0.1} # the share of a turn that your view is behind, with a pistol and with a minigun, and how far at most, in radians
-const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much it tilts
-const TILT := 1.05 # and how much further you tilt a bow with a chain on it
+const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much the head tilts
+const TILT := 1.05 # and how much further the player tilts a bow with a chain between the arrows
 const AIM_TIME := 0.24 # seconds to bring the sights up
 const DRAW := 0.5 # seconds to bring a weapon up
-const V_LONG := 0.3 # seconds V is down until that's no tap any more
-const MELEE := {damage = 60, reach = 2.5, delay = 0.62, lands = 0.13, cost = 0.12} # lands: seconds until it hits
-# How a pistol hits, held in the right hand alone: where it is and how it's turned, at each moment of the blow.
+const V_LONG := 0.3 # seconds V is down until the press is no tap any more
+const MELEE := {damage = 60, reach = 2.5, delay = 0.62, lands = 0.13, cost = 0.12} # lands: seconds until the blow hits
+# How a pistol hits, held in the right hand alone: where the pistol is and how the pistol is turned, at each moment of the blow.
 const WHIP := [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.1, 0.2, 0.1), Vector3(1.2, -0.35, -0.6)], [0.15, Vector3(-0.17, 0.05, -0.2), Vector3(-0.2, 0.55, 0.5)], [0.24, Vector3(-0.28, -0.06, -0.12), Vector3(-0.4, 0.85, 0.7)], [0.58, Vector3.ZERO, Vector3.ZERO]]
-# Everything longer hits with its butt: where that is as seen by the camera, where the barrel points, and which way its top faces.
+# Every longer gun hits with the butt: where the butt is as seen by the camera, where the barrel points, and which way the top of the gun faces.
 const BUTT := [[0.09, Vector3(0.3, -0.34, -0.2), Vector3(-0.35, 0.8, -0.5), Vector3(0.1, 0.5, 0.85)], [0.15, Vector3(0.05, -0.07, -0.64), Vector3(-0.62, 0.12, 0.72), Vector3(-0.2, 0.95, -0.3)], [0.25, Vector3(-0.1, -0.02, -0.62), Vector3(-0.55, 0.1, 0.8), Vector3(-0.35, 0.9, -0.3)]]
 const BLOW_TIME := 0.6
-const WHIPS := {pistol = "right", revolver = "right", bow = "left"} # and the hand it stays in
+const WHIPS := {pistol = "right", revolver = "right", bow = "left"} # and the hand the gun stays in
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R, dodge = KEY_C, melee = KEY_V,
 	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2, kit1 = KEY_3, kit2 = KEY_4, gadget = KEY_G}
@@ -94,14 +94,14 @@ var guns: Array[Dictionary] = [Guns.make("pistol")]
 var slot := 0
 var click := 0.0
 var held_for := 0.0 # seconds the trigger has been down
-var v_down := -1.0 # and V, or below 0 if that has done what it does
-var v_waits := false # whether it hits once you let go
-var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does. Tests change it
+var v_down := -1.0 # and V, or below 0 if this press of V has done what V does
+var v_waits := false # whether the blow comes once the player lets go of V
+var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does so. Tests change the number
 var bloom := 0.0 # how wild your fire has become, from 0 to 1
 var heat := 0.0
 var draw := 0.0 # how far a bow is drawn, 0-1
-var loosed := 0.0 # and how far it was when you let go
-var flat := 0.0 # how far a bow with a chain on it is turned flat, 0-1
+var loosed := 0.0 # and how far the bow was drawn when the player let go
+var flat := 0.0 # how far a bow with a chain between the arrows is turned flat, 0-1
 var caught: Array = [] # zombies in the gravity gun's grip
 var cooldown := 0.0
 var reloading := 0.0
@@ -110,8 +110,8 @@ var recoil := [0.0, 0.0] # right hand, left hand
 var posed := {} # events of this reload that have happened
 var spun := 0.0 # how far a minigun's barrels or a revolver's drum have turned
 var spinning := 0.0
-var hands: Array[Node3D] = [] # one gun, or two if it's a pair
-var lens: MeshInstance3D # the glass of its sight, if it has any
+var hands: Array[Node3D] = [] # one gun, or two for a pair
+var lens: MeshInstance3D # the glass of the gun's sight, if the gun has any
 var hand := 0 # which one fires
 var swing := 0.0
 var blow := 9.0 # seconds since you last hit with your gun
@@ -123,14 +123,14 @@ var jarred: Array[int] = [] # who your shoulder has hit in this one
 var peer := Peer.new(self) # your eyes, where the rest of you isn't
 var slash := 9.0 # seconds since the scythe's last slash
 var combo := -1
-var slash_from := Transform3D() # how it was held when that began
+var slash_from := Transform3D() # how the scythe was held when the slash began
 var blade_was := Vector3.ZERO
 var swing_grip := 0.0 # the left hand slides up the handle in a slash
 var leech: Node3D # what sits on your face
 var bare := 99.0 # seconds since one did
-var grip := 0.0 # how close you are to ripping it off, 0-1
-var slid := [0.0, 0.0] # how far each hand has slipped off it, 0-1
-var grabbing: Array[Node3D] = [] # your hands, on it
+var grip := 0.0 # how close the player is to ripping the parasite off, 0-1
+var slid := [0.0, 0.0] # how far each hand has slipped off the parasite, 0-1
+var grabbing: Array[Node3D] = [] # the player's hands, on the parasite
 var stowed := 0.0 # 1 with your gun out of the way
 var safe := 0.0
 var trophies := 0 # heads you've taken since you were last hurt
@@ -147,17 +147,17 @@ var dash := 0.0 # 0 gun ready, 1 swinging along as you run
 var god := false # console cheats
 var endless := false
 var camera := Camera3D.new()
-var head := Node3D.new() # sways and dips; the camera on it only turns where you point it
+var head := Node3D.new() # sways and dips; the camera on the head only turns where the player points the camera
 var neck := Spring.new(170, 17) # tilt of the head
-var body := Spring.new(210, 19) # and where it is
-var wrist := Spring.new(0, 0) # which way the weapon points, behind where you look. draw_gun sets how strong it is
-var arms := Spring.new(0, 0) # and where it is
+var body := Spring.new(210, 19) # and where the head is
+var wrist := Spring.new(0, 0) # which way the weapon points, behind where the player looks. draw_gun sets how strong the spring is
+var arms := Spring.new(0, 0) # and where the weapon is
 var kick := Spring.new(330, 21) # recoil, turning
 var shove := Spring.new(300, 24) # and pushing back
 var torso := Spring.new(30, 9) # your shoulders, which follow your eyes
 var heft := 0.0 # of what you're holding: 0.2 for a pistol, 1 for the minigun
-var gait := Vector3.ONE # this step: how far you sway, how high you rise over the hip and how long it is
-var feet := 0.0 # which way they point
+var gait := Vector3.ONE # this step: how far the player sways, how high the player rises over the hip and how long the step is
+var feet := 0.0 # which way the feet point
 var climb := 0.0 # how fast you're going up, or down
 var swayed := Vector3.ZERO # how far all of that moves your head
 var lame := 0.0 # 0-1: badly hurt, you drag your left leg and sway
@@ -167,8 +167,8 @@ var close := 0.0 # 0-1: a wall in front of you pushes the gun back
 var pace := 0.0 # 0 standing, 1 running; drops slowly in the air
 var turned := Vector2.ZERO # how far the mouse moved since the last step
 var velocity_was := Vector3.ZERO
-var carry := Spring.new(95, 8.5) # the weight of your head and shoulders: your view comes after the mouse, goes past it and settles
-var drift := Vector3.ZERO # where the gun points from the hip, away from where you look: it's always a little late, and never still
+var carry := Spring.new(95, 8.5) # the weight of the player's head and shoulders: the view comes after the mouse, goes past the mouse and settles
+var drift := Vector3.ZERO # where the gun points from the hip, away from where the player looks: the gun is always a little late, and never still
 var drift_was := Vector3.ZERO
 var shown := [] # where you, your head and your gun were and are, for the frames in between: [position, head, tilt, gun]
 var shown_was := []
@@ -179,15 +179,15 @@ var aim := 0.0 # 0 from the hip, 1 looking down the sights
 var gun := Node3D.new()
 var limbs: Limbs
 var flash := OmniLight3D.new()
-var sheen := OmniLight3D.new() # it only ever falls on them, and on what you hold: however dark it is, you see what comes for you, and the floor stays black
+var sheen := OmniLight3D.new() # this light only ever falls on enemies, and on what the player holds: however dark the floor is, the player sees the enemies coming, and the floor stays black
 var glimmer := OmniLight3D.new() # on a dark floor you still see what you're about to walk into, a few steps around you
 var flash_mesh := Node3D.new() # where the barrel ends, and the light of a shot
-var fire := Fire.new() # and what comes out of it
-var grime: Grime # and what it has been through
+var fire := Fire.new() # and what comes out of the barrel
+var grime: Grime # and what the gun has been through
 var arc := Fire.new() # what a blade leaves in the air
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
-var dragged := Vector3.ZERO # by whoever has your legs (holds.gd), and how fast
+var dragged := Vector3.ZERO # by the enemy that has the player's legs (holds.gd), and how fast
 var holds := Holds.new(self) # who has hold of you
 var one := Onehand.new(self) # your gun, while the other hand is busy
 var grabs := Grabs.new(self) # what F takes hold of
@@ -201,13 +201,13 @@ var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sat on your face, at the end of your arm
 var kit := Kit.new(self) # what you have on 3 and 4
 var suit: Kit.Mech # the iron coffin you're in, or null
-var girth := 0.0 # how much of it is around you, which they can't get through
+var girth := 0.0 # how much of the iron coffin is around the player, which enemies can't get through
 var smith := Smith.new(self) # what's fitted to your guns
 var ledge := Ledge.new(self) # leaning out over the edge
-var axe: RefCounted # that you pulled out of somebody (axe.gd), in your hand or in your belt
-var graft := Graft.new(self) # somebody else's arm, on yours
+var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the hand or in the belt
+var graft := Graft.new(self) # a dead enemy's arm, on the player's arm
 
-# Something with weight on something springy: it lags, overshoots a little and settles.
+# A weight on a spring: the weight lags, overshoots a little and settles.
 class Spring:
 	var at := Vector3.ZERO
 	var speed := Vector3.ZERO
@@ -218,7 +218,7 @@ class Spring:
 		damp = d
 	# firm: how much harder you hold on than usual.
 	func step(to: Vector3, delta: float, firm := 1.0) -> Vector3:
-		for i in 2: # small steps, or it blows up on a slow computer
+		for i in 2: # small steps, or the spring blows up on a slow computer
 			speed += ((to - at) * stiff * firm - speed * damp * sqrt(firm)) * delta / 2
 			at += speed * delta / 2
 		return at
@@ -236,12 +236,12 @@ func bind_all() -> void:
 		e.button_index = a[1]
 		bind(a[0], e)
 
-# While you're in the menu or the console, and the game goes on, none of your keys do anything in it.
+# While the player is in the menu or the console, and the game goes on, none of the player's keys do anything in the game.
 func listen(on: bool) -> void:
 	if on != deaf:
 		return
 	deaf = not on
-	draw = 0 # or it would fly off as soon as you're back
+	draw = 0 # or the arrow would fly off as soon as the player is back
 	if on:
 		bind_all()
 		return
@@ -305,17 +305,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_y(-turn.x)
 		reach.turns()
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)
-		var left := Vector3(turn.y, turn.x, turn.x * 0.25) * lerpf(LAGS.least, LAGS.most, heft) * (1 - aim * 0.5) * float(suit == null) # the iron coffin has its own
+		var left := Vector3(turn.y, turn.x, turn.x * 0.25) * lerpf(LAGS.least, LAGS.most, heft) * (1 - aim * 0.5) * float(suit == null) # the iron coffin has a lag of the coffin's own
 		for i in 3: # never far behind
 			carry.at[i] += left[i] * clampf(1 - carry.at[i] * signf(left[i]) / LAGS.end, 0, 1)
 
 func _physics_process(delta: float) -> void:
 	holds.step()
-	if suit: # it moves you
+	if suit: # the iron coffin moves the player
 		suit.drive(delta)
 		graft.hides()
 		return
-	safe = maxf(safe - delta, 0.8 if holds.has("face") or holds.has("knife") else -1.0) # and a moment after it
+	safe = maxf(safe - delta, 0.8 if holds.has("face") or holds.has("knife") else -1.0) # and a moment after the parasite is off
 	flash_time -= delta
 	edge.watch(delta)
 	fall.step(delta)
@@ -394,7 +394,7 @@ func _physics_process(delta: float) -> void:
 		flight.after(delta)
 		edge.left_at = velocity
 	climb = lerpf(climb, get_real_velocity().y if is_on_floor() and in_air == 0 else 0.0, 1 - exp(-delta * 12))
-	if is_on_floor() and in_air > 0.1: # landed: your knees give, and it costs you your speed
+	if is_on_floor() and in_air > 0.1: # landed: the player's knees give, and the landing costs the player speed
 		var hard := clampf(-falling / 9.0, 0.2, 1.6)
 		body.speed.y -= 3.2 * hard
 		neck.speed += Vector3(-1.3, 0, randf_range(-0.5, 0.5)) * hard
@@ -431,7 +431,7 @@ func _physics_process(delta: float) -> void:
 	camera.h_offset = randf_range(-1, 1) * much
 	camera.v_offset = randf_range(-1, 1) * much
 
-# You move 60 times a second, but screens are faster. In between, you see through eyes that are on their way.
+# The player moves 60 times a second, but screens are faster. In between, the player sees through eyes that are on the way from one step to the next.
 func _process(delta: float) -> void:
 	if not shown_was:
 		return
@@ -470,7 +470,7 @@ func _process(delta: float) -> void:
 		look.set_shader_parameter("aim", Vector2(way.x, way.y) / -way.z if aim > 0.02 else Vector2.ONE * 9)
 		lens.material_override = look
 
-# You ran into a friend. They go down, and you're thrown back a little. out: away from them.
+# The player ran into a friend. The friend goes down, and the player is thrown back a little. out: away from the friend.
 func bump(out: Vector3) -> void:
 	var by := basis.inverse() * out
 	dodging = 0
@@ -481,7 +481,7 @@ func bump(out: Vector3) -> void:
 	wrist.speed += Vector3(2.0, by.x * 2, by.x * 2)
 	arena.play("air_out")
 
-# It takes a moment to get your weight going, and a step to stop it. Longer with something heavy in your hands.
+# The player needs a moment to get going, and a step to stop. Longer with a heavy gun in the hands.
 func walk(want: Vector3, delta: float) -> Vector3:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if not is_on_floor():
@@ -509,7 +509,7 @@ func plant() -> void:
 		hard += lame * 0.9
 		body.speed.x -= lame * 0.45 * minf(pace, 1)
 		neck.speed.z += lame * 0.4 * minf(pace, 1)
-		if randf() < 0.14 * lame and pace > 0.5 and aim == 0: # it gives way
+		if randf() < 0.14 * lame and pace > 0.5 and aim == 0: # the leg gives way
 			body.speed += Vector3(-0.4, -1.5, 0)
 			neck.speed += Vector3(-0.8, 0, 0.6)
 			arms.speed += Vector3(-0.4, -1.3, 0)
@@ -539,13 +539,13 @@ func plant() -> void:
 func dodge(move: Vector2) -> void:
 	if dodged < DODGE.again or not is_on_floor() or winded or stamina < 0.05:
 		return
-	holds.drop("throat") # and you step out of its way
+	holds.drop("throat") # and the player steps out of the way of the enemy held by the throat
 	holds.drop("box")
 	holds.drop("sleeve")
 	if move == Vector2.ZERO:
 		move = Vector2(0, 1)
 	move = move.normalized()
-	var late := Sidestep.coming(self) # before anything here gets in their way
+	var late := Sidestep.coming(self) # before anything here gets in the enemies' way
 	move = Sidestep.step_aside(self, late, move)
 	jarred.clear()
 	dodge_way = basis * Vector3(move.x, 0, move.y)
@@ -554,7 +554,7 @@ func dodge(move: Vector2) -> void:
 	stamina -= DODGE.cost * (0.7 if "feet" in perks else 1.0)
 	rested = 0
 	safe = maxf(safe, DODGE.safe)
-	# You shove off with the other foot. The rest of you is still where it was, and the gun even more so.
+	# The player shoves off with the other foot. The rest of the body is still where the body was, and the gun even more so.
 	body.speed += Vector3(-move.x * 0.35, -1.6, -move.y * 0.3)
 	neck.speed += Vector3(move.y * 1.0, 0, -move.x * 1.6)
 	arms.speed += Vector3(-move.x * 1.3, -0.9, -move.y * 0.7)
@@ -566,7 +566,7 @@ func dodge(move: Vector2) -> void:
 			e.stagger(dodge_way + (e.position - position).normalized() * 0.6, 6)
 	Sidestep.past(self, late, dodge_way)
 
-# Low and leaning into it, with your gun held in, until your leading foot slams down and takes all of your weight.
+# Low and leaning into the dodge, with the gun held in, until the leading foot slams down and takes all of the player's weight.
 # You're slower with something heavy, and you slide on for a bit.
 func lunge(delta: float) -> Vector3:
 	var before := 1 - dodging / DODGE.time
@@ -580,7 +580,7 @@ func lunge(delta: float) -> Vector3:
 				e.launch(dodge_way + basis.x * randf_range(-0.4, 0.4), 10)
 				arena.play("collision", e.position, 1.1)
 				shake = maxf(shake, 0.6)
-	for e in arena.near(position + Vector3.UP * 1.2, 1.4): # your shoulder in the knees of somebody up on the parapet
+	for e in arena.near(position + Vector3.UP * 1.2, 1.4): # the player's shoulder in the knees of an enemy up on the parapet
 		if e.upset is Arena.Enemy.Brink and e.get_instance_id() not in jarred and e.upset.mood != "lands":
 			jarred.append(e.get_instance_id())
 			e.stagger(dodge_way, 8)
@@ -605,7 +605,7 @@ func lunge(delta: float) -> Vector3:
 		arms.speed.y -= 0.7
 		arena.play("step", null, 0.9, 0)
 	slip -= delta
-	if slip > 0 and Sidestep.under: # it's right above you
+	if slip > 0 and Sidestep.under: # the enemy is right above the player
 		return dodge_way * SPEED * 0.35
 	if slip > 0: # your feet are still coming
 		return dodge_way * SPEED * 0.7
@@ -625,7 +625,7 @@ func scuff(way: Vector3, many: int) -> void:
 	grit.life = 0.5
 	grit.shrinks = true
 
-# While you hold the key, go forwards and have breath left. Shooting, aiming and reloading take both hands, so they end it.
+# While the player holds the key, goes forwards and has breath left. Shooting, aiming and reloading take both hands, so all three end the sprint.
 func sprint(delta: float, move: Vector2) -> void:
 	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and holds.pace() == 1 and swing <= 0 and dodging <= 0 and ledge.over <= 0 \
 		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
@@ -651,7 +651,7 @@ func sprint(delta: float, move: Vector2) -> void:
 		next_breath = lerpf(1.36, 0.83, strain)
 	elif next_breath < -0.3:
 		strain = move_toward(strain, 0, delta)
-	var t := 1 - next_breath / lerpf(1.36, 0.83, strain) # out first, as you hear it, and then in
+	var t := 1 - next_breath / lerpf(1.36, 0.83, strain) # out first, as the player hears the breath, and then in
 	heave = lerpf(heave, strain * (1 - 2 * smoothstep(0, 0.4, t) if t < 0.4 else 2 * smoothstep(0.45, 1, t) - 1), 1 - exp(-delta * 18))
 	dash = move_toward(dash, float(sprinting), delta / (0.26 if sprinting else 0.17))
 
@@ -664,7 +664,7 @@ func wander() -> Vector3:
 	return Vector3(sin(breath * 0.83) * 0.0062 + sin(breath * 2.1 + 1) * 0.0024, sin(breath * 0.47 + 2) * 0.0072 + sin(breath * 1.7) * 0.0022, sin(breath * 0.6) * 0.006)
 
 # Where a shot goes: where the barrel points at that moment. Down the sights you see that in the glass, and from the hip the
-# crosshair goes along with it.
+# crosshair goes along with the barrel.
 func aim_way() -> Vector3:
 	if suit:
 		return suit.aim_way(Engine.get_physics_interpolation_fraction() if not Engine.is_in_physics_frame() else 1.0)
@@ -714,7 +714,7 @@ func move_head(delta: float, run: float) -> void:
 			feet = rotation.y
 		elif fmod(bob, PI) > 0.02: # you never stop with a foot in the air
 			stride = clampf(ceilf(bob / PI) * PI + 0.01 - bob, 0, maxf(stride, 8 * delta))
-		elif absf(angle_difference(feet, rotation.y)) > TWIST: # and they follow when you turn
+		elif absf(angle_difference(feet, rotation.y)) > TWIST: # and the feet follow when the player turns
 			body.speed.x -= signf(angle_difference(feet, rotation.y)) * 0.25
 			feet = rotation.y
 			stride = 0.05
@@ -741,7 +741,7 @@ func move_head(delta: float, run: float) -> void:
 	head.position = Vector3(lean * LEAN.x, EYES + absf(lean) * LEAN.y - bent * 0.05, bent * -0.17) + swayed * much
 	head.rotation = carry.at * much + (neck.at + Vector3((over - 0.6) * -0.006, cos(bob) * 0.003, sin(bob) * 0.007 * gait.x) * pace + Vector3(sin(breath * 0.7) * 0.0012 + heave * 0.007, 0, 0) + kick.at * Vector3(0.22, 0.2, 0.1)) * much + unsteady() * 0.3 + Vector3(-ledge.nod() - peer.nod(), 0, lean * LEAN.z)
 	head.position += basis.inverse() * (ledge.shift() + peer.shift())
-	# The gun is a weight at the end of your arms. It stays where it was when you turn, swings against your hips as you walk,
+	# The gun is a weight at the end of the player's arms. The gun stays behind when the player turns, swings against the hips as the player walks,
 	# and floats when you fall.
 	var firm := 1 + aim * 1.5 - maxf(limbs.out * 0.4, one.much * lerpf(0.4, 0.6, heft)) # one hand is weaker
 	var left := Vector3(turned.y, turned.x, turned.x * 0.9) * lerpf(0.26, 0.5, heft)
@@ -753,7 +753,7 @@ func move_head(delta: float, run: float) -> void:
 	turned = Vector2.ZERO
 	var swings := heft * 4.3 * pace * (1 - aim * 0.4) * (1 - dash * 0.6)
 	var fall := velocity.y * float(in_air > 0)
-	var points := swings * (0.55 + 0.35 * (1 - heft)) + 0.1 * pace * (1 - dash) # what a shot follows moves less with a heavy one than the rest of it
+	var points := swings * (0.55 + 0.35 * (1 - heft)) + 0.1 * pace * (1 - dash) # what a shot follows moves less with a heavy gun than the rest of the gun
 	wrist.step(Vector3(clampf(fall * -0.012, -0.09, 0.13) + (over - 0.6) * -0.013 * points, cos(bob) * 0.026 * gait.x * points - here.x * 0.0035, cos(bob) * 0.032 * gait.x * swings - here.x * 0.011) + Vector3(-0.05 + sin(breath * 0.53) * 0.03, sin(breath * 0.31 + 2) * 0.05, 0.04) * lame * (1 - aim), delta, firm)
 	arms.step(Vector3(cos(bob) * -0.017 * gait.x * swings - here.x * 0.003, clampf(fall * -0.007, -0.05, 0.075) + (over - 0.6) * -0.014 * swings - (strain * 0.02 + lame * 0.015) * (1 - aim), sin(bob * 2) * 0.005 * swings), delta, firm)
 	kick.step(Vector3.ZERO, delta)
@@ -778,14 +778,14 @@ func move_weapon(delta: float) -> void:
 		for i in 2: # one forwards, one back
 			hands[i].position += Vector3(0, sin(bob + i * PI) * 0.1 * dash, cos(bob + i * PI) * 0.05 * pace)
 			hands[i].rotation.x += cos(bob + i * PI) * 0.06 * pace
-	# It turns around your elbows, and your shoulders are still on their way. They don't look up and down as far as you do.
+	# The gun turns around the player's elbows, and the shoulders are still on the way. The shoulders don't look up and down as far as the player does.
 	var trails := Vector3(-wrist.at.y, wrist.at.x, 0) * 0.55 + Vector3(-torso.at.y * 0.12, torso.at.x * 0.1 - sin(camera.rotation.x) * 0.05, maxf(-camera.rotation.x, 0) * 0.04)
 	var raised := smoothstep(0, 1, aim)
-	# Held in one hand it hangs over a little. Against a wall it goes up and back, instead of into it.
-	var held_by_one := smoothstep(0, 1, limbs.out) * (1 - one.much) # with nothing else to do, or it's onehand.gd's
+	# Held in one hand the gun hangs over a little. Against a wall the gun goes up and back, instead of into the wall.
+	var held_by_one := smoothstep(0, 1, limbs.out) * (1 - one.much) # with nothing else for the other hand to do, or onehand.gd moves the gun
 	var long: float = 0.65 - weapon().stats.muzzle * 0.65
 	var wall: Dictionary = arena.ray(camera.global_position, camera.global_position - camera.global_basis.z * long, Arena.WORLD)
-	close = lerpf(close, (1 - camera.global_position.distance_to(wall.position) / long) if wall and not edge.how else 0.0, 1 - exp(-delta * 12)) # hanging from the edge it has its own way (edge.gd)
+	close = lerpf(close, (1 - camera.global_position.distance_to(wall.position) / long) if wall and not edge.how else 0.0, 1 - exp(-delta * 12)) # while the player hangs from the edge, edge.gd moves the gun
 	drift_was = drift
 	drift = (wrist.at + sway + kick.at + one.arm.at) * Vector3(1, 1, 0)
 	var hip := Transform3D(Basis.from_euler(drift + Vector3(0, 0, wrist.at.z + sway.z + kick.at.z) + Vector3(-out * 0.9, out * 0.3, out * 0.4) + moved[1] + Vector3(0.02, 0.05, -0.16) * held_by_one + Vector3(1.1, 0.25, 0.3) * close),
@@ -795,7 +795,7 @@ func move_weapon(delta: float) -> void:
 	if optic(): # the sight goes where you look, with a little of all that movement left
 		var sight: Vector3 = hands[0].get_meta("sight") * 0.65
 		var off := wrist.at * 0.4 + sway * 0.2 + kick.at * Vector3(1.3, 1.5, 1.0) + one.arm.at + unsteady() * (3.0 + one.much * 3)
-		# It turns around your shoulder, so the sight itself drifts off your eye as well.
+		# The gun turns around the player's shoulder, so the sight also drifts off the eye.
 		var up := Transform3D(Basis.from_euler(off),
 			(stride + arms.at) * 0.25 + shove.at * 0.7 + Vector3(-off.y, off.x, 0) * 0.055 - Vector3(0, 0, Guns.SIGHTS[optic()].eye))
 		up.origin -= up.basis * sight
@@ -807,7 +807,7 @@ func move_weapon(delta: float) -> void:
 		var away := smoothstep(0, 1, dash)
 		var turn := Vector3(0.3, 0.85, 0.5) if hands.size() == 1 else Vector3(-0.6, 0, 0)
 		var by := Vector3(-0.07, -0.06, 0.05) if hands.size() == 1 else Vector3(0, -0.07, 0.06)
-		if weapon().stats.has("bayonet"): # straight at them
+		if weapon().stats.has("bayonet"): # straight at the enemies
 			turn = Vector3(-0.03, 0.16, 0.5)
 			by = Vector3(-0.09, 0.02, -0.08)
 		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + by * away)
@@ -825,7 +825,7 @@ func move_weapon(delta: float) -> void:
 	camera.rotation.z = move_toward(camera.rotation.z, 0, delta * 0.6)
 	if weapon().stats.get("mode") == "swing":
 		hold_scythe(delta)
-		# It lifts off your shoulder when you fall.
+		# The scythe lifts off the player's shoulder when the player falls.
 		var lag := Basis.from_euler((wrist.at + Vector3(-out * 0.8, 0, out * 0.7)) * Vector3(1.2, 1.1, 1.3))
 		gun.transform = Transform3D(lag, arms.at * 1.3 + Vector3(0, -out * 0.5 + heave * 0.03, 0)) * gun.transform
 
@@ -887,7 +887,7 @@ func work_parts(delta: float, t: float) -> Array:
 	smith.pose(delta, t)
 	return moved
 
-# The string of a crossbow or a bow, and what lies on it.
+# The string of a crossbow or a bow, and the arrow that lies on the string.
 func work_string(id: String, t: float, moved: Array) -> void:
 	var g := hands[0]
 	var loaded: bool = weapon().ammo > 0
@@ -915,7 +915,7 @@ func work_string(id: String, t: float, moved: Array) -> void:
 		much = full
 	Armory.pull(g, id, much)
 
-# With a chain on it you hold the bow flat, because the arrows fan out between its limbs. usual: how you'd hold it otherwise.
+# With a chain between the arrows the player holds the bow flat, because the arrows fan out between the bow's limbs. usual: how the player would hold the bow otherwise.
 func bow_roll(usual: float) -> float:
 	flat = lerpf(flat, (0.55 + 0.45 * smoothstep(0, 0.4, draw)) * float(volley() > 1 and reloading <= 0), 0.16)
 	return lerpf(usual, -PI / 2 - lean * TILT, flat)
@@ -952,7 +952,7 @@ func reload_event(e: Array, id: String) -> void:
 		"strike": # one magazine against the other
 			kick.speed += Vector3(1.3, 0.5, -0.8)
 			shove.speed.z -= 0.6
-		"knock": # and out it goes, end over end
+		"knock": # and out the magazine goes, end over end
 			var old: Node3D = hands[0].get_node("mag")
 			throw_out(old, 0, -basis.z * 2.7 - basis.x * 0.7 + Vector3.UP * 0.5 + velocity * 0.7)
 		"slap":
@@ -969,7 +969,7 @@ func reload_event(e: Array, id: String) -> void:
 			body.speed.x += side * 0.12
 			var old: Node3D = hands[i].get_node("mag")
 			old.position = old.get_meta("rest")
-			throw_out(old, i, basis * Vector3(side * 2.9, 1.5, -1.7) + velocity * 0.8) # out and ahead, or you'd never see it
+			throw_out(old, i, basis * Vector3(side * 2.9, 1.5, -1.7) + velocity * 0.8) # out and ahead, or the player would never see the magazine
 		"shells":
 			kick.speed += Vector3(0.4, 0, -0.7)
 			empty_out(id)
@@ -981,13 +981,13 @@ func reload_event(e: Array, id: String) -> void:
 					if old and old.get_child_count() and not (id == "revolver" and n == "drum"):
 						throw_out(old, i, -basis.z * 0.5 + Vector3.DOWN * 0.4 + basis.x * randf_range(-0.9, -0.2) + velocity * 0.6)
 
-# A part of the gun in this hand flies off. Friends see it as well.
+# A part of the gun in this hand flies off. Friends see the part as well.
 func throw_out(part: Node3D, i: int, speed: Vector3) -> void:
 	arena.toss(part.get_child(0), speed)
 	if arena.coop:
 		arena.coop.net.tell("falls", [String(part.name), i, speed])
 
-# Each empty by itself. They come along with you and stay in view until they fall: a shotgun's pop up out of the breech and
+# The empties fly one by one. The empties come along with the player and stay in view until the empties fall: a shotgun's pop up out of the breech and
 # turn over in front of you, smoking, and a revolver's pour down.
 func empty_out(id: String) -> void:
 	var mag: Node3D = hands[0].get_node("mag")
@@ -1004,7 +1004,7 @@ func empty_out(id: String) -> void:
 		var fly := Vector3(side * 0.22 - 0.12, randf_range(1.35, 1.65), -0.2) if pop else Vector3(randf_range(-0.3, 0.1), randf_range(-0.3, 0.3), randf_range(-0.4, 0))
 		var b: RigidBody3D = arena.toss(one, basis * fly + velocity, "shell" if pop else "brass")
 		one.free()
-		b.remove_from_group("gibs") # or they'd take the place of arms and legs
+		b.remove_from_group("gibs") # or the empties would take the place of arms and legs
 		b.gravity_scale = 0.75
 		b.angular_velocity = basis * Vector3(randf_range(7, 11), randf_range(-3, 3), side * randf_range(1, 4))
 		b.physics_material_override = PhysicsMaterial.new()
@@ -1055,7 +1055,7 @@ func hold_scythe(delta: float) -> void:
 			i += 1
 		var began: float = SLASH_TIMES[i - 1] if i else 0.0
 		var t: float = (slash - began) / (SLASH_TIMES[i] - began)
-		if i == 0 or i == 4: # smooth to wind up and recover; the cut itself is all speed
+		if i == 0 or i == 4: # smooth to wind up and recover; the cut is all speed
 			t = smoothstep(0, 1, t)
 		pose = poses[i].interpolate_with(poses[i + 1], t)
 	gun.transform = Transform3D(pose.basis.scaled(Vector3.ONE * 0.65), pose.origin)
@@ -1085,11 +1085,11 @@ func seize(by: Node3D) -> void:
 		grabbing.append(h)
 		h.visible = side > 0 or not edge.how # that one can't leave the stone
 
-# Something takes both of them, and your gun is put away. If it's only your left one, you go on shooting (onehand.gd).
+# Both hands are taken, and the gun is put away. If only the left hand is taken, the player goes on shooting (onehand.gd).
 func hands_full() -> bool:
 	return holds.both_hands()
 
-# You can't do anything else until it's off, and it slips back when you rest.
+# The player can't do anything else until the parasite is off, and the parasite slips back when the player rests.
 func struggle(delta: float) -> void:
 	held_for = 0
 	if kit.how:
@@ -1122,12 +1122,12 @@ func move_grip(delta: float) -> void:
 	if stab.how or kit.how:
 		return
 	if not leech:
-		for h in grabbing: # it died on you
+		for h in grabbing: # the parasite died on the player
 			h.queue_free()
 		grabbing.clear()
 	for i in grabbing.size():
 		var side := 1.0 - i * 2
-		slid[i] = minf(slid[i] + delta * 1.7, 1) # it's slippery
+		slid[i] = minf(slid[i] + delta * 1.7, 1) # the parasite is slippery
 		var to: Vector3 = leech.handle(side) + Vector3(side * 0.03, -0.08, 0.02) * slid[i] * slid[i] + Vector3(0, randfn(0, 0.007), 0) * grip
 		grabbing[i].position = grabbing[i].position.lerp(to, 1 - exp(-20 * delta))
 		grabbing[i].rotation = Vector3(0.5 - slid[i] * 0.4, side * (0.15 - grip * 0.3), side * (0.6 - slid[i] * 0.5))
@@ -1151,7 +1151,7 @@ func fill(g: Dictionary) -> void:
 	g.ammo = g.stats.mag
 	g.reserve = g.stats.reserve
 
-# The gunsmith fits something to one of your guns, in place of what was on it. What's in it stays in it.
+# The gunsmith fits a part to one of the player's guns, in place of the part that was on the gun. The rounds in the gun stay in the gun.
 func fit(what: String) -> void:
 	for i in guns.size():
 		var g := guns[i]
@@ -1164,7 +1164,7 @@ func fit(what: String) -> void:
 
 # Goes in an empty slot, or replaces the gun in your hands.
 func take(id: String, level := 0) -> void:
-	if weapon().has("away") and guns.size() == SLOTS: # that one's still yours
+	if weapon().has("away") and guns.size() == SLOTS: # the gun in the machine is still the player's
 		slot = 1 - slot
 	if guns.size() < SLOTS:
 		guns.append(Guns.make(id, level))
@@ -1175,7 +1175,7 @@ func take(id: String, level := 0) -> void:
 	stock(weapon())
 	fill(weapon())
 
-# Into the Pack-a-Punch machine it goes. Until you take it back, that hand is empty.
+# Into the Pack-a-Punch machine the gun goes. Until the player takes the gun back, that hand is empty.
 func hand_over() -> void:
 	weapon().away = true
 	if guns.size() > 1:
@@ -1183,7 +1183,7 @@ func hand_over() -> void:
 	else:
 		equip(slot)
 
-# It never went in after all.
+# The gun never went in after all.
 func keep_gun() -> void:
 	for i in guns.size():
 		if guns[i].erase("away"):
@@ -1312,7 +1312,7 @@ func update_gun(delta: float) -> void:
 			click = 0
 		elif draw > 0.12 and not trigger:
 			shoot(g)
-		else: # not worth it
+		else: # not drawn far enough to shoot
 			draw = move_toward(draw, 0, delta * 5)
 	elif s.has("jar") and g.ammo > 0:
 		if trigger and cooldown <= 0 and dash < 0.3:
@@ -1320,7 +1320,7 @@ func update_gun(delta: float) -> void:
 			click = 0
 		elif smith.jar > 0:
 			shoot(g)
-	elif smith.sickle: # it isn't back yet
+	elif smith.sickle: # the sickle isn't back yet
 		pass
 	elif cooldown <= 0 and dash < 0.3 and (click > 0 or trigger and (s.has("auto") or smith.fanning())):
 		click = 0
@@ -1359,7 +1359,7 @@ func shoot(g: Dictionary) -> void:
 		slash = 0
 		slash_from = Transform3D(gun.basis.orthonormalized(), gun.position)
 		camera.rotation.z = [0.03, -0.03, 0.0, 0.045, 0.07][combo] * arena.hud.movement.value
-		if combo == ONE_ARC: # it swings you as much as you swing it
+		if combo == ONE_ARC: # the scythe swings the player as much as the player swings the scythe
 			body.speed += Vector3(0.9, -0.5, -0.4)
 			neck.speed += Vector3(-0.4, -1.4, 1.2)
 			torso.speed.y -= 2.4
@@ -1372,7 +1372,7 @@ func shoot(g: Dictionary) -> void:
 		if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(self, s.reach):
 			arena.toll.struck(-basis.z)
 		return
-	if arena.toll and is_instance_valid(arena.toll): # a dead boss's bell rings, whatever hits it
+	if arena.toll and is_instance_valid(arena.toll): # a dead boss's bell rings, whatever hits the bell
 		arena.toll.shot_at(self, aim_way(), s.get("flies", 0.0))
 	hand = (hand + 1) % hands.size() if one.pair() else 0 # left, right, left
 	recoil[hand] = 1.0
@@ -1434,7 +1434,7 @@ func shoot(g: Dictionary) -> void:
 func trail(to: Vector3, color: Color, width := 0.02, time := 0.05) -> void:
 	arena.tracer(flash_mesh.global_position, to, color, width, time, flash_mesh)
 
-# Everything along a line of fire: zombies it goes through, then where it stops.
+# Everything along a line of fire: zombies the shot goes through, then where the shot stops.
 func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 100.0, skip: Array[RID] = []) -> Dictionary:
 	var found := {hits = [], dead = [], end = from + dir * reach, wall = false}
 	while true:
@@ -1445,10 +1445,10 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 			return found
 		skip.append(hit.rid)
 		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
-		if hit.collider.has_meta("stone_hand"): # of whoever is the tower
+		if hit.collider.has_meta("stone_hand"): # the hand of the friend who is the tower
 			arena.haunt.struck(hit.collider.get_meta("stone_hand"), hit.position)
 			continue
-		if hit.collider.collision_layer & Arena.DEAD: # these never stop a shot
+		if hit.collider.collision_layer & Arena.DEAD: # dead bodies never stop a shot
 			hit.collider = who
 			if who is Arena.Enemy:
 				for b in who.parts:
@@ -1456,7 +1456,7 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 				hit.merge(who.struck(from, dir), true)
 			found.dead.append(hit)
 			continue
-		if hit.collider.has_meta("outline"): # roomier than what's in it
+		if hit.collider.has_meta("outline"): # the outline is roomier than the body inside
 			var met: Dictionary = who.struck(from, dir)
 			if not met or arena.ray(from, met.position, Arena.WORLD):
 				continue
@@ -1480,7 +1480,7 @@ func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 1
 			return found
 	return found
 
-# What one hit does. Returns whether it saved you the round.
+# What one hit does. Returns whether the hit saved the player the round.
 func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	hurts = int(hurts * (1 + TROPHY * trophies))
 	arena.gushes = "sheet" if s.get("pellets", 1) > 3 or s.damage > 400 else "jet"
@@ -1495,7 +1495,7 @@ func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	if not head and e.clings_on(hurts):
 		return false
 	if hit.has("piece"):
-		e.wound(hit.piece, hit.on_piece, (hurts if not s.has("flies") else 10) * (2 if "saw" in perks and e.is_limb(hit.piece) else 1)) # an arrow makes a small hole, or it would have nothing to stick in
+		e.wound(hit.piece, hit.on_piece, (hurts if not s.has("flies") else 10) * (2 if "saw" in perks and e.is_limb(hit.piece) else 1)) # an arrow makes a small hole, or the arrow would have nothing to stick in
 	e.hurt(int(hurts * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) and "saw" not in perks else 1.0)), head)
 	if head and was_alive and e.health <= 0 and "kin" in perks:
 		next_of_kin(e, s)
@@ -1518,7 +1518,7 @@ func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 
 # --- Arrows ---
 
-# power: how far the bow was drawn. many: with more than one, the outer two have a chain between them.
+# power: how far the bow was drawn. many: with more than one arrow, the outer two arrows have a chain in between.
 func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 	var s: Dictionary = g.stats.duplicate()
 	s.damage = int(s.damage * lerpf(0.15, 1, pow(power, 1.6)))
@@ -1532,7 +1532,7 @@ func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 		a.bolt = s.has("bolt")
 		var aside: float = (i - (s.get("pellets", 1) - 1) / 2.0) * s.get("spread", 0.0)
 		var dir := (aim_way() + camera.global_basis.x * aside).normalized()
-		a.velocity = dir * s.flies * lerpf(0.4, 1, power) + Vector3.UP * 0.9 # so it's true at about 15 metres
+		a.velocity = dir * s.flies * lerpf(0.4, 1, power) + Vector3.UP * 0.9 # so the arrow flies true at about 15 metres
 		a.position = camera.global_position
 		arena.game.add_child(a)
 		if i == s.get("pellets", 1) / 2 and s.has("winch"):
@@ -1556,14 +1556,14 @@ func loose(g: Dictionary, power := 1.0, many := 1) -> void:
 func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> void:
 	var far := Guns.at_range(s, camera.global_position.distance_to(hit.position))
 	var e = hit.collider
-	e.sliced = e.sliced or e.health > 0 # it makes a hole, it doesn't burst them
+	e.sliced = e.sliced or e.health > 0 # an arrow makes a hole, and doesn't burst enemies
 	if deal(hit, s, dir, int(s.damage * far)) and randf() < luck:
 		g.reserve = mini(g.reserve + 1, g.stats.reserve)
 	if "heavy" in perks:
 		hits += 1
 		if hits % 5 == 0 and e.rising <= 0:
 			e.launch(dir, 15)
-	if e.health <= 0 and e.rising <= 0 and hit.has("piece") and s.has("bolt"): # carried off its feet, and onto the wall if there is one
+	if e.health <= 0 and e.rising <= 0 and hit.has("piece") and s.has("bolt"): # carried off the feet, and onto the wall if there is one
 		e.limp()
 		e.maul(hit, s, dir, 15)
 	arena.hud.hit_marker(hit.head)
@@ -1577,7 +1577,7 @@ func scatter(s: Dictionary) -> float:
 func bullets(s: Dictionary) -> void:
 	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
 	var struck := {} # zombie: how many pellets
-	var dealt := {} # and how much they hurt
+	var dealt := {} # and how much the pellets hurt
 	var headshot := false
 	var saved := false
 	if "words" in perks and weapon().ammo == 0: # that was the last one
@@ -1612,7 +1612,7 @@ func bullets(s: Dictionary) -> void:
 			if arena.crane:
 				arena.crane.shot(shot.what, shot.end, s.damage)
 			if i == 0 and not s.has("blast"):
-				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides it
+				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides the impact
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage, true, "meat" if shot.hits else "masonry" if shot.wall else "airburst")
 		if i < 4: # enough to see the spread
@@ -1627,7 +1627,7 @@ func bullets(s: Dictionary) -> void:
 				shake = maxf(shake, 0.4)
 	if struck:
 		arena.hud.hit_marker(headshot)
-		# A moment after the bang. The more it hurts, the deeper.
+		# A moment after the bang. The more the shot hurts, the deeper the sound.
 		land("headshot" if headshot else "hit", dealt.values().max())
 	if s.has("knock"):
 		var push := -camera.global_basis.z
@@ -1648,12 +1648,12 @@ func took_head(e) -> void:
 				other.chill(0.6, 0, 120)
 	e.sliced = e.sliced or "sendoff" in perks # or there'd be nothing left to send
 
-# The rest of it goes at whoever is behind it, and takes them along.
+# The rest of the body flies at the enemy behind, and takes that enemy along.
 func send_off(e) -> void:
 	if e.rising > 0:
 		return
 	var way: Vector3 = ((e.position - position) * Vector3(1, 0, 1)).normalized()
-	var next: Node3D = nearest(e.position + way * 4, 7, [e]) # not one that's in front of it
+	var next: Node3D = nearest(e.position + way * 4, 7, [e]) # not an enemy in front of the body
 	if next:
 		e.throw_to([next.position + Vector3.UP * (0.5 if next.crawling else 1.1)], int(180 * sqrt(e.toughness(arena.wave))), false)
 	else:
@@ -1679,7 +1679,7 @@ func next_of_kin(from, s: Dictionary) -> void:
 		if e.health > 0:
 			return
 
-# What a shot does to the dead and to what's left of them.
+# What a shot does to the dead and to what's left of the dead.
 func maul(dead: Array, s: Dictionary, dir: Vector3) -> void:
 	var force: float = clampf(5 + s.damage * 0.07, 6, 18) / pow(s.get("pellets", 1), 0.7) * (1.4 if s.has("knock") else 1.0)
 	for hit: Dictionary in dead:
@@ -1692,7 +1692,7 @@ func maul(dead: Array, s: Dictionary, dir: Vector3) -> void:
 				left.damage = int(s.damage * Guns.at_range(s, camera.global_position.distance_to(hit.position)))
 			hit.collider.maul(hit, left, dir, force)
 
-# Bodies and bits don't lie still when you run through them.
+# Bodies and bits don't lie still when the player runs through the bodies and bits.
 func wade() -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if flat.length() < 2 or not is_on_floor():
@@ -1751,7 +1751,7 @@ func lightning(s: Dictionary) -> void:
 		else:
 			trail(to, Color(s.glow), s.get("wide", 0.07), 0.15)
 		at.slow = 1.0
-		if s.has("wide") and done.size() > 2: # they're fried, and don't all burst
+		if s.has("wide") and done.size() > 2: # the enemies are fried, and don't all burst
 			at.sliced = true
 			smith.fry(at)
 		if done.size() < 2:
@@ -1777,7 +1777,7 @@ func beam(s: Dictionary) -> void:
 		return
 	var shot := trace(aim_way(), s.pierce)
 	for hit: Dictionary in shot.hits:
-		if hit.collider.frozen > 0 and held_for < 0.1: # let go and click again to shatter it
+		if hit.collider.frozen > 0 and held_for < 0.1: # let go and click again to shatter the frozen enemy
 			hit.collider.hurt(1)
 			continue
 		hit.collider.chill(s.chill, s.damage, s.shatter)
@@ -1794,19 +1794,19 @@ func grab(s: Dictionary) -> void:
 	var from := camera.global_position
 	var shot := trace(aim_way(), 0)
 	var reach := minf(from.distance_to(shot.end), 22)
-	var at := from + aim_way() * maxf(reach - 1.6, 1.5) # clear of the wall it hit
+	var at := from + aim_way() * maxf(reach - 1.6, 1.5) # clear of the wall the shot hit
 	at.y = position.y + 2.2
-	var aimed: Vector3 = from + aim_way() * reach + Vector3.DOWN # those overhead come down to it
+	var aimed: Vector3 = from + aim_way() * reach + Vector3.DOWN # enemies overhead come down to this point
 	caught = get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return not holds.keeps(e) and minf(e.position.distance_to(at), e.position.distance_to(aimed)) < s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
 	caught += arena.carriers.to_grab(at, aimed, s.radius)
 	for e in caught:
 		e.grab(at)
 	arena.rest.pulled(at, s.radius)
 	arena.burst(at, Color(s.glow), 40)
-	if not caught and not (ledge.out_there() and arena.debt.blast(aimed + Vector3.UP, s.radius)) and s.has("stone"): # it plucks them off the wall
+	if not caught and not (ledge.out_there() and arena.debt.blast(aimed + Vector3.UP, s.radius)) and s.has("stone"): # the gravity gun plucks stones off the wall
 		smith.tear_out(aimed)
 
-# Each flies from where it floats to the point you're aiming at. The nearest goes first and they come down one after another.
+# Each caught enemy flies from where the enemy floats to the point the player is aiming at. The nearest goes first and the enemies come down one after another.
 func fling(s: Dictionary) -> void:
 	var from := camera.global_position
 	var dir := aim_way()
@@ -1818,7 +1818,7 @@ func fling(s: Dictionary) -> void:
 			skip.append(b.get_rid())
 	var shot := trace(dir, 0, from, 100.0, skip)
 	var goals := [shot.end + shot.get("normal", Vector3.ZERO) * 0.3]
-	if arena.is_roof(goals[0]) and goals[0].y > arena.floor_y(arena.wave) - 0.6: # where two slabs of it meet, its surface can face sideways
+	if arena.is_roof(goals[0]) and goals[0].y > arena.floor_y(arena.wave) - 0.6: # where two slabs of the roof meet, the surface can face sideways
 		goals[0].y = maxf(goals[0].y, arena.floor_y(arena.wave) + 0.3)
 	if not shot.hits and (not shot.wall or arena.is_low_edge(shot.end + dir * 0.1)):
 		goals = arena.way_out(from, dir if not shot.wall else Vector3(dir.x, 0, dir.z).normalized())
@@ -1832,7 +1832,7 @@ func fling(s: Dictionary) -> void:
 		get_tree().create_timer(i * 0.045, false).timeout.connect(caught[i].throw_to.bind(goals, s.damage, shot.wall, from))
 	caught = []
 
-# Whoever is in front of you, alive ("enemies") or not ("bodies").
+# Every enemy in front of the player, alive ("enemies") or not ("bodies").
 func in_front(group: String, reach: float) -> Array:
 	return (get_tree().get_nodes_in_group(group) + (get_tree().get_nodes_in_group("hanging") if group == "enemies" else [])).filter(func(e) -> bool:
 		if holds.keeps(e):
@@ -1840,13 +1840,13 @@ func in_front(group: String, reach: float) -> Array:
 		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and (e.boss or e.giant) else e.position) - position
 		return to.length() < reach + (1.1 if group == "enemies" and e.upset is Arena.Enemy.Brink else 0.0) and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
 
-# Hits with whatever is in your hands. Drops a reload to do it.
-# V: a tap hits with whatever is in your hands. Kept down it puts away what you hit with, or gets your axe out (the user). With somebody
-# in reach it hits at once; else it waits until you let go, so you don't chop at nothing each time you put it away.
+# Hits with whatever is in the player's hands. Drops a reload to do so.
+# V: a tap hits with whatever is in the player's hands. V kept down puts away what the player hits with, or gets the axe out (the user). With an enemy
+# in reach the blow comes at once; else the blow waits until the player lets go of V, so the player doesn't chop at nothing each time the axe is put away.
 func v(delta: float) -> void:
 	if Input.is_action_just_pressed("melee"):
 		v_down = 0.0
-		var slams: bool = graft.worn() and not (axe and axe.out()) # which is what that arm does with it (graft.gd), but with nobody about it's for the axe
+		var slams: bool = graft.worn() and not (axe and axe.out()) # V kept down slams with the brute's arm (graft.gd), but with no enemy about V is for the axe
 		v_waits = (holds.has("club") or holds.has("staff") or axe != null and (axe.can_draw() or axe.out())) and in_front("enemies", axe.REACH if axe and axe.out() else MELEE.reach).is_empty() and not (slams and arena.near(position, 7.0))
 		if not v_waits:
 			melee()
@@ -1889,7 +1889,7 @@ func melee() -> void:
 		return
 	swing_it(blow_lands)
 
-# With whatever is in your hands. lands: what happens when it gets there.
+# With whatever is in the player's hands. lands: what happens when the blow gets there.
 func swing_it(lands: Callable) -> void:
 	reloading = 0
 	draw = 0
@@ -1898,26 +1898,26 @@ func swing_it(lands: Callable) -> void:
 	cooldown = maxf(cooldown, MELEE.delay * 0.8)
 	stamina -= MELEE.cost
 	rested = 0
-	body.speed += Vector3(0.2, 0.2, 0.5) # back, and then with it
+	body.speed += Vector3(0.2, 0.2, 0.5) # back, and then along with the blow
 	neck.speed += Vector3(0.5, -0.4, 0.6)
-	if arena.rest.for_boots() and lands == blow_lands: # with your boot, if it's on the floor
+	if arena.rest.for_boots() and lands == blow_lands: # with the player's boot, if the target is on the floor
 		limbs.kicked = 0.0
 		limbs.stamps = arena.rest.looks_down() or arena.rest.at_grave()
 		limbs.only_boot = in_front("enemies", MELEE.reach).is_empty()
 	arena.play("scuff" if limbs.kicked == 0 and limbs.only_boot else "whip" if weapon().id in WHIPS else "butt")
 	for e in in_front("enemies", MELEE.reach):
-		if e.upset is Arena.Enemy.Brink: # you step in and put your weight behind it
+		if e.upset is Arena.Enemy.Brink: # the player steps in and puts weight behind the blow
 			velocity += ((e.position - position) * Vector3(1, 0, 1)).normalized() * 8
 			edge.yours()
 			break
 	get_tree().create_timer(MELEE.lands, false).timeout.connect(lands)
 
-# Moves the gun, and the hands on it, through a blow. Takes where it would be and returns where it goes.
+# Moves the gun, and the hands on the gun, through a blow. Takes where the gun would be and returns where the gun goes.
 func strike(hip: Transform3D) -> Transform3D:
 	if limbs.only_boot and limbs.kicked < BLOW_TIME:
 		return hip
 	var left: Node3D = hands[0].get_node("left")
-	if weapon().id in WHIPS: # the other hand lets go and stays behind, or keeps its own pistol
+	if weapon().id in WHIPS: # the other hand lets go and stays behind, or keeps the other pistol
 		if WHIPS[weapon().id] == "left":
 			left = hands[0].get_node("right")
 		var i := 1
@@ -1943,7 +1943,7 @@ func strike(hip: Transform3D) -> Transform3D:
 		n += 1
 	return poses[n - 1].interpolate_with(poses[n], ease_blow(inverse_lerp(times[n - 1], times[n], blow), n))
 
-# It speeds up into the hit.
+# The blow speeds up into the hit.
 func ease_blow(t: float, part: int) -> float:
 	return t * t if part == 2 else smoothstep(0, 1, t)
 
@@ -1978,12 +1978,12 @@ func blow_lands() -> void:
 			arena.hud.hit_marker(false)
 			found = true
 			continue
-		if e.vaults and not e.clinging and e.rising > e.RISE * 0.18 and e.rising < e.RISE * 0.76 and e.kind != "brute": # it only holds on by its hands
+		if e.vaults and not e.clinging and e.rising > e.RISE * 0.18 and e.rising < e.RISE * 0.76 and e.kind != "brute": # the climbing zombie only holds on by the hands
 			e.loses_hold(-basis.z)
 			arena.hud.hit_marker(false)
 			found = true
 			continue
-		if e.upset is Arena.Enemy.Brink: # that's all it takes, unless he gets hold of your arm
+		if e.upset is Arena.Enemy.Brink: # one blow is enough, unless the zombie gets hold of the player's arm
 			if not e.upset.catches(self):
 				e.stagger((e.position - position).normalized(), 9 * tired)
 				Arena.Enemy.Brink.learnt(e)
@@ -1994,7 +1994,7 @@ func blow_lands() -> void:
 		Arena.Enemy.Brink.learnt(e)
 		if e.giant:
 			e.bash(position)
-		elif e.rising <= 0 and not e.upset and e.is_ahead(position, -basis.z): # up on the edge he needs both arms
+		elif e.rising <= 0 and not e.upset and e.is_ahead(position, -basis.z): # up on the edge the zombie needs both arms
 			e.wound(3 if randf() < 0.3 else 0, Vector3(randf_range(-0.1, 0.1), randf_range(0, 0.15), -0.1), 45)
 		e.hurt(int(MELEE.damage * sqrt(e.toughness(arena.wave)) * tired * (3 if stomp else 1)))
 		if stomp:
@@ -2034,14 +2034,14 @@ func reap(s: Dictionary, cut: int) -> void:
 	arena.rush.swung(s.reach)
 	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)
 	targets.sort_custom(func(a, b) -> bool: return a.position.dot(way) < b.position.dot(way))
-	for b: RigidBody3D in in_front("gibs", s.reach): # before there are new ones
+	for b: RigidBody3D in in_front("gibs", s.reach): # before there are new gibs
 		if b.has_meta("strung"): # half a parasite
 			arena.spray(b.position, way, 0.6)
 			arena.Leech.cut_loose(b, way)
 	arena.rest.reaped(s.reach, way)
 	for w: Node3D in in_front("warheads", s.reach):
 		cuts_bomb(w)
-	if holds.has("sewn"): # its blade counts whichever way you look
+	if holds.has("sewn"): # the scythe's blade counts whichever way the player looks
 		holds.on.sewn.beaten_off()
 	var healed := false
 	for i in targets.size():
@@ -2057,7 +2057,7 @@ func reap(s: Dictionary, cut: int) -> void:
 				arena.play("harvest")
 				healed = true
 
-# A blade meets a warhead that lies about, and that sets it off like a shot does (the user).
+# A blade meets a warhead that lies about, and the blade sets the warhead off like a shot does (the user).
 func cuts_bomb(w: Node3D) -> void:
 	if w.mood not in ["lies", "held", "thrown"]:
 		return
@@ -2068,8 +2068,8 @@ func cuts_bomb(w: Node3D) -> void:
 	shake = maxf(shake, 0.5)
 	w.shot()
 
-# And the one somebody carries: only if the blade gets to that before it gets to him, so from behind, or when you look right at it. Cut him
-# down from the front and it's yours. Returns whether it did.
+# And the warhead a zombie carries: only if the blade gets to the warhead before the blade gets to the zombie, so from behind, or when the player looks right at the warhead. Cut the zombie
+# down from the front and the warhead is the player's. Returns whether the blade got to the warhead.
 func cuts_load(e: Node3D, normal: Vector3) -> bool:
 	if e.health <= 0 or not e.gear or e.gear.what != "bomb" or not e.gear.on_him():
 		return false
@@ -2113,10 +2113,10 @@ func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
 	health = mini(health + s.heal, max_health)
 	if e.rising <= 0:
 		e.slice(plane, way)
-	else: # still in its grave
+	else: # still in the grave
 		e.sever(1, way * 3 + Vector3.UP * 5)
 
-# Where the blade meets a body: where you look, a little lower, but never past its edges.
+# Where the blade meets a body: where the player looks, a little lower, but never past the body's edges.
 func blade_through(e) -> Vector3:
 	var chest: Vector3 = e.pieces[0].mesh.global_position
 	var eye := camera.global_position
@@ -2125,21 +2125,21 @@ func blade_through(e) -> Vector3:
 	var side := Vector3(off.x, 0, off.z).limit_length(0.12)
 	return chest + Vector3(side.x, clampf(off.y, -0.5, 0.5) - randf_range(0, 0.45), side.z) * e.size
 
-# bite: by the parasite on your face, the only one who can hurt you while it's there.
+# bite: by the parasite on the player's face, the only enemy that can hurt the player while the parasite is there.
 func hurt(damage: int, from: Vector3, bite := false) -> void:
-	if suit and not arena.over and not god and not (arena.coop and arena.coop.busy): # it takes that for you
+	if suit and not arena.over and not god and not (arena.coop and arena.coop.busy): # the iron coffin takes the damage for the player
 		suit.hit(damage, from)
 		return
 	if arena.over or god or down or arena.coop and arena.coop.busy or not bite and (safe > 0 or not holds.can_you(Holds.HURT)):
 		return
-	if holds.has("throat") and holds.on.throat.catches(damage, from): # whoever you're holding got that
+	if holds.has("throat") and holds.on.throat.catches(damage, from): # the enemy the player is holding got the damage
 		return
 	if edge.how and not bite:
 		damage = edge.takes(damage, from)
 		if damage <= 0:
 			return
 	damage = smith.blocks(damage, from) if not bite else damage
-	if arena.collapse: # down there they cost you time
+	if arena.collapse: # down there enemies cost the player time
 		damage = arena.collapse.takes(damage, from)
 	safe = HURT_DELAY
 	trophies = 0
@@ -2147,7 +2147,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))
 	shake = maxf(shake, 0.75 + damage * 0.015)
-	# It throws you the way it was going: your head and your feet, and the gun even more.
+	# The hit throws the player the way the hit was going: the head and the feet, and the gun even more.
 	var away := -Vector3(side.x, 0, side.z).normalized() * clampf(damage / 22.0, 0.7, 1.4)
 	velocity += basis * away * 1.8
 	velocity_was = velocity
@@ -2155,14 +2155,14 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	neck.speed += Vector3(away.z * 2.0 - 0.3, -away.x * 1.3, -away.x * 1.9)
 	arms.speed += away * lerpf(1.7, 0.9, heft) + Vector3.DOWN * 0.6
 	wrist.speed += Vector3(away.z * 2.5 - 1.2, -away.x * 3.6, -away.x * 3.4)
-	if not limbs.place.is_valid(): # what it only touched
+	if not limbs.place.is_valid(): # what the arm only touched
 		limbs.out *= 0.3
 	var out_there: Dictionary = ledge.edge if ledge.over > 0.55 and not bite else {}
 	ledge.let_go()
 	arena.play("wounded" if bite else "gut_punch", null, 1.11 - minf(damage / 100.0, 0.31))
 	if health > 0:
 		arena.play("pain" if damage < 22 else "winded_hit", null, randf_range(0.87, 1.12))
-		if out_there: # you had your belly on the stone, and somebody behind you
+		if out_there: # the player had the belly on the stone, and an enemy behind
 			edge.shoved(out_there.out, "push")
 		return
 	if edge.how and edge.how != "falls":
@@ -2170,7 +2170,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 		return
 	done_for(from)
 
-# With no health left: friends can still help you up. Alone it's over.
+# With no health left: friends can still help the player up. Alone the game is over.
 func done_for(from: Vector3) -> void:
 	if last.begins(from):
 		return

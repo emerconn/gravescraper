@@ -1,14 +1,14 @@
 extends Node3D
-# The bottomless grave. You throw a small coffin. It slams down as a big one, something rattles in it, the lid flies open, and
-# there's no bottom in it: a shaft that goes down for ever. Everybody around is dragged across the floor and over its edge, with
-# whatever lies about, and it pulls at you too. Then the lid falls shut, it can't hold them, and it bursts (the user: "a coffin
+# The bottomless grave. The player throws a small coffin. The coffin slams down as a big coffin, something rattles inside, the lid flies open, and
+# there's no bottom in the coffin: a shaft that goes down for ever. Everybody around is dragged across the floor and over the coffin's edge, with
+# whatever lies about, and the coffin pulls at the player too. Then the lid falls shut, the coffin can't hold the dead, and the coffin bursts (the user: "a coffin
 # thing that i throw and then theres a coffin on the ground that opens up and all the zombies nearby get sucked in").
-# `position` is the floor under it.
+# `position` is the floor under the coffin.
 
 const Arena := preload("res://game/arena.gd")
 const Shell := preload("res://game/shell.gd")
 const Wreck := preload("res://game/wreck.gd")
-const GROWS := 0.22 # seconds until it's as big as it gets
+const GROWS := 0.22 # seconds until the coffin has grown to full size
 const OPENS := 0.85 # until the lid is off
 const HOLDS := 4.6
 const LASTS := HOLDS
@@ -16,15 +16,15 @@ const SHUTS := 0.75 # from the lid falling to the bang
 const PULL := 11.0 # metres
 const YOU := 7.0 # and you
 const EATS := 1.15
-const FALLS := 0.42 # seconds that somebody needs to go down it
+const FALLS := 0.42 # seconds that an enemy needs to go down the shaft
 const BANG := {reach = 5.5, damage = 150}
 const BITS := 150
-const PAYS := 40 # for each it swallowed
-const RIM := 0.66 # how high it is
-const WIDE := [[-1.3, -1.02, 0.72], [-1.02, -0.72, 0.92], [-0.72, -0.3, 1.12], [-0.3, 0.15, 1.02], [0.15, 0.6, 0.9], [0.6, 1.0, 0.78], [1.0, 1.3, 0.66]] # along it: from, to, how wide
+const PAYS := 40 # for each enemy the coffin swallowed
+const RIM := 0.66 # how high the coffin is
+const WIDE := [[-1.3, -1.02, 0.72], [-1.02, -0.72, 0.92], [-0.72, -0.3, 1.12], [-0.3, 0.15, 1.02], [0.15, 0.6, 0.9], [0.6, 1.0, 0.78], [1.0, 1.3, 0.66]] # along the coffin: from, to, how wide
 const WOOD := ["5a4224", "46331a", "664c2a", "503a1e"]
 
-# What you see when you look into it: a shaft worked out from where your eyes are, that everything falls down.
+# What the player sees when looking into the coffin: a shaft worked out from where the player's eyes are, that everything falls down.
 const ABYSS := """
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
@@ -57,32 +57,32 @@ void fragment() {
 }
 """
 static var abyss_look: ShaderMaterial
-static var made := {} # its meshes
+static var made := {} # the coffin's meshes
 
 var arena: Node3D
 var velocity := Vector3.ZERO
-var theirs := false # a friend threw it: you only see it
-var look: Node3D # the small one, while it flies
-var t := -1.0 # seconds since it landed
+var theirs := false # a friend threw the coffin: the player at this machine only sees the coffin
+var look: Node3D # the small coffin, while the coffin flies
+var t := -1.0 # seconds since the coffin landed
 var flown := 0.0
 var coffin: Node3D
 var lid: Node3D
 var seam: MeshInstance3D # what shines out of the crack
 var rings: Array[MultiMeshInstance3D] = [] # what's sucked in, in two colours: along the floor, and out of the air
-var dust := [] # each piece of it: [how far out, where around, how fast, how high]
+var dust := [] # each piece of the dust: [how far out, where around, how fast, how high]
 var glow := OmniLight3D.new()
-var going := [] # who's on the way down: [their body, where it was, seconds]
-var since := {} # when it got hold of whom
+var going := [] # enemies on the way down: [the enemy's body, where the body was, seconds]
+var since := {} # when the coffin got hold of which enemy
 var eaten := 0
 var next_crate := 0.0
 var next_bite := 0.0
 var done := {}
-var hum: Node # it goes on for as long as the lid is open
+var hum: Node # the hum goes on for as long as the lid is open
 var angle := 0.0 # of the lid
 var swing := 0.0
-var left := HOLDS # seconds it stays open, for the display
+var left := HOLDS # seconds the coffin stays open, for the display
 
-# --- What it's made of ---
+# --- What the coffin is made of ---
 
 static func abyss() -> ShaderMaterial:
 	if not abyss_look:
@@ -91,7 +91,7 @@ static func abyss() -> ShaderMaterial:
 		abyss_look.shader.code = ABYSS
 	return abyss_look
 
-# Boxes: [size, middle, colour]. The lid's lie as if its hinge were at zero.
+# Boxes: [size, middle, colour]. The lid's boxes lie as if the lid's hinge were at zero.
 static func boxes(of: String) -> Array:
 	var all := []
 	for i in WIDE.size():
@@ -107,7 +107,7 @@ static func boxes(of: String) -> Array:
 				if i > 0: # where one is wider than the next
 					var before: float = WIDE[i - 1][2]
 					all.append([Vector3(absf(w - before) / 2 + 0.07, RIM - 0.02, 0.05), Vector3(side * (w + before) / 4, RIM / 2, from), WOOD[(i + 2) % 4]])
-				if i in [1, 4]: # iron round it
+				if i in [1, 4]: # iron round the coffin
 					all.append([Vector3(0.05, RIM - 0.06, 0.11), Vector3(side * (w / 2 + 0.045), RIM / 2, middle), "1c1a1c"])
 		else:
 			all.append([Vector3(w + 0.1, 0.09, long), Vector3(-0.56, 0.045, middle), WOOD[i % 4]])
@@ -128,7 +128,7 @@ static func mesh(of: String) -> Mesh:
 	if of not in made:
 		if of in ["box", "lid"]:
 			made[of] = Shell.leaf_mesh(boxes(of))
-		else: # the opening, or what shines out of it while the lid is still on
+		else: # the opening, or what shines out of the coffin while the lid is still on
 			var tool := SurfaceTool.new()
 			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 			for w: Array in WIDE:
@@ -139,7 +139,7 @@ static func mesh(of: String) -> Mesh:
 			made[of] = tool.commit()
 	return made[of]
 
-# All of it as big as it gets, lid and all: [the whole, the lid, the opening]
+# The whole coffin at full size, lid and all: [the whole, the lid, the opening]
 static func whole() -> Array:
 	var root := Node3D.new()
 	var parts := []
@@ -154,7 +154,7 @@ static func whole() -> Array:
 		parts.append(m)
 	return [root, parts[1], parts[2]]
 
-# As it is in your hand.
+# As the coffin is in the player's hand.
 static func model() -> Node3D:
 	var root := Node3D.new()
 	var small: Node3D = whole()[0]
@@ -262,11 +262,11 @@ func fly(delta: float) -> void:
 		arena.play("casket_skip", position)
 	elif hit or flown > 3:
 		var here: Vector3 = hit.position if hit else position
-		var under: Dictionary = arena.ray(here + Vector3.UP * 0.3, here + Vector3.DOWN * 8, Arena.SOLID) # it may have met somebody's head
+		var under: Dictionary = arena.ray(here + Vector3.UP * 0.3, here + Vector3.DOWN * 8, Arena.SOLID) # the coffin may have met an enemy's head
 		position = under.position if under else here
-		rotation = Vector3(0, atan2(-velocity.z, velocity.x) if Vector2(velocity.x, velocity.z).length() > 0.5 else randf() * TAU, 0) # flat, and its lid opens away from you, so you look into it
+		rotation = Vector3(0, atan2(-velocity.z, velocity.x) if Vector2(velocity.x, velocity.z).length() > 0.5 else randf() * TAU, 0) # flat, and the lid opens away from the player, so the player looks into the coffin
 		var cell: Vector2i = arena.cell_of(position)
-		if not theirs and arena.map.get(cell) == "c" and absf(position.y - Arena.floor_y(arena.wave) - Arena.CRATE_H) < 0.1: # it goes through a crate, or it would hang there once that's gone
+		if not theirs and arena.map.get(cell) == "c" and absf(position.y - Arena.floor_y(arena.wave) - Arena.CRATE_H) < 0.1: # the coffin goes through a crate, or the coffin would hang there once the crate is gone
 			arena.smash(cell, Vector3.UP)
 			position.y -= Arena.CRATE_H
 		if not theirs and arena.coop:
@@ -275,7 +275,7 @@ func fly(delta: float) -> void:
 	else:
 		position = to
 
-# It's down, and as big as a coffin.
+# The coffin is down, and as big as a real coffin.
 func open() -> void:
 	t = 0.0
 	look.hide()
@@ -283,7 +283,7 @@ func open() -> void:
 	coffin.scale = Vector3.ONE * 0.36
 	arena.play("plant_pit", position)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.0 - arena.player.position.distance_to(position) / 16, 0.2, 0.8))
-	arena.by_itself(func() -> void: # everybody has their own
+	arena.by_itself(func() -> void: # every machine makes separate dust and cracks
 		Wreck.dust(arena, position + Vector3.UP * 0.1, 1.2)
 		Wreck.cracks(arena, position + Vector3.UP * 0.01, 1.7, 7))
 
@@ -308,7 +308,7 @@ func fling_open() -> void:
 		arena.shell.shock(position + Vector3.UP * 1.7, 4.5)
 		arena.shell.open_roof(position + Vector3.UP * 1.7, 1.5)
 
-# How far it reaches by now: first those next to it, then everybody.
+# How far the coffin reaches by now: first the enemies next to the coffin, then everybody.
 func reach() -> float:
 	return lerpf(3.0, PULL, smoothstep(0, HOLDS * 0.5, t - OPENS))
 
@@ -321,7 +321,7 @@ func drag(delta: float) -> void:
 	for e in arena.near(position + Vector3.UP * 0.4, reach()):
 		if arena.player.holds.keeps(e):
 			continue
-		if e.boss or e.slams: # too much of it for the hole, but it loses some
+		if e.boss or e.slams: # too big for the hole, but the enemy loses some flesh
 			if bites:
 				e.hurt(int(90 * sqrt(arena.Enemy.toughness(arena.wave))))
 				if e.health > 0 and not e.boss:
@@ -339,12 +339,12 @@ func drag(delta: float) -> void:
 			since[id] = t
 			e.grab(from)
 			arena.play_for_all("pulled_under", from, e.throat)
-		# Off its feet, along the floor, faster and faster, and over the edge.
+		# Off the floor, along the floor, faster and faster, and over the edge.
 		var way := hole - from
 		var flat := Vector2(way.x, way.z).length()
 		var pace := lerpf(0.5, 2.6, smoothstep(0, 1.1, t - since[id]))
 		if flat > 2.0:
-			way.y = position.y + (0.45 if not arena.ray(from, from + (way * Vector3(1, 0, 1)).normalized() * 1.6, Arena.WORLD) else 1.9) - from.y # or over what's in its way
+			way.y = position.y + (0.45 if not arena.ray(from, from + (way * Vector3(1, 0, 1)).normalized() * 1.6, Arena.WORLD) else 1.9) - from.y # or over what's in the enemy's way
 		if flat < 3.0: # the crowd in front of the hole doesn't push each other away
 			e.parts[0].collision_mask = Arena.SOLID | Arena.ROOF
 		e.held = 0.7
@@ -385,12 +385,12 @@ func swallow(e: Node3D) -> void:
 	eaten += 1
 	gulp(e.position + Vector3.UP)
 	sink(e)
-	e.sliced = true # nothing of it is left to burst
-	arena.slay(e) # also one that's still coming out of its host, or it would count as alive for ever
+	e.sliced = true # nothing of the enemy is left to burst
+	arena.slay(e) # also a parasite still coming out of a host, or the parasite would count as alive for ever
 	if is_instance_valid(e):
 		e.queue_free()
 
-# What you see of it going down: a copy, because it's dead already.
+# What the player sees of the enemy going down: a copy, because the enemy is dead already.
 func sink(e: Node3D) -> void:
 	var middle := over_it()
 	var husk := Node3D.new()
@@ -423,7 +423,7 @@ func gulp(at: Vector3) -> void:
 	arena.spray(at, (mouth() - at).normalized(), 1.6)
 	arena.play("swallow_pit", at, randf_range(0.79, 1.16))
 
-# It pulls at you, too: you can get away, but not standing still.
+# The coffin pulls at the player, too: the player can get away, but not standing still.
 func tug(delta: float) -> void:
 	var me = arena.player
 	var off: Vector3 = position - me.position
@@ -437,7 +437,7 @@ func tug(delta: float) -> void:
 	if far < 1.5 and me.safe <= 0:
 		me.hurt(18, position)
 
-# It couldn't hold them: planks, bones and blood, and a push that throws everybody.
+# The coffin couldn't hold the dead: planks, bones and blood, and a push that throws everybody.
 func give_back() -> void:
 	arena.play("pit_burst", position)
 	arena.by_itself(burst_open)
@@ -459,7 +459,7 @@ func burst_open() -> void:
 		var at := coffin.global_transform.orthonormalized() * Transform3D(Basis(), Vector3(side * w[2] / 2, 0.4, (w[0] + w[1]) / 2))
 		var paint := Arena.matte(Color(WOOD[k % 4]))
 		arena.gib_body(Arena.mesh_box(size, paint), at, AABB(-size / 2, size), at.basis.x * side * randf_range(4, 9) + Vector3.UP * randf_range(2, 6), paint)
-	for k in clampi(eaten * 2 if not theirs else 6, 0, 12): # what's left of them
+	for k in clampi(eaten * 2 if not theirs else 6, 0, 12): # what's left of the swallowed enemies
 		var size := Vector3(0.075, 0.075, randf_range(0.2, 0.42))
 		var paint := Arena.matte(Color(["c9bd9a", "a89a78", "8a1a14"][k % 3]))
 		arena.gib_body(Arena.mesh_box(size, paint), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * 6), mouth()), AABB(-size / 2, size), Vector3(randfn(0, 3), randf_range(4, 9), randfn(0, 3)), paint)
@@ -473,7 +473,7 @@ func _process(delta: float) -> void:
 	if t < 0:
 		return
 	var rest := OPENS + HOLDS - t
-	# The box: it slams down, jumps with every knock, and in the end it swells.
+	# The box: the box slams down, jumps with every knock, and in the end the box swells.
 	var u := clampf(t / GROWS, 0, 1)
 	var size := lerpf(0.36, 1.0, u) * (1 + 0.16 * sin(u * PI))
 	var swells := smoothstep(0.2, SHUTS, -rest)
@@ -481,7 +481,7 @@ func _process(delta: float) -> void:
 	var shakes := 0.012 * float(rest > 0) + 0.05 * swells + 0.02 * float(t > 0.36 and t < OPENS)
 	coffin.position = Vector3(randfn(0, 1), absf(randfn(0, 1)), randfn(0, 1)) * shakes
 	coffin.rotation = Vector3(randfn(0, 1), randfn(0, 0.5), randfn(0, 1)) * shakes * 0.5
-	# The lid: a heavy one, on its hinge.
+	# The lid: a heavy lid, on a hinge.
 	var wants := -1.95 if t >= OPENS and rest > 0 else 0.0
 	swing += ((wants - angle) * (60.0 if wants else 90.0) - swing * (7.0 if wants else 3.0)) * delta
 	angle += swing * delta

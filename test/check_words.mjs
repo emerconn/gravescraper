@@ -1,0 +1,94 @@
+// Nouns only: no comment, note, test message or text in the game may say a pronoun, because the user can't tell who or what a pronoun means.
+//   node test/check_words.mjs                 every pronoun in the repo, with the file and the line (part of the suite `notes`)
+//   node test/check_words.mjs game/edge.gd    only in these files
+// Code itself is left alone: the test looks at comments, at sentences in quotes and at Markdown. Words in `backticks` are names, and don't count.
+import {execFileSync} from 'node:child_process';
+import {lstatSync, readFileSync} from 'node:fs';
+import {relative, resolve} from 'node:path';
+const words = 'it|its|it.s|it.d|it.ll|itself|they|them|their|theirs|they.re|they.ve|they.d|they.ll|themselves|he|him|his|himself|he.s|he.d|he.ll|she|her|hers|herself|she.s|those|these|whoever|whomever|whom|somebody|someone|somebody.s|someone.s|one.s|ones|that.s'.replaceAll('.', "'");
+const pronoun = RegExp(`(?<![\\w$.%{/\`-])(?:${words})(?![\\w\`(\\[=]|\\.[a-z_])`, 'gi');
+export const pronouns = text => text.replace(/`[^`]*`/g, '`x`').match(pronoun) ?? [];
+
+// Where a file has text for people: [from, to] of each comment, each sentence in quotes and each line of Markdown.
+export function texts(file, t) {
+	const all = [], lines = (from, part) => { for (const m of part.matchAll(/[^\n]+/g)) all.push([from + m.index, from + m.index + m[0].length]); };
+	if (file.endsWith('.md')) {
+		let at = 0, code = false, head = t.startsWith('---\n');
+		t.split('\n').forEach((line, i) => {
+			if (head && i && line === '---') head = false;
+			else if (!head) {
+				if (line.startsWith('```')) code = !code;
+				else if (!code) all.push([at, at + line.length]);
+			}
+			at += line.length + 1;
+		});
+		return all;
+	}
+	if (file.endsWith('.html')) {
+		let at = 0;
+		for (const m of t.matchAll(/<(script|style)[^>]*>([^]*?)<\/\1>/g)) {
+			lines(at, t.slice(at, m.index));
+			const from = m.index + m[0].indexOf('>') + 1;
+			for (const [a, b] of texts('x.js', m[2])) all.push([a + from, b + from]);
+			at = m.index + m[0].length;
+		}
+		lines(at, t.slice(at));
+		return all;
+	}
+	const js = /\.(m?js|jsonc?)$/.test(file), gd = file.endsWith('.gd'), shell = /\.(sh|ya?ml)$|Dockerfile$/.test(file);
+	const end = i => { const e = t.indexOf('\n', i); return e < 0 ? t.length : e; };
+	let before = '';
+	for (let i = 0; i < t.length;) {
+		const c = t[i];
+		if (!js && c === '#' && (gd || !i || /\s/.test(t[i - 1]))) { all.push([i + 1, end(i)]); i = end(i); continue; }
+		if (js && t.startsWith('//', i) && t[i - 1] !== ':') { all.push([i + 2, end(i)]); i = end(i); continue; }
+		if (js && t.startsWith('/*', i)) { const e = t.indexOf('*/', i); lines(i + 2, t.slice(i + 2, e)); i = e + 2; continue; }
+		if (t.startsWith('"""', i)) { // a shader
+			const e = t.indexOf('"""', i + 3);
+			for (const m of t.slice(i + 3, e).matchAll(/\/\/([^\n]*)/g)) all.push([i + 5 + m.index, i + 5 + m.index + m[1].length]);
+			i = e + 3; continue;
+		}
+		if (js && c === '`') {
+			let j = i + 1;
+			while (j < t.length && t[j] !== '`') j += t[j] === '\\' ? 2 : 1;
+			all.push([i + 1, j]); i = j + 1; continue;
+		}
+		if ((c === '"' || c === "'") && !((js || shell) && c === "'" && /[\w]/.test(t[i - 1] ?? ''))) {
+			let j = i + 1;
+			while (j < t.length && t[j] !== c && !(t[j] === '\n' && !shell)) j += t[j] === '\\' ? 2 : 1;
+			if (!/^[\w./-]*$/.test(t.slice(i + 1, j)) && !file.endsWith('shapes.gd')) all.push([i + 1, j]); // shapes.gd has measured numbers in quotes
+			i = j + 1; continue;
+		}
+		if (js && c === '/' && '(,=:[!&|?{};\n'.includes(before)) { // a regular expression
+			const m = /\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n])+\/[a-z]*/y;
+			m.lastIndex = i;
+			const hit = m.exec(t);
+			if (hit) { i += hit[0].length; before = '/'; continue; }
+		}
+		if (!/\s/.test(c) || c === '\n') before = c;
+		i++;
+	}
+	return all;
+}
+
+if (import.meta.filename === process.argv[1]) {
+	const root = resolve(import.meta.dirname, '..'), asked = process.argv.slice(2).map(f => relative(root, resolve(f)));
+	process.chdir(root);
+	const ignored = /\.(uid|tscn|import)$|assetsignore|_headers$|^test\/check_words\.mjs$/;
+	const files = asked.length ? asked : ['game', 'web', 'test', 'notes', '.github', '.codex', '.'].flatMap(d => list(d));
+	let wrong = 0;
+	for (const f of files) {
+		if (ignored.test(f) || lstatSync(f).isSymbolicLink()) continue;
+		const t = readFileSync(f, 'utf8');
+		for (const [a, b] of texts(f, t)) {
+			const bad = pronouns(t.slice(a, b));
+			if (bad.length && wrong++ < (process.env.ALL ? 1e9 : 40)) console.log(`FAIL words: ${f}:${t.slice(0, a).split('\n').length} says "${bad.join('", "')}", so nobody knows who or what is meant. Write the noun: ${t.slice(a, b).trim().slice(0, 120)}`);
+		}
+	}
+	console.log(wrong ? `FAIL words: ${wrong} texts with pronouns` : 'PASS words: no pronoun in any comment, note or text');
+	process.exit(wrong ? 1 : 0);
+}
+// Every file git knows or would take.
+function list(d) {
+	return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', d === '.' ? ':(glob)*' : d], {encoding: 'utf8'}).split('\n').filter(Boolean);
+}

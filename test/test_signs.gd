@@ -1,11 +1,11 @@
 extends "res://test/test_edge.gd"
 # What's written on your view (signs.gd): one tag, one arrow, never on each other or on anything else, and each lesson only a few times.
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_signs.gd -- signs    With the name of a function after it, only that.
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_signs.gd -- signs    With the name of a function at the end, only the named function.
 
-# Somebody has you, and says so.
+# An enemy has the player, and the tag says so.
 class Has extends RefCounted:
 	func let_go() -> void: pass
-	func says() -> String: return "[V] BEAT IT OFF YOU"
+	func says() -> String: return "[V] BEAT THE ENEMY OFF YOU"
 
 func _initialize() -> void:
 	var a: Node3D = await new_game()
@@ -65,7 +65,7 @@ func everywhere_at_once(a, p) -> void:
 			a.rest.pointing = 99.0
 			if k % 5 == 0:
 				p.graft.out_of_nothing(a, "brute", p.position + Vector3(2.6, 0.6, 1.2).rotated(Vector3.UP, k))
-				a.hud.announce("SOMETHING HAPPENED\nand this is what it was")
+				a.hud.announce("SOMETHING HAPPENED\nand here is what happened")
 				a.earn(200)
 			if k == 9:
 				a.floor_cleared()
@@ -87,9 +87,9 @@ func everywhere_at_once(a, p) -> void:
 		clear(a)
 	check(bad.is_empty(), "nothing lies on anything else, in %d looks %s" % [looked, bad])
 	check(seen.get("tag", 0) > 5 and seen.get("arrow", 0) > 60 and seen.has("gun") and seen.has("health") and seen.has("heart") and seen.has("banner") and seen.has("side"), "and there was something to lie on %s" % seen)
-	check(seen.has("to stairs") and seen.has("to goal") and seen.has("to bell") and seen.has("to limb"), "the arrow went to many of them, one after the other")
+	check(seen.has("to stairs") and seen.has("to goal") and seen.has("to bell") and seen.has("to limb"), "the arrow went to many places, one after the other")
 
-# Those that are left hang over the top of your view. Where one comes for each that dies, all of them once hung in the same place.
+# The enemies that are left hang over the top of the player's view. Where a new enemy comes for each enemy that dies, all the hanging figures once hung in the same place.
 func those_who_hang(a, p) -> void:
 	await on(a, p, 1)
 	var least := {}
@@ -103,12 +103,12 @@ func those_who_hang(a, p) -> void:
 				await frames(4)
 				a.alive = many
 				await frames(12)
-			await frames(75) # the last one needs a moment to find its place
+			await frames(75) # the last figure needs a moment to find a place
 			var at: Array = a.hud.watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0).map(func(w: Dictionary) -> float: return w.at * a.hud.signs.all().watchers.size.x / 2)
 			at.sort()
 			least["%d%s" % [many, " and a job" if what else ""]] = snappedf(range(1, at.size()).reduce(func(gap: float, k: int) -> float: return minf(gap, at[k] - at[k - 1]), INF), 0.1) if at.size() == many else 0.0
 	a.hud.goal("", 0.0)
-	check(least.values().all(func(gap: float) -> bool: return gap > 13), "however many come and go, nobody hangs in front of somebody else %s" % [least])
+	check(least.values().all(func(gap: float) -> bool: return gap > 13), "however many come and go, no figure hangs in front of another figure %s" % [least])
 
 # Any tag, however long, and an arrow to anywhere, together with a friend who's down.
 func never_on_each_other(a, p) -> void:
@@ -142,7 +142,7 @@ func never_on_each_other(a, p) -> void:
 				for what: String in touching(a):
 					if not what.begins_with("tag"):
 						bad[what] = [signs.moving, size]
-	check(bad.is_empty(), "wherever it goes %s" % [bad])
+	check(bad.is_empty(), "wherever the arrow goes %s" % [bad])
 	check(placed > asked * 0.95, "and there's nearly always room (%d of %d)" % [placed, asked])
 	signs.moving.clear()
 	signs.there.clear()
@@ -159,15 +159,15 @@ func what_matters_now(a, p) -> void:
 	check(a.hud.signs.arrow_press() == [], "and Pack-a-Punch hasn't, before the lights are on")
 	var e = dummy(a, p.position - p.basis.z * 2.5)
 	await frames(8)
-	check(not arrow_there(a), "none with somebody in front of you")
+	check(not arrow_there(a), "none with an enemy in front of you")
 	e.free()
 	await frames(30)
-	check(not arrow_there(a), "and not at once when he's gone")
+	check(not arrow_there(a), "and not at once when the enemy is gone")
 	await frames(70)
 	check(arrow_there(a), "but soon")
 	p.holds.on.sewn = Has.new()
 	await frames(8)
-	check(not arrow_there(a) and a.hud.asked == "[V] BEAT IT OFF YOU", "none while something has you, and the tag says what to do")
+	check(not arrow_there(a) and a.hud.asked == "[V] BEAT THE ENEMY OFF YOU", "none while something has you, and the tag says what to do")
 	p.holds.on.erase("sewn")
 	var leech = a.hatch(dummy(a, p.position - p.basis.z * 4))
 	if leech:
@@ -180,9 +180,9 @@ func what_matters_now(a, p) -> void:
 	var some: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and absf((a.cell_center(c.x, c.y) - p.position * Vector3(1, 0, 1)).length() - 7) < 1.5)
 	var there: Vector3 = a.cell_center(some[0].x, some[0].y)
 	for mood: String in ["calm", "breath", "tide", "bell", "lull"]:
-		for b in get_nodes_in_group("arms"): # one that's at your feet already needs no arrow
+		for b in get_nodes_in_group("arms"): # an arm at the player's feet already needs no arrow
 			b.free()
-		p.graft.out_of_nothing(a, "brute", there + Vector3.UP * (a.floor_y(3) + 0.6)) # it hauls itself to you
+		p.graft.out_of_nothing(a, "brute", there + Vector3.UP * (a.floor_y(3) + 0.6)) # the arm crawls to the player
 		a.rush.mood = mood
 		await frames(20)
 		if mood in ["calm", "lull"]:
@@ -197,11 +197,11 @@ func only_its_own_lines(a, p) -> void:
 	check(await until(func() -> bool: return p.grabs.what == "arm" and p.grabs.tag().contains("Shove your hand"), 3) and p.grabs.more().size() == 1, "an arm lies at your feet %s" % [p.grabs.more()])
 	p.holds.on.sewn = Has.new()
 	await frames(8)
-	check(p.grabs.what == "arm" and p.grabs.tag() == "[V] BEAT IT OFF YOU" and p.grabs.more() == [] and a.hud.signs.lines == [], "something has you, and nothing about the arm is under that %s" % [a.hud.signs.lines])
+	check(p.grabs.what == "arm" and p.grabs.tag() == "[V] BEAT THE ENEMY OFF YOU" and p.grabs.more() == [] and a.hud.signs.lines == [], "something has you, and nothing about the arm is under that %s" % [a.hud.signs.lines])
 	p.holds.on.erase("sewn")
 	a.rush.mood = ""
 
-# Whether you ever do it or not.
+# Whether the player ever does the lesson or not.
 func a_few_times(a, p) -> void:
 	await on(a, p, 2)
 	var signs = a.hud.signs
@@ -222,9 +222,9 @@ func a_few_times(a, p) -> void:
 		secs += float(now) / 60
 		if e.clutch:
 			break
-	check(p.grabs.what == "throat", "somebody stood there all the time (%d frames)" % (Engine.get_physics_frames() - began))
-	check(shown == 4 and secs < 9 and longest < 2.2, "GRAB HIM BY THE THROAT is there %d times, %.1f seconds in all, and then never again" % [shown, secs])
-	check(a.hud.learnt("saw Grab the enemy by the throat") == 4 and a.hud.learnt("throat") == 0, "and that's remembered, though you never did it")
+	check(p.grabs.what == "throat", "an enemy stood there all the time (%d frames)" % (Engine.get_physics_frames() - began))
+	check(shown == 4 and secs < 9 and longest < 2.2, "GRAB THE ENEMY BY THE THROAT is there %d times, %.1f seconds in all, and then never again" % [shown, secs])
+	check(a.hud.learnt("saw Grab the enemy by the throat") == 4 and a.hud.learnt("throat") == 0, "and the count is remembered, though you never grabbed a throat")
 	e.free()
 
 func it_waits_its_turn(a, p) -> void:
@@ -236,21 +236,21 @@ func it_waits_its_turn(a, p) -> void:
 	await frames(30)
 	hud.announce("FLOOR CLEARED +400\nTake a coffin")
 	check(hud.banner == "THE CURRENT IS BACK", "an announcement isn't pushed off by the next one")
-	check(await until(func() -> bool: return hud.banner.begins_with("FLOOR CLEARED"), 3) and hud.banner_time < 0.6, "which comes after it")
+	check(await until(func() -> bool: return hud.banner.begins_with("FLOOR CLEARED"), 3) and hud.banner_time < 0.6, "which comes after the first announcement")
 	hud.announce("HOLD ON", true)
 	check(hud.banner == "HOLD ON", "but a danger doesn't wait")
 	var short := []
-	for text: String in ["FLOOR 5\nTHE GRAVEYARD", "THE BUTCHER", "FLOOR 4\nSTART THE GENERATORS", "NOTHING IS GONE\nstop what crawls before it's in the grave", "EVICTED"]:
+	for text: String in ["FLOOR 5\nTHE GRAVEYARD", "THE BUTCHER", "FLOOR 4\nSTART THE GENERATORS", "NOTHING IS GONE\nstop the limbs before the limbs reach the grave", "EVICTED"]:
 		hud.announce(text, true)
 		if hud.banner_stays < (4.5 if text != "EVICTED" else 2.9) or hud.banner_stays < text.length() * 0.1 and hud.banner_stays < 6:
 			short.append([text, hud.banner_stays])
-	check(short.is_empty(), "each stays long enough to read it, a floor and a boss longer %s" % [short])
+	check(short.is_empty(), "each stays long enough to be read, a floor and a boss longer %s" % [short])
 	hud.announce("HOLD ON", true)
 	var said := [0]
 	a.rush.mood = "tide"
 	hud.teach("a thing", "THIS IS A THING", func() -> bool: return true, func() -> void: said[0] += 1)
 	hud.teach("a thing", "THIS IS A THING", func() -> bool: return true)
-	hud.teach("gone", "THAT'S GONE", func() -> bool: return false)
+	hud.teach("gone", "THE THING IS GONE", func() -> bool: return false)
 	await frames(60 * 6)
 	check(hud.banner == "HOLD ON" and said[0] == 0, "a lesson waits for the end of a tide")
 	a.rush.mood = "lull"
@@ -285,7 +285,7 @@ func from_your_grave(a, p) -> void:
 	check(g.eye.current and g.is_in() and seen.call() <= 28 and up_there > seen.call(), "from down there you don't see the lamps of the tower, or none would be left for you (%d, %d from up there)" % [seen.call(), up_there])
 	var clear: Array = look.call()
 	await pause.call(false)
-	check(p.camera.current and seen.call() > up_there - 4, "and back up there they're all lit")
+	check(p.camera.current and seen.call() > up_there - 4, "and back up there all the lamps are lit")
 	a.gloom = 1.0
 	a.cover = 1.0
 	a.faint = 1.0
@@ -305,7 +305,7 @@ func from_your_grave(a, p) -> void:
 	await pause.call(true)
 	check(look.call() == clear, "whatever happens to your eyes, the lamps and the city %s, %s" % [look.call(), clear])
 	g.give_back()
-	check(look.call()[0] < 0.7 and look.call()[6] and before[6], "it's still there when you come back %s" % [look.call()])
+	check(look.call()[0] < 0.7 and look.call()[6] and before[6], "the blur is still there when you come back %s" % [look.call()])
 	a.city.dim = 1.0
 	a.city.kaboom.since = 999.0
 	a.city.kaboom.fire = 0.0

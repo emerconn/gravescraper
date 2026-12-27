@@ -1,62 +1,62 @@
 extends "res://game/enemy.gd"
-# The parasite that bursts out of a dead host. It scuttles at you, rears up, leaps for your face and sucks you dry until
-# you rip it off (player.gd, struggle) and finish it with a knife (stab.gd). Step aside or dodge and the leap misses.
-# If you hold somebody by the throat and it comes from ahead, it lands on their back, and climbs over their head to yours (ride).
-# It counts as a zombie, so everything that hurts those hurts this. It has no body parts though, so anything about those does nothing.
-# Blades and the bow's chain cut it in two, whatever its health is (halve).
+# The parasite that bursts out of a dead host. The parasite scuttles at the player, rears up, leaps for the player's face and sucks the player dry until
+# the player rips the parasite off (player.gd, struggle) and finishes the parasite with a knife (stab.gd). Step aside or dodge and the leap misses.
+# If the player holds a zombie by the throat and the parasite comes from ahead, the parasite lands on the zombie's back, and climbs over the zombie's head to the player's (ride).
+# The parasite counts as a zombie, so everything that hurts zombies hurts the parasite. The parasite has no body parts though, so code about body parts does nothing here.
+# Blades and the bow's chain cut the parasite in two, whatever the parasite's health is (halve).
 
 const Maw := preload("res://game/maw.gd")
 const Tint := preload("res://game/tint.gd")
 const Stab := preload("res://game/stab.gd")
 const HEALTH := 34
-const HATCH := 0.6 # seconds it squirms inside the body first
-const LEAP := {near = 3.4, wind_up = 0.4, reach = 0.8} # reach: from its middle to your eyes
+const HATCH := 0.6 # seconds the parasite squirms inside the body first
+const LEAP := {near = 3.4, wind_up = 0.4, reach = 0.8} # reach: from the parasite's middle to the player's eyes
 const SUCK := {damage = 5, every = 0.7}
-const REST := 7.0 # seconds your face is left alone after one came off it, so a nest of them can be fought off
-const RIDE := {takes = 1.5, reach = 0.75} # seconds from the back of somebody you're holding to your face
-const OVER := [Vector3(-0.1, -0.62, 0.34), Vector3(-0.3, -0.12, 0.3), Vector3(-0.35, 0.16, 0.1), Vector3(-0.2, 0.5, 0.0), Vector3(0, 0.52, -0.16), Vector3(0, 0.42, -0.4)] # the way it goes, as their head sees it: up their back, past their ear, where it looks at you, and over the top
-const EATS := {most = 3.2, every = 0.42} # seconds on somebody else's face, and from one bite to the next
-const DAZED := {born = 0.35, missed = 0.7, thrown = 2.2} # seconds on its back
-const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each piece of it is, head first
+const REST := 7.0 # seconds the player's face is left alone after a parasite came off the face, so a nest of parasites can be fought off
+const RIDE := {takes = 1.5, reach = 0.75} # seconds from the back of the zombie in the player's hand to the player's face
+const OVER := [Vector3(-0.1, -0.62, 0.34), Vector3(-0.3, -0.12, 0.3), Vector3(-0.35, 0.16, 0.1), Vector3(-0.2, 0.5, 0.0), Vector3(0, 0.52, -0.16), Vector3(0, 0.42, -0.4)] # the parasite's way, as the held zombie's head sees the way: up the zombie's back, past the ear, where the parasite looks at the player, and over the top
+const EATS := {most = 3.2, every = 0.42} # seconds on a zombie's face, and from one bite to the next
+const DAZED := {born = 0.35, missed = 0.7, thrown = 2.2} # seconds on the parasite's back
+const LINKS := [0.25, 0.29, 0.31, 0.27, 0.2, 0.12] # how wide each link of the parasite is, head first
 const LINK := 0.13 # and how long
-const SMALL := 0.8 # at arm's length it isn't as big as it felt
+const SMALL := 0.8 # at arm's length the parasite isn't as big as the parasite felt
 
 static var meshes := {} # built once
 
-var host: Node3D # what it's still inside of
+var host: Node3D # the body the parasite is still inside of
 var on := false # your face
 var flying := false
 var leaping := false
-var winding := 0.0 # seconds left before it leaps
+var winding := 0.0 # seconds left before the parasite leaps
 var dazed := 0.0
 var born := false # has landed once
 var bite := 0.0
-var maw: Maw # its mouth up close, from the leap until it's thrown away
-var bloom := 0.0 # how far its head has folded open into that, 0-1
+var maw: Maw # the parasite's mouth up close, from the leap until the parasite is thrown away
+var bloom := 0.0 # how far the parasite's head has folded open into the mouth, 0-1
 var stains: Node3D # what sticks to your eyes
 var links: Array[Node3D] = []
 var legs: Array[Node3D] = []
-var lunge := 0.0 # how far along its ripple is
-var rides: RefCounted # throat.gd, while it's on the back of whoever you're holding
+var lunge := 0.0 # how far along the parasite's ripple is
+var rides: RefCounted # throat.gd, while the parasite is on the back of the zombie in the player's hand
 var rode := 0.0 # for how long
-var got_on := 0.6 # and how far up: it leaps at their back, or runs up their legs
-var at_you := false # it comes out of its host right in front of your face, and doesn't land first
-var in_hand := false # you hold it by the neck, alive or dead
-var cord: Array[Vector3] = [] # where its links are then, and were a step ago
+var got_on := 0.6 # and how far up: the parasite leaps at the zombie's back, or runs up the zombie's legs
+var at_you := false # the parasite comes out of the host right in front of the player's face, and doesn't land first
+var in_hand := false # the player holds the parasite by the neck, alive or dead
+var cord: Array[Vector3] = [] # where the parasite's links are then, and were a step ago
 var cord_was: Array[Vector3] = []
 var holes: Array[Node] = [] # that a knife made
-var missed := false # you slipped past it in the air (sidestep.gd)
-var prey: CharacterBody3D # whose face it gets instead
-var eats := 0.0 # seconds on it
-var shown := -1 # what it does, when somebody else moves it: one of these
+var missed := false # the player slipped past the parasite in the air (sidestep.gd)
+var prey: CharacterBody3D # the zombie whose face the parasite gets instead
+var eats := 0.0 # seconds on the prey's face
+var shown := -1 # what the parasite does, when another machine moves the parasite: a value from the enum below
 enum {INSIDE, RUNS, LEAPS, WORN, HELD}
 
 func _ready() -> void:
 	add_to_group("enemies")
 	kind = "leech"
 	points = 60
-	crawling = true # it's as low as they are, so blows stamp on it
-	max_health = int(HEALTH * minf(toughness(arena.wave), 2.4 + arena.wave * 0.02)) # zombies die of what they lose, long before their health is gone. This has nothing to lose
+	crawling = true # the parasite is as low as crawlers are, so blows stamp on the parasite
+	max_health = int(HEALTH * minf(toughness(arena.wave), 2.4 + arena.wave * 0.02)) # zombies die of lost parts, long before a zombie's health is gone. The parasite has nothing to lose
 	health = max_health
 	speed = 4.6 + minf(arena.wave * 0.05, 0.8)
 	ground = position.y
@@ -65,12 +65,12 @@ func _ready() -> void:
 	collision_layer = 0
 	collision_mask = Arena.SOLID | Arena.FENCE
 	hull.shape = SphereShape3D.new()
-	hull.shape.radius = 0.32 # easier to hit than it looks
+	hull.shape.radius = 0.32 # easier to hit than the parasite looks
 	hull.position.y = 0.32
 	add_child(hull)
 	add_child(body)
 	build()
-	pieces = [{mesh = links[1]}] # where a blade meets it
+	pieces = [{mesh = links[1]}] # where a blade meets the parasite
 
 func build() -> void:
 	if meshes.is_empty():
@@ -119,7 +119,7 @@ static func make_meshes() -> void:
 				for i in 3:
 					bare.add_child(Arena.mesh_box(Vector3.ONE * (0.036 - i * 0.008), eye, Vector3(side * (0.06 + i * 0.05), 0.12 - i * 0.02, -0.07 + i * 0.03)))
 			keep("bare", bare)
-		if k == 0: # a round mouth: a ragged lip, a pit, and rings of crooked teeth going down it
+		if k == 0: # a round mouth: a ragged lip, a pit, and rings of crooked teeth going down the pit
 			var front := -LINK * 0.575
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 5
@@ -159,7 +159,7 @@ static func make_meshes() -> void:
 		leg.add_child(part)
 	keep("leg", leg)
 
-# What it's like inside: wet red blocks, uneven, with a gullet down the middle if you look into it from the front. Flat, facing z.
+# What the parasite is like inside: wet red blocks, uneven, with a gullet down the middle when seen from the front. Flat, facing z.
 static func raw(size: Vector2, gullet: bool) -> Node3D:
 	var root := Node3D.new()
 	var rng := RandomNumberGenerator.new()
@@ -187,7 +187,7 @@ static func half(root: Node3D, side: float, k: int) -> Node3D:
 				out.add_child(m.duplicate())
 			continue
 		var wide := x + size.x / 2
-		if wide > 0.004: # it goes across the cut
+		if wide > 0.004: # the block goes across the cut
 			out.add_child(Arena.mesh_box(Vector3(wide, size.y, size.z), m.material_override, Vector3(side * wide / 2, m.position.y, m.position.z)))
 	var inside := raw(Vector2(LINK * 1.1, LINKS[k] * 0.6), false)
 	inside.rotation.y = -PI / 2 * side
@@ -204,7 +204,7 @@ func shows() -> Array:
 	var now := INSIDE if rising > 0 else WORN if on else HELD if in_hand else LEAPS if leaping and flying or eats > 0 else RUNS
 	return [now, roundi(clampf(bite / SUCK.every, 0, 1) * 255) if on else 100]
 
-# Where each link is, seen from its position. So it shows wherever it hangs: on a face, in a hand, on the floor.
+# Where each link is, seen from the parasite's position. So the parasite shows wherever the parasite hangs: on a face, in a hand, on the floor.
 func pack_links(out: PackedByteArray, at: int) -> void:
 	for link in links:
 		arena.Coop.Mate.put_small(out, at, link.global_position - position)
@@ -225,13 +225,13 @@ func show_as(a: int, b: int, delta: float) -> void:
 		if a == INSIDE:
 			rising = HATCH
 		shown = a
-		hull.position.y = 0.7 if a == WORN or a == HELD else 0.32 # before their face, where a friend can shoot it off
+		hull.position.y = 0.7 if a == WORN or a == HELD else 0.32 # before the player's face, where a friend can shoot the parasite off
 	if a == INSIDE:
 		if rising > 0:
 			hatch(delta)
-			flying = false # that's for its owner
+			flying = false # the flight is for the parasite's owner
 		return
-	if rising > 0: # it's out already
+	if rising > 0: # the parasite is out already
 		rising = 0
 		host = null
 	show()
@@ -250,7 +250,7 @@ func taken_over() -> void:
 	hull.position.y = 0.32
 	for link in links:
 		link.scale = Vector3.ONE
-	if shown == WORN or shown == HELD: # off it comes
+	if shown == WORN or shown == HELD: # the parasite comes off
 		collision_layer = Arena.ENEMY
 		if not flying:
 			velocity = Vector3(randfn(0, 1.5), 3, randfn(0, 1.5))
@@ -316,14 +316,14 @@ func _physics_process(delta: float) -> void:
 		if is_on_floor() or not leaping and get_slide_collision_count():
 			land(before)
 		return
-	if arena.debt.phase == "hush": # it's gone quiet, and even this one presses itself to the floor
+	if arena.debt.phase == "hush": # the floor has gone quiet, and even the parasite presses flat to the floor
 		velocity = Vector3(0, velocity.y, 0)
 		move_and_slide()
 		winding = 0
 		body.position.y = lerpf(body.position.y, -0.05, 0.2)
 		body.rotation = Vector3(0, 0, lerp_angle(body.rotation.z, 0, 0.3))
 		return
-	if dazed > 0: # on its back, legs in the air
+	if dazed > 0: # on the parasite's back, legs in the air
 		dazed -= delta
 		velocity.x = move_toward(velocity.x, 0, 12 * delta)
 		velocity.z = move_toward(velocity.z, 0, 12 * delta)
@@ -342,15 +342,15 @@ func _physics_process(delta: float) -> void:
 		route = arena.path(position, me)
 		sees = arena.ray(position + Vector3.UP * 0.5, me + Vector3.UP, Arena.WORLD).is_empty()
 	unseen = 0.0 if sees else unseen + delta
-	if unseen > LOST and not arena.over: # or it could hold up the next floor forever
+	if unseen > LOST and not arena.over: # or the parasite could hold up the next floor forever
 		unseen = 0
 		position = arena.way_back() + Vector3.UP * 0.3
 		arena.dig(position, 0.8)
 		return
-	var waiting: bool = waits() or arena.player.holds.has("sewn") # somebody else has you
-	if not waiting and dist < 2 and climbs_on(): # whoever you're holding is in its way
+	var waiting: bool = waits() or arena.player.holds.has("sewn") # another enemy has the player
+	if not waiting and dist < 2 and climbs_on(): # the zombie in the player's hand is in the parasite's way
 		return
-	if winding > 0 and not waiting: # rears up and shows you its teeth
+	if winding > 0 and not waiting: # rears up and shows the player the parasite's teeth
 		winding -= delta
 		velocity = Vector3(0, velocity.y, 0)
 		move_and_slide()
@@ -375,7 +375,7 @@ func _physics_process(delta: float) -> void:
 		winding = 0
 		attack = 0.3 + absf(sin(orbit_speed * 9)) * 1.6 # never all at once afterwards
 		way = flat.normalized()
-		var ring := 4.5 - 1.7 * maxf(sin(stride * 1.3 + orbit_speed * 5), 0) # now and then it dares to come within reach of a blade
+		var ring := 4.5 - 1.7 * maxf(sin(stride * 1.3 + orbit_speed * 5), 0) # now and then the parasite dares to come within reach of a blade
 		way = (way.rotated(Vector3.UP, PI / 2 * signf(orbit_speed)) + way * (dist - ring)).normalized()
 	elif dist > 3.5: # never quite straight at you
 		way = way.rotated(Vector3.UP, sin(stride * 2.6 + orbit_speed) * 0.55)
@@ -394,19 +394,19 @@ func _physics_process(delta: float) -> void:
 		winding = LEAP.wind_up
 		arena.play("windup_teeth", position)
 
-# One of them is on you, or was a moment ago.
+# A parasite is on the player, or was a moment ago.
 func waits() -> bool:
 	return is_instance_valid(arena.player.leech) or arena.player.bare < REST or arena.player.down or arena.coop and arena.coop.busy
 
 func can_latch() -> bool:
 	return not arena.over and not waits() and arena.player.dodged > arena.player.DODGE.safe and arena.player.holds.free_for("face")
 
-# A little ahead of where you're going, so it takes a real change of direction to make it miss.
+# A little ahead of where the player is going, so only a real change of direction makes the parasite miss.
 func leap() -> void:
 	var p = arena.player
 	var to: Vector3 = p.camera.global_position - Vector3.UP * 0.25 - position
 	var before: Node3D = p.holds.on.throat.it if p.holds.has("throat") and p.holds.on.throat.covers(position) else null
-	if before: # that's as far as it gets
+	if before: # the parasite gets no further than the held zombie
 		to = before.pieces[1].mesh.global_position - position
 	var time := clampf(Vector2(to.x, to.z).length() / 8, 0.3, 0.5)
 	to += Vector3(p.velocity.x, 0, p.velocity.z) * time * 0.7
@@ -416,7 +416,7 @@ func leap() -> void:
 	missed = false
 	arena.play("unfold", position)
 
-# You slipped past it. Whoever stands behind you has a head as well.
+# The player slipped past the parasite. A zombie behind the player has a head as well.
 func misses() -> void:
 	missed = true
 	prey = null
@@ -433,10 +433,10 @@ func misses() -> void:
 		return
 	var to: Vector3 = prey.pieces[1].mesh.global_position - Vector3.UP * 0.2 - position
 	var time := clampf(Vector2(to.x, to.z).length() / 9, 0.12, 0.7)
-	to += prey.velocity * Vector3(1, 0, 1) * time # where his face will be
+	to += prey.velocity * Vector3(1, 0, 1) * time # where the prey's face will be
 	velocity = Vector3(to.x, to.y + 9 * time * time, to.z) / time
 
-# --- On somebody else's ---
+# --- On a zombie's face ---
 
 func mount() -> void:
 	eats = 0.001
@@ -448,7 +448,7 @@ func mount() -> void:
 	arena.play("face_trap", position, prey.throat)
 	arena.spray(position, Vector3.UP, 1.2)
 
-# It eats him alive, and he tears at it and blunders about without seeing a thing.
+# The parasite eats the zombie alive, and the zombie tears at the parasite and blunders about without seeing a thing.
 func feed(delta: float) -> void:
 	eats += delta
 	stride += delta
@@ -462,7 +462,7 @@ func feed(delta: float) -> void:
 	body.transform = Transform3D(hugs, Vector3.UP * 0.32) * Transform3D(Basis.IDENTITY, Vector3(0, -0.15, 1.5 * LINK))
 	wriggle(38, 0.9)
 	prey.lose_track(0.5)
-	prey.awed = true # both hands at its own face
+	prey.awed = true # both hands at the zombie's own face
 	prey.awed_by = position
 	bite -= delta
 	if bite > 0:
@@ -490,7 +490,7 @@ func leaves() -> void:
 
 func land(before: Vector3) -> void:
 	dazed = DAZED.missed if leaping else DAZED.thrown if born else DAZED.born
-	if eats <= 0: # it didn't get him either
+	if eats <= 0: # the parasite didn't get the zombie either
 		prey = null
 		missed = false
 	born = true
@@ -509,7 +509,7 @@ func land(before: Vector3) -> void:
 
 # --- Inside and out ---
 
-# It thrashes about in the chest, and then it's through.
+# The parasite thrashes about in the chest, and then the parasite is through.
 func hatch(delta: float) -> void:
 	hide()
 	rising -= delta
@@ -547,7 +547,7 @@ func hatch(delta: float) -> void:
 	if at_you and not waits():
 		leap()
 
-# --- On the back of whoever you're holding ---
+# --- On the back of the zombie in the player's hand ---
 
 func climbs_on() -> bool:
 	var holds = arena.player.holds
@@ -594,7 +594,7 @@ func ride(delta: float) -> void:
 	else:
 		falls_off(Vector3.UP * 2)
 
-# Every frame, before your arms are drawn. It hangs on, looks at you over their head, and then it comes.
+# Every frame, before the player's arms are drawn. The parasite hangs on, looks at the player over the zombie's head, and then the parasite comes.
 func sit(head: Transform3D) -> void:
 	var u := rode / RIDE.takes
 	var along := lerpf(got_on, 0.92, smoothstep(0, 0.3, u)) + 0.86 * smoothstep(0.55, 1, u) + sin(stride * 11) * 0.015
@@ -603,7 +603,7 @@ func sit(head: Transform3D) -> void:
 		var at := on_the_way(along - k * LINK * 0.9)
 		var next := on_the_way(along - k * LINK * 0.9 + 0.05)
 		var way := head.basis * (next - at).normalized()
-		if k == 0: # its face is always towards you
+		if k == 0: # the parasite's face is always towards the player
 			way = way.lerp((arena.player.camera.global_position - head * at).normalized(), 0.75).normalized()
 		links[k].global_transform = Transform3D(Basis.looking_at(way, (head.basis * Vector3(0, 0.5, 1)).normalized() if absf(way.y) > 0.6 else Vector3.UP), head * at)
 
@@ -615,7 +615,7 @@ func on_the_way(far: float) -> Vector3:
 		far -= long
 	return OVER[-1]
 
-# They're gone, or it is: thrown off with them.
+# The zombie is gone, or the parasite is: thrown off together with the zombie.
 func falls_off(speed_now: Vector3) -> void:
 	if rides and rides.rider == self:
 		rides.rider = null
@@ -630,7 +630,7 @@ func falls_off(speed_now: Vector3) -> void:
 
 # --- On your face ---
 
-# Its whole head opens into the mouth in maw.gd when it leaps, and closes again when it missed or was thrown.
+# The parasite's whole head opens into the mouth in maw.gd for a leap, and closes again after a miss or a throw.
 func unfold(delta: float, wide := on or leaping and flying, bites := 0.4) -> void:
 	if wide and not maw:
 		maw = Maw.new()
@@ -658,7 +658,7 @@ func latch() -> void:
 	arena.player.seize(self)
 	body.reparent(arena.player.camera, false)
 	for link in links:
-		link.rotation = Vector3.ZERO # or its mouth is off to one side
+		link.rotation = Vector3.ZERO # or the parasite's mouth is off to one side
 	bloom = maxf(bloom, 0.7)
 	unfold(0)
 	hold_on(1.0)
@@ -670,7 +670,7 @@ func suck(delta: float) -> void:
 	var before := bite
 	bite -= delta
 	if not arena.over:
-		# Each lip has its own lead. Follow it across the actual camera.
+		# Each lip has a separate lead. Follow the lip across the actual camera.
 		for j in range(maw.off, Maw.LIPS):
 			var i: int = Maw.COMES_OFF[j]
 			var due: float = (0.075 + maw.lead[i]) * SUCK.every
@@ -682,14 +682,14 @@ func suck(delta: float) -> void:
 			arena.play("gulp", null, 0.82, -3)
 	if bite <= 0:
 		bite = SUCK.every
-		if not arena.over: # or it eats on in silence
+		if not arena.over: # or the parasite eats on in silence
 			tear()
 	hold_on(0.5)
 
-# A bite takes a piece out of you: it flies past and sticks to your eyes, and your head is jerked about.
+# A bite takes a piece out of the player: the piece flies past and sticks to the player's eyes, and the player's head is jerked about.
 func tear() -> void:
 	var p = arena.player
-	p.hurt(mini(SUCK.damage, p.health - 1), position - p.basis.z, true) # it wears you down, but never kills you
+	p.hurt(mini(SUCK.damage, p.health - 1), position - p.basis.z, true) # the parasite wears the player down, but never kills the player
 	arena.play("gnaw", null, 0.91 + p.grip * 0.28)
 	arena.play("gulp", null, 1.12)
 	p.neck.speed += Vector3(randf_range(1.4, 2.6), randf_range(-2.2, 2.2), randf_range(-3, 3))
@@ -699,7 +699,7 @@ func tear() -> void:
 	gush(9, Color("b8746a"), 0.02) # and flesh
 	stain(randi_range(3, 5))
 
-# Out of its mouth and past your eyes.
+# Out of the parasite's mouth and past the player's eyes.
 func gush(many: int, color: Color, size: float) -> void:
 	var c: Camera3D = arena.player.camera
 	var b = arena.burst(c.global_position - c.global_basis.z * 0.3 - c.global_basis.y * 0.03, color, many, size)
@@ -716,8 +716,8 @@ func stain(many: int) -> void:
 		arena.player.camera.add_child(stains)
 	stains.add(many)
 
-# Mouth first against your face, its body behind it and its legs round your head. It comes at your eyes when it bites, and
-# shuts out the light. Pulling brings it away, though its lips hold on.
+# Mouth first against the player's face, the body behind the mouth and the legs round the player's head. The parasite comes at the player's eyes for a bite, and
+# shuts out the light. Pulling brings the parasite away, though the lips hold on.
 func hold_on(much: float) -> void:
 	var pulled: float = minf(arena.player.grip, 1)
 	var had := maw.off
@@ -729,7 +729,7 @@ func hold_on(much: float) -> void:
 		stain(1)
 	var black := smoothstep(SUCK.every - 0.16, SUCK.every - 0.04, bite) # right after a bite
 	arena.city.dim = lerpf(0.36, 1, sqrt(maw.open)) * (1 - black * 0.8)
-	for k in links.size(): # what it drinks runs down its body
+	for k in links.size(): # the blood the parasite drinks runs down the parasite's body
 		var full := pow(maxf(sin(stride * 7 - k * 1.1), 0), 3)
 		links[k].scale = Vector3(1 + full * 0.22, 1 + full * 0.22, 1) if k else Vector3.ONE
 		links[k].position = Vector3(sin(stride * 4 - k * 0.8) * 0.02 * k, 0.15 + k * k * 0.006, (k - 1.5) * LINK)
@@ -738,7 +738,7 @@ func hold_on(much: float) -> void:
 	var to := face * Transform3D(Basis.IDENTITY, -links[0].position - maw.position)
 	body.transform = to if much >= 1 else body.transform.interpolate_with(to, much)
 
-# Where your hand holds on to it, beside its lips, as the camera sees it. side: 1 for the right.
+# Where the player's hand holds on to the parasite, beside the lips, as the camera sees the hand. side: 1 for the right.
 func handle(side: float) -> Vector3:
 	return body.transform * links[0].transform * maw.transform * Vector3(-side * lerpf(0.19, 0.31, maw.open), -0.08, -0.06)
 
@@ -768,8 +768,8 @@ func taken() -> void:
 	gush(24, Arena.BLOOD, 0.014)
 	stain(6)
 
-# Where it is, as your eyes see it: held by the neck there, its head turned like that and facing you, and the rest of it a chain
-# with real weight. Alive it whips about, scratches at your sleeve and winds its tail around your arm. Dead it only swings.
+# Where the parasite is, as the player's eyes see the parasite: held by the neck there, the head turned by `turn` and facing the player, and the rest of the parasite a chain
+# with real weight. Alive the parasite whips about, scratches at the player's sleeve and winds the tail around the player's arm. Dead the parasite only swings.
 func dangle(neck: Vector3, turn: Vector3, wild: float, stiff: float, delta: float) -> void:
 	var eyes: Transform3D = arena.player.camera.global_transform
 	var face := Basis(Vector3.UP, PI) * Basis.from_euler(turn)
@@ -782,7 +782,7 @@ func dangle(neck: Vector3, turn: Vector3, wild: float, stiff: float, delta: floa
 		var speed := ((cord[k] - cord_was[k]) * exp(-delta * (1.6 if wild <= 0 else 5.0))).limit_length(0.2)
 		cord_was[k] = cord[k]
 		var push := Vector3.DOWN * 9.8 + eyes.basis * Vector3(sin(stride * 15 - k * 1.1) * 80, cos(stride * 11 - k * 0.8) * 34, cos(stride * 13 - k) * 44) * wild
-		if k > 3 and wild > 0 and wild < 2: # its tail finds your arm
+		if k > 3 and wild > 0 and wild < 2: # the parasite's tail finds the player's arm
 			push += (sleeve * Vector3(0.06 if k == 4 else -0.05, -0.03 if k == 4 else 0.06, 0.02 - (k - 4) * 0.1) - cord[k]) * 260
 		cord[k] += speed + push * delta * delta
 	for again in 6:
@@ -812,7 +812,7 @@ func kick_legs(wild: float, dead: bool) -> void:
 		var much := minf(wild, 1.4)
 		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + sin(t) * 0.7 * much, lerpf(legs[i].rotation.z, (0.1 if not dead else -0.8) + maxf(cos(t), 0) * 0.8 * much, 0.3))
 
-# How big its mouth is, and what it does with it (chew in maw.gd).
+# How big the parasite's mouth is, and what the mouth does (chew in maw.gd).
 func gape(much: float, bites: float, t: float) -> void:
 	bloom = lerpf(bloom, much, 0.2)
 	maw.scale = Vector3.ONE * lerpf(0.35, 1, bloom)
@@ -823,18 +823,18 @@ func blink(lit: bool) -> void:
 	maw.rings[0].get_child(0).visible = lit
 	links[0].get_child(0).mesh = meshes.bare if lit else meshes.blind
 
-# Nothing holds its mouth any more.
+# Nothing holds the parasite's mouth any more.
 func slacken(delta: float) -> void:
 	bloom = move_toward(bloom, 0.12, delta * 0.35)
 	maw.scale = Vector3(1, 1.12, 1) * lerpf(0.35, 1, bloom)
 	maw.position = Vector3(0, -0.02, lerpf(-0.09, -0.34, bloom))
 
-# Which way its mouth points, as your eyes see it.
+# Which way the parasite's mouth points, as the player's eyes see the mouth.
 func facing() -> Vector3:
 	return -links[0].basis.z.normalized()
 
-# Across your hand, belly up, its head on your left. here: its middle, as your eyes see it. laid: how far it's there yet. Alive it
-# arches and kicks, dead it folds over your hand on both sides.
+# Across the player's hand, belly up, the parasite's head on the player's left. here: the parasite's middle, as the player's eyes see the middle. laid: how far the parasite is there yet. Alive the parasite
+# arches and kicks, dead the parasite folds over the player's hand on both sides.
 func cradle(here: Vector3, laid: float, wild: float, dead: bool, delta: float) -> void:
 	var eyes: Transform3D = arena.player.camera.global_transform
 	var into := eyes.affine_inverse()
@@ -848,7 +848,7 @@ func cradle(here: Vector3, laid: float, wild: float, dead: bool, delta: float) -
 			cord[k] = cord[k].lerp(eyes * lies, maxf(laid, 0.3))
 			continue
 		cord[k] += speed + (Vector3.DOWN * 9.8 + eyes.basis * Vector3(0, sin(stride * 23 - k * 2.1) * 90, cos(stride * 17 - k) * 60) * wild) * delta * delta
-		if not dead: # it holds itself straight
+		if not dead: # the parasite holds the body straight
 			cord[k] = cord[k].lerp(eyes * lies, 0.22 * maxf(laid, 0.3))
 	for again in 6:
 		for k: int in [1, 0, 4, 5]:
@@ -861,13 +861,13 @@ func cradle(here: Vector3, laid: float, wild: float, dead: bool, delta: float) -
 		links[k].transform = Transform3D(Basis.looking_at(ahead, Vector3(0, -0.8, -0.6)) * Basis.from_scale(Vector3.ONE * SMALL), at)
 	kick_legs(wild, dead)
 
-# One hard flinch, all of it at once.
+# One hard flinch, the whole parasite at once.
 func jerk(much: float) -> void:
 	var up: Vector3 = arena.player.camera.global_basis.y
 	for k: int in [0, 1, 4, 5]:
 		cord_was[k] -= up * randf_range(0.02, 0.05) * much + random_direction() * 0.02 * much
 
-# A knife went in there. at: as your eyes see it. A long cut, across or along.
+# A knife went in there. at: as the player's eyes see the place. A long cut, across or along.
 func stabbed(k: int, at: Vector3, big := 1.0) -> void:
 	var hole := MeshInstance3D.new()
 	hole.mesh = Stab.made.wound
@@ -876,10 +876,10 @@ func stabbed(k: int, at: Vector3, big := 1.0) -> void:
 	hole.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.BACK, randf_range(-0.6, 0.6) + PI / 2 * (holes.size() % 2)) * Basis.from_scale(Vector3(0.9, 1.7, 1.2) * big), links[k].transform.affine_inverse() * at)
 	holes.append(hole)
 
-# You've killed it, but it still hangs from your hand.
+# The player has killed the parasite, but the parasite still hangs from the player's hand.
 func finish() -> void:
 	health = 0
-	for k in cord.size(): # all at once there's nothing left in it
+	for k in cord.size(): # all at once there's no strength left in the parasite
 		cord_was[k] = cord[k].lerp(cord_was[k], 0.15)
 	blink(false)
 	maw.chew(0.3, stride, 0)
@@ -887,8 +887,8 @@ func finish() -> void:
 	arena.player.leech = null
 	arena.enemy_died(self)
 
-# Through it goes. Swung from the side it's cut across, between two links. From above it's split from its mouth to its tail.
-# It dies of that whatever its health is. If it's still inside a body it comes out in two.
+# The blade goes through. Swung from the side the blade cuts the parasite across, between two links. From above the blade splits the parasite from mouth to tail.
+# The parasite dies of the cut whatever the parasite's health is. A parasite still inside a body comes out in two.
 func halve(_off: Vector3, normal: Vector3, way: Vector3, _hurts: int, _fast: float) -> void:
 	if health <= 0 or on or in_hand:
 		return
@@ -936,7 +936,7 @@ func cap(b: RigidBody3D, link: Node3D, end: float) -> void:
 	m.global_transform = link.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if end > 0 else PI) * Basis.from_scale(Vector3(wide, wide, 1)), Vector3(0, 0, end * LINK * 0.55))
 	arena.bleed(m, Vector3.ZERO, Vector3.BACK, 0.9)
 
-# It doesn't know yet that it's dead. to: whoever its front half still comes for, for a second or two. Nothing but a show.
+# The parasite doesn't know yet that the parasite is dead. to: the player or zombie the front half still comes for, for a second or two. Nothing but a show.
 static func twitch(them: Array[RigidBody3D], to: Node3D = null) -> void:
 	var many := 22 if to else 13
 	var done := [0]
@@ -949,12 +949,12 @@ static func twitch(them: Array[RigidBody3D], to: Node3D = null) -> void:
 				b.apply_central_impulse(Vector3(randf_range(-1, 1), randf_range(0, 1.2), randf_range(-1, 1)) * b.mass * much)
 				b.angular_velocity += Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5)) * much
 		var head := them[0]
-		if to and is_instance_valid(to): # it hauls itself along, in jerks
+		if to and is_instance_valid(to): # the front half hauls the links along, in jerks
 			head.apply_central_impulse(((to.position - head.position) * Vector3(1, 0, 1)).limit_length(1) * head.mass * (2.4 if done[0] % 3 == 0 else 0.4))
 		if done[0] == many and head.get_child(1) is MeshInstance3D and head.get_child(1).mesh == meshes.link0:
 			head.get_child(1).mesh = meshes.dead).set_delay(0.09)
 
-# These links, each a body of its own and hanging together. side: only their left (-1) or right half.
+# The given links, each a separate body and hanging together. side: only the left (-1) or right half of each link.
 func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody3D]:
 	var all: Array[RigidBody3D] = []
 	for k: int in which:
@@ -969,10 +969,10 @@ func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody
 		b.mass = 2.0
 		b.set_meta("flesh", true)
 		b.set_meta("strung", true)
-		for extra in link.get_children(): # its legs, and the hole a knife made
+		for extra in link.get_children(): # the link's legs, and the hole a knife made
 			if extra in holes or extra in legs and extra.position.x * side >= 0:
 				extra.reparent(b)
-		if all: # your fist kept its head further from the rest than it's long, and it would lie there like that, in two pieces
+		if all: # the player's fist kept the head further from the rest than the link is long, and the parasite would lie there in two pieces
 			var most: float = (b.get_child(0).shape.size.z + all[-1].get_child(0).shape.size.z) * 0.45
 			b.position = all[-1].position + (b.position - all[-1].position).limit_length(most)
 			var joint := PinJoint3D.new()
@@ -983,14 +983,14 @@ func string_up(which: Array, speed_now: Vector3, side := 0.0) -> Array[RigidBody
 		all.append(b)
 	return all
 
-# A blade goes through what's lying there: this link comes off the one before it.
+# A blade goes through a parasite lying there: this link comes off the link before.
 static func cut_loose(b: RigidBody3D, way: Vector3) -> void:
 	for joint in b.get_children().filter(func(n: Node) -> bool: return n is PinJoint3D):
 		joint.queue_free()
 	b.remove_meta("strung")
 	b.apply_central_impulse((way * 2.5 + Vector3.UP * 2.2) * b.mass)
 
-# And now it lies there: links that hang together, and can be kicked and shot like everything else that's dead.
+# And now the parasite lies there: links that hang together, and can be kicked and shot like everything else that is dead.
 func drop_dead(speed_now: Vector3) -> void:
 	in_hand = false
 	links[0].get_child(0).mesh = meshes.dead
@@ -1000,7 +1000,7 @@ func drop_dead(speed_now: Vector3) -> void:
 	body.queue_free()
 	queue_free()
 
-# It twists out of your hand and lands at your feet, a third of its health gone.
+# The parasite twists out of the player's hand and lands at the player's feet, a third of the parasite's health gone.
 func slip() -> void:
 	let_go()
 	var p = arena.player
@@ -1017,13 +1017,13 @@ func slip() -> void:
 	arena.spray(position, ahead, 0.8)
 
 func _exit_tree() -> void:
-	if (on or in_hand) and is_instance_valid(body): # it's on the camera, so it wouldn't go with the rest
+	if (on or in_hand) and is_instance_valid(body): # the parasite is on the camera, so the body wouldn't go with the rest
 		body.queue_free()
 		arena.city.dim = 1
 		if is_instance_valid(arena.player):
 			arena.player.leech = null
 
-# A wave runs down its body and its legs ripple. fast: how quickly, much: how far they reach.
+# A wave runs down the parasite's body and the legs ripple. fast: how quickly, much: how far the legs reach.
 func wriggle(fast: float, much: float) -> void:
 	lunge += fast * get_physics_process_delta_time()
 	for k in links.size():
@@ -1035,7 +1035,7 @@ func wriggle(fast: float, much: float) -> void:
 		var t := lunge + (i / 2) * 1.3 + (PI if side > 0 else 0.0)
 		legs[i].rotation = Vector3(0, (PI if side < 0 else 0.0) + sin(t) * 0.55 * minf(much, 1), maxf(cos(t), 0) * 0.5 * minf(much, 1.2))
 
-# --- What you do to it ---
+# --- What the player does to the parasite ---
 
 func hurt(amount: int, _head := false) -> void:
 	if health <= 0 or rising > 0:

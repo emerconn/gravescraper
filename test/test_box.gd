@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
-# The mystery box: your arm in a dark hole (reach.gd), what's in there (dark.gd) and what shows of it (hole.gd).
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_box.gd -- box    With the name of a function after it, only that.
+# The mystery box: the player's arm in a dark hole (reach.gd), what's in there (dark.gd) and what shows of the inside (hole.gd).
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_box.gd -- box    With the name of a function after box, only that function.
 
 const Dark := preload("res://game/dark.gd")
 const Reach := preload("res://game/reach.gd")
@@ -52,11 +52,11 @@ func fresh(a, p, wave := 6) -> Node3D:
 	p.down = false
 	var box: Node3D = a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
 	stand_at(a, p, Vector3(18.1, 0, 17.5))
-	p.rotation.y = 0 # looking at it
+	p.rotation.y = 0 # looking at the box
 	await frames(70)
 	return box
 
-# F held, and your arm that deep. Nothing in there moves by itself.
+# F held, and the player's arm that deep. Nothing in there moves unless the test says so.
 func reach_in(a, p, deep := 0.4) -> void:
 	Input.action_press("use")
 	await frames(3)
@@ -92,7 +92,7 @@ func odds(a, p) -> void:
 	var best := bitten.duplicate()
 	var secs := bitten.duplicate()
 	const MANY := 1500
-	for far: float in bitten: # somebody who goes that deep, and takes the first good thing there
+	for far: float in bitten: # a player who goes that deep, and takes the first good find there
 		for i in MANY:
 			var d := Dark.new(a)
 			var deep := 0.0
@@ -113,12 +113,12 @@ func odds(a, p) -> void:
 						met[far] += 1
 						over = true
 			secs[far] += t
-	print("ODDS holds its breath first: ", met, " a wonder or a gun from the machine: ", best, " seconds: ", secs, " of ", MANY, " ", got)
-	check(met[1.0] > met[0.5] * 1.3 and met[0.5] > met[0.25] * 1.3, "the deeper, the likelier it's alive %s" % [met])
+	print("ODDS the box holds a breath first: ", met, " a wonder or a gun from the machine: ", best, " seconds: ", secs, " of ", MANY, " ", got)
+	check(met[1.0] > met[0.5] * 1.3 and met[0.5] > met[0.25] * 1.3, "the deeper, the likelier the find is alive %s" % [met])
 	check(best[1.0] > best[0.5] * 2 and best[0.25] < MANY * 0.05, "and the better what you find %s" % [best])
 	check(met[0.25] > MANY * 0.02 and met[1.0] < MANY * 0.85, "never safe and never certain")
-	# And whoever wants the best there is, and goes in again until it's got it, somebody has got them, or they've lost their nerve.
-	# slow: seconds until they see that it holds its breath. asleep: how often they don't. fooled: how often they fall for a light that lies.
+	# And a player who wants the best there is, and goes in again until the player has the best find, a creature has the player, or the player has lost the nerve.
+	# slow: seconds until the player sees that the box holds a breath. asleep: how often the player doesn't. fooled: how often the player falls for a light that lies.
 	a.hud.known.light = 1
 	for who: Dictionary in [{name = "quick", slow = 0.3, asleep = 0.04, fooled = 0.1, far = 1.0}, {name = "usual", slow = 0.42, asleep = 0.1, fooled = 0.35, far = 0.8}, {name = "greedy", slow = 0.42, asleep = 0.1, fooled = 1.0, far = 1.0}]:
 		var ends := {best = 0, bitten = 0, nerve = 0}
@@ -156,7 +156,7 @@ func odds(a, p) -> void:
 		check(ends.best > TRIES * 0.15 and ends.best < TRIES * 0.65 and ends.bitten > TRIES * 0.08, "nobody always gets the best there is, and nobody never (%s %s)" % [who.name, ends])
 	first.sort()
 	check(first[int(first.size() * 0.9)] - first[int(first.size() * 0.1)] > 5, "and nothing in there goes by the clock")
-	# It always holds its breath before it bites, and long enough
+	# The box always holds a breath before the box bites, and long enough
 	var least := 9.0
 	var bites := 0
 	for i in 400:
@@ -171,11 +171,11 @@ func odds(a, p) -> void:
 				bites += 1
 				least = minf(least, since)
 				break
-	check(bites == 400 and least > 0.8, "it never bites without holding its breath for %.2f s" % least)
+	check(bites == 400 and least > 0.8, "the box never bites without holding a breath for %.2f s" % least)
 
 func what_you_get(a, p) -> void:
 	var box: Node3D = await fresh(a, p)
-	check(a.mystery() == box and p.grabs.what == "shop" and p.grabs.tag().begins_with("[F]"), "there it is (%s)" % p.grabs.tag())
+	check(a.mystery() == box and p.grabs.what == "shop" and p.grabs.tag().begins_with("[F]"), "there the box is (%s)" % p.grabs.tag())
 	a.cash = 100
 	await tap_f(6)
 	check(p.reach.how == "" and a.to_spawn == 0, "no money, no box")
@@ -194,7 +194,7 @@ func what_you_get(a, p) -> void:
 	Input.action_press("left")
 	await frames(60)
 	Input.action_release("left")
-	check(p.reach.deep > shallow + 0.05 and eyes < 1.35 and p.position.distance_to(at) < 0.8, "you kneel there, and your arm goes deeper for as long as you hold it")
+	check(p.reach.deep > shallow + 0.05 and eyes < 1.35 and p.position.distance_to(at) < 0.8, "the player kneels there, and the player's arm goes deeper for as long as the key is held")
 	var wrist: Vector3 = box.to_local(p.limbs.held.origin)
 	check(wrist.z < Reach.Hole.RIM.z - 0.02 and Vector2(wrist.x - Reach.Hole.RIM.x, wrist.y - Reach.Hole.RIM.y).length() < 0.2, "your hand is in the hole %s" % wrist)
 	# Your other hand shoots, and a blow doesn't throw you out
@@ -208,24 +208,24 @@ func what_you_get(a, p) -> void:
 	await frames(3)
 	check(p.health == 80 and p.reach.how == "in" and p.limbs.out > 0.9, "a blow doesn't get your arm out of there")
 	e.hurt(1000000)
-	# Each thing, and what it is
+	# Each find, and what the find is
 	for it: Dictionary in [{what = "rounds"}, {what = "steel", id = "rifle", level = 0}, {what = "steel", id = "tesla", level = 0}, {what = "steel", id = "revolver", level = 1}, {what = "rag", id = "drone"}, {what = "rag", id = ""}]:
 		box = await fresh(a, p)
 		p.weapon().reserve = 0
 		p.health = 30
 		await reach_in(a, p)
 		await put_there(p, it)
-		check(box.hole.what == it.what and (box.hole.glow != Color.BLACK) == (it.what == "steel" and (it.id == "tesla" or it.level > 0)), "%s: you feel it, and only the best ones shine" % [it.values()])
+		check(box.hole.what == it.what and (box.hole.glow != Color.BLACK) == (it.what == "steel" and (it.id == "tesla" or it.level > 0)), "%s: the player feels the find, and only the best finds shine" % [it.values()])
 		Input.action_release("use")
 		await frames(40)
-		if it.what == "steel": # it's heavy
+		if it.what == "steel": # the gun is heavy
 			await frames(20)
 		var seen: bool = is_instance_valid(p.reach.prop) and p.reach.prop.visible
 		if it.what == "steel" and it.id == "rifle":
 			await frames(10)
-			check(p.reach.offers() and not p.reach.worse() and p.grabs.tag().begins_with("[V]") and p.grabs.more()[0].contains(p.weapon().stats.name), "  with no room for it, it says what goes (%s, %s)" % [p.grabs.tag(), p.grabs.more()])
+			check(p.reach.offers() and not p.reach.worse() and p.grabs.tag().begins_with("[V]") and p.grabs.more()[0].contains(p.weapon().stats.name), "  with no room for the gun, the tag says which gun goes (%s, %s)" % [p.grabs.tag(), p.grabs.more()])
 			await frames(120)
-			check(p.weapon().id == "pistol", "  and leaves you time to throw it away")
+			check(p.weapon().id == "pistol", "  and leaves the player time to throw the gun away")
 			await frames(90)
 		elif it.what == "steel":
 			await frames(10)
@@ -238,7 +238,7 @@ func what_you_get(a, p) -> void:
 			"rounds": mine = p.is_full(p.guns[0]) and p.guns[0].hot == 16 and p.guns[1].hot == Reach.HOT
 			"steel": mine = p.weapon().id == it.id and p.weapon().level == it.level and p.guns.size() == 2 and p.guns[1].id == "smg"
 			"rag": mine = p.kit.have[0] == it.id and p.health == (30 if it.id else 100 + Reach.BANDAGE) and p.max_health == (100 if it.id else 100 + Reach.BANDAGE)
-		check(seen and mine and free_again(p) and not box.paid and a.cash == 50, "  let go of F, it comes out in your fist, and it's yours (%s %s %s)" % [seen, mine, p.reach.how])
+		check(seen and mine and free_again(p) and not box.paid and a.cash == 50, "  let go of F, the find comes out in the player's fist, and belongs to the player (%s %s %s)" % [seen, mine, p.reach.how])
 
 	# What's in your guns then burns
 	box = await fresh(a, p)
@@ -251,8 +251,8 @@ func what_you_get(a, p) -> void:
 		await click()
 		await frames(20)
 		if k == 0:
-			check(p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], burns)) and p.guns[0].hot == 1, "cartridges out of there set them on fire")
-	check(p.guns[0].hot == 0 and not p.guns[0].burning, "until you've shot them all")
+			check(p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], burns)) and p.guns[0].hot == 1, "cartridges out of there set enemies on fire")
+	check(p.guns[0].hot == 0 and not p.guns[0].burning, "until the player has shot all the hot cartridges")
 	burns.hurt(1000000)
 
 # Both your hands are full, and out comes another gun.
@@ -267,21 +267,21 @@ func no_room(a, p) -> void:
 		await frames(75)
 		if how == "third":
 			await frames(60)
-			check(p.guns.size() == 2 and p.weapon().id == "sawed_off" and free_again(p), "with a hand free it's just yours")
+			check(p.guns.size() == 2 and p.weapon().id == "sawed_off" and free_again(p), "with a hand free the gun just belongs to the player")
 			continue
 		check(p.reach.worse() and p.grabs.tag().begins_with("[F]") and p.grabs.tag().contains(p.guns[0].stats.name), "nobody takes your best gun away without asking (%s)" % p.grabs.tag())
 		match how:
 			"better":
 				await frames(300)
-				check(p.guns[0].id == "tesla" and p.guns.size() == 2 and free_again(p), "say nothing, and you keep it")
+				check(p.guns[0].id == "tesla" and p.guns.size() == 2 and free_again(p), "say nothing, and the player keeps the gun")
 			"yes":
 				await tap_f(2)
 				await frames(60)
-				check(p.guns[0].id == "sawed_off" and free_again(p), "say yes, and it's gone")
+				check(p.guns[0].id == "sawed_off" and free_again(p), "say yes, and the gun is gone")
 			"dropped":
 				p.holds.drop("haul")
 				await frames(3)
-				check(p.guns[0].id == "tesla" and free_again(p), "whatever interrupts you, you keep it")
+				check(p.guns[0].id == "tesla" and free_again(p), "whatever interrupts the player, the player keeps the gun")
 			"thrown":
 				var e = dummy(a, p.position + Vector3(0.6, 0, 4.2))
 				await frames(3)
@@ -292,9 +292,9 @@ func no_room(a, p) -> void:
 				var before: int = e.health
 				var lying := get_nodes_in_group("gibs").size()
 				await tap_key("melee")
-				check(free_again(p) and get_nodes_in_group("gibs").size() == lying + 1, "V, and you throw it at them")
+				check(free_again(p) and get_nodes_in_group("gibs").size() == lying + 1, "V, and the player throws the gun at the enemies")
 				await frames(40)
-				check(e.health < before, "and it hurts (%d of %d, %.1f m)" % [e.health, before, e.position.distance_to(p.position)])
+				check(e.health < before, "and the thrown gun hurts (%d of %d, %.1f m)" % [e.health, before, e.position.distance_to(p.position)])
 				e.hurt(1000000)
 
 # A light without a knock.
@@ -302,9 +302,9 @@ func it_lies(a, p) -> void:
 	var box: Node3D = await fresh(a, p)
 	a.hud.known.erase("light")
 	await reach_in(a, p, 0.8)
-	check(p.reach.dark.weigh(0.9).lure == 0, "before you've ever seen a real light, none of them lies")
+	check(p.reach.dark.weigh(0.9).lure == 0, "before the player has ever seen a real light, no light lies")
 	a.hud.known.light = 1
-	check(p.reach.dark.weigh(0.9).lure > 0, "but then they do")
+	check(p.reach.dark.weigh(0.9).lure > 0, "but then lights do lie")
 	var down := {}
 	for what: String in ["steel", "lure"]:
 		await put_there(p, {what = what, id = "tesla", level = 0})
@@ -318,7 +318,7 @@ func it_lies(a, p) -> void:
 				lit = maxf(lit, box.hole.lamp.light_energy)
 				dark = minf(dark, box.hole.lamp.light_energy)
 		down[what] = low
-		check(box.hole.glow != Color.BLACK and lit > 1.5 and (dark < 0.8) == (what == "lure"), "%s: it %s (%.1f to %.1f)" % [what, "swells and fades" if what == "lure" else "shines", dark, lit])
+		check(box.hole.glow != Color.BLACK and lit > 1.5 and (dark < 0.8) == (what == "lure"), "%s: the light %s (%.1f to %.1f)" % [what, "swells and fades" if what == "lure" else "shines", dark, lit])
 		p.reach.dark.thing = {}
 		p.reach.dark.wait = 1e6
 		box.hole.says("")
@@ -327,10 +327,10 @@ func it_lies(a, p) -> void:
 	await put_there(p, p.reach.dark.lie())
 	Input.action_release("use")
 	await frames(3)
-	check(p.reach.how == "bitten", "close your hand on that, and you know who held it up")
+	check(p.reach.how == "bitten", "close the hand on that light, and the player knows what held up the light")
 	p.reach.let_go()
 
-# It holds its breath, and your hand is still on its way out.
+# The box holds a breath, and the player's hand is still on the way out.
 func too_slow(a, p) -> void:
 	var times := {}
 	for deep: float in [0.15, 1.0]:
@@ -346,9 +346,9 @@ func too_slow(a, p) -> void:
 			n += 1
 		times[deep] = n
 		await frames(3)
-		check(p.health == (100 if deep < 0.5 else 90) and free_again(p) and box.paid and not box.hole.hushed, "%s, with the same time left" % ["from the rim you're out before it bites" if deep < 0.5 else "from the bottom you aren't"])
-	check(times[1.0] > times[0.15] * 1.6, "it's a long way out %s" % times)
-	# It gets hold of what you're dragging out
+		check(p.health == (100 if deep < 0.5 else 90) and free_again(p) and box.paid and not box.hole.hushed, "%s, with the same time left" % ["from the rim the player is out before the box bites" if deep < 0.5 else "from the bottom you aren't"])
+	check(times[1.0] > times[0.15] * 1.6, "the way out is long %s" % times)
+	# The creature gets hold of what the player is dragging out
 	for how: String in ["won", "lost", "left", "shot", "interrupted"]:
 		var box: Node3D = await fresh(a, p)
 		p.guns.resize(1)
@@ -357,11 +357,11 @@ func too_slow(a, p) -> void:
 		p.reach.dark.holds_on = true
 		p.reach.dark.wakes = 0.0
 		await frames(3)
-		check(p.reach.dark.thing.get("id", "") == "tesla", "it holds its breath, and the gun is still there") if how == "won" else null
+		check(p.reach.dark.thing.get("id", "") == "tesla", "the box holds a breath, and the gun is still there") if how == "won" else null
 		p.reach.dark.breath = 0.3
 		Input.action_release("use")
 		await frames(30)
-		check(p.reach.how == "tug" and p.reach.prop.visible and p.holds.has("jaws"), "it has the other end")
+		check(p.reach.how == "tug" and p.reach.prop.visible and p.holds.has("jaws"), "the creature has the other end")
 		match how:
 			"won":
 				for k in 12:
@@ -378,7 +378,7 @@ func too_slow(a, p) -> void:
 			"interrupted": p.fall.knocked(p.basis.z)
 		await frames(50 if how != "interrupted" else 180)
 		var mine: bool = p.guns.any(func(g): return g.id == "tesla")
-		check(mine == (how in ["won", "shot"]) and box.paid != mine and p.reach.how == "" and p.health == 100, "%s: %s" % [how, "it's yours" if mine else "it kept that, and you may go in again"])
+		check(mine == (how in ["won", "shot"]) and box.paid != mine and p.reach.how == "" and p.health == 100, "%s: %s" % [how, "the gun belongs to the player" if mine else "the box kept the gun, and the player may go in again"])
 		p.fall.how = ""
 
 func tap_f(n: int) -> void:
@@ -396,7 +396,7 @@ func out_empty(a, p) -> void:
 	await tap_key("back")
 	Input.action_release("use")
 	await frames(50)
-	check(free_again(p) and box.paid and box.price() == 0, "stepping back takes it out as well, and you may go in again for nothing")
+	check(free_again(p) and box.paid and box.price() == 0, "stepping back takes the arm out as well, and the player may go in again for nothing")
 	await reach_in(a, p)
 	await put_there(p, {what = "steel", id = "tesla", level = 0})
 	await tap_key("back")
@@ -414,33 +414,33 @@ func out_empty(a, p) -> void:
 		check(p.reach.says() == "[F] Hold on: deeper", "the tag says what F does") if again == 0 else null
 		Input.action_release("use")
 		await frames(50)
-	check(free_again(p) and box.paid and a.cash == 50 and p.reach.dark.snaps == 0, "let go with nothing there, and it comes out empty, as often as you like")
+	check(free_again(p) and box.paid and a.cash == 50 and p.reach.dark.snaps == 0, "let go with nothing there, and the hand comes out empty, as often as the player likes")
 	for again in 2:
 		await reach_in(a, p)
 		await put_there(p, {what = "hair"})
-		check(p.reach.says() == "[F] Hold on until it's gone", "with somebody's head there it says hold on") if again == 0 else null
+		check(p.reach.says() == "[F] Hold on until the hand is empty", "with a head there the tag says hold on") if again == 0 else null
 		Input.action_release("use")
 		await frames(140)
 		check(free_again(p) and box.paid == (again == 0), "%d heads" % (again + 1))
-	# One key is all it takes: with something alive there you hold on, and when it holds its breath you let go
+	# One key is enough: with something alive there the player holds on, and when the box holds a breath the player lets go
 	for what: String in ["warm", "wet", "lure"]:
 		box = await fresh(a, p)
 		a.hud.known.clear()
 		await reach_in(a, p)
 		await put_there(p, {what = what, id = "tesla", level = 0})
-		check(p.reach.says() == "[F] Hold on until it's gone" and p.reach.more().size() == 1, "%s: the tag says hold on" % what)
+		check(p.reach.says() == "[F] Hold on until the hand is empty" and p.reach.more().size() == 1, "%s: the tag says hold on" % what)
 		p.reach.dark.left = 0.2
 		await until_frames(func() -> bool: return p.reach.dark.thing.get("what", "") != what, 40)
-		check(p.reach.how == "in" and p.reach.dark.thing.get("what", "") != what and a.hud.learnt("held out") == 1, "%s: hold on, and it goes" % what)
+		check(p.reach.how == "in" and p.reach.dark.thing.get("what", "") != what and a.hud.learnt("held out") == 1, "%s: hold on, and the creature goes" % what)
 		await put_there(p, {what = "steel", id = "tesla", level = 0})
-		check(p.reach.says() == "[F] Let go, and you have it", "then something good, and it says let go")
+		check(p.reach.says() == "[F] Let go, and keep the find", "then something good, and the tag says let go")
 		await put_there(p, {what = what, id = "tesla", level = 0})
 		p.reach.dark.thing = {what = what, id = "tesla", level = 0}
 		p.reach.dark.breath = 1.0
-		check(p.reach.says() == "[F] Let go, now!", "it holds its breath: let go")
+		check(p.reach.says() == "[F] Let go, now!", "the box holds a breath: let go")
 		Input.action_release("use")
 		await frames(90)
-		check(free_again(p) and p.health == 100 and box.paid and a.hud.learnt("got out") == 1, "%s: and you have your arm back, with nothing on it" % what)
+		check(free_again(p) and p.health == 100 and box.paid and a.hud.learnt("got out") == 1, "%s: and the player has the arm back, with nothing on the arm" % what)
 	box = await fresh(a, p)
 	await reach_in(a, p)
 	p.dodge(Vector2(1, 0))
@@ -461,7 +461,7 @@ func it_bites(a, p) -> void:
 	await reach_in(a, p, 0.7)
 	p.reach.dark.wakes = 0.0
 	await frames(2)
-	check(box.hole.hushed and p.reach.dark.breath > 0.8, "it holds its breath")
+	check(box.hole.hushed and p.reach.dark.breath > 0.8, "the box holds a breath")
 	await frames(20)
 	check(box.hole.burns < 0.2 and box.hole.breath < -0.8 and a.city.dim < 0.6, "and you see that: the candles, the rags, and the light")
 	p.reach.dark.breath = 1.0
@@ -474,10 +474,10 @@ func it_bites(a, p) -> void:
 	a.timer = INF
 	await frames(30)
 	check(free_again(p) and p.health == 100 and box.paid and not box.hole.hushed and p.reach.dark.heads == 0, "let go then, and you have your arm back")
-	check(heard == 1 and p.reach.dark.snaps == 1, "but one more of them heard it snap shut, and it sleeps less deeply now")
+	check(heard == 1 and p.reach.dark.snaps == 1, "but one more zombie heard the box snap shut, and the box sleeps less deeply now")
 	clear(a)
 	a.alive = 50
-	# Somebody clever, who only ever pulls out in time: it never pays, and it doesn't go on for ever
+	# A clever player, who only ever pulls out in time: pulling out never pays, and doesn't go on for ever
 	for full: bool in [false, true]: # with something in your fist the last time, or without
 		box = await fresh(a, p)
 		var woken := 0
@@ -485,7 +485,7 @@ func it_bites(a, p) -> void:
 			check(not box.hole.wrecked and box.price() == (0 if again else 950), "%d times out in time, and you may go in again" % again)
 			await reach_in(a, p, 0.7)
 			if again == 3:
-				check("won't stay" in box.details()[0], "the last time it tells you")
+				check("the thing in there comes out" in box.details()[0], "the last time the box warns the player")
 				if full:
 					await put_there(p, {what = "rounds"})
 			p.reach.dark.wakes = 0.0
@@ -502,9 +502,9 @@ func it_bites(a, p) -> void:
 			await frames(2)
 			woken += a.to_spawn
 		await frames(5)
-		check(box.hole.wrecked and not box.paid and a.cash == 50 and p.reach.how == ("" if not full else p.reach.how), "the fourth time it comes out of there itself, and your money's gone ($%d)" % a.cash)
-		check(woken == 6 and a.worthless >= 6, "it woke %d of them on the way, and nobody pays you for those" % woken)
-		check(p.holds.has("throat") != full, "and he's in your hand, if there's nothing else in it")
+		check(box.hole.wrecked and not box.paid and a.cash == 50 and p.reach.how == ("" if not full else p.reach.how), "the fourth time a zombie comes out of the box unasked, and the player's money is gone ($%d)" % a.cash)
+		check(woken == 6 and a.worthless >= 6, "the box woke %d zombies on the way, and nobody pays the player for the woken zombies" % woken)
+		check(p.holds.has("throat") != full, "and the zombie is in the player's hand, if there's nothing else in that hand")
 		await frames(200)
 		clear(a)
 		a.alive = 50
@@ -520,7 +520,7 @@ func it_bites(a, p) -> void:
 	check(p.reach.how == "" and box.paid and p.reach.dark.heads == 0, "opening the menu takes your arm out")
 	p.deaf = false
 	p.listen(true)
-	# Too late, for each of them
+	# Too late, for each creature
 	for lives: String in ["wet", "warm"]:
 		box = await fresh(a, p, 6 if lives == "wet" else 2) # down there nobody comes out in one piece
 		await reach_in(a, p, 0.7)
@@ -528,7 +528,7 @@ func it_bites(a, p) -> void:
 		p.reach.dark.wakes = 0.0
 		var living: int = a.alive
 		await frames(130)
-		check(p.reach.how == "bitten" and a.cash == 1000 and not box.paid and p.health < 100, "too late: it has your hand, and you get your money back")
+		check(p.reach.how == "bitten" and a.cash == 1000 and not box.paid and p.health < 100, "too late: the creature has the player's hand, and the player gets the money back")
 		await tap_key("back")
 		await frames(5)
 		await tap_key("dodge")
@@ -539,7 +539,7 @@ func it_bites(a, p) -> void:
 		check(p.weapon().ammo == before - 1, "and you can still shoot")
 		p.health = 6
 		await frames(130)
-		check(p.health == 1, "it never kills you by itself")
+		check(p.health == 1, "the bite alone never kills the player")
 		p.health = 100
 		seed(4 if lives == "wet" else 5)
 		for k in 9:
@@ -552,9 +552,9 @@ func it_bites(a, p) -> void:
 		await frames(40)
 		if lives == "wet":
 			var bugs: Array = get_nodes_in_group("enemies").filter(func(e): return e.kind == "leech")
-			check(bugs.size() == 1 and a.alive == living + 1 and bugs[0].in_hand, "and it hangs on your hand")
+			check(bugs.size() == 1 and a.alive == living + 1 and bugs[0].in_hand, "and the parasite hangs on the player's hand")
 			await frames(60)
-			check(not bugs.is_empty() and is_instance_valid(bugs[0]) and not bugs[0].in_hand and bugs[0].is_visible_in_tree() and free_again(p), "until you fling it off")
+			check(not bugs.is_empty() and is_instance_valid(bugs[0]) and not bugs[0].in_hand and bugs[0].is_visible_in_tree() and free_again(p), "until the player flings the parasite off")
 			bugs[0].hurt(100000)
 	# Friends pull twice as fast
 	box = await fresh(a, p, 2)
@@ -565,16 +565,16 @@ func it_bites(a, p) -> void:
 	await frames(40)
 	p.reach.pulled()
 	await frames(50)
-	check(p.reach.how == "out", "somebody pulls you out by the collar")
+	check(p.reach.how == "out", "a friend pulls the player out by the collar")
 	p.holds.drop("haul")
-	# Grab what's alive, and it grabs you
+	# Grab what's alive, and the creature grabs the player
 	box = await fresh(a, p)
 	await reach_in(a, p, 0.7)
 	await put_there(p, {what = "warm"})
 	Input.action_release("use")
 	await frames(3)
-	check(p.reach.how == "bitten", "close your hand on something that breathes, and it closes its own")
-	# Somebody comes out after you
+	check(p.reach.how == "bitten", "close the hand on something that breathes, and the creature's hand closes too")
+	# A zombie comes out after the player
 	var out := false
 	for n in 40:
 		box = await fresh(a, p)
@@ -591,13 +591,13 @@ func it_bites(a, p) -> void:
 			check(who[0].clutch and who[0].mouth().distance_to(p.camera.global_position) < 1.0 and (p.camera.global_transform.affine_inverse() * who[0].mouth()).z < 0, "right in front of your face")
 			p.holds.drop("throat")
 			await frames(200)
-			check(is_instance_valid(who[0]) and who[0].rising <= 0 and absf(who[0].position.y) < 1.2 and free_again(p), "let him go, and he's after you")
+			check(is_instance_valid(who[0]) and who[0].rising <= 0 and absf(who[0].position.y) < 1.2 and free_again(p), "let the zombie go, and the zombie is after the player")
 			who[0].hurt(1000000)
 			await frames(20)
 			p.grabs.step(0.016)
 			check(not box.prompt().begins_with("[F]"), "nobody's left in there (%s)" % box.prompt())
 			break
-	check(out, "it did happen")
+	check(out, "a zombie did come out")
 
 func on_your_sleeve(a, p) -> void:
 	for how: String in ["melee", "shot"]:
@@ -610,29 +610,29 @@ func on_your_sleeve(a, p) -> void:
 		check(p.reach.clings() and p.holds.has("haul") and p.holds.can_you(Holds.MOVE | Holds.SHOOT) and p.one.alone(), "an arm has your sleeve, and you can walk and shoot")
 		await frames(120)
 		var up: float = p.reach.climbs
-		check(up > 0.1, "it climbs (%.2f)" % up)
+		check(up > 0.1, "the arm climbs (%.2f)" % up)
 		if how == "melee":
 			p.melee()
 			await frames(45)
-			check(p.reach.climbs < up and p.reach.clings(), "one blow sends it back down")
+			check(p.reach.climbs < up and p.reach.clings(), "one blow sends the arm back down")
 			p.melee()
 			await frames(15)
 		else:
 			await frames(500)
 			var worn: int = p.health
-			check(p.reach.climbs >= 1 and worn < 100, "it gets to your throat (%d)" % worn)
+			check(p.reach.climbs >= 1 and worn < 100, "the arm gets to the player's throat (%d)" % worn)
 			p.health = 100
 			Input.action_press("aim")
 			await frames(20)
-			check(p.reach.ready(), "your gun is on it")
+			check(p.reach.ready(), "the player's gun is on the arm")
 			await click()
 			Input.action_release("aim")
 		await frames(2)
 		if how == "melee":
-			check(p.holds.has("club"), "and then you have it, and not the other way round")
+			check(p.holds.has("club"), "and then the player has the arm, and not the other way round")
 			p.holds.drop("club")
 			await frames(2)
-		check(free_again(p) and p.reach.prop == null, "and off it is, with a %s" % how)
+		check(free_again(p) and p.reach.prop == null, "and off the arm is, with a %s" % how)
 	# Whatever you have in your other hand
 	var stays := []
 	for id: String in a.Guns.ALL.keys() + ["nothing"]:
@@ -666,18 +666,18 @@ func on_your_sleeve(a, p) -> void:
 				await frames(50)
 			if p.reach.clings() or not told.begins_with("[V]") or told.contains("mouse") != (id not in ["scythe", "bow", "nothing"]):
 				stays.append([id, with, told])
-	check(stays.is_empty(), "every gun gets it off, and the tag says how %s" % [stays])
+	check(stays.is_empty(), "every gun gets the arm off, and the tag says how %s" % [stays])
 
-# Whoever had an arm in there closed the tab, or it's a friend's, on the other side of the roof.
+# A friend who had an arm in there closed the tab, or the arm is a friend's, on the other side of the roof.
 func left_alone(a, p) -> void:
 	var box: Node3D = await fresh(a, p)
 	for what: String in ["steel", "holds", "bites", "tugs"]:
 		box.hole.shows("steel", Color.CYAN)
 		box.hole.shows(what)
 		await frames(20)
-		check(box.hole.what != "" or box.hole.hushed or box.hole.bites > 1, "somebody has an arm in there (%s)" % what)
+		check(box.hole.what != "" or box.hole.hushed or box.hole.bites > 1, "a friend has an arm in there (%s)" % what)
 		await frames(90)
-		check(box.hole.what == "" and not box.hole.hushed and box.hole.bites <= 0, "nobody has, and it's as it was")
+		check(box.hole.what == "" and not box.hole.hushed and box.hole.bites <= 0, "nobody has, and the box is as before")
 	p.position = Vector3(8, 0, 2)
 	a.hud.eyes.soaked = 0.0
 	box.hole.shows("chews")
@@ -685,9 +685,9 @@ func left_alone(a, p) -> void:
 	p.position = Vector3(18.1, 0, 16.9)
 	await frames(3)
 	box.hole.shows("chews")
-	check(a.hud.eyes.soaked > 0, "unless you stand right beside it")
+	check(a.hud.eyes.soaked > 0, "unless the player stands right beside the box")
 
-# --- In the middle of it ---
+# --- In the middle of the reach ---
 
 func in_the_middle(a, p) -> void:
 	var wrong := []
@@ -756,9 +756,9 @@ func in_the_middle(a, p) -> void:
 					l.free()
 			p.leech = null
 			await frames(5)
-	check(wrong.is_empty(), "whatever happens in the middle of it, you get your arm back, and what was in your fist is yours %s" % [wrong.slice(0, 6)])
+	check(wrong.is_empty(), "whatever happens in the middle of the reach, the player gets the arm back, and what was in the player's fist belongs to the player %s" % [wrong.slice(0, 6)])
 
-# The console puts you in front of it, and what you name is what comes.
+# The console puts the player in front of the box, and what the player names is what comes.
 func by_console(a, p) -> void:
 	await fresh(a, p)
 	p.guns.resize(1)
@@ -776,16 +776,16 @@ func by_console(a, p) -> void:
 	a.hud.known.breath = 9
 	Input.action_press("use")
 	await until_frames(func() -> bool: return p.reach.dark.breath > 0, 600)
-	check(p.reach.dark.thing.get("what", "") == "steel", "or it holds its breath with that still in your hand")
+	check(p.reach.dark.thing.get("what", "") == "steel", "or the box holds a breath with that find still in the player's hand")
 	p.reach.dark.breath = 0.2
 	Input.action_release("use")
 	await frames(30)
-	check(p.reach.how == "tug", "and wants it back")
+	check(p.reach.how == "tug", "and wants the find back")
 	p.holds.drop("jaws")
 	con.run("box lure")
 	Input.action_press("use")
 	await until_frames(func() -> bool: return p.reach.dark.thing.get("what", "") == "lure", 300)
-	check(p.reach.how == "in" and box_glows(a), "or something that only looks like it")
+	check(p.reach.how == "in" and box_glows(a), "or something that only looks like the find")
 	p.holds.drop("box")
 	Input.action_release("use")
 	await frames(10)
@@ -794,7 +794,7 @@ func by_console(a, p) -> void:
 	await until_frames(func() -> bool: return p.reach.how == "bitten", 600)
 	p.reach.grip = 1.5
 	await frames(3)
-	check(a.mystery().hole.wrecked, "or whom you asked for")
+	check(a.mystery().hole.wrecked, "or the zombie the player asked for")
 	p.holds.drop("throat")
 	Input.action_release("use")
 	await frames(60)
@@ -817,7 +817,7 @@ func at_the_end(a, p) -> void:
 	check(p.guns.any(func(g): return g.id not in ["pistol", "smg"]) and free_again(p) and not box.paid, "everybody's dead while your arm is in there: you get what's nearest")
 	a.cash = 1000
 	await tap_f(5)
-	check(a.cash == 1000 and p.reach.how == "", "and once the floor is cleared it stays shut (%s)" % box.prompt())
+	check(a.cash == 1000 and p.reach.how == "", "and once the floor is cleared the box stays shut (%s)" % box.prompt())
 	a.next.free()
 	a.next = null
 	box = await fresh(a, p)
@@ -825,7 +825,7 @@ func at_the_end(a, p) -> void:
 	await tap_key("back")
 	Input.action_release("use")
 	await frames(50)
-	check(a.cash == 50 and box.paid, "paid, and nothing to show for it")
+	check(a.cash == 50 and box.paid, "paid, and nothing to show for the money")
 	a.next = Node3D.new()
 	await frames(5)
 	check(a.cash == 1000 and not box.paid, "then you get your money back")

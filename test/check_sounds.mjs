@@ -1,6 +1,6 @@
 // Record the real mix, or several encounters with --fight=blood,shock,pillow.
 //   node test/check_sounds.mjs              how loud each one is, and how loud a fight gets
-//   node test/check_sounds.mjs step head    also draws all variants of these: reference/game_<name>.png
+//   node test/check_sounds.mjs step head    also draws all variants of the named sounds: reference/game_<name>.png
 //                                           (time across, pitch up from 50 Hz to 15 kHz, brighter is louder)
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -100,7 +100,7 @@ const files = readdirSync(dir).filter(f => f.endsWith('.wav')).sort();
 const names = [...new Set(files.map(f => f.split('.')[0]))];
 const loud = names.map(n => [n, loudest(read(`${n}.0.wav`)) + (volume[n] ?? 0)]).sort((a, b) => a[1] - b[1]);
 const pistol = loud.find(l => l[0] === 'gun_pistol')[1];
-console.log('How loud on laptop speakers, compared to a pistol shot (below about -15 dB you hardly notice it in a fight):');
+console.log('How loud on laptop speakers, compared to a pistol shot (a sound below about -15 dB is hardly noticed in a fight):');
 for (const [n, v] of loud) console.log(`${(v - pistol).toFixed(0).padStart(4)} dB  ${n}`);
 console.log(`\n${lines.join('\n')}\n(keep average estimated reduction under 1 dB, listen to reference/fight_*.wav)`);
 for (const n of requested) {

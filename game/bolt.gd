@@ -1,36 +1,36 @@
 extends MultiMeshInstance3D
-# Lightning. It comes down on one of the towers, or on your own roof, and for an instant it's the only light there is: it borrows the
-# moon and puts it where the bolt stands, low, so everybody is a black shape before it and their shadows reach to your feet. Then the
-# tower it hit goes dark from the top down, and its lights stagger back on half a minute later.
-# city.gd says when. Never more than three flashes a second, whoever asks for how many, and none of them all white for longer than
+# Lightning. The bolt comes down on one of the towers, or on the player's own roof, and for an instant the bolt is the only light there is: the bolt borrows the
+# moon and puts the moon where the bolt stands, low, so every body is a black shape before the bolt and the shadows reach to the player's feet. Then the
+# tower the bolt hit goes dark from the top down, and the tower's lights stagger back on half a minute later.
+# city.gd says when. Never more than three flashes a second, no matter how many are asked for, and no flash all white for longer than
 # HOLDS: more than that makes some people ill.
 
-const BOXES := 260 # one bolt with everything that grows on it
-const HOLDS := 0.05 # seconds at its brightest
-const POWER := 7.0 # of the moon while it's a bolt
-const STARK := 0.22 # brighter than that it leaves only black, white and blood
-const LOW := Vector2(15, 24) # degrees over the horizon that its light comes from. Any higher and nobody has a long shadow
+const BOXES := 260 # one bolt with everything that grows on the bolt
+const HOLDS := 0.05 # seconds at full brightness
+const POWER := 7.0 # of the moon while the moon is a bolt
+const STARK := 0.22 # brighter than that the bolt leaves only black, white and blood
+const LOW := Vector2(15, 24) # degrees over the horizon that the bolt's light comes from. Any higher and nobody has a long shadow
 const FAR := Vector2(70, 340) # metres to a tower worth hitting
 const SOUND := 343.0 # metres a second
 const MOST_DARK := 4 # towers at once
 const GOES := 2.4 # seconds until all of one is dark
-const STAYS := Vector2(16, 32) # and it stays dark for so long
-const COMES := 6.0 # and this long until its last floor is lit again
+const STAYS := Vector2(16, 32) # and the tower stays dark for so long
+const COMES := 6.0 # and this long until the tower's last floor is lit again
 const PALE := Color(0.78, 0.86, 1.0)
-const HOME := 0.14 # share of them that hit your own roof
-const REACH := Vector2(6, 26) # metres from you, those
+const HOME := 0.14 # share of bolts that hit the player's own roof
+const REACH := Vector2(6, 26) # metres from the player, for bolts on the roof
 const HIDDEN := 0.12 # share of the rest that stay behind the clouds,
 const CRAWLS := 0.16 # that run across the whole sky over you and hit nothing,
 const FORKS := 0.25 # and that hit two towers at once
-const RUNS := 0.42 # seconds until it's all the way across
-const SPITS := 5.0 # seconds that a burst lamp goes on doing it
+const RUNS := 0.42 # seconds until the bolt is all the way across
+const SPITS := 5.0 # seconds that a burst lamp goes on spitting
 
-# What it does to everything outside. Belongs into the shader code of all of that (LOOK in kaboom.gd).
+# What the bolt does to everything outside. Belongs into the shader code of everything outside (LOOK in kaboom.gd).
 const LIGHT := """
 uniform float flash = 0.0; // how bright lightning is right now
-uniform vec3 struck = vec3(0.0, 100.0, -600.0); // and what it stands on
+uniform vec3 struck = vec3(0.0, 100.0, -600.0); // and what the bolt stands on
 const vec3 PALE = vec3(0.78, 0.86, 1.0);
-// The air that way: white around the bolt, and what stands before it stays dark.
+// The air that way: white around the bolt, and what stands before the bolt stays dark.
 vec3 lit_air(vec3 from, vec3 d, float far) {
 	if (flash < 0.002) { return vec3(0.0); }
 	float level = max(length(d.xz), 0.001);
@@ -39,10 +39,10 @@ vec3 lit_air(vec3 from, vec3 d, float far) {
 	float aside = length(to - d.xz / level * max(along, 0.0));
 	float beyond = smoothstep(0.5, 1.15, far * level / max(along, 1.0));
 	float near_it = 1.0 / (1.0 + aside * aside / 900.0);
-	float blinds = smoothstep(0.82, 1.0, flash); // all white for an instant, and then you see the bolt in it
+	float blinds = smoothstep(0.82, 1.0, flash); // all white for an instant, and then the player sees the bolt in the white
 	return PALE * flash * (0.12 + (near_it * mix(0.45, 4.0, blinds) + exp(-aside / 300.0) * mix(0.72, 1.5, blinds)) * beyond);
 }
-// What of it falls on a wall there. It's a line and not a point, so it's always level with you.
+// How much of the bolt's light falls on a wall there. The bolt is a line and not a point, so the bolt is always level with the player.
 vec3 struck_by(vec3 p, vec3 n) {
 	if (flash < 0.002) { return vec3(0.0); }
 	vec2 to = struck.xz - p.xz;
@@ -50,9 +50,9 @@ vec3 struck_by(vec3 p, vec3 n) {
 	return PALE * flash * (max(dot(n.xz, to / max(far, 1.0)), 0.0) * 11.0 / (1.0 + far / 60.0) + 14.0 * exp(-distance(p, struck) / 13.0));
 }
 """
-# Which floors of a tower are out: from the top down, and then they come back in any order.
+# Which floors of a tower are out: from the top down, and then the floors come back in any order.
 const DARK := """
-uniform vec4 blown[4]; // towers: where, how far down it's dark, and how many of its floors are lit again. Less than 0: every lamp in it burns, down to there
+uniform vec4 blown[4]; // towers: where, how far down the tower is dark, and how many of the tower's floors are lit again. Less than 0: every lamp in the tower burns, down to there
 vec2 dark_from(vec2 p) {
 	for (int i = 0; i < 4; i++) {
 		if (max(abs(p.x - blown[i].x), abs(p.y - blown[i].y)) < 10.0) { return blown[i].zw; }
@@ -64,12 +64,12 @@ const LOOK := """
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, fog_disabled;
 uniform float heat = 0.0;
-uniform float side = 0.0; // how much of that its branches have
-uniform float grown = 1.0; // how far down it has come
-uniform float now = 0.0; // for what's only there until a time of its own (shock.gd)
-uniform float rim = 0.0; // 1: only the middle of each block is white, and the rest of it blue
-// INSTANCE_CUSTOM: how hot, or less than 0: how dark a shadow it is. How far down. How many metres nearer to your eyes than it is, so that
-// bones shine through somebody's skin. And until when: 0 is for good.
+uniform float side = 0.0; // how much of that the bolt's branches have
+uniform float grown = 1.0; // how far down the bolt has come
+uniform float now = 0.0; // for what's only there until a time given per block (shock.gd)
+uniform float rim = 0.0; // 1: only the middle of each block is white, and the rest of the block blue
+// INSTANCE_CUSTOM: how hot, or less than 0: how dark a shadow the block is. How far down. How many metres nearer to the player's eyes than the block is, so that
+// bones shine through a body's skin. And until when: 0 is for good.
 varying flat float hot;
 varying flat float shade;
 varying flat float around;
@@ -81,7 +81,7 @@ void vertex() {
 	shade = max(-INSTANCE_CUSTOM.x, 0.0) * step(0.0, left);
 	hot = heat * (INSTANCE_CUSTOM.x > 0.9 ? 1.0 : max(INSTANCE_CUSTOM.x, 0.0) * side) * clamp(left * 18.0, 0.0, 1.0);
 	VERTEX *= step(INSTANCE_CUSTOM.y, grown) * step(0.004, hot + shade);
-	VERTEX.xz *= shade > 0.0 ? 1.0 : 0.55 + 0.45 * min(hot, 1.0); // it cools and gets thinner
+	VERTEX.xz *= shade > 0.0 ? 1.0 : 0.55 + 0.45 * min(hot, 1.0); // the bolt cools and gets thinner
 	vec4 seen = VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0);
 	vec4 there = PROJECTION_MATRIX * seen;
 	vec4 nearer = PROJECTION_MATRIX * vec4(seen.xyz * (1.0 - INSTANCE_CUSTOM.z / max(length(seen.xyz), 0.01)), 1.0);
@@ -90,30 +90,30 @@ void vertex() {
 void fragment() {
 	float out_there = rim * around * step(0.17, min(abs(cube.x), abs(cube.z)));
 	ALBEDO = mix(mix(vec3(0.3, 0.38, 1.0), vec3(1.0), smoothstep(0.08, 0.5, hot)) * 3.4, vec3(0.05, 0.3, 1.0) * 1.7, out_there) * hot;
-	ALPHA = shade; // nothing of it covers what's behind, but for a shadow
+	ALPHA = shade; // the bolt covers nothing behind the bolt, but for a shadow
 }
 """
 
 var city: Node3D
 var arena: Node3D
-var t := 99.0 # seconds since it came down
-var level := 0.0 # how bright it is, 0-1
-var after := 0.0 # how dark it is once it's over, 0-1: that's when the moon goes home
-var strokes := [] # [when, how bright, how fast it fades]
+var t := 99.0 # seconds since the bolt came down
+var level := 0.0 # how bright the bolt is, 0-1
+var after := 0.0 # how dark the night is once the bolt is over, 0-1: the moon goes home in that dark
+var strokes := [] # [when, how bright, how fast the stroke fades]
 var pulses := [] # when the last few were
 var clock := 0.0
-var way := Vector3.ZERO # towards its light, from your floor. Zero: the moon stays where it is
-var foot := Vector3(0, 100, -600) # what it stands on, in the city's own places
-var falls := 0.07 # seconds until it's all there
-var doused := [] # the lamps up here that have gone out for a moment: [light, what you see of it, how that looks, seconds]
+var way := Vector3.ZERO # towards the bolt's light, from the player's floor. Zero: the moon stays in place
+var foot := Vector3(0, 100, -600) # what the bolt stands on, in the city's own places
+var falls := 0.07 # seconds until the whole bolt is there
+var doused := [] # the lamps up here that have gone out for a moment: [light, what the player sees of the lamp, how the lamp looks, seconds]
 var sheet := false # only a flash, somewhere behind the clouds
 var close := false # on your own roof
-var seen := 1.0 # how much of its light gets to where you are: hardly any deep inside a building
-var dark := [] # towers it has put out: {at, top, t, stays}
-var lamp := OmniLight3D.new() # where it hits your roof
+var seen := 1.0 # how much of the bolt's light gets to where the player is: hardly any deep inside a building
+var dark := [] # towers the bolt has put out: {at, top, t, stays}
+var lamp := OmniLight3D.new() # where the bolt hits the player's roof
 var hits := false # something up here, and not only near you
 var stub := Vector3.ZERO # what's left of a lamp
-var spits := 0.0 # seconds that it still will
+var spits := 0.0 # seconds that the lamp still will spit
 
 func setup(from: Node3D) -> void:
 	city = from
@@ -134,9 +134,9 @@ func setup(from: Node3D) -> void:
 	add_child(lamp)
 	put_out(0)
 
-# --- When it comes ---
+# --- When the bolt comes ---
 
-# One of its own accord, out of a storm.
+# A bolt without a cause, out of a storm.
 func comes() -> void:
 	var at: Variant = rod() if randf() < HOME and (not arena.coop or arena.coop.leads()) else null
 	if at != null:
@@ -153,7 +153,7 @@ func comes() -> void:
 		else:
 			strike()
 
-# Comes down on a tower, or on your roof if you say where. at: on your floor. Nobody's lamps are its business (haunt.gd, smith.gd).
+# Comes down on a tower, or on the player's roof if the caller says where. at: on the player's floor. The bolt never touches the lamps for anybody else (haunt.gd, smith.gd).
 func strike(at: Variant = null) -> void:
 	close = at != null
 	hits = false
@@ -184,7 +184,7 @@ func strike(at: Variant = null) -> void:
 		thunder(far / SOUND, lerpf(5, -2, smoothstep(FAR.x, FAR.y, far)), "city_crack" if far < 180 else "city_roll")
 		arena.by_itself(knock_off.bind(city.outside * foot, clampf(far * 0.008, 0.6, 2.4)))
 
-# What it breaks off the top of a tower, burning, and that falls down its side.
+# What the bolt breaks off the top of a tower, burning, and that falls down the tower's side.
 func knock_off(at: Vector3, big: float) -> void:
 	var b = arena.burst(at, Color("ffc890"), 34, big)
 	b.shine = 4.0
@@ -197,7 +197,7 @@ func knock_off(at: Vector3, big: float) -> void:
 	b.smallest = 0.4
 	b.shrinks = true
 
-# From one end of the sky to the other, under the clouds: you see it run over your head, and then all of it at once.
+# From one end of the sky to the other, under the clouds: the player sees the bolt run overhead, and then the whole bolt at once.
 func crawl() -> void:
 	close = false
 	hits = false
@@ -219,7 +219,7 @@ func crawl() -> void:
 	var trunk := crooked(from, to, 5, 0.17)
 	for i in trunk.size() - 1:
 		all.append([trunk[i], trunk[i + 1], 3.4, 1.0, float(i) / trunk.size()])
-	for k in 12: # fingers that feel their way to all sides, and some of them down
+	for k in 12: # fingers that feel the way to all sides, and some fingers down
 		var i := randi_range(1, trunk.size() - 4)
 		var out_there := (to - from).normalized().rotated(Vector3.UP, randf_range(0.4, 1.3) * (1 if k % 2 else -1)) + Vector3.DOWN * randf_range(0.0, 0.7)
 		branch(all, trunk[i], trunk[i] + out_there * randf_range(90, 230), randf_range(1.4, 2.4), float(i) / trunk.size(), 3)
@@ -247,9 +247,9 @@ func glow(much := 0.8, from: Variant = null) -> void:
 static func low(to: Vector3, degrees: float) -> Vector3:
 	return (to.normalized() + Vector3.UP * tan(deg_to_rad(degrees))).normalized()
 
-# It flickers, and never the same way twice.
+# The bolt flickers, and never the same way twice.
 func begin(much: float) -> void:
-	t = -falls if not sheet else 0.0 # seconds until it's down
+	t = -falls if not sheet else 0.0 # seconds until the bolt is down
 	strokes.clear()
 	pulses = pulses.filter(func(when: float) -> bool: return clock - when < 1.0)
 	var when := 0.0
@@ -257,7 +257,7 @@ func begin(much: float) -> void:
 		strokes.append([when, much * (1.0 if k == 0 else randf_range(0.55, 1.0)), randf_range(13, 22)])
 		pulses.append(clock + when)
 		when += randf_range(0.11, 0.3)
-	if strokes and randf() < 0.45: # the last one takes its time
+	if strokes and randf() < 0.45: # the last stroke fades slowly
 		strokes[-1][2] = randf_range(5, 8)
 
 func thunder(late: float, louder: float, cue: String, across := Vector3.ZERO, direction := Vector3.ZERO) -> void:
@@ -270,11 +270,11 @@ func thunder(late: float, louder: float, cue: String, across := Vector3.ZERO, di
 		if it is AudioStreamPlayer3D:
 			it.unit_size = 40.0
 			if across != Vector3.ZERO:
-				it.create_tween().tween_property(it, "global_position", sky - across, 1.85)) # it's just as loud wherever you go
+				it.create_tween().tween_property(it, "global_position", sky - across, 1.85)) # the thunder is just as loud wherever the player goes
 
 # --- On your own roof ---
 
-# Something tall and near that it could hit: a lamp, the top of a derrick, the crane.
+# A tall point nearby that the bolt could hit: a lamp, the top of a derrick, the crane.
 func rod() -> Variant:
 	if arena.over or arena.next or arena.collapse or is_inside():
 		return null
@@ -296,7 +296,7 @@ func rod() -> Variant:
 		return arena.ray(eye, p + (eye - p).normalized() * 0.9 + Vector3.UP * 0.3, arena.WORLD).is_empty())
 	return all.pick_random() if all else null
 
-# There it is. at: the top of what it hits.
+# The bolt hits the player's roof. at: the top of what the bolt hits.
 func home(at: Vector3) -> void:
 	strike(at)
 	hits = true
@@ -317,7 +317,7 @@ func home(at: Vector3) -> void:
 	if far < 15:
 		arena.Sfx.stunned(get_tree(), 0.12, 0.18)
 
-# Sparks, white and then orange, what it hit in pieces, and smoke. A lamp is done for.
+# Sparks, white and then orange, what the bolt hit in pieces, and smoke. A lamp is done for.
 func burst(at: Vector3) -> void:
 	for k in 5:
 		var b = arena.burst(at, Color(["dcecff", "9fd0ff", "ffb450", "ff7a20", "5e574c"][k]), [50, 34, 60, 34, 20][k], [0.12, 0.2, 0.08, 0.13, 0.22][k])
@@ -355,7 +355,7 @@ func burst(at: Vector3) -> void:
 			stub = at
 			spits = SPITS
 
-# Every lamp up here goes out, and they stagger back on. Whatever else has a hand around one of them keeps it (rush.gd, haunt.gd).
+# Every lamp up here goes out, and the lamps stagger back on. A lamp that rush.gd or haunt.gd holds stays held.
 func dip() -> void:
 	light_up(99.0)
 	arena.play("lamp_sag")
@@ -373,7 +373,7 @@ func light_up(delta: float) -> void:
 		if not is_instance_valid(o[0]) or not is_instance_valid(o[1]):
 			o[3] = -1.0
 			continue
-		var on: bool = o[3] <= 0 or o[3] < 0.3 and sin(o[3] * 90) > 0.2 # it struggles
+		var on: bool = o[3] <= 0 or o[3] < 0.3 and sin(o[3] * 90) > 0.2 # the lamp struggles
 		o[0].visible = on
 		if not arena.rush.held.has(o[0]) and not (arena.haunt and arena.haunt.holds(o[0])):
 			if delta < 1 and o[3] < 0.3 and o[3] + delta >= 0.3 and o[1] == o[0].get_meta("shine"):
@@ -397,12 +397,12 @@ func spit(delta: float) -> void:
 
 # --- Which tower ---
 
-# Mostly one that you can see, behind whoever you're looking at, and from where its light gets to them: with a wall behind them it
-# comes in from the side instead, and their shadows run along that wall.
+# Mostly a tower that the player can see, behind the enemy the player is looking at, and from where the bolt's light gets to the enemy: with a wall behind the enemy the light
+# comes in from the side instead, and the enemies' shadows run along that wall.
 func aim(eye: Vector3) -> Dictionary:
 	var ahead: Vector3 = city.outside.basis.inverse() * -arena.player.camera.global_basis.z * Vector3(1, 0, 1)
 	ahead = ahead.normalized() if ahead.length() > 0.1 else Vector3.FORWARD
-	var behind := randf() < 0.15 # you only see what it does, on everybody's faces
+	var behind := randf() < 0.15 # the player only sees what the light does, on everybody's faces
 	var window: Variant = pane_in_sight() if is_inside() else null
 	seen = 0.2 if is_inside() and window == null else 1.0
 	if window != null:
@@ -416,14 +416,14 @@ func aim(eye: Vector3) -> Dictionary:
 		if far < FAR.x or far > FAR.y or dark.any(func(d: Dictionary) -> bool: return d.at == it.at):
 			continue
 		var facing := to.dot(ahead) / far
-		var steep: float = (it.foot.y - eye.y) / far # you look straight ahead, so the best ones end a little above that
+		var steep: float = (it.foot.y - eye.y) / far # the player looks straight ahead, so the best towers end a little above that
 		var score := randf() * 0.4 - far / 330 - 2.4 * minf(absf(steep - 0.3), 0.7) + (3 * facing if window != null else 0.0)
 		score += float(facing < 0.0) if behind else 1.2 * smoothstep(0.1, 0.85, facing)
 		some.append([score, it, to / far])
 	some.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var best := {}
 	var most := -INF
-	for one: Array in some.slice(0, 9): # these cost something
+	for one: Array in some.slice(0, 9): # the checks below cost time
 		var score: float = one[0] + 1.6 * reaches(low(city.outside.basis * one[2], LOW.x)) + (0.0 if is_seen(eye, one[1]) else -0.5)
 		if score > most:
 			most = score
@@ -433,7 +433,7 @@ func aim(eye: Vector3) -> Dictionary:
 func is_inside() -> bool:
 	return arena.shell != null and arena.shell.is_covered(arena.player.position)
 
-# Out through one of the windows before you, or behind you if there's none: its light comes in there, in hard shapes across the floor.
+# Out through one of the windows before the player, or behind the player if there's no window ahead: the bolt's light comes in there, in hard shapes across the floor.
 func pane_in_sight() -> Variant:
 	var eye: Vector3 = arena.player.camera.global_position
 	var ahead: Vector3 = -arena.player.basis.z
@@ -448,7 +448,7 @@ func pane_in_sight() -> Variant:
 			best = p.out.rotated(Vector3.UP, randf_range(-0.5, 0.5))
 	return best
 
-# How much of what's before you gets light from there, 0-1: the floor, and those who stand on it.
+# How much of what's before the player gets light from there, 0-1: the floor, and the enemies who stand on the floor.
 func reaches(to: Vector3) -> float:
 	var me: Vector3 = arena.player.position + Vector3.UP * 0.9
 	var ahead: Vector3 = -arena.player.basis.z
@@ -458,7 +458,7 @@ func reaches(to: Vector3) -> float:
 		lit += int(arena.ray(at, at + to * 34, arena.WORLD | arena.ROOF).is_empty())
 	return lit / 6.0
 
-# Whether nothing nearer stands before its top.
+# Whether nothing nearer stands before the tower's top.
 func is_seen(eye: Vector3, it: Dictionary) -> bool:
 	var to: Vector3 = it.foot - eye
 	var far := Vector2(to.x, to.z).length()
@@ -472,16 +472,16 @@ func is_seen(eye: Vector3, it: Dictionary) -> bool:
 			return false
 	return true
 
-# --- What it looks like ---
+# --- What the bolt looks like ---
 
-# From the clouds down to its foot, crooked at every size, with branches that miss.
+# From the clouds down to the bolt's foot, crooked at every size, with branches that miss.
 func build(eye: Vector3) -> void:
 	var high := randf_range(230, 330) if not close else randf_range(150, 200)
 	var top := foot + Vector3(randf_range(-0.22, 0.22) * high, high, randf_range(-0.22, 0.22) * high)
 	var thick := clampf(foot.distance_to(eye) * 0.013, 0.34, 5.0)
 	var all := [] # [from, to, how thick, how bright, when]
 	var trunk := crooked(top, foot, 5, 0.15)
-	if close: # so near you see every bend of its end, and what comes off it there
+	if close: # so near the player sees every bend of the bolt's end, and what comes off the bolt there
 		var low: Vector3 = foot + (trunk[-3] - foot).normalized() * 22
 		trunk = trunk.slice(0, -3) + crooked(trunk[-4], low, 3, 0.16).slice(1) + crooked(low, foot, 5, 0.17).slice(1)
 		for k in 7:
@@ -489,7 +489,7 @@ func build(eye: Vector3) -> void:
 			branch(all, from, from + Vector3(randfn(0, 1), randf_range(-1.1, 0.1), randfn(0, 1)) * randf_range(2.5, 6), thick * 0.4, 0.95, 3)
 	for i in trunk.size() - 1:
 		all.append([trunk[i], trunk[i + 1], thick * lerpf(1.15, 0.8, float(i) / trunk.size()), 1.0, float(i) / trunk.size()])
-	if not close and randf() < FORKS: # it hits a second one
+	if not close and randf() < FORKS: # the bolt hits a second tower
 		var it := beside(foot)
 		if it:
 			var i := randi_range(7, 14)
@@ -518,7 +518,7 @@ func draw(all: Array) -> void:
 		put(multimesh, i, all[i][0], all[i][1], all[i][2] * randf_range(0.75, 1.25), Color(all[i][3], all[i][4], 0, 0), i * 0.7)
 	multimesh.visible_instance_count = n
 
-# One block of it, from here to there.
+# One block of the bolt, from here to there.
 static func put(into: MultiMesh, i: int, from: Vector3, to: Vector3, wide: float, how: Color, turned := 0.0) -> void:
 	var long := maxf(from.distance_to(to), 0.001)
 	var up := (to - from) / long
@@ -535,7 +535,7 @@ func branch(all: Array, from: Vector3, to: Vector3, thick: float, when: float, t
 			var long: float = points[i].distance_to(to)
 			branch(all, points[i], points[i] + ((to - from).normalized() + Vector3(randfn(0, 0.6), -0.2, randfn(0, 0.6))) * long * 0.7, thick * 0.6, when + u * 0.35, 2)
 
-# Halfway there it's somewhere else, and halfway to that as well.
+# Halfway there the line is somewhere else, and halfway to that point as well.
 static func crooked(from: Vector3, to: Vector3, times: int, much: float) -> Array[Vector3]:
 	var all: Array[Vector3] = [from, to]
 	for k in times:
@@ -547,7 +547,7 @@ static func crooked(from: Vector3, to: Vector3, times: int, much: float) -> Arra
 		all = finer
 	return all
 
-# --- The tower it hit ---
+# --- The tower the bolt hit ---
 
 func goes_dark(it: Dictionary) -> void:
 	var to: Vector3 = city.outside * it.foot - arena.player.camera.global_position
@@ -599,7 +599,7 @@ func step(delta: float) -> void:
 func is_on() -> bool:
 	return way != Vector3.ZERO and (level > 0 or t < 0)
 
-# What city.gd has worked out for a night without it, and what's left of that. shown: 0 in your grave.
+# What city.gd has worked out for a night without the bolt, and what's left of that. shown: 0 in the player's grave.
 func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bool) -> void:
 	var now := level * shown
 	visible = shown > 0 and not sheet and (now > 0 or t < 0) or not arena.loaded
@@ -623,11 +623,11 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 		return
 	var inside := is_inside()
 	var instead := minf(now * 1.6, 1.0) * seen
-	# Out there it's all there is. In here it only comes in by the windows, and the rest of the room gets some of that.
+	# Out there the bolt is the only light. In here the bolt's light only comes in by the windows, and the rest of the room gets some of the light.
 	env.ambient_light_energy = lerpf(env.ambient_light_energy * (1 - 0.45 * after * shown * seen), 0.1 if not inside else 0.3, instead)
 	env.ambient_light_color = env.ambient_light_color.lerp(PALE, instead)
 	env.fog_light_color = env.fog_light_color.lerp(PALE * 0.55, now * seen * 0.6)
-	if now * seen > STARK: # that has all the contrast there is. More of it here would turn dark brown into red first
+	if now * seen > STARK: # the stark film has all the contrast there is. More contrast here would turn dark brown into red first
 		env.adjustment_contrast = 1.0
 		env.adjustment_saturation = 1.0 # arena.gd sets both again sixty times a second
 		env.adjustment_color_correction = city.film.stock[city.Film.STARK]

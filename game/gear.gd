@@ -1,11 +1,11 @@
 extends RefCounted
-# What somebody carries for you, while he still has it on him (carrier.gd): the warhead on a convict's back, a soldier's belts and
-# crate, the axe in an executioner's skull. It's made of pieces like those of his body, one or two more than anybody has (`mine`,
-# marked with `gear`), so shots find it, it goes where he goes, and it goes limp with him. It's `gear` in enemy.gd, which asks it
-# what he does (`acts`), and tells it what hits it (`hit`), what blows up near it (`blast`) and what he was thrown against (`slams`).
-# What friends see of it (`show`) every machine works out by itself; how far he is with beating his bomb on the floor goes with his pose.
-# The convict dives at your feet from a few steps off. At the first blow the bomb splits, and from then on it's no KABOOM any more, only
-# a filthy bang: when he's done, or when somebody hits it. Whatever throws him off his stride (`spoil`) makes him begin again.
+# What a carrier has on the body for the player (carrier.gd): the warhead on a convict's back, a soldier's belts and
+# crate, the axe in an executioner's skull. The gear is made of pieces like the pieces of the carrier's body, one or two more than other zombies have (`mine`,
+# marked with `gear`), so shots find the gear, the gear goes where the carrier goes, and goes limp with the carrier. The gear is `gear` in enemy.gd, which asks the gear
+# what the carrier does (`acts`), and tells the gear what hits the gear (`hit`), what blows up nearby (`blast`) and what the carrier was thrown against (`slams`).
+# What friends see of the gear (`show`) every machine works out alone; how far the convict is with beating the bomb on the floor goes with the convict's pose.
+# The convict dives at the player's feet from a few steps off. At the first blow the bomb splits, and from then on the bomb is no KABOOM any more, only
+# a filthy bang: when the convict is done, or when a player hits the bomb. Whatever breaks the convict's stride (`spoil`) makes the convict begin again.
 
 const Arena := preload("res://game/arena.gd")
 const Bodies := preload("res://game/bodies.gd")
@@ -13,46 +13,46 @@ const Warhead := preload("res://game/warhead.gd")
 const Belts := preload("res://game/belts.gd")
 const Axe := preload("res://game/axe.gd")
 const ALL := ["bomb", "ammo", "axe"] # in the order of Bodies.GUISES
-# health: times as much as usual. most: how fast the bomb gets when he's near.
+# health: times as much as usual. most: how fast the bomb gets when the convict is near.
 const WHO := {
 	bomb = {kind = "runner", health = 1.7, speed = 2.9, most = 5.5, throat = 0.92},
 	ammo = {kind = "walker", health = 1.9, speed = 1.75, throat = 0.8},
 	axe = {kind = "walker", health = 4.5, speed = 2.35, throat = 0.62, size = 1.24},
 }
-# He gathers himself, dives at your feet, and beats it on the floor until it cracks. near, lands: metres from you. The rest are seconds.
+# The convict crouches, dives at the player's feet, and beats the bomb on the floor until the bomb cracks. near, lands: metres from the player. The rest are seconds.
 const BEAT := {near = 4.8, lands = 1.7, leaps = 0.18, slams = [0.48, 0.88, 1.22], over = 1.36, again = 1.2}
-const FUSE := 3.0 # seconds from when he has caught fire until its motor lights
-const CATCHES := 0.8 # and he has to burn for so long before what he wears does
-const LINKS := 13 # of the chain behind him
+const FUSE := 3.0 # seconds from when the convict has caught fire until the bomb's motor lights
+const CATCHES := 0.8 # and the carrier has to burn for so long before the gear does
+const LINKS := 13 # of the chain behind the convict
 const LONG := 0.15
 
 var e: Node3D
 var arena: Node3D
 var what := ""
-var mine: Array[int] = [] # which of his pieces it is
+var mine: Array[int] = [] # which of the carrier's pieces the gear is
 var lamp: Node3D
-var beat := 0.0 # of its lamp
-var act := -1.0 # seconds since he went for you with it
+var beat := 0.0 # of the bomb's lamp
+var act := -1.0 # seconds since the convict went for the player with the bomb
 var acted := false
-var was_at := Transform3D() # where it was when he had to stop, as his body sees it,
+var was_at := Transform3D() # where the bomb was when the convict had to stop, as the convict's body sees the place,
 var back := 9.0 # and seconds since then
-var rest := 0.0 # until he can try again
+var rest := 0.0 # until the convict can try again
 var leap := Vector3.ZERO
-var split := false # it's leaking, and only good for a dirty bang
-var fuse := 0.0 # seconds until it goes by itself
-var lit := 0.0 # seconds he has been on fire
-var pulled: RefCounted # somebody has his axe by the haft (axe.gd)
+var split := false # the bomb is leaking, and only good for a dirty bang
+var fuse := 0.0 # seconds until the bomb goes off alone
+var lit := 0.0 # seconds the carrier has been on fire
+var pulled: RefCounted # a player has the executioner's axe by the haft (axe.gd)
 var links: MultiMeshInstance3D
 var trail: Array[Vector3] = []
-var swings: Node3D # belts from his waist
+var swings: Node3D # belts from the soldier's waist
 var helmet: MeshInstance3D
 var glow: OmniLight3D
 var clinks := 0.0
 var cooks := false
 
-# --- What he wears ---
+# --- What the carrier wears ---
 
-# Before his body is made.
+# Before the carrier's body is made.
 static func prepare(e: Node3D) -> void:
 	var w: Dictionary = WHO[ALL[mini(e.look - Bodies.LOOKS, ALL.size() - 1)]]
 	e.max_health = int(e.max_health * w.health)
@@ -70,12 +70,12 @@ static func prepare(e: Node3D) -> void:
 	match w:
 		WHO.bomb:
 			e.bowed = 0.42
-			e.carry = 4 # his arms are back, under it
+			e.carry = 4 # the convict's arms are back, under the bomb
 		WHO.axe:
 			e.carry = 5
 			e.damage = e.damage * 3 / 2
 
-static func chains() -> Array: # across his chest, over both shoulders
+static func chains() -> Array: # across the convict's chest, over both shoulders
 	var all := []
 	for lean: float in [1.0, -1.0]:
 		for k in 9:
@@ -98,7 +98,7 @@ const TILT := Vector3(-0.14, 0.0, -0.5)
 
 static var steel: Mesh
 
-# One of the chain that drags behind him, along z.
+# A link of the chain that drags behind the convict, along z.
 static func link() -> Mesh:
 	if not steel:
 		var root := Node3D.new()
@@ -109,7 +109,7 @@ static func link() -> Mesh:
 		root.free()
 	return steel
 
-# --- What it's made of ---
+# --- What the gear is made of ---
 
 func _init(who_it_is: Node3D) -> void:
 	e = who_it_is
@@ -117,7 +117,7 @@ func _init(who_it_is: Node3D) -> void:
 	what = ALL[mini(e.look - Bodies.LOOKS, ALL.size() - 1)]
 	match what:
 		"bomb":
-			add(Warhead.piece(), 0, AT, TILT, {hinge = Vector3(0, 0.1, -0.3), mass = 22.0, bend = 0.12}) # its nose is over his shoulder, so you see from the front what's coming
+			add(Warhead.piece(), 0, AT, TILT, {hinge = Vector3(0, 0.1, -0.3), mass = 22.0, bend = 0.12}) # the bomb's nose is over the convict's shoulder, so the player sees from the front what's coming
 			e.pieces[0].mesh.add_child(Bodies.prop("chains", chains()))
 			var it: Node3D = e.pieces[mine[0]].mesh
 			it.add_child(Bodies.prop("hoops", hoops()))
@@ -152,7 +152,7 @@ func _init(who_it_is: Node3D) -> void:
 			glow.position = Vector3(0.35, 0.3, -0.45)
 			e.pieces[mine[0]].mesh.add_child(glow)
 		"axe":
-			var grip := Vector3(0.72, 0.5, -0.48).normalized() # which way the haft sticks out of his head
+			var grip := Vector3(0.72, 0.5, -0.48).normalized() # which way the haft sticks out of the executioner's head
 			var turn := Axe.turned(-grip, Vector3.DOWN)
 			add(Axe.blade(), 1, Vector3.ZERO, Vector3.ZERO, {fixed = true, hinge = Vector3(0, 0, 0.2)})
 			var m: MeshInstance3D = e.pieces[mine[0]].mesh
@@ -169,7 +169,7 @@ func _init(who_it_is: Node3D) -> void:
 			m.add_child(glow)
 	e.arena.carriers.worn.append(self)
 
-# One more piece of him, that hangs from another one.
+# One more piece of the carrier, that hangs from another piece.
 func add(made: Dictionary, on: int, at: Vector3, turn: Vector3, more := {}) -> void:
 	var i: int = e.own
 	e.own += 1
@@ -192,9 +192,9 @@ func add(made: Dictionary, on: int, at: Vector3, turn: Vector3, more := {}) -> v
 func on_him() -> bool:
 	return is_instance_valid(e) and mine.any(func(i: int) -> bool: return not e.pieces[i].has("gone"))
 
-# --- What happens to it ---
+# --- What happens to the gear ---
 
-# It's gone from him, wherever it is now.
+# The gear is gone from the carrier, wherever the gear is now.
 func takes_off() -> void:
 	for i in mine:
 		if not e.pieces[i].has("gone"):
@@ -209,10 +209,10 @@ func takes_off() -> void:
 	e.gear = null
 	arena.carriers.worn.erase(self)
 
-# A shot, a blade or a nail met one of them. On whoever's machine that was.
+# A shot, a blade or a nail met a piece of the gear. On the machine of the player who shot.
 func hit(i: int, at: Vector3, _power: int) -> void:
 	var where: Vector3 = e.pieces[i].mesh.global_transform * at
-	if e.health <= 0 and not cooks: # it's somebody else's by now, or about to be
+	if e.health <= 0 and not cooks: # the gear is in the world by now, or about to be
 		pings(where, 1.2)
 		return
 	match what:
@@ -234,7 +234,7 @@ func pings(where: Vector3, pitch: float) -> void:
 	var sparks = arena.burst(where, Color("ffd890"), 12, 0.04)
 	sparks.fastest = 7
 
-# Its motor lights, and he's still chained to it.
+# The bomb's motor lights, and the convict is still chained to the bomb.
 func goes_off() -> void:
 	var at := at_rest()
 	var w: Warhead = arena.carriers.lays("bomb", at, e.velocity, 0, e.tag)
@@ -253,7 +253,7 @@ func goes_off() -> void:
 		e.hurt(maxi(e.health, 1))
 	w.set_off(where)
 
-# Something blew up near him. True if that's all there is to say about it.
+# Something blew up near the carrier. True if the gear has dealt with the blast.
 func blast(at: Vector3, amount: int) -> bool:
 	if what == "bomb" and amount >= Warhead.TOUGH and on_him() and e.health > 0 and (split or not arena.carriers.busy()):
 		if split:
@@ -265,7 +265,7 @@ func blast(at: Vector3, amount: int) -> bool:
 		arena.carriers.cook(e.tag, e.middle(), e)
 	return false
 
-# He was thrown against something, hard.
+# The carrier was thrown against something, hard.
 func slams() -> void:
 	if what != "bomb" or not on_him() or e.health <= 0:
 		return
@@ -274,7 +274,7 @@ func slams() -> void:
 	elif not arena.carriers.busy():
 		goes_off()
 
-# Its shell breaks where it is, and that's all it does.
+# The bomb's shell breaks on the spot, and the bomb does nothing more.
 func cracks(by_himself := false) -> void:
 	var at: Vector3 = at_rest().origin if act < BEAT.slams[0] else e.position - e.basis.z * 0.75 + Vector3.UP * 0.4
 	takes_off()
@@ -294,49 +294,49 @@ func cracks(by_himself := false) -> void:
 	if e.health <= 0 and not e.burst and e.rising <= 0:
 		arena.later.append([e.get_instance_id(), "blow_apart", [1]])
 
-# Something threw him off his stride: a blow, a noise, a hand round his throat. It goes back on his shoulder, and he has to come again.
+# Something broke the convict's stride: a blow, a noise, a hand round the convict's throat. The bomb goes back on the shoulder, and the convict has to come again.
 func spoil() -> void:
 	if act >= 0:
 		act = -1.0
 		rest = BEAT.again
 
-# What it hung on is gone.
+# What the gear hung on is gone.
 func lost_home(piece: Dictionary) -> void:
-	if piece.has("gear"): # or it's gone by itself, as somebody who comes in later is told
+	if piece.has("gear"): # or the gear is gone alone, as a friend who joins later is told
 		if not on_him():
 			takes_off()
 		return
 	if what == "axe" and piece == e.pieces[1] and not e.pieces[mine[0]].has("gone"):
 		var at := at_rest()
 		var speed: Vector3 = e.away() * 2.0 + Vector3.UP * 5.5 + Vector3(randfn(0, 1), 0, randfn(0, 1))
-		var long_dead: bool = e.health <= 0 and Engine.get_physics_frames() - e.died > 6 # whoever killed him has said where it is
+		var long_dead: bool = e.health <= 0 and Engine.get_physics_frames() - e.died > 6 # the machine of the player who killed the executioner has said where the axe is
 		takes_off()
 		if not arena.quiet and not long_dead:
 			arena.carriers.lays("axe", at, speed, 0, e.tag)
 
-# Where it is, without his size.
+# Where the gear is, without the carrier's size.
 func at_rest() -> Transform3D:
 	var m: Transform3D = e.pieces[mine[0]].mesh.global_transform
 	if what == "axe":
 		m = m * Transform3D(Basis(), -Axe.HEAD_AT)
 	return Transform3D(m.basis.orthonormalized(), m.origin)
 
-# --- What he does with it ---
+# --- What the carrier does with the gear ---
 
-# Instead of what anybody else would do now, 60 times a second, on the machine that moves him. True if that's all.
+# Instead of what any other zombie would do now, 60 times a second, on the machine that moves the carrier. True if the carrier does nothing else.
 func acts(delta: float) -> bool:
 	if not on_him():
 		return false
 	match what:
 		"bomb": return runs_at_you(delta)
 		"ammo": return dances(delta)
-	e.flinch = minf(e.flinch, 0.2) # it takes him a while to notice
+	e.flinch = minf(e.flinch, 0.2) # the executioner takes a while to notice
 	e.jolt *= 0.85
 	return is_pulled(delta)
 
 func runs_at_you(delta: float) -> bool:
 	var w: Dictionary = WHO.bomb
-	e.attack = maxf(e.attack, 1.0) # he has something better than his hands
+	e.attack = maxf(e.attack, 1.0) # the convict has something better than bare hands
 	e.pacing = 1.0
 	e.pacing_left = 9.0
 	rest -= delta
@@ -353,7 +353,7 @@ func runs_at_you(delta: float) -> bool:
 	var before := act
 	act += delta * (0.4 if act < BEAT.leaps and p.basis.z.dot(ahead) < 0.3 else 1.0) # you're not even looking
 	e.face(to, delta)
-	if before < BEAT.leaps and act >= BEAT.leaps and not e.crawling: # to right before your feet, wherever they'll be
+	if before < BEAT.leaps and act >= BEAT.leaps and not e.crawling: # to right before the player's feet, wherever the feet will be
 		var off: Vector3 = (to + p.velocity * 0.2) * Vector3(1, 0, 1) - ahead * BEAT.lands
 		leap = off.limit_length(4.5) / (BEAT.slams[0] - BEAT.leaps) if off.dot(ahead) > 0 else Vector3.ZERO
 		e.velocity.y = 2.7
@@ -372,7 +372,7 @@ func runs_at_you(delta: float) -> bool:
 		cracks(true)
 	return true
 
-# Through the air with it over his head, and then on his knees, with both hands on it.
+# Through the air with the bomb overhead, and then on both knees, with both hands on the bomb.
 func beats() -> void:
 	var first: float = BEAT.slams[0]
 	var down := smoothstep(first - 0.07, first + 0.05, act)
@@ -388,26 +388,26 @@ func beats() -> void:
 			e.turn(7 + k * 2, -1.1 * crouch - (0.7 + 0.6 * k) * air - 1.75 * down, 0, 0, 0.55)
 	e.turn(e.HIPS, 0.1 - 0.35 * air - 0.2 * hit * down, 0, 0, 0.5)
 	e.turn(0, lerpf(0.35, -0.75, hit) - 0.5 * crouch - 0.15 * air, 0, 0, 0.55)
-	e.turn(1, lerpf(-0.3, 0.55, hit) + 0.35 * air, 0, 0, 0.4) # his eyes stay on you
+	e.turn(1, lerpf(-0.3, 0.55, hit) + 0.35 * air, 0, 0, 0.4) # the convict's eyes stay on the player
 	for k in 2:
 		if not e.armless(3 + k * 2):
 			var side := k * 2 - 1.0
 			e.reach(3 + k * 2, place(act) * Vector3(side * 0.34, -0.1, 0), Vector3(side, 0.2, 0.4), 0.8)
 
-# 0 with it over his head, 1 with it on the floor.
+# 0 with the bomb overhead, 1 with the bomb on the floor.
 func heaves() -> float:
 	var u := 0.0
 	for when: float in BEAT.slams:
 		u = maxf(u, smoothstep(when - 0.12, when, act) * (1 - smoothstep(when + 0.05, when + 0.22, act)))
 	return u
 
-# Where the bomb is while he does that, as seen from his feet.
+# Where the bomb is while the convict beats the floor, as seen from the convict's feet.
 func place(at: float) -> Transform3D:
 	var over := Transform3D(Basis.from_euler(Vector3(0.5, 0, 0.1)), Vector3(0, 1.78, -0.1))
 	var low := Transform3D(Basis.from_euler(Vector3(-2.1, 0, 0.1)), Vector3(0, 0.62, -0.82))
 	return on_back().interpolate_with(over, smoothstep(0.03, 0.32, at)).interpolate_with(low, heaves())
 
-# And where it hangs otherwise.
+# And where the bomb hangs otherwise.
 func on_back() -> Transform3D:
 	var there: Transform3D = e.in_body(e.pieces[0].node) * Transform3D(Basis.from_euler(TILT), AT)
 	return there.orthonormalized()
@@ -420,7 +420,7 @@ func clang() -> void:
 		show_split()
 	var p = arena.player
 	var off: Vector3 = (p.position - at) * Vector3(1, 0, 1)
-	if first and off.length() < 2.6 and absf(p.position.y - e.position.y) < 1.2 and not p.suit and not arena.over: # the floor jumps under you, but you keep your feet on it, or you couldn't dodge
+	if first and off.length() < 2.6 and absf(p.position.y - e.position.y) < 1.2 and not p.suit and not arena.over: # the floor jumps under the player, but the player's feet stay on the floor, or the player couldn't dodge
 		p.velocity += off.normalized() * 2.4
 		p.body.speed += Vector3(0, 1.3, 1.2)
 		p.neck.speed += Vector3(1.7, randfn(0, 0.8), [-1.4, 1.4].pick_random())
@@ -439,7 +439,7 @@ func clang() -> void:
 	arena.mark(at + Vector3.DOWN * 0.08, Vector3.UP, 0.7, Arena.SOOT)
 	arena.player.shake = maxf(arena.player.shake, 0.8 * clampf(1.3 - at.distance_to(arena.player.position) / 8, 0, 1))
 
-# It's going off all over him.
+# The ammo is going off all over the soldier.
 func dances(delta: float) -> bool:
 	if not cooks:
 		return false
@@ -455,7 +455,7 @@ func dances(delta: float) -> bool:
 		e.turn(8 + k * 2, 0.8 + sin(c * 35 + k) * 0.7, 0, 0, 0.5)
 	return true
 
-# You have the haft in your hand. He's looking at you.
+# The player has the haft in one hand. The executioner is looking at the player.
 func is_pulled(delta: float) -> bool:
 	if not pulled or not pulled.still():
 		pulled = null
@@ -465,21 +465,21 @@ func is_pulled(delta: float) -> bool:
 	e.velocity = Vector3(0, e.velocity.y - 18 * delta, 0)
 	var far := Vector2(to.x, to.z).length()
 	var pulls := smoothstep(0.02, 0.3, pulled.t)
-	e.velocity += (to * Vector3(1, 0, 1)).normalized() * clampf((far - 1.5) * 9, -2.5, 6.0) * pulls # you haul him in by it
+	e.velocity += (to * Vector3(1, 0, 1)).normalized() * clampf((far - 1.5) * 9, -2.5, 6.0) * pulls # the player hauls the executioner in by the haft
 	e.move_and_slide()
 	e.close = true
 	e.walk()
 	var u: float = pulled.t
 	var jerk := 0.18 * maxf(sin(clampf((u - 0.3) / 0.22, 0, 1) * PI), 0)
 	e.pieces[e.HIPS].node.position.y -= 0.1 * pulls
-	e.turn(0, -0.5 * pulls - jerk + sin(u * 30) * 0.05, 0.2, 0.1, 0.35) # and down to where you can get at it
+	e.turn(0, -0.5 * pulls - jerk + sin(u * 30) * 0.05, 0.2, 0.1, 0.35) # and down to where the player can get at the axe
 	e.turn(1, -0.12 * pulls - jerk + sin(u * 41) * 0.08, 0.15, 0.2, 0.4)
 	for k in 2:
 		e.turn(3 + k * 2, 1.5 + sin(u * 17 + k * 2) * 0.35, 0, (k * 2 - 1) * -0.12, 0.35)
 		e.turn(8 + k * 2, 0.5 + sin(u * 23 + k) * 0.3, 0, 0, 0.35)
 	return true
 
-# --- What you see of it, on every machine ---
+# --- What the player sees of the gear, on every machine ---
 
 func prey_at() -> Vector3:
 	return arena.player.position if not arena.coop or arena.coop.mine(e) else arena.coop.place_of(e.whose)
@@ -491,7 +491,7 @@ func show(delta: float) -> void:
 		"bomb": show_bomb(delta)
 		"ammo": show_belts(delta)
 		"axe":
-			if is_instance_valid(glow): # it goes with his head
+			if is_instance_valid(glow): # the glow goes with the executioner's head
 				glow.light_energy = 1.7 + 0.8 * maxf(sin(e.clock * 2.2), 0)
 
 func show_bomb(delta: float) -> void:
@@ -503,7 +503,7 @@ func show_bomb(delta: float) -> void:
 	if split and not leaks:
 		show_split()
 	back += delta
-	if act < 0 and acted: # it swings back
+	if act < 0 and acted: # the bomb swings back
 		back = 0.0
 		if not e.parts and e.health > 0:
 			arena.play("iron_wall", e.position + Vector3.UP * 1.3, 1.25, 3)
@@ -514,7 +514,7 @@ func show_bomb(delta: float) -> void:
 		piece.mesh.rotation = Vector3.ZERO
 	elif not e.parts:
 		piece.node.transform = Transform3D(Basis(), piece.at)
-		piece.mesh.rotation = TILT + Vector3(0.05 * sin(e.gait), 0, 0.06 * cos(e.gait)) # it shifts with every step
+		piece.mesh.rotation = TILT + Vector3(0.05 * sin(e.gait), 0, 0.06 * cos(e.gait)) # the bomb shifts with every step
 		if back < 0.3:
 			var u := smoothstep(0, 1, back / 0.3)
 			piece.node.global_transform = e.body.global_transform * was_at.interpolate_with(on_back(), u) * Transform3D(piece.mesh.basis.inverse(), Vector3.ZERO)
@@ -536,7 +536,7 @@ func show_split() -> void:
 	leaks = Warhead.cracks()
 	e.pieces[mine[0]].mesh.add_child(leaks)
 
-# On every machine, 60 times a second. Fire gets into what he wears, and whoever moves him says so.
+# On every machine, 60 times a second. Fire gets into what the carrier wears, and the machine that moves the carrier says so.
 func ticks(delta: float) -> void:
 	if not on_him() or what == "axe":
 		return
@@ -561,7 +561,7 @@ func ticks(delta: float) -> void:
 		arena.carriers.tell(["fuse", e.tag])
 		light_fuse()
 
-# One byte of his pose for friends: how far he is with it, and whether it's leaking.
+# One byte of the convict's pose for friends: how far the convict is with the bomb, and whether the bomb is leaking.
 func told() -> int:
 	return clampi(int(act * 100) + 1, 1, 254) if act >= 0 else 255 if split else 0
 
@@ -569,13 +569,13 @@ func hears(b: int) -> void:
 	act = (b - 1) / 100.0 if b in range(1, 255) else -1.0
 	split = split or b == 255
 
-# He knows what that means as well as you do.
+# The convict knows what a lit fuse means as well as the player does.
 func light_fuse() -> void:
 	fuse = FUSE
 	arena.play("fizzing", e.position + Vector3.UP * 1.5, 1.2, 4)
 	arena.play("scream", e.position + Vector3.UP, 1.05, 4)
 
-# It hangs from under the bomb, and the end of it scrapes over the floor behind him.
+# The chain hangs from under the bomb, and the end of the chain scrapes over the floor behind the convict.
 func drag_chain(delta: float) -> void:
 	var from: Vector3 = e.pieces[mine[0]].mesh.global_transform * Vector3(0.1, -0.5, 0.25)
 	if not trail or trail[0].distance_to(from) > 3:
@@ -615,7 +615,7 @@ func show_belts(delta: float) -> void:
 	var step: float = sin(e.stride)
 	if swings:
 		swings.rotation = Vector3(step * 0.16 - e.velocity.length() * 0.03, sin(e.stride * 0.5) * 0.08, cos(e.stride) * 0.1)
-	if helmet and not helmet.visible: # shot off his head
+	if helmet and not helmet.visible: # shot off the soldier's head
 		var hat := helmet
 		helmet = null
 		hat.show()

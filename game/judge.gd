@@ -1,13 +1,13 @@
 extends Node3D
-# Judgement. You ring a small bell, the clouds light up, and a pillar of fire comes down out of them. It goes wherever you look,
-# but it's slow and heavy, so you have to draw it through them. It burns through ceilings and crates, and it doesn't know you.
+# Judgement. The player rings a small bell, the clouds light up, and a pillar of fire comes down out of the clouds. The pillar goes wherever the player looks,
+# but the pillar is slow and heavy, so the player has to draw the pillar through the enemies. The pillar burns through ceilings and crates, and burns the player too.
 
 const Arena := preload("res://game/arena.gd")
-const COMES := 0.9 # seconds until it's down
+const COMES := 0.9 # seconds until the pillar is down
 const LASTS := 7.5
 const GOES := 1.0
-const WIDE := 1.7 # metres from its middle in which it hurts
-const FAST := 8.5 # m/s it follows you with
+const WIDE := 1.7 # metres from the pillar's middle in which the fire hurts
+const FAST := 8.5 # m/s the pillar follows the player with
 const TICK := 0.12
 const HURTS := 34
 const TALL := 90.0
@@ -16,13 +16,13 @@ var arena: Node3D
 var velocity := Vector3.ZERO
 var look: Node3D
 var t := 0.0
-var left := LASTS # seconds it still burns, for the display
+var left := LASTS # seconds the pillar still burns, for the display
 var next := 0.0
 var marked := Vector3.INF
 var lamp := OmniLight3D.new()
 var burnt := 0
 
-# A pillar one metre wide at its middle: its light, and rings that race down it.
+# A pillar one metre wide at the middle: the pillar's light, and rings that race down the pillar.
 static func pillar() -> Node3D:
 	var root := Node3D.new()
 	var paint := Arena.Dressing.new({}, 0)
@@ -56,7 +56,7 @@ func _ready() -> void:
 	lamp.position.y = 2.5
 	add_child(lamp)
 	velocity = Vector3.ZERO
-	rotation = Vector3.ZERO # it was in your hand
+	rotation = Vector3.ZERO # the bell was in the player's hand
 	var spot: Variant = goal()
 	position = spot if spot != null else arena.player.position - arena.player.basis.z * 7
 	arena.city.bolt.glow(1.0, position)
@@ -166,7 +166,7 @@ func _process(_delta: float) -> void:
 	show_pillar(look, t, much)
 	lamp.light_energy = 9 * much * (0.85 + 0.15 * sin(t * 37))
 
-# How it flickers, here and at your friends'.
+# How the pillar flickers, here and on friends' screens.
 static func show_pillar(it: Node3D, clock: float, much: float) -> void:
 	for k in 3:
 		var shell: Node3D = it.get_node("shell%d" % k)

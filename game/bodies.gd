@@ -1,6 +1,6 @@
 extends RefCounted
 # Sculpts zombies out of small painted blocks. Every kind has a few looks (clothes, hair, wounds), made once and shared.
-# A model is what gore.gd needs to know about a part: size, dims, solid (1 for each block), paint (its colour),
+# A model is what gore.gd needs to know about a part: size, dims, solid (1 for each block), paint (the block's colour),
 # full (how many blocks) and mesh. The front is -z. Arms and legs hang down.
 
 const Arena := preload("res://game/arena.gd")
@@ -9,7 +9,7 @@ const Giants := preload("res://game/giants.gd")
 const Faces := preload("res://game/faces.gd")
 const Tint := preload("res://game/tint.gd")
 const LOOKS := 4
-const TWO_FACED := ["walker", "runner", "spitter", "host"] # there are so many of these that each body comes with two heads: "head" and "headb"
+const TWO_FACED := ["walker", "runner", "spitter", "host"] # there are so many zombies of the four kinds that each body comes with two heads: "head" and "headb"
 const PARTS := ["chest", "head", "hips", "thigh0", "thigh1", "shin0", "shin1", "arm0", "arm1", "hand0", "hand1"]
 const SHAPES := { # size, and how many blocks
 	chest = [Vector3(0.6, 0.5, 0.34), Vector3i(8, 7, 5)],
@@ -22,7 +22,7 @@ const SHAPES := { # size, and how many blocks
 }
 const CHESTS := {runner = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], spitter = [Vector3(0.66, 0.5, 0.46), Vector3i(8, 7, 6)], host = [Vector3(0.7, 0.52, 0.5), Vector3i(9, 7, 6)], summoner = [Vector3(0.5, 0.54, 0.3), Vector3i(7, 7, 4)], necromancer = [Vector3(0.56, 0.5, 0.36), Vector3i(7, 7, 5)],
 	convict = [Vector3(0.5, 0.5, 0.28), Vector3i(7, 7, 4)], headsman = [Vector3(0.7, 0.54, 0.44), Vector3i(9, 7, 6)]}
-# Kinds with a build of their own.
+# Kinds with a special build.
 const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)], head = [Vector3(0.3, 0.32, 0.31), Faces.DIMS], hips = [Vector3(0.54, 0.26, 0.38), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.27, 0.38, 0.29), Vector3i(4, 5, 4)], shin = [Vector3(0.23, 0.35, 0.37), Vector3i(3, 6, 5)], arm = [Vector3(0.31, 0.4, 0.32), Vector3i(4, 5, 4)], hand = [Vector3(0.29, 0.52, 0.3), Vector3i(4, 7, 4)]},
 	floater = {chest = [Vector3(1.62, 1.4, 1.5), Vector3i(15, 13, 14)], head = [Vector3(0.36, 0.36, 0.36), Faces.DIMS], hips = [Vector3(0.6, 0.26, 0.5), Vector3i(6, 3, 4)],
@@ -33,14 +33,14 @@ const BUILDS := {brute = {chest = [Vector3(0.92, 0.62, 0.54), Vector3i(11, 7, 7)
 	thigh = [Vector3(0.27, 0.38, 0.3), Vector3i(3, 5, 3)], shin = [Vector3(0.2, 0.34, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.22, 0.36, 0.23), Vector3i(3, 5, 3)], hand = [Vector3(0.24, 0.48, 0.24), Vector3i(3, 7, 3)]},
 	hurler = {chest = [Vector3(1.0, 0.64, 0.62), Vector3i(11, 7, 7)], head = [Vector3(0.36, 0.36, 0.36), Faces.DIMS], hips = [Vector3(0.62, 0.27, 0.44), Vector3i(6, 3, 4)],
 	thigh = [Vector3(0.28, 0.38, 0.3), Vector3i(4, 5, 4)], shin = [Vector3(0.24, 0.35, 0.38), Vector3i(3, 6, 5)], arm = [Vector3(0.36, 0.44, 0.37), Vector3i(4, 5, 4)], hand = [Vector3(0.35, 0.58, 0.36), Vector3i(4, 7, 4)]}}
-# What they look like dead: grey, bruised, yellowed, drowned. Each look of a kind goes some way (TURNS) towards another one of TONES,
-# and those you have to pick out of a crowd hardly do: a spitter is bile, a brute raw meat, a host has no blood left in it.
+# What zombies look like dead: grey, bruised, yellowed, drowned. Each look of a kind goes some way (TURNS) towards another colour of TONES,
+# and the kinds the player has to pick out of a crowd hardly do: a spitter is bile, a brute raw meat, a host has no blood left.
 const SKINS := {walker = "82837c", runner = "a08a6e", spitter = "6c6a34", host = "9594a6", brute = "6b4b53", summoner = "a89d8c", necromancer = "6c7e7b", floater = "968f6e", gargoyle = "9a9c95", gargoyle_raw = "9a9c95", hurler = "5a463b", boss = "4d463e", convict = "a8937c", soldier = "7f8478", headsman = "857a76"}
 const TONES := ["8c8d84", "7d6c84", "96875a", "667a88"]
 const TURNS := {walker = 0.8, runner = 0.3, spitter = 0.12, host = 0.2, brute = 0.2, floater = 0.2}
 const SHIRTS := {walker = ["3f4a68", "5c5346", "6e6a60", "2f4a3c"], runner = ["6e2626", "7a4a22", "38383e", "8a8478"], spitter = ["55552f", "4a3a52", "3a4a4a", "5c4a30"], host = ["4c4450", "5a4640", "3c464c", "50503e"], brute = ["33302c", "4a2c22", "2c3440", "3c3a2a"], summoner = ["30101a", "3a1218"], necromancer = ["16281f", "1c2a20"], floater = ["46546c", "7a6248", "5a3c48", "6c6a5c"], gargoyle = ["9a9c95"], gargoyle_raw = ["9a9c95"], hurler = ["2e1c14"], boss = ["1a1418"], convict = ["c4581a"], soldier = ["5a5f38"], headsman = ["1a1512"]}
 const TROUSERS := ["26282e", "3a3226", "2a3040", "1f1e1c"]
-# Whoever carries something (carrier.gd) wears what goes with it. They're walkers and runners otherwise, and a look beyond LOOKS says so.
+# A zombie that carries something (carrier.gd) wears what goes with the load. Carriers are walkers and runners otherwise, and a look beyond LOOKS says so.
 const GUISES := ["convict", "soldier", "headsman"]
 const WEARS := {convict = {trousers = Color("b04e16"), sleeves = 3, cuff = [1, 2], bones = 9, bare = 2, ribs = 2}, soldier = {trousers = Color("454a2c"), sleeves = 0, cuff = [1, 1], bones = 9, bare = 2, ribs = 2},
 	headsman = {trousers = Color("1d1814"), sleeves = 9, cuff = [1, 1], bones = 9, bare = 2, ribs = 2}}
@@ -50,7 +50,7 @@ static var made := {}
 static var props := {}
 
 # What some kinds wear, made once. Boxes: [colour or material, size, middle, turn]. All that has only a colour is one thing to draw, and
-# has threads or cracks in it like the bodies.
+# has threads or cracks like the bodies.
 static func prop(name: String, boxes: Array) -> MeshInstance3D:
 	if name not in props:
 		var root := Node3D.new()
@@ -88,7 +88,7 @@ static func add_box(to: Array, at: Transform3D, size: Vector3, color: Color) -> 
 			to[2].append(color)
 		to[3].append_array([first, first + 2, first + 1, first, first + 3, first + 2])
 
-# The hump a parasite makes on its host's chest, about to split.
+# The hump a parasite makes on the host's chest, about to split.
 static func brood() -> Node3D:
 	var root := Node3D.new()
 	root.position = Vector3(0.04, -0.03, -0.2)
@@ -97,23 +97,23 @@ static func brood() -> Node3D:
 		var far := p.length() + 0.12 * Tint.lump(p * 2.0, 1.0)
 		if far > 1.0:
 			return null
-		var split := absf(p.x - 0.32 - 0.12 * sin(p.y * 5)) # where it's going to
+		var split := absf(p.x - 0.32 - 0.12 * sin(p.y * 5)) # where the hump is going to split
 		if p.z < -0.35 and split < 0.09 and absf(p.y) < 0.8:
 			return null if c.z == 0 or p.z < -0.75 else Color("160205")
 		if p.z < -0.3 and split < 0.27 and absf(p.y) < 0.85:
 			return Color("7d1a1c")
-		if Vector2(p.x + 0.18, p.y + 0.02).length() < 0.38 and p.z < -0.4: # it's thin there, round the eye
+		if Vector2(p.x + 0.18, p.y + 0.02).length() < 0.38 and p.z < -0.4: # the skin is thin there, round the eye
 			return Color("8c5a4c") if rng.randf() < 0.8 else Color("5a1c22")
 		if absf(sin(p.x * 5 + sin(p.y * 6 + 1) * 1.5 + p.z * 2)) < 0.24:
 			return Color("2a0814")
 		return Color("521522").lerp(Color("7a2c34"), 0.5 + 0.5 * Tint.lump(p * 1.7, 4.0)), {stuff = 0, wet = true}).mesh
 	m.material_override = Arena.flesh
 	root.add_child(m)
-	root.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.03), Arena.glow(Color("ffd23a"), 2.0), Vector3(-0.035, -0.005, -0.125))) # it looks back at you
+	root.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.03), Arena.glow(Color("ffd23a"), 2.0), Vector3(-0.035, -0.005, -0.125))) # the parasite's eye looks back at the player
 	return root
 
-# Nobody in a crowd has quite the same skin or clothes as the one beside him, though many have the same blocks. nr: his own (`tag`), so
-# he looks the same to everybody, and when you come back to where he lies.
+# No zombie in a crowd has quite the same skin or clothes as the zombie beside, though many have the same blocks. nr: the zombie's own number (`tag`), so
+# the zombie looks the same to every player, and when the player comes back to where the body lies.
 const VARIES := {walker = 1.0, runner = 0.7, host = 0.45, spitter = 0.3, brute = 0.3, floater = 0.3}
 const PALES := ["ffffff", "c8d4f0", "f0dcb4", "d8c0e0", "b0aeb4", "e0e8d0", "fff0e8", "a8a0a8"]
 const DYES := ["ffffff", "8a8a96", "c89a7a", "8ab0c8", "c86a5a", "98b078", "706860", "d8c890"]
@@ -131,7 +131,7 @@ static func shape(kind: String, part: String) -> Array:
 		return BUILDS[kind][part]
 	return CHESTS[kind] if part == "chest" and kind in CHESTS else SHAPES[part]
 
-# Whose body it is: with one of the looks beyond those everybody can have, somebody else's.
+# Whose body the zombie has: a look beyond the common looks is a carrier's body.
 static func guise(kind: String, look: int) -> String:
 	return kind if look < LOOKS else GUISES[mini(look - LOOKS, GUISES.size() - 1)]
 
@@ -144,7 +144,7 @@ static func model(kind: String, look: int, part: String) -> Dictionary:
 		keep(key, Gore.alone(sculpt.bind(kind, look, part)))
 	return made[key]
 
-# All of them, on other threads, so none has to be made in the middle of a fight.
+# All models, on other threads, so no model has to be made in the middle of a fight.
 static func make_all(kinds: Array) -> void:
 	for kind: String in kinds:
 		for part: String in PARTS + (["headb"] if kind in TWO_FACED else []):
@@ -157,7 +157,7 @@ static func make_all(kinds: Array) -> void:
 
 static func keep(key: Array, m: Dictionary) -> void:
 	m.mesh = Gore.mesh_of(m.arrays)
-	m.erase("arrays") # it's on the graphics chip now
+	m.erase("arrays") # the mesh is on the graphics chip now
 	made[key] = m
 
 static func sculpt(kind: String, look: int, part: String) -> Dictionary:
@@ -170,7 +170,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 		hair = Color(HAIR[rng.randi() % 4]), ribs = rng.randi() % 3, sleeves = rng.randi_range(0, 4), cuff = [rng.randi_range(1, 5), rng.randi_range(1, 5)], bare = rng.randi() % 3, bones = rng.randi() % 4,
 		robed = kind in ["summoner", "necromancer"], stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0),
 		salt = rng.randf() * TAU, bruise = Tint.BRUISES[(look + rng.randi()) % 4], bib = rng.randf() < 0.7, rags = rng.randf_range(0.2, 0.5),
-		lay = Vector3(sin(side), rng.randf_range(-0.2, 0.2), cos(side)).lerp(Vector3.BACK, 0.35)} # which way was down while it lay there
+		lay = Vector3(sin(side), rng.randf_range(-0.2, 0.2), cos(side)).lerp(Vector3.BACK, 0.35)} # which way was down while the body lay there
 	if style.robed:
 		style.merge({trousers = style.shirt, sleeves = 0, bones = 9, ribs = 2, bib = false, cuff = [0, 0], rags = 9.0}, true)
 	style.merge(WEARS.get(kind, {}), true)
@@ -205,7 +205,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 			if kind in Giants.BUILDS:
 				color = Color(color, Tint.guess(color))
 			m.paint[i] = Tint.dim(color, 1 + rng.randf_range(-0.18, 0.12) * fine)
-	if m.has("fine"): # a nose with nothing behind it would fall off at the first shot
+	if m.has("fine"): # a nose with nothing behind would fall off at the first shot
 		m.full = 1
 		m.cells = m.solid
 		Gore.loose(m)
@@ -216,7 +216,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 	m.arrays = Gore.arrays(Gore.snapshot(m, m.solid))
 	return m
 
-# A statue of a zombie, with moss on it. What would be dark on a real one is only deeper.
+# A statue of a zombie, with moss on the stone. What would be dark on a real zombie is only deeper.
 static func stone(color: Color, c: Vector3i, d: Vector3i, rng: RandomNumberGenerator) -> Color:
 	if c.y == d.y - 1 and rng.randf() < 0.3 or rng.randf() < 0.035:
 		return Tint.dry("4c5a38")
@@ -232,7 +232,7 @@ static func raw(color: Color, rng: RandomNumberGenerator) -> Color:
 		return Tint.wet("b8401c")
 	return Tint.dim(Tint.wet("822622"), lerpf(0.35, 1.0, smoothstep(0.03, 0.42, light)))
 
-# Each of these gives the colour of a block, or null for no block.
+# Each function below gives the colour of a block, or null for no block.
 
 static func head(c: Vector3i, _d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	return Faces.color(c, s, rng)
@@ -271,24 +271,24 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 		if c.z == 0 and (c.x == 5 and c.y < 6 or c.y in [1, 3] and from_middle < 3 or c.y == 4 and from_middle < 4): # chest and belly
 			return Tint.dim(Tint.flesh(p, s), 0.58)
 		return Tint.wet("4e1213") if rng.randf() < 0.03 else Tint.dim(Tint.flesh(p, s), 1.14 if c.z == 0 and c.y == 5 else 0.95)
-	if s.kind == "headsman": # a bare belly under two straps, and an apron that starts below it
+	if s.kind == "headsman": # a bare belly under two straps, and an apron that starts below the belly
 		if c.z == 0 and c.y == 0 or absf(absf(c.x - 4.0) - 2.0) < 0.6 and c.y > 1 and (c.z == 0 or c.y == 6) or c.y == 2 and c.z in [0, 5]:
 			return Tint.dry("3b2619") if c.y != 2 or c.x != 4 or c.z else Tint.dry("8a8478")
 		return meat(rng) if rng.randf() < 0.09 or c.z == 0 and c.y > 3 and absf(c.x - 4.0) < 1.5 and rng.randf() < 0.5 else Tint.dim(Tint.flesh(p, s), 1.08 if c.z == 0 and c.y == 1 else 0.96)
-	if s.kind == "convict" and c.z == 3 and c.y == 5 and c.x % 2 == 0: # a number on his back
+	if s.kind == "convict" and c.z == 3 and c.y == 5 and c.x % 2 == 0: # a number on the convict's back
 		return Tint.dry("1c1410")
 	if s.kind == "host" and c.z < 2 and c.y < 6 and absf(c.x - 4.5) < 3.4 - absf(c.y - 3) * 0.6: # torn open from inside
 		return meat(rng) if rng.randf() < 0.7 else Tint.bone("a2946e")
 	if s.kind == "spitter" and c.z == 0 and c.y < 5 and rng.randf() < 0.26: # full of acid
 		return Tint.ACID
-	if s.ribs < 2 and c.y > 0 and c.y < 5 and (c.x > d.x / 2 if s.ribs else c.x < d.x / 2 - 1): # you can count them, and look in between
+	if s.ribs < 2 and c.y > 0 and c.y < 5 and (c.x > d.x / 2 if s.ribs else c.x < d.x / 2 - 1): # the player can count the ribs, and look in between
 		if c.z == 0:
 			return (Tint.bone("a2946e") if rng.randf() < 0.85 else Tint.wet("7d1a18")) if c.y % 2 else null
 		if c.z == 1:
 			return Tint.wet("2a0508" if rng.randf() < 0.7 else "5a0c10")
 	if (Vector3(c) - s.stain).length() < 1.9:
 		return meat(rng)
-	if s.bib and c.z == 0 and middle < 0.6 + c.y * 0.3 + rng.randf() * 0.6 and c.y > 1: # what came out of its mouth
+	if s.bib and c.z == 0 and middle < 0.6 + c.y * 0.3 + rng.randf() * 0.6 and c.y > 1: # what came out of the zombie's mouth
 		return Tint.dry("24100b") if rng.randf() < 0.55 else Tint.wet("30100b") if rng.randf() < 0.7 else Tint.wet("4a0c0c")
 	if middle < 1.1 and c.y > 4 and c.z == 0 or c.y == 6 and middle < 1.6:
 		return Tint.flesh(p, s)
@@ -296,7 +296,7 @@ static func chest(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGene
 		return Tint.dim(Tint.flesh(p, s), 0.9)
 	return cloth(s.shirt, p, s, rng)
 
-# A round skin with nothing but gas in it, and a shirt that gave up long ago.
+# A round skin with nothing but gas inside, and a shirt that gave up long ago.
 static func bloated(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	var p := at(c, d)
 	if p.length() > 1.0 or p.length() < 0.77:
@@ -354,13 +354,13 @@ static func hand(c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGener
 		return Tint.flesh(p, s, 4.0) if (c.x + c.y * 2) % 6 else Color(0.25, 0.16, 0.27, Tint.SKIN)
 	if c.y == 0: # claws
 		return Tint.bone("241a14") if c.x != 1 and c.z == 0 or c.x == 1 and c.z == 1 else null
-	var dead := Color(s.skin.lerp(Color(0.16, 0.11, 0.16), 0.72), Tint.SKIN) # the ends of them went first
+	var dead := Color(s.skin.lerp(Color(0.16, 0.11, 0.16), 0.72), Tint.SKIN) # the ends of the fingers went first
 	if c.y == 1: # fingers
 		return dead if c.z < 2 and (c.x != 1 or c.z == 1) else null
 	if s.bones - 2 == s.side and c.y in [3, 4, 5]: # down to the bone
 		return Tint.bone("a2946e") if c.x == 1 and c.z == 1 else meat(rng) if c.z == 2 else null
 	if c.y == 2 and c.z == 2:
 		return null
-	if s.kind == "runner" and c.y < 5 or c.y < 3: # up to the wrists in somebody, and those who run up to the elbows
+	if s.kind == "runner" and c.y < 5 or c.y < 3: # blood up to the wrists, and up to the elbows on runners
 		return meat(rng) if rng.randf() < 0.75 else dead
 	return meat(rng) if rng.randf() < 0.07 else Tint.flesh(p, s, 4.0)

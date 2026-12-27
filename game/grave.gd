@@ -1,8 +1,8 @@
 extends Node3D
-# Your grave, in the cemetery at the foot of the tower. This is the menu: you lie in it and look up at the tower, the moon and
-# those who lean over the edge to look at you. What you can choose is scratched into the earth around you, and what this climb has
+# The player's grave, in the cemetery at the foot of the tower. The grave is the menu: the player lies in the grave and looks up at the tower, the moon and
+# the zombies who lean over the edge to look at the player. What the player can choose is scratched into the earth around the player, and what this climb has
 # come to stands on your headstone. Starting means getting out and up. Pausing puts you back in, and dying drops you there.
-# hud.gd opens and shuts it. It never stops moving, even when the game does.
+# hud.gd opens and shuts the grave. The grave never stops moving, even when the game does.
 
 const Arena := preload("res://game/arena.gd")
 const Letters := preload("res://game/letters.gd")
@@ -14,25 +14,25 @@ const EYE := Vector3(0, 0.42, 0.55)
 const UP := 0.58 # how far up you look, in radians
 const FOV := 72.0
 const TITLE := "GRAVESCRAPER"
-const RUST := Color("b40d0a") # the red of blood: any brighter, or with more yellow in it, and the lamp makes it orange
+const RUST := Color("b40d0a") # the red of blood: any brighter, or with more yellow in the red, and the lamp makes the letters orange
 const CLAY := Color("e6d3a8") # fresh scratches
 const DIM := Color("a5977a")
 const WET := Color("d8100c")
 const RISES := 1.9 # seconds from lying there to standing on the roof
 const ABOVE := 11.0 # metres over your head, where you come over the edge
 const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
-const LEANERS := [["walker", Vector2(-1.66, -1.3), 0.7], ["host", Vector2(1.74, -1.35), 0.66], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # who, where they stand, and how far they lean in
+const LEANERS := [["walker", Vector2(-1.66, -1.3), 0.7], ["host", Vector2(1.74, -1.35), 0.66], ["runner", Vector2(-1.3, -2.75), 0.36], ["spitter", Vector2(1.45, -2.8), 0.36], ["walker", Vector2(2.75, -0.9), 0.42], ["runner", Vector2(-2.75, -0.85), 0.4]] # which zombie, where the zombie stands, and how far the zombie leans in
 const CRUMBS := 60
-const OUT := {stone = 8.3, line = 0.9, walls = 13.5, sooner = 10.8, click = 7.0} # seconds after you got out: until the first line is on your stone, and each after it; until there's anything on the walls, and how soon that is if you move the mouse, or click
+const OUT := {stone = 8.3, line = 0.9, walls = 13.5, sooner = 10.8, click = 7.0} # seconds after the player got out: until the first line is on the headstone, and each line after the first; until there's anything on the walls, and how soon if the player moves the mouse, or clicks
 const GLOOM := 0.3 # how much light there is besides the moon and your lamp
-const CODE := 1.16 # metres across, of the code whoever scans it becomes the tower with (haunt.gd)
-const LAMPS := 1 << 10 # the layer all the lamps of the tower are on, so you don't see them from down here. Only 32 lights are ever drawn: there are more up there once a floor is cleared, and none was left for you
-const LEANS := 1.62 # how near the stone comes with it, so a phone can read it
+const CODE := 1.16 # metres across, of the code a friend scans to become the tower (haunt.gd)
+const LAMPS := 1 << 10 # the layer all the lamps of the tower are on, so the player doesn't see the lamps from down here. Only 32 lights are ever drawn: there are more up there once a floor is cleared, and none was left for the grave
+const LEANS := 1.62 # how near the stone comes with the code, so a phone can read the code
 
 var arena: Node3D
 var hud: CanvasLayer
 var eye := Camera3D.new()
-var lamp := OmniLight3D.new() # what you see by: it goes where you look
+var lamp := OmniLight3D.new() # what the player sees by: the lamp goes where the player looks
 var how := "" # menu, pause or death; empty while you play
 var t := 0.0 # seconds since that began
 var rising := -1.0 # seconds into getting out, below 0 when you aren't
@@ -40,7 +40,7 @@ var clock := 0.0
 var look := Vector2.ZERO # where the mouse is, -1 to 1
 var pointer := Vector2.INF # and on the screen
 var shock := 0.0
-var letters: Array[Dictionary] = [] # of the title, each on its rope
+var letters: Array[Dictionary] = [] # of the title, each letter on a rope
 var those: Array[Dictionary] = [] # who lean over the edge
 var stone := Node3D.new()
 var engraved: Array[Node3D] = []
@@ -49,22 +49,22 @@ var over: Dictionary = {} # the one under your mouse
 var held: Dictionary = {} # and the slider you're pulling at
 var go: MeshInstance3D # CLIMB OUT
 var go_said := ""
-var under: Label3D # what's under it
+var under: Label3D # the text under CLIMB OUT
 var hint: Label3D
 var crumbs := MultiMeshInstance3D.new()
 var falling: Array[Dictionary] = []
-var walls: Array[Transform3D] = [] # left, foot and right: where on it, up, and out of it towards you
+var walls: Array[Transform3D] = [] # left, foot and right: where on the wall, up, and out of the wall towards the player
 var landed := false
 var stone_down := 0.0
-var waits := false # it lies there while you come down the front of the tower (wayout.gd)
-var writing: Array[Node3D] = [] # all that's on the walls
-var strewn: Strewn # those you threw off, who lie around it
+var waits := false # the grave lies there while the player comes down the front of the tower (wayout.gd)
+var writing: Array[Node3D] = [] # everything written on the walls
+var strewn: Strewn # the enemies the player threw off, who lie around the grave
 var from := Vector3.ZERO # where you died
 var slab: Node3D # the code, cut into the stone
 var holes: MultiMesh
-var pits: Array[Transform3D] = [] # where the holes are, in the order they're cut
+var pits: Array[Transform3D] = [] # where the holes are, in the order of cutting
 var shows_code := false
-var lies_over := 0.0 # how far the stone leans over you with it
+var lies_over := 0.0 # how far the stone leans over the player with the code
 var chipped := 0.0
 var tower_was := false
 var from_turn := Quaternion()
@@ -72,9 +72,9 @@ var plunged := false # you were falling already
 var wind := AudioStreamPlayer.new()
 var beat := 1.0
 var moan := 4.0
-var lid: Node3D # over you, while you set how bright it is
-var lidded := 0.0 # how far it's shut
-var him: Node3D # who lies under it with you
+var lid: Node3D # over the player, while the player sets the brightness
+var lidded := 0.0 # how far the lid is shut
+var him: Node3D # the walker who lies under the lid with the player
 var leans_in := 0.0
 
 func _init(where: Node3D, on: CanvasLayer) -> void:
@@ -127,7 +127,7 @@ func _ready() -> void:
 	add_child(crumbs)
 	hide()
 
-# --- What it's made of ---
+# --- What the grave is made of ---
 
 func dig() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -148,11 +148,11 @@ func dig() -> void:
 		var many := ceili(along.length() / size)
 		for i in many + 1:
 			for j in 11:
-				var back := rng.randf_range(0.0, 0.07) if rng.randf() < 0.9 else 0.13 # none sticks out, or it would hide what's written there
+				var back := rng.randf_range(0.0, 0.07) if rng.randf() < 0.9 else 0.13 # no block sticks out, or the block would hide what's written there
 				var at := Vector3(a.x, 0, a.y) + along * (i + rng.randf_range(-0.2, 0.2)) / many + out * (0.16 + back) + Vector3.UP * (j + 0.5 + rng.randf_range(-0.15, 0.15)) * DEEP / 11
 				var kind: Array = clay if j in [2, 3, 6, 7] and rng.randf() < 0.55 else soil
 				d.add(Vector3(size * rng.randf_range(0.9, 1.5), DEEP / 11 * rng.randf_range(0.95, 1.5), 0.32), at, d.paint(kind[rng.randi() % kind.size()] if rng.randf() < 0.95 else "5a5850"), turn + Vector3(0, 0, rng.randf_range(-0.12, 0.12)))
-				if back > 0.1 and rng.randf() < 0.25: # somebody else's
+				if back > 0.1 and rng.randf() < 0.25: # a bone of another dead body
 					d.add(Vector3(0.05, 0.05, rng.randf_range(0.2, 0.3)), at - out * 0.12, d.paint("cabd98"), turn + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6), 0))
 			if rng.randf() < 0.75: # clods and grass on the edge
 				var top := Vector3(a.x, DEEP, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.02, 0.35)
@@ -166,7 +166,7 @@ func dig() -> void:
 				d.add(Vector3(0.035 - j * 0.007, 0.13, 0.035 - j * 0.007), at, d.paint("6a5236"), Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.7, 0.7)))
 				at += Vector3(rng.randf_range(-0.05, 0.05), -0.1, 0) - out * 0.012
 	d.add(Vector3(5, 0.2, 5), Vector3(0, -0.12, 0), d.paint("1c140e"))
-	# The ground around it, and the others who lie here.
+	# The ground around the grave, and the other dead who lie here.
 	for part: Array in [[Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, -14.2)], [Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, 13.6)], [Vector3(27, 0.4, 5), Vector3(-15.6, DEEP - 0.22, -0.2)], [Vector3(27, 0.4, 5), Vector3(15.6, DEEP - 0.22, -0.2)]]:
 		d.add(part[0], part[1], d.paint("1b2318"))
 	for i in 70:
@@ -210,7 +210,7 @@ func hang_title() -> void:
 		var on := Node3D.new()
 		var x := (i - (TITLE.length() - 1) / 2.0)
 		on.position = Vector3(x * 0.69, 6.35 + sin(i * 2.3) * 0.09, -2.3 + absf(x) * 0.07)
-		on.rotation.x = 0.5 # they lean out over you
+		on.rotation.x = 0.5 # the letters lean out over the player
 		add_child(on)
 		var tilt := Node3D.new()
 		on.add_child(tilt)
@@ -218,7 +218,7 @@ func hang_title() -> void:
 		one.scale = Vector3.ONE * (0.98 + (i * 7 % 5) * 0.03)
 		var wide: float = one.mesh.get_aabb().size.x * one.scale.x
 		one.position = Vector3(-wide / 2, -1.75 - (i * 5 % 4) * 0.05, 0)
-		one.get_meta("front").albedo_color = RUST.darkened(0.4) # the lamps would bleach it
+		one.get_meta("front").albedo_color = RUST.darkened(0.4) # the lamps would bleach the front
 		tilt.add_child(one)
 		for side: float in [-1.0, 1.0] if TITLE[i] not in "AVP" else [0.0]:
 			tilt.add_child(Arena.mesh_box(Vector3(0.022, 1.3, 0.022), rope, Vector3(side * wide * 0.3, -0.18, 0.03)))
@@ -240,18 +240,18 @@ func build_stone() -> void:
 		for i in many:
 			var worn := rng.randf_range(0, 0.012)
 			var edge := absf(i - (many - 1) / 2.0) > many / 2.0 - 1.6 or y > 1.4
-			var paint: Material = d.paint(["9da7a1", "a3ada7", "98a29c"][rng.randi() % 3] if not edge else ["7f8a84", "8b958f", "6f7a74"][rng.randi() % 3]) # calm in the middle, or you can't read it
+			var paint: Material = d.paint(["9da7a1", "a3ada7", "98a29c"][rng.randi() % 3] if not edge else ["7f8a84", "8b958f", "6f7a74"][rng.randi() % 3]) # calm in the middle, or the player can't read the stone
 			if rng.randf() < (0.22 if edge else 0.0) + 0.3 * float(y < 0.3):
 				paint = d.paint("4e6038") # moss
 			d.add(Vector3(block * 1.01, block * 1.01, 0.22), Vector3((i - many / 2.0 + 0.5) * block, y, -worn), paint)
 	Arena.batch(stone, d.boxes)
 
-# A line on the headstone, cut into it. y: from its foot.
+# A line on the headstone, cut into the stone. y: from the foot of the stone.
 func engrave(what: String, y: float, size: float, color := Color("120f0d"), font: Font = Letters.heavy) -> Node3D:
 	var on := Node3D.new()
 	for shade: bool in [true, false]:
 		var line := written(what, size, Color(0.86, 0.9, 0.86) if shade else color, font)
-		line.render_priority = int(not shade) # or the light edge covers it
+		line.render_priority = int(not shade) # or the light edge covers the dark letters
 		if not shade: # a little fatter
 			line.outline_size = 6
 			line.outline_modulate = color
@@ -262,7 +262,7 @@ func engrave(what: String, y: float, size: float, color := Color("120f0d"), font
 	engraved.append(on)
 	return on
 
-# size: how high its capitals are, in metres.
+# size: how high the text's capitals are, in metres.
 func written(what: String, size: float, color: Color, font: Font = Letters.signs) -> Label3D:
 	var l := Label3D.new()
 	l.text = what
@@ -276,7 +276,7 @@ func written(what: String, size: float, color: Color, font: Font = Letters.signs
 
 # --- What's written on the walls ---
 
-# side: 0 left, 1 at your feet, 2 right. at: along the wall from its middle, and up from the bottom.
+# side: 0 left, 1 at the player's feet, 2 right. at: along the wall from the middle of the wall, and up from the bottom.
 func put(side: int, at: Vector2, node: Node3D, out := 0.015) -> void:
 	add_child(node)
 	node.transform = walls[side] * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, out))
@@ -382,7 +382,7 @@ func make_knob(kind: String) -> Node3D:
 	on.scale = Vector3.ONE * 0.85
 	return on
 
-# While you set how bright it is, a lid slides over your grave, and you aren't alone under it. You should only just see him.
+# While the player sets the brightness, a lid slides over the grave, and the player isn't alone under the lid. The player should only just see the walker there.
 func close_lid(shut: bool, delta: float) -> void:
 	if shut and not lid:
 		lid = Node3D.new()
@@ -392,7 +392,7 @@ func close_lid(shut: bool, delta: float) -> void:
 			m.albedo_color = Color(k, k, k)
 			return m
 		lid.add_child(Arena.mesh_box(Vector3(2.4, 2.2, 0.04), dark.call(0.0), Vector3(1.2, 0, -0.04)))
-		for k in 7: # its edge, which your lamp still falls on
+		for k in 7: # the lid's edge, which the player's lamp still falls on
 			lid.add_child(Arena.mesh_box(Vector3(0.035, 0.3, 0.09), Arena.matte(Color(["4a3322", "3a2a1c", "553b26"][k % 3])), Vector3(0.0, -0.93 + k * 0.31, -0.02)))
 		him = Node3D.new()
 		var part: Dictionary = arena.Bodies.model("walker", 1, "head")
@@ -419,7 +419,7 @@ func close_lid(shut: bool, delta: float) -> void:
 		crumble(8, 0.6)
 	lid.position = Vector3(-0.26 + pow(1 - lidded, 2) * 2.4, 0, -1.1)
 	leans_in = move_toward(leans_in, lidded, delta * 0.25) if shut else 0.0
-	him.position = Vector3(0.62 + sin(clock * 0.31) * 0.03, 0.05 + sin(clock * 0.5) * 0.02, 0.24 + leans_in * 0.16) # and he comes nearer
+	him.position = Vector3(0.62 + sin(clock * 0.31) * 0.03, 0.05 + sin(clock * 0.5) * 0.02, 0.24 + leans_in * 0.16) # and the walker comes nearer
 	him.rotation = Vector3(0.12 + sin(clock * 0.7) * 0.05, PI - 0.4 + sin(clock * 0.43) * 0.08, 0.2 + sin(clock * 0.37) * 0.12 + (randfn(0, 0.2) if randf() < 0.012 else 0.0))
 
 # What your stone says, for where you are.
@@ -443,7 +443,7 @@ func carve() -> void:
 			engrave(str(maxi(arena.wave, 1)), 0.96, 0.38, red)
 			engrave(hud.thousands(arena.score), 0.62, 0.15)
 			engrave("BEST %s" % hud.thousands(arena.best), 0.43, 0.08)
-		"out": # somebody has scratched it on there meanwhile
+		"out": # an unseen hand has scratched the words on the stone meanwhile
 			engrave("GOT OUT", 1.2, 0.2, red)
 			engrave("FROM FLOOR", 0.93, 0.09)
 			engrave(str(arena.collapse.top), 0.58, 0.34, red)
@@ -458,13 +458,13 @@ func carve() -> void:
 			engrave("0", 0.62, 0.15)
 			engrave("NEW BEST" if arena.score >= arena.best and arena.score > 0 else "BEST %s" % hud.thousands(arena.best), 0.43, 0.09, red if arena.score >= arena.best and arena.score > 0 else Color("120f0d"))
 
-# --- The code for whoever wants to be the tower ---
+# --- The code for a friend who wants to be the tower ---
 
 func tower_says() -> String:
 	var h = arena.haunt
 	if h and h.here:
-		return "%s IS THE TOWER. THROW IT OUT" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
-	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "THE LINK IS COPIED TOO. PUT THE STONE BACK" if shows_code else "NOBODY SCANNED IT YET. SHOW THE CODE"
+		return "%s IS THE TOWER. THROW THE TOWER OUT" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
+	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "THE LINK IS COPIED TOO. PUT THE STONE BACK" if shows_code else "NOBODY SCANNED THE CODE YET. SHOW THE CODE"
 
 # Only while there's one that nobody has used.
 func new_code_says() -> String:
@@ -486,11 +486,11 @@ func press_tower() -> void:
 			carve()
 		return
 	arena.Haunt.invite(arena) # which copies the link, each time
-	shows_code = not shows_code # the code stays good: you may have sent it to somebody who isn't here yet
+	shows_code = not shows_code # the code stays good: the player may have sent the code to a friend who isn't here yet
 	if shows_code:
 		cut_code(arena.Haunt.Phone.us.page)
 
-# In rows of holes, with a red eye in three of its corners.
+# In rows of holes, with a red eye in three of the code's corners.
 func cut_code(what: String) -> void:
 	if slab:
 		slab.queue_free()
@@ -503,7 +503,7 @@ func cut_code(what: String) -> void:
 	var each := CODE / (size + border * 2 - 2)
 	pits.clear()
 	var middle := (size - 1) / 2.0
-	var pale := [[], [], []] # rubbed clean around them, or no phone could read it
+	var pale := [[], [], []] # rubbed clean around the holes, or no phone could read the code
 	for y in range(-border, size + border):
 		for x in range(-border, size + border):
 			var deep := randf_range(0.0, 0.007)
@@ -530,7 +530,7 @@ func cut_code(what: String) -> void:
 	slab.add_child(cuts)
 	for corner: Vector2 in [Vector2(3, 3), Vector2(size - 4, 3), Vector2(3, size - 4)]:
 		slab.add_child(Arena.mesh_box(Vector3(each * 2.7, each * 2.7, 0.022), Arena.glow(Color("5c0a06"), 0.8), Vector3((corner.x - middle) * each, (middle - corner.y) * each, 0.014)))
-	for text: Array in [["BE THE TOWER", 0.72, 0.085, Color("8c0f0a")], ["POINT A PHONE AT IT", -0.665, 0.052, Color("120f0d")]]:
+	for text: Array in [["BE THE TOWER", 0.72, 0.085, Color("8c0f0a")], ["POINT A PHONE HERE", -0.665, 0.052, Color("120f0d")]]:
 		var line := written(text[0], text[2], text[3], Letters.heavy)
 		line.position = Vector3(0, text[1], 0.02)
 		slab.add_child(line)
@@ -539,7 +539,7 @@ func cut_code(what: String) -> void:
 	noise("lid", 0.7, 1)
 	crumble(30, 1.2)
 
-# It bends down to you with the code on it, which is cut into it as you look, and goes back when somebody has come.
+# The stone bends down to the player with the code, which is cut into the stone as the player looks, and goes back when a friend has come.
 func lean_stone(delta: float) -> void:
 	var here: bool = arena.haunt != null and arena.haunt.here
 	if here != tower_was:
@@ -580,7 +580,7 @@ func lean_stone(delta: float) -> void:
 
 # --- You got out (wayout.gd) ---
 
-# Down there, with the light of your lamp standing out of it, and whoever you threw off lying around it.
+# The grave down there, with the light of the player's lamp standing out of the grave, and the enemies the player threw off lying around the grave.
 func waits_for_you() -> void:
 	waits = true
 	show()
@@ -593,7 +593,7 @@ func waits_for_you() -> void:
 	lamp.position = Vector3(0, 0.9, -0.2)
 	lamp.light_energy = 5.0
 
-# All of it has gone over you.
+# The whole tower has come down over the player.
 func is_over() -> void:
 	strewn.open("out")
 	for w in those:
@@ -602,7 +602,7 @@ func is_over() -> void:
 func is_written() -> bool:
 	return how != "out" or shown
 
-# Nothing but the sky and your stone for a while. Then somebody scratches that, and only then there's anything you could do.
+# Nothing but the sky and the headstone for a while. Then an unseen hand scratches the words, and only then there's anything the player could do.
 var shown := false
 func come_to_light(delta: float) -> void:
 	for i in engraved.size():
@@ -661,9 +661,9 @@ func open(state: String) -> void:
 		from = arena.player.camera.global_position
 		from_turn = arena.player.camera.global_basis.get_rotation_quaternion()
 		plunged = arena.player.edge.how == "falls" and arena.player.last.how == "falls"
-		if arena.player.last.buried: # and you never left it
+		if arena.player.last.buried: # and the player never left the grave
 			t = FALLS[1]
-		if plunged: # you're falling already, and it goes on without a cut
+		if plunged: # the player is falling already, and the fall goes on without a cut
 			t = FALLS[0]
 	if state == "pause":
 		crumble(26, 1.0)
@@ -708,16 +708,16 @@ func climb() -> void:
 	noise("ascend", 1.0, -6)
 	crumble(30, 1.0)
 
-# Whoever doesn't want the view to move by itself isn't flown anywhere either.
+# A player who doesn't want the view to move without the mouse isn't flown anywhere either.
 func still() -> bool:
 	return hud.movement.value < 0.15
 
-# Whether you lie in it, and not on your way down or up. Then nothing that happens up there changes what you see: not its lamps, its
-# dark, its fire, or whatever is wrong with your eyes. city.gd asks this as well.
+# Whether the player lies in the grave, and not on the way down or up. Then nothing that happens up there changes what the player sees: not the tower's lamps, the tower's
+# dark, the tower's fire, or whatever is wrong with the player's eyes. city.gd asks this function as well.
 func is_in() -> bool:
 	return eye.current and landed and rising < 0 and how in ["menu", "pause", "death"]
 
-var looked := 0.0 # seconds until it looks for new lamps up there
+var looked := 0.0 # seconds until the grave looks for new lamps up there
 
 # In every frame that you see from here.
 func clear_eyes(delta: float) -> void:
@@ -729,7 +729,7 @@ func clear_eyes(delta: float) -> void:
 		for kind: String in ["OmniLight3D", "SpotLight3D"]:
 			for l: Light3D in arena.find_children("*", kind, true, false):
 				if not is_ancestor_of(l):
-					l.layers = LAMPS # everybody else sees that layer too, so it can stay like that
+					l.layers = LAMPS # every other camera sees the lamps' layer too, so the lamps can stay on the layer
 	if sees != eye.cull_mask:
 		eye.cull_mask = sees
 		arena.city.apply() # which doesn't run while the game stands still
@@ -778,13 +778,13 @@ func _process(delta: float) -> void:
 	elif how == "out":
 		come_to_light(delta)
 	hear(delta)
-	arena.air.ambient_light_energy = GLOOM # city.gd puts it back
+	arena.air.ambient_light_energy = GLOOM # city.gd puts the light back
 	clear_eyes(delta)
 	if landed and randf() < delta * (0.9 if how != "death" else 3.5):
 		crumble(2 if how != "death" else 5, 0.4)
 	fall(delta)
 
-# The wind up there, somebody over you, and your own heart.
+# The wind up there, a zombie over the player, and the player's own heart.
 func hear(delta: float) -> void:
 	if how == "out": # quiet, for the first time
 		return
@@ -797,13 +797,13 @@ func hear(delta: float) -> void:
 		beat = randf_range(1.12, 1.2) if how != "death" else 0.8
 		if how == "death":
 			noise("heart", 0.8, -13)
-		lamp.light_energy += 0.35 # it's in the light, too
+		lamp.light_energy += 0.35 # the heartbeat is in the light, too
 	moan -= delta
 	if moan <= 0:
 		moan = randf_range(4, 9)
 		noise(["overhead", "knocking", "soil"].pick_random(), randf_range(0.68, 1.04), -11)
 
-# Where your eyes are and what they look at. They follow the mouse a little.
+# Where the player's eyes are and what the eyes look at. The eyes follow the mouse a little.
 func face(quick: float) -> void:
 	var size := get_viewport().get_visible_rect().size
 	if pointer == Vector2.INF:
@@ -816,7 +816,7 @@ func face(quick: float) -> void:
 	eye.position = EYE + Vector3(look.x * 0.07, breath * 0.008 + shock * shock * 0.32, 0)
 	eye.rotation = Vector3(UP - look.y * 0.07 + breath * 0.004 + shock * sin(clock * 60) * 0.03, -look.x * 0.13, sin(clock * 0.37) * 0.008 + shock * sin(clock * 47) * 0.04)
 	var reach := eye.position + (eye.basis * Vector3(look.x * 0.95, -look.y * 0.7, -1)).normalized() * 1.75
-	reach = reach.lerp(eye.position + Vector3(look.x * 0.5, 0.35, -0.35), lies_over) # and between you and the stone when it bends down
+	reach = reach.lerp(eye.position + Vector3(look.x * 0.5, 0.35, -0.35), lies_over) # and the lamp is between the player and the stone when the stone bends down
 	lamp.position = lamp.position.lerp(Vector3(clampf(reach.x, -1.25, 1.25), clampf(reach.y + 0.2, 0.55, 1.9), clampf(reach.z, -1.45, 0)), quick)
 	lamp.light_energy = lerpf(lamp.light_energy, 2.0 + sin(clock * 13) * 0.08 + sin(clock * 7.1) * 0.12, 0.2)
 
@@ -831,7 +831,7 @@ func rise(delta: float) -> void:
 	var to: Transform3D = arena.player.camera.global_transform
 	var start := global_transform * Transform3D(Basis.from_euler(Vector3(UP, 0, 0)), EYE)
 	var out := smoothstep(0, 0.2, s) # first your hands, then your head
-	var up := smoothstep(0.12, 0.58, s) # then up along the outside of the tower, higher than its walls,
+	var up := smoothstep(0.12, 0.58, s) # then up along the outside of the tower, higher than the tower's walls,
 	var across := smoothstep(0.5, 0.84, s) # over the edge with the roof below you,
 	var down := smoothstep(0.76, 1.0, s) # and into your boots. Never through the floor (the user)
 	var at := start.origin + Vector3.UP * (out * 2.2 + sin(out * PI) * 0.15)
@@ -880,7 +880,7 @@ func swing(delta: float) -> void:
 		var wind := sin(clock * 0.9 + l.phase) * 0.35 + sin(clock * 0.43 + l.x * 0.5) * 0.5
 		l.speed += (wind * 0.5 - l.swing * 9 - l.speed * 0.9) * delta
 		var near: float = maxf(1 - absf(look.x * 4.6 - l.x) / 0.7, 0) * smoothstep(-0.25, -0.5, look.y)
-		l.speed += near * clampf((look.x - l.get("was", look.x)) * 60, -4, 4) * delta * 9 # you brush past them
+		l.speed += near * clampf((look.x - l.get("was", look.x)) * 60, -4, 4) * delta * 9 # the player brushes past the letters
 		l.was = look.x
 		l.spin += (sin(clock * 0.6 + l.phase * 3) * 0.3 - l.turn * 5 - l.spin * 0.8 + near * 0.6) * delta
 		l.swing += l.speed * delta
@@ -889,25 +889,25 @@ func swing(delta: float) -> void:
 		var dark: bool = l.bad and sin(clock * 13) + sin(clock * 5.1) > 0.75
 		l.front.emission = RUST * (0.12 if dark else 0.62 + near * 0.6 + sin(clock * 2.1 + l.x) * 0.05)
 
-# One of them, on its knees at the edge, bent over you.
+# A zombie on both knees at the edge, bent over the player.
 func lean(w: Dictionary, quick: float) -> void:
 	var e = w.it
 	var p: float = w.phase
 	var home := (w.at as Vector3) * Vector3(1, 0, 1)
 	var seen := eye.position.direction_to(Vector3(home.x * 0.62, DEEP + 0.5, home.z * 0.8))
-	var on_it := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else 0.0 # you look at it, and it knows
+	var on_it := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else 0.0 # the player looks at the zombie, and the zombie knows
 	w.near = lerpf(w.near, on_it, quick * 0.5)
 	if how == "out": # nobody wants anything from you any more
 		lies(w)
 		return
-	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # they come to see
+	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # the zombies come to see
 	var much: float = (w.lean + sin(clock * 0.5 + p) * 0.12 + sin(clock * 1.7 + p * 2) * 0.03 + w.near * 0.28 + (0.18 if how == "death" else 0.0)) * arrives
 	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
 	e.position = home + Vector3.UP * (DEEP - 0.34 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
 	e.rotation.y = atan2(home.x - middle.x, home.z - middle.z)
 	e.turn(e.HIPS, -0.35 * much, 0, 0, quick)
 	e.turn(0, -1.35 * much, sin(clock * 0.63 + p) * 0.16, sin(clock * 0.41 + p) * 0.1, quick)
-	# Whatever the rest of it does, it never takes its eyes off you.
+	# Whatever the rest of the zombie does, the zombie's eyes never leave the player.
 	var head: Node3D = e.pieces[1].node
 	var twitch := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * (0.3 if randf() < 0.015 + w.near * 0.12 else 0.0)
 	var to_you: Vector3 = head.get_parent().global_transform.affine_inverse() * eye.global_position - head.position
@@ -924,7 +924,7 @@ func lean(w: Dictionary, quick: float) -> void:
 		var to: Vector3 = edge.lerp(shoulder + way.normalized() * minf(way.length(), 0.67), grabs)
 		e.reach(3 + k * 2, to, Vector3(side, 0.4, 0.5), quick)
 
-# Whoever came down with the tower lies about, half over the edge.
+# A zombie who came down with the tower lies about, half over the edge.
 func lies(w: Dictionary) -> void:
 	var e = w.it
 	var home := (w.at as Vector3) * Vector3(1, 0, 1)
@@ -938,7 +938,7 @@ func lies(w: Dictionary) -> void:
 		e.turn(4 + k * 2, -0.2, 0, 0, 1)
 	e.glare(Color("15100c"))
 
-# A stone for each time you got out, the higher you'd rung the taller (collapse.gd). They stand between you and the tower.
+# A stone for each time the player got out, the higher the player had rung the bell the taller (collapse.gd). The stones stand between the player and the tower.
 func remember() -> void:
 	var all: Array = hud.outs.duplicate()
 	all.sort()
@@ -990,7 +990,7 @@ func fall(delta: float) -> void:
 
 # --- Your mouse ---
 
-# Where the mouse is on that wall, or somewhere far off if it isn't.
+# Where the mouse is on the wall, or somewhere far off if the mouse isn't on the wall.
 func on_wall(side: int) -> Vector2:
 	var in_wall := (global_transform * walls[side]).affine_inverse()
 	var start := in_wall * eye.project_ray_origin(pointer)
@@ -1048,7 +1048,7 @@ func react(delta: float) -> void:
 	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "?seed=%d in the address is this tower" % arena.tower_seed
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse: # not where it is by now: on a slow computer it has moved on
+	if event is InputEventMouse: # not where the mouse is by now: on a slow computer the mouse has moved on
 		pointer = event.position
 	if how == "":
 		return
@@ -1100,7 +1100,7 @@ func tell(delta: float) -> void:
 			crumble(6, 0.5)
 		engraved[i].visible = on
 		engraved[i].scale = Vector3.ONE * (1 + pow(maxf(1 - (since - due) / 0.12, 0), 2) * 0.8)
-		if i == 2: # it's counted out
+		if i == 2: # the score is counted out
 			var n := roundi(arena.score * clampf((since - due) / 0.7, 0, 1))
 			for l: Label3D in engraved[i].get_children():
 				l.text = hud.thousands(n)

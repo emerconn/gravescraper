@@ -1,27 +1,27 @@
-// Stages a moment of the game and photographs it, on the real graphics chip. The project itself isn't touched.
-//   node test/film.mjs scene.gd        writes reference/film.png, all shots on one page. KEEP=1 also keeps each by itself, full size
-// scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In it:
+// Stages a moment of the game and photographs the moment, on the real graphics chip. The project isn't touched.
+//   node test/film.mjs scene.gd        writes reference/film.png, all shots on one page. KEEP=1 also keeps each shot as a separate file, full size
+// scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In scene.gd:
 //   await shot("name")                 takes a picture with everything frozen
 //   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
-//                                      long for a 120 Hz screen. "step": how long the ones with a physics step take, half of them at 120.
-//                                      "busy": over 100% others were waiting for a core as well, and the numbers say more about them
+//                                      long for a 120 Hz screen. "step": how long the frames with a physics step take, half of all frames at 120.
+//                                      "busy": over 100% other programs were waiting for a core as well, and the numbers say more about the other programs
 //   await mouse(0.5, 0.8)              moves the mouse to the middle and most of the way down, for menus. mouse(0.5, 0.8, true) clicks there
 //   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
 // SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
-// The sound runs, though nobody hears it: without it no sound would ever be over, they'd pile up, and the game would look slower and slower.
+// The sound runs, though nobody hears the sound: without sound output no sound would ever be over, sounds would pile up, and the game would look slower and slower.
 // WATCH=1 also says what the graphics chip was kept busy with, and which shaders weren't ready (gl_watch.js).
-// OUT=folder also keeps each picture by itself in there, full size and called what its name begins with ("3 a fight" is 3.png), and all
+// OUT=folder also keeps each picture as a separate file in there, full size and called what the picture's name begins with ("3 a fight" is 3.png), and all
 // that was printed in numbers.txt.
 // BUILD=folder only builds, the scene and all, in that folder, and WORK=folder films what was built there. So two versions can be built first
-// and then measured in turns, minutes apart. AT=61f86e4 takes the game as it was at that commit, and everything here as it is now.
-// SOFT=1 is for a quick look while somebody else measures: only the `still` pictures, which hardly use the graphics chip, so there's no need
-// to wait for it. It once drew them on the processor, with nothing left of that for the user, who was playing (SOFT=cpu still does that).
-// A scene that asks whether it's `still`, or has a `moment` in it, runs twice: for pictures that come out the same every time, and for numbers
+// and then measured in turns, minutes apart. AT=61f86e4 takes the game from commit 61f86e4, and everything here from now.
+// SOFT=1 is for a quick look while another agent measures: only the `still` pictures, which hardly use the graphics chip, so there's no need
+// to wait for the chip. SOFT=1 once drew the pictures on the processor, with no processor time left for the user, who was playing (SOFT=cpu still draws on the processor).
+// A scene that asks for `still`, or has a `moment`, runs twice: for pictures that come out the same every time, and for numbers
 // that are true (moments.gd). There:
-//   still                              true the first time. Then every frame is a sixtieth of a second, however long it takes, nothing is done on
+//   still                              true the first time. Then every frame is a sixtieth of a second, however long the frame takes, nothing is done on
 //                                      other threads, only the pictures are drawn, and measure does nothing. The second time shot does nothing
-//   if moment(7):                      a part of the scene for itself. While `still` each has a browser of its own, three at once, so it never
-//                                      depends on what came before it. ONLY=2,7 takes only those. The second time only those that say
+//   if moment(7):                      a separate part of the scene. While `still` each moment has a separate browser, three at once, so a moment never
+//                                      depends on what came before the moment. ONLY=2,7 takes only moments 2 and 7. The second time only moments that say
 //                                      moment(7, true) are there, all in one browser
 //   await again(7)                     from here on the dice, the clock and the count of steps are the same in every run
 // RUNS=0 leaves the second time out, so there are only pictures, and RUNS=3 measures three times and gives the middle, the least and the most.
@@ -38,7 +38,7 @@ const [wide, high, sharp] = (process.env.SIZE ?? '1280x720x1').split('x');
 const began = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
 if (process.env.BUILD) rmSync(work, {recursive: true, force: true});
 const parts = ['game', 'web', 'project.godot', 'export_presets.cfg', 'Dockerfile', 'build.sh'];
-if (process.env.WORK); // it's all there
+if (process.env.WORK); // the build is all there
 else if (process.env.AT) {
 	mkdirSync(work, {recursive: true});
 	const tar = spawnSync('git', ['archive', process.env.AT, ...parts], {cwd: root, maxBuffer: 1e9});
@@ -80,21 +80,21 @@ func shot(what: String) -> void:
 	set_process(false)
 	Engine.time_scale = 1e-6 # or the rain goes on, and whatever else a shader moves
 	RenderingServer.render_loop_enabled = true
-	for i in 4 if still else 2: # what hasn't been drawn all the while catches up: the display is a picture of its own
+	for i in 4 if still else 2: # what hasn't been drawn all the while catches up: the display is a separate picture
 		await get_tree().process_frame
 	print("SHOT " + what)
 	pictures += 1
 	while int(JavaScriptBridge.eval("window.filmed || 0", true)) < pictures:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = not still
-	while still and Engine.get_physics_frames() % 120 != step: # taking it takes longer one time than another
+	while still and Engine.get_physics_frames() % 120 != step: # taking a picture takes longer one time than another
 		await get_tree().process_frame
 	Engine.time_scale = 1.0
 	set_process(true)
 	get_tree().paused = false
 
-# Whatever a scene has done before, from here on it goes the same way: shaders go by the seconds that have been drawn, so they're put
-# forward to a minute of its own for each n (they have to go up), in one frame and with everything else standing still.
+# Whatever a scene has done before, from here on the scene goes the same way: shaders go by the seconds that have been drawn, so the shaders are put
+# forward to a separate minute for each n (the minutes have to go up), in one frame and with everything else standing still.
 func again(n: int) -> void:
 	if still:
 		get_tree().paused = true
@@ -119,7 +119,7 @@ func again(n: int) -> void:
 		get_tree().paused = false
 	seed(n)
 
-# Every step has dice of its own, so a version that throws them once more than another is back in line with it a step later, and a time.
+# Every step has separate dice, so a version that throws the dice once more than another version is back in line a step later, and a time.
 func throw(drawn := 0) -> void:
 	if get_tree().paused:
 		return
@@ -160,7 +160,7 @@ func put(kind: String, right: float, ahead: float) -> Enemy:
 	if kind in Enemy.BOSSES:
 		spawn_enemy(kind)
 		e = get_tree().get_nodes_in_group("enemies")[-1]
-	else: # that would send one in four over the edge or in by a window, and not where they're wanted
+	else: # spawn_enemy would send one zombie in four over the edge or in by a window, and not to the wanted place
 		e = make_enemy(kind)
 		game.add_child(e)
 		alive += 1
@@ -178,7 +178,7 @@ func film() -> void:
 	player.god = true
 	while not loaded:
 		await get_tree().process_frame
-	JavaScriptBridge.eval("document.getElementById('status')?.style.setProperty('display', 'none')", true) # it only fades away
+	JavaScriptBridge.eval("document.getElementById('status')?.style.setProperty('display', 'none')", true) # the status only fades away
 	await get_tree().create_timer(1.5).timeout
 	timer = 1e9
 	alive = 1000
@@ -187,11 +187,11 @@ func film() -> void:
 ${scene}
 	print("FILM done")
 `);
-// What the game takes for the time while `still` is on: a sixtieth of a second a frame. It creeps on a little, or whoever waits for it would never be done.
+// What the game takes for the time while `still` is on: a sixtieth of a second a frame. The time creeps on a little, or code that waits for the time would never be done.
 const STEADY = `if (location.search.includes('still')) {
 	let now = performance.now(), last = 0, told = false;
 	performance.now = () => now += 1e-5;
-	window.forward = by => { // from the first time on the game itself says how late it is, once a step (\`again\`)
+	window.forward = by => { // from the first time on the game says how late the time is, once a step (\`again\`)
 		now += by;
 		told = true;
 	};
@@ -203,7 +203,7 @@ const STEADY = `if (location.search.includes('still')) {
 	});
 }`;
 let built;
-for (let i = 0; i < 4 && !existsSync(join(work, 'build/index.pck')); i++) { // Docker kills it when too much else is running
+for (let i = 0; i < 4 && !existsSync(join(work, 'build/index.pck')); i++) { // Docker kills the build when too much else is running
 	if (i) await sleep(5000);
 	built = spawnSync('./build.sh', {cwd: work, encoding: 'utf8'});
 }
@@ -216,7 +216,7 @@ async function run() {
 	if (!existsSync(join(work, 'build/index.pck'))) throw Error('no build: ' + (built.stdout + built.stderr).slice(-400));
 	if (process.env.BUILD) return;
 	children.push(spawn('npx', ['-y', 'wrangler@4.177.0', 'dev', '-c', join(work, 'web/wrangler.jsonc'), '--port', PORT, '--inspector-port', '0'], {stdio: 'ignore'}));
-	const url = `http://localhost:${PORT}/gravescraper/?seed=1&quality=${process.env.QUALITY ?? 3}`; // or it would step down when the chip is busy with something else (quality.gd)
+	const url = `http://localhost:${PORT}/gravescraper/?seed=1&quality=${process.env.QUALITY ?? 3}`; // or the quality would step down when the chip is busy with something else (quality.gd)
 	await answers(url);
 	if (!twice) return play(url);
 	if (process.env.PICTURES !== '0') {
@@ -239,7 +239,7 @@ async function run() {
 		}));
 	}
 }
-// One page, in a browser of its own (of several pages in one, only one goes on at a time), from the start to the end of the scene. Gives back
+// One page, in a separate browser (of several pages in one browser, only one page goes on at a time), from the start to the end of the scene. Gives back
 // what was measured.
 let pages = 0;
 async function play(url) {
@@ -276,7 +276,7 @@ async function play(url) {
 				say(line);
 			} else if (text.startsWith('SHOT ')) {
 				waiting[id + 1] = r => {
-					if (!r) return; // the browser is on its way out
+					if (!r) return; // the browser is about to close
 					shots.push([text.slice(5), r.data]);
 					send('Runtime.evaluate', {expression: 'window.filmed = (window.filmed ?? 0) + 1'});
 				};

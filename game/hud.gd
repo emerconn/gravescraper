@@ -1,9 +1,9 @@
 extends CanvasLayer
-# What you see that isn't the world. It's meant to happen to you and not to look like an interface: your heart in its ribs, which
-# is your health and your breath (chest.gd); the blood on your eyes and the veins in them (eyes.gd); what's in your gun, in the
-# lower right corner; and the ones that are left, who hang over the top of your view and look down at you. Things have tags, and the
+# What the player sees that isn't the world. The display is meant to happen to the player and not to look like an interface: the player's heart in the ribs, which
+# is health and breath (chest.gd); the blood on the player's eyes and the veins in the eyes (eyes.gd); what's in the gun, in the
+# lower right corner; and the heads of the zombies that are left, who hang over the top of the view and look down at the player. Things have tags, and the
 # rest is scratched. What you don't need right now isn't there, and what's urgent gets in your face.
-# Most of it is drawn by hand in paint(). Sizes are for a screen 648 high; it stretches from there.
+# Most of the display is drawn by hand in paint(). Sizes are for a screen 648 high; the display stretches from there.
 
 const Console := preload("res://game/console.gd")
 const Shop := preload("res://game/shop.gd")
@@ -23,30 +23,30 @@ const BLOOD := Color("b3130f")
 const AMBER := Color("ffb347")
 const INK := Color(0.035, 0.04, 0.04, 0.82)
 const REPAINT := 1.0 / 32
-const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in these, so warm_up can prepare them
+const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in the sizes of this list, so warm_up can prepare the letters
 const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "pockets"], ["F", "buy"]]
 const PAPER := Color("d6c79c")
 const WRITING := Color("2b1c12") # on paper
-const FOLDS := 480.0 # no line on a paper tag is wider than this, or there'd be no room for it beside your heart and your gun
-const LOOK_DOWN := 30 # most of those that are left that you see
-const READS := {starts = 1.8, letter = 0.08, least = 3.0, most = 6.0, title = 4.6, hurry = 0.7} # seconds an announcement stays: it goes by how much there is to read, with somebody after you. title: a floor or a boss. hurry: the share of it you get when another one waits
-const FALLS := 0.35 # and until the next one takes its place
+const FOLDS := 480.0 # no line on a paper tag is wider than this number, or there'd be no room for the tag beside the heart and the gun
+const LOOK_DOWN := 30 # the most heads of zombies left that the player sees
+const READS := {starts = 1.8, letter = 0.08, least = 3.0, most = 6.0, title = 4.6, hurry = 0.7} # seconds an announcement stays: depends on how much there is to read, with zombies after the player. title: a floor or a boss. hurry: the share of the seconds when another announcement waits
+const FALLS := 0.35 # and until the next announcement takes the place
 const LESSON := 1.5 # what teaches you something waits so long after that
 
 var heavy := Letters.heavy
 var plain := Letters.plain
-var sheet := SubViewport.new() # most of it is painted on this, only every REPAINT seconds: painting it all every frame took a quarter of the frame
+var sheet := SubViewport.new() # most of the display is painted on this sheet, only every REPAINT seconds: painting all of the display every frame took a quarter of the frame
 var slate := Control.new() # what lies on the sheet
 var glass := Control.new() # what can't wait, straight on the screen: anything that moves with the view
 var ink := slate # whichever of the two is being painted
 var lettered := 0.0 # how sharp the letters were made
-var painted := 0.0 # when it was last painted
+var painted := 0.0 # when the sheet was last painted
 var step_was := 0
 var eyes := Eyes.new()
 var chest := Chest.new()
-var cans := {} # soda: seconds since you drank it, or below 0 since you lost it
+var cans := {} # soda: seconds since the player drank the can, or below 0 since the player lost the can
 var grave: Grave # the menu
-var bare := false # inside something with gauges of its own: no health, no ammo, no crosshair
+var bare := false # inside something with gauges, like the iron coffin: no health, no ammo, no crosshair
 var pulse := 0.0: # 1 at every heartbeat
 	set(to):
 		if to >= 1 and pulse < 0.7:
@@ -54,16 +54,16 @@ var pulse := 0.0: # 1 at every heartbeat
 			beaten = 0.0
 		pulse = to
 var beaten := 0.0 # seconds since the last one
-var dread := 0.0 # how bad it looks for you, 0-1
+var dread := 0.0 # how bad things look for the player, 0-1
 var shows := {} # what's on the screen: how clearly, 0-1
 var health_was := 100
 var hurt_for := 9.0 # seconds since that changed
-var watchers: Array[Dictionary] = [] # those that are left
+var watchers: Array[Dictionary] = [] # the heads of the zombies that are left
 var floor_for := 9.0 # seconds on this floor
 var killed_for := 9.0 # seconds since there was one less
 var breathed := 0.0
 var ago := 0.0 # seconds since the sheet was last painted
-var goal_text := "" # what this floor wants from you, if it isn't only killing everybody
+var goal_text := "" # what this floor wants from the player, if the goal isn't only killing everybody
 var goal_share := 0.0
 var signs := Signs.new(self) # which tag and which arrow you see, and where
 var asked: String: # what that tag says
@@ -71,22 +71,22 @@ var asked: String: # what that tag says
 var asked_for := 0.0
 var gun_was := "" # what you had in your hands,
 var gun_for := 0.0 # for how long,
-var shots := 0 # how much was in it
+var shots := 0 # how much was in the gun
 var fired := 0.0 # and 1 right after a shot
 var arena: Node3D
 var paused := true
 var time := 0.0
 var floor_shown := 0
-var earned := 0 # just now, all of it together
+var earned := 0 # money made just now, all together
 var earned_for := 9.0
 var made_was := 0
 var marker := 0.0
 var marker_head := false
 var banner := ""
 var banner_time := 9.0
-var banner_stays := 3.0 # until it falls apart
+var banner_stays := 3.0 # until the announcement falls apart
 var waiting: Array[String] = [] # what's announced after that
-var lessons: Array[Dictionary] = [] # and what can wait until there's time to read it
+var lessons: Array[Dictionary] = [] # and lessons that can wait until there's time to read
 var fps := Label.new()
 var slowest := 0.0 # longest frame since the counter last changed
 var fps_time := 0.0
@@ -96,8 +96,8 @@ var output := Button.new()
 var invite := Button.new() # brings a friend into your tower
 var invited := 0.0 # seconds since you copied the link
 var console := Console.new()
-static var config := ConfigFile.new() # all the settings, for quality.gd as well: two of these would each undo what the other saved
-var keep_best: Callable # saves it
+static var config := ConfigFile.new() # all the settings, for quality.gd as well: two config files would each undo what the other saved
+var keep_best: Callable # saves the best result
 var outs := [] # the floors you've rung the bell on and got out from (collapse.gd), over all your games
 var keep_out: Callable
 var learn: Callable # and that you've done this once more
@@ -105,7 +105,7 @@ var known := {} # how often you've done something the tags explain, over all you
 var sensitivity := HSlider.new() # multiplies the player's base sensitivity
 var movement := HSlider.new() # how much of your body's movement the view follows, 0-1
 var volume := HSlider.new() # of everything, 0-1
-var brightness := HSlider.new() # how light the dark is, 0-1. It leaves what's bright alone
+var brightness := HSlider.new() # how light the dark is, 0-1. The slider leaves bright places alone
 var arrow := Node2D.new() # claw marks towards whatever just hit you
 
 func _ready() -> void:
@@ -174,8 +174,8 @@ func fit_sheet() -> void:
 	signs.fixed = false
 	make_letters()
 
-# The settings, as you left them. What you see of these is in the grave.
-# The brightness slider has been let go: working all colours out again (film.gd) takes a moment, so not for every step of it.
+# The settings, as the player left the settings. The sliders that the player sees are in the grave.
+# The brightness slider has been let go: working all colours out again (film.gd) takes a moment, so not for every step of the slider.
 func light_rests(at: float) -> void:
 	if brightness.value == at:
 		arena.city.film.sees(arena.air.tonemap_agx_contrast)
@@ -191,7 +191,7 @@ func remember() -> void:
 		slider.value_changed.connect(func(v: float) -> void:
 			config.set_value(of[1], of[2], v)
 			config.save(SETTINGS))
-	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because that's how ears work
+	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because ears work that way
 	loud.call(volume.value)
 	volume.value_changed.connect(loud)
 	var light := func(v: float) -> void: arena.air.tonemap_agx_contrast = arena.city.Film.contrast(v)
@@ -263,7 +263,7 @@ func _process(delta: float) -> void:
 	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "asked_for"]:
 		set(t, get(t) + delta)
 
-# Makes every letter in every size it's used in. Drawing them without this sends the whole sheet of letters to the graphics
+# Makes every letter in every size used. Drawing letters without this function sends the whole sheet of letters to the graphics
 # chip again for each new one, which took four seconds of loading.
 func make_letters() -> void:
 	var writer := TextServerManager.get_primary_interface()
@@ -285,7 +285,7 @@ func make_letters() -> void:
 func outlines(f: Font, size: int) -> Array:
 	return [0, 6] if f == heavy else [0, 5]
 
-# All of those, for the arena's warm_up. Everything else that's drawn on the screen as well.
+# All letters, for the arena's warm_up. Everything else drawn on the screen as well.
 func letters() -> Control:
 	var all := Control.new()
 	var text := ""
@@ -324,7 +324,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		killed_for = 0
 		floor_for = 0
 		goal("")
-	if arena.made > made_was: # in money, or it wouldn't fit what you have then
+	if arena.made > made_was: # in money, or the number wouldn't fit what the player has then
 		earned = arena.made - made_was + (earned if earned_for < 1.1 else 0)
 		earned_for = 0
 	made_was = arena.made
@@ -334,7 +334,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	var share := clampf(float(p.health) / p.max_health, 0, 1)
 	var bad := 1.0 if arena.over else 0.42 if p.down or p.last.how in ["falls", "hangs"] else damage() # down, you still want to see what you shoot at
 	var delta := get_process_delta_time()
-	# What your heart does when you can't hear it, because nothing has happened to you yet.
+	# What the player's heart does when the player can't hear the heart, because nothing has happened to the player yet.
 	dread = move_toward(dread, maxf(bad, arena.danger.level * 0.55) if not arena.over else 1.0, delta * 0.6)
 	if beaten > lerpf(1.25, 0.5, dread) and dread > 0.12 and not get_tree().paused:
 		pulse = 1
@@ -348,13 +348,13 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	if arena.over and away: # down there you have to read your own headstone
 		bad = 0.0
 		dread = minf(dread, 0.15)
-	eyes.rinse = arena.over and away or p.last.how != "" and p.last.t > 1.0 # and while they drag you, you have to see it
+	eyes.rinse = arena.over and away or p.last.how != "" and p.last.t > 1.0 # and while zombies drag the player, the player has to see the zombies
 	eyes.show_state(bad if not bare and not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare and not paused else 0.0)
 	eyes.visible = eyes.visible and (not away or arena.over)
 	arrow.visible = not away
 	if not arena.loaded: # drawn once before anyone looks, or the first blood and the first heartbeat take a whole frame
 		eyes.show_state(0.01, 0.01)
-		eyes.dab() # and what dries it
+		eyes.dab() # and what dries the blood
 	var hidden: bool = bare or p.suit != null or paused or arena.over or away
 	var heart := see("heart", not hidden and (share < 0.7 or hurt_for < 4 or dread > 0.3 or p.down), delta)
 	var ribs := see("ribs", not hidden and p.stamina < 0.98, delta)
@@ -363,7 +363,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	if not visible:
 		return
 	glass.queue_redraw()
-	# At 120 frames a second every other one also has a physics step. The sheet goes with the ones that don't.
+	# At 120 frames a second every other frame also has a physics step. The sheet goes with the frames that don't.
 	var stepped := step_was != Engine.get_physics_frames()
 	step_was = Engine.get_physics_frames()
 	ago = time - painted
@@ -397,7 +397,7 @@ func see(what: String, need: bool, delta: float) -> float:
 	shows[what] = move_toward(shows.get(what, 0.0), float(need), delta * (6.0 if need else 1.6))
 	return shows[what]
 
-# For a floor that wants something else from you than killing everybody. share: how far you are, 0-1. "" when it's over.
+# For a floor that wants something else from the player than killing everybody. share: how far the player is, 0-1. "" when the goal is over.
 func goal(what: String, share := 0.0) -> void:
 	goal_text = what
 	goal_share = clampf(share, 0, 1)
@@ -407,7 +407,7 @@ func friends() -> String:
 	if not arena.coop:
 		return "PLAY WITH FRIENDS"
 	if invited > 0:
-		return "LINK COPIED. SEND IT TO A FRIEND"
+		return "LINK COPIED. SEND THE LINK TO A FRIEND"
 	var c = arena.coop
 	if not c.net.is_in():
 		return "CONNECTING"
@@ -424,10 +424,10 @@ func hurt_flash(angle: float) -> void:
 	arrow.rotation = angle
 	arrow.modulate.a = 1
 	create_tween().tween_property(arrow, "modulate:a", 0.0, 0.5).set_delay(0.3)
-	if not arena.player.suit: # there's glass before them
+	if not arena.player.suit: # in the iron coffin there's glass before the player's eyes
 		eyes.splash(Vector2.UP.rotated(angle), clampf((health_was - arena.player.health) / 40.0, 0.2, 1))
 
-# now: it's a danger, or a new floor, and doesn't wait until you've read the last one.
+# now: the text is about a danger, or a new floor, and doesn't wait until the player has read the last text.
 func announce(text: String, now := false) -> void:
 	if now or banner_time > banner_stays + FALLS:
 		if now:
@@ -444,13 +444,13 @@ func slams(text: String) -> void:
 	banner_time = 0
 	banner_stays = reads(text) * (READS.hurry if waiting else 1.0)
 
-# Long enough to read it twice (the user: it was gone too quickly).
+# Long enough to read the text twice (the user: the text was gone too quickly).
 func reads(text: String) -> float:
 	var long := clampf(READS.starts + READS.letter * text.length(), READS.least, READS.most)
 	return maxf(long, READS.title) if text.begins_with("FLOOR") or text in arena.Boss.NAMES.values() else long
 
-# What you have to be told once, in all your games. It waits until nobody's near and no tide is here or about to come. still: whether
-# it's still true by then. then: what else happens at that moment.
+# What the player has to be told once, in all games together. The lesson waits until nobody's near and no tide is here or about to come. still: whether
+# the lesson is still true by then. then: what else happens at that moment.
 func teach(what: String, text: String, still: Callable, then := Callable()) -> void:
 	if learnt(what) == 0 and lessons.all(func(l: Dictionary) -> bool: return l.what != what):
 		lessons.append({what = what, text = text, still = still, then = then})
@@ -476,14 +476,14 @@ func text(at: Vector2, what: String, size: int, color := BONE, align := -1, f: F
 	ink.draw_string(f, at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 	return width
 
-# The biggest of these sizes that fits.
+# The biggest of the given sizes that fits.
 func fitting(what: String, wide: float, sizes: Array, f: Font = plain) -> int:
 	for size: int in sizes:
 		if f.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= wide:
 			return size
 	return sizes[-1]
 
-# In as many lines as it takes to be no wider than this.
+# In as many lines as needed to be no wider than `wide`.
 func folded(what: String, size: int, wide: float) -> Array[String]:
 	var lines: Array[String] = [""]
 	for word in what.split(" "):
@@ -506,7 +506,7 @@ func strip(area: Rect2, color := INK, torn := 7.0) -> void:
 	points.append(area.position + Vector2(-torn, area.size.y * 0.6))
 	ink.draw_colored_polygon(points, color)
 
-# A tag: stiff old paper with its corners cut off, a little torn, dirty along the edges.
+# A tag: stiff old paper with the corners cut off, a little torn, dirty along the edges.
 func paper(area: Rect2, color := PAPER, seed := 0) -> void:
 	var cut := minf(area.size.y * 0.24, 22)
 	var worn := func(k: int) -> Vector2: return Vector2(hash(k * 7 + seed) % 30 / 10.0, hash(k * 11 + seed) % 30 / 10.0) - Vector2(1.5, 1.5)
@@ -526,7 +526,7 @@ func paper(area: Rect2, color := PAPER, seed := 0) -> void:
 func key_width(what: String, size: int) -> float:
 	return maxf(plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14, size + 10)
 
-# A key, knocked out of bone. Returns its width.
+# A key, knocked out of bone. Returns the key's width.
 func key(at: Vector2, what: String, size := 17) -> float:
 	var width := key_width(what, size)
 	var high := size + 9.0
@@ -548,7 +548,7 @@ func paint_glass() -> void:
 		paint_cross()
 	paint_earned()
 	paint_banner()
-	if signs.goes: # after everything they must give way to
+	if signs.goes: # after everything that the arrows must give way to
 		point_at("arrow", signs.goes[1], signs.goes[0], signs.goes[2])
 	if is_instance_valid(signs.friend):
 		point_at("friend", signs.friend.global_position + Vector3.UP, "%s IS DOWN" % signs.friend.look().name, Color("ff5a3a"))
@@ -598,8 +598,8 @@ func paint_health() -> void:
 			else:
 				ink.draw_line(at + Vector2(hash(k) % 3 - 1, 0), at + Vector2(hash(k * 3) % 3 - 1, -17), color, 3)
 
-# What's in your gun, in the lower right corner, across from your heart: a round for each shot under it, and small beside it what's left.
-# It once hung from the gun on a paper tag, and the user found that weird.
+# What's in the gun, in the lower right corner, across from the heart: a round for each shot under the number, and small beside the number what's left.
+# The ammo once hung from the gun on a paper tag, and the user found that weird.
 func paint_ammo() -> void:
 	var p = arena.player
 	var g: Dictionary = p.weapon()
@@ -613,24 +613,24 @@ func paint_ammo() -> void:
 		fired = 1.0
 	shots = g.ammo
 	gun_for += ago
-	if g.has("away"): # it's in the machine, and not yours until you take it out (the user)
+	if g.has("away"): # the gun is in the machine, and not the player's until the player takes the gun out (the user)
 		shows.ammo = 0.0
 		return
-	var seen := see("ammo", p.suit == null, ago) # always, also while you run or your hands are busy, or you don't know what you have (the user). The iron coffin has gauges of its own
+	var seen := see("ammo", p.suit == null, ago) # always, also while the player runs or has busy hands, or the player doesn't know how much ammo is left (the user). The iron coffin has gauges in the cabin
 	if seen <= 0:
 		return
 	var low := runs_low()
 	var right: float = ink.size.x - 20
 	var at := Vector2(right, ink.size.y - 42) + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * low * (1.5 + pulse * 3)
 	var bone := BONE.lerp(Color("ff3a26"), clampf(low * 1.3 + pulse * 0.3 * low, 0, 1))
-	var known := lerpf(1.0, 0.5, smoothstep(3.0, 4.0, gun_for)) # its name matters when you've just got it out
+	var known := lerpf(1.0, 0.5, smoothstep(3.0, 4.0, gun_for)) # the gun's name matters when the player has just got the gun out
 	signs.takes("gun", Rect2(right - 194, ink.size.y - 122, 208, 116))
 	text(Vector2(right, ink.size.y - 100), s.name, 17, Color(Color(s.glow).lerp(BONE, 0.55), seen * known), 1, plain, 5)
 	if s.has("heat"):
 		text(at, "TOO HOT" if p.reloading > 0 else "%d%%" % roundi(p.heat * 100), 48, Color(BONE.lerp(Color("ff6a1a"), p.heat), seen), 1)
 		bar(right, p.heat, Color("ff6a1a"), seen)
 	elif s.get("mode") == "swing":
-		for k in 3: # what it has cut
+		for k in 3: # what the blade has cut
 			ink.draw_line(Vector2(right - 20 - k * 24, at.y), Vector2(right - 6 - k * 24, at.y - 38), Color(Color("b3160e"), seen), 5)
 	else:
 		if g.reserve or s.reserve:
@@ -641,7 +641,7 @@ func paint_ammo() -> void:
 			ink.draw_line(at + Vector2(-wide - 6, -4), at + Vector2(6, -40), Color(Color("d0200f"), seen), 6)
 		rounds(right, now, s.mag, hot, seen)
 
-# One for each shot, standing side by side like in a magazine, and what's gone is only a shadow. Too many of them are a bar.
+# A round for each shot, standing side by side like in a magazine, and a used round is only a shadow. Too many rounds are a bar.
 func rounds(right: float, now: int, most: int, hot: int, seen: float) -> void:
 	var each := minf(188.0 / most, 11.0)
 	if each < 2.4:
@@ -659,7 +659,7 @@ func rounds(right: float, now: int, most: int, hot: int, seen: float) -> void:
 		elif there and now - k <= hot:
 			color = Color("ff6a1a")
 		ink.draw_rect(Rect2(x, top + 4, fat, 11), Color(color, (1.0 if there else 0.45) * seen))
-		ink.draw_rect(Rect2(x + fat * 0.2, top, fat * 0.6, 4), Color(color.lightened(0.25) if there else color, (1.0 if there else 0.45) * seen)) # its tip
+		ink.draw_rect(Rect2(x + fat * 0.2, top, fat * 0.6, 4), Color(color.lightened(0.25) if there else color, (1.0 if there else 0.45) * seen)) # the round's tip
 
 func bar(right: float, share: float, color: Color, seen: float) -> void:
 	ink.draw_rect(Rect2(right - 188, ink.size.y - 32, 188, 12), Color(INK, INK.a * seen))
@@ -683,7 +683,7 @@ func in_it() -> int:
 		return g.ammo
 	return int(mini(g.stats.mag, g.ammo + g.reserve) * (1 - clampf(p.reloading / p.reload_time, 0, 1)))
 
-# The cans you've drunk, in a row over your heart for as long as they work. A new one says what it is, and lost ones drop away.
+# The cans the player has drunk, in a row over the heart for as long as the cans work. A new can says what the can is, and lost cans drop away.
 func paint_sodas() -> void:
 	var at := Vector2(26, ink.size.y - 216)
 	if cans:
@@ -726,14 +726,14 @@ func paint_can(at: Vector2, id: String, big: float, seen: float) -> void:
 			if Shop.Soda.ART[id][y][x] == "#":
 				ink.draw_rect(Rect2(from + Vector2(size.x * 0.14 + x * dot, size.y * 0.25 + y * dot), Vector2(dot, dot)), Color(Color("fff4dc"), seen))
 
-# --- Those that are left ---
+# --- The zombies that are left ---
 
-# They hang over the top of your view and look down at you, as over the edge of a grave: one for each. Eyes shut are still in the
-# ground. Kill one, and one falls. They lean in when it gets bad, and the last few are big.
+# The heads hang over the top of the view and look down at the player, as over the edge of a grave: one head for each zombie. A zombie with shut eyes is still in the
+# ground. Kill a zombie, and a head falls. The heads lean in when the fight gets bad, and the last few heads are big.
 func paint_watchers() -> void:
 	var left := clampi(arena.alive + arena.still_to_come() - arena.debt.unnoticed(), 0, 99)
 	var rush = arena.rush
-	var ahead: Vector3 = arena.player.basis.inverse() * rush.heeds # they hang between you and the world, looking at you. What comes from there they turn round for
+	var ahead: Vector3 = arena.player.basis.inverse() * rush.heeds # the heads hang between the player and the world, looking at the player. The heads turn round for what comes from the world
 	var looks: float = (PI - absf(atan2(ahead.x, -ahead.z))) * (1.0 if ahead.x >= 0 else -1.0) * float(rush.looks > 0)
 	var rings: float = rush.bell.angle if rush.bell and rush.bell.left > 0 else 0.0
 	var there := watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0)
@@ -743,7 +743,7 @@ func paint_watchers() -> void:
 		there.append(w)
 	if there.size() > left:
 		killed_for = 0
-	while there.size() > left: # one of those that are awake
+	while there.size() > left: # one head of the zombies that are awake
 		var gone: Dictionary = there.pop_at(randi() % clampi(arena.alive + there.size() - left, 1, there.size()))
 		gone.falls = 0.0
 	watchers = watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0.75)
@@ -753,18 +753,18 @@ func paint_watchers() -> void:
 	shows.watch = move_toward(shows.get("watch", 0.0), near, ago * 2)
 	var close: float = shows.watch
 	var boss: bool = is_instance_valid(arena.boss) and arena.boss.health > 0
-	var big := lerpf(2.1, 1.35, clampf((left - 1) / 7.0, 0, 1) if goal_text == "" else 1.0) * (0.8 if left > 20 else 1.0) if not boss else 1.0 # few of them mean nothing where they never stop coming, and big ones would hang into what you have to do there
+	var big := lerpf(2.1, 1.35, clampf((left - 1) / 7.0, 0, 1) if goal_text == "" else 1.0) * (0.8 if left > 20 else 1.0) if not boss else 1.0 # a few heads mean nothing where the zombies never stop coming, and big heads would hang into what the player has to do there
 	var reach := clampf(50 + left * 12.0, 70, minf(350, ink.size.x * 0.32))
 	make_room(there.slice(0, LOOK_DOWN), 21 * big / reach, 1 - exp(-ago * 7))
 	var middle := ink.size.x / 2
 	signs.takes("watchers", Rect2(middle - reach, 0, reach * 2, 60))
-	# The dark they come out of.
+	# The dark that the heads come out of.
 	var black := Color(0.01, 0.015, 0.015, 0.8 * close)
 	var none := Color(black, 0)
 	ink.draw_polygon(PackedVector2Array([Vector2(middle - reach - 90, 0), Vector2(middle + reach + 90, 0), Vector2(middle + reach, 40 * big * close), Vector2(middle - reach, 40 * big * close)]), PackedColorArray([black, black, none, none]))
 	var i := 0
 	for w in watchers:
-		var awake: bool = i < arena.alive or rush.looks > 0 # then even those in the ground have heard it
+		var awake: bool = i < arena.alive or rush.looks > 0 # then even the zombies in the ground have heard the noise
 		i += int(w.falls < 0)
 		if w.falls < 0 and i > LOOK_DOWN:
 			continue
@@ -775,12 +775,12 @@ func paint_watchers() -> void:
 		if w.falls >= 0:
 			w.falls += ago
 	ink.draw_set_transform(Vector2.ZERO)
-	if left > 0 and goal_text == "" and not arena.next and (left <= 5 or killed_for < 1.6): # where they never stop coming it would only mislead you
+	if left > 0 and goal_text == "" and not arena.next and (left <= 5 or killed_for < 1.6): # where the zombies never stop coming the number would only mislead the player
 		var seen := 1.0 if left <= 5 else clampf((1.6 - killed_for) * 2, 0, 1)
 		text(Vector2(middle + reach + 34 * big, 32), "%d LEFT" % left, 24, Color(BONE, seen * 0.95), -1)
 
-# Where a new one hangs: as far from the others as there is. It once depended on how many there were, and where one comes for each that
-# dies that's always the same, so they all hung in one place (the user).
+# Where a new head hangs: as far from the other heads as possible. The place once depended on how many heads there were, and where a new zombie comes for each zombie that
+# dies the number is always the same, so all heads hung in one place (the user).
 static func free_spot(there: Array) -> float:
 	var best := 0.0
 	var room := -1.0
@@ -792,22 +792,22 @@ static func free_spot(there: Array) -> float:
 			best = at
 	return best
 
-# They push each other aside until nobody hangs in front of somebody else. need: from one to the next, where 2 is all there is.
+# The heads push each other aside until no head hangs in front of another head. need: from one head to the next, where 2 is all there is.
 static func make_room(hanging: Array, need: float, share: float) -> void:
 	if hanging.size() < 2:
 		return
-	need = minf(need, 1.9 / (hanging.size() - 1)) # in a crowd they overlap a little, all of them the same
+	need = minf(need, 1.9 / (hanging.size() - 1)) # in a crowd the heads overlap a little, all by the same amount
 	hanging.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at < b.at)
 	for k in range(1, hanging.size()):
 		var short := maxf(need - hanging[k].at + hanging[k - 1].at, 0) * 0.5 * share
 		hanging[k - 1].at = maxf(hanging[k - 1].at - short, -1)
 		hanging[k].at = minf(hanging[k].at + short, 1)
 
-# One of them, head down.
+# One zombie's head, hanging down.
 func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) -> void:
 	var t: float = time * (0.6 + w.seed % 7 * 0.13) + w.seed
 	var hang: float = (4 + 15 * close + (w.seed % 9) * 1.1 + sin(t) * 2.2) * big * w.down
-	var lean: float = sin(t * 0.7) * 0.16 + sin(t * 3.1) * 0.05 * close + w.get("rings", 0.0) # they swing with the bell
+	var lean: float = sin(t * 0.7) * 0.16 + sin(t * 3.1) * 0.05 * close + w.get("rings", 0.0) # the heads swing with the bell
 	var gone := 0.0
 	if w.falls >= 0:
 		hang += w.falls * 60 + w.falls * w.falls * 620
@@ -828,8 +828,8 @@ func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) 
 			ink.draw_set_transform(at + Vector2(sin(t * 0.5) * 3, hang), lean, Vector2.ONE * big)
 	var narrow := 1 - 0.2 * absf(sin(w.turn)) # from the side
 	ink.draw_rect(Rect2(-9 * narrow, 0, 18 * narrow, 16), skin)
-	ink.draw_rect(Rect2(-7 * narrow + 3 * sin(w.turn), -5 - 3 * close, 14 * narrow, 4), skin.darkened(0.3)) # its jaw hangs open
-	ink.draw_rect(Rect2(-9, 15, 18, 1.5), Color(Color("a8c8ba"), 0.5 * close * (1 - gone))) # some moon on its scalp
+	ink.draw_rect(Rect2(-7 * narrow + 3 * sin(w.turn), -5 - 3 * close, 14 * narrow, 4), skin.darkened(0.3)) # the jaw hangs open
+	ink.draw_rect(Rect2(-9, 15, 18, 1.5), Color(Color("a8c8ba"), 0.5 * close * (1 - gone))) # some moon on the scalp
 	ink.draw_rect(Rect2(-9, 3, 1.5, 12), Color(Color("a8c8ba"), 0.25 * close * (1 - gone)))
 	var blink := sin(t * 2.3 + w.seed) > 0.985
 	if w.falls >= 0 or not awake or blink:
@@ -845,16 +845,16 @@ func watcher(at: Vector2, w: Dictionary, big: float, close: float, awake: bool) 
 	var last: bool = is_instance_valid(arena.rush.last_one) and arena.rush.last_one.final
 	var glow := Color("ffd23a").lerp(Color("ff5a2a"), clampf(close * 1.4 - 0.7, 0, 1) * 0.7) if not last else Color("ff2412")
 	for side: float in [-1.0, 1.0]:
-		var round_it: float = w.turn + side * 0.46 # where that eye is on its head, from the side that you see
+		var round_it: float = w.turn + side * 0.46 # where that eye is on the head, from the side that the player sees
 		var flat := cos(round_it)
-		if flat < 0.12: # it's looking the other way
+		if flat < 0.12: # the head is looking the other way
 			continue
 		var x := sin(round_it) * 9.0
 		ink.draw_circle(Vector2(x, 7.5), 5.5 if not last else 8.0, Color(glow, 0.16 * close))
 		ink.draw_rect(Rect2(x - 2.2 * flat, 6, 4.4 * flat, 2.6 + close), Color(glow, 0.55 + 0.45 * close))
 		ink.draw_rect(Rect2(x - 0.8 * flat + sin(t * 1.3) * 1.2 * flat, 6.4, 1.5 * flat, 1.8 + close), Color(0.1, 0.02, 0))
 
-# Another kind of floor: what it wants, and a rope that gets shorter as it burns.
+# Another kind of floor: what the floor wants, and a rope that gets shorter as the rope burns.
 func paint_goal() -> void:
 	var seen := see("goal", goal_text != "", ago)
 	if seen <= 0:
@@ -870,7 +870,7 @@ func paint_goal() -> void:
 	ink.draw_circle(from + Vector2(wide * goal_share, 0), 6 + sin(time * 23) * 1.6, Color(Color("ff7a2a"), 0.8 * seen))
 	ink.draw_circle(from + Vector2(wide * goal_share, 0), 3, Color(Color("fff0c0"), seen))
 
-# Which way something is, and how far. Not at all if there's no room for it.
+# Which way something is, and how far. Not at all if there's no room for the arrow.
 func point_at(which: String, goal: Vector3, what: String, color: Color) -> void:
 	what = "%s %d m" % [what, goal.distance_to(arena.player.position)]
 	var wide := maxf(heavy.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 8, 52)
@@ -891,7 +891,7 @@ func point_at(which: String, goal: Vector3, what: String, color: Color) -> void:
 
 # --- Money ---
 
-# How high you are, always (the user had to pause to see it).
+# How high the player is, always (the user had to pause to see the floor number).
 func paint_floor() -> void:
 	if arena.wave < 1 or arena.over:
 		return
@@ -901,7 +901,7 @@ func paint_floor() -> void:
 	wide += 8 + text(at + Vector2(-wide - 8, 0), "FLOOR", 20, Color(BONE, 0.85), 1, plain, 5)
 	signs.takes("floor", Rect2(at.x - wide - 4, at.y - 42, wide + 8, 48))
 
-# Always there (the user missed it), and bright when it changes or you can spend it.
+# Always there (the user missed the money), and bright when the money changes or the player can spend money.
 func paint_money() -> void:
 	if arena.wave < 1:
 		return
@@ -909,7 +909,7 @@ func paint_money() -> void:
 	var wide := text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER, lerpf(0.92, 1.0, seen)))
 	signs.takes("money", Rect2(20, 18, wide + 8, 40))
 
-# What you've just made, by the crosshair, all of it in one number that grows until you stop for a second.
+# What the player has just made, by the crosshair, all in one number that grows until the player stops for a second.
 func paint_earned() -> void:
 	if earned_for > 1.5 or earned <= 0 or arena.wave == 0:
 		return
@@ -929,8 +929,8 @@ static func thousands(n: int) -> String:
 
 # --- What you carry ---
 
-# What you could use right now, from below: [its key, its name, its colour, whether that would help you out of ammo]. A gun in the machine isn't yours
-# until you've taken it out.
+# What the player could use right now, from below: [the key, the name, the colour, whether the thing would help the player out of ammo]. A gun in the machine isn't the player's
+# until the player has taken the gun out.
 func carried() -> Array:
 	var p = arena.player
 	var all := []
@@ -943,7 +943,7 @@ func carried() -> Array:
 			all.append([str(i + 3), thing.name, Color(thing.color), false])
 	return all
 
-# Your other gun and your pockets, on tags at the right. They stay there, too (the user).
+# The player's other gun and the pockets, on tags at the right. The tags stay there, too (the user).
 func paint_side() -> void:
 	var p = arena.player
 	var low: bool = runs_low() > 0.6
@@ -957,7 +957,7 @@ func paint_side() -> void:
 	if seen > 0 and at.y < under:
 		signs.takes("side", Rect2(at.x - 200, at.y, 216, under - at.y))
 	var full: Array = p.smith.gauge() if p.gun.visible else []
-	if full: # what's fitted to your gun, and whether it's ready
+	if full: # what's fitted to the gun, and whether the attachment is ready
 		var ready: bool = full[1] >= 0.999
 		var warm := 0.75 + 0.25 * sin(time * 7)
 		if ready and full[2]: # G does something now
@@ -977,7 +977,7 @@ func paint_side() -> void:
 		ink.draw_rect(Rect2(at.x - width - 91, at.y - 16, 80 * share, 5), Color(Color("ff4a38") if short else Color(Shop.Kit.ALL[id].color), it[1]))
 		at.y -= 26 * it[1]
 
-# What the levers of the iron coffin do, for as long as you're in it (the user). How it's doing is on its own gauges.
+# What the levers of the iron coffin do, for as long as the player is inside (the user). How the coffin is doing is on the coffin's gauges.
 func paint_levers() -> void:
 	var suit = arena.player.suit
 	if not suit.worn():
@@ -985,13 +985,13 @@ func paint_levers() -> void:
 	var worn: bool = suit.mood == "worn"
 	var seen := clampf(suit.t * 5, 0, 1) if worn else 1.0
 	var at := ink.size - Vector2(16 - 30 * (1 - seen), 20)
-	for it: Array in [["F", "climb out"], ["R", "blow it up"], ["C", "ram enemies"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once it's going up
+	for it: Array in [["F", "climb out"], ["R", "blow up the coffin"], ["C", "ram enemies"], ["SPACE", "jets"], ["RIGHT", "grab. Let go: throw. Keep on: crush"], ["CLICK", "cannon"]].slice(0 if worn else 2): # there's no way back once the coffin is going up
 		at.y -= label(at, it[0], it[1], AMBER, seen, false)
 	signs.takes("levers", Rect2(at.x - 380, at.y, 396, ink.size.y - at.y))
 	if not worn:
-		text(at + Vector2(-8, -16) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), "IT'S GOING UP", 48, AMBER if fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1)
+		text(at + Vector2(-8, -16) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), "THE COFFIN IS GOING UP", 48, AMBER if fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1)
 
-# A small tag with a key on it, whose right lower corner is there. Returns its height.
+# A small tag with a key on the paper, whose right lower corner is there. Returns the tag's height.
 func label(at: Vector2, which: String, what: String, color: Color, seen: float, urgent: bool) -> float:
 	var wide := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + key_width(which, 14) + 30
 	var shakes := sin(time * 31) * 2.5 if urgent else 0.0
@@ -1002,7 +1002,7 @@ func label(at: Vector2, which: String, what: String, color: Color, seen: float, 
 	ink.draw_set_transform(Vector2.ZERO)
 	return 35.0
 
-# What's still up there for you, and how clearly it says so: a second after it's done, its bar fades away.
+# What's still up in the air for the player, and how clearly the display says so: a second after a drone is done, the drone's bar fades away.
 func lasting() -> Array:
 	var all := []
 	for d: Variant in arena.player.kit.flying:
@@ -1036,19 +1036,19 @@ func paint_cross() -> void:
 		var where := at + (Vector2(-13, 62) if not signs.said or not signs.area.intersects(Rect2(at + Vector2(-20, 56), Vector2(44, 44))) else Vector2(40, -14)) # not on a paper tag
 		signs.takes("empty", Rect2(at + Vector2(-60, 56), Vector2(120, 44)), true)
 		if p.one.alone() and not p.one.reloads(p.weapon()) and not p.holds.has("club") and not p.holds.has("staff"): # you need the other hand for that
-			if p.holds.has("throat"): # and somebody's in it
+			if p.holds.has("throat"): # and a zombie is in the other hand
 				key(where, "V", 20)
 		elif p.weapon().reserve:
 			key(where, "R", 20)
 		else:
 			text(at + Vector2(0, 92), "EMPTY", 30, Color(Color("ff3a26"), beats), 0)
 
-# In the iron coffin: a square for the cannon that gets wider as it fires, and red when it's too hot.
+# In the iron coffin: a square for the cannon that gets wider as the cannon fires, and red when the cannon is too hot.
 func paint_slit() -> void:
 	var suit = arena.player.suit
 	if not suit.worn():
 		return
-	var at: Vector2 = ink.size / 2 + arena.player.aim_spot() * ink.size.y / 2 # where its arms point
+	var at: Vector2 = ink.size / 2 + arena.player.aim_spot() * ink.size.y / 2 # where the coffin's arms point
 	var wide: float = 15 + suit.spin * 5 + suit.heat * 9 + (5 if suit.flash > 0 else 0)
 	var color := Color("ffcf80").lerp(Color("ff2a1c"), suit.heat) if suit.jammed <= 0 else Color("ff2a1c")
 	for x: float in [-1, 1]:
@@ -1061,18 +1061,18 @@ func paint_slit() -> void:
 	paint_marker(at)
 
 func paint_marker(at: Vector2) -> void:
-	if marker > 0: # four quick cuts, and with a headshot they bleed
+	if marker > 0: # four quick cuts, and with a headshot the cuts bleed
 		var color := Color("ff2a1a") if marker_head else BONE
 		var far := 7 + (1 - marker) * (15 if marker_head else 7)
 		var long := 15.0 if marker_head else 8.0
 		for k in 4:
 			var way := Vector2.from_angle(PI / 4 + k * PI / 2 + (hash(k) % 5 - 2) * 0.05)
-			var fat := way.orthogonal() * maxf((3.4 if marker_head else 2.0) * marker, 0.4) # any thinner and it can't be filled
+			var fat := way.orthogonal() * maxf((3.4 if marker_head else 2.0) * marker, 0.4) # any thinner and the cut can't be filled
 			ink.draw_colored_polygon(PackedVector2Array([at + way * far + fat, at + way * (far + long), at + way * far - fat, at + way * (far - 3)]), Color(color, marker))
 
 # --- Bosses ---
 
-# A long wound across the top, sewn shut from both ends as it dies.
+# A long wound across the top, sewn shut from both ends as the boss dies.
 func paint_boss() -> void:
 	if not is_instance_valid(arena.boss) or arena.boss.health <= 0:
 		shows.boss = 0.0
@@ -1105,9 +1105,9 @@ func gash(at: Vector2, long: float, high: float, color: Color) -> void:
 			points.append(at + Vector2(t * long, side * high * (pow(1 - absf(t), 0.35)) * (0.72 + hash(k * 13 + side) % 10 * 0.045)))
 	ink.draw_colored_polygon(points, color)
 
-# --- What it wants from you right now ---
+# --- What the game wants from the player right now ---
 
-# The moment to stab it. Dark until then.
+# The moment to stab the parasite. Dark until then.
 func paint_stab() -> void:
 	var now: bool = arena.player.stab.ready()
 	var at := Vector2(ink.size.x / 2, ink.size.y * 0.89) + (Vector2(randf_range(-4, 4), randf_range(-4, 4)) if now else Vector2.ZERO)
@@ -1127,7 +1127,7 @@ func paint_leech(says: String, grip: float, or_else := "") -> void:
 	signs.takes("tag", Rect2(at.x - 180, at.y - 46, 370, 132 if or_else else 104))
 	key(at + Vector2(-176, -32 + (6 if down else 0)), "F", 38)
 	text(at + Vector2(-112, 14), says, 64, BONE if down else Color("ff4a34"), -1)
-	for k in 26: # it comes off tooth by tooth
+	for k in 26: # the parasite comes off tooth by tooth
 		var there := k < grip * 26
 		var x := at.x - 172 + k * 13.6
 		ink.draw_colored_polygon(PackedVector2Array([Vector2(x, at.y + 30), Vector2(x + 11, at.y + 30), Vector2(x + 5 + hash(k) % 3, at.y + (52 if there else 44) + hash(k * 3) % 5)]), Color("ff4a30") if there else Color(BONE, 0.4))
@@ -1141,10 +1141,10 @@ func paint_prompt() -> void:
 				paint_stab()
 			return
 		"leech":
-			paint_leech("RIP IT OFF", arena.player.grip)
+			paint_leech("RIP PARASITE OFF", arena.player.grip)
 			return
 		"tear":
-			paint_leech("TEAR LOOSE" if arena.player.reach.how == "bitten" else "TEAR IT OUT", arena.player.reach.grip, "" if arena.player.reach.how == "bitten" else "S lets it have it")
+			paint_leech("TEAR LOOSE" if arena.player.reach.how == "bitten" else "TEAR THE GUN OUT", arena.player.reach.grip, "" if arena.player.reach.how == "bitten" else "S lets the box have the gun")
 			return
 		"friends":
 			paint_friends()
@@ -1158,7 +1158,7 @@ func paint_prompt() -> void:
 	what = what.substr(button.length() + 3) if usable else what
 	var first := 44 + key_width(button, 20) - key_width("F", 20) if usable else 0.0
 	var cost := ""
-	if "  $" in what: # on a corner of its own
+	if "  $" in what: # on a separate corner
 		cost = "$" + thousands(int(what.get_slice("  $", 1)))
 		what = what.get_slice("  $", 0)
 	var size := fitting(what, FOLDS - first, [24, 20])
@@ -1175,7 +1175,7 @@ func paint_prompt() -> void:
 	var taller := (said.size() - 1) * (size + 3.0)
 	var high := 56.0 + taller + more.size() * 22
 	var poor: bool = usable and not stands and arena.cash < arena.shop.price()
-	var swings := exp(-asked_for * 7) * cos(asked_for * 19) # it's held up to you
+	var swings := exp(-asked_for * 7) * cos(asked_for * 19) # the tag is held up to the player
 	var here: Rect2 = signs.place(Vector2(wide, high))
 	signs.takes("tag", here)
 	var at := here.position + Vector2(wide / 2, 36)
@@ -1195,7 +1195,7 @@ func paint_prompt() -> void:
 		text(Vector2(0, taller + 25 + i * 22), more[i], 17, Color("8a1c10") if i == 0 and more.size() > 1 else Color(WRITING, 0.86), 0, plain, 0)
 	ink.draw_set_transform(Vector2.ZERO)
 
-# When you're down, when you help someone, and when the others aren't there yet.
+# When the player is down, when the player helps a friend, and when the friends aren't there yet.
 func paint_friends() -> void:
 	var said: Array = arena.coop.words()
 	var at := Vector2(ink.size.x / 2, ink.size.y - 84)
@@ -1210,7 +1210,7 @@ func paint_friends() -> void:
 			var x := at.x - 165 + k * 11.2
 			ink.draw_line(Vector2(x + hash(k) % 4, at.y + 38), Vector2(x + 5 - hash(k * 3) % 4, at.y + 56), AMBER if there else Color(BONE, 0.25), 5 if there else 2)
 
-# Slams in letter by letter, shakes, bleeds, and then its letters lose their hold and drop.
+# Slams in letter by letter, shakes, bleeds, and then the letters lose hold and drop.
 func paint_banner() -> void:
 	if banner_time > banner_stays + 0.95 or banner == "":
 		return
@@ -1231,7 +1231,7 @@ func paint_banner() -> void:
 			var t := banner_time - i * each
 			if t > 0 and letter != " ":
 				var seed := hash(i * 31 + banner.length())
-				var loose := maxf(banner_time - banner_stays - (seed % 40) / 100.0, 0) # when it lets go
+				var loose := maxf(banner_time - banner_stays - (seed % 40) / 100.0, 0) # when the letter lets go
 				var slam := 1 + pow(maxf(1 - t / 0.09, 0), 2) * 2.6
 				var at := from + Vector2(x + long / 2, (seed % 9) - 4.0 + loose * loose * 900 + minf(loose * 40, 6))
 				var fade := clampf(t / 0.05, 0, 1) * (1 - clampf(loose / 0.45, 0, 1))
@@ -1239,7 +1239,7 @@ func paint_banner() -> void:
 				if shade:
 					ink.draw_char_outline(heavy, Vector2(-long / 2, 0), letter, size, 6, Color(0.02, 0.0, 0.0, 0.9 * fade))
 					ink.draw_char(heavy, Vector2(-long / 2 + 4, 5), letter, size, Color(Color("8d0b08"), fade))
-					if loose <= 0 and seed % 3 == 0: # it bleeds
+					if loose <= 0 and seed % 3 == 0: # the letter bleeds
 						var runs := minf(maxf(t - 0.2, 0) * (14 + seed % 30), 46)
 						ink.draw_rect(Rect2(seed % 11 - 5, 0, 3, runs), Color(Color("a00d08"), fade))
 						ink.draw_circle(Vector2(seed % 11 - 3.5, runs), 2.6, Color(Color("a00d08"), fade * float(runs > 0)))
@@ -1262,7 +1262,7 @@ func paint_build() -> void:
 		at.y = entry(at, g.stats.name, Guns.about(g.id, g.level, g.get("fit", "")), Color(g.stats.glow))
 	var read := []
 	var columns := ceili(p.perks.size() / 7.0)
-	var width := BESIDE + 26 if columns < 3 else 168.0 # with that many, only their names
+	var width := BESIDE + 26 if columns < 3 else 168.0 # with that many sodas, only the names
 	for k in p.perks.size():
 		var perk: Dictionary = Shop.PERKS[p.perks[k]]
 		var where := Vector2(ink.size.x - 20 - width - (k / 7) * (width + 8), 0) if columns < 3 else Vector2(ink.size.x - 20 - width - (k / 9) * (width + 8), 0)
@@ -1270,13 +1270,13 @@ func paint_build() -> void:
 		if row == 0:
 			at.y = 0
 		var seen := columns < 3
-		if not seen and Rect2(where.x, at.y + 12, width, 27).has_point(glass.get_local_mouse_position()): # look at one to read it
+		if not seen and Rect2(where.x, at.y + 12, width, 27).has_point(glass.get_local_mouse_position()): # look at a soda's name to read what the soda does
 			read = [Vector2(where.x - BESIDE - 40, at.y), perk]
 		at.y = entry(Vector2(where.x, at.y), perk.name, [perk.what] if seen else [], Color(perk.color), width)
 	if read:
 		entry(read[0], read[1].name, [read[1].what], Color(read[1].color))
 
-# A tag with a name and a few lines under it, on a string from the one above. Returns where the next one goes.
+# A tag with a name and a few lines under the name, on a string from the tag above. Returns where the next tag goes.
 func entry(at: Vector2, name: String, lines: Array, color: Color, wide := BESIDE + 26) -> float:
 	var high := 27.0 + lines.size() * 16
 	var turn := sin(time * 0.9 + at.y * 0.05 + at.x) * 0.012

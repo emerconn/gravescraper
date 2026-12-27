@@ -1,53 +1,53 @@
 extends MultiMeshInstance3D
-# Current. A generator that catches (goals.gd) lets go of everything it has at once: block lightning jumps from it to everybody it can
-# reach and on from one to the next, and for LASTS seconds they stand there up on their toes and can't do anything but shake, so you can
-# get away (the user). Then some go down on their knees, some fall over like a board, and some reel about smoking.
-# It isn't a weapon: it hurts them a little, kills only who was nearly dead, and pays nothing. But whoever you shoot while he's in it goes
-# off in sparks, whoever you push goes over as stiff as he is, and whoever gets near, or is thrown there, is caught as well.
-# There's one of these (arena.shock), and it draws all of it in one go: arcs, the bones that shine through for a blink, and everybody's
-# shadow, because the engine's lamps throw none. enemy.gd calls `step` of a Held instead of its own, through `volts`. Every machine does
-# all of this by itself for the zombies that are its own, and says so (SHOCKED in coop.gd): the others only show it.
+# Current. A generator that catches (goals.gd) lets go of the whole charge at once: block lightning jumps from the generator to every enemy the lightning can
+# reach and on from one enemy to the next, and for LASTS seconds the enemies stand there up on tiptoe and can't do anything but shake, so the player can
+# get away (the user). Then some enemies go down kneeling, some fall over like a board, and some reel about smoking.
+# The current isn't a weapon: the current hurts enemies a little, kills only enemies that were nearly dead, and pays nothing. But an enemy the player shoots while the current holds the enemy goes
+# off in sparks, an enemy the player pushes goes over as stiff as a board, and an enemy that gets near, or is thrown there, is caught as well.
+# There's a single node of this kind (arena.shock), and the node draws everything in one go: arcs, the bones that shine through for a blink, and every enemy's
+# shadow, because the engine's lamps throw none. enemy.gd calls `step` of a Held instead of the enemy's own `step`, through `volts`. Every machine does
+# all of this alone for the machine's own zombies, and says so (SHOCKED in coop.gd): the other machines only show the current.
 
 const Arena := preload("res://game/arena.gd")
 const Bolt := preload("res://game/bolt.gd")
 const Brink := preload("res://game/brink.gd")
 const LASTS := 4.0 # seconds
-const REACH := 9.0 # metres from what it comes out of
+const REACH := 9.0 # metres from the source of the current
 const JUMPS := 4.6 # and from one to the next,
-const WET := 1.6 # times as far where it rains, or on steel
+const WET := 1.6 # times as far where rain falls, or on steel
 const FURTHEST := 16.0 # but nobody further off than this
-const MOST := 24 # of them at once
-const NEAR_TO := 0.022 # seconds a metre until it gets there: you see it go from one to the next
-const HURTS := 0.07 # of their health, and only once. Whoever has less dies of it
-const LONGEST := 9.0 # whatever happens to him, he's let go after that: one who stands there for good would keep the next floor away
+const MOST := 24 # enemies at once
+const NEAR_TO := 0.022 # seconds a metre until the current gets there: the player sees the current go from one enemy to the next
+const HURTS := 0.07 # of an enemy's health, and only once. An enemy with less health dies
+const LONGEST := 9.0 # whatever happens to the enemy, the current lets go after that: an enemy that stands there for good would keep the next floor away
 const KNEELS := 1.45 # seconds
 const REELS := 1.3
 const TOPPLES := 10.0 # how fast a board falls over
-const SMOKES := 2.6 # seconds after it
+const SMOKES := 2.6 # seconds after the current
 const FLAT := Vector3(1, 0, 1)
-const LIGHT := Color("4d8cff") # any paler and the film turns it yellow (film.gd)
-const THIN := [0.0045, 0.017] # how wide it is for each metre from your eyes: from across the room you still have to see it, and one right before you isn't all you see
+const LIGHT := Color("4d8cff") # any paler and the film turns the light yellow (film.gd)
+const THIN := [0.0045, 0.017] # how wide an arc is for each metre from the player's eyes: from across the room the player still has to see the arc, and an arc right before the player must not fill the view
 const EMBER := Color("ffb050")
 
 const SHADES := 170 # boxes of shadow, which are drawn first,
 const SKELETONS := 2 # then bones, of so many at once,
 const BLINK := 4 # steps
-const ARCS := 460 # and then arcs. Each is gone by itself, or when its place is needed
+const ARCS := 460 # and then arcs. Each arc goes away alone, or when the arc's place is needed
 const STRIKES := 0.5 # seconds at least between two that light up everything: more than three a second make some people ill
 
-# What holds each of them: how far back its chest and its head go, then for the left and the right arm: forwards, out to the side, and
-# how far the elbow is bent. Head and chest together stay under 1, or from in front there's only a chin, and nothing of its face.
+# How each cramp holds an enemy: how far back the chest and the head go, then for the left and the right arm: forwards, out to the side, and
+# how far the elbow is bent. Head and chest together stay under 1, or from in front there's only a chin, and nothing of the face.
 const CRAMPS := [
 	[0.38, 0.5, [0.35, 1.45, 0.1], [0.3, 1.5, 0.15]], # flung out
-	[0.3, 0.35, [0.75, -0.25, 2.2], [0.7, -0.3, 2.25]], # drawn up against its chest
+	[0.3, 0.35, [0.75, -0.25, 2.2], [0.7, -0.3, 2.25]], # drawn up against the chest
 	[0.28, 0.65, [2.75, 0.35, 1.0], [2.6, 0.3, 1.2]], # clawing at the ceiling
-	[0.55, 0.35, [-0.95, 0.45, 0.1], [-0.9, 0.5, 0.15]], # behind it
-	[-0.12, 0.25, [2.15, -0.3, 2.05], [2.2, -0.25, 2.0]], # holding its head
+	[0.55, 0.35, [-0.95, 0.45, 0.1], [-0.9, 0.5, 0.15]], # behind the back
+	[-0.12, 0.25, [2.15, -0.3, 2.05], [2.2, -0.25, 2.0]], # holding the head
 	[0.35, 0.2, [0.6, -0.25, 2.25], [1.0, 1.35, 0.1]], # one of each
 	[0.3, 0.7, [0.0, 0.1, 0.0], [0.05, 0.12, 0.0]], # like a post
 	[0.1, 0.4, [1.5, 0.05, 0.1], [2.8, 0.4, 0.9]]] # one straight at you
 
-# Where the bones are in each piece, as seen from its middle: [where, how big]
+# Where the bones are in each piece, as seen from the middle of the piece: [where, how big]
 const SKULL := [[Vector3(0, 0.1, 0.02), Vector3(0.27, 0.12, 0.29)], [Vector3(0, 0.035, 0.09), Vector3(0.25, 0.09, 0.14)], [Vector3(0, 0.045, -0.13), Vector3(0.28, 0.035, 0.05)],
 	[Vector3(-0.1, -0.04, -0.11), Vector3(0.06, 0.06, 0.08)], [Vector3(0.1, -0.04, -0.11), Vector3(0.06, 0.06, 0.08)], [Vector3(0, 0.0, -0.14), Vector3(0.03, 0.06, 0.03)],
 	[Vector3(-0.066, -0.095, -0.14), Vector3(0.026, 0.042, 0.02)], [Vector3(-0.022, -0.095, -0.15), Vector3(0.028, 0.046, 0.02)], [Vector3(0.022, -0.095, -0.15), Vector3(0.028, 0.046, 0.02)], [Vector3(0.066, -0.095, -0.14), Vector3(0.026, 0.042, 0.02)],
@@ -62,32 +62,32 @@ const BONE := [[Vector3.ZERO, Vector3(0.045, 0.3, 0.045)], [Vector3(0, 0.15, 0),
 const FOOT := [[Vector3(-0.025, 0.02, 0.06), Vector3(0.035, 0.27, 0.035)], [Vector3(0.03, 0.02, 0.06), Vector3(0.028, 0.27, 0.028)], [Vector3(0, -0.14, -0.03), Vector3(0.07, 0.03, 0.22)]]
 const HAND := [[Vector3(-0.025, 0.05, 0), Vector3(0.03, 0.26, 0.03)], [Vector3(0.025, 0.05, 0), Vector3(0.028, 0.26, 0.028)], [Vector3(0, -0.13, 0), Vector3(0.07, 0.05, 0.04)], [Vector3(-0.028, -0.185, 0), Vector3(0.018, 0.06, 0.02)], [Vector3(0.0, -0.19, 0), Vector3(0.018, 0.07, 0.02)], [Vector3(0.028, -0.185, 0), Vector3(0.018, 0.06, 0.02)]]
 const BONES := [RIBS, SKULL, BONE, BONE, BONE, BONE, PELVIS, FOOT, HAND, FOOT, HAND] # as the pieces in enemy.gd
-const SPINES := 72 # boxes that one of them has, at most
-const LOOKS_LIKE := 0.36 # how bright they are
+const SPINES := 72 # boxes that one skeleton has, at most
+const LOOKS_LIKE := 0.36 # how bright the bones are
 
-# One that has caught, and is still at it.
+# A source that has caught, and is still sparking.
 class Field:
-	var at := Vector3.ZERO # what it comes out of
+	var at := Vector3.ZERO # what the current comes out of
 	var t := 0.0
 	var hum: AudioStreamPlayer3D
 	var lasts := LASTS
 	var reach := REACH
 	var jumps := JUMPS
-	var left := [] # those it may still get to, the nearest first
-	var tried := 0 # how many of them it didn't get to, one after another
+	var left := [] # the enemies the current may still get to, the nearest first
+	var tried := 0 # how many enemies in a row the current didn't get to
 	var who: Array[Held] = []
-	var next := 0 # who's looked at for whether he has come near meanwhile
+	var next := 0 # which enemy is looked at next, in case the enemy has come near meanwhile
 
 var arena: Node3D
 var clock := 0.0 # what each arc goes by
 var fields: Array[Field] = []
-var held := {} # by the number of whoever it is: everybody that's in it, or still smokes
+var held := {} # by the number of the enemy: every enemy that the current holds, or that still smokes
 var block := 0 # where the next one of an arc goes,
 var shadow := 0 # and of a shadow
 var up_next := 0 # whose shadow is drawn next
 var blinking: Array[Held] = []
-var glare := OmniLight3D.new() # at the source of it,
-var roams := OmniLight3D.new() # and one that jumps about among them
+var glare := OmniLight3D.new() # at the source of the current,
+var roams := OmniLight3D.new() # and a light that jumps about among the enemies
 var moves := 0.0
 var strikes := 0.0 # seconds until the next one that lights up everything
 var bright := 0.0 # how much of the last one is left
@@ -118,7 +118,7 @@ func _ready() -> void:
 	wipe()
 	hide()
 
-# None of it is there any more, and the clock starts again: what each block knows of it has only so many digits.
+# No arc is there any more, and the clock starts again: the time that each block knows has only so many digits.
 func wipe() -> void:
 	clock = 0.0
 	for i in multimesh.instance_count:
@@ -127,9 +127,9 @@ func wipe() -> void:
 func is_on() -> bool:
 	return not fields.is_empty()
 
-# --- When it goes off ---
+# --- When the current goes off ---
 
-# at: where it comes out of, a little over what stands there. Everybody's machine does this by itself.
+# at: where the current comes out of, a little over what stands there. Every player's machine does this alone.
 func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 	var far: float = WET if arena.rig or arena.rains_on(maxi(arena.wave, 1)) and not (arena.shell and arena.shell.is_covered(at)) else 1.0
 	var f := Field.new()
@@ -150,7 +150,7 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 	arena.play("cord_fault", at)
 	f.hum = arena.play_on("cord_hum", at, 1.0, 0.0, self)
 	arena.by_itself(bursts_out.bind(at))
-	for k in 7: # and into the floor and the walls around it
+	for k in 7: # and into the floor and the walls around the source
 		var out := Vector3(randfn(0, 1), randf_range(-0.6, 0.5), randfn(0, 1)).normalized()
 		var hit: Dictionary = arena.ray(at, at + out * 6, Arena.WORLD)
 		strand(at, hit.position if hit else at + out * 4, 9, 0.075, 0.3, 1.0, randf_range(0.16, 0.34))
@@ -161,8 +161,8 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 		arena.city.bolt.glow(0.9, at)
 		arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.4 - off / 12, 0.3, 1))
 
-# From each to whoever is nearest: first those next to it, and from them on, so it runs through a crowd like a net. A few in every step,
-# because each asks what's in between, and that's as fast as you can see it go.
+# From each enemy to the nearest: first the enemies next to the source, and from there on, so the current runs through a crowd like a net. A few in every step,
+# because each jump asks what's in between, and a few a step is as fast as the player can see the current go.
 func spreads(f: Field) -> void:
 	for k in 4:
 		if f.left.is_empty() or f.who.size() >= MOST:
@@ -173,11 +173,11 @@ func spreads(f: Field) -> void:
 			continue
 		if gets_at(f, e):
 			f.tried = 0
-		elif f.tried <= f.left.size(): # those it reaches later may be next to him
+		elif f.tried <= f.left.size(): # enemies that the current reaches later may be next to this enemy
 			f.tried += 1
 			f.left.append(e)
 
-# Whether it gets to him, and from where.
+# Whether the current gets to the enemy, and from where.
 func gets_at(f: Field, e: Node3D) -> bool:
 	var chest := chest_of(e)
 	var from: Held = null
@@ -199,7 +199,7 @@ func gets_at(f: Field, e: Node3D) -> bool:
 	held[e.get_instance_id()] = h
 	return true
 
-# Somebody else's zombies, who say that they have them in it.
+# Another machine's zombies, when that machine says that the current holds the zombies.
 func friends() -> void:
 	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if arena.is_ours(e) or not e.flags & arena.Coop.SHOCKED or held.has(e.get_instance_id()) and not held[e.get_instance_id()].over:
@@ -220,7 +220,7 @@ func friends() -> void:
 		f.who.append(h)
 		held[e.get_instance_id()] = h
 
-# A boss never meets it, and there are some it leaves alone: in the ground still, on your face, over the edge, or in it already.
+# A boss never meets the current, and the current leaves some enemies alone: in the ground still, on the player's face, over the edge, or held by the current already.
 func can(e: Variant) -> bool:
 	if not is_instance_valid(e) or e.boss or e.health <= 0 or e.is_queued_for_deletion() or held.has(e.get_instance_id()) and not held[e.get_instance_id()].over:
 		return false
@@ -256,7 +256,7 @@ func _physics_process(delta: float) -> void:
 			f.hum = arena.play_on("cord_hum", f.at, 1.0, 0.0, self)
 		if f.left:
 			spreads(f)
-		elif f.t < f.lasts - 0.6 and f.who.size() < MOST: # whoever comes near it, or is thrown there
+		elif f.t < f.lasts - 0.6 and f.who.size() < MOST: # an enemy that comes near the source, or is thrown there
 			var all := get_tree().get_nodes_in_group("enemies")
 			for k in 2 if all else 0:
 				f.next += 1
@@ -284,7 +284,7 @@ func _physics_process(delta: float) -> void:
 		var me: CharacterBody3D = arena.player
 		me.neck.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1.3)) * 0.85 * minf(tingles, 0.7) * arena.hud.movement.value
 		me.arms.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 0.3 * minf(tingles, 0.7)
-		if randf() < tingles * 0.35 and not me.grabbing: # some of it is still in what you hold
+		if randf() < tingles * 0.35 and not me.grabbing: # some of the current is still in what the player holds
 			var gun: Transform3D = me.gun.global_transform
 			strand(gun * Vector3(randfn(0, 0.03), randf_range(-0.06, 0.05), randf_range(-0.3, 0.05)), gun * Vector3(randfn(0, 0.03), randf_range(-0.06, 0.05), randf_range(-0.35, 0.1)), 4, 0.005, 0.018, 0.8, 0.07, 0.04)
 	if fields.is_empty() and held.is_empty():
@@ -297,7 +297,7 @@ func _process(_delta: float) -> void:
 	if visible:
 		material_override.set_shader_parameter("now", clock + Engine.get_physics_interpolation_fraction() / 60)
 
-# What crawls over the engine itself, and from it into the floor.
+# What crawls over the engine, and from the engine into the floor.
 func source(f: Field, _delta: float) -> void:
 	if randf() < 0.45:
 		var from := f.at + Vector3(randfn(0, 0.35), randf_range(-0.9, 0.1), randfn(0, 0.35))
@@ -335,7 +335,7 @@ func noise(delta: float) -> void:
 	if all:
 		arena.play("arc_jump", all.pick_random().at, randf_range(0.76, 1.32), randf_range(-3, 1))
 
-# It never goes dark and light again more than twice a second: what flickers in between is only where the light comes from.
+# The light never goes dark and bright again more than twice a second: what flickers in between is only where the light comes from.
 func lights(delta: float) -> void:
 	bright = move_toward(bright, 0, delta * 5.5)
 	strikes -= delta
@@ -366,10 +366,10 @@ func lights(delta: float) -> void:
 	glare.light_energy = (6.5 + 5.0 * bright * bright + randf_range(-0.4, 0.4)) * fades
 	roams.light_energy = (6.5 + 2.5 * bright + randf_range(-0.4, 0.4)) * fades
 
-# --- What it looks like ---
+# --- What the current looks like ---
 
-# Crooked, and never the same way twice. It's gone by itself after so many seconds. nearer: metres in front of where it is, or it would
-# be inside whoever it crawls over.
+# Crooked, and never the same way twice. The strand goes away alone after so many seconds. nearer: metres in front of the strand's place, or the strand would
+# be inside the enemy that the strand crawls over.
 func strand(from: Vector3, to: Vector3, many: int, wide: float, strays: float, hot := 1.0, lives := 0.1, nearer := 0.0) -> void:
 	var how := Color(hot, 0, nearer, clock + lives)
 	var eye: Vector3 = arena.player.camera.global_position
@@ -417,7 +417,7 @@ func blows_out(at: Vector3) -> void:
 		sparks(at, 14, 0.045, 5.0, EMBER)
 		smoke(at, 8, 0.26))
 
-# His skull and ribs shine through him for a blink.
+# The enemy's skull and ribs shine through the skin for a blink.
 func bare(h: Held, slot: int) -> void:
 	var from := SHADES + slot * SPINES
 	var n := 0
@@ -435,8 +435,8 @@ func bare(h: Held, slot: int) -> void:
 			multimesh.set_instance_custom_data(from + n, how)
 			n += 1
 
-# The lamps here throw no shadows. So this draws them: everybody's, from where the light is right now, over the floor and up the wall
-# behind him, which is why they jump.
+# The lamps here throw no shadows. So this function draws the shadows: every enemy's, from where the light is right now, over the floor and up the wall
+# behind the enemy, which is why the shadows jump.
 func cast_shadows() -> void:
 	if fields.is_empty() or held.is_empty() or arena.Quality.level < 1:
 		return
@@ -459,7 +459,7 @@ func cast_shadows() -> void:
 	if hit and absf(hit.normal.y) < 0.3:
 		out = hit.normal
 		wall = hit.position + out * 0.025
-	var throws := func(p: Vector3) -> Array: # where it falls: [there, whether that's on the wall, how much bigger]
+	var throws := func(p: Vector3) -> Array: # where the shadow falls: [there, whether the place is on the wall, how much bigger]
 		var up := p.y - low
 		var tall := light.y - low
 		var d := p - light
@@ -494,7 +494,7 @@ func cast_shadows() -> void:
 			continue
 		var on_floor: Array = a if not a[1] else b
 		var on_wall: Array = b if not a[1] else a
-		var corner: Vector3 = (on_wall[0] * FLAT).lerp(on_floor[0] * FLAT, 0.12) # about where it goes up
+		var corner: Vector3 = (on_wall[0] * FLAT).lerp(on_floor[0] * FLAT, 0.12) # about where the shadow goes up
 		corner -= out * (corner - wall).dot(out)
 		corner.y = low + 0.03
 		shade(on_floor[0], corner, p[2] * e.size * on_floor[2], Vector3.UP, how)
@@ -514,46 +514,46 @@ func shade(from: Vector3, to: Vector3, wide: float, up: Vector3, how: Color) -> 
 	multimesh.set_instance_custom_data(shadow, how)
 	shadow = (shadow + 1) % SHADES
 
-# --- One of them ---
+# --- One held enemy ---
 
 class Held:
 	var shock: Node3D
 	var arena: Node3D
-	var source := Vector3.ZERO # what it came out of
-	var from: Held # who it jumped over from. Null: from what it came out of
+	var source := Vector3.ZERO # what the current came out of
+	var from: Held # the enemy the current jumped over from. Null: from the source
 	var who: CharacterBody3D
-	var waits := 0.0 # seconds until it gets there
-	var long := LASTS # how many it has him, from then on
+	var waits := 0.0 # seconds until the current gets there
+	var long := LASTS # how many seconds the current holds the enemy, from then on
 	var t := 0.0 # since then
 	var began := Engine.get_physics_frames()
-	var at := Vector3.ZERO # its chest
-	var mine := false # this machine has taken hold of him
-	var over := false # it's had enough of him, and he only smokes
+	var at := Vector3.ZERO # the enemy's chest
+	var mine := false # this machine has taken hold of the enemy
+	var over := false # the current has had enough of the enemy, and the enemy only smokes
 	var dead := false
 	var style := 0 # of CRAMPS
-	var turns_at := 0.0 # when it jerks him into the next one
+	var turns_at := 0.0 # when the current jerks the enemy into the next cramp
 	var spasm := 0.0 # 0-1, how hard
-	var ends := "" # what becomes of him: kneels, board, reels or flat
-	var falls := Vector3.ZERO # a board: which way. Set while he's still in it, somebody has pushed him
+	var ends := "" # what becomes of the enemy: kneels, board, reels or flat
+	var falls := Vector3.ZERO # a board: which way. Set while the current still holds the enemy: then the enemy was pushed
 	var pitch := 0.0
 	var speed := 0.0
 	var beat := 1.0
 	var kick := 0 # which leg dances, and for how long
 	var kicks := 0.0
-	var hold := [] # how its joints were, if it was in the middle of something
+	var hold := [] # how the enemy's joints were, if the enemy was in the middle of something
 	var next_arc := 0.0
 	var next_crawl := 0.0
 	var next_blink := randf_range(0.25, 1.1)
 	var blinks := 0 # steps left
-	var slot := 0 # whose bones they are
+	var slot := 0 # which skeleton slot the enemy's bones have
 	var knelt := false
 	var next_smoke := randf_range(0.8, 1.6)
-	var bursts := INF # when one of its eyes does
-	var hurts := randf_range(0.7, 1.3) # when it does that
-	var shot := -9 # the last step in which you hit him
-	var heavy := false # too much to bend: it fights the current on its feet, until its knee gives way,
+	var bursts := INF # when one of the enemy's eyes bursts
+	var hurts := randf_range(0.7, 1.3) # when the current hurts the enemy
+	var shot := -9 # the last step in which the player hit the enemy
+	var heavy := false # too much to bend: the brute fights the current standing, until one knee gives way,
 	var knee := randf_range(0.7, 1.6) # after so many seconds
-	var stone := false # as still as the statue it was, with light in all of its cracks
+	var stone := false # as still as the statue the gargoyle was, with light in all of the cracks
 
 	func _init(by: Node3D, f: Vector3, e: CharacterBody3D, over_from: Held) -> void:
 		shock = by
@@ -589,11 +589,11 @@ class Held:
 			return
 		t += delta
 		spasm = move_toward(spasm, 0, delta * 3.5)
-		if stone and who.crust <= 0: # it has burst off, and what's under it feels everything
+		if stone and who.crust <= 0: # the stone has burst off, and what's under the stone feels everything
 			stone = false
 		if who.health <= 0 and not dead: # something else was faster
 			over = true
-		if not arena.is_ours(who) and not dead: # they say when it's over
+		if not arena.is_ours(who) and not dead: # the other machine says when the current is over
 			long = t + 1.0 if who.flags & arena.Coop.SHOCKED else minf(long, t)
 		elif outside() and not over:
 			from_outside()
@@ -615,12 +615,12 @@ class Held:
 			next_smoke = randf_range(0.3, 0.6) if t < long + 1 else 0.7
 			arena.by_itself(shock.smoke.bind(at + Vector3(randfn(0, 0.15), randf_range(0.0, 0.5) * float(not who.crawling), randfn(0, 0.15)), 5 if t < long else 9, 0.17))
 
-	# It gets to him.
+	# The current gets to the enemy.
 	func strikes_him() -> void:
 		shock.strand(comes_from(), at, 9, 0.1, 0.22, 1.0, 0.2)
 		spasm = 1.0
 		arena.by_itself(shock.sparks.bind(at, 10))
-		if stone: # it cracks
+		if stone: # the stone cracks
 			who.glare(Color("d8ecff"), 1.9)
 			arena.play("statue_strain", at)
 			arena.by_itself(who.grit.bind(14))
@@ -640,7 +640,7 @@ class Held:
 		var near: bool = at.distance_to(arena.player.position) < 15
 		if next_arc <= 0 and not dead:
 			next_arc = randf_range(0.06, 0.14) * (1.0 if near else 1.6)
-			shock.strand(comes_from(), somewhere(), clampi(int(comes_from().distance_to(at) / 0.45), 4, 10), randf_range(0.045, 0.08), 0.16, 1.0, next_arc + 0.03) # it never lets go of him
+			shock.strand(comes_from(), somewhere(), clampi(int(comes_from().distance_to(at) / 0.45), 4, 10), randf_range(0.045, 0.08), 0.16, 1.0, next_arc + 0.03) # the current never lets go of the enemy
 		if next_crawl <= 0:
 			next_crawl = randf_range(0.04, 0.09) * (1.0 if near else 2.5)
 			var a := somewhere()
@@ -667,8 +667,8 @@ class Held:
 		if who.skin and who.cold <= 0 and blinks <= 0:
 			if who.reddens:
 				who.reddens.kill()
-			who.skin.emission = Color("ccdbe0") # any bluer and he turns to ice (paint.gd)
-			who.skin.emission_energy_multiplier = 0.05 * randf() + 0.16 * spasm * spasm # any more and he's flat
+			who.skin.emission = Color("ccdbe0") # any bluer and the enemy turns to ice (paint.gd)
+			who.skin.emission_energy_multiplier = 0.05 * randf() + 0.16 * spasm * spasm # any more and the enemy looks flat
 		if who.eyes and Engine.get_physics_frames() % 3 == 0:
 			for eye: MeshInstance3D in who.eyes:
 				eye.scale = Vector3.ONE * randf_range(1.5, 2.3)
@@ -677,7 +677,7 @@ class Held:
 			pops_an_eye()
 		if who.brood:
 			who.brood.scale = Vector3.ONE * (1.1 + 0.25 * randf())
-		if who.kind == "spitter" and randf() < 0.12: # it boils
+		if who.kind == "spitter" and randf() < 0.12: # the acid boils
 			arena.by_itself(boils)
 		next_blink -= delta
 		if next_blink <= 0 and near and shock.blinking.size() < SKELETONS and not dead:
@@ -692,7 +692,7 @@ class Held:
 	func unblinks() -> void:
 		shock.blinking.erase(self)
 		if is_instance_valid(who) and who.skin:
-			who.skin.albedo_color = who.skin.albedo_color # as it was
+			who.skin.albedo_color = who.skin.albedo_color # as the skin was
 
 	func boils() -> void:
 		var acid = arena.burst(who.mouth(), arena.Enemy.Orb.ACID, 9, 0.045)
@@ -713,7 +713,7 @@ class Held:
 			arena.spray(here, -who.global_basis.z + Vector3.UP * 0.3, 0.5))
 		arena.play("arc_eye", here)
 
-	# Any place on him.
+	# Any place on the enemy.
 	func somewhere() -> Vector3:
 		if who.parts:
 			return who.parts.pick_random().global_position
@@ -724,7 +724,7 @@ class Held:
 			return at
 		return piece.mesh.global_position
 
-	# Nothing holds him up, and it still goes through him.
+	# Nothing holds the enemy up, and the current still goes through the enemy.
 	func dances() -> void:
 		if not mine and not dead and not arena.is_ours(who):
 			return
@@ -734,9 +734,9 @@ class Held:
 		if Engine.get_physics_frames() % 3 == who.shift % 3:
 			shock.jerk(who, (1.7 + 2.0 * spasm) * (1.0 if not dead else 1 - t / 0.8))
 
-	# --- What you do to him meanwhile ---
+	# --- What the player does to the enemy meanwhile ---
 
-	# He's full of it, so it comes out where you hit him, and everybody next to him feels it.
+	# The enemy is full of current, so the current comes out where the player hits the enemy, and every enemy close by feels the current.
 	func hit() -> void:
 		var step := Engine.get_physics_frames()
 		if not is_in() or step - shot < 4 or stone:
@@ -756,7 +756,7 @@ class Held:
 			shock.sparks(at, 10, 0.045, 6.0, EMBER))
 		arena.play("arc_wound", at, randf_range(0.95, 1.18))
 
-	# He dies in it, and all of it goes at once.
+	# The enemy dies in the current, and the whole charge goes at once.
 	func goes_off() -> void:
 		if not is_in() or dead:
 			return
@@ -783,9 +783,9 @@ class Held:
 		if who.skin and not stone:
 			who.skin.albedo_color = who.skin.albedo_color.lerp(Color("332c2a"), much)
 
-	# --- Holding him up, on the machine he belongs to ---
+	# --- Holding the enemy up, on the machine the enemy belongs to ---
 
-	# Those with a step of their own, which doesn't ask for this one.
+	# Enemies with a special step, which doesn't ask for the step here.
 	func outside() -> bool:
 		return who.kind in ["crow", "leech"] or who.giant or who.kind == "gargoyle" and who.mood != "ground" and not who.parts
 
@@ -795,17 +795,17 @@ class Held:
 			return
 		if not mine:
 			takes_hold()
-		if who.kind == "crow": # it flops about on the floor
+		if who.kind == "crow": # the crow flops about on the floor
 			who.since = minf(who.since, 0.4)
-		elif who.kind == "leech": # on its back, with all of its legs in the air
+		elif who.kind == "leech": # the parasite lies upside down, with all legs in the air
 			if not who.flying:
 				who.dazed = maxf(who.dazed, 0.35)
 				who.winding = 0
-		elif who.kind == "gargoyle": # on its wall, or still on one knee
+		elif who.kind == "gargoyle": # on the wall, or still kneeling
 			who.since = minf(who.since, 0.3)
 		else:
 			shudders()
-			if who.kind == "heap": # its arms let go of the player, and it neither runs nor strikes
+			if who.kind == "heap": # the heap's arms let go of the player, and the heap neither runs nor strikes
 				if who.act == "holds":
 					who.lets_go(true)
 				elif who.act in ["paws", "gallops", "rears", "strikes", "gathers"]:
@@ -813,7 +813,7 @@ class Held:
 				who.pace = minf(who.pace, 0.12)
 				who.attack = maxf(who.attack, 0.7)
 
-	# Instead of his own step. Returns whether that was all he does.
+	# Instead of the enemy's own step. Returns whether the enemy does nothing else.
 	func step(delta: float) -> bool:
 		if over or waits > 0 or outside():
 			return false
@@ -824,7 +824,7 @@ class Held:
 			takes_hold()
 		if over or who.health <= 0 or who.volts != self:
 			return false
-		if who.parts: # that was all it took
+		if who.parts: # a limp body needs no more than this
 			return true
 		beat = -beat
 		who.attack = maxf(who.attack, 0.7)
@@ -865,7 +865,7 @@ class Held:
 			if heavy:
 				strains(delta)
 			else:
-				who.stay = maxf(who.stay, 0.8) # it can't fly off either
+				who.stay = maxf(who.stay, 0.8) # the floater can't fly off either
 			return true
 		if t < long and falls == Vector3.ZERO:
 			runs_into_you()
@@ -895,13 +895,13 @@ class Held:
 			who.launch(who.random_direction(), 2.0)
 		elif who.upset is Brink:
 			who.upset.hit()
-		elif who.vaults and who.rising > 0: # his hands let go of it
+		elif who.vaults and who.rising > 0: # the enemy's hands let go of the edge
 			who.unpaid = true
 			who.loses_hold(Vector3.ZERO)
 		elif who.kind == "gargoyle" and who.mood != "ground" and (not stone or who.mood in ["fly", "dive"]): # like a stone
 			who.launch(who.random_direction(), 20)
 
-	# What it does to him, once. Whoever dies of that had it coming, but it's nobody's money.
+	# What the current does to the enemy, once. An enemy that dies of the current was nearly dead, but no player gets money.
 	func burns() -> void:
 		var much := maxi(int(who.max_health * HURTS), 1)
 		if who.health > much or who.giant:
@@ -917,13 +917,13 @@ class Held:
 		who.slow = maxf(who.slow, 0.3)
 		if who.giant or who.parts:
 			return
-		who.trunk.speed += Vector3(randfn(0, 1.3), randfn(0, 1), randfn(0, 0.8)) * (0.8 + 1.5 * spasm) # any more and it rolls about like a drunk
+		who.trunk.speed += Vector3(randfn(0, 1.3), randfn(0, 1), randfn(0, 0.8)) * (0.8 + 1.5 * spasm) # any more and the enemy rolls about like a drunk
 		who.jolt = Vector3(randfn(0, 0.1), randfn(0, 0.14), randfn(0, 0.1))
 		if "swings" in who:
 			for arm in who.swings:
 				arm.speed += Vector3(randfn(0, 1), 0, randfn(0, 1)) * (2 + 4 * spasm)
 
-	# 300 kilos. It stands there and fights it with all it has, until one of its knees gives way.
+	# 300 kilos. The brute stands there and fights the current with full strength, until one knee gives way.
 	func strains(delta: float) -> void:
 		who.going = Vector3.ZERO
 		who.turning = 0
@@ -949,13 +949,13 @@ class Held:
 		who.turn(1, 0.85 + randfn(0, 0.12) * hard, randfn(0, 0.12) * hard, who.tilt * 0.6 + shakes, 0.75 * u)
 		for k in 2:
 			var side := k * 2 - 1.0
-			if who.kneeling > 0.3 and k == 0: # that one props it up
+			if who.kneeling > 0.3 and k == 0: # the left arm props the brute up
 				continue
-			var up: float = 0.5 + 0.35 * (who.tag >> k & 1) if who.kneeling < 0.3 else 1.1 # both fists come up, or the one that's left
+			var up: float = 0.5 + 0.35 * (who.tag >> k & 1) if who.kneeling < 0.3 else 1.1 # both fists come up, or the fist that is left
 			who.turn(3 + k * 2, up + randfn(0, 0.09) * hard + shakes, 0, side * (0.75 + randfn(0, 0.07) * hard), 0.6 * u)
 			who.turn(8 + k * 2, 1.7 + randfn(0, 0.12) * hard, 0, 0, 0.6 * u)
 
-	# In the middle of something, with every joint where it was, only that they all tremble.
+	# In the middle of something, with every joint where the joint was, only that all joints tremble.
 	func rattles(much: float, stays: bool) -> void:
 		if who.pieces.size() < 11:
 			return
@@ -965,7 +965,7 @@ class Held:
 			var node: Node3D = who.pieces[i].node
 			node.quaternion = (hold[i] if stays else node.quaternion) * Quaternion.from_euler(Vector3(randfn(0, much), randfn(0, much * 0.6), randfn(0, much)) * (1 + spasm))
 
-	# Up on its toes, bent back like a bow, and every muscle as hard as it goes.
+	# Up on tiptoe, bent back like a bow, and every muscle as hard as a muscle goes.
 	func stands() -> void:
 		var body: Node3D = who.body
 		if t > turns_at: # and then into another one, all at once
@@ -978,7 +978,7 @@ class Held:
 				who.velocity.y = randf_range(0.6, 1.7)
 		kicks -= 1 / 60.0
 		var q: Array = CRAMPS[style]
-		var hard := 0.55 + 0.45 * sin(t * 8.3 + who.shift) + 0.9 * spasm # it comes in waves
+		var hard := 0.55 + 0.45 * sin(t * 8.3 + who.shift) + 0.9 * spasm # the cramp comes in waves
 		var shakes := beat * (0.035 + 0.06 * hard)
 		var fast := 0.62
 		body.rotation = Vector3(0.05 + shakes * 0.35, 0, randfn(0, 0.018) * hard)
@@ -986,7 +986,7 @@ class Held:
 		for k in 2:
 			var side := k * 2 - 1.0
 			var hip: float = 0.32 + 0.05 * (who.tag >> k & 3) + shakes * (1.0 if k else -1.0)
-			var shin: float = 0.3 + 0.04 * (who.tag >> (k + 2) & 3) + randfn(0, 0.03) * hard # how far that leans back, so its heels come off the floor
+			var shin: float = 0.3 + 0.04 * (who.tag >> (k + 2) & 3) + randfn(0, 0.03) * hard # how far the shin leans back, so the heels come off the floor
 			if kicks > 0 and k == kick:
 				hip += 0.55
 				shin += 0.5
@@ -1004,7 +1004,7 @@ class Held:
 			who.turn(3 + k * 2, arm[0] + randfn(0, 0.09) * hard + shakes, randfn(0, 0.05) * hard, side * (arm[1] + randfn(0, 0.07) * hard), fast)
 			who.turn(8 + k * 2, maxf(arm[2] + randfn(0, 0.1) * hard + shakes, 0), 0, 0, fast)
 
-	# On its belly, chest and head up off the floor, hammering on it.
+	# Belly down, chest and head up off the floor, hammering on the floor.
 	func writhes() -> void:
 		if t > turns_at:
 			turns_at = t + randf_range(0.5, 1.3)
@@ -1025,7 +1025,7 @@ class Held:
 			who.turn(2 + k * 2, -0.1 + shakes * (k * 2 - 1), 0, side * 0.2, 0.5)
 			who.turn(7 + k * 2, -0.35 + shakes, 0, 0, 0.5)
 
-	# One of the bloated: it can't get away either, and hangs there with everything sticking out.
+	# A floater: the floater can't get away either, and hangs there with everything sticking out.
 	func hangs(delta: float) -> void:
 		who.velocity = who.velocity.lerp(Vector3(randfn(0, 0.5), randfn(0, 0.4), randfn(0, 0.5)), 0.4)
 		who.drift = Vector3.ZERO
@@ -1041,7 +1041,7 @@ class Held:
 		if t >= long:
 			lets_go()
 
-	# He's as stiff as a board, so whoever pushes him, or walks into him, knocks him over. Returns whether that was so.
+	# The enemy is as stiff as a board, so anybody that pushes the enemy, or walks into the enemy, knocks the enemy over. Returns whether the enemy was knocked over.
 	func pushed(way: Vector3) -> bool:
 		if not mine or not is_in() or heavy or stone or who.crawling or who.parts or who.rising > 0 or who.frozen > 0 or who.stake or who.clutch or who.upset or who.toppling > 0 or who.getting_up > 0 or outside() \
 				or who.has_method("floats") and who.floats():
@@ -1059,7 +1059,7 @@ class Held:
 			var side := me.velocity.normalized().cross(Vector3.UP)
 			pushed(off.normalized() + side * signf(side.dot(off)) * 1.2) # out of your way
 
-	# --- It lets go of him ---
+	# --- The current lets go of the enemy ---
 
 	func gives_out(_delta: float) -> void:
 		if ends == "":
@@ -1078,7 +1078,7 @@ class Held:
 		who.usual_eyes()
 		quiets()
 		chars(randf_range(0.2, 0.55))
-		arena.by_itself(arena.splat.bind(who.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.35, 0.7), Arena.SOOT, 1)) # where it went into the floor
+		arena.by_itself(arena.splat.bind(who.position + Vector3.UP * 0.02, Vector3.UP, randf_range(0.35, 0.7), Arena.SOOT, 1)) # where the current went into the floor
 		if who.crawling:
 			ends = "flat"
 			return
@@ -1111,7 +1111,7 @@ class Held:
 			var side := k * 2 - 1.0
 			who.turn(2 + k * 2, 0.15 * down, 0, side * 0.12, 0.4)
 			who.turn(7 + k * 2, -bend, 0, 0, 0.5)
-			if down > 0.5 and k == who.shift % 2: # props itself up
+			if down > 0.5 and k == who.shift % 2: # the arm props the body up
 				who.reach(3 + k * 2, Vector3(side * 0.24, 0.04, -0.42), Vector3(side, 0.2, 0.6), 0.3)
 			else:
 				who.turn(3 + k * 2, 0.35 * down, 0, side * 0.1, 0.2)
@@ -1130,7 +1130,7 @@ class Held:
 		if u >= 1:
 			lets_go()
 
-	# Still as stiff as it was, all the way down.
+	# Still as stiff as before, all the way down.
 	func topples(delta: float) -> void:
 		speed += TOPPLES * maxf(sin(pitch), 0.12) * delta
 		pitch += speed * delta
@@ -1145,7 +1145,7 @@ class Held:
 		for k in 2:
 			who.turn(2 + k * 2, 0, 0, (k * 2 - 1) * 0.05, 0.4)
 			who.turn(7 + k * 2, 0, 0, 0, 0.4)
-			who.turn(3 + k * 2, q[2 + k][0], 0, (k * 2 - 1) * q[2 + k][1], 0.3) # and it still has its arms as they were
+			who.turn(3 + k * 2, q[2 + k][0], 0, (k * 2 - 1) * q[2 + k][1], 0.3) # and the arms stay as the arms were in the cramp
 			who.turn(8 + k * 2, q[2 + k][2], 0, 0, 0.3)
 		if pitch < 1.35 or not Brink.turn_of_mine():
 			return
@@ -1160,7 +1160,7 @@ class Held:
 			who.speed_before = who.parts[0].linear_velocity
 		arena.play("board_fall", who.position)
 
-	# As he was before, but for what it did to him.
+	# The enemy as before, but for what the current did.
 	func quiets() -> void:
 		if blinks > 0:
 			blinks = 0
@@ -1169,18 +1169,18 @@ class Held:
 			who.tint()
 		for eye: MeshInstance3D in who.eyes:
 			eye.scale = Vector3.ONE
-		if who.kind == "gargoyle": # only the cracks that it really has (chip)
+		if who.kind == "gargoyle": # only the cracks that the gargoyle really has (chip)
 			for i: int in who.seams.size():
 				who.seams[i].visible = who.crust > 0 and i < ceili((1 - float(who.crust) / who.crust_full) * who.seams.size())
 
-	# He's a body in the air now, or on the floor (limp in enemy.gd).
+	# The enemy is a body in the air now, or on the floor (limp in enemy.gd).
 	func went_limp() -> void:
 		falls = Vector3.ZERO
 		who.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * who.size), Vector3.ZERO)
 		if t >= long and not dead:
 			lets_go()
 
-	# Somebody else moves him from now on, so here he only shows it.
+	# Another machine moves the enemy from now on, so this machine only shows the current.
 	func given_up() -> void:
 		if mine and who.pieces.size() >= 11 and not who.giant and not heavy:
 			who.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * who.size), Vector3.ZERO)

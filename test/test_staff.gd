@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
-# The necromancer's staff (staff.gd) and the three friendly zombies it raises (feud.gd).
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_staff.gd -- staff    With the name of a function after it, only that.
+# The necromancer's staff (staff.gd) and the three friendly zombies the staff raises (feud.gd).
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_staff.gd -- staff    With the name of a function after `staff`, only that function.
 
 const Staff := preload("res://game/staff.gd")
 
@@ -37,13 +37,13 @@ func given(a, p) -> void:
 	Staff.takes(p, Staff.out_of_nothing(a, p.position - p.basis.z * 1.4 + Vector3.UP * 0.6))
 	await frames(25)
 
-# --- It falls ---
+# --- The staff falls ---
 
 func falling(a, p) -> void:
 	var ways := {
 		shot = func(n) -> void: n.hurt(1000000),
 		"blown up" = func(n) -> void:
-			for k in 20: # now and then he clings on
+			for k in 20: # now and then the necromancer clings on
 				if n.health > 0:
 					n.health = 10
 					n.blasted(n.position + Vector3.RIGHT, 5000),
@@ -59,59 +59,59 @@ func falling(a, p) -> void:
 		swept()
 		var n = dummy(a, Vector3(18, 0, 12), "necromancer")
 		await frames(4)
-		check(is_instance_valid(n.staff) and lying().is_empty(), "%s: until then it's in his hand" % how)
+		check(is_instance_valid(n.staff) and lying().is_empty(), "%s: until then the staff is in the necromancer's hand" % how)
 		ways[how].call(n)
 		await frames(6)
 		var there := lying()
-		check(there.size() == 1 and there[0].position.y > -0.3, "%s: his hand falls with the staff, once (%d)" % [how, there.size()])
+		check(there.size() == 1 and there[0].position.y > -0.3, "%s: the necromancer's hand falls with the staff, once (%d)" % [how, there.size()])
 		if is_instance_valid(n) and n.health > 0:
-			check(n.unarmed() and n.alone() and n.fights(), "and he raises nobody any more, and comes for the player")
+			check(n.unarmed() and n.alone() and n.fights(), "and the necromancer raises nobody any more, and comes for the player")
 			n.attack = 0
 			n.begin_cast()
 			check(n.casting < 0, "whatever happens")
 			n.hurt(1000000)
 			await frames(4)
-			check(lying().size() == 1, "and there's no second one when he dies")
+			check(lying().size() == 1, "and there's no second staff when the necromancer dies")
 	for k in 90:
 		await physics_frame
 	var b: Node3D = lying()[0]
-	check(b.position.y > -0.2 and b.position.y < 0.7, "it lies on the floor %s" % b.position)
+	check(b.position.y > -0.2 and b.position.y < 0.7, "the staff lies on the floor %s" % b.position)
 	b.t = Staff.LASTS - 1
 	await frames(30)
-	check(b.look.bright < 0.3, "after a minute its light goes out")
+	check(b.look.bright < 0.3, "after a minute the staff's light goes out")
 	await frames(45)
-	check(lying().is_empty(), "and it's gone")
+	check(lying().is_empty(), "and the staff is gone")
 
 # --- In the player's hand ---
 
 func carrying(a, p) -> void:
 	Staff.out_of_nothing(a, p.position - p.basis.z * 1.3 + Vector3.UP * 0.4)
 	await frames(50)
-	check(p.grabs.what == "staff" and "Take the staff" in p.grabs.said()[0], "F would take it: %s" % [p.grabs.said()])
+	check(p.grabs.what == "staff" and "Take the staff" in p.grabs.said()[0], "F would take the staff: %s" % [p.grabs.said()])
 	await tap("use")
 	check(p.holds.has("staff") and lying().is_empty(), "and does")
 	await frames(30)
 	var it = p.holds.on.staff
 	var eyes: Transform3D = p.camera.global_transform.affine_inverse()
 	var light: Vector3 = eyes * it.light
-	check(light.x < -0.2 and light.y > 0 and light.z < -0.8, "its light is in the upper left of the view %s" % light)
+	check(light.x < -0.2 and light.y > 0 and light.z < -0.8, "the staff's light is in the upper left of the view %s" % light)
 	check(p.holds.can_you(p.Holds.SHOOT) and p.holds.one_hand(), "and the gun is in the other hand")
 	check("V" in it.says(), "the tag says what V does: %s" % it.says())
-	# V kept down puts it down, and it can be taken again
+	# V kept down puts the staff down, and the staff can be taken again
 	await tap("melee", 30)
-	check(not p.holds.has("staff") and lying().size() == 1 and allies().is_empty(), "V kept down drops it")
+	check(not p.holds.has("staff") and lying().size() == 1 and allies().is_empty(), "V kept down drops the staff")
 	await given(a, p)
-	check(p.holds.has("staff"), "it can be taken again")
+	check(p.holds.has("staff"), "the staff can be taken again")
 	p.one.fumbles()
-	check(not p.holds.has("staff") and lying().size() == 1, "R drops it as well")
+	check(not p.holds.has("staff") and lying().size() == 1, "R drops the staff as well")
 	await given(a, p)
 	# Nobody to raise anybody against
 	a.alive = 0
 	a.to_spawn = 0
-	check(p.holds.on.staff.idle() == "Save it for enemies", "with no enemies it says so")
+	check(p.holds.on.staff.idle() == "Save the staff for enemies", "with no enemies the tag says so")
 	p.holds.on.staff.hit()
 	await frames(40)
-	check(p.holds.has("staff") and allies().is_empty(), "and V doesn't waste it")
+	check(p.holds.has("staff") and allies().is_empty(), "and V doesn't waste the staff")
 	a.alive = 1
 	p.holds.drop("staff")
 
@@ -136,17 +136,17 @@ func lifting(a, p) -> void:
 		await tap("melee")
 		await frames(10)
 		p.hurt(5, p.position + Vector3.FORWARD)
-		check(p.holds.has("staff") and p.holds.on.staff.lifting > 0, "V lifts it, and a hit doesn't stop that")
+		check(p.holds.has("staff") and p.holds.on.staff.lifting > 0, "V lifts the staff, and a hit doesn't stop the lifting")
 		p.holds.on.staff.put_down()
 		check(p.holds.has("staff"), "nor does V again")
 		await frames(170)
 		check(allies().size() == 3, "%d bodies lie about: three friendly zombies get up (%d)" % [lie, allies().size()])
 		check(not p.holds.has("staff") and lying().is_empty(), "and the staff is gone")
-		check(a.alive <= before and allies().all(func(e) -> bool: return not e.is_in_group("enemies")), "none of them counts as an enemy (%d, before %d)" % [a.alive, before])
+		check(a.alive <= before and allies().all(func(e) -> bool: return not e.is_in_group("enemies")), "no friendly zombie counts as an enemy (%d, before %d)" % [a.alive, before])
 		var full := get_node_count_in_group("enemies")
 		await frames(60 * 14)
 		var left := get_node_count_in_group("enemies")
-		check(left < full, "they kill enemies (%d of %d are left)" % [left, full])
+		check(left < full, "the friendly zombies kill enemies (%d of %d are left)" % [left, full])
 		check(a.alive == 1 + left, "and the count is right (%d)" % a.alive)
 		for e in allies():
 			e.feud.falls()
@@ -156,11 +156,11 @@ func lifting(a, p) -> void:
 	p.holds.on.staff.hit()
 	await frames(60)
 	p.holds.drop("staff")
-	check(lying().is_empty() and not p.holds.has("staff"), "dropped in the middle it bursts")
+	check(lying().is_empty() and not p.holds.has("staff"), "dropped in the middle the staff bursts")
 	await frames(140)
 	check(allies().size() == 3, "and three get up all the same (%d)" % allies().size())
 
-# --- How it ends ---
+# --- How the friendly zombies end ---
 
 func three(a, p) -> void:
 	p.god = true
@@ -176,7 +176,7 @@ func over(how: String) -> void:
 		await physics_frame
 	check(allies().is_empty(), "%s: the friendly zombies fall apart (%d left)" % [how, allies().size()])
 
-# A real floor, with everybody who comes there: it ends as ever, and the friendly zombies go upstairs with the player.
+# A real floor, with every enemy that comes there: the floor ends as ever, and the friendly zombies go upstairs with the player.
 func whole_floor(a, p) -> void:
 	await three(a, p)
 	clear(a)
@@ -205,10 +205,10 @@ func cleared(a, p) -> void:
 	a.to_spawn = 0
 	a.alive = 0
 	a.floor_cleared()
-	check(a.next != null, "with them there the floor still ends")
+	check(a.next != null, "with the friendly zombies there the floor still ends")
 	var lives: Array = allies().map(func(e): return e.feud.life)
 	await frames(60 * 6)
-	check(allies().size() == 3, "and they stay with the player (%d)" % allies().size())
+	check(allies().size() == 3, "and the friendly zombies stay with the player (%d)" % allies().size())
 	# Up the stairs, as the player goes
 	var well: Rect2 = a.stairwell(1)
 	var up: float = a.stairs_of(1).up
@@ -221,7 +221,7 @@ func cleared(a, p) -> void:
 	p.position = a.by_stairs(0, -well.size.y - 0.3) + Vector3.UP * (a.FLOOR_H + 0.1)
 	await frames(170)
 	var climbed: Array = allies().map(func(e): return snappedf(e.position.y, 0.1))
-	check(climbed.all(func(y): return y > a.FLOOR_H - 0.6), "they climb the stairs behind the player %s" % [climbed])
+	check(climbed.all(func(y): return y > a.FLOOR_H - 0.6), "the friendly zombies climb the stairs behind the player %s" % [climbed])
 	allies()[0].position = a.by_stairs(0, 3) # one was left behind, and one is still on the steps
 	allies()[1].position = a.by_stairs(0, -well.size.y * 0.6) + Vector3.UP * a.FLOOR_H * 0.62
 	p.position = a.by_stairs(0, -well.size.y - 3) + Vector3.UP * (a.FLOOR_H + 0.1)
@@ -230,14 +230,14 @@ func cleared(a, p) -> void:
 		a.enter_next()
 	a.timer = INF
 	await frames(5)
-	check(allies().filter(func(e): return e.rising > 0).size() == 1 and allies().any(func(e): return e.feud.lifts), "whoever is left behind digs itself out up there, and the steps lift the one who stands on them %s" % [allies().map(func(e): return [snapped(e.position, Vector3.ONE * 0.1), snappedf(e.rising, 0.1), e.feud.lifts, e.feud.wave])])
+	check(allies().filter(func(e): return e.rising > 0).size() == 1 and allies().any(func(e): return e.feud.lifts), "a friendly zombie left behind digs out up there, and the steps lift the friendly zombie on the steps %s" % [allies().map(func(e): return [snapped(e.position, Vector3.ONE * 0.1), snappedf(e.rising, 0.1), e.feud.lifts, e.feud.wave])])
 	await frames(60 * 5)
 	check(a.wave == 2 and allies().size() == 3 and allies().all(func(e): return absf(e.position.y - a.floor_y(2)) < 0.3 and e.rising <= 0), "and all three are on the next floor %s" % [allies().map(func(e): return [snapped(e.position, Vector3.ONE * 0.1), e.rising])])
-	check(allies().map(func(e): return e.feud.life) == lives, "as torn up as they were")
+	check(allies().map(func(e): return e.feud.life) == lives, "as torn up as before")
 	var foe = dummy(a, p.position + Vector3(0, 0, 4 * up), "walker")
 	foe.health = 150
 	await frames(60 * 6)
-	check(not is_instance_valid(foe) or foe.health <= 0, "and they fight there")
+	check(not is_instance_valid(foe) or foe.health <= 0, "and the friendly zombies fight there")
 
 func another_floor(a, p) -> void:
 	await three(a, p)
@@ -245,7 +245,7 @@ func another_floor(a, p) -> void:
 	a.timer = INF
 	a.alive = 50
 	await frames(60 * 5)
-	check(allies().size() == 3 and allies().all(func(e): return e.position.distance_to(p.position) < 14 and e.rising <= 0 and e.position.y > a.floor_y(3) - 0.5), "the player goes to another floor, and they come along %s" % [allies().map(func(e): return snapped(e.position - p.position, Vector3.ONE * 0.1))])
+	check(allies().size() == 3 and allies().all(func(e): return e.position.distance_to(p.position) < 14 and e.rising <= 0 and e.position.y > a.floor_y(3) - 0.5), "the player goes to another floor, and the friendly zombies come along %s" % [allies().map(func(e): return snapped(e.position - p.position, Vector3.ONE * 0.1))])
 
 # One that falls off, or through the floor, isn't lost, and isn't counted.
 func below(a, p) -> void:

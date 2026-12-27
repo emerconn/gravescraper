@@ -1,10 +1,10 @@
 extends RefCounted
-# The executioner's own axe, out of his skull and in your left hand. V swings it, and everybody in front of you comes apart in two.
-# There's no clock: each body takes a piece out of the blade, until what's left of it breaks off in the last one's ribs. Your other
-# hand goes on shooting (onehand.gd). Whatever else needs your left hand gets it: the axe waits in your belt meanwhile and comes back
-# by itself. V kept down puts it there, and kept down again takes it out (`v` in player.gd). It chops whatever else is in its way as well (`chop`):
-# doors, crates and windows, and stone takes a piece out of it like somebody's bones.
-# One of these is `axe` in player.gd. Lying is one on the floor, waiting for somebody.
+# The executioner's own axe, out of the executioner's skull and in the player's left hand. V swings the axe, and everybody in front of the player comes apart in two.
+# There's no clock: each body takes a piece out of the blade, until what's left of the blade breaks off in the last body's ribs. The player's right
+# hand goes on shooting (onehand.gd). Whatever else needs the player's left hand gets the hand: the axe waits in the player's belt meanwhile and comes back
+# without a key. V kept down puts the axe there, and kept down again takes the axe out (`v` in player.gd). The axe chops whatever else is in the way as well (`chop`):
+# doors, crates and windows, and stone takes a piece out of the blade like an enemy's bones.
+# An axe of this class is `axe` in player.gd. Lying is an axe on the floor, waiting for a player.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
@@ -15,11 +15,11 @@ const HEAD_AT := Vector3(0, 0.62, -0.2) # the middle of the blade, from your fis
 const REACH := 3.0
 const AGAIN := 0.6 # seconds between two swings
 const COST := 0.09
-const HEAVY := 420 # what it does to somebody who's too big to be cut in two, times toughness
+const HEAVY := 420 # what the axe does to an enemy who's too big to be cut in two, times toughness
 const PULL := {grips = 0.16, wrench = 0.34, out = 0.56, over = 0.95, far = 2.7} # seconds, and metres
-const REST := [Vector3(-0.38, -0.46, -0.45), Vector3(-0.03, 0.78, -0.62), Vector3(0.16, -0.62, -0.77)] # the edge away from you, as anybody holds one. It once showed you its broad side
+const REST := [Vector3(-0.38, -0.46, -0.45), Vector3(-0.03, 0.78, -0.62), Vector3(0.16, -0.62, -0.77)] # the edge away from the player, as anybody holds an axe. The axe once showed the player the broad side
 const BELT := [Vector3(-0.42, -0.85, 0.05), Vector3(-0.3, -0.6, -0.75), Vector3(0, -1, 0)]
-# Each swing: when, where your fist is, which way the haft points and which way the edge does, as your eyes see it. sweep: how the
+# Each swing: when, where the player's fist is, which way the haft points and which way the edge does, as the player's eyes see the axe. sweep: how the
 # blade goes across the picture, and lands: when.
 const SWINGS := [
 	{sweep = Vector3(1, -0.16, 0), lands = 0.2, keys = [[0.13, Vector3(-0.47, 0.0, -0.2), Vector3(-0.72, 0.52, 0.45), Vector3(-0.3, 0.2, -1)], [0.2, Vector3(-0.24, -0.1, -0.56), Vector3(-0.6, 0.12, -0.8), Vector3(1, 0, -0.7)],
@@ -35,25 +35,25 @@ var me: CharacterBody3D
 var arena: Node3D
 var bites := 0
 var look: Node3D
-var wanted := true # you have it out
-var loading := 0.0 # seconds it waits for you to reload
+var wanted := true # the player has the axe out
+var loading := 0.0 # seconds the axe waits for the player to reload
 var owed := false # and you haven't yet
-var asked := -1.0 # seconds since you asked whether you were the first to get it out
+var asked := -1.0 # seconds since the player asked whether the player was the first to get the axe out
 var broken := false
-var from: Node3D # whose skull it's still in
-var t := 9.0 # seconds since you took hold of it
-var began := Transform3D() # and where it was when it came loose
-var loose := false # from him
+var from: Node3D # whose skull the axe is still in
+var t := 9.0 # seconds since the player took hold of the axe
+var began := Transform3D() # and where the axe was when the axe came loose
+var loose := false # out of the executioner's skull
 var swing := 9.0
 var which := 2
 var up := 0.0 # 0 in your belt, 1 in front of you
 var over: bool: # not in your hand
 	get: return not out()
 var lag := Arena.Player.Spring.new(95, 9.5)
-var at := Transform3D() # where it is
+var at := Transform3D() # where the axe is
 var hold_at := 0.0 # and how far up the haft your fist is
 
-# --- What it looks like ---
+# --- What the axe looks like ---
 
 static var shapes := {}
 
@@ -65,11 +65,11 @@ static func blade() -> Dictionary:
 			return null
 		if p.z < -0.72 + 0.42 * p.y * p.y:
 			return Color("dfe7ea")
-		if c.z == 6 and absf(p.y) < 0.5 and c.y % 3 == 0: # hammered into it
+		if c.z == 6 and absf(p.y) < 0.5 and c.y % 3 == 0: # hammered into the blade
 			return Color("3c4144")
 		return STEEL * (0.68 if rng.randf() < 0.16 else 1.0) if rng.randf() > 0.06 else Color("6a3a1e"), {stuff = 3, root = Vector3.BACK})
 
-# What's left of it after so many bodies, and what's on it.
+# What's left of the blade after so many bodies, and what's on the blade.
 static func worn(bitten: int) -> Mesh:
 	if bitten not in shapes:
 		var whole := blade()
@@ -105,7 +105,7 @@ static func haft() -> Mesh:
 		for y: float in [0.5, 0.74]: # irons that hold the blade
 			root.add_child(Arena.mesh_box(Vector3(0.076, 0.045, 0.084), Arena.matte(Color("555b5f")), Vector3(0, y, 0)))
 		root.add_child(Arena.mesh_box(Vector3(0.06, 0.2, 0.05), Arena.matte(STEEL * 0.8), Vector3(0, 0.62, 0.04)))
-		root.add_child(Arena.mesh_box(Vector3(0.044, 0.1, 0.09), Arena.matte(STEEL * 0.72), Vector3(0, 0.62, 0.1))) # a spike at its back
+		root.add_child(Arena.mesh_box(Vector3(0.044, 0.1, 0.09), Arena.matte(STEEL * 0.72), Vector3(0, 0.62, 0.1))) # a spike at the axe's back
 		root.add_child(Arena.mesh_box(Vector3(0.028, 0.05, 0.07), Arena.matte(STEEL * 0.9), Vector3(0, 0.62, 0.17)))
 		shapes.haft = Arena.merge(root).mesh
 		root.free()
@@ -125,13 +125,13 @@ static func model(bitten := 0) -> Node3D:
 	root.add_child(b)
 	return root
 
-# --- Getting hold of it ---
+# --- Getting hold of the axe ---
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
 	arena = me.arena
 
-# Out of the head of somebody who's still alive. He dies of it.
+# Out of the head of an executioner who's still alive. The executioner dies of the pull.
 func pull(e: Node3D) -> bool:
 	if not me.holds.take("axe", self):
 		return false
@@ -171,7 +171,7 @@ func still() -> bool:
 func let_go() -> void:
 	me.limbs.lets_go()
 	swing = 9.0
-	if not loose: # it's still in his head
+	if not loose: # the axe is still in the executioner's head
 		if is_instance_valid(from) and from.gear:
 			from.gear.pulled = null
 		gone()
@@ -182,13 +182,13 @@ func gone() -> void:
 		look.queue_free()
 		look = null
 
-# Until you've really done it: first what V does, and once it's quiet where it goes.
+# Until the player has really cut and put away the axe: first what V does, and once the floor is quiet where the axe goes.
 func says() -> String:
 	if not loose or t < PULL.over or swing < 1.2 or me.grabs.what not in ["", "throat"]: # what's before you comes first, and there F does something else
 		return ""
 	if arena.hud.learnt("cuts") < 3:
 		return "[V] Cut enemies in half"
-	return "[V] Keep it down: into your belt" if arena.hud.learnt("stowed") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
+	return "[V] Keep V down: into your belt" if arena.hud.learnt("stowed") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
 
 func more() -> Array:
 	return ["each enemy takes a piece out of the blade"] if says().begins_with("[V]") else []
@@ -196,7 +196,7 @@ func more() -> Array:
 func out() -> bool:
 	return me.holds.has("axe")
 
-# V kept down: into your belt. Returns whether it went there, and not in the middle of a swing.
+# V kept down: into the player's belt. Returns whether the axe went there, and not in the middle of a swing.
 func stows() -> bool:
 	if not loose or not wanted or swing < AGAIN:
 		return false
@@ -210,22 +210,22 @@ func stows() -> bool:
 	arena.hud.learn.call("stowed")
 	return true
 
-# And again: out of it.
+# V kept down again: out of the belt.
 func draws() -> void:
 	wanted = true
 	loading = 0.0
 	arena.play("sleeve", null, 1.1, 2)
 	arena.hud.learn.call("drawn")
 
-# Whether that would get it into your hand: not with an arm in it already, or with an arrow.
+# Whether V would get the axe into the player's hand: not with an arm in the hand already, or with an arrow.
 func can_draw() -> bool:
 	return loose and not wanted and me.holds.free_for("axe") and not me.one.arrow() and not me.graft.blow
 
 # Until you've done that once (signs.gd).
 func waits() -> String:
-	return "[V] Keep it down: take your axe out" if arena.hud.learnt("drawn") < 1 and me.grabs.what == "" and can_draw() else ""
+	return "[V] Keep V down: take your axe out" if arena.hud.learnt("drawn") < 1 and me.grabs.what == "" and can_draw() else ""
 
-# You need both hands to reload what you have in the other. Not while you couldn't begin with that anyway, or it would go in and out
+# The player needs both hands to reload the gun in the right hand. Not while the player couldn't begin to reload anyway, or the axe would go in and out
 # of your belt as long as you run.
 func lends_a_hand() -> void:
 	if out() and loose and swing > AGAIN * 0.7 and not busy():
@@ -267,7 +267,7 @@ func step(delta: float) -> void:
 	if swing >= lands and swing - delta < lands and out():
 		strike()
 
-# It doesn't want to come.
+# The axe doesn't want to come.
 func wrench() -> void:
 	var e := from
 	var before := t - get_step()
@@ -288,7 +288,7 @@ func wrench() -> void:
 		return
 	if not arena.coop:
 		comes_out(e)
-	elif asked < 0: # somebody else may have it by the haft as well
+	elif asked < 0: # a friend may have the axe by the haft as well
 		asked = 0.0
 		arena.carriers.wants_skull(e.tag)
 	else:
@@ -334,7 +334,7 @@ func comes_out(e: Node3D) -> void:
 	e.sliced = true
 	e.spared = 0
 	e.doomed = true
-	if not head.has("gone"): # it opens where the blade was
+	if not head.has("gone"): # the head opens where the blade was
 		var off := Gore.cut(head, Plane(turned.basis.x.normalized(), head.mesh.global_position + turned.basis.x.normalized() * 0.03))
 		if off:
 			e.shatter_piece(off, 2)
@@ -357,7 +357,7 @@ func hit() -> bool:
 	arena.play("whip", null, 0.75, 1)
 	return true
 
-# It gets there: everybody in front of you, in the order the blade does.
+# The swing gets there: everybody in front of the player, in the order the blade meets the bodies.
 func strike() -> void:
 	var way: Vector3 = me.camera.global_basis * SWINGS[which].sweep.normalized()
 	var normal: Vector3 = (me.camera.global_basis * SWINGS[which].sweep.normalized().cross(Vector3.FORWARD)).normalized()
@@ -401,14 +401,14 @@ func strike() -> void:
 			return
 		notch(e)
 
-# Whether there's nothing between you and him that would stop it.
+# Whether there's nothing between the player and the enemy that would stop the axe.
 func reaches(e: Node3D) -> bool:
 	var chest: Vector3 = me.position + Vector3.UP * 1.35
 	var low := 0.35 if e.health <= 0 or e.crawling else 1.0
 	return arena.ray(chest, e.position + Vector3.UP * low, Arena.WORLD).is_empty() or arena.ray(chest, e.position + Vector3.UP * 1.6, Arena.WORLD).is_empty() and low == 1.0
 
-# What else is in its way: a door flies off its hinges into whoever is behind it, a crate splits, a window breaks. Stone doesn't, and you
-# feel that. nobody: it met nobody. Returns whether there was anything.
+# What else is in the axe's way: a door flies off the hinges into anybody behind the door, a crate splits, a window breaks. Stone doesn't, and the player
+# feels the stone. nobody: the axe met nobody. Returns whether there was anything.
 func chop(way: Vector3, nobody: bool) -> bool:
 	var from: Vector3 = me.position + Vector3.UP * 1.35
 	var ahead: Vector3 = -me.basis.z
@@ -416,7 +416,7 @@ func chop(way: Vector3, nobody: bool) -> bool:
 	var stone := {}
 	for p: Dictionary in arena.shell.panes if arena.shell else []:
 		var off: Vector3 = arena.shell.to_global(p.at) - from
-		var far := off.dot(p.out) # they're wide, so it's about where you'd hit one, not where its middle is
+		var far := off.dot(p.out) # panes are wide, so what counts is about where the player would hit a pane, not where the pane's middle is
 		if p.broken or far < 0 or far > REACH - 0.3 or ahead.dot(p.out) < 0.5 or absf(off.y) > 1.8:
 			continue
 		var meets := ahead * far / ahead.dot(p.out)
@@ -487,7 +487,7 @@ func cut(e: Node3D, plane: Plane, normal: Vector3, way: Vector3) -> void:
 			e.gash(plane, way)
 			e.stagger(way, 14)
 		return
-	if e.pieces.size() < 11: # a crow, or what gets out of them
+	if e.pieces.size() < 11: # a crow, or a parasite out of a host
 		e.halve(plane.project(e.position) - e.position, normal, way, 9999, 6.0)
 		return
 	e.sliced = true
@@ -504,7 +504,7 @@ func cut(e: Node3D, plane: Plane, normal: Vector3, way: Vector3) -> void:
 	elif e.rising > 0 and not e.pieces[1].has("gone"):
 		e.sever(1, way * 4 + Vector3.UP * 5)
 
-# A piece of the blade stays in them.
+# A piece of the blade stays in the body.
 func notch(e: Node3D) -> void:
 	if look:
 		look.get_node("blade").mesh = worn(bites)
@@ -516,7 +516,7 @@ func notch(e: Node3D) -> void:
 		bit.fastest = 5
 		bit.life = 0.9
 
-# What's left of it stays in the last one, and you're holding a stick.
+# What's left of the blade stays in the last body, and the player is holding a stick.
 func breaks(e: Node3D) -> void:
 	broken = true
 	arena.play("split_wood", null, 1.1, 4)
@@ -533,14 +533,14 @@ func breaks(e: Node3D) -> void:
 		e.pieces[0].mesh.add_child(stays)
 		stays.position = Vector3(0.05, 0.02, -0.2)
 		stays.rotation = Vector3(0.4, 0.6, 1.2)
-	if look: # and the stick goes after it
+	if look: # and the stick goes after the blade
 		look.get_node("blade").hide()
 		arena.toss(look.get_node("haft"), me.basis * Vector3(-1.5, 2.4, -2.6) + me.velocity, "clack")
 	me.holds.end("axe")
 	me.limbs.lets_go()
 	gone()
 
-# You're dead, and it lies there.
+# The player is dead, and the axe lies there.
 func drops() -> void:
 	var was := look.global_transform if look and look.visible else Transform3D(Basis(), me.position + Vector3.UP)
 	me.holds.end("axe")
@@ -548,7 +548,7 @@ func drops() -> void:
 	arena.carriers.lays("axe", was, me.basis * Vector3(-1, 1.5, -1.5), bites)
 	gone()
 
-# --- Where it is ---
+# --- Where the axe is ---
 
 static func turned(way: Vector3, edge: Vector3) -> Basis:
 	var y := way.normalized()
@@ -584,11 +584,11 @@ func draw_at() -> void:
 		look = model(bites)
 		look.top_level = true
 		arena.game.add_child(look)
-	if not loose: # it's in his head, and your fist is on it
+	if not loose: # the axe is in the executioner's head, and the player's fist is on the haft
 		look.hide()
 		if is_instance_valid(from) and from.gear:
 			at = from.gear.at_rest()
-			hold_at = clampf((at.affine_inverse() * (me.camera.global_transform * Vector3(-0.2, -0.05, -0.3))).y, -0.2, 0.42) # wherever on it you get to
+			hold_at = clampf((at.affine_inverse() * (me.camera.global_transform * Vector3(-0.2, -0.05, -0.3))).y, -0.2, 0.42) # wherever on the haft the player gets to
 		return
 	hold_at = lerpf(hold_at, 0.0, 0.12)
 	var eyes: Transform3D = me.camera.global_transform.orthonormalized()
@@ -603,7 +603,7 @@ func draw_at() -> void:
 	look.visible = up > 0.02 and not me.suit
 	look.global_transform = at
 
-# Your fist is round the haft, and its back is to your elbow.
+# The player's fist is round the haft, and the back of the fist is to the player's elbow.
 func fist() -> Transform3D:
 	var y := at.basis.y.normalized()
 	var here := at.origin + y * hold_at
@@ -615,7 +615,7 @@ func fist() -> Transform3D:
 
 # --- One that lies about ---
 
-# It comes down turning over and over, and stands there with its blade in the floor.
+# The axe comes down turning over and over, and stands there with the blade in the floor.
 class Lying extends Node3D:
 	const FALLS := 14.0
 	var arena: Node3D
@@ -665,12 +665,12 @@ class Lying extends Node3D:
 			arena.carriers.gone(self)
 			queue_free()
 
-	# Whether what it stands in is still there: crates break, and bosses tear holes in the roof.
+	# Whether what the axe stands in is still there: crates break, and bosses tear holes in the roof.
 	func holds() -> bool:
 		var tip := global_transform * (HEAD_AT + Vector3(0, 0.02, -0.08))
 		return not arena.ray(tip + Vector3.UP * 0.35, tip + Vector3.DOWN * 0.3, Arena.SOLID).is_empty()
 
-	# Somebody has it now. yours: you.
+	# A player has the axe now. yours: the player at this machine.
 	func taken(yours: bool) -> void:
 		arena.carriers.gone(self)
 		if yours:

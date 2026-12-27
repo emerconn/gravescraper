@@ -1,8 +1,8 @@
 extends "res://test/test_fps.gd"
-# No enemy may keep a floor from ending because the player can't find it. ./test.sh runs all of it as the suite `lost`, and one part goes like this:
+# No enemy may keep a floor from ending because the player can't find that enemy. ./test.sh runs the whole file as the suite `lost`, and one part goes like this:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_lost.gd -- lost swung_over
 const Throat := preload("res://game/throat.gd")
-const TIPS := 30 # it was 1 in 400
+const TIPS := 30 # the enemy got stuck 1 time in 400
 const TOWER := 811471 # where the user looked for one on floor 2
 
 var a
@@ -82,7 +82,7 @@ func hangs_at(it: Array) -> bool:
 	await frames(50)
 	return p.edge.hangs() and p.edge.room() != Vector3.INF
 
-# Alive, and neither on his feet nor on his way down.
+# Alive, and neither standing nor on the way down.
 func hung(all: Array) -> Array:
 	return all.filter(func(e) -> bool: return is_instance_valid(e) and not e.is_queued_for_deletion() and e.health > 0 and not e.goes_down and not e.parts.is_empty())
 
@@ -95,9 +95,9 @@ func settles(all: Array, secs: float) -> void:
 		if hung(all).is_empty():
 			return
 
-# --- What put them there ---
+# --- What put the stuck zombies there ---
 
-# The player swings up, and somebody is only just on his last steps to the edge. He went through the parapet and stayed in it.
+# The player swings up, and a zombie is only just on the last steps to the edge. The zombie went through the parapet and stayed in the stone.
 func swung_over() -> void:
 	for n: int in [1, 2, 3]:
 		await floor_of(n)
@@ -126,7 +126,7 @@ func swung_over() -> void:
 		await settles(all, 8)
 		check(met > 2 and hung(all).is_empty(), "floor %d: the player swings up over %d who are only just coming, and none stays in the wall (%d did: %s)" % [n, met, hung(all).size(), where(hung(all))])
 
-# The player gets up while one of them is on his way past, or on his leg.
+# The player gets up while a zombie is on the way past, or on the player's leg.
 func let_go_of() -> void:
 	await floor_of(2)
 	var all := []
@@ -149,7 +149,7 @@ func let_go_of() -> void:
 				p.edge.below.append(w)
 				w.takes_your_leg()
 		await frames(8 + all.size() * 2)
-		if mood == "clings": # the player's legs come in over the stone, and he with them
+		if mood == "clings": # the player's legs come in over the stone, and the zombie with the legs
 			for i in 14:
 				w.pivot = w.pivot.lerp(p.edge.inside(w.x) + Vector3.DOWN * 0.9, 0.12)
 				w.place(w.pivot, 0.1)
@@ -158,9 +158,9 @@ func let_go_of() -> void:
 		await frames(5)
 	ready_again()
 	await settles(all, 8)
-	check(all.size() > 8 and hung(all).is_empty(), "the player gets up in the middle of it (%s), and nobody stays in the wall (%d of %d did: %s)" % [moods, hung(all).size(), all.size(), where(hung(all))])
+	check(all.size() > 8 and hung(all).is_empty(), "the player gets up while zombies pass or cling (%s), and nobody stays in the wall (%d of %d did: %s)" % [moods, hung(all).size(), all.size(), where(hung(all))])
 
-# Somebody comes in over the edge and is thrown, shot off his feet or lifted half way.
+# A zombie comes in over the edge and is thrown, shot down or lifted half way.
 func hit_on_the_way_in() -> void:
 	for other: bool in [true, false]:
 		var all := []
@@ -193,7 +193,7 @@ func hit_on_the_way_in() -> void:
 			stuck += hung(all).size()
 			if hung(all):
 				print("NOTE ", where(hung(all)))
-		check(many > 60 and stuck == 0, "%s: %d are hit while they climb over the edge, and none hangs in it for good (%d did)" % ["a rig" if other else "a roof", many, stuck])
+		check(many > 60 and stuck == 0, "%s: %d are hit while the zombies climb over the edge, and none hangs in the edge for good (%d did)" % ["a rig" if other else "a roof", many, stuck])
 
 # Held by the throat and tipped over the edge right beside a corner, whose post is as high as the window.
 func tipped_at_a_corner() -> void:
@@ -222,9 +222,9 @@ func tipped_at_a_corner() -> void:
 		await frames(4)
 	ready_again()
 	await settles(all, 12)
-	check(all.size() > TIPS / 2 and hung(all).is_empty(), "%d are tipped over the edge right beside a corner, and none hangs in its post (%d did: %s)" % [all.size(), hung(all).size(), where(hung(all))])
+	check(all.size() > TIPS / 2 and hung(all).is_empty(), "%d are tipped over the edge right beside a corner, and none hangs in the corner post (%d did: %s)" % [all.size(), hung(all).size(), where(hung(all))])
 
-# However somebody got there: across a parapet, under the edge of the floor, over a window, in a corner.
+# However a zombie got there: across a parapet, under the edge of the floor, over a window, in a corner.
 func stuck_anywhere() -> void:
 	for n: int in [2, 1]:
 		await floor_of(n)
@@ -241,11 +241,11 @@ func stuck_anywhere() -> void:
 			e.thrown = true
 			all.append(e)
 		await settles(all, 14)
-		check(hung(all).is_empty(), "floor %d: %d of them half in the stone, and after a while all of them are up or gone (%d weren't: %s)" % [n, all.size(), hung(all).size(), where(hung(all))])
+		check(hung(all).is_empty(), "floor %d: %d zombies half in the stone, and after a while all the zombies are up or gone (%d weren't: %s)" % [n, all.size(), hung(all).size(), where(hung(all))])
 
-# --- Whoever has lost the player ---
+# --- Zombies who have lost the player ---
 
-# The last one has a long way round. He mustn't go under again and again on it, but he has to when he gets nowhere.
+# The last zombie has a long way round. The zombie mustn't go under again and again on the way, but has to when the zombie gets nowhere.
 func long_ways() -> void:
 	await floor_of(2)
 	p.position = a.by_stairs(0, 3.0) + Vector3.UP * (a.floor_y(2) + 0.05)
@@ -282,7 +282,7 @@ func long_ways() -> void:
 	var way: Array = a.path(stands.position, p.position)
 	check(way.size() < far[0][0], "and comes out nearer (%d cells to go instead of %d)" % [way.size(), far[0][0]])
 
-# The last one grows. Under the low end of a ramp he couldn't get away any more.
+# The last zombie grows. Under the low end of a ramp the zombie couldn't get away any more.
 func under_ramps() -> void:
 	await floor_of(2, true)
 	p.position = a.by_stairs(0, 3.0) + Vector3.UP * (a.floor_y(2) + 0.05)
@@ -318,11 +318,11 @@ func under_ramps() -> void:
 		if is_instance_valid(a.rush.ember):
 			a.rush.ember.queue_free()
 	a.rush.last_one = null
-	check(all.size() > 4 and stuck.is_empty(), "the last one gets out from under a ramp, however much he grows there (%d places, stuck: %s)" % [mini(all.size(), 60), stuck])
+	check(all.size() > 4 and stuck.is_empty(), "the last zombie gets out from under a ramp, however much the zombie grows there (%d places, stuck: %s)" % [mini(all.size(), 60), stuck])
 
 # --- And whatever nobody has thought of ---
 
-class Never extends RefCounted: # has hold of somebody and never lets go
+class Never extends RefCounted: # has hold of a zombie and never lets go
 	func step(_delta: float) -> bool:
 		return true
 	func let_go(_falls := true) -> void: pass
@@ -331,7 +331,7 @@ class Never extends RefCounted: # has hold of somebody and never lets go
 	func went_limp() -> void: pass
 	func goes_off() -> void: pass
 
-# Two of them, as far away as it gets, each held there in every step by its function in `keeps` until somebody comes for them. for_ever: also after that.
+# Two enemies, as far away as possible, each held there in every step by a function in `keeps` until astray.gd comes for the two. for_ever: also after that.
 func two_left(kinds: Array, keeps: Array, for_ever := false, n := 2) -> Dictionary:
 	await floor_of(n)
 	p.position = a.by_stairs(0, 3.0) + Vector3.UP * (a.floor_y(n) + 0.05)
@@ -366,14 +366,14 @@ func two_left(kinds: Array, keeps: Array, for_ever := false, n := 2) -> Dictiona
 		if sent < 0 and astray and astray.sent.size() == 2:
 			sent = secs
 		if sent > 0 and there < 0 and not for_ever and Engine.get_physics_frames() % 10 == 0:
-			p.rotation.y += 0.3 # the player looks round for them
+			p.rotation.y += 0.3 # the player looks round for the enemies
 			for e: Variant in them:
 				if is_instance_valid(e) and e not in seen and astray.is_met(e):
 					seen.append(e)
 			if seen.size() == 2:
 				there = secs
 		if there > 0:
-			for e in get_nodes_in_group("enemies"): # a host has somebody in it
+			for e in get_nodes_in_group("enemies"): # a host has a parasite inside
 				if "crust" in e:
 					e.crust = 0
 				a.slay(e)
@@ -407,20 +407,20 @@ func nobody_is_lost() -> void:
 			e.lands_at = at
 			e.peeks = 99.0
 			e.rising = e.RISE * 0.5,
-		"off by itself": func(e, _at: Vector3) -> void:
+		"off without physics": func(e, _at: Vector3) -> void:
 			e.set_physics_process(false),
 		"frozen": with.call("frozen", 99.0), "getting up": with.call("getting_up", 99.0), "pinned": with.call("pinned", 99.0), "listening": with.call("harks", 99.0), "called by a bell": with.call("called", Vector3(9, 0, 9)),
-		"on an edge": with.call("upset", never), "in somebody's fist": with.call("clutch", never), "nailed to a wall": with.call("stake", never), "in a current": with.call("volts", never),
+		"on an edge": with.call("upset", never), "in a player's fist": with.call("clutch", never), "nailed to a wall": with.call("stake", never), "in a current": with.call("volts", never),
 	}
 	var names := states.keys()
 	for k in range(0, names.size(), 2):
 		var got := await two_left(["walker", "runner"], [states[names[k]], states[names[k + 1]]])
 		check(got.sent > 0 and got.there > 0 and got.ended, "one is %s, the other %s: both come to the player, and the floor ends (%s)" % [names[k], names[k + 1], got])
 	for two: Array in [["spitter", "host"], ["brute", "leech"], ["summoner", "necromancer"], ["crow", "floater"], ["gargoyle", "walker"]] + ([a.Carrier.WHO.keys().slice(0, 2)] if a.Carrier.WHO.size() > 1 else []):
-		var got := await two_left(two, [states[names[0]], states[names[0]]], false, 1 if two[0] in ["crow", "gargoyle"] else 2) # those only come where there's a sky
+		var got := await two_left(two, [states[names[0]], states[names[0]]], false, 1 if two[0] in ["crow", "gargoyle"] else 2) # crows and gargoyles only come where there's a sky
 		check(got.sent > 0 and got.there > 0 and got.ended, "a %s and a %s under the floor: both come to the player, and the floor ends (%s)" % (two + [got]))
 	var got := await two_left(["walker", "walker"], [states[names[0]], states[names[1]]], true)
-	check(got.sent > 0 and got.ended and got.secs < 32, "whoever can't come, whatever anybody does, is gone, and the floor ends (%s)" % got)
+	check(got.sent > 0 and got.ended and got.secs < 32, "an enemy who can't come, whatever anybody does, is gone, and the floor ends (%s)" % got)
 	# Nobody lets in who's still to come
 	await floor_of(2)
 	a.timer = 0.0
@@ -438,14 +438,14 @@ func nobody_is_lost() -> void:
 		if a.alive > 0:
 			came = i / 60.0
 			break
-	check(came > 0, "whoever is still to come and never does comes now (%.1f s)" % came)
+	check(came > 0, "an enemy who is still to come and never does comes now (%.1f s)" % came)
 
-# What it has to leave alone.
+# What astray.gd has to leave alone.
 func takes_its_time() -> void:
 	if not a.get("astray"):
 		return
-	for what: String in ["nothing", "the clock is stopped", "three are left", "more are to come", "a boss", "the heap", "the last one screams", "he's in the player's fist", "the player sees him", "he's right behind the player", "he was just hit", "a job to do", "a dark floor", "those who climb back", "the player hangs from the edge", "the crane has it"]:
-		await floor_of({"the crane has it": 7, "a job to do": 4}.get(what, 2))
+	for what: String in ["nothing", "the clock is stopped", "three are left", "more are to come", "a boss", "the heap", "the last one screams", "the zombie is in the player's fist", "the player sees the zombie", "the zombie is right behind the player", "the zombie was just hit", "a job to do", "a dark floor", "zombies climb back", "the player hangs from the edge", "the crane has the floor"]:
+		await floor_of({"the crane has the floor": 7, "a job to do": 4}.get(what, 2))
 		p.position = a.by_stairs(0, 3.0) + Vector3.UP * (a.floor_y(a.wave) + 0.05)
 		a.timer = 0.0
 		a.rush.mood = "calm"
@@ -473,27 +473,27 @@ func takes_its_time() -> void:
 				e.sees = true
 				e.velocity = Vector3.ZERO
 				match what:
-					"the player sees him":
+					"the player sees the zombie":
 						e.position = p.position - p.basis.z * 9
 						e.position = p.position + (p.position.direction_to(e.position)) * 5
 						aim(p, e.position + Vector3.UP)
-					"he's right behind the player": e.position = p.position + p.basis.z * 2.5
+					"the zombie is right behind the player": e.position = p.position + p.basis.z * 2.5
 					_:
 						e.position = at + Vector3.DOWN * 2.4
 			match what:
 				"the last one screams": all[0].swallows = 1.0
-				"he was just hit":
+				"the zombie was just hit":
 					if i == 5: all[0].health -= 5
-				"he's in the player's fist":
+				"the zombie is in the player's fist":
 					fist = fist if fist else Never.new()
 					all[0].clutch = fist
 					p.holds.on["test"] = fist
 				"the player hangs from the edge": p.edge.how = "hangs"
-				"those who climb back": a.debt.phase = "over"
+				"zombies climb back": a.debt.phase = "over"
 			await physics_frame
 		p.holds.on.erase("test")
 		if what == "the player hangs from the edge":
 			p.edge.how = ""
-		check(a.astray.sent.is_empty() == (what != "nothing"), "%s: %s" % [what, "they come" if what == "nothing" else "nobody is fetched"])
+		check(a.astray.sent.is_empty() == (what != "nothing"), "%s: %s" % [what, "the zombies come" if what == "nothing" else "nobody is fetched"])
 		a.debt.phase = ""
 		clear(a)

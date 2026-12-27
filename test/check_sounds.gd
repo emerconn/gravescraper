@@ -535,7 +535,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.7).timeout
 			assert("ankle_lock" in a.heard and "body_drag" in a.heard)
 		"roof":
-			# A minute on floor four. Stage the entrances in the open stairwell, let them hunt and fight.
+			# A minute on floor four. Stage the entrances in the open stairwell, let the zombies hunt and fight.
 			seed(4)
 			a.go_to_floor(4)
 			if a.goal: # End the blackout before staging the entrances.
@@ -1632,7 +1632,7 @@ func encounter(a, which: String) -> bool:
 			assert("knuckle" in a.heard and "stomp" in a.heard)
 			if is_instance_valid(ram):
 				ram.kick = Vector3(0, 5, -3)
-				ram.die() # overkill blows it apart before the body can land
+				ram.die() # overkill blows the ram apart before the body can land
 			await create_timer(1.65).timeout
 			assert("topple" in a.heard)
 			a.smash(CRATE, Vector3.BACK)

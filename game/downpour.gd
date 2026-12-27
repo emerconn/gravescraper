@@ -1,14 +1,14 @@
 extends Node3D
 # What comes out of a bloated one (floater.gd): acid pours down on everyone underneath, friend or foe, and leaves a pool that
-# goes on burning whoever stands in it for a while.
+# goes on burning everybody who stands in the pool for a while.
 
 const Arena := preload("res://game/arena.gd")
 const Orb := preload("res://game/orb.gd")
 const WIDE := 3.1 # metres to each side
-const FALLS := 0.35 # seconds until it's down
+const FALLS := 0.35 # seconds until the acid is down
 const POURS := 1.0
 const LASTS := 6.5
-const HURTS := {you = 30, them = 140, bite = 4, bites = 16} # at once, and then every half second in the pool. Theirs grow with the floor
+const HURTS := {you = 30, them = 140, bite = 4, bites = 16} # at once, and then every half second in the pool. The zombies' numbers grow with the floor
 
 static var pools: Array[Mesh] = []
 
@@ -16,14 +16,14 @@ var arena: Node3D
 var time := 0.0
 var top := Vector3.ZERO
 var landed := false
-var ours := true # you did it: it hurts zombies only on your machine, or it would once for each player
+var ours := true # this player burst the floater: the acid hurts zombies only on this player's machine, or the acid would hurt once for each player
 var bite := 0.6
 var pool: MeshInstance3D
 
 func _ready() -> void:
 	top = position
 	var floor_hit: Dictionary = arena.ray(position, position + Vector3.DOWN * 12, Arena.WORLD)
-	if floor_hit: # or it's over a gap, and all of it goes down to the street
+	if floor_hit: # or the floater is over a gap, and all the acid goes down to the street
 		position = floor_hit.position
 		pool = MeshInstance3D.new()
 		pool.mesh = pool_mesh(randi() % 3)
@@ -59,7 +59,7 @@ func _physics_process(delta: float) -> void:
 	if not landed:
 		return
 	pool.scale = Vector3.ONE * smoothstep(0, 0.5, time - FALLS) * smoothstep(0, 1.6, LASTS - time)
-	if randf() < 0.35: # it boils
+	if randf() < 0.35: # the pool boils
 		var at := position + Vector3(randfn(0, 0.8), 0.05, randfn(0, 0.8)) * pool.scale.x
 		arena.apart = true # everybody has this pool
 		var b = arena.burst(at, Orb.ACID, 3, 0.07)
@@ -104,7 +104,7 @@ func land() -> void:
 			arena.splat(hit.position, hit.normal, randf_range(0.3, 0.9), Color("5d8a1a"))
 	if ours and pool:
 		arena.rush.deafened(arena.blast.bind(position + Vector3.UP, WIDE + 0.5, int(HURTS.them * arena.Enemy.toughness(arena.wave)), false))
-	var you: Vector3 = arena.player.position # anywhere on its way down, because it goes through grating
+	var you: Vector3 = arena.player.position # anywhere on the acid's way down, because the acid goes through grating
 	if Vector2(you.x - top.x, you.z - top.z).length() < WIDE and you.y < top.y and (not pool or you.y > position.y - 1.6):
 		arena.player.hurt(HURTS.you, top)
 

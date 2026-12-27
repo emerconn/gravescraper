@@ -1,12 +1,12 @@
 extends RefCounted
 # Makes each theme look like somewhere. Walls and crates get a builder each, and open floor gets clutter you can walk over.
-# Everything here is only for show and stays inside the cells of its wall or crate; collision is made in arena.gd.
+# Everything here is only for show and stays inside the cells of the wall or crate; collision is made in arena.gd.
 
 const Arena := preload("res://game/arena.gd")
 const H := 4.0 # walls
 const LOW := 1.2 # crates
 
-var grates: Array[Vector3] = [] # glowing ones, which are more than decoration (vents.gd)
+var grates: Array[Vector3] = [] # glowing grates, which are more than decoration (vents.gd)
 var boxes := [] # what has been added: [where, size, material] of each, for Arena.batch
 var rng := RandomNumberGenerator.new()
 var look: Dictionary
@@ -16,10 +16,10 @@ func _init(theme: Dictionary, random_seed: int) -> void:
 	rng.seed = random_seed
 
 static var made := {}
-var stuff := "" # what all of it is made of (laid.gd), or by its colour
+var stuff := "" # what all the boxes are made of (laid.gd), or by the colour
 var edge := 0.022 # how much of each box's edges is worn. 0 for many that make up one thing
 
-# what: what it's made of (laid.gd), if that isn't plain from its colour.
+# what: what the box is made of (laid.gd), if the colour doesn't make that plain.
 func paint(color: String, shine := 0.0, what := stuff) -> Material:
 	if not what and shine and look.get("wall") in ["neon", "tile"]: # lacquer and chrome don't rust
 		what = "gunmetal"
@@ -29,7 +29,7 @@ func paint(color: String, shine := 0.0, what := stuff) -> Material:
 		made[key] = Arena.Paint.thing(what if what else Arena.Paint.guess(hue, shine), hue * 1.15, shine * 0.7, 0.95 - shine * 0.55, {edge = edge, stands = 0.0 if look.is_empty() else 1.0})
 	return made[key]
 
-# The body of a wall. Its stones are where they are in the world, so they go on from one cell to the next.
+# The body of a wall. The stones are where the stones are in the world, so the stones go on from one cell to the next.
 func built(color: String, what: String, shine := 0.0) -> Material:
 	var key := [color, shine, what]
 	if key not in made:
@@ -39,7 +39,7 @@ func built(color: String, what: String, shine := 0.0) -> Material:
 		made[key] = m
 	return made[key]
 
-static var candles := {} # everything small that glows in a theme, as [color, power]: rush.gd lets it go down with the lamps
+static var candles := {} # everything small that glows in a theme, as [color, power]: rush.gd lets the glow go down with the lamps
 
 func lit(color: String, power := 2.0) -> Material:
 	if not look:
@@ -62,14 +62,14 @@ func wall(at: Vector3, sides: Array) -> void:
 func crate(at: Vector3) -> void:
 	call("crate_" + look.crate, at)
 
-# Calls back for each open side: which way it faces, and its middle on the face of the wall.
+# Calls back for each open side: which way the side faces, and the side's middle on the face of the wall.
 func faces(at: Vector3, sides: Array, each: Callable) -> void:
 	for i in 4:
 		if sides[i]:
 			var way: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][i]
 			each.call(way, at + way, absf(way.x) > 0)
 
-# A size given as along the wall, up, and out of it.
+# A size given as along the wall, up, and out of the wall.
 static func flat(along: float, up: float, out: float, turned: bool) -> Vector3:
 	return Vector3(out, up, along) if turned else Vector3(along, up, out)
 
@@ -78,13 +78,13 @@ static func aside(by: float, turned: bool) -> Vector3:
 
 # --- Ceilings, 0.25 thick on top of the walls ---
 
-# cell: which one, so pipes and beams run on from one to the next. open: whether you can stand under it.
+# cell: which cell, so pipes and beams run on from one cell to the next. open: whether the player can stand under the ceiling.
 func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 	var up := at + Vector3.UP * (H + 0.125)
 	var under := at + Vector3.UP * H
 	var plate := func(color: String, shine := 0.0) -> void: add(Vector3(2, 0.25, 2), up, paint(color, shine))
 	match look.wall:
-		"office": # tiles in a grid, and some of them have come down
+		"office": # tiles in a grid, and some tiles have come down
 			plate.call("2b3038")
 			if open:
 				for x: float in [-0.5, 0.5]:
@@ -99,7 +99,7 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 			if open and cell.y % 3 == 0:
 				add(Vector3(2, 0.16, 0.16), under + Vector3(0, -0.18, -0.4), paint("6f7b77", 0.7))
 				add(Vector3(2, 0.1, 0.1), under + Vector3(0, -0.14, -0.1), paint("8a3a2a", 0.4))
-			if open and rng.randf() < 0.12: # it drips
+			if open and rng.randf() < 0.12: # the pipe drips
 				add(Vector3(some(0.4, 1.1), 0.012, some(0.4, 1.1)), under + Vector3(some(-0.4, 0.4), -0.008, some(-0.4, 0.4)), paint("4a5648"), Vector3(0, some(0, 3), 0))
 		"tank":
 			plate.call("2a2420", 0.3)
@@ -136,7 +136,7 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 				if rng.randf() < 0.2:
 					for k in 3:
 						add(Vector3(0.04, some(0.3, 1.1), 0.04), under + Vector3(some(-0.6, 0.6), -0.4, some(-0.6, 0.6)), paint("3b2a1a"), Vector3(some(-0.3, 0.3), 0, some(-0.3, 0.3)))
-		"hedge": # panes in a white frame, with the sky behind them, and what has grown up to them
+		"hedge": # panes in a white frame, with the sky behind the panes, and what has grown up to the panes
 			add(Vector3(2, 0.05, 2), up, glass("a8d8c0", 0.16))
 			for k: float in [-1, 1]:
 				add(Vector3(0.09, 0.22, 2), up + Vector3(k * 0.96, 0, 0), paint("d4dacc"))
@@ -234,7 +234,7 @@ func wall_office(at: Vector3, sides: Array) -> void:
 					for row in 4:
 						add(flat(0.76, 0.4, 0.03, turned), face + way * 0.04 + Vector3.UP * (0.36 + row * 0.46) + aside(k, turned), paint("8f938a", 0.4))
 						add(flat(0.2, 0.05, 0.03, turned), face + way * 0.065 + Vector3.UP * (0.42 + row * 0.46) + aside(k, turned), paint("2a2c2e"))
-			1: # a window into a dark room, someone's hand on it
+			1: # a window into a dark room, a hand on the glass
 				add(flat(1.5, 1.5, 0.04, turned), face - way * 0.03 + Vector3.UP * 1.9, paint("16222c", 0.9))
 				for k: float in [-0.78, 0, 0.78]:
 					add(flat(0.08, 1.6, 0.07, turned), face - way * 0.02 + Vector3.UP * 1.9 + aside(k, turned), paint("2b3038"))
@@ -265,7 +265,7 @@ func wall_tile(at: Vector3, sides: Array) -> void:
 				for row in 3:
 					add(flat(1.5, 0.78, 0.08, turned), face + Vector3.UP * (0.68 + row * 0.9), paint("8b9599", 0.9))
 					add(flat(0.36, 0.06, 0.06, turned), face + way * 0.07 + Vector3.UP * (0.68 + row * 0.9), paint("30363a", 0.8))
-			2: # something was dragged along it
+			2: # something was dragged along the wall
 				for k in 5:
 					add(flat(some(0.2, 0.5), 0.05, 0.012, turned), face - way * 0.012 + Vector3.UP * (1.2 + k * 0.06) + aside(-0.6 + k * 0.28, turned), paint("5a0b0b"))
 				add(flat(0.2, 0.22, 0.012, turned), face - way * 0.012 + Vector3.UP * 1.3 + aside(-0.75, turned), paint("5a0b0b"))
@@ -420,7 +420,7 @@ func crate_gurney(at: Vector3) -> void:
 			for k: float in [-0.34, 0.34]:
 				add(Vector3(0.05, 0.66, 0.05), at + Vector3(x + k, 0.36, z), paint("6f787c", 0.9))
 		add(Vector3(0.78, 0.12, 1.84), at + Vector3(x, 0.82, 0), paint("b8beb8"))
-		if rng.randf() < 0.75: # someone under a sheet
+		if rng.randf() < 0.75: # a body under a sheet
 			add(Vector3(0.52, 0.22, 1.2), at + Vector3(x, 0.98, 0.2), paint("ccd2cc"))
 			add(Vector3(0.3, 0.26, 0.32), at + Vector3(x, 1.0, -0.62), paint("ccd2cc"))
 			add(Vector3(0.36, 0.02, 0.4), at + Vector3(x, 1.1, some(-0.2, 0.3)), paint("6a0f0f"))
@@ -455,7 +455,7 @@ func crate_slot(at: Vector3) -> void:
 				add(Vector3(0.12, 0.14, 0.03), at + Vector3(x - 0.2 + k * 0.2, 0.92, side * 0.935), paint(["b01818", "d8a81c", "186a28"][rng.randi() % 3]))
 			add(Vector3(0.88, 0.05, 0.05), at + Vector3(x, 1.18, side * 0.9), lit(color, 2.6))
 
-# --- Clutter on open floor, all of it flat or thin ---
+# --- Clutter on open floor, all flat or thin ---
 
 func clutter(at: Vector3) -> void:
 	var spot := at + Vector3(some(-0.7, 0.7), 0, some(-0.7, 0.7))

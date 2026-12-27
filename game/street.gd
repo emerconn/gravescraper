@@ -1,25 +1,25 @@
 extends Node3D
 # What lies at the foot of the tower, 120 metres and more below: parked cars, street lamps, the stalls of a night market. And everybody
-# who goes over the edge, whoever or whatever sent them: they fall, turning, smaller and smaller, for four or five seconds, and then
-# they hit something. A car's roof caves in and its lights go on blinking, a lamp goes out, an awning tears. It stays that way.
-# So the more of them you've thrown down there, the more blinks when you look over the edge. Cars that were hit on an earlier floor
-# are still wrecks, but silent. Whoever hangs on a ledge instead, or climbs back up, is debt.gd's.
-# Two draw calls: all of it is boxes in one multimesh, and light on the ground in another. It's part of the city (city.gd).
+# and everything that goes over the edge, whatever the cause: the bodies fall, turning, smaller and smaller, for four or five seconds, and then
+# the bodies hit something. A car's roof caves in and the car's lights go on blinking, a lamp goes out, an awning tears. The damage stays.
+# So the more enemies the player has thrown down there, the more blinks when the player looks over the edge. Cars that were hit on an earlier floor
+# are still wrecks, but silent. A zombie that hangs on a ledge instead, or climbs back up, belongs to debt.gd.
+# Two draw calls: everything solid is boxes in one multimesh, and light on the ground in another. The street is part of the city (city.gd).
 
 const Arena := preload("res://game/arena.gd")
 const Kaboom := preload("res://game/kaboom.gd")
-const ROADS := [41.0, 57.0] # metres from the middle of the tower: between those is a street (STREETS in city.gd)
+const ROADS := [41.0, 57.0] # metres from the middle of the tower: between the two numbers is a street (STREETS in city.gd)
 const ROW := 13.0 # from one row of parked cars to the next
 const SPOT := 3.2 # and from one car to the next
-const CLEAR := 1.4 # metres it all keeps from the walls of the tower
+const CLEAR := 1.4 # metres that everything keeps from the walls of the tower
 const LAMPS := 15.0
-const FALLS := {pull = 14.0, most = 39.0} # metres a second², and how fast they fall in the end
+const FALLS := {pull = 14.0, most = 39.0} # metres a second², and how fast bodies fall in the end
 const AT_ONCE := 9 # falling, that you can see
 const LIE := 44 # bodies down there, before the oldest goes
-const PER_BODY := 13 # boxes: the body and its blood
-const AIMS := 8.5 # metres: the nearest thing worth hitting this close to where one would land is where he lands
+const PER_BODY := 13 # boxes: the body and the blood
+const AIMS := 8.5 # metres: the nearest thing worth hitting this close to where a body would land is where the body lands
 const RINGS := 16.0 # seconds a car can be heard anywhere on the roof. After that only at the edge
-const PASSES := 46.0 # metres below you, while you look: until then it's his own body that falls, and takes along whoever climbs there (debt.gd)
+const PASSES := 46.0 # metres below the player, while the player looks: until then the enemy's real body falls, and takes along any zombie that climbs there (debt.gd)
 
 const BOXES := """
 shader_type spatial;
@@ -27,7 +27,7 @@ render_mode unshaded;
 varying vec3 at;
 varying vec3 way;
 varying flat vec4 tint;
-varying flat vec4 look; // when it blinks, whether it does, which light it is, and how much falls on it
+varying flat vec4 look; // when the box blinks, whether the box blinks, which light the box is, and how much light falls on the box
 """ + Kaboom.NOISE + Kaboom.LOOK + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -40,7 +40,7 @@ void fragment() {
 	float power_on = lit(at.xz) * (1.0 - glare * 0.8);
 	float face = way.y > 0.5 ? 1.0 : 0.45 + 0.2 * abs(way.x);
 	vec3 color = tint.rgb * face * (0.07 + look.w * power_on) + tint.rgb * (vec3(1.5, 0.42, 0.1) * fire * 0.4 + vec3(5.0, 3.6, 2.2) * glare) * face;
-	float alarm = max(look.y, step(1.0, front) * passed(at.xz) * step(0.15, fire)); // the blast sets all of them off
+	float alarm = max(look.y, step(1.0, front) * passed(at.xz) * step(0.15, fire)); // the blast sets all alarms off
 	float blinks = step(0.5, fract(TIME * (1.2 + look.x * 0.5) + look.x * 7.0));
 	if (look.z > 2.5) { color = tint.rgb * (0.06 + 2.6 * power_on); }
 	else if (look.z > 1.5) { color = mix(tint.rgb * 0.12, vec3(3.2, 3.0, 2.4), alarm * (1.0 - blinks)); }
@@ -97,16 +97,16 @@ var ground := 0.0
 var boxes := MultiMeshInstance3D.new()
 var lights := MultiMeshInstance3D.new()
 var spots: Array[Dictionary] = [] # everything one can land on
-var all := [] # while it's being built: [transform, colour, look]
+var all := [] # while the street is being built: [transform, colour, look]
 var glows := []
 var falling: Array[Dictionary] = []
-var air := Node3D.new() # who's on his way down: these are real, so they lean along with the city (city.gd). All places in here are the city's
+var air := Node3D.new() # the bodies on the way down: real nodes, so the bodies lean along with the city (city.gd). All places in here are the city's
 var bodies := 0 # so far
-var first_body := 0 # the box where they begin
-var fell := 0 # so many have been on their way down here
+var first_body := 0 # the box where the bodies begin
+var fell := 0 # so many bodies have been on the way down here
 var walls: Array[Rect2] = [] # of the tower, down there
 var bright: Array[Dictionary] = [] # the lamps and the stalls
-var todo := 0 # spots that don't know yet whether the tower stands on them
+var todo := 0 # spots that don't know yet whether the tower stands on the spot
 var near_boxes := [] # towers next to ours
 
 func setup(from: Node3D, city: Node3D) -> void:
@@ -119,12 +119,12 @@ func setup(from: Node3D, city: Node3D) -> void:
 	lights.sorting_offset = -100
 	for it: MultiMeshInstance3D in [boxes, lights]:
 		it.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		it.custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000) # always drawn, or the browser needs another shader for it the first time you look down
+		it.custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000) # always drawn, or the browser needs another shader for the street the first time the player looks down
 		add_child(it)
 		city.inks.append(it.material_override)
 	lay_down(city)
 
-# All of it, for this tower. The numbers of the spots mean the same for everybody on it.
+# The whole street, for this tower. The numbers of the spots mean the same for every player on the tower.
 func lay_down(city: Node3D) -> void:
 	for f in falling:
 		if f.node:
@@ -170,7 +170,7 @@ static func pile(from: Array, mesh: Mesh) -> MultiMesh:
 func lay_out(rng: RandomNumberGenerator) -> void:
 	var lot: float = ROADS[0] - 3.0
 	var z := -lot
-	while z < lot: # rows of cars with a lane between them, lamps in the lanes, and here and there somebody sells something
+	while z < lot: # rows of cars with a lane between the rows, lamps in the lanes, and here and there a market stall
 		var x := -lot
 		while x < lot:
 			var roll := rng.randf()
@@ -189,7 +189,7 @@ func lay_out(rng: RandomNumberGenerator) -> void:
 		for kerb: float in [ROADS[0] + 1.3, ROADS[1] - 1.3]:
 			var along := -ROADS[1]
 			while along < ROADS[1]:
-				if rng.randf() < 0.5 and (absf(along) < ROADS[0] - 3): # not where they cross
+				if rng.randf() < 0.5 and (absf(along) < ROADS[0] - 3): # not where the streets cross
 					add_car(Vector3(along, 0, kerb).rotated(Vector3.UP, side * PI / 2), side * PI / 2 + PI / 2 * (1 if kerb < 50 else -1), rng)
 				along += 6.4
 	bright = spots.filter(func(s: Dictionary) -> bool: return s.kind != "car")
@@ -265,7 +265,7 @@ func add_stall(at: Vector3, rng: RandomNumberGenerator) -> void:
 	add_glow(k, Vector3(0, 0.16, 0), Vector2(15, 14), Color(0.85, 0.42, 0.12))
 	done(s)
 
-# How much of all that light falls on it.
+# How much of all that light falls on the spot.
 func shine_on(s: Dictionary) -> void:
 	var much := 0.22
 	for l in bright:
@@ -280,14 +280,14 @@ func shine_on(s: Dictionary) -> void:
 		else:
 			all[s.first + k][2] = b[2]
 
-# The tower stands somewhere else on every floor, because the floors do. What would be in its walls isn't there.
+# The tower stands in another place on every floor, because the floors do. What would be in the tower's walls isn't there.
 func make_way(plan: Array) -> void:
 	walls.assign(plan)
 	todo = spots.size() * 2
 	for s in spots:
-		s.alarm = -1.0 # they go on blinking, but the horns are done for
+		s.alarm = -1.0 # the cars go on blinking, but the horns are done for
 
-# A few in each step: first what's in its walls, and then how much light that leaves.
+# A few in each step: first what's in the tower's walls, and then how much light that leaves.
 func look_after(s: Dictionary) -> void:
 	if todo < spots.size():
 		if not s.hidden:
@@ -313,7 +313,7 @@ func show_spot(s: Dictionary) -> void:
 
 # --- Who falls ---
 
-# Somebody has gone over the edge, dead or alive, and is on his way down. Whoever's machine he is on says where he'll land.
+# An enemy has gone over the edge, dead or alive, and is on the way down. The machine that owns the enemy says where the body will land.
 func takes(e: CharacterBody3D) -> void:
 	if e.pieces.size() < 11 or e.giant or e.follows: # a friend's doing, so we'll be told
 		return
@@ -326,11 +326,11 @@ func takes(e: CharacterBody3D) -> void:
 		arena.coop.net.tell("plunge", [e.tag, at, speed, to.i, to.at, float(to.secs), e.health > 0])
 	drops(e, at, speed, to, e.health > 0)
 
-# Where that ends: {i, at, secs}. i is what he lands on, -1 for the ground and -2 for the side of another tower.
+# Where the fall ends: {i, at, secs}. i is what the body lands on, -1 for the ground and -2 for the side of another tower.
 func where(at: Vector3, speed: Vector3) -> Dictionary:
 	var flat := (speed * Vector3(1, 0, 1)).limit_length(30)
 	var secs := time_to(at.y, speed.y)
-	if flat.length() > 9 and not arena.city.kaboom.sweeping(): # and not twenty of them at once
+	if flat.length() > 9 and not arena.city.kaboom.sweeping(): # and not twenty bodies at once
 		var a := Vector2(at.x, at.z)
 		var maybe := near_boxes.filter(func(b: Array) -> bool:
 			var c := Vector2(b[0].x, b[0].z)
@@ -391,7 +391,7 @@ func drops(e: CharacterBody3D, at: Vector3, speed: Vector3, to: Dictionary, aliv
 	if f.i >= 0 and f.i < spots.size():
 		spots[f.i].aimed += 1 # the next one gets another
 
-# What you see of him: the same pieces as they are now, without any of the rest.
+# What the player sees of the falling body: the same pieces as now, without any of the rest.
 func figure(e: CharacterBody3D, at: Vector3) -> Node3D:
 	var node := Node3D.new()
 	node.position = at
@@ -431,7 +431,7 @@ func _physics_process(delta: float) -> void:
 		if f.node:
 			f.node.position = f.at
 			f.node.rotate(f.axis, f.spin * delta)
-			f.skin.emission_energy_multiplier = 1.0 * smoothstep(0, 0.4, u) # paler the further down, or you'd lose him in the dark
+			f.skin.emission_energy_multiplier = 1.0 * smoothstep(0, 0.4, u) # paler the further down, or the player would lose the body in the dark
 			f.node.scale = Vector3.ONE * bigger(f.small - f.at.y, u)
 		if u >= 1:
 			falling.erase(f)
@@ -440,7 +440,7 @@ func _physics_process(delta: float) -> void:
 		if s.alarm >= 0:
 			ring(s, delta)
 
-# It's still his body. Returns whether it stays that way for now.
+# The real body still falls. Returns whether the real body goes on falling for now.
 func follows(f: Dictionary) -> bool:
 	var there: bool = is_instance_valid(f.body) and not f.body.parts.is_empty()
 	if there:
@@ -457,11 +457,11 @@ func follows(f: Dictionary) -> bool:
 	f.secs = maxf(time_to(f.at.y - (spots[f.i].high if f.i >= 0 and f.i < spots.size() else f.to.y - ground), -f.v), 0.1)
 	return false
 
-# And bigger than he'd be, so you can follow him all the way. For the last bit he's nearly the size of a man again, or he'd be as long as the car.
+# And bigger than real, so the player can follow the body all the way. For the last bit the body is nearly the size of a man again, or the body would be as long as the car.
 static func bigger(deep: float, u: float) -> float:
 	return 1 + minf(deep / 27, 3.0) * (1 - 0.6 * smoothstep(0.8, 1, u))
 
-# Somebody who let go of the wall is down (debt.gd). With friends everybody has him land somewhere else, so then it leaves nothing.
+# A zombie that let go of the wall is down (debt.gd). With friends the zombie lands in a different place on every machine, so then the fall leaves nothing.
 func comes_down(at: Vector3, kind: String) -> void:
 	if arena.coop:
 		return
@@ -474,7 +474,7 @@ func comes_down(at: Vector3, kind: String) -> void:
 func lands(f: Dictionary) -> void:
 	if f.node:
 		f.node.queue_free()
-	if f.i == -2: # through somebody's window
+	if f.i == -2: # through a window
 		var glass = arena.burst(arena.lean.seen(f.to), Color("ffd9a0"), 40, 0.35)
 		glass.fastest = 9
 		glass.life = 2.0
@@ -488,7 +488,7 @@ func lands(f: Dictionary) -> void:
 		heard("street_body", at, 1.0, 2)
 	lies(at, f.kind, 1.0 if not s or s.kind != "car" else 0.8)
 
-# What it does to what's there. Returns where he comes to lie.
+# What the body does to what's there. Returns where the body comes to lie.
 func hits(s: Dictionary, loud := true) -> Vector3:
 	s.hits += 1
 	var into: Transform3D = s.at
@@ -513,7 +513,7 @@ func hits(s: Dictionary, loud := true) -> Vector3:
 		"lamp":
 			if s.hits == 1:
 				var bends := Transform3D(Basis(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), randf_range(0.6, 1.1)), Vector3.ZERO)
-				for k: int in s.many: # it leans over and goes out
+				for k: int in s.many: # the lamp leans over and goes out
 					s.boxes[k][0] = into * bends * into.affine_inverse() * s.boxes[k][0]
 				s.boxes[1][1] = Color("2a2622")
 				s.boxes[1][2].b = 0.0
@@ -523,7 +523,7 @@ func hits(s: Dictionary, loud := true) -> Vector3:
 				heard("pole_folds", top, 1.0, 2)
 		"stall":
 			if s.hits == 1:
-				for n in 16: # the middle of it goes down with him
+				for n in 16: # the middle of the stall goes down with the body
 					var b: Array = s.boxes[n]
 					var off: Vector3 = into.affine_inverse() * b[0].origin
 					var deep := 1.0 - absf(off.x) / 2.8
@@ -539,7 +539,7 @@ func hits(s: Dictionary, loud := true) -> Vector3:
 				shine_on(o)
 	return top
 
-# A broken body and what came out of it, in a few boxes. The oldest makes room for it.
+# A broken body and what came out of the body, in a few boxes. The oldest body makes room for the new body.
 func lies(at: Vector3, kind: String, wide: float) -> void:
 	var from := first_body + bodies % LIE * PER_BODY
 	bodies += 1
@@ -547,7 +547,7 @@ func lies(at: Vector3, kind: String, wide: float) -> void:
 	var turn := randf() * TAU
 	var here := Transform3D(Basis(Vector3.UP, turn), at + Vector3.UP * 0.2)
 	var parts := [[Vector3(0.62, 0.3, 0.75), Vector3.ZERO, paint[1]], [Vector3(0.38, 0.34, 0.36), Vector3(0.08, 0.02, -0.6), paint[0]]]
-	for side: float in [-1, 1]: # nothing points where it should
+	for side: float in [-1, 1]: # nothing points the right way
 		parts.append([Vector3(0.26, 0.24, 0.95), Vector3(side * 0.24, -0.02, 0.8), paint[2], side * randf_range(0.0, 0.9)])
 		parts.append([Vector3(0.2, 0.2, 0.8), Vector3(side * 0.55, 0, -0.25), paint[0], side * randf_range(0.4, 2.2)])
 	for k in PER_BODY:
@@ -568,9 +568,9 @@ func lies(at: Vector3, kind: String, wide: float) -> void:
 		boxes.multimesh.set_instance_custom_data(from + k, Color(0, 0, 0, 0.8))
 	boxes.multimesh.visible_instance_count = first_body + mini(bodies, LIE) * PER_BODY
 
-# --- What you hear of it, from that far down ---
+# --- What the player hears of the landing, from that far down ---
 
-# It takes its time to get up to you, and there isn't much left of it. It comes over the edge that's nearest to it.
+# The sound takes time to get up to the player, and there isn't much left of the sound. The sound comes over the edge nearest to the landing.
 func heard(sound: String, at: Vector3, pitch: float, louder: float) -> void:
 	var secs: float = maxf(arena.lean.out_of(arena.player.position).y - at.y, 0) / 343.0
 	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
@@ -581,7 +581,7 @@ func from_below(at: Vector3) -> Vector3:
 	at = arena.lean.seen(at)
 	return me + ((at - me) * Vector3(1, 0, 1)).limit_length(7) + Vector3.DOWN * 4
 
-# In time with its lights. After a while you only hear it where you could see it.
+# In time with the car's lights. After a while the player only hears the car from where the player could see the car.
 func ring(s: Dictionary, delta: float) -> void:
 	var before: float = s.alarm
 	s.alarm += delta
@@ -593,7 +593,7 @@ func ring(s: Dictionary, delta: float) -> void:
 	if much > 0.05:
 		arena.play("car_horn", from_below(s.at.origin), 0.84 + s.blink * 0.38, linear_to_db(minf(much, 1)) - 10)
 
-# How close you are to one: 1 right at it.
+# How close the player is to an edge: 1 right at the edge.
 func at_edge() -> float:
 	var me: Vector3 = arena.player.position
 	var near := 0.0

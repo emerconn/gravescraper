@@ -1,5 +1,5 @@
 extends Node3D
-# Things you walk up to and use. Coffins, each with an upgrade, and the stands beside them come up by the stairs when a floor is
+# Things the player walks up to and uses. Coffins, each with an upgrade, and the stands beside the coffins come up by the stairs when a floor is
 # cleared. The mystery box and a crate of ammo are out on the floor while you fight, and Pack-a-Punch on the floor before a boss.
 
 const Arena := preload("res://game/arena.gd")
@@ -12,9 +12,9 @@ const Kit := preload("res://game/kit.gd")
 const Soda := preload("res://game/soda.gd")
 const Hole := preload("res://game/hole.gd")
 const Offer := preload("res://game/offer.gd")
-const NEAR := 1.35 # metres from the front of it, for F to be about it at all (`before_you`)
-const ASIDE := 0.3 # and so far past its sides you may stand and look
-# Half as wide as each of them is, how far its front is from its middle, and how high it is.
+const NEAR := 1.35 # metres from the front of the shop, for F to be about the shop at all (`before_you`)
+const ASIDE := 0.3 # and so far past the shop's sides the player may stand and look
+# Half as wide as each shop is, how far the shop's front is from the shop's middle, and how high the shop is.
 const FRONTS := {gun = [0.9, 0.27, 2.4], heal = [0.9, 0.27, 2.4], redeal = [0.5, 0.3, 1.9], ammo = [0.9, 0.27, 1.3], fit = [1.05, 0.27, 2.4], box = [0.98, 0.32, 1.3], pap = [0.98, 0.39, 2.6], soda = [1.18, 0.42, 2.7], way = [0.77, 0.16, 2.2], kit = [0.62, 0.68, 2.0], coffin = [0.48, 0.25, 2.1]}
 const BOX_PRICE := 950
 const PAP_PRICES := [5000, 10000]
@@ -23,11 +23,11 @@ const PERKS := Perks.ALL
 const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", fit = "9fd0e8"}
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", fit = "GUNSMITH"}
 const RACK := 2.1 # how wide the gunsmith's wall is
-const FLOATS := 1.34 # how high above its plinth a thing for your pockets turns
-const DEPTH := 2.8 # how far under the floor they start
+const FLOATS := 1.34 # how high above the plinth a thing for the pockets turns
+const DEPTH := 2.8 # how far under the floor the shops start
 const READS := 6.4 # metres from which you can read what a coffin does,
 const PAST := 5.8 # and what a way up is like: only once you're past the coffins, or both are written on top of each other
-# A coffin's outline from the feet up: [height of each part, how wide it is].
+# A coffin's outline from the feet up: [height of each part, how wide the part is].
 const COFFIN := [[0.3, 0.6], [0.35, 0.72], [0.4, 0.86], [0.42, 0.98], [0.3, 0.84], [0.28, 0.64]]
 
 var arena: Node3D
@@ -40,19 +40,19 @@ var offers := {} # the other floor, or nothing for the usual one
 var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind each
 var lamps: Array[MeshInstance3D] = []
 var hole: Hole # in the mystery box
-var paid := false # it's yours until you've got something out of it, or it has got you
+var paid := false # the box is the player's until the player has got something out of the box, or the box has got the player
 var dark: RefCounted # and what's in there then (dark.gd)
-var offered := false # the gun isn't on a board: somebody holds it out to you,
-var offer: Offer # and this is him
-var gifted := false # one of them is free after a blackout
-var racks: Array[Dictionary] = [] # at the gunsmith's, each with what it is, where it hangs, the gun it's on, and its light
-var racked := [] # the guns those are for
+var offered := false # the gun isn't on a board: a dead soldier holds the gun out to the player,
+var offer: Offer # and this is the dead soldier
+var gifted := false # one usable is free after a blackout
+var racks: Array[Dictionary] = [] # at the gunsmith's, each with what the attachment is, where the attachment hangs, the gun the attachment is on, and the light
+var racked := [] # the guns that the racks are for
 var to_rack: Array[Dictionary] = [] # still to come, one after another, because each is a gun to build
-var waits := false # it has stood here since you left, on a floor you've come back to: you can't use it any more (memory.gd)
-var says: Label3D # what a coffin does, while you look at it
+var waits := false # the shop has stood here since the player left, on a floor the player has come back to: the player can't use the shop any more (memory.gd)
+var says: Label3D # what a coffin does, while the player looks at the coffin
 var boards: Node3D # nailed over the lid of a coffin you turned down
-var gaping := false # and somebody broke out of it (vigil.gd)
-var seeps: Node3D # the light through its back
+var gaping := false # and a zombie broke out of the coffin (vigil.gd)
+var seeps: Node3D # the light through the coffin's back
 
 func _ready() -> void:
 	add_to_group("shops")
@@ -61,7 +61,7 @@ func _ready() -> void:
 		remove_from_group("shops")
 		for part: Node3D in find_children("*", "Label3D", false, false) + find_children("*", "OmniLight3D", false, false):
 			part.hide()
-		for m: MeshInstance3D in find_children("*", "MeshInstance3D", false, false): # its edges ran on the same power
+		for m: MeshInstance3D in find_children("*", "MeshInstance3D", false, false): # the shop's edges ran on the same power
 			if m.material_override is Arena.Paint and m.material_override.emission != Color.BLACK:
 				m.material_override = arena.slate
 		if lid:
@@ -70,7 +70,7 @@ func _ready() -> void:
 		if hole:
 			hole.sleeps()
 
-# You turned it down, so it's shut for good: three boards across it, big nails, and what was in it only as a mark on the lid.
+# The player turned the coffin down, so the coffin is shut for good: three boards across the lid, big nails, and what was in the coffin only as a mark on the lid.
 func nail_shut() -> void:
 	shown.reparent(lid, false)
 	shown.position = Vector3(0.49, 1.56, 0.05)
@@ -86,7 +86,7 @@ func nail_shut() -> void:
 			parts.append([Vector3(along.x * side, b[0] + along.y * side + 0.03 * signf(fmod(side * 10, 2) - 0.5), 0.035), Vector3(0.045, 0.045, 0.03), "26282a"])
 	show_boxes(parts, boards)
 
-# Somebody hits the lid from inside.
+# A zombie hits the lid from inside.
 func jolt(hard: float) -> void:
 	if not is_instance_valid(boards) or gaping:
 		return
@@ -169,7 +169,7 @@ func build() -> void:
 			parts.append([Vector3(-0.5 + k * 0.2, 1.38, 0), Vector3(0.06, 0.08, 0.06), "a85a32"])
 		show_boxes(parts, self)
 
-# A gravedigger's shovel that leans against the last coffin, its blade in the earth he threw up, his lantern on it, and a tag on its grip.
+# A gravedigger's shovel that leans against the last coffin, the blade in the dug-up earth, the gravedigger's lantern on the shovel, and a tag on the grip.
 func build_shovel() -> void:
 	arena.box(self, Vector3(0, 0.8, 0), Vector3(0.34, 1.6, 0.3), null)
 	var heap := []
@@ -180,7 +180,7 @@ func build_shovel() -> void:
 	show_boxes(heap, self)
 	shown = Node3D.new()
 	shown.position = Vector3(0.1, 0.1, 0.05)
-	shown.rotation = Vector3(-0.1, 0.3, 0.3) # onto the coffin beside it
+	shown.rotation = Vector3(-0.1, 0.3, 0.3) # onto the coffin beside the shovel
 	add_child(shown)
 	var parts := [[Vector3(0, 0.02, 0), Vector3(0.3, 0.34, 0.035), "8a9096"], [Vector3(0, -0.17, 0), Vector3(0.22, 0.08, 0.035), "a4aab0"], [Vector3(0, 0.2, 0), Vector3(0.32, 0.035, 0.07), "6b7176"], [Vector3(0, 0.27, 0), Vector3(0.07, 0.16, 0.06), "6b7176"]]
 	for k in 7: # an old handle, worn pale where hands have been
@@ -198,7 +198,7 @@ func build_shovel() -> void:
 	light(Color("ffb850"), Vector3(0.42, 0.6, 0.6))
 	get_child(-1).omni_range = 3.5
 
-# Out of a morgue: drawers of cold steel, bottles behind glass, a red cross that glows, and somebody's blood on a stand.
+# Out of a morgue: drawers of cold steel, bottles behind glass, a red cross that glows, and a dead man's blood on a stand.
 func build_cabinet(color: Color) -> void:
 	arena.box(self, Vector3(0, 1.1, 0), Vector3(1.8, 2.2, 0.5), null)
 	var parts := [[Vector3(0, 0.44, 0), Vector3(1.8, 0.88, 0.48), "b9c0bd"], [Vector3(0, 0.05, 0.01), Vector3(1.72, 0.1, 0.48), "3b4143"], [Vector3(0, 0.91, 0.02), Vector3(1.88, 0.06, 0.54), "dfe5e2"], # the drawers, and what lies on top
@@ -207,7 +207,7 @@ func build_cabinet(color: Color) -> void:
 		for side in 2:
 			var at := Vector3(side * 0.88 - 0.44, 0.22 + row * 0.26, 0.245)
 			parts.append_array([[at, Vector3(0.82, 0.22, 0.02), ["a7afac", "c3cac7"][(row + side) % 2]], [at + Vector3(0, 0.02, 0.025), Vector3(0.24, 0.03, 0.03), "4a5254"]])
-	parts.append([Vector3(-0.3, 0.2, 0.262), Vector3(0.07, 0.3, 0.006), "5e0c0a"]) # it ran out of there
+	parts.append([Vector3(-0.3, 0.2, 0.262), Vector3(0.07, 0.3, 0.006), "5e0c0a"]) # blood ran out of there
 	for k in 13: # bottles
 		var high: float = [0.2, 0.3, 0.16, 0.26][k % 4]
 		var at := Vector3(-0.72 + (k % 7) * 0.24, (0.94 if k < 7 else 1.535) + high / 2, -0.04 + 0.05 * (k % 2))
@@ -225,8 +225,8 @@ func build_cabinet(color: Color) -> void:
 	get_child(-1).outline_size = 0
 	light(color.lerp(Color("fff0e6"), 0.45), Vector3(0, 2.1, 1.2))
 
-# A thing for your pockets, as in a museum: a stepped plinth with a plaque, a rope behind it, and the thing itself floating over it in
-# the light that comes out of the stone. You can walk all around it.
+# A thing for the pockets, as in a museum: a stepped plinth with a plaque, a rope behind the plinth, and the thing floating over the plinth in
+# the light that comes out of the stone. The player can walk all around the plinth.
 func build_plinth(color: Color) -> void:
 	color = Color(Kit.ALL[item].color)
 	arena.box(self, Vector3(0, 0.33, 0), Vector3(1.16, 0.66, 1.16), null)
@@ -247,7 +247,7 @@ func build_plinth(color: Color) -> void:
 	for side: float in [-1, 1]: # light runs around the edge of the top
 		add_child(Arena.mesh_box(Vector3(1.0, 0.02, 0.03), Arena.glow(color), Vector3(0, 0.665, side * 0.49)))
 		add_child(Arena.mesh_box(Vector3(0.03, 0.02, 1.0), Arena.glow(color), Vector3(side * 0.49, 0.665, 0)))
-	var plaque := Node3D.new() # leans back, so you read it looking down at it
+	var plaque := Node3D.new() # leans back, so the player reads the plaque looking down
 	plaque.position = Vector3(0, 0.6, 0.66)
 	plaque.rotation.x = -0.85
 	add_child(plaque)
@@ -257,7 +257,7 @@ func build_plinth(color: Color) -> void:
 		text.pixel_size = minf(0.0034, 1.1 / (text.text.length() * 27.0)) if text.position.y > 0 else 0.0026
 	light(color.lerp(Color("fff2dc"), 0.6), Vector3(0, 2.05, 0.75))
 	get_child(-1).light_energy = 2.2
-	shown = Node3D.new() # turns, and the thing hangs tilted in it by its middle
+	shown = Node3D.new() # turns, and the thing hangs tilted in `shown` by the thing's middle
 	shown.position = Vector3(0, FLOATS, 0)
 	add_child(shown)
 	var thing := Kit.model(item)
@@ -294,7 +294,7 @@ func build_press(color: Color) -> void:
 	press.arena = arena
 	add_child(press)
 
-# Four windows with a can in each, a price under them, and a sign that never quite stays on.
+# Four windows with a can in each, a price under each can, and a sign that never quite stays on.
 func build_machine(color: Color) -> void:
 	arena.box(self, Vector3(0, 1.25, 0), Vector3(2.36, 2.5, 0.84), null)
 	var parts := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76), "1c1a1a"], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84), "1f5248"], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84), "1f5248"], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34), "241c1c"],
@@ -326,7 +326,7 @@ func build_machine(color: Color) -> void:
 		add_child(Arena.mesh_box(Vector3(2.1, 0.025, 0.02), Arena.glow(color), Vector3(0, y, 0.425)))
 	light(color, Vector3(0, 1.6, 1.3))
 
-# A gravestone with a floor carved in it, as you'd see it from above: which way is up on it is the way you're looking.
+# A gravestone with a carved floor, as the player would see the floor from above: up on the stone is the way the player is looking.
 func build_way() -> void:
 	var number: int = arena.wave + 1
 	if item:
@@ -349,7 +349,7 @@ func build_way() -> void:
 			var mid := (Vector2(r.position) + Vector2(r.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned
 			parts.append([Vector3(mid.x, 1.0 - mid.y, 0.13 + layer[1] / 2), Vector3(r.size.x * cell, r.size.y * cell, layer[1]), layer[2]])
 	show_boxes(parts, self)
-	var up := (Vector2(steps.position) + Vector2(steps.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned # its stairs
+	var up := (Vector2(steps.position) + Vector2(steps.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned # the floor's stairs
 	add_child(Arena.mesh_box(Vector3(steps.size.x * cell, steps.size.y * cell, 0.05), Arena.glow(Color("ffb040"), 1.5), Vector3(up.x, 1.0 - up.y, 0.16)))
 	var color := Color(twist.get("color", "e8e0c8"))
 	for side: float in [-1, 1]: # which one is over you now
@@ -368,7 +368,7 @@ func build_way() -> void:
 func choose() -> void:
 	item = Soda.sold()[clampi(floori(looked_at().x / (Soda.WIDE + 0.03) + 2), 0, 3)]
 
-# Where on it you're looking: how far to the side of its middle, and how high.
+# Where on the shop the player is looking: how far to the side of the shop's middle, and how high.
 func looked_at() -> Vector2:
 	var eyes: Camera3D = arena.player.camera
 	var from := to_local(eyes.global_position)
@@ -424,7 +424,7 @@ func hang(r: Dictionary) -> void:
 	r.parts = [r.gun, name_tag, price_tag, r.lamp]
 	racks.append(r)
 
-# You left without it. It's yours, so it comes along.
+# The player left without the gun. The gun is the player's, so the gun comes along.
 func _exit_tree() -> void:
 	if press and press.at >= 0 and press.whose < 0 and is_instance_valid(arena.player) and arena.player.is_inside_tree():
 		arena.player.take_back()
@@ -443,7 +443,7 @@ func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
 	add_child(s)
 	return s
 
-# The film look (film.gd) takes most of the colour out of what's blue or green and bright, so it goes in with more.
+# The film look (film.gd) takes most of the colour out of what's blue or green and bright, so such a colour goes in with more.
 static func vivid(color: Color) -> Color:
 	return Color.from_hsv(color.h, minf(color.s * 1.6, 1), color.v) if color.h > 0.2 and color.h < 0.95 and color.s > 0.2 else color
 
@@ -461,7 +461,7 @@ func show_boxes(parts: Array, on: Node3D) -> void:
 		paint.add(p[1], p[0], paint.paint(p[2]), Vector3(0, 0, p[3] if p.size() > 3 else 0.0))
 	Arena.batch(on, paint.boxes)
 
-# Standing up, open, lit from inside, with a sign of its build floating in it.
+# Standing up, open, lit from inside, with a sign of the upgrade's build floating in the coffin.
 func build_coffin() -> void:
 	var color := Color(PERKS[item].color)
 	arena.box(self, Vector3(0, 1.02, 0), Vector3(0.95, 2.05, 0.5), null)
@@ -470,7 +470,7 @@ func build_coffin() -> void:
 	add_child(lid)
 	var shell := []
 	var cover := []
-	# From behind, where you come from, you see what's in it by the light through its boards, and its sign cut into them.
+	# From behind, where the player comes from, the player sees what's in the coffin by the light through the boards, and the sign cut into the boards.
 	var through := []
 	var shines := Arena.glow(vivid(color), 0.8)
 	for build: String in [PERKS[item].build] + ([PERKS[item].also] if PERKS[item].has("also") else []):
@@ -516,14 +516,14 @@ func build_coffin() -> void:
 		shown.get_child(0).position.y = 0.2
 		shown.get_child(0).scale = Vector3.ONE * 0.75
 	light(color, Vector3(0, 1.4, 0.9))
-	var name_of := label(PERKS[item].name, vivid(color), Vector3(0, 2.36, 0.12)) # no wider than it is, or it would lie on the next one's
+	var name_of := label(PERKS[item].name, vivid(color), Vector3(0, 2.36, 0.12)) # no wider than the coffin is, or the name would lie on the next coffin's name
 	name_of.pixel_size = minf(0.0062, 1.24 / (name_of.text.length() * 23.0))
 	says = label(PERKS[item].what, Color("e8e0c8"), Vector3(0, 2.72, 0.3), true) # only the one you look at
 	says.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	for text: Label3D in [name_of, says]:
 		text.outline_size = 24
 	says.hide()
-	for k in 5: # candles at its foot, burnt down to different heights
+	for k in 5: # candles at the coffin's foot, burnt down to different heights
 		var high: float = [0.2, 0.11, 0.16, 0.08, 0.24][(k + hash(item)) % 5]
 		var at := Vector3([-0.46, -0.3, 0.02, 0.27, 0.48][k], 0, 0.5 + 0.13 * (k * 3 % 4) / 3.0)
 		show_boxes([[at + Vector3(0, high / 2, 0), Vector3(0.065, high, 0.065), "d9ccb0"], [at + Vector3(0, 0.012, 0), Vector3(0.13, 0.024, 0.12), "c4b698"]], self)
@@ -535,13 +535,13 @@ func rise(delay: float) -> void:
 	position.y = to - DEPTH
 	var up := create_tween()
 	up.tween_interval(delay)
-	up.tween_callback(func() -> void: arena.by_itself(arena.dig.bind(global_position + Vector3.UP * (DEPTH + 0.1), 0.8))) # everybody has their own
+	up.tween_callback(func() -> void: arena.by_itself(arena.dig.bind(global_position + Vector3.UP * (DEPTH + 0.1), 0.8))) # every player's machine digs separately
 	up.tween_property(self, "position:y", to, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if lid:
 		up.tween_callback(func() -> void: arena.play("coffin_open", global_position, randf_range(0.83, 1.12)))
-		up.tween_property(lid, "position:y", -2.3, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN) # into the floor: open, it hid the next one
+		up.tween_property(lid, "position:y", -2.3, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN) # into the floor: an open lid hid the next coffin
 
-# Everybody's dead, and Pack-a-Punch goes. If your gun is in there, you get it back, finished.
+# Everybody's dead, and Pack-a-Punch goes. If the player's gun is in there, the player gets the gun back, finished.
 func close_down() -> void:
 	if press.at >= 0 and press.whose < 0:
 		hand_back()
@@ -573,7 +573,7 @@ func show_gun(id: String, level := 0) -> void:
 	if id == "":
 		return
 	shown = Guns.displayed(id, level, 1.5) # fits between the lights
-	# In the middle of the wall, not hung by its grip, and just clear of it.
+	# In the middle of the wall, not hung by the grip, and just clear of the wall.
 	shown.position = Vector3(0, 1.35, 0.28 + shown.get_meta("thick") / 2) if kind == "gun" else Vector3(0, 1.5, 0)
 	add_child(shown)
 
@@ -598,21 +598,21 @@ func _physics_process(delta: float) -> void:
 	if kind == "fit":
 		restock(delta)
 	if kind == "coffin" and not waits:
-		shown.rotation.y = sin(Time.get_ticks_msec() / 900.0 + position.x) * 0.5 # it turns to you and away, and never shows you only its edge
+		shown.rotation.y = sin(Time.get_ticks_msec() / 900.0 + position.x) * 0.5 # the sign turns to the player and away, and never shows the player only an edge
 		shown.position.y = 1.28 + sin(Time.get_ticks_msec() / 500.0) * 0.04
 		says.visible = is_looked_at()
-	if paid and (arena.is_cleared() or hole.wrecked) and not arena.player.reach.how: # you never got anything out of it
+	if paid and (arena.is_cleared() or hole.wrecked) and not arena.player.reach.how: # the player never got anything out of the box
 		paid = false
-		if not dark or dark.snaps == 0: # and never woke it either, so it had nothing from you
+		if not dark or dark.snaps == 0: # and never woke the box either, so the box had nothing from the player
 			arena.cash += BOX_PRICE
 
-# Whether it's the one of the coffins that's nearest to the middle of your view, and near enough to read.
+# Whether this coffin is the coffin nearest to the middle of the player's view, and near enough to read.
 func is_looked_at() -> bool:
 	var eye: Transform3D = arena.player.camera.global_transform
 	var off := func(c: Node3D) -> float: return (c.global_position + Vector3.UP * 1.5 - eye.origin).angle_to(-eye.basis.z)
 	return eye.origin.distance_to(global_position) < READS and off.call(self) < 0.7 and arena.coffins.all(func(c: Variant) -> bool: return not is_instance_valid(c) or c == self or off.call(c) >= off.call(self))
 
-# Your hand is in the hole. From now on it's yours, and everybody knows. False if you can't pay.
+# The player's hand is in the hole. From now on the box is the player's, and everybody knows. False if the player can't pay.
 func opens() -> bool:
 	if arena.cash < BOX_PRICE:
 		arena.play("lot", global_position, 1.4)
@@ -636,7 +636,7 @@ func price() -> int:
 		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
 	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if gifted or arena.twist() != "blackout" and Kit.UNLOCKS.get(arena.wave) != item else 0
 
-# Why it can't be used right now, or "" if it can.
+# Why the shop can't be used right now, or "" if the shop can.
 func blocked() -> String:
 	var p = arena.player
 	match kind:
@@ -644,7 +644,7 @@ func blocked() -> String:
 			if hole.wrecked:
 				return "Nobody's in there any more"
 			if arena.is_cleared():
-				return "It only opens while enemies are after you"
+				return "The box only opens while enemies are after you"
 			if arena.coop and arena.coop.arm_in(global_position):
 				return "%s has an arm in there" % arena.coop.arm_in(global_position)
 		"pap":
@@ -653,7 +653,7 @@ func blocked() -> String:
 			if press.offering:
 				return ""
 			if press.at >= 0:
-				return "It's working on it"
+				return "The machine is working on the gun"
 			if p.weapon().level >= Guns.MAX_LEVEL:
 				return "%s can't be upgraded any more" % p.weapon().stats.name
 		"ammo":
@@ -671,7 +671,7 @@ func blocked() -> String:
 			if p.position.y > arena.floor_y(arena.wave) + 0.5 or not arena.next:
 				return "Not from up here"
 			if arena.coop and arena.coop.anyone_up():
-				return "Somebody is up there already"
+				return "A friend is up there already"
 		"soda":
 			if item in p.perks:
 				return "You've had a %s" % PERKS[item].name
@@ -698,7 +698,7 @@ func prompt() -> String:
 	var what := ""
 	match kind:
 		"coffin": what = "%s: %s" % [PERKS[item].name, PERKS[item].what]
-		"box": what = "Hold it to reach in"
+		"box": what = "Hold F to reach in"
 		"pap": what = "Take %s" % Guns.make(press.id, press.level + 1).stats.name if press.offering else "Pack-a-Punch your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
 		"ammo": what = "Ammo for all your guns"
 		"heal": what = "Back to full health"
@@ -710,7 +710,7 @@ func prompt() -> String:
 		"gun": what = Guns.ALL[item].name
 	return "[F] " + what + ("  $%d" % price() if price() else "")
 
-# More about it, under the prompt.
+# More about the shop, under the prompt.
 func details() -> Array[String]:
 	var g: Dictionary = arena.player.weapon()
 	if kind == "pap" and press.at < 0 and g.level < Guns.MAX_LEVEL:
@@ -719,8 +719,8 @@ func details() -> Array[String]:
 		return Guns.about(item, 0)
 	if kind == "box" and not blocked():
 		if not paid:
-			return ["feel what's against your hand. Let go of F, and out it comes", "it wakes the dead, and you get no money for killing the dead it wakes. And something lives in there"]
-		return ["one more try, and you've paid already" if dark and dark.heads else "once more, and it won't stay in there" if dark and dark.snaps >= dark.PATIENCE else "it sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
+			return ["feel what's against your hand. Let go of F, and out comes your hand", "the box wakes the dead, and you get no money for killing the dead the box wakes. And something lives in there"]
+		return ["one more try, and you've paid already" if dark and dark.heads else "once more, and the thing in there comes out" if dark and dark.snaps >= dark.PATIENCE else "the thing in there sleeps less deeply now" if dark and dark.snaps else "you've paid already"]
 	if kind == "way" and offers and not blocked():
 		return [Floors.TWISTS[offers.twist].bad + ", but " + Floors.TWISTS[offers.twist].good]
 	if kind == "soda" and not blocked():
@@ -729,16 +729,16 @@ func details() -> Array[String]:
 		var on: String = arena.player.owned(Guns.FITS[item].gun).get("fit", "")
 		var lines: Array[String] = [Guns.FITS[item].what]
 		if on:
-			lines.append("the %s comes off for it" % Guns.FITS[on].name)
+			lines.append("the %s comes off to make room" % Guns.FITS[on].name)
 		return lines
 	if kind == "kit" and not blocked():
-		return [Kit.ALL[item].what, "press %s to set it off" % ("3" if p_has_room(0) else "4")]
+		return [Kit.ALL[item].what, "press %s to use" % ("3" if p_has_room(0) else "4")]
 	return []
 
 func p_has_room(i: int) -> bool:
 	return arena.player.kit.have[i] == ""
 
-# How far you are from the front of it, if it's right before you: you stand in front of it, close, and that's what you look at. INF if
+# How far the player is from the front of the shop, if the shop is right before the player: the player stands in front of the shop, close, and looks at the shop. INF if
 # not. Never from behind or from the side, or F buys something while you want something else (the user).
 func before_you() -> float:
 	var p = arena.player
@@ -746,14 +746,14 @@ func before_you() -> float:
 	var eyes: Transform3D = p.camera.global_transform
 	if absf(at.y) > 1.6:
 		return INF
-	if offered: # he turns to you, wherever you are
+	if offered: # the dead soldier turns to the player, wherever the player is
 		var off := Vector2(at.x, at.z)
 		var to: Vector3 = (global_position - p.global_position) * Vector3(1, 0, 1)
 		return off.length() - 0.4 if off.length() < NEAR + 0.55 and to.normalized().dot(-p.basis.z) > 0.8 else INF
 	var front: Array = FRONTS[kind]
 	var far: float = at.z - front[1]
 	var way: Vector3 = global_basis.inverse() * -eyes.basis.z
-	if far < 0 or far > NEAR or absf(at.x) > front[0] + ASIDE or Vector2(way.x, way.z).normalized().y > -0.35: # up against it you look nearly straight down at the hole in the box
+	if far < 0 or far > NEAR or absf(at.x) > front[0] + ASIDE or Vector2(way.x, way.z).normalized().y > -0.35: # up against the box the player looks nearly straight down at the hole
 		return INF
 	var from: Vector3 = to_local(eyes.origin)
 	var looks: Vector3 = from + way * ((from.z - front[1]) / maxf(-way.z, 0.01))

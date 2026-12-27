@@ -1,6 +1,6 @@
-// Somebody is the tower: the game in one browser and the phone's page in another, in a real room, photographed from both sides:
+// A player is the tower: the game in one browser and the phone's page in another, in a real room, photographed from both sides:
 // reference/tower.png, one row for each moment. The phone's browser reads the code off a picture of the game, as a phone would.
-//   ./build.sh && node test/tower.mjs [floor, 2 if you don't say]      KEEP=1 also keeps each picture by itself: reference/tower1a.png is the game
+//   ./build.sh && node test/tower.mjs [floor, 2 if you don't say]      KEEP=1 also keeps each picture as a separate file: reference/tower1a.png is the game
 import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -42,7 +42,7 @@ async function browser(name, phone) {
 		js: async expression => (await cmd('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}))?.result?.value,
 		picture: async () => (await cmd('Page.captureScreenshot'))?.data,
 		mouse: async (type, x, y, down) => { await cmd('Input.dispatchMouseEvent', {type, x, y, button: down === undefined ? 'none' : 'left', buttons: down ? 1 : 0, clickCount: 1}); await sleep(80); },
-		click: async (x, y) => { await b.mouse('mouseMoved', x, y); await sleep(700); await b.mouse('mousePressed', x, y, true); await b.mouse('mouseReleased', x, y, false); }, // the view of the grave follows it first
+		click: async (x, y) => { await b.mouse('mouseMoved', x, y); await sleep(700); await b.mouse('mousePressed', x, y, true); await b.mouse('mouseReleased', x, y, false); }, // the view of the grave follows the mouse first
 		finger: async (type, x, y) => cmd('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]}),
 		tap: async (x, y) => { await b.finger('touchStart', x, y); await sleep(60); await b.finger('touchEnd'); },
 		drag: async (from, to, ms = 350) => { await b.finger('touchStart', ...from); for (let k = 1; k <= 12; k++) { await sleep(ms / 12); await b.finger('touchMove', from[0] + (to[0] - from[0]) * k / 12, from[1] + (to[1] - from[1]) * k / 12); } await b.finger('touchEnd'); },
@@ -86,16 +86,16 @@ try {
 	if (!link) { rows.push(['the stone', stone, stone]); throw Error('no code'); }
 	await phone.cmd('Page.navigate', {url: 'about:blank'});
 	await phone.cmd('Page.navigate', {url: link});
-	await until('whoever scans it gets the floor', () => phone.js("typeof plan !== 'undefined' && plan && plan.rows.length > 5 && !trouble"));
+	await until('the phone that scans the code gets the floor', () => phone.js("typeof plan !== 'undefined' && plan && plan.rows.length > 5 && !trouble"));
 	rows.push(['scanned', stone, await phone.picture()]);
 	await sleep(1200);
-	await both('it knows, and you know what you are');
+	await both('the phone page knows, and you know what you are');
 	const other = await phone.js(`new Promise(r => { const l = new WebSocket(location.href.replace('http', 'ws').replace(/tower#(.*)/, 'tower/$1') + '?as=hand&me=somebodyelse'); l.onclose = e => r(e.reason); l.onmessage = () => r('let in'); })`);
 	check(other === 'taken', 'nobody else gets in meanwhile (' + other + ')');
 	const thief = await phone.js(`new Promise(r => { const l = new WebSocket(location.href.replace('http', 'ws').replace(/tower#(.*)/, 'tower/$1') + '?as=game&me=somebodyelse'); l.onclose = e => r(e.reason); l.onmessage = () => r('let in'); })`);
-	check(thief === 'nobody', 'and nobody with the code can say they are the game (' + thief + ')');
+	check(thief === 'nobody', 'and nobody with the code can pretend to be the game (' + thief + ')');
 	await phone.tap(195, 700);
-	await until('it begins with a touch', () => phone.js('started'));
+	await until('the tower game begins with a touch', () => phone.js('started'));
 	await sleep(700);
 	await phone.tap(195, 400);
 	await sleep(250);
@@ -103,12 +103,12 @@ try {
 	await game.click(640, 200);
 	await sleep(2600);
 	await game.console('floor ' + FLOOR);
-	await until('it sees the new floor', () => phone.js('plan.floor === ' + FLOOR));
+	await until('the phone sees the new floor', () => phone.js('plan.floor === ' + FLOOR));
 	await sleep(3500);
 	await both('the floor from above');
 	// Everything a finger does. `spot`, `lamps`, `doors` and the rest are the page's own.
-	const at = (what) => phone.js(`(() => { const it = ${what}; return it && [it.sx, it.sy, it.i]; })()`);
-	const full = () => until('its hand fills', () => phone.js('state.blood > 3.05'), 20000);
+	const at = (what) => phone.js(`(() => { const found = ${what}; return found && [found.sx, found.sy, found.i]; })()`);
+	const full = () => until('the hand of the tower fills', () => phone.js('state.blood > 3.05'), 20000);
 	const near = "sort((a, b) => Math.hypot(a.x - people[0].x, a.z - people[0].z) - Math.hypot(b.x - people[0].x, b.z - people[0].z))";
 	await full();
 	const lamp = await at(`lamps().filter(l => !l.dark).${near}[0]`);
@@ -120,17 +120,17 @@ try {
 	await full();
 	const you = await phone.js('spot(people[0].x, people[0].z)'), ahead = await phone.js('(() => { const w = people[0].way, [a, b] = plan.turned ? [Math.cos(w), Math.sin(w)] : [Math.sin(w), -Math.cos(w)]; return [a * s, b * s]; })()');
 	const from = [you[0] + ahead[0] * 4.4 + 18, you[1] + ahead[1] * 4.4 + 10], slaps = await phone.js(`from_edge(under(${from}), under(${you}))`); // you may be looking at an edge
-	for (let tries = 0; tries < 3 && !slaps; tries++) { // somebody may walk into your shots
+	for (let tries = 0; tries < 3 && !slaps; tries++) { // a zombie may walk into the player's shots
 		await full();
 		await phone.drag(from, [you[0] + ahead[0] * 2.1, you[1] + ahead[1] * 2.1], 500);
 		await sleep(700);
-		if (!tries) await both('the floor heaves where it scratched');
-		if (await phone.js('plan.rig')) break; // there it's steam, and no hand
+		if (!tries) await both('the floor heaves where the tower scratched');
+		if (await phone.js('plan.rig')) break; // on a rig there's steam, and no hand
 		for (let k = 0; k < 6 && !await phone.js('blind > now'); k++) { const x = 640 + [0, 45, 90, -45, 60, 20][k]; await game.mouse('mouseMoved', x, 360); await sleep(60); await game.mouse('mousePressed', x, 360, true); await game.mouse('mouseReleased', x, 360, false); }
 		await game.mouse('mouseMoved', 640, 360);
 		await sleep(300);
 		const hit = await phone.js('blind > now');
-		if (hit || tries === 2) check(hit, 'shoot its hand, and it goes blind');
+		if (hit || tries === 2) check(hit, 'shoot the hand of the tower, and the tower goes blind');
 		if (!hit) continue;
 		await sleep(200);
 		await both('shot');
@@ -141,10 +141,10 @@ try {
 	const before = await phone.js('them.size');
 	await phone.drag(from, [you[0] + ahead[0] * 2.4, you[1] + ahead[1] * 2.4], 500);
 	await sleep(1350);
-	await both('somebody climbs out');
+	await both('a zombie climbs out');
 	await sleep(700);
-	await both('and here they come');
-	if (!slaps && !await phone.js('plan.rig')) await until('there is one more of them', () => phone.js(`them.size > ${before}`), 4000);
+	await both('and here the zombies come');
+	if (!slaps && !await phone.js('plan.rig')) await until('there is one more zombie', () => phone.js(`them.size > ${before}`), 4000);
 	await full();
 	await phone.finger('touchStart', you[0] + ahead[0] * 2.2, you[1] + ahead[1] * 2.2);
 	await sleep(620);
@@ -152,11 +152,11 @@ try {
 	await sleep(400);
 	await phone.finger('touchEnd');
 	await sleep(1500);
-	await until('it brought something down', () => phone.js("done.has('roof')"), 4000);
+	await until('the tower brought something down', () => phone.js("done.has('roof')"), 4000);
 	await both('the roof, or lightning');
 	const id = await phone.js('plan.id'); // the same floor once more, before anybody has got to you
 	await game.console('floor ' + FLOOR);
-	await until('it sees that it starts again', () => phone.js('plan.id !== ' + id));
+	await until('the phone sees that the floor starts again', () => phone.js('plan.id !== ' + id));
 	await sleep(2500);
 	// In the open there are no doors, but an edge
 	if (await phone.js('!plan.inside && !plan.rig')) {
@@ -170,14 +170,14 @@ try {
 			await phone.finger('touchEnd');
 			await until('the hand comes', () => phone.js("cracks.some(c => c.deed === 'slap')"), 4000);
 			await sleep(900);
-			await both('it stands over the edge');
+			await both('the hand stands over the edge');
 			await sleep(700);
 			await both('and comes down');
 			await sleep(3500);
 		}
 	}
-	const door = await at(`doors().filter(d => d.state !== 3).map(d => ({...d, turn: Math.atan2(Math.sin(Math.atan2(people[0].x - d.x, people[0].z - d.z) + people[0].way), Math.cos(Math.atan2(people[0].x - d.x, people[0].z - d.z) + people[0].way))})).filter(d => Math.abs(d.turn) < 1.2).${near}[0]`); // one you can turn to: a mouse can't go further than its window
-	if (door) { // you walk up to it, push it open and go back to where you stood
+	const door = await at(`doors().filter(d => d.state !== 3).map(d => ({...d, turn: Math.atan2(Math.sin(Math.atan2(people[0].x - d.x, people[0].z - d.z) + people[0].way), Math.cos(Math.atan2(people[0].x - d.x, people[0].z - d.z) + people[0].way))})).filter(d => Math.abs(d.turn) < 1.2).${near}[0]`); // a door the player can turn to: a mouse can't go further than the browser window
+	if (door) { // the player walks up to the door, pushes the door open and goes back to the old place
 		const turn = await phone.js(`(() => { const d = doors()[${door[2]}], a = Math.atan2(people[0].x - d.x, people[0].z - d.z) + people[0].way; return Math.atan2(Math.sin(a), Math.cos(a)); })()`);
 		await game.mouse('mouseMoved', 640, 360);
 		for (let k = 1; k <= 8; k++) await game.mouse('mouseMoved', 640 - turn / .0022 * k / 8, 360);
@@ -193,22 +193,22 @@ try {
 		[door[0], door[1]] = await phone.js(`(() => { const d = doors()[${door[2]}]; return [d.sx, d.sy]; })()`);
 		await phone.drag([door[0], door[1]], [door[0] + 22, door[1] + 14], 120);
 		await sleep(700);
-		await both('its hand comes down over a door');
-		await until('and slams it', () => phone.js(`doorState[${door[2]}] === 4`), 4000);
+		await both('the hand of the tower comes down over a door');
+		await until('and slams the door', () => phone.js(`doorState[${door[2]}] === 4`), 4000);
 		await both('the door');
 	}
-	await until('somebody is out of the ground', () => phone.js("[...them.values()].some(e => !e.rising)"), 20000);
+	await until('a zombie is out of the ground', () => phone.js("[...them.values()].some(e => !e.rising)"), 20000);
 	await full();
 	const one = await phone.js("(() => { const c = crowd().filter(c => !c.e.rising)[0]; return [c.sx, c.sy, c.id]; })()");
 	await phone.finger('touchStart', one[0], one[1]);
 	for (let k = 0; k < 8; k++) { await sleep(180); await phone.finger('touchMove', one[0] + k * 7, one[1] - k * 5); }
 	await until('one hangs on strings', () => phone.js(`them.get(${one[2]})?.held`), 4000);
-	await both('one of them on strings');
+	await both('a zombie on strings');
 	await phone.finger('touchEnd');
-	// While they shop
+	// While the players shop
 	await sleep(1500);
 	await game.console('clear');
-	await until('they shop, and it gets the floor over their heads', () => phone.js(`state.next && plan.floor === ${+FLOOR + 1}`), 8000);
+	await until('the players shop, and the tower gets the floor overhead', () => phone.js(`state.next && plan.floor === ${+FLOOR + 1}`), 8000);
 	await sleep(2500);
 	await phone.tap(150, 330);
 	await sleep(700);
@@ -216,20 +216,20 @@ try {
 	const trap = await phone.js("(() => { for (let k = 0; k < 900; k++) { const u = Math.random() * plan.gw, v = Math.random() * plan.gh, [x, y] = on(u, v); if (y > 160 && y < 560 && x > 60 && x < 330 && floor_at([u, v]) === '.' && floor_at([u, v + 2]) === '.' && floor_at([u, v + 1]) === '.' && !at_edge([u, v]) && !at_edge([u, v + 2]) && !near([...doors(), ...lamps()], x, y, 27)) return [x, y, on(u, v + 2)[1]]; } })()");
 	if (trap) {
 		await phone.drag([trap[0], trap[1]], [trap[0], trap[2]], 350);
-		await until('it sets a trap in it', () => phone.js('!!trap && !!state.trap'), 4000);
+		await until('the tower sets a trap in the floor', () => phone.js('!!trap && !!state.trap'), 4000);
 		await sleep(700);
 		await both('a trap on the next floor');
 	}
-	// It had them
+	// The tower had the players
 	await game.console('floor ' + FLOOR);
 	await sleep(2500);
 	await game.console('god');
 	await game.console('spawn runner 9');
-	await until('it ate them', () => phone.js('!!state.over'), 90000);
+	await until('the tower ate the players', () => phone.js('!!state.over'), 90000);
 	await sleep(700);
-	await both('it ate them');
+	await both('the tower ate the players');
 	await sleep(4200);
-	await both('how they died');
+	await both('how the players died');
 	await game.click(640, 200);
 	await sleep(3500);
 	// Thrown out
@@ -238,7 +238,7 @@ try {
 	await sleep(1500);
 	await both('in the menu');
 	await game.click(1000, 505);
-	await until('it can be thrown out', () => phone.js("trouble === 'out'"), 6000);
+	await until('the tower can be thrown out', () => phone.js("trouble === 'out'"), 6000);
 	await sleep(500);
 	await both('thrown out');
 } catch (e) {

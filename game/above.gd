@@ -1,11 +1,11 @@
 extends Node3D
-# They're already up there. While you stand at the coffins somebody walks across the next floor over your head, dust comes down with
-# every step, the steps stop at the hole, and a hand comes over its edge, and then a face. Then the next one, until two or three hang
-# there and reach for you, and one of them until its arm comes off. They never come down: you have to go up. Shoot
-# them from below, throw something up, or come up shooting. As you climb they scuttle back into the dark, so nobody has you by the throat
-# the moment you're through, and once you're up they come. They're the first of the next floor, which has that many fewer.
-# They're real zombies who `lurk` (enemy.gd): `hold` moves them instead of their own step, on the machine of whoever they hunt.
-# Whoever leads makes them; everybody hears the steps, because the seed says who walks where.
+# The zombies are already up there. While the player stands at the coffins a zombie walks across the next floor over the player's head, dust comes down with
+# every step, the steps stop at the hole, and a hand comes over the edge of the hole, and then a face. Then the next zombie, until two or three hang
+# there and reach for the player, and one zombie reaches until an arm comes off. The zombies never come down: the player has to go up. Shoot
+# the zombies from below, throw something up, or come up shooting. As the player climbs the zombies scuttle back into the dark, so no zombie has the player by the throat
+# the moment the player is through, and once the player is up the zombies come. The waiting zombies are the first of the next floor, which has that many fewer.
+# Real zombies that `lurk` (enemy.gd): `hold` moves the zombies instead of the zombies' own step, on the machine of the player the zombies hunt.
+# The leader makes the zombies; every player hears the steps, because the seed says which zombie walks where.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
@@ -15,10 +15,10 @@ const GAITS := [1.0, 1.15, 0.9] # because nobody walks alike
 const STRIDE := 1.05 # metres
 const WALKS := 7 # steps each takes to get there
 const STILL := 0.6 # seconds between the last step and the first hand
-const LOOKS := 2.1 # and from there until it's all the way over the edge
-const OFTEN := 0.5 # share of the floors where they wait, and some more where somebody only walks about
-const GOES := 7.0 # metres they go back
-const PLACES := [[-1, 0.2], [1, 0.34], [0, 0.0], [-1, 0.5], [1, 0.62]] # which side of the hole, and how far along it from the lowest step
+const LOOKS := 2.1 # and from there until the zombie is all the way over the edge
+const OFTEN := 0.5 # share of the floors where the zombies wait, and some more where a zombie only walks about
+const GOES := 7.0 # metres the zombies go back
+const PLACES := [[-1, 0.2], [1, 0.34], [0, 0.0], [-1, 0.5], [1, 0.62]] # which side of the hole, and how far along the hole from the lowest step
 
 var arena: Node3D
 var rush: Node3D
@@ -27,10 +27,10 @@ var t := 0.0 # since the floor was cleared
 var many := 0 # who walk
 var stay := false # and don't walk on
 var total := 0 # how many were made: so many fewer come later
-var walks: Array = [] # for each: where it starts, and where it goes
+var walks: Array = [] # for each zombie: where the walk starts, and where the walk goes
 var stepped: Array[int] = []
 var there: Array[Dictionary] = [] # {it, at: the edge, inn: into the hole, how, phase, near, came, hide}
-var hangs_from: Node3D # the floor they're on
+var hangs_from: Node3D # the floor the zombies are on
 var left := -1 # how many were there when the other floor was chosen
 var clock := 0.0
 var lamp := OmniLight3D.new()
@@ -45,7 +45,7 @@ func _init() -> void:
 
 # --- When ---
 
-# This floor is cleared, or the other one has come down instead. so_many: how many are left of those who were there.
+# This floor is cleared, or the other floor has come down instead. so_many: how many are left of the zombies that were there.
 func begin(so_many := -1, wait := BEGINS, surely := false) -> void:
 	forget()
 	arena = rush.arena
@@ -54,7 +54,7 @@ func begin(so_many := -1, wait := BEGINS, surely := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/above" % [arena.tower_seed, arena.wave])
 	var roll := rng.randf()
-	stay = roll < OFTEN or arena.wave == 2 or surely # you should have seen it once, early on
+	stay = roll < OFTEN or arena.wave == 2 or surely # the player should have seen the zombies wait once, early on
 	if arena.wave == 1 and not surely or not stay and roll > OFTEN + 0.25: # nothing at all, and after the first floor you have enough to look at
 		return
 	many = 2 + int(rng.randf() < 0.45 + arena.wave * 0.02) if stay else 1
@@ -66,7 +66,7 @@ func begin(so_many := -1, wait := BEGINS, surely := false) -> void:
 	t = BEGINS - wait
 	hangs_from = arena.next
 	var well: Rect2 = Arena.stairwell(arena.wave)
-	lamp.position = Vector3(well.get_center().x, arena.floor_y(arena.wave + 1) - 1.6, well.get_center().y - Arena.stairs_of(arena.wave).up * 2.0) # from the steps, or they'd only be shapes
+	lamp.position = Vector3(well.get_center().x, arena.floor_y(arena.wave + 1) - 1.6, well.get_center().y - Arena.stairs_of(arena.wave).up * 2.0) # from the steps, or the zombies would only be shapes
 	var places := Floors.shuffled(range(PLACES.size()), str(rng.randi())).filter(func(i: int) -> bool: return is_floor(edge(i)[0] - edge(i)[1] * 0.6))
 	many = mini(many, places.size())
 	for k in many:
@@ -76,7 +76,7 @@ func begin(so_many := -1, wait := BEGINS, surely := false) -> void:
 		walks.append([start, e[0], e[1]])
 		stepped.append(0)
 
-# Where the edge of the hole is there, and which way is into it.
+# Where the edge of the hole is there, and which way is into the hole.
 func edge(i: int) -> Array:
 	var well: Rect2 = Arena.stairwell(arena.wave)
 	var up: int = Arena.stairs_of(arena.wave).up
@@ -91,7 +91,7 @@ func edge(i: int) -> Array:
 func is_floor(at: Vector3) -> bool:
 	return Floors.generate(arena.tower_seed, arena.wave + 1).get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), " ") in ".SPHD"
 
-# How many of those who are alive aren't on your floor.
+# How many of the living zombies aren't on the player's floor.
 func waiting() -> int:
 	return there.filter(func(w: Dictionary) -> bool: return waits(w)).size()
 
@@ -108,7 +108,7 @@ func forget() -> void:
 	many = 0
 	total = 0
 
-# The floor they're on flies off again, and they with it. The same number comes with the other one (again).
+# The floor the zombies are on flies off again, and the zombies too. The same number comes with the other floor (again).
 func leave_with(floor_of: Node3D) -> void:
 	left = -1
 	if not on:
@@ -118,7 +118,7 @@ func leave_with(floor_of: Node3D) -> void:
 		if waits(w):
 			gone(w.it)
 			w.it.set_physics_process(false)
-			w.it.collision_layer = 0 # or a shot could still kill it, and it has been counted
+			w.it.collision_layer = 0 # or a shot could still kill the zombie, and the zombie has been counted
 			w.it.hull.disabled = true
 			w.it.health = 0
 			var ride: Tween = w.it.create_tween()
@@ -143,7 +143,7 @@ func gone(e: Node3D) -> void:
 	else:
 		arena.alive -= 1
 
-# You're up there, and that's what they've been waiting for. Returns how many the floor has had already.
+# The player is up there, which the zombies have been waiting for. Returns how many zombies the floor has had already.
 func join() -> int:
 	var had := total
 	for w in there:
@@ -175,7 +175,7 @@ func wake(e: Node3D) -> void:
 	e.hull.shape.height = 1.8 * e.size
 	e.hull.position = Vector3(0, 0.9 * e.size, 0)
 
-# --- Steps over your head, and who makes them ---
+# --- Steps over the player's head, and the zombies that make the steps ---
 
 func _physics_process(delta: float) -> void:
 	if not on:
@@ -193,18 +193,18 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(w.it):
 			look_after(w)
 
-# The first one comes alone, so you can follow it with your ears. The others when that one hangs there.
+# The first zombie comes alone, so the player can follow the steps by ear. The others come when the first zombie hangs there.
 func sets_out(k: int) -> float:
 	return BEGINS if k == 0 else BEGINS + WALKS * PACE + STILL + LOOKS + 0.4 + (k - 1) * 1.4
 
 func arrives(k: int) -> float:
 	return sets_out(k) + WALKS * PACE * GAITS[k] + STILL
 
-# Where it is on its way there.
+# Where the zombie is on the way there.
 func steps_at(k: int) -> Vector3:
 	return walks[k][0].lerp(walks[k][1], minf(float(stepped[k]) / WALKS, 1))
 
-# Somebody is on the stairs, or up there already.
+# A player is on the stairs, or up there already.
 func comes_up() -> bool:
 	var well: Rect2 = Arena.stairwell(arena.wave)
 	var p: Vector3 = arena.player.position
@@ -221,7 +221,7 @@ func walk_about() -> void:
 		stepped[k] += 1
 		var from: Vector3 = walks[k][0]
 		var to: Vector3 = walks[k][1]
-		var far := float(stepped[k]) / WALKS # one who doesn't stay goes past it, and away
+		var far := float(stepped[k]) / WALKS # a zombie that doesn't stay goes past the hole, and away
 		var at := steps_at(k) if stay or far < 0.9 else from.lerp(to, 0.9) + (to - from).cross(Vector3.UP) * (far - 0.9) * 0.8
 		fall_of(at, 1.0)
 		arena.play("overhead", at + Vector3.DOWN * 0.4, randf_range(0.82, 1.0), 5)
@@ -245,7 +245,7 @@ func fall_of(at: Vector3, much: float) -> void:
 func make() -> void:
 	var e: Node3D = arena.make_enemy(["walker", "runner", "walker", "spitter"].slice(0, 4 if arena.wave > 2 else 3).pick_random()) # you meet the first spitter up there, and not before
 	var at := steps_at(total)
-	e.position = walks[total][1] - walks[total][2] * 1.0 if stepped[total] >= WALKS or not is_floor(at) else at # it was still on its way when you came
+	e.position = walks[total][1] - walks[total][2] * 1.0 if stepped[total] >= WALKS or not is_floor(at) else at # the zombie was still on the way when the player came
 	arena.game.add_child(e)
 	e.position.y = e.ground
 	e.rising = 0.0
@@ -257,8 +257,8 @@ func make() -> void:
 	if arena.coop:
 		arena.coop.net.tell("above", [arena.wave, there.map(func(w: Dictionary) -> int: return w.it.tag if is_instance_valid(w.it) else 0), many])
 
-# Friends hear who they are, each time there's one more, and how many there will be: whoever came in the middle of it, or if it's the
-# console that wants them, may not have known that anybody walks there.
+# Friends hear which zombies wait, each time there's another zombie, and how many there will be: a friend who came in the middle of the walk, or a friend of a player
+# who called the zombies with the console, may not have known that a zombie walks there.
 func hear(tags: Array, of := many) -> void:
 	of = clampi(of, 0, PLACES.size())
 	if of > many or tags and not stay:
@@ -269,7 +269,7 @@ func hear(tags: Array, of := many) -> void:
 			hold_back(arena.coop.roll[tags[k]], k)
 	total = there.size()
 
-# For whoever comes while they wait there: who they are, and since when.
+# For a friend who comes while the zombies wait there: which zombies, and since when.
 func state() -> Array:
 	return [there.filter(waits).map(func(w: Dictionary) -> int: return w.it.tag), float(t), many, stay]
 
@@ -279,22 +279,22 @@ func joins(v: Array) -> void:
 	if v[3]:
 		begin(clampi(v[2], 0, PLACES.size()), BEGINS, true)
 	t = clampf(v[1], 0, 600)
-	for k in many: # they've been walking about up there for a while
+	for k in many: # the zombies have been walking about up there for a while
 		stepped[k] = clampi(ceili((t - sets_out(k)) / (PACE * GAITS[k])), 0, WALKS if stay else WALKS * 3)
 	hear(v[0])
 
 func hold_back(e: Node3D, k: int) -> void:
 	e.lurks = true
 	e.rising = 0.0
-	e.kick = walks[k][2] * 3.0 + Vector3.UP * 0.6 # dead, it comes down through the hole
+	e.kick = walks[k][2] * 3.0 + Vector3.UP * 0.6 # dead, the zombie comes down through the hole
 	e.screamed = true
 	e.glare(Color("ffc030"), 1.6)
-	e.body.visible = stepped[k] < WALKS # until it lies down there (lean)
+	e.body.visible = stepped[k] < WALKS # until the zombie lies down there (lean)
 	var w := {it = e, at = walks[k][1], inn = walks[k][2], how = "hangs" if (k + arena.wave) % 2 else "kneels", phase = randf() * 20, near = 0.0, came = 0.0, hands = 0, rips = randf_range(1.5, 3.5) if k == many - 1 and randf() < 0.6 else INF, slides = 0.0, hide = hiding_place(walks[k][1], k)}
 	e.set_meta("place", there.size())
 	there.append(w)
 
-# Somewhere in the dark in front of whoever comes up, that it can scuttle to in a straight line.
+# A place in the dark in front of a player who comes up, that the zombie can scuttle to in a straight line.
 func hiding_place(at: Vector3, k: int) -> Vector3:
 	var well: Rect2 = Arena.stairwell(arena.wave)
 	var up: int = Arena.stairs_of(arena.wave).up
@@ -317,20 +317,20 @@ func hiding_place(at: Vector3, k: int) -> Vector3:
 		return at - (walks[k][2] as Vector3) * 1.6
 	return best
 
-# On every machine: shots have to find it where you see it, and once it's down here with you it's like anybody else.
+# On every machine: shots have to find the zombie where the player sees the zombie, and once down here with the player the zombie is like any other.
 func look_after(w: Dictionary) -> void:
 	var e: Node3D = w.it
 	if not e.lurks:
-		if w.slides > 0 and e.parts: # its legs still lie on the edge, and the rest pulls them after it
+		if w.slides > 0 and e.parts: # the zombie's legs still lie on the edge, and the rest of the body pulls the legs along
 			w.slides -= get_physics_process_delta_time()
 			for b: RigidBody3D in e.parts:
 				if b.position.y > w.at.y - 0.6:
 					b.sleeping = false
-					b.linear_velocity += w.inn * (0.4 if b.linear_velocity.dot(w.inn) < 2.2 else 0.0) + Vector3.DOWN * 0.15 # not so fast that it lands on the other side
+					b.linear_velocity += w.inn * (0.4 if b.linear_velocity.dot(w.inn) < 2.2 else 0.0) + Vector3.DOWN * 0.15 # not so fast that the body lands on the other side
 					b.linear_velocity.y = minf(b.linear_velocity.y, 1.5)
 		return
 	if e.health <= 0 or e.parts or e.held > 0 or e.stake:
-		e.ground = arena.floor_y(arena.wave) # it falls, and that isn't off the roof
+		e.ground = arena.floor_y(arena.wave) # the zombie falls, and not off the roof
 		if e.health > 0:
 			wake(e)
 		else:
@@ -345,7 +345,7 @@ func look_after(w: Dictionary) -> void:
 	e.hull.position = (hips + head) / 2
 	e.hull.quaternion = Quaternion(Vector3.UP, along.normalized()) if along.length() > 0.1 else Quaternion.IDENTITY
 
-# --- What they do up there ---
+# --- What the zombies do up there ---
 
 func hold(e: Node3D, delta: float) -> void:
 	var place: int = e.get_meta("place", -1)
@@ -369,16 +369,16 @@ func hold(e: Node3D, delta: float) -> void:
 		e.body.show()
 		w.came = 0.0
 		var way: Vector3 = off.normalized() if off.length() > 0.4 else Vector3.ZERO
-		if way and well.grow(0.5).has_point(Vector2(e.position.x + way.x * 0.7, e.position.z + way.z * 0.7)): # around the hole, not across it
+		if way and well.grow(0.5).has_point(Vector2(e.position.x + way.x * 0.7, e.position.z + way.z * 0.7)): # around the hole, not across the hole
 			var out: Vector3 = -w.inn
 			way = (out + Vector3(0, 0, signf(off.z)) * 1.2).normalized() if absf(out.x) > 0.5 else Vector3(signf(off.x), 0, 0)
-		e.velocity = way * 6.2 # as fast as it can, and backwards: you may be sprinting
+		e.velocity = way * 6.2 # as fast as the zombie can, and backwards: the player may be sprinting
 		e.move_and_slide()
-		e.position.y = w.at.y # it can't fall in
+		e.position.y = w.at.y # the zombie can't fall in
 		e.velocity.y = 0
 		e.face(p.position - e.position, delta)
 		e.shamble(maxf(Vector2(e.velocity.x, e.velocity.z).length(), 0.1) * delta)
-		e.turn(0, -0.95, sin(e.clock * 3) * 0.1, 0, 0.3) # bent double, and its eyes never leave you
+		e.turn(0, -0.95, sin(e.clock * 3) * 0.1, 0, 0.3) # bent double, and the zombie's eyes never leave the player
 		e.turn(1, 0.95, 0, sin(e.clock * 2.1) * 0.25, 0.3)
 		return
 	if e.position.distance_to(w.at) > 2.4: # you went down again
@@ -391,12 +391,12 @@ func hold(e: Node3D, delta: float) -> void:
 		return
 	lean(e, w, delta)
 
-# Bent over the edge on its knees, or hanging from them, head down, like a bat. Its eyes never leave you.
+# Bent over the edge with both knees on the floor, or hanging from both knees, head down, like a bat. The zombie's eyes never leave the player.
 func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 	var quick := 1 - exp(-delta * 8)
 	w.came = move_toward(w.came, to, delta / (LOOKS if to else 0.5))
-	e.body.visible = w.came > 0.05 # it has lain down by then
-	var over_it := smoothstep(0.42, 1, w.came) # first its hands, one after the other, and then it pulls the rest of it after them
+	e.body.visible = w.came > 0.05 # the zombie has lain down by then
+	var over_it := smoothstep(0.42, 1, w.came) # first the zombie's hands, one after the other, and then the hands pull the rest of the body along
 	while w.hands < 2 and w.came > [0.05, 0.27][w.hands]:
 		w.hands += 1
 		arena.play_for_all("palm", w.at, 0.62 + w.hands * 0.08, 5)
@@ -410,7 +410,7 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 	w.near = lerpf(w.near, near, quick * 0.4)
 	var hangs: bool = w.how == "hangs"
 	var inn: Vector3 = w.inn
-	var low := 1.0 if hangs else 1 - over_it # it comes on its belly
+	var low := 1.0 if hangs else 1 - over_it # the zombie comes face down
 	var spot: Vector3 = w.at - inn * (lerpf(0.98, 0.08, over_it) if not hangs else 0.0) + inn.cross(Vector3.UP) * sin(c * 0.4 + p) * 0.12
 	e.velocity = Vector3.ZERO
 	e.position = e.position.lerp(Vector3(spot.x, w.at.y, spot.z), quick)
@@ -418,7 +418,7 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 	e.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * e.size), Vector3.ZERO)
 	var pelvis: Node3D = e.pieces[e.HIPS].node
 	var sway := sin(c * 0.6 + p) * 0.1 + sin(c * 1.9 + p * 2) * 0.04 + sin(c * 43) * 0.09 * float(w.rips < 1.0)
-	if hangs: # on its back, headfirst, until only its shins are still up there
+	if hangs: # face up, headfirst, until only the zombie's shins are still up there
 		var down := smoothstep(0.35, 1, over_it)
 		pelvis.position = pelvis.position.lerp(Vector3(0, lerpf(0.15, -0.44, down), lerpf(-1.05, 0.16, smoothstep(0, 0.6, over_it))), quick)
 		e.turn(e.HIPS, lerpf(1.57, 2.95, down) + sway * 0.7, 0, sway * 0.8, quick)
@@ -432,13 +432,13 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 		if hangs:
 			e.turn(2 + k * 2, sway * -0.7, 0, s * 0.12, quick)
 			e.turn(7 + k * 2, -1.45 * smoothstep(0.35, 1, over_it), 0, 0, quick)
-		elif low > 0.5: # its legs lie behind it, and one kicks
+		elif low > 0.5: # the zombie's legs lie behind the body, and one leg kicks
 			e.turn(2 + k * 2, -0.25 + maxf(sin(c * 1.3 + p + k * 2), 0) * 0.25, 0, s * 0.2, quick)
 			e.turn(7 + k * 2, -0.1 - maxf(sin(c * 1.3 + p + k * 2), 0) * 0.7, 0, 0, quick)
-		else: # on its knees
+		else: # kneeling
 			e.turn(2 + k * 2, 0.62 + 0.35 * over_it, 0, s * 0.16, quick)
 			e.turn(7 + k * 2, -1.62, 0, 0, quick)
-	# Its head, whatever the rest of it does
+	# The zombie's head, whatever the rest of the body does
 	if not e.pieces[1].has("gone"):
 		var head: Node3D = e.pieces[1].node
 		var to_you: Vector3 = head.get_parent().global_transform.affine_inverse() * you - head.position
@@ -453,10 +453,10 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 		var shoulder: Vector3 = into * e.pieces[3 + k * 2].node.global_position
 		var down: Vector3 = into.basis * ((you - e.position).normalized() * 0.9 + Vector3(sin(c * 2.7 + p + k * 2), sin(c * 3.9 + k), cos(c * 2.2 + p)) * 0.28)
 		if hangs:
-			s = -s # it's the other way round
+			s = -s # a hanging zombie is the other way round
 		var hold_on: Vector3 = into * (w.at + inn.cross(Vector3.UP) * -s * 0.36 + Vector3.UP * 0.04 - inn * 0.05)
 		e.reach(3 + k * 2, hold_on.lerp(shoulder + down.normalized() * 0.66, grabs), Vector3(s, 0.4, 0.5), quick)
-	if w.near > 0.55 and over_it >= 1 and w.rips < INF: # it wants you so much that its arm comes off, and falls at your feet
+	if w.near > 0.55 and over_it >= 1 and w.rips < INF: # the zombie wants the player so much that an arm comes off, and falls at the player's feet
 		w.rips -= delta
 		var arm := 8 if not e.pieces[8].has("gone") else 10
 		if w.rips <= 0 and not e.pieces[arm].has("gone"):
@@ -466,7 +466,7 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 			arena.play_for_all("crack", elbow, 0.8, 4)
 			for i in 3:
 				arena.spray(elbow, Vector3(randfn(0, 0.3), -1, randfn(0, 0.3)), 2.0)
-	if e.dusted < c: # it moves its weight, and something comes down
+	if e.dusted < c: # the zombie leans over, and crumbs come down
 		e.dusted = c + randf_range(0.7, 2.4)
 		var from: Vector3 = w.at + inn.cross(Vector3.UP) * randf_range(-0.5, 0.5) + inn * 0.05
 		var crumbs = arena.burst(from, Color("4a463e"), 6, 0.05)
@@ -474,7 +474,7 @@ func lean(e: Node3D, w: Dictionary, delta: float, to := 1.0) -> void:
 		crumbs.fastest = 0.8
 		crumbs.slowest = 0.1
 		crumbs.life = 1.3
-		if randf() < 0.6: # blood out of its mouth
+		if randf() < 0.6: # blood out of the zombie's mouth
 			var drool = arena.burst(e.mouth(), Color("7a0606"), 3, 0.045)
 			drool.direction = Vector3.DOWN
 			drool.fastest = 0.6

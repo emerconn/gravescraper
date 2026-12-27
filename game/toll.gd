@@ -1,8 +1,8 @@
 extends Node3D
-# A dead boss's bell. It hangs in a frame of girders near the stairs once the boss is dead, and stays there while you shop: that's the
-# bet. Go on up, or hit it (V, or a shot). The first stroke only wakes everything: dust, a groan through the whole building, and the
-# dead turn their heads to you. The second one brings the tower down (collapse.gd). You have to mean both: whoever just keeps firing
-# rings it once. Then it breaks loose and goes first, straight down through the floor, which is your first way out.
+# A dead boss's bell. The bell hangs in a frame of girders near the stairs once the boss is dead, and stays there while the player shops: the bell is the
+# bet. Go on up, or hit the bell (V, or a shot). The first stroke only wakes everything: dust, a groan through the whole building, and the
+# dead turn all heads to the player. The second stroke brings the tower down (collapse.gd). The player has to mean both: a player who just keeps firing
+# rings the bell once. Then the bell breaks loose and goes first, straight down through the floor, which is the player's first way out.
 
 const Arena := preload("res://game/arena.gd")
 const Bodies := preload("res://game/bodies.gd")
@@ -21,7 +21,7 @@ var way := 1.0
 var up := 0.0
 var body := StaticBody3D.new()
 var glow: OmniLight3D
-var falls := -1.0 # metres a second, once it has broken loose
+var falls := -1.0 # metres a second, once the bell has broken loose
 var starers := {} # who looks at you, and for how long
 
 static func hang(from: Node3D) -> void:
@@ -34,7 +34,7 @@ static func hang(from: Node3D) -> void:
 	for side: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
 		from.in_the_way(it.position + side)
 
-# As near the stairs as there's room for it, and if there is, where nothing is in its way on the floor below either.
+# As near the stairs as there's room for the bell, and if there is, where nothing is in the bell's way on the floor below either.
 static func place(from: Node3D) -> Vector3:
 	var best: Vector3 = from.by_stairs(3.9, 8.9)
 	var least := INF
@@ -54,7 +54,7 @@ static func place(from: Node3D) -> Vector3:
 				least = far
 	return best
 
-# Whether it could fall through there: nothing stands below, and no stairs.
+# Whether the bell could fall through there: nothing stands below, and no stairs.
 static func goes_down(from: Node3D, r: Rect2i, below: Dictionary) -> bool:
 	var n: int = from.wave
 	for k: int in [n, n - 1, n - 2]:
@@ -63,7 +63,7 @@ static func goes_down(from: Node3D, r: Rect2i, below: Dictionary) -> bool:
 	var cells := Arena.cells_of(r)
 	return cells.all(func(c: Vector2i) -> bool: return below.get(c, " ") in ".cS") and cells.any(func(c: Vector2i) -> bool: return below.get(c, " ") == ".")
 
-# Where it goes through the floor, or nothing.
+# Where the bell goes through the floor, or nothing.
 func falls_through() -> Rect2i:
 	var r := Rect2i(Vector2i(roundi(position.x / Arena.CELL) - 1, roundi(position.z / Arena.CELL) - 1), Vector2i(2, 2))
 	return r if arena.wave > 1 and goes_down(arena, r, arena.Floors.generate(arena.tower_seed, arena.wave - 1)) else Rect2i()
@@ -102,7 +102,7 @@ func _ready() -> void:
 		shape.position = part[1]
 		body.add_child(shape)
 	add_child(body)
-	for k in 2: # made now, and not when it's falling (collapse.gd)
+	for k in 2: # made now, and not when the bell is falling (collapse.gd)
 		Bodies.prop("bell%d" % k, Bodies.Giants.bell(k)).free()
 	glow = OmniLight3D.new()
 	glow.position = Vector3(0, 0.5, 2.6)
@@ -119,16 +119,16 @@ func in_reach(me: Node3D, far := 3.0) -> bool:
 	return up >= 1 and absf(to.y) < 2.5 and Vector2(to.x, to.z).length() < far and Vector2(to.x, to.z).normalized().dot(Vector2(-me.global_basis.z.x, -me.global_basis.z.z)) > 0.75 and not arena.collapse
 
 func prompt() -> String:
-	return "[V] Ring it: the tower comes down. Run." if strokes == 0 else "[V] Once more, and it comes down"
+	return "[V] Ring the bell: the tower comes down. Run." if strokes == 0 else "[V] Once more, and the tower comes down"
 
-# You've fired, whatever that was: did it go that way? With the scythe it's a blow.
+# The player has fired any gun: did the shot go towards the bell? With the scythe the shot is a blow.
 func shot_at(me: Node3D, way: Vector3, fast := 0.0) -> void:
 	var from: Vector3 = me.camera.global_position
 	var hit: Dictionary = arena.ray(from, from + way * 60, Arena.WORLD)
 	if hit and hit.collider == body:
 		get_tree().create_timer(from.distance_to(hit.position) / fast if fast else 0.02, false).timeout.connect(struck.bind(way))
 
-# A blow or a shot. from: which way it went.
+# A blow or a shot. from: which way the blow or shot went.
 func struck(from: Vector3) -> void:
 	var before := quiet_for
 	quiet_for = 0.0
@@ -152,7 +152,7 @@ func stroke(n: int) -> void:
 		if n == 1:
 			arena.play("answer_dead"))
 	arena.player.shake = maxf(arena.player.shake, 0.8 if n == 1 else 1.5)
-	for k in 9 * n: # it comes out of every joint
+	for k in 9 * n: # the dust comes out of every joint
 		var at: Vector3 = arena.player.position + Vector3(randfn(0, 5), 3.9 if arena.shell else 5.4, randfn(0, 5))
 		var dust = arena.burst(at, Color("a89a84").darkened(randf() * 0.4), 14, 0.14)
 		dust.direction = Vector3.DOWN
@@ -167,13 +167,13 @@ func stroke(n: int) -> void:
 	if n > 1:
 		var me = arena.player
 		var away: Vector3 = (me.position - global_position) * Vector3(1, 0, 1)
-		if away.length() < 7 and me.is_on_floor() and not me.suit: # it throws you back from it
+		if away.length() < 7 and me.is_on_floor() and not me.suit: # the stroke throws the player back from the bell
 			me.velocity = away.normalized() * 8 + Vector3.UP * 1.5
 			me.neck.speed += Vector3(1.6, 0, 1.2)
 			me.body.speed += Vector3(0, -2, 1.5)
 		arena.Collapse.new(arena, arena.wave).start(self)
 
-# The frame can't hold it any longer. Comes back when it's through the floor.
+# The frame can't hold the bell any longer. Comes back when the bell is through the floor.
 func breaks_loose() -> void:
 	arena.play("yield_iron", global_position + Vector3.UP * HIGH)
 	var end := create_tween()
@@ -184,7 +184,7 @@ func breaks_loose() -> void:
 	await get_tree().create_timer(0.2, false).timeout
 	arena.play("sink_bronze", global_position)
 
-# There's no room for it to go. The frame stands, and it swings.
+# There's no room for the bell to go. The frame stands, and the bell swings.
 func stays() -> void:
 	arena.play("yield_iron", global_position + Vector3.UP * HIGH, 0.76)
 
@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 	var was := angle
 	angle += speed * delta
 	swings.rotation.x = angle
-	if absf(angle) > 0.16 and signf(was - angle) != signf(angle) and absf(speed) < 0.05 and strokes: # it goes on by itself, softer and softer
+	if absf(angle) > 0.16 and signf(was - angle) != signf(angle) and absf(speed) < 0.05 and strokes: # the bell goes on alone, softer and softer
 		arena.play("toll_reply", global_position + Vector3.UP * 2, 0.76 if strokes > 1 else 1.0, -9 + absf(angle) * 12)
 	for e: Variant in starers.keys():
 		starers[e] -= delta

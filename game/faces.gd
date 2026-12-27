@@ -1,9 +1,9 @@
 extends RefCounted
-# Faces: the heads of everybody who isn't a boss, in blocks half as big as those of the bodies (bodies.gd). Each is put together from
-# what has happened to it: the mouth, the nose, the eyes, the hair, how much of the skull shows. Those are picked so that the few looks
+# Faces: the heads of all zombies that aren't bosses, in blocks half as big as the blocks of the bodies (bodies.gd). Each face is put together from
+# what has happened to the face: the mouth, the nose, the eyes, the hair, how much of the skull shows. The parts are picked so that the few looks
 # of one kind never have the same mouth or the same hair.
-# A head is 13 blocks wide (0-12, the middle is 6), 14 high (0 is where it sits on the neck) and 13 deep. z 0 is only for what sticks
-# out: the brow, the nose, the cheekbones. The face itself is at z 1, and the sockets are two blocks deep.
+# A head is 13 blocks wide (0-12, the middle is 6), 14 high (0 is where the head sits on the neck) and 13 deep. z 0 is only for what sticks
+# out: the brow, the nose, the cheekbones. The flat of the face is at z 1, and the sockets are two blocks deep.
 
 const Tint := preload("res://game/tint.gd")
 const DIMS := Vector3i(13, 14, 13)
@@ -44,7 +44,7 @@ static func style(kind: String, look: int, rng: RandomNumberGenerator, other := 
 		0: s.hangs = rng.randi() % 2
 		2: s.blind = rng.randi() % 2
 	match kind:
-		"spitter": # they retch all day: nothing holds those mouths shut
+		"spitter": # spitters retch all day: nothing holds a spitter's mouth shut
 			s.merge({mouth = ["gape", "torn", "jawless", "gape"][look], hair = ["strands", "none", "patches", "none"][look], hangs = -1}, true)
 		"runner":
 			s.merge({mouth = (["grin", "open", "torn", "grin"] if not other else ["sewn", "gape", "jawless", "torn"])[look]}, true)
@@ -60,7 +60,7 @@ static func style(kind: String, look: int, rng: RandomNumberGenerator, other := 
 			s.merge({mouth = "sewn", hair = "none", hangs = 1, blind = -1, nose = "half"}, true)
 	return s
 
-# Where its eyes are, on a head 0.4 wide: [left, right]. `blind` is the one that's gone, if any.
+# Where the zombie's eyes are, on a head 0.4 wide: [left, right]. `blind` is the eye that is gone, if any.
 static func eyes(f: Dictionary) -> Array:
 	var all: Array = EYES.duplicate()
 	if f.hangs >= 0:
@@ -81,7 +81,7 @@ static func color(c: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Var
 	var z := c.z
 	if z == 0:
 		return relief(x, y, s, f)
-	if ax > 4 and y > 5 and y < 9 and z > 5 and z < 8: # an ear, or where it was
+	if ax > 4 and y > 5 and y < 9 and z > 5 and z < 8: # an ear, or where the ear was
 		if f.ears[int(x > 0)]:
 			return Tint.dim(s.skin, 0.5 if z == 6 and y == 7 and ax == 6 else 0.92)
 		return null if ax == 6 else Tint.wet("52090c") if rng.randf() < 0.7 else Tint.BLACK
@@ -89,7 +89,7 @@ static func color(c: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Var
 		return null
 	var front := z < 5
 	var skin: Color = s.skin
-	# The mouth, and what's under it.
+	# The mouth, and what's under the mouth.
 	if front and y < 6:
 		var m: Variant = mouth(x - (f.skew if y < 3 else 0), y, z, s, f, rng)
 		if m is Color:
@@ -101,7 +101,7 @@ static func color(c: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Var
 		var blind: bool = f.blind == int(x > 0)
 		var empty: bool = f.hangs == int(x > 0) or blind
 		if ax > 1 and ax < 5:
-			if ax == f.brow and y == 9 and z < 3 and not empty: # it frowns, or it's in pain
+			if ax == f.brow and y == 9 and z < 3 and not empty: # the zombie frowns, or is in pain
 				return ring(skin, 0.7)
 			if z < 3:
 				return null
@@ -118,7 +118,7 @@ static func color(c: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Var
 			return null if z == 1 else Tint.wet("1c0407")
 	# What's under the scalp.
 	if f.bone and y > 8 and x * f.bone > 0 and z > 1 and z < 10:
-		if y > 10 and ax > 2 and z > 3 and z < 8 and (y > 11 or ax > 4): # a hole in it, and what's in there
+		if y > 10 and ax > 2 and z > 3 and z < 8 and (y > 11 or ax > 4): # a hole in the skull, and what's in there
 			return null if y > 12 or ax > 5 or rng.randf() < 0.25 else Tint.wet("a8596a") if rng.randf() < 0.7 else Tint.wet("5c1a26")
 		if y > 9 + int(z > 7) and ax > 1 or y == 9 and ax > 3 and z > 3:
 			return Tint.bone("a3956f") if rng.randf() < 0.86 else Tint.wet("5a0c0e")
@@ -134,7 +134,7 @@ static func color(c: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Var
 static func relief(x: int, y: int, s: Dictionary, f: Dictionary) -> Variant:
 	var ax := absi(x)
 	var skin: Color = s.skin
-	if f.hangs >= 0 and y > 4 and y < 10 and x == (3 if f.hangs else -3): # its eye hangs from this
+	if f.hangs >= 0 and y > 4 and y < 10 and x == (3 if f.hangs else -3): # the zombie's eye hangs from this block
 		return Tint.wet("6a1016") if y > 5 else null
 	if y == 10 and ax > 0 and ax < 5:
 		return Tint.dim(skin, 0.8 if ax > 1 else 0.68)
@@ -149,12 +149,12 @@ static func relief(x: int, y: int, s: Dictionary, f: Dictionary) -> Variant:
 		return Tint.dry("120c0a")
 	return null
 
-# Its mouth. False where there's nothing but skin.
+# The zombie's mouth. False where there's nothing but skin.
 static func mouth(x: int, y: int, z: int, s: Dictionary, f: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	var ax := absi(x)
 	var tooth := ax < 4 and z == 1
 	match f.mouth:
-		"sewn": # shut with thread, and it swells around that
+		"sewn": # shut with thread, and the lips swell around the thread
 			if z == 1 and y == 3 and ax < 5:
 				return Tint.wet("1a0406")
 			if z == 1 and (y == 2 or y == 4) and ax < 5:
@@ -170,7 +170,7 @@ static func mouth(x: int, y: int, z: int, s: Dictionary, f: Dictionary, rng: Ran
 			if y == 3:
 				return Tint.BLACK if (x + 9) % 3 else teeth(rng)
 			return Tint.BLACK if x == f.cheek * 2 else teeth(rng)
-		"jawless": # it's gone, and the tongue hangs down
+		"jawless": # the jaw is gone, and the tongue hangs down
 			if y == 5 and z < 3 and ax < 5:
 				return Tint.wet("5a1015")
 			if y == 4 and ax < 5:
@@ -182,7 +182,7 @@ static func mouth(x: int, y: int, z: int, s: Dictionary, f: Dictionary, rng: Ran
 					return Tint.wet("2c0609")
 				return null
 			return false
-		"gape": # out of its joint, down on its chest
+		"gape": # the jaw is out of joint, down on the chest
 			if y == 5 and z < 3 and ax < 4:
 				return teeth(rng) if tooth and ax % 2 == 0 else Tint.BLACK
 			if y > 1 and y < 5 and ax < 4:
@@ -230,9 +230,9 @@ static func hair(x: int, y: int, z: int, s: Dictionary, f: Dictionary, rng: Rand
 static func face_skin(c: Vector3, s: Dictionary, f: Dictionary, rng: RandomNumberGenerator) -> Color:
 	var x := c.x - 6
 	var ax := absf(x)
-	if f.cries and c.z < 2 and c.y < 7 and c.y > 1 and (ax == 3 if f.cries == 1 else x == 2 * f.cheek or x == -4 * f.cheek): # it ran out of its eyes
+	if f.cries and c.z < 2 and c.y < 7 and c.y > 1 and (ax == 3 if f.cries == 1 else x == 2 * f.cheek or x == -4 * f.cheek): # blood ran out of the eyes
 		return Tint.wet("3a100b")
-	if c.y < 6 and c.z < 2 and ax < 4 and f.mouth != "sewn" and rng.randf() < 0.5 - ax * 0.05: # and out of its mouth
+	if c.y < 6 and c.z < 2 and ax < 4 and f.mouth != "sewn" and rng.randf() < 0.5 - ax * 0.05: # and out of the mouth
 		return Tint.wet("4c0a0d") if rng.randf() < 0.4 else Tint.dry("2c120c")
 	var p := (c + Vector3.ONE / 2) / Vector3(DIMS) * 2 - Vector3.ONE
 	var skin: Color = Tint.flesh(p * 0.9, s, 0.2)
@@ -245,7 +245,7 @@ static func face_skin(c: Vector3, s: Dictionary, f: Dictionary, rng: RandomNumbe
 static func ring(skin: Color, much: float) -> Color:
 	return Color(skin.lerp(Tint.HOLLOW, much), Tint.SKIN)
 
-# A leather hood with two holes, and it ran down out of the top.
+# A leather hood with two holes, and blood ran down out of the top.
 static func hood(c: Vector3i, rng: RandomNumberGenerator) -> Variant:
 	var there := shell()[c.x + DIMS.x * (c.y + DIMS.y * c.z)]
 	if there == 1:

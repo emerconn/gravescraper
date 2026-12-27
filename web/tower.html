@@ -8,10 +8,10 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <!--
-Whoever scans the code on somebody's headstone holds this page in their hand and is the tower that person climbs (game/haunt.gd).
-One canvas, no libraries, nothing stored. It shows the floor from above, scratched into stone, and sends only what a finger did:
+A friend who scans the code on a player's headstone holds this page in the hand and is the tower that the player climbs (game/haunt.gd).
+One canvas, no libraries, nothing stored. The page shows the floor from above, scratched into stone, and sends only what a finger did:
 the game decides what that does. What goes over the line is in game/phone.gd, and the room both meet in is web/tower.js.
-The code is behind the # in the address, which browsers never send anywhere by themselves.
+The code is behind the # in the address, which browsers never send anywhere alone.
 -->
 <style>
 	html, body {margin: 0; height: 100%; background: #0a0b0a; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent}
@@ -38,7 +38,7 @@ const BONE = '#e9e0c9', DIM = '#8f8875', BLOOD = '#b3130f', VEIN = '#ff3216', AM
 
 const canvas = document.getElementById('c'), screen = canvas.getContext('2d', {alpha: false});
 let ctx = screen; // what everything is being drawn on
-let W = 0, H = 0, R = 1, top0 = 0, low0 = 0; // the screen, how sharp it is, and what of it the phone needs for itself
+let W = 0, H = 0, R = 1, top0 = 0, low0 = 0; // the screen, how sharp the screen is, and what part of the screen the phone needs for the phone's own bars
 let now = 0, shake = 0, flash = 0;
 const {PI, sin, cos, abs, min, max, floor, round, hypot, atan2, random} = Math;
 const TAU = PI * 2, clamp = (v, a = 0, b = 1) => min(max(v, a), b), lerp = (a, b, t) => a + (b - a) * t;
@@ -82,7 +82,7 @@ function letter(c, second) {
 	return cut[key] = {path, wide: wide + thick * .35 + .13};
 }
 const width = (what, size) => [...what].reduce((w, c) => w + (c === ' ' ? .43 : SHAPES[c] ? letter(c).wide : 0) * size, 0);
-// y: the foot of the letters. align: -1 from x on, 0 around it, 1 up to it. With `edge` it's cut into the stone: light on its lower lip.
+// y: the foot of the letters. align: -1 from x on, 0 around x, 1 up to x. With `edge` the text is cut into the stone: light on the lower lip.
 function write(what, x, y, size, color = BONE, align = 0, edge = 0) {
 	x -= width(what, size) * (align + 1) / 2;
 	let k = 0;
@@ -99,7 +99,7 @@ function write(what, x, y, size, color = BONE, align = 0, edge = 0) {
 		x += l.wide * size;
 	}
 }
-// The biggest it can be on so much room.
+// The biggest the text can be on so much room.
 const fits = (what, room, most) => min(most, room / max(width(what, 1), .1));
 function lines(what, room, size) {
 	const all = [];
@@ -117,7 +117,7 @@ function blocks(g, x, y, w, h, size, color, rough, rnd, alpha = 1) {
 		g.fillRect(x + i, y + j, min(size, w - i) + .4, min(size, h - j) + .4);
 	}
 }
-// A line as a knife leaves it: it starts deep, wanders, and has a light lip.
+// A line as a knife leaves the line: the line starts deep, wanders, and has a light lip.
 function scratch(g, from, to, wide, color, rnd = random, lip = .18) {
 	const l = hypot(to[0] - from[0], to[1] - from[1]), steps = max(2, round(l / 9)), x = (to[0] - from[0]) / l, y = (to[1] - from[1]) / l;
 	const at = k => { const o = k && k < steps ? (rnd() - .5) * wide * .9 : 0; return [lerp(from[0], to[0], k / steps) - y * o, lerp(from[1], to[1], k / steps) + x * o]; };
@@ -169,9 +169,9 @@ function heart(dead) {
 }
 
 // --- The floor ---
-let plan = null; // as the game sent it, and turned so its long side runs up the screen
+let plan = null; // as the game sent the plan, and turned so the plan's long side runs up the screen
 let s = 24, cam = [0, 0], came = 0; // pixels of a cell, what's in the middle, and when this floor came
-let stone, gore, dark; // drawings: the floor itself, the blood on it, and how much light there is
+let stone, gore, dark; // drawings: the floor, the blood on the floor, and how much light there is
 const LIGHT = 3; // one pixel of light for so many of the screen
 let people = [], them = new Map(), lampsDark = 0, lampsHeld = 0, doorState = [];
 const doorsAt = []; // how far each leaf is open right now
@@ -180,7 +180,7 @@ let state = {menu: true, blood: 0, beat: 1, takes: 0, eaten: 0}, started = false
 function take(p) {
 	const same = plan?.id === p.id;
 	p.h = p.rows.length; p.w = p.rows[0].length;
-	p.turned = p.w > p.h * 1.08; // on its side
+	p.turned = p.w > p.h * 1.08; // lying sideways
 	p.gw = p.turned ? p.h : p.w; p.gh = p.turned ? p.w : p.h;
 	p.at = (gx, gy) => p.turned ? (p.rows[p.h - 1 - gx] ?? '')[gy] ?? ' ' : (p.rows[gy] ?? '')[gx] ?? ' ';
 	p.open = new Set(p.bare.map(([x, y]) => p.turned ? (p.h - 1 - (y - p.y)) + ',' + (x - p.x) : (x - p.x) + ',' + (y - p.y)));
@@ -202,7 +202,7 @@ function take(p) {
 const cell = (x, z) => plan.turned ? [plan.y + plan.h - z / 2, x / 2 - plan.x] : [x / 2 - plan.x, z / 2 - plan.y];
 const metres = (u, v) => plan.turned ? [(v + plan.x) * 2, (plan.y + plan.h - u) * 2] : [(u + plan.x) * 2, (v + plan.y) * 2];
 const field = () => ({x: 0, y: top0 + 74, w: W, h: H - low0 - 158 - top0 - 74});
-const drop = () => { const t = clamp((now - came) / .5); return (1 - t * t) * -H * .9 * (t < 1 ? 1 : 0); }; // it comes down from above
+const drop = () => { const t = clamp((now - came) / .5); return (1 - t * t) * -H * .9 * (t < 1 ? 1 : 0); }; // the floor comes down from above
 const on = (u, v) => { const f = field(); return [f.w / 2 + (u - cam[0]) * s, f.y + f.h / 2 + (v - cam[1]) * s + drop()]; };
 const under = (x, y) => { const f = field(); return [(x - f.w / 2) / s + cam[0], (y - f.y - f.h / 2 - drop()) / s + cam[1]]; };
 const spot = (x, z) => on(...cell(x, z));
@@ -220,11 +220,11 @@ function follow(quick) {
 	cam = cam ? cam.map((c, i) => lerp(c, to[i], quick)) : to;
 }
 
-// All of it that doesn't move, drawn once: a slab of the same stone, chipped at the edges, with the walls standing on it.
+// The whole part of the floor that doesn't move, drawn once: a slab of the same stone, chipped at the edges, with the walls standing on the slab.
 function carve() {
 	const g = stone = sheet(plan.gw * s, plan.gh * s), rnd = dice(plan.floor * 91 + 7), b = max(3, s / 5), high = s * .34;
 	const ground = plan.ground, rock = plan.stone, each = f => { for (let y = 0; y < plan.gh; y++) for (let x = 0; x < plan.gw; x++) f(plan.at(x, y), x, y, x * s, y * s); };
-	each((c, x, y, u, v) => { // the slab, and its edge that goes down into the dark
+	each((c, x, y, u, v) => { // the slab, and the slab's edge that goes down into the dark
 		if (c === ' ') return;
 		if (plan.at(x, y + 1) === ' ') for (let k = 0; k < 4; k++) blocks(g, u, v + s + k * s * .17, s, s * .18, b, rock, .4, rnd, .8 - k * .21);
 		blocks(g, u, v, s, s, b, ground, .34, rnd);
@@ -250,7 +250,7 @@ function carve() {
 			g.fill();
 		}
 	});
-	for (const [x, y] of plan.decks) { // grating over it, that they walk on as well
+	for (const [x, y] of plan.decks) { // grating over the slab, that players and zombies walk on as well
 		const [a, b] = cell(x * 2 + 1, y * 2 + 1), u = (a - .5) * s, v = (b - .5) * s;
 		g.fillStyle = 'rgba(200,148,28,.1)'; g.fillRect(u, v, s, s);
 		g.fillStyle = 'rgba(170,180,186,.34)'; for (let k = 0; k < s; k += 4) { g.fillRect(u + k, v, 1, s); if (k % 8 === 0) g.fillRect(u, v + k, s, 1); }
@@ -258,7 +258,7 @@ function carve() {
 	const [sx, sy, sw, sh] = plan.stairs, a = cell(sx * 2, sy * 2), z = cell((sx + sw) * 2, (sy + sh) * 2), x0 = min(a[0], z[0]) * s, y0 = min(a[1], z[1]) * s, sideways = abs(z[0] - a[0]) > abs(z[1] - a[1]);
 	for (let k = 0; k <= 8; k++) scratch(g, sideways ? [x0 + abs(z[0] - a[0]) * s * k / 8, y0] : [x0, y0 + abs(z[1] - a[1]) * s * k / 8], sideways ? [x0 + abs(z[0] - a[0]) * s * k / 8, y0 + abs(z[1] - a[1]) * s] : [x0 + abs(z[0] - a[0]) * s, y0 + abs(z[1] - a[1]) * s * k / 8], 1.6, 'rgba(0,0,0,.6)', rnd, .16);
 	for (const [what, x, y] of plan.things) thing(g, what, ...cell(x / 100, y / 100).map(v => v * s));
-	each((c, x, y, u, v) => { // what stands on it, row by row, so the nearer ones hide what's behind them
+	each((c, x, y, u, v) => { // what stands on the slab, row by row, so the nearer walls and crates hide what's behind
 		if (c !== '#' && c !== 'c' && c !== '/') return;
 		const up = c === '#' ? high : s * .16, inset = c === '#' ? 0 : s * .1, color = c === '#' ? rock : c === 'c' ? '#6e4a2a' : '#8a6a24';
 		g.fillStyle = 'rgba(0,0,0,.35)';
@@ -291,7 +291,7 @@ function thing(g, what, x, y) {
 	else for (const i of [-.6, 0, .6]) k(i, -.6, i, .7, '#9fe08a', 3);
 }
 
-// Blood stays where it was spilled.
+// Blood stays where the blood was spilled.
 function spill(x, z, much, way = null) {
 	if (!plan || !gore) return;
 	const [u, v] = cell(x, z).map(c => c * s);
@@ -338,7 +338,7 @@ function send(what, ...numbers) {
 	return true;
 }
 
-// Four times a second: where everybody is. In between they're on their way.
+// Four times a second: where every player and zombie is. In between all are on the way.
 function look(d) {
 	let i = 1;
 	const byte = () => d.getUint8(i++), place = () => { i += 4; return [d.getInt16(i - 4, true) / 100, d.getInt16(i - 2, true) / 100]; };
@@ -368,7 +368,7 @@ function look(d) {
 	doorState = doors;
 	for (let n = byte(); n--;) { const what = byte(), at = place(); happens(what, at, byte()); }
 	if (!state.trap) trap = null;
-	// The last ten seconds, for when they're dead.
+	// The last ten seconds, for when the players are dead.
 	if (state.over) { if (!was.over && tape.length > 8) rerun = {tape: tape.slice(), from: now + 2.4, them: new Map()}; return; }
 	rerun = null;
 	tape.push({at: now, people: people.map(p => ({id: p.id, down: p.down, health: p.health, spot: p.to})), them: [...them].map(([id, e]) => ({id, kind: e.kind, crawls: e.crawls, rising: e.rising, wild: e.wild, held: e.held, spot: e.to}))});
@@ -376,7 +376,7 @@ function look(d) {
 }
 const tape = [];
 let rerun = null, trap = null, began = null, last_set = null, night = -9;
-// How they died, again and again.
+// How the players died, again and again.
 function play_tape() {
 	const {tape: all, them: cast} = rerun, long = all[all.length - 1].at - all[0].at, t = ((now - rerun.from) % (long + 1.8)), i = max(1, all.findIndex(f => f.at - all[0].at >= t)), last = t >= long, b = all[last ? all.length - 1 : i], a = all[last ? all.length - 1 : i - 1], u = last ? 1 : clamp((t + all[0].at - a.at) / max(b.at - a.at, .01));
 	const between = (from, to) => { const f = from ?? to; return [lerp(f[0], to[0], u), lerp(f[1], to[1], u), f[2] + atan2(sin(to[2] - f[2]), cos(to[2] - f[2])) * u]; };
@@ -388,10 +388,10 @@ function play_tape() {
 	if (!last) rerun.bit = false;
 }
 
-// --- What happens: bits of stone that fly, rings, cracks, and what they sound like ---
+// --- What happens: bits of stone that fly, rings, cracks, and what all that sounds like ---
 const bits = [], rings = [], cracks = [], claws = [];
 let shown_blood = 0, veins = 0, blind = 0, cuts = [], refused = 0, message = '', message_at = -9, beat_at = 0, pulse = 0, deadline = 0;
-const done = new Set(); // what they've tried
+const done = new Set(); // what the tower has tried
 const say = what => { message = what; message_at = now; };
 const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
 function chips(x, y, many, color, fast = 90, size = 4) {
@@ -414,7 +414,7 @@ function happens(what, [x, z], much) {
 		if (deed === 'dark') { night = now; noise('away'); buzz([400, 60, 400]); }
 		if (['lamp', 'door', 'roof', 'sky'].includes(deed)) claws.push({x, z, born: now, life: {lamp: 1.1, door: 1.1, roof: 1.9, sky: 2.4}[deed], deed});
 		if (deed === 'knock') { for (const k of [0, .33, .57]) setTimeout(() => { ring(u, v, s * 1.3, BONE, .5, 2); chips(u, v, 4, plan.stone, 50); noise('knock'); }, k * 1000); }
-	} else if (what === ENDS && began) { // from where it began to where it comes out: the game says which way that really goes
+	} else if (what === ENDS && began) { // from where the crack began to where the crack comes out: the game says which way the crack really goes
 		const long = hypot(x - began.x, z - began.z), takes = began.deed === 'slap' ? 1.75 : began.deed === 'claw' ? 1.6 : clamp(long / 6.5, .65, 1.4), end = cell(x, z), from = cell(began.x, began.z), rnd = dice(floor(now * 1000)), many = max(2, round(long * 1.6));
 		if (began.set) trap = {deed: began.deed, at: [began.x, began.z], to: [x, z]};
 		else cracks.push({line: [...Array(many + 1).keys()].map(k => [lerp(from[0], end[0], k / many) + (k % many ? (rnd() - .5) * .3 : 0), lerp(from[1], end[1], k / many) + (k % many ? (rnd() - .5) * .3 : 0)]), born: now, takes, deed: began.deed, life: began.deed === 'slap' ? 4.2 : 7, x, z, x0: began.x, z0: began.z});
@@ -422,17 +422,17 @@ function happens(what, [x, z], much) {
 		began = null;
 	} else if (what === SET) {
 		began = {deed: DEEDS[much], x, z, set: true};
-		say('IT WAITS THERE FOR THEM'); done.add('trap'); ring(u, v, s * 2, VEIN, .8, 5); chips(u, v, 18, plan.stone, 110, 5); shake = 7; noise('slam'); buzz(60);
+		say('THE TRAP WAITS FOR THE PLAYER'); done.add('trap'); ring(u, v, s * 2, VEIN, .8, 5); chips(u, v, 18, plan.stone, 110, 5); shake = 7; noise('slam'); buzz(60);
 	} else if (what === JUMPED) {
-		say('THEY JUMPED'); done.add('jump'); ring(u, v, s * 3.4, BONE, .7, 5); ring(u, v, s * 2, VEIN, .5, 4); veins = 1; pulse = 1; shake = max(shake, 6); noise('jump'); buzz([30, 40, 90]);
+		say('THE PLAYER JUMPED'); done.add('jump'); ring(u, v, s * 3.4, BONE, .7, 5); ring(u, v, s * 2, VEIN, .5, 4); veins = 1; pulse = 1; shake = max(shake, 6); noise('jump'); buzz([30, 40, 90]);
 	} else if (what === SPOILED) {
-		if (much === 99) { say('THEY CUT THE STRINGS'); noise('snap'); buzz(40); return; }
+		if (much === 99) { say('THE PLAYER CUT THE STRINGS'); noise('snap'); buzz(40); return; }
 		blind = now + 3; shake = 16; flash = .7;
 		cuts = shatter(u, clamp(v, top0 + 90, H - low0 - 180));
 		buzz([80, 40, 160]); noise('shot');
-	} else if (what === NO) { refused = now; say(['NOTHING THERE', 'NOT NOW', 'YOUR HAND IS EMPTY', 'THEY STOPPED LISTENING. WAIT'][much] ?? 'NO'); noise('no'); buzz(15); }
+	} else if (what === NO) { refused = now; say(['NOTHING THERE', 'NOT NOW', 'YOUR HAND IS EMPTY', 'THE DEAD STOPPED LISTENING. WAIT'][much] ?? 'NO'); noise('no'); buzz(15); }
 	else if (what === DONE) {
-		if (much === 1) say(any(['GOT THEM', 'AGAIN', 'THEY FELT THAT', 'HA']));
+		if (much === 1) say(any(['GOT THE PLAYER', 'AGAIN', 'THE PLAYER FELT THAT', 'HA']));
 		if (much === 3) { flash = 1; shake = 14; noise('thunder'); buzz(120); ring(u, v, s * 4, '#bfe6ff', .6, 6); bolts.push({x: u, y: v, born: now, seed: random() * 1e6}); }
 		if (much === 4) { shake = 18; ring(u, v, s * 3.4, BONE, .6, 7); chips(u, v, 40, plan.stone, 260, 8); noise('slam'); noise('thunder'); buzz(160); }
 		if (much === 2) { chips(u, v, 16, '#4a3522', 80); noise('dig'); }
@@ -446,7 +446,7 @@ function turns(k, from, to) { // a door moved
 	if (to === 4 || to === 0 && from !== 4) { shake = max(shake, 9); ring(u, v, s * 2, BONE, .45, 5); chips(u, v, 16, '#8a7552', 130, 5); noise('slam'); buzz(50); }
 	else if (to === 3) { chips(u, v, 22, '#6e4a2a', 150, 7); noise('snap'); shake = max(shake, 5); }
 }
-// A pane of stone that something hit: splinters around it, each shifted a little, some of them gone.
+// A pane of stone that a shot hit: splinters around the hole, each shifted a little, some splinters gone.
 function shatter(x, y) {
 	const all = [], many = 15, rings_ = 7, at = [];
 	for (let i = 0; i <= rings_; i++) { at.push([]); for (let k = 0; k < many; k++) { const a = TAU * k / many + (i ? some(-.16, .16) : 0), far = i ? H * .035 * i ** 1.75 * some(.8, 1.2) : 5; at[i].push([x + cos(a) * far, y + sin(a) * far]); } }
@@ -457,7 +457,7 @@ function shatter(x, y) {
 	return all;
 }
 
-// --- Sounds. Only so that it isn't silent: a heart, stone, and what goes wrong ---
+// --- Sounds. Only so that the page isn't silent: a heart, stone, and what goes wrong ---
 let audio = null, loud = null, hiss = null;
 function wake_sound() {
 	if (audio) { audio.resume?.(); return; }
@@ -509,11 +509,11 @@ const lamps = () => plan.lamps.map(([x, z, high], i) => { const [sx, sy] = spot(
 const doors = () => plan.doors.map(([x, y, along], i) => { const [sx, sy] = spot(x * 2 + 1, y * 2 + 1); return {kind: 'door', sx, sy, x: x * 2 + 1, z: y * 2 + 1, i, state: doorState[i] ?? 0, along: plan.turned ? !along : !!along}; });
 const crowd = () => [...(rerun && now > rerun.from ? rerun.them : them)].map(([id, e]) => { const [sx, sy] = spot(e.x, e.z); return {sx, sy, id, e}; });
 const plays = () => plan && !trouble && !state.over && !state.next && !state.paused && !state.menu && blind < now;
-const above = () => plan && !trouble && !state.over && state.next && !state.paused && !state.menu; // they shop, and this is the floor over their heads
+const above = () => plan && !trouble && !state.over && state.next && !state.paused && !state.menu; // the players shop, and this is the floor over the players' heads
 const enough = cost => { if (state.blood >= cost - .01 || above()) return true; refused = now; say('YOUR HAND IS EMPTY'); noise('no'); buzz(15); return false; };
 const floor_at = ([u, v]) => plan.at(floor(u), floor(v));
 const at_edge = ([u, v]) => { const a = floor(u), b = floor(v); return plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' '); };
-// From the edge and inwards, as in game/haunt.gd: a hand comes over it, instead of a crack.
+// From the edge and inwards, as in game/haunt.gd: a hand comes over the edge, instead of a crack.
 const from_edge = ([u, v], [x, y]) => { const a = floor(u), b = floor(v), l = hypot(x - u, y - v) || 1; return !plan.inside && !plan.rig && !plan.crane && (plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' ' && -((x - u) * i + (y - v) * j) / l > .7)); };
 const is_open = ([u, v]) => !plan.inside || plan.open.has(floor(u) + ',' + floor(v));
 const on_hand = (x, y) => y > H - low0 - 128 && abs(x - W / 2) < 62;
@@ -527,7 +527,7 @@ canvas.addEventListener('pointerdown', e => {
 	if (trouble) { if (wait > 1 && trouble !== 'out') wait = .2; return; }
 	if (!started) { if (plan && now > deadline) { started = true; started_at = now; shake = 14; noise('lands'); buzz(40); chips(x, y, 40, '#9da7a1', 260, 8); } return; }
 	if (y < top0 + 62 && x > W * .5) { // the tag with your name: another one
-		name_now = (name_now + 1) % NAMES.length; tag_turns = now; noise('scrape'); send(HELLO, name_now); if (state.over || state.menu) done.clear(); return; // and somebody new has to be told what to do
+		name_now = (name_now + 1) % NAMES.length; tag_turns = now; noise('scrape'); send(HELLO, name_now); if (state.over || state.menu) done.clear(); return; // and a new friend has to be told what to do
 	}
 	if (!state.menu && !state.paused && on_hand(x, y)) { touch = {x, y, x0: x, y0: y, at: now, what: 'hand', cost: 0}; return; }
 	if (state.over) return;
@@ -535,7 +535,7 @@ canvas.addEventListener('pointerdown', e => {
 	if (!plays() && !above()) return;
 	const near_it = [...doors().filter(d => d.state !== 3 || above()), ...lamps().filter(l => !l.dark)], it = near(near_it, x, y, 27), one = above() ? null : near(crowd().filter(c => !c.e.rising && PUPPETS.includes(c.e.kind)), x, y, 30);
 	const far = o => o ? hypot(o.sx - x, o.sy - y) : 1e9;
-	// What it is isn't decided yet. A tap is for a lamp or a door, whoever stands in front of it. Holding still is for one of them.
+	// What the touch is isn't decided yet. A tap is for a lamp or a door, whatever zombie stands in front. Holding still is for a zombie.
 	touch = {x, y, x0: x, y0: y, at: now, what: 'finger', from: under(x, y), it, it_far: far(it), one, one_far: far(one), sent: 0, cost: it ? 1 : 0};
 	ring(x, y, 26, it || one ? AMBER : DIM, .35, 2);
 }, {passive: false});
@@ -584,12 +584,12 @@ for (const what of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'd
 const slam = door => { if (enough(1)) { send(TAP, door.x * 100, door.z * 100); noise('scrape'); buzz(10); } };
 function laugh() {
 	if (now - laughed < 4.2) return;
-	if (!state.laugh) { refused = now; say('BITE THEM FIRST, OR MAKE THEM JUMP'); noise('no'); return; }
+	if (!state.laugh) { refused = now; say('BITE THE PLAYER FIRST, OR MAKE THE PLAYER JUMP'); noise('no'); return; }
 	laughed = now; done.add('laugh'); send(LAUGH); buzz([60, 90, 60, 90, 60, 90, 60]);
 	for (let k = 0; k < 5; k++) setTimeout(() => { noise('laugh'); shake = max(shake, 4); }, k * 210);
 }
 const drafts = []; // where a finger scratched, until the floor breaks open
-// Where a crack would really end, as in game/haunt.gd: straight, not through a wall, and no further than it runs.
+// Where a crack would really end, as in game/haunt.gd: straight, not through a wall, and no further than the crack runs.
 function runs_to(t) {
 	const to = under(t.x, t.y), l = hypot(to[0] - t.from[0], to[1] - t.from[1]) || .01, way = [(to[0] - t.from[0]) / l, (to[1] - t.from[1]) / l];
 	let begun = false, good = null, first = 0;
@@ -603,7 +603,7 @@ function runs_to(t) {
 	}
 	return good ?? t.from;
 }
-// What lightning would hit, as in game/haunt.gd: the tallest there is around a finger. {x, z, sx, sy, them, wall}
+// What lightning would hit, as in game/haunt.gd: the tallest target around a finger. `{x, z, sx, sy, them, wall}`
 function tallest(at) {
 	const [x, z] = metres(...at), all = [], cu = floor(at[0]), cv = floor(at[1]);
 	for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (plan.at(cu + i, cv + j) === '#') { const [wx, wz] = metres(cu + i + .5, cv + j + .5); all.push({x: wx, z: wz, high: 4, wall: true}); }
@@ -618,8 +618,8 @@ function tallest(at) {
 function holding() { // while a finger stays down
 	if (!touch) return;
 	const t = touch, held = now - t.at;
-	if (t.what === 'hand') { // full, and held: it closes
-		if (held > .4 && state.blood < FULL - .05 && !state.over) { if (!t.said) { t.said = true; refused = now; say('ALL FIVE FULL, AND IT IS NIGHT'); noise('no'); } }
+	if (t.what === 'hand') { // full, and held: the hand closes
+		if (held > .4 && state.blood < FULL - .05 && !state.over) { if (!t.said) { t.said = true; refused = now; say('ALL FIVE FULL, AND NIGHT FALLS'); noise('no'); } }
 		else if (held > .4 && plays()) { shake = max(shake, 3 * held); if (random() < .3) chips(W / 2 + some(-40, 40), H - low0 - 70, 2, VEIN, 90, 4); if (held > 1.15) { send(FIST); buzz(200); noise('slam'); touch = null; } }
 		return;
 	}
@@ -632,7 +632,7 @@ function holding() { // while a finger stays down
 		if (!t.took) { if (!enough(COSTS.hold)) { touch = null; return; } t.took = true; t.cost = COSTS.hold; noise('snap'); buzz(20); }
 		if (now - t.sent > .24) { t.sent = now; const [a, b] = metres(...under(t.x, t.y)); send(HOLD, t.one.id, a * 100, b * 100); }
 	} else if (t.what === 'press') {
-		if (t.open) { t.from = under(t.x, t.y); t.hangs = held > .75; } // it hangs there until you let go, and goes where your finger goes
+		if (t.open) { t.from = under(t.x, t.y); t.hangs = held > .75; } // the lightning hangs there until the finger lets go, and goes where the finger goes
 		if (random() < .5) chips(t.x + some(-20, 20), t.y + some(-20, 20), 1, t.open ? '#9fdcff' : plan.stone, 30, 3);
 		if (t.open || held < .75) return;
 		const [a, b] = metres(...t.from);
@@ -643,13 +643,13 @@ function holding() { // while a finger stays down
 let awake = null;
 const stay_awake = async () => { try { if (!awake || awake.released) awake = await navigator.wakeLock?.request('screen'); } catch {} };
 
-// --- Drawing it ---
+// --- Drawing the page ---
 let started_at = 0, tag_turns = -9, back = null;
-function backdrop() { // the tomb it's all scratched into, and far down the city
+function backdrop() { // the tomb the whole page is scratched into, and far down the city
 	const g = back = sheet(W, H), rnd = dice(31);
 	g.fillStyle = '#0a0c0e'; g.fillRect(0, 0, W, H);
 	const street = 58, off = [rnd() * street, rnd() * street];
-	for (let y = -street; y < H + street; y += street) for (let x = -street; x < W + street; x += street) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { // roofs of the other towers, and between them the streets
+	for (let y = -street; y < H + street; y += street) for (let x = -street; x < W + street; x += street) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { // roofs of the other towers, and between the roofs the streets
 		const w = 17 + rnd() * 5, h = 17 + rnd() * 5, a = x + off[0] + 5 + i * 24, b = y + off[1] + 5 + j * 24, up = rnd();
 		blocks(g, a, b, w, h, 5, '#2b343a', .5, rnd, .5 + up * .5);
 		if (up > .75) { g.fillStyle = 'rgba(255,50,30,.7)'; g.fillRect(a + w / 2, b + h / 2, 2, 2); }
@@ -686,7 +686,7 @@ function one_of_them(c) {
 		if (e.kind === 'gargoyle') for (const k of [-1, 1]) { f(k * 1.3, .3, 1.5, .5, '#5a6264'); f(k * 1.9, .7, .7, .8, '#495052'); }
 		const legs = e.crawls ? 1.4 : .75;
 		if (!e.rising) for (const k of [-1, 1]) f(k * .34, .55 + k * a * (e.crawls ? .1 : .45), .34, legs, shade_hex(skin, .42));
-		for (const k of [-1, 1]) { // it feels ahead of it with one hand, then the other
+		for (const k of [-1, 1]) { // the zombie feels ahead with one hand, then the other
 			const up = e.held ? -1.5 + sin(now * 6 + k) * .2 : -.62 - k * a * .42 - (e.rising ? .4 : 0);
 			f(k * .72 + jerk, up * .5, .3, abs(up) + .3, shade_hex(skin, .72));
 			f(k * .68 + jerk, up - .25, .42, .42, shade_hex(skin, 1.06));
@@ -702,7 +702,7 @@ function one_of_them(c) {
 	c.turn = atan2(dv, du) + PI / 2;
 }
 const chips_now = (x, y) => { if (random() < .12) chips(x + some(-6, 6), y + some(-6, 6), 1, '#5a4028', 30, 4); };
-function eyes_of(c) { // over the dark, so you find them there
+function eyes_of(c) { // over the dark, so the tower finds the zombies there
 	if (!c.eyes) return;
 	const [nod, m] = c.eyes, color = c.e.wild || c.e.held ? '#ff3a20' : '#ffd84a';
 	shine(c.sx, c.sy, s * .55, color, .22);
@@ -714,7 +714,7 @@ function eyes_of(c) { // over the dark, so you find them there
 const COATS = ['#ffb040', '#5dc8ff', '#ff5a4a', '#7dff8a'];
 function you(p) {
 	const [x, y] = spot(p.x, p.z), big = s * (1.55 + .28 * pulse), dead = p.down || state.over && !rerun;
-	if (state.next) ctx.globalAlpha = .4; // under this floor, somewhere below it
+	if (state.next) ctx.globalAlpha = .4; // under this floor, somewhere below
 	shine(x, y, s * (1.6 + pulse * .8), '#ff2a14', dead ? .15 : .5 + pulse * .4);
 	const h = big, w = h * 120 / 128, share = clamp(p.health * .9 + .08);
 	ctx.drawImage(heart(true), x - w / 2, y - h * .56, w, h);
@@ -744,7 +744,7 @@ function a_door(d) {
 	ctx.restore();
 	if (d.state === 4) claw(d.sx, d.sy - s * .1, s * 1.1, .55, 0);
 }
-// Your hand, seen from above it: closing around something. close: 0 open, 1 shut.
+// The tower's hand, seen from above: closing around something. close: 0 open, 1 shut.
 function claw(x, y, size, close, turn, alpha = 1) {
 	ctx.save();
 	ctx.translate(x, y); ctx.rotate(turn); ctx.globalAlpha = alpha;
@@ -759,7 +759,7 @@ function claw(x, y, size, close, turn, alpha = 1) {
 	ctx.restore();
 }
 
-function light() { // what's lit by lamps, by where they look, and by what you do
+function light() { // what's lit by lamps, by where the players look, and by what the tower does
 	const g = dark, k = 1 / LIGHT;
 	g.globalCompositeOperation = 'source-over';
 	const dead_of_night = now - night > 1.3 && now - night < 3.3; // you've closed your fist
@@ -771,7 +771,7 @@ function light() { // what's lit by lamps, by where they look, and by what you d
 	for (const l of lamps()) if (!l.dark) { const wobble = 1 + .06 * sin(now * 9 + l.i * 3) * sin(now * 5.3 + l.i); shine(l.sx, l.sy + s * .3, s * 5.4 * breath, '#' + plan.lamp, .85 * wobble, g); }
 	for (const p of people) {
 		const [x, y] = spot(p.x, p.z), [du, dv] = plan.turned ? [cos(p.way), sin(p.way)] : [sin(p.way), -cos(p.way)], a = atan2(dv, du);
-		if (!p.down && (!state.over || rerun) && !state.next) { // where they look, there's light
+		if (!p.down && (!state.over || rerun) && !state.next) { // where the players look, there's light
 			const r = g.createRadialGradient(x, y, 0, x, y, s * 6.5);
 			r.addColorStop(0, 'rgba(255,240,205,.55)'); r.addColorStop(1, 'rgba(255,240,205,0)');
 			g.fillStyle = r;
@@ -804,7 +804,7 @@ function map() {
 	const all = crowd().sort((a, b) => a.sy - b.sy);
 	light();
 	doors().forEach(a_door);
-	all.forEach(one_of_them); // pale, wherever they are
+	all.forEach(one_of_them); // pale, wherever the zombies are
 	all.forEach(eyes_of);
 	for (const l of lamps()) {
 		if (l.dark && lampsHeld >> l.i & 1) { claw(l.sx, l.sy, s * .62, 1, 0, .95); continue; }
@@ -823,13 +823,13 @@ function map() {
 	for (const b of bolts) bolt(b);
 	aims();
 	ctx.restore();
-	for (const [y, h, from, to] of [[0, f.y + 8, .92, 0], [H - low0 - 170, 170 + low0, 0, .92]]) { // your name and your hand are in front of it
+	for (const [y, h, from, to] of [[0, f.y + 8, .92, 0], [H - low0 - 170, 170 + low0, 0, .92]]) { // the tower's name and the tower's hand are in front of the floor
 		const r = ctx.createLinearGradient(0, y, 0, y + h);
 		r.addColorStop(0, `rgba(8,9,9,${from})`); r.addColorStop(.6, `rgba(8,9,9,${lerp(from, to, .5) + .15})`); r.addColorStop(1, `rgba(8,9,9,${to})`);
 		ctx.fillStyle = r; ctx.fillRect(-20, y, W + 40, h + 20);
 	}
 }
-// What waits for them on the floor above: a hand that opens and closes where you put it.
+// What waits for the players on the floor above: a hand that opens and closes where the tower put the hand.
 function a_trap() {
 	const {deed, at, to} = trap, [x, y] = spot(...at), [u, v] = spot(...to), breathes = .5 + .25 * sin(now * 2.6);
 	if (['rise', 'steam', 'slap', 'claw'].includes(deed)) { ctx.setLineDash([7, 6]); ctx.strokeStyle = VEIN; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(u, v); ctx.stroke(); ctx.setLineDash([]); }
@@ -844,7 +844,7 @@ function comes_out(c) {
 	if (!c.out) { c.out = true; shake = max(shake, 7); chips(x, y, 22, '#5a4028', 170, 7); noise('dig'); buzz(35); }
 	if (t < 1.6) claw(x, y, s * 1.1 * smooth(0, .12, t), smooth(.4, .8, t) * .9, sin(c.born * 7) * .3, 1 - smooth(1.2, 1.6, t));
 }
-// A giant's, from above, as in game/stone_hand.gd. x, y: its wrist. u: how many pixels of its size, turn: which way it reaches.
+// A giant's hand, from above, as in game/stone_hand.gd. x, y: the wrist. u: how many pixels of the hand's size, turn: which way the hand reaches.
 function giant(x, y, u, turn, close = 0, alpha = 1) {
 	const rnd = dice(12), stone_ = (a, b, w, h) => { for (let k = 0; k < h; k += u * .13) for (let i = 0; i < w - .5; i += u * .15) { ctx.fillStyle = shade('#8b8c80', .6 + rnd() * .45); ctx.fillRect(a + i, b - k - min(u * .13, h - k), min(u * .15, w - i) + .5, min(u * .13, h - k) + .5); } };
 	const vein = (...p) => { ctx.strokeStyle = VEIN; ctx.lineWidth = max(1.6, u * .035); ctx.lineJoin = 'miter'; ctx.beginPath(); for (let i = 0; i < p.length; i += 2) ctx.lineTo(p[i] * u, p[i + 1] * u); ctx.stroke(); };
@@ -855,13 +855,13 @@ function giant(x, y, u, turn, close = 0, alpha = 1) {
 	for (const a of [-.27, -.09, .09, .27]) vein(a * .3, 0, a * .4, -.25, a, -.42, a, -.6);
 	ctx.restore();
 }
-// The big one: over the edge, up, and flat down on them.
+// The big hand: over the edge, up, and flat down on the players.
 function slap_down(c) {
 	const t = now - c.born, from = spot(c.x0, c.z0), to = spot(c.x, c.z), a = atan2(to[1] - from[1], to[0] - from[0]), long = hypot(to[0] - from[0], to[1] - from[1]), u = clamp(long / s * 2 / 1.6, 2.2, 3.5) * s / 2, turn = a + PI / 2;
 	const down = smooth(1.55, 1.75, t), back = smooth(2.7, 3.9, t), up = smooth(.95, 1.5, t) * (1 - down), lies = (long - u * 1.42) / long, at = lerp(lerp(-u * .75 / long, lies, max(up * .45, down)), -u * 1.3 / long, back);
 	const x = lerp(from[0], to[0], at), y = lerp(from[1], to[1], at), size = u * (1 + .3 * up);
 	if (t < 1.75) { ctx.globalAlpha = .7; ctx.save(); ctx.translate(to[0] - cos(a) * u * 1.42, to[1] - sin(a) * u * 1.42); ctx.rotate(turn); const g = smooth(0, 1.5, t) * u; ctx.fillStyle = '#000'; ctx.fillRect(-.38 * g, -.66 * g, .76 * g, .7 * g); for (const [b, l] of [[-.32, .8], [-.11, .95], [.1, .92], [.32, .72]]) ctx.fillRect((b - .08) * g, -(.6 + l) * g, .17 * g, l * g); ctx.restore(); ctx.globalAlpha = 1; }
-	// Its arm, from far below.
+	// The big hand's arm, from far below.
 	const x0 = from[0] - cos(a) * u * 2.6, y0 = from[1] - sin(a) * u * 2.6, many = 9, rnd = dice(3);
 	for (let k = 0; k <= many; k++) { const w = u * lerp(.62, .4, k / many); ctx.save(); ctx.translate(lerp(x0, x, k / many), lerp(y0, y, k / many)); ctx.rotate(turn); ctx.fillStyle = shade('#7f8075', .55 + rnd() * .4); ctx.fillRect(-w / 2, -hypot(x - x0, y - y0) / many * .6, w, hypot(x - x0, y - y0) / many * 1.2); ctx.restore(); }
 	for (const k of [-.12, .02, .13]) { ctx.strokeStyle = VEIN; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= many; i++) { const o = (k + (rnd() - .5) * .06) * u; ctx.lineTo(lerp(x0, x, i / many) - sin(a) * o, lerp(y0, y, i / many) + cos(a) * o); } ctx.stroke(); }
@@ -897,7 +897,7 @@ function aims() {
 		const [a, b] = on(...t.from), [x, y] = on(...t.end), rnd = dice(3), many = max(2, round(hypot(x - a, y - b) / 11)), p = [...Array(many + 1).keys()].map(k => [lerp(a, x, k / many) + (k % many ? (rnd() - .5) * 9 : 0), lerp(b, y, k / many) + (k % many ? (rnd() - .5) * 9 : 0)]);
 		if (t.slap) { ctx.save(); ctx.translate(a, b); ctx.rotate(atan2(y - b, x - a) + PI / 2); ctx.restore(); const long = hypot(x - a, y - b), u = clamp(long / s * 2 / 1.6, 2.2, 3.5) * s / 2, w = atan2(y - b, x - a); giant(x - cos(w) * u * 1.42, y - sin(w) * u * 1.42, u, w + PI / 2, .1, can ? .7 : .3); }
 		if (!t.slap) for (const [wide, color] of [[10, '#0a0806'], [4, can ? VEIN : '#6a645a']]) { ctx.strokeStyle = color; ctx.lineWidth = wide; ctx.beginPath(); p.forEach(q => ctx.lineTo(...q)); ctx.stroke(); }
-		if (!t.slap && !plan.rig) claw(x, y, s * .9, .35 + .15 * sin(now * 9), 0, can ? .9 : .35); // here it comes out
+		if (!t.slap && !plan.rig) claw(x, y, s * .9, .35 + .15 * sin(now * 9), 0, can ? .9 : .35); // here the crack comes out
 	} else if (t.what === 'press') {
 		const u = clamp((held - .3) / .45), g = t.from.map(floor), [x, y] = t.open ? [t.x, t.y] : on(g[0] + .5, g[1] + .5);
 		if (!t.open) { ctx.strokeStyle = BONE; ctx.lineWidth = 3; const r = s * lerp(1.5, .55, u); ctx.save(); ctx.translate(x, y); ctx.rotate((1 - u) * .8); ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.restore(); return; }
@@ -907,11 +907,11 @@ function aims() {
 		const r = s * (.75 + .1 * sin(now * 22)), color = hits.you ? '#ff3a20' : '#bfe8ff';
 		shine(hits.sx, hits.sy, s * 1.8, color, .7); spark(hits.sx, hits.sy, s * .6, floor(now * 20)); spark(hits.sx, hits.sy, s * .8, floor(now * 20) + 7);
 		ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(hits.sx - r, hits.sy - r, r * 2, r * 2);
-		if (t.hangs) say(hits.you ? 'IT TAKES THEM. LET GO' : hits.wall ? 'THE WALL TAKES IT' : 'ONE OF YOURS. IT GOES WILD');
+		if (t.hangs) say(hits.you ? 'LIGHTNING TAKES THE PLAYER. LET GO' : hits.wall ? 'THE WALL TAKES THE LIGHTNING' : 'YOUR OWN ZOMBIE. THE ZOMBIE GOES WILD');
 	} else if (t.what === 'finger' && t.it) { const r = 24 + sin(now * 20) * 2; ctx.strokeStyle = AMBER; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(t.it.sx, t.it.sy, r, now * 3, now * 3 + 4.6); ctx.stroke(); }
 }
 
-// --- Your hand, at the bottom: five fingers, each full of blood is one thing you can do. Full, it's a fist ---
+// --- The tower's hand, at the bottom: five fingers, each finger full of blood is one deed the tower can do. The full hand is a fist ---
 function hand() {
 	const x = W / 2, y = H - low0 - 8, u = 1.0, full = shown_blood >= FULL - .05, no = max(0, 1 - (now - refused) / .4), cost = above() ? 0 : touch?.cost ?? 0;
 	const ha = max(0, 1 - (now - laughed) / 1.1), wobble = no * sin(now * 60) * 7, beats = 1 + pulse * .03 + (full ? .02 * sin(now * 9) : 0);
@@ -923,7 +923,7 @@ function hand() {
 		if (!glows[key]) { const g = sheet(w, 60); blocks(g, 0, 0, w, 60, 7, '#8d8f86', .42, dice(round(a * 7 + w))); glows[key] = g.canvas; }
 		ctx.drawImage(glows[key], 0, 0, glows[key].width, glows[key].height * min(h / 60, 1), a, b, w, h);
 	};
-	const vein = (p, share, wide = 4) => { // dark while it's empty, and it fills from the wrist
+	const vein = (p, share, wide = 4) => { // dark while the vein is empty, and the vein fills from the wrist
 		ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 		for (const [color, to, w] of [['#24110e', 1, wide + 2], [shade_hex('#c81a0c', .8 + .5 * veins + .25 * pulse), share, wide], ['#ff7a50', share, wide * .35]]) {
 			if (to <= 0) continue;
@@ -937,7 +937,7 @@ function hand() {
 	if (touch?.what === 'hand' && full) shine(0, -62, 60 + 260 * clamp(now - touch.at), VEIN, .8);
 	stone_(-27, -34, 54, 48);
 	const BASE = [[-40, -46, -1.05, 34], [-26, -86, -.24, 47], [-8, -90, -.06, 53], [10, -88, .1, 50], [26, -80, .27, 40]]; // the thumb first
-	BASE.forEach(([a, b, turn, long], i) => { // a finger folds down as it fills
+	BASE.forEach(([a, b, turn, long], i) => { // a finger folds down as the finger fills
 		const f = clamp(shown_blood - i), fold = smooth(.75, 1, f), spent = cost && i >= floor(state.blood + .01) - cost && i < floor(state.blood + .01), l = long * lerp(1, .42, fold), feel = sin(now * 1.7 + i * 1.3) * .05 * (1 - fold);
 		ctx.save();
 		ctx.translate(a, b + (i ? 0 : 6)); ctx.rotate(turn * (1 - fold * .5) + feel + (spent ? sin(now * 34 + i) * .08 : 0));
@@ -954,7 +954,7 @@ function hand() {
 	BASE.forEach(([a, b], i) => vein([[(i - 2) * 5, 6], [(i - 2) * 6, -34], [lerp((i - 2) * 6, a, .6), -56], [a, b + (i ? 4 : 8)]], clamp((shown_blood - i) * 2.2 + (i ? 0 : .3)), 3.5));
 	ctx.restore();
 	if (full) for (let k = 0; k < 1; k++) if (random() < .25) bits.push({x: x + some(-34, 34), y: y - some(40, 95), u: some(-12, 12), v: some(-50, -20), size: some(2, 4), turn: 0, spin: 3, born: now, life: some(.5, 1), color: VEIN});
-	// What you've had of them, scratched beside it: a line for every bite, crossed out in fives, and a skull for each time you got all of them.
+	// What the tower has had of the players, scratched beside the hand: a line for every bite, crossed out in fives, and a skull for each time the tower got all players.
 	const mine = state.takes % 256, from = max(0, mine - 45);
 	for (let k = from; k < mine; k++) { const j = k - from, row = floor(j / 15), i = j % 15, x0 = 18 + i * 7 + floor(i / 5) * 5, y0 = H - low0 - 92 + row * 27; k % 5 === 4 ? scratch(ctx, [x0 - 31, y0 + 14], [x0 + 3, y0 + 3], 3, '#c8281a', dice(k), 0) : scratch(ctx, [x0 + k % 3 - 1, y0], [x0 + k * 7 % 3 - 1, y0 + 18], 3, '#a8a08a', dice(k), 0); }
 	for (let k = 0; k < min(state.eaten, 6); k++) skull(W - 32 - k % 3 * 34, H - low0 - 74 + floor(k / 3) * 38, 13);
@@ -968,12 +968,12 @@ function skull(x, y, r) {
 function heading() {
 	const y = top0 + 48;
 	if (plan) {
-		if (state.next) { write('THEY SHOP BELOW YOU', 17, y + 30, 11, '#8fb4c8', -1); }
+		if (state.next) { write('THE PLAYERS SHOP BELOW YOU', 17, y + 30, 11, '#8fb4c8', -1); }
 		const a = 'FLOOR ' + plan.floor, size = 30;
 		write(a, 16, y - 6, size, BONE, -1);
 		write(plan.theme.replace('THE ', ''), 17, y + 12, 11, AMBER, -1);
 	}
-	if (name_now >= 0) { // your tag: tap it to be somebody else
+	if (name_now >= 0) { // the tower's tag: a tap changes the name
 		const what = NAMES[name_now], size = fits(what, 120, 17), w = width(what, size) + 38, swings = sin(now * 1.3) * .02 + .3 * Math.exp(-(now - tag_turns) * 5) * sin((now - tag_turns) * 22);
 		ctx.save(); ctx.translate(W - 14 - w / 2, top0 + 4); ctx.rotate(swings);
 		ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, 16); ctx.stroke();
@@ -985,23 +985,23 @@ function heading() {
 }
 const tag_shape = (x, y, w, h) => { const c = 9; ctx.beginPath(); for (const [a, b] of [[x + c, y], [x + w - c, y], [x + w, y + c], [x + w - 1, y + h], [x, y + h - 1], [x, y + c]]) ctx.lineTo(a, b); ctx.fill(); };
 
-// One thing they haven't tried yet, with a mark where they could.
+// One deed the tower hasn't tried yet, with a mark where the deed would work.
 function hint() {
 	const y = H - low0 - 158;
 	if (now - message_at < 1.5 && message) { const u = (now - message_at) / .12, size = fits(message, W - 40, 24) * (1 + max(0, 1 - u) * .8); ctx.globalAlpha = clamp((1.5 - now + message_at) * 3); write(message, W / 2, y, size, message.startsWith('THEY') ? '#ff5a3a' : BONE); ctx.globalAlpha = 1; return; }
 	if (now - laughed < 1.1) for (let k = 0; k < min(3, (now - laughed) * 5); k++) write('HA', W / 2 + (k - 1) * 92 + sin(now * 30 + k) * 3, y - (k % 2) * 16, 34, '#ff5a3a');
-	if (above() && !touch) { const what = trap ? 'WALK ABOUT. THEY HEAR YOU OVERHEAD' : 'SET A TRAP UP HERE, FOR WHEN THEY COME'; write(what, W / 2, y, fits(what, W - 40, 15), '#c8bfa6'); return; }
+	if (above() && !touch) { const what = trap ? 'WALK ABOUT. THE PLAYERS HEAR YOU OVERHEAD' : 'SET A TRAP UP HERE, FOR WHEN THE PLAYERS COME'; write(what, W / 2, y, fits(what, W - 40, 15), '#c8bfa6'); return; }
 	if (!plays() || touch || now - laughed < 1.1) return;
-	const lamp = ['lamp', 'TAP A LAMP', () => lamps().find(l => !l.dark && near_you(l))], rise = ['rise', plan.rig ? 'SCRATCH A LINE INTO THE FLOOR' : 'SCRATCH THE FLOOR TOWARDS THEM', null], hold = ['hold', 'HOLD ONE OF THEM AND PULL', () => crowd().find(c => !c.e.rising && PUPPETS.includes(c.e.kind))], knock = ['knock', 'KNOCK, AND SEE THEM TURN', null], press = ['roof', plan.inside ? 'PRESS, AND THE ROOF COMES DOWN' : 'PRESS, SLIDE, AND LET THE LIGHTNING GO', null];
+	const lamp = ['lamp', 'TAP A LAMP', () => lamps().find(l => !l.dark && near_you(l))], rise = ['rise', plan.rig ? 'SCRATCH A LINE INTO THE FLOOR' : 'SCRATCH THE FLOOR TOWARDS THE PLAYER', null], hold = ['hold', 'HOLD A ZOMBIE AND PULL', () => crowd().find(c => !c.e.rising && PUPPETS.includes(c.e.kind))], knock = ['knock', 'KNOCK, AND SEE THE PLAYER TURN', null], press = ['roof', plan.inside ? 'PRESS, AND THE ROOF COMES DOWN' : 'PRESS, SLIDE, AND LET THE LIGHTNING GO', null];
 	const todo = [...plan.inside || plan.rig ? [lamp, ['door', 'PULL A DOOR SHUT', () => doors().find(d => d.state === 1 || d.state === 2) ?? doors().find(d => d.state === 0 && near_you(d))], rise, knock, hold, press] : [...plan.crane ? [] : [['slap', 'PULL FROM THE EDGE', an_edge]], rise, hold, knock, press, lamp],
-		...state.laugh ? [['laugh', 'TOUCH YOUR HAND TO LAUGH AT THEM', null]] : [], ...state.blood >= FULL - .1 && !plan.rig ? [['dark', 'HOLD YOUR FIST SHUT, AND IT IS NIGHT', null]] : []];
+		...state.laugh ? [['laugh', 'TOUCH YOUR HAND TO LAUGH AT THE PLAYER', null]] : [], ...state.blood >= FULL - .1 && !plan.rig ? [['dark', 'HOLD YOUR FIST SHUT, AND NIGHT FALLS', null]] : []];
 	const next = todo.find(([what, , where]) => !done.has(what) && (!where || where()));
 	if (!next) return;
 	write(next[1], W / 2, y, fits(next[1], W - 40, 15), '#c8bfa6');
 	const at = next[2]?.();
 	if (at) { const r = 20 + 4 * sin(now * 5); ctx.strokeStyle = AMBER; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(at.sx, at.sy, r, now * 1.5 + k * TAU / 3, now * 1.5 + k * TAU / 3 + 1.3); ctx.stroke(); } }
 }
-// The edge that's nearest to them, with some floor behind it.
+// The edge nearest to the player, with some floor behind the edge.
 function an_edge() {
 	const p = people[0];
 	if (!p) return null;
@@ -1025,7 +1025,7 @@ function words(big, small, color = BONE, y = H * .4) {
 	rows.forEach((r, k) => write(r, W / 2, y + (k - rows.length + 1) * size * 1.18, size, color, 0, .16));
 	lines(small, W - 60, 15).forEach((r, k) => write(r, W / 2, y + 36 + k * 23, 15, '#c8bfa6'));
 }
-const TROUBLES = {nocode: ['NO CODE', 'PRESS INVITE THE TOWER IN YOUR GRAVE, AND SCAN THE STONE'], nobody: ['NOBODY/IS HOME', 'THEIR GAME IS SHUT, OR THEY MADE A NEW CODE. TAP TO KNOCK AGAIN'], taken: ['SOMEBODY IS/THE TOWER', 'WAIT YOUR TURN. YOU ARE LET IN WHEN THEY LET GO'], broke: ['THE LINE/BROKE', 'KNOCKING AGAIN'], out: ['THEY THREW/YOU OUT', 'ASK THEM NICELY FOR A NEW CODE'], other: ['SOMEBODY/WAS FASTER', 'THE FRIEND THEY PLAY WITH HAS A TOWER ALREADY']};
+const TROUBLES = {nocode: ['NO CODE', 'PRESS INVITE THE TOWER IN YOUR GRAVE, AND SCAN THE STONE'], nobody: ['NOBODY/IS HOME', 'THE GAME IS SHUT, OR THE PLAYER MADE A NEW CODE. TAP TO KNOCK AGAIN'], taken: ['ANOTHER PHONE IS/THE TOWER', 'WAIT YOUR TURN. YOU ARE LET IN WHEN THAT PHONE LETS GO'], broke: ['THE LINE/BROKE', 'KNOCKING AGAIN'], out: ['THE PLAYER/THREW YOU OUT', 'ASK THE PLAYER NICELY FOR A NEW CODE'], other: ['ANOTHER PHONE/WAS FASTER', 'THE OTHER PLAYER HAS A TOWER ALREADY']};
 
 // The first thing you see: what you are, and the five things a finger does.
 function title() {
@@ -1038,8 +1038,8 @@ function title() {
 	const y = top0 + H * .1, size = fits('THE TOWER', W - 56, 74), dy = min(H * .098, 86);
 	write('YOU ARE', W / 2, y + 8, size * .5, '#14100d', 0, .35);
 	write('THE TOWER', W / 2, y + 16 + size, size, '#8c0f0a', 0, .4);
-	const outside = plan && !plan.inside && !plan.rig, line = ['line', 'SCRATCH THE FLOOR', plan?.crane ? 'A CLAW DROPS THERE' : plan?.rig ? 'STEAM BURSTS OUT OF IT' : 'SOMEBODY CLIMBS OUT'], one = ['one', 'HOLD ONE OF THEM', 'IT GOES WHERE YOU GO'], lamp = ['lamp', 'TAP A LAMP', 'AND IT IS DARK'];
-	const todo = plan?.crane ? [line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : outside ? [['edge', 'PULL FROM THE EDGE', 'A HAND COMES OVER IT'], line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : [lamp, ['door', 'PULL A DOOR', 'IT SLAMS IN THEIR FACE'], line, ['press', 'PRESS LONG', 'THE ROOF COMES DOWN'], one];
+	const outside = plan && !plan.inside && !plan.rig, line = ['line', 'SCRATCH THE FLOOR', plan?.crane ? 'A CLAW DROPS THERE' : plan?.rig ? 'STEAM BURSTS OUT OF THE FLOOR' : 'A ZOMBIE CLIMBS OUT'], one = ['one', 'HOLD A ZOMBIE', 'THE ZOMBIE GOES WHERE YOU GO'], lamp = ['lamp', 'TAP A LAMP', 'AND THE LAMP IS DARK'];
+	const todo = plan?.crane ? [line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : outside ? [['edge', 'PULL FROM THE EDGE', 'A HAND COMES OVER THE EDGE'], line, one, ['press', 'PRESS AND SLIDE', 'LIGHTNING TAKES THE TALLEST'], lamp] : [lamp, ['door', 'PULL A DOOR', 'THE DOOR SLAMS ON THE PLAYER'], line, ['press', 'PRESS LONG', 'THE ROOF COMES DOWN'], one];
 	todo.forEach(([what, a, b], k) => {
 		const v = y + size + 66 + k * dy;
 		picture(what, 52, v - 2, 24);
@@ -1047,7 +1047,7 @@ function title() {
 		write(b, 96, v + 19, fits(b, W - 112, 14.5), '#33312b', -1, .22);
 	});
 	const v = H - low0 - 74, ready = plan && !trouble;
-	if (H - v < 200) write('THEY CAN SHOOT YOUR HAND', W / 2, v - 30, fits('THEY CAN SHOOT YOUR HAND', W - 80, 13), '#5c130d', 0, .25);
+	if (H - v < 200) write('PLAYERS CAN SHOOT YOUR HAND', W / 2, v - 30, fits('PLAYERS CAN SHOOT YOUR HAND', W - 80, 13), '#5c130d', 0, .25);
 	const what = ready ? 'TOUCH THE STONE' : 'KNOCKING';
 	write(what, W / 2, v + 12, fits(what, W - 90, 27), ready ? (sin(now * 5) > 0 ? '#b3130f' : '#8c0f0a') : '#4a4840', 0, .4);
 	ctx.restore();
@@ -1084,7 +1084,7 @@ function frame(t) {
 	shake = max(shake - dt * 26, 0); flash = max(flash - dt * 2.4, 0);
 	if (plan && started && now - beat_at > (state.beat ?? 1) && !state.over && !trouble) { beat_at = now; pulse = 1; noise('heart'); const p = people[0]; if (p && !state.menu) { const [x, y] = spot(p.x, p.z); ring(x, y, s * 1.7, '#ff3a20', .55, 1.6); } }
 	if (trouble && !thrown && trouble !== 'nocode') { wait -= dt; if (wait <= 0) { wait = 5; if (!socket || socket.readyState > 1) knock(); } }
-	if (trouble === 'broke' && socket?.readyState === 1 && now - left_at > 15) { const line = socket; socket = null; line.close(); trouble = 'nobody'; wait = 12; } // they shut the game
+	if (trouble === 'broke' && socket?.readyState === 1 && now - left_at > 15) { const line = socket; socket = null; line.close(); trouble = 'nobody'; wait = 12; } // the player shut the game
 	if (!trouble && now - last_word > 10) send(THERE);
 	holding();
 	ctx = screen;
@@ -1096,11 +1096,11 @@ function frame(t) {
 		hand();
 		heading();
 		if (trouble) ; else if (state.over && rerun && now > rerun.from) {
-			const what = floor(now / 3.4) % 2 ? 'HAND THE PHONE TO SOMEBODY' : 'THIS IS HOW THEY DIED', y = H - low0 - 158;
+			const what = floor(now / 3.4) % 2 ? 'HAND THE PHONE TO A FRIEND' : 'THIS IS HOW THE PLAYER DIED', y = H - low0 - 158;
 			write(what, W / 2, y, fits(what, W - 40, 21), floor(now / 3.4) % 2 ? BONE : '#ff5a3a');
 			if (now - message_at < 1.5 && message) write(message, W / 2, y - 30, fits(message, W - 40, 15), BONE);
-		} else if (state.over) words('YOU ATE/THEM', 'THEY WILL CLIMB AGAIN', '#e0281a');
-		else if (state.menu || state.paused) words(state.menu ? 'THEY LIE IN/THEIR GRAVE' : 'THEY HID IN/THEIR GRAVE', 'TAP, AND EARTH FALLS ON THEM', BONE);
+		} else if (state.over) words('YOU ATE/THEM', 'THE PLAYER WILL CLIMB AGAIN', '#e0281a');
+		else if (state.menu || state.paused) words(state.menu ? 'THE PLAYER LIES/IN THE GRAVE' : 'THE PLAYER HID/IN THE GRAVE', 'TAP, AND EARTH FALLS ON THE PLAYER', BONE);
 		else hint();
 	}
 	for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], u = (now - r.born) / r.life; if (u >= 1) { rings.splice(i, 1); continue; } ctx.globalAlpha = 1 - u; ctx.strokeStyle = r.color; ctx.lineWidth = r.wide * (1 - u * .6); ctx.beginPath(); const many = 11; for (let k = 0; k <= many; k++) { const a = TAU * k / many, far = r.r * (.2 + .8 * u) * (1 + .09 * sin(k * 5 + r.born * 9)); ctx.lineTo(r.x + cos(a) * far, r.y + sin(a) * far); } ctx.stroke(); ctx.globalAlpha = 1; }
@@ -1112,7 +1112,7 @@ function frame(t) {
 	if (W > H && H < 480) { ctx.fillStyle = 'rgba(5,6,5,.9)'; ctx.fillRect(-20, -20, W + 40, H + 40); words('A TOWER/STANDS UP', 'TURN YOUR PHONE', BONE, H * .5); }
 	if (flash > 0) { ctx.fillStyle = `rgba(235,245,255,${flash * .8})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
 }
-// They shot your hand: the stone in front of your eyes breaks, and for a moment you see nothing.
+// The player shot the tower's hand: the stone in front of the tower's eyes breaks, and for a moment the tower sees nothing.
 function broken(left) {
 	const since = 1 - left;
 	ctx.fillStyle = `rgba(4,3,3,${clamp(left * 2.2, 0, .9)})`; ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -1127,7 +1127,7 @@ function broken(left) {
 		ctx.restore();
 	}
 	ctx.globalAlpha = clamp(left * 4);
-	for (const [k, r] of ['THEY SHOT', 'YOUR HAND'].entries()) { const size = fits(r, W - 50, 60); ctx.save(); ctx.translate(W / 2, H * .62 + k * size * 1.15); ctx.rotate(-.05); write(r, 3, 4, size, '#1a0604'); write(r, 0, 0, size, '#f0341c'); ctx.restore(); }
+	for (const [k, r] of ['THE PLAYER SHOT', 'YOUR HAND'].entries()) { const size = fits(r, W - 50, 60); ctx.save(); ctx.translate(W / 2, H * .62 + k * size * 1.15); ctx.rotate(-.05); write(r, 3, 4, size, '#1a0604'); write(r, 0, 0, size, '#f0341c'); ctx.restore(); }
 	ctx.globalAlpha = 1;
 }
 function size_up() {
@@ -1139,7 +1139,7 @@ function size_up() {
 	backdrop();
 	fit();
 }
-document.addEventListener('visibilitychange', () => { // nobody is holding it, or it's back
+document.addEventListener('visibilitychange', () => { // nobody is holding the phone, or the page is back
 	if (document.hidden) { if (socket) { const line = socket; socket = null; line.close(); } trouble = plan ? 'broke' : ''; wait = 0; }
 	else { knock(); if (started) stay_awake(); }
 });

@@ -80,7 +80,7 @@ func listen(arena, delta: float, hurt: float) -> void:
 	beat -= delta
 	breath -= delta
 	steel -= delta
-	# Hold your breath as you shoot. Hear it again in the gap for a reload.
+	# Hold the player's breath during a shot. Let the breath be heard again in the gap for a reload.
 	var firing: bool = p.cooldown > 0 and p.reloading <= 0
 	if pulse > 0.21 and beat <= 0:
 		beat = randf_range(0.94, 1.06) * lerpf(1.06, 0.42, pulse)

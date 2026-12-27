@@ -1,43 +1,43 @@
 extends Node3D
-# The hand of the tower, when somebody is the tower (haunt.gd): as big as you, hacked out of the same stone as the floor it comes out
-# of, with something red running through its cracks. It comes out of floors, ceilings and walls, closes around what it wants, and has
-# a tag on its wrist with whose it is. Shoot it. Its wrist is at the origin, it reaches up along y, and its palm looks along -z.
-# Out in the open there's nothing to come out of, so there it's a giant's, with an arm that comes up from below the edge (`stretch`).
+# The hand of the tower, when a friend is the tower (haunt.gd): as big as the player, hacked out of the same stone as the floor the hand comes out
+# of, with something red running through the cracks. The hand comes out of floors, ceilings and walls, closes around what the hand wants, and has
+# a tag on the wrist with the friend's name. Shoot the hand. The wrist is at the origin, the hand reaches up along y, and the palm looks along -z.
+# Out in the open there's nothing to come out of, so there the hand is a giant's, with an arm that comes up from below the edge (`stretch`).
 
 const Arena := preload("res://game/arena.gd")
 const Letters := preload("res://game/letters.gd")
 const BLOCK := 0.1
-const FINGERS := [[-0.27, 0.27, 0.86], [-0.09, 0.31, 1.0], [0.09, 0.3, 0.96], [0.27, 0.23, 0.78]] # where each begins on the palm, how long its first bone is, and all of it
+const FINGERS := [[-0.27, 0.27, 0.86], [-0.09, 0.31, 1.0], [0.09, 0.3, 0.96], [0.27, 0.23, 0.78]] # where each finger begins on the palm, how long the first bone is, and the whole finger
 const BONES := [1.0, 0.82, 0.66]
 const PALM := Vector3(0.72, 0.62, 0.24)
-const ARM := 2.4 # how much of it there is behind the wrist
+const ARM := 2.4 # how much arm there is behind the wrist
 const TAG := Vector2(0.6, 0.27)
 const VEINS := Color("ff2a12")
 const LINKS := 15 # pieces of an arm that comes over the edge
 
-static var made := {} # its parts, once for all hands: [stone, what glows in it]
+static var made := {} # the hand's parts, once for all hands: [stone, what glows in the stone]
 
 var arena: Node3D
 var stone: Material
 var bones: Array[Array] = [] # of each finger, from the palm on. The thumb is the last
 var curls: Array[float] = [0, 0, 0, 0, 0]
-var close := 0.0 # what it's trying to do: 0 open, 1 a fist
-var spread := 0.0 # and 1 with its fingers as far apart as they go
-var out := 0.0 # how far it has come, 0-1
+var close := 0.0 # what the hand is trying to do: 0 open, 1 a fist
+var spread := 0.0 # and 1 with the fingers as far apart as the fingers go
+var out := 0.0 # how far the hand has come, 0-1
 var long := 1.0 # and how far that is, in metres
-var home := Transform3D() # where its wrist is then
+var home := Transform3D() # where the wrist is then
 var clock := randf() * 20
 var twitch := 0.0
-var hurt := 0.0 # it has just been hit, 1 to 0
+var hurt := 0.0 # the hand has just been hit, 1 to 0
 var tag: Node3D
 var swing := 0.0
 var swing_speed := 0.0
 var was := Vector3.ZERO
 var bodies: Array[StaticBody3D] = []
-var limb: Array[MultiMeshInstance3D] = [] # the long arm: its stone, and what glows in it
+var limb: Array[MultiMeshInstance3D] = [] # the long arm: the stone, and what glows in the stone
 var shoulder := Vector3.ZERO # and where that begins, out there
 
-# look: of the floor. whose: what the tag on its wrist says, or "".
+# look: of the floor. whose: what the tag on the wrist says, or "".
 func _init(from: Node3D, look: Dictionary, whose := "", size := 1.0) -> void:
 	arena = from
 	make()
@@ -58,9 +58,9 @@ func _init(from: Node3D, look: Dictionary, whose := "", size := 1.0) -> void:
 			at = Vector3(0, length(i, k), 0)
 			on = joint
 		bones.append(joints)
-	for b: Array in [[Vector3(0.8, 1.5, 0.5), Vector3(0, 0.55, -0.1)], [Vector3(0.5, ARM * 0.6, 0.5), Vector3(0, -ARM * 0.3, 0)]]: # what a shot meets, a little roomier than it looks
+	for b: Array in [[Vector3(0.8, 1.5, 0.5), Vector3(0, 0.55, -0.1)], [Vector3(0.5, ARM * 0.6, 0.5), Vector3(0, -ARM * 0.3, 0)]]: # what a shot meets, a little roomier than the hand looks
 		var body := StaticBody3D.new()
-		body.collision_layer = Arena.DEAD # shots notice it and go on, and nobody bumps into it
+		body.collision_layer = Arena.DEAD # shots notice the hand and go on, and nobody bumps into the hand
 		body.collision_mask = 0
 		body.set_meta("stone_hand", self)
 		var shape := CollisionShape3D.new()
@@ -88,7 +88,7 @@ func add_part(on: Node3D, what: String, at: Vector3) -> void:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			on.add_child(m)
 
-# Every part of it, out of rough blocks. Colours are only light and dark: the floor says which stone it is.
+# Every part of the hand, out of rough blocks. Colours are only light and dark: the floor says which stone the hand is.
 static func make() -> void:
 	if made:
 		return
@@ -118,7 +118,7 @@ static func make() -> void:
 		var wide := 0.42 + k * 0.035 + rng.randf_range(-0.02, 0.03)
 		arm += lump.call(Vector3(wide, ARM / 8, wide * 0.72), Vector3(rng.randfn(0, 0.012), -(k + 1) * ARM / 8, 0), Vector3.ONE * 0.15)
 	var cracks := []
-	for k in 3: # what runs through it, on the back and the front
+	for k in 3: # the red cracks that run through the arm, on the back and the front
 		var x := (k - 1) * 0.12
 		var y := -ARM * 0.9
 		while y < 0.02:
@@ -129,12 +129,12 @@ static func make() -> void:
 			x = clampf(x + rng.randf_range(-0.06, 0.06), -0.16, 0.16)
 	made.arm = [mesh_of(arm), mesh_of(cracks)]
 	var link: Array = lump.call(Vector3(1, 1.12, 0.86), Vector3(0, -0.56, 0), Vector3(0.21, 0.24, 0.21))
-	for k in 5: # what has broken off, and what grows on it
+	for k in 5: # what has broken off, and what grows on the stone
 		link.append([Vector3.ONE * rng.randf_range(0.1, 0.24), Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.4, 0.4), [-0.45, 0.45][k % 2]), Color(0.42, 0.52, 0.3) * rng.randf_range(0.6, 0.9) if k < 2 else Color(0.5, 0.48, 0.44)])
 	cracks = []
 	for k in 7:
 		var turn := Vector2.from_angle(k * TAU / 7 + rng.randf_range(-0.2, 0.2))
-		var on := turn * minf(0.51 / maxf(absf(turn.x), 0.001), 0.44 / maxf(absf(turn.y), 0.001)) # on the outside of it
+		var on := turn * minf(0.51 / maxf(absf(turn.x), 0.001), 0.44 / maxf(absf(turn.y), 0.001)) # on the outside of the link
 		var x := 0.0
 		for j in 4:
 			var to := rng.randf_range(-0.1, 0.1)
@@ -160,7 +160,7 @@ static func make() -> void:
 			var high := length(i, k)
 			var thick := (0.15 - k * 0.012) * (1.0 if i < 4 else 1.15)
 			var bone: Array = lump.call(Vector3(thick, high * 0.92, thick * 1.1), Vector3(0, 0.02, 0), Vector3.ONE * 0.085)
-			block.call(bone, Vector3(thick * 1.22, 0.075, thick * 1.35), Vector3(0, 0.0, 0), 0.8) # its knuckle
+			block.call(bone, Vector3(thick * 1.22, 0.075, thick * 1.35), Vector3(0, 0.0, 0), 0.8) # the finger's knuckle
 			if k == (2 if i < 4 else 1): # broken off to a point
 				block.call(bone, Vector3(thick * 0.72, 0.09, thick * 0.8), Vector3(0, high, 0.01), 0.55)
 				block.call(bone, Vector3(thick * 0.4, 0.09, thick * 0.45), Vector3(0, high + 0.075, 0.015), 0.4)
@@ -188,7 +188,7 @@ static func mesh_of(boxes: Array) -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
 	return mesh
 
-# Whose hand it is, on paper, tied around its wrist. It can be read from both sides.
+# The name of the friend whose hand this is, on paper, tied around the wrist. The name can be read from both sides.
 func hang_tag(whose: String) -> void:
 	var on := Node3D.new()
 	on.position = Vector3(0, -0.05, 0)
@@ -214,7 +214,7 @@ func hang_tag(whose: String) -> void:
 		name.rotation.y = 0.0 if z > 0 else PI
 		paper.add_child(name)
 
-# Where it comes to, which way it reaches, which way its palm looks, and how far it comes to get there.
+# Where the hand comes to, which way the hand reaches, which way the palm looks, and how far the hand comes to get there.
 func from_there(at: Vector3, reaches: Vector3, palm: Vector3, far := 1.6) -> void:
 	var y := reaches.normalized()
 	var z := -(palm - y * palm.dot(y)).normalized()
@@ -222,13 +222,13 @@ func from_there(at: Vector3, reaches: Vector3, palm: Vector3, far := 1.6) -> voi
 	long = far
 	place()
 
-# The same, for a hand that goes from one place to another by itself: set `home` to it, or something in between.
+# The same, for a hand that goes from one place to another alone: set `home` to the pose, or something in between.
 static func pose(at: Vector3, reaches: Vector3, palm: Vector3) -> Transform3D:
 	var y := reaches.normalized()
 	var z := -(palm - y * palm.dot(y)).normalized()
 	return Transform3D(Basis(y.cross(z), y, z), at)
 
-# An arm of its own, as long as it has to be, from a shoulder below the edge of the floor and over it to the wrist.
+# A separate arm, as long as the arm has to be, from a shoulder below the edge of the floor and over the edge to the wrist.
 func stretch(from: Vector3) -> void:
 	shoulder = from
 	for lit in 2:
@@ -271,7 +271,7 @@ func place() -> void:
 	if limb:
 		follow_arm()
 
-# There's a hole in it, and whoever it belongs to felt that. holds: it doesn't let go yet.
+# There's a hole in the hand, and the friend who is the tower felt the shot. holds: the hand doesn't let go yet.
 func hit(at: Vector3, holds := false, left := 0) -> void:
 	hurt = 1.0 if not holds else 0.6
 	twitch = 1.0
@@ -288,11 +288,11 @@ func hit(at: Vector3, holds := false, left := 0) -> void:
 	arena.play("hand_chips", at, 0.91 + left * 0.12)
 	arena.play("stone_scream", at, 1.11 - left * 0.15, -3 * left)
 
-# The middle of it, for whoever wants to hit it.
+# The middle of the hand, for whatever wants to hit the hand.
 func middle() -> Vector3:
 	return to_global(Vector3(0, 0.45, 0))
 
-# It's never still: fingers feel about, and it shakes when it's hurt or straining.
+# The hand is never still: fingers feel about, and the hand shakes when hurt or straining.
 func step(delta: float) -> void:
 	clock += delta
 	hurt = move_toward(hurt, 0, delta * 2.2)
@@ -313,7 +313,7 @@ func step(delta: float) -> void:
 				bone.rotation = Vector3(-(0.1 + c * 1.0), 0, 0.15)
 	if hurt > 0 or twitch > 0.5:
 		position += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 0.02 * maxf(hurt, twitch * 0.4)
-	if tag and visible: # hangs straight down, whichever way the hand goes, and swings when it moves
+	if tag and visible: # hangs straight down, whichever way the hand goes, and swings when the hand moves
 		var pace := (global_position - was) / maxf(delta, 0.001) if was else Vector3.ZERO
 		was = global_position
 		swing_speed += (-swing * 60 - swing_speed * 3.0 + clampf(pace.length(), 0, 8) * 5 * sin(clock * 3)) * delta

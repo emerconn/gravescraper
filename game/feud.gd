@@ -1,11 +1,11 @@
 extends RefCounted
-# Zombies that fight zombies. One that the player has raised with the necromancer's staff is a friendly zombie: it goes for the nearest enemy,
-# tears at it as it would have torn at the player, and comes along between fights. An enemy that meets one fights that instead of the player.
-# Both have one of these as `feud` in enemy.gd, and `step` runs instead of their own way of hunting.
-# A friendly zombie isn't in the group "enemies", isn't counted in `alive` and is on no layer, so nothing that asks for enemies finds it, no
-# shot meets it, and no floor waits for it. It's in the group "allies". It lasts until it's torn apart, on whatever floor that is (the user: the player has earned
-# it). It climbs the stairs behind the player, the steps lift it up there when they close, and if it was too late for that, or the player got
-# to another floor in any other way, it digs itself out there.
+# Zombies that fight zombies. A zombie that the player has raised with the necromancer's staff is a friendly zombie: the friendly zombie goes for the nearest enemy,
+# tears at the enemy as the zombie would have torn at the player, and comes along between fights. An enemy that meets a friendly zombie fights the friendly zombie instead of the player.
+# Both the friendly zombie and the enemy have a `feud` in enemy.gd, and `step` runs instead of the zombie's usual way of hunting.
+# A friendly zombie isn't in the group "enemies", isn't counted in `alive` and is on no layer, so nothing that asks for enemies finds the friendly zombie, no
+# shot meets the friendly zombie, and no floor waits for the friendly zombie. The friendly zombie is in the group "allies" and lasts until torn apart, on whatever floor (the user: the player has earned
+# the friendly zombie). The friendly zombie climbs the stairs behind the player, the steps lift the friendly zombie up there when the steps close, and if the friendly zombie was too late for the steps, or the player got
+# to another floor in any other way, the friendly zombie digs a way out there.
 
 const Arena := preload("res://game/arena.gd")
 const Revival := preload("res://game/revival.gd")
@@ -15,14 +15,14 @@ const FLAT := Vector3(1, 0, 1)
 const MANY := 3
 const SEES := 20.0 # metres from the player: no enemy further away than that is worth going for
 const NOTICES := 3.2 # so near an enemy turns on a friendly zombie
-const LOSES := 5.0 # and so far away it goes back to the player
-const LIFE := 420.0 # what one of them can take
-const HURTS := 60.0 # a blow of theirs, times toughness
-const TAKES := 34.0 # and what a blow costs them
+const LOSES := 5.0 # and so far away the friendly zombie goes back to the player
+const LIFE := 420.0 # what one friendly zombie can take
+const HURTS := 60.0 # a friendly zombie's blow, times toughness
+const TAKES := 34.0 # and what a blow costs the friendly zombie
 const EVERY := 1.05 # seconds between two blows
-const FAST := 4.2 # metres a second. They have to get there before the enemy gets to you
+const FAST := 4.2 # metres a second. The friendly zombies have to get there before the enemy gets to the player
 const KEEPS := 3.4 # metres from the player, between fights
-const LEAVES := 1.6 # seconds they look at you when your run is over
+const LEAVES := 1.6 # seconds the friendly zombies look at the player when the player's run is over
 
 var e: Enemy
 var foe: Variant = null
@@ -31,12 +31,12 @@ var life := LIFE
 var think := 0.0
 var bye := -1.0
 var wave := 0
-var wedged := 0.0 # seconds since it was at `was_at`: if it's still there, something is in its way
+var wedged := 0.0 # seconds since the zombie was at `was_at`: if the zombie is still there, something is in the way
 var was_at := Vector3.INF
-var slips := 0.0 # seconds that it still goes past that
+var slips := 0.0 # seconds that the zombie still goes past the obstacle
 var lifts := false
 var climbs := false # the stairs, behind the player
-var place := 0.0 # where round the player it walks
+var place := 0.0 # where round the player the friendly zombie walks
 var lamp: OmniLight3D
 
 func _init(who: Enemy, against: Variant, on_your_side := false) -> void:
@@ -45,9 +45,9 @@ func _init(who: Enemy, against: Variant, on_your_side := false) -> void:
 	friend = on_your_side
 	wave = e.arena.wave
 
-# --- Raising them ---
+# --- Raising friendly zombies ---
 
-# Three of them, whatever lies about: bodies near there first, and the rest dig themselves out.
+# Three friendly zombies, whatever lies about: bodies near there first, and the rest dig a way out of the floor.
 static func raises(arena: Node3D, from: Callable) -> Node3D:
 	var r := Raising.new()
 	r.arena = arena
@@ -133,7 +133,7 @@ class Raising extends Node3D:
 	func _exit_tree() -> void:
 		for b: Variant in bodies if t < 1 else {}:
 			bodies[b].drop()
-	# From block to block, never the same way twice, thicker the longer it goes on.
+	# From block to block, never the same way twice, thicker the longer the thread goes on.
 	func thread(n: int, a: Vector3, b: Vector3) -> void:
 		var side := (b - a).cross(Vector3.UP).normalized()
 		for k in BITS:
@@ -143,13 +143,13 @@ class Raising extends Node3D:
 			var on := smoothstep(u, u + 0.12, t * 3.0)
 			threads.multimesh.set_instance_transform(n * BITS + k, Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3.ONE * randf_range(0.012, 0.03) * on), at))
 
-# From now on it's yours.
+# From now on the zombie is on the player's side.
 static func befriend(who: Enemy) -> void:
 	var arena: Node3D = who.arena
 	arena.uncount(who)
 	who.remove_from_group("enemies")
 	who.add_to_group("allies")
-	who.raised = true # nobody raises it again
+	who.raised = true # no necromancer raises the friendly zombie again
 	who.collision_layer = 0
 	who.collision_mask = Arena.SOLID | Arena.FENCE
 	who.points = 0
@@ -159,7 +159,7 @@ static func befriend(who: Enemy) -> void:
 	who.feud.place = who.get_tree().get_node_count_in_group("allies") * TAU / MANY
 	who.feud.marks()
 
-# What tells it from an enemy at a glance: green light in its eyes and on everything around it, and green stitches that hold it together.
+# What tells a friendly zombie from an enemy at a glance: green light in the eyes and on everything around, and green stitches that hold the friendly zombie together.
 func marks() -> void:
 	lamp = OmniLight3D.new()
 	lamp.light_color = COLOR
@@ -190,7 +190,7 @@ func stares() -> void:
 
 # --- Every step ---
 
-# Returns whether it's busy with this.
+# Returns whether the zombie is busy with the feud.
 func step(delta: float) -> bool:
 	var arena := e.arena
 	if not friend:
@@ -211,7 +211,7 @@ func step(delta: float) -> bool:
 	if arena.wave != wave:
 		moves_on()
 		return true
-	if lifts: # the step it stood on becomes the floor (seal_hole)
+	if lifts: # the step the friendly zombie stood on becomes the floor (seal_hole)
 		e.position.y = minf(e.position.y + Arena.FLOOR_H / Arena.SEAL_TIME * delta, e.ground)
 		e.velocity = Vector3.ZERO
 		lifts = e.position.y < e.ground
@@ -235,7 +235,7 @@ func step(delta: float) -> bool:
 		goes(comes_along(), false, delta, 1.0 if climbs or e.position.distance_to(arena.player.position) > KEEPS else 0.0)
 	return true
 
-# Beside the player, and up the stairs when the player is on them or up there: to their foot, up the middle, and off at the top.
+# Beside the player, and up the stairs when the player is on the stairs or up there: to the foot of the stairs, up the middle, and off at the top.
 func comes_along() -> Vector3:
 	var arena := e.arena
 	var me: Vector3 = arena.player.position
@@ -254,7 +254,7 @@ func comes_along() -> Vector3:
 		return foot + Vector3(0, 0, up * (well.size.y + 2.4))
 	return foot
 
-# How high the steps are where it stands, if it's on them and not under them. nowhere: what to say if it isn't.
+# How high the steps are where the friendly zombie stands, if the friendly zombie is on the steps and not under the steps. nowhere: what to say if the friendly zombie isn't.
 func on_steps(nowhere: float) -> float:
 	var well := Arena.stairwell(maxi(wave, 1))
 	if not e.arena.next or not well.has_point(Vector2(e.position.x, e.position.z)):
@@ -286,7 +286,7 @@ func digs_out() -> void:
 	e.haste = randf_range(1.0, 1.5)
 	e.rising = Enemy.RISE
 
-# The nearest enemy to it, but the ones that are at the player's throat first.
+# The enemy nearest to the friendly zombie, but enemies that are at the player's throat first.
 func picks() -> void:
 	var arena := e.arena
 	var best: Variant = null
@@ -314,7 +314,7 @@ func angers(o: Enemy) -> void:
 	if not o.feud and o.health > 0 and o.rising <= 0 and not o.boss and not o.giant and not o.final and o.kind not in ["crow", "leech", "floater", "heap", "gargoyle"] and o.casting < 0:
 		o.feud = new(o, e)
 
-# Towards there, and at whoever is there, tooth and nail.
+# Towards there, and at any enemy there, tooth and nail.
 func goes(there: Vector3, hits: bool, delta: float, keen := 1.0) -> void:
 	var to := (there - e.position) * FLAT
 	var far := to.length()
@@ -332,7 +332,7 @@ func goes(there: Vector3, hits: bool, delta: float, keen := 1.0) -> void:
 	var pace := maxf(e.speed, FAST) if friend else e.speed
 	pace *= (1.6 if climbs else 1.0) * (0.45 if e.crawling else 1.0) * (0.4 if e.slow > 0 else 1.0) * clampf(far / 2.0, 0.5, 1)
 	slips -= delta
-	if friend and e.arena.next and dir and keen > 0 and slips <= 0: # it squeezes past the coffins and whatever else stands by the stairs
+	if friend and e.arena.next and dir and keen > 0 and slips <= 0: # the friendly zombie squeezes past the coffins and whatever else stands by the stairs
 		wedged += delta
 		if wedged > 0.35:
 			wedged = 0.0
@@ -381,13 +381,13 @@ func takes(much: float, where: int, way: Vector3) -> void:
 	if e.parts or e.rising > 0:
 		return
 	e.hit_from = e.position - way
-	if life < LIFE * 0.75 and not e.pieces[where].has("gone"): # it gets worse and worse, and goes on
+	if life < LIFE * 0.75 and not e.pieces[where].has("gone"): # the friendly zombie looks worse and worse, and goes on
 		e.wound(where, Vector3(randf_range(-0.08, 0.08), randf_range(-0.1, 0.12), -0.1), 28)
 	e.hit_from = null
 	e.jolt += Vector3(0.3, randf_range(-0.3, 0.3), 0)
 	e.arena.play("friend_hurt", e.middle())
 
-# Whatever held it together lets go.
+# Whatever held the friendly zombie together lets go.
 func falls() -> void:
 	var arena := e.arena
 	life = 0

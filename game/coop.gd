@@ -1,18 +1,18 @@
 extends RefCounted
 # Playing together, up to four in one tower. arena.coop is null when you play alone, and then nothing here runs.
 #
-# Every living zombie belongs to the player it hunts (`whose`), and only their machine lets it think, walk and strike, with the
-# same code as when you play alone. For everybody else it's a puppet: its own step is off, and it shows the pose that comes
-# over the line (`looks`), a tenth of a second late. What you do to a zombie happens on your machine at once, whoever it belongs
-# to: `step` compares each one with what the others know about it and tells them what it has lost. So no gun has to know about
-# any of this. If what you did needs its own step (it was thrown, frozen, or lost a leg), it's yours from then on.
+# Every living zombie belongs to the player the zombie hunts (`whose`), and only that player's machine lets the zombie think, walk and strike, with the
+# same code as when the player is alone. For all other players the zombie is a puppet: the zombie's own step is off, and the puppet shows the pose that comes
+# over the line (`looks`), a tenth of a second late. What the player does to a zombie happens on the player's machine at once, no matter who the zombie belongs
+# to: `step` compares each zombie with what the friends know about the zombie and tells the friends what the zombie has lost. So no gun has to know about
+# any of this. If what the player did needs the zombie's own step (the zombie was thrown, frozen, or lost a leg), the zombie is the player's from then on.
 #
 # What keeps all machines in agreement, in whatever order messages come:
-# - A list of who's alive (`roll`), never a count. Dead is final (`dead`), and whoever is raised comes back as somebody new.
-# - Whoever took a zombie over most often (`turns`) has it, and with as many turns the player with the higher number.
-# - Every owner names all of theirs in every message, and what nobody has named for UNHEARD seconds goes to whoever leads.
-# - Health only ever changes by what's added or taken away, never by what it is.
-# Whoever has been in the room longest leads: the waves, what falls out of zombies, and when everybody goes up. The rest, like
+# - A list of who's alive (`roll`), never a count. Dead is final (`dead`), and a raised zombie comes back as a new zombie.
+# - The player who took a zombie over most often (`turns`) has the zombie, and with as many turns the player with the higher number.
+# - Every owner names all of the owner's zombies in every message, and a zombie that nobody has named for UNHEARD seconds goes to the leader.
+# - Health only ever changes by what is added or taken away, never by a message that says how much health is left.
+# The player who has been in the room longest leads: the waves, what falls out of zombies, and when all players go up. The rest, like
 # money, coffins, guns and shops, is everybody's own.
 
 const Net := preload("res://game/net.gd")
@@ -28,21 +28,21 @@ const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
 const MOST := 400 # zombies anybody can make you believe in,
-const AT_ONCE := 100 # living ones,
+const AT_ONCE := 100 # living zombies,
 const SPAT := 40 # and lumps of acid in the air
-const BARE := 100 # on top of the look of somebody who has lost what he brought
-const SPOKEN := ["missile", "four_arms", "haul", "scrape", "perch", "stone_wing", "caw", "peck", "inflate", "bubble", "tread", "defiance", "groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp"] # what a zombie does by itself, which everybody should hear
-const NEARER := 3.0 # metres, before a zombie turns to somebody else
-const GRUDGE := 3.0 # seconds it stays on you after you hurt it
+const BARE := 100 # on top of the look of a zombie that has lost what the zombie brought
+const SPOKEN := ["missile", "four_arms", "haul", "scrape", "perch", "stone_wing", "caw", "peck", "inflate", "bubble", "tread", "defiance", "groan", "scream", "snarl", "roar", "stomp", "knuckle", "pound", "pressure", "kneel", "ram", "shoulder", "crow_warn", "awaken", "strain", "hoist", "grasp"] # what a zombie does unprompted, which every player should hear
+const NEARER := 3.0 # metres, before a zombie turns to another player
+const GRUDGE := 3.0 # seconds the zombie stays on the player after the player hurt the zombie
 const ROOM := 0.8 # metres between the middles of two players
 const KNOCKS := 5.0 # metres a second that knock a friend over: more than walking
-const HELP := 3.0 # seconds next to someone who's down, and they're up again
+const HELP := 3.0 # seconds next to a friend who's down, and the friend is up again
 const BY := 2.0 # metres that is
 const WAITS := 45.0 # seconds after the first one is upstairs, before the others are fetched
-const IN_MENU := 15.0 # and if the only ones missing are in the menu
+const IN_MENU := 15.0 # and if the only players missing are in the menu
 const SHOWS := 240 # bursts of blood, sparks and the like for each message, at most
-const COME_BACK := 30.0 # seconds someone in the menu has to come and help, when everybody else is down
-# What a puppet has to know besides its pose.
+const COME_BACK := 30.0 # seconds a player in the menu has to come and help, when all other players are down
+# What a puppet has to know besides the pose.
 const LIMP := 1
 const FROZEN := 2
 const CRAWLS := 4
@@ -53,15 +53,15 @@ const RISING := 64
 const STAKED := 128
 const TEETERS := 256 # on an edge
 const SHOCKED := 512 # in the current of a generator (shock.gd)
-const KABOOM := 64 # and how it died: in the wave
+const KABOOM := 64 # and how the zombie died: in the wave
 const TORCH := 128 # or in flames, running about
 const FELL := 256 # or past the edge, which on the floor that hangs from a crane is everybody's doing
 
 var arena: Node3D
 var net: Net
 var mates := {} # number: Mate
-var wears := {} # and whose arm they have on (graft.gd)
-var roll := {} # everyone alive, by their tag
+var wears := {} # and whose arm each friend has on (graft.gd)
+var roll := {} # every living zombie, by tag
 var dead := {}
 var risable := {} # bodies a necromancer could still raise
 var waiting := false # for the game the others are playing
@@ -70,24 +70,24 @@ var busy := false # you're in the menu, so nobody hunts you
 var up := false # you're at the top of the stairs
 var clock := 0.0
 var think := 0.0
-var fallen := [] # who died in this step: [tag, zombie, and what to say if it's gone already: over the edge or burst, which way]
+var fallen := [] # who died in this step: [tag, zombie, and what to say if the zombie is gone already: over the edge or burst, which way]
 var all_down := 0.0 # seconds since everybody is
-var time_left := 0.0 # and until it's over then
+var time_left := 0.0 # and until the game is over then
 var all_up := 0.0 # seconds since the first one is upstairs
 var goes_in := 0.0 # and until the others are fetched
 var lost_line := false
 var helped := 0.0 # how close you are to being up again, 0-1
-var helping := 0.0 # and someone you help
+var helping := 0.0 # and a friend the player helps
 var waited := 0.0 # seconds you've been waiting
 var asking := {} # who else is
-var ran_into := {} # and whom you ran into, and when
+var ran_into := {} # and which friend the player ran into, and when
 var streaks := [] # of your shots, since the last message
 var finished := false # everybody starts again
-var seen := 0 # how many of theirs you've seen, for the tests
-var shown: Array = [] # what flies about here, and the marks it leaves, since the last message (arena.burst, spray, mark)
+var seen := 0 # how many of the friends' bursts the player has seen, for the tests
+var shown: Array = [] # what flies about here, and the marks left behind, since the last message (arena.burst, spray, mark)
 var cuts: Array[Array] = [] # who was cut in half in this step
-var wounds := PackedByteArray() # holes you've made in them since the last message
-var due: Array[Array] = [] # what of theirs is to be seen in a moment: [when, whose, what, values]. A mate is shown a little late, and this goes with it
+var wounds := PackedByteArray() # holes the player has made in zombies since the last message
+var due: Array[Array] = [] # what friends did that is to be seen in a moment: [when, whose, what, values]. A mate is shown a little late, and so is what the mate did
 
 func _init(from: Node3D, line: Net) -> void:
 	arena = from
@@ -107,15 +107,15 @@ func mine(e: Enemy) -> bool:
 # Everybody who can fight, you too: number and place.
 func standing() -> Dictionary:
 	var all := {}
-	if (not arena.player.down or arena.player.last.lies()) and not busy: # or whoever is dragging you away would go for somebody else
+	if (not arena.player.down or arena.player.last.lies()) and not busy: # or the hauler that is dragging the player away would go for another player
 		all[net.me] = arena.player.position
 	for id: int in mates:
 		if mates[id].stands() and mates[id].visible and not net.silent(id):
 			all[id] = mates[id].global_position
 	return all
 
-# Friends have a body too: you can't walk through them, and whoever sprints or dashes into one knocks them over (the user). Each
-# keeps themselves out of the others, because everybody only moves themselves.
+# Friends have a body too: the player can't walk through friends, and a player who sprints or dashes into a friend knocks the friend over (the user). Each
+# player keeps out of the others, because every machine only moves the player at that machine.
 func elbow(speed: Vector3) -> Vector3:
 	var p = arena.player
 	if p.down:
@@ -149,8 +149,8 @@ func alone() -> bool:
 func name_of(id: int) -> String:
 	return Mate.LOOKS[id & 3].name
 
-# Whose arm is in the mystery box that's there, or "". It's asked every time, so nobody has to say when it's over.
-# first: only those who go before you, when two of you reach in at once.
+# Whose arm is in the mystery box there, or "". The function asks every time, so nobody has to say when the reaching is over.
+# first: only friends who go before the player, when two players reach in at once.
 func arm_in(box: Vector3, first := false) -> String:
 	for id: int in mates:
 		if (not first or id < net.me) and mates[id].reaches and mates[id].stands() and not net.silent(id) and mates[id].global_position.distance_to(box) < 3:
@@ -216,7 +216,7 @@ func run(delta: float, in_menu: bool) -> void:
 			shown.clear()
 		net.speak(looks())
 
-# For whoever leads to say what's going on. If all of them are asleep, you begin without them.
+# For the leader to say what's going on. If all friends are asleep, the player begins without the friends.
 func wait(delta: float) -> void:
 	if not net.is_in():
 		return
@@ -274,13 +274,13 @@ func note(n: Array) -> void:
 			asking.erase(n[1])
 			arena.hud.announce("%s IS GONE" % name_of(n[1]))
 			drop_mate(n[1])
-			var machine = arena.press_stand() # their gun went with them
+			var machine = arena.press_stand() # the friend's gun went too
 			if machine and machine.press.whose == n[1]:
 				machine.press.give_back()
 			for e: Enemy in roll.values():
 				if e.kind == "gargoyle":
 					e.watchers.erase(n[1])
-			if waiting and net.others().is_empty(): # it was theirs, and nobody has told you about it
+			if waiting and net.others().is_empty(): # the game was the friend's, and nobody has told the player about that game
 				waiting = false
 				meet_all()
 			elif leads():
@@ -341,7 +341,7 @@ func step(delta: float) -> void:
 	for e: Enemy in arena.get_tree().get_nodes_in_group("bodies"):
 		if e.touched > 0:
 			e.touched -= delta
-			if e.torn: # another part of someone who's dead already
+			if e.torn: # another part of a zombie who is dead already
 				var gone := gone_of(e)
 				if gone & ~e.told_gone:
 					net.tell("ripped", [e.tag, gone])
@@ -355,7 +355,7 @@ func step(delta: float) -> void:
 	help(delta)
 	watch_over(delta)
 
-# What has happened to it here since the others heard of it.
+# What has happened to the zombie here since the friends heard of the zombie.
 func report(e: Enemy) -> void:
 	if e.health != e.told:
 		net.tell("hurt", [e.tag, e.health - e.told])
@@ -368,7 +368,7 @@ func report(e: Enemy) -> void:
 			net.tell("lost", [e.tag, gone, e.crawling])
 			e.told_gone = gone
 
-# A zombie turns to whoever is clearly nearer, unless you've just hurt it, and leaves alone who can't fight.
+# A zombie turns to a player who is clearly nearer, unless this player has just hurt the zombie, and leaves alone who can't fight.
 func hand_over() -> void:
 	var there := standing()
 	if not there or there.size() == 1 and there.has(net.me):
@@ -378,7 +378,7 @@ func hand_over() -> void:
 			continue
 		var best := -1
 		var near: float = e.position.distance_to(arena.player.position) - NEARER if there.has(net.me) else INF
-		if there.has(net.me) and (e.sore > 0 or e.came_back): # those that climbed back up came for one of you
+		if there.has(net.me) and (e.sore > 0 or e.came_back): # zombies that climbed back up came for one player
 			continue
 		for id: int in there:
 			var far: float = e.position.distance_to(there[id])
@@ -390,7 +390,7 @@ func hand_over() -> void:
 			net.tell("yours", [e.tag, e.turns, best])
 			give_up(e, best)
 
-# Someone who's down gets up again when somebody stands by them for a while.
+# A player who's down gets up again when a friend stands by for a while.
 func help(delta: float) -> void:
 	var by := false
 	var other := false
@@ -399,9 +399,9 @@ func help(delta: float) -> void:
 		if net.silent(id) or m.away or m.global_position.distance_to(arena.player.position) > BY:
 			continue
 		by = by or not m.down
-		other = other or m.down and not m.hauled # he has to let go of them first
+		other = other or m.down and not m.hauled # the hauler has to let go of the friend first
 	var before := maxf(helped, helping)
-	if by and arena.player.last.lead(): # first they have to get him off you
+	if by and arena.player.last.lead(): # first the friends have to get the hauler off the player
 		by = false
 	helped = move_toward(helped, 1.0 if by else 0.0, delta / HELP) if arena.player.down else 0.0
 	helping = move_toward(helping, 1.0, delta / HELP) if other and not arena.player.down else 0.0
@@ -412,7 +412,7 @@ func help(delta: float) -> void:
 		helped = 0
 		arena.player.get_up(40)
 
-# When it's over, and when everybody can go on. All of them count along, and whoever leads says so.
+# When the game is over, and when all players can go on. All machines count along, and the leader says so.
 func watch_over(delta: float) -> void:
 	var anyone := false
 	var fighting := false
@@ -449,7 +449,7 @@ func watch_over(delta: float) -> void:
 		net.tell("enter", [arena.wave + 1])
 		enter(arena.wave + 1)
 
-# What the display says about it: a line, a smaller one, and how far something has got (or -1). Empty if there's nothing to say.
+# What the display says about playing together: a line, a smaller line, and how far something has got (or -1). Empty if there's nothing to say.
 func words() -> Array:
 	if net.lost >= 0 and net.company:
 		return ["THE LINE BROKE", "trying again", net.lost / Net.PATIENCE]
@@ -472,9 +472,9 @@ func words() -> Array:
 		return ["YOUR FRIENDS ARE UPSTAIRS", "the next floor begins in %d seconds, for you too" % ceili(maxf(goes_in, 0)), goes_in / 20]
 	return []
 
-# --- Whose it is ---
+# --- Whose zombie ---
 
-# From now on it hunts you.
+# From now on the zombie hunts the player.
 func take(e: Enemy) -> void:
 	e.turns += 1
 	e.whose = net.me
@@ -504,20 +504,20 @@ func go_live(e: Enemy) -> void:
 		e.limp()
 		e.thrown = true
 
-# Somebody else has it now. Whatever it was doing here ends.
+# A friend has the zombie now. Whatever the zombie was doing here ends.
 func give_up(e: Enemy, to: int) -> void:
 	var buried := e.rising > 0
 	e.whose = to
 	e.unheard = 0
 	e.track.clear()
-	e.flags = RISING if buried else 0 # you may have to go on with it
+	e.flags = RISING if buried else 0 # the player's machine may have to go on with the zombie
 	e.set_physics_process(false)
-	if e.clutch: # a friend pulled it out of your hand
+	if e.clutch: # a friend pulled the zombie out of the player's hand
 		e.clutch.let_go(false)
 	if e.standing:
 		e.standing.kill()
 	if e.kind == "leech":
-		if e.on or e.in_hand: # a friend got it off you
+		if e.on or e.in_hand: # a friend got the parasite off the player
 			e.let_go()
 		e.flying = false
 		e.leaping = false
@@ -530,7 +530,7 @@ func give_up(e: Enemy, to: int) -> void:
 	if e.parts:
 		e.gather()
 	if has_body(e):
-		for piece in e.pieces: # it may have been getting up
+		for piece in e.pieces: # the zombie may have been getting up
 			piece.node.position = piece.at
 	e.end_flight()
 	e.hull.disabled = false
@@ -556,7 +556,7 @@ func give_up(e: Enemy, to: int) -> void:
 	if e.casting >= 0:
 		e.stop_casting()
 
-# What a message from them says about one zombie. Whoever took it over last is right.
+# What a friend's message says about a zombie. The player who took the zombie over last is right.
 func claim(e: Enemy, by: int, turns: int) -> bool:
 	if turns < e.turns or turns == e.turns and by < e.whose:
 		return false
@@ -607,7 +607,7 @@ func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	var pelvis: Dictionary = e.pieces[Enemy.HIPS]
 	var hips: Transform3D = e.body.transform * pelvis.node.transform
 	if limp:
-		var from: Dictionary = pelvis if pelvis.has("part") else e.pieces[0] # cut in half: it hangs from the chest then
+		var from: Dictionary = pelvis if pelvis.has("part") else e.pieces[0] # cut in half: the body hangs from the chest then
 		hips = e.global_transform.affine_inverse() * from.node.global_transform
 		if from != pelvis:
 			hips = hips.translated_local(-from.at)
@@ -619,7 +619,7 @@ func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 			way = Basis() if piece.has("gone") else (e.global_basis * hips.basis if i == 0 or piece.on == Enemy.HIPS else e.pieces[piece.on].node.global_basis).inverse() * piece.node.global_basis
 		Mate.put_turn(out, at + 22 + i * 6, way.get_rotation_quaternion())
 
-# How long the part about the player is: how they look, their gun and hands, and what they have in the air. -1 if it isn't all there.
+# How long the part about the player is: how the player looks, the player's gun and hands, and what the player has in the air. -1 if a piece is missing.
 static func after_mate(b: PackedByteArray) -> int:
 	var at := 4 + Mate.BYTES
 	if b.size() < at + 3:
@@ -641,8 +641,8 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		mates[from] = Mate.new(from)
 		mates[from].arena = arena
 		arena.game.add_child(mates[from])
-		mates[from].arm = wears.get(from, {}) # you may have heard of it before you saw them
-		arena.player.graft.tells() # and they may not have heard of yours
+		mates[from].arm = wears.get(from, {}) # news of the arm may have come before the first sight of the friend
+		arena.player.graft.tells() # and the friend may not have heard of the player's arm
 	asking.erase(from)
 	var m: Mate = mates[from]
 	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave, b.slice(hands, drones)):
@@ -653,17 +653,17 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 		if not e or not claim(e, from, b.decode_u16(i + 4)):
 			continue
 		e.unheard = 0
-		if e.parts: # it has just been thrown here
+		if e.parts: # the zombie has just been thrown here
 			continue
 		wear(e, b.decode_u16(i + 6))
 		var turns: Array = e.links_of(b, i + 16) if e.kind == "leech" else e.pose_of(b, i + 16) if e.giant else range(11 if has_body(e) else 0).map(func(k: int) -> Quaternion: return Mate.turn_of(b, i + 22 + k * 6))
 		var where := Mate.place(b, i + 8) + Vector3.UP * Arena.floor_y(m.wave)
-		if not e.track: # it was somebody else's, so it starts from where it is
+		if not e.track: # the zombie was another player's, so the track starts from where the zombie is
 			e.track.append([at - 0.1, e.position, e.rotation.y, e.body.transform * e.pieces[Enemy.HIPS].node.position if has_body(e) else Vector3.ZERO,
 				e.pieces.slice(0, 11).map(func(p: Dictionary) -> Quaternion: return p.node.quaternion) if has_body(e) else e.pose_now() if e.giant else turns, b[i + 88], b[i + 89]])
 		e.track.append([at, where, b.decode_s16(i + 14) / 32767.0 * PI, Mate.small(b, i + 16), turns, b[i + 88], b[i + 89]])
 
-# What you can see on it, or your guns ask about.
+# What the player can see on the zombie, or the player's guns ask about.
 func wear(e: Enemy, flags: int) -> void:
 	if flags == e.flags:
 		return
@@ -701,7 +701,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	var a: Array = now[0]
 	var b: Array = now[1]
 	var t: float = now[2]
-	if e.disturbed(): # it'll be yours in the next step
+	if e.disturbed(): # the zombie will be the player's in the next step
 		return
 	if e.holds_still(b[5]):
 		e.show_as(b[5], b[6], delta)
@@ -712,11 +712,11 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	if not has_body(e):
 		if e.giant:
 			e.show_pose(a[4], b[4], t)
-		elif e.kind == "leech" and b[5] > 0: # out of its host
+		elif e.kind == "leech" and b[5] > 0: # out of the parasite's host
 			e.show_links(a[4], b[4], t)
 		e.show_as(b[5], b[6], delta)
 		return
-	# Interpolate their footsteps locally, without sending more messages.
+	# Interpolate the zombies' footsteps locally, without sending more messages.
 	if e.kind in ["walker", "runner", "host", "spitter", "summoner", "necromancer"] and e.position.distance_squared_to(arena.player.position) < 100:
 		var moved := Vector2(e.position.x - last_spot.x, e.position.z - last_spot.z).length()
 		if moved < 0.32 and absf(e.position.y - last_spot.y) < 0.08 and e.rising <= 0 and not e.frozen:
@@ -730,13 +730,13 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 	for i in 11:
 		if not e.pieces[i].has("gone") or i == Enemy.HIPS:
 			e.pieces[i].node.quaternion = a[4][i].slerp(b[4][i], t)
-	if e.flinch > 0: # what you did to it shows at once
+	if e.flinch > 0: # what the player did to the zombie shows at once
 		e.pieces[0].node.rotate_object_local(Vector3.RIGHT, 0.4 * e.flinch)
 	e.show_as(b[5], b[6], delta)
 
 # --- What happens ---
 
-func take_in(m: Array) -> void: # [from, how often they started again, what happened, how things look]
+func take_in(m: Array) -> void: # [from, how often the friend started again, what happened, how things look]
 	for it: Array in m[2]:
 		if it[0] in ["hello", "state", "again", "graft"]:
 			hear(m[0], it[0], it[1])
@@ -751,7 +751,7 @@ func take_in(m: Array) -> void: # [from, how often they started again, what happ
 	if not waiting and m[1] == net.again & 255 and m[3]:
 		take_looks(m[0], m[3])
 
-# Whether these values are what they should be, and nothing that isn't a number or is off the map. They come from other people's computers.
+# Whether the values are what the values should be, with nothing that isn't a number or is off the map. The values come from other people's computers.
 static func fits(v: Array, kinds: Array) -> bool:
 	if v.size() != kinds.size():
 		return false
@@ -762,12 +762,12 @@ static func fits(v: Array, kinds: Array) -> bool:
 
 func hear(from: int, what: String, v: Array) -> void:
 	match what:
-		"hello": # someone new, who needs to know everything
+		"hello": # a new friend, who needs to know everything
 			if fits(v, [TYPE_INT, TYPE_BOOL]):
 				if not asking.has(from):
 					arena.hud.announce("%s IS HERE" % name_of(from))
 				asking[from] = true
-				if leads() and not arena.player.last.together: # nobody can join in the middle of a fall. They ask again
+				if leads() and not arena.player.last.together: # nobody can join in the middle of a fall. The friend asks again
 					net.tell("state", [state(), false])
 		"state":
 			if v.size() == 2 and v[0] is Dictionary and v[1] is bool and is_state(v[0]):
@@ -835,7 +835,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"want_more":
 			if fits(v, [TYPE_INT]) and leads():
 				arena.wake(clampi(v[0], 0, 12))
-		"press": # their gun goes into the Pack-a-Punch, and nobody else's until it's out again
+		"press": # the friend's gun goes into the Pack-a-Punch, and nobody else's until that gun is out again
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT]) and v[0] == arena.wave and machine and mates.has(from) and Arena.Guns.ALL.has(v[1]) and v[2] in range(Arena.Guns.MAX_LEVEL):
 				if machine.press.at >= 0 and machine.press.whose < 0: # both at once: the lower number was first
@@ -845,7 +845,7 @@ func hear(from: int, what: String, v: Array) -> void:
 					arena.cash += machine.PAP_PRICES[machine.press.level]
 					arena.hud.announce("%s WAS FASTER" % name_of(from))
 				machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)
-		"owed", "wall", "loose", "hush", "now", "waits", "returns": # those that were thrown off, and climb back up
+		"owed", "wall", "loose", "hush", "now", "waits", "returns": # zombies that were thrown off, and climb back up
 			arena.debt.hear(from, what, v)
 		"toll":
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
@@ -856,18 +856,18 @@ func hear(from: int, what: String, v: Array) -> void:
 		"smothered":
 			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and mine(roll[v[0]]):
 				roll[v[0]].lose_track(clampf(v[1], 0, 6))
-		"dark": # what moves in the mystery box, while somebody's arm is in there
+		"dark": # what moves in the mystery box, while a friend's arm is in there
 			var box = arena.mystery()
 			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_COLOR]) and v[0] == arena.wave and box and v[1] in Arena.Shop.Hole.SAYS:
 				box.hole.shows(v[1], v[2])
 		"collar":
 			if fits(v, [TYPE_INT]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.reach.pulled()
-		"breath": # it gets dark on one side
+		"breath": # the floor gets dark on one side
 			if v.size() == 7 and fits(v.slice(0, 6), [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[0] == arena.wave and are_places(v[6]):
 				arena.rush.mood = "breath"
 				arena.rush.inhale(v[1], v[2], v[3], clampf(v[4], 0.5, 6), v[5], v[6])
-		"hands": # and in other places than they thought
+		"hands": # and in other places than the friends thought
 			if v.size() == 2 and v[0] is int and v[0] == arena.wave and are_places(v[1]) and arena.rush.breathing > 0:
 				arena.rush.reach_up(v[1])
 		"tide":
@@ -892,9 +892,9 @@ func hear(from: int, what: String, v: Array) -> void:
 			var machine = arena.press_stand()
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
 				machine.press.give_back()
-		"carry": # what somebody brought, and where it is now
+		"carry": # what a carrier brought, and where the load is now
 			arena.carriers.hear(from, v)
-		"pull": # somebody at a generator
+		"pull": # a friend at a generator
 			if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind == "power" and leads():
 				arena.goal.pull(v[1])
 		"catches": # an old one, on a floor you've been on before
@@ -906,16 +906,16 @@ func hear(from: int, what: String, v: Array) -> void:
 		"marked":
 			if fits(v, [TYPE_INT]) and arena.goal and arena.goal.kind == "marked" and arena.goal.marks.size() < 3:
 				arena.goal.wear(v[0])
-				if roll.has(v[0]): # if it hunts you, it's your machine that has to know
+				if roll.has(v[0]): # if the zombie hunts the player, the player's machine has to know
 					roll[v[0]].max_health = int(roll[v[0]].max_health * arena.goal.TOUGH)
 					roll[v[0]].speed *= 1.25
 					roll[v[0]].excite(0.5)
-		"pit": # one of theirs opened
+		"pit": # a friend's pit opened
 			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
 				var hole := Kit.Pit.new()
 				hole.arena = arena
 				hole.theirs = true
-				hole.position = v[0] # first, because it opens at once
+				hole.position = v[0] # first, because the pit opens at once
 				hole.rotation.y = v[1]
 				arena.game.add_child(hole)
 		"shell":
@@ -923,7 +923,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				arena.shell.hear(v[1], v[2], v[3].limit_length(1))
 				arena.quiet = false
-		"plunge": # over the edge, and that's where he comes down
+		"plunge": # over the edge, and the place where the zombie comes down
 			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_BOOL]) and anyone(v[0]) and has_body(anyone(v[0])) and v[3] >= -2 and v[3] < arena.city.street.spots.size():
 				arena.city.street.drops(anyone(v[0]), v[1], v[2].limit_length(60), {i = v[3], at = v[4], secs = clampf(v[5], 0.1, 20)}, v[6])
 		"smash":
@@ -934,9 +934,9 @@ func hear(from: int, what: String, v: Array) -> void:
 		"lean", "chain", "chain_goes", "rail", "loosens", "crane_home":
 			if v and v[0] is int and arena.crane and arena.crane.number == v[0]:
 				arena.crane.hear(what, v)
-		"hangs": # they went over the edge
+		"hangs": # the friend went over the edge
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and mates.has(from) and not arena.next:
-				arena.hud.announce("%s WENT OVER\nF at the edge takes their hand" % name_of(from))
+				arena.hud.announce("%s WENT OVER\nF at the edge takes your friend's hand" % name_of(from))
 		"wrist": # a friend's hand at the edge (wrist.gd)
 			if fits(v, [TYPE_INT, TYPE_INT]) and v[0] == net.me and mates.has(from):
 				if v[1] in [3, 4]:
@@ -952,14 +952,14 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.player.last.opens_up()
 		"missed":
 			arena.player.last.missed[from] = true
-		"window": # somebody got in, and you with them
+		"window": # a friend got in, and the player too
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.player.last.together:
 				arena.player.last.pulled_in()
-		"cradle": # they've fallen, and hang under the edge there
+		"cradle": # the friend has fallen, and hangs under the edge there
 			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
 				arena.player.last.hang_cradle(v[0], v[1], from)
 				arena.hud.announce("%s FELL\nHaul your friend up at the edge" % name_of(from))
-		"lift": # somebody's gravity gun has a friend, or lets go of them (flight.gd)
+		"lift": # a friend's gravity gun has another player, or lets go of the player (flight.gd)
 			if fits(v, [TYPE_INT]) and mates.has(from) and (v[0] < 0 or v[0] == net.me or mates.has(v[0])):
 				arena.player.flight.hear(from, what, v)
 		"throw":
@@ -968,10 +968,10 @@ func hear(from: int, what: String, v: Array) -> void:
 		"shook":
 			if fits(v, [TYPE_INT]):
 				arena.player.flight.hear(from, what, v)
-		"breaks": # they came down there, and the floor didn't like it
+		"breaks": # the friend came down there, and the floor didn't like the landing
 			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT]) and v[1].length() > 0.5:
 				arena.player.flight.hear(from, what, v)
-		"knock": # they ran into somebody, maybe you
+		"knock": # the friend ran into a player, maybe this player
 			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
 				arena.player.fall.knocked(v[1])
 		"halved": # a parasite, by a blade
@@ -988,7 +988,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				arena.quiet = true
 				e.halve(Vector3.ZERO, v[1].normalized(), v[2], 0, 6.0)
 				arena.quiet = false
-		"shot", "noise", "bits", "falls", "rubble", "wounds", "bodies", "sliced", "loosed", "chained", "snapped": # goes with how they look, so it comes when they get there
+		"shot", "noise", "bits", "falls", "rubble", "wounds", "bodies", "sliced", "loosed", "chained", "snapped": # goes with how the friend looks, so the message is shown when the friend's body gets there
 			if mates.has(from):
 				due.append([clock + Mate.BEHIND, from, what, v])
 		"ice":
@@ -999,7 +999,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"rest": # what crawls to the grave (rest.gd)
 			arena.rest.hear(from, v)
 		"sky":
-			if fits(v, [TYPE_VECTOR3, TYPE_BOOL]): # whether it's one that hits what's there, or somebody's weather vane called it
+			if fits(v, [TYPE_VECTOR3, TYPE_BOOL]): # whether the lightning hits what's there, or a player's weather vane called the lightning
 				if v[1]:
 					arena.city.bolt.home(v[0])
 				else:
@@ -1026,11 +1026,11 @@ func hear(from: int, what: String, v: Array) -> void:
 				orb.ours = false
 				arena.game.add_child(orb)
 				arena.play("lob" if orb.flesh else "shield_spit" if orb.at_them else "spit", orb.position)
-		"graft": # whose arm they have on now
+		"graft": # whose arm the friend has on now
 			wears[from] = arena.Graft.heard(v)
 			if mates.has(from):
 				mates[from].arm = wears[from]
-		"arm": # they've taken one that lay here as well
+		"arm": # the friend has taken an arm that lay here as well
 			if fits(v, [TYPE_INT, TYPE_INT]):
 				arena.player.graft.somebody_took(v[0], v[1], from)
 		"staff": # and a necromancer's staff
@@ -1038,7 +1038,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				for b: Node in arena.get_tree().get_nodes_in_group("staffs"):
 					if b.who and b.who == v[0]:
 						b.queue_free()
-		"lies": # and this one has just come off somebody, or off them
+		"lies": # and this arm has just come off a zombie, or off the friend
 			arena.Graft.lies_too(arena, v)
 		"heard":
 			if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
@@ -1077,7 +1077,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"ruined":
 			if fits(v, [TYPE_INT]) and body_of(v[0]):
 				body_of(v[0]).raised = true # nobody gets up twice
-		"haunt": # somebody is the tower, in one of your games
+		"haunt": # a friend with a phone plays the tower, in the game of a player here
 			arena.Haunt.of(arena).hear(from, v)
 		"stroke": # of a dead boss's bell
 			if fits(v, [TYPE_INT]) and arena.toll and is_instance_valid(arena.toll):
@@ -1096,7 +1096,7 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT, TYPE_INT]) and (waiting or v[1] > net.again):
 				begin_again(v[0], v[1])
 
-# What one of them does, at the moment you see them do it.
+# What a friend does, at the moment the player sees the friend do so.
 func reveal(from: int, what: String, v: Array) -> void:
 	arena.quiet = true
 	match what:
@@ -1143,7 +1143,7 @@ func reveal(from: int, what: String, v: Array) -> void:
 				show_bits(v[1], Vector3.UP * Arena.floor_y(v[0]))
 	arena.quiet = false
 
-# --- What you do to them ---
+# --- What the player does to zombies ---
 
 const WOUND := 9 # bytes for each
 const BODY := 13
@@ -1163,11 +1163,11 @@ func wounded(e: Enemy, i: int, at: Vector3, power: int) -> void:
 		wounds.encode_s8(k + 5 + n, clampi(roundi(at[n] / 0.7 * 127), -127, 127))
 	wounds[k + 8] = clampi(power / 2, 0, 255)
 
-# The plane as its own chest sees it: it may lie somewhere else for the others.
+# The plane as the zombie's own chest sees the plane: the zombie may lie elsewhere for the friends.
 func sliced(e: Enemy, plane: Plane, way: Vector3) -> void:
 	cuts.append([e.tag, e.pieces[0].mesh.global_transform.affine_inverse() * plane, way, true])
 
-# Where the dead go whom you've shot, thrown or cut in the last moments. For everybody else they fall by themselves, and are
+# Where the dead zombies go that the player has shot, thrown or cut in the last moments. For friends the bodies fall without help, and are
 # pulled along.
 func pack_bodies() -> PackedByteArray:
 	var out := PackedByteArray()
@@ -1195,7 +1195,7 @@ func move_bodies(b: PackedByteArray) -> void:
 			continue
 		var speed := Vector3(b.decode_s8(i + 10), b.decode_s8(i + 11), b.decode_s8(i + 12)) / 127 * 40
 		var off: Vector3 = Mate.place(b, i + 4) + Vector3.UP * Arena.floor_y(arena.wave) - e.parts[0].position
-		if off.length() > 4: # that far, it can only be put there
+		if off.length() > 4: # a body that far away can only be put there
 			for p in e.parts:
 				p.position += off
 		for p in e.parts:
@@ -1205,14 +1205,14 @@ func move_bodies(b: PackedByteArray) -> void:
 
 # --- What flies about ---
 
-# A burst (bits.gd), or [where, which way, how much, how it flies, which way the blade went] for blood, or [where, which way it faces,
+# A burst (bits.gd), or [where, which way, how much, how the blood flies, which way the blade went] for blood, or [where, which way the mark faces,
 # how big, colour, how thin] for a mark.
-# It's packed when the message goes out, because a burst is told how to fly after it's made.
+# The burst is packed when the message goes out, because a burst is told how to fly after the burst is made.
 func show(it: Variant) -> void:
 	if shown.size() < SHOWS and net.here.size() > 1:
 		shown.append(it)
 
-const BURST := 24 # bytes for each, with the first one saying which it is
+const BURST := 24 # bytes for each, with the first byte saying which kind of burst
 const SPRAY := 15
 const MARK := 16
 
@@ -1304,7 +1304,7 @@ func show_bits(from: PackedByteArray, ground: Vector3) -> void:
 		seen += 1
 		i += long
 
-# Everything others have to know about one zombie to make it themselves.
+# Everything friends have to know about a zombie to make the same zombie on the friends' machines.
 func about(e: Enemy) -> Array:
 	return [e.tag, e.kind, e.look if e.gear or e.look < Enemy.Bodies.LOOKS else e.look + BARE, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0]
 
@@ -1317,7 +1317,7 @@ func raise(v: Array) -> void:
 		return
 	var e: Enemy = arena.make_enemy(v[1])
 	e.tag = v[0]
-	var wears: int = v[2] % BARE - Enemy.Bodies.LOOKS # one of those who bring something (carrier.gd)
+	var wears: int = v[2] % BARE - Enemy.Bodies.LOOKS # a zombie that brings something (carrier.gd)
 	if wears in range(Arena.Carrier.ALL.size()) and Arena.Carrier.WHO[Arena.Carrier.ALL[wears]].kind == v[1]:
 		e.look = wears + Enemy.Bodies.LOOKS
 		e.brings = v[2] < BARE
@@ -1339,7 +1339,7 @@ func raise(v: Array) -> void:
 	if e.kind == "gargoyle" and v[14] < e.crust:
 		arena.quiet = true
 		e.chip(e.crust - maxi(v[14], 0))
-		e.speed = clampf(v[13], 0, 12) # that's with its stone off already
+		e.speed = clampf(v[13], 0, 12) # the speed with the stone off already
 		arena.quiet = false
 	if e.kind == "leech":
 		e.host = body_of(v[14])
@@ -1354,8 +1354,8 @@ func raise(v: Array) -> void:
 	if e.position.y > e.ground - 0.05:
 		e.rising = 0
 	arena.rush.came(e)
-	if roll.values().filter(func(o: Enemy) -> bool: return o.kind == e.kind).size() == 1: # the first of its flock
-		arena.rare.erase(e.kind) # used up here as well, or they'd all come again when it's you who leads
+	if roll.values().filter(func(o: Enemy) -> bool: return o.kind == e.kind).size() == 1: # the first of the flock
+		arena.rare.erase(e.kind) # used up here as well, or the whole kind would come again when this player leads
 	if not mine(e):
 		give_up(e, v[4])
 
@@ -1365,7 +1365,7 @@ static func gone_of(e: Enemy) -> int:
 		all |= int(e.pieces[i].has("gone")) << i
 	return all
 
-# A new one has come out of its grave here. Whoever leads says whom it hunts.
+# A new zombie has come out of a grave here. The leader says which player the zombie hunts.
 func born(e: Enemy, whom: int, left: int) -> void:
 	enlist(e, net.me)
 	if whom != net.me:
@@ -1375,7 +1375,7 @@ func born(e: Enemy, whom: int, left: int) -> void:
 	if whom != net.me:
 		give_up(e, whom)
 
-# Somebody already stands on the floor above, so it can't be changed for another one.
+# A player already stands on the floor above, so that floor can't be changed for another floor.
 func anyone_up() -> bool:
 	return up or mates.values().any(func(m: Mate) -> bool: return m.up)
 
@@ -1383,7 +1383,7 @@ func streak(all: Array) -> void:
 	if streaks.size() < 40:
 		streaks.append(all)
 
-# Whom the next one hunts: whoever has the fewest.
+# Which player the next zombie hunts: the player with the fewest zombies.
 func next_prey() -> int:
 	var there := standing()
 	if not there:
@@ -1412,7 +1412,7 @@ func body_of(tag: int) -> Enemy:
 			return e
 	return null
 
-# A necromancer has raised it here. The dead stay dead, so it's somebody new.
+# A necromancer has raised the body here. The dead stay dead, so the raised body is a new zombie.
 func back(e: Enemy) -> void:
 	if arena.quiet:
 		return
@@ -1464,9 +1464,9 @@ func deny() -> void:
 		elif risable.erase(e.tag):
 			net.tell("ruined", [e.tag])
 
-# Somebody else has hurt it, or it got some back.
+# Another player has hurt the zombie, or the zombie got some health back.
 func feel(e: Enemy, much: int) -> void:
-	report(e) # your own doing first, or it would be taken for told
+	report(e) # the player's own doing first, or the damage would be taken for told
 	e.health += much
 	e.told = e.health
 	if much < 0:
@@ -1482,7 +1482,7 @@ func feel(e: Enemy, much: int) -> void:
 				e.upset.hit()
 	if e.health > 0:
 		return
-	if not mine(e): # its owner decides, and will say so
+	if not mine(e): # the zombie's owner decides, and will say so
 		e.health = 1
 		e.told = 1
 		return
@@ -1506,12 +1506,12 @@ func lose(e: Enemy, gone: int, crawls: bool) -> void:
 	e.told_gone = gone_of(e)
 	e.told = e.health
 
-# What it carried is somewhere else now, and whoever took it off says where (carrier.gd).
+# What the carrier carried is elsewhere now, and the player who took the load off says where (carrier.gd).
 func unload(e: Enemy, gone: int) -> void:
 	if e.gear and e.gear.mine.any(func(i: int) -> bool: return gone >> i & 1 == 1):
 		e.gear.takes_off()
 
-# It died on somebody else's screen, so it dies here.
+# The zombie died on a friend's screen, so the zombie dies here.
 func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 	if dead.has(tag):
 		return
@@ -1521,7 +1521,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		return
 	roll.erase(tag)
 	arena.alive = roll.size()
-	if how & KABOOM: # that one pays all of you, whoever's wave was first
+	if how & KABOOM: # the KABOOM pays all players, no matter whose wave was first
 		arena.earn(arena.per_head(e.points))
 	elif how & FELL and arena.crane and arena.crane.falling: # and so does a corner that drops: one of you was the bait and the other shot the chain
 		arena.crane.goes_down()
@@ -1544,7 +1544,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		e.kick = kick
 		if e.kind == "floater":
 			e.in_head = how & 16
-		if how & 32: # a knife killed it, in somebody's hand
+		if how & 32: # a knife killed the zombie, in a player's hand
 			e.health = 0
 			e.remove_from_group("enemies")
 			e.drop_dead(Vector3.UP)
@@ -1554,11 +1554,11 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 			e.blow_apart(1)
 	arena.quiet = false
 
-# Called for everyone who dies here, whatever killed them.
+# Called for every zombie that dies here, whatever killed the zombie.
 func gone(e: Enemy) -> void:
 	if not dead.has(e.tag):
 		dead[e.tag] = true
-		if e.rising <= 0: # somebody else moved it, but it falls by itself
+		if e.rising <= 0: # a friend's machine moved the zombie, but the body falls without help
 			e.set_physics_process(true)
 		fallen.append([e.tag, e, 8 if e.position.y < e.ground - Enemy.FALL else 1, e.kick])
 	roll.erase(e.tag)
@@ -1576,7 +1576,7 @@ func enter(n: int) -> void:
 	up = false
 	all_up = 0
 	arena.enter_next()
-	dead.clear() # nobody from down there is alive any more, and whoever comes later has to be told all of it
+	dead.clear() # no zombie from down there is alive any more, and a friend who comes later has to be told everything
 	risable.clear()
 
 func start_again() -> void:
@@ -1610,11 +1610,11 @@ func state() -> Dictionary:
 	var drops: Array = arena.carriers.list()
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
-		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # whoever comes while the tower comes down waits for the next one
+		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		rush = arena.rush.state(), above = arena.rush.above.state(),
 		broken = broken, wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), them = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
-# How somebody comes in, where, and which way is out (rush.gd).
+# How a zombie comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
 	return v is Array and v.size() <= 14 and v.all(func(s: Variant) -> bool: return s is Array and fits(s, [TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3]))
 
@@ -1624,7 +1624,7 @@ static func is_state(s: Dictionary) -> bool:
 		and s.picked.keys().all(func(n: Variant) -> bool: return n is int and s.picked[n] is Dictionary and is_way(s.picked[n]))
 
 func hear_state(from: int, s: Dictionary, forced: bool) -> void:
-	if not forced and s.wave < arena.wave and not arena.over: # you were further already, so they come to you
+	if not forced and s.wave < arena.wave and not arena.over: # the player was further already, so the friends come to the player
 		if waiting:
 			waiting = false
 			kept.clear()
@@ -1633,10 +1633,10 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if not waiting and not forced and s.wave <= arena.wave:
 		return
 	if s.over:
-		if arena.collapse: # your line broke on the way down, and you're still on it: nobody has to wait for you
+		if arena.collapse: # the player's line broke on the way down, and the player is still on the way: nobody has to wait for the player
 			waiting = false
 			arena.collapse.catch_up(s.get("fates"))
-		return # they'll start again soon, and say so
+		return # the friends will start again soon, and say so
 	var new: bool = arena.wave == 0 or arena.over
 	net.again = s.again
 	net.tower = s.tower
@@ -1651,11 +1651,11 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if forced or s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or (arena.next != null) != s.cleared or Floors.picked != s.picked:
 		arena.tower_seed = s.tower
 		Floors.picked = s.picked
-		if s.get("note") is PackedByteArray and s.note.size() in range(1, 30000): # they fell to one they had been on
+		if s.get("note") is PackedByteArray and s.note.size() in range(1, 30000): # the friends fell to a floor the friends had been on
 			arena.goes_dark(s.wave, s.note)
 		else:
 			arena.go_to_floor(maxi(s.wave, 1), false)
-	elif new and s.wave > 0: # the first floor is there already, but nothing on it has begun
+	elif new and s.wave > 0: # the first floor is there already, but nothing on that floor has begun
 		arena.wave = s.wave
 		arena.given()
 	if s.get("settled") is Array:
@@ -1665,7 +1665,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	arena.city.move_to_theirs()
 	arena.wave = s.wave
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)
-	if s.get("boss_due") is bool and s.get("brought") is bool: # in case it's you who has to go on with it
+	if s.get("boss_due") is bool and s.get("brought") is bool: # in case this player has to go on with the wave
 		arena.boss_due = s.boss_due
 		arena.carriers.came = s.brought
 	arena.debt.recall(s.get("owed"))
@@ -1682,12 +1682,12 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.quiet = false
 	if s.get("street") is Array:
 		arena.city.street.again(s.street)
-	if s.get("rest") is Dictionary: # first, or it wouldn't know what one of them is made of
+	if s.get("rest") is Dictionary: # first, or the game wouldn't know what a zombie from the heap is made of
 		arena.rest.catch_up(s.rest)
 	for v: Variant in s.them:
 		if v is Array:
 			raise(v)
-	for d: Variant in s.drops.slice(0, 20): # after the boss, because something may stick in it
+	for d: Variant in s.drops.slice(0, 20): # after the boss, because something may stick in the boss
 		arena.carriers.again(d)
 	if s.get("rare") is Array:
 		arena.rare.assign(s.rare.slice(0, 20).filter(func(kind: Variant) -> bool: return kind is String and Arena.RARE.has(kind)))
@@ -1697,7 +1697,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		for tag: Variant in s.marks.slice(0, 3):
 			if tag is int:
 				arena.goal.wear(tag)
-	var gun: Variant = s.get("press") # somebody's, in the Pack-a-Punch
+	var gun: Variant = s.get("press") # a friend's gun, in the Pack-a-Punch
 	var machine = arena.press_stand()
 	if machine and machine.press.at < 0 and gun is Array and fits(gun, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_FLOAT]) and gun[0] != net.me and gun[0] in range(4) and Arena.Guns.ALL.has(gun[1]) and gun[2] in range(Arena.Guns.MAX_LEVEL):
 		machine.press.take(gun[1], gun[2], machine.global_transform, gun[0])
@@ -1725,7 +1725,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.rush.above.joins(s.above)
 	if s.get("rush") is Dictionary:
 		arena.rush.hear_state(s.rush)
-	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what they said before that is in it
+	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what the friend said before the state is in the state
 	kept = []
 	for k: Array in then:
 		hear(k[0], k[1][0], k[1][1])

@@ -1,41 +1,41 @@
 extends Node
-# The fight on a floor you've come back to in the dark. It has you, and those you left lying there (memory.gd), and nobody else ever
-# comes. One of these, on that floor and as arena.vigil, knows from the start who'll get up again, so nothing can think it's over
-# while one of them still lies there. arena.memory.stir(site) starts it.
+# The fight on a floor the player has come back to in the dark. The fight has the player, and the dead the player left lying there (memory.gd), and nobody else ever
+# comes. One Vigil, on that floor and as arena.vigil, knows from the start which of the dead will get up again, so nothing can think the fight is over
+# while a body still lies there. arena.memory.stir(site) starts the fight.
 #
-# First nothing. Then one pair of eyes, far away, and nothing else. Whenever it has been dark for a while and the lamp catches, or
-# lightning strikes, somebody lies nearer than before. Then they wake in twos and threes, the furthest first. Everybody's eyes come on
-# at least WARNS before their feet, they turn their heads after you and claw at the floor, and until they stand you can shoot the head
-# off them, and they stay down for good. Noise wakes the next ones sooner. And one of them isn't where you left him: there's a trail
-# of blood to one of the coffins you turned down, which is nailed shut, and something knocks in it.
+# First nothing. Then one pair of eyes, far away, and nothing else. Whenever the floor has been dark for a while and the lamp catches, or
+# lightning strikes, a body lies nearer than before. Then the dead wake in twos and threes, the furthest first. Every zombie's eyes come on
+# at least WARNS before the zombie stands up, the head turns after the player and the hands claw at the floor, and until the zombie stands the player can shoot the head
+# off, and the zombie stays down for good. Noise wakes the next zombies sooner. And one body isn't where the player left the body: there's a trail
+# of blood to a coffin the player turned down, which is nailed shut, and something knocks in the coffin.
 
 const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const ALONE := 3.0 # seconds with only that one pair of eyes
-const WARNS := 2.7 # at least so long from somebody's eyes to their feet
+const WARNS := 2.7 # at least so long from a zombie's eyes coming on to the zombie standing
 const RUNS := 1.0 # and longer for a runner, who's on you in a second
 const CLOSE := 5.0 # metres. Nearer than that you get another second
 const RESTS := 4.4 # between one lot and the next
-const AT_ONCE := 6 # so many on their feet, and the rest wait
+const AT_ONCE := 6 # so many zombies standing, and the rest wait
 const HEARS := 0.5 # so much sooner with every shot
-const STEALS := Vector2(4.5, 17.0) # how far from you somebody may be to come nearer in the dark, and never nearer than the first
+const STEALS := Vector2(4.5, 17.0) # how far from the player a body may be to come nearer in the dark, and never nearer than the first
 const POUNDS := [0.0, 0.85, 1.5, 1.95, 2.25, 2.5, 2.7] # blows against the lid
 const BURSTS := 2.95
-const HEARD := 9.0 # metres from the coffin when he starts: also if you go straight to the steps
+const HEARD := 9.0 # metres from the coffin when the zombie inside starts: also if the player goes straight to the steps
 const STRIKES := Vector2(6.0, 10.0) # seconds between two flashes of lightning, out in the open
 
 var arena: Node3D
 var site: Node
 var after := 2.5 # seconds of nothing
-var fell := false # you fell to this floor (last.gd): the first one lies right before you, and the next ones are between you and the stairs
+var fell := false # the player fell to this floor (last.gd): the first body lies right before the player, and the next bodies are between the player and the stairs
 var begun := false
 var over := false
 var asleep: Array = [] # the furthest first
-var awake: Array[Dictionary] = [] # with their eyes on: {e, t: until they get up, claws, head: whether there was one, blinks}
+var awake: Array[Dictionary] = [] # zombies with glowing eyes: {e, t: until the zombie gets up, claws, head: whether there was a head, blinks}
 var moved := {} # who has come nearer, and how often
 var boxed: Enemy # and who's in the coffin
 var coffin: Node3D
-var pounds := -1.0 # how long he has been at it
+var pounds := -1.0 # how long the zombie in the coffin has been pounding
 var knocks := 5.0
 var next := 0.0 # until the next lot
 var lots := 0
@@ -80,7 +80,7 @@ func _physics_process(delta: float) -> void:
 	for a in awake.duplicate():
 		stir(a, delta)
 	for e: Enemy in asleep:
-		if e.position.distance_to(arena.player.position) < 2.0 and awake.size() < 3: # you nearly stepped on him
+		if e.position.distance_to(arena.player.position) < 2.0 and awake.size() < 3: # the player nearly stepped on the body
 			wakes(e)
 			break
 	next -= delta
@@ -89,7 +89,7 @@ func _physics_process(delta: float) -> void:
 		if up + awake.size() >= AT_ONCE:
 			next = 1.0
 		elif next > 0:
-			next = 0.9 # they don't let you wait
+			next = 0.9 # the dead don't let the player wait
 		else:
 			lots += 1
 			next = RESTS
@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		pound(delta)
 	if not asleep and not awake and not boxed:
 		over = true
-		arena.timer = 0.0 # if nobody is on their feet either, that was it
+		arena.timer = 0.0 # if no zombie is standing either, the fight is over
 
 func begin() -> void:
 	begun = true
@@ -115,7 +115,7 @@ func begin() -> void:
 		asleep.sort_custom(func(a: Enemy, b: Enemy) -> bool: return off.call(a) < off.call(b))
 		first_face()
 		next = ALONE
-	for i in asleep.size() if not fell else 0: # the first one is somebody you can see from here
+	for i in asleep.size() if not fell else 0: # the first is a body the player can see from here
 		var e: Enemy = asleep[i]
 		if not e.pieces[1].has("gone") and e.position.distance_to(me) > CLOSE and in_sight(e):
 			asleep.push_front(asleep.pop_at(i))
@@ -126,7 +126,7 @@ func begin() -> void:
 	for lamp in arena.get_tree().get_nodes_in_group("last_lamps"):
 		lamp.catches.connect(steal)
 
-# You come to on your back, and somebody lies right before your boots, looking at you. If there was nobody, there is now: you had your
+# The player comes to, lying face up, and a body lies right before the player's boots, looking at the player. If there was no body, there is now: the player had
 # eyes shut.
 func first_face() -> void:
 	var p: Node3D = arena.player
@@ -148,7 +148,7 @@ func first_face() -> void:
 	if first or asleep:
 		wakes(first if first else asleep[0], 0.15)
 
-# Somebody lies there now, with his head that way.
+# A body lies there now, with the head pointing that way.
 func hauled(e: Enemy, to: Vector3, way: Vector3) -> void:
 	var torso: Vector3 = e.parts[0].position
 	var head: Vector3 = (e.pieces[0].node.global_basis.y * Vector3(1, 0, 1)).normalized()
@@ -167,7 +167,7 @@ func wakes(e: Enemy, more := 0.0) -> void:
 	asleep.erase(e)
 	awake.append({e = e, t = WARNS + more + randf_range(0, 0.5) + RUNS * float(e.kind == "runner") + float(e.position.distance_to(arena.player.position) < CLOSE), claws = randf_range(0.6, 1.2), head = not e.pieces[1].has("gone"), blinks = more + 0.55})
 
-# Its eyes are on. They blink once, and then they stay with you.
+# The zombie's eyes are on. The eyes blink once, and then the eyes stay on the player.
 func stir(a: Dictionary, delta: float) -> void:
 	var e: Variant = a.e
 	if not sleeps(e):
@@ -215,7 +215,7 @@ static func put_out(e: Enemy) -> void:
 	for eye in e.eyes:
 		eye.material_override = Arena.matte(Color("15100c"))
 
-# They hear every shot.
+# The dead hear every shot.
 func listen() -> void:
 	var now: bool = arena.player.flash_time > 0.02
 	if now and not shooting:
@@ -225,7 +225,7 @@ func listen() -> void:
 func noise(much: float) -> void:
 	next -= HEARS * much
 
-# It was dark. When you see them again, one of them lies nearer, with a trail behind him, and his head towards you.
+# The floor was dark. When the player sees the dead again, one body lies nearer, with a trail behind the body, and the head towards the player.
 func steal(many := 1) -> void:
 	if not begun or over or lots < 1:
 		return
@@ -254,7 +254,7 @@ func steal(many := 1) -> void:
 # --- The one in the coffin ---
 
 func pound(delta: float) -> void:
-	if not is_instance_valid(coffin) or not sleeps(boxed): # there's too little left of him, or a necromancer has had him up
+	if not is_instance_valid(coffin) or not sleeps(boxed): # there's too little left of the zombie, or a necromancer has raised the zombie already
 		if is_instance_valid(boxed):
 			boxed.show()
 		boxed = null
@@ -301,7 +301,7 @@ func burst_out() -> void:
 	for b: RigidBody3D in e.parts:
 		b.global_transform = turn * b.global_transform
 	e.show()
-	e.keeps = false # he's been standing in there all this time
+	e.keeps = false # the zombie has been standing in the coffin all this time
 	e.glare(Color("4dff72"), 1.3)
 	e.rise_again()
 	e.rotation.y = atan2(-out.x, -out.z)

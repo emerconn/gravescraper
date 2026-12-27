@@ -1,18 +1,18 @@
 extends RefCounted
-# Dodging at the last moment. Whoever has begun a blow can't take it back, so if you're gone when it lands, it goes on without you
-# and takes all of them along (headlong.gd). There's nothing to see on the display for it and nothing to earn: the prize is the body
-# that flies, and you choose where it goes by where you stood and which way you stepped. A dodge that's too early is only a dodge.
-# player.gd asks `coming` before it does anything else, because a dodge also shoves whoever is near, which would spoil the blow.
+# Dodging at the last moment. An enemy that has begun a blow can't take the blow back, so if the player is gone when the blow lands, the enemy goes on without the player
+# and takes all the enemies in the way along (headlong.gd). There's nothing to see on the display for the dodge and nothing to earn: the prize is the body
+# that flies, and the player chooses where the body goes by where the player stood and which way the player stepped. A dodge too early is only a dodge.
+# player.gd asks `coming` before player.gd does anything else, because a dodge also shoves any enemy nearby, which would spoil the blow.
 
 const Arena := preload("res://game/arena.gd")
 const Headlong := preload("res://game/headlong.gd")
-const WINDOW := 0.22 # seconds before it lands
+const WINDOW := 0.22 # seconds before the blow lands
 const BEHIND := 0.32 # and one you can only hear
 const LEAPS := 0.26 # a parasite is in the air for less than half a second
 const LANDS := 0.06 # after `wind_up`, when `slam` comes (enemy.gd)
-const SLIP := 0.075 # seconds in which only your head has moved, and it goes past your eyes
-const UNDER := 0.17 # and how long it takes one to clear you, if you dodge right at it
-const BESIDE := 0.95 # metres from your middle that it goes by
+const SLIP := 0.075 # seconds in which only the player's head has moved, and the blow goes past the player's eyes
+const UNDER := 0.17 # and how long an enemy takes to clear the player, if the player dodges right at the enemy
+const BESIDE := 0.95 # metres from the player's middle to where the enemy goes by
 
 static var under := false # the last one went over you
 
@@ -46,7 +46,7 @@ static func coming(p: CharacterBody3D) -> Array:
 			all.append(orb)
 	return all
 
-# Which way you go. Straight to the side he'd be out of your view before he hits anybody, so you go back a little as well: he
+# Which way the player goes. Straight to the side the enemy would be out of the player's view before the enemy hits anybody, so the player goes back a little as well: the enemy
 # crosses in front of you.
 static func step_aside(p: CharacterBody3D, all: Array, move: Vector2) -> Vector2:
 	if not all or absf(move.x) < 0.8:
@@ -57,7 +57,7 @@ static func step_aside(p: CharacterBody3D, all: Array, move: Vector2) -> Vector2
 		return move
 	return aside
 
-# How far you can go that way before there's something in it.
+# How far the player can go in the given direction before there's something in the way.
 static func room(p: CharacterBody3D, way: Vector3, most: float) -> float:
 	var from := p.position + Vector3.UP * 0.7
 	var hit: Dictionary = p.arena.ray(from, from + way * (most + 0.4), Arena.WORLD | Arena.FENCE)
@@ -69,26 +69,26 @@ static func past(p: CharacterBody3D, all: Array, to: Vector3) -> void:
 	if not all:
 		return
 	p.slip = SLIP
-	var helped: bool = "dance" in p.perks # with your hand in its back it flies, whoever it is
+	var helped: bool = "dance" in p.perks # with the player's hand in the enemy's back the enemy flies, whatever the kind
 	var goes := room(p, to, 4.0)
 	for it in all:
 		var way: Vector3 = (p.position - it.position) * Vector3(1, 0, 1)
 		way = way.normalized() if way.length() > 0.1 else -it.basis.z
 		if it.is_in_group("acid"):
 			it.missed = true
-		elif it.boss or it.kind == "gargoyle" and it.crust > 0: # nothing takes those along
+		elif it.boss or it.kind == "gargoyle" and it.crust > 0: # nothing carries bosses or a gargoyle in a stone crust along
 			pass
 		elif it.kind == "leech":
 			it.misses()
 		elif it.slams:
-			it.headlong = true # brute.gd: it goes after its own fist
+			it.headlong = true # brute.gd: the brute goes after the brute's own fist
 		elif it.crawling:
 			it.launch(way, 5)
 		else:
-			if it.upset: # he was on his way down at you from the wall
+			if it.upset: # the enemy was on the way down at the player from the wall
 				it.upset.ends()
 			var dives: bool = it.kind == "runner" or helped
-			var over: bool = dives and way.dot(to) < -0.75 and goes > 1.0 # you go in under it
+			var over: bool = dives and way.dot(to) < -0.75 and goes > 1.0 # the player goes in under the enemy
 			if over:
 				under = true
 				p.slip = UNDER
@@ -97,7 +97,7 @@ static func past(p: CharacterBody3D, all: Array, to: Vector3) -> void:
 			Headlong.new(it, way, dives, Headlong.PUSHED if helped else 1.0, over)
 	feel(p, all[0], to)
 
-# Its way, turned as little as it takes to go by next to you and not through you, wherever you're going and however far you get.
+# The enemy's way, turned only as little as needed to go by next to the player and not through the player, wherever the player is going and however far the player gets.
 static func clear_of(it: Node3D, p: CharacterBody3D, way: Vector3, to: Vector3, goes: float, dives: bool) -> Vector3:
 	var off: Vector3 = (p.position - it.position) * Vector3(1, 0, 1)
 	var hand := 1.0 if it.basis.x.dot(p.basis.x) * (it.blow * 2 - 1) > 0 else -1.0
@@ -118,7 +118,7 @@ static func clear_of(it: Node3D, p: CharacterBody3D, way: Vector3, to: Vector3, 
 				best = turned
 	return best
 
-# Whoever you run into on the way is pushed aside, once, and never ends up around your eyes.
+# An enemy that the player runs into on the way is pushed aside, once, and never ends up around the player's eyes.
 const APART := 0.78
 
 static func shoulder(p: CharacterBody3D) -> void:
@@ -137,8 +137,8 @@ static func shoulder(p: CharacterBody3D) -> void:
 			p.arena.play("side_brush", e.middle())
 			p.shake = maxf(p.shake, 0.35)
 
-# How close that was. Your head goes one way and its hand the other, the air of it goes past your ears, and a drop or two gets on
-# your eyes. All of it through the springs, so the view movement slider turns it down.
+# How close the blow was. The player's head goes one way and the enemy's hand the other, the air of the blow goes past the player's ears, and a drop or two gets on
+# the player's eyes. Every movement goes through the springs, so the view movement slider turns the movement down.
 static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 	var a: Node3D = p.arena
 	var eye: Transform3D = p.camera.global_transform
@@ -147,7 +147,7 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 	var step := p.basis.inverse() * to
 	if absf(step.x) > 0.3:
 		side = -signf(step.x)
-	if under: # down, with your eyes on its belly
+	if under: # down, with the player's eyes on the enemy's belly
 		p.peer.duck()
 		p.neck.speed += Vector3(5.5, 0, side * 1.2)
 		p.arms.speed += Vector3(0, -1.6, 1.2)
@@ -155,7 +155,7 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 		a.play("coat_over", eye * Vector3(0, 0.6, -0.4), 1.0, 0, it)
 		a.hud.eyes.land(Vector2(a.hud.eyes.wide * randf_range(0.35, 0.65), randf_range(0.05, 0.3)), randf_range(0.015, 0.03), 0.8, Vector2(0, 0.08))
 		return
-	p.neck.speed += Vector3(1.4, side * 0.8, side * 3.4) # away from it
+	p.neck.speed += Vector3(1.4, side * 0.8, side * 3.4) # away from the enemy
 	p.body.speed += Vector3(-side * 1.5, -1.1, 0.7)
 	p.arms.speed += Vector3(-side * 0.9, 0.5, 0.8)
 	p.wrist.speed += Vector3(1.5, side * 2.2, side * 3.0)
@@ -185,5 +185,5 @@ static func feel(p: CharacterBody3D, it: Node3D, to: Vector3) -> void:
 	drops.fastest = 5
 	drops.life = 0.3
 	if not it.is_in_group("acid"):
-		for k in 2: # and what lands on them
+		for k in 2: # and what lands on the player's eyes
 			a.hud.eyes.land(Vector2(a.hud.eyes.wide * (0.5 + side * randf_range(0.2, 0.42)), randf_range(0.22, 0.75)), randf_range(0.012, 0.026), 0.8, Vector2(-side, 0.3) * randf_range(0.03, 0.1))

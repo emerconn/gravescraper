@@ -1,11 +1,11 @@
 extends RigidBody3D
-# The warhead one of them carries on his back (carrier.gd), once it isn't there any more: it crashes down, rolls, and lies there
-# blinking until somebody hits it. One shot lights its motor: it screams away over the roofs, with whoever is still chained to it,
-# and the KABOOM comes from where it went. Kick it, roll it, throw it with the gravity gun. Over the edge it goes off in the street,
-# and the fire comes up past your parapet. If you climb on without it, it goes off in the empty floor under you.
-# One that he has begun to beat on the floor is `split`: it leaks, and all it's still good for is a dirty bang where it lies. One that
-# fell off somebody on fire has a `fuse`.
-# Every machine has one of its own. Whoever touched it last tells the others where it goes, and whoever sets it off says so.
+# The warhead a zombie carries on the back (carrier.gd), once the warhead isn't there any more: the warhead crashes down, rolls, and lies there
+# blinking until a player hits the warhead. One shot lights the motor: the warhead screams away over the roofs, with any carrier still chained to the warhead,
+# and the KABOOM comes from where the warhead went. The player can kick, roll, or throw the warhead with the gravity gun. Over the edge the warhead goes off in the street,
+# and the fire comes up past the player's parapet. If the player climbs on without the warhead, the warhead goes off in the empty floor under the player.
+# A warhead that the carrier has begun to beat on the floor is `split`: the warhead leaks, and is still good for only a dirty bang where the warhead lies. A warhead that
+# fell off a burning carrier has a `fuse`.
+# Every machine has a separate copy of the warhead. The player who touched the warhead last tells the friends where the warhead goes, and the player who sets the warhead off says so.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
@@ -19,36 +19,36 @@ const RED := Color("ff1a08")
 const LEAKS := Color("ffb52a")
 const FLIES := 0.75 # seconds from the hit until you're blinded
 const FALLS := 1.7 # and from the edge down to the street
-const FLUNG := 34.0 # how fast the gravity gun throws it
-const HARD := 13.0 # losing so much speed at once, in m/s, sets it off
+const FLUNG := 34.0 # how fast the gravity gun throws the warhead
+const HARD := 13.0 # losing so much speed at once, in m/s, sets the warhead off
 const TOUGH := 100 # an explosion that hurts less than this doesn't
 
 var arena: Node3D
 var id := 0
 var mood := "lies" # held, thrown, up, down
 var t := 0.0
-var way := Vector3.FORWARD # up: where it goes, across the floor. down: which way is out
-var tow: Node3D # who is still chained to it
+var way := Vector3.FORWARD # up: where the warhead goes, across the floor. down: which way is out
+var tow: Node3D # the carrier who is still chained to the warhead
 var speed_was := Vector3.ZERO
-var touched := 0.0 # seconds in which you say where it goes
+var touched := 0.0 # seconds in which this machine says where the warhead goes
 var next_word := 0.0
 var knocks := 0.0
 var rested := 0.0
 var beacon: Node3D
 var goes := {} # what a friend says: at, speed
-var apart := 0.0 # seconds it has been somewhere else than that
+var apart := 0.0 # seconds the warhead has been somewhere else than what the friend says
 var split := false
-var fuse := 0.0 # seconds until it goes by itself, if somebody was on fire
-# What the gravity gun wants to know about whatever it holds
+var fuse := 0.0 # seconds until the warhead goes off without a shot, if the carrier was on fire
+# What the gravity gun wants to know about whatever the gravity gun holds
 var held := 0.0
 var held_at := Vector3.ZERO
 var parts: Array = []
 var goals := []
 var solid := true
 
-# --- What it looks like ---
+# --- What the warhead looks like ---
 
-# A piece like those of a body (gore.gd), because that's what it is on his back. Its nose is up.
+# A piece like the pieces of a body (gore.gd), because on the carrier's back the warhead is a piece of the body. The nose is up.
 static func piece() -> Dictionary:
 	return Giants.sculpt("warhead", SIZE, DIMS, paint, {stuff = 3, root = Vector3.UP})
 
@@ -70,20 +70,20 @@ static func paint(p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Varian
 	var turn := atan2(p.z, p.x) / TAU
 	if p.y < -0.93: # the motor
 		return Color("0d0b0a") if r < 0.28 else Color("4b4a48")
-	if c.y > 20: # its nose, and a mouth full of teeth right round it
+	if c.y > 20: # the warhead's nose, and a mouth full of teeth right round the nose
 		return Color("71777a") if c.y > 22 else Color("7d1712")
 	if c.y in [18, 19, 20]:
 		var tooth := absf(fposmod(turn * 9, 1.0) - 0.5) * 2
 		return Color("e6dfc8") if tooth < [0.86, 0.55, 0.2][c.y - 18] else Color("16110e")
 	if c.y in [17, 7]:
-		return Color("2a2620") if int(turn * 40 + 40) % 2 else Color("8d9296") # a band with its rivets
+		return Color("2a2620") if int(turn * 40 + 40) % 2 else Color("8d9296") # a band with rivets
 	if c.y > 9 and c.y < 15: # stripes
 		return Color("191612") if fposmod(turn * 6 + c.y * 0.16, 1.0) < 0.5 else Color("e2ab12")
 	if rng.randf() < 0.07:
 		return Color("6b4a24") if rng.randf() < 0.6 else Color("8f8d86")
 	return Color("d39c10") if p.y > -0.4 else Color("a87d12")
 
-# Its lamp, which you see from far off: the further away, the bigger the flash.
+# The warhead's lamp, which the player sees from far off: the further away, the bigger the flash.
 static func lamp() -> Node3D:
 	if Dart.made.is_empty():
 		Dart.make()
@@ -116,7 +116,7 @@ static func lamp() -> Node3D:
 	root.add_child(light)
 	return root
 
-# What you see once its shell has split: a jagged crack round its middle, and it glows in there.
+# What the player sees once the warhead's shell has split: a jagged crack round the middle, and a glow in the crack.
 static func cracks() -> Node3D:
 	var root := Node3D.new()
 	root.name = "cracks"
@@ -163,7 +163,7 @@ static func leak(arena: Node3D, at: Transform3D, delta: float) -> void:
 		sparks.spread = 30
 		sparks.fastest = 5
 
-# How brightly it burns now, 0 to 1.
+# How brightly the lamp burns now, 0 to 1.
 static func shine(on: Node3D, much: float) -> void:
 	var bulb: MeshInstance3D = on.get_node("bulb")
 	bulb.material_override = Arena.glow(RED, 5) if much > 0.3 else Arena.matte(Color("3a0a06"))
@@ -191,7 +191,7 @@ func _ready() -> void:
 	set_meta("warhead", true)
 	top_level = true
 	mass = 60
-	collision_layer = Arena.DEAD # shots find it, and it's in nobody's way
+	collision_layer = Arena.DEAD # shots find the warhead, and the warhead is in nobody's way
 	collision_mask = Arena.SOLID
 	continuous_cd = true
 	angular_damp = 2.0
@@ -235,7 +235,7 @@ func _physics_process(delta: float) -> void:
 	if fuse > 0:
 		fuse -= delta
 		if fuse <= 0 and mine():
-			fuse = 1.0 # if there's one on its way already
+			fuse = 1.0 # if there's a KABOOM on the way already
 			shot()
 			if mood == "up" or is_queued_for_deletion():
 				return
@@ -278,7 +278,7 @@ func _physics_process(delta: float) -> void:
 func is_rolling() -> bool:
 	return linear_velocity.length() > 0.8 and angular_velocity.length() > 1.2 and mood == "lies"
 
-# It weighs as much as you do, and the roof knows.
+# The warhead weighs as much as the player does, and the roof knows.
 func lands(hard: float) -> void:
 	var much := clampf(hard / 9, 0.25, 1.2)
 	arena.play("iron_land" if hard > 5 else "iron_wall", position, 1.35 if hard > 5 else 1.5, linear_to_db(much) - 1)
@@ -294,13 +294,13 @@ func lands(hard: float) -> void:
 		sparks.fastest = 6 * much)
 	arena.player.shake = maxf(arena.player.shake, much * 0.9 * clampf(1.2 - position.distance_to(arena.player.position) / 9, 0, 1))
 
-# --- What you do to it ---
+# --- What the player does to the warhead ---
 
-# Whether you say where it is.
+# Whether this machine says where the warhead is.
 func mine() -> bool:
 	return not arena.coop or touched > 0 or not goes and arena.coop.leads()
 
-# You have a hand or a boot on it, or somebody told you to.
+# The player has a hand or a boot on the warhead, or a friend's machine asked for the push.
 func shove(speed: Vector3, spin := Vector3.ZERO) -> void:
 	touched = 4.0
 	sleeping = false
@@ -323,7 +323,7 @@ func throw_to(points: Array, _power: int, stops := true, eye: Variant = null) ->
 	solid = stops
 	goals = arena.way_past(position, points, stops, eye) if eye != null else points.duplicate()
 	if not stops:
-		collision_mask = 0 # nothing holds it back on its way out
+		collision_mask = 0 # nothing holds the warhead back on the way out
 	angular_velocity = Vector3(randfn(0, 7), randfn(0, 3), randfn(0, 7))
 	steer()
 
@@ -338,7 +338,7 @@ func steer() -> void:
 		linear_velocity = position.direction_to(goals[0]) * FLUNG
 		speed_was = linear_velocity
 
-# A shot, a blade, a bang: anything that hits it hard.
+# A shot, a blade, a bang: anything that hits the warhead hard.
 func shot(_at := Vector3.ZERO, _dir := Vector3.ZERO, _force := 0.0) -> void:
 	if mood in ["lies", "held", "thrown"]:
 		set_off(flat_from(arena.player.position))
@@ -357,7 +357,7 @@ func over_the_edge() -> void:
 
 # --- Going off ---
 
-# where: across the floor, away from whoever did it. That's where the KABOOM will come from.
+# where: across the floor, away from the player who set the warhead off. The KABOOM will come from there.
 func set_off(where: Vector3) -> void:
 	if split:
 		arena.carriers.tell(["crack", position, id])
@@ -407,7 +407,7 @@ func goes_up(where: Vector3) -> void:
 	glow.position = TAIL
 	add_child(glow)
 
-# Its motor burns. Up at first, or it would stay in the walls, and then out over the city.
+# The warhead's motor burns. Up at first, or the warhead would stay in the walls, and then out over the city.
 func fly(delta: float) -> void:
 	var u := clampf(t / FLIES, 0, 1)
 	var steep := lerpf(1.2, 0.5, smoothstep(0.1, 0.8, u)) if not arena.next else 0.13
@@ -427,7 +427,7 @@ func fly(delta: float) -> void:
 		queue_free()
 		arena.carriers.flash(where)
 
-# Whoever is chained to it comes along.
+# The carrier who is chained to the warhead comes along.
 func drag(delta: float, speed: Vector3) -> void:
 	if not is_instance_valid(tow) or not tow.parts or not tow.died or Engine.get_physics_frames() - tow.died > 90:
 		return
@@ -477,7 +477,7 @@ func fall(_delta: float) -> void:
 
 # --- What comes up past the edge ---
 
-# Fire and smoke, from these places up. out: which way is away from the roof, or zero for all round.
+# Fire and smoke, from the given places up. out: which way is away from the roof, or zero for all round.
 static func plume(in_arena: Node3D, from: Array, out: Vector3, secs: float) -> void:
 	var p := Plume.new()
 	p.arena = in_arena
@@ -561,7 +561,7 @@ func follow(delta: float) -> void:
 	next_word -= delta
 	if touched > 0:
 		goes = {}
-		if linear_velocity.length() > 0.15: # you say so until it lies still
+		if linear_velocity.length() > 0.15: # this machine says so until the warhead lies still
 			touched = maxf(touched, 1.0)
 		if next_word <= 0 and (linear_velocity.length() > 0.15 or held > 0 or rested < 0.5):
 			next_word = 0.1
@@ -571,7 +571,7 @@ func follow(delta: float) -> void:
 		sleeping = false
 		var off: Vector3 = goes.at.origin - position
 		apart = apart + delta if off.length() > 0.4 else 0.0
-		if off.length() > 4 or apart > 1.0: # something keeps it from getting there
+		if off.length() > 4 or apart > 1.0: # something keeps the warhead from getting there
 			position = goes.at.origin
 		linear_velocity = linear_velocity.lerp(goes.speed + off.limit_length(3) * 6, 0.5)
 		if goes.speed.length() < 0.2 and off.length() < 0.05:

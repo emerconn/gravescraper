@@ -1,6 +1,6 @@
 extends RefCounted
-# What attachments do while you play, beyond the numbers they change (fits.gd has the list). The player calls `step` all the time,
-# `pose` once the gun's own parts have moved, `loads` for each shot before it goes off, and `killed` for everyone who dies.
+# What attachments do while the player plays, beyond the numbers the attachments change (fits.gd has the list). player.gd calls `step` all the time,
+# `pose` once the gun's own parts have moved, `loads` for each shot before the shot goes off, and `killed` for every enemy that dies.
 
 const Arena := preload("res://game/arena.gd")
 const Ice := preload("res://game/ice.gd")
@@ -9,9 +9,9 @@ const Guns := preload("res://game/guns.gd")
 const Chain := preload("res://game/chain.gd")
 const Kit := preload("res://game/kit.gd")
 const Lob := preload("res://game/lob.gd")
-const HOT := 4.0 # seconds that cartridges out of the mystery box set somebody on fire for
+const HOT := 4.0 # seconds that cartridges out of the mystery box set an enemy on fire for
 const EARSHOT := 16.0 # metres you hear the bell from
-const STAB := {reach = 3.5, again = 0.3, stays = 14.0} # how far the spike goes, how often it runs someone through, and how long the blood stays on it
+const STAB := {reach = 3.5, again = 0.3, stays = 14.0} # how far the spike goes, how often the spike runs an enemy through, and how long the blood stays on the spike
 # Where the gun is as you stab: [when, where, turned]
 const THRUST := [[0.08, Vector3(0.2, -0.2, -0.2), Vector3(0.05, 0.14, -0.15)], [0.14, Vector3(0.04, -0.12, -0.8), Vector3(0.02, 0.05, 0.55)], [0.23, Vector3(0.05, -0.11, -0.78), Vector3(0.05, 0.05, 1.25)], [0.36, Vector3(0.17, -0.2, -0.28), Vector3(-0.06, 0.1, 0.2)]]
 const ASH := 5.5 # metres that an urn blows open
@@ -22,11 +22,11 @@ const ARCS := {reach = 7.5, every = 0.24, lasts = 8.0, most = 12}
 const SAW := {reach = 2.3, every = 0.085}
 const STONE := {lasts = 7.0, fast = 38.0, wide = 1.5}
 const THROW := {out = 23.0, back = 29.0, wide = 1.75}
-const TIED := {free = 0.12, most = 0.6} # radians you can look away from the scythe while it's out there: easily, and at all
+const TIED := {free = 0.12, most = 0.6} # radians the player can look away from the scythe while the scythe is out there: easily, and at all
 const LINKS := 130
 const SMOKE := 2.3 # metres
-const ICE := {most = 26, wide = 2.8, again = 2.6} # patches, how big one gets, and seconds before somebody can slip again
-const REELS := {them = 17.0, you = 19.0, most = 3.0} # m/s, and seconds before it gives up
+const ICE := {most = 26, wide = 2.8, again = 2.6} # patches, how big a patch gets, and seconds before an enemy can slip again
+const REELS := {them = 17.0, you = 19.0, most = 3.0} # m/s, and seconds before the winch gives up
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -34,48 +34,48 @@ var swing := Vector3.ZERO # of what hangs from the gun, and how fast
 var swings := Vector3.ZERO
 var fans := 0.0 # 0-1: your left hand is up at the hammer
 var flick := false # this reload only turns the magazines over
-var stabbed := 9.0 # seconds since you last ran somebody through
+var stabbed := 9.0 # seconds since the player last ran an enemy through
 var lobbed := 9.0 # and since an urn went off
 var clock := 0.0
-var fires := [] # who's burning: [who, seconds left, how much it hurts, when it does again, how often it has jumped]
+var fires := [] # enemies that burn: [the enemy, seconds left, how much the fire hurts, when the fire hurts again, how often the fire has jumped]
 var next_crackle := 0.0
-var charges := [] # dynamite: [the bolt, where it is, seconds left, what it does]
+var charges := [] # dynamite: [the bolt, where the bolt is, seconds left, what the blast does]
 var line: Node3D # the bolt on the winch's rope
-var hooked: Node3D # who's on it. The bolt may break, but not the rope
+var hooked: Node3D # the enemy on the bolt. The bolt may break, but not the rope
 var rope: MeshInstance3D
-var reeled := 0.0 # seconds it has been pulling
-var stopped := 0.0 # and how long it hasn't moved you
-var haul := Vector3.ZERO # how it moves you
-var reel := 0.0 # how far it has turned
-var live := [] # who has a nail with current in it: [who, seconds left, how much it hurts]
+var reeled := 0.0 # seconds the winch has been pulling
+var stopped := 0.0 # and how long the winch hasn't moved the player
+var haul := Vector3.ZERO # how the winch moves the player
+var reel := 0.0 # how far the reel has turned
+var live := [] # enemies that have a nail with current inside: [the enemy, seconds left, how much the current hurts]
 var next_arc := 0.0
 var battered := Vector3.ZERO # how the lid is knocked about
 var next_cut := 0.0
 var jar := 0.0 # shots in the jar
-var veers := 0.0 # which way the vane points, and how fast it turns
+var veers := 0.0 # which way the vane points, and how fast the vane turns
 var veering := 0.0
 var next_squeak := 0.0
 var next_clink := 0.0
 var saw_pitch := 0.0
-var stone: Node3D # what floats in front of you, and once it's thrown:
+var stone: Node3D # the stone that floats in front of the player, and once the stone is thrown:
 var stone_for := 0.0
-var flying := [] # stones on their way: [what, how fast, what it does, who it hit, metres left]
-var sickle: Node3D # the scythe, when it's out there
-var away := {} # and where it is, which way it goes, how far still, whether it's coming back, who it cut
+var flying := [] # stones on the way: [the stone, how fast, what the stone does, which enemies the stone hit, metres left]
+var sickle: Node3D # the scythe, when the scythe is out there
+var away := {} # and where the scythe is, which way the scythe goes, how far still, whether the scythe is coming back, which enemies the scythe cut
 var links: MultiMeshInstance3D
 var lobs := [] # urns in the air
 var rope_end := Vector3.ZERO
-var clouds := [] # of incense: [where, seconds left, how much it hurts, when it does again]
-var glazed := [] # ice on the floor: [what you see, seconds left, how wide, whether it's a friend's]
-var slipped := {} # who fell on it, and when
+var clouds := [] # of incense: [where, seconds left, how much the cloud hurts, when the cloud hurts again]
+var glazed := [] # ice on the floor: [what the player sees, seconds left, how wide, whether a friend made the ice]
+var slipped := {} # enemies that fell on the ice, and when
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
 
-# What attachments sound like, friends hear as well, from where it is.
+# What attachments sound like, friends hear as well, from where the sound is.
 func sound(what: String, at: Variant = null, pitch := 1.0, louder := 0.0) -> void:
 	arena.play(what, at, pitch, louder)
-	if arena.coop and not arena.quiet and not arena.apart and what != "deny" and (at == null or what not in arena.Coop.SPOKEN): # those tell by themselves
+	if arena.coop and not arena.quiet and not arena.apart and what != "deny" and (at == null or what not in arena.Coop.SPOKEN): # the sounds in SPOKEN tell friends already
 		arena.coop.net.tell("heard", [what, at if at != null else me.position + Vector3.UP * 1.3, float(pitch), float(louder)])
 
 func has(what: String) -> bool:
@@ -126,16 +126,16 @@ func step(delta: float) -> void:
 		use(g)
 	if has("cursed"):
 		var had: int = g.get("had", 0)
-		if g.ammo > had and (g.get("black", 0) == 0 or g.ammo - had > 1): # nobody knows where it ends up
+		if g.ammo > had and (g.get("black", 0) == 0 or g.ammo - had > 1): # nobody knows where the black cartridge ends up
 			g.black = randi_range(1, g.ammo)
 		g.had = g.ammo
 
-# One shot, as it's about to go off, with this one already gone from the magazine. Returns what it can do.
+# One shot, as the shot is about to go off, with the round already gone from the magazine. Returns what the shot can do.
 func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 	swings += Vector3(randf_range(5, 9), 0, randf_range(-4, 4))
 	if s.has("tolls") and g.ammo == 0 and not me.endless:
 		toll.call_deferred(s.tolls)
-	if s.has("switch") and s.has("blast") and g.ammo % 3: # they'd be in each other's way
+	if s.has("switch") and s.has("blast") and g.ammo % 3: # the blasts would be in the way of one another
 		s = s.duplicate()
 		s.erase("blast")
 	if s.has("dragon"):
@@ -163,7 +163,7 @@ func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 		s.wide = maxf(s.get("wide", 0.02), 0.035)
 	return s
 
-# Somebody was hit, and has already been hurt.
+# An enemy was hit, and has already been hurt.
 func hits(hit: Dictionary, s: Dictionary) -> void:
 	var e = hit.collider
 	if s.has("live"):
@@ -185,9 +185,9 @@ func killed(e: Node3D) -> void:
 			if g.ash == g.stats.urn:
 				sound("urn_full")
 				me.kick.speed += Vector3(0.6, 0, 0.5)
-				if not g.has("knows"): # once, so you know what it's for
+				if not g.has("knows"): # once, so the player knows what the urn is for
 					g.knows = true
-					arena.hud.announce("THE URN IS FULL\nG fires it")
+					arena.hud.announce("THE URN IS FULL\nG fires the urn")
 
 # What G does.
 func use(g: Dictionary) -> void:
@@ -199,7 +199,7 @@ func use(g: Dictionary) -> void:
 	g.ash = 0
 	launch()
 
-# For the screen: [what it says, how full it is, and the key that sets it off when it's full, or "" if it goes by itself].
+# For the screen: [what the gauge says, how full the gauge is, and the key that sets the attachment off when the gauge is full, or "" if the attachment goes off alone].
 func gauge() -> Array:
 	var g: Dictionary = me.weapon()
 	if g.stats.has("urn"):
@@ -245,7 +245,7 @@ func feathers(at: Vector3, many: int) -> void:
 
 # --- The spike ---
 
-# Takes where the gun would be, and returns where it goes.
+# Takes where the gun would be, and returns where the gun goes.
 func thrust(hip: Transform3D) -> Transform3D:
 	var poses := [hip]
 	for key: Array in THRUST:
@@ -258,14 +258,14 @@ func thrust(hip: Transform3D) -> Transform3D:
 	var t := inverse_lerp(times[n - 1], times[n], me.blow)
 	return poses[n - 1].interpolate_with(poses[n], t * t if n == 2 else smoothstep(0, 1, t))
 
-# Whoever is right in front of it, and whoever is behind that one.
+# The enemy right in front of the spike, and the enemy behind that enemy.
 func stab(tired: float) -> void:
 	var found: Array = me.in_front("enemies", STAB.reach).filter(func(e) -> bool: return (e.rising <= 0 or e.vaults) and e.is_ahead(me.position - me.basis.z * -0.4, -me.basis.z) and absf((e.position - me.position).dot(me.basis.x)) < 0.75)
 	found.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(me.position) < b.position.distance_squared_to(me.position))
 	for e in found.slice(0, 2):
 		run_through(e, me.weapon().stats.bayonet * tired)
 	if not found:
-		for e in me.in_front("bodies", STAB.reach): # it's good for the dead as well
+		for e in me.in_front("bodies", STAB.reach): # the spike is good for the dead as well
 			if e.rising <= 0:
 				e.limp()
 				e.shove(-me.basis.z * 5 + Vector3.UP * 2)
@@ -278,9 +278,9 @@ func run_through(e, hurts: float) -> void:
 	me.weapon().bloody = STAB.stays
 	if not e.boss:
 		e.wound(0, Vector3(randf_range(-0.08, 0.08), randf_range(-0.05, 0.15), -0.1), 45)
-	e.sliced = true # it makes a hole
+	e.sliced = true # the spike makes a hole
 	e.hurt(int(hurts * sqrt(e.toughness(arena.wave))))
-	arena.spray(e.middle(), -me.basis.z, 2.4) # out of its back
+	arena.spray(e.middle(), -me.basis.z, 2.4) # out of the enemy's back
 	arena.spray(e.middle(), me.basis.z + Vector3.UP * 0.4, 0.8)
 	if e.health > 0:
 		e.stagger(-me.basis.z, 12)
@@ -307,7 +307,7 @@ func charge() -> void:
 
 # --- The urn ---
 
-# What's left of someone you've killed drifts over to you.
+# What's left of an enemy the player has killed drifts over to the player.
 func gather(from: Vector3) -> void:
 	sound("ashes", null, randf_range(0.84, 1.17))
 	var to: Vector3 = me.camera.global_transform * Vector3(0.15, -0.2, -0.7) - from
@@ -342,7 +342,7 @@ func launch() -> void:
 	me.body.speed.z += 0.8
 	me.puff(me.camera.global_transform * Vector3(0.1, -0.14, -0.9), 16, 0.09)
 
-# It breaks, and what was in it is still hot. Whoever lives through it can't see a thing.
+# The urn breaks, and the ash inside is still hot. An enemy that lives through the blast can't see a thing.
 func scatter(at: Vector3, _hit: Dictionary) -> void:
 	arena.blast(at, ASH, int(420 * sqrt(maxf(1, arena.Enemy.toughness(arena.wave)))))
 	sound("pottery", at)
@@ -362,7 +362,7 @@ func scatter(at: Vector3, _hit: Dictionary) -> void:
 
 # --- Fire ---
 
-# It burns, and so does whoever it touches. hurts: each time, on top of whatever lit it.
+# The enemy burns, and so does every enemy the burning enemy touches. hurts: each time, on top of whatever lit the fire.
 func light(e, secs: float, hurts: int, jumped := 0) -> void:
 	for f: Array in fires:
 		if is_same(f[0], e):
@@ -373,10 +373,10 @@ func light(e, secs: float, hurts: int, jumped := 0) -> void:
 		return
 	arena.play("catch_fire", e.middle(), randf_range(0.84, 1.16), 0.0, e)
 	fires.append([e, secs, hurts, TICK * randf_range(0.5, 1), jumped])
-	arena.by_itself(arena.city.kaboom.kindle.bind(e, secs * 1.8)) # everybody lights it by themselves
+	arena.by_itself(arena.city.kaboom.kindle.bind(e, secs * 1.8)) # every player's game lights the fire alone
 	arena.by_itself(arena.city.kaboom.flame.bind(e.middle(), 0.24, 12))
 	e.cold = 0.0
-	if e.skin and e.kind != "floater": # that one has a light of its own
+	if e.skin and e.kind != "floater": # a floater has a light of the floater's own
 		e.skin.emission = Color("ff4a08")
 	if hurts and arena.coop:
 		arena.coop.net.tell("lit", [e.tag, secs])
@@ -403,7 +403,7 @@ func burn(delta: float) -> void:
 		if f[3] > 0:
 			continue
 		f[3] = TICK
-		if f[2] <= 0 and e.health <= 0 and f[4] == 0 and e.pieces.size() >= e.own: # a friend's fire killed it
+		if f[2] <= 0 and e.health <= 0 and f[4] == 0 and e.pieces.size() >= e.own: # a friend's fire killed the enemy
 			f[4] = 1
 			f[1] = maxf(f[1], 3.0)
 			e.blacken()
@@ -416,7 +416,7 @@ func burn(delta: float) -> void:
 		if e.health <= f[2] and e.can_torch() and randf() < 0.6: # runs about in flames
 			e.torch = true
 			sound("charred", e.middle(), clampf(e.throat, 0.8, 1.05))
-		e.sliced = true # it doesn't burst
+		e.sliced = true # the enemy doesn't burst
 		e.hurt(f[2])
 		if e.health <= 0:
 			f[1] = maxf(f[1], 3.0)
@@ -425,7 +425,7 @@ func burn(delta: float) -> void:
 		elif not e.slams and randf() < 0.3:
 			e.jolt = Vector3(randf_range(-0.5, 0.5), randf_range(-0.6, 0.6), randf_range(-0.4, 0.4))
 
-# An arrow burning where it stuck. Don't walk into it, if you're dead.
+# An arrow burning where the arrow stuck. The dead should not walk into the fire.
 func smoulder(arrow: Node3D, delta: float) -> void:
 	if randf() < delta * 18:
 		arena.city.kaboom.flame(arrow.global_position, 0.13, 4)
@@ -434,7 +434,7 @@ func smoulder(arrow: Node3D, delta: float) -> void:
 		for e in arena.near(arrow.global_position + Vector3.DOWN * 0.5, 1.3):
 			light(e, arrow.stats.burns, maxi(int(arrow.stats.damage * 0.12), 1))
 
-# A tongue of it, seven metres long. The pellets are only part of it.
+# A tongue of fire, seven metres long. The pellets are only part of the shot.
 func breathe_fire(s: Dictionary) -> void:
 	for far: float in [1.5, 3.0, 4.5, 6.0]:
 		arena.rest.scorched(me.camera.global_position + me.aim_way() * far, 0.4 + far * 0.25)
@@ -457,7 +457,7 @@ func breathe_fire(s: Dictionary) -> void:
 		fire.smallest = 0.4
 		fire.shrinks = true
 	sound("dragon_breath")
-	for spot in 2: # and what falls out of it burns on the floor for a moment
+	for spot in 2: # and what falls out of the fire burns on the floor for a moment
 		var on: Vector3 = me.position + Vector3(way.x, 0, way.z).normalized() * randf_range(3, 7) + me.basis.x * randf_range(-1, 1)
 		me.get_tree().create_timer(0.25 + spot * 0.1, false).timeout.connect(func() -> void: arena.city.kaboom.flame(on + Vector3.UP * 0.1, 0.18, 9))
 
@@ -486,7 +486,7 @@ func fizz(delta: float) -> void:
 
 # --- Crow feathers ---
 
-# Turns an arrow towards the head it's nearest to pointing at. It goes on to the next once it's through.
+# Turns an arrow towards the head the arrow is nearest to pointing at. The arrow goes on to the next head once the arrow is through.
 func steer(arrow: Node3D, delta: float) -> void:
 	var way: Vector3 = arrow.velocity.normalized()
 	var best := 0.75
@@ -534,7 +534,7 @@ func cut() -> void:
 		rope.queue_free()
 	rope = null
 
-# As long as you hold the trigger: whoever hangs on the bolt comes to you. If it's a wall, or too heavy, you go there.
+# As long as the player holds the trigger: the enemy that hangs on the bolt comes to the player. If the bolt is in a wall, or in a boss that is too heavy, the player goes there.
 func wind(delta: float) -> void:
 	haul = Vector3.ZERO
 	if not rope:
@@ -570,7 +570,7 @@ func wind(delta: float) -> void:
 			me.arms.speed += Vector3(0, -0.8, 1.4)
 			cut()
 			return
-		if not e.parts: # off its feet, or off the wall
+		if not e.parts: # off the enemy's feet, or off the wall
 			sound("wrench", e.position)
 			e.launch(to, 12)
 			me.arms.speed.z += 1.5
@@ -585,7 +585,7 @@ func wind(delta: float) -> void:
 	var way: Vector3 = end - (me.position + Vector3.UP * 1.1)
 	stopped = stopped + delta if reeled > 0.15 and me.get_real_velocity().length() < REELS.you * 0.25 else 0.0
 	if way.length() < 1.3 or stopped > 0.12:
-		if way.length() < 2.6: # and over the edge of whatever it's in
+		if way.length() < 2.6: # and over the edge of whatever the bolt is in
 			me.velocity = Vector3(me.velocity.x * 0.4, 4.5, me.velocity.z * 0.4)
 		me.body.speed.y -= 1.2
 		cut()
@@ -594,7 +594,7 @@ func wind(delta: float) -> void:
 	me.dodging = 0
 	me.safe = maxf(me.safe, 0.1)
 
-# --- Nails with current in them ---
+# --- Nails with current inside ---
 
 func electrify(e, hurts: int) -> void:
 	for l: Array in live:
@@ -607,7 +607,7 @@ func electrify(e, hurts: int) -> void:
 		live.pop_front()
 	next_arc = minf(next_arc, 0.06)
 
-# It runs through everyone who has one, from each to the nearest, and the dead conduct as well.
+# The current runs through every enemy with a nail, from each to the nearest, and the dead conduct as well.
 func conduct(delta: float) -> void:
 	live = live.filter(func(l: Array) -> bool: return is_instance_valid(l[0]) and not l[0].is_queued_for_deletion() and l[1] > 0)
 	for l: Array in live:
@@ -639,7 +639,7 @@ func conduct(delta: float) -> void:
 				e.slow = maxf(e.slow, 0.5)
 				e.jolt = Vector3(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8), randf_range(-0.5, 0.5))
 				e.hurt(one[2])
-			for b: RigidBody3D in e.parts: # they dance
+			for b: RigidBody3D in e.parts: # the parts dance
 				if not b.freeze:
 					b.sleeping = false
 					b.apply_central_impulse((e.random_direction() * 2.4 + Vector3.UP * 1.2) * b.mass)
@@ -706,13 +706,13 @@ func grind(delta: float) -> void:
 					e.lose(i)
 		if e.health > 0:
 			e.hurt(int(s.damage * 1.3))
-			if e.health > 0: # it's caught in them
+			if e.health > 0: # the enemy is caught in the saw
 				e.slow = 0.4
 				e.attack = maxf(e.attack, 0.5)
 				e.jolt = Vector3(randf_range(-0.6, 0.6), randf_range(-0.7, 0.7), randf_range(-0.5, 0.5))
 		elif e.parts:
 			e.shove(way * 2 + Vector3.UP * 2)
-		break # one at a time, they're thick
+		break # one enemy at a time, because bodies are thick
 	if found:
 		me.shake = maxf(me.shake, 0.45)
 		me.wrist.speed += Vector3(randfn(0, 1.6), randfn(0, 1.6), randfn(0, 2.2))
@@ -785,12 +785,12 @@ func mill(delta: float) -> void:
 	next_cut -= delta
 	if next_cut > 0 or not me.caught:
 		return
-	next_cut = 0.07 # one after another, whoever's turn it is
+	next_cut = 0.07 # one enemy after another, in turn
 	var up: Array = me.caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
 	if not up:
 		return
 	var e = up[int(clock / 0.07) % up.size()]
-	if not e is Arena.Enemy: # a warhead. It grinds on that just the same, until it has had enough of it
+	if not e is Arena.Enemy: # a warhead. The saw grinds on the warhead just the same, until the warhead has had enough
 		spark(e.position + Vector3(randfn(0, 0.15), randfn(0, 0.15), randfn(0, 0.15)), 16, 0.05)
 		sound("iron_wall", e.position, randf_range(1.3, 1.7), -4)
 		e.set_meta("ground", e.get_meta("ground", 0) + 1)
@@ -910,7 +910,7 @@ static func rubble(arena: Node3D, at: Vector3, out: Vector3) -> void:
 		arena.toss(piece, (out.limit_length(1) + Vector3(randfn(0, 0.5), randf_range(0.3, 1), randfn(0, 0.5))) * randf_range(2.5, 6), "")
 		piece.queue_free()
 
-# --- The scythe on its chain ---
+# --- The scythe on the chain ---
 
 func throw_scythe(g: Dictionary) -> void:
 	sickle = thing("sickle", "scythe %d %d" % [g.level, Guns.FITS.keys().find(g.fit) + 1], arena)
@@ -924,8 +924,8 @@ func throw_scythe(g: Dictionary) -> void:
 	sound("chain_out")
 	reel_in(0.0)
 
-# Your arm is on the other end of that chain, so you look about where the scythe is until you have it back (the user: turning right round
-# with it out there isn't real, and isn't fair). turn: how far the mouse wants to turn you. How far it does.
+# The player's arm is on the other end of that chain, so the player looks about where the scythe is until the scythe is back (the user: turning right round
+# with the scythe out there isn't real, and isn't fair). turn: how far the mouse wants to turn the player. Returns how far the mouse does.
 func ties(turn: Vector2) -> Vector2:
 	if not sickle:
 		return turn
@@ -933,7 +933,7 @@ func ties(turn: Vector2) -> Vector2:
 	var gets := turn
 	for i in 2:
 		var wants := off[i] - turn[i]
-		if absf(wants) > absf(off[i]) or wants * off[i] < 0: # away from it
+		if absf(wants) > absf(off[i]) or wants * off[i] < 0: # away from the scythe
 			var most := maxf(TIED.most, absf(off[i]) * float(wants * off[i] > 0))
 			gets[i] = off[i] - clampf(off[i] - turn[i] * (1 - smoothstep(TIED.free, TIED.most, absf(off[i])) * 0.9), -most, most)
 	var held := (turn - gets).limit_length(0.12) # the chain pulls at your hand instead
@@ -945,7 +945,7 @@ func caught_scythe(gently := true) -> void:
 	sickle.queue_free()
 	sickle = null
 	links = null
-	if gently: # it comes in hard
+	if gently: # the scythe comes in hard
 		me.slash = 9.0
 		me.cooldown = 0.15
 		me.arms.speed += Vector3(0.8, 0.6, 3.4)
@@ -974,7 +974,7 @@ func reel_in(delta: float) -> void:
 	away.left -= fast * delta
 	var off: Vector3 = away.at - me.camera.global_position
 	var flat := Vector2(off.x, off.z).length()
-	if flat > 2.5: # closer, it's just your hand
+	if flat > 2.5: # closer, the player's hand alone would turn the scythe
 		away.faces = Vector2(lerp_angle(away.faces.x, atan2(-off.x, -off.z), 1 - exp(-delta * 9)), lerpf(away.faces.y, atan2(off.y, flat), 1 - exp(-delta * 9)))
 	if not away.back and (hit or away.left <= 0):
 		away.back = true
@@ -1000,7 +1000,7 @@ func reel_in(delta: float) -> void:
 				break
 	hang_chain(links.multimesh, hand, away.at, 0.35 if not away.back else 0.08, clock)
 
-# From a hand to what's on the end of it. sags: how many metres.
+# From a hand to what's on the end of the chain. sags: how many metres.
 static func hang_chain(on: MultiMesh, from: Vector3, to: Vector3, sags: float, clock: float) -> void:
 	var far := from.distance_to(to)
 	var many := clampi(int(far / 0.12), 1, LINKS)
@@ -1083,12 +1083,12 @@ func blizzard(s: Dictionary) -> void:
 
 # --- Black ice ---
 
-# theirs: a friend made it. You both slide on it, but only on their machine does it trip anybody.
+# `theirs`: a friend made the ice. The player and the friend both slide on the ice, but only on the friend's machine does the ice trip enemies.
 func glaze(at: Vector3, secs: float, theirs := false) -> void:
 	if arena.coop and not theirs:
 		arena.coop.net.tell("ice", [at, secs])
 	for g: Array in glazed:
-		if is_instance_valid(g[0]) and g[0].position.distance_to(at) < g[2] * 0.42: # it goes with the floor it's on
+		if is_instance_valid(g[0]) and g[0].position.distance_to(at) < g[2] * 0.42: # the ice goes with the floor the ice is on
 			g[1] = secs
 			g[3] = g[3] and theirs
 			g[2] = minf(g[2] + 0.22, ICE.wide)
@@ -1126,10 +1126,10 @@ func melt(delta: float) -> void:
 		slipped[e.get_instance_id()] = clock
 		var way: Vector3 = e.velocity if e.velocity.length() > 0.3 else -e.basis.z
 		sound("skid", e.position, randf_range(0.91, 1.1))
-		if e.slams: # that one goes down on nothing, but it slides
+		if e.slams: # a brute goes down on nothing, but the brute slides
 			e.stagger(way, 13)
 			continue
-		e.launch(way, 5) # its feet go first
+		e.launch(way, 5) # the enemy's feet go first
 		for i: int in [2, 4, 7, 9]:
 			var leg: RigidBody3D = e.pieces[i].get("part")
 			if leg:
@@ -1142,11 +1142,11 @@ func melt(delta: float) -> void:
 func on_ice(at: Vector3, only_yours := false) -> bool:
 	return glazed.any(func(g: Array) -> bool: return is_instance_valid(g[0]) and not (only_yours and g[3]) and absf(g[0].global_position.y - at.y) < 0.5 and Vector2(g[0].global_position.x - at.x, g[0].global_position.z - at.z).length() < g[0].wide * 0.5)
 
-# --- What friends see of it ---
+# --- What friends see of the attachments ---
 
 const REEL := Vector3(-0.046, 0.022, -0.45) # where the rope leaves the winch
 
-# Everything of yours that's out there: [what, which one, where].
+# Everything of the player's in the air: [what, which one, where].
 func in_air() -> Array:
 	var all := []
 	if sickle:
@@ -1160,7 +1160,7 @@ func in_air() -> Array:
 		all.append(["rope", rope.get_instance_id(), Transform3D(Basis.IDENTITY, rope_end)])
 	return all
 
-# One of those, for whoever sees it. held: which gun it comes from, its level and what's fitted to it, as mate.gd writes it.
+# A flying part, for friends who see the part. held: which gun the part comes from, the gun's level and what's fitted to the gun, as mate.gd writes `held`.
 static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 	var root := Node3D.new()
 	match what:
@@ -1168,7 +1168,7 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 			var level := clampi(int(held.get_slice(" ", 1)), 0, Guns.MAX_LEVEL)
 			var fit := "tether" if held.begins_with("scythe") else ""
 			var blade := Guns.model("scythe", level, false, fit)
-			blade.position = Vector3(0.22, 0, 0.72) # so it turns around the end of the handle
+			blade.position = Vector3(0.22, 0, 0.72) # so the scythe turns around the end of the handle
 			root.add_child(blade)
 			var chain := MultiMeshInstance3D.new()
 			chain.name = "links"
@@ -1197,14 +1197,14 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 
 # --- The bell ---
 
-# They all stop where they are and turn their heads. Just long enough to reload.
+# All enemies stop and turn to the bell. Just long enough to reload.
 func toll(secs: float) -> void:
 	swings += Vector3(26, 0, 12)
 	next_clink = clock + secs
 	sound("coffin_bell")
 	me.shake = maxf(me.shake, 0.5)
 	me.kick.speed += Vector3(1.0, 0.4, 0.6)
-	for i in 72: # you see it go out over the floor, and past their heads
+	for i in 72: # the player sees the ring go out over the floor, and past the enemies' heads
 		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 72)
 		var ring = arena.burst(me.position + way * 0.9 + Vector3.UP * [0.1, 0.9, 1.7][i % 3], Color("ffc860") if i % 3 else Color("8a7a5a"), 3 if i % 3 else 5, 0.05 if i % 3 else 0.16)
 		ring.shine = 1.8 if i % 3 else 0.0
@@ -1219,7 +1219,7 @@ func toll(secs: float) -> void:
 	if arena.coop:
 		arena.coop.net.tell("toll", [me.position, secs])
 
-# Those who live on this machine. The others hear it there.
+# The enemies that live on this machine. The enemies of a friend's machine hear the bell there.
 func hush(at: Vector3, secs: float) -> void:
 	for e in arena.near(at, EARSHOT):
 		if e.lives_here():
@@ -1255,11 +1255,11 @@ func curse(s: Dictionary) -> Dictionary:
 		fire.shrinks = true
 	return s
 
-# Which cartridge is the black one, counted from the last. 0 if it's gone.
+# Which cartridge is the black one, counted from the last. 0 if the black cartridge is gone.
 func black() -> int:
 	return me.weapon().get("black", 0) if has("cursed") and me.reloading <= 0 else 0
 
-# --- What you see of them ---
+# --- What the player sees of the attachments ---
 
 # t: how far the reload is, below 0 if there's none.
 func pose(delta: float, t: float) -> void:
@@ -1269,13 +1269,13 @@ func pose(delta: float, t: float) -> void:
 	for gun: Node3D in me.hands:
 		if s.has("tolls"):
 			dangle(gun.get_node("bell"), delta / me.hands.size())
-		if fans > 0: # the edge of it slaps the hammer back, and goes round again
+		if fans > 0: # the edge of the hand slaps the hammer back, and goes round again
 			var left: Node3D = gun.get_node("left")
 			var back: float = me.recoil[0]
 			left.position = left.position.lerp(Vector3(-0.012, 0.115 + 0.035 * sin(back * PI), lerpf(-0.075, 0.105, back)), fans)
 			left.rotation = left.rotation.lerp(Vector3(0.5 - back * 0.7, 0.35, -0.5), fans)
 			Armory.grasp(left, true)
-		if s.has("urn"): # full, it glows through its lid, and sparks fly out of it
+		if s.has("urn"): # full, the urn glows through the lid, and sparks fly out
 			var hot: bool = me.weapon().get("ash", 0) >= s.urn
 			if hot and randf() < delta * 16:
 				var spark_of = arena.burst(gun.global_transform * Vector3(-0.08, 0.06, -0.46), Color(["ff7a22", "ffb050"][randi() % 2]), 1, 0.012)
@@ -1329,7 +1329,7 @@ func pose(delta: float, t: float) -> void:
 			gun.get_node("reel").rotation.x = reel
 		if s.has("burns") and s.has("flies") and gun.get_node("mag").visible and gun.get_node("mag").position.length() < 1.0 and randf() < delta * 22:
 			arena.city.kaboom.flame(gun.get_node("mag").global_transform * Vector3(-0.026, 0.05, -1.04), 0.06, 3)
-		if s.has("smothers"): # it's blown up from inside, and sinks together again
+		if s.has("smothers"): # the pillow is blown up from inside, and sinks together again
 			var full: float = me.recoil[0]
 			gun.get_node("pillow").scale = Vector3(1 + full * 0.22, 1 + full * 0.28, 1 - full * 0.12)
 			gun.get_node("pillow").rotation.z = sin(clock * 23) * 0.05 * full
@@ -1351,7 +1351,7 @@ func pose(delta: float, t: float) -> void:
 			black_one.position = drum.position
 			black_one.rotation.z = (left_to_go + smoothstep(0, 1, me.recoil[0])) * PI / 3
 
-# Hangs straight down, swings with your steps and turns, and rings against itself when you shoot.
+# Hangs straight down, swings with the player's steps and turns, and rings when the player shoots.
 func dangle(thing: Node3D, delta: float) -> void:
 	var down: Vector3 = (thing.get_parent().global_basis.orthonormalized().inverse() * Vector3.DOWN).normalized()
 	swings += Vector3(me.wrist.speed.x * 1.6 + me.arms.speed.z * 5, 0, me.wrist.speed.y * -1.8 + me.arms.speed.x * 5) * delta * 9

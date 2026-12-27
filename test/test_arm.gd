@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
-# A brute's arm (graft.gd): how it comes off, how your hand goes into it, what it does until it breaks, and everything that can get in between.
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_arm.gd -- arm    With the name of a function after it, only that.
+# A brute's arm (graft.gd): how the arm comes off, how the player's hand goes into the arm, what the arm does until the arm breaks, and everything that can get in between.
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_arm.gd -- arm    With the name of a function after `arm`, only that function.
 
 const Holds := preload("res://game/holds.gd")
 const Throat := preload("res://game/throat.gd")
@@ -50,10 +50,10 @@ func wears(a, p, kind := "brute") -> void:
 func blocks(it: Dictionary) -> int:
 	return it.upper.cells.count(1) + it.lower.cells.count(1)
 
-# --- How it comes off ---
+# --- How the arm comes off ---
 
 func coming_off(a, p) -> void:
-	# Shot at the shoulder until it gives
+	# Shot at the shoulder until the shoulder gives
 	you(a, p)
 	var e = dummy(a, p.position - p.basis.z * 4, "brute")
 	await frames(3)
@@ -66,9 +66,9 @@ func coming_off(a, p) -> void:
 	check(off.size() == 1 and e.pieces[8].has("gone"), "shot at the shoulder (%d times), a brute's arm falls in one piece, hand and all (%d)" % [shots, off.size()])
 	if off:
 		var it: Dictionary = off[0].get_meta("arm")
-		check(it.kind == "brute" and it.does == "fist" and it.lower.cells.count(1) == it.lower.full and it.upper.cells.count(1) < it.upper.full, "its fist is whole and its shoulder isn't (%d of %d blocks up there)" % [it.upper.cells.count(1), it.upper.full])
+		check(it.kind == "brute" and it.does == "fist" and it.lower.cells.count(1) == it.lower.full and it.upper.cells.count(1) < it.upper.full, "the arm's fist is whole and the arm's shoulder isn't (%d of %d blocks up there)" % [it.upper.cells.count(1), it.upper.full])
 		check("you shot" not in p.graft.quality(off[0])[0], "and the tag doesn't scold you for that: %s" % [p.graft.quality(off[0])])
-	# With its hand shot full of holes first
+	# With the brute's hand shot full of holes first
 	you(a, p)
 	e = dummy(a, p.position - p.basis.z * 4, "brute")
 	await frames(3)
@@ -78,22 +78,22 @@ func coming_off(a, p) -> void:
 	var left: float = e.pieces[8].left
 	e.sever(3, Vector3.UP * 2)
 	off = arms()
-	check(off.size() == 1 and absf(float(off[0].get_meta("arm").lower.cells.count(1)) / off[0].get_meta("arm").lower.full - left) < 0.01, "a hand with holes in it stays like that (%.2f of it)" % left)
+	check(off.size() == 1 and absf(float(off[0].get_meta("arm").lower.cells.count(1)) / off[0].get_meta("arm").lower.full - left) < 0.01, "a hand with holes stays like that (%.2f of the hand)" % left)
 	var ragged: float = a.Graft.share(off[0].get_meta("arm")) if off else 0.0
-	check(off.size() == 1 and "shoulder" in p.graft.quality(off[0])[0] and "clean" not in p.graft.quality(off[0])[0], "and it tells you where to aim: %s" % [p.graft.quality(off[0])])
+	check(off.size() == 1 and "shoulder" in p.graft.quality(off[0])[0] and "clean" not in p.graft.quality(off[0])[0], "and the tag tells you where to aim: %s" % [p.graft.quality(off[0])])
 	# A clean cut
 	you(a, p)
 	e = dummy(a, p.position - p.basis.z * 2, "brute")
 	await frames(3)
 	e.health = 1
 	e.sever(5, Vector3.UP)
-	check(arms().size() == 1 and a.Graft.share(arms()[0].get_meta("arm")) == 1.0 and ragged < 0.95, "and a clean one is as good as it was")
-	# It lies there longer than anything else, and nothing pushes it out
+	check(arms().size() == 1 and a.Graft.share(arms()[0].get_meta("arm")) == 1.0 and ragged < 0.95, "and a cleanly cut arm is as good as before")
+	# The arm lies there longer than anything else, and nothing pushes the arm out
 	for k in 50:
 		a.gib_body(a.mesh_box(Vector3.ONE * 0.1, a.coat), Transform3D(Basis(), Vector3(5, 1, 5)), AABB(-Vector3.ONE * 0.05, Vector3.ONE * 0.1), Vector3.UP)
 	await frames(60 * 12)
-	check(arms().size() == 1, "after 12 seconds and 50 other bits it still lies there")
-	# The scythe takes them off too
+	check(arms().size() == 1, "after 12 seconds and 50 other bits the arm still lies there")
+	# The scythe takes arms off too
 	var cut := 0
 	for k in 12:
 		you(a, p)
@@ -110,7 +110,7 @@ func coming_off(a, p) -> void:
 		await frames(2)
 		e.sever(3, Vector3.UP)
 		check(arms().map(func(b: Node) -> String: return b.get_meta("arm").does) == ([] if kind in ["boss", "hurler"] else ["club"]), "a %s's arm: %s" % [kind, arms().map(func(b: Node) -> String: return b.get_meta("arm").does)])
-	# A gargoyle's: raw flesh once its stone is off, and stone if you break it off before
+	# A gargoyle's arm: raw flesh once the stone is off, and stone if the player breaks the arm off before
 	for raw: bool in [true, false]:
 		you(a, p)
 		var g = a.Gargoyle.new() if "Gargoyle" in a else load("res://game/gargoyle.gd").new()
@@ -127,16 +127,16 @@ func coming_off(a, p) -> void:
 				if not g.pieces[3].has("gone"):
 					g.wound(3, Vector3(0, 0.1, 0), 60)
 					await frames(1)
-		check(arms().size() == 1 and arms()[0].get_meta("arm").does == "club" and arms()[0].get_meta("arm").upper.what[0] == ("gargoyle_raw" if raw else "gargoyle"), "a gargoyle's is a club, and %s (%d)" % ["raw flesh" if raw else "still stone if you shoot it off at the shoulder", arms().size()])
+		check(arms().size() == 1 and arms()[0].get_meta("arm").does == "club" and arms()[0].get_meta("arm").upper.what[0] == ("gargoyle_raw" if raw else "gargoyle"), "a gargoyle's is a club, and %s (%d)" % ["raw flesh" if raw else "still stone if you shoot the arm off at the shoulder", arms().size()])
 		if arms():
 			p.graft.takes_club(arms()[0])
 			var club = p.holds.on.club
-			check(p.holds.has("club") and club.code < 256 and club.made[["arm", club.code]] != club.made.get(["arm", club.code_for("walker", 0, 0)]), "and it's in your hand (%d)" % club.code)
+			check(p.holds.has("club") and club.code < 256 and club.made[["arm", club.code]] != club.made.get(["arm", club.code_for("walker", 0, 0)]), "and the club is in your hand (%d)" % club.code)
 			p.holds.drop("club")
 		clear(a)
 		a.alive = 50
 
-# --- Putting it on ---
+# --- Putting the arm on ---
 
 func putting_on(a, p) -> void:
 	you(a, p)
@@ -146,7 +146,7 @@ func putting_on(a, p) -> void:
 	check(p.grabs.what == "arm" and p.grabs.tag().begins_with("[F]"), "a tag tells you (%s, %s)" % [p.grabs.tag(), p.grabs.more()])
 	var had: int = blocks(b.get_meta("arm"))
 	await tap("use")
-	check(p.graft.how == "taking" and p.holds.has("stump") and not is_instance_valid(b) or b.is_queued_for_deletion(), "F, and it's off the floor")
+	check(p.graft.how == "taking" and p.holds.has("stump") and not is_instance_valid(b) or b.is_queued_for_deletion(), "F, and the arm is off the floor")
 	var ammo: int = p.weapon().ammo
 	Input.action_press("shoot")
 	await frames(20)
@@ -156,12 +156,12 @@ func putting_on(a, p) -> void:
 	while p.graft.how == "taking" and secs < 4:
 		await physics_frame
 		secs += 1 / 60.0
-	check(p.graft.worn() and p.graft.fingers.is_empty() and secs + 0.36 > 0.9 and secs + 0.36 < 1.4, "two shoves, the big hand closes, and it's yours (%.1f s)" % (secs + 0.36))
-	check(blocks(p.graft.arm) == had and p.holds.has("graft") and p.holds.one_hand(), "all of it, and your gun is in one hand")
+	check(p.graft.worn() and p.graft.fingers.is_empty() and secs + 0.36 > 0.9 and secs + 0.36 < 1.4, "two shoves, the big hand closes, and the arm belongs to you (%.1f s)" % (secs + 0.36))
+	check(blocks(p.graft.arm) == had and p.holds.has("graft") and p.holds.one_hand(), "the whole arm, and your gun is in one hand")
 	await frames(30)
 	var mesh: Node3D = p.graft.arm.lower.mesh
-	check(mesh.visible and mesh.global_position.distance_to(p.camera.global_position) < 1.6, "you see it")
-	# Hit while you're at it
+	check(mesh.visible and mesh.global_position.distance_to(p.camera.global_position) < 1.6, "you see the arm")
+	# Hit while the player is putting the arm on
 	for what: String in ["hit", "dodged"]:
 		you(a, p)
 		b = lay(a, p)
@@ -173,7 +173,7 @@ func putting_on(a, p) -> void:
 		else:
 			await tap("dodge")
 		await frames(3)
-		check(p.graft.how == "" and arms().size() == 1 and not p.holds.has("stump") and blocks(arms()[0].get_meta("arm")) == had, "%s in the middle of it, and it lies there again (%d)" % [what, arms().size()])
+		check(p.graft.how == "" and arms().size() == 1 and not p.holds.has("stump") and blocks(arms()[0].get_meta("arm")) == had, "%s while putting the arm on, and the arm lies there again (%d)" % [what, arms().size()])
 		await frames(30)
 		check(p.hands[0].get_node("left").visible and p.one.much == 0, "and both your hands are on your gun")
 	# Another one
@@ -191,11 +191,11 @@ func putting_on(a, p) -> void:
 	p.camera.rotation.x = -0.7
 	await frames(20)
 	check(p.grabs.what not in ["arm", "club"], "but not for a club")
-	# It isn't a throat you want when you look down at that arm
+	# The player doesn't want a throat when the player looks down at that arm
 	you(a, p)
 	lay(a, p)
 	dummy(a, p.position - p.basis.z * 1.5)
-	for k in 60: # it may be busy tripping over that arm
+	for k in 60: # the zombie may be busy tripping over that arm
 		await frames(1)
 		if k > 15 and p.grabs.what == "throat":
 			break
@@ -204,14 +204,14 @@ func putting_on(a, p) -> void:
 	await frames(3)
 	check(up_there == "throat" and p.grabs.what == "arm", "F takes what you look at: %s, %s" % [up_there, p.grabs.what])
 	p.camera.rotation.x = 0
-	# It comes to you
+	# The arm comes to the player
 	you(a, p)
 	b = lay(a, p)
 	b.position = p.position + Vector3(0, 0.4, -7)
 	await frames(60 * 9)
-	check(is_instance_valid(b) and b.position.distance_to(p.position) < 4.5, "it hauls itself along the floor to you (%.1f m left of 7)" % b.position.distance_to(p.position))
+	check(is_instance_valid(b) and b.position.distance_to(p.position) < 4.5, "the arm crawls along the floor to you (%.1f m left of 7)" % b.position.distance_to(p.position))
 
-# --- What it does ---
+# --- What the arm does ---
 
 func fists(a, p) -> void:
 	await wears(a, p)
@@ -229,10 +229,10 @@ func fists(a, p) -> void:
 	var burst: bool = there[0].burst
 	await frames(40)
 	var went: Array = range(3).map(func(k: int) -> float: return there[k].position.distance_to(was[k]) if is_instance_valid(there[k]) else 99.0)
-	check(went[0] > 5 and not burst, "V, and whoever stood there is gone, in one piece (%.1f m)" % went[0])
-	check(went[1] > 1.0 or not there[1].parts.is_empty(), "and the ones behind go over like skittles (%.1f, %.1f m)" % [went[1], went[2]])
-	check(blocks(p.graft.arm) < had, "it cost it %d of its %d blocks" % [had - blocks(p.graft.arm), had])
-	# How many it lasts
+	check(went[0] > 5 and not burst, "V, and the zombie who stood there is gone, in one piece (%.1f m)" % went[0])
+	check(went[1] > 1.0 or not there[1].parts.is_empty(), "and the zombies behind go over like skittles (%.1f, %.1f m)" % [went[1], went[2]])
+	check(blocks(p.graft.arm) < had, "the blow cost the arm %d of the arm's %d blocks" % [had - blocks(p.graft.arm), had])
+	# How many blows the arm lasts
 	for kind: String in ["brute"]:
 		await wears(a, p, kind)
 		var blows := 0
@@ -250,7 +250,7 @@ func fists(a, p) -> void:
 			meat.append(p.graft.meat() if p.graft.how else -1)
 		var lasts: int = p.graft.WAYS[kind].blows
 		check(absi(blows - lasts) <= 1, "a %s's lasts %d blows %s" % [kind, blows, meat])
-		check(p.graft.how == "" and not p.graft.look and not p.holds.has("graft"), "and then it's gone")
+		check(p.graft.how == "" and not p.graft.look and not p.holds.has("graft"), "and then the arm is gone")
 	await frames(30)
 	check(p.hands[0].get_node("left").visible and not p.limbs.palm.visible and p.one.much == 0, "and you have your own again")
 	# What's in the way
@@ -260,7 +260,7 @@ func fists(a, p) -> void:
 	await tap("melee")
 	await frames(30)
 	check(a.map[cell] == ".", "through a crate")
-	# Kept down: up and down on all of them
+	# Kept down: up and down on all of the zombies
 	await wears(a, p)
 	there = []
 	for k in 6:
@@ -297,14 +297,14 @@ func fists(a, p) -> void:
 			low = -99.0
 			break
 		low = minf(low, over.position.y)
-	check(low < -3, "at the edge it sends them over it (%.1f)" % low)
+	check(low < -3, "at the edge the arm sends zombies over the edge (%.1f)" % low)
 	# A brute, and a boss, who can't be thrown
 	await wears(a, p)
 	var big = dummy(a, p.position - p.basis.z * 2.2, "brute")
 	await frames(2)
 	await tap("melee")
 	await frames(30)
-	check(big.thrown or not big.parts.is_empty(), "it throws another brute")
+	check(big.thrown or not big.parts.is_empty(), "the arm throws another brute")
 	await wears(a, p)
 	big = dummy(a, p.position - p.basis.z * 2.6, "boss")
 	await frames(2)
@@ -312,12 +312,12 @@ func fists(a, p) -> void:
 	await tap("melee")
 	await frames(30)
 	check(big.health < health and big.parts.is_empty(), "and only hurts a boss (%d)" % (health - big.health))
-	# In rags it's weaker
+	# In rags the arm is weaker
 	await wears(a, p)
 	var whole: float = p.graft.strength()
 	for k in 8:
 		p.graft.wear(Vector3.UP)
-	check(p.graft.strength() < whole * 0.75, "with less of it left it hits less hard (%.2f, %.2f)" % [whole, p.graft.strength()])
+	check(p.graft.strength() < whole * 0.75, "with less of the arm left the arm hits less hard (%.2f, %.2f)" % [whole, p.graft.strength()])
 	# Round a throat
 	await wears(a, p)
 	var e = dummy(a, p.position - p.basis.z * 1.4)
@@ -326,15 +326,15 @@ func fists(a, p) -> void:
 	await frames(2)
 	await tap("use")
 	await frames(30)
-	check(p.holds.has("throat") and p.graft.bent == 1.0 and p.graft.tip.distance_to(e.pieces[1].node.global_position) < 0.4, "it takes them by the throat, with its own fist (%.2f m off)" % p.graft.tip.distance_to(e.pieces[1].node.global_position))
+	check(p.holds.has("throat") and p.graft.bent == 1.0 and p.graft.tip.distance_to(e.pieces[1].node.global_position) < 0.4, "the arm takes a zombie by the throat, with the arm's own fist (%.2f m off)" % p.graft.tip.distance_to(e.pieces[1].node.global_position))
 	await tap("melee")
 	await frames(20)
-	check(e.health <= 0 and e.pieces[1].has("gone") and not p.holds.has("throat"), "and V closes it")
+	check(e.health <= 0 and e.pieces[1].has("gone") and not p.holds.has("throat"), "and V closes the fist")
 	await frames(20)
-	check(p.holds.has("graft") and p.graft.bent == 0.0, "after that it's yours again")
+	check(p.holds.has("graft") and p.graft.bent == 0.0, "after that the arm obeys you again")
 
 func walls(a, p) -> void:
-	# Never through a wall, and a dummy behind a crate only once that's gone
+	# Never through a wall, and a dummy behind a crate only once the crate is gone
 	for what: String in ["haymaker", "pound"]:
 		await wears(a, p)
 		var wall := StaticBody3D.new()
@@ -353,7 +353,7 @@ func walls(a, p) -> void:
 		await frames(70)
 		check(e.health == 300 and e.parts.is_empty(), "a %s doesn't go through a wall (%d)" % [what, e.health])
 		wall.free()
-	# In the air there's nothing to jump off, but it comes down harder
+	# In the air there's nothing to jump off, but the arm comes down harder
 	var fell := []
 	for high: float in [0.0, 4.0]:
 		await wears(a, p)
@@ -367,7 +367,7 @@ func walls(a, p) -> void:
 			top = maxf(top, p.position.y)
 		Input.action_release("melee")
 		fell.append([100000 - e.health, top - high])
-	check(fell[1][1] < 0.6 and fell[1][0] > fell[0][0] * 1.4, "from up there it hits harder, and you don't jump off nothing %s" % [fell])
+	check(fell[1][1] < 0.6 and fell[1][0] > fell[0][0] * 1.4, "from up there the arm hits harder, and you don't jump off nothing %s" % [fell])
 	# Out of breath
 	var took := []
 	for breath: float in [1.0, 0.0]:
@@ -379,7 +379,7 @@ func walls(a, p) -> void:
 		await tap("melee")
 		await frames(50)
 		took.append(100000 - e.health)
-	check(took[1] < took[0] * 0.6 and took[1] > 0, "without breath it's half as strong %s" % [took])
+	check(took[1] < took[0] * 0.6 and took[1] > 0, "without breath the arm is half as strong %s" % [took])
 
 func clubs(a, p) -> void:
 	you(a, p)
@@ -388,16 +388,16 @@ func clubs(a, p) -> void:
 	check(p.grabs.what != "club", "one that lies there is nothing to you")
 	p.camera.rotation.x = -0.75
 	await frames(3)
-	check(p.grabs.what == "club" and p.grabs.tag().begins_with("[F]"), "until you look at it (%s)" % p.grabs.tag())
+	check(p.grabs.what == "club" and p.grabs.tag().begins_with("[F]"), "until you look at the club (%s)" % p.grabs.tag())
 	await tap("use")
 	await frames(30)
 	p.camera.rotation.x = 0
-	check(p.holds.has("club") and arms().is_empty() and p.holds.on.club.part == "arm0", "F, and it's in your hand")
+	check(p.holds.has("club") and arms().is_empty() and p.holds.on.club.part == "arm0", "F, and the club is in your hand")
 	var e = dummy(a, p.position - p.basis.z * 1.7)
 	await frames(2)
 	await tap("melee")
 	await frames(20)
-	check(e.health < 100000, "V, and they have it in their face (%d)" % (100000 - e.health))
+	check(e.health < 100000, "V, and the zombie has the club in the face (%d)" % (100000 - e.health))
 	p.holds.drop("club")
 
 func off_again(a, p) -> void:
@@ -405,10 +405,10 @@ func off_again(a, p) -> void:
 	var had: int = blocks(p.graft.arm)
 	await tap("use")
 	await frames(60)
-	check(p.graft.how == "on", "a tap of F does nothing to it")
+	check(p.graft.how == "on", "a tap of F does nothing to the arm")
 	Input.action_press("use")
 	await frames(75)
-	check(p.graft.how == "" and arms().size() == 1 and blocks(arms()[0].get_meta("arm")) == had, "F kept down pulls your hand out, and all of it lies there (%d)" % arms().size())
+	check(p.graft.how == "" and arms().size() == 1 and blocks(arms()[0].get_meta("arm")) == had, "F kept down pulls your hand out, and the whole arm lies there (%d)" % arms().size())
 	Input.action_release("use")
 	await frames(30)
 	check(p.hands[0].get_node("left").visible and p.one.much == 0, "and both your hands are on your gun")
@@ -416,7 +416,7 @@ func off_again(a, p) -> void:
 	await wears(a, p)
 	p.graft.t = 0
 	p.grabs.what = "shop"
-	check(p.graft.says() == "", "it says nothing while you're at a stand")
+	check(p.graft.says() == "", "the arm's tag says nothing while you're at a stand")
 
 func by_itself(a, p) -> void:
 	await wears(a, p)
@@ -427,7 +427,7 @@ func by_itself(a, p) -> void:
 		p.dash = 1.0
 		p.velocity = Vector3(0, 0, 6 if k / 60 % 2 else -6)
 		await physics_frame
-	check(a.splat_count < 30, "its knuckles don't cover the whole floor in blood (%d marks)" % a.splat_count)
+	check(a.splat_count < 30, "the arm's knuckles don't cover the whole floor in blood (%d marks)" % a.splat_count)
 	p.dash = 0
 	var kinds := {}
 	for k in 60 * 100:
@@ -439,8 +439,8 @@ func by_itself(a, p) -> void:
 			e.set_physics_process(false)
 		if kinds.size() > 2:
 			break
-	check(kinds.has("feels") and kinds.has("points"), "when it's quiet it does what it likes %s" % [kinds.keys()])
-	check(p.graft.look.visible, "and you see it")
+	check(kinds.has("feels") and kinds.has("points"), "in a quiet moment the arm does what the arm likes %s" % [kinds.keys()])
+	check(p.graft.look.visible, "and you see the arm")
 
 # From floor 3 on whatever you shoot off crawls to a grave (rest.gd). A brute's tries to get to you first.
 func to_the_grave(a, p) -> void:
@@ -456,19 +456,19 @@ func to_the_grave(a, p) -> void:
 		e.hurt(999999)
 	await frames(60 * 6)
 	var his: Array = arms().filter(func(b: Node) -> bool: return b.has_meta("worth") and b.get_meta("arm").i == 3)
-	check(his.size() == 1 and his[0].has_meta("stray") and his[0].get_meta("stray").is_yours() and his[0].position.distance_to(p.position) < 4.0, "it's one of those that crawl, but this one comes to you (%s)" % [his.map(func(b: Node) -> float: return b.position.distance_to(p.position))])
-	check(a.rest.strays.any(func(s) -> bool: return s.mood == "crawls" and not s.b.has_meta("worth")), "and the others are on their way to the grave")
+	check(his.size() == 1 and his[0].has_meta("stray") and his[0].get_meta("stray").is_yours() and his[0].position.distance_to(p.position) < 4.0, "the brute's arm crawls like any part, but the brute's arm comes to you (%s)" % [his.map(func(b: Node) -> float: return b.position.distance_to(p.position))])
+	check(a.rest.strays.any(func(s) -> bool: return s.mood == "crawls" and not s.b.has_meta("worth")), "and the other parts are on the way to the grave")
 	if his:
 		var s = his[0].get_meta("stray")
-		check(s not in a.rest.at_boots(false), "your boot doesn't go for it")
+		check(s not in a.rest.at_boots(false), "your boot doesn't go for the arm")
 		await frames(60 * 12)
-		check(s.mood in ["crawls", "sinks"] or not is_instance_valid(s.b), "you don't want it, and off it goes (%s)" % s.mood)
+		check(s.mood in ["crawls", "sinks"] or not is_instance_valid(s.b), "you don't want the arm, and off the arm goes (%s)" % s.mood)
 		if is_instance_valid(s.b) and s.mood == "crawls":
 			s.b.position = p.position + Vector3(0, 0.2, -1.4)
 			await frames(1)
 			p.graft.takes(s.b)
 			await frames(3)
-			check(p.graft.how == "taking" and s not in a.rest.strays, "but you can still steal it from the grave")
+			check(p.graft.how == "taking" and s not in a.rest.strays, "but you can still steal the arm from the grave")
 	p.graft.gone()
 	a.wave = 1
 	a.rest.strays.clear()
@@ -507,7 +507,7 @@ func with_guns(a, p) -> void:
 				if p.reloading <= 0:
 					bad.append("%s %d can't be reloaded" % [id, level])
 				elif id != "pistol" and right != p.hands[0].get_node("left"):
-					bad.append("%s %d: the wrong hand does it" % [id, level])
+					bad.append("%s %d: the wrong hand reloads" % [id, level])
 				for side in 2:
 					if p.limbs.arms[side][1].scale.z > 1.2:
 						bad.append("%s %d: arm %d is %.2f too long" % [id, level, side, p.limbs.arms[side][1].scale.z])
@@ -536,7 +536,7 @@ func with_guns(a, p) -> void:
 	Input.action_press("aim")
 	await frames(60)
 	var fist: Vector3 = p.camera.global_transform.affine_inverse() * p.graft.tip
-	check(p.aim == 1.0 and fist.y < -0.6, "you aim, and it hangs at your side %s" % fist)
+	check(p.aim == 1.0 and fist.y < -0.6, "you aim, and the arm hangs at your side %s" % fist)
 	Input.action_release("aim")
 
 # --- And everything that can happen ---
@@ -552,12 +552,12 @@ func in_the_middle(a, p) -> void:
 	p.bare = 99.0
 	bug.latch()
 	await frames(20)
-	check(p.leech == bug and p.graft.how == "on" and not p.holds.has("graft") and p.graft.look.visible, "a parasite: both hands on it, one of them somebody else's")
+	check(p.leech == bug and p.graft.how == "on" and not p.holds.has("graft") and p.graft.look.visible, "a parasite: both hands on the parasite, and one hand is the brute's")
 	clear(a)
 	a.alive = 50
 	bug = null
 	await frames(40)
-	check(p.holds.has("graft"), "and then it's back")
+	check(p.holds.has("graft"), "and then the arm is back")
 	# Out of your pockets, and a can
 	for what: String in ["drone", "soda"]:
 		await wears(a, p)
@@ -574,7 +574,7 @@ func in_the_middle(a, p) -> void:
 		if is_instance_valid(d):
 			d.queue_free()
 	p.kit.flying.clear()
-	# Your hand is half in it, and something bigger comes
+	# The player's hand is half in the arm, and something bigger comes
 	for what: String in ["knocked", "died", "floor", "wave"]:
 		you(a, p)
 		lay(a, p)
@@ -591,7 +591,7 @@ func in_the_middle(a, p) -> void:
 				a.timer = INF
 			"wave": p.fall.hit("down", p.basis.z)
 		await frames(10)
-		check(p.graft.how != "taking" or what == "floor", "%s in the middle of it: %s" % [what, p.graft.how])
+		check(p.graft.how != "taking" or what == "floor", "%s while putting the arm on: %s" % [what, p.graft.how])
 		a.over = false
 		p.health = 100
 		if what == "floor":
@@ -599,7 +599,7 @@ func in_the_middle(a, p) -> void:
 			a.timer = INF
 			await frames(5)
 		await frames(30)
-	# In the iron coffin you don't see it
+	# In the iron coffin the player doesn't see the arm
 	await wears(a, p)
 	p.kit.have[0] = "mech"
 	await tap("kit1")
@@ -610,10 +610,10 @@ func in_the_middle(a, p) -> void:
 		p.position = suit.position + Vector3(0, 0, 1.6)
 		suit.board()
 		await frames(120)
-		check(p.suit != null and not p.graft.look.visible and not p.holds.has("graft"), "inside it that arm isn't there")
+		check(p.suit != null and not p.graft.look.visible and not p.holds.has("graft"), "inside the iron coffin that arm isn't there")
 		suit.get_off()
 		await frames(150)
-		check(p.graft.how == "on" and p.holds.has("graft"), "and when you're out it is")
+		check(p.graft.how == "on" and p.holds.has("graft"), "and when you're out the arm is back")
 		suit.queue_free()
 		p.kit.flying.clear()
 	# The KABOOM: up against the light, down on your back, and still there
@@ -621,10 +621,10 @@ func in_the_middle(a, p) -> void:
 	a.kaboom(Vector3.BACK)
 	await frames(180)
 	var way: Vector3 = p.camera.global_transform.affine_inverse() * p.graft.tip
-	check(p.graft.shields() and way.z < -0.6 and absf(way.y) < 0.6, "it goes up against the light %s" % way)
+	check(p.graft.shields() and way.z < -0.6 and absf(way.y) < 0.6, "the arm goes up against the light %s" % way)
 	await frames(60 * 16)
-	check(p.graft.how == "on" and p.fall.how == "" and p.holds.has("graft"), "and after the wave it's still on")
-	# A necromancer raises whoever it belonged to
+	check(p.graft.how == "on" and p.fall.how == "" and p.holds.has("graft"), "and after the wave the arm is still on")
+	# A necromancer raises the brute the arm belonged to
 	you(a, p)
 	var e = dummy(a, p.position - p.basis.z * 2, "brute")
 	await frames(2)
@@ -638,14 +638,14 @@ func in_the_middle(a, p) -> void:
 	if is_instance_valid(e) and e.can_rise():
 		e.rise_again()
 		await frames(30)
-	check(p.graft.how == "on" and (not is_instance_valid(e) or e.pieces[3].has("gone")), "whoever it belonged to gets up without it")
-	# You die with it on
+	check(p.graft.how == "on" and (not is_instance_valid(e) or e.pieces[3].has("gone")), "the brute the arm belonged to gets up without the arm")
+	# The player dies with the arm on
 	await wears(a, p)
 	p.health = 1
 	p.safe = 0
 	p.hurt(50, p.position + p.basis.z * 2)
 	await frames(30)
-	check(p.last.how != "" and p.graft.how == "on", "they get you with it on (%s, %s)" % [p.last.how, p.graft.how])
+	check(p.last.how != "" and p.graft.how == "on", "the zombies get you with the arm on (%s, %s)" % [p.last.how, p.graft.how])
 	var on_gun := 0
 	var seen := 0
 	for k in 240:
@@ -654,8 +654,8 @@ func in_the_middle(a, p) -> void:
 			seen += 1
 			var eyes: Transform3D = p.camera.global_transform.affine_inverse()
 			on_gun += int([p.graft.arm.upper.mesh, p.graft.arm.lower.mesh].any(func(m: Node3D) -> bool: return (eyes * m.global_position).x > -0.1) or (eyes * p.graft.tip).x > 0)
-	print("dragged with it on: ", seen, " frames, before the gun in ", on_gun)
-	check(on_gun <= seen / 20, "and it lies beside you, not on your gun (%d of %d)" % [on_gun, seen])
+	print("dragged with the arm on: ", seen, " frames, before the gun in ", on_gun)
+	check(on_gun <= seen / 20, "and the arm lies beside you, not on your gun (%d of %d)" % [on_gun, seen])
 	p.last.stops()
 	p.fall.how = ""
 	p.graft.gone()

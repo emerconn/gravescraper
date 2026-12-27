@@ -1,4 +1,4 @@
-# The floor that hangs from a crane, with a crowd on it: how long the slowest frame of everything it does took.
+# The floor that hangs from a crane, with a crowd on the floor: how long the slowest frame of everything the crane did took.
 #   SIZE=1728x1080x2 node test/film.mjs test/spikes_crane.gd
 player.god = true
 var watch := func(what: String, secs: float) -> void:
@@ -28,19 +28,19 @@ var crowd := func(living: int, dead: int) -> void:
 			slay(e)
 		await get_tree().physics_frame
 crane.t = crane.TIMES.waits
-await watch.call("the crane takes it off the tower", 4.0)
-await watch.call("and swings it out", 7.0)
+await watch.call("the crane takes the floor off the tower", 4.0)
+await watch.call("and swings the floor out", 7.0)
 await crowd.call(20, 0)
 await get_tree().create_timer(1.0).timeout
-await measure("twenty of them", 2.0)
+await measure("twenty enemies", 2.0)
 await crowd.call(0, 12)
 await get_tree().create_timer(3.0).timeout
 await measure("and twelve bodies, %.0f degrees" % lean.far, 2.0)
 crane.gives(crane.chains.find(mine))
 await watch.call("a chain groans and goes", 1.4)
 for k in 5:
-	await watch.call("they slide, %.0f degrees" % lean.far, 1.0)
-await watch.call("the winch brings it up", 5.0)
+	await watch.call("the enemies slide, %.0f degrees" % lean.far, 1.0)
+await watch.call("the winch brings the floor up", 5.0)
 for e in get_tree().get_nodes_in_group("enemies"):
 	slay(e)
 await get_tree().create_timer(1.0).timeout
@@ -48,5 +48,5 @@ alive = 0
 floor_cleared()
 await watch.call("back to the tower", 5.3)
 await watch.call("the blow, and the chains fall", 1.2)
-await watch.call("they're drawn up", 2.4)
+await watch.call("the chains are drawn up", 2.4)
 await watch.call("the next floor", 3.0)

@@ -1,45 +1,45 @@
 extends RefCounted
-# One of them that has you by the ankle (last.gd). He comes to your boots, bends down, and drags you, either walking backwards with
-# both hands round your ankle and his face to you, or walking off with one arm behind him. At the edge he heaves you over it, and
-# whoever fell with you is one of these too. Shoot him or his arm, or kick him in the face, and he lets go.
-# enemy.gd calls `step` instead of its own, through `clutch`, like throat.gd and tread.gd. What he does is part of his pose, so friends
-# see it.
+# A zombie that has the player by the ankle (last.gd). The zombie comes to the player's boots, bends down, and drags the player, either walking backwards with
+# both hands round the ankle and the face to the player, or walking off with one arm behind. At the edge the zombie heaves the player over the edge, and
+# the zombie that falls with the player is a hauler too. Shoot the zombie or the zombie's arm, or kick the zombie in the face, and the zombie lets go.
+# enemy.gd calls `step` instead of the enemy's own step, through `clutch`, like throat.gd and tread.gd. What the zombie does is part of the pose, so friends
+# see the hauling.
 
 const Arena := preload("res://game/arena.gd")
 const FLAT := Vector3(1, 0, 1)
 const KINDS := ["walker", "runner", "host", "spitter"]
-const HIP := 0.7 # how high his hips are over his feet
-const BENDS := 0.42 # seconds until he has you
-const LOOKS := 0.62 # seconds the first of them only stands over you
-const LONG := {back = 0.8, away = 0.36} # metres from your ankle to where he stands: with his face to you, and walking off, when he only has one arm behind him
-const UP := 0.24 # and how much higher he holds it then
-const TWIST := 0.75 # and how far he turns that shoulder back to you, in radians
-const HEAVES := 0.62 # seconds until you're over his shoulder
+const HIP := 0.7 # how high the zombie's hips are over the feet
+const BENDS := 0.42 # seconds until the zombie has the player
+const LOOKS := 0.62 # seconds the first zombie only stands over the player
+const LONG := {back = 0.8, away = 0.36} # metres from the player's ankle to where the zombie stands: with the face to the player, and walking off, when the zombie only has one arm behind
+const UP := 0.24 # and how much higher the zombie holds the ankle then
+const TWIST := 0.75 # and how far the zombie turns that shoulder back to the player, in radians
+const HEAVES := 0.62 # seconds until the player is over the zombie's shoulder
 const HOLDS_ON := 3 # kicks
 
 var last: RefCounted
 var me: CharacterBody3D
 var arena: Node3D
 var e: CharacterBody3D
-var k := 0 # which of your legs he has: 0 the right one, 1 the left
+var k := 0 # which of the player's legs the zombie has: 0 the right leg, 1 the left
 var mood := "comes" # comes, looms, bends, hauls, heaves, dives, clings, spins
 var t := 0.0
 var clock := randf() * 9
-var faces := true # he walks backwards, looking at you
-var arm := 0 # the one he drags with if he doesn't: 0 left, 1 right
-var hunch := 0.0 # what he had before
+var faces := true # the zombie walks backwards, looking at the player
+var arm := 0 # the arm the zombie drags with when walking off: 0 left, 1 right
+var hunch := 0.0 # the zombie's hunch from before
 var was := 0 # health
-var wobble := 0.0 # 1 and he lets go
+var wobble := 0.0 # 1 and the zombie lets go
 var kicks := 0
-var waits := 0.0 # seconds he hasn't got any further
+var waits := 0.0 # seconds the zombie hasn't got any further
 var stood := Vector3.INF
 var tries := 0
-var through := 0.0 # seconds in which nothing stops him
-var slowly := false # he's the first one, and lets you see it
-var cocks := 0.0 # his head, to one side
-var lifts := 0.0 # how far he has your boot up to where his hand hangs, 0 to 1
+var through := 0.0 # seconds in which nothing stops the zombie
+var slowly := false # the first zombie, which lets the player see the grab
+var cocks := 0.0 # the zombie's head, to one side
+var lifts := 0.0 # how far the zombie has the player's boot up to where the zombie's hand hangs, 0 to 1
 # In the air
-var at := Vector3.ZERO # his hips, as seen from your eyes
+var at := Vector3.ZERO # the zombie's hips, as seen from the player's eyes
 var fast := Vector3.ZERO
 var tilt := 0.0
 var ground := 0.0
@@ -70,7 +70,7 @@ func _init(of: RefCounted, who: CharacterBody3D, leg: int) -> void:
 func still() -> bool:
 	return is_instance_valid(e) and e.clutch == self and e.health > 0 and e.parts.is_empty()
 
-# He really has you, and isn't only on his way.
+# The zombie really has the player, and isn't only on the way.
 func has_you() -> bool:
 	return mood in ["hauls", "heaves"] or mood == "bends" and t > bending() * 0.6
 
@@ -81,18 +81,18 @@ func turn_to(what: String) -> void:
 	mood = what
 	t = 0.0
 
-# Acid that would have met you doesn't meet him.
+# Acid that would have met the player doesn't meet the zombie.
 func catches(_damage: int, _at: Vector3) -> bool:
 	return false
 
-# Fire, from a grate he drags you over (vents.gd).
+# Fire, from a grate the zombie drags the player over (vents.gd).
 func smarts() -> void:
 	e.hurt(int(20 * e.toughness(arena.wave)))
 	if still():
 		was = e.health
 		shaken(0.3)
 
-# From here on he's enemy.gd's again.
+# From here on enemy.gd moves the zombie again.
 func let_go(_falls := true) -> void:
 	if not is_instance_valid(e) or e.clutch != self:
 		return
@@ -151,7 +151,7 @@ func shaken(much: float) -> void:
 		let_go()
 		e.stagger(last.way, 5.0)
 
-# Your boot, in his face.
+# The player's boot, in the zombie's face.
 func kicked() -> void:
 	kicks += 1
 	e.wound(1 if not e.pieces[1].has("gone") else 0, Vector3(randf_range(-0.05, 0.05), 0, -0.1), 30)
@@ -161,12 +161,12 @@ func kicked() -> void:
 		was = e.health
 		shaken(1.0 / HOLDS_ON + 0.08)
 
-# --- What he does ---
+# --- What the zombie does ---
 
 func puts(i: int, to: Vector3, bend: Vector3, quick := 0.45) -> void:
 	e.reach(i, e.body.global_transform.affine_inverse() * to, bend, quick)
 
-# His head, on you. If he walks off he looks back over his shoulder, as far as his neck goes.
+# The zombie's head, on the player. A zombie that walks off looks back over the shoulder, as far as the neck goes.
 func stares(quick := 0.25, at_it: Variant = null) -> void:
 	var skull: Node3D = e.pieces[1].node
 	var to: Vector3 = skull.global_position.direction_to(me.camera.global_position if at_it == null else at_it)
@@ -180,10 +180,10 @@ func goes_to(to: Vector3, fastest: float, delta: float) -> float:
 	if far > 0.001:
 		e.velocity = off / far * minf(fastest, far / delta)
 	through -= delta
-	if e.velocity.length() > 0.05 and through <= 0: # along a wall, never into it
+	if e.velocity.length() > 0.05 and through <= 0: # along a wall, never into the wall
 		var chest: Vector3 = e.position + Vector3.UP * 0.7
 		var wall: Dictionary = arena.ray(chest, chest + e.velocity.normalized() * 0.4, Arena.WORLD)
-		if wall and arena.shell: # a door flies open before him
+		if wall and arena.shell: # a door flies open before the zombie
 			var door: Vector2i = arena.cell_of(chest + e.velocity.normalized() * 0.9)
 			if door in arena.shell.doors and arena.shell.doors[door].shut:
 				arena.shell.open_door(door, e.velocity.normalized(), 5.0)
@@ -199,26 +199,26 @@ func goes_to(to: Vector3, fastest: float, delta: float) -> float:
 func turns(way: Vector3, quick := 0.2) -> void:
 	e.rotation.y = lerp_angle(e.rotation.y, atan2(-way.x, -way.z), quick)
 
-# Metres from him to you, on the end of his arm.
+# Metres from the zombie to the player, on the end of the zombie's arm.
 func towed() -> float:
 	return last.TOWED - lifts * (LONG.back - LONG.away - 0.05 + last.SHORTER * UP)
 
 func stands_at() -> Vector3:
 	return last.ankle(k) + last.way * (LONG.back if faces else LONG.away)
 
-# He isn't in a hurry: they have you.
+# The zombie isn't in a hurry: the zombies have the player.
 func comes(delta: float) -> void:
-	var far := goes_to(stands_at(), maxf(e.speed * 1.25, 2.7) + last.fast, delta) # as fast as the others drag you away from him, too
+	var far := goes_to(stands_at(), maxf(e.speed * 1.25, 2.7) + last.fast, delta) # as fast as the other zombies drag the player away, too
 	turns((last.ankle(k) - e.position) * FLAT)
 	e.walk()
 	if far < 0.3:
 		slowly = last.came == 1 and not last.had_you
 		turn_to("bends" if not slowly else "looms")
 		arena.play_for_all("looks_down", e.mouth(), e.throat * (1.0 if slowly else 1.2))
-	elif t > 3.0: # he can't get there
+	elif t > 3.0: # the zombie can't get there
 		let_go()
 
-# The first one has all the time in the world. He stands over you until your eyes are open, looks you in the face with his head to one
+# The first zombie has all the time in the world. The zombie stands over the player until the player's eyes are open, looks the player in the face with the head to one
 # side, and then at your boot.
 func looms(delta: float) -> void:
 	goes_to(stands_at(), 1.5, delta)
@@ -256,7 +256,7 @@ func hauls(delta: float) -> void:
 		if e.position.distance_to(stood) > 0.35:
 			stood = e.position
 			waits = 0.0
-		elif waits > 1.6: # something is in his way
+		elif waits > 1.6: # something is in the zombie's way
 			waits = 0.0
 			through = 0.8 * float(tries % 2)
 			tries += 1
@@ -292,7 +292,7 @@ func heaves(delta: float) -> void:
 
 # --- Falling with you ---
 
-# His hips are there, seen from your eyes, and all of him is turned around them.
+# The zombie's hips are there, seen from the player's eyes, and the whole zombie is turned around the hips.
 func place(turned: float, yaw: float) -> void:
 	tilt = turned
 	e.rotation.y = yaw
@@ -306,7 +306,7 @@ func place(turned: float, yaw: float) -> void:
 func over_with_you(from: Vector3) -> void:
 	faces = true
 	ground = e.ground
-	e.ground = -1e6 # or he'd be gone as soon as he's below the roof
+	e.ground = -1e6 # or the zombie would be gone as soon as the zombie is below the roof
 	at = from - last.eyes_at()
 	fast = Vector3.ZERO
 	turn_to("dives")
@@ -320,9 +320,9 @@ func flails(much := 1.0) -> void:
 		e.turn(2 + i * 2, 0.4 + sin(clock * 11 + i * 2.6) * 0.8 * much, 0, side * 0.2, 0.3)
 		e.turn(7 + i * 2, -0.7 - 0.4 * sin(clock * 9 + i), 0, 0, 0.3)
 
-# He comes after you through the air, with both arms out.
+# The zombie comes after the player through the air, with both arms out.
 func dives(delta: float) -> void:
-	var hold: Vector3 = last.beside() if t > 0.7 else Vector3(0, 1.7, 0) + last.off * 1.3 # where he's got you. First he only comes down after you
+	var hold: Vector3 = last.beside() if t > 0.7 else Vector3(0, 1.7, 0) + last.off * 1.3 # where the zombie holds the player. At first the zombie only comes down after the player
 	var to := hold - at
 	fast = fast.lerp(to * 4.6, 1 - exp(-delta * 6))
 	at += fast * delta
@@ -336,7 +336,7 @@ func dives(delta: float) -> void:
 		turn_to("clings")
 		last.grabbed_by(self)
 
-# And he has you: his arms round you, his face right before yours.
+# And the zombie has the player: arms round the player, face right before the player's.
 func clings(_delta: float) -> void:
 	at = at.lerp(last.beside(), 0.2) + Vector3(randfn(0, 0.006), randfn(0, 0.006), randfn(0, 0.006))
 	place(lerpf(tilt, -0.2 + 0.12 * sin(clock * 3.1), 0.1), atan2(at.x, at.z))
@@ -345,7 +345,7 @@ func clings(_delta: float) -> void:
 	for i in 2:
 		puts(3 + i * 2, last.eyes_at() + Vector3(0, -0.3, 0) + me.basis.x * (0.16 - 0.32 * i) * signf(-me.basis.z.dot(at)), Vector3(i * 2 - 1, 0.3, 0.5), 0.5)
 
-# Your boot has sent him off: he turns over and over, and is gone.
+# The player's boot has sent the zombie off: the zombie turns over and over, and is gone.
 func spins(delta: float) -> void:
 	if fast.length() < 4:
 		fast = last.off * 5.0 + Vector3.DOWN * 2.0
@@ -354,7 +354,7 @@ func spins(delta: float) -> void:
 	spins_by += delta * 9
 	place(spins_by, e.rotation.y + delta * 3)
 	flails(1.5)
-	if t > 1.5: # and with that he's one more you threw off
+	if t > 1.5: # and with that the zombie counts as thrown off by the player
 		last.partner = null
 		lands()
 

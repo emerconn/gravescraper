@@ -1,7 +1,7 @@
 extends RefCounted
-# The glass of an optic. The reticle isn't painted on it: like in a real one it's light that seems to come from far away along the
-# barrel, so it stays on what you'd hit, slides about in the glass as the gun moves, and is gone when it leaves it. Sizes are the
-# tangent of an angle, close to life: an EOTech's ring is 0.02 across. The scope magnifies only what's in its glass.
+# The glass of an optic. The reticle isn't painted on the glass: like in a real optic the reticle is light that seems to come from far away along the
+# barrel, so the reticle stays on what the player would hit, slides about in the glass as the gun moves, and is gone when the light leaves the glass. Sizes are the
+# tangent of an angle, close to life: an EOTech's ring is 0.02 across. The scope magnifies only what's in the scope's glass.
 
 const SCOPE := 1.65 # how much bigger things are in the scope
 const LOOK := """
@@ -11,11 +11,11 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 #endif
 uniform int kind; // 0 a dot, 1 a ring, 2 a scope
-uniform vec2 aim = vec2(9.0); // where the barrel points; nowhere if it isn't in your hands
+uniform vec2 aim = vec2(9.0); // where the barrel points; nowhere if the gun isn't in the player's hands
 uniform float bigger;
 varying vec2 middle; // where you see the middle of the glass
 varying vec2 right; // the gun's right
-varying float wide; // how big you see it
+varying float wide; // how big the player sees the glass
 float noise(vec2 p) {
 	return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5);
 }
@@ -46,7 +46,7 @@ void fragment() {
 	float inside = 1.0 - smoothstep(1.0 - px, 1.0, r);
 	vec2 seen = VERTEX.xy / -VERTEX.z;
 	vec2 d = seen - aim;
-	vec2 off = (middle - aim) / wide; // your eye isn't quite behind it
+	vec2 off = (middle - aim) / wide; // the player's eye isn't quite behind the glass
 	float dot_ = fwidth(seen.y) * 0.75;
 	mat2 roll = mat2(vec2(right.x, -right.y), vec2(right.y, right.x));
 	vec2 p = roll * d;
@@ -61,13 +61,13 @@ void fragment() {
 		core *= 0.62 + grain * 0.6;
 		halo *= 0.8 + grain * 0.5;
 	}
-	// The other side of the glass reflects it once more, faintly and out of focus, on the opposite side.
+	// The other side of the glass reflects the reticle once more, faintly and out of focus, on the opposite side.
 	float ghost = exp(-max(reticle(roll * (seen - middle * 2.0 + aim)), 0.0) / 0.0028) * 0.05;
 	vec3 red = vec3(1.0, 0.035, 0.012);
 	vec3 light = red * (halo + ghost) + mix(red, vec3(1.0, 0.42, 0.3), core * 0.45) * core;
 	if (aim.x > 5.0) light = vec3(0.0);
 
-	// Coated glass: it takes a little red away, and gives it back at the edge. What it mirrors slides over it as the gun moves.
+	// Coated glass: the glass takes a little red away, and gives the red back at the edge. The mirrored light slides over the glass as the gun moves.
 	float slide = dot(at + off * 1.4, vec2(0.55, 0.83));
 	float shine = smoothstep(0.2, 0.0, abs(slide - 0.42)) * 0.035 + smoothstep(0.06, 0.0, abs(slide - 0.08)) * 0.02;
 	float dust = step(0.9965, noise(at * 46.0 + 3.0)) * 0.05 * noise(at * 46.0);
@@ -90,13 +90,13 @@ void fragment() {
 	for (int i = 0; i < 3; i++) // where the colours come apart
 		view[i] = texture(screen, SCREEN_UV - to * (1.0 - grow * (1.0 + float(i - 1) * 0.007 * r * r)))[i];
 	view *= vec3(0.93, 1.0, 0.98);
-	// Etched in the glass, for further away: black, so you lose it in the dark.
+	// Etched in the glass, for further away: black, so the player loses the lines in the dark.
 	float etched = line(p, vec2(0.0, -0.017), vec2(0.0, -0.074)) - 0.0004;
 	for (int i = 0; i < 3; i++)
 		etched = min(etched, line(p, vec2(-0.0072 + float(i) * 0.0016, -0.028 - float(i) * 0.013), vec2(0.0072 - float(i) * 0.0016, -0.028 - float(i) * 0.013)) - 0.0004);
 	view *= 1.0 - 0.85 * (1.0 - smoothstep(-dot_, dot_, etched));
 	view = view * (1.0 - core * 0.95) * (1.0 - min(halo, 1.0) * 0.5) + light + glass * 0.6;
-	// Your eye has to be right behind a scope. When the gun kicks, its shadow swings in from the side.
+	// The player's eye has to be right behind a scope. When the gun kicks, the scope's shadow swings in from the side.
 	float shade = smoothstep(1.0, 0.82, r) * smoothstep(1.12, 0.78, length(at + off * 2.2));
 	ALBEDO = view * shade * inside;
 	ALPHA = inside;
@@ -109,7 +109,7 @@ void fragment() {
 
 static var looks := {}
 
-# mine: in your hands, so it glows; "aim" must be kept up to date. The scope only shows its picture while you look through it, because
+# mine: in the player's hands, so the reticle glows; "aim" must be kept up to date. The scope only shows a picture while the player looks through the scope, because
 # that takes a copy of the whole screen.
 static func look(kind: String, mine: bool) -> ShaderMaterial:
 	var key := [kind, mine]

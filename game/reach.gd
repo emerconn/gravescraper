@@ -1,20 +1,20 @@
 extends RefCounted
-# Your left arm in the mystery box, up to the shoulder, while your right hand shoots and you look wherever you like. Hold F and it goes
-# deeper. Let go and your hand comes out, with whatever is against it at that moment (dark.gd), or with nothing. That's all there is to it
-# (the user didn't understand two ways out): so with something alive against your hand you don't let go until it has moved on, and when
-# all of it holds its breath you do, at once. S and a dodge get you out empty as well, whatever is there, but nobody is told.
+# The player's left arm in the mystery box, up to the shoulder, while the right hand shoots and the player looks anywhere. Hold F and the arm goes
+# deeper. Let go and the hand comes out, with whatever is against the hand at that moment (dark.gd), or with nothing. There's no more to learn
+# (the user didn't understand two ways out): so with something alive against the hand the player doesn't let go until the creature has moved on, and when
+# the creature holds a breath the player lets go, at once. S and a dodge get the player out empty as well, whatever is there, but the player isn't told.
 # You never see what's in there: `feel` moves your arm, always the same way for the same thing.
 #
 # how: "" nothing, "in" the hole, "out" again with whatever you have, "bitten": something in there has your hand, and you tear yourself
-# loose as from a parasite, or "tug": it has the other end of the gun you're dragging out. What you drag out hangs on your left hand for
-# a second (`got`), and then it's yours. An arm that came out with yours stays there until you shoot it off or knock it off, and climbs
+# loose as from a parasite, or "tug": the creature has the other end of the gun the player is dragging out. What the player drags out hangs on the left hand for
+# a second (`got`), and then belongs to the player. A zombie's arm that came out with the player's arm stays there until the player shoots or knocks the zombie's arm off, and climbs
 # towards your throat.
 #
-# The deeper you are, the longer it takes to get your arm out (`takes`), and it only holds its breath for so long (dark.gd).
+# The deeper the player is, the longer the player's arm takes to come out (`takes`), and the creature only holds a breath for so long (dark.gd).
 #
 # Your shoulder is where your arm is, and your head goes round that: `lay` says where your eyes are then, for every frame. When you look
 # along the wall you lean back, so that your arm is in the picture (`seat`), and whatever is against your hand moves all of you
-# (`moves`, `tips`): with your eyes on those who come that's how you know what it is.
+# (`moves`, `tips`): with both eyes on the enemies who come, the player knows from the movement what is against the hand.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -27,29 +27,29 @@ const Club := preload("res://game/club.gd")
 const KNEELS := 0.3 # seconds until you're down there
 const FINDS := 0.42 # and until your hand has found the hole
 const FULL := 4.6 # until you're in up to the shoulder, if nothing stops you
-const WAY_OUT := [0.2, 0.62] # seconds until your arm is out again, from the rim and from as deep as it goes
-const SHALLOW := 0.05 # that deep it isn't in there yet
-const SOCKET := Vector3(-0.19, -0.25, 0.12) # your left shoulder, as your eyes see it (limbs.gd)
-const BESIDE := Vector3(-0.23, -0.2, -0.45) # and there it is when you look along the wall: in front of you, or you'd never see your arm
-const NEAR := 0.2 # your eyes never come nearer to the wood than that, unless something slams you against it
-const TURNS := {middle = -1.3, wide = 1.95} # which way you can look, in radians, from facing it: all of the floor and a bit of the wall
+const WAY_OUT := [0.2, 0.62] # seconds until the player's arm is out again, from the rim and from as deep as the arm goes
+const SHALLOW := 0.05 # that deep the arm isn't in there yet
+const SOCKET := Vector3(-0.19, -0.25, 0.12) # the player's left shoulder, as the player's eyes see the shoulder (limbs.gd)
+const BESIDE := Vector3(-0.23, -0.2, -0.45) # and there the shoulder is when the player looks along the wall: in front of the player, or the player would never see the arm
+const NEAR := 0.2 # the player's eyes never come nearer to the wood than that, unless something slams the player against the wood
+const TURNS := {middle = -1.3, wide = 1.95} # which way the player can look, in radians, from facing the box: the whole floor and a bit of the wall
 const RIP := 0.17 # of the way, each time you press F
 const SLIPS := 0.28 # a second
 const CHEWS := {damage = 5, every = 0.72}
-const NIPS := 10 # what it costs you when your hand is still in there
-const TUG := {grip = 0.36, slips = 0.24, tires = 0.05, jerks = 0.07} # you have the gun by one end, and it has the other
+const NIPS := 10 # health the bite costs the player when the hand is still in there
+const TUG := {grip = 0.36, slips = 0.24, tires = 0.05, jerks = 0.07} # the player has the gun by one end, and the creature has the other end
 const CLOSES := 0.13 # seconds: your fist closes
-const SHOWN := 0.32 # and once it's out, it's in front of your eyes
-const KEEPS := {steel = 1.4, rounds = 1.4, rag = 1.25, hair = 1.55, wet = 1.05} # and until it's yours, or gone
-const SWAPS := 3.0 # when it would take the place of a gun you have, so you can still throw it away
+const SHOWN := 0.32 # and once the find is out, the find is in front of the player's eyes
+const KEEPS := {steel = 1.4, rounds = 1.4, rag = 1.25, hair = 1.55, wet = 1.05} # and until the find belongs to the player, or is gone
+const SWAPS := 3.0 # when the gun would take the place of a gun the player has, so the player can still throw the new gun away
 const ASKS := 5.0 # and when that one is better
-const HEADS := 2 # times you can pull somebody's head out of there
+const HEADS := 2 # times the player can pull a head out of there
 const HOT := 40 # cartridges that burn, at most, in each gun. Otherwise two magazines
 const BANDAGE := 25 # more health than you ever had
 const MOST := 75 # and how much more that can get
-const WHOLE := 0.3 # how often it's not only an arm that comes out after yours, but all of him
+const WHOLE := 0.3 # how often a whole zombie comes out after the player's arm, not only a zombie's arm
 const ARM := {heave = 0.85, climbs = 0.105, chokes = 0.8, damage = 6, blows = 2, falls_back = 0.4} # what one on your sleeve does
-const TEACHES := 5 # times you've done it right, until the tags no longer say what to do
+const TEACHES := 5 # times the player has done the action right, until the tags no longer say what to do
 const DARES: Array[String] = ["rag", "rounds", "steel", "wonder", "machine", "lure", "hair", "wet", "warm", "breath", "whole", "tug"] # for the console
 
 var me: CharacterBody3D
@@ -63,39 +63,39 @@ var deep := 0.0 # how far in you are, 0-1
 var held := 0.0 # seconds you've held F
 var much := 0.0 # how far you've knelt down, 0-1
 var was := [0.0, 0.0, Vector3.ZERO, 0.0] # much, deep, moves and slam, one step ago
-var stir := Arena.Player.Spring.new(130, 12) # your arm, as what's in there moves it: aside, up, and into the box
-var moves := Arena.Player.Spring.new(90, 9) # and the rest of you: along the box, up, and away from it
-var tips := Arena.Player.Spring.new(100, 9) # and your head: towards the hole, turned to it, and over to one side
+var stir := Arena.Player.Spring.new(130, 12) # the player's arm, as what's in there moves the arm: aside, up, and into the box
+var moves := Arena.Player.Spring.new(90, 9) # and the rest of the player: along the box, up, and away from the box
+var tips := Arena.Player.Spring.new(100, 9) # and the player's head: towards the hole, turned to the hole, and over to one side
 var moves_to := Vector3.ZERO
 var tips_to := Vector3.ZERO
 var slam := 0.0 # how hard your face is against the boards, 0-1
 var roll := 0.0
 var beat := 0 # how often what's against your hand has moved (hole.gd)
-var felt := 0.0 # seconds it's been there
+var felt := 0.0 # seconds the find has been there
 var grip := 0.0 # how close you are to tearing loose, 0-1
 var chew := 0.0
 var shot_on := 0 # the step in which you last shot into the hole
 var helped := 0.0 # seconds a friend goes on pulling you
 var quick := 1.0 # and how much faster that is
-var got := {} # what you have in your fist, or what has it
-var given := false # it's yours already
+var got := {} # what the player has in the fist, or what has the fist
+var given := false # the find belongs to the player already
 var prop: Node3D # what you see of that
 var takes := 0.4 # seconds until your arm is out, this time
-var flees := false # and it's holding its breath meanwhile
+var flees := false # and the creature is holding a breath meanwhile
 var swaps := false # you said yes to that gun
-var shows := 0.0 # and you hold it up for a look, 0-1
-var tore := 9.0 # seconds since you last hit it with your bare fist
+var shows := 0.0 # and the player holds the find up for a look, 0-1
+var tore := 9.0 # seconds since the player last hit the arm with a bare fist
 var away := 0.0 # seconds since your arm was out
 var from := Transform3D() # where your hand was then
-var swing := Arena.Player.Spring.new(70, 5) # what hangs from it
+var swing := Arena.Player.Spring.new(70, 5) # what hangs from the hand
 var bug: Node3D # the parasite, on your hand
 var climbs := 0.0 # how far an arm has come up yours: 1 is your throat
 var heave := 0.0
 var choke := 0.0
 var blows := 0
-var against := 0.0 # how far your gun is on it, 0-1
+var against := 0.0 # how far the player's gun is on the arm, 0-1
 var clock := randf() * 9
-var collar: Collar # you, pulling somebody else out
+var collar: Collar # the player, pulling a friend out
 var stepped := 0 # when you last had your arm in there
 var dare := "" # what the console wants to come next
 
@@ -133,7 +133,7 @@ func begin(at: Node3D) -> void:
 	me.neck.speed += Vector3(-0.4, 0, 0.5)
 	arena.play("reach_in")
 
-# Its place in there, as everybody sees it.
+# The rim's place in there, as everybody sees the rim.
 func rim() -> Vector3:
 	return shop.global_transform * Hole.RIM
 
@@ -155,13 +155,13 @@ func use() -> void:
 		pull_at_it()
 	elif offers():
 		swaps = true
-	elif got.get("what", "") == "arm" and climbs > 0.05: # you shake it
+	elif got.get("what", "") == "arm" and climbs > 0.05: # the player shakes the arm
 		climbs = maxf(climbs - 0.05, 0.0)
 		me.arms.speed += Vector3(randf_range(-0.8, 0.8), 0.6, 0)
 		swing.speed += Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
 		arena.play("arm_yank", null, 1.13, -2)
 
-# V. The scythe and everything else you can swing hit it by themselves (`knocked`).
+# V. The scythe and everything else the player can swing hit the arm without this function (`knocked`).
 func hit() -> bool:
 	if offers():
 		throw_it()
@@ -177,7 +177,7 @@ func hit() -> bool:
 
 func says() -> String:
 	if clings():
-		return "[V] %s it off your arm" % ("Tear" if me.weapon().has("away") else "Cut" if me.weapon().stats.get("mode") == "swing" else "Knock") if away > 0.4 else ""
+		return "[V] %s the hand off your arm" % ("Tear" if me.weapon().has("away") else "Cut" if me.weapon().stats.get("mode") == "swing" else "Knock") if away > 0.4 else ""
 	if offers():
 		var it := name_of(got)
 		return "[F] Take the %s for your %s" % [it, name_of(loses())] if worse() else "[V] Throw the %s away" % it
@@ -187,37 +187,37 @@ func says() -> String:
 	if dark.breath > 0:
 		return "[F] Let go, now!" if arena.hud.learnt("got out") < TEACHES else ""
 	if is_alive(what) or what == "hair":
-		return "[F] Hold on until it's gone" if arena.hud.learnt("held out") < TEACHES else ""
+		return "[F] Hold on until the hand is empty" if arena.hud.learnt("held out") < TEACHES else ""
 	if arena.hud.learnt("took") >= TEACHES:
 		return ""
-	return "[F] Let go, and you have it" if what else "[F] Hold on: deeper"
+	return "[F] Let go, and keep the find" if what else "[F] Hold on: deeper"
 
 func more() -> Array[String]:
 	if clings():
 		if me.weapon().has("away") or me.weapon().stats.get("mode") == "swing":
 			return []
-		return ["or stab it with your arrow" if me.weapon().id == "bow" else "or hold the right mouse button, and shoot it off"]
+		return ["or stab the dead arm with your arrow" if me.weapon().id == "bow" else "or hold the right mouse button, and shoot the dead arm off"]
 	if offers():
-		return ["or throw it at enemies with V" if worse() else "or it takes the place of your %s" % name_of(loses())]
+		return ["or throw the gun at enemies with V" if worse() else "or the gun takes the place of your %s" % name_of(loses())]
 	if how != "in":
 		return []
 	if dark.breath > 0:
-		return ["it's about to bite"]
+		return ["the box is about to bite"]
 	match dark.thing.get("what", ""):
 		"": return ["let go, and your hand comes out"]
-		"lure": return ["it shines, but it doesn't knock: that one's alive"]
-		"wet", "warm": return ["that one's alive"]
-		"hair": return ["that's only somebody's head"]
-	return ["you feel what it is"]
+		"lure": return ["a light, but no knock: the light is alive"]
+		"wet", "warm": return ["your hand is on something alive"]
+		"hair": return ["only a head with hair"]
+	return ["you feel what your hand is on"]
 
-# Whether it bites if you close your hand on it.
+# Whether the find bites if the player closes the hand.
 static func is_alive(what: String) -> bool:
 	return what in ["wet", "warm", "lure"]
 
 static func name_of(g: Dictionary) -> String:
 	return Guns.make(g.id, g.level).stats.name
 
-# --- A gun, and no room for it ---
+# --- A gun, and no room for the gun ---
 
 # The one that would go.
 func loses() -> Dictionary:
@@ -227,11 +227,11 @@ func loses() -> Dictionary:
 func offers() -> bool:
 	return how == "out" and away > 0.25 and not given and got.get("what", "") == "steel" and me.guns.size() >= me.SLOTS
 
-# And whether you'd be mad to: then it only does if you say so.
+# And whether the player would be mad to swap: then the swap only happens if the player says so.
 func worse() -> bool:
 	return Dark.worth(loses().id, loses().level) > Dark.worth(got.id, got.level)
 
-# At them.
+# At the enemies.
 func throw_it() -> void:
 	given = true
 	var way: Vector3 = me.aim_way()
@@ -243,7 +243,7 @@ func throw_it() -> void:
 		arena.coop.net.tell("falls", ["steel", Arena.Coop.Mate.out_of_the_box(got), speed])
 	gun_flies(arena, prop, speed)
 	var shot: Dictionary = me.trace(way, 0, me.camera.global_position, 9.0)
-	if shot.hits: # it gets there a moment later
+	if shot.hits: # the gun gets there a moment later
 		var id: int = shot.hits[0].collider.get_instance_id()
 		me.get_tree().create_timer(me.camera.global_position.distance_to(shot.end) / 15, false).timeout.connect(func() -> void:
 			var e: Variant = instance_from_id(id)
@@ -267,7 +267,7 @@ static func gun_flies(arena: Node3D, what: Node3D, speed: Vector3) -> void:
 	b.transform = what.global_transform.orthonormalized()
 	var m: Node3D = what.get_child(0)
 	what.remove_child(m)
-	m.position.x -= 0.2 # it was held by its end
+	m.position.x -= 0.2 # the gun was held by one end
 	b.add_child(m)
 	b.linear_velocity = speed
 	b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(8, 14), randf_range(-9, 9))
@@ -286,14 +286,14 @@ func let_go() -> void:
 		arena.city.dim = 1.0
 	if in_there() and is_instance_valid(hole):
 		hole.says("lets_go" if how != "in" else "")
-	if how == "tug": # so it keeps that
+	if how == "tug": # so the creature keeps the gun
 		got = {}
 	if how == "in" and dark:
 		dark.out()
 	if is_instance_valid(hole) and (flees or how == "in" and dark.breath > 0):
 		escaped(true)
 	settle()
-	if offers() and worse() and is_instance_valid(prop): # you never said you wanted it
+	if offers() and worse() and is_instance_valid(prop): # the player never agreed to take the gun
 		given = true
 		gun_flies(arena, prop, me.velocity + Vector3.UP)
 	give()
@@ -326,10 +326,10 @@ func step(delta: float) -> void:
 	was = [much, deep, moves.at, slam]
 	if collar and not collar.step(delta):
 		collar = null
-	if not raw: # made before it's needed
+	if not raw: # made before the torn sleeve is needed
 		bleeds()
 		raw.hide()
-	elif raw.visible and arena.is_cleared(): # it has stopped bleeding
+	elif raw.visible and arena.is_cleared(): # the arm has stopped bleeding
 		raw.hide()
 	much = move_toward(much, float(in_there() or how == "out" and away <= 0), delta / KNEELS)
 	against = move_toward(against, float(clings() and Input.is_action_pressed("aim") and me.reloading <= 0 and me.drawn > me.DRAW * 0.7 and me.weapon().stats.get("mode") != "swing" and not me.one.arrow() and not me.weapon().has("away")), delta / 0.15)
@@ -343,7 +343,7 @@ func step(delta: float) -> void:
 		helped = maxf(helped - delta, 0)
 		if much > 0 and in_there() or how == "out" and away <= 0:
 			stand_there()
-			turns(0.15) # you may have had your back to it, or your wrong side
+			turns(0.15) # the player may have had the back to the box, or the wrong side
 		match how:
 			"in": reaching(delta)
 			"bitten": chewed(delta)
@@ -362,12 +362,12 @@ func stand_there() -> void:
 
 func reaching(delta: float) -> void:
 	var holds := Input.is_action_pressed("use")
-	var slept := Engine.get_physics_frames() - stepped > 2 # the game stood still, and whoever let go of F meanwhile didn't want to grab anything
+	var slept := Engine.get_physics_frames() - stepped > 2 # the game stood still, and a player who let go of F meanwhile didn't want to grab anything
 	stepped = Engine.get_physics_frames()
 	if Input.is_action_just_pressed("back") and t > 0.15 or (slept or me.deaf) and t > 0.1 and not holds or arena.is_cleared() and not shop.paid: # with friends the game goes on while you're in the menu, where no key does anything
 		take_out()
 		return
-	if arena.is_cleared(): # they're all dead, and so is whatever was in there. You get what's nearest
+	if arena.is_cleared(): # the enemies are all dead, and so is whatever was in there. The player gets the nearest find
 		dark.breath = 0
 		dark.thing = dark.remains(deep)
 		close_hand()
@@ -380,7 +380,7 @@ func reaching(delta: float) -> void:
 		return
 	held += delta
 	if t > FINDS:
-		if not shop.paid and (arena.coop and arena.coop.arm_in(shop.global_position, true) or not shop.opens()): # now you're in there, and it knows
+		if not shop.paid and (arena.coop and arena.coop.arm_in(shop.global_position, true) or not shop.opens()): # now the player's arm is in there, and the box knows
 			take_out()
 			return
 		var before := deep
@@ -428,25 +428,25 @@ func reaching(delta: float) -> void:
 			return
 	feel(delta)
 
-# Towards the box, as your eyes see it.
+# Towards the box, as the player's eyes see the box.
 func toward() -> Vector3:
 	return me.basis.inverse() * -shop.global_basis.z
 
-# It drinks the light while it holds its breath, whichever way you look. Where there's hardly any you still see who's coming.
+# The box drinks the light while the creature is holding a breath, whichever way the player looks. Where there's hardly any light the player still sees which enemies come.
 func darkens(delta: float, now := true) -> void:
 	arena.city.dim = lerpf(arena.city.dim, lerpf(0.42, 0.78, gloom(arena)) if now else 1.0, 1 - exp(-delta * (16 if now else 7)))
 
-# How dark it is here anyway, 0-1.
+# How dark the place is here anyway, 0-1.
 static func gloom(arena: Node3D) -> float:
 	var cut: bool = arena.goal and arena.goal.kind == "power" and not arena.goal.done
 	return clampf(arena.cover * 0.55 + float(arena.unlit or cut), 0, 1)
 
-# What's against your hand moves your arm, and your arm moves you. Each always does it the same way.
+# What's against the player's hand moves the arm, and the arm moves the player. Each find always moves the arm the same way.
 func feel(delta: float) -> void:
 	felt += delta
 	var to := Vector3(sin(clock * 0.9) * 0.008, sin(clock * 1.3) * 0.006, 0)
 	var turn := 0.0
-	var again: bool = beat != hole.beat_no # with every sound it makes
+	var again: bool = beat != hole.beat_no # with every sound the find makes
 	beat = hole.beat_no
 	darkens(delta, dark.breath > 0)
 	if dark.breath > 0: # not a hair moves
@@ -455,7 +455,7 @@ func feel(delta: float) -> void:
 		me.neck.speed *= exp(-delta * 9)
 		return
 	match dark.thing.get("what", ""):
-		"rag": # slides along your arm, slowly, and gives: you sway with it
+		"rag": # slides along the player's arm, slowly, and gives: the player sways with the rag
 			to = Vector3(sin(felt * 2.5) * 0.085, -0.02 + sin(felt * 1.4) * 0.02, 0.025)
 			turn = sin(felt * 1.9) * 0.5
 			moves_to = Vector3(sin(felt * 2.5) * 0.085, 0, 0)
@@ -466,7 +466,7 @@ func feel(delta: float) -> void:
 				turn = randf_range(-0.3, 0.3)
 				moves.speed += Vector3(randf_range(-0.4, 0.4), randf_range(-0.35, 0.35), randf_range(-0.2, 0.2))
 				tips.speed += Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), randf_range(-0.6, 0.6))
-		"steel": # yanks you down once, stops you dead, and weighs you down for as long as it's there
+		"steel": # yanks the player down once, stops the player dead, and weighs the player down for as long as the gun is there
 			to = Vector3(0.01, -0.075, -0.01)
 			moves_to = Vector3(0, -0.065, -0.03)
 			tips_to = Vector3(0.09, 0, 0)
@@ -477,7 +477,7 @@ func feel(delta: float) -> void:
 				tips.speed += Vector3(2.6, 0, randf_range(-0.5, 0.5)) * hard
 				me.wrist.speed += Vector3(-1.6, 0.4, 0.8) * hard
 				me.shake = maxf(me.shake, 0.5 * hard)
-		"hair": # pulls, and pulls again, and turns your shoulder to it
+		"hair": # pulls, and pulls again, and turns the player's shoulder to the hair
 			to = Vector3(sin(felt * 3.1) * 0.03, 0.02, 0.03)
 			turn = 0.9 * smoothstep(0, 0.8, felt)
 			tips_to = Vector3(0, 0.07 * smoothstep(0, 1.0, felt), 0)
@@ -490,7 +490,7 @@ func feel(delta: float) -> void:
 			turn = -0.5 * smoothstep(0, 1.0, felt)
 			moves_to = Vector3(0, -0.07, -0.13) * smoothstep(0, 1.1, felt)
 			tips_to = Vector3(0.2 * smoothstep(0, 1.1, felt), 0, sin(felt * 9) * 0.006)
-		"lure": # the same, but softer, and it lets go of you with each swell of its light. No knock, no weight
+		"lure": # the same, but softer, and the lure lets go of the player with each swell of the light. No knock, no weight
 			var swell := 0.5 - 0.5 * cos(felt * TAU / hole.SWELL)
 			to = Vector3(sin(felt * 1.7) * 0.012, 0.02, 0.05 * swell)
 			moves_to = Vector3(0, 0.012, -0.075 * swell)
@@ -531,14 +531,14 @@ func close_hand() -> void:
 	hole.says("")
 	leave()
 
-# What you paid for: it's out.
+# What the player paid for: the find is out.
 func settle() -> void:
 	if got and not given and is_instance_valid(shop) and dark and (got.what != "hair" or dark.heads >= HEADS):
 		shop.paid = false
 		shop.dark = null
 
-# It snaps shut behind your hand. More of them hear that each time, and it sleeps less and less deeply. The fourth time it's had enough of
-# you: it doesn't stay in there, and what you paid is gone. Without that somebody clever could go on like that for ever.
+# The box snaps shut behind the player's hand. More zombies hear the box each time, and the creature sleeps less and less deeply. The fourth time the creature has had enough of
+# the player: the creature doesn't stay in there, and what the player paid is gone. Without the fourth time a clever player could go on like that for ever.
 func escaped(busy := false) -> void:
 	flees = false
 	arena.hud.learn.call("got out")
@@ -549,7 +549,7 @@ func escaped(busy := false) -> void:
 		if busy or got or not me.holds.free_for("throat"): # you've got your hands full
 			var e := breaks_out()
 			e.position = shop.to_global(Vector3(1.5 if randf() < 0.5 else -1.5, 0, 0.9))
-			arena.hud.announce("IT'S HAD ENOUGH OF YOU")
+			arena.hud.announce("THE BOX HAS HAD ENOUGH OF YOU")
 		else:
 			climbs_out()
 		return
@@ -589,7 +589,7 @@ func caught() -> void:
 	me.neck.speed += Vector3(-1.4, 0, 1.6)
 	if not arena.over and not me.god:
 		me.hurt(mini(NIPS, me.health - 1), rim(), true)
-	if how == "out": # so that's how you get it back
+	if how == "out": # so the player gets the arm back at the price of a bite
 		t = maxf(t, takes * 0.6)
 		arena.wake(1)
 
@@ -614,13 +614,13 @@ func comes_out(delta: float) -> void:
 	var closes: float = CLOSES if got else 0.0
 	stir.step(Vector3.ZERO, delta)
 	swing.step(Vector3.ZERO, delta)
-	if flees: # and it only holds its breath for so long
+	if flees: # and the creature only holds a breath for so long
 		darkens(delta)
 		dark.breath -= delta
 		if dark.breath <= 0 and t < closes + takes - 0.05:
 			caught()
 			return
-	if away <= 0 and t >= closes + takes: # there it is
+	if away <= 0 and t >= closes + takes: # the find is out
 		away = 0.001
 		from = me.limbs.held
 		me.holds.end("box")
@@ -646,7 +646,7 @@ func comes_out(delta: float) -> void:
 	elif away <= 0:
 		if is_instance_valid(bug):
 			keep_inside()
-		if got and before < closes and t >= closes: # it sticks, and then it comes
+		if got and before < closes and t >= closes: # the find sticks, and then the find comes
 			moves.speed.z -= 0.6
 			hole.says("rustle")
 		return
@@ -678,13 +678,13 @@ func comes_out(delta: float) -> void:
 					return
 			if away >= KEEPS[got.what] - 0.3:
 				if not given:
-					away = KEEPS[got.what] - 0.3 # and from there it goes over to your other hand
+					away = KEEPS[got.what] - 0.3 # and from there the find goes over to the player's other hand
 				give()
 			if away >= KEEPS[got.what]:
 				lets_fall()
 				over()
 
-# What it is, for everybody to see: dirt, splinters, and the thing itself.
+# What the find is, for everybody to see: dirt, splinters, and the find in full.
 func into_the_light() -> void:
 	var at := rim()
 	var n: Vector3 = shop.global_basis.z
@@ -720,7 +720,7 @@ func into_the_light() -> void:
 		"wet": arena.play_for_all("slick_escape", at)
 		"arm": arena.play_for_all("climb_sleeve", at, 0.86)
 
-# Earth falls off it.
+# Earth falls off the find.
 func crumbles(delta: float) -> void:
 	if randf() > delta * 26 * maxf(1.2 - away, 0):
 		return
@@ -732,7 +732,7 @@ func crumbles(delta: float) -> void:
 	bits.slowest = 0.1
 	bits.fastest = 0.7
 
-# It's yours now.
+# The find belongs to the player now.
 func give() -> void:
 	if given or not got or arena.over:
 		return
@@ -763,12 +763,12 @@ func give() -> void:
 func lets_fall() -> void:
 	if not is_instance_valid(prop):
 		return
-	if got.what == "hair": # it goes on looking at you
+	if got.what == "hair": # the head goes on looking at the player
 		drop_it(me.velocity - me.camera.global_basis.z * 4.5 + Vector3.UP * 1.6)
 		arena.play("toss", null, 0.8)
 		me.torso.speed.y -= 1.0
 
-# --- It has your hand ---
+# --- The creature has the player's hand ---
 
 func bitten(by: String) -> void:
 	if shop.paid:
@@ -789,7 +789,7 @@ func bitten(by: String) -> void:
 		let_go()
 		return
 	deep = maxf(deep, 0.75)
-	arena.hud.announce("IT BITES", true)
+	arena.hud.announce("THE BOX BITES", true)
 	stir.speed += Vector3(randf_range(-1, 1), 0.5, 3.4)
 	moves.speed += Vector3(0, -1.4, -3.4) # face first
 	tips.speed += Vector3(4.5, 1.0, 1.5)
@@ -802,7 +802,7 @@ func bitten(by: String) -> void:
 
 func hurt() -> void:
 	if not arena.over and not me.god:
-		me.hurt(mini(CHEWS.damage, me.health - 1), rim(), true) # it wears you down, but never kills you
+		me.hurt(mini(CHEWS.damage, me.health - 1), rim(), true) # the biting wears the player down, but never kills the player
 
 # F, again and again.
 func pull_at_it() -> void:
@@ -814,7 +814,7 @@ func pull_at_it() -> void:
 	me.shake = maxf(me.shake, 0.35)
 	arena.play("arm_yank", null, 0.8 + grip * 0.4)
 
-# You shoot into the hole, right beside your own arm. It doesn't like that.
+# The player shoots into the hole, right beside the player's own arm. The creature doesn't like the shot.
 func shot_at(at: Vector3) -> void:
 	if how not in ["bitten", "tug"] or at.distance_to(rim()) > 0.42:
 		return
@@ -831,7 +831,7 @@ func chewed(delta: float) -> void:
 	deep = move_toward(deep, 1.0, delta * 3)
 	grip = maxf(grip + (0.75 if helped > 0 else -SLIPS) * delta, 0)
 	chew -= delta
-	if chew <= 0: # it draws you in, and bites again
+	if chew <= 0: # the creature draws the player in, and bites again
 		chew = CHEWS.every * randf_range(0.85, 1.2)
 		hole.says("chews")
 		stir.speed += Vector3(randf_range(-1.8, 1.8), randf_range(-0.8, 0.8), 2.2)
@@ -848,7 +848,7 @@ func chewed(delta: float) -> void:
 	if grip >= 1 or arena.is_cleared():
 		tears_loose()
 
-# And it comes with your arm.
+# And the parasite comes with the player's arm.
 func tears_loose() -> void:
 	hole.says("lets_go")
 	me.shake = maxf(me.shake, 0.8)
@@ -879,7 +879,7 @@ func tears_loose() -> void:
 	blows = 0
 	leave()
 
-# It hangs on the camera already, and it's still in there: one link behind the other.
+# The parasite hangs on the camera already, and is still in there: one link behind the other.
 func keep_inside() -> void:
 	bug.cord.clear()
 	for k in bug.links.size():
@@ -887,7 +887,7 @@ func keep_inside() -> void:
 		bug.links[k].global_position = bug.cord[k]
 	bug.cord_was = bug.cord.duplicate()
 
-# It has the other end of what you were dragging out. F, again and again, or S, and it's rid of you.
+# The creature has the other end of what the player was dragging out. F, again and again, or S, and the creature is rid of the player.
 func tug() -> void:
 	me.holds.end("box")
 	how = "tug"
@@ -898,7 +898,7 @@ func tug() -> void:
 		let_go()
 		return
 	hole.says("tugs")
-	arena.hud.announce("IT WANTS IT BACK", true)
+	arena.hud.announce("THE BOX WANTS THE GUN BACK", true)
 	arena.play("arm_yank", null, 0.81, 1)
 	me.shake = maxf(me.shake, 0.9)
 	stir.speed.z += 2.6
@@ -908,7 +908,7 @@ func tug() -> void:
 func tugged(delta: float) -> void:
 	grip += (0.75 if helped > 0 else -(TUG.slips + TUG.tires * t)) * delta
 	chew -= delta
-	if chew <= 0: # it pulls as well
+	if chew <= 0: # the creature pulls as well
 		chew = randf_range(0.5, 0.95)
 		grip -= TUG.jerks
 		hole.says("tugs")
@@ -919,7 +919,7 @@ func tugged(delta: float) -> void:
 	moves_to = Vector3(sin(clock * 19) * 0.012, -0.05, -0.04 + grip * 0.16)
 	deep = move_toward(deep, 0.45 - grip * 0.35, delta * 2.5) # your arm is out already, and you lean back with all your weight
 	stir.step(Vector3(sin(clock * 21) * 0.02, sin(clock * 16) * 0.012, 0), delta)
-	if arena.is_cleared() or grip >= 1: # and there it comes, with you
+	if arena.is_cleared() or grip >= 1: # and there the gun comes, with the player
 		hole.says("lets_go")
 		arena.play_for_all("gum_tear", rim())
 		how = "out"
@@ -934,7 +934,7 @@ func tugged(delta: float) -> void:
 		leave()
 		moves.speed.z += 2.4 # and you fall over backwards
 
-# You weren't holding on to something in there but to somebody, by the throat. He comes out through the lid, nose to nose with you.
+# The player wasn't holding on to a find in there but to a zombie, by the throat. The zombie comes out through the lid, nose to nose with the player.
 func climbs_out() -> void:
 	var e := breaks_out()
 	over()
@@ -969,7 +969,7 @@ func breaks_out() -> Node3D:
 func clings() -> bool:
 	return how == "out" and away > 0 and got.get("what", "") == "arm"
 
-# It climbs, hand over nothing, towards your throat. That's how you see how long you have.
+# The zombie's arm climbs, hand over nothing, towards the player's throat. The climb shows the player how much time is left.
 func on_my_arm(delta: float) -> void:
 	heave -= delta
 	if heave <= 0 and climbs < 1:
@@ -993,7 +993,7 @@ func on_my_arm(delta: float) -> void:
 		drop_arm(me.velocity)
 		over()
 
-# Your gun came down on it.
+# The player's gun came down on the arm.
 func knocked() -> void:
 	blows += 1
 	gore(arena, held_end(), me.basis.z * -1 + Vector3.UP * 0.4, 1.0)
@@ -1001,13 +1001,13 @@ func knocked() -> void:
 	me.shake = maxf(me.shake, 0.5)
 	climbs = maxf(climbs - ARM.falls_back, 0)
 	swing.speed += Vector3(randf_range(-12, 12), 6, -14)
-	if blows >= ARM.blows: # it lets go, and you don't: now it's yours (club.gd)
+	if blows >= ARM.blows: # the arm lets go, and the player doesn't: now the arm belongs to the player (club.gd)
 		var at: Transform3D = prop.global_transform
 		over()
 		arena.play("club_free")
 		Club.new(me, "arm0", (Bodies.LOOKS * Club.KINDS.find("walker") + 2) * 2 * (Club.WORN + 1), at)
 
-# Its elbow, which is what you hit.
+# The arm's elbow, which is what the player hits.
 func held_end() -> Vector3:
 	return prop.global_transform * Vector3(0, 0.27, 0)
 
@@ -1022,10 +1022,10 @@ static func gore(arena: Node3D, at: Vector3, way: Vector3, power: float) -> void
 		b.fastest = 1.6 + power * 1.3
 		b.smallest = 0.35
 		b.life = 0.7
-	if at.distance_to(arena.player.camera.global_position) < 1.5: # not when it's a friend's, over there
+	if at.distance_to(arena.player.camera.global_position) < 1.5: # not when the arm is a friend's, over there
 		arena.hud.eyes.spatter(Vector2(randf_range(0.2, 0.6), randf_range(0.5, 0.9)), power * 0.4)
 
-# Your sleeve is torn, and so is what's in it.
+# The player's sleeve is torn, and so is what's in the sleeve.
 var raw: Node3D
 func bleeds() -> void:
 	if not raw:
@@ -1056,7 +1056,7 @@ func cut(sound: String) -> void:
 	drop_arm(me.velocity + way * 5 + Vector3.UP * 2.5)
 	over()
 
-# Right through it, and it's off.
+# Right through the arm, and the arm is off.
 func shoots_it() -> void:
 	var out: Vector3 = -me.gun.global_basis.z.normalized()
 	gore(arena, held_end(), out, 3.0)
@@ -1090,7 +1090,7 @@ static func to_pieces(arena: Node3D, what: Node3D, speed: Vector3) -> void:
 				m.add_child(eye.duplicate())
 			arena.gib_body(m, part.global_transform, part.get_aabb(), speed + Vector3(randfn(0, 0.8), 0, randfn(0, 0.8)))
 
-# From where your gun would be to where it is then: on that arm.
+# From where the player's gun would be to where the gun is then: on that arm.
 func aims_at_it(hip: Transform3D) -> Transform3D:
 	if against <= 0 or not clings() or not is_instance_valid(prop):
 		return hip
@@ -1111,11 +1111,11 @@ func shoulder(d: float) -> Vector3:
 func beside(by: float) -> float:
 	return smoothstep(0.25, 0.95, sin(by))
 
-# Where your shoulder is as your eyes see it. When you look at the hole you hold your head back, and come nearer the deeper you are.
+# Where the player's shoulder is as the player's eyes see the shoulder. When the player looks at the hole the player holds the head back, and comes nearer the deeper the arm is.
 func seat(by: float, d: float) -> Vector3:
 	return SOCKET.lerp(BESIDE, beside(by)) - Vector3(0, 0, 0.17 * maxf(cos(by), 0) * (1 - d))
 
-# The same for limbs.gd, which usually has it right behind your eyes.
+# The same for limbs.gd, which usually has the shoulder right behind the player's eyes.
 func root(usual: Vector3) -> Vector3:
 	if much <= 0 or not is_instance_valid(shop):
 		return usual
@@ -1137,7 +1137,7 @@ func lay(base: Vector3, k: float, d: float, moved: Vector3, pressed: float) -> v
 	if k <= 0 or not is_instance_valid(shop):
 		return
 	var to: Vector3 = me.basis.inverse() * (eyes(d, moved, pressed, base) - base) + me.swayed * arena.hud.movement.value * Vector3(1, 0.6, 1)
-	var off := Vector2(to.x, to.z).limit_length(0.8) # when you're thrown away from it your head goes along
+	var off := Vector2(to.x, to.z).limit_length(0.8) # when the player is thrown away from the box the player's head goes along
 	me.head.position = me.head.position.lerp(Vector3(off.x, to.y, off.y), smoothstep(0, 1, k))
 
 # After your head has been moved, sixty times a second.
@@ -1147,7 +1147,7 @@ func pose() -> void:
 	lay(me.position, much, deep, moves.at, slam)
 	var by := angle_difference(me.rotation.y, facing())
 	var side := sin(by) # 1 with the box on your left
-	var front := cos(by) # and with it in front of you
+	var front := cos(by) # and with the box in front of the player
 	var k: float = much * arena.hud.movement.value
 	me.head.rotation.x -= maxf(front, 0) * lerpf(0.16, 0.42, deep) * k * smoothstep(-1.0, -0.5, me.camera.rotation.x) # you look at what your arm is doing
 	me.head.rotation += Vector3(-tips.at.x * front, tips.at.y * signf(side) * minf(absf(side) * 2, 1), side * (0.05 + 0.13 * deep + tips.at.x) + tips.at.z + maxf(front, 0) * (0.05 * deep + 0.3 * slam)) * k # and your cheek goes to the wood
@@ -1171,7 +1171,7 @@ func turns(hard := 1.0) -> void:
 
 # --- Your hand ---
 
-# Where it is right now, for limbs.gd.
+# Where the hand is right now, for limbs.gd.
 func hand() -> Transform3D:
 	var see: Transform3D = me.camera.global_transform
 	if how == "out" and away > 0:
@@ -1185,10 +1185,10 @@ func hand() -> Transform3D:
 	var at := rim() + shop.global_basis * Vector3(stir.at.x, stir.at.y, 0) * 0.8
 	var shoulder: Vector3 = see * me.limbs.socket(-1, see.affine_inverse() * at)
 	var way := (at - shoulder).normalized()
-	way = way.lerp(-n, smoothstep(0.75, 0.2, way.dot(-n))).normalized() # never through the boards beside it
+	way = way.lerp(-n, smoothstep(0.75, 0.2, way.dot(-n))).normalized() # never through the boards beside the hole
 	var far: float = maxf(me.limbs.ARM * 0.97 + 0.085 - shoulder.distance_to(at), 0.09 + 0.1 * deep) + stir.at.z * 0.5
 	var into := lerpf(-0.24, far, smoothstep(0.0, FINDS, t)) if how == "in" else far
-	if how == "tug": # your fist is out, and what you have by its end isn't
+	if how == "tug": # the player's fist is out, and the gun held by one end isn't
 		into = lerpf(-0.02, -0.3, grip) + stir.at.z * 0.6
 		at += Vector3.UP * 0.07
 	elif how == "out":
@@ -1196,7 +1196,7 @@ func hand() -> Transform3D:
 		into = lerpf(far, -0.1, u * u * (3 - 2 * u) if not got else pow(u, 2.2))
 	return Transform3D(Basis.looking_at(way, Vector3.UP.rotated(n, roll)), at + way * into)
 
-# Where you hold it up, as your eyes see it.
+# Where the player holds the find up, as the player's eyes see the find.
 func spot() -> Transform3D:
 	var tired: Vector3 = Vector3(sin(clock * 5.1) * 0.004, sin(clock * 7.3) * 0.004 + me.heave * 0.01, 0) + me.arms.at * 0.5
 	match got.get("what", ""):
@@ -1207,7 +1207,7 @@ func spot() -> Transform3D:
 		"steel": return Transform3D(Basis.from_euler(Vector3(0.6, -0.5, 0.35)), Vector3(-0.27, -0.14 + 0.09 * smoothstep(0, 1, shows), -0.5) + tired)
 	return Transform3D(Basis.from_euler(Vector3(0.7, -0.2, 0.3)), Vector3(-0.15, -0.14, -0.46) + tired)
 
-# --- What's in it ---
+# --- What's in the box ---
 
 func show_it() -> void:
 	prop = thing(got)
@@ -1217,13 +1217,13 @@ func show_it() -> void:
 	prop.hide()
 	me.add_child(prop)
 
-# What you see of it, for you and for friends (mate.gd).
+# What's visible of the find, for the player and for friends (mate.gd).
 static func thing(it: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	match it.what:
 		"steel":
 			var gun := Guns.displayed(it.id, it.level, 0.66)
-			gun.position.x = 0.2 # you have it by the end of its barrel
+			gun.position.x = 0.2 # the player has the gun by the end of the barrel
 			root.add_child(gun)
 		"rounds":
 			for i in 11:
@@ -1244,7 +1244,7 @@ static func thing(it: Dictionary) -> Node3D:
 			else:
 				for part: Array in [[Vector3(0.13, 0.13, 0.12), Vector3(0.03, 0.09, 0), "e8e0c8"], [Vector3(0.15, 0.09, 0.124), Vector3(0.03, 0.09, 0), "d8ceb0"], [Vector3(0.05, 0.17, 0.02), Vector3(-0.045, -0.02, 0), "e0d6ba"], [Vector3(0.05, 0.05, 0.126), Vector3(0.03, 0.09, 0), "a81818"]]:
 					root.add_child(Arena.mesh_box(part[0], Arena.matte(Color(part[2])), part[1]))
-			for k in 4: # what it was wrapped in
+			for k in 4: # what the rounds were wrapped in
 				var strip := Arena.mesh_box(Vector3(0.07 - k * 0.006, 0.075, 0.012), Arena.matte(Color("8a7f6c") if k % 2 else Color("776c5a")), Vector3(-0.03 + k * 0.012, -0.05 - k * 0.068, 0.03))
 				strip.rotation = Vector3(0.15 * k, 0.2 * k, 0.1)
 				root.add_child(strip)
@@ -1262,7 +1262,7 @@ static func thing(it: Dictionary) -> Node3D:
 				var lock := Arena.mesh_box(Vector3(0.022, 0.19, 0.02), Arena.matte(Color("0e0a08") if i % 2 else Color("1c120c")), Vector3(sin(i * 2.4) * 0.05, -0.1, cos(i * 2.4) * 0.05))
 				lock.rotation = Vector3(cos(i * 2.4) * -0.28, 0, sin(i * 2.4) * 0.28)
 				root.add_child(lock)
-		"arm": # its hand is at the origin, and the rest of it hangs up from there
+		"arm": # the arm's hand is at the origin, and the rest of the arm hangs up from there
 			for n: String in ["hand", "arm"]:
 				var m := MeshInstance3D.new()
 				m.name = n
@@ -1287,7 +1287,7 @@ static func thing(it: Dictionary) -> Node3D:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
 
-# After your arms have been drawn: it's in your fist, wherever that is.
+# After the player's arms have been drawn: the find is in the player's fist, wherever the fist is.
 func show_held() -> void:
 	if not is_instance_valid(prop) or how not in ["out", "tug"]:
 		return
@@ -1300,7 +1300,7 @@ func show_held() -> void:
 	var up: Basis
 	var at := fist.origin
 	match got.what:
-		"steel": # the rest of it comes after, out of the hole
+		"steel": # the rest of the gun comes after, out of the hole
 			var trails := Basis(-n, Vector3.UP, (-n).cross(Vector3.UP)).orthonormalized()
 			var shown_as := see.basis * Basis.from_euler(Vector3(0.12, -0.1, -0.14 + swing.at.x * 0.05))
 			up = Basis(trails.get_rotation_quaternion().slerp(shown_as.orthonormalized().get_rotation_quaternion(), e))
@@ -1324,9 +1324,9 @@ func show_held() -> void:
 			up = Basis(Vector3.UP, atan2(see.basis.z.x, see.basis.z.z)) * Basis.from_euler(Vector3(swing.at.z * 0.02, 0.2, swing.at.x * 0.03))
 	prop.global_transform = Transform3D(up, at)
 
-# --- Somebody else, by the collar ---
+# --- A friend, by the collar ---
 
-# Your left hand on them, for as long as you pull.
+# The player's left hand on the friend, for as long as the player pulls.
 class Collar extends RefCounted:
 	var me: CharacterBody3D
 	var mate: Node3D
@@ -1355,7 +1355,7 @@ class Collar extends RefCounted:
 	func fist() -> Transform3D:
 		if not is_instance_valid(mate):
 			return me.limbs.held
-		var at: Vector3 = mate.parts[-2].global_position + Vector3.UP * 0.08 # between their shoulders
+		var at: Vector3 = mate.parts[-2].global_position + Vector3.UP * 0.08 # between the friend's shoulders
 		var see: Vector3 = me.camera.global_position
 		var way := (at - see).normalized()
 		return Transform3D(Basis.looking_at(way), at - way * (0.05 + 0.22 * smoothstep(0.16, 0.3, t)))

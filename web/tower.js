@@ -1,9 +1,9 @@
-// The room between a game and whoever is its tower: somebody with a phone who scanned the code on the headstone (game/phone.gd,
-// tower.html). There are two places in it: the game's, and the hand's. What one sends goes to the other as it is, and nothing is kept.
+// The room between a game and the person who is the game's tower: a person with a phone who scanned the code on the headstone (game/phone.gd,
+// tower.html). There are two places in the room: the game's, and the hand's. What the game sends goes to the hand unchanged, and the other way round, and nothing is kept.
 // Who may have which place:
 // - The code is made from a secret only the game knows (`code_of`), so knowing the code never makes anybody the game.
-// - Whoever has the code may be the hand, as long as the game is there and nobody else is. `me` is made up once for each page, so
-//   someone whose line broke gets their place back. The game throws a hand out by hanging up, and its next code is another one.
+// - Any person with the code may be the hand, as long as the game is there and no other hand is. `me` is made up once for each page, so
+//   a person whose line broke gets the same place back. The game throws a hand out by hanging up, and the game's next code is a new code.
 import {DurableObject} from 'cloudflare:workers';
 
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'; // the same as in game/net.gd
@@ -11,7 +11,7 @@ const PLACES = {
 	game: {rate: 8, burst: 60, longest: 16 * 1024}, // messages a second, how many at once, and bytes in one
 	hand: {rate: 10, burst: 40, longest: 16},
 };
-const ASLEEP = 30; // seconds without a word from a hand, and somebody else may have its place
+const ASLEEP = 30; // seconds without a word from a hand, and another person may have the hand's place
 
 export const code_of = async secret => {
 	const hashed = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)));
@@ -19,12 +19,12 @@ export const code_of = async secret => {
 };
 
 export class Tower extends DurableObject {
-	heard = new WeakMap(); // when each last said something, and how much more it may say
-	woke = Date.now(); // it forgets that when it sleeps
+	heard = new WeakMap(); // when each socket last said something, and how much more the socket may say
+	woke = Date.now(); // the room forgets `heard` when the room sleeps
 
 	constructor(ctx, env) {
 		super(ctx, env);
-		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // it goes on sleeping
+		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // the room goes on sleeping
 	}
 
 	async fetch(request) {
@@ -61,7 +61,7 @@ export class Tower extends DurableObject {
 		this.heard.set(ws, {at: now, many});
 		if (many < 0) return this.gone(ws, 1008, 'too many messages');
 		const other = this.one(as === 'game' ? 'hand' : 'game');
-		try { other?.send(data); } catch {} // it's closing
+		try { other?.send(data); } catch {} // the other socket is closing
 	}
 
 	webSocketClose(ws) { this.gone(ws); }
@@ -69,13 +69,13 @@ export class Tower extends DurableObject {
 
 	gone(ws, code = 1000, why = '') {
 		const {as} = ws.deserializeAttachment();
-		try { ws.close(code, why); } catch {} // it already is
-		if (this.one(as)) return; // they came back already
+		try { ws.close(code, why); } catch {} // the socket is closed already
+		if (this.one(as)) return; // the game or hand came back already
 		if (as === 'hand') this.say(this.one('game'), {hand: false});
 		else this.say(this.one('hand'), {game: false});
 	}
 
-	one(as) { // getWebSockets also has those that are closing
+	one(as) { // getWebSockets also has sockets that are closing
 		return this.ctx.getWebSockets(as).find(ws => ws.readyState === WebSocket.OPEN);
 	}
 

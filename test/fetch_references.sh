@@ -1,6 +1,6 @@
 #!/bin/sh
 # Downloads the real recordings our generated sounds are matched to (test/match_sounds.mjs) into reference/.
-# CC0 from OpenGameArt and Freesound. They're only for comparing: never commit or ship them.
+# CC0 from OpenGameArt and Freesound. The recordings are only for comparing: never commit or ship the recordings.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p reference && touch reference/.gdignore
 get() {

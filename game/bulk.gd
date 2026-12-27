@@ -1,19 +1,19 @@
 extends RefCounted
-# Bodies take up room. The player can't walk through an enemy, and neither can the iron coffin (mech.gd). Whoever leans on an enemy of
-# the player's size slowly pushes it back, and after a moment shoulders it aside, so no crowd ever shuts the player in. Run or dash
-# into one and it goes down, which costs breath. A brute is a wall, unless you weigh four tons and come at it with jets at your back.
-# None of this is done by the physics engine: it only takes away the part of a step that would lead into somebody (`meets`), just
-# before that step is made. So no enemy can ever hold the player by standing there, or throw him anywhere.
+# Bodies take up room. The player can't walk through an enemy, and neither can the iron coffin (mech.gd). A player who leans on an enemy of
+# the player's size slowly pushes the enemy back, and after a moment shoulders the enemy aside, so no crowd ever shuts the player in. Run or dash
+# into an enemy and the enemy goes down, which costs breath. A brute is a wall, unless the player weighs four tons and comes at the brute with jets behind.
+# None of this is done by the physics engine: bulk.gd only takes away the part of a step that would lead into an enemy (`meets`), just
+# before that step is made. So no enemy can ever hold the player by standing there, or throw the player anywhere.
 
 const Arena := preload("res://game/arena.gd")
-const YOU := 0.4 # metres from the player's middle to where he ends,
-const COFFIN := 0.95 # and the iron coffin, with room for the arms of whoever stands before its glass
-const ENEMY := 0.38 # and an enemy of his size. Together that's how near sidestep.gd lets one come
-const HEAVY := 0.65 # a brute or a boss, for each metre of its size
-const GIVES := 0.8 # metres a second that an enemy moves back when it's leaned on
-const BARGES := 0.45 # seconds of leaning until it's shouldered aside
-const KNOCKS := 3.6 # metres a second. Faster than this, running, and it's knocked back,
-const FLOORS := 6.0 # and faster than this it goes down
+const YOU := 0.4 # metres from the player's middle to where the player ends,
+const COFFIN := 0.95 # and the iron coffin, with room for the arms of an enemy that stands before the coffin's glass
+const ENEMY := 0.38 # and an enemy of the player's size. Together the two say how near sidestep.gd lets an enemy come
+const HEAVY := 0.65 # a brute or a boss, for each metre of the enemy's size
+const GIVES := 0.8 # metres a second that an enemy moves back when the player leans on the enemy
+const BARGES := 0.45 # seconds of leaning until the enemy is shouldered aside
+const KNOCKS := 3.6 # metres a second. Faster than this, running, and the enemy is knocked back,
+const FLOORS := 6.0 # and faster than this the enemy goes down
 const BREATH := {stagger = 0.12, floors = 0.2, wall = 0.18} # what each costs
 const SHUT_IN := 0.8 # seconds without any way out until the player gets one
 const SMALL := ["leech", "crow"]
@@ -23,15 +23,15 @@ var me: CharacterBody3D
 var arena: Node3D:
 	get: return me.arena
 var clock := 0.0
-var leaned := {} # enemy's id: how long the player has leaned on it
-var ran_into := {} # and when it was last run into
+var leaned := {} # enemy's id: how long the player has leaned on the enemy
+var ran_into := {} # and when the player last ran into the enemy
 var wedged := 0.0
 var free := 0.0 # seconds in which nobody is in the way
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
 
-# Where the enemy's middle is, and how near to that the player or the coffin (wide) may come. Nothing if it isn't in the way.
+# Where the enemy's middle is, and how near to that the player or the coffin (wide) may come. Nothing if the enemy isn't in the way.
 func body_of(e: Node3D, wide: float) -> Array:
 	if e.rising > 0.5 or e.held > 0 or e.clutch or e.lurks or e.clinging or e.goes_down or e.kind in SMALL:
 		return []
@@ -45,11 +45,11 @@ func body_of(e: Node3D, wide: float) -> Array:
 			var part: Vector3 = e.nearest_part(me.position + Vector3.UP)[1]
 			return [part, 1.1 + wide] if absf(part.y - me.position.y - 1) < 2.4 else []
 		return [e.nearest_to(me.position), 0.35 + wide]
-	if e.volts and e.volts.falls: # stiff as a board, and on its way down (shock.gd)
+	if e.volts and e.volts.falls: # stiff as a board, and on the way down (shock.gd)
 		return []
 	if e.upset and not e.upset is Arena.Enemy.Brink or e.slams and (e.headlong or e.seized >= 0) or e.kind == "floater" and e.floats() \
 			or e.kind == "gargoyle" and e.mood not in ["ground", "perch"]:
-		return [] # it flies, or it's on its way past the player
+		return [] # the enemy flies, or is on the way past the player
 	var up: float = me.position.y - e.position.y
 	if up > (0.55 if e.crawling else 1.5 * e.size) or up < (-1.7 if wide == YOU else -2.4):
 		return []
@@ -62,7 +62,7 @@ func body_of(e: Node3D, wide: float) -> Array:
 static func is_heavy(e: Node3D) -> bool:
 	return e.slams or e.boss or e.giant or e.kind == "gargoyle"
 
-# Everybody a step at that speed would lead into: [enemy, away from it, how fast into it, how much of that still fits].
+# Every enemy a step at that speed would lead into: [enemy, away from the enemy, how fast into the enemy, how much of that still fits].
 func meets(speed: Vector3, wide: float, delta: float) -> Array:
 	var all := []
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies") + arena.get_tree().get_nodes_in_group("bodies"):
@@ -83,20 +83,20 @@ func meets(speed: Vector3, wide: float, delta: float) -> Array:
 			all.append([e, out, into, maxf(far - b[1], 0) / delta])
 	return all
 
-# Too near, because it moved there, or somebody pushed it: it moves back, and never the player.
+# Too near, because the enemy moved there, or something pushed the enemy: the enemy moves back, and never the player.
 func parts(e: Node3D, out: Vector3, deep: float, delta: float) -> void:
 	if e.lives_here() and e.frozen <= 0 and not e.giant and not e.stake and e.kind != "gargoyle":
 		e.move_and_collide(-out * minf(deep, 2.5 * delta))
 
-# It's falling already, or dead on its feet: it goes on ahead, and only holds up whoever pushes it for as long as it takes to fall. What's
-# left of the speed into it.
+# The enemy is falling already, or dead on both feet: the enemy goes on ahead, and only holds up the player for as long as the fall takes. What's
+# left of the speed into the enemy.
 func topples(e: Node3D, out: Vector3, into: float) -> float:
 	if not e.parts:
 		e.limp()
 	var torso: RigidBody3D = e.parts[0]
 	for b: RigidBody3D in e.parts:
 		var slow := into * 1.1 - b.linear_velocity.dot(-out)
-		if slow > 0 and b.position.y > torso.position.y - 0.3: # at the chest, so its feet stay behind and it goes over
+		if slow > 0 and b.position.y > torso.position.y - 0.3: # at the chest, so the feet stay behind and the enemy goes over
 			b.linear_velocity -= out * slow * 0.7
 			b.sleeping = false
 	torso.angular_velocity = torso.angular_velocity.lerp(out.cross(Vector3.UP) * 5, 0.3)
@@ -114,7 +114,7 @@ func on_foot(speed: Vector3, wants: bool, delta: float) -> Vector3:
 	for hit: Array in meets(flat, YOU, delta):
 		var e: Node3D = hit[0]
 		var out: Vector3 = hit[1]
-		var into := -flat.dot(out) # somebody else may have taken some of it already
+		var into := -flat.dot(out) # another enemy may have taken some of the speed already
 		if into <= 0:
 			continue
 		if e.parts or e.health <= 0:
@@ -122,7 +122,7 @@ func on_foot(speed: Vector3, wants: bool, delta: float) -> Vector3:
 			continue
 		if into > KNOCKS and (me.sprinting or me.dodging > 0) and clock - ran_into.get(e.get_instance_id(), -9.0) > 0.7 and free <= 0:
 			var after: Variant = runs_into(e, out, into)
-			if after is float: # it's out of the way
+			if after is float: # the enemy is out of the way
 				flat *= after
 				continue
 			flat = after
@@ -144,7 +144,7 @@ func on_foot(speed: Vector3, wants: bool, delta: float) -> Vector3:
 			arena.play("make_room")
 	return flat + up
 
-# Slowly back it goes, and then to the side it's on already.
+# Slowly back the enemy goes, and then to the side the enemy is on already.
 func leans(e: Node3D, out: Vector3, into: float, delta: float) -> float:
 	if is_heavy(e) or e.frozen > 0 or e.stake:
 		return 0.0
@@ -168,7 +168,7 @@ func leans(e: Node3D, out: Vector3, into: float, delta: float) -> float:
 		arena.play("elbow_past", e.position)
 	return GIVES
 
-# To which side of the player's way it is, or the side with more room.
+# To which side of the player's way the enemy is, or the side with more room.
 func side_of(e: Node3D, way: Vector3) -> Vector3:
 	var right := way.cross(Vector3.UP).normalized()
 	var off: float = (e.position - me.position).dot(right)
@@ -178,7 +178,7 @@ func side_of(e: Node3D, way: Vector3) -> Vector3:
 	var open := func(to: Vector3) -> bool: return arena.ray(from, from + to * 1.4, Arena.WORLD | Arena.FENCE).is_empty()
 	return right if open.call(right) and (not open.call(-right) or randf() < 0.5) else -right
 
-# At a run. What's left of the player's speed if that's out of the way now, or where he goes if it isn't.
+# At a run. What's left of the player's speed if the enemy is out of the way now, or where the player goes if the enemy isn't.
 func runs_into(e: Node3D, out: Vector3, into: float) -> Variant:
 	ran_into[e.get_instance_id()] = clock
 	if ran_into.size() > 60:
@@ -192,7 +192,7 @@ func runs_into(e: Node3D, out: Vector3, into: float) -> Variant:
 		e.jolt += Vector3(0.12, randf_range(-0.15, 0.15), 0)
 		return out * 2.2
 	var side := side_of(e, -out)
-	var past: float = absf((e.position - me.position).dot(me.velocity.cross(Vector3.UP).normalized())) # how far beside his way it stands
+	var past: float = absf((e.position - me.position).dot(me.velocity.cross(Vector3.UP).normalized())) # how far beside the player's way the enemy stands
 	var tired: bool = me.stamina < 0.1
 	var falls: bool = not tired and past < 0.5 and (into > FLOORS or is_unsteady(e))
 	var by: Vector3 = me.basis.inverse() * out
@@ -211,7 +211,7 @@ func runs_into(e: Node3D, out: Vector3, into: float) -> Variant:
 	arena.play("run_flat" if falls else "chest_check", e.position)
 	return 0.8 if me.dodging > 0 else 0.42 if falls else 0.6
 
-# Off its feet, and over backwards.
+# Off the ground, and over backwards.
 func floors(e: Node3D, way: Vector3, fast: float) -> void:
 	e.launch(way, fast)
 	if not e.parts:
@@ -226,7 +226,7 @@ func floors(e: Node3D, way: Vector3, fast: float) -> void:
 static func is_unsteady(e: Node3D) -> bool:
 	return e.crawling or e.reeling > 0 or e.trip > 0 or e.getting_up > 0 or e.strike < e.wind_up + e.STRIKE or e.lame >= 0 and randf() < 0.5
 
-# Whether there's no direction left that's open, not even for a step.
+# Whether there's no direction left that is open, not even for a step.
 func is_shut_in() -> bool:
 	var from: Vector3 = me.position + Vector3.UP * 0.7
 	for k in 8:
@@ -239,7 +239,7 @@ func is_shut_in() -> bool:
 
 # --- In the iron coffin ---
 
-# Enemies of the player's size are kicked over or shoved aside, and it hardly notices. A brute stops it dead.
+# Enemies of the player's size are kicked over or shoved aside, and the coffin hardly notices. A brute stops the coffin dead.
 func in_coffin(m: Node3D, speed: Vector3, delta: float) -> Vector3:
 	clock += delta
 	var up := Vector3(0, speed.y, 0)

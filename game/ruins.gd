@@ -1,15 +1,15 @@
 extends Node3D
-# What falls while the tower comes down (collapse.gd, wayout.gd), and the dust that comes with it. All of it is copies that a shader
+# What falls while the tower comes down (collapse.gd, wayout.gd), and the dust that comes with the rubble. All rubble is copies that a shader
 # moves, so a cell of a floor going costs next to nothing: slabs and lumps that fall and lie there (`shard`), a wall of dust made of
-# lumps of blocks, black at the bottom, that rolls after you (`cloud`), and what it throws ahead of itself (`grit`).
-# One set of copies can only be lit by a few lamps, so these work out for themselves what the lamps near you, the moon and the air
-# do to them (`lit_by`). A shaft of light stands in everything that leads down (`shaft`).
+# lumps of blocks, black at the bottom, that rolls after the player (`cloud`), and what the cloud throws ahead (`grit`).
+# One set of copies can only be lit by a few lamps, so the shaders work out alone what the lamps near the player, the moon and the air
+# do to the copies (`lit_by`). A shaft of light stands in everything that leads down (`shaft`).
 
 const Arena := preload("res://game/arena.gd")
 const SHARDS := 2400
 const CLOUDS := 360
 const GRITS := 1100
-const LAMPS := 6 # that light them, the nearest to you
+const LAMPS := 6 # that light the copies, the nearest to the player
 const LIGHT := """
 uniform float clock = 0.0;
 uniform vec4 lamps[6]; // where, and how bright
@@ -39,7 +39,7 @@ render_mode world_vertex_coords, unshaded, shadows_disabled;
 """ + LIGHT + """
 varying vec3 light;
 varying vec3 at;
-void vertex() { // it falls, turning, and lies there
+void vertex() { // the shard falls, turning, and lies there
 	float s = clock - INSTANCE_CUSTOM.x, seed = INSTANCE_CUSTOM.y * 6.28;
 	vec3 axis = normalize(vec3(sin(seed * 3.0), cos(seed * 5.0) * 0.6, cos(seed * 2.0)) + 0.01);
 	vec3 middle = MODEL_MATRIX[3].xyz;
@@ -58,7 +58,7 @@ const CLOUD := """
 shader_type spatial;
 render_mode world_vertex_coords, unshaded, shadows_disabled;
 """ + LIGHT + """
-void vertex() { // it wells up, rolls over itself on its way to you, and falls in
+void vertex() { // the cloud wells up, rolls over and over on the way to the player, and falls in
 	float s = clock - INSTANCE_CUSTOM.x, seed = INSTANCE_CUSTOM.y;
 	vec3 rolls = vec3(INSTANCE_CUSTOM.z, 0.0, INSTANCE_CUSTOM.w), middle = MODEL_MATRIX[3].xyz, off = VERTEX - middle;
 	float far = length(rolls), big = smoothstep(0.0, 0.5, s) * (0.7 + 0.3 * min(s * 0.5, 1.0)) * (1.0 - smoothstep(2.9, 4.4, s)) * step(0.0, s) * step(s, 4.4);
@@ -67,7 +67,7 @@ void vertex() { // it wells up, rolls over itself on its way to you, and falls i
 	off = turn * off * big;
 	VERTEX = middle + off + rolls * (1.0 - exp(-max(s, 0.0) * 1.25)) + vec3(0.0, 0.35 * s, 0.0);
 	vec3 n = turn * normalize(NORMAL);
-	float up = clamp(0.5 + off.y / max(length(MODEL_MATRIX[1].xyz) * big, 0.01), 0.0, 1.0); // black where it touches the ground
+	float up = clamp(0.5 + off.y / max(length(MODEL_MATRIX[1].xyz) * big, 0.01), 0.0, 1.0); // black where the cloud touches the ground
 	COLOR.rgb *= light_on(VERTEX, n) * mix(0.4, 1.15, up);
 }
 void fragment() { ALBEDO = COLOR.rgb; }
@@ -77,7 +77,7 @@ shader_type spatial;
 render_mode world_vertex_coords, unshaded, shadows_disabled;
 uniform float ground = 0.0;
 """ + LIGHT + """
-void vertex() { // it's thrown, bounces off the floor once at most, and is gone
+void vertex() { // the grit is thrown, bounces off the floor once at most, and is gone
 	float s = clock - INSTANCE_CUSTOM.x, seed = INSTANCE_CUSTOM.y;
 	vec3 middle = MODEL_MATRIX[3].xyz, off = VERTEX - middle;
 	mat3 turn = turned(normalize(vec3(seed - 0.4, 0.5, 0.7 - seed)), s * (4.0 + 9.0 * seed));
@@ -96,9 +96,9 @@ render_mode unshaded, blend_add, depth_draw_never, cull_front, fog_disabled, sha
 uniform vec3 color = vec3(1.0, 0.72, 0.36);
 uniform float clock = 0.0;
 uniform float much = 1.0;
-uniform float sill = 0.6; // where in it the floor is that it comes out of
+uniform float sill = 0.6; // where in the shaft the floor is that the light comes out of
 varying vec3 at;
-varying vec3 here; // the same place, in the box that it fills
+varying vec3 here; // the same place, in the box that the shaft fills
 varying flat vec3 eye;
 float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void vertex() {
@@ -160,7 +160,7 @@ static func many(count: int, mesh: Mesh = null) -> MultiMesh:
 	all.visible_instance_count = 0
 	return all
 
-# A lump of dust one metre across: small blocks in a heap of balls, and only the sides of them you can see.
+# A lump of dust one metre across: small blocks in a heap of balls, and only the sides of the blocks the player can see.
 static func lump() -> ArrayMesh:
 	if ball:
 		return ball
@@ -212,7 +212,7 @@ func _init(from: Node3D) -> void:
 		it[0].custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
 		add_child(it[0])
 
-# What the browser has to have drawn once before it's needed (warm_up in arena.gd).
+# What the browser has to have drawn once before the drawing is needed (warm_up in arena.gd).
 static func samples() -> Array:
 	var all := []
 	for of: Array in [["shard", null], ["cloud", lump()], ["grit", null]]:
@@ -226,7 +226,7 @@ static func samples() -> Array:
 	all.append(Arena.mesh_box(Vector3.ONE * 0.1, look("shaft")))
 	return all
 
-# It falls from `high` over where it'll lie.
+# The shard falls from `high` over where the shard will lie.
 func shard(at: Transform3D, size: Vector3, color: Color, high: float, when := clock) -> void:
 	if next_shard >= SHARDS:
 		return
@@ -237,7 +237,7 @@ func shard(at: Transform3D, size: Vector3, color: Color, high: float, when := cl
 	next_shard += 1
 	all.visible_instance_count = next_shard
 
-# rolls: how far it goes, in metres.
+# rolls: how far the cloud goes, in metres.
 func cloud(at: Vector3, rolls: Vector3, size: float, when := clock) -> void:
 	var all := clouds.multimesh
 	all.set_instance_transform(next_cloud, Transform3D(Basis(Vector3.UP, randf() * TAU).scaled_local(Vector3(randf_range(0.85, 1.3), randf_range(0.7, 1), randf_range(0.85, 1.3)) * size), at))
@@ -257,7 +257,7 @@ func grit(at: Vector3, rolls: Vector3, size: float, when := clock) -> void:
 static func dust() -> Color:
 	return Color("7d7061").darkened(randf() * 0.45)
 
-# Something has landed there: a ring of it along the floor.
+# Something has landed there: a ring of dust along the floor.
 func ring(at: Vector3, many_of: int, far: float, size := 0.22) -> void:
 	for k in many_of:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
@@ -270,7 +270,7 @@ func new_floor(y: float, lights: Array) -> void:
 	lamps = lights
 	grits.material_override.set_shader_parameter("ground", y)
 
-# Light that comes up out of something. at: the middle of it, on the floor, and how far down and up it goes.
+# Light that comes up out of a hole. at: the middle of the hole, on the floor, and how far down and up the light goes.
 func shaft(on: Node3D, at: Vector3, size: Vector2, down: float, up: float, much := 1.0, color := Color(1, 0.72, 0.36)) -> MeshInstance3D:
 	var m := look("shaft", {sill = down / (down + up), much = much, color = Vector3(color.r, color.g, color.b)})
 	var it := Arena.mesh_box(Vector3.ONE, m, at + Vector3.UP * (up - down) / 2)

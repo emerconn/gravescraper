@@ -1,37 +1,37 @@
 extends "res://game/enemy.gd"
-# The bloated: so full of gas that it floats. It climbs out of its grave thin, swells up and drifts after you, over walls and
-# gaps. Shoot its belly and it bursts, raining acid on everyone below, you too (downpour.gd). Above you it bursts by itself.
-# Every hole lets out a jet of gas that pushes it away, so you can steer it over the others first.
-# A deadly headshot doesn't burst it: it lets go of all its gas at once and whizzes off like a balloon.
-# One that has lost its gas and was raised again walks, like any other zombie.
+# The bloated: so full of gas that the body floats. The bloated climbs out of the grave thin, swells up and drifts after the player, over walls and
+# gaps. Shoot the belly and the bloated bursts, raining acid on everyone below, the player too (downpour.gd). Above the player the bloated bursts without a shot.
+# Every hole lets out a jet of gas that pushes the bloated away, so the player can steer the bloated over the other enemies first.
+# A deadly headshot doesn't burst the bloated: the bloated lets go of all the gas at once and whizzes off like a balloon.
+# A bloated that has lost the gas and was raised again walks, like any other zombie.
 
 const Downpour := preload("res://game/downpour.gd")
-const LOW := 2.0 # how high its feet hang above the floor
+const LOW := 2.0 # how high the feet hang above the floor
 const HIGH := Arena.WALL_H + 0.4 # and over a wall
 const FILL := 1.7 # seconds to swell up
-const FUSE := {near = 1.3, time = 1.8} # this close to right above you it begins to burst, and how long that takes
+const FUSE := {near = 1.3, time = 1.8} # this close to right above the player the bloated begins to burst, and how long bursting takes
 const LEAK := 1.6 # seconds of whizzing about
-const MIDDLE := 1.48 # of its belly, above its feet
+const MIDDLE := 1.48 # of the belly, above the feet
 const GAS := Color("a9c84a")
 
 static var boils: Mesh
 
-var air := 0.0 # how full it is, 0-1
-var fuse := 0.0 # seconds since it began to burst
+var air := 0.0 # how full the bloated is, 0-1
+var fuse := 0.0 # seconds since the bloated began to burst
 var pressure: Node
 var empty := false # for good
 var leaking := false
 var in_head := false # where the last hit was
 var burst_open := false
 var blisters := MeshInstance3D.new()
-var drift := Vector3.ZERO # where hits push it
+var drift := Vector3.ZERO # where hits push the bloated
 var holes: Array[Array] = [] # [where in the belly, seconds of gas left]
 var lean := Vector3.ZERO # of the whole body
 var rolling := 0.0
 var high := LOW
 var out_by := Vector3.INF # the way out from under a walkway (rig.gd)
 var was := Vector3.ZERO
-var tossed := false # by you, so it bursts on whatever it meets
+var tossed := false # by the player, so the bloated bursts on whatever the body meets
 var wait_drip := 0.0
 var gurgle := randf_range(1, 3)
 
@@ -40,7 +40,7 @@ func _ready() -> void:
 	super()
 	carry = 3
 	lame = -1
-	skin.emission = Color("4fc80a") # the light in it shines through
+	skin.emission = Color("4fc80a") # the light in the belly shines through
 	if not boils:
 		boils = make_boils()
 	blisters.mesh = boils
@@ -55,7 +55,7 @@ func round_hull() -> void:
 	hull.rotation.x = 0
 	hull.position.y = 1.25 * size
 
-# Its floating self: neither in its grave, nor limp, nor stuck to a wall.
+# Floating: neither in the grave, nor limp, nor stuck to a wall.
 func floats() -> bool:
 	return not empty and rising <= 0 and not parts and getting_up <= 0 and dying <= 0
 
@@ -121,7 +121,7 @@ func _physics_process(delta: float) -> void:
 	if tossed and (get_slide_collision_count() or drift.length() < 5 or arena.near(position + Vector3.DOWN * 0.6, 1.9).size() > 1):
 		hurt(health * 100 + 1)
 
-# On somebody's arm, by a leg (throat.gd). It strains upwards and turns, and fills up until it bursts.
+# On the player's arm, by a leg (throat.gd). The bloated strains upwards and turns, and fills up until the belly bursts.
 func balloon(delta: float, _floor_y: float) -> void:
 	stride += delta * (1.5 + fuse * 5)
 	flinch = move_toward(flinch, 0, 0.07)
@@ -153,7 +153,7 @@ func look_around(to: Vector3) -> void:
 		return
 	think = 0.25
 	sees = arena.ray(belly(), arena.player.camera.global_position, Arena.WORLD).is_empty()
-	unseen = 0.0 if sees or position.distance_to(was) > 0.1 else unseen + 0.25 # it can't be stuck while it moves
+	unseen = 0.0 if sees or position.distance_to(was) > 0.1 else unseen + 0.25 # the bloated can't be stuck while moving
 	was = position
 	high = LOW
 	var way := to.normalized()
@@ -166,22 +166,22 @@ func look_around(to: Vector3) -> void:
 	var below: bool = position.y < ground + arena.rig.HIGH - 1
 	if not below or unseen > 2 or out_by != Vector3.INF and Vector2(out_by.x - position.x, out_by.z - position.z).length() < 0.3:
 		out_by = Vector3.INF
-	if below and arena.rig.covers(belly()): # it's too big to get about below them
+	if below and arena.rig.covers(belly()): # the bloated is too big to get about below the walkways
 		var up: Array[Vector3] = arena.rig.way_up(belly(), true)
 		if up:
 			out_by = up[0]
-	hull.shape.height = (2.5 if out_by == Vector3.INF else 2.2) * size # it ducks, or it would be stuck between the floor and the steel
-	if out_by != Vector3.INF: # all of it, not only its middle
+	hull.shape.height = (2.5 if out_by == Vector3.INF else 2.2) * size # the bloated ducks, or the body would be stuck between the floor and the steel
+	if out_by != Vector3.INF: # all of the body, not only the middle
 		high = 0.05
 		return
 	for off: Vector3 in [Vector3.ZERO, way * 1.4, way * 2.8, way.cross(Vector3.UP) * 1.1, way.cross(Vector3.UP) * -1.1]:
-		if arena.rig.covers(Vector3(position.x + off.x, ground + 1, position.z + off.z)): # over its railing, and it hangs there above you
+		if arena.rig.covers(Vector3(position.x + off.x, ground + 1, position.z + off.z)): # over the walkway's railing, and the bloated hangs there above the player
 			high = maxf(high, ground + arena.rig.HIGH + arena.rig.RAIL + 0.15 - maxf(ground, arena.player.position.y))
 
 func belly() -> Vector3:
 	return position + Vector3.UP * MIDDLE * size
 
-# Right over you: it draws in everything it has, brighter and faster, and then there's no holding it.
+# Right over the player: the bloated draws in all the gas, brighter and faster, and then there's no holding the gas.
 func squeeze(delta: float) -> void:
 	var before := fuse
 	fuse += delta
@@ -231,7 +231,7 @@ func puff(at: Vector3, way: Vector3, amount: int, power: float) -> void:
 	b.smallest = 0.3
 	b.shrinks = true
 
-# --- How it dies ---
+# --- How the bloated dies ---
 
 func hurt(amount: int, head := false) -> void:
 	if burst_open:
@@ -261,7 +261,7 @@ func blow_up() -> void:
 	if not leaking:
 		super()
 
-# Whizzes about, letting out its last breath.
+# Whizzes about, letting out the last breath.
 func last_moments(delta: float) -> void:
 	if not leaking:
 		super(delta)
@@ -290,10 +290,10 @@ func last_moments(delta: float) -> void:
 func limp(joined := true) -> void:
 	leaking = false
 	super(joined)
-	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO) # it was leaning
+	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO) # the body was leaning
 	lean = Vector3.ZERO
 
-# A KABOOM: the gas in it catches fire all at once. No acid: that would be your own fault for picking up a power-up.
+# A KABOOM: the gas in the belly catches fire all at once. No acid: acid would be the player's own fault for picking up a power-up.
 func swept(way: Vector3) -> void:
 	if health <= 0 or not floats():
 		super(way)
@@ -302,7 +302,7 @@ func swept(way: Vector3) -> void:
 	arena.explode(belly(), 2.6)
 	arena.by_itself(go_off.bind(true))
 
-# The skin gives way: rags of it everywhere, everything that hung from it, and a shower of acid.
+# The skin gives way: rags of skin everywhere, everything that hung from the skin, and a shower of acid.
 func go_off(burnt := false) -> void:
 	arena.hush(pressure)
 	if clutch:
@@ -351,11 +351,11 @@ func go_off(burnt := false) -> void:
 	queue_free()
 	arena.enemy_died(self)
 
-# --- What it shrugs off ---
+# --- What the bloated shrugs off ---
 
 func lose(i: int) -> void:
 	super(i)
-	if i > 1 and not empty: # it doesn't need legs
+	if i > 1 and not empty: # the bloated doesn't need legs
 		toppling = 0
 		crawling = false
 		if parts.is_empty():
@@ -391,9 +391,9 @@ func rise_again() -> void:
 	super()
 	set_hull()
 
-# --- How it looks and moves ---
+# --- How the bloated looks and moves ---
 
-# The belly, the arms and the neck, as full as it is now.
+# The belly, the arms and the neck, as full as the bloated is now.
 func swell() -> void:
 	var full := lerpf(0.52, 1, smoothstep(0, 1, air)) * (1 + sin(stride * 1.3) * 0.022 + sin(fuse * fuse * 9) * 0.05 * minf(fuse, 1) + 0.2 * fuse / FUSE.time)
 	var chest: Vector3 = Bodies.shape(kind, "chest")[0]
@@ -404,13 +404,13 @@ func swell() -> void:
 			arm.node.position.x = (k * 2 - 1) * (chest.x / 2 * full * 0.88 + 0.05)
 			arm.node.position.y = arm.at.y - 0.2 * air
 	if not pieces[1].has("part"):
-		pieces[1].node.position = Vector3(0, chest.y * lerpf(0.8, 0.93, air), lerpf(-0.03, -0.24, air)) # sinks into it
+		pieces[1].node.position = Vector3(0, chest.y * lerpf(0.8, 0.93, air), lerpf(-0.03, -0.24, air)) # the head sinks into the chest
 	blisters.scale = Vector3.ONE * (1 + 0.14 * fuse / FUSE.time)
 	if cold <= 0 and frozen <= 0:
 		var glow := 0.03 + 0.02 * sin(stride * 1.3) + 0.2 * flinch + 0.42 * pow(sin(fuse * fuse * 6), 2) # faster and faster
 		skin.emission_energy_multiplier = glow * smoothstep(0, 1, air)
 
-# Dangling, everything trailing behind the way it drifts. Its head lolls and looks for you.
+# Dangling, everything trailing behind the drifting body. The head lolls and looks for the player.
 func hang() -> void:
 	var here := basis.inverse() * velocity
 	var to := Vector3(clampf(here.z * 0.07, -0.5, 0.5), 0, clampf(-here.x * 0.07, -0.5, 0.5))
@@ -419,7 +419,7 @@ func hang() -> void:
 	var pivot := Vector3.UP * MIDDLE * size
 	body.transform = Transform3D(turned.scaled(Vector3.ONE * size), pivot - turned * pivot)
 	var loose := smoothstep(0.4, 1, air)
-	var tight := clampf(fuse * 2, 0, 1) # its limbs stick out as it's about to go
+	var tight := clampf(fuse * 2, 0, 1) # the limbs stick out as the bloated is about to burst
 	turn(HIPS, 0.1 * loose - lean.x * 0.4, 0, -lean.z * 0.4, 0.08)
 	turn(0, -0.08 + sin(stride * 0.6) * 0.05 + jolt.x, jolt.y, jolt.z, 0.1)
 	var you: Vector3 = (pieces[1].node.get_parent() as Node3D).global_basis.inverse() * (arena.player.camera.global_position - pieces[1].node.global_position)
@@ -433,7 +433,7 @@ func hang() -> void:
 		turn(2 + k * 2, (0.12 + sin(t * 0.7) * 0.2 - here.z * 0.16) * loose + tight * 0.4, 0, side * (0.1 + sin(t * 0.5) * 0.06 + tight * 0.4) + shiver, 0.07)
 		turn(7 + k * 2, -(0.35 + sin(t * 0.7 + 0.8) * 0.25) * loose + tight * 0.3, 0, 0, 0.07)
 
-# It runs over: drops on the floor below tell you where it hangs without looking up.
+# The bloated runs over: drops on the floor below tell the player where the bloated hangs without looking up.
 func drip(delta: float) -> void:
 	gurgle -= delta
 	if gurgle <= 0:
@@ -455,7 +455,7 @@ func drip(delta: float) -> void:
 		if under:
 			arena.splat(under.position, under.normal, randf_range(0.12, 0.3), Color("6f9c20"))
 
-# Blisters full of light, and what you see glowing inside once it has a hole.
+# Blisters full of light, and what the player sees glowing inside once the belly has a hole.
 static func make_boils() -> Mesh:
 	var root := Node3D.new()
 	var lit := Arena.glow(Orb.ACID, 0.9)

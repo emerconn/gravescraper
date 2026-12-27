@@ -93,7 +93,7 @@ try {
 	await sleep(800);
 	await both('one is in the menu');
 	await a.click(576, 200);
-	const other = (await a.cmd('Target.createTarget', {url: 'about:blank'})).targetId; // like someone who goes off to send the link
+	const other = (await a.cmd('Target.createTarget', {url: 'about:blank'})).targetId; // like a player who goes off to send the link
 	await sleep(4500);
 	console.log('hidden:', await a.js('document.hidden'));
 	await both('one looks at another tab');

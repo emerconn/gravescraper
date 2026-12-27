@@ -1,7 +1,7 @@
 extends RefCounted
-# What bosses do to the roof: cracks, pits, and pieces torn out of the parapet and the floor. All of it belongs to the floor it's on
-# and goes with it. Nobody can fall where something is missing, because the invisible fence stays, but what you throw can.
-# With friends it's done on each machine for itself (deed in enemy.gd). `list` is for whoever comes later.
+# What bosses do to the roof: cracks, pits, and pieces torn out of the parapet and the floor. All the damage belongs to the damaged floor
+# and goes with the floor. Nobody can fall where something is missing, because the invisible fence stays, but what the player throws can.
+# With friends each machine does the damage alone (deed in enemy.gd). `list` is for a friend who comes later.
 
 const Arena := preload("res://game/arena.gd")
 
@@ -22,7 +22,7 @@ static func again(arena: Node3D, all: Array) -> void:
 					if lump:
 						lump.queue_free()
 
-# What's put back where something was torn out. It has a body of its own: whatever is added to the one of the whole floor
+# What's put back where something was torn out. The patch has a separate physics body: whatever is added to the body of the whole floor
 # makes physics put all of that together again, which took 4 ms.
 static func patches(arena: Node3D) -> Node3D:
 	var root: Node3D = arena.level.get_node_or_null("patches")
@@ -32,7 +32,7 @@ static func patches(arena: Node3D) -> Node3D:
 		arena.level.add_child(root)
 	return root
 
-# All the solid things of this floor, and all you see of them.
+# All the solid shapes of this floor, and everything the player sees of the shapes.
 static func shapes(arena: Node3D) -> Array:
 	var all := []
 	for root: Node3D in [arena.level, patches(arena)]:
@@ -47,7 +47,7 @@ static func boxes(arena: Node3D) -> Array:
 static func rubble_look(arena: Node3D) -> Color:
 	return Color(arena.Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).stone)
 
-# Whether this cell can be torn out: nobody and nothing on it or next to it, and never where people have to get past.
+# Whether this cell can be torn out: nobody and nothing on the cell or next to the cell, and never where players and enemies have to get past.
 static func can_tear(arena: Node3D, c: Vector2i) -> bool:
 	if arena.Floors.kept_clear(c, arena.wave) or not range(9).all(func(k: int) -> bool: return arena.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") == "."):
 		return false
@@ -55,7 +55,7 @@ static func can_tear(arena: Node3D, c: Vector2i) -> bool:
 	return arena.player.position.distance_to(at) > 3.0 and (not arena.coop or arena.coop.mates.values().all(func(m: Node3D) -> bool: return m.global_position.distance_to(at) > 3.0)) \
 		and arena.get_tree().get_nodes_in_group("shops").all(func(s: Node3D) -> bool: return s.global_position.distance_to(at) > 3.0)
 
-# Tears a cell out of the floor, and returns the lump. What's left is a hole you can see down, and throw them into.
+# Tears a cell out of the floor, and returns the lump. What's left is a hole the player can see down, and throw enemies into.
 static func hole(arena: Node3D, at: Vector3) -> Node3D:
 	var c: Vector2i = arena.cell_of(at)
 	if arena.map.get(c) != ".":
@@ -89,7 +89,7 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 		var all := [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(c)
-		for k in 26: # its broken edge, and what held it together
+		for k in 26: # the hole's broken edge, and what held the floor together
 			var side := k % 4
 			var along := rng.randf_range(-0.95, 0.95)
 			var edge := Vector3(along, 0, 0.97).rotated(Vector3.UP, side * PI / 2)
@@ -117,7 +117,7 @@ static func cracks(arena: Node3D, at: Vector3, reach: float, many := 9) -> void:
 		var off := Vector3(cos(a), 0, sin(a)) * randf_range(-0.2, 0.2) * reach
 		arena.splat(at + off, Vector3.UP, reach * randf_range(0.7, 1.5), Color("0b0a09"), 0.03)
 
-# A hole somebody came up through. The floor can't be seen through there, but black among the broken slabs looks like it.
+# A hole an enemy came up through. The floor can't be seen through there, but black among the broken slabs looks like a hole.
 static func pit(arena: Node3D, at: Vector3, wide: float) -> void:
 	list(arena).append(["pit", at, wide])
 	var root := Node3D.new()
@@ -137,7 +137,7 @@ static func pit(arena: Node3D, at: Vector3, wide: float) -> void:
 		var size := Vector3(rng.randf_range(0.3, 0.75), rng.randf_range(0.12, 0.22), rng.randf_range(0.4, 0.8)) * lerpf(0.6, 1.0, minf(wide / 3, 1))
 		var lean := Basis(out.cross(Vector3.UP), -rng.randf_range(0.25, 0.95)) * Basis(Vector3.UP, atan2(out.x, out.z))
 		all.append([Transform3D(lean, out * wide * rng.randf_range(0.46, 0.56) + Vector3.UP * size.z * 0.22), size, Arena.matte((stone * rng.randf_range(0.55, 1.05)).clamp())])
-		if k % 3 == 0: # what held it together
+		if k % 3 == 0: # what held the floor together
 			var bent := lean * Basis(Vector3.RIGHT, rng.randf_range(0.4, 1.3))
 			all.append([Transform3D(bent, out * wide * 0.44 + Vector3.UP * 0.3), Vector3(0.03, rng.randf_range(0.5, 1.1), 0.03), Arena.matte(Color("5a3a28"))])
 		all.append([Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * 3), out * wide * rng.randf_range(0.6, 0.95) + Vector3.UP * 0.05), Vector3.ONE * rng.randf_range(0.08, 0.22), Arena.matte((stone * rng.randf_range(0.5, 1.0)).clamp())])
@@ -163,7 +163,7 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 				break
 		shape.disabled = true
 		var ends := [-size[axis] / 2, clampf(off[axis] - wide / 2, -size[axis] / 2, size[axis] / 2), clampf(off[axis] + wide / 2, -size[axis] / 2, size[axis] / 2), size[axis] / 2]
-		for k: int in [0, 2]: # what's left of it on both sides
+		for k: int in [0, 2]: # what's left of the parapet on both sides
 			var long: float = ends[k + 1] - ends[k]
 			if long < 0.2:
 				continue
@@ -176,7 +176,7 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		var teeth := []
 		var from := Vector3(shape.position.x, 0, shape.position.z)
 		var n := int((ends[2] - ends[1]) / 0.28)
-		for k in n: # and of the piece itself
+		for k in n: # and of the piece
 			var u := (k + 0.5) / n
 			if wide > 4 and absf(u * 2 - 1) < 0.75: # wide enough to look down through
 				continue
@@ -204,7 +204,7 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		return true
 	return false
 
-# A lamp or whatever else stood on it goes too.
+# A lamp or whatever else stood on the parapet goes too.
 static func clear_away(arena: Node3D, at: Vector3, reach: float, axis: int) -> void:
 	for n in boxes(arena):
 		if n is OmniLight3D or n is MeshInstance3D and n.mesh is BoxMesh and maxf(n.mesh.size.x, n.mesh.size.z) < 0.7 and n.position.y > Arena.PARAPET_H - 0.1:

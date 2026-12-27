@@ -1,22 +1,22 @@
 extends Node
-# How much this computer gets to draw. It finds that out by itself, and nobody should ever notice.
+# How much this computer gets to draw. The game finds that out unasked, and the player should never notice.
 #   3  everything
 #   2  a little less sharp, without what's only there for a strong chip (use_hdr_2d, crowd shadows, wet mirrors)
-#   1  an ordinary laptop with nothing but its processor to draw with: half as sharp, no smoothed edges (MSAA)
+#   1  an ordinary laptop with nothing but the processor to draw with: half as sharp, no smoothed edges (MSAA)
 #   0  whatever still runs: as little as you can play with. Enemies who come from now on throw no shadow, only walls do. What you have to see to stay alive is never less
 # How something new joins in:
-#   const Quality := preload("res://game/quality.gd"), and then `if Quality.level >= 2`, as often as you like: it's only a number.
-#   Whatever stands there already hears of a change: `arena.quality.changed.connect(...)`. It comes in the middle of a fight, so it may only show, hide, thin out or shorten.
+#   const Quality := preload("res://game/quality.gd"), and then `if Quality.level >= 2`, as often as you like: the level is only a number.
+#   Whatever stands there already hears of a change: `arena.quality.changed.connect(...)`. The change comes in the middle of a fight, so the listener may only show, hide, thin out or shorten.
 #   What makes the browser compile shaders again (MSAA, use_hdr_2d, glow, how shadows are filtered) goes into `rebuild`, which only runs while loading, before `warm_up`.
-#   Measure it at `quality 2` as well, and never take away what you'd aim at, hear about or run from.
+#   Measure the new effect at `quality 2` as well, and never take away what the player would aim at, hear about or run from.
 # For tests and pictures: ?quality=2 in the address, or `quality 2` in the console. Neither is remembered.
 
 signal changed
 
 const NAMES := ["LOWEST", "LOW", "HIGH", "FULL"]
-# On top of what the browser says about each frame: how long it was, how long the main thread worked, and when the chip was done with
-# it. No browser tells you the last one. But you can put a mark behind a picture and ask every millisecond whether it's there yet.
-# What comes back is the last time that it wasn't: while the main thread is busy nobody asks, and that's no reason to blame the chip.
+# On top of what the browser says about each frame: how long the frame was, how long the main thread worked, and when the chip was done with
+# the picture. No browser tells when the chip was done. But the page can put a mark behind a picture and ask every millisecond whether the mark is there yet.
+# What comes back is the last time that the mark wasn't there: while the main thread is busy nobody asks, and a busy thread is no reason to blame the chip.
 const WATCH := """
 if (!window.pace) {
 	const gl = document.getElementById('canvas').getContext('webgl2'), raf = window.requestAnimationFrame.bind(window);
@@ -26,7 +26,7 @@ if (!window.pace) {
 		const from = performance.now();
 		f(t);
 		const to = performance.now();
-		if (last) frames.push((t - last).toFixed(2), worked.toFixed(2)); // t: when the screen was ready for it, without what this page made of that
+		if (last) frames.push((t - last).toFixed(2), worked.toFixed(2)); // t: when the screen was ready for the frame, without what this page made of that time
 		last = t;
 		worked = to - from;
 		if (to - asked < 100) return;
@@ -50,35 +50,35 @@ if (!window.pace) {
 	window.pace.what = (name ? gl.getParameter(name.UNMASKED_RENDERER_WEBGL) : '') + '|' + (steps.length > 7 ? steps[Math.floor(steps.length / 5)] : 0);
 }
 window.pace.what"""
-# How many dots there are to a point on the page. The browser says it, and the engine makes the window that sharp.
+# How many dots there are to a point on the page. The browser says the number, and the engine makes the window that sharp.
 const DOTS := """(most => {
 	const real = window.real_dots ??= Object.getOwnPropertyDescriptor(window, 'devicePixelRatio').get;
 	Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => {
 		const now = real.call(window), less = most / innerHeight;
-		return less < now * 0.85 ? less : now; // or it's blurred for next to nothing
+		return less < now * 0.85 ? less : now; // or the picture is blurred for next to nothing
 	}});
 	return Math.floor(innerWidth * devicePixelRatio) + ' ' + Math.floor(innerHeight * devicePixelRatio);
 })(%d)"""
 const MOST := 100000
-# How big a share of its lines each level draws at most, and how long a frame may take before it goes down from there, in ms. The
-# further down, the longer: another step costs more of the picture by then than it gives back.
+# How big a share of the screen's lines each level draws at most, and how long a frame may take before the level goes down from there, in ms. The
+# further down, the longer: another step costs more of the picture by then than the step gives back.
 const SHARES := [0.42, 0.55, 0.75, 1.0]
 const LEAST := 0.33
-const LINES := 360.0 # and never fewer than these, or you'd read nothing on your gun
-const IN_GRAVE := 0.7 # the menu is written on its walls
+const LINES := 360.0 # and never fewer lines, or the player would read nothing on the gun
+const IN_GRAVE := 0.7 # the menu is written on the grave's walls
 const SLOW := [19.0, 13.5, 11.5, 10.0]
-const WINDOW := [900, 1100, 1500, MOST] # the lines of the whole window, with the display on it: twice as dear as all of the world behind it
-const LOOKS := 1.5 # seconds that it looks at, twice, before it does something
+const WINDOW := [900, 1100, 1500, MOST] # the lines of the whole window, with the display on top: twice as dear as all of the world behind the display
+const LOOKS := 1.5 # seconds that the judge looks at, twice, before the judge does something
 const PROVES := 20.0 # and how long something new has to go well
-const AGAIN := 300.0 # until it tries again what didn't work, and twice as long each time after that
-const EASES := false # whether a lower level is less work for the main thread. Nothing in the game is yet: whoever adds the first (shadows from every lamp, wind) turns it on, and then a slow processor steps down as well
+const AGAIN := 300.0 # until the judge tries again what didn't work, and twice as long each time after that
+const EASES := false # whether a lower level is less work for the main thread. Nothing in the game is yet: the change that adds the first such effect (shadows from every lamp, wind) turns EASES on, and then a slow processor steps down as well
 const AFTER_BLAST := 25.0 # seconds after a KABOOM
 
 static var level := 3
-static var sharp := 1.0 # the share of its lines that the world is drawn with now
+static var sharp := 1.0 # the share of the screen's lines that the world is drawn with now
 
 # All of this stays when you die and everything is built again.
-static var wish := -1 # what you chose: a level, or -1 when it should find out
+static var wish := -1 # what the player chose: a level, or -1 when the game should find out
 static var judge := Judge.new()
 static var kept := [] # what's in the settings about this computer
 static var watches := false
@@ -89,24 +89,24 @@ var arena: Node3D
 var asks := 0.0
 var was_in := false
 
-# Knows nothing about the game: it's given the length of each frame, and says how much to draw. All times in ms, but patience in seconds.
+# Knows nothing about the game: the judge is given the length of each frame, and says how much to draw. All times in ms, but patience in seconds.
 class Judge:
 	var beat := 0.0 # how long the screen shows each picture, 0 when nobody knows yet
-	var share := 1.0 # what the chip can do: how many of its lines
+	var share := 1.0 # what the chip can do: how many of the screen's lines
 	var most := 3 # what the main thread can do: a level
-	var before := [] # what it was when we last tried for more, while that isn't proven
-	var patience := PROVES # so long it has to go well before it tries for more
+	var before := [] # the share and level when the judge last tried for more, while the new level isn't proven
+	var patience := PROVES # so long the frames have to go well before the judge tries for more
 	var fails := 0 # how often that was no good
-	var well := 0.0 # seconds since the last change that all of it went well
+	var well := 0.0 # seconds since the last change that all frames went well
 	var slow := 0 # looks in a row that were too slow
 	var late := 0
 	var resting := 3.0
 	var frames: Array[float] = []
 	var works: Array[float] = []
 	var chips: Array[float] = []
-	var why := "" # it last went down
-	var hoped := [] # what the main thread had before it was given less, and how long it worked then
-	var innocent := false # it was no use
+	var why := "" # the level last went down
+	var hoped := [] # what the main thread had before the thread was given less, and how long the thread worked then
+	var innocent := false # giving the main thread less was no use
 	var eases := EASES
 
 	func level() -> int:
@@ -127,13 +127,13 @@ class Judge:
 	func proven() -> Array:
 		return before if before else [share, most]
 
-	# How long one may be: what the screen gives you, or 100 a second if that's more.
+	# How long a frame may be: what the screen gives, or a hundredth of a second if the screen gives less.
 	func allowed() -> float:
 		return maxf(SLOW[level()], beat * 1.09)
 
 	# Whether anything has changed.
 	func feed(frame: float, work: float) -> bool:
-		if frame > 250: # the tab was away, or something big was built. Unless they're all like that
+		if frame > 250: # the tab was away, or something big was built. Unless all frames are like that
 			late += 1
 			if late < 4:
 				rest(1.0)
@@ -172,8 +172,8 @@ class Judge:
 			well += secs
 			return tries_more()
 		well = 0
-		# Who is it waiting for? If it's neither, then the browser is saving power, or something else is busy. Less to draw wouldn't help.
-		var by_chip := chip > long and chip - work > long * 0.4 # it still wasn't done with one picture when the next was begun. In Chrome it's five behind by then
+		# What is the frame waiting for? If neither chip nor processor, then the browser is saving power, or something else is busy. Less to draw wouldn't help.
+		var by_chip := chip > long and chip - work > long * 0.4 # the chip still wasn't done with one picture when the next was begun. In Chrome the chip is five behind by then
 		var by_thread := eases and not innocent and most > 0 and (work > long * 0.85 or long > 17.5 and long < (work + beat) * 1.05)
 		slow = slow + 1 if by_chip or by_thread else 0
 		if slow < 2:
@@ -192,14 +192,14 @@ class Judge:
 		why = "chip" if by_chip else "processor"
 		patience = AGAIN * pow(2, fails)
 		slow = 0
-		rest(1.0) # there are still a few of the old ones on their way
+		rest(1.0) # there are still a few of the old frames on the way
 		return was != [share, most]
 
 	func tries_more() -> bool:
 		if before and well >= PROVES:
 			before = []
 			patience = PROVES
-			return true # so it's written down
+			return true # so the level is written down
 		if well < patience or share >= 1 and most >= 3:
 			return false
 		before = [share, most]
@@ -211,7 +211,7 @@ class Judge:
 		rest(0.5)
 		return true
 
-	# The middle of all of them, without the longest ones: a single late frame says nothing.
+	# The middle of all frames, without the longest frames: a single late frame says nothing.
 	static func usual(from: Array[float]) -> float:
 		if from.is_empty():
 			return 0.0
@@ -238,7 +238,7 @@ func _ready() -> void:
 		if kept.size() == 3:
 			judge.share = kept[0]
 			judge.most = kept[1]
-			judge.innocent = today() - kept[2] < 7 # a new version may have more for it to do
+			judge.innocent = today() - kept[2] < 7 # a new version may have more for the main thread to do
 		else:
 			judge.share = first_guess(chip)
 	apply()
@@ -249,14 +249,14 @@ func watch() -> String:
 	if watches or not auto() or not OS.has_feature("web"):
 		return ""
 	var what := str(JavaScriptBridge.eval(WATCH, true)).split("|")
-	watches = what.size() == 2 # if not, it didn't work, and everything stays as it is
+	watches = what.size() == 2 # if not, the watch didn't work, and everything stays as before
 	if not watches:
 		return ""
 	if float(what[1]) > 0:
 		judge.beat = clampf(float(what[1]), 1000.0 / 240, 50)
 	return what[0]
 
-# So the first minute isn't the worst one. It goes up from there if that was too little.
+# So the first minute isn't the worst minute. The level goes up from there if the guess was too low.
 static func first_guess(chip: String) -> float:
 	for weak: Array in [["SwiftShader", 0], ["llvmpipe", 0], ["Basic Render", 0], ["HD Graphics", 1], ["Mali", 1], ["Adreno", 1]]:
 		if weak[0] in chip:

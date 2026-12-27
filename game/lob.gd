@@ -1,5 +1,5 @@
 extends Node3D
-# Something that's thrown and flies in a curve until it hits something. What happens then is up to whoever threw it.
+# Something thrown that flies in a curve until the lob hits something. What happens then is up to the thrower.
 
 const Arena := preload("res://game/arena.gd")
 
@@ -7,8 +7,8 @@ var arena: Node3D
 var velocity := Vector3.ZERO
 var spin := Vector3.ZERO
 var falls := 15.0
-var trail := Color.TRANSPARENT # of dust or embers behind it
-var lands: Callable # with where it is, and what's under it
+var trail := Color.TRANSPARENT # of dust or embers behind the lob
+var lands: Callable # with where the lob is, and what's under the lob
 var life := 6.0
 
 func _ready() -> void:

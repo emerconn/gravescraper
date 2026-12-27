@@ -1,19 +1,19 @@
 extends "res://game/brute.gd"
-# The boss of floor 5, the one that charges. Somebody buried it with a church bell over its head, a gravestone chained to its arm
-# and every cross they had in its back, and none of it helped.
-# It paws the ground, puts the stone in front of it and comes. It can't turn much, so step aside: it runs on into a wall or through
-# the parapet, its bell rings, and while it's dazed everything you do to it counts for more.
-# Its fists send a ring through the floor that you jump over. Whoever stands next to it gets the stone across their body.
-# At two thirds the bell splits, and it smashes the stone on its own skull. Now it charges twice, and throws pieces of the roof.
-# At one third it tears its own chest open. Its heart lies bare, and hurts twice as much, but it runs on its knuckles, charges three
+# The boss of floor 5, the ram, which charges. The ram was buried with a church bell over the head, a gravestone chained to one arm
+# and every cross of the graveyard in the back, and none of the crosses helped.
+# The ram paws the ground, puts the stone in front and comes. The ram can't turn much, so step aside: the ram runs on into a wall or through
+# the parapet, the bell rings, and while the ram is dazed everything the player does to the ram counts for more.
+# The ram's fists send a ring through the floor that the player jumps over. A player who stands next to the ram gets the stone across the body.
+# At two thirds the bell splits, and the ram smashes the stone on the ram's own skull. Now the ram charges twice, and throws pieces of the roof.
+# At one third the ram tears the ram's own chest open. The heart lies bare, and hurts twice as much, but the ram runs on the knuckles, charges three
 # times and jumps at you.
-# When it's dead it gets up once more, and charges one last time, over the edge.
+# When the ram is dead the ram gets up once more, and charges one last time, over the edge.
 
 const Wreck := Boss.Wreck
 const Giants := Bodies.Giants
 const TALL := 2.1
 const ENTERS := {knocks = [0.35, 1.25, 2.0], bursts = 2.6, second = 3.35, out = 4.5, over = 5.4} # seconds
-const STONE := 11 # the piece after its hands
+const STONE := 11 # the piece after the ram's hands
 const HOLDS := 0.4 # the share of a shot that gets through the stone
 const RAM := {paws = 1.15, again = 0.5, fast = 9.2, turn = 0.9, most = 2.6, hurts = 34}
 const CHARGES := {push = 18.0, brake = 9.0, turn = 0.9}
@@ -21,19 +21,19 @@ const DAZE := [2.4, 2.0, 1.7]
 const QUAKE := {lifts = 0.85, reach = [15.0, 17.0, 17.0]}
 const SWIPE := {back = 0.5, lands = 0.66, over = 1.2, reach = 3.7, hurts = 27}
 const LOB := {digs = 0.4, lifts = 0.95, goes = 1.15, over = 1.6, hurts = 24}
-const RESTS := [2.6, 1.8, 1.0] # seconds between two of these
+const RESTS := [2.6, 1.8, 1.0] # seconds between two attacks
 const LAST := {kneels = 1.9, rises = 0.7, fast = 9.5, most = 5.0}
 
-var runs := 0 # charges it has left
+var runs := 0 # charges the ram has left
 var way := Vector3.FORWARD
 var belled := true
-var bared := false # its heart
-var tender := false # that's where this one goes
+var bared := false # the ram's heart
+var tender := false # the shot goes into the heart
 var stoned := false # or into the stone
 var heart: MeshInstance3D
 var bell: MeshInstance3D
-var rock: Node3D # what it's about to throw
-var last := Vector3.ZERO # which way it goes then
+var rock: Node3D # the rock the ram is about to throw
+var last := Vector3.ZERO # which way the ram goes in the last charge
 
 func _ready() -> void:
 	size = TALL
@@ -86,10 +86,10 @@ func taken_over() -> void:
 	if is_instance_valid(rock):
 		rock.queue_free()
 
-# --- How it comes ---
+# --- How the ram comes ---
 
-# You feel it before you see it: something knocks from under the roof, and each time a few old crosses come up further through the
-# floor. They're in its back.
+# The player feels the ram before the player sees the ram: something knocks from under the roof, and each time a few old crosses come up further through the
+# floor. The crosses are in the ram's back.
 func climb(delta: float) -> void:
 	var before: float = ENTERS.over - rising
 	rising -= delta
@@ -105,7 +105,7 @@ func climb(delta: float) -> void:
 	if before < ENTERS.out and now >= ENTERS.out:
 		does("roars", hole)
 	var u := smoothstep(ENTERS.bursts, ENTERS.bursts + 0.3, now) * 0.28 + smoothstep(ENTERS.second, ENTERS.second + 0.45, now) * 0.32 + smoothstep(ENTERS.second + 0.6, ENTERS.out, now) * 0.4
-	var deep := 0.42 # the crosses in its back come up first, further with each knock
+	var deep := 0.42 # the crosses in the ram's back come up first, further with each knock
 	for k in 3:
 		deep -= 0.14 * smoothstep(ENTERS.knocks[k], ENTERS.knocks[k] + 0.12, now)
 	position.y = ground - DEPTH * size * (1 - u + deep)
@@ -114,7 +114,7 @@ func climb(delta: float) -> void:
 	var pelvis: Node3D = pieces[HIPS].node
 	pelvis.position = pelvis.position.lerp(Vector3(0, 0.62, 0), 0.3)
 	var heaves := sin(now * 26) * 0.05 * float(now < ENTERS.out)
-	var up := smoothstep(ENTERS.out - 0.1, ENTERS.out + 0.25, now) * (1 - smoothstep(ENTERS.over - 0.25, ENTERS.over, now)) # it throws its head back
+	var up := smoothstep(ENTERS.out - 0.1, ENTERS.out + 0.25, now) * (1 - smoothstep(ENTERS.over - 0.25, ENTERS.over, now)) # the ram's head goes back
 	turn(HIPS, -0.15 + up * 0.2, 0, heaves * 0.5, 0.3)
 	turn(0, lerpf(-0.75, -0.3, smoothstep(ENTERS.second, ENTERS.out, now)) + up * 0.6, heaves, heaves, 0.3)
 	turn(1, 0.5 - up * 0.2, sin(now * 5) * 0.3 * (1 - up), 0.1, 0.3)
@@ -144,7 +144,7 @@ func climb(delta: float) -> void:
 func dust_color() -> Color:
 	return dust
 
-# --- What it does ---
+# --- What the ram does ---
 
 func rams() -> bool:
 	return act == "ram"
@@ -201,7 +201,7 @@ func temper(delta: float) -> bool:
 		"turn": change(before, delta)
 	return true
 
-# Scrapes over the ground with one foot, head down, and what it breathes out steams.
+# The ram scrapes over the ground with one foot, head down, and the ram's breath steams.
 func paw(before: float, delta: float) -> void:
 	face(arena.player.position - position, delta)
 	stand_still(delta, 12)
@@ -210,7 +210,7 @@ func paw(before: float, delta: float) -> void:
 	for when: float in [0.3, 0.68, 0.98]:
 		if now(before, when):
 			does("scrapes", position + basis.x * 0.3 * size, basis.z, when)
-	if now(before, RAM.paws - 0.62): # it draws in air for as long as it still stands
+	if now(before, RAM.paws - 0.62): # the ram draws in air for as long as the ram still stands
 		does("draws", position + Vector3.UP * 3)
 	if t < RAM.paws:
 		return
@@ -231,7 +231,7 @@ func ram_on(delta: float, to: Vector3) -> void:
 	var fast: float = RAM.fast * (1 + 0.12 * chief.phase) * (0.75 if slow > 0 else 1.0)
 	drive(way * fast, delta)
 	shamble(Vector2(velocity.x, velocity.z).length() * delta)
-	if act != "ram": # it has hit something
+	if act != "ram": # the ram has hit something
 		return
 	if belled and randf() < 0.5:
 		var sparks = arena.burst(position + basis * Vector3(0.7, 0.1, 0.2) * size, Color("ffb050"), 4, 0.04)
@@ -241,7 +241,7 @@ func ram_on(delta: float, to: Vector3) -> void:
 	if t > RAM.most or t > 0.5 and by < -2.2 or arena.over:
 		skid()
 
-# Past you. It digs its heels in and comes round again, if it has any more in it.
+# Past the player. The ram digs both heels in and comes round again, if the ram has any charges left.
 func skid() -> void:
 	puff(position, 1.8)
 	arena.play("shoulder", position, 0.7)
@@ -251,7 +251,7 @@ func skid() -> void:
 	else:
 		done()
 
-# It has you.
+# The ram has the player.
 func carry_off() -> void:
 	if act != "ram":
 		super()
@@ -274,7 +274,7 @@ func struck_wall(at: Vector3, out: Vector3) -> void:
 	if not pieces[STONE].has("gone"):
 		chip(Vector3(randf_range(-0.3, 0.3), randf_range(-0.6, 0.1), 0.05), 0.26)
 
-# It staggers about under its bell. This is when you hurt it.
+# The ram staggers about under the bell. Now is when the player hurts the ram.
 func dazed(delta: float) -> void:
 	push = push.lerp(Vector3.ZERO, 1 - exp(-3.0 * delta))
 	going = Vector3.ZERO
@@ -293,7 +293,7 @@ func dazed(delta: float) -> void:
 		else:
 			done()
 
-# Both fists up, everything it has into the floor. Later on twice in a row.
+# Both fists up, the ram's whole strength into the floor. Later on twice in a row.
 func quake(before: float, delta: float) -> void:
 	face(arena.player.position - position, delta)
 	if before < delta * 1.5:
@@ -313,13 +313,13 @@ func quake(before: float, delta: float) -> void:
 	if strike > wind_up + STRIKE:
 		done()
 
-# The stone all the way round, at whoever is too near.
+# The stone all the way round, at any player who is too near.
 func swipe(before: float, delta: float, to: Vector3) -> void:
 	if before < delta * 1.5:
 		does("swings", position, Vector3.ZERO, 0.6)
 	if t < SWIPE.back:
 		face(arena.player.position - position, delta * 2)
-	elif t < SWIPE.lands + 0.12: # its whole body goes with it
+	elif t < SWIPE.lands + 0.12: # the ram's whole body goes with the stone
 		rotation.y += 4.5 * delta
 	stand_still(delta, 8)
 	if now(before, SWIPE.back):
@@ -348,7 +348,7 @@ func lob(before: float, delta: float) -> void:
 		else:
 			done()
 
-# --- Its phases ---
+# --- The ram's phases ---
 
 func changes(phase: int, fresh: bool) -> void:
 	usual_eyes()
@@ -375,13 +375,13 @@ func changes(phase: int, fresh: bool) -> void:
 	chief.quake(position, 1.0)
 	if phase == 1:
 		steps.tween_callback(drop_bell).set_delay(0.55)
-		steps.tween_callback(func() -> void: # on its own skull
+		steps.tween_callback(func() -> void: # on the ram's own skull
 			drop_stone()
 			maims(1, 1)).set_delay(0.95)
 		steps.tween_callback(bellow).set_delay(0.35)
 	else:
 		steps.tween_callback(bare_heart).set_delay(1.25)
-		steps.tween_callback(func() -> void: # so loud that its own cheek tears
+		steps.tween_callback(func() -> void: # so loud that the ram's own cheek tears
 			bellow()
 			maims(1, 2)
 			hang_eye()).set_delay(0.45)
@@ -391,8 +391,8 @@ func bellow() -> void:
 	chief.quake(position, 1.8)
 	chief.dim_lamps(0.4)
 
-# First: both hands on the bell, tearing at it; then the stone comes down on what was under it. Second: on its knees, both hands in
-# its own chest.
+# First: both hands on the bell, tearing at the bell; then the stone comes down on the head that was under the bell. Second: on both knees, both hands in
+# the ram's own chest.
 func change(before: float, delta: float) -> void:
 	kneeling = 0.0
 	if chief.phase > 1:
@@ -409,7 +409,7 @@ func change(before: float, delta: float) -> void:
 		done()
 		charge = 0.4
 
-# Boxes like these for a hand: [when, from the feet, where the elbow goes]
+# Key poses for a hand: [when, from the feet, where the elbow goes]
 func uses_arm(k: int, chest: Quaternion, _into: Transform3D) -> bool:
 	var side := k * 2 - 1.0
 	var i := 3 + k * 2
@@ -417,7 +417,7 @@ func uses_arm(k: int, chest: Quaternion, _into: Transform3D) -> bool:
 		"paw", "ram":
 			if wild > 0.4:
 				return false
-			if k == 1 and pieces[STONE].has("gone"): # nothing left to hide behind (the user saw it hold up an empty arm): drawn back, and then it claws at you as it comes
+			if k == 1 and pieces[STONE].has("gone"): # nothing left to hide behind (the user saw the ram hold up an empty arm): the arm is drawn back, and then the ram claws at the player on the way
 				if act == "paw":
 					bring(i, chest.inverse() * Quaternion.from_euler(Vector3(-1.1, 0, 0.6)), 0.25)
 					turn(i + LOWER, 1.3, 0, 0, 0.3)
@@ -532,7 +532,7 @@ func drop_stone(quietly := false) -> void:
 	if not quietly:
 		shatter_stone(at)
 	vanish(piece)
-	torn = false # everybody sees that by themselves
+	torn = false # every machine shows the stone gone without being told
 
 func shatter_stone(at: Transform3D) -> void:
 	for k in 9:
@@ -551,7 +551,7 @@ func throw_up(at: Vector3, k: int) -> void:
 	var look := Arena.matte((Wreck.rubble_look(arena) * [0.6, 0.75, 0.9][k % 3]).clamp())
 	arena.gib_body(Arena.mesh_box(lump, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())), at + Vector3(randfn(0, 0.8), 0.5, randfn(0, 0.8))), AABB(-lump / 2, lump), Vector3(randfn(0, 3.5), randf_range(5, 11), randfn(0, 3.5)), look)
 
-# Its ribs come open, and there it is.
+# The ram's ribs come open, and there the heart is.
 func bare_heart(quietly := false) -> void:
 	if bared:
 		return
@@ -576,7 +576,7 @@ func bare_heart(quietly := false) -> void:
 		arena.spray(chest.mesh.global_position, (-basis.z + Vector3(randfn(0, 0.6), randf_range(0, 0.7), randfn(0, 0.6))).normalized(), 2.6)
 	arena.bleed(chest.mesh, Vector3(0, 0, -0.3), Vector3(0, 0.2, -1), 2.5)
 
-# One of its eyes hangs out on its nerve, and swings.
+# One of the ram's eyes hangs out on the nerve, and swings.
 var nerve: MeshInstance3D
 func hang_eye() -> void:
 	if nerve or pieces[1].has("gone"):
@@ -599,7 +599,7 @@ func beat(delta: float) -> void:
 	if thump > 0.5 and randf() < 0.2:
 		arena.drip(heart.global_position, 0.4)
 
-# --- What you do to it ---
+# --- What the player does to the ram ---
 
 func is_heart(at: Vector3) -> bool:
 	return bared and at.z < -0.02 and absf(at.x) < 0.24 and absf(at.y) < 0.25
@@ -672,7 +672,7 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	tender = false
 	hit_from = null
 
-# --- What everybody sees and feels of it ---
+# --- What every player sees and feels of the ram ---
 
 func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 	match what:
@@ -757,7 +757,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		_:
 			super(what, at, to, much)
 
-# Whoever stands around it is thrown the way the stone goes.
+# Everything that stands around the ram is thrown the way the stone goes.
 func sweep() -> void:
 	var me = arena.player
 	var off: Vector3 = (me.position - position) * Vector3(1, 0, 1)
@@ -775,7 +775,7 @@ func sweep() -> void:
 		if arena.map.get(cell) == "c":
 			arena.smash(cell, (arena.cell_center(cell.x, cell.y) - position * Vector3(1, 0, 1)).normalized())
 
-# --- Its end ---
+# --- The ram's end ---
 
 func die() -> void:
 	if parts or rising > 0 or position.y < ground - 1 or ending >= 0:
@@ -786,7 +786,7 @@ func die() -> void:
 	bow_out()
 	drop_bell()
 	bare_heart()
-	maims(1, 3, false, 7) # what it thinks with goes first. It does the rest without
+	maims(1, 3, false, 7) # the head goes first. The ram does the rest without a brain
 	arena.bleed(pieces[1].mesh, Vector3(0, 0.1, 0), Vector3.UP, LAST.kneels + LAST.rises)
 	arena.play("heart_stops", position)
 	chief.quake(position, 1.4)
@@ -797,7 +797,7 @@ func falls_down(speed_now: Vector3, over := false) -> void:
 	bursts_head()
 	super(speed_now, over)
 
-# The nearest edge it can run straight to.
+# The nearest edge the ram can run straight to.
 func way_off() -> Vector3:
 	var best := Vector3.ZERO
 	var least := 24.0
@@ -813,7 +813,7 @@ func way_off() -> Vector3:
 			best = to
 	return best
 
-# On its knees, with its heart slower and slower. Then it's up again.
+# On both knees, with the ram's heart slower and slower. Then the ram is up again.
 func last_steps(before: float, delta: float) -> void:
 	var rises: float = LAST.kneels + LAST.rises
 	beats += delta * lerpf(9, 2, clampf(ending / LAST.kneels, 0, 1)) if ending < LAST.kneels else delta * 16
@@ -831,7 +831,7 @@ func last_steps(before: float, delta: float) -> void:
 		if before < LAST.kneels and ending >= LAST.kneels:
 			if last:
 				bellow()
-			else: # nowhere to go: it falls on its face
+			else: # nowhere to go: the ram falls face down
 				arena.spray(pieces[0].mesh.global_position, -basis.z, 4)
 				falls_down(-basis.z * 3)
 		return

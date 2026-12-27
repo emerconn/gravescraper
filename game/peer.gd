@@ -1,15 +1,15 @@
 extends RefCounted
-# Where your eyes go when the rest of you stays where it is: down under somebody who flies over you (sidestep.gd), and over the edge
-# with one of them hanging on your arm (brink.gd). player.gd adds `shift` and `nod` to your head. Leaning out to look is ledge.gd.
+# Where the player's eyes go when the rest of the player stays put: down under an enemy who flies over the player (sidestep.gd), and over the edge
+# with an enemy hanging on the player's arm (brink.gd). player.gd adds `shift` and `nod` to the player's head. Leaning out to look is ledge.gd.
 
-const GOES_DOWN := 0.55 # radians further than your head goes by itself out there (ledge.gd)
+const GOES_DOWN := 0.55 # radians further than the player's head goes out there without help (ledge.gd)
 const DIP := {deep = 0.62, time = 0.34} # under one that flies over you
 
 var me: CharacterBody3D
-var at := Vector3.ZERO # how far your eyes are from where they'd be, in the world
+var at := Vector3.ZERO # how far the player's eyes are from the usual place, in the world
 var nods := 0.0
 var dips := 0.0 # seconds left of ducking
-var last := Vector3.ZERO # where they were when he hung there
+var last := Vector3.ZERO # where the eyes were when the enemy hung there
 var since := 0.0 # seconds since then
 
 func _init(player: CharacterBody3D) -> void:
@@ -34,11 +34,11 @@ func step(delta: float) -> void:
 		quick = 9.0
 		last = want + eyes
 		since = 0.0
-	elif last and (me.ledge.glance > 0 or since < 0.1): # he's gone, and you look after him from where you are
+	elif last and (me.ledge.glance > 0 or since < 0.1): # the enemy is gone, and the player looks after the enemy from where the player is
 		want = (last - eyes) * (1 - smoothstep(0, 1, me.ledge.over))
 	else:
 		last = Vector3.ZERO
-	if me.ledge.glance > 0 and not hung: # and down with him, or he'd be out of the picture at once
+	if me.ledge.glance > 0 and not hung: # and down with the enemy, or the enemy would be out of the picture at once
 		looks = GOES_DOWN * clampf(1 + me.camera.rotation.x / 0.9, 0, 1)
 	if dips > 0:
 		dips -= delta

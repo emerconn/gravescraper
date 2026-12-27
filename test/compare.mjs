@@ -1,7 +1,7 @@
-// Lays the pictures of two folders side by side, and says how much each of them has changed.
-//   node test/compare.mjs before after sheet.png        before and after, one row for each picture that's in both, by its name
+// Lays the pictures of two folders side by side, and says how much each picture has changed.
+//   node test/compare.mjs before after sheet.png        before and after, one row for each picture in both, by the picture's name
 //   DIFF=1 node test/compare.mjs ...                    and in a third column what's different, eight times as bright
-// The folders come from `OUT=folder node test/film.mjs test/moments.gd` (moments.gd says more). ONLY=2,3 takes only those that begin like that.
+// The folders come from `OUT=folder node test/film.mjs test/moments.gd` (moments.gd says more). ONLY=2,3 takes only pictures whose names begin like 2 or 3.
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -47,7 +47,7 @@ ${measured.map(m => `<pre>${text(m)}\n  ${text(basename(before))}: ${old[m] ?? '
 			}
 			if (most > 12) seen++;
 		}
-		const says = row.id + ' ${basename(after)}: ' + (100 * seen * 4 / a.data.length).toFixed(2) + '% of it looks different, ' + (sum / a.data.length * 4 / 3).toFixed(2) + ' of 255 on average';
+		const says = row.id + ' ${basename(after)}: ' + (100 * seen * 4 / a.data.length).toFixed(2) + '% of the picture looks different, ' + (sum / a.data.length * 4 / 3).toFixed(2) + ' of 255 on average';
 		row.querySelector('b').textContent = says;
 		if (${across === 3}) { pen.putImageData(b, 0, 0); row.appendChild(document.createElement('div')).append('what is different', c); }
 	}

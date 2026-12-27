@@ -1,24 +1,24 @@
 extends MultiMeshInstance3D
 # Everything that flies about in small blocks: blood, sparks, earth, fire, smoke. A fight has dozens of bursts in the air at
-# once, so they all share one mesh, drawn in one go. A burst is written once, as one to three instances of 24 blocks, and the
-# shader works out where each block is from its age. Nothing has to be done for them while they fly.
-# What each block is made of shows by itself: blood and slime are wet and stretch as they fly, small ones that glow are streaks,
+# once, so all bursts share one mesh, drawn in one go. A burst is written once, as one to three instances of 24 blocks, and the
+# shader works out where each block is from the block's age. Nothing has to be done for the blocks while the blocks fly.
+# What each block is made of shows without a setting: blood and slime are wet and stretch in the air, small blocks that glow are streaks,
 # what `burns` goes from white to black, and `smoke` is a second mesh that you can see through.
 
 const Quality := preload("res://game/quality.gd")
 const EACH := 24 # blocks in one instance
 const MOST := 512 # instances
-const PUFF := 8 # and in one of smoke, because a thread of it is many times a single one
+const PUFF := 8 # and in one instance of smoke, because a thread of smoke is many times a single puff
 const PUFFS := 448 # instances of smoke
 const BURNS := 32.0 # added to how many blocks an instance has
 const FLARES := 4
 # For everything here and in gush.gd: the time, which way is up, dice, and the light of the last shots and blasts, because the engine
-# only gives a mesh the eight lamps nearest to its middle.
+# only gives a mesh the eight lamps nearest to the mesh's middle.
 const SHARED := """
 uniform float now;
 uniform vec3 upwards = vec3(0.0, 1.0, 0.0); // not where the floor leans (lean.gd)
-uniform vec4 flares[4]; // where, and how bright it still is
-uniform vec4 flare_colors[4]; // and how quickly it gets dark around it
+uniform vec4 flares[4]; // where, and how bright the flare still is
+uniform vec4 flare_colors[4]; // and how quickly the dark begins around the flare
 uniform vec3 wind = vec3(0.16, 0.0, 0.07); // what smoke drifts with
 uniform float glass = 0.0; // metres from the eyes that nothing gets nearer than, because the player sits behind a pane (mech.gd)
 vec3 rnd(float n) { // three numbers from 0 to 1
@@ -29,7 +29,7 @@ vec3 rnd(float n) { // three numbers from 0 to 1
 	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
 	return vec3(k & uvec3(65535u)) / 65535.0;
 }
-vec3 flared(vec3 at, vec3 n, float around) { // around: how much of it comes through from behind
+vec3 flared(vec3 at, vec3 n, float around) { // around: how much of the light comes through from behind
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 4; i++) {
 		if (flares[i].w > 0.001) {
@@ -41,8 +41,8 @@ vec3 flared(vec3 at, vec3 n, float around) { // around: how much of it comes thr
 	return sum;
 }
 """
-# What light does to blood, wherever it is: it keeps its own colour next to a fire, too, never gets so bright that nothing of its shape is left, and
-# what glints on it is hard. `wet` has to be there.
+# What light does to blood, wherever the blood is: the blood keeps the blood's own colour next to a fire, too, never gets so bright that nothing of the shape is left, and
+# what glints on the blood is hard. `wet` has to be there.
 const WET := """
 void light() {
 	float much = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b)) * ATTENUATION / PI, on = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
@@ -99,8 +99,8 @@ void vertex() {
 		float big = size * mix(abs(INSTANCE_CUSTOM.z), 1.0, b.x) * (INSTANCE_CUSTOM.z < 0.0 ? 1.0 - u * u : min(1.0, (1.0 - u) * 5.0));
 		float turn = (a.x + age * (b.y * 9.0 - 4.5)) * TAU * 0.5;
 #ifdef SMOKE
-		// It wells up, thins out as it spreads, and curls: what left one place at nearly the same time curls the same way, so a thread stays a thread.
-		// Right before your eyes there's none, unless it's as thin as what comes out of a barrel.
+		// The smoke wells up, thins out while spreading, and curls: smoke that left one place at nearly the same time curls the same way, so a thread stays a thread.
+		// Right before the player's eyes there's no smoke, unless the smoke is as thin as what comes out of a barrel.
 		float born = m[1].x, loose = min(age * 0.9, 1.0);
 		vec3 curl = vec3(sin(born * 3.1 + age * 2.6) + 0.5 * sin(born * 7.3 - age * 4.1), 0.25 * sin(born * 5.0 + age * 3.0), cos(born * 2.7 + age * 2.2) + 0.5 * cos(born * 6.1 + age * 3.7));
 		at += curl * 0.075 * loose * loose + (b - 0.5) * size * 5.0 * sqrt(u) + wind * age * loose * (1.0 + age * 0.45);
@@ -109,20 +109,20 @@ void vertex() {
 		coal = u;
 		float fine = smoothstep(0.03, 0.12, size), far = length(at - CAMERA_POSITION_WORLD);
 		paint.a = min(1.0, u * 14.0) * (1.0 - u * u) * smoothstep(mix(0.16, 0.35, fine), mix(0.42, 1.3, fine), far);
-		vec3 seen = (VIEW_MATRIX * vec4(at, 1.0)).xyz; // and where you aim it's thin, or you'd shoot at your own smoke
+		vec3 seen = (VIEW_MATRIX * vec4(at, 1.0)).xyz; // and where the player aims the smoke is thin, or the player would shoot at the player's own smoke
 		paint.a *= mix(mix(0.22, 1.0, smoothstep(0.05, 0.24, length(seen.xy) / max(-seen.z, 0.01))), 1.0, smoothstep(2.0, 4.0, far));
 #else
-		// The big ones are smaller right before your eyes, or a single one is all you see of an explosion.
+		// The big blocks are smaller right before the player's eyes, or a single block is all the player sees of an explosion.
 		big *= mix(1.0, smoothstep(0.25 + big, 0.9 + big * 1.6, length(at - CAMERA_POSITION_WORLD)), smoothstep(0.1, 0.24, big));
 #endif
-		vec3 spin = normalize(b - 0.5 + vec3(0.001)); // each tumbles its own way
+		vec3 spin = normalize(b - 0.5 + vec3(0.001)); // each block tumbles a different way
 		vec3 cube_at = VERTEX;
 		vec3 n = NORMAL;
 #ifndef SMOKE
 		float most = max(COLOR.r, max(COLOR.g, COLOR.b)), grey = min(COLOR.r, min(COLOR.g, COLOR.b));
 		wet = COLOR.a < 0.01 && !burns && grey < most * 0.3 && most > 0.25 ? 1.0 : 0.0;
 		float quick = length(speed);
-		if ((wet > 0.5 || COLOR.a > 0.5 && size < 0.055) && quick > 0.5) { // drawn out along its way
+		if ((wet > 0.5 || COLOR.a > 0.5 && size < 0.055) && quick > 0.5) { // drawn out along the block's way
 			float longer = wet > 0.5 ? 1.0 + min(quick * 0.22, 2.2) : 1.0 + min(quick * 0.018 / big, 9.0);
 			vec3 z = speed / quick, x = normalize(cross(z, spin)), y = cross(z, x);
 			float thin = 1.0 / sqrt(longer);
@@ -136,7 +136,7 @@ void vertex() {
 			cube_at = VERTEX * c + cross(spin, VERTEX) * s + spin * dot(spin, VERTEX) * (1.0 - c);
 			n = NORMAL * c + cross(spin, NORMAL) * s + spin * dot(spin, NORMAL) * (1.0 - c);
 		}
-		if (wet > 0.5) { // round like a drop to the light, and nearly black where there's much of it
+		if (wet > 0.5) { // round like a drop to the light, and nearly black where the blood is thick
 			n = normalize(n + normalize(cube_at) * 0.8);
 			paint.rgb *= mix(1.3, 0.55, smoothstep(0.015, 0.07, big) * (0.5 + 0.5 * a.x));
 		}
@@ -146,10 +146,10 @@ void vertex() {
 			parts = clamp(floor(size / 0.09), 2.0, 9.0);
 			vec3 fire = mix(vec3(0.6, 0.23, 0.02), vec3(1.0, 0.42, 0.03), smoothstep(0.3, 0.6, heat)); // the film (film.gd) makes whatever is bright paler, and what is redder than this would be blood
 			fire = mix(fire, vec3(1.0, 0.72, 0.3), smoothstep(0.72, 0.97, heat));
-			shine = fire * smoothstep(0.1, 0.45, heat) * mix(1.1, 1.0 + COLOR.a, smoothstep(0.62, 0.98, heat)) * (0.6 + 0.4 * abs(n.y)); // or its blocks melt into one
+			shine = fire * smoothstep(0.1, 0.45, heat) * mix(1.1, 1.0 + COLOR.a, smoothstep(0.62, 0.98, heat)) * (0.6 + 0.4 * abs(n.y)); // or the fire's blocks melt into one
 			paint.rgb = vec3(0.05, 0.043, 0.04);
 		}
-		if (size > 0.012 && length(at - CAMERA_POSITION_WORLD) < glass) { // what's smaller comes from the pane itself
+		if (size > 0.012 && length(at - CAMERA_POSITION_WORLD) < glass) { // smaller drops come from the pane
 			big = 0.0;
 		}
 		VERTEX = (VIEW_MATRIX * vec4(at + cube_at * big, 1.0)).xyz;
@@ -167,7 +167,7 @@ void fragment() {
 	// Each face is made of smaller blocks that aren't all there.
 	vec3 k = floor((cube + 0.5) * 3.999);
 	float grain = fract(sin(dot(k, vec3(12.9898, 78.233, 37.719)) + paint.r * 91.0) * 43758.5453);
-	// It goes block by block, from its edges and the thin ones first, and never only fades.
+	// The smoke goes block by block, from the edges and the thin blocks first, and never only fades.
 	float left = grain * 1.15 + 0.12 - coal * coal * 1.2;
 	if (left < 0.0) discard;
 	ALBEDO = paint.rgb;
@@ -183,20 +183,20 @@ void fragment() {
 		if (grain < coal * 1.3 - 0.45) discard;
 		ember = 1.0 - coal * 0.6 * fract(grain * 7.0);
 	}
-	EMISSION = shine * ember + paint.rgb * wet * (0.12 + 0.35 * pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.0)); // light comes through where it's thin
+	EMISSION = shine * ember + paint.rgb * wet * (0.12 + 0.35 * pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.0)); // light comes through where the blood is thin
 	ROUGHNESS = 0.9;
 }
 """ + WET + """
 #endif
 """
 
-# How a burst flies. Change it right after making it; it's thrown at the end of the frame.
+# How a burst flies. Change the burst right after making the burst; the burst is thrown at the end of the frame.
 class Burst:
 	var at := Vector3.ZERO
 	var color := Color.WHITE
 	var amount := 10
 	var size := 0.05
-	var shine := 0.0 # how much it glows
+	var shine := 0.0 # how much the burst glows
 	var direction := Vector3.RIGHT
 	var spread := 180.0 # degrees
 	var slowest := 2.0
@@ -206,10 +206,10 @@ class Burst:
 	var damping := 0.0
 	var gravity := -9.8
 	var shrinks := false # burns away, instead of only being gone
-	var burns := false # white, orange, red, black, whatever its colour is. shine: how hot it is at first
-	var smoke := false # you see through it, it grows, and what flares up near it lights it from inside. shine: how much thicker it is than usual
+	var burns := false # white, orange, red, black, whatever the burst's colour is. shine: how hot the burst is at first
+	var smoke := false # the player sees through the smoke, the smoke grows, and what flares up nearby lights the smoke from inside. shine: how much thicker the smoke is than usual
 
-# One mesh full of them, or of something else that a shader moves (gush.gd).
+# One mesh full of blocks, or of something else that a shader moves (gush.gd).
 class Swarm:
 	var mesh: MultiMeshInstance3D
 	var look := ShaderMaterial.new()
@@ -261,12 +261,12 @@ func _ready() -> void:
 	swarms = [solid, smoke]
 	stay_near(Vector3.ZERO)
 
-# To every shader of them.
+# To the shader of every swarm.
 func tell(what: String, value: Variant) -> void:
 	for s in swarms:
 		s.look.set_shader_parameter(what, value)
 
-# The engine lights a mesh by the eight lamps nearest to the middle of its box, so that has to be where you are.
+# The engine lights a mesh by the eight lamps nearest to the middle of the mesh's box, so that middle has to be where the player is.
 func stay_near(at: Vector3) -> void:
 	if middle.distance_squared_to(at) < 9:
 		return
@@ -274,7 +274,7 @@ func stay_near(at: Vector3) -> void:
 	for s in swarms:
 		s.mesh.custom_aabb = AABB(at - Vector3(50, 50, 50), Vector3(100, 100, 100))
 
-# Something flares up: what's in the air around it is bright for a moment. far: where it's half as bright.
+# A shot or blast flares up: what's in the air around the flare is bright for a moment. far: where the flare is half as bright.
 func flare(at: Vector3, color: Color, much: float, far: float, time: float) -> void:
 	flares.push_front([at, color, much, far, time, clock])
 	if flares.size() > FLARES:
@@ -330,7 +330,7 @@ func _process(delta: float) -> void:
 	if eye:
 		stay_near(eye.global_position)
 
-# What it's made of, if nobody said so: grey that rises and shrinks away is smoke, and orange that does it burns.
+# What a burst is made of, if the caller didn't say so: grey that rises and shrinks away is smoke, and orange that rises and shrinks away burns.
 static func settle(b: Burst) -> void:
 	if b.shrinks and not b.smoke and not b.burns:
 		b.smoke = b.shine < 0.01 and b.gravity >= 0 and b.color.s < 0.4 and b.size > 0.055
@@ -340,7 +340,7 @@ func throw(b: Burst) -> void:
 	settle(b)
 	var left := b.amount if Quality.level > (1 if b.smoke else 0) else ceili(b.amount * 0.5) # smoke costs a weak chip the most
 	var way := b.direction.normalized() * maxf(b.fastest, 0.001)
-	var paint := b.color # as it is: this renderer turns it into light by itself
+	var paint := b.color # the colour unchanged: this renderer turns the colour into light without help
 	paint.a = b.shine
 	var to := smoke if b.smoke else solid
 	var custom := Color(deg_to_rad(b.spread), b.slowest / maxf(b.fastest, 0.001), maxf(b.smallest, 0.01) * (-1.0 if b.shrinks else 1.0), b.damping)

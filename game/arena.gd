@@ -62,14 +62,14 @@ const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
-# Floors take turns between these, so the stairs you leave by are never the ones you came up.
-# "up" is the z direction they climb in.
+# Floors take turns between two stairways, so the stairs the player leaves by are never the stairs the player came up.
+# "up" is the z direction the stairs climb in.
 const STAIRS := [{cells = Rect2i(2, 5, 2, 6), up = -1}, {cells = Rect2i(14, 5, 2, 6), up = 1}]
 const CELL := 2.0
 const WALL_H := 4.0
 const CRATE_H := 1.2
 const PARAPET_H := 1.2
-const ALTAR := Vector2(6.1, 3.4) # where the middle coffin stands: metres beside the way to the steps, and in front of the first one. All of it in one row of cells, or nobody could walk before it
+const ALTAR := Vector2(6.1, 3.4) # where the middle coffin stands: metres beside the way to the steps, and in front of the first step. The whole coffin in one row of cells, or nobody could walk in front of the coffin
 const PARAPET_W := 0.6
 const KERB_H := 0.35
 const FLOOR_H := 6.0
@@ -83,31 +83,31 @@ const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch is on the one before.
 const CROWD := 20 # most zombies at once
 const RICH := 5 # the last floor on which you're paid in full (earn)
-const BODIES := 12 # most dead ones lying around
-const NOBODY := 4.0 # seconds the floor waits for somebody who isn't there
-const BOWS := 45.0 # and at most for somebody big to be done with dying
+const BODIES := 12 # most dead bodies lying around
+const NOBODY := 4.0 # seconds the floor waits for a counted enemy that isn't there
+const BOWS := 45.0 # and at most for a big enemy to be done with dying
 const GIBS := 45 # most loose body parts
 const GIB_TIME := 10.0
 const LEGLESS := 0.08 # zombies that crawl from the start
-const RARE := { # from this floor on there is one of these, and one more every so many floors
-	crow = {floor = 6, every = 4, most = 3}, # a flock of them, but not on boss floors
+const RARE := { # from this floor on there is one enemy of the kind, and one more every so many floors
+	crow = {floor = 6, every = 4, most = 3}, # a flock of crows, but not on boss floors
 	brute = {floor = 6, every = 3, most = 4},
 	summoner = {floor = 7, every = 5, most = 2},
 	necromancer = {floor = 8, every = 5, most = 2},
 	floater = {floor = 9, every = 4, most = 3}, # two at a time, and not on boss floors
-	gargoyle = {floor = 11, every = 4, most = 3}, # and neither does it
+	gargoyle = {floor = 11, every = 4, most = 3}, # and no gargoyles on boss floors either
 }
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
-const CHAR := Color("2a2220") # what's left of the colours of someone burnt black
+const CHAR := Color("2a2220") # what's left of the colours of a body burnt black
 const TILE := 8 # cells; decoration is drawn in squares this big
 const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
 const MOONLIGHT := 0.56 # dark enough that you go from lamp to lamp
-const LAMPLIGHT := 3.7 # and what those give, out in the open
+const LAMPLIGHT := 3.7 # and what the lamps give, out in the open
 const STAINS := 10 # that land in one physics step
-# Marks are made of blocks like those of the walls. Blood (or whatever colour it is) is a wet blot, thick and dark in the middle, with
-# fingers and drops around it. Soot (see-through in its colour) is thick in the middle and crumbles away.
+# Marks are made of blocks like the blocks of the walls. Blood (of whatever colour) is a wet blot, thick and dark in the middle, with
+# fingers and drops around the blot. Soot (with a see-through colour) is thick in the middle and crumbles away.
 const MARKS := """
 shader_type spatial;
 varying flat float wet;
@@ -157,68 +157,68 @@ const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretch
 const WORLD := 1
 const PLAYER := 2
 const ENEMY := 4
-const BODY := 16 # ragdoll torsos, so they bump into each other
-const DEAD := 32 # bodies and loose parts: shots tear them up and go on
-const ROOF := 64 # ceilings (shell.gd). Only what moves or shoots meets them: looking up at the sky doesn't
-const GRATE := 128 # walkways (rig.gd): you stand on them, and see and shoot through them
+const BODY := 16 # ragdoll torsos, so torsos bump into each other
+const DEAD := 32 # bodies and loose parts: shots tear bodies and parts up and go on
+const ROOF := 64 # ceilings (shell.gd). Only what moves or shoots meets ceilings: looking up at the sky doesn't
+const GRATE := 128 # walkways (rig.gd): the player stands on walkways, and sees and shoots through walkways
 const SOLID := WORLD | GRATE # whatever can be stood on
 const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
-const RAILS := 256 # the railings of walkways, as high as you see them. The fences there are taller, and only stop who walks
-const AIR := SOLID | RAILS # what's in the way of whoever flies
+const RAILS := 256 # the railings of walkways, as high as the railings look. The fences there are taller, and only stop bodies that walk
+const AIR := SOLID | RAILS # what's in the way of everything that flies
 
 static var best := 0
-# Making these anew for every zombie and shot caused stutters. Don't change one: duplicate() it first.
+# Making materials and meshes anew for every zombie and shot caused stutters. Don't change a shared material or mesh: duplicate() the material or mesh first.
 static var boxes := {}
 static var mattes := {}
 static var glows := {}
 static var shared := {} # what batch() draws with
-static var inks := {} # material: which of those, and in what colour
+static var inks := {} # material: which of the shared materials, and in what colour
 
 var tower_seed := 0 # which tower this is; 0 picks one
 
 var game := Node3D.new() # everything that stops when paused
 var coop: Coop # the others, if you don't play alone
-var haunt: Haunt # somebody with a phone who is the tower, once you've invited one
-var quiet := false # what's happening now is somebody else's doing: you've seen it before, and it pays you nothing
-var apart := false # what shows now is also worked out by everybody else, so they aren't told
+var haunt: Haunt # a friend with a phone who is the tower, once the player has invited a friend
+var quiet := false # what's happening now is a friend's doing: the player has seen the event before, and the event pays the player nothing
+var apart := false # what shows now is also worked out by every friend's game, so friends aren't told
 var player: Player
 var hud: Hud
 var quality := Quality.new(self) # how much this computer gets to draw
 var grid := AStarGrid2D.new()
 var spawns: Array[Vector3] = []
 var map := {} # the floor being fought on (floors.gd)
-var area := Rect2i(0, 0, COLS, ROWS) # and which cells it covers
+var area := Rect2i(0, 0, COLS, ROWS) # and which cells the floor covers
 var level: Node3D # the floor being fought on
-var shell: Shell # what makes it the inside of a building, or null
+var shell: Shell # what makes the floor the inside of a building, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
-var rig: Rig # what makes it an oil rig, or null
-var carriers := Carrier.new() # who brings something, and what lies about of it
-var crane: Crane # what it hangs from, or null
-var mast: Node3D # and the crane itself, from the floor before to the one after it, or null
-var lean := Lean.new(self) # how far it leans, and which way
+var rig: Rig # what makes the floor an oil rig, or null
+var carriers := Carrier.new() # which enemies bring an item, and which brought items lie about
+var crane: Crane # the crane that the floor hangs from, or null
+var mast: Node3D # and the crane's mast, from the floor before to the floor after the crane floor, or null
+var lean := Lean.new(self) # how far the floor leans, and which way
 var rest: Rest # what becomes of everything you shoot off
 var cover := 0.0 # 1 when there's a ceiling over you
-var gloom := 0.0 # 1 on a floor you've come back to, with its lamps out
+var gloom := 0.0 # 1 on a floor the player has come back to, with the floor's lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
-var leaving: Node3D # the one you've just come up from, until its stairs have closed behind you
-var sealing: Tween # and how they rise
-var relic: Goals # what this floor once wanted from you, if you've come back to it
+var leaving: Node3D # the floor the player has just come up from, until the stairs have closed behind the player
+var sealing: Tween # and how the stairs rise
+var relic: Goals # what this floor once wanted from the player, if the player has come back to this floor
 var vigil: Memory.Vigil # the fight on a floor you've come back to in the dark, or null
 var toll: Toll # a dead boss's bell, by the stairs
-var collapse: Collapse # the way down, once somebody has rung it
-var mason := Mason.new(self) # builds them
-var memory := Memory.new(self) # what you left on those you've been to
-var steps: Array[MeshInstance3D] = [] # of the stairs up to it, bottom first
+var collapse: Collapse # the way down, once a player has rung the bell
+var mason := Mason.new(self) # builds the floors
+var memory := Memory.new(self) # what the player left on the floors the player has been to
+var steps: Array[MeshInstance3D] = [] # of the stairs up to the next floor, bottom first
 var ambience := AudioStreamPlayer.new()
 var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
 var city := City.new()
 var rush := Rush.new() # who comes when and from where
-var moon_way := Vector3.UP # towards it
+var moon_way := Vector3.UP # towards the moon
 var rain := AudioStreamPlayer.new()
-var heard := {} # sound: when it last started
+var heard := {} # sound: when the sound last started
 var breath := 0.0
 var pursuer: Enemy
 var lights_out := false # the tower swallowed the city, but you can still hear your attackers
@@ -235,12 +235,12 @@ var market: Array[Array] = [] # stands that are still to come up by the stairs
 var picks := 0 # coffins you may still take
 var deals := 0 # how often this floor's were dealt
 var to_spawn := 0
-var unlit := false # the floor that's being built has no lamps
-var waking := 0 # of those, come out one right after another
+var unlit := false # the floor under construction has no lamps
+var waking := 0 # of the zombies to spawn, come out one right after another
 var worthless := 0 # and so many pay nothing
 var made := 0 # all the money you ever got
 var alive := 0
-var missing := 0.0 # seconds that more of them have counted than there are
+var missing := 0.0 # seconds that more enemies have counted than there are
 var bows := 0.0 # and that something big has been dying
 var rare: Array[String] = [] # still to come on this floor
 var timer := 2.0 # until the next spawn or wave
@@ -265,11 +265,11 @@ var steel := Paint.thing("steel", Color("7d8488"), 0.35, 0.6)
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
 static var coat := painted() # for anything made of painted blocks
-static var cloth := sewn() # and for sleeves: nothing chips off those
+static var cloth := sewn() # and for sleeves: nothing chips off sleeves
 static var flesh: Paint = Paint.body() # for anybody
 static var burnt: Paint = charred()
 var amber := glow(Color("ffb040"))
-var splats := MultiMeshInstance3D.new() # all of them at once, because each separate one costs time
+var splats := MultiMeshInstance3D.new() # all splats at once, because each separate splat costs time
 var splat_count := 0
 var playing := false # not paused
 var had_mouse := false
@@ -280,17 +280,17 @@ static var veil: CanvasLayer # what's over the picture while the next game is bu
 var moonlit: Material # what the moon is made of
 var moon := MeshInstance3D.new()
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
-var stains: Array[Array] = [] # drops still in the air: [from, how far they go, power, the step in which they land]
+var stains: Array[Array] = [] # drops still in the air: [from, how far the drops go, power, the step in which the drops land]
 var bits := Bits.new() # blood, sparks and the like
 var gush := Gush.new() # and blood in one piece
-var gushes := "" # how it leaves whoever is hit just now (gush.gd): what hits them says so
+var gushes := "" # how blood leaves the enemy who is hit just now (gush.gd): whatever hits the enemy says so
 var brass := Brass.new() # empty shells
 var shock := Shock.new() # current that has hold of everybody
-var blade := Vector3.ZERO # and which way that went, if it cuts
+var blade := Vector3.ZERO # and which way the shot or blade went, if the shot or blade cuts
 var flock := Flock.new() # every crow
-var debt := Debt.new() # those you threw off, who climb back up
-var stage := Stage.new(self) # which of all that has its turn
-var astray := Astray.new(self) # and the last enemies, if the player can't find them
+var debt := Debt.new() # the enemies the player threw off, who climb back up
+var stage := Stage.new(self) # which part of a fight comes next
+var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
 
 func _ready() -> void:
@@ -350,13 +350,13 @@ func _ready() -> void:
 		Net.join(from_address("room"))
 	if Net.us:
 		coop = Coop.new(self, Net.us)
-	if Haunt.Phone.us: # it's still the tower
+	if Haunt.Phone.us: # the phone is still the tower
 		Haunt.of(self)
 	for line in from_address("cmd").split(";"):
 		if line:
 			print(hud.console.run(line))
 
-# From the page address (?seed=123456) if it has one, so towers can be shared as links.
+# From the page address (?seed=123456) if the address has a seed, so towers can be shared as links.
 func pick_seed() -> int:
 	var wanted := from_address("seed")
 	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
@@ -370,20 +370,20 @@ func _exit_tree() -> void:
 	Gore.finish()
 	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, Vector3.DOWN) # whatever leaned
 	PhysicsServer3D.area_set_param(get_world_3d().space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8)
-	for gun: Node3D in Guns.built.values(): # they're in no scene, so nothing else would
+	for gun: Node3D in Guns.built.values(): # the built guns are in no scene, so nothing else would free the guns
 		gun.free()
 	Guns.built.clear()
 
 func fit_view() -> void:
 	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y) * Quality.sharp
 
-# Browsers stall the first time they draw something new. So draw it all once, tiny, behind the loading screen or the veil.
+# Browsers stall the first time a new mesh or shader is drawn. So draw everything once, tiny, behind the loading screen or the veil.
 func warm_up() -> void:
 	var all := Node3D.new()
 	all.position.z = -1
 	all.scale = Vector3.ONE * 0.005
 	get_viewport().get_camera_3d().add_child(all) # yours, or the one in your grave
-	all.add_child(Guns.model("pistol")) # all of them are made of the same (forge.gd), and only the glass isn't
+	all.add_child(Guns.model("pistol")) # all guns are made of the same material (forge.gd), and only the glass isn't
 	for kind: String in Enemy.KINDS:
 		var e := make_enemy(kind)
 		e.process_mode = PROCESS_MODE_DISABLED
@@ -391,26 +391,26 @@ func warm_up() -> void:
 		e.remove_from_group("enemies")
 		e.hull.disabled = true
 		e.position = Vector3.ZERO
-		if e is Rites: # with all the light around it
+		if e is Rites: # with all the light around the summoner or necromancer
 			for part: Node3D in [e.circle, e.beam, e.threads] + e.skulls:
 				part.show()
 			e.threads.multimesh.visible_instance_count = 1
-		if kind == "walker": # with holes in it
+		if kind == "walker": # with holes in the walker
 			for i in e.pieces.size():
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
 				e.redraw(i)
 			e.pieces[1].mesh.material_override = flesh
-	for k in Carrier.Axe.LASTS: # what's left of the blade after each of them
+	for k in Carrier.Axe.LASTS: # what's left of the blade after each blow
 		Carrier.Axe.worn(k)
 	Player.Smith.Ice.make()
 	Gore.deliver(20000) # what other threads have made by now
-	for part: String in Bodies.Giants.TITAN: # they're big, so getting them to the graphics chip takes a moment
+	for part: String in Bodies.Giants.TITAN: # the giants' parts are big, so getting the parts to the graphics chip takes a moment
 		var m := MeshInstance3D.new()
 		m.mesh = Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh
 		m.material_override = flesh
 		all.add_child(m)
 	for part: Dictionary in Bodies.Giants.choir() + range(2).map(func(k: int) -> Dictionary: return {mesh = Bodies.Giants.lit_head(k), own = true}):
-		for many: bool in [false, true]: # by itself, and a crowd of it
+		for many: bool in [false, true]: # the part alone, and a crowd of the same part
 			var m: GeometryInstance3D = MultiMeshInstance3D.new() if many else MeshInstance3D.new()
 			if many:
 				m.multimesh = MultiMesh.new()
@@ -443,7 +443,7 @@ func warm_up() -> void:
 	for id: String in Player.Kit.ALL:
 		var thing := Player.Kit.model(id)
 		all.add_child(thing)
-		for part in thing.get_children(): # also its searchlight, or that's a shader in the middle of a fight
+		for part in thing.get_children(): # also the item's searchlight, or the searchlight's shader is made in the middle of a fight
 			part.show()
 	all.add_child(Player.Kit.Mech.Pane.sample())
 	for part: String in Player.Kit.Mech.Look.INSIDE:
@@ -526,7 +526,7 @@ func warm_up() -> void:
 	all.add_child(fire)
 	fire.go()
 	var here := player.camera.global_position - player.camera.global_basis.z * 2
-	for smokes: bool in [false, true]: # they fly for longer than this takes
+	for smokes: bool in [false, true]: # the bits fly for longer than the warm-up takes
 		var b := burst(here, Color("6a0808"), 1, 0.001)
 		b.smoke = smokes
 		b.life = 6.0
@@ -542,9 +542,9 @@ func warm_up() -> void:
 			hud.grave.lamp.visible = near == 0
 		if near == 2:
 			all.position.z = -300
-			for lamp: Light3D in all.find_children("*", "Light3D", true, false): # some of these things bring their own
+			for lamp: Light3D in all.find_children("*", "Light3D", true, false): # some of the drawn nodes bring lamps along
 				lamp.hide()
-		if near == 3: # the city is so big that it's always near one, until all of them are out. That stopped the game for half a second
+		if near == 3: # the city is so big that the city is always near a lamp, until all lamps are out. The lit city stopped the game for half a second
 			for l: Variant in lights:
 				if is_instance_valid(l):
 					l.hide()
@@ -607,12 +607,12 @@ func use_map(floor_number: int) -> void:
 		elif map[at] == "S":
 			spawns.append(cell_center(at.x, at.y) + Vector3.UP * floor_y(floor_number))
 
-# Which way to fall for something lying over the edge of the floor. Zero if it isn't.
+# Which way to fall for a body or item lying over the edge of the floor. Zero if the body or item lies on the floor.
 func off_edge(p: Vector3) -> Vector3:
 	var at := cell_of(p)
 	if map[at] != " " or rig and rig.holds(p):
 		return Vector3.ZERO
-	var out := Vector3.ZERO # away from the floor beside it
+	var out := Vector3.ZERO # away from the floor beside the body
 	for way: Vector2i in Floors.WAYS:
 		if map.get(at + way, " ") != " ":
 			out -= Vector3(way.x, 0, way.y)
@@ -621,11 +621,11 @@ func off_edge(p: Vector3) -> Vector3:
 func is_roof(p: Vector3) -> bool:
 	return map.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), " ") != " " or rig != null and rig.holds(p)
 
-# The upper part of a parapet: whoever aims there means over it.
+# The upper part of a parapet: a player who aims there means over the parapet.
 func is_low_edge(p: Vector3) -> bool:
 	return not is_roof(p) and p.y > floor_y(wave) + PARAPET_H / 2 and p.y < floor_y(wave) + PARAPET_H + 0.1
 
-# The points something thrown along this line flies through to get off the roof: over the edge, down past it, and on.
+# The points a body or item thrown along this line flies through to get off the roof: over the edge, down past the edge, and on.
 func way_out(from: Vector3, dir: Vector3) -> Array:
 	var ground := minf(floor_y(wave), from.y - Player.EYES) # you can stand on a walkway below the floor
 	var edge := from
@@ -643,7 +643,7 @@ func way_out(from: Vector3, dir: Vector3) -> Array:
 	goals.append(goals[-1] + dir * 20)
 	return goals
 
-# Whether a body fits through between these points. It may touch whatever is at the last one.
+# Whether a body fits through between the points. The body may touch whatever is at the last point.
 func fits(points: Array) -> bool:
 	var ball := PhysicsShapeQueryParameters3D.new()
 	ball.shape = SphereShape3D.new()
@@ -654,12 +654,12 @@ func fits(points: Array) -> bool:
 		ball.transform.origin = points[i]
 		ball.motion = way
 		var gap := (1 - get_world_3d().direct_space_state.cast_motion(ball)[0]) * way.length()
-		if gap > (0.8 if i == points.size() - 2 else 0.05) or ray(points[i], points[i + 1], WORLD): # the ball doesn't feel what it starts in
+		if gap > (0.8 if i == points.size() - 2 else 0.05) or ray(points[i], points[i + 1], WORLD): # the ball doesn't feel what the ball starts in
 			return false
 	return true
 
-# How something floating there gets to these points: straight, or by way of your line of sight, because what's between it and them
-# isn't between you and them, or over the top of everything.
+# How a floating item gets to the goal points: straight, or by way of the player's line of sight, because what's between the item and the goals
+# isn't between the player and the goals, or over the top of everything.
 func way_past(at: Vector3, goals: Array, solid: bool, eye: Vector3) -> Array:
 	at.y = maxf(at.y, floor_y(wave) + 0.45)
 	var first: Vector3 = goals[0] + Vector3.UP * 0.15
@@ -678,7 +678,7 @@ func over_top(at: Vector3, goals: Array) -> Array:
 	var top := floor_y(wave) + WALL_H + 0.7
 	return ([at] + goals).map(func(p: Vector3) -> Vector3: return Vector3(p.x, maxf(p.y, top), p.z) if is_roof(p) else p)
 
-# The cells that hold one of these characters, as a few rectangles that don't overlap.
+# The cells that hold any of the characters in `what`, as a few rectangles that don't overlap.
 static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) -> Array[Rect2i]:
 	var left := {}
 	for at: Vector2i in map:
@@ -702,17 +702,17 @@ static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) ->
 static func cells_of(r: Rect2i) -> Array:
 	return range(r.get_area()).map(func(i: int) -> Vector2i: return r.position + Vector2i(i % r.size.x, i / r.size.x))
 
-# The floor itself, in metres.
+# The bare floor, in metres.
 static func ground_plan(tower: int, floor_number: int, most: int, but := Rect2i()) -> Array:
 	return pieces(Floors.generate(tower, floor_number), ".#cPSHD/", most, but).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
 
-# All of it that you can stand on, at once. While you play, ask the mason instead: this makes a frame late.
+# The whole of a floor that the player can stand on, at once. During play, ask the mason instead: build_floor makes a frame late.
 func build_floor(floor_number: int) -> Node3D:
 	var site := mason.ask(floor_number)
 	site.finish(not loaded) # nobody is looking yet
 	return site.root
 
-# A parapet around the floor, a railing you can see down through at gaps in it, and a lamp on every corner that sticks out.
+# A parapet around the floor, a railing the player can see down through at gaps in the parapet, and a lamp on every corner that sticks out.
 # Returns where the lamps are.
 func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, frame: Rig, b: Mason.Site) -> Array[Vector3]:
 	var rng := RandomNumberGenerator.new()
@@ -743,7 +743,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 			r.size[1 - axis] = PARAPET_W
 			for side: int in [-1, 1]:
 				var last := at if side < 0 else end
-				if none.call(last + along * side) and none.call(last + along * side + way): # it sticks out here
+				if none.call(last + along * side) and none.call(last + along * side + way): # the corner sticks out here
 					r = r.grow_side(axis if side < 0 else axis + 2, PARAPET_W)
 					if axis == 0:
 						corners.append([Vector2(last.x + (side + 1) / 2, last.y + (way.y + 1) / 2) * CELL, Vector2(side, way.y)])
@@ -763,7 +763,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 				box(root, Vector3(c.x, FLOOR_H / 2, c.y), Vector3(r.size.x, FLOOR_H, r.size.y), null, FENCE)
 				continue
 			box(root, Vector3(c.x, 1.4, c.y), Vector3(r.size.x, 2.8, r.size.y), null, FENCE)
-			for k in absi((end - at).x) + absi((end - at).y) + 1: # and above that, except where a walkway goes over it
+			for k in absi((end - at).x) + absi((end - at).y) + 1: # and above that fence, except where a walkway goes over the fence
 				var here := at + along * k
 				if Vector3i(here.x, 1, here.y) not in frame.rig.decks or Vector3i(here.x + way.x, 1, here.y + way.y) not in frame.rig.decks:
 					var over := cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + PARAPET_W / 2)
@@ -777,7 +777,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 	batch(root, rails)
 	var lamps: Array[Vector3] = []
 	for corner: Array in corners:
-		# Flush with the parapet's inside, so zombies in the corner graves don't rise into it.
+		# Flush with the parapet's inside, so zombies in the corner graves don't rise into the lamp post.
 		var out: Vector2 = corner[1]
 		var at := Vector3(corner[0].x + out.x * 0.6, 0, corner[0].y + out.y * 0.6)
 		if lamps.any(func(l: Vector3) -> bool: return l.distance_to(at) < 9):
@@ -792,7 +792,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 		add_light(root, at + Vector3(-out.x, 3.2, -out.y), look, shine)
 	return lamps
 
-# shine: what you see of it, which goes dark with it (rush.gd).
+# shine: what the player sees of the lamp, which goes dark with the lamp (rush.gd).
 func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3D = null) -> void:
 	Mason.site_of(root).lamps.append(at)
 	if unlit:
@@ -832,8 +832,8 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 		root.add_child(shine)
 		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look, shine)
 
-# Where the edge is out from there, how far along it the nearest lamp post stands: to the right of whoever looks out, or left if it's
-# less than nothing. Nobody goes over the edge, stands on it or is pushed off it with one through his chest.
+# Where the edge is out from there, how far along the edge the nearest lamp post stands: to the right of a player who looks out, or left if the number is
+# less than nothing. Nobody goes over the edge, stands on the edge or is pushed off the edge with a lamp post through the chest.
 func post_by(at: Vector3, out: Vector3) -> float:
 	var nearest := 99.0
 	for post: Vector3 in level.get_meta("posts", []):
@@ -842,7 +842,7 @@ func post_by(at: Vector3, out: Vector3) -> float:
 			nearest = by.dot(out.cross(Vector3.UP))
 	return nearest
 
-# A crate breaks into what it was made of, leaves the way open, and drops whatever was on it.
+# A crate breaks into the boxes the crate was made of, leaves the way open, and drops whatever was on the crate.
 func smash(at: Vector2i, way: Vector3) -> void:
 	if map.get(at) != "c":
 		return
@@ -859,26 +859,26 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 	for shape: CollisionShape3D in level.get_node("solid%d" % WORLD).get_children():
 		if shape.position.is_equal_approx(middle + Vector3.UP * CRATE_H / 2):
 			shape.disabled = true
-	var crates: Dictionary = level.get_meta("crates", {}) # {} if it isn't dressed yet
+	var crates: Dictionary = level.get_meta("crates", {}) # {} if the floor isn't dressed yet
 	crumble(crates.get(at, []), middle, way, level.position.y)
 	crates[at] = []
 	middle.y += level.position.y
 	play("splinter", middle)
 	let_fall(AABB(middle - Vector3(CELL / 2, 0, CELL / 2), Vector3(CELL, CRATE_H, CELL)), way)
 
-# These boxes (from Dressing) stop being drawn where they are and fly apart. ground: how high the floor they're on is.
+# The given boxes (from Dressing) stop being drawn in place and fly apart. ground: how high the floor under the boxes is.
 func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float) -> void:
 	var broken := []
-	var lit := [] # those that glow
+	var lit := [] # the boxes that glow
 	for b: Array in boxes:
 		var use := ink(b[2])
 		(lit if use[0] == b[2] else broken).append([b[0].scaled_local(b[1]), b[2], use[1]])
-		b[1] = Vector3.ZERO # it may not be drawn yet
+		b[1] = Vector3.ZERO # the box may not be drawn yet
 		if b.size() > 3:
 			b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), middle))
 	broken.sort_custom(func(a: Array, b: Array) -> bool: return a[0].basis.determinant() > b[0].basis.determinant())
 	var flying := lit + broken.slice(0, maxi(10 - lit.size(), 4))
-	for k in flying.size(): # what glows, whole, then lumps of the biggest parts, and splinters of all of them
+	for k in flying.size(): # what glows, whole, then lumps of the biggest parts, and splinters of all parts
 		var b: Array = flying[k]
 		var size: Vector3 = b[0].basis.get_scale()
 		var from: Vector3 = b[0].origin + Vector3.UP * ground
@@ -907,8 +907,8 @@ func wipe(thing: AABB) -> void:
 		if thing.has_point(splats.multimesh.get_instance_transform(i) * Vector3(0, -0.04, 0)): # just under the stain
 			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
-# What was on a crate that's gone: the stains go with it, and whatever lay on it, leant on it or stuck in it comes down.
-# ways: where something else can still hold up who's nailed there, and skip: what doesn't count, because it's going.
+# What was on a crate that broke: the stains go with the crate, and whatever lay on, leant on or stuck in the crate comes down.
+# ways: where another wall can still hold up a zombie who's nailed there, and skip: what doesn't count, because the wall or crate is going.
 func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.position.y, ways: Array = Floors.WAYS, skip := []) -> void:
 	wipe(crate)
 	var past: Array[RID] = []
@@ -920,15 +920,15 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 	about.collision_mask = BODY | DEAD
 	for hit in get_world_3d().direct_space_state.intersect_shape(about, 200) if bodies else []:
 		var b := hit.collider as RigidBody3D
-		if not b: # someone who's dying on their feet
+		if not b: # an enemy who dies standing
 			continue
-		if b.freeze: # nailed to it, unless a necromancer is putting it back together, or it's nailed to what's next to it
-			var whose: Enemy = b.get_meta("zombie") if b.has_meta("zombie") else null # a loose arm on its way back to somebody
+		if b.freeze: # nailed to the crate, unless a necromancer is putting the body back together, or the body is nailed to what's next to the crate
+			var whose: Enemy = b.get_meta("zombie") if b.has_meta("zombie") else null # a loose arm on the way back to a zombie
 			if get_tree().get_nodes_in_group("enemies").any(func(e: Enemy) -> bool: return e is Rites and whose in e.revivals) \
 				or ways.any(func(w: Vector2i) -> bool: return not ray(b.position, b.position + Vector3(w.x, 0, w.y) * 0.5, WORLD, past).is_empty()):
 				continue
 			b.freeze = false
-		b.sleeping = false # those that lie still don't notice that it's gone
+		b.sleeping = false # bodies that lie still don't notice that the crate is gone
 		b.apply_central_impulse((way + Vector3.UP * 2) * b.mass)
 	for arrow in get_tree().get_nodes_in_group("arrows"):
 		var tip: Vector3 = arrow.global_position
@@ -941,12 +941,12 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 		fall.tween_property(arrow, "global_position:y", down_to + 0.03, time)
 		fall.tween_property(arrow, "rotation:x", 0.0, time)
 
-# Everything that makes a floor look like its theme, a little each frame so the game never stops for it.
+# Everything that makes a floor look like the floor's theme, a little each frame so the game never stops for the dressing.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, b: Mason.Site) -> void:
 	var d := Dressing.new(look, hash([tower_seed, floor_number, "dressing"]))
 	var all := Floors.area(tower_seed, floor_number)
 	var covered := Floors.covered(tower_seed, floor_number)
-	var crates := {} # cell: the boxes of the crate there, for when it breaks
+	var crates := {} # cell: the boxes of the crate there, for when the crate breaks
 	root.set_meta("crates", crates)
 	var marks := 0
 	for tile in all.get_area() / TILE / TILE * 2 + 99: # patch by patch, because what's out of view isn't drawn
@@ -963,7 +963,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 				if at in covered:
 					var above := d.boxes.size()
 					d.ceiling(middle, at, plan[at] != "#")
-					if at not in inside.covered: # it's down already
+					if at not in inside.covered: # the ceiling is down already
 						var was := d.boxes.slice(above)
 						d.boxes.resize(above)
 						if b.note and plan[at] in ".S":
@@ -986,7 +986,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 				elif plan[at] == "c":
 					var first := d.boxes.size()
 					d.crate(middle)
-					if at in crates or b.map[at] != "c": # it had been broken before you came
+					if at in crates or b.map[at] != "c": # the crate had been broken before the player came
 						var was := d.boxes.slice(first)
 						d.boxes.resize(first)
 						if b.note:
@@ -1019,9 +1019,9 @@ static func rock_of(look: Dictionary) -> Material:
 		rocks[look.name] = Paint.wall(Laid.OF[look.name][1], Color(look.stone), PARAPET_H)
 	return rocks[look.name]
 
-# What's out on the floor while you fight: ammo, and the mystery box as far from the stairs as it gets. The rest comes up by the
-# stairs afterwards (open_market). Against walls and parapets, never in a passage. Returns the cells they stand in and which
-# way their backs are.
+# What's out on the floor during the fight: ammo, and the mystery box as far from the stairs as the box can get. The other shops come up by the
+# stairs afterwards (open_market). Against walls and parapets, never in a passage. Returns the cells the shops stand in and which
+# way the shops' backs are.
 func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 	var taken := {}
 	if floor_number < 2:
@@ -1053,7 +1053,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 		var it := Shop.new()
 		it.arena = self
 		it.kind = what
-		it.position = cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * (0.75 if what != "pap" else 0.61) # it's deeper
+		it.position = cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * (0.75 if what != "pap" else 0.61) # Pack-a-Punch is deeper
 		it.rotation.y = atan2(-way.x, -way.y)
 		root.add_child(it)
 	return taken
@@ -1062,10 +1062,10 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 func rains_on(floor_number: int) -> bool:
 	return Floors.theme(tower_seed, floor_number).shell != "inside" and Floors.weather(tower_seed, floor_number) in ["rain", "storm"]
 
-# What a floor is laid out of. What stands on it isn't known here: the mason tells its own (Laid.about).
+# What a floor is laid out of. What stands on the floor isn't known here: the mason tells the mason's own ground (Laid.about).
 func ground_of(floor_number: int) -> Paint:
 	if floor_number not in grounds:
-		for n: int in grounds.keys().filter(func(k: int) -> bool: return absi(k - floor_number) > 2): # or their pictures stay for good
+		for n: int in grounds.keys().filter(func(k: int) -> bool: return absi(k - floor_number) > 2): # or the pictures of old floors stay for good
 			grounds.erase(n)
 		var look := Floors.theme(tower_seed, floor_number)
 		grounds[floor_number] = Paint.ground(Laid.OF[look.name][0], Color(look.ground), Color(look.line), float(rains_on(floor_number)))
@@ -1075,9 +1075,9 @@ func slab(root: Node3D, area: Rect2, mat: Material) -> void:
 	var c := area.get_center()
 	box(root, Vector3(c.x, -SLAB_H / 2, c.y), Vector3(area.size.x, SLAB_H, area.size.y), mat)
 
-# No material makes it invisible.
+# No material makes the box invisible.
 func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD) -> void:
-	var body: StaticBody3D = root.get_node_or_null("solid%d" % layer) # one for the whole floor, or moving it takes long
+	var body: StaticBody3D = root.get_node_or_null("solid%d" % layer) # one body for the whole floor, or moving the floor takes long
 	if not body:
 		body = StaticBody3D.new()
 		body.name = "solid%d" % layer
@@ -1091,9 +1091,9 @@ func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD
 	if mat:
 		root.add_child(mesh_box(size, mat, at))
 
-# A pit in a mound of dug-up earth, with whatever is left of the grave around it. No two are alike.
+# A pit in a mound of dug-up earth, with whatever is left of the grave around the pit. No two graves are alike.
 # The floor can't really have a hole, but black among the clods looks like one.
-# Next to something solid it lies along it, and is smaller, so nothing pokes into a wall.
+# Next to a wall or crate the grave lies along the wall or crate, and is smaller, so nothing pokes into a wall.
 func grave(at: Vector3, tight_x: bool, tight_z: bool, random_seed: int) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = random_seed
@@ -1117,7 +1117,7 @@ func grave(at: Vector3, tight_x: bool, tight_z: bool, random_seed: int) -> Node3
 		clod(g, Vector3.ONE * rng.randf_range(0.08, 0.2), dirt, Vector3(rng.randf_range(-1, 1), 0.04, rng.randf_range(-1.1, 1.1)), rng, 1.0)
 	for i in rng.randi_range(0, 4): # what's left of the lid
 		clod(g, Vector3(0.16, 0.04, rng.randf_range(0.4, 0.95)), planks, Vector3([-0.75, 0.75][i % 2] + rng.randf_range(-0.1, 0.1), 0.1 + i * 0.03, rng.randf_range(-0.7, 0.7)), rng, 0.3)
-	for i in rng.randi_range(0, 3): # someone else's bones
+	for i in rng.randi_range(0, 3): # another dead man's bones
 		clod(g, Vector3(0.05, 0.05, rng.randf_range(0.2, 0.36)), bone, Vector3(rng.randf_range(-0.9, 0.9), 0.07, rng.randf_range(-0.9, 0.9)), rng, 0.2)
 	var head := Node3D.new()
 	head.position = Vector3(rng.randf_range(-0.08, 0.08), 0, -long / 2 - 0.25)
@@ -1142,8 +1142,8 @@ static func gather(root: Node3D, into: Array) -> void:
 			at = up.transform * at
 		into.append([at, m.mesh.size, m.material_override])
 
-# Draws lots of boxes as copies of one, each with its own colour. Separate meshes, or one for each material, take far longer.
-# Adds to each box where it went: the copies, and which of them it is.
+# Draws lots of boxes as copies of one box, each with the box's own colour. Separate meshes, or one mesh for each material, take far longer.
+# Adds to each box where the box went: the copies, and which copy the box is.
 static func batch(root: Node3D, all: Array) -> void:
 	var kinds := by_ink(all)
 	for mat: Material in kinds:
@@ -1152,7 +1152,7 @@ static func batch(root: Node3D, all: Array) -> void:
 			put_box(copies, i, kinds[mat][i])
 		root.add_child(drawn(copies, mat))
 
-# The same for a floor that's being built (mason.gd).
+# The same as batch, for a floor under construction (mason.gd).
 func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:
 	var kinds := by_ink(all)
 	for mat: Material in kinds:
@@ -1192,9 +1192,9 @@ static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
 	it.material_override = mat
 	return it
 
-# One of a few materials that take their colour from each copy, and the colour that makes it look like this one.
+# A shared material that takes the colour from each copy, and the colour that makes the shared material look like the given material.
 static func ink(mat: Material) -> Array:
-	if not mat is Paint or not mat.kind or mat.emission != Color.BLACK or mat.how.has("wet"): # these can't share, and no floor does
+	if not mat is Paint or not mat.kind or mat.emission != Color.BLACK or mat.how.has("wet"): # materials like that can't share, and no floor does
 		return [mat, Color.WHITE]
 	var key: Array = mat.alike()
 	if key not in shared:
@@ -1202,13 +1202,13 @@ static func ink(mat: Material) -> Array:
 		shared[key].albedo_color = Color.WHITE
 		shared[key].metallic = key[1]
 		shared[key].roughness = 0.95 - key[1] * 0.78
-	return [shared[key], mat.albedo_color] # as it is: this renderer turns it into light by itself
+	return [shared[key], mat.albedo_color] # the colour unchanged: this renderer turns the colour into light without help
 
 # Turns everything under a node into one mesh, because each separate thing takes time to draw.
 static var unit_box := []
-static var sides := [] # of that box, in pairs, eight points each: [which way it faces, which way x and y go on it, where on it each point is, and which of the two]
+static var sides := [] # of that box, in pairs, eight points each: [which way the side faces, which way x and y go on the side, where on the side each point is, and which of the two sides]
 static func merge(root: Node3D) -> MeshInstance3D:
-	var all := {} # material: [points, which way they face, texture coordinates, colours if any, and the order]
+	var all := {} # material: [points, which way the points face, texture coordinates, colours if any, and the order]
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var at := Transform3D.IDENTITY
 		var up: Node = m
@@ -1240,7 +1240,7 @@ static func merge(root: Node3D) -> MeshInstance3D:
 			for i in many:
 				faces[i] = faces[i].normalized()
 		to[1].append_array(faces)
-		if m.material_override is Paint: # each box says where on it a point is, or nobody would know any more where its edges are
+		if m.material_override is Paint: # each box says where on the box a point is, or nobody would know any more where the box's edges are
 			to[5].resize(first)
 			to[6].resize(first * 4)
 			if m.mesh is BoxMesh:
@@ -1253,7 +1253,7 @@ static func merge(root: Node3D) -> MeshInstance3D:
 						to[5].append(across / 2)
 						to[6].append_array([way.x, way.y, way.z, w])
 			else:
-				var forged: bool = m.material_override.how.has("forged") # there they say how it shines
+				var forged: bool = m.material_override.how.has("forged") # on forged parts the texture coordinates say how the part shines
 				for i in many:
 					to[2].append(from[Mesh.ARRAY_TEX_UV][i] if forged else Vector2.ZERO)
 					to[5].append(-Vector2.ONE)
@@ -1278,7 +1278,7 @@ static func merge(root: Node3D) -> MeshInstance3D:
 		var many: int = all[mat][0].size()
 		for k: Array in [[Mesh.ARRAY_VERTEX, 0], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 2], [Mesh.ARRAY_COLOR, 3]]:
 			if all[mat][k[1]]:
-				while all[mat][k[1]].size() < many: # none of it in the last ones
+				while all[mat][k[1]].size() < many: # no such values in the last meshes
 					all[mat][k[1]].append(Color.WHITE if k[1] == 3 else Vector2.ZERO)
 				made[k[0]] = all[mat][k[1]]
 		if mat is Paint:
@@ -1325,7 +1325,7 @@ func headstone(on: Node3D, rng: RandomNumberGenerator) -> void:
 			add.call(Vector3(0.36, 0.8, 0.36), Vector3(0, 0.6, 0))
 			add.call(Vector3(0.26, 0.4, 0.26), Vector3(0, 1.2, 0))
 			add.call(Vector3(0.14, 0.14, 0.14), Vector3(0, 1.45, 0))
-		5: # a slab with a skull on it
+		5: # a slab with a skull on top
 			add.call(Vector3(0.95, 0.5, 0.22), Vector3(0, 0.25, 0))
 			add.call(Vector3(1.05, 0.1, 0.3), Vector3(0, 0.55, 0))
 			add.call(Vector3(0.2, 0.17, 0.2), Vector3(0.1, 0.69, 0), bone)
@@ -1384,7 +1384,7 @@ func open_stairs() -> void:
 	shape.shape = ramp
 	body.add_child(shape)
 	level.add_child(body)
-	# Anyone the stairs grew through ends up on top of them. Under the high end there's room to stand.
+	# Anyone the stairs grew through ends up on top of the stairs. Under the high end there's room to stand.
 	var p := player.position
 	var surface := level.position.y + absf(p.z - foot) / area.size.y * FLOOR_H
 	if area.has_point(Vector2(p.x, p.z)) and surface < p.y + 2.3:
@@ -1403,11 +1403,11 @@ static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshIn
 	m.position = at
 	return m
 
-# Whatever has nothing on it but its colour, like all that glows.
+# A surface with nothing but a colour, like all that glows.
 static func plain() -> Paint:
 	return Paint.new()
 
-# Something that's all skin, all bone or all wet: what it is is in the colour (tint.gd).
+# A part of only skin, only bone or only wet flesh: the colour says which (tint.gd).
 static var bodily := {}
 static func made_of(color: Color) -> Paint:
 	if color not in bodily:
@@ -1417,7 +1417,7 @@ static func made_of(color: Color) -> Paint:
 		bodily[color] = m
 	return bodily[color]
 
-# Things painted block by block: their colours are in the mesh.
+# Parts painted block by block: the colours are in the mesh.
 static func painted() -> Paint:
 	return Paint.thing("worn", Color.WHITE, 0.0, 0.85, {blocks = 77.0, edge = 0.0, stands = 0.0})
 
@@ -1441,7 +1441,7 @@ static func glow(color: Color, energy := 2.0) -> Paint:
 		glows[key] = m
 	return glows[key]
 
-# A thing of this colour. What it's made of goes by that.
+# A surface of this colour. The colour decides the material.
 static func matte(color: Color) -> Paint:
 	if color not in mattes:
 		mattes[color] = Paint.thing(Paint.guess(color, 0.0), color)
@@ -1506,8 +1506,8 @@ func _input(event: InputEvent) -> void:
 func has_mouse() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
-# Browsers let go of the mouse on Esc and won't give it back for another Esc, only for a click or any other key.
-# So Esc resumes at once with the mouse merely hidden, and the next key or click captures it.
+# Browsers let go of the mouse on Esc and won't give the mouse back for another Esc, only for a click or any other key.
+# So Esc resumes at once with the mouse merely hidden, and the next key or click captures the mouse.
 # Unhandled, so clicks on the menu's slider don't start the game.
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo() or not (event is InputEventMouseButton or event is InputEventKey):
@@ -1526,7 +1526,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif esc:
 		if playing:
 			playing = false
-		elif Time.get_ticks_msec() - paused_at > 200: # not the same press that paused it
+		elif Time.get_ticks_msec() - paused_at > 200: # not the same press that paused the game
 			playing = true
 			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	elif playing or event is InputEventMouseButton:
@@ -1549,10 +1549,10 @@ func start_over() -> void:
 		picture.set_anchors_preset(Control.PRESET_FULL_RECT)
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		veil.add_child(picture)
-		get_tree().root.add_child(veil) # it outlives this game
+		get_tree().root.add_child(veil) # the veil outlives this game
 	get_tree().reload_current_scene()
 
-# Playing with friends: a room of your own, and the link to it. From here on it's in your address bar too.
+# Playing with friends: a room of the player's own, and the link to the room. From here on the room is in the player's address bar too.
 func invite() -> void:
 	if not coop:
 		Net.join(Net.new_code())
@@ -1572,7 +1572,7 @@ func _process(delta: float) -> void:
 		paused_at = Time.get_ticks_msec()
 		hud.console.hide()
 	had_mouse = has_mouse()
-	if had_mouse and Input.is_action_just_pressed("ui_cancel"): # outside a browser it doesn't let go by itself
+	if had_mouse and Input.is_action_just_pressed("ui_cancel"): # outside a browser Esc doesn't let go of the mouse without help
 		playing = false
 	var paused := need_mouse and not playing
 	if paused and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
@@ -1606,7 +1606,7 @@ func _physics_process(delta: float) -> void:
 			p.queue_free()
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
-	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but it would never end
+	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but the fall would never end
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
 		player.velocity = Vector3.ZERO
 		play("recovered")
@@ -1629,7 +1629,7 @@ func _physics_process(delta: float) -> void:
 		return
 	recount(delta)
 	astray.step(delta)
-	if vigil and vigil.busy() and not next: # nobody else comes, and it isn't over while one of them still lies there
+	if vigil and vigil.busy() and not next: # nobody else comes, and the fight isn't over while a vigil zombie still lies there
 		return
 	if next:
 		if coop:
@@ -1639,7 +1639,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if coop and not coop.leads():
 		return
-	if debt.comes(delta): # it's their turn
+	if debt.comes(delta): # the turn of the enemies who climb back up
 		return
 	timer -= delta
 	if timer > 0:
@@ -1651,13 +1651,13 @@ func _physics_process(delta: float) -> void:
 		spawn_enemy()
 		to_spawn -= 1
 		timer = rush.next_in() if waking <= 0 else 0.2
-		if chief_first: # and it gets the roof to itself for a moment
+		if chief_first: # and the boss gets the roof alone for a moment
 			timer = 7.0
 		waking = maxi(waking - 1, 0)
 	elif alive == 0 and not is_awed() and (not goal or goal.lets_go()) and not rest.unfinished() and player.last.how != "falls": # the last one may have gone over with you
 		if wave == 0:
-			start_wave() # only the first; the rest start when you reach their floor
-		elif not get_tree().get_node_count_in_group("bowing"): # a boss takes its time to die
+			start_wave() # only the first wave; the other waves start when the player reaches the next floor
+		elif not get_tree().get_node_count_in_group("bowing"): # a boss dies slowly
 			floor_cleared() # the last one died in this very step
 
 # How many come on a floor. Fewer than that make no tides.
@@ -1672,7 +1672,7 @@ func start_wave() -> void:
 	to_spawn = player.last.still_owed(to_spawn)
 	waking = 0
 	worthless = 0
-	timer = 3.0 # a breath before it starts
+	timer = 3.0 # a breath before the wave starts
 	boss_due = player.last.boss_waits(wave % BOSS_EVERY == 0)
 	given()
 	if coop and coop.leads():
@@ -1683,9 +1683,9 @@ func start_wave() -> void:
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
-# All that a floor has from its first second on: weather, bell, lamps that go out, whoever brings something. Somebody who comes in the
-# middle of it gets the same, and is told after that how far each of them is (`state` and `hear_state` in coop.gd). So anything new
-# that begins with a floor belongs in here, and if it changes while you play, in there.
+# All that a floor has from the floor's first second on: weather, bell, lamps that go out, enemies who bring items. A friend who comes in the
+# middle of a floor gets the same, and is told after that how far each part is (`state` and `hear_state` in coop.gd). So anything new
+# that begins with a floor belongs in `given`, and if the new part changes during play, in `state` and `hear_state` too.
 func given() -> void:
 	city.turn_to(Floors.weather(tower_seed, wave) if twist() != "blackout" else "mist")
 	carriers.begin()
@@ -1696,7 +1696,7 @@ func given() -> void:
 	if twist() == "brutes":
 		rare.append_array(["brute", "brute"])
 	rare.shuffle()
-	mason.due = Mason.AHEAD # the next floor, so it's ready when it's needed
+	mason.due = Mason.AHEAD # the next floor, so the next floor is ready when needed
 	to_spawn = rush.begin(to_spawn)
 	if goal:
 		goal.begin()
@@ -1705,15 +1705,15 @@ func given() -> void:
 	Mast.looks_ahead(self)
 	debt.begin()
 
-# Whether the fight is over. On the floor that hangs from a crane that's a while before there's another one over you, and on one you fell
-# to, the stairs may be there and they aren't done with you yet (last.gd).
+# Whether the fight is over. On the floor that hangs from a crane the fight is over a while before there's another floor over the player, and on a floor the player fell
+# to, the stairs may be there while the enemies aren't done with the player yet (last.gd).
 func is_cleared() -> bool:
 	return collapse != null or (next != null or crane != null and crane.is_home()) and (not is_dark() or alive == 0 and not (vigil and vigil.busy()))
 
 func floor_cleared() -> void:
 	if next or collapse:
 		return
-	if crane and not crane.is_down(): # it has to be put back on the tower first, and then this comes again
+	if crane and not crane.is_down(): # the crane floor has to be put back on the tower first, and then floor_cleared comes again
 		crane.home()
 		return
 	if goal:
@@ -1723,7 +1723,7 @@ func floor_cleared() -> void:
 		coop.net.tell("clear", [wave, called])
 	if player.down:
 		player.get_up(player.max_health / 2)
-	var before: bool = player.last.settled.has(wave) # and you fell from it afterwards
+	var before: bool = player.last.settled.has(wave) # and the player fell from the floor afterwards
 	if wave % BOSS_EVERY == 0 and not before:
 		player.last.pays_off()
 	var machine := press_stand()
@@ -1740,7 +1740,7 @@ func floor_cleared() -> void:
 	if before:
 		danger.clear(self)
 		play("rumble")
-		hud.announce("FLOOR %d\nas you left it" % wave)
+		hud.announce("FLOOR %d\nas you left the floor" % wave)
 		get_tree().create_timer(0.08, false).timeout.connect(open_market.bind(player.last.settled[wave]))
 		return
 	player.last.settled[wave] = 0
@@ -1752,10 +1752,10 @@ func floor_cleared() -> void:
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
 	var above := player.position + Vector3.UP * FLOOR_H + player.basis.x * randf_range(-3, 3)
-	game.create_tween().bind_node(next).tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME) # it waits until the floor is there
+	game.create_tween().bind_node(next).tween_callback(play.bind("strain", above, randf_range(0.72, 0.9), -11)).set_delay(BUILD_TIME) # the sound waits until the floor is there
 
-# After a KABOOM the next floor waits until you're on your feet again and some seconds more, so you can feel all of it (the user). Also while
-# one is still on its way.
+# After a KABOOM the next floor waits until the player is standing again and some seconds more, so the player can feel all of the KABOOM (the user). Also while
+# a warhead is still on the way.
 func is_awed() -> bool:
 	return awe > 0 or carriers.busy()
 
@@ -1763,7 +1763,7 @@ func is_awed() -> bool:
 func still_to_come() -> int:
 	return to_spawn + (vigil.left() if vigil else 0)
 
-# Whether you're back on a floor you had left, with its lamps out.
+# Whether the player is back on a floor the player had left, with the floor's lamps out.
 func is_dark() -> bool:
 	var site := Mason.site_of(level)
 	return site != null and site.how.has("dark")
@@ -1775,7 +1775,7 @@ func mystery() -> Shop:
 			return s
 	return null
 
-# Pack-a-Punch, if it's out there.
+# Pack-a-Punch, if the machine is out there.
 func press_stand() -> Shop:
 	for s: Shop in get_tree().get_nodes_in_group("shops"):
 		if s.press and s.get_parent() == level:
@@ -1797,7 +1797,7 @@ func lower_next() -> void:
 	next.position.y = floor_y(wave + 1) + 30
 	next.hide()
 	site.rests = false
-	site.place(0.7) # it has to be down before anybody can be up there
+	site.place(0.7) # the floor has to be down before anybody can be up there
 	site.when_solid(func() -> void:
 		site.root.show()
 		var down := site.root.create_tween()
@@ -1813,7 +1813,7 @@ func twist() -> String:
 func choose_way(way: Dictionary, told := false) -> void:
 	if not next or way.get("twist", "") == Floors.twist_of(wave + 1):
 		return
-	if coop and not told and coop.anyone_up(): # they'd be carried off with it
+	if coop and not told and coop.anyone_up(): # friends up there would be carried off with the floor
 		return
 	if coop and not told: # everybody needs the same tower, so only one says which
 		if not coop.leads():
@@ -1826,14 +1826,14 @@ func choose_way(way: Dictionary, told := false) -> void:
 		Floors.picked[wave + 1] = way
 	else:
 		Floors.picked.erase(wave + 1)
-	for p in old.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.is_in_group("shops")): # they'd still be in reach
+	for p in old.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.is_in_group("shops")): # the old floor's shops would still be in reach
 		p.remove_from_group("shops")
 	if old.visible:
 		memory.rain(Mason.site_of(old))
 		var off := old.create_tween()
 		off.tween_property(old, "position:y", old.position.y + 60, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		off.tween_callback(mason.clear_away.bind(old))
-	else: # it hadn't come yet
+	else: # the old floor hadn't come yet
 		mason.clear_away(old)
 	lower_next()
 	rush.above.again()
@@ -1851,11 +1851,11 @@ func by_stairs(aside: float, out: float) -> Vector3:
 	var middle: float = s.cells.get_center().x * CELL
 	return Vector3(middle + aside * signf(COLS * CELL / 2 - middle), 0, (s.cells.position.y if s.up > 0 else s.cells.end.y) * CELL - s.up * out)
 
-# A stand in front of the stairs, looking at whoever comes: [where, how it's turned]. turned: that much more towards the way to the steps.
+# A stand in front of the stairs, looking at a player who comes: [where, how the stand is turned]. turned: that much more towards the way to the steps.
 func before_stairs(aside: float, out: float, turned := 0.0) -> Array:
 	return [by_stairs(aside, out), (0.0 if stairs_of(wave).up < 0 else PI) - turned]
 
-# The way to the steps is open, with a headstone for each next floor on either side of its foot, like gateposts. Beside it stand the coffins,
+# The way to the steps is open, with a headstone for each next floor on either side of the foot of the steps, like gateposts. Beside the way stand the coffins,
 # close together like an altar, with the shovel leaning against the last one, and then what's for your pockets and the sodas. The other stands
 # are along the side of the stairs.
 # left: how many you hadn't taken yet when you fell from here.
@@ -1873,7 +1873,7 @@ func open_market(left := -1) -> void:
 		mason.due = Mason.AHEAD
 		for i in 2:
 			market.append(["way", ["", "other"][i]] + before_stairs(3.05 * (i * 2 - 1), 0.75, 0.5 * (i * 2 - 1)) + [0.7 + i * 0.2])
-	if Offer.needed(player): # it comes to you instead
+	if Offer.needed(player): # the gun comes to the player instead
 		market.append(["gun", Guns.for_floor(wave + 1, rng), Vector3.INF, 0.0, 0.9])
 		stands[0] = ""
 	for i in stands.size():
@@ -1892,7 +1892,7 @@ func open_market(left := -1) -> void:
 	while Gore.at_once and market:
 		set_up_stand()
 
-# One each frame, because all of them at once are too much for one. They're still deep in the ground.
+# One stand each frame, because all stands at once are too much for one frame. The stands are still deep in the ground.
 func set_up_stand() -> void:
 	stand.callv(market.pop_front())
 
@@ -1901,7 +1901,7 @@ func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -
 	it.arena = self
 	it.kind = kind
 	it.item = item
-	if not at.is_finite(): # whoever holds a gun out to you
+	if not at.is_finite(): # the hand that holds a gun out to the player
 		it.offered = true
 		at = Offer.spot(self)
 		grid.set_point_solid(cell_of(at))
@@ -1915,7 +1915,7 @@ func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -
 
 func deal_coffins() -> void:
 	var site := Mason.site_of(level)
-	for c: Variant in coffins + (site.coffins if site else []): # also those that waited here since you left
+	for c: Variant in coffins + (site.coffins if site else []): # also the coffins that waited here since the player left
 		if is_instance_valid(c):
 			c.sink()
 	if site:
@@ -1927,7 +1927,7 @@ func deal_coffins() -> void:
 	var dealt := Perks.deal(player.perks, 3, rng)
 	for i in dealt.size():
 		var off := i - (dealt.size() - 1) / 2.0
-		var place := before_stairs(ALTAR.x + off * 1.42, ALTAR.y + absf(off) * 0.42, off * 0.44) # the outer ones look at the same place as the middle one
+		var place := before_stairs(ALTAR.x + off * 1.42, ALTAR.y + absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
 		var at: Vector3 = place[0]
 		coffins.append(stand("coffin", dealt[i], at, place[1], 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
 		grid.set_point_solid(cell_of(at))
@@ -1946,7 +1946,7 @@ func has(perk: String) -> bool:
 	return perk in player.perks and not quiet
 
 func reached_next() -> bool:
-	# Clear of the hole, so it can be sealed without catching you.
+	# Clear of the hole, so the hole can be sealed without catching the player.
 	var clear := not stairwell(wave).grow(0.5).has_point(Vector2(player.position.x, player.position.z))
 	return clear and player.is_on_floor() and player.position.y > floor_y(wave + 1) - 0.1
 
@@ -1955,7 +1955,7 @@ func enter_next() -> void:
 	player.last.leaves_them()
 	var site := Mason.site_of(next)
 	if site:
-		if not site.solid: # you can't have climbed that fast, but with friends you go when they go
+		if not site.solid: # a player alone can't have climbed that fast, but with friends the player goes when the friends go
 			site.finish(false)
 			next.position.y = floor_y(wave + 1)
 			next.show()
@@ -1973,7 +1973,7 @@ func enter_next() -> void:
 	start_wave()
 
 # You're on another floor than the one above: one that was built below you, or anywhere (mason.gd). Returns the one you were on,
-# which stays where it is until somebody clears it away. Who lives here, and how it goes on, is up to whoever brought you.
+# which stays in place until the caller clears the old floor away. Who lives here, and how the fight goes on, is up to the code that brought the player.
 func come_to(site: Mason.Site) -> Node3D:
 	sealed() # you may have come up only a second ago
 	site.finish(false)
@@ -1995,7 +1995,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	site.come()
 	return was
 
-# Which building you're in, and what the rain needs to know about it.
+# Which building the player is in, and what the rain needs to know about the building.
 func settle_in() -> void:
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
@@ -2024,7 +2024,7 @@ func settle_in() -> void:
 			wants.block()
 	city.shelter(shell)
 
-# Something solid stands on this floor that isn't on the map, so whoever walks has to go round it.
+# An obstacle stands on this floor that isn't on the map, so everybody who walks has to go round the obstacle.
 func in_the_way(at: Vector3) -> void:
 	grid.set_point_solid(cell_of(at))
 	if rig:
@@ -2034,7 +2034,7 @@ func in_the_way(at: Vector3) -> void:
 func seal_hole() -> void:
 	var hole := stairwell(wave)
 	var ground := ground_of(wave + 1)
-	var lid := Node3D.new() # with a body of its own, because adding to one that's in use takes long
+	var lid := Node3D.new() # with a separate body for the lid, because adding to a body in use takes long
 	next.add_child(lid)
 	slab(lid, hole, null) # solid at once, so nobody falls in while the steps rise
 	var cover := mesh_box(Vector3(hole.size.x, SLAB_H, hole.size.y), ground, Vector3(hole.get_center().x, -SLAB_H / 2, hole.get_center().y))
@@ -2049,14 +2049,14 @@ func seal_hole() -> void:
 		rise.tween_property(step, "position:y", top, time)
 		rise.tween_callback(func() -> void:
 			step.material_override = ground
-			step.get_child(0).hide() # its glowing edge
+			step.get_child(0).hide() # the step's glowing edge
 		).set_delay(time)
 	leaving = level
 	rise.chain().tween_callback(sealed)
 	play("seal")
 
 func sealed() -> void:
-	if sealing: # the steps go with the floor they belong to, however far up they are
+	if sealing: # the steps go with the floor the steps belong to, however far up the steps are
 		sealing.kill()
 	sealing = null
 	if is_instance_valid(leaving):
@@ -2080,7 +2080,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 		return
 	player.last.stops()
 	stands_again()
-	player.last.settled.erase(floor_number) # it begins anew
+	player.last.settled.erase(floor_number) # the floor begins anew
 	player.last.owed.erase(floor_number)
 	memory.leave()
 	for e in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("bodies") + get_tree().get_nodes_in_group("bowing"):
@@ -2118,7 +2118,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	if coop:
 		coop.net.tell("state", [coop.state(), true])
 
-# For the console: a floor you've been on, as you left it and with its lamps out. Who lay there gets up again.
+# For the console: a floor the player has been on, as the player left the floor and with the lamps out. The dead who lay there get up again.
 func go_back(floor_number: int) -> void:
 	stands_again()
 	memory.leave()
@@ -2140,11 +2140,11 @@ func go_back(floor_number: int) -> void:
 		splats.multimesh.visible_instance_count = 0
 		player.position = by_stairs(0, 6.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
-		hud.announce("FLOOR %d\nAS YOU LEFT IT" % wave, true)
+		hud.announce("FLOOR %d\nAS YOU LEFT THE FLOOR" % wave, true)
 		site.finish()
 		memory.stir(site, 4.0))
 
-# You join friends who have fallen to a floor they had been on. They remember it, and you're told how.
+# The player joins friends who have fallen to a floor the friends had been on. The friends remember the floor, and the player's game is told how.
 func goes_dark(floor_number: int, note: PackedByteArray) -> void:
 	player.last.stops()
 	memory.notes[floor_number] = note
@@ -2163,7 +2163,7 @@ func goes_dark(floor_number: int, note: PackedByteArray) -> void:
 	player.position = by_stairs(0, 6.5) + Vector3.UP * (floor_y(wave) + 0.05)
 	player.velocity = Vector3.ZERO
 
-# For the console: everybody dies, however much health they have, and so does what gets out of them.
+# For the console: every enemy dies, however much health the enemy has, and so does what gets out of the enemy.
 func slay_all() -> void:
 	for tries in 4:
 		for e: Enemy in get_tree().get_nodes_in_group("enemies"):
@@ -2187,7 +2187,7 @@ func pick_grave(near_to := player.position) -> Vector3:
 	far.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(near_to) < b.distance_to(near_to))
 	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
 
-# These graves, the one first from where it's the shortest way on foot. Through walls the nearest may be the furthest.
+# The given graves, first the grave with the shortest way on foot. Through walls the nearest grave may be the furthest.
 func by_way(graves: Array, to: Vector3) -> Array:
 	var far := {}
 	for g: Vector3 in graves:
@@ -2196,7 +2196,7 @@ func by_way(graves: Array, to: Vector3) -> Array:
 	graves.sort_custom(func(a: Vector3, b: Vector3) -> bool: return far[a] < far[b])
 	return graves
 
-# Where an enemy that has lost the player comes out: not far for it to walk.
+# Where an enemy that has lost the player comes out: not far for the enemy to walk.
 func way_back() -> Vector3:
 	var all: Array = spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)
 	if not all:
@@ -2221,7 +2221,7 @@ func throws_no_shadow(of: Node3D) -> void:
 	for part: GeometryInstance3D in of.find_children("*", "GeometryInstance3D", true, false):
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-# Whatever this is, `sheen` in player.gd falls on it, and on nothing else.
+# Whatever node is given, `sheen` in player.gd falls on the node, and on nothing else.
 static func show_in_the_dark(it: Node) -> void:
 	for part: GeometryInstance3D in it.find_children("*", "GeometryInstance3D", true, false):
 		part.layers |= SEEN
@@ -2310,8 +2310,8 @@ func spawn_enemy(kind := "") -> void:
 	if shell and to_spawn > 1 and not way and randf() < 0.45:
 		shell.warn(near_to)
 
-# A place at the edge of the roof where somebody can climb over: [where they come down, which way is out], or null.
-# side: the one somebody leans out over, who'll get to see them there.
+# A place at the edge of the roof where an enemy can climb over: [where the enemy comes down, which way is out], or null.
+# side: the side a player leans out over, who'll get to see the enemy there.
 func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
 	var found := []
 	for at: Vector2i in map:
@@ -2328,18 +2328,18 @@ func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
 				found.append([here + Vector3(way.x, 0, way.y) * 0.35, Vector3(way.x, 0, way.y)])
 	return found.pick_random() if found else null
 
-# Everybody who counts is in `game`. Whoever leaves it without having died is taken off the count here and nowhere else: fallen all the
+# Every enemy who counts is in `game`. An enemy who leaves `game` without having died is taken off the count here and nowhere else: fallen all the
 # way to the street, swallowed, or gone with a floor.
 func uncount(who: Node) -> void:
 	if not who is Enemy or not who.is_in_group("enemies"): # the dead have left that one (enemy.gd, die)
 		return
 	if not coop:
 		alive = maxi(alive - 1, 0)
-	elif coop.roll.has(who.tag) and coop.mine(who): # and friends stop looking for them
+	elif coop.roll.has(who.tag) and coop.mine(who): # and friends stop looking for the enemy
 		coop.gone(who)
 
-# And if somebody counts all the same and is nowhere to be found for some seconds, nobody waits for them any longer: a floor that
-# can't end is the end of a run. (In tests and films it isn't supposed to end, and there the timer never runs out.)
+# And if an enemy counts all the same and is nowhere to be found for some seconds, nobody waits for the missing enemy any longer: a floor that
+# can't end is the end of a run. (In tests and films the floor isn't supposed to end, and there the timer never runs out.)
 func recount(delta: float) -> void:
 	for e in get_tree().get_nodes_in_group("enemies") if Engine.get_physics_frames() % 30 == 0 else []:
 		if not e.position.is_finite():
@@ -2354,7 +2354,7 @@ func recount(delta: float) -> void:
 	if missing < NOBODY:
 		return
 	missing = 0.0
-	print("%d of them counted and %d were there" % [alive, there])
+	print("%d enemies counted and %d were there" % [alive, there])
 	if not coop:
 		alive = there
 		return
@@ -2362,11 +2362,11 @@ func recount(delta: float) -> void:
 		if is_instance_valid(e) and not e.is_in_group("enemies"):
 			coop.gone(e)
 
-# Whether this machine moves it.
+# Whether this machine moves the enemy.
 func is_ours(e: Enemy) -> bool:
 	return not coop or coop.mine(e)
 
-# More of them than the floor would have had. Nobody pays you for those: you woke them, and with the mystery box you could go on like that for ever.
+# More zombies than the floor would have had. Nobody pays the player for the extra zombies: the player woke the zombies, and with the mystery box the player could go on like that for ever.
 func wake(many: int) -> void:
 	if coop and not coop.leads():
 		coop.net.tell("want_more", [many])
@@ -2376,9 +2376,9 @@ func wake(many: int) -> void:
 	worthless += many
 	timer = minf(timer, 0.4)
 
-# Something was living in this one, or in the mystery box. It counts as alive from now on, so the floor isn't cleared without it.
+# A parasite was living in this host, or in the mystery box. The parasite counts as alive from now on, so the floor isn't cleared while the parasite lives.
 func hatch(host: Node3D) -> Leech:
-	if quiet: # whoever killed it says what came out
+	if quiet: # the friend who killed the host says what came out
 		return null
 	var l := Leech.new()
 	l.arena = self
@@ -2386,25 +2386,25 @@ func hatch(host: Node3D) -> Leech:
 	l.position = host.position + Vector3.UP
 	game.add_child(l)
 	l.ground = host.ground if host is Enemy else floor_y(wave)
-	if rig and host is Enemy and host.rising <= 0 and rig.holds(host.position): # it may have stood on a walkway below the floor
+	if rig and host is Enemy and host.rising <= 0 and rig.holds(host.position): # the host may have stood on a walkway below the floor
 		l.ground = clampf(host.position.y, floor_y(wave) - Rig.HIGH, l.ground)
 	alive += 1
 	if coop:
 		coop.born(l, coop.net.me, -1)
 	return l
 
-# What killing somebody pays. On the first floors there are more of them than 4 + 3 a floor, which would make no tide, and each is
+# What killing an enemy pays. On the first floors there are more enemies than 4 + 3 a floor, which would make no tide, and each enemy is
 # worth that much less. Not quite as much: nothing else there pays you any more.
 func per_head(points: int) -> int:
 	return roundi(points * minf((6.0 + wave * 3) / (13 + wave), 1) / 5) * 5 if wave > 0 else points
 
-# From RICH on what you get for it goes down as fast as they become more, so a floor earns you about one thing, however high up you are.
+# From RICH on the pay for a kill goes down as fast as the number of enemies goes up, so a floor earns the player about one purchase, however high up the player is.
 # Your score knows nothing of that. There are no bonuses: what you did well is there to see.
-# promised: you've been told how much, so that's what it is.
+# promised: the player has been told how much, so the player gets exactly that much.
 func earn(points: int, promised := false) -> void:
 	if quiet or carriers.unpaid > 0 or crane and crane.holds_back(points):
 		return
-	if player.edge.how in ["over", "hangs", "up"]: # you get it once you're on your feet again
+	if player.edge.how in ["over", "hangs", "up"]: # the player gets the money once the player stands again
 		player.edge.owed += points
 		return
 	if twist() == "crowd" and not next:
@@ -2428,7 +2428,7 @@ func enemy_died(e: Enemy) -> void:
 			play("knell", null, 0.73 if e.boss else 1.0)
 		player.smith.killed(e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
-	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # those are still flying
+	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # bodies with parts are still flying
 		bodies[0].rot_away()
 	earn(per_head(e.points))
 	carriers.died(e)
@@ -2437,24 +2437,24 @@ func enemy_died(e: Enemy) -> void:
 	if alive == 0 and still_to_come() == 0 and not over and not is_awed() and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
-# --- What they carry (carrier.gd) ---
+# --- What carriers carry (carrier.gd) ---
 
-# By its name, for the tests and the console.
+# A power-up by name, for the tests and the console.
 func power_up(kind: String) -> void:
 	match kind:
 		"ammo": player.guns.map(player.fill)
 		"nuke": kaboom()
 
-# from: which way it comes, if it's already decided. There's only one for all of you.
+# from: which way the warhead comes, if the way is already decided. There's only one warhead for all players.
 func kaboom(from: Variant = null) -> void:
 	city.kaboom.begin(from)
 	timer = maxf(timer, City.Kaboom.ARRIVES + player.fall.TIMES.down.over + 1) # nobody new until you stand again
-	awe = City.Kaboom.ARRIVES + City.Kaboom.RETURNS + (0.0 if not coop else player.fall.TIMES.down.over - City.Kaboom.RETURNS + AWE) # with friends it's as if one of you had been thrown down
+	awe = City.Kaboom.ARRIVES + City.Kaboom.RETURNS + (0.0 if not coop else player.fall.TIMES.down.over - City.Kaboom.RETURNS + AWE) # with friends the wait is as long as if a player had been thrown down
 	if from == null and coop:
 		coop.net.tell("kaboom", [city.kaboom.way])
 
-# What's between someone standing here and the wave. A wall covers all of you ("whole"), a crate or the parapet only your legs.
-# It's the same as standing in the shadow of the blast, so you can see where you're safe.
+# What's between a player standing here and the wave. A wall covers the whole player ("whole"), a crate or the parapet only the legs.
+# Cover is the same as standing in the shadow of the blast, so the player can see where the player is safe.
 func shelter(at: Vector3, way: Vector3, low_too := true) -> Dictionary:
 	var to := (way + Vector3.UP * City.Kaboom.LIGHT) * 14
 	for aside: float in [0.0, -0.3, 0.3]: # the edge of a wall will do
@@ -2506,7 +2506,7 @@ func gets_through(from: Vector3, to: Vector3, room: float, mask := AIR) -> bool:
 	ball.transform.origin = from
 	ball.motion = to - from
 	var space := get_world_3d().direct_space_state
-	return space.intersect_shape(ball, 1).is_empty() and space.cast_motion(ball)[0] >= 1 # it doesn't feel what it starts in
+	return space.intersect_shape(ball, 1).is_empty() and space.cast_motion(ball)[0] >= 1 # the ball doesn't feel what the ball starts in
 
 func near(at: Vector3, reach: float, group := "enemies") -> Array:
 	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach or (e.boss or e.giant) and e.nearest_to(at).distance_to(at) < reach)
@@ -2525,7 +2525,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 		rush.bell.struck(rush.bell.middle(), rush.bell.middle() - at)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)
 	hit.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
-	for e: Enemy in hit: # the nearest at once, the rest as soon as there's time for it
+	for e: Enemy in hit: # the nearest enemy at once, the rest as soon as there's time for more
 		if e == hit[0]:
 			e.blasted(at, damage)
 		else:
@@ -2566,8 +2566,8 @@ func hauling_up(before: float, now: float) -> void:
 	if before < 0.82 and now >= 0.82:
 		play("lift_mate")
 
-# Give each shooter's bursts their own limit. Two friends with the same
-# gun can fire on the same frame and still hear their own shots.
+# Give each shooter's bursts a limit of the shooter's own. Two friends with the same
+# gun can fire on the same frame and each friend still hears the friend's own shots.
 func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: int) -> void:
 	var far := smoothstep(3, 21, at.distance_to(player.position))
 	var shot := play(report, at, pitch, gain - 3 + far, null, str(who))
@@ -2581,7 +2581,7 @@ func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: i
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
 	if over and collapse and collapse.how == "out" and is_instance_valid(collapse.wayout) and collapse.wayout.quiet:
 		return null # Nothing on the old floor can break the silence in the grave.
-	if sound not in Sfx.all: # still being made, but a friend may have it already
+	if sound not in Sfx.all: # the sound is still being made, but a friend may have the sound already
 		if who == "":
 			say_too(sound, at, pitch, louder)
 		return null
@@ -2653,22 +2653,22 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	out.play()
 	if rig and sound in ["scuff", "step", "land", "ally_step", "shuffle", "squelch", "drag", "crawl", "scramble", "stomp", "tread", "knuckle"]:
 		rig.ring_deck(at, pitch, louder + (4 if sound in ["stomp", "tread", "land"] else -6 if sound == "scuff" else 0))
-	if out.stream is AudioStreamWAV and out.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED: # once round, or it would never stop
+	if out.stream is AudioStreamWAV and out.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED: # once round, or the sound would never stop
 		var ends := out.create_tween()
 		ends.tween_callback(hush.bind(out)).set_delay(out.stream.get_length() / out.pitch_scale - 0.06)
 		out.set_meta("ends", ends)
 	return out
 
-# What a zombie of yours does by itself, friends hear as well.
+# What a zombie of this player's machine does unprompted, friends hear as well.
 func say_too(sound: String, at: Variant, pitch: float, louder: float) -> void:
 	if coop and at != null and not quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
 		coop.net.tell("heard", [sound, at, pitch, louder])
 
-# Move a short passing sound with its source, including on a friend's machine.
+# Move a short passing sound with the sound's source, including on a friend's machine.
 func passing(sound: String, source: Node3D, at: Vector3, pitch := 1.0) -> void:
 	play(sound, at, pitch, 0.0, source)
 
-# A motor lives exactly as long as the aircraft it follows. Start on the
+# A motor lives exactly as long as the aircraft the motor follows. Start on the
 # next frame if the recording isn't ready yet. Mirrors use the same motor.
 func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null) -> void:
 	var motor: AudioStreamPlayer3D = source.get_node_or_null("motor_" + sound)
@@ -2683,7 +2683,7 @@ func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null)
 	motor.volume_db = Sfx.LEVELS[sound] + gain
 	motor.max_db = motor.volume_db
 
-# One that goes on for as long as you want: keep it, and `hush` it. The loops among the sounds end by themselves otherwise.
+# A sound that goes on for as long as the caller wants: keep the returned node, and `hush` the node. Otherwise the loops among the sounds end without a `hush`.
 func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null) -> Node:
 	var it := play(sound, at, pitch, louder, source)
 	if it and it.has_meta("ends"):
@@ -2731,7 +2731,7 @@ func listen(delta: float) -> void:
 	dry = move_toward(dry, float(shell != null and shell.is_covered(player.position) or is_under_next(player.position)), delta * 1.6)
 	var before := danger.beat
 	danger.listen(self, delta, hurt)
-	if danger.beat > before: # you hear it, so you see it
+	if danger.beat > before: # the player hears the beat, so the player sees the beat
 		hud.pulse = 1
 	var returning := city.kaboom.returns()
 	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning) + rush.hush * 26
@@ -2785,8 +2785,8 @@ func drain() -> void:
 	air.adjustment_saturation = 1 - maxf(faint * 0.7, debt.still * 0.55)
 	air.adjustment_contrast = 1 + faint * 0.15
 
-# Something thrown away in a reload: it falls, clatters and lies there for a while.
-# clinks: when it hits the floor.
+# A magazine or other part thrown away in a reload: the part falls, clatters and lies there for a while.
+# clinks: when the part hits the floor.
 func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidBody3D:
 	var b := RigidBody3D.new()
 	b.collision_layer = DEAD
@@ -2804,7 +2804,7 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 	m.material_override = what.material_override
 	m.scale = size
 	m.position = -box.get_center() * size
-	for more in what.get_children(): # what's fitted to it
+	for more in what.get_children(): # what's fitted to the part
 		m.add_child(more.duplicate())
 	b.add_child(m)
 	b.transform = Transform3D(from.basis.orthonormalized(), from * box.get_center())
@@ -2820,18 +2820,18 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
 	return b
 
-# A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from it.
+# A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from the lump.
 func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> RigidBody3D:
 	var box: AABB = Gore.extent(piece, cells) if cells != null else Gore.bounds(piece)
 	if box.size == Vector3.ZERO:
 		return null
 	var from: Transform3D = piece.mesh.global_transform
 	var m := MeshInstance3D.new()
-	if cells == null: # until its own is ready, if it was hit just now
+	if cells == null: # until the piece's own mesh is ready, if the piece was hit just now
 		m.mesh = piece.mesh.mesh
 	if cells != null or piece.get("stale", 0):
 		Gore.dress(m, piece, cells if cells != null else piece.cells)
-	for extra in piece.mesh.get_children(): # its eyes go with it
+	for extra in piece.mesh.get_children(): # the piece's eyes go with the piece
 		if extra is MeshInstance3D and extra.visible and (cells == null or Gore.around(piece, cells, extra.position)) and not Gore.is_cut(piece, extra.position):
 			m.add_child(extra.duplicate())
 	for other: Dictionary in with:
@@ -2845,12 +2845,12 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 	m.set_meta("own", piece.mesh.material_override)
 	return gib_body(m, from, box, speed)
 
-# own: his skin and his clothes, if whoever lost it had any.
+# own: the zombie's skin and clothes, if the zombie who lost the piece had any.
 func gib_look(own: Material = null) -> Material:
 	return burnt if city.kaboom.sweeping() else shed(own) if own else flesh
 
-# His skin and clothes as they are now, for what he loses. What he still wears goes on: it flashes, freezes, burns, and gets paler all the
-# way down to the street (street.gd), and his arm up here lit up like a lamp when it was the same.
+# The zombie's skin and clothes as the skin and clothes are now, for what the zombie loses. The material the zombie still wears goes on: that material flashes, freezes, burns, and gets paler all the
+# way down to the street (street.gd), and the zombie's arm up here lit up like a lamp when the arm shared the material.
 static func shed(own: Material) -> Material:
 	if own in [flesh, burnt]:
 		return own
@@ -2862,7 +2862,7 @@ static func shed(own: Material) -> Material:
 		own.set_meta("shed", now)
 	return now
 
-# m is drawn as if it were still at from; box is what it takes up there.
+# m is drawn as if m were still at from; box is the space m takes up there.
 func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, look: Material = null) -> RigidBody3D:
 	var old := get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return not g.has_meta("stray") and not g.has_meta("worth"))
 	if old.size() >= GIBS:
@@ -2920,8 +2920,8 @@ func build_splats() -> void:
 	splats.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	game.add_child(splats)
 
-# thin: how wide it is for its length.
-# A mark that friends get too. The blood of a spray lands by itself.
+# thin: how wide the mark is for the mark's length.
+# A mark that friends get too. The blood of a spray lands without this function.
 func mark(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), thin := 1.0) -> void:
 	splat(at, normal, size, color, thin)
 	if coop and not quiet and not apart:
@@ -2936,7 +2936,7 @@ func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), 
 			return
 		flat = flat.scaled_local(Vector3(share, 1, share))
 	var i := splat_count % SPLATS
-	# Slightly different heights, or overlapping ones flicker.
+	# Slightly different heights, or overlapping marks flicker.
 	splats.multimesh.set_instance_transform(i, Transform3D(flat, at + normal * randf_range(0.012, 0.03)))
 	splats.multimesh.set_instance_color(i, color.darkened(randf() * 0.5))
 	splat_count += 1
@@ -2944,7 +2944,7 @@ func splat(at: Vector3, normal: Vector3, size: float, color := Color("6e0606"), 
 	if lean.far > lean.LOOSE and normal.y > 0.9 and size > 0.1 and color.r > 0.2: # blood runs down a floor that leans
 		lean.runs(at, size, color)
 
-# How much of its size a mark can have without sticking out into the air past an edge. 0: there's nothing under it.
+# How much of a mark's size fits without sticking out into the air past an edge. 0: there's nothing under the mark.
 func fit(mark: Transform3D) -> float:
 	var up := mark.basis.y.normalized() * 0.15
 	var share := 1.0
@@ -2960,7 +2960,7 @@ func fit(mark: Transform3D) -> float:
 		share *= 0.75
 	return 0.0
 
-# Where a body hits something at full speed: dust, bits of the floor, and a lot of blood. solid: whether it was more than another body.
+# Where a body hits a surface or another body at full speed: dust, bits of the floor, and a lot of blood. solid: whether the body hit more than another body.
 func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
 	var back := (way.bounce(normal) + normal).normalized()
 	spray(at + normal * 0.2, back, 3.0)
@@ -2969,15 +2969,15 @@ func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
 	if not solid:
 		return
 	var side := normal.cross(Vector3.RIGHT if absf(normal.x) < 0.9 else Vector3.UP).normalized()
-	var big := clampf(at.distance_to(player.camera.global_position) / 6, 0.3, 1.2) # at your feet it would hide everything
-	for i in 9: # a ring of it that runs out along the floor, and some straight up
+	var big := clampf(at.distance_to(player.camera.global_position) / 6, 0.3, 1.2) # at the player's feet the dust would hide everything
+	for i in 9: # a ring of dust that runs out along the floor, and some dust straight up
 		var dust := burst(at + normal * 0.2, Color("5a5249").darkened(randf() * 0.4), 14 if i else 24, (0.28 if i else 0.4) * big)
 		dust.life = 0.9
 		dust.direction = side.rotated(normal, i * TAU / 8) + normal * 0.22 if i else normal
 		dust.spread = 14 if i else 40
 		dust.slowest = 5
 		dust.fastest = 17 if i else 14
-		dust.damping = 34 # it stops well before your face
+		dust.damping = 34 # the dust stops well before the player's face
 		dust.gravity = 0.6
 		dust.smallest = 0.3
 		dust.shrinks = true
@@ -3018,12 +3018,12 @@ func clean_up() -> void:
 		if splats.multimesh.get_instance_transform(i).origin.y < floor_y(wave + 1) - 0.1:
 			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
-# Blood thrown in a direction, which stains the walls and floor it reaches. Power is about 0.3 to 3. how: what it looks like in the
-# air (gush.gd), and across: which way an arc of it is drawn out.
+# Blood thrown in a direction, which stains the walls and floor the blood reaches. Power is about 0.3 to 3. how: what the blood looks like in the
+# air (gush.gd), and across: which way an arc of blood is drawn out.
 func spray(at: Vector3, dir: Vector3, power: float, how := gushes, across := Vector3.ZERO) -> void:
 	if how == "":
 		how = "jet" if power < 1.3 else "sheet"
-	if how == "arc" and across == Vector3.ZERO: # after the blade, and spread out across your view, or you'd see it from its edge
+	if how == "arc" and across == Vector3.ZERO: # after the blade, and spread out across the player's view, or the player would see the arc from the arc's edge
 		dir = (blade + dir * 0.35 + Vector3.UP * 0.3).normalized()
 		across = (at - player.camera.global_position).cross(blade).normalized()
 	var glass: bool = player.suit != null and player.suit.worn()
@@ -3054,15 +3054,15 @@ func spray(at: Vector3, dir: Vector3, power: float, how := gushes, across := Vec
 # At least one thing each step, and more while there's time. Several bodies coming apart at once are too much for one frame.
 func catch_up() -> void:
 	var from := Time.get_ticks_usec()
-	for i in later.size(): # not what these themselves put off
+	for i in later.size(): # not the jobs that the running jobs put off
 		if Time.get_ticks_usec() - from > 1200 and not Gore.at_once:
 			return
 		var job: Array = later.pop_front()
 		var who := instance_from_id(job[0])
-		if who and not who.is_queued_for_deletion() and not (who is Node and who.process_mode == PROCESS_MODE_DISABLED): # what the mason takes apart is still there, but not all of it
+		if who and not who.is_queued_for_deletion() and not (who is Node and who.process_mode == PROCESS_MODE_DISABLED): # what the mason takes apart is still there, but not the whole of what was built
 			who.callv(job[1], job[2])
 
-# Hurts somebody and throws them, one or two each step: a whole crowd going limp at once takes a frame.
+# Hurts an enemy and throws the enemy, one or two enemies each step: a whole crowd going limp at once takes a frame.
 func hurl(e: Enemy, way: Vector3, power: float, hurts := 0) -> void:
 	if Engine.get_physics_frames() < e.hurled_at + 8:
 		return
@@ -3071,7 +3071,7 @@ func hurl(e: Enemy, way: Vector3, power: float, hurts := 0) -> void:
 		later.append([e.get_instance_id(), "hurt", [hurts]])
 	later.append([e.get_instance_id(), "launch", [way, power]])
 
-# Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so they take turns.
+# Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so the drops take turns.
 func stain() -> void:
 	var landed := 0
 	while landed < mini(STAINS, stains.size()) and stains[landed][3] <= Engine.get_physics_frames():
@@ -3097,7 +3097,7 @@ func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> 
 	if not what.has_meta("flesh"):
 		return
 	spray(at, dir, 0.5)
-	if randf() < 0.3 and not what.has_meta("worth"): # that was the end of it
+	if randf() < 0.3 and not what.has_meta("worth"): # the shot destroyed the loose part
 		spray(what.global_position, dir, 1.4)
 		play("plop", at)
 		what.remove_from_group("gibs")
@@ -3106,7 +3106,7 @@ func knock_about(what: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> 
 # Blood pumping out where a part came off.
 func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 	var life := on.create_tween().set_loops(int(time / 0.08))
-	var i := [0] # in a list, so the function can change it
+	var i := [0] # in a list, so the function can change the number
 	life.tween_callback(func() -> void:
 		var from := on.global_transform * at
 		if on.is_visible_in_tree():
@@ -3123,7 +3123,7 @@ func bleed(on: Node3D, at: Vector3, dir: Vector3, time: float) -> void:
 		if i[0] % 3 == 0:
 			drip(from + Vector3(randfn(0, 0.35), 0, randfn(0, 0.35)), 0.3)).set_delay(0.08)
 
-# Everybody's bodies bleed by themselves.
+# On every machine the bodies bleed without being told.
 func drop_of(from: Vector3) -> Bits.Burst:
 	apart = true
 	var b := burst(from, BLOOD, 3, 0.05)
@@ -3145,10 +3145,10 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 		play(sound, at)
 	elif reach > 3:
 		play("boom", at)
-	else: # just after the gun that fired it, or that drowns it out
+	else: # just after the gun that fired the shot, or the gun drowns the blast out
 		get_tree().create_timer(0.05, false).timeout.connect(play.bind("blast", at))
 	var big := clampf(reach / 3, 0.6, 1.8)
-	# A white heart, a ball that goes from yellow to red to soot as it rises, black smoke that the fire lights from inside, and streaks.
+	# A white heart, a ball that goes from yellow to red to soot as the ball rises, black smoke that the fire lights from inside, and streaks.
 	var core := burst(at, Color("fff0c8"), 7, 0.75 * big)
 	core.shine = 5
 	core.life = 0.13
@@ -3199,14 +3199,14 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 			splat(ground.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)) * big, ground.normal, 1.3 * big, SOOT, 1)
 	player.shake = maxf(player.shake, big * clampf(1.3 - at.distance_to(player.position) / 14, 0, 1))
 
-# For what happens on everybody's machine by itself, like an explosion they've been told about: they don't get its bursts as well.
+# For what happens on every friend's machine anyway, like an explosion the friends have been told about: the friends don't get the explosion's bursts as well.
 func by_itself(what: Callable) -> void:
 	var was := apart
 	apart = true
 	what.call()
 	apart = was
 
-# Friends see it too, whatever made it, unless it's `quiet` or `apart`.
+# Friends see the burst too, whatever made the burst, unless the burst is `quiet` or `apart`.
 func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
 	var b := Bits.Burst.new()
 	b.at = at
@@ -3219,7 +3219,7 @@ func burst(at: Vector3, color: Color, amount: int, size := 0.045) -> Bits.Burst:
 		coop.show(b)
 	return b
 
-# Give it a muzzle and its near end stays there while you move.
+# With a muzzle, the tracer's near end stays at the muzzle while the player moves.
 func tracer(from: Vector3, to: Vector3, color := Color("ffe08a"), width := 0.02, time := 0.05, muzzle: Node3D = null, shortest := 0.5) -> void:
 	if coop and not quiet:
 		coop.streak([from, to, color, width, time, shortest])

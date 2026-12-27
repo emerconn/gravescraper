@@ -1,46 +1,46 @@
 extends "res://game/brute.gd"
-# The one that throws zombies at you. It has four arms, and each can hold somebody: it goes for the nearest zombie, snatches up
-# whoever else is near, hoists them all over its head and throws them at you, one right after another (the user wanted four arms, and
-# all of it faster). With too few in reach it takes bodies, or pulls new ones out of the floor. Shoot what it's holding and it drops
-# that one, and staggers when its hands are empty. Without arms it can't throw at all.
-# From further off it whirls a hook on a chain and throws it straight at you: step aside, or it reels you in. Hurt it or dodge to
-# tear loose. At two thirds the sack comes off its head, and now it also beats the floor with whoever it holds.
-# At one third its belly splits and it drops onto all six. It throws nobody any more: it hunts you, jumps on you, and spins with all
-# its arms out until it's dizzy. When it dies it comes apart where it was sewn together.
+# The boss that throws zombies at the player. The hurler has four arms, and each arm can hold a zombie: the hurler goes for the nearest zombie, snatches up
+# every other zombie nearby, hoists the zombies overhead and throws the zombies at the player, one right after another (the user wanted four arms, and
+# the whole attack faster). With too few zombies in reach the hurler takes bodies, or pulls new zombies out of the floor. Shoot a held zombie and the hurler drops
+# that zombie, and staggers when all four hands are empty. Without arms the hurler can't throw at all.
+# From further off the hurler whirls a hook on a chain and throws the hook straight at the player: step aside, or the hurler reels the player in. Hurt the hurler or dodge to
+# tear loose. At two thirds the sack comes off the hurler's head, and now the hurler also beats the floor with a held zombie.
+# At one third the hurler's belly splits and the hurler drops onto all six. The hurler throws nobody any more: the hurler hunts the player, jumps on the player, and spins with all
+# arms out until the hurler is dizzy. When the hurler dies the hurler comes apart where the body was sewn together.
 
 const Wreck := Boss.Wreck
 const Giants := Bodies.Giants
 const TALL := 1.95
 const ENTERS := {bait = 0.9, takes = 1.25, hands = [1.7, 2.1, 2.45, 2.75], rises = 3.1, out = 4.3, over = 5.2} # seconds
-const ARMS := [3, 5, 11, 12] # the usual two, and a second pair below them
-const SEEK := 13.0 # how far it looks for one
-const SNATCH := 3.4 # and how far it reaches for the others, once it has that one
-const LEAST := 2 # it wants at least this many before it throws, one more every ten floors
-const CROWD := 16 # but with so many alive it digs up nobody
+const ARMS := [3, 5, 11, 12] # the usual two arms, and a second pair below
+const SEEK := 13.0 # how far the hurler looks for a zombie
+const SNATCH := 3.4 # and how far the hurler reaches for more zombies, once the hurler has the first zombie
+const LEAST := 2 # the hurler wants at least this many before throwing, one more every ten floors
+const CROWD := 16 # but with so many alive the hurler digs up nobody
 const EVERY := 2.4 # seconds between two rounds
-const LIFT := 0.6 # seconds to get them over its head
+const LIFT := 0.6 # seconds to get the zombies over the hurler's head
 const THROW := 0.95 # and when the first one goes
-const NEXT := 0.27 # and each one after it
-const REST := 0.45 # and it's done
+const NEXT := 0.27 # and each zombie after the first
+const REST := 0.45 # and the throw is done
 const FAST := 24.0 # metres a second
 const HURTS := 26
 const HOOK := {whirls = 1.0, over = 2.7, from = 5.5, to = 18.0}
 const CLUB := {takes = 0.35, lands = 1.1, over = 1.8, reach = 14.0}
 const MILL := {winds = 0.7, over = 3.3, fast = 4.7, reach = 2.9, hurts = 17}
 const DIZZY := 1.6
-const BREAKS := [2.6, 2.0, 0.9] # seconds between two of these
+const BREAKS := [2.6, 2.0, 0.9] # seconds between two acts
 
-var prey: Node3D # what it's going for
-var burden: Array[Dictionary] = [] # what it has in its hands: who, whether they were alive, which arm, and when it goes
-var hoisting := -1.0 # seconds since it took hold
+var prey: Node3D # the zombie the hurler is going for
+var burden: Array[Dictionary] = [] # what the hurler has in all four hands: who, whether the zombie was alive, which arm, and when the zombie goes
+var hoisting := -1.0 # seconds since the hurler took hold
 var chasing := 0.0
 var way_there: Array[Vector2i] = []
 var look_again := 0.0
-var idle := 1.5 # seconds until it does something else than throwing
+var idle := 1.5 # seconds until the hurler does something else than throwing
 var bait: Node3D
 var clubbed: Node3D
 var sack: MeshInstance3D
-var linen: Dictionary # its blocks, like those of a body part
+var linen: Dictionary # the sack's blocks, like the blocks of a body part
 var apron: MeshInstance3D
 var guts: Array[Node3D] = []
 var hook: Hook
@@ -54,7 +54,7 @@ func _ready() -> void:
 	own = 15
 	pieces.resize(own)
 	loose.resize(own)
-	for k in 2: # the second pair of fists stays where it's put as well
+	for k in 2: # the second pair of fists stays where the hurler puts the fists as well
 		spots.append(Vector3.INF)
 		aims.append(Vector3.INF)
 		aloft.append(false)
@@ -81,9 +81,9 @@ func _ready() -> void:
 	apron = Bodies.prop("apron", Giants.apron())
 	pieces[0].mesh.add_child(apron)
 
-# --- How it comes ---
+# --- How the hurler comes ---
 
-# Somebody stands there, and then he doesn't. What pulled him under comes up after him, one hand at a time.
+# A zombie stands there, and then the zombie is gone. What pulled the zombie under comes up after the zombie, one hand at a time.
 func climb(delta: float) -> void:
 	var before: float = ENTERS.over - rising
 	rising -= delta
@@ -163,7 +163,7 @@ func free_arms() -> Array:
 func facing() -> Vector3:
 	return prey.position if is_instance_valid(prey) and hoisting < 0 else arena.player.position
 
-# Where its business takes it: null when it has none, and no direction at all while it stands and lifts.
+# Where the hurler's hunt leads: null when there's no hunt, and no direction at all while the hurler stands and lifts.
 func errand(delta: float) -> Variant:
 	if not is_instance_valid(prey):
 		prey = null
@@ -183,7 +183,7 @@ func errand(delta: float) -> Variant:
 		if not prey:
 			prey = dig_up(0)
 	chasing += delta
-	if chasing > 5 or not suits(prey): # it got away
+	if chasing > 5 or not suits(prey): # the zombie got away
 		prey = null
 		charge = 0.5
 		return null
@@ -225,7 +225,7 @@ func dig_up(k: int) -> Node3D:
 	arena.dig(e.position, 1.2)
 	return e
 
-# One in the first hand, and in the others whoever is close enough.
+# The prey in the first hand, and in the other hands every zombie that is close enough.
 func take_hold() -> void:
 	hoisting = 0
 	strike = 9.0
@@ -262,8 +262,8 @@ func hoist(delta: float) -> void:
 		if l.has("gone"):
 			last = maxf(last, l.goes)
 			continue
-		var e: Variant = l.who # it may have been freed
-		if not is_instance_valid(e) or e.is_queued_for_deletion() or e.held <= 0 or l.alive and e.health <= 0 or armless(l.arm): # shot out of its hand, or taken
+		var e: Variant = l.who # the zombie may have been freed
+		if not is_instance_valid(e) or e.is_queued_for_deletion() or e.held <= 0 or l.alive and e.health <= 0 or armless(l.arm): # shot out of the hurler's hand, or taken
 			let_loose(e)
 			if is_instance_valid(e):
 				e.held = 0
@@ -290,7 +290,7 @@ func hoist(delta: float) -> void:
 		burden.clear()
 		charge = EVERY
 
-# Dangling from its fist by the neck, kicking while it's alive.
+# Dangling from the hurler's fist by the neck, kicking while the zombie is alive.
 func carry_it(e: Node3D) -> void:
 	if not e.parts:
 		return
@@ -312,7 +312,7 @@ func let_loose(e: Variant) -> void:
 		for b: RigidBody3D in e.parts:
 			b.gravity_scale = 1
 
-# At where you'll be if you just keep going, and it comes down on you.
+# At where the player will be if the player just keeps going, and the zombie comes down on the player.
 func throw_it(e: Node3D) -> void:
 	let_loose(e)
 	var me = arena.player
@@ -331,7 +331,7 @@ func drop() -> void:
 	hoisting = -1
 	prey = null
 
-# --- What else it does ---
+# --- What else the hurler does ---
 
 func begin(what: String, from := 0.0) -> void:
 	drop()
@@ -349,7 +349,7 @@ func taken_over() -> void:
 func temper(delta: float) -> bool:
 	var to: Vector3 = (arena.player.position - position) * Vector3(1, 0, 1)
 	if act == "walk":
-		if chief.phase > 1: # nothing else on its mind
+		if chief.phase > 1: # nothing else to do
 			idle -= delta
 		elif not prey and hoisting < 0:
 			idle -= delta
@@ -383,7 +383,7 @@ func choose(far: float) -> String:
 		return "club"
 	return ""
 
-# Round and round over its head, and then straight at you.
+# Round and round over the hurler's head, and then straight at the player.
 func throw_hook(before: float, delta: float) -> void:
 	if t < HOOK.whirls:
 		face(arena.player.position - position, delta * 1.5)
@@ -398,7 +398,7 @@ func throw_hook(before: float, delta: float) -> void:
 	if t > HOOK.over:
 		done()
 
-# Out of the floor by the legs, over its head, and into the floor again.
+# Out of the floor by the legs, over the hurler's head, and into the floor again.
 func club(before: float, delta: float) -> void:
 	face(arena.player.position - position, delta * 1.4)
 	if before < delta * 1.5:
@@ -430,7 +430,7 @@ func club(before: float, delta: float) -> void:
 	if t > CLUB.over:
 		done()
 
-# All its arms out, round and round, and after you.
+# All the hurler's arms out, round and round, and after the player.
 func mill(before: float, delta: float, to: Vector3) -> void:
 	if t < MILL.winds:
 		face(arena.player.position - position, delta)
@@ -486,7 +486,7 @@ func change(before: float, delta: float) -> void:
 		done()
 		idle = 0.5
 
-# --- Its phases ---
+# --- The hurler's phases ---
 
 func changes(phase: int, fresh: bool) -> void:
 	usual_eyes()
@@ -513,7 +513,7 @@ func bellow() -> void:
 	chief.quake(position, 1.7)
 	chief.dim_lamps(0.4)
 
-# The sack comes off, and there's what it was for.
+# The sack comes off, and shows what the sack was hiding.
 func bare_head(quietly := false) -> void:
 	if not is_instance_valid(sack) or sack.is_queued_for_deletion():
 		return
@@ -535,7 +535,7 @@ func tear_off(what: MeshInstance3D, quietly: bool) -> void:
 		gone.material_override = null
 	what.queue_free()
 
-# What was in there hangs out of it now.
+# What was in the belly hangs out of the belly now.
 func burst_belly(quietly := false) -> void:
 	if guts:
 		return
@@ -594,9 +594,9 @@ func bearing(seat: Vector3, lean: Vector3, go: float) -> Array:
 			lean = Vector3(-0.35, 0, 0.12)
 			seat.y -= 0.12 * smoothstep(0, MILL.winds, t)
 		"turn":
-			if chief.phase == 1: # tears at its head
+			if chief.phase == 1: # tears at the head
 				lean = Vector3(-0.3 + sin(t * 31) * 0.07, sin(t * 13) * 0.35, sin(t * 9) * 0.15) if t < 1.0 else Vector3(0.45, sin(t * 27) * 0.05, 0)
-			else: # doubles over, and goes down on all of them
+			else: # doubles over, and goes down on all six
 				lean = Vector3(-0.95 + sin(t * 33) * 0.05, 0, 0) if t < 1.05 else Vector3(0.5, sin(t * 27) * 0.05, 0) if t < 2.0 else Vector3(-1.2, 0, 0)
 				seat.y -= 0.12 * float(t < 1.05) + 0.2 * smoothstep(2.0, 2.4, t)
 	return super(seat, lean, go) if act == "" else [seat, lean]
@@ -636,7 +636,7 @@ func uses_arm(k: int, chest: Quaternion, _into: Transform3D) -> bool:
 				return true
 	return false
 
-# --- What everybody sees and feels of it ---
+# --- What everybody sees and feels of the hurler ---
 
 func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 	match what:
@@ -655,7 +655,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 				arena.spray(at + Vector3.UP * 0.2, (Vector3.UP + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25))).normalized(), 2.6)
 				arena.play("gore", at, randf_range(0.6, 0.9), 5)).set_delay(0.13)
 			var scraps := create_tween()
-			for k in 5: # what it doesn't want
+			for k in 5: # what the hurler doesn't want
 				scraps.tween_callback(func() -> void:
 					var piece := Bodies.model("walker", k % Bodies.LOOKS, ["hand0", "head", "shin1", "arm1", "hand1"][k])
 					var m := MeshInstance3D.new()
@@ -709,15 +709,15 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		_:
 			super(what, at, to, much)
 
-# --- Its hook ---
+# --- The hurler's hook ---
 
-# On a chain from its fist. It goes straight, and as far as the chain is long. If it catches you, it reels you in.
+# On a chain from the hurler's fist. The hook flies straight, and as far as the chain is long. If the hook catches the player, the hurler reels the player in.
 class Hook extends Node3D:
 	const FLIES := 27.0
 	const LONG := 19.0
 	const REELS := 9.0 # metres a second
 	const LINKS := 40
-	const LETS_GO := 0.02 # share of its health you have to take while it has you
+	const LETS_GO := 0.02 # share of the hurler's health the player has to take while the hook has the player
 	var arena: Node3D
 	var who: Node3D
 	var mood := "whirls" # flies, has, comes back
@@ -726,7 +726,7 @@ class Hook extends Node3D:
 	var from := Vector3.ZERO
 	var iron: MeshInstance3D
 	var links := MultiMeshInstance3D.new()
-	var had := 0 # its health when it got you
+	var had := 0 # the hurler's health when the hook got the player
 
 	func _ready() -> void:
 		iron = Bodies.prop("hook", Giants.hook())
@@ -773,7 +773,7 @@ class Hook extends Node3D:
 				look_at(position + Vector3(-sin(a), 0, cos(a)))
 				if int(before * 2.07) != int(t * 2.07):
 					arena.play("whirl", position, 0.75 + t * 0.2)
-				if t > 2: # nobody said it was thrown
+				if t > 2: # no throw was reported
 					queue_free()
 			"flies":
 				var next := position + way * FLIES * delta
@@ -830,7 +830,7 @@ class Hook extends Node3D:
 		if mood == "has" and arena and is_instance_valid(arena.player):
 			arena.player.holds.end("rope")
 
-	# It sags when it's slack.
+	# The chain sags when the chain is slack.
 	func chain(hand: Vector3) -> void:
 		var end := iron.global_transform * Vector3(0, 0, 0.12)
 		var far := hand.distance_to(end)
@@ -863,7 +863,7 @@ func limp(joined := true) -> void:
 	drop()
 	super(joined)
 
-# It comes apart where it was sewn together: one arm after the other, then its knees, then all of it.
+# The hurler comes apart where the body was sewn together: one arm after the other, then the knees, then the whole body.
 func die() -> void:
 	drop()
 	if parts or rising > 0 or position.y < ground - 1 or ending >= 0:
@@ -892,7 +892,7 @@ func last_steps(before: float, delta: float) -> void:
 		arena.play("kneel", position, 0.65, 4)
 		puff(position, 1.6)
 		chief.quake(position, 1.2)
-	if before < 3.0 and ending >= 3.0: # and its head too
+	if before < 3.0 and ending >= 3.0: # and the head too
 		maims(1, 3, false, 2)
 	if ending >= 3.6:
 		arena.play("butcher_end", position)
@@ -901,11 +901,11 @@ func last_steps(before: float, delta: float) -> void:
 		bursts_head()
 		falls_down(-basis.z * 3.5 + Vector3.UP * 2)
 
-# Two bytes: whether it's on all six and sways, and how far along its throw is.
+# Two bytes: whether the hurler is on all six and sways, and how far along the throw is.
 func shows() -> Array:
 	return [super()[0] | int(act == "dizzy") << 1 | int(act == "mill") << 2, 0 if hoisting < 0 else clampi(roundi(hoisting * 60) + 1, 1, 255)]
 
-# Friends get the usual eleven parts over the line, and work out the second pair of arms from those.
+# Friends get the usual eleven parts over the line, and work out the second pair of arms from the eleven parts.
 func show_as(a: int, b: int, delta: float) -> void:
 	super(a & 1, b, delta)
 	chief.open = 1.6 if a & 2 else 1.0
@@ -932,8 +932,8 @@ func walk() -> void:
 			move_spare(-1.0)
 		return
 	var up := smoothstep(0, LIFT, hoisting)
-	var back := smoothstep(LIFT, THROW - 0.1, hoisting) # leans back with them
-	var throws := 0.0 # its whole upper body goes with each one
+	var back := smoothstep(LIFT, THROW - 0.1, hoisting) # leans back with the zombies
+	var throws := 0.0 # the hurler's whole upper body goes with each throw
 	for l in burden:
 		throws = maxf(throws, 1 - absf(hoisting - l.goes - 0.05) / 0.16)
 	var tremble := sin(hoisting * 31) * 0.05 * up * (1 - throws)
@@ -943,7 +943,7 @@ func walk() -> void:
 		raise_arm(i, hoisting)
 	move_spare(hoisting)
 
-# On all six: these come down in between the others.
+# On all six: the lower hands come down in between the upper hands and feet.
 func run_spare() -> void:
 	var into := body.global_transform.affine_inverse()
 	for k in 2:
@@ -962,12 +962,12 @@ func move_spare(t_now: float) -> void:
 		var side := k * 2 - 1.0
 		if t_now >= 0:
 			raise_arm(11 + k, t_now)
-		else: # they do what the ones above them do, bent and further out
+		else: # the lower arms do what the arms above do, bent and further out
 			var main: Quaternion = pieces[3 + k * 2].node.quaternion
 			bring(11 + k, main * Quaternion.from_euler(Vector3(0.6 + 0.1 * sin(clock * 2.3 + k), 0, side * 0.75)), 0.12)
 			turn(13 + k, 1.05 + 0.18 * sin(clock * 1.9 + k * 2), 0, 0, 0.12)
 
-# Up with somebody in its fist: the upper pair over its head, the lower one out to the sides. Then it whips forwards.
+# Up with a zombie in the fist: the upper pair over the hurler's head, the lower pair out to the sides. Then the arm whips forwards.
 func raise_arm(i: int, t_now: float) -> void:
 	var side := -1.0 if i in [3, 11] else 1.0
 	var low := i > 10

@@ -1,18 +1,18 @@
 extends Node3D
-# The gun drone: four rotors with a gun under them. It drops out of your hands before it catches itself, stays close to you, and
-# shoots whoever is nearest, above all the ones you can't see. It flies like the real thing: it can only go somewhere by leaning
-# that way, and its gun turns before it shoots. When its battery is empty it comes down, for good.
-# Its shots go through deal() in player.gd, so they are your shots, with everything your upgrades do.
+# The gun drone: four rotors with a gun below. The drone drops out of the player's hands before the rotors catch the air, stays close to the player, and
+# shoots the nearest enemy, above all the enemies the player can't see. The drone flies like the real thing: the drone can only go somewhere by leaning
+# that way, and the drone's gun turns before the gun shoots. When the battery is empty the drone comes down, for good.
+# The drone's shots go through deal() in player.gd, so the shots are the player's shots, with everything the player's upgrades do.
 
 const Arena := preload("res://game/arena.gd")
 const Fire := preload("res://game/fire.gd")
-const LASTS := 30.0 # seconds of battery, which only runs while there's somebody to shoot
-const LOW := 5.0 # seconds before the end it starts to complain
-const CATCHES := 0.42 # seconds it falls first
-const HIGH := 3.1 # so it's in view when it's ahead of you
+const LASTS := 30.0 # seconds of battery, which only runs while there's an enemy to shoot
+const LOW := 5.0 # seconds before the end the drone starts to complain
+const CATCHES := 0.42 # seconds the drone falls first
+const HIGH := 3.1 # so the drone is in view when the drone is ahead of the player
 const OVER := 4.8 # over the walls, when one is in the way
-const NEAR := 3.4 # how far from you it stays
-const GROWS := 1.65 # as big as in your hands it would be a speck up there
+const NEAR := 3.4 # how far from the player the drone stays
+const GROWS := 1.65 # as big as in the player's hands the drone would be a speck up there
 const SEES := 24.0
 const DAMAGE := 13 # on floor 1
 const BURST := 5 # shots
@@ -28,7 +28,7 @@ var since := 0.0
 var left := LASTS
 var look: Node3D
 var gun: Node3D
-var blaze: MultiMeshInstance3D # what comes out of it
+var blaze: MultiMeshInstance3D # what comes out of the gun
 var foe: Node3D
 var think := 0.0
 var shots := 0
@@ -88,7 +88,7 @@ func _physics_process(delta: float) -> void:
 	aim(delta)
 	noise(delta)
 
-# Somewhere above you, on the side of whoever it shoots at.
+# Somewhere above the player, on the side of the enemy the drone shoots at.
 func fly(delta: float, me: Vector3) -> void:
 	around += delta * 0.5
 	var away := Vector3.FORWARD.rotated(Vector3.UP, around)
@@ -116,7 +116,7 @@ func fly(delta: float, me: Vector3) -> void:
 	if arena.rig:
 		velocity = arena.rig.glances(position, velocity, delta, 0.4)
 	position += velocity * delta
-	# It leans the way it's being pushed. That's what pushes it.
+	# The drone leans the way of the push. The lean makes the push.
 	var up: Vector3 = (arena.lean.down * -9.8 + push).normalized()
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
 	if is_instance_valid(foe):
@@ -128,7 +128,7 @@ func fly(delta: float, me: Vector3) -> void:
 	basis = basis.slerp(Basis(x, up, x.cross(up)), 1 - exp(-delta * 12)).orthonormalized()
 	spin = lerpf(spin, 36 + push.y * 1.5 + push.length(), 0.2)
 
-# The nearest one to you. Those you aren't looking at count as nearer.
+# The enemy nearest to the player. Enemies the player isn't looking at count as nearer.
 func pick() -> Node3D:
 	var best: Node3D
 	var least := INF
@@ -145,18 +145,18 @@ func pick() -> Node3D:
 			far *= 0.6
 		if e.kind == "leech": # before anybody else
 			far *= 0.2
-		if get_tree().get_nodes_in_group("drones").any(func(d: Node3D) -> bool: return d != self and d.get("foe") == e and d.get("gun")): # somebody's on that one already
+		if get_tree().get_nodes_in_group("drones").any(func(d: Node3D) -> bool: return d != self and d.get("foe") == e and d.get("gun")): # another drone is on that enemy already
 			far = far * 2 + 6
 		if far < least and arena.ray(from, chest(e), Arena.WORLD | Arena.ROOF).is_empty():
 			least = far
 			best = e
 	return best
 
-# The middle of somebody, however low or small: what crawls, a parasite, a crow. Whatever aims by itself has to aim there.
+# The middle of an enemy, however low or small: what crawls, a parasite, a crow. Whatever aims without the player has to aim there.
 static func chest(e: Node3D) -> Vector3:
 	return e.middle() if e.giant else e.pieces[0].mesh.global_position if e.pieces and is_instance_valid(e.pieces[0].get("mesh")) else e.position + Vector3.UP * (1.1 if e.kind == "crow" else 0.3)
 
-# The gun turns to it first, and only then it shoots.
+# The gun turns to the enemy first, and only then the gun shoots.
 func aim(delta: float) -> void:
 	wait -= delta
 	var to := -basis.z
@@ -195,7 +195,7 @@ func fire(to: Vector3) -> void:
 	arena.play_for_all("burst_fire", position)
 	velocity -= dir * 0.3
 
-# A thrown zombie or a diving crow takes it down.
+# A thrown zombie or a diving crow takes the drone down.
 func gets_hit() -> bool:
 	return get_tree().get_nodes_in_group("enemies").any(func(e: Node3D) -> bool:
 		return (e.thrown or e.kind == "crow" and e.mood == "dive") and (e.position + Vector3.UP).distance_to(position) < 0.8)
@@ -226,7 +226,7 @@ func noise(delta: float) -> void:
 			arena.play("battery", position, 0.95 + left * 0.04)
 		look.get_node("light").visible = blinks > 0.08
 
-# --- What it looks like ---
+# --- What the drone looks like ---
 
 static func lamp(red: bool) -> Material:
 	return Arena.glow(Color("ff2a1c") if red else Color("5dff8f"), 4)
@@ -240,7 +240,7 @@ static func turn_rotors(root: Node3D, by: float) -> void:
 	for i in 4:
 		root.get_node("arm%d/rotor" % i).rotation.y += by * (1 if i in [0, 3] else -1)
 
-# Ready to fly, wherever it's shown.
+# Ready to fly, wherever the drone is shown.
 static func model() -> Node3D:
 	if made.is_empty():
 		make()

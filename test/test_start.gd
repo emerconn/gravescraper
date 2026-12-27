@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# The first floors, for somebody who has never played: what comes when, the gun somebody holds out to you, the first of what climbs out
+# The first floors, for a player who has never played: what comes when, the gun a dead hand holds out to the player, the first heap that climbs out
 # of a grave (rest.gd), and what you get when you tear yourself loose (last.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_start.gd -- starts
 
@@ -39,7 +39,7 @@ func order() -> void:
 		a.tower_seed = tower
 		a.carriers.gentle = true
 		brought.append(range(1, 5).map(func(n): return a.carriers.brings(n)))
-	check(brought.all(func(b): return b[0] == "" and b[1] in ["ammo", "axe"] and b[2] == "" and b[3] == ""), "the first one who wears something comes on floor 2, alone, and it isn't the warhead %s" % [brought[0]])
+	check(brought.all(func(b): return b[0] == "" and b[1] in ["ammo", "axe"] and b[2] == "" and b[3] == ""), "the first zombie who wears something comes on floor 2, alone, and doesn't wear the warhead %s" % [brought[0]])
 	a.carriers.gentle = false
 	check(range(1, 40).all(func(tower):
 		a.tower_seed = tower
@@ -64,16 +64,16 @@ func order() -> void:
 				break
 	check(came[1].keys() == ["walker"], "floor 1 is walkers %s" % [came[1].keys()])
 	check(not came[2].has("spitter") and not came[2].has("crow") and not came[2].has("host") and came[2].has("runner"), "floor 2 brings runners %s" % [came[2].keys()])
-	check(came[3].has("spitter") and not came[3].has("crow") and not came[3].has("host") and early == 0, "floor 3 spitters, once its first tide is broken %s" % [came[3].keys()])
-	check(not came[4].has("host") and not came[4].has("crow"), "and floor 4 no hosts while it's dark %s" % [came[4].keys()])
+	check(came[3].has("spitter") and not came[3].has("crow") and not came[3].has("host") and early == 0, "floor 3 spitters, once the floor's first tide is broken %s" % [came[3].keys()])
+	check(not came[4].has("host") and not came[4].has("crow"), "and floor 4 no hosts while the floor is dark %s" % [came[4].keys()])
 	a.free()
 	var pays := []
 	for n in range(1, 6):
 		var many := maxi(4 + n * 3, 13 + n)
 		pays.append(roundi(many * roundi(100 * minf((6.0 + n * 3) / (13 + n), 1) / 5) * 5 / 100.0))
-	check(pays[0] <= 9 and pays[1] <= 12 and pays[2] <= 15, "and more of them hardly pay more than there used to be, with nothing for the floor itself %s" % [pays])
+	check(pays[0] <= 9 and pays[1] <= 12 and pays[2] <= 15, "and more enemies hardly pay more than there used to be, with nothing for the floor alone %s" % [pays])
 
-# Somebody dead holds a gun out to you.
+# A dead seller holds a gun out to the player.
 func offers() -> void:
 	var a: Node3D = await newcomer(7)
 	var p = a.player
@@ -92,7 +92,7 @@ func offers() -> void:
 	a.floor_cleared()
 	a.cash = 400
 	await frames(150)
-	check(guns.call().size() == 1 and guns.call()[0].offer != null, "after floor 1 there's one gun, and he holds it out to you")
+	check(guns.call().size() == 1 and guns.call()[0].offer != null, "after floor 1 there's one gun, and the dead seller holds the gun out to the player")
 	if guns.call().is_empty():
 		return
 	var him = guns.call()[0]
@@ -103,20 +103,20 @@ func offers() -> void:
 	p.position = him.position + side * 1.6 + Vector3.UP * 0.05
 	p.rotation.y = atan2(side.x, side.z)
 	await frames(30)
-	check(a.shop == him, "F is for him")
+	check(a.shop == him, "F is for the dead seller")
 	him.use()
 	await frames(20)
-	check(p.guns.size() == 1 and him.offer.shrinks > 0 and a.cash == 400, "too little, and he pulls it back")
-	check(him.price() <= 500, "somebody who played badly can pay for it ($%d)" % him.price())
+	check(p.guns.size() == 1 and him.offer.shrinks > 0 and a.cash == 400, "too little money, and the dead seller pulls the gun back")
+	check(him.price() <= 500, "a player who played badly can pay for the gun ($%d)" % him.price())
 	a.cash = 500
 	var facing: Vector3 = -him.offer.global_basis.z
 	p.position = him.position + sides[1] * 1.6 + Vector3.UP * 0.05
 	await frames(120)
-	check((-him.offer.global_basis.z).dot(sides[1]) > 0.9 and facing.dot(side) > 0.8, "he turns to you wherever you go")
+	check((-him.offer.global_basis.z).dot(sides[1]) > 0.9 and facing.dot(side) > 0.8, "the dead seller turns to the player wherever the player goes")
 	him.use()
-	check(p.guns.size() == 2 and p.weapon().id == him.item and a.cash == 0, "and it's yours")
+	check(p.guns.size() == 2 and p.weapon().id == him.item and a.cash == 0, "and the gun is the player's")
 	await frames(220)
-	check(guns.call().is_empty() and not is_instance_valid(him), "his hands are empty, and he goes back down")
+	check(guns.call().is_empty() and not is_instance_valid(him), "the dead seller's hands are empty, and the seller goes back down")
 	check(not a.Offer.needed(p), "nobody holds one out to you again")
 	for k in 60: # wherever the fight ended, and in any tower
 		if k % 6 == 0:
@@ -134,10 +134,10 @@ func offers() -> void:
 		if a.map.get(a.cell_of(at), " ") != "." or a.market.any(func(m): return ((m[2] - at) * Vector3(1, 0, 1)).length() < 2.5) or ((at - p.position) * Vector3(1, 0, 1)).length() < 3.3:
 			bad.append([a.tower_seed, a.wave, p.position, at])
 		a.market.clear()
-	check(bad.is_empty(), "wherever you are there's a place for him %s" % [bad.slice(0, 3)])
+	check(bad.is_empty(), "wherever the player is there's a place for the dead seller %s" % [bad.slice(0, 3)])
 	a.free()
 
-# What's left of them climbs out when nobody else is there, where you see it, and small.
+# The heap climbs out when no other enemy is there, where the player sees the heap, and small.
 func first_heap() -> void:
 	var met := 0
 	for tower: int in [7, 3, 12, 15, 21, 24]:
@@ -177,24 +177,24 @@ func first_heap() -> void:
 				p.rotation.y = atan2(-to.x, -to.z) + sin(i / 90.0) * 0.5
 			if a.next:
 				break
-		if others.is_empty() and a.next: # too little of them was left, once in a while. It'll come later, then
+		if others.is_empty() and a.next: # too few limbs were left, once in a while. The heap will come later, then
 			a.free()
 			continue
 		met += 1
 		check(others == [0] and quiet > 1.5, "tower %d: the first one comes when nobody else is left %s, %.1f s after the last%s" % [tower, others, quiet, "" if others else " (%d alive, %d to come, %s, quiet for %.1f s, %d in the grave, %s)" % [a.alive, a.to_spawn, a.rush.mood, a.rest.silence, a.rest.under(), them().map(func(e): return [e.kind, e.position.round(), e.lost])]])
 		check(sees, "in front of you (%s, you %s)" % [at, p.position])
 		check(big >= 12 and big <= a.rest.BONES + 6, "and small (%d pieces)" % big)
-		check(a.next != null and a.hud.learnt("heap") == 1, "then the floor is over, and you know it from now on")
+		check(a.next != null and a.hud.learnt("heap") == 1, "then the floor is over, and the player knows the heap from now on")
 		var hungry := range(1, 200).filter(func(k):
 			a.tower_seed = k
 			a.rest.met = false
 			return a.rest.is_hungry()).size()
-		check(hungry > 30 and hungry < 90 and a.rest.needs() in [a.rest.NEEDS, a.rest.ENOUGH], "in later runs it doesn't come on floor 3 every time (%d of 199)" % hungry)
+		check(hungry > 30 and hungry < 90 and a.rest.needs() in [a.rest.NEEDS, a.rest.ENOUGH], "in later runs the heap doesn't come on floor 3 every time (%d of 199)" % hungry)
 		a.free()
 
 	check(met == 3, "nearly every tower has one (%d)" % met)
 
-# You've torn yourself loose, in the middle of all of them.
+# The player has torn loose, in the middle of all the zombies.
 func room() -> void:
 	var a: Node3D = await newcomer(1)
 	var p = a.player
@@ -216,18 +216,18 @@ func room() -> void:
 		if i > 40:
 			for e in all:
 				least = minf(least, e.position.distance_to(p.position))
-	check(all.filter(func(e): return e.parts or e.getting_up > 0).size() >= 4 and least > 1.2, "whoever stood over you lies on his back (%d of 8, the nearest %.1f m off)" % [all.filter(func(e): return e.parts or e.getting_up > 0).size(), least])
+	check(all.filter(func(e): return e.parts or e.getting_up > 0).size() >= 4 and least > 1.2, "every zombie who stood over the player lies on the floor (%d of 8, the nearest %.1f m off)" % [all.filter(func(e): return e.parts or e.getting_up > 0).size(), least])
 	var before: int = p.health
 	await frames(60)
 	check(p.health >= before, "and you have a moment")
-	# The third time on one floor they make it short
+	# The third time on one floor the zombies make the dragging short
 	var paces := []
 	p.last.goal = {long = 8.0, what = "edge"}
 	for n in [1, 2, 3, 4]:
 		p.last.on_this = n
 		p.last.sets_pace()
 		paces.append(p.last.pace)
-	check(paces[1] == paces[0] and paces[2] > paces[1] * 1.4 and paces[3] > paces[2], "and after twice on one floor they make it short %s" % [paces])
+	check(paces[1] == paces[0] and paces[2] > paces[1] * 1.4 and paces[3] > paces[2], "and after twice on one floor the zombies make the dragging short %s" % [paces])
 	a.free()
 
 # On the floor without light nobody runs out of bullets for good.
@@ -241,6 +241,6 @@ func bullets() -> void:
 	await frames(60 * 5)
 	check(not a.carriers.helps(), "with bullets left nobody helps you")
 	p.guns[0].reserve = 5
-	check(await until(func() -> bool: return them().any(func(e): return e.gear and e.gear.what == "ammo"), 25), "without any the next one is hung with them")
+	check(await until(func() -> bool: return them().any(func(e): return e.gear and e.gear.what == "ammo"), 25), "without any bullets the next zombie is hung with bullets")
 	check(not a.carriers.helps(), "one is enough")
 	a.free()

@@ -1,20 +1,20 @@
 extends Node3D
-# A patch of ice on the floor (BLACK ICE, the freeze ray's attachment; smith.gd says who slips on it). It was one flat glowing box, and
-# the user missed everything ice has. Now it's cracked like ice: plates with five or six corners each, big in the middle and small at the
+# A patch of ice on the floor (BLACK ICE, the freeze ray's attachment; smith.gd says who slips on the ice). The patch was one flat glowing box, and
+# the user missed everything ice has. Now the patch is cracked like ice: plates with five or six corners each, big in the middle and small at the
 # rim, every one of another height and tilt, so each mirrors a lamp another way. Crystals stand up along the rim, and crumbs of frost lie
-# around it. It freezes outwards ring by ring and melts from its rim. What's inside the ice, cracks, bubbles and milk, is in the shader
-# (`frost` in paint.gd). There are SHAPES of these, made while loading, and each patch is one of them turned another way.
+# around the patch. The patch freezes outwards ring by ring and melts from the rim. What's inside the ice, cracks, bubbles and milk, is in the shader
+# (`frost` in paint.gd). There are SHAPES shapes of ice, made while loading, and each patch is one shape turned another way.
 
 const Paint := preload("res://game/paint.gd")
 const SHAPES := 4
-const RINGS := [1.0, 1.5, 1.95, 2.4, 2.8] # metres wide the patch is when each of them is there
+const RINGS := [1.0, 1.5, 1.95, 2.4, 2.8] # metres wide the patch is when each ring is there
 
 static var look: ShaderMaterial
-static var shapes := [] # of each: a mesh for every ring, and its plates: [middle, what the mesh is made of]
+static var shapes := [] # of each shape: a mesh for every ring, and the ring's plates: [middle, what the mesh is made of]
 
 var arena: Node3D
 var shape := randi() % SHAPES
-var wide := 0.05 # how wide it is right now, in metres
+var wide := 0.05 # how wide the patch is right now, in metres
 var rings: Array[MeshInstance3D] = []
 
 static func ink() -> ShaderMaterial:
@@ -35,7 +35,7 @@ func grow(to: float) -> void:
 			rings.append(ring(k))
 		if rings.size() > k:
 			rings[k].visible = there > 0
-			var jerk := there * (1 + 0.5 * sin(there * PI)) # it comes up out of the floor with a jerk
+			var jerk := there * (1 + 0.5 * sin(there * PI)) # the ring comes up out of the floor with a jerk
 			rings[k].scale = Vector3(lerpf(0.86, 1.0, there), maxf(jerk, 0.01), lerpf(0.86, 1.0, there))
 
 func ring(k: int) -> MeshInstance3D:
@@ -51,7 +51,7 @@ func ring(k: int) -> MeshInstance3D:
 	m.mesh = of.mesh if all.size() == of.plates.size() else mesh_of(all)
 	return m
 
-# --- What they're made of ---
+# --- What the patches are made of ---
 
 static func make() -> void:
 	if shapes:
@@ -69,7 +69,7 @@ static func mesh_of(plates: Array) -> ArrayMesh:
 		points.append_array(p[1])
 		normals.append_array(p[2])
 		says.append_array(p[3])
-	for i in range(0, points.size(), 3): # clockwise as you see them from outside, or they'd be drawn from behind
+	for i in range(0, points.size(), 3): # clockwise as the player sees the triangles from outside, or the triangles would be drawn from behind
 		if (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).dot(normals[i]) < 0:
 			var other := points[i + 1]
 			points[i + 1] = points[i + 2]
@@ -90,12 +90,12 @@ static func mesh_of(plates: Array) -> ArrayMesh:
 # A field that has cracked: everything nearer to one point than to any other is one plate.
 static func cracked(rng: RandomNumberGenerator) -> Array:
 	var lobes := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
-	var rim := func(way: float) -> float: # it never ends in a circle
+	var rim := func(way: float) -> float: # the rim never ends in a circle
 		return 1.4 * (0.8 + 0.13 * sin(way * 2 + lobes[0]) + 0.1 * sin(way * 3 + lobes[1]) + 0.07 * sin(way * 7 + lobes[2]))
 	var seeds: Array[Vector2] = []
 	for k in 400: # further apart in the middle
 		var at := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 1.4
-		var room: float = lerpf(0.36, 0.14, at.length() / 1.4) * [0.45, 0.7, 1.0, 1.5][rng.randi() % 4] if k > 12 else 0.4 # a few big ones first, and splinters between them
+		var room: float = lerpf(0.36, 0.14, at.length() / 1.4) * [0.45, 0.7, 1.0, 1.5][rng.randi() % 4] if k > 12 else 0.4 # a few big plates first, and splinters between the big plates
 		if at.length() < rim.call(at.angle()) and seeds.all(func(o: Vector2) -> bool: return o.distance_to(at) > room):
 			seeds.append(at)
 	var inside := seeds.size()
@@ -119,7 +119,7 @@ static func cracked(rng: RandomNumberGenerator) -> Array:
 		if shape.size() > 2:
 			var out := at.length() / 1.4
 			put.call(at, plate(shape, at, rng.randf_range(0.012, 0.05) * lerpf(1.2, 0.6, out), Vector2(rng.randfn(0, 0.045), rng.randfn(0, 0.045)), rng.randf()))
-	for k in 26: # crystals: they grow where it ends and in some cracks, and lean outwards
+	for k in 26: # crystals: the crystals grow where the patch ends and in some cracks, and lean outwards
 		var way := rng.randf() * TAU
 		var at: Vector2 = Vector2.from_angle(way) * rim.call(way) * (rng.randf_range(0.82, 1.03) if k % 4 else rng.randf_range(0.1, 0.75))
 		for more in rng.randi_range(1, 3):
@@ -135,7 +135,7 @@ static func cracked(rng: RandomNumberGenerator) -> Array:
 		put.call(at, plate(shape, at, 0.006, Vector2.ZERO, 1.0 + rng.randf()))
 	return rings_of.map(func(plates: Array) -> Dictionary: return {plates = plates, mesh = mesh_of(plates)})
 
-# What's left of it on the side of this line that `keeps` points to.
+# What's left of the plate on the side of the line that `keeps` points to.
 static func cut(shape: PackedVector2Array, on: Vector2, keeps: Vector2) -> PackedVector2Array:
 	var left := PackedVector2Array()
 	for i in shape.size():
@@ -149,7 +149,7 @@ static func cut(shape: PackedVector2Array, on: Vector2, keeps: Vector2) -> Packe
 			left.append(a.lerp(b, far_a / (far_a - far_b)))
 	return left
 
-# One of them: [middle, corners, normals, what each corner says: which plate it's on (over 1: only frost), and metres to its edge].
+# One plate: [middle, corners, normals, what each corner says: which plate the corner is on (over 1: only frost), and metres to the plate's edge].
 static func plate(shape: PackedVector2Array, at: Vector2, high: float, tilt: Vector2, id: float) -> Array:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -159,7 +159,7 @@ static func plate(shape: PackedVector2Array, at: Vector2, high: float, tilt: Vec
 	for p in shape:
 		mid += p / shape.size()
 	for i in shape.size():
-		var a := mid + (shape[i] - mid) * 0.985 # a crack between them
+		var a := mid + (shape[i] - mid) * 0.985 # a crack between the plates
 		var b := mid + (shape[(i + 1) % shape.size()] - mid) * 0.985
 		if a.distance_to(b) < 0.002:
 			continue
@@ -197,7 +197,7 @@ static func crystal(at: Vector2, high: float, way: float, rng: RandomNumberGener
 		var b := at + Vector2.from_angle(turn + (i + 1) * TAU / 4) * thick
 		var low_a := Vector3(a.x, 0, a.y)
 		var low_b := Vector3(b.x, 0, b.y)
-		var mid_a := low_a.lerp(tip, 0.62) + Vector3(a.x - at.x, 0, a.y - at.y) * 0.4 # as thick nearly up to its point
+		var mid_a := low_a.lerp(tip, 0.62) + Vector3(a.x - at.x, 0, a.y - at.y) * 0.4 # as thick nearly up to the crystal's point
 		var mid_b := low_b.lerp(tip, 0.62) + Vector3(b.x - at.x, 0, b.y - at.y) * 0.4
 		points.append_array([mid_a, low_a, low_b, mid_a, low_b, mid_b, tip, mid_a, mid_b])
 		var out := ((a + b) / 2 - at).normalized()

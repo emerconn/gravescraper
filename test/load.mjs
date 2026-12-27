@@ -1,7 +1,7 @@
 // Opens the game like a visitor and says when each step of loading is over, in ms since the page was asked for.
 //   ./build.sh && node test/load.mjs        SIZE=1728x1080x2 is the default
 // UNTIL="sounds ready" node test/load.mjs   waits for the last sound variant too.
-// Anything the game prints that starts with "LOAD" is shown as a step too, so put those where you want to look, and take them out again.
+// Anything the game prints that starts with "LOAD" is shown as a step too, so put such prints where you want to look, and take the prints out again.
 import {spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -45,7 +45,7 @@ for (const m of ['Runtime.enable', 'Page.enable', 'Network.enable']) await send(
 await send('Page.addScriptToEvaluateOnNewDocument', {source: readFileSync(join(import.meta.dirname, 'pretend_mouse.js'), 'utf8') + `;
 	(() => { const seen = setInterval(() => { if (document.getElementById('status') === null && document.body && document.querySelector('canvas')) { clearInterval(seen); console.log('LOAD the loading screen is gone'); } }, 10);
 	const P = WebGL2RenderingContext.prototype, link = P.linkProgram, ask = P.getProgramParameter; let n = 0, ms = 0; P.linkProgram = function(p) { n++; return link.call(this, p); };
-	P.getProgramParameter = function(p, w) { const t = performance.now(), r = ask.call(this, p, w); ms += performance.now() - t; return r; }; window.shaders = () => n + ' shaders, ' + Math.round(ms) + ' ms waiting for them'; })();`});
+	P.getProgramParameter = function(p, w) { const t = performance.now(), r = ask.call(this, p, w); ms += performance.now() - t; return r; }; window.shaders = () => n + ' shaders, ' + Math.round(ms) + ' ms waiting for shaders'; })();`});
 start = Date.now();
 await send('Page.navigate', {url});
 await Promise.race([finished, sleep(40000)]);

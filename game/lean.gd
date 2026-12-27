@@ -1,67 +1,67 @@
 extends RefCounted
-# The floor leans, and it never moves: what turns is everything outside of it, and which way is down. The city, the sky, the moon and
+# The floor leans, and the floor never moves: everything outside of the floor turns, and which way is down. The city, the sky, the moon and
 # the rain are painted through `outside` (city.gd), whatever physics moves falls along `down`, and people slide by the code in here.
-# So walls, paths, aiming and where your friends are stay exactly as they are, and all of it is two numbers.
-#   arena.lean.to(way, degrees)       lean that way: it goes there like a ship, slowly and heavily, past it and back
-#   arena.lean.to(way, degrees, 60)   and like that it falls
-#   arena.lean.kick(way, much)        something hits it
-#   arena.lean.gone                   where all of it has been carried to
-#   far, way, pull                    how far it leans, in degrees, which way is downhill, and how hard that pulls, in m/s²
-# The crane does this (crane.gd), and whoever else wants to can: a boss, or a tower that's coming down.
+# So walls, paths, aiming and where friends are stay exactly the same, and the whole lean is two numbers.
+#   arena.lean.to(way, degrees)       lean that way: the floor goes there like a ship, slowly and heavily, past the angle and back
+#   arena.lean.to(way, degrees, 60)   and at 60 the floor falls
+#   arena.lean.kick(way, much)        something hits the floor
+#   arena.lean.gone                   where the whole floor has been carried to
+#   far, way, pull                    how far the floor leans, in degrees, which way is downhill, and how hard the slope pulls, in m/s²
+# The crane leans the floor (crane.gd), and other scripts can too: a boss, or a tower that is coming down.
 #
-# You keep looking level with the floor, and only a little of it rolls your head, because the horizon does the rest and people get
-# seasick. The view movement slider makes the horizon lean less. The slope stays as steep as it is.
+# The player keeps looking level with the floor, and only a little of the lean rolls the player's head, because the horizon does the rest and people get
+# seasick. The view movement slider makes the horizon lean less. The slope stays just as steep.
 
 const Arena := preload("res://game/arena.gd")
 const FALLS := 18.0 # how fast people do, in m/s² (player.gd)
-# From how many degrees they don't stay where they are
+# From how many degrees each kind of body starts to slide
 const LOOSE := 3.5 # empty shells, heads, pipes; and blood runs
 const BODIES := 7.0
 const WALKERS := 9.0
 const CRATES := 12.0
 const CRAWLERS := 14.0
-const RUNNERS := 17.0 # by then they have all fours on the floor
-const BRUTES := 22.0 # with both fists in it
+const RUNNERS := 17.0 # by then runners have all fours on the floor
+const BRUTES := 22.0 # with both of the brute's fists in the floor
 const PAWS := 7.5 # runners go down on all fours
 const BOOTS := [9.0, 19.0] # yours slip, more and more
-const SWAY := [1.4, 0.95] # how hard it's pulled to where it should be, and how much is lost on the way
-const ROLL := 0.2 # share of it that rolls your head
-const PEERS := 0.36 # and share of it that you look further down, while you hang there with the slope in front of you
+const SWAY := [1.4, 0.95] # how hard the floor is pulled to where the floor should be, and how much is lost on the way
+const ROLL := 0.2 # share of the lean that rolls the player's head
+const PEERS := 0.36 # and share of the lean that the player looks further down, while the player hangs there with the slope in front
 const FAST := 11.0 # metres a second, and you slide no faster
 const REACH := 1.0 # to something you can hold on to
-const LEAVES := 15.0 # you can walk off up to here. Any steeper and you hang there until it's over, or jump
-const HANGS := [13.0, 20.0] # holding on, your legs go out from under you between these
-const CLINGS := 0.5 # of those next to a post or a railing when a corner drops hold on to it
-const HITS_YOU := 7 # health it costs you when one of them comes down on you
-const CATCHES := 0.4 # of those who slide past get hold of your leg,
+const LEAVES := 15.0 # the player can walk off up to here. Any steeper and the player hangs there until the drop is over, or jumps
+const HANGS := [13.0, 20.0] # holding on, the player's legs go out from under the player between the two angles
+const CLINGS := 0.5 # of the zombies next to a post or a railing when a corner drops hold on to the post or railing
+const HITS_YOU := 7 # health the player loses when a zombie comes down on the player
+const CATCHES := 0.4 # of the zombies that slide past get hold of the player's leg,
 const CLUTCHES := 2 # and that many in one drop, at most
-const HAULS := 3.3 # how fast those who held on come up to you, hand over hand
-const CLAWS := 0.4 # of the runners never let go of the floor, and come up it while everybody else goes down
+const HAULS := 3.3 # how fast the zombies that held on come up to the player, hand over hand
+const CLAWS := 0.4 # of the runners never let go of the floor, and come up the slope while all other zombies go down
 const MOVES := ["left", "right", "forward", "back"]
-const PULLS := 0.62 # seconds between their pulls at it. At the fifth your hand lets go
+const PULLS := 0.62 # seconds between the zombies' pulls at the player's boot. At the fifth pull the player's hand lets go
 const RUNS := 12 # stains that run down the floor at once
 
 var arena: Node3D
-var tip := Vector3.ZERO # the way downhill, as long as it leans in radians
+var tip := Vector3.ZERO # the way downhill, as long as the floor's lean in radians
 var speed := Vector3.ZERO
 var want := Vector3.ZERO
 var stiff: float = SWAY[0]
 var damp: float = SWAY[1]
-var gone := Vector3.ZERO # how far the crane has carried it from where it belongs
-var pivot := Vector3.ZERO # what it turns about
+var gone := Vector3.ZERO # how far the crane has carried the floor from where the floor belongs
+var pivot := Vector3.ZERO # the point the floor turns about
 var tip_was := Vector3.ZERO # a step ago, for the frames in between
 var gone_was := Vector3.ZERO
 var far := 0.0
 var way := Vector3.ZERO
 var pull := Vector3.ZERO
 var down := Vector3.DOWN
-var shows := 1.0 # share of it that you see. None of it from your grave
+var shows := 1.0 # share of the lean that the player sees. No lean at all from the grave
 var laid := Transform3D() # what the city was told last
-var turns := Transform3D() # how the city has moved in this step, as you see it from the floor
+var turns := Transform3D() # how the city has moved in this step, as the player sees the city from the floor
 var city_was := Transform3D()
-var woken := Vector3.ZERO # how it leaned when everything that lies about was last shaken awake
+var woken := Vector3.ZERO # how the floor leaned when all loose things were last shaken awake
 var slick := 1.0 # how rough the floor is for what physics moves
-var streams: Array[Dictionary] = [] # blood on its way down
+var streams: Array[Dictionary] = [] # blood on the way down
 # You
 var grip: Variant = null # what your hand has hold of, or null
 var hung := 0.0 # how far your legs have gone out from under you, 0-1
@@ -69,15 +69,15 @@ var slid := 0.0 # seconds you've been sliding
 var skids := 0.0 # how fast
 var lets := 0.0 # seconds until your hand may take hold again
 var clutch: Node3D = null # who has you by the boot
-var clutched := 0 # how many did, since it last stood straight
-var stale := {} # keys that were down already when you took hold: they don't count before you've let go of them
-var last_grip: Node3D = null # the one on your boot is dead, and his hands don't know it yet
+var clutched := 0 # how many zombies did, since the floor last stood straight
+var stale := {} # keys that were down already when the player took hold: a key doesn't count before the player has let go of the key
+var last_grip: Node3D = null # the zombie on the player's boot is dead, and the zombie's hands don't know yet
 var last_for := 0.0
 
 func _init(from: Node3D) -> void:
 	arena = from
 
-# --- For whoever makes it lean ---
+# --- For the script that makes the floor lean ---
 
 func to(which: Vector3, degrees: float, hard: float = SWAY[0], loss := -1.0) -> void:
 	want = (which * Vector3(1, 0, 1)).normalized() * deg_to_rad(degrees)
@@ -87,7 +87,7 @@ func to(which: Vector3, degrees: float, hard: float = SWAY[0], loss := -1.0) -> 
 func kick(which: Vector3, much: float) -> void:
 	speed += which * Vector3(1, 0, 1) * deg_to_rad(much)
 
-# Level, where it belongs, at once.
+# Level, where the floor belongs, at once.
 func reset() -> void:
 	tip = Vector3.ZERO
 	speed = Vector3.ZERO
@@ -146,22 +146,22 @@ func step(delta: float) -> void:
 	run_down(delta)
 	straighten()
 
-# Where a place on your floor is in the city, and the other way round, as you see it.
+# Where a place on the player's floor is in the city, and the other way round, as the player sees the place.
 func out_of(at: Vector3) -> Vector3:
 	return laid.affine_inverse() * at
 
 func seen(at: Vector3) -> Vector3:
 	return laid * at
 
-# For whatever flies: it stays where it is among the towers while your floor turns away under it, and catches up by itself.
+# For anything that flies: a flier stays where the flier is among the towers while the player's floor turns away below, and catches up alone.
 func drift(at: Vector3) -> Vector3:
 	return turns * at
 
-# Everything physics moves goes the way it leans, on a floor that gets slippery. What lies still doesn't notice, so it's woken now and then.
+# Everything physics moves goes the way the floor leans, on a floor that gets slippery. A body that lies still doesn't notice, so the body is woken now and then.
 func pour() -> void:
 	var space: RID = arena.get_world_3d().space
 	PhysicsServer3D.area_set_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR, down)
-	PhysicsServer3D.area_set_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8 * lerpf(1.0, 1.7, smoothstep(CRATES, CRATES * 2, far))) # when it drops, everything goes as fast as people do
+	PhysicsServer3D.area_set_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY, 9.8 * lerpf(1.0, 1.7, smoothstep(CRATES, CRATES * 2, far))) # when the floor drops, everything goes as fast as people do
 	var rough := lerpf(1.0, 0.08, smoothstep(LOOSE, BODIES, far))
 	if absf(rough - slick) > 0.03 or rough == 1.0 and slick != 1.0:
 		slick = rough
@@ -182,7 +182,7 @@ func pour() -> void:
 
 # --- What you see ---
 
-# In every frame, also when the game stands still: from your grave the city stands as it always has.
+# In every frame, also when the game stands still: from the player's grave the city stands as the city always has.
 func show(delta: float) -> void:
 	var mine: bool = arena.player.camera.current and not arena.over
 	shows = move_toward(shows, float(mine), delta * 1.6) if arena.over else float(mine)
@@ -194,9 +194,9 @@ func show(delta: float) -> void:
 		laid = now
 		arena.city.tilt(now)
 
-# --- Those who walk ---
+# --- Zombies that walk ---
 
-# They stand upright, whatever the floor does.
+# Zombies stand upright, whatever the floor does.
 func straighten() -> void:
 	var up := turned(tip)
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
@@ -211,7 +211,7 @@ func let_be(e: Node3D) -> void:
 	if e.body and not e.boss and e.kind not in ["crow", "leech", "floater", "gargoyle"]:
 		e.body.basis = Basis.from_scale(Vector3.ONE * e.size)
 
-# How far it may lean before this one can't stay where it is.
+# How far the floor may lean before this zombie can't stay put.
 func holds(e: Node3D) -> float:
 	if e.slams:
 		return BRUTES
@@ -219,7 +219,7 @@ func holds(e: Node3D) -> float:
 		return CRAWLERS
 	return RUNNERS if e.fours or e.kind in ["runner", "gargoyle"] else WALKERS + e.shift % 6 * 0.4
 
-# Whoever still walks is slower up it and faster down, and slower on hands and feet unless that's what it does best.
+# A zombie that still walks is slower up the slope and faster down, and slower on hands and feet, except for kinds that do best on hands and feet.
 func climbs(e: Node3D, go: Vector3) -> Vector3:
 	if far < 1:
 		return go
@@ -227,11 +227,11 @@ func climbs(e: Node3D, go: Vector3) -> Vector3:
 		e.fours = false
 	return go * (0.75 if e.fours and e.kind != "runner" else 1.0) * (1 + clampf(go.normalized().dot(way) * far * 0.022, -0.3, 0.35))
 
-# Whether the edge doesn't stop anybody at the moment: only where the floor has really dropped, or it would be empty without you.
+# Whether the edge doesn't stop any zombie at the moment: only where the floor has really dropped, or the floor would be empty without the player's doing.
 func pours_out() -> bool:
 	return not arena.crane.falling.is_empty() and far > CRATES if arena.crane else far > BRUTES
 
-# In place of its own step: whether it slides, or only holds on. Called for everybody who isn't limp, dying or in a grave.
+# In place of the zombie's own step: whether the zombie slides, or only holds on. Called for every zombie that isn't limp, dying or in a grave.
 func carries(e: Node3D, delta: float) -> bool:
 	if e.boss or e.rising > 0 or e.kind in ["crow", "leech", "floater"] or e.kind == "gargoyle" and e.mood != "ground":
 		return false
@@ -241,7 +241,7 @@ func carries(e: Node3D, delta: float) -> bool:
 		return e.sliding != Vector3.ZERO
 	if not e.slipping:
 		if far < holds(e):
-			if e.slams and far > CRATES and e.is_on_floor() and e.position.distance_to(arena.player.position) > e.reach_out() + 0.4: # both fists in the floor, and it stays there. Not if you're in reach
+			if e.slams and far > CRATES and e.is_on_floor() and e.position.distance_to(arena.player.position) > e.reach_out() + 0.4: # both fists in the floor, and the brute stays there. Not if the player is in reach
 				dig_in(e, delta)
 				return true
 			return false
@@ -270,7 +270,7 @@ func start(e: Node3D) -> void:
 	if e.position.distance_to(arena.player.position) < 16:
 		arena.play(["slip", "groan", "scuff", "snarl"].pick_random(), e.position + Vector3.UP, e.throat)
 
-# Standing, with its arms going round, or clawing at the floor on all fours. Whoever goes over the edge goes limp there and no sooner,
+# Standing, with the arms going round, or clawing at the floor on all fours. A zombie that goes over the edge goes limp there and no sooner,
 # because thirty bodies in pieces that hang together are more than a frame has time for.
 func slip(e: Node3D, delta: float) -> void:
 	var s: Dictionary = e.slipping
@@ -291,7 +291,7 @@ func slip(e: Node3D, delta: float) -> void:
 		return
 	var claws: bool = e.crawling or e.kind in ["runner", "gargoyle"]
 	var rough := 0.26 if e.slams else 0.17 if claws else 0.05
-	rough += (0.05 + e.shift % 7 * 0.035) * smoothstep(18, 30, far) # they claw at everything they pass, some better than others, so they don't all go at once
+	rough += (0.05 + e.shift % 7 * 0.035) * smoothstep(18, 30, far) # zombies claw at everything on the way, some zombies better than others, so the zombies don't all go at once
 	s.v += pull * delta
 	s.v = s.v.move_toward(Vector3.ZERO, rough * FALLS * delta)
 	s.v = s.v.limit_length(15.0)
@@ -306,13 +306,13 @@ func slip(e: Node3D, delta: float) -> void:
 		var hard := -before.dot(out.normalized()) if out.length() > 0.3 else 0.0
 		if hard > 0:
 			s.v = s.v.slide(out.normalized())
-			if arena.crane and pours_out(): # everybody behind it pushes too
+			if arena.crane and pours_out(): # every zombie behind this zombie pushes too
 				arena.crane.rammed(e.position, -out, 25.0)
 			if hard > 2.5:
 				arena.play("jostle" if hard < 5 else "thud", e.position)
 				if arena.crane:
 					arena.crane.rammed(e.position, before, 80.0 if not e.slams else 300.0)
-				if hard > 6.5 and not e.slams and not pours_out(): # that knocks it down, and it comes back up on hands and feet
+				if hard > 6.5 and not e.slams and not pours_out(): # the blow knocks the zombie down, and the zombie comes back up on hands and feet
 					e.fours = true
 					recover(e)
 					return
@@ -323,7 +323,7 @@ func slip(e: Node3D, delta: float) -> void:
 				arena.passing("scream", e, e.position, e.throat * 0.9)
 			arena.later.append([e.get_instance_id(), "goes_limp", []])
 		s.falls = false
-	if s.t > 0.8 and s.v.length() < 0.6 and not e.slams and not e.crawling and not e.fours: # as far down as it goes
+	if s.t > 0.8 and s.v.length() < 0.6 and not e.slams and not e.crawling and not e.fours: # as far down as the zombie goes
 		s.brink = s.get("brink", 0.0) + delta
 		if s.brink > 1.1 + e.shift % 6 * 0.35:
 			if arena.crane and arena.crane.is_open(e.position) and randf() < 0.4:
@@ -344,16 +344,16 @@ func slip(e: Node3D, delta: float) -> void:
 		grit.life = 0.4
 	e.close = e.position.distance_to(arena.player.position) < e.CLOSE * 1.4
 
-# --- One of them on your leg ---
+# --- A zombie on the player's leg ---
 
-# While you hang there and they slide past, one gets hold of your boot. Now you hold both of you with one hand. Shoot it, or kick it
-# off (V), or it pulls you off what you hold on to.
+# While the player hangs there and zombies slide past, a zombie gets hold of the player's boot. Now the player holds both bodies with one hand. Shoot the zombie, or kick the zombie
+# off (V), or the zombie pulls the player off the handhold.
 func catches(e: Node3D) -> bool:
 	var me: CharacterBody3D = arena.player
 	if e.slams or e.crawling or e.kind in ["gargoyle"] or e.armless(3) or e.armless(5) or not arena.is_ours(e) or arena.coop and arena.coop.busy:
 		return false
 	var off: Vector3 = (e.position - me.position) * Vector3(1, 0, 1)
-	if e.slipping.has("missed") or arena.crane and arena.crane.falling.get("t", 9.0) < 1.4 or off.length() > 1.5 or off.dot(way) < -0.5: # you get to see it drop first
+	if e.slipping.has("missed") or arena.crane and arena.crane.falling.get("t", 9.0) < 1.4 or off.length() > 1.5 or off.dot(way) < -0.5: # the player gets to see the corner drop first
 		return false
 	e.slipping.missed = true # each has one try
 	return randf() < CATCHES
@@ -367,7 +367,7 @@ func has_your_leg(e: Node3D) -> void:
 	arena.player.shake = maxf(arena.player.shake, 0.9)
 	arena.player.body.speed += Vector3(0, -2.4, 0) + arena.player.basis.inverse() * way * 1.8
 
-# Those who held on don't just hang there: they come up the slope to you, on their bellies, in jerks. Hit one and it's gone.
+# Zombies that held on don't just hang there: the zombies come up the slope to the player, bellies down, in jerks. A zombie that is hit is gone.
 func hauls(e: Node3D, delta: float) -> void:
 	var s: Dictionary = e.slipping
 	var me: CharacterBody3D = arena.player
@@ -391,7 +391,7 @@ func hauls(e: Node3D, delta: float) -> void:
 	e.clock += delta
 	paws(e, delta * 0.7, true)
 
-# It hangs from a post or a railing by its hands, like you, until the floor comes up again or you shoot it off.
+# The zombie hangs from a post or a railing by both hands, like the player, until the floor comes up again or the player shoots the zombie off.
 func clings(e: Node3D, delta: float) -> void:
 	var s: Dictionary = e.slipping
 	if e.health < s.hp or far < CRATES and s.t > 1.5:
@@ -405,7 +405,7 @@ func clings(e: Node3D, delta: float) -> void:
 		arena.play("snarl", e.position, e.throat)
 		return
 	e.velocity = Vector3.ZERO
-	e.position += (s.hangs + way * 0.72 - e.position) * Vector3(1, 0, 1) * minf(delta * 7, 1) # around the post, which would be in its way
+	e.position += (s.hangs + way * 0.72 - e.position) * Vector3(1, 0, 1) * minf(delta * 7, 1) # around the post, which would be in the zombie's way
 	e.rotation.y = lerp_angle(e.rotation.y, atan2(way.x, way.z), 0.2)
 	e.clock += delta
 	var pelvis: Node3D = e.pieces[e.HIPS].node
@@ -434,7 +434,7 @@ func kicks_off() -> bool:
 func hang_on(e: Node3D, delta: float) -> void:
 	var s: Dictionary = e.slipping
 	var me: CharacterBody3D = arena.player
-	if hung < 0.4 or e.health < s.hp or e.health <= 0 or e.parts or arena.over: # that did it
+	if hung < 0.4 or e.health < s.hp or e.health <= 0 or e.parts or arena.over: # the zombie on the boot is beaten
 		clutch = null
 		s.v = way * 4.5
 		s.t = 0.0
@@ -447,7 +447,7 @@ func hang_on(e: Node3D, delta: float) -> void:
 	var off: Vector3 = (to - e.position) * Vector3(1, 0, 1)
 	e.velocity = Vector3(off.x * 9, e.velocity.y - FALLS * delta, off.z * 9)
 	e.move_and_slide()
-	e.rotation.y = lerp_angle(e.rotation.y, atan2(way.x, way.z), 0.25) # its face to you
+	e.rotation.y = lerp_angle(e.rotation.y, atan2(way.x, way.z), 0.25) # the zombie's face to the player
 	e.clock += delta
 	e.close = true
 	var hauls := absf(sin(e.clock * 3.1))
@@ -474,7 +474,7 @@ func hang_on(e: Node3D, delta: float) -> void:
 		lets = 0.8
 		me.velocity += way * 4
 
-# Whoever comes down on you takes you along a little, and it hurts.
+# A zombie that comes down on the player takes the player along a little, and the blow hurts.
 func bowl_over(e: Node3D) -> void:
 	var s: Dictionary = e.slipping
 	var me: CharacterBody3D = arena.player
@@ -489,7 +489,7 @@ func bowl_over(e: Node3D) -> void:
 	arena.play("collision", e.position)
 	s.v *= 0.6
 
-# It loses its footing at the edge, hangs there by its hands and climbs back up. Nobody goes for good without you.
+# The zombie slips at the edge, hangs there by both hands and climbs back up. No zombie goes for good without the player's doing.
 func over_the_edge(e: Node3D) -> void:
 	var i: int = arena.crane.rail_at(e.position)
 	var out: Vector3 = arena.crane.rails[i].out
@@ -504,7 +504,7 @@ func over_the_edge(e: Node3D) -> void:
 	e.velocity = Vector3.ZERO
 	arena.play("handhold", e.position)
 
-# Down but alive, it holds on to the floor, or it would slide off it without you having anything to do with that. What you hurl goes on.
+# Down but alive, the zombie holds on to the floor, or the zombie would slide off without the player having anything to do with the fall. Zombies that the player hurls go on.
 func claws(e: Node3D, delta: float) -> void:
 	var fast: float = e.parts[0].linear_velocity.length()
 	if far < LOOSE * 0.5 or fast > 3.5 or e.parts[0].position.y > e.ground + 1.3 or pours_out():
@@ -522,7 +522,7 @@ func recover(e: Node3D) -> void:
 	e.push = Vector3.ZERO
 	e.reeling = randf_range(0.2, 0.7)
 
-# --- What they look like doing it ---
+# --- What the zombies look like on the slope ---
 
 func pose_of(e: Node3D, delta: float, claws: bool) -> void:
 	e.clock += delta
@@ -550,7 +550,7 @@ func pose_of(e: Node3D, delta: float, claws: bool) -> void:
 		e.turn(3 + k * 2, 1.6 + sin(round) * 1.25, 0, side * (0.95 + cos(round) * 0.5), 0.4)
 		e.turn(8 + k * 2, 0.45 + 0.3 * sin(round + 1), 0, 0, 0.3)
 
-# Runners come up on all fours, and claw at the floor when that's not enough.
+# Runners come up on all fours, and claw at the floor when all fours aren't enough.
 func paws(e: Node3D, delta: float, slipping := false) -> void:
 	var quick := 17.0 if slipping else 0.0
 	e.gait = fposmod(e.gait + (quick * delta if slipping else 0.0), TAU)
@@ -605,7 +605,7 @@ func dig_in(e: Node3D, delta: float) -> void:
 
 # --- Blood ---
 
-# A fresh stain on a floor that leans: it runs down it, thin, slower and slower.
+# A fresh stain on a floor that leans: the blood runs down the floor, thin, slower and slower.
 func runs(at: Vector3, size: float, color: Color) -> void:
 	if streams.size() >= RUNS or randf() < 0.3:
 		return
@@ -669,15 +669,15 @@ func takes(flat: Vector3, delta: float) -> Vector3:
 		me.scuff(-way, 5)
 	return now
 
-# Where you hang. Looking up the slope you're stretched out below what you hold on to. Looking down it you've got your arm round it, so
-# you see your hand, the slope and everybody on it.
+# Where the player hangs. Looking up the slope the player is stretched out below the handhold. Looking down the slope the player has an arm round the handhold, so
+# the player sees the hand, the slope and every zombie on the slope.
 func hangs_at() -> Vector3:
 	var me: CharacterBody3D = arena.player
 	var looks: Vector3 = (-me.basis.z * Vector3(1, 0, 1)).normalized()
 	var s := smoothstep(-0.2, 0.7, looks.dot(way))
 	var to: Vector3 = way * 0.14 - looks * lerpf(0.5, 0.68, s) + me.basis.x * 0.44 * s
 	var from: Vector3 = (me.position - grip) * Vector3(1, 0, 1)
-	if from.length() > 0.05 and from.normalized().dot(to.normalized()) < 0.25: # it's in your way, so you swing around it
+	if from.length() > 0.05 and from.normalized().dot(to.normalized()) < 0.25: # the handhold is in the player's way, so the player swings around the handhold
 		to = from.normalized().rotated(Vector3.UP, 0.9 * (signf(from.cross(to).y) if from.cross(to).y else 1.0)) * maxf(from.length(), 0.58)
 	return grip + to
 
@@ -685,7 +685,7 @@ func hangs_at() -> Vector3:
 func is_dire() -> bool:
 	return arena.crane != null and (arena.crane.is_groaning() or not arena.crane.falling.is_empty())
 
-# He's dead, but he still has your boot for a moment.
+# The zombie is dead, but the zombie still has the player's boot for a moment.
 func dead_hands(delta: float) -> void:
 	if last_grip == null:
 		return
@@ -703,7 +703,7 @@ func dead_hands(delta: float) -> void:
 		if is_instance_valid(b):
 			b.linear_velocity = ((boot - b.position) * 14).limit_length(7)
 
-# Your hand takes hold by itself when you'd slide past something. F does it before that (grabs.gd).
+# The player's hand takes hold alone when the player would slide past something. F takes hold before then (grabs.gd).
 func grab() -> void:
 	var me: CharacterBody3D = arena.player
 	if lets > 0 or far < WALKERS or not me.holds.free_for("rail") or not me.is_on_floor() or far < LEAVES and moving():
@@ -738,7 +738,7 @@ func take(at: Vector3) -> void:
 	if hard > 0.6:
 		arena.play("effort")
 
-# What you held on to is gone, and there's something else right beside it.
+# The player's handhold is gone, and there's another handhold right beside the old handhold.
 func slides_to(at: Vector3) -> void:
 	var me: CharacterBody3D = arena.player
 	var along: Vector3 = ((at - grip) * Vector3(1, 0, 1)).normalized()
@@ -757,7 +757,7 @@ func moving() -> bool:
 func lets_go() -> bool:
 	return far < LEAVES and moving() and not is_dire() or Input.is_action_just_pressed("jump")
 
-# It's over, so whatever you hold down counts again.
+# The drop is over, so any key the player holds down counts again.
 func eases() -> void:
 	stale.clear()
 
@@ -765,14 +765,14 @@ func drop_hold() -> void:
 	arena.player.holds.end("rail")
 	let_go()
 
-# Something stronger wants you (holds.gd), or it's over.
+# Something stronger wants the player (holds.gd), or the drop is over.
 func let_go() -> void:
 	if grip != null:
 		arena.player.limbs.lets_go()
 	grip = null
 	lets = 0.35
 
-# F, while you hold on: you let go. Not in the middle of it, or whoever hammers at that key would fall.
+# F, while the player holds on: the player lets go. Not in the middle of the drop, or a player who hammers at F would fall.
 func use() -> void:
 	if not is_dire():
 		drop_hold()
@@ -780,14 +780,14 @@ func use() -> void:
 func says() -> String:
 	return "An enemy has you by the leg. Shoot, or kick with V" if clutch != null and arena.hud.learnt("leg") < 4 else ""
 
-# Your fist round it, with your arm stretched.
+# The player's fist round the handhold, with the arm stretched.
 func fist() -> Transform3D:
 	var from: Vector3 = arena.player.camera.global_transform * Vector3(-0.2, -0.2, 0.05)
 	var to: Vector3 = (grip - from).normalized()
 	return Transform3D(Basis.looking_at(to, Vector3.UP) * Basis(Vector3.BACK, 0.5), grip - to * 0.05)
 
-# On top of how you hold your head. The crosshair stays where it is on the floor: only the roll changes, and how low you hang. With the
-# slope in front of you, you look down it a little, once, as your legs go.
+# On top of how the player's head is held. The crosshair stays in place on the floor: only the roll changes, and how low the player hangs. With the
+# slope in front, the player looks down the slope a little, once, as the player's legs go.
 func pose(_delta: float) -> void:
 	if far < 0.05 and hung <= 0:
 		return
@@ -798,4 +798,4 @@ func pose(_delta: float) -> void:
 	me.head.position += Vector3(0, -lerpf(0.6, 0.34, ahead) * low, 0) + me.basis.inverse() * way * (0.12 * low * (1 - ahead) + 0.05 * float(slid > 0))
 	me.head.rotation.x -= PEERS * deg_to_rad(far) * ahead * low * much
 	me.head.rotation.z += (ROLL * tip.dot(me.basis.x) + low * sin(me.breath * 0.9) * 0.02) * much
-	me.gun.rotate_object_local(Vector3.BACK, 0.45 * tip.dot(me.basis.x)) # it's heavy, and hangs in your hand
+	me.gun.rotate_object_local(Vector3.BACK, 0.45 * tip.dot(me.basis.x)) # the gun is heavy, and hangs in the player's hand

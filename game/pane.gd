@@ -1,8 +1,8 @@
 extends MeshInstance3D
-# The glass of the iron coffin (mech.gd): a hand thick, scratched and never clean. Whatever is on it lies on one grid of small blocks: blood
-# that runs down and dries, what's left of parasites, rain, and cracks that start where the coffin was hit and stay. That's a small
-# picture (`cells`), changed here block by block and handed to the shader, which draws the rest from it: how the edge of the glass
-# shows its thickness, the scratches that light up when a lamp or the muzzle shines on them, the player's breath, and what the glass
+# The glass of the iron coffin (mech.gd): a hand thick, scratched and never clean. Everything on the glass lies on one grid of small blocks: blood
+# that runs down and dries, what's left of parasites, rain, and cracks that start where the coffin was hit and stay. The grid is a small
+# picture (`cells`), changed here block by block and handed to the shader, which draws the rest from the picture: how the edge of the glass
+# shows the glass's thickness, the scratches that light up when a lamp or the muzzle shines on the scratches, the player's breath, and what the glass
 # reflects of the cabin: the candle, the gauges, and the player's own face, lit from below. The middle always stays the clearest.
 
 const Gore := preload("res://game/gore.gd")
@@ -11,11 +11,11 @@ const W := 260
 const H := 122
 const TALL := Vector2(-0.3, 0.305) # how far down and up the window goes
 enum {BLOOD, SLIME, CRACK, WATER} # what each of the four bytes of a cell is
-const DRIES := 7 # how much of 255 blood loses each time its row comes round, about once a second. Fresh blood loses more, and in the middle twice as much,
+const DRIES := 7 # how much of 255 blood loses each time the blood's row comes round, about once a second. Fresh blood loses more, and in the middle twice as much,
 const CLEAR := Vector2i(62, 34) # which is this many blocks to each side, because the player has to see through there
 const MOST_RUNS := 46
 const SHAKES := 0.35 # seconds a crack takes to run across
-const FACE := [ # the player's, from the top. The brighter, the more of the candle falls on it: 0 is darkness
+const FACE := [ # the player's, from the top. The brighter, the more of the candle falls on the face: 0 is darkness
 	"0000111111110000",
 	"0001111111111000",
 	"0011111111111100",
@@ -39,15 +39,15 @@ const LOOK := """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, cull_back;
 uniform sampler2D now : filter_nearest, repeat_disable;
-uniform sampler2D old : filter_nearest, repeat_disable; // dust, scratches, where somebody once wiped it
+uniform sampler2D old : filter_nearest, repeat_disable; // dust, scratches, where a sleeve once wiped the glass
 uniform sampler2D face : filter_nearest, repeat_disable;
-uniform float lit = 1.0; // how bright it is in the cabin
+uniform float lit = 1.0; // how bright the cabin is
 uniform vec3 candle = vec3(1.0, 0.68, 0.35);
 uniform vec4 lamp = vec4(0.0); // where a lamp outside shines through: x, y, how strongly, how wide
 uniform vec3 lamp_color = vec3(1.0);
 uniform vec4 blaze = vec4(0.0); // and the gun
 uniform float breath = 0.0; // on the inside, 0 to 1
-uniform float dark = 0.5; // how dark it is outside, which is when glass shows what's behind you
+uniform float dark = 0.5; // how dark the outside is, which is when glass shows what's behind the player
 uniform vec3 gauges = vec3(0.0); // both needles, and whether the eyes are shut
 uniform vec2 sway = vec2(0.0);
 uniform float heading = 0.0; // which way the player looks
@@ -81,7 +81,7 @@ void fragment() {
 	vec3 light = lamp_color * outside + vec3(1.0, 0.72, 0.35) * fire;
 	vec4 all = vec4(0.0);
 
-	// The glass itself: hardly there in the middle, and greener the more of it you look through. At its end you see how thick it is.
+	// The glass: hardly there in the middle, and greener the more glass the player looks through. At the edge the player sees how thick the glass is.
 	float deep = smoothstep(0.16, 0.0, edge);
 	over(all, vec3(0.2, 0.42, 0.34) * (0.25 + 0.5 * lit) + light * 0.2, 0.028 + 0.17 * floor(deep * 5.0) / 5.0);
 	if (edge < 0.036) {
@@ -90,36 +90,36 @@ void fragment() {
 		float lift = p.y < -0.05 ? 1.25 : 0.7; // the candle stands below
 		over(all, rim * (0.7 + 0.6 * n4) * (0.12 + 0.75 * lit * lift) + light * 0.6, ring < 1.0 ? 0.92 : ring < 2.0 ? 0.7 : 0.42);
 	}
-	// Two bands of light lie across it, and slide over it as the player turns.
+	// Two bands of light lie across the glass, and slide over the glass as the player turns.
 	float band = fract((p.x + p.y * 0.55) * 0.62 + heading * 0.35);
 	float sheen = (band > 0.36 && band < 0.45 ? 1.0 : band > 0.48 && band < 0.505 ? 0.8 : 0.0) * (0.75 + 0.5 * n4);
 	over(all, vec3(0.62, 0.74, 0.74) * (0.35 + 0.4 * lit) + light * 0.8, sheen * (0.075 + 0.04 * smoothstep(0.25, 0.0, edge) + 0.12 * (outside + fire)));
-	// Dirt in the corners and along the bottom, and what a sleeve left when somebody wiped it.
+	// Dirt in the corners and along the bottom, and what a sleeve left when the glass was wiped.
 	over(all, vec3(0.32, 0.29, 0.24) * (0.3 + 0.5 * lit) + light * 0.5, was.r * (0.8 + 0.4 * n));
 	over(all, vec3(0.5, 0.56, 0.55) * (0.2 + 0.4 * lit) + light, was.b * (0.35 + outside + fire));
-	// Scratches: you only see them when something shines on them.
+	// Scratches: the player only sees scratches when something shines on the glass.
 	float cut = was.g * (0.05 + 0.1 * lit + outside * 1.6 + fire * 1.9);
 	over(all, vec3(0.75, 0.85, 0.82) * 0.6 + light * 1.4, min(cut, 0.85));
 
-	// Rain, on the outside: every drop is a small lens, dark at its top and bright below.
+	// Rain, on the outside: every drop is a small lens, dark at the top and bright below.
 	if (is.a > 0.02) {
 		float above = texture(now, UV - vec2(0.0, px.y)).a, below = texture(now, UV + vec2(0.0, px.y)).a;
 		vec3 drop = above < 0.02 ? vec3(0.03, 0.05, 0.07) : below < 0.02 ? vec3(0.7, 0.8, 0.88) : vec3(0.3, 0.38, 0.45);
 		over(all, drop * (0.6 + 0.4 * n) + light * 0.7, min(is.a * 1.8, above < 0.02 || below < 0.02 ? 0.72 : 0.38));
 	}
-	// Cracks run through all of it. What broke away beside them is white.
+	// Cracks run through the whole glass. The glass that broke away beside the cracks is white.
 	if (is.b > 0.02) {
 		float beside = texture(now, UV - px).b;
 		vec3 sharp = is.b > 0.6 ? vec3(0.78, 0.94, 0.9) : vec3(0.4, 0.55, 0.53);
 		over(all, sharp * (0.3 + 0.35 * lit + 0.3 * n) + light * 1.3 + candle * 0.12 * lit, clamp(is.b * 1.1 - 0.25 * step(0.02, beside), 0.12, 0.86));
 	}
-	// Blood and worse, thick where it's fresh.
+	// Blood and worse, thick where the blood is fresh.
 	float thick = max(is.r, is.g);
 	if (thick > 0.03) {
 		float above = max(texture(now, UV - vec2(0.0, px.y)).r, texture(now, UV - vec2(0.0, px.y)).g);
 		float left = max(texture(now, UV - vec2(px.x, 0.0)).r, texture(now, UV - vec2(px.x, 0.0)).g);
 		vec3 stuff = is.r >= is.g ? mix(vec3(0.3, 0.012, 0.012), vec3(0.42, 0.0, 0.004), thick) : mix(vec3(0.2, 0.25, 0.03), vec3(0.46, 0.62, 0.1), thick);
-		float bump = (above < 0.03 ? 0.5 : 0.0) + (left < 0.03 ? 0.2 : 0.0); // its upper edge catches the light
+		float bump = (above < 0.03 ? 0.5 : 0.0) + (left < 0.03 ? 0.2 : 0.0); // the blood's upper edge catches the light
 		vec3 wet = stuff * (0.55 + 0.5 * n + bump) * (0.45 + 0.55 * lit) + stuff * light * 1.2;
 		if (thick > 0.45 && n > 0.965) {
 			wet += vec3(0.5) * (0.3 * lit + outside + fire); // a glint
@@ -131,7 +131,7 @@ void fragment() {
 	float mist = breath * smoothstep(0.34, 0.0, length((p - vec2(0.0, -0.13)) * vec2(0.85, 1.35)));
 	mist *= 0.55 + 0.75 * n4;
 	over(all, vec3(0.5, 0.56, 0.58) * (0.16 + 0.5 * lit) + light * 0.5, floor(clamp(mist, 0.0, 0.75) * 9.0) / 9.0);
-	// And what it reflects, the clearer the darker it is out there. The candle:
+	// And what the glass reflects, the clearer the darker the outside is. The candle:
 	float mirrors = (0.55 + 0.45 * dark) * lit;
 	vec2 q = p - sway;
 	vec2 flame = q - vec2(0.015, -0.075);
@@ -152,7 +152,7 @@ void fragment() {
 			over(all, needle ? vec3(1.0, 0.25, 0.1) : r > 0.034 ? candle * 0.75 : vec3(0.6, 0.5, 0.36), (needle ? 0.6 : r > 0.034 ? 0.36 : 0.16) * mirrors);
 		}
 	}
-	// and whoever looks through it.
+	// and the face of the player who looks through the glass.
 	vec2 f = (q * vec2(1.0, 1.0) - vec2(0.17, 0.055)) / vec2(0.15, 0.17) + 0.5;
 	if (f.x > 0.0 && f.x < 1.0 && f.y > 0.0 && f.y < 1.0) {
 		float skin = texture(face, vec2(f.x, 1.0 - f.y)).r;
@@ -162,7 +162,7 @@ void fragment() {
 			over(all, eye ? candle * 0.8 + 0.15 : candle * (0.25 + 0.75 * skin), (0.14 + 0.42 * skin) * mirrors);
 		}
 	}
-	// Shot to pieces, all of it is as white as ice between the cracks, and only the middle still lets you see something.
+	// Shot to pieces, the whole glass is as white as ice between the cracks, and only the middle still lets the player see something.
 	if (wrecked > 0.0) {
 		vec2 shard = floor((c + vec2(dice(floor(c.yy / 9.0)) * 7.0, 0.0)) / vec2(11.0, 9.0));
 		float milk = wrecked * smoothstep(0.06, 0.4, length(p * vec2(0.8, 1.35)) + 0.25 * (dice(shard) - 0.5));
@@ -184,9 +184,9 @@ var seen: ImageTexture
 var look := ShaderMaterial.new()
 var changed := false
 var row := 0 # which one dries next
-var stained := PackedByteArray() # 1 for each row that has something on it
-var runs: Array[Array] = [] # what runs down it: [x, y, how fast, how much is left, what it is]
-var growing: Array[Array] = [] # cracks that aren't done yet: [cells, how far they are]
+var stained := PackedByteArray() # 1 for each row with a stain
+var runs: Array[Array] = [] # what runs down the glass: [x, y, how fast, how much is left, blood, slime or water]
+var growing: Array[Array] = [] # cracks that aren't done yet: [cells, how far the crack is]
 var cracks := 0
 var drops: Node
 var huff: Node
@@ -201,7 +201,7 @@ var nearest: OmniLight3D # the lamp that shines in the most
 var lamp := Vector4.ZERO
 var lamp_color := Vector3.ONE
 
-# So that nothing of it has to be made while somebody plays.
+# So that no part of the glass has to be made while a player plays.
 static func prepare() -> void:
 	if shader:
 		return
@@ -243,7 +243,7 @@ static func dirty() -> PackedByteArray:
 					continue
 				var at := middle + Vector2.from_angle(from + float(i) * 0.011) * (far + float(f) * 1.6)
 				dab(all, int(at.x), int(at.y), 2, strong)
-	for k in 26: # scratches, some with a second one right beside them
+	for k in 26: # scratches, some with a second scratch right beside
 		var at := Vector2(rng.randf_range(0.0, float(W)), rng.randf_range(0.0, float(H)))
 		var way := Vector2.from_angle(rng.randf_range(-0.5, 0.5) + (PI * 0.5 if rng.randf() < 0.3 else 0.0))
 		var strong := rng.randi_range(70, 230)
@@ -290,9 +290,9 @@ func _init(coffin: Node3D) -> void:
 	look.set_shader_parameter("face", face_of)
 	material_override = look
 
-# --- What gets on it ---
+# --- What gets on the glass ---
 
-# From metres to its grid. Up is up, and 0 is the middle.
+# From metres to the glass's grid. Up is up, and 0 is the middle.
 static func cell(at: Vector2) -> Vector2:
 	return Vector2(at.x / CELL + W * 0.5, H * 0.5 - at.y / CELL)
 
@@ -305,14 +305,14 @@ func put(x: int, y: int, what: int, much: int) -> void:
 		stained[y] = 1
 		changed = true
 
-# How many cells have something of that on them.
+# How many cells have some of the given stuff.
 func many(what := BLOOD) -> int:
 	var n := 0
 	for i in range(what, cells.size(), 4):
 		n += int(cells[i] > 8)
 	return n
 
-# A blot with ragged edges, and what's too much of it runs down.
+# A blot with ragged edges, and any blood too much for the blot runs down.
 func blot(at: Vector2, big: float, what := BLOOD) -> void:
 	var c := cell(at)
 	var r := big / CELL
@@ -330,13 +330,13 @@ func run(c: Vector2, much: float, what := BLOOD) -> void:
 		runs.pop_front()
 	runs.append([c.x, c.y, randf_range(8, 30), much, what])
 
-# Drops all over it, more of them towards that place.
+# Drops all over the glass, more drops towards the given place.
 func splash(n: int, what := BLOOD, towards := Vector2.ZERO) -> void:
 	for i in n:
 		var big := randf_range(0.004, 0.01) if randf() < 0.72 else randf_range(0.011, 0.024)
 		blot(Vector2(clampf(randfn(towards.x, 0.2), -0.6, 0.6), clampf(randfn(towards.y, 0.11), -0.28, 0.29)), big, what)
 
-# A hand slid down there: the heel of it, and four lines after that.
+# A hand slid down there: the heel of the hand, and four lines after the heel.
 func smear(at: Vector2) -> void:
 	blot(at, 0.02)
 	var c := cell(at)
@@ -368,7 +368,7 @@ func crack(at: Vector2, much := 1.0) -> void:
 			if tips[k] == Vector2.INF or i > long * (0.45 + 0.55 * absf(sin(k * 2.4 + from.x))):
 				continue
 			if i % bent == bent - 1:
-				ways[k] = k * TAU / spokes + randf_range(-0.45, 0.45) # each kink back to where it was going
+				ways[k] = k * TAU / spokes + randf_range(-0.45, 0.45) # each kink back to where the crack was going
 				if randf() < 0.42: # and one goes across to the next spoke
 					var over: Vector2 = tips[(k + 1) % spokes]
 					if over != Vector2.INF:
@@ -394,7 +394,7 @@ func step(delta: float) -> void:
 		var r := runs[i]
 		var before := int(r[1])
 		r[1] += r[2] * delta
-		r[2] = maxf(r[2] + randf_range(-60, 58) * delta, 3.0) # it stops, and goes on
+		r[2] = maxf(r[2] + randf_range(-60, 58) * delta, 3.0) # the run stops, and goes on
 		if int(r[1]) == before:
 			continue
 		r[3] -= 1.0
@@ -431,7 +431,7 @@ func step(delta: float) -> void:
 		picture.set_data(W, H, false, Image.FORMAT_RGBA8, cells)
 		seen.update(picture)
 
-# One row at a time, so it costs next to nothing.
+# One row at a time, so drying costs next to nothing.
 func dries() -> void:
 	row = (row + 1) % H
 	if not stained[row]:
@@ -439,7 +439,7 @@ func dries() -> void:
 	var left := false
 	var i := W * row * 4
 	var wet: bool = m.arena.rains_on(maxi(m.arena.wave, 1))
-	var less := DRIES * (2 if wet else 1) # rain washes it off
+	var less := DRIES * (2 if wet else 1) # rain washes the blood off
 	var middle := absi(row - H / 2) < CLEAR.y
 	for x in W:
 		if cells[i] or cells[i + 1] or cells[i + 3]:
@@ -486,7 +486,7 @@ func rains(delta: float) -> void:
 				if x in [0, big - 1] and y in [0, big] and big > 2:
 					continue
 				put(int(c.x) + x, int(c.y) + y, WATER, 255)
-		if randf() < 0.3: # that was one too many, and down it goes
+		if randf() < 0.3: # the drop was one too many, and runs down
 			run(c, randf_range(20, 90), WATER)
 			runs[-1][2] = randf_range(24, 60)
 
@@ -495,7 +495,7 @@ func rains(delta: float) -> void:
 func show_it(delta: float, lit: float, needles: Vector2, candle: Color) -> void:
 	var arena: Node3D = m.arena
 	scared = maxf(scared - delta, 0)
-	# Out it goes, on the glass, and off it again. It's always there, and thick when the player is afraid.
+	# The breath goes out, on the glass, and off the glass again. The breath is always there, and thick when the player is afraid.
 	var out := smoothstep(0.1, 0.8, sin(m.since * (4.6 if scared > 0 else 1.9)))
 	if m.worn() and scared > 0 and out > 0.2:
 		if not breathing_out:

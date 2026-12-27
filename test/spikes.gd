@@ -1,4 +1,4 @@
-# Sets off everything big that happens in the game, and says how long its slowest frame took.
+# Sets off everything big that happens in the game, and says how long the slowest frame of each event took.
 #   SIZE=1728x1080x2 node test/film.mjs test/spikes.gd
 # Nothing here should take over 8.3 ms, except going to another floor, which only the console does.
 player.god = true
@@ -40,9 +40,9 @@ await watch.call("lightning on your own roof", 1.2)
 await crowd.call(14)
 shock.discharge(from + Vector3(0, 1.4, -6))
 await watch.call("a generator catches", 0.6)
-await watch.call("fourteen of them in its current", 3.2)
-await watch.call("and it lets go of them", 2.5)
-var carry := func(what: String) -> Enemy: # those who wear what you want
+await watch.call("fourteen zombies in the generator's current", 3.2)
+await watch.call("and the generator lets go of the zombies", 2.5)
+var carry := func(what: String) -> Enemy: # zombies that wear what the player wants
 	carriers.asked = what
 	spawn_enemy()
 	var e: Enemy = get_tree().get_nodes_in_group("enemies")[-1]
@@ -53,15 +53,15 @@ var carry := func(what: String) -> Enemy: # those who wear what you want
 for what: String in Carrier.ALL:
 	await crowd.call(10)
 	var e: Enemy = carry.call(what)
-	await watch.call("somebody comes with the " + what, 0.5)
+	await watch.call("a carrier comes with the " + what, 0.5)
 	e.hurt(e.health)
-	await watch.call("and drops it", 1.6)
+	await watch.call("and drops the gear", 1.6)
 await crowd.call(10)
 carry.call("ammo").wound(11, Vector3(0, 0, -0.2), 30)
 await watch.call("belts going off", 2.8)
 await crowd.call(10)
 carry.call("bomb").position = from + Vector3(0, 0, -2)
-await watch.call("beaten on the floor until it cracks", 3.0)
+await watch.call("beaten on the floor until the warhead cracks", 3.0)
 await crowd.call(16)
 for e in get_tree().get_nodes_in_group("enemies"):
 	e.position = from + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.6, -2.8))
@@ -79,7 +79,7 @@ await get_tree().create_timer(16.0).timeout
 city.kaboom.since = 99.0
 city.kaboom.fire = 0.0
 Carrier.Warhead.plume(self, [from + Vector3(8, 0, 0)], Vector3.RIGHT, 1.3)
-await watch.call("it goes off in the street", 1.5)
+await watch.call("the warhead goes off in the street", 1.5)
 carriers.below()
 await watch.call("and in the floor below", 1.8)
 for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun", "minigun", "crossbow", "bow", "tesla", "gravity", "scythe", "freeze"]:
@@ -91,17 +91,17 @@ for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun"
 		player.shoot(player.weapon())
 		await get_tree().create_timer(0.12).timeout
 	await watch.call("firing the " + id, 0.7)
-await crowd.call(16) # you're the one who's thrown: off the floor and down among them, and by a friend, through all of them
+await crowd.call(16) # the player gets thrown: off the floor and down among the zombies, and by a friend, through all the zombies
 player.camera.rotation.x = -1.35
 player.shoot(player.guns[0])
 await watch.call("kicking yourself off the floor", 0.5)
 player.velocity = -player.basis.z * 9 + Vector3.DOWN * 9
-await watch.call("and down among them", 1.6)
+await watch.call("and down among the zombies", 1.6)
 await crowd.call(16)
 player.flight.lifted(-1, player.position + Vector3.UP * 3)
 await watch.call("a friend's gun has you", 1.0)
 player.flight.thrown([player.position * Vector3(1, 0, 1) + Vector3(0, 0.95, -11)], true, player.position + player.basis.z * 4)
-await watch.call("through all of them", 1.6)
+await watch.call("through all the zombies", 1.6)
 player.camera.rotation.x = 0
 for fit: String in Guns.FITS: # and with everything the gunsmith has
 	await crowd.call(12)
@@ -122,7 +122,7 @@ for fit: String in Guns.FITS: # and with everything the gunsmith has
 	await get_tree().create_timer(0.1).timeout
 player.guns.assign([Guns.make("sawed_off"), Guns.make("pistol")])
 player.equip(0)
-var seize := func(kind: String) -> Enemy: # one of them by the throat, with the rest right behind it
+var seize := func(kind: String) -> Enemy: # a zombie by the throat, with the rest right behind the zombie
 	await crowd.call(16)
 	var e = put(kind, 0.0, 1.4)
 	if kind == "floater":
@@ -143,7 +143,7 @@ for k in 12:
 await watch.call("torn apart in your fist", 0.6)
 for k in 4:
 	player.melee()
-	await watch.call("slapping them with what's left of it", 0.5)
+	await watch.call("slapping zombies with what's left of the body", 0.5)
 await seize.call("host")
 for k in 3:
 	player.god = false
@@ -158,15 +158,15 @@ Input.action_press("aim")
 await get_tree().create_timer(0.3).timeout
 player.shoot(player.weapon())
 Input.action_release("aim")
-await watch.call("your gun under its chin", 0.7)
+await watch.call("your gun under the zombie's chin", 0.7)
 for kind: String in ["walker", "host", "floater"]:
 	await seize.call(kind)
 	player.melee()
 	await watch.call("a %s kicked off" % kind, 1.4)
 await seize.call("spitter")
-await watch.call("a spitter pointed at them", 1.6)
+await watch.call("a spitter pointed at the crowd", 1.6)
 player.holds.drop("throat")
-for kind: String in ["brute"]: # somebody else's arm (graft.gd)
+for kind: String in ["brute"]: # a zombie's arm (graft.gd)
 	await crowd.call(16)
 	var arm: RigidBody3D = Graft.out_of_nothing(self, kind, player.position + Vector3(0, 0.4, -1.4))
 	await get_tree().create_timer(0.4).timeout
@@ -180,7 +180,7 @@ for kind: String in ["brute"]: # somebody else's arm (graft.gd)
 			await get_tree().process_frame
 			await get_tree().physics_frame
 			Input.action_release("melee")
-		await watch.call("%s, and among sixteen of them" % ("jumping with it" if hold else "swinging it"), 1.6)
+		await watch.call("%s, and among sixteen zombies" % ("jumping with the arm" if hold else "swinging the arm"), 1.6)
 		Input.action_release("melee")
 	player.graft.gone()
 player.camera.rotation.x = 0
@@ -246,7 +246,7 @@ player.kit.have[0] = "drone"
 player.kit.begin(0)
 await watch.call("throwing a gun drone", 1.6)
 await crowd.call(8)
-await watch.call("and it shoots", 3.0)
+await watch.call("and the drone shoots", 3.0)
 player.kit.flying[-1].crash(Vector3.ZERO)
 await watch.call("and crashes", 0.6)
 await crowd.call(12)
@@ -257,7 +257,7 @@ await crowd.call(16)
 player.kit.have[0] = "apache"
 player.kit.begin(0)
 await watch.call("calling the Apache", 5.8)
-await watch.call("and it hunts", 8.0)
+await watch.call("and the Apache hunts", 8.0)
 player.kit.flying[-1].left = 0.0
 await watch.call("and leaves", 4.0)
 await crowd.call(12)
@@ -272,13 +272,13 @@ await watch.call("getting in", 3.0)
 await crowd.call(16)
 Input.action_press("shoot")
 Input.action_press("forward")
-await watch.call("its cannon in a crowd, walking", 3.0)
+await watch.call("the coffin's cannon in a crowd, walking", 3.0)
 Input.action_release("shoot")
 Input.action_release("forward")
 await crowd.call(16)
 put("walker", 0.0, 2.3)
 Input.action_press("aim")
-await watch.call("somebody crushed in its fist", 1.8)
+await watch.call("a zombie crushed in the coffin's fist", 1.8)
 Input.action_release("aim")
 await crowd.call(16)
 Input.action_press("jump")
@@ -309,7 +309,7 @@ await crowd.call(8)
 var b2 := put("brute", 0.0, 12.0)
 b2.speed = 1.8
 b2.health = b2.max_health / 4
-await watch.call("a brute loses its temper and runs through a crowd", 4.0)
+await watch.call("a brute gets furious and runs through a crowd", 4.0)
 for at: Vector2i in map:
 	if map[at] == "c":
 		smash(at, Vector3.BACK)
@@ -329,7 +329,7 @@ await get_tree().create_timer(1.2).timeout
 m.use()
 await watch.call("Pack-a-Punch", 5.4)
 m.use()
-await watch.call("and taking it back", 0.5)
+await watch.call("and taking the gun back", 0.5)
 var b := stand("box", "", from + Vector3(0, 0, -1.4), 0.0, 0.0)
 await get_tree().create_timer(1.2).timeout
 await crowd.call(8)
@@ -345,14 +345,14 @@ for what: Dictionary in [{what = "rag", id = ""}, {what = "rounds"}, {what = "st
 	player.reach.dark.thing = {}
 	player.reach.dark.wait = INF
 player.reach.dark.wakes = 0.0
-await watch.call("it holds its breath", 0.7)
+await watch.call("the box holds a breath", 0.7)
 for by: String in ["wet", "warm"]:
 	if player.reach.how != "in":
 		b.dark = player.reach.Dark.new(self)
 		player.reach.begin(b)
 		await get_tree().create_timer(0.6).timeout
 	player.reach.bitten(by)
-	await watch.call("it bites", 0.9)
+	await watch.call("the box bites", 0.9)
 	player.reach.tears_loose()
 	await watch.call("and out comes " + by, 1.0)
 	player.holds.drop("haul")
@@ -371,7 +371,7 @@ player.reach.got = {what = "steel", id = "tesla", level = 0}
 player.reach.leave()
 await get_tree().create_timer(0.2).timeout
 player.reach.caught()
-await watch.call("it has the other end", 0.9)
+await watch.call("the dark has the other end", 0.9)
 player.reach.grip = 2.0
 await watch.call("and you win", 1.0)
 player.holds.drop("haul")
@@ -380,7 +380,7 @@ player.reach.begin(b)
 await get_tree().create_timer(0.6).timeout
 player.reach.leave()
 player.reach.caught()
-await watch.call("it nips your hand", 0.7)
+await watch.call("the box nips your hand", 0.7)
 Input.action_release("use")
 player.holds.drop("box")
 b.dark = player.reach.Dark.new(self)
@@ -390,7 +390,7 @@ player.reach.bitten("warm")
 await get_tree().create_timer(0.4).timeout
 player.reach.dare = "whole"
 player.reach.tears_loose()
-await watch.call("somebody comes through the lid, by his throat", 1.2)
+await watch.call("a zombie comes through the lid, by the throat", 1.2)
 player.holds.drop("throat")
 await crowd.call(8)
 var bag := put("floater", -1.0, 6.0)
@@ -407,7 +407,7 @@ await get_tree().create_timer(0.5).timeout
 for e in get_tree().get_nodes_in_group("enemies"):
 	if e is Gargoyle:
 		e.shed()
-await watch.call("three gargoyles burst out of their stone", 1.5)
+await watch.call("three gargoyles burst out of the stone", 1.5)
 await crowd.call(0)
 for i in 12:
 	spawn_enemy("crow")
@@ -418,8 +418,8 @@ for e in get_tree().get_nodes_in_group("crows"):
 		e.hurt(30)
 	else:
 		e.blasted(e.position, 100)
-await watch.call("and all of them shot or blown up at once", 1.0)
-# Slipping past them at the last moment, and over the edge.
+await watch.call("and all the crows shot or blown up at once", 1.0)
+# Slipping past zombies at the last moment, and over the edge.
 var rim_at := func(k: int) -> Array:
 	var all := []
 	for at: Vector2i in map:
@@ -430,25 +430,25 @@ var rim_at := func(k: int) -> Array:
 await crowd.call(16)
 for e in get_tree().get_nodes_in_group("enemies").slice(0, 8):
 	Enemy.Headlong.new(e, Vector3.BACK, e.kind == "runner")
-await watch.call("eight of them going on after a blow that met nobody", 1.5)
+await watch.call("eight zombies going on after a blow that met nobody", 1.5)
 await crowd.call(20)
 var them := get_tree().get_nodes_in_group("enemies")
-for k in 4: # into the ones behind you, all at once
+for k in 4: # into the zombies behind the player, all at once
 	them[k].position = from + Vector3((k - 1.5) * 1.2, 0, 2.0)
 	for side in 3:
 		them[4 + k * 3 + side].position = from + Vector3((k - 1.5) * 1.2 + (side - 1) * 0.5, 0, 4.4 + side * 0.6)
 	Enemy.Headlong.new(them[k], Vector3.BACK, k % 2 == 1)
-await watch.call("four of them going into a crowd", 1.5)
+await watch.call("four zombies going into a crowd", 1.5)
 await crowd.call(12)
 for k in 12:
 	var e: Enemy = get_tree().get_nodes_in_group("enemies")[k]
 	var r: Array = rim_at.call(k * 3)
 	e.position = r[0] + r[1] * 0.3
 	e.stagger(r[1], 6)
-await watch.call("twelve of them up on the edge", 0.6)
+await watch.call("twelve zombies up on the edge", 0.6)
 for e in get_tree().get_nodes_in_group("enemies"):
 	e.stagger(e.upset.out if e.upset else Vector3.BACK, 8)
-await watch.call("and all of them over it", 1.2)
+await watch.call("and all the zombies over the edge", 1.2)
 var above := Camera3D.new()
 above.far = 4000
 above.near = 0.03
@@ -457,7 +457,7 @@ var over_it: Array = rim_at.call(3)
 above.position = over_it[0] + over_it[1] * 2.4 + Vector3.UP * 1.9
 above.look_at(above.position + over_it[1] * 5 + Vector3.DOWN * 20, over_it[1])
 above.make_current()
-await watch.call("looking down at them falling", 2.0)
+await watch.call("looking down at the falling zombies", 2.0)
 await watch.call("and landing", 4.0)
 player.camera.make_current()
 above.free()
@@ -474,30 +474,30 @@ for k in 60:
 	if rest.under() > 17:
 		break
 var heap = rest.rise()
-await watch.call("the rest of them climb out", 4.0)
+await watch.call("the rest of the dead climb out", 4.0)
 heap.wound(heap.links[2].i, Vector3.ZERO, 90)
 heap.hurt(ceili(heap.links[2].strength) + 1)
 await watch.call("and are cut in two", 0.8)
 heap.hurt(9999)
 await watch.call("and come apart", 2.0)
 await crowd.call(0)
-debt.owe(24, 2, false) # those you threw off
+debt.owe(24, 2, false) # zombies that the player threw off
 debt.owe(24)
-var made := func() -> void: # they're made one each second, long before anybody looks
+var made := func() -> void: # the bodies are made one each second, long before a player looks
 	for r in debt.climbing:
 		if not r.body:
 			r.body = debt.build(r, debt)
 			r.body.hide()
 			await get_tree().process_frame
 made.call()
-await watch.call("those you threw off are made, one by one", 1.0)
+await watch.call("the zombies you threw off are made, one by one", 1.0)
 debt.follow()
 player.position = debt.homes[0].at - debt.homes[0].out * 0.45 + Vector3.UP * 0.02
 player.rotation.y = atan2(-debt.homes[0].out.x, -debt.homes[0].out.z)
 player.camera.rotation.x = -1.4
-await watch.call("leaning out over them", 2.5)
+await watch.call("leaning out over the zombies", 2.5)
 debt.blast(debt.climbing[2].body.position, 2.5)
-await watch.call("and half of them fall", 4.0)
+await watch.call("and half of the zombies fall", 4.0)
 player.camera.rotation.x = 0
 player.position -= debt.homes[0].out * 6
 debt.owe(20)
@@ -505,10 +505,10 @@ await made.call()
 await get_tree().create_timer(0.5).timeout
 alive = 1
 to_spawn = 0
-await watch.call("it goes quiet", 3.4)
-await watch.call("and they're there", 4.5)
+await watch.call("the floor goes quiet", 3.4)
+await watch.call("and the zombies are there", 4.5)
 await crowd.call(0)
-var wave_was := wave # whoever is the tower only does anything on a floor that has begun
+var wave_was := wave # the player who is the tower only does anything on a floor that has begun
 wave = 1
 Haunt.of(self)
 for deed: String in ["lamp", "rise", "sky", "slap", "hold", "dark", "knock"]:
@@ -531,7 +531,7 @@ for i in 6:
 	var e := put("walker", 0.0, 1.0)
 	e.position = player.edge.inside(i * 0.6 - 1.5) - player.edge.off * 1.2
 	e.speed = 1.7
-await watch.call("six of them at the edge, with boots and claws", 4.0)
+await watch.call("six zombies at the edge, with boots and claws", 4.0)
 for i in 3:
 	if player.edge.in_reach():
 		player.edge.in_reach().hangs_on = i < 2
@@ -543,13 +543,13 @@ player.edge.grip = 1.0
 var huge := put("brute", 0.0, 1.0)
 huge.position = player.edge.inside(0.2) - player.edge.off * 1.0
 huge.speed = 1.7
-await watch.call("a brute comes over the stone, and his fist", 5.0)
+await watch.call("a brute comes over the stone, and the brute's fist", 5.0)
 player.edge.grip = 1.0
 var spits := put("spitter", 0.0, 1.0)
 huge.hurt(99999)
 spits.position = player.edge.inside(0.2) - player.edge.off * 1.0
 spits.speed = 1.7
-await watch.call("a spitter lets it run down on you", 5.0)
+await watch.call("a spitter lets acid run down on you", 5.0)
 player.edge.lets_go()
 await watch.call("and down", 3.0)
 player.position = was_at
@@ -567,7 +567,7 @@ alive = 0
 to_spawn = 0
 floor_cleared()
 await watch.call("clearing a floor", 3.0)
-await watch.call("somebody walks over your head", 7.0)
+await watch.call("a zombie walks over your head", 7.0)
 choose_way(Floors.other_way(tower_seed, 3))
 await watch.call("taking the other way", 3.0)
 enter_next()
@@ -581,9 +581,9 @@ await watch.call("the last floor comes back under a fight", 2.0)
 await crowd.call(0)
 mason.clear_away(come_to(below))
 player.position = by_stairs(0, 7) + Vector3.UP * floor_y(2)
-await watch.call("being on it, in the dark", 3.0)
+await watch.call("being on the old floor, in the dark", 3.0)
 memory.stir(below, 0.2)
-await watch.call("and they get up", 6.0)
+await watch.call("and the dead get up", 6.0)
 for tower: Array in [[3, 16], [1, 2]]: # tides in the open and inside
 	Floors.made.clear()
 	tower_seed = tower[0]
@@ -612,12 +612,12 @@ for tower: Array in [[3, 16], [1, 2]]: # tides in the open and inside
 	rush.turn_last(put("walker", 0, 8))
 	await watch.call("the last one", 3.0)
 	slay(rush.last_one)
-	await watch.call("and what comes out of it", 1.0)
+	await watch.call("and what comes out of the last zombie", 1.0)
 go_to_floor(1)
 timer = 1e9
 await get_tree().create_timer(2.0).timeout
 hud.lie_down()
-need_mouse = true # the first time everything in it is new, which the real game has behind it by then
+need_mouse = true # the first time everything in the grave is new, which the real game has done by then
 playing = false
 await get_tree().create_timer(1.0).timeout
 playing = true
@@ -628,7 +628,7 @@ playing = true
 await watch.call("and out again", 0.6)
 hud.grave.climb()
 await watch.call("up along the tower", 1.6)
-# The way down, last, because there's nothing left after it. Somebody jumps down the first hole on each floor.
+# The way down, last, because there's nothing left after the way down. A player jumps down the first hole on each floor.
 Toll.from_here(self, 10)
 await watch.call("the bell, and the floor breaking open", 6.5)
 while collapse.how == "run" and wave > 1:

@@ -1,5 +1,5 @@
 extends RefCounted
-# Putting a body back together, for the necromancer. Its parts let go of each other and rise in a spiral, with its own loose
+# Putting a body back together, for the necromancer. The body's parts let go of one another and rise in a spiral, with the body's own loose
 # limbs and any scraps lying near, and then slam into place one after the other: hips first, the head last. Each leaves green
 # stitches. If the ritual breaks off, whatever isn't done falls down in pieces.
 
@@ -8,21 +8,21 @@ const Bodies := preload("res://game/bodies.gd")
 const Gore := preload("res://game/gore.gd")
 const COLOR := Color("18ff4a")
 const ORDER := [6, 0, 2, 4, 7, 9, 3, 5, 8, 10, 1] # which piece goes on when
-const SPIRAL := 0.3 # when they're all up there, as a share of the whole ritual
+const SPIRAL := 0.3 # when all parts are up there, as a share of the whole ritual
 const LAST := 0.94 # when the head goes on
-const FLIGHT := 0.17 # how long each takes from the spiral to its place
+const FLIGHT := 0.17 # how long each part takes from the spiral to the part's place
 const FLOAT := 0.5 # metres off the floor
 
 var e: Node3D # the body
 var arena: Node3D
-var base := Vector3.ZERO # where its feet will be
+var base := Vector3.ZERO # where the body's feet will be
 var facing := 0.0
-var from := {} # piece: where it was lying
+var from := {} # piece: where the piece was lying
 var on := {} # pieces that are in place
 var clock := 0.0
 var whirl: Node
-var mark: MeshInstance3D # the circle under it
-var lumps: Array[MeshInstance3D] = [] # what its new head is made from
+var mark: MeshInstance3D # the circle under the body
+var lumps: Array[MeshInstance3D] = [] # what the body's new head is made from
 var head_lost := false
 
 func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
@@ -33,7 +33,7 @@ func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
 	base = under.position if under else at + Vector3.DOWN * 0.3
 	var to: Vector3 = arena.player.position - base
 	facing = atan2(-to.x, -to.z)
-	if at_base != null: # it lies somewhere else for everybody, but gets up in one place
+	if at_base != null: # the body lies somewhere else on every machine, but gets up in one place
 		base = at_base
 		facing = turned
 	whirl = arena.play("spiral", base + Vector3.UP, 0.82)
@@ -50,21 +50,21 @@ func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
 	mark = Bodies.prop("circlenecromancer", [])
 	mark.position = base + Vector3.UP * 0.05
 	arena.game.add_child(mark)
-	if head_lost: # there's nothing left of it, so it comes back from scraps
+	if head_lost: # there's nothing left of the head, so the head comes back from scraps
 		for k in 9:
 			var lump := Arena.mesh_box(Vector3.ONE * randf_range(0.07, 0.14), Arena.matte([Color("7a9462"), Color("a81616"), Color("d8cdb0")][k % 3]))
 			lump.position = base + Vector3(randfn(0, 0.8), 0.05, randfn(0, 0.8))
 			arena.game.add_child(lump)
 			lumps.append(lump)
 
-# Its limbs that lie about: piece: what it is now.
+# The body's limbs that lie about: piece: what the limb is now.
 func limbs() -> Dictionary:
 	var found := {}
 	for g: Node in e.own_limbs():
 		found[g.get_meta("pieces")[0]] = g
 	return found
 
-# Where the joint of each piece belongs when it stands.
+# Where the joint of each piece belongs when the body stands.
 func slot(i: int) -> Transform3D:
 	var piece: Dictionary = e.pieces[i]
 	var home: Transform3D = slot(piece.on) if piece.has("on") else Transform3D(Basis(Vector3.UP, facing).scaled(Vector3.ONE * e.size), base + Vector3.UP * FLOAT)
@@ -83,7 +83,7 @@ func step(t: float, delta: float) -> void:
 		var to: Transform3D
 		if piece.has("part"):
 			to = slot(i) * piece.node.transform.affine_inverse()
-		elif what: # one that had been torn off: its mesh sits inside it
+		elif what: # a limb that had been torn off: the limb's mesh sits inside the loose body
 			if i not in from:
 				from[i] = what.global_transform
 				what.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -102,7 +102,7 @@ func step(t: float, delta: float) -> void:
 			var u := pow(clampf((t - when + FLIGHT) / FLIGHT, 0, 1), 3)
 			here = here.interpolate_with(Transform3D(to.basis.orthonormalized(), to.origin), u)
 			if u >= 1:
-				var kick := maxf(1 - (t - when) * 22, 0) # what's there already feels it
+				var kick := maxf(1 - (t - when) * 22, 0) # the parts that are there already feel the blow
 				here = Transform3D(to.basis.orthonormalized(), to.origin + Vector3(randfn(0, 0.02), randfn(0, 0.02), randfn(0, 0.02)) * kick)
 				if i not in on:
 					on[i] = true
@@ -116,7 +116,7 @@ func step(t: float, delta: float) -> void:
 				lumps[k].rotation += Vector3(0.1, 0.13, 0.07)
 				lumps[k].visible = 1 not in on
 	scraps(t)
-	if randf() < 0.5: # its blood goes back up
+	if randf() < 0.5: # the body's blood goes back up
 		var b = arena.burst(base + Vector3(randfn(0, 0.5), 0.05, randfn(0, 0.5)), Arena.BLOOD if randf() < 0.7 else COLOR, 5, 0.045)
 		b.shine = 0.0 if b.color == Arena.BLOOD else 2.0
 		b.direction = Vector3.UP
@@ -126,7 +126,7 @@ func step(t: float, delta: float) -> void:
 		b.gravity = 1.5
 		b.life = 0.9
 
-# Up and round, each at its own height.
+# Up and round, each part at a different height.
 func spiral(n: int, t: float) -> Transform3D:
 	var a := n * 2.4 + clock * (2.2 + t * 4.5)
 	var wide := lerpf(1.25, 0.75, t) + sin(clock * 2 + n) * 0.1
@@ -145,7 +145,7 @@ func snap(i: int, n: int) -> void:
 	if not piece.has("on"):
 		return
 	arena.play("stitch", at, 0.95 + n * 0.018)
-	# Stitches round the joint. They stay.
+	# Stitches round the joint. The stitches stay.
 	var width: float = minf(piece.size.x, piece.size.z) * 0.5 + 0.012
 	for k in 5:
 		var a := k * TAU / 5
@@ -179,7 +179,7 @@ func clean() -> void:
 		lump.queue_free()
 	lumps.clear()
 
-# Broken off: down it all comes.
+# Broken off: down all the parts come.
 func drop() -> void:
 	clean()
 	if not is_instance_valid(e) or not e.is_inside_tree(): # the whole game is going, or that floor
@@ -194,7 +194,7 @@ func drop() -> void:
 		if b.is_in_group("gibs"):
 			b.collision_layer = Arena.DEAD
 
-# Its eyes light up, and it lands on its feet.
+# The zombie's eyes light up, and the zombie lands on both feet.
 func finish() -> void:
 	clean()
 	e.rise_again()

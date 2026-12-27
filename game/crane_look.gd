@@ -1,6 +1,6 @@
 extends RefCounted
-# What the crane is made of (crane.gd), all of it boxes: the mast that comes up from the street, the arm that swings, the hook, chains,
-# the railing and the posts, and what's left on top of the tower when it has taken the floor away.
+# What the crane is made of (crane.gd), all boxes: the mast that comes up from the street, the arm that swings, the hook, chains,
+# the railing and the posts, and what's left on top of the tower when the crane has taken the floor away.
 
 const Arena := preload("res://game/arena.gd")
 const YELLOW := "c9971a"
@@ -11,7 +11,7 @@ const HOT := Color("ff7414") # the chains that are yours
 const LINK := 0.52 # from one link of a chain to the next
 const JIB := 58.0 # how long the arm is
 const BACK := 17.0
-const TOWER := 9.0 # how high its peak is over the arm
+const TOWER := 9.0 # how high the crane's peak is over the arm
 
 static func paint(color: String, shine := 0.0) -> Material:
 	return Arena.Dressing.new({}, 0).paint(color, shine)
@@ -30,7 +30,7 @@ static func draw(on: Node3D, all: Array, shadows := true) -> void:
 	for i in range(before, on.get_child_count()):
 		on.get_child(i).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-# From the street to under the arm. at: its middle, in the city.
+# From the street to under the arm. at: the middle of the mast, in the city.
 static func mast(at: Vector3, street: float, top: float) -> Array:
 	var all := []
 	var yellow := paint(YELLOW, 0.3)
@@ -40,7 +40,7 @@ static func mast(at: Vector3, street: float, top: float) -> Array:
 			beam(all, at + Vector3(x, street, z), at + Vector3(x, top, z), 0.42, yellow)
 	var y := top
 	var k := 0
-	while y > maxf(street, top - 150): # further down it's only a line in the haze
+	while y > maxf(street, top - 150): # further down the mast is only a line in the haze
 		var low := y - 3.6
 		for side in 4:
 			var a := Vector3(-w, 0, -w).rotated(Vector3.UP, side * PI / 2)
@@ -52,7 +52,7 @@ static func mast(at: Vector3, street: float, top: float) -> Array:
 		k += 1
 	return all
 
-# The arm, along -z from the mast, with its bottom at 0.
+# The arm, along -z from the mast, with the bottom of the arm at 0.
 static func arm(reach: float) -> Array:
 	var all := []
 	var yellow := paint(YELLOW, 0.3)
@@ -70,10 +70,10 @@ static func arm(reach: float) -> Array:
 			beam(all, Vector3(-w, 0, z), Vector3(w, 0, z - 2.6), 0.1, yellow)
 	for i in 5: # the walk along the back
 		beam(all, Vector3(-w, 0, 1 + i * 3.4), Vector3(w, 0, 1 + i * 3.4), 0.14, dark)
-	for k in 3: # what keeps it from falling over
+	for k in 3: # what keeps the crane from falling over
 		box(all, Vector3(0, -1.5, BACK - 1.6 - k * 1.7), Vector3(2.9, 4.0, 1.5), paint(["6e6a60", "5f5b52", "77736a"][k]))
 		box(all, Vector3(0, -0.4, BACK - 1.6 - k * 1.7), Vector3(3.0, 0.3, 1.56), paint("a8481f"))
-	for x: float in [-0.9, 0.9]: # its peak, and the lines that hold the arm up
+	for x: float in [-0.9, 0.9]: # the crane's peak, and the lines that hold the arm up
 		for z: float in [-0.9, 0.9]:
 			beam(all, Vector3(x, 0, z), Vector3(x * 0.25, TOWER, z * 0.25), 0.26, yellow)
 		for h: float in [3.0, 6.0]:
@@ -82,10 +82,10 @@ static func arm(reach: float) -> Array:
 		beam(all, Vector3(x, TOWER, 0), Vector3(x * 2, 1.8, -JIB * 0.42), 0.09, dark)
 		beam(all, Vector3(x, TOWER, 0), Vector3(x * 2, 1.6, -JIB * 0.8), 0.09, dark)
 		beam(all, Vector3(x, TOWER, 0), Vector3(x * 2, 0.2, BACK - 2), 0.09, dark)
-	box(all, Vector3(0, -0.55, 0), Vector3(4.2, 0.9, 4.2), dark) # what it turns on
-	box(all, Vector3(0, -0.15, -reach), Vector3(2.6, 0.5, 2.0), dark) # and what runs along it, with the winch
+	box(all, Vector3(0, -0.55, 0), Vector3(4.2, 0.9, 4.2), dark) # what the arm turns on
+	box(all, Vector3(0, -0.15, -reach), Vector3(2.6, 0.5, 2.0), dark) # and what runs along the arm, with the winch
 	box(all, Vector3(-0.8, 0.5, -reach), Vector3(0.8, 0.9, 1.4), paint("944220", 0.3))
-	# Where whoever does this sits.
+	# Where the crane driver sits.
 	var cab := Vector3(-2.4, -1.5, -2.2)
 	box(all, cab + Vector3(0, -1.25, 0), Vector3(2.1, 0.2, 2.6), dark)
 	box(all, cab + Vector3(0, 1.25, 0), Vector3(2.3, 0.2, 2.8), paint(YELLOW))
@@ -109,7 +109,7 @@ static func arm(reach: float) -> Array:
 static func lamps() -> Array[Vector3]:
 	return [Vector3(0, 2.2, -JIB), Vector3(0, TOWER + 0.5, 0), Vector3(0, 1.0, BACK), Vector3(0, -0.8, -JIB * 0.45)]
 
-# The block with the hook. The chains hang from its ring, at 0.
+# The block with the hook. The chains hang from the hook block's ring, at 0.
 static func hook() -> Array:
 	var all := []
 	var yellow := paint(YELLOW, 0.3)
@@ -126,7 +126,7 @@ static func hook() -> Array:
 	box(all, Vector3(0, 0, 0), Vector3(1.5, 0.28, 1.5), paint("7d8488", 0.8))
 	return all
 
-# The links of a chain that runs along z, from 0 to as long as it is, each across the one before.
+# The links of a chain that runs along z, from 0 to the chain's full length, each link across the link before.
 static func chain(long: float, yours: bool) -> Array:
 	var all := []
 	for i in int(long / LINK):
@@ -165,7 +165,7 @@ static func anchor(at: Vector3, in_way: Vector3, yours: bool) -> Array:
 	for k in 4:
 		box(all, at + Vector3(0.6, 0.15, 0.6).rotated(Vector3.UP, k * PI / 2 + turn.y), Vector3.ONE * 0.14, paint("9aa2a6", 0.8))
 	box(all, at + Vector3.UP * 0.78, Vector3(0.5, 0.3, 0.24), paint(DARK, 0.6), turn)
-	if yours: # stripes on the floor around it
+	if yours: # stripes on the floor around the anchor
 		for k in 9:
 			box(all, at + in_way * 1.5 + Vector3(-1.2 + k * 0.3, 0.008 + 0.001 * (k % 2), 0).rotated(Vector3.UP, turn.y), Vector3(0.16, 0.012, 0.9), paint("d8a81c" if k % 2 else "16181a"), turn + Vector3(0, 0.5, 0))
 	else: # the winch
@@ -190,7 +190,7 @@ static func sign_board(yours: bool) -> Node3D:
 	board.add_child(words)
 	return board
 
-# Two metres of railing, seen from its middle, along x.
+# Two metres of railing, seen from the middle, along x.
 static func rail(lit: bool) -> Array:
 	var all := []
 	var steel := paint("7d8488", 0.6)
@@ -201,20 +201,20 @@ static func rail(lit: bool) -> Array:
 		box(all, Vector3(0, 1.17, 0), Vector3(0.12, 0.08, 0.12), Arena.glow(Color("ff3a18"), 2.5))
 	return all
 
-static func stub() -> Array: # between two pieces of it. These stay when the rest is gone
+static func stub() -> Array: # between two pieces of railing. The posts stay when the rest is gone
 	var all := []
 	box(all, Vector3(0, 0.6, 0), Vector3(0.13, 1.2, 0.13), paint("5a6064", 0.6))
 	box(all, Vector3(0, 0.03, 0), Vector3(0.32, 0.06, 0.32), paint("3a3e42", 0.5))
 	box(all, Vector3(0, 1.06, 0), Vector3(0.17, 0.1, 0.17), paint(YELLOW, 0.3))
 	return all
 
-# Something to hold on to in the middle of the floor. tall: with a lamp on it
+# Something to hold on to in the middle of the floor. tall: with a lamp on the post
 static func post(tall: bool) -> Array:
 	var all := []
 	box(all, Vector3(0, 0.05, 0), Vector3(0.6, 0.1, 0.6), paint("3a3e42", 0.5))
 	var high := 3.3 if tall else 1.35
 	box(all, Vector3(0, high / 2, 0), Vector3(0.17, high, 0.17), paint("8a9094", 0.6))
-	for k in 3: # stripes, so you see it from anywhere
+	for k in 3: # stripes, so the player sees the post from anywhere
 		box(all, Vector3(0, 0.72 + k * 0.22, 0), Vector3(0.21, 0.11, 0.21), paint("e08a14" if k % 2 == 0 else "e8e4d8"))
 	if tall:
 		box(all, Vector3(0, 3.35, 0), Vector3(1.0, 0.1, 0.1), paint(DARK, 0.4))
@@ -222,7 +222,7 @@ static func post(tall: bool) -> Array:
 			box(all, Vector3(x, 3.45, 0), Vector3(0.42, 0.3, 0.2), paint(DARK, 0.4))
 	return all
 
-# The two of them that shine, on both sides. By themselves, because they go dark with the light (rush.gd).
+# The two panes that shine, on both sides. Separate, because the panes go dark with the light (rush.gd).
 static func glass() -> MeshInstance3D:
 	if not panes:
 		var parts := SurfaceTool.new()
@@ -242,11 +242,11 @@ static func lamp() -> Array:
 	box(all, Vector3(0, 0.15, 0), Vector3(0.9, 0.3, 0.9), paint(YELLOW, 0.3))
 	box(all, Vector3(0, -0.04, 0), Vector3(1.15, 0.12, 1.15), paint(DARK, 0.4))
 	box(all, Vector3(0, -0.12, 0), Vector3(0.8, 0.1, 0.8), Arena.glow(Color("fff0c8"), 5.0))
-	for k in 4: # a cage round it
+	for k in 4: # a cage round the lamp
 		box(all, Vector3(0.5, -0.24, 0).rotated(Vector3.UP, k * PI / 2), Vector3(0.05, 0.4, 0.05), paint(DARK, 0.4))
 	return all
 
-# Steel beams under the floor, which you see at its edge and from the floor below.
+# Steel beams under the floor, which the player sees at the edge and from the floor below.
 static func frame(deck: Rect2) -> Array:
 	var all := []
 	var rust := paint(RUST, 0.3)
@@ -258,21 +258,21 @@ static func frame(deck: Rect2) -> Array:
 		box(all, Vector3(lerpf(deck.position.x, deck.end.x, (k + 1) / 7.0), -0.72, deck.get_center().y), Vector3(0.3, 0.45, deck.size.y), rust)
 	return all
 
-# The top of the tower once the floor is off it: where it lay, what stuck in it, and lamps.
+# The top of the tower once the floor is off the tower: where the floor lay, what stuck in the floor, and lamps.
 static func bed(deck: Rect2, y: float) -> Array:
 	var all := []
 	var stone := paint("5c584c")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var middle := Vector3(deck.get_center().x, y, deck.get_center().y)
-	for k in 4: # its edge, broken here and there
+	for k in 4: # the edge of the bed, broken here and there
 		var along := deck.size.x if k % 2 == 0 else deck.size.y
 		var out := (deck.size.y if k % 2 == 0 else deck.size.x) / 2 - 0.3
 		var n := int(along / 3)
 		for i in n:
 			if rng.randf() < 0.8:
 				box(all, middle + Vector3((i + 0.5) * along / n - along / 2, 0.45 + rng.randf_range(-0.2, 0.2), out).rotated(Vector3.UP, k * PI / 2), Vector3(along / n * 0.96, 0.9, 0.5), stone, Vector3(0, k * PI / 2, 0))
-	for k in 46: # what held it down
+	for k in 46: # what held the floor down
 		var at := middle + Vector3(rng.randf_range(-0.47, 0.47) * deck.size.x, 0, rng.randf_range(-0.47, 0.47) * deck.size.y)
 		box(all, at + Vector3.UP * 0.6, Vector3(0.07, rng.randf_range(0.8, 2.0), 0.07), paint(RUST, 0.3), Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
 	for x: float in [-0.3, 0.3]:
@@ -284,13 +284,13 @@ static func bed(deck: Rect2, y: float) -> Array:
 		box(all, at + Vector3.UP * 3.3, Vector3(0.7, 0.4, 0.4), Arena.glow(Color("ffe2a8"), 3.0))
 	return all
 
-# How big what lies about is, and what it weighs.
+# How big the litter is, and what the litter weighs.
 const LITTER := {
 	cone = {size = Vector3(0.36, 0.46, 0.36), kg = 3.0}, bucket = {size = Vector3(0.3, 0.32, 0.3), kg = 6.0}, plank = {size = Vector3(0.2, 0.05, 1.9), kg = 9.0},
 	helmet = {size = Vector3(0.26, 0.17, 0.3), kg = 1.0}, drum = {size = Vector3(0.6, 0.9, 0.6), kg = 40.0},
 }
 
-# Seen from its middle.
+# Seen from the middle of the litter.
 static func litter(kind: String, i: int) -> Array:
 	var all := []
 	match kind:
@@ -322,7 +322,7 @@ static func litter(kind: String, i: int) -> Array:
 					box(all, Vector3(0, y, 0), Vector3(0.63, 0.05, 0.27), paint("3a3e42", 0.5), Vector3(0, PI / 4 + k * PI / 2, 0))
 	return all
 
-# A hatch in the floor with its lid torn up, instead of a grave. at: on the floor
+# A hatch in the floor with the lid torn up, instead of a grave. at: on the floor
 static func hatch(at: Vector3, turn: float) -> Array:
 	var all := []
 	var on := Transform3D(Basis(Vector3.UP, turn), at)
@@ -331,9 +331,9 @@ static func hatch(at: Vector3, turn: float) -> Array:
 		box(all, Vector3(x, 0.04, 0), Vector3(0.12, 0.08, 1.5), paint(YELLOW, 0.3))
 	for z: float in [-0.7, 0.7]:
 		box(all, Vector3(0, 0.04, z), Vector3(1.1, 0.08, 0.12), paint(DARK, 0.4))
-	for k in 5: # its lid stands up, bent from below
+	for k in 5: # the lid stands up, bent from below
 		box(all, Vector3(-0.44 + k * 0.22, 0.42 + 0.03 * (k % 2), 0.92 + absf(k - 2) * 0.05), Vector3(0.21, 0.86 - absf(k - 2) * 0.1, 0.05), paint(["5a6064", "4c5358"][k % 2], 0.5), Vector3(0.3 + 0.08 * (k % 2), 0, (k - 2) * 0.04))
-	for k in 4: # and what they tore out on their way
+	for k in 4: # and what the zombies tore out on the way
 		box(all, Vector3(0.9 * cos(k * 1.9), 0.03, 0.9 * sin(k * 1.9) - 0.2), Vector3(0.14, 0.05, 0.3 + 0.1 * (k % 2)), paint(RUST, 0.3), Vector3(0, k * 1.3, 0.1))
 	for b: Array in all:
 		b[0] = on * b[0]

@@ -1,11 +1,11 @@
 extends Node3D
 # The end of the way down (collapse.gd): from floor 1 to your grave. The front of the tower comes off and hangs out over the street like
-# a tongue. You go out through the hole it leaves and down it on the seat of your trousers, 120 metres, over windows with somebody
-# behind them who wants you to stay, with the tower coming down after you. Down there light stands up out of your own open grave. The
-# front ends in the air: you're flung off it, over the stones, and into that hole, the only place where all of it goes over you.
-# Black, and quiet, for longer than you like. Then it's morning, where the tower stood there's a gap, and your stone says so.
-# You're moved along a curve (`at`), measured in metres (`s`), and steering is how far you are from its middle (`aside`). Then you
-# fly (`flies`), and then you lie there (`since`) while all of it goes over you (`buries`) and the sun comes up (`morning`).
+# a tongue. The player goes out through the hole the front leaves and down the front on the seat of the trousers, 120 metres, over windows with dead
+# people behind the glass who want the player to stay, with the tower coming down after the player. Down there light stands up out of the player's own open grave. The
+# front ends in the air: the player is flung off the end, over the stones, and into that hole, the only place where the whole tower goes over the player.
+# Black, and quiet, for longer than the player likes. Then morning comes, where the tower stood there's a gap, and the player's stone says so.
+# The player is moved along a curve (`at`), measured in metres (`s`), and steering is how far the player is from the curve's middle (`aside`). Then the player
+# flies (`flies`), and then lies there (`since`) while the whole tower goes over the player (`buries`) and the sun comes up (`morning`).
 
 const Arena := preload("res://game/arena.gd")
 const Bodies := preload("res://game/bodies.gd")
@@ -16,13 +16,13 @@ const Ruins := preload("res://game/ruins.gd")
 const WIDE := 7 # windows
 const BAY := 4.0
 const ROW := 3.6
-const LEAP := 17.0 # metres you fly at the end of it
+const LEAP := 17.0 # metres the player flies at the end of the front
 const LIP := 3.0 # how high over the cemetery that is
 const FLIES := 1.4 # seconds
-const FALLS := 24.0 # m/s² meanwhile: up over your own headstone, and steeply down behind it
+const FALLS := 24.0 # m/s² meanwhile: up over the player's own headstone, and steeply down behind the stone
 const DARK := [1.5, 2.3] # seconds in your grave until you see nothing any more, first and last
 const HUSH := 2.45 # until everything is quiet
-const LIGHT := [4.4, 8.4] # until it gets light, first and last
+const LIGHT := [4.4, 8.4] # until the morning gets light, first and last
 const PULLS := 13.0 # m/s² down there
 const FASTEST := 30.0
 const LOOKS := 0.75 # seconds
@@ -55,7 +55,7 @@ var run: Node3D # collapse.gd
 var arena: Node3D
 var door: Dictionary
 var from := Vector3.ZERO # the edge you go over
-var grave := Vector3.ZERO # the middle of its bottom
+var grave := Vector3.ZERO # the middle of the grave's bottom
 var points: Array[Vector3] = [] # of the curve, half a metre apart
 var s := 0.0
 var fast := 7.0
@@ -73,18 +73,18 @@ var rocks: Array[Dictionary] = []
 var face := Node3D.new()
 var sky: MeshInstance3D
 var since := -1.0 # seconds you've been home
-var sun := Vector3(0.38, 0.5, 0.75).normalized() # towards it, beside your stone
+var sun := Vector3(0.38, 0.5, 0.75).normalized() # towards the sun, beside the player's stone
 var roar: Node
 var looks := [0.0, 0.0] # which way you looked
-var flown := -1.0 # seconds since you left the end of it
+var flown := -1.0 # seconds since the player left the end of the front
 var off_from := Vector3.ZERO
 var tomb: Node3D # grave.gd
 var shines: OmniLight3D
-var low := [] # what's left of the towers that went with yours: [which, how it stands then]
+var low := [] # what's left of the towers that went with the player's tower: [which, how the tower stands then]
 var quiet := false
 var mask := 0 # what you run into, usually
 
-# Where the front opens on floor 1: a cell at the edge towards the cemetery, as near its middle as there is.
+# Where the front opens on floor 1: a cell at the edge towards the cemetery, as near the edge's middle as there is.
 static func opening(arena: Node3D, map: Dictionary) -> Dictionary:
 	var best := Vector2i.ZERO
 	var least := INF
@@ -94,7 +94,7 @@ static func opening(arena: Node3D, map: Dictionary) -> Dictionary:
 		var clear := 0.0
 		for y in range(1, 30):
 			if map.get(c + Vector2i(0, -y), " ") != " ":
-				clear = 40.0 # something of the floor sticks out in front of it
+				clear = 40.0 # a part of the floor sticks out in front of the cell
 		for side: int in [-1, 1]:
 			if map.get(c + Vector2i(side, 0), " ") in "# c":
 				clear += 2.5
@@ -160,7 +160,7 @@ func at(where: float) -> Vector3:
 	var i := clampi(int(where * 2), 0, points.size() - 2)
 	return points[i].lerp(points[i + 1], clampf(where * 2 - i, 0, 1))
 
-# How it lies there: x to the right as you go down, y out of the wall, z back up.
+# How the front lies there: x to the right as the player goes down, y out of the wall, z back up.
 func lies(where: float) -> Basis:
 	var down := (at(where + 0.7) - at(maxf(where - 0.7, 0))).normalized()
 	var right := down.cross(Vector3.UP).normalized()
@@ -183,7 +183,7 @@ func build() -> void:
 		var here := (j + 0.5) * ROW
 		var turn := lies(here)
 		var middle := at(here)
-		var worn := smoothstep(0.55, 1.0, float(j) / rows) # further down it's more rubble than wall
+		var worn := smoothstep(0.55, 1.0, float(j) / rows) # further down the front is more rubble than wall
 		var all := []
 		var place := func(x: float, y: float, z: float, size: Vector3, look: Material, tilt := Vector3.ZERO) -> void:
 			all.append([Transform3D(turn * Basis.from_euler(tilt), middle + turn * Vector3(x, y, z)), size, look])
@@ -221,14 +221,14 @@ func build() -> void:
 			else:
 				var broken := rng.randf() < 0.12 + worn * 0.55
 				place.call(x, -0.13, 0.0, Vector3(BAY - 0.6, 0.06, ROW - 0.6), black if broken else lit if rng.randf() < 0.2 else glass)
-				if not broken: # its cross
+				if not broken: # the window's cross
 					place.call(x, -0.08, 0.0, Vector3(0.09, 0.08, ROW - 0.6), paint.call(0.5))
 					place.call(x, -0.08, -0.5, Vector3(BAY - 0.6, 0.08, 0.09), paint.call(0.5))
-		for i in int(worn * 13): # what lies on it
+		for i in int(worn * 13): # the rubble that lies on the front
 			place.call(rng.randf_range(-1, 1) * WIDE * BAY / 2, 0.05, rng.randf_range(-1, 1) * ROW / 2, Vector3(rng.randf_range(0.3, 1.5), rng.randf_range(0.2, 0.5), rng.randf_range(0.3, 1.2)), paint.call(0.75), Vector3(rng.randfn(0, 0.3), rng.randf() * 3, rng.randfn(0, 0.3)))
 		Arena.batch(face, all)
 
-# You're on floor 1: the front of it breaks away.
+# The player is on floor 1: the front of the floor breaks away.
 func open_up() -> void:
 	await get_tree().create_timer(0.9, false).timeout
 	if run.how != "run" or arena.wave != 1:
@@ -249,7 +249,7 @@ func open_up() -> void:
 		run.ruins.cloud(middle + Vector3(randfn(0, 2.0), randf_range(-2.2, -0.9), randfn(-1.2, 0.5)), Vector3(randfn(0, 2), 0, randf_range(-6, -1)), randf_range(1.4, 2.6))
 	run.ruins.ring(middle, 50, 6.0)
 
-# A few of them each frame, because the graphics chip has never seen any of it.
+# A few meshes each frame, because the graphics chip has never seen any part of the front.
 func appear() -> void:
 	var all := face.get_children()
 	for n in all:
@@ -279,7 +279,7 @@ func go() -> void:
 	looks = [me.rotation.y, me.camera.rotation.x]
 	arena.play("last_chase", me.position + Vector3(0, 4, 6))
 	arena.city.turn_to("clear")
-	arena.lean.reset() # out there it's you that's going down
+	arena.lean.reset() # out there the player is going down, not the floor
 	run.quiet()
 	roar = arena.play_on("fall_wind", null, 0.75, -7)
 	for i in DUSTS:
@@ -291,7 +291,7 @@ func go() -> void:
 	open_grave()
 	make_room()
 
-# It lies down there in the cemetery as you left it, with whoever you threw off around it, and light stands up out of it.
+# The grave lies down there in the cemetery as the player left the grave, with the enemies the player threw off all around, and light stands up out of the grave.
 func open_grave() -> void:
 	if not arena.hud.grave and DisplayServer.get_name() != "headless":
 		arena.hud.lie_down()
@@ -309,7 +309,7 @@ func open_grave() -> void:
 	add_child(shines)
 	run.ruins.lamps = [shines]
 
-# What stood behind the tower goes with it, or at least its top, so that there's a gap where the sun comes up. A few each frame, while
+# What stood behind the tower goes with the tower, or at least the top, so that there's a gap where the sun comes up. A few towers each frame, while
 # you're looking the other way.
 func make_room() -> void:
 	var city = arena.city
@@ -334,14 +334,14 @@ func _physics_process(delta: float) -> void:
 	knocked -= delta
 	var me = arena.player
 	me.safe = 1.0
-	if tomb and not tomb.visible: # you had a break in it, and got out again
+	if tomb and not tomb.visible: # the player had a break in the grave, and got out again
 		tomb.waits_for_you()
 	if flown >= 0:
 		flies(delta)
 		return
 	var ends := long()
 	var goes_there: float = smoothstep(ends - 34, ends, s) * minf(arena.hud.movement.value, 1)
-	if t < LOOKS: # you see where it goes, and then it's your head again
+	if t < LOOKS: # the player sees where the front goes, and then the player turns the head again
 		var much := smoothstep(0, LOOKS, t)
 		me.rotation.y = lerp_angle(looks[0], 0.0, much)
 		me.camera.rotation.x = lerpf(looks[1], -0.78, much)
@@ -388,7 +388,7 @@ func _physics_process(delta: float) -> void:
 		roar.volume_db = lerpf(-6, 4, s / ends)
 	if Engine.get_physics_frames() % 11 == 0:
 		arena.play(["trouser_skid", "window_skim", "floor_folds"].pick_random(), null, randf_range(0.74, 1.06))
-	arena.city.shaft.position.y -= delta * minf(t * 9, 40) # it goes down behind you
+	arena.city.shaft.position.y -= delta * minf(t * 9, 40) # the tower goes down behind the player
 	if s >= ends - 0.6: # nothing under you any more
 		flown = 0.0
 		off_from = me.position
@@ -404,7 +404,7 @@ func look_at_grave(quick: float) -> void:
 	me.rotation.y = lerp_angle(me.rotation.y, atan2(-to.x, -to.z), quick)
 	me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.25, 0.2), quick)
 
-# Off the end of it: up over the stones, and down into the hole.
+# Off the end of the front: up over the stones, and down into the hole.
 func flies(delta: float) -> void:
 	var me = arena.player
 	flown = minf(flown + delta, FLIES)
@@ -466,10 +466,10 @@ func show_step(delta: float) -> void:
 			for a: Dictionary in h.arms:
 				a.node.basis = a.turn * Basis.from_euler(Vector3(sin(t * 5 + a.phase) * 0.5 - 0.3, a.phase, sin(t * 3.7 + a.phase * 2) * 0.6))
 
-# One that this script moves, and not its shader.
+# A piece that this script moves, and not the piece's shader.
 func put(all: MultiMesh, i: int, where: Transform3D, color: Color) -> void:
 	var eye: Vector3 = arena.player.camera.global_position
-	if since < 0 and where.origin.distance_squared_to(eye) < 12.0: # or it'd be all you see
+	if since < 0 and where.origin.distance_squared_to(eye) < 12.0: # or the piece would be all the player sees
 		where = where.scaled_local(Vector3.ONE * 0.001)
 	all.set_instance_transform(i, where)
 	all.set_instance_color(i, color)
@@ -484,12 +484,12 @@ func light_them(below := 0.0) -> void:
 			lamps.resize(run.ruins.LAMPS)
 			lamps[0] = Vector4(grave.x, grave.y + 1.0, grave.z - 0.5, below)
 			it.material_override.set_shader_parameter("lamps", lamps)
-	if not below: # they're only stone, and the street is far off
+	if not below: # the lamps only light stone, and the street is far off
 		slabs.material_override.set_shader_parameter("air", Vector3(0.45, 0.48, 0.5))
 
 # --- Out ---
 
-# In your grave. All of it is still on its way.
+# In the player's grave. The whole tower is still on the way.
 func home_at_last() -> void:
 	run.how = "out"
 	since = 0.0
@@ -509,7 +509,7 @@ func home_at_last() -> void:
 		arena.coop.net.tell("fate", [true])
 	run.gone()
 	face.hide()
-	me.position = from # you lie in it, and what's left of you up here is in nobody's way
+	me.position = from # the player lies in the grave, and what's left of the player up here is in nobody's way
 	if shines:
 		shines.light_energy = 1.6
 	for m in run.ruins.shafts:
@@ -522,7 +522,7 @@ func home_at_last() -> void:
 	for i in ROCKS:
 		rocks[i] = {when = randf_range(-0.2, 1.9), aside = randfn(0, 3.2), high = randf_range(0.8, 3.6), fast = randf_range(20, 36), size = Vector3(randf_range(0.4, 2.2), randf_range(0.3, 0.7), randf_range(0.4, 1.8)), spin = Vector3(randf(), randf(), randf()) * 6, color = Color("5c5a55").darkened(randf() * 0.5)}
 
-# What you see from down there: slabs and dust, right over the edge, faster than you can look, until it's shut.
+# What the player sees from down there: slabs and dust, right over the edge, faster than the player can look, until the grave is shut.
 func buries(delta: float) -> void:
 	if since > HUSH:
 		return
@@ -549,7 +549,7 @@ func buries(delta: float) -> void:
 	if since > 1.6 and since - delta <= 1.6:
 		arena.play("tower_lid")
 
-# It has all gone over you. In the dark, everything is put where it'll be in the morning.
+# The whole tower has gone over the player. In the dark, everything is put where everything will be in the morning.
 func still_now() -> void:
 	quiet = true
 	for p in get_tree().get_nodes_in_group("playing"):
@@ -566,14 +566,14 @@ func still_now() -> void:
 	arena.city.turn_to("snow") # dust, coming down
 	arena.city.sky.hide()
 	sky.show()
-	for n in arena.get_children(): # its time is over
+	for n in arena.get_children(): # the moon's time is over
 		if n is MeshInstance3D and n.material_override == arena.moonlit:
 			n.hide()
 	for b: Array in low:
 		arena.city.towers.multimesh.set_instance_transform(b[0], b[1])
 	if tomb:
 		tomb.is_over()
-		var bell := Bodies.prop("bell", Bodies.Giants.bell()) # it went down ahead of you, all the way
+		var bell := Bodies.prop("bell", Bodies.Giants.bell()) # the bell went down ahead of the player, all the way
 		bell.transform = Transform3D(Basis.from_euler(Vector3(0.3, 0.5, -0.42)), Vector3(1.75, tomb.DEEP + 0.78, -3.3)).scaled_local(Vector3.ONE * 2.5)
 		tomb.add_child(bell)
 

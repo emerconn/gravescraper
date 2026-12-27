@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# The bosses: who comes when, what they do and what you can do about it. ./test.sh runs each part as a suite of its own:
+# The bosses: which boss comes when, what the bosses do and what the player can do about a boss. ./test.sh runs each part as a separate suite:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_bosses.gd -- ram
 
 const Boss := preload("res://game/boss.gd")
@@ -38,13 +38,13 @@ func you(a, p, at: Vector3, health := 1000) -> void:
 	p.fall.how = ""
 	p.fall.steady = 0.0
 
-# These want to know what a boss does up here, not what happens when it throws you off (last.gd).
+# The tests here want to know what a boss does up here, not what happens when the boss throws the player off (last.gd).
 func stays_up(p) -> void:
 	if p.edge.how == "hangs" or p.last.how:
 		p.last.stops()
 		p.edge.ends()
 
-# One that does nothing by itself.
+# A boss that does nothing unprompted.
 func chief(a, at: Vector3, kind: String):
 	var e = dummy(a, at, kind)
 	e.max_health = Boss.health(maxi(a.wave, 1))
@@ -55,7 +55,7 @@ func chief(a, at: Vector3, kind: String):
 	e.chief.age = 1.0
 	return e
 
-# Shot in the face for as long as you like, it still has one (scars.gd). least: how much of its head is left then, eyes: how many you see.
+# Shot in the face for as long as the player likes, the boss still has a face (scars.gd). least: how much of the boss's head is left then, eyes: how many eyes the player sees.
 func keeps_face(b, least: float, eyes: int, when: String) -> void:
 	var head: Dictionary = b.pieces[1]
 	for i in 150:
@@ -64,7 +64,7 @@ func keeps_face(b, least: float, eyes: int, when: String) -> void:
 			await physics_frame
 	await frames(3)
 	var seen: int = b.eyes.filter(func(e) -> bool: return e.visible).size()
-	check(head.get("left", 1.0) > least and seen == eyes and head.has("sore") and head.sore.count(0) < head.sore.size(), "%s it still has its face, after 150 shots at it (%.0f%% of its head, %d eyes)" % [when, head.get("left", 1.0) * 100, seen])
+	check(head.get("left", 1.0) > least and seen == eyes and head.has("sore") and head.sore.count(0) < head.sore.size(), "%s the boss still has a face, after 150 shots at the face (%.0f%% of the boss's head, %d eyes)" % [when, head.get("left", 1.0) * 100, seen])
 
 func until(what: Callable, most: float) -> bool:
 	for i in int(most * 60):
@@ -73,7 +73,7 @@ func until(what: Callable, most: float) -> bool:
 		await physics_frame
 	return false
 
-# You stay in one place until it gets you there, and then you're somewhere else. phases: the one it's in each time.
+# The player stays in one place until the boss gets the player there, and then the player moves elsewhere. phases: the phase the boss is in each time.
 func gets_you(a, p, b, phases: Array) -> void:
 	var mid: Vector3 = p.position
 	b.charge = 1.0
@@ -93,9 +93,9 @@ func gets_you(a, p, b, phases: Array) -> void:
 			stays_up(p)
 			takes += 1 / 60.0
 			longest = maxf(longest, takes)
-			if b.rising <= 0 and (in_wall(a, b) or not a.is_roof(b.position) and b.act != "leap" or b.position.y < b.ground - 0.5): # it may come out of the ground, and jump over a corner of the street
+			if b.rising <= 0 and (in_wall(a, b) or not a.is_roof(b.position) and b.act != "leap" or b.position.y < b.ground - 0.5): # the boss may come out of the ground, and jump over a corner of the street
 				strange.append([b.act, b.position - mid])
-	check(strange.is_empty() and longest < 30, "floor %d: it's never in a wall or off the roof, and gets you wherever you are (%.0f s at most) %s" % [a.wave, longest, strange.slice(0, 3)])
+	check(strange.is_empty() and longest < 30, "floor %d: the boss is never in a wall or off the roof, and gets the player everywhere (%.0f s at most) %s" % [a.wave, longest, strange.slice(0, 3)])
 
 func puts_wall(a, at: Vector3) -> StaticBody3D:
 	var wall := StaticBody3D.new()
@@ -122,21 +122,21 @@ func ram(a, p) -> void:
 		if all[0] != "boss" or not Boss.KINDS.all(func(k: String) -> bool: return k in first and k in second) or twice and Boss.KINDS.size() > 1:
 			check(false, "tower %d has the wrong bosses %s" % [tower, all])
 	check(orders.size() >= (4 if Boss.KINDS.size() > 3 else 1), "floor 5 has the one that charges, then every other comes once, in %d different orders" % orders.size())
-	check(Boss.health(5) < Boss.health(10) / 2 and Boss.health(20) > Boss.health(15) * 1.4, "how strong it is goes by the floor (%d, %d, %d, %d)" % [Boss.health(5), Boss.health(10), Boss.health(15), Boss.health(20)])
+	check(Boss.health(5) < Boss.health(10) / 2 and Boss.health(20) > Boss.health(15) * 1.4, "how strong a boss is goes by the floor (%d, %d, %d, %d)" % [Boss.health(5), Boss.health(10), Boss.health(15), Boss.health(20)])
 
-	# How it comes
+	# How the ram comes
 	var mid: Vector3 = await on_floor(a, 5)
 	you(a, p, mid + Vector3(0, 0, 8))
 	a.boss_due = true
 	a.spawn_enemy()
 	var b = a.boss
-	check(b.kind == "boss" and b.position.distance_to(p.position) > 6.5 and p.position.distance_to(b.position) < 22, "it comes up near you, but not on top of you (%.1f m)" % b.position.distance_to(p.position))
+	check(b.kind == "boss" and b.position.distance_to(p.position) > 6.5 and p.position.distance_to(b.position) < 22, "the ram comes up near the player, but not on top of the player (%.1f m)" % b.position.distance_to(p.position))
 	var hidden: bool = b.pieces[1].mesh.global_position.y < b.ground
-	check(await until(func() -> bool: return b.rising <= 0, 7) and hidden and absf(b.position.y - b.ground) < 0.1, "it breaks out of the roof")
+	check(await until(func() -> bool: return b.rising <= 0, 7) and hidden and absf(b.position.y - b.ground) < 0.1, "the ram breaks out of the roof")
 	await frames(60)
 	check(a.level.get_children().any(func(n) -> bool: return n is Node3D and n.name.begins_with("@Node3D")), "and leaves a hole")
 
-	# Its phases
+	# The ram's phases
 	you(a, p, mid + Vector3(0, 0, 9))
 	b = chief(a, mid, "boss")
 	b.hurt(b.max_health * 5)
@@ -144,16 +144,16 @@ func ram(a, p) -> void:
 	await frames(3)
 	var was: int = b.health
 	b.hurt(100)
-	check(b.chief.phase == 1 and was - b.health <= 25, "it changes, and hardly feels anything meanwhile (%d of 100)" % (was - b.health))
+	check(b.chief.phase == 1 and was - b.health <= 25, "the ram changes, and hardly feels anything meanwhile (%d of 100)" % (was - b.health))
 	await frames(180)
-	check(not b.belled and b.pieces[b.STONE].has("gone") and b.act == "walk", "its bell and its stone are gone")
-	await keeps_face(b, 0.88, 2, "after its first change")
+	check(not b.belled and b.pieces[b.STONE].has("gone") and b.act == "walk", "the ram's bell and the ram's stone are gone")
+	await keeps_face(b, 0.88, 2, "after the ram's first change")
 	b.chief.lately = 0.0
 	b.hurt(b.max_health * 5)
 	await frames(190)
-	check(b.chief.phase == 2 and is_instance_valid(b.heart) and b.wild > 0.5, "then its heart lies bare, and it goes on its knuckles")
-	await keeps_face(b, 0.7, 2, "nearly dead, one of them on its nerve,")
-	check(b.eyes[1].get_parent() == b.nerve and b.pieces[1].left < 0.9, "and part of its head is gone")
+	check(b.chief.phase == 2 and is_instance_valid(b.heart) and b.wild > 0.5, "then the ram's heart lies bare, and the ram goes on all fours")
+	await keeps_face(b, 0.7, 2, "nearly dead, one eye hanging on a nerve,")
+	check(b.eyes[1].get_parent() == b.nerve and b.pieces[1].left < 0.9, "and part of the ram's head is gone")
 	var costs := func(at: Vector3) -> int:
 		b.chief.lately = 0.0
 		var before: int = b.health
@@ -172,14 +172,14 @@ func ram(a, p) -> void:
 		steady += b.max_health / 4 - b.health
 		b.health = was
 		await physics_frame
-	check(steady > b.max_health / 10 and steady < b.max_health / 2, "what hurts it too fast counts for less (%.0f%% of its health in two seconds, instead of 120)" % (100.0 * steady / b.max_health))
+	check(steady > b.max_health / 10 and steady < b.max_health / 2, "what hurts the ram too fast counts for less (%.0f%% of the ram's health in two seconds, instead of 120)" % (100.0 * steady / b.max_health))
 
 	b.hurt(Boss.FINAL)
-	check(b.health <= 0, "what the console does ends it for good")
+	check(b.health <= 0, "what the console does ends the ram for good")
 	await until(func() -> bool: return get_node_count_in_group("bowing") == 0, 9)
-	check(not is_instance_valid(b) or b.pieces[1].has("gone"), "and then its head bursts")
+	check(not is_instance_valid(b) or b.pieces[1].has("gone"), "and then the ram's head bursts")
 
-	# Its charge. Stay and it runs you over, step aside and it runs on.
+	# The ram's charge. The ram runs over a player who stays, and runs past a player who steps aside.
 	for aside in [false, true]:
 		you(a, p, mid + Vector3(0, 0, 7))
 		b = chief(a, mid + Vector3(0, 0, -5), "boss")
@@ -188,7 +188,7 @@ func ram(a, p) -> void:
 		b.think = 9.0
 		await frames(5)
 		b.begin("paw")
-		check(not await until(func() -> bool: return b.act == "ram", 0.9), "you see it coming")
+		check(not await until(func() -> bool: return b.act == "ram", 0.9), "the player sees the charge coming")
 		await until(func() -> bool: return b.act == "ram" and b.position.distance_to(p.position) < 4.5, 3)
 		if aside:
 			p.position.x += 3.0
@@ -196,7 +196,7 @@ func ram(a, p) -> void:
 		if aside:
 			check(p.health == 1000, "one step aside is enough")
 		else:
-			check(p.health == 1000 - b.RAM.hurts and p.fall.how == "knocked", "it knocks you off your feet (%d health)" % p.health)
+			check(p.health == 1000 - b.RAM.hurts and p.fall.how == "knocked", "the ram knocks the player down (%d health)" % p.health)
 	# Through the parapet
 	var lane_to: Array = lane(a, " ")
 	var off: Vector3 = lane_to[1]
@@ -208,10 +208,10 @@ func ram(a, p) -> void:
 	b.begin("paw", 1.0)
 	await until(func() -> bool: return b.act == "ram" and b.position.distance_to(p.position) < 4.5, 3)
 	p.position += off.cross(Vector3.UP) * 3
-	check(await until(func() -> bool: return b.act == "dazed", 2) and b.chief.open > 1.5, "at the parapet it rings its own bell, and feels more (%s, %.1f m from the edge)" % [b.act, (edge - b.position).dot(off)])
+	check(await until(func() -> bool: return b.act == "dazed", 2) and b.chief.open > 1.5, "at the parapet the ram rings the ram's bell, and feels more (%s, %.1f m from the edge)" % [b.act, (edge - b.position).dot(off)])
 	check(Boss.Wreck.list(a).size() > gaps and a.ray(b.position + Vector3.UP * 0.9, b.position + Vector3.UP * 0.9 + off * 4, a.WORLD).is_empty(), "and a piece of the parapet is gone")
 	await frames(60)
-	check(b.position.y > b.ground - 0.2 and a.is_roof(b.position - off * 0.6), "but it stays up there itself")
+	check(b.position.y > b.ground - 0.2 and a.is_roof(b.position - off * 0.6), "but the ram stays up there")
 
 	# The ring
 	for how in ["stay", "jump", "wall", "dodge"]:
@@ -257,9 +257,9 @@ func ram(a, p) -> void:
 	b.rotation.y = PI
 	b.begin("leap")
 	await frames(100)
-	check(p.health < 1000 and b.position.distance_to(mid + Vector3(0, 0, 5)) < 2.5 and absf(b.position.y - b.ground) < 0.1, "it jumps on you (%d health, %.1f m off)" % [p.health, b.position.distance_to(mid + Vector3(0, 0, 5))])
+	check(p.health < 1000 and b.position.distance_to(mid + Vector3(0, 0, 5)) < 2.5 and absf(b.position.y - b.ground) < 0.1, "the ram jumps on the player (%d health, %.1f m off)" % [p.health, b.position.distance_to(mid + Vector3(0, 0, 5))])
 
-	# Everything you have works on it
+	# Everything the player has works on the ram
 	var useless := []
 	for id: String in a.Guns.ALL:
 		for level in [0, 2]:
@@ -279,17 +279,17 @@ func ram(a, p) -> void:
 			await frames(40)
 			if b.health == b.max_health and id != "gravity" or b.thrown or b.position.distance_to(mid) > 2:
 				useless.append([id, level])
-	check(useless.is_empty(), "every gun hurts it, and none throws it %s" % [useless])
+	check(useless.is_empty(), "every gun hurts the ram, and none throws the ram %s" % [useless])
 	you(a, p, mid + Vector3(0, 0, 14))
 	b = chief(a, mid, "boss")
 	a.blast(b.position + Vector3.UP, 5, 500)
-	check(b.health < b.max_health and b.parts.is_empty(), "a blast hurts it")
+	check(b.health < b.max_health and b.parts.is_empty(), "a blast hurts the ram")
 	b.frozen = 3.0
 	await frames(30)
 	b.hurt(1)
-	check(b.frozen == 0 and b.health > b.max_health / 2, "frozen, it breaks out")
+	check(b.frozen == 0 and b.health > b.max_health / 2, "frozen, the ram breaks out")
 
-	# It jumps over a wall, but never through one, and what it throws doesn't either
+	# The ram jumps over a wall, but never through a wall, and what the ram throws doesn't either
 	for of: Array in [["leap", 6.0, 0.0], ["leap", 6.0, 4.0], ["lob", 8.0, 0.0], ["lob", 8.0, 4.0], ["lob", 8.0, 6.0]]:
 		you(a, p, mid + Vector3(0, 0, of[1]))
 		b = chief(a, mid + Vector3(0, 0, -6), "boss")
@@ -305,10 +305,10 @@ func ram(a, p) -> void:
 			inside += int(in_wall(a, b)) + get_nodes_in_group("boulders").filter(func(r) -> bool: return in_wall(a, r)).size()
 		for k in cells.size():
 			a.map[cells[k]] = were[k]
-		var near: bool = of[1] - of[2] < 3 # you're safe right behind it
+		var near: bool = of[1] - of[2] < 3 # the player is safe right behind the wall
 		var gets: bool = b.position.distance_to(p.position) < 2.5 if of[0] == "leap" else p.health < 1000
-		check(inside == 0 and gets != near, "%s with a wall %.0f m in front of you: %s, and it's never in it (%d steps)" % [of[0], of[1] - of[2], "gets you" if gets else "doesn't get you", inside])
-	# You've been out of its sight for too long, so it goes under and comes up near you. But first it finishes what it's doing
+		check(inside == 0 and gets != near, "%s with a wall %.0f m in front of the player: %s, and the ram is never in the wall (%d steps)" % [of[0], of[1] - of[2], "gets you" if gets else "doesn't get you", inside])
+	# The player has been out of the ram's sight for too long, so the ram goes under and comes up near the player. But first the ram finishes the jump
 	you(a, p, mid + Vector3(0, 0, 6))
 	b = chief(a, mid + Vector3(0, 0, -6), "boss")
 	b.rotation.y = PI
@@ -319,15 +319,15 @@ func ram(a, p) -> void:
 	b.sees = false
 	b.think = 1.0
 	b.unseen = b.LOST + 1
-	b.nearest_way = 0 # and it hasn't come any nearer in all that time
-	check(await until(func() -> bool: return b.rising > 0, 3) and b.act == "walk", "it lands before it goes under (%s)" % b.act)
+	b.nearest_way = 0 # and the ram hasn't come any nearer in all that time
+	check(await until(func() -> bool: return b.rising > 0, 3) and b.act == "walk", "the ram lands before the ram goes under (%s)" % b.act)
 	await until(func() -> bool: return b.rising <= 0, 6)
 	var came_up: Vector3 = b.position
 	await frames(30)
-	check(b.position.distance_to(came_up) < 2.0, "and stays where it comes up (%.1f m)" % b.position.distance_to(came_up))
+	check(b.position.distance_to(came_up) < 2.0, "and stays where the ram comes up (%.1f m)" % b.position.distance_to(came_up))
 	hides.free()
 
-	# It never gets stuck, and there's nowhere it doesn't get you
+	# The ram never gets stuck, and there's nowhere the ram doesn't get the player
 	for n: int in [5, 25]:
 		mid = await on_floor(a, n)
 		you(a, p, mid, 100000)
@@ -335,7 +335,7 @@ func ram(a, p) -> void:
 		b.speed = 2.0
 		await gets_you(a, p, b, [0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2])
 
-	# How it ends
+	# How the ram ends
 	mid = await on_floor(a, 5)
 	you(a, p, mid + Vector3(0, 0, 6))
 	b = chief(a, mid, "boss")
@@ -344,18 +344,18 @@ func ram(a, p) -> void:
 	b.health = 10
 	b.chief.phase = 2
 	b.hurt(100)
-	check(b.health <= 0 and get_node_count_in_group("bowing") == 1 and a.next == null, "dead, it isn't done yet")
+	check(b.health <= 0 and get_node_count_in_group("bowing") == 1 and a.next == null, "dead, the ram isn't done yet")
 	await frames(120)
-	check(a.next == null, "and the next floor waits for it")
+	check(a.next == null, "and the next floor waits for the ram")
 	var id: int = b.get_instance_id()
 	var ground: float = b.ground
-	check(await until(func() -> bool: return not instance_from_id(id) or instance_from_id(id).position.y < ground - 3, 9), "it charges once more, over the edge")
+	check(await until(func() -> bool: return not instance_from_id(id) or instance_from_id(id).position.y < ground - 3, 9), "the ram charges once more, over the edge")
 	check(await until(func() -> bool: return a.next != null, 8), "and then the next floor comes")
-	check(await until(func() -> bool: return not instance_from_id(id), 9), "it falls all the way to the street")
+	check(await until(func() -> bool: return not instance_from_id(id), 9), "the ram falls all the way to the street")
 
 # --- The one with four arms ---
 
-# It throws zombies, and does nothing else.
+# The hurler throws zombies, and does nothing else.
 func thrower(a):
 	var h = dummy(a, Vector3(18, 0, 12), "hurler")
 	h.idle = INF
@@ -372,20 +372,20 @@ func hurler(a, p) -> void:
 		while h.hoisting < 0 and waited < 300:
 			waited += 1
 			await physics_frame
-		check(h.burden.size() == 2 and h.burden[0].who == w, "it goes for the nearest zombie, and gets itself another (%.1f s)" % (waited / 60.0))
+		check(h.burden.size() == 2 and h.burden[0].who == w, "the hurler goes for the nearest zombie, and gets another zombie (%.1f s)" % (waited / 60.0))
 		while h.hoisting >= 0 and h.hoisting < h.THROW - 0.1:
 			await physics_frame
-		check(w.parts.size() > 0 and w.parts[0].position.y > 2.3, "and lifts them over its head (%.1f m)" % (w.parts[0].position.y if w.parts else 0.0))
+		check(w.parts.size() > 0 and w.parts[0].position.y > 2.3, "and lifts the zombies over the hurler's head (%.1f m)" % (w.parts[0].position.y if w.parts else 0.0))
 		var worst := 100
 		var thrown := 0
 		for i in 130:
 			await physics_frame
 			var gone: int = h.burden.filter(func(l): return l.has("gone")).size()
-			if gone > thrown and moves: # out of the way of each of them
+			if gone > thrown and moves: # out of the way of each thrown zombie
 				p.position.x += 3
 			thrown = maxi(thrown, gone)
 			worst = mini(worst, p.health)
-		check(thrown == 2 and (worst == 100 if moves else worst < 80), "you can get out of the way of both" if moves else "and they hit you if you stay (%d health)" % worst)
+		check(thrown == 2 and (worst == 100 if moves else worst < 80), "you can get out of the way of both" if moves else "and the zombies hit a player who stays (%d health)" % worst)
 		await frames(120)
 		check(not is_instance_valid(w) or w.health > 0 and w.parts.is_empty() and w.is_in_group("enemies"), "the thrown one gets up again, or has gone over the edge")
 	stand_at(a, p, Vector3(18, 0, 3))
@@ -394,12 +394,12 @@ func hurler(a, p) -> void:
 	h.charge = 0.0
 	while h.hoisting < 0.3:
 		await physics_frame
-	check(a.alive == living + 2 and h.burden[0].who.points == 20, "with nobody near, it pulls two out of the floor")
+	check(a.alive == living + 2 and h.burden[0].who.points == 20, "with nobody near, the hurler pulls two zombies out of the floor")
 	for l in h.burden.duplicate():
-		check(h.hoisting >= 0, "it goes on with what it has")
+		check(h.hoisting >= 0, "the hurler goes on with the zombies that are left")
 		l.who.hurt(100000)
 		await frames(3)
-	check(h.hoisting < 0 and h.reeling > 0 and h.charge > 3, "shoot all of it, and it staggers")
+	check(h.hoisting < 0 and h.reeling > 0 and h.charge > 3, "shoot all of the held zombies, and the hurler staggers")
 	clear(a)
 	h = thrower(a)
 	for k in 6:
@@ -408,26 +408,26 @@ func hurler(a, p) -> void:
 	while h.hoisting < 0.5:
 		await physics_frame
 	var arms: Array = h.burden.map(func(l): return l.arm)
-	check(arms.size() == 4 and h.ARMS.all(func(i): return i in arms) and h.burden.all(func(l): return l.who.held > 0), "with a crowd around, there's one in each of its four hands %s" % [arms])
+	check(arms.size() == 4 and h.ARMS.all(func(i): return i in arms) and h.burden.all(func(l): return l.who.held > 0), "with a crowd around, there's a zombie in each of the hurler's four hands %s" % [arms])
 	var held: Array = h.burden.map(func(l): return l.who)
-	h.sever(11, Vector3.UP) # shot off, with what it held
+	h.sever(11, Vector3.UP) # shot off, with the zombie the arm held
 	h.lose(11)
 	await frames(3)
-	check(h.burden.size() == 3 and h.free_arms().is_empty() and h.pieces[13].has("gone") and not h.crawling, "an arm of the second pair comes off, and drops what it held")
+	check(h.burden.size() == 3 and h.free_arms().is_empty() and h.pieces[13].has("gone") and not h.crawling, "an arm of the second pair comes off, and drops the zombie the arm held")
 	h.chief.sure = true
 	h.hurt(h.health)
 	await frames(3)
-	check(held.all(func(e): return e.held <= 0), "and it lets go of all of them when it dies")
-	check(await until(func() -> bool: return get_node_count_in_group("bowing") == 0, 6) and [3, 5, 11, 12].all(func(i): return h.pieces[i].has("gone")), "it comes apart where it was sewn together")
+	check(held.all(func(e): return e.held <= 0), "and the dying hurler lets go of all the zombies")
+	check(await until(func() -> bool: return get_node_count_in_group("bowing") == 0, 6) and [3, 5, 11, 12].all(func(i): return h.pieces[i].has("gone")), "the hurler comes apart along the seams")
 	clear(a)
 	h = thrower(a)
 	for i in h.ARMS:
-		check(h.can_throw(), "it throws with whatever arms it has left")
+		check(h.can_throw(), "the hurler throws with whatever arms the hurler has left")
 		h.sever(i, Vector3.UP)
 		h.lose(i)
 	h.charge = 0.0
 	await frames(90)
-	check(not h.can_throw() and h.hoisting < 0, "without any it can't")
+	check(not h.can_throw() and h.hoisting < 0, "without any arms the hurler can't throw")
 	await hooked(a, p)
 
 func hooked(a, p) -> void:
@@ -455,11 +455,11 @@ func hooked(a, p) -> void:
 			await physics_frame
 			nearest_to = minf(nearest_to, p.position.distance_to(h.position))
 		var ok: bool = {stay = p.health == 1000 - 8 - 30 and nearest_to < 3.5, aside = p.health == 1000, shoot = p.health == 992 and nearest_to > 5, dodge = p.health == 992 and nearest_to > 5}[how]
-		check(ok and p.dragged == Vector3.ZERO, "%s: %d health, %.1f m from it" % [how, p.health, nearest_to])
-		check(await until(func() -> bool: return not is_instance_valid(h.hook) and h.act == "walk", 3), "and it takes its hook back")
+		check(ok and p.dragged == Vector3.ZERO, "%s: %d health, %.1f m from the hurler" % [how, p.health, nearest_to])
+		check(await until(func() -> bool: return not is_instance_valid(h.hook) and h.act == "walk", 3), "and the hurler takes the hook back")
 	var mid := Vector3(18, 0, 8)
 	var b
-	# Beating the floor with somebody
+	# Beating the floor with a zombie
 	you(a, p, mid + Vector3(0, 0, 6))
 	b = chief(a, mid, "hurler")
 	b.idle = INF
@@ -467,20 +467,20 @@ func hooked(a, p) -> void:
 	var living: int = a.alive
 	b.begin("club")
 	await frames(150)
-	check(p.health == 978 and a.alive == living and b.act == "walk", "it beats the floor with a zombie (%d health)" % p.health)
-	# Its phases
+	check(p.health == 978 and a.alive == living and b.act == "walk", "the hurler beats the floor with a zombie (%d health)" % p.health)
+	# The hurler's phases
 	you(a, p, mid + Vector3(0, 0, 9))
 	b = chief(a, mid, "hurler")
 	b.idle = INF
 	await keeps_face(b, 0.97, 2, "at first")
-	check(b.sack.visible and b.linen.sore.count(0) < b.linen.sore.size() - 10, "its sack stays on, and soaks it up")
+	check(b.sack.visible and b.linen.sore.count(0) < b.linen.sore.size() - 10, "the hurler's sack stays on, and soaks up the shots")
 	b.hurt(b.max_health * 5)
 	await frames(180)
 	check(b.chief.phase == 1 and not is_instance_valid(b.sack) and b.can_throw(), "at two thirds the sack comes off")
 	b.chief.lately = 0.0
 	b.hurt(b.max_health * 5)
 	await frames(190)
-	check(b.chief.phase == 2 and b.wild > 0.5 and not b.can_throw() and b.guts.size() == 12, "at one third it goes on all six and throws nobody any more")
+	check(b.chief.phase == 2 and b.wild > 0.5 and not b.can_throw() and b.guts.size() == 12, "at one third the hurler goes on all six and throws no zombies any more")
 	var feet := []
 	b.idle = INF
 	b.speed = 2.4
@@ -491,7 +491,7 @@ func hooked(a, p) -> void:
 			if not b.aloft[4 + k] and b.lower_of(11 + k) == 13 + k:
 				feet.append((b.pieces[13 + k].node.global_transform * Vector3(0, -b.HAND, 0)).distance_to(b.spots[4 + k]))
 	feet.sort()
-	check(feet[feet.size() / 2] < 0.6, "all of them on the floor (%.2f m off)" % feet[feet.size() / 2])
+	check(feet[feet.size() / 2] < 0.6, "all six on the floor (%.2f m off)" % feet[feet.size() / 2])
 	await keeps_face(b, 0.7, 1, "nearly dead")
 	for far in [2.0, 9.0]:
 		you(a, p, mid + Vector3(0, 0, far))
@@ -502,8 +502,8 @@ func hooked(a, p) -> void:
 		await frames(5)
 		b.begin("mill" if far < 5 else "leap")
 		await frames(130)
-		check(p.health < 1000, "%s (%d health)" % ["it spins with all its arms out" if far < 5 else "and it jumps on you", p.health])
-	# How it comes: somebody goes down, and it comes up
+		check(p.health < 1000, "%s (%d health)" % ["the hurler spins with all arms out" if far < 5 else "and the hurler jumps on the player", p.health])
+	# How the hurler comes: a zombie goes down, and the hurler comes up
 	mid = await on_floor(a, 10)
 	you(a, p, mid + Vector3(0, 0, 9))
 	b = a.make_enemy("hurler")
@@ -512,8 +512,8 @@ func hooked(a, p) -> void:
 	a.alive = 2
 	await frames(10)
 	var bait = b.bait
-	check(is_instance_valid(bait) and bait.health > 0, "somebody stands where it's going to come up")
-	check(await until(func() -> bool: return b.rising <= 0, 7) and a.alive == 2 and absf(b.position.y - b.ground) < 0.1, "he's gone, and it's there (%d alive)" % a.alive)
+	check(is_instance_valid(bait) and bait.health > 0, "a zombie stands where the hurler is going to come up")
+	check(await until(func() -> bool: return b.rising <= 0, 7) and a.alive == 2 and absf(b.position.y - b.ground) < 0.1, "the zombie is gone, and the hurler is there (%d alive)" % a.alive)
 	# Never stuck
 	mid = await on_floor(a, 20)
 	you(a, p, mid, 100000)
@@ -524,7 +524,7 @@ func hooked(a, p) -> void:
 
 # --- The one that climbs the tower ---
 
-# On a floor for bosses, where it hangs already, and you this far in and to its right.
+# On a floor for bosses, where the climber hangs already, and the player this far in and to the climber's right.
 func hangs(a, p, deep := 7.0, aside := 0.0):
 	you(a, p, Vector3(0, a.level.position.y, 0))
 	var b = a.make_enemy("climber")
@@ -557,10 +557,10 @@ func climber(a, p) -> void:
 			a.tower_seed = tower
 			await on_floor(a, n)
 			var it = await hangs(a, p)
-			check(it.perches.size() > 8 and it.perches.all(func(at: Array) -> bool: return a.is_roof(at[0] - at[1]) and not a.is_roof(at[0] + at[1] * 3)), "tower %d, floor %d: it can hang in %d places" % [tower, n, it.perches.size()])
+			check(it.perches.size() > 8 and it.perches.all(func(at: Array) -> bool: return a.is_roof(at[0] - at[1]) and not a.is_roof(at[0] + at[1] * 3)), "tower %d, floor %d: the climber can hang in %d places" % [tower, n, it.perches.size()])
 	a.tower_seed = 1
 	await on_floor(a, 15)
-	# How it comes
+	# How the climber comes
 	a.boss_due = true
 	a.wave = 15
 	you(a, p, a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * a.floor_y(15))
@@ -569,15 +569,15 @@ func climber(a, p) -> void:
 	a.game.add_child(b)
 	a.alive = 2
 	a.boss_due = false
-	check(b.head_at.y < b.ground - 5 and b.rising > 0, "it starts out of sight, far down the wall")
-	check(await until(func() -> bool: return b.act == "hangs", 10) and b.head_at.y > b.ground + 1 and b.hands.all(func(h) -> bool: return h.at.y > b.ground + 1), "and then its hands and its head come over the edge (head at %.1f m)" % (b.head_at.y - b.ground))
+	check(b.head_at.y < b.ground - 5 and b.rising > 0, "the climber starts out of sight, far down the wall")
+	check(await until(func() -> bool: return b.act == "hangs", 10) and b.head_at.y > b.ground + 1 and b.hands.all(func(h) -> bool: return h.at.y > b.ground + 1), "and then the climber's hands and head come over the edge (head at %.1f m)" % (b.head_at.y - b.ground))
 	var wrists := []
 	for k in 2:
 		var fore: Transform3D = b.pieces[b.FORE + k].node.global_transform
 		wrists.append((fore * Vector3(0, 0, -1.3)).distance_to(b.hands[k].at + b.pieces[b.PALM + k].node.global_basis.z.normalized() * 1.2))
-	check(wrists.max() < 0.4, "its arms reach its hands %s" % [wrists])
+	check(wrists.max() < 0.4, "the climber's arms reach the climber's hands %s" % [wrists])
 
-	# What it does, and what you can do about it
+	# What the climber does, and what the player can do about the climber
 	for what in ["slap", "sweep", "grab"]:
 		for moves in [false, true]:
 			b = await hangs(a, p)
@@ -602,31 +602,31 @@ func climber(a, p) -> void:
 				if p.health < before or b.has_you or b.act == "hangs":
 					break
 			if moves:
-				check(p.health == before and not b.has_you, "%s: you can get out of its way" % what)
+				check(p.health == before and not b.has_you, "%s: the player can get out of the climber's way" % what)
 			else:
-				check((p.health < before or b.has_you) and warned > 0.9, "%s: it gets you if you just stand there, after %.1f s" % [what, warned])
-	# In its fist
+				check((p.health < before or b.has_you) and warned > 0.9, "%s: the climber gets a player who just stands there, after %.1f s" % [what, warned])
+	# In the climber's fist
 	for fights in [false, true]:
 		b = await hangs(a, p)
 		b.k_now = 0
 		b.begin("grab")
 		await until(func() -> bool: return b.has_you, 3)
 		await frames(80)
-		check(p.position.y > b.ground + 1.8 and p.position.distance_to(b.head_at) < 7, "it holds you up to its face (%.1f m up, %.1f m from it)" % [p.position.y - b.ground, p.position.distance_to(b.head_at)])
+		check(p.position.y > b.ground + 1.8 and p.position.distance_to(b.head_at) < 7, "the climber holds the player up to the climber's face (%.1f m up, %.1f m from the face)" % [p.position.y - b.ground, p.position.distance_to(b.head_at)])
 		if fights:
 			b.hurt(int(b.max_health * 0.03))
 			await frames(3)
-			check(not b.has_you and p.dragged == Vector3.ZERO and p.health == 1000, "hurt it, and it drops you")
+			check(not b.has_you and p.dragged == Vector3.ZERO and p.health == 1000, "hurt the climber, and the climber drops the player")
 		else:
 			await until(func() -> bool: return not b.has_you, 4)
-			check(p.health == 1000 - b.GRAB.bites and p.dragged == Vector3.ZERO, "or it bites (%d)" % p.health)
+			check(p.health == 1000 - b.GRAB.bites and p.dragged == Vector3.ZERO, "or the climber bites (%d)" % p.health)
 		await frames(90)
 		check(absf(p.position.y - b.ground) < 0.2 and a.is_roof(p.position), "and you're back on the roof")
-	# From out there it throws
+	# From out there the climber throws
 	b = await hangs(a, p, 7.0)
 	b.begin("toss")
 	var gaps: int = Boss.Wreck.list(a).size()
-	check(await until(func() -> bool: return get_node_count_in_group("boulders") >= 2, 3) and Boss.Wreck.list(a).size() > gaps, "it tears a piece out of the parapet and throws it")
+	check(await until(func() -> bool: return get_node_count_in_group("boulders") >= 2, 3) and Boss.Wreck.list(a).size() > gaps, "the climber tears a piece out of the parapet and throws the piece")
 	await frames(100)
 	check(p.health < 1000, "at you (%d)" % p.health)
 	b = await hangs(a, p, 7.0)
@@ -634,9 +634,9 @@ func climber(a, p) -> void:
 	b.begin("feed")
 	await frames(200)
 	var fed: Array = get_nodes_in_group("enemies").filter(func(e) -> bool: return e != b)
-	check(a.alive == living + 2 and fed.size() == 2 and fed.all(func(e) -> bool: return e.health > 0 and a.is_roof(e.position) and e.position.y > b.ground - 1), "it puts zombies on the roof by the handful")
+	check(a.alive == living + 2 and fed.size() == 2 and fed.all(func(e) -> bool: return e.health > 0 and a.is_roof(e.position) and e.position.y > b.ground - 1), "the climber puts zombies on the roof by the handful")
 
-	# Its hands
+	# The climber's hands
 	b = await hangs(a, p)
 	var shot := func(part: int, much: float) -> void:
 		b.chief.lately = 0.0
@@ -646,26 +646,26 @@ func climber(a, p) -> void:
 	check(b.act == "hangs", "a hand takes a while")
 	shot.call(b.PALM + 1, 0.05)
 	await frames(2)
-	check(b.act == "dangles" and b.k_now == 1, "until it lets go")
+	check(b.act == "dangles" and b.k_now == 1, "until the hand lets go")
 	await frames(50)
-	check(b.head_at.y < b.ground + 2.2 and b.hands[1].at.y < b.ground + 1, "then all of it hangs from the other one")
-	check(await until(func() -> bool: return b.act == "hangs", 8) and b.hands[1].at.y > b.ground + 0.5, "if you don't get that one too, it takes hold again")
+	check(b.head_at.y < b.ground + 2.2 and b.hands[1].at.y < b.ground + 1, "then the whole climber hangs from the other hand")
+	check(await until(func() -> bool: return b.act == "hangs", 8) and b.hands[1].at.y > b.ground + 0.5, "if the player doesn't get that hand too, the climber takes hold again")
 	var was: int = b.health
 	for k in 2:
 		shot.call(b.PALM + k, 0.1)
 		await frames(3)
-	check(b.act == "falls", "both at once, and it falls")
-	check(await until(func() -> bool: return b.chief.phase == 1, 6) and b.health <= b.max_health * 2 / 3 and was - b.health > b.max_health / 5, "which costs it a third (%d of %d left)" % [b.health, b.max_health])
-	check(await until(func() -> bool: return b.act == "hangs", 9) and b.chief.phase == 1, "and it climbs back up, still in its second phase")
+	check(b.act == "falls", "both hands at once, and the climber falls")
+	check(await until(func() -> bool: return b.chief.phase == 1, 6) and b.health <= b.max_health * 2 / 3 and was - b.health > b.max_health / 5, "which costs the climber a third (%d of %d left)" % [b.health, b.max_health])
+	check(await until(func() -> bool: return b.act == "hangs", 9) and b.chief.phase == 1, "and the climber climbs back up, still in the second phase")
 	b.rest = INF
 	b.here_for = -INF
 	check(b.pieces.slice(b.DIGITS).filter(func(it) -> bool: return it.has("gone")).size() >= 6 and not b.eyes[1].visible, "with fingers missing, and an eye")
-	await keeps_face(b, 0.8, 1, "after its first fall")
-	# Without its hands it's the same
+	await keeps_face(b, 0.8, 1, "after the climber's first fall")
+	# Without shots at the hands the same happens
 	b.chief.lately = 0.0
 	b.hurt(b.max_health * 5)
 	await frames(3)
-	check(b.act == "falls" and b.chief.phase == 2, "hurt it badly enough and it falls as well (%s, phase %d, %d of %d)" % [b.act, b.chief.phase, b.health, b.max_health])
+	check(b.act == "falls" and b.chief.phase == 2, "hurt the climber badly enough and the climber falls as well (%s, phase %d, %d of %d)" % [b.act, b.chief.phase, b.health, b.max_health])
 	check(await until(func() -> bool: return b.act == "hangs", 12), "and comes again")
 	b.rest = INF
 	b.here_for = -INF
@@ -675,11 +675,11 @@ func climber(a, p) -> void:
 		shot.call(b.PALM + k, 0.1)
 		await frames(3)
 	var id: int = b.get_instance_id()
-	check(await until(func() -> bool: return not instance_from_id(id) or instance_from_id(id).health <= 0, 8), "the third time nothing catches it")
+	check(await until(func() -> bool: return not instance_from_id(id) or instance_from_id(id).health <= 0, 8), "the third time nothing catches the climber")
 	check(await until(func() -> bool: return a.next != null, 9), "and the next floor comes")
-	check(await until(func() -> bool: return not instance_from_id(id), 9), "it falls all the way to the street")
+	check(await until(func() -> bool: return not instance_from_id(id), 9), "the climber falls all the way to the street")
 
-	# Everything you have works on it
+	# Everything the player has works on the climber
 	await on_floor(a, 15)
 	var useless := []
 	for id_of: String in a.Guns.ALL:
@@ -697,7 +697,7 @@ func climber(a, p) -> void:
 			await frames(40)
 			if b.health == b.max_health and id_of != "gravity" or id_of == "gravity" and b.hands[0].worn == 0:
 				useless.append([id_of, level])
-	check(useless.is_empty(), "every gun does something to it %s" % [useless])
+	check(useless.is_empty(), "every gun does something to the climber %s" % [useless])
 	b = await hangs(a, p, 3.0, 3.5)
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
@@ -706,12 +706,12 @@ func climber(a, p) -> void:
 	check(b.health < b.max_health and b.hands[1].worn > 0, "so does the butt of one")
 	was = b.health
 	a.blast(b.hands[0].at, 3, 300)
-	check(b.health < was and b.hands[0].worn > 0, "and a blast at its hand")
-	check(b.nearest_to(p.position).distance_to(p.position) < 3 and a.near(b.head_at + Vector3.DOWN, 2.5).has(b), "whoever looks for it finds the part that's nearest")
+	check(b.health < was and b.hands[0].worn > 0, "and a blast at the climber's hand")
+	check(b.nearest_to(p.position).distance_to(p.position) < 3 and a.near(b.head_at + Vector3.DOWN, 2.5).has(b), "a search for the climber finds the nearest part")
 	b.swept(Vector3.FORWARD)
-	check(b.health < b.max_health * 0.7 and b.health > 0, "a KABOOM costs it a third")
+	check(b.health < b.max_health * 0.7 and b.health > 0, "a KABOOM costs the climber a third")
 
-	# It gets you wherever you are, and never stays away
+	# The climber gets the player everywhere, and never stays away
 	for n: int in [15, 40]:
 		await on_floor(a, n)
 		b = await hangs(a, p)
@@ -737,9 +737,9 @@ func climber(a, p) -> void:
 				acts[b.act] = true
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)
-		check(longest < 32 and acts.size() >= 7 and a.is_roof(p.position), "floor %d: it never leaves you alone for long (%.0f s, %s)" % [n, longest, acts.keys()])
+		check(longest < 32 and acts.size() >= 7 and a.is_roof(p.position), "floor %d: the climber never leaves the player alone for long (%.0f s, %s)" % [n, longest, acts.keys()])
 	b.hurt(Boss.FINAL)
-	check(b.health <= 0 and b.act == "dies", "and the console can end it")
+	check(b.health <= 0 and b.act == "dies", "and the console can end the climber")
 	await frames(400)
 
 # --- The wheel ---
@@ -775,10 +775,10 @@ func bare_floor(a, n: int) -> void:
 
 func wheel(a, p) -> void:
 	await bare_floor(a, 20)
-	# How it comes
+	# How the wheel comes
 	var b = await floats(a, p, "comes")
-	check(b.rising > 0 or b.at.distance_to(p.position) > 30, "at first it's far away")
-	check(await until(func() -> bool: return b.act == "circles", 9) and b.lids < 1.01, "then it comes up over the edge, and goes round the tower")
+	check(b.rising > 0 or b.at.distance_to(p.position) > 30, "at first the wheel is far away")
+	check(await until(func() -> bool: return b.act == "circles", 9) and b.lids < 1.01, "then the wheel comes up over the edge, and goes round the tower")
 	var out := 0
 	b.rest = INF
 	await frames(60)
@@ -809,11 +809,11 @@ func wheel(a, p) -> void:
 				break
 		check(hit == (how == "stay"), "flat across the roof: %s (%d health, %s)" % [how, p.health, b.act])
 		if how == "wall":
-			check(b.act in ["coin", "lies"] and b.chief.open > 1.2, "a wall stops it, and it lies there")
+			check(b.act in ["coin", "lies"] and b.chief.open > 1.2, "a wall stops the wheel, and the wheel lies there")
 		for c in walls:
 			a.map[c] = "."
 
-	# What it looks at burns
+	# What the wheel looks at burns
 	for how in ["stay", "walk", "wall", "shoot"]:
 		b = await floats(a, p, "gazes", Vector3(0, 9, -18))
 		var wall: StaticBody3D
@@ -833,14 +833,14 @@ func wheel(a, p) -> void:
 				b.touched_part = b.EYE
 				b.hurt(int(b.max_health * 0.04))
 				await frames(2)
-				check(not b.burns, "hurt its eye and it stops looking")
+				check(not b.burns, "hurt the wheel's eye and the wheel stops looking")
 				break
 			if b.act != "gazes":
 				break
 		match how:
-			"stay": check(p.health < 960, "what it looks at burns (%d health)" % p.health)
-			"walk": check(p.health > 985, "keep moving and it doesn't get you (%d)" % p.health)
-			"wall": check(p.health == 1000, "it can't look through a wall (%d)" % p.health)
+			"stay": check(p.health < 960, "what the wheel looks at burns (%d health)" % p.health)
+			"walk": check(p.health > 985, "keep moving and the wheel's gaze doesn't get the player (%d)" % p.health)
+			"wall": check(p.health == 1000, "the wheel can't look through a wall (%d)" % p.health)
 		if wall:
 			wall.free()
 
@@ -849,9 +849,9 @@ func wheel(a, p) -> void:
 	var living: int = a.alive
 	await frames(330)
 	var fell: Array = get_nodes_in_group("enemies").filter(func(e) -> bool: return e != b)
-	check(a.alive >= living + 2 and fell.size() == a.alive - living + living - 1 - 1 or fell.size() >= 2 and fell.all(func(e) -> bool: return a.is_roof(e.position)), "zombies fall off it onto the roof (%d)" % fell.size())
+	check(a.alive >= living + 2 and fell.size() == a.alive - living + living - 1 - 1 or fell.size() >= 2 and fell.all(func(e) -> bool: return a.is_roof(e.position)), "zombies fall off the wheel onto the roof (%d)" % fell.size())
 
-	# On its edge, then flat, then up again with parts of the floor
+	# On the wheel's edge, then flat, then up again with parts of the floor
 	for aside in [false, true]:
 		b = await floats(a, p, "falls")
 		var seen := {}
@@ -863,18 +863,18 @@ func wheel(a, p) -> void:
 				p.position = b.open_near(p.position) if not a.is_roof(p.position) else p.position
 			if b.act == "lies" and b.t > 1.0:
 				break
-		check(seen.has("rolls") and seen.has("coin") and b.act == "lies" and absf(b.at.y - b.ground - 1.8) < 0.5, "it falls on its edge, rolls and topples %s" % [seen.keys()])
+		check(seen.has("rolls") and seen.has("coin") and b.act == "lies" and absf(b.at.y - b.ground - 1.8) < 0.5, "the wheel falls on the wheel's edge, rolls and topples %s" % [seen.keys()])
 		if not aside:
 			check(p.health < 1000, "over you, if you just stand there (%d)" % p.health)
-		check(b.lids > 0.9 and b.chief.open > 1.5, "and lies there with its eye open")
+		check(b.lids > 0.9 and b.chief.open > 1.5, "and the wheel lies there with an open eye")
 	var holes: int = a.map.values().count(" ")
 	b.begin("lifts")
 	await frames(60)
-	check(a.map.values().count(" ") > holes and b.stones.size() > 0, "it takes %d pieces of the floor along" % b.stones.size())
+	check(a.map.values().count(" ") > holes and b.stones.size() > 0, "the wheel takes %d pieces of the floor along" % b.stones.size())
 	var hole: Vector2i = a.cell_of(Boss.Wreck.list(a).filter(func(w: Array) -> bool: return w[0] == "hole")[-1][1])
 	var over: Vector3 = a.cell_center(hole.x, hole.y) + a.level.position
-	check(a.ray(over + Vector3.UP, over + Vector3.DOWN * 3, a.WORLD).is_empty() and a.grid.is_point_solid(hole), "where they were you can look down")
-	check(not a.ray(over + Vector3(2, 1, 0), over + Vector3(2, -1, 0), a.WORLD).is_empty(), "and next to it you stand as before")
+	check(a.ray(over + Vector3.UP, over + Vector3.DOWN * 3, a.WORLD).is_empty() and a.grid.is_point_solid(hole), "where the pieces were the player can look down")
+	check(not a.ray(over + Vector3(2, 1, 0), over + Vector3(2, -1, 0), a.WORLD).is_empty(), "and next to the hole the player stands as before")
 	p.position = over + Vector3(2.2, 0, 0)
 	for i in 60:
 		p.velocity = Vector3(-5, p.velocity.y, 0)
@@ -882,28 +882,28 @@ func wheel(a, p) -> void:
 	check(p.position.y > b.ground - 0.1, "you can't fall in")
 	var thrown = dummy(a, over + Vector3(0, 1.0, 0))
 	thrown.limp()
-	check(await until(func() -> bool: return not is_instance_valid(thrown), 5), "but they can")
+	check(await until(func() -> bool: return not is_instance_valid(thrown), 5), "but enemies can")
 	await until(func() -> bool: return b.act != "lifts", 4)
 
-	# Its wings
+	# The wheel's wings
 	b = await floats(a, p, "circles")
 	for i in 3:
 		b.chief.lately = 0.0
 		b.wound(b.WING, Vector3.ZERO, 20)
 		b.hurt(int(b.max_health * 0.03))
 	await frames(3)
-	check(b.wing_left[0] == 0 and b.act == "plunges", "a wing shot to pieces, and it comes down")
+	check(b.wing_left[0] == 0 and b.act == "plunges", "a wing shot to pieces, and the wheel comes down")
 	check(await until(func() -> bool: return b.act == "lies", 9), "and lies on the roof")
-	# Its phases
+	# The wheel's phases
 	b = await floats(a, p, "circles")
 	b.hurt(b.max_health * 5)
 	await frames(10)
-	check(b.chief.phase == 1 and range(12).filter(b.is_there).size() == 10, "at two thirds two of them have let go")
-	await keeps_face(b, 0.9, 0, "behind its lids")
+	check(b.chief.phase == 1 and range(12).filter(b.is_there).size() == 10, "at two thirds two of the ring's people have let go")
+	await keeps_face(b, 0.9, 0, "behind the wheel's lids")
 	b.chief.lately = 0.0
 	b.chief.turning = 0.0
 	b.hurt(b.max_health * 5)
-	check(await until(func() -> bool: return b.act == "winds", 6) and b.form == 1, "at one third the ring breaks, and it's a snake")
+	check(await until(func() -> bool: return b.act == "winds", 6) and b.form == 1, "at one third the ring breaks, and the wheel is a snake")
 	b.rest = INF
 	await frames(240)
 	var knots: Array = range(12).map(func(n: int) -> Vector3: return b.pieces[b.knot(n)].node.position)
@@ -932,9 +932,9 @@ func wheel(a, p) -> void:
 				break
 		if p.edge.how:
 			p.edge.ends()
-		check((p.health < 960 or hung) == (how == "stay"), "it closes round you: %s (%d health)" % [how, p.health])
+		check((p.health < 960 or hung) == (how == "stay"), "the wheel closes round the player: %s (%d health)" % [how, p.health])
 
-	# Everything you have works on it
+	# Everything the player has works on the wheel
 	var useless := []
 	for id: String in a.Guns.ALL:
 		for level in [0, 2]:
@@ -951,7 +951,7 @@ func wheel(a, p) -> void:
 			await frames(40)
 			if b.health == b.max_health and id != "gravity" or id == "gravity" and b.slow <= 0:
 				useless.append([id, level])
-	check(useless.is_empty(), "every gun does something to it %s" % [useless])
+	check(useless.is_empty(), "every gun does something to the wheel %s" % [useless])
 	b = await floats(a, p, "circles")
 	b.touched_part = b.EYE
 	b.hurt(300)
@@ -960,14 +960,14 @@ func wheel(a, p) -> void:
 	b.touched_part = b.EYE
 	var was: int = b.health
 	b.hurt(300)
-	check(shut < 110 and was - b.health == 300, "its lids take most of it while they're shut (%d and %d)" % [shut, was - b.health])
+	check(shut < 110 and was - b.health == 300, "the wheel's lids take most of a shot while the lids are shut (%d and %d)" % [shut, was - b.health])
 	was = b.health
 	a.blast(b.at, 3, 300)
-	check(b.health < was, "a blast hurts it")
+	check(b.health < was, "a blast hurts the wheel")
 	b.swept(Vector3.FORWARD)
-	check(b.health < b.max_health * 0.7 and b.health > 0, "a KABOOM costs it a third")
+	check(b.health < b.max_health * 0.7 and b.health > 0, "a KABOOM costs the wheel a third")
 
-	# On a real floor: it gets you wherever you are
+	# On a real floor: the wheel gets the player everywhere
 	for n: int in [20, 45]:
 		await on_floor(a, n)
 		b = await floats(a, p, "circles")
@@ -996,17 +996,17 @@ func wheel(a, p) -> void:
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)
 				lost += int(b.at.distance_to(b.middle_of) > 60 or b.at.y < b.ground - 3)
-		check(longest < 40 and acts.size() >= 9 and lost == 0, "floor %d: it never leaves you alone for long (%.0f s), does all it can (%s) and is never lost (%d)" % [n, longest, acts.keys(), lost])
+		check(longest < 40 and acts.size() >= 9 and lost == 0, "floor %d: the wheel never leaves the player alone for long (%.0f s), does every attack (%s) and is never lost (%d)" % [n, longest, acts.keys(), lost])
 
-	# How it ends
+	# How the wheel ends
 	await bare_floor(a, 20)
 	b = await floats(a, p, "circles")
 	a.alive = 1
 	a.timer = 0.0
 	b.hurt(Boss.FINAL)
-	check(b.health <= 0 and get_node_count_in_group("bowing") == 1, "it's dead, and stays up there")
+	check(b.health <= 0 and get_node_count_in_group("bowing") == 1, "the wheel is dead, and stays up there")
 	await frames(60 * 4)
-	check(a.next == null and get_node_count_in_group("bodies") >= 5, "while they let go of each other, and it rains people (%d)" % get_node_count_in_group("bodies"))
+	check(a.next == null and get_node_count_in_group("bodies") >= 5, "while the ring's people let go, and the sky rains people (%d)" % get_node_count_in_group("bodies"))
 	var id_of: int = b.get_instance_id()
 	check(await until(func() -> bool: return not instance_from_id(id_of), 6), "the eye comes last")
 	check(await until(func() -> bool: return a.next != null, 4), "and the next floor comes")

@@ -1,6 +1,6 @@
 extends "res://test/test_edge.gd"
 # How you die (last.gd): dragged by the ankle, over the edge or into a grave, past your own floors, and one floor down in the dark.
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_last.gd -- dying    With the name of a function after it, only that.
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_last.gd -- dying    With the name of a function after dying, only that function.
 
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
@@ -68,9 +68,9 @@ func dragged(a, p) -> void:
 	dies(a, p)
 	var last = p.last
 	check(last.how == "drags" and p.down and not a.over and p.health == 1 and p.perks.is_empty(), "the blow that kills you puts you on your back, and your sodas are gone")
-	check(last.goal.what == "edge" and last.goal.long > 3 and last.goal.long < 25, "and they know where to take you (%.1f m)" % last.goal.long)
-	check(await until(func() -> bool: return last.lead() != null, 2.5), "one of them has your ankle")
-	check(await until(func() -> bool: return p.fall.armed(), 1) and not p.fall.legs_away() and last.haulers.size() == 1, "you have your gun, you see your legs, and it's one, the first time")
+	check(last.goal.what == "edge" and last.goal.long > 3 and last.goal.long < 25, "and the zombies know where to take the player (%.1f m)" % last.goal.long)
+	check(await until(func() -> bool: return last.lead() != null, 2.5), "a zombie has the player's ankle")
+	check(await until(func() -> bool: return p.fall.armed(), 1) and not p.fall.legs_away() and last.haulers.size() == 1, "the player has a gun, the player's legs are in view, and only one zombie comes, the first time")
 	var one: Node3D = last.lead().e
 	await frames(80)
 	check(p.position.distance_to(from) > 0.5, "and drags you (%.1f m)" % p.position.distance_to(from))
@@ -81,28 +81,28 @@ func dragged(a, p) -> void:
 	check(near > 1.0, "the others keep off (%.1f m)" % near)
 	var t0: float = last.t
 	check(await until(func() -> bool: return p.edge.how != "", 16), "to the edge")
-	check(last.t < 14 and p.health == last.HANGS.health and not p.down and p.edge.why == "heaved", "and over it")
-	check(await until(func() -> bool: return p.edge.how == "hangs", 3) and p.edge.grip < 0.4, "your hand catches, with next to nothing left in it (%.2f)" % p.edge.grip)
+	check(last.t < 14 and p.health == last.HANGS.health and not p.down and p.edge.why == "heaved", "and over the edge")
+	check(await until(func() -> bool: return p.edge.how == "hangs", 3) and p.edge.grip < 0.4, "the player's hand catches, with next to nothing left in the grip (%.2f)" % p.edge.grip)
 	for e in get_nodes_in_group("enemies"):
 		e.free()
 	a.alive = 50
 	await tap("jump")
 	check(await until(func() -> bool: return p.edge.how == "" and last.how == "", 4) and p.health >= 25 and a.is_roof(p.position), "climb out of that, and you're back (%d health)" % p.health)
 
-# Whoever drags you has his hand on your boot, all the way: with his face to you, walking off with it, before the others are there,
-# and when it goes fast. It was most of a metre away from it, because he was still held off by your hand, or gone ahead without you.
+# The zombie that drags the player has a hand on the player's boot, all the way: facing the player, walking off with the boot, before the other zombies are there,
+# and when the dragging goes fast. The hand was most of a metre away from the boot, because the zombie was still held off by the player's hand, or gone ahead without the player.
 func his_hand(a, p) -> void:
-	for how: String in ["with his face to you", "walking off", "a runner", "with others on their way", "the third time"]:
+	for how: String in ["facing the player", "walking off", "a runner", "with other zombies on the way", "the third time"]:
 		await ready(a, p, 2)
 		var last = p.last
 		last.on_floor = 2
 		last.on_this = 2 * int(how == "the third time")
-		last.times = 2 * int(how == "the third time") + int(how == "with others on their way")
+		last.times = 2 * int(how == "the third time") + int(how == "with other zombies on the way")
 		for e in some(a, p):
 			e.tag = e.tag / 4 * 4 + int(how != "walking off")
 			if how == "a runner":
 				e.kind = "runner"
-		await frames(20) # until your own hand is on his chest
+		await frames(20) # until the player's own hand is on the zombie's chest
 		dies(a, p)
 		var off := []
 		var far := 0.0
@@ -113,7 +113,7 @@ func his_hand(a, p) -> void:
 				off.append([0, 1].map(func(k: int) -> float: return (h.e.pieces[8 + 2 * k].node.global_transform * Vector3(0, -0.36, 0)).distance_to(last.ankle(h.k))).min())
 				far = maxf(far, h.e.position.distance_to(p.position))
 		off.sort()
-		check(off.size() > 60 and off[off.size() / 2] < 0.22 and off[off.size() * 19 / 20] < 0.45, "his hand is on your boot, %s (%.2f m from it, %.2f at most, in %d steps)" % ([how] + ([off[off.size() / 2], off[off.size() * 19 / 20]] if off else [INF, INF]) + [off.size()]))
+		check(off.size() > 60 and off[off.size() / 2] < 0.22 and off[off.size() * 19 / 20] < 0.45, "the zombie's hand is on the player's boot, %s (%.2f m from the boot, %.2f at most, in %d steps)" % ([how] + ([off[off.size() / 2], off[off.size() * 19 / 20]] if off else [INF, INF]) + [off.size()]))
 		check(far < 2.2, "and never without you (%.1f m)" % far)
 		last.stops()
 
@@ -126,8 +126,8 @@ func getting_off(a, p) -> void:
 	var first = last.lead().e
 	first.hurt(1000)
 	await frames(3)
-	check(last.how == "drags" and last.lead() == null and p.dragged == Vector3.ZERO and first.clutch == null, "kill him and he lets go")
-	check(last.stub[0] == null and p.limbs.bare[0] and last.steps_left > 0, "but he takes your boot with him")
+	check(last.how == "drags" and last.lead() == null and p.dragged == Vector3.ZERO and first.clutch == null, "kill the zombie and the zombie lets go")
+	check(last.stub[0] == null and p.limbs.bare[0] and last.steps_left > 0, "but the zombie takes the player's boot along")
 	for i in 2:
 		check(await until(func() -> bool: return last.lead() != null, 4) and last.lead().e != first and p.down, "and another one takes you")
 		last.lead().e.hurt(1000)
@@ -135,31 +135,31 @@ func getting_off(a, p) -> void:
 	check(await until(func() -> bool: return last.how == "", 4) and not p.down and p.health == int(p.max_health * last.FREE_WITH[0]) and not a.over, "nobody after that, and you're up with some of your health (%s, %d)" % [last.how, p.health])
 	check(await until(func() -> bool: return p.fall.how == "", 3) and p.collision_layer == a.PLAYER and p.is_on_floor(), "on your feet")
 	p.god = true
-	check(await until(func() -> bool: return a.near(p.position, 1.7).size() > 0, 16), "and they come for you again (%s)" % [a.near(p.position, 12).map(func(e) -> Array: return [snappedf(e.position.distance_to(p.position), 0.1), e.clutch, e.reeling, e.speed, e.attack, e.getting_up, e.lost, e.harks, e.velocity.snappedf(0.1), e.route.size()])])
+	check(await until(func() -> bool: return a.near(p.position, 1.7).size() > 0, 16), "and the zombies come for the player again (%s)" % [a.near(p.position, 12).map(func(e) -> Array: return [snappedf(e.position.distance_to(p.position), 0.1), e.clutch, e.reeling, e.speed, e.attack, e.getting_up, e.lost, e.harks, e.velocity.snappedf(0.1), e.route.size()])])
 	p.god = false
-	# Two of them the second time, three the third.
+	# Two zombies the second time, three the third.
 	for time: int in [2, 3]:
 		clear(a)
 		you(a, p, a.by_stairs(0, 6.5) + Vector3.UP * a.floor_y(a.wave))
 		some(a, p)
 		dies(a, p)
-		check(await until(func() -> bool: return last.on_you() == mini(time, last.haulers.size()) and last.haulers.size() == time, 9), "%d of them the next time (%d)" % [time, last.haulers.size()])
-		check(-p.basis.z.dot(last.way) > 0.85, "and you see them (%.2f)" % -p.basis.z.dot(last.way))
+		check(await until(func() -> bool: return last.on_you() == mini(time, last.haulers.size()) and last.haulers.size() == time, 9), "%d zombies the next time (%d)" % [time, last.haulers.size()])
+		check(-p.basis.z.dot(last.way) > 0.85, "and the player sees the zombies (%.2f)" % -p.basis.z.dot(last.way))
 		last.ends()
 		p.down = false
 		p.fall.how = ""
-	# With nobody near, somebody comes out of the ground at your boots
+	# With no zombie near, a zombie comes out of the ground at the player's boots
 	last.times = 0
 	clear(a)
 	a.to_spawn = 3
 	you(a, p, a.by_stairs(0, 6.5) + Vector3.UP * a.floor_y(a.wave))
 	a.alive = 0
 	dies(a, p)
-	check(await until(func() -> bool: return last.lead() != null, 9) and a.alive == 1, "with nobody near, somebody comes out of the ground at your boots (%s, came %d, alive %d, %s)" % [last.how, last.came, a.alive, get_nodes_in_group("enemies").map(func(e) -> Array: return [e.position - p.position, e.rising, last.Hauler.can(e)])])
+	check(await until(func() -> bool: return last.lead() != null, 9) and a.alive == 1, "with no zombie near, a zombie comes out of the ground at the player's boots (%s, came %d, alive %d, %s)" % [last.how, last.came, a.alive, get_nodes_in_group("enemies").map(func(e) -> Array: return [e.position - p.position, e.rising, last.Hauler.can(e)])])
 	last.ends()
 	p.down = false
 	a.to_spawn = 0
-	# An arm off, ice, and his legs
+	# An arm off, ice, and the zombie's legs
 	for what: String in ["arm", "ice", "leg", "boots", "launch"]:
 		clear(a)
 		last.times = 0
@@ -181,13 +181,13 @@ func getting_off(a, p) -> void:
 						await frames(40)
 			"launch": h.e.launch(Vector3.FORWARD, 12)
 		await frames(3)
-		check(last.lead() != h and not h.still(), "%s: he lets go" % what)
+		check(last.lead() != h and not h.still(), "%s: the zombie lets go" % what)
 		if what == "arm":
-			check(last.stub[h.k] != null, "but his hand doesn't")
+			check(last.stub[h.k] != null, "but the zombie's hand doesn't")
 		last.ends()
 		p.down = false
 		p.fall.how = ""
-		check(last.stub[0] == null and last.stub[1] == null and p.dragged == Vector3.ZERO, "and nothing of it is left")
+		check(last.stub[0] == null and last.stub[1] == null and p.dragged == Vector3.ZERO, "and nothing of the hand is left")
 
 # What you can do on your back.
 func from_the_floor(a, p) -> void:
@@ -199,7 +199,7 @@ func from_the_floor(a, p) -> void:
 	await until(func() -> bool: return last.lead() != null and p.fall.armed(), 3)
 	var had: int = p.weapon().ammo
 	last.turned = 1.0
-	p.camera.rotation.x = 1.3 # not at him, or he may lose the arm
+	p.camera.rotation.x = 1.3 # not at the zombie, or the zombie may lose the arm
 	Input.action_press("shoot")
 	await frames(4)
 	Input.action_release("shoot")
@@ -222,7 +222,7 @@ func from_the_floor(a, p) -> void:
 	await tap("kit1")
 	await frames(3)
 	check(p.kit.how == "drone", "what's in your pockets works from here")
-	check(await until(func() -> bool: return get_nodes_in_group("drones").size() > 0, 3), "and up it goes")
+	check(await until(func() -> bool: return get_nodes_in_group("drones").size() > 0, 3), "and up the drone goes")
 	for d in get_nodes_in_group("drones"):
 		d.queue_free()
 	await until(func() -> bool: return p.kit.how == "", 3)
@@ -254,10 +254,10 @@ func falling(a, p) -> void:
 	while not a.over and t0 < 400:
 		t0 += 1
 		await frames(1)
-	check(a.over and last.fell() > 80 and last.t < 7, "do nothing and it's the end (%d m, %.1f s)" % [last.fell(), last.t])
+	check(a.over and last.fell() > 80 and last.t < 7, "do nothing and the player dies (%d m, %.1f s)" % [last.fell(), last.t])
 	await frames(60)
 
-# To the wall, a hand on it, and in.
+# To the wall, a hand on the wall, and in.
 func save(a, p) -> bool:
 	p.edge.grip = 0.0
 	await frames(70)
@@ -287,8 +287,8 @@ func one_floor_down(a, p) -> void:
 	check(last.how == "" and p.edge.how == "" and p.fall.how == "down" and p.health > 20 and p.health < 45 and p.perks.is_empty() and p.collision_layer == a.PLAYER, "on your back, with a third of your health and no sodas (%d)" % p.health)
 	check(a.is_dark() and a.next == null and a.alive == 0 and a.is_roof(p.position) and absf(p.position.y - a.floor_y(2)) < 0.5, "in the dark, and there's no way up yet")
 	check(get_nodes_in_group("shops").all(func(s) -> bool: return s.waits or not a.level.is_ancestor_of(s)), "nothing is for sale")
-	check(await until(func() -> bool: return a.vigil != null and a.vigil.awake.size() > 0, 2) and p.fall.how != "" and a.vigil.awake[0].e.position.distance_to(p.position) < 7, "somebody lies before your boots, with his eyes on (%s, %s)" % [p.fall.t, a.vigil.awake.map(func(w) -> float: return w.e.position.distance_to(p.position)) if a.vigil else a.vigil])
-	check(await until(func() -> bool: return a.alive > 0, 9), "they get up again (%d of %d)" % [a.alive, a.vigil.left() if a.vigil else -1])
+	check(await until(func() -> bool: return a.vigil != null and a.vigil.awake.size() > 0, 2) and p.fall.how != "" and a.vigil.awake[0].e.position.distance_to(p.position) < 7, "a zombie lies before the player's boots, with glowing eyes (%s, %s)" % [p.fall.t, a.vigil.awake.map(func(w) -> float: return w.e.position.distance_to(p.position)) if a.vigil else a.vigil])
+	check(await until(func() -> bool: return a.alive > 0, 9), "the zombies get up again (%d of %d)" % [a.alive, a.vigil.left() if a.vigil else -1])
 	check(await until(func() -> bool: return p.fall.how == "", 3) and p.is_on_floor(), "and so did you")
 	check(a.coffins.is_empty() and a.market.is_empty() and a.to_spawn == 0, "nobody else comes, and there's no market")
 	# Up again, on your own feet
@@ -296,18 +296,18 @@ func one_floor_down(a, p) -> void:
 	check(await until(func() -> bool: return a.next != null, 16), "after a while the stairs come down")
 	var here: Vector3 = p.position
 	check(await climbs(a, p), "back up (%s of %s)" % [(p.position - here).snappedf(0.1), a.wave])
-	check(a.to_spawn <= 8 and a.to_spawn >= 6 and a.alive <= 2 and not a.is_dark(), "where only those are left who were there when you fell (%d)" % a.to_spawn)
+	check(a.to_spawn <= 8 and a.to_spawn >= 6 and a.alive <= 2 and not a.is_dark(), "where only the enemies are left that were there when the player fell (%d)" % a.to_spawn)
 	var still: Array = get_nodes_in_group("enemies").filter(func(e) -> bool: return e.position.y < a.floor_y(3) - 3)
 	check(still.is_empty(), "and nobody follows you")
 	await frames(200)
 	p.god = false
-	check(not a.over and p.is_on_floor(), "and it goes on")
+	check(not a.over and p.is_on_floor(), "and the game goes on")
 	# Who dragged you is up there, without the arm you shot off
 	var late: int = a.alive
 	p.last.grudge = [["runner", 1, [5, 10], 50]]
 	p.last.come_back()
 	var him = get_nodes_in_group("enemies")[-1]
-	check(a.alive == late + 1 and him.kind == "runner" and him.armless(5) and not him.armless(3) and p.last.grudge.is_empty(), "and whoever dragged you is there, without the arm you shot off")
+	check(a.alive == late + 1 and him.kind == "runner" and him.armless(5) and not him.armless(3) and p.last.grudge.is_empty(), "and the zombie that dragged the player is there, without the arm the player shot off")
 
 # To the stairs and up, like anybody.
 func climbs(a, p) -> bool:
@@ -333,7 +333,7 @@ func climbs(a, p) -> bool:
 		Input.action_release(k)
 	return a.wave == n + 1
 
-# He has you, and you him: first he has to go.
+# The zombie has the player, and the player the zombie: first the zombie has to go.
 func both_of_you(a, p) -> void:
 	for what: String in ["kick", "wall"]:
 		await ready(a, p, 3)
@@ -343,23 +343,23 @@ func both_of_you(a, p) -> void:
 		await until(func() -> bool: return p.edge.above.size() > 0, 9)
 		p.edge.grip = 0.0
 		await frames(3)
-		check(last.partner != null, "whoever stood over you comes with you")
+		check(last.partner != null, "the zombie that stood over the player comes with the player")
 		a.alive = 1
 		a.timer = 0.0
 		Input.action_press("forward")
 		Input.action_press("use")
-		check(await until(func() -> bool: return last.partner == null or last.partner.mood == "clings", 3) and last.partner != null, "and has his arms round you")
+		check(await until(func() -> bool: return last.partner == null or last.partner.mood == "clings", 3) and last.partner != null, "and has both arms round the player")
 		p.rotation.y = atan2(last.off.x, last.off.z)
 		p.edge.turned = 1.0
 		check(last.grinding == 0, "so there's no hand for the wall")
 		if what == "kick":
 			await tap("melee")
 			await frames(12)
-			check(last.partner == null or last.partner.mood == "spins", "V sends him off")
+			check(last.partner == null or last.partner.mood == "spins", "V sends the zombie off")
 		check(await until(func() -> bool: return a.wave == 2 or a.over, 6) and not a.over, "%s: and you're in (%.1f s)" % [what, last.t])
 		Input.action_release("forward")
 		Input.action_release("use")
-		check(a.cash < 400 and a.coffins.is_empty() and last.owed.has(3) and last.owed[3].left == 0, "he was the last of them, but it isn't cleared before you're back (%d, %s)" % [a.cash, last.owed])
+		check(a.cash < 400 and a.coffins.is_empty() and last.owed.has(3) and last.owed[3].left == 0, "the zombie was the last enemy, but the floor isn't cleared before the player is back (%d, %s)" % [a.cash, last.owed])
 		a.cash = 0
 		await frames(60)
 
@@ -382,12 +382,12 @@ func as_you_left_it(a, p) -> void:
 	clear(a)
 	p.last.opens_up()
 	had = a.cash
-	check(await climbs(a, p) and a.to_spawn == 0 and not a.boss_due, "come back up, and nobody is there, not even him")
+	check(await climbs(a, p) and a.to_spawn == 0 and not a.boss_due, "come back up, and nobody is there, not even the boss")
 	a.timer = 0.0
 	check(await until(func() -> bool: return a.next != null, 3), "the stairs are open")
 	await frames(150)
 	check(a.cash == had and a.picks == 1 and a.coffins.size() == 3 and p.last.fallen == 2, "nobody pays you twice, and there's one coffin left for you (%d, %d, %d)" % [a.cash - had, a.picks, a.coffins.size()])
-	# Him, as badly hurt as he was
+	# The boss, as badly hurt as before
 	a.free()
 	a = await new_game(true)
 	again = a
@@ -405,10 +405,10 @@ func as_you_left_it(a, p) -> void:
 	p.last.opens_up()
 	await frames(120)
 	a.enter_next()
-	check(a.boss_due and a.to_spawn == 5, "he's still up there")
+	check(a.boss_due and a.to_spawn == 5, "the boss is still up there")
 	a.spawn_enemy()
 	await frames(5)
-	check(absf(float(a.boss.health) / a.boss.max_health - 0.4) < 0.01 and a.boss.chief.phase == 1, "with every hole you put in him (%.2f, phase %d)" % [float(a.boss.health) / a.boss.max_health, a.boss.chief.phase])
+	check(absf(float(a.boss.health) / a.boss.max_health - 0.4) < 0.01 and a.boss.chief.phase == 1, "with every hole the player put in the boss (%.2f, phase %d)" % [float(a.boss.health) / a.boss.max_health, a.boss.chief.phase])
 	# Two generators run
 	a.free()
 	a = await new_game(true)
@@ -421,15 +421,15 @@ func as_you_left_it(a, p) -> void:
 	a.goal.shares[2] = 1.0
 	a.alive = 3
 	await hangs(a, p)
-	check(await save(a, p), "you fall with two of them running")
+	check(await save(a, p), "the player falls with two generators running")
 	check(a.goal == null, "below there's nothing to do")
 	p.last.opens_up()
 	await frames(120)
 	a.enter_next()
 	await frames(3)
-	check(a.goal != null and not a.goal.done and a.goal.shares[0] >= 1 and a.goal.shares[1] < 1 and a.goal.shares[2] >= 1, "they still do, and the third still doesn't (%s)" % [a.goal.shares if a.goal else null])
+	check(a.goal != null and not a.goal.done and a.goal.shares[0] >= 1 and a.goal.shares[1] < 1 and a.goal.shares[2] >= 1, "the two generators still run, and the third still doesn't (%s)" % [a.goal.shares if a.goal else null])
 
-# On the walkways too: they take you from there, whether over the city or down onto the floor.
+# On the walkways too: the zombies take the player from there, whether over the city or down onto the floor.
 func on_a_rig(a, p) -> void:
 	for n: int in [3, 7, 11]:
 		for no: int in [1, -1]:
@@ -450,8 +450,8 @@ func on_a_rig(a, p) -> void:
 			dies(a, p)
 			var last = p.last
 			var from: float = p.position.y
-			check(last.how == "drags" and last.goal.get("no", 0) == no, "floor %d, walkway %d: they know the way (%s, %.1f m)" % [n, no, last.goal.what, last.goal.long])
-			check(await until(func() -> bool: return last.lead() != null, 7), "somebody comes over the railing (%.1f s)" % last.t)
+			check(last.how == "drags" and last.goal.get("no", 0) == no, "floor %d, walkway %d: the zombies know the way (%s, %.1f m)" % [n, no, last.goal.what, last.goal.long])
+			check(await until(func() -> bool: return last.lead() != null, 7), "a zombie comes over the railing (%.1f s)" % last.t)
 			var up := 0.0
 			var fell: bool = last.goal.what == "side"
 			var ok: bool = await until(func() -> bool:
@@ -494,8 +494,8 @@ func your_grave(a, p) -> void:
 	last.goal = last.digs(p.position)
 	check(not last.goal.is_empty(), "there's room for a grave")
 	last.opens_grave()
-	check(await until(func() -> bool: return last.how == "sinks", 20), "they drag you there")
-	check(await until(func() -> bool: return a.wave == 2, 5) and not a.over, "and its bottom gives way")
+	check(await until(func() -> bool: return last.how == "sinks", 20), "the zombies drag the player there")
+	check(await until(func() -> bool: return a.wave == 2, 5) and not a.over, "and the bottom of the grave gives way")
 	check(p.position.y > a.floor_y(2) + 1 or p.is_on_floor(), "you come out of the ceiling")
 	await frames(60)
 	check(p.is_on_floor() and last.pit == null and p.collision_mask == p.MEETS and p.fall.how == "down", "onto the floor below")
@@ -505,7 +505,7 @@ func your_grave(a, p) -> void:
 	dies(a, p)
 	last.goal = last.digs(p.position)
 	last.opens_grave()
-	check(await until(func() -> bool: return a.over, 25) and a.wave == 1 and last.buried, "on the first floor it's the end")
+	check(await until(func() -> bool: return a.over, 25) and a.wave == 1 and last.buried, "on the first floor the grave is the end")
 	await frames(10)
 
 func a_boss(a, p) -> void:
@@ -517,15 +517,15 @@ func a_boss(a, p) -> void:
 	a.boss.rising = 0
 	dies(a, p)
 	check(last.how == "heaves", "a boss doesn't bend down for you")
-	check(await until(func() -> bool: return p.edge.how != "", 3), "he hits you over the edge")
-	check(await save(a, p) and a.wave == 4 and a.boss == null, "and down you go, without him")
+	check(await until(func() -> bool: return p.edge.how != "", 3), "the boss hits the player over the edge")
+	check(await save(a, p) and a.wave == 4 and a.boss == null, "and down the player goes, without the boss")
 	await frames(60)
 	last.fallen = 2
 	a.wave = 5
 	last.pays_off()
-	check(last.fallen == 0, "when he's dead it starts again from the beginning")
+	check(last.fallen == 0, "when the boss is dead the count starts again from the beginning")
 
-# Whatever else happens in the middle of it.
+# Whatever else happens in the middle of the chain.
 func in_the_way(a, p) -> void:
 	for what: String in ["kaboom", "cleared", "floor", "freeze", "over", "blast", "all_gone"]:
 		for when: String in ["drags", "falls"]:
@@ -557,7 +557,7 @@ func in_the_way(a, p) -> void:
 						a.slay(e)
 			await until(func() -> bool: return a.over or p.last.how == "" and p.edge.how == "" and not p.down, 45)
 			await frames(20)
-			var said := "%s while it %s (%s, %s, wave %d%s)" % [what, when, p.last.how, p.edge.how, a.wave, ", over" if a.over else ""]
+			var said := "%s while the player %s (%s, %s, wave %d%s)" % [what, when, p.last.how, p.edge.how, a.wave, ", over" if a.over else ""]
 			check(p.position.is_finite() and p.camera.global_position.is_finite() and (a.over or p.last.how == "" and p.edge.how == "" and not p.down and p.collision_layer == a.PLAYER and p.collision_mask == p.MEETS), said)
 			p.last.reset()
 			if a.over:
@@ -581,12 +581,12 @@ func every_floor(a, p) -> void:
 		dies(a, p)
 		var last = p.last
 		var what: String = last.goal.get("what", "nothing")
-		var walls := 0 # how long whoever drags you is in one
+		var walls := 0 # how long the zombie that drags the player is in a wall
 		var went: bool = await until(func() -> bool:
 			walls += int(last.lead() != null and a.map.get(a.cell_of(last.lead().e.position), " ") in "#c")
 			return last.how in ["hangs", "sinks"] or p.edge.how != "", 22)
 		check(walls < 12, "never through a wall (%d steps)" % walls)
-		check(went, "floor %d, %s: they get you there (%s, %.1f of %.1f m, %.1f s)" % [n, a.Floors.theme(a.tower_seed, n).name, last.how, last.goal.long, p.position.distance_to(last.goal.at), last.t])
+		check(went, "floor %d, %s: the zombies get the player there (%s, %.1f of %.1f m, %.1f s)" % [n, a.Floors.theme(a.tower_seed, n).name, last.how, last.goal.long, p.position.distance_to(last.goal.at), last.t])
 		if last.how == "sinks":
 			check(await until(func() -> bool: return a.wave == n - 1, 5), "and out of the ceiling")
 		else:
@@ -602,5 +602,5 @@ func every_floor(a, p) -> void:
 			continue
 		check(a.is_roof(p.position) and a.map.get(a.cell_of(p.position), " ") in ".S", "onto floor")
 		await frames(120)
-		check(p.position.y - a.floor_y(n - 1) > -0.3 and p.position.y - a.floor_y(n - 1) < 3.3, "and not through it (%.2f)" % (p.position.y - a.floor_y(n - 1)))
+		check(p.position.y - a.floor_y(n - 1) > -0.3 and p.position.y - a.floor_y(n - 1) < 3.3, "and not through the floor (%.2f)" % (p.position.y - a.floor_y(n - 1)))
 	again = a

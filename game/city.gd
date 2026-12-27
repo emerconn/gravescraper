@@ -6,14 +6,14 @@ const Kaboom := preload("res://game/kaboom.gd")
 const Street := preload("res://game/street.gd")
 const Film := preload("res://game/film.gd")
 const Bolt := preload("res://game/bolt.gd")
-const STREET := -120.0 # how far down it is from the first floor
+const STREET := -120.0 # how far down the street is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
-const GRAVE := 98.0 # how far from the tower yours is: a cemetery takes up the block in front of it (grave.gd)
+const GRAVE := 98.0 # how far from the tower the player's grave is: a cemetery takes up the block in front of the tower (grave.gd)
 const RAIN := 3000 # drops around you
 const ROW := 3.6 # from one row of our own tower's windows to the next
 const LEDGE := 0.14 # how far the one under each sticks out
-const LEDGES := 30 # so many of them from the top; further down nobody can tell
+const LEDGES := 30 # so many ledges from the top; further down nobody can tell
 const MOON_BACK := 19.0 # seconds from a KABOOM until the moon shines again
 # clouds: how much of the sky. fog: how thick. rain, snow, storm and wind: 0-1. The colours are the haze and the light from the sky.
 const WEATHER := {
@@ -32,14 +32,14 @@ uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 varying vec3 at;
 varying vec3 way;
 varying flat vec4 look; // seed, style, how much is lit, how high the top is
-varying flat vec2 out_from; // lightning has put it out (bolt.gd)
+varying flat vec2 out_from; // lightning has put the building out (bolt.gd)
 """ + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	look = INSTANCE_CUSTOM;
 	out_from = dark_from((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz);
-	float behind = front - distance(at.xz, zero); // they reel when the wave goes through them
+	float behind = front - distance(at.xz, zero); // the buildings reel when the wave goes through the city
 	if (behind > 0.0 && behind < 260.0 && distance(at.xz, middle) > 60.0) {
 		at.xz += normalize(at.xz - zero) * 9.0 * pow((at.y - street) / 300.0, 2.0) * exp(-behind / 60.0) * sin(behind / 16.0);
 	}
@@ -69,11 +69,11 @@ void fragment() {
 		float glass = step(edge.x, f.x) * step(f.x, 1.0 - edge.x) * step(edge.y, f.y) * step(f.y, 1.0 - edge.y);
 		float row = floor((at.y - street) / size.y);
 		float gone = step(out_from.x, at.y) * step(max(out_from.y, 0.0), hash(vec2(row, seed + 5.0)));
-		float surges = (0.45 * step(0.3, hash(cell * 1.3 + seed)) + smoothstep(14.0, 0.0, abs(at.y - out_from.x))) * step(out_from.y, -0.5) * (1.0 - gone); // every lamp flares up before it goes
+		float surges = (0.45 * step(0.3, hash(cell * 1.3 + seed)) + smoothstep(14.0, 0.0, abs(at.y - out_from.x))) * step(out_from.y, -0.5) * (1.0 - gone); // every lamp flares up before the lamp goes out
 		power_on *= 1.0 - gone;
 		float late = step(0.955, hash(vec2(cell.y, seed))); // a whole floor working late
-		// Some lights stay as they are all night. In most, somebody is up, and a few times a minute turns theirs on or off, each at
-		// their own times. A third of them every minute or two was "too subtle" (the user, 2026-12-24). The number of times an hour is whole, because TIME starts over after one.
+		// Some lights stay on or off all night. In most rooms people are up, and a few times a minute a light turns on or off, each room at
+		// separate times. A third of the lights every minute or two was "too subtle" (the user, 2026-12-24). The number of times an hour is whole, because TIME starts over after an hour.
 		float awake = step(0.3, hash(cell * 2.3 + seed));
 		float often = floor(mix(60.0, 240.0, hash(cell * 4.7 + seed)));
 		float moment = (TIME / 3600.0 + hash(cell * 5.9 + seed)) * often * awake;
@@ -105,7 +105,7 @@ void fragment() {
 		float crown = smoothstep(9.0, 0.0, look.w - at.y) * step(0.5, hash(vec2(seed, 7.0)));
 		vec3 paint = hash(vec2(seed, 9.0)) < 0.5 ? vec3(1.0, 0.62, 0.25) : hash(vec2(seed, 9.0)) < 0.75 ? vec3(0.25, 0.9, 0.75) : vec3(0.95, 0.12, 0.1);
 		color += paint * crown * 0.75 * power_on;
-		if (ablaze > 0.0) { // and flames climbing out of them
+		if (ablaze > 0.0) { // and flames climbing out of the towers
 			vec2 q = floor(vec2(dot(at.xz, normalize(vec2(-way.z, way.x))) + seed * 31.0, at.y) / 4.5);
 			float lick = noise(vec2(q.x * 0.45, q.y * 0.2 - clock * 1.3)) + 0.25 * noise(vec2(q.x * 1.3, q.y * 0.6 - clock * 2.7)) - 1.15 + ablaze * 0.62;
 			color = lick > 0.16 ? vec3(3.0, 1.7, 0.5) : lick > 0.07 ? vec3(2.4, 0.75, 0.1) : lick > 0.0 ? vec3(1.2, 0.2, 0.03) : color;
@@ -116,7 +116,7 @@ void fragment() {
 	color = mix(color, vec3(0.2, 0.09, 0.05) + blaze(normalize(vec3(to_us.x, 0.0, to_us.y))) * 0.25, dust * passed(at.xz) * exp(-(at.y - street) / 42.0));
 	vec3 eye = out_there(CAMERA_POSITION_WORLD), to = at - eye;
 	ALBEDO = through_air(color, eye, normalize(to), length(to));
-	FOG = vec4(0.0); // that was it
+	FOG = vec4(0.0); // the air is done already
 }
 """
 const STREETS := """
@@ -189,7 +189,7 @@ void fragment() {
 	vec3 puff = haze * (0.55 + c * 0.7) + vec3(0.6, 0.68, 0.66) * pow(to_moon, 5.0) * (1.0 - c) * 0.35;
 	vec3 eye = out_there(CAMERA_POSITION_WORLD);
 	vec3 air = lit_air(eye, d, 1e6);
-	if (flash > 0.0) { // where it comes out of the clouds, and what they look like from inside
+	if (flash > 0.0) { // where the lightning comes out of the clouds, and what the clouds look like from inside
 		float at_it = max(dot(d, normalize(struck + vec3(0.0, 260.0, 0.0) - eye)), 0.0);
 		puff += PALE * flash * (pow(at_it, 40.0) * 1.3 + pow(at_it, 3.0) * 0.4) * (0.2 + 1.1 * smoothstep(0.3, 0.75, c));
 	}
@@ -206,15 +206,15 @@ uniform float amount = 0.0;
 uniform float flash = 0.0; // lightning shows every drop
 uniform float snow = 0.0;
 uniform float ember = 0.0;
-uniform float ash = 0.0; // share of them that are burning ash
+uniform float ash = 0.0; // share of the drops that are burning ash
 uniform float wind = 0.3;
 uniform vec3 gust; // metres a second
-uniform vec3 blown; // how far that has carried them
-uniform float ceiling = -1e6; // how high it is, over the cells that are white here
+uniform vec3 blown; // how far the gust has carried the drops
+uniform float ceiling = -1e6; // how high the ceiling is, over the cells that are white here
 uniform sampler2D covered : filter_nearest;
-uniform float above = -1e6; // the same for the floor that hangs over you: how high its ground is
-uniform sampler2D over : filter_nearest; // red where it has any, green where it has a ceiling of its own
-uniform mat4 outside = mat4(1.0); // it falls straight down out there, however your floor leans (lean.gd)
+uniform float above = -1e6; // the same for the floor that hangs over the player: how high that floor's ground is
+uniform sampler2D over : filter_nearest; // red where that floor has any ground, green where that floor has a ceiling
+uniform mat4 outside = mat4(1.0); // rain falls straight down out there, however the player's floor leans (lean.gd)
 uniform mat4 inside = mat4(1.0);
 varying float seen;
 varying flat float hot; // 1 for embers, 0.5 for ash
@@ -258,7 +258,7 @@ varying flat float when;
 """ + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + """
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	when = INSTANCE_CUSTOM.x + 2.0 * step(dark_from(at.xz).y, 0.97); // over 1 it's out
+	when = INSTANCE_CUSTOM.x + 2.0 * step(dark_from(at.xz).y, 0.97); // over 1 the light is out
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(at);
 }
 void fragment() {
@@ -269,7 +269,7 @@ void fragment() {
 """
 
 var arena: Node3D
-var now := {} # the weather at the moment, sliding towards what it should be
+var now := {} # the weather at the moment, sliding towards the weather in `want`
 var want: Dictionary = WEATHER.clear
 var flash := 0.0 # how bright lightning is right now
 var dim := 1.0 # less with something on your face
@@ -277,28 +277,28 @@ var strike := 6.0 # until the next lightning
 var bolt := Bolt.new()
 var env: Environment
 var film := Film.new() # what becomes of all colours
-var place := {} # the theme whose colours they are, {of: which floor, name, shade}
+var place := {} # the theme whose colours the film shows, {of: which floor, name, shade}
 var shade := Color.WHITE # what isn't lit goes towards that
-var airy := 1.0 # and has so much light of its own
+var airy := 1.0 # and how much light the theme has without lamps
 var towers := MultiMeshInstance3D.new()
 var shaft := MultiMeshInstance3D.new() # our own
 var sky := MeshInstance3D.new()
 var air := MeshInstance3D.new() # the front of a KABOOM's wave
-var wash := MeshInstance3D.new() # the wave itself, on your roof
-var daze := MeshInstance3D.new() # and what it does to your eyes
+var wash := MeshInstance3D.new() # the wave, on the player's roof
+var daze := MeshInstance3D.new() # and what the wave does to the player's eyes
 var drops := MultiMeshInstance3D.new()
 var list := [] # every box: [size, middle, turn, look]
 var tips := [] # where the red lights go
-var tops: Array[Dictionary] = [] # every tower: where it stands, how wide half of it is, and what lightning would hit
+var tops: Array[Dictionary] = [] # every tower: where the tower stands, how wide half of the tower is, and what lightning would hit
 var middle := Vector3.ZERO # of our tower
 var kaboom := Kaboom.new()
 var moon_home := Basis() # how the moon shines
 var blown := Vector3.ZERO
-var outside := Transform3D() # where all of this is while the floor leans, as you see it from there (lean.gd)
+var outside := Transform3D() # where the whole city is while the floor leans, as the player sees the city from there (lean.gd)
 var inks: Array[ShaderMaterial] = [] # of everything the KABOOM paints on
-var street := Street.new() # what lies down there, and who falls on it
+var street := Street.new() # what lies down there, and who falls on the street
 var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
-var laid := 0 # the tower that all of it was made for
+var laid := 0 # the tower that the whole city was made for
 
 func setup(from: Node3D, moon: Vector3) -> void:
 	arena = from
@@ -321,7 +321,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	ground.position = middle + Vector3.UP * STREET
 	ground.material_override = shaded(STREETS, {block = BLOCK, room = ROOM}) # a block is centred on the tower
 	add(ground)
-	shaft.material_override = shaded(TOWERS, {moon = moon}) # by itself: when the floor leans, the tower under it leans along
+	shaft.material_override = shaded(TOWERS, {moon = moon}) # a separate mesh: when the floor leans, the tower under the floor leans along
 	shaft.material_override.shader = towers.material_override.shader
 	add(shaft)
 	raise_to(0, arena.ground_plan(arena.tower_seed, 1, 99))
@@ -329,7 +329,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	sky.mesh.radius = 1400
 	sky.mesh.height = 2800
 	sky.material_override = shaded(SKY, {moon = moon})
-	sky.material_override.render_priority = -128 # behind everything, or it paints over signs in the air
+	sky.material_override.render_priority = -128 # behind everything, or the sky paints over signs in the air
 	add(sky)
 	var streaks := []
 	for i in RAIN:
@@ -340,7 +340,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	add(drops)
 	inks = [shaft.material_override, towers.material_override, beacons.material_override, ground.material_override, sky.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
 	add_child(bolt)
-	bolt.setup(self) # needs all of those above
+	bolt.setup(self) # needs everything added above
 	add_child(street)
 	street.setup(arena, self)
 	street.make_way(arena.ground_plan(arena.tower_seed, 1, 99))
@@ -376,7 +376,7 @@ func lay_out() -> void:
 	towers.multimesh = boxes(list, BoxMesh.new())
 	beacons.multimesh = boxes(tips, BoxMesh.new())
 
-# You've joined friends who are on another tower by now, so what's around it is another city.
+# The player has joined friends who are on another tower by now, so what's around the tower is another city.
 func move_to_theirs() -> void:
 	if arena.tower_seed == laid:
 		return
@@ -426,7 +426,7 @@ func mast(at: Vector3, base: float, tall: float, thick: float, look: Color) -> v
 	tier(at, thick * 0.45, thick * 0.45, base + tall * 0.6, base + tall, look)
 	tips.append([Vector3.ONE * maxf(1.4, thick * 0.6), Vector3(at.x, STREET + base + tall, at.z), 0.0, Color(randf(), 0, 0, 0)])
 
-# A block of the city: one giant, or a few that are merely tall. Close ones leave gaps to see past.
+# A block of the city: one giant, or a few towers that are merely tall. Close blocks leave gaps to see past.
 func fill_block(at: Vector3, far: int, rng: RandomNumberGenerator) -> void:
 	var giant := rng.randf() < (0.22 if far == 1 else 0.3 if far < 5 else 0.42)
 	var spots := [Vector3.ZERO] if giant else [Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(-10, 0, 10), Vector3(10, 0, 10)]
@@ -448,7 +448,7 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 	var look := Color(rng.randf(), rng.randf() * 0.999, rng.randf_range(0.06, 0.32), STREET + tall)
 	var tip := tips.size()
 	match rng.randi() % (8 if tall > 190 else 5):
-		0, 1: # stepped back again and again, like the old ones
+		0, 1: # stepped back again and again, like the old towers
 			var base := 0.0
 			var steps := rng.randi_range(3, 5)
 			for i in steps:
@@ -475,13 +475,13 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 			for i in 6:
 				tier(at, wide * 0.96, deep * 0.96, tall * (0.8 + i * 0.033), tall * (0.8 + i * 0.033) + 0.8, Color(look.r, 0.1, 0, 9999))
 			tier(at, wide * 0.3, deep * 0.3, tall * 0.8, tall, Color(look.r, 0.1, 0, 9999))
-			# On the side away from us, with its long arm swung out past us or away. It would reach right across our floor.
+			# On the side away from us, with the crane's long arm swung out past us or away. The arm would reach right across our floor.
 			var out := at + Vector3(wide * 0.4 * (1 if at.x > middle.x else -1), 0, 0)
 			var turn := atan2(at.x - middle.x, at.z - middle.z) + rng.randf_range(0.4, 1.4) * (1 if rng.randf() < 0.5 else -1)
 			tier(out, 1.6, 1.6, tall * 0.7, tall + 26, Color(look.r, 0.1, 0, 9999))
 			tier(out + Vector3(sin(turn), 0, cos(turn)) * 14, 1.3, 46, tall + 22, tall + 23.6, Color(look.r, 0.1, 0, 9999), turn)
 			tips.append([Vector3.ONE * 1.5, Vector3(out.x, STREET + tall + 27, out.z), 0.0, Color(rng.randf(), 0, 0, 0)])
-		5: # twisting as it rises
+		5: # twisting on the way up
 			for i in 14:
 				tier(at, wide * (0.86 - i * 0.022), deep * (0.86 - i * 0.022), tall * i / 14, tall * (i + 1) / 14, look, i * 0.075)
 			mast(at, tall, tall * 0.1, 3, look)
@@ -499,8 +499,8 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 			tips.append([Vector3.ONE * 1.5, Vector3(at.x, STREET + tall + 1, at.z), 0.0, Color(rng.randf(), 0, 0, 0)])
 	tops.append({at = at, half = wide / 2, foot = tips[tip][1] if tips.size() > tip else Vector3(at.x, STREET + tall, at.z)})
 
-# Our own tower reaches up to just under the floor you're on. A ledge runs around it under every row
-# of windows (3.6 m, like style 0 in TOWERS): whoever climbs it needs something to hold on to (debt.gd).
+# Our own tower reaches up to just under the floor the player is on. A ledge runs around the tower under every row
+# of windows (3.6 m, like style 0 in TOWERS): a zombie that climbs the tower needs something to hold on to (debt.gd).
 func raise_to(y: float, plan: Array) -> void:
 	var top: float = y - arena.SLAB_H - 0.02
 	var all := []
@@ -515,11 +515,11 @@ func raise_to(y: float, plan: Array) -> void:
 	if street.spots:
 		street.make_way(plan)
 
-# The floor you're on leans, or a crane has carried it off. It never moves, so all of this goes the other way.
+# The floor the player is on leans, or a crane has carried the floor off. The floor never moves, so the whole city goes the other way.
 func tilt(to: Transform3D) -> void:
 	outside = to
 	for ink: ShaderMaterial in inks + [drops.material_override]:
-		var here := to if arena.crane or ink != inks[0] else Transform3D() # our own tower leans along with you, unless a crane has taken the floor off it
+		var here := to if arena.crane or ink != inks[0] else Transform3D() # our own tower leans along with the player, unless a crane has taken the floor off the tower
 		ink.set_shader_parameter("outside", Projection(here))
 		ink.set_shader_parameter("inside", Projection(here.affine_inverse()))
 	sky.basis = to.basis
@@ -570,13 +570,13 @@ func _physics_process(delta: float) -> void:
 func lightning(at: Variant = null) -> void:
 	bolt.strike(at)
 
-# Rain stays out of a building, except where its ceiling is gone.
+# Rain stays out of a building, except where the building's ceiling is gone.
 func shelter(shell: Node3D) -> void:
 	drops.material_override.set_shader_parameter("ceiling", shell.top() if shell else -1e6)
 	if shell:
 		drops.material_override.set_shader_parameter("covered", shell.shade)
 
-# The next floor is a roof as well, except where it has gaps, and over the stairs.
+# The next floor is a roof as well, except where that floor has gaps, and over the stairs.
 func hang_over(plan: Dictionary, covered: Dictionary, hole: Rect2i) -> void:
 	var image := Image.create_empty(64, 64, false, Image.FORMAT_RG8)
 	for at: Vector2i in plan:
@@ -594,7 +594,7 @@ func is_below() -> bool:
 
 func apply() -> void:
 	var below := is_below()
-	var up := float(not below) # what happens up there: none of it is to be seen from your grave
+	var up := float(not below) # what happens up there: nothing of that is to be seen from the player's grave
 	var fire: float = kaboom.fire * up
 	var glare: float = kaboom.glare * up
 	var murk: float = kaboom.murk * up
@@ -602,11 +602,11 @@ func apply() -> void:
 	var cover: float = arena.cover * up
 	var lit: float = flash * up # the game may stand still in the middle of one
 	var thick: float = now.fog + murk * 0.035
-	# On a floor you've come back to there's nothing but the dark: out in the open it closes in around you, the whole city has gone
-	# out and the moon is a dead red disc. Only lightning shows you the rest of it, for half a second.
+	# On a floor the player has come back to there's nothing but the dark: out in the open the dark closes in around the player, the whole city has gone
+	# out and the moon is a dead red disc. Only lightning shows the player the rest of the floor, for half a second.
 	var gloom: float = arena.gloom * (1 - fire) * up
 	var out: float = gloom * (1 - cover)
-	var dusk: float = arena.rush.dusk * up # a cloud before the moon, when they're about to come (rush.gd)
+	var dusk: float = arena.rush.dusk * up # a cloud before the moon, when the enemies are about to come (rush.gd)
 	var tone: Color = shade if not below else Color.WHITE
 	var haze: Color = Film.toned(now.haze, tone, 0.6 * up).darkened(dusk * 0.72)
 	env.fog_density = thick + gloom * 0.022 + out * 0.035 * (1 - lit * 0.9)
@@ -617,13 +617,13 @@ func apply() -> void:
 	env.ambient_light_energy = 0.24 * lerpf(1, airy, up * (1 - gloom)) * (1 - dusk * lerpf(0.68, 0.3, cover)) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35) + fire * 0.12 + glare * 0.5
 	env.adjustment_color_correction = film.here if not below else film.stock[Film.YOURS]
 	env.adjustment_brightness = lerpf(1, dim, up) * (1 + glare * 0.6) * (1 - 0.3 * arena.debt.still * up)
-	# There's only one light for all of the outside. The fire has it first, low and long, and then the moon gets it back.
+	# There's only one light for all of the outside. The fire has the light first, low and long, and then the moon gets the light back.
 	var moon: DirectionalLight3D = arena.moonlight
 	var burning: bool = since < MOON_BACK
-	moon.basis = Basis.looking_at(-kaboom.shines()) if burning else outside.basis * moon_home # a fire's shadows show where you're safe, and that's worked out on the floor
+	moon.basis = Basis.looking_at(-kaboom.shines()) if burning else outside.basis * moon_home # a fire's shadows show where the player is safe, and safety is worked out on the floor
 	if burning:
 		moon.light_energy = fire * (1.5 + 3 * kaboom.nears()) * (1 - smoothstep(MOON_BACK - 6, MOON_BACK, since)) + glare * 7 \
-			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, since)) # or it gets darker first
+			+ arena.MOONLIGHT * (1 - smoothstep(0, kaboom.SWELL, since)) # or the floor gets darker first
 		moon.light_color = Color("ff7a30").lerp(Color("ffd29a"), glare)
 	else:
 		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, since) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78)
@@ -674,6 +674,6 @@ func apply() -> void:
 	d.set_shader_parameter("above", arena.next.position.y if arena.next else -1e6)
 	d.set_shader_parameter("ember", float(hot > 0 and falling < 0.1))
 	d.set_shader_parameter("ash", ash)
-	d.set_shader_parameter("wind", now.wind * (1 - arena.rush.hush * up)) # it drops before they come
+	d.set_shader_parameter("wind", now.wind * (1 - arena.rush.hush * up)) # the wind drops before the enemies come
 	d.set_shader_parameter("gust", gust())
 	d.set_shader_parameter("blown", blown)

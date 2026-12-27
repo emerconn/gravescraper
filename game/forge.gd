@@ -1,31 +1,31 @@
 extends RefCounted
 # Builds guns out of small blocks. armory.gd says where a gun is, in boxes; here each box is cut into blocks of about 6 mm (CELL) on a
-# grid of its own, painted one by one with what it's made of, worn bare at the edges, chipped at the corners, dirty where two parts meet.
-# Nothing here touches a node, so it runs on another thread (Gore.later), and gives back plain arrays, one lot for each group that moves.
+# separate grid, painted one by one with what the box is made of, worn bare at the edges, chipped at the corners, dirty where two parts meet.
+# Nothing here touches a node, so the forge runs on another thread (Gore.later), and gives back plain arrays, one lot for each group that moves.
 #
-# What's cut into a box, or stands out of it, is its sixth entry (work): a list of
-#   "round"                       its long corners are gone, so it's a barrel and not a beam
-#   [side, u, v, rows]            a little picture, one letter for each block, rows split by "/". And then, if you like, how often it
+# What's cut into a box, or stands out of the box, is the box's sixth entry (work): a list of
+#   "round"                       the box's long corners are gone, so the box is a barrel and not a beam
+#   [side, u, v, rows]            a little picture, one letter for each block, rows split by "/". And then, if needed, how often the picture
 #   [side, u, v, rows, n, step]   comes again and how many blocks further: a number along the first way, or Vector2i(along, down)
 # side: "l" and "r" are the left and right side, "x" both. u counts from the muzzle, v from the top. "t" top and "u" underneath: u from
 # the left, v from the muzzle. "f" muzzle end and "b" the end towards you: u from the left, v from the top. Less than 0 counts from the
-# other end (-1 is the last one), and MID puts it in the middle. A letter:
+# other end (-1 is the last block), and MID puts the picture in the middle. A letter:
 #   .  nothing     #  a block gone     @  two gone, deep and black     %  three
-#   -  cut in once it's Pack-a-Punched, with its light at the bottom     =  the same, only at level II
+#   -  cut in once the gun is Pack-a-Punched, with the gun's light at the bottom     =  the same, only at level II
 #   +  stands out, of the same stuff
-#   d s b ... another stuff (STUFF), level with the rest. D S B: the same, and it stands out: a screw, a rivet
-# ">1847" as rows cuts that in, three blocks wide each, readable from both sides, and ">o1847" writes it in bone.
+#   d s b ... another stuff (STUFF), level with the rest. D S B: the same, but the block stands out: a screw, a rivet
+# ">1847" as rows cuts the number in, three blocks wide each, readable from both sides, and ">o1847" writes the number in bone.
 
 const Gore := preload("res://game/gore.gd")
 
-const CELL := 0.0092 # in the gun's own measure, which is held at 0.65 of its size: 6 mm before your eyes
+const CELL := 0.0092 # in the gun's own measure, and the gun is held at 0.65 of full size: 6 mm before the player's eyes
 const MID := 99
 const SIDES := [Vector3i(-1, 0, 0), Vector3i(1, 0, 0), Vector3i(0, -1, 0), Vector3i(0, 1, 0), Vector3i(0, 0, -1), Vector3i(0, 0, 1)]
 const DIGITS := {"0": "###/#.#/#.#/#.#/###", "1": ".#./##./.#./.#./###", "2": "##./..#/.#./#../###", "3": "##./..#/.#./..#/##.", "4": "#.#/#.#/###/..#/..#", "5": "###/#../##./..#/##.", "6": ".##/#../###/#.#/###", "7": "###/..#/.#./.#./.#.", "8": "###/#.#/###/#.#/###", "9": "###/#.#/###/..#/##.",
 	"R": "##./#.#/##./#.#/#.#", "I": "###/.#./.#./.#./###", "P": "##./#.#/##./#../#..", "X": "#.#/#.#/.#./#.#/#.#", "V": "#.#/#.#/#.#/#.#/.#.", "+": ".#./###/.#./.#./.#.", "-": ".../.../###/.../...", " ": ".../.../.../.../..."}
 
-# What there is to build of. how: which of the ways in dab it's painted in. bare: what it looks like where it's worn, and wears: how often
-# an edge is. dirt: what gathers in its corners. Colours are written as you see them.
+# What there is to build of. how: which of the ways in dab the stuff is painted in. bare: what the stuff looks like where the stuff is worn, and wears: how often
+# an edge is worn. dirt: what gathers in the corners. Colours are written as the player sees the colours.
 const STUFF := {
 	d = {color = "5c6880", metal = 0.24, rough = 0.4, how = "steel", bare = "b4bfca", wears = 0.62, dirt = "3a261a"}, # blued steel
 	s = {color = "98a1aa", metal = 0.28, rough = 0.34, how = "steel", bare = "e6edf2", wears = 0.6, dirt = "4a3a2c"}, # bright steel
@@ -41,11 +41,11 @@ const STUFF := {
 	r = {color = "8e3020", metal = 0.1, rough = 0.55, how = "paint", bare = "9aa2aa", wears = 0.45, dirt = "3a1a12"}, # red lead
 	t = {color = "74796f", metal = 0.0, rough = 0.95, how = "stone", bare = "a2a89e", wears = 0.35, dirt = "343a2a"},
 	e = {color = "c4e4f0", metal = 0.0, rough = 0.2, how = "ice", bare = "ffffff", wears = 0.5, dirt = "7ab4d2"},
-	v = {color = "7a0a08", metal = 0.1, rough = 0.25, how = "wet", bare = "b01410", wears = 0.0, dirt = "300404"}, # somebody's blood
+	v = {color = "7a0a08", metal = 0.1, rough = 0.25, how = "wet", bare = "b01410", wears = 0.0, dirt = "300404"}, # an enemy's blood
 	glove = {color = "786454", metal = 0.0, rough = 0.7, how = "leather", bare = "b89c80", wears = 0.6, dirt = "3a2c24"},
 }
 
-static var order := PackedInt32Array() # which corners make a triangle: the same for every square, so it's made once and cut to length
+static var order := PackedInt32Array() # which corners make a triangle: the same for every square, so the order is made once and cut to length
 
 # parts: boxes as in armory.gd. Gives {group: arrays for a mesh}.
 static func build(parts: Array, pivots: Dictionary, glow: Color, level: int, cell := CELL) -> Dictionary:
@@ -89,14 +89,14 @@ static func arrays(of: Array) -> Array:
 	all[Mesh.ARRAY_INDEX] = order.slice(0, many)
 	return all
 
-# How a stuff looks on this gun: [colour, bare, dirt, how metallic, how rough, way of painting it, how worn, glow or 0]
+# How a stuff looks on this gun: [colour, bare, dirt, how metallic, how rough, way of painting the stuff, how worn, glow or 0]
 static func stuff(code: String, glow: Color, level: int) -> Array:
-	if code == "g" or code[0] == "!": # it shines, and "!ff2a1a 0.9" says how much
+	if code == "g" or code[0] == "!": # the stuff shines, and "!ff2a1a 0.9" says how much
 		var much := 2.0 + level * 0.6 if code == "g" else float(code.get_slice(" ", 1)) if " " in code else 2.2
 		return [glow if code == "g" else Color(code.substr(1, 6)), Color.WHITE, Color.BLACK, 0.0, 1.0, "glow", 0.0, much]
 	var it: Dictionary = STUFF[code]
 	var color := Color(it.color)
-	if level > 0 and it.metal > 0.2: # stained with its own light
+	if level > 0 and it.metal > 0.2: # stained with the gun's own light
 		color = color.lerp(glow.darkened(0.4), 0.55)
 	return [color, Color(it.bare), Color(it.dirt), it.metal, it.rough, it.how, it.wears, 0.0]
 
@@ -138,7 +138,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 	for w: Variant in work:
 		if w is Array:
 			stamp(w, n, level, gone, holes, other, out)
-	# It has been dropped more than once
+	# The gun has been dropped more than once
 	var how: String = look[5]
 	if how not in ["glow", "wet", "ice", "leather"] and mini(n.x, n.y) > 1 and maxi(n.x, n.y) > 2 and n.z > 1:
 		var breaks: float = {steel = 0.16, brass = 0.12, rubber = 0.2, cloth = 0.3}.get(how, 0.42)
@@ -155,7 +155,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 			if not gone[at]:
 				gone[at] = 1
 				holes.append(at)
-	# Its blocks are painted when they're first seen, so that one looks the same from all sides
+	# The box's blocks are painted when first seen, so that a block looks the same from all sides
 	var paint := PackedColorArray()
 	paint.resize(many)
 	paint.fill(Color(0, 0, 0, 0)) # not painted yet
@@ -172,14 +172,14 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 	var back := turn.inverse()
 	for s in 6:
 		var side: Vector3i = SIDES[s]
-		var a := s >> 1 # the axis it looks along
+		var a := s >> 1 # the axis the side looks along
 		var u := 2 if a == 0 else 0
 		var v := 2 if a == 1 else 1
 		var sign_ := 1 if s & 1 else -1
 		var du: int = steps[u * 2 + 1]
 		var dv: int = steps[v * 2 + 1]
 		var first: int = (n[a] - 1) * steps[s] if s & 1 else 0
-		# What other boxes hide of this side, and the dirt around them
+		# What other boxes hide of this side, and the dirt around the other boxes
 		var hidden := PackedByteArray()
 		var plane := sign_ * size[a] / 2
 		for q: Array in others:
@@ -187,7 +187,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 			var wide: Vector3 = q[1] / 2
 			if q.size() > 5: # something's cut into that one, and you may look in
 				wide -= Vector3.ONE * cell * 2.2
-			var low: float = (from[a] - wide[a] - plane) * sign_ # as seen from this side: where it begins and ends, above it or below
+			var low: float = (from[a] - wide[a] - plane) * sign_ # as seen from this side: where the other box begins and ends, above the side or below
 			var high: float = (from[a] + wide[a] - plane) * sign_
 			if sign_ < 0:
 				var was := low
@@ -264,7 +264,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 			var color := paint[there]
 			var gloss := shine[there]
 			var outside: bool = c.x == 0 and s == 0 or c.x == n.x - 1 and s == 1 or c.y == 0 and s == 2 or c.y == n.y - 1 and s == 3 or c.z == 0 and s == 4 or c.z == n.z - 1 and s == 5
-			if gone[here] > 1: # there's light in it
+			if gone[here] > 1: # there's light in the cut
 				color = glow if outside else glow.darkened(0.35)
 				gloss = Vector2(-(2.0 + level * 0.6), 1.0)
 			elif gloss.x >= 0:
@@ -294,7 +294,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 			continue
 		var its: Array = look if o[2] == "" else stuff_of(o[2], stuffs, glow, level)
 		dab(here, n, layer, long, its, streaks, rng, paint, shine)
-		var color := paint[here].lerp(its[1], 0.4) if its[7] == 0 else paint[here] # everybody's hand goes over it
+		var color := paint[here].lerp(its[1], 0.4) if its[7] == 0 else paint[here] # every hand goes over a block that stands out
 		var gloss := shine[here]
 		var face := Vector3(SIDES[s])
 		var middle := Vector3((here % n.x + 0.5) * one.x, (here / n.x % n.y + 0.5) * one.y, (here / layer + 0.5) * one.z) - size / 2
@@ -366,7 +366,7 @@ static func stamp(w: Array, n: Vector3i, level: int, gone: PackedByteArray, hole
 				for x in row.length():
 					var letter: String = row[x]
 					var u := u0 + x + step.x * k
-					if writes and s == 1: # it reads the other way from there
+					if writes and s == 1: # the row reads the other way from there
 						u = across - 1 - u0 - x if w[1] != MID else u0 + wide - 1 - x
 					if letter == "." or letter == " " or u < 0 or u >= across:
 						continue
@@ -405,13 +405,13 @@ static func stamp(w: Array, n: Vector3i, level: int, gone: PackedByteArray, hole
 							gone[at] = lit
 							holes.append(at)
 
-# Paints one block: its colour, and how metallic and rough it is. Glowing ones say how much, below 0.
+# Paints one block: the block's colour, and how metallic and rough the block is. Glowing blocks say how much, below 0.
 static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streaks: PackedFloat32Array, rng: RandomNumberGenerator, paint: PackedColorArray, shine: PackedVector2Array) -> void:
 	var x := at % n.x
 	var y := at / n.x % n.y
 	var z := at / layer
 	var edges := int(x == 0 or x == n.x - 1) + int(y == 0 or y == n.y - 1) + int(z == 0 or z == n.z - 1)
-	var along := z if long == 2 else y if long == 1 else x # which way it was sawn, drawn or grown
+	var along := z if long == 2 else y if long == 1 else x # which way the stuff was sawn, drawn or grown
 	var across := x + y * 5 if long == 2 else x + z * 5 if long == 1 else y + z * 5
 	var streak: float = streaks[across % 97]
 	var next: float = streaks[(across * 7 + (along >> 2) * 13 + 5) % 97]
@@ -420,14 +420,14 @@ static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streak
 	var color: Color = look[0]
 	var metal: float = look[3]
 	var rough: float = look[4]
-	var run := streaks[(across * 3 + (along >> 2) * 17 + 40) % 97] # it's rubbed off in long strokes, not in dots
+	var run := streaks[(across * 3 + (along >> 2) * 17 + 40) % 97] # the surface is rubbed off in long strokes, not in dots
 	var worn: bool = edges > 1 and run < look[6] and dice < 0.9 or edges > 2
 	match look[5]:
 		"glow":
 			paint[at] = Color(color * (0.86 + 0.28 * fine), 1.0)
 			shine[at] = Vector2(-look[7], 1.0)
 			return
-		"steel": # brushed one way, blue where it was hot, brown where hands have been
+		"steel": # brushed one way, blue where the steel was hot, brown where hands have been
 			if worn:
 				color = look[1] * (0.72 + 0.4 * fine)
 				metal = minf(metal + 0.15, 0.55)
@@ -451,13 +451,13 @@ static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streak
 					color = color.lerp(look[2], 0.5)
 					rough = minf(rough + 0.35, 1.0)
 					metal *= 0.5
-		"rubber": # chequered, so it doesn't slip
+		"rubber": # chequered, so the rubber doesn't slip
 			color *= (1.12 if (x + y + z) % 2 else 0.84) * (0.9 + 0.16 * fine)
 			if worn:
 				color = color.lerp(look[1], 0.75)
 			elif dice > 0.94:
 				color = color.lerp(look[2], 0.6)
-		"wood": # along the grain, and dark where it has split
+		"wood": # along the grain, and dark where the wood has split
 			color *= 0.62 + 0.5 * streak + 0.26 * next + 0.1 * fine
 			if streak < 0.13 and next > 0.25:
 				color = color.lerp(look[2], 0.8)
@@ -469,7 +469,7 @@ static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streak
 				color = color.lerp(look[1], 0.35)
 			elif sin(along * 0.33 + streaks[8] * 9.0) * sin(across * 1.7 + streaks[9] * 9.0) > 0.88: # a knot
 				color = color.lerp(look[2], 0.6)
-		"bone": # cracks along it, brown at the bottom of them
+		"bone": # cracks along the bone, brown at the bottom of the cracks
 			color *= 0.84 + 0.12 * streak + 0.14 * fine
 			if streak > 0.84 and next > 0.4 or dice > 0.965:
 				color = color.lerp(look[2], 0.72)
@@ -485,7 +485,7 @@ static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streak
 				color = look[1] * (0.8 + 0.25 * fine)
 			elif sin(x * 0.7 + streaks[3] * 9.0) * sin(y * 0.6 + streaks[4] * 9.0) * sin(z * 0.5 + streaks[5] * 9.0) > 0.3: # moss
 				color = color.lerp(Color(0.22, 0.27, 0.13), 0.7)
-		"paint": # and steel where it has come off
+		"paint": # and steel where the paint has come off
 			color *= 0.84 + 0.14 * next + 0.16 * fine
 			if worn or dice > 0.975:
 				color = look[1] * (0.62 + 0.4 * fine)

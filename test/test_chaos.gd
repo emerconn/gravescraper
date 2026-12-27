@@ -1,12 +1,12 @@
 extends "res://test/test_fps.gd"
-# Everything at once, until something breaks. A bot does whatever comes into its head while the console sets off all there is, and
-# after each minute it has to be able to finish the floor, walk, look, shoot and climb on, with nothing left over from anything.
+# Everything at once, until something breaks. A bot does whatever comes into the bot's head while the console sets off all there is, and
+# after each minute the bot has to be able to finish the floor, walk, look, shoot and climb on, with nothing left over from anything.
 #   -- chaos         three games of a minute, for test.sh
-#   -- chaos 7 5     seed 7, five minutes. Whoever changes what many others touch should run a few dozen of these, on GitHub
+#   -- chaos 7 5     seed 7, five minutes. After changing code that a lot of other code touches, run a few dozen such games, on GitHub
 #   -- pairs 0 4     everything in holds.gd in the middle of everything else, the first of four parts. That takes hours
-#   -- seams         what it has found so far, each by itself. All of it ended a run for good, or broke the code
-# Without a debugger Godot says nothing when somebody calls a function of what's already freed, it just crashes ("handle_crash", exit
-# 134, with the lines it was in). In the browser that's "null function".
+#   -- seams         what this test has found so far, each fault alone. Every fault ended a run for good, or broke the code
+# Without a debugger Godot says nothing when code calls a function of what's already freed, Godot just crashes ("handle_crash", exit
+# 134, with the lines Godot was in). In the browser the message is "null function".
 
 const SEEDS := [11, 12, 13]
 const SEAMS := ["left_alive", "nobody_left", "raised_falling", "chant_cut_short", "ritual", "one_knee", "cut_soldier", "soldier_below", "summoner_below", "not_coming_down"]
@@ -44,7 +44,7 @@ func _initialize() -> void:
 			for what: String in SEAMS:
 				await call(what)
 				await steps(3)
-		_: await call(args[0]) # one of those
+		_: await call(args[0]) # one function of SEAMS
 	await finish()
 
 func wrong(what: String, more := "") -> void:
@@ -79,7 +79,7 @@ func step() -> void:
 	if is_instance_valid(a):
 		let_go_of()
 
-# Nobody may stand in it for good, or that floor never ends.
+# No enemy may stand in the current for good, or that floor never ends.
 func let_go_of() -> void:
 	var now := {}
 	for e in get_nodes_in_group("enemies"):
@@ -87,19 +87,19 @@ func let_go_of() -> void:
 			var id: int = e.get_instance_id()
 			now[id] = volts.get(id, clock)
 			if clock - now[id] == 60 * 14:
-				wrong("the current never lets go of it", "%s %d, %s" % [e.kind, e.tag, [e.volts.t, e.volts.long, e.volts.mine, e.volts.over, e.volts.ends]])
+				wrong("the current never lets go of an enemy", "%s %d, %s" % [e.kind, e.tag, [e.volts.t, e.volts.long, e.volts.mine, e.volts.over, e.volts.ends]])
 	volts = now
 	if clock % 60 == 0 and a.shock.visible and a.shock.fields.is_empty() and not a.shock.held.values().any(func(h) -> bool: return is_instance_valid(h.who)):
-		wrong("the current goes on with nobody in it", str(a.shock.held.size()))
+		wrong("the current goes on with no enemy to hold", str(a.shock.held.size()))
 
-# Everybody who's alive has to be somewhere: as soon as one is gone and still counts, who it was and what happened to him.
-var seen := {} # number: what he was doing a step ago
+# Every enemy that is alive has to be somewhere: as soon as an enemy is gone and still counts, which enemy and what happened to the enemy.
+var seen := {} # number: what the enemy was doing a step ago
 var off := 0 # how many more count than there are
 var off_for := 0
-var gone: Array[String] = [] # the last ones that went
+var gone: Array[String] = [] # the last enemies that went
 
 func census() -> void:
-	if not is_instance_valid(a) or not is_instance_valid(p) or a.over or a.collapse or p.last.how: # there nobody counts, or they're counted later
+	if not is_instance_valid(a) or not is_instance_valid(p) or a.over or a.collapse or p.last.how: # there no enemy counts, or the enemies are counted later
 		seen.clear()
 		off_for = 0
 		off = 0
@@ -121,9 +121,9 @@ func census() -> void:
 	off_for = off_for + 1 if much != off else 0
 	if off_for > 90:
 		if much > off and much > 0:
-			wrong("one of them counts and isn't there", "%d of %d | %s" % [now.size(), a.alive, "  ##  ".join(gone)])
+			wrong("an enemy counts and isn't there", "%d of %d | %s" % [now.size(), a.alive, "  ##  ".join(gone)])
 		elif much < off and much < 0:
-			wrong("one of them is there and doesn't count", "%d of %d | %s | %s" % [now.size(), a.alive, "  ##  ".join(gone), seen.values().slice(-5)])
+			wrong("an enemy is there and doesn't count", "%d of %d | %s | %s" % [now.size(), a.alive, "  ##  ".join(gone), seen.values().slice(-5)])
 		off = much
 		off_for = 0
 
@@ -376,7 +376,7 @@ func left_behind(when: String) -> void:
 			kinds[n.rstrip("0123456789")] = kinds.get(n.rstrip("0123456789"), 0) + 1
 		wrong("left behind in memory", "%s: %s" % [when, kinds])
 
-# --- After it: is everything as it should be? ---
+# --- After the chaos: is everything as everything should be? ---
 
 func tap_it(k: String, n := 3) -> void:
 	Input.action_press(k)
@@ -417,12 +417,12 @@ func settles() -> void:
 		if a.city.kaboom.since > 40 or a.over:
 			break
 		await step()
-	if not await free_again(): # it had you again
+	if not await free_again(): # the game had the player again
 		return
 	await as_it_was()
 	await climbs()
 
-# They drag you, or you fall: you fight, and it's over one way or the other.
+# Zombies drag the player, or the player falls: the player fights, and the fight ends one way or the other.
 func lives_again() -> bool:
 	var from := clock
 	while dying() and not a.over:
@@ -442,7 +442,7 @@ func lives_again() -> bool:
 	p.health = p.max_health
 	return true
 
-# The tower is coming down: you run, or you're buried in it. Then you can start again.
+# The tower is coming down: the player runs, or is buried. Then the player can start again.
 func comes_down() -> void:
 	p.god = false
 	var from := clock
@@ -467,7 +467,7 @@ func comes_down() -> void:
 		wrong("you can't start again after the way down", "how %s over_time %.1f" % [a.collapse.how, a.over_time])
 	await dies()
 
-# Whoever is there is killed, one after another, as you would.
+# Every enemy there is killed, one after another, as the player would.
 func finishes() -> bool:
 	a.to_spawn = 0
 	a.boss_due = false
@@ -512,7 +512,7 @@ func tap_free() -> void:
 # Whatever has hold of you lets go, if you do what anybody would.
 func free_again() -> bool:
 	var from := clock
-	if p.flight.how == "lifted": # whoever that is lets go
+	if p.flight.how == "lifted": # the friend who lifts the player lets go
 		order("throw")
 	if not await lives_again():
 		return false
@@ -528,7 +528,7 @@ func free_again() -> bool:
 			else:
 				tap_free()
 		if clock - from == 60 * 40:
-			wrong("it won't let go of you: %s" % [p.holds.now() + [p.fall.how, p.edge.how, p.flight.how]])
+			wrong("the grip won't let go of the player: %s" % [p.holds.now() + [p.fall.how, p.edge.how, p.flight.how]])
 			let_all_go()
 			order("floor %d" % (a.wave + 1))
 			return false
@@ -642,9 +642,9 @@ func as_it_was(also := false) -> void:
 	if a.lights_out:
 		wrong("the tower still has your lights")
 	if a.city.dim < 0.95:
-		wrong("it's still dark", "dim %.2f" % a.city.dim)
+		wrong("the city is still dark", "dim %.2f" % a.city.dim)
 	if a.rush.hush > 0.05 or a.debt.still > 0.05:
-		wrong("it's still quiet", "rush %.2f debt %.2f mood %s" % [a.rush.hush, a.debt.still, a.rush.mood])
+		wrong("the game is still quiet", "rush %.2f debt %.2f mood %s" % [a.rush.hush, a.debt.still, a.rush.mood])
 	if a.faint > 0.15 and p.health == p.max_health:
 		wrong("you still hear as if you were dying", "%.2f, daze %.2f" % [a.faint, p.fall.daze])
 	if not a.is_dark():
@@ -664,7 +664,7 @@ func as_it_was(also := false) -> void:
 	p.god = false
 	p.safe = -1
 	await steps(30)
-	p.safe = -1 # somebody may have hit you just now
+	p.safe = -1 # an enemy may have hit the player just now
 	p.health = p.max_health
 	var hp: int = p.health
 	p.hurt(10, p.position + Vector3.RIGHT)
@@ -807,7 +807,7 @@ func pairs(part: int, parts: int) -> void:
 			wrong("the next game falls sideways", str(g))
 		ran += 1
 		print("MINUTE %d of %d %s" % [i, all.size(), wrongs])
-	check(wrongs.is_empty(), "nothing went wrong in %d of them %s" % [ran, wrongs])
+	check(wrongs.is_empty(), "nothing went wrong in %d minutes %s" % [ran, wrongs])
 
 func bare_game() -> void:
 	a = load("res://game/arena.tscn").instantiate()
@@ -860,7 +860,7 @@ func bug() -> Node3D:
 	p.bare = 99.0
 	return l
 
-# As it begins in the game, as far as you'd let it.
+# As the event begins in the game, as far as the player would let the event.
 func into(what: String) -> void:
 	note(what)
 	if not is_instance_valid(a) or a.over:
@@ -1149,9 +1149,9 @@ func happens(what: String) -> void:
 			await steps(3)
 			left_behind("quitting")
 
-# --- What it found, each by itself ---
+# --- What this test found, each fault alone ---
 
-# A floor of its own, with nobody on it but you.
+# A fresh floor, with nobody there but the player.
 func on_floor(n: int) -> void:
 	await bare_game()
 	order("floor %d" % n)
@@ -1164,16 +1164,16 @@ func on_floor(n: int) -> void:
 		e.free()
 	p.god = true
 
-# Somebody leaves the world without having died, whatever took him: he's taken off the count, and the floor ends.
+# An enemy leaves the world without having died, whatever took the enemy: the enemy is taken off the count, and the floor ends.
 func left_alive() -> void:
 	await on_floor(3)
 	var some := [dummy(a, ahead(3)), dummy(a, ahead(4)), dummy(a, ahead(5), "necromancer")]
 	some[0].queue_free()
 	await steps(2)
-	check(a.alive == 2, "somebody who's gone without having died doesn't count any more (%d of 2)" % a.alive)
+	check(a.alive == 2, "an enemy that is gone without having died doesn't count any more (%d of 2)" % a.alive)
 	some[1].goes_down = true # with nothing left to fall with
 	await steps(2)
-	check(a.alive == 1, "nor does whoever falls past the edge alive (%d of 1)" % a.alive)
+	check(a.alive == 1, "nor does an enemy that falls past the edge alive (%d of 1)" % a.alive)
 	a.slay(some[2])
 	await steps(2)
 	check(a.alive == 0, "and the dead are only counted once (%d)" % a.alive)
@@ -1181,7 +1181,7 @@ func left_alive() -> void:
 	check(await until_so(func() -> bool: return a.next != null, 3), "so the floor is cleared")
 	a.free()
 
-# Whatever goes wrong with the counting some day, a floor on which nobody can be found ends by itself.
+# Whatever goes wrong with the counting some day, a floor on which no enemy can be found ends alone.
 func nobody_left() -> void:
 	await on_floor(3)
 	a.rest.risen = true # nothing climbs out of a grave here
@@ -1190,17 +1190,17 @@ func nobody_left() -> void:
 	a.timer = 0.0
 	await steps(int(a.NOBODY * 60) + 30)
 	check(a.alive == 1 and a.next == null, "two who are nowhere aren't waited for, but one who's there is (%d)" % a.alive)
-	var big = dummy(a, ahead(8)) # dead, and never done with it
+	var big = dummy(a, ahead(8)) # dead, and never done with dying
 	big.remove_from_group("enemies")
 	big.add_to_group("bowing")
 	big.set_physics_process(false)
 	a.slay(e)
 	await steps(int(a.NOBODY * 60) + 60)
-	check(a.next == null, "something big takes its time to die")
-	check(await until_so(func() -> bool: return a.next != null, a.BOWS + 8), "but with nobody left at all it's over")
+	check(a.next == null, "a big enemy takes a long time to die")
+	check(await until_so(func() -> bool: return a.next != null, a.BOWS + 8), "but with no enemy left at all the floor is over")
 	a.free()
 
-# You hang from the edge, one of them goes over it dead, and a necromancer up there wants to raise him on his way down.
+# The player hangs from the edge, a zombie goes over the edge dead, and a necromancer up there wants to raise the zombie on the way down.
 func raised_falling() -> void:
 	await bare_game()
 	p.god = true
@@ -1229,7 +1229,7 @@ func raised_falling() -> void:
 			fell = true
 			n.attack = 0.0
 		rose = rose or e.is_in_group("enemies")
-	check(fell and not rose and not is_instance_valid(e), "nobody is raised on his way down to the street")
+	check(fell and not rose and not is_instance_valid(e), "no zombie is raised on the way down to the street")
 	a.slay(n)
 	a.to_spawn = 0
 	a.timer = 0.0
@@ -1237,7 +1237,7 @@ func raised_falling() -> void:
 	check(await until_so(func() -> bool: return a.next != null, 12), "and the floor can be finished (%d count, %d are there)" % [a.alive, get_node_count_in_group("enemies")])
 	a.free()
 
-# A necromancer with everything to do, in the middle of it.
+# A necromancer with everything to do, in the middle of the chant.
 func chanting() -> Node3D:
 	await on_floor(8)
 	a.alive = 50
@@ -1252,23 +1252,23 @@ func chanting() -> Node3D:
 		return n.casting > 0.5 and not n.revivals.is_empty(), 12)
 	return n
 
-# He's gone in the middle of it, or his floor is. Those he had up in the air come down again.
+# The necromancer is gone in the middle of the chant, or the necromancer's floor is. The zombies up in the air come down again.
 func chant_cut_short() -> void:
 	var n = await chanting()
 	var up: Array = n.revivals.keys()
-	check(up.size() > 0 and up.all(func(e: Node3D) -> bool: return e.parts[0].freeze), "he has %d of them in the air" % up.size())
+	check(up.size() > 0 and up.all(func(e: Node3D) -> bool: return e.parts[0].freeze), "the necromancer has %d zombies in the air" % up.size())
 	n.queue_free()
 	await steps(3)
-	check(up.all(func(e: Variant) -> bool: return not is_instance_valid(e) or e.parts.all(func(b: RigidBody3D) -> bool: return not b.freeze)), "without him they fall")
+	check(up.all(func(e: Variant) -> bool: return not is_instance_valid(e) or e.parts.all(func(b: RigidBody3D) -> bool: return not b.freeze)), "without the necromancer the zombies fall")
 	a.free()
 
-# You die while he's at it, and click to start again.
+# The player dies while the necromancer is chanting, and clicks to start again.
 func ritual() -> void:
 	var n = await chanting()
 	p.god = false
 	a.game_over()
 	await steps(70)
-	check(n.casting > 0 and n.revivals.size() > 0, "you're dead, and he's still at it")
+	check(n.casting > 0 and n.revivals.size() > 0, "the player is dead, and the necromancer is still chanting")
 	current_scene = a
 	a.start_over()
 	var veil = a.veil
@@ -1276,9 +1276,9 @@ func ritual() -> void:
 	a = current_scene
 	p = a.player
 	check(not a.over and a.wave < 2, "and you can start again")
-	check(is_instance_valid(veil) and veil.is_inside_tree() and veil.get_child(0).modulate.a == 1, "while the next game is built the last picture stays over it")
+	check(is_instance_valid(veil) and veil.is_inside_tree() and veil.get_child(0).modulate.a == 1, "while the next game is built the last picture stays over the game")
 	await steps(90)
-	check(a.loaded and not is_instance_valid(veil), "and then it's gone")
+	check(a.loaded and not is_instance_valid(veil), "and then the picture is gone")
 	a.free()
 
 # You land on one knee, and are taken over the edge at that moment, or off your feet.
@@ -1323,20 +1323,20 @@ func cut_soldier() -> void:
 	a.alive = 50
 	var was = await cut_one()
 	for more in 5:
-		if was.pieces.size() == was.own: # he was dead before it went all the way through him
+		if was.pieces.size() == was.own: # the zombie was dead before the blade went all the way through the body
 			was = await cut_one()
 	var e: Node3D = a.memory.lay_body(a.memory.pack_body(was, Vector3.ZERO), Vector3.UP * 30)
-	check(e.pieces.size() > e.own and e.pieces.all(func(x: Dictionary) -> bool: return x.get("on", -1) < e.pieces.size()), "in %d pieces, and every one hangs on one that's there" % e.pieces.size())
+	check(e.pieces.size() > e.own and e.pieces.all(func(x: Dictionary) -> bool: return x.get("on", -1) < e.pieces.size()), "in %d pieces, and every piece hangs on a piece that is there" % e.pieces.size())
 	a.memory.wake_one(e)
-	check(e.is_in_group("bodies"), "and he comes loose like anybody else")
+	check(e.is_in_group("bodies"), "and the cut zombie comes loose like any other body")
 	order("floor 3")
 	await steps(30)
 	order("back 2")
 	await steps(300)
-	check(a.wave == 2 and not is_instance_valid(was), "back on his floor")
+	check(a.wave == 2 and not is_instance_valid(was), "back on the zombie's floor")
 	a.free()
 
-# The same as it happens in a run: you climb on, go over the edge before the stairs have closed behind you, and come in through a window one floor down.
+# The same as in a real run: the player climbs on, goes over the edge before the stairs have closed behind the player, and comes in through a window one floor down.
 func soldier_below() -> void:
 	await on_floor(2)
 	a.alive = 50
@@ -1366,10 +1366,10 @@ func soldier_below() -> void:
 	for key: String in ["forward", "use", "melee"]:
 		Input.action_release(key)
 	await steps(200)
-	check(a.wave == 2 and a.is_dark() or a.over, "down with him again, or past it (floor %d)" % a.wave)
+	check(a.wave == 2 and a.is_dark() or a.over, "down with the cut zombie again, or past the window (floor %d)" % a.wave)
 	a.free()
 
-# A summoner in the middle of it on a floor that's taken away bit by bit.
+# A summoner in the middle of a summoning on a floor that is taken away bit by bit.
 func summoner_below() -> void:
 	await on_floor(7)
 	var s = dummy(a, ahead(6), "summoner")
@@ -1378,15 +1378,15 @@ func summoner_below() -> void:
 	await until_so(func() -> bool:
 		s.attack = minf(s.attack, 0.1)
 		return s.casting > 0.3, 8)
-	check(s.casting > 0.3, "he's at it")
+	check(s.casting > 0.3, "the summoner is summoning")
 	p.last.sweep_away(a)
 	for i in 600:
 		if is_instance_valid(s):
 			await step()
-	check(not is_instance_valid(s) and a.alive == 0, "and then he's gone (%d count)" % a.alive)
+	check(not is_instance_valid(s) and a.alive == 0, "and then the summoner is gone (%d count)" % a.alive)
 	a.free()
 
-# Only the console can do these: another floor while the tower comes down, and falling with the iron coffin on.
+# Only the console can cause the next faults: another floor while the tower comes down, and falling with the iron coffin on.
 func not_coming_down() -> void:
 	await bare_game()
 	order("ring 6")

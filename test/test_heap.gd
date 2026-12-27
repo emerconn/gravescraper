@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
-# Nothing you shoot off is gone: what crawls to the grave (rest.gd), and what climbs out of it (heap.gd). ./test.sh runs each part as a
-# suite of its own:
+# No part the player shoots off is gone: what crawls to the grave (rest.gd), and the heap that climbs out of the grave (heap.gd). ./test.sh runs each part as a
+# separate suite:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_heap.gd -- rest
 
 const Rest := preload("res://game/rest.gd")
@@ -22,7 +22,7 @@ func until(what: Callable, most: float) -> bool:
 		await physics_frame
 	return false
 
-# One made of these: so many chests, legs, arms and heads, already out of its grave and facing you.
+# A heap made of the given parts: so many chests, legs, arms and heads, already out of the grave and facing the player.
 func made_of(a, chests: int, legs: int, arms: int, heads: int, at := Vector3(18, 0, 8), out := true):
 	var all := []
 	for what: Array in [["chest"], ["thigh0", "shin0"], ["arm1", "hand1"], ["head"]]:
@@ -52,20 +52,20 @@ func comes_in(e) -> void:
 func heap(a, p) -> void:
 	a.wave = 3
 	a.rest.met = true
-	# How it comes
+	# How the heap comes
 	you(a, p, MID)
 	var before: int = a.alive
 	a.rest.level = a.level
 	a.rest.hole = Vector3(18, 0, 9)
 	var e = a.rest.out_of_nothing(15, 4)
-	check(a.alive == before + 1 and e.is_in_group("enemies"), "it's one of those that are left from the moment it begins to rise")
+	check(a.alive == before + 1 and e.is_in_group("enemies"), "the heap counts as an enemy from the moment the heap begins to rise")
 	e.hurt(500)
 	check(e.health == e.max_health, "you can't hurt what's still in the ground")
-	check(await until(func() -> bool: return e.act != "rises", 5) and e.lifted == Vector3.ZERO and e.position.distance_to(Vector3(18, 0, 9)) > 1.2, "it climbs out and comes down beside its grave (%s, %.1f m)" % [e.act, e.position.distance_to(Vector3(18, 0, 9))])
-	check(await until(func() -> bool: return p.health < p.max_health, 12), "and then it gets you")
+	check(await until(func() -> bool: return e.act != "rises", 5) and e.lifted == Vector3.ZERO and e.position.distance_to(Vector3(18, 0, 9)) > 1.2, "the heap climbs out and comes down beside the grave (%s, %.1f m)" % [e.act, e.position.distance_to(Vector3(18, 0, 9))])
+	check(await until(func() -> bool: return p.health < p.max_health, 12), "and then the heap gets you")
 	check(e.links.size() >= 4 and e.pieces.size() < 62, "%d links, %d limbs and %d heads, in %d pieces" % [e.links.size(), e.limbs.size(), e.skulls.size(), e.pieces.size()])
 
-	# What it can do is what it has
+	# What the heap can do depends on the heap's parts
 	var speeds := {}
 	for legs: int in [11, 5, 1]:
 		you(a, p, Vector3(18, 0, 34))
@@ -81,7 +81,7 @@ func heap(a, p) -> void:
 		reaches.append(e.reach_out())
 	check(reaches[0] < reaches[1] and reaches[1] < reaches[2], "more arms reach further %s" % [reaches])
 
-	# Its feet stay where they are
+	# The heap's feet don't slide
 	you(a, p, Vector3(18, 0, 34))
 	e = await made_of(a, 5, 9, 3, 1, Vector3(18, 0, 4))
 	await frames(60)
@@ -100,8 +100,8 @@ func heap(a, p) -> void:
 				was[g] = foot
 			else:
 				steps += int(was.erase(g))
-	check(slid / stood < 0.012 and steps > 25, "its feet stay where they're put (%.1f cm a second, %d steps)" % [slid / stood * 6000, steps])
-	check(float(stood) / (150 * e.limbs.size()) > 0.4, "and enough of them are always on the ground (%.0f%%)" % [100.0 * stood / (150 * e.limbs.size())])
+	check(slid / stood < 0.012 and steps > 25, "the heap's feet stay where the heap puts the feet (%.1f cm a second, %d steps)" % [slid / stood * 6000, steps])
+	check(float(stood) / (150 * e.limbs.size()) > 0.4, "and enough of the heap's feet are always on the ground (%.0f%%)" % [100.0 * stood / (150 * e.limbs.size())])
 
 	# Cut in two
 	you(a, p, MID)
@@ -112,15 +112,15 @@ func heap(a, p) -> void:
 	var left: float = e.sum()
 	e.wound(middle.i, Vector3.ZERO, 60)
 	e.hurt(ceili(middle.strength))
-	check(e.links.size() == 3 and e.health > 0 and e.health < had, "shot through in the middle, its back half is gone (%d of 6 links, %d of %d)" % [e.links.size(), e.health, had])
-	check(absf(e.health - e.sum()) < 8 and e.sum() < left * 0.8, "and what's left of it is what it's worth (%d, %.0f)" % [e.health, e.sum()])
+	check(e.links.size() == 3 and e.health > 0 and e.health < had, "shot through in the middle, the heap's back half is gone (%d of 6 links, %d of %d)" % [e.links.size(), e.health, had])
+	check(absf(e.health - e.sum()) < 8 and e.sum() < left * 0.8, "and the heap's health is the sum of the parts left (%d, %.0f)" % [e.health, e.sum()])
 	await frames(30)
-	check(a.rest.strays.is_empty(), "what drops off it stays dead")
+	check(a.rest.strays.is_empty(), "what drops off the heap stays dead")
 	e.set_physics_process(true)
 	var front = e.links[0]
 	e.wound(front.i, Vector3.ZERO, 60)
 	e.hurt(ceili(front.strength))
-	check(e.links.size() == 2 and e.links[0] != front and e.health > 0, "without its front, what was behind it goes on")
+	check(e.links.size() == 2 and e.links[0] != front and e.health > 0, "without the heap's front, what was behind the front goes on")
 	await frames(40)
 	check(e.position.distance_to(e.links[0].base) < 0.6 and e.links[0].at.distance_to(e.links[1].at) < 1.2, "in one piece")
 	var limb = e.limbs[0]
@@ -128,7 +128,7 @@ func heap(a, p) -> void:
 	e.wound(limb.i, Vector3.ZERO, 40)
 	e.hurt(ceili(limb.strength))
 	check(e.limbs.size() == many - 1 and limb not in e.limbs, "a limb comes off")
-	# Somebody who joins now is told what it was made of, and what's gone
+	# A friend who joins now is told what the heap was made of, and what's gone
 	var said: Array = a.rest.cooked(Rest.recipe(e.plan))
 	var twin = a.make_enemy("heap")
 	twin.plan = said
@@ -139,13 +139,13 @@ func heap(a, p) -> void:
 		if e.pieces[i].has("gone"):
 			twin.vanish(twin.pieces[i])
 	await frames(3)
-	check(twin.pieces.size() == e.pieces.size() and twin.links.size() == e.links.size() and twin.limbs.size() == e.limbs.size() and twin.skulls.size() == e.skulls.size(), "whoever comes in late sees the same (%d links, %d limbs)" % [twin.links.size(), twin.limbs.size()])
-	check(a.rest.cooked([]).is_empty() and a.rest.cooked([["back", [[[1, 2, "nobody", 0, "chest", 1.0]]]], ["leg", []], ["arm", []], ["head", []]]).is_empty() and a.rest.cooked([["back", 7], ["leg", []], ["arm", []], ["head", []]]).is_empty(), "and nonsense about it is thrown away")
+	check(twin.pieces.size() == e.pieces.size() and twin.links.size() == e.links.size() and twin.limbs.size() == e.limbs.size() and twin.skulls.size() == e.skulls.size(), "a friend who comes in late sees the same (%d links, %d limbs)" % [twin.links.size(), twin.limbs.size()])
+	check(a.rest.cooked([]).is_empty() and a.rest.cooked([["back", [[[1, 2, "nobody", 0, "chest", 1.0]]]], ["leg", []], ["arm", []], ["head", []]]).is_empty() and a.rest.cooked([["back", 7], ["leg", []], ["arm", []], ["head", []]]).is_empty(), "and nonsense about the heap is thrown away")
 	a.slay(twin)
 	while e.health > 0:
 		e.wound(0, Vector3.ZERO, 60)
 		e.hurt(60)
-	check(not e.is_in_group("enemies") and get_nodes_in_group("bowing").has(e), "and in the end it dies")
+	check(not e.is_in_group("enemies") and get_nodes_in_group("bowing").has(e), "and in the end the heap dies")
 	await frames(130)
 	check(not is_instance_valid(e) and get_nodes_in_group("bowing").is_empty() and a.rest.strays.is_empty(), "of which nothing gets up again")
 
@@ -162,18 +162,18 @@ func heap(a, p) -> void:
 		if e.hands_left() == arms:
 			e.wound(neck.i, Vector3.ZERO, 40)
 			e.hurt(40)
-	check(neck.strength == strong and e.hands_left() < arms, "from in front its arms take what's meant for the place behind them (%d arms left of %d)" % [e.hands_left(), arms])
+	check(neck.strength == strong and e.hands_left() < arms, "from in front the heap's arms take what's meant for the place behind the arms (%d arms left of %d)" % [e.hands_left(), arms])
 	e.way = Vector3.RIGHT
 	e.wound(neck.i, Vector3.ZERO, 40)
 	e.hurt(40)
-	check(neck.strength == strong - 40, "from its side you get at it")
+	check(neck.strength == strong - 40, "from the heap's side you get at the neck")
 	e.begin("heaves")
 	e.wound(neck.i, Vector3.ZERO, 40)
 	e.hurt(40)
-	check(neck.strength < strong - 90, "and out of breath it feels more (%.0f of %.0f)" % [neck.strength, strong])
+	check(neck.strength < strong - 90, "and out of breath the heap feels more (%.0f of %.0f)" % [neck.strength, strong])
 	a.slay(e)
 	await frames(110)
-	# One that's made of nothing can't be there for ever
+	# A heap made of nothing can't be there for ever
 	e = a.make_enemy("heap")
 	e.plan = [["back", []], ["leg", []], ["arm", []], ["head", []]]
 	e.position = MID + Vector3(4, 0, 0)
@@ -181,9 +181,9 @@ func heap(a, p) -> void:
 	a.alive += 1
 	before = a.alive
 	await frames(140)
-	check(not is_instance_valid(e) and a.alive == before - 1, "one that's made of nothing dies by itself")
+	check(not is_instance_valid(e) and a.alive == before - 1, "a heap made of nothing dies without a shot")
 
-	# Whatever you left, something comes of it
+	# Whatever parts the player left, a heap comes of the parts
 	for of: Array in [[0, 0, 0, 8], [0, 0, 9, 0], [0, 10, 0, 0], [1, 0, 0, 7], [0, 1, 1, 6], [8, 0, 0, 0], [12, 14, 14, 9]]:
 		you(a, p, MID)
 		e = await made_of(a, of[0], of[1], of[2], of[3], Vector3(18, 0, 13))
@@ -194,10 +194,10 @@ func heap(a, p) -> void:
 			if e.is_blind():
 				e.notices(p.position)
 			return p.health < p.max_health, 20)
-		check(hurts and e.links.size() >= 2 and e.pieces.size() < 62, "%s chests, legs, arms and heads: %d links, %d limbs, %d heads in %d pieces, and it gets you" % [of, e.links.size(), e.limbs.size(), e.skulls.size(), e.pieces.size()])
+		check(hurts and e.links.size() >= 2 and e.pieces.size() < 62, "%s chests, legs, arms and heads: %d links, %d limbs, %d heads in %d pieces, and the heap gets you" % [of, e.links.size(), e.limbs.size(), e.skulls.size(), e.pieces.size()])
 		e.hurt(e.max_health * 40)
 		await frames(100)
-		check(not is_instance_valid(e), "and it can be killed")
+		check(not is_instance_valid(e), "and the heap can be killed")
 
 	# Every gun
 	for id: String in a.Guns.ALL:
@@ -227,7 +227,7 @@ func heap(a, p) -> void:
 				i += 1
 				await physics_frame
 			Input.action_release("shoot")
-			check(not is_instance_valid(e) or e.health <= 0, "%s kills it in %.1f s (%d links, %d)" % [p.weapon().stats.name, i / 60.0, links, full])
+			check(not is_instance_valid(e) or e.health <= 0, "%s kills the heap in %.1f s (%d links, %d)" % [p.weapon().stats.name, i / 60.0, links, full])
 	p.endless = false
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
@@ -235,7 +235,7 @@ func heap(a, p) -> void:
 func fights(a, p) -> void:
 	a.wave = 3
 	a.rest.met = true
-	# It goes round you, and then it runs at you. Step aside, or it's over you
+	# The heap goes round the player, and then the heap runs at the player. Step aside, or the heap runs the player over
 	for how: String in ["stands", "steps aside"]:
 		you(a, p, MID)
 		var e = await made_of(a, 6, 8, 2, 1, Vector3(18, 0, 10))
@@ -245,8 +245,8 @@ func fights(a, p) -> void:
 			seen.up = maxf(seen.up, e.pieces[1].mesh.global_position.y)
 			seen.round = maxf(seen.round, from.angle_to((e.position - p.position).normalized()))
 			e.goes_in = -1.0
-			return e.act == "paws", 25), "%s: it draws itself together and drums with its feet" % how)
-		check(seen.up > 1.6 and seen.round > 0.2, "after it has stood up and gone round you (%.1f m up, %.0f degrees)" % [seen.up, rad_to_deg(seen.round)])
+			return e.act == "paws", 25), "%s: the heap draws together and drums with the feet" % how)
+		check(seen.up > 1.6 and seen.round > 0.2, "after the heap has stood up and gone round you (%.1f m up, %.0f degrees)" % [seen.up, rad_to_deg(seen.round)])
 		p.health = p.max_health
 		var fastest := 0.0
 		var was: Vector3 = e.position
@@ -260,9 +260,9 @@ func fights(a, p) -> void:
 			hit = hit or p.health < p.max_health
 			if e.act == "heaves":
 				break
-		check(fastest > 7 and fastest < 9, "it's faster than you are (%.1f m/s)" % fastest)
-		check(hit == (how == "stands"), "%s: %s" % [how, "it runs you over (%d)" % (p.max_health - p.health) if hit else "it misses you"])
-		check(await until(func() -> bool: return e.act == "heaves", 3), "and then it has to get its breath back")
+		check(fastest > 7 and fastest < 9, "the heap is faster than you are (%.1f m/s)" % fastest)
+		check(hit == (how == "stands"), "%s: %s" % [how, "the heap runs you over (%d)" % (p.max_health - p.health) if hit else "the heap misses you"])
+		check(await until(func() -> bool: return e.act == "heaves", 3), "and then the heap has to catch a breath")
 		a.slay(e)
 		await frames(100)
 	# Into a wall
@@ -277,16 +277,16 @@ func fights(a, p) -> void:
 	var runs = await made_of(a, 5, 8, 2, 1, Vector3(18, 0, 12))
 	runs.way = Vector3.BACK
 	runs.begin("gallops")
-	check(await until(func() -> bool: return runs.act == "heaves", 3) and runs.t < 0 and runs.position.z < 16, "into a wall it goes with all it has, and that takes longer")
+	check(await until(func() -> bool: return runs.act == "heaves", 3) and runs.t < 0 and runs.position.z < 16, "into a wall the heap goes at full force, and the rest takes longer")
 	wall.free()
 	a.slay(runs)
 	await frames(100)
-	# You see it coming, and there's an answer
+	# The player sees the heap coming, and there's an answer
 	for how: String in ["stands", "steps back", "dodges"]:
 		you(a, p, MID)
 		var e = await made_of(a, 4, 6, 1, 1, Vector3(18, 0, 12))
 		comes_in(e)
-		check(await until(func() -> bool: return e.act == "rears", 9), "%s: it rears up first" % how)
+		check(await until(func() -> bool: return e.act == "rears", 9), "%s: the heap rears up first" % how)
 		var hit := false
 		for i in 70:
 			if how == "steps back":
@@ -299,36 +299,36 @@ func fights(a, p) -> void:
 			hit = hit or p.health < p.max_health
 			if e.act == "recovers":
 				break
-		check(hit == (how == "stands"), "%s: and then it comes down on you (%d)" % [how, p.max_health - p.health])
-	# With arms it holds you, once
-	for how: String in ["waits", "hits it", "hits it with its back turned", "cuts at it with its back turned", "tears away", "shoots its arms", "kills it", "is thrown", "it's gone", "a generator catches", "a parasite comes"]:
+		check(hit == (how == "stands"), "%s: and then the heap comes down on you (%d)" % [how, p.max_health - p.health])
+	# With arms the heap holds the player, once
+	for how: String in ["waits", "hits the heap", "hits the heap with your back turned", "cuts at the heap with your back turned", "tears away", "shoots the heap's arms", "kills the heap", "is thrown", "the heap is gone", "a generator catches", "a parasite comes"]:
 		you(a, p, MID)
 		var e = await made_of(a, 4, 4, 2, 1, Vector3(18, 0, 13))
 		comes_in(e)
 		e.again = -1.0
 		if "back turned" in how:
-			a.hud.movement.value = 0.0 # or it would turn you round
+			a.hud.movement.value = 0.0 # or the heap would turn the player round
 			p.rotation.y = PI
 		var got: bool = await until(func() -> bool:
 			p.safe = -1.0
 			return e.act == "holds", 8)
-		check(got and p.dragged != Vector3.ZERO or got and await until(func() -> bool: return p.dragged != Vector3.ZERO, 0.2), "%s: its arms take hold of you" % how)
-		check(p.grabs.tag().begins_with("[V]") and p.holds.has("sewn"), "and it says what to do about it")
+		check(got and p.dragged != Vector3.ZERO or got and await until(func() -> bool: return p.dragged != Vector3.ZERO, 0.2), "%s: the heap's arms take hold of you" % how)
+		check(p.grabs.tag().begins_with("[V]") and p.holds.has("sewn"), "and the tag says what to do about the heap")
 		var health: int = p.health
 		var secs := 0
 		match how:
-			"hits it":
+			"hits the heap":
 				for k in 2:
 					aim(p, e.links[0].at)
 					p.melee()
 					check(p.blow == 0, "with your gun")
 					await frames(42)
-			"hits it with its back turned":
+			"hits the heap with your back turned":
 				check(absf(angle_difference(p.rotation.y, PI)) < 0.1, "with the view kept still nobody turns you round")
 				for k in 2:
 					p.melee()
 					await frames(42)
-			"cuts at it with its back turned":
+			"cuts at the heap with your back turned":
 				p.guns.assign([a.Guns.make("scythe")])
 				p.equip(0)
 				for k in 2:
@@ -346,17 +346,17 @@ func fights(a, p) -> void:
 				p.bare = 99.0
 				await frames(60)
 				check(e.act == "holds" and not p.leech and not worm.leaping, "one that has you is enough: the parasite waits")
-				check(p.holds.take("face") and e.act != "holds", "but one that was in the air already gets you, and it lets go")
+				check(p.holds.take("face") and e.act != "holds", "but a parasite that was in the air already gets you, and the heap lets go")
 				worm.free()
 				a.alive -= 1
 			"tears away": p.dodging = 0.3
-			"shoots its arms":
+			"shoots the heap's arms":
 				for g in e.limbs.filter(func(g) -> bool: return g.front):
 					e.wound(g.i, Vector3.ZERO, 40)
 					e.hurt(500)
-			"kills it": e.hurt(100000)
+			"kills the heap": e.hurt(100000)
 			"is thrown": p.fall.knock_down(Vector3.BACK)
-			"it's gone": e.free()
+			"the heap is gone": e.free()
 			"a generator catches":
 				a.shock.discharge(e.links[0].at + Vector3(1.5, 1, 1.5), 2.0)
 				await frames(20)
@@ -365,13 +365,13 @@ func fights(a, p) -> void:
 				for k in 80:
 					await physics_frame
 					stays = stays and e.act in ["recovers", "hunts"] and e.position.distance_to(stood) < 0.7
-				check(e.volts != null and stays, "%s: and it stands there in the current (%.2f m)" % [how, e.position.distance_to(stood)])
+				check(e.volts != null and stays, "%s: and the heap stands there in the current (%.2f m)" % [how, e.position.distance_to(stood)])
 			_:
 				while e.act == "holds" and secs < 400:
 					await physics_frame
 					secs += 1
 		await frames(3)
-		check(p.dragged == Vector3.ZERO, "%s: it lets go" % how)
+		check(p.dragged == Vector3.ZERO, "%s: the heap lets go" % how)
 		a.hud.movement.value = 1.0
 		if how == "waits":
 			check(secs < 200 and p.health < health, "after a few bites (%.1f s, %d)" % [secs / 60.0, health - p.health])
@@ -381,7 +381,7 @@ func fights(a, p) -> void:
 		p.fall.steady = 0.0
 		p.safe = -1.0
 
-	# It turns you round to it
+	# The heap turns the player round to the heap
 	you(a, p, MID)
 	var behind = await made_of(a, 4, 4, 2, 1, Vector3(18, 0, 14))
 	comes_in(behind)
@@ -399,11 +399,11 @@ func fights(a, p) -> void:
 	you(a, p, Vector3(18, 0, 30))
 	var e = await made_of(a, 4, 6, 2, 0, Vector3(18, 0, 10))
 	await frames(60 * 6)
-	check(e.is_blind() and e.position.distance_to(p.position) > 9 and not e.heard.is_finite(), "without a head it doesn't know where you are if you keep still (%.1f m)" % e.position.distance_to(p.position))
+	check(e.is_blind() and e.position.distance_to(p.position) > 9 and not e.heard.is_finite(), "without a head the heap doesn't know where you are if you keep still (%.1f m)" % e.position.distance_to(p.position))
 	Input.action_press("shoot")
 	await frames(3)
 	Input.action_release("shoot")
-	check(e.heard.is_finite() and e.heard.distance_to(p.position) < 1, "but it hears a shot")
+	check(e.heard.is_finite() and e.heard.distance_to(p.position) < 1, "but the heap hears a shot")
 	p.position = Vector3(10, 0, 32)
 	await frames(60 * 4)
 	check(e.position.distance_to(Vector3(18, 0, 30)) < 5 or e.position.distance_to(Vector3(18, 0, 30)) < e.position.distance_to(p.position), "and goes where that was, not where you are now")
@@ -411,25 +411,25 @@ func fights(a, p) -> void:
 	e = await made_of(a, 4, 5, 1, 1, Vector3(18, 0, 6))
 	e.wound(1, Vector3.ZERO, 40)
 	e.hurt(400)
-	check(e.is_blind() and e.health > 0, "shoot off its head and it is")
+	check(e.is_blind() and e.health > 0, "shoot off the heap's head and the heap is blind")
 
 	# Without legs
 	you(a, p, MID)
 	e = await made_of(a, 5, 0, 2, 1, Vector3(18, 0, 11))
-	check(await until(func() -> bool: return e.act == "gathers", 8), "without legs it draws itself together")
-	check(await until(func() -> bool: return e.act == "flies", 2), "and flings itself")
+	check(await until(func() -> bool: return e.act == "gathers", 8), "without legs the heap draws together")
+	check(await until(func() -> bool: return e.act == "flies", 2), "and leaps")
 	check(await until(func() -> bool: return e.act == "lies", 2) and p.health < p.max_health, "at you (%d)" % (p.max_health - p.health))
 	you(a, p, MID)
 	e = await made_of(a, 5, 0, 0, 1, Vector3(18, 0, 11))
-	check(await until(func() -> bool: return p.health < p.max_health, 25), "even with nothing but its back (%.1f m)" % e.position.distance_to(p.position))
+	check(await until(func() -> bool: return p.health < p.max_health, 25), "even with nothing but a spine (%.1f m)" % e.position.distance_to(p.position))
 	var lowest := 9.0
 	for i in 200:
 		await physics_frame
 		for l in e.links:
 			lowest = minf(lowest, l.at.y)
-	check(lowest > 0.02, "and no part of it goes through the floor (%.2f)" % lowest)
+	check(lowest > 0.02, "and no part of the heap goes through the floor (%.2f)" % lowest)
 
-	# What else hurts it
+	# What else hurts the heap
 	var ways := {
 		"a blast": func(h) -> void: a.blast(h.links[1].at, 4.0, 300),
 		"the cold": func(h) -> void: h.chill(3.0, 0, 120),
@@ -449,10 +449,10 @@ func fights(a, p) -> void:
 		ways[what].call(e)
 		await frames(120)
 		if what == "the cold":
-			check(e.health == full and e.frozen > 0 or e.frozen <= 0, "it freezes")
+			check(e.health == full and e.frozen > 0 or e.frozen <= 0, "the heap freezes")
 			e.frozen = 2.0
 			e.hurt(1)
-		check(not is_instance_valid(e) or e.health < full, "%s hurts it (%s of %d)" % [what, e.health if is_instance_valid(e) else 0, full])
+		check(not is_instance_valid(e) or e.health < full, "%s hurts the heap (%s of %d)" % [what, e.health if is_instance_valid(e) else 0, full])
 	var hole = p.kit.Pit.new()
 	hole.arena = a
 	you(a, p, Vector3(18, 0, 30))
@@ -461,18 +461,18 @@ func fights(a, p) -> void:
 	a.game.add_child(hole)
 	hole.position = e.position + Vector3.UP
 	await frames(60 * 6)
-	check(e == null or not is_instance_valid(e) or e.health < all, "the bottomless grave can't have all of it, but some")
+	check(e == null or not is_instance_valid(e) or e.health < all, "the bottomless grave can't have all of the heap, but some")
 	if is_instance_valid(hole):
 		hole.free()
 	you(a, p, Vector3(18, 0, 30))
 	e = await made_of(a, 5, 6, 2, 1, Vector3(18, 0, 13))
 	a.kaboom(Vector3.FORWARD)
-	check(await until(func() -> bool: return not is_instance_valid(e) or e.health <= 0, 9), "a KABOOM is too much for it")
+	check(await until(func() -> bool: return not is_instance_valid(e) or e.health <= 0, 9), "a KABOOM is too much for the heap")
 	await frames(60 * 9)
 	a.city.kaboom.since = 99.0
 	p.fall.how = ""
 
-	# It can't keep a floor from ending
+	# The heap can't keep a floor from ending
 	you(a, p, MID)
 	e = await made_of(a, 5, 6, 2, 1, Vector3(18, 0, 13))
 	e.unseen = 100.0
@@ -483,12 +483,12 @@ func fights(a, p) -> void:
 	check(await until(func() -> bool: return e.act == "hunts", 5), "whole")
 	e.position = Vector3(18, -9, -30)
 	await frames(100)
-	check(not is_instance_valid(e), "and over the edge it's dead")
+	check(not is_instance_valid(e), "and over the edge the heap is dead")
 	you(a, p, MID)
 	e = a.rest.out_of_nothing(14, 3)
 	await frames(5)
 	a.slay(e)
-	check(e.health <= 0, "and whatever ends a floor ends it as well, even while it's still in the ground")
+	check(e.health <= 0, "and whatever ends a floor ends the heap as well, even while the heap is still in the ground")
 	await frames(120)
 
 # --- What crawls ---
@@ -507,7 +507,7 @@ func loose(a, at: Vector3, which := 3, kind := "walker"):
 	return s
 
 func fresh(a, hole := Vector3(18, 0, 8)) -> void:
-	for e in get_nodes_in_group("bodies"): # or they'd give something up as well
+	for e in get_nodes_in_group("bodies"): # or the bodies would give something up as well
 		e.free()
 	a.rest.inside.clear()
 	a.rest.met = false
@@ -517,7 +517,7 @@ func fresh(a, hole := Vector3(18, 0, 8)) -> void:
 	await frames(2)
 	a.spawns.assign([hole])
 
-# On to another floor, as the game does it.
+# On to another floor, as the game changes floors.
 func fresh_floor(a) -> void:
 	a.rest.level = null
 	await frames(2)
@@ -533,7 +533,7 @@ func rest(a, p) -> void:
 		check(not a.rest.is_open(), "and not where a boss is (%d)" % floor_now)
 	a.wave = 3
 
-	# Each goes in its own way
+	# Each part crawls in a different way
 	var gaits := {}
 	for part: Array in [["an arm", 3], ["a hand", 8], ["a leg", 4], ["a foot", 9], ["a head", 1]]:
 		await fresh(a)
@@ -544,7 +544,7 @@ func rest(a, p) -> void:
 		gaits[part[0]] = "%s %.2f m/s" % [s.gait, from.distance_to(s.at()) / 3 if is_instance_valid(s.b) else -1.0]
 		check(began and is_instance_valid(s.b) and s.at().distance_to(a.rest.hole) < from.distance_to(a.rest.hole) - 0.7, "%s crawls to the grave (%s)" % [part[0], gaits[part[0]]])
 		check(a.rest.smeared > 2 and s.at().y < 0.3, "and leaves a trail (%d)" % a.rest.smeared)
-		check(await until(func() -> bool: return a.rest.under() == 1, 20) and a.rest.strays.is_empty(), "until it's in there")
+		check(await until(func() -> bool: return a.rest.under() == 1, 20) and a.rest.strays.is_empty(), "until the part is in the grave")
 	await fresh(a)
 	s = await loose(a, Vector3(18, 0, 14), 3)
 	await until(func() -> bool: return s.mood == "crawls", 6)
@@ -563,7 +563,7 @@ func rest(a, p) -> void:
 			was = hand
 		else:
 			was = Vector3.INF
-	check(slid / stood < 0.004, "an arm's hand stays where it took hold (%.1f cm a second)" % (slid / stood * 6000))
+	check(slid / stood < 0.004, "an arm's hand stays where the hand took hold (%.1f cm a second)" % (slid / stood * 6000))
 
 	# Halves
 	await fresh(a)
@@ -572,16 +572,16 @@ func rest(a, p) -> void:
 	e.hurt(5)
 	e.limp()
 	e.slice(Plane(Vector3.UP, e.position + Vector3.UP * 0.95), Vector3.RIGHT)
-	check(e.pieces.size() > 11, "somebody cut in half")
+	check(e.pieces.size() > 11, "a zombie cut in half")
 	var halves := func() -> Array: return a.rest.strays.filter(func(x) -> bool: return x.gait == "trunk")
 	check(await until(func() -> bool: return halves.call().size() == 2, 8) and not is_instance_valid(e), "comes apart into both halves (%s)" % [a.rest.strays.map(func(x) -> String: return "%s %d" % [x.gait, x.worth()])])
 	check(await until(func() -> bool: return halves.call().size() == 2 and halves.call().all(func(x) -> bool: return x.mood == "crawls"), 6), "and both crawl")
 	await frames(90)
-	check(await until(func() -> bool: return a.rest.under() >= 5, 25), "into the grave, with all that hangs on them (%d)" % a.rest.under())
+	check(await until(func() -> bool: return a.rest.under() >= 5, 25), "into the grave, with all that hangs on the halves (%d)" % a.rest.under())
 
-	# How you stop them
+	# How the player stops the crawling parts
 	await fresh(a)
-	for how: String in ["kick", "stamp", "shoot", "blast", "burn", "blade", "gravity", "foot of steel", "fire next to it"]:
+	for how: String in ["kick", "stamp", "shoot", "blast", "burn", "blade", "gravity", "foot of steel", "fire next to the part"]:
 		p.position = MID
 		p.rotation.y = 0
 		p.camera.rotation.x = 0
@@ -599,10 +599,10 @@ func rest(a, p) -> void:
 				check(p.limbs.kicked == 0.0 and not p.limbs.stamps, "with your boot")
 				await frames(38)
 				check(s.mood == "flies" and s.at().distance_to(at) > 2.5, "V kicks one away (%.1f m)" % s.at().distance_to(at))
-				check(await until(func() -> bool: return s.mood == "crawls", 9), "but it comes back")
+				check(await until(func() -> bool: return s.mood == "crawls", 9), "but the part comes back")
 				s.b.position = Vector3(18, 0.3, -6)
 				var fell = s.b
-				check(await until(func() -> bool: return s not in a.rest.strays, 9) and not (is_instance_valid(fell) and not fell.is_queued_for_deletion()), "unless it went over the edge")
+				check(await until(func() -> bool: return s not in a.rest.strays, 9) and not (is_instance_valid(fell) and not fell.is_queued_for_deletion()), "unless the part went over the edge")
 			"stamp":
 				p.camera.rotation.x = -0.9
 				p.blow_lands()
@@ -622,18 +622,18 @@ func rest(a, p) -> void:
 			"gravity":
 				a.rest.pulled(s.at() + Vector3.UP * 1.5, 4.0)
 				await frames(30)
-				check(await until(func() -> bool: return a.rest.holds_some() and s.at().y > 0.6, 1.5), "the gravity gun lifts it")
+				check(await until(func() -> bool: return a.rest.holds_some() and s.at().y > 0.6, 1.5), "the gravity gun lifts the part")
 				a.rest.hurled(Vector3(18, 1.5, -20))
 				await frames(4)
-				check(s.b.linear_velocity.length() > 15, "and hurls it")
+				check(s.b.linear_velocity.length() > 15, "and hurls the part")
 			"foot of steel": a.rest.crushed(s.at(), 0.8)
-			"fire next to it":
+			"fire next to the part":
 				var torch = dummy(a, s.at())
 				p.smith.light(torch, 4.0, 10)
 				await frames(60)
 				torch.free()
 		await frames(10)
-		check(s not in a.rest.strays or not is_instance_valid(s.b) or s.mood == "burnt" or how in ["gravity"], "%s: that was the end of it" % how)
+		check(s not in a.rest.strays or not is_instance_valid(s.b) or s.mood == "burnt" or how in ["gravity"], "%s: the part never crawls again" % how)
 		for x in a.rest.strays:
 			if is_instance_valid(x.b):
 				x.b.free()
@@ -644,20 +644,20 @@ func rest(a, p) -> void:
 	await fresh(a)
 	for k in 3:
 		s = await loose(a, Vector3(17 + k, 0, 10), [3, 5, 1][k])
-	check(await until(func() -> bool: return a.rest.under() == 3, 20) and a.rest.gropes.size() == 2 and a.rest.stares.size() == 1, "three are in it, and you see all of them")
+	check(await until(func() -> bool: return a.rest.under() == 3, 20) and a.rest.gropes.size() == 2 and a.rest.stares.size() == 1, "three parts are in the grave, and you see all three")
 	p.position = a.rest.hole + Vector3(0, 0, 0.3)
 	s = await loose(a, a.rest.hole + Vector3(0, 0, 2.5))
 	await frames(60 * 6)
-	check(a.rest.under() == 3 and s.mood == "crawls", "as long as you stand on it nothing gets in")
+	check(a.rest.under() == 3 and s.mood == "crawls", "as long as you stand on the grave nothing gets in")
 	check(a.rest.prompt().begins_with("[V]"), "and your boot goes for the rest")
 	for k in 3:
 		p.blow_lands()
 		await frames(5)
 	check(a.rest.under() == 0 and a.rest.gropes.is_empty() and a.rest.stares.is_empty(), "until there's nothing in there")
 	p.position = Vector3(26, 0, 30)
-	check(await until(func() -> bool: return a.rest.under() == 1, 9), "step off it, and in it goes")
+	check(await until(func() -> bool: return a.rest.under() == 1, 9), "step off the grave, and in the part goes")
 
-	# Too little of it, and the dead give something up
+	# Too few parts in the grave, and the dead give something up
 	await fresh(a)
 	a.rest.killed = 6
 	a.alive = 6
@@ -667,8 +667,8 @@ func rest(a, p) -> void:
 		e.shattered = false
 		e.hurt(1)
 	a.alive = 6
-	check(await until(func() -> bool: return not a.rest.tearing.is_empty(), 9), "an arm or a leg of someone dead starts to jerk")
-	check(await until(func() -> bool: return a.rest.strays.any(func(x) -> bool: return x.mood == "crawls"), 9), "tears itself off, and crawls away")
+	check(await until(func() -> bool: return not a.rest.tearing.is_empty(), 9), "an arm or a leg of a dead zombie starts to jerk")
+	check(await until(func() -> bool: return a.rest.strays.any(func(x) -> bool: return x.mood == "crawls"), 9), "tears loose, and crawls away")
 	await fresh(a)
 	e = dummy(a, MID)
 	e.health = 10
@@ -688,9 +688,9 @@ func rest(a, p) -> void:
 	e.hurt(500)
 	e.blow_apart(1)
 	await frames(60)
-	check(a.rest.strays.is_empty(), "nor does a gun that bursts them (%d)" % a.rest.strays.size())
+	check(a.rest.strays.is_empty(), "nor does a gun that bursts the bodies (%d)" % a.rest.strays.size())
 
-	# Your arrows ride along, and stay when it's gone
+	# The player's arrows ride along, and stay when the part is gone
 	await fresh(a)
 	a.rest.met = true
 	p.position = Vector3(26, 0, 30)
@@ -708,12 +708,12 @@ func rest(a, p) -> void:
 	arrow.stick({position = e.pieces[0].mesh.global_position, collider = e, piece = 0}, Vector3.FORWARD)
 	check(await until(func() -> bool: return a.rest.strays.any(func(x) -> bool: return x.gait == "trunk"), 9), "a body with one arm left crawls as a half")
 	await frames(4)
-	check(is_instance_valid(arrow) and arrow.is_inside_tree(), "with your arrow still in it")
+	check(is_instance_valid(arrow) and arrow.is_inside_tree(), "with your arrow still in the half")
 	for x in a.rest.strays.duplicate():
 		if x.gait == "trunk":
 			x.burst(Vector3.UP)
 	await frames(5)
-	check(is_instance_valid(arrow) and arrow.global_position.y < 0.4 and a.level.is_ancestor_of(arrow), "and there it lies for you when you've stopped it")
+	check(is_instance_valid(arrow) and arrow.global_position.y < 0.4 and a.level.is_ancestor_of(arrow), "and there the arrow lies for you when you've stopped the half")
 	arrow.free()
 
 	# A necromancer borrows one
@@ -722,11 +722,11 @@ func rest(a, p) -> void:
 	await until(func() -> bool: return s.mood == "crawls", 6)
 	s.b.freeze = true
 	await frames(20)
-	check(s.mood == "borrowed" and not s.b.lock_rotation, "a necromancer may have it")
+	check(s.mood == "borrowed" and not s.b.lock_rotation, "a necromancer may have the part")
 	s.b.freeze = false
-	check(await until(func() -> bool: return s.mood == "crawls", 9), "and if that comes to nothing, it crawls on")
+	check(await until(func() -> bool: return s.mood == "crawls", 9), "and if the necromancer fails, the part crawls on")
 
-	# Stamped to pulp, all of them
+	# Stamped to pulp, every part
 	await fresh(a)
 	a.rest.met = true
 	a.rest.inside = Rest.scraps(6)
@@ -740,8 +740,8 @@ func rest(a, p) -> void:
 		check(not a.rest.caved, "not yet")
 		p.blow_lands()
 		await frames(4)
-	check(a.rest.caved and not a.rest.is_open() and s.mood == "lies", "stamp on all of them, and the grave falls in: whatever still crawls drops")
-	check(await until(func() -> bool: return p.grabs.what == "gift", 4) and p.grabs.tag() == "[F] Take it out of the hand", "and a hand comes up with something in it")
+	check(a.rest.caved and not a.rest.is_open() and s.mood == "lies", "stamp on all of the parts, and the grave falls in: whatever still crawls drops")
+	check(await until(func() -> bool: return p.grabs.what == "gift", 4) and p.grabs.tag() == "[F] Take the gift out of the hand", "and a hand comes up with a gift")
 	Input.action_press("use")
 	await frames(3)
 	Input.action_release("use")
@@ -757,20 +757,20 @@ func rest(a, p) -> void:
 	p.position = MID
 	await fresh_floor(a)
 	check(a.rest.inside.size() == 9 and not a.rest.hole.is_finite(), "what's in the grave comes along to the next floor")
-	check(await until(func() -> bool: return a.rest.hole.is_finite(), 8) and a.rest.gropes.size() + a.rest.stares.size() > 1, "and there it is, in a grave up here (%d in sight)" % (a.rest.gropes.size() + a.rest.stares.size()))
+	check(await until(func() -> bool: return a.rest.hole.is_finite(), 8) and a.rest.gropes.size() + a.rest.stares.size() > 1, "and there the parts are, in a grave up here (%d in sight)" % (a.rest.gropes.size() + a.rest.stares.size()))
 	a.alive = 5
 	a.rest.killed = 50
 	await frames(60 * 12)
-	check(not a.rest.risen, "nine aren't enough once you've met it")
+	check(not a.rest.risen, "nine aren't enough once you've met the heap")
 	a.rest.inside.append_array(Rest.scraps(8))
 	a.rest.rose = 2
 	await frames(60 * 12)
-	check(not a.rest.risen, "and it doesn't come on the very next floor")
+	check(not a.rest.risen, "and the heap doesn't come on the very next floor")
 	a.rest.rose = 0
-	check(await until(func() -> bool: return a.rest.risen, 14), "but then it does")
+	check(await until(func() -> bool: return a.rest.risen, 14), "but then the heap does")
 	clear(a)
 
-	# Whoever comes in now is told all of it
+	# A friend who comes in now is told everything about the grave
 	await fresh(a)
 	a.rest.inside = Rest.scraps(5)
 	a.rest.open_up(Vector3(18, 0, 8))
@@ -783,12 +783,12 @@ func rest(a, p) -> void:
 	a.rest.inside.clear()
 	a.rest.close_up()
 	a.rest.catch_up(told)
-	check(a.rest.inside.size() == 5 and a.rest.inside.all(func(it: Dictionary) -> bool: return not it.bones.is_empty()) and a.rest.strays.size() == 1 and a.rest.strays[0].id == s.id and a.rest.hole == Vector3(18, 0, 8), "whoever comes in late sees what's in the grave and what's on its way (%d bytes)" % size)
-	check(await until(func() -> bool: return a.rest.strays[0].mood == "crawls", 5), "and there it crawls")
+	check(a.rest.inside.size() == 5 and a.rest.inside.all(func(it: Dictionary) -> bool: return not it.bones.is_empty()) and a.rest.strays.size() == 1 and a.rest.strays[0].id == s.id and a.rest.hole == Vector3(18, 0, 8), "a friend who comes in late sees what's in the grave and what's on the way (%d bytes)" % size)
+	check(await until(func() -> bool: return a.rest.strays[0].mood == "crawls", 5), "and there the part crawls")
 	told.inside = [[1, 1, [["nobody", 0, "chest", 1.0]]], 7]
 	told.crawl = [3]
 	a.rest.catch_up(told)
-	check(a.rest.inside.is_empty(), "nonsense about it is thrown away")
+	check(a.rest.inside.is_empty(), "nonsense about the grave is thrown away")
 
 	# And when there's enough
 	await fresh(a)
@@ -797,7 +797,7 @@ func rest(a, p) -> void:
 	a.alive = 10
 	a.rest.killed = 5
 	await frames(60)
-	check(not a.rest.risen, "it doesn't come before the fight is well under way")
+	check(not a.rest.risen, "the heap doesn't come before the fight is well under way")
 	a.rest.killed = 16
 	s = await loose(a, Vector3(10, 0, 26))
 	await until(func() -> bool: return a.rest.risen, 10)
@@ -805,28 +805,28 @@ func rest(a, p) -> void:
 	a.alive = 0
 	await until(func() -> bool: return a.rest.risen, 14)
 	var it = get_nodes_in_group("enemies").filter(func(x) -> bool: return x.kind == "heap")
-	check(a.rest.risen and it.size() == 1 and a.alive == 1, "then it does, and it's one more of them (%d left)" % a.alive)
+	check(a.rest.risen and it.size() == 1 and a.alive == 1, "then the heap does, and the heap is one more enemy (%d left)" % a.alive)
 	await frames(60)
 	var lying: int = a.rest.strays.size()
 	await loose(a, MID)
 	check(not a.rest.is_open() and a.rest.crawling() == 0 and a.rest.strays.size() <= lying, "and nothing else moves on this floor any more")
 	await until(func() -> bool: return it[0].act != "rises", 5)
-	check(it[0].pieces.filter(func(q: Dictionary) -> bool: return q.has("from")).size() > 9, "it's made of just that")
+	check(it[0].pieces.filter(func(q: Dictionary) -> bool: return q.has("from")).size() > 9, "the heap is made of just the parts in the grave")
 
 	# A scythe in a crowd: more lie there than may, and some of the oldest are gone already
 	await fresh(a)
 	for k in a.rest.LYING:
 		s = await loose(a, Vector3(14 + k % 6, 0, 10 + k / 6), 3)
 		s.waits = 98.0
-	for k in 3: # and in the very step the next one comes off, the oldest one's body is gone
+	for k in 3: # and in the very step the next part comes off, the oldest part's body is gone
 		var next = dummy(a, Vector3(20, 0, 16 + k))
 		a.rest.strays.filter(func(o): return o.mood == "lies")[0].b.free()
 		next.sever(3, Vector3.UP)
 		next.sever(5, Vector3.UP)
 		next.free()
 	await frames(5)
-	check(a.rest.strays.size() <= a.rest.LYING + 3 and a.rest.strays.all(func(o): return is_instance_valid(o.b)), "only so many lie there and wait, also when some of them are gone already (%d)" % a.rest.strays.size())
-	# They came up along with you, and their grave isn't there yet
+	check(a.rest.strays.size() <= a.rest.LYING + 3 and a.rest.strays.all(func(o): return is_instance_valid(o.b)), "only so many parts lie there and wait, also when some parts are gone already (%d)" % a.rest.strays.size())
+	# The parts came up along with the player, and the parts' grave isn't there yet
 	await fresh(a)
 	for old in get_nodes_in_group("enemies").filter(func(z): return z.kind == "heap"):
 		old.free()
@@ -838,11 +838,11 @@ func rest(a, p) -> void:
 	a.to_spawn = 0
 	await frames(40)
 	var out := get_nodes_in_group("enemies").filter(func(z): return z.kind == "heap")
-	check(out.is_empty() or a.rest.hole.is_finite(), "as long as they have no grave nobody climbs out of one")
-	check(await until(func() -> bool: return a.rest.hole.is_finite(), 3), "then they find one")
+	check(out.is_empty() or a.rest.hole.is_finite(), "as long as the parts have no grave no heap climbs out of a grave")
+	check(await until(func() -> bool: return a.rest.hole.is_finite(), 3), "then the parts find a grave")
 	await until(func() -> bool: return get_nodes_in_group("enemies").any(func(z): return z.kind == "heap"), 40)
 	out = get_nodes_in_group("enemies").filter(func(z): return z.kind == "heap")
-	check(out.all(func(z): return z.position.is_finite() and z.position.length() < 200) and p.position.is_finite(), "and what climbs out of it is somewhere (%s)" % [out.map(func(z): return z.position)])
+	check(out.all(func(z): return z.position.is_finite() and z.position.length() < 200) and p.position.is_finite(), "and the heap that climbs out of the grave is somewhere (%s)" % [out.map(func(z): return z.position)])
 	for climber in out:
 		a.slay(climber)
 	a.alive = 0
@@ -856,7 +856,7 @@ func rest(a, p) -> void:
 	for i in 60 * 7:
 		await physics_frame
 		most = maxi(most, a.rest.crawling())
-	check(most <= Rest.MOST and most > 12, "never more than two dozen of them at once (%d of 34)" % most)
+	check(most <= Rest.MOST and most > 12, "never more than two dozen crawling parts at once (%d of 34)" % most)
 	a.go_to_floor(2)
 	a.timer = INF
 	await frames(4)
@@ -888,8 +888,8 @@ func behind_doors(a, p) -> void:
 		if many == 1:
 			check(opened and d.shut, "one arm squeezes through under a shut door")
 		else:
-			check(opened and not d.shut, "five of them get it open")
-		check(await until(func() -> bool: return a.rest.under() >= many, 20), "and in they go (%d of %d, %s)" % [a.rest.under(), many, a.rest.strays.map(func(x) -> String: return "%s %s" % [x.gait, x.mood])])
+			check(opened and not d.shut, "five arms get the door open")
+		check(await until(func() -> bool: return a.rest.under() >= many, 20), "and in the arms go (%d of %d, %s)" % [a.rest.under(), many, a.rest.strays.map(func(x) -> String: return "%s %s" % [x.gait, x.mood])])
 	# One that can't get there keeps nobody waiting
 	a.rest.inside.clear()
 	a.rest.met = false
@@ -901,9 +901,9 @@ func behind_doors(a, p) -> void:
 	a.rest.met = true
 	p.god = false
 
-# On real floors, with walls, doors, ramps and gaps, it gets to you wherever you are.
+# On real floors, with walls, doors, ramps and gaps, the heap gets to the player anywhere.
 func hunts(a, p) -> void:
-	# Under a rig it's far below its grave, and comes apart there like anywhere else
+	# Under a rig the heap is far below the grave, and comes apart there like anywhere else
 	var low := []
 	var rigged := 0
 	for k in range(6, 60):
@@ -932,12 +932,12 @@ func hunts(a, p) -> void:
 	var whole: int = under.health
 	a.blast(under.links[-1].at, 1.5, 60)
 	await frames(2)
-	check(under.health < whole, "a blast down there finds it (%d of %d)" % [under.health, whole])
+	check(under.health < whole, "a blast down there finds the heap (%d of %d)" % [under.health, whole])
 	under.wound(under.links[3].i, Vector3.ZERO, 60)
 	under.hurt(ceili(under.links[3].strength) + 1)
 	var short: bool = under.links.size() == 3
 	await frames(12)
-	check(short and a.get_tree().get_node_count_in_group("gibs") > loose_parts + 1, "and what's cut off it falls down there (%d pieces)" % (a.get_tree().get_node_count_in_group("gibs") - loose_parts))
+	check(short and a.get_tree().get_node_count_in_group("gibs") > loose_parts + 1, "and what's cut off the heap falls down there (%d pieces)" % (a.get_tree().get_node_count_in_group("gibs") - loose_parts))
 	a.slay(under)
 	await frames(110)
 	await finds_you(a, p, [3, 6, rigged])
@@ -964,7 +964,7 @@ func finds_you(a, p, on: Array) -> void:
 		var last := ""
 		var fell := 0
 		for round_of in 8:
-			if not is_instance_valid(e) or e.health <= 0: # it ran too far
+			if not is_instance_valid(e) or e.health <= 0: # the heap ran too far
 				fell += 1
 				a.rest.hole = Vector3.INF
 				e = a.rest.out_of_nothing(16, 5)
@@ -975,7 +975,7 @@ func finds_you(a, p, on: Array) -> void:
 			var before: int = p.health
 			for i in 60 * 30:
 				await physics_frame
-				if p.edge.how: # it threw you off, and that's another story (last.gd)
+				if p.edge.how: # the heap threw the player off, and last.gd takes over from there
 					p.edge.ends()
 				if is_instance_valid(e):
 					last = "%s at %.0v, %d health" % [e.act, e.position, e.health]
@@ -984,4 +984,4 @@ func finds_you(a, p, on: Array) -> void:
 					slowest = maxf(slowest, i / 60.0)
 					break
 			await frames(60)
-		check(fell < 3 and got >= 6 - fell, "floor %d, %s: it finds you wherever you are (%d of 8 times, in %.0f s at most, over the edge %d times, last %s)" % [n, a.Floors.plan_of(a.tower_seed, n), got, slowest, fell, last])
+		check(fell < 3 and got >= 6 - fell, "floor %d, %s: the heap finds you wherever you are (%d of 8 times, in %.0f s at most, over the edge %d times, last %s)" % [n, a.Floors.plan_of(a.tower_seed, n), got, slowest, fell, last])

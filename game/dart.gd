@@ -1,38 +1,38 @@
 extends Node3D
-# The kamikaze drone: a flying wedge with a propeller at the back, thrown like a paper plane. It dips, climbs far up into the sky, until
-# it's only flashing lights and a whine, turns around and looks for the thickest crowd. Then it tips over and howls, louder and higher all the
-# way down, and a red ring on the floor shows where. It flies by turning only so fast, so it always comes round in an arc.
-# Its bang hurts more the higher you are, like the zombies.
+# The kamikaze drone: a flying wedge with a propeller at the back, thrown like a paper plane. The drone dips, climbs far up into the sky, until
+# the drone is only flashing lights and a whine, turns around and looks for the thickest crowd. Then the drone tips over and howls, louder and higher all the
+# way down, and a red ring on the floor shows where. The drone can only turn so fast, so the drone always comes round in an arc.
+# The drone's bang hurts more the higher the player is, like the zombies.
 
 const Arena := preload("res://game/arena.gd")
-const LASTS := 25.0 # seconds it waits up there for somebody to come
+const LASTS := 25.0 # seconds the drone waits up there for an enemy to come
 const GLIDES := 0.5 # seconds before the engine pulls
-const HIGH := 135.0 # higher than the tower. It overshoots, and more than 160 m can't be told to friends (`put_place` in mate.gd)
-const OUT := 20.0 # how far from you it flies before it turns around
+const HIGH := 135.0 # higher than the tower. The drone overshoots, and more than 160 m can't be told to friends (`put_place` in mate.gd)
+const OUT := 20.0 # how far from the player the drone flies before the drone turns around
 const CLIMBS := 95.0 # metres a second
-const TIPS := 0.95 # seconds it hangs there, nose down, and begins to howl
-const FALLS := {pull = 200.0, most = 210.0} # how fast it gets faster after that, and how fast at most
+const TIPS := 0.95 # seconds the drone hangs there, nose down, and begins to howl
+const FALLS := {pull = 200.0, most = 210.0} # how quickly the drone gets faster after that, and how fast at most
 const REACH := 10.0
-const DAMAGE := 1100 # on floor 1. Every one near it is gone
+const DAMAGE := 1100 # on floor 1. Every enemy near the bang is gone
 const SURE := 6.5 # nearer than this nobody lives
 const BREAKS := 6.0 # and no crate stays whole
-const CROWD := 4.5 # how close together they have to be to count as one
-const GROWS := 2.4 # it's as long as a car. In your hand it isn't
+const CROWD := 4.5 # how close together enemies have to be to count as one crowd
+const GROWS := 2.4 # the drone is as long as a car. In the player's hand the drone is small
 
 static var made := {}
 
 var arena: Node3D
 var velocity := Vector3.ZERO
 var mood := "glide" # climb, circle, dive
-var since := 0.0 # in it
+var since := 0.0 # in that mood
 var left := LASTS
 var look: Node3D
-var goal := Vector3.ZERO # what it's over, or falling on
+var goal := Vector3.ZERO # what the drone is over, or falling on
 var out := Vector3.FORWARD
 var foe: Node3D # the middle of the crowd
 var mark: Node3D
 var bank := 0.0
-var trail := Vector3.INF # where its light was
+var trail := Vector3.INF # where the drone's light was
 
 func _ready() -> void:
 	add_to_group("drones")
@@ -53,13 +53,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if arena.rig and position.y + minf(velocity.y * delta, 0) < floor_here() + 4: # nothing flies through a walkway
 		var hit: Dictionary = arena.ray(position, position + velocity * delta, Arena.GRATE | Arena.RAILS)
-		if hit and mark: # whoever is under there gets it all the same
+		if hit and mark: # enemies under the walkway get the bang all the same
 			goal = hit.position
 			boom()
 			return
 		velocity = arena.rig.glances(position, velocity, delta)
 	position += velocity * delta
-	# Its nose is where it's going, and it leans into its turns.
+	# The drone's nose points where the drone is going, and the drone leans into the turns.
 	if velocity.length() > 0.5:
 		var ahead := velocity.normalized()
 		var was := -basis.z
@@ -70,7 +70,7 @@ func _physics_process(delta: float) -> void:
 	draw_trail()
 	noise()
 
-# A line of light behind it, because it's far away and small.
+# A line of light behind the drone, because the drone is far away and small.
 func draw_trail() -> void:
 	if mood == "glide" or Engine.get_physics_frames() % 2 and mood != "dive":
 		return
@@ -80,7 +80,7 @@ func draw_trail() -> void:
 		arena.tracer(trail, tail, Color("ff5a1c") if mood != "dive" else Color("ff2408"), far * (0.003 if mood != "dive" else 0.008), 0.6 if mood != "dive" else 0.3, null, 0.0)
 	trail = tail
 
-# A growl that gets smaller as it climbs. On its way down it howls, and that's all you hear.
+# A growl that gets smaller as the drone climbs. On the way down the drone howls, and the player hears nothing else.
 func noise() -> void:
 	var comes := clampf((since - TIPS * 0.2) / (TIPS + 1.0), 0, 1) if mood == "dive" and mark else 0.0
 	if mood != "glide":
@@ -113,7 +113,7 @@ func steer(to: Vector3, fast: float, speed: float, delta: float, pulls := 1.6) -
 	way = way.rotated(axis.normalized(), minf(angle, fast * delta))
 	velocity = way * lerpf(velocity.length(), speed, 1 - exp(-delta * pulls))
 
-# Down a bit, before it catches the air.
+# Down a bit, before the drone catches the air.
 func glide(delta: float) -> void:
 	velocity.y -= 7.0 * delta
 	var ground: float = arena.player.position.y + 1.3
@@ -134,7 +134,7 @@ func climb(delta: float) -> void:
 	if position.y > floor_here() + HIGH:
 		turn_to("circle")
 
-# Round and round, until there's somebody down there.
+# Round and round, until there's an enemy down there.
 func circle(delta: float) -> void:
 	left -= delta * float(not arena.is_cleared()) # you can take your time between two floors
 	var ahead := velocity * Vector3(1, 0, 1)
@@ -148,7 +148,7 @@ func circle(delta: float) -> void:
 		show_mark()
 		arena.play_for_all("lock_on", position)
 		turn_to("dive")
-	elif left <= 0 or arena.over: # nobody came: off the roof with it
+	elif left <= 0 or arena.over: # no enemy came: off the roof with the drone
 		foe = null
 		goal = position + out * 60 + Vector3.DOWN * 160
 		turn_to("dive")
@@ -175,7 +175,7 @@ func floor_here() -> float:
 func thickest() -> Node3D:
 	return thickest_of(arena)
 
-# Whoever has the most others around them. A boss counts for many.
+# The enemy with the most other enemies around. A boss counts for many.
 static func thickest_of(where: Node3D) -> Node3D:
 	var best: Node3D
 	var most := 0.0
@@ -212,7 +212,7 @@ func boom() -> void:
 	if mark:
 		mark.queue_free()
 		var much: int = int(DAMAGE * arena.Enemy.toughness(arena.wave))
-		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, REACH): # most of them are thrown out of it whole. All in shreds at once takes too long
+		for e: Node3D in arena.near(at + Vector3.DOWN * 0.9, REACH): # most enemies are thrown out of the bang whole. All in shreds at once takes too long
 			if randf() < 0.7 and not e.boss:
 				e.sliced = true
 				e.burst = true
@@ -227,7 +227,7 @@ func boom() -> void:
 			arena.coop.net.tell("blaze", [at])
 	queue_free()
 
-# What you see, hear and feel of it, wherever you stand and whoever threw it.
+# What the player sees, hears and feels of the bang, wherever the player stands and no matter which player threw the drone.
 static func blaze(in_arena: Node3D, at: Vector3) -> void:
 	var p = in_arena.player
 	var far: float = at.distance_to(p.position)
@@ -245,8 +245,8 @@ static func blaze(in_arena: Node3D, at: Vector3) -> void:
 	for i in 14:
 		in_arena.splat(at + Vector3(randfn(0, 2.4), -0.68, randfn(0, 2.4)), Vector3.UP, randf_range(1.6, 3.6), in_arena.SOOT, 1)
 
-# A ball of fire that rolls up out of the roof, with smoke after it. It's fed bit by bit, because all bursts share one mesh,
-# and the blood of a whole crowd would push out one that's there all at once.
+# A ball of fire that rolls up out of the roof, with smoke after the fire. The fire is fed bit by bit, because all bursts share one mesh,
+# and the blood of a whole crowd would push out a fire that is there all at once.
 static func burn(in_arena: Node3D, at: Vector3) -> void:
 	var ring = in_arena.burst(at + Vector3.DOWN * 0.3, Color("ff8a28"), 60, 1.1) # over the floor
 	ring.direction = Vector3.UP
@@ -258,7 +258,7 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 	ring.life = 0.85
 	ring.shine = 3.0
 	ring.shrinks = true
-	var dust = in_arena.burst(at + Vector3.DOWN * 0.4, Color("6a6154"), 90, 0.42) # and the wind of it, further out
+	var dust = in_arena.burst(at + Vector3.DOWN * 0.4, Color("6a6154"), 90, 0.42) # and the wind of the bang, further out
 	dust.direction = Vector3.UP
 	dust.spread = 87
 	dust.slowest = 18
@@ -284,7 +284,7 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 		var u: float = done[0] / 32.0
 		done[0] += 1
 		in_arena.apart = true # everybody has this fire
-		for i in 2 if done[0] < 7 else 0: # what's left of it, and of the roof, still burning
+		for i in 2 if done[0] < 7 else 0: # what's left of the drone, and of the roof, still burning
 			var size := Vector3(randf_range(0.6, 1), randf_range(0.4, 1), randf_range(0.6, 1.4)) * randf_range(0.12, 0.36)
 			var look := Arena.glow(Color("ff8a2a"), 2.2) if done[0] % 3 else Arena.matte(Color("2c2826"))
 			in_arena.gib_body(Arena.mesh_box(size, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), at + Vector3.UP * 0.4), AABB(-size / 2, size),
@@ -324,7 +324,7 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 		in_arena.apart = false).set_delay(0.07)
 
 func swept(_way: Vector3) -> void:
-	if mood != "glide": # it's over the wave
+	if mood != "glide": # the drone is over the wave
 		return
 	arena.explode(position, 3.5)
 	queue_free()
@@ -333,13 +333,13 @@ func _exit_tree() -> void:
 	if is_instance_valid(mark):
 		mark.queue_free()
 
-# --- What it looks like ---
+# --- What the drone looks like ---
 
 static func turn_prop(root: Node3D, by: float) -> void:
 	root.get_node("prop").rotation.z += by
 
-# Its lights: red at the front, and white at the wing tips, one after the other, two flashes each. As big as they have to be, so you
-# always see where it is. On its way down they go mad.
+# The drone's lights: red at the front, and white at the wing tips, one after the other, two flashes each. As big as the lights have to be, so the player
+# always sees where the drone is. On the way down the lights go mad.
 static func blink(root: Node3D, delta: float, mad := false) -> void:
 	var t: float = root.get_meta("blinks", 0.0) + delta
 	root.set_meta("blinks", t)
@@ -354,7 +354,7 @@ static func blink(root: Node3D, delta: float, mad := false) -> void:
 		if star.visible: # facing you
 			star.global_basis = camera.global_basis.orthonormalized().scaled_local(Vector3.ONE * maxf(far * (0.11 if not mad else 0.17), 0.6))
 
-# Its nose is -z.
+# The drone's nose is -z.
 static func model() -> Node3D:
 	if made.is_empty():
 		make()
@@ -391,7 +391,7 @@ static func make() -> void:
 		for side: float in [-1, 1]:
 			wing.add_child(Arena.mesh_box(Vector3(half, 0.022, B), skin[rng.randi() % 3], Vector3(side * half / 2, 0, z)))
 			wing.add_child(Arena.mesh_box(Vector3(0.03, 0.026, B), dark, Vector3(side * (half + 0.012), 0, z)))
-	for row in 13: # the body, with the bang in its nose
+	for row in 13: # the body, with the bang in the nose
 		var z := -0.4 + row * 0.055
 		var fat := 0.052 if row < 1 else 0.075 if row < 2 else 0.095 if row < 11 else 0.075
 		wing.add_child(Arena.mesh_box(Vector3(fat, fat * 0.85, 0.055), red if row in [2, 3] else dark if row < 1 or row > 11 else skin[rng.randi() % 3], Vector3(0, 0.012, z)))
@@ -407,7 +407,7 @@ static func make() -> void:
 	prop.add_child(Arena.mesh_box(Vector3(0.035, 0.035, 0.03), steel, Vector3(0, 0.012, 0.008)))
 	made.prop = Arena.merge(prop).mesh
 	prop.free()
-	var eye := Node3D.new() # what you see of it when it's far up
+	var eye := Node3D.new() # what the player sees of the drone when the drone is far up
 	eye.add_child(Arena.mesh_box(Vector3(0.05, 0.03, 0.05), Arena.glow(Color("ff3a1c"), 6), Vector3(0, -0.045, -0.2)))
 	for side: float in [-1, 1]:
 		eye.add_child(Arena.mesh_box(Vector3(0.03, 0.03, 0.03), Arena.glow(Color("ffd890"), 5), Vector3(side * 0.41, 0, 0.17)))

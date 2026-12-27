@@ -1,30 +1,30 @@
 extends RefCounted
-# The film all of this is shot on: bright things burn out to white in the middle and keep their colour around it, the dark is dark,
-# and each theme has two colours, `lamp` for what has light on it and `shade` for what hasn't (floors.gd). The air, the moon and the
+# The film the whole game is shot on: bright things burn out to white in the middle and keep the colour around the white, the dark is dark,
+# and each theme has two colours, `lamp` for what has light and `shade` for what hasn't (floors.gd). The air, the moon and the
 # haze are toned with the second in city.gd. What's left to do is worked out here, once for each theme: a table with every colour there
-# is and what becomes of it, which the graphics chip looks up for each pixel. Blood is left out of all that and only gets redder.
+# is and what becomes of the colour, which the graphics chip looks up for each pixel. Blood is left out of the grading and only gets redder.
 
 const Gore := preload("res://game/gore.gd")
 const Floors := preload("res://game/floors.gd")
 const N := 32 # steps in a table, for each of red, green and blue
-const SLIDE := 0.16 # how much of the way to the next theme's colours it goes at a time,
+const SLIDE := 0.16 # how much of the way to the next theme's colours the film goes at a time,
 const EVERY := 0.07 # and the seconds between
 const YOURS := "" # the theme of your grave, which has none
 const BACK_OUT := Basis(Vector3(0.57077, 0.13062, 0.08907), Vector3(0.37762, 0.84296, 0.18740), Vector3(0.05161, 0.02642, 0.72353))
 const BACK_IN := Basis(Vector3(2.11447, -0.37050, -0.16593), Vector3(-1.02738, 1.55293, -0.25472), Vector3(-0.08709, -0.18242, 1.42065))
 const STARK := "lightning" # and as long as that lasts there's only black, white and blood (bolt.gd)
 
-var tables := {} # theme: [its slices, and the same nearly see-through, to be laid over another's]
-var asked := {} # those that are being made
+var tables := {} # theme: [the theme's slices, and the same slices nearly see-through, to be laid over another theme's]
+var asked := {} # themes whose tables are being made
 var stock := {} # theme: the table the graphics chip has
-var here := ImageTexture3D.new() # what you see up there, on its way from one to the next
+var here := ImageTexture3D.new() # the table the player sees up there, on the way from one theme to the next
 var mix: Array[Image] = []
 var shows := "" # whose colours that is, or nobody's on the way
-var goes := "" # and whose it's on its way to
+var goes := "" # and the theme the table is on the way to
 var laid := 0
 var wait := 0.0
 var busy := false
-var seen_with := 1.2 # the contrast all of it was worked out for: the slider in the menu changes what the renderer makes of blood
+var seen_with := 1.2 # the contrast the tables were worked out for: the slider in the menu changes what the renderer makes of blood
 
 func _init() -> void:
 	var plain: Array[Image] = [] # or everything on the screen would compile again when the first real one comes
@@ -78,7 +78,7 @@ func sees(with: float) -> void:
 		if theme in [YOURS, STARK, goes]:
 			make(theme)
 
-# Where you are. It slides there in some two seconds.
+# The theme of the floor the player is on. The film slides there in some two seconds.
 func turn_to(theme: String, delta: float) -> void:
 	make(theme)
 	if theme not in tables or not mix or busy:
@@ -110,14 +110,14 @@ static func over(below: Array[Image], thin: Array[Image]) -> Array[Image]:
 		out.append(one)
 	return out
 
-# The slider in the menu: at 0 the dark is black, at 1 you see into every corner, and lamps and faces in the light look the same with all of them.
+# The slider in the menu: at 0 the dark is black, at 1 the player sees into every corner, and lamps and faces in the light look the same at every setting.
 static func contrast(slider: float) -> float:
 	return lerpf(1.6, 0.8, slider)
 
 static func bright(c: Color) -> float:
 	return c.r * 0.3 + c.g * 0.55 + c.b * 0.15
 
-# That color, as bright as white is, and with something of everything in it, or whatever it falls on would go black.
+# That color, as bright as white is, and with something of red, green and blue in the color, or whatever the light falls on would go black.
 static func even(c: Color, most := 2.1) -> Color:
 	var l := bright(c)
 	var out := Color(c.r / l, c.g / l, c.b / l)
@@ -175,9 +175,9 @@ static func starkly(with := 1.2) -> Array[Image]:
 	return out
 
 # How much of a bright color is blood in the light of a lamp, a shot or a fire. The tone mapping makes that orange, and then pink, so what counts is
-# what it was before: this goes the same way back (tonemap_agx in the engine). with: the contrast (`contrast`).
+# what the color was before: this function goes the same way back (tonemap_agx in the engine). with: the contrast (`contrast`).
 static func spilled(r: float, g: float, b: float, with := 1.2) -> float:
-	if r < 0.29 * with or r < maxf(g, b) * 1.25: # darker than that, and it can't be told from brown
+	if r < 0.29 * with or r < maxf(g, b) * 1.25: # darker than that, and blood can't be told from brown
 		return 0.0
 	var c := Color(r, g, b).srgb_to_linear()
 	var v := BACK_OUT * Vector3(c.r, c.g, c.b)
@@ -191,28 +191,28 @@ static func before(y: float, with := 1.2) -> float:
 	if y < 0.18:
 		return pow(foot * y / (1 - y), 1 / with)
 	y -= 0.18
-	var steep := with * 0.82 # how steep it is in the middle
+	var steep := with * 0.82 # how steep the curve is in the middle
 	var a := 0.00316
 	var b := steep - y * steep / 0.82
 	return 0.18 + (sqrt(b * b + 4 * a * y) - b) / (2 * a)
 
 static func packed(all: PackedFloat32Array) -> Image:
 	var out := Image.create_from_data(N, N, false, Image.FORMAT_RGBAF, all.to_byte_array())
-	out.convert(Image.FORMAT_RGBAH) # every chip can draw between the steps of these
+	out.convert(Image.FORMAT_RGBAH) # every chip can draw between the steps of such a table
 	return out
 
-# What becomes of one color. left: how much of its own it keeps. hold: how much of the theme's it takes on.
+# What becomes of one color. left: how much of the color stays. hold: how much of the theme's color the result takes on.
 static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left: float, hold: float, with := 1.2) -> Color:
 	var l := r * 0.3 + g * 0.55 + b * 0.15
 	var most := maxf(r, maxf(g, b))
-	var strong := (most - minf(r, minf(g, b))) / maxf(most, 0.04) # signs, neon, acid: whatever has a color of its own keeps it, also where there's hardly any
+	var strong := (most - minf(r, minf(g, b))) / maxf(most, 0.04) # signs, neon, acid: whatever has a strong color keeps the color, also where there's hardly any
 	left = lerpf(left, 1.0, smoothstep(0.55, 0.9, strong) * smoothstep(0.3, 0.6, most))
-	# Blood is what's red and nothing else. Rust, brick and wood have some yellow in them, and roses some blue.
+	# Blood is what's red and nothing else. Rust, brick and wood have some yellow as well, and roses some blue.
 	var red := smoothstep(0.76, 0.9, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.08, 0.2, r) * (1 - smoothstep(0.05, 0.14, (g - b) / maxf(r, 0.03)))
 	red = maxf(red, spilled(r, g, b, with) * smoothstep(0.29 * with, 0.29 * with + 0.15, r))
 	var much := (1 + 0.5 * smoothstep(0.02, 0.25, l) * smoothstep(1.0, 0.6, l)) * left # the film took some away
 	var c := Color(l + (r - l) * much, l + (g - l) * much, l + (b - l) * much)
-	# What has light on it goes one way, and what hasn't the other. A lamp's light is warm, or bright.
+	# What has light goes one way, and what hasn't the other. A lamp's light is warm, or bright.
 	var lit := smoothstep(-0.35, 0.75, (l - 0.22) * 1.6 + clampf((r - b) / maxf(most, 0.04), -1, 1) * 0.5)
 	var tint := shade.lerp(lamp, lit)
 	c = c.lerp(Color(tint.r * l, tint.g * l, tint.b * l), hold * (1 - smoothstep(0.6, 0.92, l)) * (1 - 0.6 * smoothstep(0.35, 0.8, strong) * smoothstep(0.15, 0.4, most)))

@@ -1,26 +1,26 @@
 extends RefCounted
 # What floors and walls are laid out of. The graphics chip draws each kind once, block by block, into two pictures that paint.gd lays
-# over everything: colour and how rough, and slope, how high and how much metal. Reading them costs next to nothing, so there can be as
-# much in them as you like: large shapes first, then chips, then dirt. A block is 3 cm, a cell of the map 64 of them, and the pictures
-# repeat, so whatever's in here has to fit into them a whole number of times (wrap).
+# over everything: colour and how rough, and slope, how high and how much metal. Reading the pictures costs next to nothing, so there can be as
+# much in the pictures as anybody likes: large shapes first, then chips, then dirt. A block is 3 cm, a cell of the map 64 blocks, and the pictures
+# repeat, so whatever's in here has to fit into the pictures a whole number of times (wrap).
 
 const BLOCK := 0.03125 # metres
 const FLOORS := 1024 # blocks to a floor's picture, 32 m
 const WALLS := 512 # and to a wall's
 const THINGS := 256 # and to what single things are made of
-const KEEP := 4 # floors' pictures, for this one, the next and what you could take instead. They're 11 MB each
+const KEEP := 4 # floors' pictures, for this floor, the next and the floor the player could take instead. The pictures are 11 MB each
 const KINDS := ["flags", "poured", "setts", "mats", "carpet", "tiles", "firebrick", "marble", "dancefloor", "earth", "clay", "plates", "asphalt", "boards", "ashlar", "brick", "planks", "rock", "worn", "steel", "timber", "leaves", "plaster", "tiled", "boiler", "gunmetal"]
-const OF := { # theme: what's on its floor, and what the walls around it are made of
+const OF := { # theme: what's on the theme's floor, and what the walls around the floor are made of
 	"THE GRAVEYARD": ["flags", "ashlar"], "THE SCAFFOLD": ["poured", "rock"], "THE GARDENS": ["setts", "ashlar"], "THE HOIST": ["mats", "rock"], "THE OFFICES": ["carpet", "rock"],
 	"THE MORGUE": ["tiles", "ashlar"], "THE BOILERS": ["firebrick", "brick"], "THE CATHEDRAL": ["marble", "ashlar"], "THE NIGHTCLUB": ["dancefloor", "rock"], "THE CATACOMBS": ["earth", "ashlar"],
 	"THE GREENHOUSE": ["clay", "brick"], "THE RIG": ["plates", "rock"], "THE REFINERY": ["asphalt", "brick"], "THE GALLOWS": ["boards", "ashlar"],
 }
 
-const GREY := Color(0.5, 0.5, 0.5) # what walls are drawn in, because what they're on gives them their colour
+const GREY := Color(0.5, 0.5, 0.5) # what walls are drawn in, because the wall's material gives the wall the colour
 const DARK := Color(0.25, 0.25, 0.25)
 
 static var press: ShaderMaterial
-static var drawn := {} # [kind, colours]: both pictures, the last ones used at the end
+static var drawn := {} # [kind, colours]: both pictures, the last pictures used at the end
 static var blank: ImageTexture
 
 static func pictures(kind: String, base := GREY, line := DARK) -> Array:
@@ -46,12 +46,12 @@ static func pictures(kind: String, base := GREY, line := DARK) -> Array:
 		made[1].generate_mipmaps()
 	drawn[key] = made
 	var floors := drawn.keys().filter(func(k: Array) -> bool: return k[1] != GREY)
-	for k in floors.size() - KEEP: # whoever still stands on it keeps it
+	for k in floors.size() - KEEP: # a floor that still uses the picture keeps the picture
 		drawn.erase(floors[k])
 	return made
 
-# What stands near, for the dirt along it: a dot for each cell, smoothed by the graphics chip. No floor is wider than 64 cells, so it
-# may repeat. Red: walls and edges. Green: open graves. Blue: how low it lies, for puddles.
+# What stands near, for the dirt along walls: a dot for each cell, smoothed by the graphics chip. No floor is wider than 64 cells, so the picture
+# may repeat. Red: walls and edges. Green: open graves. Blue: how low the floor lies, for puddles.
 static func about(plan: Dictionary, graves := true) -> ImageTexture:
 	var dots := PackedByteArray()
 	dots.resize(64 * 64 * 4)
@@ -82,13 +82,13 @@ void blit() {
 }
 """
 
-# Plain GLSL, so it can also be looked at in a browser by itself.
+# Plain GLSL, so the code can also be looked at in a browser alone.
 const LOOKS := """
 struct Spot {
 	vec3 tint;
 	float high; // 0 at the bottom of a seam, 1 on top
 	float rough;
-	float metal; // on floors. On everything else: how much it has a colour of its own, whatever it's painted
+	float metal; // on floors. On everything else: how much the block keeps the block's own colour, whatever the thing is painted
 };
 struct Piece { // one slab, plank or tile
 	ivec2 from;
@@ -109,7 +109,7 @@ float rnd(ivec2 p, int s) {
 ivec2 wrap(ivec2 p, int n) { return ((p % ivec2(n)) + ivec2(n)) % ivec2(n); }
 int wrap1(int p, int n) { return ((p % n) + n) % n; }
 ivec2 down(ivec2 c, int by) { return ivec2(floor(vec2(c) / float(by))); }
-// Blocks of so many blocks, each with a number of its own
+// Blocks of so many blocks, each with a separate number
 float grain(ivec2 c, int big, int s) { return rnd(wrap(down(c, big), wide / big), s); }
 // Soft hills, so many blocks from one to the next
 float hills(vec2 c, int far, int s) {
@@ -120,15 +120,15 @@ float hills(vec2 c, int far, int s) {
 	int n = wide / far;
 	return mix(mix(rnd(wrap(i, n), s), rnd(wrap(i + ivec2(1, 0), n), s), f.x), mix(rnd(wrap(i + ivec2(0, 1), n), s), rnd(wrap(i + ivec2(1, 1), n), s), f.x), f.y);
 }
-// Rougher ones, and in blocks: for whatever has spread, run or grown somewhere
+// Rougher hills, and in blocks: for whatever has spread, run or grown somewhere
 float patches(ivec2 c, int far, int s) {
 	vec2 m = vec2(down(c, 2)) * 2.0;
 	return hills(m, far, s) * 0.55 + hills(m, far / 2, s + 1) * 0.28 + hills(m, far / 4, s + 2) * 0.17;
 }
-// How far into a piece, from its nearest side
+// How far into a piece, from the piece's nearest side
 int inside(ivec2 c, Piece p) { ivec2 e = min(c - p.from, p.to - 1 - c); return min(e.x, e.y); }
 int corner(ivec2 c, Piece p) { ivec2 e = min(c - p.from, p.to - 1 - c); return e.x + e.y; }
-// How far it is to where it's cracked, into pieces some so many blocks big
+// How far the block is from the nearest crack, with pieces some so many blocks big
 float cracks(ivec2 c, int far, int s) {
 	vec2 p = (vec2(c) + (vec2(grain(c, 4, s + 5), grain(c, 4, s + 6)) - 0.5) * 3.5) / float(far);
 	ivec2 i = ivec2(floor(p));
@@ -180,7 +180,7 @@ vec3 moss(ivec2 c) { return mix(vec3(0.115, 0.145, 0.06), vec3(0.215, 0.255, 0.1
 vec3 soil(ivec2 c) { return mix(vec3(0.1, 0.08, 0.055), vec3(0.165, 0.13, 0.09), grain(c, 2, 1)) * (0.75 + 0.45 * grain(c, 5, 22)); }
 vec3 rust(ivec2 c) { return mix(vec3(0.185, 0.105, 0.062), vec3(0.31, 0.185, 0.105), grain(c, 2, 1)) * (0.8 + 0.35 * grain(c, 1, 23)); }
 
-// Flagstones, worn round at the edges, with moss in the seams and somebody under every tenth
+// Flagstones, worn round at the edges, with moss in the seams and a grave under every tenth
 Spot flags(ivec2 c, vec3 base, vec3 line) {
 	Piece p = slabs(c, 11);
 	int e = inside(c, p);
@@ -236,15 +236,15 @@ Spot poured(ivec2 c, vec3 base, vec3 line) {
 	} else if (broken > 0.65) { s.tint *= 1.22; s.high -= 0.12; }
 	if (cracks(c, 64, 14) < 0.8 && hills(vec2(c), 64, 15) > 0.45) { s.tint = line * 0.4; s.high = 0.15; }
 	ivec2 m = abs(c - (p.from + p.to) / 2);
-	if (abs(m.x - 40) < 2 && abs(m.y - 18) < 2) { s.tint = line * 0.45; s.high = 0.2; } // it was bolted here
+	if (abs(m.x - 40) < 2 && abs(m.y - 18) < 2) { s.tint = line * 0.45; s.high = 0.2; } // the slab was bolted here
 	else if (abs(m.x - 40) < 3 && abs(m.y - 18) < 3) { s.tint *= 0.75; }
 	if (e < 1 + int(grain(c, 3, 16) > 0.8)) { s = Spot(line * (0.4 + 0.25 * fines), 0.08, 0.7, 0.0); }
-	int stripe = wrap1(c.y, 512); // sprayed on once, and most of it has worn off
+	int stripe = wrap1(c.y, 512); // a stripe sprayed on once, and most of the paint has worn off
 	if (stripe > 219 && stripe < 225 && patches(c, 32, 17) + 0.25 * fine < 0.66 && s.high > 0.4) { s.tint = mix(vec3(0.54, 0.38, 0.1), s.tint, 0.25); s.rough = 0.6; }
 	return s;
 }
 
-// Small stones with moss between them, and some of them lost to the earth
+// Small stones with moss in between, and some stones lost to the earth
 Spot setts(ivec2 c, vec3 base, vec3 line) {
 	ivec2 w = wrap(c, 256);
 	bool kerb = w.x < 12 || w.y < 12;
@@ -279,7 +279,7 @@ Spot mats(ivec2 c, vec3 base, vec3 line) {
 	float fine = grain(c, 2, 1), fines = grain(c, 1, 2);
 	float along = rnd(ivec2(int(float(c.x) / 11.0 + 3.0 * of(p.id, 2)), c.y), 3), streak = rnd(ivec2(p.id & 1023, c.y), 4); // the grain of the wood
 	Spot s = Spot(base * mix(vec3(1.1, 0.98, 0.8), vec3(0.9, 0.92, 0.94), of(p.id, 5)) * (0.68 + 0.5 * of(p.id, 6)) * (0.76 + 0.22 * along + 0.24 * streak), 0.72 + 0.16 * of(p.id, 7) + 0.05 * streak, 0.82 + 0.16 * along, 0.0);
-	if (streak > 0.9 && along > 0.3) { s.tint *= 0.5; s.high -= 0.16; } // it has split
+	if (streak > 0.9 && along > 0.3) { s.tint *= 0.5; s.high -= 0.16; } // the wood has split
 	float ring = length((vec2(c - p.from) - vec2(20.0 + 80.0 * of(p.id, 8), 8.0)) * vec2(0.6, 1.0));
 	if (of(p.id, 9) > 0.55 && ring < 3.6) { s.tint *= ring < 1.6 ? 0.4 : 0.72; }
 	if (side == 1) { s.tint *= 1.16; }
@@ -300,7 +300,7 @@ Spot mats(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// Carpet in squares, every other one turned, and what it was glued to
+// Carpet in squares, every other square turned, and what the carpet was glued to
 Spot carpet(ivec2 c, vec3 base, vec3 line) {
 	Piece p = rows(c, 32, 32, 0);
 	int e = inside(c, p);
@@ -326,7 +326,7 @@ Spot carpet(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// Tiles in dark bands, cracked, some of them gone, and the grout is black
+// Tiles in dark bands, cracked, some tiles gone, and the grout is black
 Spot tiles(ivec2 c, vec3 base, vec3 line) {
 	Piece p = rows(c, 16, 16, 0);
 	ivec2 k = down(c, 16), here = c - p.from;
@@ -335,7 +335,7 @@ Spot tiles(ivec2 c, vec3 base, vec3 line) {
 	bool band = k.x % 8 == 0 != (k.y % 8 == 0);
 	Spot s = Spot(base * (band ? vec3(0.42, 0.58, 0.54) : vec3(1.08, 1.08, 1.05)) * (0.86 + 0.2 * rnd(k, 6)) * (0.95 + 0.08 * fine), 0.8 + 0.1 * rnd(k, 7), 0.2 + 0.18 * rnd(k, 8) + 0.1 * fine, 0.0);
 	if (inside(c, p) == 1 || here.x == 15 || here.y == 15) { s.tint *= 1.08; }
-	s.tint *= mix(vec3(1.0), vec3(0.7, 0.66, 0.5), smoothstep(0.5, 0.7, wet)); // it has run to somewhere
+	s.tint *= mix(vec3(1.0), vec3(0.7, 0.66, 0.5), smoothstep(0.5, 0.7, wet)); // the water has run to somewhere
 	if (gone > 0.87) { // broken across
 		float way = dot(vec2(here) - 8.0, vec2(cos(gone * 700.0), sin(gone * 700.0))) + 2.0 * grain(c, 2, 9) - 1.0;
 		if (abs(way) < 0.9) { s = Spot(line * 0.4, 0.3, 1.0, 0.0); }
@@ -350,7 +350,7 @@ Spot tiles(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// Fire bricks, black where it's hottest, and iron plates over the pipes
+// Fire bricks, black where the floor is hottest, and iron plates over the pipes
 Spot firebrick(ivec2 c, vec3 base, vec3 line) {
 	Piece p = rows(c, 16, 8, 8);
 	int e = min(c.x - p.from.x, c.y - p.from.y);
@@ -400,7 +400,7 @@ Spot marble(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// Black glass and coloured glass in frames, and what a thousand shoes did to it
+// Black glass and coloured glass in frames, and what a thousand shoes did to the glass
 Spot dancefloor(ivec2 c, vec3 base, vec3 line) {
 	Piece p = rows(c, 32, 32, 0);
 	int e = inside(c, p);
@@ -412,7 +412,7 @@ Spot dancefloor(ivec2 c, vec3 base, vec3 line) {
 	if (lit && e / 5 % 2 == 1) { s.tint *= 0.72; }
 	if (patches(c, 64, 5) + 0.25 * fine > 0.72) { s.rough = 0.55; s.tint = mix(s.tint, vec3(0.15, 0.14, 0.17), 0.35); }
 	if (grain(c, 2, 6) > 0.993) { s.tint = mix(vec3(0.5, 0.42, 0.2), vec3(0.42, 0.28, 0.52), fines); s.rough = 0.3; s.metal = 0.6; } // glitter
-	if (rnd(k, 7) > 0.92) { // somebody fell here
+	if (rnd(k, 7) > 0.92) { // a dancer fell here
 		vec2 m = vec2(c - p.from) - 10.0 - 12.0 * vec2(rnd(k, 8), rnd(k, 9));
 		if (fract(atan(m.y, m.x) * 1.6 + 0.6 * grain(c, 3, 10)) < 0.11 + 0.8 / max(length(m), 1.0)) { s.tint = vec3(0.27, 0.27, 0.33); s.high = 0.55; s.rough = 0.4; }
 		if (length(m) < 3.0 + 2.0 * fine) { s = Spot(vec3(0.03, 0.025, 0.035), 0.2, 1.0, 0.0); }
@@ -421,11 +421,11 @@ Spot dancefloor(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// Earth, trodden flat, with stones sunk into it and bones coming up out of it
+// Earth, trodden flat, with stones sunk into the earth and bones coming up out of the earth
 Spot earth(ivec2 c, vec3 base, vec3 line) {
 	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), lie = patches(c, 64, 3);
 	Spot s = Spot(base * mix(vec3(0.74, 0.68, 0.58), vec3(1.14, 1.07, 0.94), lie) * (0.7 + 0.34 * fine + 0.2 * grain(c, 5, 4)), 0.2 + 0.45 * lie + 0.14 * fine, 0.95, 0.0);
-	if (cracks(c, 32, 30) < 0.7 && lie > 0.45) { s.tint *= 0.5; s.high -= 0.14; } // it dried
+	if (cracks(c, 32, 30) < 0.7 && lie > 0.45) { s.tint *= 0.5; s.high -= 0.14; } // the earth dried
 	Piece p = slabs(c, 41);
 	int e = inside(c, p), bite = 2 + int(5.0 * grain(c, 6, 8)) + int(3.0 * fine);
 	if (of(p.id, 7) > 0.42 && patches(c + 200, 128, 6) > 0.36 && e >= bite && corner(c, p) > 12 + int(9.0 * grain(c, 5, 9))) {
@@ -476,7 +476,7 @@ Spot clay(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// Steel plates with a tread on them, riveted, and rust from the edges in
+// Steel plates with a tread on top, riveted, and rust from the edges in
 Spot plates(ivec2 c, vec3 base, vec3 line) {
 	Piece p = rows(c, 128, 64, 64);
 	int e = inside(c, p);
@@ -539,7 +539,7 @@ Spot boards(ivec2 c, vec3 base, vec3 line) {
 	if (streak > 0.88 && along > 0.25) { s.tint *= 0.5; s.high -= 0.14; }
 	if (low == 1) { s.tint *= 1.2; }
 	s.tint *= mix(1.12, 0.72, smoothstep(0.4, 0.68, wet));
-	if (gone < 0.05) { s = Spot(vec3(0.36, 0.27, 0.17) * (0.7 + 0.2 * along + 0.2 * streak), 1.0, 0.85, 0.0); } // a new one over it
+	if (gone < 0.05) { s = Spot(vec3(0.36, 0.27, 0.17) * (0.7 + 0.2 * along + 0.2 * streak), 1.0, 0.85, 0.0); } // a new board over the hole
 	if (nail > 2 && nail < 6) { s.tint *= mix(vec3(1.0), vec3(0.72, 0.54, 0.42), 0.6 * fine); } // rust has run into the wood
 	if ((nail == 3 || nail == 4) && (low == 2 || low == 6)) { s = Spot(nail == 4 && low == 6 ? vec3(0.3, 0.285, 0.265) : vec3(0.075, 0.063, 0.054), 0.9, 0.5, 0.4); }
 	if (wet > 0.58 && low < 3 && fine > 0.45) { s = Spot(moss(c), 0.6, 0.95, 0.0); }
@@ -549,7 +549,7 @@ Spot boards(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// --- Walls: y goes down from the top. As grey as "base", because what they're on gives them their colour ---
+// --- Walls: y goes down from the top. As grey as "base", because the wall's material gives the wall the colour ---
 
 // Big cut stones, each a little further out than the next, and green where the rain runs down
 Spot ashlar(ivec2 c, vec3 base, vec3 line) {
@@ -581,7 +581,7 @@ Spot brick(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-Spot planks(ivec2 c, vec3 base, vec3 line) { // they stand up
+Spot planks(ivec2 c, vec3 base, vec3 line) { // the planks stand up
 	Piece p = rows(c.yx, 256, 8, 40);
 	int low = c.x - p.from.y;
 	float fines = grain(c, 1, 2), along = rnd(ivec2(c.x, int(float(c.y) / 9.0 + 5.0 * of(p.id, 2))), 3), streak = rnd(ivec2(c.x, p.id & 1023), 4);
@@ -602,9 +602,9 @@ Spot rock(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// --- What single things are made of. The first block is at the corner of each box, and x runs along it ---
+// --- What single things are made of. The first block is at the corner of each box, and x runs along the box ---
 
-// Whatever has no look of its own: stone, cloth, bone
+// Whatever has no look elsewhere: stone, cloth, bone
 Spot worn(ivec2 c, vec3 base, vec3 line) {
 	float fine = grain(c, 2, 1), fines = grain(c, 1, 2), lump = grain(c, 5, 3);
 	Spot s = Spot(base * (0.64 + 0.18 * fine + 0.1 * fines + 0.12 * lump) * mix(1.07, 0.84, smoothstep(0.4, 0.68, patches(c, 64, 4))), 0.45 + 0.25 * fine + 0.2 * lump, 0.8 + 0.2 * fine, 0.0);
@@ -668,7 +668,7 @@ Spot tiled(ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// Big plates with rivets round them, and rust running down from every one
+// Big plates with rivets all round, and rust running down from every rivet
 Spot boiler(ivec2 c, vec3 base, vec3 line) {
 	Piece p = rows(c, 64, 32, 32);
 	int e = inside(c, p);
@@ -723,7 +723,7 @@ Spot at(int kind, ivec2 c, vec3 base, vec3 line) {
 	return s;
 }
 
-// None lies quite level, so each catches the lamps differently: whole pieces, and every block of them a little
+// No piece lies quite level, so each catches the lamps differently: whole pieces, and every block of a piece a little
 vec2 lean(int kind, ivec2 c) {
 	int id = 0;
 	switch (kind) {
@@ -739,6 +739,6 @@ vec2 lean(int kind, ivec2 c) {
 		case 23: id = down(c, 16).x + down(c, 16).y * 1024; break;
 		case 24: id = rows(c, 64, 32, 32).id; break;
 	}
-	return (vec2(of(id, 60), of(id, 61)) - 0.5) * (id == 0 ? 0.0 : 0.085) + (vec2(grain(c, 2, 62), grain(c, 2, 63)) - 0.5) * (kind == 5 || kind == 8 || kind == 13 ? 0.15 : 0.045); // on what shines, or a lamp is a smooth round spot in it
+	return (vec2(of(id, 60), of(id, 61)) - 0.5) * (id == 0 ? 0.0 : 0.085) + (vec2(grain(c, 2, 62), grain(c, 2, 63)) - 0.5) * (kind == 5 || kind == 8 || kind == 13 ? 0.15 : 0.045); // on what shines, or a lamp is a smooth round spot in the shine
 }
 """

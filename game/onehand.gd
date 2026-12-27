@@ -1,19 +1,19 @@
 extends RefCounted
 # Every gun in one hand, badly and gloriously, whenever something has your left one (holds.gd). The gun hangs from your fist, kicks as
-# far as it likes and takes its time to come back, and shots go where the barrel points, so all of that counts.
-# There's no reloading, except a pistol: its magazine drops out, you jam it down onto a fresh one at your belt, and rack it on whatever
-# is there. A pair is one pistol then, the left one is in its holster. The bow is on your back, and you stab with an arrow.
+# far as the gun likes and comes back slowly, and shots go where the barrel points, so every swing counts.
+# There's no reloading, except a pistol: the magazine drops out, the player jams the pistol down onto a fresh magazine at the belt, and racks the slide on whatever
+# is there. A pair is one pistol then, the left pistol is in the holster. The bow is on the player's back, and the player stabs with an arrow.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
-const TAKES := 0.2 # seconds until your hand has let go of the gun, or has it again
-const AWAY := 0.17 # and until the left one of a pair is in its holster
-const HALF := 0.5 # from here on it counts as held in one hand
-const ELBOW := Vector3(0.05, -0.13, 0.24) # what your forearm turns around when it kicks, seen from your fist
-# hangs: how far the muzzle drops, in radians. at: where it is then, and roll: how it lies in your hand.
-# stiff and damp: how hard you hold on. up, pull, side: what a shot does to it (up, to one side, to either side), in radians a second.
-# twist: turns it over in your hand. back: into your shoulder. wild: more spread. weaves: how far it wanders while it fires.
-# push: throws you back, in m/s. slow: times as long until the next shot. sights: whether you can still look down them.
+const TAKES := 0.2 # seconds until the player's hand has let go of the gun, or has the gun again
+const AWAY := 0.17 # and until the left pistol of a pair is in the holster
+const HALF := 0.5 # from here on the gun counts as held in one hand
+const ELBOW := Vector3(0.05, -0.13, 0.24) # what the player's forearm turns around when the gun kicks, seen from the player's fist
+# hangs: how far the muzzle drops, in radians. at: where the gun is then, and roll: how the gun lies in the player's hand.
+# stiff and damp: how hard the player holds on. up, pull, side: what a shot does to the gun (up, to one side, to either side), in radians a second.
+# twist: turns the gun over in the player's hand. back: into the player's shoulder. wild: more spread. weaves: how far the gun wanders while firing.
+# push: throws the player back, in m/s. slow: times as long until the next shot. sights: whether the player can still look down the sights.
 const GUNS := {
 	pistol = {hangs = 0.0, at = Vector3(0.0, 0.01, -0.02), roll = -0.1, stiff = 130, damp = 14, up = 1.6, side = 0.5, back = 0.3, wild = 0.006, sights = true},
 	revolver = {hangs = 0.0, at = Vector3(0.01, 0.01, -0.01), roll = -0.12, stiff = 46, damp = 8.6, up = 8.6, pull = -0.8, side = 1.0, twist = -2.0, back = 0.9, slow = 1.25, sights = true},
@@ -29,8 +29,8 @@ const GUNS := {
 	scythe = {hangs = 0.0, at = Vector3.ZERO, roll = 0.0, stiff = 60, damp = 10, slow = 1.7},
 	bow = {hangs = 0.0, at = Vector3.ZERO, roll = 0.0, stiff = 60, damp = 10},
 }
-# A pistol's reload, for one hand: [when, moved by, turned by], as in armory.gd. Down on the belt, up, and its slide over the edge of
-# something: your belt again, or the teeth of whoever you have by the throat.
+# A pistol's reload, for one hand: [when, moved by, turned by], as in armory.gd. Down on the belt, up, and the slide over the edge of
+# something: the player's belt again, or the teeth of the zombie the player has by the throat.
 const LONGER := 1.35 # times the usual one
 const BELT := {
 	gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(0.02, 0.05, 0.0), Vector3(0.3, -0.15, -0.5)], [0.34, Vector3(-0.06, -0.06, 0.06), Vector3(0.5, 0.25, -0.1)], [0.46, Vector3(-0.07, -0.19, 0.08), Vector3(0.36, 0.25, -0.06)],
@@ -38,20 +38,20 @@ const BELT := {
 	mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.0, -0.6, 0.1), Vector3.ZERO], [0.34, Vector3(0.0, -0.32, 0.05), Vector3.ZERO], [0.46, Vector3.ZERO, Vector3.ZERO]],
 	slide = [[0, Vector3(0, 0, 0.06), Vector3.ZERO], [0.71, Vector3(0, 0, 0.06), Vector3.ZERO], [0.79, Vector3(0, 0, 0.09), Vector3.ZERO], [0.82, Vector3.ZERO, Vector3.ZERO]]}
 const EVENTS := [[0.13, "drop", "belt_drop", 1.1], [0.46, "seat", "belt_seat", 1.0, 2], [0.8, "teeth", "belt_rack", 1.05, 2]]
-# Stabbing with an arrow: [when, where your fist is, which way it points], as your eyes see it.
+# Stabbing with an arrow: [when, where the player's fist is, which way the arrow points], as the player's eyes see the fist.
 const STAB := [[0.0, Vector3(0.25, -0.24, -0.38), Vector3(-0.2, 0.42, -0.88)], [0.11, Vector3(0.34, -0.06, -0.2), Vector3(-0.22, 0.02, -0.97)], [0.17, Vector3(0.05, -0.1, -0.66), Vector3(-0.08, -0.06, -1)], [0.27, Vector3(0.03, -0.13, -0.68), Vector3(-0.06, -0.12, -1)], [0.5, Vector3(0.25, -0.24, -0.38), Vector3(-0.2, 0.42, -0.88)]]
-const STABS := {lands = 0.16, again = 0.46, reach = 2.5, share = 0.45} # of what an arrow does when it's shot
+const STABS := {lands = 0.16, again = 0.46, reach = 2.5, share = 0.45} # of what an arrow does when the arrow is shot
 const BY := Vector3(-0.026, 0.022, -0.52) # where on the arrow your fist is
 
 var me: CharacterBody3D
 var arena: Node3D
-var much := 0.0 # 0 with both hands on it, 1 with one
-var away := 0.0 # and how far the left one of a pair is in its holster
+var much := 0.0 # 0 with both hands on the gun, 1 with one
+var away := 0.0 # and how far the left pistol of a pair is in the holster
 var arm := Arena.Player.Spring.new(60, 8) # your arm, which the gun hangs from and throws about: pitch, yaw, roll
 var stabbed := 9.0 # seconds since you last stabbed with an arrow
 var clock := 0.0
 var next_chew := 0.0
-var again := 0.0 # seconds in which it's reloaded as soon as your other hand is back
+var again := 0.0 # seconds in which the gun is reloaded as soon as the player's other hand is back
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -80,7 +80,7 @@ func step(delta: float) -> void:
 		if me.reloading > 0 and me.heat < 1: # that takes two
 			me.reloading = 0
 		me.draw = 0
-		arm.speed.x += about().hangs * 5 # all its weight
+		arm.speed.x += about().hangs * 5 # the gun's whole weight
 	if much <= 0 and not one:
 		arm.at = arm.at.lerp(Vector3.ZERO, 1 - exp(-delta * 16))
 		arm.speed = Vector3.ZERO
@@ -88,7 +88,7 @@ func step(delta: float) -> void:
 	var g := about()
 	var firing: bool = me.held_for > 0 and me.weapon().ammo > 0
 	var to := Vector3(g.hangs * (0.45 if firing and me.weapon().id != "minigun" else 1.0), 0, 0)
-	if not g.has("sights") and me.holds.has("throat"): # past its ear, and its hands
+	if not g.has("sights") and me.holds.has("throat"): # past the zombie's ear, and hands
 		to.y = -0.13
 	if g.has("weaves") and firing:
 		var far: float = g.weaves * smoothstep(0, 0.5, me.held_for)
@@ -96,9 +96,9 @@ func step(delta: float) -> void:
 	arm.stiff = g.stiff
 	arm.damp = g.damp
 	arm.step(to * much, delta)
-	arm.at = arm.at.clamp(Vector3(-0.8, -0.95, -1.4), Vector3(1.15, 0.7 if not me.holds.has("throat") else 0.06, 1.4)) # and never through whoever you're holding
+	arm.at = arm.at.clamp(Vector3(-0.8, -0.95, -1.4), Vector3(1.15, 0.7 if not me.holds.has("throat") else 0.06, 1.4)) # and never through the zombie the player is holding
 
-# Where it goes in one hand. The muzzle drops or climbs, and your fist with it, because your elbow stays where it is.
+# Where the gun goes in one hand. The muzzle drops or climbs, and the player's fist with the gun, because the player's elbow stays in place.
 func hold(hip: Transform3D) -> Transform3D:
 	if much <= 0 and arm.at == Vector3.ZERO:
 		return hip
@@ -108,7 +108,7 @@ func hold(hip: Transform3D) -> Transform3D:
 	var by := elbow - Basis.from_euler(Vector3(arm.at.x, arm.at.y, 0)) * elbow
 	return Transform3D(hip.basis * Basis(Vector3.BACK, g.roll * e + arm.at.z), hip.origin + by + g.at * e)
 
-# The left one of a pair goes into its holster, and comes out again.
+# The left pistol of a pair goes into the holster, and comes out again.
 func holster() -> void:
 	if me.hands.size() < 2 or away <= 0:
 		return
@@ -126,7 +126,7 @@ func kicks() -> void:
 	var pulls: float = g.get("pull", 0.0)
 	arm.speed += Vector3(g.get("up", 0.0) * randf_range(0.85, 1.15), pulls * randf_range(0.7, 1.3) + randf_range(-1, 1) * g.get("side", 0.0), g.get("twist", 0.0) * randf_range(0.6, 1.2)) * hard
 	me.shove.speed += Vector3(0, 0.2, 1) * g.get("back", 0.0) * hard
-	if g.has("push"): # it's stronger than you
+	if g.has("push"): # the gun is stronger than the player
 		me.velocity += me.basis * Vector3(-0.25, 0, 1) * g.push
 		me.body.speed += Vector3(0.3, 0.2, 0.55) * g.push * 0.5
 		me.neck.speed += Vector3(0.5, -0.3, -0.5) * g.push * 0.6
@@ -139,11 +139,11 @@ func kicks() -> void:
 func scatter() -> float:
 	return about().get("wild", 0.0) * much
 
-# Whether you can reload it like that.
+# Whether the player can reload the gun with one hand.
 func reloads(g: Dictionary) -> bool:
 	return me.graft.cradles() or g.id == "pistol" and not (me.holds.has("throat") and me.holds.on.throat.chin > 0)
 
-# R, with no hand for it. An arm isn't worth keeping for that.
+# R, with no hand for the reload. An arm isn't worth keeping instead of a reload.
 func fumbles() -> void:
 	if me.holds.has("staff") and me.holds.on.staff.lifting < 0:
 		me.holds.drop("staff")
@@ -193,7 +193,7 @@ func chews(at: Vector3, out: Vector3) -> void:
 func arrow() -> bool:
 	return me.weapon().id == "bow" and much > 0.35
 
-# Only the arrow and the hand on it are still there.
+# Only the arrow and the hand on the arrow are still there.
 func show_arrow(g: Node3D) -> void:
 	for n: Node3D in g.get_children():
 		if n.name not in ["mag", "right", "left"]:
@@ -213,7 +213,7 @@ func arrow_pose() -> Transform3D:
 	t = t * t if i == 2 else smoothstep(0, 1, t)
 	var fist: Vector3 = STAB[i - 1][1].lerp(STAB[i][1], t) + me.arms.at + Vector3(-me.wrist.at.y, me.wrist.at.x, 0) * 0.4 + me.shove.at
 	var way: Vector3 = STAB[i - 1][2].lerp(STAB[i][2], t)
-	if me.holds.has("throat"): # with its point under somebody's chin
+	if me.holds.has("throat"): # with the arrow's point under a zombie's chin
 		var near: float = smoothstep(0, 1, me.holds.on.throat.chin) * (0.6 if stabbed < STABS.again else 1.0)
 		fist = fist.lerp(Vector3(0.05, -0.36, -0.46), near)
 		way = way.normalized().lerp(Vector3(-0.42, 0.75, -0.5), near)
@@ -238,7 +238,7 @@ func stab(g: Dictionary) -> void:
 		if me.holds.has("throat") and me.holds.on.throat.ready():
 			me.holds.on.throat.point_blank(s)
 			return
-		if me.reach.clings(): # right through it
+		if me.reach.clings(): # right through the hand in the box
 			me.reach.cut("impale")
 			return
 		for off: float in [0.0, -0.16, 0.16, -0.32, 0.32]: # you hardly miss at that distance

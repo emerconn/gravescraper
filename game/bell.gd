@@ -1,31 +1,31 @@
 extends Node3D
 # The bell that hangs on every ordinary floor: on a gallows at the parapet, on the wall indoors, on a davit on a rig. Put a bullet
-# in it, or hit it, and everybody this floor has left comes now, and half as many again who hear it from further down. Half of them go to
-# the bell first, one on top of the other, and the others straight for you. Its swing is the clock: slower and slower, and with every
-# stroke all the lamps flinch. Everybody dead before it hangs still, and you may take one more coffin. It has to be a bet: whoever rings
-# it as soon as he can must die of that more often than not ringing it at all. With fewer than half of them still to come it's dumb, or
-# you'd ring it for the last one.
-# rush.gd decides what it does to the floor. This is the thing itself, and what those around it do.
+# in the bell, or hit the bell, and everybody this floor has left comes now, and half as many again who hear the bell from further down. Half of the enemies go to
+# the bell first, one on top of the other, and the others straight for the player. The bell's swing is the clock: slower and slower, and with every
+# stroke all the lamps flinch. Everybody dead before the bell hangs still, and the player may take one more coffin. Ringing has to be a bet: a player who rings
+# the bell as soon as possible must die of the ringing more often than a player who never rings. With fewer than half of the enemies still to come the bell is dumb, or
+# the player would ring the bell for the last enemy.
+# rush.gd decides what the bell does to the floor. This file is the bell, and what the enemies around the bell do.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
-const LONG := 8.0 # seconds it swings,
+const LONG := 8.0 # seconds the bell swings,
 const EACH := 0.8 # and for each one who comes
 const MORE := 0.5 # times as many as were left come as well,
-const MAD := 1.35 # times as fast as they'd be otherwise,
+const MAD := 1.35 # times as fast as the enemies would be otherwise,
 const HURRY := 2.9 # and nobody on two legs any slower than that: with walkers you'd only have to walk away from,
-const TO_IT := 0.6 # and so many of all of them go to the bell first
-const LISTENS := 2.0 # before they come
+const TO_IT := 0.6 # and so many of all the enemies go to the bell first
+const LISTENS := 2.0 # before the enemies come
 const HALF := 0.5 # share of a floor that has to be still to come
-const WIDE := 0.4 # its radius, before it's made bigger
+const WIDE := 0.4 # the bell's radius, before the bell is made bigger
 const BIG := {gallows = 1.32, fire = 1.12, ship = 1.2}
-const PIVOT := {gallows = 3.1, fire = 3.05, ship = 2.95} # how high it hangs
+const PIVOT := {gallows = 3.1, fire = 3.05, ship = 2.95} # how high the bell hangs
 const DEEP := {gallows = 1.0, fire = 0.66, ship = 0.85} # and how far out over the floor
 const SWINGS := 1.05 # radians, at first
-const REACH := 2.1 # metres from under it: near enough to get hold of it
-const STAYS := 1.6 # seconds each of them does at least,
-const ALL_GO := 8.0 # and until so long after it began, and then they all come for you
-const KNOWS := 3.6 # metres; near enough to read its tag
+const REACH := 2.1 # metres from under the bell: near enough to get hold of the bell
+const STAYS := 1.6 # seconds each enemy stays at least,
+const ALL_GO := 8.0 # and until so long after the ringing began, and then all the enemies come for the player
+const KNOWS := 3.6 # metres; near enough to read the bell's tag
 
 var known: bool: # you've rung one, in any of your games
 	get: return arena.hud.learnt("bell") > 0
@@ -33,7 +33,7 @@ var known: bool: # you've rung one, in any of your games
 var arena: Node3D
 var look := "gallows"
 var number := 0
-var stands := false # on the roof itself, and not on the parapet
+var stands := false # on the roof, and not on the parapet
 var bronze := Node3D.new() # what swings
 var clapper := Node3D.new()
 var rope := Node3D.new()
@@ -43,23 +43,23 @@ var beacon: MeshInstance3D # the red lamp over the one indoors
 var rung := false
 var dumb := false
 var total := 1.0
-var left := 0.0 # seconds until it hangs still
-var turn := 0.0 # where it is in its swing
+var left := 0.0 # seconds until the bell hangs still
+var turn := 0.0 # where the bell is in the swing
 var angle := 0.0
 var wobble := 0.0 # from being hit
 var wobbles := 0.0
-var tongue := 0.0 # the clapper comes after it
+var tongue := 0.0 # the clapper comes after the bell
 var clock := randf() * 9
 var strokes := 0
 var blown := false # by this KABOOM
-var ranks := [] # the tags of those who are at it,
+var ranks := [] # the tags of the enemies who are at the bell,
 var ranked := 0 # and in which step that was
 
 # Whether a floor has one.
 static func hangs(tower: int, n: int) -> bool:
 	return n % Arena.BOSS_EVERY != 0 and not Arena.Goals.of(tower, n) and Floors.plan_of(tower, n) != "crane"
 
-# Hangs it up, where you see it when you come. Takes its cell.
+# Hangs the bell up, where the player sees the bell when the player comes. Takes the bell's cell.
 static func hang(from: Node3D, root: Node3D, plan: Dictionary, n: int, taken: Dictionary) -> void:
 	var shell := Floors.shell(from.tower_seed, n)
 	var rng := RandomNumberGenerator.new()
@@ -83,12 +83,12 @@ static func hang(from: Node3D, root: Node3D, plan: Dictionary, n: int, taken: Di
 			var beside := Vector2i(way.y, way.x)
 			if plan.get(at + way, " ") != ("#" if shell == "inside" else " ") or [at, way] in gates or [at + beside, at - beside, at - way].any(func(c: Vector2i) -> bool: return plan.get(c, " ") not in ".S"):
 				continue
-			if [at, at - way].any(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in decks): # it would hang in a walkway
+			if [at, at - way].any(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in decks): # the bell would hang in a walkway
 				continue
-			if shell != "inside" and [at + beside + way, at - beside + way].any(func(c: Vector2i) -> bool: return plan.get(c, " ") != " "): # no corners: that's where the lamps are
+			if shell != "inside" and [at + beside + way, at - beside + way].any(func(c: Vector2i) -> bool: return plan.get(c, " ") != " "): # no corners: the lamps are in the corners
 				continue
 			var to := Vector2(at) - arrive
-			var worth := -absf(to.length() * Arena.CELL - 12) + rng.randf() * 5 + (4.0 if (Vector2(way)).dot(to.normalized()) > 0.5 else 0.0) # it faces you
+			var worth := -absf(to.length() * Arena.CELL - 12) + rng.randf() * 5 + (4.0 if (Vector2(way)).dot(to.normalized()) > 0.5 else 0.0) # the bell faces the player
 			if range(1, 9).all(func(k: int) -> bool: return plan.get(Vector2i((arrive + to * k / 9.0).round()), " ") not in "#D"): # and nothing is in between
 				worth += 5
 			if worth > most:
@@ -103,12 +103,12 @@ static func hang(from: Node3D, root: Node3D, plan: Dictionary, n: int, taken: Di
 	it.look = {open = "gallows", inside = "fire", rig = "ship"}[shell]
 	it.stands = plan.get(best[0] + best[1], " ") == "."
 	it.position = from.cell_center(best[0].x, best[0].y) + Vector3(best[1].x, 0, best[1].y) * (1.0 - DEEP[it.look])
-	it.rotation.y = atan2(-best[1].x, -best[1].y) # it looks into the wall
+	it.rotation.y = atan2(-best[1].x, -best[1].y) # the bell looks into the wall
 	taken[best[0]] = best[1]
 	root.add_child(it)
 	it.build()
 
-# At once, and not when it's shown: some floors are made ready and never come.
+# At once, and not when the bell is shown: some floors are made ready and never come.
 func build() -> void:
 	var paint := Arena.Dressing.new({}, 0)
 	call("build_" + look, paint)
@@ -128,11 +128,11 @@ func build() -> void:
 	rope.position = Vector3(0, -0.8, 0)
 	clapper.add_child(rope)
 	paint.boxes = []
-	for k in 4: # a rope to pull it by, that nobody needs any more
+	for k in 4: # a rope to pull the bell by, that nobody needs any more
 		paint.add(Vector3(0.045, 0.16, 0.045), Vector3(0, -0.08 - k * 0.15, 0), paint.paint("8a7348"))
 	paint.add(Vector3(0.09, 0.09, 0.09), Vector3(0, -0.68, 0), paint.paint("7a6440"))
 	Arena.batch(rope, paint.boxes)
-	hard.collision_layer = Arena.ROOF # what flies meets it, and you, but none of them: they'd stand there forever
+	hard.collision_layer = Arena.ROOF # whatever flies meets the bell, and the player does, but no enemy: enemies would stand there forever
 	hard.set_meta("bell", self)
 	var shape := CollisionShape3D.new()
 	shape.shape = CylinderShape3D.new()
@@ -161,9 +161,9 @@ func cast(paint: RefCounted) -> void:
 	paint.add(Vector3(0.24, 0.08, 0.24), Vector3(0, -0.05, 0), paint.paint(colors[0], 0.75))
 	for side: float in [-1, 1]:
 		paint.add(Vector3(0.07, 0.2, 0.09), Vector3(side * 0.08, 0.06, 0), paint.paint("2c2a26", 0.7))
-	paint.add(Vector3(0.34, 0.12, 0.16), Vector3(0, 0.16, 0), paint.paint("3a2c1c")) # the yoke it turns with
+	paint.add(Vector3(0.34, 0.12, 0.16), Vector3(0, 0.16, 0), paint.paint("3a2c1c")) # the yoke the bell turns with
 
-# -z is outwards, over the parapet. An old gallows, with what it was for still hanging there.
+# -z is outwards, over the parapet. An old gallows, with the noose still hanging there.
 func build_gallows(paint: RefCounted) -> void:
 	var wood: Array = ["4a3622", "3c2b1a", "54402a"]
 	var out: float = -DEEP.gallows - 0.3
@@ -174,7 +174,7 @@ func build_gallows(paint: RefCounted) -> void:
 	paint.add(Vector3(0.32, 0.12, 0.32), Vector3(0, 3.84, out), paint.paint(wood[2]), Vector3(0, 0.3, 0))
 	for z: float in [-0.09, 0.09]:
 		paint.add(Vector3(0.36, 0.07, 0.05), Vector3(0, 3.4, z), paint.paint("2c2a26", 0.7))
-	for side: float in [-1, 1]: # what it turns in
+	for side: float in [-1, 1]: # the irons the bell turns in
 		paint.add(Vector3(0.06, 0.34, 0.14), Vector3(side * 0.27, 3.28, 0), paint.paint("2c2a26", 0.7))
 	for k in 5: # a noose at the end of the beam
 		paint.add(Vector3(0.04, 0.12, 0.04), Vector3(0, 3.38 - k * 0.11, 1.0), paint.paint("8a7348"))
@@ -184,7 +184,7 @@ func build_gallows(paint: RefCounted) -> void:
 	lantern(paint, Vector3(0, 2.95, out + 0.34), Color("ffb050"))
 	if not stands:
 		return
-	for k in 4: # its feet, and what holds them down
+	for k in 4: # the gallows' feet, and what holds the feet down
 		var a := k * PI / 2 + PI / 4
 		var foot := Vector3(sin(a), 0, cos(a))
 		paint.add(Vector3(0.2, 0.18, 1.15), Vector3(0, 0.09, out) + foot * 0.55, paint.paint(wood[k % 3]), Vector3(0, a, 0))
@@ -216,7 +216,7 @@ func build_ship(paint: RefCounted) -> void:
 	var out: float = -DEEP.ship - 0.3
 	paint.add(Vector3(0.18, 3.5, 0.18), Vector3(0, 1.5, out), paint.paint("c8941c", 0.4))
 	paint.add(Vector3(0.36, 0.1, 0.36), Vector3(0, Arena.PARAPET_H + 0.05, out), paint.paint("2a2e32", 0.6))
-	for k in 4: # its arm bends over
+	for k in 4: # the davit's arm bends over
 		var a := k * 0.42
 		paint.add(Vector3(0.16, 0.16, 0.42), Vector3(0, 3.2 + sin(a + 0.2) * 0.2, out + 0.1 + k * 0.33), paint.paint(["c8941c", "1c1e20"][k % 2], 0.4), Vector3(-0.5 + k * 0.17, 0, 0))
 	for side: float in [-1, 1]:
@@ -237,21 +237,21 @@ func lantern(paint: RefCounted, at: Vector3, color: Color) -> void:
 func middle() -> Vector3:
 	return bronze.global_transform * Vector3(0, -0.45, 0)
 
-# Where those stand who want it.
+# Where the enemies stand who want the bell.
 func under() -> Vector3:
 	return global_position + global_basis.z * 0.25
 
-# What it stands on is in the way of everybody.
+# What the bell stands on is in the way of everybody.
 func stands_on() -> Vector3:
 	return global_position - global_basis.z * (DEEP.gallows + 0.3)
 
-# Whether they still come to it.
+# Whether enemies still come to the bell.
 func calls() -> bool:
 	return left > 0 and left > total * 0.2
 
 # --- Being hit ---
 
-# A shot, a blade, a fist, or somebody who was thrown.
+# A shot, a blade, a fist, or an enemy who was thrown.
 func struck(at: Vector3, way: Vector3) -> void:
 	wobbles += (3.4 if not dumb else 1.6) * (1.0 if (global_basis.inverse() * way).x > 0 else -1.0)
 	arena.burst(at, Color("ffd070"), 12)
@@ -261,13 +261,13 @@ func struck(at: Vector3, way: Vector3) -> void:
 	if dumb:
 		arena.play("stop_bell", at, 1.1)
 		return
-	if not rung and not arena.rush.leads(): # what it does, whoever leads has to say (rings)
+	if not rung and not arena.rush.leads(): # what the bell does, the player who leads has to say (rings)
 		arena.play("bell_hammer", at, 0.91)
 	elif rung:
 		arena.play_for_all("bell_hammer", at, 1.36, -5)
 	arena.rush.ring()
 
-# It begins to swing.
+# The bell begins to swing.
 func swing(secs: float) -> void:
 	rung = true
 	arena.hud.learn.call("bell")
@@ -278,7 +278,7 @@ func swing(secs: float) -> void:
 	arena.play("bell_hammer", middle())
 	stroke(1.0)
 
-# There's hardly anybody left to call: its clapper falls out.
+# There's hardly any enemy left to call: the bell's clapper falls out.
 func fall_silent() -> void:
 	if rung or dumb:
 		return
@@ -290,7 +290,7 @@ func fall_silent() -> void:
 	arena.gib_body(iron, Transform3D(Basis(), clapper.global_position + Vector3.DOWN * 0.55), AABB(Vector3(-0.08, -0.3, -0.08), Vector3(0.16, 0.6, 0.16)), Vector3(randfn(0, 0.5), -1, 0) + global_basis.z * 0.6, Arena.matte(Color("3a3834")))
 	arena.play("drop_clapper", clapper.global_position)
 
-# The clapper meets it: you hear it, every lamp flinches, and it goes out over the floor.
+# The clapper meets the bell: the player hears the stroke, every lamp flinches, and the sound goes out over the floor.
 func stroke(much: float) -> void:
 	strokes += 1
 	var at := middle()
@@ -340,7 +340,7 @@ func _physics_process(delta: float) -> void:
 	wobbles += (-wobble * 60 - wobbles * 3.2) * delta
 	wobble += wobbles * delta
 	if left > 0:
-		if arena.city.kaboom.since > arena.City.Kaboom.ARRIVES + arena.player.fall.TIMES.down.over + 1: # nobody comes while you're on your back, so it doesn't count
+		if arena.city.kaboom.since > arena.City.Kaboom.ARRIVES + arena.player.fall.TIMES.down.over + 1: # no enemy comes while the player is on the ground, so the time doesn't count
 			left -= delta
 		var share := clampf(left / total, 0, 1)
 		var before := turn
@@ -359,7 +359,7 @@ func _physics_process(delta: float) -> void:
 	clapper.rotation.z = clampf(tongue - angle * 0.3, -0.42, 0.42)
 	rope.rotation.z = clampf(-angle - clapper.rotation.z + sin(clock * 1.7) * 0.05, -1.2, 1.2)
 	lamp.light_energy = 2.2 + 3.5 * arena.rush.dip if left > 0 else 2.2
-	if arena.rush.bell == self and not rung and not dumb and not arena.next and Engine.get_physics_frames() % 3 == 0: # somebody you've thrown hits it
+	if arena.rush.bell == self and not rung and not dumb and not arena.next and Engine.get_physics_frames() % 3 == 0: # an enemy the player has thrown hits the bell
 		for e in arena.near(middle() + Vector3.DOWN * 0.9, 1.2):
 			if e.parts and (e.goals or e.thrown) and e.parts[0].linear_velocity.length() > 9:
 				struck(middle(), e.parts[0].linear_velocity.normalized())
@@ -370,22 +370,22 @@ func hangs_still() -> void:
 	arena.play("stop_bell", middle())
 	if not arena.next:
 		arena.play("spent_bell", middle())
-		arena.hud.announce("IT HANGS STILL")
+		arena.hud.announce("THE BELL HANGS STILL")
 
-# A KABOOM gives it a new push. It only counts if it was swinging.
+# A KABOOM gives the bell a new push. The push only counts if the bell was swinging.
 func swept() -> void:
 	wobbles += 9
 	if left > 0:
 		left = total
 		stroke(1.0)
 
-# --- What it says ---
+# --- What the bell's tag says ---
 
 func can_read() -> bool:
 	var off: Vector3 = arena.player.position - under()
 	return arena.rush.bell == self and Vector2(off.x, off.z).length() < KNOWS and absf(off.y) < 2 and left <= 0 and not arena.next
 
-# Until you've read it once, you're shown the way there.
+# Until the player has read the tag once, the player is shown the way there.
 func wants_you() -> bool:
 	if can_read():
 		arena.rush.told = true
@@ -394,23 +394,23 @@ func wants_you() -> bool:
 func prompt() -> String:
 	if not can_read() or rung:
 		return ""
-	if known: # you only want to hit it
+	if known: # the player only wants to hit the bell
 		var off: Vector3 = middle() - arena.player.camera.global_position
-		return "[V] RING IT" if not dumb and off.length() < 2.6 and off.normalized().dot(-arena.player.camera.global_basis.z) > 0.8 else ""
-	return "TOO LATE. IT'S LOST ITS TONGUE" if dumb else "SHOOT IT: ALL ENEMIES COME NOW"
+		return "[V] RING THE BELL" if not dumb and off.length() < 2.6 and off.normalized().dot(-arena.player.camera.global_basis.z) > 0.8 else ""
+	return "TOO LATE. THE BELL HAS LOST THE TONGUE" if dumb else "SHOOT THE BELL: ALL ENEMIES COME NOW"
 
 func details() -> Array[String]:
 	var all: Array[String] = []
 	if not known and dumb and number > 1:
 		all.append("ring the next one before the last enemies come")
 	elif not known and not dumb: # you've never seen a coffin on the first floor
-		all.append("more enemies, all at once. All dead before it hangs still: one more coffin" if number > 1 else "all enemies at once, and half as many again")
+		all.append("more enemies, all at once. All dead before the bell hangs still: one more coffin" if number > 1 else "all enemies at once, and half as many again")
 	return all
 
-# --- Those who want it ---
+# --- The enemies who want the bell ---
 
-# One of them is under it: it reaches for it, and whoever comes later climbs on top. Moves it instead of its own step. False once it
-# has had enough, or while it's still on its way.
+# An enemy is under the bell: the enemy reaches for the bell, and enemies who come later climb on top. Moves the enemy instead of the enemy's own step. False once the enemy
+# has had enough, or while the enemy is still on the way.
 func mob(e: Node3D, delta: float) -> bool:
 	var off: Vector3 = (under() - e.position) * Vector3(1, 0, 1)
 	var to_you: Vector3 = arena.player.position - e.position
@@ -423,12 +423,12 @@ func mob(e: Node3D, delta: float) -> bool:
 	if e.crawling or e.boss or e.kind == "brute":
 		return false
 	var step := Engine.get_physics_frames()
-	if ranked != step: # once for all of them
+	if ranked != step: # once for all the enemies
 		ranked = step
 		var here := under()
 		ranks = arena.get_tree().get_nodes_in_group("enemies").filter(func(o: Node3D) -> bool: return o.called != Vector3.INF and o.rising <= 0 and not o.parts and ((here - o.position) * Vector3(1, 0, 1)).length() < REACH).map(func(o: Node3D) -> int: return o.tag)
 		ranks.sort()
-	var rank := ranks.bsearch(e.tag) # the later ones go higher, and they're never quite agreed about it
+	var rank := ranks.bsearch(e.tag) # the later enemies go higher, and the enemies never quite agree about the order
 	var layer := 0 if rank < 4 else 1 if rank < 8 else 2
 	var around: float = rank * 2.4 + sin(clock * 0.7 + e.tag % 7) * 0.4
 	var spot: Vector3 = under() + Vector3(sin(around), 0, cos(around)) * [0.95, 0.62, 0.3][layer]
@@ -439,18 +439,18 @@ func mob(e: Node3D, delta: float) -> bool:
 	e.velocity = want.limit_length(1) * 3.2 + Vector3.UP * (clampf((high - e.position.y) * 6, -5, 3.4) if layer else e.velocity.y - 18 * delta)
 	e.move_and_slide()
 	var at_it: Vector3 = middle() - e.position
-	if (step + e.tag) % 2: # twenty of them in a heap are enough work: each only moves its arms and legs in every other step
+	if (step + e.tag) % 2: # twenty enemies in a heap are enough work: each enemy only moves the arms and legs in every other step
 		return true
 	delta *= 2
 	e.face(at_it, delta)
 	e.shamble(maxf(want.length(), 0.25) * delta * 2)
-	if layer: # knees and elbows into those below
+	if layer: # knees and elbows into the enemies below
 		e.turn(e.HIPS, -0.5, sin(clock * 3 + e.tag % 5) * 0.2, sin(clock * 4 + e.tag % 6) * 0.2, 0.5)
 		for k in 2:
 			e.turn(2 + k * 2, 0.9 + sin(clock * 6 + k * 3 + e.tag % 8) * 0.5, 0, (k * 2 - 1) * 0.35, 0.5)
 			e.turn(7 + k * 2, -1.2, 0, 0, 0.5)
 	var into: Transform3D = e.body.global_transform.affine_inverse()
-	for k in 2: # both hands for it, one after the other
+	for k in 2: # both hands for the bell, one after the other
 		var grabs := middle() + Vector3(sin(clock * 5 + k * 2.6 + e.tag % 10) * 0.35, sin(clock * 7.3 + k * 2 + e.tag % 11) * 0.3 - 0.1, cos(clock * 4.1 + k) * 0.2)
 		e.reach(3 + k * 2, into * grabs, Vector3(k * 2 - 1.0, -0.3, 0.6), 0.6)
 	e.turn(1, clampf(atan2(at_it.y - 1.4, 0.8), -0.3, 0.9), 0, sin(clock * 3 + e.tag % 4) * 0.3, 0.5)

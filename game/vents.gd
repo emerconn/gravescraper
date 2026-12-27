@@ -1,16 +1,16 @@
 extends Node3D
-# The glowing grates of the boilers: they steam, the air above them shimmers, and now and then one blasts out fire.
-# One of these looks after all the grates of a floor. Only those near the player do anything.
+# The glowing grates of the boilers: the grates steam, the air above the grates shimmers, and now and then a grate blasts out fire.
+# One Vents node looks after all the grates of a floor. Only grates near the player do anything.
 
 const Arena := preload("res://game/arena.gd")
 const NEAR := 18.0 # metres
-const STEAMING := 5 # at once; the nearest ones
+const STEAMING := 5 # at once; the nearest grates
 const WIDE := 0.85 # how far from the middle of a grate the fire gets you
 const TALL := 2.6
-const WARNING := 1.1 # seconds it hisses and brightens first
-const BURNS := 1.3 # and seconds it burns
+const WARNING := 1.1 # seconds the grate hisses and brightens first
+const BURNS := 1.3 # and seconds the grate burns
 const EVERY := [9.0, 26.0] # seconds between two blasts of the same grate
-const BITE := 12 # what it does to you each time
+const BITE := 12 # what the fire does to the player each time
 const HEAT := """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
@@ -40,8 +40,8 @@ static var heat_look: ShaderMaterial
 var arena: Node3D
 var grates: Array[Vector3] = [] # on this floor, in metres
 var due: Array[float] = [] # seconds until each does something next
-var going := {} # grate: seconds since it began to hiss
-var fires := {} # grate: everything you see of it
+var going := {} # grate: seconds since the grate began to hiss
+var fires := {} # grate: everything the player sees of the fire
 var steam: Array[CPUParticles3D] = []
 var shimmer: Array[MeshInstance3D] = []
 var think := 0.0
@@ -72,7 +72,7 @@ static func heat() -> ShaderMaterial:
 		heat_look = ShaderMaterial.new()
 		heat_look.shader = Shader.new()
 		heat_look.shader.code = HEAT
-		heat_look.render_priority = -1 # it draws what's behind it again, which would wipe out steam drawn before
+		heat_look.render_priority = -1 # the shimmer draws what's behind the shimmer again, which would wipe out steam drawn before
 	return heat_look
 
 # Soft, see-through and slowly growing.
@@ -122,7 +122,7 @@ static func puff() -> CPUParticles3D:
 	s.color_ramp = fade
 	return s
 
-# White hot at the bottom, then yellow, orange and red, and it ends as soot.
+# White hot at the bottom, then yellow, orange and red, and the fire ends as soot.
 static func flames() -> CPUParticles3D:
 	if not fire_look:
 		fire_look = StandardMaterial3D.new()
@@ -182,7 +182,7 @@ func look_around(me: Vector3) -> void:
 	var wanted: Array = order.slice(0, STEAMING).map(func(i: int) -> Vector3: return grates[i]).filter(func(g: Vector3) -> bool: return g.distance_to(me) < NEAR)
 	for k in STEAMING:
 		if steam[k].emitting and steam[k].position in wanted:
-			wanted.erase(steam[k].position) # stays where it is
+			wanted.erase(steam[k].position) # stays in place
 			continue
 		steam[k].emitting = false
 		shimmer[k].hide()
@@ -238,8 +238,8 @@ func scorch(at: Vector3, me: Vector3) -> void:
 		arena.player.hurt(BITE, global_position + at)
 	arena.rest.scorched(global_position + at, WIDE)
 	for e in arena.near(global_position + at, 1.6):
-		if e.rising <= 0 and in_fire(at, e.position - global_position) and (not arena.coop or arena.coop.mine(e)): # everybody has their own fires
-			if e.clutch: # held into it by its throat: a torch
+		if e.rising <= 0 and in_fire(at, e.position - global_position) and (not arena.coop or arena.coop.mine(e)): # every player's machine has separate fires
+			if e.clutch: # held into the fire by the throat: a torch
 				e.clutch.smarts()
 				arena.player.smith.light(e, 9.0, 1)
 			else:
@@ -251,7 +251,7 @@ func scorch(at: Vector3, me: Vector3) -> void:
 static func in_fire(at: Vector3, who: Vector3) -> bool:
 	return absf(who.x - at.x) < WIDE and absf(who.z - at.z) < WIDE and who.y - at.y < TALL and who.y > at.y - 0.5
 
-# What a grate that's about to go off needs.
+# What a grate about to go off needs.
 func light_up(at: Vector3) -> Dictionary:
 	var parts := {plate = Arena.mesh_box(Vector3(1.24, 0.03, 1.24), Arena.glow(Color("ffb050"), 2.4), at + Vector3.UP * 0.035), lamp = OmniLight3D.new(), hiss = puff(), fire = flames(), sparks = CPUParticles3D.new()}
 	parts.lamp.light_color = Color("ff7a2a")

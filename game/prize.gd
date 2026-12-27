@@ -1,28 +1,28 @@
 extends Node3D
-# A wonder weapon you don't have, sticking in a boss from the first second you see it: a promise you look at for the whole fight. At its
-# last change it tears the thing out and hurls it away, and there it stands in the roof, still smoking. F takes it, and there's only
-# one for all of you (carrier.gd decides who was first). If your hands are full, the gun you give up for it stays there in its place.
+# A wonder weapon the player doesn't have, sticking in a boss from the first second the player sees the boss: a promise the player looks at for the whole fight. At the boss's
+# last change the boss tears the gun out and hurls the gun away, and there the gun stands in the roof, still smoking. F takes the gun, and there's only
+# one gun for all players (carrier.gd decides which player was first). If the player's hands are full, the gun the player gives up stays there instead.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
-const LONG := 1.55 # metres, as big as the shops show them, or you'd never see it on somebody so big
+const LONG := 1.55 # metres, as big as the shops show guns, or the player would never see the gun on a boss so big
 const FLIES := 1.25 # seconds
 const SUITS := {boss = "scythe", hurler = "tesla", climber = "gravity", wheel = "freeze"} # what looks best in each
-# Where it sticks: in which of its parts, where on that, which way it goes in, as that part sees it, and how much bigger it looks there,
-# or you'd never make it out. big: it gets its own size back on its way down.
+# Where the gun sticks: in which of the boss's parts, where on the part, which way the gun goes in, as that part sees the way, and how much bigger the gun looks there,
+# or the player would never make the gun out. big: the gun gets back to normal size on the way down.
 const IN := {
 	boss = {part = 0, at = Vector3(-0.4, 0.28, 0.14), into = Vector3(0.74, -0.66, -0.12), big = 1.5},
 	hurler = {part = 0, at = Vector3(0.34, 0.3, 0.05), into = Vector3(-0.45, -0.85, 0.1), big = 1.45},
-	climber = {part = 1, at = Vector3(0.24, 0.36, -0.14), into = Vector3(-0.84, -0.54, 0.12), big = 4.0}, # its skull, over the eye, which looks at you the whole fight
-	wheel = {part = 1, at = Vector3(0.36, -0.26, -0.34), into = Vector3(-0.8, 0.42, 0.42), big = 5.5}, # its eye, for the same reason, beside the slit
+	climber = {part = 1, at = Vector3(0.24, 0.36, -0.14), into = Vector3(-0.84, -0.54, 0.12), big = 4.0}, # the climber's skull, over the eye, which looks at the player the whole fight
+	wheel = {part = 1, at = Vector3(0.36, -0.26, -0.34), into = Vector3(-0.8, 0.42, 0.42), big = 5.5}, # the wheel's eye, for the same reason, beside the slit
 }
 
 var arena: Node3D
 var weapon := ""
-var gun := {} # or somebody's own, that they left here for the other one
+var gun := {} # or a player's own gun, left here in exchange for the prize
 var id := 0 # the boss's tag
-var on: Node3D # the boss, while it's in there
-var home := 0 # which of its parts
+var on: Node3D # the boss, while the gun is in the boss
+var home := 0 # which of the boss's parts
 var look := Node3D.new()
 var light := OmniLight3D.new()
 var color := Color.WHITE
@@ -35,12 +35,12 @@ var lying := false
 var clock := 0.0
 var long := LONG
 var star := Node3D.new()
-var tearing := -1.0 # seconds until it's torn out
+var tearing := -1.0 # seconds until the gun is torn out
 
 static func wonders() -> Array:
 	return Guns.ALL.keys().filter(func(gun: String) -> bool: return Guns.ALL[gun].has("wonder"))
 
-# The gun by itself. Its back end is stuck in something, and what you know it by, the muzzle or the blade, points out along z.
+# The gun alone. The back end is stuck in something, and what the player knows the gun by, the muzzle or the blade, points out along z.
 func build() -> void:
 	var it := Guns.model(weapon, gun.get("level", 0), false, gun.get("fit", ""))
 	var size := Guns.extent(it)
@@ -55,7 +55,7 @@ func build() -> void:
 	light.position = Vector3(0, 0, long * 0.8)
 	light.omni_attenuation = 0.8
 	add_child(light)
-	for r: Array in [[0.0, 1.5], [PI / 2, 1.5], [PI / 4, 0.6], [-PI / 4, 0.6]]: # it flashes, so you find it again
+	for r: Array in [[0.0, 1.5], [PI / 2, 1.5], [PI / 4, 0.6], [-PI / 4, 0.6]]: # the star flashes, so the player finds the gun again
 		var ray := Arena.mesh_box(Vector3(r[1], 0.035, 0.035), Arena.glow(color, 3.0))
 		ray.rotation.z = r[0]
 		ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -78,7 +78,7 @@ func hang() -> void:
 		get_parent().remove_child(self)
 	part.add_child(self)
 	var into: Vector3 = where.into.normalized()
-	var b := Basis.looking_at(into, Vector3.BACK if absf(into.y) > 0.9 or on.kind in ["boss", "hurler"] else Vector3.UP) # so you see it from the side
+	var b := Basis.looking_at(into, Vector3.BACK if absf(into.y) > 0.9 or on.kind in ["boss", "hurler"] else Vector3.UP) # so the player sees the gun from the side
 	transform = Transform3D(b.scaled(Vector3.ONE * where.big / maxf(part.global_basis.get_scale().x, 0.01)), where.at)
 
 func _physics_process(delta: float) -> void:
@@ -99,11 +99,11 @@ func _physics_process(delta: float) -> void:
 	if Engine.get_physics_frames() % 8 == 0:
 		arena.by_itself(glows)
 
-# While it's in there.
+# While the gun is in the boss.
 func sticks(delta: float) -> void:
 	if not is_instance_valid(on):
 		return
-	if on.pieces[home].has("gone"): # one of them let go of the ring
+	if on.pieces[home].has("gone"): # a zombie in the wheel let go of the ring
 		for i: int in [0] + range(2, 13):
 			if on.kind == "wheel" and not on.pieces[i].has("gone"):
 				home = i
@@ -132,7 +132,7 @@ func glows() -> void:
 	smoke.life = 1.6
 	smoke.shrinks = true
 
-# Whoever moves the boss says where it goes.
+# The machine that moves the boss says where the gun goes.
 func tear_loose() -> void:
 	if on == null or arena.quiet or not arena.is_ours(on):
 		return
@@ -186,7 +186,7 @@ func fly(delta: float) -> void:
 			dust.life = 1.0
 			dust.shrinks = true)
 
-# There it stands, at a slant, with its other end up where your hand is.
+# There the gun stands, at a slant, with the other end up where the player's hand is.
 func lies(at: Vector3, turned: Variant = null) -> void:
 	if not look.get_parent():
 		build()
@@ -209,14 +209,14 @@ func about() -> Array[String]:
 	lines.append_array(Guns.about(weapon, gun.get("level", 0), gun.get("fit", "")))
 	return lines.slice(0, 3)
 
-# The one of yours you'd leave here for it, or nothing while you have room.
+# The gun the player would leave here for the prize, or nothing while the player has room.
 func gives_up() -> Dictionary:
 	var p = arena.player
 	if p.guns.size() < p.SLOTS:
 		return {}
 	return p.weapon() if not p.weapon().has("away") else p.guns[1 - p.slot]
 
-# Somebody has it now. yours: you.
+# A player has the gun now. yours: the player on this machine.
 func taken(yours: bool) -> void:
 	arena.burst(global_position + Vector3.UP * 0.8, color, 40, 0.06)
 	arena.carriers.prize = null
@@ -228,7 +228,7 @@ func taken(yours: bool) -> void:
 	if not gun:
 		p.take(weapon)
 		arena.play("jackpot")
-	else: # as you left it
+	else: # as the player left the gun
 		if p.weapon().has("away") and old:
 			p.slot = 1 - p.slot
 		if old:
@@ -243,7 +243,7 @@ func taken(yours: bool) -> void:
 		arena.carriers.stands(id, global_transform, old)
 		arena.play("monument_hit", global_position, 1.4, -2)
 
-# A boss tore the roof open under it: it jumps out of there, to where there still is one.
+# A boss tore the roof open under the gun: the gun jumps out of there, to where there still is a roof.
 func still_stands() -> void:
 	if arena.is_roof(global_position) and arena.map.get(arena.cell_of(global_position), " ") != " " or arena.coop and not arena.coop.leads():
 		return

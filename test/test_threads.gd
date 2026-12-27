@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# What other threads work out while you play (`later` in gore.gd). The other suites do it all on one, because they count frames.
+# What other threads work out while the player plays (`later` in gore.gd). The other suites do all of that work on one thread, because the suites count frames.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_threads.gd -- threads
 
 const Gore := preload("res://game/gore.gd")
@@ -11,7 +11,7 @@ func _initialize() -> void:
 	await crowd()
 	await finish()
 
-# What `later` is given is done one after another, and `alone` waits for whoever is at it.
+# What `later` is given is done one job after another, and `alone` waits for the thread that is at work.
 func in_line() -> void:
 	var busy := [0]
 	var twice := [0]
@@ -35,7 +35,7 @@ func in_line() -> void:
 		await process_frame
 		Gore.deliver(1000)
 	check(twice[0] == 0 and here == 43, "nobody else works on anything meanwhile (%d times)" % twice[0])
-	check(came == range(300), "and all of it arrives, in the same order (%d)" % came.size())
+	check(came == range(300), "and all the work arrives, in the same order (%d)" % came.size())
 	for k in 20:
 		Gore.later(work.bind(k), func(n: int) -> void: came.append(n))
 	Gore.catch_up()
@@ -46,10 +46,10 @@ func in_line() -> void:
 	check(came.size() == 320 and not Gore.jobs and not Gore.in_lane, "and what nobody wants any more is dropped")
 
 # What several threads run at once (the top of gore.gd says why): no operator may meet anything out of a Dictionary or an Array before
-# it has a type, and no whole numbers may be divided. This reads the scripts, so it finds what a crash would only find now and then.
+# the value has a type, and no whole numbers may be divided. This test reads the scripts, so the test finds what a crash would only find now and then.
 func written_so() -> void:
 	for all: Array in [["gore.gd", Gore.TOGETHER + [&"work_off", &"alone"]], ["sfx.gd", ["render", "render_takes", "make_band"]], ["foley.gd", ["machine"]],
-			["floors.gd", ["kept_clear", "fill"]]]: # floors.gd draws on another thread too, and these are used here meanwhile
+			["floors.gd", ["kept_clear", "fill"]]]: # floors.gd draws on another thread too, and the listed functions are used here meanwhile
 		var bad: Array = await undecided(all[0], all[1])
 		check(bad.is_empty(), "%s: Godot knows how to work out every line that threads share %s" % [all[0], bad])
 	var own := []
@@ -58,10 +58,10 @@ func written_so() -> void:
 			own.append(file)
 	check(own.is_empty(), "everybody else goes through `Gore.later` %s" % [own])
 
-# Lines in these functions, and in what they call in the same script, that Godot has to look something up for when they first run.
+# Lines in the given functions, and in what the functions call in the same script, that Godot has to look something up for when the lines first run.
 func undecided(file: String, from: Array) -> Array:
 	var head := ["extends RefCounted"]
-	var body := {} # function: its lines
+	var body := {} # function: the function's lines
 	var numbers := {}
 	var name := ""
 	var line_number := 0
@@ -82,7 +82,7 @@ func undecided(file: String, from: Array) -> Array:
 				used.append(called.get_string())
 		i += 1
 	var bad := []
-	const OUT := "((\\.\\w+\\b(?!\\())|(\\[[^\\[\\]]*\\])|(\\.(get|max|min|front|back|reduce|pick_random|pop_\\w+|call|callv)\\([^()]*\\)))+" # something taken out of it
+	const OUT := "((\\.\\w+\\b(?!\\())|(\\[[^\\[\\]]*\\])|(\\.(get|max|min|front|back|reduce|pick_random|pop_\\w+|call|callv)\\([^()]*\\)))+" # something taken out of a container
 	for n: String in used:
 		var text := "\n".join(body[n])
 		var loose := [] # what holds things of any kind here
@@ -99,7 +99,7 @@ func undecided(file: String, from: Array) -> Array:
 				found = found or RegEx.create_from_string("\\b" + l + OUT + "\\s*([-+*/<>]|==|!=|in\\b)|([-+*/<>]|==|!=|[-+*/]=|\\bin|\\bnot|\\breturn -|= -)\\s*" + l + OUT + "(?!\\w*\\()").search(line) != null
 			if found:
 				bad.append("%d: %s" % [numbers[n][k], line.strip_edges()])
-	# Godot itself finds the divisions.
+	# Godot finds the divisions.
 	var alone := GDScript.new()
 	var code := "\n".join(used.map(func(n: String) -> String: return "\n".join(body[n])))
 	head = head.filter(func(l: String) -> bool: return not l.begins_with("static var ") or RegEx.create_from_string("\\b" + l.get_slice(" ", 2).trim_suffix(":") + "\\b").search(code) != null)
@@ -108,7 +108,7 @@ func undecided(file: String, from: Array) -> Array:
 			head.append("static func %s() -> void: pass" % n)
 	alone.source_code = "\n".join(head) + "\n" + code
 	ProjectSettings.set_setting("debug/gdscript/warnings/integer_division", 2)
-	await process_frame # it hears of that later
+	await process_frame # the engine hears of the setting later
 	if alone.reload() != OK:
 		bad.append("whole numbers are divided, see above")
 	ProjectSettings.set_setting("debug/gdscript/warnings/integer_division", 1)
@@ -148,7 +148,7 @@ func together() -> void:
 		var id := WorkerThreadPool.add_group_task(func(k: int) -> void:
 			ready[k] = true
 			var t := Time.get_ticks_usec()
-			while false in ready and Time.get_ticks_usec() - t < 500: # all of them at once
+			while false in ready and Time.get_ticks_usec() - t < 500: # all threads at once
 				pass
 			made[k] = fresh.shatter(shots[k], 3) if k > 5 else [[fresh.arrays(shots[k])]], 8, 8, true)
 		WorkerThreadPool.wait_for_group_task_completion(id)
@@ -156,7 +156,7 @@ func together() -> void:
 		rounds += 1
 	check(rounds > 10 and ends.size() == 1, "eight threads at once make the same meshes, %d times over" % rounds)
 
-# A crowd that's shot, cut, blown apart and gone while other threads still work on it.
+# A crowd is shot, cut, blown apart and gone while other threads still work on the crowd.
 func crowd() -> void:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
@@ -193,6 +193,6 @@ func crowd() -> void:
 			if randf() < 0.3:
 				e.free()
 				died += 1
-	check(died > 20, "%d of them come apart while other threads still work on them" % died)
+	check(died > 20, "%d zombies come apart while other threads still work on the bodies" % died)
 	Gore.catch_up()
 	a.free()

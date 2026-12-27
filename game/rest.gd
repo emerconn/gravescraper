@@ -1,16 +1,16 @@
 extends Node3D
 # Nothing you shoot off is gone (issue #38). From floor 3 on arms, legs, heads and halves lie still for a moment, twitch, and then haul
-# themselves to the darkest grave on the floor, each in its own way and with a wet trail behind it. Kick them off the roof, stamp on
-# them, shoot them, burn them, blow them up. Or stand on that grave: nothing gets in, and your boot goes for what's in it already.
-# Stamp on enough of them down there and it caves in for good, and a hand gives you something back.
-# What went in and hasn't come out yet goes on with you, up the tower: on the next floor it's in the grave there. Once it's enough and
-# the fight is well under way, they climb out as one (heap.gd), made of exactly these pieces. So how often that happens, and what it
+# to the darkest grave on the floor, each part in a different way and with a wet trail behind. Kick the parts off the roof, stamp on
+# the parts, shoot, burn or blow up the parts. Or stand on that grave: no part gets in, and the player's boot goes for the parts already inside.
+# Stamp on enough parts down there and the grave caves in for good, and a hand gives the player something back.
+# Parts that went in and haven't come out yet go on with the player, up the tower: on the next floor the parts are in the grave there. Once there are enough parts and
+# the fight is well under way, the parts climb out as one heap (heap.gd), made of exactly the parts in the grave. So how often a heap comes, and what the heap
 # looks like, is up to how you kill: only what's cut or shot off crawls. What was blown up or burst is dead for good.
 #
-# A loose part stays the rigid body it was, so whatever throws those about (blasts, boots, the bottomless grave) throws these too:
-# as long as nothing else moves it `Stray` sets its speed, and when something does it's only a thing that flies, until it lies still.
-# With friends, whoever leads says which ones wake, where they are and what got into the grave. Everybody has a copy of their own,
-# with the holes it has for them, that goes after the leader's, and tells the others what they did to it.
+# A loose part stays the rigid body the part was, so whatever throws rigid bodies about (blasts, boots, the bottomless grave) throws the crawling parts too:
+# as long as nothing else moves the part `Stray` sets the part's speed, and when something does, the part only flies, until the part lies still.
+# With friends, the leader's machine says which parts wake, where the parts are and which parts got into the grave. Every player has a copy of each part,
+# with the holes that player's machine shows. The copy goes after the leader's part, and tells the other machines what the player did to the part.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
@@ -18,56 +18,56 @@ const Bodies := preload("res://game/bodies.gd")
 const Floors := preload("res://game/floors.gd")
 const FROM := 3 # floor
 const MOST := 24 # that crawl at once
-const LYING := 22 # and that wait for their turn
+const LYING := 22 # and parts that wait for a turn
 const LIES := [0.9, 2.0] # seconds one lies still first
 const TWITCHES := 0.8
 const YOURS := 14.0 # seconds that a brute's arm, which you could put on, tries to get to you instead
-const PATIENCE := 16.0 # seconds until one that never got its turn is gone
-const NEEDS := 8 # of them in the grave, before anything can come out. The first time
-const ENOUGH := 14 # and from then on, with those from the floors below
+const PATIENCE := 16.0 # seconds until a part that never got a turn is gone
+const NEEDS := 8 # parts in the grave, before a heap can come out. The first time
+const ENOUGH := 14 # and from then on, with the parts from the floors below
 const AGAIN := 3 # floors from one to the next, at least
-const DEEP := 5 # so many stamped to pulp down there, and it caves in once it's empty
+const DEEP := 5 # so many parts stamped to pulp down there, and the grave caves in once the grave is empty
 const UNDER := 24 # at most
 const WELL := 0.55 # share of the floor that has to be dead by then
-const FULL := 18 # it doesn't wait for more than this
-const BREATHER := 1.5 # seconds that nothing else has its turn before it comes. The next tide waits until it's dead (stage.gd)
-const PATIENT := 9.0 # seconds, if there are more on their way
-const SILENCE := 6.5 # seconds the last of them have, once everybody's dead. The best end of a floor was followed by its emptiest stretch
-const DIVES := 1.4 # and after so many they no longer crawl: each goes through the floor where it is, and comes up in the grave
-const SMALL := 18 # and it's made of no more than this, the first time in your life: heavy, but you can beat it with what you have on floor 3
-const BONES := 34 # and of no more pieces than these: a chest with everything on it counts for one, but it's heavy
+const FULL := 18 # the heap doesn't wait for more parts than this number
+const BREATHER := 1.5 # seconds that nothing else has a turn before the heap comes. The next tide waits until the heap is dead (stage.gd)
+const PATIENT := 9.0 # seconds, if more parts are on the way
+const SILENCE := 6.5 # seconds the last parts have, once all enemies are dead. The best end of a floor was followed by the floor's emptiest stretch
+const DIVES := 1.4 # and after so many seconds the parts no longer crawl: each part goes through the floor on the spot, and comes up in the grave
+const SMALL := 18 # and the heap is made of no more than this number, the first time in the player's life: heavy, but the player can beat the heap with the guns of floor 3
+const BONES := 34 # and of no more pieces than this number: a chest with everything on the chest counts for one, but the chest is heavy
 const LEAST := 14 # nor of less
-const STURDY := 1.4 # but its back holds, or one good shot at its neck would end it before you had seen it run
-const QUIET := 2.2 # seconds nobody else is there before it comes, then
-const DIGS := 1.5 # seconds until they're where you'll see them come out
-const LOOKS := 4.5 # and as long as that they wait until you look there
-const LUCK := 0.3 # share of the floors on which the dead still give up what's missing, once you've met it in another run
+const STURDY := 1.4 # but the heap's back holds, or one good shot at the heap's neck would end the heap before the player had seen the heap run
+const QUIET := 2.2 # seconds without any other enemy before the heap comes, then
+const DIGS := 1.5 # seconds until the parts are where the player will see the heap come out
+const LOOKS := 4.5 # and as long as that the parts wait until the player looks there
+const LUCK := 0.3 # share of the floors on which the dead still give up the missing parts, once the player has met the heap in another run
 const SCANT := 5 # and then so few will do, the first time
 const STUCK := 5.0 # seconds without getting any nearer, and nobody waits for that one
 const SPEED := {arm = 0.95, stub = 1.0, leg = 0.85, head = 1.1, trunk = 0.8, slab = 0.55}
-const HOLE := 0.72 # metres from the middle of the grave where they go in
+const HOLE := 0.72 # metres from the middle of the grave where the parts go in
 const NAMES := ["chest", "head", "thigh0", "arm0", "thigh1", "arm1", "hips", "shin0", "hand0", "shin1", "hand1"]
 const LONG := {thigh = 0.32, arm = 0.31} # from one joint to the next
-const GREEN := Color("18ff4a") # what holds them together, once they are
-const TELLS := 0.4 # seconds between two messages about where they are
+const GREEN := Color("18ff4a") # what holds the parts together, once the parts are a heap
+const TELLS := 0.4 # seconds between two messages about where the parts are
 const SMEARS := 700
 
 # --- One arm or leg ---
 
-# One bone or two, bent towards somewhere. The same for one that crawls by itself and for one that carries the heap. Its hand or foot
-# stays where it was put (`spot`) until it's too far from where it belongs.
+# One bone or two, bent towards a point. The same for a limb that crawls alone and for a limb that carries the heap. The limb's hand or foot
+# stays where the hand or foot was put (`spot`) until the spot is too far from where the hand or foot belongs.
 class Limb:
 	var bones: Array = [] # pieces as in gore.gd, from the shoulder down
 	var arm := false
 	var big := 1.0
-	var gap := 0.0 # what's missing where it was torn off
+	var gap := 0.0 # the length missing where the limb was torn off
 	var first := 0.0 # how long both are
 	var second := 0.0
 	var spot := Vector3.INF
 	var from := Vector3.ZERO
 	var to := Vector3.ZERO
 	var tip := Vector3.ZERO
-	var u := 1.0 # how far into its step, 1 on the ground
+	var u := 1.0 # how far into the limb's step, 1 on the ground
 	var takes := 0.26
 	var high := 0.2
 
@@ -104,8 +104,8 @@ class Limb:
 		put(bones[0], root - one * gap * big, one, out if not arm else -out)
 		put(bones[1], root + one * a, two, out if not arm else -out)
 
-	# Moves on a little. home: where its hand or foot belongs now, ahead: how far past that it comes down, speed: how fast all of it
-	# goes, slack: how far off it may be. Returns whether it has just come down.
+	# Moves the limb on a little. home: where the limb's hand or foot belongs now, ahead: how far past home the hand or foot comes down, speed: how fast the whole body
+	# goes, slack: how far off the hand or foot may be. Returns whether the hand or foot has just come down.
 	func walk(arena: Node3D, home: Vector3, ahead: Vector3, speed: Vector3, slack: float, may: bool, delta: float) -> bool:
 		if not spot.is_finite() or spot.distance_to(home) > long() * 2.2:
 			spot = ground(arena, home)
@@ -120,7 +120,7 @@ class Limb:
 				u = 0.0
 			return false
 		u += delta / takes
-		if u < 0.6: # it can still aim
+		if u < 0.6: # the limb can still aim
 			var now := home + ahead + speed * takes * (1 - u)
 			to = Vector3(now.x, to.y, now.z)
 		var done := smoothstep(0, 1, minf(u, 1))
@@ -132,7 +132,7 @@ class Limb:
 		return false
 
 	# In step with others: in the air for the first part of each round (swing), then on the ground. phase: how far into the round, secs:
-	# how long one takes, speed how fast it all goes, and stride how far a planted foot is left behind.
+	# how long one round takes, speed how fast the whole body goes, and stride how far a planted foot is left behind.
 	func tread(arena: Node3D, home: Vector3, speed: Vector3, phase: float, swing: float, secs: float, stride: float, delta: float) -> bool:
 		if not spot.is_finite() or spot.distance_to(home) > long() * 2.2:
 			spot = ground(arena, home)
@@ -158,7 +158,7 @@ class Limb:
 		tip = from.lerp(to, smoothstep(0, 1, u)) + Vector3.UP * sin(PI * u) * high * big
 		return false
 
-	# Puts a bone with its joint there, pointing along d, its front to there.
+	# Puts a bone with the joint at `joint`, pointing along d, the bone's front towards `front`.
 	static func put(bone: Dictionary, joint: Vector3, d: Vector3, front: Vector3) -> void:
 		var z := front - d * front.dot(d)
 		z = -z.normalized() if z.length() > 0.001 else d.cross(Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.UP).normalized()
@@ -176,7 +176,7 @@ class Limb:
 static func name_of(bone: Dictionary) -> String:
 	return Limb.name_of(bone)
 
-# What's needed of a piece to go on without the body it came from.
+# What a piece needs to go on without the body the piece came from.
 static func bone_of(piece: Dictionary, mesh: MeshInstance3D, big: float) -> Dictionary:
 	var it := {big = big, mesh = mesh}
 	for key: String in ["size", "dims", "solid", "paint", "full", "root", "hinge", "brain", "stuff", "cells", "cuts", "left", "box", "what"]:
@@ -193,7 +193,7 @@ class Stray:
 	var b: RigidBody3D
 	var bones: Array = []
 	var limbs: Array[Limb] = []
-	var fixed: Array = [] # what hangs on a half besides those: [bone, where, as the first bone sees it]
+	var fixed: Array = [] # what hangs on a half besides the limbs: [bone, where, as the first bone sees the place]
 	var gait := "arm"
 	var mood := "lies" # twitches, crawls, flies, floats (the gravity gun), sinks into the grave, burnt
 	var t := 0.0
@@ -202,24 +202,24 @@ class Stray:
 	var phase := randf()
 	var side: float = [-1.0, 1.0].pick_random()
 	var way := Vector3.FORWARD
-	var said := Vector3.ZERO # the speed it was given
+	var said := Vector3.ZERO # the speed the part was given
 	var route: Array[Vector2i] = []
 	var think := 0.0
 	var rolled := 0.0
 	var hits := 0.0
 	var smeared := Vector3.INF
 	var held_at := Vector3.ZERO
-	var into := Vector3.ZERO # where it goes down
-	var led := Vector3.INF # where it is for whoever leads
+	var into := Vector3.ZERO # where the part goes down
+	var led := Vector3.INF # where the part is on the leader's machine
 	var speeds := randf_range(0.85, 1.2)
-	var aside := randf_range(-0.7, 0.7) # so they don't go in a line
-	var fast := 0.0 # when it flew
-	var nearest := INF # steps it still had to go, at best
-	var idle := 0.0 # seconds it hasn't been any nearer than that
-	var door := Vector2i(-99, -99) # the shut one it's at
+	var aside := randf_range(-0.7, 0.7) # so the parts don't go in a line
+	var fast := 0.0 # when the part flew
+	var nearest := INF # steps the part still had to go, at best
+	var idle := 0.0 # seconds the part hasn't been any nearer than `nearest`
+	var door := Vector2i(-99, -99) # the shut door the part is at
 	var at_it := 0.0 # seconds
-	var through := Vector3.ZERO # which way it goes underneath
-	var thread: MeshInstance3D # what sews them together hangs on it already
+	var through := Vector3.ZERO # which way the part goes underneath
+	var thread: MeshInstance3D # the thread that sews the heap together hangs on the part already
 
 	func worth() -> int:
 		return bones.filter(func(p: Dictionary) -> bool: return Limb.name_of(p) in ["chest", "hips", "head"]).size() + limbs.size() if gait in ["trunk", "slab"] else 1
@@ -231,7 +231,7 @@ class Stray:
 		if b.position.distance_squared_to(arena.player.position) < 200:
 			rest.sounds(sound, b.position, pitch * randf_range(0.9, 1.15), louder)
 
-	# Works out what it is, once.
+	# Works out what kind of part the stray is, once.
 	func sort_out() -> void:
 		var first: String = Limb.name_of(bones[0])
 		if first in ["arm", "hand", "thigh", "shin"]:
@@ -265,7 +265,7 @@ class Stray:
 	func big() -> float:
 		return bones[0].big
 
-	func step(delta: float) -> bool: # false: it's gone
+	func step(delta: float) -> bool: # false: the part is gone
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
 			return false
 		t += delta
@@ -274,19 +274,19 @@ class Stray:
 			rest.spent(self, "over")
 			b.queue_free()
 			return false
-		if b.freeze and mood not in ["sinks", "borrowed"]: # a necromancer needs it
+		if b.freeze and mood not in ["sinks", "borrowed"]: # a necromancer needs the part
 			be_flesh()
 			mood = "borrowed"
 		return call(mood, delta)
 
-	# It's part of somebody who's being put together. If that comes to nothing, it goes on.
+	# The part belongs to a body that is being put together. If the body comes to nothing, the part goes on.
 	func borrowed(_delta: float) -> bool:
 		if not b.freeze:
 			mood = "crawls"
 			tumble()
 		return true
 
-	# An arm you can put on comes to you first (graft.gd). It's only theirs if you don't want it.
+	# An arm the player can put on comes to the player first (graft.gd). The grave only gets the arm if the player doesn't want the arm.
 	func is_yours() -> bool:
 		return mood == "lies" and b.has_meta("worth") and (waits > 99 or lived < YOURS and rest.silence <= 0)
 
@@ -306,7 +306,7 @@ class Stray:
 			return false
 		return true
 
-	# As if somebody had put a current through it.
+	# As if a current went through the part.
 	func twitches(delta: float) -> bool:
 		phase -= delta
 		if phase <= 0:
@@ -349,14 +349,14 @@ class Stray:
 		if not b.physics_material_override:
 			b.physics_material_override = PhysicsMaterial.new()
 		b.physics_material_override.friction = 0.0
-		bones[0].mesh.top_level = true # or a hand that holds on would go along with the rest of it
-		for i in bones.size(): # nothing jumps: they go there from where they lay
+		bones[0].mesh.top_level = true # or a hand that holds on would go along with the rest of the arm
+		for i in bones.size(): # nothing jumps: the bones start from where the bones lay
 			bones[i].mesh.global_transform = spots[i]
 		for l in limbs:
 			l.spot = Vector3.INF
 		speaks("grasp", -4, 1.3)
 
-	# Green thread hangs out of where it was torn off. That's how you tell it from all the others that lie about.
+	# Green thread hangs out of where the part was torn off. The thread tells a crawling part from all the other parts that lie about.
 	func fray() -> void:
 		if is_instance_valid(thread):
 			return
@@ -369,7 +369,7 @@ class Stray:
 		thread.scale = Vector3(maxf(box.size.x, 0.1) / 0.24, 1.5, maxf(box.size.z, 0.1) / 0.24)
 		bones[0].mesh.add_child(thread)
 
-	# From now on it's one thing again, the way it lies.
+	# From now on the part is one stiff piece again, the way the part lies.
 	func stiffen() -> void:
 		if not bones[0].mesh.top_level:
 			return
@@ -388,7 +388,7 @@ class Stray:
 		if b.physics_material_override:
 			b.physics_material_override.friction = 0.8
 
-	# Something else has hold of it now.
+	# Something else has hold of the part now.
 	func tumble() -> void:
 		if mood in ["sinks", "burnt", "borrowed"]:
 			return
@@ -423,12 +423,12 @@ class Stray:
 			go_limp()
 			return true
 		var v := b.linear_velocity
-		if t > 0.1 and ((v - said) * Vector3(1, 0, 1)).length() > 1.5 and v.length() > said.length() + 0.7 or v.y > 1.6 or v.y < -2.6: # somebody kicked it, or there's no floor
+		if t > 0.1 and ((v - said) * Vector3(1, 0, 1)).length() > 1.5 and v.length() > said.length() + 0.7 or v.y > 1.6 or v.y < -2.6: # the part was kicked, or there's no floor
 			tumble()
 			return true
 		var to: Vector3 = rest.hole
 		var pace := 1.0
-		if led.is_finite() and rest.leads(): # whoever did is gone
+		if led.is_finite() and rest.leads(): # the player who led is gone
 			led = Vector3.INF
 		if led.is_finite(): # after the one that counts
 			to = led
@@ -451,7 +451,7 @@ class Stray:
 				route.remove_at(0)
 			goes += goes.cross(Vector3.UP).normalized() * aside
 		if there < HOLE and not led.is_finite():
-			if rest.is_held_shut(): # they scrabble round your boots
+			if rest.is_held_shut(): # the parts scrabble round the player's boots
 				goes = goes.cross(Vector3.UP) * side + goes * -0.4
 				pace = 0.8
 			else:
@@ -471,8 +471,8 @@ class Stray:
 			smeared = b.position
 		return true
 
-	# A shut door. Arms and legs squeeze through underneath, one after the other. Whatever is too big for that hammers on it, and with
-	# enough of them it flies open.
+	# A shut door. Arms and legs squeeze through underneath, one after the other. A part too big for the gap hammers on the door, and with
+	# enough parts the door flies open.
 	func meets_door(delta: float) -> float:
 		var d: Dictionary = arena.shell.doors.get(door, {})
 		if not d or d.broken or not d.shut or b.position.distance_to(d.node.global_position) > 1.9:
@@ -497,7 +497,7 @@ class Stray:
 				b.collision_mask = 0
 				speaks("scrape", -8, 1.5)
 			return 0.25
-		if randf() < delta * 2.2: # that's what you hear, from the other side
+		if randf() < delta * 2.2: # the player hears the hammering from the other side
 			d.speed -= signf(far) * randf_range(0.5, 1.3)
 			var where: Vector3 = d.node.global_position + Vector3.UP * 0.3 + d.along * signf(far) * 0.1
 			rest.sounds("batter", where, randf_range(1.25, 1.6), -6)
@@ -532,16 +532,16 @@ class Stray:
 			think = 0.0
 		return true
 
-	# Whether it can still get there.
+	# Whether the part can still get to the grave.
 	func hopeful() -> bool:
 		return waits < 99 and mood not in ["burnt", "borrowed"] and (mood != "crawls" or idle < STUCK)
 
-	# --- How each of them goes. They pose it, and return how fast it is at this moment ---
+	# --- How each kind of part goes. Each function poses the part, and returns how fast the part is at this moment ---
 
 	func floor_here() -> float:
 		return b.position.y - 0.11
 
-	# The hand reaches ahead, slams down and stays, and the rest is dragged up to it, elbow in the air.
+	# The hand reaches ahead, slams down and stays, and the rest of the arm is dragged up to the hand, elbow in the air.
 	func arm(delta: float) -> float:
 		var l := limbs[0]
 		var s := b.position + Vector3.DOWN * 0.03
@@ -558,7 +558,7 @@ class Stray:
 		drift(func() -> void: l.pose(s, l.tip, Vector3.UP + right * side * 0.5))
 		return 2.3 * clampf(ahead / 0.3, 0.2, 1) if pulls else 0.15
 
-	# One bone can't bend: it walks on both its ends, like a pair of compasses.
+	# One bone can't bend: the bone walks on both ends, like a pair of compasses.
 	func stub(delta: float) -> float:
 		var l := limbs[0]
 		var long := l.long()
@@ -574,7 +574,7 @@ class Stray:
 		drift(func() -> void: l.pose(mid - head * long / 2, mid + head * long / 2, Vector3.UP + way * 0.3))
 		return sin(a) * PI / 2 * 0.62
 
-	# Draws its knee up, and kicks itself on. Then it lies there and quivers.
+	# The leg draws the knee up, and kicks forward. Then the leg lies there and quivers.
 	func leg(delta: float) -> float:
 		var l := limbs[0]
 		var before := phase
@@ -585,7 +585,7 @@ class Stray:
 			l.spot = Limb.ground(arena, hip - way * 0.4 * l.long())
 		var pace := 0.0
 		var up := 0.03
-		if phase < 0.5: # the foot comes after it
+		if phase < 0.5: # the foot comes after the knee
 			var u := smoothstep(0.05, 0.5, phase)
 			l.tip = Limb.ground(arena, hip - way * lerpf(0.95, 0.36, u) * l.long()) + Vector3.UP * 0.05 * sin(u * PI)
 			l.spot = l.tip
@@ -607,11 +607,11 @@ class Stray:
 		drift(func() -> void: l.pose(hip + Vector3.UP * up, l.tip, Vector3.UP * 0.9 + right * side))
 		return pace
 
-	# Rolls, and at every turn it bites into the floor and hauls itself over.
+	# The head rolls, and at every turn the head bites into the floor and hauls the rest over.
 	func head(delta: float) -> float:
 		var r := 0.2 * big()
 		var a := fposmod(rolled, TAU)
-		var bites := absf(a - PI / 2) < 0.35 # its mouth is on the floor
+		var bites := absf(a - PI / 2) < 0.35 # the mouth is on the floor
 		var pace := 0.22 if bites else 1.5
 		var before := rolled
 		rolled += said.length() * delta / r
@@ -622,7 +622,7 @@ class Stray:
 		drift(func() -> void: bones[0].mesh.global_transform = Transform3D(turn * big(), Vector3(b.position.x, floor_here() + r * 0.92, b.position.z) + shiver))
 		return pace
 
-	# Half of somebody, on whatever arms or legs it still has.
+	# Half of a body, on whatever arms or legs the half still has.
 	func trunk(delta: float) -> float:
 		var right := way.cross(Vector3.UP)
 		phase += delta
@@ -646,7 +646,7 @@ class Stray:
 				l.pose(root, l.tip, Vector3.UP + right * out * 0.8 - way * (0.4 if l.arm else -0.2)))
 		return 1.45 * down / limbs.size() + 0.1
 
-	# Nothing left to hold on with. It humps along like a slug.
+	# Nothing left to hold on with. The slab humps along like a slug.
 	func slab(delta: float) -> float:
 		phase += delta * 1.5
 		var hump := sin(phase * TAU)
@@ -659,7 +659,7 @@ class Stray:
 				f[0].mesh.global_transform = it * f[1])
 		return maxf(cos(phase * TAU), 0) * 2.6
 
-	# In the first moments it comes out of however it lay.
+	# In the first moments the part comes out of however the part lay.
 	func drift(posing: Callable) -> void:
 		if t > 0.45:
 			posing.call()
@@ -672,9 +672,9 @@ class Stray:
 			var a: Transform3D = was[i]
 			bones[i].mesh.global_transform = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), 0.2)).scaled_local(size), a.origin.lerp(to.origin, 0.2))
 
-	# --- Its end ---
+	# --- The end of a part ---
 
-	# Your arrows stay where it was.
+	# The player's arrows stay where the part was.
 	func be_gone() -> void:
 		for bone: Dictionary in bones:
 			for arrow: Node3D in bone.mesh.get_children().filter(func(n: Node) -> bool: return n.is_in_group("arrows")):
@@ -683,7 +683,7 @@ class Stray:
 				arrow.global_transform = Transform3D(Basis.from_euler(Vector3(-0.06, randf() * TAU, 0)), (under.position if under else b.position) + Vector3(randfn(0, 0.2), 0.05, randfn(0, 0.2)))
 		b.queue_free()
 
-	# dives: not into the grave, but into the floor right where it is.
+	# dives: not into the grave, but into the floor right where the part is.
 	func sink(dives := false) -> void:
 		mood = "sinks"
 		into = rest.hole if not dives else b.position
@@ -698,7 +698,7 @@ class Stray:
 		if dives:
 			speaks("soil", 2, 1.1)
 
-	# Feet first, or whatever it has, and the last you see of it is a hand.
+	# Feet first, or whatever the part has, and the last the player sees of the part is a hand.
 	func sinks(_delta: float) -> bool:
 		var u := t / 0.75
 		var down := smoothstep(0.15, 1, u)
@@ -725,7 +725,7 @@ class Stray:
 		lived = PATIENCE - randf_range(4, 9)
 		t = 0.0
 
-	# A shot. It takes a piece out of it, and two or three are the end.
+	# A shot. The shot takes a piece out of the part, and two or three shots are the end.
 	func shot(from: Vector3, dir: Vector3, force: float) -> void:
 		for bone: Dictionary in bones:
 			var met: Variant = Gore.meet(bone, from - dir * 1.5, dir)
@@ -782,32 +782,32 @@ class Stray:
 	func burnt(delta: float) -> bool:
 		if randf() < delta * 22 and t < 2.4:
 			arena.by_itself(arena.city.kaboom.flame.bind(b.position + Vector3.UP * 0.1, randf_range(0.1, 0.2), 4))
-		if t < 1.2 and randf() < delta * 9: # it still tries
+		if t < 1.2 and randf() < delta * 9: # the part still tries
 			b.apply_central_impulse(Vector3(randfn(0, 1), 1.6, randfn(0, 1)) * b.mass)
 		if t > 6:
 			be_gone()
 			return false
 		return true
 
-# --- All of them ---
+# --- All parts ---
 
 var arena: Node3D
-var level: Node3D # the floor they're on
+var level: Node3D # the floor the parts are on
 var strays: Array[Stray] = []
-var hole := Vector3.INF # the grave they all want to get to
-var inside: Array = [] # what's in it: {id, bones, worth}. It goes on with you
-var bones_of := {} # id: the pieces that had, for when it comes out
+var hole := Vector3.INF # the grave all parts want to get to
+var inside: Array = [] # the parts in the grave: {id, bones, worth}. The parts go on with the player
+var bones_of := {} # id: the pieces of the part with that id, for when the heap comes out
 var killed := 0 # on this floor
-var risen := false # and it only happens once on each
-var met := false # you know what comes of it
-var rose := 0 # the floor where it came out, or caved in
+var risen := false # and a heap only rises once on each floor
+var met := false # the player knows what comes of the parts
+var rose := 0 # the floor where the heap came out, or the grave caved in
 var pulped := 0 # stamped to pulp in the grave on this floor
-var caved := false # it's shut for good
-var follows := INF # seconds until those from below are up here too
+var caved := false # the grave is shut for good
+var follows := INF # seconds until the parts from below are up here too
 var gift := {} # what's held out to you: {what, limb, box, at, t, taken}
 var pointing := 0.0 # seconds the arrow is still there
-var hushed := false # you've been told why it isn't over yet
-var followed := false # and that they come along
+var hushed := false # the player has been told why the floor isn't over yet
+var followed := false # and that the parts come along
 var named := false # and what comes of all that
 var clock := 0.0
 var next_tear := 0.0
@@ -817,24 +817,24 @@ var tearing: Array = [] # [body, which piece, seconds left]
 var told := 0.0
 var since := 0.0 # there was enough in there
 var silence := 0.0 # seconds that everybody's dead
-var pull := 1.0 # how much of a hurry they're in
+var pull := 1.0 # how much of a hurry the parts are in
 var smears := MultiMeshInstance3D.new()
 var smeared := 0
 var earth: Node3D # what moves in the grave
 var clods: MultiMeshInstance3D
 var clod_at: Array = []
-var gropes: Array = [] # arms that stick out of it: {limb, at, seed, up}
+var gropes: Array = [] # arms that stick out of the grave: {limb, at, seed, up}
 var stares: Array = [] # and heads
 var lamp: OmniLight3D
 var swell := 0.0 # how high the earth stands, 0-1
 var shaken := 0.0
-var beast: Node3D # what came out of it
-var digs := -1.0 # seconds since they left the grave for another one, right in front of you,
+var beast: Node3D # the heap that came out of the grave
+var digs := -1.0 # seconds since the parts left the grave for another grave, right in front of the player,
 var dug := false # and only once
 var waited := 0.0 # for you to look that way
 var digs_from := Vector3.INF
 var digs_to := Vector3.INF
-var seen_for := 0.0 # and how long you've had their grave in view
+var seen_for := 0.0 # and how long the player has had the parts' grave in view
 var recipes := {} # what a heap that a friend's machine made consists of: tag: list
 var met_wave := 0
 
@@ -857,23 +857,23 @@ func leads() -> bool:
 	return not arena.coop or arena.coop.leads()
 
 # Whether anything moves on this floor. Not where a boss is, not where you have a job to do already, and not on one that hangs from a
-# crane, which has enough of its own.
+# crane, which has enough to do already.
 func is_open() -> bool:
 	return arena.wave >= FROM and arena.wave % Arena.BOSS_EVERY != 0 and not risen and not caved and not arena.next and not arena.over and not arena.is_dark() and not arena.crane and (not arena.goal or arena.goal.kind == "marked" and not arena.goal.done)
 
-# Whether they come out of the ground on this floor, if there's enough of them. Elsewhere they only go down.
+# Whether the parts come out of the ground on this floor, if there are enough parts. Elsewhere the parts only go down.
 func may_rise() -> bool:
-	return (not met or arena.wave >= rose + AGAIN) and not arena.rush.calls() # while the bell swings it's a bet about those who are there
+	return (not met or arena.wave >= rose + AGAIN) and not arena.rush.calls() # while the bell swings the fight is a bet about the enemies on the floor
 
 func needs() -> int:
 	return NEEDS if is_hungry() else ENOUGH
 
-# You've never met what comes of it, in any run. Then it comes on the first floor that has any of this, as the end of it: when everybody
-# else is dead, in front of you, and small. It was wasted in the middle of a tide, behind your back.
+# The player has never met the heap, in any run. Then the heap comes on the first floor with crawling parts, as the end of the floor: when all other
+# enemies are dead, in front of the player, and small. The heap was wasted in the middle of a tide, behind the player's back.
 func is_first() -> bool:
 	return not met and arena.hud.learnt("heap") == 0
 
-# It's out, and it's enough for you: no tide on top of it.
+# The heap is out, and the heap is enough for the player: no tide on top of the heap.
 func fights() -> bool:
 	return is_instance_valid(beast) and beast.health > 0 and not beast.is_queued_for_deletion()
 
@@ -883,11 +883,11 @@ func crawling() -> int:
 func under() -> int:
 	return inside.reduce(func(sum: int, it: Dictionary) -> int: return sum + it.worth, 0)
 
-# What's in there or on its way.
+# The parts in the grave or on the way.
 func coming() -> int:
 	return under() + strays.reduce(func(sum: int, s: Stray) -> int: return sum + (s.worth() if s.hopeful() else 0), 0)
 
-# Share of this floor that's dead.
+# Share of this floor's enemies that are dead.
 func share() -> float:
 	return float(killed) / maxi(killed + arena.alive + arena.to_spawn, 1)
 
@@ -897,21 +897,21 @@ func may_wake(s: Stray) -> bool:
 func may_go_on(s: Stray) -> bool:
 	return is_open() and hole.is_finite() and s.lived >= 0
 
-# They hurry when it's nearly too late for them, and the more are in there the harder it pulls. Once everybody's dead they run.
+# The parts hurry when time is nearly up, and the more parts are in the grave the harder the grave pulls. Once all enemies are dead the parts run.
 func haste() -> float:
 	return pull
 
-# Everybody's dead, and it's quiet. But the floor isn't over yet: what's left of them is still on its way. For so long and no longer,
-# and only if it's enough. Stop it, and that was that.
+# All enemies are dead, and the floor is quiet. But the floor isn't over yet: the parts left over are still on the way. For so long and no longer,
+# and only if there are enough parts. Stop the parts, and the floor is over.
 func unfinished() -> bool:
 	return leads() and is_open() and digs >= 0 or leads() and is_open() and may_rise() and arena.wave > 0 and silence < SILENCE + (DIGS + LOOKS if dug else 0.0) and coming() + tearing.size() + (givers(false).size() * 2 if is_hungry() else 0) >= needs()
 
-# Whether everything counts and the dead give up what's missing. Only until you've met what comes of it. After that it's all your
-# own doing, and in later runs it's only like that on some floors, or it would come on the same one every time.
+# Whether everything counts and the dead give up the missing parts. Only until the player has met the heap. After that the heap is all the player's
+# own doing, and in later runs the dead only help on some floors, or the heap would come on the same floor every time.
 func is_hungry() -> bool:
 	return not met and (arena.hud.learnt("heap") == 0 or absi(hash("%d/%d/hungry" % [arena.tower_seed, arena.wave])) % 100 < LUCK * 100)
 
-# Bodies whole enough to lose an arm or a leg. now: those that have lain still for a moment.
+# Bodies whole enough to lose an arm or a leg. now: bodies that have lain still for a moment.
 func givers(now := true) -> Array:
 	return get_tree().get_nodes_in_group("bodies").filter(func(e: Node3D) -> bool:
 		if e.blown or e.stake or e.kind in ["floater", "gargoyle"] or e.own != 11 or e.pieces.size() != 11 or e.rising > 0 or [2, 3, 4, 5].all(func(i: int) -> bool: return e.pieces[i].has("gone")):
@@ -920,8 +920,8 @@ func givers(now := true) -> Array:
 
 # --- From a body to a stray ---
 
-# A part has come off somebody. b: what falls. pieces: all that hangs together in it. i: which one the first of them was.
-# told: whoever leads says that this one moves.
+# A part has come off a body. b: the rigid body that falls. pieces: all pieces that hang together in the part. i: which piece the first of the pieces was.
+# told: the leader's machine says that this part moves.
 func keep(b: RigidBody3D, who: Node3D, i: int, pieces: Array, told_so := false) -> void:
 	if not b or not is_open() or (who.blown or who.burst and not is_hungry()) and not told_so or who.boss or who.kind == "floater" and i in [0, 6]: # what's blown apart is gone for good
 		return
@@ -940,30 +940,30 @@ func keep(b: RigidBody3D, who: Node3D, i: int, pieces: Array, told_so := false) 
 	var others := m.get_children().slice(-(pieces.size() - 1)) if pieces.size() > 1 else []
 	for k in pieces.size():
 		s.bones.append(bone_of(pieces[k], m if k == 0 else others[k - 1], who.size))
-		if is_instance_valid(pieces[k].get("mesh")): # your arrows go along with it, and you get them back when it's done for
+		if is_instance_valid(pieces[k].get("mesh")): # the player's arrows go along with the part, and the player gets the arrows back when the part is done for
 			for arrow: Node in pieces[k].mesh.get_children().filter(func(n: Node) -> bool: return n.is_in_group("arrows")):
 				arrow.reparent(s.bones[k].mesh)
 	s.sort_out()
 	b.set_meta("stray", s)
 	strays.append(s)
 	var waiting := strays.filter(func(o: Stray) -> bool: return o.mood == "lies" and not (is_instance_valid(o.b) and o.b.has_meta("worth")))
-	if waiting.size() > LYING: # its body may be gone already
+	if waiting.size() > LYING: # the part's body may be gone already
 		if is_instance_valid(waiting[0].b):
 			waiting[0].b.queue_free()
 		strays.erase(waiting[0])
 
-# Shot down to a chest with no more than two arms or legs on it: that's as good as half of somebody.
+# Shot down to a chest with no more than two arms or legs on the chest: such a wreck is as good as half of a body.
 static func is_wreck(e: Node3D) -> bool:
 	return e.own == 11 and not e.pieces[0].has("gone") and e.pieces[0].get("left", 1.0) > 0.4 and [2, 3, 4, 5].filter(func(i: int) -> bool: return not e.pieces[i].has("gone")).size() < 3
 
-# Somebody who was cut in half comes apart into what still hangs together.
+# An enemy cut in half comes apart into the pieces that still hang together.
 func part_ways(e: Node3D, told_so := false) -> void:
 	for r in e.pieces.size():
 		var torso: Dictionary = e.pieces[r]
 		if torso.root != Vector3.ZERO or torso.has("gear") or torso.has("gone") or torso.has("on") and not e.pieces[torso.on].has("gone"):
 			continue
 		var all := [r]
-		for k: int in all: # grows as it goes
+		for k: int in all: # the list grows during the loop
 			for j in range(1, e.pieces.size()):
 				if e.pieces[j].get("on", -1) == k and not e.pieces[j].has("gone") and not e.pieces[j].has("gear") and j not in all:
 					all.append(j)
@@ -989,7 +989,7 @@ func _physics_process(delta: float) -> void:
 	if gift:
 		hold_out(delta)
 	sweep()
-	if not arena.hud.signs.is_busy(): # it's for when you have time to look
+	if not arena.hud.signs.is_busy(): # the arrow is for when the player has time to look
 		pointing -= delta
 	var alone: bool = arena.alive == 0 and arena.to_spawn == 0 and arena.debt.phase == ""
 	silence = silence + delta if alone and is_open() else 0.0
@@ -1052,7 +1052,7 @@ func settle() -> void:
 	smeared = 0
 	smears.multimesh.visible_instance_count = 0
 
-# They're here already, all of those you let get away on the floors below.
+# All the parts that the player let get away on the floors below are here already.
 func come_along() -> void:
 	if inside and find_hole(arena.player.position - arena.player.basis.z * 4):
 		tell_all("along", 0, hole)
@@ -1071,8 +1071,8 @@ func welcome() -> void:
 func died(_e: Node3D) -> void:
 	killed += 1
 
-# What lies about cut in half gets going too. And when there's too little of all of it, the dead give something up: an arm of a
-# body that has lain there for a while starts to jerk, and tears itself out of its shoulder.
+# Bodies that lie about cut in half get going too. And when there are too few parts altogether, the dead give something up: an arm of a
+# body that has lain there for a while starts to jerk, and tears loose from the shoulder.
 func feed(delta: float) -> void:
 	for it: Array in tearing.duplicate():
 		it[2] -= delta
@@ -1108,7 +1108,7 @@ func feed(delta: float) -> void:
 	if not good:
 		return
 	var e: Node3D = good.pick_random()
-	if silence > 0 and hole.is_finite(): # those that haven't got far to go
+	if silence > 0 and hole.is_finite(): # the bodies nearest to the grave
 		good.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(hole) < b.position.distance_squared_to(hole))
 		e = good[0]
 	var limbs := [3, 5, 2, 4].filter(func(i: int) -> bool: return not e.pieces[i].has("gone") and e.pieces[i].has("part"))
@@ -1116,7 +1116,7 @@ func feed(delta: float) -> void:
 		tearing.append([e, limbs.pick_random(), randf_range(0.7, 1.1)])
 		next_tear = randf_range(0.5, 1.2) if silence <= 0 else 0.15
 
-# Whether it's time.
+# Whether the time for the heap has come.
 func rouse(delta: float) -> void:
 	var many := under()
 	if not may_rise() or digs >= 0:
@@ -1127,7 +1127,7 @@ func rouse(delta: float) -> void:
 		if next_dive <= 0 and all:
 			next_dive = minf(0.12, 1.2 / all.size())
 			all.pick_random().sink(true)
-	if silence > 0: # they're all it's waiting for
+	if silence > 0: # the heap is waiting for the last parts alone
 		var near := strays.any(func(s: Stray) -> bool: return s.hopeful() and (many < needs() + 2 or s.at().distance_to(hole) < 9))
 		if many >= (SCANT if is_hungry() else ENOUGH) and not is_held_shut() and (not near and not tearing or silence > SILENCE - 1 or many >= (FULL if not is_first() else SMALL)):
 			if not is_first():
@@ -1136,22 +1136,22 @@ func rouse(delta: float) -> void:
 				rise(true)
 		return
 	eased = eased + delta if not is_first() and arena.stage.free_for("heap") else 0.0
-	if eased < BREATHER: # it's nobody's company
+	if eased < BREATHER: # the heap shares the stage with no other enemy
 		return
-	if many >= needs() - 3 and pointing < -40: # it won't be long
+	if many >= needs() - 3 and pointing < -40: # the heap won't be long
 		pointing = 6.0
-	if many < needs() or share() < WELL and arena.to_spawn + arena.alive > 2 or not hole.is_finite(): # they came along, and haven't got a grave up here yet
+	if many < needs() or share() < WELL and arena.to_spawn + arena.alive > 2 or not hole.is_finite(): # the parts came along, and haven't got a grave up here yet
 		return
 	since += delta
 	var more := strays.filter(func(s: Stray) -> bool: return s.mood == "crawls" and s.at().distance_to(hole) < 9).size()
 	if many < FULL and more > 2 and since < PATIENT: # the more the better
 		return
-	if is_held_shut() and since < 25 and arena.to_spawn + arena.alive > 1: # you're standing on it. It won't be long
+	if is_held_shut() and since < 25 and arena.to_spawn + arena.alive > 1: # the player is standing on the grave. The heap won't be long
 		shaken = 1.0
 		return
 	rise()
 
-# Whether you're looking at their grave, and it's been quiet for a moment. If you aren't, they dig on to where you are.
+# Whether the player is looking at the parts' grave, and the floor has been quiet for a moment. If the player isn't looking, the parts dig on to where the player is.
 func is_ready(delta: float) -> bool:
 	if silence < QUIET:
 		return false
@@ -1169,7 +1169,7 @@ func is_ready(delta: float) -> bool:
 			return false
 	return seen_for > 0.7 or silence > SILENCE - 1
 
-# It's quiet, and it's about to come for the first time: the lamps go down.
+# The floor is quiet, and the heap is about to come for the first time: the lamps go down.
 func looms() -> bool:
 	return digs >= 0 or silence > 1 and is_first() and under() >= SCANT
 
@@ -1208,7 +1208,7 @@ func digs_on(to: Vector3) -> void:
 	shaken = 1.0
 	sounds("soil", hole, 0.7, 6)
 
-# All of it at once, under the floor: the earth breaks open along the way to you.
+# All parts at once, under the floor: the earth breaks open along the way to the player.
 func burrows(delta: float) -> void:
 	var before := digs
 	digs += delta
@@ -1247,14 +1247,14 @@ func some_of(all: Array) -> Array:
 				many += chosen[-1].bones.size()
 	return chosen
 
-# small: with no more of them than SMALL.
+# small: with no more parts than SMALL.
 func rise(small := false) -> Node3D:
-	if not hole.is_finite(): # out of nowhere, it would take the whole world with it
+	if not hole.is_finite(): # out of nowhere, the heap would take the whole world along
 		return null
 	risen = true
 	met = true
 	rose = arena.wave
-	for it: Dictionary in inside: # somebody else led until now, and this machine never saw some of them
+	for it: Dictionary in inside: # another player led until now, and this machine never saw some of the parts
 		if not it.bones:
 			it.bones = bones_of.get(it.id, [])
 		if not it.bones:
@@ -1266,7 +1266,7 @@ func rise(small := false) -> Node3D:
 	var plan := arrange(inside)
 	var e: Node3D = arena.make_enemy("heap")
 	e.plan = plan
-	if small and not arena.coop: # friends only know what it's made of
+	if small and not arena.coop: # friends only know what the heap is made of
 		e.sturdy = STURDY
 	e.position = hole
 	if arena.coop:
@@ -1279,7 +1279,7 @@ func rise(small := false) -> Node3D:
 	comes_out()
 	return e
 
-# For the console and tests: one of so many pieces that nobody shot off. chests: how many of those.
+# For the console and tests: a heap of so many pieces that no player shot off. chests: how many of the pieces are chests.
 func out_of_nothing(many: int, chests := -1) -> Node3D:
 	inside = scraps(many, chests)
 	if not hole.is_finite():
@@ -1300,7 +1300,7 @@ func comes_out() -> void:
 			s.go_limp()
 	get_tree().create_timer(0.95, false).timeout.connect(let_out)
 
-# What stuck out of the grave is part of it now, and the earth falls in and lies still.
+# The arms and heads that stuck out of the grave are part of the heap now, and the earth falls in and lies still.
 func let_out() -> void:
 	for g: Dictionary in gropes:
 		for bone: Dictionary in g.limb.bones:
@@ -1313,12 +1313,12 @@ func let_out() -> void:
 	if is_instance_valid(lamp):
 		var out := lamp.create_tween()
 		out.tween_interval(2.2)
-		out.tween_callback(func() -> void: hole = Vector3.INF) # it doesn't move any more
+		out.tween_callback(func() -> void: hole = Vector3.INF) # the grave doesn't move any more
 		out.tween_property(lamp, "light_energy", 0.0, 0.8)
 
 # --- The grave ---
 
-# The darkest there is, not too far from where they lie, and not right at your feet.
+# The darkest place there is, not too far from where the parts lie, and not right at the player's feet.
 func find_hole(near_to: Vector3) -> bool:
 	if hole.is_finite():
 		return true
@@ -1370,7 +1370,7 @@ func open_up(at: Vector3) -> void:
 	earth.add_child(lamp)
 	sounds("soil", at, 0.8, 4)
 	pointing = 7.0
-	arena.hud.teach("grave", "NOTHING IS GONE\nstop what crawls before it's in the grave", func() -> bool: return is_open() and hole.is_finite())
+	arena.hud.teach("grave", "NOTHING IS GONE\nstop the limbs before the limbs reach the grave", func() -> bool: return is_open() and hole.is_finite())
 
 func close_up() -> void:
 	if is_instance_valid(earth):
@@ -1381,7 +1381,7 @@ func close_up() -> void:
 	swell = 0.0
 	hole = Vector3.INF
 
-# Somebody stands on it.
+# A player stands on the grave.
 func is_held_shut() -> bool:
 	return hole.is_finite() and people().any(func(p: Vector3) -> bool: return absf(p.y - hole.y) < 1 and ((p - hole) * Vector3(1, 0, 1)).length() < 0.95)
 
@@ -1391,7 +1391,7 @@ func people() -> Array:
 		all.append_array(arena.coop.standing().values())
 	return all
 
-# The earth heaves like something breathing, more the more is under it, and what's in there sticks out and feels about for you.
+# The earth heaves like something breathing, more the more parts are underneath, and the parts in the grave stick out and feel about for the player.
 func churn(delta: float) -> void:
 	if not is_instance_valid(earth):
 		return
@@ -1410,12 +1410,12 @@ func churn(delta: float) -> void:
 	lamp.light_color = GREEN if not caved else Color("ffd9a0")
 	var me: Vector3 = arena.player.position + Vector3.UP * 0.9
 	for g: Dictionary in gropes:
-		g.up = move_toward(g.up, 0.0 if arena.next else 1.0 if shaken < 0.6 else 0.3, delta * 1.5) # once the floor is over they go down, and up inside the tower
+		g.up = move_toward(g.up, 0.0 if arena.next else 1.0 if shaken < 0.6 else 0.3, delta * 1.5) # once the floor is over the arms go down, and up inside the tower
 		var root: Vector3 = hole + g.at + Vector3.UP * (swell * 0.42 - 0.26 + g.up * 0.3)
 		var l: Limb = g.limb
 		var feel := Vector3(sin(clock * 2.1 + g.seed) * 0.45, 1.0, cos(clock * 1.7 + g.seed * 3) * 0.45)
 		var to := me - root
-		if to.length() < 3.4: # it knows
+		if to.length() < 3.4: # the arm knows where the player is
 			feel = feel.normalized().lerp(to.normalized() * Vector3(1, 0, 1) + Vector3.UP * 0.75, 0.6)
 		g.tip = (g.tip as Vector3).lerp(root + feel.normalized() * l.long() * g.up * (0.88 + 0.12 * sin(clock * 5 + g.seed)), 1 - exp(-delta * 7))
 		l.pose(root, g.tip, g.at.normalized() + Vector3.UP * 0.2)
@@ -1437,7 +1437,7 @@ func takes_in(s: Stray) -> void:
 		kept.erase("mesh")
 		return kept)}
 	bones_of[s.id] = it.bones
-	if not led: # whoever leads says what's in there
+	if not led: # the leader's machine says what's in the grave
 		inside.append(it)
 		tell_all("in", s.id, hole)
 	shaken = maxf(shaken, 0.7)
@@ -1445,7 +1445,7 @@ func takes_in(s: Stray) -> void:
 	sounds("buried", hole, randf_range(0.9, 1.2))
 	show_some(it)
 
-# A few of them stay in sight.
+# A few of the parts stay in sight.
 func show_some(it: Dictionary) -> void:
 	if not is_instance_valid(earth):
 		return
@@ -1473,7 +1473,7 @@ func seen(bone: Dictionary) -> Dictionary:
 	copy.mesh.position = Vector3.DOWN * 2
 	return copy
 
-# Eyes for a head that lost its own when it was put away.
+# Eyes for a head that lost the old eyes when the head was put away.
 static func light_eyes(m: MeshInstance3D, bone: Dictionary, color: Color) -> Array:
 	var all := []
 	var skull: float = bone.size.x / 0.4
@@ -1496,7 +1496,7 @@ func stamp() -> void:
 	arena.player.shake = maxf(arena.player.shake, 0.5)
 	lose_some(1)
 
-# So many of those in there are done for.
+# So many of the parts in the grave are done for.
 func lose_some(many: int) -> void:
 	for k in mini(many, inside.size()):
 		var id: int = inside.pick_random().id
@@ -1521,10 +1521,10 @@ func lose_one(id: int) -> void:
 	arena.spray(hole + Vector3.UP * 0.3, Vector3.UP, 1.8)
 	sounds("squash", hole, randf_range(0.85, 1.1), 2)
 
-# --- When you've stamped all of them to pulp ---
+# --- When the player has stamped all parts to pulp ---
 
-# With nothing left in it to hold it up, the grave falls in on itself, and that's the end of it on this floor: whatever still crawls
-# drops where it is. Whoever was buried there first is grateful. Whoever leads decides that.
+# With nothing left inside to hold the grave up, the grave falls in, and the crawling is over on this floor: every part that still crawls
+# drops on the spot. The body that was buried there first is grateful. The leader's machine decides all this.
 func give_in() -> void:
 	if not leads() or inside or pulped < DEEP or not is_open():
 		return
@@ -1565,7 +1565,7 @@ func bring_up(what: int) -> void:
 	earth.add_child(box)
 	gift = {what = what, limb = limb, box = box, t = 0.0, taken = -1.0, tip = hole + Vector3.DOWN}
 
-# A dead arm, straight up out of the earth, with something in its hand.
+# A dead arm, straight up out of the earth, with something in the hand.
 func hold_out(delta: float) -> void:
 	if not is_instance_valid(earth) or not is_instance_valid(gift.box):
 		gift = {}
@@ -1584,7 +1584,7 @@ func hold_out(delta: float) -> void:
 	var l: Limb = gift.limb
 	var root := hole + Vector3.UP * lerpf(-0.75, 0.16, up)
 	var sways := Vector3(sin(clock * 1.1) * 0.05, 0, cos(clock * 0.9) * 0.05)
-	var gropes_about := Vector3(sin(clock * 9), 0, cos(clock * 8)) * 0.14 * float(gift.taken > 0) # empty. It feels for it
+	var gropes_about := Vector3(sin(clock * 9), 0, cos(clock * 8)) * 0.14 * float(gift.taken > 0) # the hand is empty. The hand feels for the gift
 	var tip := root + (Vector3.UP + sways + gropes_about).normalized() * l.long() * 0.97
 	gift.tip = (gift.tip as Vector3).lerp(tip, 1 - exp(-delta * 9))
 	l.pose(root, gift.tip, Vector3.RIGHT)
@@ -1609,9 +1609,9 @@ func take() -> void:
 		arena.play("bandolier")
 	sounds("cloth_grab", hole + Vector3.UP)
 
-# --- What you do to them ---
+# --- What the player does to the parts ---
 
-# V. Look down and you stamp on them, look ahead and you kick them away. On the grave you stamp on that.
+# V. Look down and the player stamps on the parts, look ahead and the player kicks the parts away. On the grave the player stamps on the grave.
 func booted() -> bool:
 	var p = arena.player
 	var ahead: Vector3 = -p.basis.z
@@ -1640,7 +1640,7 @@ func for_boots() -> bool:
 func looks_down() -> bool:
 	return arena.player.camera.rotation.x < -0.6
 
-# Those your boot can reach, the nearest first.
+# The parts the player's boot can reach, the nearest first.
 func at_boots(down: bool) -> Array:
 	var p = arena.player
 	var near: Array = strays.filter(func(s: Stray) -> bool:
@@ -1656,18 +1656,18 @@ func at_boots(down: bool) -> Array:
 func at_grave() -> bool:
 	return hole.is_finite() and inside.size() > 0 and not risen and not arena.next and absf(arena.player.position.y - hole.y) < 1 and ((arena.player.position - hole) * Vector3(1, 0, 1)).length() < 1.5
 
-# What the paper tag says about your boot. That it can kick them, only until you've done it a few times.
+# What the paper tag says about the player's boot. The tag says that the boot can kick parts only until the player has kicked a few times.
 func prompt() -> String:
 	if risen or arena.player.hands_full():
 		return ""
 	if at_grave():
 		return "[V] Stamp the limbs back down"
 	if arena.hud.learnt("stamp") < 3 and strays and at_boots(looks_down()).any(func(s: Stray) -> bool: return s.mood == "crawls"):
-		return "[V] Stamp on it" if looks_down() else "[V] Kick it away"
+		return "[V] Stamp on the limb" if looks_down() else "[V] Kick the limb away"
 	return ""
 
-# Where they all go, for the arrow: for a moment when it begins, when there's nearly enough of them, and when nobody else is left.
-# The rest of the time their trails show you. Never when there's another place you should go to.
+# Where all the parts go, for the arrow: for a moment when the crawling begins, when there are nearly enough parts, and when no other enemy is left.
+# The rest of the time the parts' trails show the player. Never when there's another place the player should go to.
 func next_place() -> Variant:
 	if not is_open() or not hole.is_finite() or pointing <= 0 or arena.goal and arena.goal.next_place():
 		return null
@@ -1688,25 +1688,25 @@ func scorched(at: Vector3, reach: float) -> void:
 		if is_instance_valid(s.b) and s.mood != "sinks" and s.at().distance_to(at) < reach:
 			s.burn()
 
-# A flying foot of steel, or whatever else comes down on them.
+# A flying foot of steel, or whatever else comes down on the parts.
 func crushed(at: Vector3, reach: float) -> void:
 	for s in strays.duplicate():
 		if is_instance_valid(s.b) and ((s.at() - at) * Vector3(1, 0.5, 1)).length() < reach:
 			s.burst(Vector3.UP, true)
 
-# A blade goes through all of them in front of you.
+# A blade goes through all parts in front of the player.
 func reaped(reach: float, way: Vector3) -> void:
 	var p = arena.player
 	if at_grave():
 		stamp()
 	for s in strays.duplicate():
-		if not is_instance_valid(s.b) or s.is_yours(): # you may have just cut it off for yourself
+		if not is_instance_valid(s.b) or s.is_yours(): # the player may have just cut the arm off to wear the arm
 			continue
 		var off: Vector3 = s.at() - p.position
 		if off.length() < reach * 0.85 and (off * Vector3(1, 0, 1)).normalized().dot(-p.basis.z) > 0.4:
 			s.burst(way)
 
-# The gravity gun lifts them with everybody else, and hurls them.
+# The gravity gun lifts the parts along with the enemies, and hurls the parts.
 func pulled(at: Vector3, reach: float) -> void:
 	for s in strays:
 		if is_instance_valid(s.b) and s.mood not in ["sinks", "burnt"] and s.at().distance_to(at) < reach:
@@ -1723,7 +1723,7 @@ func hurled(to: Vector3) -> void:
 		if s.mood == "floats" and is_instance_valid(s.b):
 			s.kick((to - s.at()).normalized() * 30)
 
-# A KABOOM goes over them.
+# A KABOOM goes over the parts.
 func sweep() -> void:
 	var fire = arena.city.kaboom
 	if not strays or not fire.sweeping():
@@ -1732,7 +1732,7 @@ func sweep() -> void:
 		if is_instance_valid(s.b) and s.mood != "burnt" and s.mood != "sinks" and fire.due(s.at()) <= 0:
 			s.burn(fire.way * -12 + Vector3.UP * 4)
 
-# It won't come back from that. For the others too.
+# The part won't come back from that end. For the other players too.
 func spent(s: Stray, how: String) -> void:
 	if arena.coop and not arena.quiet:
 		arena.coop.net.tell("rest", ["spent", s.id, s.b.position if is_instance_valid(s.b) else Vector3.ZERO, how])
@@ -1748,7 +1748,7 @@ func shatter(bone: Dictionary, lumps: int, dir: Vector3) -> void:
 			m.mesh = Gore.mesh_of(lump[0])
 			place.gib_body(m, from, lump[1], turned * lump[2] * randf_range(3, 9) + dir * randf_range(1, 5) + Vector3.UP * randf_range(1.5, 4)))
 
-# Everybody hears their own: they all have the same ones crawling about.
+# Every machine plays the sounds alone: every player has the same parts crawling about.
 func sounds(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 	var was: bool = arena.quiet
 	arena.quiet = true
@@ -1757,7 +1757,7 @@ func sounds(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 
 # --- The trail ---
 
-# Wet, and drawn out along the way it went, so it shows you where.
+# Wet, and drawn out along the way the part went, so the trail shows the player where the part went.
 func smear(at: Vector3, way: Vector3, wide: float) -> void:
 	var i := smeared % SMEARS
 	var b := Basis(way.cross(Vector3.UP) * wide * randf_range(0.7, 1.4), Vector3.UP, -way * randf_range(0.36, 0.56))
@@ -1766,10 +1766,10 @@ func smear(at: Vector3, way: Vector3, wide: float) -> void:
 	smeared += 1
 	smears.multimesh.visible_instance_count = mini(smeared, SMEARS)
 
-# --- What it will be made of ---
+# --- What the heap will be made of ---
 
-# Everything in there, sorted into what it will be: chests and halves first, the widest in front, then legs, arms and heads.
-# With too few chests, whatever there's most of lies down in a row and is its back.
+# All parts in the grave, sorted into what the parts will be: chests and halves first, the widest in front, then legs, arms and heads.
+# With too few chests, the most common kind of part lies down in a row and becomes the heap's back.
 static func arrange(all: Array) -> Array:
 	var back := []
 	var legs := []
@@ -1798,7 +1798,7 @@ static func arrange(all: Array) -> Array:
 	arms.sort_custom(whole)
 	legs.sort_custom(whole)
 	var need := clampi(roundi((legs.size() + arms.size()) / 2.3), 3, 9)
-	while back.size() < need and legs.size() + arms.size() > 3: # the shortest first, they're no use for anything else
+	while back.size() < need and legs.size() + arms.size() > 3: # the shortest first, short limbs are no use for anything else
 		var from: Array = legs if legs.size() > arms.size() + 1 else arms
 		for bone: Dictionary in from.pop_back():
 			back.append([bone])
@@ -1807,12 +1807,12 @@ static func arrange(all: Array) -> Array:
 			back.append([bone])
 	return [["back", back.slice(0, 10)], ["leg", legs.slice(0, 11)], ["arm", arms.slice(0, 10)], ["head", heads.slice(0, 5)]] # no more than 60 pieces: friends are told which are gone in one number
 
-# That, in a form that goes over the line: [what it is, [[whose, which, kind, look, part, how big], ...]] for each.
+# The plan, in a form that goes over the line: [what the part is, [[whose, which, kind, look, part, how big], ...]] for each.
 static func recipe(plan: Array) -> Array:
 	return plan.map(func(kind: Array) -> Array: return [kind[0], kind[1].map(func(one: Array) -> Array:
 		return one.map(func(bone: Dictionary) -> Array: return [bone.get("from", [0, 0])[0], bone.get("from", [0, 0])[1], bone.what[0], bone.what[1], bone.what[2], bone.big]))])
 
-# And back: with the pieces as they look here, or others like them.
+# And back: with the pieces as the pieces look here, or similar pieces.
 func cooked(said: Array) -> Array:
 	var plan := []
 	for kind: Variant in said.slice(0, 4):
@@ -1837,7 +1837,7 @@ func cooked(said: Array) -> Array:
 		plan.append([kind[0], all])
 	return plan if plan.size() == 4 else []
 
-# A piece of nobody in particular, with holes in it.
+# A piece of no enemy in particular, with holes in the piece.
 static func scrap(kind: String, look: int, part: String, big := 1.0) -> Dictionary:
 	var model: Dictionary = Bodies.model(kind, look, part)
 	var name := part.rstrip("01")
@@ -1847,7 +1847,7 @@ static func scrap(kind: String, look: int, part: String, big := 1.0) -> Dictiona
 	it.erase("mesh")
 	Gore.split(it)
 	it.cells = it.solid.duplicate()
-	it.mesh = Node3D.new() # carving asks it for its eyes
+	it.mesh = Node3D.new() # carving asks the mesh for the eyes
 	for k in randi_range(0, 2):
 		Gore.carve(it, Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.1), randf_range(-0.5, 0.2)) * it.size, randf_range(0.07, 0.13))
 	it.mesh.free()
@@ -1857,7 +1857,7 @@ static func scrap(kind: String, look: int, part: String, big := 1.0) -> Dictiona
 	it.undrawn = true
 	return it
 
-# For the console and tests: so many of them, as if you'd shot them off. chests: how many of those.
+# For the console and tests: so many parts, as if the player had shot the parts off. chests: how many of the parts are chests.
 static func scraps(many: int, chests := -1) -> Array:
 	var all := []
 	var kinds := ["walker", "runner", "spitter", "host", "walker"]
@@ -1883,7 +1883,7 @@ func tell(what: String, s: Stray, extra: Variant = 0) -> void:
 		extra = s.bones.map(said_of)
 	arena.coop.net.tell("rest", [what, s.id, s.at(), extra])
 
-# Where all of them are, now and then, so that nobody's go astray.
+# Where all parts are, now and then, so that no machine's copies go astray.
 func say_where() -> void:
 	var out := PackedByteArray()
 	for s in strays:
@@ -1909,7 +1909,7 @@ func hear(from: int, v: Array) -> void:
 				digs_on(v[2])
 		"wake":
 			var e: Node3D = arena.coop.body_of(id >> 6) if not s else null
-			if e and is_open(): # here it's still on the body, or the body is still whole
+			if e and is_open(): # here the part is still on the body, or the body is still whole
 				var i := id & 63
 				if i == 0 or i >= e.own:
 					part_ways(e, true)
@@ -2030,7 +2030,7 @@ func born(id: int, at: Vector3, said: Array) -> Stray:
 	strays.append(s)
 	return s
 
-# For someone who comes in while it's going on: also what's in the grave, or they'd have nothing to make it of once they lead.
+# For a friend who joins during the crawling: also what's in the grave, or the friend's machine would have no pieces for a heap once the friend leads.
 func state() -> Dictionary:
 	var there := {}
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -2076,6 +2076,6 @@ func catch_up(s: Dictionary) -> void:
 					one.mood = "twitches"
 					one.led = it[1]
 
-# Whether that's a piece as it comes over the line: kind, look, part, how big.
+# Whether p is a piece as a piece comes over the line: kind, look, part, how big.
 func is_bone(p: Variant) -> bool:
 	return p is Array and arena.Coop.fits(p, [TYPE_STRING, TYPE_INT, TYPE_STRING, TYPE_FLOAT]) and p[2] in NAMES and Bodies.SKINS.has(p[0]) and p[0] != "boss" and p[1] in range(Bodies.LOOKS + Bodies.GUISES.size())

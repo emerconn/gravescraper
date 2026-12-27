@@ -1,20 +1,20 @@
 extends RefCounted
-# Whose turn it is. A floor has many big moments, and two of them at once are none: the rest of them climbed out in the middle of a
-# tide, and everybody held his breath for those who came back over the edge while the giant went on hunting. So there's one at a time, and
-# the others wait for the lull after it. Nobody tells this anything: it looks at what's there each time, so nobody can forget to give his
+# Which big moment has the turn. A floor has many big moments, and two at once are none: the limbs climbed out in the middle of a
+# tide, and all enemies held still for the thrown enemies that came back over the edge while the giant went on hunting. So there's one moment at a time, and
+# the other moments wait for the lull afterwards. Nobody tells this script anything: the script looks at what's there each time, so nobody can forget to give a
 # turn back. Whatever wants to begin something big asks `free_for` first, and tries again later.
 #   kaboom  until you're on your feet
-#   owed    those you threw off arrive (debt.gd). Until the first of them is over the edge nobody moves, not even a giant
-#   heap    the rest of them have climbed out (rest.gd, heap.gd), or are on their way through the floor to you
-#   last    the last one (rush.gd), until it bursts
-#   bell    it swings
+#   owed    enemies the player threw off arrive (debt.gd). Until the first such enemy is over the edge nobody moves, not even a giant
+#   heap    the limbs have climbed out (rest.gd, heap.gd), or are on the way through the floor to the player
+#   last    the last enemy (rush.gd), until the enemy bursts
+#   bell    the bell swings
 #   corner  a corner of the floor that hangs from a crane is down
-#   limbs   everybody's dead, and what's left of them is about to come up
+#   limbs   every enemy is dead, and what's left of the dead is about to come up
 #   breath, feint, tide
-# Only the bell doesn't ask. Whoever rings that wants everything at once.
+# Only the bell doesn't ask. A player who rings the bell wants everything at once.
 
 const Arena := preload("res://game/arena.gd")
-const FOLLOWS := {limbs = ["heap"], feint = ["tide"], breath = ["tide", "feint"]} # what belongs to it, and needn't wait
+const FOLLOWS := {limbs = ["heap"], feint = ["tide"], breath = ["tide", "feint"]} # what belongs to the moment, and needn't wait
 
 var arena: Node3D
 

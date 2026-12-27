@@ -1,23 +1,23 @@
-# Nine moments of the game, the same ones in every run: floor, places, poses, dice and time. So the pictures of two versions can be laid
-# side by side, and four of them are also measured for four seconds each, with everybody moving.
+# Nine moments of the game, the same moments in every run: floor, places, poses, dice and time. So the pictures of two versions can be laid
+# side by side, and four moments are also measured for four seconds each, with everybody moving.
 #   SIZE=1728x1080x2 OUT=/tmp/before node test/film.mjs test/moments.gd     1.png to 9.png, 8b.png and numbers.txt in that folder
-#   AT=61f86e4 SIZE=... OUT=... node test/film.mjs test/moments.gd          the same of the game as it was at that commit
-#   ONLY=2,3 RUNS=0 SIZE=... OUT=... node test/film.mjs test/moments.gd     only those, which look the same as in a full run, and no numbers
+#   AT=61f86e4 SIZE=... OUT=... node test/film.mjs test/moments.gd          the same of the game as the game was at that commit
+#   ONLY=2,3 RUNS=0 SIZE=... OUT=... node test/film.mjs test/moments.gd     only the named moments, which look the same as in a full run, and no numbers
 #   node test/compare.mjs /tmp/before /tmp/after /tmp/sheet.png             side by side, and how much each has changed
 #   ONLY=2 SOFT=1 SIZE=1200x750x1 node test/film.mjs test/moments.gd        a look without the graphics chip: no numbers
-# Each moment has a page of its own (film.mjs) and begins with `on`. A new one goes at the end, with a number of its own.
+# Each moment has a separate page (film.mjs) and begins with `on`. A new moment goes at the end, with a new number.
 var wait := func(secs: float) -> void: await get_tree().create_timer(secs).timeout
 get_tree().process_frame.connect(func() -> void: # no announcement across the middle of the picture
 	hud.waiting.clear()
 	hud.banner = "")
-# A floor with nobody on it, and you standing there with that in your hands.
+# A floor with nobody there, and the player standing there with the named gun.
 var on := func(n: int, floor_number: int, x: float, z: float, yaw: float, pitch: float, gun_id: String) -> void:
 	await again(n)
 	go_to_floor(floor_number)
-	timer = 1e9 # nobody comes by himself,
+	timer = 1e9 # no enemy comes unasked,
 	to_spawn = 9 # and still the floor isn't over when nobody is left
 	if rush.bell:
-		rush.bell.dumb = true # or whatever hits it calls all the others
+		rush.bell.dumb = true # or whatever hits the bell calls all the other enemies
 	city.now = city.want.duplicate()
 	for key: String in ["haze", "light"]:
 		city.now[key] = Color(city.want[key])
@@ -28,7 +28,7 @@ var on := func(n: int, floor_number: int, x: float, z: float, yaw: float, pitch:
 	player.rotation.y = deg_to_rad(yaw)
 	player.camera.rotation.x = deg_to_rad(pitch)
 	await wait.call(1.2)
-var come := func(all: Array) -> void: # [kind, how far to the right, and ahead]. They really do: put alone leaves them standing there
+var come := func(all: Array) -> void: # [kind, how far to the right, and ahead]. The enemies really do come: put alone leaves the enemies standing there
 	for a: Array in all:
 		var e := put(a[0], a[1], a[2])
 		e.speed = Enemy.KINDS[a[0]].speed
@@ -43,7 +43,7 @@ var bang := func(right: float, ahead: float) -> void:
 	var at := player.position + player.basis * Vector3(right, 1, -ahead)
 	explode(at, 4)
 	blast(at, 4, 300)
-# What goes on while it's measured: you look about and shoot, and whoever falls is replaced. every, bangs: steps between two shots and explosions.
+# What goes on during the measuring: the player looks about and shoots, and every enemy who falls is replaced. every, bangs: steps between two shots and explosions.
 var fights := func(secs: float, many: int, every: int, bangs := 0) -> void:
 	var yaw := player.rotation.y
 	var began := Time.get_ticks_msec()
@@ -118,7 +118,7 @@ if moment(4, true): # an oil rig in the rain
 	fights.call(4.0, 5, 5)
 	await measure("4 an oil rig in the rain", 4.0)
 
-if moment(5): # one of them by the throat, and a shot past his face
+if moment(5): # a zombie by the throat, and a shot past the zombie's face
 	await on.call(5, 9, 9, 5, -60, 0, "pistol")
 	for k in 7:
 		put(["walker", "runner", "walker", "spitter", "walker", "host", "walker"][k], [0.5, 1.6, -1.2, 2.3, 0.4, 3.2, 1.3][k], [3.4, 4.0, 4.6, 5.0, 5.8, 6.0, 7.0][k])
@@ -128,12 +128,12 @@ if moment(5): # one of them by the throat, and a shot past his face
 	await wait.call(0.9)
 	player.shoot(player.weapon())
 	await wait.call(0.02)
-	await shot("5 one of them by the throat")
+	await shot("5 a zombie by the throat")
 
 if moment(6): # the boss of floor 5
 	await on.call(6, 5, 17, 25, 0, 8, "rifle")
 	spawn_enemy("boss")
-	await wait.call(5.6) # it breaks out of the roof
+	await wait.call(5.6) # the boss breaks out of the roof
 	boss.position = player.position + player.basis * Vector3(-1.3, 0, -6.2)
 	boss.charge = INF
 	for k in 6:
@@ -199,7 +199,7 @@ if moment(9): # a cleared floor: the coffins, the stands and the stairs
 	to_spawn = 0
 	floor_cleared()
 	await wait.call(4.2)
-	for a: Array in [["", 1.3, 1.2, 3.4, 6.0], ["b", -0.6, 9.6, 2.0, 0.0]]: # from the stairs, and back to them
+	for a: Array in [["", 1.3, 1.2, 3.4, 6.0], ["b", -0.6, 9.6, 2.0, 0.0]]: # from the stairs, and back to the stairs
 		player.position = by_stairs(a[1], a[2])
 		var to := by_stairs(a[3], a[4]) - player.position
 		player.rotation.y = atan2(-to.x, -to.z)

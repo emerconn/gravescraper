@@ -1,5 +1,5 @@
 extends Node3D
-# Draws every crow (crow.gd) with one call for each kind of part, however many there are, and sends them at you.
+# Draws every crow (crow.gd) with one call for each kind of part, however many crows there are, and sends the crows at the player.
 
 const Arena := preload("res://game/arena.gd")
 const Crow := preload("res://game/crow.gd")
@@ -7,13 +7,13 @@ const MOST := 60
 const GAP := [3.5, 6.5] # seconds between two dives, and after you've killed one. A second or two was no time at all
 
 var arena: Node3D
-var middle := Vector3.ZERO # of their circle. It follows you, but not at once.
+var middle := Vector3.ZERO # of the crows' circle. The circle follows the player, but not at once.
 var turn := 1.0 # which way round
 var gap := 2.0 # seconds until another may dive
 var parts := {}
 
 func _ready() -> void:
-	process_physics_priority = 1 # after they've moved
+	process_physics_priority = 1 # after the crows have moved
 	Crow.make_models()
 	for name: String in Crow.models:
 		var it := MultiMeshInstance3D.new()
@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 		middle = arena.player.position
 		return
 	middle = middle.lerp(arena.player.position, 1 - exp(-delta * 0.9))
-	all = all.filter(func(c: Node3D) -> bool: return c.lives_here()) # the others dive at somebody else
+	all = all.filter(func(c: Node3D) -> bool: return c.lives_here()) # the other crows dive at a friend
 	gap -= delta
 	if gap > 0 or arena.over or arena.player.leech:
 		return
@@ -49,7 +49,7 @@ func _physics_process(delta: float) -> void:
 		return
 	all.shuffle()
 	for c: Node3D in all:
-		if c.may_dive(): # one at a time, because it has to look for a way
+		if c.may_dive(): # one at a time, because the crow has to look for a way
 			if c.comes():
 				rest()
 			return
@@ -60,7 +60,7 @@ func rest() -> void:
 func draw(all: Array) -> void:
 	var count := {}
 	for c: Node3D in all.slice(0, MOST):
-		var lit: float = c.tone * lerpf(1.0, 1.9, 1.0 if c.perched else clampf((c.position.distance_to(arena.player.position) - 2.5) / 4, 0, 1)) # or they'd be black on black up there
+		var lit: float = c.tone * lerpf(1.0, 1.9, 1.0 if c.perched else clampf((c.position.distance_to(arena.player.position) - 2.5) / 4, 0, 1)) # or the crows would be black on black up there
 		for name: String in c.placed:
 			var n: int = count.get(name, 0)
 			count[name] = n + 1

@@ -1,48 +1,48 @@
 extends "res://game/enemy.gd"
-# The gargoyle: a statue on top of a wall. While you look at it, it's only stone. Look away and it changes its pose or moves to a
-# wall nearer to you, and you hear it grind. Then its eyes flare, it opens its wings, and it dives (stoop).
-# Its stone skin (crust) takes everything first, and light shines out of the cracks. Once that bursts off (shed) it's raw flesh:
-# faster, and it can be shot to pieces like any other. If you dodge the dive, the floor breaks a good part of the stone for you.
-# After a dive it fights on its feet for a while, as enemy.gd does it, and flies back up to a wall.
+# The gargoyle: a statue on top of a wall. While the player looks at the gargoyle, the gargoyle is only stone. When the player looks away the gargoyle changes pose or moves to a
+# wall nearer to the player, and the player hears the gargoyle grind. Then the eyes flare, the gargoyle opens both wings, and the gargoyle dives (stoop).
+# The stone skin (crust) takes everything first, and light shines out of the cracks. Once the stone bursts off (shed) the gargoyle is raw flesh:
+# faster, and the gargoyle can be shot to pieces like any other zombie. If the player dodges the dive, the floor breaks a good part of the stone for the player.
+# After a dive the gargoyle fights on foot for a while, as enemy.gd does the fighting, and flies back up to a wall.
 
-const WAKES := 0.95 # seconds between its eyes flaring and the dive, so you can see and hear it coming
+const WAKES := 0.95 # seconds between the eyes flaring and the dive, so the player can see and hear the dive coming
 const BEHIND := 0.35 # and this much more when you aren't looking
 const DIVES := 17.0 # m/s
-const REACH := 1.35 # how close it has to get
+const REACH := 1.35 # how close the gargoyle has to get
 const HEARS := 15.0 # metres
-const CRUST := 1.5 # its stone holds this many times its own health
-const HARDEST := 4.5 # and it hardly gets any harder after floor 15, or no gun could crack it on floor 100 (the user found one)
-const SHOULDER := 90 # what one of those takes, times toughness, before the arm breaks off, still stone (graft.gd)
+const CRUST := 1.5 # the stone holds this many times the gargoyle's own health
+const HARDEST := 4.5 # and the stone hardly gets any harder after floor 15, or no gun could crack the stone on floor 100 (the user found such a gargoyle)
+const SHOULDER := 90 # what a gargoyle's shoulder takes, times toughness, before the arm breaks off, still stone (graft.gd)
 const EMBER := Color("ff5a1a")
 const STONE := Color("84867f")
 
 const MOODS := ["perch", "wake", "dive", "stuck", "ground", "fly"]
 
-static var ledges := {} # where it can sit, for one floor
+static var ledges := {} # where the gargoyle can sit, for one floor
 static var ledges_of := []
 
 var mood := "fly" # perch, wake, dive, stuck, ground
 var crust := 0
-var cracked := {} # which shoulder: how much it has taken
+var cracked := {} # which shoulder: how much the shoulder has taken
 var crust_full := 0
-var since := 0.0 # it has been in this mood
+var since := 0.0 # the gargoyle has been in this mood
 var takes := 1.0 # how long that lasts
 var from_at := Vector3.ZERO
 var to_at := Vector3.ZERO
 var way := Vector3.DOWN
-var unwatched := 0.0 # seconds since you last looked at it
+var unwatched := 0.0 # seconds since the player last looked at the gargoyle
 var watched := false
-var patience := 0.0 # seconds it has been sitting there
+var patience := 0.0 # seconds the gargoyle has been sitting there
 var moves_in := 0.5
 var provoked := false
 var posture := randi() % 3
-var stay := 5.0 # seconds left on its feet
+var stay := 5.0 # seconds left on foot
 var grounded := false # for good
 var wings: Array[Array] = [] # left and right: [joint, inner half, second joint, outer half]
-var seams: Array[MeshInstance3D] = [] # cracks, more and more of them
+var seams: Array[MeshInstance3D] = [] # cracks, more and more cracks as the stone breaks
 var beat := 0.0
-var watchers := {} # who else looks at it, if several play
-var seen := false # by you, when somebody else moves it
+var watchers := {} # who else looks at the gargoyle, if several play
+var seen := false # by the player, when a friend's machine moves the gargoyle
 
 func _ready() -> void:
 	size = 1.25
@@ -56,7 +56,7 @@ func _ready() -> void:
 	carry = 3
 	hunch = 0.45
 	tilt = randf_range(-0.2, 0.2)
-	crust_full = int(KINDS.gargoyle.health * CRUST * minf(toughness(arena.wave), HARDEST)) # flesh dies of what it loses, but stone has only this number
+	crust_full = int(KINDS.gargoyle.health * CRUST * minf(toughness(arena.wave), HARDEST)) # flesh dies of what the flesh loses, but stone has only this number
 	crust = crust_full
 	dress()
 	usual_eyes()
@@ -87,7 +87,7 @@ func set_hull() -> void:
 
 func _physics_process(delta: float) -> void:
 	since += delta
-	if (parts or toppling > 0) and mood not in ["ground", "stuck"]: # taken off its wall: from now on the floor holds it
+	if (parts or toppling > 0) and mood not in ["ground", "stuck"]: # taken off the wall: from now on the floor holds the gargoyle
 		body.rotation.x = 0
 		be("ground")
 	if health <= 0 or parts or frozen > 0 or pinned > 0 or getting_up > 0 or dying > 0 or toppling > 0 or rising > 0 or mood == "ground":
@@ -141,7 +141,7 @@ func show_as(a: int, b: int, delta: float) -> void:
 	watched = seen
 	flutter(delta)
 
-# While you look at it, it may not move, whoever it's after. So they have to know.
+# While a player looks at the gargoyle, the gargoyle may not move, whichever player the gargoyle is after. So all machines have to know.
 func look_at_it() -> void:
 	if Engine.get_process_frames() % 4:
 		return
@@ -170,7 +170,7 @@ func taken_over() -> void:
 			var perch := pick_perch()
 			fly_to(perch if perch != Vector3.INF else open_floor())
 
-# --- On its wall ---
+# --- On the wall ---
 
 func chest() -> Vector3:
 	return position + Vector3.UP * 0.95 * size
@@ -183,7 +183,7 @@ func can_dive(from := position) -> bool:
 	return arena.ray(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, Arena.WORLD).is_empty() \
 		and (not arena.rig or arena.gets_through(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, 0.5, Arena.GRATE | Arena.RAILS))
 
-# Whether it gets there in the air, as glide() goes, with no walkway in between.
+# Whether the gargoyle gets there in the air, as glide() goes, with no walkway in between.
 func can_fly(to: Vector3) -> bool:
 	if not arena.rig:
 		return true
@@ -207,7 +207,7 @@ func sit(delta: float) -> void:
 		return
 	var dist := Vector2(arena.player.position.x - position.x, arena.player.position.z - position.z).length()
 	var clear := can_dive()
-	var reaches := HEARS + maxf(patience - 2, 0) * 2 # further and further, or it would sit there for good when no wall is near you
+	var reaches := HEARS + maxf(patience - 2, 0) * 2 # further and further, or the gargoyle would sit there for good when no wall is near the player
 	if clear and patience > 1.2 and dist < reaches and (provoked or dist < 5.5 or unwatched > 1.8 or patience > 9):
 		wake()
 		return
@@ -221,7 +221,7 @@ func sit(delta: float) -> void:
 			fly_to(perch)
 			takes = minf(takes, 0.8) # you aren't looking
 			return
-		if not clear and patience > 7: # nowhere to get at you from, so it comes down
+		if not clear and patience > 7: # nowhere to get at the player from, so the gargoyle comes down
 			come_down()
 			return
 	posture = (posture + 1 + randi() % 2) % 3
@@ -234,7 +234,7 @@ func turn_to_you(much: float) -> void:
 	var to: Vector3 = arena.player.position - position
 	rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), much)
 
-# Three ways to sit there, all of them with its face to you.
+# Three ways to sit there, all three with the face to the player.
 func crouch(fast: float) -> void:
 	var to: Vector3 = arena.player.camera.global_position - chest()
 	var down := clampf(atan2(-to.y, Vector2(to.x, to.z).length()), -0.3, 1.1)
@@ -262,7 +262,7 @@ func wake() -> void:
 	arena.play("awaken", chest(), WAKES / takes)
 	grit(24)
 
-# It rises, and its wings come open. Stone breaks where it bends.
+# The gargoyle rises, and the wings come open. Stone breaks where the body bends.
 func stir() -> void:
 	var t := since / takes
 	turn_to_you(0.12)
@@ -294,7 +294,7 @@ func stir() -> void:
 
 # --- In the air ---
 
-# Straight at you, claws first. It can only follow you at the start.
+# Straight at the player, claws first. The gargoyle can only follow the player at the start.
 func stoop(delta: float) -> void:
 	var me = arena.player
 	var to: Vector3 = me.position + Vector3.UP * 0.1 - position
@@ -327,9 +327,9 @@ func stoop(delta: float) -> void:
 		var perch := pick_perch()
 		fly_to(perch if perch != Vector3.INF else open_floor())
 
-# missed: it hits the floor with all its weight instead of you.
+# missed: the gargoyle hits the floor with all the weight instead of the player.
 func land(missed: bool) -> void:
-	if not arena.is_roof(position): # it hit a wall from outside
+	if not arena.is_roof(position): # the gargoyle hit a wall from outside
 		position = position - way * 1.5
 	if arena.rig: # on whichever storey that is
 		var under: Dictionary = arena.ray(chest(), chest() + Vector3.DOWN * 9, Arena.SOLID)
@@ -361,7 +361,7 @@ func thud() -> void:
 	for i in 6:
 		arena.splat(position + random_direction() * Vector3(0.4, 0, 0.4), Vector3.UP, randf_range(1.2, 2.6), Color("0b0a09"), 0.04) # cracks
 
-# Down on one knee and one fist, until it has pulled itself together.
+# Down on one knee and one fist, until the gargoyle has recovered.
 func recover(delta: float) -> void:
 	velocity = Vector3(0, velocity.y - 18 * delta, 0)
 	move_and_slide()
@@ -429,14 +429,14 @@ func glide(delta: float) -> void:
 	else:
 		be("perch")
 
-# Next to you, if it can't get at you from any wall.
+# Next to the player, if the gargoyle can't get at the player from any wall.
 func come_down() -> void:
 	var at: Vector3 = arena.player.position + (position - arena.player.position).normalized() * Vector3(5, 0, 5)
 	var hit: Dictionary = arena.ray(Vector3(at.x, ground + 3.5, at.z), Vector3(at.x, ground - 0.5, at.z), Arena.SOLID)
 	fly_to(hit.position if hit and hit.position.y < ground + 0.3 and can_fly(hit.position) else open_floor())
 	to_at.y = ground
 
-# When there's no wall for it: a grave, or as near to you as it gets without going through a walkway.
+# When there's no wall for the gargoyle: a grave, or as near to the player as the gargoyle gets without going through a walkway.
 func open_floor() -> Vector3:
 	var best := Vector3.INF
 	var here: Vector2i = arena.cell_of(position)
@@ -447,7 +447,7 @@ func open_floor() -> Vector3:
 				best = p
 	return best if best != Vector3.INF else arena.pick_grave()
 
-# --- On its feet ---
+# --- On foot ---
 
 func on_foot(delta: float) -> void:
 	stay -= delta
@@ -524,7 +524,7 @@ func chip(amount: int) -> void:
 	if crust <= 0:
 		arena.by_itself(shed)
 
-# All of it bursts off at once.
+# All the stone bursts off at once.
 func shed() -> void:
 	if crust > 0 and arena.coop and not arena.quiet:
 		arena.coop.net.tell("chip", [tag, crust])
@@ -563,7 +563,7 @@ func shed() -> void:
 	arena.play("raw", chest())
 	arena.spray(chest(), Vector3.UP, 1.5)
 	usual_eyes()
-	if mood == "perch": # it doesn't stay up there now
+	if mood == "perch": # the gargoyle doesn't stay up there now
 		patience = 9
 
 # What a model looks like, without keeping the model.
@@ -588,7 +588,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 	chips.direction = -away()
 	chips.spread = 50
 	chips.fastest = 6
-	if i in [3, 5] and at.y > 0 and health > 0: # stone, but it isn't thick up there
+	if i in [3, 5] and at.y > 0 and health > 0: # stone, but the stone isn't thick up there
 		cracked[i] = cracked.get(i, 0) + power
 		if cracked[i] > SHOULDER * minf(toughness(arena.wave), HARDEST) and not pieces[i].has("gone"):
 			arena.play("stone_socket", chest())
@@ -596,7 +596,7 @@ func wound(i: int, at: Vector3, power: int) -> void:
 			sever(i, away() * 2.5 + Vector3.UP * 2)
 			lose(i)
 
-# A blade doesn't go through stone, but it takes a good piece out of it.
+# A blade doesn't go through stone, but the blade takes a good piece out of the stone.
 func gash(plane: Plane, dir: Vector3) -> void:
 	if crust <= 0:
 		super(plane, dir)
@@ -647,7 +647,7 @@ func limp(joined := true) -> void:
 	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
 
 func die() -> void:
-	for wing in wings: # they come off and tumble down by themselves
+	for wing in wings: # the wings come off and tumble down
 		for k: int in [1, 3]:
 			arena.toss(wing[k], velocity * 0.4 + random_direction() * 3 + Vector3.UP * 2.5, "spall")
 		wing[0].queue_free()
@@ -659,9 +659,9 @@ func rise_again() -> void:
 	grounded = true
 	mood = "ground"
 
-# --- What it looks like ---
+# --- What the gargoyle looks like ---
 
-# Folded behind it, open, or beating.
+# Folded behind the gargoyle, open, or beating.
 func flutter(delta: float) -> void:
 	if wings.is_empty() or mood == "perch" and watched and since > 0.5:
 		return

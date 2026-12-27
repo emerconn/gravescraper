@@ -1,6 +1,6 @@
-// Which tests run together on one of GitHub's machines (.github/workflows/test.yml): all of them, or only the suites named in .github/suites on
-// a try branch. We get 20 machines at once, for everybody, and publishing needs one of them. So a try takes only as many as it needs.
-// A machine has four cores: with eight suites on it they took five minutes, with five of them half of that.
+// Which tests run together on one of GitHub's machines (.github/workflows/test.yml): all tests, or only the suites named in .github/suites on
+// a try branch. We get 20 machines at once, for everybody, and publishing needs one machine. So a try takes only as many machines as needed.
+// A machine has four cores: eight suites on one machine took five minutes, five suites half of that.
 import {existsSync, readFileSync} from 'node:fs';
 export const groups = {
 	'Basics and first floors': 'notes rules signs quality starts bot floors high',

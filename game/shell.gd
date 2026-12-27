@@ -1,7 +1,7 @@
 extends Node3D
 # What makes a floor the inside of a building: a ceiling that comes down panel by panel, windows all around that shatter, doors
-# you push open and zombies smash, and lamps that flicker. One of these hangs on each inside floor ("shell"), and arena.shell is
-# the one you're in, or null. It must always stay easy to throw zombies off the tower, so whatever flies goes through the glass.
+# the player pushes open and zombies smash, and lamps that flicker. One shell hangs on each inside floor ("shell"), and arena.shell is
+# the shell the player is in, or null. Throwing zombies off the tower must always stay easy, so anything that flies goes through the glass.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
@@ -11,9 +11,9 @@ const HEAD := 3.45 # the top of the windows
 const BAY := 4.0 # about how wide each is
 const DOOR := Vector3(1.9, 2.95, 0.12) # high enough for the iron coffin
 const HOLDS := 1.3 # how much a door stands: a walker's strength for so many seconds
-const WARNS := 1.25 # seconds of dust before somebody comes through the ceiling
+const WARNS := 1.25 # seconds of dust before a zombie comes through the ceiling
 const LIT := 3.1 # how bright a lamp is
-const FLIES := 3.2 # seconds the roof is in the air when a KABOOM tears it off
+const FLIES := 3.2 # seconds the roof is in the air when a KABOOM tears the roof off
 const REACH := 32 # cells from the middle to the edge of the map of what's covered
 const GLASS := """
 shader_type spatial;
@@ -36,16 +36,16 @@ var arena: Node3D
 var look: Dictionary
 var number := 0
 var plan := {}
-var covered := {} # cell: true while its panel is up there
-var shapes := {} # cell: its collision
-var worn := {} # cell: how much it has been shot
+var covered := {} # cell: true while the cell's panel is up there
+var shapes := {} # cell: the panel's collision
+var worn := {} # cell: how much the panel has been shot
 var roof := StaticBody3D.new()
-var panes: Array[Dictionary] = [] # {at: the middle, out: which way is outside, wide, broken, i: which copy, bars: its boxes}
+var panes: Array[Dictionary] = [] # {at: the middle, out: which way is outside, wide, broken, i: which copy, bars: the pane's boxes}
 var sheets := MultiMeshInstance3D.new()
-var doors := {} # cell: {node, body, leaves, along: which way it leads, angle, speed, strain, shut, goal, broken}
+var doors := {} # cell: {node, body, leaves, along: which way the door leads, angle, speed, strain, shut, goal, broken}
 var lamps := [] # {light, on, off, cell, mood, t}
-var loose := Vector2i.MAX # the panel that somebody is about to come through
-var loosens := 0.0 # and seconds until it's ready
+var loose := Vector2i.MAX # the panel that a zombie is about to come through
+var loosens := 0.0 # and seconds until the panel is ready
 var torn := [] # panels in the air: [where, speed, spin, how long]
 var flying: MultiMeshInstance3D
 var map := Image.create_empty(REACH * 2, REACH * 2, false, Image.FORMAT_R8)
@@ -84,7 +84,7 @@ func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site)
 			hang(at)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and is_instance_valid(sheets) and not sheets.get_parent(): # it never got its windows
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(sheets) and not sheets.get_parent(): # the shell never got the windows
 		sheets.free()
 
 func shade_at(at: Vector2i, on: bool) -> void:
@@ -101,7 +101,7 @@ func top() -> float:
 
 # --- Windows ---
 
-# The wall above a parapet: posts, a lintel, and glass between them. r: where the parapet is, axis: which way it runs.
+# The wall above a parapet: posts, a lintel, and glass between the posts. r: where the parapet is, axis: which way the parapet runs.
 func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNumberGenerator, b: Arena.Mason.Site) -> void:
 	var rock: Material = Arena.rock_of(look)
 	var c := r.get_center()
@@ -136,7 +136,7 @@ func tint(rng: RandomNumberGenerator) -> Color:
 		return Color("402a60", 0.5)
 	return Color("9fd0d8", 0.12)
 
-# All of them at once. Behind each are six splinters that stay in the frame when it breaks.
+# All the panes at once. Behind each pane are six splinters that stay in the frame when the pane breaks.
 func glaze() -> void:
 	var copies := MultiMesh.new()
 	copies.transform_format = MultiMesh.TRANSFORM_3D
@@ -156,7 +156,7 @@ func glaze() -> void:
 	sheets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheets)
 
-# Something goes from here to there: a shot, or somebody. Breaks the windows in between.
+# Something goes from here to there: a shot, or a zombie. Breaks the windows in between.
 func pierce(from: Vector3, to: Vector3) -> bool:
 	if arena.is_roof(to) and arena.is_roof(from):
 		return false
@@ -191,7 +191,7 @@ func break_pane(i: int, way: Vector3, told := true) -> void:
 		arena.coop.net.tell("shell", [number, "pane", Vector2i(i, 0), way])
 	arena.by_itself(smash_pane.bind(p, way))
 
-# The hole it leaves, with what stays in the frame.
+# The hole a broken pane leaves, with the splinters that stay in the frame.
 func open_pane(p: Dictionary) -> void:
 	p.broken = true
 	var gone := Transform3D(Basis.from_scale(Vector3.ZERO), p.at)
@@ -224,7 +224,7 @@ func smash_pane(p: Dictionary, way: Vector3) -> void:
 
 # --- The ceiling ---
 
-# It has been shot. A panel stands a few hits.
+# The ceiling has been shot. A panel stands a few hits.
 func wear(at: Vector3, hurts: float) -> void:
 	var cell: Vector2i = arena.cell_of(at)
 	if cell in covered:
@@ -232,14 +232,14 @@ func wear(at: Vector3, hurts: float) -> void:
 		if worn[cell] > 130:
 			drop(cell, Vector3.DOWN)
 
-# What a shot does to the ceiling or a door it ended in.
+# What a shot does to the ceiling or a door where the shot ended.
 func shot(shot: Dictionary, s: Dictionary, dir: Vector3) -> void:
 	if shot.what == roof:
 		wear(shot.end + dir * 0.1, s.damage)
 	elif shot.what.has_meta("door"):
 		batter(shot.what.get_meta("door"), s.damage / 260.0, dir)
 
-# Opens it above here: for whatever comes through it, and for explosions.
+# Opens the ceiling above here: for anything that comes through the ceiling, and for explosions.
 func open_roof(at: Vector3, reach: float, way := Vector3.DOWN) -> void:
 	var middle := Vector2(at.x, at.z)
 	for cell: Vector2i in covered.keys():
@@ -288,11 +288,11 @@ func bring_down(cell: Vector2i, way: Vector3) -> void:
 	arena.let_fall(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)), Vector3.DOWN, true, global_position.y)
 	arena.play("ceiling", at)
 	arena.play("plaster", at + Vector3.DOWN * 3)
-	for e in arena.near(at + Vector3.DOWN * 4, 1.3): # on somebody's head
+	for e in arena.near(at + Vector3.DOWN * 4, 1.3): # on a zombie's head
 		if arena.is_ours(e) and e.rising <= 0 and not e.parts:
 			e.stagger(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), 3)
 
-# A KABOOM goes over it: everything it reaches is torn off and carried away. due: how long until it's there, in seconds.
+# A KABOOM goes over the building: everything the wave reaches is torn off and carried away. due: how long until the wave is there, in seconds.
 func sweep(until: Callable, way: Vector3) -> void:
 	for p in panes:
 		if not p.broken and until.call(to_global(p.at)) < 0.02:
@@ -302,7 +302,7 @@ func sweep(until: Callable, way: Vector3) -> void:
 		var at := to_global(arena.cell_center(cell.x, cell.y) + Vector3.UP * (Arena.WALL_H + THICK / 2))
 		if until.call(at) > 0:
 			continue
-		if roof.collision_layer: # it's one big body, and changing that bit by bit would take long
+		if roof.collision_layer: # the roof is one big body, and changing the roof bit by bit would take long
 			roof.collision_layer = 0
 		if not flying:
 			flying = MultiMeshInstance3D.new()
@@ -314,7 +314,7 @@ func sweep(until: Callable, way: Vector3) -> void:
 			flying.multimesh.visible_instance_count = 0
 			for i in covered.size():
 				flying.multimesh.set_instance_color(i, Color(look.stone).darkened(randf() * 0.5))
-			flying.material_override = Arena.ink(Arena.matte(Color.WHITE))[0] # one that's been drawn before
+			flying.material_override = Arena.ink(Arena.matte(Color.WHITE))[0] # a material that has been drawn before
 			arena.let_fall(AABB(Vector3(-200, top() - 0.05, -200), Vector3(400, THICK + 0.1, 400)), way, false, global_position.y)
 			flying.top_level = true
 			add_child(flying)
@@ -346,7 +346,7 @@ func carry(delta: float) -> void:
 # --- Doors ---
 
 func hang(at: Vector2i) -> void:
-	var along := Vector3.RIGHT if plan.get(at + Vector2i.UP, " ") == "#" else Vector3.BACK # the way you go through it
+	var along := Vector3.RIGHT if plan.get(at + Vector2i.UP, " ") == "#" else Vector3.BACK # the way the player goes through the door
 	var node := Node3D.new()
 	node.position = arena.cell_center(at.x, at.y)
 	node.rotation.y = 0.0 if along == Vector3.BACK else PI / 2
@@ -384,12 +384,12 @@ func hang(at: Vector2i) -> void:
 		both.append(leaf)
 	doors[at] = {node = node, shape = shape, leaves = both, along = along, angle = 0.0, speed = 0.0, strain = 0.0, shut = true, broken = false, knock = 0.0, goal = 0.0}
 
-# Half a door, seen from its hinge, in the colours of the place.
+# Half a door, seen from the hinge, in the colours of the place.
 static func leaf_of(of: Dictionary) -> ArrayMesh:
 	if of.name not in leaves:
 		var parts := leaf_parts(of)
 		leaves[of.name] = leaf_mesh(parts)
-		var bits := [] # in five, and no two cuts at the same height. Whole, it was as big as the doorway, jammed in it and looked like a shut door
+		var bits := [] # in five, and no two cuts at the same height. Whole, the leaf was as big as the doorway, jammed in the doorway and looked like a shut door
 		for cut: Rect2 in [Rect2(0, 0, 0.55, 0.36), Rect2(0, 0.36, 0.55, 0.34), Rect2(0, 0.7, 0.55, 0.3), Rect2(0.55, 0, 0.45, 0.45), Rect2(0.55, 0.45, 0.45, 0.55)]:
 			var all := []
 			for p: Array in parts:
@@ -400,7 +400,7 @@ static func leaf_of(of: Dictionary) -> ArrayMesh:
 		broken_leaves[of.name] = bits
 	return leaves[of.name]
 
-# Its boxes: [size, middle, colour]
+# The leaf's boxes: [size, middle, colour]
 static func leaf_parts(of: Dictionary) -> Array:
 	var w := DOOR.x / 2
 	var paints: Array = {"crypt": ["745c34", "50422a", "1c1a18"], "office": ["8a8f98", "6a4a30", "c8ccd0"], "tile": ["7fa39a", "c8d4ce", "4a5452"], "tank": ["6a523a", "4a4032", "c08a2a"], "arch": ["6c4e2a", "493721", "a88642"],
@@ -408,7 +408,7 @@ static func leaf_parts(of: Dictionary) -> Array:
 	var parts := [[Vector3(w, DOOR.y, 0.09), Vector3(w / 2, DOOR.y / 2, 0), paints[0]]]
 	for z: float in [-0.055, 0.055]:
 		match of.wall:
-			"crypt", "arch": # planks, and iron across them
+			"crypt", "arch": # planks, and iron across the planks
 				for k in 4:
 					parts.append([Vector3(w / 4 - 0.02, DOOR.y - 0.06, 0.03), Vector3((k + 0.5) * w / 4, DOOR.y / 2, z), paints[k % 2]])
 				for y: float in [0.5, 1.4, 2.3]:
@@ -429,7 +429,7 @@ static func leaf_parts(of: Dictionary) -> Array:
 static func leaf_mesh(parts: Array) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var box := BoxMesh.new().get_mesh_arrays() # one for all of them, and not back from the graphics chip, which takes long
+	var box := BoxMesh.new().get_mesh_arrays() # one box for all the parts, and not back from the graphics chip, which takes long
 	var from: PackedVector3Array = box[Mesh.ARRAY_VERTEX]
 	var out: PackedVector3Array = box[Mesh.ARRAY_NORMAL]
 	for p: Array in parts:
@@ -457,10 +457,10 @@ func break_door(at: Vector2i, way: Vector3, told := true) -> void:
 		arena.coop.net.tell("shell", [number, "door", at, way])
 	arena.by_itself(burst_door.bind(d, way))
 
-# What stuck to it or in it while it was shut.
+# What stuck to the door or in the door while the door was shut.
 func bare_door(d: Dictionary) -> void:
 	var size: Vector3 = d.along.abs() * 0.5 + d.along.cross(Vector3.UP).abs() * 2.0 + Vector3.UP * DOOR.y
-	var through := Vector2i(roundi(d.along.x), roundi(d.along.z)) # the wall beside it doesn't hold anybody who's nailed to the door
+	var through := Vector2i(roundi(d.along.x), roundi(d.along.z)) # the wall beside the door doesn't hold a zombie who's nailed to the door
 	arena.let_fall(AABB(d.node.global_position - size * Vector3(0.5, 0, 0.5), size), d.along * 0.2, true, d.node.global_position.y, [through, -through], [d.shape.get_parent().get_rid()])
 
 func burst_door(d: Dictionary, way: Vector3) -> void:
@@ -479,7 +479,7 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 		for bit: Mesh in broken_leaves[look.name]:
 			var m := MeshInstance3D.new()
 			m.mesh = bit
-			var size := bit.get_aabb().grow(-0.04) # or it catches on the frame
+			var size := bit.get_aabb().grow(-0.04) # or the piece catches on the frame
 			var away: Vector3 = (from * size.get_center() - middle) * 1.6
 			planks.append(arena.gib_body(m, from, size, push * randf_range(4, 10) + away + Vector3(randfn(0, 1), randf_range(0.5, 3), randfn(0, 1)), Arena.coat))
 		leaf.hide()
@@ -496,7 +496,7 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 	arena.play("doorburst", middle, randf_range(0.89, 1.08))
 	arena.player.shake = maxf(arena.player.shake, clampf(0.9 - middle.distance_to(arena.player.position) / 10, 0, 0.6))
 
-# None of it stays standing in the doorway, where it would look like half a door.
+# No piece of the door stays standing in the doorway, where the piece would look like half a door.
 func tip_over(planks: Array[RigidBody3D], way: Vector3) -> void:
 	for b in planks:
 		if is_instance_valid(b) and maxf(absf(b.basis.y.y), absf(b.basis.x.y)) > 0.4:
@@ -504,8 +504,8 @@ func tip_over(planks: Array[RigidBody3D], way: Vector3) -> void:
 			var end := b.basis.y if absf(b.basis.y.y) > absf(b.basis.x.y) else b.basis.x
 			b.apply_impulse((way * 2.4 + Vector3(randfn(0, 1), 0.6, randfn(0, 1))) * b.mass, end * signf(end.y) * 0.45)
 
-# You push it open, and then it stays open. Zombies don't know how: they hammer on it until it gives. Who opens or breaks one tells
-# the others, and how it swings each works out by itself.
+# The player pushes a door open, and then the door stays open. Zombies don't know how: zombies hammer on the door until the door gives. The machine of the player who opens or breaks a door tells
+# the other machines, and each machine works out alone how the door swings.
 func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	var here: Vector3 = d.node.global_position
 	var held: float = d.get("held", 0.0)
@@ -526,19 +526,19 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	if d.shut and absf(d.angle) < 0.01 and absf(d.speed) < 0.08:
 		d.angle = 0.0
 		return
-	if absf(d.goal - d.angle) < 0.002 and absf(d.speed) < 0.01: # it stands open
+	if absf(d.goal - d.angle) < 0.002 and absf(d.speed) < 0.01: # the door stands open
 		return
 	d.speed += ((d.goal - d.angle) * 70 - d.speed * (9 if d.goal else 6)) * delta
 	var was: float = d.angle
 	d.angle += d.speed * delta
-	if held > 0 and was * d.angle < 0: # slammed: it stops dead
+	if held > 0 and was * d.angle < 0: # slammed: the door stops dead
 		d.angle = 0.0
 		d.speed = 0.0
 	if absf(d.angle) > 1.8:
 		d.angle = 1.8 * signf(d.angle)
 		d.speed *= -0.25
 	for i in 2:
-		d.leaves[i].rotation.y = d.angle * (i * 2 - 1) # away from whoever pushes
+		d.leaves[i].rotation.y = d.angle * (i * 2 - 1) # away from the player or zombie who pushes
 
 func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
 	var d: Dictionary = doors[at]
@@ -555,14 +555,14 @@ func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
 	arena.play("door_hinge", here + Vector3.UP, 0.86 if fast < 6 else 1.18, -4 if fast < 6 else 3)
 	if fast < 6 or not told:
 		return
-	arena.player.shake = maxf(arena.player.shake, 0.4) # shouldered open: whoever stands behind it gets it in the face
+	arena.player.shake = maxf(arena.player.shake, 0.4) # shouldered open: a zombie that stands behind the door gets the door in the face
 	for e in arena.near(here + way * 1.1, 1.5):
 		if arena.is_ours(e) and e.rising <= 0 and not e.parts and not e.boss:
 			e.hurt(25)
 			if e.health > 0:
 				e.stagger(way, 7)
 
-# The tower throws it shut and leans on it (haunt.gd). You can't push it open then, but it breaks like any other.
+# The tower throws the door shut and leans on the door (haunt.gd). The player can't push the door open then, but the door breaks like any other door.
 func slam(at: Vector2i, secs: float) -> void:
 	var d: Dictionary = doors[at]
 	d.held = secs
@@ -573,7 +573,7 @@ func slam(at: Vector2i, secs: float) -> void:
 	d.speed = -signf(d.angle) * 24.0
 	d.shape.set_deferred("disabled", false)
 
-# You against that door: walk into it and it shoves you back, run into it and it breaks, the second time at the latest.
+# The player against a held door: walk into the door and the door shoves the player back, run into the door and the door breaks, the second time at the latest.
 func shoulder(at: Vector2i, d: Dictionary, far: float) -> void:
 	var now := Engine.get_physics_frames()
 	var runs: bool = arena.player.sprinting or arena.player.dodging > 0
@@ -593,7 +593,7 @@ func shoulder(at: Vector2i, d: Dictionary, far: float) -> void:
 		arena.player.shake = maxf(arena.player.shake, 0.6)
 		arena.player.body.speed.z += 1.5
 		arena.play_for_all("ram_door", d.node.global_position + Vector3.UP * 1.3)
-		arena.player.velocity = d.along * signf(far) * 3.0 # it throws you back, and you come again
+		arena.player.velocity = d.along * signf(far) * 3.0 # the door throws the player back, and the player comes again
 		batter(at, HOLDS * 0.55, d.along * -signf(far))
 
 func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
@@ -606,12 +606,12 @@ func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
 		var far := off.dot(d.along)
 		if absf(far) > 1.4 or e.frozen > 0 or e.held > 0:
 			continue
-		if e.slams or e.boss or e.parts and e.parts[0].linear_velocity.length() > 5: # straight through it
+		if e.slams or e.boss or e.parts and e.parts[0].linear_velocity.length() > 5: # straight through the door
 			batter(at, HOLDS, -d.along * signf(far))
 			return
 		if e.parts or not e.route.any(func(c: Vector2i) -> bool: return c == at) and e.lives_here():
 			continue
-		d.strain += delta * (1.7 if e.kind == "runner" else 0.6 if e.crawling else 1.0) * float(e.lives_here()) # only its owner knows whether it wants through
+		d.strain += delta * (1.7 if e.kind == "runner" else 0.6 if e.crawling else 1.0) * float(e.lives_here()) # only the zombie's owner knows whether the zombie wants through
 		if d.knock <= 0: # a blow
 			d.knock = randf_range(0.3, 0.55)
 			d.speed -= signf(far) * randf_range(1.2, 2.2)
@@ -670,7 +670,7 @@ func get_or_add_panels(root: Node3D, at: Vector2i) -> Array:
 		all[at] = []
 	return all[at]
 
-# All of them go out, until somebody starts a generator (goals.gd).
+# All the lamps go out, until a player starts a generator (goals.gd).
 func cut_power(cut: bool) -> void:
 	for l: Dictionary in lamps:
 		l.cut = cut
@@ -679,7 +679,7 @@ func cut_power(cut: bool) -> void:
 			l.off.visible = cut
 			l.light.light_energy = 0.0 if cut else LIT
 
-# One of these runs, and those nearest to it come back one by one.
+# A generator runs, and the lamps nearest to the generator come back one by one.
 func restore(from: Vector3, which: int, all: Array, at_once := false) -> void:
 	for l: Dictionary in lamps:
 		var here := to_global(l.at)
@@ -703,7 +703,7 @@ func douse(l: Dictionary, much: float) -> void:
 
 func burn(delta: float) -> void:
 	for l: Dictionary in lamps:
-		if l.get("cut", false) or l.get("doused", false) or l.get("gripped", false): # the power, a tide, or the hand of whoever is the tower (haunt.gd)
+		if l.get("cut", false) or l.get("doused", false) or l.get("gripped", false): # the power, a tide, or the hand of the player who is the tower (haunt.gd)
 			continue
 		if l.mood == "candle":
 			l.t += delta
@@ -719,7 +719,7 @@ func burn(delta: float) -> void:
 
 # --- Coming in ---
 
-# The next one doesn't have to come out of a grave: dust trickles, and then somebody falls through the ceiling, or comes in by a window.
+# The next zombie doesn't have to come out of a grave: dust trickles, and then a zombie falls through the ceiling, or comes in by a window.
 func warn(near_to: Vector3) -> void:
 	var good := covered.keys().filter(func(c: Vector2i) -> bool:
 		var d: float = (arena.cell_center(c.x, c.y) - near_to * Vector3(1, 0, 1)).length()
@@ -728,7 +728,7 @@ func warn(near_to: Vector3) -> void:
 		loose = good.pick_random()
 		loosens = WARNS
 
-# Where the next one comes in, or null if it's a grave after all.
+# Where the next zombie comes in, or null if the way in is a grave after all.
 func way_in(near_to: Vector3) -> Variant:
 	if loose != Vector2i.MAX and loosens <= 0:
 		var at := loose
@@ -754,7 +754,7 @@ func let_in(e: Node3D, how: Dictionary) -> void:
 	e.rising = 0.0
 	e.position = how.at + Vector3.DOWN * 0.9
 	e.velocity = how.speed
-	if not arena.is_ours(e): # whoever it hunts only hears where it is, so it has to be inside already
+	if not arena.is_ours(e): # the player the zombie hunts only hears where the zombie is, so the zombie has to be inside already
 		if how.how == "window":
 			e.position = to_global(how.pane.at - how.pane.out * 1.3)
 			e.position.y = e.ground
@@ -765,7 +765,7 @@ func let_in(e: Node3D, how: Dictionary) -> void:
 
 # --- For friends ---
 
-# One of them broke something: what, which one, and which way it went.
+# A friend broke something: what, which door or pane, and which way the break went.
 func hear(what: String, which: Vector2i, way: Vector3) -> void:
 	match what:
 		"pane":
@@ -779,7 +779,7 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 			if which in doors and absf(way.dot(doors[which].along)) > 0.5:
 				open_door(which, way, 3.0, false)
 
-# What's broken or open, for someone who comes later.
+# What's broken or open, for a friend who joins later.
 func broken() -> Array:
 	return [range(panes.size()).filter(func(i: int) -> bool: return panes[i].broken), Floors.covered(arena.tower_seed, number).keys().filter(func(c: Vector2i) -> bool: return c not in covered), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].broken),
 		doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal > 0 and not doors[c].broken), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal < 0 and not doors[c].broken)]
@@ -799,7 +799,7 @@ func catch_up(all: Array) -> void:
 			if c is Vector2i and c in doors:
 				hear("open", c, doors[c].along * (1 - k * 2))
 
-# A floor that's built again as it was left (memory.gd): all of that happened long ago, so there's no noise and nothing flies.
+# A floor that is built again as the player left the floor (memory.gd): all the breaking happened long ago, so there's no noise and nothing flies.
 func as_left(all: Array) -> void:
 	for i: int in all[0]:
 		if i < panes.size():
@@ -832,7 +832,7 @@ func as_left(all: Array) -> void:
 			for i in 2:
 				d.leaves[i].visible = k > 0
 				d.leaves[i].rotation.y = d.angle * (i * 2 - 1)
-			for bit: Mesh in broken_leaves[look.name] if k == 0 else []: # half of it still lies there
+			for bit: Mesh in broken_leaves[look.name] if k == 0 else []: # half of the door still lies there
 				var m := MeshInstance3D.new()
 				m.mesh = bit
 				m.material_override = Arena.coat
@@ -856,7 +856,7 @@ func shock(at: Vector3, reach: float) -> void:
 func _physics_process(delta: float) -> void:
 	if arena.shell != self:
 		return
-	for d in arena.get_tree().get_nodes_in_group("drones"): # up through it, and down again
+	for d in arena.get_tree().get_nodes_in_group("drones"): # up through the ceiling, and down again
 		if absf(d.position.y - top()) < 1.6 and absf(d.velocity.y) > 4 and is_covered(d.position):
 			open_roof(d.position, 0.4, Vector3.UP * signf(d.velocity.y))
 	for at: Vector2i in doors:

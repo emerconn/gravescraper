@@ -1,53 +1,53 @@
 extends "res://game/enemy.gd"
-# Whatever weighs 300 kilos: the brute, and the walk, the turns and the blows it shares with two of the bosses (ram.gd, hurler.gd).
-# It gets going slowly, and can't stop or turn at once. Dodge a charge and it goes on into the wall, or hangs over the edge, where
-# a push sends it down. A blow that misses takes it along. Once badly hurt it goes down on one knee, beats its chest, and from then
-# on it comes at you on its knuckles.
+# Every body of 300 kilos: the brute, and the walk, the turns and the blows the brute shares with two of the bosses (ram.gd, hurler.gd).
+# The brute gets going slowly, and can't stop or turn at once. Dodge a charge and the brute goes on into the wall, or hangs over the edge, where
+# a push sends the brute down. A blow that misses takes the brute along. Once badly hurt the brute goes down on one knee, beats the chest, and from then
+# on the brute comes at the player on the knuckles.
 
-const WALKS := {push = 3.4, brake = 3.8, turn = 1.8} # metres a second it gains and loses in a second, and radians it turns
+const WALKS := {push = 3.4, brake = 3.8, turn = 1.8} # metres a second the brute gains and loses in a second, and radians the brute turns
 const RUNS := {push = 5.0, brake = 3.6, turn = 1.5}
-const CYCLE := 3.2 # metres that two steps take it on its knuckles
+const CYCLE := 3.2 # metres that two steps take the brute on the knuckles
 const SWING := 0.7 # share of that a foot is in the air
-const CRASH := 2.8 # running into a wall faster than this knocks it silly
+const CRASH := 2.8 # running into a wall faster than this knocks the brute silly
 const DAZED := 1.3
-const TEETER := 1.5 # seconds it hangs over the edge
-const MISSED := 0.9 # seconds to find its balance after a blow that hits nothing
-const HEADLONG := 13.0 # how fast it goes after its fist when you slip past that at the last moment
-const AHEAD := 0.65 # it only hits what's in front of it: the cosine of how far to the side you can be
-const KNEEL := 0.6 # losing its temper: down on one knee, up again, and beating its chest
+const TEETER := 1.5 # seconds the brute hangs over the edge
+const MISSED := 0.9 # seconds to find balance after a blow that hits nothing
+const HEADLONG := 13.0 # how fast the brute goes after the fist when the player slips past the fist at the last moment
+const AHEAD := 0.65 # the brute only hits what's in front of the brute: the cosine of how far to the side the player can be
+const KNEEL := 0.6 # the brute's rage: down on one knee, up again, and beating the chest
 const RISEN := 0.85
 const TANTRUM := 1.9
 const LEAP := {crouch = 0.6, air = 0.85, over = 1.5, high = 4.2, reach = 12.0, hurts = 30} # a boss jumps on you
-const FLOORED := 1.2 # seconds it lies on its back before it even tries to get up
-const GUARD := {time = 1.6, rest = 2.2} # an arm in front of its head, and how long until the next time
+const FLOORED := 1.2 # seconds the brute lies flat before the brute even tries to get up
+const GUARD := {time = 1.6, rest = 2.2} # an arm in front of the brute's head, and how long until the next time
 
-var going := Vector3.ZERO # how fast it means to go; every step adds and takes some
-var wild := 0.0 # 1 when it runs on its knuckles
+var going := Vector3.ZERO # how fast the brute means to go; every step adds and takes some
+var wild := 0.0 # 1 when the brute runs on the knuckles
 var charging := false
 var kneeling := 0.0
-var winded := 0.0 # seconds until it gets its breath back: somebody came at its chest, boots first
+var winded := 0.0 # seconds until the brute can breathe again: the player came at the brute's chest, boots first
 var teeter := 0.0
-var floored := 0.0 # seconds left of lying there, with its legs in the air
-var seized := -1 # which part of it the claw of the iron coffin has (vise.gd), or none
+var floored := 0.0 # seconds left of lying there, with the legs in the air
+var seized := -1 # which part of the brute the claw of the iron coffin has (vise.gd), or none
 var seized_at := Vector3.ZERO # and where that claw is
-var pull_to := Vector3.ZERO # where it's made to stand meanwhile
+var pull_to := Vector3.ZERO # where the brute is made to stand meanwhile
 var over := Vector3.ZERO # which way the edge is
-var guard := -9.0 # seconds left of holding an arm up; below 0, since it did
+var guard := -9.0 # seconds left of holding an arm up; below 0, seconds since the brute did
 var guarding := 0 # with which
-var lifting := false # the hurler has its hands full
+var lifting := false # the hurler has full hands
 var here_was := Vector3.ZERO
 var sag := Arena.Player.Spring.new(130, 12) # the knees give
 var swings := [Arena.Player.Spring.new(26, 2.8), Arena.Player.Spring.new(26, 2.8)] # the arms: forwards, and out to the side
 var dust := Color.WHITE
 # What only the bosses of this weight do (ram.gd, hurler.gd)
-var act := "walk" # what it's doing, and since when
+var act := "walk" # what the boss is doing, and since when
 var t := 0.0
 var from_at := Vector3.ZERO # of a jump
 var to_at := Vector3.ZERO
 var landing: MeshInstance3D
-var ending := -1.0 # seconds since it died
-var headlong := false # you slipped past its fist at the last moment, so it goes after that with all of its weight (sidestep.gd)
-var outline := AnimatableBody3D.new() # what shots meet first, because it leans and swings far out of its hull
+var ending := -1.0 # seconds since the boss died
+var headlong := false # the player slipped past the fist at the last moment, so the brute goes after the fist at full weight (sidestep.gd)
+var outline := AnimatableBody3D.new() # what shots meet first, because the brute leans and swings far out of the hull
 
 func _ready() -> void:
 	super()
@@ -77,10 +77,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if parts and floored > 0 and health > 0:
 		lies(delta)
-	if act != "walk": # it finishes that first, before it goes under to come up nearer to you
+	if act != "walk": # the boss finishes the act first, before going under to come up nearer to the player
 		unseen = minf(unseen, LOST - 2 * delta)
 	super(delta)
-	if reeling > 0 and push.length() > CRASH and is_on_wall(): # it was still going
+	if reeling > 0 and push.length() > CRASH and is_on_wall(): # the brute was still going
 		var into := push
 		push = push.slide((get_wall_normal() * Vector3(1, 0, 1)).normalized())
 		charging = rage > 0 or headlong
@@ -89,7 +89,7 @@ func _physics_process(delta: float) -> void:
 		ploughs()
 	set_layers()
 
-# On its knuckles most of its hull is empty, so then only its outline stops shots.
+# On the knuckles most of the brute's hull is empty, so then only the outline stops shots.
 func set_layers() -> void:
 	var there := health > 0 and parts.is_empty()
 	var layer := Arena.ENEMY if there else 0
@@ -98,7 +98,7 @@ func set_layers() -> void:
 	layer = 0 if wild > 0.5 else Arena.ENEMY
 	if there and collision_layer != layer:
 		collision_layer = layer
-	if ending >= 0: # shots still tear at it, and go through
+	if ending >= 0: # shots still tear at the dying boss, and go through
 		collision_layer = Arena.DEAD if not parts else 0
 
 func shows() -> Array:
@@ -110,20 +110,20 @@ func show_as(a: int, _b: int, delta: float) -> void:
 	wild = a
 	set_layers()
 
-# It has made up its mind, and won't stop (ram.gd).
+# The boss has decided, and won't stop (ram.gd).
 func rams() -> bool:
 	return false
 
-# Crates don't stop it.
+# Crates don't stop the brute.
 func breaks_through() -> bool:
 	return rage > TANTRUM or headlong
 
 func heavy(what: String) -> float:
 	return lerpf(WALKS[what], RUNS[what], wild)
 
-# --- Where it goes ---
+# --- Where the brute goes ---
 
-# Straight at you when nothing is in between. It looks where it walks, not at you round a corner.
+# Straight at the player when nothing is in between. The brute looks where the brute walks, not at the player round a corner.
 func find_way(target: Vector3) -> void:
 	super(target)
 	if sees and not crawling and is_open(target):
@@ -135,7 +135,7 @@ func is_open(target: Vector3) -> bool:
 		var from := position + aside * side + Vector3.UP * 0.7
 		var to := target + aside * side + Vector3.UP * 0.7
 		var hit: Dictionary = arena.ray(from, to, Arena.SOLID | Arena.FENCE)
-		for k in 6: # it may go through crates
+		for k in 6: # the brute may go through crates
 			if hit and breaks_through() and crate_at(hit.position - hit.normal * 0.1):
 				from = hit.position - hit.normal * 0.1
 				hit = arena.ray(from, to, Arena.SOLID | Arena.FENCE)
@@ -160,9 +160,9 @@ func drive(want: Vector3, delta: float) -> void:
 		super(want, delta)
 		return
 	charging = (rage > TANTRUM and route.is_empty() and sees or rams()) and going.length() > CRASH
-	want *= clampf(0.3 + 0.7 * want.normalized().dot(-basis.z), 0.05, 1) # it can't walk sideways
+	want *= clampf(0.3 + 0.7 * want.normalized().dot(-basis.z), 0.05, 1) # the brute can't walk sideways
 	if strike < wind_up + STRIKE:
-		want *= 0.1 if not charging else 1.0 # plants its feet, or runs into the blow
+		want *= 0.1 if not charging else 1.0 # plants both feet, or runs into the blow
 	going = going.move_toward(want, (heavy("push") if want.length() > going.length() else heavy("brake")) * delta)
 	var was := going
 	velocity = Vector3(0, velocity.y - 18 * delta, 0) + going * surge()
@@ -172,7 +172,7 @@ func drive(want: Vector3, delta: float) -> void:
 	carry_off()
 	shoulder()
 
-# Falls forward onto each step, and nearly stops as it takes the weight.
+# Falls forward onto each step, and nearly stops as the leg takes the weight.
 func surge() -> float:
 	return lerpf((0.5 + cos(gait - 0.2) ** 2) / 0.866, 1.0, 1.0 if charging else wild)
 
@@ -232,7 +232,7 @@ func stumble(way: Vector3, secs: float) -> void:
 	going = Vector3.ZERO
 	turning = 0
 
-# It never walks through you. The blow is what hurts; this only carries you along. The iron coffin stands like a wall.
+# The brute never walks through the player. The blow is what hurts; carry_off only carries the player along. The iron coffin stands like a wall.
 func carry_off() -> void:
 	var me = arena.player
 	var to: Vector3 = (me.position - position) * Vector3(1, 0, 1)
@@ -253,7 +253,7 @@ func carry_off() -> void:
 	trunk.speed.x -= 4
 	arena.play("ram")
 
-# Whoever is in its way.
+# Every enemy in the brute's way.
 func shoulder() -> void:
 	if going.length() < 0.8 or Engine.get_physics_frames() % 5:
 		return
@@ -262,14 +262,14 @@ func shoulder() -> void:
 		if e == self or e.slams or e.boss or e.rising > 0 or e.parts or e.upset or e.volts or e.reeling > 0 or e.getting_up > 0 or e.frozen > 0:
 			continue
 		var side := 1.0 if (e.position - position).dot(basis.x) > 0 else -1.0
-		var wilds: bool = rage > 0 or charging # then it doesn't care where they go
+		var wilds: bool = rage > 0 or charging # then the brute doesn't care where the shoved enemies go
 		if not wilds and Brink.edge(e, way * 0.4 + basis.x * side): # to the side that has some roof left
 			side = -side
 		trunk.speed.y += side * 4
 		swings[int(side > 0)].speed += Vector3(9, 0, side * 3)
 		arena.play("shoulder", e.position)
 		var off_to := (way + basis.x * side * 0.8).normalized()
-		if (wild > 0.5 or charging) and going.length() > CRASH and [2.5, 5.0].all(func(far: float) -> bool: return arena.map.get(arena.cell_of(e.position + off_to * far), " ") != " "): # not off the roof, that's for you to do
+		if (wild > 0.5 or charging) and going.length() > CRASH and [2.5, 5.0].all(func(far: float) -> bool: return arena.map.get(arena.cell_of(e.position + off_to * far), " ") != " "): # not off the roof, pushing enemies off is the player's job
 			e.launch(off_to, 8)
 			return # one at a time: a body that goes limp is a lot of work
 		elif wilds or not Brink.edge(e, way * 0.4 + basis.x * side):
@@ -284,11 +284,11 @@ func launch(dir: Vector3, power: float) -> void:
 	super(over, 20)
 	var chest_high := position + Vector3.UP * 0.9
 	var walled: bool = not arena.ray(chest_high, chest_high + over * 1.8, Arena.WORLD).is_empty()
-	toss = over * (6.5 if walled else 3.5) # over the parapet, or down a gap and not across it
+	toss = over * (6.5 if walled else 3.5) # over the parapet, or down a gap and not across the gap
 	shove(toss + Vector3.UP * (6.8 if walled else 3.0))
-	slips_through(0.35) # it's leaning into the parapet, which would hold it back
+	slips_through(0.35) # the brute is leaning into the parapet, which would hold the brute back
 
-# Four tons came at it, with jets behind them: its feet leave the floor and it comes down on its back (mech.gd). Those behind it fall too.
+# Four tons with jets came at the brute: the brute's feet leave the floor and the brute comes down flat on the back (mech.gd). Enemies behind the brute fall too.
 func bowled(way: Vector3) -> void:
 	if teeter > 0 or boss:
 		launch(way, 20)
@@ -309,17 +309,17 @@ func bowled(way: Vector3) -> void:
 	kneeling = 0
 	going = Vector3.ZERO
 	shove(way * 4.2 + Vector3.UP * 2.8)
-	var over := Vector3.UP.cross(way) * 4.4 # its head goes first
+	var over := Vector3.UP.cross(way) * 4.4 # the brute's head goes first
 	for b in parts:
 		b.angular_velocity = over
 		b.linear_velocity += over.cross(b.position - parts[0].position)
 	arena.play("brute_cut", position)
 
-# On its back like a beetle: arms and legs beat the air, and the chest heaves.
+# On the back like a beetle: arms and legs beat the air, and the chest heaves.
 func lies(delta: float) -> void:
 	if resting <= 0:
 		return
-	if floored == FLOORED: # the chest empties as the weight settles on its back
+	if floored == FLOORED: # the chest empties as the weight settles on the brute's back
 		arena.play("brute_flat", parts[0].position)
 	floored -= delta
 	if Engine.get_physics_frames() % 11 == 0:
@@ -338,7 +338,7 @@ func stagger(way: Vector3, power: float) -> void:
 		push *= 0.5
 		going = Vector3.ZERO
 
-# Down on a knee for two seconds, with all its air gone. It doesn't make it any wilder.
+# Down on a knee for two seconds, with no air left. The knee doesn't make the brute any wilder.
 func buckles() -> void:
 	if kind == "brute" and not crawling and health > 0 and not parts:
 		winded = 2.4
@@ -352,9 +352,9 @@ func hurt(amount: int, head := false) -> void:
 		guarding = 1 if armless(3) else randi() % 2 if not armless(5) else 0
 		guard = GUARD.time
 
-# --- Losing its temper ---
+# --- The brute's rage ---
 
-# With an arm or its head in that claw: it throws itself back, and hammers on the steel.
+# With an arm or the head in that claw: the brute pulls back, and hammers on the steel.
 func pulls(delta: float) -> void:
 	strike = 9.0
 	attack = maxf(attack, 1.2)
@@ -370,14 +370,14 @@ func pulls(delta: float) -> void:
 	stride += going.length() * delta * 1.2 + delta
 	walk()
 
-# Not at what's beside or behind it.
+# Not at what's beside or behind the brute.
 func fights() -> bool:
 	return super() and (crawling or absf(off) < 1.0)
 
 func reach_out() -> float:
 	return super() + (going.length() * wind_up * 0.4 if charging else 0.0)
 
-# Whether it's too busy to do anything else: hanging over the edge, or down on one knee and then beating its chest.
+# Whether the brute is too busy to do anything else: hanging over the edge, or down on one knee and then beating the chest.
 func temper(delta: float) -> bool:
 	guard -= delta
 	if kind != "brute" or crawling:
@@ -445,10 +445,10 @@ func temper(delta: float) -> bool:
 			trunk.speed += Vector3(1.6, side * -2.5, 0)
 	return true
 
-# A blow that shakes the floor and sends you flying, if you're still there. If not, it goes after its own fist.
+# A blow that shakes the floor and sends the player flying, if the player is still there. If not, the brute goes after the brute's own fist.
 func slam(dist: float) -> void:
 	var me = arena.player
-	if arena.coop and lives_here(): # it shakes the floor for everybody, and hits whoever stands there
+	if arena.coop and lives_here(): # the blow shakes the floor for everybody, and hits every player who stands there
 		arena.coop.net.tell("slam", [tag, blow])
 	var ahead := position - basis.z * 1.3
 	var strong := strength()
@@ -463,13 +463,13 @@ func slam(dist: float) -> void:
 		if not boss:
 			stumble(going - basis.z * (3.0 if not headlong else HEADLONG), MISSED if not headlong else MISSED * 1.5)
 		return
-	going = Vector3.ZERO # that stopped it
+	going = Vector3.ZERO # the hit stopped the brute
 	me.hurt(maxi(int(damage * strong), 1), position)
 	me.velocity += ((me.position - position) * Vector3(1, 0, 1)).normalized() * 10 * strong + Vector3.UP * 3.6
 
-# After its own fist, over whoever stands there. They get what was meant for you.
+# After the brute's own fist, over every enemy who stands there. Enemies in the way get what was meant for the player.
 func ploughs() -> void:
-	if strike < wind_up + STRIKE and reeling <= 0: # it's still coming down
+	if strike < wind_up + STRIKE and reeling <= 0: # the fist is still coming down
 		return
 	if reeling <= 0 or push.length() < 1.2 or parts or teeter > 0:
 		headlong = false
@@ -490,7 +490,7 @@ func ploughs() -> void:
 			e.shove(way * 10 + Vector3.UP * 5)
 		return # one a step
 
-# --- How it moves ---
+# --- How the brute moves ---
 
 func shamble(moved: float) -> void:
 	if crawling:
@@ -506,7 +506,7 @@ func strays(k: int) -> bool:
 func on_knuckles() -> bool:
 	return rage > TANTRUM
 
-# As in enemy.gd, with far more weight in it.
+# As in enemy.gd, with far more weight in the walk.
 func walk() -> void:
 	close = true
 	var delta := keep_step(5.5, 9.0)
@@ -520,7 +520,7 @@ func walk() -> void:
 	var phi := gait / TAU
 	var go := clampf(flow.length() / 1.3, 0.25, 1)
 	var s := sin(gait)
-	var onto := cos(gait + 0.55) # the leg that carries it: 1 right, -1 left
+	var onto := cos(gait + 0.55) # the leg that carries the brute: 1 right, -1 left
 	var swing := lerpf(airy(), SWING, wild)
 	var ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	var into := body.global_transform.affine_inverse()
@@ -546,7 +546,7 @@ func walk() -> void:
 	var bent := bearing(seat, lean, go)
 	seat = bent[0]
 	lean = bent[1]
-	if guard > 0 and wild < 0.5: # that shoulder comes forwards, and the head goes behind it
+	if guard > 0 and wild < 0.5: # the shoulder of the guarding arm comes forwards, and the head goes behind the arm
 		lean += Vector3(-0.15, (guarding * 2 - 1) * 0.6, 0)
 	for k in 2: # a leg that was hit
 		give[k] = maxf(give[k] - delta * 1.6, 0)
@@ -568,7 +568,7 @@ func walk() -> void:
 
 	trunk.stiff = lerpf(90, 420, wild)
 	trunk.damp = lerpf(9, 32, wild)
-	if hits and down() > 0: # thrown into it
+	if hits and down() > 0: # thrown into the blow
 		trunk.at = trunk.at.lerp(lean, 0.45)
 		trunk.speed = Vector3.ZERO
 	trunk.step(lean, delta)
@@ -594,23 +594,23 @@ func walk() -> void:
 	for k in 2:
 		carry_arm(k, chest, s * go, gained, delta, into, phi)
 
-# How a boss holds itself, whatever it's doing: hips and chest.
+# How a boss holds hips and chest, whatever the boss is doing.
 func bearing(seat: Vector3, lean: Vector3, _go: float) -> Array:
 	return [seat, lean]
 
-# And whether it has something to do with this arm.
+# And whether the boss has a use for this arm.
 func uses_arm(k: int, _chest: Quaternion, into: Transform3D) -> bool:
 	if seized < 0:
 		return false
 	var side := k * 2 - 1.0
 	var held_there := seized == 8 + k * 2
-	if seized == 1 and k == 1: # or the player wouldn't see its face
+	if seized == 1 and k == 1: # or the player wouldn't see the brute's face
 		return false
 	var beat := absf(sin(clock * 7 + k)) * 0.35
 	reach(3 + k * 2, into * seized_at + (Vector3.ZERO if held_there else Vector3(side * 0.3, 0.1 + beat, 0.1)), Vector3(side, 0.4, 0.3), 0.6 if held_there else 0.35)
 	return true
 
-# Dead weight on a rope, unless it does something with it.
+# Dead weight on a rope, unless the brute uses the arm.
 func carry_arm(k: int, chest: Quaternion, s: float, gained: Vector3, delta: float, into: Transform3D, phi: float) -> void:
 	var side := k * 2 - 1.0
 	var i := 3 + k * 2
@@ -630,7 +630,7 @@ func carry_arm(k: int, chest: Quaternion, s: float, gained: Vector3, delta: floa
 		turn(i + LOWER, 0.2, 0, 0, 0.4)
 	elif guard > 0 and k == guarding:
 		reach(i, in_body(pieces[1].node).origin + Vector3(-side * 0.1, 0.24, -0.34), Vector3(side, -0.8, -0.3), 0.3)
-	elif kneeling > 0.3 and k == 0: # props itself up
+	elif kneeling > 0.3 and k == 0: # the arm props the brute up
 		reach(i, Vector3(-0.34, 0.13, -0.5), Vector3(-1, 0.3, 0.5), 0.35)
 	else:
 		hang(k, chest, arm)
@@ -639,18 +639,18 @@ func hang(k: int, chest: Quaternion, arm: Object) -> void:
 	bring(3 + k * 2, chest.inverse() * Quaternion.from_euler(Vector3(arm.at.x, 0, arm.at.z)), 0.45)
 	turn(8 + k * 2, clampf(0.4 - arm.speed.x * 0.09, 0.06, 1.3), 0, 0, 0.3)
 
-# --- Blows: the fist drags back and goes up, hangs there, and brings everything down with it ---
+# --- Blows: the fist drags back and goes up, hangs there, and brings everything down with the fist ---
 
-func down() -> float: # 0 while it draws back, 1 when the fist is on the floor
+func down() -> float: # 0 while the fist draws back, 1 when the fist is on the floor
 	var t := clampf((strike - wind_up + 0.12) / 0.18, 0, 1)
 	return t * t
 
 func heave(lean: Vector3) -> Vector3:
 	if strike < 0.03 and blow != 2 and armless(3 + blow * 2): # not with a stump
 		blow = 1 - blow
-	var twist := 0.0 if blow == 2 else 0.75 if blow else -0.75 # the side it hits with goes back, then all the way round
+	var twist := 0.0 if blow == 2 else 0.75 if blow else -0.75 # the side the brute hits with goes back, then all the way round
 	var back := smoothstep(0, wind_up * 0.8, strike)
-	var up := smoothstep(wind_up + 0.32, wind_up + STRIKE, strike) # hauls itself up again
+	var up := smoothstep(wind_up + 0.32, wind_up + STRIKE, strike) # the brute hauls the body up again
 	return lean.lerp(Vector3(0.36, -twist, twist * 0.25), back).lerp(Vector3(-1.12, twist * 0.8, 0), down()).lerp(lean, up * 0.8)
 
 func strike_with(k: int, chest: Quaternion) -> void:
@@ -660,11 +660,11 @@ func strike_with(k: int, chest: Quaternion) -> void:
 		reach(i, Vector3(side * (0.2 if blow == 2 else 0.02), 0.13, -0.95), Vector3(side, 0.5, 0.2), 0.35 + down() * 0.5)
 		return
 	var t := smoothstep(0, wind_up * 0.85, strike)
-	var round := lerpf(0.1, 2.9, t) if blow == 2 else lerpf(0.0, -3.3, t) # both to the front, one behind its back and over the top
+	var round := lerpf(0.1, 2.9, t) if blow == 2 else lerpf(0.0, -3.3, t) # both to the front, one behind the brute's back and over the top
 	bring(i, chest.inverse() * Quaternion.from_euler(Vector3(round, 0, side * lerpf(0.3, 0.12, t))), 0.35)
 	turn(i + LOWER, 0.25 + 0.7 * t, 0, 0, 0.25)
 
-# --- What it does to the floor ---
+# --- What the brute does to the floor ---
 
 func foot_down(n: int) -> void:
 	var hard := lerpf(clampf(0.5 + flow.length() * 0.4, 0.5, 1.1), 1.4, wild)
@@ -676,7 +676,7 @@ func foot_down(n: int) -> void:
 	var far := position.distance_to(arena.player.position)
 	if rising > 0 or far > 14 or is_limb_gone(n):
 		return
-	if n % 2 == 0 or n < 2 and wild < 0.5: # on its knuckles two come down almost at once
+	if n % 2 == 0 or n < 2 and wild < 0.5: # on the knuckles two limbs come down almost at once
 		arena.play("knuckle" if n > 1 else "tread" if boss else "stomp", spots[n], 0.94 if boss else 1.0, minf(hard - 1, 0) * 8)
 	arena.player.shake = maxf(arena.player.shake, 0.72 * hard * clampf(1.15 - far / 12, 0, 1))
 	puff(spots[n], hard)
@@ -702,7 +702,7 @@ func puff(at: Vector3, much: float) -> void:
 	grit.slowest = 1.2
 	grit.fastest = 3.4 * much
 
-# Its own body, when it falls.
+# The brute's own body, when the body falls.
 func drops(at: Vector3) -> void:
 	puff(at, 2.5)
 	rattle(at, 4, 1.5)
@@ -749,7 +749,7 @@ func stand_still(delta: float, much := 6.0) -> void:
 func now(before: float, when: float) -> bool:
 	return before < when and t >= when
 
-# Down on its haunches, and through the air to where you are.
+# Down on the haunches, and through the air to where the player is.
 func leap(before: float, delta: float) -> void:
 	if t < LEAP.crouch:
 		face(arena.player.position - position, delta * 1.6)
@@ -792,7 +792,7 @@ func airborne(u: float) -> void:
 		turn(2 + k * 2, 0.9 - u * 0.4, 0, side * 0.3, 0.3)
 		turn(7 + k * 2, -1.5 + u, 0, 0, 0.3)
 
-# The middle of the nearest cell it can stand in.
+# The middle of the nearest cell the boss can stand in.
 func open_near(at: Vector3) -> Vector3:
 	var best: Vector3 = position
 	var least := INF
@@ -804,7 +804,7 @@ func open_near(at: Vector3) -> Vector3:
 				best = middle
 	return best
 
-# And the nearest it gets to by jumping, which is in front of a wall that's too close to you.
+# And the nearest place the boss gets to by jumping, which is in front of a wall when the wall is too close to the player.
 func lands_near(at: Vector3) -> Vector3:
 	for k in 7:
 		var there := open_near(at.lerp(position, k / 7.0))
@@ -812,7 +812,7 @@ func lands_near(at: Vector3) -> Vector3:
 			return there
 	return position
 
-# Whether it's above every wall between here and there when it jumps, with both its shoulders.
+# Whether the jumping boss is above every wall between here and there, with both shoulders.
 func gets_over(to: Vector3) -> bool:
 	var aside := (to - position).cross(Vector3.UP).normalized() * 0.6
 	for k in range(1, 24):
@@ -844,7 +844,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		_:
 			super(what, at, to, much)
 
-# It gets dark where it's going to come down.
+# The floor gets dark where the boss is going to come down.
 func mark_landing(at: Vector3, takes: float) -> void:
 	landing = MeshInstance3D.new()
 	landing.mesh = Arena.box_mesh(Vector3(1, 0.02, 1))
@@ -858,7 +858,7 @@ func mark_landing(at: Vector3, takes: float) -> void:
 	grows.parallel().tween_property(landing, "rotation:y", 1.2, takes)
 	grows.tween_callback(landing.queue_free)
 
-# It's dead, but not done: last_steps goes on from here, and the next floor waits for it.
+# The boss is dead, but not done: last_steps goes on from here, and the next floor waits for the boss.
 func bow_out() -> void:
 	health = 0
 	seized = -1
@@ -888,10 +888,10 @@ func falls_down(speed_now: Vector3, over := false) -> void:
 	shove(speed_now)
 	for b in parts:
 		b.collision_layer = Arena.DEAD
-		if over: # nothing holds it back
+		if over: # nothing holds the body back
 			b.collision_mask = 0
 
-# All the way down to the street. You hear it arrive.
+# All the way down to the street. The player hears the body arrive.
 func falls(delta: float) -> void:
 	position = parts[0].position + Vector3.DOWN * 0.9 * size
 	if position.y > ground - 4:

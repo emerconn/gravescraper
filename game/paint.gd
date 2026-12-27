@@ -1,9 +1,9 @@
 extends ShaderMaterial
-# The one shader for everything solid in the world, with the names a StandardMaterial3D has, so whoever changes one of these needn't
+# The one shader for everything solid in the world, with the names a StandardMaterial3D has, so code that changes a Paint needn't
 # know. Each further shader costs the browser 50 to 600 ms, and everything that comes to lie on the world (light, blood, rain) has to
-# go into all of them: so add to this one, and never make a second.
-# What a floor or wall is laid out of comes from two pictures (laid.gd). Here it's only put where it belongs, each block with a sharp
-# edge however near you are, and smaller ones fading into each other further off, so nothing crawls when you walk.
+# go into every shader: so add to this shader, and never make a second.
+# What a floor or wall is laid out of comes from two pictures (laid.gd). Here the picture is only put in place, each block with a sharp
+# edge however near the player is, and smaller blocks fading into each other further off, so nothing crawls when the player walks.
 
 const Laid := preload("res://game/laid.gd")
 
@@ -16,25 +16,25 @@ uniform float emission_energy_multiplier = 1.0;
 uniform float metallic = 0.0;
 uniform float roughness = 1.0;
 uniform sampler2D laid : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white; // colour, and how rough
-uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // which way it slopes, how high it is, and how much metal, or of its own colour
+uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // which way the block slopes, how high the block is, and how much metal, or of the block's own colour
 uniform sampler2D about : filter_linear, repeat_enable, hint_default_transparent; // what stands near, a dot for each cell: walls, graves, puddles
 uniform float wide = 0.0; // blocks the pictures cover. 0: there are none
 uniform float blocks = 32.0; // to a metre
-uniform float still = 1.0; // 1: they stay where they are in the world, 0: they go with what they're on
-uniform float top = 0.0; // how high up a wall they start, in metres
-uniform float grey = 1.0; // more than 1: for pictures that are only as grey as this, because the colour comes from what they're on
+uniform float still = 1.0; // 1: the blocks stay in place in the world, 0: the blocks go with the thing
+uniform float top = 0.0; // how high up a wall the blocks start, in metres
+uniform float grey = 1.0; // more than 1: for pictures that are only as grey as this number, because the colour comes from the thing under the picture
 uniform float edge = 0.0; // metres of a box's edges that are worn
-uniform float stands = 0.0; // 1: on a floor, so there's dirt at its foot
+uniform float stands = 0.0; // 1: on a floor, so there's dirt at the foot
 uniform float wet = 0.0;
-uniform float flesh = 0.0; // 1: it's somebody, and COLOR.a says what it's the colour of (tint.gd)
-uniform float like = 0.0; // or this says it, for something that's all one thing
+uniform float flesh = 0.0; // 1: a body, and COLOR.a says which material the colour is of (tint.gd)
+uniform float like = 0.0; // or `like` says the material, for something made of one material only
 uniform float frost = 0.0; // 1: ice (ice.gd)
-uniform float forged = 0.0; // 1: a gun in small blocks, each of which says what it's made of (forge.gd)
-uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in your hands, and how hot it is there (grime.gd)
+uniform float forged = 0.0; // 1: a gun in small blocks, and each block says what the block is made of (forge.gd)
+uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in the player's hands, and how hot the muzzle is (grime.gd)
 uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
-uniform vec4 been = vec4(0.0, 1.0, 0.0, 0.0); // blood on it, how dry that is, rain, and how much sky it mirrors
+uniform vec4 been = vec4(0.0, 1.0, 0.0, 0.0); // blood on the gun, how dry the blood is, rain, and how much sky the gun mirrors
 varying vec3 spot; // where on the gun, in metres
-uniform vec4 pale : source_color = vec4(1.0); // this one's own skin,
+uniform vec4 pale : source_color = vec4(1.0); // this body's own skin,
 uniform vec4 dyed : source_color = vec4(1.0); // and cloth
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
@@ -58,12 +58,12 @@ void vertex() {
 	vec3 big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	mat3 turn = mat3(MODEL_MATRIX[0].xyz / big.x, MODEL_MATRIX[1].xyz / big.y, MODEL_MATRIX[2].xyz / big.z);
 	vec3 p = VERTEX * big, world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, n = NORMAL;
-	if (flesh > 0.5) { // however big he is or swells, and not the same on every one of many small blocks
+	if (flesh > 0.5) { // however big the body is or swells, and not the same on every one of many small blocks
 		p = big.x > 0.3 ? VERTEX : p + 0.37 * (big.yzx + big.zxy) + 0.137 * float(INSTANCE_ID % 512);
 	}
 	high_up = world.y;
 	up = (turn * n).y;
-	if (UV2.x > 0.0) { // one of many boxes in one mesh (merge in arena.gd): it says itself where on it this is
+	if (UV2.x > 0.0) { // one of many boxes in one mesh (merge in arena.gd): the mesh says where on the box this point is
 		in_face = UV * big.x;
 		half_face = UV2 * big.x;
 		at = in_face;
@@ -90,12 +90,12 @@ void vertex() {
 			right = vec3(1.0, 0.0, 0.0);
 			under = vec3(0.0, -1.0, 0.0);
 		}
-		half_face = UV2.x < 0.0 || edge == 0.0 ? vec2(100.0) : abs(in_face); // every corner is as far from the middle. Less than 0: it's no box
+		half_face = UV2.x < 0.0 || edge == 0.0 ? vec2(100.0) : abs(in_face); // every corner is as far from the middle. Less than 0: the mesh is no box
 	}
 	if (still < 0.5) {
 		if (flesh > 0.5) {
 			at = in_face;
-		} else if (half_face.y > half_face.x + 0.0001) { // along it, as wood grows
+		} else if (half_face.y > half_face.x + 0.0001) { // along the box, as wood grows
 			in_face = in_face.yx;
 			half_face = half_face.yx;
 			vec3 was = right;
@@ -104,7 +104,7 @@ void vertex() {
 		}
 		vec2 other = fract(half_face * vec2(37.7, 91.3) + up * 0.37 + float(INSTANCE_ID & 1023) * vec2(0.618, 0.755)); // no two the same
 		if (flesh < 0.5) {
-			at = in_face + half_face + floor(other * wide) / blocks; // the first block begins at its corner
+			at = in_face + half_face + floor(other * wide) / blocks; // the first block begins at the box's corner
 		}
 		right = turn * right;
 		under = turn * under;
@@ -138,7 +138,7 @@ void fragment() {
 				float worn = clamp((wide_ * (0.35 + 1.1 * high) - to_edge) / dot_ + 0.5, 0.0, 1.0) * clamp(wide_ / dot_, 0.0, 1.0);
 				paint *= 1.0 + worn * mix(0.32, 0.85, metallic); // rubbed bare
 				rough *= 1.0 - worn * 0.25;
-				slope += (off.x < off.y ? vec2(sign(in_face.x), 0.0) : vec2(0.0, sign(in_face.y))) * worn * 0.5; // and round, so it catches the light
+				slope += (off.x < off.y ? vec2(sign(in_face.x), 0.0) : vec2(0.0, sign(in_face.y))) * worn * 0.5; // and round, so the edge catches the light
 			}
 			if (stands > 0.5 && abs(up) < 0.5) { // splashed and kicked, all along the floor
 				float foot = mod(high_up + 0.03, 6.0);
@@ -155,7 +155,7 @@ void fragment() {
 				vec4 near = texture(about, at / 128.0);
 				vec3 earth = vec3(0.14, 0.107, 0.075) * (0.6 + 0.6 * high);
 				paint = mix(paint, earth, clamp((near.g - 0.32 - high * 0.35) * 7.0, 0.0, 1.0)); // dug out of a grave
-				float dirt = clamp((near.r - 0.1 - high * 0.36) * 5.0, 0.0, 1.0) * 0.55; // it's never swept along the walls
+				float dirt = clamp((near.r - 0.1 - high * 0.36) * 5.0, 0.0, 1.0) * 0.55; // dirt is never swept along the walls
 				paint = mix(paint, vec3(0.06, 0.052, 0.042), dirt);
 				rough = mix(rough, 1.0, dirt);
 				metal *= 1.0 - dirt;
@@ -164,26 +164,26 @@ void fragment() {
 				rough = mix(rough * (1.0 - wet * 0.35), 0.17, pool);
 				metal *= 1.0 - pool;
 				slope *= 1.0 - pool * 0.7;
-			} else if (up < -0.5) { // in its own shade
+			} else if (up < -0.5) { // in the shade of the box
 				paint *= 0.55;
 			}
 		}
-		// NEXT: blood that stays (a map of the floor from above) goes here. It fills what lies low first: high is 0 at the bottom of a seam.
+		// NEXT: blood that stays (a map of the floor from above) goes here. Blood fills what lies low first: high is 0 at the bottom of a seam.
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier;
 	if (forged > 0.5) {
-		paint *= COLOR.rgb; // written as you see it, or there would be only three kinds of black
-		metal = max(in_face.x, 0.0); // less than 0: how much it glows
+		paint *= COLOR.rgb; // written as the player sees the colour, or there would be only three kinds of black
+		metal = max(in_face.x, 0.0); // less than 0: how much the block glows
 		rough = in_face.y;
 		shine += paint * max(-in_face.x, 0.0);
 		float close = 1.0 - smoothstep(1.25, 1.55, length(VERTEX)); // what's in your hands, and not what hangs on a wall
 		if (close > 0.01) {
-			vec3 c = floor((spot - NORMAL * 0.0001) / 0.006); // a block of it
+			vec3 c = floor((spot - NORMAL * 0.0001) / 0.006); // a block of the gun
 			float a = rnd(c.xy + c.z * 17.0), b = rnd(c.yz * 3.0 + c.x * 29.0 + 5.0);
 			vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, off = here - muzzle.xyz;
 			float back = -dot(off, barrel), beside = length(off + barrel * back);
-			if (metal > 0.2) { // towers and their windows, along the steel
+			if (metal > 0.2) { // towers and lit windows, along the steel
 				vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
 				float round_ = atan(r.x, r.z) * 7.0, high = r.y / max(length(r.xz), 0.05), tower = rnd(vec2(floor(round_), 3.0));
 				float lit = step(0.72, rnd(vec2(floor(round_ * 5.0), floor(high * 22.0)))) * step(high, 0.15 + tower * 0.9) * step(-0.12, high);
@@ -201,7 +201,7 @@ void fragment() {
 				}
 			}
 			float cloud = 0.5 + 0.5 * sin(c.x * 0.23 + sin(c.z * 0.15) * 2.2) * sin(c.y * 0.29 + c.z * 0.12 + 1.3);
-			if (cloud * 0.6 + a * 0.4 < been.x * close * (1.12 - 0.5 * smoothstep(0.0, 0.6, back))) { // blood, most of it in front
+			if (cloud * 0.6 + a * 0.4 < been.x * close * (1.12 - 0.5 * smoothstep(0.0, 0.6, back))) { // blood, most of the blood in front
 				paint = mix(vec3(0.46, 0.004, 0.004), vec3(0.14, 0.022, 0.014), been.y) * (0.65 + 0.6 * b);
 				metal = 0.0;
 				rough = mix(0.14, 0.85, been.y);
@@ -224,33 +224,33 @@ void fragment() {
 			float here = smoothstep(-0.05, 0.3, sin(q.x * 8.0 + 1.3) * sin(q.y * 7.0 + 0.4));
 			paint *= pale.rgb * (0.9 + 0.17 * a - 0.22 * step(0.95, a));
 			paint = mix(paint, paint * vec3(0.52, 0.42, 0.66), (1.0 - smoothstep(0.05, 0.16, vein)) * here * 0.85);
-			rough = 0.62 - 0.2 * a - wet * 0.26; // it runs down them
+			rough = 0.62 - 0.2 * a - wet * 0.26; // rain runs down the skin
 			NORMAL = normalize(NORMAL + (right * (a - 0.5) + under * (fract(a * 37.0) - 0.5)) * (0.12 + 0.2 * wet) * (1.0 - far));
-		} else if (of > 0.37) { // wet: clots, and it glistens
+		} else if (of > 0.37) { // wet: clots, and the flesh glistens
 			vec2 lump = floor((c + 2.0 * vec2(sin(c.y * 0.9), sin(c.x * 1.3))) / 3.0); // clots, each as big as three pores or so
 			float b = mix(rnd(lump + 71.0), 0.5, far);
 			paint *= 0.52 + 0.45 * a + 0.55 * b * b;
 			float bleeds = 1.0 - smoothstep(0.36, 0.5, paint.g / max(paint.r, 0.001)); // brains don't
-			paint *= mix(vec3(1.0), vec3(1.5, 0.45, 0.45), bleeds); // only red, and so is what shines on it, or a lamp makes rust of it
+			paint *= mix(vec3(1.0), vec3(1.5, 0.45, 0.45), bleeds); // only red, and so is what shines on the flesh, or a lamp makes rust of the red
 			metal = 0.6 * bleeds;
 			rough = 0.2 + 0.26 * b + 0.06 * a;
 			SPECULAR = 0.6;
 			vec2 slope = (vec2(b, fract(b * 57.0)) - 0.5) * 0.42 + (vec2(a, fract(a * 37.0)) - 0.5) * 0.07;
 			NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * (1.0 - far));
-		} else if (of > 0.17) { // bone: cracks, and what stuck in them
+		} else if (of > 0.17) { // bone: cracks, and what stuck in the cracks
 			float crack = abs(sin(q.x * 47.0 + sin(q.y * 61.0) * 1.3));
 			paint *= 0.88 + 0.2 * a;
 			paint = mix(paint, paint * vec3(0.5, 0.3, 0.24), (1.0 - smoothstep(0.04, 0.14, crack)) * 0.8 * (1.0 - far * 0.6));
 			rough = 0.5;
-		} else { // it glows by itself
+		} else { // the block glows without a lamp
 			paint *= 0.75 + 0.5 * a;
 			shine = max(shine, paint * 0.85);
 		}
-		// What's done to them shows in what they glow with: fire is only in the cracks, and blue is ice.
+		// What's done to a body shows in how the body glows: fire is only in the cracks, and blue is ice.
 		if ((emission.r + emission.b) * emission_energy_multiplier > 0.01) {
 			float line = abs(sin(q.x * 33.0 + sin(q.y * 23.0) * 2.1) * sin(q.y * 35.0 + sin(q.x * 19.0) * 1.7));
 			float ice = smoothstep(0.05, 0.42, (emission.b - emission.r) * emission_energy_multiplier);
-			if (emission.r > 0.7 && emission.g < 0.15) { // it was hit, and that shines through skin more than through cloth
+			if (emission.r > 0.7 && emission.g < 0.15) { // the body was hit, and the hit shines through skin more than through cloth
 				shine *= 0.45 + 2.4 * dot(paint, vec3(0.34));
 			} else if (emission.r > 0.7 && emission.b < 0.1 && emission.g > 0.2) {
 				float where = smoothstep(-0.35, 0.45, sin(q.x * 9.0 + 2.0) * sin(q.y * 7.0 + q.x * 3.0));
@@ -267,7 +267,7 @@ void fragment() {
 			}
 		}
 	}
-	if (frost > 0.5) { // plates of ice. You look into it: what's in there moves against its surface when you do. in_face: which plate, and how far from its edge
+	if (frost > 0.5) { // plates of ice. The player looks into the ice: what's in there moves against the surface when the player does. in_face: which plate, and how far from the plate's edge
 		vec2 slant = vec2(dot(VIEW, right), dot(VIEW, under)) / max(dot(VIEW, NORMAL), 0.3);
 		vec2 p = at * 56.0, c = floor(p), deep = floor((at - slant * 0.05) * 56.0), q = deep / 56.0;
 		float far = clamp(length(fwidth(p)) * 0.75 - 0.3, 0.0, 1.0), crumb = step(1.0, in_face.x);
@@ -276,7 +276,7 @@ void fragment() {
 		float line = abs(sin(q.x * 8.0 + sin(q.y * 13.0) * 1.7) * sin(q.y * 9.0 + sin(q.x * 12.0) * 1.6));
 		float crack = (1.0 - smoothstep(0.012, 0.05, line)) * (0.5 + 0.5 * b);
 		float rim = 1.0 - smoothstep(0.002, 0.009 + 0.012 * plate, in_face.y + 0.008 * (a - 0.5)); // broken edges are white
-		float dust = step(0.55 + 0.4 * plate, a) * step(0.62, fract(plate * 5.0)) * (1.0 - far); // and on some of them frost has settled
+		float dust = step(0.55 + 0.4 * plate, a) * step(0.62, fract(plate * 5.0)) * (1.0 - far); // and on some plates frost has settled
 		paint = mix(vec3(0.012, 0.07, 0.115), vec3(0.15, 0.4, 0.52), milk * (0.55 + 0.45 * b)) * (0.55 + 0.9 * plate);
 		paint += vec3(0.36, 0.58, 0.68) * crack * 0.7 + vec3(0.5, 0.7, 0.78) * step(0.975, b) * (1.0 - far); // and bubbles
 		paint = mix(paint, vec3(0.7, 0.86, 0.94), clamp(rim * 0.62 + dust * 0.5 + crumb * 0.75, 0.0, 0.9));
@@ -286,20 +286,20 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (right * tilt.x + under * tilt.y) * 0.14 * (1.0 - far));
 		float grain = rnd(c + 91.0), when = fract(grain * 57.0) * 6.283; // and some grains flash as you pass, each from another side
 		float glint = step(0.92, grain) * pow(max(sin(when + dot(slant, vec2(cos(when * 3.0), sin(when * 3.0))) * 7.0 + TIME * (0.5 + fract(grain * 13.0))), 0.0), 20.0) * (1.0 - far * 0.6);
-		shine = paint * 0.24 + vec3(0.75, 0.93, 1.0) * glint * 1.9; // a little light of its own, or nobody would see it on a dark floor
+		shine = paint * 0.24 + vec3(0.75, 0.93, 1.0) * glint * 1.9; // a little light from the ice, or nobody would see the ice on a dark floor
 	}
 	ALBEDO = paint;
 	EMISSION = shine;
 	METALLIC = metal;
 	ROUGHNESS = rough;
-	// NEXT: light of our own that stops at walls. IRRADIANCE = vec4(lit / shut, shut) adds it to the air's and takes that away where no sky is.
+	// NEXT: light of our own that stops at walls. IRRADIANCE = vec4(lit / shut, shut) adds the light to the air's light and takes the air's light away where no sky is.
 	// NEXT: a skyline to reflect. RADIANCE = vec4(what's seen along reflect(-VIEW, NORMAL), 1.0); the engine does roughness, metal and angle.
 }
 """
 
 static var one: Shader
 
-# @export, or duplicate() forgets them
+# @export, or duplicate() forgets the variables
 @export var albedo_color := Color.WHITE:
 	set(v):
 		albedo_color = v
@@ -320,8 +320,8 @@ static var one: Shader
 	set(v):
 		roughness = v
 		set_shader_parameter("roughness", v)
-@export var kind := "" # what it's laid out of, or nothing
-@export var how := {} # everything else that's set
+@export var kind := "" # what the thing is laid out of, or nothing
+@export var how := {} # every other setting
 
 func _init() -> void:
 	if not one:
@@ -334,14 +334,14 @@ func sets(what: Dictionary) -> void:
 	for k: String in what:
 		set_shader_parameter(k, what[k])
 
-# A floor in its own colours. The mason also says what stands on it (Laid.about).
+# A floor in the floor's own colours. The mason also says what stands on the floor (Laid.about).
 static func ground(what: String, base: Color, line: Color, wet := 0.0) -> ShaderMaterial:
 	var m: ShaderMaterial = new()
 	m.lay(what, base, line)
 	m.sets({wet = wet})
 	return m
 
-# A wall or a parapet, laid out of one thing from end to end. top: how high it is, so that it begins with a whole stone there.
+# A wall or a parapet, laid out of one material from end to end. top: how high the wall is, so that the wall begins with a whole stone there.
 static func wall(what: String, color: Color, top := 0.0, more := {}) -> ShaderMaterial:
 	var m: ShaderMaterial = new()
 	m.lay(what)
@@ -350,7 +350,7 @@ static func wall(what: String, color: Color, top := 0.0, more := {}) -> ShaderMa
 	m.sets(more)
 	return m
 
-# A single thing: its grain goes with it, and its edges are worn.
+# A single thing: the grain goes with the thing, and the edges are worn.
 static func thing(what: String, color: Color, metal := 0.0, rough := 1.0, more := {}) -> ShaderMaterial:
 	var m := wall(what, color, 0.0, {still = 0.0, edge = 0.022, stands = 1.0})
 	m.metallic = metal
@@ -366,24 +366,24 @@ func lay(what: String, base := Laid.GREY, line := Laid.DARK) -> void:
 	set_shader_parameter("wide", float(made[0].get_width())) # a whole number is forgotten by duplicate()
 	set_shader_parameter("grey", 1.0 if base != Laid.GREY else 1 / Laid.GREY.r)
 
-# Somebody's body: every corner of it says what it's made of. Skin of your own and cloth of your own: `pale` and `dyed`.
+# A body: every corner of the body says what the corner is made of. Each body has separate skin and cloth: `pale` and `dyed`.
 static func body() -> ShaderMaterial:
 	var m: ShaderMaterial = new()
 	m.set_shader_parameter("flesh", 1.0)
 	m.set_shader_parameter("still", 0.0)
 	return m
 
-# The same for something that moves: what it's made of goes with it.
+# The same for something that moves: the pattern goes with the thing.
 func loose() -> ShaderMaterial:
 	var m: ShaderMaterial = duplicate()
 	m.sets({still = 0.0, edge = 0.022})
 	return m
 
-# Everything but its colour. What has the same can be drawn together (ink in arena.gd).
+# Everything but the colour. Things with the same answer can be drawn together (ink in arena.gd).
 func alike() -> Array:
 	return [kind, snappedf(metallic, 0.2), how.get("top", 0.0), how.get("still", 1.0), how.get("edge", 0.0), how.get("stands", 0.0), how.get("blocks", 32.0)]
 
-# What it's probably made of, by its colour.
+# What the thing is probably made of, by the colour.
 static func guess(color: Color, metal: float) -> String:
 	if metal > 0.12:
 		return "steel"

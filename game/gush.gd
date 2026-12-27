@@ -1,11 +1,11 @@
 extends MultiMeshInstance3D
-# Blood in the air as one piece of something wet: ropes, sheets and arcs, which stretch, get thin and tear into drops. All of it is one
+# Blood in the air as one piece of something wet: ropes, sheets and arcs, which stretch, get thin and tear into drops. All the blood is one
 # mesh like in bits.gd, written once and moved by the shader. Each has 60 blocks:
 #   jet    five ropes of twelve, one after another out of the wound: what a bullet does
-#   sheet  six rows of ten, which split into strands and those into drops: a shotgun, a blow, a body bursting
-#   arc    two strands of thirty that fly side by side and stay one long curve: a blade. `across` is the way it's drawn out
+#   sheet  six rows of ten, which split into strands and the strands into drops: a shotgun, a blow, a body bursting
+#   arc    two strands of thirty that fly side by side and stay one long curve: a blade. `across` is the way the arc is drawn out
 #   spurt  three ropes of twenty that pump: where something came off, one after another
-# How thick a block is follows from how far it has been drawn out, and its colour from how thick it is.
+# How thick a block is follows from how far the block has been drawn out, and the block's colour from how thick the block is.
 const Bits := preload("res://game/bits.gd")
 const EACH := 60
 const MOST := 170
@@ -22,14 +22,14 @@ vec3 fly(vec3 way, float t, float fall) { // from the wound
 	return way * t + upwards * fall * t * t * 0.5;
 }
 void vertex() {
-	// Its speed, [when, for how long, how thick], [dice, which kind, how it falls] and where. Then the way across, and how wide it goes.
+	// The gush's speed, [when, for how long, how thick], [dice, which kind, how the gush falls] and where. Then the way across, and how wide the gush goes.
 	mat4 m = MODEL_MATRIX;
 	float fast = length(m[0].xyz), age = now - m[1].x, life = m[1].y, size = m[1].z, seed = m[2].x, fall = m[2].z;
 	float wide = INSTANCE_CUSTOM.x, reach = INSTANCE_CUSTOM.y, ground = INSTANCE_CUSTOM.z;
 	int kind = int(m[2].y + 0.5), id = int(UV.x);
 	vec3 way = m[0].xyz / max(fast, 0.001);
 	vec3 across = normalize(COLOR.rgb - way * dot(COLOR.rgb, way) + vec3(0.0001, 0.0, 0.0002)), flat_up = normalize(cross(way, across));
-	int row = kind == 0 ? id % 12 : kind == 1 ? id / 10 : kind == 2 ? id % 30 : id % 20; // along it
+	int row = kind == 0 ? id % 12 : kind == 1 ? id / 10 : kind == 2 ? id % 30 : id % 20; // along the strand
 	int strand = kind == 0 ? id / 12 : kind == 1 ? id % 10 : kind == 2 ? id / 30 : id / 20;
 	vec3 own = rnd(seed + float(id) + 991.0), whole = rnd(seed + float(strand) * 17.0 + 3.0);
 	float u = age / life;
@@ -120,7 +120,7 @@ void fragment() {
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 2.0);
 	ALBEDO = paint;
 	ROUGHNESS = 1.0;
-	EMISSION = lit + paint * (0.2 + 0.4 * thin * (0.3 + rim)); // it's never lost in the dark, and light comes through where it's thin
+	EMISSION = lit + paint * (0.2 + 0.4 * thin * (0.3 + rim)); // the blood is never lost in the dark, and light comes through where the blood is thin
 }
 """ + Bits.WET
 
@@ -132,7 +132,7 @@ func _ready() -> void:
 	swarm = Bits.Swarm.new(self, LOOK, Bits.blocks(EACH), MOST)
 	arena.bits.swarms.append(swarm)
 
-# Blood leaves somebody. The pellets of one load, and all that hits the same place at once, make one big gush.
+# Blood leaves a body. The pellets of one load, and all shots that hit the same place at once, make one big gush.
 func pour(at: Vector3, dir: Vector3, power: float, how: String, across: Vector3) -> void:
 	for w in waiting:
 		if w.at.distance_to(at) < 0.5 and w.how == how:
@@ -158,11 +158,11 @@ func _process(_delta: float) -> void:
 				throw("jet", w.at, (w.dir * 0.4 + Vector3.UP * randf_range(0.5, 1.0)).normalized() * fast * 1.1, 0.05, 0.6, 0.85)
 			_:
 				throw("jet", w.at, (w.dir + Vector3.UP * randf_range(0.1, 0.4)).normalized() * fast * 1.1, 0.034 + 0.014 * minf(much, 2), 0.3, randf_range(0.6, 0.85))
-				if much > 0.28: # and some comes back out, or whoever you shot hides it all from you
+				if much > 0.28: # and some blood comes back out, or the enemy the player shot hides all the blood from the player
 					throw("jet", w.at, (w.dir * -0.25 + Vector3.UP * randf_range(0.4, 0.9) + w.dir.cross(Vector3.UP) * randfn(0, 0.7)).normalized() * fast * 0.85, 0.032 + 0.01 * minf(much, 2), 0.45, 0.75)
 	waiting.clear()
 
-# way: which way and how fast. across: see above; without one it's any. wide: how far it spreads, in radians. life: in seconds.
+# way: which way and how fast. across: see above; without `across` any direction. wide: how far the blood spreads, in radians. life: in seconds.
 func throw(kind: String, at: Vector3, way: Vector3, size: float, wide: float, life: float, across := Vector3.ZERO) -> void:
 	if across == Vector3.ZERO:
 		across = way.cross(Vector3.UP).rotated(way.normalized(), randf_range(-0.7, 0.7))

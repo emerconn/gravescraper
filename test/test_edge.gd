@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
-# Going over the edge and hanging there (edge.gd), and those who come for you (tread.gd).
-# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge    With the name of a function after it, only that.
+# Going over the edge and hanging there (edge.gd), and the zombies that come for the player (tread.gd).
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge    With the name of a function at the end, only that function.
 
 const Wreck := preload("res://game/wreck.gd")
 
@@ -46,7 +46,7 @@ func tap(key: String, n := 2) -> void:
 	await frames(n)
 	Input.action_release(key)
 
-# At the nearest edge, looking out over it.
+# At the nearest edge, looking out over the edge.
 func at_edge(a, p, far := 0.3) -> Dictionary:
 	you(a, p)
 	await frames(2)
@@ -116,7 +116,7 @@ func not_by_walking(a, p) -> void:
 	a.to_spawn = 0
 	await frames(4)
 
-# There are lamps on the parapet: you go over beside one, never through it, and nobody stands there with its post through his chest.
+# There are lamps on the parapet: the player goes over beside a lamp, never through the lamp, and no zombie stands there with the lamp's post through the chest.
 func past_lamps(a, p) -> void:
 	var asked := 0
 	var found := 0
@@ -143,7 +143,7 @@ func past_lamps(a, p) -> void:
 						found += 1
 						if absf(a.post_by(e.foot, out)) < p.edge.POST - 0.01:
 							through.append([n, post, off])
-	check(asked > 10 and found > asked / 2 and through.is_empty(), "beside a lamp there's still a way over the edge (%d of %d), and never through it %s" % [found, asked, through])
+	check(asked > 10 and found > asked / 2 and through.is_empty(), "beside a lamp there's still a way over the edge (%d of %d), and never through the lamp %s" % [found, asked, through])
 	a.go_to_floor(1)
 	a.timer = INF
 	a.to_spawn = 0
@@ -170,11 +170,11 @@ func over_it(a, p) -> void:
 	e = await at_edge(a, p, 0.9)
 	await tap("dodge")
 	await frames(30)
-	check(p.edge.how == "", "C goes backwards, away from it")
+	check(p.edge.how == "", "C goes backwards, away from the edge")
 	var fell := []
 	var stopped := 0
 	for far: float in [0.6, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5]:
-		for turn: float in [PI, PI / 2]: # with your back to it, and along it
+		for turn: float in [PI, PI / 2]: # with the player's back to the edge, and along the edge
 			e = await at_edge(a, p, far)
 			p.rotation.y += turn
 			Input.action_press("back" if turn == PI else "right")
@@ -189,7 +189,7 @@ func over_it(a, p) -> void:
 				fell.append([far, turn])
 	check(fell.is_empty(), "a dodge backwards or sideways never does %s" % [fell])
 	check(stopped > 2, "the stone holds you, and you feel how close that was (%d)" % stopped)
-	# Cornered, with your back to it, or right in front of it: Space
+	# Cornered, with the player's back to the edge, or right in front of the edge: Space
 	a.debt.climbing.clear()
 	for turn: float in [0.0, PI]:
 		e = await at_edge(a, p, 0.1)
@@ -197,21 +197,21 @@ func over_it(a, p) -> void:
 		var key := "forward" if turn == 0 else "back"
 		Input.action_press(key)
 		await frames(50)
-		check(p.edge.how == "" and p.grabs.tag() == "", "%s, against the parapet, and with nobody after you no tag sends you over it: %s" % [key, p.grabs.tag()])
+		check(p.edge.how == "" and p.grabs.tag() == "", "%s, against the parapet, and with no enemy after the player no tag sends the player over the edge: %s" % [key, p.grabs.tag()])
 		dummy(a, p.position - e.off * 4)
 		await frames(2)
-		check(p.edge.how == "" and p.grabs.tag().begins_with("[SPACE] Over the edge"), "but when they have you there, it says there's a way out: %s" % p.grabs.tag())
+		check(p.edge.how == "" and p.grabs.tag().begins_with("[SPACE] Over the edge"), "but when zombies have the player cornered there, the tag says there's a way out: %s" % p.grabs.tag())
 		clear(a)
 		await tap("jump")
 		await frames(30)
 		Input.action_release(key)
-		check(p.edge.how != "" and p.edge.why == "jump", "and Space takes you over it")
+		check(p.edge.how != "" and p.edge.why == "jump", "and Space takes the player over the edge")
 	e = await at_edge(a, p, 1.0)
 	Input.action_press("forward")
 	await tap("dodge")
 	await frames(26)
 	Input.action_release("forward")
-	check(p.edge.how != "" and p.edge.why == "dodge", "a dodge at it takes you over")
+	check(p.edge.how != "" and p.edge.why == "dodge", "a dodge at the edge takes the player over")
 	e = await at_edge(a, p, -0.05)
 	Input.action_press("forward")
 	await tap("dodge")
@@ -224,7 +224,7 @@ func over_it(a, p) -> void:
 	await tap("jump")
 	await frames(30)
 	Input.action_release("forward")
-	check(p.edge.how != "" and p.edge.why == "jump", "a jump at it takes you over")
+	check(p.edge.how != "" and p.edge.why == "jump", "a jump at the edge takes the player over")
 	e = await at_edge(a, p, 0.0)
 	await tap("jump")
 	await frames(40)
@@ -297,7 +297,7 @@ func how_long(a, p) -> void:
 	var near: float = p.limbs.palm.global_position.distance_to(p.edge.foot)
 	p.edge.grip = 0.05
 	await frames(60)
-	check(p.edge.eyes.y < high - 0.1 and p.edge.worn() > 0.8, "as it goes, your hand slides, you sink and your heart pounds")
+	check(p.edge.eyes.y < high - 0.1 and p.edge.worn() > 0.8, "as the grip goes, the player's hand slides, the player sinks and the player's heart pounds")
 	e = await hang_there(a, p)
 	p.rotation.y = atan2(e.off.x, e.off.z)
 	var from: float = p.edge.s
@@ -313,8 +313,8 @@ func how_long(a, p) -> void:
 	await frames(40)
 	Input.action_release("right")
 	await frames(30)
-	check(p.edge.s < from - 0.3, "and with your back to the wall it's the other way")
-	for k in 40: # to its end
+	check(p.edge.s < from - 0.3, "and with the player's back to the wall the keys go the other way")
+	for k in 40: # to the end of the edge
 		p.edge.grip = 1.0
 		Input.action_press("left")
 		await frames(26)
@@ -331,7 +331,7 @@ func how_long(a, p) -> void:
 	await frames(70)
 	check(p.edge.how == "" and p.is_on_floor() and absf(p.position.y - a.level.position.y) < 0.1 and p.collision_layer == a.PLAYER and p.collision_mask == p.MEETS and not p.holds.has("edge") and a.is_roof(p.position), "and there you stand")
 	await frames(30)
-	check(absf(p.head.position.y - p.EYES) < 0.25 and Vector2(p.head.position.x, p.head.position.z).length() < 0.3 and not p.limbs.place.is_valid(), "with your head and both hands where they belong")
+	check(absf(p.head.position.y - p.EYES) < 0.25 and Vector2(p.head.position.x, p.head.position.z).length() < 0.3 and not p.limbs.place.is_valid(), "with the player's head and both hands back in place")
 	check(p.edge.grip < 0.8, "your arm needs a while to rest")
 
 func in_every_hand(a, p) -> void:
@@ -372,36 +372,36 @@ func their_boots(a, p) -> void:
 	await hang_there(a, p)
 	var health: int = p.health
 	var e = one(a, p, 0.3)
-	check(await until(func() -> bool: return p.edge.above.size() == 1, 3), "they come to you at the edge")
+	check(await until(func() -> bool: return p.edge.above.size() == 1, 3), "the zombies come to the player at the edge")
 	var w = p.edge.above[0]
 	w.stands = true
-	check(await until(func() -> bool: return w.mood == "lifts", 5) and e.position.y > p.edge.foot.y + p.edge.high - 0.15, "one climbs onto the stone and lifts his boot")
+	check(await until(func() -> bool: return w.mood == "lifts", 5) and e.position.y > p.edge.foot.y + p.edge.high - 0.15, "a zombie climbs onto the stone and lifts a boot")
 	var warned := 0
 	while w.mood == "lifts" and warned < 200:
 		await frames(1)
 		warned += 1
-	check(warned >= 36, "you see it for %.2f seconds" % (warned / 60.0))
+	check(warned >= 36, "the player sees the boot for %.2f seconds" % (warned / 60.0))
 	var grip: float = p.edge.grip
 	await frames(12)
-	check(p.health < health and p.edge.grip < grip - 0.1, "it lands on your hand, and that costs you")
-	check(p.edge.stood_on() and p.edge.blocked() and not p.edge.pull_up(), "and you can't get up while he's there")
+	check(p.health < health and p.edge.grip < grip - 0.1, "the boot lands on the player's hand, and the stamp costs grip and health")
+	check(p.edge.stood_on() and p.edge.blocked() and not p.edge.pull_up(), "and the player can't get up while the zombie is there")
 	p.health = 100
 	check(await until(func() -> bool: return w.mood == "lifts" and w.t > 0.25, 6), "again")
 	health = p.health
 	p.rotation.y = atan2(p.edge.off.x, p.edge.off.z)
 	await tap("left" if w.x > p.edge.s else "right", 3)
-	check(await until(func() -> bool: return w.mood == "looms", 2) and p.health == health, "take your hand away and he stamps on stone")
-	check(await until(func() -> bool: return w.mood == "lifts" and w.t > 0.2, 8), "he comes after you")
+	check(await until(func() -> bool: return w.mood == "looms", 2) and p.health == health, "take the hand away and the zombie stamps on stone")
+	check(await until(func() -> bool: return w.mood == "lifts" and w.t > 0.2, 8), "the zombie comes after the player")
 	e.wound(7, Vector3.ZERO, 40)
 	e.hurt(30000)
 	await frames(3)
-	check(w.mood == "falls", "a shot while he stands on one leg, and he goes over you")
+	check(w.mood == "falls", "a shot while the zombie stands on one leg, and the zombie goes over the player")
 	var tag: int = e.get_instance_id()
 	check(await until(func() -> bool: return not is_instance_id_valid(tag) or p.edge.below.size() > 0, 6), "and down into the street")
 	if p.edge.below:
 		p.edge.below[0].drops()
 	await frames(90)
-	# Bent over it
+	# Bent over the edge
 	await hang_there(a, p)
 	e = one(a, p, 0.24)
 	w = p.edge.Tread.new(p.edge, e, 0.24, false)
@@ -413,10 +413,10 @@ func their_boots(a, p) -> void:
 	w.was = 100
 	e.hurt(200, true)
 	await frames(2)
-	check(e.parts.size() > 0 and w not in p.edge.above.filter(func(o) -> bool: return o.still()), "shot there, he's a body")
+	check(e.parts.size() > 0 and w not in p.edge.above.filter(func(o) -> bool: return o.still()), "shot there, the zombie is a body")
 	tag = e.get_instance_id()
 	check(await until(func() -> bool: return not is_instance_id_valid(tag) or instance_from_id(tag).position.y < p.edge.foot.y - 3, 4), "that slides over the edge and falls past you")
-	# Those who only stand near it
+	# Zombies that only stand near the edge
 	await hang_there(a, p)
 	health = p.health
 	for k in 5:
@@ -437,7 +437,7 @@ func their_boots(a, p) -> void:
 	health = p.health
 	p.edge.grip = 1.0
 	p.hurt(40, one_of_them.position)
-	check(p.edge.hangs() and p.edge.grip < 0.95 and health == p.health, "a fist you can't see makes the stone jump under your hand, and that's all")
+	check(p.edge.hangs() and p.edge.grip < 0.95 and health == p.health, "a fist out of the player's sight makes the stone jump under the player's hand, and does nothing else")
 	p.edge.ends()
 
 func by_the_ankle(a, p) -> void:
@@ -449,15 +449,15 @@ func by_the_ankle(a, p) -> void:
 	w.stands = true
 	await until(func() -> bool: return w.mood == "looms", 4)
 	var grip: float = p.edge.grip
-	check("ankle" not in p.grabs.tag(), "while he stands on both feet nobody promises you his ankle: %s" % p.grabs.tag())
+	check("ankle" not in p.grabs.tag(), "while the zombie stands on both feet the tag doesn't promise an ankle: %s" % p.grabs.tag())
 	await tap("use")
-	check(p.edge.taken == w and w.mood == "tugged", "F only makes him sway")
+	check(p.edge.taken == w and w.mood == "tugged", "F only makes the zombie sway")
 	await frames(40)
 	check(p.edge.taken == null and w.mood == "looms" and p.edge.grip < grip - 0.04, "and your hand has been off the stone for nothing")
-	check(await until(func() -> bool: return w.mood == "lifts" and w.t > 0.2, 5) and "ankle" in p.grabs.tag(), "with a boot in the air it's another matter: %s" % p.grabs.tag())
+	check(await until(func() -> bool: return w.mood == "lifts" and w.t > 0.2, 5) and "ankle" in p.grabs.tag(), "with a boot in the air the tag offers the ankle: %s" % p.grabs.tag())
 	grip = p.edge.grip
 	await tap("use")
-	check(p.edge.taken == w and w.mood == "pulled" and p.edge.grip < grip - 0.06, "F takes his ankle, and all of him hangs on your arm")
+	check(p.edge.taken == w and w.mood == "pulled" and p.edge.grip < grip - 0.06, "F takes the zombie's ankle, and the zombie's whole weight hangs on the player's arm")
 	w.hangs_on = false
 	var nearest := 9.0
 	var hand := 9.0
@@ -467,11 +467,11 @@ func by_the_ankle(a, p) -> void:
 			nearest = minf(nearest, e.pieces[1].mesh.global_position.distance_to(p.camera.global_position))
 			if p.edge.taken and w.t > 0.15 and w.t < 0.3:
 				hand = minf(hand, p.limbs.palm.global_position.distance_to(e.pieces[7 + w.foot * 2].node.global_transform * Vector3(0, -0.2, 0)))
-	check(hand < 0.25, "your hand is really on it (%.2f m)" % hand)
-	check(nearest < 0.75, "his face goes past yours (%.2f m)" % nearest)
+	check(hand < 0.25, "the player's hand is really on the ankle (%.2f m)" % hand)
+	check(nearest < 0.75, "the zombie's face goes past the player's face (%.2f m)" % nearest)
 	check(p.edge.hangs() and p.edge.taken == null, "and your hand is back on the stone")
 	var tag: int = e.get_instance_id()
-	check(await until(func() -> bool: return not is_instance_id_valid(tag), 5) and a.cash == cash and p.edge.owed >= 50 and p.edge.owed <= 200, "off the roof he goes, and you're paid for that once ($%d)" % p.edge.owed)
+	check(await until(func() -> bool: return not is_instance_id_valid(tag), 5) and a.cash == cash and p.edge.owed >= 50 and p.edge.owed <= 200, "off the roof the zombie goes, and the player is paid for the zombie once ($%d)" % p.edge.owed)
 	p.edge.pull_up()
 	await frames(80)
 	check(p.edge.how == "" and a.cash >= cash + 50 and p.edge.owed == 0, "when you're on your feet again")
@@ -482,11 +482,11 @@ func by_the_ankle(a, p) -> void:
 	await until(func() -> bool: return w.mood == "leans" and w.t > 0.6, 4)
 	await tap("use")
 	w.hangs_on = false
-	check(p.edge.taken == w, "and whoever lies over the stone goes by his arm")
+	check(p.edge.taken == w, "and a zombie that lies over the stone goes by the arm")
 	tag = e.get_instance_id()
 	check(await until(func() -> bool: return not is_instance_id_valid(tag), 6) and p.edge.hangs(), "the same way")
 
-# With a crowd waiting up there Space swings you up over them, boots first, and they give you room (the user couldn't get back up).
+# With a crowd waiting up there Space swings the player up over the zombies, boots first, and the zombies give the player room (the user couldn't get back up).
 func up_over_them(a, p) -> void:
 	await hang_there(a, p)
 	check(not p.edge.expected(), "nobody there")
@@ -513,7 +513,7 @@ func up_over_them(a, p) -> void:
 			await frames(10)
 		elif how == "boot":
 			await until(func() -> bool: return p.edge.stood_on(), 8)
-		check(p.edge.expected() and p.edge.hangs(), "%s: they wait for you" % how)
+		check(p.edge.expected() and p.edge.hangs(), "%s: the zombies wait for the player" % how)
 		p.edge.looks = 0.0
 		p.health = 100
 		check(p.edge.says() == "[SPACE] Swing up over the enemies" or how != "crowd", "and the tag says what to do (%s)" % p.edge.says())
@@ -533,7 +533,7 @@ func up_over_them(a, p) -> void:
 				longest = maxf(longest, p.camera.global_position.distance_to(p.limbs.palm.global_position))
 				out = maxf(out, (p.camera.global_position - edge_at).dot(-in_there))
 		check(secs < 2.4 and p.edge.how == "" and p.flight.how == "", "%s: %.1f s, and you're up there" % [how, secs])
-		await frames(8) # they're thrown one after another
+		await frames(8) # the zombies are thrown one after another
 		check(longest < 1.05 and out > 0.6, "out over the street on the end of your arm (%.2f m out, %.2f m of arm)" % [out, longest])
 		check((p.position - edge_at).dot(in_there) > 1.2 and a.is_roof(p.position), "well away from the edge (%.1f m)" % (p.position - edge_at).dot(in_there))
 		check(absf(angle_difference(p.rotation.y, faces)) < 0.03, "and you still look where you looked (%.0f degrees off)" % rad_to_deg(angle_difference(p.rotation.y, faces)))
@@ -541,10 +541,10 @@ func up_over_them(a, p) -> void:
 			var went: Vector3 = (p.position - edge_at) * Vector3(1, 0, 1)
 			var side: float = went.dot(p.edge.off.cross(Vector3.UP).normalized()) * signf((-p.basis.z).dot(p.edge.off.cross(Vector3.UP)))
 			check(side > 0.2, "and went that way (%.1f m aside)" % side)
-		check(grip - p.edge.grip < 0.4, "it costs you some of your grip")
+		check(grip - p.edge.grip < 0.4, "the swing costs the player some grip")
 		var near: int = a.near(p.position, 2.0).filter(func(e) -> bool: return e.health > 0 and not e.thrown and not e.parts and not e.clutch).size()
 		var down: int = all.filter(func(e) -> bool: return not is_instance_valid(e) or e.thrown or e.parts or e.health <= 0 or e.position.y < -1).size()
-		check(near == 0 and down >= 3, "nobody within two metres, %d of them down" % down)
+		check(near == 0 and down >= 3, "nobody within two metres, %d zombies down" % down)
 		await frames(120)
 		check(p.health == 100, "and for two seconds nobody touches you (%d)" % p.health)
 		check(a.hud.learnt("swung") == 1, "learnt")
@@ -591,7 +591,7 @@ func up_over_them(a, p) -> void:
 	a.to_spawn = 0
 	await frames(4)
 
-# Those who can't stand on the stone, or spit.
+# Zombies that can't stand on the stone, or that spit.
 func all_of_them(a, p) -> void:
 	await hang_there(a, p)
 	var e = one(a, p, 0.4)
@@ -600,33 +600,33 @@ func all_of_them(a, p) -> void:
 	e.toppling = 0.0
 	e.crawling = true
 	p.health = 100
-	check(await until(func() -> bool: p.edge.grip = 1.0; return p.health < 100, 12) and e.crawling and p.edge.above.size() == 1 and not p.edge.above[0].stands, "one without a leg pulls himself over the stone, and claws at you")
+	check(await until(func() -> bool: p.edge.grip = 1.0; return p.health < 100, 12) and e.crawling and p.edge.above.size() == 1 and not p.edge.above[0].stands, "a zombie without a leg crawls over the stone, and claws at the player")
 	p.edge.pull_up()
 	p.edge.ends()
 	await frames(60)
 	check(e.clutch == null and e.position.y < p.edge.foot.y + 0.3 and e.crawling, "and crawls on when you're gone")
 	await hang_there(a, p)
 	e = one(a, p, 0.3, "spitter")
-	check(await until(func() -> bool: p.edge.grip = 1.0; return p.edge.above.size() == 1 and p.edge.above[0].mood == "brews", 9), "a spitter comes over it and brews something")
+	check(await until(func() -> bool: p.edge.grip = 1.0; return p.edge.above.size() == 1 and p.edge.above[0].mood == "brews", 9), "a spitter comes over the edge and brews something")
 	var w = p.edge.above[0]
 	p.health = 100
 	check("[A / D]" in p.grabs.tag() or "[F]" in p.grabs.tag(), "and the tag says what to do: %s" % p.grabs.tag())
-	check(await until(func() -> bool: return w.mood == "runs" and w.t > 0.6, 3) and p.health < 100, "it runs down on you (%d)" % p.health)
+	check(await until(func() -> bool: return w.mood == "runs" and w.t > 0.6, 3) and p.health < 100, "the acid runs down on the player (%d)" % p.health)
 	check(await until(func() -> bool: p.edge.grip = 1.0; return w.mood == "brews" and w.t > w.ACID.brews * 0.6, 8), "again")
 	p.health = 100
 	p.rotation.y = atan2(p.edge.off.x, p.edge.off.z)
 	await tap("left", 3)
 	await until(func() -> bool: return w.mood == "leans", 3)
 	check(p.health == 100, "and past you, if you move (%d)" % p.health)
-	# One who lies too far away works his way along
+	# A zombie that lies too far away crawls along the edge
 	await hang_there(a, p)
 	e = one(a, p, 0.95)
 	w = p.edge.Tread.new(p.edge, e, 0.95, false)
 	p.edge.above.append(w)
-	check(await until(func() -> bool: p.edge.grip = 1.0; return absf(w.x - p.edge.s) < 0.65, 9), "whoever lies too far away works his way along the stone (%.2f m)" % absf(w.x - p.edge.s))
+	check(await until(func() -> bool: p.edge.grip = 1.0; return absf(w.x - p.edge.s) < 0.65, 9), "a zombie that lies too far away crawls along the stone (%.2f m)" % absf(w.x - p.edge.s))
 	p.edge.ends()
 
-# Leaning out (ledge.gd) with somebody behind you, and those who climb up the outside of the tower (debt.gd).
+# Leaning out (ledge.gd) with a zombie behind the player, and the zombies that climb up the outside of the tower (debt.gd).
 func from_below(a, p) -> void:
 	a.debt.climbing.clear() # nobody you threw off before this hangs there
 	var e := await at_edge(a, p, 0.1)
@@ -639,7 +639,7 @@ func from_below(a, p) -> void:
 	p.hurt(5, p.position - e.off)
 	Input.action_release("forward")
 	await frames(60)
-	check(p.edge.hangs(), "somebody hits you while you lean out, and over you go")
+	check(p.edge.hangs(), "a zombie hits the player who leans out, and over the player goes")
 	e = await at_edge(a, p, 0.1)
 	Input.action_press("forward")
 	await frames(70)
@@ -659,8 +659,8 @@ func from_below(a, p) -> void:
 	for k in 4:
 		await tap("melee")
 		await frames(40)
-	check(p.edge.below.is_empty() and p.edge.hangs(), "until you kick him off")
-	# And whoever else comes to the floor meanwhile
+	check(p.edge.below.is_empty() and p.edge.hangs(), "until the player kicks the zombie off")
+	# And any zombie that comes to the floor meanwhile
 	clear(a)
 	a.wave = 6
 	var from_wall := 0
@@ -673,16 +673,16 @@ func from_below(a, p) -> void:
 			strange.append(z.kind)
 	p.edge.grip = 1.0
 	await frames(120)
-	check(from_wall > 1 and strange.is_empty() and p.edge.how != "", "some of those who come climb up to you, and only the plain ones (%d of 24, %s)" % [from_wall, strange])
+	check(from_wall > 1 and strange.is_empty() and p.edge.how != "", "some new zombies climb up to the player, and only the plain kinds (%d of 24, %s)" % [from_wall, strange])
 	clear(a)
 	a.wave = 1
 	p.edge.sent_off()
 	await frames(4)
-	# Those you threw off, on the wall under you
+	# Zombies the player threw off, on the wall under the player
 	a.debt.owe(6)
 	p.edge.grip = 1.0
 	await frames(90)
-	check(a.debt.climbing.size() >= 5 and a.debt.climbing.any(func(r) -> bool: return r.body and r.body.visible), "you see those you threw off, on their way up")
+	check(a.debt.climbing.size() >= 5 and a.debt.climbing.any(func(r) -> bool: return r.body and r.body.visible), "the player sees the thrown-off zombies, on the way up")
 	p.edge.pull_up()
 	await frames(100)
 	check(p.edge.how == "" and p.is_on_floor(), "and up")
@@ -696,36 +696,36 @@ func the_brute(a, p) -> void:
 	var e = one(a, p, 0.2, "brute")
 	check(await until(func() -> bool: p.edge.grip = 1.0; return p.edge.above.any(func(w) -> bool: return w.heavy), 8), "a brute comes to the edge")
 	var w = p.edge.above.filter(func(o) -> bool: return o.heavy)[0]
-	check(await until(func() -> bool: return w.mood == "hulks", 4) and not p.edge.above.any(func(o) -> bool: return o.e == first and o.mood != "falls"), "he leans over the stone on his fists, and whoever stood there goes over")
+	check(await until(func() -> bool: return w.mood == "hulks", 4) and not p.edge.above.any(func(o) -> bool: return o.e == first and o.mood != "falls"), "the brute leans over the stone on both fists, and a zombie that stood there goes over")
 	if p.edge.below:
 		p.edge.below[0].drops()
 	var head: Vector3 = e.pieces[1].mesh.global_position
-	check(head.y > p.edge.top(0).y and (head - p.edge.top(0)).dot(p.edge.off) > -0.5, "you see his head (%.2f m over the stone)" % (head.y - p.edge.top(0).y))
+	check(head.y > p.edge.top(0).y and (head - p.edge.top(0)).dot(p.edge.off) > -0.5, "the player sees the brute's head (%.2f m over the stone)" % (head.y - p.edge.top(0).y))
 	p.health = 100
 	p.safe = -1
-	check(await until(func() -> bool: p.edge.grip = 1.0; return w.mood == "raises", 5), "he lifts a fist")
+	check(await until(func() -> bool: p.edge.grip = 1.0; return w.mood == "raises", 5), "the brute lifts a fist")
 	var warned := 0
 	while w.mood == "raises" and warned < 200:
 		await frames(1)
 		warned += 1
 	await frames(10)
-	check(warned > 45 and p.health < 90 and p.edge.grip < 0.9, "you see it for %.2f seconds, and it lands on your hand" % (warned / 60.0))
+	check(warned > 45 and p.health < 90 and p.edge.grip < 0.9, "the player sees the fist for %.2f seconds, and the fist lands on the player's hand" % (warned / 60.0))
 	check(await until(func() -> bool: p.edge.grip = 1.0; return w.mood == "raises" and w.t > 0.5, 6), "again")
 	p.health = 100
 	p.rotation.y = atan2(p.edge.off.x, p.edge.off.z)
 	await tap("left", 3)
-	check(await until(func() -> bool: return w.mood == "hangs", 2) and p.health == 100, "take your hand away, and all that weight goes after it")
+	check(await until(func() -> bool: return w.mood == "hangs", 2) and p.health == 100, "take the hand away, and all the brute's weight goes after the fist")
 	for o in p.edge.below:
 		o.drops()
 	await frames(10)
 	check("[F]" in p.grabs.tag(), "the tag: %s" % p.grabs.tag())
 	await tap("use")
-	check(w.mood == "pulled", "and F drags him over")
+	check(w.mood == "pulled", "and F drags the brute over")
 	var tag: int = e.get_instance_id()
 	check(await until(func() -> bool: return not is_instance_id_valid(tag), 6) and p.edge.hangs(), "300 kilos, past you, into the street")
 	p.edge.ends()
 
-# Acid that a friend's one spits meets whoever stands over you, and fire from a grate.
+# Acid that a friend's spitter spits hits a zombie standing over the player, and fire from a grate.
 func caught(a, p) -> void:
 	await hang_there(a, p)
 	var e = one(a, p, 0.3)
@@ -738,7 +738,7 @@ func caught(a, p) -> void:
 	o.velocity = p.edge.off * 12
 	a.game.add_child(o)
 	await frames(40)
-	check(not is_instance_valid(o) and p.edge.hangs(), "acid meets whoever stands over you")
+	check(not is_instance_valid(o) and p.edge.hangs(), "acid hits a zombie standing over the player")
 	await hang_there(a, p)
 	e = one(a, p, 0.3)
 	await until(func() -> bool: return p.edge.above.size() == 1 and p.edge.above[0].mood == "looms", 6)
@@ -760,17 +760,17 @@ func on_your_leg(a, p) -> void:
 		check(await until(func() -> bool: return p.edge.below.size() == k + 1, 3), "one gets hold of %s" % ["your leg", "the legs of the first"][k])
 	var grip: float = p.edge.grip
 	await frames(60)
-	check(grip - p.edge.grip > 0.09, "with two on it your arm gives out three times as fast (%.2f a second)" % (grip - p.edge.grip))
+	check(grip - p.edge.grip > 0.09, "with two zombies on the leg the player's arm gives out three times as fast (%.2f a second)" % (grip - p.edge.grip))
 	check(not p.edge.pull_up() and "[V]" in p.grabs.tag(), "you can't get up like that, and the tag says V")
 	p.health = 100
 	p.edge.grip = 1.0
-	check(await until(func() -> bool: p.edge.grip = 1.0; return all[0].rung > 1.9, 12), "he climbs up your leg")
+	check(await until(func() -> bool: p.edge.grip = 1.0; return all[0].rung > 1.9, 12), "the zombie climbs up the player's leg")
 	check(await until(func() -> bool: p.edge.grip = 1.0; return p.health < 100, 4), "and bites")
-	check(all[0].e.position.y < p.edge.eyes.y - 1.0 and all[1].e.position.y < all[0].e.position.y - 0.7, "they hang under you, one below the other")
+	check(all[0].e.position.y < p.edge.eyes.y - 1.0 and all[1].e.position.y < all[0].e.position.y - 0.7, "the zombies hang under the player, one below the other")
 	for k in 4:
 		await tap("melee")
 		await frames(40)
-	check(p.edge.below.is_empty() and p.edge.hangs(), "your boot in his face, and both are gone")
+	check(p.edge.below.is_empty() and p.edge.hangs(), "the player's boot in the zombie's face, and both zombies are gone")
 	# Shot off
 	await hang_there(a, p)
 	var e = one(a, p, 0.3)
@@ -784,7 +784,7 @@ func on_your_leg(a, p) -> void:
 		e.sever(i, Vector3.DOWN)
 		e.lose(i)
 	await frames(4)
-	check(p.edge.below.is_empty() or not p.edge.below[0].still(), "without arms he can't hold on")
+	check(p.edge.below.is_empty() or not p.edge.below[0].still(), "without arms the zombie can't hold on")
 	p.edge.ends()
 
 # All that can come between.
@@ -864,7 +864,7 @@ func in_the_middle(a, p) -> void:
 				a.free()
 				a = await new_game(true)
 				p = a.player
-			else: # everything as it was
+			else: # everything as before
 				clear(a)
 				a.go_to_floor(1)
 				a.city.kaboom.since = 999.0
@@ -889,7 +889,7 @@ func the_fall(a, p) -> void:
 	check(await until(func() -> bool: return a.over, 8), "from the first floor, all the way down")
 	await frames(60)
 
-# A hole a boss tore: you sway at it, and it takes the same to send you over.
+# A hole a boss tore: the player sways at the hole, and the same push sends the player over.
 func holes(a, p) -> void:
 	you(a, p)
 	var at := Vector3.INF
@@ -909,12 +909,12 @@ func holes(a, p) -> void:
 	check(p.edge.how == "" and p.position.y > -0.1 and p.edge.swayed < 1.2, "at a hole your foot finds the edge and you sway")
 	p.velocity += Vector3(0, 3.6, -10)
 	await frames(60)
-	check(p.edge.hangs() and p.edge.high == 0, "a blow sends you into it, and you hang from the floor itself")
+	check(p.edge.hangs() and p.edge.high == 0, "a blow sends the player into the hole, and the player hangs from the bare floor")
 	p.edge.pull_up()
 	await frames(100)
 	check(p.edge.how == "" and p.is_on_floor() and a.is_roof(p.position), "and climb out")
 
-# On all kinds of floors: over it, and up again, and you always end up standing on the roof.
+# On all kinds of floors: over the edge, and up again, and the player always ends up standing on the roof.
 func everywhere(before, _p) -> void:
 	before.free()
 	var a: Node3D = await new_game()

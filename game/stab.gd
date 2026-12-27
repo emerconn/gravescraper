@@ -1,40 +1,40 @@
 extends RefCounted
-# Finishing off the parasite you've just pulled off your face, with your own hands. You hold it by the neck in front of you, it
-# snaps at you, and your other hand comes up with a knife. Then it rears up and opens its mouth at the sky for a moment: that's
-# when you have to tap F, once. Everything after that goes by itself, one way or the other (`ENDS`), half and half:
-#   mouth: down its throat with the whole blade. It goes stiff, you twist it three times and every leg wriggles, and it's over.
-#   belly: you lay it across your hand and stab it five times, fast. Every one leaves a cut, and it flinches less and less.
-# Then it hangs there like a rag, and you toss it onto the floor in front of you.
-# Tap too early or too late and it twists out of your hand, a little weaker (the user's idea). Nobody else can hurt you meanwhile.
-# Nobody ever sees a "too early" for mashing F a moment longer after ripping it off: see `press`.
+# Finishing off the parasite the player has just pulled off the player's face, by hand. The player holds the parasite by the neck, the parasite
+# snaps at the player, and the player's other hand comes up with a knife. Then the parasite rears up and opens a wide mouth at the sky for a moment: at that moment
+# the player has to tap F, once. Everything after that goes without a key, one way or the other (`ENDS`), half and half:
+#   mouth: down the parasite's throat with the whole blade. The parasite goes stiff, the player twists the knife three times and every leg wriggles, and the parasite is dead.
+#   belly: the player lays the parasite across one hand and stabs five times, fast. Every stab leaves a cut, and the parasite flinches less and less.
+# Then the parasite hangs there like a rag, and the player tosses the body onto the floor ahead.
+# Tap too early or too late and the parasite twists out of the player's hand, a little weaker (the user's idea). Nobody else can hurt the player meanwhile.
+# Nobody ever sees a "too early" for mashing F a moment longer after ripping the parasite off: see `press`.
 # player.gd calls all of this, leech.gd moves the parasite (dangle, cradle), and limbs.gd draws your arms to wherever the hands are.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const DEAF := 0.33 # seconds in which nothing counts, because you were still mashing F
-const OPENS := [0.52, 0.98] # when it shows you its throat, somewhere in between
-const TELLS := 0.17 # it begins to rear up this much earlier
+const OPENS := [0.52, 0.98] # when the parasite shows the player the throat, somewhere in between
+const TELLS := 0.17 # the parasite begins to rear up this much earlier
 const LASTS := 0.42 # and holds still this long
-# Seconds after you tap: the blade is in, or each time it is. hangs: it's dead. out: the blade comes out. drops: you toss it, and
-# over: your gun is back. Half a second from its death to the toss: it was over twice that, and too slow for the user.
+# Seconds after the player taps: the blade is in, or each time the blade is in. hangs: the parasite is dead. out: the blade comes out. drops: the player tosses the parasite, and
+# over: the gun is back. Half a second from the parasite's death to the toss: the pause was over twice that, and too slow for the user.
 const ENDS := {
 	mouth = {ins = [0.15], hangs = 1.16, out = 1.28, drops = 1.66, over = 2.1},
 	belly = {ins = [0.34, 0.53, 0.71, 0.91, 1.17], hangs = 1.38, out = 1.24, drops = 1.86, over = 2.3},
 }
-# How you toss it: underhand, your hand down and back with it, up and forward, and on after it's gone (the user asked). Seconds
-# before and after you let go, and where to from where you held it.
+# How the player tosses the parasite: underhand, the hand down and back with the parasite, up and forward, and on after the parasite is gone (the user asked). Seconds
+# before and after the player lets go, and where to from where the player held the parasite.
 const TOSS := [[-0.4, Vector3.ZERO, Vector3.ZERO], [-0.17, Vector3(-0.06, -0.26, 0.2), Vector3.ZERO], [-0.12, Vector3(-0.06, -0.27, 0.19), Vector3.ZERO], [0.0, Vector3(0, 0.05, -0.09), Vector3.ZERO], [0.13, Vector3(0.03, 0.27, -0.03), Vector3.ZERO], [0.24, Vector3(0.02, 0.24, 0.02), Vector3.ZERO]]
-const TWISTS := [0.5, 0.72, 0.92] # when it turns, a third each time
-const FEELS := [1.0, 1.0, 0.9, 0.5, 0.18] # how much each stab in the belly still hurts it
+const TWISTS := [0.5, 0.72, 0.92] # when the blade turns, a third each time
+const FEELS := [1.0, 1.0, 0.9, 0.5, 0.18] # how much each stab in the belly still hurts the parasite
 const CUTS := [[2, 0.02], [4, -0.01], [1, -0.02], [3, 0.03], [2, -0.03]] # where each one goes: which link, and how far to the side
 const STILL := 0.3 # you haven't stopped mashing before you've let go of F for this long
-const SLIPS := 0.55 # how long you need when it slipped out
-const NECK := Vector3(-0.07, -0.2, -0.6) # where you hold it, as your eyes see it
-const REARS := Vector3(0.8, 0.62, 0) # how its head is turned then: up, and a little to your right, where the knife is
-const LAP := Vector3(-0.03, -0.13, -0.52) # the middle of it, when it lies across your hand
+const SLIPS := 0.55 # how long the player needs when the parasite slipped out
+const NECK := Vector3(-0.07, -0.2, -0.6) # where the player holds the parasite, as the player's eyes see the neck
+const REARS := Vector3(0.8, 0.62, 0) # how the parasite's head is turned then: up, and a little to the player's right, where the knife is
+const LAP := Vector3(-0.03, -0.13, -0.52) # the middle of the parasite, when the parasite lies across the player's hand
 const LONG := 0.31 # the blade
-const EDGE := Vector3(0, 0.5, -0.87) # which way it points in your fist
-const DOWN := Vector3(-0.3, -0.72, -0.62) # into its belly
+const EDGE := Vector3(0, 0.5, -0.87) # which way the blade points in the player's fist
+const DOWN := Vector3(-0.3, -0.72, -0.62) # into the parasite's belly
 const READY := Vector3(0.24, -0.2, -0.46)
 const RAISED := Vector3(0.23, 0.1, -0.36)
 const BELT := Vector3(0.32, -0.62, -0.2) # where the knife comes from
@@ -50,10 +50,10 @@ var t := 0.0 # seconds since that began
 var opens := 0.8
 var early := false # you missed because you pressed too soon
 var let_be := 0.0 # seconds since you last pressed F
-var hangs := 0.0 # it's never held quite the same way
-var arm := Arena.Player.Spring.new(150, 13) # your left arm, which it throws about
-var head := Arena.Player.Spring.new(130, 11) # and its head
-var at := Vector3.ZERO # your right hand, which way the blade points, and how far it has turned
+var hangs := 0.0 # the parasite is never held quite the same way
+var arm := Arena.Player.Spring.new(150, 13) # the player's left arm, which the parasite throws about
+var head := Arena.Player.Spring.new(130, 11) # and the parasite's head
+var at := Vector3.ZERO # the player's right hand, which way the blade points, and how far the blade has turned
 var way := Vector3.FORWARD
 var turned := 0.0
 var knife: Node3D
@@ -64,7 +64,7 @@ var bites := 0.3
 func _init(player: CharacterBody3D) -> void:
 	me = player
 
-# It's off. grabbing: your hands are still where they pulled.
+# The parasite is off. grabbing: the player's hands are still where the hands pulled.
 func take(leech: Node3D) -> void:
 	arena = me.arena
 	it = leech
@@ -74,7 +74,7 @@ func take(leech: Node3D) -> void:
 	end = ["mouth", "belly"].pick_random()
 	let_be = 0.0
 	hangs = randf_range(-0.25, 0.25)
-	arm.at = Vector3(0, 0, 0.2) # it comes away from your face
+	arm.at = Vector3(0, 0, 0.2) # the parasite comes away from the player's face
 	arm.speed = Vector3(-0.3, 0, -1.6)
 	head.at = Vector3.ZERO
 	head.speed = Vector3(3, randf_range(-3, 3), randf_range(-3, 3))
@@ -112,7 +112,7 @@ func miss(too_early: bool) -> void:
 	if is_instance_valid(it) and it.in_hand:
 		it.slip()
 	it = null
-	var side: float = [-1.0, 1.0].pick_random() # it pulled you off balance
+	var side: float = [-1.0, 1.0].pick_random() # the parasite pulled the player off balance
 	me.neck.speed += Vector3(-2.2, side * 1.4, side * 2.6)
 	me.body.speed += Vector3(side * 1.1, -0.7, -0.9)
 	me.velocity += me.basis * Vector3(side * 1.6, 0, -1.2)
@@ -130,7 +130,7 @@ func step(delta: float) -> void:
 	t += delta
 	let_be += delta
 	var gone: bool = not is_instance_valid(it) or not it.in_hand
-	if gone and (how == "hold" or how == "stab" and t < ENDS[end].drops): # something else got it
+	if gone and (how == "hold" or how == "stab" and t < ENDS[end].drops): # something else got the parasite
 		lose()
 	match how:
 		"hold": hold(delta)
@@ -142,7 +142,7 @@ func step(delta: float) -> void:
 			if t > SLIPS:
 				finish()
 
-# Something got you, or it: you lose hold of it.
+# Something got the player, or the parasite: the player loses hold of the parasite.
 func lose() -> void:
 	if how == "slip":
 		return
@@ -157,12 +157,12 @@ func lose() -> void:
 	t = 0.0
 
 # Your left hand opens, and goes down out of sight.
-# After a toss it goes on up first.
+# After a toss the hand goes on up first.
 func let_go(delta: float) -> void:
 	if how == "stab" and t < ENDS[end].drops + 0.24:
 		var held: Vector3 = NECK + Vector3(-0.13, -0.02, 0.035) if end == "mouth" else LAP + Vector3(0, -0.075, -0.035)
 		me.grabbing[1].position = me.grabbing[1].position.lerp(held + swing(), 1 - exp(-delta * 34))
-		me.grabbing[1].rotation = me.grabbing[1].rotation.lerp(Vector3(1.5, -0.2, -0.3), 1 - exp(-delta * 16)) # open, its back to the floor
+		me.grabbing[1].rotation = me.grabbing[1].rotation.lerp(Vector3(1.5, -0.2, -0.3), 1 - exp(-delta * 16)) # open, the back of the hand to the floor
 		return
 	var h: Node3D = me.grabbing[1]
 	h.position = h.position.lerp(Vector3(-0.36, -0.7, -0.25), 1 - exp(-delta * 8))
@@ -189,12 +189,12 @@ func hold(delta: float) -> void:
 	var steady := Vector3(sin(t * 5.1), sin(t * 6.7 + 1), 0) * 0.006
 	if t < 0.19:
 		move(BELT, Vector3(0, 0.6, -0.8), delta, 16)
-	else: # and up with it, waiting for it
+	else: # and up with the knife, waiting for the open mouth
 		move(READY.lerp(RAISED, up) + steady, (jaws() - at).normalized(), delta, 13)
 	if t > opens + LASTS + 0.05:
 		miss(false)
 
-# Down its throat, and twist.
+# Down the parasite's throat, and twist.
 func mouth(delta: float) -> void:
 	var e: Dictionary = ENDS.mouth
 	var dead: bool = t >= e.hangs
@@ -219,7 +219,7 @@ func mouth(delta: float) -> void:
 			me.shake = maxf(me.shake, 0.55)
 			arm.speed += Vector3(randf_range(-1.8, 1.8), randf_range(-0.6, 1.2), randf_range(-0.6, 0.8))
 			head.speed += Vector3(randf_range(-6, 6), randf_range(-8, 8), -9)
-		if once(TWISTS[k] + 0.07): # flesh comes off as it turns
+		if once(TWISTS[k] + 0.07): # flesh comes off as the blade turns
 			var from: Vector3 = me.camera.global_transform * jaws()
 			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.6, 0.8), 0.7, 0.4), 22)
 			spurt(from, me.camera.global_basis * Vector3(randf_range(-0.7, 0.3), 0.8, 0.3), 9, Color("7c1c26"), 0.026)
@@ -234,13 +234,13 @@ func mouth(delta: float) -> void:
 			if t >= when:
 				hurts = 3.6 * exp((when - t) * 3.5)
 		var wild := 0.0 if dead or t < e.ins[0] else maxf(hurts, 0.5)
-		if wild > 0.5: # it whips about, and your arm with it
+		if wild > 0.5: # the parasite whips about, and the player's arm with the parasite
 			arm.speed += Vector3(sin(t * 31) * 1.3, sin(t * 23 + 2) * 0.7, sin(t * 27 + 4) * 0.7) * delta * 11 * wild
 			head.speed += Vector3(sin(t * 29 + 1), sin(t * 37), sin(t * 25 + 3)) * delta * 45 * wild
 		carry(delta, REARS * (1 - smoothstep(e.out, e.out + 0.25, t)) + Vector3(-0.5, 0.1, signf(hangs) * 0.7) * smoothstep(e.out + 0.05, e.out + 0.35, t), wild, stiff)
-		if not dead: # it bites on steel
+		if not dead: # the parasite bites on steel
 			it.gape(0.24, 0.3 if t < e.ins[0] else 0.12 + 0.12 * absf(sin(t * 23)), t * (0.4 if stiff > 0 else 1.5))
-			if t > TWISTS[0]: # the light in them goes
+			if t > TWISTS[0]: # the light in the parasite's eyes goes
 				it.blink(fmod(t * 14, 1) > remap(t, TWISTS[0], e.hangs, 0.1, 0.95))
 		elif t > e.out:
 			it.slacken(delta)
@@ -269,8 +269,8 @@ func mouth(delta: float) -> void:
 func belly(delta: float) -> void:
 	var e: Dictionary = ENDS.belly
 	var dead: bool = t >= e.hangs
-	var hurts := 0.0 # how much it's in pain right now
-	var next: int = e.ins.size() - 1 # the stab that's coming, or the last one
+	var hurts := 0.0 # how much the parasite is in pain right now
+	var next: int = e.ins.size() - 1 # the next stab, or the last stab
 	for k: int in e.ins.size():
 		var when: float = e.ins[k]
 		if t < when:
@@ -319,7 +319,7 @@ func belly(delta: float) -> void:
 		var when: float = e.ins[next]
 		var back := in_there - into * (0.17 if t < when else 0.0) + Vector3(0.03, 0.02, 0.05)
 		way = way.slerp(into, 1 - exp(-delta * 30)).normalized()
-		if t < when and when - t < 0.055: # in it goes
+		if t < when and when - t < 0.055: # in goes the blade
 			at = at.lerp(in_there, 1 - (when - t) / 0.055 * 0.6)
 		elif t >= when:
 			at = in_there
@@ -333,12 +333,12 @@ func belly(delta: float) -> void:
 	if t > e.over:
 		finish()
 
-# It's dead, all at once.
+# The parasite is dead, all at once.
 func dies(e: Dictionary) -> void:
 	if once(e.hangs):
 		arena.play("fold", null, 1.0)
 		it.finish()
-	if once(e.drops - 0.34): # you go down with it, and come up with it
+	if once(e.drops - 0.34): # the player goes down with the parasite, and comes up with the parasite
 		me.body.speed += Vector3(-0.15, -0.9, 0.1)
 		me.neck.speed += Vector3(-0.8, 0.3, 0.3)
 	if once(e.drops - 0.13):
@@ -350,7 +350,7 @@ func dies(e: Dictionary) -> void:
 		it.drop_dead(me.velocity + me.basis * Vector3(randf_range(-0.4, 0.4), 3.3, -2.9))
 		it = null
 
-# The knife comes out, you look at it for a moment, and put it away.
+# The knife comes out, the player looks at the knife for a moment, and puts the knife away.
 func after(e: Dictionary, delta: float, into: Vector3) -> void:
 	if t < e.out + 0.16:
 		move(at - into * 0.07, into, delta, 18)
@@ -359,7 +359,7 @@ func after(e: Dictionary, delta: float, into: Vector3) -> void:
 	else:
 		move(BELT, Vector3(0.1, 0.8, -0.6), delta, 10)
 
-# Where the blade goes in, as your eyes see it: its mouth, or the next place on its belly.
+# Where the blade goes in, as the player's eyes see the place: the parasite's mouth, or the next place on the belly.
 func jaws() -> Vector3:
 	return it.links[0].position + it.facing() * 0.09
 
@@ -369,10 +369,10 @@ func cut(k: int) -> Vector3:
 	var link: Node3D = it.links[CUTS[k][0]]
 	return link.transform * Vector3(CUTS[k][1], -it.LINKS[CUTS[k][0]] * 0.4, 0)
 
-# Holds it there. to: how its head is turned. wild: how hard it fights, 0 when it's dead. stiff: straight as a rod.
+# Holds the parasite there. to: how the parasite's head is turned. wild: how hard the parasite fights, 0 when the parasite is dead. stiff: straight as a rod.
 func carry(delta: float, to: Vector3, wild: float, stiff: float) -> void:
 	var dead: bool = it.health <= 0
-	arm.step(Vector3.ZERO if not dead else Vector3(0, -0.12, 0) if t < ENDS[end].hangs + 0.13 else Vector3(-0.02, 0.12, 0.02), delta, 0.6 if dead else 1.0) # all its weight at once, and then you hold it up
+	arm.step(Vector3.ZERO if not dead else Vector3(0, -0.12, 0) if t < ENDS[end].hangs + 0.13 else Vector3(-0.02, 0.12, 0.02), delta, 0.6 if dead else 1.0) # all the parasite's weight at once, and then the player holds the parasite up
 	arm.at = arm.at.limit_length(0.16)
 	head.step(to, delta, 0.35 if dead else 1.0)
 	me.grabbing[1].position = me.grabbing[1].position.lerp(neck() + Vector3(-0.13, -0.02, 0.035), 1 - exp(-delta * 30))
@@ -395,7 +395,7 @@ func show_knife() -> void:
 	h.basis = Basis(way, -turned) * Basis.looking_at(way, Vector3(0.25, 1, 0.3)) * Basis.looking_at(EDGE, Vector3.UP).inverse()
 	h.position = at
 
-# Blood out of the wound in small blocks: big ones this near would be all you see.
+# Blood out of the wound in small blocks: big blocks this near would be all the player sees.
 func spurt(from: Vector3, out: Vector3, many: int, color := Arena.BLOOD, size := 0.016) -> void:
 	var b = arena.burst(from, color, many, size)
 	b.shine = 0
@@ -416,9 +416,9 @@ func finish() -> void:
 	me.grabbing.clear()
 	me.drawn = 0
 
-# --- What it's made of ---
+# --- What the knife is made of ---
 
-# A big old knife. Its handle goes through your fist, and it points where EDGE says.
+# A big old knife. The handle goes through the player's fist, and the blade points where EDGE says.
 static func blade() -> Node3D:
 	if made.is_empty():
 		make()
@@ -448,7 +448,7 @@ static func make() -> void:
 	root.add_child(Arena.mesh_box(Vector3(0.03, 0.105, 0.016), steel[2], Vector3(0, 0, -0.07)))
 	var many := roundi(LONG / B)
 	for i in many:
-		var tip := many - i # its back slopes down to the point
+		var tip := many - i # the blade's back slopes down to the point
 		var high := mini(5, tip)
 		for j in high:
 			var edge := j == 0

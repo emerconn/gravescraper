@@ -1,18 +1,18 @@
 extends Node3D
 # The shape of a fight. An ordinary floor breathes: a few strays, then everybody stops and listens while the lamps on one side go
-# out towards you, and out of that dark comes a tide. A lull with shaking hands, and again, each tide bigger than the last. Whoever
-# is left at the end gets everything the others had. Whoever leads decides who comes, when and from where; what the rest see of it
-# they're told (`inhale`, `exhale`, `turn_last`), and each machine shows it by itself.
+# out towards the player, and out of that dark comes a tide. A lull with shaking hands, and again, each tide bigger than the last. The zombie
+# that is left at the end gets everything the others had. The leader decides which zombies come, when and from where; friends are told what
+# to see of the fight (`inhale`, `exhale`, `turn_last`), and each machine shows the fight without help.
 #   calm    a few strays
-#   breath  nobody comes. The living listen, the lamps die on one side, and wherever somebody will come in, something stirs
-#   feint   it breathed in and nothing came. The lamps are back, somebody lets out his breath right behind you, and then they come
-#   tide    all of them from that side, until it's broken: until those who came for you are dead, whoever still hangs about
+#   breath  nobody comes. The living zombies listen, the lamps die on one side, and wherever a zombie will come in, something stirs
+#   feint   the floor breathed in and nothing came. The lamps are back, a breath is let out right behind the player, and then the zombies come
+#   tide    all zombies come from that side, until the tide is broken: until the zombies that came for the player are dead, no matter which zombies still hang about
 #   lull    the lamps are back, and one or two still come
 #   end     nobody is left to come
-#   stream  a floor with a goal: a few at a time for as long as it takes, and a tide as big as any whenever something was done (surge)
-#   bell    somebody rang it, and everybody comes at once (bell.gd)
-# Only one big thing happens at a time (stage.gd): as long as something else has its turn, a lull goes on.
-# "" on a boss's floor and in most tests: one after another, as it always was. Stop arena.timer and nothing here moves on.
+#   stream  a floor with a goal: a few at a time for as long as the goal takes, and a tide as big as any whenever something was done (surge)
+#   bell    a player rang the bell, and all zombies come at once (bell.gd)
+# Only one big event happens at a time (stage.gd): as long as another event has the turn, a lull goes on.
+# "" on a boss's floor and in most tests: one zombie after another, as before tides. Stop arena.timer and nothing here moves on.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
@@ -20,40 +20,40 @@ const Bell := preload("res://game/bell.gd")
 const Above := preload("res://game/above.gd")
 const BREATH := 3.0 # seconds
 const QUICK := 2.3 # one on a floor with a goal
-const BREATHS := [2.2, 5.0] # higher up you never know how long it is
+const BREATHS := [2.2, 5.0] # higher up the player never knows how long the breath is
 const LIES := [2.0, 4.0] # seconds after one that ended in nothing
-const PATIENCE := [3.0, 7.0] # seconds after the last stray came until it breathes in: on floor 1, and higher up
+const PATIENCE := [3.0, 7.0] # seconds after the last stray came until the floor breathes in: on floor 1, and higher up
 const LULL := [6.0, 9.0]
-const ALONE := 50.0 # and how long one may be, as long as something else has its turn (stage.gd),
-const AFTER := 4.0 # and when that's over, so long at least
+const ALONE := 50.0 # and how long a lull may be, as long as another event has the turn (stage.gd),
+const AFTER := 4.0 # and when the other event is over, so long at least
 const FAST := [0.2, 0.35] # seconds between two of a tide
 const SLOW := [0.8, 1.9] # and between two of the others
 const NEAR := 7.5 # metres; nobody of a tide comes in nearer to you than that,
 const TOO_NEAR := 5.5 # and at the last moment not nearer than that, wherever you've gone
-const FRONT := 15.0 # as many as can come from within that, so it hits you as one,
+const FRONT := 15.0 # as many as can come from within that distance, so the tide hits the player all at once,
 const FAR := 27.0 # and nobody from further
 const FEW := 5 # places are enough for that. No tide is smaller, either
-const SIDE := deg_to_rad(62) # how far to both sides of its middle a tide comes from,
+const SIDE := deg_to_rad(62) # how far to both sides of the tide's middle a tide comes from,
 const BESIDE := deg_to_rad(100) # and at the very most
-const APART := 2.1 # metres between two places they come in by
+const APART := 2.1 # metres between two places where zombies come in
 const HASTE := 1.8 # times as fast out of the ground
 const GAINS := 0.5 # how much bigger each tide is, as a share of the first
-const TOO_LONG := 18.0 # seconds; if a few of a tide are lost somewhere, it goes on without them,
-const ON_YOU := 9.0 # and when nobody of it has been so near to anybody
+const TOO_LONG := 18.0 # seconds; if a few zombies of a tide are lost, the fight goes on without the lost zombies,
+const ON_YOU := 9.0 # and when no zombie of the tide has been so near to any player
 const FOR := 4.0 # for so long
-const WILD := {scuttle = 6.4} # crawlers of a tide that's only crawlers
-const STOPPED := 60.0 # an arena.timer longer than this means somebody has stopped the clock
+const WILD := {scuttle = 6.4} # crawlers of a tide with only crawlers
+const STOPPED := 60.0 # an arena.timer longer than this means a test or the console has stopped the clock
 const REARS := 1.25 # seconds the last one screams
-const MAD := {speed = 3.6, crawl = 5.6, health = 1.6, size = 1.2} # and what it's like then
+const MAD := {speed = 3.6, crawl = 5.6, health = 1.6, size = 1.2} # and what the last zombie is like then
 const PLAIN := ["walker", "runner", "spitter", "host", "summoner", "necromancer"] # who can do all of that
 
 var arena: Node3D
 var bell: Bell # this floor's, or null
-var above := Above.new() # those who wait around the hole in the next floor
+var above := Above.new() # the zombies that wait around the hole in the next floor
 var mood := ""
-var t := 0.0 # seconds in it
+var t := 0.0 # seconds in this mood
 var tides := 0 # this floor has,
-var tide := 0 # and how many of them have come
+var tide := 0 # and how many tides have come
 var left_in := 0 # how many may come now
 var crowd := 0 # and how many this tide had to begin with
 var lasts := 0.0 # how long this lull or calm is
@@ -63,37 +63,37 @@ var other_side := Vector3.ZERO # and, high up, sometimes from there as well,
 var from := Vector3.ZERO # as seen from here
 var feint := false # this breath ends in nothing
 var feints := 0 # and so many of this floor did
-var flavour := "" # who's in this tide, if they're all the same: runners, crawlers, or a brute with some of his friends
-var quiet_for := 0.0 # how long nobody of it has been on you
+var flavour := "" # who's in this tide, if all the zombies are the same: runners, crawlers, or a brute with some of the brute's friends
+var quiet_for := 0.0 # how long no zombie of the tide has been on the player
 var looked := 0.0 # when the ways in were last looked for
-var ways: Array[Dictionary] = [] # the places they come in by: how, at, and what let_in needs
+var ways: Array[Dictionary] = [] # the places where zombies come in: how, at, and what let_in needs
 var used := 0
 var unproven: Array[Dictionary] = [] # ways nobody has walked yet
 var swell := 0 # how many a surge brings
 var due := 0.0 # and when
-var waited := 0.0 # because something else had its turn
+var waited := 0.0 # because another event had the turn
 var later := 0 # and one after that
 var rests := 0.0 # hardly anybody comes for so long
 var whole := 0 # how many this floor had to begin with
 # What everybody sees
 var breathing := 0.0 # seconds left of a breath,
-var breath := 1.0 # how long it is,
-var began := 0.0 # and when it did
+var breath := 1.0 # how long the breath is,
+var began := 0.0 # and when the breath began
 var spots: Array = [] # what stirs then: [how, where, which way is out]
 var hands: Array[Dictionary] = [] # and gets hold of an edge: {it, k: whose, at, way, from}
 var dark := false # a side of the floor has no lamps
-var dusk := 0.0 # how dark it is, 0-1: a cloud before the moon
+var dusk := 0.0 # how dark the floor is, 0-1: a cloud before the moon
 var hush := 0.0 # how still
 var cuts := 0.0 # how much of the city has no light on that side, from the horizon towards you
 var heed := 0.0 # how much everybody looks that way
 var heeds := Vector3.FORWARD
 var looks := 0.0 # and for how many more seconds
-var shaken := 0.0 # your hands, once it's over
+var shaken := 0.0 # the player's hands, once the tide is over
 var last_one: Node3D
-var ember: OmniLight3D # the light in it
+var ember: OmniLight3D # the light in the last zombie
 var lamps: Array[Dictionary] = []
-var held := {} # the lights that aren't as bright as they should be because of all this. Nobody else touches those (haunt.gd)
-var dip := 0.0 # they flinch at every stroke of the bell
+var held := {} # the lights that aren't as bright as usual because of all this. Nothing else touches the held lights (haunt.gd)
+var dip := 0.0 # the lamps flinch at every stroke of the bell
 var clock := 0.0
 var deafens := false # this explosion doesn't ring the bell
 var won := false # everybody was dead before the bell hung still
@@ -104,7 +104,7 @@ func _init() -> void:
 	name = "rush"
 	above.rush = self
 	add_child(above)
-	dim_candles() # which only means that they burn: they're the same ones as in your last run
+	dim_candles() # which only means that the candles burn: the candles are the same as in the player's last run
 
 func leads() -> bool:
 	return not arena.coop or arena.coop.leads()
@@ -132,11 +132,11 @@ func begin(many: int) -> int:
 	ways.clear()
 	kept_side = Vector3.ZERO
 	settle()
-	for e in arena.get_tree().get_nodes_in_group("enemies"): # from the floor below, whose bell it was
+	for e in arena.get_tree().get_nodes_in_group("enemies"): # from the floor below, which the bell belonged to
 		e.called = Vector3.INF
 	var met: int = above.join()
 	many = maxi(many - met, 0)
-	if not arena.coop: # whatever went wrong down there, this floor ends when these are dead
+	if not arena.coop: # whatever went wrong down there, this floor ends when the zombies here are dead
 		arena.alive = arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.health > 0 and not e.is_queued_for_deletion()).size()
 	if arena.wave % Arena.BOSS_EVERY == 0:
 		return many
@@ -145,7 +145,7 @@ func begin(many: int) -> int:
 		tides = arena.goal.STEPS[arena.goal.kind]
 		return many
 	tides = 2 if arena.wave < 4 else 3 if arena.wave < 10 else 4
-	tides = maxi(tides, ceili(many / 17.0)) # or they'd wait in line to get in
+	tides = maxi(tides, ceili(many / 17.0)) # or the zombies would wait in line to get in
 	left_in = mini(maxi((2 if arena.wave < 3 else 3 if arena.wave < 8 else 4) - met, 0), many)
 	lasts = PATIENCE[0] if arena.wave == 1 else randf_range(PATIENCE[0], PATIENCE[1])
 	arena.timer = 1.6 if not met else 0.4
@@ -161,11 +161,11 @@ func elsewhere() -> void:
 	last_one = null
 	won = false
 	settle()
-	if bell: # there's nobody left it could call
+	if bell: # there's no zombie left that the bell could call
 		bell.dumb = true
 		bell.clapper.hide()
 
-# And ends. Returns whether they were all dead before the bell hung still; friends have been told.
+# And ends. Returns whether all zombies were dead before the bell hung still; friends have been told.
 func finish() -> bool:
 	exhale()
 	calm_down()
@@ -205,7 +205,7 @@ func next_in() -> float:
 	var gap: Array = FAST if mood in ["tide", "bell"] else [1.4, 2.6] if mood == "lull" else SLOW
 	return randf_range(gap[0], gap[1])
 
-# How many the next tide brings, of those still to come.
+# How many zombies the next tide brings, of the zombies still to come.
 func tide_size() -> int:
 	var after := tides - tide - 1
 	if after <= 0:
@@ -218,7 +218,7 @@ func tide_size() -> int:
 func stragglers() -> int:
 	return 0 if arena.wave == 1 else 1 if arena.wave < 9 else 2
 
-# On the first floors as long as there's a tide to come, so that whoever has never seen one gets there in time.
+# On the first floors as long as there's a tide to come, so that a player who has never seen a bell gets there in time.
 func is_too_late() -> bool:
 	return arena.to_spawn < whole * Bell.HALF if arena.wave > 3 else arena.to_spawn < FEW or tide + int(mood == "breath") >= tides
 
@@ -240,7 +240,7 @@ func _physics_process(delta: float) -> void:
 		lead(delta)
 
 func lead(delta: float) -> void:
-	if arena.debt.phase: # it's the turn of those you threw off, and nobody else does anything until they've been
+	if arena.debt.phase: # the zombies the player threw off have the turn, and no other zombie does anything until the thrown zombies have come
 		if mood == "tide":
 			breaks()
 		return
@@ -254,7 +254,7 @@ func lead(delta: float) -> void:
 			if not arena.stage.free_for("breath") and t < ALONE or arena.crane and not arena.crane.is_out(): # what's going on is enough for you
 				lasts = maxf(lasts, t + AFTER)
 				return
-			if mood == "lull" and t >= 2.6 and t - delta < 2.6: # it's quiet, but not empty
+			if mood == "lull" and t >= 2.6 and t - delta < 2.6: # the floor is quiet, but not empty
 				var there: Vector3 = arena.player.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 13
 				arena.play_for_all(["wrong_side", "rush_hinge", "many_elbows"].pick_random(), there + Vector3.UP, randf_range(0.8, 1.0), 2)
 			if left_in <= 0 and (t > lasts or mood == "calm" and arena.alive == 0 and t > 1.5) or t > lasts + 12:
@@ -279,7 +279,7 @@ func lead(delta: float) -> void:
 				comes(true)
 		"tide":
 			if left_in > 0 and arena.to_spawn > 0:
-				t = 0.0 # they're still coming
+				t = 0.0 # zombies are still coming
 				quiet_for = 0.0
 			else:
 				var them := storming()
@@ -292,7 +292,7 @@ func lead(delta: float) -> void:
 				breaks()
 		"end":
 			arena.carriers.sent_for()
-			left_in = arena.to_spawn # nobody should be, but whoever is may come in
+			left_in = arena.to_spawn # no zombie should be left, but any zombie that is left may come in
 		"stream":
 			rests -= delta
 			if swell and arena.goal and not arena.goal.done:
@@ -300,7 +300,7 @@ func lead(delta: float) -> void:
 				if not arena.stage.free_for("breath") and waited < ALONE:
 					waited += delta
 					due = maxf(due, AFTER)
-				elif due <= 0: # they fill it up, and don't come on top of all the others
+				elif due <= 0: # the surge fills up the crowd, and doesn't come on top of all the others
 					waited = 0.0
 					swell = clampi(swell - maxi(arena.alive - 3, 0), 3, maxi(Arena.CROWD - arena.alive, 3))
 					other_side = Vector3.ZERO
@@ -314,14 +314,14 @@ func lead(delta: float) -> void:
 	if mood in ["lull", "tide", "bell", "end"] and arena.to_spawn == 0 and arena.alive == 1 and not is_instance_valid(last_one) and not arena.goal and not arena.rest.fights():
 		pick_last()
 
-# Those you haven't met yet come when you can tell them apart from the rest: the first spitter by himself, once the first tide of floor 3 is
+# Zombies the player hasn't met yet come when the player can tell the new kind apart from the rest: the first spitter alone, once the first tide of floor 3 is
 # broken, and the first host once a lamp burns on floor 4.
 func too_soon(kind: String) -> bool:
 	if kind == "spitter":
 		return arena.wave == 3 and mood in ["calm", "breath", "tide"] and tide < 2
 	return arena.wave == 4 and arena.goal != null and arena.goal.kind == "power" and arena.goal.running() == 0
 
-# You've just torn yourself loose, and whoever is left has to begin again.
+# The player has just torn loose, and any zombie that is left has to begin again.
 func lets_up() -> void:
 	if arena.timer > STOPPED:
 		return
@@ -334,7 +334,7 @@ func lets_up() -> void:
 		arena.timer = maxf(arena.timer, 4.5) if arena.to_spawn > 0 else arena.timer
 	calm_down()
 
-# What the next one is like. The first floors always say the same, so that you learn what it means. Then they begin to lie to you.
+# What the next breath is like. The first floors always do the same, so that the player learns what a breath means. Then the breaths begin to lie to the player.
 func plan() -> void:
 	feint = arena.wave > 3 and tide > 0 and feints == 0 and randf() < 0.36
 	flavour = ""
@@ -344,7 +344,7 @@ func plan() -> void:
 func breath_of() -> float:
 	return BREATH if arena.wave < 4 else randf_range(BREATHS[0], BREATHS[1])
 
-# Everybody stops, and it gets dark on one side.
+# Every zombie stops, and the floor gets dark on one side.
 func breathe_in(many: int, secs := BREATH) -> void:
 	if many <= 0:
 		mood = "end"
@@ -370,12 +370,12 @@ func breathe_in(many: int, secs := BREATH) -> void:
 static func stirs_at(w: Dictionary) -> Array:
 	return [w.how, w.at, w.get("out", w.pane.out if w.has("pane") else Vector3.ZERO)]
 
-# What friends have to be told of it, and show by themselves (turns_to).
+# What friends have to be told of the tide, and show without help (turns_to).
 func say(what: String) -> void:
 	if arena.coop:
 		arena.coop.net.tell("tide", [arena.wave, what])
 
-# suddenly: it's light, because you were told that it was nothing.
+# suddenly: the lamps are on, because the player was told that the breath was nothing.
 func comes(suddenly := false) -> void:
 	mood = "tide"
 	t = 0.0
@@ -390,7 +390,7 @@ func comes(suddenly := false) -> void:
 		slam()
 	flood()
 
-# Those of a tide who are after you. Whoever stays away from you on purpose doesn't keep the lamps out.
+# The zombies of a tide that are after the player. A zombie that stays away from the player on purpose doesn't keep the lamps out.
 func storming() -> Array:
 	return arena.get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.storms and e.health > 0 and not e.is_queued_for_deletion())
 
@@ -421,7 +421,7 @@ func breaks() -> void:
 	left_in = mini(stragglers(), arena.to_spawn - 1)
 	arena.timer = maxf(arena.timer, 1.8)
 
-# Something was done on a floor with a goal, and they've noticed.
+# Something was done on a floor with a goal, and the zombies have noticed.
 func surge(many: int, after := 0.0) -> void:
 	if not arena.goal or not leads() or arena.timer > STOPPED:
 		return
@@ -433,7 +433,7 @@ func surge(many: int, after := 0.0) -> void:
 
 # How many a floor with a goal may have at once, when there's no tide. After one there's hardly anybody for a while.
 func stream() -> int:
-	var dark_still: bool = arena.wave == 4 and arena.goal and arena.goal.kind == "power" # the first floor of that kind: more of them with every lamp
+	var dark_still: bool = arena.wave == 4 and arena.goal and arena.goal.kind == "power" # the first floor with that goal: more zombies with every lamp
 	return (2 if rests > 0 else 3 + arena.wave / 5 if not dark_still else 3 + arena.goal.running()) + (3 if arena.coop else 0)
 
 # --- Where from ---
@@ -455,7 +455,7 @@ func gather(reach := FAR) -> Array[Dictionary]:
 		var far := nearest(s, all)
 		if far > NEAR and far < reach:
 			found.append({how = "grave", at = s})
-	if arena.crane: # up through its hatches, and down its chains (let_in there)
+	if arena.crane: # up through the crane floor's hatches, and down the chains (let_in there)
 		return found
 	if arena.shell:
 		for p: Dictionary in arena.shell.panes:
@@ -505,7 +505,7 @@ func is_towards(at: Vector3, way: Vector3, wide := SIDE, here := from) -> bool:
 	var to := (at - here) * Vector3(1, 0, 1)
 	return to.length() > 0.5 and to.angle_to(way) < wide
 
-# On one of the sides they come from.
+# On one of the sides the zombies come from.
 func is_ahead(at: Vector3, wide := SIDE, here := from) -> bool:
 	return is_towards(at, side, wide, here) or other_side != Vector3.ZERO and is_towards(at, other_side, wide, here)
 
@@ -518,7 +518,7 @@ func is_fair(w: Dictionary) -> bool:
 		return true
 	return all.any(func(p: Vector3) -> bool: return is_ahead(w.at, BESIDE, p)) and all.all(func(p: Vector3) -> bool: return is_ahead(w.at, BESIDE, p) or w.at.distance_to(p) > 14)
 
-# You walk on while it's quiet, or into the dark while they come. New ways in, then, as seen from here.
+# The player walks on while the floor is quiet, or into the dark while the zombies come. New ways in, then, as seen from here.
 func keep_up() -> void:
 	if clock - looked < 0.5:
 		return
@@ -532,7 +532,7 @@ func keep_up() -> void:
 	if other_side:
 		good.append_array(choose(all, other_side, ceili(many / 2.0)))
 	good = good.filter(is_fair)
-	if good.size() < 3: # there's nothing further on that way. They come from wherever you're looking now, then
+	if good.size() < 3: # there's nothing further on that way. So the zombies come from wherever the player is looking now
 		pick_side(all, many)
 		other_side = Vector3.ZERO
 		heeds = side
@@ -559,21 +559,21 @@ func pick_side(all: Array[Dictionary], many: int) -> void:
 		var score := 3.0 * minf(ins / maxf(many, 4.0), 1.0) + 0.3 * mini(lamps.filter(func(l: Dictionary) -> bool: return is_towards(l.at, way)).size(), 5)
 		score += 1.2 if ahead > 0.3 else 0.6 if ahead > -0.2 else -4.0
 		score += randf() * 1.2 - 1.6 * maxf(kept_side.dot(way), 0)
-		if arena.crane and arena.crane.drops_there(way): # all their weight on a corner you can let go
+		if arena.crane and arena.crane.drops_there(way): # all the zombies' weight on a corner the player can let go
 			score += 3.0
 		var hit: Dictionary = arena.ray(from + Vector3.UP * 1.6, from + Vector3.UP * 1.6 + way * 12, Arena.WORLD)
-		score += 1.8 * (from.distance_to(hit.position) / 12 if hit else 1.0) # where you can see them come
+		score += 1.8 * (from.distance_to(hit.position) / 12 if hit else 1.0) # where the player can see the zombies come
 		if score > best:
 			best = score
 			side = way
 	kept_side = side
-	if arena.wave > 9 and tide == tides - 1 and randf() < 0.5: # the last one from two sides, both of them in sight
+	if arena.wave > 9 and tide == tides - 1 and randf() < 0.5: # the last tide from two sides, both sides in sight
 		var others := range(16).map(func(k: int) -> Vector3: return Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16)).filter(func(way: Vector3) -> bool:
 			return way.angle_to(side) > 1.7 and way.dot(view) > -0.25 and all.filter(func(w: Dictionary) -> bool: return is_towards(w.at, way, 0.8)).size() >= 3)
 		if others:
 			other_side = others.pick_random()
 
-# So many of the ways on that side, spread out, or they'd rise through each other. Not all of them through the ceiling.
+# So many of the ways on that side, spread out, or zombies would rise through other zombies. Not all ways through the ceiling.
 func choose(all: Array[Dictionary], way: Vector3, many: int) -> Array[Dictionary]:
 	var chosen: Array[Dictionary] = []
 	for w in all: # the nearest, more or less: a tide is on you soon
@@ -590,10 +590,10 @@ func choose(all: Array[Dictionary], way: Vector3, many: int) -> Array[Dictionary
 			if is_towards(w.at, way, wide) and (w.how not in ["roof", "deck"] or chosen.filter(func(c: Dictionary) -> bool: return c.how == w.how).size() < ceili(many * 0.34)) \
 					and chosen.all(func(c: Dictionary) -> bool: return c.at.distance_to(w.at) > APART):
 				chosen.append(w)
-	chosen.reverse() # the furthest set out first, so that they're all on you at once
+	chosen.reverse() # the furthest set out first, so that all zombies are on the player at once
 	return chosen
 
-# While it's quiet: whether they really come from there, or have to go around and end up behind you. One each step.
+# While the floor is quiet: whether the zombies really come from there, or have to go around and end up behind the player. One way each step.
 func prove() -> void:
 	if unproven.is_empty():
 		return
@@ -608,7 +608,7 @@ func prove() -> void:
 		if not is_towards(arena.cell_center(last.x, last.y), side, deg_to_rad(110)) or way.size() * Arena.CELL > w.at.distance_to(from) * 2.4 + 12:
 			ways.erase(w)
 
-# Where this one comes in: {} if it's up to the arena, as always. ours: whether it hunts you, and not a friend.
+# Where this zombie comes in: {} if the arena decides, as always. ours: whether the zombie hunts the player, and not a friend.
 func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 	if ways.is_empty() or mood not in ["tide", "bell"] or kind not in PLAIN + ["brute", "floater"]:
 		return {}
@@ -619,7 +619,7 @@ func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 		else:
 			looked = -INF
 			keep_up()
-	ways.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("used", 0) < b.get("used", 0)) # whoever came in by one is out of the way first
+	ways.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("used", 0) < b.get("used", 0)) # the last zombie that came in there is out of the way first
 	for w in ways:
 		if not is_fair(w):
 			continue
@@ -633,7 +633,7 @@ func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 				"roof": it.how = {how = "roof", cell = w.cell, at = w.at + Vector3.UP * (Arena.WALL_H - 0.6), speed = Vector3(randfn(0, 0.6), -4, randfn(0, 0.6))}
 				"window": it.how = {how = "window", pane = w.pane, at = arena.shell.to_global(w.pane.at + w.pane.out * 0.5) + Vector3.DOWN * 0.7, speed = -w.pane.out * randf_range(5.5, 8) + Vector3.UP * 2.5}
 			return it
-	var graves: Array = arena.spawns.filter(func(g: Vector3) -> bool: return is_fair({at = g})) # it has to be one of those, then
+	var graves: Array = arena.spawns.filter(func(g: Vector3) -> bool: return is_fair({at = g})) # so the zombie has to come from a grave
 	if graves:
 		graves.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(from) < b.distance_to(from))
 		return {at = graves.slice(0, 4).pick_random()}
@@ -643,9 +643,9 @@ func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 		return {at = graves[0]}
 	return {}
 
-# Who the next one of a tide is, if they're all alike: a kind, and whether it has legs. {} if anybody may come.
+# Who the next zombie of a tide is, if all are alike: a kind, and whether the zombie has legs. {} if any kind may come.
 func who() -> Dictionary:
-	if mood == "lull" and arena.wave == 3 and tide == 1: # the first spitter, by himself
+	if mood == "lull" and arena.wave == 3 and tide == 1: # the first spitter, alone
 		return {kind = "spitter", legs = true}
 	if mood == "tide" and arena.wave == 2 and tide == 1 and left_in == 4: # and the first runner, in the middle of a crowd: luck alone sometimes sent none
 		return {kind = "runner", legs = true}
@@ -660,7 +660,7 @@ func who() -> Dictionary:
 			return {kind = "walker", legs = true}
 	return {}
 
-# It rolls off a walkway, and gets up down here.
+# The zombie rolls off a walkway, and gets up down here.
 func drop_in(e: Node3D, how: Dictionary) -> void:
 	e.ground = arena.floor_y(arena.wave)
 	e.rising = 0.0
@@ -673,7 +673,7 @@ func drop_in(e: Node3D, how: Dictionary) -> void:
 		e.position.y = e.ground
 	arena.play("rush_entry", how.at, e.throat)
 
-# Somebody new is here, on every machine.
+# A new zombie is here, on every machine.
 func came(e: Node3D) -> void:
 	if e.boss or e.kind not in PLAIN and e.kind != "brute" or arena.next: # over the stairs, that is
 		return
@@ -690,12 +690,12 @@ func came(e: Node3D) -> void:
 	if bell and bell.calls() and not e.has_meta("called"):
 		e.set_meta("called", true)
 		e.speed = maxf(e.speed * Bell.MAD, Bell.HURRY if not e.crawling else 0.0)
-	if bell and bell.calls() and e.tag % 100 < Bell.TO_IT * 100: # the others want whoever rang it
+	if bell and bell.calls() and e.tag % 100 < Bell.TO_IT * 100: # the other zombies want the player who rang the bell
 		e.called = bell.under()
 
-# --- What everybody sees and hears of it ---
+# --- What every player sees and hears of the tide ---
 
-# Whoever leads says that they come, or that this tide is broken. The rest keep up, because one of them may have to go on with it.
+# The leader says that the zombies come, or that this tide is broken. The other machines keep up, because one may have to go on with the tide.
 func turns_to(what: String) -> void:
 	t = 0.0
 	left_in = 0
@@ -742,7 +742,7 @@ func inhale(at: Vector3, way: Vector3, second: Vector3, secs: float, who_comes: 
 	elif flavour == "runners":
 		arena.play("many_boots", at + way * 14 + Vector3.UP)
 
-# The furthest first, and the last one right before they come.
+# The furthest first, and the last lamp right before the zombies come.
 func eats_light() -> void:
 	var there := lamps.filter(func(l: Dictionary) -> bool: return not l.out and lies_there(l.at))
 	there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_to(from) > b.at.distance_to(from))
@@ -753,12 +753,12 @@ func eats_light() -> void:
 func lies_there(at: Vector3) -> bool:
 	return (at - from).dot(side) > 1.0 or other_side != Vector3.ZERO and (at - from).dot(other_side) > 1.0
 
-# Nothing. One lamp after another comes back, and somebody lets out his breath, right behind you.
+# Nothing. One lamp after another comes back, and a breath is let out right behind the player.
 func relent() -> void:
 	dark = false
 	breathing = 0.0
 	looks = 0.0
-	for h in hands: # they slip off again, one by one
+	for h in hands: # the hands slip off again, one by one
 		h.goes = clock - began + randf_range(0.1, 1.3)
 	for l in lamps:
 		if l.out or l.turns < INF:
@@ -766,7 +766,7 @@ func relent() -> void:
 			l.to = true
 	arena.play("false_sigh", arena.player.camera.global_position + arena.player.basis.z * 0.9 + Vector3.DOWN * 0.1)
 
-# And then all of them go at once.
+# And then all lamps go at once.
 func slam() -> void:
 	dark = true
 	dusk = maxf(dusk, 0.75)
@@ -779,7 +779,7 @@ func slam() -> void:
 	arena.play("power_cut", arena.player.position + side * 8 + Vector3.UP * 2)
 	arena.player.neck.speed += Vector3(0.8, randf_range(-0.6, 0.6), 0)
 
-# The living stop where they are and lift their heads.
+# The living zombies stand still and lift both head and shoulders.
 func listen_to(at: Vector3, secs: float) -> void:
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
 		e.groan = maxf(e.groan, secs + randf_range(0.5, 3))
@@ -787,7 +787,7 @@ func listen_to(at: Vector3, secs: float) -> void:
 			e.hark(secs + randf_range(-0.2, 0.2))
 			e.hears = at
 
-# A hand on the parapet, another against a window, one out of the earth: before anybody comes you see how many they are.
+# A hand on the parapet, another against a window, a third out of the earth: before a zombie comes the player sees how many zombies there are.
 func reach_up(stirs: Array) -> void:
 	var first := spots.size()
 	spots.append_array(stirs)
@@ -824,10 +824,10 @@ func let_go() -> void:
 		h.it.queue_free()
 	hands.clear()
 
-# Each slams down, feels about, and goes when the rest of it comes.
+# Each hand slams down, feels about, and goes when the rest of the zombie comes.
 func grasp() -> void:
 	var on := clock - began
-	for h in hands: # bigger than they are, because it's dark
+	for h in hands: # bigger than real hands, because the floor is dark
 		if on < h.up:
 			continue
 		if on > h.goes or not dark and mood != "feint":
@@ -842,7 +842,7 @@ func grasp() -> void:
 		var turned := Basis(Quaternion(Vector3.DOWN, h.way)) * Basis(Vector3.UP, h.turn if h.way.y > 0.9 else 0.0)
 		h.it.global_transform = Transform3D(turned.rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up))).scaled_local(Vector3.ONE * 1.4)
 
-# They come.
+# The zombies come.
 func flood() -> void:
 	breathing = 0.0
 	arena.play("rush_front", arena.player.position + side * 9 + Vector3.UP)
@@ -851,7 +851,7 @@ func flood() -> void:
 	if flavour == "brute":
 		arena.play("rush_brute", arena.player.position + side * 13 + Vector3.UP * 2)
 
-# Nobody else is to come, so whoever is left has nothing to wait for.
+# No other zombie is to come, so a zombie that is left has nothing to wait for.
 func all_storm() -> void:
 	flavour = ""
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
@@ -860,7 +860,7 @@ func all_storm() -> void:
 			if e.casting >= 0 and e.lives_here(): # in the middle of a ritual, that would have no end
 				e.stop_casting()
 
-# They're only what they were again.
+# The zombies are only ordinary zombies again.
 func calm_down() -> void:
 	flavour = ""
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
@@ -875,7 +875,7 @@ func exhale() -> void:
 	breathing = 0.0
 	shaken = 1.0
 	arena.play("rush_out")
-	for l in lamps: # those next to you first
+	for l in lamps: # the lamps next to the player first
 		if l.out or l.turns < INF:
 			l.turns = clock + 0.3 + (l.at - from).length() * 0.07 + randf() * 0.3
 			l.to = true
@@ -904,16 +904,16 @@ func show_breath(delta: float) -> void:
 		for e in arena.get_tree().get_nodes_in_group("enemies"):
 			if e.kind in PLAIN and e.eyes:
 				e.usual_eyes()
-	if shaken > 0 and arena.player.reloading > 0: # you try to load it
+	if shaken > 0 and arena.player.reloading > 0: # the player tries to load the gun
 		arena.player.wrist.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1.4)) * 0.55 * shaken
 		arena.player.arms.speed += Vector3(randfn(0, 1), randfn(0, 1), 0) * 0.035 * shaken
 	if hands:
 		grasp()
-	if breathing > 0 and flavour == "brute" and fmod(breath - breathing, 0.72) < delta: # something heavy is on its way
+	if breathing > 0 and flavour == "brute" and fmod(breath - breathing, 0.72) < delta: # something heavy is on the way
 		arena.player.shake = maxf(arena.player.shake, 0.2 + 0.35 * (1 - breathing / breath))
 		arena.play("rush_heel", from + side * (9 + 8 * breathing / breath), 0.91)
 	if breathing > 0:
-		if Engine.get_physics_frames() % 8 == 0: # and whoever has just got up
+		if Engine.get_physics_frames() % 8 == 0: # and a zombie that has just got up
 			listen_to(from + heeds * 30 + Vector3.UP * 2, breathing)
 		breathing -= delta
 		arena.by_itself(stir)
@@ -928,7 +928,7 @@ func dim_candles() -> void:
 		m.emission_energy_multiplier = of[1] * (1 - dusk * 0.93)
 		m.albedo_color = Color(of[0]).darkened(dusk * 0.85)
 
-# You're dead, and it isn't your trouble any more: from your grave you always see the moon. The next run has all its candles.
+# The player is dead, and the dark isn't the player's trouble any more: from the grave the player always sees the moon. The next run has all the candles.
 func fade(delta: float) -> void:
 	if dark or hands or dusk > 0 or hush > 0 or cuts > 0:
 		dark = false
@@ -939,7 +939,7 @@ func fade(delta: float) -> void:
 		dusk = move_toward(dusk, 0, delta * 1.4)
 		dim_candles()
 
-# Wherever somebody is about to come in.
+# Wherever a zombie is about to come in.
 func stir() -> void:
 	var on := 1 - breathing / breath
 	if on < 0.25 or spots.is_empty():
@@ -967,7 +967,7 @@ func stir() -> void:
 				dust.life = 1.0
 				if randf() < 0.05:
 					arena.play("gravel_rain", from_there, 1.3, -4)
-			"edge": # something has hold of it from the other side
+			"edge": # a hand has hold of the edge from the other side
 				var grit = arena.burst(at + Vector3(randf_range(-0.6, 0.6), Arena.PARAPET_H + 0.05, randf_range(-0.6, 0.6)), Color("6a665e"), 5, 0.055)
 				grit.direction = Vector3.UP
 				grit.fastest = 2.2
@@ -1001,7 +1001,7 @@ func burn() -> void:
 				arena.play("light_eaten" if not l.to else "light_finds", l.at, randf_range(0.8, 1.15), 2 if not l.to else -3)
 				if not l.to:
 					arena.by_itself(arena.burst.bind(l.at, Color("ffd890"), 16))
-			if since < 0.4: # it struggles
+			if since < 0.4: # the lamp struggles
 				light(l, float(sin(since * 61 + l.at.x) > (0.1 if l.to else -0.2)))
 			else:
 				l.out = not l.to
@@ -1012,7 +1012,7 @@ func burn() -> void:
 
 func light(l: Dictionary, much: float) -> void:
 	var it: Variant = l.light if not l.has("inside") else l.inside.light
-	if not is_instance_valid(it) or arena.haunt and arena.haunt.holds(it): # somebody else has a hand around it
+	if not is_instance_valid(it) or arena.haunt and arena.haunt.holds(it): # the tower has a hand around the lamp
 		return
 	if much < 0.99:
 		held[it] = true
@@ -1028,7 +1028,7 @@ func light(l: Dictionary, much: float) -> void:
 func is_out(it: OmniLight3D) -> bool:
 	return lamps.any(func(l: Dictionary) -> bool: return l.out and (l.light if not l.has("inside") else l.inside.light) == it)
 
-# All of them at once, because you're somewhere else.
+# All lamps at once, because the player is elsewhere.
 func relight() -> void:
 	dark = false
 	breathing = 0.0
@@ -1050,7 +1050,7 @@ func pick_last() -> void:
 			turn_last(e)
 			return
 
-# It gets everything the others had. Only its owner's machine moves it, but everybody sees it.
+# The last zombie gets everything the others had. Only the owner's machine moves the last zombie, but every player sees the last zombie.
 func turn_last(e: Node3D) -> void:
 	last_one = e
 	for l in lamps: # every lamp there is
@@ -1060,7 +1060,7 @@ func turn_last(e: Node3D) -> void:
 	arena.play("swallows_all", e.position + Vector3.UP * 1.5)
 	if e.kind not in PLAIN:
 		if e.lives_here() and e.kind == "brute":
-			e.health = mini(e.health, int(e.max_health * e.BRUTE.rage)) # it loses its temper
+			e.health = mini(e.health, int(e.max_health * e.BRUTE.rage)) # the brute gets furious
 		return
 	e.final = true
 	e.stiff = false
@@ -1075,7 +1075,7 @@ func turn_last(e: Node3D) -> void:
 	ember.light_energy = 0.0
 	ember.position = Vector3(0, 1.1, 0)
 	e.body.add_child(ember)
-	e.speed = MAD.crawl if e.crawling else maxf(e.speed, MAD.speed) # on every machine, because it may turn to somebody else
+	e.speed = MAD.crawl if e.crawling else maxf(e.speed, MAD.speed) # on every machine, because the zombie may turn to another player
 	if e.lives_here():
 		e.swallows = REARS
 		e.harks = 0.0
@@ -1084,7 +1084,7 @@ func turn_last(e: Node3D) -> void:
 		e.max_health = maxi(e.max_health, e.health)
 		e.excite(1.0)
 
-# It arches its back and takes it all in. Moves it instead of its own step.
+# The last zombie bends over backwards and takes everything in. Moves the zombie instead of the zombie's own step.
 func rear(e: Node3D, delta: float) -> void:
 	e.swallows -= delta
 	var k := clampf(1 - e.swallows / REARS, 0, 1)
@@ -1117,7 +1117,7 @@ func rear(e: Node3D, delta: float) -> void:
 			ring.life = 0.9
 			ring.shrinks = true
 
-# What the rest of them had runs into it, and then it comes with all of it burning in its back.
+# What the other zombies had runs into the last zombie, and then the last zombie comes with all of the light burning in the zombie's back.
 func show_last() -> void:
 	var e := last_one
 	if e.health <= 0 or not is_instance_valid(ember):
@@ -1127,7 +1127,7 @@ func show_last() -> void:
 	if taking and ember.light_energy >= 6.9:
 		e.set_meta("full", true)
 		arena.player.shake = maxf(arena.player.shake, 0.5)
-	if e.skin and e.frozen <= 0: # it glows from inside, and it's bigger than it was
+	if e.skin and e.frozen <= 0: # the zombie glows from inside, and is bigger than before
 		e.skin.emission = Color("ff1406")
 		e.skin.emission_energy_multiplier = ember.light_energy * 0.045
 	if e.size < MAD.size:
@@ -1155,7 +1155,7 @@ func show_last() -> void:
 					run.gravity = 0.0
 					run.shine = 1.6)
 	elif not taking and step % 4 == 0:
-		arena.by_itself(func() -> void: # it steams
+		arena.by_itself(func() -> void: # the zombie steams
 			var smoke = arena.burst(heart + e.basis.z * 0.25 + Vector3.UP * randf_range(-0.4, 0.4), Color("5a0a06"), 5, 0.13)
 			smoke.direction = Vector3.UP + e.basis.z
 			smoke.fastest = 1.6
@@ -1168,7 +1168,7 @@ func show_last() -> void:
 			glow.gravity = 1.0
 			glow.shine = 3.0)
 
-# Everything it took comes out again.
+# Everything the last zombie took comes out again.
 func died(e: Node3D) -> void:
 	if not e.final:
 		return
@@ -1176,7 +1176,7 @@ func died(e: Node3D) -> void:
 	if is_instance_valid(ember):
 		ember.queue_free()
 	arena.player.shake = maxf(arena.player.shake, 0.7)
-	if not arena.quiet: # or whoever killed it says how it came apart
+	if not arena.quiet: # or the player who killed the zombie says how the body came apart
 		e.blow_apart.call_deferred(1.0)
 	for k in 5:
 		arena.spray(e.middle(), Vector3(randfn(0, 1), randf_range(0.6, 1.6), randfn(0, 1)).normalized(), 3.0)
@@ -1184,11 +1184,11 @@ func died(e: Node3D) -> void:
 
 # --- The bell ---
 
-# It swings, and whoever isn't part of the bet stays away.
+# The bell swings, and a zombie that isn't part of the bet stays away.
 func calls() -> bool:
 	return bell != null and bell.left > 0
 
-# What a machine that shoots for you leaves out: calling them is up to you.
+# What a machine that shoots for the player leaves out: calling the zombies is up to the player.
 func deaf() -> Array[RID]:
 	var all: Array[RID] = []
 	if bell:
@@ -1209,7 +1209,7 @@ func swung(reach: float) -> void:
 	if off.length() < reach and (off * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.2:
 		bell.struck(bell.middle() - off.normalized() * 0.3, -arena.player.basis.z)
 
-# Somebody hit it. With friends, whoever leads says when it counts.
+# A player hit the bell. With friends, the leader says when the ring counts.
 func ring() -> void:
 	if not bell or bell.rung or bell.dumb or arena.next:
 		return
@@ -1228,12 +1228,12 @@ func ring() -> void:
 	crowd = left_in
 	broken_at = 1
 	flavour = ""
-	arena.timer = maxf(arena.timer, Bell.LISTENS) # with a KABOOM on its way nobody comes until you're on your feet
+	arena.timer = maxf(arena.timer, Bell.LISTENS) # with a KABOOM on the way no zombie comes until the player is on both feet
 	ways = spread(many)
 	used = 0
 	rings(secs)
 
-# From everywhere around the bell at once, because it was warning enough, but never right beside you.
+# From everywhere around the bell at once, because the bell was warning enough, but never right beside the player.
 func spread(many: int) -> Array[Dictionary]:
 	var chosen: Array[Dictionary] = []
 	var all := gather()
@@ -1251,12 +1251,12 @@ func spread(many: int) -> Array[Dictionary]:
 func rings(secs: float) -> void:
 	if not bell:
 		return
-	exhale() # whatever was about to come from one side comes from all of them
+	exhale() # whatever was about to come from one side comes from all sides
 	shaken = 0.0
 	breathing = 0.0
 	told = true
 	t = 0.0
-	mood = "bell" # friends as well, for what it looks like
+	mood = "bell" # friends as well, for what the bell looks like
 	bell.swing(secs)
 	if arena.player.health > 0 and arena.player.camera.global_position.distance_to(bell.middle()) < 5: # right beside your head
 		arena.player.neck.speed += Vector3(1.5, 0, 0)
@@ -1267,7 +1267,7 @@ func rings(secs: float) -> void:
 		came(e)
 	arena.hud.announce("YOU'VE CALLED EVERY ENEMY\nkill all enemies before the bell hangs still")
 
-# --- For somebody who comes in the middle of it ---
+# --- For a friend who comes in the middle of a fight ---
 
 func state() -> Dictionary:
 	return {mood = mood, tide = tide, whole = whole, from = from, side = side, other = other_side, dark = dark, flavour = flavour,
@@ -1276,14 +1276,14 @@ func state() -> Dictionary:
 
 func hear_state(s: Dictionary) -> void:
 	hear_bell(s.get("bell"))
-	if arena.next: # it's over, and what's left is the bell
+	if arena.next: # the fight is over, and what's left is the bell
 		return
 	if not Arena.Coop.fits([s.get("mood"), s.get("tide"), s.get("whole"), s.get("from"), s.get("side"), s.get("other"), s.get("dark"), s.get("flavour"), s.get("last")], [TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL, TYPE_STRING, TYPE_INT]):
 		return
 	mood = s.mood
 	tide = s.tide
 	whole = s.whole
-	if Arena.Coop.fits([s.get("tides"), s.get("feints")], [TYPE_INT, TYPE_INT]): # you may have to go on with it
+	if Arena.Coop.fits([s.get("tides"), s.get("feints")], [TYPE_INT, TYPE_INT]): # the player may have to go on with the fight
 		tides = clampi(s.tides, 0, 40)
 		feints = s.feints
 	from = s.from
@@ -1294,7 +1294,7 @@ func hear_state(s: Dictionary) -> void:
 		dark = true
 		heeds = side
 	var secs: Variant = s.get("breath")
-	if s.dark and secs is Array and Arena.Coop.fits(secs, [TYPE_FLOAT, TYPE_FLOAT]) and secs[1] > 0 and Arena.Coop.are_places(s.get("stirs")): # they're about to come
+	if s.dark and secs is Array and Arena.Coop.fits(secs, [TYPE_FLOAT, TYPE_FLOAT]) and secs[1] > 0 and Arena.Coop.are_places(s.get("stirs")): # the zombies are about to come
 		breath = clampf(secs[0], 0.5, 6)
 		breathing = clampf(secs[1], 0, breath)
 		began = clock - (breath - breathing)
@@ -1349,12 +1349,12 @@ func cheat(what: String) -> String:
 					e.unearth()
 					turn_last(e)
 					return "That one"
-			return "Nobody here can be it"
+			return "No enemy here can be the last enemy"
 		"tide", "feint", "runners", "crawlers", "brute":
 			if arena.goal:
 				mood = "stream"
 				surge(8)
-				return "The enemies have heard it"
+				return "The enemies have heard the noise"
 			if arena.next or arena.to_spawn <= 0:
 				return "No enemies left to come"
 			mood = "lull"

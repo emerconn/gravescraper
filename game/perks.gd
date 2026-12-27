@@ -1,6 +1,6 @@
 extends RefCounted
-# Every upgrade there is. Those with a price are sodas from the machine (soda.gd), and coffins hold the rest. Those without a build help anybody. The rest belong to one, and feed each other: they
-# should change what you do, not only make a number bigger. What each does is where it happens: search for its id in quotes.
+# Every upgrade there is. Upgrades with a price are sodas from the machine (soda.gd), and coffins hold the rest. Upgrades without a build help anybody. The rest belong to one build, and feed other upgrades of that build: the upgrades
+# should change what the player does, not only make a number bigger. What each upgrade does is where the effect happens: search for the upgrade's id in quotes.
 
 const ALL := {
 	skull = {name = "THICK SKULL", what = "75 more health", build = "", color = "ff5a4a", price = 2500},
@@ -10,7 +10,7 @@ const ALL := {
 	deep = {name = "DEEP POCKETS", what = "50% bigger magazines", build = "", color = "e8e0c8"},
 	goods = {name = "GRAVE GOODS", what = "50% more money", build = "", color = "e8e0c8"},
 	rob = {name = "GRAVE ROBBER", what = "1 in 5 kills puts rounds in your gun", build = "", color = "e8e0c8"},
-	# The Evictor: get them off your roof.
+	# The Evictor: get enemies off the player's roof.
 	heavy = {name = "HEAVY HANDS", what = "every fifth hit throws a zombie", build = "evictor", color = "ffb040"},
 	dominoes = {name = "DOMINOES", what = "thrown zombies throw the next", build = "evictor", color = "ffb040"},
 	evict = {name = "EVICTION BONUS", what = "off the roof: $150 and 15 health", build = "evictor", color = "ffb040"},
@@ -24,16 +24,16 @@ const ALL := {
 	kin = {name = "NEXT OF KIN", what = "headshot kills jump to another", build = "undertaker", color = "b06bff"},
 	steady = {name = "STEADY HANDS", what = "1 in 5 headshots costs no ammo", build = "undertaker", color = "b06bff"},
 	words = {name = "LAST WORDS", what = "the last round does 4x the damage", build = "undertaker", color = "b06bff"},
-	# Cold Storage: keep them on ice.
+	# Cold Storage: keep enemies on ice.
 	frost = {name = "COLD HANDS", what = "your shots slowly freeze enemies", build = "cold", color = "7adfff"},
-	shards = {name = "SHARDS", what = "frozen ones burst wide and chill", build = "cold", color = "7adfff"},
-	# These belong to two builds, and are worth most to somebody who has some of both.
+	shards = {name = "SHARDS", what = "frozen enemies burst wide and chill", build = "cold", color = "7adfff"},
+	# The upgrades here belong to two builds, and are worth most to a player who has some of both.
 	punt = {name = "PUNT", what = "V kicks crawlers off the roof", build = "evictor", also = "butcher", color = "ff8a3a"},
-	curling = {name = "CURLING", what = "V slides frozen ones into others", build = "evictor", also = "cold", color = "b8d8a8"},
+	curling = {name = "CURLING", what = "V slides frozen enemies into others", build = "evictor", also = "cold", color = "b8d8a8"},
 	sendoff = {name = "SEND-OFF", what = "headshots hurl enemies at others", build = "undertaker", also = "evictor", color = "e07ac0"},
 	chill = {name = "COLD CASE", what = "headshot kills freeze enemies near", build = "undertaker", also = "cold", color = "8a9aff"},
 	trophies = {name = "TROPHY HUNTER", what = "+5% damage a head, until hurt", build = "butcher", also = "undertaker", color = "e05ac8"},
-	locker = {name = "MEAT LOCKER", what = "cold ones lose a limb every hit", build = "cold", also = "butcher", color = "ff9ab0"},
+	locker = {name = "MEAT LOCKER", what = "cold enemies lose a limb every hit", build = "cold", also = "butcher", color = "ff9ab0"},
 }
 const LUCK := 0.2 # how often a perk gives you ammo back. Always was too much: you never ran out (the user)
 const LEANING := 1.3 # how much likelier each upgrade of a build makes the others

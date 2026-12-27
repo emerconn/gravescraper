@@ -1,32 +1,32 @@
 extends Node
-# Builds floors a little each frame, so one can come up over you or under you while you fight, and throws them away the same way.
+# Builds floors a little each frame, so a floor can come up over the player or under the player during a fight, and throws floors away the same way.
 # A floor used to be built in one go, which is 25 ms and more.
 #
-#   var site = arena.mason.ask(7, {})    begins at once, and floor 7 is where floor 7 belongs. In "how", all of it optional:
-#     high = 30.0       that much higher than it belongs
-#     ready = true      only made ready: it stays out of the world until you call place()
-#     way = {}          which of the two floors it is (Floors.picked). Without it, the one that has been chosen
-#     soon = 1.5        seconds until somebody has to stand on it. It gets more time as that comes near, and is then finished at once
-#     remembered = true as you left it (memory.gd), with your holes, your stains and your dead
-#     dark = true       with its lamps out, but for one that won't die
-#     open = true       with the hole you once came up through. Otherwise the stairs have closed it, if you've been there
-#     holes = [Rect2i]  cells where it has no ground, and lid = [Rect2i] where the ceiling is gone (collapse.gd)
-#   site.root           the floor itself, a Node3D that's there from the start and fills up
-#   site.solid          you can stand on it: floor, walls, crates, doors. Until then don't let anybody near it
-#   site.done           and it looks like itself, with everybody who lies there. site.when_solid(what) calls what then, or at once
-#   site.finish(false)  what's missing until it's solid, all in this frame. finish() is everything
-#   arena.mason.clear_away(root)         hides it and takes it apart, a little each frame
+#   var site = arena.mason.ask(7, {})    begins at once, and floor 7 is where floor 7 belongs. In "how", every entry optional:
+#     high = 30.0       that much higher than the floor belongs
+#     ready = true      only made ready: the floor stays out of the world until the caller calls place()
+#     way = {}          which of the two floors to build (Floors.picked). Without `way`, the floor that has been chosen
+#     soon = 1.5        seconds until a player has to stand on the floor. The floor gets more time as that moment comes near, and is then finished at once
+#     remembered = true as the player left the floor (memory.gd), with the player's holes, the blood stains and the dead
+#     dark = true       with the floor's lamps out, but for one lamp that won't die
+#     open = true       with the hole the player once came up through. Otherwise the stairs have closed the hole, if the player has been there
+#     holes = [Rect2i]  cells where the floor has no ground, and lid = [Rect2i] where the ceiling is gone (collapse.gd)
+#   site.root           the floor, a Node3D that is there from the start and fills up
+#   site.solid          a player can stand on the floor: floor, walls, crates, doors. Until then don't let anybody near the floor
+#   site.done           and the floor looks finished, with every body that lies there. site.when_solid(what) calls what then, or at once
+#   site.finish(false)  what's missing until the floor is solid, all in this frame. finish() is everything
+#   arena.mason.clear_away(root)         hides the floor and takes the floor apart, a little each frame
 #
-# Whatever builds a part of a floor gets the site as "b". In any loop that could take long it says
+# Whatever builds a part of a floor gets the site as "b". Any loop that could take long says
 #   if b.tired(): await b.go
-# and is called with await all the way up. It may only use what belongs to its floor: while it rests, you go on playing on another.
+# and is called with await all the way up. The loop may only use what belongs to the loop's floor: while the loop rests, the player goes on playing on another floor.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Gore := preload("res://game/gore.gd")
 const MOST := 1500 # microseconds of a frame for all of this. At 120 frames a second there are 8,300, and a crowded fight needs half
-const HURRIED := 6000 # when somebody is about to land on it
-const FAST := 0.0125 # seconds a frame. On a screen as fast as that only every other one has a physics step in it
+const HURRIED := 6000 # when a player is about to land on the floor
+const FAST := 0.0125 # seconds a frame. On a screen as fast as that only every other frame has a physics step
 const RESTS := 60 # instead, in the tests, which count frames and must not depend on how fast the computer is
 const AHEAD := 2.0 # seconds into a floor before the next one is made ready. Nobody has come out of the ground yet
 
@@ -35,8 +35,8 @@ var sites: Array[Site] = [] # not done yet, or done and not in the world
 var rubble := [] # what's going, the last one first
 var rests := 0
 var seen := 0 # the last physics step
-var due := INF # seconds until the next floor is made ready, or, when it's there, the one you could take instead
-var other := {} # the way to it that you could take instead, as long as its map isn't there: it gets carved in a gravestone
+var due := INF # seconds until the next floor is made ready, or, when the next floor is there, the floor the player could take instead
+var other := {} # the way to the floor the player could take instead, as long as that floor's map isn't there: the map gets carved in a gravestone
 var spent := 0 # microseconds the last frame took, and the longest that was
 var longest := 0
 
@@ -53,7 +53,7 @@ func ask(number: int, how := {}) -> Site:
 	s.tower = arena.tower_seed
 	s.how = how
 	if arena.leaving and site_of(arena.leaving) and site_of(arena.leaving).number == number:
-		arena.sealed() # it can't be there twice
+		arena.sealed() # the floor can't be there twice
 	if how.get("remembered", false):
 		s.note = arena.memory.note(number)
 	s.way = how.get("way", s.note.get("way", Floors.picked.get(number, {})))
@@ -71,7 +71,7 @@ func ask(number: int, how := {}) -> Site:
 static func site_of(root: Variant) -> Site:
 	return root.get_node_or_null("site") if is_instance_valid(root) else null
 
-# The floor you'd climb to that way, if it has been made ready, or a new one.
+# The floor the player would climb to that way, if the floor has been made ready, or a new floor.
 func above(way: Dictionary) -> Site:
 	for s in sites:
 		if not s.wanted and s.number == arena.wave + 1 and s.tower == arena.tower_seed and s.way == way:
@@ -99,15 +99,15 @@ func clear_away(thing: Node3D) -> void:
 			if is_instance_valid(e) and e.health <= 0: # who's up again is a zombie like any other, and counts as one
 				e.hide()
 				e.remove_from_group("bodies")
-				e.process_mode = PROCESS_MODE_DISABLED # or it goes on moving while half of it is gone
+				e.process_mode = PROCESS_MODE_DISABLED # or the body goes on moving while half of the body is gone
 				rubble.append(e)
 		s.dead.clear()
 	thing.hide()
-	for group: String in ["shops", "pickups", "last_lamps"]: # they'd still be in reach
+	for group: String in ["shops", "pickups", "last_lamps"]: # or the shops and pickups would still be in reach
 		for n in get_tree().get_nodes_in_group(group):
 			if thing.is_ancestor_of(n):
 				n.remove_from_group(group)
-	thing.process_mode = PROCESS_MODE_DISABLED # which takes its bodies out of physics too
+	thing.process_mode = PROCESS_MODE_DISABLED # which takes the floor's bodies out of physics too
 	rubble.append(thing)
 
 func _process(delta: float) -> void:
@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 		spent = 0
 		return
 	for s: Variant in sites.duplicate():
-		if not is_instance_valid(s): # whoever was told about the last one threw it away
+		if not is_instance_valid(s): # the code that was told about the last site threw the site away
 			continue
 		s.work(from + (MOST if not s.by or s.solid else int(lerpf(HURRIED, MOST, clampf((s.by - Time.get_ticks_msec()) / 500.0, 0, 1)))))
 		if s.done and s.solid:
@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 	spent = Time.get_ticks_usec() - from
 	longest = maxi(longest, spent)
 
-# One thing, from the bottom up, because freeing a node frees everything on it.
+# One node, from the bottom up, because freeing a node frees every node below.
 func take_apart() -> void:
 	var last: Variant = rubble[-1]
 	if not is_instance_valid(last) or last.is_queued_for_deletion():
@@ -168,7 +168,7 @@ func _exit_tree() -> void:
 		if not s.root.get_parent():
 			s.root.free()
 
-# One floor that's being built. It hangs on the floor, so it goes with it, whatever it was doing.
+# One floor in the making. The site hangs on the floor, so the site goes with the floor, whatever the site was doing.
 class Site extends Node:
 	const Shell := preload("res://game/shell.gd")
 	const Rig := preload("res://game/rig.gd")
@@ -187,23 +187,23 @@ class Site extends Node:
 	var way := {}
 	var how := {}
 	var wanted := true # in the world
-	var by := 0 # milliseconds on the clock when somebody will stand on it, or 0
-	var plan := {} # its map
+	var by := 0 # milliseconds on the clock when a player will stand on the floor, or 0
+	var plan := {} # the floor's map
 	var map := {} # and what's left of that
-	var note := {} # what you left there, if it's built again
-	var dead: Array = [] # who lies there. They aren't on the floor but in arena.game, like everybody
+	var note := {} # what the player left there, if the floor is built again
+	var dead: Array = [] # the bodies that lie there. The bodies aren't on the floor but in arena.game, like every enemy
 	var coffins: Array = [] # that you didn't take
-	var boxed: Node3D # one of the dead, if he's in one of those now, and in which
+	var boxed: Node3D # one dead zombie, if the zombie is in a coffin now, and in which coffin
 	var box: Node3D
 	var lamps: Array[Vector3] = [] # where the light of each comes from, or came from
-	var come_back := false # you're on it again
-	var rests := true # it's where it belongs. The next one still has to come down
+	var come_back := false # the player is on the floor again
+	var rests := true # the floor is where the floor belongs. The next floor still has to come down
 	var built := false # everything solid is made
 	var solid := false # and in the world
 	var done := false
 	var told := 0 # which of the two everybody has been told
-	var rush := 0 # 1: no rest until it's solid, 2: until it's done
-	var until := 0 # microseconds on the clock when it's tired
+	var rush := 0 # 1: no rest until the floor is solid, 2: until the floor is done
+	var until := 0 # microseconds on the clock when the site is tired
 	var begun := false
 	var loose: Array[Node] = [] # still to be put into the world
 
@@ -215,7 +215,7 @@ class Site extends Node:
 			return mason.rests < 0
 		return Time.get_ticks_usec() > until
 
-	# Into the world with one that was only made ready. soon: how many seconds that may take, if it matters.
+	# Into the world with a floor that was only made ready. soon: how many seconds that may take, if the time matters.
 	func place(soon := 0.0) -> void:
 		wanted = true
 		by = Time.get_ticks_msec() + int(soon * 1000) if soon else 0
@@ -234,13 +234,13 @@ class Site extends Node:
 		if rush == 1:
 			rush = 0
 
-	# Goes on until it's tired. Everything asks Floors about this floor as it is, whichever of the two you've chosen since.
+	# Goes on until the site is tired. Everything asks Floors about this floor as the floor is, whichever of the two floors the player has chosen since.
 	func work(tired_at: int) -> void:
 		if by and not solid and Time.get_ticks_msec() > by:
 			rush = maxi(rush, 1)
 		until = tired_at
 		Floors.as_if(number, way, go_on)
-		if solid and told < 1: # only now, because whoever hears it may ask Floors as well
+		if solid and told < 1: # only now, because the code that hears the signal may ask Floors as well
 			told = 1
 			stands.emit()
 		if done and solid and told < 2:
@@ -258,7 +258,7 @@ class Site extends Node:
 				begun = true
 				build()
 
-	# Into the world, what's solid first. A few things at a time, because each of them takes a moment.
+	# Into the world, what's solid first. A few nodes at a time, because each node takes a moment.
 	func enter() -> void:
 		if not root.is_inside_tree():
 			for child in root.get_children():
@@ -267,9 +267,9 @@ class Site extends Node:
 					root.remove_child(child)
 			loose.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)
 			arena.game.add_child(root)
-			if arena.level and root.position.y < arena.level.position.y - 1: # the rest of the tower only reaches up to under it, or it would be inside
+			if arena.level and root.position.y < arena.level.position.y - 1: # the rest of the tower only reaches up to under this floor, or the tower would be inside the floor
 				arena.city.raise_to(root.position.y, Arena.ground_plan(tower, number, 99))
-				if Floors.is_inside(tower, number): # and what's between its ceiling and the floor above, or that one hangs in the air
+				if Floors.is_inside(tower, number): # and what's between this floor's ceiling and the floor above, or the floor above hangs in the air
 					var gap := Arena.FLOOR_H - Arena.SLAB_H - Arena.WALL_H - Shell.THICK
 					var neck := Node3D.new()
 					neck.name = "neck"
@@ -295,7 +295,7 @@ class Site extends Node:
 		ground = ground.duplicate()
 		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) != "crane"))
 		if tired(): await go
-		var torn := plan # with its holes
+		var torn := plan # the map with the holes
 		if how.has("holes"):
 			torn = plan.duplicate()
 			for r: Rect2i in how.holes:
@@ -319,17 +319,17 @@ class Site extends Node:
 			frame = Rig.new()
 			root.add_child(frame)
 			await frame.setup(arena, number, look, self)
-		var hoisted := Floors.plan_of(tower, number) == "crane" # that has railings and lamps of its own (crane.gd)
+		var hoisted := Floors.plan_of(tower, number) == "crane" # the crane floor has railings and lamps from crane.gd
 		var posts: Array[Vector3] = []
 		if not hoisted:
 			posts = await arena.add_edges(root, plan, look, inside, frame, self)
 		if frame:
 			await frame.build(root, self)
-		# dress() makes these look like something.
+		# dress() makes the bare boxes look like something.
 		for r in Arena.pieces(plan, "#", 99):
 			arena.box(root, Vector3(r.position.x + r.size.x / 2.0, Arena.WALL_H / 2 / Arena.CELL, r.position.y + r.size.y / 2.0) * Arena.CELL, Vector3(r.size.x * Arena.CELL, Arena.WALL_H, r.size.y * Arena.CELL), null)
 		if tired(): await go
-		for r in Arena.pieces(map, "c", 1): # each by itself, because they can break
+		for r in Arena.pieces(map, "c", 1): # each crate alone, because crates can break
 			arena.box(root, Vector3(r.position.x + r.size.x / 2.0, Arena.CRATE_H / 2 / Arena.CELL, r.position.y + r.size.y / 2.0) * Arena.CELL, Vector3(r.size.x * Arena.CELL, Arena.CRATE_H, r.size.y * Arena.CELL), null)
 		for at: Vector2i in plan:
 			if plan[at] == "P" and number == 1 and how.is_empty():
@@ -337,7 +337,7 @@ class Site extends Node:
 			elif plan[at] == "H" and note.get("medkit", true):
 				var up_there: Array = frame.rig.nodes.filter(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in frame.rig.decks) if frame else []
 				arena.add_pickup(root, arena.cell_center(at.x, at.y) if not up_there else arena.cell_center(up_there[-1].x, up_there[-1].y) + Vector3.UP * Rig.HIGH) # something to go up for
-				if how.has("dark"): # you have to find it
+				if how.has("dark"): # the player has to find the medkit
 					for m: MeshInstance3D in root.get_child(-1).get_children():
 						m.material_override = Arena.glow(Color("a01822"), 0.25)
 		if tired(): await go
@@ -354,7 +354,7 @@ class Site extends Node:
 			for s in root.get_children():
 				if s is Arena.Shop:
 					s.waits = true
-					if s.kind == "pap": # it went when they were all dead
+					if s.kind == "pap": # the machine went when all enemies were dead
 						s.free()
 		if tired(): await go
 		if falls and note:
@@ -363,7 +363,7 @@ class Site extends Node:
 			var hung := Arena.Crane.new()
 			root.add_child(hung)
 			await hung.setup(arena, number, plan, look, taken, self)
-			if note or falls: # it was put back on the tower before you left
+			if note or falls: # the floor was put back on the tower before the player left
 				hung.is_over(note.get("rails", []))
 		if Rush.Bell.hangs(tower, number) and not falls:
 			Rush.Bell.hang(arena, root, plan, number, taken)
@@ -383,12 +383,12 @@ class Site extends Node:
 			await arena.memory.haunt(self)
 		done = true
 
-	# You're on it.
+	# The player is on the floor.
 	func come() -> void:
 		come_back = true
 		if root.has_node("neck"): # the floor above goes, and through a hole in the ceiling you see the sky again
 			root.get_node("neck").queue_free()
-		arena.memory.wake(self) # and those who aren't there yet as they come
+		arena.memory.wake(self) # and the bodies that aren't there yet as the bodies come
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE:

@@ -1,40 +1,40 @@
 extends "res://game/enemy.gd"
-# The two that fight by ritual. Both keep away from you, then stop, float and raise their arms, under a beam you can see from
-# anywhere on the floor. Any hit breaks it off for a while, and so does their death.
-# The summoner makes every other zombie faster, tougher and stronger, more and more for as long as it goes on.
-# The necromancer pulls bodies back together, with whatever limbs still lie around, and they get up again as they are.
-# With nobody left to do it for, they come for you like any other. And if you come too near, they turn on you: a scream, and then
-# both hands, fast, until you've got away from them.
+# The two kinds that fight by ritual. Both keep away from the player, then stop, float and raise both arms, under a beam that the player can see from
+# anywhere on the floor. Any hit breaks the ritual off for a while, and so does the ritualist's death.
+# The summoner makes every other zombie faster, tougher and stronger, more and more for as long as the ritual goes on.
+# The necromancer pulls bodies back together, with any limbs that still lie around, and the bodies get up again just as the bodies are.
+# With nobody left to do the ritual for, summoners and necromancers come for the player like any other zombie. And if the player comes too near, both turn on the player: a scream, and then
+# both hands, fast, until the player has got away.
 
 const Revival := preload("res://game/revival.gd")
 const Staff := preload("res://game/staff.gd")
-const RITES := { # full: seconds until it's complete. first and again: seconds before it starts, and after it was broken off
+const RITES := { # full: seconds until the ritual is complete. first and again: seconds before the ritual starts, and after the ritual was broken off
 	summoner = {color = "ff1020", full = 6.0, first = 1.5, again = 5.0},
 	necromancer = {color = "18ff4a", full = 3.6, first = 2.5, again = 6.0},
 }
 const FAR := 18.0 # how far away bodies can be
 const FLOAT := 0.32
-const CORNERED := 4.2 # this near, it stops being careful
-const FIERCE := {secs = 3.5, fast = 2.3} # it goes for you for so long after you were that near
+const CORNERED := 4.2 # with the player this near, the summoner or necromancer stops being careful
+const FIERCE := {secs = 3.5, fast = 2.3} # the summoner or necromancer goes for the player for so long after the player was so near
 
 var rite: Dictionary
 var fierce := 0.0 # seconds left of that
-var usual := 0.0 # how fast it is otherwise
+var usual := 0.0 # how fast the zombie is otherwise
 var glow_of: Arena.Paint
 var circle: MeshInstance3D # on the floor
 var beam: MeshInstance3D
-var threads := MultiMeshInstance3D.new() # to everyone it works on
-var bends := {} # one of those: where its line has to go to get around what's in between
+var threads := MultiMeshInstance3D.new() # to every zombie the ritual works on
+var bends := {} # a zombie or body: where the line has to go to get around what's in between
 var up_next := 0 # whose line is worked out next
 var skulls: Array[MeshInstance3D] = []
 var lamp := OmniLight3D.new()
 var working_on: Array = []
-var revivals := {} # body: how it's being put together
+var revivals := {} # body: how the body is being put together
 var look_again := 0.0
 var chant := 0.0
 var incantation: Node
 var current: Node
-var staff: Node3D # in the necromancer's right hand. Without it he raises nobody
+var staff: Node3D # in the necromancer's right hand. Without the staff the necromancer raises nobody
 var born := Engine.get_physics_frames()
 
 func _ready() -> void:
@@ -46,7 +46,7 @@ func _ready() -> void:
 	hunch = 0.42 if kind == "necromancer" else 0.08
 	add_to_group(kind + "s")
 	dress()
-	glow_of = Arena.glow(Color(rite.color), 1.1) # brighter and it only looks white
+	glow_of = Arena.glow(Color(rite.color), 1.1) # brighter and the glow only looks white
 	circle = Bodies.prop("circle" + kind, ring())
 	beam = Arena.mesh_box(Vector3(0.12, 60, 0.12), glow_of, Vector3(0, 32, 0))
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -73,7 +73,7 @@ func _ready() -> void:
 		part.hide()
 		add_child(part)
 
-# --- What it does ---
+# --- What the ritual does ---
 
 func keeps_back(dist: float) -> bool:
 	return dist < SHOOT_RANGE and not alone() and fierce <= 0 and not final and not storms
@@ -82,7 +82,7 @@ func fights() -> bool:
 	return crawling or final or storms or fierce > 0 or casting < 0 and alone()
 
 func turn_on_you(delta: float) -> void:
-	if crawling and fierce > 0: # it lost a leg over it
+	if crawling and fierce > 0: # the zombie lost a leg in the attack
 		fierce = 0.0
 		speed = usual
 	if parts or health <= 0 or rising > 0 or crawling or frozen > 0 or arena.over:
@@ -107,14 +107,14 @@ func turn_on_you(delta: float) -> void:
 			usual_eyes()
 			attack = maxf(attack, 1.2)
 
-# Nobody left to help, or nothing to do it with.
+# Nobody left to help, or no staff to help with.
 func alone() -> bool:
 	return unarmed() or subjects().is_empty()
 
 func unarmed() -> bool:
 	return kind == "necromancer" and not is_instance_valid(staff)
 
-# Everyone it could work on now.
+# Every zombie or body the ritual could work on now.
 func subjects() -> Array:
 	if kind == "summoner":
 		return get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return e != self and e.kind != "summoner" and e.rising <= 0)
@@ -123,9 +123,9 @@ func subjects() -> Array:
 	return all.slice(0, 3 + maxi(arena.wave - 8, 0) / 4)
 
 func _physics_process(delta: float) -> void:
-	if is_instance_valid(staff) and pieces[10].has("gone"): # cut or shot away. One that was put together without that arm (memory.gd, debt.gd) never had it
+	if is_instance_valid(staff) and pieces[10].has("gone"): # cut or shot away. A necromancer that was put together without the arm (memory.gd, debt.gd) never had the staff
 		drops_staff(Vector3.UP * 2, health > 0 and Engine.get_physics_frames() - born > 2)
-	if clutch: # nobody casts anything with a fist round its throat
+	if clutch: # nobody casts anything with a fist round the throat
 		super(delta)
 		return
 	turn_on_you(delta)
@@ -146,7 +146,7 @@ func begin_cast() -> void:
 	look_again = 0
 	chant = 0
 	strike = 9.0
-	if lives_here() or kind == "summoner": # whom a necromancer raises has to be the same for everybody
+	if lives_here() or kind == "summoner": # the bodies a necromancer raises have to be the same on every player's machine
 		working_on = subjects()
 	for part: Node3D in [circle, beam, threads, lamp] + skulls:
 		part.show()
@@ -233,7 +233,7 @@ func reassemble(delta: float, t: float) -> void:
 		stop_casting()
 		attack = rite.again + 1.5
 
-# Anything that hurts it.
+# Any hit that hurts the summoner or necromancer.
 func spoil() -> void:
 	arena.burst(mouth(), Color(rite.color), 36, 0.048)
 	arena.play("sever_rite", mouth())
@@ -254,13 +254,13 @@ func stop_casting() -> void:
 	for e in working_on:
 		if is_instance_valid(e) and kind == "summoner":
 			e.excite(0)
-	for revival in revivals.values(): # it wasn't done
+	for revival in revivals.values(): # the revival wasn't done
 		revival.drop()
 	revivals.clear()
 	working_on.clear()
 	bends.clear()
 
-# The hand comes off with it, and the staff is the player's to take (staff.gd).
+# The hand comes off with the staff, and the player can take the staff (staff.gd).
 func drops_staff(speed_now: Vector3, falls := true) -> void:
 	if not is_instance_valid(staff):
 		return
@@ -273,7 +273,7 @@ func drops_staff(speed_now: Vector3, falls := true) -> void:
 	if not pieces[10].has("gone"):
 		remove_piece(10)
 	if falls and position.y > ground - 2: # not on the way down to the street
-		at.origin.y = maxf(at.origin.y, ground + 0.4) # out of the ground, if he still was in there
+		at.origin.y = maxf(at.origin.y, ground + 0.4) # out of the ground, if the necromancer still was in the grave
 		Staff.lies(arena, Staff.Club.code_of(self, 1), at, speed_now, tag)
 
 func sever(i: int, speed_now: Vector3) -> void:
@@ -290,7 +290,7 @@ func die() -> void:
 	remove_from_group(kind + "s")
 	super()
 
-# It's gone, or the whole game is, or its floor is taken apart (mason.gd), and then even its own parts may be gone already.
+# The necromancer or summoner is gone, or the whole game is, or the floor is taken apart (mason.gd), and then even the zombie's own parts may be gone already.
 func _exit_tree() -> void:
 	if casting < 0:
 		return
@@ -305,13 +305,13 @@ func _exit_tree() -> void:
 	revivals.clear()
 	working_on.clear()
 
-# Crooked, trembling lines of light. They go around walls and crates (the user), so each has corners, and one of them is worked
-# out again each time: they reach for one after another.
+# Crooked, trembling lines of light. The lines go around walls and crates (the user), so each line has corners, and one line is worked
+# out again each time: the lines reach for one body after another.
 func draw_threads(t: float) -> void:
 	var from := mouth() + Vector3.UP * 0.5
 	if working_on:
 		up_next = (up_next + 1) % working_on.size()
-		for k in working_on.size(): # whoever has none yet comes first
+		for k in working_on.size(): # a body without a line comes first
 			if is_instance_valid(working_on[k]) and working_on[k] not in bends:
 				up_next = k
 				break
@@ -326,7 +326,7 @@ func draw_threads(t: float) -> void:
 		for c in range(1, points.size()):
 			var far: float = points[c - 1].distance_to(points[c])
 			var many := clampi(ceili(far / 1.8), 2, 6) if points.size() > 2 else 4
-			var strays := 0.3 if points.size() == 2 else 0.13 # not into the wall it goes around
+			var strays := 0.3 if points.size() == 2 else 0.13 # not into the wall that the line goes around
 			for k in many:
 				if n >= threads.multimesh.instance_count:
 					break
@@ -345,7 +345,7 @@ func draw_threads(t: float) -> void:
 func heart(e: Node3D) -> Vector3:
 	return e.pieces[0].mesh.global_position if e.pieces[0].has("mesh") else e.position
 
-# Where a line has to turn on its way there. None if nothing is in between.
+# Where a line has to turn on the way there. None if nothing is in between.
 func corners(from: Vector3, to: Vector3) -> Array:
 	if is_clear(from, to):
 		return []
@@ -356,7 +356,7 @@ func corners(from: Vector3, to: Vector3) -> Array:
 	var i := 0
 	while i < steps.size() and all.size() < 8 and not is_clear(at, to):
 		var best := i
-		for k in range(steps.size() - 1, i, -1): # as far as it can go straight
+		for k in range(steps.size() - 1, i, -1): # as far as the line can go straight
 			if is_clear(at, steps[k]):
 				best = k
 				break
@@ -372,11 +372,11 @@ func is_clear(from: Vector3, to: Vector3) -> bool:
 	var aside := (to - from).cross(Vector3.UP).normalized() * 0.22
 	return arena.ray(from + aside, to + aside * 0.2, Arena.WORLD).is_empty() and arena.ray(from - aside, to - aside * 0.2, Arena.WORLD).is_empty()
 
-# --- How it moves ---
+# --- How the summoner and the necromancer move ---
 
 func walk() -> void:
 	super()
-	if kind == "necromancer" and casting < 0 and strike > 2: # leans on its staff
+	if kind == "necromancer" and casting < 0 and strike > 2: # leans on the staff
 		turn(5, 0.35 + sin(stride) * 0.12, 0, 0.12, 0.4)
 		turn(10, 1.2, 0, 0, 0.4)
 
@@ -400,9 +400,9 @@ func cast_pose() -> void:
 		turn(2 + k * 2, 0.15 + sin(casting * 1.9 + k * 2) * 0.12, 0, side * 0.06, 0.15) # feet off the floor
 		turn(7 + k * 2, -0.45 - sin(casting * 1.6 + k) * 0.15, 0, 0, 0.15)
 
-# --- What it looks like ---
+# --- What the ritual looks like ---
 
-# A circle of runes with a star in it.
+# A circle of runes with a star inside.
 func ring() -> Array:
 	var all := []
 	var lit := Arena.glow(Color(RITES[kind].color), 1.1)

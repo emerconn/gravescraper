@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, '..'), dir = join(root, 'reference/.heard
 mkdirSync(dir, {recursive: true});
 writeFileSync(join(root, 'reference/.gdignore'), '');
 const PISTOL = 'gun_pistol/0/1/0', RIFLE = 'gun_rifle/0/1/0', SHOTGUN = 'gun_sawed_off/0/1/0', PAIR = 'gun_pistol/0/0.93/-1.5', SCYTHE = 'gun_scythe/0/1/0', STEP = 'step/0/1/0', WIND = 'wind/0/1/0', HIT = 'hit/0/1/0';
-// sound: [metres away, what covers it, how many ms after that it starts]
+// sound: [metres away, what covers the sound, how many ms after the cover the sound starts]
 const USUAL = {
 	squelch: [4, WIND, 0], rasp: [4, STEP, 0], lunge: [2, PISTOL, 0],
 	kneel: [7, STEP, 0], knuckle: [7, 'stomp/7/1/0', 95], shoulder: [7, 'stomp/7/1/0', 120], ram: [1, PISTOL, 30], topple: [6, PISTOL, 110], teeter: [9, WIND, 0], splinter: [7, 'stomp/7/1/0', 0], wreck: [6, 'stomp/6/1/0', 0],

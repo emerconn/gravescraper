@@ -2,15 +2,15 @@ extends RefCounted
 # Body parts that can be shot to pieces. A part is a sculpture of small painted blocks (bodies.gd): hits remove
 # blocks, and blocks no longer joined to the body fall off.
 #
-# A piece is a dictionary: everything in its model, plus node (the joint it turns on), mesh (the MeshInstance3D),
-# home (the joint it hangs from), hinge (where it joins, in the mesh's space) and on (which piece it hangs from; the chest has none).
-# root is zero for the chest and hips, which hold together around their middle, and otherwise points to the end that's attached.
-# Once damaged it also has cells (1 for each block still there), left (share remaining), box (bounds of what's left),
-# torn (blocks the last hits knocked out) and cuts (planes, in the mesh's space, that slice the blocks; what's under them stays).
-# A boss's has more (scars.gd): paint of its own, and under (what some blocks look like inside, where that was painted by hand).
+# A piece is a dictionary: everything in the piece's model, plus node (the joint the piece turns on), mesh (the MeshInstance3D),
+# home (the joint the piece hangs from), hinge (where the piece joins, in the mesh's space) and on (which piece the piece hangs from; the chest has none).
+# root is zero for the chest and hips, which hold together around the middle, and otherwise points to the attached end.
+# Once damaged a piece also has cells (1 for each block still there), left (share remaining), box (bounds of what's left),
+# torn (blocks the last hits knocked out) and cuts (planes, in the mesh's space, that slice the blocks; what's under the planes stays).
+# A boss's piece has more (scars.gd): separate paint, and under (what some blocks look like inside, where the inside was painted by hand).
 
 const Tint := preload("res://game/tint.gd")
-const BLOCK := 0.055 # about how big they are
+const BLOCK := 0.055 # about how big the blocks are
 const SIDES := [Vector3i.RIGHT, Vector3i.LEFT, Vector3i.UP, Vector3i.DOWN, Vector3i.BACK, Vector3i.FORWARD]
 const INSIDES := [Color(0.5, 0.055, 0.06, Tint.WET), Color(0.66, 0.59, 0.44, Tint.BONE), Color(0.56, 0.3, 0.34, Tint.WET), Color(0.54, 0.55, 0.52, Tint.DRY), Color(0.17, 0.125, 0.08, Tint.DRY), Color(0.5, 0.2, 0.0, Tint.GLOWS)] # flesh, bone, brain, stone, linen, and what's in an eye, which shines
 const LINEN := 4 # for `stuff`
@@ -20,28 +20,28 @@ const STAIN := Color(0.27, 0.025, 0.035, Tint.WET) # what's left of the skin aro
 
 # --- Working things out on other threads, because a body coming apart needs dozens of meshes at once ---
 #
-# Two threads must never run the same line for the first time at once. That's when Godot looks up how to add or compare what it finds
-# there, and it notes that in the script itself, in two steps. Whoever comes by in between calls a function that isn't there, and the
-# web build stops for good ("null function"). So `later` works through what it's given one after another, on one other thread, and
-# whoever does the same work here goes through `alone`.
-# More threads would only be slower: in the web build all of them share one lock for memory, so ten of them at it kept the game itself
-# waiting, 25 to 70 ms whenever a blade went through a crowd. If something has to run on several at once after all, it goes in
-# TOGETHER, and then all of it must be typed, and nothing may divide whole numbers (`/`, `%`): Godot always looks those up. A bit
+# Two threads must never run the same line for the first time at once. On the first run Godot looks up how to add or compare the values
+# there, and notes the answer in the script, in two steps. A thread that comes by in between calls a function that isn't there, and the
+# web build stops for good ("null function"). So `later` works through the given jobs one after another, on one other thread, and
+# a caller that does the same work here goes through `alone`.
+# More threads would only be slower: in the web build all threads share one lock for memory, so ten threads at work kept the game
+# waiting, 25 to 70 ms whenever a blade went through a crowd. If something has to run on several threads at once after all, the function goes in
+# TOGETHER, and then all of the function must be typed, and nothing may divide whole numbers (`/`, `%`): Godot always looks up a division. A bit
 # or `posmod` does the same.
 
 const TOGETHER := []
 const IN_LINE := -2
 
-static var jobs: Array[Array] = [] # [task, where the answer goes, what to do with it]
+static var jobs: Array[Array] = [] # [task, where the answer goes, what to do with the answer]
 static var line: Array[Array] = [] # what's done one after another: [work, where the answer goes]
-static var lane := -1 # the task that does it
+static var lane := -1 # the task that does the line
 static var in_lane := false
-static var gate := Mutex.new() # for these three, the answers, and `grids`
-static var turn := Mutex.new() # whoever has it is the only one who works on something out of the line
-static var door := Mutex.new() # and whoever has this gets it next
+static var gate := Mutex.new() # for `jobs`, `line` and `lane`, the answers, and `grids`
+static var turn := Mutex.new() # the thread that has this mutex is the only thread that works on something out of the line
+static var door := Mutex.new() # and the thread that has this mutex gets `turn` next
 static var grids := {}
 
-# What never changes about a grid of blocks this big, worked out once: at (each block's place), mid (its middle, for a part
+# What never changes about a grid of blocks this big, worked out once: at (each block's place), mid (each block's middle, for a part
 # of size 1), near (the six blocks around each, in the order of SIDES, or -1) and core (1 where the bone is).
 static func grid(d: Vector3i) -> Dictionary:
 	gate.lock()
@@ -98,7 +98,7 @@ static func work_off() -> void:
 		job[1].append(made)
 		gate.unlock()
 
-# Does something here and now that's otherwise done in the line. Waits for the one that's being done, but not for the rest.
+# Does something here and now that is otherwise done in the line. Waits for the job in progress, but not for the rest.
 static func alone(work: Callable) -> Variant:
 	door.lock()
 	turn.lock()
@@ -119,7 +119,7 @@ static func is_done(job: Array) -> bool:
 static func deliver(most: int) -> void:
 	var from := Time.get_ticks_usec()
 	var i := 0
-	var behind := false # those after it in the line can't be done either
+	var behind := false # the jobs after this job in the line can't be done either
 	while i < jobs.size():
 		var job := jobs[i]
 		if behind and job[0] == IN_LINE or not is_done(job):
@@ -137,17 +137,17 @@ static func wait_for(job: Array) -> void:
 	if job[0] >= 0:
 		WorkerThreadPool.wait_for_task_completion(job[0])
 	elif job[0] == IN_LINE and lane >= 0:
-		WorkerThreadPool.wait_for_task_completion(lane) # it stops when the line is empty
+		WorkerThreadPool.wait_for_task_completion(lane) # the task stops when the line is empty
 		lane = -1
 
-# Everything that's still being worked out, now.
+# Everything still being worked out, now.
 static func catch_up() -> void:
 	while jobs:
 		var job: Array = jobs.pop_front()
 		wait_for(job)
 		job[2].call(job[1][0])
 
-# Leaving while they're busy would hang.
+# Leaving while the threads are busy would hang.
 static func finish() -> void:
 	gate.lock()
 	line.clear()
@@ -162,7 +162,7 @@ static func mesh_of(arrays: Array) -> ArrayMesh:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
-# Gives a MeshInstance3D the look of these blocks, a frame or so from now.
+# Gives a MeshInstance3D the look of the given blocks, a frame or so from now.
 static func dress(m: MeshInstance3D, piece: Dictionary, cells: PackedByteArray) -> void:
 	var id := m.get_instance_id()
 	later(arrays.bind(snapshot(piece, cells)), func(made: Array) -> void:
@@ -191,17 +191,17 @@ static func holds(piece: Dictionary, at: Vector3) -> bool:
 			return true
 	return false
 
-# Whether something is still held there: an eye lies in its socket, or hangs before the face, where there's no block.
+# Whether something is still held there: an eye lies in the socket, or hangs before the face, where there's no block.
 static func around(piece: Dictionary, cells: PackedByteArray, at: Vector3) -> bool:
 	var c := cell_at(piece, at)
 	if not piece.has("eyes"):
 		return cells[index(piece.dims, c)]
-	for k in 5: # what's behind it
+	for k in 5: # what's behind the eye
 		if c.z + k < piece.dims.z and cells[index(piece.dims, c + Vector3i(0, 0, k))]:
 			return true
 	return false
 
-# How many blocks that is, if they were as big as anywhere else: those of a face are smaller.
+# How many blocks are left, if the blocks were as big as anywhere else: the blocks of a face are smaller.
 static func many(piece: Dictionary, cells: PackedByteArray) -> int:
 	return cells.count(1) / int(piece.get("fine", 1))
 
@@ -242,13 +242,13 @@ static func carve(piece: Dictionary, at: Vector3, radius: float) -> int:
 	var d: Vector3i = piece.dims
 	var low := cell_at(piece, at - shape * radius * 1.1)
 	var high := cell_at(piece, at + shape * radius * 1.1)
-	var cells: PackedByteArray = piece.cells # changed in here and handed back, because each time it's looked up in there costs time
+	var cells: PackedByteArray = piece.cells # changed in here and handed back, because each lookup in the dictionary costs time
 	var torn: PackedByteArray = piece.torn
 	piece.erase("cells")
 	piece.erase("torn")
 	var block: Vector3 = piece.size / Vector3(d)
 	var step := block / shape / radius
-	var from: Vector3 = (block / 2 - piece.size / 2 - at) / shape / radius # the first block, as seen from the middle of the hole, 1 is its edge
+	var from: Vector3 = (block / 2 - piece.size / 2 - at) / shape / radius # the first block, as seen from the middle of the hole, 1 is the hole's edge
 	var hit := index(d, cell_at(piece, at))
 	var gone := 0
 	for z in range(low.z, high.z + 1):
@@ -280,8 +280,8 @@ static func carve(piece: Dictionary, at: Vector3, radius: float) -> int:
 			extra.hide()
 	return gone
 
-# Slices a piece with a plane in world space. It keeps what's under the plane; the rest comes back as a piece
-# of its own, without a mesh. Empty if there's nothing worth cutting off.
+# Slices a piece with a plane in world space. The piece keeps what's under the plane; the rest comes back as a separate
+# piece, without a mesh. Empty if there's nothing worth cutting off.
 static func cut(piece: Dictionary, world_plane: Plane) -> Dictionary:
 	var plane: Plane = piece.mesh.global_transform.affine_inverse() * world_plane
 	var reach: float = (piece.size / 2).dot(plane.normal.abs())
@@ -327,7 +327,7 @@ static func measure(piece: Dictionary) -> void:
 	if count:
 		piece.box = extent(piece, piece.cells)
 
-# The box around these blocks. No size at all if there are none.
+# The box around the given blocks. No size at all if there are none.
 static func extent(piece: Dictionary, cells: PackedByteArray) -> AABB:
 	return extent_of(grid(piece.dims), piece.size, piece.dims, cells)
 
@@ -347,7 +347,7 @@ static func extent_of(g: Dictionary, size: Vector3, d: Vector3i, cells: PackedBy
 	var block := size / Vector3(d)
 	return AABB(Vector3(low) * block - size / 2, Vector3(high - low + Vector3i.ONE) * block)
 
-# Splits off everything no longer joined to the body and returns those blocks (empty if none). Works with whole rows of blocks at a
+# Splits off everything no longer joined to the body and returns the loose blocks (empty if none). Works with whole rows of blocks at a
 # time (`runs`), because a head has two thousand.
 static func loose(piece: Dictionary) -> PackedByteArray:
 	var d: Vector3i = piece.dims
@@ -358,9 +358,9 @@ static func loose(piece: Dictionary) -> PackedByteArray:
 	var end := d[axis] - 1 if piece.root[axis] > 0 else 0
 	var firsts := PackedInt32Array() # where each run begins,
 	var lasts := PackedInt32Array() # and ends
-	var rows := PackedInt32Array() # the first run of each row, and the one after its last
+	var rows := PackedInt32Array() # the first run of each row, and the run after the row's last
 	rows.resize(d.y * d.z + 1)
-	var kept := PackedByteArray() # 1 for a run that's joined to it
+	var kept := PackedByteArray() # 1 for a run joined to the body
 	var queue := PackedInt32Array()
 	var row := 0
 	var i := cells.find(1)
@@ -412,7 +412,7 @@ static func loose(piece: Dictionary) -> PackedByteArray:
 					kept[other] = 1
 					queue.append(other)
 	var fell := PackedByteArray()
-	var left := cells.duplicate() # whoever remembers the one from before may keep it
+	var left := cells.duplicate() # a caller that remembers the array from before may keep that array
 	if queue.size() < firsts.size():
 		fell.resize(cells.size())
 		var run := kept.find(0)
@@ -454,7 +454,7 @@ static func raw_of(piece: Dictionary, i: int, c: Vector3i) -> Color:
 	var much: float = DARK[some] if what == 0 or what == 2 else 0.82 + some * 0.03
 	return Tint.dim(INSIDES[what], much if what != 2 else 0.5 + much * 0.5)
 
-# A block with its cut-off side missing: [points, way it faces, layer] for each face.
+# A block with the cut-off side missing: [points, way the face looks, layer] for each face.
 static func sliced(faces: Array, cuts: Array) -> Array:
 	for plane: Plane in cuts:
 		var kept := []
@@ -490,7 +490,7 @@ static func sliced(faces: Array, cuts: Array) -> Array:
 static func build(piece: Dictionary, cells: PackedByteArray) -> ArrayMesh:
 	return mesh_of(arrays(snapshot(piece, cells)))
 
-# The outside keeps its paint; anything newly exposed shows what's inside. Works on a snapshot, on any thread.
+# The outside keeps the paint; anything newly exposed shows what's inside. Works on a snapshot, on any thread.
 static func arrays(piece: Dictionary) -> Array:
 	var d: Vector3i = piece.dims
 	var solid: PackedByteArray = piece.solid
@@ -525,7 +525,7 @@ static func arrays(piece: Dictionary) -> Array:
 		var faces := []
 		var raw := Color(0, 0, 0, 0)
 		var open := 0 # a bit for each side you see
-		var wound := 0 # and for those that were inside
+		var wound := 0 # and for the sides that were inside
 		for k in 6:
 			var other := near[at * 6 + k]
 			if other < 0:
@@ -535,7 +535,7 @@ static func arrays(piece: Dictionary) -> Array:
 				if solid[other]:
 					wound |= 1 << k
 		var skin: Color = paint[at]
-		if wound and bleeds: # it bleeds over what's left of the skin around it
+		if wound and bleeds: # the wound bleeds over what's left of the skin around the wound
 			skin = Color(skin.lerp(STAIN, 0.45 + 0.4 * float(at & 1)), Tint.WET)
 		for k in 6 if open or cuts else 0:
 			var hidden: bool = not open >> k & 1
@@ -586,7 +586,7 @@ static func arrays(piece: Dictionary) -> Array:
 	made[Mesh.ARRAY_INDEX] = order
 	return made
 
-# Breaks a snapshot into a few uneven lumps, never the same ones twice: [mesh arrays, box around it, where it was (-0.5 to 0.5)]
+# Breaks a snapshot into a few uneven lumps, never the same lumps twice: [mesh arrays, box around the lump, where the lump was (-0.5 to 0.5)]
 static func shatter(piece: Dictionary, lumps: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()

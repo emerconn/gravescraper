@@ -1,8 +1,8 @@
-// Measures real recordings (reference/, from fetch_references.sh) and writes game/shapes.gd, from which sfx.gd rebuilds them.
-//   node test/match_sounds.mjs                 all of them
-//   node test/match_sounds.mjs gore step       only these, either way with a picture of real above rebuilt: reference/<name>.png
-// macOS only (it decodes with afconvert). A recording is reduced to how loud each of 20 pitch ranges is over time, plus
-// the pitch and strength of its bass and voice. Everything else is made up again by the game.
+// Measures real recordings (reference/, from fetch_references.sh) and writes game/shapes.gd, from which sfx.gd rebuilds the sounds.
+//   node test/match_sounds.mjs                 all the sounds
+//   node test/match_sounds.mjs gore step       only the named sounds, either way with a picture of real above rebuilt: reference/<name>.png
+// macOS only (the script decodes with afconvert). A recording is reduced to how loud each of 20 pitch ranges is over time, plus
+// the pitch and strength of the recording's bass and voice. Everything else is made up again by the game.
 import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
@@ -13,7 +13,7 @@ import {picture} from './picture.mjs';
 const ROOT = join(import.meta.dirname, '../reference'), OUT = join(import.meta.dirname, '../game/shapes.gd');
 export const RATE = 32000, BANDS = 20, LOW = 200, HIGH = 13000;
 
-// name: [folder/file (part of its name), start, seconds, voice?]. Start is a time to search from: it begins at the first loud moment after it.
+// name: [folder/file (part of the file's name), start, seconds, voice?]. Start is a time to search from: the sound begins at the first loud moment after the start.
 const MAP = JSON.parse(readFileSync(join(import.meta.dirname, 'match_sounds.json'), 'utf8'));
 
 const files = readdirSync(ROOT, {recursive: true}).map(String).filter(f => /\.(wav|ogg|mp3|flac)$/i.test(f)).sort();
@@ -82,7 +82,7 @@ const bank = Array.from({length: BANDS}, (_, b) => {
 });
 const measure = (x, ts) => ({bands: bank.map((_, b) => loudness(bandpass(x, hz(b), 3.2), ts)), bass: loudness(lowpass(x, 150), ts)});
 
-// How regular the sound is around a moment, and its pitch.
+// How regular the sound is around a moment, and the sound's pitch.
 function pitch(x, at, low, high) {
 	const n = Math.round(RATE / low * 2.5), s = Math.max(0, Math.round(at * RATE) - (n >> 1));
 	let best = 0, found = low, zero = 1e-9;
@@ -213,8 +213,8 @@ await Promise.all(Array.from({length: Math.max(1, cpus().length - 4)}, async () 
 }));
 for (const name in all) if (!all[name]) delete all[name];
 writeFileSync(OUT, `extends RefCounted
-# Written by test/match_sounds.mjs: the measured shapes of real recordings. Don't edit it.
-# Each moment is ${BANDS + 3} characters: the loudness of ${BANDS} pitch ranges, then the bass's loudness, its pitch, and how voiced it is.
+# Written by test/match_sounds.mjs: the measured shapes of real recordings. Don't edit this file.
+# Each moment is ${BANDS + 3} characters: the loudness of ${BANDS} pitch ranges, then the bass's loudness, the bass's pitch, and how voiced the sound is.
 
 const ALL := {
 ${Object.entries(all).map(([n, l]) => `\t${n} = [${l.map(t => `"${t}"`).join(', ')}],`).join('\n')}

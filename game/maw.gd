@@ -1,27 +1,27 @@
 extends Node3D
-# The parasite's mouth up close, for when it goes for your face. It's made of blocks like everything else, as big as those of a
+# The parasite's mouth up close, for when the parasite goes for the player's face. The mouth is made of blocks like everything else, as big as the blocks of a
 # zombie's face right in front of you: lips that fold round your head and clap shut before your eyes, with a fang on each; rings
 # of teeth grinding against each other; a throat that swallows, ring after ring; a tongue; strings of spit. Pull, and the lips
-# stretch and come off your face one by one. It faces -z. leech.gd says when it bites and moves the whole thing.
-# No two parts of it ever do exactly the same (the user: it looked like a machine, and real is what looks scary and gross). Every
-# bite is rolled anew (`roll`): which way it runs around the lips, which one stops halfway, which one takes a second grip.
+# stretch and come off the player's face one by one. The mouth faces -z. leech.gd says when the mouth bites and moves the whole mouth.
+# No two parts of the mouth ever do exactly the same (the user: the mouth looked like a machine, and real is what looks scary and gross). Every
+# bite is rolled anew (`roll`): which way the bite runs around the lips, which lip stops halfway, which lip takes a second grip.
 
 const Arena := preload("res://game/arena.gd")
 const Tint := preload("res://game/tint.gd")
 const BLOCK := 0.03
 const LIPS := 9
 const WIDE := Vector2(0.34, 0.27) # from the middle to where the lips are hinged
-const FAR := {shut = 0.21, open = 0.39, pulled = 0.26} # from your eyes, and how much further you can pull it
-const STRETCH := 0.3 # how much longer its throat gets
-const CLAWS := [Vector2(1, 0.23), Vector2(1, 0.05), Vector2(0.9, -0.27)] # where they dig in, on both sides
-const CLAW := 0.52 # how long they are
-const STRINGS := [0, 3, 6] # the lips with spit between them and the ones across
+const FAR := {shut = 0.21, open = 0.39, pulled = 0.26} # from the player's eyes, and how much further the player can pull the mouth
+const STRETCH := 0.3 # how much longer the parasite's throat gets
+const CLAWS := [Vector2(1, 0.23), Vector2(1, 0.05), Vector2(0.9, -0.27)] # where the claws dig in, on both sides
+const CLAW := 0.52 # how long the claws are
+const STRINGS := [0, 3, 6] # the lips with spit in between and the strings across
 const TIP := Vector3(BLOCK * 4.5, 0, 0) # of a lip
-const COMES_OFF := [4, 0, 7, 2, 5, 8, 1, 3, 6] # which lip loses its hold first
+const COMES_OFF := [4, 0, 7, 2, 5, 8, 1, 3, 6] # which lip loses hold first
 const HOLES := [0.2, 0.16, 0.125, 0.095, 0.068, 0.045] # how wide each ring of the throat is inside
-const RIMS := [0.31, 0.3, 0.225, 0.19, 0.16, 0.13] # and outside, so you never see past it
+const RIMS := [0.31, 0.3, 0.225, 0.19, 0.16, 0.13] # and outside, so the player never sees past the throat
 const BEADS := 13 # blocks in a string of spit
-const LEAD := 0.15 # how much of a bite the first lip is ahead of the last. That one shuts when it hurts
+const LEAD := 0.15 # how much of a bite the first lip is ahead of the last. The last lip shuts when the bite hurts
 
 static var shapes := {} # built once, shared by all
 
@@ -33,15 +33,15 @@ var rings: Array[MultiMeshInstance3D] = []
 var tongue: Array[MultiMeshInstance3D] = []
 var claws: Array[MultiMeshInstance3D] = []
 var spit := MultiMeshInstance3D.new()
-var loose := PackedFloat32Array() # for each lip: 0 on your face, 1 off it
+var loose := PackedFloat32Array() # for each lip: 0 on the player's face, 1 off the face
 var off := 0 # how many are
-var teeth := MultiMeshInstance3D.new() # all of them, because each moves by itself
+var teeth := MultiMeshInstance3D.new() # all teeth, because each tooth moves alone
 var bitten := 0.0 # how far the bite was, the step before
-var lead := PackedFloat32Array() # for each lip: how much earlier it shuts than the last
-var stops := PackedFloat32Array() # how far open it stays
-var deep := PackedFloat32Array() # how much further it folds than the others
+var lead := PackedFloat32Array() # for each lip: how much earlier the lip shuts than the last
+var stops := PackedFloat32Array() # how far open the lip stays
+var deep := PackedFloat32Array() # how much further the lip folds than the others
 var grips := 0 # the lip that lets go for a moment and takes hold again
-var uneven := PackedFloat32Array() # for each ring: how far it is off the beat
+var uneven := PackedFloat32Array() # for each ring: how far the ring is off the beat
 
 func _ready() -> void:
 	if shapes.is_empty():
@@ -73,7 +73,7 @@ func _ready() -> void:
 	spit.multimesh.instance_count = LIPS * BEADS
 	for i in LIPS * BEADS:
 		spit.multimesh.set_instance_color(i, Tint.wet("b8968a") if i % 5 else Tint.wet("8a2830"))
-	spit.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2) # or it's worked out again each time
+	spit.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2) # or the box is worked out again each time
 	dress(spit, self)
 	chew(0.5, 0, 0)
 
@@ -105,15 +105,15 @@ func roll() -> void:
 	for k in uneven.size():
 		uneven[k] = randf_range(-0.45, 0.45)
 
-# bite: 1 just after a bite, falling to 0 at the next. t: seconds, for everything that never stops. pulled: how far you've got it off.
+# bite: 1 just after a bite, falling to 0 at the next. t: seconds, for everything that never stops. pulled: how far the player has got the mouth off.
 func chew(bite: float, t: float, pulled: float) -> void:
-	# It opens slowly, holds, and snaps shut faster than you can see.
+	# The mouth opens slowly, holds, and snaps shut faster than the player can see.
 	open = smoothstep(0.92, 0.42, bite) * (1 - smoothstep(0.1, 0.03, bite))
 	open = clampf(open + pulled * 0.35, 0, 1)
 	if bite > bitten + 0.3:
 		roll()
 	bitten = bite
-	var mad := 1 + pulled * 2.2 # the more of it you've pulled off, the wilder
+	var mad := 1 + pulled * 2.2 # the more of the mouth the player has pulled off, the wilder
 	far = lerpf(FAR.shut, FAR.open, open) + pulled * FAR.pulled
 	off = 0
 	for j in LIPS:
@@ -130,7 +130,7 @@ func chew(bite: float, t: float, pulled: float) -> void:
 		wide = clampf(wide + pulled * 0.35, 0, 1)
 		var quiver := (sin(t * (11 + i * 1.7) + i * 5) * 0.05 + sin(t * (24 + i * 2.3) + i) * 0.035) * mad
 		var fold := lerpf(0.12 + deep[i] * 0.7 + sin(t * (22 + i * 1.3) + i * 2) * 0.1, 1.28 + deep[i] * 1.4 + sin(i * 2.7 + t * 5) * 0.1, wide) + quiver
-		fold = lerpf(fold, 2.5 + sin(t * 19 + i) * 0.22, l) # it flaps about once it's off
+		fold = lerpf(fold, 2.5 + sin(t * 19 + i) * 0.22, l) # the lip flaps about once the lip is off
 		var long := 1 + pulled * FAR.pulled / TIP.x * (1 - l) * wide # what's still on your face stretches
 		lips[i].transform = Transform3D(Basis(Vector3.BACK, a + PI) * Basis(Vector3.UP, fold) * Basis.from_scale(Vector3(long, 1 - (long - 1) * 0.16, 1)),
 			Vector3(cos(a) * WIDE.x, sin(a) * WIDE.y, 0) * lerpf(0.84, 1, wide))
@@ -147,7 +147,7 @@ func chew(bite: float, t: float, pulled: float) -> void:
 		var tight := 1 - squeeze * (0.26 if k < 2 else 0.5)
 		rings[k].transform = Transform3D(Basis(Vector3.BACK, turned[k]) * Basis.from_scale(Vector3(tight, tight, 1)),
 			Vector3(0, 0, 0.03 + k * 0.046 - squeeze * 0.022 + pulled * STRETCH * (k + 1) / rings.size()))
-	# Each tooth stands a little crooked, lags behind its ring and shivers when that squeezes.
+	# Each tooth stands a little crooked, lags behind the ring and shivers when the ring squeezes.
 	var n := 0
 	for j in shapes.teeth.size():
 		var tooth: Dictionary = shapes.teeth[j]
@@ -158,7 +158,7 @@ func chew(bite: float, t: float, pulled: float) -> void:
 		for b: Array in tooth.boxes:
 			teeth.multimesh.set_instance_transform(n, stands * Transform3D(Basis.from_scale(b[1]), b[0]))
 			n += 1
-	# Out through the open teeth, tasting about, and back before they close.
+	# The tongue: out through the open teeth, tasting about, and back before the teeth close.
 	var out := open * (0.6 + 0.4 * sin(t * 11)) * (1 - pulled * 0.6)
 	var at := Vector3(0, -0.02, 0.2)
 	var way := Vector3(sin(t * 6.1) * 0.35, cos(t * 7.3) * 0.3, -1).normalized()
@@ -167,14 +167,14 @@ func chew(bite: float, t: float, pulled: float) -> void:
 		tongue[k].transform = Transform3D(Basis.looking_at(way, Vector3.UP) * Basis.from_scale(Vector3(thin, thin, 0.5 + out * 0.7)), at)
 		at += way * BLOCK * 2 * (0.5 + out * 0.7)
 		way = (way + Vector3(sin(t * 9 + k), cos(t * 8 + k * 1.3), 0) * 0.2).normalized()
-	# Its claws come round from behind and dig in beside your eyes, until you've pulled them off too.
+	# The parasite's claws come round from behind and dig in beside the player's eyes, until the player has pulled the claws off too.
 	for i in claws.size():
 		var side := 1.0 if i % 2 else -1.0
 		var hold: Vector2 = CLAWS[i / 2] * Vector2(side * 0.33, 1)
 		var from := Vector3(side * 0.16, hold.y * 0.5, 0.2)
 		var free := smoothstep(0.35 + i * 0.07, 0.45 + i * 0.07, pulled)
 		var to := Vector3(hold.x, hold.y, 0.16 - far) * (1 + sin(t * 11 + i * 1.7) * 0.05 - bite * bite * 0.1)
-		var p := fposmod(t * (0.5 + i * 0.07) + i * 0.37, 1) # it slips, scrabbles, and digs in again
+		var p := fposmod(t * (0.5 + i * 0.07) + i * 0.37, 1) # the claw slips, scrabbles, and digs in again
 		var slip := smoothstep(0, 0.05, p) * (1 - smoothstep(0.11, 0.17, p)) * mad
 		to += Vector3(side * (0.05 + 0.02 * sin(t * 61)), signf(hold.y) * 0.05, 0.04) * slip
 		to += Vector3(side * (0.2 + 0.06 * sin(t * 23 + i)), hold.y * 0.7 + 0.08 * sin(t * 17 + i * 2), 0.12) * free
@@ -182,7 +182,7 @@ func chew(bite: float, t: float, pulled: float) -> void:
 		var bulge := Vector3(side, hold.y * 3, 0)
 		var y := (bulge - x * x.dot(bulge)).normalized()
 		claws[i].transform = Transform3D(Basis(x, y, x.cross(y)) * Basis.from_scale(Vector3(from.distance_to(to) / CLAW, 1, 1)), from)
-	# From lip to lip while it opens. When a lip comes off, one holds on to your face for a moment longer.
+	# From lip to lip while the mouth opens. When a lip comes off, one string holds on to the player's face for a moment longer.
 	var used := 0
 	for i in LIPS:
 		if i not in STRINGS and (loose[i] <= 0 or loose[i] >= 1):
@@ -205,13 +205,13 @@ func chew(bite: float, t: float, pulled: float) -> void:
 			used += 1
 	spit.multimesh.visible_instance_count = used
 
-# How far a ring of teeth has turned. They grind against each other, and none of them evenly.
+# How far a ring of teeth has turned. The rings grind against the next rings, and no ring turns evenly.
 static func grinds(k: int, t: float) -> float:
 	return (sin(t * (5.2 + k * 0.9) + k * 2) + 0.35 * sin(t * (12.7 + k * 3.1) + k)) * (0.3 if k < 3 else 0.11) * (1 if k % 2 else -1)
 
 # --- Shapes ---
 
-# Boxes that are drawn at once: [middle, size, colour, and which way it's turned]
+# Boxes that are drawn at once: [middle, size, colour, and which way the box is turned]
 static func blocks(all: Array) -> MultiMesh:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
@@ -229,9 +229,9 @@ static func make_shapes() -> void:
 	rng.seed = 23
 	var paint := func(color: String, dark := 1.0) -> Color: # uneven, like the zombies
 		var c := Color(color) * dark * rng.randf_range(0.8, 1.14)
-		return Color(c, Tint.guess(c)) # so its lips are wet
+		return Color(c, Tint.guess(c)) # so the parasite's lips are wet
 	var cube := Vector3.ONE * BLOCK
-	for n in 3: # A lip points to +x from its hinge. -z is the outside, plated like its back, and +z the raw inside.
+	for n in 3: # A lip points to +x from the hinge. -z is the outside, plated like the parasite's back, and +z the raw inside.
 		var all := []
 		var widths := [3, 5, 7, 7, 7, 5, 5, 3]
 		for row in widths.size():
@@ -270,7 +270,7 @@ static func make_shapes() -> void:
 		if n == 2: # broken off
 			all.append([Vector3(2.7, 0.3, 0.3) * BLOCK, cube * Vector3(0.6, 0.5, 0.6), paint.call("cfc39a")])
 			all.append([Vector3(2.6, -0.3, 0.2) * BLOCK, cube * Vector3(0.3, 0.4, 0.5), paint.call("4a1414")])
-		for v: int in [-1, 0, 1]: # the gum it sits in
+		for v: int in [-1, 0, 1]: # the gum the fang sits in
 			all.append([Vector3(-0.3, v * 0.95, 0.75 - absi(v) * 0.3) * BLOCK, cube * 0.95, paint.call("a02c3a")])
 		shapes["fang%d" % n] = blocks(all)
 	shapes.teeth = []
@@ -283,7 +283,7 @@ static func make_shapes() -> void:
 				var r := Vector2(x, y).length() * BLOCK
 				for deep in 2:
 					if r > HOLES[k] + (0.008 if deep else 0.0) - deep * BLOCK * 0.6 and r < RIMS[k]:
-						var edge := smoothstep(HOLES[k] + BLOCK * 2.2, HOLES[k] + BLOCK, r) # a raw rim, and dark behind it
+						var edge := smoothstep(HOLES[k] + BLOCK * 2.2, HOLES[k] + BLOCK, r) # a raw rim, and dark behind the rim
 						all.append([Vector3(x, y, deep) * BLOCK, cube, paint.call("a82a36", dark * lerpf(0.3, 1, edge) * (1 - deep * 0.35))])
 		if k < 3:
 			var many: int = [14, 11, 8][k]
@@ -301,7 +301,7 @@ static func make_shapes() -> void:
 		if k == 5: # nothing to see at the end
 			all.append([Vector3(0, 0, BLOCK * 2), Vector3(0.12, 0.12, 0.01), Color("050001")])
 			shapes["ring5"] = blocks(all)
-	var eyes := [] # it watches you over its lips
+	var eyes := [] # the parasite watches the player over the lips
 	for side: int in [-1, 1]:
 		for i in 4:
 			eyes.append([Vector3(side * (0.05 + i * 0.056), 0.27 - i * i * 0.012, -0.025), Vector3.ONE * BLOCK * (1.25 - i * 0.2), Color.WHITE])
@@ -326,7 +326,7 @@ static func make_shapes() -> void:
 			tongue.append([Vector3(x - 1, absi(x - 1) * 0.35, -z - 0.5) * BLOCK, cube, paint.call("c44a52" if x == 1 else "8a2434")])
 	shapes.tongue = blocks(tongue)
 	var barb := []
-	for i in 5: # a claw of five hooks at its tip
+	for i in 5: # a claw of five hooks at the tip
 		var turn := Basis(Vector3.BACK, i * TAU / 5)
 		for j in 3:
 			barb.append([turn * Vector3(0.7 + j * 0.3 * (1 - j * 0.4), 0, -j * 0.7) * BLOCK, Vector3.ONE * BLOCK * (0.7 - j * 0.17), paint.call(["7a1622", "b9a878", "e0d6b4"][j]), turn])
@@ -334,7 +334,7 @@ static func make_shapes() -> void:
 
 # --- On your eyes ---
 
-# Blood that sticks to the view and runs down it. It hangs on the camera and goes once it's dry.
+# Blood that sticks to the view and runs down the view. The blood hangs on the camera and goes once the blood is dry.
 class Stains extends MultiMeshInstance3D:
 	const MOST := 18
 	const PARTS := 3 # blocks in each
@@ -367,8 +367,8 @@ class Stains extends MultiMeshInstance3D:
 			var d := drops[i]
 			d[2] += delta
 			var size: float = d[1] * minf(d[2] * 14, 1) * minf((2.6 - d[2]) * 2, 1)
-			var runs: float = maxf(d[2] - 0.2, 0) * d[1] * 3 # big ones run faster
-			for k in PARTS: # a fat drop, and above it what it leaves behind, thinner and thinner
+			var runs: float = maxf(d[2] - 0.2, 0) * d[1] * 3 # big drops run faster
+			for k in PARTS: # a fat drop, and above the drop what the drop leaves behind, thinner and thinner
 				var box: Array = [[0.0, size, size * 0.9], [size * 0.7, size * 0.66, size * 0.6], [size * 0.9 + runs / 2, size * 0.34, runs]][k]
 				multimesh.set_instance_transform(i * PARTS + k, Transform3D(Basis.from_scale(Vector3(box[1], box[2], 0.002)), d[0] + Vector3(size * 0.12 * k * (1 if i % 2 else -1), box[0] - runs, k * -0.0003)))
 				multimesh.set_instance_color(i * PARTS + k, Color("5a0808") if (i + k) % 3 else Color("3e0505"))

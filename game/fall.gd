@@ -1,12 +1,12 @@
 extends RefCounted
 # What the wave of a KABOOM does to you. In the lee of a wall you stay on your feet, an arm before your face. Behind something
-# low it brings you to your knees. In the open it throws you on your back, and you've just been hit by a nuke: black, for a long
+# low the wave brings the player to both knees. In the open the wave throws the player to the floor, hit by a nuke: black, for a long
 # time, while you feel things come down around you. Then you see double, your heart pounds and the roof shakes under you. You try to
 # get up and your arm gives way. You reach for your gun, roll onto your side, hang there on all fours, coughing and dripping, get
-# one knee up, stop to breathe, and only then stand, and nearly go over again. It costs you nothing: nobody can hurt you or comes
-# near until you stand, and it never throws you into anything. All of this is laid over how you stand and move anyway (player.gd),
+# one knee up, stop to breathe, and only then stand, and nearly go over again. The fall costs the player nothing: nobody can hurt the player or comes
+# near until the player stands, and the wave never throws the player into anything. All of this is laid over how the player stands and moves anyway (player.gd),
 # and you can look around the whole time.
-# Your free hand is one of your real ones, on an arm with an elbow (limbs.gd): against the light, and later on the floor.
+# The free hand is one of the player's real hands, on an arm with an elbow (limbs.gd): against the light, and later on the floor.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -23,20 +23,20 @@ const PUSHES := [1.05, 1.8] # then: your hand is on the floor, from, to
 const UPRIGHT := 3.0 # seconds before anybody can knock you over again
 const LANDS := 0.62 # on your back
 const TRIES := 3.55 # your hand finds the floor, and you push
-const SINKS := 4.45 # it gives way, and down you go again
+const SINKS := 4.45 # the arm gives way, and down the player goes again
 const LIES := 5.0 # if you have no health left and nobody has helped you up yet, this is as far as you get: on your back, with your gun up
 const HAND := 5.45 # your hand finds the floor again
 const FOURS := [6.2, 8.2] # on hand and knees, from, to
-const COUGHS := [6.35, 6.75, 7.45] # and it shakes you
+const COUGHS := [6.35, 6.75, 7.45] # and the cough shakes the player
 const KNEE := 8.4
 const CATCHES := 9.72 # you nearly go over
 const SHOCKS := [3.05, 5.75, 7.95] # the roof moves under you
 const RAINS := [1.0, 1.45, 1.9, 2.5, 3.3, 4.2, 5.2, 6.6] # what was thrown up comes down
 const CARE := 0.9 # you're still safe this long after you stand
-const FAR := 4.0 # metres it throws you at most
-const SHIELDS := {from = 0.8, takes = 1.3} # seconds from the flash until your hand begins to come up, slowly, and how long it takes
+const FAR := 4.0 # metres the wave throws the player at most
+const SHIELDS := {from = 0.8, takes = 1.3} # seconds from the flash until the player's hand begins to come up, slowly, and how long the hand takes
 const LIMPS := {stand = 4.0, stagger = 6.0, down = 12.0} # seconds you're unsteady after that
-const QUICKER := {hurt = 1.45, helped = 1.9} # how much faster it goes when it wasn't a nuke that got you down, but them, and when a friend pulls you up
+const QUICKER := {hurt = 1.45, helped = 1.9} # how much faster the fall goes when zombies got the player down and not a nuke, and when a friend pulls the player up
 # Where your eyes go: [when, tilted, moved]. Up is positive, and the roll is to the side you're thrown.
 const VIEW := {
 	stand = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.16, 0, 0.07), Vector3(0, -0.26, 0.14)], [0.7, Vector3(-0.1, 0, 0.04), Vector3(0, -0.2, 0.08)], [1.6, Vector3.ZERO, Vector3.ZERO]],
@@ -68,37 +68,37 @@ const LIDS := [[0, 1], [LANDS - 0.02, 1], [LANDS, 0], [1.75, 0], [1.95, 0.3], [2
 
 var me: CharacterBody3D
 var arena: Node3D
-var how := "": # stand, stagger or down; empty when it's over, however it ends, and then your hand is off the floor
+var how := "": # stand, stagger or down; empty when the fall is over, however the fall ends, and then the player's hand is off the floor
 	set(what):
 		how = what
 		if not how:
 			planted = null
 var pushed := false # by a friend, not by a KABOOM
-var t := 0.0 # seconds since it hit you
-var away := Vector3.ZERO # which way it pushes
+var t := 0.0 # seconds since the wave hit the player
+var away := Vector3.ZERO # which way the wave pushes
 var far := 0.0 # and how many metres
 var back := 0.0 # how much of that is backwards for you, and to your right
 var right := 0.0
-var tilt := Vector3.ZERO # where your eyes and your gun are now, a little behind where they're going
+var tilt := Vector3.ZERO # where the player's eyes and gun are now, a little behind where the eyes and the gun are going
 var moved := Vector3.ZERO
 var lift := Transform3D()
 var daze := 0.0 # how dull and blurred everything is, 0-1
 var lids := 1.0 # how far your eyes are open
 var weak := 0.0 # still in your legs afterwards, 0-1
-var stunned := 0.0 # how hard your heart pounds, how far away everything sounds and how pale it is, 0-1
+var stunned := 0.0 # how hard the player's heart pounds, how far away everything sounds and how pale the world is, 0-1
 var twice := 0.0 # how far apart you see everything, 0-1
-var pace := 1.0 # how much faster all of it goes than after a nuke
+var pace := 1.0 # how much faster the whole fall goes than after a nuke
 var slides := Vector3.ZERO # with the roof
 var steady := 0.0 # seconds until a friend can knock you over again
-var hand: Node3D # your free hand while it isn't on your gun: null when it is
-var raised := 0.0 # how far it has come from there, 0-1
-var shields := Vector3(0, 0.05, -0.34) # where it is against the light, as your eyes see it
-var held := Transform3D() # where it goes, there or on the floor, and where that was a step ago
+var hand: Node3D # the player's free hand while the hand isn't on the gun: null when the hand is
+var raised := 0.0 # how far the hand has come from the gun, 0-1
+var shields := Vector3(0, 0.05, -0.34) # where the hand is against the light, as the player's eyes see the hand
+var held := Transform3D() # where the hand goes, against the light or on the floor, and where the hand was a step ago
 var held_was := Transform3D()
-var follows := Vector3.ZERO # your arms and your wrist, without their trembling
+var follows := Vector3.ZERO # the player's arms and wrist, without the trembling
 var bends := Vector3.ZERO
-var planted: Variant # where it is on the floor, or null
-var stoops := 0.0 # how much further down you have to be for it to reach that
+var planted: Variant # where the hand is on the floor, or null
+var stoops := 0.0 # how much further down the player has to be for the hand to reach that place
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -106,25 +106,25 @@ func _init(player: CharacterBody3D) -> void:
 func helpless() -> bool:
 	return how != "" and t < TIMES[how].free
 
-# Whether they leave you alone until you're up. Not when it's you who came down on them.
+# Whether enemies leave the player alone until the player is up. Not when the player came down on the enemies.
 func spared() -> bool:
 	return helpless() and how != "lands"
 
-# You roll over them and get up, so they aren't before your eyes. And lying there you have a gun to look at.
+# The player rolls over both legs and gets up, so the legs aren't before the player's eyes. And lying there the player has a gun to look at.
 func legs_away() -> bool:
 	return me.down and not me.last.lies() or not me.last.lies() and how == "down" and t > SINKS + 0.15 and t < KNEE + 0.25 or how == "knocked" and t > 1.15 and t < 2.0
 
 func armed() -> bool:
 	return how == "" or t >= TIMES[how].armed
 
-# You have no health left, and lie there until someone helps you up.
+# The player has no health left, and lies there until a friend helps the player up.
 func knock_down(way: Vector3) -> void:
 	arena = me.arena
 	hit("down", (way * Vector3(1, 0, 1)).normalized() if way * Vector3(1, 0, 1) else me.basis.z)
 	far = minf(far, 0.9)
 	pace = QUICKER.hurt
 
-# A friend has run into you. way: which way they were going.
+# A friend has run into the player. way: which way the friend was going.
 func knocked(way: Vector3) -> void:
 	arena = me.arena
 	if how not in ["", "lands"] or steady > 0 or me.down or arena.over or arena.coop and arena.coop.busy or me.edge.how or not arena.collapse and me.edge.shoved(way, "push") or not me.holds.take("knocked"):
@@ -135,7 +135,7 @@ func knocked(way: Vector3) -> void:
 	pushed = true
 	arena.play("gear_slam", null)
 
-# Out of the air, and hard: a knee and a fist hit the floor, and it's a second until you get going. speed: how you came.
+# Out of the air, and hard: a knee and a fist hit the floor, and a second passes until the player gets going. speed: how the player came.
 func lands(hard: float, speed: Vector3) -> void:
 	arena = me.arena
 	if how != "" and how != "stand" or me.down or not me.holds.take("landed"):
@@ -173,11 +173,11 @@ func crashes_in(way: Vector3) -> void:
 	pace = QUICKER.hurt
 	me.shake = 2.0
 
-# A friend pulls you up, or it's over.
+# A friend pulls the player up, or the game is over.
 func helped_up() -> void:
 	pace = QUICKER.helped
 
-# The wave is here. from: which way it comes from.
+# The wave is here. from: which way the wave comes from.
 func struck(from: Vector3) -> void:
 	arena = me.arena
 	if arena.over or me.down:
@@ -189,7 +189,7 @@ func struck(from: Vector3) -> void:
 		me.edge.rolls_over(-from)
 		return
 	var lee: Dictionary = arena.shelter(me.position, from)
-	if not lee and me.edge.shoved(-from, "gale", 2.2): # and there it goes over your head
+	if not lee and me.edge.shoved(-from, "gale", 2.2): # and there the wave goes over the player's head
 		return
 	var falls := "down" if not lee else "stand" if lee.whole else "stagger"
 	if falls == "down" and me.is_on_floor() and me.get_floor_normal().y < 0.98: # you hold on to the stairs
@@ -227,7 +227,7 @@ func hit(with: String, way: Vector3, lee := {}) -> void:
 	me.held_for = 0
 	me.caught = []
 
-# How far it can throw you: never against anything, over an edge or onto the stairs.
+# How far the wave can throw the player: never against anything, over an edge or onto the stairs.
 func room(most: float) -> float:
 	var ok := 0.0
 	while ok < most:
@@ -275,7 +275,7 @@ func step(delta: float) -> void:
 				break
 		if now.call(LANDS):
 			land()
-		if pace == 1: # none of this if it wasn't a nuke
+		if pace == 1: # no gasps and coughs if there was no nuke
 			for at: float in [0.82, 2.17, 4.9, 8.98]:
 				if now.call(at):
 					arena.play("ragged", null, randf_range(0.84, 1.13))
@@ -314,7 +314,7 @@ func step(delta: float) -> void:
 				me.body.speed += Vector3(0, -0.9, -0.5)
 				arena.play("cough_blood" if when == COUGHS[-1] else "cough", null, randf_range(0.85, 1.04))
 				spit()
-		if t > FOURS[0] and t < FOURS[1] and randf() < delta * 5: # it runs out of your nose, onto the concrete under you
+		if t > FOURS[0] and t < FOURS[1] and randf() < delta * 5: # blood runs out of the player's nose, onto the concrete below
 			arena.drip(me.camera.global_position - me.basis.z * randf_range(0.02, 0.16) + me.basis.x * randfn(0, 0.05), 0.045)
 		if now.call(FOURS[1]):
 			planted = null
@@ -351,7 +351,7 @@ func step(delta: float) -> void:
 		me.body.speed.y -= 1.0
 		me.shake = maxf(me.shake, 0.6)
 		arena.play("knee")
-	if how != "lands": # that's no hiding place
+	if how != "lands": # a landing is no hiding place
 		me.safe = maxf(me.safe, CARE if t < TIMES[how].over else 0.0)
 		me.dodged = 0.0 if t < TIMES[how].over else 9.0 # what doesn't ask if you're safe asks this
 	if helpless():
@@ -361,7 +361,7 @@ func step(delta: float) -> void:
 	if t >= TIMES[how].over + 0.2:
 		how = ""
 
-# The tower isn't done with it either: the roof jerks, everything on it hops, and you slide a little.
+# The tower isn't done with the wave either: the roof jerks, everything on the roof hops, and the player slides a little.
 func aftershock() -> void:
 	me.shake = maxf(me.shake, 1.0)
 	me.body.speed += Vector3(randf_range(-0.8, 0.8), 0.7, randf_range(-0.5, 0.5))
@@ -382,9 +382,9 @@ func aftershock() -> void:
 		dust.fastest = 2.0
 		dust.life = 0.8
 
-# A lump of the city comes down near you, never on you. While it's black you only feel and hear it.
+# A lump of the city comes down near the player, never on the player. While the screen is black the player only feels and hears the lump.
 func rain(blind: bool) -> void:
-	var out := Vector3.FORWARD.rotated(Vector3.UP, me.rotation.y + randf_range(0.45, 1.2) * [-1, 1].pick_random() if not blind else randf() * TAU) # beside what you look at, or it lies in front of your eyes
+	var out := Vector3.FORWARD.rotated(Vector3.UP, me.rotation.y + randf_range(0.45, 1.2) * [-1, 1].pick_random() if not blind else randf() * TAU) # beside what the player looks at, or the lump lies in front of the player's eyes
 	var at: Vector3 = me.position + out * randf_range(3.0, 6.0)
 	var under: Dictionary = arena.ray(at + Vector3.UP * 3, at + Vector3.DOWN * 0.6, Arena.SOLID)
 	if not under or under.position.y > me.position.y + 0.3: # on a wall, or over the edge
@@ -394,7 +394,7 @@ func rain(blind: bool) -> void:
 		var size := Vector3(randf_range(0.5, 1), randf_range(0.3, 0.8), randf_range(0.5, 1)) * ([0.5, 0.2][k] as float)
 		var look: Material = Arena.matte([Color("4c4a46"), Color("5e5648"), Color("3a3633")].pick_random()) if k == 0 or randf() < 0.4 else Arena.glow(Color("ff7a28"), 2.0)
 		lump = arena.gib_body(Arena.mesh_box(size, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), under.position + Vector3(k * 0.4, 9 + k * 2, 0)), AABB(-size / 2, size), Vector3(randfn(0, 0.6), -13, randfn(0, 0.6)), look)
-	lump.create_tween().tween_callback(func() -> void: # goes with it, if the game starts again meanwhile
+	lump.create_tween().tween_callback(func() -> void: # the tween goes with the lump, if the game starts again meanwhile
 		me.shake = maxf(me.shake, 0.75)
 		me.body.speed.y += 0.5
 		arena.play(["slab", "duct", "rebar"].pick_random(), under.position, randf_range(0.71, 1.09))
@@ -435,11 +435,11 @@ func land() -> void:
 		b.gravity = -1.5
 		b.life = 1.1
 
-# How fast it moves you.
+# How fast the wave moves the player.
 func push() -> Vector3:
 	return away * far * 3.2 * maxf(1 - t / 0.625, 0) + slides if how == "down" or t < 0.625 else Vector3.ZERO
 
-func side() -> int: # of the hand that's free: a bow is held in the left
+func side() -> int: # of the free hand: a bow is held in the left
 	return 1 if me.weapon().id == "bow" else -1
 
 # On top of how you'd hold your head and your gun if you just stood there.
@@ -453,7 +453,7 @@ func pose(delta: float) -> void:
 		var over := smoothstep(BACK[how], BACK[how] + 0.48, t) if how in BACK else 0.0 # thrown forwards, you still end up on your back
 		to[0].x *= lerpf(lerpf(0.45, 1.0 if back > 0 else -0.5, absf(back)), 1, over) if to[0].x > 0 else 1.0
 		to[0].z *= -signf(right) * (0.6 + 0.6 * absf(right))
-		if how == "lands": # looking at them, not at your own knee
+		if how == "lands": # looking at the enemies, not at the player's own knee
 			to[0].x = maxf(to[0].x, minf(-0.6 - me.camera.rotation.x, 0))
 		if how == "down" and t > LANDS: # you breathe hard, and hold on to what you can
 			var gasp := sin((t - LANDS) * 4.6) * smoothstep(TIMES.down.over, 5.0, t)
@@ -469,17 +469,17 @@ func pose(delta: float) -> void:
 	me.head.position += moved
 	me.head.rotation += Vector3(minf(tilt.x, maxf(1.45 - me.camera.rotation.x, 0)), 0, tilt.z)
 	var held_as: Transform3D = me.gun.transform
-	me.gun.transform = Transform3D(lift.basis * held_as.basis, held_as.origin + lift.origin) # it turns in your hand
+	me.gun.transform = Transform3D(lift.basis * held_as.basis, held_as.origin + lift.origin) # the gun turns in the player's hand
 	hold_up(delta)
 
 # --- Your free hand ---
 
-# It comes up against the light, slowly, once you've understood what that is, and stays there until the wave is over. It goes along
-# with how you breathe and walk and turn, as your gun does, and never shakes. After you've been thrown down it only ever goes to
+# The hand comes up against the light, slowly, once the player has understood what the light is, and stays there until the wave is over. The hand goes along
+# with how the player breathes and walks and turns, as the gun does, and never shakes. After the player has been thrown down the hand only ever goes to
 # the floor, to push you up.
 func hold_up(delta: float) -> void:
 	var bomb = arena.city.kaboom
-	var wave: float = -bomb.due(me.position) # seconds since it was here
+	var wave: float = -bomb.due(me.position) # seconds since the wave was here
 	var to := 0.0
 	if planted != null:
 		to = 1.0
@@ -526,7 +526,7 @@ func hold_up(delta: float) -> void:
 	if fresh:
 		held_was = held
 
-# For every frame in between, before your arms are drawn (limbs.gd). It leaves your gun and comes back to it.
+# For every frame in between, before the player's arms are drawn (limbs.gd). The hand leaves the gun and comes back to the gun.
 func show_hand(between: float) -> void:
 	if not hand:
 		return
@@ -537,13 +537,13 @@ func show_hand(between: float) -> void:
 	var eyes: Transform3D = me.camera.global_transform
 	var from: Transform3D = me.gun.global_transform * me.hands[0].transform * on_gun.transform
 	var to := held_was.interpolate_with(held, between)
-	if planted == null: # where your eyes see it
+	if planted == null: # where the player's eyes see the hand
 		to = eyes * to
 	var e := smoothstep(0, 1, raised)
 	var turn := from.basis.orthonormalized().get_rotation_quaternion().slerp(to.basis.orthonormalized().get_rotation_quaternion(), e)
 	var low := eyes.basis * Vector3(side() * 0.05, -0.16, 0.05) * sin(e * PI) if planted == null else Vector3.UP * sin(e * PI) * 0.12
 	hand.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.92, e)), from.origin.lerp(to.origin, e) + low)
-	# An arm is as long as it is: against the light the hand stays nearer, and to the floor you go further down.
+	# An arm has a fixed length: against the light the hand stays nearer, and to the floor the player goes further down.
 	var short: Vector3 = me.limbs.short_of(side(), eyes.affine_inverse() * (hand.global_transform * me.limbs.grip_of(hand).get_meta("wrist")))
 	hand.global_position += eyes.basis * short
 	stoops = clampf(stoops + (short.length() - 0.004) * 0.3, 0, 0.35) if planted != null and raised >= 1 else move_toward(stoops, 0, 0.01)

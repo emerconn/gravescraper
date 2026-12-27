@@ -1,12 +1,12 @@
 extends RefCounted
-# Makes the square code a phone's camera reads (QR, ISO 18004): bytes only, up to 106 of them, which is version 1 to 6 with
-# medium error correction, so it can be read with a seventh of it scratched away. `make` gives rows of true for dark, without
-# the empty border it needs around it (4 wide). test_tower.gd reads it back, and test/tower.mjs has a browser scan the picture.
+# Makes the square code a phone's camera reads (QR, ISO 18004): bytes only, up to 106 bytes, which is version 1 to 6 with
+# medium error correction, so the code can be read with a seventh of the code scratched away. `make` gives rows of true for dark, without
+# the empty border the code needs around the edge (4 wide). test_tower.gd reads the code back, and test/tower.mjs has a browser scan the picture.
 
 const BORDER := 4
 const EXTRA := [10, 16, 26, 18, 24, 16] # for each version: bytes of error correction in a block,
 const BLOCKS := [1, 1, 1, 2, 2, 4] # how many blocks,
-const ROOM := [16, 28, 44, 32, 43, 27] # and how many bytes of what it says are in each
+const ROOM := [16, 28, 44, 32, 43, 27] # and how many bytes of the text are in each
 const LEVEL := 0 # "medium"
 
 static var powers := PackedInt32Array() # of 2, in the field with 256 numbers
@@ -65,7 +65,7 @@ static func fill_tables() -> void:
 static func times(a: int, b: int) -> int:
 	return powers[logs[a] + logs[b]] if a and b else 0
 
-# How many bytes, the bytes, and filling up to the end; then what corrects it; then all blocks shuffled into one another.
+# How many bytes, the bytes, and filling up to the end; then what corrects the bytes; then all blocks shuffled into one another.
 static func message(text: PackedByteArray, v: int) -> PackedByteArray:
 	fill_tables()
 	var all := PackedByteArray([0x40 | text.size() >> 4])
@@ -108,7 +108,7 @@ static func correct(what: PackedByteArray, many: int) -> PackedByteArray:
 
 # --- The drawing ---
 
-# Three eyes, a small one, two dotted lines between them, and room for how it's masked.
+# Three eyes, a small eye, two dotted lines between the eyes, and room for how the code is masked.
 static func frame(dark: Array[PackedByteArray], taken: Array[PackedByteArray], v: int) -> void:
 	var size := dark.size()
 	for corner: Vector2i in [Vector2i(3, 3), Vector2i(size - 4, 3), Vector2i(3, size - 4)]:
@@ -163,7 +163,7 @@ static func masks(mask: int, x: int, y: int) -> bool:
 		6: return (x * y % 2 + x * y % 3) % 2 == 0
 	return ((x + y) % 2 + x * y % 3) % 2 == 0
 
-# Where the bits go that say which level and mask it is, twice: bit 0 first.
+# Where the bits go that say which level and mask the code has, twice: bit 0 first.
 static func signs(i: int, size: int) -> Array[Vector2i]:
 	var one := Vector2i(8, i if i < 6 else i + 1) if i < 8 else Vector2i(7 if i == 8 else 14 - i, 8)
 	return [one, Vector2i(size - 1 - i, 8) if i < 8 else Vector2i(8, size - 15 + i)]
@@ -180,7 +180,7 @@ static func sign_it(dark: Array[PackedByteArray], mask: int) -> void:
 			dark[at.y][at.x] = all >> i & 1
 	dark[size - 8][8] = 1
 
-# How hard it would be to read: long lines, squares, things that look like its eyes, and too much of one colour.
+# How hard the code would be to read: long lines, squares, shapes that look like the code's eyes, and too much of one colour.
 static func ugly(dark: Array[PackedByteArray]) -> float:
 	var size := dark.size()
 	var bad := 0.0

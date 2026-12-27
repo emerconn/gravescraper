@@ -2,9 +2,9 @@ extends RefCounted
 # What becomes of a boss's head, chest and legs. The user: the face fell off long before the boss was beaten, and the boss went on as if
 # nothing had happened. So nothing a player shoots takes a whole chunk out of a boss. A hit draws blood, then takes the skin, then the flesh
 # down to the bone, and here and there one block off the outside (`hit`).
-# How far that goes anywhere is up to the boss's health: every block has a number of its own (`grain`), smooth from one to the next, and
-# gives way once so much is lost. That's what makes wounds with a middle and an edge, the same ones for every friend, and it's why a
-# face says how much health is left. Eyes and teeth only ever get blood on them (`is_face`), so you always see who is looking at you.
+# How far that goes anywhere is up to the boss's health: every block has a separate number (`grain`), smooth from one block to the next, and
+# gives way once so much is lost. The numbers make wounds with a middle and an edge, the same wounds for every friend, and are the reason why a
+# face says how much health is left. Eyes and teeth only ever get bloody (`is_face`), so the player always sees which boss is looking at the player.
 # What really comes off comes off at set moments, and is made by hand (`loses`): at two thirds, at one third, and when the boss dies.
 
 const Gore := preload("res://game/gore.gd")
@@ -13,7 +13,7 @@ const BLOODY := 1 # how bad a block is
 const RAW := 2
 const BARE := 3 # to the bone
 const HOLE := 4
-const GONE := 9 # what `loses` says of a block that comes off. Of others it says one of these, or what's to be seen inside (UNDER and on)
+const GONE := 9 # what `loses` says of a block that comes off. Of other blocks `loses` says a number from above, or what's to be seen inside (UNDER and on)
 const UNDER := 20 # flesh, bone, brain, dark, tooth
 
 const FLESH := Color(0.5, 0.055, 0.06, Tint.WET)
@@ -21,7 +21,7 @@ const BONE := Color(0.7, 0.62, 0.46, Tint.BONE)
 const TOOTH := Color(0.72, 0.65, 0.43, Tint.BONE)
 const DARK := Color(0.045, 0.008, 0.012, Tint.WET)
 
-# Before anything happens to it: its colours are the same for all of a kind until then.
+# Before anything happens to the piece: the colours are the same for all bosses of a kind until then.
 static func prepare(piece: Dictionary) -> void:
 	Gore.split(piece)
 	if piece.has("sore"):
@@ -31,15 +31,15 @@ static func prepare(piece: Dictionary) -> void:
 	piece.clean = piece.paint
 	piece.paint = piece.paint.duplicate()
 
-# For which of these patterns a face gives way evenly, and not one half of it first. Worked out by trying a hundred for each.
+# For which patterns a face gives way evenly, and not one half first. Worked out by trying a hundred for each face.
 const SALTS := {"boss head": 80, "hurler head": 17, "climber head": 80, "wheel eye": 17}
 
-# How much a block stands, 0 to 1. mid: where it is, -0.5 to 0.5.
+# How much a block stands, 0 to 1. mid: where the block is, -0.5 to 0.5.
 static func grain(mid: Vector3, i: int, salt: float) -> float:
 	var v := sin(mid.x * 11 + salt + 1.7 * sin(mid.y * 7 + salt)) + sin(mid.y * 10 + 2.1 + 1.5 * sin(mid.z * 8 + salt * 1.3)) + sin(mid.z * 9 + salt * 0.7 + 1.6 * sin(mid.x * 6 + 1.0))
 	return clampf(0.5 + v * 0.2 + (posmod(i * 37, 11) - 5) * 0.01, 0, 1)
 
-# How bad a block may get, with this share of its health lost.
+# How bad a block may get, with this share of the boss's health lost.
 static func most(grain_of: float, i: int, lost: float) -> int:
 	if grain_of < lost * 0.45 - 0.08 and posmod(i * 53, 9) < 7:
 		return HOLE
@@ -49,8 +49,8 @@ static func most(grain_of: float, i: int, lost: float) -> int:
 		return RAW
 	return BLOODY if grain_of < 0.1 + lost * 1.15 else 0
 
-# A hit. kind and part say whose it is. Returns how many blocks look worse than before; those that came off are in `torn`, and what tore
-# along with them is in `shed`, for a scrap that flies off.
+# A hit. kind and part say which boss and piece. Returns how many blocks look worse than before; blocks that came off are in `torn`, and what tore
+# along with the torn blocks is in `shed`, for a scrap that flies off.
 static func hit(piece: Dictionary, kind: String, part: String, at: Vector3, radius: float, lost: float) -> int:
 	prepare(piece)
 	var d: Vector3i = piece.dims
@@ -68,7 +68,7 @@ static func hit(piece: Dictionary, kind: String, part: String, at: Vector3, radi
 	torn.resize(cells.size())
 	var shed := PackedByteArray()
 	shed.resize(cells.size())
-	for key in ["cells", "sore", "paint", "torn"]: # changed in here and handed back, or each change copies all of it
+	for key in ["cells", "sore", "paint", "torn"]: # changed in here and handed back, or each change copies the whole array
 		piece.erase(key)
 	var size: Vector3 = piece.size
 	var salt := float(SALTS.get(kind + " " + part, hash(kind + part) % 100))
@@ -89,7 +89,7 @@ static func hit(piece: Dictionary, kind: String, part: String, at: Vector3, radi
 					var other := near[i * 6 + k]
 					if other < 0 or not cells[other]:
 						open = k
-						if other < 0 or not solid[other]: # it's on the outside
+						if other < 0 or not solid[other]: # the block is on the outside
 							behind = near[i * 6 + (k ^ 1)]
 				if open < 0:
 					continue
@@ -120,7 +120,7 @@ static func hit(piece: Dictionary, kind: String, part: String, at: Vector3, radi
 	piece.shed = shed
 	return worse
 
-# The colour of a block that's this bad.
+# The colour of a block, with `bad` for how bad the block is.
 static func look(piece: Dictionary, i: int, bad: int) -> Color:
 	var clean: Color = piece.clean[i]
 	var some := posmod(i * 37, 11)
@@ -128,7 +128,7 @@ static func look(piece: Dictionary, i: int, bad: int) -> Color:
 	match piece.get("stuff", -1):
 		Gore.LINEN:
 			return [clean, Color(clean.lerp(Color(0.24, 0.02, 0.02), 0.62), Tint.WET), Tint.dim(Color(0.27, 0.022, 0.026, Tint.WET), 0.6 + much * 0.4), Tint.dim(Color(0.14, 0.012, 0.016, Tint.WET), 0.6 + much * 0.4)][bad]
-		Gore.JELLY: # an eye: first it's bloodshot
+		Gore.JELLY: # an eye: first the eye is bloodshot
 			return [clean, Color(clean.lerp(Color(0.5, 0.04, 0.03), 0.8 if posmod(i * 29, 5) < 2 else 0.12), Tint.WET), Tint.dim(Color(0.36, 0.025, 0.03, Tint.WET), 0.5 + much * 0.5), Tint.dim(Color(0.13, 0.01, 0.014, Tint.WET), much)][bad]
 	match bad:
 		BLOODY:
@@ -139,7 +139,7 @@ static func look(piece: Dictionary, i: int, bad: int) -> Color:
 			return Tint.dim(FLESH, much * 0.8) if some == 4 else Tint.dim(BONE, 0.72 + some * 0.028)
 	return clean
 
-# How it looks to a friend who comes when it's already hurt.
+# How the piece looks to a friend who comes when the boss is already hurt.
 static func ages(piece: Dictionary, kind: String, part: String, lost: float) -> void:
 	for k in 14:
 		hit(piece, kind, part, Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), randf_range(-0.5, 0.1)) * piece.size, 0.2 * piece.size.x, lost)
@@ -165,7 +165,7 @@ static func is_face(kind: String, part: String, p: Vector3) -> bool:
 
 # --- What comes off at set moments ---
 
-# What becomes of each block then is the same for all of a kind. It takes too long for the frame it's needed in, so whoever comes has it
+# What becomes of each block then is the same for all bosses of a kind. The work takes too long for the frame of the change, so a boss that comes has the blocks
 # worked out on the other thread (`plan`).
 static var plans := {}
 
@@ -182,8 +182,8 @@ static func planned(whose: String, phase: int, d: Vector3i) -> PackedByteArray:
 		made.append(by_hand(whose, phase, middles[i] * 2, i))
 	return made
 
-# phase: 1 at two thirds of its health, 2 at one third. Changes the piece and returns the blocks that came off, for whoever wants to throw
-# them.
+# phase: 1 at two thirds of the boss's health, 2 at one third. Changes the piece and returns the blocks that came off, for a caller that wants to throw
+# the blocks.
 static func loses(piece: Dictionary, kind: String, part: String, phase: int) -> PackedByteArray:
 	prepare(piece)
 	var key := "%s %s %d" % [kind, part, phase]
@@ -221,7 +221,7 @@ static func loses(piece: Dictionary, kind: String, part: String, phase: int) -> 
 static func lump(p: Vector3, at: Vector3, wide: Vector3, i: int) -> float:
 	return ((p - at) / wide).length() + (posmod(i * 53, 7) - 3) * 0.035
 
-# Whether blood has run down there from `top`: each column of blocks as far as it likes.
+# Whether blood has run down there from `top`: each column of blocks to a different length.
 static func ran(p: Vector3, across: float, top: float, longest: float) -> bool:
 	var column := absf(sin(floorf(across * 7.5) * 12.9)) # 0 to 1
 	return p.y < top and p.y > top - longest * column
@@ -232,7 +232,7 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 	match whose:
 		"boss head":
 			var crown := lump(p, Vector3(-0.35, 1.05, 0.15), Vector3(0.85, 0.52, 0.95), i)
-			if phase == 1: # the bell split on it, and it broke its own gravestone over its skull: the crown is stove in on one side
+			if phase == 1: # the bell split on the ram's head, and the ram broke the gravestone over the skull: the crown is stove in on one side
 				var hole := lump(p, Vector3(-0.66, 0.95, -0.55), Vector3(0.74, 0.58, 0.95), i)
 				if hole < 1 and p.y > 0.44:
 					return GONE
@@ -242,10 +242,10 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 					return GONE
 				if (p.z < -0.75 or p.x < -0.75) and p.x < -0.05 and ran(p, p.x + p.z, 0.7, 1.5):
 					return RAW
-			elif phase == 2: # half its crown is gone, one eye hangs out on its nerve, and that cheek is torn open to the molars
+			elif phase == 2: # half the ram's crown is gone, one eye hangs out on the nerve, and that cheek is torn open to the molars
 				if crown < 1:
 					return GONE
-				if p.x > 0.1 and p.x < 0.74 and p.y > -0.02 and p.y < 0.5: # its socket
+				if p.x > 0.1 and p.x < 0.74 and p.y > -0.02 and p.y < 0.5: # the eye's socket
 					if p.z < -0.62:
 						return GONE
 					if p.z < -0.3:
@@ -253,18 +253,18 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 				var cheek := p.x > 0.5 and p.y > -0.85 and p.y < -0.12 and p.z < 0.25 + 0.15 * sin(p.y * 9)
 				if cheek and p.x > 0.72:
 					return GONE
-				if cheek and p.x > 0.55: # what was behind it
+				if cheek and p.x > 0.55: # what was behind the cheek
 					return UNDER + 3 if absf(p.y + 0.5) < 0.09 or p.y > -0.24 else UNDER + 4 if posmod(int((p.z + 1) * 7.5), 3) else UNDER + 3
 				if p.x > 0.3 and p.y < 0.55 and (p.z < -0.6 or p.x > 0.8) and ran(p, p.z - p.x, 0.0, 1.3):
 					return RAW
 				if p.y > 0.3 and crown < 1.3:
 					return RAW if chips < 3 else BARE
-			elif p.y > 0.5 + 0.1 * (chips - 2) * 0.7: # everything over its eyes
+			elif p.y > 0.5 + 0.1 * (chips - 2) * 0.7: # everything over the eyes
 				return GONE
 			elif p.y > 0.2 and p.z > -0.7:
 				return UNDER + 2 if x < 0.62 and p.z < 0.7 else UNDER + 1
 		"hurler head": # split from the brow to the chin already
-			if phase == 1: # its scalp stuck to the sack, and an ear
+			if phase == 1: # the scalp stuck to the sack, and an ear
 				var scalp := lump(p, Vector3(-0.45, 1.05, -0.45), Vector3(0.75, 0.42, 0.75), i)
 				if scalp < 1 or p.x > 0.84 and lump(p, Vector3(0.95, 0.02, 0.05), Vector3(0.3, 0.42, 0.45), i) < 1:
 					return GONE
@@ -274,7 +274,7 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 					return RAW
 				if (p.z < -0.75 or p.x < -0.75) and ran(p, p.x - p.z, 0.72, 1.0):
 					return RAW
-			elif phase == 2: # the split goes on through its brow and deep into its head, with teeth all the way in, and has torn one eye out
+			elif phase == 2: # the split goes on through the brow and deep into the head, with teeth all the way in, and has torn one eye out
 				var gape := 0.2 + 0.05 * sin(p.y * 11)
 				if p.z < -0.05 - p.y * 0.25 and p.y > -0.85:
 					if x < gape:
@@ -286,35 +286,35 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 						return GONE
 					if p.z < -0.3:
 						return UNDER + 3
-				if p.x < -0.3 and p.z < 0.3 and absf(p.y + 0.2 + 0.1 * p.x) < 0.09: # that half of its jaw hangs
+				if p.x < -0.3 and p.z < 0.3 and absf(p.y + 0.2 + 0.1 * p.x) < 0.09: # that half of the jaw hangs
 					return GONE
 				if p.x < -0.2 and p.y < 0.1 and (p.z < -0.7 or p.x < -0.8) and chips < 4:
 					return RAW
 				if p.y > 0.5 and x < gape + 0.3 and p.z < 0.3:
 					return RAW if chips < 3 else BARE
-			elif p.x < 0.06 * (chips - 2) - 0.05: # it comes apart there
+			elif p.x < 0.06 * (chips - 2) - 0.05: # the head comes apart there
 				return GONE
 			elif p.x < 0.5 and x < 0.8 and p.y > -0.1:
 				return UNDER + 2 if p.y < 0.75 and absf(p.z) < 0.7 else UNDER + 1
 		"climber head": # hollow, but for a brain
 			var deep := pow(x, 2.6) + pow(absf(p.z), 2.8) + pow(maxf(p.y, 0), 2.6) < 0.5
 			var hole := 9.0
-			if phase == 1: # what it hit on its way down: a hole over one eye, and the other eye is gone, brow and all
+			if phase == 1: # what the climber hit on the way down: a hole over one eye, and the other eye is gone, brow and all
 				hole = lump(p, Vector3(-0.6, 0.72, -0.5), Vector3(0.52, 0.46, 0.62), i)
 				var socket := lump(p, Vector3(0.44, 0.24, -0.85), Vector3(0.44, 0.42, 0.42), i)
 				if socket < 1:
 					return GONE
-				if socket < 1.7 and p.z > -0.76: # you look right into its head
+				if socket < 1.7 and p.z > -0.76: # the player looks right into the climber's head
 					return UNDER + 3
 				if socket < 1.35:
 					return RAW if chips < 3 else BLOODY
 				if p.z < -0.5 and p.x > 0.1 and p.x < 0.8 and ran(p, p.x, 0.0, 0.7):
 					return RAW
-			elif phase == 2: # where the mast went in, a cheek, and some of its teeth
+			elif phase == 2: # where the mast went in, a cheek, and some teeth
 				hole = lump(p, Vector3(0.4, 0.9, 0.0), Vector3(0.62, 0.5, 0.7), i)
 				if p.y < -0.5 and p.z < -0.66 and (p.x > 0.0 and p.x < 0.36 or p.x > -0.72 and p.x < -0.36 and p.y < -0.74 + 0.04 * chips):
 					return GONE
-				if p.x < -0.5 and p.y > -0.42 and p.y < 0.0 + 0.08 * sin(p.z * 9) and p.z > -0.8 and p.z < 0.2: # sinews, and nothing behind them
+				if p.x < -0.5 and p.y > -0.42 and p.y < 0.0 + 0.08 * sin(p.z * 9) and p.z > -0.8 and p.z < 0.2: # sinews, and nothing behind the sinews
 					return UNDER + 3 if p.x > -0.62 else GONE if posmod(int((p.z + 1) * 9.5), 3) else RAW
 			else:
 				hole = lump(p, Vector3(0, 0.95, -0.1), Vector3(1.3, 0.78, 1.25), i)
@@ -327,7 +327,7 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 				return GONE
 		"wheel eye":
 			var out := p.length()
-			if phase == 1: # a gash, and half of it full of blood
+			if phase == 1: # a gash, and half of the gash full of blood
 				var gash := absf((p.y - 0.62) + (p.x + 0.1) * 0.62 + 0.05 * sin(p.x * 14)) # how far off that line
 				if p.z < 0.1 and p.x < 0.72 and p.x > -0.85 and gash < 0.1:
 					return GONE if out > 0.84 else 0
@@ -335,13 +335,13 @@ static func by_hand(whose: String, phase: int, p: Vector3, i: int) -> int:
 					return RAW if chips < 4 else BLOODY
 				if p.z < 0.3 and p.y - 0.4 + p.x * 0.5 > -0.25 and Vector2(p.x, p.y).length() > 0.52 and chips < 4:
 					return BLOODY
-			elif phase == 2: # something has burst in there, and it runs out
+			elif phase == 2: # something has burst in the eye, and runs out
 				var bite := lump(p, Vector3(-0.66, -0.42, -0.68), Vector3(0.5, 0.52, 0.6), i)
 				if bite < 1:
 					return GONE if out > 0.72 else 0
 				if bite < 1.4:
 					return RAW if chips < 3 else BARE
-				if p.y < -0.42 and p.z < 0.1 and p.x < -0.1 and ran(p, p.x - p.z, -0.4, 1.0): # and down it
+				if p.y < -0.42 and p.z < 0.1 and p.x < -0.1 and ran(p, p.x - p.z, -0.4, 1.0): # and down the eye
 					return RAW
 				if p.z < 0 and absf(p.y + 0.02 - p.x * 0.4) < 0.06 and p.x > 0.05: # and the slit has torn
 					return GONE if out > 0.86 else UNDER + 3

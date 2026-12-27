@@ -1,13 +1,13 @@
 extends RefCounted
-# How you die: one chain, as long as the tower is high, and you can fight in every part of it.
-#   drags   the blow that should have killed you puts you on your back, and one of them takes you by the ankle (hauler.gd) and drags you
-#           to the edge, or to an open grave. How far that still is, is your time. Shoot him, kick him (V), hold on to something (F).
-#   heaves  over the edge. Your hand catches it as always (edge.gd), but you're nearly done
-#   falls   past your own tower (facade.gd). Steer to the wall (WASD), drag your hand down it (F), and go in through a window
+# How the player dies: one chain, as long as the tower is high, and the player can fight in every part of the chain.
+#   drags   the blow that should have killed the player puts the player on the floor, and a zombie takes the player by the ankle (hauler.gd) and drags the player
+#           to the edge, or to an open grave. The distance left is the player's time. Shoot the zombie, kick the zombie (V), hold on to something (F).
+#   heaves  over the edge. The player's hand catches the edge as always (edge.gd), but the player is nearly done
+#   falls   past the player's own tower (facade.gd). Steer to the wall (WASD), drag a hand down the wall (F), and go in through a window
 #   sinks   into the grave, whose bottom gives way
-#   and then you're one floor further down, in the dark, with those you left there (memory.gd, vigil.gd), and the stairs are open.
+#   and then the player is one floor further down, in the dark, with the enemies the player left there (memory.gd, vigil.gd), and the stairs are open.
 # Miss the window and you land in your own grave (grave.gd). Each time costs more than the last, and the third fall has no window, until
-# a boss is dead. Up there it's as you left it when you come back (`owed`, `settled`). `edge.how` is "falls" as long as you fall, so your eyes, arms and legs hang from `edge.eyes`; `me.position` stays
+# a boss is dead. The floor above is as the player left the floor when the player comes back (`owed`, `settled`). `edge.how` is "falls" as long as the player falls, so the player's eyes, arms and legs hang from `edge.eyes`; `me.position` stays
 # where you went over, until you're somewhere else.
 
 const Arena := preload("res://game/arena.gd")
@@ -15,41 +15,41 @@ const Hauler := preload("res://game/hauler.gd")
 const Memory := preload("res://game/memory.gd")
 const Facade := preload("res://game/facade.gd")
 const FLAT := Vector3(1, 0, 1)
-const TAKES := {usual = 6.8, least = 0.85, most = 2.0} # seconds to where they drag you, and how slow and fast they can be, in m/s
-const NEAR := 4.5 # metres it should be at least
+const TAKES := {usual = 6.8, least = 0.85, most = 2.0} # seconds to where the zombies drag the player, and how slow and fast the zombies can be, in m/s
+const NEAR := 4.5 # metres the way should be at least
 const FAR := 17.0
 const TOWED := 1.62 # metres from your hips to the one who has you
 const LEG := 0.77 # from your hips to your ankle
-const SHORTER := 0.55 # metres less of that along the floor for each one it's lifted
+const SHORTER := 0.55 # metres less of that along the floor for each metre the ankle is lifted
 const SLIDES := 5.0 # metres a second, and nobody drags you any faster
 const BACK := 0.5 # and from there to your eyes
-const SEES := 1.5 # seconds until the first of them bends down for your boot. Your eyes are open by then, and he has all the time he needs
+const SEES := 1.5 # seconds until the first zombie bends down for the player's boot. The player's eyes are open by then, and the zombie has all the time in the world
 const FREES := 1.75 # seconds with nobody on your leg until you're up
-const COMING := 5.0 # and nobody this near on his way to it
-const NEXT := [0.4, 0.3, 0.2] # seconds until the next one comes for it, the first time in a run, the second, the third
-const HANDS := [3, 5, 7] # so many of them come, one after another
+const COMING := 5.0 # and no zombie this near on the way to the leg
+const NEXT := [0.4, 0.3, 0.2] # seconds until the next zombie comes for the leg, the first time in a run, the second, the third
+const HANDS := [3, 5, 7] # so many zombies come, one after another
 const PRINTS := 60 # steps you leave blood behind after you've lost a boot
 const FREE_WITH := [0.4, 0.3, 0.25] # of your health, the first time, the second and so on
-const ROOM := {near = 4.5, far = 8.0} # metres: whoever is that close when you tear yourself loose is thrown on his back, and the others stagger
-const ENOUGH := 2 # times on one floor. After that they make it short
+const ROOM := {near = 4.5, far = 8.0} # metres: a zombie that close when the player tears loose is thrown over, and the other zombies stagger
+const ENOUGH := 2 # times on one floor. After that the zombies make the dragging short
 const GRIPS := {holds = [2.0, 1.4, 1.0, 0.7, 0.5], rakes = 0.95, slows = 0.4, again = 0.55} # seconds you can hold on to something, less each time; how long your hand rakes over the floor and how fast you still go; and seconds in between
 const KICKS := 0.55 # seconds between two
 const HANGS := {grip = [0.36, 0.28, 0.22], health = 12} # what you have left at the edge
 const PRICE := [0.34, 0.2] # of your health you come to with: after the first fall, and the second
-const SINKS := {bottom = 2.1, over = 2.75, deep = 0.42} # seconds in your grave until its bottom gives way, and until you're out of it, and metres you lie under the floor. Any deeper and you'd see that from below
+const SINKS := {bottom = 2.1, over = 2.75, deep = 0.42} # seconds in the grave until the bottom gives way, and until the player is out of the grave, and metres the player lies under the floor. Any deeper and the player would see the floor from below
 const LIES_SHUT := 2.1 # of what fall.gd does when you land on your back: from there your eyes are shut for another moment
 const RISES := [6, 8, 10] # how many get up down there, if nobody lies there
-var in_a_grave := 0.4 # how often it's that and not a window, in a building
-const CRADLE := 4.6 # metres under the edge it hangs
-const HAULS := 1.1 # metres a second one of them pulls you up
-const SWEEPS := 1.7 # seconds to the edge when all of you are down, however far it is, so that you fall at the same time
+var in_a_grave := 0.4 # how often the player falls into a grave and not through a window, in a building
+const CRADLE := 4.6 # metres under the edge the cradle hangs
+const HAULS := 1.1 # metres a second one friend pulls the player up
+const SWEEPS := 1.7 # seconds to the edge when all players are down, however far the edge is, so that all players fall at the same time
 const BESIDE := 1.9 # metres between two of you then: near enough to see each other's face, and not inside each other
 const THROWN := 5.8 # metres a second away from the wall, when your hand comes off
-const LOST := 1.25 # seconds before you can do anything about it
+const LOST := 1.25 # seconds before the player can do anything about the fall
 const BRAKES := 20.0 # how hard your glove does, in m/s²
 const GLOVE := 2.4 # seconds until there's nothing left of yours
-const INTO := {glass = 0.15, black = 0.4, over = 0.66} # seconds from there: your boots meet the pane, your head the floor, and that's it
-const DARKNESS := 15.0 # seconds down there until the stairs come down, or until half of them are dead again
+const INTO := {glass = 0.15, black = 0.4, over = 0.66} # seconds from there: the player's boots meet the pane, the player's head the floor, and the picture is gone
+const DARKNESS := 15.0 # seconds down there until the stairs come down, or until half of the enemies are dead again
 const FASTEST := 33.0 # you fall
 const SLOW := 9.5 # and no faster than this into a window
 const TOUCH := 0.62 # metres from the wall to your eyes
@@ -58,19 +58,19 @@ var me: CharacterBody3D
 var arena: Node3D
 var how := "" # drags, heaves, hangs, falls, sinks
 var t := 0.0
-var tough := false # with a DEAD MAN'S GRIP. It goes with your other sodas, but not before this is over
+var tough := false # with a DEAD MAN'S GRIP. The grip goes with the player's other sodas, but not before the dragging is over
 var astray := 0.0 # seconds on your back with nobody there
 var fallen := 0 # how often in this run, until a boss is dead
 var on_floor := 0
 var on_this := 0 # and on this floor
-var times := 0 # how often they've had you by the leg, until a boss is dead
-# While they drag you
+var times := 0 # how often zombies have had the player by the leg, until a boss is dead
+# While zombies drag the player
 var haulers: Array[Hauler] = []
 var way := Vector3.FORWARD # from your head to your boots
-var goal := {} # what: edge or grave, at, points: the way there, long, and the edge itself
+var goal := {} # what: edge or grave, at, points: the way there, long, and the edge data
 var next_one := 0.0
 var came := 0 # how many have
-var called := false # somebody who wasn't there before
+var called := false # a zombie that wasn't there before
 var had_you := false # and whether one ever did
 var free_for := 0.0
 var beat := 0.0
@@ -85,7 +85,7 @@ var rakes := 0.0 # seconds left of your hand on the floor
 var hand := Transform3D()
 var kicked := 9.0
 var boots := [Vector3.ZERO, Vector3.ZERO]
-var stub: Array[MeshInstance3D] = [null, null] # a hand that's still round your ankle, without the rest of him
+var stub: Array[MeshInstance3D] = [null, null] # a hand that is still round the player's ankle, without the rest of the zombie
 var back := 0.0
 var bumps := Arena.Player.Spring.new(160, 13)
 var yaw_left := 0.0
@@ -94,8 +94,8 @@ var turned := 1.0
 var stain := Vector3.INF
 var over_way := Vector3.FORWARD
 var flung := false # by a boss
-var lifted := Vector3.ZERO # where your eyes were when they heaved you up
-var site: Node # the floor below, once it's being built
+var lifted := Vector3.ZERO # where the player's eyes were when the zombies heaved the player up
+var site: Node # the floor below, once that floor is being built
 # While you fall
 var off := Vector3.FORWARD # away from the wall
 var along := Vector3.RIGHT
@@ -104,23 +104,23 @@ var start := Vector3.ZERO
 var partner: Hauler
 var kicks_left := 1
 var touching := false # the wall
-var slammed := 0.0 # since when you can touch it again, after he went into it with you
+var slammed := 0.0 # since when the player can touch the wall again, after the zombie went into the wall with the player
 var enters := {} # while you're on your way in: t, w the window, from
 var slipstream: Node
 var rasping: Node
-var grinding := 0.0 # 1 while your hand drags down it
+var grinding := 0.0 # 1 while the player's hand drags down the wall
 var scraped := 0.0 # seconds of that
 var passed := -1
 var air_in := 0.0
 var turns_down := false
-var through := false # there's a floor right under you: it was a hole in the middle
+var through := false # there's a floor right under the player: the hole was in the middle
 var wall: Facade
-var front := 0.0 # how far out it is, right beside you
+var front := 0.0 # how far out the wall is, right beside the player
 var light: OmniLight3D
-var tomb: Node3D # the grave they've opened for you
-var around := {} # who stands at its edge, and where
-var pit: Node3D # and what it's like inside
-var buried := false # its bottom held, and you're in the one down there (grave.gd)
+var tomb: Node3D # the grave the zombies have opened for the player
+var around := {} # which zombies stand at the edge of the grave, and where
+var pit: Node3D # and what the grave is like inside
+var buried := false # the bottom of the grave held, and the player is in the grave down there (grave.gd)
 var sunk := 0.0 # metres under the edge you hang in what's left of a window cleaner's cradle, if you have friends
 var sinks_at := 0.0 # how fast
 var t_up := 0.0
@@ -130,7 +130,7 @@ var missed := {} # and who has hit the street already
 var spent := false # your arms gave out there
 var fellows := [] # everybody who fell with you
 var grudge := [] # who has dragged you on this floor
-var owed := {} # floor you fell from: left, how many there were, boss, what share of its health it had, or 0 if it was dead already, and goal, how far that had got
+var owed := {} # floor the player fell from: left, how many enemies there were, boss, what share of health the boss had, or 0 if the boss was dead already, and goal, how far the goal had got
 var settled := {} # floors you've cleared and been paid for: how many coffins you still had to take there
 var returns := {} # what you find up there again, out of `owed`
 var opens := -1.0 # seconds until the stairs come down, in the dark
@@ -148,13 +148,13 @@ func lies() -> bool:
 func friends() -> bool:
 	return arena.coop != null and not arena.coop.net.others().is_empty()
 
-func stage() -> int: # how bad it is by now: 0 the first time
+func stage() -> int: # how bad the dragging is by now: 0 the first time
 	return clampi(times - 1, 0, 2)
 
 func hands() -> int:
 	return 99 if friends() else HANDS[stage()]
 
-# --- They have you ---
+# --- The zombies have the player ---
 
 # The blow that should have killed you. Returns false if there's nobody left who could do anything to you: then you just die.
 func begins(from: Vector3) -> bool:
@@ -190,7 +190,7 @@ func begins(from: Vector3) -> bool:
 		me.holds.end("ankle")
 		return false
 	sets_pace()
-	if chiefs and goal.what == "edge": # it doesn't bend down for you
+	if chiefs and goal.what == "edge": # a boss doesn't bend down for the player
 		thrown_over()
 	elif goal.what == "grave":
 		opens_grave()
@@ -230,26 +230,26 @@ func drop_stubs() -> void:
 			stub[i].queue_free()
 			stub[i] = null
 
-# The floor below you is built while they have you, or while you hang there, so it's there when you fall into it.
+# The floor below is built while the zombies have the player, or while the player hangs there, so the floor is there when the player falls into the floor.
 func prepare() -> void:
 	arena = me.arena
 	if arena.wave < 2 or no_window() or friends() and not together or is_instance_valid(site) and site.number == arena.wave - 1:
 		return
-	site = arena.mason.ask(arena.wave - 1, {remembered = true, dark = true, ready = true}) # it isn't there before you can't see it any more
+	site = arena.mason.ask(arena.wave - 1, {remembered = true, dark = true, ready = true}) # the floor below isn't there before the player can't see the floor below any more
 
-# Now it is.
+# Now the floor below is there.
 func places(soon: float) -> void:
 	if is_instance_valid(site) and not site.wanted:
 		site.place(soon)
 
-# Whether that's only a hole in the middle, with the rest of the floor on its other side. at: its edge.
+# Whether the gap is only a hole in the middle, with the rest of the floor on the other side. at: the edge of the hole.
 func is_hole(at: Vector3, out: Vector3) -> bool:
 	return range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") != " ")
 
 func no_window() -> bool:
 	return arena.wave < 2 or fallen >= PRICE.size()
 
-# Where they take you: the edge, if there's one at the right distance, or else an open grave.
+# Where the zombies take the player: the edge, if there's one at the right distance, or else an open grave.
 func choose(from: Vector3) -> Dictionary:
 	if level_of(from):
 		return along_deck(from, level_of(from))
@@ -262,7 +262,7 @@ func choose(from: Vector3) -> Dictionary:
 				var out := Vector3(to.x, 0, to.y)
 				var at: Vector3 = arena.cell_center(c.x, c.y) + out * 0.5 + Vector3.UP * arena.level.position.y
 				var far := ((at - from) * FLAT).length()
-				if far > NEAR * 0.8 and far < FAR and not is_hole(at + out * 0.6, out): # they want to see you fall all the way
+				if far > NEAR * 0.8 and far < FAR and not is_hole(at + out * 0.6, out): # the zombies want to see the player fall all the way
 					spots.append([absf(far - 8.5), at, out])
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	if arena.shell and randf() < in_a_grave:
@@ -281,15 +281,15 @@ func choose(from: Vector3) -> Dictionary:
 			break
 	return digs(from) if not arena.rig and not arena.crane else nearest_edge() # nobody digs a grave in steel, or in a floor that hangs from a crane
 
-# Which walkway of a rig that's on: 1 above the floor, -1 below it, and 0 is the floor itself, as everywhere else.
+# Which walkway of a rig the place is on: 1 above the floor, -1 below the floor, and 0 is the floor, as everywhere else.
 func level_of(at: Vector3) -> int:
 	if not arena.rig:
 		return 0
 	var no := clampi(roundi((at.y - arena.level.position.y - 0.4) / Arena.Rig.HIGH), -1, 1)
 	return no if no and me.edge.stands(arena.cell_of(at), no) else 0
 
-# Up there they stay up there: along the walkway to the nearest place where there's nothing under it but the city. If there's none, over
-# the railing and down onto the floor, where it goes on.
+# On a walkway the zombies stay on the walkway: along the walkway to the nearest place with nothing underneath but the city. If there's none, over
+# the railing and down onto the floor, where the dragging goes on.
 func along_deck(from: Vector3, no: int) -> Dictionary:
 	var best := {}
 	var least := INF
@@ -357,7 +357,7 @@ func route_to(from: Vector3, to: Vector3, g: Dictionary) -> Dictionary:
 	g.merge({at = to, points = points, long = long}, true)
 	return g
 
-# From where he is now, or from where you are if he stands in a corner.
+# From where the zombie is now, or from where the player is if the zombie stands in a corner.
 func goes_round(from: Vector3) -> void:
 	var c: Vector2i = arena.cell_of(from)
 	if not arena.grid.is_in_boundsv(c) or arena.grid.is_point_solid(c) or goal.get("no", 0) and not me.edge.stands(c, goal.no):
@@ -379,7 +379,7 @@ func lead() -> Hauler:
 func on_you() -> int:
 	return haulers.filter(func(h: Hauler) -> bool: return h.has_you()).size()
 
-# Which way he goes from there.
+# Which way the zombie goes from there.
 func way_on(from: Vector3) -> Vector3:
 	while goal.points.size() > 1 and ((goal.points[0] - from) * FLAT).length() < 0.6:
 		goal.points.pop_front()
@@ -399,7 +399,7 @@ func hips() -> Vector3:
 func sunken() -> float:
 	return SINKS.deep * smoothstep(0, 0.42, t) + 9.0 * maxf(t - SINKS.bottom, 0) ** 2 if how == "sinks" else 0.0
 
-# Where your ankle is while he has it.
+# Where the player's ankle is while the zombie has the ankle.
 func ankle(i: int) -> Vector3:
 	var up := 0.0
 	for h in haulers:
@@ -502,7 +502,7 @@ func drags(delta: float) -> void:
 	if not me.down: # a friend has you on your feet, or the floor is cleared
 		ends()
 		return
-	if me.fall.t > me.fall.LANDS + 0.3 and me.fall.t < 4.66: # it wasn't a nuke: your gun is up in a second
+	if me.fall.t > me.fall.LANDS + 0.3 and me.fall.t < 4.66: # no nuke threw the player down: the player's gun is up in a second
 		me.fall.t = 4.66
 	var had := on_you()
 	for h: Hauler in haulers.duplicate():
@@ -518,14 +518,14 @@ func drags(delta: float) -> void:
 			came += 1
 			haulers.append(Hauler.new(self, who, 1 if haulers.any(func(h: Hauler) -> bool: return h.k == 0) else 0))
 	keys()
-	# Your legs swing round to whoever has them, or comes for them.
+	# The player's legs swing round to the zombie that has the legs, or comes for the legs.
 	var one := lead()
 	if haulers:
 		var to: Vector3 = (((one if one else haulers[0]).e.position - me.position) * FLAT).normalized()
 		if to:
 			var turn := clampf(way.signed_angle_to(to, Vector3.UP), -4.5 * delta, 4.5 * delta)
 			way = way.rotated(Vector3.UP, turn)
-			me.rotate_y(turn) # and your head with them
+			me.rotate_y(turn) # and the player's head with the legs
 	free_for = 0.0 if had or is_coming() else free_for + delta
 	if not one:
 		fast = 0.0
@@ -541,7 +541,7 @@ func drags(delta: float) -> void:
 	fast = jerky(pace * (1 + 0.1 * (on_you() - 1))) * (0.0 if held != null else GRIPS.slows if rakes > 0 else 1.0)
 	if before <= 0 and sin(beat) > 0:
 		jerks()
-	# You're on the end of his arm.
+	# The player is on the end of the zombie's arm.
 	var want: Vector3 = one.e.position + ((me.position - one.e.position) * FLAT).normalized() * one.towed()
 	me.dragged = ((want - me.position) * FLAT / delta).limit_length(SLIDES) + Vector3.DOWN * 2.5
 	if held != null:
@@ -550,13 +550,13 @@ func drags(delta: float) -> void:
 	if ((goal.at - one.e.position) * FLAT).length() < 0.5:
 		arrives()
 
-# That fast in jerks. The faster it is, the smaller they are: he was gone with his hand and without you, metres ahead.
+# That fast in jerks. The faster the zombie is, the smaller the jerks are: the zombie was gone with the hand and without the player, metres ahead.
 func jerky(much: float) -> float:
 	much = minf(much, SLIDES)
 	var part := clampf((SLIDES / much - 1) / 0.75, 0, 2.8)
 	return much * (1 - part / 4 + part * pull)
 
-# Nobody has your leg, but somebody is nearly there.
+# No zombie has the player's leg, but a zombie is nearly there.
 func is_coming() -> bool:
 	if haulers.any(func(h: Hauler) -> bool: return h.e.position.distance_to(me.position) < COMING):
 		return true
@@ -572,7 +572,7 @@ func jerks() -> void:
 	if held == null:
 		me.scuff(way, 5)
 
-# Whoever lies in your way, you go over them. And what runs out of you marks where you've been.
+# The player goes over every body that lies in the way. And the player's blood marks where the player has been.
 func bleeds() -> void:
 	if stain.distance_to(me.position) < 0.34:
 		return
@@ -586,7 +586,7 @@ func bleeds() -> void:
 	for i in 2:
 		arena.mark(me.position - way * randf_range(0.0, 0.25) + way.cross(Vector3.UP) * randf_range(-0.16, 0.16) + Vector3.UP * 0.02, Vector3.UP, randf_range(0.4, 0.75), Color("6e0606").darkened(randf() * 0.3), 0.7)
 
-# --- Whoever comes for you ---
+# --- The zombies that come for the player ---
 
 func nearest_hand() -> CharacterBody3D:
 	var best := could_take(13.0)
@@ -602,7 +602,7 @@ func could_take(least: float) -> CharacterBody3D:
 				least = far
 	return best
 
-# Nobody near who could: then the floor opens at your boots, or somebody comes over the railing.
+# No zombie near that could: then the floor opens at the player's boots, or a zombie comes over the railing.
 func out_of_the_ground() -> CharacterBody3D:
 	var no := level_of(me.position)
 	if called or came or t < (0.5 if no else 2.0) or friends() and not arena.coop.leads():
@@ -620,7 +620,7 @@ func out_of_the_ground() -> CharacterBody3D:
 		var at := me.position + way * (TOWED + 0.2)
 		if arena.map.get(arena.cell_of(at), " ") in " #c":
 			at = me.position + way * 0.6
-		e.position = at * FLAT + Vector3.UP * arena.level.position.y # and from there it digs itself out
+		e.position = at * FLAT + Vector3.UP * arena.level.position.y # and from there the zombie digs a way out
 		arena.game.add_child(e)
 	arena.alive += 1
 	if arena.coop:
@@ -629,7 +629,7 @@ func out_of_the_ground() -> CharacterBody3D:
 	called = true
 	return null
 
-# The nearest side of the walkway you lie on, past your boots: [where somebody lands who comes over it, which way is out].
+# The nearest side of the walkway the player lies on, past the player's boots: [where a zombie that comes over the railing lands, which way is out].
 func railing(no: int) -> Array:
 	var best := [me.position, way]
 	var least := INF
@@ -643,7 +643,7 @@ func railing(no: int) -> Array:
 				best = [at, out]
 	return best
 
-# He has you.
+# The zombie has the player.
 func taken_by(h: Hauler) -> void:
 	grudge.append(h.e)
 	arena.play_for_all("ankle_lock", ankle(h.k), randf_range(0.94, 1.04))
@@ -652,7 +652,7 @@ func taken_by(h: Hauler) -> void:
 	beat = 0.0
 	if lead() == h:
 		goes_round(h.e.position)
-	if not had_you: # you look at what has your boot. Once: after that it's up to you
+	if not had_you: # the player looks at the zombie that has the boot. Once: after that the player decides where to look
 		look_at_it(way, -0.17)
 	had_you = true
 
@@ -669,13 +669,13 @@ func lost(h: Hauler) -> void:
 	haulers.erase(h)
 	next_one = NEXT[stage()]
 	free_for = 0.0
-	if how == "drags" and h.has_you() and not arena.over: # you got him off, and he takes something with him
+	if how == "drags" and h.has_you() and not arena.over: # the player got the zombie off, and the zombie takes the boot along
 		loses_boot(h.k)
 	if how == "drags":
 		arena.play("glove", null, 0.7, 2)
 		bumps.speed.y -= 1.0
 
-# You shot his arm off, and the hand hasn't understood it yet.
+# The player shot the zombie's arm off, and the hand hasn't understood the shot yet.
 func keeps_hand(h: Hauler) -> void:
 	if stub[h.k]:
 		return
@@ -685,7 +685,7 @@ func keeps_hand(h: Hauler) -> void:
 	stub[h.k].material_override = Arena.flesh
 	me.limbs.add_child(stub[h.k])
 
-# The others come along on both sides, and keep off: they've got you. For enemy.gd: which way he goes.
+# The other zombies come along on both sides, and keep off: the player is already caught. For enemy.gd: which way the zombie goes.
 func crowd(e: CharacterBody3D, flat: Vector3, dist: float) -> Vector3:
 	if how == "sinks": # all round your grave
 		var rim: Vector3 = (around.get(e, goal.at + flat.normalized() * -2.6) - e.position) * FLAT
@@ -699,10 +699,10 @@ func crowd(e: CharacterBody3D, flat: Vector3, dist: float) -> Vector3:
 	var side := way.cross(Vector3.UP)
 	var on: float = signf(side.dot(-flat)) if absf(side.dot(-flat)) > 0.2 else signf(e.tag % 2 - 0.5)
 	var spot: Vector3 = me.position + way * ((e.tag % 7) * 0.55 - 0.9) + side * on * (1.75 + (e.tag % 3) * 0.45)
-	if arena.map.get(arena.cell_of(spot), " ") in " #c": # there's no room beside you, so he comes behind
+	if arena.map.get(arena.cell_of(spot), " ") in " #c": # there's no room beside the player, so the zombie comes behind
 		spot = me.position - way * (2.3 + (e.tag % 4) * 0.6) + side * on * 0.4
 	var to := (spot - e.position) * FLAT
-	var on_line := clampf(-flat.dot(way), -1.8, 2.2) # and never over you, or he'd be right before your eyes
+	var on_line := clampf(-flat.dot(way), -1.8, 2.2) # and never over the player, or the zombie would be right before the player's eyes
 	var from_you := (-flat - way * on_line) * FLAT
 	if from_you.length() < 1.45:
 		var out := from_you.normalized() if from_you.length() > 0.1 else side * on
@@ -722,7 +722,7 @@ func keys() -> void:
 	if Input.is_action_just_pressed("use"):
 		reaches()
 
-# V: your boot into his face.
+# V: the player's boot into the zombie's face.
 func kick() -> void:
 	var one := lead()
 	if kicked < KICKS or not one:
@@ -772,7 +772,7 @@ func holds_on(delta: float) -> void:
 	strains = move_toward(strains, float(held != null), delta * 6)
 	if held != null:
 		held_for -= delta
-		if fmod(held_for, 0.36) < delta: # it goes in jerks
+		if fmod(held_for, 0.36) < delta: # the dragging goes in jerks
 			arena.play("glove_grit", null, randf_range(0.84, 1.12))
 			me.neck.speed += Vector3(0.8, randf_range(-0.6, 0.6), randf_range(-0.8, 0.8))
 			crumbs(held.at, 5)
@@ -832,7 +832,7 @@ func gets_free() -> void:
 	arena.play("air_back")
 	gives_room()
 
-# A breath or two, and it's up to you what you do with them. Without that you were on your back again before you had looked round.
+# A breath or two, and the player decides what to do with the time. Without the pause the player was on the floor again before the player had looked round.
 func gives_room() -> void:
 	arena.rush.lets_up()
 	me.safe = maxf(me.safe, 3.0)
@@ -881,7 +881,7 @@ func arrives() -> void:
 	look_at_it(way, 0.3)
 	arena.play("over_shoulder")
 
-# Under the railing, and you drop onto the floor below it. Somebody is there already.
+# Under the railing, and the player drops onto the floor below the railing. A zombie is there already.
 func rolls_you_off() -> void:
 	for h: Hauler in haulers.duplicate():
 		h.let_go()
@@ -926,10 +926,10 @@ func let_down_the_shaft() -> void:
 
 func heaves() -> void:
 	me.dragged = Vector3.ZERO
-	if not me.down: # that was the last of them, and the floor is cleared
+	if not me.down: # the last enemy is dead, and the floor is cleared
 		gets_off()
 		return
-	if not flung and not haulers.any(func(h: Hauler) -> bool: return h.mood == "heaves"): # you got him at the very last moment
+	if not flung and not haulers.any(func(h: Hauler) -> bool: return h.mood == "heaves"): # the player got the zombie at the very last moment
 		if t < Hauler.HEAVES * 0.8:
 			how = "drags"
 			t = 3.0
@@ -1070,17 +1070,17 @@ func falls_say() -> String: # at first there's nothing you could do, and nothing
 
 # --- The fall ---
 
-# Your hand is off the stone (edge.gd), or you were pushed too hard. Returns false if it isn't this one's business.
+# The player's hand is off the stone (edge.gd), or the player was pushed too hard. Returns false if the fall isn't the business of last.gd.
 func falls_from(e: RefCounted) -> bool:
 	arena = me.arena
-	if friends() and not together or arena.over or arena.collapse: # the tower itself is on its way down (collapse.gd)
+	if friends() and not together or arena.over or arena.collapse: # the tower is coming down (collapse.gd)
 		return false
 	if me.holds.has("ankle"):
 		me.holds.end("ankle")
 	reset()
 	tough = tough and e.why == "heaved" or "grip" in me.perks
 	how = "falls"
-	if arena.is_dark(): # it's as black out there, but for the lightning
+	if arena.is_dark(): # the city is as black, but for the lightning
 		arena.city.turn_to(arena.Floors.weather(arena.tower_seed, arena.wave))
 		for at: float in [0.4, 1.7, 2.9]:
 			arena.get_tree().create_timer(at, false).timeout.connect(arena.city.lightning)
@@ -1099,7 +1099,7 @@ func falls_from(e: RefCounted) -> bool:
 	wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
 	arena.game.add_child(wall)
 	front = wall.front
-	if through: # it's a hole in the middle of the floor, and you land on the next one
+	if through: # there's a hole in the middle of the floor, and the player lands on the next floor
 		wall.set_process(false)
 		speed = off * 0.8 + Vector3.DOWN * 2.0
 		places(0.5)
@@ -1114,7 +1114,7 @@ func falls_from(e: RefCounted) -> bool:
 	bring_along(e)
 	return true
 
-# Whoever stood over you, had your leg or your ankle, comes with you.
+# A zombie that stood over the player, had the player's leg or the player's ankle, comes with the player.
 func bring_along(e: RefCounted) -> void:
 	partner = null
 	kicks_left = 1 + mini(fallen, 1)
@@ -1155,15 +1155,15 @@ func fall(delta: float) -> void:
 	var move := Input.get_vector("left", "right", "forward", "back")
 	var clung := partner != null and partner.mood == "clings"
 	var to: Vector3 = me.basis * Vector3(move.x, 0, move.y)
-	if move.y < 0 and to.dot(off) < 0.2: # forwards is to the wall, unless you look away from it
+	if move.y < 0 and to.dot(off) < 0.2: # forwards is to the wall, unless the player looks away from the wall
 		to = (to.normalized() * 0.5 - off).normalized() * move.length()
 	var want: Vector3 = to * (8.5 if not clung else 4.5)
 	var flat := speed * FLAT
-	var wits := smoothstep(LOST * 0.7, LOST, t) # at first you only see them get small
+	var wits := smoothstep(LOST * 0.7, LOST, t) # at first the player only sees the zombies get small
 	flat = flat.move_toward(want if move else flat * 0.4, (18.0 * wits if move else 3.0) * delta)
 	if clung:
-		flat += off * 6.0 * delta # he drags you away from it
-	if e.shot == 0.0: # nothing holds you, so every shot pushes you away from where it goes, and a sawed-off a long way
+		flat += off * 6.0 * delta # the zombie drags the player away from the wall
+	if e.shot == 0.0: # nothing holds the player, so every shot pushes the player away from where the shot goes, and a sawed-off a long way
 		flat += me.camera.global_basis.z * FLAT * me.KICK.get(me.weapon().id, 0.5) * 2.4
 	var down := -speed.y
 	down += 15.0 * (1 - down / FASTEST) * delta
@@ -1187,9 +1187,9 @@ func fall(delta: float) -> void:
 				arena.play("backfall", null, 1.2)
 				me.shake = maxf(me.shake, 1.0)
 			flat -= off * flat.dot(off)
-	if clung and gap < TOUCH + 0.25: # there's no hand free for the wall, but there's him between you and it
+	if clung and gap < TOUCH + 0.25: # there's no hand free for the wall, but there's the zombie between the player and the wall
 		scrapes_off()
-		down *= 0.72 # that was his back, and not yours
+		down *= 0.72 # the zombie's back hit the wall, and not the player's
 		flat += off * 1.6
 		clung = false
 	touching = gap < TOUCH + 0.35 and not clung and t > slammed
@@ -1213,14 +1213,14 @@ func fall(delta: float) -> void:
 	speed = flat + Vector3.DOWN * down
 	e.eyes += Vector3.DOWN * down * delta
 	rushes(delta, down, near)
-	if together and t > 0.3 and t - delta <= 0.3: # who else is in this? They look at you as well
+	if together and t > 0.3 and t - delta <= 0.3: # which friends fall too? The friends look at the player as well
 		var m: Node3D = beside_you()
 		if m:
 			var them: Vector3 = m.parts[-1].global_position - e.eyes
 			e.pitch_left = clampf(atan2(them.y, (them * FLAT).length()), -0.6, 0.5) - me.camera.rotation.x
 			e.yaw_left = angle_difference(me.rotation.y, atan2(-them.x, -them.z)) * 0.8 # and the street in the corner of your eye
 			e.turned = 0.0
-	if t > LOST and not turns_down: # you've seen them get small. Now where you're going
+	if t > LOST and not turns_down: # the player has seen the zombies get small. Now where the player is going
 		turns_down = true
 		e.pitch_left = clampf(-0.72 - me.camera.rotation.x, -2.4, 0.4)
 		e.yaw_left = angle_difference(me.rotation.y, atan2(off.x, off.z) - 0.9) # along the wall, which is on your left, with the street under you
@@ -1243,7 +1243,7 @@ func beside_you() -> Node3D:
 			best = m
 	return best
 
-# They're somebody to look at, and nobody to be inside of.
+# A friend is there to look at, and not to be inside of.
 func keeps_clear(delta: float) -> void:
 	for id: int in arena.coop.mates if arena.coop and together else {}:
 		var m: Node3D = arena.coop.mates[id]
@@ -1279,7 +1279,7 @@ func falls_in(delta: float) -> void:
 	how = ""
 	arrives_below(from, off, true)
 
-# You go into the wall with him first, at that speed. What's left of him goes on without you.
+# The player goes into the wall with the zombie first, at that speed. What's left of the zombie goes on without the player.
 func scrapes_off() -> void:
 	var at: Vector3 = me.edge.eyes - off * (from_wall(me.edge.eyes) - 0.05) + Vector3.DOWN * 0.7
 	slammed = t + 0.35
@@ -1292,7 +1292,7 @@ func scrapes_off() -> void:
 	partner.fast = off * 3.5 + along * randf_range(-2, 2) + Vector3.UP * 3.0
 	partner.turn_to("spins")
 
-# Your glove on the wall at that speed: sparks, mortar, and what's left of the skin under it.
+# The player's glove on the wall at that speed: sparks, mortar, and what's left of the skin under the glove.
 func brakes(delta: float, down: float) -> void:
 	if grinding <= 0:
 		me.limbs.hold_on(me.edge.glove, "open")
@@ -1306,7 +1306,7 @@ func brakes(delta: float, down: float) -> void:
 	var ahead: Vector3 = (-me.basis.z).slide(off).normalized()
 	for k in 2:
 		var b = arena.burst(at, [Color("ffa038"), Color("e8590c")][k], [14, 7][k], [0.013, 0.022][k])
-		b.direction = Vector3.DOWN * down + ahead * randf_range(1.0, 5.0) + off * 0.7 + Vector3.UP * randf_range(2.0, 5.0) # they fall with you, a little slower, so they go up in front of you
+		b.direction = Vector3.DOWN * down + ahead * randf_range(1.0, 5.0) + off * 0.7 + Vector3.UP * randf_range(2.0, 5.0) # the sparks fall with the player, a little slower, so the sparks go up in front of the player
 		b.spread = 9
 		b.slowest = down * 0.62
 		b.fastest = down * 0.95 + 1
@@ -1333,7 +1333,7 @@ func scrape_at() -> Vector3:
 	var ahead: Vector3 = (-me.basis.z).slide(off).normalized()
 	return e.eyes - off * (from_wall(e.eyes) - 0.03) + ahead * 0.36 + Vector3.DOWN * 0.2
 
-# Where your left hand is, for edge.gd: on the wall, reaching for it, or before your face when the glass comes.
+# Where the player's left hand is, for edge.gd: on the wall, reaching for the wall, or before the player's face when the glass comes.
 func palm() -> Transform3D:
 	if enters:
 		return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(1.2, 0.5, 0.5)), Vector3(-0.1, 0.02, -0.36))
@@ -1342,18 +1342,18 @@ func palm() -> Transform3D:
 		return me.limbs.facing_it(scrape_at() + shakes, -off, (Vector3.UP * 0.7 + (-me.basis.z).slide(off)).normalized())
 	return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0.1, 0.1 + sin(t * 9) * 0.1)), Vector3(-0.16, 0.05 + sin(t * 7) * 0.03, -0.5))
 
-# What goes past: windows, their light, and what hangs in the air.
+# What goes past: windows, the light of the windows, and what hangs in the air.
 func rushes(delta: float, down: float, near: Dictionary) -> void:
 	var e: RefCounted = me.edge
 	var at: float = (wall.top - e.eyes.y) / Arena.FLOOR_H
 	light.global_position = e.eyes + off * 1.1 + Vector3.UP * (fposmod(at + 0.5, 1.0) - 0.5) * Arena.FLOOR_H
 	light.light_energy = 1.9 * float(at > Facade.DARK - 0.6 and at < Facade.STOREYS and not no_window())
 	light.light_color = Color("ffa050")
-	if grinding > 0.5: # it's bright enough to see by
+	if grinding > 0.5: # the sparks are bright enough to see by
 		light.global_position = scrape_at() + off * 0.35
 		light.light_color = Color("ffb060")
 		light.light_energy = randf_range(1.2, 3.4)
-		if near and down < SLOW * 1.3 and e.eyes.y - near.y < 5.0: # that's the one: its light is on your glove
+		if near and down < SLOW * 1.3 and e.eyes.y - near.y < 5.0: # the player will go in through the near window: the light of the window is on the player's glove
 			light.global_position = near.at + off * 0.7
 			light.light_color = Color("ffd890")
 			light.light_energy = 5.0
@@ -1394,7 +1394,7 @@ func kicks() -> void:
 
 # --- In ---
 
-# Boots first, through the glass, into somebody's room. You only see the beginning of it.
+# Boots first, through the glass, into a stranger's room. The player only sees the beginning of the room.
 func goes_in(w: Dictionary) -> void:
 	places(INTO.over)
 	enters = {t = 0.0, w = w, from = me.edge.eyes, broke = false, dark = false}
@@ -1431,7 +1431,7 @@ func comes_in(delta: float) -> void:
 			b.slowest = 1.5
 			b.fastest = 8
 			b.life = 0.9
-	if enters.broke and enters.t < INTO.black and Engine.get_physics_frames() % 2 == 0: # it comes along, past your face
+	if enters.broke and enters.t < INTO.black and Engine.get_physics_frames() % 2 == 0: # the glass comes along, past the player's face
 		var b = arena.burst(e.eyes - off * 0.5 + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2)), Color("dff4f8"), 7, 0.045)
 		b.direction = off + Vector3.UP * 0.2
 		b.spread = 50
@@ -1450,7 +1450,7 @@ func comes_in(delta: float) -> void:
 		how = ""
 		arrives_below(from, -off)
 
-# Your legs, over what edge.gd makes of them: both boots before you.
+# The player's legs, over what edge.gd makes of the legs: both boots before the player.
 func boots_first(feet: Array[Dictionary]) -> void:
 	var u := smoothstep(0.0, 0.14, enters.t)
 	for i in 2:
@@ -1462,8 +1462,8 @@ func boots_first(feet: Array[Dictionary]) -> void:
 
 # --- With friends you don't split up ---
 
-# Your hand is off the stone, and you fall onto a window cleaner's cradle one floor down. It gives way under you, and you're left
-# hanging from its rope. They can haul you up from the edge (F there), together faster. Returns false if there's nobody, or it's the
+# The player's hand is off the stone, and the player falls onto a window cleaner's cradle one floor down. The cradle gives way under the player, and the player is left
+# hanging from the rope of the cradle. Friends can haul the player up from the edge (F there), together faster. Returns false if there's no friend, or if the fall is the
 # second time.
 func catches_rope(e: RefCounted) -> bool:
 	arena = me.arena
@@ -1476,11 +1476,11 @@ func catches_rope(e: RefCounted) -> bool:
 	if sunk > 0:
 		sunk = 0.0
 		pullers.clear()
-		spent = true # that was it, until the next floor
+		spent = true # the rope is used up until the next floor
 		return false
 	how = ""
 	e.leave_them()
-	e.how = "hangs" # also if a friend has thrown you past it all (flight.gd)
+	e.how = "hangs" # also if a friend has thrown the player past the edge (flight.gd)
 	sunk = 0.01
 	sinks_at = 1.0
 	pullers.clear()
@@ -1510,7 +1510,7 @@ func in_the_cradle(delta: float) -> bool:
 			arena.play_for_all("cradle_drop", e.eyes)
 			e.jerks(1.4)
 	elif pullers:
-		e.grip = maxf(e.grip, 0.3) # it isn't your arms any more
+		e.grip = maxf(e.grip, 0.3) # the player's arms don't do the work any more
 		sunk -= HAULS * pullers.size() * (0.4 + 0.9 * absf(sin(t_up * 4.4))) * delta
 		t_up += delta
 		if absf(sin(t_up * 4.4)) < 0.08:
@@ -1526,13 +1526,13 @@ func in_the_cradle(delta: float) -> bool:
 	e.struggles = maxf(e.struggles, 0.3)
 	return true
 
-# A friend has the rope, or has let go of it, or has you by the wrist.
+# A friend has the rope, or has let go of the rope, or has the player by the wrist.
 func wrist(from: int, what: int) -> void:
 	if sunk <= 0:
 		me.edge.wrist(from, what)
 	elif what == 1:
 		pullers[from] = true
-		arena.coop.net.tell("wrist", [from, 4]) # they know that you know (wrist.gd)
+		arena.coop.net.tell("wrist", [from, 4]) # the friend knows that the player knows (wrist.gd)
 		arena.play("cloth_grab", null, 0.8, 3)
 	elif what in [0, 2]:
 		pullers.erase(from)
@@ -1542,7 +1542,7 @@ func on_the_rope() -> Transform3D:
 	var at: Vector3 = e.top(e.s) + e.off * 0.62 + Vector3.DOWN * (sunk - 0.34)
 	return Transform3D(Basis.looking_at(Vector3.UP, -e.off), at)
 
-# Nobody is on their feet any more: whoever leads sends all of you over the edge at once. Returns false if that would be the end anyway.
+# No player is standing any more: the player who leads sends all players over the edge at once. Returns false if the fall would be the end anyway.
 func takes_all() -> bool:
 	arena = me.arena
 	if no_window() or arena.over or arena.collapse:
@@ -1557,7 +1557,7 @@ func takes_all() -> bool:
 	return true
 
 # Where each of you goes over, next to one another along the same edge: [the edge there, which way is out], or nothing if there's no
-# room for that one, who then takes the nearest. Whoever hangs out there already stays where they are, and the others come to them.
+# room for that player, who then takes the nearest. A player who hangs out there already stays there, and the other players come to the hanging player.
 func side_by_side(all: Array) -> Array:
 	var from: Vector3 = me.position
 	var there := {}
@@ -1575,9 +1575,9 @@ func side_by_side(all: Array) -> Array:
 			good.append([at, e.off])
 	return all.map(func(id: int) -> Array: return good.pop_front() if not there.has(id) and good else [])
 
-# There's nobody left to keep them off you: they take each of you by the legs and run. note: the floor below as whoever leads
-# remembers it, so all of you come to the same one. all: everybody who's in it, and spots: where each goes over (side_by_side). Whoever
-# joins now waits until it's over.
+# There's no player left to keep the zombies off: the zombies take each player by the legs and run. note: the floor below as the player who leads
+# remembers the floor, so all players come to the same floor. all: every player who falls, and spots: where each goes over (side_by_side). A player who
+# joins now waits until the fall is over.
 func plunge(note: PackedByteArray, how_often: int, all: Array, spots := []) -> void:
 	arena = me.arena
 	ends()
@@ -1598,7 +1598,7 @@ func plunge(note: PackedByteArray, how_often: int, all: Array, spots := []) -> v
 		return
 	goal = {}
 	var mine: Variant = spots[all.find(arena.coop.net.me)] if spots.size() == all.size() else []
-	if mine is Array and arena.Coop.fits(mine, [TYPE_VECTOR3, TYPE_VECTOR3]) and absf(mine[0].y - me.position.y) < 1.5: # not from a walkway over it
+	if mine is Array and arena.Coop.fits(mine, [TYPE_VECTOR3, TYPE_VECTOR3]) and absf(mine[0].y - me.position.y) < 1.5: # not from a walkway over the edge
 		var e: Dictionary = me.edge.find(mine[0] - mine[1] * 0.75 + Vector3.UP * 0.02, mine[1], 1.2)
 		if e:
 			goal = route_to(me.position, e.foot - e.off * 0.75, {what = "edge", e = e, no = e.no})
@@ -1660,7 +1660,7 @@ func sweeps(delta: float) -> void:
 	arena.play("over_shoulder")
 	goes_over()
 	if me.edge.how:
-		how = "" # not yours any more: it's only a moment
+		how = "" # how the player hangs is not up to the player any more: the hanging lasts only a moment
 		slips_soon()
 	else:
 		hits()
@@ -1688,7 +1688,7 @@ func pulled_in() -> void:
 	Arena.Sfx.stunned(arena.get_tree(), 0.28)
 	arrives_below(from, -off)
 
-# What's left of it: a board on one rope, tipped over, and a bucket.
+# What's left of the cradle: a board on one rope, tipped over, and a bucket.
 func hang_cradle(top: Vector3, out: Vector3, whose: int) -> void:
 	var n := Node3D.new()
 	me.arena.game.add_child(n)
@@ -1710,7 +1710,7 @@ func hang_cradle(top: Vector3, out: Vector3, whose: int) -> void:
 	Arena.batch(n, all)
 	n.create_tween().tween_callback(n.queue_free).set_delay(40.0)
 
-# Nobody came in time. You lie by the stairs until the floor is cleared or somebody gets you up, and nobody drags you.
+# No friend came in time. The player lies by the stairs until the floor is cleared or a friend gets the player up, and no zombie drags the player.
 func lies_there() -> void:
 	spent = false
 	if not friends():
@@ -1724,7 +1724,7 @@ func lies_there() -> void:
 func eyes_at() -> Vector3:
 	return me.edge.eyes
 
-# Where he is when he has you: right before your eyes, a little lower.
+# Where the zombie is when the zombie has the player: right before the player's eyes, a little lower.
 func beside() -> Vector3:
 	var ahead: Vector3 = -me.camera.global_basis.z
 	ahead = (ahead * FLAT).normalized() if absf(ahead.y) < 0.95 else -me.basis.z
@@ -1741,12 +1741,12 @@ func stop_wind() -> void:
 	slipstream = null
 	rasping = null
 
-# You've missed them all.
+# The player has missed all windows.
 func hits() -> void:
 	stop_wind()
 	me.limbs.lets_go()
 	opens = -1.0
-	if together: # one of the others may still make it
+	if together: # a friend may still hit a window
 		if not missed.has(arena.coop.net.me):
 			missed[arena.coop.net.me] = true
 			arena.coop.net.tell("missed", [])
@@ -1757,13 +1757,13 @@ func hits() -> void:
 	me.health = 0
 	grinding = 0.0
 	arena.game_over()
-	clears_up() # but for the wall: it goes on past you, into your grave
+	clears_up() # but for the wall: the wall goes on past the player, into the player's grave
 
 func clears_up() -> void:
 	stop_wind()
 	if partner:
 		var e: Variant = partner.e
-		if is_instance_valid(e) and e.clutch == partner: # he goes on falling, and that's him off the tower
+		if is_instance_valid(e) and e.clutch == partner: # the zombie goes on falling, and has left the tower
 			partner.lands()
 			e._physics_process(1 / 60.0)
 			if e.is_queued_for_deletion():
@@ -1839,7 +1839,7 @@ func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false) -> voi
 				break
 	else:
 		var here := hatch_near(spot, ahead)
-		if here != Vector3.INF: # that window was under this deck: you've crawled up out of there, and don't remember it
+		if here != Vector3.INF: # the window was under this deck: the player has crawled up out of there, and doesn't remember the crawling
 			Facade.hatch(arena, here, ahead)
 			for k in 6:
 				arena.mark((here + (me.position - here).normalized() * 0.85).lerp(me.position, k / 6.0) + Vector3(randfn(0, 0.07), 0.02, randfn(0, 0.07)), Vector3.UP, randf_range(0.25, 0.5), Color("6e0606"), 0.7)
@@ -1856,8 +1856,8 @@ func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false) -> voi
 			me.position = spot + Vector3.UP * 0.05
 	if not arena.coop or arena.coop.leads():
 		arena.memory.stir(site, 0.1, true)
-	arena.get_tree().create_timer(1.75, false).timeout.connect(shows_you.bind(arena.level.get_instance_id())) # you open your eyes, and for a moment you see it all
-	if (not arena.coop or arena.coop.leads()) and site.dead.size() + int(not site.done) * 9 < 3: # you never killed anybody there, or they're all gone
+	arena.get_tree().create_timer(1.75, false).timeout.connect(shows_you.bind(arena.level.get_instance_id())) # the player's eyes open, and for a moment the player sees the whole floor
+	if (not arena.coop or arena.coop.leads()) and site.dead.size() + int(not site.done) * 9 < 3: # the player never killed an enemy there, or the dead are all gone
 		for k in RISES[mini(fallen, RISES.size()) - 1]:
 			arena.spawn_enemy("walker")
 	site = null
@@ -1866,13 +1866,13 @@ func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false) -> voi
 	glimmers()
 	arena.get_tree().create_timer(0.9, false).timeout.connect(arena.hud.announce.bind("FLOOR %d\nTHEY REMEMBER YOU" % arena.wave))
 
-# How it is up there, for when you come back.
+# How the floor above is, for when the player comes back.
 func writes_down() -> void:
 	var n: int = arena.wave
 	if arena.is_dark():
 		settled[n] = settled.get(n, 0)
 		return
-	if settled.has(n): # it's done, and maybe you hadn't taken all of your coffins yet
+	if settled.has(n): # the floor is cleared, and maybe the player hadn't taken all of the coffins yet
 		settled[n] = arena.picks if arena.next else settled[n]
 		return
 	owed[n] = {left = arena.alive + arena.still_to_come()}
@@ -1913,7 +1913,7 @@ func lamp(at: Vector3, color: Color, bright: float, reach: float) -> void:
 	arena.level.add_child(it)
 	it.global_position = at
 
-# You have to last down there for a while, or put half of them down again. With friends whoever leads says when.
+# The player has to last down there for a while, or put half of the enemies down again. With friends the player who leads says when.
 func waits_for_stairs(delta: float) -> void:
 	opens -= delta
 	if arena.next or arena.over or not arena.is_dark():
@@ -1929,7 +1929,7 @@ func waits_for_stairs(delta: float) -> void:
 			arena.coop.net.tell("stairs", [arena.wave])
 		opens_up()
 
-# The way back up, with a light on it. Up there it goes on where you left.
+# The way back up, with a light on the stairs. The floor above goes on where the player left.
 func opens_up() -> void:
 	opens = -1.0
 	if arena.next:
@@ -1944,7 +1944,7 @@ func opens_up() -> void:
 func hatch_near(spot: Vector3, into: Vector3) -> Vector3:
 	for to: Vector3 in [into * 2.0, into * 2.0 + into.cross(Vector3.UP) * 1.0, into * 2.0 - into.cross(Vector3.UP) * 1.0, into * 2.6]:
 		var c: Vector2i = arena.cell_of(spot + to)
-		if arena.is_roof(spot + to) and range(9).all(func(k: int) -> bool: return arena.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") == "." and not arena.grid.is_point_solid(c + Vector2i(k % 3 - 1, k / 3 - 1)) or c + Vector2i(k % 3 - 1, k / 3 - 1) == arena.cell_of(spot) or arena.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") == " " and k != 4): # there's a way round it
+		if arena.is_roof(spot + to) and range(9).all(func(k: int) -> bool: return arena.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") == "." and not arena.grid.is_point_solid(c + Vector2i(k % 3 - 1, k / 3 - 1)) or c + Vector2i(k % 3 - 1, k / 3 - 1) == arena.cell_of(spot) or arena.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") == " " and k != 4): # there's a way round the hatch
 			return Vector3(arena.cell_center(c.x, c.y).x, spot.y, arena.cell_center(c.x, c.y).z)
 	return Vector3.INF
 
@@ -1975,12 +1975,12 @@ func inside_near(from: Vector3, into: Vector3, anywhere := false) -> Vector3:
 			best = at - into * 0.3 * float(not anywhere)
 	return best
 
-# Everybody on the floor you leave. They're taken apart a little each frame.
+# Every enemy on the floor the player leaves. The enemies are taken apart a little each frame.
 static func sweep_away(from: Node3D, but: Array = []) -> void:
 	for e in from.get_tree().get_nodes_in_group("enemies") + from.get_tree().get_nodes_in_group("bodies") + from.get_tree().get_nodes_in_group("bowing") + from.get_tree().get_nodes_in_group("gibs"):
 		if e in but or e.is_queued_for_deletion():
 			continue
-		if e.has_method("stop_casting") and e.casting >= 0: # now, while whoever it's working on is still in one piece
+		if e.has_method("stop_casting") and e.casting >= 0: # now, while the body the spell is working on is still in one piece
 			e.stop_casting()
 		for group in e.get_groups():
 			e.remove_from_group(group)
@@ -1997,13 +1997,13 @@ static func sweep_away(from: Node3D, but: Array = []) -> void:
 		from.coop.dead.clear()
 		from.coop.risable.clear()
 
-# You go back up, and leave whoever is still about down there. (arena.enter_next)
+# The player goes back up, and leaves the enemies that are still about down there. (arena.enter_next)
 func leaves_them() -> void:
 	arena = me.arena
 	if arena.is_dark():
 		sweep_away(arena)
 
-# Those who dragged you, as they are when you go: who it was, and what you shot off them. They're the first ones up there.
+# The zombies that dragged the player, as the zombies are when the player goes: which zombies, and what the player shot off. The same zombies are the first up there.
 func remembers() -> void:
 	var all := []
 	for e: Variant in grudge:
@@ -2033,7 +2033,7 @@ func come_back() -> void:
 			arena.coop.born(e, arena.coop.next_prey(), arena.to_spawn)
 	grudge = []
 
-# How many come on this floor: if you fell from it, only those who were left, and nobody at all if you had cleared it. (arena.start_wave)
+# How many enemies come on this floor: if the player fell from this floor, only the enemies that were left, and no enemy at all if the player had cleared the floor. (arena.start_wave)
 func still_owed(many: int) -> int:
 	var n: int = me.arena.wave
 	returns = owed.get(n, {})
@@ -2051,7 +2051,7 @@ func still_owed(many: int) -> int:
 		grudge = []
 	return left
 
-# A boss you left is as badly hurt as he was, and one you killed stays dead.
+# A boss the player left is as badly hurt as before, and a boss the player killed stays dead.
 func boss_waits(due: bool) -> bool:
 	return due and not settled.has(me.arena.wave) and returns.get("boss", 1.0) > 0
 
@@ -2067,7 +2067,7 @@ func goes_on() -> void:
 		me.arena.goal.hear(returns.goal[0], returns.goal[1])
 		returns.erase("goal")
 
-# A boss is dead: you've earned it.
+# A boss is dead: the player has earned the reward.
 func pays_off() -> void:
 	fallen = 0
 	times = 0
@@ -2085,7 +2085,7 @@ func opens_grave() -> void:
 	arena.dig(goal.at, 2.0)
 	arena.play("grave_mouth", goal.at)
 
-# Feet first. You catch the rim with one hand, they stand all round it and look down at you, and there's earth on your eyes.
+# Feet first. The player catches the rim with one hand, the zombies stand all round the grave and look down at the player, and there's earth on the player's eyes.
 func sinks_in() -> void:
 	places(SINKS.over)
 	how = "sinks"
@@ -2106,7 +2106,7 @@ func sinks_in() -> void:
 	pit.rotation.y = atan2(way.x, way.z)
 	var rng := RandomNumberGenerator.new()
 	var earth := []
-	for row in 4: # its walls, block on block
+	for row in 4: # the walls of the grave, block on block
 		for k in 9:
 			for one: float in [-1.0, 1.0]:
 				for spot: Vector3 in [Vector3(one * 0.82, 0, (k - 4) * 0.3)] + ([Vector3((k - 4) * 0.3, 0, one * 1.28)] if absi(k - 4) < 3 else []):
@@ -2116,12 +2116,12 @@ func sinks_in() -> void:
 	around.clear()
 	var there: Array = arena.near(here, 7).filter(func(e: CharacterBody3D) -> bool: return Hauler.can(e))
 	there.sort_custom(func(a: CharacterBody3D, b: CharacterBody3D) -> bool: return a.position.distance_squared_to(here) < b.position.distance_squared_to(here))
-	for e: CharacterBody3D in there.slice(0, 6): # where you see them, over your feet and beside you
-		e.hunch = 0.14 if around.is_empty() else 0.55 # whoever stands at your feet would only show you his back
+	for e: CharacterBody3D in there.slice(0, 6): # where the player sees the zombies, over the player's feet and beside the player
+		e.hunch = 0.14 if around.is_empty() else 0.55 # a zombie at the player's feet would only show the player a back
 		around[e] = here + way.rotated(Vector3.UP, [0.0, 0.75, -0.75, 1.5, -1.5, 2.3][around.size()]) * [1.95, 1.75, 1.75, 1.45, 1.45, 1.6][around.size()]
 	for side: Array in [[Vector3(3.2, -0.9, 0), Vector3(4.8, 1.7, 9)], [Vector3(-3.2, -0.9, 0), Vector3(4.8, 1.7, 9)], [Vector3(0, -0.9, 3.4), Vector3(9, 1.7, 4.2)], [Vector3(0, -0.9, -3.4), Vector3(9, 1.7, 4.2)]]:
 		pit.add_child(Arena.mesh_box(side[1], arena.mud, side[0]))
-	var candle := OmniLight3D.new() # from below, onto their faces
+	var candle := OmniLight3D.new() # from below, onto the zombies' faces
 	candle.light_color = Color("ff9a4a")
 	candle.light_energy = 2.6
 	candle.omni_range = 4.5
@@ -2134,7 +2134,7 @@ func sinks_in() -> void:
 	look_at_it(way, 0.7)
 
 func sinks(delta: float) -> void:
-	if not me.down and t < SINKS.bottom: # that was the last of them: you climb out
+	if not me.down and t < SINKS.bottom: # the last enemy is dead: the player climbs out
 		fills_in()
 		drops_hand()
 		me.collision_mask = me.MEETS
@@ -2144,7 +2144,7 @@ func sinks(delta: float) -> void:
 	me.velocity = Vector3.ZERO
 	me.safe = 1.0
 	if is_instance_valid(tomb) and t > 0.16:
-		tomb.hide() # or it would be a lid
+		tomb.hide() # or the tomb would be a lid
 	var before := t - delta
 	if before < 0.3 and t >= 0.3:
 		held = {at = goal.at + way * 0.12 + way.cross(Vector3.UP) * -0.56 + Vector3.UP * 0.12, normal = Vector3.UP}
@@ -2169,7 +2169,7 @@ func sinks(delta: float) -> void:
 	if before < SINKS.bottom and t >= SINKS.bottom:
 		drops_hand()
 		me.shake = 1.6
-		if no_window(): # it's the same grave
+		if no_window(): # the grave stays the same grave
 			buried = true
 			arena.play("grave_seal")
 		else:

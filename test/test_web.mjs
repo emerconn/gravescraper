@@ -1,5 +1,5 @@
 // Smoke test: plays with the menu of the real web build in headless Chrome.
-// Usage: node test/test_web.mjs   (CHROME=/path/to/chrome if it isn't in the usual macOS place)
+// Usage: node test/test_web.mjs   (CHROME=/path/to/chrome if Chrome isn't in the usual macOS place)
 import {spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -53,7 +53,7 @@ async function run() {
 	const js = async expression => (await cmd('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}))?.result?.value; // nothing if the page was just navigating
 	const mouse = async (type, x, y, down) => {
 		await cmd('Input.dispatchMouseEvent', {type, x, y, button: down === undefined ? 'none' : 'left', buttons: down ? 1 : 0, clickCount: 1});
-		await sleep(80); // let Godot see each step in its own frame
+		await sleep(80); // let Godot see each step in a separate frame
 	};
 	const locked = () => js('!!document.pointerLockElement');
 
@@ -73,10 +73,10 @@ async function run() {
 	await until('game loads', () => js("location.port && document.readyState === 'complete' && !document.getElementById('status')"));
 	await js('new Promise(r => { let n = 30; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })');
 
-	if (!/^.+\|[1-9]/.test(await js('window.pace?.what'))) throw Error('the game cannot see how long its frames take: ' + await js('window.pace?.what'));
-	console.log('PASS web: it finds out what this computer can do'); // quality.gd
+	if (!/^.+\|[1-9]/.test(await js('window.pace?.what'))) throw Error('the game cannot see how long the frames take: ' + await js('window.pace?.what'));
+	console.log('PASS web: the game finds out what this computer can do'); // quality.gd
 
-	// Pull the eye on the left wall of your grave all the way back. The view follows the mouse, so try it a little higher and lower.
+	// Pull the eye on the left wall of the player's grave all the way back. The view follows the mouse, so try a little higher and lower.
 	for (let y = 330; y <= 390; y += 20) {
 		await mouse('mouseMoved', 240, y);
 		await sleep(700);
@@ -84,7 +84,7 @@ async function run() {
 		for (let x = 200; x >= 40; x -= 40) await mouse('mouseMoved', x, y, true);
 		await mouse('mouseReleased', 40, y, false);
 	}
-	// Godot keeps user:// in IndexedDB, where it survives a page reload.
+	// Godot keeps user:// in IndexedDB, where the saved word survives a page reload.
 	const saved = word => js(`new Promise(done => {
 		const open = indexedDB.open('/userfs');
 		open.onerror = () => done(false);
@@ -118,7 +118,7 @@ async function run() {
 	if (await locked()) throw Error('using the slider started the game');
 	console.log('PASS web: using the slider does not start the game');
 
-	// Two people in the real room, one of them comes back, and what one sends reaches the other.
+	// Two people in the real room, one person comes back, and what one person sends reaches the other.
 	const met = await js(`new Promise(done => {
 		const dial = me => new WebSocket(new URL('room/testroom1?build=1&me=' + me, location.href).href.replace('http', 'ws'));
 		const a = dial('a'), said = [];
@@ -133,7 +133,7 @@ async function run() {
 	if (met !== 'you came left came 1,1,42') throw Error('players do not meet in a room: ' + met);
 	console.log('PASS web: players meet in a room');
 
-	// A game and the phone of whoever is its tower, in the room for the two of them (web/tower.js): nobody else gets in, and a code is no proof of being the game.
+	// A game and the phone of the friend who is the game's tower, in the room for the two (web/tower.js): nobody else gets in, and a code is no proof of being the game.
 	const haunted = await js(`(async () => {
 		const secret = 'a secret nobody knows', letters = 'abcdefghjkmnpqrstuvwxyz23456789', said = [];
 		const code = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))).slice(0, 10)].map(b => letters[b % letters.length]).join('');
@@ -145,14 +145,14 @@ async function run() {
 			line.onclose = e => done(e.reason);
 			setTimeout(() => done('nothing'), 4000);
 		});
-		said.push(await dial('hand', 'an early phone'), await dial('game', 'somebody else'));
+		said.push(await dial('hand', 'an early phone'), await dial('game', 'another game'));
 		const game = await dial('game', secret), hand = await dial('hand', 'the phone');
 		said.push(await dial('hand', 'another phone'));
 		hand.send(new Uint8Array([2, 9, 9]));
 		game.send(new Uint8Array([1, 5]));
 		await new Promise(r => setTimeout(r, 400));
 		said.push(game.heard.join(' '), hand.heard.join(' '));
-		const again = await dial('hand', 'the phone'); // its line broke, and nobody has noticed
+		const again = await dial('hand', 'the phone'); // the phone's line broke, and nobody has noticed
 		said.push(again.heard[0]);
 		again.send(new Uint8Array(200)); // too long
 		await new Promise(r => setTimeout(r, 300));
@@ -162,9 +162,9 @@ async function run() {
 	})()`);
 	const should = 'nobody | nobody | taken | {"you":"game","hand":false} {"hand":true} 2,9,9 | {"you":"hand","hand":true} 1,5 | {"you":"hand","hand":true} | thrown out';
 	if (haunted !== should) throw Error('the room of the tower:\n' + haunted + '\n' + should);
-	console.log('PASS web: only whoever has the code can be the tower, one at a time');
+	console.log('PASS web: only a phone that has the code can be the tower, one at a time');
 
-	// Does the browser get to act on a key, or does Godot swallow it?
+	// Does the browser get to act on a key, or does Godot swallow the key?
 	const reaches = keys => js(`document.getElementById('canvas').dispatchEvent(
 		new KeyboardEvent('keydown', {key: 'r', code: 'KeyR', bubbles: true, cancelable: true, ...${JSON.stringify(keys)}}))`);
 	if (await reaches({})) throw Error('Godot is not getting plain keys');
@@ -194,7 +194,7 @@ async function run() {
 		let loudest = 0, n = 30;
 		const listen = () => {
 			heard.getFloatTimeDomainData(wave);
-			for (const v of wave) loudest = Math.max(loudest, Math.abs(v)); // stays NaN once it was
+			for (const v of wave) loudest = Math.max(loudest, Math.abs(v)); // stays NaN once the sound was NaN
 			n-- ? setTimeout(listen, 100) : done(heard.context.state + ' ' + heard.context.sampleRate + ' ' + loudest);
 		};
 		listen();

@@ -1,6 +1,6 @@
 extends RefCounted
-# The soda machine by the stairs, and what your hands do with a can: rip it open, drink it in three gulps with your head back,
-# crush it and throw it away. Each can is one of the perks that have a price (perks.gd). kit.gd calls `drink`.
+# The soda machine by the stairs, and what the player's hands do with a can: rip the can open, drink the soda in three gulps, head back,
+# crush the can and throw the can away. Each can is a perk that has a price (perks.gd). kit.gd calls `drink`.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -13,14 +13,14 @@ const ART := {
 	grip = [".###.", "#####", "####.", ".###.", ".###."],
 }
 const WIDE := 0.5 # of each window of the machine
-# Seconds: the tab is ripped off, it's at your mouth, each gulp, it's empty, you crush it, throw it, and have your gun back.
+# Seconds: the tab is ripped off, the can is at the player's mouth, each gulp, the can is empty, the player crushes the can, throws the can, and has the gun back.
 const OPENS := 0.42
 const AT_MOUTH := 0.85
 const GULPS := [0.98, 1.24, 1.5]
 const CRUSHED := 2.02
 const THROWN := 2.3
 const OVER := 2.6
-# The can, as your eyes see it: [when, where, turned]
+# The can, as the player's eyes see the can: [when, where, turned]
 const MOVES := [[0.0, Vector3(-0.2, -0.7, -0.3), Vector3(0.5, 0, 0.4)], [0.26, Vector3(-0.05, -0.13, -0.42), Vector3(0.25, 0.1, 0.06)], [0.5, Vector3(-0.05, -0.135, -0.41), Vector3(0.2, -0.1, 0.03)], [AT_MOUTH, Vector3(-0.012, -0.095, -0.215), Vector3(0.95, 0, 0)],
 	[1.55, Vector3(-0.012, -0.045, -0.205), Vector3(1.75, 0, 0)], [1.85, Vector3(-0.06, -0.12, -0.42), Vector3(0.15, 0.3, 0.1)], [CRUSHED, Vector3(-0.06, -0.13, -0.43), Vector3(0.1, 0.2, 0.15)], [2.16, Vector3(-0.2, -0.05, -0.36), Vector3(0.6, 0.4, 0.4)], [THROWN, Vector3(-0.28, 0.06, -0.62), Vector3(-0.6, 0.4, 0.2)]]
 const BACK := [[0.0, 0.0], [0.6, 0.0], [AT_MOUTH, 0.16], [1.5, 0.42], [1.9, 0.0]] # how far your head goes
@@ -64,7 +64,7 @@ static func drink(kit: RefCounted, delta: float) -> void:
 	var at: Array = Armory.along(MOVES, t)
 	var where: Vector3 = at[0]
 	var turn: Vector3 = at[1]
-	var other := int(me.graft.worn()) # with somebody else's arm on, it's your right hand that drinks, and that one only holds still
+	var other := int(me.graft.worn()) # with a zombie's arm nailed on, the player's right hand drinks, and the zombie's arm only holds still
 	var flip := Vector3(1 - 2 * other, 1, 1)
 	if other:
 		where *= flip
@@ -79,7 +79,7 @@ static func drink(kit: RefCounted, delta: float) -> void:
 	var left: Node3D = me.grabbing[1 - other]
 	left.position = left.position.lerp(where + Vector3(-0.035, -0.01, 0.025) * flip if t < THROWN else (Vector3(-0.3, 0.02, -0.66) if t < THROWN + 0.08 else Vector3(-0.36, -0.8, -0.3)) * flip, 1 - exp(-delta * (34 if t < THROWN else 13)))
 	left.rotation = Vector3(0.35, -0.35 * flip.x, -0.5 * flip.x) + Vector3(turn.x * 0.3, 0, 0)
-	var right: Node3D = me.grabbing[other] # to the tab, and away with it
+	var right: Node3D = me.grabbing[other] # to the tab, and away with the tab
 	right.position = right.position.lerp(Vector3(0.36, -0.8, -0.3) * flip if t < 0.16 or t > 0.62 else where + Vector3(0.045, 0.085, 0.03) * flip if t < OPENS else Vector3(0.16, 0.0, -0.36) * flip, 1 - exp(-delta * (20 if t < 0.62 else 9)))
 	right.rotation = Vector3(0.3, 0.5 * flip.x, 0.6 * flip.x)
 	if kit.once(OPENS):

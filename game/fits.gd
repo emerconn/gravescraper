@@ -1,25 +1,25 @@
 extends RefCounted
-# What the gunsmith can fit to a gun, one at a time. It stays on through Pack-a-Punch. What each does while you play is in smith.gd.
+# What the gunsmith can fit to a gun, one attachment at a time. The attachment stays on through Pack-a-Punch. What each does while the player plays is in smith.gd.
 #
-# tag: beside the gun's name on the screen. times: numbers of the gun this multiplies. sets: what it adds, or replaces.
-# parts and pivots: what you see of it, as in armory.gd: [material, size, middle, group, turn]. "!ff2a1a" is a light of that colour.
-# reload and events: its own way to reload, if it has one.
+# tag: beside the gun's name on the screen. times: numbers of the gun that the attachment multiplies. sets: what the attachment adds, or replaces.
+# parts and pivots: what the player sees of the attachment, as in armory.gd: [material, size, middle, group, turn]. "!ff2a1a" is a light of that colour.
+# reload and events: a separate way to reload, if the attachment has a reload.
 
 const ALL := {
 	switch = {gun = "pistol", name = "THE SWITCH", tag = "SWITCH", what = "hold the trigger, and hold on tight", price = 700,
 		times = {damage = 0.75, delay = 0.5, mag = 2.0, reserve = 1.6}, sets = {auto = true, spread = 0.022, bloom = 1.7, kick = 0.42, switch = true},
 		parts = [
-			["s", Vector3(0.034, 0.034, 0.012), Vector3(0, 0.024, 0.081), "slide"], ["!ff3a2a", Vector3(0.036, 0.01, 0.014), Vector3(0, 0.036, 0.0815), "slide"], # what makes it automatic, on the back
+			["s", Vector3(0.034, 0.034, 0.012), Vector3(0, 0.024, 0.081), "slide"], ["!ff3a2a", Vector3(0.036, 0.01, 0.014), Vector3(0, 0.036, 0.0815), "slide"], # what makes the pistol automatic, on the back
 			["d", Vector3(0.05, 0.05, 0.05), Vector3(0, 0.02, -0.31)], ["k", Vector3(0.052, 0.024, 0.009), Vector3(0, 0.032, -0.3)], ["k", Vector3(0.052, 0.024, 0.009), Vector3(0, 0.032, -0.32)], ["k", Vector3(0.026, 0.026, 0.008), Vector3(0, 0.02, -0.334)],
 			["s", Vector3(0.03, 0.11, 0.05), Vector3(0, -0.245, 0.072), "mag", Vector3(-0.2, 0, 0)], ["b", Vector3(0.034, 0.01, 0.054), Vector3(0, -0.228, 0.069), "mag", Vector3(-0.2, 0, 0)], ["b", Vector3(0.034, 0.01, 0.054), Vector3(0, -0.26, 0.075), "mag", Vector3(-0.2, 0, 0)], ["b", Vector3(0.042, 0.016, 0.066), Vector3(0, -0.303, 0.084), "mag", Vector3(-0.2, 0, 0)]]},
-	bell = {gun = "pistol", name = "COFFIN BELL", tag = "BELL", what = "its last round stops enemies", price = 900,
+	bell = {gun = "pistol", name = "COFFIN BELL", tag = "BELL", what = "the last round stops enemies", price = 900,
 		sets = {tolls = 2.6}, pivots = {bell = Vector3(0, -0.058, -0.2)},
 		parts = [
 			["d", Vector3(0.05, 0.012, 0.03), Vector3(0, -0.05, -0.2)], ["d", Vector3(0.012, 0.018, 0.012), Vector3(0, -0.062, -0.2)], ["d", Vector3(0.05, 0.05, 0.014), Vector3(0, -0.022, -0.2)],
 			["d", Vector3(0.008, 0.026, 0.008), Vector3(0, -0.07, -0.2), "bell"], ["b", Vector3(0.024, 0.014, 0.024), Vector3(0, -0.086, -0.2), "bell"], ["b", Vector3(0.044, 0.026, 0.044), Vector3(0, -0.104, -0.2), "bell"], ["b", Vector3(0.054, 0.02, 0.054), Vector3(0, -0.124, -0.2), "bell"],
 			["u", Vector3(0.068, 0.01, 0.068), Vector3(0, -0.137, -0.2), "bell"], ["g", Vector3(0.056, 0.004, 0.056), Vector3(0, -0.114, -0.2), "bell"], ["k", Vector3(0.016, 0.02, 0.016), Vector3(0, -0.148, -0.2), "bell"]]},
 	slug = {gun = "sawed_off", name = "SLUGS", tag = "SLUG", what = "one heavy slug, straight and far", price = 1500, parts = [
-		["s", Vector3(0.118, 0.064, 0.05), Vector3(0, 0.022, -0.455), "barrels"], ["g", Vector3(0.012, 0.007, 0.32), Vector3(0, 0.059, -0.27), "barrels"], # a sleeve that spins it, and spare ones on the side
+		["s", Vector3(0.118, 0.064, 0.05), Vector3(0, 0.022, -0.455), "barrels"], ["g", Vector3(0.012, 0.007, 0.32), Vector3(0, 0.059, -0.27), "barrels"], # a sleeve that spins the slug, and spare slugs on the side
 		["k", Vector3(0.012, 0.05, 0.098), Vector3(-0.057, 0.002, 0.034)], ["r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.002)], ["r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.034)], ["r", Vector3(0.024, 0.05, 0.024), Vector3(-0.071, 0.008, 0.066)],
 		["b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.002)], ["b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.034)], ["b", Vector3(0.026, 0.014, 0.026), Vector3(-0.071, -0.022, 0.066)]]},
 	choke = {gun = "sawed_off", name = "CHOKE", tag = "CHOKE", what = "buckshot stays together for longer", price = 1200, parts = [
@@ -40,27 +40,27 @@ const ALL := {
 			["!ff2412", Vector3(0.047, 0.006, 0.03), Vector3(0, -0.075, 0.087), "", Vector3(-0.35, 0, 0)], ["!ff2412", Vector3(0.047, 0.03, 0.006), Vector3(0, -0.075, 0.087), "", Vector3(-0.35, 0, 0)]]},
 	tape = {gun = "smg", name = "GRAVE TAPE", tag = "TAPED", what = "every other reload takes a flick", price = 1000,
 		sets = {taped = true}, pivots = {mag = Vector3(-0.0205, -0.2105, -0.11)},
-		parts = [ # the second one upside down beside it, so half a turn makes one the other
+		parts = [ # the second magazine upside down beside the first, so half a turn swaps the two magazines
 			["s", Vector3(0.034, 0.25, 0.046), Vector3(-0.041, -0.241, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(-0.041, -0.261, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(-0.041, -0.221, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(-0.041, -0.181, -0.11), "mag"], ["b", Vector3(0.044, 0.016, 0.058), Vector3(-0.041, -0.113, -0.11), "mag"],
 			["b", Vector3(0.012, 0.018, 0.034), Vector3(-0.041, -0.372, -0.108), "mag"], ["b", Vector3(0.012, 0.018, 0.034), Vector3(0, -0.049, -0.112), "mag"],
 			["c", Vector3(0.082, 0.034, 0.054), Vector3(-0.0205, -0.176, -0.11), "mag", Vector3(0, 0, 0.09)], ["c", Vector3(0.082, 0.034, 0.054), Vector3(-0.0205, -0.245, -0.11), "mag", Vector3(0, 0, 0.09)], ["c", Vector3(0.03, 0.012, 0.03), Vector3(-0.07, -0.21, -0.1), "mag", Vector3(0, 0, 0.8)]],
 		quick = 0.42,
-		reload = { # pulls it out, turns it over in the air and slaps it back in
+		reload = { # pulls the magazine out, turns the magazine over in the air and slaps the magazine back in
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.15, Vector3(-0.05, 0.05, 0.03), Vector3(0.3, 0.4, 0.42)], [0.55, Vector3(-0.05, 0.06, 0.03), Vector3(0.34, 0.45, 0.36)], [0.7, Vector3(-0.04, 0.12, 0.02), Vector3(0.52, 0.38, 0.3)], [0.84, Vector3(-0.02, 0.02, 0.05), Vector3(0.1, 0.2, -0.35)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3(-0.02, -0.17, 0.0), Vector3(0, 0, -0.5)], [0.52, Vector3(-0.01, -0.18, 0.0), Vector3(0, 0, -PI)], [0.68, Vector3.ZERO, Vector3(0, 0, -PI)]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(-0.04, -0.18, 0.13), Vector3.ZERO], [0.3, Vector3(-0.06, -0.33, 0.13), Vector3(0, 0, -0.5)], [0.52, Vector3(-0.05, -0.36, 0.13), Vector3(0, 0, -1.5)], [0.68, Vector3(-0.02, -0.25, 0.13), Vector3(0, 0, -0.6)], [0.78, Vector3(-0.09, 0.05, 0.165), Vector3(0, 0, 0.3)], [0.85, Vector3(-0.09, 0.05, 0.28), Vector3(0, 0, 0.3)], [1, Vector3.ZERO, Vector3.ZERO]],
 			bolt = [[0, Vector3.ZERO, Vector3.ZERO], [0.78, Vector3.ZERO, Vector3.ZERO], [0.85, Vector3(0, 0, 0.115), Vector3.ZERO], [0.875, Vector3.ZERO, Vector3.ZERO]]},
 		events = [[0.14, "", "mag_out", 1.2], [0.36, "", "flip", 1.12, -1], [0.68, "seat", "mag_in", 1.15, 1], [0.84, "rack", "rack", 1.2]]},
-	pillow = {gun = "smg", name = "DEAD MAN'S PILLOW", tag = "PILLOW", what = "enemies it hits lose track of you", price = 1300,
+	pillow = {gun = "smg", name = "DEAD MAN'S PILLOW", tag = "PILLOW", what = "enemies you hit lose track of you", price = 1300,
 		times = {damage = 0.9}, sets = {smothers = 2.4, hushed = -9.0}, pivots = {pillow = Vector3(0, 0.0, -0.42)},
 		parts = [
 			["p", Vector3(0.12, 0.09, 0.19), Vector3(0, 0.0, -0.46), "pillow"], ["p", Vector3(0.09, 0.115, 0.15), Vector3(0, -0.004, -0.46), "pillow"], ["p", Vector3(0.14, 0.06, 0.14), Vector3(0, -0.002, -0.462), "pillow"], ["p", Vector3(0.09, 0.07, 0.225), Vector3(0, 0.0, -0.462), "pillow"],
-			["p", Vector3(0.028, 0.02, 0.028), Vector3(-0.062, 0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], ["p", Vector3(0.028, 0.02, 0.028), Vector3(0.062, 0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], ["p", Vector3(0.028, 0.02, 0.028), Vector3(-0.062, -0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], ["p", Vector3(0.028, 0.02, 0.028), Vector3(0.062, -0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], # its corners
-			["v", Vector3(0.05, 0.004, 0.07), Vector3(-0.02, 0.055, -0.47), "pillow", Vector3(0, 0.3, 0)], ["v", Vector3(0.0045, 0.045, 0.08), Vector3(-0.0695, 0.0, -0.45), "pillow"], ["k", Vector3(0.05, 0.05, 0.006), Vector3(0, 0.012, -0.574), "pillow"], ["c", Vector3(0.03, 0.03, 0.008), Vector3(0, 0.012, -0.575), "pillow"], # somebody's blood, and burnt around the hole
+			["p", Vector3(0.028, 0.02, 0.028), Vector3(-0.062, 0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], ["p", Vector3(0.028, 0.02, 0.028), Vector3(0.062, 0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], ["p", Vector3(0.028, 0.02, 0.028), Vector3(-0.062, -0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], ["p", Vector3(0.028, 0.02, 0.028), Vector3(0.062, -0.03, -0.55), "pillow", Vector3(0, 0.7, 0)], # the pillow's corners
+			["v", Vector3(0.05, 0.004, 0.07), Vector3(-0.02, 0.055, -0.47), "pillow", Vector3(0, 0.3, 0)], ["v", Vector3(0.0045, 0.045, 0.08), Vector3(-0.0695, 0.0, -0.45), "pillow"], ["k", Vector3(0.05, 0.05, 0.006), Vector3(0, 0.012, -0.574), "pillow"], ["c", Vector3(0.03, 0.03, 0.008), Vector3(0, 0.012, -0.575), "pillow"], # a dead man's blood, and burnt around the hole
 			["k", Vector3(0.143, 0.118, 0.02), Vector3(0, -0.003, -0.41), "pillow"], ["k", Vector3(0.143, 0.118, 0.02), Vector3(0, -0.003, -0.5), "pillow", Vector3(0, 0, 0.05)]]}, # tape
 	bayonet = {gun = "rifle", name = "RAILING SPIKE", tag = "BAYONET", what = "stab with V, or run enemies through", price = 1400,
 		sets = {bayonet = 270},
-		parts = [ # off a graveyard fence, and on the side where you see it
+		parts = [ # off a graveyard fence, and on the side where the player sees the spike
 			["d", Vector3(0.05, 0.05, 0.05), Vector3(-0.004, 0.006, -0.575)], ["u", Vector3(0.053, 0.053, 0.014), Vector3(-0.004, 0.006, -0.55)], ["d", Vector3(0.05, 0.03, 0.05), Vector3(-0.036, 0.008, -0.58)],
 			["s", Vector3(0.026, 0.026, 0.3), Vector3(-0.052, 0.01, -0.72)], ["b", Vector3(0.036, 0.036, 0.018), Vector3(-0.052, 0.01, -0.68)], ["b", Vector3(0.036, 0.036, 0.018), Vector3(-0.052, 0.01, -0.8)], ["s", Vector3(0.016, 0.09, 0.022), Vector3(-0.052, 0.01, -0.78)], ["s", Vector3(0.016, 0.022, 0.05), Vector3(-0.052, 0.052, -0.795)], ["s", Vector3(0.016, 0.022, 0.05), Vector3(-0.052, -0.032, -0.795)],
 			["s", Vector3(0.016, 0.066, 0.066), Vector3(-0.052, 0.01, -0.87), "", Vector3(0.785, 0, 0)], ["s", Vector3(0.014, 0.036, 0.09), Vector3(-0.052, 0.01, -0.93)], ["s", Vector3(0.012, 0.016, 0.08), Vector3(-0.052, 0.01, -1.0)],
@@ -86,7 +86,7 @@ const ALL := {
 		parts = [
 			["x", Vector3(0.034, 0.034, 0.13), Vector3(-0.026, 0.05, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0.026, 0.05, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0, 0.082, -0.4), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.06, -0.37), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.06, -0.43), "mag"], ["c", Vector3(0.006, 0.006, 0.07), Vector3(0, 0.094, -0.31), "mag", Vector3(0.5, 0, 0)], ["!ffb040", Vector3(0.012, 0.012, 0.012), Vector3(0, 0.112, -0.278), "mag"],
 			["k", Vector3(0.012, 0.07, 0.13), Vector3(-0.036, -0.02, 0.17)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.13)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.17)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.21)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.13), "", Vector3(0, 0, 0.3)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.17), "", Vector3(0, 0, -0.2)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.21), "", Vector3(0, 0, 0.2)]]},
-	winch = {gun = "crossbow", name = "HEARSE WINCH", tag = "WINCH", what = "hold on: it reels enemies in, or you", price = 2200,
+	winch = {gun = "crossbow", name = "HEARSE WINCH", tag = "WINCH", what = "hold on: the winch reels enemies in, or you", price = 2200,
 		sets = {winch = true}, pivots = {reel = Vector3(-0.066, 0.004, -0.13)},
 		parts = [
 			["d", Vector3(0.05, 0.02, 0.05), Vector3(-0.04, 0.004, -0.13)], ["d", Vector3(0.08, 0.014, 0.014), Vector3(-0.066, 0.004, -0.13)], ["d", Vector3(0.012, 0.012, 0.3), Vector3(-0.046, 0.016, -0.29)], ["s", Vector3(0.024, 0.024, 0.02), Vector3(-0.046, 0.022, -0.44)],
@@ -99,13 +99,13 @@ const ALL := {
 			["c", Vector3(0.04, 0.04, 0.1), Vector3(-0.026, 0.022, -1.03), "mag"], ["c", Vector3(0.046, 0.046, 0.03), Vector3(-0.026, 0.022, -1.05), "mag", Vector3(0, 0, 0.6)], ["!ff7a1a", Vector3(0.03, 0.05, 0.05), Vector3(-0.026, 0.026, -1.04), "mag", Vector3(0, 0, 0.3)],
 			["c", Vector3(0.05, 0.03, 0.06), Vector3(0, 0.105, -0.402), "limb0"], ["c", Vector3(0.05, 0.03, 0.06), Vector3(0, -0.105, -0.402), "limb1"], ["c", Vector3(0.012, 0.09, 0.03), Vector3(-0.024, -0.15, -0.38), "limb1", Vector3(0.2, 0, -0.15)],
 			["!ff5a14", Vector3(0.036, 0.012, 0.012), Vector3(0, 0.33, -0.402), "limb0"], ["!ff5a14", Vector3(0.036, 0.012, 0.012), Vector3(0, -0.33, -0.402), "limb1"], ["k", Vector3(0.036, 0.07, 0.036), Vector3(0, 0.34, -0.396), "limb0", Vector3(0.36, 0, 0)], ["k", Vector3(0.036, 0.07, 0.036), Vector3(0, -0.34, -0.396), "limb1", Vector3(-0.36, 0, 0)]]}, # charred
-	feathers = {gun = "bow", name = "CROW FEATHERS", tag = "CROW", what = "arrows turn towards their heads", price = 2400,
+	feathers = {gun = "bow", name = "CROW FEATHERS", tag = "CROW", what = "arrows turn towards enemy heads", price = 2400,
 		times = {flies = 0.85}, sets = {seeks = 7.0},
 		parts = [
 			["k", Vector3(0.005, 0.05, 0.13), Vector3(-0.026, 0.05, -0.34), "mag", Vector3(-0.2, 0, 0)], ["k", Vector3(0.05, 0.005, 0.13), Vector3(-0.054, 0.022, -0.34), "mag", Vector3(0, 0.2, 0)], ["k", Vector3(0.004, 0.03, 0.06), Vector3(-0.026, 0.05, -0.25), "mag", Vector3(-0.35, 0, 0)],
 			["k", Vector3(0.05, 0.006, 0.2), Vector3(-0.03, 0.26, -0.34), "limb0", Vector3(0.9, 0.3, 0.4)], ["k", Vector3(0.04, 0.006, 0.17), Vector3(0.028, 0.23, -0.35), "limb0", Vector3(1.1, -0.3, -0.4)], ["k", Vector3(0.04, 0.006, 0.15), Vector3(-0.03, 0.33, -0.32), "limb0", Vector3(0.7, 0.4, 0.5)],
 			["k", Vector3(0.05, 0.006, 0.2), Vector3(-0.03, -0.3, -0.34), "limb1", Vector3(1.3, 0.3, 0.4)], ["k", Vector3(0.04, 0.006, 0.17), Vector3(0.028, -0.33, -0.34), "limb1", Vector3(1.1, -0.3, -0.4)],
-			["o", Vector3(0.05, 0.05, 0.06), Vector3(0, 0.07, -0.425)], ["o", Vector3(0.02, 0.024, 0.07), Vector3(0, 0.062, -0.48)], ["k", Vector3(0.052, 0.014, 0.014), Vector3(0, 0.08, -0.435)], ["g", Vector3(0.0525, 0.008, 0.008), Vector3(0, 0.08, -0.435)]]}, # and its skull looks where you do
+			["o", Vector3(0.05, 0.05, 0.06), Vector3(0, 0.07, -0.425)], ["o", Vector3(0.02, 0.024, 0.07), Vector3(0, 0.062, -0.48)], ["k", Vector3(0.052, 0.014, 0.014), Vector3(0, 0.08, -0.435)], ["g", Vector3(0.0525, 0.008, 0.008), Vector3(0, 0.08, -0.435)]]}, # and the crow's skull looks where the player does
 	battery = {gun = "nail_gun", name = "CAR BATTERY", tag = "LIVE", what = "current jumps from nail to nail", price = 1900,
 		sets = {live = true},
 		parts = [
@@ -119,8 +119,8 @@ const ALL := {
 			["d", Vector3(0.1, 0.02, 0.02), Vector3(-0.08, 0.0, -0.3)], ["d", Vector3(0.1, 0.02, 0.02), Vector3(-0.08, -0.05, -0.27)],
 			["w", Vector3(0.11, 0.4, 0.022), Vector3(-0.17, -0.09, -0.32), "lid"], ["w", Vector3(0.11, 0.46, 0.022), Vector3(-0.284, -0.08, -0.324), "lid"], ["w", Vector3(0.1, 0.38, 0.022), Vector3(-0.392, -0.1, -0.32), "lid"], ["w", Vector3(0.05, 0.24, 0.022), Vector3(-0.468, -0.07, -0.318), "lid"],
 			["d", Vector3(0.36, 0.026, 0.014), Vector3(-0.29, 0.05, -0.302), "lid"], ["d", Vector3(0.36, 0.026, 0.014), Vector3(-0.29, -0.2, -0.302), "lid"], ["b", Vector3(0.018, 0.018, 0.012), Vector3(-0.13, 0.05, -0.292), "lid"], ["b", Vector3(0.018, 0.018, 0.012), Vector3(-0.284, 0.05, -0.292), "lid"], ["b", Vector3(0.018, 0.018, 0.012), Vector3(-0.44, 0.05, -0.292), "lid"],
-			["b", Vector3(0.03, 0.26, 0.014), Vector3(-0.284, -0.07, -0.342), "lid"], ["b", Vector3(0.14, 0.03, 0.014), Vector3(-0.284, 0.01, -0.342), "lid"], # the cross is on their side
-			["v", Vector3(0.09, 0.05, 0.004), Vector3(-0.37, 0.0, -0.307), "lid", Vector3(0, 0, 0.4)], ["k", Vector3(0.012, 0.09, 0.004), Vector3(-0.21, -0.06, -0.3075), "lid", Vector3(0, 0, 0.3)], ["k", Vector3(0.012, 0.07, 0.004), Vector3(-0.235, -0.07, -0.3075), "lid", Vector3(0, 0, 0.25)]]}, # somebody scratched it from inside
+			["b", Vector3(0.03, 0.26, 0.014), Vector3(-0.284, -0.07, -0.342), "lid"], ["b", Vector3(0.14, 0.03, 0.014), Vector3(-0.284, 0.01, -0.342), "lid"], # the cross is on the enemies' side
+			["v", Vector3(0.09, 0.05, 0.004), Vector3(-0.37, 0.0, -0.307), "lid", Vector3(0, 0, 0.4)], ["k", Vector3(0.012, 0.09, 0.004), Vector3(-0.21, -0.06, -0.3075), "lid", Vector3(0, 0, 0.3)], ["k", Vector3(0.012, 0.07, 0.004), Vector3(-0.235, -0.07, -0.3075), "lid", Vector3(0, 0, 0.25)]]}, # scratched from inside by the dead
 	grinder = {gun = "minigun", name = "MEAT GRINDER", tag = "GRINDER", what = "saws shred enemies that get close", price = 2600,
 		times = {weight = 1.1}, sets = {grinds = true},
 		parts = [ # two saw blades, on the barrels
@@ -157,8 +157,8 @@ const ALL := {
 		sets = {stone = true},
 		parts = [
 			["t", Vector3(0.024, 0.1, 0.09), Vector3(-0.078, 0.01, 0.05)], ["t", Vector3(0.024, 0.024, 0.066), Vector3(-0.078, 0.07, 0.05)], ["k", Vector3(0.004, 0.05, 0.01), Vector3(-0.0915, 0.024, 0.05)], ["k", Vector3(0.004, 0.01, 0.034), Vector3(-0.0915, 0.034, 0.05)], ["k", Vector3(0.004, 0.006, 0.05), Vector3(-0.0915, -0.014, 0.05)], ["c", Vector3(0.034, 0.018, 0.1), Vector3(-0.078, -0.042, 0.05)],
-			["d", Vector3(0.13, 0.012, 0.012), Vector3(-0.01, 0.03, 0.09)], ["d", Vector3(0.13, 0.012, 0.012), Vector3(-0.01, 0.03, 0.01)], ["d", Vector3(0.012, 0.012, 0.16), Vector3(-0.07, -0.05, -0.06), "", Vector3(0, 0.1, 0)], ["s", Vector3(0.09, 0.012, 0.09), Vector3(-0.078, -0.055, -0.17), "", Vector3(0.25, 0, 0)], ["s", Vector3(0.05, 0.011, 0.04), Vector3(-0.078, -0.072, -0.225), "", Vector3(0.25, 0, 0)], ["c", Vector3(0.07, 0.014, 0.04), Vector3(-0.078, -0.046, -0.18), "", Vector3(0.3, 0.2, 0)]]}, # and the shovel it digs with
-	tether = {gun = "scythe", name = "GRAVE CHAIN", tag = "CHAIN", what = "right click throws it, on a chain", price = 3000,
+			["d", Vector3(0.13, 0.012, 0.012), Vector3(-0.01, 0.03, 0.09)], ["d", Vector3(0.13, 0.012, 0.012), Vector3(-0.01, 0.03, 0.01)], ["d", Vector3(0.012, 0.012, 0.16), Vector3(-0.07, -0.05, -0.06), "", Vector3(0, 0.1, 0)], ["s", Vector3(0.09, 0.012, 0.09), Vector3(-0.078, -0.055, -0.17), "", Vector3(0.25, 0, 0)], ["s", Vector3(0.05, 0.011, 0.04), Vector3(-0.078, -0.072, -0.225), "", Vector3(0.25, 0, 0)], ["c", Vector3(0.07, 0.014, 0.04), Vector3(-0.078, -0.046, -0.18), "", Vector3(0.3, 0.2, 0)]]}, # and the shovel the gun digs with
+	tether = {gun = "scythe", name = "GRAVE CHAIN", tag = "CHAIN", what = "right click throws the scythe, on a chain", price = 3000,
 		sets = {thrown = 15.0},
 		parts = [
 			["d", Vector3(0.05, 0.05, 0.016), Vector3(0, 0, 0.42), "", Vector3(0.3, 0, 0)], ["g", Vector3(0.048, 0.048, 0.014), Vector3(0, 0, 0.395), "", Vector3(-0.3, 0, 0)], ["d", Vector3(0.05, 0.05, 0.016), Vector3(0, 0, 0.37), "", Vector3(0.3, 0, 0)], ["d", Vector3(0.05, 0.05, 0.016), Vector3(0, 0, 0.02), "", Vector3(0.3, 0, 0)], ["g", Vector3(0.048, 0.048, 0.014), Vector3(0, 0, -0.005), "", Vector3(-0.3, 0, 0)], ["d", Vector3(0.05, 0.05, 0.016), Vector3(0, 0, -0.03), "", Vector3(0.3, 0, 0)],
@@ -181,7 +181,7 @@ const ALL := {
 			["d", Vector3(0.09, 0.02, 0.05), Vector3(-0.02, -0.052, -0.4), "", Vector3(0.6, 0, 0)], ["d", Vector3(0.11, 0.014, 0.03), Vector3(-0.02, -0.068, -0.424), "", Vector3(0.6, 0, 0)], ["g", Vector3(0.09, 0.008, 0.02), Vector3(-0.02, -0.074, -0.43), "", Vector3(0.6, 0, 0)], ["e", Vector3(0.05, 0.03, 0.05), Vector3(-0.085, 0.036, 0.03)], ["e", Vector3(0.03, 0.02, 0.06), Vector3(-0.07, 0.034, -0.03)], ["e", Vector3(0.012, 0.04, 0.012), Vector3(-0.06, -0.1, -0.42)], ["e", Vector3(0.012, 0.03, 0.012), Vector3(0.01, -0.095, -0.42)]]},
 }
 
-# What one of them does to a gun's numbers.
+# What an attachment does to a gun's numbers.
 static func alter(stats: Dictionary, fit: String) -> void:
 	for key: String in ALL[fit].get("times", {}):
 		if stats.get(key, 0):
@@ -193,9 +193,9 @@ static func alter(stats: Dictionary, fit: String) -> void:
 			stats.damage = int(stats.damage * stats.pellets * 0.7)
 			stats.erase("pellets")
 			stats.merge({spread = 0.012, choke = 0.65, pierce = 1, heavy = true, fade = [22.0, 50.0, 0.4]}, true)
-		"feathers": # so it has a next one to turn to
+		"feathers": # so the arrow has a next head to turn to
 			stats.pierce = stats.get("pierce", 0) + 1
-		"dragon": # they stay on their feet, and come at you burning
+		"dragon": # enemies stay on the feet, and come at the player burning
 			stats.erase("knock")
 			stats.erase("shove")
 		"choke":

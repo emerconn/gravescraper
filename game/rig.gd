@@ -1,19 +1,19 @@
 extends Node3D
-# What makes a floor an oil rig: walkways of steel grating a storey above the floor, others hanging a storey below it in the shafts,
-# and ramps between them. You can see and shoot through the grating, but nobody falls through it (Arena.GRATE).
-# `lay` decides where all of it goes, when the floor's map is made (floors.gd). One of these hangs on each such floor ("rig"),
-# and arena.rig is the one you're on, or null. It also knows the way for whoever walks, because here two can be on the same
+# What makes a floor an oil rig: walkways of steel grating a storey above the floor, other walkways hanging a storey below the floor in the shafts,
+# and ramps between the walkways. The player can see and shoot through the grating, but nobody falls through the grating (Arena.GRATE).
+# `lay` decides where all walkways go, when the floor's map is made (floors.gd). A node of this kind hangs on each such floor ("rig"),
+# and arena.rig is the rig the player is on, or null. The rig also knows the way for everybody that walks, because here two can be on the same
 # cell, one above the other.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
-const HIGH := 3.0 # from one level to the next. Everybody but a boss fits under it
+const HIGH := 3.0 # from one level to the next. Everybody but a boss fits under a walkway
 const THICK := 0.12
 const LONG := 3 # cells a ramp takes
 const RAIL := 1.05
 const STEEL := ["4a5056", "3c4146", "565d64"]
 const YELLOW := "c8941c"
-const PLANS := { # platforms up there, shafts, and how big those are
+const PLANS := { # platforms up there, shafts, and how big the shafts are
 	gantry = {nodes = 7, shafts = 2, from = 6, to = 8},
 	derrick = {nodes = 6, shafts = 1, from = 9, to = 11},
 	stacks = {nodes = 9, shafts = 1, from = 6, to = 7},
@@ -25,14 +25,14 @@ var arena: Node3D
 var plan := {}
 var rig := {}
 var nav := AStar3D.new()
-var ids := {} # Vector3i(x, level, y): its point
-var low: Array[int] = [] # the points under the upper end of a ramp, where the big ones don't fit
+var ids := {} # Vector3i(x, level, y): the point at that place
+var low: Array[int] = [] # the points under the upper end of a ramp, where big enemies don't fit
 var slopes := {} # cell: the points of ramps there, as [point, height]
 var ways_out := {} # and from under the high end of a ramp, which has a fence on both sides: to there
 var boxes := []
 var lower := [] # the same, for what hangs below the floor
-var rails := {} # the sides of walkways that have one, as [cell, way], while those are built
-var under: Node3D # all of that. It would hang into the floor you're on while this one waits overhead
+var rails := {} # the sides of walkways that have a railing, as [cell, way], while the railings are built
+var under: Node3D # everything below the floor. The lower part would hang into the floor the player is on while the new floor waits overhead
 var paint: RefCounted
 var drills: Array[Node3D] = []
 var beacons: Array[Node3D] = []
@@ -44,13 +44,13 @@ var strain_in := 3.5
 var speed := 1.0 # of the drill
 var turned := 0.0
 
-# --- Where it goes ---
+# --- Where the rig goes ---
 
 static func of(tower: int, floor_number: int) -> Dictionary:
 	Floors.generate(tower, floor_number)
 	return laid.get(Floors.key_of(tower, floor_number), {})
 
-# Shafts in the floor, through which you look down the tower. Done first, so that the rest of the map goes around them.
+# Shafts in the floor, through which the player looks down the tower. Done first, so that the rest of the map goes around the shafts.
 static func shafts(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: int, kind: String) -> Array[Rect2i]:
 	var all: Array[Rect2i] = []
 	var size: Dictionary = PLANS[kind]
@@ -74,7 +74,7 @@ static func shafts(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, 
 			Floors.fill(map, hole, " ")
 	return all
 
-# Everything else, once you can get everywhere on the floor itself. Changes the map where a ramp stands, and under the walkways.
+# Everything else, once the player can get everywhere on the floor. Changes the map where a ramp stands, and under the walkways.
 static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: int, kind: String, holes: Array[Rect2i]) -> Dictionary:
 	var decks := {}
 	var ramps := []
@@ -101,7 +101,7 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 		for to: Vector2i in near.slice(0, 2 if i % 2 else 1): # and some to the next one too, so there are ways round
 			for at in walk(nodes[i], to, inside, n):
 				decks[Vector3i(at.x, 1, at.y)] = true
-	for d: Vector3i in decks: # nothing under it that reaches up there
+	for d: Vector3i in decks: # nothing under the walkway that reaches up there
 		if map[Vector2i(d.x, d.z)] == "#":
 			map[Vector2i(d.x, d.z)] = "c" if rng.randf() < 0.4 else "."
 	# Ramps down from the platforms.
@@ -140,7 +140,7 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 			for way in Floors.WAYS:
 				queue.append(at + Vector3i(way.x, 0, way.y))
 	decks = reached
-	# In each shaft one walkway around its edge, and one across where each ramp ends.
+	# In each shaft one walkway around the edge, and one across where each ramp ends.
 	for hole in holes:
 		for x in range(hole.position.x, hole.end.x):
 			for y in range(hole.position.y, hole.end.y):
@@ -164,7 +164,7 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 				decks[Vector3i(at.x, -1, at.y)] = true
 			ramps.append({top = top, way = way, level = 0})
 			gates[[top, way]] = true
-	for r: Dictionary in ramps: # nobody walks through one, and only under its upper end
+	for r: Dictionary in ramps: # nobody walks through a ramp, and only under the ramp's upper end
 		if r.level == 0:
 			for k: int in [2, 3]:
 				var c: Vector2i = r.top + r.way * k
@@ -274,7 +274,7 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	for at in nav.get_point_path(point_at(from), point_at(to), true):
 		all.append(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)))
 	var here: Vector2i = arena.cell_of(from)
-	if all and all[0] != here: # under a ramp, where no way goes. An enemy there has to get out from under it first, and not straight through it
+	if all and all[0] != here: # under a ramp, where no way goes. An enemy there has to get out from under the ramp first, and not straight through the ramp
 		all.push_front(here)
 	return all
 
@@ -286,7 +286,7 @@ func holds(p: Vector3) -> bool:
 			return true
 	return at in slopes
 
-# --- For whoever flies ---
+# --- For everybody that flies ---
 
 # Whether there's a walkway or a ramp over this point, and not only the sky.
 func covers(p: Vector3) -> bool:
@@ -294,7 +294,7 @@ func covers(p: Vector3) -> bool:
 	var y := p.y - global_position.y
 	return y < HIGH and Vector3i(at.x, 1, at.y) in rig.decks or slopes.get(at, []).any(func(s: Array) -> bool: return s[1] > y)
 
-# How something without a body of its own moves on: along a walkway or a railing, and never through one. room: how near it gets.
+# How something without a physics body moves on: along a walkway or a railing, and never through the steel. room: how near the flyer gets.
 func glances(from: Vector3, velocity: Vector3, delta: float, room := 0.0) -> Vector3:
 	for k in 3:
 		var hit: Dictionary = arena.ray(from, from + velocity * delta + velocity.normalized() * room, Arena.GRATE | Arena.RAILS)
@@ -303,7 +303,7 @@ func glances(from: Vector3, velocity: Vector3, delta: float, room := 0.0) -> Vec
 		velocity = velocity.slide(hit.normal)
 	return Vector3.ZERO
 
-# From here into the open sky: below the walkways to the nearest gap between them, and up through it. fat: it doesn't fit between
+# From here into the open sky: below the walkways to the nearest gap between the walkways, and up through the gap. fat: the flyer doesn't fit between
 # a crate and the steel.
 func way_up(from: Vector3, fat := false) -> Array[Vector3]:
 	var start := Vector2i(floori(from.x / Arena.CELL), floori(from.z / Arena.CELL))
@@ -320,7 +320,7 @@ func way_up(from: Vector3, fat := false) -> Array[Vector3]:
 		i += 1
 		var here: Vector3 = arena.cell_center(at.x, at.y) + Vector3.UP * low
 		if not covers(here):
-			for way in Floors.WAYS: # further from the edge it goes up past, with its wings out
+			for way in Floors.WAYS: # further from the edge the flyer goes up past, with spread wings
 				if covers(here + Vector3(way.x, 0, way.y) * Arena.CELL):
 					here -= Vector3(way.x, 0, way.y) * 0.45
 			var all: Array[Vector3] = [here, Vector3(here.x, over, here.z)]
@@ -337,7 +337,7 @@ func way_up(from: Vector3, fat := false) -> Array[Vector3]:
 				queue.append(to)
 	return []
 
-# --- What it looks like, and what you bump into ---
+# --- What the rig looks like, and what the player bumps into ---
 
 func add(size: Vector3, at: Vector3, color: String, shine := 0.5, turn := Vector3.ZERO) -> void:
 	pile(Transform3D(Basis.from_euler(turn), at), size, paint.paint(color, shine))
@@ -348,7 +348,7 @@ func pile(at: Transform3D, size: Vector3, ink: Variant) -> void:
 func build(top: Node3D, b: Arena.Mason.Site) -> void:
 	under = Node3D.new()
 	under.visible = false
-	under.process_mode = PROCESS_MODE_DISABLED # so nobody bumps into it either
+	under.process_mode = PROCESS_MODE_DISABLED # so nobody bumps into the lower part either
 	top.add_child(under)
 	for level: int in [-1, 1]:
 		var root := top if level > 0 else under
@@ -406,14 +406,14 @@ func grating(root: Node3D, at: Vector2i, level: int, here: Dictionary) -> void:
 		var out := Vector3(way.x, 0, way.y)
 		var deep: bool = level < 0 or plan.get(at, " ") == " " or plan.get(at + way, " ") == " " # nothing to land on out there, or a fence in between
 		var along := Vector3(absf(out.z), 0, absf(out.x))
-		if not deep and hash([at, way]) % 100 < 34: # no railing here: a way to jump down, and for them too
+		if not deep and hash([at, way]) % 100 < 34: # no railing here: a way to jump down, and for enemies too
 			add(along * 1.96 + out.abs() * 0.12 + Vector3.UP * 0.02, c + out * 0.94, YELLOW, 0.0)
 			var land := Vector3i(at.x + way.x, 0, at.y + way.y)
 			if land in ids:
 				nav.connect_points(ids[Vector3i(at.x, level, at.y)], ids[land], false)
 			continue
 		var tall := RAIL if not deep else HIGH if level > 0 else 2.85 # not above the floor, or you couldn't step onto a ramp
-		if level < 0 and rig.ramps.any(func(r: Dictionary) -> bool: return r.level == 0 and r.top + r.way == at and r.way == way): # a ramp comes down right over it
+		if level < 0 and rig.ramps.any(func(r: Dictionary) -> bool: return r.level == 0 and r.top + r.way == at and r.way == way): # a ramp comes down right over the railing
 			tall = 1.7
 		arena.box(root, c + out * 1.0 + Vector3.UP * tall / 2, along * 2.0 + out.abs() * 0.12 + Vector3.UP * tall, null, Arena.FENCE)
 		rails[[at, way]] = true
@@ -423,7 +423,7 @@ func grating(root: Node3D, at: Vector2i, level: int, here: Dictionary) -> void:
 		for k: float in [-0.96, 0.0]:
 			add(Vector3(0.06, RAIL, 0.06), c + out * 0.96 + along * k + Vector3.UP * RAIL / 2, "4a5056")
 
-# Those railings again, only as high as they look, for whoever flies. In long pieces, because there are hundreds.
+# The same railings again, only as high as the railings look, for everybody that flies. In long pieces, because there are hundreds.
 func rail_off(root: Node3D, level: int) -> void:
 	for side: Array in rails:
 		var along := Vector2i(side[1].y, side[1].x).abs()
@@ -477,12 +477,12 @@ func ramp(root: Node3D, r: Dictionary) -> void:
 		for k in 5:
 			var at := top + way * (k + 0.5) * long / 5 + Vector3.DOWN * (k + 0.5) * HIGH / 5 + side * s * 0.96
 			add(Vector3(0.05, 1.05, 0.05), at + Vector3.UP * 0.52, "4a5056")
-		for k in LONG: # so nobody walks off its side
+		for k in LONG: # so nobody walks off the side of the ramp
 			var at := top + way * (k + 0.5) * Arena.CELL + Vector3.DOWN * (k + 0.5) * HIGH / LONG + side * s * 1.0
 			var tall := 2.2 if r.level > 0 else 4.4 if k > 0 else 3.8 # never up through a walkway
 			arena.box(root, at + Vector3.UP * (tall / 2 - 0.5), way.abs() * Arena.CELL + side.abs() * 0.1 + Vector3.UP * tall, null, Arena.FENCE)
 
-# What a platform stands on, with a lamp under it.
+# What a platform stands on, with a lamp under the platform.
 func legs(node: Vector2i) -> void:
 	var c: Vector3 = arena.cell_center(node.x, node.y)
 	for x: float in [-2.8, 2.8]:
@@ -499,7 +499,7 @@ func legs(node: Vector2i) -> void:
 			add(Vector3(6.2, 0.07, 0.07), c + Vector3(0, HIGH * 0.5, z), "4a5056", 0.4, Vector3(0, 0, turn))
 	add(Vector3(5.8, 0.22, 0.16), c + Vector3(0, HIGH - 0.25, 0), "343a40")
 
-# Rods it hangs from.
+# Rods the walkway hangs from.
 func hangers(hole: Rect2i) -> void:
 	for x in range(hole.position.x, hole.end.x, 2):
 		for y: int in [hole.position.y, hole.end.y - 1]:
@@ -508,7 +508,7 @@ func hangers(hole: Rect2i) -> void:
 		for x: int in [hole.position.x, hole.end.x - 1]:
 			add(Vector3(0.07, HIGH, 0.07), Vector3((x + (0.02 if x == hole.position.x else 0.98)) * Arena.CELL, -HIGH / 2, (y + 0.5) * Arena.CELL), "565d64")
 
-# A lattice tower over the shaft, a drill that turns in it and goes down as far as you can see, and a flame at its top.
+# A lattice tower over the shaft, a drill that turns in the shaft and goes down as far as the player can see, and a flame at the top of the tower.
 func derrick(hole: Rect2i) -> void:
 	var c := Vector3((hole.position.x + hole.size.x / 2.0) * Arena.CELL, 0, (hole.position.y + hole.size.y / 2.0) * Arena.CELL)
 	var wide := Vector2(hole.size) * Arena.CELL / 2 - Vector2.ONE * 0.4

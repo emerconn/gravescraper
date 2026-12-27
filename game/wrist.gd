@@ -1,33 +1,33 @@
 extends RefCounted
 # Your left hand round the wrist of a friend who hangs from the edge (edge.gd). You lie over the stone with your head out over the street,
-# and look right into their face. Both of you still have a hand to shoot with, and a moment later they come up, three times as fast as
-# alone. However much you hammer F meanwhile, you hold on. Only if you let go of the key and then keep it down for a whole second does
-# your hand open, a little at a time, which they feel, and you see them fall. They'll ask you about that for years. The one who hangs
+# and look right into the friend's face. Player and friend both still have a hand to shoot with, and a moment later the friend comes up, three times as fast as
+# alone. However much the player hammers F meanwhile, the player holds on. Only if the player lets go of the key and then keeps F down for a whole second does
+# the player's hand open, a little at a time, which the friend feels, and the player sees the friend fall. The friend will ask about that for years. The friend who hangs
 # says where the hand is, and yours goes there.
 
 const Arena := preload("res://game/arena.gd")
-const FAR := 1.9 # metres from you to where they went over
-const OPENS := 1.0 # seconds you have to keep F down until your hand opens: nobody does that in a panic, but everybody hammers it
-const WARNS := 0.3 # and from when on they feel it
+const FAR := 1.9 # metres from the player to where the friend went over
+const OPENS := 1.0 # seconds the player has to keep F down until the player's hand opens: nobody does that in a panic, but everybody hammers F
+const WARNS := 0.3 # and from when on the friend feels the hand open
 const FLAT := Vector3(1, 0, 1)
-const ANSWERS := 0.9 # seconds until they've said that they know. If not, you have nothing in your hand
-const OUT := 0.2 # metres your eyes are further out than their wrist
+const ANSWERS := 0.9 # seconds until the friend's machine has said that the friend knows. If not, the player has nothing in hand
+const OUT := 0.2 # metres the player's eyes are further out than the friend's wrist
 const UP := 0.62 # and higher
-const FALLS := 1.5 # seconds you look after them when you've let go
+const FALLS := 1.5 # seconds the player looks after the friend when the player has let go
 
 var me: CharacterBody3D
 var arena: Node3D
 var who: Node3D # a Mate
 var id := 0
 var t := 0.0
-var sure := false # they know that you have them
+var sure := false # the friend knows that the player has the wrist
 var done := false
-var gone := -1.0 # seconds since you let go of them
-var meant := false # F has been up since you took hold of them, so when you keep it down now you mean it,
+var gone := -1.0 # seconds since the player let go of the friend
+var meant := false # F has been up since the player took hold of the friend, so a player who keeps F down now means to let go,
 var opens := 0.0 # and so many seconds you have
 var out := Vector3.ZERO # which way the street is
-var over := Vector3.ZERO # how far your head is from where it would be if you stood there
-var looks := 0.6 # seconds your eyes still go to their face
+var over := Vector3.ZERO # how far the player's head is from where the head would be if the player stood there
+var looks := 0.6 # seconds the player's eyes still go to the friend's face
 var hand := Transform3D()
 
 func _init(player: CharacterBody3D, friend: Node3D, number: int) -> void:
@@ -50,7 +50,7 @@ func _init(player: CharacterBody3D, friend: Node3D, number: int) -> void:
 	arena.coop.net.tell("wrist", [id, 1])
 
 func theirs() -> Vector3:
-	if low(): # far under you: it's the rope you have
+	if low(): # far under the player: the player has the rope
 		var down: Vector3 = (who.body.arms[1][1].global_position - who.global_position) * FLAT
 		return who.global_position + down.normalized() * 0.75 + Vector3.UP * (1.15 + 0.1 * sin(t * 5))
 	return who.body.arms[1][1].global_transform.orthonormalized() * Vector3(0, 0, me.limbs.FORE * 0.3)
@@ -65,7 +65,7 @@ func still() -> bool:
 		return gone < FALLS
 	return who.visible and not who.down and (who.hanging or t < 0.5) and (who.global_position - me.position).length() < FAR + 1.2 and (sure or t < ANSWERS)
 
-# For holds.gd: something tore you away from them, or they're up.
+# For holds.gd: something tore the player away from the friend, or the friend is up.
 func let_go() -> void:
 	ends(2)
 
@@ -80,7 +80,7 @@ func ends(what: int) -> void:
 	if gone < 0 and is_instance_valid(who) and who.hanging:
 		arena.coop.net.tell("wrist", [id, what])
 
-# F, kept down. They slide through your fist, and then it's open, and you look after them.
+# F, kept down. The friend slides through the player's fist, and then the fist is open, and the player looks after the friend.
 func loosens(delta: float) -> void:
 	if not Input.is_action_pressed("use"):
 		meant = true
@@ -104,9 +104,9 @@ func loosens(delta: float) -> void:
 	looks = FALLS
 
 func says() -> String:
-	return "[F] Keep it down to let go of %s" % arena.coop.name_of(id) if gone < 0 else ""
+	return "[F] Keep F down to let go of %s" % arena.coop.name_of(id) if gone < 0 else ""
 
-# From them: 4 they know, 3 they're on their way up, and that takes all of you.
+# From the friend: 4 the friend knows, 3 the friend is on the way up, and that takes all of the player's strength.
 func hears(what: int) -> void:
 	sure = true
 	if what == 3:
@@ -116,7 +116,7 @@ func hears(what: int) -> void:
 		me.shake = maxf(me.shake, 0.4)
 		arena.play("friend_heave")
 
-# Sixty times a second, before you move: a step to the edge, and out over it.
+# Sixty times a second, before the player moves: a step to the edge, and out over the edge.
 func step(delta: float) -> void:
 	t += delta
 	if gone >= 0:
@@ -134,13 +134,13 @@ func step(delta: float) -> void:
 	over = over.lerp((there - me.position - Vector3.UP * me.EYES).limit_length(2.0), 1 - exp(-delta * 9))
 	var shoulder: Vector3 = me.camera.global_transform * Vector3(-0.2, -0.2, 0.05)
 	var fore := (theirs() - shoulder).normalized()
-	var slid := Vector3.DOWN * 0.2 if low() else who.body.arms[1][1].global_basis.z.normalized() as Vector3 * 0.13 # towards the end of what you have of them
+	var slid := Vector3.DOWN * 0.2 if low() else who.body.arms[1][1].global_basis.z.normalized() as Vector3 * 0.13 # towards the end of what the player has of the friend
 	hand = hand.interpolate_with(Transform3D(Basis.looking_at(fore, me.basis.x), theirs() + slid * smoothstep(WARNS, OPENS, opens)), 1 - exp(-delta * 18))
 
 func pose() -> void:
 	me.head.position += me.basis.inverse() * over
 
-# Every frame: your eyes go to their face, and when you've let go they stay on it.
+# Every frame: the player's eyes go to the friend's face, and when the player has let go the eyes stay on the friend.
 func show(delta: float) -> void:
 	looks -= delta
 	if looks <= 0 or not is_instance_valid(who) or gone > 1.3:

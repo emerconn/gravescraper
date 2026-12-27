@@ -1,13 +1,13 @@
 #!/bin/sh
-# Run every check at once. Needs a fresh ./build.sh, Node 22+ and Chrome. SUITES="rules guns" runs only those.
+# Run every check at once. Needs a fresh ./build.sh, Node 22+ and Chrome. SUITES="rules guns" runs only the suites named.
 cd "$(dirname "$0")"
-# Docker has little memory, and several agents test at once: too many games in it and some are killed. And each takes a whole core, on the
-# computer the user plays on. So they wait for room. GAMES=12 when nobody else is there.
+# Docker has little memory, and several agents test at once: with too many games in Docker some games are killed. And each game takes a whole core, on the
+# computer the user plays on. So the games wait for room. GAMES=12 when nobody else is there.
 room() {
 	[ "$GODOT" ] && return
 	while [ "$(docker ps -q --filter ancestor=godot-arm | wc -l)" -ge "${GAMES:-5}" ]; do sleep $((1 + $$ % 3)); done
 }
-# In the container, on a copy of the project: through the folder it shares with the Mac everything takes three times as long.
+# In the container, on a copy of the project: through the folder the container shares with the Mac everything takes three times as long.
 inside() {
 	how="$1 $2"; shift 2
 	docker run --rm --init $how -v "$PWD":/game:ro --entrypoint sh godot-arm -c 'mkdir /tmp/g && cp -r game test web project.godot export_presets.cfg /tmp/g && cd /tmp/g && exec "$@"' sh "$@"
@@ -16,9 +16,9 @@ suite() {
 	if [ "$1" = web ]; then
 		node test/test_web.mjs
 	elif [ "$1" = notes ]; then
-		node test/check_notes.mjs
+		node test/check_notes.mjs && node test/check_words.mjs
 	elif [ "$1" = climb ] || [ "$1" = fight ] || [ "$1" = join ] || [ "$1" = down ] || [ "$1" = kinds ] || [ "$1" = wings ] || [ "$1" = faces ] || [ "$1" = alone ] || [ "$1" = shows ] || [ "$1" = bang ] || [ "$1" = chiefs ] || [ "$1" = walls ] || [ "$1" = hangs ] || [ "$1" = haunted ] || [ "$1" = grip ] || [ "$1" = owed ] || [ "$1" = reach ] || [ "$1" = brings ] || [ "$1" = over ] || [ "$1" = hoisted ] || [ "$1" = leftovers ] || [ "$1" = heirs ] || [ "$1" = fallen ] || [ "$1" = tides ] || [ "$1" = called ] || [ "$1" = lifts ] || [ "$1" = bells ] || [ "$1" = late ] || [ "$1" = amid ] || [ "$1" = amid2 ] || [ "$1" = unfound ]; then # several games together
-		if [ "$GODOT" ]; then test/coop.sh "$1"; else inside --cpu-shares 8192 test/coop.sh "$1"; fi # these run in real time, so they go before the rest
+		if [ "$GODOT" ]; then test/coop.sh "$1"; else inside --cpu-shares 8192 test/coop.sh "$1"; fi # co-op suites run in real time, so co-op goes before the rest
 	else
 		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; pieces|past|dark) from=test/test_mason.gd ;; hand) from=test/test_hand.gd ;; carry) from=test/test_carriers.gd ;; bulk) from=test/test_bulk.gd ;; box) from=test/test_box.gd ;; tower) from=test/test_tower.gd ;; arm) from=test/test_arm.gd ;; staff) from=test/test_staff.gd ;; ledge) from=test/test_edge.gd ;; dying) from=test/test_last.gd ;; flight) from=test/test_flight.gd ;; rest|heap|fights|hunts|hunts2) from=test/test_heap.gd ;; rush|lies|ends|bell|turns) from=test/test_rush.gd ;; starts) from=test/test_start.gd ;; threads) from=test/test_threads.gd ;; lost) from=test/test_lost.gd ;; quality) from=test/test_quality.gd ;; chaos|seams) from=test/test_chaos.gd ;; signs) from=test/test_signs.gd ;; ring|down1|down2|down3|real|trouble|again) from=test/test_waydown.gd ;; *) from=test/test_fps.gd ;; esac
 		if [ "$GODOT" ]; then # as in build.sh

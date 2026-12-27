@@ -1,5 +1,5 @@
 extends SceneTree
-# Run by hear.mjs. Plays each sound named in the arguments through the real game, from where it's usually heard, and records it.
+# Run by hear.mjs. Plays each sound named in the arguments through the real game, from where the sound is usually heard, and records the sound.
 # Each argument is sound, metres away (0 for in your ears), pitch, extra dB: hit/0/1/0
 
 func _initialize() -> void:

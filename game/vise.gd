@@ -1,28 +1,28 @@
 extends RefCounted
-# What the claw of the iron coffin (mech.gd) does to the enemy it holds. It brings it up right before the glass, face to face with the
-# player, and there it kicks, screams and beats on the pane. Then the hooks close, one notch after the other: they bite into the chest
-# from both sides, the arms go stiff, the eyes come out of the head, blood runs down the glass, and with the last notch it bursts. Let
-# go before that and it's thrown. A brute is too heavy to lift, so the claw takes it by an arm and tears that off, or by its head.
+# What the claw of the iron coffin (mech.gd) does to the enemy in the claw. The claw brings the enemy up right before the glass, face to face with the
+# player, and there the enemy kicks, screams and beats on the pane. Then the hooks close, one notch after the other: the hooks bite into the chest
+# from both sides, the arms go stiff, the eyes come out of the head, blood runs down the glass, and with the last notch the enemy bursts. Let
+# go before the last notch and the enemy is thrown. A brute is too heavy to lift, so the claw takes the brute by an arm and tears the arm off, or by the head.
 
 const Arena := preload("res://game/arena.gd")
 const NOTCHES := [0.62, 0.98, 1.3] # seconds at which the hooks close a bit more
 const BURSTS := 1.62
-const TINY := 0.7 # and for a crow or a parasite, which has nothing to it
-const OPEN := [0.95, 0.68, 0.42, 0.18] # how far they're open before and after each of them
-const BITES := [0.33, 0.28, 0.21] # metres from the middle of the chest to where they bite
+const TINY := 0.7 # and for a crow or a parasite, which has hardly any body
+const OPEN := [0.95, 0.68, 0.42, 0.18] # how far the hooks are open before and after each notch
+const BITES := [0.33, 0.28, 0.21] # metres from the middle of the chest to where the hooks bite
 const FLAT := [Vector3.ONE, Vector3(0.95, 1.02, 1.03), Vector3(0.87, 1.05, 1.08), Vector3(0.78, 1.08, 1.12)] # what that does to the chest
 const BULGE := [1.0, 1.12, 1.28, 1.5] # and to the eyes
-const CHEST := Vector3(0.03, -0.17, -1.04) # where that hangs, as the player sees it
-const FROM_BELOW := Vector3(0.42, 0.86, -0.24) # and which way the claw reaches up to it
-const WEAK := 0.4 # share of a brute's health below which its head gives
+const CHEST := Vector3(0.03, -0.17, -1.04) # where the chest hangs, as the player sees the chest
+const FROM_BELOW := Vector3(0.42, 0.86, -0.24) # and which way the claw reaches up to the chest
+const WEAK := 0.4 # share of a brute's health below which the brute's head gives
 
 var m: Node3D # the coffin
 var foe: Node3D
 var t := 0.0
 var notch := 0
-var by := -1 # the piece of a brute that the claw has, or -1 for somebody who hangs in it
+var by := -1 # the piece of a brute that the claw has, or -1 for an enemy that hangs in the claw
 var beats := [0.0, 0.0] # when each hand last hit the glass
-var grip := Transform3D() # of the arm, as the player sees it
+var grip := Transform3D() # of the arm, as the player sees the arm
 
 func _init(coffin: Node3D) -> void:
 	m = coffin
@@ -49,11 +49,11 @@ func is_there() -> bool:
 func open() -> float:
 	return OPEN[notch] if foe else 0.4
 
-# Where the whole arm is meanwhile, as the player sees it.
+# Where the whole arm is meanwhile, as the player sees the arm.
 func arm() -> Transform3D:
 	var at := CHEST + Vector3(0, 0, 0.55 * m.close)
 	var way := FROM_BELOW.normalized()
-	if by == 1 and is_instance_valid(foe): # it goes to the head, not the head to it
+	if by == 1 and is_instance_valid(foe): # the claw goes to the head, not the head to the claw
 		at = m.me.camera.global_transform.affine_inverse() * foe.pieces[1].mesh.global_position
 		at += Vector3(0.09, 0.02, 0.1)
 		at = Vector3(clampf(at.x, -0.5, 0.5), clampf(at.y, -0.5, 0.5), clampf(at.z, -1.9, -0.8))
@@ -78,7 +78,7 @@ func step(delta: float) -> void:
 			foe.position = foe.position.lerp(m.claw() - Vector3.UP * 0.2, 0.5)
 	if notch < 3 and t > NOTCHES[notch] and (foe.parts or by >= 0):
 		closes()
-	if notch > 0 and randf() < delta * 5 * notch: # it runs out between the hooks
+	if notch > 0 and randf() < delta * 5 * notch: # the blood runs out between the hooks
 		arena().drip(m.claw(), 0.3)
 		arena().burst(m.claw(), Arena.BLOOD, 5, 0.05)
 
@@ -97,7 +97,7 @@ func hangs(delta: float) -> void:
 	foe.held = 1.0
 	foe.held_at = m.claw()
 	torso.linear_velocity = m.me.velocity + ((m.claw() + cam.basis * Vector3(-0.02, 0.05, -0.12) - torso.position) * 22).limit_length(28) # behind the first of the hooks
-	# Face to face, also when the player looks down at it.
+	# Face to face, also when the player looks down at the enemy.
 	var writhes := Vector3(sin(t * 10.3) * 0.1, sin(t * 7.1) * 0.2, sin(t * 8.7) * 0.13) * alive + Vector3(sin(t * 61), sin(t * 53), 0) * 0.02 * float(notch > 1)
 	var want := cam.basis.orthonormalized() * Basis(Vector3.UP, PI) * Basis.from_euler(writhes)
 	var off: Quaternion = (want * torso.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
@@ -109,18 +109,18 @@ func hangs(delta: float) -> void:
 		if shin.has("part") and notch < 3:
 			shin.part.linear_velocity = shin.part.linear_velocity.lerp(m.me.velocity + cam.basis * Vector3(0, 0.4, 3.4 * sin(t * 13 + k * PI)) * alive, 0.2)
 	var head: Dictionary = foe.pieces[1]
-	if head.has("part"): # it looks at the player, and in the end only up
+	if head.has("part"): # the enemy looks at the player, and in the end only up
 		var back := Basis(Vector3.RIGHT, [0.0, 0.25, 0.1, 0.65][notch] + 0.2 * sin(t * 12) * alive) * Basis(Vector3.UP, 0.35 * sin(t * 9) * alive)
 		var turned: Quaternion = (want * back * head.part.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 		head.part.angular_velocity = head.part.angular_velocity.lerp((turned.get_axis() * wrapf(turned.get_angle(), -PI, PI) * 14).limit_length(16), 0.5)
 
-# First they beat on the pane, then they stand off stiffly, and then nothing moves them any more.
+# First the enemy's hands beat on the pane, then the hands stand off stiffly, and then nothing moves the hands any more.
 func hand(k: int, cam: Transform3D, _delta: float) -> void:
 	var piece: Dictionary = foe.pieces[8 + k * 2]
 	if not piece.has("part") or notch > 2:
 		return
 	var b: RigidBody3D = piece.part
-	var side := 1.0 - k * 2 # its left hand is on the player's right
+	var side := 1.0 - k * 2 # the enemy's left hand is on the player's right
 	var beat := sin(t * 8.5 + k * 2.4)
 	var to := Vector3(side * (0.2 + 0.06 * sin(t * 3 + k)), 0.02 + 0.09 * sin(t * 4.3 + k * 2), lerpf(-0.82, -0.5, smoothstep(-0.2, 0.8, beat)))
 	if notch == 2:
@@ -167,7 +167,7 @@ func closes() -> void:
 
 # --- A brute ---
 
-# It stands there with its arm, or its head, in the claw, and pulls.
+# The brute stands there with an arm, or the head, in the claw, and pulls.
 func wrestles() -> void:
 	foe.seized_at = m.claw()
 	foe.pull_to = m.me.position - m.me.basis.z * (1.95 if by > 1 else 1.74) + m.me.basis.x * 0.12
@@ -176,9 +176,9 @@ func wrestles() -> void:
 		m.lag.speed += Vector3(randfn(0, 1), randfn(0, 1), 0)
 		m.me.shake = maxf(m.me.shake, 0.4)
 
-# --- The end of it ---
+# --- The end of the squeeze ---
 
-# The claw is empty again. Whoever is still alive gets his shape back.
+# The claw is empty again. An enemy that is still alive gets the old shape back.
 func lets_go() -> void:
 	if is_instance_valid(foe) and foe.health > 0:
 		if by < 0 and foe.pieces:

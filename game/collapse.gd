@@ -1,15 +1,15 @@
 extends Node3D
-# The way down. Somebody has rung a boss's bell (toll.gd), and the tower comes down from the top with you in it: you run back down
+# The way down. A player has rung a boss's bell (toll.gd), and the tower comes down from the top with the player inside: the player runs back down
 # through your whole run and out at the front (wayout.gd). arena.collapse is this, from the second stroke until you lie in your grave.
 #
-# Going down: `plan_of` works out the ways from each floor to the one below it: the stairs, always, a slab that has broken loose and
-# leans down like a slide, and a hole to jump through, which hurts. It also knows how far every cell is from the nearest of them.
-# Two floors below you are built by the mason while you run, with their holes in them (`how.holes`), and `arrive` puts you on one.
-# What comes after you is one number, `front`: how many floors have gone, with the share of the one that's going now. A floor goes
-# from the far end towards the ways out, so whatever falls is always behind you. It speeds up when you're far ahead, never written.
-# Where it has gone over you you're in the dust, and have DROWNS seconds to get out of it.
+# Going down: `plan_of` works out the ways from each floor to the floor below: the stairs, always, a slab that has broken loose and
+# leans down like a slide, and a hole to jump through, which hurts. `plan_of` also knows how far every cell is from the nearest way down.
+# Two floors below the player are built by the mason while the player runs, with the holes already in the floors (`how.holes`), and `arrive` puts the player on a floor.
+# What comes after the player is one number, `front`: how many floors have gone, with the share of the floor that is going now. A floor goes
+# from the far end towards the ways out, so whatever falls is always behind the player. The collapse speeds up when the player is far ahead, never written.
+# Where the collapse has gone over the player, the player is in the dust, and has DROWNS seconds to get out of the dust.
 # What falls and all of the dust is ruins.gd, and what goes wrong in front of you havoc.gd.
-# With friends everybody runs through a tower of their own, by the same clock.
+# With friends every player runs through a separate copy of the tower, by the same clock.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
@@ -22,13 +22,13 @@ const Havoc := preload("res://game/havoc.gd")
 const HEAD_START := 6.0 # seconds
 const EACH := [6.3, 8.4] # seconds a floor takes to go: at the bottom, and high up
 const HIGH_UP := 9.0 # floors from there to there
-const BEHIND := 0.42 # floors it likes to be behind you: the far end of yours goes when you're halfway through
+const BEHIND := 0.42 # floors the collapse likes to be behind the player: the far end of the player's floor goes when the player is halfway through
 const DROWNS := 2.3 # seconds you stay alive in the dust
-const SLOWEST := [0.68, 0.88] # it never goes slower than that, however far behind you are: from floor 5, and from floor 15 on
+const SLOWEST := [0.68, 0.88] # the collapse never goes slower than this share, however far behind the player is: from floor 5, and from floor 15 on
 const LEANS := 7.0 # degrees in the end
 const SLIDES := 12.5 # metres a second down a slab
-const DROP_HURTS := 3 # health a fall through a hole costs. What it really costs is time
-const WAKE := 4 # of your dead on each floor get up, if they still can
+const DROP_HURTS := 3 # health a fall through a hole costs. What the fall really costs is time
+const WAKE := 4 # of the player's dead on each floor get up, if the dead still can
 const LAMPS := """
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
@@ -41,25 +41,25 @@ void fragment() { ALBEDO = COLOR.rgb * (0.75 + 3.6 * on); }
 static var lamp_shader: Shader
 
 var arena: Node3D
-var top := 1 # the floor it was rung on
+var top := 1 # the floor the bell was rung on
 var t := 0.0
 var front := 0.0 # floors that have gone
 var how := "run" # run, slide (wayout.gd), out, buried
 var plans := {} # floor: what `plan_of` says
 var sites := {} # floor: the mason's
-var maps := {} # floor: its map. The tower keeps only the last few
+var maps := {} # floor: the floor's map. The tower keeps only the last few
 var asked := {}
 var over: Node3D # the floor over you
 var heard := -1 # how much of the floor you're on has been told to go
-var lids := [] # what you see of the floor over you: [when it goes, what], the first at the end
-var order := [] # its cells, those that go first in front: [when, 0-1, cell]
+var lids := [] # what the player sees of the floor overhead: [when the lid goes, what], the first at the end
+var order := [] # the floor's cells, with the first to go in front: [when, 0-1, cell]
 var drowned := 0.0
 var hits := 0.0 # until something hits you in there again
 var fell := 0.0 # how high up you were when your feet left the floor
 var slope := {} # the slab you're on
 var fast := 0.0
 var threats := 1.2 # seconds until something comes down near you
-var loose: Array[Dictionary] = [] # that's about to: {at, t}
+var loose: Array[Dictionary] = [] # the pieces that are about to come down: {at, t}
 var ruins: Ruins
 var havoc: Havoc
 var lamp_look: ShaderMaterial
@@ -71,18 +71,18 @@ var veiled := CanvasLayer.new()
 var posted := {} # floor: who's waiting there
 var fleeing := {} # who only wants to get out
 var alone := true
-var fates := {} # friend: whether they got out
-var crew := [] # and who was there when it was rung. Whoever comes later waits for the next tower
+var fates := {} # friend: whether the friend got out
+var crew := [] # and which players were there when the bell was rung. A player who comes later waits for the next tower
 var bell: Node3D # toll.gd
 var counts := true # for a stone in the menu's cemetery. Not from the console
-var ready_to := 99 # the lowest floor that's there
+var ready_to := 99 # the lowest floor that is built
 
 func _init(from: Node3D, floor_number: int) -> void:
 	arena = from
 	top = floor_number
 	name = "collapse"
 	process_mode = PROCESS_MODE_PAUSABLE
-	process_priority = 50 # after the city, whose air it fills with dust
+	process_priority = 50 # after the city, whose air the collapse fills with dust
 
 func _ready() -> void:
 	ruins = Ruins.new(arena)
@@ -104,7 +104,7 @@ static func lamps_look() -> ShaderMaterial:
 	m.shader = lamp_shader
 	return m
 
-# Of the floor below you only see what's under the holes, and drawing the rest of it as well took a third of a frame.
+# Of the floor below the player only sees what's under the holes, and drawing the rest of that floor as well took a third of a frame.
 func peep(root: Node3D, n: int) -> void:
 	var holes: Array = plans[n + 1].ways.map(func(w: Dictionary) -> Vector2: return Vector2(w.cells.get_center()) * Arena.CELL)
 	var unseen: Array = root.get_meta("unseen", [])
@@ -119,7 +119,7 @@ func peep(root: Node3D, n: int) -> void:
 				unseen.append(m)
 	root.set_meta("unseen", unseen)
 
-# What the browser has to have drawn once before it's needed (warm_up in arena.gd).
+# What the browser has to have drawn once before the collapse needs the pictures (warm_up in arena.gd).
 static func samples() -> Array:
 	var it := MultiMeshInstance3D.new()
 	it.multimesh = Ruins.many(1)
@@ -130,10 +130,10 @@ static func samples() -> Array:
 	dawn.material_override.render_priority = 0
 	return Ruins.samples() + [it, dawn]
 
-# Everybody has heard it. From here on nothing holds. from: the bell, if somebody really rang it.
+# Every player has heard the bell. From here on nothing holds. from: the bell, if a player really rang the bell.
 func start(from: Node3D = null) -> void:
 	bell = from
-	arena.player.last.stops() # whoever was dragging you runs as well
+	arena.player.last.stops() # the enemy that was dragging the player runs as well
 	arena.add_child(self)
 	arena.collapse = self
 	alone = arena.coop == null
@@ -144,12 +144,12 @@ func start(from: Node3D = null) -> void:
 	arena.mason.forget()
 	arena.market.clear()
 	arena.vigil = null
-	if arena.goal: # it doesn't matter any more what this floor wanted
+	if arena.goal: # the goal of this floor doesn't matter any more
 		arena.goal.process_mode = PROCESS_MODE_DISABLED
 		arena.goal = null
 	arena.hud.goal("")
 	arena.to_spawn = 0
-	for w: Dictionary in arena.rush.above.there.duplicate(): # whoever waited over the stairs goes with that floor
+	for w: Dictionary in arena.rush.above.there.duplicate(): # the enemies that waited over the stairs go with that floor
 		if is_instance_valid(w.it):
 			arena.rush.above.gone(w.it)
 			w.it.queue_free()
@@ -173,7 +173,7 @@ func start(from: Node3D = null) -> void:
 	arena.player.shake = maxf(arena.player.shake, 1.4)
 	ruins.new_floor(arena.level.position.y, [])
 	fell = arena.player.position.y
-	if arena.player.position.y > arena.level.position.y + 4: # you were up there already, when a friend rang it: that floor gives way first
+	if arena.player.position.y > arena.level.position.y + 4: # the player was up there already, when a friend rang the bell: that floor gives way first
 		arena.player.position = arena.by_stairs(0, 3.0) + Vector3.UP * (arena.level.position.y + 4.6)
 		arena.player.velocity = Vector3.DOWN * 5
 		fell = arena.player.position.y + 2
@@ -191,7 +191,7 @@ func await_plan() -> void:
 
 # --- Which ways lead down ---
 
-# What this floor wants to know about itself, once its map and the one below are drawn. Same everywhere for the same tower.
+# What this floor needs to know, once the maps of this floor and of the floor below are drawn. Same everywhere for the same tower.
 func ask(n: int) -> void:
 	if n < 1 or n in asked:
 		return
@@ -221,7 +221,7 @@ func ask(n: int) -> void:
 	while not site.solid:
 		await get_tree().process_frame
 	await furnish(n)
-	if n < arena.wave - 1: # nobody can see it yet
+	if n < arena.wave - 1: # no player can see the floor yet
 		site.root.hide()
 	elif n == arena.wave - 1:
 		peep(site.root, n)
@@ -275,8 +275,8 @@ func think_out(n: int) -> void:
 		if breathe(since):
 			await get_tree().process_frame
 			since = Time.get_ticks_usec()
-		# On the floor below, whatever comes down there may not cut off the way on from it.
-		var under := {} # where you can get there from the foot of the stairs, once all of it has come down
+		# On the floor below, whatever comes down there may not cut off the way on from the foot of the stairs.
+		var under := {} # where the player can get there from the foot of the stairs, once everything has come down
 		var lies := {}
 		for c: Vector2i in Arena.cells_of(Arena.stairs_of(n - 1).cells):
 			lies[c] = true
@@ -286,11 +286,11 @@ func think_out(n: int) -> void:
 			on = Vector2i(next.cells.position.x, next.cells.end.y if next.up > 0 else next.cells.position.y - 1)
 		var foot: Array[Vector2i] = [ways[0].lands]
 		under = spread(below, foot, lies)
-		if n == top and is_instance_valid(bell): # it goes first, straight down
+		if n == top and is_instance_valid(bell): # the bell goes first, straight down
 			var r: Rect2i = bell.falls_through()
 			if r.has_area():
 				var w := {kind = "drop", bell = true, cells = r, way = Vector2i.ZERO, lands = r.position}
-				for c: Vector2i in Arena.cells_of(r): # some of it may be over a crate
+				for c: Vector2i in Arena.cells_of(r): # some of the hole may be over a crate
 					if c in under:
 						w.lands = c
 				for c: Vector2i in Arena.cells_of(r):
@@ -335,7 +335,7 @@ func think_out(n: int) -> void:
 						if here.get(enter, " ") in ".SPH" and below.get(lands, " ") in ".SPH" and far.has(enter) and not decks[1].has(Vector3i(lands.x, 1, lands.y)):
 							found.append([absf(far[enter] - 7) + rng.randf() * 2, {kind = kind, cells = r, way = way, enter = enter, lands = lands}])
 			found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-			for f: Array in found.slice(0, 4): # nothing may be cut off by it
+			for f: Array in found.slice(0, 4): # nothing may be cut off by the new way
 				var w: Dictionary = f[1]
 				var trial := blocked.duplicate()
 				for c: Vector2i in Arena.cells_of(w.cells):
@@ -412,7 +412,7 @@ static func around(r: Rect2i) -> Array:
 		all.append_array([Vector2i(r.position.x - 1, y), Vector2i(r.end.x, y)])
 	return all
 
-# How many steps it is from the nearest of these to everywhere you can walk. whose: and which of them that is.
+# How many steps away the nearest of the `from` cells is from everywhere the player can walk. whose: and which `from` cell is the nearest.
 static func spread(map: Dictionary, from: Array[Vector2i], blocked: Dictionary, whose := {}) -> Dictionary:
 	var steps := {}
 	var queue: Array[Vector2i] = []
@@ -433,7 +433,7 @@ static func spread(map: Dictionary, from: Array[Vector2i], blocked: Dictionary, 
 				queue.append(to)
 	return steps
 
-# When a cell goes: 0 first, 1 last. Walls and crates go with what's beside them.
+# When a cell goes: 0 first, 1 last. Walls and crates go with the cells beside the walls and crates.
 func goes_at(n: int, c: Vector2i) -> float:
 	return goes_when(plans[n], c)
 
@@ -480,7 +480,7 @@ func add_solid(root: Node3D, points: PackedVector3Array) -> void:
 	body.add_child(shape)
 	root.add_child(body)
 
-# The steps you came up by have come loose again. Under them there's a smooth ramp, as always.
+# The steps the player came up by have come loose again. Under the steps there's a smooth ramp, as always.
 func hang_stairs(root: Node3D, n: int) -> void:
 	var up: int = Arena.stairs_of(n).up
 	var area := Arena.stairwell(n)
@@ -515,7 +515,7 @@ func lay_slab(root: Node3D, w: Dictionary, look: Material) -> void:
 	var a := middle - way * long / 2 + Vector3.UP * (Arena.FLOOR_H - 0.03) # in your floor, and
 	var b := middle + way * long / 2 # on this one
 	var down := (b - a).normalized()
-	var turn := Basis(side, down.cross(side).normalized() * -1, down) # its y is up
+	var turn := Basis(side, down.cross(side).normalized() * -1, down) # the y of the basis is up
 	if turn.y.y < 0:
 		turn = Basis(-side, -turn.y, down)
 	var half: float = Arena.CELL - 0.06
@@ -529,7 +529,7 @@ func lay_slab(root: Node3D, w: Dictionary, look: Material) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([w.cells, "slab"])
 	var pieces := 4
-	for k in pieces: # broken across, but its iron still holds it together
+	for k in pieces: # broken across, but the slab's iron still holds the slab together
 		var from := a.lerp(b, float(k) / pieces)
 		var to := a.lerp(b, float(k + 1) / pieces)
 		var size := Vector3(half * 2, 0.42, from.distance_to(to) - 0.07)
@@ -538,7 +538,7 @@ func lay_slab(root: Node3D, w: Dictionary, look: Material) -> void:
 		m.transform = Transform3D(turn * Basis(Vector3.BACK, rng.randf_range(-0.012, 0.012)), (from + to) / 2 - turn.y * 0.215)
 		for j in 3:
 			all.append([Transform3D(turn, to - turn.y * 0.2 + side * rng.randf_range(-half, half)), Vector3(0.035, 0.035, 0.5), Arena.matte(Color("6a3f28"))])
-	for k in 16: # what broke off its edges
+	for k in 16: # what broke off the slab's edges
 		var u := rng.randf()
 		var lump := Vector3(rng.randf_range(0.2, 0.5), rng.randf_range(0.15, 0.4), rng.randf_range(0.2, 0.5))
 		all.append([Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * 2), a.lerp(b, u) + side * half * (1.0 if k % 2 else -1.0) - turn.y * 0.1), lump, Arena.matte((stone * rng.randf_range(0.55, 1.0)).clamp())])
@@ -565,13 +565,13 @@ func heap(root: Node3D, w: Dictionary) -> void:
 		var size := Vector3(rng.randf_range(0.4, 1.3), rng.randf_range(0.12, 0.3), rng.randf_range(0.4, 1.1))
 		all.append([Transform3D(Basis.from_euler(Vector3(rng.randfn(0, 0.16), a, rng.randfn(0, 0.16))), middle + Vector3(cos(a) * far, 0.05 + rng.randf() * 0.12, sin(a) * far)), size, Arena.matte((stone * rng.randf_range(0.5, 1.0)).clamp())])
 	Arena.batch(root, all)
-	if w.has("bell"): # it broke in two down there, and there it lies
+	if w.has("bell"): # the bell broke in two down there, and there the halves lie
 		for k in 2:
 			var half := Arena.Bodies.prop("bell%d" % k, Arena.Bodies.Giants.bell(k))
 			half.transform = Transform3D(Basis(Vector3.UP, 0.7 + k * 2.6) * Basis(Vector3.RIGHT, 1.35), middle + Vector3(1.5 - k * 3.0, 0.35, 0.8 - k * 1.7)).scaled_local(Vector3.ONE * arena.Toll.BIG)
 			root.add_child(half)
 
-# Little lamps in the floor that run towards the way down, and a light that comes up out of it.
+# Little lamps in the floor that run towards the way down, and a light that comes up out of the way down.
 func light(root: Node3D, n: int) -> void:
 	var p: Dictionary = plans[n]
 	var spots := {} # cell: the way on from there
@@ -605,7 +605,7 @@ func light(root: Node3D, n: int) -> void:
 			chain.multimesh.set_instance_custom_data(i, Color(-p.dist.get(c, 0) * 0.13, 0, 0))
 			i += 1
 	root.add_child(chain)
-	if n != top: # there they come one by one (open_up)
+	if n != top: # on the top floor the lights come one by one (open_up)
 		for w: Dictionary in p.ways:
 			glows(root, w, n)
 	var along := spots.keys()
@@ -630,7 +630,7 @@ func light(root: Node3D, n: int) -> void:
 	root.set_meta("guides", lamps)
 	Arena.batch(root, stands)
 
-# Where it leads down: a torn edge, and light that comes up out of it.
+# Where the way leads down: a torn edge, and light that comes up out of the hole.
 func glows(root: Node3D, w: Dictionary, n: int) -> void:
 	var middle := Vector3((w.cells.position.x + w.cells.size.x / 2.0) * Arena.CELL, 0, (w.cells.position.y + w.cells.size.y / 2.0) * Arena.CELL)
 	var glow := OmniLight3D.new()
@@ -651,7 +651,7 @@ func glows(root: Node3D, w: Dictionary, n: int) -> void:
 	if w.kind != "stairs":
 		tatter(root, w.cells, Color(Floors.theme(arena.tower_seed, n).stone))
 
-# The edge of a hole is never straight: what's left of the slab sticks out over it, and what held it together.
+# The edge of a hole is never straight: what's left of the slab sticks out over the hole, and so does the iron that held the slab together.
 func tatter(root: Node3D, cells: Rect2i, stone: Color) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([cells, "torn"])
@@ -662,7 +662,7 @@ func tatter(root: Node3D, cells: Rect2i, stone: Color) -> void:
 		var u := 0.0
 		while u < long:
 			var wide := rng.randf_range(0.25, 0.7)
-			var out := maxf(rng.randfn(0.2, 0.22), 0.05) # how far it sticks out
+			var out := maxf(rng.randfn(0.2, 0.22), 0.05) # how far the lump sticks out
 			var at := Vector3(r.position.x + u + wide / 2, 0, r.position.y + out / 2 if side == 0 else r.end.y - out / 2) if side < 2 else Vector3(r.position.x + out / 2 if side == 2 else r.end.x - out / 2, 0, r.position.y + u + wide / 2)
 			var size := Vector3(wide, rng.randf_range(0.2, 0.46), out + 0.14) if side < 2 else Vector3(out + 0.14, rng.randf_range(0.2, 0.46), wide)
 			var inward := (Vector3(r.get_center().x, 0, r.get_center().y) - at) * (Vector3(0, 0, 1) if side < 2 else Vector3(1, 0, 0))
@@ -673,7 +673,7 @@ func tatter(root: Node3D, cells: Rect2i, stone: Color) -> void:
 				var tilt := Basis(way.cross(Vector3.UP).normalized(), -rng.randf_range(0.1, 1.0)) * Basis(Vector3.UP, atan2(way.x, way.z) + rng.randfn(0, 0.3))
 				all.append([Transform3D(tilt, at + Vector3.DOWN * 0.24 + tilt.z * (out + iron) / 2), Vector3(0.045, 0.045, iron), Arena.matte(Color("6a3f28"))])
 			u += wide
-	for k in 7: # lumps of it on the floor around
+	for k in 7: # lumps of the slab on the floor around
 		var a := rng.randf() * TAU
 		var off := Vector3(cos(a) * (r.size.x / 2 + rng.randf_range(0.1, 0.8)), 0.06, sin(a) * (r.size.y / 2 + rng.randf_range(0.1, 0.8)))
 		all.append([Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * 3), Vector3(r.get_center().x, 0, r.get_center().y) + off), Vector3(rng.randf_range(0.12, 0.35), rng.randf_range(0.1, 0.24), rng.randf_range(0.12, 0.3)), Arena.matte((stone * rng.randf_range(0.5, 1.0)).clamp())])
@@ -707,7 +707,7 @@ func route(most := 12) -> Array[Vector2i]:
 		c = best
 	return all
 
-# Those who wait for you there, and those who only want to get out. k: which of them.
+# Enemies who wait for the player there, and enemies who only want to get out. k: the enemy's number.
 func post(n: int, k: int) -> void:
 	var p: Dictionary = plans[n]
 	var rng := RandomNumberGenerator.new()
@@ -732,9 +732,9 @@ func post(n: int, k: int) -> void:
 		e.speed = randf_range(6.0, 7.4)
 	posted[n] = posted.get(n, []) + [e]
 
-# --- The floor it was rung on ---
+# --- The floor the bell was rung on ---
 
-# It breaks open under everybody's feet.
+# The floor breaks open under every player's feet.
 func open_up(n: int) -> void:
 	var root: Node3D = arena.level
 	var all: Array = plans[n].ways.duplicate()
@@ -765,7 +765,7 @@ func open_up(n: int) -> void:
 				return
 	light(root, n)
 
-# Takes a piece out of the floor, whatever that's made of there.
+# Takes a piece out of the floor, whatever the floor is made of there.
 func tear(root: Node3D, out: Rect2) -> void:
 	for body in root.find_children("*", "StaticBody3D", true, false):
 		if not body.collision_layer & Arena.WORLD:
@@ -788,7 +788,7 @@ func tear(root: Node3D, out: Rect2) -> void:
 					Rect2(cut.position.x, whole.position.y, cut.size.x, cut.position.y - whole.position.y), Rect2(cut.position.x, cut.end.y, cut.size.x, whole.end.y - cut.end.y)]:
 				if r.size.x > 0.01 and r.size.y > 0.01:
 					arena.slab(patches(root), r, look)
-	for m in root.get_children(): # the steps that rose to close it
+	for m in root.get_children(): # the steps that rose to close the hole
 		if m is MeshInstance3D and m.is_in_group("over_hole") and out.has_point(Vector2(m.position.x, m.position.z)):
 			m.hide()
 			m.remove_from_group("over_hole")
@@ -832,7 +832,7 @@ func _physics_process(delta: float) -> void:
 		how = "slide"
 		wayout.go()
 
-# How far it is, and what goes in this step.
+# How far the collapse is, and what goes in this step.
 func come_on(delta: float) -> void:
 	if t < HEAD_START:
 		return
@@ -842,7 +842,7 @@ func come_on(delta: float) -> void:
 	var each: float = lerpf(EACH[0], EACH[1], clampf((top - front - 1) / HIGH_UP, 0, 1))
 	var pace := clampf(1 + (mine - front - BEHIND) * 4, lerpf(SLOWEST[0], SLOWEST[1], clampf((top - 5) / 10.0, 0, 1)), 5) if alone else 0.85
 	front += delta / each * pace
-	if front >= top - n + 1: # it has all gone, and you with it
+	if front >= top - n + 1: # the floor has all gone, and the player with the floor
 		front = top - n + 1.0
 	if n != heard: # a new floor to eat
 		heard = n
@@ -854,20 +854,20 @@ func come_on(delta: float) -> void:
 	while order and order[-1][0] < share and gone < 9: # not all in one step
 		come_down(order.pop_back()[1], n)
 		gone += 1
-	while lids and lids[-1][0] < share: # the floor over you comes down with it
+	while lids and lids[-1][0] < share: # the floor over the player comes down along with this floor
 		var m: Variant = lids.pop_back()[1]
 		if is_instance_valid(m):
 			m.hide()
-	if mine - front < 0.45 and Engine.get_physics_frames() % 2 == 0 and me.velocity.length() > 2: # what it throws ahead of itself overtakes you, along the floor
+	if mine - front < 0.45 and Engine.get_physics_frames() % 2 == 0 and me.velocity.length() > 2: # the grit that the collapse throws ahead overtakes the player, along the floor
 		var goes: Vector3 = me.velocity.normalized() * Vector3(1, 0, 1)
 		ruins.grit(me.position - goes * randf_range(1, 4) + goes.cross(Vector3.UP) * randf_range(0.7, 3.2) * (1 if randf() < 0.5 else -1) + Vector3.UP * randf_range(0, 0.7), goes * randf_range(9, 17), randf_range(0.08, 0.3))
-	if share > -0.6 and share < 0 and Engine.get_physics_frames() % 7 == 0: # it's still busy overhead, and what falls there comes through the holes
+	if share > -0.6 and share < 0 and Engine.get_physics_frames() % 7 == 0: # the collapse is still busy overhead, and what falls there comes through the holes
 		for w: Dictionary in plans.get(n + 1, {ways = []}).ways:
 			var at := Vector3((w.cells.position.x + randf() * w.cells.size.x) * Arena.CELL, Arena.floor_y(n) + 0.15, (w.cells.position.y + randf() * w.cells.size.y) * Arena.CELL)
 			ruins.shard(Transform3D(Basis(Vector3.UP, randf() * TAU), at), Vector3(randf_range(0.2, 0.6), 0.25, randf_range(0.2, 0.5)), Color(Floors.theme(arena.tower_seed, n + 1).stone) * randf_range(0.5, 1), 5.8)
 			ruins.ring(at, 3, 1.6, 0.15)
 
-# One cell of the floor you're on: what's over it lands there.
+# One cell of the floor the player is on: what's over the cell lands there.
 func come_down(c: Vector2i, n: int) -> void:
 	var middle: Vector3 = arena.cell_center(c.x, c.y) + Vector3.UP * Arena.floor_y(n)
 	var stone := Color(Floors.theme(arena.tower_seed, n).stone)
@@ -876,9 +876,9 @@ func come_down(c: Vector2i, n: int) -> void:
 		var size := Vector3(randf_range(1.2, 1.9), randf_range(0.3, 0.5), randf_range(1.2, 1.9)) if k == 0 else Vector3(randf_range(0.3, 0.9), randf_range(0.2, 0.5), randf_range(0.3, 0.8))
 		ruins.shard(Transform3D(Basis.from_euler(Vector3(randfn(0, 0.3), randf() * TAU, randfn(0, 0.3))), middle + Vector3(randf_range(-0.7, 0.7), on + 0.2 + k * 0.25, randf_range(-0.7, 0.7))), size, stone * randf_range(0.5, 1.15), 5.6 + randf() * 2, ruins.clock + randf() * 0.25)
 	var way := out_of(n, c)
-	for k in 2: # a wall of it, up to the ceiling, that rolls on towards you
+	for k in 2: # a wall of dust, up to the ceiling, that rolls on towards the player
 		ruins.cloud(middle + Vector3(randf_range(-0.8, 0.8), 0.7 + k * 2.1 + randf() * 0.7, randf_range(-0.8, 0.8)), way * randf_range(2.0, 5.0) + Vector3(randfn(0, 0.8), 0, randfn(0, 0.8)), randf_range(2.5, 3.8), ruins.clock + 0.1 + randf() * 0.35)
-	for k in 5: # and frayed at its front
+	for k in 5: # and frayed at the front of the dust
 		ruins.grit(middle + Vector3(randf_range(-1, 1), randf_range(0.2, 2.8), randf_range(-1, 1)), way * randf_range(4, 14) + Vector3(randfn(0, 1.5), 0, randfn(0, 1.5)), randf_range(0.12, 0.45), ruins.clock + 0.1 + randf() * 0.3)
 	open_ceiling(c)
 	if arena.shell and randf() < 0.12:
@@ -888,7 +888,7 @@ func come_down(c: Vector2i, n: int) -> void:
 				break
 	if randf() < 0.2:
 		arena.play("floor_folds", middle, randf_range(0.74, 1.2))
-	for e: Enemy in arena.near(middle, 1.5): # those who weren't fast enough
+	for e: Enemy in arena.near(middle, 1.5): # enemies who weren't fast enough
 		crush(e)
 
 # The panel there is gone, if there was one.
@@ -914,7 +914,7 @@ func crush(e: Enemy) -> void:
 	arena.play("slab_crush", e.position, randf_range(0.8, 1.1))
 	gone_for_good(e)
 
-# Whatever had hold of him, or he of it, has to know first: the display looks at those who stand over you before the next step.
+# Whatever had hold of the enemy, or the enemy had hold of, has to know first: the display looks at the enemies who stand over the player before the next step.
 func gone_for_good(e: Node3D) -> void:
 	fleeing.erase(e)
 	if e is Enemy:
@@ -940,12 +940,12 @@ func arrive() -> void:
 	arena.level.set_meta("noted", true) # nobody will ever see that one again
 	if is_instance_valid(over):
 		arena.mason.clear_away(over)
-	if arena.rig: # what hangs below it would be in your face
+	if arena.rig: # what hangs below the rig would be in the player's face
 		arena.rig.under.hide()
 		arena.rig.under.process_mode = PROCESS_MODE_DISABLED
 	over = arena.come_to(site)
 	arena.city.raise_to(Arena.floor_y(maxi(ready_to, 1)), Arena.ground_plan(arena.tower_seed, maxi(ready_to, 1), 99))
-	arena.city.turn_to(Floors.weather(arena.tower_seed, n)) # you want to see how it leans
+	arena.city.turn_to(Floors.weather(arena.tower_seed, n)) # the player should see how the tower leans
 	sites.erase(n)
 	for c: Vector2i in plans[n].blocked:
 		arena.map[c] = " "
@@ -967,7 +967,7 @@ func arrive() -> void:
 		sites[n - 1].root.show()
 		peep(sites[n - 1].root, n - 1)
 	strip(over, n)
-	for group: String in ["enemies", "bodies", "gibs", "drops"]: # whoever is still two floors up is under all of it
+	for group: String in ["enemies", "bodies", "gibs", "drops"]: # anything still two floors up is under the whole collapse
 		for e in get_tree().get_nodes_in_group(group):
 			if e != arena.player.leech and (e.position.y > Arena.floor_y(n + 2) - 1.5 or e.position.y > Arena.floor_y(n + 1) - 1.5 and Vector2(e.position.x - arena.player.position.x, e.position.z - arena.player.position.z).length() > 7): # or of what's coming down on the one you left
 				gone_for_good(e)
@@ -982,7 +982,7 @@ func arrive() -> void:
 	if arena.wave == 1 and wayout:
 		wayout.open_up()
 
-# Of the floor over you, you only see its underside from now on, and that goes piece by piece as yours does.
+# Of the floor overhead, the player only sees the underside from now on, and the underside goes piece by piece as the player's floor does.
 func strip(above: Node3D, n: int) -> void:
 	lids.clear()
 	var rest := []
@@ -1000,7 +1000,7 @@ func strip(above: Node3D, n: int) -> void:
 		if is_instance_valid(rest[i]):
 			rest[i].hide()
 
-# Your feet find something. A long way down it hurts.
+# The player's feet find something. A long way down the landing hurts.
 func land() -> void:
 	var me = arena.player
 	if not me.is_on_floor():
@@ -1010,7 +1010,7 @@ func land() -> void:
 	fell = me.position.y
 	if far < 3.5 or slope or me.suit or me.flight.how != "" or me.fall.how == "lands":
 		return
-	me.fall.lands(clampf((far - 4) / 6, 0, 1), me.velocity) # on one knee and a fist, and that's what it costs you: time
+	me.fall.lands(clampf((far - 4) / 6, 0, 1), me.velocity) # on one knee and a fist, and the landing costs the player time
 	me.shake = maxf(me.shake, 1.1)
 	arena.play("body_fall", me.position, clampf(1.18 - far * 0.04, 0.7, 1.0))
 	if not me.god:
@@ -1073,7 +1073,7 @@ func let_go() -> void:
 func still() -> bool:
 	return not slope.is_empty() or how == "slide"
 
-# It has gone over you: for a moment you can still get out.
+# The collapse has gone over the player: for a moment the player can still get out.
 func drown(delta: float) -> void:
 	var me = arena.player
 	var n: int = arena.wave
@@ -1099,13 +1099,13 @@ func drown(delta: float) -> void:
 		arena.play("dust_cough", null, randf_range(0.82, 1.15))
 		arena.play("floor_folds", me.position + Vector3.UP * 2, 0.63)
 		if not me.god:
-			me.health = maxi(me.health - 6, mini(me.health, 1)) # it wants you slow, not dead
+			me.health = maxi(me.health - 6, mini(me.health, 1)) # the dust is meant to make the player slow, not dead
 			arena.hud.hurt_flash(randf() * TAU)
 	if drowned > DROWNS and not (me.god and share < 1):
 		bury()
 
-# What a blow does to you on the way down: it costs time more than health, and what kills you is being too late. With nothing left you go
-# over, and that's worse.
+# What a blow does to the player on the way down: the blow costs time more than health, and what kills the player is being too late. With nothing left the player goes
+# over, and going over is worse.
 func takes(damage: int, from: Vector3) -> int:
 	var me = arena.player
 	if how != "run":
@@ -1118,7 +1118,7 @@ func takes(damage: int, from: Vector3) -> int:
 		damage = me.health - 1
 		if me.is_on_floor() and not slope and me.fall.how == "":
 			floors_you(me.position - from)
-			damage = me.health - 20 # you catch your breath down there, or the next touch would do it again
+			damage = me.health - 20 # the player catches a breath down there, or the next touch would floor the player again
 	return damage
 
 # On your back, but not for long: there's no time for that.
@@ -1128,7 +1128,7 @@ func floors_you(way: Vector3) -> void:
 	if fall.how != "":
 		fall.pace = maxf(fall.pace, 1.5)
 
-# Over the edge, and your hand let go. The tower is in pieces: it takes you in again one floor further down, through what was a wall.
+# Over the edge, and the player's hand let go. The tower is in pieces: the tower takes the player in again one floor further down, through what was a wall.
 func falls_past(_delta: float) -> void:
 	var me = arena.player
 	var edge = me.edge
@@ -1159,7 +1159,7 @@ func falls_past(_delta: float) -> void:
 	if not me.god:
 		me.health = maxi(me.health - 12, mini(me.health, 1))
 
-# Dust trickles down somewhere ahead of you, and then what held it.
+# Dust trickles down ahead of the player, and then the piece that held the dust.
 func threaten(delta: float) -> void:
 	var me = arena.player
 	threats -= delta
@@ -1183,7 +1183,7 @@ func threaten(delta: float) -> void:
 			grit.fastest = 4
 			grit.gravity = -9
 			grit.life = 0.8
-		elif was > 0.2: # it lets go, and is down in 0.7 s
+		elif was > 0.2: # the piece lets go, and is down in 0.7 s
 			var stone := Color(Floors.theme(arena.tower_seed, arena.wave).stone)
 			ruins.shard(Transform3D(Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, randf_range(-0.12, 0.12)), l.at + Vector3.UP * 0.22), Vector3(1.9, 0.45, 1.7), stone, 4.3)
 			for k in 3:
@@ -1221,14 +1221,14 @@ func herd() -> void:
 			arena.level.set_meta("woken", up + 1)
 			return
 
-# Where somebody goes who has seen it coming, or null for whoever still wants you (errand in enemy.gd).
+# Where an enemy goes who has seen the collapse coming, or null for an enemy who still wants the player (errand in enemy.gd).
 func errand(e: Enemy) -> Variant:
 	var n := roundi((e.position.y - 0.4) / Arena.FLOOR_H) + 1
 	if n not in plans or how != "run":
 		return null
 	var c: Vector2i = arena.cell_of(e.position)
 	var p: Dictionary = plans[n]
-	e.ground = minf(e.ground, Arena.floor_y(n)) # down there is where it means to go
+	e.ground = minf(e.ground, Arena.floor_y(n)) # down there is where the enemy means to go
 	if e not in fleeing and (n != arena.wave or goes_at(n, c) > front - (top - n) + 0.12):
 		return null
 	if c not in p.dist:
@@ -1244,13 +1244,13 @@ func errand(e: Enemy) -> Variant:
 	var way := (to - e.position) * Vector3(1, 0, 1)
 	return way.normalized() * (1.0 if e in fleeing else 1.6)
 
-# --- The end of it ---
+# --- The end of the collapse ---
 
 # Whether everybody has either got out or been buried, and you've seen what became of you.
 func settled() -> bool:
 	return arena.over_time > (6.0 if how == "out" else 2.5) and still_in_there() < 0 and (not arena.hud.grave or arena.hud.grave.is_written())
 
-# A friend who's still running, or -1. Only those who were there when it was rung, and whoever has left doesn't count.
+# A friend who's still running, or -1. Only friends who were there when the bell was rung, and a friend who has left doesn't count.
 func still_in_there() -> int:
 	if arena.coop:
 		for id: int in crew:
@@ -1264,7 +1264,7 @@ func all_fates() -> Dictionary:
 		all[arena.coop.net.me] = how == "out"
 	return all
 
-# Your line was gone for a while: what became of the others, and they may not have heard about you.
+# The player's line was gone for a while: what became of the friends, and the friends may not have heard about the player.
 func catch_up(all: Variant) -> void:
 	if all is Dictionary:
 		for id: Variant in all:
@@ -1334,7 +1334,7 @@ func _process(delta: float) -> void:
 	arena.gloom = minf(arena.gloom, 0.3)
 	if arena.city.is_below():
 		return
-	# The nearer it is, the less you see, the more shakes.
+	# The nearer the collapse is, the less the player sees, the more shakes.
 	var mine: float = top - n + 0.9 * (goes_at(n, arena.cell_of(arena.player.position)) if n in plans else 0.0)
 	var near := clampf(1.15 - (mine - front) / 1.1, 0, 1) if t > HEAD_START * 0.6 else 0.15
 	var deep := smoothstep(0, 0.35, drowned)

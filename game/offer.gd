@@ -1,8 +1,8 @@
 extends Node3D
-# Somebody dead on his knees who holds a gun out to you. As long as you have nothing but your pistol, the gun after a floor isn't on a
-# board behind the coffins: he comes up out of the ground on your way there, in a light of his own, turns to you wherever you go, and lifts
-# it to you. What you can't pay he pulls back. Once you have it his hands are empty, and he goes back down.
-# It's a stand like any other (shop.gd, kind "gun"), and this is only what it looks like, and where it stands (`spot`).
+# A dead man kneeling who holds a gun out to the player. As long as the player has nothing but the pistol, the gun after a floor isn't on a
+# board behind the coffins: the dead man comes up out of the ground on the player's way there, under a lantern, turns to the player wherever the player goes, and lifts
+# the gun to the player. What the player can't pay the dead man pulls back. Once the player has the gun the dead man's hands are empty, and the dead man goes back down.
+# The offer is a stand like any other (shop.gd, kind "gun"), and this script is only what the dead man looks like, and where the dead man stands (`spot`).
 
 const Arena := preload("res://game/arena.gd")
 const Rest := preload("res://game/rest.gd")
@@ -10,33 +10,33 @@ const Bodies := preload("res://game/bodies.gd")
 const Guns := preload("res://game/guns.gd")
 const Floors := preload("res://game/floors.gd")
 const FLAT := Vector3(1, 0, 1)
-const LONG := 1.12 # metres his gun is, a little more than it really is, because you should see it from far off
-const HOLDS := Vector3(0, 1.62, -0.3) # where, with your side in front of him
-const GIVES := 1.3 # seconds his hands stay up once they're empty
-const AWAY := 3.4 # metres from you when he comes up, at least
-const BESIDE := 1.7 # and from the way you go, so that he isn't in it
+const LONG := 1.12 # metres the offered gun is, a little more than the real length, because the player should see the gun from far off
+const HOLDS := Vector3(0, 1.62, -0.3) # where, with the gun's side in front of the dead man
+const GIVES := 1.3 # seconds the dead man's hands stay up once the hands are empty
+const AWAY := 3.4 # metres from the player when the dead man comes up, at least
+const BESIDE := 1.7 # and from the way the player goes, so that the dead man isn't in the way
 
 var arena: Node3D
 var gun: Node3D
 var tag: Node3D
-var body: Array = [] # [piece, joint, which way it hangs, its front]
+var body: Array = [] # [piece, joint, which way the piece hangs, the piece's front]
 var head := {}
 var arms: Array = [] # Rest.Limb, left and right
-var lantern := Node3D.new() # over his head, on a gallows of its own
+var lantern := Node3D.new() # over the dead man's head, on a separate gallows
 var lamp := OmniLight3D.new()
 var t := 0.0
-var lifts := 0.0 # how far he holds it out, 0 to 1
-var bows := 1.0 # how far his head hangs
+var lifts := 0.0 # how far the dead man holds the gun out, 0 to 1
+var bows := 1.0 # how far the dead man's head hangs
 var rattle := 0.0
-var shrinks := 0.0 # seconds he holds it back
-var empty := -1.0 # seconds since you took it
+var shrinks := 0.0 # seconds the dead man holds the gun back
+var empty := -1.0 # seconds since the player took the gun
 var tips: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
 # You're climbing with what you began with.
 static func needed(p: CharacterBody3D) -> bool:
 	return p.guns.size() == 1 and p.guns[0].id == "pistol" and p.guns[0].get("level", 0) == 0
 
-# On your way to the stairs, where you see him from afar: in front of the coffins or beside the stairs, where nothing else may stand.
+# On the player's way to the stairs, where the player sees the dead man from afar: in front of the coffins or beside the stairs, where nothing else may stand.
 static func spot(arena: Node3D) -> Vector3:
 	var p: Vector3 = arena.player.position
 	var view: Vector3 = (-arena.player.basis.z * FLAT).normalized()
@@ -58,7 +58,7 @@ static func spot(arena: Node3D) -> Vector3:
 				if off.length() < AWAY:
 					continue
 				var beside := 9.0
-				var comes := 0 # how far along your way you pass him
+				var comes := 0 # how far along the way the player passes the dead man
 				for i in way.size():
 					var far: float = ((way[i] - at) * FLAT).length()
 					if far < beside:
@@ -68,7 +68,7 @@ static func spot(arena: Node3D) -> Vector3:
 				var sees := func(from: Vector3) -> bool: # past the other stands, which aren't there yet
 					return stands.all(func(s: Vector3) -> bool: return ((Geometry3D.get_closest_point_to_segment(s * FLAT, from * FLAT, at * FLAT) - s) * FLAT).length() > 1.2) \
 							and arena.ray(from * FLAT + Vector3.UP * (ground + 1.6), at * FLAT + Vector3.UP * (ground + 1.6), Arena.WORLD).is_empty()
-				if off.length() < 14 and sees.call(p): # you see him from where you are
+				if off.length() < 14 and sees.call(p): # the player sees the dead man from where the player is
 					good += 1.5 + 1.5 * view.dot(off.normalized())
 				for i in range(0, way.size() - 2): # or on your way, straight ahead
 					var to: Vector3 = (at - way[i]) * FLAT
@@ -94,12 +94,12 @@ func _init(from: Node3D, item: String) -> void:
 		arms.append(Rest.Limb.new([piece(look, "arm%d" % side), piece(look, "hand%d" % side)]))
 	gun = Guns.displayed(item, 0, LONG)
 	add_child(gun)
-	tag = Node3D.new() # what he wants for it
+	tag = Node3D.new() # what the dead man wants for the gun
 	tag.add_child(Arena.mesh_box(Vector3(0.012, 0.16, 0.012), Arena.matte(Color("8a7a58")), Vector3(0, 0.17, 0)))
 	tag.add_child(Arena.mesh_box(Vector3(0.44, 0.2, 0.014), Arena.matte(Color("e2d6b0"))))
 	tag.add_child(Arena.mesh_box(Vector3(0.05, 0.05, 0.02), Arena.matte(Color("5a4a30")), Vector3(0, 0.07, 0)))
 	add_child(tag)
-	for side: float in [1, -1]: # you may come from behind him
+	for side: float in [1, -1]: # the player may come from behind the dead man
 		var price := Label3D.new()
 		price.text = "$%d" % Guns.ALL[item].price
 		price.font_size = 40
@@ -128,13 +128,13 @@ func _init(from: Node3D, item: String) -> void:
 	beam.call(Vector3(0.81, 2.35, 0.43), Vector3(0.42, 2.9, -0.02), 0.07)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(item)
-	for k in 22: # the ground he came up through
+	for k in 22: # the ground the dead man came up through
 		var a := k * 2.399
 		var far := rng.randf_range(0.5, 0.85)
 		var it := Arena.mesh_box(Vector3.ONE * rng.randf_range(0.1, 0.24), Arena.matte(Color(["3a2818", "261a10", "4a3420"][k % 3])), Vector3(cos(a) * far, 0.03, sin(a) * far + 0.1))
 		it.rotation = Vector3(rng.randf(), rng.randf() * TAU, rng.randf())
 		add_child(it)
-	for k in 6: # and what burns around him
+	for k in 6: # and the candles that burn around the dead man
 		var a := PI + (k - 2.5) * 0.42
 		var at := Vector3(sin(a) * 0.92, 0, cos(a) * 0.92)
 		var high := rng.randf_range(0.1, 0.26)
@@ -149,7 +149,7 @@ func piece(look: int, part: String) -> Dictionary:
 	add_child(bone.mesh)
 	return bone
 
-# Which way he looks when he comes up.
+# Which way the dead man looks when the dead man comes up.
 func faces(at: Vector3) -> void:
 	var to: Vector3 = (at - global_position) * FLAT
 	if to.length() > 0.1:
@@ -160,7 +160,7 @@ func _process(delta: float) -> void:
 	var p = arena.player
 	var to: Vector3 = (p.position - global_position) * FLAT
 	var far := to.length()
-	if empty < 0 and to.length() > 0.3: # on his knees, in jerks
+	if empty < 0 and to.length() > 0.3: # kneeling, in jerks
 		var off := wrapf(atan2(-to.x, -to.z) - global_rotation.y, -PI, PI)
 		global_rotation.y += off * (1 - exp(-delta * (0.6 + 3.2 * maxf(sin(t * 5.0), 0))))
 	shrinks = maxf(shrinks - delta, 0)
@@ -200,7 +200,7 @@ func _process(delta: float) -> void:
 		tips[side] = grip if not tips[side].is_finite() else tips[side].lerp(grip, 1 - exp(-delta * 14))
 		arms[side].pose(global_transform * shoulder, global_transform * tips[side], global_basis * Vector3(s * 0.7, -0.5, 0.3))
 
-# In his own space.
+# In the dead man's own space.
 func put(bone: Dictionary, joint: Vector3, d: Vector3, front: Vector3) -> void:
 	Rest.Limb.put(bone, global_transform * joint, global_basis * d, global_basis * front)
 
@@ -210,7 +210,7 @@ func refuses() -> void:
 		arena.play("gun_withheld", global_position + Vector3.UP)
 	shrinks = 1.3
 
-# It's yours.
+# The gun belongs to the player.
 func gives() -> void:
 	arena.play("empty_gloves", global_position + Vector3.UP)
 	empty = 0.0

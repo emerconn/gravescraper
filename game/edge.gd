@@ -1,13 +1,13 @@
 extends RefCounted
-# The edge of the tower, for you too. A blow with weight behind it, a jump or your own dodge takes you over it, never a step. You always
-# catch it: your left hand slams onto the stone, your whole weight comes down on that arm, and there you hang, 120 metres over the
-# street, with a gun in the other hand (onehand.gd). They come to the edge and lean over it, or climb onto it and lift a boot (tread.gd).
-# F takes one of them by the ankle, V kicks, A and D take you along, Space pulls you up, and when your hand has slid off the stone
+# The edge of the tower, for the player too. A blow with weight behind the blow, a jump or the player's own dodge takes the player over the edge, never a step. The player always
+# catches the edge: the left hand slams onto the stone, the player's whole weight comes down on that arm, and there the player hangs, 120 metres over the
+# street, with a gun in the other hand (onehand.gd). Zombies come to the edge and lean over the edge, or climb onto the stone and lift a boot (tread.gd).
+# F takes a zombie by the ankle, V kicks, A and D take the player along, Space pulls the player up, and when the player's hand has slid off the stone
 # you fall (`lets_go`).
 #
 # You yourself (`me.position`) never leave the roof: you stay right inside the edge without a body to bump into, so everything that asks
 # which cell you're on, or where to go to get you, finds you there. Only what you see and what's seen of you hangs outside: `eyes`,
-# and with them your arms, your gun and your legs. So use `me.camera` for where you really are.
+# and with the eyes the player's arms, gun and legs. So use `me.camera` for where the player really is.
 #
 # `s` is where your hand is along the edge, in metres from where you went over, `off` points away from the tower, `along` to your right
 # when you look at the wall, and `top(s)` is the outer rim of the stone.
@@ -16,41 +16,41 @@ const Arena := preload("res://game/arena.gd")
 const Tread := preload("res://game/tread.gd")
 const Wrist := preload("res://game/wrist.gd")
 const FLAT := Vector3(1, 0, 1)
-const REACH := 0.62 # metres from your middle to where the floor ends, when you meet it
-const HARD := 4.4 # metres a second a blow has to add, to take you over. Being hit by one of them adds up to 2.6
+const REACH := 0.62 # metres from the player's middle to where the floor ends, when the player meets the edge
+const HARD := 4.4 # metres a second a blow has to add, to take the player over. A zombie's hit adds up to 2.6
 const FLUNG := 0.85 # seconds you go on flying after that
-const RUN_UP := 0.55 # metres a dodge needs before it carries you over a parapet
-const MEANT := 0.5 # and how much you have to look out over it: the cosine of 60 degrees. If not, the stone holds you
+const RUN_UP := 0.55 # metres a dodge needs before the dodge carries the player over a parapet
+const MEANT := 0.5 # and how much the player has to look out over the parapet: the cosine of 60 degrees. If not, the stone holds the player
 const TIMES := {over = 0.74, turns = 0.2, catches = 0.5, up = 1.2, falls = 1.7, shuffle = 0.4}
-const SKIDS := 0.16 # metres your hand slides over the stone before it holds
+const SKIDS := 0.16 # metres the player's hand slides over the stone before the hand holds
 const LASTS := 23.0 # seconds you can hang still
 const KICKS := [0.0028, 0.0165] # of your grip, times how hard your gun kicks (KICK in player.gd), for each shot: a light gun and a heavy one
-const LAST := 0.34 # of your grip, from where on it shows how bad it is
+const LAST := 0.34 # of the player's grip, from where on the hand shows how bad the grip is
 const LOOKS := 0.25 # and here your eyes go up to your hand, once
 const COMES_BACK := 14.0 # seconds on your feet until your arm is as good as new
-const LONG := [0.73, 0.61] # from your shoulder to your wrist: worn out it's drawn straight and you hang low, at first you still hold yourself up
+const LONG := [0.73, 0.61] # from the player's shoulder to the wrist: a worn out arm is drawn straight and the player hangs low, at first the player still holds the body up
 const CLEAR := [0.34, 0.46] # metres from the wall to your eyes, at least: worn out, and at first
 const DEEP := [-0.03, 0.05] # and how far in on the stone your hand is
-const HEAVE := 0.52 # metres each time you move it along
-const COSTS := {stamp = 0.15, claw = 0.03, blow = 0.1, fist = 0.2, acid = 0.02, shuffle = 0.012, ankle = 0.075, arm = 0.045, tug = 0.05} # of your grip. ankle: all of him hangs on it
-const RESTS := 1.6 # seconds until the next one comes, once you've shot one of them down
+const HEAVE := 0.52 # metres each time the player moves the hand along
+const COSTS := {stamp = 0.15, claw = 0.03, blow = 0.1, fist = 0.2, acid = 0.02, shuffle = 0.012, ankle = 0.075, arm = 0.045, tug = 0.05} # of the player's grip. ankle: the zombie's whole weight hangs on the grip
+const RESTS := 1.6 # seconds until the next zombie comes, once the player has shot a zombie down
 const STEADY := 2.0 # and in which nobody throws you over again after you've climbed up
-const FELL := 40 # health it costs you to fall, until falling is a part of the run
+const FELL := 40 # health a fall costs the player, until falling is a part of the run
 const POST := 0.8 # metres you keep from a lamp on the parapet
-# Up again with somebody waiting there: you kick off the wall, swing out over the street and come up over the stone boots first. far:
-# metres, and he's waiting. winds: seconds, angle: how far out. over: seconds until you're above them, lifts: metres above the roof.
+# Up again with a zombie waiting there: the player kicks off the wall, swings out over the street and comes up over the stone boots first. far:
+# metres within which the zombie waits. winds: seconds, angle: how far out. over: seconds until the player is above the zombies, lifts: metres above the roof.
 # up: metres a second from there, and in: how far onto the roof you go, the furthest that has a floor.
 const SWINGS := {far = 4.5, winds = 0.7, angle = 1.3, over = 0.34, lifts = 1.0, up = 3.6, into = [2.1, 1.6, 1.0], costs = 0.14, wide = 1.7}
 const EYES := Vector3(0.22, 0.09, -0.08) # from the shoulder you hang by to your eyes, the way you face
-const HIPS := 0.74 # how far those are under your eyes
-const HOLDS := 1.3 # seconds a friend has you by the wrist before they pull
+const HIPS := 0.74 # how far the hips are under the player's eyes
+const HOLDS := 1.3 # seconds a friend has the player by the wrist before the friend pulls
 const SWAYS := 1.6 # seconds before you sway again at an open edge
-const SLOPE := 20.0 # degrees the floor has to lean, and you slide off it (lean.gd)
-const BIG := 3.4 # metres an explosion reaches that takes you over. Smaller ones only make you sway
-const PINNED := 0.3 # seconds with your weight against the parapet, until the tag says you could go over it
-const STAYS := 5.0 # and until it does without anybody being after you
+const SLOPE := 20.0 # degrees the floor has to lean before the player slides off the floor (lean.gd)
+const BIG := 3.4 # metres an explosion reaches that takes the player over. Smaller explosions only make the player sway
+const PINNED := 0.3 # seconds with the player's weight against the parapet, until the tag says the player could go over the parapet
+const STAYS := 5.0 # and until the tag says so without any enemy being after the player
 const CORNERED := 5.0 # metres; who's that near is after you
-const TEACHES := 2 # times it says what you can do
+const TEACHES := 2 # times the tag says what the player can do
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -67,48 +67,48 @@ var deep := 0.0
 var floor_no := 0 # of a rig: -1 below, 1 above
 var level: Node3D
 var s := 0.0
-var hop := Vector2.ZERO # your hand on its way along: from, to
+var hop := Vector2.ZERO # the player's hand on the way along: from, to
 var hopped := 9.0 # seconds since that began
 # Your arm
 var grip := 1.0
-var seen_grip := 1.0 # what you see of it. It goes in jerks
+var seen_grip := 1.0 # what the player sees of the grip. The seen grip goes in jerks
 var shot := 9.0 # seconds since you last fired
 var draught: Node
 var grunt := 2.0
 var slides := false # your hand does, right now
 var looks := 0.0 # seconds your eyes still go to your hand
 var looked := false
-var owed := 0 # what they paid you while you hung there. You get it on your feet
+var owed := 0 # what kills paid the player while the player hung there. The player gets the money when standing again
 var eyes := Vector3.ZERO
 var eyes_was := Vector3.ZERO
-var from := Vector3.ZERO # where they were when it began
+var from := Vector3.ZERO # where the eyes were when the move began
 var to := Vector3.ZERO # and where you'll stand
-var pace_up := 1.0 # how much faster you come up, with somebody to pull
+var pace_up := 1.0 # how much faster the player comes up, with a friend to pull
 var swing := Arena.Player.Spring.new(15, 1.7) # how far you swing from where you'd hang
 var drop := Arena.Player.Spring.new(130, 11) # your arm gives and takes: y
-var hand := Transform3D() # the glove, and where it was a step ago
+var hand := Transform3D() # the glove, and where the glove was a step ago
 var hand_was := Transform3D()
-var patch: MeshInstance3D # leather on the back of it, which you look at from below
+var patch: MeshInstance3D # leather on the back of the glove, which the player looks at from below
 var glow: OmniLight3D # the street's, from below, or you couldn't tell a black boot from the night
-var skin: MeshInstance3D # and your wrist, once it has come out of your sleeve
+var skin: MeshInstance3D # and the player's wrist, once the wrist has come out of the sleeve
 var yaw_left := 0.0 # radians your arm still turns you round by
 var pitch_left := 0.0
 var turned := 0.0 # share of that
-var turns_in := 0.62 # seconds it takes
+var turns_in := 0.62 # seconds the turn takes
 var roll := 0.0 # of what you see, on your way over
 var nod := 0.0
 var spins := 1.0 # to which side
 var legs := [Arena.Player.Spring.new(24, 2.2), Arena.Player.Spring.new(19, 1.9)] # right and left, behind the rest of you
 var kicked := 9.0 # seconds since you kicked with your right one
-var swung := -1.0 # seconds since you kicked off the wall to get up over them. -1: you haven't
+var swung := -1.0 # seconds since the player kicked off the wall to get up over the zombies. -1: the player hasn't
 var vaults := false # and you're on your way over the stone
 var struggles := 0.0 # how much your legs work, 0-1
-# Those who are after you
-var above: Array[Tread] = [] # on the stone, or bent over it
-var below: Array[Tread] = [] # on your leg, the first one on you and the next one on him
-var taken: Tread # whom you have by the ankle
+# The zombies who are after the player
+var above: Array[Tread] = [] # on the stone, or bent over the stone
+var below: Array[Tread] = [] # on the player's leg, the first zombie on the player and the next zombie on the first zombie
+var taken: Tread # the zombie the player has by the ankle
 var look_again := 0.0
-var own := false # it's really you they hit, and not the roof where you stand for everybody else
+var own := false # the zombies really hit the player, and not the roof where the player stands for everybody else
 # Before you go
 var flung := Vector3.ZERO # a blow threw you that way
 var flung_for := 0.0
@@ -120,7 +120,7 @@ var pinned := 0.0 # seconds you've been pushing against an edge
 var spaced := 0.0 # seconds Space has been down
 var jumped := false
 var swayed := 9.0
-var quiet := 0.0 # seconds until somebody else comes
+var quiet := 0.0 # seconds until another zombie comes
 var asked := -1 # the friend who reached for you while you were still on your way
 var by := -1 # and the one who has you by the wrist
 var by_for := 0.0
@@ -141,7 +141,7 @@ func top(at: float) -> Vector3:
 func inside(at: float) -> Vector3:
 	return foot + along * at - off * 0.46
 
-# How bad it is: your heart pounds and the rest of the world goes quiet (arena.listen).
+# How bad the player's grip is: the player's heart pounds and the rest of the world goes quiet (arena.listen).
 func worn() -> float:
 	return 0.0 if how in ["", "up"] else 0.8 if how == "over" else 1.0 if how == "falls" else smoothstep(0.75, 0.15, grip) * 0.95
 
@@ -154,7 +154,7 @@ func wind() -> float:
 func stands(c: Vector2i, no: int) -> bool:
 	return arena.map.get(c, " ") not in " #c/" if no == 0 else arena.rig != null and Vector3i(c.x, no, c.y) in arena.rig.rig.decks
 
-# Whether you can hold on to it from outside there. Along a wall you can, though there's no way up.
+# Whether the player can hold on to the edge from outside there. Along a wall the player can, though there's no way up.
 func goes_on(c: Vector2i, no: int) -> bool:
 	return arena.map.get(c, " ") != " " if no == 0 else stands(c, no)
 
@@ -189,10 +189,10 @@ func is_way_on(c: Vector2i, way: Vector2i, no: int) -> bool:
 	return no == 0 and [c, way] in r.gates or no != 0 and r.ramps.any(func(p: Dictionary) -> bool:
 		return p.top == c and p.way == way and p.level == no or p.top + p.way * (arena.rig.LONG + 1) == c and p.way == -way and p.level - 1 == no)
 
-# What stands there, and whether there's nothing but air behind it.
+# What stands there, and whether there's nothing but air behind the edge.
 func look_at_edge(at: Vector3, out: Vector3) -> Dictionary:
 	var post: float = arena.post_by(at, out)
-	if absf(post) < POST: # past it, and not through it
+	if absf(post) < POST: # past the lamp post, and not through the post
 		at -= out.cross(Vector3.UP) * (POST - absf(post)) * (signf(post) if post else 1.0)
 		var c := Vector2i(floori((at.x - out.x * 0.3) / Arena.CELL), floori((at.z - out.z * 0.3) / Arena.CELL))
 		if not stands(c, 0) or arena.map.get(c + Vector2i(roundi(out.x), roundi(out.z)), " ") != " ":
@@ -200,7 +200,7 @@ func look_at_edge(at: Vector3, out: Vector3) -> Dictionary:
 	var stone: Dictionary = arena.ray(at + out * 0.45 + Vector3.UP * 2.6, at + out * 0.45 + Vector3.DOWN * 0.3, Arena.WORLD)
 	var tall := clampf(stone.position.y - at.y, 0, 9) if stone else 0.0
 	var wide := Arena.PARAPET_W if stone else 0.0
-	if tall > Arena.PARAPET_H + 0.15: # a lamp stands on it, or it's a wall
+	if tall > Arena.PARAPET_H + 0.15: # a lamp stands on the stone, or the stone is a wall
 		return {}
 	var lip := at + out * wide + Vector3.UP * tall
 	if arena.ray(at - out * 0.3 + Vector3.UP * (tall + 0.6), lip + out * 1.1 + Vector3.UP * 0.6, Arena.WORLD) \
@@ -234,7 +234,7 @@ func holds_at(at: float) -> bool:
 	var here := top(s) + off * 0.4 + Vector3.DOWN * 0.4
 	return not arena.ray(here, lip + off * 0.4 + Vector3.DOWN * 0.4 + along * 0.3 * signf(at - s), Arena.SOLID)
 
-# The same for whoever stands or lies on it: not where a lamp is.
+# The same for a zombie who stands or lies on the stone: not where a lamp is.
 func has_room(at: float) -> bool:
 	return holds_at(at) and (floor_no != 0 or absf(arena.post_by(top(at), off)) > POST / 2)
 
@@ -259,7 +259,7 @@ func room(near := 1.0) -> Vector3:
 				return inside(at) - off * back
 	return Vector3.INF
 
-# The nearest one to you, for the console and the tests: where you'd stand, and what `find` says about it.
+# The edge nearest to the player, for the console and the tests: where the player would stand, and what `find` says about the edge.
 func nearest(no := 0, from_here := Vector3.INF) -> Array:
 	arena = me.arena
 	var here: Vector3 = from_here if from_here.is_finite() else me.position
@@ -293,7 +293,7 @@ func watch(delta: float) -> void:
 	if how == "":
 		grip = minf(grip + delta / COMES_BACK, 1)
 	var push: Vector3 = (me.velocity - left_at) * FLAT
-	if push.length() > HARD and me.dodging <= 0 and me.velocity.dot(push) > push.length() * 2: # it has to move you, not only stop you
+	if push.length() > HARD and me.dodging <= 0 and me.velocity.dot(push) > push.length() * 2: # the blow has to move the player, not only stop the player
 		flung = me.velocity
 		flung_for = FLUNG
 	if me.dodging > 0:
@@ -303,7 +303,7 @@ func watch(delta: float) -> void:
 		stopped = false
 	if me.is_on_floor():
 		jumped = false
-	if how or me.suit or me.down or arena.over or me.flight.how: # that has its own way of getting you here
+	if how or me.suit or me.down or arena.over or me.flight.how: # flight.gd has another way of getting the player here
 		pinned = 0.0
 		return
 	leans_on(delta)
@@ -322,7 +322,7 @@ func watch(delta: float) -> void:
 	elif jumped and me.velocity.dot(me.velocity_was) > 0 and (me.velocity * FLAT).length() > 1.6 and me.in_air > 0.05:
 		meets(me.velocity, "jump")
 
-# Call this when you've changed `me.velocity` yourself and it was no blow: a step after somebody you've pushed, a lunge.
+# Call `yours` after code has changed `me.velocity` without a blow: a step after an enemy the player has pushed, a lunge.
 func yours() -> void:
 	left_at = me.velocity
 
@@ -330,7 +330,7 @@ func meets(way: Vector3, what: String) -> bool:
 	var e := find(me.position, way, REACH + way.length() / 60)
 	return not e.is_empty() and goes(e, what)
 
-# You went for it without looking, and the stone is in the way. That close.
+# The player went for the edge without looking, and the stone is in the way. That close.
 func holds_you(e: Dictionary) -> void:
 	stopped = true
 	me.dodging = minf(me.dodging, 0.06)
@@ -348,7 +348,7 @@ func wish() -> Vector3:
 	var keys := Input.get_vector("left", "right", "forward", "back")
 	return (me.basis * Vector3(keys.x, 0, keys.y)).normalized() if keys.length() > 0.4 else Vector3.ZERO
 
-# You push against it, or they push you, and there's one way left.
+# The player pushes against the parapet, or zombies push the player, and there's one way left.
 func leans_on(delta: float) -> void:
 	var way := wish()
 	if way == Vector3.ZERO or not me.is_on_floor() or me.dodging > 0 or (me.velocity * FLAT).length() > 2.5:
@@ -359,9 +359,9 @@ func leans_on(delta: float) -> void:
 	if pinned > 0:
 		pinned += delta
 
-# Space, while you push towards it: over it you go, also from a standstill, and also backwards. True if that's what happened.
+# Space, while the player pushes towards the edge: over the edge the player goes, also from a standstill, and also backwards. True if the player went over.
 func vault() -> bool:
-	if how or me.suit or spaced > 0.03: # only when you press it, not while you hold it down
+	if how or me.suit or spaced > 0.03: # only when the player presses Space, not while the player holds Space down
 		return false
 	var way := wish()
 	var e := find(me.position, way, REACH + 0.2)
@@ -370,22 +370,22 @@ func vault() -> bool:
 	arena.hud.learn.call("vault")
 	return true
 
-# What the tag says before that: when they've got you with your back to it, or you've looked over it for a while and stay there. Never above
-# somebody who hangs on that wall: you were sent there to look at him, and whoever does what a tag says would jump off the tower.
+# What the tag says before the vault: when zombies have the player's back against the edge, or the player has looked over the edge for a while and stays there. Never above
+# a zombie who hangs on that wall: the game sent the player there to look at the zombie, and a player who does what a tag says would jump off the tower.
 func offers() -> String:
 	if pinned < PINNED or how or arena.hud.learnt("vault") >= TEACHES or not me.holds.can_you(me.Holds.JUMP) or arena.debt.climbing.any(func(r: Dictionary) -> bool: return r.by == arena.debt.me()):
 		return ""
 	var after_you: bool = arena.near(me.position, CORNERED).any(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0 and not e.parts and not e.upset)
 	return "[SPACE] Over the edge, and hang there by one hand" if after_you or pinned > STAYS else ""
 
-# Something hits you while you stand near an edge: a blast, the wind of a KABOOM, a friend. Returns whether that takes you over it.
+# A blow hits the player near an edge: a blast, the wind of a KABOOM, a friend. Returns whether the blow takes the player over the edge.
 func shoved(way: Vector3, what := "blow", near := 1.5) -> bool:
 	if how or me.suit or me.down or me.arena.over or steady > 0:
 		return false
 	var e := find(me.position, way, near)
 	return not e.is_empty() and goes(e, what)
 
-# An explosion, if you can see it from where you are. Small ones only make you sway, or your own gun would throw you over.
+# An explosion, if the player can see the explosion from where the player is. Small explosions only make the player sway, or the player's own gun would throw the player over.
 func blast(at: Vector3, reach: float, big := false) -> void:
 	var by_it: Vector3 = (me.position - at) * FLAT
 	if how or by_it.length() > reach * 0.85 or absf(me.position.y + 0.9 - at.y) > reach or me.arena.ray(at, me.position + Vector3.UP * 1.1, Arena.WORLD):
@@ -396,7 +396,7 @@ func blast(at: Vector3, reach: float, big := false) -> void:
 		me.body.speed += into * 1.2
 		me.neck.speed += Vector3(into.z * 1.3, 0, -into.x * 1.3)
 
-# You walk up to one with nothing on it: your foot finds where it ends, your arms come up and you sway back.
+# The player walks up to an edge with no parapet: the player's foot finds where the floor ends, the arms come up and the player sways back.
 func sways(way: Vector3) -> void:
 	if swayed < SWAYS or not me.is_on_floor() or how:
 		return
@@ -417,7 +417,7 @@ func sways(way: Vector3) -> void:
 # --- Over ---
 
 func goes(e: Dictionary, what: String) -> bool:
-	var his: Node3D = me.flight.throat_you_had() # he comes along
+	var his: Node3D = me.flight.throat_you_had() # the zombie held by the throat comes along
 	if not me.holds.take("edge", self):
 		return false
 	foot = e.foot
@@ -482,7 +482,7 @@ func goes(e: Dictionary, what: String) -> bool:
 		glow.omni_attenuation = 0.8
 		glow.light_specular = 0.0
 		me.limbs.add_child(glow)
-	glow.omni_range = 2.6 if not me.last.together else 5.5 # and the face of whoever falls beside you
+	glow.omni_range = 2.6 if not me.last.together else 5.5 # and the face of the friend who falls beside the player
 	glow.light_energy = 1.7 if not me.last.together else 2.4
 	glow.show()
 	patch.show()
@@ -499,7 +499,7 @@ func goes(e: Dictionary, what: String) -> bool:
 	me.flight.takes_along(his)
 	return true
 
-# Your hand is on the stone. On your way over it slides first, and then it holds.
+# The player's hand is on the stone. On the way over the edge the hand slides first, and then the hand holds.
 func catches() -> void:
 	var at := top(s) - off * (0.1 if how != "over" else SKIDS)
 	if how == "over":
@@ -543,7 +543,7 @@ func step(delta: float) -> void:
 	if arena.over and how != "falls":
 		return
 	quiet -= delta
-	if me.recoil.max() > 0.9 and shot > 0.05: # what it costs you is its kick
+	if me.recoil.max() > 0.9 and shot > 0.05: # a shot costs the player as much grip as the shot kicks
 		shot = 0.0
 		var hard: float = me.KICK.get(me.weapon().id, 0.5)
 		if hangs() and by < 0:
@@ -573,7 +573,7 @@ func step(delta: float) -> void:
 	if eyes.distance_to(eyes_was) > 3:
 		eyes_was = eyes
 
-# Over it, past the stone, and down as far as your arm is long. Your hand hits the stone while you still fall, and slides.
+# Over the edge, past the stone, and down as far as the player's arm is long. The hand hits the stone while the player still falls, and slides.
 func fly(delta: float) -> void:
 	me.safe = maxf(me.safe, 0.35)
 	var u := clampf(t / TIMES.catches, 0, 1)
@@ -601,12 +601,12 @@ func fly(delta: float) -> void:
 		if asked >= 0:
 			wrist(asked, 1)
 
-# How far your hand still is from where it will hold.
+# How far the player's hand still is from where the hand will hold.
 func skids() -> float:
 	return SKIDS * (1 - smoothstep(TIMES.catches, TIMES.over, t)) if how == "over" else 0.0
 
-# From your hand down to your shoulder, and from there to your eyes. They go round that shoulder when you look about, so your arm
-# is always as long as it is.
+# From the player's hand down to the shoulder, and from there to the eyes. The eyes go round that shoulder when the player looks about, so the arm
+# always keeps the same length.
 func hangs_at() -> Vector3:
 	var to_eyes: Vector3 = me.basis * EYES
 	var e := smoothstep(0, 1, seen_grip)
@@ -615,7 +615,7 @@ func hangs_at() -> Vector3:
 	var down := sqrt(maxf(lerpf(LONG[0], LONG[1], e) ** 2 - (out + in_by) ** 2, 0.05))
 	return top(s_now()) + off * out + Vector3.DOWN * (down + 0.11 * spent()) + to_eyes
 
-# 0 as long as you can still hold on, and 1 when it's over: your hand turns, your wrist comes out of your sleeve, and all that
+# 0 as long as the player can still hold on, and 1 when the grip is over: the hand turns, the wrist comes out of the sleeve, and all that
 # still holds you is the edge of a glove.
 func spent() -> float:
 	return clampf(1 - seen_grip / LAST, 0, 1) if how in ["hangs", "over"] and by < 0 else 0.0
@@ -623,7 +623,7 @@ func spent() -> float:
 func s_now() -> float:
 	return lerpf(hop.x, hop.y, smoothstep(0.15, 1.2, hopped / TIMES.shuffle)) if hopped < TIMES.shuffle * 1.25 else s
 
-# Where your hand is while it's on its way.
+# Where the player's hand is while the hand is on the way.
 func hand_now() -> float:
 	return lerpf(hop.x, hop.y, smoothstep(0.1, 0.8, hopped / TIMES.shuffle)) if hopped < TIMES.shuffle else s
 
@@ -643,7 +643,7 @@ func hang(delta: float) -> void:
 	var clear := (eyes - top(s)).dot(off)
 	eyes += off * maxf(0.24 - clear, 0)
 	if by >= 0:
-		eyes += (off * 0.2 + Vector3.UP * 0.06) * smoothstep(0, 0.5, by_for) # you hang from them now, out over the street
+		eyes += (off * 0.2 + Vector3.UP * 0.06) * smoothstep(0, 0.5, by_for) # the player hangs from the friend's hand now, out over the street
 		helped(delta)
 		return
 	if swung >= 0:
@@ -658,7 +658,7 @@ func hang(delta: float) -> void:
 			pull_up()
 		elif not swings_up():
 			jerks(0.4)
-	if arena.collapse and Input.is_action_just_pressed("dodge"): # on the way down that's a way as well (collapse.gd)
+	if arena.collapse and Input.is_action_just_pressed("dodge"): # on the way down letting go is a way as well (collapse.gd)
 		lets_go()
 		return
 	hunt(delta)
@@ -729,7 +729,7 @@ func crumbs(at: Vector3, many: int, way := Vector3.ZERO, fast := 1.1) -> void:
 func shuffle(way: float) -> void:
 	if below.size() > 1 or not holds_at(s + HEAVE * way) or stood_on():
 		if hopped > 0.7:
-			hopped = 0.0 # it can't
+			hopped = 0.0 # the hand can't move along
 			hop = Vector2(s, s)
 			swing.speed += along * way * 0.7
 			arena.play("rim_block")
@@ -755,7 +755,7 @@ func shuffle(way: float) -> void:
 
 # --- Up ---
 
-# Whether somebody is on your hand, or would push you back down.
+# Whether a zombie is on the player's hand, or would push the player back down.
 func stood_on() -> bool:
 	return above.any(func(w: Tread) -> bool: return w.treads_on())
 
@@ -766,7 +766,7 @@ func pull_up(quick := 1.0) -> bool:
 	var at := room() if by < 0 else room(2.0)
 	if at == Vector3.INF:
 		return false
-	if by < 0 and blocked(): # they don't let you
+	if by < 0 and blocked(): # the zombies don't let the player up
 		if hopped > 0.6:
 			hopped = 0.0
 			hop = Vector2(s, s)
@@ -781,7 +781,7 @@ func pull_up(quick := 1.0) -> bool:
 	to = at
 	pace_up = quick
 	yaw_left = 0.0
-	pitch_left = -0.3 - me.camera.rotation.x # onto the stone, and over it
+	pitch_left = -0.3 - me.camera.rotation.x # onto the stone, and over the stone
 	turned = 0.0
 	turns_in = 0.62
 	drop.speed = Vector3.ZERO
@@ -792,11 +792,11 @@ func pull_up(quick := 1.0) -> bool:
 	arena.play("elbow_up")
 	return true
 
-# Whether somebody waits for you up there, or won't let you up: climbing you'd be right in the middle of them (the user).
+# Whether a zombie waits for the player up there, or won't let the player up: a climbing player would be right in the middle of the zombies (the user).
 func expected() -> bool:
 	return by < 0 and (blocked() or arena.near(inside(s), SWINGS.far).any(func(e: Node3D) -> bool: return e.health > 0 and e.rising <= 0.6 and e.below <= 0 and not e.lurks and e.frozen <= 0 and not e.parts))
 
-# Both boots against the wall, and off it. Whatever they do meanwhile, you come up.
+# Both boots against the wall, and off the wall. Whatever the zombies do meanwhile, the player comes up.
 func swings_up() -> bool:
 	if by >= 0 or room() == Vector3.INF:
 		return false
@@ -819,7 +819,7 @@ func winds(delta: float) -> void:
 	var u: float = clampf(swung / SWINGS.winds, 0, 1)
 	var angle: float = (SWINGS.angle * sin(clampf((u - 0.16) / 0.84, 0, 1) * PI) - 0.14 * sin(clampf(u / 0.3, 0, 1) * PI)) * lerpf(0.55, 1, arena.hud.movement.value)
 	eyes = top(s) + (eyes - top(s)).rotated(Vector3.DOWN.cross(off).normalized(), angle)
-	if swung - delta < SWINGS.winds * 0.5 and swung >= SWINGS.winds * 0.5: # and now all of it goes back in
+	if swung - delta < SWINGS.winds * 0.5 and swung >= SWINGS.winds * 0.5: # and now the player's whole weight goes back in
 		arena.play("vault_air")
 		yaw_left = 0.0 # you look where you like, and nothing turns you (the user). Only not straight up or down any more
 		pitch_left = clampf(me.camera.rotation.x, -0.35, 0.2) - me.camera.rotation.x
@@ -830,7 +830,7 @@ func winds(delta: float) -> void:
 	else:
 		hunt(delta)
 
-# Whoever stands or lies there has your boots in his face, and goes down past you. Whoever hung on your leg does as well.
+# A zombie who stands or lies there gets the player's boots in the face, and goes down past the player. A zombie who hung on the player's leg does as well.
 func goes_over_them() -> void:
 	swung = -1.0
 	var at := room()
@@ -857,7 +857,7 @@ func goes_over_them() -> void:
 	arena.play("vault_clear")
 	crumbs(top(s), 26, off, 2.4)
 
-# Over the stone, legs first, and high enough to see who's there. From there you fall among them (flight.gd).
+# Over the stone, legs first, and high enough to see which zombies wait there. From there the player falls among the zombies (flight.gd).
 func vault_over(delta: float) -> void:
 	var u: float = clampf(t / SWINGS.over, 0, 1)
 	var above_you: Dictionary = arena.ray(to + Vector3.UP * 1.5, to + Vector3.UP * (me.EYES + SWINGS.lifts + 0.4), Arena.SOLID | Arena.ROOF)
@@ -877,7 +877,7 @@ func vault_over(delta: float) -> void:
 	var far: float = 0.6
 	var way := -off
 	var sight := (-me.basis.z * Vector3(1, 0, 1)).normalized()
-	for to_there: Vector3 in [sight, -off] if sight.dot(-off) > 0.35 else [-off]: # where you look, as far as that's back in
+	for to_there: Vector3 in [sight, -off] if sight.dot(-off) > 0.35 else [-off]: # where the player looks, as far as the look points back in
 		for d: float in SWINGS.into:
 			if far == 0.6 and range(1, int(d / 0.4) + 2).all(func(k: int) -> bool: return stands(Vector2i(floori((there.x + to_there.x * k * 0.4) / Arena.CELL), floori((there.z + to_there.z * k * 0.4) / Arena.CELL)), floor_no)):
 				far = d
@@ -927,7 +927,7 @@ func rise(delta: float) -> void:
 		steady = STEADY
 		me.body.speed.y -= 1.2
 		me.safe = maxf(me.safe, 1.6)
-		if arena.near(me.position, SWINGS.far).any(func(e: Node3D) -> bool: return e.health > 0): # they came while you climbed, or a friend pulled you up among them
+		if arena.near(me.position, SWINGS.far).any(func(e: Node3D) -> bool: return e.health > 0): # the zombies came while the player climbed, or a friend pulled the player up among the zombies
 			me.flight.gives_way(me.position)
 
 # You're on your feet, or somewhere else altogether.
@@ -960,7 +960,7 @@ func ends() -> void:
 	jumped = false
 	paid()
 
-# What those who went past you were worth, now that you can count it.
+# What the zombies who went past the player were worth, now that the player can count the money.
 func paid() -> void:
 	var much := owed
 	owed = 0
@@ -972,7 +972,7 @@ func leave_them() -> void:
 	by = -1
 	asked = -1
 
-# For holds.gd: something stronger has you, or it's over.
+# For holds.gd: something stronger has the player, or the game is over.
 func let_go() -> void:
 	if how in ["", "falls"]:
 		return
@@ -983,7 +983,7 @@ func let_go() -> void:
 
 # --- Down ---
 
-# Your hand comes off the stone. This is where the long fall belongs (last.gd, once it's there): until then it's short, dark, and
+# The player's hand comes off the stone. The long fall belongs here (last.gd, once the long fall is there): until then the fall is short, dark, and
 # you come to by the stairs, badly hurt.
 func lets_go() -> void:
 	if me.last.catches_rope(self):
@@ -1017,7 +1017,7 @@ func fall(delta: float) -> void:
 	eyes = from + off * (0.9 * gone + 1.1 * t) + Vector3.DOWN * minf(8.5 * t * t, 29)
 	roll = 0.4 * gone * spins
 	struggles = 1.0
-	if t > 0.5 and t - delta <= 0.5: # it gets smaller, and then you turn over and see where you're going
+	if t > 0.5 and t - delta <= 0.5: # the hand gets smaller, and then the player turns over and sees the street coming
 		yaw_left = angle_difference(me.rotation.y, atan2(-off.x, -off.z)) + spins * 0.4
 		pitch_left = -1.12 - me.camera.rotation.x
 		turned = 0.0
@@ -1037,7 +1037,7 @@ func fall(delta: float) -> void:
 
 # --- Where all of that puts you ---
 
-# After your head and your gun have moved, so everything else about them stays as it is.
+# After the player's head and gun have moved, so everything else about head and gun stays unchanged.
 func pose() -> void:
 	if helping:
 		helping.pose()
@@ -1059,7 +1059,7 @@ func pose() -> void:
 	else: # your stomach
 		me.camera.fov += 11 * (sin(clampf(t / TIMES.over, 0, 1) * PI) if how == "over" else smoothstep(0, 1.2, t)) * much
 
-# The stone is right before you, so your gun can't point at it: it goes up along the wall, and out of it.
+# The stone is right before the player, so the player's gun can't point at the stone: the gun goes up along the wall, and out of the wall.
 func clear_of_wall() -> void:
 	var view: Basis = me.basis * Basis.from_euler(me.head.rotation) * me.camera.basis
 	var grip_at: Vector3 = eyes + view * me.gun.position
@@ -1078,8 +1078,8 @@ func clear_of_wall() -> void:
 		me.gun.basis = view.inverse() * Basis(Quaternion(way, up.normalized())) * view * me.gun.basis
 	me.gun.position = view.inverse() * (grip_at - eyes)
 
-# Your eyes are on your hand and the stone, whether you want that or not. much: how far they go there now, 0-1.
-# higher: and how far above it you look, in radians.
+# The player's eyes are on the hand and the stone, whether the player wants that or not. much: how far the eyes go there now, 0-1.
+# higher: and how far above the hand the player looks, in radians.
 func faces_hand(much: float, higher := 0.08) -> void:
 	var to: Vector3 = glove().origin - me.camera.global_position
 	me.camera.rotation.x = clampf(lerpf(me.camera.rotation.x, atan2(to.y, maxf(-to.dot(off), 0.12)) + higher, much), -1.5, 1.5)
@@ -1088,7 +1088,7 @@ func looks_up(delta: float) -> void:
 	levels -= delta
 	me.camera.rotation.x = move_toward(me.camera.rotation.x, maxf(me.camera.rotation.x, -0.1), delta * 2.2)
 
-# Every frame: your arm turns you, and your eyes are on their way.
+# Every frame: the arm turns the player, and the player's eyes are on the way.
 func show(part: float, delta: float) -> void:
 	if how == "over":
 		if t > TIMES.turns and turned < 1:
@@ -1106,7 +1106,7 @@ func show(part: float, delta: float) -> void:
 			me.rotate_y(angle_difference(me.rotation.y, atan2(off.x, off.z)) * much)
 		if by < 0:
 			faces_hand(much, 0.08 if looked else 0.32 * smoothstep(0.4, 0.1, looks)) # then to who comes
-		else: # and to whoever has you by it
+		else: # and to the friend who has the player by the hand
 			var face: Vector3 = arena.coop.mates[by].parts[-1].global_position - me.camera.global_position if arena.coop.mates.has(by) else Vector3.UP
 			me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(asin(clampf(face.normalized().y, -1, 1)), -0.2, 1.2), much)
 	elif turned < 1:
@@ -1126,16 +1126,16 @@ func show(part: float, delta: float) -> void:
 func glove() -> Transform3D:
 	return hand_was.interpolate_with(hand, clampf(Engine.get_physics_interpolation_fraction(), 0, 1)) if not Engine.is_in_physics_frame() else hand
 
-# Round the rim of the stone, deep at first, and only just hooked over it when it has nearly slid off: then it's turned sideways, with
-# half of it over nothing. The arm trembles, not what you see. in_by: how far in it is while it still slides.
+# Round the rim of the stone, deep at first, and only just hooked over the rim when the hand has nearly slid off: then the hand is turned sideways, with
+# half of the hand over nothing. The arm trembles, not what the player sees. in_by: how far in the hand is while the hand still slides.
 func on_stone(at: float, in_by := 0.0) -> Transform3D:
 	var e := smoothstep(0, 1, seen_grip)
 	var last := spent()
 	var load := (0.25 + 0.75 * (1 - grip)) * (1.6 if shot < 0.4 else 1.0) + 0.5 * below.size() + 1.4 * last
 	var shaking := sin(t * 61) * 0.6 + sin(t * 47 + 1) * 0.5 + randfn(0, 0.3)
-	var up := lerpf(lerpf(1.2, 0.5, e), 0.1, smoothstep(0, 0.08, in_by)) # how steeply it points
+	var up := lerpf(lerpf(1.2, 0.5, e), 0.1, smoothstep(0, 0.08, in_by)) # how steeply the hand points
 	var way := -off * cos(up) + Vector3.UP * sin(up)
-	var out := off * sin(up) + Vector3.UP * cos(up) # its back
+	var out := off * sin(up) + Vector3.UP * cos(up) # the back of the hand
 	var on: Transform3D = me.limbs.facing_it(top(at) + way * lerpf(-0.05, 0.035, e) + out * 0.02 - off * in_by + (off * 0.025 + Vector3.DOWN * 0.05) * last + along * shaking * 0.0028 * load, -out, way)
 	on.basis = Basis(off, 0.16 + shaking * 0.035 * load) * Basis(out, -1.1 * last) * on.basis
 	return on
@@ -1153,19 +1153,19 @@ func reach_for(delta: float) -> Transform3D:
 		return me.last.on_the_rope()
 	var on := on_stone(s)
 	match how:
-		"over": # it gropes about in front of you, and then it comes down on the stone
+		"over": # the hand gropes about in front of the player, and then the hand comes down on the stone
 			var u := smoothstep(0.26, TIMES.catches, t)
 			var open: Transform3D = me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9 + sin(t * 19) * 0.25, 0.25, 0.3)), Vector3(-0.17 + sin(t * 13) * 0.05, 0.03 + sin(t * 17) * 0.04, -0.46))
 			var there := on_stone(s, skids())
 			there = open.interpolate_with(there, u)
 			there.origin += Vector3.UP * 0.12 * sin(u * PI)
 			return there
-		"falls": # it reaches for you
+		"falls": # the hand reaches for the player
 			if me.last.how == "falls":
 				return me.last.palm()
 			return me.camera.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0.1, 0.1 + sin(t * 9) * 0.1)), Vector3(-0.14, 0.06 + sin(t * 7) * 0.02, -0.5))
 	me.limbs.grips = by >= 0 or taken != null and taken.t > 0.06 and taken.t < Tread.PULL.sits # a fist round whatever that is
-	if taken and is_instance_valid(taken.e): # you see this before the next step, and he may have gone in the last one
+	if taken and is_instance_valid(taken.e): # the player sees the hand before the next step, and the zombie may have gone in the last step
 		return taken.where_my_hand_is(on)
 	if by >= 0:
 		return hand.interpolate_with(clasp(), 1 - exp(-delta * 16))
@@ -1176,12 +1176,12 @@ func reach_for(delta: float) -> Transform3D:
 		return there
 	return on
 
-# --- Your legs, with 120 metres under them ---
+# --- The player's legs, with 120 metres under the legs ---
 
 func hips() -> Vector3:
 	return eyes + me.basis * Vector3(0, 0, 0.17 + 0.2 * smoothstep(0.3, 1.2, -me.camera.rotation.x)) + Vector3.DOWN * HIPS
 
-# feet: from limbs.gd. They hang behind whatever the rest of you does, and climb the air when you pull.
+# feet: from limbs.gd. The feet hang behind whatever the rest of the player does, and climb the air when the player pulls.
 func dangle(feet: Array[Dictionary], delta: float) -> void:
 	var moved := (eyes - eyes_was) / delta
 	var turn: Basis = Basis(Vector3.UP, me.limbs.facing)
@@ -1195,10 +1195,10 @@ func dangle(feet: Array[Dictionary], delta: float) -> void:
 		var climbs := sin(t * 7.3 + i * PI) * struggles
 		var rest := Vector3(one * 0.1, -0.83 + 0.2 * maxf(climbs, 0) + 0.03 * i, -0.12 + 0.16 * i - 0.2 * maxf(climbs, 0))
 		rest += Vector3(sin(t * 1.1 + i) * 0.03, 0, sin(t * 1.4 + i * 2) * 0.05)
-		if below and i == 1: # he hangs on that one
+		if below and i == 1: # the zombie hangs on that leg
 			rest = Vector3(-0.07, -0.845, -0.02)
 			l.at *= 0.5
-		if i == 0 and kicked < 0.42: # up, and down on whoever hangs there
+		if i == 0 and kicked < 0.42: # up, and down on the zombie who hangs there
 			var up := sin(clampf(kicked / 0.16, 0, 1) * PI * 0.5) * (1 - smoothstep(0.16, 0.23, kicked))
 			rest = rest.lerp(Vector3(-0.02, -0.42, -0.24), up).lerp(Vector3(-0.09, -0.86, -0.1), smoothstep(0.15, 0.23, kicked) * (1 - smoothstep(0.3, 0.42, kicked)))
 		f.was = f.at
@@ -1209,9 +1209,9 @@ func dangle(feet: Array[Dictionary], delta: float) -> void:
 		f.tip = lerpf(f.tip, -0.65 + 0.3 * climbs, 1 - exp(-delta * 9))
 		f.yaw = me.limbs.facing - one * 0.1
 
-# --- Them ---
+# --- The zombies ---
 
-# They come to you: at most two up on the stone and two bent over it, so you can still see who does what.
+# Zombies come to the player: at most two up on the stone and two bent over the stone, so the player can still see which zombie does what.
 func hunt(delta: float) -> void:
 	for all in [above, below]:
 		for w: Tread in all.duplicate():
@@ -1230,7 +1230,7 @@ func hunt(delta: float) -> void:
 			above.append(Tread.new(self, e, spot.x, spot.stands))
 			return # one at a time
 
-# Those who climb up the outside of the tower while you're there (`below` in enemy.gd) find you too: some come right up at your boots.
+# Zombies who climb up the outside of the tower while the player is there (`below` in enemy.gd) find the player too: some come right up at the player's boots.
 func from_below() -> void:
 	if below.size() > 1 or by >= 0 or away() or Engine.get_physics_frames() % 3:
 		return
@@ -1241,12 +1241,12 @@ func from_below() -> void:
 			w.takes_your_leg()
 			return
 
-# Where one of those begins: [where he'd come down on the roof, which way is out].
+# Where a climbing zombie begins: [where the zombie would come down on the roof, which way is out].
 func way_up() -> Array:
 	return [inside(s + randf_range(-0.1, 0.4)) + off * 0.1, off]
 
-# Whom F would bring down: whoever is on one leg or off his balance, nearest your hand, or else whoever hangs over the stone.
-# sure: false for those who stand too firmly for that.
+# The zombie F would bring down: the zombie on one leg or off balance, nearest the player's hand, or else a zombie who hangs over the stone.
+# sure: false for zombies who stand too firmly for that.
 func in_reach(sure := true) -> Tread:
 	if me.last.sunk > 0:
 		return null
@@ -1259,7 +1259,7 @@ func in_reach(sure := true) -> Tread:
 			least = far
 	return best
 
-# F. If he stands on both his feet it only makes him sway, and your hand has been off the stone for nothing.
+# F. If the zombie stands on both feet, F only makes the zombie sway, and the player's hand has been off the stone for nothing.
 func use() -> void:
 	if not hangs() or me.leech or taken or by >= 0 or hopped < TIMES.shuffle:
 		return
@@ -1279,7 +1279,7 @@ func use() -> void:
 		grip = maxf(grip - COSTS.tug, 0.02)
 		w.tugs()
 
-# V: your boot, into whoever hangs on your leg, or your gun, against the shins of whoever stands over you.
+# V: the player's boot, into the zombie who hangs on the player's leg, or the player's gun, against the shins of the zombie who stands over the player.
 func hit() -> bool:
 	if me.last.how == "falls":
 		me.last.kicks()
@@ -1319,7 +1319,7 @@ func hit() -> bool:
 func eyes_along() -> float:
 	return (eyes - foot).dot(along)
 
-# Somebody hits you. What's left of it.
+# An enemy hits the player. Returns what's left of the damage.
 func takes(damage: int, at: Vector3) -> int:
 	if how in ["over", "falls"]:
 		return damage if how == "over" and t < 0.03 else 0 # what threw you over hurts as well
@@ -1329,16 +1329,16 @@ func takes(damage: int, at: Vector3) -> int:
 		return damage
 	var by_whom: Array = arena.near(at, 0.6)
 	var inside_it := (at - top(s)).dot(off) < 0.1
-	if by_whom.any(func(e: Node3D) -> bool: return e.slams) or not by_whom and inside_it and damage > 20: # the stone jumps under your hand, but you can't see who that was, so it doesn't hurt
+	if by_whom.any(func(e: Node3D) -> bool: return e.slams) or not by_whom and inside_it and damage > 20: # the stone jumps under the player's hand, but the player can't see which enemy hit the stone, so the blow doesn't hurt
 		loses(COSTS.blow)
 		jerks(0.6)
 		return 0
-	if inside_it and (by_whom and not by_whom[0].kind in ["crow", "gargoyle"] or not by_whom): # they hit where you stood
+	if inside_it and (by_whom and not by_whom[0].kind in ["crow", "gargoyle"] or not by_whom): # the zombies hit where the player stood
 		return 0
 	loses(COSTS.claw)
 	return damage
 
-# One of those over you has got you. where: the hand he stamped on, or your face.
+# A zombie over the player has hit the player. where: the hand the zombie stamped on, or the player's face.
 func hit_by(w: Tread, damage: int, costs: float) -> void:
 	if away():
 		return
@@ -1348,7 +1348,7 @@ func hit_by(w: Tread, damage: int, costs: float) -> void:
 	if hangs():
 		loses(costs)
 
-# The fire of a KABOOM goes over your head, and everybody up there with it.
+# The fire of a KABOOM goes over the player's head, and takes everybody up there along.
 func rolls_over(way: Vector3) -> void:
 	me.shake = 2.0
 	swing.speed += way * FLAT * 1.5
@@ -1358,19 +1358,19 @@ func rolls_over(way: Vector3) -> void:
 	crumbs(top(s), 40, off, 4.0)
 	loses(0.06)
 
-# A parasite, with the only hand you have left: you rip it off and it's gone.
+# A parasite, with the only hand the player has left: the player rips the parasite off and the parasite is gone.
 func tears_off(leech: Node3D) -> void:
 	leech.slip()
 	var aside: Vector3 = me.camera.global_basis.x * [-1.0, 1.0].pick_random()
 	leech.position = me.camera.global_position - me.camera.global_basis.z * 0.45 + aside * 0.15 + Vector3.DOWN * 0.3
-	leech.velocity = aside * 3.4 + off * 2.4 + Vector3.UP * 3.4 # you see it go, turning over
+	leech.velocity = aside * 3.4 + off * 2.4 + Vector3.UP * 3.4 # the player sees the parasite go, turning over
 	leech.collision_mask = 0
 	arena.play("leech_cast", leech.position, 1.0, 0, leech)
 	swing.speed -= off * 0.4
 
 # --- For holds.gd ---
 
-# Only until you've done it a few times: down there you need to see. And never what you can't do right now.
+# Only until the player has done the action a few times: down there the player needs to see. And never what the player can't do right now.
 func says() -> String:
 	if me.last.how == "falls":
 		return me.last.says()
@@ -1381,7 +1381,7 @@ func says() -> String:
 	if arena.collapse and arena.wave > 1:
 		return "[C] Let go: there's a floor under you"
 	if me.last.sunk > 0:
-		return "Hold on. Somebody has to haul you up"
+		return "Hold on. A friend has to haul you up"
 	if swung >= 0:
 		return ""
 	if untold("swung") and expected() and room() != Vector3.INF:
@@ -1406,19 +1406,19 @@ func more() -> Array:
 
 # --- A friend's hand ---
 
-# Yours is off the stone, and up to theirs: out over the street, so they see your face, and you theirs.
+# The player's hand is off the stone, and up to the friend's hand: out over the street, so the friend sees the player's face, and the player sees the friend's face.
 func clasp() -> Transform3D:
 	var at := top(s) + Vector3.UP * 0.08 + off * 0.2
 	return Transform3D(Basis.looking_at((Vector3.UP - off * 0.25).normalized(), -off), at)
 
-# Where it is, for whoever has you by it.
+# Where the wrist is, for the friend who has the player by the wrist.
 func wrist_for(m: Node3D) -> Variant:
 	if me.last.sunk > 0 or by < 0 or not arena.coop or arena.coop.mates.get(by) != m or by_for < 0.12:
 		return null
 	return me.limbs.arms[1][1].global_transform.orthonormalized() * Vector3(0, 0, me.limbs.FORE * 0.3)
 
-# what: 1 they reach for it, 0 they let go of you, 2 something tore them away, 5 their hand is opening. While you're still on your way they have to wait,
-# and they're told (4) that you know about them, or they'd stand there with a hand they don't have.
+# what: 1 the friend reaches for the wrist, 0 the friend lets go of the player, 2 something tore the friend away, 5 the friend's hand is opening. While the player is still on the way the friend has to wait,
+# and the friend is told (4) that the player's game knows about the friend, or the friend would stand there holding a hand that isn't there.
 func wrist(who: int, what: int) -> void:
 	if what == 5:
 		if by == who and hangs():
@@ -1442,7 +1442,7 @@ func wrist(who: int, what: int) -> void:
 					pace_up = maxf(pace_up, 2.2)
 					arena.coop.net.tell("wrist", [by, 3])
 					return
-				for w: Tread in above: # they turn on whoever has you
+				for w: Tread in above: # the zombies turn on the friend who has the player
 					w.leaves()
 				above.clear()
 				taken = null

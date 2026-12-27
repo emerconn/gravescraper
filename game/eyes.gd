@@ -1,11 +1,11 @@
 extends Control
-# What gets on your eyes: blood that lands on them, sticks, runs down and dries; the veins in them, which swell with every beat of
-# your heart; the dark that closes in when you're dying; and your breath on the cold air. hud.gd says how bad it is.
+# What gets on the player's eyes: blood that lands on the eyes, sticks, runs down and dries; the veins in the eyes, which swell with every beat of
+# the player's heart; the dark that closes in when the player is dying; and the player's breath on the cold air. hud.gd says how bad the state is.
 # The blood is drawn into a small picture that is never wiped, only dried a little each time, so drops leave trails and flow
-# together. A shader then makes it wet. All of it stays away from the middle of the view.
+# together. A shader then makes the blood wet. All of the blood stays away from the middle of the view.
 
 const HIGH := 288 # lines of that picture
-const DRY := 1.0 / 32 # seconds from one drawing of it to the next
+const DRY := 1.0 / 32 # seconds from one drawing of the picture to the next
 const MOST := 70 # drops running at once
 const LOOK := """
 shader_type canvas_item;
@@ -17,7 +17,7 @@ uniform float beat; // 1 at every heartbeat, falling
 uniform float wave; // how far that has run along the veins
 uniform float hit; // fades after each hit
 uniform float fog; // your breath, 0-1
-uniform float puffed; // how far it has spread
+uniform float puffed; // how far the breath has spread
 uniform vec2 side; // where the last hit came from
 uniform float aspect = 1.8;
 uniform float bloody; // whether there's any
@@ -63,7 +63,7 @@ void fragment() {
 		blood = mix(blood, vec3(0.88, 0.1, 0.06), lip * 0.75);
 		blood *= 1.0 - under * 0.6;
 		float slope = (down - up) + (right - left) * 0.5;
-		blood += vec3(1.0, 0.55, 0.45) * step(0.1, slope) * step(0.9, grain) * step(0.45, deep) * 0.55; // it shines
+		blood += vec3(1.0, 0.55, 0.45) * step(0.1, slope) * step(0.9, grain) * step(0.45, deep) * 0.55; // the blood shines
 		color = mix(color, vec4(blood, 1.0), on * (0.86 + 0.14 * full));
 		color.a = max(color.a, on * (0.86 + 0.14 * full));
 	}
@@ -87,13 +87,13 @@ var pen := Control.new()
 var tree := SubViewport.new() # the veins, drawn once
 var drops: Array[Dictionary] = []
 var fresh: Array[Array] = [] # what lands next time: [where, how big, how thick, stretched towards]
-var soaked := 0.0 # seconds until all of it is dry
+var soaked := 0.0 # seconds until all of the blood is dry
 var due := 0.0
 var wiped := false # what was there goes all at once
 var wash := 0.0 # rain, 0-1
-var rinse := false # you're dead, and it all goes within a second or two
+var rinse := false # the player is dead, and all the blood goes within a second or two
 var bleeds := 0.0 # how badly you're hurt, so more comes down the sides
-var wide := 1.8 # as wide as this many times its height
+var wide := 1.8 # as wide as this many times the view's height
 var hit := 0.0
 var beat := 0.0
 var wave := 9.0
@@ -171,7 +171,7 @@ func show_state(hurt: float, dread: float) -> void:
 
 func wipe() -> void:
 	drops.clear()
-	fresh.assign([[Vector2(-3, -3), 0.01, 0.5, Vector2.ZERO]]) # beside the picture, or the first blood on your eyes waits for its shader
+	fresh.assign([[Vector2(-3, -3), 0.01, 0.5, Vector2.ZERO]]) # beside the picture, or the first blood on the player's eyes waits for the shader
 	soaked = 0
 	hit = 0
 	wiped = true
@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 		d.wait -= DRY
 		if d.wait > 0:
 			continue
-		if randf() < 0.035: # it catches on something, and lets go again
+		if randf() < 0.035: # the drop catches on something, and lets go again
 			d.wait = randf_range(0.1, 0.7)
 			d.speed *= 0.3
 		d.speed = minf(d.speed + (0.5 + wash) * DRY, d.big * 26)
@@ -268,7 +268,7 @@ func paint() -> void:
 			pen.draw_texture_rect(blob, Rect2(at + f[3] * HIGH * t - Vector2(r, r), Vector2(r, r) * 2), false, Color(f[2], f[2], f[2], 1))
 	fresh.clear()
 
-# They come in from all sides and split, and split again. Green says how far along it is from where it started.
+# The veins come in from all sides and split, and split again. Green says how far along the vein a spot is from where the vein started.
 func grow(on: Control) -> void:
 	on.draw_rect(Rect2(Vector2.ZERO, tree.size), Color.BLACK)
 	var rng := RandomNumberGenerator.new()

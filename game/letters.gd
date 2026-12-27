@@ -1,10 +1,10 @@
 extends RefCounted
-# The game's own letters, as if hacked into stone with a knife. Each is a few cuts; `font` makes a real font file out of them,
-# in memory, so they work wherever letters do. `cuts` has the same shapes for whoever wants to draw or build them alone.
+# The game's own letters, as if hacked into stone with a knife. Each is a few cuts; `font` makes a real font file out of the cuts,
+# in memory, so the letters work wherever letters do. `cuts` has the same shapes for code that wants to draw or build the letters alone.
 
 const Paint := preload("res://game/paint.gd")
 
-# For each letter how wide it is and where the knife goes: lines of points, across from 0 and up from 0 to 1.
+# For each letter how wide the letter is and where the knife goes: lines of points, across from 0 and up from 0 to 1.
 const SHAPES := {
 	"A": [0.64, [[0, 0, 0.3, 1], [0.32, 1, 0.64, 0], [0.13, 0.32, 0.54, 0.36]]],
 	"B": [0.56, [[0.05, 0, 0.05, 1], [0.0, 0.98, 0.48, 0.82, 0.44, 0.6, 0.08, 0.53], [0.08, 0.53, 0.56, 0.36, 0.5, 0.1, 0, 0.02]]],
@@ -80,7 +80,7 @@ static var heavy := font(1.0, 0.2, 0.86, 1.0, 0.13) # what's scratched
 static var plain := font(0.25, 0.15, 0.92, 0.84, 0.12) # what you have to read
 static var signs := font(0.45, 0.175, 0.92, 0.9, 0.13) # in the world
 
-const TALL := 714.0 # of a capital, in a font that's 1000 high
+const TALL := 714.0 # of a capital, in a font 1000 high
 const FROM := 32
 const TO := 126
 
@@ -88,8 +88,8 @@ const TO := 126
 static func use() -> void:
 	ThemeDB.get_default_theme().default_font = signs
 
-# rough: 0 clean, 1 hacked with splinters. thick: of a cut, as a share of the height. wide: how far they're squeezed.
-# small: how much lower the small letters are. They're capitals as well, cut a second time, so two of the same never look alike.
+# rough: 0 clean, 1 hacked with splinters. thick: of a cut, as a share of the height. wide: how far the letters are squeezed.
+# small: how much lower the small letters are. The small letters are capitals as well, cut a second time, so two of the same never look alike.
 static func font(rough: float, thick: float, wide: float, small: float, apart: float) -> FontFile:
 	var glyf := PackedByteArray()
 	var loca := PackedInt32Array([0, 0]) # letter 0 is what a missing one looks like: nothing
@@ -143,7 +143,7 @@ static func font(rough: float, thick: float, wide: float, small: float, apart: f
 static func cuts(c: String, rough: float, thick: float, wide := 1.0) -> Array[PackedVector2Array]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = c.unicode_at(0) * 7 + 5
-	if c >= "0" and c <= "9": # you have to read these while running
+	if c >= "0" and c <= "9": # the player has to read numbers while running
 		rough *= 0.55
 		thick *= 0.8
 	var all: Array[PackedVector2Array] = []
@@ -161,7 +161,7 @@ static func cuts(c: String, rough: float, thick: float, wide := 1.0) -> Array[Pa
 			var out := way.orthogonal()
 			var long := a.distance_to(b)
 			var w := thick * rng.randf_range(0.9, 1.12)
-			var over := minf(thick * 0.3, long * 0.3) # past the corner, or it'd have a notch
+			var over := minf(thick * 0.3, long * 0.3) # past the corner, or the corner would have a notch
 			a -= way * over * (1 + rough * rng.randf_range(0, 0.5) * float(i == 0))
 			b += way * over * (1 + rough * rng.randf_range(0, 1.1) * float(i == points.size() - 2))
 			long = a.distance_to(b)
@@ -174,7 +174,7 @@ static func cuts(c: String, rough: float, thick: float, wide := 1.0) -> Array[Pa
 				var t := 1 - float(k) / steps
 				cut.append(a + way * long * clampf(t + 0.1 * rough * (rng.randf() - 0.5), 0, 1) - out * w * 0.5 * (lerpf(0.8, 0.95, t) + rough * rng.randf_range(-0.3, 0.16)))
 			all.append(round_right(cut))
-			if rough > 0.5 and long > 0.3 and rng.randf() < 0.55: # the point slipped: a thin scratch beside it
+			if rough > 0.5 and long > 0.3 and rng.randf() < 0.55: # the point slipped: a thin scratch beside the cut
 				var off := out * w * rng.randf_range(0.72, 0.95) * (1.0 if rng.randf() < 0.5 else -1.0)
 				var from := a.lerp(b, rng.randf_range(0.0, 0.35)) + off
 				var to := a.lerp(b, rng.randf_range(0.75, 1.12)) + off * rng.randf_range(0.8, 1.2)
@@ -241,8 +241,8 @@ static func pack(glyf: PackedByteArray, loca: PackedInt32Array, widths: PackedIn
 	f.data = file
 	return f
 
-# The same as things with a front and sides, one mesh for all of them, 1 high. "front" in its meta is the paint on the front,
-# which is its own: change it as you like.
+# The same letters as solids with a front and sides, one mesh for the whole text, 1 high. "front" in the mesh's meta is the paint on the front,
+# which only this mesh uses: the caller may change the paint.
 static func solid(what: String, rough: float, thick: float, wide: float, deep: float, apart := 0.1) -> MeshInstance3D:
 	var front := [PackedVector3Array(), PackedVector3Array()] # points and normals
 	var sides := [PackedVector3Array(), PackedVector3Array()]

@@ -1,11 +1,11 @@
 extends RefCounted
 # Every sound is made here. Most are rebuilt from the measured shapes of real recordings (shapes.gd, written by
-# test/match_sounds.mjs). The ones nothing real sounds like are made from layers mixed together:
+# test/match_sounds.mjs). Sounds that nothing real sounds like are made from layers mixed together:
 #   n: noise     [start, seconds, volume, low-pass Hz from, to, high-pass Hz, attack seconds, decay per second]
 #   t: tone      [start, seconds, volume, Hz from, to, attack, decay]          a sine that slides, for thumps
 #   m: metal     [start, seconds, volume, Hz, decay]                           a ring of clashing tones
 #   v: voice     [start, seconds, volume, Hz from, to, breath 0-1, mouth from, to]   a throat; mouth 0 is closed, 1 is open
-# "drive" is how hard it distorts, "rate" the quality (dull sounds need less), "loud" the final peak.
+# "drive" is how hard the sound distorts, "rate" the quality (dull sounds need less), "loud" the final peak.
 
 const Shapes := preload("res://game/shapes.gd")
 const Foley := preload("res://game/foley.gd")
@@ -331,7 +331,7 @@ const LEVELS := {
 	buy = -2.5, deny = -2.0, wind = -12.0, strain = 0.5, heart = 0.5, far = 0.5, wonder = 0.0, heal = -0.5, power = 0.5, swing = -8.0, orb = 3.0, die = -7.0, reload_minigun = -13.5,
 	gun_scythe = 6.0, gun_reverse = 5.0, gun_cleave = 7.0, gun_reap = 6.0, harvest = 3.5, gun_gravity = 5.5, gun_tesla = 6.5, shatter = 3.5, freeze = 2.5, wave = -4.0, rumble = 3.0} # dB
 const EASE := 0.25 # the last share of every layer slides to silence; stopping short clicks
-const VOICES := 18 # sounds at once; beyond that the small ones make way
+const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
@@ -459,7 +459,7 @@ const MOST := {
 	stomp = 2, pound = 2, slam = 2, groan = 3, scream = 2, snarl = 2, kill = 2, shuffle = 4, casing = 2, plop = 3, thud = 3, chunk = 2, impact = 3, crack = 2, gore = 1, rip = 2, slice = 3,
 	head = 2, chest = 2, hit = 1, headshot = 1, boom = 2, blast = 2, dig = 3} # at once; one more and the oldest makes way. Guns get two.
 
-static var all := {} # name: its variants. Fills up in the background, because making them takes a while.
+static var all := {} # name: the sound's variants. Fills up in the background, because making the sounds takes a while.
 static var pending := 0
 static var headphones := false
 static var width := AudioEffectStereoEnhance.new()
@@ -504,7 +504,7 @@ static func recipes() -> Dictionary:
 				n = [[0.15, 1.82, 0.42, 420, 1670, 230, 1.3, 0.5], [1.38, 0.47, 1.2, 1700, 90, 110, 0.002, 14]],
 				m = [[0.48, 1.11, 0.09, 867, 4], [0.83, 1.29, 0.095, 892, 3.4], [1.38, 1.29, 0.56, 150, 2.9], [1.45, 1.29, 0.48, 446, 3.4]],
 				echo = [[0.34, 0.32]]}},
-		# Let the gun speak first. A stone blow underneath it, then the same split in the steel.
+		# Let the gun speak first. A stone blow underneath the gun, then the same split in the steel.
 		rumble = {shape = Shapes.ALL.kneel[0], drive = 1.65, loud = 0.95, detail = 0.68, delay = 0.18,
 			body = {drive = 2.25, n = [[0, 0.32, 1.45, 1450, 125, 90, 0.004, 19], [0.1, 1.43, 0.64, 500, 110, 46, 0.08, 2.4]],
 				t = [[0, 0.49, 1.4, 174, 43, 0.001, 12]], m = [[0.075, 2.3, 0.64, 137, 1.67], [0.083, 2.2, 0.56, 139, 1.06], [0.13, 1.8, 0.23, 395, 2.5]],
@@ -861,7 +861,7 @@ static func boot() -> Dictionary:
 			[toe, 0.01, 0.45, vary(5000), 2000, 500, 0.0004, 280], [toe, 0.035, 0.3, vary(1100), 400, 120, 0.001, 95]],
 		t = [[0, 0.08, 1.0, vary(150), 62, 0.001, 48]]}
 
-# The whole floor going up at once: a crack, a wall of sound, and then the city handing it back, further away each time.
+# The whole floor going up at once: a crack, a wall of sound, and then the city handing the sound back, further away each time.
 static func cataclysm() -> Dictionary:
 	var r := {rate = 22050, drive = 4.5, loud = 0.95,
 		n = [[0, 0.08, 1.74, 9000, 1150, 310, 0.0001, 48], [0, 1.5, 1.5, 2200, 160, 50, 0.0003, 3.2], [0.1, 4.6, 0.55, 600, 90, 35, 0.25, 0.75], [0.25, 2.6, 0.2, 4500, 900, 700, 0.12, 1.8]],
@@ -875,7 +875,7 @@ static func cataclysm() -> Dictionary:
 		loud *= 0.66
 	return r
 
-# An explosion: slower and lower than a gun, so it's heard under one, then debris coming down.
+# An explosion: slower and lower than a gun, so the explosion is heard under a gun, then debris coming down.
 static func detonation() -> Dictionary:
 	# The pistol has the leading edge. The expanding gas peaks between shots, then drops fast.
 	return {drive = 2.5,
@@ -981,7 +981,7 @@ static func dispatch(job: Callable, count: int) -> void:
 	var web := OS.has_feature("web")
 	workers = WorkerThreadPool.add_group_task(job, count, 7 if web else -1, web)
 
-# Makes everything on other threads. The first ones are what you hear first.
+# Makes every sound on other threads. The first sounds made are the sounds the player hears first.
 static func start() -> void:
 	if started:
 		return
@@ -1018,7 +1018,7 @@ static func make_all() -> void:
 	jobs.append_array(variants)
 	dispatch(func(i: int) -> void: jobs[i].call(), jobs.size())
 
-# Several workers enter these functions for the first time together. Keep the
+# Several workers enter the functions below for the first time together. Keep the
 # operands typed so the VM never has to patch the same operator on two threads.
 static func render(n: String, r: Dictionary) -> AudioStreamWAV:
 	if r.has("airframe"):
@@ -1039,7 +1039,7 @@ static func render(n: String, r: Dictionary) -> AudioStreamWAV:
 	return perform(r, surface[0], surface[1], loops)
 
 # One worker rebuilds the shared surface just once, up to the longest use.
-# Its different movements, voices and resonances are all performed separately.
+# The takes' different movements, voices and resonances are all performed separately.
 static func render_takes(group: Array) -> void:
 	var stop := 0.0
 	for pair: Array in group:
@@ -1261,7 +1261,7 @@ static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
 	var ease := count * EASE
 	var vol: float = l[2]
 	var attack := maxf(float(l[6]) * rate, 1)
-	var fall := exp(-float(l[7]) / rate) # float, or whole numbers divide to 0 and it never fades
+	var fall := exp(-float(l[7]) / rate) # float, or whole numbers divide to 0 and the sound never fades
 	var env := vol
 	var b := 1 - exp(-TAU * float(l[5]) / rate)
 	var sweep := pow(float(l[4]) / float(l[3]), 1.0 / count)
@@ -1274,7 +1274,7 @@ static func noise(out: PackedFloat32Array, rate: int, l: Array) -> void:
 		if i & 31 == 0:
 			a = 1 - exp(-TAU * minf(cut, rate * 0.45) / rate)
 			cut *= pow(sweep, 32)
-			# Filtering makes it quieter; make up for that.
+			# Filtering makes the noise quieter; make up for the loss.
 			vol = 2.2 / sqrt(maxf(a, 0.01))
 		one += a * (randf() * 2 - 1 - one)
 		two += a * (one - two)
@@ -1315,7 +1315,7 @@ static func metal(out: PackedFloat32Array, rate: int, l: Array) -> void:
 			env *= fall
 			out[from + i] += sin(phase) * env * minf(1, (count - i) / ease)
 
-# A buzzing throat through three resonances of a mouth. Shaky pitch and a rattle keep it from sounding like a synth.
+# A buzzing throat through three resonances of a mouth. Shaky pitch and a rattle keep the voice from sounding like a synth.
 static func voice(out: PackedFloat32Array, rate: int, l: Array, broken: bool) -> void:
 	var from := int(float(l[0]) * rate)
 	var count := int(float(l[1]) * rate)
@@ -1381,7 +1381,7 @@ static var bank: Array[PackedFloat32Array] = [] # endless noise for each pitch r
 static func band_hz(b: int) -> float:
 	return LOW * pow(HIGH / LOW, float(b) / (BANDS - 1))
 
-# Filter independent noise bands in parallel too. Only the main thread publishes them.
+# Filter independent noise bands in parallel too. Only the main thread publishes the bands.
 static var bands_ready := 0
 
 static func make_band(b: int) -> PackedFloat32Array:
@@ -1448,7 +1448,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 		t += 0.001 if t < 0.008 else 0.003 if t < 0.04 else 0.005 if voiced else 0.007 if t < 0.2 else 0.012 if t < 1 else 0.03 if t < 4 else 0.1
 	var out := PackedFloat32Array()
 	out.resize(when[-1])
-	# The bass, and the buzz of a voice, which share their pitch.
+	# The bass, and the buzz of a voice, which share the same pitch.
 	var buzz := PackedFloat32Array()
 	if voiced:
 		buzz.resize(out.size())
@@ -1467,7 +1467,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 		if voiced:
 			hz_step = (30 * pow(2, (shape.unicode_at(from + ROW + 1) - 48) / 8.0) * hz - 30 * pow(2, (shape.unicode_at(from + 1) - 48) / 8.0) * hz) / (when[k + 1] - when[k])
 			hz *= 30 * pow(2, (shape.unicode_at(from + 1) - 48) / 8.0)
-		else: # following the measured pitch of a bang makes it go "boing"; bangs only slide down
+		else: # following the measured pitch of a bang makes the bang go "boing"; bangs only slide down
 			hz *= 48 + 80 * exp(-float(when[k]) / rate * 22)
 		var strength: float = 0.0 if r.has("body") else r.get("bass", 1.41) if voiced else 0.9
 		var bass := level(shape, from) * strength

@@ -1,14 +1,14 @@
 extends Node3D
-# A signal flare that burns: a white-hot tip too bright to look at, sparks that spit out of it, red light that shakes on floor and walls, and
-# thick coloured smoke that wells up, is lit from below and leans away with the wind. The Apache's is red, the iron coffin's orange. It hangs
-# on whatever is the stick (lit), in your hand, on the floor and in a friend's game, and each game makes all of it for itself.
+# A signal flare that burns: a white-hot tip too bright to look at, sparks that spit out of the tip, red light that shakes on floor and walls, and
+# thick coloured smoke that wells up, is lit from below and leans away with the wind. The Apache's is red, the iron coffin's orange. The flare hangs
+# on whatever is the stick (lit), in the player's hand, on the floor and in a friend's game, and each game makes the whole flare alone.
 
 const Arena := preload("res://game/arena.gd")
-const KINDS := { # smoke, light, sparks. The smoke is nearly grey, and only the light makes it red: as red as the light it looked like blood
+const KINDS := { # smoke, light, sparks. The smoke is nearly grey, and only the light makes the smoke red: as red as the light the smoke looked like blood
 	red = ["927470", "ff2a18", "ffb0a0"],
 	orange = ["94826c", "ff8a1c", "ffe0a0"],
 }
-const BURNS := 9.0 # seconds, and then it sputters
+const BURNS := 9.0 # seconds, and then the flare sputters
 const DIES := 1.6
 const AFTER := 2.5 # a thread of grey smoke out of what's left
 const EVERY := 0.05 # seconds between two puffs
@@ -39,7 +39,7 @@ func _ready() -> void:
 	light.omni_range = 5.0 if in_hand else 17.0
 	light.omni_attenuation = 1.3
 	light.light_energy = 0
-	light.top_level = true # a little over it, or the floor it lies on takes no light
+	light.top_level = true # a little over the flare, or the floor the flare lies on takes no light
 	light.shadow_enabled = false
 	add_child(light)
 	for k in 4:
@@ -55,9 +55,9 @@ func _process(delta: float) -> void:
 	if over > DIES + AFTER:
 		queue_free()
 		return
-	var want := 1.0 if over < 0 else float(randf() < 1 - over / DIES) * (1 - over / DIES) # it catches again and again, and less each time
+	var want := 1.0 if over < 0 else float(randf() < 1 - over / DIES) * (1 - over / DIES) # the flare catches again and again, and less each time
 	strong = move_toward(strong, want, delta * (9 if want > strong else 14))
-	var shakes := strong * randf_range(0.72, 1.12) * (1.5 - minf(t * 2, 0.5)) # it flares up when it catches
+	var shakes := strong * randf_range(0.72, 1.12) * (1.5 - minf(t * 2, 0.5)) # the flare blazes up when the flare catches
 	light.light_energy = BRIGHT * shakes * (0.18 if in_hand else 1.0)
 	light.global_position = global_position + Vector3.UP * (0.05 if in_hand else 0.45)
 	var big := (0.026 if in_hand else 0.09) * shakes
@@ -78,7 +78,7 @@ func _process(delta: float) -> void:
 func tip() -> Vector3:
 	return global_position - global_basis.z.normalized() * 0.03
 
-# Lit from inside down there, and dark the higher it gets. It wells up in heaps, not in a stream.
+# Lit from inside down there, and dark higher up. The smoke wells up in heaps, not in a stream.
 func smokes() -> void:
 	var at := tip()
 	if not in_hand:

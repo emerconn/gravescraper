@@ -1,5 +1,5 @@
 extends VBoxContainer
-# Cheats for testing. ` opens it. Also runs from the page address: ?cmd=god;give grav 2;money 50000
+# Cheats for testing. ` opens the console. Also runs from the page address: ?cmd=god;give grav 2;money 50000
 
 const Guns := preload("res://game/guns.gd")
 const Shop := preload("res://game/shop.gd")
@@ -58,7 +58,7 @@ func before_you() -> Vector3:
 	var ahead: Vector3 = -p.basis.z
 	for k in 16:
 		var way := ahead.rotated(Vector3.UP, (k + 1) / 2 * 0.4 * (1 if k % 2 else -1))
-		for far: float in [4.0, 3.0, 2.2]: # any nearer and you'd have it already
+		for far: float in [4.0, 3.0, 2.2]: # any nearer and the player would have the find already
 			var at: Vector3 = p.position + way * far
 			var from: Vector3 = p.position + Vector3.UP * 0.6
 			if arena.map.get(arena.cell_of(at), " ") not in "# c" and not arena.ray(from, from + way * (far + 0.4), arena.WORLD) \
@@ -147,7 +147,7 @@ func complete() -> void:
 		return
 	put(cycle[turn % cycle.size()])
 	turn += 1
-	if cycle.size() == 1 and names(entry.text): # go on to its names
+	if cycle.size() == 1 and names(entry.text): # go on to the command's names
 		put(entry.text + " ")
 		suggest(entry.text)
 
@@ -158,7 +158,7 @@ func submit(line: String) -> void:
 		past.append(line)
 		out.text = "> %s\n%s" % [line, run(line)]
 
-# Does what it says and returns what to show.
+# Does what the line says and returns what to show.
 func run(line: String) -> String:
 	var words := line.to_lower().split(" ", false)
 	if words.is_empty():
@@ -174,7 +174,7 @@ func run(line: String) -> String:
 			return arg
 		"quality":
 			arena.quality.force(number if number >= 0 else -1)
-			return "%s, that's %d now" % [arena.quality.says(), arena.Quality.level]
+			return "%s, level %d now" % [arena.quality.says(), arena.Quality.level]
 		"god":
 			p.god = not p.god
 			return "God mode " + ("on" if p.god else "off")
@@ -268,9 +268,9 @@ func run(line: String) -> String:
 				return "Whose arm? " + ", ".join(names("arm"))
 			if id == "necromancer":
 				p.grabs.Staff.out_of_nothing(arena, before_you() + Vector3.UP * 0.8)
-				return "His hand and his staff, in front of you. F takes it, V raises three friendly zombies"
+				return "The necromancer's hand and staff, in front of you. F takes the staff, V raises three friendly zombies"
 			arena.Graft.out_of_nothing(arena, id, before_you() + Vector3.UP * 0.6)
-			return "An arm, in front of you. F takes it"
+			return "An arm, in front of you. F takes the arm"
 		"floor":
 			if number < 1:
 				return "Which floor?"
@@ -285,7 +285,7 @@ func run(line: String) -> String:
 			if arena.collapse and arena.collapse.how != "run":
 				return "That floor has collapsed"
 			arena.go_back(to)
-			return "Floor %d, as you left it" % to
+			return "Floor %d, as you left that floor" % to
 		"tip":
 			var degrees := number if number >= 0 else 14
 			if arena.shell:
@@ -293,7 +293,7 @@ func run(line: String) -> String:
 			if arena.crane:
 				arena.crane.leans = [-p.basis.z, degrees] if degrees else []
 			arena.lean.to(-p.basis.z, degrees)
-			return "It leans %d degrees" % degrees if degrees else "It levels out"
+			return "The floor leans %d degrees" % degrees if degrees else "The floor levels out"
 		"bolt":
 			match arg:
 				"glow": arena.city.bolt.glow()
@@ -302,11 +302,11 @@ func run(line: String) -> String:
 					var rod: Variant = arena.city.bolt.rod()
 					arena.city.bolt.home(rod if rod != null else before_you() + Vector3.UP * 0.1)
 				_: arena.city.lightning()
-			return "It strikes"
+			return "Lightning strikes"
 		"shock":
 			var at := before_you()
 			if arena.near(at, 9).is_empty() and not arena.coop and not arena.next:
-				for k in 9: # some of everything, all round it
+				for k in 9: # some of every kind, all round the generator
 					var kind: String = ["walker", "runner", "walker", "spitter", "walker", "host", "runner", "walker", "brute"][k]
 					var before := get_tree().get_nodes_in_group("enemies")
 					arena.spawn_enemy(kind)
@@ -327,7 +327,7 @@ func run(line: String) -> String:
 			arena.city.turn_to(wanted)
 			for key: String in arena.city.want:
 				arena.city.now[key] = Color(arena.city.want[key]) if arena.city.want[key] is String else arena.city.want[key]
-			return "It's " + wanted
+			return "The weather is " + wanted
 		"sound":
 			if arg not in Sfx.all:
 				return "Which sound? " + ", ".join(Sfx.all.keys())
@@ -372,7 +372,7 @@ func run(line: String) -> String:
 			p.edge.how = "hangs"
 			p.edge.lets_go()
 			return "Down"
-		"edge": # over it, wherever that is
+		"edge": # over the edge, wherever the edge is
 			var there: Array = p.edge.nearest(int(arg))
 			if not there or p.edge.how:
 				return "Not now"
@@ -401,7 +401,7 @@ func run(line: String) -> String:
 			return seer.waits_for()
 		"clear":
 			if arena.next:
-				return "It's clear already"
+				return "The floor is clear already"
 			arena.to_spawn = 0
 			arena.wave = maxi(arena.wave, 1)
 			arena.slay_all()
@@ -423,11 +423,11 @@ func find(typed: String, names: Dictionary) -> String:
 				return id
 	return ""
 
-# Everybody who's here, drawn over everything: a box round each, or an arrow at the edge of the screen, with where he is and what he's
+# Every enemy here, drawn over everything: a box round each enemy, or an arrow at the edge of the screen, with where the enemy is and what the enemy is
 # doing. For the one that nobody can find (the user).
 class Seer extends Control:
 	const Letters := preload("res://game/letters.gd")
-	const FRAME := 0.42 # of its height, how wide a box is
+	const FRAME := 0.42 # of the box's height, how wide a box is
 	var arena: Node3D
 
 	func _ready() -> void:

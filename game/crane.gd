@@ -1,54 +1,54 @@
 extends Node3D
-# A floor that doesn't rest on the tower: a crane has it on four chains, takes it off, swings it out over the cemetery and holds it
-# there, over a hundred and fifty metres of nothing. It leans to where the weight is: everybody on it counts, dead or alive, and you.
+# A floor that doesn't rest on the tower: a crane has the floor on four chains, takes the floor off, swings the floor out over the cemetery and holds the floor
+# there, over a hundred and fifty metres of nothing. The floor leans to where the weight is: every body on the floor counts, dead or alive, and the player.
 # lean.gd does the leaning and what slides. This does everything that hangs, breaks and rolls:
 #   chains   two are yours, orange and bright, at opposite corners: a few good hits or one explosion, a second of groaning, and that
-#            corner drops. The other two are in armour, and the winch hangs on them: they always hold. All four are also how they get
+#            corner drops. The other two are in armour, and the winch hangs on the armoured chains: armoured chains always hold. All four are also how zombies get
 #            to you: hand over hand down from the hook
-#   rails    all around it, two metres at a time. A corner that drops loses all of its railing, and what a crowd slides into breaks
+#   rails    all around the floor, two metres at a time. A corner that drops loses all the railing there, and a railing that a crowd slides into breaks
 #   grips    posts and railings, for your left hand
-#   crates   piles of girders break loose when it gets too steep, and take along whoever is in their way
-# When everybody is dead the crane brings it back, sets it down on the tower with a blow, and only then the stairs come.
-# One of these hangs on such a floor ("crane"), and arena.crane is the one you're on, or null.
+#   crates   piles of girders break loose when the floor gets too steep, and take along any zombie in the way
+# When all the enemies are dead the crane brings the floor back, sets the floor down on the tower with a blow, and only then the stairs come.
+# One crane node hangs on such a floor ("crane"), and arena.crane is the crane of the player's floor, or null.
 #
-# Where things are: this node and all on it are the floor, which never moves. `out_there` is the city, and leans the other way. The
-# crane itself stands there as well (mast.gd).
+# Where things are: this node and all on this node are the floor, which never moves. `out_there` is the city, and leans the other way. The
+# crane stands in `out_there` as well (mast.gd).
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Look := preload("res://game/crane_look.gd")
 const Mast := preload("res://game/mast.gd")
-const HOOK := Mast.HOOK # how high over the floor it hangs. The floor leans about this point
-const LIFTS := 8.0 # how far up it takes the floor
+const HOOK := Mast.HOOK # how high over the floor the hook hangs. The floor leans about this point
+const LIFTS := 8.0 # how far up the crane takes the floor
 const MAST := Mast.STANDS # from the middle of the tower
 const KG := {brute = 300, gargoyle = 250, crow = 3, leech = 6, floater = 25, host = 100}
 const PERSON := 80.0
 const YOU := 90.0
-const COFFIN := 900.0 # the iron one, with you in it
+const COFFIN := 900.0 # the iron coffin, with the player inside
 const CRATE := 120.0
 const PILE := 18.0 # what one weighs in the balance. The crane makes up for the rest
 const PER_DEGREE := 950.0 # kilos times metres
-const MOST := 14.0 # that weight alone can lean it
-const LOOSER := 1.3 # each chain that's gone makes it easier to lean
+const MOST := 14.0 # the most that weight alone can lean the floor
+const LOOSER := 1.3 # each missing chain makes the floor easier to lean
 const DROP := 34.0 # degrees, when a corner falls
-const GROANS := 1.05 # seconds from the last hit until it does
-const SLIPS := 3.1 # then it hangs there until the winch slips,
+const GROANS := 1.05 # seconds from the last hit until the corner falls
+const SLIPS := 3.1 # then the corner hangs there until the winch slips,
 const FURTHER := 6.0 # that many degrees more,
 const HANGS := 5.4 # and until then
-const SUMS := 0.4 # and a moment later you're told how many went down and what they pay, once friends have said so as well
+const SUMS := 0.4 # and a moment later the player is told how many enemies went down and what the enemies pay, once friends have said so as well
 const DONE := 4.2 # or no longer than this when nobody's left
-const HEAVES := 3.4 # until the winch has it up again
-const TEARS := 13.5 # metres around that corner in which the railing goes with it
+const HEAVES := 3.4 # until the winch has the corner up again
+const TEARS := 13.5 # metres around the corner in which the railing goes too
 const CROOKED := 3.2 # degrees that stay
 const HITS := [0.17, 0.4] # share of a chain that a shot takes, at least and at most
 const BURSTS := 300.0 # kilos times metres a second that a railing takes
 const SHEET := 0.23 # how high each of the five strips of a tarpaulin is
 const LET_GO := 9 # piles of girders in one drop
-const LONG := 130.0 # how far you see them fall
+const LONG := 130.0 # how far the player sees enemies fall
 const TIMES := {waits = 3.6, up = 2.6, out = 8.5, back = 4.4, down = 1.2, slack = 1.1, leaves = 3.4}
 const ROADS := {chain = 0.55, arm = 0.17} # how many come down a chain, and how many are dropped on you from the arm. The rest hung under the floor all along, and come up through the hatches
 const DOWN := {walker = 5.4, runner = 8.5, spitter = 5.4, host = 4.8} # metres a second, down a chain
-const FROM := 27.0 # how high over the floor somebody is let go
+const FROM := 27.0 # how high over the floor a zombie is let go
 
 var arena: Node3D
 var number := 0
@@ -56,29 +56,29 @@ var mood := "rests" # goes, hangs, comes, lands, down
 var t := 0.0
 var clock := 0.0
 var deck := Rect2() # in metres
-var middle := Vector3.ZERO # of it, as this floor sees it
+var middle := Vector3.ZERO # of the deck, as this floor sees the deck
 var out := 0.0 # how far the arm has swung, 0-1
 var up := 0.0
 var from_out := 0.0
 var speed_was := Vector3.ZERO
-var swing := Vector3.ZERO # how hard the arm drags it along
-var homeward := false # everybody's dead, and it goes home as soon as that corner is up again
-var owed := 0 # what those who went down were worth: you get it when it's over, and not in the middle of the view
+var swing := Vector3.ZERO # how hard the arm drags the floor along
+var homeward := false # all the enemies are dead, and the floor goes home as soon as the corner is up again
+var owed := 0 # what the enemies who went down were worth: the player gets the money when the drop is over, and not in the middle of the view
 var lurches := 9.0 # seconds until something up there slips a little
 var dropped: Array = [] # who's still on the way down from the arm
-var weight := Vector3.ZERO # which way it pulls, in kilos times metres
-var trim := Vector3.ZERO # what was on it from the start doesn't count
+var weight := Vector3.ZERO # which way the weight pulls, in kilos times metres
+var trim := Vector3.ZERO # what was on the floor from the start doesn't count
 var crooked := Vector3.ZERO
-var told := Vector3.ZERO # what whoever leads says about it, and when
+var told := Vector3.ZERO # what the leading player's machine says about the lean, and when
 var told_at := -9.0
 var leans := [] # the console: [which way, how far]
 var chains: Array[Dictionary] = []
 var falling := {} # a corner is down: {k, t}
 var rails: Array[Dictionary] = []
 var posts: Array[Vector3] = [] # where your hand goes on each
-var loose: Array[Dictionary] = [] # girders on their way: {body, boxes, met, still}
+var loose: Array[Dictionary] = [] # girders on the way down: {body, boxes, met, still}
 var pipes: Array[RigidBody3D] = [] # and drums, cones, buckets: whatever nobody tied down
-var scrap: Array[RigidBody3D] = [] # railing on its way to the street
+var scrap: Array[RigidBody3D] = [] # railing on the way to the street
 var let_go := 0 # how many in this drop
 var creaks := 0.0 # seconds until the next one
 var went := 0.0
@@ -86,18 +86,18 @@ var gone_down := 0 # who
 var tarps: Array[Dictionary] = []
 # What you see
 var out_there := Node3D.new() # what stands in the city: the top of the tower
-var mast: Node3D # and the crane itself
-var came := 0.0 # 0-1, how far the hook has come down, over the floor that's next
+var mast: Node3D # and the crane
+var came := 0.0 # 0-1, how far the hook has come down, over the next floor
 var bed := Node3D.new()
 var rigging := Node3D.new() # what hangs: hook and chains
 var lamp := Node3D.new()
 var wire: MeshInstance3D
 var light := OmniLight3D.new()
-var hangs := Vector3.DOWN # the lamp, and how it swings
+var hangs := Vector3.DOWN # the lamp, and how the lamp swings
 var hang_speed := Vector3.ZERO
 var whips: Array[Dictionary] = [] # what's left of a chain, on the hook
 
-func _init() -> void: # all of it hangs together from the start, or some of it would be left over when a floor is thrown away half built
+func _init() -> void: # all the nodes hang together from the start, or some nodes would be left over when a floor is thrown away half built
 	out_there.top_level = true
 	for n: Node3D in [rigging, out_there, lamp]:
 		add_child(n)
@@ -120,7 +120,7 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, look: Dictionary, 
 		if b and b.tired(): await b.go
 		part.call()
 
-# --- Building it ---
+# --- Building the crane floor ---
 
 func put_rails(cells: Rect2i) -> void:
 	var root := get_parent()
@@ -171,7 +171,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 		rigging.add_child(node)
 		Look.draw(node, Look.chain(line.length(), yours))
 		var heat: Arena.Paint
-		if yours: # it gets hotter with every hit
+		if yours: # the chain gets hotter with every hit
 			heat = Arena.glow(Look.HOT, 0.55).duplicate()
 			for m in node.get_children():
 				m.material_override = heat
@@ -199,7 +199,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 		get_parent().add_child(glows)
 	Arena.batch(get_parent(), all)
 
-# Posts between the cells, so they're in nobody's way, and every other one is a lamp. Tarpaulins hang between two of them.
+# Posts between the cells, so the posts are in nobody's way, and every second post is a lamp. Tarpaulins hang between two posts.
 func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, taken: Dictionary) -> void:
 	var all := []
 	var spots: Array[Vector2i] = []
@@ -235,7 +235,7 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 			get_parent().add_child(holder)
 			tarps.append({cell = c, node = holder, mesh = holder.get_child(0).multimesh, bend = [0.0, 0.0, 0.0, 0.0, 0.0], speed = [0.0, 0.0, 0.0, 0.0, 0.0]})
 			break
-	for c in chains: # close enough to yours that they all go past you, on both sides
+	for c in chains: # close enough to the player's chains that all the zombies go past the player, on both sides
 		var near := tries.filter(func(at: Vector2i) -> bool:
 			var d: float = (Vector3(at.x, 0, at.y) * Arena.CELL - c.at).length()
 			return d > 5.5 and d < 10.5)
@@ -269,7 +269,7 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 					lit.append(get_parent().get_child(-1))
 			else:
 				dark.append(glass)
-	for glass in dark: # those that don't light anything go out with the nearest that does
+	for glass in dark: # lamps that don't light anything go out with the nearest lamp that does
 		var nearest: OmniLight3D = null
 		for l in lit:
 			if not nearest or l.position.distance_to(glass.position) < nearest.position.distance_to(glass.position):
@@ -278,7 +278,7 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 			nearest.set_meta("and", nearest.get_meta("and", []) + [glass])
 	Arena.batch(get_parent(), all)
 
-# Loose steel pipes that roll about as soon as it leans.
+# Loose steel pipes that roll about as soon as the floor leans.
 func put_pipes(plan: Dictionary, rng: RandomNumberGenerator, taken: Dictionary) -> void:
 	var free := plan.keys().filter(func(c: Vector2i) -> bool: return plan[c] == "." and c not in taken and not Floors.kept_clear(c, number) and plan.get(c + Vector2i.RIGHT, " ") == "." and c + Vector2i.RIGHT not in taken)
 	if not free:
@@ -293,7 +293,7 @@ func put_pipes(plan: Dictionary, rng: RandomNumberGenerator, taken: Dictionary) 
 			b.collision_layer = Arena.DEAD
 			b.collision_mask = Arena.SOLID | Arena.DEAD
 			b.continuous_cd = true
-			b.freeze = true # until it leans for the first time
+			b.freeze = true # until the floor leans for the first time
 			b.physics_material_override = PhysicsMaterial.new()
 			b.physics_material_override.friction = 0.5
 			var shape := CollisionShape3D.new()
@@ -307,12 +307,12 @@ func put_pipes(plan: Dictionary, rng: RandomNumberGenerator, taken: Dictionary) 
 			get_parent().add_child(b)
 			pipes.append(b)
 
-# What nobody tied down: it goes before anybody slips, so you see at once how steep it is.
+# Litter that nobody tied down: the litter goes before any zombie slips, so the player sees at once how steep the floor is.
 func put_litter(plan: Dictionary, rng: RandomNumberGenerator, taken: Dictionary) -> void:
 	var free := plan.keys().filter(func(c: Vector2i) -> bool: return plan[c] == "." and c not in taken and not Floors.kept_clear(c, number))
 	if not free:
 		return
-	for i in 6: # and it's called four times, so nobody waits for it
+	for i in 6: # and the function is called four times, so nobody waits for the litter
 		var kind: String = ["cone", "drum", "bucket", "plank", "cone", ["plank", "helmet"][rng.randi() % 2]][i]
 		var c: Vector2i = free[rng.randi() % free.size()]
 		var size: Vector3 = Look.LITTER[kind].size
@@ -340,7 +340,7 @@ func put_litter(plan: Dictionary, rng: RandomNumberGenerator, taken: Dictionary)
 		get_parent().add_child(b)
 		pipes.append(b)
 
-# What it leaves on top of the tower, and the lamp over the middle.
+# What the floor leaves on top of the tower, and the lamp over the middle.
 func put_up() -> void:
 	var ground := Vector3.UP * Arena.floor_y(number)
 	Look.draw(bed, Look.bed(deck, ground.y - Arena.SLAB_H), false)
@@ -357,11 +357,11 @@ func _ready() -> void:
 
 # --- The day's work ---
 
-# The wave starts: after a moment it takes you up.
+# The wave starts: after a moment the crane takes the player up.
 func begin() -> void:
 	t = 0
 
-# Whether it hangs out there, with nothing under it.
+# Whether the floor hangs out there, with nothing underneath.
 func is_out() -> bool:
 	return mood == "hangs"
 
@@ -372,11 +372,11 @@ func drops_there(way: Vector3) -> bool:
 func is_down() -> bool:
 	return mood == "down"
 
-# Everybody's dead and it's on its way back, so the fight is over, though the next floor isn't there yet.
+# All the enemies are dead and the floor is on the way back, so the fight is over, though the next floor isn't there yet.
 func is_home() -> bool:
 	return homeward or mood in ["comes", "lands", "down"]
 
-# Whether the dead stay, because they count.
+# Whether the dead stay, because the dead count.
 func keeps() -> bool:
 	return mood not in ["lands", "down"]
 
@@ -384,7 +384,7 @@ func keeps() -> bool:
 func torn() -> Array:
 	return range(rails.size()).filter(func(i: int) -> bool: return rails[i].gone)
 
-# You've been here before, and it has been standing on the tower since. open: where it has no railing any more
+# The player has been here before, and the floor has been standing on the tower since. open: where the floor has no railing any more
 func is_over(open := []) -> void:
 	for i: int in open:
 		rails[i].gone = true
@@ -416,9 +416,9 @@ func go_home() -> void:
 	mood = "comes"
 	t = 0
 	from_out = out
-	if out < 0.01: # it had hardly left
+	if out < 0.01: # the floor had hardly left
 		t = TIMES.back - 0.3
-	for c in chains: # it can wait now
+	for c in chains: # the chain can wait now
 		if c.state == "groans":
 			c.state = "holds"
 			c.left = 0.2
@@ -446,7 +446,7 @@ func _physics_process(delta: float) -> void:
 				hush_motor()
 				arena.play("strain", arena.player.position + Vector3.UP * 10)
 				var shot_already := false
-				for k in 4: # somebody couldn't wait
+				for k in 4: # a player couldn't wait
 					if chains[k].yours and chains[k].left <= 0:
 						shot_already = true
 						if not arena.coop or arena.coop.leads():
@@ -489,14 +489,14 @@ func _physics_process(delta: float) -> void:
 	press(delta)
 	land_them()
 
-# The motor, up there. hard: how much it has to do, 0-1.
+# The motor, up there. hard: how much work the motor has, 0-1.
 func pulls(hard: float, high: float) -> void:
 	arena.engine(self, "winch", lerpf(0.62, 1.08, hard), lerpf(-4, 3, hard), arena.player.position + Vector3.UP * high)
 
 func hush_motor() -> void:
 	arena.hush(get_node_or_null("motor_winch"))
 
-# When it leans, something up there slips a little every few seconds, and everybody finds out how well they stand.
+# When the floor leans, something up there slips a little every few seconds, and the player and all zombies find out how firmly the player and the zombies stand.
 func lurch(delta: float) -> void:
 	lurches -= delta
 	if lurches > 0 or arena.lean.far < 4.5 or arena.lean.far > MOST - 2:
@@ -511,7 +511,7 @@ func lurch(delta: float) -> void:
 	for c in chains:
 		c.jig = maxf(c.jig, 0.8)
 
-# 200 tons on four chains are never quiet: every time it swings back, and the further it leans the lower.
+# 200 tons on four chains are never quiet: every time the floor swings back, and the further the floor leans the lower the sound.
 func creak(delta: float) -> void:
 	creaks -= delta
 	var goes: float = arena.lean.speed.dot(arena.lean.way)
@@ -521,7 +521,7 @@ func creak(delta: float) -> void:
 		arena.play(["strain", "girder", "taut"][randi() % 3 if arena.lean.far < 8 else randi() % 2], get_parent().position + c.at + c.line.normalized() * 5, lerpf(1.0, 0.6, clampf(arena.lean.far / 14, 0, 1)), 2)
 	went = goes
 
-# Where the crane has the floor, from where it belongs.
+# Where the crane has the floor, from where the floor belongs.
 func place_of(out_now: float, up_now: float) -> Vector3:
 	var from := Vector3(-MAST.x, 0, -MAST.z)
 	var angle := Vector2(from.x, from.z).angle_to(Vector2(from.x, -from.z))
@@ -535,7 +535,7 @@ func lift_off() -> void:
 	arena.play("chain_out", arena.player.position + Vector3.UP * 6)
 	arena.player.shake = maxf(arena.player.shake, 1.2)
 	arena.lean.kick(chains[randi() % 4].way, 9)
-	arena.hud.announce("IT TAKES YOU ALONG")
+	arena.hud.announce("THE CRANE TAKES YOU ALONG")
 	for k in 24: # dust out of the gap all around
 		var r: Dictionary = rails[randi() % rails.size()]
 		var dust = arena.burst(get_parent().position + r.at + Vector3.DOWN * 0.3, Color("8a8072"), 14, 0.16)
@@ -545,7 +545,7 @@ func lift_off() -> void:
 		dust.life = 1.2
 		dust.shrinks = true
 
-# It's on the tower again, and it's 200 tons.
+# The floor is on the tower again, and the floor weighs 200 tons.
 func touch_down() -> void:
 	mood = "lands"
 	t = 0
@@ -553,7 +553,7 @@ func touch_down() -> void:
 	up = 0
 	hush_motor()
 	arena.lean.gone = Vector3.ZERO
-	arena.lean.to(Vector3.ZERO, 0, 260.0, 30.0) # whatever was left of it goes with the blow
+	arena.lean.to(Vector3.ZERO, 0, 260.0, 30.0) # whatever was left of the lean goes with the blow
 	for c in chains:
 		c.body.collision_layer = 0
 		if c.state != "gone":
@@ -611,7 +611,7 @@ func leave() -> void:
 	whips.clear()
 	if is_instance_valid(mast):
 		mast.hook = null
-	if arena.alive + arena.to_spawn <= 0 and not arena.over and (not arena.coop or arena.coop.leads()): # or they'll say so
+	if arena.alive + arena.to_spawn <= 0 and not arena.over and (not arena.coop or arena.coop.leads()): # or the leading friend's machine will say so
 		arena.floor_cleared()
 
 # What friends see before you do.
@@ -644,7 +644,7 @@ func weigh() -> void:
 			if m.visible:
 				add.call(m.global_position, YOU)
 	for d: Node3D in arena.get_tree().get_nodes_in_group("drones"):
-		if d.has_method("board") and d.mood == "open": # the iron coffin, with nobody in it
+		if d.has_method("board") and d.mood == "open": # the iron coffin, with nobody inside
 			add.call(d.position, COFFIN)
 	for l in loose:
 		add.call(l.body.position + get_parent().position, PILE)
@@ -669,12 +669,12 @@ func balance() -> void:
 		to = (leans[0] * Vector3(1, 0, 1)).normalized() * leans[1]
 	to += Vector3(sin(clock * 0.7), 0, cos(clock * 0.53 + 1)) * 0.5 # the wind
 	to += (swing * 2.0).limit_length(4.0)
-	to = to.limit_length(MOST + 1.5) if not leans else to # never more than they can climb on hands and feet
+	to = to.limit_length(MOST + 1.5) if not leans else to # never more than zombies can climb on hands and feet
 	arena.lean.to(to, to.length())
 
 # --- Chains ---
 
-# A shot has met something. what: the body it hit.
+# A shot has met something. what: the body the shot hit.
 func shot(what: Object, at: Vector3, damage: float) -> void:
 	if is_instance_valid(what) and what.has_meta("chain"):
 		strain(what.get_meta("chain"), clampf(damage / 260.0, HITS[0], HITS[1]), at)
@@ -706,10 +706,10 @@ func strain(k: int, share: float, at: Vector3) -> void:
 	arena.lean.kick(c.way, 1.5)
 	if c.left < 0.4:
 		arena.play("link_tight", at)
-	if c.left <= 0 and mood == "hangs" and (not arena.coop or arena.coop.leads()): # before that, as soon as it's out there
+	if c.left <= 0 and mood == "hangs" and (not arena.coop or arena.coop.leads()): # before the floor is out there, the chain gives as soon as the floor is out
 		gives(k)
 
-# That was too much: it stretches, screams, and you have a second.
+# The hit was too much: the chain stretches, screams, and the player has a second.
 func gives(k: int) -> void:
 	var c := chains[k]
 	if c.state != "holds" or is_home():
@@ -723,7 +723,7 @@ func gives(k: int) -> void:
 	arena.play("groan_steel", get_parent().position + c.at)
 	arena.lean.kick(c.way, 7)
 
-# One of them is about to go.
+# A chain is about to go.
 func is_groaning() -> bool:
 	return chains.any(func(c: Dictionary) -> bool: return c.state == "groans")
 
@@ -748,7 +748,7 @@ func snap(k: int) -> void:
 	var c := chains[k]
 	c.state = "gone"
 	c.body.collision_layer = 0
-	if falling: # the other one was still down: it goes over to this side
+	if falling: # the other corner was still down: the floor goes over to this side
 		crooked += chains[falling.k].way * CROOKED
 	falling = {k = k, t = 0.0, ends = HANGS, tears = torn_by(c)}
 	let_go = 0
@@ -821,7 +821,7 @@ func hang_down(delta: float) -> void:
 		if homeward:
 			go_home()
 
-# Just when you think that was it.
+# Just when the player thinks the drop is over.
 func slips_again(c: Dictionary) -> void:
 	var me: CharacterBody3D = arena.player
 	arena.lean.speed += c.way * 0.5
@@ -841,7 +841,7 @@ func slips_again(c: Dictionary) -> void:
 func slipped(delta: float) -> bool:
 	return not falling.is_empty() and falling.t >= SLIPS and falling.t - delta < SLIPS
 
-# What you're paid for those who went down waits until you can look at it.
+# What the player is paid for enemies who went down waits until the player can look at the money.
 func holds_back(points: int) -> bool:
 	if not falling or falling.t >= falling.ends + SUMS:
 		return false
@@ -872,7 +872,7 @@ func is_open(at: Vector3) -> bool:
 	var i := rail_at(at)
 	return i >= 0 and rails[i].gone
 
-# Somebody, or something, has slid into it.
+# A zombie, or something, has slid into the railing.
 func rammed(at: Vector3, v: Vector3, kg: float) -> void:
 	var i := rail_at(at)
 	if i < 0 or rails[i].gone or arena.lean.far < MOST - 0.5 and kg < CRATE:
@@ -892,12 +892,12 @@ func burst(i: int, told := false) -> void:
 	r.shape.disabled = true
 	arena.by_itself(arena.crumble.bind(r.boxes, r.at + Vector3.UP * 0.6, r.out, get_parent().position.y))
 	arena.play("rebar", get_parent().position + r.at, randf_range(0.8, 1.2), 2)
-	for k: int in [i - 1, i + 1]: # and the next ones don't hold as well any more
+	for k: int in [i - 1, i + 1]: # and the next pieces of railing don't hold as well any more
 		if k >= 0 and k < rails.size() and rails[k].out == r.out:
 			rails[k].heat += BURSTS * 0.35
 	out_of_hand(r)
 
-# You were holding on to it: your hand slides along to the post it hung on.
+# The player was holding on to the railing: the player's hand slides along to the post where the railing hung.
 func out_of_hand(r: Dictionary) -> void:
 	if arena.lean.grip == null:
 		return
@@ -905,7 +905,7 @@ func out_of_hand(r: Dictionary) -> void:
 	if absf(off.dot(r.along)) < 1.01 and absf(off.dot(r.out)) < 0.4:
 		arena.lean.slides_to(get_parent().position + r.at + r.along * signf(off.dot(r.along) + 0.01) + Vector3.UP)
 
-# When a corner drops, all of its railing goes, in long pieces, and nothing is left between you and the street: [when, which ones].
+# When a corner drops, all the corner's railing goes, in long pieces, and nothing is left between the player and the street: [when, which pieces].
 func torn_by(c: Dictionary) -> Array:
 	var sides := {}
 	for i in rails.size():
@@ -957,7 +957,7 @@ func peel(which: Array) -> void:
 		sparks.direction = side.out + Vector3.UP
 		sparks.fastest = 11.0
 
-# Bodies in a pile against it, and whoever has gone limp.
+# Bodies in a pile against the railing, and any zombie that has gone limp.
 func press(delta: float) -> void:
 	for r in rails:
 		r.heat = maxf(r.heat - delta * 60, 0)
@@ -1003,7 +1003,7 @@ func roll(delta: float) -> void:
 			scrap.erase(b)
 			b.queue_free()
 
-# It takes the feet from under whoever is in its way.
+# The pipe takes the feet from under any zombie in the way.
 func trip(b: RigidBody3D, at: Vector3, fast: Vector3) -> void:
 	var along: Vector3 = b.global_basis.x
 	for e: Node3D in arena.near(at, 1.9):
@@ -1012,7 +1012,7 @@ func trip(b: RigidBody3D, at: Vector3, fast: Vector3) -> void:
 		var off: Vector3 = (e.position - at) * Vector3(1, 0, 1)
 		if absf(off.dot(along)) < 1.7 and absf(off.dot(along.cross(Vector3.UP).normalized())) < 0.5:
 			e.set_meta("tripped", Engine.get_physics_frames())
-			if fast.length() > 3.5 and falling and arena.lean.limp_ones() < 8: # or it could roll over the edge without you having anything to do with it
+			if fast.length() > 3.5 and falling and arena.lean.limp_ones() < 8: # or the zombie could roll over the edge without the player having anything to do with the fall
 				e.hurt(15)
 				e.launch(fast, 2.5)
 			else:
@@ -1028,7 +1028,7 @@ func trip(b: RigidBody3D, at: Vector3, fast: Vector3) -> void:
 		me.neck.speed += Vector3(-1.8, 0, 0.8)
 		arena.play("stumble", null)
 
-# The pile that's highest up comes loose.
+# The highest pile comes loose.
 func break_loose() -> void:
 	if arena.coop and not arena.coop.leads():
 		return
@@ -1050,7 +1050,7 @@ func break_loose() -> void:
 		arena.coop.net.tell("loosens", [number, best])
 	set_loose(best)
 
-# It was solid, and now it's half a ton that slides.
+# The pile was solid, and now the pile is half a ton of sliding steel.
 func set_loose(best: Vector2i) -> void:
 	if arena.map.get(best) != "c":
 		return
@@ -1069,7 +1069,7 @@ func set_loose(best: Vector2i) -> void:
 		if b.size() > 3:
 			b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), at))
 	crates[best] = []
-	trim += (at - middle) * Vector3(1, 0, 1) * PILE # from now on it counts where it is
+	trim += (at - middle) * Vector3(1, 0, 1) * PILE # from now on the pile counts where the pile is
 	var body := RigidBody3D.new()
 	body.mass = CRATE
 	body.collision_layer = Arena.WORLD
@@ -1123,10 +1123,10 @@ func shove_along(l: Dictionary, delta: float) -> void:
 		if off.length() < 1.75 and off.dot(v) > 0 and me not in l.met and absf(me.position.y - at.y + 0.6) < 1.2 and me.dodged > me.DODGE.safe:
 			l.met.append(me)
 			me.hurt(18, at)
-			me.velocity += v * 0.6 + off.normalized() * 3 # you're still holding on, though: that's what it's for
+			me.velocity += v * 0.6 + off.normalized() * 3 # the player is still holding on, though: a handhold is for holding on
 			arena.play("collision")
 	l.still = l.still + delta if v.length() < 0.5 else 0.0
-	if l.still > 0.6: # it's stuck, or lies level again, and falls to pieces
+	if l.still > 0.6: # the pile is stuck, or lies level again, and falls to pieces
 		loose.erase(l)
 		var where := body.transform
 		var boxes: Array = l.boxes.map(func(b: Array) -> Array: return [where * b[0], b[1], b[2]])
@@ -1134,12 +1134,12 @@ func shove_along(l: Dictionary, delta: float) -> void:
 		arena.play("splinter", at, 0.7)
 		body.queue_free()
 
-# --- How they get to you ---
+# --- How the zombies get to the player ---
 
-# Out here nobody comes up out of the earth. Those who were on the crane come down the chains, hand over hand, and it drops one on you
-# now and then. The rest hung under the floor when it was torn off, and climb up through the hatches (they're the graves of this floor).
-# A chain that's gone is one way less, and whoever is on it goes with it. Only for those that are yours to move.
-# A tide comes down on the side it comes from, so that's where the floor leans, and you know which chain to shoot.
+# Out here no zombie comes up out of the earth. Zombies that were on the crane come down the chains, hand over hand, and the crane drops a zombie on the player
+# now and then. The rest hung under the floor when the floor was torn off, and climb up through the hatches (the hatches are the graves of this floor).
+# A missing chain is one way less, and any zombie on the chain goes too. Only for zombies that this player's machine moves.
+# A tide comes down on one side, so the floor leans to the tide's side, and the player knows which chain to shoot.
 func let_in(e: Node3D) -> void:
 	if mood not in ["goes", "hangs"] or e.kind not in DOWN or e.crawling:
 		return
@@ -1149,7 +1149,7 @@ func let_in(e: Node3D) -> void:
 		let_fall(e)
 	elif luck < ROADS.arm + ROADS.chain:
 		var all := range(4).filter(func(k: int) -> bool: return chains[k].state == "holds")
-		all += all.filter(func(k: int) -> bool: return not chains[k].yours) # most take the ones you can't shoot away
+		all += all.filter(func(k: int) -> bool: return not chains[k].yours) # most zombies take the chains the player can't shoot away
 		if side and all.any(func(k: int) -> bool: return chains[k].way.dot(side) > 0.3):
 			all = all.filter(func(k: int) -> bool: return chains[k].way.dot(side) > 0.3)
 		if all:
@@ -1202,7 +1202,7 @@ func comes_down(e: Node3D, k: int) -> void:
 # Head first along the chain, like a cat down a tree. Every so often one stops and looks at you.
 func climbs_down(e: Node3D, delta: float) -> void:
 	var c := chains[e.rope.k]
-	if c.state == "gone": # it goes with it
+	if c.state == "gone": # the zombie goes with the chain
 		shaken_off(e)
 		return
 	var long: float = c.line.length()
@@ -1224,7 +1224,7 @@ func climbs_down(e: Node3D, delta: float) -> void:
 	if delta > 0 and int(e.rope.s / 2.2) != int((e.rope.s - fast * delta) / 2.2):
 		arena.play("knuckle", e.position, 0.8, -4)
 	c.jig = maxf(c.jig, 0.25)
-	if e.rope.s > long - 1.7: # the last bit it jumps
+	if e.rope.s > long - 1.7: # the zombie jumps the last bit
 		off_rope(e)
 		e.position = get_parent().position + c.at * Vector3(1, 0, 1) - c.way * 1.5 + Vector3.UP * 0.6
 		e.velocity = -c.way * 4.0
@@ -1273,7 +1273,7 @@ func nearest_grip(from: Vector3, reach: float) -> Variant:
 			best = p
 	return best + get_parent().position if best != null else null
 
-# What it says on the tag when you stand by one of your chains, and there's nothing for F (grabs.gd).
+# What the tag says when the player stands by one of the player's chains, and there's nothing for F (grabs.gd).
 func prompt() -> String:
 	if mood != "hangs" or falling or arena.hud.learnt("chain") > 2:
 		return ""
@@ -1282,7 +1282,7 @@ func prompt() -> String:
 			return "Shoot this chain and the whole corner drops. Hold on to something"
 	return ""
 
-# Until you've tried it, an arrow to the nearest of yours: [where, what it says, how near you have to be not to need it].
+# Until the player has tried a chain, an arrow to the nearest of the player's chains: [where, what the arrow says, how near the player has to be not to need the arrow].
 func next_place() -> Variant:
 	if mood != "hangs" or falling or chains.any(func(c: Dictionary) -> bool: return c.state in ["gone", "groans"]) or arena.wave != Floors.HOIST:
 		return null
@@ -1293,14 +1293,14 @@ func next_place() -> Variant:
 			best = [at, "YOUR CHAIN", 6.0]
 	return best
 
-# Somebody has fallen off it. Whoever goes in a drop is counted, and said all at once.
+# A zombie has fallen off the floor. Zombies that go in a drop are counted, and announced all at once.
 func goes_down() -> void:
 	if falling:
 		gone_down += 1
 
 # --- Friends ---
 
-# Whoever leads says how it leans and when a chain goes. The rest happens on every machine by itself.
+# The leading player's machine says how the floor leans and when a chain goes. The rest happens on every machine alone.
 func hear(what: String, v: Array) -> void:
 	var fits := func(kinds: Array) -> bool: return arena.Coop.fits(v, kinds)
 	arena.quiet = true
@@ -1326,7 +1326,7 @@ func hear(what: String, v: Array) -> void:
 
 const MOODS := ["rests", "goes", "hangs", "comes", "lands", "down"]
 
-# For whoever comes later.
+# For a friend who joins later.
 func about() -> Array:
 	return [MOODS.find(mood), float(t), chains.map(func(c: Dictionary) -> float: return float(c.left) if c.state == "holds" else -1.0), falling.get("k", -1), float(falling.get("t", 0.0)), crooked, torn(), told, float(from_out), homeward]
 
@@ -1336,13 +1336,13 @@ func catch_up(v: Array) -> void:
 	arena.quiet = true
 	mood = MOODS[clampi(v[0], 0, MOODS.size() - 1)]
 	t = v[1]
-	if mood in ["lands", "down"]: # it's there already, so it comes down in this very step
+	if mood in ["lands", "down"]: # the floor is there already, so the floor comes down in this very step
 		mood = "comes"
 		t = TIMES.back + TIMES.down
 	if mood == "hangs":
 		out = 1
 		up = 1
-	elif mood == "comes": # it's on its way home, and you with it
+	elif mood == "comes": # the floor is on the way home, and the player too
 		from_out = clampf(v[8], 0, 1)
 		out = from_out
 		up = 1
@@ -1380,7 +1380,7 @@ func place(delta: float) -> void:
 			if on_it: # you were put here
 				mast.up = 1.0
 				mast.aside = 0.0
-		came = move_toward(came, 1.0, delta / 4.0) if not on_it else 1.0 # the hook comes down to it once it's over you
+		came = move_toward(came, 1.0, delta / 4.0) if not on_it else 1.0 # the hook comes down to the floor once the hook is over the player
 		if keeps():
 			rigging.position.y = 70 * pow(1 - came, 2)
 		mast.hook = hook_at(on_it) if came > 0.05 else null
@@ -1400,7 +1400,7 @@ func place(delta: float) -> void:
 	for w in whips:
 		whip(w, delta)
 	for s in tarps:
-		if s.node.is_inside_tree(): # it comes into the world bit by bit
+		if s.node.is_inside_tree(): # the tarpaulin comes into the world bit by bit
 			flap(s, delta)
 
 # Where the hook hangs, in the city.
@@ -1410,7 +1410,7 @@ func hook_at(on_it: bool) -> Vector3:
 		gone = arena.lean.gone_was.lerp(arena.lean.gone, Engine.get_physics_interpolation_fraction()) * arena.lean.shows
 	return Vector3.UP * Arena.floor_y(number) + middle + gone + Vector3.UP * (HOOK + get_parent().position.y - Arena.floor_y(number) + rigging.position.y)
 
-# It hangs straight down, whatever the floor does, and takes its time.
+# The lamp hangs straight down, whatever the floor does, and swings slowly.
 func swing_lamp(delta: float) -> void:
 	var down: Vector3 = arena.lean.down if arena.level == get_parent() else Vector3.DOWN
 	hang_speed += ((down - hangs) * 1.5 - hang_speed * 0.22) * delta
@@ -1422,7 +1422,7 @@ func swing_lamp(delta: float) -> void:
 	lamp.basis = tilt
 	wire.transform = Transform3D(tilt.scaled_local(Vector3(1, long - 0.7, 1)), from + hangs * (long - 0.7) / 2)
 
-# A sheet in five strips, each hanging from the one above it, in the wind and in whatever way is down.
+# A sheet in five strips, each hanging from the strip above, in the wind and in whatever way is down.
 func flap(s: Dictionary, delta: float) -> void:
 	var down: Vector3 = s.node.global_basis.inverse() * (arena.lean.down if arena.level == get_parent() else Vector3.DOWN)
 	var hanging := atan2(down.z, -down.y)
@@ -1444,7 +1444,7 @@ const BEADS := 16
 
 func loose_end(c: Dictionary, kicks := 0.18) -> Dictionary:
 	c.node.hide()
-	if c.yours: # it cools down
+	if c.yours: # the chain cools down
 		c.heat.emission = Look.HOT
 		c.heat.emission_energy_multiplier = 0.4
 	var ring := middle + Vector3.UP * HOOK
@@ -1465,11 +1465,11 @@ func loose_end(c: Dictionary, kicks := 0.18) -> Dictionary:
 		m.material_override = c.heat if c.yours else Look.paint("6f767a", 0.8)
 	return {node = node, mesh = node.get_child(0).multimesh, points = points, before = before, long = c.line.length() * 0.92 / (BEADS - 1.0), links = n, age = 0.0, due = 0.0, shapes = Look.link(Transform3D(), true)}
 
-# It flies up, comes back and goes on swinging from the hook.
+# The end of the chain flies up, comes back and goes on swinging from the hook.
 func whip(w: Dictionary, delta: float) -> void:
 	w.age += delta
 	w.due += delta
-	if w.due < (0.0 if w.age < 3 else 0.03) or w.age > 14 and arena.lean.speed.length() < 0.01: # all those links take a while, and it's calmer by then
+	if w.due < (0.0 if w.age < 3 else 0.03) or w.age > 14 and arena.lean.speed.length() < 0.01: # so many links take a while, and the chain is calmer by then
 		return
 	delta = minf(w.due, 0.03)
 	w.due = 0.0
@@ -1486,7 +1486,7 @@ func whip(w: Dictionary, delta: float) -> void:
 		for i in range(1, BEADS):
 			if w.points[i].y < ground and deck.has_point(Vector2(w.points[i].x, w.points[i].z)):
 				w.points[i].y = ground
-				w.before[i] = w.before[i].lerp(w.points[i], 0.3) # it drags
+				w.before[i] = w.before[i].lerp(w.points[i], 0.3) # the chain drags
 		for i in range(1, BEADS):
 			var off: Vector3 = w.points[i] - w.points[i - 1]
 			var by: Vector3 = off.normalized() * (off.length() - w.long)

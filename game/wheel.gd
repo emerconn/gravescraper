@@ -1,15 +1,15 @@
 extends "res://game/enemy.gd"
 # The wheel, the boss that flies (issue #5): a ring of people who hold on to each other, with an eye as big as a car in the middle
-# and four wings made of arms. It circles the tower between the skyscrapers, and its lids only open when it's about to do something:
+# and four wings made of arms. The wheel circles the tower between the skyscrapers, and the wheel's lids only open when the wheel is about to attack:
 # then the eye can be hurt.
-# It comes flat and spinning across the roof, and there's a dark lane where it will come. A wall stops it, and hurts it. Or it hangs
-# there and looks at you, and what it looks at burns: keep moving, or get something between you and it.
-# At two thirds it comes down on its edge and rolls after you, until it topples like a coin and lies there with its eye open. Then it
-# tears lumps out of the floor on its way up, and they're gone from the roof for good.
-# At one third the ring breaks. What was a wheel is a snake now that winds through the air, and closes round you: jump over it or
-# dodge through it before it's shut. When it dies they all let go of each other, and it rains people.
-# Shoot a wing to pieces and it can't stay up either. Like the climber it's far too big for enemy.gd (`giant`): `place` works out
-# where all of it is from a few numbers, and those are all that friends are told.
+# The wheel comes flat and spinning across the roof, and there's a dark lane where the wheel will come. A wall stops the wheel, and hurts the wheel. Or the wheel hangs
+# there and looks at the player, and what the wheel looks at burns: keep moving, or get something between the player and the wheel.
+# At two thirds the wheel comes down on edge and rolls after the player, until the wheel topples like a coin and lies there with an open eye. Then the wheel
+# tears lumps out of the floor on the way up, and the lumps are gone from the roof for good.
+# At one third the ring breaks. The wheel is a snake now that winds through the air, and closes round the player: jump over the snake or
+# dodge through before the coil is shut. When the wheel dies all the ring's people let go, and the sky rains people.
+# Shoot a wing to pieces and the wheel can't stay up either. Like the climber the wheel is far too big for enemy.gd (`giant`): `place` works out
+# where every part of the wheel is from a few numbers, and friends are told only the numbers.
 
 const Wreck := Boss.Wreck
 const Giants := Bodies.Giants
@@ -19,14 +19,14 @@ const KNOTS := 12 # people in the ring: pieces 0 and 2 to 12
 const EYE := 1
 const WING := 13 # to 16: what a shot at a wing hits
 const LID := 17 # upper and lower
-const ROUND := 4.8 # metres from its middle to the ring
+const ROUND := 4.8 # metres from the wheel's middle to the ring
 const SPACE := TAU * ROUND / KNOTS
 const ARM_LONG := 0.8 * S * 0.95 # from a shoulder to a grip
 const FINGERS := 5 # rows of arms in a wing, and how many hold on to each other in each
 const CHAIN := 3
-const RINGERS := 24 # arms on the ring itself
-const HOLDERS := 8 # and those that hold the eye
-const WINGS := 0.075 # share of its health a wing takes
+const RINGERS := 24 # arms on the ring
+const HOLDERS := 8 # and arms that hold the eye
+const WINGS := 0.075 # share of the wheel's health a wing takes
 const KNOT_TAKES := 0.05 # and one of the people
 const COMES := {passes = 3.2, rises = 5.4, opens = 6.7, over = 7.8}
 const OUT := 10.0 # metres outside of the roof
@@ -35,42 +35,42 @@ const RESTS := [2.6, 2.0, 1.2]
 const DIVE := {warns = 1.35, sure = 1.0, fast = 25.0, high = 1.7, hurts = 32, most = 3.2}
 const GAZE := {opens = 0.9, lasts = 4.6, fast = 4.1, hurts = 7, every = 0.22, wide = 1.1, flinches = 0.03}
 const ROLL := {hangs = 1.0, falls = 0.32, lasts = 5.0, fast = 9.0, turn = 0.85, hurts = 34}
-const COIN := 2.2 # seconds it wobbles before it lies flat
+const COIN := 2.2 # seconds the wheel wobbles before the wheel lies flat
 const LIES := [3.6, 3.4, 3.0]
 const RISES := 2.4
 const COIL := {gathers = 1.6, wide = 7.0, shuts = 2.6, hurts = 36}
 
-var at := Vector3.ZERO # its middle, or its eye once it's a snake
+var at := Vector3.ZERO # the wheel's middle, or the eye once the wheel is a snake
 var going := Vector3.ZERO
-var turn_now := Quaternion() # the ring lies across its z axis
+var turn_now := Quaternion() # the ring lies across the z axis of this turn
 var turn_to := Quaternion()
 var rolled := 0.0
 var rolling := 0.9 # radians a second
 var form := 0.0 # 0 a ring, 1 a snake
 var lids := 0.0 # how far open
 var to_lids := 0.0
-var bulge := 0.0 # when it lies there, its eye rises out of the ring, where you can get at it
-var beat := 0.0 # of its wings
+var bulge := 0.0 # when the wheel lies there, the eye rises out of the ring, where the player can get at the eye
+var beat := 0.0 # of the wheel's wings
 var beats := 5.0
 var act := "comes" # circles, warns, dives, gazes, rains, falls, rolls, coin, lies, lifts, breaks, winds, coils, dies
 var t := 0.0
 var rest := 1.5
-var bearing := 0.0 # where on its round it is
+var bearing := 0.0 # where on the round the wheel is
 var round_way := 1.0
 var way := Vector3.FORWARD
 var goal := Vector3.ZERO
-var lane := Vector3.FORWARD # that it's going to take across the roof, and a place it goes through
+var lane := Vector3.FORWARD # that the wheel is going to take across the roof, and a place the lane goes through
 var lane_at := Vector3.ZERO
 var looks_at := Vector3.ZERO # what burns
-var seeks := Vector3.ZERO # and where it wants to look, whatever is in between
+var seeks := Vector3.ZERO # and where the wheel wants to look, whatever is in between
 var burns := false
 var singe := 0.0
 var had := 0
 var wing_left := [1.0, 1.0, 1.0, 1.0]
 var knot_left: Array[float] = []
-var trail: Array[Vector3] = [] # where its head has been
+var trail: Array[Vector3] = [] # where the snake's head has been
 var dropped := 0
-var stones: Array[Node3D] = [] # that it has torn out
+var stones: Array[Node3D] = [] # that the wheel has torn out
 var touched_part := -1
 var shapes: Array = []
 var arms: Array[MultiMeshInstance3D] = []
@@ -79,7 +79,7 @@ var ray: MeshInstance3D
 var lamp := OmniLight3D.new()
 var shade: MeshInstance3D
 var middle_of := Vector3.ZERO # of the roof
-var reach_of := Vector2.ONE # half of how far it goes
+var reach_of := Vector2.ONE # half of how far the roof goes
 var ending := -1.0
 var seed_of := randf() * 9
 
@@ -107,7 +107,7 @@ func _ready() -> void:
 	skin = Arena.flesh.duplicate()
 	skin.emission = Color("ff5040")
 	skin.emission_energy_multiplier = 0
-	skin.albedo_color = Color(1.45, 1.4, 1.3) # nothing lights it out there but the moon
+	skin.albedo_color = Color(1.45, 1.4, 1.3) # nothing lights the wheel out there but the moon
 	body.top_level = true
 	add_child(body)
 	build()
@@ -195,7 +195,7 @@ func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
 	body.add_child(m)
 	return m
 
-# --- Where all of it is ---
+# --- Where every part of the wheel is ---
 
 const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
@@ -205,7 +205,7 @@ func is_there(n: int) -> bool:
 func ring_basis() -> Basis:
 	return Basis(turn_now)
 
-# A point of the snake: this far behind its head.
+# A point of the snake: this far behind the snake's head.
 func behind(far: float) -> Vector3:
 	if trail.size() < 2:
 		return at - way * far
@@ -270,7 +270,7 @@ func look_basis() -> Basis:
 		to = to.slerp(way, 0.25) if to.dot(way) > -0.9 else to
 	return Basis.looking_at(to.normalized(), Vector3.UP if absf(to.y) < 0.97 else Vector3.RIGHT)
 
-# from, which way, how long, and which way its palm looks.
+# from, which way, how long, and which way the arm's palm looks.
 func arm(from: Vector3, to: Vector3, face: Vector3, long := 1.0) -> Transform3D:
 	var y := -to
 	var x := y.cross(face)
@@ -299,7 +299,7 @@ func place_arms(b: Basis, knots: Array[Transform3D], snake: float) -> void:
 			out = b.x * side
 			up = b.y * high
 			back = b.z
-		else: # behind its head, and further down
+		else: # behind the snake's head, and further down
 			var on := knots[0 if w < 2 else 5]
 			root = on.origin
 			out = on.basis.x * side
@@ -325,7 +325,7 @@ func place_arms(b: Basis, knots: Array[Transform3D], snake: float) -> void:
 			middle += (from - root) / FINGERS
 		var span := middle - root
 		pieces[WING + w].node.transform = Transform3D(Basis((out * S), (up * S), (back * S)), root + span * 0.5) if wing_left[w] > 0 else HIDDEN
-	for n in RINGERS: # these reach for whatever comes near
+	for n in RINGERS: # the ring's arms reach for whatever comes near
 		var on := knots[n / 2]
 		var there := is_there(n / 2)
 		var side := 1.0 if n % 2 else -1.0
@@ -493,7 +493,7 @@ func leave_trail() -> void:
 		if trail.size() > 90:
 			trail.pop_back()
 
-# Towards somewhere, with all of its weight.
+# Towards a place, with all of the wheel's weight.
 func steer(to: Vector3, fast: float, hard: float, delta: float) -> void:
 	var want := (to - at) * 1.6
 	going = going.move_toward(want.limit_length(fast), hard * delta)
@@ -501,7 +501,7 @@ func steer(to: Vector3, fast: float, hard: float, delta: float) -> void:
 	if going.length() > 0.5:
 		way = going.normalized()
 
-# Upright, with its eye to there, leaning the way it goes.
+# Upright, with the wheel's eye to there, leaning the way the wheel goes.
 func faces(to: Vector3, lean := 0.0) -> void:
 	var ahead := (to - at) * Vector3(1, 0, 1)
 	if ahead.length() < 0.1:
@@ -512,14 +512,14 @@ func faces(to: Vector3, lean := 0.0) -> void:
 func you() -> Vector3:
 	return arena.player.position
 
-# On its round, outside of the roof.
+# On the wheel's round, outside of the roof.
 func round_at(a: float, high: float) -> Vector3:
 	return middle_of + Vector3(sin(a) * minf(reach_of.x + OUT, 36), high, cos(a) * minf(reach_of.y + OUT, 36))
 
-# --- How it comes ---
+# --- How the wheel comes ---
 
-# First only a voice, and something that goes past behind the towers. Then it comes up over the edge right in front of you, and opens
-# its eye.
+# First only a voice, and a shape that goes past behind the towers. Then the wheel comes up over the edge right in front of the player, and opens
+# the eye.
 func comes(before: float, delta: float) -> void:
 	beats = 4.0
 	if before <= 0:
@@ -580,7 +580,7 @@ func circles(before: float, delta: float) -> void:
 		return
 	if randf() < 0.3:
 		round_way = -round_way
-	if wing_left.count(0.0) >= 2: # it can hardly stay up
+	if wing_left.count(0.0) >= 2: # the wheel can hardly stay up
 		begin("falls")
 		return
 	var roll := randf()
@@ -599,7 +599,7 @@ func rested() -> void:
 	rest = RESTS[chief.phase] * randf_range(0.7, 1.3)
 	chief.open = 1.0
 
-# It stops, opens its eye, and turns flat. The lane it's going to take gets dark.
+# The wheel stops, opens the eye, and turns flat. The lane the wheel is going to take gets dark.
 func warns(before: float, delta: float) -> void:
 	if before <= delta:
 		var off := (at - middle_of) * Vector3(1, 0, 1)
@@ -633,7 +633,7 @@ func dives(before: float, delta: float) -> void:
 	beats = 3.0
 	var fast: float = DIVE.fast * (1 + 0.08 * chief.phase) * minf(0.3 + t * 3, 1)
 	var over_roof: bool = arena.is_roof(at + way * 2.5) or arena.is_roof(at)
-	var line := goal + way * (at - goal).dot(way) # it comes in along the lane
+	var line := goal + way * (at - goal).dot(way) # the wheel comes in along the lane
 	at += way * fast * delta
 	at.x = lerpf(at.x, line.x, 1 - exp(-delta * 8))
 	at.z = lerpf(at.z, line.z, 1 - exp(-delta * 8))
@@ -645,7 +645,7 @@ func dives(before: float, delta: float) -> void:
 	var tip := at + way * (ROUND + 0.4)
 	for aside: float in [0.0, -3.0, 3.0]:
 		var p := tip + way.cross(Vector3.UP) * aside
-		if at.y < ground + 3.0 and arena.map.get(Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL)), " ") == "#": # a wall, and it's harder
+		if at.y < ground + 3.0 and arena.map.get(Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL)), " ") == "#": # a wall, and the wall is harder
 			does("crashes", p, -way, 1.0)
 			going = -way * 4
 			begin("coin", 0.8)
@@ -655,7 +655,7 @@ func dives(before: float, delta: float) -> void:
 		going = way * 16 + Vector3.UP * 6
 		rested()
 
-# What it looks at burns. It can't look through anything.
+# What the wheel looks at burns. The wheel can't look through anything.
 func gazes(before: float, delta: float) -> void:
 	if before <= delta:
 		var off := (at - you()) * Vector3(1, 0, 1)
@@ -682,7 +682,7 @@ func gazes(before: float, delta: float) -> void:
 	if singe <= 0:
 		singe = GAZE.every
 		does("burns", looks_at, hit.normal if hit else Vector3.UP)
-	if health < had - max_health * GAZE.flinches: # it shuts, and all of it reels
+	if health < had - max_health * GAZE.flinches: # the eye shuts, and the whole wheel reels
 		burns = false
 		does("screams", at, Vector3.UP, 0.3)
 		begin("coin", 0.0 if arena.is_roof(at) else 9.0)
@@ -690,7 +690,7 @@ func gazes(before: float, delta: float) -> void:
 	if t > GAZE.opens + GAZE.lasts or arena.over:
 		rested()
 
-# Some of them let go over the roof.
+# Some of the ring's people let go over the roof.
 func rains(before: float, delta: float) -> void:
 	if before <= delta:
 		way = ((you() - at) * Vector3(1, 0, 1)).normalized()
@@ -720,7 +720,7 @@ func rains(before: float, delta: float) -> void:
 
 # --- On the roof ---
 
-# It hangs over the roof on its edge for a moment, and drops.
+# The wheel hangs over the roof on edge for a moment, and drops.
 func falls(before: float, delta: float) -> void:
 	if before <= delta:
 		var from := (at - you()) * Vector3(1, 0, 1)
@@ -742,7 +742,7 @@ func falls(before: float, delta: float) -> void:
 		begin("rolls")
 		going = way * 4
 
-# A wheel. It can't turn on the spot, and it bounces off walls.
+# A wheel. The wheel can't turn on the spot, and bounces off walls.
 func rolls(before: float, delta: float) -> void:
 	to_lids = 0.35
 	beats = 12.0
@@ -770,7 +770,7 @@ func rolls(before: float, delta: float) -> void:
 		going = way * 3
 		begin("coin")
 
-# Off whatever it has run into.
+# Off whatever the wheel has run into.
 func way_back(cell: Vector2i) -> Vector3:
 	var flat := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
 	var bounced := way
@@ -780,9 +780,9 @@ func way_back(cell: Vector2i) -> Vector3:
 		bounced.z = -bounced.z
 	return bounced.normalized() if bounced != way else -way
 
-# It has lost its balance. Round and round, lower and lower, faster and faster, like a coin on a table.
+# The wheel has lost balance. Round and round, lower and lower, faster and faster, like a coin on a table.
 func coin(before: float, delta: float) -> void:
-	if t >= 9.0: # it isn't over the roof: only shaken
+	if t >= 9.0: # the wheel isn't over the roof: only shaken
 		steer(at + Vector3.DOWN * 3, 6, 20, delta)
 		beats = 14.0
 		if t > 10.2:
@@ -817,7 +817,7 @@ func lies(_before: float, delta: float) -> void:
 	if t > LIES[chief.phase]:
 		begin("lifts")
 
-# Up again, with whatever it was holding on to.
+# Up again, with whatever the wheel was holding on to.
 func lifts(before: float, delta: float) -> void:
 	chief.open = 1.0
 	beats = 13.0
@@ -849,7 +849,7 @@ func lifts(before: float, delta: float) -> void:
 		else:
 			rested()
 
-# Lumps of the floor around it. Where they were there's nothing left.
+# Lumps of the floor around the wheel. Where the lumps were there's nothing left.
 func tear_floor() -> void:
 	var all: Array = []
 	var here: Vector2i = arena.cell_of(at)
@@ -894,7 +894,7 @@ func breaks(before: float, delta: float) -> void:
 		begin("winds")
 		rest = 0.6
 
-# In curves over the roof and round it, low enough to catch you with whatever hangs down.
+# In curves over the roof and round the roof, low enough to catch the player with whatever hangs down.
 func winds(before: float, delta: float) -> void:
 	to_lids = 0.8
 	beats = 9.0
@@ -930,7 +930,7 @@ func has_room(where: Vector3) -> bool:
 				return false
 	return true
 
-# All the way round you, and then it shuts. Jump over it, or dodge through.
+# All the way round the player, and then the coil shuts. Jump over the snake, or dodge through.
 func coils(before: float, delta: float) -> void:
 	to_lids = 1.0
 	beats = 8.0
@@ -960,7 +960,7 @@ func coils(before: float, delta: float) -> void:
 		begin("winds")
 		rest = RESTS[2] * randf_range(1.0, 1.6)
 
-# --- Its phases ---
+# --- The wheel's phases ---
 
 func changes(phase: int, fresh: bool) -> void:
 	var red := Color("ff3a0c") if phase == 1 else Color("ff1a08")
@@ -973,7 +973,7 @@ func changes(phase: int, fresh: bool) -> void:
 	maims(EYE, phase, fresh, 6)
 	maims(LID, phase, fresh, 3)
 	if phase > 1:
-		for w in 4: # what's left of them holds on to what's left
+		for w in 4: # what's left of the wings holds on to what's left of the ring
 			wing_left[w] = 0.8 if w < 2 else 0.6
 		if fresh:
 			form = 1.0
@@ -1012,7 +1012,7 @@ func fling_limb(from: Vector3, k: int) -> void:
 	m.mesh = Giants.limb_mesh(k % 3 == 2, k % 2) if k % 4 != 3 else Bodies.model("walker", k % 2, "head").mesh
 	arena.gib_body(m, Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU).scaled(Vector3.ONE * 1.4), from), m.mesh.get_aabb(), going * 0.3 + Vector3(randfn(0, 4), randf_range(1, 6), randfn(0, 4)))
 
-# --- What you do to it ---
+# --- What the player does to the wheel ---
 
 func is_arm(_i: int) -> bool:
 	return true
@@ -1026,11 +1026,11 @@ func part_name(i: int) -> String:
 func is_head(_at: Vector3) -> bool:
 	return false
 
-func knock(i: int, _at: Vector3, _power: int) -> void: # it squints, but never so far that it's safe
+func knock(i: int, _at: Vector3, _power: int) -> void: # the eye squints, but never so far that the eye is safe
 	if i == EYE and lids > 0.6:
 		lids = maxf(lids - 0.12, 0.6)
 
-# A wing is hardly more than arms, so what a shot meets there has no blocks of its own.
+# A wing is hardly more than arms, so what a shot meets there has no separate blocks.
 func struck(from: Vector3, dir: Vector3) -> Dictionary:
 	return super(from, dir)
 
@@ -1052,7 +1052,7 @@ func hurt(amount: int, head := false) -> void:
 	var before := health
 	if amount < Boss.FINAL and not chief.sure:
 		if part == EYE or part >= LID:
-			if lids < 0.4: # on its lids
+			if lids < 0.4: # on the wheel's lids
 				amount = maxi(amount / (6 if head else 3), 1)
 		elif part < WING:
 			amount = maxi(amount * 3 / 4, 1)
@@ -1075,7 +1075,7 @@ func wear_out(part: int, share: float) -> void:
 		if wing_left[w] <= 0:
 			wing_left[w] = 0.0
 			does("wing", pieces[part].node.position, Vector3.ZERO, w)
-			if act in ["circles", "warns", "gazes", "rains", "dives"] and form < 0.5: # it comes down with it
+			if act in ["circles", "warns", "gazes", "rains", "dives"] and form < 0.5: # the wheel comes down with the wing
 				goal = open_near(at)
 				begin("plunges")
 		return
@@ -1086,7 +1086,7 @@ func wear_out(part: int, share: float) -> void:
 	if knot_left[n] <= 0 and range(KNOTS).filter(is_there).size() > 6:
 		does("knot", pieces[part].node.position, Vector3.ZERO, n)
 
-# With a wing gone, it goes round and round and down.
+# With a wing gone, the wheel goes round and round and down.
 func plunges(before: float, delta: float) -> void:
 	beats = 16.0
 	rolling = 6.0
@@ -1128,7 +1128,7 @@ func halve(_off: Vector3, _normal: Vector3, _way: Vector3, hurts: int, _fast: fl
 	touched_part = nearest_part(at if act in ["lies", "coin"] else arena.player.position)[0]
 	hurt(hurts)
 
-func grab(_at: Vector3) -> void: # it pulls at its wings
+func grab(_at: Vector3) -> void: # the gravity gun pulls at the wheel's wings
 	slow = HELD_TIME
 	if act in ["circles", "gazes", "rains"] and lives_here():
 		wear_out(WING + randi() % 4, WINGS * 0.3)
@@ -1170,7 +1170,7 @@ func lose(_i: int) -> void: pass
 func blow_apart(_chance: float) -> void: pass
 func usual_eyes() -> void: pass
 
-# --- Its end ---
+# --- The wheel's end ---
 
 func die() -> void:
 	if ending >= 0:
@@ -1194,7 +1194,7 @@ func die() -> void:
 	set_physics_process(true)
 	arena.enemy_died(self)
 
-# Over the roof, and there they let go of each other, one after another. The eye comes last.
+# Over the roof, and there the ring's people let go, one after another. The eye comes last.
 func let_go_of_each_other(delta: float) -> void:
 	var before := ending
 	ending += delta
@@ -1221,7 +1221,7 @@ func let_go_of_each_other(delta: float) -> void:
 		if n != int((before - 1.0) / 0.33) and n < KNOTS:
 			lose_knot((n * 5) % KNOTS)
 			drop_somebody()
-	if before < 5.2 and ending >= 5.2: # nobody holds it any more
+	if before < 5.2 and ending >= 5.2: # nobody holds the eye any more
 		going = Vector3.DOWN * 2
 	if ending > 5.2:
 		going += Vector3.DOWN * 16 * delta
@@ -1231,7 +1231,7 @@ func let_go_of_each_other(delta: float) -> void:
 			return
 	place()
 
-# Whoever comes down is dead already.
+# A body that comes down is dead already.
 func drop_somebody() -> void:
 	var e: Node3D = arena.make_enemy("walker")
 	e.position = Vector3(at.x, ground, at.z)
@@ -1276,7 +1276,7 @@ func _exit_tree() -> void:
 		if is_instance_valid(s):
 			s.queue_free()
 
-# --- What everybody sees and feels of it ---
+# --- What every player sees and feels of the wheel ---
 
 func drop_shade() -> void:
 	if is_instance_valid(shade):
@@ -1314,7 +1314,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 				chief.dim_lamps(1.0)
 				if act == "comes":
 					arena.hud.announce(Boss.NAMES[kind], true)
-		"gust": # from its wings
+		"gust": # from the wheel's wings
 			arena.play("gale", where)
 			for k in 10:
 				var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 10 + randf())
@@ -1482,7 +1482,7 @@ func puff_behind(where: Vector3, to: Vector3) -> void:
 	dust.life = 0.9
 	dust.shrinks = true
 
-# Zombies and crates in its way.
+# Zombies and crates in the wheel's way.
 func crush(where: Vector3, wide: float, to: Vector3) -> void:
 	for e in arena.near(Vector3(where.x, ground, where.z), wide):
 		if e != self and not e.boss and not e.thrown and (not arena.coop or arena.coop.mine(e)):

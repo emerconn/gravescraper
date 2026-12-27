@@ -1,41 +1,41 @@
 extends Node3D
-# Around your grave (grave.gd): everybody you threw off the tower in this run and who isn't on the way back up, where they came down
-# and in the state you left them: over the fence and the stones, in the dead tree, on the roof of the hearse, with an arm in your
+# Around the player's grave (grave.gd): every zombie the player threw off the tower in this run and who isn't on the way back up, where the zombie came down
+# and in the state the player left the zombie: over the fence and the stones, in the dead tree, on the roof of the hearse, with an arm in the player's
 # grave. When you're dead, one or two more still come down while you look up. High on the tower you see the eyes of the rest,
-# climbing. debt.gd says who they are. Nothing here costs anything while you play: they're built when you're down here, one each frame.
+# climbing. debt.gd says who the zombies are. Nothing here costs anything during the fight: the bodies are built when the player is down here, one each frame.
 
 const Arena := preload("res://game/arena.gd")
-const DEEP := 1.5 # where the ground is, as grave.gd has it
+const DEEP := 1.5 # where the ground is, the same as in grave.gd
 const RING := 4.0 # metres from you to the iron fence that goes around the foot of your grave,
-const TALL := 2.0 # how high it is,
-const GAP := [34.0, 58.0] # and the part of it, in degrees to your right, where a hearse has come through
-const NOSE := Vector3(-0.6, 0.13, 0.79) # which way that looks. Its front wheels are on somebody's tomb
+const TALL := 2.0 # how high the fence is,
+const GAP := [34.0, 58.0] # and the part of the fence, in degrees to the player's right, where a hearse has come through
+const NOSE := Vector3(-0.6, 0.13, 0.79) # which way the hearse looks. The front wheels are on a tomb
 const HEARSE := Vector3(5.1, DEEP + 0.86, -5.3)
-const TREE := Vector3(1.0, DEEP, 1.3) # how far the tree stands from where `build` draws it
-# Where they lie, in the order they're filled: [where, which way they're turned, how]. A number is a place on the fence, in degrees.
+const TREE := Vector3(1.0, DEEP, 1.3) # how far the tree stands from where `build` draws the tree
+# Where the bodies lie, in the order the places are filled: [where, which way the body is turned, how]. A number is a place on the fence, in degrees.
 # The first two still come down when you've died: at your feet, and on the hearse.
 const PLACES := [
 	[Vector3(1.1, DEEP + 0.17, -2.02), 0.0, "rim"], ["bonnet", 0.15, "over"], [-27.0, 0.12, "over"], [22.0, PI - 0.2, "over"], [Vector3(-3.05, DEEP + 3.95, -4.3), 1.2, "over"], [-46.0, 0.2, "over"],
 	["top", -0.9, "roof"], [-36.5, PI + 0.2, "over"], [Vector3(-4.7, DEEP + 5.05, -4.1), 0.4, "hung"], [Vector3(-2.3, DEEP + 5.55, -5.3), -0.5, "over"], [29.5, 0.1, "over"], [-19.0, PI - 0.2, "over"],
 	[-57.0, 0.0, "over"], [Vector3(-5.7, DEEP + 3.1, -4.6), 2.6, "over"], ["back", 0.9, "roof"], [Vector3(-3.9, DEEP + 7.0, -5.1), 0.9, "hung"], [68.0, 0.2, "over"], [Vector3(-4.6, DEEP + 6.3, -5.7), 2.0, "over"],
 	[-68.0, PI, "over"], [Vector3(-1.7, DEEP + 7.1, -5.6), 1.6, "over"], [7.0, 0.0, "over"], [-8.0, PI, "over"], [Vector3(-6.6, DEEP + 5.6, -5.4), 0.2, "hung"], [79.0, PI, "over"]]
-const LAMPS := [[Vector3(-1.42, DEEP + 2.75, -2.9), 6.5], [Vector3(1.95, DEEP + 2.9, -2.75), 6.5]] # where they hang, and how far they reach
-const ASIDE := {2: 1, 3: 1, 4: 2, 0: 4, 1: 4} # those who lean over you (LEANERS) make room: which of them, once so many lie there
-const LATE := [1.1, 4.4] # seconds after you've hit the bottom that those two do
+const LAMPS := [[Vector3(-1.42, DEEP + 2.75, -2.9), 6.5], [Vector3(1.95, DEEP + 2.9, -2.75), 6.5]] # where the lamps hang, and how far the lamps reach
+const ASIDE := {2: 1, 3: 1, 4: 2, 0: 4, 1: 4} # the zombies who lean over the player (LEANERS) make room: which leaner, once so many bodies lie there
+const LATE := [1.1, 4.4] # seconds after the player has hit the bottom that the last two bodies come down
 const DOWN := 1.25 # seconds you see one coming
-const HIGH := 46.0 # metres it starts from
+const HIGH := 46.0 # metres a body starts from
 
 var arena: Node3D
 var grave: Node3D
 var there := {} # which place: [who (debt.gd), the zombie]
-var due := [] # those that are still up there: [place, record, seconds until it's down, the body, where it starts]
+var due := [] # bodies still up there: [place, record, seconds until the body is down, the body, where the body starts]
 var eyes := MultiMeshInstance3D.new()
 var lights: Array[MeshInstance3D] = [] # the hearse's
 var lamps: Array[OmniLight3D] = []
-var blinks := 0.0 # seconds they go on for
+var blinks := 0.0 # seconds the lights go on for
 var clock := 0.0
 var car := Node3D.new() # the hearse,
-var roof: Node3D # and its roof
+var roof: Node3D # and the hearse's roof
 var dented := 0.0
 
 func _init(on: Node3D) -> void:
@@ -61,14 +61,14 @@ func build() -> void:
 	var d: RefCounted = arena.Dressing.new({}, 11)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
-	# An iron fence around the foot of it.
+	# An iron fence around the foot of the grave.
 	for i in 47:
 		var way := -92.0 + i * 4.0
 		if way > GAP[0] and way < GAP[1]:
 			continue
 		var at := on_fence(way) * Vector3(1, 0, 1) + Vector3.UP * DEEP
 		var turn := -deg_to_rad(way)
-		var bent := 0.5 * exp(-minf(absf(way - GAP[0]), absf(way - GAP[1])) / 4.0) # around the hole in it
+		var bent := 0.5 * exp(-minf(absf(way - GAP[0]), absf(way - GAP[1])) / 4.0) # around the hole in the fence
 		var lean := Vector3(bent + rng.randfn(0, 0.02), turn, rng.randfn(0, 0.03))
 		d.add(Vector3(0.05, TALL, 0.05), at + Vector3.UP * TALL / 2, d.paint("15171a"), lean)
 		d.add(Vector3(0.1, 0.17, 0.06), at + Basis.from_euler(lean) * Vector3.UP * (TALL + 0.05), d.paint("24272b"), lean)
@@ -76,7 +76,7 @@ func build() -> void:
 			d.add(Vector3(0.3, 0.06, 0.05), at + Basis.from_euler(lean) * Vector3.UP * y, d.paint("191b1e"), lean)
 		if i % 7 == 3:
 			d.add(Vector3(0.14, TALL + 0.35, 0.14), at + Vector3.UP * (TALL / 2 + 0.17), d.paint("101113"), Vector3(0, turn, 0))
-	# A tree with room for them.
+	# A tree with room for the bodies.
 	var tree := [[Vector3(-5.2, 0, -6.4), Vector3(-5.05, 2.6, -6.3), 0.52], [Vector3(-5.05, 2.6, -6.3), Vector3(-4.7, 4.6, -6.3), 0.4], [Vector3(-4.7, 4.6, -6.3), Vector3(-4.9, 7.1, -6.5), 0.28], [Vector3(-4.9, 7.1, -6.5), Vector3(-4.2, 9.2, -6.9), 0.15],
 		[Vector3(-5.05, 2.6, -6.3), Vector3(-4.05, 3.85, -5.6), 0.27], [Vector3(-4.05, 3.85, -5.6), Vector3(-2.9, 4.5, -5.2), 0.17], [Vector3(-2.9, 4.5, -5.2), Vector3(-1.9, 5.6, -5.3), 0.09],
 		[Vector3(-5.05, 2.6, -6.3), Vector3(-6.7, 3.0, -5.9), 0.25], [Vector3(-6.7, 3.0, -5.9), Vector3(-8.1, 4.2, -5.6), 0.14], [Vector3(-4.7, 4.6, -6.3), Vector3(-5.7, 5.15, -5.4), 0.2], [Vector3(-5.7, 5.15, -5.4), Vector3(-6.8, 6.2, -5.0), 0.12],
@@ -92,7 +92,7 @@ func build() -> void:
 	# The tomb that the hearse stands on.
 	d.add(Vector3(1.9, 0.75, 1.3), Vector3(4.05, DEEP + 0.3, -3.95), d.paint("434a47"), Vector3(0, 0.65, 0.05))
 	d.add(Vector3(2.1, 0.16, 1.5), Vector3(4.05, DEEP + 0.74, -3.95), d.paint("565e5a"), Vector3(0, 0.65, 0.05))
-	# The lamps of the cemetery, or they'd only be shapes.
+	# The lamps of the cemetery, or the bodies would only be shapes.
 	for at: Array in LAMPS:
 		var foot: Vector3 = at[0] * Vector3(1, 0, 1) + Vector3.UP * DEEP
 		d.add(Vector3(0.09, at[0].y - DEEP, 0.09), foot + Vector3.UP * (at[0].y - DEEP) / 2, d.paint("121416"), Vector3(0, 0, 0.03))
@@ -108,7 +108,7 @@ func build() -> void:
 	Arena.batch(self, d.boxes)
 	hearse()
 
-# It came for you, and it's been parked here for a while.
+# The hearse came for the player, and has been parked here for a while.
 func hearse() -> void:
 	var on := car
 	on.transform = Transform3D(Basis.looking_at(NOSE, Vector3.UP), HEARSE)
@@ -151,7 +151,7 @@ static func on_fence(degrees: float) -> Vector3:
 	var a := deg_to_rad(degrees)
 	return Vector3(sin(a) * RING, DEEP + TALL - 0.1, 0.4 - cos(a) * RING)
 
-# Where that is, and how it's turned.
+# Where that place is, and how the place is turned.
 func spot(p: int) -> Transform3D:
 	var place: Array = PLACES[p]
 	var turn := Basis(Vector3.UP, place[1])
@@ -172,7 +172,7 @@ func open(how: String) -> void:
 			away(p)
 		return
 	var all: Array = arena.debt.lying.slice(-PLACES.size())
-	all.reverse() # the last ones nearest to you
+	all.reverse() # the last bodies nearest to the player
 	for p: int in there.keys():
 		if not all.any(func(r: Dictionary) -> bool: return r.tag == there[p][0].tag):
 			away(p)
@@ -249,7 +249,7 @@ func come_down(o: Array) -> void:
 	for k in 2:
 		e.turn(3 + k * 2, 1.9 + sin(clock * 17 + k * 2) * 1.0, 0, (k * 2 - 1) * 1.1, 0.4)
 		e.turn(2 + k * 2, sin(clock * 14 + k * 3) * 0.9, 0, (k * 2 - 1) * 0.4, 0.4)
-	if o[2] <= 0: # there he is
+	if o[2] <= 0: # the body has landed
 		due.erase(o)
 		put(e, o)
 		var near: bool = o[0] == 0
@@ -269,7 +269,7 @@ func put(e: Node3D, o: Array) -> void:
 	e.transform = spot(o[0]) * Transform3D(Basis(Vector3.UP, (hash(o[1].tag) % 40 - 20) / 100.0), Vector3.ZERO)
 	for eye: Node3D in e.eyes:
 		eye.hide()
-	for again in 6: # it bends every joint only part of the way each time
+	for again in 6: # `lies_` bends every joint only part of the way each time
 		call("lies_" + place[2], e, hash(o[1].tag))
 	bleed(e, place)
 
@@ -298,7 +298,7 @@ func lies_hung(e: Node3D, odd: int) -> void:
 		var side := k * 2 - 1.0
 		e.reach(3 + k * 2, Vector3(side * (0.3 + 0.12 * s), -1.95 + 0.1 * s * side, 0.1 * side), Vector3(side, 0, 0.4), 1)
 
-# On its back on something flat, with an arm and its head over the side.
+# A body lying face up on something flat, with an arm and the head over the side.
 func lies_roof(e: Node3D, odd: int) -> void:
 	var s := odd % 11 / 11.0 - 0.5
 	e.pieces[e.HIPS].node.position = Vector3(0, 0.02, 0.05)
@@ -310,7 +310,7 @@ func lies_roof(e: Node3D, odd: int) -> void:
 	e.reach(2, Vector3(-0.3, -0.02, -0.65), Vector3(-0.4, 1, 0), 1)
 	e.reach(4, Vector3(0.45, -0.1, -0.4 + s * 0.2), Vector3(0.8, 0.8, 0), 1)
 
-# On the edge of your grave, face down, with its head and an arm hanging in. It looks at you.
+# A body on the edge of the player's grave, face down, with the head and an arm hanging in. The body looks at the player.
 func lies_rim(e: Node3D, odd: int) -> void:
 	var s := odd % 11 / 11.0 - 0.5
 	e.rotation.y = PI + 0.32

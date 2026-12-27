@@ -1,8 +1,8 @@
 extends Node3D
 # Your own body: arms from your shoulders to whatever your hands hold, legs that walk under you when you look down, the shadow
 # you cast, and a left hand that lets go of a light gun to hold a railing, lean on a wall or keep a zombie off you.
-# `step` decides 60 times a second where your feet go, `show_at` draws it all for every frame in between.
-# Everything here is placed in the world, not on you, so a foot stays where it was put down.
+# `step` decides 60 times a second where the player's feet go, `show_at` draws the whole body for every frame in between.
+# Everything here is placed in the world, not on the player, so a foot stays where the foot was put down.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
@@ -11,7 +11,7 @@ const Bodies := preload("res://game/bodies.gd")
 const THIGH := 0.44
 const SHIN := 0.43
 const ANKLE := 0.1
-const HIPS := 0.92 # how high they are
+const HIPS := 0.92 # how high the hips are
 const BEHIND := 0.18 # your eyes are in front of your hips
 const TOES := 0.02 # and your feet a little less
 const REACH := 0.6 # a foot further off than this has to come along
@@ -25,7 +25,7 @@ const FORE := 0.28 # and on to your wrist
 const ARM := UPPER + FORE - 0.012 # never quite straight
 const SHOULDER := 0.12 # how far your shoulders are behind your eyes
 const GIVES := 0.17 # and how far one comes along when you reach for something
-const TAUT := 1.05 # it may be drawn this much longer than it is before the gun has to come nearer
+const TAUT := 1.05 # the arm may be drawn this much longer than the real length before the gun has to come nearer
 const EASY := 0.95 # share of your arm you use to lean on something, so the elbow stays bent
 const NEAR := 1.7 # a zombie this near, in front of you, and your hand comes up
 const BENDS := 0.42 # how far your wrist does, at most, in radians
@@ -36,41 +36,41 @@ const SLEEVE := Color("45432f")
 const LEATHER := Color("4c3524")
 
 var me: CharacterBody3D
-var feet: Array[Dictionary] = [] # right and left. at: where it is, was: a step ago, down: standing on it, t: how far through the air, from: where it left, yaw, tip: its toes up or down
+var feet: Array[Dictionary] = [] # right and left. at: where the foot is, was: a step ago, down: standing on the foot, t: how far through the air, from: where the foot left, yaw, tip: the toes up or down
 var facing := 0.0 # your hips, which turn after your eyes
 var facing_was := 0.0
 var bob_was := 0.0
 var hips: MeshInstance3D
-var bare := [false, false] # which of your boots one of them has (last.gd)
+var bare := [false, false] # which of the player's boots an enemy has (last.gd)
 var legs: Array[Array] = [[], []] # thigh, shin and boot of each
 const SHADE := {chest = Vector3(0.36, 0.5, 0.24), shoulders = Vector3(0.48, 0.2, 0.26), head = Vector3(0.21, 0.27, 0.25)}
-var shade := {} # what throws the rest of your shadow, never seen itself: your chest, neck and head
+var shade := {} # what throws the rest of the player's shadow, never seen on screen: the player's chest, neck and head
 
-var palm := Node3D.new() # your left hand while it isn't on the gun. Its face is down, and it points ahead
+var palm := Node3D.new() # the player's left hand while the hand isn't on the gun. The palm is down, and the hand points ahead
 var cape: MeshInstance3D # your left shoulder
 var arms: Array[Array] = [[], []] # right and left: the upper arm and the forearm
-var out := 0.0 # how far it has gone from the gun to what it touches, 0-1
+var out := 0.0 # how far the hand has gone from the gun to what the hand touches, 0-1
 var on := "" # rail, wall or zombie
-var spot := Transform3D() # where it belongs
-var held := Transform3D() # and where it is, on its way there
+var spot := Transform3D() # where the hand belongs
+var held := Transform3D() # and where the hand is, on the way there
 var held_was := Transform3D()
 var quiet := 9.0 # seconds since you last shot
 var look_again := 0
-var tired := 0.0 # seconds until it tries again, after something got out of reach
+var tired := 0.0 # seconds until the hand tries again, after something got out of reach
 var foe: Node3D # who you hold off
-var grab := Vector3.ZERO # where your fist is on it, as that piece sees it
-var grab_on := 0 # its chest or its head
+var grab := Vector3.ZERO # where the player's fist is on the zombie, as the grabbed piece sees the place
+var grab_on := 0 # the zombie's chest or head
 var rub := 0.0
-var landed := false # it really is there, and not only on its way
-var since := 0.0 # seconds since it landed, or since it came up
-var slips := 0.0 # seconds it has been out of reach
-var place: Callable # where it is while something else has it (hold_on)
-var grips := false # and whether it's a fist then
-var booted := 9.0 # seconds since your boot went into somebody (throat.gd)
+var landed := false # the hand really is there, and not only on the way
+var since := 0.0 # seconds since the hand landed, or since the hand came up
+var slips := 0.0 # seconds the zombie has been out of reach
+var place: Callable # where the hand is while something else has the hand (hold_on)
+var grips := false # and whether the hand is a fist then
+var booted := 9.0 # seconds since the player's boot went into an enemy (throat.gd)
 var kicked := 9.0 # seconds since your right boot went for something on the floor (rest.gd)
-var stamps := false # on it, and not through it
-var only_boot := false # and the gun has nothing to do with it
-var glued := 0.0 # 1 while your fist goes exactly where its chest goes. A blow shakes it off for a moment
+var stamps := false # on the limb, and not through the limb
+var only_boot := false # and the gun has nothing to do with the kick
+var glued := 0.0 # 1 while the player's fist goes exactly where the zombie's chest goes. A blow shakes the fist off for a moment
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -112,7 +112,7 @@ func part(name: String, side: int) -> MeshInstance3D:
 	add_child(m)
 	return m
 
-# One of them has your boot, or you've found another pair.
+# An enemy has the player's boot, or the player has found another pair.
 func bares(i: int, on := true) -> void:
 	if bare[i] == on:
 		return
@@ -124,9 +124,9 @@ func bares(i: int, on := true) -> void:
 		legs[i][k].visible = was.visible
 		was.queue_free()
 
-# Each of these gives the colour of a block, or null for none. The front is z 0.
+# Each of the paint functions gives the colour of a block, or null for none. The front is z 0.
 
-# Your left shoulder, from your collar to where the arm begins. You only see it when it's in front of you (reach.gd).
+# The player's left shoulder, from the collar to where the arm begins. The player only sees the shoulder when the shoulder is in front of the player (reach.gd).
 func paint_cape(c: Vector3i, d: Vector3i, _out: int, _side: int) -> Variant:
 	var edge := int(c.x in [0, d.x - 1]) + int(c.y in [0, d.y - 1])
 	if edge == 2 or c.z > 15 and edge or c.z > 17 and (c.x in [1, d.x - 2] or c.y in [1, d.y - 2]):
@@ -141,7 +141,7 @@ func paint_hips(c: Vector3i, d: Vector3i, _out: int, _side: int) -> Variant:
 	var edge := (c.x == 0 or c.x == d.x - 1) and (c.z == 0 or c.z == d.z - 1)
 	if edge or c.y < 2 and c.x in [3, 4]:
 		return null
-	if c.y == 3: # the belt, with shells in it
+	if c.y == 3: # the belt, with shells in the loops
 		return Color("c49a45") if c.z == 0 and (c.x in [3, 4] or c.x % 2 == 0) else Color("8a2a1e") if c.z == 0 else Color("2a1b10")
 	if c.y > 3: # your jacket hangs open over a shirt
 		return Color("6f6a5c") if c.x in [3, 4] and c.z < 4 else Color("2c2b22") if c.x in [2, 5] and c.z == 0 or c.y == 4 else Color("3f3e30")
@@ -188,14 +188,14 @@ func paint_boot(c: Vector3i, d: Vector3i, _out: int, side: int) -> Variant:
 		return Color("b8a076") if c.x in [1, 2] else LEATHER
 	return LEATHER
 
-# Arms run along z, from the end that's nearer to you. The outside is at `out` 0.
+# Arms run along z, from the end that is nearer to the player. The outside is at `out` 0.
 
 func paint_upper(c: Vector3i, d: Vector3i, out: int, _side: int) -> Variant:
 	if (c.x == 0 or c.x == d.x - 1) and (c.y == 0 or c.y == d.y - 1):
 		return null
 	if c.z in [6, 7] and out == 0: # a badge, half torn off
 		return Color("8a7a4a") if c.y in [2, 3] else SLEEVE
-	return SLEEVE * (0.8 if c.z == 17 or c.z == 15 and c.y > 2 else 1.0) # it creases towards the elbow
+	return SLEEVE * (0.8 if c.z == 17 or c.z == 15 and c.y > 2 else 1.0) # the sleeve creases towards the elbow
 
 func paint_fore(c: Vector3i, d: Vector3i, out: int, side: int) -> Variant:
 	var edge := (c.x == 0 or c.x == d.x - 1) and (c.y == 0 or c.y == d.y - 1)
@@ -267,7 +267,7 @@ func step(delta: float) -> void:
 		var f := feet[i]
 		var side := 1.0 - i * 2
 		var under := me.basis.z * TOES + turn.x * side * 0.11
-		var phase := fposmod(me.bob - PI * (1 - i), TAU) # 0 as it lands
+		var phase := fposmod(me.bob - PI * (1 - i), TAU) # 0 as the foot lands
 		var came_round: bool = phase < f.phase
 		f.phase = phase
 		f.was = f.at
@@ -276,7 +276,7 @@ func step(delta: float) -> void:
 			f.was = f.at
 			f.down = false
 			f.t = 1.0
-		if me.in_air > 0.04 or low > 0: # they hang
+		if me.in_air > 0.04 or low > 0: # the feet hang
 			var hang := under + me.basis.z * (0.02 + 0.2 * i) - flat * 0.03 + Vector3.UP * (0.2 + 0.1 * i)
 			if low > 0:
 				var ahead: Vector3 = -me.basis.z if me.arena.lean.hung <= 0 else me.arena.lean.way * (2.4 + 0.25 * sin(me.breath * 2.1 + i * 2)) # down the slope, kicking
@@ -321,7 +321,7 @@ func step(delta: float) -> void:
 		put_boot_in(here)
 	boot(delta)
 
-# When it is where, ahead of you and up: drawn back, there, and home again.
+# When the boot is where, ahead of the player and up: drawn back, there, and home again.
 const BOOT := [[0.0, -0.05, 0.0, 0.0, 0.0], [0.07, -0.22, 0.24, 0.1, 0.34], [0.14, 0.78, 0.3, 0.34, 0.42], [0.2, 0.92, 0.46, 0.44, 0.05], [0.42, 0.05, 0.0, 0.05, 0.0]] # seconds, ahead and up for a kick, ahead and up for a stamp
 
 func put_boot_in(here: Vector3) -> void:
@@ -354,7 +354,7 @@ func boot(delta: float) -> void:
 	f.t = 1.0
 	f.from = f.at - me.position
 
-# What a foot stands on. On the stairs that's the middle of a step, and never over an edge.
+# What a foot stands on. On the stairs the spot is the middle of a step, and never over an edge.
 func floor_at(at: Vector3, here: Vector3) -> Vector3:
 	var arena: Node3D = me.arena
 	if arena.next and absf(me.climb) > 0.5:
@@ -371,7 +371,7 @@ func floor_at(at: Vector3, here: Vector3) -> Vector3:
 
 # --- Your left hand ---
 
-# Something has it (holds.gd): it goes there, off whatever gun you hold, and stays exactly there until lets_go. where: returns a
+# Something has the hand (holds.gd): the hand goes there, off whatever gun the player holds, and stays exactly there until lets_go. where: returns a
 # Transform3D in the world, and is asked before every frame. `facing_it` makes one from a spot on something. shape: "fist" or "open".
 func hold_on(where: Callable, shape := "fist") -> void:
 	place = where
@@ -380,20 +380,20 @@ func hold_on(where: Callable, shape := "fist") -> void:
 func lets_go() -> void:
 	place = Callable()
 
-# A fist there, on the end of your forearm: no wrist bends. into: which way it reaches.
+# A fist at that place, on the end of the player's forearm: no wrist bends. into: which way the fist reaches.
 func clenched(at: Vector3, into: Vector3) -> Transform3D:
 	var wrist := at - into * 0.1
 	var elbow: Vector3 = fold(-1, wrist, (me.camera.global_basis * Vector3(-0.6, -0.5, 0.8)).normalized())[1]
 	var along := (wrist - elbow).normalized()
 	return Transform3D(Basis.looking_at(along, Vector3.UP if absf(along.y) < 0.95 else -into), at)
 
-# A gun you can hold in one hand leaves the other free, unless it has something to do.
-# Leaning out over the edge, one that takes two hangs from the other hand until you use it.
+# A gun the player can hold in one hand leaves the other hand free, unless the free hand has something to do.
+# When the player leans out over the edge, a two-handed gun hangs from the other hand until the player uses the gun.
 func hand_free() -> bool:
 	return me.hands.size() == 1 and (me.weapon().id in LIGHT or me.ledge.over > 0.2 and quiet > 0.8) and me.gun.visible and me.reloading <= 0 and me.blow > me.BLOW_TIME and me.aim <= 0 and me.dash < 0.2 \
 		and not me.hands_full() and not me.smith.busy() and not me.fall.hand and me.drawn > me.DRAW and not me.arena.over and me.in_air < 0.3 and me.head.position.y > 1.2
 
-# Where it is already, if that's something you can hold on to when the floor leans (lean.gd).
+# Where the hand is already, if the hand is on something the player can hold on to when the floor leans (lean.gd).
 func at_hand() -> Variant:
 	return spot.origin if on in ["rail", "wall"] and out > 0.6 else null
 
@@ -434,15 +434,15 @@ func touch(delta: float) -> void:
 			rub = 0.31
 	if landed:
 		held = held.interpolate_with(spot, lerpf(1 - exp(-delta * 20), 1, glued))
-		var into := -spot.basis.y.cross(spot.basis.x).normalized() # never deeper in its chest than this
+		var into := -spot.basis.y.cross(spot.basis.x).normalized() # never deeper in the zombie's chest than this spot
 		held.origin -= into * maxf((held.origin - spot.origin).dot(into) - 0.02, 0)
 		return
-	if me.velocity.length() > 1.5: # it slides along with you, and catches on things
+	if me.velocity.length() > 1.5: # the hand slides along with the player, and catches on things
 		held.origin += Vector3(me.velocity.x, 0, me.velocity.z) * delta
 		spot.origin += Vector3(me.velocity.x, 0, me.velocity.z) * delta
 	held = held.interpolate_with(spot, 1 - exp(-delta * (24 if on == "zombie" else 15)))
 
-# What's next to you on the left, to put it on.
+# What's next to the player on the left, to put the hand on.
 func find() -> void:
 	var arena: Node3D = me.arena
 	var shoulder: Vector3 = me.camera.global_transform * socket(-1, Vector3.ZERO)
@@ -463,7 +463,7 @@ func find() -> void:
 			var there := spot
 			var into: Vector3 = -hit.normal
 			var top: Dictionary = arena.ray(hit.position + into * 0.12 + Vector3.UP * 0.85, hit.position + into * 0.12 + Vector3.DOWN * 0.15, Arena.SOLID)
-			if top and top.position.y > hit.position.y - 0.1: # something low: a hand on top of it
+			if top and top.position.y > hit.position.y - 0.1: # something low: a hand on top
 				what = "rail"
 				there = facing_it(top.position - into * 0.05, Vector3.DOWN, (into + way * 0.4).normalized())
 			elif arena.ray(from, from + way * 1.1, Arena.WORLD): # a wall
@@ -473,7 +473,7 @@ func find() -> void:
 				there = facing_it(high - into * 0.03, into, (Vector3.UP * 0.7 + along_it * Vector3(1, 0, 1)).slide(into).normalized())
 				if not arena.ray(high - into * 0.2, high + into * 0.35, Arena.WORLD): # a window over a low wall
 					what = ""
-			else: # only the invisible fence. In a gap a real railing stands there, on a kerb, but not above it or above a parapet
+			else: # only the invisible fence. In a gap a real railing stands there, on a kerb, but not above the railing or above a parapet
 				var ground: float = arena.floor_y(maxi(arena.wave, 1))
 				var kerb: Dictionary = arena.ray(hit.position + into * 0.3, hit.position + into * 0.3 + Vector3.DOWN * 1.5, Arena.SOLID)
 				var storey: float = (me.position.y - ground) / Arena.Rig.HIGH
@@ -489,7 +489,7 @@ func find() -> void:
 				break
 	if was in ["rail", "wall"] and on == "":
 		tired = 0.5
-	# It stays where you put it until you've gone too far.
+	# The hand stays where the player put the hand until the player has gone too far.
 	if on != was or me.velocity.length() > 1.5 or ideal.origin.distance_to(spot.origin) > 0.32 or too_far(spot) > 0.04:
 		spot = ideal
 	if out <= 0:
@@ -500,7 +500,7 @@ func too_far(at: Transform3D) -> float:
 	var wrist: Vector3 = me.camera.global_transform.affine_inverse() * (at * (palm.get_child(0).get_meta("wrist") * 0.9))
 	return wrist.distance_to(socket(-1, wrist)) - ARM * EASY
 
-# A hand here, with its face this way and pointing that way.
+# A hand here, with the palm this way and the fingers pointing that way.
 func facing_it(at: Vector3, way: Vector3, ahead: Vector3) -> Transform3D:
 	var x := way.cross(ahead).normalized()
 	return Transform3D(Basis(x, -way, -x.cross(way).normalized()), at)
@@ -518,15 +518,15 @@ func show_hand(t: float) -> void:
 		palm.get_child(0).visible = not (on == "zombie" or on == "held" and grips)
 		palm.get_child(1).visible = not palm.get_child(0).visible
 	var e := smoothstep(0, 1, out)
-	var from: Transform3D = me.gun.global_transform * me.hands[-1].transform * left.transform # a pair: from its holster
+	var from: Transform3D = me.gun.global_transform * me.hands[-1].transform * left.transform # a pair: from the second gun's holster
 	var to := held_was.interpolate_with(held, t)
 	if place.is_valid():
 		to = place.call()
-	if landed and glued > 0 and can_hold(foe, 9.0, -1.0): # it doesn't slip on what it holds
+	if landed and glued > 0 and can_hold(foe, 9.0, -1.0): # the hand doesn't slip on what the hand holds
 		to = to.interpolate_with(contact(), smoothstep(0, 1, glued))
 	var turn := from.basis.orthonormalized().get_rotation_quaternion().slerp(to.basis.orthonormalized().get_rotation_quaternion(), e)
 	var at := from.origin.lerp(to.origin, e) + Vector3.UP * sin(e * PI) * 0.05
-	if on in ["rail", "wall"]: # it shakes when you drag it along
+	if on in ["rail", "wall"]: # the hand shakes when the player drags the hand along
 		at.y += randfn(0, 0.0025 * minf(me.velocity.length() / 4, 1))
 	palm.transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(0.65, 0.9 if not me.edge.how else 1.3, e)), at)
 	palm.position += me.camera.global_basis * short_of(-1, me.camera.global_transform.affine_inverse() * (palm.transform * grip_of(palm).get_meta("wrist")))
@@ -540,8 +540,8 @@ func can_hold(e: Variant, far: float, ahead: float) -> bool:
 	var dist := Vector2(to.x, to.z).length()
 	return dist < far and absf(to.y) < 1 and to.dot(-me.basis.z) > dist * ahead
 
-# Your fist goes to its jaw or a shoulder when it's nearly on you, and stays on that one until it's dead or gone. It leans on you with all
-# its weight: your elbow folds, you give way, and then you push it out again, slower and shakier the longer it goes on.
+# The player's fist goes to the zombie's jaw or a shoulder when the zombie is nearly on the player, and stays on that zombie until the zombie is dead or gone. The zombie leans on the player with all
+# the zombie's weight: the player's elbow folds, the player gives way, and then the player pushes the zombie out again, slower and shakier the longer the struggle goes on.
 func hold_off(delta: float) -> bool:
 	if not can_hold(foe, NEAR + 0.3, 0.3):
 		foe = null
@@ -557,7 +557,7 @@ func hold_off(delta: float) -> bool:
 		if not foe:
 			return false
 		grab_on = int(randf() < 0.6)
-		grab = Bodies.shape(foe.kind, ["chest", "head"][grab_on])[0] * [Vector3(randf_range(0.2, 0.36), randf_range(0.34, 0.44), -0.5), Vector3(randf_range(0.2, 0.36), randf_range(-0.42, -0.3), -0.5)][grab_on] # a shoulder, or its jaw
+		grab = Bodies.shape(foe.kind, ["chest", "head"][grab_on])[0] * [Vector3(randf_range(0.2, 0.36), randf_range(0.34, 0.44), -0.5), Vector3(randf_range(0.2, 0.36), randf_range(-0.42, -0.3), -0.5)][grab_on] # a shoulder, or the zombie's jaw
 		since = 0.0
 		slips = 0.0
 	since += delta
@@ -575,7 +575,7 @@ func hold_off(delta: float) -> bool:
 			glued = 0.0
 			me.body.speed.z += 0.35
 			foe.trunk.speed.x += 2.5
-	if slips > (0.2 if landed else 0.7): # it doesn't come any nearer
+	if slips > (0.2 if landed else 0.7): # the zombie doesn't come any nearer
 		foe = null
 		landed = false
 		tired = 1.5
@@ -593,7 +593,7 @@ func hold_off(delta: float) -> bool:
 		me.arms.speed += Vector3(0.1, -0.1, 0.4) * pressed * 6 * delta
 	return true
 
-# Your fist on it. It goes on where your forearm comes from, and turns no further than a wrist does.
+# The player's fist on the zombie. The fist goes on where the player's forearm comes from, and turns no further than a wrist does.
 func contact() -> Transform3D:
 	var piece: Node3D = foe.pieces[grab_on].mesh
 	var at: Vector3 = piece.global_transform * grab
@@ -608,7 +608,7 @@ func contact() -> Transform3D:
 
 # --- Your arms ---
 
-# What each hand is doing at the moment, or null if it isn't there: on a parasite, touching something, or on the gun.
+# What each hand is doing at the moment, or null if the hand isn't there: on a parasite, touching something, or on the gun.
 func hand_of(side: int) -> Node3D:
 	if me.grabbing and not (side and me.edge.how):
 		return me.grabbing[side]
@@ -622,12 +622,12 @@ func hand_of(side: int) -> Node3D:
 		return me.hands[side].get_node("right")
 	return me.hands[0].get_node("left" if side or me.graft.cradling() and me.graft.braced > 0.5 else "right")
 
-# Where a shoulder is, with that wrist there, both as your eyes see them. side: 1 for the right. They hang right behind your
-# eyes whichever way you look, never in front of them: they hung on your body once, and looking down you saw where an arm
-# ends. A shoulder comes along when you reach for something, as long as you don't see it.
+# Where a shoulder is, with that wrist there, both as the player's eyes see the places. side: 1 for the right. The shoulders hang right behind the player's
+# eyes whichever way the player looks, never in front of the eyes: the shoulders hung on the player's body once, and looking down the player saw where an arm
+# ends. A shoulder comes along when the player reaches for something, as long as the player doesn't see the shoulder.
 func socket(side: float, wrist: Vector3) -> Vector3:
 	var stance: float = STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5)
-	if side < 0 and me.edge.how: # you hang by it, so it's up beside your ear
+	if side < 0 and me.edge.how: # the player hangs by the left arm, so the shoulder is up beside the player's ear
 		var up: Vector3 = -me.edge.EYES
 		up += (wrist - up).normalized() * clampf(wrist.distance_to(up) - ARM * EASY, 0, GIVES)
 		return Vector3(up.x, up.y, maxf(up.z, -0.02))
@@ -635,9 +635,9 @@ func socket(side: float, wrist: Vector3) -> Vector3:
 	var to := wrist - root
 	root += to.normalized() * clampf(to.length() - ARM * EASY, 0, GIVES)
 	root = Vector3(root.x, minf(root.y, -0.2), maxf(root.z, -0.05))
-	return root if side > 0 else me.reach.root(root) # but with your arm in the mystery box it's in front of them, and `cape` hides where it begins
+	return root if side > 0 else me.reach.root(root) # but with the player's arm in the mystery box the shoulder is in front of the eyes, and `cape` hides where the arm begins
 
-# An arm is as long as it is. What a hand has to come back by to be on one, again as your eyes see it.
+# An arm never stretches. How far a hand has to come back to be on an arm, again as the player's eyes see the place.
 func short_of(side: float, wrist: Vector3) -> Vector3:
 	var to := socket(side, wrist) - wrist
 	return to.normalized() * maxf(to.length() - ARM * TAUT, 0)
@@ -695,11 +695,11 @@ func show_arms() -> void:
 				var long: float = collar.distance_to(arm[0])
 				cape.transform = along(collar, arm[0], eyes.basis.y, long)
 				cape.scale.z = long / SHAPES.cape[0].z * 1.1
-		if i and me.edge.how and hand == palm: # your wrist, when your sleeve no longer covers it
+		if i and me.edge.how and hand == palm: # the player's wrist, when the sleeve no longer covers the wrist
 			me.edge.show_wrist(arms[1][1], wrist)
 
-# How an arm folds with the wrist there and the forearm coming from that way: shoulder, elbow, and how many times too long it is.
-# off: away from a wall, or your elbow would be in it.
+# How an arm folds with the wrist there and the forearm coming from that way: shoulder, elbow, and how many times too long the arm is.
+# off: away from a wall, or the player's elbow would be in the wall.
 func fold(side: float, wrist: Vector3, way: Vector3, off := Vector3.ZERO) -> Array:
 	var eyes: Transform3D = me.camera.global_transform
 	var shoulder: Vector3 = eyes * socket(side, eyes.affine_inverse() * wrist)
@@ -707,7 +707,7 @@ func fold(side: float, wrist: Vector3, way: Vector3, off := Vector3.ZERO) -> Arr
 	var far := clampf(to.length(), 0.06, ARM)
 	var taut := maxf(to.length() / ARM, 1)
 	to = to.normalized()
-	# The elbow goes where the wrist would like it, and otherwise down and outwards.
+	# The elbow goes where the wrist would like the elbow, and otherwise down and outwards.
 	var bend := (wrist + way * FORE - shoulder) * 1.6 + eyes.basis * Vector3(side * 0.5, -0.4, 0.1) + off * 1.2
 	bend = (bend - to * bend.dot(to)).normalized()
 	var c := clampf((UPPER * UPPER + far * far - FORE * FORE) / (2 * UPPER * far), -1, 1)
@@ -722,7 +722,7 @@ func along(from: Vector3, to: Vector3, up: Vector3, long: float) -> Transform3D:
 
 # --- Your shadow ---
 
-# Your legs, arms and gun throw it themselves, where they really are. This is what's between them: a chest that leans, rocks with
+# The player's legs, arms and gun throw a shadow already, where the legs, arms and gun really are. The shade is what's in between: a chest that leans, rocks with
 # each step and turns after your hips, and a head that looks where you look.
 func show_shade(middle: Vector3) -> void:
 	var eyes: Transform3D = me.camera.global_transform
@@ -769,7 +769,7 @@ func show_at(base: Vector3, t: float) -> void:
 		var boot := stand * Basis(Vector3.RIGHT, f.tip)
 		var toe := stand * Vector3(0, 0, -0.16)
 		var sole: Vector3 = f.was.lerp(f.at, t)
-		# It rolls over its toes when the heel comes up, and over its heel when it comes down.
+		# The foot rolls over the toes when the heel comes up, and over the heel when the heel comes down.
 		var ankle := sole + Vector3.UP * ANKLE if f.tip > 0 else sole + toe + boot * (Vector3(0, ANKLE, 0.16))
 		var top := middle + turn.x * (0.1 - i * 0.2) + Vector3.DOWN * 0.02
 		if lies > 0:

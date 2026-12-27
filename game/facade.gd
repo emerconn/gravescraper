@@ -1,25 +1,25 @@
 extends Node3D
 # The wall you fall along once your hand is off the edge (last.gd): stone, ledges, the number of every floor you've been on, and
-# windows. The first storeys are dark and nailed shut, and further down there's light, with a room behind the glass and somebody
-# in it who watches you go by. It stands a little further out than the tower's own wall, so there's room for those rooms, and
+# windows. The first storeys are dark and nailed shut, and further down there's light, with a room behind the glass and a zombie
+# in the room who watches the player go by. The facade stands a little further out than the tower's own wall, so there's room for the rooms, and
 # is built two storeys a frame, faster than you fall.
 
 const Arena := preload("res://game/arena.gd")
 const FLAT := Vector3(1, 0, 1)
 const STOREYS := 18
-const DARK := 3 # of them have no light in them
+const DARK := 3 # storeys that have no light
 const APART := 2.7 # metres between two windows
 const SIDES := 4 # so many to the left and to the right of you
-const OPEN := Vector2(1.5, 2.3) # how big they are
+const OPEN := Vector2(1.5, 2.3) # how big the windows are
 const DEEP := 1.5 # metres the rooms go back
-const PAPERS := ["c8803c", "b8623a", "a8703e", "9c7a3a", "b04a34"] # what's on their walls
+const PAPERS := ["c8803c", "b8623a", "a8703e", "9c7a3a", "b04a34"] # what's on the rooms' walls
 
 var arena: Node3D
 var off := Vector3.ZERO # away from the wall
 var along := Vector3.ZERO
-var origin := Vector3.ZERO # everything about it is measured from here
-var plan := [] # of the floor you fell from: that's what the tower's wall follows until there's another one under it (city.gd)
-var front := 0.0 # how far out it is where you began
+var origin := Vector3.ZERO # everything about the facade is measured from here
+var plan := [] # of the floor the player fell from: the tower's wall follows this plan until there's another floor underneath (city.gd)
+var front := 0.0 # how far out the wall is where the player began
 var top := 0.0 # the middle of the first storey
 var shut := false # every window is nailed shut: this time there's no way in
 var windows: Array[Dictionary] = [] # that you can get in by: at, s, y
@@ -50,7 +50,7 @@ func under() -> int:
 func lowest() -> float:
 	return STOREYS * Arena.FLOOR_H + 5.0
 
-# How far out the tower itself is there. s: metres along the wall.
+# How far out the tower's own wall is there. s: metres along the wall.
 func wall_at(s: float) -> float:
 	var best := -INF
 	for r: Rect2 in plan:
@@ -60,7 +60,7 @@ func wall_at(s: float) -> float:
 			best = maxf(best, maxf((Vector3(r.position.x, 0, r.position.y) - origin).dot(off), (Vector3(r.end.x, 0, r.end.y) - origin).dot(off)))
 	return best
 
-# And the wall you see go by. Where the tower ends early there's a piece of it all the same. -INF is past its corner.
+# And the wall the player sees go by. Where the tower ends early there's a piece of wall all the same. -INF is past the wall's corner.
 func stone_at(s: float) -> float:
 	var real := wall_at(s) + DEEP
 	return real if real > -9.0 and absf(real - front) < 6 else front if absf(s) < 7.5 else -INF
@@ -96,7 +96,7 @@ func build(i: int) -> void:
 		if out < -9.0 or absf(out - front) > 6:
 			continue
 		var stone: Material = [arena.brick, arena.stone, arena.brick][(k + i * 2 + 9) % 3]
-		if i == 0: # what it stands on up there, or you'd see into it from above
+		if i == 0: # what the facade stands on up there, or the player would see into the facade from above
 			box(origin + along * s + off * (out - DEEP / 2) + Vector3.UP * (y + 3.0), Vector3(APART, 0.3, DEEP + 0.2), Arena.matte(Color("3d3933")))
 		if absi(k) == SIDES or stone_at(s + APART * signf(k)) == -INF: # and round the corner
 			box(origin + along * (s + APART / 2 * signf(k)) + off * (out - DEEP / 2) + Vector3.UP * y, Vector3(0.06, Arena.FLOOR_H, DEEP), stone)
@@ -104,7 +104,7 @@ func build(i: int) -> void:
 		var x := -(i % 2) * 0.4 # the middle of the stone, seen from the window
 		var lit := i >= DARK and i < STOREYS and not shut and (absi(k) < 2 or rng.randf() < 0.7)
 		var room := lit and absi(k) < SIDES
-		if room: # stone all round it
+		if room: # stone all round the room
 			var left := APART / 2 - OPEN.x / 2 + x
 			var right := APART / 2 - OPEN.x / 2 - x
 			put(middle, Vector3(-OPEN.x / 2 - left / 2, 0, -0.03), Vector3(left, Arena.FLOOR_H, 0.06), stone)
@@ -129,7 +129,7 @@ func build(i: int) -> void:
 	Arena.batch(self, boxes)
 	boxes = []
 
-# A room, and whoever is at home. It glows by itself: a lamp for each would be far too many.
+# A room, and the zombies at home there. The room glows without a lamp: a lamp for each room would be far too many.
 func furnish(m: Vector3) -> void:
 	var paper := Color(PAPERS[rng.randi() % PAPERS.size()])
 	var what := rng.randi() % 7
@@ -141,7 +141,7 @@ func furnish(m: Vector3) -> void:
 	var wide := APART - 0.1
 	var bottom := -OPEN.y / 2 - 0.12
 	put(m, Vector3(0, 0, -deep), Vector3(wide, 3.0, 0.05), Arena.glow(paper, 0.52))
-	put(m, Vector3(0, -0.55, -deep + 0.03), Vector3(wide, 0.05, 0.03), Arena.glow(paper.darkened(0.5), 0.3)) # a rail along it
+	put(m, Vector3(0, -0.55, -deep + 0.03), Vector3(wide, 0.05, 0.03), Arena.glow(paper.darkened(0.5), 0.3)) # a rail along the wall
 	for side: float in [-1.0, 1.0]:
 		put(m, Vector3(side * wide / 2, 0, -deep / 2 - 0.04), Vector3(0.05, 3.0, deep - 0.06), Arena.glow(paper.darkened(0.25), 0.3))
 	put(m, Vector3(0, bottom, -deep / 2 - 0.04), Vector3(wide, 0.06, deep - 0.06), Arena.glow(Color("4a2c18"), 0.35))
@@ -155,20 +155,20 @@ func furnish(m: Vector3) -> void:
 		0, 1, 5: # with both hands on the glass, right before you
 			var x := rng.randf_range(-0.3, 0.3)
 			somebody(m, Vector3(x, bottom, -0.24), 1.0)
-			if what == 5: # it's all over the pane
+			if what == 5: # blood all over the pane
 				for k in 7:
 					put(m, Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.9, 0.5), -0.02), Vector3(rng.randf_range(0.05, 0.2), rng.randf_range(0.1, 0.7), 0.01), Arena.glow(Color("7a0a06"), 0.35))
-		2: # dinner, and all of them look up
+		2: # dinner, and all the zombies look up
 			put(m, Vector3(0, -0.48, -0.85), Vector3(1.5, 0.06, 0.6), wood)
 			for side: float in [-1.0, 1.0]:
 				put(m, Vector3(side * 0.6, -0.85, -0.85), Vector3(0.07, 0.7, 0.07), wood)
 			for x: float in [-0.52, 0.0, 0.52]:
 				somebody(m, Vector3(x, bottom + 0.18 - 0.4, -1.18), 0.0)
-		3: # and the back of an armchair, with somebody in it who has turned round
+		3: # and the back of an armchair, with a zombie in the chair who has turned round
 			put(m, Vector3(-0.45, -0.3, -1.3), Vector3(0.7, 0.46, 0.05), Arena.glow(Color("a8d0ff"), 2.2))
 			put(m, Vector3(0.35, -0.75, -0.55), Vector3(0.7, 0.8, 0.5), dark)
 			somebody(m, Vector3(0.35, bottom - 0.35, -0.5), 0.0)
-		4: # one of them is eating another
+		4: # a zombie is eating another zombie
 			put(m, Vector3(-0.1, bottom + 0.16, -0.7), Vector3(1.25, 0.24, 0.34), Arena.glow(Color("6a4a3a"), 0.3))
 			put(m, Vector3(-0.1, bottom + 0.05, -0.45), Vector3(1.0, 0.03, 0.5), Arena.glow(Color("8a0c06"), 0.4))
 			somebody(m, Vector3(0.1, bottom - 0.32, -0.95), 0.45)
@@ -177,14 +177,14 @@ func furnish(m: Vector3) -> void:
 			put(m, Vector3(0.4, bottom + 0.25, -0.7), Vector3(0.44, 0.42, 0.06), wood)
 			put(m, Vector3(0.4, bottom + 0.08, -0.45), Vector3(0.42, 0.06, 0.44), wood)
 
-# feet: where they stand. hands: 1 on the glass, 0 down.
+# feet: where the zombie stands. hands: 1 on the glass, 0 down.
 func somebody(m: Vector3, feet: Vector3, hands: float) -> void:
 	var cloth := Arena.glow(Color(["34302a", "2a3038", "3c2420", "2c3426"][rng.randi() % 4]), 0.22)
 	var skin := Arena.glow(Color(["9a9a72", "8a8468", "a08a70"][rng.randi() % 3]), 0.32)
 	put(m, feet + Vector3(0, 0.95, 0), Vector3(0.44, 1.05, 0.24), cloth)
 	put(m, feet + Vector3(0, 1.62, 0.04), Vector3(0.25, 0.28, 0.24), skin)
 	put(m, feet + Vector3(0, 1.79, 0.0), Vector3(0.27, 0.09, 0.27), Arena.matte(Color("1a120c")))
-	put(m, feet + Vector3(0, 1.52, 0.165), Vector3(0.13, 0.05, 0.02), Arena.matte(Color("120806"))) # its mouth is open
+	put(m, feet + Vector3(0, 1.52, 0.165), Vector3(0.13, 0.05, 0.02), Arena.matte(Color("120806"))) # the zombie's mouth is open
 	for side: float in [-1.0, 1.0]:
 		put(m, feet + Vector3(side * 0.06, 1.66, 0.165), Vector3(0.05, 0.035, 0.02), Arena.glow(Color("ffe9a0"), 4.0))
 		var hand := Vector3(side * 0.34, lerpf(0.7, 1.62 + 0.1 * side, hands), lerpf(0.05, 0.2, hands))
@@ -202,7 +202,7 @@ func next_window(s: float, y: float) -> Dictionary:
 			best = w
 	return best
 
-# A trapdoor in a deck, flung open, with light coming up out of it. Out of there you crawled onto a floor that has no walls.
+# A trapdoor in a deck, flung open, with light coming up out of the hole. Through the trapdoor the player crawled onto a floor that has no walls.
 static func hatch(arena_of: Node3D, at: Vector3, into: Vector3) -> void:
 	var on := Node3D.new()
 	arena_of.level.add_child(on)
@@ -211,7 +211,7 @@ static func hatch(arena_of: Node3D, at: Vector3, into: Vector3) -> void:
 	var steel := Arena.matte(Color("4a4f52"))
 	var rust := Arena.matte(Color("6a3c22"))
 	var inside := Arena.matte(Color("241a14"))
-	const HIGH := 0.36 # it stands up out of the deck, as they do on ships, so there's really something to look down into
+	const HIGH := 0.36 # the hatch stands up out of the deck, as hatches do on ships, so there's really something to look down into
 	var all := []
 	for side: float in [-1.0, 1.0]:
 		all.append([Transform3D(Basis(), Vector3(side * 0.57, HIGH / 2, 0)), Vector3(0.08, HIGH, 1.22), steel])
@@ -222,7 +222,7 @@ static func hatch(arena_of: Node3D, at: Vector3, into: Vector3) -> void:
 	for k in 3:
 		all.append([Transform3D(Basis(), Vector3(0, 0.1 + k * 0.2, 0.42)), Vector3(0.4, 0.04, 0.05), rust])
 	all.append([Transform3D(Basis(), Vector3(0, 0.012, 0)), Vector3(1.0, 0.015, 1.0), Arena.glow(Color("a8541a"), 1.0)])
-	var lid := Transform3D(Basis(Vector3.RIGHT, 1.95), Vector3(0, HIGH + 0.02, 0.6)) # it lies back, torn half off
+	var lid := Transform3D(Basis(Vector3.RIGHT, 1.95), Vector3(0, HIGH + 0.02, 0.6)) # the lid lies back, torn half off
 	for k in 3:
 		all.append([lid * Transform3D(Basis(), Vector3((k - 1) * 0.4, 0.02, 0.56)), Vector3(0.38, 0.05, 1.1), [steel, rust, steel][k]])
 	all.append([lid * Transform3D(Basis(), Vector3(0, 0.07, 0.7)), Vector3(0.9, 0.05, 0.08), steel])
@@ -244,7 +244,7 @@ static func hatch(arena_of: Node3D, at: Vector3, into: Vector3) -> void:
 	light.position = Vector3(0, 0.6, 0)
 	on.add_child(light)
 
-# Which floor that was, on the wall. All of them are drawn once while loading (arena.warm_up).
+# Which floor the storey was, on the wall. All numbers are drawn once while loading (arena.warm_up).
 static func number_sign(what: String) -> Label3D:
 	var number := Label3D.new()
 	number.text = what

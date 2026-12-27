@@ -1,43 +1,43 @@
 extends RefCounted
-# The necromancer's staff in the player's left hand, with the necromancer's dead hand still clenched round it. It falls when he dies or loses
-# that arm (`drops_staff` in rites.gd) and lies there for a minute (`Lying`). F takes it by the stump of the dead forearm (grabs.gd). V lifts
-# it, once: three friendly zombies get up (feud.gd), the light goes out, and the staff bursts.
-# What it looks like is one number, `code`, as with an arm to beat enemies with (club.gd), and that's all friends are told (mate.gd).
+# The necromancer's staff in the player's left hand, with the necromancer's dead hand still clenched round the staff. The staff falls when the necromancer dies or loses
+# that arm (`drops_staff` in rites.gd) and lies there for a minute (`Lying`). F takes the staff by the stump of the dead forearm (grabs.gd). V lifts
+# the staff, once: three friendly zombies get up (feud.gd), the light goes out, and the staff bursts.
+# What the staff looks like is one number, `code`, as with an arm to beat enemies with (club.gd), and friends are told nothing else (mate.gd).
 
 const Arena := preload("res://game/arena.gd")
 const Club := preload("res://game/club.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Feud := preload("res://game/feud.gd")
 const COLOR := Feud.COLOR
-const TIP := Vector3(0, -0.17, -1.06) # where its light is, as the dead hand sees it
+const TIP := Vector3(0, -0.17, -1.06) # where the staff's light is, as the dead hand sees the light
 const WOOD := "2a1d12"
 const BONE := "9c8f69"
-const LASTS := 60.0 # seconds that it lies there
-const FADES := 4.0 # and the last of those, in which its light goes out
-const LIFT := 0.35 # seconds from V until it begins
-const COMES := 0.3 # until it's where the player holds it
+const LASTS := 60.0 # seconds that the staff lies there
+const FADES := 4.0 # and the last seconds, in which the staff's light goes out
+const LIFT := 0.35 # seconds from V until the ritual begins
+const COMES := 0.3 # until the staff is where the player holds the staff
 const GRIP := 0.21 # how far from the middle of the dead hand the player's fist is
-# As the player's eyes see it: [where the fist is, which way the staff points].
+# As the player's eyes see the staff: [where the fist is, which way the staff points].
 const CARRIED := [Vector3(-0.54, -0.38, -0.68), Vector3(-0.2, 1.0, -0.5)]
 const LIFTED := [Vector3(-0.38, -0.22, -0.72), Vector3(0.08, 0.7, -0.9)]
 
 var me: CharacterBody3D
 var arena: Node3D
 var code := 0
-var who := 0 # whose it was, for friends. 0: nobody they know
+var who := 0 # which necromancer the staff came from, for friends. 0: a necromancer friends don't know
 var look: Look
 var from: Transform3D
 var t := 0.0
 var lifting := -1.0 # seconds since V
-var begun := false # the ritual, and it's only ever once
+var begun := false # the ritual, which begins only once
 var refused := 0.0 # seconds that the tag still says why V does nothing
 var light := Vector3.ZERO
 var hum: Node
 var over := false
 
-# --- What it looks like ---
+# --- What the staff looks like ---
 
-# The hand and the staff, a light that breathes, and two small skulls that turn round it. The same on the floor, in the player's hand and in a friend's.
+# The hand and the staff, a light that breathes, and two small skulls that turn round the light. The same on the floor, in the player's hand and in a friend's.
 class Look extends Node3D:
 	var hand := Node3D.new()
 	var core := Arena.mesh_box(Vector3(0.1, 0.1, 0.13), Arena.glow(COLOR, 3), TIP)
@@ -65,7 +65,7 @@ class Look extends Node3D:
 			skull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			skull.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * 0.3), Vector3(0.24, 0, 0)).rotated(Vector3.BACK, k * PI)
 			ring.add_child(skull)
-	# The staff without its light, which burns by itself.
+	# The staff without the light, which burns separately.
 	static func wood(lit := true) -> MeshInstance3D:
 		var all := [[WOOD, Vector3(0.04, 0.04, 1.55), Vector3(0, -0.17, -0.2)]]
 		if lit:
@@ -123,7 +123,7 @@ class Lying extends RigidBody3D:
 				landed = true
 		look.bright = clampf((LASTS - t) / FADES, 0, 1)
 		var low: float = position.y - arena.floor_y(maxi(arena.wave, 1))
-		if t > LASTS or low < -12 or arena.wave != wave and low < -2: # it fell off the tower, or its floor is gone
+		if t > LASTS or low < -12 or arena.wave != wave and low < -2: # the staff fell off the tower, or the staff's floor is gone
 			queue_free()
 
 static func lies(where: Node3D, number: int, at: Transform3D, speed: Vector3, whose := 0) -> Lying:
@@ -184,7 +184,7 @@ func _init(player: CharacterBody3D, looks: int, at: Transform3D, whose := 0) -> 
 	look.pulse = arena.play_on("staff_light", light, 1.0, 0.0, look)
 	arena.hud.learn.call("staff")
 
-# [which of LOOSE in mate.gd, its code, where], for friends.
+# [which of LOOSE in mate.gd, the staff's code, where], for friends.
 func seen() -> Array:
 	return [["staff", code, look]]
 
@@ -196,7 +196,7 @@ func idle() -> String:
 	if arena.coop and not arena.coop.alone():
 		return "Only when you're alone"
 	if arena.next or arena.collapse or arena.alive + arena.to_spawn <= 0:
-		return "Save it for enemies"
+		return "Save the staff for enemies"
 	return ""
 
 func says() -> String:
@@ -207,14 +207,14 @@ func says() -> String:
 	var why := idle()
 	return why if why else "[V] Raise three friendly zombies, once"
 
-# Something stronger wants that hand. Once it has begun it can't be stopped, and then there's nothing left to fall.
+# Something stronger wants that hand. Once the ritual has begun nothing can stop the ritual, and then there's nothing left to fall.
 func let_go() -> void:
 	if begun:
 		bursts()
 	else:
 		falls()
 
-# V kept down, R and whatever else puts down what the player beats enemies with. Not while it's up there.
+# V kept down, R and whatever else puts down what the player beats enemies with. Not while the staff is up there.
 func put_down() -> void:
 	if lifting < 0:
 		me.holds.drop("staff")
@@ -252,7 +252,7 @@ func hit() -> bool:
 
 func begins() -> void:
 	arena.hud.learn.call("raised")
-	var it := self # the ritual goes on without the player, and then it still has to know where the light was
+	var it := self # the ritual goes on without the player, and then the ritual still has to know where the light was
 	begun = true
 	Feud.raises(arena, func() -> Vector3: return it.light)
 	me.shake = maxf(me.shake, 0.4)
@@ -277,19 +277,19 @@ func bursts() -> void:
 	me.body.speed += Vector3(0, 0.2, 0.6)
 	look.queue_free()
 
-# --- Where it is ---
+# --- Where the staff is ---
 
 func pose() -> Array:
 	var up := smoothstep(0, LIFT, lifting)
 	var at: Vector3 = CARRIED[0].lerp(LIFTED[0], up)
 	var way: Vector3 = CARRIED[1].lerp(LIFTED[1], up)
-	if lifting >= 0: # it shakes, more and more
+	if lifting >= 0: # the staff shakes, more and more
 		var much := 0.004 + 0.014 * clampf(lifting / (LIFT + Feud.Raising.TAKES), 0, 1)
 		at += Vector3(sin(lifting * 61), sin(lifting * 73 + 1), 0) * much
 		way += Vector3(sin(lifting * 53), 0, sin(lifting * 67)) * much * 2
 	else:
 		way += Vector3(sin(t * 1.3) * 0.02, 0, sin(t * 0.9) * 0.03)
-	at += me.arms.at + me.shove.at * 0.4 + Vector3(-me.wrist.at.y, me.wrist.at.x, 0) * 0.35 # it goes along with the player's steps, as the gun does
+	at += me.arms.at + me.shove.at * 0.4 + Vector3(-me.wrist.at.y, me.wrist.at.x, 0) * 0.35 # the staff goes along with the player's steps, as the gun does
 	return [at, way.normalized()]
 
 func fist() -> Transform3D:

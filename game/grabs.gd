@@ -1,12 +1,12 @@
 extends RefCounted
-# F is your left hand, and it takes hold of whatever matters most right in front of you. This is the list of what there is.
-# It only ever takes. Whatever you hit with is V's: a tap hits, and V kept down puts it away or gets the axe out (`v` in player.gd; the
-# user). Only a brute's arm on yours comes off with F kept down, because V does something else with it (graft.gd).
+# F is the player's left hand, and F takes hold of whatever matters most right in front of the player. ALL is the list of what there is.
+# F only ever takes. Whatever the player hits with is V's: a tap hits, and V kept down puts the weapon away or gets the axe out (`v` in player.gd; the
+# user). Only a brute's arm on the player's arm comes off with F kept down, because V does something else with the brute's arm (graft.gd).
 #
-# Something new is a line in ALL and up to three functions here, named after it:
-#   find_ledge() -> Variant: the one you'd take hold of now, or null. `closest` finds it among many, by how near it is and how much in front of you
-#   says_ledge(it) -> String: what its paper tag says. "[F] ..." if you can take it. "" and it's there, but nobody tells you
-#   take_ledge(it): do it
+# Something new is a line in ALL and up to three functions here, named after the line in ALL:
+#   find_ledge() -> Variant: the ledge the player would take hold of now, or null. `closest` finds the ledge among many, by how near the ledge is and how much in front of the player
+#   says_ledge(ledge) -> String: what the ledge's paper tag says. "[F] ..." if the player can take the ledge. "" and the ledge is there, but no tag tells the player
+#   take_ledge(ledge): take the ledge
 # While something has your left hand (holds.gd), F belongs to that.
 
 const Arena := preload("res://game/arena.gd")
@@ -16,27 +16,27 @@ const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Wrist := preload("res://game/wrist.gd")
 const Staff := preload("res://game/staff.gd")
-# The first one that's there is it. near: metres. ahead: how much in front of you: 1 is exactly where you look, 0 beside you. early: how
+# The first entry there is what F takes. near: metres. ahead: how much in front of the player: 1 is exactly where the player looks, 0 beside the player. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
 	wrist = {near = 1.9, ahead = 0.0}, # of a friend who hangs from the edge (wrist.gd)
 	rail = {early = 0.4}, # something to hold on to, when the floor leans or is about to (lean.gd)
-	axe = {near = 2.1, ahead = 0.75, early = 0.25}, # in somebody's skull, or standing in the floor (axe.gd)
-	bell = {}, # a dead boss's. F does nothing to it, but its tag says what V would (toll.gd)
-	shop = {}, # whatever you walk up to and use, from right before its front (`before_you` in shop.gd)
+	axe = {near = 2.1, ahead = 0.75, early = 0.25}, # in an executioner's skull, or standing in the floor (axe.gd)
+	bell = {}, # a dead boss's. F does nothing to the bell, but the bell's tag says what V would (toll.gd)
+	shop = {}, # whatever stand the player walks up to and uses, from right before the stand's front (`before_you` in shop.gd)
 	coffin = {}, # the iron one, open (mech.gd)
 	cord = {}, # of a generator (goals.gd)
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
-	staff = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead necromancer's, with his hand on it (staff.gd)
-	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's that you shot off, to put it on (graft.gd)
-	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # somebody's (throat.gd), and how near if there's a shut door between you, because he can't come any nearer
-	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or you'd swap your best gun when you only wanted him off you
-	club = {near = 2.0, ahead = 0.3}, # or an ordinary one, to beat them with it (club.gd)
+	staff = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead necromancer's, with the necromancer's hand on the staff (staff.gd)
+	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's arm that the player shot off, to put on (graft.gd)
+	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # an enemy's (throat.gd), and how near if there's a shut door between the player and the enemy, because the enemy can't come any nearer
+	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or the player would swap the best gun when the player only wanted the enemy off
+	club = {near = 2.0, ahead = 0.3}, # or an ordinary arm, to beat enemies with (club.gd)
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
-const TEACHES := 4 # times the tag tells you about somebody's throat
-const SMALL := ["throat", "axe", "collar", "club", "staff"] # what doesn't push an arm out of your hand by itself (rank in holds.gd)
+const TEACHES := 4 # times the tag tells the player about an enemy's throat
+const SMALL := ["throat", "axe", "collar", "club", "staff"] # what doesn't push an arm out of the player's hand (rank in holds.gd)
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -72,7 +72,7 @@ func step(delta: float) -> void:
 			break
 	if now:
 		pressed = 0.0
-	if what not in ["", "bell"] and pressed <= ALL[what].get("early", 0.0): # that one's for V
+	if what not in ["", "bell"] and pressed <= ALL[what].get("early", 0.0): # the bell is for V
 		pressed = 9.0
 		if what in SMALL:
 			for small: String in ["club", "staff"]:
@@ -87,12 +87,12 @@ func can_take(kind: String, thing: Variant) -> bool:
 func says(kind: String, thing: Variant) -> String:
 	return call("says_" + kind, thing) if is_instance_valid(thing) else ""
 
-# What a paper tag says about this, and the lines under it.
+# What a paper tag says about what F would take, and the lines under the tag.
 func said() -> Array:
 	var on_it := says(what, it) if what else ""
 	return [on_it, call("more_" + what, it) if has_method("more_" + what) else []] if on_it else []
 
-# What there is to say about your hands, whether or not there's room for it on your view (signs.gd).
+# What there is to say about the player's hands, whether or not there's room for the tag on the player's view (signs.gd).
 func tag() -> String:
 	var all := hands()
 	return all[0] if all else ""
@@ -110,7 +110,7 @@ func hands() -> Array:
 			return all
 	return []
 
-# Of all these the nearest that isn't further than this, or too far to the side. turns: how much it counts whether you look at it.
+# Of all the given nodes the nearest that isn't further than `near`, or too far to the side. turns: how much counts whether the player looks at the node.
 func closest(all: Array, near: float, ahead: float, turns := 0.0) -> Node3D:
 	var best: Node3D
 	var least := INF
@@ -124,7 +124,7 @@ func closest(all: Array, near: float, ahead: float, turns := 0.0) -> Node3D:
 				best = n
 	return best
 
-# Whether you could reach it with your arm: not through a floor, and not through a wall.
+# Whether the player could reach the node with an arm: not through a floor, and not through a wall.
 func in_reach(n: Node3D, high := 1.5) -> bool:
 	return absf(n.global_position.y - me.global_position.y) < high and arena.ray(me.global_position + Vector3.UP * 1.4, n.global_position + Vector3.UP * 0.9, Arena.WORLD).is_empty()
 
@@ -161,11 +161,11 @@ func take_prize(it: Node3D) -> void:
 func find_warhead() -> Variant:
 	return closest(arena.get_tree().get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return w.mood == "lies" and absf(w.position.y - me.position.y) < 1.5), ALL.warhead.near, ALL.warhead.ahead)
 
-func says_warhead(_w: Node3D) -> String: return "[F] Roll it"
+func says_warhead(_w: Node3D) -> String: return "[F] Roll the warhead"
 func more_warhead(w: Node3D) -> Array[String]:
 	if w.split:
-		return ["he cracked it: one shot, and it's only a grenade now", "V kicks it"]
-	return ["one shot, and the whole city burns", "V kicks it. Over the edge it goes off in the street"]
+		return ["a zombie cracked the warhead: one shot, and the warhead is only a grenade now", "V kicks the warhead"]
+	return ["one shot, and the whole city burns", "V kicks the warhead. Over the edge the warhead goes off in the street"]
 func take_warhead(w: Node3D) -> void: arena.carriers.kick_it(w, false)
 
 func find_rail() -> Variant: return arena.crane if arena.crane and arena.lean.may_grab() != null else null
@@ -180,7 +180,7 @@ func find_wrist() -> Variant:
 func says_wrist(m: Node3D) -> String: return "[F] Take %s by the wrist" % arena.coop.name_of(arena.coop.mates.find_key(m))
 func take_wrist(m: Node3D) -> void: Wrist.new(me, m, arena.coop.mates.find_key(m))
 
-# Unless one of them stands between you and it: then F is for him.
+# Unless an enemy stands between the player and the stand: then F is for the enemy.
 func find_shop() -> Variant:
 	var him: Variant = find_throat() if arena.shop else null
 	if him:
@@ -218,7 +218,7 @@ func says_collar(m: Node3D) -> String: return "[F] Pull %s out by the collar" % 
 func take_collar(m: Node3D) -> void: me.reach.collar = Reach.Collar.new(me, arena.coop.mates.find_key(m))
 
 func find_gift() -> Variant: return arena.rest if arena.rest.can_take() else null
-func says_gift(_rest: Node3D) -> String: return "[F] Take it out of the hand"
+func says_gift(_rest: Node3D) -> String: return "[F] Take the gift out of the hand"
 func take_gift(rest: Node3D) -> void: rest.take()
 
 func find_bell() -> Variant: return arena.toll if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(me) else null
@@ -250,7 +250,7 @@ func take_staff(b: Node3D) -> void: Staff.takes(me, b)
 
 func find_arm() -> Variant:
 	var b: Variant = me.graft.finds(ALL.arm.near, ALL.arm.ahead)
-	return null if b and me.graft.beside(b) > 0.45 and find_throat() else b # whichever of them you look at
+	return null if b and me.graft.beside(b) > 0.45 and find_throat() else b # the arm or the enemy, whichever the player looks at
 
 func says_arm(b: Node3D) -> String: return me.graft.prompt(b)
 func more_arm(b: Node3D) -> Array[String]: return me.graft.quality(b)

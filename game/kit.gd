@@ -1,7 +1,7 @@
 extends RefCounted
 # What you carry on 3 and 4: not guns, but things you set off that then fight for you. This is the two pockets, and what your
-# hands do for the second it takes. What flies has a script of its own.
-# They get you out of trouble, they don't play the game for you: each is used up, and while you throw it nothing protects you.
+# hands do for the second a throw takes. What flies has a separate script.
+# The items get the player out of trouble, the items don't play the game for the player: each item is used up, and while the player throws an item nothing protects the player.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
@@ -13,22 +13,22 @@ const Soda := preload("res://game/soda.gd")
 const Pit := preload("res://game/pit.gd")
 const Judge := preload("res://game/judge.gd")
 const SLOTS := 2
-# what: for the stand. price: there. go: when it leaves your hands, over: when you have your gun again, in seconds.
+# what: for the stand. price: there. go: when the item leaves the player's hands, over: when the player has the gun again, in seconds.
 const ALL := {
 	drone = {name = "GUN DRONE", what = "flies around you, shoots enemies", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
 	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
-	pit = {name = "BOTTOMLESS GRAVE", what = "drags in everyone around it", price = 2500, color = "b06bff", go = 0.84, over = 1.2},
+	pit = {name = "BOTTOMLESS GRAVE", what = "drags in every enemy around", price = 2500, color = "b06bff", go = 0.84, over = 1.2},
 	judge = {name = "JUDGEMENT", what = "fire from the sky, where you look", price = 4000, color = "fff0b0", go = 0.86, over = 1.3},
 	apache = {name = "APACHE", what = "circles the tower, shreds enemies", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
 	mech = {name = "IRON COFFIN", what = "a walking tank from the sky. Climb in", price = 7500, color = "ffb040", go = 0.86, over = 1.2},
 }
-# What's new after which floor. The higher you get, the wilder it is, and the first one of each is a present.
+# What's new after which floor. The higher the player gets, the wilder the item is, and the first item of each kind is a present.
 const UNLOCKS := {1: "drone", 2: "kamikaze", 3: "pit", 4: "judge", 5: "mech", 7: "apache"}
-# Where the thing itself is, as your eyes see it: [when, where, turned]
-# Pulling the cord of a generator: when your hand has it, when you've pulled it all the way, when the next pull may come and when
+# Where the item in the player's hands is, as the player's eyes see the item: [when, where, turned]
+# Pulling the cord of a generator: when the player's hand has the cord, when the player has pulled the cord all the way, when the next pull may come and when
 # your gun is back.
 const TUG := {has = 0.22, pulled = 0.39, again = 0.66, over = 0.82}
-const FLUNG := 0.62 # seconds until you have your hands back, once it has caught
+const FLUNG := 0.62 # seconds until the player has both hands back, once the generator has caught
 const MOVES := {
 	drone = [[0.0, Vector3(0, -0.75, -0.36), Vector3(0.6, 0, 0)], [0.24, Vector3(0, -0.19, -0.47), Vector3(0.25, 0.1, 0)], [0.5, Vector3(0, -0.2, -0.46), Vector3(0.2, -0.05, 0)], [0.68, Vector3(0, -0.36, -0.43), Vector3(0.3, 0, 0)], [0.88, Vector3(0, 0.1, -0.52), Vector3(-0.15, 0, 0)]],
 	kamikaze = [[0.0, Vector3(0.6, -0.8, -0.3), Vector3(0.9, 0.3, -0.3)], [0.27, Vector3(0.23, -0.05, -0.58), Vector3(0.12, 0.08, 0.05)], [0.5, Vector3(0.23, -0.05, -0.57), Vector3(0.12, 0.05, 0.03)], [0.7, Vector3(0.31, 0.02, -0.4), Vector3(0.38, 0.1, -0.12)], [0.85, Vector3(0.1, 0.05, -0.85), Vector3(0.1, 0, 0)]],
@@ -43,14 +43,14 @@ var arena: Node3D
 var have: Array[String] = ["", ""]
 var flying: Array[Node3D] = [] # what's out there, as many as you like
 var how := "" # what you're setting off, or "soda", and empty when your hands are free
-var soda := "" # which one you're drinking, until it's down
+var soda := "" # which can the player is drinking, until the drink is down
 var t := 0.0
 var slot := 0
 var prop: Node3D
 var happened := {}
 var cord := [] # whose you're pulling: [goals.gd, which generator]
 var rope: MeshInstance3D
-var flung := 0.0 # seconds since that generator threw your hand off it, or 0
+var flung := 0.0 # seconds since that generator threw the player's hand off the cord, or 0
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
@@ -115,7 +115,7 @@ func take_up(what: String, thing: Node3D) -> void:
 		me.grabbing.append(h)
 	arena.play("unpack", null, 0.85 if how in ["pit", "drone"] else 1.08)
 
-# Something got hold of you, or knocked you down. You still have it.
+# Something got hold of the player, or knocked the player down. The player still has the item.
 func cancel() -> void:
 	if how == "":
 		return
@@ -148,7 +148,7 @@ func step(delta: float) -> void:
 	if t >= (ALL[how].over if how in ALL else TUG.over if how == "cord" else Soda.OVER):
 		cancel()
 
-# It leaves your hands, where it is right now.
+# The item leaves the player's hands, where the item is right now.
 func let_go(node: Node3D, speed: Vector3) -> void:
 	node.arena = arena
 	node.velocity = me.velocity + speed
@@ -161,7 +161,7 @@ func let_go(node: Node3D, speed: Vector3) -> void:
 	prop.queue_free()
 	prop = null
 
-# Folded up in both hands. The arms snap out, the rotors start, and up it goes.
+# Folded up in both hands. The arms snap out, the rotors start, and up the drone goes.
 func throw_drone(delta: float) -> void:
 	var at: Array = Armory.along(MOVES.drone, minf(t, 0.88))
 	if prop:
@@ -189,7 +189,7 @@ func throw_drone(delta: float) -> void:
 		arena.play("cast", null, 1.23, -1)
 		let_go(Quad.new(), Vector3.UP * 4.4 - me.basis.z * 1.3)
 
-# Over your shoulder in one hand. The other pulls the pin out of its nose, the propeller coughs and starts, and you throw it
+# Over the player's shoulder in one hand. The other hand pulls the pin out of the drone's nose, the propeller coughs and starts, and the player throws the drone
 # like a paper plane, with a step.
 func throw_kamikaze(delta: float) -> void:
 	var at: Array = Armory.along(MOVES.kamikaze, minf(t, 0.85))
@@ -201,7 +201,7 @@ func throw_kamikaze(delta: float) -> void:
 	var right: Node3D = me.grabbing[0]
 	right.position = right.position.lerp(at[0] + prop.basis * Vector3(0, -0.075, 0.03) if not gone else Vector3(0.06, -0.12, -0.6) if t < 0.95 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (34 if not gone else 13)))
 	right.rotation = Vector3(1.0, 0.2, 0.25)
-	var left: Node3D = me.grabbing[1] # to the pin, and away with it
+	var left: Node3D = me.grabbing[1] # to the pin, and away with the pin
 	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.14 or t > 0.62 else at[0] + at_nose(at[1]) if t < 0.42 else Vector3(-0.2, -0.16, -0.5), 1 - exp(-delta * (18 if t < 0.42 else 24 if t < 0.62 else 8)))
 	left.rotation = Vector3(0.3, -0.5, -0.5)
 	if once(0.42):
@@ -210,7 +210,7 @@ func throw_kamikaze(delta: float) -> void:
 		me.neck.speed += Vector3(0.2, 0.3, 0)
 	if once(0.52):
 		arena.play("spool", null, 0.82, 1)
-	if once(0.62): # back, and then with it
+	if once(0.62): # back, and then forward with the drone
 		me.body.speed += Vector3(0.1, 0.1, 0.5)
 		me.torso.speed.y -= 1.2
 	if once(ALL.kamikaze.go):
@@ -222,7 +222,7 @@ func throw_kamikaze(delta: float) -> void:
 		ahead.y = clampf(ahead.y, -0.1, 0.4)
 		let_go(Dart.new(), ahead.normalized() * 11 + Vector3.UP * 1.6)
 
-# A flare: you hold it before you, rip its cap off, and it spits red. Then overarm, out onto the roof.
+# A flare: the player holds the flare up, rips the cap off, and the flare spits red. Then overarm, out onto the roof.
 func throw_apache(delta: float) -> void:
 	var at: Array = Armory.along(MOVES.apache, minf(t, 0.93))
 	var gone: bool = t >= ALL.apache.go
@@ -232,7 +232,7 @@ func throw_apache(delta: float) -> void:
 	var right: Node3D = me.grabbing[0]
 	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * Vector3(0, 0, 0.09) if not gone else Vector3(-0.02, -0.2, -0.6) if t < 1.02 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
 	right.rotation = Vector3(0.5, 0.25, 0.4)
-	var left: Node3D = me.grabbing[1] # to its cap, and away with that
+	var left: Node3D = me.grabbing[1] # to the flare's cap, and away with the cap
 	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.12 or t > 0.66 else at[0] + Basis.from_euler(at[1]) * Vector3(-0.02, 0.02, -0.15) if t < 0.44 else Vector3(-0.3, -0.02, -0.46), 1 - exp(-delta * (20 if t < 0.44 else 26 if t < 0.66 else 8)))
 	left.rotation = Vector3(0.4, -0.3, -0.7)
 	if once(0.44):
@@ -249,7 +249,7 @@ func throw_apache(delta: float) -> void:
 		arena.play("cast", null, 0.94)
 		let_go(Gunship.new(), -me.basis.z * 8 + Vector3.UP * 3.2)
 
-# Another flare, but underarm, a few steps ahead of you: that's where it will stand.
+# Another flare, but underarm, a few steps ahead of the player: the iron coffin will stand where the flare lands.
 func throw_mech(delta: float) -> void:
 	var at: Array = Armory.along(MOVES.mech, minf(t, 0.87))
 	var gone: bool = t >= ALL.mech.go
@@ -259,7 +259,7 @@ func throw_mech(delta: float) -> void:
 	var right: Node3D = me.grabbing[0]
 	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * Vector3(0, 0, 0.09) if not gone else Vector3(0.05, 0.02, -0.62) if t < 0.98 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
 	right.rotation = Vector3(0.5, 0.25, 0.4)
-	var left: Node3D = me.grabbing[1] # strikes it against the cap
+	var left: Node3D = me.grabbing[1] # strikes the flare against the cap
 	left.position = left.position.lerp(Vector3(-0.3, -0.75, -0.3) if t < 0.12 or t > 0.62 else at[0] + Basis.from_euler(at[1]) * Vector3(-0.02, 0.02, -0.15) if t < 0.42 else Vector3(-0.32, -0.12, -0.4), 1 - exp(-delta * (20 if t < 0.42 else 26 if t < 0.62 else 8)))
 	left.rotation = Vector3(0.4, -0.3, -0.7)
 	if once(0.42):
@@ -276,7 +276,7 @@ func throw_mech(delta: float) -> void:
 		arena.play("cast", null, 1.0)
 		let_go(Mech.new(), -me.basis.z * 6.5 + Vector3.UP * 3.4)
 
-# A small casket, overarm. Something in it hums.
+# A small casket, overarm. Something inside hums.
 func throw_pit(delta: float) -> void:
 	var at: Array = Armory.along(MOVES.pit, minf(t, 0.87))
 	var gone: bool = t >= ALL.pit.go
@@ -298,7 +298,7 @@ func throw_pit(delta: float) -> void:
 		if wall:
 			flying[-1].position = wall.position + wall.normal * 0.15
 
-# One foot against it and all your weight: the rope comes out, snaps back in, and your hand goes with it for the next one.
+# One foot against the generator and the player's whole weight: the rope comes out, snaps back in, and the player's hand goes with the rope for the next pull.
 func throw_cord(delta: float) -> void:
 	if flung > 0:
 		flies_off(delta)
@@ -343,7 +343,7 @@ func throw_cord(delta: float) -> void:
 		t = TUG.has - 0.02
 		happened.clear()
 
-# It has caught, and all of it goes through your hand as well. It doesn't hurt you, but you can't hold on.
+# The generator has caught, and the whole current goes through the player's hand as well. The current doesn't hurt the player, but the player can't hold on.
 func thrown_off(goal: Node3D, i: int) -> void:
 	if how != "cord" or cord[0] != goal or cord[1] != i or flung > 0:
 		return
@@ -372,7 +372,7 @@ func flies_off(delta: float) -> void:
 		var trembles := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * 0.011 * (1 - down)
 		hand.position = from.lerp(to, out).lerp(Vector3(side * 0.42, -0.85, -0.3), down) + trembles
 		hand.rotation = Vector3(0.6 + 0.9 * out, side * 0.3, side * (0.2 - 0.9 * out)) + trembles * 9
-	if u < 0.45 and randf() < 0.5 and arena.shock.is_on(): # it doesn't want to let go of you
+	if u < 0.45 and randf() < 0.5 and arena.shock.is_on(): # the current doesn't want to let go of the player
 		arena.shock.strand(cord[0].rigs[cord[1]].to_global(cord[0].CORD), me.grabbing[0].global_position, 6, 0.016, 0.05, 1.0, 0.06)
 	if u >= 1:
 		cancel()
@@ -392,7 +392,7 @@ func throw_judge(delta: float) -> void:
 		me.body.speed.y += 0.6
 		let_go(Judge.new(), Vector3.ZERO)
 
-# The right hand has it, the left one stays out of the way. off: where on it you hold it.
+# The right hand has the item, the left hand stays out of the way. off: where on the item the player holds the item.
 func one_handed(at: Array, gone: bool, delta: float, off := Vector3(0, -0.02, 0.1)) -> void:
 	var right: Node3D = me.grabbing[0]
 	right.position = right.position.lerp(at[0] + Basis.from_euler(at[1]) * off if not gone else Vector3(0.02, -0.12, -0.62) if t < 0.98 else Vector3(0.36, -0.8, -0.3), 1 - exp(-delta * (36 if not gone else 13)))
@@ -405,7 +405,7 @@ static func at_nose(turn: Vector3) -> Vector3:
 	return Basis.from_euler(turn) * Vector3(-0.05, -0.03, -0.36)
 
 static func model(id: String) -> Node3D:
-	if id == "cord": # the wooden grip at its end
+	if id == "cord": # the wooden grip at the cord's end
 		var grip := Node3D.new()
 		grip.add_child(Arena.mesh_box(Vector3(0.2, 0.045, 0.045), Arena.matte(Color("8a4a1c"))))
 		return grip
@@ -428,4 +428,4 @@ static func for_floor(floor_number: int, rng: RandomNumberGenerator) -> String:
 	if floor_number in UNLOCKS:
 		return UNLOCKS[floor_number]
 	var open := UNLOCKS.keys().filter(func(n: int) -> bool: return n < floor_number)
-	return UNLOCKS[open[maxi(rng.randi() % open.size(), rng.randi() % open.size())]] # rather the later ones
+	return UNLOCKS[open[maxi(rng.randi() % open.size(), rng.randi() % open.size())]] # rather the later items

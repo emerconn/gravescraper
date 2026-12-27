@@ -1,5 +1,5 @@
 extends "res://test/test_bosses.gd"
-# Those who wear what you want: the warhead, the belts, the axe, and what sticks in a boss.
+# Carriers, the zombies who wear what the player wants: the warhead, the belts, the axe, and what sticks in a boss.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_carriers.gd -- carry
 
 const Carrier := preload("res://game/carrier.gd")
@@ -17,12 +17,12 @@ func carry(a, p) -> void:
 	await chops(a, p)
 	await ugly(a, p)
 	await awed(a, p)
-	await left_behind(a, p) # from here on on other floors, with walls on them
+	await left_behind(a, p) # from here on on other floors, with walls
 	await indoors_with_it(a, p)
 	await prizes(a, p)
 	await swaps(a, p)
 
-# He stands there, and does nothing by himself unless he's told to.
+# The carrier stands there, and does nothing unless told to.
 func carrier(a, at: Vector3, what: String, stands := true):
 	a.carriers.asked = what
 	a.spawn_enemy()
@@ -78,7 +78,7 @@ func who_comes(a, p) -> void:
 	for tower in range(1, 80):
 		var all: Array = range(1, 24).map(func(n: int) -> String: return Carrier.who(tower, n))
 		if "bomb" not in all.slice(0, 3):
-			wrong.append("tower %d has no warhead on its first three floors" % tower)
+			wrong.append("tower %d has no warhead on the first three floors" % tower)
 		if [5, 10, 15, 20].any(func(n: int) -> bool: return all[n - 1] != ""):
 			wrong.append("tower %d has one on a boss's floor" % tower)
 		if all.filter(func(w: String) -> bool: return w != "").size() < 11 or all.filter(func(w: String) -> bool: return w != "").size() > 14:
@@ -89,7 +89,7 @@ func who_comes(a, p) -> void:
 		empty[all.slice(0, 3).find("")] = true
 		for w: String in all:
 			seen[w] = seen.get(w, 0) + 1
-	check(wrong.is_empty() and seen.size() == 4 and empty.keys() == [0], "on two ordinary floors out of three somebody carries something, never on floor 1, and everybody meets the warhead by floor 3 %s %s" % [wrong.slice(0, 2), seen])
+	check(wrong.is_empty() and seen.size() == 4 and empty.keys() == [0], "on two ordinary floors out of three a zombie carries something, never on floor 1, and everybody meets the warhead by floor 3 %s %s" % [wrong.slice(0, 2), seen])
 	var tower: int = a.tower_seed
 	var many := []
 	var before := []
@@ -98,7 +98,7 @@ func who_comes(a, p) -> void:
 		fresh(a, p)
 		a.wave = n - 1
 		a.start_wave()
-		a.rush.mood = "" # or he'd wait for a tide (test_rush.gd)
+		a.rush.mood = "" # or the carrier would wait for a tide (test_rush.gd)
 		a.boss_due = false
 		a.alive = 0
 		var whole := 0
@@ -123,7 +123,7 @@ func who_comes(a, p) -> void:
 	a.timer = INF
 	fresh(a, p)
 
-# A blade sets it off as well (the user), and the next floor waits for you to get over it.
+# A blade sets the warhead off as well (the user), and the next floor waits for the player to get over the KABOOM.
 func blades(a, p) -> void:
 	var had: Array = p.guns.duplicate()
 	p.guns.assign([a.Guns.make("scythe", 0, "tether")])
@@ -158,7 +158,7 @@ func blades(a, p) -> void:
 		var w = warhead(a)
 		said.append(w.mood if w else "gone" if a.awe <= 0 else "up")
 		a.awe = 0.0
-	check(said == ["up", "up", "up", "lies", "up"], "the scythe sets a warhead off: one that lies there, one on his back from behind or if you look at it, and thrown. From the front it's yours %s" % [said])
+	check(said == ["up", "up", "up", "lies", "up"], "the scythe sets a warhead off: a warhead that lies there, a warhead on the carrier's back from behind or if you look at the warhead, and a thrown warhead. From the front the warhead is yours %s" % [said])
 	fresh(a, p)
 	p.guns.assign(had)
 	p.equip(0)
@@ -185,39 +185,39 @@ func awed(a, p) -> void:
 		if a.next:
 			came = k.since
 			break
-	check(died and stood > 12 and came > stood + 3.5 and came < stood + 7, "after a KABOOM the next floor waits until you stand again, and some seconds more (they died after %.1f s, you stood after %.1f, it came after %.1f)" % [died, stood, came])
+	check(died and stood > 12 and came > stood + 3.5 and came < stood + 7, "after a KABOOM the next floor waits until you stand again, and some seconds more (the zombies died after %.1f s, you stood after %.1f, the floor came after %.1f)" % [died, stood, came])
 
 func warheads(a, p) -> void:
-	# He comes at you, faster the nearer he is, and beats it on the floor
+	# The carrier comes at the player, faster the nearer the carrier is, and beats the warhead on the floor
 	fresh(a, p)
 	var e = carrier(a, Vector3(18, 0, 21), "bomb", false)
-	check(e.gear and e.pieces.size() == 12 and e.look >= a.Bodies.LOOKS and e.max_health < 200, "he has a warhead on his back, and is made of flesh for all that")
+	check(e.gear and e.pieces.size() == 12 and e.look >= a.Bodies.LOOKS and e.max_health < 200, "the carrier has a warhead on the back, and is made of flesh for all that")
 	await frames(20)
 	var slow: float = e.speed
 	for i in 60 * 9:
 		await physics_frame
 		if e.gear and e.gear.act >= 0:
 			break
-	check(e.gear and e.gear.act >= 0 and e.speed > slow * 1.4 and p.health == 100, "he runs at you, faster and faster (%.1f to %.1f m/s), and throws himself down before you" % [slow, e.speed])
+	check(e.gear and e.gear.act >= 0 and e.speed > slow * 1.4 and p.health == 100, "the carrier runs at you, faster and faster (%.1f to %.1f m/s), and dives to the floor before you" % [slow, e.speed])
 	var kabooms: int = a.city.kaboom.count
 	var there: Vector3 = e.position
 	await frames(130)
-	check(p.health < 60 and p.health > 0 and not warhead(a), "it cracks, and that hurts you badly (%d left)" % p.health)
-	check(a.city.kaboom.count == kabooms and (not is_instance_valid(e) or e.health <= 0), "but the big one is wasted, and he's in pieces")
+	check(p.health < 60 and p.health > 0 and not warhead(a), "the warhead cracks, and that hurts you badly (%d left)" % p.health)
+	check(a.city.kaboom.count == kabooms and (not is_instance_valid(e) or e.health <= 0), "but the KABOOM is wasted, and the carrier is in pieces")
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 5), "bomb", false)
 	await frames(50)
-	check(e.gear.act > 0, "he's beating it on the floor")
+	check(e.gear.act > 0, "the carrier is beating the warhead on the floor")
 	p.position = Vector3(18, 0, 11.5)
 	await frames(80)
-	check(p.health == 100, "and if you run, it doesn't reach you (%d)" % p.health)
-	# Killed in the middle of that, it's yours
+	check(p.health == 100, "and if you run, the bang doesn't reach you (%d)" % p.health)
+	# Kill the carrier in the middle of the beating, and the warhead is the player's
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 5), "bomb", false)
 	await frames(50)
 	e.hurt(e.health, true)
 	await frames(3)
-	check(warhead(a) != null and p.health == 100, "kill him while he does, and it falls out of his hands")
+	check(warhead(a) != null and p.health == 100, "kill the beating carrier, and the warhead falls out of the carrier's hands")
 	kabooms = a.city.kaboom.count
 	var cracked = warhead(a)
 	await frames(60)
@@ -226,8 +226,8 @@ func warheads(a, p) -> void:
 	var leaks: bool = cracked.split
 	cracked.shot()
 	await frames(20)
-	check(leaks and a.city.kaboom.count == kabooms and warhead(a) == null and near_it.health < 100000, "but he has split it, and all it's good for is a dirty bang")
-	# A clean kill: it falls off, rolls, and lies there
+	check(leaks and a.city.kaboom.count == kabooms and warhead(a) == null and near_it.health < 100000, "but the carrier has split the warhead, and a split warhead is only good for a dirty bang")
+	# A clean kill: the warhead falls off, rolls, and lies there
 	fresh(a, p)
 	kabooms = a.city.kaboom.count
 	e = carrier(a, Vector3(18, 0, 10), "bomb")
@@ -236,18 +236,18 @@ func warheads(a, p) -> void:
 	e.hurt(e.health, true)
 	await frames(2)
 	var w = warhead(a)
-	check(w != null and e.gear == null and e.pieces[11].has("gone"), "kill him and it falls off his back")
+	check(w != null and e.gear == null and e.pieces[11].has("gone"), "kill the carrier and the warhead falls off the carrier's back")
 	await frames(200)
-	check(is_instance_valid(w) and w.mood == "lies" and w.linear_velocity.length() < 0.15 and w.position.y < 1.1 and w.position.y > 0.1 and a.city.kaboom.count == kabooms, "it comes to rest on the floor (%.2f m/s, %.2f m high) and waits" % [w.linear_velocity.length(), w.position.y])
-	# Roll it, kick it
+	check(is_instance_valid(w) and w.mood == "lies" and w.linear_velocity.length() < 0.15 and w.position.y < 1.1 and w.position.y > 0.1 and a.city.kaboom.count == kabooms, "the warhead comes to rest on the floor (%.2f m/s, %.2f m high) and waits" % [w.linear_velocity.length(), w.position.y])
+	# Roll the warhead, kick the warhead
 	p.position = w.position * Vector3(1, 0, 1) + Vector3(0, 0, -1.5)
 	aim(p, w.position)
 	await frames(3)
-	check("Roll" in p.grabs.tag() and p.grabs.more().size() == 2, "it says what you can do with it (%s)" % p.grabs.tag())
+	check("Roll" in p.grabs.tag() and p.grabs.more().size() == 2, "the tag says what you can do with the warhead (%s)" % p.grabs.tag())
 	var was: Vector3 = w.position
 	await press("use")
 	await frames(40)
-	check(w.position.distance_to(was) > 1.0, "F rolls it (%.1f m)" % w.position.distance_to(was))
+	check(w.position.distance_to(was) > 1.0, "F rolls the warhead (%.1f m)" % w.position.distance_to(was))
 	await frames(100)
 	p.position = w.position * Vector3(1, 0, 1) + Vector3(0, 0, -1.5)
 	aim(p, w.position)
@@ -255,7 +255,7 @@ func warheads(a, p) -> void:
 	was = w.position
 	await press("melee")
 	await frames(40)
-	check(w.position.distance_to(was) > 2.0 and w.mood == "lies" and a.city.kaboom.count == kabooms, "V kicks it (%.1f m), and that doesn't set it off" % w.position.distance_to(was))
+	check(w.position.distance_to(was) > 2.0 and w.mood == "lies" and a.city.kaboom.count == kabooms, "V kicks the warhead (%.1f m), and that doesn't set the warhead off" % w.position.distance_to(was))
 	await frames(120)
 	# One shot
 	var walker = dummy(a, Vector3(12, 0, 12))
@@ -264,22 +264,22 @@ func warheads(a, p) -> void:
 	var where: Vector3 = ((w.position - p.position) * Vector3(1, 0, 1)).normalized()
 	p.take("pistol")
 	await frames(30)
-	for i in 6: # it isn't big, that far off
+	for i in 6: # the warhead isn't big, that far off
 		if is_instance_valid(w) and w.mood == "lies":
 			aim(p, w.position)
 			await click()
-	check(is_instance_valid(w) and w.mood == "up", "one shot and it takes off")
+	check(is_instance_valid(w) and w.mood == "up", "one shot and the warhead takes off")
 	await frames(50)
-	check(a.city.kaboom.count == kabooms + 1 and a.city.kaboom.way.dot(where) > 0.85 and not is_instance_valid(w), "and the KABOOM comes from where it went (%.2f)" % a.city.kaboom.way.dot(where))
-	# No second one in the middle of it
+	check(a.city.kaboom.count == kabooms + 1 and a.city.kaboom.way.dot(where) > 0.85 and not is_instance_valid(w), "and the KABOOM comes from where the warhead went (%.2f)" % a.city.kaboom.way.dot(where))
+	# No second KABOOM in the middle of the first
 	var second = a.carriers.lays("bomb", Transform3D(Basis(), Vector3(16, 1, 8)), Vector3.ZERO)
 	await frames(20)
 	second.shot()
-	check(second.mood == "lies", "another one waits while that's coming")
+	check(second.mood == "lies", "another warhead waits while the KABOOM is coming")
 	await frames(60 * 7)
 	check(a.city.kaboom.count == kabooms + 1 and (not is_instance_valid(walker) or walker.health < 100000) and (not is_instance_valid(second) or second.is_queued_for_deletion() or second.mood == "down"), "the wave takes that one along, and kills as always")
 	await frames(60 * 8)
-	# On his back
+	# On the carrier's back
 	fresh(a, p)
 	kabooms = a.city.kaboom.count
 	e = carrier(a, Vector3(18, 0, 10), "bomb")
@@ -287,10 +287,10 @@ func warheads(a, p) -> void:
 	e.wound(11, Vector3.ZERO, 35)
 	await frames(20)
 	w = warhead(a)
-	check(is_instance_valid(e) and e.health <= 0 and w and w.mood == "up" and e.parts and e.parts[0].position.y > 2.5, "hit it on his back and it drags him along (%.1f m up)" % (e.parts[0].position.y if e.parts else 0.0))
+	check(is_instance_valid(e) and e.health <= 0 and w and w.mood == "up" and e.parts and e.parts[0].position.y > 2.5, "hit the warhead on the carrier's back and the warhead drags the carrier along (%.1f m up)" % (e.parts[0].position.y if e.parts else 0.0))
 	await frames(40)
-	check(a.city.kaboom.count == kabooms + 1, "into the sky, and that's the KABOOM")
-	# An explosion does it too, but not a small one
+	check(a.city.kaboom.count == kabooms + 1, "into the sky, and there comes the KABOOM")
+	# An explosion sets the warhead off too, but not a small explosion
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 14), "bomb")
 	e.health = 100000
@@ -299,8 +299,8 @@ func warheads(a, p) -> void:
 	var small: bool = e.gear != null and e.health < 100000
 	a.blast(e.position + Vector3.UP, 3, 300)
 	await frames(2)
-	check(small and e.gear == null and warhead(a).mood == "up", "a rocket next to him sets it off, an exploding bullet doesn't")
-	# Off the roof, with him or without
+	check(small and e.gear == null and warhead(a).mood == "up", "a rocket next to the carrier sets the warhead off, an exploding bullet doesn't")
+	# Off the roof, with the carrier or without
 	await frames(60)
 	fresh(a, p)
 	kabooms = a.city.kaboom.count
@@ -316,7 +316,7 @@ func warheads(a, p) -> void:
 		b.position = edge + Vector3.DOWN * 8
 	await frames(4)
 	w = warhead(a)
-	check(w and w.mood == "down" and a.city.kaboom.count == kabooms, "thrown off the roof, it goes down with him")
+	check(w and w.mood == "down" and a.city.kaboom.count == kabooms, "thrown off the roof, the warhead goes down with the carrier")
 	await frames(120)
 	check(a.city.kaboom.count == kabooms + 1 and get_nodes_in_group("warheads").is_empty(), "and goes off in the street")
 	# The gravity gun
@@ -331,29 +331,29 @@ func warheads(a, p) -> void:
 	await frames(20)
 	aim(p, w.position + Vector3.UP * 0.4)
 	await click()
-	check(w in p.caught and w.mood == "held", "the gravity gun takes hold of it")
+	check(w in p.caught and w.mood == "held", "the gravity gun takes hold of the warhead")
 	await frames(60)
-	check(w.position.y > 1.0, "it floats (%.1f m)" % w.position.y)
+	check(w.position.y > 1.0, "the warhead floats (%.1f m)" % w.position.y)
 	aim(p, Vector3(18, 0.1, 13)) # at the floor
 	await click()
 	await frames(12)
-	check(is_instance_valid(w) and w.mood == "up" or a.city.kaboom.count > kabooms, "and where you hurl it, it goes off")
+	check(is_instance_valid(w) and w.mood == "up" or a.city.kaboom.count > kabooms, "and where you hurl the warhead, the warhead goes off")
 	await frames(60)
 	check(a.city.kaboom.count == kabooms + 1, "once")
 
-# What you can do about him once he's coming through the air.
+# What the player can do about the carrier once the carrier is coming through the air.
 func dives(a, p) -> void:
 	var till := func(e, at: float) -> void:
 		for i in 200:
 			if not is_instance_valid(e) or not e.gear or e.gear.act >= at:
 				return
 			await physics_frame
-	# He lands at your feet
+	# The carrier lands at the player's feet
 	fresh(a, p)
 	var e = carrier(a, HERE + Vector3(0, 0, 4.3), "bomb", false)
 	await till.call(e, 0.5)
 	var off: float = e.position.distance_to(p.position)
-	check(e.gear.split and off < 1.9, "he dives from a few steps off, lands at your feet, and it splits at the first blow (%.1f m)" % off)
+	check(e.gear.split and off < 1.9, "the carrier dives from a few steps off, lands at your feet, and the warhead splits at the first blow (%.1f m)" % off)
 	# V
 	e.health = 1000
 	await frames(6)
@@ -363,12 +363,12 @@ func dives(a, p) -> void:
 		await physics_frame
 		stopped = stopped or is_instance_valid(e) and e.gear != null and e.gear.act < 0
 	await frames(30)
-	check(stopped and p.health == 100 and e.health > 0, "V throws him off his stride, and it doesn't crack (%d left)" % p.health)
+	check(stopped and p.health == 100 and e.health > 0, "V throws the carrier off stride, and the warhead doesn't crack (%d left)" % p.health)
 	var node: Node3D = e.pieces[11].node
-	check(node.position.distance_to(e.pieces[11].at) < 0.05, "it's back on his shoulder")
+	check(node.position.distance_to(e.pieces[11].at) < 0.05, "the warhead is back on the carrier's shoulder")
 	await till.call(e, 0.3)
-	check(e.gear and e.gear.act >= 0.3, "and he comes again")
-	# Hit it once it has split
+	check(e.gear and e.gear.act >= 0.3, "and the carrier comes again")
+	# Hit the warhead once the warhead has split
 	fresh(a, p)
 	var kabooms: int = a.city.kaboom.count
 	var cash: int = a.cash
@@ -376,8 +376,8 @@ func dives(a, p) -> void:
 	await till.call(e, 0.6)
 	e.wound(11, Vector3.ZERO, 35)
 	await frames(6)
-	check(a.city.kaboom.count == kabooms and p.health < 60 and (not is_instance_valid(e) or e.health <= 0), "hit it once it has split and it goes off in your face, without a KABOOM (%d left)" % p.health)
-	# Let him finish: a claw just before doesn't save you, and nobody pays you
+	check(a.city.kaboom.count == kabooms and p.health < 60 and (not is_instance_valid(e) or e.health <= 0), "hit the warhead once the warhead has split and the warhead goes off in your face, without a KABOOM (%d left)" % p.health)
+	# Let the carrier finish: a claw just before doesn't save the player, and nobody pays the player
 	fresh(a, p)
 	cash = a.cash
 	e = carrier(a, HERE + Vector3(0, 0, 4.3), "bomb", false)
@@ -386,7 +386,7 @@ func dives(a, p) -> void:
 	await till.call(e, 1.25)
 	p.hurt(8, p.position + Vector3.BACK)
 	await frames(50)
-	check(p.health < 65 and p.fall.how != "", "a claw just before it cracks doesn't save you (%d left)" % p.health)
+	check(p.health < 65 and p.fall.how != "", "a claw just before the warhead cracks doesn't save you (%d left)" % p.health)
 	check(a.cash == cash, "and nobody pays you for that ($%d)" % (a.cash - cash))
 	# Dodge
 	fresh(a, p)
@@ -417,24 +417,24 @@ func burning(a, p) -> void:
 	await frames(140)
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 14), "bomb")
-	e.gear.rest = INF # he'd be here before that
+	e.gear.rest = INF # the carrier would be here before that
 	p.smith.light(e, 6.0, 1)
 	await frames(80)
 	check(e.gear and e.gear.fuse > 1.5, "a convict on fire has a fuse")
 	await frames(200)
-	check(a.city.kaboom.count == kabooms + 1, "and then it goes")
+	check(a.city.kaboom.count == kabooms + 1, "and then the warhead goes off")
 	await frames(60)
 	fresh(a, p)
 	kabooms = a.city.kaboom.count
 	e = carrier(a, Vector3(18, 0, 14), "bomb")
-	e.gear.rest = INF # he'd be here before that
+	e.gear.rest = INF # the carrier would be here before that
 	p.smith.light(e, 6.0, 1)
 	await frames(80)
 	e.hurt(e.health, true)
 	await frames(3)
-	check(warhead(a) and warhead(a).fuse > 1.0 and warhead(a).mood == "lies", "kill him first, and it lies there with the fuse still burning")
+	check(warhead(a) and warhead(a).fuse > 1.0 and warhead(a).mood == "lies", "kill the carrier first, and the warhead lies there with the fuse still burning")
 	await frames(200)
-	check(a.city.kaboom.count == kabooms + 1, "until it goes")
+	check(a.city.kaboom.count == kabooms + 1, "until the warhead goes off")
 	await frames(60)
 
 func belts(a, p) -> void:
@@ -447,13 +447,13 @@ func belts(a, p) -> void:
 	e.hurt(e.health, true)
 	await frames(10)
 	var pile = get_first_node_in_group("piles")
-	check(pile and pile.share == 1.0 and pile.things.size() >= 6 and e.gear == null, "shoot him in the head and all of it falls off")
+	check(pile and pile.share == 1.0 and pile.things.size() >= 6 and e.gear == null, "shoot the carrier in the head and all the ammo falls off")
 	await frames(60)
 	p.position = pile.things[0].position * Vector3(1, 0, 1)
 	await frames(4)
-	check(p.guns.all(p.is_full) and pile.taken, "walk over it, and every gun is full")
+	check(p.guns.all(p.is_full) and pile.taken, "walk over the ammo, and every gun is full")
 	await frames(60)
-	check(not is_instance_valid(pile), "and it's gone")
+	check(not is_instance_valid(pile), "and the ammo is gone")
 	await cooked(a, p)
 
 func use_up(p) -> void:
@@ -462,7 +462,7 @@ func use_up(p) -> void:
 		g.reserve = 0
 
 func cooked(a, p) -> void:
-	# His belts are hit
+	# The carrier's belts are hit
 	fresh(a, p)
 	use_up(p)
 	var e = carrier(a, Vector3(18, 0, 10), "ammo")
@@ -471,19 +471,19 @@ func cooked(a, p) -> void:
 	await frames(2)
 	e.wound(11, Vector3(0, 0, -0.2), 35)
 	await frames(30)
-	check(e.gear and e.gear.cooks and e.health > 0, "hit his belts and they begin to go off, and he dances")
+	check(e.gear and e.gear.cooks and e.health > 0, "hit the carrier's belts and the belts begin to go off, and the carrier dances")
 	p.position = Vector3(18, 0, 8.2)
 	await frames(120)
-	for i in 3: # where they fly is chance
+	for i in 3: # where the bullets fly is chance
 		if p.health == 100:
 			a.carriers.cook(900 + i, p.position + Vector3(0.6, 1.0, 1.2), null)
 			await frames(140)
-	check(near_him.health + far_off.health < 200000 and p.health < 100 and p.health > 40, "they fly everywhere: that hurts them (%d) and you (%d)" % [200000 - near_him.health - far_off.health, 100 - p.health])
-	p.position = HERE # or you'd have it before it lies there
+	check(near_him.health + far_off.health < 200000 and p.health < 100 and p.health > 40, "the bullets fly everywhere: that hurts the zombies (%d) and you (%d)" % [200000 - near_him.health - far_off.health, 100 - p.health])
+	p.position = HERE # or the player would have the ammo before the ammo lies there
 	use_up(p)
 	await frames(20)
 	var pile = get_first_node_in_group("piles")
-	check((not is_instance_valid(e) or e.health <= 0) and pile and pile.share == 0.5, "that's the end of him, and half of it is left")
+	check((not is_instance_valid(e) or e.health <= 0) and pile and pile.share == 0.5, "the belts kill the carrier, and half of the ammo is left")
 	await frames(60)
 	p.position = pile.things[0].position * Vector3(1, 0, 1)
 	for i in 4:
@@ -500,24 +500,24 @@ func blown(a, p) -> void:
 	var e = carrier(a, Vector3(18, 0, 10), "ammo")
 	a.blast(e.position + Vector3.UP, 4, 500)
 	await frames(8)
-	check(a.carriers.cooking.size() == 1, "blow him apart and it goes off too")
+	check(a.carriers.cooking.size() == 1, "blow the carrier apart and the ammo goes off too")
 	await frames(140)
 	var pile = get_first_node_in_group("piles")
 	check(pile and pile.share == 0.5 and a.carriers.cooking.is_empty(), "and leaves half")
-	# With his helmet
+	# With the carrier's helmet
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 10), "ammo")
 	await frames(2)
 	e.wound(1, Vector3(0, 0.1, -0.15), 35)
 	await frames(3)
-	check(e.gear.helmet == null, "a helmet flies off when you shoot at it")
+	check(e.gear.helmet == null, "a helmet flies off when you shoot at the helmet")
 	# A bang next to what lies there
 	fresh(a, p)
 	pile = a.carriers.lays("ammo", Transform3D(Basis(), Vector3(18, 0.5, 10)), Vector3.ZERO)
 	await frames(40)
 	a.blast(Vector3(18, 0.5, 10), 3, 200)
 	await frames(2)
-	check(pile.share == 0.5 and a.carriers.cooking.size() == 1, "a blast sets it off on the floor as well")
+	check(pile.share == 0.5 and a.carriers.cooking.size() == 1, "a blast sets the ammo off on the floor as well")
 	await frames(150)
 
 func axes(a, p) -> void:
@@ -525,22 +525,22 @@ func axes(a, p) -> void:
 	p.guns.assign([a.Guns.make("rifle")])
 	p.equip(0)
 	var e = carrier(a, Vector3(18, 0, 4.9), "axe")
-	check(e.gear and e.size > 1.2 and e.max_health > 250, "a big one, with an axe in his skull (%d health)" % e.max_health)
+	check(e.gear and e.size > 1.2 and e.max_health > 250, "a big zombie, with an axe in the skull (%d health)" % e.max_health)
 	await frames(4)
 	aim(p, e.pieces[1].mesh.global_position)
 	await frames(2)
 	check("skull" in p.grabs.tag(), "the tag says what F does (%s)" % p.grabs.tag())
 	await press("use")
-	check(p.axe and p.holds.has("axe") and e.gear.pulled == p.axe, "F takes hold of it")
+	check(p.axe and p.holds.has("axe") and e.gear.pulled == p.axe, "F takes hold of the axe")
 	await frames(20)
-	check(e.health > 0 and p.one.much > 0.9, "it takes a moment, and your other hand still has the gun")
+	check(e.health > 0 and p.one.much > 0.9, "pulling takes a moment, and your other hand still has the gun")
 	var loaded: int = p.weapon().ammo
 	Input.action_press("shoot")
 	await frames(20)
 	Input.action_release("shoot")
 	check(p.weapon().ammo < loaded, "which still shoots")
 	await frames(20)
-	check(e.health <= 0 and p.axe and p.axe.loose and p.holds.has("axe") and get_node_count_in_group("axes") == 0, "you rip it out, and that kills him")
+	check(e.health <= 0 and p.axe and p.axe.loose and p.holds.has("axe") and get_node_count_in_group("axes") == 0, "you rip the axe out, and that kills the carrier")
 	await frames(40)
 	# V
 	for i in 5:
@@ -556,20 +556,20 @@ func axes(a, p) -> void:
 	check(cut.size() == 5 and p.axe.bites == 5, "V cuts everybody in front of you in two, and each takes a piece of the blade (%d, %d)" % [cut.size(), p.axe.bites])
 	check(cut.all(func(d) -> bool: return d.pieces.size() > 11 or d.pieces[1].has("gone") or d.pieces[1].has("cuts")), "really in two")
 	var worn: Mesh = a.carriers.Axe.worn(5)
-	check(worn.get_faces().size() < a.carriers.Axe.worn(0).get_faces().size() * 1.6 and worn != a.carriers.Axe.worn(0), "and you see it")
-	# Reloading puts it away for a moment
+	check(worn.get_faces().size() < a.carriers.Axe.worn(0).get_faces().size() * 1.6 and worn != a.carriers.Axe.worn(0), "and you see the damage")
+	# Reloading puts the axe away for a moment
 	p.weapon().ammo = 3
 	await press("reload")
 	await frames(25)
-	check(not p.holds.has("axe") and p.reloading > 0, "to reload you put it in your belt")
+	check(not p.holds.has("axe") and p.reloading > 0, "to reload you put the axe in your belt")
 	await frames(int(p.weapon().stats.reload * 60) + 40)
-	check(p.holds.has("axe") and p.weapon().ammo == p.weapon().stats.mag, "and then it's back in your hand")
-	# V kept down puts it away, and kept down again takes it out. A tap hits
+	check(p.holds.has("axe") and p.weapon().ammo == p.weapon().stats.mag, "and then the axe is back in your hand")
+	# V kept down puts the axe away, and kept down again takes the axe out. A tap hits
 	for d in get_nodes_in_group("bodies") + get_nodes_in_group("arms"):
 		d.free()
 	await press("use")
 	await frames(30)
-	check(p.holds.has("axe"), "F leaves it in your hand")
+	check(p.holds.has("axe"), "F leaves the axe in your hand")
 	var keeps := func(secs: float, key := "melee") -> void:
 		Input.action_press(key)
 		await frames(int(secs * 60))
@@ -579,59 +579,59 @@ func axes(a, p) -> void:
 	p.axe.swing = 9.0
 	await press("melee")
 	await frames(3)
-	check(p.holds.has("axe") and p.axe.swing < 0.2, "a tap of V swings it, also at nobody")
+	check(p.holds.has("axe") and p.axe.swing < 0.2, "a tap of V swings the axe, also at nobody")
 	await frames(60)
 	p.axe.swing = 9.0
 	await keeps.call(0.5)
-	check(not p.holds.has("axe") and p.axe != null and p.axe.swing > 1, "V kept down puts it in your belt, and that's no blow")
-	check(p.axe.waits() == "[V] Keep it down: take your axe out" or a.hud.learnt("drawn") > 0, "and the tag says how you get it back")
+	check(not p.holds.has("axe") and p.axe != null and p.axe.swing > 1, "V kept down puts the axe in your belt, and doesn't strike a blow")
+	check(p.axe.waits() == "[V] Keep V down: take your axe out" or a.hud.learnt("drawn") > 0, "and the tag says how you get the axe back")
 	await keeps.call(1.6)
-	check(p.holds.has("axe") and p.axe.bites == bites, "kept down again it's in your hand, and stays there however long you do")
-	# Used, it says so, but not before something you'd buy
+	check(p.holds.has("axe") and p.axe.bites == bites, "V kept down again puts the axe in your hand, and the axe stays there however long you keep V down")
+	# A used axe says so, but not before something the player would buy
 	a.hud.known.clear()
 	a.hud.known.cuts = 5
 	await frames(80)
-	check(p.axe.says().begins_with("[V] Keep it down"), "used, it says how you put it away (%s)" % p.axe.says())
+	check(p.axe.says().begins_with("[V] Keep V down"), "a used axe says how you put the axe away (%s)" % p.axe.says())
 	a.cash = 0
 	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.5), p.rotation.y, 0.0)
 	await frames(60)
 	check(p.grabs.what == "shop" and p.axe.says() == "" and a.hud.asked.contains("Ammo"), "but not before a crate of ammo (%s, %s)" % [p.axe.says(), a.hud.asked])
 	crate.free()
-	# With an arm in that hand it can't come out, and nobody says so
+	# With an arm in that hand the axe can't come out, and no tag says so
 	await keeps.call(0.5)
 	a.Graft.Club.new(p, "arm1", 4, p.camera.global_transform)
 	await frames(30)
 	check(p.holds.has("club") and p.axe.waits() == "", "an arm in your hand: nothing about the axe")
 	await press("use")
 	await frames(30)
-	check(p.holds.has("club") and not p.axe.wanted, "and F leaves both where they are")
+	check(p.holds.has("club") and not p.axe.wanted, "and F leaves the arm and the axe in place")
 	await keeps.call(0.5)
 	check(not p.holds.has("club") and not p.holds.has("axe"), "V kept down drops the arm")
 	await keeps.call(0.5)
-	check(p.holds.has("axe"), "and the next time it's the axe")
-	# With somebody else's arm on as well
+	check(p.holds.has("axe"), "and the next time the axe comes out")
+	# With a zombie's arm nailed on as well
 	p.graft.puts_on_at_once("brute")
 	await frames(10)
-	check(p.holds.has("axe") and p.graft.how == "on", "both of them, and it's the axe that's in your hand")
+	check(p.holds.has("axe") and p.graft.how == "on", "the arm and the axe together, and the axe is in your hand")
 	await keeps.call(2.0, "use")
-	check(p.holds.has("axe") and p.graft.how == "on", "F doesn't tear that arm off with an axe in its hand")
+	check(p.holds.has("axe") and p.graft.how == "on", "F doesn't tear that arm off with an axe in the arm's hand")
 	await keeps.call(0.5)
 	check(not p.holds.has("axe") and p.graft.how == "on" and p.holds.has("graft"), "V puts the axe away, and that arm stays on")
 	var far = dummy(a, p.position - p.basis.z * 5.0)
 	far.health = 300
 	await frames(3)
 	await keeps.call(0.6)
-	check(not p.holds.has("axe") and p.graft.since < 2, "with somebody near, V kept down is that arm's slam (%.1f)" % p.graft.since)
+	check(not p.holds.has("axe") and p.graft.since < 2, "with a zombie near, V kept down is that arm's slam (%.1f)" % p.graft.since)
 	far.free()
 	await frames(120)
 	await keeps.call(0.5)
-	check(p.holds.has("axe"), "and with nobody about it gets the axe out")
+	check(p.holds.has("axe"), "and with nobody about V kept down gets the axe out")
 	await keeps.call(0.5)
 	await keeps.call(1.5, "use")
 	check(p.graft.how == "", "F tears the arm off")
 	for d in get_nodes_in_group("arms"):
 		d.free()
-	# Somebody right before you: a tap cuts him at once, and kept down it's away after that
+	# A zombie right before the player: a tap cuts the zombie at once, and with V kept down the axe is away after that
 	await keeps.call(0.5)
 	check(p.holds.has("axe"), "and the axe is still there")
 	var him = dummy(a, p.position + Vector3(0, 0, 1.4))
@@ -640,11 +640,11 @@ func axes(a, p) -> void:
 	p.axe.swing = 9.0
 	Input.action_press("melee")
 	await frames(3)
-	check(p.axe.swing < 0.2, "with somebody in reach it hits at once")
+	check(p.axe.swing < 0.2, "with a zombie in reach the axe hits at once")
 	await frames(60)
 	Input.action_release("melee")
 	await frames(20)
-	check(not p.holds.has("throat") and not p.holds.has("axe"), "and kept down it's in your belt after that")
+	check(not p.holds.has("throat") and not p.holds.has("axe"), "and with V kept down the axe is in your belt after that")
 	him.free()
 	await keeps.call(0.5)
 	# Whatever else wants that hand
@@ -653,10 +653,10 @@ func axes(a, p) -> void:
 	await frames(3)
 	await press("use")
 	await frames(20)
-	check(p.holds.has("throat") and not p.holds.has("axe") and p.axe, "a throat goes before it")
+	check(p.holds.has("throat") and not p.holds.has("axe") and p.axe, "a throat goes before the axe")
 	p.holds.drop("throat")
 	await frames(60)
-	check(p.holds.has("axe"), "and after that it's there again")
+	check(p.holds.has("axe"), "and after that the axe is there again")
 	clear(a)
 	for other: String in ["face", "knocked"]:
 		if other == "face":
@@ -669,7 +669,7 @@ func axes(a, p) -> void:
 			p.bare = 99.0
 			l.latch()
 			await frames(10)
-			check(not p.holds.has("axe") and p.axe, "with something on your face, it's in your belt")
+			check(not p.holds.has("axe") and p.axe, "with something on your face, the axe is in your belt")
 			clear(a)
 			p.leech = null
 			await frames(60)
@@ -679,8 +679,8 @@ func axes(a, p) -> void:
 			await frames(5)
 			check(not p.holds.has("axe") and p.axe, "and when you're knocked over")
 			await frames(60 * 4)
-	check(p.holds.has("axe"), "you never lose it")
-	# It breaks
+	check(p.holds.has("axe"), "you never lose the axe")
+	# The axe breaks
 	p.axe.bites = a.carriers.Axe.LASTS - 1
 	var last = dummy(a, p.position + Vector3(0, 0, 2.0))
 	last.health = 300
@@ -690,10 +690,10 @@ func axes(a, p) -> void:
 	p.rotation.y = PI
 	await press("melee")
 	await frames(50)
-	check(p.axe == null and not p.holds.has("axe") and [last, next_one].filter(func(d) -> bool: return d.health <= 0).size() == 1, "after fourteen it breaks off in the last one, and nobody after him")
+	check(p.axe == null and not p.holds.has("axe") and [last, next_one].filter(func(d) -> bool: return d.health <= 0).size() == 1, "after fourteen bites the axe breaks off in the last zombie, and cuts nobody behind that zombie")
 	await frames(20)
 	check(not p.limbs.place.is_valid() and p.one.much < 0.1, "and both your hands are on the gun again")
-	# His head comes off
+	# The carrier's head comes off
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 9), "axe")
 	await frames(2)
@@ -701,22 +701,22 @@ func axes(a, p) -> void:
 	e.lose(1)
 	await frames(80)
 	var lies = get_first_node_in_group("axes")
-	check(e.health <= 0 and lies and lies.stuck and get_node_count_in_group("axes") == 1, "shoot off his head and it drops, and stands there in the floor")
+	check(e.health <= 0 and lies and lies.stuck and get_node_count_in_group("axes") == 1, "shoot off the carrier's head and the axe drops, and stands there in the floor")
 	check(lies.global_position.y > 0.35 and lies.global_position.y < 0.95 and (lies.global_transform * a.carriers.Axe.HEAD_AT).y < 0.2, "blade down, with the haft where your hand is (%.2f)" % lies.global_position.y)
 	p.position = lies.global_position * Vector3(1, 0, 1) + Vector3(0, 0, -1.2)
 	aim(p, lies.global_position)
 	await frames(2)
 	await press("use")
 	await frames(40)
-	check(p.axe and p.axe.loose and get_nodes_in_group("axes").is_empty(), "F picks it up")
+	check(p.axe and p.axe.loose and get_nodes_in_group("axes").is_empty(), "F picks the axe up")
 	# Killed any other way
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 9), "axe")
 	await frames(2)
 	e.hurt(e.health)
 	await frames(80)
-	check(get_node_count_in_group("axes") == 1, "it falls out of a dead one too")
-	# You die with it
+	check(get_node_count_in_group("axes") == 1, "the axe falls out of a dead carrier too")
+	# The player dies with the axe
 	fresh(a, p)
 	a.carriers.Axe.new(p).pick_up(a.carriers.lays("axe", Transform3D(Basis(), Vector3(18, 1, 4)), Vector3.ZERO))
 	get_first_node_in_group("axes").free()
@@ -724,7 +724,7 @@ func axes(a, p) -> void:
 	await frames(5)
 	a.over = true
 	await frames(5)
-	check(p.axe == null and not p.holds.has("axe"), "when you die it falls out of your hand")
+	check(p.axe == null and not p.holds.has("axe"), "when you die the axe falls out of your hand")
 	a.over = false
 	fresh(a, p)
 
@@ -735,7 +735,7 @@ func armed(a, p) -> void:
 	await frames(40)
 
 func chops(a, p) -> void:
-	# Running with an empty gun: it stays where it is
+	# Running with an empty gun: the axe stays in the hand
 	fresh(a, p)
 	p.guns.assign([a.Guns.make("rifle")])
 	p.equip(0)
@@ -756,9 +756,9 @@ func chops(a, p) -> void:
 			changes += 1
 	Input.action_release("forward")
 	Input.action_release("sprint")
-	check(changes <= 1, "running with an empty gun it doesn't go in and out of your belt (%d times)" % changes)
+	check(changes <= 1, "running with an empty gun the axe doesn't go in and out of your belt (%d times)" % changes)
 	await frames(int(p.weapon().stats.reload * 60) + 90)
-	check(p.holds.has("axe") and p.weapon().ammo > 0, "stand still and you reload, and then it's back")
+	check(p.holds.has("axe") and p.weapon().ammo > 0, "stand still and you reload, and then the axe is back")
 	# F a little too early for a throat
 	fresh(a, p)
 	await armed(a, p)
@@ -770,7 +770,7 @@ func chops(a, p) -> void:
 	Input.action_release("use")
 	e.position = p.position + Vector3(0, 0, 1.6)
 	await frames(10)
-	check(p.holds.has("throat"), "F a moment too early still gets him by the throat")
+	check(p.holds.has("throat"), "F a moment too early still gets the zombie by the throat")
 	p.holds.drop("throat")
 	await frames(70)
 	check(p.holds.has("axe"), "and the axe comes back afterwards")
@@ -796,16 +796,16 @@ func ugly(a, p) -> void:
 	var frozen: bool = e.frozen > 0
 	e.hurt(1)
 	await frames(3)
-	check(frozen and e.health <= 0 and warhead(a) and warhead(a).mood == "lies", "frozen he shatters, and the warhead doesn't")
+	check(frozen and e.health <= 0 and warhead(a) and warhead(a).mood == "lies", "a frozen carrier shatters, and the warhead doesn't")
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 4.4), "bomb")
 	await frames(2)
 	await press("use")
 	await frames(25)
-	check(p.holds.has("throat") and e.gear and e.gear.act < 0, "you can hold him by the throat, and then he can't beat it on the floor")
+	check(p.holds.has("throat") and e.gear and e.gear.act < 0, "you can hold the carrier by the throat, and then the carrier can't beat the warhead on the floor")
 	e.gear.hit(11, Vector3.ZERO, 10)
 	await frames(3)
-	check(not p.holds.has("throat") and warhead(a).mood == "up", "it goes off in your hand")
+	check(not p.holds.has("throat") and warhead(a).mood == "up", "the warhead goes off in your hand")
 	await frames(60)
 	fresh(a, p)
 	for what: String in ["bomb", "ammo", "axe"]:
@@ -818,11 +818,11 @@ func ugly(a, p) -> void:
 			continue
 		e.rise_again()
 		await frames(40)
-		check(e.health > 0 and e.gear == null and e.pieces.slice(11).all(func(piece) -> bool: return piece.has("gone")), "raised by a necromancer he has no %s any more" % what)
+		check(e.health > 0 and e.gear == null and e.pieces.slice(11).all(func(piece) -> bool: return piece.has("gone")), "a carrier raised by a necromancer has no %s any more" % what)
 		e.hurt(99999)
 		await frames(3)
 	check(a.carriers.loose.size() <= 3, "and nobody has one twice")
-	# Two of them, and a KABOOM from somewhere else
+	# Two carriers, and a KABOOM from somewhere else
 	fresh(a, p)
 	e = carrier(a, Vector3(18, 0, 14), "axe")
 	var other = carrier(a, Vector3(16, 0, 14), "bomb")
@@ -833,7 +833,7 @@ func ugly(a, p) -> void:
 	check(get_node_count_in_group("axes") == 1 and get_nodes_in_group("warheads").is_empty() and a.city.kaboom.count == kabooms, "in a KABOOM the axe is left, and no second warhead")
 	p.god = false
 	await frames(60 * 8)
-	# Somebody comes in later, and nonsense from someone else
+	# A friend comes in later, and nonsense comes from another player
 	fresh(a, p)
 	a.carriers.lays("bomb", Transform3D(Basis(Vector3.BACK, 1.5), Vector3(15, 0.5, 9)), Vector3.ZERO)
 	a.carriers.lays("axe", Transform3D(Basis(), Vector3(18, 2, 9)), Vector3.ZERO, 5)
@@ -869,12 +869,12 @@ func left_behind(a, p) -> void:
 	a.enter_next()
 	a.timer = INF
 	await frames(2)
-	check(get_nodes_in_group("warheads").is_empty() and a.carriers.loose.is_empty(), "climb on without it and it doesn't come along")
+	check(get_nodes_in_group("warheads").is_empty() and a.carriers.loose.is_empty(), "climb on without the warhead and the warhead doesn't come along")
 	var shook := 0.0
 	for i in 150:
 		await physics_frame
 		shook = maxf(shook, p.shake)
-	check(shook > 1.4 and a.city.kaboom.count == kabooms and p.health == 100, "it goes off in the empty floor below, which you only feel (%.1f)" % shook)
+	check(shook > 1.4 and a.city.kaboom.count == kabooms and p.health == 100, "the warhead goes off in the empty floor below, which you only feel (%.1f)" % shook)
 
 # Where there are doors, crates and walls.
 func indoors_with_it(a, p) -> void:
@@ -902,13 +902,13 @@ func indoors_with_it(a, p) -> void:
 	e.max_health = 300
 	e.route.clear()
 	await frames(2)
-	check(not p.axe.reaches(e), "there's a door between you and him")
+	check(not p.axe.reaches(e), "there's a door between you and the zombie")
 	await press("melee")
 	await frames(40)
-	check(d.broken and p.axe.bites == 0, "the axe takes the door off its hinges, and that costs it nothing")
-	check(not is_instance_valid(e) or e.health < 300 and not e.sliced, "it flies at whoever stood behind it, and he isn't cut through a door")
+	check(d.broken and p.axe.bites == 0, "the axe takes the door off the hinges, and that costs the axe nothing")
+	check(not is_instance_valid(e) or e.health < 300 and not e.sliced, "the door flies at the zombie that stood behind the door, and the zombie isn't cut through a door")
 	clear(a)
-	# A crate, and an axe that stood on it
+	# A crate, and an axe that stood on the crate
 	var crate := Vector3.INF
 	for at: Vector2i in a.map:
 		if a.map[at] == "c":
@@ -929,10 +929,10 @@ func indoors_with_it(a, p) -> void:
 	p.axe.which = 1
 	await press("melee")
 	await frames(70)
-	check(a.map[cell] == ".", "it splits a crate")
-	check(high < 1.2 or stuck.global_position.y - a.floor_y(2) < 1.0, "and what stood on it comes down (%.1f m to %.1f)" % [high, stuck.global_position.y - a.floor_y(2)])
+	check(a.map[cell] == ".", "the axe splits a crate")
+	check(high < 1.2 or stuck.global_position.y - a.floor_y(2) < 1.0, "and what stood on the crate comes down (%.1f m to %.1f)" % [high, stuck.global_position.y - a.floor_y(2)])
 	stuck.queue_free()
-	# A window, also when you don't stand in the middle of it
+	# A window, also when the player doesn't stand in the middle of the window
 	var pane: Dictionary = {}
 	for q: Dictionary in s.panes:
 		var beside: Vector3 = s.to_global(q.at) - q.out * 1.5 + q.out.cross(Vector3.UP) * 1.1
@@ -958,7 +958,7 @@ func indoors_with_it(a, p) -> void:
 	await frames(10)
 	await press("melee")
 	await frames(30)
-	check(p.axe.bites == 1, "stone takes a piece out of it (%d)" % p.axe.bites)
+	check(p.axe.bites == 1, "stone takes a piece out of the axe (%d)" % p.axe.bites)
 	fresh(a, p, p.position)
 
 func fresh_axe(p) -> void:
@@ -980,19 +980,19 @@ func swaps(a, p) -> void:
 	a.carriers.prize.lies(p.position + Vector3(0, 0, 1.7))
 	var e = dummy(a, p.position + Vector3(0, 0, 1.4))
 	await frames(2)
-	check(p.grabs.what == "throat", "somebody right before you comes first (%s)" % p.grabs.what)
+	check(p.grabs.what == "throat", "a zombie right before you comes first (%s)" % p.grabs.what)
 	clear(a)
 	await frames(2)
 	check(name in "".join(p.grabs.more()), "the tag says which gun you'd leave here (%s)" % [p.grabs.more()])
 	await press("use")
 	await frames(3)
 	var it = a.carriers.prize
-	check(p.weapon().id == "scythe" and it and it.gun and it.gun.level == 2 and it.lying, "F swaps them, and yours stands there now")
-	check(name in p.grabs.tag(), "which it says (%s)" % p.grabs.tag())
+	check(p.weapon().id == "scythe" and it and it.gun and it.gun.level == 2 and it.lying, "F swaps the guns, and yours stands there now")
+	check(name in p.grabs.tag(), "and the tag names your gun (%s)" % p.grabs.tag())
 	var said: Array = a.carriers.list()
 	await press("use")
 	await frames(3)
-	check(p.weapon().id == "rifle" and p.weapon().level == 2 and p.weapon().ammo == 21 and a.carriers.prize.gun.id == "scythe", "and F gives you back the one you had, as you left it")
+	check(p.weapon().id == "rifle" and p.weapon().level == 2 and p.weapon().ammo == 21 and a.carriers.prize.gun.id == "scythe", "and F gives you back the gun you had, as you left that gun")
 	a.carriers.clear()
 	for v in said:
 		a.carriers.again(v)
@@ -1015,17 +1015,17 @@ func prizes(a, p) -> void:
 		b.health = b.max_health / 4
 		b.chief.sure = false
 		await until(func() -> bool: return it.lying, 6)
-		check(it.lying and a.is_roof(it.global_position) and it.on == null and absf(it.global_basis.get_scale().x - 1) < 0.05, "it's torn loose at the last change and stands on the roof (%s)" % it.global_position)
+		check(it.lying and a.is_roof(it.global_position) and it.on == null and absf(it.global_basis.get_scale().x - 1) < 0.05, "the prize is torn loose at the last change and stands on the roof (%s)" % it.global_position)
 		check(p.position.distance_to(it.global_position) < 11, "near you (%.1f m)" % p.position.distance_to(it.global_position))
 		if kind == "boss":
 			clear(a)
 			p.position = it.global_position + Vector3(0, 0, -1.6)
 			p.rotation.y = PI
 			await frames(2)
-			check(p.grabs.tag() == "[F] Take the " + a.Guns.ALL[it.weapon].name and p.grabs.more().size() > 0, "the tag says what it is (%s)" % p.grabs.tag())
+			check(p.grabs.tag() == "[F] Take the " + a.Guns.ALL[it.weapon].name and p.grabs.more().size() > 0, "the tag says what the prize is (%s)" % p.grabs.tag())
 			var id: String = it.weapon
 			await press("use")
-			check(p.weapon().id == id and a.carriers.prize.gun, "F takes it, and the gun you had stands there now")
+			check(p.weapon().id == id and a.carriers.prize.gun, "F takes the prize, and the gun you had stands there now")
 			await frames(3)
 			p.guns.assign([a.Guns.make("pistol"), a.Guns.make("scythe")])
 			p.equip(0)
@@ -1040,9 +1040,9 @@ func prizes(a, p) -> void:
 	p.guns[0].ammo = 0
 	a.slay(b)
 	await frames(110)
-	check(is_instance_valid(it) and it.lying, "kill it before that and you still get it")
+	check(is_instance_valid(it) and it.lying, "kill the boss before that and you still get the prize")
 	var heap = get_first_node_in_group("piles")
-	check(heap and heap.swallowed and heap.share == 1.0, "and everything it had swallowed falls out of it")
+	check(heap and heap.swallowed and heap.share == 1.0, "and everything the boss had swallowed falls out of the boss")
 	p.position = heap.things[0].position * Vector3(1, 0, 1) + Vector3.UP * a.floor_y(5)
 	await frames(4)
 	check(p.is_full(p.guns[0]), "with ammo for all your guns")

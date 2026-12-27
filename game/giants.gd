@@ -1,6 +1,6 @@
 extends RefCounted
-# What the bosses look like: their blocks, and what they wear. bodies.gd asks here for whoever is in BUILDS. They're bigger than
-# anyone else, so they need more blocks, or you'd be looking at a few big cubes.
+# What the bosses look like: the blocks, and what the bosses wear. bodies.gd asks here for every kind in BUILDS. Bosses are bigger than
+# any other enemy, so bosses need more blocks, or the player would be looking at a few big cubes.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
@@ -17,7 +17,7 @@ const DEEP := Color("3c0a0a")
 const STONE := Color("74776f")
 const SLAB := [Vector3(1.0, 1.36, 0.17), Vector3i(16, 22, 3)]
 
-# The colour of one block, or null for none. p: where it is in its part, -1 to 1 each way. The front is -z.
+# The colour of one block, or null for none. p: where the block is in the part, -1 to 1 each way. The front is -z.
 static func color(kind: String, part: String, c: Vector3i, d: Vector3i, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	var p := (Vector3(c) + Vector3.ONE / 2) / Vector3(d) * 2 - Vector3.ONE
 	match kind:
@@ -43,7 +43,7 @@ static func flesh(p: Vector3, s: Dictionary, rng: RandomNumberGenerator, dirt :=
 		skin = Color("2a2118").lerp(skin, 0.25)
 	return skin
 
-# --- The one that charges: it was buried with a church bell over its head and every cross they had in its back ---
+# --- The ram, which charges: the ram was buried with a church bell over the head and every cross there was in the back ---
 
 static func keeper(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	var x := absf(p.x)
@@ -55,7 +55,7 @@ static func keeper(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGen
 				return null
 			if p.z < -0.5 and x < 0.07 and p.y < 0.75: # sewn shut once
 				return Color("1c0f0c") if int((p.y + 1) * 9) % 2 else DEEP
-			if p.z < -0.35 and p.x > 0.12 and x < 0.8 and p.y > -0.55 and p.y < 0.35: # and it didn't hold on this side
+			if p.z < -0.35 and p.x > 0.12 and x < 0.8 and p.y > -0.55 and p.y < 0.35: # and the seam didn't hold on this side
 				return BONE * 0.85 if int((p.y + 1) * 5.5) % 2 else RAW
 			if p.z < -0.5 and p.y > 0.25 and p.y < 0.36 or p.z < -0.5 and p.y < -0.1 and int((p.y + 1) * 5) % 2 and x < 0.55:
 				return s.skin * 0.55
@@ -102,17 +102,17 @@ static func keeper(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGen
 			return flesh(p, s, rng, 0.08)
 	return null
 
-# The gravestone chained to its right arm, as a part of its own (ram.gd). It says what it says on all of them.
+# The gravestone chained to the ram's right arm, as a separate part (ram.gd). The letters are the same on every ram.
 static func gravestone() -> Dictionary:
 	const LETTERS := ["###..#..###", "#.#..#..#.#", "###..#..###", "##...#..#..", "#.#..#..#.."]
 	return sculpt("slab", SLAB[0], SLAB[1], func(p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Variant:
-		var y := -p.y # it's upside down while the arm hangs
+		var y := -p.y # the stone is upside down while the arm hangs
 		if y > 0.62 and Vector2(p.x, (y - 0.62) * 1.9).length() > 0.98 or absf(p.x) > 0.93 and absf(fmod(c.y * 7.3, 3)) < 1:
 			return null
 		var stone := STONE * (0.72 if rng.randf() < 0.1 else 1.0)
 		if c.y > 17 and rng.randf() < 0.4 or rng.randf() < 0.05:
 			stone = Color("4d5a38")
-		if c.z == 2: # cut into its front
+		if c.z == 2: # cut into the front of the stone
 			var row := c.y - 6
 			var at := c.x - 2
 			if row >= 0 and row < 5 and at >= 0 and at < 11 and LETTERS[row][10 - at] == "#":
@@ -121,9 +121,9 @@ static func gravestone() -> Dictionary:
 				return Color("3a3c36")
 		return stone, {stuff = 3, root = Vector3.UP})
 
-# A part of its own that isn't in bodies.gd, made once.
+# A separate part that isn't in bodies.gd, made once.
 static var made := {}
-static var ahead := false # while the game loads: they're made on other threads, and nobody waits for them
+static var ahead := false # while the game loads: the parts are made on other threads, and nobody waits for the parts
 static func sculpt(name: String, size: Vector3, d: Vector3i, painter: Callable, more := {}) -> Dictionary:
 	if ahead and name not in made:
 		Gore.later(work_out.bind(name, size, d, painter, more), func(m: Dictionary) -> void: keep(name, m))
@@ -157,7 +157,7 @@ static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable
 	m.arrays = Gore.arrays(Gore.snapshot(m, m.solid))
 	return m
 
-# The biggest ones, on other threads while the game loads, because each takes too long for the moment it's needed.
+# The biggest parts, on other threads while the game loads, because each part takes too long to make at the moment of use.
 static func make_all() -> void:
 	ahead = true
 	choir()
@@ -170,7 +170,7 @@ static func make_all() -> void:
 static func choir() -> Array:
 	return range(3).map(knot) + [eyeball(), lid(true), lid(false)] + range(4).map(func(k: int) -> Dictionary: return {mesh = limb_mesh(k > 1, k % 2)})
 
-# --- The one that throws: a butcher with somebody else's arms, and a sack over what's left of its face ---
+# --- The hurler, which throws: a butcher with another man's arms, and a sack over what's left of the face ---
 
 static func butcher(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGenerator) -> Variant:
 	var x := absf(p.x)
@@ -219,14 +219,14 @@ static func butcher(part: String, p: Vector3, s: Dictionary, rng: RandomNumberGe
 			var fist := p.y < -0.4
 			if (x > 0.62 or absf(p.z) > 0.62) and not fist and p.y < 0.2 or x > 0.72 and absf(p.z) > 0.72:
 				return null
-			if p.y < 0.25 - 0.3 * lump(p * 2, s.stain.x): # up to the wrists in it
+			if p.y < 0.25 - 0.3 * lump(p * 2, s.stain.x): # up to the wrists in blood
 				return Color("2b0807") if lump(p * 3, 0.3) > -0.25 else Color("430d0b")
 			return flesh(p, s, rng, 0.05)
 	return null
 
-# --- What they wear. Boxes: [colour, size, middle, turn] ---
+# --- What the bosses wear. Boxes: [colour, size, middle, turn] ---
 
-# Over the hurler's head, and nothing in it: shoot a hole in it and you see who's in there. It bulges, and is tied at the neck.
+# Over the hurler's head, and hollow: shoot a hole in the sack and the player sees the head inside. The sack bulges, and is tied at the neck.
 static func sack() -> Dictionary:
 	const FORM := [[-0.36, 0.22], [-0.24, 0.265], [-0.19, 0.245], [-0.1, 0.27], [0.04, 0.285], [0.16, 0.27], [0.25, 0.2], [0.29, 0.1], [0.36, 0.09]] # how high, and how wide there
 	return sculpt("sack", Vector3(0.56, 0.7, 0.56), Vector3i(17, 21, 17), func(p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Variant:
@@ -235,19 +235,19 @@ static func sack() -> Dictionary:
 		for k in FORM.size() - 1:
 			if q.y >= FORM[k][0] and q.y <= FORM[k + 1][0]:
 				wide = lerpf(FORM[k][1], FORM[k + 1][1], (q.y - FORM[k][0]) / (FORM[k + 1][0] - FORM[k][0]))
-		if q.y > 0.27: # the end of it flops over
+		if q.y > 0.27: # the end of the sack flops over
 			q.x -= 0.05
 		if pow(absf(q.x) / wide, 3) + pow(absf(q.z) / wide, 3) > 1.05 or absf(q.x) < 0.2 and absf(q.z) < 0.21 and q.y < 0.225:
 			return null
 		var side := absf(q.x)
 		if q.z < -0.17:
 			if absf(side - 0.105) < 0.066 and absf(q.y - 0.055) < 0.045:
-				return null # it looks out through these
+				return null # the hurler looks out through two holes
 			if absf(side - 0.105) < 0.09 and absf(q.y - 0.055) < 0.075:
 				return Color("2c2114")
-			if absf(side - 0.12) < 0.028 and q.y < 0.0 and q.y > -0.17 - 0.04 * (c.x % 2): # it cries that
+			if absf(side - 0.12) < 0.028 and q.y < 0.0 and q.y > -0.17 - 0.04 * (c.x % 2): # the hurler cries blood
 				return Color("3a0906")
-			if absf(q.y + 0.115) < 0.018 and side < 0.17 or side < 0.18 and absf(q.y + 0.115) < 0.055 and c.x % 3 == 2: # where its mouth should be, it's sewn shut
+			if absf(q.y + 0.115) < 0.018 and side < 0.17 or side < 0.18 and absf(q.y + 0.115) < 0.055 and c.x % 3 == 2: # where the mouth should be, the sack is sewn shut
 				return Color("150c08") if c.x % 3 == 2 else Color("2c0807")
 		if absf(q.y + 0.2) < 0.02:
 			return Color("241a10")
@@ -264,7 +264,7 @@ static func apron() -> Array:
 		all.append(["565b60", Vector3(0.085, 0.05, 0.04), Vector3(-0.46 + k * 0.092, 0.05 - absf(k - 5.0) * -0.012 - 0.04 * sin(k * 0.62), -0.475 + absf(k - 5.0) * 0.012), Vector3(0, 0, 0.0 if k % 2 else 0.9)])
 	return all
 
-# Hooks through its back, and what still hangs on them.
+# Hooks through the hurler's back, and what still hangs on the hooks.
 static func hooks() -> Array:
 	var all := []
 	for s: Array in [[-0.34, 0.2], [0.0, 0.3], [0.33, 0.16], [-0.16, -0.2], [0.2, -0.24]]: # through the skin
@@ -280,11 +280,11 @@ static func hook() -> Array:
 	return [["6a7076", Vector3(0.05, 0.05, 0.3), Vector3(0, 0, 0.02)], ["8a9298", Vector3(0.05, 0.2, 0.05), Vector3(0, -0.09, -0.14)], ["8a9298", Vector3(0.05, 0.05, 0.16), Vector3(0, -0.19, -0.09)], ["aab2b8", Vector3(0.035, 0.12, 0.035), Vector3(0, -0.14, -0.02), Vector3(0.3, 0, 0)], ["4a0c0b", Vector3(0.055, 0.07, 0.055), Vector3(0, -0.19, -0.12)]]
 
 
-# All of it, so none of it has to be put together in the middle of a fight.
+# Everything the bosses wear, so nothing has to be put together in the middle of a fight.
 static func wear() -> Dictionary:
 	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), spike = spike(), heart = heart(), nerve = nerve()}
 
-# What one of the ram's eyes hangs on, down from its socket.
+# What a ram's eye hangs on, down from the socket.
 static func nerve() -> Array:
 	return [["6a1512", Vector3(0.045, 0.045, 0.04), Vector3(0, 0, 0)], ["8c2620", Vector3(0.024, 0.05, 0.024), Vector3(0.004, -0.04, -0.01)], ["5a0f10", Vector3(0.022, 0.05, 0.022), Vector3(-0.003, -0.08, -0.018)], ["8c2620", Vector3(0.026, 0.045, 0.026), Vector3(0.008, -0.12, -0.026)],
 		["b5a58c", Vector3(0.085, 0.075, 0.05), Vector3(0.012, -0.165, -0.015)], ["7a1512", Vector3(0.03, 0.02, 0.052), Vector3(-0.022, -0.137, -0.016)]]
@@ -292,7 +292,7 @@ static func nerve() -> Array:
 static func heart() -> Array:
 	return [[Arena.glow(Color("ff3a18"), 2.6), Vector3(0.2, 0.22, 0.16), Vector3.ZERO], [Arena.glow(Color("ff6a28"), 3.2), Vector3(0.12, 0.14, 0.2), Vector3(0.05, 0.03, 0)], ["5a0f10", Vector3(0.09, 0.14, 0.12), Vector3(-0.09, 0.08, 0)], ["5a0f10", Vector3(0.05, 0.2, 0.05), Vector3(0.04, 0.18, 0.02)]]
 
-# half: -1 all of it, or only the left (0) or right (1) side, once it has split.
+# half: -1 the whole bell, or only the left (0) or right (1) side, once the bell has split.
 static func bell(half := -1) -> Array:
 	var all := []
 	var bronze := ["453b26", "4b4029", "3f3724", "3f4433"]
@@ -315,7 +315,7 @@ static func bell(half := -1) -> Array:
 		all.append(["2c2a20", Vector3(0.06, 0.16, 0.06), Vector3(0.05, 0.46, 0)])
 	return all
 
-# Every cross and railing they could find, driven into its back.
+# Every cross and railing the buriers could find, driven into the ram's back.
 static func crosses() -> Array:
 	var all := []
 	for s: Array in [[-0.36, 0.42, 0.3, -0.35, 0.34, 0.95], [-0.08, 0.46, 0.36, -0.5, 0.08, 1.15], [0.24, 0.44, 0.34, -0.42, -0.2, 0.9], [0.42, 0.3, 0.3, -0.7, -0.5, 0.75], [-0.28, 0.12, 0.4, -1.0, 0.3, 0.7], [0.12, 0.1, 0.42, -1.15, -0.1, 0.8]]:
@@ -346,7 +346,7 @@ static func shackles() -> Array:
 	return all
 
 # --- The one that climbs the tower: teeth like gravestones, nails like coffin lids, and as big as a house ---
-# Everything of it is made in its own small units and drawn SCALE times as big, so shots tear into it as they do into anyone.
+# Every part of the climber is made in small units and drawn SCALE times as big, so shots tear into the climber as into any enemy.
 
 const SCALE := 4.0
 const TITAN := { # size, and how many blocks
@@ -363,7 +363,7 @@ static func titan(part: String) -> Dictionary:
 static func titan_root(part: String) -> Dictionary:
 	return {root = Vector3.ZERO if part in ["chest", "hips"] else Vector3.DOWN if part == "head" else Vector3.BACK, stuff = 0}
 
-# Its skin: drowned grey, darker in the hollows, with old seams.
+# The climber's skin: drowned grey, darker in the hollows, with old seams.
 static func hide(p: Vector3, seed_of: float, rng: RandomNumberGenerator) -> Color:
 	var skin := PALE.lerp(Color("565346"), 0.5 + 0.5 * lump(p * 0.8, seed_of + 3))
 	var l := lump(p * 1.5, seed_of)
@@ -378,12 +378,12 @@ static func hide(p: Vector3, seed_of: float, rng: RandomNumberGenerator) -> Colo
 static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, part: String) -> Variant:
 	var x := absf(p.x)
 	match part:
-		"head": # a skull with a little skin left on it. Nothing covers its teeth
+		"head": # a skull with a little skin left. Nothing covers the teeth
 			var narrow := lerpf(0.74, 1.0, smoothstep(-0.45, 0.1, p.y))
 			var round_of := pow(x / narrow, 2.6) + pow(absf(p.z), 2.8) + pow(maxf(p.y, 0), 2.6)
 			if round_of > 1.1:
 				return null
-			if p.y < -0.42 and p.z < 0.25: # its upper teeth: a row of gravestones
+			if p.y < -0.42 and p.z < 0.25: # the upper teeth: a row of gravestones
 				if p.z < -0.66 and x < 0.72 or x > 0.5 and x < 0.76:
 					var at := (p.x + 0.72) / 0.36 if p.z < -0.66 else p.z * 3.4
 					var off := absf(fposmod(at, 1.0) - 0.5)
@@ -435,7 +435,7 @@ static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, par
 			if p.z < 0 and p.y < 0.35 and p.y > -0.6 and x > 0.16 and x < 0.78: # ribs you could climb
 				return BONE * 0.42 if int((p.y + 1) * 6.5) % 2 else Color("1c0606")
 			return hide(p, 6.0, rng)
-		"palm": # the back of it is up, the fingers go forwards
+		"palm": # the back of the hand is up, the fingers go forwards
 			if x > 0.85 and absf(p.z) > 0.8 or p.z > 0.7 and x > 0.7:
 				return null
 			if p.y < -0.5:
@@ -444,11 +444,11 @@ static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, par
 				return hide(p, 8.0, rng) * 1.3
 			return hide(p, 8.0, rng)
 		"finger":
-			if absf(p.z) < 0.55 and x > 0.5 and absf(p.y) > 0.5: # bones with skin on them, thick at the joints
+			if absf(p.z) < 0.55 and x > 0.5 and absf(p.y) > 0.5: # bones covered with skin, thick at the joints
 				return null
 			return hide(p, 9.0, rng) * (1.2 if absf(p.z) > 0.75 else 0.95) if p.y > -0.5 else Color("332822")
 		"tip":
-			if p.z < -0.25 and p.y > 0.2: # its nail, like the lid of a coffin
+			if p.z < -0.25 and p.y > 0.2: # the nail, like the lid of a coffin
 				return null if p.z < -0.85 and x > 0.5 else Color("1a100a") if x < 0.5 or int((p.z + 1) * 5) % 2 else Color("2c1c10")
 			if p.z < -0.5 or absf(p.z) < 0.4 and x > 0.5 and p.y < -0.5:
 				return null
@@ -466,7 +466,7 @@ static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, par
 			return Color("26231e") if rng.randf() < 0.8 else Color("1c1a16")
 	return null
 
-# What the city leaves in it when it falls: girders after the first time, a mast with its light still on after the second.
+# What the city leaves in the climber when the climber falls: girders after the first time, a mast with the light still on after the second.
 static func girders() -> Array:
 	var all := []
 	for s: Array in [[Vector3(0.5, 0.45, 0.1), Vector3(0.7, 0.3, -0.5), 1.5], [Vector3(-0.35, 0.2, -0.1), Vector3(-0.5, 0.2, 0.8), 1.3], [Vector3(0.15, -0.2, 0.0), Vector3(1.2, 0.5, 0.2), 1.1]]:
@@ -486,12 +486,12 @@ static func spike() -> Array:
 
 # --- The wheel: people who hold on to each other, round an eye ---
 
-const WHEEL := 2.8 # how many times as big its parts are drawn as they're made
+const WHEEL := 2.8 # how many times as big the wheel's parts are drawn as made
 const KNOT := [Vector3(0.52, 0.5, 0.92), Vector3i(10, 10, 18)]
 const EYE := [Vector3(1.1, 1.1, 1.1), Vector3i(17, 17, 17)]
 const LID := [Vector3(1.26, 0.64, 1.26), Vector3i(18, 9, 18)]
 
-static func knot(n: int) -> Dictionary: # one of them, with whoever is next to him grown into him
+static func knot(n: int) -> Dictionary: # one person of the wheel, with the neighbour grown into the body
 	return sculpt("knot%d" % n, KNOT[0], KNOT[1], knot_block.bind(n), {stuff = 0})
 
 static func knot_block(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator, n: int) -> Variant:
@@ -506,11 +506,11 @@ static func knot_block(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator, n: 
 	var skin: Color = [Color("4a4a3e"), Color("50443c"), Color("3f4640")][n]
 	if l > 0.28:
 		return Color("35160f")
-	if l < -0.3: # what's left of what he wore
+	if l < -0.3: # what's left of the person's clothes
 		return [Color("20242c"), Color("2c2018"), Color("26262a")][n] * rng.randf_range(0.9, 1.1)
 	return skin * rng.randf_range(0.9, 1.08)
 
-static func eyeball() -> Dictionary: # it looks along -z
+static func eyeball() -> Dictionary: # the eye looks along -z
 	return sculpt("eyeball", EYE[0], EYE[1], func(p: Vector3, _c: Vector3i, _rng: RandomNumberGenerator) -> Variant:
 		var far := p.length()
 		if far > 1.0 or far < 0.62:
@@ -527,22 +527,22 @@ static func eyeball() -> Dictionary: # it looks along -z
 			return Color("7a1512")
 		return Color("a89f86") * (0.8 - 0.25 * off), {stuff = Gore.JELLY, wet = true})
 
-static func lid(up: bool) -> Dictionary: # half a shell. Its hinge is the middle of the eye
+static func lid(up: bool) -> Dictionary: # half a shell. The lid's hinge is the middle of the eye
 	return sculpt("lid%d" % int(up), LID[0], LID[1], func(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator) -> Variant:
 		var q := Vector3(p.x, (p.y + 1) / 2 if up else (p.y - 1) / 2, p.z)
 		if q.length() > 1.0 or q.length() < 0.86 or q.z > 0.45:
 			return null
-		if absf(q.y) < 0.16 and q.z < 0: # lashes, and they're fingers
+		if absf(q.y) < 0.16 and q.z < 0: # lashes, and the lashes are fingers
 			return Color("5a4a3c") if int((p.x + 1) * 9) % 2 else Color("1a0a08")
 		return Color("4a3a34").lerp(Color("35160f"), 0.5 + 0.5 * lump(q * 2, 3.0)) * rng.randf_range(0.88, 1.08), {stuff = 0})
 
-# An arm with its hand, or a leg with its foot, in one piece, pointing down from where it's joined on. Grey, and nothing on them.
+# An arm with the hand, or a leg with the foot, in one piece, pointing down from where the limb is joined on. Grey, and nothing worn.
 static func limb_mesh(leg: bool, look: int) -> Mesh:
 	var name := "%s limb %d" % ["leg" if leg else "arm", look]
 	return sculpt(name, Vector3(0.19, 0.82, 0.22) if leg else Vector3(0.17, 0.8, 0.16), Vector3i(4, 16, 4), func(p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Variant:
 		var thick := lerpf(1.25, 0.8, smoothstep(0.7, -0.4, p.y)) + 0.2 * sin(p.y * 6 + look)
 		if p.y > 0.9:
-			return Color("2a0a09") if Vector2(p.x, p.z).length() < 1.0 else null # where it was torn off
+			return Color("2a0a09") if Vector2(p.x, p.z).length() < 1.0 else null # where the limb was torn off
 		if p.y < -0.62 and not leg: # fingers, spread
 			if c.y < 3 and (c.x == 1 + look and c.z > 0 or c.z > 1) or p.z > 0.6:
 				return null
@@ -558,7 +558,7 @@ static func limb_mesh(leg: bool, look: int) -> Mesh:
 			return Color("35120e")
 		return Color("5d574b").lerp(Color("4a4a44"), float(look)) * rng.randf_range(0.88, 1.06), {root = Vector3.UP, stuff = 0}).mesh
 
-# A head with a light still on in it.
+# A head with a light still on inside.
 static func lit_head(look: int) -> Mesh:
 	const Bodies := preload("res://game/bodies.gd")
 	var name := "lit head %d" % look

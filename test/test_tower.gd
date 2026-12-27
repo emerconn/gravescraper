@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
-# Somebody with a phone is the tower (haunt.gd): what a finger does to you, what you can do about it, and that nothing gets stuck.
-# "code" checks the code on the headstone, "deeds" the rest. test/tower.mjs plays it with the real page in a real browser.
+# A friend with a phone is the tower (haunt.gd): what a finger does to the player, what the player can do about the finger, and that nothing gets stuck.
+# "code" checks the code on the headstone, "deeds" the rest. test/tower.mjs plays the tower with the real page in a real browser.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_tower.gd -- tower
 
 const Haunt := preload("res://game/haunt.gd")
@@ -31,7 +31,7 @@ func _initialize() -> void:
 	a.free()
 	await finish()
 
-# What it has put into the world, besides its footprints.
+# What the tower has put into the world, besides the tower's footprints.
 func left() -> Array:
 	return h.get_children().filter(func(n: Node) -> bool: return n.name != "prints")
 
@@ -47,8 +47,8 @@ func until(what: Callable, most: float) -> bool:
 
 # --- The code on the stone ---
 
-# Reads one the way a phone does once it has found the squares: which mask, the bytes in their zigzag, whether what corrects them
-# agrees, and what they say. Written from the standard and not from qr.gd, so a mistake there shows.
+# Reads a code the way a phone does once the phone has found the squares: which mask, the bytes in the zigzag, whether the correcting bytes
+# agree, and what the bytes say. Written from the standard and not from qr.gd, so a mistake there shows.
 func read(dark: Array[PackedByteArray]) -> String:
 	var size := dark.size()
 	var v := (size - 17) / 4
@@ -99,7 +99,7 @@ func read(dark: Array[PackedByteArray]) -> String:
 		var block := []
 		for i: int in blocks[1] + blocks[2]:
 			block.append(bytes[i * blocks[0] + b])
-		for power: int in blocks[2]: # it divides without a rest: worked out by hand, without tables
+		for power: int in blocks[2]: # the block divides without a rest: worked out by hand, without tables
 			var x := 1
 			for i in power:
 				x = double(x)
@@ -136,11 +136,11 @@ func code() -> void:
 		var says := read(made) if made else "nothing"
 		if says != text:
 			wrong.append([text.length(), says])
-	check(wrong.is_empty(), "the code says what it should, whatever is in it %s" % [wrong])
-	check(Qr.make("https://emerconn.com/gravescraper/tower#abcdefghjk").size() == 33 and Qr.make("w".repeat(107)).is_empty(), "and it's no bigger than it has to be")
+	check(wrong.is_empty(), "the code says what the code should, whatever the text is %s" % [wrong])
+	check(Qr.make("https://emerconn.com/gravescraper/tower#abcdefghjk").size() == 33 and Qr.make("w".repeat(107)).is_empty(), "and the code is no bigger than the code has to be")
 	var one := Phone.new()
 	var two := Phone.new()
-	check(Phone.Net.is_code(one.code) and one.code.length() == 10 and one.code != two.code and one.code not in one.secret and Phone.code_of(one.secret) == one.code, "every code is another one, and comes out of a secret that isn't in it (%s)" % one.code)
+	check(Phone.Net.is_code(one.code) and one.code.length() == 10 and one.code != two.code and one.code not in one.secret and Phone.code_of(one.secret) == one.code, "every code is another code, and comes out of a secret that doesn't contain the code (%s)" % one.code)
 
 # --- What comes over the line ---
 
@@ -177,7 +177,7 @@ func pictures() -> Array:
 	return Phone.us.outbox.filter(func(m) -> bool: return m is PackedByteArray and m[0] == Phone.PICTURE).map(seen)
 
 func the_line() -> void:
-	check(a.haunt == null, "nothing of this is there until you invite somebody")
+	check(a.haunt == null, "nothing of the tower is there until the player invites a friend")
 	a.wave = 1
 	Phone.us = Phone.new()
 	h = Haunt.of(a)
@@ -185,21 +185,21 @@ func the_line() -> void:
 	check(not h.here and Phone.us.outbox.is_empty(), "and nothing is sent while nobody is there")
 	says(Phone.HELLO, [2])
 	await frames(5)
-	check(h.here and h.called() == Haunt.NAMES[2] and Haunt.NAMES[2] in a.hud.banner, "somebody comes, and you're told who: %s" % a.hud.banner.replace("\n", ", "))
+	check(h.here and h.called() == Haunt.NAMES[2] and Haunt.NAMES[2] in a.hud.banner, "a friend comes, and the player is told which friend: %s" % a.hud.banner.replace("\n", ", "))
 	var one = dummy(a, p.position + Vector3(3, 0, -6))
 	Phone.us.outbox.clear()
 	await secs(4)
 	var sent: Array = Phone.us.outbox
 	check(sent.size() <= 17 and sent.size() >= 12, "%d messages in four seconds" % sent.size())
-	check(pictures().all(func(s: Dictionary) -> bool: return s.whole), "all of them whole")
+	check(pictures().all(func(s: Dictionary) -> bool: return s.whole), "all pictures whole")
 	var last: Dictionary = pictures()[-1]
-	check(Vector2(last.hearts[0][1] - p.position.x, last.hearts[0][2] - p.position.z).length() < 0.02 and Vector2(last.them[0][2] - one.position.x, last.them[0][3] - one.position.z).length() < 0.1, "with you and them where you are")
+	check(Vector2(last.hearts[0][1] - p.position.x, last.hearts[0][2] - p.position.z).length() < 0.02 and Vector2(last.them[0][2] - one.position.x, last.them[0][3] - one.position.z).length() < 0.1, "with the player and the enemies in the right places")
 	for i in 60:
 		dummy(a, p.position + Vector3(i % 10 - 5, 0, -i / 10 - 3))
 	Phone.us.outbox.clear()
 	await secs(0.6)
 	var most: int = Phone.us.outbox.map(func(m) -> int: return m.size() if m is PackedByteArray else 0).max()
-	check(most < 420, "never more than a few hundred bytes, whoever is there (%d)" % most)
+	check(most < 420, "never more than a few hundred bytes, however many enemies are there (%d)" % most)
 	clear(a)
 	h.told_floor = -1
 	await secs(0.4)
@@ -207,23 +207,23 @@ func the_line() -> void:
 	for m: Variant in Phone.us.outbox:
 		if m is String:
 			plan = JSON.parse_string(m)
-	check(plan is Dictionary and plan.rows.size() == a.area.size.y and plan.rows[0].length() == a.area.size.x and plan.lamps.size() == h.lamps.size() and h.lamps.size() > 3 and plan.floor == 1, "it gets the whole floor once, %d bytes" % JSON.stringify(plan).length())
-	# Somebody looked at a message for a moment
+	check(plan is Dictionary and plan.rows.size() == a.area.size.y and plan.rows[0].length() == a.area.size.x and plan.lamps.size() == h.lamps.size() and h.lamps.size() > 3 and plan.floor == 1, "the phone gets the whole floor once, %d bytes" % JSON.stringify(plan).length())
+	# The friend looked at a message for a moment
 	h.blood = 0.4
 	Phone.us.held = false
 	a.hud.banner = ""
 	await secs(4)
-	check(h.here and a.hud.banner == "", "a phone that's gone for a moment is still the tower")
+	check(h.here and a.hud.banner == "", "a phone that is gone for a moment is still the tower")
 	says(Phone.HELLO, [2])
 	await frames(5)
 	check(h.here and h.blood < 2.0, "and doesn't come back with a full hand (%.1f)" % h.blood)
 	Phone.us.held = false
 	await secs(Haunt.GRACE + 0.5)
-	check(not h.here, "after a while it has let go")
+	check(not h.here, "after a while the tower has let go")
 	h.blood = 0.0
 	says(Phone.HELLO, [2])
 	await frames(5)
-	check(h.here and h.blood < 0.2, "and only the first time does it begin with anything (%.1f)" % h.blood)
+	check(h.here and h.blood < 0.2, "and only the first time does the tower begin with any blood (%.1f)" % h.blood)
 	# Anything at all may come in
 	var before: int = a.alive
 	for i in 400:
@@ -237,13 +237,13 @@ func the_line() -> void:
 	h.blood = 0.0
 	await secs(1)
 	check(h.here and a.alive == before and Phone.us.inbox.is_empty() and h.touches.filter(func(t) -> bool: return t.what != "knock").is_empty(), "nonsense does nothing")
-	# What it pays with
+	# What the tower pays with
 	h.touches.clear()
 	h.blood = 0.0
 	Phone.us.outbox.clear()
 	says(Phone.LINE, at(p.position + Vector3(0, 0, -8)) + at(p.position + Vector3(0, 0, -3)))
 	await frames(20)
-	check(h.touches.is_empty() and pictures().any(func(s: Dictionary) -> bool: return s.news.any(func(n: Array) -> bool: return n[0] == Haunt.NO and n[3] == 2)), "with an empty hand it can't do anything, and is told so")
+	check(h.touches.is_empty() and pictures().any(func(s: Dictionary) -> bool: return s.news.any(func(n: Array) -> bool: return n[0] == Haunt.NO and n[3] == 2)), "with an empty hand the tower can't do anything, and is told so")
 	h.blood = 0.0
 	await secs(3)
 	var slow: float = h.blood
@@ -253,7 +253,7 @@ func the_line() -> void:
 	h.blood = 0.0
 	h.health_was = 70
 	await secs(3)
-	check(slow > 0.6 and slow < 1.0 and h.blood > slow + 1, "it fills by itself, and faster when you're hurt (%.1f, %.1f)" % [slow, h.blood])
+	check(slow > 0.6 and slow < 1.0 and h.blood > slow + 1, "the blood fills alone, and faster when the player is hurt (%.1f, %.1f)" % [slow, h.blood])
 	p.health = 100
 	# Fright
 	fresh()
@@ -265,7 +265,7 @@ func the_line() -> void:
 	check(h.touches.size() == 1 and h.touches[0].what == "knock" and h.touches[0].much == 1.0 and h.blood < 0.2, "a noise behind you is free")
 	p.rotation.y += PI
 	await frames(3)
-	check(h.blood > 0.9 and h.jokes == 1, "turn round to it, and its hand fills (%.1f)" % h.blood)
+	check(h.blood > 0.9 and h.jokes == 1, "turn round to the noise, and the tower's hand fills (%.1f)" % h.blood)
 	h.blood = 0.0
 	await secs(3)
 	for i in 5:
@@ -304,33 +304,33 @@ func in_the_open() -> void:
 	await secs(0.5)
 	check(h.touches.size() == 1 and h.touches[0].hand.visible and not l.dark, "a hand comes for the lamp first")
 	await secs(0.7)
-	check(l.dark and l.light.light_energy == 0 and h.lamps[1].light.light_energy > 0, "and then it's dark, but only that one")
+	check(l.dark and l.light.light_energy == 0 and h.lamps[1].light.light_energy > 0, "and then the lamp is dark, but only that lamp")
 	await secs(Haunt.LASTS.lamp + 0.5)
-	check(not l.dark and l.light.light_energy > was * 0.7 and l.on.material_override == a.glow(Color(a.Floors.theme(1, 1).lamp), 2.6), "until it lets go")
+	check(not l.dark and l.light.light_energy > was * 0.7 and l.on.material_override == a.glow(Color(a.Floors.theme(1, 1).lamp), 2.6), "until the hand lets go")
 	await secs(2)
-	check(h.touches.is_empty() and left().is_empty(), "and nothing is left of it")
-	# Shoot it
+	check(h.touches.is_empty() and left().is_empty(), "and nothing is left of the hand")
+	# Shoot the hand
 	fresh()
 	says(Phone.TAP, at(l.at))
 	await secs(1.3)
 	stand_at(a, p, Vector3(l.at.x, 0, l.at.z) - l.out * 5)
 	await frames(5)
-	aim(p, h.touches[0].hand.to_global(Vector3(0, 0.95, 0))) # what you see of it over the lamp
+	aim(p, h.touches[0].hand.to_global(Vector3(0, 0.95, 0))) # what the player sees of the hand over the lamp
 	await frames(2)
 	aim(p, h.touches[0].hand.to_global(Vector3(0, 0.95, 0)))
 	Phone.us.outbox.clear()
 	p.cooldown = 0
 	p.shoot(p.weapon())
 	await frames(3)
-	check(h.blind > 0 and not l.dark and l.light.light_energy > 0, "shoot its hand, and there's light again")
+	check(h.blind > 0 and not l.dark and l.light.light_energy > 0, "shoot the tower's hand, and there's light again")
 	var blood: float = h.blood
 	says(Phone.TAP, at(l.at))
 	await secs(0.8)
-	check(h.touches.is_empty() and pictures().any(func(s: Dictionary) -> bool: return s.news.any(func(n: Array) -> bool: return n[0] == Haunt.SPOILED) and s.state & 16), "and whoever it is sees nothing for a while, and can't do anything")
+	check(h.touches.is_empty() and pictures().any(func(s: Dictionary) -> bool: return s.news.any(func(n: Array) -> bool: return n[0] == Haunt.SPOILED) and s.state & 16), "and the friend with the phone sees nothing for a while, and can't do anything")
 	check(blood < Haunt.FULL - 1.5, "and has bled")
-	# Lightning puts one out, and it comes back
+	# Lightning puts a lamp out, and the lamp comes back
 	fresh()
-	h.settled = 0.0 # while it's still looking for lamps
+	h.settled = 0.0 # while the tower is still looking for lamps
 	var known: int = h.lamps.size()
 	var shines := OmniLight3D.new()
 	h.add_child(shines)
@@ -340,7 +340,7 @@ func in_the_open() -> void:
 	await secs(10)
 	check(not l.dark and l.light.light_energy > 0, "for a while")
 	shines.free()
-	# Somebody climbs out
+	# A zombie climbs out
 	var mid: Vector3 = a.cell_center(8, 9)
 	stand_at(a, p, mid + Vector3(0, 0, 6))
 	clear(a)
@@ -350,8 +350,8 @@ func in_the_open() -> void:
 	says(Phone.LINE, at(mid + Vector3(0, 0, -5)) + at(mid))
 	await secs(0.4)
 	check(h.touches.size() == 1 and h.touches[0].earth.clods.any(func(c: Dictionary) -> bool: return c.up >= 0) and h.touches[0].hand == null, "the floor heaves where the finger went")
-	check(await until(func() -> bool: return h.touches[0].hand != null and h.touches[0].hand.out > 0.9, 2), "a hand breaks out at the end of it")
-	check(await until(func() -> bool: return get_node_count_in_group("enemies") == 1, 2) and a.to_spawn == 4 and a.alive == 4, "and one of those that were coming climbs out there, not one more")
+	check(await until(func() -> bool: return h.touches[0].hand != null and h.touches[0].hand.out > 0.9, 2), "a hand breaks out at the end of the heaving floor")
+	check(await until(func() -> bool: return get_node_count_in_group("enemies") == 1, 2) and a.to_spawn == 4 and a.alive == 4, "and one of the zombies that were coming climbs out there, not one more")
 	check(get_nodes_in_group("enemies")[0].position.distance_to(mid) < 2.3 and p.health == 100, "exactly there")
 	# On your own two feet
 	for aside: bool in [false, true]:
@@ -365,8 +365,8 @@ func in_the_open() -> void:
 		if aside:
 			check(p.health == 9, "one step aside is enough")
 		else:
-			check(p.health == 1 and not a.over, "it gets you by the leg, but never takes the last of you (%d)" % p.health)
-	for how: String in ["waits", "tears loose", "shoots", "hits it"]:
+			check(p.health == 1 and not a.over, "the hand gets the player by the leg, but never takes the last health (%d)" % p.health)
+	for how: String in ["waits", "tears loose", "shoots", "hits the hand"]:
 		clear(a)
 		stand_at(a, p, mid)
 		fresh()
@@ -376,7 +376,7 @@ func in_the_open() -> void:
 		var t: Dictionary = h.touches[0] if h.touches else {}
 		Input.action_press("forward")
 		await secs(0.3)
-		check(t.has("grip") and p.dragged != Vector3.ZERO and flat_to(p.position, mid) < 0.4 and p.head.position.y < 1.4, "it holds you, and pulls you down (%.2f)" % p.head.position.y)
+		check(t.has("grip") and p.dragged != Vector3.ZERO and flat_to(p.position, mid) < 0.4 and p.head.position.y < 1.4, "the hand holds the player, and pulls the player down (%.2f)" % p.head.position.y)
 		check(h.prompt() != "" or a.hud.learnt("tower rise") > 4, "you're told what to do")
 		match how:
 			"tears loose":
@@ -388,7 +388,7 @@ func in_the_open() -> void:
 				aim(p, t.hand.middle())
 				p.cooldown = 0
 				p.shoot(p.weapon())
-			"hits it":
+			"hits the hand":
 				p.melee()
 			"waits":
 				await secs(0.8)
@@ -420,8 +420,8 @@ func in_the_open() -> void:
 		await secs(3.2)
 		came += get_node_count_in_group("enemies")
 		clear(a)
-	check(came == Haunt.EXTRA, "with nobody left to come it finds %d more, and then no one" % came)
-	# As many as there can be: whoever is furthest away comes up here
+	check(came == Haunt.EXTRA, "with no zombie left to come the tower finds %d more, and then no more" % came)
+	# As many zombies as there can be: the zombie furthest away comes up here
 	clear(a)
 	stand_at(a, p, mid)
 	fresh()
@@ -433,7 +433,7 @@ func in_the_open() -> void:
 	await until(func() -> bool: return far.position.distance_to(mid - p.basis.z * 4) < 3, 4)
 	check(a.alive == a.CROWD and a.to_spawn == 9 and get_node_count_in_group("enemies") == 1 and flat_to(far.position, mid - p.basis.z * 4) < 1 and far.rising > 0, "with a full floor nobody new comes: one you can't see goes under, and comes up there")
 	# A giant's hand, from the edge
-	for how: String in ["under it", "aside", "shot"]:
+	for how: String in ["under the hand", "aside", "shot"]:
 		clear(a)
 		fresh()
 		var c: Vector2i = a.map.keys().filter(func(k: Vector2i) -> bool: return a.map.get(k + Vector2i.LEFT, " ") == " " and range(6).all(func(i: int) -> bool: return a.map.get(k + Vector2i(i, 0), " ") == "." and a.map.get(k + Vector2i(i, 1), " ") == "."))[0]
@@ -445,7 +445,7 @@ func in_the_open() -> void:
 		var pays: int = a.cash
 		says(Phone.LINE, at(edge + Vector3(-1.5, 0, 0)) + at(edge + Vector3(5.5, 0, 0)))
 		await secs(1.0)
-		check(h.touches.size() == 1 and h.touches[0].what == "slap" and h.touches[0].hand.visible and p.health == 100, "pulled in from the edge, a hand comes over it")
+		check(h.touches.size() == 1 and h.touches[0].what == "slap" and h.touches[0].hand.visible and p.health == 100, "pulled in from the edge, a hand comes over the edge")
 		if how == "aside":
 			p.position.z -= 2.6
 		if how == "shot":
@@ -457,16 +457,16 @@ func in_the_open() -> void:
 				p.cooldown = 0
 				p.shoot(p.weapon())
 				await frames(4)
-			check(h.touches[0].spoiled and h.blind > 0, "three shots, and it lets go")
+			check(h.touches[0].spoiled and h.blind > 0, "three shots, and the hand lets go")
 		await secs(1.1)
-		if how == "under it":
-			check(p.health < 90 and (p.fall.how == "knocked" and absf(p.position.z - edge.z) > 1.0 or p.edge.how != ""), "it comes down on you, and throws you out from under it, or over the edge (%d)" % p.health)
-			check(not is_instance_valid(one) or one.health <= 0 or one.crawling, "one of them was under it as well")
+		if how == "under the hand":
+			check(p.health < 90 and (p.fall.how == "knocked" and absf(p.position.z - edge.z) > 1.0 or p.edge.how != ""), "the hand comes down on the player, and throws the player out from under the hand, or over the edge (%d)" % p.health)
+			check(not is_instance_valid(one) or one.health <= 0 or one.crawling, "a zombie was under the hand as well")
 			check(a.cash == pays, "which pays you nothing")
 		else:
 			check(p.health == 100, "%s, and nothing happens to you" % how)
 		await secs(4.5)
-		check(h.touches.is_empty(), "and then it's gone")
+		check(h.touches.is_empty(), "and then the hand is gone")
 	# Night
 	clear(a)
 	fresh()
@@ -474,20 +474,20 @@ func in_the_open() -> void:
 	var one = dummy(a, mid + p.basis.z * 12)
 	says(Phone.FIST)
 	await secs(1.0)
-	check(h.blood < 0.5 and h.lamps.any(func(o: Dictionary) -> bool: return o.dark) and a.city.dim < 1, "all of its blood, and lamp after lamp goes out")
+	check(h.blood < 0.5 and h.lamps.any(func(o: Dictionary) -> bool: return o.dark) and a.city.dim < 1, "all of the tower's blood, and lamp after lamp goes out")
 	await secs(1.8)
 	check(a.city.dim < 0.05 and h.lamps.all(func(o: Dictionary) -> bool: return o.dark), "and then there's nothing")
 	await secs(2.0)
-	check(a.city.dim == 1 and h.lamps.all(func(o: Dictionary) -> bool: return not o.dark and o.light.light_energy > 0) and h.touches.is_empty(), "until it's over")
+	check(a.city.dim == 1 and h.lamps.all(func(o: Dictionary) -> bool: return not o.dark and o.light.light_energy > 0) and h.touches.is_empty(), "until the night is over")
 	var near: float = one.position.distance_to(mid)
-	check(near < 9 and near >= Haunt.NEARER - 0.1, "and one of them stands much nearer (%.1f m)" % near)
+	check(near < 9 and near >= Haunt.NEARER - 0.1, "and one zombie stands much nearer (%.1f m)" % near)
 	fresh()
 	says(Phone.FIST)
 	await secs(Haunt.WARNS.dark + 0.4)
 	p.cooldown = 0
 	p.shoot(p.weapon())
 	await secs(0.7)
-	check(a.city.dim == 1 and h.touches.is_empty(), "a shot ends it")
+	check(a.city.dim == 1 and h.touches.is_empty(), "a shot ends the night")
 	# Lightning, into what's tallest
 	clear(a)
 	a.to_spawn = 5
@@ -499,7 +499,7 @@ func in_the_open() -> void:
 	await secs(Haunt.WARNS.sky - 0.4)
 	check(p.health == 100, "you have two seconds")
 	await secs(0.6)
-	check(p.health < 80 and p.fall.how == "knocked", "and then it finds you (%d)" % p.health)
+	check(p.health < 80 and p.fall.how == "knocked", "and then the lightning finds the player (%d)" % p.health)
 	await secs(3)
 	fresh()
 	stand_at(a, p, mid)
@@ -507,7 +507,7 @@ func in_the_open() -> void:
 	says(Phone.PRESS, at(mid + Vector3(1, 0, 1)))
 	await secs(Haunt.WARNS.sky + 0.5)
 	var cash: int = a.cash
-	check(p.health == 100 and big.health > 0 and big.frenzy > 0.9 and p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], big)), "it takes the brute beside you instead, which burns and is wild")
+	check(p.health == 100 and big.health > 0 and big.frenzy > 0.9 and p.smith.fires.any(func(f: Array) -> bool: return is_same(f[0], big)), "the lightning takes the brute beside the player instead, which burns and is wild")
 	await secs(9)
 	check(big.health > 0 and big.frenzy == 0 and a.cash == cash, "for a while, and that pays you nothing")
 	clear(a)
@@ -521,7 +521,7 @@ func inside() -> void:
 	await frames(3)
 	clear(a)
 	fresh()
-	check(h.lamps.size() == a.shell.lamps.size() and h.lamps.size() > 5, "it knows the lamps of the next floor")
+	check(h.lamps.size() == a.shell.lamps.size() and h.lamps.size() > 5, "the tower knows the lamps of the next floor")
 	var s = a.shell
 	var c: Vector2i = s.doors.keys().filter(func(k: Vector2i) -> bool: return a.map.get(k + Vector2i(roundi(s.doors[k].along.x), roundi(s.doors[k].along.z)) * 2, " ") in ".S" and a.map.get(k - Vector2i(roundi(s.doors[k].along.x), roundi(s.doors[k].along.z)) * 2, " ") in ".S")[0]
 	var d: Dictionary = s.doors[c]
@@ -535,26 +535,26 @@ func inside() -> void:
 	fresh()
 	says(Phone.TAP, at(here))
 	await secs(0.6)
-	check(not d.shut and p.health == 100 and h.touches.size() == 1, "the door shivers, and a hand comes down over it")
+	check(not d.shut and p.health == 100 and h.touches.size() == 1, "the door shivers, and a hand comes down over the door")
 	await secs(0.6)
-	check(d.shut and absf(d.angle) < 0.35 and p.health < 100 and p.health > 80, "it slams in your face (%d)" % p.health)
-	check(h.hands_of(h.touches[0]).size() == 2 and h.hands_of(h.touches[0]).all(func(o: Node3D) -> bool: return o.out > 0.9 and o.middle().distance_to(p.camera.global_position) > 0.6), "with a hand on each side of it, and none around your head")
-	check(absf((p.position - here).dot(d.along)) > 0.5 and (one.pieces[3].has("gone") or one.pieces[5].has("gone")), "you're thrown out of it, and one of them loses an arm")
+	check(d.shut and absf(d.angle) < 0.35 and p.health < 100 and p.health > 80, "the door slams in the player's face (%d)" % p.health)
+	check(h.hands_of(h.touches[0]).size() == 2 and h.hands_of(h.touches[0]).all(func(o: Node3D) -> bool: return o.out > 0.9 and o.middle().distance_to(p.camera.global_position) > 0.6), "with a hand on each side of the door, and none around the player's head")
+	check(absf((p.position - here).dot(d.along)) > 0.5 and (one.pieces[3].has("gone") or one.pieces[5].has("gone")), "the player is thrown out of the doorway, and a zombie loses an arm")
 	one.remove_from_group("enemies")
 	one.queue_free()
 	stand_at(a, p, here + d.along * 1.0)
 	p.rotation.y = atan2(d.along.x, d.along.z)
 	p.velocity = -d.along * 4
 	await frames(2)
-	check(d.shut and p.velocity.dot(d.along) > 1, "you can't push it open: it shoves you back")
-	check("RUN" in h.prompt(), "and you're told to run at it")
+	check(d.shut and p.velocity.dot(d.along) > 1, "the player can't push the door open: the door shoves the player back")
+	check("RUN" in h.prompt(), "and the player is told to run at the door")
 	stand_at(a, p, here + d.along * 5) # out of the way
 	await secs(Haunt.LASTS.door)
 	stand_at(a, p, here + d.along * 1.0)
 	p.velocity = -d.along * 4
 	await frames(3)
 	check(not d.shut, "but only for a few seconds")
-	# Run at it
+	# Run at the door
 	d.goal = 0.0
 	d.angle = 0.0
 	d.speed = 0.0
@@ -564,7 +564,7 @@ func inside() -> void:
 	fresh()
 	says(Phone.TAP, at(here))
 	await secs(1.3)
-	check(d.shut and d.held > 0 and p.health == 100, "one that's shut it only holds, and nobody is hurt")
+	check(d.shut and d.held > 0 and p.health == 100, "a door that is shut the hand only holds, and nobody is hurt")
 	for i in 2:
 		stand_at(a, p, here + d.along * 1.1)
 		p.sprinting = true
@@ -573,7 +573,7 @@ func inside() -> void:
 		p.sprinting = true
 		s.shoulder(c, d, 1.1)
 		await secs(0.6)
-	check(d.broken, "run into it twice, and it's in pieces")
+	check(d.broken, "run into the door twice, and the door is in pieces")
 	await secs(1.5)
 	check(h.touches.is_empty(), "and the hand is gone")
 	# The ceiling
@@ -590,9 +590,9 @@ func inside() -> void:
 		if aside:
 			p.position += Vector3(0, 0, 1.7)
 		await secs(1.1)
-		check(free not in s.covered and (p.health == 100) == aside, "and then it comes down%s" % (", beside you" if aside else ", on your head (%d)" % p.health))
+		check(free not in s.covered and (p.health == 100) == aside, "and then the ceiling comes down%s" % (", beside you" if aside else ", on your head (%d)" % p.health))
 		await secs(3)
-	# A lamp that's shot down with its ceiling in the middle of it
+	# A lamp that is shot down with the lamp's ceiling while a hand holds the lamp
 	var hung: Array = h.lamps.filter(func(l: Dictionary) -> bool: return h.lit(l))
 	fresh()
 	says(Phone.TAP, at(hung[0].at))
@@ -600,18 +600,18 @@ func inside() -> void:
 	check(hung[0].dark, "a lamp in a ceiling")
 	s.drop(hung[0].of.cell, Vector3.DOWN)
 	await secs(1)
-	check(h.touches.is_empty() and not hung[0].on.visible, "comes down with it, hand and all")
+	check(h.touches.is_empty() and not hung[0].on.visible, "comes down with the ceiling, hand and all")
 	# Laughing
 	h.jokes = 0
 	h.laughed = -9.0
 	says(Phone.LAUGH)
 	await frames(5)
-	check(h.laughed < 0, "it may only laugh when it has bitten you")
+	check(h.laughed < 0, "the tower may only laugh when the tower has bitten the player")
 	h.bites(p.position, 9)
 	says(Phone.LAUGH)
 	says(Phone.LAUGH)
 	await frames(5)
-	check(h.clock - h.laughed < 0.2 and h.stirs > 0, "it laughs at you, and every lamp with it")
+	check(h.clock - h.laughed < 0.2 and h.stirs > 0, "the tower laughs at the player, and every lamp laughs along")
 	await secs(1.5)
 	# Knocking
 	h.blood = 0.0
@@ -624,7 +624,7 @@ func inside() -> void:
 func flat_to(from: Vector3, to: Vector3) -> float:
 	return Vector2(from.x - to.x, from.z - to.z).length()
 
-# The generators are out, and that has nothing to do with whoever is the tower.
+# The generators are out, and that has nothing to do with the friend who is the tower.
 func power_cut() -> void:
 	if a.over:
 		a.over = false
@@ -643,9 +643,9 @@ func power_cut() -> void:
 	check(not h.ask("lamp", h.lamps[0].at, Vector3.ZERO, Vector2i.ZERO), "there's no lamp to put out")
 	h.leaves()
 	await secs(1)
-	check(out.call() == many and a.shell.lamps.all(func(l: Dictionary) -> bool: return l.cut), "the phone is gone, and it's as dark as before")
+	check(out.call() == many and a.shell.lamps.all(func(l: Dictionary) -> bool: return l.cut), "the phone is gone, and the floor is as dark as before")
 
-# It gets the floor over your head, sets a trap there, and you hear it walk.
+# The tower gets the floor over the player's head, sets a trap there, and the player hears the tower walk.
 func while_you_shop() -> void:
 	Phone.us = Phone.new()
 	says(Phone.HELLO, [1])
@@ -657,7 +657,7 @@ func while_you_shop() -> void:
 	a.alive = 0
 	a.to_spawn = 0
 	Phone.us.outbox.clear()
-	a.memory.notes.clear() # or it remembers that a KABOOM took its roof
+	a.memory.notes.clear() # or the memory says that a KABOOM took the roof of the floor
 	a.mason.forget()
 	a.floor_cleared()
 	await secs(2)
@@ -665,35 +665,35 @@ func while_you_shop() -> void:
 	for m: Variant in Phone.us.outbox:
 		if m is String:
 			plan = JSON.parse_string(m)
-	check(plan is Dictionary and plan.floor == 2 and plan.inside and plan.doors.size() == a.next.get_node("shell").doors.size() and plan.lamps.size() > 4, "while you shop it gets the floor that hangs over you")
+	check(plan is Dictionary and plan.floor == 2 and plan.inside and plan.doors.size() == a.next.get_node("shell").doors.size() and plan.lamps.size() > 4, "while the player shops the tower gets the floor that hangs over the player")
 	check(pictures().all(func(s: Dictionary) -> bool: return s.whole) and pictures()[-1].doors.size() == plan.doors.size(), "in whole pictures")
 	h.blood = 5.0
 	var health: int = p.health
 	h.noises.clear()
 	says(Phone.TAP, [plan.stairs[0] * 200 + 1500, plan.stairs[1] * 200 + 100])
 	await secs(1)
-	check(h.noises.size() == 1 and h.scare != {}, "it walks about up there, and you hear it")
+	check(h.noises.size() == 1 and h.scare != {}, "the tower walks about up there, and the player hears the steps")
 	# A trap in the ceiling
 	var s = a.next.get_node("shell")
 	var free: Vector2i = s.covered.keys().filter(func(k: Vector2i) -> bool: return a.Floors.generate(1, 2).get(k, " ") == "." and not a.stairs_of(1).cells.grow(2).has_point(k))[0]
 	var there: Vector3 = a.cell_center(free.x, free.y)
 	says(Phone.PRESS, at(there))
 	await secs(0.5)
-	check(h.trap.get("what") == "roof" and h.touches.is_empty() and p.health == health and pictures()[-1].state & 128, "it sets a trap up there, and nothing happens yet")
+	check(h.trap.get("what") == "roof" and h.touches.is_empty() and p.health == health and pictures()[-1].state & 128, "the tower sets a trap up there, and nothing happens yet")
 	a.enter_next()
 	a.timer = INF
 	await secs(1)
-	check(a.wave == 2 and not h.trap.is_empty() and h.touches.is_empty(), "it's still there when you come up")
+	check(a.wave == 2 and not h.trap.is_empty() and h.touches.is_empty(), "the trap is still there when the player comes up")
 	fresh()
 	h.blood = 0.0
 	stand_at(a, p, there + Vector3.UP * a.level.position.y)
 	a.to_spawn = 5
 	await frames(3)
-	check(h.trap.is_empty() and h.touches.size() == 1 and h.touches[0].what == "roof", "go there, and it goes off, for nothing")
+	check(h.trap.is_empty() and h.touches.size() == 1 and h.touches[0].what == "roof", "go there, and the trap goes off, for nothing")
 	await secs(3)
-	check(free not in s.covered, "with all of its warning, and then it comes down")
+	check(free not in s.covered, "with the full warning, and then the ceiling comes down")
 
-# A floor you've come back to: its lamps are out, only those who lay there get up, and that's all the tower has to play with.
+# A floor the player has come back to: the lamps are out, only the zombies that lay there get up, and the tower has nothing else to play with.
 func back_in_the_dark() -> void:
 	clear(a)
 	fresh()
@@ -720,7 +720,7 @@ func back_in_the_dark() -> void:
 	check(a.still_to_come() + get_node_count_in_group("enemies") <= there, "and nobody climbs out who wasn't there (%d, %d)" % [a.still_to_come() + get_node_count_in_group("enemies"), there])
 	p.god = false
 
-# --- One of them ---
+# --- A zombie on strings ---
 
 func on_strings() -> void:
 	clear(a)
@@ -745,10 +745,10 @@ func on_strings() -> void:
 			await secs(0.25)
 		check(e.position.distance_to(to) < far - 2.0, "a %s goes where the finger goes (%.1f m from there, was %.1f)" % [kind, e.position.distance_to(to), far])
 		if kind == "walker":
-			check(h.touches.size() == 1 and h.touches[0].get("lines") != null and h.blood > 1.5, "on strings, and that's paid for once")
+			check(h.touches.size() == 1 and h.touches[0].get("lines") != null and h.blood > 1.5, "on strings, and the strings are paid for once")
 		says(Phone.DROP)
 		await secs(0.3)
-		check(e.frenzy > 0.9 and e.lost <= 0 and h.touches[0].get("lines") == null, "let go, it's wild")
+		check(e.frenzy > 0.9 and e.lost <= 0 and h.touches[0].get("lines") == null, "let go, the zombie is wild")
 		await secs(Haunt.WILD + 0.5)
 		check(e.frenzy == 0 and h.touches.is_empty(), "for a while")
 	clear(a)
@@ -759,13 +759,13 @@ func on_strings() -> void:
 	await secs(1)
 	e.hurt(40)
 	await frames(3)
-	check(h.touches.is_empty() and e.frenzy == 0, "hurt it, and the strings are cut")
+	check(h.touches.is_empty() and e.frenzy == 0, "hurt the zombie, and the strings are cut")
 	fresh()
 	says(Phone.HOLD, [h.handles[e.get_instance_id()]] + at(from + Vector3(3, 0, 0)))
 	await secs(1)
 	e.hurt(1000000)
 	await secs(0.5)
-	check(h.touches.is_empty(), "dead, it hangs on nothing")
+	check(h.touches.is_empty(), "dead, the zombie hangs on nothing")
 	says(Phone.HOLD, [77, 0, 0])
 	await frames(3)
 	check(h.touches.is_empty(), "and one that isn't there can't be held")
@@ -782,19 +782,19 @@ func on_a_rig() -> void:
 	stand_at(a, p, from + Vector3(4, 0, 0))
 	says(Phone.LINE, at(from) + at(from + Vector3(8, 0, 0)))
 	await secs(1.1)
-	check(h.touches.size() == 1 and h.touches[0].what == "steam" and p.health == 100, "on a rig it hisses first")
+	check(h.touches.size() == 1 and h.touches[0].what == "steam" and p.health == 100, "on a rig the steam hisses first")
 	await secs(1.2)
-	check(p.health < 100, "and then it's a wall of steam (%d)" % p.health)
+	check(p.health < 100, "and then there's a wall of steam (%d)" % p.health)
 	var was: int = p.health
 	p.position.z += 1.5
 	await secs(1)
-	check(p.health == was, "step out of it")
+	check(p.health == was, "step out of the steam")
 	await secs(4)
-	check(h.touches.is_empty() and get_node_count_in_group("enemies") == 0, "and it's over")
+	check(h.touches.is_empty() and get_node_count_in_group("enemies") == 0, "and the steam is over")
 
 # --- In the middle of everything else ---
 
-# Far out over the street nothing of the tower's can be anywhere near you, so it's the crane that takes hold of you.
+# Far out over the street nothing of the tower's can be anywhere near the player, so the crane takes hold of the player.
 func on_the_crane() -> void:
 	a.go_to_floor(7)
 	a.timer = INF
@@ -825,9 +825,9 @@ func on_the_crane() -> void:
 			h.struck(h.touches[0].hand, h.touches[0].hand.middle())
 		await secs(1.3)
 		if how in ["aside", "shot"]:
-			check(p.health == 100 and not p.holds.has("leg"), "%s, and it gets nobody" % how)
+			check(p.health == 100 and not p.holds.has("leg"), "%s, and the claw gets nobody" % how)
 		else:
-			check(p.holds.has("leg") and p.position.y > mid.y + 0.8 and p.health in range(80, 95) and ("[C]" in h.prompt() or a.hud.learnt("tower claw") > 4), "%s: it has you by the collar, off your feet (%.1f m, %d)" % [how, p.position.y - mid.y, p.health])
+			check(p.holds.has("leg") and p.position.y > mid.y + 0.8 and p.health in range(80, 95) and ("[C]" in h.prompt() or a.hud.learnt("tower claw") > 4), "%s: the claw has the player by the collar, off the ground (%.1f m, %d)" % [how, p.position.y - mid.y, p.health])
 			if how == "C":
 				Input.action_press("dodge")
 				await frames(2)
@@ -838,11 +838,11 @@ func on_the_crane() -> void:
 				p.safe = -1
 				p.last.lies_there()
 				await frames(3)
-				check(not p.holds.has("leg"), "and it lets go of the dead")
+				check(not p.holds.has("leg"), "and the claw lets go of the dead")
 			await secs(2.0)
 			check(not p.holds.has("leg") and p.dragged == Vector3.ZERO and (p.is_on_floor() or how == "dies"), "%s: and you're down again" % how)
 		await secs(2.5)
-		check(h.touches.is_empty() and left().is_empty(), "%s: and then it's gone" % how)
+		check(h.touches.is_empty() and left().is_empty(), "%s: and then the claw is gone" % how)
 	p.last.stops()
 	fresh()
 	a.over = false
@@ -850,11 +850,11 @@ func on_the_crane() -> void:
 	var one = dummy(a, mid + Vector3(0, 0, -3))
 	says(Phone.HOLD, [h.handle_of(one)] + at(mid + Vector3(2, 0, -3)))
 	await secs(0.8)
-	check(h.touches.any(func(t: Dictionary) -> bool: return t.what == "hold" and t.hand and t.hand.limb.is_empty()), "its strings hang from that, and not from an arm out of the street")
+	check(h.touches.any(func(t: Dictionary) -> bool: return t.what == "hold" and t.hand and t.hand.limb.is_empty()), "the strings hang from the crane, and not from an arm out of the street")
 	says(Phone.DROP)
 	clear(a)
 	await secs(9)
-	check(h.touches.is_empty(), "nothing is left of it")
+	check(h.touches.is_empty(), "nothing is left of the tower's work")
 
 func in_the_middle() -> void:
 	# Everything at once, and then something happens
@@ -909,15 +909,15 @@ func in_the_middle() -> void:
 			check(range(now.size()).all(func(i: int) -> bool: return absf(now[i] - energies[i]) < 0.3) and a.shell.lamps.all(func(l: Dictionary) -> bool: return not l.get("cut", false)), "all lamps burn as before")
 			says(Phone.HELLO, [-1])
 			await frames(5)
-			check(h.here, "and somebody else can be the tower")
+			check(h.here, "and another friend can be the tower")
 		else:
 			await secs(5)
 			check(many >= 4, "%s in the middle of %d things" % [what, many])
 		if what == "over":
-			check(a.over and Phone.us.eaten == 1, "it knows it had you")
+			check(a.over and Phone.us.eaten == 1, "the tower knows that the tower killed the player")
 			p.health = 100
 		if what == "cleared":
-			check(a.next != null and get_node_count_in_group("enemies") == 0, "nobody climbs out of a floor that's done")
+			check(a.next != null and get_node_count_in_group("enemies") == 0, "nobody climbs out of a floor that is done")
 			check(not h.ask("lamp", p.position, p.position, Vector2i.ZERO), "and on the stairs you have your peace")
 	# In the iron coffin
 	a.go_to_floor(2)
@@ -926,6 +926,6 @@ func in_the_middle() -> void:
 	clear(a)
 	fresh()
 	h.throw_out()
-	check(Phone.us == null and not h.here, "you throw it out")
+	check(Phone.us == null and not h.here, "the player throws the tower out")
 	await frames(3)
 	Phone.us = null

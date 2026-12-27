@@ -1,30 +1,30 @@
 extends "res://game/enemy.gd"
-# The Climber (issue #4): too big for the roof. It hangs on the outside of the tower, and mostly you see its hands and its head over
-# the edge. It slaps the roof flat, sweeps it clean, takes you between its fingers and holds you up to its teeth, tears lumps out of
-# the parapet and throws them, and lifts zombies up by the handful.
-# Whatever a hand does, it can be hurt, and once it has had enough it lets go: then the whole thing dangles from the other one for a
-# while. Get that one too and it falls. The first two times it catches itself further down, which costs it a third of its health, and
-# climbs back up with what the city left in it. The third time it falls to the street. Its head hurts too, and ends in the same way.
-# It's far too big for enemy.gd: its parts hang on nothing but `place`, which works all of them out from where its body, its head
-# and its two hands are. That's all friends are told as well (tell_pose). `position` is where the part is that you'd aim at.
+# The Climber (issue #4): too big for the roof. The climber hangs on the outside of the tower, and mostly the player sees the climber's hands and head over
+# the edge. The climber slaps the roof flat, sweeps the roof clean, takes the player between two fingers and holds the player up to the teeth, tears lumps out of
+# the parapet and throws the lumps, and lifts zombies up by the handful.
+# Whatever a hand does, the hand can be hurt, and once the hand has had enough the hand lets go: then the whole climber dangles from the other hand for a
+# while. Get the other hand too and the climber falls. The first two times the climber catches hold further down, which costs the climber a third of the health, and
+# climbs back up with what the city left in the climber's body. The third time the climber falls to the street. The climber's head hurts too, and ends in the same way.
+# The climber is far too big for enemy.gd: the climber's parts hang on nothing but `place`, which works all parts out from where the body, the head
+# and the two hands are. Friends are told only the same places (tell_pose). `position` is where the part is that the player would aim at.
 
 const Wreck := Boss.Wreck
 const Giants := Bodies.Giants
 const Mate := preload("res://game/mate.gd")
 const S := Giants.SCALE
-const CHEST := 0 # its pieces. Zero and one are what everybody expects there
+const CHEST := 0 # the climber's pieces. Other scripts expect the chest at 0 and the head at 1
 const HEAD := 1
 const JAW := 2
-const PALM := 3 # and 4: left and right, as it sees them
+const PALM := 3 # and 4: left and right, as the climber sees the hands
 const FORE := 5
 const UPPER := 7
 const LEGS := 9 # hips, thighs, shins
 const DIGITS := 14 # for each hand five of two pieces, the thumb last
 const LONG := [4.6, 5.0] # metres: upper arm, forearm
-const HANG := {out = 3.4, down = -2.2, over = -1.2, up = 2.1} # where its chest is from the edge, hanging and leaning in as far as it gets
-const GRIP := 3.5 # how far each hand is from its middle
+const HANG := {out = 3.4, down = -2.2, over = -1.2, up = 2.1} # where the climber's chest is from the edge, hanging and leaning in as far as the climber gets
+const GRIP := 3.5 # how far each hand is from the climber's middle
 const REACH := 12.0 # as far in as a hand gets
-const HOLDS := 0.09 # share of its health a hand takes before it lets go
+const HOLDS := 0.09 # share of the climber's health a hand takes before the hand lets go
 const DANGLES := 6.0 # seconds you have for the other one
 const RESTS := [1.1, 0.8, 0.45]
 const COMES := {steps = [0.4, 1.3, 2.0, 2.5, 2.9, 3.25], first = 3.5, second = 4.7, head = 5.4, roars = 7.0, over = 8.0}
@@ -33,11 +33,11 @@ const SWEEP := {drags = 0.75, fast = 11.0, far = 8.0, hurts = 24, high = 0.8}
 const GRAB := {follows = 1.15, snaps = 0.16, wide = 1.8, holds = 2.7, bites = 42, free = 0.02}
 const TOSS := {tears = 0.7, lifts = 1.5, over = 2.7, hurts = 24}
 const FEED := {down = 0.7, up = 1.5, opens = 2.1, over = 2.7}
-const PATIENCE := 9.0 # seconds before it goes round to another side
+const PATIENCE := 9.0 # seconds before the climber goes round to another side
 const ACROSS := 25.0 # metres to the next tower, about
-const CATCHES := 42.0 # metres it falls before it does
+const CATCHES := 42.0 # metres the climber falls before the climber catches hold
 
-# Where a hand is, where it's going, which way it's turned, and how far its fingers are bent. All of it has weight, so nothing gets
+# Where a hand is, where the hand is going, which way the hand is turned, and how far the fingers are bent. Every part has weight, so nothing gets
 # there at once.
 class Hand:
 	var at := Vector3.ZERO
@@ -48,7 +48,7 @@ class Hand:
 	var curl := 0.6
 	var to_curl := 0.6
 	var stiff := 24.0
-	var worn := 0.0 # how much it has taken since it took hold, as a share of its health
+	var worn := 0.0 # how much damage the hand has taken since the hand took hold, as a share of the climber's health
 	var on := true # holds on to the edge
 
 	func step(delta: float) -> void:
@@ -59,7 +59,7 @@ class Hand:
 		curl = lerpf(curl, to_curl, 1 - exp(-delta * sqrt(stiff) * 1.4))
 
 var hands: Array[Hand] = [Hand.new(), Hand.new()]
-var trunk_at := Vector3.ZERO # the middle of its chest
+var trunk_at := Vector3.ZERO # the middle of the climber's chest
 var trunk_speed := Vector3.ZERO
 var trunk_to := Vector3.ZERO
 var trunk_turn := Quaternion()
@@ -67,7 +67,7 @@ var head_at := Vector3.ZERO
 var head_speed := Vector3.ZERO
 var head_to := Vector3.ZERO
 var head_turn := Quaternion()
-var jaw := 0.0 # how far its mouth is open, 0-1
+var jaw := 0.0 # how far the climber's mouth is open, 0-1
 var to_jaw := 0.0
 var perches: Array = [] # [on the edge of the floor, which way is out]
 var perch: Array = []
@@ -75,7 +75,7 @@ var act := "comes" # hangs, slap, sweep, grab, toss, feed, leaves, travels, rise
 var t := 0.0
 var rest := 1.0
 var here_for := 0.0
-var far_off := 0.0 # seconds you've been out of its reach
+var far_off := 0.0 # seconds the player has been out of the climber's reach
 var k_now := 0 # the hand that does something
 var again := 0 # slaps still to come
 var goal := Vector3.ZERO
@@ -87,7 +87,7 @@ var rubble: Node3D
 var shade: MeshInstance3D # where a hand will come down
 var falling := Vector3.ZERO
 var touched_part := -1 # what this shot hit
-var shapes: Array = [] # what shots meet first: [body, piece, where its middle is]
+var shapes: Array = [] # what shots meet first: [body, piece, where the body's middle is]
 var neck: MeshInstance3D
 var stuck_in_it: Array[MeshInstance3D] = []
 var gone_eye := -1
@@ -115,7 +115,7 @@ func _ready() -> void:
 	skin.emission_energy_multiplier = 0
 	body.top_level = true
 	add_child(body)
-	hull.shape = SphereShape3D.new() # nothing runs into it, but a chain asks how thick somebody is
+	hull.shape = SphereShape3D.new() # nothing runs into the hull, but a chain asks how thick an enemy is
 	hull.shape.radius = 1.3
 	hull.position.y = 1.1
 	hull.disabled = true
@@ -128,7 +128,7 @@ func _ready() -> void:
 	place()
 	aim_spot()
 
-# --- What it's made of ---
+# --- What the climber is made of ---
 
 func build() -> void:
 	pieces.resize(DIGITS + 20)
@@ -170,7 +170,7 @@ func build() -> void:
 		add_child(b)
 		shapes.append([b, s[0], s[2]])
 
-# Its node is where it turns, and offset is from there to its middle.
+# The piece's node is where the piece turns, and offset is from there to the piece's middle.
 func piece(i: int, name: String, offset: Vector3) -> void:
 	var made: Dictionary = Giants.titan(name).duplicate()
 	var joint := Node3D.new()
@@ -183,7 +183,7 @@ func piece(i: int, name: String, offset: Vector3) -> void:
 	made.merge({node = joint, mesh = m, home = body, at = Vector3.ZERO, hinge = Vector3.ZERO, mass = 10.0, bend = 0.5}, true)
 	pieces[i] = made
 
-# A place on the outside where it can hang: a straight piece of the edge with nothing further out.
+# A place on the outside where the climber can hang: a straight piece of the edge with nothing further out.
 func find_perches() -> Array:
 	var all := []
 	for wide: int in [2, 1, 0]:
@@ -212,11 +212,11 @@ func nearest_perch(to: Vector3, but: Array = []) -> Array:
 func out() -> Vector3:
 	return perch[1]
 
-# To its right, as it looks over the edge.
+# To the climber's right, as the climber looks over the edge.
 func right() -> Vector3:
 	return (-out()).cross(Vector3.UP)
 
-# A place on the roof: how far in, how far to its right, how high.
+# A place on the roof: how far in, how far to the climber's right, how high.
 func spot(deep: float, aside: float, high: float) -> Vector3:
 	return perch[0] - out() * deep + right() * aside + Vector3.UP * high
 
@@ -229,7 +229,7 @@ func aside_of(at: Vector3) -> float:
 func can_reach(at: Vector3) -> bool:
 	return deep_of(at) < REACH and deep_of(at) > -1 and absf(aside_of(at)) < 10
 
-# --- Where all of it is ---
+# --- Where every part of the climber is ---
 
 static func palm_turn(fingers: Vector3, face: Vector3) -> Quaternion:
 	var z := -fingers.normalized()
@@ -251,7 +251,7 @@ func hold_on(k: int, stiff := 24.0) -> void:
 func side_of(k: int) -> float:
 	return k * 2 - 1.0
 
-# lean: 0 hanging from the edge, 1 with its chest on the roof.
+# lean: 0 hanging from the edge, 1 with the climber's chest on the roof.
 func hold_body(lean: float, aside := 0.0) -> void:
 	trunk_to = spot(-lerpf(HANG.out, HANG.over, lean), aside, lerpf(HANG.down, HANG.up, lean) + sin(clock_of * 1.3) * 0.18)
 	head_to = trunk_to - out() * lerpf(2.3, 2.9, lean) + Vector3.UP * lerpf(5.3, 3.1, lean)
@@ -282,7 +282,7 @@ func move_all(delta: float) -> void:
 func put(i: int, turn_of: Basis, at: Vector3) -> void:
 	pieces[i].node.transform = Transform3D(turn_of.scaled(Vector3.ONE * S), at)
 
-# A part that goes from one place to another, stretched by a little if it has to.
+# A part that goes from one place to another, stretched by a little if the part is too short.
 func span(node: Node3D, from: Vector3, to: Vector3, up: Vector3, long: float) -> void:
 	var z := (from - to).normalized()
 	var x := up.cross(z)
@@ -326,7 +326,7 @@ func place() -> void:
 			put(i + 1, first * Basis(Vector3.RIGHT, -bent * 0.95 - 0.15), from - first.z * 0.42 * S)
 	var hips := trunk_at + chest * Vector3(0, -0.78, 0.05) * S
 	put(LEGS, chest, hips)
-	for k in 2: # its feet find something to stand on
+	for k in 2: # the climber's feet find something to stand on
 		var side := side_of(k)
 		var kick := sin(clock_of * (1.1 if falling == Vector3.ZERO else 9.0) + k * 2.6) * (0.12 if falling == Vector3.ZERO else 0.7)
 		var thigh := chest * Basis(Vector3.RIGHT, -PI / 2 + 0.75 + kick) * Basis(Vector3.UP, -side * 0.3)
@@ -400,7 +400,7 @@ func taken_over() -> void:
 
 # --- What you aim at ---
 
-# Whatever part of it is nearest to you and over the edge.
+# The climber's part that is nearest to the player and over the edge.
 func aim_spot() -> void:
 	var best := head_at
 	var least := INF if head_at.y < ground + 0.6 else head_at.distance_to(arena.player.position) + 2
@@ -437,7 +437,7 @@ func now(before: float, when: float) -> bool:
 
 func _physics_process(delta: float) -> void:
 	chief.step(delta)
-	if frozen > 0: # it stops, and what you hit breaks out of it
+	if frozen > 0: # the climber stops, and any part the player hits breaks out of the ice
 		frozen -= delta
 		if frozen <= 0:
 			tint()
@@ -482,7 +482,7 @@ func keep_clear() -> void:
 			var away := Vector3(off.x, 0, off.z).normalized()
 			me.velocity += away * 1.6
 
-# --- How it comes ---
+# --- How the climber comes ---
 
 func hide_below() -> void:
 	trunk_at = spot(-6, 0, -17)
@@ -502,13 +502,13 @@ func hide_below() -> void:
 		h.on = false
 		h.worn = 0
 
-# Something heavy comes up the outside of the building. You hear where, and it's getting faster.
+# Something heavy comes up the outside of the building. The player hears where, and the steps are getting faster.
 func comes(before: float) -> void:
 	for i in COMES.steps.size():
 		if now(before, COMES.steps[i]):
 			does("step", spot(-1.5, (i % 2 * 2 - 1) * 3.0, -14 + i * 2.2), out(), i / 5.0)
 	var h := [hands[1], hands[0]]
-	for n in 2: # over the edge, and it feels for a hold
+	for n in 2: # over the edge, and the hand feels for a hold
 		var k := 1 - n
 		var when: float = [COMES.first, COMES.second][n]
 		if t > when - 0.7 and t < when:
@@ -521,7 +521,7 @@ func comes(before: float) -> void:
 	if t < COMES.head:
 		trunk_to += Vector3.DOWN * lerpf(11, 5.5, smoothstep(COMES.first, COMES.head, t))
 		head_to = trunk_to + Vector3.UP * 4 - out()
-	elif t < COMES.roars: # slowly, first only its eyes
+	elif t < COMES.roars: # slowly, first only the climber's eyes
 		var u := smoothstep(COMES.head, COMES.roars, t)
 		trunk_to += Vector3.DOWN * lerpf(4.3, 0, u)
 		head_to += Vector3.DOWN * lerpf(3.6, 0, u)
@@ -545,7 +545,7 @@ func hangs(delta: float) -> void:
 	far_off = far_off + delta if not can_reach(me) else 0.0
 	if rest > 0 or arena.over:
 		return
-	if arena.player.fall.spared(): # it lets you get up
+	if arena.player.fall.spared(): # the climber lets the player get up
 		rest = 0.3
 		return
 	if here_for > PATIENCE or far_off > 2.5 and randf() < 0.6:
@@ -568,7 +568,7 @@ func choose(me: Vector3) -> String:
 		all.append("sweep")
 	return all.pick_random()
 
-# Next to a wall its hand can't get at you from above.
+# Next to a wall the climber's hand can't get at the player from above.
 func walled(at: Vector3) -> bool:
 	return range(8).any(func(n: int) -> bool:
 		var by := at + Vector3.FORWARD.rotated(Vector3.UP, n * TAU / 8) * 1.2
@@ -585,7 +585,7 @@ func lean_for(deep: float) -> float:
 func other() -> int:
 	return 1 - k_now
 
-# Up, over you, and down with all its weight. The roof gets dark under it.
+# Up, over the player, and down with the hand's whole weight. The roof gets dark under the hand.
 func slap(before: float) -> void:
 	var me = arena.player
 	var follows: float = SLAP.follows[chief.phase]
@@ -595,7 +595,7 @@ func slap(before: float) -> void:
 	if t < follows - 0.2:
 		goal = me.position + me.velocity * Vector3(1, 0, 1) * 0.2
 		goal = spot(clampf(deep_of(goal), 1.5, REACH), clampf(aside_of(goal), -9, 9), 0)
-		if walled(goal): # it stops on top of the wall
+		if walled(goal): # the hand stops on top of the wall
 			goal += Vector3.UP * Arena.WALL_H
 	hold_body(lean_for(deep_of(goal)), aside_of(goal) * 0.35)
 	if now(before, 0.15):
@@ -665,7 +665,7 @@ func grit(at: Vector3, way: Vector3) -> void:
 	dust.fastest = 8
 	dust.life = 0.7
 
-# Open over you, and shut. Then it has a look at you, and its mouth opens.
+# The hand is open over the player, and shut. Then the climber has a look at the player, and the climber's mouth opens.
 func grab_you(before: float) -> void:
 	var me = arena.player
 	hold_on(other())
@@ -684,7 +684,7 @@ func grab_you(before: float) -> void:
 			does("holds", goal, out(), 0.8)
 			arena.play("handhold", goal)
 			var got: bool = (me.position - goal).length() < GRAB.wide and me.dodged > me.DODGE.safe and not me.down and me.safe <= 0 and not arena.over
-			if got and me.suit: # too big a mouthful, but it tries
+			if got and me.suit: # too big a mouthful, but the climber tries
 				me.hurt(GRAB.bites, goal)
 			elif got and me.holds.take("fist", self):
 				has_you = true
@@ -725,7 +725,7 @@ func let_go() -> void:
 	to_jaw = 0
 	arena.player.holds.end("fist")
 
-# A length of the parapet, torn off, broken in its fist, and thrown.
+# A length of the parapet, torn off, broken in the climber's fist, and thrown.
 func toss_lumps(before: float) -> void:
 	var me = arena.player
 	hold_on(other())
@@ -746,7 +746,7 @@ func toss_lumps(before: float) -> void:
 	if t > TOSS.over:
 		done()
 
-# Whoever hangs on the wall down there.
+# Zombies that hang on the wall down there.
 func feed(before: float) -> void:
 	hold_on(other())
 	hands[k_now].on = false
@@ -768,7 +768,7 @@ func feed(before: float) -> void:
 			if arena.coop:
 				arena.coop.born(e, arena.coop.net.me, -1)
 			e.grab(e.position)
-			for b in e.parts: # nothing on the way up may hold them back
+			for b in e.parts: # nothing on the way up may hold the zombies back
 				b.collision_mask = 0
 			handful.append(e)
 		arena.play_for_all("scream", hands[k_now].at, 0.9, 4)
@@ -796,7 +796,7 @@ func drop_handful() -> void:
 	for e in handful:
 		if is_instance_valid(e) and e.parts:
 			e.held = 0
-			e.ground = ground # until now that was how far down it came from
+			e.ground = ground # until now `ground` was how far down the zombie came from
 			for b in e.parts:
 				b.collision_mask = Arena.WORLD
 	handful.clear()
@@ -820,7 +820,7 @@ func leaves(before: float) -> void:
 	if t > 1.3:
 		travel()
 
-# Out of sight. You hear it go round, and dust falls from the edge where it is.
+# Out of sight. The player hears the climber go round, and dust falls from the edge where the climber is.
 func travel() -> void:
 	var from: Array = perch
 	perch = nearest_perch(arena.player.position, from)
@@ -876,7 +876,7 @@ func lets_go(k: int) -> void:
 	chief.open = 1.35
 	hands[1 - k].worn = maxf(hands[1 - k].worn, HOLDS * 0.35) # that one alone doesn't hold as long
 
-# By one hand, with all of the street under it.
+# By one hand, with the whole street underneath.
 func dangles(before: float) -> void:
 	var k := other()
 	hold_on(k)
@@ -937,21 +937,21 @@ func fall_down(before: float, delta: float) -> void:
 		does("crashes", trunk_at, out())
 		falling = Vector3.ZERO
 		var next: int = max_health * (2 - fell_in) / 3
-		if next <= 0: # there's nothing left to catch it
+		if next <= 0: # there's nothing left to catch the climber
 			hurt(Boss.FINAL)
 			return
-		if health > next: # that's what the fall costs it
+		if health > next: # the fall costs the climber this much health
 			health = next
 			chief.step(0)
 		travel()
-		t = -1.8 # it takes a moment
+		t = -1.8 # the climber takes a moment
 
-var fell_in := 0 # the phase it was in when it began to fall
+var fell_in := 0 # the phase the climber was in when the climber began to fall
 
 func lands_down_there() -> void:
 	arena.play("street", null, 0.85)
 	arena.player.shake = maxf(arena.player.shake, 0.9)
-	for k in 6: # you can see it from up there
+	for k in 6: # the player can see the dust from up there
 		var dust = arena.burst(trunk_at + Vector3(randfn(0, 6), 2, randfn(0, 6)), Color("6a5a48"), 40, 2.4)
 		dust.direction = Vector3.UP
 		dust.spread = 75
@@ -962,10 +962,10 @@ func lands_down_there() -> void:
 		dust.shrinks = true
 	queue_free()
 
-# --- Its phases ---
+# --- The climber's phases ---
 
 func changes(phase: int, fresh: bool) -> void:
-	for n in 2: # fingers it has left somewhere
+	for n in 2: # fingers the climber has left somewhere
 		lose_finger((phase + n) % 2, [1, 3, 0, 2][(phase * 2 + n) % 4], fresh)
 	var left_in := Bodies.prop("girders" if phase == 1 else "spike", Giants.girders() if phase == 1 else Giants.spike())
 	pieces[CHEST if phase == 1 else HEAD].mesh.add_child(left_in)
@@ -982,7 +982,7 @@ func changes(phase: int, fresh: bool) -> void:
 		e.material_override = Arena.glow(Color("ff7a2a") if phase == 1 else Color("ff2412"), 4)
 	if fresh or not lives_here():
 		return
-	if act not in ["falls", "dies", "travels"]: # it was hurt too badly to hold on, and has paid for that already
+	if act not in ["falls", "dies", "travels"]: # the climber was hurt too badly to hold on, and has paid for the fall already
 		fell_in = phase - 1
 		begin("falls")
 
@@ -1000,7 +1000,7 @@ func lose_finger(k: int, n: int, quietly := false) -> void:
 		p.left = 0.0
 		p.mesh.hide()
 
-# --- What you do to it ---
+# --- What the player does to the climber ---
 
 func hand_of_part(i: int) -> int:
 	if i in [PALM, FORE]:
@@ -1018,7 +1018,7 @@ func is_head(_at: Vector3) -> bool:
 func part_name(i: int) -> String:
 	return {CHEST: "chest", HEAD: "head", JAW: "jaw"}.get(i, "limb")
 
-func knock(i: int, _at: Vector3, power: int) -> void: # its head goes with the shot
+func knock(i: int, _at: Vector3, power: int) -> void: # the climber's head goes with the shot
 	if i in [HEAD, JAW]:
 		head_speed = (head_speed + away() * clampf(power / 45.0, 0.3, 2.5)).limit_length(5)
 
@@ -1041,7 +1041,7 @@ func hurt(amount: int, head := false) -> void:
 	var k := hand_of_part(part)
 	if k >= 0 and health > 0 and lives_here():
 		wear_out(k, float(before - health) / max_health * (1.0 if part != FORE + k else 0.5))
-	elif k >= 0 and health > 0 and arena.coop: # whoever moves it has to know which hand that was
+	elif k >= 0 and health > 0 and arena.coop: # the machine that moves the climber has to know which hand was hit
 		arena.coop.net.tell("deed", [tag, "worn", Vector3.ZERO, Vector3.ZERO, k + clampf(float(before - health) / max_health, 0, 0.9)])
 
 func wear_out(k: int, much: float) -> void:
@@ -1065,7 +1065,7 @@ func gash(plane: Plane, _way: Vector3) -> void:
 	var near := nearest_part(plane.project(arena.player.camera.global_position - arena.player.camera.global_basis.z * 2))
 	touched_part = near[0]
 	var k := hand_of_part(near[0])
-	if k >= 0: # through a finger, and the hand feels it
+	if k >= 0: # through a finger, and the hand feels the cut
 		if lives_here():
 			wear_out(k, 0.02)
 		for n in 5:
@@ -1075,7 +1075,7 @@ func gash(plane: Plane, _way: Vector3) -> void:
 				return
 	wound(near[0], pieces[near[0]].mesh.to_local(plane.project(near[1])), 120)
 
-# With the butt of a gun: whatever of it is right there.
+# With the butt of a gun: whatever part of the climber is right there.
 func bash(from: Vector3) -> void:
 	var near := nearest_part(from + Vector3.UP)
 	wound(near[0], pieces[near[0]].mesh.to_local(near[1] + (from + Vector3.UP - near[1]).limit_length(1.2)), 45)
@@ -1084,7 +1084,7 @@ func halve(_off: Vector3, _normal: Vector3, way: Vector3, hurts: int, _fast: flo
 	gash(Plane(Vector3.UP, position), way)
 	hurt(hurts)
 
-func grab(_at: Vector3) -> void: # it pulls at its fingers
+func grab(_at: Vector3) -> void: # the gravity gun pulls at the climber's fingers
 	slow = HELD_TIME
 	for k in 2:
 		if lives_here():
@@ -1131,7 +1131,7 @@ func die() -> void:
 	died = Engine.get_physics_frames()
 	for s: Array in shapes:
 		s[0].collision_layer = 0
-	position = spot(3.5, 0, 0) # what it leaves lies on the roof
+	position = spot(3.5, 0, 0) # the climber's drops lie on the roof
 	arena.play("falls", head_at)
 	maims(HEAD, 3, false, 9)
 	if not pieces[JAW].has("gone"): # that stays on the roof
@@ -1158,7 +1158,7 @@ func _exit_tree() -> void:
 	let_go()
 	drop_shade()
 
-# --- What everybody sees and feels of it ---
+# --- What every player sees and feels of the climber ---
 
 func show_shade(at: Vector3, takes: float) -> void:
 	does("shades", at, Vector3.ZERO, takes)
@@ -1171,7 +1171,7 @@ func drop_shade() -> void:
 func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 	var me = arena.player
 	match what:
-		"worn": # a friend has hurt one of its hands
+		"worn": # a friend has hurt one of the climber's hands
 			if lives_here():
 				wear_out(int(much), much - int(much))
 		"step": # on the wall down there
@@ -1198,7 +1198,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 			if much > 0.8:
 				arena.hud.announce(Boss.NAMES[kind], true)
 			me.velocity += way * 6 * much
-			for k in 5: # its breath, and what's in it
+			for k in 5: # the climber's breath, and what the breath carries
 				var wind = arena.burst(at + way * 2 + Vector3.DOWN, Color(["5a5a48", "3a3a30", "6a1a14"][k % 3]), 26, 0.2)
 				wind.direction = way + Vector3.DOWN * 0.15
 				wind.spread = 24
@@ -1296,7 +1296,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 			chief.quake(at, 1.6)
 			for k in 2:
 				Wreck.gap(arena, perch[0] + right() * side_of(k) * GRIP, 2.2)
-			if much > 0: # wide enough to watch it go
+			if much > 0: # wide enough to watch the climber go
 				Wreck.gap(arena, perch[0], 4.4)
 		"crashes": # into something, further down
 			arena.play("street", perch[0] - Vector3.UP * 8)

@@ -1,4 +1,4 @@
-# The same as spikes.gd for everything the bosses do, because all of it takes longer than film.mjs waits.
+# The same as spikes.gd for everything the bosses do, because all the bosses' moves take longer than film.mjs waits.
 #   SIZE=1728x1080x2 node test/film.mjs test/spikes_bosses.gd
 # Nothing here should take over 8.3 ms, except going to another floor, which only the console does.
 player.god = true
@@ -30,18 +30,18 @@ var chief_of: Enemy = get_tree().get_nodes_in_group("enemies")[-1]
 chief_of.position = from + Vector3(0, 0, -7)
 chief_of.charge = INF
 chief_of.begin("quake")
-await watch.call("its ring", 2.0)
+await watch.call("the ram's ring", 2.0)
 chief_of.hurt(chief_of.max_health)
-await watch.call("its bell and its stone burst", 3.0)
+await watch.call("the ram's bell and stone burst", 3.0)
 chief_of.chief.lately = 0.0
 chief_of.hurt(chief_of.max_health)
-await watch.call("it opens its chest", 3.0)
+await watch.call("the ram opens the chest", 3.0)
 chief_of.begin("leap")
-await watch.call("it jumps", 2.5)
+await watch.call("the ram jumps", 2.5)
 chief_of.begin("lob")
-await watch.call("it throws a piece of the roof", 2.5)
+await watch.call("the ram throws a piece of the roof", 2.5)
 chief_of.hurt(chief_of.max_health * 9)
-await watch.call("and its last charge", 6.0)
+await watch.call("and the ram's last charge", 6.0)
 await crowd.call(0)
 spawn_enemy("hurler")
 await watch.call("the one with four arms comes", 5.4)
@@ -49,16 +49,16 @@ chief_of = get_tree().get_nodes_in_group("enemies")[-1]
 chief_of.position = from + Vector3(0, 0, -7)
 chief_of.idle = INF
 chief_of.begin("hook")
-await watch.call("its hook", 3.0)
+await watch.call("the hurler's hook", 3.0)
 chief_of.begin("club")
-await watch.call("it beats the floor with somebody", 2.0)
+await watch.call("the hurler beats the floor with a zombie", 2.0)
 chief_of.hurt(chief_of.max_health)
 await watch.call("the sack comes off", 3.0)
 chief_of.chief.lately = 0.0
 chief_of.hurt(chief_of.max_health)
-await watch.call("its belly splits", 3.0)
+await watch.call("the hurler's belly splits", 3.0)
 chief_of.begin("mill")
-await watch.call("it spins", 4.0)
+await watch.call("the hurler spins", 4.0)
 chief_of.chief.lately = 0.0
 chief_of.hurt(chief_of.max_health * 9)
 await watch.call("and comes apart", 5.0)
@@ -71,12 +71,12 @@ for what: String in ["slap", "sweep", "grab", "toss", "feed"]:
 	titan.here_for = -INF
 	player.position = titan.spot(7.0, 0.0, 0.05)
 	titan.begin(what)
-	await watch.call("it does this: " + what, 3.2)
+	await watch.call("the climber does: " + what, 3.2)
 	titan.let_go()
 	titan.begin("hangs")
 titan.wear_out(0, 0.2)
 titan.wear_out(1, 0.2)
-await watch.call("it falls, and comes again", 9.0)
+await watch.call("the climber falls, and comes again", 9.0)
 titan.hurt(2000000)
 await watch.call("and falls to the street", 6.0)
 await crowd.call(4)
@@ -86,13 +86,13 @@ var ring: Wheel = get_tree().get_nodes_in_group("enemies").filter(func(e: Enemy)
 for what: String in ["warns", "gazes", "rains", "falls"]:
 	ring.begin(what)
 	ring.rest = INF
-	await watch.call("it does this: " + what, 4.5 if what != "falls" else 12.0)
+	await watch.call("the wheel does: " + what, 4.5 if what != "falls" else 12.0)
 	ring.rest = INF
 ring.chief.sure = true
 ring.hurt(ring.max_health * 7 / 10)
 ring.chief.sure = false
 await watch.call("the ring breaks", 5.0)
 ring.begin("coils")
-await watch.call("it closes round you", 4.5)
+await watch.call("the wheel closes round the player", 4.5)
 ring.hurt(2000000)
-await watch.call("and it rains people", 7.0)
+await watch.call("and the wheel rains people", 7.0)

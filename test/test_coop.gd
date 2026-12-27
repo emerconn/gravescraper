@@ -1,7 +1,7 @@
 extends "res://test/test_fps.gd"
-# Several people play together: each in a process of their own, in real time, with a room between them that works like the one
-# on Cloudflare (web/worker.js) but is slow. The first one also is the room. Each writes down what they see, and the first one compares.
-# test/coop.sh starts them: ./test.sh, or SUITES=fight ./test.sh for one part
+# Several players in one game: a process for each player, in real time, with a room between the players that works like the room
+# on Cloudflare (web/worker.js) but is slow. The first process also is the room. Each process writes down what the player there sees, and the first process compares.
+# test/coop.sh starts the processes: ./test.sh, or SUITES=fight ./test.sh for one part
 
 const LATE := 0.07 # seconds a message needs to the room and on
 const Coop := preload("res://game/coop.gd")
@@ -10,12 +10,12 @@ var port := 0
 var who := 0
 var many := 0
 var part := ""
-var notes := "" # the folder where they tell each other how far they are
+var notes := "" # the folder where the processes tell each other how far along the test is
 var server: TCPServer
-var lines: Array = [] # [socket, number, since, what's on its way to them: [when, text or bytes], until when nothing comes]
+var lines: Array = [] # [socket, number, since, what's on the way to that player: [when, text or bytes], until when nothing comes]
 var now := 0.0
 var since := 0
-var bad_line := false # what comes from the room stops for a moment now and then, and then all of it comes at once
+var bad_line := false # what comes from the room stops for a moment now and then, and then all the messages come at once
 var a: Node3D
 
 func _initialize() -> void:
@@ -96,7 +96,7 @@ func check_pure() -> void:
 		var q := Quaternion(randfn(0, 1), randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized()
 		Coop.Mate.put_turn(b, 0, q)
 		worst = maxf(worst, q.angle_to(Coop.Mate.turn_of(b, 0)))
-	check(worst < 0.002, "a turn comes out as it went in (%.4f off at most)" % worst)
+	check(worst < 0.002, "a turn comes out the same as the turn that went in (%.4f off at most)" % worst)
 	check(Coop.Net.is_code(Coop.Net.new_code()) and not Coop.Net.is_code("abc'); alert(1") and not Coop.Net.is_code("ABCDEFGHI"), "only a proper code gets you into a room")
 	check(Coop.fits([1, 2.0, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, NAN, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, 2.0, Vector3(0, INF, 0)], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1], []), "what isn't a number doesn't get in")
 	var at := Vector3.ZERO # a runner whose line stops for a third of a second
@@ -111,7 +111,7 @@ func check_pure() -> void:
 		var to := Coop.Mate.catch_up(at, Coop.Mate.between(known, clock), 1 / 60.0)
 		most = maxf(most, to.distance_to(at))
 		at = to
-	check(most < 0.5 and absf(at.x - 16.5) < 0.2, "whoever is behind hurries, and isn't suddenly there (%.2f m in one frame, and %.1f of 16.5 m in the end)" % [most, at.x])
+	check(most < 0.5 and absf(at.x - 16.5) < 0.2, "a runner that is behind hurries, and isn't suddenly there (%.2f m in one frame, and %.1f of 16.5 m in the end)" % [most, at.x])
 	check(not Coop.is_state({}) and not Coop.is_way({plan = "yard"}) and Coop.is_way({}), "nonsense is thrown away")
 
 # --- The game ---
@@ -133,7 +133,7 @@ func noted(by: int, at: String) -> Dictionary:
 		if FileAccess.file_exists(path):
 			await wait(0.1)
 			var said: Variant = str_to_var(FileAccess.get_file_as_string(path))
-			if said is Dictionary: # or they're still writing it
+			if said is Dictionary: # or the other process is still writing the file
 				return said
 		await process_frame
 	return {}
@@ -144,7 +144,7 @@ func wait(secs: float) -> void:
 func until(what: Callable, most: float) -> bool:
 	var from := Time.get_ticks_msec()
 	while not what.call():
-		if Time.get_ticks_msec() - from > most * 3000: # three times as long as it takes: other agents test at the same time
+		if Time.get_ticks_msec() - from > most * 3000: # three times as long as needed: other agents test at the same time
 			return false
 		await physics_frame
 	return true
@@ -154,19 +154,19 @@ func all_at(at: String, but := -1) -> void:
 	FileAccess.open(notes + "/%d.at.%s" % [who, at], FileAccess.WRITE).close()
 	check(await until(func() -> bool: return range(many).all(func(i: int) -> bool: return i == but or FileAccess.file_exists(notes + "/%d.at.%s" % [i, at])), 40), "all get to \"%s\"" % at)
 
-# Do all of them see the same? Nobody does anything for a moment, so nothing is on its way.
+# Do all players see the same? Nobody does anything for a moment, so no message is on the way.
 func same(at: String, but := -1) -> void:
 	await all_at(at, but)
 	if who == but:
 		return
 	a.coop.think = INF # nobody hands a zombie over now
 	var timer: float = a.timer
-	a.timer = INF # and nobody new comes. Two seconds more on it didn't keep a tide away, which sets it to 0 when it begins
-	var own: Array = a.coop.roll.values().filter(a.coop.mine) # and each stops theirs, or on a slow line everybody sees them somewhere else
+	a.timer = INF # and no new enemy comes. Two seconds more on the timer didn't keep a tide away, which sets the timer to 0 when the tide begins
+	var own: Array = a.coop.roll.values().filter(a.coop.mine) # and each player's machine stops the zombies that hunt that player, or on a slow line everybody sees the zombies somewhere else
 	for e in own:
 		e.set_physics_process(false)
 	await wait(0.4)
-	for k in 3: # somebody may just be falling off the roof
+	for k in 3: # a zombie may just be falling off the roof
 		await wait(0.5)
 		note("%s %d" % [at, k])
 	for i in many:
@@ -177,7 +177,7 @@ func same(at: String, but := -1) -> void:
 			var mine: Dictionary = await noted(who, "%s %d" % [at, k])
 			var theirs: Dictionary = await noted(i, "%s %d" % [at, k])
 			var off := mine.keys().filter(func(key: String) -> bool: return key not in ["mates", "places", "flies"] and mine[key] != theirs.get(key))
-			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not theirs.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > {"crow": 4.0, "boss": 2.4, "hurler": 2.4, "climber": 3.0, "wheel": 6.0}.get(mine.kinds[n], 1.2)): # they walk on, and one of us sees it a little later
+			if not off and range(mine.places.size()).any(func(n: int) -> bool: return not mine.flies[n] and not theirs.flies[n] and mine.places[n].y > a.floor_y(mine.wave) - 0.3 and mine.places[n].distance_to(theirs.places[n]) > {"crow": 4.0, "boss": 2.4, "hurler": 2.4, "climber": 3.0, "wheel": 6.0}.get(mine.kinds[n], 1.2)): # zombies walk on, and one of the players sees a zombie move a little later
 				off = ["places"]
 			if k == 0 or off.size() < best[0].size():
 				best = [off, mine, theirs]
@@ -212,20 +212,20 @@ func climb() -> void:
 	watch_them(jumps)
 	for i in 60 * 100:
 		await physics_frame
-		p.health = maxi(p.health, 30) # it's not about that
+		p.health = maxi(p.health, 30) # the test isn't about health
 		if a.over or a.wave > 2:
 			break
 		play(a, i)
-		if i % 60 == 0 and a.rush.bell and not a.rush.bell.rung and not a.next and a.wave > 0 and a.rush.mood != "": # so it doesn't take long
+		if i % 60 == 0 and a.rush.bell and not a.rush.bell.rung and not a.next and a.wave > 0 and a.rush.mood != "": # so the test doesn't take long
 			a.rush.bell.struck(a.rush.bell.middle(), Vector3.RIGHT)
 	let_go()
 	bad_line = false
-	check(a.wave == 3, "they clear and climb two floors together (floor %d, %d alive, %d to come, score %d)" % [a.wave, a.alive, a.to_spawn, a.score])
+	check(a.wave == 3, "the players clear and climb two floors together (floor %d, %d alive, %d to come, score %d)" % [a.wave, a.alive, a.to_spawn, a.score])
 	check(jumps.size() < 3, "nobody jumps about, also when the line stops for a moment (%d) %s" % [jumps.size(), jumps.slice(0, 8)])
 	check(absf(p.position.y - 2 * a.FLOOR_H) < 0.3, "everybody is upstairs (%.1f m)" % p.position.y)
 	await same("the third floor")
 
-# Notes who's suddenly somewhere else on the screen: friends, and zombies that hunt them. Whoever is behind hurries at up to 48
+# Notes who's suddenly somewhere else on the screen: friends, and zombies that hunt friends. A friend or zombie that is behind hurries at up to 48
 # metres a second (`catch_up` in mate.gd), and with the machine busy a frame may take a quarter second.
 func watch_them(jumps: Array) -> void:
 	var was := {}
@@ -278,47 +278,47 @@ func walls() -> void:
 		hole.position = a.player.position + Vector3.UP * 1.5
 	check(await until(func() -> bool: return get_nodes_in_group("drones").any(func(d) -> bool: return "eaten" in d and d.t > 0), 6), "both see the grave without a bottom")
 	await wait(7)
-	check(get_nodes_in_group("drones").is_empty(), "and it shuts")
+	check(get_nodes_in_group("drones").is_empty(), "and the grave shuts")
 	# The next floor's walls belong to that floor.
 	if who == 0:
 		a.go_to_floor(4)
 	check(await until(func() -> bool: return a.wave == 4 and a.goal != null, 10), "both are on a floor with a goal")
 	a.timer = INF
 	await wait(1)
-	check(a.shell.lamps.all(func(l) -> bool: return l.light.light_energy == 0), "in the dark, both of them")
-	await all_at("in the dark, both") # or one of them has a light on before the other has looked
-	# Two for each of them, at the engine that they start, and what comes out of it holds them up for both.
+	check(a.shell.lamps.all(func(l) -> bool: return l.light.light_energy == 0), "in the dark, for both players")
+	await all_at("in the dark, both") # or one player has a light on before the other player has looked
+	# Two zombies for each player, at the engine that the player starts, and the current from the engine holds the zombies up for both.
 	var engine: Vector3 = a.goal.to_global(a.goal.spots[who])
 	var beside: Array = a.Floors.WAYS.map(func(w) -> Vector3: return Vector3(w.x, 0, w.y) * 1.9).filter(func(w: Vector3) -> bool: return a.map.get(a.cell_of(engine + w), " ") == ".")
 	var stood := {}
 	for k in 2:
 		var e := put("walker", engine + beside[k % beside.size()] + Vector3(k * 0.4, 0.02, 0), k)
-		e.speed = 0.3 # or he's behind a wall by then
+		e.speed = 0.3 # or the walker is behind a wall by then
 		stood[e.tag] = [e, e.position]
 	await all_at("some at each engine")
-	for i in a.goal.PULLS: # one of them each, and the third together
+	for i in a.goal.PULLS: # one pull for each player, and the third together
 		a.goal.pull(who)
 		await wait(0.1)
-	check(await until(func() -> bool: return a.goal.shares[0] >= 1 and a.goal.shares[1] >= 1, 4), "each starts one, and both see it")
-	check(await until(func() -> bool: return stood.values().all(func(s: Array) -> bool: return is_instance_valid(s[0]) and s[0].volts != null and not s[0].volts.over), 3), "whoever stands near is in the current, whoever he belongs to")
+	check(await until(func() -> bool: return a.goal.shares[0] >= 1 and a.goal.shares[1] >= 1, 4), "each player starts an engine, and both see both engines start")
+	check(await until(func() -> bool: return stood.values().all(func(s: Array) -> bool: return is_instance_valid(s[0]) and s[0].volts != null and not s[0].volts.over), 3), "every zombie that stands near is in the current, whichever player the zombie hunts")
 	for one: Array in stood.values():
 		one[1] = one[0].position
 	await wait(1.2)
 	check(stood.values().all(func(s: Array) -> bool: return is_instance_valid(s[0]) and s[0].position.distance_to(s[1]) < 0.5), "and can't move for both %s" % [stood.values().map(func(s: Array) -> float: return snappedf(s[0].position.distance_to(s[1]), 0.01) if is_instance_valid(s[0]) else -1.0)])
-	check(stood.values().all(func(s: Array) -> bool: return s[0].volts == null or s[0].volts.mine == a.coop.mine(s[0])), "each only holds up his own")
+	check(stood.values().all(func(s: Array) -> bool: return s[0].volts == null or s[0].volts.mine == a.coop.mine(s[0])), "each player's current only holds up the zombies that hunt that player")
 	for one: Array in stood.values(): # a friend's as well
 		one[0].hurt(9999)
-	check(await until(func() -> bool: return stood.values().all(func(s: Array) -> bool: return not is_instance_valid(s[0]) or s[0].health <= 0), 3), "and whoever you kill in it is dead for both")
+	check(await until(func() -> bool: return stood.values().all(func(s: Array) -> bool: return not is_instance_valid(s[0]) or s[0].health <= 0), 3), "and a zombie killed in the current is dead for both")
 	for i in a.goal.PULLS / 2:
 		a.goal.pull(2)
 		await wait(0.1)
-	check(await until(func() -> bool: return a.goal == null or a.goal.done, 8), "and when it's done, it's done for both")
+	check(await until(func() -> bool: return a.goal == null or a.goal.done, 8), "and when the goal is done, the goal is done for both")
 	await wait(2)
 	check(a.shell.lamps.filter(func(l) -> bool: return l.light.light_energy > 0).size() > a.shell.lamps.size() / 2, "and there's light")
-	check(await until(func() -> bool: return a.coop.roll.values().all(func(e) -> bool: return e.volts == null) and a.shock.held.is_empty() and not a.shock.visible, 12), "and it lets go of them")
+	check(await until(func() -> bool: return a.coop.roll.values().all(func(e) -> bool: return e.volts == null) and a.shock.held.is_empty() and not a.shock.visible, 12), "and the current lets go of the zombies")
 	await wait(2)
 
-# Somebody with a phone is the tower, in ONE's game: what it does happens to both.
+# A friend with a phone is the tower, in the game of ONE: what the tower does happens to both players.
 func haunted() -> void:
 	await in_order([0, 1])
 	await enter_room(false)
@@ -334,16 +334,16 @@ func haunted() -> void:
 		if who == 0:
 			a.slay(e)
 	await wait(1)
-	if who == 1: # with a code of their own on the stone, that nobody has scanned
+	if who == 1: # with TWO's own code on the stone, that nobody has scanned
 		a.Haunt.invite(a)
 	await all_at("invited")
 	if who == 0:
 		a.to_spawn = 6
 		a.Haunt.of(a).comes(1)
-	check(await until(func() -> bool: return a.haunt != null and a.haunt.here and a.haunt.called() == a.Haunt.NAMES[1], 12), "both know who it is")
+	check(await until(func() -> bool: return a.haunt != null and a.haunt.here and a.haunt.called() == a.Haunt.NAMES[1], 12), "both know who the tower is")
 	var h = a.haunt
 	var s = a.shell
-	check(a.Haunt.Phone.us == null, "and nobody else can be it now")
+	check(a.Haunt.Phone.us == null, "and nobody else can be the tower now")
 	h.look_about()
 	a.player.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who)
 	var door: Vector2i = s.doors.keys()[0]
@@ -358,15 +358,15 @@ func haunted() -> void:
 	check(await until(func() -> bool: return h.touches.size() == 2 and h.touches.all(func(t) -> bool: return t.hand and t.hand.visible), 12), "a hand comes for a door and one for a lamp, for both")
 	check(await until(func() -> bool: return s.doors[door].shut and h.lamps[2].dark, 12), "the door is shut and the lamp is out, for both")
 	await all_at("dark")
-	if who == 1: # whoever shoots it, it lets go for both
+	if who == 1: # TWO shoots the tower's hand, and the hand lets go for both
 		for t in h.touches:
 			if t.what == "lamp":
 				h.struck(t.hand, t.hand.middle())
-	check(await until(func() -> bool: return not h.lamps[2].dark and h.lamps[2].light.light_energy > 1, 12), "one shoots its hand, and there's light for both")
+	check(await until(func() -> bool: return not h.lamps[2].dark and h.lamps[2].light.light_energy > 1, 12), "one player shoots the tower's hand, and there's light for both")
 	if who == 0:
-		check(h.blind > 0 or await until(func() -> bool: return h.blind > 0, 2), "and it's blind")
+		check(h.blind > 0 or await until(func() -> bool: return h.blind > 0, 2), "and the tower is blind")
 	await all_at("shot")
-	# Somebody climbs out, once
+	# A zombie climbs out, once
 	h.blind = 0.0
 	var free: Array = a.map.keys().filter(func(k: Vector2i) -> bool: return range(3).all(func(i: int) -> bool: return a.map.get(k + Vector2i(i, 0), " ") == "." and k + Vector2i(i, 0) in s.covered))
 	var at: Vector3 = a.cell_center(free[9].x, free[9].y) + Vector3.UP * a.floor_y(2)
@@ -378,7 +378,7 @@ func haunted() -> void:
 	var e = a.coop.roll.values()[0]
 	check(a.coop.roll.size() == 1 and e.position.distance_to(at + Vector3(4, 0, 0)) < 6, "not two, and there")
 	await all_at("out")
-	# One on strings, whoever it hunts
+	# A zombie on strings, whichever player the zombie hunts
 	var to: Vector3 = e.position + (at - e.position).normalized() * 3
 	var was: float = e.position.distance_to(at)
 	for i in 14:
@@ -386,8 +386,8 @@ func haunted() -> void:
 			h.blood = 5.0
 			h.pull(e, at)
 		await wait(0.25)
-	check(h.touches.any(func(t) -> bool: return t.what == "hold" and t.get("lines") != null), "both see it on strings")
-	check(e.position.distance_to(at) < maxf(was - 1.0, 1.5), "and it goes where it's pulled (%.1f m from there, was %.1f)" % [e.position.distance_to(at), was])
+	check(h.touches.any(func(t) -> bool: return t.what == "hold" and t.get("lines") != null), "both see the zombie on strings")
+	check(e.position.distance_to(at) < maxf(was - 1.0, 1.5), "and the zombie goes where the tower pulls the zombie (%.1f m from there, was %.1f)" % [e.position.distance_to(at), was])
 	# The ceiling and the sky
 	var over: Vector3 = a.cell_center(free[30].x, free[30].y) + Vector3.UP * a.floor_y(2)
 	if who == 0:
@@ -399,7 +399,7 @@ func haunted() -> void:
 		h.ask("sky", over)
 	check(await until(func() -> bool: return h.touches.any(func(t) -> bool: return t.what == "sky" and t.step == 1), 12), "and lightning strikes through the hole, for both")
 	await all_at("struck")
-	# One feeds it with their blood
+	# A player feeds the tower with blood
 	if who == 0:
 		h.blood = 0.0
 	await all_at("hungry")
@@ -409,30 +409,30 @@ func haunted() -> void:
 		a.player.safe = -1
 		a.player.hurt(40, a.player.position + Vector3.LEFT)
 	if who == 0:
-		check(await until(func() -> bool: return h.blood > 2.0, 1.5), "it feeds on both of you (%.1f)" % h.blood)
+		check(await until(func() -> bool: return h.blood > 2.0, 1.5), "the tower feeds on both players (%.1f)" % h.blood)
 	else:
 		await wait(1.5)
 	await all_at("fed")
 	if who == 0:
 		h.leaves()
-	check(await until(func() -> bool: return not h.here, 12), "it's gone for both")
+	check(await until(func() -> bool: return not h.here, 12), "the tower is gone for both")
 	await wait(1)
-	check(h.get_children().filter(func(n) -> bool: return n.name != "prints").is_empty() and s.lamps.all(func(l) -> bool: return not l.get("gripped", false)), "and everything is as it was")
+	check(h.get_children().filter(func(n) -> bool: return n.name != "prints").is_empty() and s.lamps.all(func(l) -> bool: return not l.get("gripped", false)), "and everything is the same as before")
 	await wait(1)
-	# Both have somebody with a phone, at the same moment
-	await all_at("two of them")
+	# Both players have a friend with a phone, at the same moment
+	await all_at("two towers")
 	a.Haunt.Phone.us = a.Haunt.Phone.new()
 	a.Haunt.Phone.us.held = true
 	h.comes(who + 3)
 	var first: int = a.coop.net.here.keys().min() if a.coop.net.here is Dictionary else a.coop.net.here.min()
 	first = mini(first, a.coop.net.me)
-	check(await until(func() -> bool: return h.here and (h.leads() if first == a.coop.net.me else h.whose == first), 12), "two at once: whoever was here first keeps theirs")
+	check(await until(func() -> bool: return h.here and (h.leads() if first == a.coop.net.me else h.whose == first), 12), "two at once: the player who was here first keeps the phone")
 	await wait(2)
 	check((a.Haunt.Phone.us != null) == (first == a.coop.net.me) and h.name_now == (who if first == a.coop.net.me else 1 - who) + 3, "and the other phone is sent away")
-	await all_at("one of them")
+	await all_at("one tower")
 	a.Haunt.Phone.us = null
-# Those you threw off (debt.gd): both know who's on the way back up and what's missing, both see one let go, and when they arrive
-# each hunts whoever threw it.
+# Zombies thrown off the edge (debt.gd): both players know who's on the way back up and what's missing, both see one zombie let go, and when the zombies arrive
+# each zombie hunts the player who threw that zombie.
 func owed() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -446,13 +446,13 @@ func owed() -> void:
 	check(await until(func() -> bool: return a.wave == n, 10), "both are on a floor in the open")
 	a.timer = INF
 	await wait(0.5)
-	a.to_spawn = 1 # or the floor would be done with the first of them
+	a.to_spawn = 1 # or the floor would be done when the first zombie falls
 	var d = a.debt
 	var edge := an_edge(a)
 	a.player.position = edge[0] - edge[1] * 4 + edge[1].cross(Vector3.UP) * (who * 2.0 - 1)
 	await wait(0.5)
 	await all_at("there")
-	# Four go over: three that ONE threw, one that TWO did. One more doesn't make it.
+	# Four zombies go over: three that ONE threw, one that TWO threw. One more zombie doesn't survive the fall.
 	for k in 4:
 		if who == (1 if k == 3 else 0):
 			var e := put("walker", edge[0] - edge[1] * (6 + k), who)
@@ -466,7 +466,7 @@ func owed() -> void:
 			e.position = edge[0] + edge[1] * 4 + Vector3.DOWN * 5.5
 			e.rising = 0
 			e.set_meta("lives", true)
-		check(await until(func() -> bool: return d.climbing.size() + d.lying.size() == k + 1, 6), "both know that somebody went over (%d)" % (k + 1))
+		check(await until(func() -> bool: return d.climbing.size() + d.lying.size() == k + 1, 6), "both know that a zombie went over (%d)" % (k + 1))
 		await all_at("over %d" % k)
 	for r in d.lying.duplicate(): # whether one lives is chance, but the same chance for both
 		r.lives = true
@@ -475,30 +475,30 @@ func owed() -> void:
 	var list: Array = d.climbing.map(func(r: Dictionary) -> Array: return [r.tag, r.gone, r.by, r.stuck, r.lives])
 	list.sort()
 	check(await agree("who", list), "both have the same list %s" % [list])
-	check(list.map(func(l: Array) -> int: return l[2]).count(0) == 3 and list.any(func(l: Array) -> bool: return l[1] == 1 << 8), "with who threw them, and what's missing")
-	await until(func() -> bool: return get_nodes_in_group("bodies").all(func(e) -> bool: return e.position.y > a.floor_y(n) - 3), 20) # or they'd take some of them along
+	check(list.map(func(l: Array) -> int: return l[2]).count(0) == 3 and list.any(func(l: Array) -> bool: return l[1] == 1 << 8), "with who threw each zombie, and what's missing")
+	await until(func() -> bool: return get_nodes_in_group("bodies").all(func(e) -> bool: return e.position.y > a.floor_y(n) - 3), 20) # or the falling bodies would take some climbing zombies along
 	await all_at("all down")
-	# One looks down, and shoots one of them.
+	# ONE looks down, and shoots a climbing zombie.
 	if who == 0:
 		a.player.position = edge[0]
 		look_along(a.player, edge[1], 1.3)
 		check(await until(func() -> bool: return a.player.ledge.over == 1, 10), "leans out")
 		await wait(0.5)
 		var one: Dictionary = d.climbing.filter(func(r: Dictionary) -> bool: return r.by == 1)[0]
-		one.theirs = true # and nobody with it
+		one.theirs = true # and no other zombie falls along
 		d.let_go(one, edge[1] * 2)
-	check(await until(func() -> bool: return d.climbing.size() < 4, 20), "one of them lets go, for both")
-	check(await until(func() -> bool: return d.homes.has(0) and absf(d.homes[0].at.distance_to(edge[0])) < 9, 3), "and both know where on the wall they are")
+	check(await until(func() -> bool: return d.climbing.size() < 4, 20), "a climbing zombie lets go, for both")
+	check(await until(func() -> bool: return d.homes.has(0) and absf(d.homes[0].at.distance_to(edge[0])) < 9, 3), "and both know where on the wall the zombies are")
 	await until(func() -> bool: return d.climbing.all(func(r: Dictionary) -> bool: return r.state != "falls"), 12)
 	await all_at("shot")
 	list = d.climbing.map(func(r: Dictionary) -> int: return r.tag)
 	list.sort()
-	check(await agree("left", list) and list, "both have the same ones left (%d)" % list.size())
+	check(await agree("left", list) and list, "both have the same zombies left (%d)" % list.size())
 	a.player.position = edge[0] - edge[1] * 5
 	a.player.camera.rotation.x = 0
 	var sorted: Array = d.climbing.duplicate()
 	sorted.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.tag < y.tag)
-	for r: Dictionary in sorted: # so there's one for each of them
+	for r: Dictionary in sorted: # so there's one zombie for each player
 		r.by = 0 if r != sorted[0] else 1
 		r.wave = n - 2
 	d.first = n - 2
@@ -506,14 +506,14 @@ func owed() -> void:
 	await all_at("due")
 	var many_left: int = d.climbing.size()
 	a.to_spawn = 0
-	check(await until(func() -> bool: return d.phase == "hush" and d.still > 0.5, 12), "it goes quiet for both")
-	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.came_back).size() == many_left, 16), "and they come over for both")
+	check(await until(func() -> bool: return d.phase == "hush" and d.still > 0.5, 12), "the floor goes quiet for both")
+	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.came_back).size() == many_left, 16), "and the zombies come over the edge for both")
 	var back: Array = a.coop.roll.values().filter(func(e) -> bool: return e.came_back)
-	check(back.filter(func(e) -> bool: return e.whose == 1).size() == 1 and back.map(func(e) -> int: return a.coop.gone_of(e)).count(1 << 8) == 1, "one of them after TWO, the rest after ONE")
+	check(back.filter(func(e) -> bool: return e.whose == 1).size() == 1 and back.map(func(e) -> int: return a.coop.gone_of(e)).count(1 << 8) == 1, "one zombie after TWO, the rest after ONE")
 	await wait(5)
-	await same("they're back")
+	await same("the zombies are back")
 	check(d.climbing.is_empty() and a.to_spawn == 0 and d.phase == "", "and nobody is left on the wall")
-	# TWO leans out when the next ones come, so they come up right there, for ONE as well.
+	# TWO leans out when the next zombies come, so the zombies come up right there, for ONE as well.
 	for e in a.coop.roll.values():
 		e.speed = 0.0
 	if who == 1:
@@ -523,15 +523,15 @@ func owed() -> void:
 	await all_at("out there")
 	for k in 3:
 		d.note({tag = 900 + k, kind = "walker", look = k, gone = 0, holes = {}, by = 1, wave = n - 2, lives = true, burnt = false, stuck = "", held = false}, true)
-	check(await until(func() -> bool: return d.phase == "over", 25), "it goes quiet again")
+	check(await until(func() -> bool: return d.phase == "over", 25), "the floor goes quiet again")
 	if who == 1:
 		check(await until(func() -> bool: return a.player.ledge.over < 0.3, 4), "and a face throws you back in")
-	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.came_back).size() == many_left + 3, 10), "they're all there")
+	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.came_back).size() == many_left + 3, 10), "the zombies are all there")
 	var stood: Vector3 = edge[0]
 	var beside: Array = a.coop.roll.values().filter(func(e) -> bool: return e.came_back and Vector2(e.position.x - stood.x, e.position.z - stood.z).length() < 6)
 	check(beside.size() >= 2, "right beside TWO, as many as there's room for (%d)" % beside.size())
 	await wait(4)
-	await same("all of them")
+	await same("all the zombies")
 
 # Whether the other one wrote down the same.
 func agree(at: String, what: Variant) -> bool:
@@ -544,7 +544,7 @@ func agree(at: String, what: Variant) -> bool:
 	await wait(0.1)
 	var theirs: Variant = str_to_var(FileAccess.get_file_as_string(path))
 	if theirs != what:
-		print("theirs: ", theirs)
+		print("the other player's: ", theirs)
 	return theirs == what
 
 # The floor that hangs from a crane leans the same way for everybody, and drops for everybody.
@@ -563,7 +563,7 @@ func hoisted() -> void:
 	await all_at("the crane")
 	c.mood = "goes"
 	c.t = 9.4
-	check(await until(func() -> bool: return c.mood == "hangs", 5), "and it's out there")
+	check(await until(func() -> bool: return c.mood == "hangs", 5), "and the floor is out there")
 	var mine: Dictionary = c.chains.filter(func(x: Dictionary) -> bool: return x.yours)[0]
 	var k: int = c.chains.find(mine)
 	a.player.position = mid + mine.way.cross(Vector3.UP) * (who * 4 - 2)
@@ -572,37 +572,37 @@ func hoisted() -> void:
 			var e := put(["walker", "runner"][n % 2], mid + mine.way * (6 + n / 5 * 2) + mine.way.cross(Vector3.UP) * (n % 5 * 2 - 4), n % 2)
 			e.speed = 0.0
 	await wait(4)
-	await all_at("it leans")
+	await all_at("the floor leans")
 	var cash: int = a.cash
-	leans("it leans")
+	leans("the floor leans")
 	if who == 0:
-		var other := them_leaning(await noted(1, "lean it leans"))
-		check(a.lean.far > 3 and a.lean.tip.distance_to(other) < 0.03, "it leans the same way for both (%.1f degrees, and %.1f apart)" % [a.lean.far, rad_to_deg(a.lean.tip.distance_to(other))])
-	if who == 1: # the one who doesn't lead shoots it
+		var other := them_leaning(await noted(1, "lean the floor leans"))
+		check(a.lean.far > 3 and a.lean.tip.distance_to(other) < 0.03, "the floor leans the same way for both (%.1f degrees, and %.1f apart)" % [a.lean.far, rad_to_deg(a.lean.tip.distance_to(other))])
+	if who == 1: # the player who doesn't lead shoots the chain
 		for shot in 8:
 			if mine.state == "holds":
 				c.strain(k, 0.25, a.level.position + mine.at)
 				await wait(0.15)
-	check(await until(func() -> bool: return mine.state == "gone", 5), "TWO shoots a chain, and it goes for both")
+	check(await until(func() -> bool: return mine.state == "gone", 5), "TWO shoots a chain, and the chain goes for both")
 	await wait(1.5)
-	leans("it drops")
+	leans("the floor drops")
 	if who == 0:
-		var other := them_leaning(await noted(1, "lean it drops"))
+		var other := them_leaning(await noted(1, "lean the floor drops"))
 		check(a.lean.far > 18 and a.lean.tip.distance_to(other) < 0.12, "the corner drops for both at once (%.0f degrees, and %.1f apart)" % [a.lean.far, rad_to_deg(a.lean.tip.distance_to(other))])
 	check(await until(func() -> bool: return c.gone_down >= 4 and c.falling.get("t", 9.0) >= c.falling.get("ends", 0.0) + 2.2, 12), "%d go down, and both of you see that" % c.gone_down)
-	var paid: int = a.cash - cash + a.player.edge.owed # one of them may be hanging out there
+	var paid: int = a.cash - cash + a.player.edge.owed # a zombie may be hanging out there
 	FileAccess.open(notes + "/%d.fell" % who, FileAccess.WRITE).store_string("%d %d" % [c.gone_down, paid])
-	await all_at("they fell")
+	await all_at("the zombies fell")
 	var fell := range(2).map(func(i: int) -> String: return FileAccess.get_file_as_string(notes + "/%d.fell" % i))
-	check(fell[0].get_slice(" ", 0) == fell[1].get_slice(" ", 0) and paid >= c.gone_down * 65, "and both are paid for all of them, whoever shot the chain and whomever they hunted (%s)" % [fell])
-	check(await until(func() -> bool: return c.falling.is_empty(), 15), "and the winch brings it up again")
-	check(a.coop.roll.size() < 7, "whoever stood there is gone (%d of 10 left)" % a.coop.roll.size())
+	check(fell[0].get_slice(" ", 0) == fell[1].get_slice(" ", 0) and paid >= c.gone_down * 65, "and both are paid for all the zombies, whichever player shot the chain and whichever player the zombies hunted (%s)" % [fell])
+	check(await until(func() -> bool: return c.falling.is_empty(), 15), "and the winch brings the floor up again")
+	check(a.coop.roll.size() < 7, "the zombies that stood there are gone (%d of 10 left)" % a.coop.roll.size())
 	await same("after the drop")
-	check(c.rails.any(func(r: Dictionary) -> bool: return r.gone), "through a railing that's broken for both")
+	check(c.rails.any(func(r: Dictionary) -> bool: return r.gone), "through a railing, broken for both")
 	if who == 0:
 		a.timer = 0
 		a.slay_all()
-	check(await until(func() -> bool: return c.mood in ["comes", "lands", "down"], 8), "when everybody is dead the crane brings it back for both")
+	check(await until(func() -> bool: return c.mood in ["comes", "lands", "down"], 8), "when all the zombies are dead the crane brings the floor back for both")
 	check(await until(func() -> bool: return a.next != null and c.mood == "down", 16), "and the next floor comes for both")
 	await wait(2)
 
@@ -642,9 +642,9 @@ func havoc(secs: float) -> void:
 			7: e.stagger(Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU), 6)
 			8: p.position = Vector3(randf_range(6, 30), p.position.y, randf_range(6, 26))
 
-# A fight leaves hardly anybody, and then there's nothing to compare: waits for some more, and hurts them.
+# A fight leaves hardly any zombies, and then there's nothing to compare: waits for more zombies, and hurts the zombies.
 func more_come() -> void:
-	check(await until(func() -> bool: return a.coop.roll.size() >= 6, 16), "more of them come for everybody (%d)" % a.coop.roll.size())
+	check(await until(func() -> bool: return a.coop.roll.size() >= 6, 16), "more zombies come for everybody (%d)" % a.coop.roll.size())
 	await havoc(0.4)
 
 func fight() -> void:
@@ -653,7 +653,7 @@ func fight() -> void:
 	a.to_spawn = 120 if a.coop.leads() else a.to_spawn
 	if a.coop.leads():
 		a.coop.net.tell("wave", [a.wave, 120])
-	check(a.coop.leads() == (who == 1), "whoever was here first leads")
+	check(a.coop.leads() == (who == 1), "the player who was here first leads")
 	a.rush.elsewhere() # one after another: between two tides nobody comes
 	var alive := func() -> void:
 		while a and a.coop and not a.next:
@@ -666,7 +666,7 @@ func fight() -> void:
 		await havoc(4)
 		await more_come()
 		await same("fight %d" % (k + 1))
-	if who == 1: # who leads (and is number 0) just goes away, in the middle of it
+	if who == 1: # the player who leads (and is number 0) just goes away, in the middle of the fight
 		a.free()
 		a = null
 		Coop.Net.leave()
@@ -676,11 +676,11 @@ func fight() -> void:
 	await until(func() -> bool: return FileAccess.file_exists(notes + "/1.gone"), 20)
 	await wait(1)
 	check(a.coop.net.here.size() == many - 1 and a.coop.leads() == (who == 2), "the next one leads")
-	check(a.coop.roll.values().all(func(e) -> bool: return e.whose != 0), "nobody hunts someone who's gone")
+	check(a.coop.roll.values().all(func(e) -> bool: return e.whose != 0), "nobody hunts a player who's gone")
 	await havoc(3)
 	await more_come()
-	await same("without them", 1)
-	for i in 400: # and it can still be finished
+	await same("without the player who left", 1)
+	for i in 400: # and the floor can still be finished
 		if a.next:
 			break
 		a.to_spawn = 0
@@ -703,7 +703,7 @@ func put(kind: String, at: Vector3, whom: int) -> Node3D:
 	a.coop.born(e, whom, a.to_spawn)
 	return e
 
-# Each of them runs into one that hunts the other (bulk.gd), and it's down for both.
+# Each player runs into a zombie that hunts the other player (bulk.gd), and the zombie is down for both.
 func runs_into_one() -> void:
 	var p = a.player
 	var open := func(c: Vector2i) -> bool: return range(5).all(func(k: int) -> bool: return a.map.get(c - Vector2i(0, k), " ") == "." and not a.Floors.near_stairs(c - Vector2i(0, k)))
@@ -714,7 +714,7 @@ func runs_into_one() -> void:
 	var one := put("walker", a.cell_center(c.x, c.y - 2) + Vector3.UP * a.floor_y(a.wave), 1 - who)
 	one.speed = 0.0
 	await wait(0.2)
-	p.god = false # or he'd never be out of breath
+	p.god = false # or the player would never be out of breath
 	p.velocity = Vector3.ZERO
 	p.position = one.position + Vector3(0, 0.05, 2.6)
 	p.rotation.y = 0
@@ -725,7 +725,7 @@ func runs_into_one() -> void:
 	Input.action_release("forward")
 	Input.action_release("sprint")
 	p.god = true
-	check(down and p.stamina < 0.95, "run into one that hunts your friend, and it goes down (%.2f breath left)" % p.stamina)
+	check(down and p.stamina < 0.95, "run into a zombie that hunts your friend, and the zombie goes down (%.2f breath left)" % p.stamina)
 	await all_at("both are down")
 	await wait(3)
 	await same("and get up again")
@@ -733,7 +733,7 @@ func runs_into_one() -> void:
 	await until(func() -> bool: return a.coop.roll.is_empty(), 6)
 	await all_at("and gone")
 
-# The ones that are more than a pose.
+# The enemies that are more than a pose.
 func kinds() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -750,19 +750,19 @@ func kinds() -> void:
 		for k in 6:
 			put("walker", Vector3(8 + k * 3, 0, 8), k % 2)
 		put("brute", Vector3(12, 0, 6), 1)
-		put("boss", Vector3(20, 0, 6), 0).charge = 9e9 # it doesn't run off
+		put("boss", Vector3(20, 0, 6), 0).charge = 9e9 # the ram doesn't run off
 	await wait(2)
-	check(a.coop.roll.size() == 8, "everybody has them (%d)" % a.coop.roll.size())
-	await same("big ones")
-	check(await until(func() -> bool: return "tread" in a.heard, 3), "both players hear the ram put its foot down")
-	await all_at("heard it")
+	check(a.coop.roll.size() == 8, "everybody has the enemies (%d)" % a.coop.roll.size())
+	await same("big enemies")
+	check(await until(func() -> bool: return "tread" in a.heard, 3), "both players hear the ram put a foot down")
+	await all_at("heard the ram")
 	var made: Array = a.Sfx.all.tread
-	if of_kind("boss").any(a.coop.mine): # whoever it's after has only just come, and their machine is still making the sounds
+	if of_kind("boss").any(a.coop.mine): # the player that the ram is after has only just come, and that player's machine is still making the sounds
 		a.Sfx.all.erase("tread")
 	else:
 		a.heard.erase("tread")
-		check(await until(func() -> bool: return "tread" in a.heard, 3), "also while whoever it's after has no sounds yet")
-	await all_at("heard it without them")
+		check(await until(func() -> bool: return "tread" in a.heard, 3), "also while the player that the ram is after has no sounds yet")
+	await all_at("heard the ram without sounds")
 	a.Sfx.all.tread = made
 	for e in of_kind("boss"):
 		e.max_health = 100000
@@ -773,7 +773,7 @@ func kinds() -> void:
 		for e in of_kind("boss"):
 			e.hurt(25)
 		await wait(randf_range(0.02, 0.07))
-	await all_at("both shot it")
+	await all_at("both shot the ram")
 	await wait(0.8)
 	for e in of_kind("boss"):
 		check(e.health == 100000 - 60 * 25 * 2, "every shot of both counts (%d of %d)" % [100000 - e.health, 60 * 25 * 2])
@@ -799,12 +799,12 @@ func kinds() -> void:
 		await frames(3)
 		bolt.Stake.new(bolt, e, bolt.Stake.behind(a, {collider = e}, Vector3.BACK), Vector3.BACK)
 		await until(func() -> bool: return not is_instance_valid(e) or not e.stake, 12)
-		check(is_instance_valid(e) and e.health > 0, "it gets off the wall again")
+		check(is_instance_valid(e) and e.health > 0, "the zombie gets off the wall again")
 		wall.free()
 		await all_at("off the wall")
 		e.hurt(99999)
 	else:
-		check(await until(nailed, 8), "TWO sees it hang there on the bolt")
+		check(await until(nailed, 8), "TWO sees the zombie hang there on the bolt")
 		check(await until(func() -> bool: return not nailed.call(), 9), "and get off")
 		await all_at("off the wall")
 	await all_at("and dead")
@@ -812,29 +812,29 @@ func kinds() -> void:
 		put("summoner", Vector3(14, 0, 24), 1)
 	check(await until(func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1), 12), "the summoner's ritual shows")
 	await wait(1)
-	check(a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size() >= 7, "and drives all of them mad (%d)" % a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size())
+	check(a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size() >= 7, "and drives all the zombies mad (%d)" % a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size())
 	await all_at("mad")
 	for e in a.coop.roll.values():
 		if e.kind == "summoner" and who == 1:
 			e.hurt(1)
 	await until(func() -> bool: return not a.coop.roll.values().any(func(e) -> bool: return e.casting >= 0), 4)
-	check(a.coop.roll.values().all(func(e) -> bool: return e.frenzy == 0), "until it's hit")
+	check(a.coop.roll.values().all(func(e) -> bool: return e.frenzy == 0), "until the summoner is hit")
 	await all_at("calm")
 	if who == 0:
 		for e in a.coop.roll.values():
-			if e.boss: # all three of its phases at once
+			if e.boss: # all three phases of the boss at once
 				e.chief.sure = true
 			e.hurt(99999 if e.kind != "walker" else e.health) # in one piece, for the necromancer
-	check(await until(func() -> bool: return a.coop.roll.is_empty(), 6), "they die for everybody (%d left)" % a.coop.roll.size())
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 6), "the enemies die for everybody (%d left)" % a.coop.roll.size())
 	await wait(2.5)
 	var up: Array = get_nodes_in_group("bodies").filter(func(e) -> bool: return e.parts.is_empty() or not e.is_physics_processing())
-	check(up.is_empty(), "and fall down, whoever they were after (%d still stand)" % up.size())
+	check(up.is_empty(), "and fall down, whichever player the enemies were after (%d still stand)" % up.size())
 	var necro = put("necromancer", Vector3(16, 0, 12), 1) if who == 0 else null
-	var most := [0] # a function keeps its own copy of a number
+	var most := [0] # a function keeps a separate copy of a number
 	await until(func() -> bool:
 		most[0] = maxi(most[0], a.coop.roll.values().map(func(e) -> int: return e.revivals.size() if e.kind == "necromancer" else 0).max() if a.coop.roll else 0)
 		return a.coop.roll.size() > 1, 16)
-	var fate: Array = ["freed"] if who == 0 and not is_instance_valid(necro) else [necro.health, necro.position, necro.whose, necro.casting] if who == 0 else [] # it was gone twice in 30 runs, and nobody knows why
+	var fate: Array = ["freed"] if who == 0 and not is_instance_valid(necro) else [necro.health, necro.position, necro.whose, necro.casting] if who == 0 else [] # the necromancer was gone twice in 30 runs, and nobody knows why
 	check(most[0] > 0, "bodies come together for everybody (%d at once) %s" % [most[0], fate])
 	check(a.coop.roll.size() > 1, "and get up (%d)" % (a.coop.roll.size() - 1))
 	await wait(1.5)
@@ -855,7 +855,7 @@ func kinds() -> void:
 		put("floater", Vector3(12, 0, 14), 1)
 		put("floater", Vector3(22, 0, 14), 0)
 	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e) -> bool: return e.air > 0.9 and e.position.y > 1).size() == 2, 5), "the bloated fill up and float")
-	check(a.coop.roll.values().all(func(e) -> bool: return e.pieces[0].mesh.scale.x > 0.9), "and look it")
+	check(a.coop.roll.values().all(func(e) -> bool: return e.pieces[0].mesh.scale.x > 0.9), "and the bloated look full")
 	await same("bloated")
 	for e in a.coop.roll.values():
 		if e.whose != who: # each bursts the other's
@@ -865,7 +865,7 @@ func kinds() -> void:
 	await havoc(0.5)
 	await same("the end")
 
-# The bosses: whoever it isn't after sees it change, feels what it does, and hurts it as much.
+# The bosses: the player that the boss isn't after sees the boss change, feels what the boss does, and hurts the boss as much.
 func chiefs() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -889,11 +889,11 @@ func chiefs() -> void:
 		calm_down(b)
 		b.speed = 0.0
 		await wait(1.0)
-		check(b.whose == 1 or b.calm(), "it's after TWO")
+		check(b.whose == 1 or b.calm(), "the boss is after TWO")
 		await all_at(kind)
-		if who == 0: # and ONE hurts it
+		if who == 0: # and ONE hurts the boss
 			b.hurt(b.max_health * 2)
-		check(await until(func() -> bool: return b.chief.phase == 1, 3), "everybody sees it change (%d of %d)" % [b.health, b.max_health])
+		check(await until(func() -> bool: return b.chief.phase == 1, 3), "everybody sees the boss change (%d of %d)" % [b.health, b.max_health])
 		await wait(3.2 if kind != "climber" else 9.0) # that one falls, and has to climb up again
 		await all_at(kind + " changed")
 		b.charge = 9e9
@@ -907,7 +907,7 @@ func chiefs() -> void:
 		if who == 1:
 			b.does("ring", Vector3(17, 0, 10), Vector3.ZERO, 14.0)
 		await until(func() -> bool: return p.health < 100, 4)
-		check(p.health < 100, "and feels what it does to the floor (%d)" % p.health)
+		check(p.health < 100, "and feels what the boss does to the floor (%d)" % p.health)
 		p.god = true
 		await all_at(kind + " did that")
 		b.chief.lately = 0.0
@@ -921,17 +921,17 @@ func chiefs() -> void:
 		b.chief.sure = true
 		if who == 0:
 			b.hurt(b.max_health * 2)
-		check(await until(func() -> bool: return of_kind(kind).is_empty(), 4), "it dies for both")
-		for e in a.coop.roll.values(): # whom it dug up, or let fall
+		check(await until(func() -> bool: return of_kind(kind).is_empty(), 4), "the boss dies for both")
+		for e in a.coop.roll.values(): # enemies that the boss dug up, or let fall
 			e.hurt(99999)
-		check(await until(func() -> bool: return a.coop.roll.is_empty(), 4), "and so does whoever came with it")
+		check(await until(func() -> bool: return a.coop.roll.is_empty(), 4), "and so do the enemies that came with the boss")
 		await until(func() -> bool: return not get_node_count_in_group("bowing"), 12)
 		await all_at(kind + " is dead")
 		for e in get_nodes_in_group("bodies"):
 			e.queue_free()
 		await wait(0.5)
 
-# A boss that does nothing but what it's told.
+# A boss that does nothing but what the test says.
 func calm_down(b) -> void:
 	for key: String in ["charge", "idle", "rest"]:
 		if key in b:
@@ -942,7 +942,7 @@ func calm_down(b) -> void:
 func of_kind(kind: String) -> Array:
 	return a.coop.roll.values().filter(func(e) -> bool: return e.kind == kind)
 
-# In a room of your own, with nobody there: everything has to be as it is without one.
+# In a player's own room, with nobody there: everything has to be the same as without a room.
 func alone() -> void:
 	a = await new_game(true)
 	current_scene = a
@@ -969,20 +969,20 @@ func alone() -> void:
 	body.hurt(body.health)
 	await wait(1.8)
 	put("necromancer", Vector3(16, 0, 14), 0)
-	check(await until(func() -> bool: return c.roll.size() > 2, 14), "someone is raised, and counts (%d alive)" % a.alive)
+	check(await until(func() -> bool: return c.roll.size() > 2, 14), "a zombie is raised, and counts (%d alive)" % a.alive)
 	await wait(0.5)
 	last.hurt(9999)
 	for e in of_kind("necromancer"):
 		e.hurt(9999)
 	await wait(0.4)
-	check(a.alive > 0 and not a.next and c.roll.values().all(func(e) -> bool: return e.raised), "so the floor isn't over with only them left (%d)" % a.alive)
+	check(a.alive > 0 and not a.next and c.roll.values().all(func(e) -> bool: return e.raised), "so the floor isn't over with only raised zombies left (%d)" % a.alive)
 	for e in c.roll.values():
 		e.hurt(9999)
-	check(await until(func() -> bool: return a.next != null, 5), "and when nobody is left it is (%d alive)" % a.alive)
+	check(await until(func() -> bool: return a.next != null, 5), "and when nobody is left the floor is over (%d alive)" % a.alive)
 	c.net.socket.close()
 	await until(func() -> bool: return c.net.lost >= 0, 5)
 	check(not paused and not c.words(), "a broken line doesn't matter to you")
-	check(await until(func() -> bool: return c.net.lost < 0, 5), "and comes back by itself")
+	check(await until(func() -> bool: return c.net.lost < 0, 5), "and the line comes back without help")
 	p.god = false
 	p.safe = 0
 	p.hurt(500, Vector3.ZERO)
@@ -997,7 +997,7 @@ func wings() -> void:
 	var p = a.player
 	p.god = true
 	await all_at("begin")
-	for id: String in ["drone", "kamikaze", "apache"]: # everybody sees what somebody has in the air
+	for id: String in ["drone", "kamikaze", "apache"]: # everybody sees what a friend has in the air
 		var kit = p.kit
 		kit.arena = a
 		if who == 0:
@@ -1008,19 +1008,19 @@ func wings() -> void:
 			kit.how = ""
 			await until(func() -> bool: return kit.flying[-1].look.is_visible_in_tree(), 8)
 		else:
-			check(await until(func() -> bool: return a.coop.mates[0].drones.size() == 1 and a.coop.mates[0].drones.values()[0][0].visible, 10), "ONE's %s is there" % id)
+			check(await until(func() -> bool: return a.coop.mates[0].drones.size() == 1 and a.coop.mates[0].drones.values()[0][0].visible, 10), "the %s of ONE is there" % id)
 		await wait(0.5)
-		if who and id == "drone": # as whoever flies it sees it, not with all four arms on one side
+		if who and id == "drone": # the same as the player who flies the drone sees the drone, not with all four arms on one side
 			var it: Node3D = a.coop.mates[0].drones.values()[0][0]
 			var rotors := range(4).map(func(k: int) -> Vector3: return it.global_basis.inverse() * (it.get_node("arm%d/rotor" % k).global_position - it.global_position))
-			check(rotors.reduce(func(sum: Vector3, r: Vector3) -> Vector3: return sum + r).length() < 0.3 and absf(it.scale.x - kit.Quad.GROWS) < 0.01, "with a rotor at each corner, and as big as it is %s" % [rotors])
+			check(rotors.reduce(func(sum: Vector3, r: Vector3) -> Vector3: return sum + r).length() < 0.3 and absf(it.scale.x - kit.Quad.GROWS) < 0.01, "with a rotor at each corner, and as big as the real drone %s" % [rotors])
 			a.coop.mates[0].shoots(it.global_position, it.global_position + Vector3(3, -4, 0))
 			await wait(0.3)
-			check((-it.get_node("gun").global_basis.z.normalized()).angle_to(Vector3(3, -4, 0)) < 0.1, "and its gun points where it shoots")
+			check((-it.get_node("gun").global_basis.z.normalized()).angle_to(Vector3(3, -4, 0)) < 0.1, "and the drone's gun points where the drone shoots")
 		await all_at(id)
 		if who == 0:
 			kit.flying[-1].queue_free()
-		check(who == 0 or await until(func() -> bool: return a.coop.mates[0].drones.is_empty(), 5), "and goes with it")
+		check(who == 0 or await until(func() -> bool: return a.coop.mates[0].drones.is_empty(), 5), "and the copy goes when the drone goes")
 		await all_at(id + " gone")
 	if who == 0:
 		for k in 4:
@@ -1038,8 +1038,8 @@ func wings() -> void:
 	check(await until(func() -> bool: return of_kind("gargoyle").size() == 1, 5), "a gargoyle comes")
 	var g = of_kind("gargoyle")[0]
 	check(await until(func() -> bool: return g.mood == "perch" and g.since > 0.6, 14), "and sits on a wall (%s)" % g.mood)
-	await all_at("it sits")
-	# The one it's after looks away, the other stares at it.
+	await all_at("the gargoyle sits")
+	# The player that the gargoyle is after looks away, the other player stares at the gargoyle.
 	var most := [0.0]
 	var from: Vector3 = g.position
 	for i in 60 * 5:
@@ -1054,7 +1054,7 @@ func wings() -> void:
 				from = g.position
 		else:
 			aim(p, p.camera.global_position * 2 - g.chest())
-	check(who == 1 or most[0] < 0.05 and g.mood == "perch", "it doesn't move while anybody looks (%.2f m, %s)" % [most[0], g.mood])
+	check(who == 1 or most[0] < 0.05 and g.mood == "perch", "the gargoyle doesn't move while anybody looks (%.2f m, %s)" % [most[0], g.mood])
 	await all_at("stared")
 	p.rotation.y += PI
 	check(await until(func() -> bool: return g.mood in ["wake", "dive", "stuck", "ground"], 14), "and goes on when nobody does (%s)" % g.mood)
@@ -1062,7 +1062,7 @@ func wings() -> void:
 	if g and is_instance_valid(g):
 		g.hurt(g.crust_full * 2 / 3 if g.crust > 0 else 1)
 	await wait(1)
-	check(not is_instance_valid(g) or g.crust <= 0, "both crack its stone")
+	check(not is_instance_valid(g) or g.crust <= 0, "both crack the gargoyle's stone")
 	await same("the gargoyle")
 	for e in a.coop.roll.values():
 		if e.whose == who:
@@ -1077,19 +1077,19 @@ func wings() -> void:
 	for h in of_kind("hurler"):
 		h.charge = 0.0
 	await wait(7)
-	check(of_kind("hurler").size() == 1, "it's there")
+	check(of_kind("hurler").size() == 1, "the hurler is there")
 	if who == 0:
 		for h in of_kind("hurler"):
 			h.sever(11, Vector3.UP)
-	check(await until(func() -> bool: return of_kind("hurler").all(func(h) -> bool: return h.pieces[11].has("gone") and h.pieces[13].has("gone")), 5), "an arm of its second pair comes off for everybody")
+	check(await until(func() -> bool: return of_kind("hurler").all(func(h) -> bool: return h.pieces[11].has("gone") and h.pieces[13].has("gone")), 5), "an arm of the hurler's second pair comes off for everybody")
 	await same("thrown about")
-	if who == 1: # it's gone with whoever it was after
+	if who == 1: # the hurler is gone with the player that the hurler was after
 		a.coop.net.socket.close()
 		await wait(0.2)
 	await wait(6)
-	await same("and somebody else has it")
+	await same("and another player has the hurler")
 
-# Parasites: out of a host, on a friend's face, off it again.
+# Parasites: out of a host, on a friend's face, off the face again.
 func faces() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1099,7 +1099,7 @@ func faces() -> void:
 	p.position = Vector3(12 + who * 6, 0, 16)
 	aim(p, Vector3(15, 1.6, 8) if who else Vector3(18, 1.6, 16))
 	await all_at("begin")
-	for k in 4: # shot off, thrown off, knifed, and down with it on your face
+	for k in 4: # shot off, thrown off, knifed, and down with the parasite on the player's face
 		if who == 0:
 			put("host", Vector3(17, 0, 10), 1)
 		await until(func() -> bool: return of_kind("host").size() == 1, 5)
@@ -1109,29 +1109,29 @@ func faces() -> void:
 		if who == 1:
 			var h = of_kind("host")[0]
 			h.hurt(h.health)
-		check(await until(func() -> bool: return of_kind("leech").size() == 1 and of_kind("host").is_empty(), 5), "it leaves its host for everybody")
+		check(await until(func() -> bool: return of_kind("leech").size() == 1 and of_kind("host").is_empty(), 5), "the parasite leaves the host for everybody")
 		if not of_kind("leech"):
 			return
 		var l = of_kind("leech")[0]
 		check(await until(func() -> bool: return not is_instance_valid(l) or l.on or l.shown == l.WORN, 12), "and gets TWO in the face")
-		await all_at("on their face %d" % k)
+		await all_at("on the face of TWO %d" % k)
 		await wait(0.4)
 		if not is_instance_valid(l):
-			check(false, "it's gone")
+			check(false, "the parasite is gone")
 			return
 		if who == 0:
 			var head: Vector3 = a.coop.mates[1].parts[-1].global_position
-			check(l.links[0].global_position.distance_to(head) < 0.8 and l.maw != null and l.visible, "ONE sees it there, with its mouth open (%.2f m off)" % l.links[0].global_position.distance_to(head))
+			check(l.links[0].global_position.distance_to(head) < 0.8 and l.maw != null and l.visible, "ONE sees the parasite there, with an open mouth (%.2f m off)" % l.links[0].global_position.distance_to(head))
 		await all_at("seen %d" % k)
 		match k:
 			0:
 				if who == 0:
 					l.hurt(500)
-				check(await until(func() -> bool: return of_kind("leech").is_empty() and p.leech == null, 4), "a friend can shoot it off")
+				check(await until(func() -> bool: return of_kind("leech").is_empty() and p.leech == null, 4), "a friend can shoot the parasite off")
 			1:
 				if who == 0:
 					l.launch(Vector3.FORWARD, 12)
-				check(await until(func() -> bool: return of_kind("leech").size() == 1 and l.whose == 0 and p.leech == null, 4), "or knock it off, and then it's after them")
+				check(await until(func() -> bool: return of_kind("leech").size() == 1 and l.whose == 0 and p.leech == null, 4), "or knock the parasite off, and then the parasite is after that friend")
 				await wait(0.5)
 				if who == 0 and is_instance_valid(l):
 					l.hurt(500)
@@ -1139,10 +1139,10 @@ func faces() -> void:
 			2:
 				if who == 1:
 					p.grip = 2.0
-				check(await until(func() -> bool: return not is_instance_valid(l) or l.in_hand or l.shown == l.HELD, 3), "it's in their hand")
+				check(await until(func() -> bool: return not is_instance_valid(l) or l.in_hand or l.shown == l.HELD, 3), "the parasite is in TWO's hand")
 				await wait(0.3)
 				if who == 0 and is_instance_valid(l):
-					check(l.links[0].global_position.distance_to(a.coop.mates[1].global_position + Vector3.UP * 1.3) < 1.0, "ONE sees it there (%s)" % (l.links[0].global_position - a.coop.mates[1].global_position))
+					check(l.links[0].global_position.distance_to(a.coop.mates[1].global_position + Vector3.UP * 1.3) < 1.0, "ONE sees the parasite there (%s)" % (l.links[0].global_position - a.coop.mates[1].global_position))
 				if who == 1:
 					for i in 60 * 4:
 						await physics_frame
@@ -1151,19 +1151,19 @@ func faces() -> void:
 							await frames(3)
 							Input.action_release("use")
 							break
-				check(await until(func() -> bool: return of_kind("leech").is_empty(), 7), "and the knife kills it for everybody")
+				check(await until(func() -> bool: return of_kind("leech").is_empty(), 7), "and the knife kills the parasite for everybody")
 				await wait(2)
 			3:
 				if who == 1:
 					p.safe = 0
 					p.hurt(500, p.position + Vector3.FORWARD)
-					check(not p.down, "nobody else can hurt you with it on your face")
+					check(not p.down, "no other enemy can hurt a player with a parasite on the face")
 					p.hurt(500, p.position + Vector3.FORWARD, true)
-					check(p.down and p.leech == null, "going down shakes it off")
+					check(p.down and p.leech == null, "going down shakes the parasite off")
 				await wait(1)
-				check(of_kind("leech").size() == 1, "and it's still alive")
+				check(of_kind("leech").size() == 1, "and the parasite is still alive")
 				await wait(3)
-				check(p.leech == null or who == 0, "it leaves you alone while you're down")
+				check(p.leech == null or who == 0, "the parasite leaves a player alone who is down")
 				p.god = true
 				for e in a.coop.roll.values():
 					e.hurt(500)
@@ -1171,7 +1171,7 @@ func faces() -> void:
 		p.bare = 99
 	await same("without parasites")
 
-# One of them shoots at a warhead.
+# ONE shoots at a warhead.
 func bang() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1179,7 +1179,7 @@ func bang() -> void:
 	a.to_spawn = 5
 	var p = a.player
 	p.position = Vector3(10 + who * 14, 0, 16)
-	p.god = true # the boss would get them first
+	p.god = true # the boss would get the players first
 	await all_at("begin")
 	if who == 0:
 		for k in 10:
@@ -1187,25 +1187,25 @@ func bang() -> void:
 		put("boss", Vector3(18, 0, 4), 1)
 		a.carriers.lays("bomb", Transform3D(Basis(Vector3.BACK, 1.5), Vector3(20, 0.5, 24)), Vector3.ZERO)
 	await wait(1.5)
-	check(get_nodes_in_group("warheads").size() == 1, "both see it")
+	check(get_nodes_in_group("warheads").size() == 1, "both see the warhead")
 	await all_at("there")
 	if who == 0:
 		p.position = Vector3(20, 0, 20)
 		get_first_node_in_group("warheads").shot()
-	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "one of them hits it, and it goes off for both")
+	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "a player hits the warhead, and the warhead goes off for both")
 	check(await until(func() -> bool: return get_nodes_in_group("warheads").is_empty(), 1), "there's only one for all")
 	await all_at("light")
 	var k = a.city.kaboom
 	FileAccess.open(notes + "/%d.way" % who, FileAccess.WRITE).store_string(var_to_str(k.way))
 	await wait(1)
 	check(k.way.distance_to(str_to_var(FileAccess.get_file_as_string(notes + "/%d.way" % (1 - who)))) < 0.01, "from the same side")
-	check(await until(func() -> bool: return k.over_you, 8), "it gets to both of them")
-	check(p.fall.how != "" and p.health > 0, "and throws them about (%s)" % p.fall.how)
+	check(await until(func() -> bool: return k.over_you, 8), "the blast gets to both players")
+	check(p.fall.how != "" and p.health > 0, "and throws the players about (%s)" % p.fall.how)
 	await wait(3)
-	check(a.coop.roll.size() == 1 and a.score >= 400, "nobody but the boss is left, and it pays both (%d left, score %d)" % [a.coop.roll.size(), a.score])
-	await same("after it")
+	check(a.coop.roll.size() == 1 and a.score >= 400, "nobody but the boss is left, and the KABOOM pays both (%d left, score %d)" % [a.coop.roll.size(), a.score])
+	await same("after the KABOOM")
 
-# Whatever one of them does, the other sees.
+# Whatever one player does, the other player sees.
 func shows() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1225,14 +1225,14 @@ func shows() -> void:
 			p.cooldown = 0
 			p.camera.rotation.x = 0
 		await wait(0.5)
-	var their := func(what: String) -> bool: # TWO sees one of these in the air
+	var their := func(what: String) -> bool: # TWO sees something of this kind in the air
 		return a.coop.mates.values().any(func(m) -> bool: return m.drones.values().any(func(d: Array) -> bool: return d[1] == what and d[0].visible))
 	var press := func(key: String, secs: float) -> void:
 		Input.action_press(key)
 		await wait(secs)
 		Input.action_release(key)
 
-	# The iron coffin: all of its parts, wherever they are, and nobody standing in it.
+	# The iron coffin: all parts of the coffin, wherever the parts are, and nobody standing in the coffin.
 	var suit = null
 	if who == 0:
 		suit = p.kit.Mech.new()
@@ -1240,13 +1240,13 @@ func shows() -> void:
 		a.game.add_child(suit)
 		p.kit.flying.append(suit)
 		suit.comes_down(Vector3(11, 0, 12))
-		check(await until(func() -> bool: return suit.mood == "open" and suit.lid > 1.5, 15), "it lands and opens")
+		check(await until(func() -> bool: return suit.mood == "open" and suit.lid > 1.5, 15), "the iron coffin lands and opens")
 	else:
 		check(await until(their.bind("mech_hull"), 5) and await until(their.bind("mech_jaw_low"), 2), "TWO sees the iron coffin come down")
 	await all_at("mech lands")
 	if who == 0:
 		suit.board()
-		check(await until(suit.worn, 20), "ONE is in it")
+		check(await until(suit.worn, 20), "ONE is in the iron coffin")
 		await press.call("forward", 1.0)
 		await wait(0.5)
 	await all_at("mech walks")
@@ -1254,24 +1254,24 @@ func shows() -> void:
 		pass
 	else:
 		var m = a.coop.mates.values()[0]
-		check(await until(func() -> bool: return not m.body.visible and their.call("mech_eye"), 5), "ONE is inside it, and its eyes light up")
+		check(await until(func() -> bool: return not m.body.visible and their.call("mech_eye"), 5), "ONE is inside the iron coffin, and the coffin's eyes light up")
 		await wait(0.5)
 		var hull: Array = m.drones.values().filter(func(d: Array) -> bool: return d[1] == "mech_hull")
 		var kinds := {}
 		for d: Array in m.drones.values():
 			kinds[d[1]] = kinds.get(d[1], 0) + 1
-		check(hull.size() == 1 and kinds.size() == 13 and kinds.mech_foot == 2 and (hull[0][0].global_position - m.global_position).length() < 1.3, "and it walks with them (%s)" % [kinds])
-		check(absf(m.sign.global_position.y - m.global_position.y - 2.7) < 0.35, "with their name over it (%.2f m up)" % (m.sign.global_position.y - m.global_position.y))
+		check(hull.size() == 1 and kinds.size() == 13 and kinds.mech_foot == 2 and (hull[0][0].global_position - m.global_position).length() < 1.3, "and the iron coffin walks with ONE (%s)" % [kinds])
+		check(absf(m.sign.global_position.y - m.global_position.y - 2.7) < 0.35, "with the name of ONE over the iron coffin (%.2f m up)" % (m.sign.global_position.y - m.global_position.y))
 	await all_at("mech seen")
 	if who == 0:
 		suit.go_critical()
-		check(await until(func() -> bool: return not is_instance_valid(suit), 15), "it goes up")
+		check(await until(func() -> bool: return not is_instance_valid(suit), 15), "the iron coffin goes up")
 		p.position = Vector3(10, 0, 16)
 		p.velocity = Vector3.ZERO
 		p.rotation.y = 0
 	else:
 		var m = a.coop.mates.values()[0]
-		check(await until(func() -> bool: return m.body.visible and not their.call("mech_hull"), 17), "and it's gone, and ONE is out of it")
+		check(await until(func() -> bool: return m.body.visible and not their.call("mech_hull"), 17), "and the iron coffin is gone, and ONE is out")
 	await all_at("mech gone")
 
 	await hold.call("ice")
@@ -1280,7 +1280,7 @@ func shows() -> void:
 		await press.call("shoot", 0.5)
 		put("walker", Vector3(20, 0, 5), 1)
 	else:
-		check(await until(func() -> bool: return p.smith.glazed.size() > 0, 5), "the other one's ice is on the floor (%d)" % p.smith.glazed.size())
+		check(await until(func() -> bool: return p.smith.glazed.size() > 0, 5), "the other player's ice is on the floor (%d)" % p.smith.glazed.size())
 		check(p.smith.on_ice(p.smith.glazed[0][0].global_position) and not p.smith.on_ice(p.smith.glazed[0][0].global_position, true), "and slippery, but not yours")
 	await all_at("ice")
 
@@ -1290,7 +1290,7 @@ func shows() -> void:
 		p.shoot(p.weapon())
 		await wait(1.5)
 	else:
-		check(await until(func() -> bool: return a.coop.seen > before + 8, 5), "their smoke hangs there for both (%d bursts)" % (a.coop.seen - before))
+		check(await until(func() -> bool: return a.coop.seen > before + 8, 5), "the smoke of ONE hangs there for both (%d bursts)" % (a.coop.seen - before))
 	await all_at("smoke")
 
 	await hold.call("tether")
@@ -1299,12 +1299,12 @@ func shows() -> void:
 		await press.call("aim", 0.1)
 		check(p.smith.sickle != null, "ONE throws the scythe")
 	else:
-		check(await until(their.bind("sickle"), 5), "and TWO sees it fly")
+		check(await until(their.bind("sickle"), 5), "and TWO sees the scythe fly")
 		await wait(0.15)
 		var m = a.coop.mates.values()[0]
 		var links = m.drones.values()[0][0].get_node("links").multimesh
-		check(links.visible_instance_count > 3 and not m.guns[0].get_child(-1).get_node("body").visible, "on its chain, and not in their hands any more (%d links)" % links.visible_instance_count)
-		check(await until(func() -> bool: return not their.call("sickle"), 5), "until it's back")
+		check(links.visible_instance_count > 3 and not m.guns[0].get_child(-1).get_node("body").visible, "on the chain, and not in the hands of ONE any more (%d links)" % links.visible_instance_count)
+		check(await until(func() -> bool: return not their.call("sickle"), 5), "until the scythe is back")
 	await all_at("scythe")
 
 	await hold.call("stone")
@@ -1314,7 +1314,7 @@ func shows() -> void:
 		await wait(1.2)
 		p.shoot(p.weapon())
 	else:
-		check(await until(their.bind("stone"), 5), "TWO sees it float")
+		check(await until(their.bind("stone"), 5), "TWO sees the stone float")
 		var it: Node3D = a.coop.mates.values()[0].drones.values()[0][0]
 		await wait(0.6)
 		var floated: Vector3 = it.global_position
@@ -1341,9 +1341,9 @@ func shows() -> void:
 	else:
 		check(await until(their.bind("rope"), 5), "and the rope of the winch")
 	await all_at("rope")
-	# Their gun and their hands
+	# The gun and the hands of ONE
 	await hold.call("bell")
-	var lay: Array = get_nodes_in_group("gibs").map(func(g: Node) -> int: return g.get_instance_id()) # some of it rots away meanwhile, so counting doesn't help
+	var lay: Array = get_nodes_in_group("gibs").map(func(g: Node) -> int: return g.get_instance_id()) # some gibs rot away meanwhile, so counting doesn't help
 	if who == 0:
 		p.weapon().ammo = 0
 		await wait(1.6)
@@ -1355,7 +1355,7 @@ func shows() -> void:
 				if rest[3]:
 					moved[String(rest[0].name)] = true
 			return moved.has("mag") and moved.has("left") and moved.has("slide") and moved.has("bell"), 4)
-		check(moved.has("mag") and moved.has("left") and moved.has("slide") and moved.has("bell"), "TWO sees them reload, and the bell swing %s" % [moved.keys()])
+		check(moved.has("mag") and moved.has("left") and moved.has("slide") and moved.has("bell"), "TWO sees ONE reload, and the bell swing %s" % [moved.keys()])
 		check(await until(func() -> bool: return get_nodes_in_group("gibs").any(func(g: Node3D) -> bool: return g.get_instance_id() not in lay and g.position.distance_to(m.position) < 3), 2), "and the old magazine fall")
 	await all_at("reload")
 	if who == 0:
@@ -1363,16 +1363,16 @@ func shows() -> void:
 		await wait(2.6)
 	else:
 		var m = a.coop.mates.values()[0]
-		check(await until(func() -> bool: return m.loose.keys().any(func(k: int) -> bool: return k >= m.LOOSE.size() and m.loose[k].visible), 5), "TWO sees the can they drink from")
+		check(await until(func() -> bool: return m.loose.keys().any(func(k: int) -> bool: return k >= m.LOOSE.size() and m.loose[k].visible), 5), "TWO sees the can that ONE drinks from")
 		await wait(0.4)
 		check(m.loose.has(2) and m.loose.has(3) and not m.guns[0].visible, "in both hands, with the gun put away")
-		check(await until(func() -> bool: return not m.loose.values().any(func(n) -> bool: return n.visible), 5), "until it's empty")
+		check(await until(func() -> bool: return not m.loose.values().any(func(n) -> bool: return n.visible), 5), "until the can is empty")
 	await all_at("soda")
 
-	# What they do to zombies, alive and dead
+	# What one player does to zombies, alive and dead, on the other player's screen
 	await hold.call("slug")
 	var e: Node3D
-	if who == 0: # whoever is left from before
+	if who == 0: # zombies left from before
 		for old in a.coop.roll.values():
 			old.hurt(1000000)
 	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "nobody is left")
@@ -1407,19 +1407,19 @@ func shows() -> void:
 		e = a.coop.roll.values()[0]
 		p.position = e.position + Vector3(0, 0, 1.7)
 		p.rotation.y = 0
-		e.max_health = 10 # or whoever loses only his legs would have 2000 again
+		e.max_health = 10 # or a zombie that loses only the legs would have 2000 again
 		e.health = 10
 		e.told = 10
 		for k in 8:
-			if is_instance_valid(e): # it moves on, or lies somewhere else by now
+			if is_instance_valid(e): # the zombie moves on, or lies somewhere else by now
 				p.position = Vector3(e.position.x, p.position.y, e.position.z + 1.5)
 			if e.health > 0 or e.pieces.size() <= 11:
-				aim(p, e.pieces[0].mesh.global_position) # or the blade goes over him
+				aim(p, e.pieces[0].mesh.global_position) # or the blade goes over the zombie
 				p.reap(p.weapon().stats, 0)
 				a.coop.net.speak(a.coop.looks()) # that goes out at once, and the next message much later
 				a.coop.net.paced = -0.3
 			await wait(0.35)
-	check(await until(func() -> bool: return is_instance_valid(e) and e.health <= 0 and e.pieces.size() > 11, 5), "and it cut in half (%d pieces)" % (e.pieces.size() if is_instance_valid(e) else 0))
+	check(await until(func() -> bool: return is_instance_valid(e) and e.health <= 0 and e.pieces.size() > 11, 5), "and the zombie cut in half (%d pieces)" % (e.pieces.size() if is_instance_valid(e) else 0))
 	await all_at("cut")
 	await wait(1.5)
 	if who == 0 and is_instance_valid(e):
@@ -1430,7 +1430,7 @@ func shows() -> void:
 	await all_at("carried")
 	if is_instance_valid(e) and e.parts:
 		var there: Vector3 = str_to_var(FileAccess.get_file_as_string(notes + "/lies"))
-		check(await until(func() -> bool: return is_instance_valid(e) and e.parts and e.parts[0].position.distance_to(there) < 1.5, 1), "and the body carried about (%.1f m from where it should be)" % (e.parts[0].position.distance_to(there) if is_instance_valid(e) and e.parts else INF)) # it swings about there
+		check(await until(func() -> bool: return is_instance_valid(e) and e.parts and e.parts[0].position.distance_to(there) < 1.5, 1), "and the body carried about (%.1f m from where the body should be)" % (e.parts[0].position.distance_to(there) if is_instance_valid(e) and e.parts else INF)) # the body swings about there
 	await wait(2)
 	await hold.call("feathers")
 	if who == 0:
@@ -1450,13 +1450,13 @@ func shows() -> void:
 		p.shoot(p.weapon())
 		check(get_nodes_in_group("chains").size() == 1, "ONE shoots the chain")
 	else:
-		check(await until(func() -> bool: return get_nodes_in_group("chains").any(func(x) -> bool: return x.theirs), 4), "TWO sees it")
-		check(await until(func() -> bool: return get_nodes_in_group("chains").is_empty(), 20), "and it goes")
+		check(await until(func() -> bool: return get_nodes_in_group("chains").any(func(x) -> bool: return x.theirs), 4), "TWO sees the chain")
+		check(await until(func() -> bool: return get_nodes_in_group("chains").is_empty(), 20), "and the chain goes")
 	await all_at("chain")
 	await wait(1)
 	check(a.coop.mates.size() == 1 and not a.over, "and both go on")
 
-# One of them in ONE's fist: TWO sees it there, can shoot it there, and can take it away.
+# A zombie in the fist of ONE: TWO sees the zombie there, can shoot the zombie there, and can take the zombie away.
 func grip() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1466,7 +1466,7 @@ func grip() -> void:
 	a.to_spawn = 5
 	var p = a.player
 	p.god = true
-	if "drop_due" in a: # a KABOOM right where one died would have everybody on their back later
+	if "drop_due" in a: # a KABOOM right where a zombie died would have everybody lying on the floor later
 		a.drop_due = false
 	p.position = Vector3(18, 0, 16 + who * 5)
 	p.rotation.y = 0
@@ -1477,57 +1477,57 @@ func grip() -> void:
 	var mate := func(): return a.coop.mates.values()[0]
 	var held := func() -> bool: return p.holds.has("throat")
 	await all_at("begin")
-	for k in 3: # whoever had come before the other one was there
+	for k in 3: # zombies that had come before the other player was there
 		for e in a.coop.roll.values():
 			e.hurt(99999)
 		await wait(0.5)
 	await all_at("empty")
 	for round in 3:
 		var e = null
-		if who == 0: # they belong to whoever they're after, but that's no reason not to grab one
+		if who == 0: # a zombie belongs to the player that the zombie is after, but a player may still grab a friend's zombie
 			e = put("walker", p.position + Vector3(0, 0, -1.4), round % 2)
 			e.speed = 0
 			e.health = 100000
 			e.max_health = 100000
-		check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's one of them")
+		check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's one zombie")
 		await all_at("there %d" % round)
 		if who == 0:
 			await wait(0.3)
 			e.position = p.position + Vector3(0, 0, -1.4)
 			await tap.call("use")
-			check(await until(func() -> bool: return held.call() and p.limbs.out >= 1, 3) and a.coop.mine(e), "ONE has it by the throat, whoever it was after")
+			check(await until(func() -> bool: return held.call() and p.limbs.out >= 1, 3) and a.coop.mine(e), "ONE has the zombie by the throat, whichever player the zombie was after")
 			await wait(0.8)
 			await all_at("held %d" % round)
 		else:
 			await all_at("held %d" % round)
 			await wait(0.4)
 			if not a.coop.roll:
-				check(false, "TWO has lost it, %d mates, floor %d" % [a.coop.mates.size(), a.wave])
+				check(false, "TWO has lost the zombie, %d mates, floor %d" % [a.coop.mates.size(), a.wave])
 				return
 			e = a.coop.roll.values()[0]
 			var fist: Node3D = mate.call().loose.get(2)
 			var off: float = fist.global_position.distance_to(e.pieces[1].node.global_position) if fist and fist.visible else 9.0
-			check(off < 0.28 and not mate.call().guns[0].get_child(-1).get_node("left").visible, "TWO sees it in ONE's fist (%.2f m from its neck), and only one hand on the gun" % off)
+			check(off < 0.28 and not mate.call().guns[0].get_child(-1).get_node("left").visible, "TWO sees the zombie in the fist of ONE (%.2f m from the neck), and only one hand on the gun" % off)
 		await all_at("seen %d" % round)
 		match round:
 			0: # shot there
 				if who == 1:
 					e.hurt(999999, true)
 				else:
-					check(await until(func() -> bool: return not held.call(), 4), "TWO shoots it, and it's out of ONE's hand")
+					check(await until(func() -> bool: return not held.call(), 4), "TWO shoots the zombie, and the zombie is out of the hand of ONE")
 			1: # taken away
 				if who == 1:
 					p.position = Vector3(e.position.x, 0, e.position.z - 1.2)
 					p.rotation.y = PI
 					await wait(0.3)
 					await tap.call("use")
-					check(await until(func() -> bool: return held.call() and a.coop.mine(e), 3), "TWO takes it")
+					check(await until(func() -> bool: return held.call() and a.coop.mine(e), 3), "TWO takes the zombie")
 				else:
-					check(await until(func() -> bool: return not held.call(), 5) and p.one.much < 1.01, "and ONE has it no longer")
+					check(await until(func() -> bool: return not held.call(), 5) and p.one.much < 1.01, "and ONE has the zombie no longer")
 				await all_at("taken")
 				await wait(1.0)
-				check(held.call() == (who == 1) and a.coop.roll.size() == 1, "only one of them holds it (%s, %s)" % [p.holds.now(), a.coop.roll.values().map(func(z) -> String: return "%s of %d" % [z.kind, z.whose])])
-				await all_at("one of them")
+				check(held.call() == (who == 1) and a.coop.roll.size() == 1, "only one player holds the zombie (%s, %s)" % [p.holds.now(), a.coop.roll.values().map(func(z) -> String: return "%s of %d" % [z.kind, z.whose])])
+				await all_at("only one holds the zombie")
 				if who == 1:
 					e.hurt(999999)
 				p.position = Vector3(18, 0, 16 + who * 5)
@@ -1536,15 +1536,15 @@ func grip() -> void:
 				if who == 0:
 					await tap.call("melee")
 					await wait(0.5)
-					check(not held.call(), "ONE kicks it off")
+					check(not held.call(), "ONE kicks the zombie off")
 				else:
 					var from: Vector3 = e.position
-					check(await until(func() -> bool: return e.position.distance_to(from) > 2.5, 5), "and TWO sees it fly")
+					check(await until(func() -> bool: return e.position.distance_to(from) > 2.5, 5), "and TWO sees the zombie fly")
 				await all_at("kicked")
 				if who == 0:
 					e.hurt(999999)
 		await until(func() -> bool: return a.coop.roll.is_empty(), 6)
-		check(a.coop.roll.is_empty(), "it's dead for both")
+		check(a.coop.roll.is_empty(), "the zombie is dead for both")
 		await all_at("over %d" % round)
 	# What's left in a hand
 	var Club: GDScript = load("res://game/club.gd")
@@ -1557,22 +1557,22 @@ func grip() -> void:
 		var m: Node3D = mate.call()
 		var which: int = m.LOOSE.find(part.rstrip("1"))
 		if who == 1:
-			check(await until(func() -> bool: return m.loose.has(which) and m.loose[which].visible and m.loose[which].get_meta("code") == 149, 3), "TWO sees the %s in ONE's hand" % part)
+			check(await until(func() -> bool: return m.loose.has(which) and m.loose[which].visible and m.loose[which].get_meta("code") == 149, 3), "TWO sees the %s in the hand of ONE" % part)
 			var fist: Node3D = m.loose.get(2)
-			check(fist and fist.visible and fist.global_position.distance_to(m.loose[which].global_position) < 0.4, "and the hand is on it")
+			check(fist and fist.visible and fist.global_position.distance_to(m.loose[which].global_position) < 0.4, "and the hand is on the limb")
 		await all_at("seen " + part)
 		if who == 0:
 			club.code += 1
 			club.dress(club.upper, part.rstrip("1"), club.code)
 		else:
-			check(await until(func() -> bool: return m.loose[which].get_meta("code") == 150, 3), "and that there's less of it now")
+			check(await until(func() -> bool: return m.loose[which].get_meta("code") == 150, 3), "and that there's less of the limb now")
 		await all_at("less " + part)
 		if who == 0:
 			p.holds.drop("club")
 		else:
-			check(await until(func() -> bool: return not m.loose[which].visible, 3), "and it's gone when they drop it")
+			check(await until(func() -> bool: return not m.loose[which].visible, 3), "and the limb is gone when ONE drops the limb")
 		await all_at("gone " + part)
-	# Somebody else's arm, that ONE shoots off a brute and nails on
+	# A brute's arm, that ONE shoots off and nails on
 	var lying := func() -> Array: return get_nodes_in_group("arms").filter(func(b: Node) -> bool: return b.get_meta("arm").kind == "brute" and not b.is_queued_for_deletion())
 	if who == 0:
 		var big = put("brute", p.position + Vector3(0, 0, -7.0), 0)
@@ -1584,23 +1584,23 @@ func grip() -> void:
 		var big = a.coop.roll.values()[0]
 		big.sever(3, Vector3.UP * 2)
 		big.lose(3)
-	check(await until(func() -> bool: return lying.call().size() == 1, 5), "its arm lies there for both")
-	await all_at("it lies there")
+	check(await until(func() -> bool: return lying.call().size() == 1, 5), "the brute's arm lies there for both")
+	await all_at("the arm lies there")
 	if who == 0:
 		lying.call()[0].position = p.position + Vector3(0, 0.4, -1.2)
 		await wait(0.2)
 		var before := [lying.call().size(), p.holds.now(), p.fall.how, p.health]
 		p.graft.takes(lying.call()[0])
 		var began: String = p.graft.how
-		check(await until(func() -> bool: return p.graft.how == "on", 6), "ONE nails it on (%s: %s, and %s, %s, %d)" % [before, began, p.holds.now(), p.fall.how, p.health])
+		check(await until(func() -> bool: return p.graft.how == "on", 6), "ONE nails the arm on (%s: %s, and %s, %s, %d)" % [before, began, p.holds.now(), p.fall.how, p.health])
 		p.graft.wakes = 60
 	else:
-		check(await until(func() -> bool: return lying.call().is_empty() and mate.call().arm.has("upper"), 9), "and TWO can't have it any more")
-	await all_at("it's on")
+		check(await until(func() -> bool: return lying.call().is_empty() and mate.call().arm.has("upper"), 9), "and TWO can't have the arm any more")
+	await all_at("the arm is on")
 	await wait(0.6)
 	if who == 1:
 		var fist: Node3D = mate.call().loose.get(mate.call().LOOSE.find("graft lower"))
-		check(fist != null and fist.visible and fist.get_child(0).mesh and fist.global_position.distance_to(mate.call().global_position + Vector3.UP) < 1.8, "TWO sees it on ONE")
+		check(fist != null and fist.visible and fist.get_child(0).mesh and fist.global_position.distance_to(mate.call().global_position + Vector3.UP) < 1.8, "TWO sees the arm on ONE")
 	await all_at("seen on")
 	if who == 0:
 		for k in 3:
@@ -1612,8 +1612,8 @@ func grip() -> void:
 	else:
 		var had: int = mate.call().arm.lower.cells.count(1) if mate.call().arm else 0
 		await all_at("worn")
-		check(await until(func() -> bool: return mate.call().arm.is_empty() or mate.call().arm.lower.cells.count(1) < had, 4), "with less of it after some blows")
-		check(await until(func() -> bool: return mate.call().arm.is_empty(), 5), "and then it's gone")
+		check(await until(func() -> bool: return mate.call().arm.is_empty() or mate.call().arm.lower.cells.count(1) < had, 4), "with less of the arm after some blows")
+		check(await until(func() -> bool: return mate.call().arm.is_empty(), 5), "and then the arm is gone")
 	await all_at("no arm")
 	# Shot at the shoulder: whatever is left up there, what falls is one arm, and the same one for both
 	var same := 0
@@ -1674,7 +1674,7 @@ func hammer(tap: Callable) -> void:
 		await tap.call("use")
 		await wait(0.12)
 
-# One hangs from the edge, and the other sees that, takes them by the wrist, pulls them up, or lets go.
+# ONE hangs from the edge, and TWO sees that, takes ONE by the wrist, pulls ONE up, or lets go.
 func hangs() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1693,7 +1693,7 @@ func hangs() -> void:
 	var there: Array = p.edge.nearest()
 	await wait(0.5)
 	await all_at("begin")
-	# Down with friends, they still drag you: first somebody has to get him off you.
+	# Down with friends, a zombie still drags the player: first a friend has to get the zombie off the player.
 	if who == 1:
 		p.position = Vector3(26, 0, 20)
 	await wait(0.5)
@@ -1707,10 +1707,10 @@ func hangs() -> void:
 		p.health = 5
 		p.safe = -1
 		p.hurt(50, e.position)
-		check(p.down and p.last.how == "drags", "ONE is on their back")
-		check(await until(func() -> bool: return p.last.lead() != null, 6), "and somebody has their ankle")
+		check(p.down and p.last.how == "drags", "ONE lies on the floor")
+		check(await until(func() -> bool: return p.last.lead() != null, 6), "and a zombie has ONE by the ankle")
 		var at: Vector3 = p.position
-		check(await until(func() -> bool: return p.last.lead() == null, 20) and p.position.distance_to(at) > 0.3, "who drags them, until TWO has shot him (%.1f m)" % p.position.distance_to(at))
+		check(await until(func() -> bool: return p.last.lead() == null, 20) and p.position.distance_to(at) > 0.3, "a zombie drags ONE, until TWO has shot the zombie (%.1f m)" % p.position.distance_to(at))
 		check(await until(func() -> bool: return not p.down, 15) and p.last.how == "" and p.health == 40, "TWO gets ONE up")
 		p.fall.how = ""
 		p.god = true
@@ -1720,7 +1720,7 @@ func hangs() -> void:
 		check(await until(func() -> bool: return mate.call().global_position.distance_to(from) > 0.8, 12), "and being dragged off")
 		p.position = mate.call().global_position + Vector3(0, 0.05, 1.2)
 		await wait(0.5)
-		check(a.coop.helping == 0 and a.coop.words() and "DRAGGED" in a.coop.words()[0], "standing beside them doesn't help as long as he has them, and TWO is told so (%.1f, %s)" % [a.coop.helping, a.coop.words()])
+		check(a.coop.helping == 0 and a.coop.words() and "DRAGGED" in a.coop.words()[0], "standing beside ONE doesn't help as long as the zombie has ONE, and TWO is told so (%.1f, %s)" % [a.coop.helping, a.coop.words()])
 		for e in a.coop.roll.values():
 			e.hurt(9999)
 		await until(func() -> bool:
@@ -1750,7 +1750,7 @@ func hangs() -> void:
 			0: # up you come
 				if who == 1:
 					await tap.call("use")
-					check(await until(func() -> bool: return p.edge.helping != null, 2), "TWO takes ONE's wrist")
+					check(await until(func() -> bool: return p.edge.helping != null, 2), "TWO takes the wrist of ONE")
 					hammers = true
 					hammer(tap)
 					var off := 9.0
@@ -1759,11 +1759,11 @@ func hangs() -> void:
 						off = minf(off, p.limbs.palm.global_position.distance_to(p.edge.helping.theirs()) if p.edge.helping else 9.0)
 						if off < 0.2:
 							break
-					check(off < 0.25 and p.holds.one_hand() and p.holds.can_you(p.holds.SHOOT), "and really has it, with the other hand free (%.2f m)" % off)
+					check(off < 0.25 and p.holds.one_hand() and p.holds.can_you(p.holds.SHOOT), "and really has the wrist, with the other hand free (%.2f m)" % off)
 					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 5) and p.edge.helping == null and not mate.call().hanging, "until ONE is up, however much TWO hammers F")
 					hammers = false
 				else:
-					check(await until(func() -> bool: return p.edge.by >= 0, 5), "ONE feels it")
+					check(await until(func() -> bool: return p.edge.by >= 0, 5), "ONE feels the hand")
 					check(await until(func() -> bool: return p.edge.how == "", 4) and p.is_on_floor(), "and is on the roof again")
 			1: # or down you go
 				if who == 1:
@@ -1772,7 +1772,7 @@ func hangs() -> void:
 					Input.action_press("use")
 					await wait(0.6)
 					check(p.edge.helping != null and p.edge.helping.gone < 0 and p.limbs.grips, "TWO still has ONE while F is only down for a moment")
-					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 1.2) and p.edge.helping != null and not p.limbs.grips, "keep it down, and TWO opens that hand")
+					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 1.2) and p.edge.helping != null and not p.limbs.grips, "keep F down, and TWO opens that hand")
 					Input.action_release("use")
 					var high: float = mate.call().parts[-1].global_position.y
 					await wait(1.0)
@@ -1788,8 +1788,8 @@ func hangs() -> void:
 					check(await until(func() -> bool: return p.edge.helping == null or p.edge.helping.gone >= 0, 12) and p.edge.helping == null and not mate.call().hanging, "and hauls until ONE is up, hammering F all the while")
 					hammers = false
 				else:
-					check(await until(func() -> bool: return p.last.sunk > 4, 5) and p.edge.hangs(), "ONE falls onto a cradle, and hangs from its rope")
-					check(await until(func() -> bool: return p.last.pullers.size() == 1, 6), "somebody has the other end")
+					check(await until(func() -> bool: return p.last.sunk > 4, 5) and p.edge.hangs(), "ONE falls onto a cradle, and hangs from the cradle's rope")
+					check(await until(func() -> bool: return p.last.pullers.size() == 1, 6), "a friend has the other end")
 					check(await until(func() -> bool: return p.edge.how == "", 12) and a.is_roof(p.position) and p.last.sunk == 0, "and ONE is up")
 					p.edge.grip = 1.0
 					p.edge.goes(there[1], "blow") # and once more, with nobody there
@@ -1829,7 +1829,7 @@ func hangs() -> void:
 		p.edge.grip = 1.0
 		await wait(0.6)
 		p.edge.goes(there[1], "push")
-		check(await until(func() -> bool: return p.edge.by >= 0, 2.5), "somebody has ONE as soon as they hang there")
+		check(await until(func() -> bool: return p.edge.by >= 0, 2.5), "a friend has ONE as soon as ONE hangs there")
 		check(await until(func() -> bool: return p.edge.how == "", 4) and p.is_on_floor(), "and pulls ONE up")
 	else:
 		p.position = there[0] - there[1].off * 1.0
@@ -1870,7 +1870,7 @@ func hangs() -> void:
 	p.god = false
 	a.to_spawn = 5
 	p.last.lies_there()
-	check(await until(func() -> bool: return p.last.together, 10) and p.last.how == "swept" and p.last.lies(), "nobody is left standing, and they have all of you")
+	check(await until(func() -> bool: return p.last.together, 10) and p.last.how == "swept" and p.last.lies(), "nobody is left standing, and the zombies have both players")
 	check(await until(func() -> bool: return p.last.how == "falls", 6) and not a.over and not p.down, "and fall")
 	await wait(0.8)
 	var other = mate.call()
@@ -1882,7 +1882,7 @@ func hangs() -> void:
 		p.edge.turned = 1.0
 		Input.action_press("forward")
 		Input.action_press("use")
-	check(await until(func() -> bool: return a.wave == 1 or a.over, 12) and not a.over, "one of you gets in, and the other with them")
+	check(await until(func() -> bool: return a.wave == 1 or a.over, 12) and not a.over, "one player gets in, and the other player too")
 	Input.action_release("forward")
 	Input.action_release("use")
 	await wait(1.0)
@@ -1903,7 +1903,7 @@ func hangs() -> void:
 		e.hurt(9999)
 	await all_at("up again")
 	there = p.edge.nearest()
-	# Somebody who's gone leaves nobody hanging by their hand
+	# A player who's gone leaves nobody hanging by the hand
 	if who == 0:
 		p.position = there[0]
 		await wait(0.3)
@@ -1922,7 +1922,7 @@ func hangs() -> void:
 		await wait(1.0)
 	await all_at("end")
 
-# ONE has an arm in the mystery box: TWO sees that, sees what moves in there, can't use it, and pulls ONE out by the collar.
+# ONE has an arm in the mystery box: TWO sees that, sees what moves in there, can't use the box, and pulls ONE out by the collar.
 func reach() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1937,12 +1937,12 @@ func reach() -> void:
 	p.rotation.y = 0
 	var mate := func(): return a.coop.mates.values()[0]
 	await wait(1.4)
-	await until(func() -> bool: return box.position.y > -0.01, 5) # it comes up out of the floor
+	await until(func() -> bool: return box.position.y > -0.01, 5) # the box comes up out of the floor
 	await all_at("begin")
 	a.cash = 2000
 	for round in 2:
 		if who == 0:
-			for k in 4: # until it's noticed
+			for k in 4: # until the game notices the key
 				Input.action_press("use")
 				if await until(func() -> bool: return p.reach.how == "in", 1):
 					break
@@ -1957,7 +1957,7 @@ func reach() -> void:
 		await all_at("in %d" % round)
 		if who == 1:
 			var fist: Node3D = mate.call().loose.get(2)
-			check(await until(func() -> bool: return mate.call().reaches, 3) and fist and fist.visible and box.to_local(fist.global_position).z < 0.4 and absf(box.to_local(fist.global_position).x - 0.21) < 0.25, "TWO sees ONE's arm in the box")
+			check(await until(func() -> bool: return mate.call().reaches, 3) and fist and fist.visible and box.to_local(fist.global_position).z < 0.4 and absf(box.to_local(fist.global_position).x - 0.21) < 0.25, "TWO sees the arm of ONE in the box")
 			check(not box.prompt().begins_with("[F]"), "and can't put another one in there (%s)" % box.prompt())
 		await all_at("seen %d" % round)
 		if round == 0:
@@ -1978,18 +1978,18 @@ func reach() -> void:
 				Input.action_press("use")
 				await frames(2)
 				Input.action_release("use")
-				check(await until(func() -> bool: return mate.call().loose.has(hands) and mate.call().loose[hands].visible, 4), "and out it comes, with what ONE had in there")
-				check(await until(func() -> bool: return mate.call().held.begins_with("tesla"), 5) and p.guns.all(func(g) -> bool: return g.id != "tesla"), "which is ONE's")
+				check(await until(func() -> bool: return mate.call().loose.has(hands) and mate.call().loose[hands].visible, 4), "and out comes the arm, with what ONE had in there")
+				check(await until(func() -> bool: return mate.call().held.begins_with("tesla"), 5) and p.guns.all(func(g) -> bool: return g.id != "tesla"), "and the gun belongs to ONE")
 				check(await until(func() -> bool: return p.holds.now().is_empty() and p.reach.collar == null, 2), "and TWO has both hands again")
 				p.position = Vector3(18.1, 0, 19.5)
 			else:
-				check(await until(func() -> bool: return p.weapon().id == "tesla", 6), "ONE has it")
+				check(await until(func() -> bool: return p.weapon().id == "tesla", 6), "ONE has the gun")
 				Input.action_release("use")
 				p.position = Vector3(18.1, 0, 13.5)
 			await all_at("out")
 			await wait(0.5)
 			continue
-		if who == 0: # it holds its breath
+		if who == 0: # the thing in the box holds a breath
 			p.reach.dark.chased = {what = "steel", id = "tesla", level = 0}
 			p.reach.dark.chase_at = 0.0
 			p.reach.dark.wait = 0.0
@@ -1998,7 +1998,7 @@ func reach() -> void:
 			p.reach.dark.wakes = 0.0
 			await frames(3)
 			p.reach.dark.breath = 1e6
-		check(await until(func() -> bool: return box.hole.hushed, 3), "both see it hold its breath")
+		check(await until(func() -> bool: return box.hole.hushed, 3), "both see the thing in the box hold a breath")
 		await all_at("hushed")
 		if who == 0: # and then ONE is gone, just like that
 			a.coop.end()
@@ -2007,7 +2007,7 @@ func reach() -> void:
 			Input.action_release("use")
 		else:
 			check(await until(func() -> bool: return a.coop.mates.is_empty(), 12), "ONE is gone")
-			check(box.prompt().begins_with("[F]"), "and the box doesn't think there's still an arm in it (%s)" % box.prompt())
+			check(box.prompt().begins_with("[F]"), "and the box doesn't think there's still an arm inside (%s)" % box.prompt())
 			check(await until(func() -> bool: return not box.hole.hushed and box.hole.what == "", 3), "and doesn't go on as if there were")
 	await all_at("end")
 # Up on the edge, pushed by a friend, and all the way down: both of you see the same car blink.
@@ -2029,7 +2029,7 @@ func over() -> void:
 			rims.append(a.cell_center(at.x, at.y) + Vector3(0, 0, -0.3))
 	check(rims.size() > 5, "there's an edge")
 	await all_at("begin")
-	for k in 5: # whose he is, and who sends him over: 0 the same one, 1 a friend's push, 2 a friend's shot, 3 nobody, 4 he's on ONE's arm and TWO shoots him off it
+	for k in 5: # whose zombie, and who sends the zombie over: 0 the same player, 1 a friend's push, 2 a friend's shot, 3 nobody, 4 the zombie is on the arm of ONE and TWO shoots the zombie off the arm
 		var whose := k % 2
 		if who == 0:
 			var e = put("walker", rims[k + 1], whose)
@@ -2046,20 +2046,20 @@ func over() -> void:
 		var gone: int = st.fell
 		var its: int = e.tag
 		if who == whose:
-			e.rotation.y = PI if k != 1 else 0.0 # backwards, or on his belly
+			e.rotation.y = PI if k != 1 else 0.0 # backwards, or belly down
 			e.stagger(Vector3.FORWARD, 6)
-			check(e.upset != null, "it's up on the edge")
+			check(e.upset != null, "the zombie is up on the edge")
 			e.upset.saves = false
 			e.upset.time = 1.0 if k == 3 else 5.0
 		await wait(0.9)
-		check(is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), "both see it up there (%.1f m)" % (e.position.y if is_instance_valid(e) else 0.0))
+		check(is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), "both see the zombie up there (%.1f m)" % (e.position.y if is_instance_valid(e) else 0.0))
 		await all_at("up %d" % k)
 		var cash: int = a.cash
 		if k == 0 and who == 0 or k == 1 and who == 0:
 			var had: float = e.position.y
 			e.stagger(Vector3.FORWARD, 8)
 			await physics_frame
-			check(e.upset != null and absf(e.position.y - had) < 0.3, "it goes from where it hangs (%.1f and %.1f m)" % [had, e.position.y])
+			check(e.upset != null and absf(e.position.y - had) < 0.3, "the zombie goes from where the zombie hangs (%.1f and %.1f m)" % [had, e.position.y])
 		elif k == 2 and who == 1:
 			e.hurt(10)
 			await physics_frame
@@ -2068,20 +2068,20 @@ func over() -> void:
 			p.position = rims[k + 1] + Vector3(0, 0, 0.9)
 			e.upset.grabs(p)
 			await wait(0.8)
-			check(p.holds.has("sleeve"), "he has hold of ONE")
+			check(p.holds.has("sleeve"), "the zombie has hold of ONE")
 			await all_at("arm")
-			check(await until(func() -> bool: return not p.holds.has("sleeve"), 4) and p.dragged == Vector3.ZERO and not p.limbs.place.is_valid(), "and lets go when TWO shoots him")
+			check(await until(func() -> bool: return not p.holds.has("sleeve"), 4) and p.dragged == Vector3.ZERO and not p.limbs.place.is_valid(), "and lets go when TWO shoots the zombie")
 		elif k == 4:
 			await all_at("arm")
 			await wait(0.4)
-			check(e.position.y < 0.2, "TWO sees him hang from ONE's arm (%.1f m)" % e.position.y)
+			check(e.position.y < 0.2, "TWO sees the zombie hang from the arm of ONE (%.1f m)" % e.position.y)
 			e.hurt(10)
-		check(await until(func() -> bool: return a.coop.roll.is_empty(), 8), "and it's gone for both")
+		check(await until(func() -> bool: return a.coop.roll.is_empty(), 8), "and the zombie is gone for both")
 		await wait(0.3)
-		var ledge: bool = a.debt.climbing.any(func(r) -> bool: return r.tag == its and r.held) # it caught one on the way
-		check(st.fell == gone + int(not ledge), "both see it fall, once (%d%s)" % [st.fell - gone, ", it holds on to a ledge" if ledge else ""])
+		var ledge: bool = a.debt.climbing.any(func(r) -> bool: return r.tag == its and r.held) # the zombie caught a ledge on the way
+		check(st.fell == gone + int(not ledge), "both see the zombie fall, once (%d%s)" % [st.fell - gone, ", the zombie holds on to a ledge" if ledge else ""])
 		if k == 1:
-			check((a.cash > cash) == (who == 0), "whoever pushed it is paid for it (%d)" % (a.cash - cash))
+			check((a.cash > cash) == (who == 0), "the player who pushed the zombie is paid for the zombie (%d)" % (a.cash - cash))
 		await until(func() -> bool: return st.falling.is_empty(), 12)
 		await wait(0.3)
 		await all_at("down %d" % k)
@@ -2089,8 +2089,8 @@ func over() -> void:
 	await all_at("street")
 	var one: Array = str_to_var(FileAccess.get_file_as_string(notes + "/0.street"))
 	var two: Array = str_to_var(FileAccess.get_file_as_string(notes + "/1.street"))
-	check(one == two and one.size() > 0, "and it's the same cars for both (%s and %s)" % [one, two])
-	# A blow that goes on without you, on the other one's screen
+	check(one == two and one.size() > 0, "and the same cars blink for both (%s and %s)" % [one, two])
+	# A blow that goes on without the player, on the other player's screen
 	if who == 0:
 		var e = put("runner", Vector3(16, 0, 15.6), 0)
 		e.max_health = 1000
@@ -2106,11 +2106,11 @@ func over() -> void:
 		check(e.upset != null, "ONE slips past a runner")
 	else:
 		var flew := func() -> bool: return not a.coop.roll.is_empty() and a.coop.roll.values()[0].position.z < 11
-		check(await until(flew, 12), "and TWO sees it fly by")
+		check(await until(flew, 12), "and TWO sees the runner fly by")
 	await wait(3)
 	await same("after that")
 
-# Those who wear what you want: there's one of each for all of you.
+# Carriers, the zombies who wear what the player wants: there's one of each for all players.
 func brings() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -2131,26 +2131,26 @@ func brings() -> void:
 			a.spawn_enemy()
 		check(await until(func() -> bool: return one.call() != null and one.call().gear != null, 6) and one.call().gear.what == what, "both see who has the %s" % what)
 		var e = one.call()
-		if a.coop.mine(e): # whoever moves him puts him there
+		if a.coop.mine(e): # the machine that moves the carrier puts the carrier there
 			e.vaults = Vector3.ZERO
 			e.rising = 0
 			e.speed = 0
 			e.ground = 0.0
 			e.position = Vector3(18, 0, 9)
 			e.attack = INF
-		check(await until(func() -> bool: return e.position.distance_to(Vector3(18, 0, 9)) < 1.5, 5), "and where he is")
-	var tell_place := func(at: String, where: Vector3) -> float: # how far apart the two of you see it
+		check(await until(func() -> bool: return e.position.distance_to(Vector3(18, 0, 9)) < 1.5, 5), "and where the carrier is")
+	var tell_place := func(at: String, where: Vector3) -> float: # the distance between the places where the two players see a warhead or a prize
 		FileAccess.open(notes + "/%d.%s" % [who, at], FileAccess.WRITE).store_string(var_to_str(where))
 		await all_at(at)
 		await wait(0.1)
 		return where.distance_to(str_to_var(FileAccess.get_file_as_string(notes + "/%d.%s" % [1 - who, at])))
 	await all_at("begin")
-	# The warhead: TWO kills him, kicks it, and shoots it
+	# The warhead: TWO kills the carrier, kicks the warhead, and shoots the warhead
 	await bring.call("bomb")
 	await all_at("bomb")
 	if who == 1:
 		one.call().hurt(99999, true)
-	check(await until(func() -> bool: return get_nodes_in_group("warheads").size() == 1, 5), "it falls off for both")
+	check(await until(func() -> bool: return get_nodes_in_group("warheads").size() == 1, 5), "the warhead falls off for both")
 	var w = get_first_node_in_group("warheads")
 	await wait(1)
 	await until(func() -> bool: return w.linear_velocity.length() < 0.1, 6)
@@ -2166,10 +2166,10 @@ func brings() -> void:
 	await until(func() -> bool: return w.linear_velocity.length() < 0.1, 6)
 	await wait(1.5)
 	off = await tell_place.call("kicked", w.position)
-	check(w.position.distance_to(was) > 0.8 and off < 0.5, "TWO rolls it, and ONE sees where it goes (%.1f m, %.2f apart)" % [w.position.distance_to(was), off])
+	check(w.position.distance_to(was) > 0.8 and off < 0.5, "TWO rolls the warhead, and ONE sees where the warhead goes (%.1f m, %.2f apart)" % [w.position.distance_to(was), off])
 	if who == 1:
 		w.shot()
-	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "TWO hits it, and it takes off for both")
+	check(await until(func() -> bool: return a.city.kaboom.since < 1, 5), "TWO hits the warhead, and the warhead takes off for both")
 	await wait(0.6)
 	check(a.city.kaboom.count == 1 and get_nodes_in_group("warheads").is_empty(), "one KABOOM for all")
 	off = await tell_place.call("way", a.city.kaboom.way)
@@ -2179,7 +2179,7 @@ func brings() -> void:
 	a.city.kaboom.since = 99
 	p.position = Vector3(16 + who * 4, 0, 19)
 	await all_at("calm")
-	# What he had isn't on the dead one any more, on nobody's screen, or it would go off a second time
+	# The dead carrier wears no warhead any more, on nobody's screen, or the warhead would go off a second time
 	var bare := func(e) -> bool: return not is_instance_valid(e) or e.gear == null and e.pieces.all(func(piece) -> bool: return piece.has("gone") or not piece.has("gear"))
 	await bring.call("bomb")
 	var him = one.call()
@@ -2188,9 +2188,9 @@ func brings() -> void:
 		him.gear.split = true
 		him.gear.act = 0.6
 		him.gear.cracks(true)
-	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "he cracks it, and is dead for both")
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "the carrier cracks the warhead, and is dead for both")
 	await wait(1)
-	check(bare.call(him) and get_nodes_in_group("warheads").is_empty() and a.city.kaboom.count == 1, "nothing is left of it on him, and it was no KABOOM (%s, %d, %d)" % [is_instance_valid(him) and [him.gear, him.pieces.slice(11).map(func(piece) -> bool: return piece.has("gone")), him.pieces.size()], get_node_count_in_group("warheads"), a.city.kaboom.count])
+	check(bare.call(him) and get_nodes_in_group("warheads").is_empty() and a.city.kaboom.count == 1, "nothing of the warhead is left on the carrier, and there was no KABOOM (%s, %d, %d)" % [is_instance_valid(him) and [him.gear, him.pieces.slice(11).map(func(piece) -> bool: return piece.has("gone")), him.pieces.size()], get_node_count_in_group("warheads"), a.city.kaboom.count])
 	if is_instance_valid(him) and him.pieces.size() > 11:
 		him.wound(11, Vector3.ZERO, 30)
 	await wait(1)
@@ -2198,11 +2198,11 @@ func brings() -> void:
 	await all_at("cracked")
 	await bring.call("bomb")
 	him = one.call()
-	await all_at("on his back")
+	await all_at("on the carrier's back")
 	if who == 1:
 		him.wound(11, Vector3.ZERO, 30)
-	check(await until(func() -> bool: return a.city.kaboom.count == 2, 5), "TWO hits it on his back, and there's one KABOOM for both")
-	check(bare.call(him) and get_nodes_in_group("warheads").is_empty() and a.carriers.loose.is_empty(), "and no second bomb is left on him")
+	check(await until(func() -> bool: return a.city.kaboom.count == 2, 5), "TWO hits the warhead on the carrier's back, and there's one KABOOM for both")
+	check(bare.call(him) and get_nodes_in_group("warheads").is_empty() and a.carriers.loose.is_empty(), "and no second bomb is left on the carrier")
 	await wait(14)
 	check(a.city.kaboom.count == 2, "nor does one go off later")
 	p.fall.how = ""
@@ -2211,22 +2211,22 @@ func brings() -> void:
 	for e in get_nodes_in_group("bodies"):
 		e.free()
 	await all_at("calm again")
-	# The belts: ONE hits them
+	# The belts: ONE hits the belts
 	await bring.call("ammo")
 	await all_at("ammo")
 	if who == 0:
 		one.call().wound(11, Vector3(0, 0, -0.2), 30)
-	check(await until(func() -> bool: return a.carriers.cooking.size() == 1, 4), "his belts go off for both")
-	check(await until(func() -> bool: return get_nodes_in_group("piles").size() == 1 and a.coop.roll.is_empty(), 6) and get_first_node_in_group("piles").share == 0.5, "and half of it is left for each")
+	check(await until(func() -> bool: return a.carriers.cooking.size() == 1, 4), "the carrier's belts go off for both")
+	check(await until(func() -> bool: return get_nodes_in_group("piles").size() == 1 and a.coop.roll.is_empty(), 6) and get_first_node_in_group("piles").share == 0.5, "and half of the ammo is left for each")
 	await wait(1)
 	for g in p.guns:
 		g.ammo = 0
 		g.reserve = 0
 	p.position = get_first_node_in_group("piles").things[0].position * Vector3(1, 0, 1)
-	check(await until(func() -> bool: return p.weapon().ammo > 0, 3), "everybody takes their own")
+	check(await until(func() -> bool: return p.weapon().ammo > 0, 3), "each player takes one half")
 	p.position = Vector3(16 + who * 4, 0, 19)
 	await all_at("full")
-	# The axe: TWO pulls it out
+	# The axe: TWO pulls the axe out
 	await bring.call("axe")
 	await all_at("axe")
 	if who == 1:
@@ -2236,25 +2236,25 @@ func brings() -> void:
 		Input.action_press("use")
 		await frames(2)
 		Input.action_release("use")
-		check(await until(func() -> bool: return p.axe and p.axe.loose, 3), "TWO pulls it out")
+		check(await until(func() -> bool: return p.axe and p.axe.loose, 3), "TWO pulls the axe out")
 	him = one.call()
-	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "and he's dead for both")
+	check(await until(func() -> bool: return a.coop.roll.is_empty(), 5), "and the carrier is dead for both")
 	await wait(0.6)
-	check(bare.call(him), "without an axe in his head")
+	check(bare.call(him), "without an axe in the head")
 	if who == 0:
 		var it: Node3D = mate.call().loose.get(mate.call().LOOSE.find("axe"))
-		check(it and it.visible and it.global_position.distance_to(mate.call().global_position) < 2.2 and get_node_count_in_group("axes") == 0, "ONE sees it in TWO's hand")
+		check(it and it.visible and it.global_position.distance_to(mate.call().global_position) < 2.2 and get_node_count_in_group("axes") == 0, "ONE sees the axe in TWO's hand")
 	await all_at("seen")
 	if who == 1:
 		p.axe.drops()
-	check(await until(func() -> bool: return get_nodes_in_group("axes").size() == 1, 4), "TWO loses it, and it lies there for both")
+	check(await until(func() -> bool: return get_nodes_in_group("axes").size() == 1, 4), "TWO loses the axe, and the axe lies there for both")
 	await wait(1.5)
 	await all_at("both")
 	a.carriers.wants(get_first_node_in_group("axes")) # at the same moment
 	await until(func() -> bool: return get_nodes_in_group("axes").is_empty(), 3)
 	await wait(0.5)
 	var has: float = await tell_place.call("has", Vector3.UP * float(p.axe != null))
-	check(has > 0.5 and get_nodes_in_group("axes").is_empty(), "both want it, and one of them has it")
+	check(has > 0.5 and get_nodes_in_group("axes").is_empty(), "both want the axe, and one player has the axe")
 	if p.axe:
 		p.axe.bites = 13
 		p.axe.drops()
@@ -2271,11 +2271,11 @@ func brings() -> void:
 	await all_at("both pull")
 	p.rotation.y = atan2(p.position.x - one.call().position.x, p.position.z - one.call().position.z)
 	p.grabs.take_axe(one.call())
-	check(p.axe != null, "both have hold of it")
+	check(p.axe != null, "both have hold of the axe")
 	await until(func() -> bool: return a.coop.roll.is_empty(), 5)
 	await wait(1.2)
 	has = await tell_place.call("pulled", Vector3.UP * float(p.axe != null))
-	check(has > 0.5 and get_nodes_in_group("axes").is_empty(), "and only one of them has an axe")
+	check(has > 0.5 and get_nodes_in_group("axes").is_empty(), "and only one player has an axe")
 	if p.axe:
 		p.axe.drops()
 	await until(func() -> bool: return get_nodes_in_group("axes").size() == 1, 3)
@@ -2285,20 +2285,20 @@ func brings() -> void:
 		a.wave = 5
 		a.boss = put("boss", Vector3(18, 0, 6), 0)
 		a.carriers.arm(a.boss)
-	check(await until(func() -> bool: return is_instance_valid(a.carriers.prize) and a.carriers.prize.on != null, 5), "both see what sticks in it")
+	check(await until(func() -> bool: return is_instance_valid(a.carriers.prize) and a.carriers.prize.on != null, 5), "both see what sticks in the boss")
 	await wait(0.5)
 	var ids: float = await tell_place.call("which", Vector3.UP * a.Guns.ALL.keys().find(a.carriers.prize.weapon))
 	check(ids < 0.1, "the same thing (%s)" % a.carriers.prize.weapon)
 	if who == 0:
 		a.boss.health = a.boss.max_health / 4
-	check(await until(func() -> bool: return a.carriers.prize.lying, 8), "it's torn out")
+	check(await until(func() -> bool: return a.carriers.prize.lying, 8), "the prize is torn out")
 	off = await tell_place.call("torn", a.carriers.prize.global_position)
 	check(off < 0.1, "and falls in the same place (%.2f)" % off)
 	var id: String = a.carriers.prize.weapon
 	a.carriers.wants(a.carriers.prize)
 	await until(func() -> bool: return not is_instance_valid(a.carriers.prize), 3)
 	has = await tell_place.call("yours", Vector3.UP * float(not p.owned(id).is_empty()))
-	check(has > 0.5 and not is_instance_valid(a.carriers.prize), "both want it, and only one of them gets it")
+	check(has > 0.5 and not is_instance_valid(a.carriers.prize), "both want the prize, and only one player gets the prize")
 	await all_at("end")
 
 func join() -> void:
@@ -2308,10 +2308,10 @@ func join() -> void:
 	else:
 		await wait(9)
 		await enter_room(false)
-	check(a.wave == 4 and a.tower_seed == 77, "whoever comes later is on the same floor of the same tower (%d of %d)" % [a.wave, a.tower_seed])
-	await same("someone came")
+	check(a.wave == 4 and a.tower_seed == 77, "a player who comes later is on the same floor of the same tower (%d of %d)" % [a.wave, a.tower_seed])
+	await same("a player came")
 	if who == 1:
-		check(await until(func() -> bool: return not a.coop.mates.is_empty() and a.coop.mates.values()[0].arm.has("upper"), 6), "and sees somebody else's arm on whoever was there")
+		check(await until(func() -> bool: return not a.coop.mates.is_empty() and a.coop.mates.values()[0].arm.has("upper"), 6), "and sees a zombie's arm on the player who was there")
 	await all_at("the arm")
 	if who == 0:
 		a.player.graft.gone()
@@ -2323,7 +2323,7 @@ func join() -> void:
 	var p = a.player
 	var machine = a.press_stand()
 	var money: int = a.cash
-	p.god = true # it takes a while, in the middle of a crowd: they used to kill you both
+	p.god = true # the press takes a while, in the middle of a crowd: the zombies used to kill both players
 	if p.down:
 		p.get_up(100)
 	a.cash = 5000
@@ -2335,12 +2335,12 @@ func join() -> void:
 		await until(func() -> bool: return machine.press.offering, 12)
 		await all_at("the gun is in")
 		machine.use()
-		check(p.guns[0].level == 1, "ONE's gun comes out better")
+		check(p.guns[0].level == 1, "the gun of ONE comes out better")
 	else:
-		check(await until(func() -> bool: return machine.press.at >= 0, 5) and machine.press.whose == 0 and machine.press.id == "rifle", "TWO sees ONE's gun go in")
+		check(await until(func() -> bool: return machine.press.at >= 0, 5) and machine.press.whose == 0 and machine.press.id == "rifle", "TWO sees the gun of ONE go in")
 		check(await until(func() -> bool: return machine.press.offering, 12), "and come out")
 		machine.use()
-		check(machine.blocked() != "" and p.guns[0].level == 0 and machine.press.offering and a.cash == 5000, "but can't take it (%s)" % machine.blocked())
+		check(machine.blocked() != "" and p.guns[0].level == 0 and machine.press.offering and a.cash == 5000, "but can't take the gun of ONE (%s)" % machine.blocked())
 		await all_at("the gun is in")
 		check(await until(func() -> bool: return machine.press.at < 0, 5), "until ONE has")
 	a.cash = 10000
@@ -2348,7 +2348,7 @@ func join() -> void:
 	await all_at("the press is free")
 	machine.use() # both at the same time
 	await wait(1.5)
-	check(machine.press.whose == (-1 if who == 0 else 0) and p.guns[1].has("away") == (who == 0) and a.cash == (5000 if who == 0 else 10000), "if both want it at once, one waits, with their gun and their money (%d, $%d)" % [machine.press.whose, a.cash])
+	check(machine.press.whose == (-1 if who == 0 else 0) and p.guns[1].has("away") == (who == 0) and a.cash == (5000 if who == 0 else 10000), "if both want the press at once, one player waits, and keeps gun and money (%d, $%d)" % [machine.press.whose, a.cash])
 	await wait(4.5)
 	if who == 0:
 		machine.use()
@@ -2365,8 +2365,8 @@ func join() -> void:
 		await until(func() -> bool: return a.coop.net.lost >= 0, 5)
 		check(true, "the line broke")
 		await wait(0.1)
-		check(paused, "and nothing moves until it's back")
-		check(await until(func() -> bool: return a.coop.net.lost < 0 and not a.coop.waiting and not paused, 5), "it comes back by itself")
+		check(paused, "and nothing moves until the line is back")
+		check(await until(func() -> bool: return a.coop.net.lost < 0 and not a.coop.waiting and not paused, 5), "the line comes back without help")
 	else:
 		await havoc(2)
 	await same("the line broke and is back")
@@ -2407,21 +2407,21 @@ func fallen() -> void:
 		Input.action_release("forward")
 		Input.action_release("use")
 		p.god = true
-		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "somebody comes")
+		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "a friend comes")
 	else:
 		await wait(14)
 		await enter_room(false)
 		a.player.god = true
 	await all_at("in the dark")
-	check(a.wave == 3 and a.is_dark() and a.level.position.y == 12, "both are down there, and it's dark for both (%d, %s)" % [a.wave, a.is_dark()])
-	check(get_nodes_in_group("shops").all(func(s) -> bool: return s.waits or not a.level.is_ancestor_of(s)) and a.coffins.is_empty(), "with nothing for sale and nothing to win for whoever came")
-	check(a.Mason.site_of(a.level).note.size() > 0 and a.player.last.fallen <= 1, "it's the floor ONE had left")
+	check(a.wave == 3 and a.is_dark() and a.level.position.y == 12, "both are down there, and the floor is dark for both (%d, %s)" % [a.wave, a.is_dark()])
+	check(get_nodes_in_group("shops").all(func(s) -> bool: return s.waits or not a.level.is_ancestor_of(s)) and a.coffins.is_empty(), "with nothing for sale and nothing to win for the player who came")
+	check(a.Mason.site_of(a.level).note.size() > 0 and a.player.last.fallen <= 1, "the floor is the floor ONE had left")
 	check(await until(func() -> bool: return a.next != null, 24), "the stairs come down for both")
 	await wait(2.5)
-	check(absf(a.next.position.y - 18) < 0.1, "from where they belong")
+	check(absf(a.next.position.y - 18) < 0.1, "from where the stairs belong")
 	await all_at("the stairs")
 
-# Plays on their own up to the fourth floor, with some of a fight behind them, and a floor that was chosen.
+# A player plays alone up to the fourth floor, with some of a fight already over, and a floor that was chosen.
 func enter_alone() -> void:
 	a = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
@@ -2440,7 +2440,7 @@ func enter_alone() -> void:
 	var crate: Variant = a.map.find_key("c")
 	if crate:
 		a.smash(crate, Vector3.UP)
-	check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "somebody comes")
+	check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "a friend comes")
 
 func down() -> void:
 	await in_order([0, 1])
@@ -2453,32 +2453,32 @@ func down() -> void:
 	a.to_spawn = 5
 	p.position = Vector3(12 + who * 8, 0, 14)
 	await wait(0.5)
-	a.to_spawn = 0 # with nobody left who could drag them off (that's in "hangs")
+	a.to_spawn = 0 # with no zombie left who could drag the player off (the part "hangs" tests that)
 	a.alive = 0
 	if who == 0:
 		p.add_perk("feet")
 		p.add_perk("deep")
 		p.hurt(500, p.position + Vector3.FORWARD)
-		check(p.down and not a.over and p.perks == ["deep"], "without health you're down, and it isn't over, but your sodas are gone %s" % [p.perks])
+		check(p.down and not a.over and p.perks == ["deep"], "without health you're down, and the game isn't over, but your sodas are gone %s" % [p.perks])
 		await wait(4)
 		check(p.fall.armed() and p.camera.global_position.y < 0.6, "you lie on your back, with your gun up (%.2f m)" % p.camera.global_position.y)
 		p.hurt(50, p.position)
 		await wait(1)
 		check(p.down and c.helped == 0, "nobody helps you from far away")
 	else:
-		check(await until(func() -> bool: return c.mates.has(0) and c.mates[0].down, 5), "you see that they're down")
+		check(await until(func() -> bool: return c.mates.has(0) and c.mates[0].down, 5), "you see that your friend is down")
 		await wait(4)
 		check(c.mates[0].parts[-1].global_position.y < 0.7, "lying on the floor (%.2f m)" % c.mates[0].parts[-1].global_position.y)
 	await all_at("lying")
 	if who == 1:
 		p.position = c.mates[0].global_position + Vector3(1.2, 0, 0)
-	check(await until(func() -> bool: return c.helped > 0.5 if who == 0 else c.helping > 0.5, 5), "somebody helps")
-	check(await until(func() -> bool: return not p.down if who == 0 else not c.mates[0].down, 5), "and they get up")
+	check(await until(func() -> bool: return c.helped > 0.5 if who == 0 else c.helping > 0.5, 5), "a friend helps")
+	check(await until(func() -> bool: return not p.down if who == 0 else not c.mates[0].down, 5), "and the player gets up")
 	check(p.health > 0, "with some health (%d)" % p.health)
 	await wait(4)
 	check(absf(p.camera.global_position.y - 1.6) < 0.15, "and stand (%.2f m)" % p.camera.global_position.y)
 	await all_at("up again")
-	# You can't walk through a friend, and sprinting into one knocks them over
+	# A player can't walk through a friend, and sprinting into a friend knocks the friend over
 	p.god = false
 	p.health = 100
 	p.safe = 0
@@ -2537,26 +2537,26 @@ func down() -> void:
 		p.safe = 0
 		p.hurt(500, p.position + Vector3.FORWARD)
 		await wait(2)
-		check(p.down and not a.over and "in the menu" in c.words()[1], "it isn't over while your friend is in the menu: %s" % [c.words()])
-	await all_at("waiting for them")
+		check(p.down and not a.over and "in the menu" in c.words()[1], "the game isn't over while your friend is in the menu: %s" % [c.words()])
+	await all_at("waiting for the friend")
 	if who == 1:
 		a.need_mouse = false
 		await wait(0.3)
 		p.position = c.mates[0].global_position + Vector3(1.2, 0, 0)
-	check(await until(func() -> bool: return not p.down if who == 0 else not c.mates[0].down, 6), "they come back and help")
+	check(await until(func() -> bool: return not p.down if who == 0 else not c.mates[0].down, 6), "the friend comes back and helps")
 	await wait(4)
 	await all_at("both up")
-	# All of them
+	# All players down
 	var tower: int = a.tower_seed
 	p.safe = 0
 	p.hurt(500, p.position + Vector3.FORWARD)
-	check(await until(func() -> bool: return a.over, 6), "it's over when everybody is down")
+	check(await until(func() -> bool: return a.over, 6), "the game is over when everybody is down")
 	await all_at("over")
 	if who == 1:
 		a.over_time = 2
 		c.net.tell("want_again")
 	var old := a.get_instance_id()
-	check(await until(func() -> bool: return current_scene and current_scene.get_instance_id() != old, 8), "they start again")
+	check(await until(func() -> bool: return current_scene and current_scene.get_instance_id() != old, 8), "the players start again")
 	a = current_scene
 	a.need_mouse = false
 	check(await until(func() -> bool: return a.wave == 1 and a.coop.mates.size() == 1 and not a.over, 10), "together, on the first floor")
@@ -2567,12 +2567,12 @@ func down() -> void:
 	check(await until(func() -> bool: return a.coop.roll.size() >= 5 and a.coop.roll.values().all(func(e) -> bool: return e.rising <= 0), 20), "the first tide has come for both (%d)" % a.coop.roll.size())
 	await same("the next game")
 
-# What you shoot off crawls to the same grave for everybody, and what climbs out of it is the same for both of you.
+# What the players shoot off crawls to the same grave for everybody, and what climbs out of the grave is the same for both players.
 func leftovers() -> void:
 	await in_order([0, 1])
 	await enter_room()
 	a.timer = INF
-	a.rush.mood = "calm" # it stays what it is without a clock, and nothing climbs out in the middle of a tide
+	a.rush.mood = "calm" # the mood stays calm without a clock, and nothing climbs out in the middle of a tide
 	a.to_spawn = 5 # first, or the floor would be over
 	for e in a.coop.roll.values():
 		e.hurt(9999)
@@ -2585,12 +2585,12 @@ func leftovers() -> void:
 	var r = a.rest
 	await wait(0.5)
 	await all_at("begin")
-	# Each shoots something off one that hunts them
+	# Each player shoots something off a zombie that hunts that player
 	if who == 0:
 		for k in 6:
 			put("walker", Vector3(12 + k * 2, 0, 16), k % 2)
 	await wait(1.2)
-	check(a.coop.roll.size() == 6, "everybody has them (%d)" % a.coop.roll.size())
+	check(a.coop.roll.size() == 6, "everybody has the walkers (%d)" % a.coop.roll.size())
 	await all_at("there")
 	a.wave = 3
 	await wait(0.3)
@@ -2598,7 +2598,7 @@ func leftovers() -> void:
 		if a.coop.mine(e):
 			e.sever(3, Vector3.UP * 2)
 			e.sever(5, Vector3.UP * 2)
-	check(await until(func() -> bool: return r.strays.filter(func(s) -> bool: return s.mood == "crawls").size() >= 8, 30), "everybody's arms crawl for both of them (%d, %s on floor %d, open %s, %d left)" % [r.crawling(), r.strays.map(func(s) -> String: return s.mood), a.wave, r.is_open(), a.alive])
+	check(await until(func() -> bool: return r.strays.filter(func(s) -> bool: return s.mood == "crawls").size() >= 8, 30), "the arms shot off by both players crawl for both players (%d, %s on floor %d, open %s, %d left)" % [r.crawling(), r.strays.map(func(s) -> String: return s.mood), a.wave, r.is_open(), a.alive])
 	await all_at("crawling")
 	check(r.hole.is_finite() and r.hole.distance_to(Vector3(18, 0, 11)) < 0.1, "to the same grave")
 	await wait(1.0)
@@ -2613,7 +2613,7 @@ func leftovers() -> void:
 	var both: Array = spots.keys().filter(func(id: int) -> bool: return theirs.has(id))
 	var off: Array = both.map(func(id: int) -> float: return spots[id].distance_to(theirs[id]))
 	off.sort()
-	check(both.size() >= 6 and off[off.size() * 3 / 4] < 2.2, "the same ones, at about the same places (%d of %d, most of them %.1f m apart or less)" % [both.size(), spots.size(), off[off.size() * 3 / 4]])
+	check(both.size() >= 6 and off[off.size() * 3 / 4] < 2.2, "the same arms, at about the same places (%d of %d, most arms %.1f m apart or less)" % [both.size(), spots.size(), off[off.size() * 3 / 4]])
 	await all_at("seen")
 	# What one kicks away or shoots to bits, both lose
 	if who == 1:
@@ -2629,14 +2629,14 @@ func leftovers() -> void:
 		await wait(0.1)
 		var id := int(FileAccess.get_file_as_string(notes + "/burst"))
 		check(await until(func() -> bool: return r.find(id) == null, 9), "what TWO burst is gone for ONE too")
-	check(await until(func() -> bool: return r.inside.size() >= 8, 30), "they get into the grave for both (%d)" % r.inside.size())
+	check(await until(func() -> bool: return r.inside.size() >= 8, 30), "the arms get into the grave for both (%d)" % r.inside.size())
 	await all_at("in there")
 	if who == 1:
 		p.position = r.hole + Vector3(0, 0.02, 1.2)
 		await wait(0.3)
 		var had: int = r.inside.size()
 		p.blow_lands()
-		check(r.inside.size() == had - 1, "TWO stamps on it")
+		check(r.inside.size() == had - 1, "TWO stamps on an arm")
 		f = FileAccess.open(notes + "/stamped", FileAccess.WRITE)
 		f.store_string(var_to_str({n = r.inside.size()}))
 		f.close()
@@ -2644,16 +2644,16 @@ func leftovers() -> void:
 	else:
 		await until(func() -> bool: return FileAccess.file_exists(notes + "/stamped"), 9)
 		await wait(0.4)
-		check(r.inside.size() <= 11, "and it's one less for ONE (%d)" % r.inside.size())
+		check(r.inside.size() <= 11, "and there's one arm less for ONE (%d)" % r.inside.size())
 	await all_at("stamped")
-	# It comes
+	# The heap comes
 	if who == 0:
 		a.hud.known.heap = 1 # the first one ever would wait until nobody else is left
 		r.inside.append_array(a.Rest.scraps(8, 4))
 		r.killed = 99
-	check(await until(func() -> bool: return of_kind("heap").size() == 1, 25), "it climbs out for both")
+	check(await until(func() -> bool: return of_kind("heap").size() == 1, 25), "the heap climbs out for both")
 	var e = of_kind("heap")[0]
-	check(await until(func() -> bool: return e.act == "hunts", 15), "all of it (%s)" % e.act)
+	check(await until(func() -> bool: return e.act == "hunts", 15), "all of the heap (%s)" % e.act)
 	await wait(1)
 	await all_at("out")
 	f = FileAccess.open(notes + "/%d.made" % who, FileAccess.WRITE)
@@ -2662,15 +2662,15 @@ func leftovers() -> void:
 	var other: Dictionary = await noted(1 - who, "made")
 	check(other.made == e.pieces.map(func(q: Dictionary) -> Array: return q.what) and other.links == e.links.size() and other.limbs == e.limbs.size() and other.health == e.max_health, "made of the same (%d links, %d limbs, %d)" % [e.links.size(), e.limbs.size(), e.max_health])
 	await wait(1.5)
-	await same("it's after one of you")
-	await until(func() -> bool: return e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, 3) # the last of it may still be in the ground
-	check(e.links[0].at.distance_to(e.position) < 3.2 and e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, "and it hangs together (%s, its front %.1f m off, its end %.1f m high, %s, %d links)" % ["mine" if a.coop.mine(e) else "theirs", e.links[0].at.distance_to(e.position), e.links[-1].at.y, e.act, e.links.size()])
+	await same("the heap is after one player")
+	await until(func() -> bool: return e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, 3) # the end of the heap may still be in the ground
+	check(e.links[0].at.distance_to(e.position) < 3.2 and e.links[-1].at.y > -0.2 and e.links[-1].at.y < 2.5, "and the heap hangs together (%s, the front %.1f m off, the end %.1f m high, %s, %d links)" % ["mine" if a.coop.mine(e) else "theirs", e.links[0].at.distance_to(e.position), e.links[-1].at.y, e.act, e.links.size()])
 	await all_at("whole")
-	# Both cut it
+	# Both cut the heap
 	if who == 1:
-		e.touched_part = e.links[2].i # or its arms may take it
+		e.touched_part = e.links[2].i # or the heap's arms may take the damage
 		e.hurt(ceili(e.links[2].strength) + 1)
-	check(await until(func() -> bool: return e.links.size() == 2, 9), "cut by one, it's short for both (%d links)" % e.links.size())
+	check(await until(func() -> bool: return e.links.size() == 2, 9), "cut by one player, the heap is short for both (%d links)" % e.links.size())
 	await all_at("cut")
 	if who == 0 and e.limbs: # and at once the other takes off a limb
 		var limb = e.limbs[0]
@@ -2680,10 +2680,10 @@ func leftovers() -> void:
 	await same("cut in two, and a limb off")
 	if who == 1:
 		e.hurt(99999)
-	check(await until(func() -> bool: return of_kind("heap").is_empty(), 9), "and it dies for both")
-	check(await until(func() -> bool: return get_nodes_in_group("bowing").is_empty(), 9) and p.dragged == Vector3.ZERO, "until nothing is left of it")
+	check(await until(func() -> bool: return of_kind("heap").is_empty(), 9), "and the heap dies for both")
+	check(await until(func() -> bool: return get_nodes_in_group("bowing").is_empty(), 9) and p.dragged == Vector3.ZERO, "until nothing is left of the heap")
 
-# TWO comes when most of it is in the grave already, and has to go on alone with it. And halves are only there once.
+# TWO comes when most of the heap is in the grave already, and has to go on alone with the heap. And halves are only there once.
 func heirs() -> void:
 	if who == 0:
 		a = load("res://game/arena.tscn").instantiate()
@@ -2699,7 +2699,7 @@ func heirs() -> void:
 		await wait(0.5)
 		a.rest.inside = a.Rest.scraps(13, 5)
 		a.rest.open_up(a.pick_grave())
-		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "somebody comes")
+		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "a friend comes")
 	else:
 		await wait(7)
 		await enter_room(false)
@@ -2715,7 +2715,7 @@ func heirs() -> void:
 	f.store_string(var_to_str({at = r.hole, parts = r.inside.map(func(it: Dictionary) -> Array: return [it.id, it.bones.map(func(b: Dictionary) -> String: return b.what[2])])}))
 	f.close()
 	var other: Dictionary = await noted(1 - who, "hole")
-	check(other.at.distance_to(r.hole) < 0.1 and other.parts == r.inside.map(func(it: Dictionary) -> Array: return [it.id, it.bones.map(func(b: Dictionary) -> String: return b.what[2])]), "and it's the same grave with the same in it")
+	check(other.at.distance_to(r.hole) < 0.1 and other.parts == r.inside.map(func(it: Dictionary) -> Array: return [it.id, it.bones.map(func(b: Dictionary) -> String: return b.what[2])]), "and the grave is the same, with the same parts inside")
 	await all_at("the grave")
 	# Four bodies shot down to a chest and an arm
 	if who == 0:
@@ -2741,10 +2741,10 @@ func heirs() -> void:
 	check(await until(func() -> bool: return a.coop.leads(), 20), "TWO leads now")
 	r.met = true
 	r.killed = 99
-	check(await until(func() -> bool: return of_kind("heap").size() == 1, 30), "and it climbs out for them")
+	check(await until(func() -> bool: return of_kind("heap").size() == 1, 30), "and the heap climbs out for TWO")
 	var e = of_kind("heap")[0]
 	check(e.links.size() > 3 and e.health > 500 and e.links.all(func(l) -> bool: return e.pieces[l.i].mesh.mesh != null), "of all that was in there (%d links, %d limbs, %d health)" % [e.links.size(), e.limbs.size(), e.health])
-	check(await until(func() -> bool: return e.act == "hunts", 9), "it's after them")
+	check(await until(func() -> bool: return e.act == "hunts", 9), "the heap is after TWO")
 	e.hurt(99999)
 	check(await until(func() -> bool: return of_kind("heap").is_empty(), 9), "and can be killed")
 	FileAccess.open(notes + "/done", FileAccess.WRITE).close()
@@ -2765,7 +2765,7 @@ func tides() -> void:
 	await wait(1)
 	p.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who * 1.5)
 	await all_at("there")
-	for k in 2: # one for each of them
+	for k in 2: # one zombie for each player
 		if who == 0:
 			var e = put("walker", p.position + Vector3(4, 0, 2 - k * 3), k)
 			e.speed = 0
@@ -2776,48 +2776,48 @@ func tides() -> void:
 		R.mood = "lull"
 		R.breathe_in(8)
 		a.timer = 0.0
-	check(await until(func() -> bool: return R.dark, 8), "it breathes in for both")
+	check(await until(func() -> bool: return R.dark, 8), "the floor breathes in for both")
 	await wait(1.6)
-	check(R.dusk > 0.4 and R.hush > 0.9 and R.lamps.any(func(l): return l.out), "it gets dark (%.2f) and still" % R.dusk)
-	check(get_nodes_in_group("enemies").filter(func(e): return e.lives_here() and e.rising <= 0).all(func(e): return e.harks > 0), "whoever is yours listens")
-	check(await until(func() -> bool: return R.mood == "tide", 8), "and then they come")
+	check(R.dusk > 0.4 and R.hush > 0.9 and R.lamps.any(func(l): return l.out), "the floor gets dark (%.2f) and still" % R.dusk)
+	check(get_nodes_in_group("enemies").filter(func(e): return e.lives_here() and e.rising <= 0).all(func(e): return e.harks > 0), "every zombie that hunts this player listens")
+	check(await until(func() -> bool: return R.mood == "tide", 8), "and then the zombies come")
 	await wait(4)
 	FileAccess.open(notes + "/%d.lamps" % who, FileAccess.WRITE).store_string(var_to_str([R.lamps.map(func(l): return l.out), R.side.snappedf(0.01), c.roll.size()]))
 	await all_at("in the dark")
 	var other: Array = str_to_var(FileAccess.get_file_as_string(notes + "/%d.lamps" % (1 - who)))
-	check(other[0] == R.lamps.map(func(l): return l.out) and other[0].has(true) and other[1] == R.side.snappedf(0.01) and other[2] >= 8, "the same lamps are out, and they come from the same side %s" % [other])
-	check(c.roll.values().any(func(e): return c.mine(e)) and c.roll.values().any(func(e): return not c.mine(e)), "for both of them")
-	if who == 1: # what somebody is told who comes now
+	check(other[0] == R.lamps.map(func(l): return l.out) and other[0].has(true) and other[1] == R.side.snappedf(0.01) and other[2] >= 8, "the same lamps are out, and the zombies come from the same side %s" % [other])
+	check(c.roll.values().any(func(e): return c.mine(e)) and c.roll.values().any(func(e): return not c.mine(e)), "zombies for both players")
+	if who == 1: # what a player is told who comes now
 		var was: Array = R.lamps.map(func(l): return l.out)
 		var s: Dictionary = bytes_to_var(var_to_bytes(R.state()))
 		R.relight()
 		R.settle()
 		R.mood = ""
 		R.hear_state(s)
-		check(R.dark and R.mood == "tide" and R.lamps.map(func(l): return l.out) == was and c.roll.values().any(func(e): return e.storms), "somebody who comes in the middle of it stands in the same dark")
+		check(R.dark and R.mood == "tide" and R.lamps.map(func(l): return l.out) == was and c.roll.values().any(func(e): return e.storms), "a player who comes in the middle of the tide stands in the same dark")
 	if who == 0:
 		a.to_spawn = 0
 		c.net.tell("wave", [3, 0])
 		await wait(0.5)
-	# All but one, and that one has it all
+	# All zombies but one, and the last zombie has all the rage
 	await all_at("nearly")
 	a.rest.risen = true # what lies about doesn't hold up the end
 	if who == 0:
 		for e in c.roll.values().slice(1):
 			a.slay(e)
 	check(await until(func() -> bool: return is_instance_valid(R.last_one) and R.last_one.final, 25), "both see who's last")
-	check(await until(func() -> bool: return not R.dark, 5) and is_instance_valid(R.ember), "with its own light")
+	check(await until(func() -> bool: return not R.dark, 5) and is_instance_valid(R.ember), "with a light on the last zombie")
 	await wait(2.0)
 	if is_instance_valid(R.last_one) and c.mine(R.last_one):
-		check(R.last_one.speed > 3 and R.last_one.frenzy > 0, "whoever it hunts has it on their machine (%.1f)" % R.last_one.speed)
+		check(R.last_one.speed > 3 and R.last_one.frenzy > 0, "the machine of the player that the last zombie hunts moves the last zombie (%.1f)" % R.last_one.speed)
 	await all_at("last")
 	if who == 1 and is_instance_valid(R.last_one):
 		a.slay(R.last_one)
-	check(await until(func() -> bool: return a.next != null, 8), "it's over for both")
+	check(await until(func() -> bool: return a.next != null, 8), "the floor is over for both")
 	await all_at("over")
 	await wait(0.5)
 
-# One enemy is left that neither player finds, and TWO's machine moves it. Whoever leads fetches it, for both (astray.gd).
+# One enemy is left that neither player finds, and TWO's machine moves that enemy. The player who leads fetches the enemy, for both (astray.gd).
 func unfound() -> void:
 	await in_order([0, 1])
 	await enter_room(false)
@@ -2841,9 +2841,9 @@ func unfound() -> void:
 	if who == 0:
 		a.rush.mood = "end"
 		put("walker", under, 1).speed = 0
-	check(await until(func() -> bool: return c.roll.size() == 1 and c.roll.values()[0].whose == 1, 5), "one is left, and it hunts TWO")
+	check(await until(func() -> bool: return c.roll.size() == 1 and c.roll.values()[0].whose == 1, 5), "one enemy is left, and that enemy hunts TWO")
 	var e = c.roll.values()[0]
-	var stays := func() -> void: # whoever moves it, moves it back there
+	var stays := func() -> void: # the machine that moves the enemy moves the enemy back there
 		while is_instance_valid(e) and not e.has_meta("free"):
 			if c.mine(e) and (who == 1 or e.has_meta("stays")):
 				e.position = under
@@ -2855,10 +2855,10 @@ func unfound() -> void:
 		S.met()
 		S.alone = S.LONG - 1
 		a.timer = 0.0
-	check(await until(func() -> bool: return is_instance_valid(e) and e.whose == 0, 5), "ONE takes it over")
-	check(await until(func() -> bool: return is_instance_valid(e) and e.position.y > ground - 0.3 and e.position.distance_to(under) > 3, 9), "and it comes out of a grave for both")
+	check(await until(func() -> bool: return is_instance_valid(e) and e.whose == 0, 5), "ONE takes the enemy over")
+	check(await until(func() -> bool: return is_instance_valid(e) and e.position.y > ground - 0.3 and e.position.distance_to(under) > 3, 9), "and the enemy comes out of a grave for both")
 	await all_at("up")
-	# A friend sees it, and ONE doesn't
+	# A friend sees the enemy, and ONE doesn't
 	if who == 1:
 		p.position = Vector3(18, ground + 0.05, 18)
 	await wait(0.5)
@@ -2876,7 +2876,7 @@ func unfound() -> void:
 		S.met()
 		S.alone = S.LONG - 1
 		await wait(2.5)
-		check(S.sent.is_empty() and S.alone < 1, "a friend sees it, so nobody fetches it")
+		check(S.sent.is_empty() and S.alone < 1, "a friend sees the enemy, so nobody fetches the enemy")
 		p.set_physics_process(true)
 		p.position = a.stairs_foot() - Vector3.UP * 1.5
 		p.velocity = Vector3.ZERO
@@ -2888,7 +2888,7 @@ func unfound() -> void:
 	check(await until(func() -> bool: return c.roll.is_empty() and a.next != null, 12), "what can't come is gone for both, and the floor ends")
 	await all_at("over")
 
-# The bell, by whoever didn't make the room, and those over the stairs.
+# The bell, rung by the player who didn't make the room, and the zombies over the stairs.
 func called() -> void:
 	await in_order([0, 1])
 	await enter_room(false)
@@ -2904,19 +2904,19 @@ func called() -> void:
 	await wait(1.2)
 	if who == 0:
 		a.rare.clear()
-		a.to_spawn = 12 # fewer than half, and it would be dumb
+		a.to_spawn = 12 # with fewer than half the bell would be dumb
 		c.net.tell("wave", [3, 12])
 		a.timer = 0.0
 		R.mood = "calm"
 		R.left_in = 0
-		R.t = -30.0 # nothing by itself
+		R.t = -30.0 # no tide comes without the bell
 	await all_at("quiet")
 	await wait(0.4)
 	if who == 1:
 		R.bell.struck(R.bell.middle(), Vector3.RIGHT)
-	check(await until(func() -> bool: return R.bell.rung and R.bell.left > 5, 3), "somebody rings it, and it swings for both (%.1f s)" % R.bell.left)
+	check(await until(func() -> bool: return R.bell.rung and R.bell.left > 5, 3), "TWO rings the bell, and the bell swings for both (%.1f s)" % R.bell.left)
 	check(a.to_spawn > 12, "and both know that there are more now (%d)" % a.to_spawn)
-	check(await until(func() -> bool: return a.to_spawn == 0 and c.roll.size() >= 10, 14), "and all of them come (%d)" % c.roll.size())
+	check(await until(func() -> bool: return a.to_spawn == 0 and c.roll.size() >= 10, 14), "and all the zombies come (%d)" % c.roll.size())
 	await wait(1)
 	await all_at("called")
 	for i in 60:
@@ -2927,17 +2927,17 @@ func called() -> void:
 				if e.rising <= 0:
 					a.slay(e)
 		await wait(0.1)
-	check(await until(func() -> bool: return a.next != null, 5), "they're dead in time")
+	check(await until(func() -> bool: return a.next != null, 5), "the zombies are dead in time")
 	await wait(0.5)
 	check(R.won and a.picks == 2, "and each may take one more coffin (%d)" % a.picks)
-	# And over the stairs. The seed says that somebody walks there; here it's made sure
+	# And over the stairs. The seed says that zombies walk there; here the test makes sure
 	if not R.above.stay:
 		R.above.begin(3, 4.5, true)
 	p.position = a.by_stairs(0, 3.4 + who) + Vector3.UP * (a.floor_y(3) + 0.05)
-	check(await until(func() -> bool: return R.above.waiting() >= 2, 26), "both see them over the stairs (%d)" % R.above.waiting())
+	check(await until(func() -> bool: return R.above.waiting() >= 2, 26), "both see the zombies over the stairs (%d)" % R.above.waiting())
 	await wait(3)
 	check(a.alive == R.above.waiting() and c.roll.values().all(func(e): return e.pieces[1].node.global_position.y < a.floor_y(4) + 1.0 and e.pieces[1].node.global_position.y > a.floor_y(4) - 1.9), "bent over the edge %s" % [c.roll.values().map(func(e): return snappedf(e.pieces[1].node.global_position.y - a.floor_y(4), 0.01))])
-	await all_at("under them")
+	await all_at("under the zombies")
 	var many: int = c.roll.size()
 	if who == 1:
 		a.slay(R.above.there[0].it)
@@ -2946,13 +2946,13 @@ func called() -> void:
 	a.timer = INF
 	p.position = a.cell_center(a.STAIRS[0].cells.position.x + who, a.STAIRS[0].cells.position.y - 1) + Vector3.UP * (a.floor_y(4) + 0.05)
 	p.velocity = Vector3.ZERO
-	check(await until(func() -> bool: return a.wave == 4, 9), "they go up together")
+	check(await until(func() -> bool: return a.wave == 4, 9), "the players go up together")
 	await wait(1)
-	check(c.roll.values().all(func(e): return not e.lurks) and c.roll.size() >= many - 1, "and those are the first of the next floor (%d)" % c.roll.size())
+	check(c.roll.values().all(func(e): return not e.lurks) and c.roll.size() >= many - 1, "and the zombies from over the stairs are the first of the next floor (%d)" % c.roll.size())
 	await wait(1)
 
 
-# ONE's gravity gun picks TWO up, and throws them: through somebody, over the edge, and catches them out of the air (flight.gd).
+# The gravity gun of ONE picks TWO up, and throws TWO: through a zombie, over the edge, and catches TWO out of the air (flight.gd).
 func lifts() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -2964,7 +2964,7 @@ func lifts() -> void:
 	p.god = true
 	p.max_health = 100
 	var mate := func(): return a.coop.mates.values()[0]
-	# What the other one says about themselves, through a file
+	# What the other player's process says about that player, through a file
 	var says := func(what: String, v: Vector3) -> void:
 		var f := FileAccess.open(notes + "/%s.tmp" % what, FileAccess.WRITE)
 		f.store_string(var_to_str(v))
@@ -3008,7 +3008,7 @@ func lifts() -> void:
 			p.cooldown = 0
 		await wait(0.7)
 		await all_at("ready %d" % round)
-		if round == 4: # one of them in between is whom you mean, and nobody hangs there for ever
+		if round == 4: # a zombie in between is what the player means, and nobody hangs there for ever
 			if who == 0:
 				var took := []
 				for far: float in [6.5, 9.0]:
@@ -3025,28 +3025,28 @@ func lifts() -> void:
 						p.caught = []
 						e.hurt(9999)
 						await wait(0.2)
-				check(took.all(func(ok: bool) -> bool: return ok), "the gun takes the one you point at, not the friend behind him %s" % [took])
+				check(took.all(func(ok: bool) -> bool: return ok), "the gun takes the zombie you point at, not the friend behind the zombie %s" % [took])
 				p.position = at + Vector3.UP * 0.02
 				await all_at("nobody between")
 				await look.call(mate.call().parts[11].global_position)
 				p.weapon().ammo = 4
 				p.cooldown = 0
 				await fire.call()
-				check(p.flight.holding >= 0, "with nobody there it's the friend")
+				check(p.flight.holding >= 0, "with nobody there the gun takes the friend")
 				var from := Time.get_ticks_msec()
-				check(await until(func() -> bool: return p.flight.holding < 0, 12), "and the rope wears out by itself")
+				check(await until(func() -> bool: return p.flight.holding < 0, 12), "and the rope wears out without help")
 				check(Time.get_ticks_msec() - from > 5000, "after a while (%d ms)" % (Time.get_ticks_msec() - from))
 			else:
 				await all_at("nobody between")
-				check(await until(func() -> bool: return p.flight.how == "lifted", 8), "TWO has her turn")
+				check(await until(func() -> bool: return p.flight.how == "lifted", 8), "now TWO is lifted")
 				p.god = false
 				await wait(1.0)
 				p.safe = -1.0
 				p.hurt(10, p.position + Vector3.RIGHT)
-				check(p.health == 90 and p.flight.how == "lifted", "up there they can still get at you")
+				check(p.health == 90 and p.flight.how == "lifted", "up there the zombies can still hurt TWO")
 				p.god = true
 				p.health = 100
-				check(await until(func() -> bool: return p.flight.how != "lifted", 12), "and drops when it breaks")
+				check(await until(func() -> bool: return p.flight.how != "lifted", 12), "and TWO drops when the rope breaks")
 			await all_at("broke")
 			continue
 		if round == 5: # already on the way down
@@ -3063,7 +3063,7 @@ func lifts() -> void:
 				p.position = there[0] + there[1].off.cross(Vector3.UP) * 1.4
 				var m = mate.call()
 				await until(func() -> bool: return m.hanging, 5)
-				for k in 400: # with an eye on them, until they fall
+				for k in 400: # with an eye on TWO, until TWO falls
 					var off: Vector3 = m.parts[11].global_position - p.camera.global_position
 					p.rotation.y = atan2(-off.x, -off.z)
 					p.camera.rotation.x = atan2(off.y, Vector2(off.x, off.z).length())
@@ -3072,24 +3072,24 @@ func lifts() -> void:
 					await physics_frame
 					if p.flight.holding >= 0:
 						break
-				check(p.flight.holding >= 0, "ONE catches them")
+				check(p.flight.holding >= 0, "ONE catches TWO")
 				await wait(0.4)
-				p.rotation.y = atan2(there[1].off.x, there[1].off.z) # and brings them in
+				p.rotation.y = atan2(there[1].off.x, there[1].off.z) # and brings TWO in
 				p.camera.rotation.x = 0.1
 			await all_at("caught")
 			break
 		if who == 0:
 			await look.call(mate.call().parts[11].global_position)
-			check("throw" in p.grabs.tag().to_lower(), "looking at a friend with it, the tag says so: %s" % p.grabs.tag())
+			check("throw" in p.grabs.tag().to_lower(), "looking at a friend with the gravity gun, the tag says so: %s" % p.grabs.tag())
 			await fire.call()
-			check(p.flight.holding >= 0 and p.weapon().ammo == 3, "ONE has TWO in it, for one charge")
+			check(p.flight.holding >= 0 and p.weapon().ammo == 3, "ONE has TWO in the gravity gun, for one charge")
 			check(await until(func() -> bool: return mate.call().aloft == 1, 3), "and TWO is off the floor")
 			await wait(0.9)
 			check(mate.call().global_position.y > 0.7 and p.flight.holding >= 0, "%.1f m up" % mate.call().global_position.y)
 			check(p.flight.beams.size() == 1 and p.flight.beams.values()[0][0].is_visible_in_tree(), "on a rope of light")
 		else:
 			check(await until(func() -> bool: return p.flight.how == "lifted", 5), "TWO is lifted")
-			check(p.grabs.tag().contains("has you"), "and told by whom: %s" % p.grabs.tag())
+			check(p.grabs.tag().contains("has you"), "and told who has TWO: %s" % p.grabs.tag())
 			await wait(0.9)
 			check(p.flight.beams.size() == 1 and p.holds.can_you(p.holds.SHOOT), "on the same rope, and can shoot")
 		await all_at("up %d" % round)
@@ -3100,30 +3100,30 @@ func lifts() -> void:
 					await wait(1.0)
 					var m = mate.call()
 					var off: Vector3 = m.global_position - p.position
-					check(absf(angle_difference(atan2(-off.x, -off.z), p.rotation.y)) < 0.35, "they go where you turn")
+					check(absf(angle_difference(atan2(-off.x, -off.z), p.rotation.y)) < 0.35, "TWO goes where ONE turns")
 					var to: Vector3 = p.position + Vector3(0, 0, 13)
 					await look.call(Vector3(to.x, 0, to.z))
 					await wait(0.8)
 					await fire.call()
-					check(p.flight.holding < 0, "and off they go")
+					check(p.flight.holding < 0, "and off TWO goes")
 					check(await until(func() -> bool: return m.aloft == 2, 2), "through the air")
 					await until(func() -> bool: return m.aloft == 0, 5)
 					await wait(0.5)
 					var lies: Vector3 = await asked.call("lands")
-					check(m.global_position.distance_to(lies) < 0.4 and lies.distance_to(to) < 4.0, "and both see them come down in the same place, where ONE aimed (%.1f m off)" % lies.distance_to(to))
+					check(m.global_position.distance_to(lies) < 0.4 and lies.distance_to(to) < 4.0, "and both see TWO come down in the same place, where ONE aimed (%.1f m off)" % lies.distance_to(to))
 				else:
 					check(await until(func() -> bool: return p.flight.how == "flies", 8), "TWO flies")
 					await until(func() -> bool: return p.flight.how == "", 5)
 					check(p.fall.how == "lands" and p.health == 100, "and lands on a knee")
 					await wait(0.5)
 					says.call("lands", p.position)
-			1: # they don't want to
+			1: # TWO doesn't want to
 				if who == 1:
 					Input.action_press("left")
 					check(await until(func() -> bool: return p.flight.how != "lifted", 3), "TWO kicks free")
 					Input.action_release("left")
 				else:
-					check(await until(func() -> bool: return p.flight.holding < 0, 4), "and ONE's gun is empty")
+					check(await until(func() -> bool: return p.flight.holding < 0, 4), "and the gun of ONE is empty")
 					await wait(0.3)
 					check(p.flight.beams.is_empty() or p.flight.ropes.is_empty(), "with no rope left")
 			2: # missed
@@ -3133,7 +3133,7 @@ func lifts() -> void:
 					p.camera.rotation.x = 0.02
 					await wait(1.4)
 					await fire.call()
-					check(await until(func() -> bool: return mate.call().hanging, 4), "over the edge, and ONE sees them hang there")
+					check(await until(func() -> bool: return mate.call().hanging, 4), "over the edge, and ONE sees TWO hang there")
 				else:
 					check(await until(func() -> bool: return p.edge.how == "hangs", 8), "TWO gets a hand on the stone")
 					await wait(0.4)
@@ -3142,14 +3142,14 @@ func lifts() -> void:
 					p.guns.append(a.Guns.make("pistol"))
 					p.equip(1)
 					await wait(0.3)
-					check(p.flight.holding < 0, "with another gun in your hand they drop")
+					check(p.flight.holding < 0, "TWO drops when ONE takes another gun")
 					p.guns.pop_back()
 					p.equip(0)
 				else:
-					check(await until(func() -> bool: return p.flight.how == "", 4) and p.is_on_floor(), "TWO comes down where they hung")
+					check(await until(func() -> bool: return p.flight.how == "", 4) and p.is_on_floor(), "TWO comes down where TWO hung")
 		await all_at("over %d" % round)
 
-# One of them rings a dead boss's bell, and it's everybody's. One runs, and one stays where they are, whose line breaks meanwhile.
+# ONE rings a dead boss's bell, and the bell counts for everybody. ONE runs, and TWO stays there, and TWO's line breaks meanwhile.
 func bells() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -3165,19 +3165,19 @@ func bells() -> void:
 	await wait(1.2)
 	if who == 0:
 		a.toll.struck(Vector3.FORWARD)
-	check(await until(func() -> bool: return a.collapse != null, 5), "and the second is the end of it for both")
+	check(await until(func() -> bool: return a.collapse != null, 5), "and the second blow ends the tower for both")
 	var c = a.collapse
 	if who == 0:
 		var said: Dictionary = await run_down(a, a.player)
 		check(c.how == "out", "ONE gets out (%s, floor %d, %.0f s)" % [c.how, a.wave, said.steps / 60.0])
 		check(await until(func() -> bool: return c.fates.get(1) == false, 60), "and hears that TWO is buried")
-		check(await until(func() -> bool: return c.settled(), 10), "then they can climb again")
+		check(await until(func() -> bool: return c.settled(), 10), "then the players can climb again")
 	else:
 		a.player.god = false
 		await wait(2)
 		a.coop.net.socket.close()
 		check(await until(func() -> bool: return a.coop.frozen(), 5), "TWO's line breaks, and the game stands still")
-		check(await until(func() -> bool: return a.coop.net.is_in() and not a.coop.frozen(), 25), "it's back, and the tower goes on coming down")
+		check(await until(func() -> bool: return a.coop.net.is_in() and not a.coop.frozen(), 25), "the line is back, and the tower goes on coming down")
 		check(await until(func() -> bool: return c.how == "buried", 90), "TWO stayed, and is buried")
 		check(await until(func() -> bool: return c.fates.get(0) == true, 90), "and hears that ONE got out")
 	await all_at("over")
@@ -3213,13 +3213,13 @@ func late() -> void:
 		a.toll.struck(Vector3.FORWARD)
 		await wait(1.0)
 		a.toll.struck(Vector3.FORWARD)
-		check(a.collapse != null, "ONE rings it")
+		check(a.collapse != null, "ONE rings the bell")
 		FileAccess.open(notes + "/rung", FileAccess.WRITE).close()
 		var c = a.collapse
 		await run_down(a, a.player)
 		check(c.how == "out", "and gets out (%s)" % c.how)
 		check(await until(func() -> bool: return a.coop.net.others().size() == 1, 30), "TWO has come meanwhile")
-		check(await until(func() -> bool: return c.settled(), 10), "ONE needn't wait for somebody who never ran")
+		check(await until(func() -> bool: return c.settled(), 10), "ONE needn't wait for a player who never ran")
 		a.coop.start_again()
 		await wait(1)
 	else:
@@ -3228,11 +3228,11 @@ func late() -> void:
 		a = await new_game(false)
 		current_scene = a
 		check(await until(func() -> bool: return a.coop.net.is_in(), 20) and a.coop.waiting, "TWO waits for the next tower")
-	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene.coop and not current_scene.coop.waiting and not current_scene.over and not current_scene.collapse, 90), "and they're both in it")
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene.coop and not current_scene.coop.waiting and not current_scene.over and not current_scene.collapse, 90), "and both players are in the next tower")
 	a = current_scene
 	await all_at("the next one")
 
-# TWO comes in the middle of each of them, and has all of it, as far as it is: [what it's called, on which floor, how ONE gets there].
+# TWO comes in the middle of each event, and has all of the event, as far as the event is: [what the event is called, on which floor, how ONE gets there].
 func amid() -> void:
 	await they_join([
 		["the first tide", 1, func() -> void:
@@ -3249,7 +3249,7 @@ func amid() -> void:
 			a.timer = 0.0
 			a.rush.cheat("bell")
 			await wait(1.0)],
-		["a bell that's won", 3, func() -> void:
+		["a won bell", 3, func() -> void:
 			a.timer = 0.0
 			a.to_spawn = 2
 			a.rush.cheat("bell")
@@ -3268,14 +3268,14 @@ func amid() -> void:
 			put("walker", a.player.position + Vector3(0, 0, 4), 0)
 			await wait(0.3)
 			a.rush.cheat("last")],
-		["those you threw off", plain(6), func() -> void:
+		["zombies thrown off the edge", plain(6), func() -> void:
 			a.debt.owe(8)
 			a.debt.forecast()
 			a.to_spawn = 0
 			put("walker", a.player.position + Vector3(0, 0, 4), 0).speed = 0
 			a.timer = 0.0
 			a.debt.left = 0
-			check(await until(func() -> bool: return a.debt.phase == "hush", 6), "they're on their way")],
+			check(await until(func() -> bool: return a.debt.phase == "hush", 6), "the zombies are on the way")],
 	])
 
 func amid2() -> void:
@@ -3326,7 +3326,7 @@ func amid2() -> void:
 			a.slay(e)
 			await wait(1)
 			a.rest.find_hole(a.player.position)
-			check(a.rest.hole.is_finite(), "a grave opens for them")
+			check(a.rest.hole.is_finite(), "a grave opens for the limbs")
 			await wait(1)],
 	])
 
@@ -3366,22 +3366,22 @@ func they_join(scenes: Array) -> void:
 			await s[2].call()
 			FileAccess.open(notes + "/ready " + name, FileAccess.WRITE).close()
 		else:
-			check(await until(func() -> bool: return FileAccess.file_exists(notes + "/ready " + name), 60), "%s: it's time" % name)
+			check(await until(func() -> bool: return FileAccess.file_exists(notes + "/ready " + name), 60), "%s: time to join" % name)
 			Coop.Net.join("testroom", "ws://127.0.0.1:%d/" % port)
 			a = await new_game(false)
 			current_scene = a
-		check(await until(func() -> bool: return a.coop.net.is_in() and a.coop.mates.size() == 1 and a.wave > 0 and not a.coop.waiting, 25), "%s: somebody joins" % name)
+		check(await until(func() -> bool: return a.coop.net.is_in() and a.coop.mates.size() == 1 and a.wave > 0 and not a.coop.waiting, 25), "%s: a player joins" % name)
 		a.player.god = true
 		a.coop.think = INF
 		if who == 0:
 			a.timer = maxf(a.timer, 9.0)
 		await wait(0.9)
-		if name == "the first breath": # its clock has been stopped, so ONE's lamps are all out by now, and TWO's still go out one after another
+		if name == "the first breath": # the clock of the first breath has been stopped, so the lamps of ONE are all out by now, and the lamps of TWO still go out one after another
 			await until(func() -> bool: return a.rush.lamps.all(func(l: Dictionary) -> bool: return l.turns == INF), 6)
 		await all_at("in " + name)
 		await wait(0.2)
 		var sees := {}
-		for k in 3: # something may just be on its way
+		for k in 3: # something may just be on the way
 			sees = all_of_it()
 			FileAccess.open(notes + "/%d.%s %d" % [who, name, k], FileAccess.WRITE).store_string(var_to_str(sees))
 			await wait(0.4)
@@ -3394,13 +3394,13 @@ func they_join(scenes: Array) -> void:
 				var off := mine.keys().filter(func(key: String) -> bool: return str(mine[key]) != str(theirs[key])).map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, str(mine[key]).left(300), str(theirs[key]).left(300)])
 				if k == 0 or off.size() < least.size():
 					least = off
-			check(least.is_empty(), "%s: whoever comes then has all of it%s" % [name, "".join(least)])
+			check(least.is_empty(), "%s: a player who comes then has all of the event%s" % [name, "".join(least)])
 			print("     ", str(sees).left(700))
 		if name == "the first breath": # which has never been wrong but on this floor
 			if who == 1:
 				a.rush.bell.struck(a.rush.bell.middle(), Vector3.RIGHT)
-			check(await until(func() -> bool: return a.rush.bell.rung and a.rush.bell.left > 0, 4), "%s: whoever has just come can ring the bell, for both" % name)
-		if name == "a bell that's won":
+			check(await until(func() -> bool: return a.rush.bell.rung and a.rush.bell.left > 0, 4), "%s: a player who has just come can ring the bell, for both" % name)
+		if name == "a won bell":
 			check(a.picks == 2 and a.coffins.size() == 3, "%s: one more coffin for each (%d)" % [name, a.picks])
 		await all_at("done " + name)
 		if who == 1:

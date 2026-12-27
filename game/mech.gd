@@ -1,10 +1,10 @@
 extends Node3D
-# The iron coffin: a walking machine you climb into. You throw a flare, it comes down out of the sky, and stands there open. You back
-# into it, the lid shuts over your face, it's dark, bolts turn, and then the slit opens and you're a head taller than anybody.
-# Inside, nothing reaches you: they hammer on the hull instead. Its arms are a cannon and a fist, each of its steps shakes the roof, and
-# when its fuel or its hull is gone it throws you out and goes up as a bomb. You can leave it standing somewhere and get in again.
-# While you're in it, `drive` moves you instead of player.gd, and `show_at` draws it for every frame in between. The machine itself is
-# in the world, so friends see all of it (mate.gd), and what's around your eyes hangs on the camera. What it's made of: mech_look.gd
+# The iron coffin: a walking machine the player climbs into. The player throws a flare, the coffin comes down out of the sky, and stands there open. The player backs
+# into the coffin, the lid shuts over the player's face, the inside is dark, bolts turn, and then the slit opens and the player is a head taller than any zombie.
+# Inside, nothing reaches the player: enemies hammer on the hull instead. The coffin's arms are a cannon and a fist, each step of the coffin shakes the roof, and
+# when the fuel or the hull is gone the coffin throws the player out and goes up as a bomb. The player can leave the coffin standing somewhere and get in again.
+# While the player is in the coffin, `drive` moves the player instead of player.gd, and `show_at` draws the coffin for every frame in between. The machine is
+# in the world, so friends see all of the machine (mate.gd), and what's around the player's eyes hangs on the camera. What the coffin is made of: mech_look.gd
 
 const Arena := preload("res://game/arena.gd")
 const Fire := preload("res://game/fire.gd")
@@ -13,52 +13,52 @@ const Look := preload("res://game/mech_look.gd")
 const Dart := preload("res://game/dart.gd")
 const Vise := preload("res://game/vise.gd")
 const Pane := preload("res://game/pane.gd")
-const LASTS := 40.0 # seconds of fuel, which only burns while there's somebody to fight
+const LASTS := 40.0 # seconds of fuel, which only burns while there's an enemy to fight
 const HULL := 700.0
 const TOUGHER := 20.0 # and as much more on each floor
-const WAITS := 0.9 # seconds after the flare until it's on its way
-const COMES := 0.95 # and until it's there
+const WAITS := 0.9 # seconds after the flare until the coffin is on the way
+const COMES := 0.95 # and until the coffin is there
 const DROPS_FROM := 75.0
-const AHEAD := 4.5 # metres before you, where it would like to land
+const AHEAD := 4.5 # metres before the player, where the coffin would like to land
 const TALL := 2.7
 const WIDE := 0.8 # radius
 const HIP := 1.02
-const EYES := Vector3(0, 1.1, -0.08) # from its hip
-const KNEELS := 0.42 # lower than that while it's open
+const EYES := Vector3(0, 1.1, -0.08) # from the coffin's hip
+const KNEELS := 0.42 # lower than that while the coffin is open
 const THIGH := 0.66
 const SHIN := 0.62
 const ANKLE := 0.24
-const LID := 2.0 # how far it opens
+const LID := 2.0 # how far the lid opens
 const BOARD := {turned = 0.62, shuts = 0.98, bolts = [1.06, 1.2, 1.34, 1.48], starts = 1.62, opens = 1.88, ready = 2.3}
 const LEAVE := {opens = 0.14, steps = 0.62}
-const GIRTH := 0.68 # they stop in front of it, where you see them
+const GIRTH := 0.68 # enemies stop in front of the coffin, where the player sees the enemies
 const SPEED := 3.7
-const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90, back = 6.0, costs = 15} # back: how fast a boss throws it back, and costs what that does to its hull
+const RAM := {speed = 13.5, time = 0.4, again = 1.3, cost = 0.8, hurts = 90, back = 6.0, costs = 15} # back: how fast a boss throws the coffin back, and costs what the throw does to the hull
 const JETS := {up = 6.4, holds = 0.36, cost = 1.0, ahead = 7.5}
 const PANE_KEEPS := 0.95 # metres before the player's eyes, and nearer than that comes no body
 const STEP := 0.37 # seconds a foot is in the air
-const PLANTED := 0.06 # and both of them are down
+const PLANTED := 0.06 # and both feet are down
 const SHOT := 40
 const RATE := 0.07
 const SPREAD := 0.018
 const HEATS := 0.015 # for each shot
-const JAMS := 2.0 # seconds, once it's too hot
+const JAMS := 2.0 # seconds, once the cannon is too hot
 const PUNCH := {hits = 0.15, over = 0.5, reach = 3.3, hurts = 170, throws = 200}
 const SLAM := {reach = 4.6, crush = 1.9, hurts = 90}
 const HURT_DELAY := 0.07
-const LOW := 0.25 # share of its hull, or of its fuel, below which it complains
-const CRITICAL := 1.3 # seconds between "that's it" and the bang, in which you can still walk it into a crowd
-const FUSE := 0.75 # and after it has thrown you out
+const LOW := 0.25 # share of the hull, or of the fuel, below which the coffin complains
+const CRITICAL := 1.3 # seconds between the last alarm and the bang, in which the player can still walk the coffin into a crowd
+const FUSE := 0.75 # and after the coffin has thrown the player out
 const BOMB := {reach = 8.5, hurts = 420}
 const LAMP := 0.35
-const SUIT := 64 # the layer it's on while it stands there empty. Only you bump into it
-const SEEN_BY_OTHERS := 12 # the light in its slit would be right before your own eyes, so your camera leaves this layer out
+const SUIT := 64 # the layer the coffin is on while the coffin stands there empty. Only the player bumps into the coffin
+const SEEN_BY_OTHERS := 12 # the light in the slit would be right before the player's own eyes, so the player's camera leaves this layer out
 const PARTS := ["hull", "lid", "eye", "thigh0", "thigh1", "shin0", "shin1", "foot0", "foot1", "upper0", "upper1", "gun", "barrels", "ram", "fist", "jaw_up", "jaw_low"]
 
 var arena: Node3D
 var me: CharacterBody3D
 var velocity := Vector3.ZERO # of the flare
-var slid := Vector3.ZERO # how fast it scrapes down a floor that leans, with nobody in it
+var slid := Vector3.ZERO # how fast the coffin scrapes down a floor that leans, with no player inside
 var mood := "called" # comes, open, boards, worn, critical, leaves, bomb
 var t := 0.0 # seconds in that
 var left := LASTS
@@ -69,8 +69,8 @@ var flare: RigidBody3D
 var mark: Node3D
 var goal := Vector3.ZERO
 var facing := 0.0
-var look := {} # name: its parts, in the world
-var body := StaticBody3D.new() # so you don't walk through it
+var look := {} # name: the coffin's parts, in the world
+var body := StaticBody3D.new() # so the player doesn't walk through the coffin
 var solid := CollisionShape3D.new()
 var place_was := Vector3.ZERO
 var from := Transform3D() # where you were when you began to get in or out
@@ -78,50 +78,50 @@ var from_yaw := 0.0
 var from_pitch := 0.0
 var out_at := Vector3.ZERO
 var happened := {}
-# How it stands
+# How the coffin stands
 var sink := KNEELS
 var sink_was := KNEELS
-var lean := Arena.Player.Spring.new(90, 10) # its trunk, against the way it goes
+var lean := Arena.Player.Spring.new(90, 10) # the coffin's trunk, against the way the coffin goes
 var lean_was := Vector3.ZERO
 var lid := 0.0
 var feet: Array[Dictionary] = []
 var stepping := -1
 var next_foot := 0
 var rests := 0.0
-# Its arms: springs, as your eyes see them
-var lag := Arena.Player.Spring.new(30, 6.2) # tons of it: they come well after your eyes, swing past, and settle. What it shoots and throws goes where they point
+# The coffin's arms: springs, as the player's eyes see the arms
+var lag := Arena.Player.Spring.new(30, 6.2) # tons of steel: the arms come well after the player's eyes, swing past, and settle. What the coffin shoots and throws goes where the arms point
 var lag_was := Vector3.ZERO
 var gun_push := Arena.Player.Spring.new(420, 26)
 var ram_push := Arena.Player.Spring.new(260, 20)
 var cab := Arena.Player.Spring.new(150, 12) # and what's around you: moved
 var cab_turn := Arena.Player.Spring.new(130, 11) # and turned
-var held := [Transform3D(), Transform3D()] # right and left arm, in front of their shoulders
+var held := [Transform3D(), Transform3D()] # right and left arm, in front of the shoulders
 var held_was := [Transform3D(), Transform3D()]
 var cab_now := Transform3D()
 var cab_was := Transform3D()
-var close := 0.0 # a wall ahead pushes them back
+var close := 0.0 # a wall ahead pushes the arms back
 var spin := 0.0
 var spun := 0.0
 var heat := 0.0
 var jammed := 0.0
 var wait := 0.0
 var flash := 0.0
-var fist := 9.0 # seconds since it began to punch
-var reach := 0.0 # how far it's out, 0-1
+var fist := 9.0 # seconds since the fist began to punch
+var reach := 0.0 # how far the fist is out, 0-1
 var jaws := 0.4 # how far open
 var landed := false
 var gripped: Node3D
-var vise := Vise.new(self) # what the claw does to it
-var brings := 0.0 # 0-1: it holds somebody up before your eyes
+var vise := Vise.new(self) # what the claw does to the gripped enemy
+var brings := 0.0 # 0-1: the claw holds an enemy up before the player's eyes
 var ramming := 0.0
 var ram_way := Vector3.ZERO
 var rammed := 9.0
 var ran_over := []
 var grind: AudioStreamPlayer3D
 var contact_sound := 0.0
-var swayed := -9.0 # when a brute last had to step back from it
-var climbers := [] # enemies that jump up at its front at this moment
-var burning := 0.0 # seconds left of its jets
+var swayed := -9.0 # when a brute last had to step back from the coffin
+var climbers := [] # enemies that jump up at the front of the coffin at this moment
+var burning := 0.0 # seconds left of the jets
 var in_air := 0.0
 var fell := 0.0
 var last_hit := 0.0
@@ -130,11 +130,11 @@ var dark := 0.0 # seconds without light
 var cracked := 0
 # Around your eyes
 var cabin: Node3D
-var gloom: Arena.Paint # all of it, as bright as there's light
+var gloom: Arena.Paint # the whole cabin, as bright as there's light
 var lamp: OmniLight3D
 var headlamp := OmniLight3D.new()
 var muzzle := OmniLight3D.new()
-var blaze: MultiMeshInstance3D # what comes out of its gun
+var blaze: MultiMeshInstance3D # what comes out of the cannon
 var needles: Array[Node3D] = []
 var shown_fuel := 0.0
 var shown_hull := 0.0
@@ -145,7 +145,7 @@ var charm: Node3D
 var swings := Vector2.ZERO
 var swing_speed := Vector2.ZERO
 var flame: Node3D
-var pane: Pane # the glass, and all that's on it
+var pane: Pane # the glass, and everything on the glass
 
 func _ready() -> void:
 	add_to_group("drones")
@@ -217,7 +217,7 @@ func ground() -> float:
 func share() -> float:
 	return clampf(hull / whole, 0, 1)
 
-# What the display says you can do with it, or nothing.
+# What the display says the player can do with the coffin, or nothing.
 func prompt() -> String:
 	return "[F] Climb into the iron coffin" if mood == "open" and can_board() else ""
 
@@ -225,7 +225,7 @@ func can_board() -> bool:
 	return me.holds.can_you(me.Holds.USE) and not me.down and not arena.over and arena.shop == null \
 		and absf(me.position.y - position.y) < 1.5 and is_before_you()
 
-# Close enough to climb in, and you're looking at it.
+# Close enough to climb in, and the player is looking at the coffin.
 func is_before_you() -> bool:
 	var to := (position - me.position) * Vector3(1, 0, 1)
 	return to.length() < 2.0 and to.normalized().dot(-me.basis.z) > 0.75
@@ -234,7 +234,7 @@ func is_before_you() -> bool:
 
 func _physics_process(delta: float) -> void:
 	since += delta
-	if mood == "open" and arena.wave and position.y < arena.floor_y(arena.wave) - 1 and not (arena.rig and arena.rig.holds(position)): # you went up without it
+	if mood == "open" and arena.wave and position.y < arena.floor_y(arena.wave) - 1 and not (arena.rig and arena.rig.holds(position)): # the player went up without the coffin
 		queue_free()
 		return
 	if me.suit == self: # `drive` does the rest
@@ -256,7 +256,7 @@ func _process(_delta: float) -> void:
 		var between := Engine.get_physics_interpolation_fraction()
 		pose(place_was.lerp(position, between), between, Transform3D(Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, -0.85), place_was.lerp(position, between) + Vector3.UP * (HIP - lerpf(sink_was, sink, between)) + Basis(Vector3.UP, facing) * EYES))
 
-# A place for it: open floor near there that you can walk to, with room around it, and not where somebody might climb out of a grave.
+# A place for the coffin: open floor near there that the player can walk to, with room around the coffin, and not where a zombie might climb out of a grave.
 func lands_at(near: Vector3) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var room := PhysicsShapeQueryParameters3D.new()
@@ -271,7 +271,7 @@ func lands_at(near: Vector3) -> Vector3:
 		var cell: Vector2i = arena.cell_of(at)
 		if arena.map.get(cell, " ") != "." or arena.Floors.near_stairs(cell) or (at - me.position).length() < 2.4:
 			continue
-		var far := (at - near).length() + (50.0 if arena.rig and arena.rig.covers(at + Vector3.UP * 0.5) else 0.0) # it can't come down through a walkway
+		var far := (at - near).length() + (50.0 if arena.rig and arena.rig.covers(at + Vector3.UP * 0.5) else 0.0) # the coffin can't come down through a walkway
 		if far >= least:
 			continue
 		room.transform.origin = at + Vector3.UP * (0.3 + TALL / 2)
@@ -281,11 +281,11 @@ func lands_at(near: Vector3) -> Vector3:
 	var ground: Dictionary = arena.ray(best + Vector3.UP, best + Vector3.DOWN * 4, Arena.SOLID)
 	return ground.position if ground else best
 
-# From here on it's falling, straight down onto that spot, whatever is in between.
+# From here on the coffin is falling, straight down onto that spot, whatever is in between.
 func comes_down(at: Vector3) -> void:
 	goal = at
 	var to: Vector3 = me.position - at
-	facing = atan2(-to.x, -to.z) if Vector2(to.x, to.z).length() > 0.1 else me.rotation.y # its front to you
+	facing = atan2(-to.x, -to.z) if Vector2(to.x, to.z).length() > 0.1 else me.rotation.y # the coffin's front to the player
 	position = at + Vector3.UP * DROPS_FROM
 	place_was = position
 	sink = 0.0
@@ -341,7 +341,7 @@ func come(_delta: float) -> void:
 	mark.queue_free()
 	mark = null
 	turn_to("open")
-	sink = KNEELS * 1.25 # its knees take it
+	sink = KNEELS * 1.25 # the coffin's knees take the landing
 	strike(goal, 1.35, 6.2, 2.1)
 	arena.explode(goal + Vector3.UP * 0.3, 2.5)
 	arena.play_for_all("iron_land", goal)
@@ -352,7 +352,7 @@ func come(_delta: float) -> void:
 	if to.length() < 5 and me.suit == null:
 		me.velocity += (to * Vector3(1, 0, 1)).normalized() * 6 * near
 
-# A shockwave along the roof: who's right there is crushed, and the rest is thrown off its feet.
+# A shockwave along the roof: every enemy right there is crushed, and the rest is thrown over.
 func strike(at: Vector3, power: float, wide: float, crush: float) -> void:
 	dent(at, wide)
 	me.shake = maxf(me.shake, clampf(1.7 - at.distance_to(me.position) / 12, 0, 1.5) * power / 1.2)
@@ -380,7 +380,7 @@ func strike(at: Vector3, power: float, wide: float, crush: float) -> void:
 			if arena.map.get(cell) == "c" and (arena.cell_center(cell.x, cell.y) - Vector3(at.x, 0, at.z)).length() < 1.9:
 				arena.smash(cell, Vector3(x, 0, y).normalized())
 
-# Where it hits the roof: a wave of dust that runs out along it, chips, and cracks that all go through the middle.
+# Where the coffin hits the roof: a wave of dust that runs out along the roof, chips, and cracks that all go through the middle.
 func dent(at: Vector3, wide: float) -> void:
 	var big := clampf(at.distance_to(me.camera.global_position) / 6, 0.35, 1.0)
 	for i in 14:
@@ -405,7 +405,7 @@ func dent(at: Vector3, wide: float) -> void:
 	for i in 6:
 		arena.mark(at + Vector3(randfn(0, 0.4), 0.01, randfn(0, 0.4)), Vector3.UP, randf_range(1.2, 3.2) * wide / 6, Color("1a1815"), 0.03)
 
-# Somebody under a foot, or under all of it. What's left is flat.
+# An enemy under a foot, or under the whole coffin. What's left is flat.
 func squash(e: Variant, hurts: int) -> void:
 	if not is_instance_valid(e) or e.is_queued_for_deletion():
 		return
@@ -427,7 +427,7 @@ func squash(e: Variant, hurts: int) -> void:
 	if e.has_method("blow_apart") and e.pieces and not e.burst:
 		arena.later.append([e.get_instance_id(), "blow_apart", [0.8]])
 
-# It stands there and waits for you, for as long as it takes.
+# The coffin stands there and waits for the player, for as long as the player takes.
 func stand_open(delta: float) -> void:
 	sink_was = sink
 	sink = lerpf(sink, KNEELS, 1 - exp(-delta * 7))
@@ -444,7 +444,7 @@ func stand_open(delta: float) -> void:
 	var off := Vector2(me.position.x - position.x, me.position.z - position.z).length()
 	if arena.next and arena.stairwell(arena.wave).grow(1).has_point(Vector2(position.x, position.z)): # never in your way up
 		body.collision_layer = 0
-	elif off > 1.05: # not while you stand in it
+	elif off > 1.05: # not while the player stands in the coffin
 		body.collision_layer = SUIT
 	body.rotation.y = facing
 	if randf() < delta * 5:
@@ -453,7 +453,7 @@ func stand_open(delta: float) -> void:
 		wisp.life = 1.4
 		wisp.gravity = 0.8
 
-# Four tons with nobody in it, on a floor that leans: down it goes, as far as the edge.
+# Four tons with no player inside, on a floor that leans: down the coffin goes, as far as the edge.
 func scrapes(delta: float) -> void:
 	var down: Vector3 = arena.lean.pull * smoothstep(11, 18, arena.lean.far)
 	slid = (slid + down * 0.8 * delta).limit_length(7.0) if down else slid.move_toward(Vector3.ZERO, 14 * delta)
@@ -493,7 +493,7 @@ func steam(many: int) -> void:
 
 # --- In and out ---
 
-# You turn round and step back into it.
+# The player turns round and steps back into the coffin.
 func board() -> void:
 	from = Transform3D(Basis(), me.position)
 	from_yaw = me.rotation.y
@@ -553,7 +553,7 @@ func boarding(delta: float) -> void:
 	if once(BOARD.turned):
 		arena.play("foothold", null, 0.87, 2)
 		me.body.speed += Vector3(0, -0.9, 0.5)
-	if once(BOARD.shuts): # right before your nose, and it's dark
+	if once(BOARD.shuts): # right before the player's nose, and the inside is dark
 		lid = 0
 		show_inside(true)
 		light_up(0.0)
@@ -599,7 +599,7 @@ func boarding(delta: float) -> void:
 		me.safe = 0.3
 		turn_to("worn")
 
-# F, whenever you want. It kneels down and waits.
+# F, whenever the player wants. The coffin kneels down and waits.
 func leave() -> void:
 	let_go(false)
 	out_at = way_out()
@@ -613,7 +613,7 @@ func leave() -> void:
 	arena.play("release_seal")
 	steam(20)
 
-# Where there's room for you next to it: before it, or else beside or behind it.
+# Where there's room for the player next to the coffin: before the coffin, or else beside or behind the coffin.
 func way_out() -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var room := PhysicsShapeQueryParameters3D.new()
@@ -643,7 +643,7 @@ func leaving(_delta: float) -> void:
 		get_off()
 		lid = LID
 		turn_to("open")
-		happened[0.38] = true # it's open already
+		happened[0.38] = true # the lid is open already
 
 # You're on your own feet again.
 func get_off() -> void:
@@ -682,7 +682,7 @@ func get_off() -> void:
 		look[name].visible = name != "eye"
 		look[name].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-# From inside you don't see its box, only the shadow it throws, but its arms and legs.
+# From inside the player doesn't see the coffin's box, only the shadow of the box, but the player sees the coffin's arms and legs.
 func show_inside(on: bool) -> void:
 	cabin.visible = on
 	arena.bits.tell("glass", 0.85 if on else 0.0) # what flies about out there stays out there
@@ -757,7 +757,7 @@ func pilot(delta: float) -> void:
 	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
 	var up: float = me.velocity.y
 	if me.is_on_floor():
-		var firm: float = arena.lean.boots() # where the floor leans it scrapes down it, slowly
+		var firm: float = arena.lean.boots() # where the floor leans the coffin scrapes down the floor, slowly
 		flat = flat.move_toward(want, (10.0 if want else 15.0) * lerpf(0.25, 1.0, firm) * delta) + arena.lean.pull * (1 - firm) * 0.7 * delta
 		burning = 0
 		if not deaf and Input.is_action_pressed("jump") and ramming <= 0:
@@ -817,7 +817,7 @@ func jet() -> void:
 		smoke.fastest = 4
 		smoke.damping = 3
 
-# All of its weight comes down at once.
+# The coffin's whole weight comes down at once.
 func land() -> void:
 	var hard := clampf(-fell / 8.0, 0.2, 1.4)
 	for f in feet:
@@ -833,7 +833,7 @@ func land() -> void:
 		arena.play("foot_piston", null, 0.9)
 		return
 	strike(me.position, 0.9 * hard, SLAM.reach, SLAM.crush)
-	for i in 5: # so you see it from in there as well
+	for i in 5: # so the player sees the dust from in there as well
 		var dust = arena.burst(me.position + me.basis * Vector3((i - 2) * 1.1, 0.2, -2.6 - 0.3 * (i % 2)), Color("6a6156").darkened(randf() * 0.35), 9, 0.2)
 		dust.direction = Vector3.UP * 1.2 - me.basis.z * 0.5
 		dust.spread = 32
@@ -848,7 +848,7 @@ func land() -> void:
 	if arena.coop:
 		arena.coop.net.tell("heard", ["iron_land", me.position, 0.93, 1.0])
 
-# C: jets at its back. Enemies of the player's size fly, a brute is bowled off its feet, and a boss throws the coffin back.
+# C: jets at the coffin's back. Enemies of the player's size fly, a brute is bowled over, and a boss throws the coffin back.
 func ram(move: Vector2) -> void:
 	if rammed < RAM.again or not me.is_on_floor():
 		return
@@ -884,7 +884,7 @@ func run_down(delta: float) -> Vector3:
 		if e.giant:
 			e.bash(me.position)
 		e.hurt(int(RAM.hurts * tough) * (3 if e.boss else 1))
-		if e.boss or e.giant: # that's more than four tons
+		if e.boss or e.giant: # a boss is more than four tons
 			e.stagger(ram_way, 14)
 			clang(e, -ram_way, RAM.speed)
 			hull -= RAM.costs
@@ -905,14 +905,14 @@ func run_down(delta: float) -> Vector3:
 		return Vector3.ZERO
 	return ram_way * lerpf(SPEED, RAM.speed, smoothstep(0, 0.3, ramming / RAM.time))
 
-# Whether the front of it is there.
+# Whether the front of the coffin reaches the enemy.
 func in_reach(e: Node3D) -> bool:
 	if e.giant:
 		return true
 	var off: Vector3 = (e.position - me.position) * Vector3(1, 0, 1)
 	return off.dot(ram_way) > -0.2 and off.length() < WIDE + 0.35 + (me.bulk.HEAVY * e.size if me.bulk.is_heavy(e) else me.bulk.ENEMY)
 
-# Steel on something as heavy as itself: it stops dead, and everything in there goes on. out: away from the enemy.
+# Steel on an enemy as heavy as the coffin: the coffin stops dead, and everything in there goes on. out: away from the enemy.
 func clang(e: Node3D, out: Vector3, fast: float) -> void:
 	var hard := clampf(fast / 4.0, 0.6, 2.2)
 	var at: Vector3 = me.position - out * (WIDE + 0.1) + Vector3.UP * 1.45
@@ -931,13 +931,13 @@ func clang(e: Node3D, out: Vector3, fast: float) -> void:
 	dust.fastest = 4
 	dust.damping = 5
 	dust.shine = 0
-	if not e.boss and not e.giant and e.kind == "brute" and since - swayed > 2.4 and not e.parts: # or it would never get to hit back
+	if not e.boss and not e.giant and e.kind == "brute" and since - swayed > 2.4 and not e.parts: # or the brute would never get to hit back
 		swayed = since
 		e.stagger(-out, 12)
 	elif e.pieces and not e.giant:
 		e.trunk.speed += Vector3(4, randf_range(-3, 3), 0)
 
-# How that feels at the levers: the cabin, the arms and the player's head go on the way it was going.
+# How the clang feels at the levers: the cabin, the arms and the player's head go on the way the coffin was going.
 func jars(out: Vector3, hard: float) -> void:
 	var by: Vector3 = me.basis.inverse() * out
 	me.shake = maxf(me.shake, 0.55 * hard)
@@ -948,7 +948,7 @@ func jars(out: Vector3, hard: float) -> void:
 	me.body.speed -= by * 0.9 * hard
 	me.neck.speed += Vector3(-by.z * 0.9, 0, by.x * 0.7) * hard
 
-# It leans on a brute that stands its ground.
+# The coffin leans on a brute that stands firm.
 func grinds(_e: Node3D, out: Vector3) -> void:
 	me.shake = maxf(me.shake, 0.22)
 	cab.speed += Vector3(randfn(0, 0.2), randfn(0, 0.2), 0)
@@ -963,7 +963,7 @@ func grinds(_e: Node3D, out: Vector3) -> void:
 		grit.direction = out + Vector3.UP
 		grit.fastest = 3
 
-# An enemy of the player's size, walked into. Right before it goes down, and its next step lands on it. Beside it is only shoved.
+# An enemy of the player's size, walked into. An enemy right in front goes down, and the coffin's next step lands on that enemy. An enemy to the side is only shoved.
 func tramples(e: Node3D, way: Vector3, fast: float) -> void:
 	var side: Vector3 = me.bulk.side_of(e, way)
 	var off := absf((e.position - me.position).dot(way.cross(Vector3.UP)))
@@ -978,19 +978,19 @@ func tramples(e: Node3D, way: Vector3, fast: float) -> void:
 	else:
 		e.stagger(side + way * 0.4, 9)
 
-# Three hundred kilos, off its feet. All of that hits the glass, and the coffin stands still.
+# Three hundred kilos of brute, bowled over. The whole weight hits the glass, and the coffin stands still.
 func bowls_over(e: Node3D) -> void:
 	clang(e, -ram_way, RAM.speed * 0.75)
 	arena.play("hull_bowl", e.position)
 	splash(14)
-	for side: float in [-1, 1]: # past the glass on both sides, so you see it fall
+	for side: float in [-1, 1]: # past the glass on both sides, so the player sees the brute fall
 		arena.spray(e.middle() + Vector3.UP * 0.3, (ram_way.cross(Vector3.UP) * side + Vector3.UP * 0.5 - ram_way * 0.4).normalized(), 1.6)
 	if e.pieces and e.rising <= 0:
 		e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.1), 90)
 	if not e.parts:
 		e.bowled(ram_way)
 
-# Bodies on the floor don't stop it, but they don't go through its legs either: it pushes them along until a foot comes down on them.
+# Bodies on the floor don't stop the coffin, but bodies don't go through the coffin's legs either: the coffin pushes the bodies along until a foot comes down on a body.
 func shoves(flat: Vector3) -> void:
 	if flat.length() < 0.8 or not me.is_on_floor():
 		return
@@ -1004,7 +1004,7 @@ func shoves(flat: Vector3) -> void:
 				if off.length() < 1.05 and off.dot(way) > 0.2 and b.position.y < me.position.y + 1.4 and b.linear_velocity.dot(way) < flat.length() * 1.15:
 					b.apply_central_impulse((way * 1.1 + off.normalized() * 0.5 + Vector3.UP * 0.12) * b.mass)
 
-# Crates don't stop it.
+# Crates don't stop the coffin.
 func break_through(flat: Vector3) -> void:
 	if flat.length() < 0.8:
 		return
@@ -1019,15 +1019,15 @@ func break_through(flat: Vector3) -> void:
 			cab.speed.z += 0.6
 			me.body.speed.z += 0.25
 
-# --- Its feet ---
+# --- The coffin's feet ---
 
-# One after the other. Each stays where it's put, and lands where it will be needed.
+# One after the other. Each foot stays where the foot is put, and lands where the foot will be needed.
 func walk(delta: float) -> void:
 	facing = me.rotation.y
 	var flat := Vector3(me.velocity.x, 0, me.velocity.z)
 	for f in feet:
 		f.was = f.at
-	if in_air > 0.05 or (feet[0].at - me.position).length() > 3: # they hang
+	if in_air > 0.05 or (feet[0].at - me.position).length() > 3: # the feet hang
 		for i in 2:
 			feet[i].at = (feet[i].at + me.velocity * delta).lerp(me.position + home(i) + Vector3.UP * (0.02 if in_air > 0.05 else 0.0) - flat * 0.04 + Basis(Vector3.UP, facing) * Vector3(0, 0, 0.1), 1 - exp(-delta * 14))
 			feet[i].yaw = facing
@@ -1090,7 +1090,7 @@ func stomp(at: Vector3, hard: float) -> void:
 		dust.life = 0.6
 		dust.shine = 0
 		dust.shrinks = true
-	for x: float in [-0.22, 0.22]: # and it coughs
+	for x: float in [-0.22, 0.22]: # and the coffin coughs
 		var smoke = arena.burst(me.position + me.basis * Vector3(x, TALL, 0.62), Color("26221f"), 2, 0.14)
 		smoke.direction = Vector3.UP
 		smoke.spread = 15
@@ -1133,7 +1133,7 @@ func move_head(delta: float, before: Vector3) -> void:
 	me.velocity_was = me.velocity
 	me.pace = clampf(me.velocity.length() / SPEED, 0, 1)
 
-# --- Its right arm ---
+# --- The coffin's right arm ---
 
 func cannon(delta: float, trigger: bool) -> void:
 	jammed -= delta
@@ -1194,17 +1194,17 @@ func fire() -> void:
 	arena.play("gatling", null, 0.94 + heat * 0.1)
 	if arena.coop and Engine.get_physics_frames() % 2 == 0:
 		arena.coop.net.tell("heard", ["gatling", me.position, 0.95, 0.0])
-	if heat >= 1: # it glows, and has to cool down
+	if heat >= 1: # the cannon glows, and has to cool down
 		jammed = JAMS
 		heat = 1.0
 		arena.play("vent_gun")
 		gun_push.speed.y -= 1.5
 
-# Where its arms point, which is only where you look once they've caught up. between: from the last step to this one.
+# Where the coffin's arms point, which is only where the player looks once the arms have caught up. between: from the last step to this step.
 func aim_way(between := 1.0) -> Vector3:
 	return me.camera.global_basis * (behind(between) * Vector3.FORWARD)
 
-# How far they are behind your eyes, also behind what you've turned since the last step.
+# How far the arms are behind the player's eyes, also behind what the player has turned since the last step.
 func behind(between: float) -> Basis:
 	return Basis.from_euler(left_behind(lag_was.lerp(lag.at, between)))
 
@@ -1220,10 +1220,10 @@ func rids_of(e: Node3D) -> Array[RID]:
 		all.append(b.get_rid())
 	return all
 
-# --- Its left arm ---
+# --- The coffin's left arm ---
 
-# Right click: the fist shoots out. Whoever it gets hold of hangs before your eyes for as long as you keep it closed: let go and it
-# throws them where you look, keep on and it crushes them.
+# Right click: the fist shoots out. An enemy the fist gets hold of hangs before the player's eyes for as long as the player keeps the fist closed: let go and the fist
+# throws the enemy where the player looks, keep on and the fist crushes the enemy.
 func punch(delta: float, now: bool, holds: bool) -> void:
 	fist += delta
 	if now and fist > PUNCH.over and not gripped:
@@ -1282,7 +1282,7 @@ func hits_home(holds: bool) -> void:
 	arena.play("hammer_blow")
 	me.shake = maxf(me.shake, 0.8)
 	var first: Node3D = found[0][1]
-	if holds and not first.boss and first.frozen <= 0 and not (first.kind == "brute" and (first.parts or first.crawling)): # it can't lift one that lies there
+	if holds and not first.boss and first.frozen <= 0 and not (first.kind == "brute" and (first.parts or first.crawling)): # the fist can't lift a brute that lies on the floor
 		take_hold(first)
 		found.pop_front()
 	for k in mini(found.size(), 5):
@@ -1319,7 +1319,7 @@ func hold(delta: float, holds: bool) -> void:
 		vise.lets_go()
 		return
 	vise.step(delta)
-	if not vise.is_there(): # that was too much for it
+	if not vise.is_there(): # the squeeze was too much for the enemy
 		gripped = null
 		vise.lets_go()
 	elif vise.is_done():
@@ -1351,12 +1351,12 @@ func crush() -> void:
 	e.held = 0
 	e.kick = -me.basis.z * 2 + Vector3.UP * 2
 	e.hurt(e.health + e.max_health * 2)
-	if is_instance_valid(e) and e.health > 0: # that was only its stone (gargoyle.gd)
+	if is_instance_valid(e) and e.health > 0: # only the stone broke (gargoyle.gd)
 		e.hurt(e.health + e.max_health * 2)
 	if e.pieces and e.health <= 0 and not e.burst:
 		arena.later.append([e.get_instance_id(), "blow_apart", [0.95]])
 
-# What the claw had of a brute. Without its head that's it, and without an arm it's on its back.
+# What the claw had of a brute. Without a head the brute is dead, and without an arm the brute is on the floor.
 func tears_off(e: Node3D, piece: int) -> void:
 	var way: Vector3 = -me.basis.z
 	if piece == 1:
@@ -1371,7 +1371,7 @@ func tears_off(e: Node3D, piece: int) -> void:
 	if is_instance_valid(e) and e.health > 0 and not e.parts:
 		e.bowled(way)
 
-# hurls: where you look. Otherwise it only falls out.
+# hurls: where the player looks. Otherwise the enemy only falls out.
 func let_go(hurls: bool) -> void:
 	var e := gripped
 	var heavy: bool = vise.by >= 0
@@ -1379,7 +1379,7 @@ func let_go(hurls: bool) -> void:
 	vise.lets_go()
 	if not is_instance_valid(e) or e.health <= 0:
 		return
-	if heavy: # it stays where it is
+	if heavy: # the heavy enemy stays there
 		if hurls:
 			e.stagger(-me.basis.z, 14)
 			cab.speed.z -= 0.8
@@ -1387,7 +1387,7 @@ func let_go(hurls: bool) -> void:
 	if not hurls:
 		e.held = 0.1
 		return
-	fist = 0.08 # out it goes, with the fist behind it
+	fist = 0.08 # out the enemy goes, with the fist behind
 	landed = true
 	me.body.speed.z -= 0.8
 	cab.speed.z -= 1.2
@@ -1398,11 +1398,11 @@ func let_go(hurls: bool) -> void:
 	me.caught = was
 	arena.play("sling")
 
-# --- What it takes ---
+# --- What the coffin takes ---
 
 # In your place. from: where the blow comes from.
 func hit(damage: int, at: Vector3) -> void:
-	if not worn() or last_hit < (HURT_DELAY if damage > 12 else 0.35): # acid and fire try it at every step
+	if not worn() or last_hit < (HURT_DELAY if damage > 12 else 0.35): # acid and fire try to hurt at every step
 		return
 	last_hit = 0
 	hull -= damage
@@ -1424,7 +1424,7 @@ func hit(damage: int, at: Vector3) -> void:
 	sparks.direction = me.basis * side
 	sparks.fastest = 6
 	arena.play("hull_hit", null, 0.91, -6 if side.z < -0.3 else 0)
-	if side.z < -0.3 and at.distance_to(me.position) < 3 and damage > 5: # its hands leave something on the glass
+	if side.z < -0.3 and at.distance_to(me.position) < 3 and damage > 5: # the enemy's hands leave something on the glass
 		var hand := spot_of(at + Vector3.UP * 1.9)
 		smear(hand)
 		arena.play("pane_hand", me.camera.global_transform * Vector3(hand.x, hand.y, -0.5))
@@ -1442,20 +1442,20 @@ func hit(damage: int, at: Vector3) -> void:
 	if hull <= 0 and mood == "worn":
 		go_critical()
 
-# Where something out there is on the glass, as the player sees it.
+# Where something out there is on the glass, as the player sees the glass.
 func spot_of(at: Vector3) -> Vector2:
 	var seen: Vector3 = me.camera.global_transform.affine_inverse() * at
 	var far := maxf(-seen.z, 0.5)
 	return Vector2(clampf(seen.x / far * 0.467, -0.42, 0.42), clampf(seen.y / far * 0.467, -0.18, 0.2))
 
-# Acid that hits its front.
+# Acid that hits the coffin's front.
 func burnt(at: Vector3) -> void:
 	if worn() and (me.global_transform.affine_inverse() * at).z < 0:
 		pane.blot(spot_of(at), 0.05, Pane.SLIME)
 		pane.splash(8, Pane.SLIME, spot_of(at))
 		arena.play("pane_bite")
 
-# They're a head shorter than it is. So whoever hits it from ahead jumps up at the glass for that, and the player sees a face and two hands there.
+# Enemies are a head shorter than the coffin. So an enemy that hits the coffin from ahead jumps up at the glass for the blow, and the player sees a face and two hands there.
 func climb_up(delta: float) -> void:
 	for e: Node3D in arena.near(me.position, 2.8):
 		var off: Vector3 = (e.position - me.position) * Vector3(1, 0, 1)
@@ -1500,7 +1500,7 @@ func splat(e: Node3D) -> void:
 	e.velocity = -me.basis.z * 4 + Vector3.UP * 3
 	e.hurt(int(e.max_health * 0.5))
 
-# The wave of a KABOOM. from: which way it comes from.
+# The wave of a KABOOM. from: which way the wave comes from.
 func rocked(way: Vector3) -> void:
 	me.shake = 2.0
 	dark = 0.9
@@ -1517,7 +1517,7 @@ func rocked(way: Vector3) -> void:
 			if cracked < 4:
 				crack()
 
-func swept(_way: Vector3) -> void: # it weighs four tons. If you're in it, `rocked` does it
+func swept(_way: Vector3) -> void: # the coffin weighs four tons. If the player is inside, `rocked` does the work
 	if mood == "open":
 		lean.speed += Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
 
@@ -1550,11 +1550,11 @@ func complain(delta: float) -> void:
 func go_critical() -> void:
 	turn_to("critical")
 	beeps = 0
-	arena.hud.announce("IT'S GOING UP", true)
+	arena.hud.announce("THE COFFIN IS GOING UP", true)
 	arena.play("meltdown")
 	steam(24)
 
-# Out through the lid, high over all of them, and then it goes off.
+# Out through the lid, high over all enemies, and then the coffin goes off.
 func eject() -> void:
 	let_go(true)
 	var over: Dictionary = arena.ray(me.position + Vector3.UP * 2, me.position + Vector3.UP * 4.4, Arena.SOLID)
@@ -1606,7 +1606,7 @@ func go_off() -> void:
 			arena.later.append([e.get_instance_id(), "hurt", [int(BOMB.hurts * arena.Enemy.toughness(arena.wave))]])
 	arena.explode(at + Vector3.UP * 1.5, 4.5, "plate_rain")
 	me.shake = maxf(me.shake, clampf(2.2 - at.distance_to(me.position) / 12, 0, 1.9))
-	for k in 3: # it burns on for a while
+	for k in 3: # the wreck burns on for a while
 		var ember = arena.burst(at, Color(["ff6a18", "ffb040", "2c2826"][k]), 40, [0.3, 0.1, 0.5][k])
 		ember.direction = Vector3.UP
 		ember.spread = 70
@@ -1622,14 +1622,14 @@ func _exit_tree() -> void:
 	if is_instance_valid(cabin) and not cabin.get_parent():
 		cabin.free()
 
-# --- How it looks ---
+# --- How the coffin looks ---
 
 func move_arms(delta: float) -> void:
 	lag.at = left_behind(lag.at)
 	lag_was = lag.at
 	cab_turn.at += Vector3(me.turned.y, me.turned.x, 0) * 0.2
 	me.turned = Vector2.ZERO
-	lag.step(Vector3.ZERO, delta, 1.0 + 0.5 * float(flash > 0)) # it digs in to fire
+	lag.step(Vector3.ZERO, delta, 1.0 + 0.5 * float(flash > 0)) # the coffin digs in to fire
 	gun_push.step(Vector3.ZERO, delta)
 	ram_push.step(Vector3.ZERO, delta)
 	lean.step(Vector3.ZERO, delta)
@@ -1641,20 +1641,20 @@ func move_arms(delta: float) -> void:
 	held[0] = Transform3D(Basis.from_euler(Vector3(close * 0.5, 0, 0)), Vector3(0, -0.14, -0.26 + close * 0.9) + gun_push.at * 0.5 + breath)
 	var up := smoothstep(0, 1, brings)
 	held[1] = Transform3D(Basis.from_euler(Vector3(close * 0.5, 0, 0)), Vector3(0, -0.14, -0.26 + close * 0.9) + ram_push.at * 0.6 + breath)
-	if up > 0: # it comes up in front of the glass with whoever hangs in it
+	if up > 0: # the claw comes up in front of the glass with the enemy that hangs inside
 		var sees: Transform3D = me.camera.global_transform.orthonormalized()
 		var shoulder := Transform3D(sees.basis, sees.origin + Basis(Vector3.UP, me.rotation.y) * Vector3(-0.64, -0.36, 0.02))
 		held[1] = held[1].interpolate_with((shoulder.affine_inverse() * sees * vise.grip).translated(ram_push.at * 0.6), up)
 
 func move_cabin(delta: float) -> void:
-	if worn(): # what drives it never runs quite smoothly
+	if worn(): # the coffin's engine never runs quite smoothly
 		var rough: float = 0.02 + 0.03 * me.pace + 0.05 * float(burning > 0 or ramming > 0) + 0.06 * float(mood == "critical")
 		cab.speed += Vector3(randfn(0, rough), randfn(0, rough) + sin(since * 31) * 0.02, 0)
 	cab.step(Vector3.ZERO, delta)
 	cab_turn.step(Vector3.ZERO, delta)
 	var much: float = arena.hud.movement.value
 	cab_now = Transform3D(Basis.from_euler(cab_turn.at.limit_length(0.2) * 0.5 * much), cab.at.limit_length(0.12) * 0.42 * much)
-	# What hangs from the roof of it has a weight of its own.
+	# What hangs from the roof of the cabin has a separate weight.
 	var push := Vector2(cab.speed.x, cab.speed.z) * 0.5
 	swing_speed += (-swings * 70 - swing_speed * 1.6 + push * 60) * delta
 	swings = (swings + swing_speed * delta).limit_length(1.0)
@@ -1666,7 +1666,7 @@ func move_cabin(delta: float) -> void:
 func smear(where := Vector2(randf_range(-0.36, 0.36), randf_range(-0.05, 0.16))) -> void:
 	pane.smear(where)
 
-# Whatever flies at the player's face ends on the glass, and none of it comes in: the way blood goes from there.
+# Whatever flies at the player's face ends on the glass, and nothing comes in: the way blood goes from there.
 func past_glass(at: Vector3, dir: Vector3, power: float) -> Vector3:
 	var to: Vector3 = me.camera.global_position - at
 	if to.length() > 3.2:
@@ -1679,7 +1679,7 @@ func past_glass(at: Vector3, dir: Vector3, power: float) -> Vector3:
 	var past := dir.normalized() - to.normalized() * (into + 0.45)
 	return past.normalized() if past.length() > 0.05 else Vector3.UP
 
-# Nor does a lump of somebody, or an arm of an enemy that goes down before it: they're pushed along ahead of the pane.
+# Nor does a lump of a body, or an arm of an enemy that goes down before the coffin: lumps and arms are pushed along ahead of the pane.
 func stays_out() -> void:
 	var cam: Transform3D = me.camera.global_transform.orthonormalized()
 	var ahead := -cam.basis.z
@@ -1703,7 +1703,7 @@ func stays_out() -> void:
 			arena.play("pane_lump", b.position, randf_range(0.84, 1.15))
 			splash(2)
 
-# Blood that runs down it, from above.
+# Blood that runs down the glass, from above.
 func runs_down(many: int) -> void:
 	for k in many:
 		pane.run(Pane.cell(Vector2(clampf(randfn(0, 0.22), -0.55, 0.55), randf_range(0.05, 0.28))), randf_range(25, 80))
@@ -1800,7 +1800,7 @@ func show_at(base: Vector3, between: float) -> void:
 	pose(stands, between, eyes if worn() else Transform3D(Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, -0.85), stands + Vector3.UP * (HIP - sink) + Basis(Vector3.UP, facing) * EYES))
 	cabin.transform = cab_was.interpolate_with(cab_now, between)
 	show_gauges()
-	# Your own hands, on its levers. Your arms hang from your shoulders as always (limbs.gd).
+	# The player's own hands, on the coffin's levers. The player's arms hang from the player's shoulders as always (limbs.gd).
 	me.limbs.show()
 	for n: Node3D in [me.limbs.hips] + me.limbs.legs[0] + me.limbs.legs[1] + me.limbs.shade.values():
 		n.hide()
@@ -1812,7 +1812,7 @@ func show_at(base: Vector3, between: float) -> void:
 		lever.rotation = Vector3(clampf(here.z * 0.05 + (0.12 * flash / 0.035 if i == 0 and flash > 0 else 0.0) - (reach * 0.35 if i else 0.0), -0.4, 0.3), 0, clampf(-here.x * 0.04, -0.2, 0.2))
 		var h: Node3D = me.grabbing[i]
 		h.transform = cabin.transform * lever.transform * Transform3D(Basis.from_euler(Vector3(0.25, side * 0.3, side * 0.15)).scaled(Vector3.ONE * 0.85), Vector3(0, 0.01, 0))
-		if mood == "leaves": # there's no lever in them any more
+		if mood == "leaves": # there's no lever in the hands any more
 			h.position.y -= 0.6 * smoothstep(0.0, 0.3, t)
 		h.position += me.limbs.short_of(side, h.transform * h.get_child(0).get_meta("wrist"))
 	me.limbs.show_arms()
@@ -1844,7 +1844,7 @@ func show_gauges() -> void:
 		lamp.light_energy = 1.4 if red else LAMP * randf_range(0.93, 1.0) * (0.3 if dark > 0 else 1.0)
 	pane.show_it(delta, gloom.albedo_color.r, Vector2(needles[0].rotation.z, needles[1].rotation.z), lamp.light_color * (lamp.light_energy / LAMP))
 
-# Puts every part where it belongs, for it standing there. eyes: what its arms follow.
+# Puts every part where the part belongs, for the coffin standing there. eyes: what the coffin's arms follow.
 func pose(base: Vector3, between: float, eyes: Transform3D) -> void:
 	var turn := Basis(Vector3.UP, facing)
 	var low := lerpf(sink_was, sink, between)
@@ -1864,7 +1864,7 @@ func pose(base: Vector3, between: float, eyes: Transform3D) -> void:
 		var to := sole + Vector3.UP * ANKLE - top
 		var far := clampf(to.length(), 0.12, THIGH + SHIN - 0.004)
 		to = to.normalized()
-		var bend := turn.z + turn.x * side * 0.12 # its knees go backwards
+		var bend := turn.z + turn.x * side * 0.12 # the coffin's knees go backwards
 		bend = (bend - to * bend.dot(to)).normalized()
 		var c := clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2 * THIGH * far), -1, 1)
 		var first := to * c + bend * sqrt(1 - c * c)

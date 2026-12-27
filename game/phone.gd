@@ -1,18 +1,18 @@
 extends RefCounted
-# The line to whoever is the tower: somebody with a phone who scanned the code on your headstone (web/tower.html). It goes through
-# a room of its own on Cloudflare (web/tower.js) with only the two of you in it, so it works the same whether you play alone or
-# with friends. What comes in and what it does to you is in haunt.gd; this carries it. `us` is null until you invite one, and
-# static, so it stays when you've died and begin again.
+# The line to the friend who is the tower: a friend with a phone who scanned the code on the player's headstone (web/tower.html). The line goes through
+# a separate room on Cloudflare (web/tower.js) with only the player and the tower inside, so the line works the same whether the player plays alone or
+# with friends. What comes in and what the messages do to the player is in haunt.gd; phone.gd carries the messages. `us` is null until the player invites a tower, and
+# static, so the line stays when the player has died and begins again.
 #
-# The code comes out of a secret that only this page knows, so whoever has the code can be the tower and never the game. To throw
-# somebody out you hang up, and the next code is another one. Nobody is told anything about you but what the floor looks like.
+# The code comes out of a secret that only this page knows, so a phone with the code can be the tower and never the game. To throw
+# the tower out the player hangs up, and the next code is another code. The phone is told nothing about the player but what the floor looks like.
 #
 # Cloudflare counts messages, so while nobody is there the game says next to nothing, and otherwise PACE pictures a second.
 
 const Net := preload("res://game/net.gd")
 const PACE := 0.25 # seconds between two pictures of the floor
-const PING := 30.0 # and between two signs of life while nobody is there. The room answers those in its sleep
-const GONE := 25.0 # a phone sends something every 10 seconds. Without a word for this long nobody is holding it
+const PING := 30.0 # and between two signs of life while no phone is there. The room answers pings while asleep
+const GONE := 25.0 # a phone sends a message every 10 seconds. Without a word for this long nobody is holding the phone
 const LONG := 10 # letters of a code
 
 static var us: RefCounted
@@ -25,16 +25,16 @@ var socket: WebSocketPeer # null in the tests, which use the two lists instead
 var inbox: Array = [] # from the phone, as bytes
 var outbox: Array = []
 var up := false # there's a room
-var held := false # and somebody in it
-var quiet := 0.0 # seconds since they said anything
+var held := false # and a phone in the room
+var quiet := 0.0 # seconds since the phone said anything
 var paced := 0.0
 var pinged := 0.0
 var dialled := 0.0
 var tries := 0 # since the line last worked
-var name := -1 # which of haunt.gd's names they have
-var known := false # they've been announced
-var takes := 0 # how often somebody was hurt since they're the tower
-var eaten := 0 # and how often it had all of you
+var name := -1 # which of haunt.gd's names the tower has
+var known := false # the tower has been announced
+var takes := 0 # how often a player was hurt since the phone is the tower
+var eaten := 0 # and how often the tower killed all players
 
 static func open(at := "") -> void:
 	us = new()
@@ -50,7 +50,7 @@ static func open(at := "") -> void:
 	us.page += "#" + us.code
 	us.dial()
 
-# taken: because somebody else is the tower of this game.
+# taken: because another phone is the tower of this game.
 static func hang_up(taken := false) -> void:
 	if us:
 		us.say(PackedByteArray([OUT, int(taken)]))
@@ -58,7 +58,7 @@ static func hang_up(taken := false) -> void:
 			us.socket.close()
 	us = null
 
-# web/tower.js does the same to see that it's really the game that's calling.
+# web/tower.js does the same to see that the caller is really the game.
 static func code_of(what: String) -> String:
 	var hashed := what.sha256_buffer()
 	var all := ""
@@ -84,7 +84,7 @@ func say(what: Variant) -> void:
 		else:
 			socket.send(what)
 
-# Collects what has arrived. Call it every frame, also when the game is paused. Returns true when somebody has just come or gone.
+# Collects what has arrived. Call `poll` every frame, also when the game is paused. Returns true when a phone has just come or gone.
 func poll(delta: float) -> bool:
 	paced += delta
 	dialled += delta
@@ -95,7 +95,7 @@ func poll(delta: float) -> bool:
 		var state := socket.get_ready_state()
 		if state == WebSocketPeer.STATE_CLOSED or state == WebSocketPeer.STATE_CONNECTING and dialled > 8:
 			up = false
-			if dialled > 3 and quiet > 6: # they get a moment, or they'd be announced again each time the line breaks
+			if dialled > 3 and quiet > 6: # the phone gets a moment, or the tower would be announced again each time the line breaks
 				held = false
 			if dialled > minf(3 * pow(2, tries), 40): # not too often: everybody at home shares what one address may do
 				tries += 1
@@ -116,7 +116,7 @@ func poll(delta: float) -> bool:
 		held = false
 	return held != was
 
-# What the room itself says.
+# What the room says.
 func hear(what: String) -> void:
 	if what == "pong":
 		return
@@ -135,7 +135,7 @@ func next() -> Array:
 	while inbox:
 		var b: PackedByteArray = inbox.pop_front()
 		quiet = 0.0
-		held = held or up or not socket # only a phone sends these
+		held = held or up or not socket # only a phone sends such messages
 		if b.size() < 1 or b.size() > 16:
 			continue
 		var all := [b[0]]
@@ -150,16 +150,16 @@ func is_due() -> bool:
 	paced = 0
 	return true
 
-# What the first byte of a message says it is, from the game,
+# What the first byte of a message says the message is, from the game,
 const PICTURE := 1
 const OUT := 2 # thrown out
 # and from the phone.
-const HELLO := 1 # it wants the whole floor. And the name it has: -1 for any
+const HELLO := 1 # the phone wants the whole floor. And the name the phone has: -1 for any
 const TAP := 2 # where, in centimetres
-const PRESS := 3 # and held it there
+const PRESS := 3 # and held the finger there
 const LINE := 4 # from, to
-const HOLD := 5 # one of them: which, and where it should go
-const DROP := 6 # let go of it
+const HOLD := 5 # a zombie: which, and where the zombie should go
+const DROP := 6 # let go of the zombie
 const THERE := 7 # still there
 const LAUGH := 8
-const FIST := 9 # it closes its hand, with all of its blood in it
+const FIST := 9 # the tower closes the hand, with all of the tower's blood in the hand

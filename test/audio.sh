@@ -2,7 +2,7 @@
 # Runs ffmpeg, ffprobe or sox in Docker, on files in this checkout:
 #   test/audio.sh sox reference/a.wav -n stat
 #   test/audio.sh ffmpeg -i reference/a.mp3 reference/a.wav
-# It has no speakers and no network. To play a file on macOS, use afplay.
+# The container has no speakers and no network. To play a file on macOS, use afplay.
 set -e
 cd "$(dirname "$0")/.."
 docker build -q -t gravescraper-audio - > /dev/null << 'E'

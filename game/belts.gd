@@ -1,14 +1,14 @@
 extends Node3D
-# What the dead soldier was hung with (carrier.gd), once it's on the floor: belts, magazines and an open crate. Walk over it, and
-# every gun is full. If somebody shot his belts, blew him apart or set fire to him, it cooks off first (Cookoff), and what's left
-# is half. There's one like it where a boss dies: everything it had swallowed.
-# Every machine has its own, and everybody can take it once.
+# What the dead soldier was hung with (carrier.gd), once the load is on the floor: belts, magazines and an open crate. Walk over the pile, and
+# every gun is full. If a player shot the soldier's belts, blew the soldier apart or set fire to the soldier, the load cooks off first (Cookoff), and what's left
+# is half. There's a pile like that where a boss dies: everything the boss had swallowed.
+# Every machine has a separate pile, and every player can take the pile once.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Giants := preload("res://game/giants.gd")
-const HARNESS := [Vector3(0.75, 0.62, 0.5), Vector3i(18, 15, 12)] # a shell of belts around his chest
+const HARNESS := [Vector3(0.75, 0.62, 0.5), Vector3i(18, 15, 12)] # a shell of belts around the soldier's chest
 const CRATE := [Vector3(0.68, 0.6, 0.36), Vector3i(15, 13, 8)]
 const BRASS := Color("d8a23a")
 const COPPER := Color("b8602a")
@@ -19,27 +19,27 @@ const COOKS := 2.1 # seconds
 var arena: Node3D
 var id := 0
 var share := 1.0 # of what a gun holds
-var swallowed := false # by a boss, so there's more of it, and what else it ate
+var swallowed := false # by a boss, so there's more in the pile, and what else the boss ate
 var taken := false
 var t := 0.0
 var things: Array[RigidBody3D] = []
 var glint := OmniLight3D.new()
 
-# --- What he wears ---
+# --- What the soldier wears ---
 
 static func harness() -> Dictionary:
 	return Giants.sculpt("harness", HARNESS[0], HARNESS[1], belt_block, {stuff = 3, root = Vector3.UP})
 
-# Two belts across him, one round his waist, and nothing in between: you can still hit him there.
+# Two belts across the soldier, one round the waist, and nothing in between: the player can still hit the soldier there.
 static func belt_block(p: Vector3, c: Vector3i, _rng: RandomNumberGenerator) -> Variant:
 	var d: Vector3i = HARNESS[1]
 	var side := c.x == 0 or c.x == d.x - 1
 	var face := c.z == 0 or c.z == d.z - 1
 	if not side and not face and c.y != d.y - 1 or side and face:
 		return null
-	if c.y == d.y - 1 and absf(absf(p.x) - 0.62) > 0.2: # over his shoulders
+	if c.y == d.y - 1 and absf(absf(p.x) - 0.62) > 0.2: # over the soldier's shoulders
 		return null
-	if c.y < 3: # round his waist
+	if c.y < 3: # round the soldier's waist
 		return round_of(c.y, c.x + c.z) if c.y < 2 or (c.x + c.z) % 2 else null
 	if side:
 		return null
@@ -60,13 +60,13 @@ static func crate() -> Dictionary:
 
 static func crate_block(_p: Vector3, c: Vector3i, rng: RandomNumberGenerator) -> Variant:
 	var d: Vector3i = CRATE[1]
-	if c.y > 9: # what sticks out of it: rounds, all over the place
+	if c.y > 9: # what sticks out of the crate: rounds, all over the place
 		var hump := 12.4 - absf(c.x - 7) * 0.33 - absf(c.z - 3.5) * 0.2
 		return null if c.y > hump or c.x in [0, d.x - 1] else round_of(c.y - 10, c.x + c.z)
 	var rim := c.y == 9 or c.y == 0
 	if c.y == 9 and c.x > 0 and c.x < d.x - 1 and c.z > 0 and c.z < d.z - 1:
 		return Color("14130f")
-	if c.x in [3, 11]: # its straps
+	if c.x in [3, 11]: # the crate's straps
 		return Color("241d15")
 	if c.z in [0, d.z - 1] and c.y in [4, 5] and c.x > 4 and c.x < 10 and (c.x + c.y) % 2: # stencilled
 		return Color("d8d2b4")
@@ -88,7 +88,7 @@ static func loop(from: Vector3, to: Vector3, sags: float, many: int) -> Array:
 			all.append(["23221c", Vector3(0.05, 0.02, 0.03), at + b * Vector3(0, -0.01, 0), turn])
 	return all
 
-# What swings from his belt, and what's round his arm: names for `Bodies.prop`, and what they're made of.
+# What swings from the soldier's belt, and what's round the arm: names for `Bodies.prop`, and what the parts are made of.
 static func trimmings() -> Dictionary:
 	return {
 		loops = loop(Vector3(-0.24, 0.1, -0.2), Vector3(0.1, 0.1, -0.2), 0.27, 15) + loop(Vector3(0.27, 0.12, -0.1), Vector3(0.27, 0.12, 0.2), 0.34, 14) + loop(Vector3(-0.27, 0.12, -0.12), Vector3(-0.27, 0.12, 0.18), 0.24, 12) + loop(Vector3(-0.1, 0.1, 0.21), Vector3(0.24, 0.1, 0.21), 0.3, 13),
@@ -114,7 +114,7 @@ static func trimming(name: String) -> MeshInstance3D:
 
 # --- On the floor ---
 
-# speed: how it was moving. Each thing falls by itself.
+# speed: how the load was moving. Each part falls alone.
 func scatter(speed: Vector3) -> void:
 	add_to_group("piles")
 	top_level = true
@@ -137,7 +137,7 @@ func scatter(speed: Vector3) -> void:
 		var from := Transform3D(turned, position + Vector3(rng.randfn(0, 0.25), 0.7 + i * 0.12, rng.randfn(0, 0.25)))
 		var b := body(m, from, speed * 0.5 + Vector3(rng.randfn(0, 1.3), rng.randf_range(0.5, 2.6), rng.randfn(0, 1.3)) * (1.15 if swallowed else 1.0))
 		things.append(b)
-	if swallowed: # and it was in there for a while
+	if swallowed: # and the load was in the boss for a while
 		arena.play("gut", position, 0.9, 3)
 		arena.by_itself(func() -> void:
 			arena.spray(position, Vector3.UP, 3.5)
@@ -154,7 +154,7 @@ static func thing(what: String) -> Mesh:
 	if what not in shapes:
 		var root := Node3D.new()
 		match what:
-			"belt": # it lies in a bend
+			"belt": # the belt lies in a bend
 				for b: Array in loop(Vector3(-0.42, 0, 0), Vector3(0.42, 0, 0.0), 0.1, 22):
 					var part := Arena.mesh_box(b[1], Arena.matte(Color(b[0])), b[2])
 					part.rotation = b[3]
@@ -178,7 +178,7 @@ static func thing(what: String) -> Mesh:
 		root.free()
 	return shapes[what]
 
-# Its mesh, without the rest of it.
+# The node's mesh, without the rest of the node.
 static func keep(m: MeshInstance3D) -> Mesh:
 	var mesh := m.mesh
 	m.free()
@@ -224,7 +224,7 @@ func _physics_process(delta: float) -> void:
 			take()
 			return
 
-# It all comes up to you, and into every gun you have.
+# The whole pile comes up to the player, and into every gun the player has.
 func take() -> void:
 	taken = true
 	var p = arena.player
@@ -242,7 +242,7 @@ func take() -> void:
 		p.suit.left = p.suit.LASTS
 	arena.play("full_load")
 	arena.play("bandolier")
-	arena.hud.announce("EVERY GUN IS FULL" if share == 1 else "HALF OF IT WAS LEFT")
+	arena.hud.announce("EVERY GUN IS FULL" if share == 1 else "HALF THE AMMO WAS LEFT")
 	p.body.speed += Vector3(0, -1.0, -0.3)
 	p.arms.speed += Vector3(0, 0.9, 0.5)
 	var comes := create_tween().set_parallel()
@@ -278,16 +278,16 @@ func burns() -> void:
 func middle_of() -> Vector3:
 	return things.reduce(func(sum: Vector3, b: RigidBody3D) -> Vector3: return sum + b.position / things.size(), Vector3.ZERO) if things else position
 
-# --- Two seconds of it going off by itself ---
+# --- Two seconds of the load going off without a shooter ---
 
-# Cartridges pop and fly in every direction. Each machine shows it from the same seed, looks after its own player, and hurts the
-# zombies that are its own.
+# Cartridges pop and fly in every direction. Each machine shows the cookoff from the same seed, looks after the machine's own player, and hurts the
+# zombies that the machine moves.
 class Cookoff extends Node3D:
 	const EVERY := 0.035
 	const HURTS := {them = 45, you = 7}
 	const NEAR := 4.5
 	var arena: Node3D
-	var on: Node3D # who still wears it, or null
+	var on: Node3D # the soldier who still wears the load, or null
 	var rng := RandomNumberGenerator.new()
 	var t := 0.0
 	var next := 0.0
@@ -324,7 +324,7 @@ class Cookoff extends Node3D:
 	func pop() -> void:
 		var from := position + Vector3(rng.randfn(0, 0.2), rng.randfn(0.05, 0.2), rng.randfn(0, 0.2))
 		var dir := Vector3(rng.randfn(0, 1), rng.randfn(0.15, 0.5), rng.randfn(0, 1)).normalized()
-		if rng.randi() % 6 == 0: # whoever stands this near gets some of it
+		if rng.randi() % 6 == 0: # every zombie or player this near gets some cartridges
 			var near: Array = arena.near(position, NEAR).filter(func(e: Node3D) -> bool: return e != on) + ([arena.player] if arena.player.position.distance_to(position) < NEAR else [])
 			if near:
 				dir = (near.pick_random().position + Vector3(randfn(0, 0.25), randf_range(0.5, 1.5), randfn(0, 0.25)) - from).normalized()

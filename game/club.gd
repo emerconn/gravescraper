@@ -1,40 +1,40 @@
 extends RefCounted
-# Somebody's arm in your left hand, by its stump, or their head by what's left of the neck: all that remains of whoever you had by the
-# throat (throat.gd). An arm is a flail: the forearm hangs from its elbow and flies after your fist, and a head goes on snapping.
-# V swings it across the nearest face. Each time some of it stays there, until it's a bare bone, and that one breaks. There's no
-# clock. A tap of F takes the next one by the throat with that hand, F kept down drops it (grabs.gd), R drops it and reloads.
+# A zombie's arm in the player's left hand, held by the stump, or a head held by what's left of the neck: all that remains of the zombie the player had by the
+# throat (throat.gd). An arm is a flail: the forearm hangs from the elbow and flies after the player's fist, and a head goes on snapping.
+# V swings the limb across the nearest face. Each slap leaves some flesh there, until the limb is a bare bone, and the bone breaks. There's no
+# clock. A tap of F takes the next zombie by the throat with that hand, F kept down drops the limb (grabs.gd), R drops the limb and reloads.
 #
-# It's a hold like any other (holds.gd), so whoever wants to put a limb in your hand calls Club.new(me, "arm0", code_of(e, 0), from).
-# How it looks is one number, `code`, and that's all friends are told (mate.gd). They see the same blocks missing.
+# The limb is a hold like any other (holds.gd), so code that wants to put a limb in the player's hand calls Club.new(me, "arm0", code_of(e, 0), from).
+# How the limb looks is one number, `code`, and friends are told nothing else (mate.gd). Friends see the same blocks missing.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
 const KINDS := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"]
-const GARGOYLE := 31 # comes after all of those
-const WORN := 3 # after so many slaps it's a bone, and one more breaks it
-const UPPER := 0.31 # metres, from its shoulder to its elbow
-const LOWER := 0.38 # and on to the end of its hand
+const GARGOYLE := 31 # comes after all the KINDS
+const WORN := 3 # after so many slaps the limb is a bone, and one more slap breaks the bone
+const UPPER := 0.31 # metres, from the shoulder to the elbow
+const LOWER := 0.38 # and on to the end of the hand
 const GRIP := 0.1 # how far from the stump your fist is
-# A slap, as your eyes see it: [when, where your fist is, which way the arm points from there]. Up behind your shoulder, across, and back.
+# A slap, as the player's eyes see the slap: [when, where the player's fist is, which way the arm points from there]. Up behind the player's shoulder, across, and back.
 const SLAP := [[0.0, Vector3(-0.44, -0.29, -0.56), Vector3(-0.4, 0.75, -0.5)], [0.09, Vector3(-0.56, -0.08, -0.32), Vector3(-0.5, 0.86, 0.35)], [0.17, Vector3(-0.1, -0.1, -0.62), Vector3(0.1, 0.4, -1)],
 	[0.25, Vector3(0.14, -0.26, -0.5), Vector3(0.95, 0.05, -0.55)], [0.34, Vector3(0.02, -0.4, -0.45), Vector3(0.6, 0.35, -0.5)], [0.52, Vector3(-0.44, -0.29, -0.56), Vector3(-0.4, 0.75, -0.5)]]
 const HITS := {lands = 0.165, again = 0.4, reach = 2.7, wide = 0.6, many = 2, hurts = 45, breaks = 90}
-const COMES := 0.22 # seconds until it's where you hold it
+const COMES := 0.22 # seconds until the limb is where the player holds the limb
 
-static var made := {} # each look of it, built once
+static var made := {} # each look of the limb, built once
 
 var me: CharacterBody3D
 var arena: Node3D
 var part := "" # "arm0", "arm1" or "head"
-var code := 0 # whose it was, and how much is left of it
+var code := 0 # which zombie the limb came from, and how much is left of the limb
 var upper: Node3D # or the head
 var fore: Node3D
-var from: Transform3D # where it was when it became yours
+var from: Transform3D # where the limb was when the player took the limb
 var t := 0.0
 var slapped := 9.0 # seconds since the last one
 var clock := randf() * 9
-var tip := Vector3.INF # where its hand is, which has a weight of its own
+var tip := Vector3.INF # where the limb's hand is, which has a separate weight
 var tip_was := Vector3.INF
 var over := false
 
@@ -42,12 +42,12 @@ var over := false
 static func code_of(e: Node3D, side: int) -> int:
 	return code_for(e.kind, e.look, side)
 
-# A gargoyle's is still stone, or raw flesh. It has the one number that's left, and what would say which arm says that.
+# A gargoyle's arm is still stone, or raw flesh. That arm has the number of what's left, and the part of the code for left or right says stone or flesh.
 static func code_for(kind: String, look: int, side: int) -> int:
 	if kind.begins_with("gargoyle"):
 		return (GARGOYLE * 2 + int(kind != "gargoyle")) * (WORN + 1)
 	var who: int = maxi(KINDS.find(kind), 0) * Bodies.LOOKS + look
-	if look >= Bodies.LOOKS: # those who bring something come after all the others. It has to fit in one byte
+	if look >= Bodies.LOOKS: # carriers come after all the others. The code has to fit in one byte
 		who = KINDS.size() * Bodies.LOOKS + look - Bodies.LOOKS
 	return (who * 2 + side) * (WORN + 1)
 
@@ -82,7 +82,7 @@ func _init(player: CharacterBody3D, which: String, looks: int, at: Transform3D) 
 func is_head() -> bool:
 	return part == "head"
 
-# What it looks like now, as a child of that. Friends use this too.
+# What the limb looks like now, as a child of `on`. Friends use this function too.
 static func dress(on: Node3D, name: String, number: int) -> Node3D:
 	for old in on.get_children():
 		old.free()
@@ -102,7 +102,7 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 		for i in cells.size() if worn else 0:
 			var c: Vector3i = g.at[i]
 			var rough := hash([name, i]) % 100
-			if name == "head": # it's smashed in from above
+			if name == "head": # the head is smashed in from above
 				cells[i] = int(cells[i] and c.y < model.dims.y - (worn * 1.4 + rough * 0.012) * model.dims.y / 7.0)
 			elif not g.core[i] and rough < [0, 40, 75, 100][worn]: # the flesh goes, the bone stays
 				cells[i] = 0
@@ -120,7 +120,7 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 			on.add_child(eye)
 	return on
 
-# [which of LOOSE in mate.gd, its code, where], for your friends.
+# [which of LOOSE in mate.gd, the limb's code, where], for the player's friends.
 func seen() -> Array:
 	return [["head", code, upper]] if is_head() else [["arm", code, upper], ["forearm", code, fore]]
 
@@ -133,10 +133,10 @@ func says() -> String:
 	if me.grabs.what not in ["", "throat", "club"]: # what's before you comes first
 		return ""
 	if arena.hud.learnt("slap") < 3:
-		return "[V] Slap enemies with it"
-	return "[V] Keep it down: drop it" if arena.hud.learnt("dropped club") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
+		return "[V] Slap enemies"
+	return "[V] Keep V down to let go" if arena.hud.learnt("dropped club") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
 
-# It falls, with all that's left of it.
+# The limb falls, with what's left of the limb.
 func let_go() -> void:
 	falls(me.velocity + -me.basis.z * 1.5 + Vector3.UP)
 
@@ -178,7 +178,7 @@ func hit() -> bool:
 			lands())
 	return true
 
-# Whoever is nearest to where you look, and one beside them.
+# The enemy nearest to where the player looks, and one enemy beside the first.
 func lands() -> void:
 	me.body.speed += Vector3(0, -0.1, -1.5)
 	me.torso.speed.y -= 3.0
@@ -203,7 +203,7 @@ func lands() -> void:
 		arena.play("fang" if is_head() else "pistol_whip", at, 0.75, 4)
 	arena.hud.hit_marker(true)
 	me.shake = maxf(me.shake, 0.45)
-	tip_was = tip + right * 0.12 # its hand bounces off
+	tip_was = tip + right * 0.12 # the limb's hand bounces off
 	if broken:
 		snaps()
 		return
@@ -229,9 +229,9 @@ func snaps() -> void:
 func face_of(e: Node3D) -> Vector3:
 	return e.pieces[1].mesh.global_position if e.pieces.size() > 1 and not e.pieces[1].has("gone") else e.middle()
 
-# --- Where it is ---
+# --- Where the limb is ---
 
-# Where your fist is and which way the arm points from there, as your eyes see it.
+# Where the player's fist is and which way the arm points from there, as the player's eyes see the fist.
 func pose() -> Array:
 	var i := 1
 	while i < SLAP.size() - 1 and slapped > SLAP[i][0]:
@@ -239,9 +239,9 @@ func pose() -> Array:
 	var u := clampf(inverse_lerp(SLAP[i - 1][0], SLAP[i][0], slapped), 0, 1)
 	u = u * u if i == 2 else smoothstep(0, 1, u)
 	var at: Vector3 = SLAP[i - 1][1].lerp(SLAP[i][1], u)
-	if is_head(): # it's as wide as all that
+	if is_head(): # the head is as wide as all that
 		at += Vector3(-0.05, -0.08, -0.08) * (1 - smoothstep(0, 0.15, slapped) * smoothstep(0.5, 0.34, slapped))
-	at += me.arms.at + me.shove.at * 0.4 + Vector3(-me.wrist.at.y, me.wrist.at.x, 0) * 0.35 # it goes along with your steps, as your gun does
+	at += me.arms.at + me.shove.at * 0.4 + Vector3(-me.wrist.at.y, me.wrist.at.x, 0) * 0.35 # the limb goes along with the player's steps, as the player's gun does
 	return [at, SLAP[i - 1][2].lerp(SLAP[i][2], u).normalized()]
 
 func fist() -> Transform3D:
@@ -280,7 +280,7 @@ func show_at(_base: Vector3, delta: float) -> void:
 	if randf() < delta * 9 and worn_of(code) < WORN:
 		arena.drip(upper.global_position, randf_range(0.1, 0.25))
 
-# The forearm is a weight on a joint: it wants to stay where it was, it falls, and it's still stiff enough to feel about for somebody.
+# The forearm is a weight on a joint: the forearm wants to stay in place, falls, and is still stiff enough to feel about for a victim.
 func swing_hand(elbow: Vector3, eyes: Transform3D, way: Vector3, delta: float) -> void:
 	if tip == Vector3.INF:
 		tip = fore.global_position + (fore.global_position - elbow)

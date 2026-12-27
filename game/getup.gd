@@ -1,9 +1,9 @@
 extends RefCounted
-# Getting off the floor after being thrown, dropped through the ceiling or knocked down (the user: they stood up "like a lifeless
-# pencil"). How depends on how somebody came to lie: on the belly they push themselves up, now and then collapse again, and get a
-# knee under them. On the back they jerk upright and rock forward over their feet, or roll over first. Runners scramble straight
-# into a run, and who has no legs left only gets onto the elbows. Hands and feet are planted, and the weight goes over them.
-# One of these per zombie that's getting up, as `rouse`. A friend sees it by itself, because every pose goes over the line.
+# Getting off the floor after being thrown, dropped through the ceiling or knocked down (the user: the zombies stood up "like a lifeless
+# pencil"). How depends on how a zombie came to lie: on the belly the zombie pushes up on both hands, now and then collapses again, and gets a
+# knee under the body. On the back the zombie jerks upright and rocks forward over the feet, or rolls over first. Runners scramble straight
+# into a run, and a zombie without legs only gets onto the elbows. Hands and feet are planted, and the weight goes over the hands and feet.
+# One Getup per zombie getting up, as `rouse`. A friend sees the zombie get up without being told, because every pose goes over the line.
 
 const LOWER := 5
 const HIPS := 6
@@ -13,8 +13,8 @@ const KNEELS := Vector3(0, -1, -0.8)
 const AHEAD := Vector3(0.15, 0.4, -1)
 const DRAWN := Vector3(0.1, 1, -0.3) # or up, sitting
 
-# [seconds, where the hips are, how they, the chest and the head are turned, the leading and the other hand, the leading and the
-# other foot, their knees, how far it has rolled over (1 on its back)]. As seen from the feet, facing -z. x is away from the middle.
+# [seconds, where the hips are, how the hips, the chest and the head are turned, the leading and the other hand, the leading and the
+# other foot, the knees, how far the zombie has rolled over (1 on the back)]. As seen from the feet, facing -z. x is away from the middle.
 const FLAT := [0.0, Vector3(0, 0.15, 0.36), Vector3(-1.46, 0, 0), Vector3(0.04, 0, 0), Vector3(0, 0.6, 0), Vector3(0.42, 0.04, -0.5), Vector3(0.4, 0.04, -0.3), Vector3(0.15, 0.05, 0.98), Vector3(0.17, 0.05, 0.96), DOWN, DOWN, 0.0]
 const LOOKS := [0.22, Vector3(0, 0.15, 0.36), Vector3(-1.44, 0, 0), Vector3(0.1, 0, 0), Vector3(0.75, -0.2, 0.25), Vector3(0.34, 0.04, -0.3), Vector3(0.38, 0.04, -0.28), Vector3(0.15, 0.05, 0.97), Vector3(0.17, 0.05, 0.96), DOWN, DOWN, 0.0]
 const PUSHES := [0.42, Vector3(0, 0.25, 0.33), Vector3(-1.2, 0, 0.06), Vector3(0.36, 0.1, 0.08), Vector3(0.4, 0.15, 0), Vector3(0.3, 0.04, -0.26), Vector3(0.31, 0.04, -0.2), Vector3(0.15, 0.05, 0.92), Vector3(0.16, 0.05, 0.92), DOWN, DOWN, 0.0]
@@ -39,11 +39,11 @@ var keys := []
 var n := 1
 var t := 0.0
 var pace := 1.0 # how fast
-var speed := 0.0 # how firmly every part of it goes where it should
-var side := 1.0 # which hand and foot lead: 1 the right ones
+var speed := 0.0 # how firmly every part of the zombie goes to the right place
+var side := 1.0 # which hand and foot lead: 1 the right hand and foot
 var old_hull := []
 
-# Everything about it is still where it came to lie. ground: the floor under its chest.
+# Every part of the zombie is still where the part came to lie. ground: the floor under the zombie's chest.
 func _init(who: CharacterBody3D, ground: Vector3) -> void:
 	me = who
 	arena = me.arena
@@ -51,16 +51,16 @@ func _init(who: CharacterBody3D, ground: Vector3) -> void:
 	var lies: Basis = me.pieces[0].node.global_basis.orthonormalized()
 	var face := -lies.z
 	var head := lies.y * Vector3(1, 0, 1)
-	var over := 0.0 # how far it has to roll before it lies on its belly
+	var over := 0.0 # how far the zombie has to roll to lie on the belly
 	var quick: bool = me.kind == "runner"
-	if head.length() < 0.35: # it came to sit
+	if head.length() < 0.35: # the zombie came to sit
 		head = face * Vector3(1, 0, 1)
 		keys = [SITS, SWAYS, ROCKS, SQUATS, HEAVES, STANDS] if not me.crawling else [FLAT, LOOKS, PUSHES]
 	elif me.crawling:
 		over = signf(lies.x.y) * acos(clampf(-face.y, -1, 1))
 		keys = [FLAT, TURNS, PUSHES] if absf(over) > 0.7 else [FLAT, PUSHES]
 	elif face.y > 0.4 and randf() < 0.6:
-		head = -head # it'll look where its feet are now
+		head = -head # the zombie will look where the feet are now
 		keys = [SUPINE, STARES, SITS, SPRINTS, BOLTS] if quick else [SUPINE, STARES, SITS, SWAYS, ROCKS, SQUATS, HEAVES, STANDS]
 	else:
 		if face.y > -0.5:
@@ -75,8 +75,8 @@ func _init(who: CharacterBody3D, ground: Vector3) -> void:
 	pace = randf_range(1.25, 1.6) if quick else randf_range(0.65, 0.8) if me.slams else randf_range(0.85, 1.25)
 	keys = keys.duplicate(true)
 	keys[0][11] = over
-	t = -randf_range(0.0, 0.1 if quick else 0.45) # it just lies there
-	# Where its feet will be when it stands, if there's room.
+	t = -randf_range(0.0, 0.1 if quick else 0.45) # the zombie just lies there
+	# Where the zombie's feet will be when the zombie stands, if there's room.
 	head = head.normalized()
 	var hips: Vector3 = me.pieces[HIPS].node.global_position
 	var there: Vector3 = Vector3(hips.x, ground.y, hips.z) + head * keys[0][1].z * me.size
@@ -123,7 +123,7 @@ func step(delta: float) -> void:
 	var from: Array = keys[n - 1]
 	var to: Array = keys[n]
 	var u := smoothstep(0, 1, clampf(t / to[0], 0, 1))
-	speed = move_toward(speed, 0.09 if n == 1 else 0.34, delta * (0.25 if n == 1 else 0.7)) # out of whatever it lies like, slowly
+	speed = move_toward(speed, 0.09 if n == 1 else 0.34, delta * (0.25 if n == 1 else 0.7)) # out of whatever way the zombie lies, slowly
 	for i in me.pieces.size():
 		if i != HIPS and me.pieces[i].node:
 			me.pieces[i].node.position = me.pieces[i].node.position.lerp(me.pieces[i].at, 0.15)
@@ -150,7 +150,7 @@ func step(delta: float) -> void:
 func mirrored(v: Vector3) -> Vector3:
 	return v * Vector3(1, side, side)
 
-# What you hear, and the floor feels, as it gets into each of them.
+# What the player hears, and the floor feels, as the zombie gets into each pose.
 func lands(key: Array) -> void:
 	var at: Vector3 = me.position + Vector3.UP * 0.1
 	if key in [LOOKS, TURNS, ROCKS, SPRINTS]: # a hand slaps down
@@ -161,5 +161,5 @@ func lands(key: Array) -> void:
 		arena.play("scramble" if me.kind == "runner" else "shuffle", at, 0.85, 1)
 	if key in [PUSHES, HEAVES] and not me.crawling and randf() < 0.6:
 		arena.play("heave_up", at + Vector3.UP * 0.6, me.throat)
-	if key == LUNGES or key == SQUATS or key == SPRINTS: # from here on it's more up than down
+	if key == LUNGES or key == SQUATS or key == SPRINTS: # from here on the zombie is more up than down
 		lets_go()

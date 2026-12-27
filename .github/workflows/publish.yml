@@ -13,7 +13,7 @@ concurrency:
   group: publish
   cancel-in-progress: false # or agents that push often would keep stopping each other; only the newest waits in line
 
-env: # git warns about its default branch name otherwise
+env: # git warns about the default branch name otherwise
   GIT_CONFIG_COUNT: 1
   GIT_CONFIG_KEY_0: init.defaultBranch
   GIT_CONFIG_VALUE_0: main
@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1
-      # Building the image takes over a minute, so keep what's needed from it, and wrangler, until this file or the Dockerfile changes.
+      # Building the image takes over a minute, so keep what's needed from the image, and wrangler, until this file or the Dockerfile changes.
       - name: Get Godot from the cache
         id: godot
         uses: actions/cache@v6.1.0
@@ -49,14 +49,14 @@ jobs:
           npx -y wrangler@4.177.0 --version &
           GODOT=~/godot ./build.sh
           wait
-      # Only what tells in under a minute whether the game runs at all. It was seven suites once and took three of the five minutes until
-      # something was live, and test.yml runs all of them at the same time anyway.
+      # Only what tells in under a minute whether the game runs at all. The check was seven suites once and took three of the five minutes until
+      # a push was live, and test.yml runs all suites at the same time anyway.
       - name: Quick check
         run: SUITES="notes rules" GODOT=~/godot ./test.sh
       - name: Put it live
         run: npx -y wrangler@4.177.0 deploy -c web/wrangler.jsonc
         env:
-          WRANGLER_LOG: error # it wrongly warns about the route, because it ignores base_path there
+          WRANGLER_LOG: error # wrangler wrongly warns about the route, because wrangler ignores base_path there
           WRANGLER_SEND_METRICS: false
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

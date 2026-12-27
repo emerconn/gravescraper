@@ -1,7 +1,7 @@
 extends RefCounted
-# What the iron coffin (mech.gd) is made of, inside and out. Like the zombies and your own legs it's painted block by block, in chunks:
+# What the iron coffin (mech.gd) is made of, inside and out. Like the zombies and the player's legs the coffin is painted block by block, in chunks:
 # each has a size, a place, and a painter that gives the colour of a block or null for none. A part is a few chunks in one mesh.
-# The front is -z. All of it is worked out on other threads while the game loads.
+# The front is -z. The whole coffin is worked out on other threads while the game loads.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
@@ -71,7 +71,7 @@ static func worn(color: Color, c: Vector3i, d: Vector3i, much := 0.3) -> Color:
 static func paint(color: Color, rusty := 0.3) -> Callable:
 	return func(c: Vector3i, d: Vector3i) -> Variant: return worn(color, c, d, rusty)
 
-# Black and yellow, for whoever gets in its way.
+# Black and yellow, for enemies that get in the coffin's way.
 static func stripes(c: Vector3i, d: Vector3i) -> Variant:
 	return worn(HAZARD if posmod(c.y + c.x + c.z, 6) < 3 else DARK, c, d, 0.15)
 
@@ -80,7 +80,7 @@ static func pipe(color: Color) -> Callable:
 	return func(c: Vector3i, d: Vector3i) -> Variant:
 		return null if d.x > 2 and (c.x == 0 or c.x == d.x - 1) and (c.y == 0 or c.y == d.y - 1) else worn(color, c, d, 0.12)
 
-# How wide a coffin is at this share of its height, from its middle: narrow at the feet, widest at the shoulders.
+# How wide a coffin is at this share of the coffin's height, from the middle: narrow at the feet, widest at the shoulders.
 static func half_width(up: float) -> float:
 	return lerpf(0.52, 1.0, up / 0.7) if up < 0.7 else lerpf(1.0, 0.6, (up - 0.7) / 0.3)
 
@@ -105,7 +105,7 @@ static func paint_hull(c: Vector3i, d: Vector3i) -> Variant:
 		return STEEL * 0.8
 	return worn(IRON, c, d, 0.36)
 
-# Its front: plate, with a slit to look out of, letters cut into it and a cross on top.
+# The coffin's front: plate, with a slit to look out of, letters cut into the plate and a cross on top.
 static func paint_lid(c: Vector3i, d: Vector3i) -> Variant:
 	var mid := (d.x - 1) / 2
 	var off := absi(c.x - mid)
@@ -122,7 +122,7 @@ static func paint_lid(c: Vector3i, d: Vector3i) -> Variant:
 		if c.y in [18, 22] and off < 7:
 			return BRASS
 		return STEEL if rim and c.y % 3 == 1 else worn(IRON * 1.12, c, d, 0.24)
-	# On top of it.
+	# On top of the lid.
 	if rim:
 		return worn(DARK, c, d, 0.2)
 	if off < 2 and c.y > 0 and c.y < 12 or off < 5 and c.y in [7, 8]:
@@ -192,7 +192,7 @@ static func paint_dash(c: Vector3i, d: Vector3i) -> Variant:
 
 static func paint_skull(c: Vector3i, d: Vector3i) -> Variant:
 	var what: String = SKULL[d.y - 1 - c.y][c.x]
-	var back := d.z - 1 - c.z # from its face
+	var back := d.z - 1 - c.z # from the skull's face
 	if what == " " or back == 0 and what == "o" or c.y < 2 and back > 3 or back == d.z - 1 and (c.x in [0, d.x - 1] or c.y == d.y - 1):
 		return null
 	return Color("090605") if what == "o" and back == 1 else Color("c9c2aa") * (0.8 if c.y == 1 else 1.0)
@@ -200,25 +200,25 @@ static func paint_skull(c: Vector3i, d: Vector3i) -> Variant:
 static func paint_flat(color: Color) -> Callable:
 	return func(_c: Vector3i, _d: Vector3i) -> Variant: return color
 
-# --- Chunks: [size, where, painter, how big its blocks are] ---
+# --- Chunks: [size, where, painter, how big the chunk's blocks are] ---
 
 static func chunks() -> Dictionary:
 	var all := {}
 	var hull := [[Vector3(1.16, 1.9, 0.92), Vector3(0, 0.73, 0.04), paint_hull], [Vector3(0.84, 0.21, 0.5), Vector3(0, -0.26, 0.03), paint(DARK, 0.2)],
-		[Vector3(0.7, 0.77, 0.28), Vector3(0, 0.62, 0.62), paint(DARK, 0.4)], # what drives it, on its back
+		[Vector3(0.7, 0.77, 0.28), Vector3(0, 0.62, 0.62), paint(DARK, 0.4)], # what drives the coffin, on the coffin's back
 		[Vector3(0.42, 0.21, 0.07), Vector3(0, 0.5, 0.79), paint_flat(Color("3a1208"))]]
 	for side: int in [-1, 1]:
 		hull.append_array([[Vector3(0.21, 0.91, 0.21), Vector3(side * 0.22, 1.22, 0.62), paint(Color("5a4030"), 0.6)], [Vector3(0.28, 0.07, 0.28), Vector3(side * 0.22, 1.48, 0.62), paint(DARK, 0.1)], # chimneys
-			[Vector3(0.21, 0.28, 0.28), Vector3(side * 0.24, 0.06, 0.6), paint(STEEL * 0.7, 0.3)], # and what it flies with
+			[Vector3(0.21, 0.28, 0.28), Vector3(side * 0.24, 0.06, 0.6), paint(STEEL * 0.7, 0.3)], # and what the coffin flies with
 			[Vector3(0.14, 0.7, 0.56), Vector3(side * 0.68, 1.36, 0.02), paint_grave(side)], [Vector3(0.21, 0.21, 0.28), Vector3(side * 0.62, 1.05, 0.02), paint(STEEL * 0.8, 0.2)],
 			[Vector3(0.21, 0.28, 0.35), Vector3(side * 0.34, -0.08, 0.03), paint(STEEL * 0.75, 0.2)], [Vector3(0.21, 0.21, 0.14), Vector3(side * 0.5, 1.5, -0.35), paint(DARK, 0.2)]])
 	all.hull = hull
-	all.lid = [[Vector3(1.16, 1.9, 0.21), Vector3(0.58, 0, -0.105), paint_lid]] # it turns on its left edge
+	all.lid = [[Vector3(1.16, 1.9, 0.21), Vector3(0.58, 0, -0.105), paint_lid]] # the lid turns on the left edge
 	all.thigh = [[Vector3(0.28, 0.63, 0.07), Vector3(0, -0.32, 0.12), paint(OXIDE, 0.2)], [Vector3(0.28, 0.63, 0.07), Vector3(0, -0.32, -0.12), paint(OXIDE, 0.2)], [Vector3(0.07, 0.56, 0.21), Vector3(0, -0.32, 0), paint(OXIDE * 0.7, 0.2)],
 		[Vector3(0.28, 0.21, 0.28), Vector3(0, 0, 0), paint(STEEL * 0.8, 0.2)], [Vector3(0.28, 0.21, 0.28), Vector3(0, -0.66, 0), paint(STEEL * 0.8, 0.2)]]
 	all.shin = [[Vector3(0.21, 0.56, 0.21), Vector3(0, -0.34, 0), stripes], [Vector3(0.28, 0.35, 0.07), Vector3(0, -0.26, -0.14), paint(IRON, 0.4)], [Vector3(0.07, 0.49, 0.07), Vector3(0, -0.3, 0.17), paint_flat(Color("c4cccb"))], [Vector3(0.14, 0.14, 0.14), Vector3(0, -0.56, 0.17), paint(DARK, 0.2)]]
 	all.foot = [[Vector3(0.42, 0.14, 0.49), Vector3(0, 0.07, 0.02), paint(IRON, 0.3)], [Vector3(0.28, 0.14, 0.28), Vector3(0, 0.2, 0.04), paint(STEEL * 0.7, 0.25)], [Vector3(0.21, 0.14, 0.14), Vector3(0, 0.07, 0.33), paint(STEEL * 0.8, 0.2)]]
-	for x: float in [-0.15, 0.0, 0.15]: # its toes
+	for x: float in [-0.15, 0.0, 0.15]: # the foot's toes
 		all.foot.append([Vector3(0.1, 0.12, 0.21), Vector3(x, 0.06, -0.33 + absf(x) * 0.3), paint(STEEL * 0.8, 0.2)])
 	all.upper = [[Vector3(0.21, 0.21, 0.63), Vector3(0, 0, 0.3), paint(OXIDE, 0.25)], [Vector3(0.28, 0.28, 0.21), Vector3(0, 0, 0), paint(STEEL * 0.8, 0.2)], [Vector3(0.07, 0.07, 0.6), Vector3(0, 0.15, 0.3), paint_flat(Color("c4cccb"))]]
 	all.gun = [[Vector3(0.3, 0.3, 0.6), Vector3(0, 0, -0.3), paint(IRON, 0.25), 0.05], [Vector3(0.35, 0.35, 0.1), Vector3(0, 0, -0.05), stripes, 0.05], [Vector3(0.35, 0.35, 0.1), Vector3(0, 0, -0.55), paint(DARK, 0.15), 0.05],
@@ -248,7 +248,7 @@ static func chunks() -> Dictionary:
 	all.shutter = [[Vector3(48, 12, 2) * FINE, Vector3.ZERO, paint_shutter, FINE]]
 	return all
 
-static func paint_box(c: Vector3i, d: Vector3i) -> Variant: # its cartridges come in a small coffin too
+static func paint_box(c: Vector3i, d: Vector3i) -> Variant: # the gun's cartridges come in a small coffin too
 	var off := absf(c.y - (d.y - 1) / 2.0)
 	var wide := half_width(1.0 - float(c.z) / (d.z - 1)) * d.y / 2.0
 	return null if off > wide else BRASS if c.x == d.x - 1 and (c.z == 2 or c.y == d.y / 2 and c.z < 6) else worn(Color("3b2416"), c, d, 0.1)
@@ -325,7 +325,7 @@ static func weld(parts: Array, seed_of: int) -> Array:
 	arrays[Mesh.ARRAY_INDEX] = order
 	return arrays
 
-# The whole thing on its feet, for the stand in the shop.
+# The whole coffin on both feet, for the stand in the shop.
 static func toy() -> Node3D:
 	var root := Node3D.new()
 	var put := func(name: String, at: Vector3, turn := Vector3.ZERO) -> void:

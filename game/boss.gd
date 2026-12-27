@@ -1,26 +1,26 @@
 extends RefCounted
-# What all bosses share. Each has one of these as `chief` (enemy.gd).
+# What all bosses share. Each boss has a `Boss` object as `chief` (enemy.gd).
 # Who comes: the one that charges on floor 5, so people learn what a boss is. From floor 10 on the tower decides, and nobody comes
-# twice until everybody has been. How strong they are goes by the floor, not by who it is.
-# Each has three phases, a third of its health each. No hit goes further than the end of a phase, so you always see all of them,
-# and while it changes (`turning`) it hardly feels anything. What hurts it faster than `THICK` a second counts for less, or a gun
-# that's been Pack-a-Punched twice would be done with it before it has done anything.
-# What happens to everybody, and not only on the machine that moves it, goes through does() in enemy.gd: rings, boulders, the roof.
+# twice until every boss has been. How strong the bosses are goes by the floor, not by which boss comes.
+# Each boss has three phases, a third of the health each. No hit goes further than the end of a phase, so the player always sees all three phases,
+# and while the boss changes (`turning`) the boss hardly feels anything. What hurts the boss faster than `THICK` a second counts for less, or a gun
+# Pack-a-Punched twice would kill the boss before the boss has done anything.
+# What happens to everybody, and not only on the machine that moves the boss, goes through does() in enemy.gd: rings, boulders, the roof.
 
 const Arena := preload("res://game/arena.gd")
 const Wreck := preload("res://game/wreck.gd")
 const KINDS := ["boss", "hurler", "climber", "wheel"]
 const NAMES := {boss = "THE GRAVEKEEPER", hurler = "THE BUTCHER", climber = "THE CLIMBER", wheel = "THE CHOIR"}
-const THICK := 0.05 # share of its health
+const THICK := 0.05 # share of the boss's health
 const CHANGES := 2.8 # seconds
-const FINAL := 1000000 # nothing in the game hurts this much. It's what the console uses, and it always ends it
+const FINAL := 1000000 # nothing in the game hurts this much. The console uses this number, and the number always ends the boss
 
 var me: CharacterBody3D
 var arena: Node3D
 var phase := 0
 var turning := 0.0
-var lately := 0.0 # what it has been hurt lately, as a share of its health
-var open := 1.0 # how much more it feels right now: dazed, on its knees
+var lately := 0.0 # how much the boss has been hurt lately, as a share of the boss's health
+var open := 1.0 # how much more the boss feels right now: dazed, kneeling
 var sure := false # this one counts in full: a KABOOM
 var age := 0.0
 
@@ -28,7 +28,7 @@ func _init(who_it_is: CharacterBody3D) -> void:
 	me = who_it_is
 	arena = me.arena
 
-# On floor 5 and every fifth one after it.
+# On floor 5 and every fifth floor after floor 5.
 static func who(tower: int, floor_number: int) -> String:
 	var n := floor_number / Arena.BOSS_EVERY - 1
 	var all: Array = [KINDS[0]]
@@ -44,7 +44,7 @@ static func who(tower: int, floor_number: int) -> String:
 static func health(floor_number: int) -> int:
 	return int(lerpf(3800, 10000, clampf((floor_number - 5) / 5.0, 0, 1)) * Arena.Enemy.toughness(floor_number))
 
-# Where it comes up: somewhere open in front of you, not too near.
+# Where the boss comes up: somewhere open in front of the player, not too near.
 static func spot(arena_of: Node3D, near_to: Vector3, ahead: Vector3) -> Vector3:
 	var best := Vector3.INF
 	var most := -INF
@@ -82,7 +82,7 @@ func takes(amount: int) -> int:
 		hurts = minf(hurts, me.health - me.max_health * (2 - phase) / 3)
 	return maxi(int(hurts), 1)
 
-# How far you are from it matters less than for anybody else: the whole roof feels it.
+# How far the player is from the blow matters less than for any other enemy: the whole roof feels the blow.
 func quake(at: Vector3, much: float) -> void:
 	var p = arena.player
 	p.shake = maxf(p.shake, much * clampf(1.4 - at.distance_to(p.position) / 26, 0.25, 1))
@@ -105,7 +105,7 @@ func dim_lamps(secs: float) -> void:
 			fades.tween_interval(secs)
 			fades.tween_property(l, "light_energy", full, 0.5)
 
-# A blow of theirs meets you, if you haven't dodged it. flat: it knocks you off your feet.
+# A boss's blow meets the player, if the player hasn't dodged the blow. flat: the blow knocks the player over.
 func strikes(hurts: int, from: Vector3, way: Vector3, flat := false) -> bool:
 	var p = arena.player
 	if p.dodged < p.DODGE.safe or p.fall.spared() or p.down or arena.over:
@@ -118,10 +118,10 @@ func strikes(hurts: int, from: Vector3, way: Vector3, flat := false) -> bool:
 
 # --- A wave that runs along the floor ---
 
-# The floor heaves in a ring that gets wider. Jump over it, dodge through it, or stand behind a wall.
+# The floor heaves in a ring that gets wider. Jump over the ring, dodge through the ring, or stand behind a wall.
 class Ring extends Node3D:
 	const FAST := 11.0
-	const HIGH := 0.62 # as high as it lifts you if you stay
+	const HIGH := 0.62 # as high as the ring lifts the player if the player stays
 	const LUMPS := 56
 	var arena: Node3D
 	var reach := 14.0
@@ -175,7 +175,7 @@ class Ring extends Node3D:
 			return
 		var high := Vector3.UP * 0.7
 		if arena.ray(global_position + high + to.normalized() * 0.4, p.position + high, Arena.WORLD):
-			return # something solid took it
+			return # something solid took the wave
 		met = true
 		if p.dodged < p.DODGE.safe or p.down:
 			return
@@ -184,7 +184,7 @@ class Ring extends Node3D:
 		p.neck.speed += Vector3(1.6, 0, randf_range(-1.5, 1.5))
 		arena.play("shove", null, 0.76)
 
-	# It rises, stands for a moment and sinks back behind the front.
+	# The ring rises, stands for a moment and sinks back behind the front.
 	func show_at() -> void:
 		var fades := 1 - smoothstep(0.75, 1.0, far / reach)
 		for i in LUMPS:
@@ -214,7 +214,7 @@ func ring(at: Vector3, reach: float, hurts := 22) -> void:
 
 # --- Something heavy that comes flying ---
 
-# Where it's going to come down gets dark while it's in the air. You're safe a few steps from there.
+# The spot where the boulder is going to come down gets dark while the boulder is in the air. The player is safe a few steps from there.
 class Boulder extends Node3D:
 	const REACH := 2.3
 	var arena: Node3D
@@ -288,7 +288,7 @@ func boulder(from: Vector3, to: Vector3, hurts: int, big := 0.9, takes := 0.0) -
 	b.big = big
 	b.takes = takes if takes else clampf(from.distance_to(to) / 13, 0.75, 1.5)
 	b.high = maxf(from.distance_to(to) * 0.12, 0.8)
-	for k in range(1, 20): # over the wall you're behind. Right behind it you're safe: that high it can't throw, and it breaks on the wall
+	for k in range(1, 20): # over the wall the player is behind. Right behind the wall the player is safe: the boss can't throw that high, and the boulder breaks on the wall
 		var u := k / 20.0
 		if arena.map.get(arena.cell_of(from.lerp(to, u))) == "#":
 			b.high = clampf((to.y + Arena.WALL_H + big * 0.6 - lerpf(from.y, to.y, u)) / (4 * u * (1 - u)), b.high, 7.0)

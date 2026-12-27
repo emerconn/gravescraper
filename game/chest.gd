@@ -1,6 +1,6 @@
 extends Control
-# Your heart, in its cage of ribs, at the bottom left. The blood in it is your health and the ribs are your breath. It beats when
-# hud.gd says so. Built from blocks once, and moved by a shader, so it costs nothing to look at.
+# The player's heart, in a cage of ribs, at the bottom left. The blood in the heart is the player's health and the ribs are the player's breath. The heart beats when
+# hud.gd says so. Built from blocks once, and moved by a shader, so the heart costs nothing to look at.
 
 const HIGH := 62.0 # from the middle to the top of the cage
 const BLOCK := 0.152 # of the heart, which is about 2 wide and 2 tall
@@ -8,8 +8,8 @@ const DEPTH := Vector2(0.42, -0.36) # what's behind shows up to the right
 const LOOK := """
 shader_type canvas_item;
 uniform float beat; // 1 at every heartbeat, falling
-uniform float level = 1.0; // of the blood in it
-uniform float level_was = 1.0; // which it sinks from
+uniform float level = 1.0; // of the blood in the heart
+uniform float level_was = 1.0; // which the blood sinks from
 uniform float danger; // 0-1
 uniform bool bone; // the ribs
 uniform float air = 1.0; // the breath left
@@ -23,8 +23,8 @@ void vertex() {
 		float late = clamp(beat * 1.15 - (0.5 - UV.y) * 0.3, 0.0, 1.0); // from the top down
 		float squeeze = sin(late * 3.14159) * (0.15 + danger * 0.07);
 		VERTEX *= 1.0 - squeeze;
-		VERTEX.x += VERTEX.y * squeeze * 0.35; // and it twists
-		VERTEX += vec2(sin(TIME * 23.0), cos(TIME * 27.0)) * danger * danger * 0.012; // half a pixel: it's as big as this one, before it's drawn larger. It stays in its place and only beats (the user)
+		VERTEX.x += VERTEX.y * squeeze * 0.35; // and the heart twists
+		VERTEX += vec2(sin(TIME * 23.0), cos(TIME * 27.0)) * danger * danger * 0.012; // half a pixel, measured before the heart is drawn larger. The heart stays in place and only beats (the user)
 	}
 }
 void fragment() {
@@ -49,13 +49,13 @@ static var meshes := {}
 var parts: Array[Control] = []
 var looks: Array[ShaderMaterial] = []
 var level := 1.0
-var urge := 0.0 # how much it asks to be looked at, 0-1
+var urge := 0.0 # how much the heart asks to be looked at, 0-1
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	if not meshes:
 		meshes = {heart = heart(), back = cage(true), front = cage(false)}
-	var shader := Shader.new() # one for all three, or it takes three times as long to prepare
+	var shader := Shader.new() # one shader for all three, or the shaders take three times as long to prepare
 	shader.code = LOOK
 	for n: String in ["back", "heart", "front"]:
 		var c := Control.new()
@@ -69,7 +69,7 @@ func _ready() -> void:
 		looks.append(look)
 		add_child(c)
 
-# share: of your health. seen: 0-1, how clearly it's there, and ribs the same for them.
+# share: of the player's health. seen: 0-1, how clearly the heart is there, and ribs the same for the ribs.
 func show_state(share: float, breath: float, winded: bool, danger: float, beat: float, seen: float, ribs: float, delta: float) -> void:
 	visible = seen > 0.01 or ribs > 0.01
 	level = lerpf(level, share, 1 - exp(-delta * 3.5)) if share < level else share
@@ -85,7 +85,7 @@ func show_state(share: float, breath: float, winded: bool, danger: float, beat: 
 			look.set_shader_parameter(key, to[key])
 	scale = Vector2.ONE * (0.94 + 0.2 * danger + 0.05 * beat * danger)
 
-# Which blocks a heart has: a fat lump leaning to one side, its two chambers on top, and the pipes that come out of it.
+# Which blocks a heart has: a fat lump leaning to one side, the two chambers on top, and the pipes that come out of the heart.
 static func flesh(p: Vector3) -> String:
 	var t := inverse_lerp(-1.0, 0.36, p.y)
 	if t >= 0 and t <= 1:
@@ -135,7 +135,7 @@ static func heart() -> ArrayMesh:
 						ups.append(Vector2(0, up))
 	return made(points, colors, ups)
 
-# The ribs, five on each side. Those at the back go behind the heart, and the ends of them in front of it.
+# The ribs, five on each side. The ribs at the back go behind the heart, and the ends of the ribs in front of the heart.
 static func cage(back: bool) -> ArrayMesh:
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
@@ -158,7 +158,7 @@ static func cage(back: bool) -> ArrayMesh:
 	return made(points, colors, ups)
 
 static func slab(points: PackedVector2Array, colors: PackedColorArray, ups: PackedVector2Array, at: Vector2, turn: float, size: Vector2, color: Color, up: float) -> void:
-	for part: Array in [[Vector2(0.02, 0.035), color.darkened(0.7)], [Vector2.ZERO, color]]: # its shadow, then itself
+	for part: Array in [[Vector2(0.02, 0.035), color.darkened(0.7)], [Vector2.ZERO, color]]: # the block's shadow, then the block
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			points.append(at + part[0] + (corner * size / 2).rotated(turn))
 			colors.append(part[1])

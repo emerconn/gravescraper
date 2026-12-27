@@ -1,30 +1,30 @@
 extends Node3D
-# The Apache. You throw a flare, and for a moment there's only its sound. Then it comes up from below the edge of the roof, right
-# in front of you, and goes round the tower with its nose to it: a minigun under the chin that draws lines through the crowd, and
-# rockets for wherever most of them are. After that it turns away and is gone between the towers.
-# It's heavy: it has to lean before it goes anywhere, and the other way to stop, and it swings out wide after its rockets. Several
-# spread out around the tower, each at its own height, and never come near each other (the user saw two fly through each other).
-# It goes round the rim of the roof, well out from it, but
-# never so far from you that you couldn't see it.
+# The Apache. The player throws a flare, and for a moment there's only the Apache's sound. Then the Apache comes up from below the edge of the roof, right
+# in front of the player, and goes round the tower with the nose to the roof: a minigun under the chin that draws lines through the crowd, and
+# rockets for wherever most enemies are. After that the Apache turns away and is gone between the towers.
+# The Apache is heavy: the Apache has to lean before going anywhere, and the other way to stop, and swings out wide after firing rockets. Several
+# Apaches spread out around the tower, each at a different height, and never come near another Apache (the user saw two fly through each other).
+# The Apache goes round the rim of the roof, well out from the rim, but
+# never so far from the player that the player couldn't see the Apache.
 
 const Arena := preload("res://game/arena.gd")
 const Fire := preload("res://game/fire.gd")
 const Dart := preload("res://game/dart.gd")
 const Quad := preload("res://game/quad.gd")
 const Flare := preload("res://game/flare.gd")
-const LASTS := 24.0 # seconds it fights
+const LASTS := 24.0 # seconds the Apache fights
 const WAITS := 25.0 # and hangs around when there's nobody to shoot. Neither runs while the stairs are open: nobody should have to hurry (the user)
 const COMES := 1.3 # seconds after the flare
 const RISES := 3.4
-const DEEP := 34.0 # how far down it starts
-const HIGH := 13.0 # clear of the walls, and you look up at it
-const NEAR := 24.0 # no closer to you than this. At 16 it hung in your face, and the user hated that
+const DEEP := 34.0 # how far down the Apache starts
+const HIGH := 13.0 # clear of the walls, and the player looks up at the Apache
+const NEAR := 24.0 # no closer to the player than this. At 16 the Apache hung in the player's face, and the user hated that
 const SEEN := 32.0 # and no further, unless the next floor is in the way
-const OUT := 10.0 # from the edge of the roof. Its rotor needs six
-const FURTHEST := 46.0 # from the middle, or it hits the neighbours
+const OUT := 10.0 # from the edge of the roof. The rotor needs six
+const FURTHEST := 46.0 # from the middle, or the Apache hits the neighbours
 const SPEED := 7.5
-const APART := 1.7 # radians around the tower that two of them want between them
-const CLEAR := 20.0 # and metres, whatever else they want
+const APART := 1.7 # radians around the tower that two Apaches want in between
+const CLEAR := 20.0 # and metres, whatever else the Apaches want
 const LEVEL := 4.0 # how much higher the next one flies
 const SHOT := 34
 const RATE := 0.055
@@ -33,8 +33,8 @@ const REST := [0.6, 1.3]
 const ROCKET := 160
 const EVERY := 4.2 # seconds between rockets
 const RIMS := 48
-const SIDES := 12 # of its beam of light
-const WIDE := 2.3 # metres, at the end of it
+const SIDES := 12 # of the Apache's beam of light
+const WIDE := 2.3 # metres, at the end of the beam
 const BIG := 1.3 # as big as the real one
 
 static var made := {}
@@ -47,15 +47,15 @@ var left := LASTS
 var idle := 0.0
 var look: Node3D
 var gun: Node3D
-var fire: MultiMeshInstance3D # what comes out of it
+var fire: MultiMeshInstance3D # what comes out of the gun
 var cone: MeshInstance3D
 var beam: ArrayMesh
-var aimed := Vector3.ZERO # where its light is on its way to
+var aimed := Vector3.ZERO # where the light is on the way to
 var spot := OmniLight3D.new()
 var flare: RigidBody3D
 var foe: Node3D
 var think := 0.0
-var around := 0.0 # where on its way round it is
+var around := 0.0 # where on the way round the Apache is
 var side: float = [-1.0, 1.0].pick_random()
 var heading := 0.0
 var rim := PackedFloat32Array()
@@ -70,9 +70,9 @@ var next_one := 0.0
 var goal: Node3D
 var wash := 0.0
 var spin_out := 0.0
-var lean := Vector3.ZERO # which way its rotor pulls it, which takes a moment to change
+var lean := Vector3.ZERO # which way the rotor pulls the Apache, which takes a moment to change
 var yaw := 0.0
-var level := 0 # how many were there before it
+var level := 0 # how many Apaches were there before
 var veer := 0.0 # seconds left of swinging out after a salvo
 
 func _ready() -> void:
@@ -134,10 +134,10 @@ func _physics_process(delta: float) -> void:
 	look.get_node("rotor").rotation.y += delta * 27
 	look.get_node("tail").rotation.x += delta * 44
 	call(mood, delta)
-	position = arena.lean.drift(position) + velocity * delta # it stays level with the city, whatever your floor does
+	position = arena.lean.drift(position) + velocity * delta # the Apache stays level with the city, whatever the player's floor does
 	chopping(1.0)
 
-# Where all the other ones are, also those of friends.
+# Where all the other Apaches are, also friends' Apaches.
 func others() -> Array[Vector3]:
 	var all: Array[Vector3] = []
 	for d in get_tree().get_nodes_in_group("drones"):
@@ -172,7 +172,7 @@ func measure() -> void:
 			most = maxf(most, end.dot(dir))
 		rim[i] = most + 1.0
 
-# Its place beside the roof, this much further out.
+# The Apache's place beside the roof, this much further out.
 func place(more := 0.0) -> Vector3:
 	if rim_of != arena.wave:
 		measure()
@@ -187,7 +187,7 @@ func place(more := 0.0) -> Vector3:
 		to = me + (to - me).limit_length(SEEN + more)
 	return to + Vector3.UP * (ground() + HIGH + level * LEVEL + sin(since * 0.31) * 1.4)
 
-# Leans the way it's pushed, and turns its nose there. nose: down by this much.
+# Leans the way the Apache is pushed, and turns the nose there. nose: down by this much.
 func fly(want: Vector3, facing: Vector3, strong: float, delta: float, nose := 0.12) -> void:
 	var push := ((want - position) * 0.8 - velocity * 1.35).limit_length(strong)
 	push += Vector3(sin(since * 1.1), sin(since * 1.7) * 0.7, sin(since * 0.9 + 2)) * 0.7 # the wind between the towers
@@ -199,7 +199,7 @@ func fly(want: Vector3, facing: Vector3, strong: float, delta: float, nose := 0.
 	lean = lean.lerp(push.limit_length(7.5), 1 - exp(-delta * 2.8))
 	velocity += lean * delta
 	var to := facing - position
-	yaw += (angle_difference(heading, atan2(-to.x, -to.z)) * 4.5 - yaw * 3.0) * delta # its tail swings past, and back
+	yaw += (angle_difference(heading, atan2(-to.x, -to.z)) * 4.5 - yaw * 3.0) * delta # the tail swings past, and back
 	heading += yaw * delta
 	var up: Vector3 = (arena.lean.down * -9.8 + lean * Vector3(1, 0.3, 1) - velocity * Vector3(1, 0, 1) * 0.12).normalized()
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
@@ -234,12 +234,12 @@ func hunt(delta: float) -> void:
 		var next := pick()
 		if not is_instance_valid(foe) or foe.health <= 0 or firing <= 0:
 			foe = next
-		elif next and next.kind == "leech" and foe.kind != "leech": # it has two seconds until that one is on your face: it breaks off, and is on it at once
+		elif next and next.kind == "leech" and foe.kind != "leech": # the Apache has two seconds until the parasite is on the player's face: the Apache breaks off, and is on the parasite at once
 			foe = next
 			firing = BURST
 	var good: bool = is_instance_valid(foe) and foe.health > 0
 	var you: Vector3 = (arena.player.position - middle()) * Vector3(1, 0, 1)
-	if you.length() > 4 and (place() - arena.player.position).length() > SEEN - 1: # back to your side of the roof, or it would have to cross it
+	if you.length() > 4 and (place() - arena.player.position).length() > SEEN - 1: # back to the player's side of the roof, or the shots would have to cross the roof
 		side = signf(angle_difference(around, atan2(you.x, you.z)))
 	var before := around
 	around += side * delta * SPEED / 38 * (0.25 if salvo > 0 else 2.6 if veer > 0 else 1.0 + 0.4 * sin(since * 0.4))
@@ -247,7 +247,7 @@ func hunt(delta: float) -> void:
 		var ahead := angle_difference(atan2(at.x - middle().x, at.z - middle().z), around)
 		if absf(ahead) < APART:
 			around += (signf(ahead) if ahead else 1.0) * (APART - absf(ahead)) * delta * 0.22
-	around = before + clampf(around - before, -delta * SPEED / 16, delta * SPEED / 16) # no faster than it can follow
+	around = before + clampf(around - before, -delta * SPEED / 16, delta * SPEED / 16) # no faster than the Apache can follow
 	veer -= delta
 	fly(place(6.0 * smoothstep(0, 1.2, veer)) + Vector3.UP * 3 * smoothstep(0, 1.2, veer), foe.position if good else middle(), 7.0, delta)
 	light_up(foe.position if good else middle() + Vector3(sin(since * 0.7) * 9, ground(), cos(since * 0.5) * 9))
@@ -255,7 +255,7 @@ func hunt(delta: float) -> void:
 	rockets(delta)
 	blow(delta)
 
-# The parasite, or whoever is nearest to you, if it can be seen from out there.
+# The parasite, or the enemy nearest to the player, if the enemy can be seen from out there.
 func pick() -> Node3D:
 	var best: Node3D
 	var least := INF
@@ -263,14 +263,14 @@ func pick() -> Node3D:
 		if e.health <= 0 or e.rising > 0 or arena.player.holds.keeps(e):
 			continue
 		var far: float = e.position.distance_to(arena.player.position) + (randf() * 4 if e != foe else 0.0)
-		if e.kind == "leech": # before anybody else: it's the fastest, and hard to hit for you
+		if e.kind == "leech": # before any other enemy: the parasite is the fastest, and hard to hit for the player
 			far -= 30
 		if far < least and arena.ray(gun.global_position, Quad.chest(e), Arena.WORLD).is_empty():
 			least = far
 			best = e
 	return best
 
-# A burst starts on the floor before them, and is drawn through them and on.
+# A burst starts on the floor before the enemy, and is drawn through the enemy and on.
 func shoot(delta: float, good: bool) -> void:
 	wait -= delta
 	if firing <= 0:
@@ -278,14 +278,14 @@ func shoot(delta: float, good: bool) -> void:
 		if rest <= 0 and good:
 			firing = BURST
 			rest = randf_range(REST[0], REST[1])
-	var at: Vector3 = Quad.chest(foe) + foe.velocity * 0.1 if good else middle() + Vector3.UP * (ground() + 0.9) # its gun turns a little late
-	if not good: # it died in the middle of a burst
+	var at: Vector3 = Quad.chest(foe) + foe.velocity * 0.1 if good else middle() + Vector3.UP * (ground() + 0.9) # the gun turns a little late
+	if not good: # the enemy died in the middle of a burst
 		firing = 0
 	if firing > 0:
 		firing -= delta
 		var along := ((at - gun.global_position) * Vector3(1, 0, 1)).normalized()
 		var u := 1 - firing / BURST
-		var small: bool = foe.kind in ["leech", "crow"] # it has to stay on one of those, or not one shot in twenty meets it
+		var small: bool = foe.kind in ["leech", "crow"] # the gun has to stay on a parasite or crow, or not one shot in twenty hits
 		at += (along * lerpf(-5.5, 3.5, u) + Vector3.DOWN * clampf(at.y - foe.position.y, 0, 0.9) * absf(u - 0.6) * 1.4) * (0.3 if small else 1.0)
 	var to := (at - gun.global_position).normalized()
 	gun.global_basis = gun.global_basis.orthonormalized().slerp(Basis.looking_at(to, Vector3.UP), 1 - exp(-delta * 10)).scaled_local(Vector3.ONE * BIG)
@@ -320,7 +320,7 @@ func shoot(delta: float, good: bool) -> void:
 		arena.play_for_all("cannon", position)
 	velocity -= dir * 0.05
 
-# Two or four at a time, one after the other from each side, to where most of them are. Never at your feet.
+# Two or four at a time, one after the other from each side, to where most enemies are. Never at the player's feet.
 func rockets(delta: float) -> void:
 	next_rocket -= delta
 	if next_rocket <= 0 and salvo <= 0:
@@ -347,7 +347,7 @@ func rockets(delta: float) -> void:
 		arena.play_for_all("launch", r.position)
 		arena.passing("exhaust", r, r.position)
 
-# What its rotor does to the dust on the roof.
+# What the rotor does to the dust on the roof.
 func blow(delta: float) -> void:
 	wash -= delta
 	if wash > 0:
@@ -368,7 +368,7 @@ func blow(delta: float) -> void:
 		dust.life = 0.9
 		dust.smallest = 0.3
 
-# Its searchlight on there. It ends at the first wall, also where only a part of it meets one: a ray along each of its edges.
+# The Apache's searchlight on there. The beam ends at the first wall, also where only a part of the beam meets a wall: a ray along each of the beam's edges.
 func light_up(at: Vector3) -> void:
 	var from := cone.global_position
 	aimed = aimed.lerp(at, 0.12) if aimed.distance_to(at) < 30 else at
@@ -404,7 +404,7 @@ func light_up(at: Vector3) -> void:
 	var wall: Dictionary = arena.ray(from, from + to * 0.97, Arena.WORLD)
 	spot.show()
 	spot.position = aimed + Vector3.UP * 1.6 if not wall else wall.position - to.normalized() * 0.9
-	spot.omni_range = 7.0 if not wall else 3.5 # or it would light up what's behind
+	spot.omni_range = 7.0 if not wall else 3.5 # or the light would light up what's behind the wall
 
 # Away along a street, faster and faster.
 func leave(delta: float) -> void:
@@ -427,7 +427,7 @@ func leave(delta: float) -> void:
 	if off.length() > 320 or since > 20:
 		queue_free()
 
-# The wave of a KABOOM gets it: round and round, down into the street.
+# The wave of a KABOOM gets the Apache: round and round, down into the street.
 func swept(way: Vector3) -> void:
 	if mood in ["fall", "called"]:
 		return
@@ -494,7 +494,7 @@ class Rocket extends Node3D:
 			arena.shell.pierce(position, position + next)
 		position += next
 
-# --- What it looks like ---
+# --- What the Apache looks like ---
 
 static func model() -> Node3D:
 	if made.is_empty():
@@ -509,7 +509,7 @@ static func model() -> Node3D:
 		root.add_child(m)
 	var light := MeshInstance3D.new()
 	light.name = "cone"
-	light.mesh = ArrayMesh.new() # light_up works out where it goes
+	light.mesh = ArrayMesh.new() # light_up works out where the beam goes
 	light.material_override = made.beam
 	var speck := []
 	speck.resize(Mesh.ARRAY_MAX)
@@ -518,7 +518,7 @@ static func model() -> Node3D:
 	light.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, speck)
 	light.position = Vector3(0, -1.0, -1.2)
 	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	light.hide() # until it's up there
+	light.hide() # until the beam is up there
 	root.add_child(light)
 	return root
 
@@ -547,7 +547,7 @@ static func make() -> void:
 	var both := func(size: Vector3, at: Vector3, what: Variant = olive, turn := Vector3.ZERO) -> void:
 		for s: float in [-1, 1]:
 			put.call(size, at * Vector3(s, 1, 1), what, turn * Vector3(1, s, s))
-	# The body, in slabs of different sizes so it looks riveted together.
+	# The body, in slabs of different sizes so the body looks riveted together.
 	for i in 9:
 		var z := -2.4 + i * 0.62
 		var high := 1.35 + 0.3 * sin(clampf(i / 8.0, 0, 1) * PI)
@@ -555,9 +555,9 @@ static func make() -> void:
 	put.call(Vector3(1.05, 0.5, 5.0), Vector3(0, -0.85, 0.1), olive)
 	put.call(Vector3(1.0, 0.95, 0.8), Vector3(0, -0.2, -2.95))
 	put.call(Vector3(0.8, 0.75, 0.7), Vector3(0, -0.25, -3.6))
-	put.call(Vector3(0.62, 0.5, 0.45), Vector3(0, -0.22, -4.1), dark) # what it sees with
+	put.call(Vector3(0.62, 0.5, 0.45), Vector3(0, -0.22, -4.1), dark) # the Apache's sensors
 	both.call(Vector3(0.2, 0.2, 0.08), Vector3(0.16, -0.2, -4.34), Arena.glow(Color("ff5a2a"), 2.5))
-	# A mouth on its nose.
+	# A mouth on the Apache's nose.
 	both.call(Vector3(0.03, 0.34, 1.35), Vector3(0.52, -0.42, -3.05), red)
 	for i in 6:
 		both.call(Vector3(0.05, 0.15, 0.1), Vector3(0.53, -0.3 - 0.02 * (i % 2), -3.6 + i * 0.21), bone)
@@ -589,7 +589,7 @@ static func make() -> void:
 	put.call(Vector3(2.5, 0.1, 0.62), Vector3(0, 0.35, 7.7))
 	put.call(Vector3(0.12, 0.6, 0.14), Vector3(0, -0.05, 7.2), dark)
 	put.call(Vector3(0.14, 0.32, 0.32), Vector3(0, -0.45, 7.25), dark)
-	# Wings with rockets and missiles under them.
+	# Wings with rockets and missiles below.
 	both.call(Vector3(2.0, 0.16, 1.0), Vector3(1.6, -0.12, -0.1))
 	both.call(Vector3(0.52, 0.52, 1.5), Vector3(1.65, -0.55, -0.2), olive)
 	for x in 3:
@@ -602,7 +602,7 @@ static func make() -> void:
 	# Legs and wheels
 	both.call(Vector3(0.12, 0.85, 0.14), Vector3(0.85, -1.2, -1.5), dark, Vector3(0, 0, 0.35))
 	both.call(Vector3(0.2, 0.5, 0.5), Vector3(1.02, -1.62, -1.5), dark)
-	# Lights: red on its left, green on its right, white at the back.
+	# Lights: red on the Apache's left, green on the right, white at the back.
 	put.call(Vector3(0.12, 0.12, 0.2), Vector3(-2.66, -0.1, -0.1), Arena.glow(Color("ff2a1c"), 5))
 	put.call(Vector3(0.12, 0.12, 0.2), Vector3(2.66, -0.1, -0.1), Arena.glow(Color("30ff6a"), 5))
 	put.call(Vector3(0.14, 0.14, 0.14), Vector3(0, 2.2, 7.75), Arena.glow(Color("fff2d8"), 5))

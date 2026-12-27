@@ -1,22 +1,22 @@
 extends MultiMeshInstance3D
-# The burial chain between two arrows of the LONG GOODBYE II. The arrows fly by themselves (arrow.gd). This makes them, pulls them
-# apart until it's taut, and trails behind them as a rope of POINTS that the links are drawn along. It cuts whoever it goes through,
-# and once both arrows are stuck in something it stays there as a trap.
+# The burial chain between two arrows of the LONG GOODBYE II. The arrows fly without the chain's help (arrow.gd). This script makes the arrows, pulls the arrows
+# apart until the chain is taut, and trails behind the arrows as a rope of POINTS that the links are drawn along. The chain cuts every enemy the chain goes through,
+# and once both arrows are stuck the chain stays there as a trap.
 
 const Arena := preload("res://game/arena.gd")
 const Arrow := preload("res://game/arrow.gd")
 const POINTS := 15
-const FEW := [0, 3, 7, 11, 14] # enough of them to find out what it touches
+const FEW := [0, 3, 7, 11, 14] # enough points to find out what the chain touches
 const LINK := 0.24 # from one link to the next
-const FAST := [24.0, 46.0] # m/s, barely drawn and all the way. The same for these:
+const FAST := [24.0, 46.0] # m/s, barely drawn and all the way. The same for the next constants:
 const WIDE := [1.8, 5.2] # metres
-const SCRAPES := [-3.0, 16.0] # metres its arrows go on along a wall before they bite. None at all below zero
-const CUTS := [3, 14] # how many it goes through before it breaks
+const SCRAPES := [-3.0, 16.0] # metres the chain's arrows go on along a wall before the arrows bite. None at all below zero
+const CUTS := [3, 14] # how many enemies the chain goes through before the chain breaks
 const APART := 18.0 # m/s the arrows move away from each other
 const HANGS := 14.0 # seconds
-const LEAST := 5 # as a trap it takes at least this many more
-const CUTTING := 9.0 # m/s: slower than this, it only trips them
-const RUNS := 3.0 # and the same for them, running into it
+const LEAST := 5 # as a trap the chain takes at least this many more
+const CUTTING := 9.0 # m/s: a slower chain only trips enemies
+const RUNS := 3.0 # and the same for enemies running into the chain
 const MOST := 5 # at once
 
 static var links := {} # one mesh for each colour
@@ -24,29 +24,29 @@ static var links := {} # one mesh for each colour
 var arena: Node3D
 var stats: Dictionary
 var power := 1.0
-var way := Vector3.FORWARD # it flies
+var way := Vector3.FORWARD # the chain flies
 var across := Vector3.RIGHT # from the first arrow to the second
 var ends: Array[Node3D] = []
 var ground := 0.0
 var at := PackedVector3Array() # each point now, and a step ago
 var was := PackedVector3Array()
-var drift := Vector3.ZERO # how far it all moved in the last step, while it flies
+var drift := Vector3.ZERO # how far the whole chain moved in the last step, while the chain flies
 var longest := 0.0
-var long := 0.3 # how much of it is out
+var long := 0.3 # how much of the chain is out
 var scrape := 0.0
 var left := 0 # how many more
-var spared := {} # zombie: until when, so it isn't caught twice at once
-var walls: Array[Plane] = [] # what its arrows are stuck in
-var snag := -1 # the point that's caught on a corner
+var spared := {} # zombie: until when, so the zombie isn't caught twice at once
+var walls: Array[Plane] = [] # what the chain's arrows are stuck in
+var snag := -1 # the point caught on a corner
 var snag_at := Vector3.ZERO
-var broken := -1 # the point where it broke
+var broken := -1 # the point where the chain broke
 var yanked := false
 var age := 0.0
 var ends_at := INF
 var hung := false
-var calm := 0 # steps since it moved
+var calm := 0 # steps since the chain moved
 var light: OmniLight3D
-var theirs := false # a friend's: it only shows here, and they say when it breaks
+var theirs := false # a friend's: the chain only shows here, and the friend's machine says when the chain breaks
 
 func launch(gun: Dictionary, from: Vector3) -> void:
 	longest = lerpf(WIDE[0], WIDE[1], power)
@@ -66,7 +66,7 @@ func launch(gun: Dictionary, from: Vector3) -> void:
 		arena.game.add_child(a)
 		a.look_at(a.position + way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
 		ends.append(a)
-	arena.game.move_child(self, -1) # so it moves after its arrows
+	arena.game.move_child(self, -1) # so the chain moves after the chain's arrows
 	at.resize(POINTS)
 	for i in POINTS:
 		at[i] = tip(0).lerp(tip(1), i / (POINTS - 1.0))
@@ -82,7 +82,7 @@ func launch(gun: Dictionary, from: Vector3) -> void:
 	if get_tree().get_node_count_in_group("flashes") < 4: # lights cost a lot
 		light = OmniLight3D.new()
 		light.light_color = Color(stats.glow)
-		light.light_energy = 0.1 # until it's away from your hands
+		light.light_energy = 0.1 # until the chain is away from the player's hands
 		light.omni_range = 7
 		light.position = from
 		light.add_to_group("flashes")
@@ -108,7 +108,7 @@ static func copies(many: int, glow: Color) -> MultiMesh:
 	m.instance_count = many
 	return m
 
-# Where it's tied to an arrow, or null once that's gone.
+# Where the chain is tied to an arrow, or null once the arrow is gone.
 func tip(i: int) -> Variant:
 	return ends[i].to_global(Vector3(0, 0, 0.36)) if is_instance_valid(ends[i]) and not ends[i].is_queued_for_deletion() else null
 
@@ -123,7 +123,7 @@ func _physics_process(delta: float) -> void:
 	var flown := drift != Vector3.ZERO or age <= delta
 	if flies == [true, true] and snag < 0 and broken < 0:
 		steer(tips)
-	elif flown: # it keeps some of that speed
+	elif flown: # the chain keeps some of that speed
 		for i in POINTS:
 			was[i] -= drift * 0.4
 		drift = Vector3.ZERO
@@ -140,7 +140,7 @@ func _physics_process(delta: float) -> void:
 	if calm < 20:
 		move(tips, delta)
 		show_links()
-		if age > 0.02 and not visible: # in its first step it would fill the view
+		if age > 0.02 and not visible: # in the first step the chain would fill the view
 			show()
 			for end in ends:
 				if is_instance_valid(end):
@@ -162,7 +162,7 @@ func _physics_process(delta: float) -> void:
 
 # --- In the air ---
 
-# Both arrows are on their way: they move apart until it's taut, and neither leaves the other behind.
+# Both arrows are in the air: the arrows move apart until the chain is taut, and neither arrow leaves the other behind.
 func steer(tips: Array) -> void:
 	var gap: float = tips[0].distance_to(tips[1])
 	var ahead: float = minf(ends[0].velocity.dot(way), ends[1].velocity.dot(way))
@@ -172,12 +172,12 @@ func steer(tips: Array) -> void:
 		ends[i].velocity = v + way * (ahead - v.dot(way)) + out * ((APART if gap < longest else 0.0) - v.dot(out))
 	long = clampf(gap * 1.12 + 0.1, long, longest * 1.1)
 	drift = (tips[0] + tips[1]) / 2 - (at[0] + at[-1]) / 2
-	for i in POINTS: # the whole rope goes with them, and hangs back in the wind
+	for i in POINTS: # the whole rope goes with the arrows, and hangs back in the wind
 		at[i] += drift
 		was[i] += drift
 	if gap < 0.7:
 		return
-	for k: int in FEW.slice(1, -1): # a corner or a column between them
+	for k: int in FEW.slice(1, -1): # a corner or a column between the arrows
 		var hit: Dictionary = arena.ray(at[k] - drift, at[k] + way * 0.1, Arena.WORLD)
 		if hit and hit.normal.dot(way) < -0.4:
 			snag = k
@@ -186,7 +186,7 @@ func steer(tips: Array) -> void:
 			sparks(snag_at, hit.normal, 24)
 			return
 
-# An arrow meets a wall. Whether it only scrapes along it.
+# An arrow meets a wall. Whether the arrow only scrapes along the wall.
 func glances(arrow: Node3D, hit: Dictionary, dir: Vector3) -> bool:
 	if scrape <= 0 or snag >= 0 or not drift or dir.dot(hit.normal) < -0.5:
 		return false
@@ -204,7 +204,7 @@ func glances(arrow: Node3D, hit: Dictionary, dir: Vector3) -> bool:
 
 # An arrow is stuck.
 func bites(hit: Dictionary) -> void:
-	scrape = 0 # the other one won't go on without it
+	scrape = 0 # the other arrow won't go on without the stuck arrow
 	if hit.has("normal"):
 		walls.append(Plane(hit.normal, hit.position))
 		sparks(hit.position, hit.normal, 18)
@@ -226,7 +226,7 @@ func leash(i: int, tips: Array) -> void:
 	if pull <= 0:
 		return
 	ends[i].velocity -= out * pull
-	if snag < 0 and not yanked and pull > 6 and not theirs: # whoever the other one is in goes along
+	if snag < 0 and not yanked and pull > 6 and not theirs: # the enemy the other arrow is stuck in goes along
 		yanked = true
 		var e = ends[1 - i].stuck_in
 		if is_instance_valid(e) and e is Arena.Enemy:
@@ -236,7 +236,7 @@ func leash(i: int, tips: Array) -> void:
 			else:
 				arena.later.append([e.get_instance_id(), "launch", [out, 12]])
 
-# The rope: every point goes on as it did, is pulled by the wind or its weight, and stays with its neighbours.
+# The rope: every point goes on as before, is pulled by the wind or the point's weight, and stays with the neighbouring points.
 func move(tips: Array, delta: float) -> void:
 	var pull := (Vector3.DOWN * 16 if not drift else way * -60 + Vector3.DOWN * 5) * delta * delta
 	var keeps := 0.9 if drift else 0.97 if hung else 0.985
@@ -267,7 +267,7 @@ func move(tips: Array, delta: float) -> void:
 	if tips[1] != null:
 		p[-1] = tips[1]
 	for i in range(1, POINTS - 1):
-		if hung: # nothing of it ends up in a wall
+		if hung: # no point of the rope ends up in a wall
 			for wall in walls:
 				var deep := wall.distance_to(p[i]) - 0.05
 				if deep < 0 and deep > -1.5:
@@ -293,9 +293,9 @@ func show_links() -> void:
 		var turned := Basis.looking_at(off, Vector3.UP if absf(off.y) < off.length() * 0.95 else Vector3.RIGHT)
 		multimesh.set_instance_transform(k, Transform3D(turned * Basis(Vector3.BACK, PI / 2 * (k % 2) + 0.4), at[i] + off * (along - i)))
 
-# --- What it does to them ---
+# --- What the chain does to enemies ---
 
-# The middle of someone's body as a line, and how thick it is around that: [from, to, radius].
+# The middle of an enemy's body as a line, and how thick the body is around that line: [from, to, radius].
 static func spine(e: Node3D) -> Array:
 	if e.parts:
 		var b: RigidBody3D = e.parts[0]
@@ -306,7 +306,7 @@ static func spine(e: Node3D) -> Array:
 		up = e.hull.global_basis.y.normalized() * (shape.height / 2 - shape.radius * 0.5)
 	return [e.hull.global_position - up, e.hull.global_position + up, shape.radius * 0.85]
 
-# Where a rope touches someone: [where on it, where on them, which part of it, which point is near], or nothing.
+# Where a rope touches an enemy: [where on the rope, where on the enemy, which part of the rope, which point is near], or nothing.
 func touches(rope: PackedVector3Array, e: Node3D) -> Array:
 	var line := spine(e)
 	for n in FEW.size() - 1:
@@ -317,7 +317,7 @@ func touches(rope: PackedVector3Array, e: Node3D) -> Array:
 			return [near[0], near[1], b - a, roundi(lerpf(FEW[n], FEW[n + 1], clampf(near[0].distance_to(a) / maxf(a.distance_to(b), 0.01), 0, 1)))]
 	return []
 
-# Everyone it passed through in this step, in small steps, or it would jump over them.
+# Every enemy the chain passed through in this step, in small steps, or the chain would jump over enemies.
 func sweep(before: PackedVector3Array, times: int) -> void:
 	var ropes := []
 	for t in range(1, times + 1):
@@ -349,14 +349,14 @@ func cut(e: Node3D, hit: Array, going: Vector3, fast: float) -> void:
 		arena.hud.hit_marker(false)
 		e.stagger(going, 6)
 		drag(hit[3], going * -0.22)
-		if e.kind != "crow": # not enough of it to count
+		if e.kind != "crow": # a crow is too small to count
 			left -= 3 if e.boss or e.kind == "brute" else 1
-	# It comes apart as soon as there's time for it: one body for each step, in the order they were hit.
+	# The enemy comes apart as soon as there's time: one body for each step, in the order the enemies were hit.
 	arena.later.append([e.get_instance_id(), "halve", [where - e.position, normal, going, stats.damage, fast]])
 	if left <= 0:
 		snap(hit[3])
 
-# Pulls at the rope around one of its points.
+# Pulls at the rope around one of the rope's points.
 func drag(point: int, by: Vector3) -> void:
 	calm = 0
 	for i in POINTS:
@@ -371,10 +371,10 @@ func hang(tips: Array, delta: float) -> void:
 		left = maxi(left, LEAST)
 		snag = -1
 		ends_at = age + HANGS
-	if calm < 20: # it draws itself tight, but not all the way
+	if calm < 20: # the chain draws tight, but not all the way
 		long = move_toward(long, gap * 1.06 + 0.02, delta * 5)
 	for i in 2:
-		var e = ends[i].stuck_in # someone on a chain gets no further than it reaches
+		var e = ends[i].stuck_in # an enemy on a chain gets no further than the chain reaches
 		if not is_instance_valid(e) or not e is Arena.Enemy or theirs:
 			continue
 		calm = 0
@@ -394,7 +394,7 @@ func hang(tips: Array, delta: float) -> void:
 func trap(delta: float) -> void:
 	var mid := (at[0] + at[-1]) / 2
 	var me = arena.player
-	if me.velocity.length() > 1: # it rattles when you go through it
+	if me.velocity.length() > 1: # the chain rattles when the player goes through the chain
 		var by := Geometry3D.get_closest_point_to_segment(me.position + Vector3.UP, at[0], at[-1])
 		if by.distance_to(me.position + Vector3.UP) < 0.7:
 			drag(roundi(by.distance_to(at[0]) / maxf(at[0].distance_to(at[-1]), 0.1) * (POINTS - 1)), me.velocity * delta * 0.3)
@@ -402,7 +402,7 @@ func trap(delta: float) -> void:
 		if spared.get(e, 0.0) > age or e.rising > 0 or e.position.distance_to(mid) > longest / 2 + 2 or e in [ends[0].stuck_in, ends[1].stuck_in]:
 			continue
 		var hit := touches(at, e)
-		if not hit or hit[0].y < e.position.y + 0.12: # it steps over that
+		if not hit or hit[0].y < e.position.y + 0.12: # the enemy steps over a chain that low
 			continue
 		var pace := Vector3(e.velocity.x, 0, e.velocity.z)
 		if pace.length() < 0.5 and not e.parts:
@@ -411,7 +411,7 @@ func trap(delta: float) -> void:
 		if strong or pace.length() > RUNS or e.parts or e.kind in ["crow", "leech"]:
 			cut(e, hit, pace.normalized() if pace else -e.basis.z, 6.0)
 			drag(hit[3], pace * delta * 0.8)
-			if strong and broken < 0: # and through it
+			if strong and broken < 0: # and through the chain
 				snap(hit[3])
 		else:
 			spared[e] = age + 1.8
@@ -426,7 +426,7 @@ func trap(delta: float) -> void:
 		if broken >= 0:
 			return
 
-# --- The end of it ---
+# --- The end of the chain ---
 
 func snap(point: int) -> void:
 	if arena.coop and not theirs:
@@ -446,7 +446,7 @@ func crumble() -> void:
 	queue_free()
 
 func sparks(where: Vector3, dir: Vector3, many: int) -> void:
-	if theirs: # they come over the line
+	if theirs: # the sparks come over the line
 		return
 	var b = arena.burst(where, Color(stats.glow).lerp(Color("ffe08a"), 0.4), many)
 	b.direction = dir.normalized()

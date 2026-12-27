@@ -1,17 +1,17 @@
 extends RefCounted
 # What may be written on your view right now: one paper tag and one arrow, and a second arrow only for a friend who's down. Fifteen
-# things once each drew their own, on top of each other and on the very key you had to press.
+# scripts once each drew a separate tag, on top of the other tags and on the very key the player had to press.
 #
-# Something new that has something to say is one line in TAGS or ARROWS, with how much it matters, and a function here named after it:
-#   tag_chain() -> Array: ["[F] what F does", [lines under it]], or [] and there's nothing to say
-#   arrow_chain() -> Array: [what it says, where, its colour, how near you have to be not to need it], or []
-# The first line that has something to say gets the place. If it only explains something, it's a line in TEACHES too: then everybody
-# sees it that often in all their games, that long at most, and never again, whether they've done it or not.
-# hud.gd draws them, and tells `takes` what else is on the view. Nothing here ever lies on that, or on the crosshair.
+# A new script that has something to say is one line in TAGS or ARROWS, with how much the message matters, and a function here named after the line:
+#   tag_chain() -> Array: ["[F] what F does", [lines under the first]], or [] when there's nothing to say
+#   arrow_chain() -> Array: [what the arrow says, where, the arrow's colour, how near the player has to be not to need the arrow], or []
+# The first line that has something to say gets the place. If the line only explains something, the line is in TEACHES too: then every player
+# sees the text that often in all games, that long at most, and never again, whether the player has done what the text says or not.
+# hud.gd draws the tag and arrows, and tells `takes` what else is on the view. Nothing here ever lies on the rest of the view, or on the crosshair.
 
 const Holds := preload("res://game/holds.gd")
 
-const NOW := 0 # it has hold of you, or is about to kill you
+const NOW := 0 # an enemy has hold of the player, or is about to kill the player
 const HAND := 1 # what F, V or Space would do right now
 const WAY := 2 # where this floor wants you to go
 const NICE := 3 # nice to know, when nothing else is going on
@@ -20,15 +20,15 @@ const TAGS := {
 	risk = NOW, # with your next shot you'd go over the edge
 	holding = HAND, # what you have in your left hand
 	take = HAND, # what F would take hold of
-	shove = HAND, # somebody stands with his back to an edge
-	door = HAND, # the tower holds it shut
+	shove = HAND, # an enemy stands with the back to an edge
+	door = HAND, # the tower holds the door shut
 	throat = HAND,
 	over = HAND, # the edge
 	boot = HAND, # what crawls at your feet
 	belt = NICE, # your axe is in there
-	arm = NICE, # a brute's, that you could put on. Not in a fight: you can't shoot meanwhile, and any blow stops it
+	arm = NICE, # a brute's arm, that the player could put on. Not in a fight: the player can't shoot meanwhile, and any blow stops the putting on
 	chain = NICE, # of the crane
-	climbers = NICE, # somebody hangs on the wall under you
+	climbers = NICE, # an enemy hangs on the wall under the player
 	bell = NICE,
 	kick = NICE, # the gravity gun
 }
@@ -45,7 +45,7 @@ const ARROWS := {
 	gather = NICE,
 	bell = NICE,
 }
-# What explains something: how many times you see it, and for how many seconds at most.
+# Texts that explain something: how many times the player sees the text, and for how many seconds at most.
 const TEACHES := {
 	"Grab the enemy by the throat": [4, 1.8],
 	"Punch through, and grab the enemy": [3, 3.0],
@@ -54,67 +54,67 @@ const TEACHES := {
 	"Squeeze the enemy": [3, 3.0],
 	"Right click puts your gun under the chin": [3, 4.0],
 	"Let go of the enemy": [2, 3.0],
-	"Throw it, before it bursts": [4, 3.0],
+	"Throw the floater, before the floater bursts": [4, 3.0],
 	"Beat enemies with this arm": [8, 4.0],
 	"Shove the enemy over the edge": [5, 2.5],
 	"One more push": [4, 2.5],
-	"RUN AT IT, OR SHOOT THE HAND": [4, 5.0],
+	"RUN AT THE DOOR, OR SHOOT THE HAND": [4, 5.0],
 	"Over the edge, and hang there by one hand": [4, 4.0],
 	"Look over the edge: something hangs there": [4, 6.0],
 	"Shoot this chain, and the corner drops": [4, 6.0],
-	"Stamp on it": [4, 2.5],
-	"Kick it away": [4, 2.5],
-	"Kick yourself off it": [4, 3.0],
+	"Stamp on the limb": [4, 2.5],
+	"Kick the limb away": [4, 2.5],
+	"Kick yourself off": [4, 3.0],
 	"Throw your friend": [5, 3.0],
 	"Shove your hand into the brute's": [12, 8.0],
-	# What you have in your left hand says so until you've really used it (the user didn't understand the axe and the arm), which is what
-	# their own scripts ask. This only keeps it from standing there for ever, for somebody who never will.
+	# What the player has in the left hand says so until the player has really used the axe, arm or club (the user didn't understand the axe and the arm), which is what
+	# the scripts of the axe, arm and club ask. The numbers here only keep the text from standing there for ever, for a player who never will.
 	"Cut enemies in half": [30, 12.0],
 	"Punch enemies with the big fist": [30, 12.0],
-	"Keep it down: jump, and slam the floor": [20, 10.0],
-	"Slap enemies with it": [20, 10.0],
-	"Keep it down: into your belt": [10, 8.0],
-	"Keep it down: take your axe out": [10, 8.0],
-	"Keep it down: pull your hand out": [10, 8.0],
-	"Keep it down: drop it": [6, 6.0],
+	"Keep V down: jump, and slam the floor": [20, 10.0],
+	"Slap enemies": [20, 10.0],
+	"Keep V down: into your belt": [10, 8.0],
+	"Keep V down: take your axe out": [10, 8.0],
+	"Keep F down: pull your hand out": [10, 8.0],
+	"Keep V down to let go": [6, 6.0],
 	"Put this one on instead": [4, 4.0],
 	"SHOVE YOUR HAND IN": [4, 6.0],
 	"THE LIMBS GATHER": [6, 7.0],
 	"A BELL": [4, 12.0],
 }
-const READ := 0.7 # seconds it has to be there to count
-const RESTS := 6.0 # and until it may come back
-const SURE := 0.18 # seconds something that explains has to be true before it says so. In a fight much is, for a moment
-const LINGERS := 0.22 # and a tag stays that long after it's over, or it would flicker
-const CLOSE := 5.0 # metres: with one of them so near you only want to know what matters now,
+const READ := 0.7 # seconds a text has to be there to count
+const RESTS := 6.0 # and until the text may come back
+const SURE := 0.18 # seconds something that explains has to be true before the text shows. In a fight much is true, for a moment
+const LINGERS := 0.22 # and a tag stays that long after the tag stops being true, or the tag would flicker
+const CLOSE := 5.0 # metres: with an enemy so near the player only wants to know what matters now,
 const IN_TIDE := 9.0 # and with one of a tide there
 const CALMS := 1.2 # seconds after that
-const EDGE := 14.0 # nothing is nearer to the edge of the screen, in its units,
+const EDGE := 14.0 # nothing is nearer to the edge of the screen, in the screen's units,
 const LOW := 30.0 # and a tag is so far over the lower one
 const CROSS := Vector2(54, 50) # around the crosshair
-const GAP := 6.0 # between two of them
+const GAP := 6.0 # between two texts
 const WINGS := Vector2(150, 215) # an arrow to something behind you stays that far away from the sides and the bottom
 
 var hud: CanvasLayer
 var arena: Node3D
 var me: CharacterBody3D
-var kind := "" # of the tag that's there,
-var said := "" # what it says,
-var lines: Array = [] # and under it
-var up := 0.0 # seconds it has been there
-var ended := 0.0 # and since it stopped being true
-var way := "" # the arrow that's there,
+var kind := "" # of the tag that is there,
+var said := "" # what the tag says,
+var lines: Array = [] # and the lines under the tag
+var up := 0.0 # seconds the tag has been there
+var ended := 0.0 # and since the tag stopped being true
+var way := "" # the arrow that is there,
 var way_said := ""
-var goes := [] # and all about it
+var goes := [] # and everything about the arrow
 var way_up := 0.0
-var friend: Node3D # and the one that's down
+var friend: Node3D # and the friend that is down
 var pressed := 0.0 # seconds until you have time to read again
 var area := Rect2() # where the tag is
-var fixed := false # it has had its place
+var fixed := false # the tag has had a place
 var there := {} # what's on the view, and where: what's painted on the sheet
 var moving := {} # and what moves with the view
-var read := {} # seconds of each that explains something, until it counts
-var rests := {} # and until when it's away
+var read := {} # seconds of each text that explains something, until the text counts
+var rests := {} # and until when the text is away
 var waits := {} # how long each has been true
 var clock := 0.0
 
@@ -149,11 +149,11 @@ func arrow_most() -> int:
 		return -1
 	return NOW if pressed > 0 else WAY if is_busy() or me.suit else NICE
 
-# Whether this is no time to read: somebody's near, a tide is here or about to come, or it's quiet for some other reason.
+# Whether this is no time to read: an enemy is near, a tide is here or about to come, or the floor is quiet for some other reason.
 func is_busy() -> bool:
 	return pressed > 0 or arena.rush.mood in ["breath", "feint", "tide", "bell"] or arena.debt.phase != "" or arena.lights_out or has_you()
 
-# Whether anything has hold of you, and not you of it. In the iron coffin you still have to know where to go.
+# Whether anything has hold of the player, and not the player of an enemy. In the iron coffin the player still has to know where to go.
 func has_you() -> bool:
 	return me.holds.now().any(func(what: String) -> bool: return Holds.ALL[what].rank >= Holds.STRONG and what != "suit")
 
@@ -171,7 +171,7 @@ func loud() -> String:
 		return "tear"
 	return "friends" if arena.coop and arena.coop.words() and (me.down or not tag_held()) else ""
 
-# The first of these that has something to say: [which, what it said].
+# The first entry in `all` that has something to say: [which, what the entry said].
 func first(all: Dictionary, prefix: String, most: int, delta := 0.0) -> Array:
 	if prefix == "tag_" and loud() or prefix == "tag_" and me.suit:
 		return []
@@ -183,7 +183,7 @@ func first(all: Dictionary, prefix: String, most: int, delta := 0.0) -> Array:
 			return [it, says]
 	return []
 
-# Whether it may still be said, if it only explains something.
+# Whether a text may still be shown, if the text only explains something.
 func may(text: String, delta: float, rank: int) -> bool:
 	var what := plain(text)
 	if rank == NOW or what not in TEACHES:
@@ -192,12 +192,12 @@ func may(text: String, delta: float, rank: int) -> bool:
 		return (up if what == plain(said) else way_up) < TEACHES[what][1]
 	if clock < rests.get(what, 0.0) or hud.learnt("saw " + what) >= TEACHES[what][0]:
 		return false
-	if waits.get(what, [0, -9.0])[1] < clock - 0.2: # it wasn't true a moment ago
+	if waits.get(what, [0, -9.0])[1] < clock - 0.2: # the text wasn't true a moment ago
 		waits[what] = [clock, clock]
 	waits[what][1] = clock
 	return clock - waits[what][0] >= SURE or delta == 0
 
-# Without its key.
+# The text without the key.
 func plain(text: String) -> String:
 	return text.substr(text.find("] ") + 2) if text.begins_with("[") else text
 
@@ -215,7 +215,7 @@ func settle(it: Array, delta: float) -> void:
 		if said:
 			forget(plain(said))
 		else:
-			hud.asked_for = 0.0 # it's held up to you
+			hud.asked_for = 0.0 # the tag is held up to the player
 		said = text
 		up = 0.0
 		fixed = false
@@ -263,7 +263,7 @@ func tag_take() -> Array:
 func tag_arm() -> Array:
 	return me.grabs.said() if me.grabs.what == "arm" else []
 
-# Only while there's time to try it, and never across somebody you have to shoot.
+# Only while there's time to try the throat, and never across an enemy the player has to shoot.
 func tag_throat() -> Array:
 	if me.grabs.what != "throat" or is_instance_valid(arena.boss) or arena.near(me.position, 3.0).size() > 2 or arena.carriers.worn.any(func(g: RefCounted) -> bool: return g.what == "bomb" and is_instance_valid(g.e) and g.e.position.distance_to(me.position) < 9):
 		return []
@@ -294,7 +294,7 @@ func arrow_gun() -> Array:
 	var m := machine()
 	return at_least(["YOUR GUN", m.global_position + Vector3.UP * 2.6, purple(m), 7.0]) if m and m.press.at >= 0 and m.press.whose < 0 else []
 
-func arrow_press() -> Array: # when it's any use to you
+func arrow_press() -> Array: # when the machine is any use to the player
 	var m := machine()
 	return [] if arena.goal and not arena.goal.done else at_least(["PACK-A-PUNCH", m.global_position + Vector3.UP * 2.6, purple(m), 7.0]) if m and m.press.at < 0 and arena.cash >= m.price() and not m.blocked() else []
 
@@ -305,10 +305,10 @@ func arrow_prize() -> Array:
 	var prize: Variant = arena.carriers.prize
 	return at_least([arena.Guns.ALL[prize.weapon].name, prize.global_position + Vector3.UP * 1.7, prize.color.lerp(Color.WHITE, 0.3), 4.0]) if is_instance_valid(prize) and prize.lying else []
 
-func arrow_stairs() -> Array: # closer than that it would cover their signs
+func arrow_stairs() -> Array: # closer than that the arrow would cover the stairs' signs
 	return at_least(["STAIRS", arena.stairs_foot(), hud.AMBER, 16.0 if arena.coffins else 4.0]) if arena.next else []
 
-func arrow_limb() -> Array: # nobody knows that you can, until they have
+func arrow_limb() -> Array: # no player knows that a hand can go in, until the player has tried
 	var limb: Variant = me.graft.points_out()
 	return at_least(["SHOVE YOUR HAND IN", limb.global_position + Vector3.UP * 0.5, hud.BONE, 2.3]) if limb else []
 
@@ -332,16 +332,16 @@ func down() -> Node3D:
 			best = m
 	return best
 
-# --- Where it stands ---
+# --- Where a tag or arrow stands ---
 
-# hud.gd, whenever it paints something. moves: with the view, so it's painted every frame.
+# hud.gd calls this function whenever hud.gd paints something. moves: with the view, so the thing is painted every frame.
 func takes(what: String, where: Rect2, moves := false) -> void:
 	(moving if moves else there)[what] = where
 
 func screen() -> Rect2:
 	return Rect2(Vector2.ZERO, hud.slate.size)
 
-# Everything that's on the view, by name.
+# Everything that is on the view, by name.
 func all() -> Dictionary:
 	var found := there.merged(moving)
 	found.cross = cross()
@@ -353,8 +353,8 @@ func all() -> Dictionary:
 func cross() -> Rect2:
 	return Rect2(screen().get_center() - CROSS, CROSS * 2) if not hud.bare else Rect2()
 
-# As low as it goes and in the middle, and beside whatever is there. While you hang from an edge or lie on the floor it's on the right,
-# out of the way of your hand, a friend's face, and whoever has your boot. It stays where it is as long as it can.
+# The tag stands as low as possible and in the middle, and beside whatever is there. While the player hangs from an edge or lies on the floor the tag is on the right,
+# out of the way of the player's hand, a friend's face, and the enemy that has the player's boot. The tag stays in place as long as possible.
 func place(size: Vector2) -> Rect2:
 	var full := screen()
 	var aside: bool = me.edge.how or me.edge.helping or me.last.lies()
@@ -382,8 +382,8 @@ func place(size: Vector2) -> Rect2:
 	fixed = true
 	return area
 
-# Where an arrow to that goes, so big: over it if it's in view, and to the edge if not. It gives way to everything else that's there. Nothing: there's no
-# room, and it waits.
+# Where an arrow to `goal` goes, so big: over the goal if the goal is in view, and to the edge if not. The arrow gives way to everything else that is there. Nothing: there's no
+# room, and the arrow waits.
 func point(goal: Vector3, size: Rect2) -> Variant:
 	var full := screen()
 	var camera: Camera3D = me.camera
@@ -398,7 +398,7 @@ func point(goal: Vector3, size: Rect2) -> Variant:
 	var others := all().values()
 	var stage := full.grow(-EDGE)
 	var here := Rect2(at + size.position, size.size)
-	for turn in 6: # out from under whatever it's on, the shortest way
+	for turn in 6: # out from under whatever covers the arrow, the shortest way
 		var under := others.filter(here.intersects)
 		if not under:
 			return here.position - size.position

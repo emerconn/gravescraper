@@ -1,64 +1,64 @@
 extends "res://game/enemy.gd"
-# Carrion crows, half rotten. One shot kills any of them, but they come as a flock. They circle overhead, and a few at a time
-# drop down in front of you, hang there screeching for a moment, and dive at your face. Shoot it, hit it (V) or dodge (C).
+# Carrion crows, half rotten. One shot kills any crow, but crows come as a flock. The crows circle overhead, and a few at a time
+# drop down in front of the player, hang there screeching for a moment, and dive at the player's face. Shoot the crow, hit the crow (V) or dodge (C).
 # One that dives into a wall, or is knocked about, lies flapping on the floor for a while.
-# It never flies through anything. Under a walkway (rig.gd) you're safe from above, so it finds a way in from the side, or comes down on
-# the steel right over your head, looks at you through it, hops to its edge and drops in from there.
-# Everything aims at a zombie's chest, so "position" is MID below the bird: where the feet would be of a zombie with its chest there.
-# They have no body parts, so anything about those does nothing. flock.gd draws all of them at once and says who dives.
+# A crow never flies through anything. Under a walkway (rig.gd) the player is safe from above, so the crow finds a way in from the side, or comes down on
+# the steel right over the player's head, looks at the player through the steel, hops to the edge of the steel and drops in from there.
+# Everything aims at a zombie's chest, so "position" is MID below the bird: where the feet would be of a zombie with a chest at the bird's height.
+# Crows have no body parts, so anything about body parts does nothing. flock.gd draws all crows at once and says which crow dives.
 
 const MID := 1.1
 const DAMAGE := 7
-const RING := {near = 4.5, far = 8.0, low = 5.4, high = 7.6} # where they circle: how far from you, and how high above the floor
-const TELL := {most = 1.5, hang = 0.55} # the warning: how long it may take to get there, and seconds it hangs there
+const RING := {near = 4.5, far = 8.0, low = 5.4, high = 7.6} # where the crows circle: how far from the player, and how high above the floor
+const TELL := {most = 1.5, hang = 0.55} # the warning: how long the crow may take to get there, and seconds the crow hangs there
 const HANGS := [[6.2, 3.3], [6.2, 2.4], [5.0, 1.7], [3.4, 1.7], [3.4, 4.6]] # where: how far from you and how high, the first one that has a clear way to your eyes
 const ASIDE := [0.0, 0.4, -0.4, 0.75, -0.75] # and how far from the middle of your view
-const SLIM := 0.5 # the room it needs as it dives
-const OVER := 4.9 # above this there's nothing it could run into
-const STOOP := {fast = 13.0, sure = 2.6, reach = 0.85} # a dive: closer than "sure" it can't turn any more, so you can step aside
+const SLIM := 0.5 # the room the crow needs in a dive
+const OVER := 4.9 # above this there's nothing the crow could run into
+const STOOP := {fast = 13.0, sure = 2.6, reach = 0.85} # a dive: closer than "sure" the crow can't turn any more, so the player can step aside
 const CLAW := 0.42 # seconds in your face
 const DAZED := 1.5 # seconds on the floor
-const STRAY := 6.0 # seconds out of your sight before it comes back in from the sky. Nobody else can finish a floor for you
+const STRAY := 6.0 # seconds out of the player's sight before the crow comes back in from the sky. Nobody else can finish a floor for the player
 const WING := Vector3(0.1, 0.06, -0.07) # where one grows from the body
-const ARM_LONG := 0.4 # to its joint
+const ARM_LONG := 0.4 # to the wing's joint
 const NECK := Vector3(0, 0.1, -0.3)
-const EYE := Vector3(0.1, 0.035, 0.03) # from the middle of its head
+const EYE := Vector3(0.1, 0.035, 0.03) # from the middle of the crow's head
 const FEATHERS := ["1c1c24", "5f5a52"]
-const ROOSTS := {often = 0.4, looks = 1.4, most = 6.0, hop = 0.24} # over your head: how often it does that when it could get at you anyway, how long it only looks at you, how long it stays, and seconds a hop takes
+const ROOSTS := {often = 0.4, looks = 1.4, most = 6.0, hop = 0.24} # over the player's head: how often the crow roosts when the crow could get at the player anyway, how long the crow only looks at the player, how long the crow stays, and seconds a hop takes
 
 const MOODS := ["circle", "hover", "dive", "claw", "climb", "tumble", "down", "sit", "roost"]
-const BEATS := {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0, sit = 15.0, roost = 19.0} # of its wings
+const BEATS := {circle = 10.5, hover = 19.0, dive = 6.0, claw = 34.0, climb = 17.0, tumble = 24.0, down = 27.0, sit = 15.0, roost = 19.0} # of the crow's wings
 
 static var models := {} # built once
 
 var mood := "circle" # hover, dive, claw, climb, tumble, down, sit, roost
-var since := 0.0 # seconds in it
+var since := 0.0 # seconds in that mood
 var hang := 0.0
-var rest := 0.0 # before it may dive again
+var rest := 0.0 # before the crow may dive again
 var ring := randf_range(RING.near, RING.far)
 var high := randf_range(RING.low, RING.high)
-var bearing := Vector3.FORWARD * 6.2 + Vector3.UP * 3.3 # where it hangs, as seen from your feet
-var trail: Array[Vector3] = [] # what it still has to fly through on its way there, or out
+var bearing := Vector3.FORWARD * 6.2 + Vector3.UP * 3.3 # where the crow hangs, as seen from the player's feet
+var trail: Array[Vector3] = [] # what the crow still has to fly through on the way there, or out
 var way := Vector3.FORWARD # of a dive
 var tone := randf_range(0.8, 1.25)
-var skull := randi() % 3 # 0: nothing left on its head
+var skull := randi() % 3 # 0: nothing left on the head
 var flat_way := Vector3.FORWARD
 var bank := 0.0
-var placed := {} # part: where it is now
+var placed := {} # part: where the part is now
 var ablaze := false # by a KABOOM
 var screech := randf_range(0.5, 5)
-var was := Vector3.ZERO # when somebody else moves it: where, and what it did
+var was := Vector3.ZERO # when another machine moves the crow: where, and what the crow did
 var shown := ""
 var seat := [] # on the edge: where, and which way is out
 var perched := false # on the steel over your head
-var from_there := Vector3.ZERO # a hop, and seconds since it began
+var from_there := Vector3.ZERO # a hop, and seconds since the hop began
 var to_there := Vector3.ZERO
 var hop := 0.0
-var over_rail := false # with a railing in its way
+var over_rail := false # with a railing in the way
 var rests := 0.0 # until the next one
-var brink := [] # where it means to drop from, and where it hangs then
+var brink := [] # where the crow means to drop from, and where the crow hangs then
 
-# How many come at once. Floor 7 had 14 of them, which was too many (the user).
+# How many crows come at once. Floor 7 had 14 crows, which was too many (the user).
 static func many(floor_number: int) -> int:
 	return mini(3 + floor_number / 6, 6)
 
@@ -74,16 +74,16 @@ func _ready() -> void:
 	rising = 0
 	ground = position.y
 	collision_layer = Arena.ENEMY
-	collision_mask = Arena.AIR # not the fence, or they couldn't come in
+	collision_mask = Arena.AIR # not the fence, or the crows couldn't come in
 	hull.shape = SphereShape3D.new()
-	hull.shape.radius = 0.42 # easier to hit than it looks
+	hull.shape.radius = 0.42 # easier to hit than the crow looks
 	hull.position.y = MID
 	add_child(hull)
 	body.position.y = MID
 	body.scale = Vector3.ONE * size
 	add_child(body)
 	pieces = [models.body.duplicate()]
-	pieces[0].mesh = body # where a blade meets it, and what it breaks into
+	pieces[0].mesh = body # where a blade meets the crow, and what the crow breaks into
 	rest = randf_range(1.0, 4.0)
 	arrive()
 
@@ -133,7 +133,7 @@ func _physics_process(delta: float) -> void:
 	if position.y + MID > ground + OVER and mood in ["circle", "climb"]:
 		position += velocity * delta
 	elif perched and mood == "roost":
-		pass # it hops
+		pass # the crow hops
 	else:
 		var before := velocity
 		move_and_slide()
@@ -174,7 +174,7 @@ func clear(from: Vector3) -> bool:
 func pace() -> float:
 	return (1 + frenzy * 0.3) * (0.5 if slow > 0 else 1.0)
 
-# --- What it does ---
+# --- What the crow does ---
 
 func circle(delta: float) -> void:
 	var off: Vector3 = (position - arena.flock.middle) * Vector3(1, 0, 1)
@@ -187,7 +187,7 @@ func circle(delta: float) -> void:
 		screech = randf_range(4, 11)
 		arena.play("caw", position + Vector3.UP * MID, randf_range(0.92, 1.08))
 
-# Only from in front of you, where you can see it coming.
+# Only from in front of the player, where the player can see the crow coming.
 func may_dive() -> bool:
 	var to: Vector3 = (position - arena.player.position) * Vector3(1, 0, 1)
 	return mood == "circle" and rest <= 0 and to.length() < RING.far + 3 and to.normalized().dot(-arena.player.basis.z) > 0.6
@@ -205,7 +205,7 @@ func warn() -> void:
 	finds_way()
 	turn_to("hover")
 
-# A place to hang, first of all halfway to the middle of your view, with nothing between it and your eyes that a wing could
+# A place to hang, first of all halfway to the middle of the player's view, with nothing between the crow and the player's eyes that a wing could
 # touch, and a way to get there.
 func finds_way() -> bool:
 	var me: Vector3 = arena.player.position
@@ -238,7 +238,7 @@ func gets_to(at: Vector3) -> bool:
 		trail.reverse()
 	return not trail.is_empty()
 
-# On to the next place on its way. False when there's none left.
+# On to the next place on the crow's way. False when there's none left.
 func follows_trail(delta: float, fast: float) -> bool:
 	while trail and (position + Vector3.UP * MID).distance_to(trail[0]) < minf(0.9, 0.35 + velocity.length() * 0.06):
 		trail.pop_front()
@@ -250,7 +250,7 @@ func follows_trail(delta: float, fast: float) -> bool:
 
 func hover(delta: float) -> void:
 	if follows_trail(delta, 10):
-		if since > 2.5: # it doesn't get there
+		if since > 2.5: # the crow doesn't get there
 			leave()
 		return
 	var to: Vector3 = arena.player.position + bearing + Vector3.DOWN * MID - position
@@ -260,7 +260,7 @@ func hover(delta: float) -> void:
 			arena.play("crow_warn", position + Vector3.UP * MID)
 		hang += delta
 	if hang > TELL.hang:
-		if arena.over or arena.player.down or arena.player.leech or not arena.gets_through(position + Vector3.UP * MID, arena.player.camera.global_position, 0.4): # your face is taken, or you've gone where it can't follow
+		if arena.over or arena.player.down or arena.player.leech or not arena.gets_through(position + Vector3.UP * MID, arena.player.camera.global_position, 0.4): # the player's face is taken, or the player has gone where the crow can't follow
 			leave()
 			return
 		way = (arena.player.camera.global_position - position - Vector3.UP * MID).normalized()
@@ -287,7 +287,7 @@ func claw(_delta: float) -> void:
 	velocity = Vector3.ZERO
 	var to := eye * Vector3(sin(stride) * 0.1, 0.06 + cos(stride * 0.7) * 0.06, -0.62)
 	var wall: Dictionary = arena.ray(eye.origin, to - eye.basis.z * 0.3, Arena.SOLID)
-	if wall: # your nose is against it
+	if wall: # the player's nose is against the wall
 		to = eye.origin.lerp(wall.position, 0.5)
 	position = position.lerp(to + Vector3.DOWN * MID, 0.45)
 	if since > CLAW or arena.over or arena.player.down:
@@ -304,18 +304,18 @@ func leave() -> void:
 
 func climb(delta: float) -> void:
 	if follows_trail(delta, 7.5):
-		if since > 2.5: # caught on something: it tries again from where it is now
+		if since > 2.5: # caught on something: the crow tries again from the crow's present place
 			var in_a_hurry := rest
 			leave()
 			rest = in_a_hurry
 		return
-	var under := position.y + MID < ground + 0.6 # fell off: straight up the way it came, or it's stuck below the floor
+	var under := position.y + MID < ground + 0.6 # fell off: straight up the way the crow came, or the crow is stuck below the floor
 	var on := Vector3.ZERO if under else (velocity * Vector3(1, 0, 1)).normalized() * 5.5
 	velocity = velocity.move_toward((on + Vector3.UP * 6.5) * pace(), 26 * delta)
 	if position.y + MID > ground + RING.low - 0.6:
 		turn_to("circle")
 
-# When it goes quiet (debt.gd) they come down on the parapet and look out over it, at what's on its way up.
+# When the fight goes quiet (debt.gd) the crows come down on the parapet and look out over the parapet, at what's on the way up.
 func sits_down() -> void:
 	var near: Array = arena.debt.edges.filter(func(e: Array) -> bool: return Vector2(e[2].x - position.x, e[2].z - position.z).length() < 14)
 	near.shuffle()
@@ -349,7 +349,7 @@ func lands_over_you() -> bool:
 	brink = []
 	return true
 
-# The nearest place on a walkway, inside its railing.
+# The nearest place on a walkway, inside the railing.
 func on_steel(at: Vector3, wide := 0.65) -> Vector3:
 	var best := Vector3.INF
 	var here := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
@@ -364,7 +364,7 @@ func on_steel(at: Vector3, wide := 0.65) -> Vector3:
 				best = p
 	return best
 
-# It comes down, claws on steel, and looks at you. Then it hops to the edge, onto the railing, and drops.
+# The crow comes down, claws on steel, and looks at the player. Then the crow hops to the edge, onto the railing, and drops.
 func roost(delta: float) -> void:
 	if not perched:
 		if follows_trail(delta, 9):
@@ -396,7 +396,7 @@ func roost(delta: float) -> void:
 	var me = arena.player
 	if arena.over or me.down or me.leech or since > ROOSTS.most or not arena.rig or not arena.rig.covers(me.camera.global_position):
 		leave()
-		rest = randf_range(0.5, 1.5) # you've come out from under it
+		rest = randf_range(0.5, 1.5) # the player has come out from under the walkway
 		return
 	if brink and to_there.distance_to(brink[0]) < 0.05: # up on the railing
 		if arena.gets_through(brink[1], me.camera.global_position, SLIM):
@@ -431,7 +431,7 @@ func lands_on_steel(hard: float) -> void:
 	if hard > 0:
 		feathers(4, 0.4)
 
-# The edge of the walkway it can drop from: in front of you, open down to the floor, and with a clear way to your eyes.
+# The edge of the walkway the crow can drop from: in front of the player, open down to the floor, and with a clear way to the player's eyes.
 func finds_brink() -> Array:
 	var me: Vector3 = arena.player.position
 	var here := Vector2i(floori(me.x / Arena.CELL), floori(me.z / Arena.CELL))
@@ -465,11 +465,11 @@ func tumble(delta: float) -> void:
 	velocity.y -= 13 * delta
 	body.rotation += spin * delta
 	if impact and since > 0.8:
-		hurt(impact) # flung this hard, it comes apart by itself
+		hurt(impact) # flung this hard, the crow comes apart alone
 	elif since > 1.2:
 		leave()
 
-# On its back on the floor.
+# Upside down on the floor.
 func down(delta: float) -> void:
 	velocity = Vector3(move_toward(velocity.x, 0, 9 * delta), velocity.y - 18 * delta, move_toward(velocity.z, 0, 9 * delta))
 	if is_on_floor() and randf() < 0.09: # flops about
@@ -499,9 +499,9 @@ func bump(before: Vector3) -> void:
 			turn_to("tumble")
 			spin = random_direction() * 9
 
-# --- How it moves ---
+# --- How the crow moves ---
 
-# Works out where every part of it is. The wings row: the arm leads, the tip follows, folds on the way up and spreads on the way
+# Works out where every part of the crow is. The wings row: the arm leads, the tip follows, folds on the way up and spreads on the way
 # down, and the body rides up on every stroke.
 func pose(delta: float) -> void:
 	var fast := velocity.length()
@@ -513,7 +513,7 @@ func pose(delta: float) -> void:
 	var facing_you := eyes_of_prey() - body.global_position
 	var fold := 0.0
 	var work := 1.0
-	var legs := 1.35 # tucked in behind it
+	var legs := 1.35 # tucked in behind the crow
 	var to := body.quaternion
 	match mood:
 		"circle", "climb":
@@ -528,7 +528,7 @@ func pose(delta: float) -> void:
 			fold = tucked
 			work = 1 - tucked
 			to = turned(velocity, 0, 0)
-			if facing_you.length() < 3: # opens up just before it hits
+			if facing_you.length() < 3: # opens up just before the crow hits
 				fold = 0.35
 				legs = -0.9
 		"claw":
@@ -592,7 +592,7 @@ static func turned(to: Vector3, pitch: float, roll: float) -> Quaternion:
 	var b := Basis.looking_at(to, Vector3.UP if absf(to.y) < 0.98 else Vector3.RIGHT)
 	return (b * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)).get_rotation_quaternion()
 
-# --- What you do to it ---
+# --- What the player does to the crow ---
 
 func hurt(amount: int, _head := false) -> void:
 	if health <= 0:
@@ -619,14 +619,14 @@ func die() -> void:
 	if cold > 0.5: # brittle
 		arena.play("shatter", position, 1.5)
 		arena.burst(middle(), Color("a8f0ff"), 24)
-	if sliced: # its head and a wing go one way, and the rest beats on with the other
+	if sliced: # the head and a wing go one way, and the rest beats on with the other wing
 		feathers(20, 1.1)
 		var n := randi() % 2
 		var side := body.global_basis.x.normalized() * (n * 2 - 1)
 		drop(["head%d" % mini(skull, 1)], velocity * 0.6 + side * 1.5 + Vector3.UP * 4)
 		drop(["arm%d" % n, "tip%d" % n], velocity * 0.5 + side * 3.5 + Vector3.UP * 2)
 		flutter(drop(["body", "legs", "arm%d" % (1 - n), "tip%d" % (1 - n)], velocity * 0.7 - side * 1.5), n)
-	elif not ablaze and (kick or recent >= 60 or randf() < 0.2): # nothing left of it but bits
+	elif not ablaze and (kick or recent >= 60 or randf() < 0.2): # nothing left of the crow but bits
 		feathers(24, 1.4)
 		arena.spray(middle(), (away() + Vector3.UP).normalized(), 1.8)
 		arena.play("pluck", position)
@@ -636,7 +636,7 @@ func die() -> void:
 		drop(["head%d" % mini(skull, 1)], off + random_direction() * 3 + Vector3.UP * 4)
 	else:
 		feathers(14, 0.9)
-		var torn := randi() % 3 # a wing, or it only drops
+		var torn := randi() % 3 # a wing, or the crow only drops
 		var whole := ["body", "head%d" % mini(skull, 1), "legs"]
 		for n in 2:
 			if n == torn:
@@ -650,7 +650,7 @@ func die() -> void:
 	queue_free()
 	arena.enemy_died(self)
 
-# Some of its parts, falling together.
+# Some of the crow's parts, falling together.
 func drop(names: Array, how_fast: Vector3) -> RigidBody3D:
 	var from: Transform3D = placed[names[0]]
 	var m := MeshInstance3D.new()
@@ -664,7 +664,7 @@ func drop(names: Array, how_fast: Vector3) -> RigidBody3D:
 		m.add_child(other)
 	return arena.gib_body(m, from, m.mesh.get_aabb(), how_fast)
 
-# Still beating what wings it has left, all the way down. With one gone it spins round the other and bleeds where that was.
+# Still beating what wings the crow has left, all the way down. With one wing gone the crow spins round the other wing and bleeds where the lost wing was.
 func flutter(b: RigidBody3D, torn: int) -> void:
 	var m: MeshInstance3D = b.get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D)[0]
 	b.linear_damp = 0.7
@@ -692,7 +692,7 @@ func feathers(amount: int, power: float) -> void:
 		b.slowest = 0.6
 		b.fastest = 2.0 + power * 3.5
 		b.damping = 4.5
-		b.gravity = -0.9 # they float down
+		b.gravity = -0.9 # the feathers float down
 		b.smallest = 0.3
 		b.life = 2.6
 
@@ -721,7 +721,7 @@ func chill(amount: float, hit: int, _power: int) -> void:
 	slow = 1.5
 	hurt(hit)
 
-func swept(from: Vector3) -> void: # it falls out of the sky, on fire
+func swept(from: Vector3) -> void: # the crow falls out of the sky, on fire
 	velocity = from * 16 + Vector3.UP * 3
 	ablaze = true
 	hurt(health)
@@ -740,7 +740,7 @@ func lose(_i: int) -> void: pass
 func limp(_joined := true) -> void: pass
 func shove(_speed_now: Vector3) -> void: pass
 
-# --- What it looks like ---
+# --- What the crow looks like ---
 
 static func make_models() -> void:
 	if models:
@@ -758,7 +758,7 @@ static func make_models() -> void:
 		eyes.add_child(Arena.mesh_box(Vector3(0.03, 0.055, 0.055), Arena.glow(Color("ff1408"), 1.6), EYE * Vector3(side, 1, 1)))
 	models.eyes = {mesh = Arena.merge(eyes).mesh}
 	eyes.free()
-	models.gut = {mesh = Arena.box_mesh(Vector3(0.13, 0.1, 0.24)).duplicate()} # something still burns in there. It's what you see of them from below
+	models.gut = {mesh = Arena.box_mesh(Vector3(0.13, 0.1, 0.24)).duplicate()} # something still burns in there. The gut is what the player sees of the crows from below
 	models.gut.mesh.material = Arena.glow(Color("c01808"), 1.1)
 
 # As in bodies.gd: a colour for every block, or null for none.
@@ -778,7 +778,7 @@ static func sculpt(size: Vector3, d: Vector3i, painter: Callable) -> Dictionary:
 	m.mesh = Gore.mesh_of(Gore.arrays(Gore.snapshot(m, m.solid)))
 	return m
 
-# So a wing turns where it's joined on.
+# So a wing turns where the wing is joined on.
 static func moved(m: Dictionary, by: Vector3) -> Dictionary:
 	var tool := SurfaceTool.new()
 	tool.append_from(m.mesh, 0, Transform3D(Basis(), by))
@@ -813,7 +813,7 @@ static func beak(c: Vector3i, rng: RandomNumberGenerator, bare: bool) -> Variant
 		return Color("a89c7c") if rng.randf() < 0.85 else Color("7a1414")
 	return Color("6e1a16") if rng.randf() < 0.12 else Color(FEATHERS[0])
 
-# The arm: bone and sinew in front, and what feathers it has left behind that. The left one is worse.
+# The arm: bone and sinew in front, and what feathers the crow has left behind the bone. The left arm is worse.
 static func inner(c: Vector3i, rng: RandomNumberGenerator, n: int) -> Variant:
 	if c.z < 2:
 		if c.y == 1 and c.z == 1:

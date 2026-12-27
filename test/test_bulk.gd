@@ -13,7 +13,7 @@ func _initialize() -> void:
 func ahead(p, far: float, right := 0.0) -> Vector3:
 	return p.position + p.basis * Vector3(right, 0, -far)
 
-# How near the player's middle came to the enemy's, on the floor, while it stood.
+# How near the player's middle came to the enemy's, on the floor, while the enemy stood.
 func nearest(p, e) -> float:
 	return ((p.position - e.position) * Vector3(1, 0, 1)).length() if is_instance_valid(e) and e.health > 0 and not e.parts and e.rising <= 0 else 99.0
 
@@ -50,14 +50,14 @@ func on_foot() -> void:
 		var heavy: bool = Bulk.is_heavy(e)
 		check(least > (0.72 if not heavy else 1.15), "you can't walk through a %s (%.2f m)" % [kind, least])
 		if heavy:
-			check(((e.position - stood) * Vector3(1, 0, 1)).length() < 0.35, "and don't move it (%.2f m)" % ((e.position - stood) * Vector3(1, 0, 1)).length())
+			check(((e.position - stood) * Vector3(1, 0, 1)).length() < 0.35, "and the player doesn't move the heavy enemy (%.2f m)" % ((e.position - stood) * Vector3(1, 0, 1)).length())
 			continue
 		for i in 80:
 			await physics_frame
 			least = minf(least, nearest(p, e))
-		check(p.position.z < stood.z - 0.5 and least > 0.6 and not e.parts, "but it's shouldered aside, on its feet (%.1f m past it, %.2f m)" % [stood.z - p.position.z, least])
+		check(p.position.z < stood.z - 0.5 and least > 0.6 and not e.parts, "but the enemy is shouldered aside, still standing (%.1f m past the enemy, %.2f m)" % [stood.z - p.position.z, least])
 	# Running
-	p.god = false # or he'd never be out of breath
+	p.god = false # or the player would never be out of breath
 	await go(a, p)
 	var one = dummy(a, ahead(p, 4.0))
 	one.lame = -1
@@ -75,7 +75,7 @@ func on_foot() -> void:
 		if down:
 			slowest = minf(slowest, p.velocity.length())
 			p.sprinting = false
-	check(down and least > 0.6 and p.stamina < 0.8 and slowest < 5, "run into one and it goes down, which costs breath (%.2f left) and speed (%.1f m/s)" % [p.stamina, slowest])
+	check(down and least > 0.6 and p.stamina < 0.8 and slowest < 5, "run into a zombie and the zombie goes down, which costs breath (%.2f left) and speed (%.1f m/s)" % [p.stamina, slowest])
 	await go(a, p)
 	p.stamina = 0.09
 	p.winded = false
@@ -85,7 +85,7 @@ func on_foot() -> void:
 	Input.action_press("forward")
 	Input.action_press("sprint")
 	await frames(12)
-	check(one.parts.is_empty(), "with no breath left it stays on its feet")
+	check(one.parts.is_empty(), "with no breath left the player doesn't knock the zombie down")
 	await go(a, p)
 	var big = dummy(a, ahead(p, 4.0), "brute")
 	Input.action_press("forward")
@@ -96,7 +96,7 @@ func on_foot() -> void:
 		await physics_frame
 		least = minf(least, nearest(p, big))
 		back = maxf(back, p.velocity.z)
-	check(big.parts.is_empty() and least > 1.1 and back > 1, "a brute stays where it is, and you bounce off (%.2f m, %.1f m/s back)" % [least, back])
+	check(big.parts.is_empty() and least > 1.1 and back > 1, "a brute doesn't move, and the player bounces off (%.2f m, %.1f m/s back)" % [least, back])
 	p.god = true
 	# Crawlers: not through, but over
 	await go(a, p)
@@ -120,8 +120,8 @@ func on_foot() -> void:
 	await frames(3)
 	Input.action_release("jump")
 	await frames(34)
-	check(p.position.z < one.position.z - 0.6 and one.parts.is_empty(), "but you can jump over it (%.1f m past it)" % (one.position.z - p.position.z))
-	# Into the middle of a crowd that hardly has room for itself, with your back in a corner of it. There's always a way out.
+	check(p.position.z < one.position.z - 0.6 and one.parts.is_empty(), "but the player can jump over the crawler (%.1f m past the crawler)" % (one.position.z - p.position.z))
+	# Into the middle of a crowd so tight that the enemies hardly have room, with the player's back in a corner of the crowd. There's always a way out.
 	var worst := 0.0
 	for turn in 4:
 		await go(a, p)
@@ -140,7 +140,7 @@ func on_foot() -> void:
 			p.god = true
 		worst = maxf(worst, secs)
 		Input.action_release("forward")
-	check(worst < 9, "22 of them around you never hold you for good (%.1f s to get out on foot)" % worst)
+	check(worst < 9, "22 enemies around the player never hold the player for good (%.1f s to get out on foot)" % worst)
 	await go(a, p)
 	for k in 14:
 		dummy(a, p.position + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 7) * (0.95 + 0.75 * (k / 7)))
@@ -158,7 +158,7 @@ func on_foot() -> void:
 		a.map[c] = "#"
 	var at: Vector3 = a.cell_center(corner.x, corner.y)
 	var walls := []
-	for c in [Vector3(-2, 1.5, 0), Vector3(0, 1.5, 2)]: # as solid as they look
+	for c in [Vector3(-2, 1.5, 0), Vector3(0, 1.5, 2)]: # as solid as the walls look
 		var wall := StaticBody3D.new()
 		wall.collision_layer = 1
 		var shape := CollisionShape3D.new()
@@ -181,7 +181,7 @@ func on_foot() -> void:
 	walls.map(func(w): w.free())
 	for c in [corner + Vector2i(-1, 0), corner + Vector2i(0, 1), corner + Vector2i(-1, 1)]:
 		a.map[c] = "."
-	# Those that lie there, hang there or fly
+	# Enemies that lie there, hang there or fly
 	await go(a, p)
 	one = dummy(a, ahead(p, 2.0))
 	one.launch(Vector3.FORWARD, 0)
@@ -189,13 +189,13 @@ func on_foot() -> void:
 	await frames(50)
 	check(p.position.z < 23, "nobody on the floor stops you (%.1f m)" % (26 - p.position.z))
 	await go(a, p)
-	one = dummy(a, ahead(p, 0.3)) # it came out of a grave right there
+	one = dummy(a, ahead(p, 0.3)) # the zombie came out of a grave right there
 	await frames(60)
 	check(nearest(p, one) > 0.7 and p.position.distance_to(Vector3(18, p.position.y, 26)) < 0.5, "one that comes up inside you goes, not you (%.2f m, you moved %.2f)" % [nearest(p, one), p.position.distance_to(Vector3(18, p.position.y, 26))])
 	await go(a, p)
 	a.free()
 
-# Right at an edge, on a floor that leans, on the stairs, and those that aren't on the floor at all.
+# Right at an edge, on a floor that leans, on the stairs, and enemies that aren't on the floor at all.
 func elsewhere() -> void:
 	var a: Node3D = await new_game(true)
 	var p = a.player
@@ -211,7 +211,7 @@ func elsewhere() -> void:
 	Input.action_press("forward")
 	await frames(50)
 	check(p.position.z < 23.5, "a crow doesn't hold you up (%.1f m)" % (26 - p.position.z))
-	# With its back to the edge
+	# With the enemy's back to the edge
 	var there: Array = p.edge.nearest(0)
 	var out: Vector3 = there[1].off if there[1] is Dictionary and "off" in there[1] else Vector3.ZERO
 	for runs in [false, true]:
@@ -226,8 +226,8 @@ func elsewhere() -> void:
 		for i in 100:
 			await physics_frame
 			least = minf(least, nearest(p, one))
-		check(least > 0.6 and p.edge.how == "" and p.is_on_floor(), "at the edge you never end up in it, nor over it (%.2f m, %s)" % [least, "running" if runs else "walking"])
-	# On the way up, with somebody on the steps
+		check(least > 0.6 and p.edge.how == "" and p.is_on_floor(), "at the edge the player never ends up in the enemy, nor over the edge (%.2f m, %s)" % [least, "running" if runs else "walking"])
+	# On the way up, with an enemy on the steps
 	await go(a, p)
 	a.wave = 1
 	a.to_spawn = 0
@@ -261,7 +261,7 @@ func elsewhere() -> void:
 		a.alive = 50
 		p.position = Vector3(18, 0, 16)
 		p.velocity = Vector3.ZERO
-		a.crane.leans = [Vector3.RIGHT, 9] # and it stays like that
+		a.crane.leans = [Vector3.RIGHT, 9] # and the crane's floor keeps that lean
 		a.lean.to(Vector3.RIGHT, 9)
 		await frames(200)
 		p.position = Vector3(18, 0, 16)
@@ -318,13 +318,13 @@ func in_the_coffin() -> void:
 		if Bulk.is_heavy(e):
 			check(least > 1.45 and stopped < 0.6 and shook > 0.35, "the coffin walks into a %s and stands still (%.2f m, %.1f m/s, shaking %.1f)" % [kind, least, stopped, shook])
 		else:
-			check(least > 0.95 and p.position.z < 21.5 and (not is_instance_valid(e) or e.health <= 0 or e.parts), "a %s goes down under it (%.2f m, %d m further)" % [kind, least, 26 - p.position.z])
+			check(least > 0.95 and p.position.z < 21.5 and (not is_instance_valid(e) or e.health <= 0 or e.parts), "a %s goes down under the coffin (%.2f m, %d m further)" % [kind, least, 26 - p.position.z])
 	# With jets
 	for kind in ["walker", "brute", "hurler", "boss"]:
 		await go(a, p)
 		var e = dummy(a, ahead(p, 4.2), kind)
 		e.attack = 999
-		e.rotation.y = PI # it looks at you
+		e.rotation.y = PI # the enemy looks at the player
 		var stood: Vector3 = e.position
 		m.rammed = 9.0
 		least = 99.0
@@ -341,15 +341,15 @@ func in_the_coffin() -> void:
 			back = maxf(back, p.velocity.z)
 			if e.parts:
 				lay += 1
-				flat = minf(flat, e.parts[0].global_basis.z.y) # its chest points up when it's on its back
+				flat = minf(flat, e.parts[0].global_basis.z.y) # the brute's chest points up when the brute lies face up
 			elif lay > 0 and e.getting_up <= 0 and up < 0:
 				up = i
 		match kind:
 			"walker":
 				check(lay > 0 and e.position.distance_to(stood) > 3, "C sends a walker flying (%.1f m)" % e.position.distance_to(stood))
 			"brute":
-				check(lay > 90 and least > 1.4 and flat < -0.3, "C bowls a brute over: it lies on its back (%.1f) for %.1f s, and you never went through it (%.2f m)" % [flat, lay / 60.0, least])
-				check(up > 0 and up < 480 and e.health > 0, "and then it gets up again (after %.1f s)" % [up / 60.0])
+				check(lay > 90 and least > 1.4 and flat < -0.3, "C bowls a brute over: the brute lies face up (%.1f) for %.1f s, and the player never went through the brute (%.2f m)" % [flat, lay / 60.0, least])
+				check(up > 0 and up < 480 and e.health > 0, "and then the brute gets up again (after %.1f s)" % [up / 60.0])
 			_:
 				check(lay == 0 and least > 1.4 and back > 3, "a %s throws you back (%.1f m/s, %.2f m)" % [kind, back, least])
 	# One in front of a wall, and one at the edge
@@ -361,7 +361,7 @@ func in_the_coffin() -> void:
 		row[-1].max_health = 80
 	Input.action_press("forward")
 	await frames(150)
-	check(26 - p.position.z > 6, "six in a row don't hold it up (%.1f m)" % (26 - p.position.z))
+	check(26 - p.position.z > 6, "six in a row don't hold the coffin up (%.1f m)" % (26 - p.position.z))
 	# A brute that charges
 	await go(a, p)
 	var e = dummy(a, ahead(p, 9.0), "brute")
@@ -374,7 +374,7 @@ func in_the_coffin() -> void:
 		await physics_frame
 		least = minf(least, nearest(p, e))
 		pushed = maxf(pushed, p.velocity.length())
-	check(least > 1.4, "a brute that comes at it stops at its front (%.2f m, pushes it %.1f m/s)" % [least, pushed])
+	check(least > 1.4, "a brute that charges the coffin stops at the coffin's front (%.2f m, pushes the coffin %.1f m/s)" % [least, pushed])
 	await go(a, p)
-	check(p.suit == m, "still in it")
+	check(p.suit == m, "still in the coffin")
 	a.free()

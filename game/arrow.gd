@@ -1,29 +1,29 @@
 extends Node3D
-# An arrow or a bolt: it flies, drops, goes through as many as it can and stays stuck in whatever stops it.
-# Walk over one to have it back, once what it's stuck in is dead.
+# An arrow or a bolt: the arrow flies, drops, goes through as many enemies as the arrow can and stays stuck in whatever stops the arrow.
+# Walk over an arrow to have the arrow back, once the enemy the arrow is stuck in is dead.
 
 const Arena := preload("res://game/arena.gd")
 const Stake := preload("res://game/stake.gd")
 const MOST := 40 # lying about at once
-const DEEP := 0.24 # how far it goes in
+const DEEP := 0.24 # how far the arrow goes in
 const DROP := 7.0
 
 static var looks := {} # made once
 
 var arena: Node3D
-var gun: Dictionary # what shot it
-var stats: Dictionary # what it does, at the strength it was shot with
+var gun: Dictionary # the gun that shot the arrow
+var stats: Dictionary # what the arrow does, at the strength the arrow was shot with
 var velocity := Vector3.ZERO
 var bolt := false
 var pierce := 0
-var done: Array = [] # who it went through
+var done: Array = [] # the enemies the arrow went through
 var life := 5.0
 var stuck := false
 var stuck_in: Node3D # a zombie, or null for a wall
-var lit := 5.0 # seconds a burning one goes on, once it's stuck
+var lit := 5.0 # seconds a burning arrow goes on, once the arrow is stuck
 var look_again := 0.4
-var chain: Node3D # what it pulls along, if anything (chain.gd)
-var by: Node3D # the friend who shot it, and then it does nothing to anybody here
+var chain: Node3D # what the arrow pulls along, if anything (chain.gd)
+var by: Node3D # the friend who shot the arrow, and then the arrow does nothing to any enemy here
 var theirs := false
 
 static func looking(is_bolt: bool, tail: Color) -> Mesh:
@@ -84,7 +84,7 @@ func _physics_process(delta: float) -> void:
 			done.append(hit.collider)
 			if not theirs:
 				arena.player.maul([hit], stats, dir)
-			# A body lying against something stops it. One that's in the way doesn't.
+			# A body lying against something stops the arrow. A body that is only in the way doesn't.
 			if hit.has("piece") and arena.ray(hit.position, hit.position + dir * 0.9, Arena.WORLD):
 				stick(hit, dir)
 				return
@@ -94,7 +94,7 @@ func _physics_process(delta: float) -> void:
 		done.append(hit.collider)
 		var wall := Stake.behind(arena, hit, dir) if bolt else {}
 		if theirs:
-			if wall: # it'll be pinned with one of its own in a moment
+			if wall: # the enemy will be pinned with a separate arrow in a moment
 				queue_free()
 				return
 			if hit.collider.kind == "crow":
@@ -104,7 +104,7 @@ func _physics_process(delta: float) -> void:
 				return
 			pierce -= 1
 			continue
-		if wall: # through it and into the wall, which it lives through
+		if wall: # through the enemy and into the wall, and the enemy lives through the shot
 			hit.collider.spared = maxi(int(hit.collider.max_health * Stake.KEEPS), 1)
 		arena.player.arrow_hits(hit, gun, stats, dir)
 		hit.collider.spared = 0
@@ -112,7 +112,7 @@ func _physics_process(delta: float) -> void:
 			Stake.new(self, hit.collider, wall, dir)
 			settled()
 			return
-		if hit.collider.kind == "crow": # not enough of it to stop one
+		if hit.collider.kind == "crow": # a crow is too small to stop an arrow
 			continue
 		if pierce <= 0:
 			stick(hit, dir)
@@ -120,7 +120,7 @@ func _physics_process(delta: float) -> void:
 		pierce -= 1
 	if found.wall and chained() and chain.glances(self, found, dir):
 		return
-	if found.wall and found.what.has_meta("bell"): # off it, and down
+	if found.wall and found.what.has_meta("bell"): # off the bell, and down
 		position = found.end + found.normal * 0.06
 		velocity = velocity.bounce(found.normal) * 0.12
 		return
@@ -137,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	position += dir * step
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 
-# It's in something, and won't come out by itself.
+# The arrow is stuck in something, and won't come out alone.
 func settled() -> void:
 	life = arena.player.smith.FUSE * 1.1 if stats.has("tnt") else 40.0
 	if stats.has("tnt") and not theirs:
@@ -160,17 +160,17 @@ func stick(hit: Dictionary, dir: Vector3) -> void:
 	stuck_in = hit.collider
 	if not hit.has("piece") or stuck_in.is_queued_for_deletion() or stuck_in.pieces[hit.piece].has("gone"): # nothing left to stick in
 		queue_free()
-	else: # and it goes where that goes
+	else: # and the arrow goes where the body part goes
 		reparent.call_deferred(stuck_in.pieces[hit.piece].mesh)
 
 func chained() -> bool:
 	return is_instance_valid(chain) and chain.broken < 0
 
-# Yours again when you walk over it.
+# The player's again when the player walks over the arrow.
 func wait(delta: float) -> void:
 	if theirs:
 		life -= delta
-		if life <= 0 or not chained() and is_instance_valid(by) and by.global_position.distance_to(global_position) < 1.6: # they have it back
+		if life <= 0 or not chained() and is_instance_valid(by) and by.global_position.distance_to(global_position) < 1.6: # the friend has the arrow back
 			queue_free()
 		return
 	if stats.has("burns") and lit > 0:

@@ -1,18 +1,18 @@
 extends RefCounted
-# A blow that meets nobody, with everything somebody has behind it (sidestep.gd says when). His weight has to go somewhere: he goes on
-# the way he struck, past you, and into whatever stands there. Shamblers run on after their own hands for a few steps and go down with
-# whoever they meet. Runners leave the floor head first, through crates and windows and over the parapet. Whoever they hit gets the
-# blow that was meant for you. Brutes do it with their own feet (brute.gd), and parasites and acid with their own flight.
-# enemy.gd calls `step` instead of its own, through `upset`.
+# A blow that hits nothing, with an enemy's whole weight behind the blow (sidestep.gd says when). The weight has to go somewhere: the enemy goes on
+# the way the enemy struck, past the player, and into whatever stands there. Shamblers run on after the striking hand for a few steps and go down with
+# any enemy in the way. Runners leave the floor head first, through crates and windows and over the parapet. An enemy that a shambler or runner hits gets the
+# blow that was meant for the player. Brutes do the same on foot (brute.gd), and parasites and acid in flight.
+# enemy.gd calls the `step` here instead of the enemy's own, through `upset`.
 
 const Arena := preload("res://game/arena.gd")
 const Brink := preload("res://game/brink.gd")
-const CLAWS := [0.02, 0.17] # seconds, from when to when its hand goes past your eyes
-const LUNGES := 1.75 # times as fast until then: it throws itself after that hand
-const RUNS_ON := {fast = 6.4, ends = 3.4, time = 0.52} # metres a second, and seconds until its legs can't keep up
-const DIVES := {fast = 10.0, up = 3.0, over = 7.6, turn = 0.15, holds = 0.55} # turn: seconds until it's level in the air. holds: how long nothing slows it down
-const HITS := {shambles = 0.5, dives = 0.7} # the share of somebody's health that it costs them
-const PUSHED := 1.35 # times as fast with your hand in its back (Last Dance)
+const CLAWS := [0.02, 0.17] # seconds, from when to when the enemy's hand goes past the player's eyes
+const LUNGES := 1.75 # times as fast until then: the enemy lunges after that hand
+const RUNS_ON := {fast = 6.4, ends = 3.4, time = 0.52} # metres a second, and seconds until the enemy's legs can't keep up
+const DIVES := {fast = 10.0, up = 3.0, over = 7.6, turn = 0.15, holds = 0.55} # turn: seconds until the enemy is level in the air. holds: how long nothing slows the enemy down
+const HITS := {shambles = 0.5, dives = 0.7} # the share of the hit enemy's health that the blow costs
+const PUSHED := 1.35 # times as fast with the player's hand in the enemy's back (Last Dance)
 
 var arena: Node3D
 var who: CharacterBody3D
@@ -21,13 +21,13 @@ var dives := false
 var fast := 0.0
 var up := 0.0
 var t := 0.0
-var hand := 0 # the one it struck with
+var hand := 0 # the hand the enemy struck with
 var turned := 0.0
 var chest := Vector3.ZERO
 var met: Array[Node3D] = []
-var from_side := 1.0 # of your view, where its hand comes from
-var above := false # right over your head, because you went in under it
-var down := INF # it goes limp as soon as it's its turn, and this fast
+var from_side := 1.0 # of the player's view, where the enemy's hand comes from
+var above := false # right over the player's head, because the player went in under the enemy
+var down := INF # the enemy goes limp as soon as the enemy's turn comes, and this fast
 
 func _init(e: CharacterBody3D, to: Vector3, level: bool, much := 1.0, over := false) -> void:
 	who = e
@@ -56,7 +56,7 @@ func _init(e: CharacterBody3D, to: Vector3, level: bool, much := 1.0, over := fa
 	if dives:
 		up = DIVES.up if not over else DIVES.over
 		var there := Brink.ahead(e, way, 5.5)
-		if there: # high enough to clear it
+		if there: # high enough to clear the rim
 			var secs: float = maxf((there.rim - e.position).dot(there.out), 0.4) / maxf(fast * way.dot(there.out), 1.0)
 			up = clampf((maxf(there.high, 1.1) + 0.55 - 1.1 + 9 * secs * secs) / secs, up, 7.6)
 		arena.play("diving_cry", chest, e.throat, 0, e)
@@ -79,13 +79,13 @@ func step(delta: float) -> void:
 	if who.upset == self and t < CLAWS[1] and not above and down == INF:
 		claw(clampf(inverse_lerp(CLAWS[0], CLAWS[1], t), 0, 1))
 
-# Its hand goes right past your eyes, from one side to the other. You feel the air of it.
+# The enemy's hand goes right past the player's eyes, from one side to the other. The player feels the air of the hand.
 func claw(u: float) -> void:
 	var eye: Transform3D = arena.player.camera.global_transform
 	var at := eye * Vector3(from_side * lerpf(0.6, -0.42, u), lerpf(0.24, -0.16, u), -0.34 - 0.08 * sin(u * PI))
 	who.reach(3 + hand * 2, who.body.global_transform.affine_inverse() * at, Vector3(hand * 2 - 1, -0.6, 0.4), 0.9)
 
-# --- On its feet, for as long as they can keep up ---
+# --- On foot, for as long as the feet can keep up ---
 
 func run_on(delta: float) -> void:
 	var u := t / RUNS_ON.time
@@ -94,7 +94,7 @@ func run_on(delta: float) -> void:
 	who.move_and_slide()
 	who.stride += pace * delta * 2.6
 	who.push = way * pace
-	who.reeling = 0.3 # it leans into it
+	who.reeling = 0.3 # the enemy leans into the run
 	who.close = true
 	who.walk()
 	who.reeling = 0
@@ -123,10 +123,10 @@ func run_on(delta: float) -> void:
 	if u >= 1:
 		goes_down(2.2)
 
-# Its feet are behind it by now. On its face, and on for another metre.
+# The enemy's feet are behind the body by now. The enemy falls face down, and slides on for another metre.
 func goes_down(speed: float) -> void:
 	down = speed
-	if who.upset != self: # that was the end of him
+	if who.upset != self: # the enemy died of the blow
 		drop()
 
 func drop() -> void:
@@ -155,7 +155,7 @@ func dive(delta: float) -> void:
 	who.velocity = way * fast + Vector3.UP * up
 	who.turn(who.HIPS, 0.1, 0, 0, 0.4)
 	who.turn(0, 0.1, 0, 0, 0.4)
-	who.turn(1, 0.9, 0, 0, 0.4) # it still has its eyes on where you were
+	who.turn(1, 0.9, 0, 0, 0.4) # the enemy's eyes are still on where the player was
 	for k in 2:
 		var side := k * 2 - 1.0
 		if k != hand or t > CLAWS[1]:
@@ -167,7 +167,7 @@ func dive(delta: float) -> void:
 	if who.upset == self and down == INF and u >= 1 and Brink.turn_of_mine():
 		lets_fly()
 
-# What it goes straight through, and what it doesn't.
+# What the enemy goes straight through, and what stops the enemy.
 func breaks(before: Vector3) -> void:
 	var ahead := chest + way * 0.9
 	if arena.shell:
@@ -180,7 +180,7 @@ func breaks(before: Vector3) -> void:
 		arena.smash(c, way)
 	elif arena.shell and arena.shell.doors.has(c):
 		arena.shell.break_door(c, way)
-	elif absf(hit.normal.y) < 0.5: # a wall, with its head
+	elif absf(hit.normal.y) < 0.5: # a wall, with the enemy's head
 		runs_into(arena, who, hit.position, 0.65, hit.normal)
 		goes_down(-1.5)
 
@@ -202,7 +202,7 @@ func lets_fly() -> void:
 		b.angular_velocity = Vector3.UP.cross(way) * 0.8
 	who.speed_before = who.velocity
 
-# The same once it's nothing but a body in the air (tumble in enemy.gd).
+# The same once the enemy is nothing but a body in the air (tumble in enemy.gd).
 static func flies(e: CharacterBody3D) -> void:
 	var torso: RigidBody3D = e.parts[0]
 	var speed := torso.linear_velocity * Vector3(1, 0, 1)
@@ -218,7 +218,7 @@ static func flies(e: CharacterBody3D) -> void:
 		a.smash(c, to)
 	elif a.shell and a.shell.doors.has(c):
 		a.shell.break_door(c, to)
-	elif a.is_roof(hit.position + to * 0.3): # not a parapet, which it may still slide over
+	elif a.is_roof(hit.position + to * 0.3): # not a parapet, which the enemy may still slide over
 		e.toss_time = 0
 		e.soft = false
 		e.ram = 0
@@ -227,10 +227,10 @@ static func flies(e: CharacterBody3D) -> void:
 		e.shove(hit.normal * 1.5)
 		e.speed_before = torso.linear_velocity
 		return
-	for b: RigidBody3D in e.parts: # it hardly slows it down
+	for b: RigidBody3D in e.parts: # the hit enemy hardly slows the flying enemy down
 		b.linear_velocity = Vector3(speed.x, b.linear_velocity.y, speed.z) * 0.92
 
-# --- What it does to whoever is there, and to itself ---
+# --- What the flying enemy does to an enemy in the way, and what the crash costs the flying enemy ---
 
 static func runs_into(arena: Node3D, who: CharacterBody3D, at: Vector3, hurts: float, normal: Vector3) -> void:
 	arena.spray(at + normal * 0.1, (normal + Vector3.UP * 0.4).normalized(), 1.4 if hurts < 0.4 else 2.6)
@@ -245,7 +245,7 @@ func hits(e: CharacterBody3D, share: float) -> void:
 	var at: Vector3 = e.middle()
 	arena.play("wrong_chest", at)
 	arena.spray(at, (way + Vector3.UP * 0.5).normalized(), 2.0)
-	if e.pieces.size() >= 11 and not e.giant: # with its claws, where they'd have gone in your face
+	if e.pieces.size() >= 11 and not e.giant: # with the claws, where the claws would have gone in the player's face
 		var back: Vector3 = (who.position - e.position).normalized()
 		for i: int in [0, 1]:
 			var piece: Dictionary = e.pieces[i]
@@ -265,7 +265,7 @@ func hits(e: CharacterBody3D, share: float) -> void:
 	elif not Brink.takes(e, way, 8):
 		arena.later.push_front([e.get_instance_id(), "launch", [way, 6.5]])
 
-# --- What the rest of the game asks of whoever is in `upset` ---
+# --- What the rest of the game asks of the object in `upset` ---
 
 func pushed(to: Vector3, power: float) -> void:
 	who.launch(to, power)

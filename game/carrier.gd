@@ -1,11 +1,11 @@
 extends Node3D
-# They wear what you want. On two ordinary floors out of three somebody comes with something: a convict bent under a warhead that's
-# chained to his back, a dead soldier hung with cartridge belts, or an executioner with his own axe in his skull. And in every boss
-# sticks a wonder weapon you don't have (prize.gd). None of it is an icon: it's blocks on their body that can be shot, that go
-# where they go, and that fall off when they die.
-# Who comes on which floor is worked out from the tower, so everybody agrees (`who`). His `look` is one beyond the usual (bodies.gd),
-# which is all friends have to be told: enemy.gd gives whoever looks like that his `gear` (gear.gd). What lies about afterwards is in `loose`, by
-# the tag of whoever had it: warhead.gd, belts.gd, axe.gd. Whoever kills him says where it fell (`lays`), and what else happens to it
+# Carriers wear what the player wants. On two ordinary floors out of three a carrier comes with something: a convict bent under a warhead
+# chained to the convict's back, a dead soldier hung with cartridge belts, or an executioner with the executioner's own axe in the skull. And in every boss
+# sticks a wonder weapon the player doesn't have (prize.gd). Nothing carried is an icon: the gear is blocks on the carrier's body that can be shot, that go
+# where the carrier goes, and that fall off when the carrier dies.
+# Which carrier comes on which floor is worked out from the tower, so all players agree (`who`). The carrier's `look` is one beyond the usual (bodies.gd),
+# which is all friends have to be told: enemy.gd gives a zombie with that look the `gear` (gear.gd). What lies about afterwards is in `loose`, by
+# the tag of the carrier: warhead.gd, belts.gd, axe.gd. The player who kills the carrier says where the gear fell (`lays`), and what else happens to the gear
 # goes through `tell` and `hear`.
 
 const Arena := preload("res://game/arena.gd")
@@ -19,33 +19,33 @@ const ALL := Gear.ALL
 const WHO := Gear.WHO
 const CRACK := {reach = 5.8, hurts = 72, least = 10, them = 260}
 const COMPANY := [3, 3, 2, 4] # so many more come with the warhead, there and further up, or there'd be nobody to burn
-const GENTLE := 4 # floors that somebody who has never met one gets to know the rest of it first
-const DRY := 0.3 # share of all your bullets that's left
+const GENTLE := 4 # floors on which a player who has never met a carrier gets to know the rest of the game first
+const DRY := 0.3 # share of all the player's bullets still left
 const AGAIN := 28.0 # seconds from one who helps you out to the next
-const BEHIND := 5 # and he comes after so many of them, or you'd meet him alone
-const HEAD := 2 # so many of a tide are before him when he has the warhead. The rest come around him and behind him
+const BEHIND := 5 # and the carrier comes after so many zombies, or the player would meet the carrier alone
+const HEAD := 2 # so many of a tide walk before the carrier with the warhead. The rest come around and behind the carrier
 
 var arena: Node3D
 var gentle := false # you've never met one, in any run
-var helped := -INF # when somebody was last sent with bullets
+var helped := -INF # when a carrier was last sent with bullets
 var worn: Array[Gear] = []
-var loose := {} # what lies about: whose it was, and what it is
+var loose := {} # what lies about: which carrier wore the gear, and what the gear is
 var came := false # this floor's
 var comes_at := 0 # with so many still to come,
 var comes_with := 1 # or with this tide
-var gathered := false # his company is on its way
+var gathered := false # the convict's company is coming
 var asked := "" # by the console
 var prize: Prize # what sticks in the boss, or lies on the roof
 var cooking := {} # who or what is going off
 var unpaid := 0.0 # seconds in which nobody's death earns you anything
-var skulls := {} # who has the axe out of which one, by his tag
+var skulls := {} # which player has the axe out of which executioner, by the executioner's tag
 
 func _init() -> void:
 	name = "carriers"
 
 # --- Who comes, and when ---
 
-# What somebody brings to this floor, or "". A bag of three kinds, dealt out over two of every three floors but never the first, and
+# What a carrier brings to this floor, or "". A bag of three kinds, dealt out over two of every three floors but never the first, and
 # the warhead is always among the first two.
 static func who(tower: int, floor_number: int) -> String:
 	if floor_number < 1 or floor_number % Arena.BOSS_EVERY == 0:
@@ -53,24 +53,24 @@ static func who(tower: int, floor_number: int) -> String:
 	var n := floor_number - 1 - floor_number / Arena.BOSS_EVERY
 	if n % 3 == nobody(tower, n / 3):
 		return ""
-	var nth := n / 3 * 2 # and how many came before him
+	var nth := n / 3 * 2 # and how many carriers came before this carrier
 	for k in range(n / 3 * 3, n):
 		nth += int(k % 3 != nobody(tower, n / 3))
 	return bag(tower, nth / 3)[nth % 3]
 
-# Which of these three floors has none.
+# Which of the three floors has no carrier.
 static func nobody(tower: int, k: int) -> int:
 	return Arena.Floors.shuffled([0, 1, 2], "%d nobody %d" % [tower, k])[0] if k else 0
 
-# The same for somebody who has never met one of them: a single one on the first floors, on floor 2, and not the warhead, because you
-# have to know by then that what they wear can be shot. Whoever leads decides who comes, so friends needn't agree.
+# The same for a player who has never met a carrier: a single carrier on the first floors, on floor 2, and not the warhead, because the player
+# has to know by then that a carrier's gear can be shot. The leading player decides which carrier comes, so friends needn't agree.
 func brings(floor_number: int) -> String:
 	if not gentle or floor_number > GENTLE:
 		return who(arena.tower_seed, floor_number)
 	return bag(arena.tower_seed, 0).filter(func(what: String) -> bool: return what != "bomb")[0] if floor_number == 2 else ""
 
-# On a floor where they never stop coming, or alone with what climbed out of a grave, nobody may run out of bullets for good: somebody
-# comes who is hung with them.
+# On a floor where zombies never stop coming, or alone with what climbed out of a grave, no player may run out of bullets for good: a carrier
+# hung with bullets comes.
 func helps() -> bool:
 	if not arena.rest.fights() and (not arena.goal or arena.goal.done or arena.rush.mood != "stream") or arena.rush.clock < helped + AGAIN or worn.any(func(g: Gear) -> bool: return g.what == "ammo") \
 			or loose.values().any(func(it: Variant) -> bool: return is_instance_valid(it) and it is Belts):
@@ -83,7 +83,7 @@ func helps() -> bool:
 			full += g.stats.mag + g.stats.reserve
 	return full > 0 and left < full * DRY
 
-# The next three, all of them different, and never the same one twice in a row.
+# The next three carriers, all different, and never the same kind twice in a row.
 static func bag(tower: int, k: int) -> Array:
 	var all: Array = Arena.Floors.shuffled(ALL.duplicate(), "%d carriers %d" % [tower, k])
 	if k == 0 and all[2] == "bomb":
@@ -104,9 +104,9 @@ func begin() -> void:
 	comes_at = maxi(roundi(arena.to_spawn * randf_range(0.35, 0.6)), 1)
 	comes_with = randi_range(1, 2) if not gentle else 2
 
-# Whether whoever comes now is him: in the middle of a crowd, and never more than one. The warhead comes near the head of the last tide but
-# one. It takes five seconds from the shot to the fire, so whoever sets it off at once burns those who are left of that one. Whoever lets it
-# lie there until the biggest of them all has come gets everybody.
+# Whether the next zombie is the carrier: in the middle of a crowd, and never more than one carrier. The warhead comes near the head of the last tide but
+# one. The warhead takes five seconds from the shot to the fire, so a player who sets the warhead off at once burns what is left of that tide. A player who lets the warhead
+# lie there until the biggest tide of all has come gets everybody.
 func due() -> bool:
 	if asked != "":
 		return true
@@ -117,7 +117,7 @@ func due() -> bool:
 	var what := brings(arena.wave)
 	if came or what == "":
 		return false
-	var rush: Variant = arena.get("rush") # which says when a crowd comes, and he's not at its head
+	var rush: Variant = arena.get("rush") # `rush` says when a crowd comes, and the carrier isn't at the crowd's head
 	if rush and rush.mood in ["tide", "bell"] and (rush.tide >= (comes_with if what != "bomb" else maxi(rush.tides - 1, 1)) or rush.mood == "bell"):
 		if what == "bomb" and not gathered:
 			var many := gather()
@@ -132,7 +132,7 @@ func due() -> bool:
 		arena.waking = maxi(arena.waking, mini(arena.to_spawn, BEHIND + 4)) # all at once
 	return arena.to_spawn <= comes_at and (what != "bomb" or gathered)
 
-# He brings company, or it wouldn't be worth a KABOOM. Returns how many more there are now.
+# The convict brings company, or the warhead wouldn't be worth a KABOOM. Returns how many more zombies there are now.
 func gather() -> int:
 	gathered = true
 	arena.to_spawn += more()
@@ -141,7 +141,7 @@ func gather() -> int:
 func more() -> int:
 	return COMPANY[clampi(arena.wave - 1, 0, COMPANY.size() - 1)]
 
-# The heap has the floor to itself, so he has to be sent for.
+# The heap is alone on the floor, so the carrier has to be sent for.
 func sent_for() -> void:
 	if arena.goal or arena.to_spawn > 0 or not arena.rest.fights() or arena.rest.beast.t < 3 and arena.rest.beast.act == "rises" or not helps():
 		return
@@ -157,7 +157,7 @@ func sends() -> String:
 
 # --- What lies about ---
 
-# It's his no longer. Returns what it is now. told: somebody else said so. Nothing for one that's there already.
+# The gear is the carrier's no longer. Returns what the gear is now. told: another machine said so. Nothing for gear already there.
 func lays(what: String, at: Transform3D, speed: Vector3, much := 0, id := 0, told := false) -> Node3D:
 	if id == 0:
 		id = randi()
@@ -203,7 +203,7 @@ func gone(it: Node3D) -> void:
 static func state(split: bool, fuse: float) -> int:
 	return int(split) | ceili(maxf(fuse, 0) * 10) << 1
 
-# Somebody died. What he had falls off him, and whoever killed him says where. A boss had more than one thing.
+# A zombie died. The gear falls off the zombie, and the player who killed the zombie says where. A boss had more than one piece.
 func died(e: Node3D) -> void:
 	if e.boss:
 		if is_instance_valid(prize) and prize.on == e:
@@ -234,14 +234,14 @@ func died(e: Node3D) -> void:
 			if not gear.cooks:
 				falls_apart(e, swept)
 
-# Whether he was blown apart only shows a moment after he died.
+# Whether the carrier was blown apart only shows a moment after the death.
 func falls_apart(e: Node3D, swept: bool) -> void:
 	for i in 3:
 		await get_tree().physics_frame
 	if not is_instance_valid(e) or e.gear == null or e.gear.cooks:
 		return
 	var at: Vector3 = e.middle() if not e.parts else e.parts[0].position
-	if arena.off_edge(at) or at.y < arena.floor_y(arena.wave) - 1 and not arena.rig: # it went down with him
+	if arena.off_edge(at) or at.y < arena.floor_y(arena.wave) - 1 and not arena.rig: # the gear went down with the carrier
 		e.gear.takes_off()
 		return
 	if e.burst or swept or e.gear.lit > 0.1:
@@ -251,7 +251,7 @@ func falls_apart(e: Node3D, swept: bool) -> void:
 	e.gear.takes_off()
 	lays("ammo", Transform3D(Basis(), at), speed, 0, e.tag)
 
-# His belts go off, or what's left of them on the floor. on: who still wears them.
+# The soldier's belts go off, or what's left of the belts on the floor. on: the soldier still wearing the belts.
 func cook(id: int, at: Vector3, on: Node3D, told := false) -> void:
 	if cooking.has(id):
 		return
@@ -267,7 +267,7 @@ func cook(id: int, at: Vector3, on: Node3D, told := false) -> void:
 		on.gear.cooks = true
 	c.ends = func() -> void:
 		cooking.erase(id)
-		if is_instance_valid(on) and on.gear and not told: # that was the end of him, and half of it is left
+		if is_instance_valid(on) and on.gear and not told: # the soldier died of the fire, and half of the belts is left
 			var where: Vector3 = on.middle() if not on.parts else on.parts[0].position
 			on.gear.takes_off()
 			if on.health > 0:
@@ -282,12 +282,12 @@ func cook(id: int, at: Vector3, on: Node3D, told := false) -> void:
 				lays("ammo", Transform3D(Basis(), where), Vector3.UP * 2, 1, id)
 	arena.game.add_child(c)
 
-# He beat it on the floor until it cracked. Not the big one: just a filthy bang, and you were too near.
+# The convict beat the warhead on the floor until the warhead cracked. Not the big KABOOM: just a filthy bang, and the player was too near.
 func crack(at: Vector3, ours: bool) -> void:
 	var p = arena.player
 	if ours:
 		arena.later.append([arena.get_instance_id(), "blast", [at, CRACK.reach, int(CRACK.them * arena.Enemy.toughness(maxi(arena.wave, 1))), false]])
-	var off: Vector3 = (at - p.camera.global_position).normalized() * 1.3 # right before your eyes it would hide everything
+	var off: Vector3 = (at - p.camera.global_position).normalized() * 1.3 # right before the player's eyes the blast would hide everything
 	arena.by_itself(func() -> void:
 		arena.show_blast(at, 4.6, "detonate")
 		var hot = arena.burst(at + off, Color("ffb347"), 40, 0.42)
@@ -297,7 +297,7 @@ func crack(at: Vector3, ours: bool) -> void:
 		hot.gravity = 0
 		hot.life = 0.42
 		hot.shrinks = true)
-	for i in 14: # its filth, its soot and its shell, one after another, because the rest was work enough for this frame
+	for i in 14: # the warhead's filth, soot and shell, piece after piece, because the rest was work enough for this frame
 		arena.later.append([get_instance_id(), "filth_flies" if i < 5 else "shell_flies", [at + off * float(i < 5), i]])
 	arena.play("shrapnel", at)
 	arena.play("wreck", at, 1.1, 3)
@@ -306,7 +306,7 @@ func crack(at: Vector3, ours: bool) -> void:
 	p.shake = maxf(p.shake, 2.0 * clampf(1.5 - far / 14, 0, 1))
 	if far > CRACK.reach or arena.over or arena.ray(at + Vector3.UP * 0.3, p.position + Vector3.UP * 1.2, Arena.WORLD):
 		return
-	if p.dodged < p.DODGE.safe: # it goes over you
+	if p.dodged < p.DODGE.safe: # the blast goes over the player
 		return
 	var much := 1 - clampf((far - 1.2) / (CRACK.reach - 1.2), 0, 1)
 	arena.faint = maxf(arena.faint, 0.6 * much)
@@ -338,11 +338,11 @@ func shell_flies(at: Vector3, i: int) -> void:
 	var look := Arena.matte(Color(["d39c10", "191612", "8d9296"][i % 3]))
 	arena.gib_body(Arena.mesh_box(size, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), at), AABB(-size / 2, size), Vector3(randfn(0, 6), randf_range(4, 11), randfn(0, 6)), look)
 
-# Whether there's a KABOOM on its way already, or something that will be one.
+# Whether there's a KABOOM on the way already, or something that will be a KABOOM.
 func busy(but: Node3D = null) -> bool:
 	return arena.city.kaboom.since < arena.City.Kaboom.LEAVES or get_tree().get_nodes_in_group("warheads").any(func(w: Node3D) -> bool: return w != but and w.mood in ["up", "down"] and w.t >= 0 and not w.is_queued_for_deletion())
 
-# It went off, over there. Every machine has seen it fly, so nobody has to be told.
+# The warhead went off, over there. Every machine has seen the warhead fly, so nobody has to be told.
 func flash(way: Vector3) -> void:
 	var was: bool = arena.quiet
 	arena.quiet = true
@@ -369,7 +369,7 @@ func kick_it(w: Warhead, hard: bool) -> void:
 		var at: Vector3 = w.position + way * far
 		if not arena.is_roof(at) and not arena.shell:
 			speed = way * 5.8 + Vector3.UP * 8.6
-			w.collision_mask = 0 # it clears the parapet by a hair, and nothing stops it any more
+			w.collision_mask = 0 # the warhead clears the parapet by a hair, and nothing stops the warhead any more
 			break
 	w.shove(speed)
 	arena.play("punt" if hard else "rebuff", null, 0.8, 2)
@@ -409,7 +409,7 @@ func clear() -> bool:
 	prize = null
 	return left
 
-# All of the floor under yours at once. It lifts you off your feet, and fire comes up on every side.
+# All of the floor under the player's floor at once. The blast lifts the player off the ground, and fire comes up on every side.
 func below() -> void:
 	var edges := []
 	var ground: float = arena.floor_y(arena.wave)
@@ -436,7 +436,7 @@ func below() -> void:
 				dust.life = 0.9
 				dust.shrinks = true)
 
-# Somewhere open on the roof, near there but not on top of it.
+# Somewhere open on the roof, near `near` but not on top of `near`.
 func spot_near(near: Vector3, least := 3.6, most := 8.0) -> Vector3:
 	var best := near
 	var good := -INF
@@ -455,9 +455,9 @@ func spot_near(near: Vector3, least := 3.6, most := 8.0) -> Vector3:
 			best = here
 	return best
 
-# --- A boss, and what sticks in it ---
+# --- A boss, and the weapon that sticks in the boss ---
 
-# Whoever leads says which one: something nobody has.
+# The leading player's machine says which weapon: a weapon nobody has.
 func arm(boss: Node3D, id := "") -> void:
 	if id == "":
 		var have: Array = arena.player.guns.map(func(g: Dictionary) -> String: return g.id)
@@ -477,7 +477,7 @@ func arm(boss: Node3D, id := "") -> void:
 	prize.weapon = id
 	prize.stick_in(boss)
 
-# The gun you gave up for it stands where that stood, and F swaps them back.
+# The gun the player gave up for the prize stands where the prize stood, and F swaps the guns back.
 func stands(id: int, at: Transform3D, gun: Dictionary, told := false) -> void:
 	if is_instance_valid(prize):
 		prize.queue_free()
@@ -491,9 +491,9 @@ func stands(id: int, at: Transform3D, gun: Dictionary, told := false) -> void:
 	if not told:
 		tell(["stands", id, at, gun.id, gun.level, gun.get("fit", ""), gun.ammo, gun.reserve])
 
-# --- Only one of you can have it ---
+# --- Only one player can have the gear ---
 
-# You want what lies there. Whoever leads decides, or two of you would have it.
+# The player wants what lies there. The leading player's machine decides, or two players would have the gear.
 func wants(it: Node3D) -> void:
 	if not arena.coop:
 		it.taken(true)
@@ -502,7 +502,7 @@ func wants(it: Node3D) -> void:
 	else:
 		tell(["wants", it.id])
 
-# The same for one that's still in his skull.
+# The same for an axe still in the executioner's skull.
 func wants_skull(tag: int) -> void:
 	if arena.coop.leads():
 		give_skull(tag, arena.coop.net.me)
@@ -546,7 +546,7 @@ func hear(from: int, v: Array) -> void:
 				if e and e.gear:
 					e.gear.takes_off()
 				var it := lays(rest[0], rest[2], rest[3].limit_length(40), rest[4], rest[1], true)
-				if it is Warhead and e: # he may still be chained to it
+				if it is Warhead and e: # the convict may still be chained to the warhead
 					it.tow = e
 		"goes":
 			var it: Node3D = loose.get(rest[0]) if rest.size() == 3 and rest[0] is int else null
@@ -580,7 +580,7 @@ func hear(from: int, v: Array) -> void:
 			if fits.call(rest, [TYPE_VECTOR3]) or fits.call(rest, [TYPE_VECTOR3, TYPE_INT]):
 				crack(rest[0], false)
 				var it: Variant = loose.get(rest[1]) if rest.size() == 2 else null
-				if is_instance_valid(it) and it is Warhead: # it was that one
+				if is_instance_valid(it) and it is Warhead: # the convict cracked this warhead
 					gone(it)
 					it.queue_free()
 		"armed":
@@ -614,7 +614,7 @@ func found(id: int) -> Node3D:
 	var it: Variant = loose.get(id)
 	return it if is_instance_valid(it) and it is Axe.Lying else null
 
-# For somebody who comes in later.
+# For a friend who comes in later.
 func list() -> Array:
 	var all := []
 	for id: int in loose:
@@ -646,7 +646,7 @@ func again(d: Variant) -> void:
 
 # --- Your boots ---
 
-# V, with a warhead right in front of you: true if you kicked it.
+# V, with a warhead right in front of the player: true if the player kicked the warhead.
 func boots() -> bool:
 	var p = arena.player
 	for w: Warhead in get_tree().get_nodes_in_group("warheads"):
@@ -666,7 +666,7 @@ func meets_boot(id: int) -> void:
 	if is_instance_valid(w) and w.mood == "lies":
 		kick_it(w, true)
 
-# You walk into one, and it rolls out of your way.
+# The player walks into a warhead, and the warhead rolls out of the way.
 func wade(speed: Vector3) -> void:
 	for w: Warhead in get_tree().get_nodes_in_group("warheads"):
 		var off: Vector3 = w.position - arena.player.position

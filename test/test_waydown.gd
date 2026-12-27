@@ -1,5 +1,5 @@
 extends "res://test/test_bosses.gd"
-# The way down: a dead boss's bell ("ring"), and somebody who runs down from different floors of different towers ("down1" to "down3").
+# The way down: a dead boss's bell ("ring"), and a bot that runs down from different floors of different towers ("down1" to "down3").
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_waydown.gd -- ring
 
 const Collapse := preload("res://game/collapse.gd")
@@ -27,7 +27,7 @@ func trip(a, p, tower: int, from: int, god := true, real := false) -> void:
 	check(c.how == "out", "tower %d from floor %d: out (%s) in %.0f s, health %d, floor %d at %s, each floor %s s" % [tower, from, c.how, said.steps / 60.0, p.health, a.wave, str(p.position.snapped(Vector3.ONE * 0.1)), str(said.floors.values().map(func(n: int) -> float: return snappedf(n / 60.0, 0.1)))])
 	check(said.wrong == 0 and said.stuck < 60 * 4, "never out of the world, and never stuck for long (%d, %.1f s), by %s" % [said.wrong, said.stuck / 60.0, str(said.kinds.keys())])
 	await frames(30)
-	check(a.over and a.collapse.how == "out" and said.kept == ([] if not real else [from]), "and it's over, and there'll only be a stone for it if you rang it yourself %s" % [said.kept])
+	check(a.over and a.collapse.how == "out" and said.kept == ([] if not real else [from]), "and the run is over, and there'll only be a stone for the run if the player rang the bell %s" % [said.kept])
 	up_again(a, p)
 
 func down1(a, p) -> void:
@@ -46,7 +46,7 @@ func real(a, p) -> void:
 	for tower in range(1, 11):
 		await trip(a, p, tower, 5 if tower % 3 else 10, true, true)
 
-# As it was before, for the next one.
+# Everything as before, for the next run.
 func up_again(a, p) -> void:
 	if is_instance_valid(a.collapse):
 		a.collapse.free()
@@ -83,14 +83,14 @@ func ring(a, p) -> void:
 	check(not is_instance_valid(a.toll), "no bell on an ordinary floor")
 	await cleared_boss(a, p)
 	check(is_instance_valid(a.toll) and a.next != null, "a dead boss's bell hangs there, next to the stairs up")
-	check(p.grabs.tag().begins_with("[V]"), "and its tag says what it does: %s" % p.grabs.tag())
-	check(a.path(p.position, a.stairs_foot()).size() > 1 and a.path(p.position, a.coffins[1].global_position + a.coffins[1].global_basis.z * 2).size() > 0, "nothing is cut off by it")
+	check(p.grabs.tag().begins_with("[V]"), "and the bell's tag says what the bell does: %s" % p.grabs.tag())
+	check(a.path(p.position, a.stairs_foot()).size() > 1 and a.path(p.position, a.coffins[1].global_position + a.coffins[1].global_basis.z * 2).size() > 0, "nothing is cut off by the bell")
 	Input.action_press("melee")
 	await frames(3)
 	Input.action_release("melee")
 	await frames(30)
-	check(a.toll.strokes == 1 and not a.collapse and a.next, "V rings it, and nothing has happened yet (%d)" % a.toll.strokes)
-	for i in 40: # somebody holds the trigger
+	check(a.toll.strokes == 1 and not a.collapse and a.next, "V rings the bell, and nothing has happened yet (%d)" % a.toll.strokes)
+	for i in 40: # the player holds the trigger
 		a.toll.struck(Vector3.FORWARD)
 		await frames(6)
 	check(a.toll.strokes == 1 and not a.collapse, "shooting on and on is still the first stroke")
@@ -106,12 +106,12 @@ func ring(a, p) -> void:
 	check(a.next == null and get_nodes_in_group("shops").is_empty(), "no way up any more, and nothing for sale")
 	await frames(60 * 9)
 	var c = a.collapse
-	check(c.front > 0.1 and a.wave == 5, "it comes (%.1f floors)" % c.front)
+	check(c.front > 0.1 and a.wave == 5, "the collapse comes (%.1f floors)" % c.front)
 	var took := 0
 	while c.how == "run" and took < 60 * 30:
 		await physics_frame
 		took += 1
-	check(c.how == "buried" and a.over, "whoever stays is buried (%d s)" % (took / 60))
+	check(c.how == "buried" and a.over, "a player who stays is buried (%d s)" % (took / 60))
 	check(not a.city.shaft.visible and not a.level.visible, "and there's no tower any more")
 	up_again(a, p)
 	await rung(a, p)
@@ -147,7 +147,7 @@ func trouble(a, p) -> void:
 					var there: Array = p.edge.nearest()
 					p.position = there[0]
 					p.edge.goes(there[1], "blow")
-				"suit": # somebody gives you one on the way (it can't come down there by itself)
+				"suit": # a friend gives the player an iron coffin on the way (the coffin can't come down there without help)
 					p.kit.have[0] = "mech"
 					Input.action_press("kit1")
 					await frames(3)
@@ -155,7 +155,7 @@ func trouble(a, p) -> void:
 				"knocked": p.fall.knocked(Vector3.RIGHT)
 		upset.call()
 		var said: Dictionary = await run_down(a, p, 60 * 100)
-		check(c.how in ["out", "buried"] and seen[0], "%s: it ends (%s, %.0f s, health %d, floor %d, %s)" % [what, c.how, said.steps / 60.0, p.health, a.wave, str(p.holds.now())])
+		check(c.how in ["out", "buried"] and seen[0], "%s: the way down ends (%s, %.0f s, health %d, floor %d, %s)" % [what, c.how, said.steps / 60.0, p.health, a.wave, str(p.holds.now())])
 		check(p.health > 0, "and nobody dies of anything but the tower")
 		await frames(20)
 		check(p.holds.now().filter(func(h: String) -> bool: return h != "face").is_empty(), "%s: nothing has hold of you in the end (%s)" % [what, p.holds.now()])
@@ -168,7 +168,7 @@ func trouble(a, p) -> void:
 		await frames(10)
 	await treads(a, p)
 
-# Some of them stand over you while the floor under them goes, and the display goes on looking at them.
+# Some zombies stand over the player while the floor under the zombies goes, and the display goes on looking at the zombies.
 func treads(a, p) -> void:
 	a.tower_seed = 1
 	a.Floors.finish()
@@ -204,7 +204,7 @@ func treads(a, p) -> void:
 		await process_frame
 		a.hud.paint()
 		p.edge.says()
-	check(up > 0 and p.edge.above.is_empty(), "those who stood over you are gone, and nobody looks at them any more (%d, %d)" % [up, p.edge.above.size()])
+	check(up > 0 and p.edge.above.is_empty(), "the zombies that stood over the player are gone, and nothing looks at the zombies any more (%d, %d)" % [up, p.edge.above.size()])
 	up_again(a, p)
 	p.edge.let_go()
 	clear(a)
@@ -263,7 +263,7 @@ func rung(a, p) -> void:
 		await frames(70 if draws else 12)
 		Input.action_release("shoot")
 		await frames(40)
-		check(a.toll.strokes == 1 and not a.collapse, "%s rings it once (%d)" % [a.Guns.ALL[id].name, a.toll.strokes])
+		check(a.toll.strokes == 1 and not a.collapse, "%s rings the bell once (%d)" % [a.Guns.ALL[id].name, a.toll.strokes])
 		for e in get_nodes_in_group("arrows"):
 			e.queue_free()
 	a.toll.strokes = 0

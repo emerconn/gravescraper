@@ -1,6 +1,6 @@
 extends RefCounted
 # Performances for Sfx. Each take uses the shape of a recording for the surface,
-# with the gesture, weight and moving resonances underneath it made here.
+# with the gesture, weight and moving resonances underneath the shape made here.
 const Shapes := preload("res://game/shapes.gd")
 const CALLS := {runner = "chase", host = "infested", spitter = "choke", brute = "bellow",
 	summoner = "beckon", necromancer = "mourn", floater = "distend", gargoyle = "grate",
@@ -54,7 +54,7 @@ static func throat(name: String, r: Dictionary, i: int) -> void:
 			r.body = {drive = 1.48, v = [[0.02, 0.57, 0.78, 61, 103, 0.87, 0.09, 0.46]],
 				n = [[0, 0.46, 0.85, 1350, 5400, 640, 0.33, 1.3], [0.46, 0.084, 0.37, 3590, 730, 460, 0.004, 32]]}
 		"roar":
-			# The ram draws in air for the 0.7 s it stands still. The charge
+			# The ram draws in air for the 0.7 s the ram stands still. The charge
 			# tears the second voice loose like a girder coming out of concrete.
 			r.body = {drive = 2.25, v = [[0, 0.66, 0.71, 47, 111, 0.49, 0.1, 0.73],
 				[0.59, 1.22, 1.0, 115, 38, 0.43, 1.0, 0.28], [0.68, 0.82, 0.64, 73, 131, 0.46, 0.6, 0.23]],
@@ -91,7 +91,7 @@ static func voices(r: Dictionary) -> void:
 		[0.48, 0.36, 0.88, 108, 45, 0.57, 0.87, 0.05]],
 		n = [[0.45, 0.31, 0.61, 2700, 740, 460, 0.026, 11]]})
 
-# Noise and resonances for objects that have no recording of their own.
+# Noise and resonances for objects that have no recording.
 # A blow gets a short, hard edge and a deeper knock. A scrape rises to a crest.
 static func blow(at: float, length: float, gain: float, edge: float, weight: float) -> Dictionary:
 	return {n = [[at, length, gain, edge, edge * 0.21, edge * 0.085, 0.0004, 4.3 / length]],
@@ -131,7 +131,7 @@ static func guns(r: Dictionary) -> void:
 	r.gun_crossbow = take("rack", mix([blow(0, 0.13, 1.3, 2100, 77), ticks(0.008, 0.044, 1.0, 1930, 3),
 		sweep(0.017, 0.21, 1.05, 6100, 850, 0.09), ring(0.025, 0.24, 0.55, 524)]))
 	# The Pillow vents in a short "ft", then you hear the bolt run back
-	# and seat. Even slowed by both upgrades it closes before the next shot.
+	# and seat. Even slowed by both upgrades the bolt closes before the next shot.
 	r.gun_pillow = []
 	for i in 4:
 		var close := randf_range(0.034, 0.039)
@@ -170,7 +170,7 @@ static func guns(r: Dictionary) -> void:
 		{t = [[0, 0.28, 1.5, 264, 46, 0.098, 5]]}, ring(0.104, 0.39, 0.63, 430), sweep(0.09, 0.21, 1.21, 7470, 780, 0.09)]), 0.44)
 	r.gun_reap = take("swing", mix([sweep(0, 0.26, 1.66, 230, 6500, 0.41), sweep(0.064, 0.23, 1.3, 8570, 630, 0.16),
 		{t = [[0.018, 0.16, 0.73, 75, 291, 0.067, 5]]}, ring(0.115, 0.53, 0.46, 1709), ring(0.132, 0.42, 0.43, 1734)]), 0.41)
-	# Something comes through the steel and into your lungs when it heals you.
+	# Something comes through the steel and into the player's lungs when the scythe heals the player.
 	r.harvest = take("pant", mix([sweep(0, 0.46, 1.21, 840, 5300, 0.78), {v = [[0, 0.39, 0.56, 79, 209, 0.77, 0.1, 0.64],
 		[0.09, 0.31, 0.39, 145, 56, 0.63, 0.7, 0.08]]}, blow(0.343, 0.186, 1.2, 1120, 55), ring(0.357, 0.44, 0.48, 844)]), 0.34)
 	r.repulse = take("boom", mix([sweep(0, 0.43, 1.61, 4600, 330, 0.07), blow(0, 0.26, 1.25, 1160, 41),
@@ -194,7 +194,7 @@ static func guns(r: Dictionary) -> void:
 			r[material].append(shot)
 
 static func movement(r: Dictionary) -> void:
-	# The front foot tries to lift. It catches, slides and peels free.
+	# The front foot tries to lift. The foot catches, slides and peels free.
 	# Keep the much wetter warning for a walker you can't see.
 	r.shuffle = [
 		take("shuffle", mix([blow(0, 0.09, 0.92, 1430, 90), sweep(0.028, 0.23, 1.22, 960, 4790, 0.53),
@@ -204,7 +204,7 @@ static func movement(r: Dictionary) -> void:
 		take("shuffle", mix([blow(0, 0.14, 0.94, 910, 121), ticks(0.024, 0.09, 0.49, 690, 7),
 			sweep(0.085, 0.16, 1.1, 4180, 970, 0.43), blow(0.196, 0.07, 0.49, 2610, 104)]), 0.73, 2)]
 	# One piece tearing loose. A wet stretch, a snap, and a short spray
-	# that outlasts the gun. Keep it separate from the first impact.
+	# that outlasts the gun. Keep the spray separate from the first impact.
 	r.chunk = []
 	for i in 3:
 		var at := randf_range(0.042, 0.079)
@@ -300,7 +300,7 @@ static func strings(r: Dictionary) -> void:
 	r.snatch = take("shuffle", mix([sweep(0, 0.094, 1.27, 6310, 1270), ring(0.081, 0.124, 0.47, 947)]))
 
 static func wings(r: Dictionary) -> void:
-	# Short double contact on the downstroke. A bird sitting on its back
+	# Short double contact on the downstroke. A bird lying upside down
 	# slaps the roof with the quills instead of driving air past your ears.
 	r.feathers = take("swing", mix([sweep(0, 0.135, 1, 610, 3900, 0.34), sweep(0.041, 0.096, 0.72, 3810, 735, 0.29),
 		ticks(0.01, 0.05, 0.16, 1360, 4)]), 0.43)
@@ -325,7 +325,7 @@ static func wings(r: Dictionary) -> void:
 		r.caw[-1].body.broken = false
 		r.caw[-1].voicing = 0.95
 	# A statue moves by a fraction of an inch. Keep the scrape short enough
-	# to stop when you turn towards it. The dive comes out of that same stone.
+	# to stop when the player turns towards the statue. The dive comes out of the same stone.
 	r.scrape = take("strain", mix([sweep(0, 0.221, 1, 3100, 420, 0.36), ticks(0.042, 0.15, 0.72, 822, 7),
 		blow(0.17, 0.083, 0.82, 930, 113)]), 0.5)
 	r.plummet = take("hurl", mix([sweep(0, 0.61, 1.11, 833, 6960, 0.8), ring(0.13, 0.48, 0.26, 472),
@@ -363,7 +363,7 @@ static func wings(r: Dictionary) -> void:
 
 static func maw(r: Dictionary) -> void:
 	# Wet surfaces followed by teeth touching bone. The two gulps and the
-	# fangs themselves are triggered by the moving mouth in leech.gd.
+	# fangs are triggered by the moving mouth in leech.gd.
 	r.unfold = take("hatch", mix([sweep(0, 0.27, 1.13, 630, 6790, 0.64), ticks(0.037, 0.26, 0.65, 827, 9),
 		{v = [[0.032, 0.31, 0.72, 97, 439, 0.63, 0.09, 0.77]]}]), 0.81)
 	r.fang = take("snap", mix([ticks(0, 0.041, 0.93, 2360, 3), sweep(0.003, 0.054, 0.72, 8430, 1770, 0.22)]), 0.83)
@@ -407,8 +407,8 @@ static func maw(r: Dictionary) -> void:
 				ticks(0.048, 0.13, 0.63, 812, 4 + i)]), 1.31)
 
 static func giants(r: Dictionary) -> void:
-	# A heavy iron bell with a split rim. Its two sides ring at slightly
-	# different frequencies. When it breaks they part company altogether.
+	# A heavy iron bell with a split rim. The two sides ring at slightly
+	# different frequencies. When the bell breaks the two sides part company altogether.
 	r.ding = take("clack", mix([blow(0, 0.058, 0.95, 7860, 264), ring(0, 0.476, 0.77, 847), ring(0.01, 0.41, 0.56, 397),
 		{t = [[0.001, 0.42, 0.42, 254, 254, 0.001, 9]]}]), 0.78)
 	var iron := {t = []}
@@ -468,7 +468,7 @@ static func giants(r: Dictionary) -> void:
 			{v = [[0.026, cry[2], 1.12, cry[0], cry[1], 0.52, 0.16, 0.88]]}]), 1.06))
 
 static func abyss(r: Dictionary) -> void:
-	# The Climber is heard through the walls before its head clears the roof.
+	# The Climber is heard through the walls before the head clears the roof.
 	r.below = take("pound", mix([blow(0, 0.52, 1.83, 920, 38), blow(0.133, 0.43, 1.07, 1630, 52),
 		ring(0.04, 1.07, 0.53, 195), ticks(0.16, 0.43, 0.44, 687, 8), sweep(0.15, 0.78, 0.66, 1410, 330, 0.14)]), 0.73)
 	r.handhold = take("knuckle", mix([blow(0, 0.19, 1.42, 2960, 79), blow(0.077, 0.38, 1.25, 1540, 41),
@@ -513,7 +513,7 @@ static func abyss(r: Dictionary) -> void:
 	r.pluck_wing = take("rip", mix([blow(0, 0.12, 1.12, 4370, 147), sweep(0.014, 0.38, 1.06, 5910, 641, 0.19),
 		ticks(0.021, 0.33, 0.72, 907, 8), {v = [[0, 0.4, 0.76, 421, 166, 0.53, 0.77, 0.21]]}]), 1.04)
 	# In the Choir, the smaller mouths open a fraction after the first.
-	# The throats converge for the attack and drift apart as it dies.
+	# The throats converge for the attack and drift apart as the attack dies.
 	for name: String in ["choir", "wail", "silenced"]:
 		var mouths := []
 		var alarm := name == "wail"
@@ -580,7 +580,7 @@ static func flight(r: Dictionary) -> void:
 	r.barrage = take("impact", mix([blow(0, 0.087, 1.11, 3290, 99), ticks(0.016, 0.145, 0.62, 1130, 6)]), 0.9)
 	r.launch = take("hurl", mix([blow(0, 0.168, 1.12, 3510, 87), sweep(0.008, 0.44, 1.21, 990, 6720, 0.21),
 		{t = [[0, 0.42, 0.55, 95, 215, 0.18, 2]]}]), 0.61)
-	# A jet in flight lasts only until the rocket itself goes away.
+	# A jet in flight lasts only until the rocket goes away.
 	r.exhaust = take("steam", mix([sweep(0, 0.94, 1.18, 1320, 7960, 0.28), sweep(0.061, 0.87, 0.72, 4710, 1450, 0.63),
 		{t = [[0.029, 0.89, 0.35, 337, 831, 0.29, 0.49], [0.064, 0.827, 0.19, 740, 1739, 0.27, 0.53]]}]), 0.36)
 	r.concussion = take("blast", mix([blow(0, 0.33, 1.3, 910, 43), blow(0.086, 0.35, 0.58, 3070, 74),
@@ -845,7 +845,7 @@ static func market(r: Dictionary) -> void:
 			ring(0.046, 0.258, 0.81, hz * 1.42), ring(0.11, 0.262, 0.71, hz * 0.84),
 			ring(0.144, 0.196, 0.44, hz * 0.86), ticks(0.183, 0.103, 0.47, 3120, 6)]), 0.81))
 	# The teeth are the actual gear texture. A loaded shaft hums through
-	# the casing at a fixed ratio to them as the press speeds up.
+	# the casing at a fixed ratio to the teeth as the press speeds up.
 	r.gears[0].shaft = true
 	r.coffin_open = take("strain", mix([blow(0, 0.094, 0.87, 2300, 118), {t = [[0.012, 0.43, 0.53, 372, 175, 0.1, 7]]},
 		ticks(0.02, 0.33, 0.42, 515, 8), sweep(0.12, 0.44, 0.65, 610, 2890, 0.34)]), 0.78)
@@ -1209,7 +1209,7 @@ static func company(r: Dictionary) -> void:
 	r.leaves_room.body.echo = [[0.163, 0.48], [0.39, 0.19]]
 
 static func offshore(r: Dictionary) -> void:
-	# The boot is the same. The mesh bows under it, then the clips chatter.
+	# The boot is the same. The mesh bows under the boot, then the clips chatter.
 	r.deck = []
 	for hz: int in [581, 737, 495]:
 		r.deck.append(take("clack", mix([blow(0, 0.079, 1.16, 2440, 115), ring(0.008, 0.24, 0.83, hz),
@@ -1659,8 +1659,8 @@ static func deathbell(r: Dictionary) -> void:
 		ring(0.023, 1.08, 0.65, 363), ring(0.04, 0.87, 0.47, 837), sweep(0.16, 1.35, 0.75, 2100, 317, 0.2)]), 0.59)
 
 static func dragged(r: Dictionary) -> void:
-	# The first tug starts on the very frame he closes his hand. Leave the
-	# first tenth of it clear for the leather tightening round the ankle.
+	# The first tug starts on the very frame the zombie closes a hand. Leave the
+	# first tenth of the tug clear for the leather tightening round the ankle.
 	r.last_blow = take("backfall", mix([blow(0, 0.24, 1.4, 2900, 61), blow(0.056, 0.35, 0.93, 890, 48),
 		{v = [[0.025, 0.34, 1.2, 201, 58, 0.6, 0.7, 0.04]]}, sweep(0.08, 0.52, 0.81, 2600, 290, 0.13)]), 0.68)
 	r.looks_down = take("pant", mix([sweep(0, 0.61, 0.95, 410, 2960, 0.66),
@@ -1760,7 +1760,7 @@ static func falling(r: Dictionary) -> void:
 
 static func pursuit(r: Dictionary) -> void:
 	# Girders at uneven spacings fold into a continuous growl. At a distance
-	# the knocks are slow and separate. The same loop races as it catches you.
+	# the knocks are slow and separate. The same loop races as the collapse catches the player.
 	var parts := [{n = [[0, 4.5, 1.24, 284, 427, 42, 0.23, 0.026], [0, 4.5, 0.61, 728, 480, 152, 0.16, 0.03]]}]
 	for i in 21:
 		var at := 0.2 * i + randf_range(0, 0.14)
@@ -1871,7 +1871,7 @@ static func bloodfall(r: Dictionary) -> void:
 		r.blood_floor.append(take(["grasp", "squelch", "gore"][i], patter, 0.76, i))
 
 static func current_voice(r: Dictionary) -> void:
-	# The current catches his jaw on different parts of a vowel.
+	# The current catches the zombie's jaw on different parts of a vowel.
 	r.strangled = []
 	for i in 3:
 		var chops := {v = [], n = []}
@@ -1885,7 +1885,7 @@ static func current_voice(r: Dictionary) -> void:
 		r.strangled.append(take(["hurt", "snarl", "groan"][i], chops, 0.36, i))
 
 static func empties(r: Dictionary) -> void:
-	# Rim, hollow wall, then the mouth. The small ones lose their ring first.
+	# Rim, hollow wall, then the mouth. The small shells lose the ring first.
 	for shell: Array in [["cannon_brass", 647.0, 0.42, 91.0], ["belt_brass", 1142.0, 0.26, 155.0], ["drone_brass", 2340.0, 0.16, 271.0]]:
 		var hz: float = shell[1]
 		var tail: float = shell[2]

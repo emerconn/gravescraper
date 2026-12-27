@@ -1,9 +1,9 @@
 extends RefCounted
 # What goes wrong in front of you on the way down (collapse.gd): the tower leans, so whatever stands on a floor comes loose and slides
-# across it, through whoever is in the way, into a wall or out through the parapet. The face of a wall comes off and slams down over
+# across the floor, through anybody in the way, into a wall or out through the parapet. The face of a wall comes off and slams down over
 # the way. On a rig the drill pipes roll at your shins, and you jump. In a building the windows burst beside you as you run.
-# Each of them is aimed at where you're about to be (`route`), shows itself before it comes (`WARNS`), and has an answer: stop, jump,
-# go round, or be faster. None of it is ever in the way for good: what has fallen can be walked over, and what slid is gone.
+# Each danger is aimed at where the player is about to be (`route`), shows before coming (`WARNS`), and has an answer: stop, jump,
+# go round, or be faster. No danger is ever in the way for good: what has fallen can be walked over, and what slid is gone.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
@@ -18,7 +18,7 @@ const TALL := 3.9 # of a wall
 
 var run: Node3D
 var arena: Node3D
-var all: Array[Dictionary] = [] # what's on its way
+var all: Array[Dictionary] = [] # the dangers on the way
 var next := 0.8
 var panes := 0.0
 var last := ""
@@ -52,7 +52,7 @@ func step(delta: float) -> void:
 		panes = randf_range(0.1, 0.4)
 		burst_pane()
 
-# Where they are between two steps. t: how far into it, in steps
+# Where the dangers are between two steps. t: how far into the step, in steps
 func show_step(delta: float) -> void:
 	for it in all:
 		if it.has("way"):
@@ -142,7 +142,7 @@ func clear_to(at: Vector3, way: Vector3, far: float) -> bool:
 		s += 0.8
 	return true
 
-# The cell a crate stood on is free, and its shape is gone.
+# The cell a crate stood on is free, and the crate's shape is gone.
 func open_cell(c: Vector2i) -> void:
 	arena.map[c] = "."
 	arena.grid.set_point_solid(c, false)
@@ -156,7 +156,7 @@ func open_cell(c: Vector2i) -> void:
 
 func slides(it: Dictionary, delta: float) -> void:
 	var node: Node3D = it.node
-	if it.t < WARNS.slides: # it shakes loose
+	if it.t < WARNS.slides: # the crate shakes loose
 		node.position = it.at + Vector3(randfn(0, 0.02), randf() * 0.03, randfn(0, 0.02))
 		if Engine.get_physics_frames() % 5 == 0:
 			run.ruins.grit(it.at + Vector3(randfn(0, 0.8), 0.1, randfn(0, 0.8)), it.way * randf() * 2, 0.12)
@@ -172,7 +172,7 @@ func slides(it: Dictionary, delta: float) -> void:
 		return
 	arena.engine(node, "crate_slide", 0.58 + 0.7 * it.fast / TOP)
 	node.rotate_y(sin(it.t * 9 + it.at.x) * 0.25 * delta)
-	for k in 2: # it ploughs through the floor
+	for k in 2: # the crate ploughs through the floor
 		run.ruins.grit(node.position + it.way.cross(Vector3.UP) * randf_range(-1, 1) + Vector3.UP * 0.08, -it.way * randf_range(0, 3) + it.way.cross(Vector3.UP) * randfn(0, 2), randf_range(0.08, 0.24))
 	if Engine.get_physics_frames() % 4 == 0 and it.fast > 3:
 		var sparks = arena.burst(node.position + it.way * 0.9 + Vector3.UP * 0.06, Color("ffb050"), 8, 0.04)
@@ -200,7 +200,7 @@ func slides(it: Dictionary, delta: float) -> void:
 	elif it.t > 6:
 		breaks(it)
 
-# It hits the parapet at the edge, and takes that along.
+# The crate hits the parapet at the edge, and takes the parapet along.
 func through_wall(at: Vector3, way: Vector3) -> void:
 	var side := Vector3(signf(way.x), 0, 0) if absf(way.x) > absf(way.z) and arena.map.get(arena.cell_of(at + Vector3(signf(way.x) * 1.4, 0, 0)), " ") == " " else Vector3(0, 0, signf(way.z))
 	arena.quiet = true
@@ -223,7 +223,7 @@ func breaks(it: Dictionary) -> void:
 	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - arena.player.position.distance_to(at) / 14, 0, 0.9))
 	it.over = true
 
-# Whoever is in its way.
+# Anybody in the way of the danger.
 func meets(it: Dictionary, hurts: int) -> void:
 	if it.fast < 1.5:
 		return
@@ -238,7 +238,7 @@ func meets(it: Dictionary, hurts: int) -> void:
 		for e in arena.near(node.position + it.way * 0.7, it.wide + 0.5):
 			if e.boss or e == me.leech or e.position.y > node.position.y + 1.2 or absf((e.position - node.position).dot(side)) > it.wide + 0.3:
 				continue
-			if it.wide > 1.2 or it.fast < 4: # their feet go out from under them
+			if it.wide > 1.2 or it.fast < 4: # the enemy's feet slip away
 				if e.rising <= 0 and not e.parts:
 					e.stagger(it.way, 4)
 			else:
@@ -294,7 +294,7 @@ func peel(foot: Vector2i, way: Vector2i) -> void:
 
 func falls(it: Dictionary, delta: float) -> void:
 	var node: Node3D = it.node
-	if it.t < WARNS.falls: # it comes away from the wall
+	if it.t < WARNS.falls: # the slab comes away from the wall
 		it.angle = 0.09 * smoothstep(0, WARNS.falls, it.t) + randf() * 0.006
 		if Engine.get_physics_frames() % 2 == 0:
 			run.ruins.grit(node.position + it.side * randf_range(-2.8, 2.8) + Vector3.UP * randf_range(1, 3.8) + it.out * 0.4, it.out * randf() * 1.5, randf_range(0.08, 0.25))
@@ -305,7 +305,7 @@ func falls(it: Dictionary, delta: float) -> void:
 	if it.angle < PI / 2 - 0.02:
 		return
 	var middle: Vector3 = node.position + it.out * 1.95
-	for b: Array in it.boxes: # it lies there in pieces
+	for b: Array in it.boxes: # the slab lies there in pieces
 		var at: Transform3D = Transform3D(node.basis, node.position) * b[0]
 		at.origin.y = arena.level.position.y + randf_range(0.06, 0.16)
 		run.ruins.shard(Transform3D(at.basis.rotated(Vector3.UP, randfn(0, 0.12)) * Basis.from_euler(Vector3(randfn(0, 0.09), randfn(0, 0.09), 0)), at.origin + Vector3(randfn(0, 0.1), 0, randfn(0, 0.1))), b[1], b[2].albedo_color, 0.0)
@@ -379,7 +379,7 @@ func rolls(it: Dictionary, delta: float) -> void:
 		run.ruins.ring(it.node.position, 10, 2.0)
 		it.what = "rests"
 
-# It lies there. You step over it.
+# The slab lies there. The player steps over the slab.
 func rests(it: Dictionary, _delta: float) -> void:
 	it.fast = 0.0
 

@@ -1,13 +1,13 @@
 extends Node3D
-# Another player, as you see them. It's the same body you have yourself (limbs.gd), with a painted chest and head, and it does
-# nothing by itself: `snap` takes down where every part of your own body is right now, and `take` and `run` put a mate's there.
-# So whatever a player does shows on it, without knowing what it is: running, aiming, drinking, lying on their back.
+# A friend, as the player sees the friend. The friend has the same body as the player (limbs.gd), with a painted chest and head, and the body does
+# nothing alone: `snap` takes down where every part of the player's own body is right now, and `take` and `run` put a friend's parts there.
+# So whatever a player does shows on the friend's body, and the code needn't know what the player does: running, aiming, drinking, lying down.
 
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
 const Fire := preload("res://game/fire.gd")
-const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After those come the cans, and guns out of the box
+const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff"] # what hands can be doing off a gun, and hold: the last five came out of the mystery box (reach.gd). After the last of the list come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -19,7 +19,7 @@ const Staff := preload("res://game/staff.gd")
 const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Graft := preload("res://game/graft.gd")
-# Who's who: by the number the room gave them.
+# How each player looks: by the number the room gave the player.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
 	{name = "THE MASON", color = "5dc8ff", coat = "3a4650", hair = "8a8a86", skin = "8a5a3e"},
@@ -29,51 +29,51 @@ const LOOKS := [
 const PARTS := 14 # hips, both legs, both arms, chest, shoulders, head
 const START := 12
 const BYTES := START + (PARTS + 2) * 12 # what `snap` takes, with a gun in each hand
-const GUN := 0.8 # its size: before your own eyes it's smaller
+const GUN := 0.8 # the gun's size: before the player's own eyes the gun is smaller
 const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), head = Vector3i(7, 9, 8)}
-const BEHIND := 0.1 # seconds: you see them where they were that long ago, or there would be nothing to show when a message is late
+const BEHIND := 0.1 # seconds: the player sees friends where the friends were that long ago, or there would be nothing to show when a message is late
 const FLASH := 0.05
-const DRONE := 15 # bytes for each thing they have in the air: what, which one, where, and how it's turned
+const DRONE := 15 # bytes for each thing a friend has in the air: what, which one, where, and how the thing is turned
 const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark",
-	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit"] # what that can be: from their pockets (kit.gd), then from their guns (smith.gd)
+	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit"] # what a thing in the air can be: from a friend's pockets (kit.gd), then from a friend's guns (smith.gd)
 
 var travelled := 0.0
 var arena: Node3D
-var who := 0 # its place in LOOKS
-var wave := 0 # the floor they're on
+var who := 0 # the friend's place in LOOKS
+var wave := 0 # the floor the friend is on
 var body: Limbs
 var parts: Array[Node3D] = []
 var guns: Array[Node3D] = [Node3D.new(), Node3D.new()]
 var muzzle := Node3D.new() # where the barrel ends
 var fire := Fire.new()
 var lit := 0.0 # seconds left of a shot's flash
-var held := "" # which gun, its level, and what's fitted to it
+var held := "" # which gun, the gun's level, and what's fitted to the gun
 var stats := {}
-var rests: Array[Array] = [[], []] # how every part of each gun is by itself: [node, where, whether you see it]
-var loose := {} # hands that aren't on a gun, and what's in them: which one of LOOSE, and what you see
+var rests: Array[Array] = [[], []] # how every part of each gun is at rest: [node, where, whether the part is visible]
+var loose := {} # hands that aren't on a gun, and what the hands hold: which one of LOOSE, and what the player sees
 var flare := OmniLight3D.new() # of a shot
 var health := 1.0
-var down := false # waiting for someone to help them up
-var hauled := false # one of them has them by the leg (last.gd)
+var down := false # waiting for another player's help to get up
+var hauled := false # an enemy has the friend by the leg (last.gd)
 var away := false # in the menu
 var up := false # at the top of the stairs
 var reaches := false # with an arm in the mystery box
 var hanging := false # from the edge, by one hand (edge.gd)
-var aloft := 0 # off their feet (flight.gd): 1 a gravity gun has them, 2 through the air
+var aloft := 0 # off the ground (flight.gd): 1 a gravity gun has the friend, 2 through the air
 var sign := Label3D.new()
-var arm := {}: # somebody else's, on theirs (graft.gd)
+var arm := {}: # an enemy's arm, on the friend's arm (graft.gd)
 	set(new):
 		var pieces := [LOOSE.find("graft upper"), LOOSE.find("graft lower")]
 		var same := Graft.thins(arm, new, pieces.map(func(which: int) -> Node3D: return loose.get(which)))
 		arm = new
-		for which: int in pieces if not same else []: # it's made anew when it's seen again
+		for which: int in pieces if not same else []: # the graft is made anew when the graft is seen again
 			if loose.has(which):
 				loose[which].queue_free()
 				loose.erase(which)
-var drones := {} # which one: [it, its kind, where it was and is, which way it shoots, and for how much longer its gun points there]
-var track: Array = [] # what came from them: [when by their clock, feet, parts, which arms and guns show, gun]
-var clock := -1.0 # and where on it you are
-var newest := 0.0 # what their clock says now
+var drones := {} # which one: [the drone, the drone's kind, where the drone was and is, which way the drone shoots, and for how much longer the drone's gun points there]
+var track: Array = [] # what came from the friend: [when by the friend's clock, feet, parts, which arms and guns show, gun]
+var clock := -1.0 # and where on the friend's clock the player is
+var newest := 0.0 # what the friend's clock says now
 
 func _init(number: int) -> void:
 	who = number
@@ -102,7 +102,7 @@ func _init(number: int) -> void:
 	sign.fixed_size = true
 	sign.pixel_size = 0.0009
 	add_child(sign)
-	hide() # until we know where they are
+	hide() # until the friend's place is known
 
 static func nodes_of(of: Limbs) -> Array[Node3D]:
 	var all: Array[Node3D] = [of.hips]
@@ -121,7 +121,7 @@ func stands() -> bool:
 
 # --- Sending and showing ---
 
-# Everything others need to draw you, in 204 bytes: positions to the millimetre, seen from your feet. Take it after your body
+# Everything other machines need to draw the player, in 204 bytes: positions to the millimetre, seen from the player's feet. Take the bytes after the player's body
 # has moved, between two steps, or your gun leaves your hands.
 static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool) -> PackedByteArray:
 	var out := PackedByteArray()
@@ -143,9 +143,9 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 		i += 12
 	return out
 
-# How every part of your gun is that isn't as usual: a slide, a magazine on its way out, a string, a drum, the hands on it. So a
-# reload shows, and whatever attachments move, without knowing what that is. Then your hands when they aren't on it, and what
-# they hold: a wall, a can, a parasite, a drone.
+# How every part of the player's gun is that isn't as usual: a slide, a magazine on the way out, a string, a drum, the hands on the gun. So a
+# reload shows, and whatever attachments move, and the code needn't know what moves. Then the player's hands when the hands aren't on the gun, and what
+# the hands hold: a wall, a can, a parasite, a drone.
 static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	var out := PackedByteArray([0])
 	var pair: bool = p.hands.size() > 1
@@ -169,7 +169,7 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 				put_turn(out, at + 8, n.basis.orthonormalized().get_rotation_quaternion())
 				if scaled:
 					put_small(out, at + 14, n.basis.get_scale())
-	var all: Array = [] # [which, how far something about it is, where]
+	var all: Array = [] # [which, how far something about the hand or thing is, where]
 	var palm: Node3D = p.limbs.palm
 	if palm.visible:
 		all.append([2 if palm.get_child(1).visible else 0, 0, palm])
@@ -187,7 +187,7 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 	if is_instance_valid(p.kit.prop) and p.kit.how:
 		var which: int = LOOSE.size() + Soda.sold().find(p.kit.soda) if p.kit.how == "soda" else {apache = 6, mech = 6, drone = 7, kamikaze = 8, pit = 9, judge = 10, cord = 11}[p.kit.how]
 		all.append([which, clampi(int(p.kit.t * 100), 0, 255), p.kit.prop])
-	if p.holds.has("club"): # somebody's arm
+	if p.holds.has("club"): # a zombie's arm
 		for it: Array in p.holds.on.club.seen():
 			all.append([LOOSE.find(it[0]), it[1], it[2]])
 	if p.holds.has("staff"):
@@ -205,7 +205,7 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		put_turn(out, at + 8, it[2].global_basis.orthonormalized().get_rotation_quaternion())
 	return out
 
-# Unpacked: [each part by its number, each hand or thing by which it is].
+# Unpacked: [each part by the part's number, each hand or thing by the number in LOOSE].
 static func hands_of(b: PackedByteArray) -> Array:
 	var parts_now := {}
 	var loose_now := {}
@@ -274,7 +274,7 @@ static func turn_of(from: PackedByteArray, i: int) -> Quaternion:
 	q[big] = sqrt(maxf(0, 1 - rest.length_squared()))
 	return Quaternion(q.x, q.y, q.z, q.w).normalized()
 
-# One of those has arrived. It's unpacked once, not for every frame. False if it's nonsense.
+# A snapshot has arrived. The snapshot is unpacked once, not for every frame. False if the snapshot is nonsense.
 func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArray()) -> bool:
 	if b.size() < BYTES or b[0] >= Guns.ALL.size() or b[1] & 3 > 2 or b[1] >> 2 > Guns.FITS.size():
 		return false
@@ -296,7 +296,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d %d" % [Guns.ALL.keys()[b[0]], b[1] & 3, b[1] >> 2]] + hands_of(hands))
 	return true
 
-# Every frame: their clock goes on, a little faster or slower if it's off.
+# Every frame: the friend's clock goes on, a little faster or slower if the clock is off.
 func run(delta: float) -> void:
 	newest += delta
 	var want := newest - BEHIND
@@ -313,7 +313,7 @@ func run(delta: float) -> void:
 	global_position = catch_up(was if visible and not aloft and not hanging else Vector3.INF, now, delta)
 	show()
 	body.visible = not b[3] & 64 # inside the iron coffin
-	if aloft == 2 and arena.player.last.together and arena.player.last.how == "falls": # at that speed even a tenth of a second is a storey, so you'd never see their face. Whoever holds on to the wall still stays behind
+	if aloft == 2 and arena.player.last.together and arena.player.last.how == "falls": # at that speed even a tenth of a second is a storey, so the player would never see the friend's face. A friend who holds on to the wall still stays behind
 		var off: float = global_position.y + b[2][PARTS - 1].origin.y - arena.player.edge.eyes.y
 		global_position.y -= off * 0.75 if absf(off) < 3 else 2.25 * signf(off)
 	var moved := Vector2(was.x - global_position.x, was.z - global_position.z).length()
@@ -331,7 +331,7 @@ func run(delta: float) -> void:
 		for n: Node3D in body.arms[i]:
 			n.visible = b[3] >> (1 + i) & 1
 	var yours: Variant = arena.player.edge.wrist_for(self)
-	if yours != null: # they have you by the wrist, and on your screen it's really there
+	if yours != null: # the friend has the player by the wrist, and on the player's screen the wrist is really there
 		var fore: Node3D = body.arms[1][1]
 		fore.global_position += yours - fore.global_transform.orthonormalized() * Vector3(0, 0, Limbs.FORE / 2)
 	join_arms()
@@ -342,25 +342,25 @@ func run(delta: float) -> void:
 	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
 	var near: float = parts[-1].global_position.distance_to(arena.player.camera.global_position)
-	sign.visible = near > 1.3 # right before your eyes, by the wrist or by the collar, you see who it is, and it would be all over their face
+	sign.visible = near > 1.3 # right before the player's eyes, by the wrist or by the collar, the player sees which friend is there, and the sign would be all over the friend's face
 	sign.text = look().name + ("\nIS DOWN" if down else "\nHANGS FROM THE EDGE" if hanging else "\nIS AWAY" if away else "")
 
 # What you have in the air.
 static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 	var all: Array = [] # [what, which one, where]
 	for d: Variant in p.kit.flying:
-		if is_instance_valid(d) and d is Kit.Mech: # part by part, wherever each of them is
+		if is_instance_valid(d) and d is Kit.Mech: # part by part, wherever each part is
 			for part: String in d.look:
 				if d.look[part].visible:
 					all.append(["mech_" + part.rstrip("01"), d.look[part].get_instance_id(), d.look[part].global_transform])
-		elif is_instance_valid(d) and (d is Kit.Pit or d is Kit.Judge): # the first is told once, when it opens
+		elif is_instance_valid(d) and (d is Kit.Pit or d is Kit.Judge): # the pit is told once, when the pit opens
 			if d is Kit.Judge and d.is_inside_tree() and d.look.visible:
 				all.append(["judge", d.get_instance_id(), d.global_transform])
 			elif d is Kit.Pit and d.is_inside_tree() and d.t < 0:
 				all.append(["pit", d.get_instance_id(), d.look.global_transform])
 		elif is_instance_valid(d) and d.is_inside_tree() and d.look.is_visible_in_tree():
 			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
-			if d is Kit.Dart and is_instance_valid(d.mark): # where it comes down
+			if d is Kit.Dart and is_instance_valid(d.mark): # where the kamikaze comes down
 				all.append(["mark", d.mark.get_instance_id(), d.mark.global_transform])
 	all = (all + p.smith.in_air()).slice(0, 60)
 	var out := PackedByteArray([all.size()])
@@ -388,21 +388,21 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 			add_child(it)
 			drones[id] = [it, kind, [], Vector3.FORWARD, 0.0]
 		drones[id][2].append([at, Transform3D(Basis(turn_of(b, i + 9)), place(b, i + 3) + Vector3.UP * Arena.floor_y(wave))])
-		# snap_drones puts the red mark immediately after the drone it
-		# belongs to. Give each dive its own siren even if two are in flight.
+		# snap_drones puts the red mark immediately after the drone that the mark
+		# belongs to. Give each dive a separate siren even if two are in flight.
 		if kind == "mark" and i > DRONE and AIR[b[i - DRONE] % AIR.size()] == "kamikaze":
 			drones[b.decode_u16(i - DRONE + 1)][0].set_meta("siren_target", id)
 	for id: int in drones.keys():
 		if not there.has(id):
-			if drones[id][1] == "drone": # it has come down
+			if drones[id][1] == "drone": # the drone has come down
 				for m: Node in drones[id][0].find_children("*", "MeshInstance3D", true, false).slice(0, 8):
 					arena.toss(m, Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5)), "clack")
-			elif drones[id][1].begins_with("mech_") and drones[id][1] != "mech_eye": # it blew up
+			elif drones[id][1].begins_with("mech_") and drones[id][1] != "mech_eye": # the mech blew up
 				arena.toss(drones[id][0], Vector3(randfn(0, 5), randf_range(5, 12), randfn(0, 5)), "clack")
 			drones[id][0].queue_free()
 			drones.erase(id)
 
-# What they hold is on the end of a chain, or a rope.
+# What the gun holds is on the end of a chain, or a rope.
 func tie(d: Array) -> void:
 	var gun: Node3D = guns[0].get_child(-1)
 	if d[1] == "sickle":
@@ -412,7 +412,7 @@ func tie(d: Array) -> void:
 	elif d[1] == "rope":
 		arena.stretch(d[0].get_child(0), gun.global_transform * Smith.REEL, d[0].global_position, 0.05)
 
-# Their own arms hang behind their eyes (limbs.gd), which from here would be beside their body when they look up or down. So each is
+# The friend's own arms hang behind the friend's eyes (limbs.gd), which from here would be beside the friend's body when the friend looks up or down. So each arm is
 # bent again, from the shoulder you see to where the wrist is.
 func join_arms() -> void:
 	var girdle := parts[-2].global_transform
@@ -438,7 +438,7 @@ func join_arms() -> void:
 			x = x.normalized() if x.length() > 0.05 else girdle.basis.x.cross(way).cross(way).normalized()
 			bone[0].global_transform = Transform3D(Basis(x, way.cross(x), way).scaled_local(Vector3(1, 1, taut)), bone[1] + way * bone[3] * taut / 2)
 
-# Every part of their guns, on its way from one moment to the next. What wasn't said about one is as usual.
+# Every part of the friend's guns, on the way from one moment to the next. A part the message says nothing about is as usual.
 func work_parts(was: Dictionary, now: Dictionary, t: float) -> void:
 	for i in 2:
 		for k in rests[i].size():
@@ -446,7 +446,7 @@ func work_parts(was: Dictionary, now: Dictionary, t: float) -> void:
 			var part: Node3D = rest[0]
 			var key := i << 7 | k
 			if not was.has(key) and not now.has(key):
-				if rest[3]: # it was moved, and isn't any more
+				if rest[3]: # the part was moved, and isn't any more
 					rest[3] = false
 					part.transform = rest[1]
 					part.visible = rest[2]
@@ -463,7 +463,7 @@ func work_parts(was: Dictionary, now: Dictionary, t: float) -> void:
 			part.transform = Transform3D(a[1].interpolate_with(b[1], t).basis.scaled_local(a[2].lerp(b[2], t)), a[1].origin.lerp(b[1].origin, t))
 			Armory.grasp(part, b[3])
 
-# Hands that aren't on the gun, and what they hold.
+# Hands that aren't on the gun, and what the hands hold.
 func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 	for which: int in loose:
 		loose[which].visible = now.has(which)
@@ -475,7 +475,7 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 			add_child(loose[which])
 		var a: Array = was.get(which, b)
 		var it: Node3D = loose[which]
-		if which < LOOSE.size() and LOOSE[which] in ["arm", "forearm", "head"] and it.get_meta("code", -1) != b[0]: # there's less of it now
+		if which < LOOSE.size() and LOOSE[which] in ["arm", "forearm", "head"] and it.get_meta("code", -1) != b[0]: # there's less of the limb now
 			Club.dress(it, "hand" if LOOSE[which] == "forearm" else LOOSE[which], b[0])
 			it.set_meta("code", b[0])
 		if which == LOOSE.find("staff") and it.get_meta("code", -1) != b[0]:
@@ -491,7 +491,7 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 		if which >= LOOSE.size() and which < LOOSE.size() + Soda.sold().size() and into > Soda.CRUSHED:
 			it.basis = it.basis.scaled_local(Vector3(1.35, 0.5, 1.15))
 
-# Which of those it is. Guns come last, each one also as it is when it has been in the machine.
+# Which number in the list the thing out of the box has. Guns come last, each gun also as the gun is after the machine.
 static func out_of_the_box(it: Dictionary) -> int:
 	match it.what:
 		"steel": return LOOSE.size() + Soda.sold().size() + Guns.ALL.keys().find(it.id) * 2 + it.level
@@ -525,7 +525,7 @@ static func loose_one(which: int) -> Node3D:
 		root.add_child(Soda.can(Soda.sold()[(which - LOOSE.size()) % Soda.sold().size()]))
 	return root
 
-# Something falls out of their gun, or is thrown away: a part of it by its name, "shells", or "can" and which.
+# Something falls out of the friend's gun, or is thrown away: a part of the gun by the part's name, "shells", or "can" and which.
 func lets_fall(what: String, i: int, speed: Vector3) -> void:
 	var of := guns[clampi(i, 0, 1)]
 	var gun: Node3D = of.get_child(-1) if of.get_child_count() > 0 and rests[clampi(i, 0, 1)] else null
@@ -544,12 +544,12 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 		stick.global_position = parts[-1].global_position
 		Kit.Gunship.Flare.lit(arena.toss(stick, speed, "flare_can"), arena, "orange" if i else "red")
 		stick.free()
-	elif what == "steel": # they didn't want it
+	elif what == "steel": # the friend didn't want the gun
 		if loose.has(i) and i >= LOOSE.size() + Soda.sold().size():
 			Reach.gun_flies(arena, loose[i], speed)
 			loose[i].queue_free()
 			loose.erase(i)
-	elif what in ["arm", "hair"]: # it came out of the mystery box, in their hand or on it
+	elif what in ["arm", "hair"]: # the arm or hair came out of the mystery box, in the friend's hand or on the hand
 		var it: int = out_of_the_box({what = what})
 		if loose.has(it):
 			Reach.to_pieces(arena, loose[it], speed)
@@ -567,9 +567,9 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 
 const Arrow := preload("res://game/arrow.gd")
 const Chain := preload("res://game/chain.gd")
-var chain: Node3D # the last one they shot
+var chain: Node3D # the last chain the friend shot
 
-# An arrow of theirs. It flies here as well, and sticks in what it meets here.
+# A friend's arrow. The arrow flies here as well, and sticks in what the arrow meets here.
 func looses(at: Vector3, speed: Vector3) -> void:
 	if not stats.has("flies"):
 		return
@@ -626,7 +626,7 @@ func fly(delta: float) -> void:
 			var to: Basis = d[0].global_basis.orthonormalized().inverse() * Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.97 else Vector3.RIGHT)
 			gun.basis = gun.basis.orthonormalized().slerp(to, 1 - exp(-delta * (40 if d[4] > 0 else 8)))
 
-# A shot of theirs. If it began nearer to something they have in the air than to them, that's what fired it, and its gun points there.
+# A friend's shot. If the shot began nearer to a drone or machine of the friend than to the friend, the drone or machine fired the shot, and the gun on the machine points there.
 func shoots(from: Vector3, to: Vector3) -> void:
 	var least := from.distance_to(global_position + Vector3.UP * 1.4)
 	var by: Array = []
@@ -649,7 +649,7 @@ func shoots(from: Vector3, to: Vector3) -> void:
 		by[3] = from.direction_to(to)
 		by[4] = 1.0
 
-# The two of a track on either side of this moment, and how far it is from one to the other. What's older is thrown away.
+# The two entries of a track on either side of this moment, and how far the moment is from one to the other. Older entries are thrown away.
 static func between(track: Array, at: float) -> Array:
 	while track.size() > 2 and track[1][0] <= at:
 		track.pop_front()
@@ -659,7 +659,7 @@ static func between(track: Array, at: float) -> Array:
 		return [track[0], track[0], 0.0]
 	return [track[0], track[1], clampf(inverse_lerp(track[0][0], track[1][0], at), 0, 1)]
 
-# Where they are on that way, coming from where you saw them last. When the line has stopped for a moment they're far behind, and
+# Where the friend is on that way, coming from where the player saw the friend last. When the line has stopped for a moment friends are far behind, and
 # hurry there instead of being there at once. now: what `between` says.
 static func catch_up(last: Vector3, now: Array, delta: float) -> Vector3:
 	var step: float = now[0][1].distance_to(now[1][1])
@@ -667,7 +667,7 @@ static func catch_up(last: Vector3, now: Array, delta: float) -> Vector3:
 		return now[1][1]
 	var to: Vector3 = now[0][1].lerp(now[1][1], now[2])
 	var off := last.distance_to(to)
-	var most := 0.1 + 1.5 * step * delta / maxf(now[1][0] - now[0][0], 0.01) # as fast as they really go, and a little faster
+	var most := 0.1 + 1.5 * step * delta / maxf(now[1][0] - now[0][0], 0.01) # as fast as the friend really goes, and a little faster
 	return to if off < most or off > 6 else last.move_toward(to, maxf(most, off * minf(delta * 8, 1)))
 
 # Which attachment that is.
@@ -711,7 +711,7 @@ func hold(what: String) -> void:
 			rests[i].append([part, part.transform, part.visible, false])
 	flare.light_color = Color(stats.glow).lerp(Color("ffc060"), 0.5)
 
-# --- What it's made of ---
+# --- What the friend's body is made of ---
 
 func painted(name: String) -> ArrayMesh:
 	var d: Vector3i = BLOCKS[name]
@@ -725,7 +725,7 @@ func painted(name: String) -> ArrayMesh:
 		piece.paint.append(color * Color(Color.WHITE * rng.randf_range(0.84, 1.12), 1) if color != null else Color.BLACK)
 	return Gore.mesh_of(Gore.arrays(Gore.snapshot(piece, piece.solid)))
 
-# The front is z 0. A work jacket, open over a shirt, with a strap in their colour across it.
+# The front is z 0. A work jacket, open over a shirt, with a strap in the friend's colour across the jacket.
 func paint_chest(c: Vector3i, d: Vector3i) -> Variant:
 	var coat := Color(look().coat)
 	if (c.x == 0 or c.x == d.x - 1) and (c.z == 0 or c.z == d.z - 1):
@@ -744,13 +744,13 @@ func paint_shoulders(c: Vector3i, d: Vector3i) -> Variant:
 	var edge := int(c.x == 0 or c.x == d.x - 1) + int(c.z == 0 or c.z == d.z - 1) + int(c.y == d.y - 1)
 	if edge > 1:
 		return null
-	if c.y == d.y - 1 and c.x in [4, 5, 6, 7]: # a scarf in their colour
+	if c.y == d.y - 1 and c.x in [4, 5, 6, 7]: # a scarf in the friend's colour
 		return Color(look().color) * 0.85
 	if c.z == 0 and c.y > 1 and c.x in [5, 6]:
 		return Color(look().skin) if c.y == 3 else Color("8a8474")
 	return Color(look().coat) * (1.12 if c.x < 2 or c.x > d.x - 3 else 1.0)
 
-# A flat cap with a band in their colour, a tired face, and a beard on some.
+# A flat cap with a band in the friend's colour, a tired face, and a beard on some.
 func paint_head(c: Vector3i, d: Vector3i) -> Variant:
 	var side := c.x == 0 or c.x == d.x - 1
 	var ends := c.z == 0 or c.z == d.z - 1

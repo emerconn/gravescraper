@@ -1,27 +1,27 @@
 extends Node3D
-# Pack-a-Punch: a press made of gravestones. It takes your gun, hammers it faster and faster, and holds out what became of it.
+# Pack-a-Punch: a press made of gravestones. The press takes the player's gun, hammers the gun faster and faster, and holds out what became of the gun.
 # The money and the taking back are in shop.gd.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Vents := preload("res://game/vents.gd")
-const TIME := 5.0 # seconds it takes
+const TIME := 5.0 # seconds the press takes
 const IN := 0.6 # of which this long to fly in
 const SIDES := [1.0, 1.7, 2.35, 2.9, 3.35, 3.7, 3.96] # when the hammers on both sides hit
 const TOP := [1.35, 2.05, 2.65, 3.15, 3.55, 3.84, 4.06] # and the one above
-const DONE := 4.3 # when it turns into the new one
+const DONE := 4.3 # when the gun turns into the new gun
 const BED := Vector3(0, 1.25, 0.06) # where the gun lies
 const LONG := 0.92
 const COLOR := Color("c04dff")
 
 var arena: Node3D
-var at := -1.0 # seconds since it began, or below 0 when it's empty
-var offering := false # it's waiting for you to take it
+var at := -1.0 # seconds since the press began, or below 0 when the press is empty
+var offering := false # the press is waiting for the player to take the gun
 var held := Node3D.new()
 var from := Transform3D()
 var id := ""
-var fit := "" # what the gunsmith put on it
-var whose := -1 # a friend's number, if it's theirs. Only they can take it out
+var fit := "" # what the gunsmith put on the gun
+var whose := -1 # a friend's number, if the gun is the friend's. Only the friend can take the gun out
 var level := 0
 var hammers: Array[Node3D] = [] # left, right, top
 var gears: Array[Node3D] = []
@@ -68,7 +68,7 @@ func _ready() -> void:
 		add_child(part)
 	pose(0)
 
-# where: how the gun was held. by: which friend put it in, or -1 for you.
+# where: how the gun was held. by: which friend put the gun in, or -1 for the player.
 func take(gun_id: String, gun_level: int, where: Transform3D, by := -1) -> void:
 	id = gun_id
 	whose = by
@@ -148,7 +148,7 @@ func strike(above: bool) -> void:
 	arena.player.shake = maxf(arena.player.shake, 0.5 * closeness())
 	held.rotation += Vector3(randfn(0, 0.12), randfn(0, 0.05), randfn(0, 0.07))
 
-# How far out a hammer is at a moment, 1 when it hits: it draws back slowly and comes down fast.
+# How far out a hammer is at a moment, 1 when the hammer hits: the hammer draws back slowly and comes down fast.
 static func blow(hits: Array, t: float) -> float:
 	var last: float = hits[0] - 0.7
 	for hit: float in hits:

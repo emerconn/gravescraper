@@ -1,10 +1,10 @@
 extends RefCounted
-# What the tower remembers. When you leave a floor, `leave` writes down what you did to it: what's broken, the worst of the blood,
-# who lay dead there, exactly how, and what they had lost, the limbs you shot off, and the coffins you didn't take. A few
-# kilobytes each, for the last floors of this run. The mason builds a floor from it again, anywhere:
+# What the tower remembers. When the player leaves a floor, `leave` writes down what the player did to the floor: what's broken, the worst of the blood,
+# which dead lay there, exactly how, and what the dead had lost, the limbs the player shot off, and the coffins the player didn't take. A few
+# kilobytes each, for the last floors of this run. The mason builds a floor from the note again, anywhere:
 #   arena.mason.ask(7, {remembered = true, dark = true, soon = 2.0})
-# and arena.come_to(site) puts you on it. Whoever lies there is a zombie like any other body (site.dead), only stiff until then,
-# with its eyes out. `stir` starts the fight with them (vigil.gd): they get up again, with every hole you put in them.
+# and arena.come_to(site) puts the player on the floor. The dead there are zombies like any other body (site.dead), only stiff until then,
+# with the eyes out. `stir` starts the fight with the dead (vigil.gd): the dead get up again, with every hole the player shot.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
@@ -14,27 +14,27 @@ const Bodies := preload("res://game/bodies.gd")
 const Wreck := preload("res://game/wreck.gd")
 const Shop := preload("res://game/shop.gd")
 const Vigil := preload("res://game/vigil.gd")
-const MOST := 40 # floors. You run back down through all of them
+const MOST := 40 # floors. The player runs back down through all 40
 const DEAD := 14 # who lay there
 const LIMBS := 14
 const BLOOD := 220 # stains
 const KINDS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"] # who stays. The rest burst, fly away or turn to stone
-const LEFT := KINDS + ["floater", "gargoyle_raw", "boss", "hurler"] # whose limbs stay. A gargoyle can only lose any once its stone is off
+const LEFT := KINDS + ["floater", "gargoyle_raw", "boss", "hurler"] # kinds whose limbs stay. A gargoyle can only lose limbs once the stone is off
 const STONE := 11 # the gravestone on the ram's arm
 const DRIED := 0.62 # how dark blood is by then
-const OUT := Color("15100c") # their eyes
+const OUT := Color("15100c") # the eyes of the dead
 const NAMES := ["chest", "head", "thigh0", "arm0", "thigh1", "arm1", "hips", "shin0", "hand0", "shin1", "hand1", "arm0", "arm1", "hand0", "hand1"] # of the pieces, as in enemy.gd and hurler.gd
 
 var arena: Node3D
-var notes := {} # floor number: its note, packed
-var gone := [] # who has lain on this floor and rotted away: [where, how it lay]
+var notes := {} # floor number: the floor's note, packed
+var gone := [] # the dead that lay on this floor and rotted away: [where, how the body lay]
 var scraps := [] # and torn-off limbs: the same
-var turned_down := [] # the coffins that sank when you took another one: [which, where, how it's turned]
+var turned_down := [] # the coffins that sank when the player took another coffin: [which, where, how the coffin is turned]
 
 func _init(from: Node3D) -> void:
 	arena = from
 
-# --- Writing it down ---
+# --- Writing the floor down ---
 
 func leave() -> void:
 	var n: int = arena.wave
@@ -55,7 +55,7 @@ func leave() -> void:
 		wrecks = Wreck.list(arena).duplicate(), rails = arena.crane.torn() if arena.crane else [], panes = PackedByteArray(walls[0]) if walls else PackedByteArray(), walls = walls.slice(1).map(func(all: Array) -> PackedByteArray: return cells(area, all)),
 		medkit = arena.get_tree().get_nodes_in_group("pickups").any(func(p: Node3D) -> bool: return arena.level.is_ancestor_of(p) and not p.is_queued_for_deletion()),
 		coffins = (site.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c) and not c.gaping).map(what_stands) if site else []) + turned_down + arena.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c) and c.is_in_group("shops") and arena.level.is_ancestor_of(c)).map(what_stands),
-		dead = spread(gone, DEAD), limbs = (before.get("limbs", []) + scraps.map(func(s: Array) -> PackedByteArray: return s[1])).slice(-LIMBS)}.duplicate(true) # another thread reads it
+		dead = spread(gone, DEAD), limbs = (before.get("limbs", []) + scraps.map(func(s: Array) -> PackedByteArray: return s[1])).slice(-LIMBS)}.duplicate(true) # another thread reads the note
 	gone.clear()
 	scraps.clear()
 	turned_down = []
@@ -81,7 +81,7 @@ func leave() -> void:
 			if n in notes:
 				notes[n] = packed)
 
-# Everybody who dies ends up here: when they rot away, and those who still lie there when you leave.
+# Every dead zombie ends up here: when the body rots away, and the bodies that still lie there when the player leaves.
 func bury(e: Enemy) -> void:
 	if e.kind in KINDS and e.parts and e.health <= 0 and not e.pieces[0].has("gone") and is_here(e.parts[0].position):
 		gone.append([e.parts[0].position, pack_body(e, Vector3.UP * Arena.floor_y(arena.wave))])
@@ -104,7 +104,7 @@ static func what_stands(c: Shop) -> Array:
 func is_here(at: Vector3) -> bool:
 	return absf(at.y - Arena.floor_y(arena.wave) - 0.5) < 4.0 and arena.is_roof(at)
 
-# So many of them, those who lie by themselves first: a heap in one corner isn't how you remember it.
+# So many of the dead, bodies that lie alone first: the player doesn't remember a floor as a heap in one corner.
 static func spread(all: Array, most: int) -> Array:
 	var chosen := []
 	for near: float in [1.6, 0.0]:
@@ -124,7 +124,7 @@ static func unpack(packed: PackedByteArray) -> Dictionary:
 
 # What you left there, or nothing if you never have been, or too long ago.
 func note(n: int) -> Dictionary:
-	if n in notes and not notes[n]: # another thread is still packing it
+	if n in notes and not notes[n]: # another thread is still packing the note
 		Gore.catch_up()
 	return unpack(notes.get(n, PackedByteArray()))
 
@@ -175,7 +175,7 @@ static func pack_blood(stains: Array) -> PackedByteArray:
 		out.put_32((s[2] as Color).to_rgba32())
 	return out.data_array
 
-# A body: who it was, and for each part it still had where that lay and what the shots left of it.
+# A body: which kind, and for each part the body still had where the part lay and what the shots left of the part.
 static func pack_body(e: Enemy, here: Vector3) -> PackedByteArray:
 	var out := StreamPeerBuffer.new()
 	out.put_u8(KINDS.find(e.kind))
@@ -223,9 +223,9 @@ static func pack_limb(g: RigidBody3D, here: Vector3) -> PackedByteArray:
 		put_place(out, m.global_transform.translated(-here), 400)
 	return out.data_array
 
-# --- Building it again (called by the mason) ---
+# --- Building the floor again (called by the mason) ---
 
-# Before it's dressed: whatever was broken is broken.
+# Before the floor is dressed: whatever was broken is broken.
 func break_again(site: Node, inside: Node3D) -> void:
 	var note: Dictionary = site.note
 	var area := Floors.area(site.tower, site.number)
@@ -234,7 +234,7 @@ func break_again(site: Node, inside: Node3D) -> void:
 	if not note.wrecks:
 		return
 	var was := [arena.level, arena.map, arena.grid, arena.wave, arena.area, arena.quiet, arena.bits.waiting.size()]
-	arena.level = site.root # it only knows the floor you're on
+	arena.level = site.root # the arena only knows the floor the player is on
 	arena.map = site.map
 	arena.grid = AStarGrid2D.new()
 	arena.grid.region = area
@@ -249,9 +249,9 @@ func break_again(site: Node, inside: Node3D) -> void:
 	arena.wave = was[3]
 	arena.area = was[4]
 	arena.quiet = was[5]
-	arena.bits.waiting.resize(was[6]) # its dust settled long ago
+	arena.bits.waiting.resize(was[6]) # the dust settled long ago
 
-# What lies about where a crate or a piece of the ceiling came down. from: the boxes it was made of.
+# What lies about where a crate or a piece of the ceiling came down. from: the boxes the crate or ceiling was made of.
 static func rubble(from: Array, middle: Vector3, many: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(middle)
@@ -266,7 +266,7 @@ static func rubble(from: Array, middle: Vector3, many: int) -> Array:
 		all.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12)) * flat, middle + Vector3(rng.randf_range(-0.95, 0.95), size[thin] / 2 + 0.01 + k * 0.004, rng.randf_range(-0.95, 0.95))), size, b[2]])
 	return all
 
-# And once it is: the blood, the dead and what's left of them, and the coffins.
+# And once the floor is dressed: the blood, the dead and what's left of the dead, and the coffins.
 func haunt(site: Node) -> void:
 	var note: Dictionary = site.note
 	var blood := StreamPeerBuffer.new()
@@ -308,7 +308,7 @@ func haunt(site: Node) -> void:
 		if site.come_back:
 			arena.in_the_way(it.position)
 	for body: PackedByteArray in note.dead:
-		while not site.solid or not site.rests: # they lie in the world, and not on the floor
+		while not site.solid or not site.rests: # the dead lie in the world, and not on the floor
 			await site.go
 		if site.tired(): await site.go
 		site.dead.append(lay_body(body, Vector3.UP * site.root.position.y))
@@ -320,10 +320,10 @@ func haunt(site: Node) -> void:
 		if site.tired(): await site.go
 		box_up(site)
 
-# One of them isn't where you left him any more: he's in one of the coffins you turned down, and blood leads there.
+# One body isn't where the player left the body any more: the body is in a coffin the player turned down, and blood leads there.
 func box_up(site: Node) -> void:
 	var could: Array = site.dead.filter(func(e: Variant) -> bool: return lies(e) and e.kind in ["walker", "runner", "spitter"] and not e.crawling and e.pieces.size() == e.own and [0, 1, 2, 4, Enemy.HIPS, 7, 9].all(func(i: int) -> bool: return not e.pieces[i].has("gone")))
-	if not could or not site.coffins or site.dead.size() < 3: # or you'd notice too much that somebody is missing
+	if not could or not site.coffins or site.dead.size() < 3: # or the player would notice too much that a body is missing
 		return
 	var c: Shop = site.coffins[site.coffins.size() / 2]
 	var there: Vector3 = c.position + c.basis.z * 0.55
@@ -348,32 +348,32 @@ func box_up(site: Node) -> void:
 	trail.multimesh.instance_count = spots.size() * 2
 	trail.material_override = arena.splats.material_override
 	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in spots.size() * 2: # two streaks side by side, where his heels went
+	for i in spots.size() * 2: # two streaks side by side, where the body's heels went
 		var side := way.normalized().cross(Vector3.UP) * (0.13 * (i % 2 * 2 - 1))
 		trail.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + randfn(0, 0.12)) * Basis.from_scale(Vector3(randf_range(0.16, 0.34), 1, randf_range(0.5, 0.85))), spots[i / 2] + side + Vector3.UP * randf_range(0.014, 0.03)))
 		trail.multimesh.set_instance_color(i, Color("6e0606").darkened(randf_range(0.1, 0.5)))
 	site.root.add_child(trail)
 
-# They hear you. From now on this floor is over when all of them are down again, and not before (vigil.gd). after: seconds of nothing
-# before the first pair of eyes. Call it as soon as you like after arena.come_to(site). With friends only whoever leads should.
+# The dead hear the player. From now on this floor is over when all the dead are down again, and not before (vigil.gd). after: seconds of nothing
+# before the first pair of eyes. `stir` may be called at any time after arena.come_to(site). With friends only the leading player should call `stir`.
 func stir(site: Node, after := 2.5, fell := false) -> void:
 	var fight := Vigil.new(arena, site, after, fell)
 	fight.boxed = site.boxed
 	fight.coffin = site.box
-	arena.to_spawn = 0 # whoever was still to come on the floor you fell from
+	arena.to_spawn = 0 # zombies still to come on the floor the player fell from
 	arena.waking = 0
 	arena.boss_due = false
 	arena.vigil = fight
 	site.root.add_child(fight)
 
-# Without power everything that ran on it is out, and the candles have burnt down. What only glowed a little still does, less.
+# Without power everything that ran on power is out, and the candles have burnt down. What only glowed a little still does, less.
 static func put_out(boxes: Array) -> void:
 	for b: Array in boxes:
 		var m: Material = b[2]
 		if m is Arena.Paint and m.emission != Color.BLACK and m.emission_energy_multiplier > 0.5:
 			b[2] = Arena.matte(m.albedo_color.darkened(0.8)) if m.emission_energy_multiplier > 1.5 else Arena.glow(m.albedo_color.darkened(0.62), 0.22)
 
-# You may be there already while this goes on, and shoot at them.
+# The player may be there already while the building goes on, and shoot at the dead.
 static func lies(e: Variant) -> bool:
 	return is_instance_valid(e) and not e.parts.is_empty()
 
@@ -383,7 +383,7 @@ func light_up(site: Node) -> void:
 	var dead: Array = site.dead.filter(lies).map(func(e: Enemy) -> Vector3: return e.parts[0].position - here)
 	var worst: Vector3 = dead.reduce(func(sum: Vector3, at: Vector3) -> Vector3: return sum + at / dead.size(), Vector3.ZERO) if dead else Arena.stairs_of(site.number).cells.get_center().x * Arena.CELL * Vector3.RIGHT
 	dead.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(worst) < b.distance_squared_to(worst))
-	if dead: # among them, and not between two heaps
+	if dead: # among the dead, and not between two heaps
 		worst = dead[0]
 	var inside: Node3D = site.root.get_node_or_null("shell")
 	var spots: Array = site.lamps.duplicate() if not inside else inside.lamps.filter(func(l: Dictionary) -> bool: return l.cell in inside.covered).map(func(l: Dictionary) -> Vector3: return l.light.position)
@@ -394,7 +394,7 @@ func light_up(site: Node) -> void:
 		lamp.position = spots[0]
 		lamp.light_color = Color(Floors.theme(site.tower, site.number).lamp)
 		lamp.omni_range = Arena.LAMP_REACH * (0.8 if inside else 1.35)
-		lamp.full = 3.2 if inside else 6.5 # out there it's all the light there is
+		lamp.full = 3.2 if inside else 6.5 # out there the lamp is all the light there is
 		lamp.light_specular = 0.35
 		lamp.inside = inside
 		var glows := bulb_of(site.root, spots[0], lamp.light_color)
@@ -405,7 +405,7 @@ func light_up(site: Node) -> void:
 		var steps: Vector2 = Arena.stairwell(site.number).get_center()
 		var way_up := Vector3(steps.x, 2.5, steps.y)
 		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(way_up) < b.distance_squared_to(way_up))
-		if spots[0] != lamp.position: # and one by the stairs that only glows, so you know where they are
+		if spots[0] != lamp.position: # and a lamp by the stairs that only glows, so the player knows where the stairs are
 			var ember := Ember.new()
 			ember.position = spots[0]
 			ember.light_color = Color("ff5a30")
@@ -427,7 +427,7 @@ func light_up(site: Node) -> void:
 			night.light_color = Color("7fa8d8")
 			night.light_energy = 1.3
 			night.omni_range = 7.0
-			night.light_specular = 0.15 # or every stain under it is a white square
+			night.light_specular = 0.15 # or every stain under the light is a white square
 			site.root.add_child(night)
 	if dead:
 		var flies := Flies.new()
@@ -436,7 +436,7 @@ func light_up(site: Node) -> void:
 			flies.over.append(at)
 		site.root.add_child(flies)
 
-# The lamp whose light comes from here: [what makes it glow, called with whether it does, where that is, and in which cell].
+# The lamp whose light comes from here: [what makes the lamp glow, called with whether the lamp does, where the lamp is, and in which cell].
 static func bulb_of(root: Node3D, from: Vector3, color: Color) -> Array:
 	var inside: Node3D = root.get_node_or_null("shell")
 	if inside:
@@ -454,22 +454,22 @@ static func bulb_of(root: Node3D, from: Vector3, color: Color) -> Array:
 		if is_instance_valid(glass):
 			glass.material_override = Arena.glow(color, 2.6) if on else out, glass.position if glass else from, Vector2i.ZERO]
 
-# Mostly it's out. Then it catches a few times, and for a moment you see them all. It dies for good when you shoot it, or when the
-# ceiling it hangs from comes down.
+# Mostly the lamp is out. Then the lamp catches a few times, and for a moment the player sees all the dead. The lamp dies for good when the player shoots the lamp, or when the
+# ceiling above the lamp comes down.
 class LastLamp extends OmniLight3D:
-	signal catches # it has been dark for a while, and in the next frame it won't be
+	signal catches # the lamp has been dark for a while, and in the next frame the lamp lights up
 
 	var arena: Node3D
 	var bulb: Callable
 	var glass := Vector3.ZERO # where that is
 	var cell := Vector2i.ZERO
-	var inside: Node3D # the ceiling it hangs from, or null
+	var inside: Node3D # the ceiling the lamp hangs from, or null
 	var full := 3.2
 	var t := 0.4
 	var burns := false
 	var was := false
-	var tries := 0 # that are left before it holds or gives up
-	var waking := false # it's trying to come on, and not on its way out
+	var tries := 0 # tries left before the lamp holds or gives up
+	var waking := false # the lamp is trying to come on, and not on the way out
 	var dark := 0.0 # for how long
 	var dead := false
 	var humming: Node
@@ -477,7 +477,7 @@ class LastLamp extends OmniLight3D:
 	func _ready() -> void:
 		light_energy = 0
 		add_to_group("last_lamps")
-		var body := StaticBody3D.new() # shots find it
+		var body := StaticBody3D.new() # shots find the body
 		body.collision_layer = Arena.ROOF
 		body.set_meta("lamp", self)
 		var shape := CollisionShape3D.new()
@@ -524,7 +524,7 @@ class LastLamp extends OmniLight3D:
 			else:
 				humming = arena.play_on("tube", global_position, 1.0, 0.0, self)
 
-	# The last light there was. A white flash, a shower of sparks, and what's left of it falls to the floor and dies there.
+	# The last light there was. A white flash, a shower of sparks, and what's left of the light falls to the floor and dies there.
 	func goes_out() -> void:
 		if dead:
 			return
@@ -532,7 +532,7 @@ class LastLamp extends OmniLight3D:
 		remove_from_group("last_lamps")
 		get_child(0).queue_free()
 		bulb.call(false)
-		if not inside or cell in inside.covered: # or that has made its own noise
+		if not inside or cell in inside.covered: # or the ceiling has made a noise already
 			arena.play("flashover", global_position)
 		arena.hush(humming)
 		arena.play("arc_fall", global_position, 1.0, 0.0, self)
@@ -551,14 +551,14 @@ class LastLamp extends OmniLight3D:
 		down.parallel().tween_property(self, "light_color", Color("ff9a40"), 0.3)
 		down.parallel().tween_property(self, "position:y", 0.35, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		down.tween_callback(func(): arena.play("filament", global_position))
-		for k in 7: # it sputters there
+		for k in 7: # the light sputters there
 			down.tween_property(self, "light_energy", full * randf_range(0.05, 0.5) * (1 - k / 8.0), randf_range(0.05, 0.2))
 		down.tween_property(self, "light_color", Color("ff3010"), 0.1)
 		down.parallel().tween_property(self, "light_energy", 0.0, 0.9)
 		if arena.vigil and is_instance_valid(arena.vigil):
 			arena.vigil.noise(3)
 
-# What still glows by the stairs, as long as there's something for it to hang from.
+# What still glows by the stairs, as long as there's something for the ember to hang from.
 class Ember extends OmniLight3D:
 	var inside: Node3D
 	var cell := Vector2i.ZERO
@@ -628,7 +628,7 @@ func lay_limb(site: Node, limb: PackedByteArray) -> void:
 		part.transform = place(from, 400).scaled_local(Vector3.ONE * (Enemy.BRUTE.size if kind == "brute" else 1.0))
 		site.root.add_child(part)
 
-# Somebody who died here, as they lay.
+# A zombie that died here, as the body lay.
 func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 	var from := StreamPeerBuffer.new()
 	from.data_array = body
@@ -653,8 +653,8 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 		e.brood = null
 	e.skin.albedo_color = color
 	var there := {}
-	var now := {} # what number each piece had, and has now: what he carried isn't here, so the halves come earlier
-	var hung := {} # and what each hung from, by its old number
+	var now := {} # what number each piece had, and has now: what a carrier wore isn't here, so the halves come earlier
+	var hung := {} # and what each piece hung from, by the piece's old number
 	for k in from.get_u8():
 		var i := from.get_u8()
 		var was := i
@@ -665,7 +665,7 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 		var cuts := []
 		for c in from.get_u8():
 			cuts.append(Plane(from.get_float(), from.get_float(), from.get_float(), from.get_float()))
-		if i >= e.own: # it had been cut in two
+		if i >= e.own: # the piece had been cut in two
 			i = e.pieces.size()
 			var whole := e.pieces[half_of]
 			var half := whole.duplicate()
@@ -692,7 +692,7 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 			piece.cuts = cuts
 			Gore.measure(piece)
 			e.redraw(i)
-			for extra in piece.mesh.get_children(): # what it wore there
+			for extra in piece.mesh.get_children(): # what the body wore there
 				if extra is MeshInstance3D and not Gore.around(piece, piece.cells, extra.position):
 					extra.hide()
 	for i: int in hung:
@@ -714,18 +714,18 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 	e.limp(false)
 	for b in e.parts: # stiff
 		b.freeze = true
-	shades(e, false) # nobody sees them from up there, and with shadows each of them would be drawn twice
+	shades(e, false) # nobody sees the dead from up there, and with shadows each body would be drawn twice
 	e.set_physics_process(false)
 	return e
 
-# You're on that floor now, so what you do to them happens: they can be shot, thrown and raised like any other body.
+# The player is on that floor now, so what the player does to the dead happens: the dead can be shot, thrown and raised like any other body.
 func wake(site: Node) -> void:
 	for e: Variant in site.dead:
 		if is_instance_valid(e) and e.parts and not e.is_in_group("bodies"):
 			wake_one(e)
 
-# The floor over you goes without them: you've chosen the other one. They stay where they are until it has gone up past them, and
-# then they come down here.
+# The floor over the player goes without the dead: the player has chosen the other floor. The dead stay in place until the floor has gone up past the dead, and
+# then the dead come down here.
 func rain(site: Node) -> void:
 	for i in site.dead.size():
 		var e: Variant = site.dead[i]
@@ -739,7 +739,7 @@ func rain(site: Node) -> void:
 				e.shove(Vector3(randfn(0, 1.5), -3, randfn(0, 1.5)))).set_delay(0.42 + i * 0.05)
 	site.dead.clear()
 	var left := note(site.number)
-	if left: # so they don't lie up there as well
+	if left: # so the dead don't lie up there as well
 		left.dead = []
 		notes[site.number] = pack(left)
 

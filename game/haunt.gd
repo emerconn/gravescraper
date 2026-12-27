@@ -1,28 +1,28 @@
 extends Node3D
-# Somebody is the tower: a friend scanned the code on your headstone with their phone, sees this floor from above, and plays against
-# you with one finger. arena.haunt is null until you invite one. The line to the phone is phone.gd, its page web/tower.html.
+# A friend plays the tower: the friend scanned the code on the player's headstone with a phone, sees this floor from above, and plays against
+# the player with one finger. arena.haunt is null until the player invites a friend. The line to the phone is phone.gd, the phone's page web/tower.html.
 #
-# What it can do costs blood (`blood`, up to FULL), which fills slowly by itself, faster when somebody is hurt, and at once when they
-# jump: when a noise makes you turn round, run or shoot at nothing (`watch_you`). So it pays to listen, wait and pick the moment:
-#   lamp    a hand of stone closes around a lamp, and it's dark
-#   door    throws one shut and leans on it
-#   rise    the floor heaves where the finger went, a hand breaks out at the end of it, and the next one climbs out there
-#   steam   the same on a rig, where there's nothing to climb out of: a pipe bursts all along it
+# What the tower can do costs blood (`blood`, up to FULL), which fills slowly without help, faster when a player is hurt, and at once when players
+# jump: when a noise makes the player turn round, run or shoot at nothing (`watch_you`). So listening, waiting and picking the moment pays:
+#   lamp    a hand of stone closes around a lamp, and the lamp goes dark
+#   door    throws a door shut and leans on the door
+#   rise    the floor heaves where the finger went, a hand breaks out at the end of the crack, and the next zombie climbs out there
+#   steam   the same on a rig, where there's nothing to climb out of: a pipe bursts all along the line
 #   roof    dust trickles, and that piece of the ceiling comes down
-#   sky     where there's no ceiling: lightning, into whatever is tallest there. The dead it strikes only get up burning, and wild
-#   slap    in the open, pulled in from the edge: a giant's hand comes over it, stands there, and comes down flat
-#   hold    one of them on strings, that goes where the finger goes, and wild when it's let go
+#   sky     where there's no ceiling: lightning, into whatever is tallest there. Zombies struck by lightning only get up burning, and wild
+#   slap    in the open, pulled in from the edge: a giant's hand comes over the edge, stands there, and comes down flat
+#   hold    a zombie on strings, that goes where the finger goes, and goes wild when the finger lets go
 #   claw    instead of all that is made of stone, on a floor that hangs from a crane, far away from the tower: a steel claw on a chain,
-#           down out of the dark over you. It has you off your feet for a moment. Lamps and strings are done by the same one
-#   dark    all of its blood: every lamp dies, one after another towards you, and when they're back everybody stands nearer
-#   knock   behind a wall, steps where there's nobody, or one of them jerks. That's free, but after three you stop listening for a while
-# While you shop it can do nothing to you but walk about overhead. It gets the floor that hangs there, and sets one `trap` in it.
-# Rules: everything warns you for about a second, so you can see and hear it, and has an answer: get out of the way, break the door,
-# tear loose, cut the strings, or shoot the hand, which costs the tower blood and blinds it (`struck`). Nothing here takes the last of your health,
-# and nothing makes a floor longer than it was: who climbs out is one of those that were coming anyway (`spare`).
+#           down out of the dark over the player. The claw has the player off the floor for a moment. The same claw does lamps and strings
+#   dark    all of the tower's blood: every lamp dies, one after another towards the player, and when the lamps are back every zombie stands nearer
+#   knock   behind a wall, steps where nobody is, or a zombie jerks. A knock is free, but after three the player stops listening for a while
+# While the player shops the tower can do nothing to the player but walk about overhead. The tower gets the floor that hangs there, and sets one `trap` on that floor.
+# Rules: every attack warns the player for about a second, so the player can see and hear the attack, and has an answer: get out of the way, break the door,
+# tear loose, cut the strings, or shoot the hand, which costs the tower blood and blinds the tower (`struck`). Nothing here takes the last of the player's health,
+# and nothing makes a floor longer than the floor was: a zombie that climbs out is a zombie that was coming anyway (`spare`).
 #
-# The game of whoever invited it decides about everything (`leads`): a phone only ever asks, and never counts. What it starts is told
-# to friends (`tell`), and every machine shows it by itself: hurting you is up to your own, hurting a zombie to the one that moves it.
+# The game of the player who invited the tower decides about everything (`leads`): a phone only ever asks, and never counts. What the tower starts is told
+# to friends (`tell`), and every machine shows the attack without help: hurting a player is up to that player's machine, hurting a zombie to the machine that moves the zombie.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
@@ -32,70 +32,70 @@ const Vents := preload("res://game/vents.gd")
 const Wreck := preload("res://game/wreck.gd")
 const Rigging := preload("res://game/crane_look.gd")
 const Qr := preload("res://game/qr.gd")
-const NAMES := ["MOTHER", "NANA", "THE LANDLADY", "OLD BONES", "HUNGER", "UNCLE", "THE CELLAR", "LITTLE SISTER"] # nobody types one, so nobody has to read what they'd type
-const FULL := 5.0 # as many as its hand has fingers
-const FILLS := 3.8 # seconds for one of them
+const NAMES := ["MOTHER", "NANA", "THE LANDLADY", "OLD BONES", "HUNGER", "UNCLE", "THE CELLAR", "LITTLE SISTER"] # nobody types a name, so nobody has to read what a friend would type
+const FULL := 5.0 # as many as the tower's hand has fingers
+const FILLS := 3.8 # seconds for one unit of blood
 const COSTS := {lamp = 1.0, door = 1.0, rise = 2.0, steam = 2.0, roof = 2.0, sky = 3.0, hold = 2.0, knock = 0.0, slap = 3.0, dark = 5.0, claw = 2.0}
-const WARNS := {lamp = 0.95, door = 0.95, roof = 1.6, sky = 2.2, hold = 0.5, steam = 1.3, slap = 1.75, dark = 1.4, claw = 1.6} # seconds. `rise` takes as long as its crack is
+const WARNS := {lamp = 0.95, door = 0.95, roof = 1.6, sky = 2.2, hold = 0.5, steam = 1.3, slap = 1.75, dark = 1.4, claw = 1.6} # seconds. `rise` takes as long as the crack is
 const LASTS := {lamp = 10.0, door = 4.5, steam = 3.2, hold = 7.0, dark = 1.9}
-const WILD := 6.0 # seconds one goes on that it let go of
+const WILD := 6.0 # seconds a zombie goes on after the tower let go
 const REACHES := {lamp = 2.4, door = 1.7, wall = 1.6, one = 1.8} # metres from a finger
 const LONGEST := 9.0 # metres of a crack
-const RUNS := 6.5 # and how fast it goes
+const RUNS := 6.5 # and how fast the crack goes
 const GRABS := 1.05 # metres around the hand that gets you by the ankle
-const GRIPS := 1.0 # seconds it holds you by it
-const CLAW := {size = 1.0, high = 14.0, from = 7.5, drops = 0.34, lifts = 1.7, holds = 2.2} # how big, how far up it comes from, how high it hangs before it drops, for how long it does, how high it has you, and for how long
-const NEARER := 5.5 # metres from you that they stand after the dark, at least
+const GRIPS := 1.0 # seconds the hand holds the player by the ankle
+const CLAW := {size = 1.0, high = 14.0, from = 7.5, drops = 0.34, lifts = 1.7, holds = 2.2} # how big the claw is, how far up the claw comes from, how high the claw hangs before the drop, how long the drop takes, how high the claw lifts the player, and for how long
+const NEARER := 5.5 # metres from the player that zombies stand after the dark, at least
 const HARD := 3 # shots for a giant's hand
-const LONG := 1.42 # how long one is from its wrist to where its fingers end, when it lies flat, at size 1
+const LONG := 1.42 # how long a hand is from the wrist to the fingertips, when the hand lies flat, at size 1
 const TIRES := 20.0 # seconds until a noise is forgotten. Each one before that is weaker
 const LISTENS := 3 # and after so many you don't listen any more
-const JUMPS := 1.3 # seconds after a noise in which what you do is because of it
-const GRACE := 7.0 # and until a phone that's gone quiet has let go: somebody only looked at a message
+const JUMPS := 1.3 # seconds after a noise in which what the player does is because of the noise
+const GRACE := 7.0 # and until a phone that has gone quiet has let go: the friend only looked at a message
 const SPRINGS := {lamp = 4.5, door = 2.6, rise = 2.6, steam = 2.6, slap = 3.4, roof = 2.0, sky = 3.0} # metres, how near you have to come to a trap
 const FALLS_ON := 1.25 # and under a piece of the ceiling
 const STRIKES := 4.0 # metres around a finger that lightning looks for something tall
-const BLIND := 3.0 # seconds, when somebody shot its hand
+const BLIND := 3.0 # seconds, when a player shot the tower's hand
 const EXTRA := 2 # who may climb out on a floor that has nobody left to come, and one more every few floors
 const HURTS := ["rise", "steam", "roof", "sky", "slap", "claw"]
-const BOTH := 3 # of those at once
+const BOTH := 3 # of the HURTS at once
 const SHOW := 44 # zombies in one picture
 const PUPPETS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"] # who can hang on strings
 const KINDS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer", "floater", "gargoyle", "boss", "hurler", "climber", "wheel", "crow", "leech"]
 # What has happened since the last picture: [which, where, how much]
 const HURT := 1
 const DIED := 2
-const BEGAN := 3 # what it asked for. how much: which of DEEDS
-const SPOILED := 4 # somebody shot its hand
-const NO := 5 # it can't have that
+const BEGAN := 3 # what the tower asked for. how much: which of DEEDS
+const SPOILED := 4 # a player shot the tower's hand
+const NO := 5 # the tower can't have that attack
 const OPEN := 6 # a crate or a piece of the ceiling is gone
-const DONE := 7 # it worked
-const FELL := 8 # somebody died
+const DONE := 7 # the attack worked
+const FELL := 8 # a player died
 const CLEARED := 9
 const ENDS := 10 # and where what has begun ends
-const JUMPED := 11 # they were frightened
+const JUMPED := 11 # players were frightened
 const SET := 12 # a trap. how much: which of DEEDS
 const DEEDS := ["lamp", "door", "rise", "steam", "roof", "sky", "hold", "knock", "slap", "dark", "claw"]
-const POKES := 1 << 20 # instead of a cell: one of them
-const PRINTS := 30 # footprints with nobody in them
+const POKES := 1 << 20 # instead of a cell: a zombie
+const PRINTS := 30 # footprints of nobody
 
 
 var arena: Node3D
-var whose := -1 # whose game it's in, if that's a friend's
+var whose := -1 # whose game the tower is in, if the game is a friend's
 var name_now := 0
-var here := false # somebody is the tower
+var here := false # a friend plays the tower
 var blood := FULL
 var blind := 0.0
 var touches: Array[Dictionary] = [] # what's going on
 var many := 0
-var spare := 0 # how many it may still wake on this floor
-var level := 0 # which floor all of this is about: its node
-var lamps: Array[Dictionary] = [] # {at, out: which way the hand comes, light, on, off, energy, of: shell.gd's, dark: it holds it, touched}
+var spare := 0 # how many zombies the tower may still wake on this floor
+var level := 0 # which floor all of this is about: the floor's node
+var lamps: Array[Dictionary] = [] # {at, out: which way the hand comes, light, on, off, energy, of: shell.gd's, dark: the tower holds the lamp, touched}
 var clock := 0.0
 var breath := 0.0
 var breathed := 0.0
 var blink := 0.0
-var stirs := 0.0 # it has just woken up, and every lamp shows it
+var stirs := 0.0 # the tower has just woken up, and every lamp shows that
 var settled := 0.0 # seconds on this floor, which may still be being built
 var health_was := 100
 var blow_was := 9.0
@@ -103,22 +103,22 @@ var slash_was := 9.0
 var knocked := -9.0
 var noises: Array[float] = [] # when there was one
 var laughed := -9.0
-var jokes := 0 # it may laugh once for each time it has bitten or frightened you
+var jokes := 0 # the tower may laugh once for each time the tower has bitten or frightened the player
 var leapt := {} # when a friend was last frightened
-var scare := {} # the last noise: {at, left, off: how far you were turned away from it, ran}
-var fed := false # it has had its first blood
+var scare := {} # the last noise: {at, left, off: how far the player was turned away from the noise, ran}
+var fed := false # the tower has had the first blood
 var lapse := 0.0 # seconds since the phone was there
 var trap := {} # {id: of which floor, what, at, to}
 var set_at := -9.0
-var wild: Array[Array] = [] # whom lightning has struck: [who, seconds left]
+var wild: Array[Array] = [] # the zombies that lightning has struck: [who, seconds left]
 var prints: MultiMesh
 var printed := 0
 var dirt := 0.0 # seconds until more can fall into your grave
 var said_here := 0.0
 var news: Array[Array] = []
-var handles := {} # the id of one of them: the number the phone knows it by
+var handles := {} # the id of a zombie: the number the phone knows the zombie by
 var by_handle := {}
-var places := {} # and where it was
+var places := {} # and where the zombie was
 var next_handle := 0
 var told_floor := -1 # which one the phone has
 var told_crates := {}
@@ -128,7 +128,7 @@ var was_over := false
 
 func _init(from: Node3D) -> void:
 	arena = from
-	process_physics_priority = 1 # after they've moved, or whoever hangs on strings would put its arms down again
+	process_physics_priority = 1 # after the zombies have moved, or a zombie on strings would put both arms down again
 
 # The one there is, or a new one.
 static func of(arena: Node3D) -> Node3D:
@@ -148,7 +148,7 @@ static func invite(arena: Node3D) -> void:
 	if not Phone.us:
 		Phone.open()
 	of(arena).whose = -1
-	DisplayServer.clipboard_set(Phone.us.page) # for somebody who isn't in the room
+	DisplayServer.clipboard_set(Phone.us.page) # for a friend who isn't in the room
 
 func throw_out() -> void:
 	Phone.hang_up()
@@ -165,7 +165,7 @@ func comes(who: int) -> void:
 		return
 	here = true
 	lapse = 0.0
-	if not fed: # once, or whoever looked at a message for a moment would come back with a full hand
+	if not fed: # once, or a friend who looked at a message for a moment would come back with a full hand
 		blood = FULL * 0.6
 	fed = true
 	health_was = arena.player.health
@@ -183,14 +183,14 @@ func comes(who: int) -> void:
 			Phone.us.known = true
 		tell(["here", name_now])
 
-# Everything is as it was before.
+# Everything is as before.
 func leaves() -> void:
 	here = false
 	for t in touches:
 		end(t)
 	touches.clear()
 	trap = {}
-	for l in lamps: # the ones it holds. If the power is out, that has nothing to do with it
+	for l in lamps: # the lamps the tower holds. If the power is out, the tower has nothing to do with that
 		relight(l)
 		if lit(l) and not (l.of and l.of.mood != "on"):
 			l.light.light_energy = l.energy
@@ -208,7 +208,7 @@ func tell(what: Array) -> void:
 	if arena.coop:
 		arena.coop.net.tell("haunt", what)
 
-# --- Every frame, also when the game stands still: what comes from the phone, and what goes to it ---
+# --- Every frame, also when the game stands still: what comes from the phone, and what goes to the phone ---
 
 func run(delta: float) -> void:
 	var line = Phone.us
@@ -242,14 +242,14 @@ func run(delta: float) -> void:
 			told_floor = floor_id()
 		line.say(picture())
 
-# The next floor hangs over you, and all of it is there: it's built bit by bit (mason.gd).
+# The next floor hangs over the player, and all of that floor is there: the floor is built bit by bit (mason.gd).
 func hangs() -> bool:
 	if not arena.next:
 		return false
 	var site: Node = arena.Mason.site_of(arena.next)
 	return site == null or site.done
 
-# The floor it plays on: the one you're on, or the next one while that hangs over you.
+# The floor the tower plays on: the player's floor, or the next floor while that hangs over the player.
 func view() -> Dictionary:
 	if hangs():
 		var n: int = arena.wave + 1
@@ -260,7 +260,7 @@ func view() -> Dictionary:
 func floor_id() -> int:
 	return hash([arena.tower_seed, maxi(arena.wave, 1) + int(hangs()), (arena.next if hangs() else arena.level).get_instance_id()])
 
-# It says what a finger did, and never what that does. Everything is checked here: it's somebody else's device.
+# The phone says what a finger did, and never what the touch does. Everything is checked here: the phone is another person's device.
 func asks(m: Array) -> void:
 	var numbers := m.size() - 1
 	var at := Vector3(m[1] / 100.0, 0, m[2] / 100.0) if numbers >= 2 and m[0] != Phone.HOLD else Vector3.ZERO
@@ -310,7 +310,7 @@ func asks(m: Array) -> void:
 				if t.what == "hold" and t.t < LASTS.hold:
 					lets_go(t)
 
-# You're lying in your grave. Earth comes down on you, so you know somebody is there.
+# The player is lying in the grave. Earth comes down on the player, so the player knows that a friend is there.
 func rattle() -> void:
 	var g = arena.hud.grave
 	if dirt > 0 or not g or not g.how:
@@ -333,7 +333,7 @@ func laughs() -> void:
 			sound("choke", arena.player.position + Vector3(sin(k * 2.1) * 5, 4, cos(k * 2.1) * 5), 0.62 - k * 0.035, 4)
 			arena.player.shake = maxf(arena.player.shake, 0.3))
 
-# A tap: whatever is nearest there. A lamp or a door, or else one of them, a wall, or the floor.
+# A tap: whatever is nearest there. A lamp or a door, or else a zombie, a wall, or the floor.
 func touch(at: Vector3) -> void:
 	look_about()
 	var it := thing_at(at, lamps, arena.shell)
@@ -357,7 +357,7 @@ func touch(at: Vector3) -> void:
 	else:
 		news.append([NO, at, 0])
 
-# Which lamp or door is there: [which of COSTS, its key], or nothing.
+# Which lamp or door is there: [which of COSTS, the key], or nothing.
 func thing_at(at: Vector3, of: Array[Dictionary], shell: Node3D) -> Array:
 	var best := []
 	var far := INF
@@ -374,7 +374,7 @@ func thing_at(at: Vector3, of: Array[Dictionary], shell: Node3D) -> Array:
 				best = ["door", c]
 	return best
 
-# From the last cell before the drop, or from past it, and inwards: a hand over the edge, and not a crack.
+# From the last cell before the drop, or from past the edge, and inwards: a hand over the edge, and not a crack.
 static func from_edge(map: Dictionary, at: Vector3, to: Vector3) -> bool:
 	var c := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
 	var way := Vector2(to.x - at.x, to.z - at.z).normalized()
@@ -382,7 +382,7 @@ static func from_edge(map: Dictionary, at: Vector3, to: Vector3) -> bool:
 
 # --- While you shop: the floor that hangs over you ---
 
-# One trap, for whoever comes near it up there. A tap anywhere else is somebody who walks about over your head.
+# One trap, for a player who comes near the trap up there. A tap anywhere else is steps over the player's head.
 func plan_ahead(how: int, at: Vector3, to: Vector3) -> void:
 	var v := view()
 	var what := ""
@@ -410,7 +410,7 @@ func plan_ahead(how: int, at: Vector3, to: Vector3) -> void:
 	news.append([ENDS, to, DEEDS.find(what)])
 	overhead(at, true)
 
-# Steps, or something heavy that's being put down.
+# Steps, or something heavy that is being put down.
 func overhead(at: Vector3, heavy := false) -> void:
 	if not heavy and not is_heard():
 		return
@@ -432,7 +432,7 @@ func above(at: Vector3, heavy: bool) -> void:
 			arena.player.shake = maxf(arena.player.shake, 0.55 if heavy else 0.32)
 			var was: bool = arena.apart
 			arena.apart = true
-			for big in 2: # what comes loose under it
+			for big in 2: # what comes loose under the steps
 				var dust = arena.burst(foot, Color(["a49a86", "6f685b"][big]), [60, 14][big] * (2 if heavy else 1), [0.05, 0.13][big])
 				dust.direction = Vector3.DOWN
 				dust.spread = 50 if heavy else 28
@@ -441,7 +441,7 @@ func above(at: Vector3, heavy: bool) -> void:
 				dust.life = 1.7
 			arena.apart = was)
 
-# Whoever comes near it sets it off, with all of its warning.
+# A player who comes near the trap sets off the trap, with all of the warning.
 func watch_trap() -> void:
 	if not trap or arena.next or arena.over or arena.wave < 1 or blind > 0:
 		return
@@ -465,9 +465,9 @@ func watch_trap() -> void:
 				ask(it[0], from, to, it[1], true)
 			return
 
-# --- Noises, and what they do to you ---
+# --- Noises, and what noises do to the player ---
 
-# After three of them you know it's only somebody's finger.
+# After three noises the player knows that the noise is only a friend's finger.
 func is_heard() -> bool:
 	noises = noises.filter(func(at: float) -> bool: return clock - at < TIRES)
 	if noises.size() < LISTENS:
@@ -483,7 +483,7 @@ func turned_away(at: Vector3) -> float:
 	var p = arena.player
 	return absf((-p.global_basis.z * Vector3(1, 0, 1)).signed_angle_to((at - p.global_position) * Vector3(1, 0.001, 1), Vector3.UP))
 
-# Every machine watches its own player: whoever turns round to it, runs, or shoots at nothing has jumped.
+# Every machine watches the player at that machine: a player who turns round to the noise, runs, or shoots at nothing has jumped.
 func watch_you(delta: float) -> void:
 	if not scare:
 		return
@@ -512,14 +512,14 @@ func frightened(at: Vector3) -> void:
 static func flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
-# Whether it may do that now, and what it costs. what: one of COSTS.
+# Whether the tower may do that now, and what the attack costs. what: one of COSTS.
 func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, free := false) -> bool:
 	var no := func(why: int) -> bool:
 		news.append([NO, at, why])
 		return false
 	if arena.over or arena.is_cleared() or arena.wave < 1 or blind > 0 or arena.city.kaboom.sweeping():
 		return no.call(1)
-	if arena.crane and what in ["rise", "slap"]: # there's nothing of the tower's under this floor or beside it
+	if arena.crane and what in ["rise", "slap"]: # there's nothing of the tower's under this floor or beside the floor
 		what = "claw"
 	if blood < COSTS[what] and not free:
 		return no.call(2)
@@ -532,7 +532,7 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 			if not is_heard():
 				return false
 			knocked = clock
-			to = Vector3([1.0, 0.55, 0.3][noises.size()], 0, 0) # how strong it is
+			to = Vector3([1.0, 0.55, 0.3][noises.size()], 0, 0) # how strong the knock is
 			noises.append(clock)
 		"lamp":
 			var l := lamps[key.x]
@@ -547,7 +547,7 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 		"rise", "steam", "claw":
 			if what == "claw" and (touches.any(func(t: Dictionary) -> bool: return t.what == "claw") or arena.crane.falling or arena.crane.is_groaning()): # there's only one, and a corner that drops is enough
 				return no.call(1)
-			for i in 40: # a finger that began on a wall means the floor beside it
+			for i in 40: # a finger that began on a wall means the floor beside the wall
 				if on_floor(at) != Vector3.INF or flat(at, to) < 0.3:
 					break
 				at = at.move_toward(to, 0.25)
@@ -593,7 +593,7 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 func on_floor(at: Vector3) -> Vector3:
 	return at if arena.map.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), " ") in ".SPHDc" else Vector3.INF
 
-# As far as the floor goes on that way, without a wall in it.
+# As far as the floor goes on that way, without a wall between.
 func runs_to(from: Vector3, to: Vector3) -> Vector3:
 	var way := ((to - from) * Vector3(1, 0, 1)).limit_length(LONGEST)
 	var good := from
@@ -601,11 +601,11 @@ func runs_to(from: Vector3, to: Vector3) -> Vector3:
 		var p := from + way.normalized() * minf(i * 0.25, way.length())
 		if on_floor(p) == Vector3.INF:
 			break
-		if arena.map.get(arena.cell_of(p), " ") in ".SPH": # under a crate, but not up through it
+		if arena.map.get(arena.cell_of(p), " ") in ".SPH": # under a crate, but not up through the crate
 			good = p
 	return good
 
-# Where a giant's hand comes over the edge, and where its fingers end when it lies there. Not through a wall.
+# Where a giant's hand comes over the edge, and where the fingers end when the hand lies there. Not through a wall.
 func lands_on(at: Vector3, to: Vector3) -> Array:
 	var way := ((to - at) * Vector3(1, 0, 1)).normalized()
 	if way == Vector3.ZERO:
@@ -624,7 +624,7 @@ func lands_on(at: Vector3, to: Vector3) -> Array:
 		end += way * 0.25
 	return [at, end] if flat(at, end) >= 3.6 else []
 
-# --- What it does ---
+# --- What the tower does ---
 
 # On every machine. key: which lamp, door or piece of the ceiling.
 func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> void:
@@ -634,7 +634,7 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 	match what:
 		"lamp":
 			var l := {}
-			for o in lamps: # by where it is: friends may have found them in another order
+			for o in lamps: # by where the lamp is: friends may have found the lamps in another order
 				if flat(o.at, at) < 1 and (not l or flat(o.at, at) < flat(l.at, at)):
 					l = o
 			if not l:
@@ -645,12 +645,12 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			var hand := grow(t, 0.92 if up else 1.0 if wall else 2.3)
 			if arena.crane: # from above
 				hand.from_there(l.at + Vector3.UP * 0.9, Vector3.DOWN, Vector3.RIGHT if hash(key) % 2 else Vector3.BACK, CLAW.high)
-			elif up: # out of the ceiling beside it, and around it from below
+			elif up: # out of the ceiling beside the lamp, and around the lamp from below
 				var side: Vector3 = Vector3.RIGHT if hash(key) % 2 else Vector3.BACK
 				hand.from_there(l.at + Vector3.UP * 0.36 + side * 0.36, Vector3.DOWN, -side, 1.4)
-			elif wall: # straight out of it, and down over the lamp
+			elif wall: # straight out of the wall, and down over the lamp
 				hand.from_there(l.at + l.out * 0.02 + Vector3.UP * 0.32, -l.out + Vector3.UP * 0.12, Vector3.DOWN, 1.5)
-			else: # out of the corner post, or from outside, and over the top of it
+			else: # out of the corner post, or from outside, and over the top of the post
 				hand.from_there(l.at + l.out * 0.95 + Vector3.DOWN * 1.75, Vector3.UP - l.out * 0.1, -l.out, 4.4)
 			hand.spread = 1.0
 			sound("stone_coil", l.at)
@@ -660,7 +660,7 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 				return
 			var d: Dictionary = arena.shell.doors[key]
 			var side: float = signf((arena.player.global_position - d.node.global_position).dot(d.along))
-			for k in 2: # one on each side, or from behind it'd be a door that just doesn't open
+			for k in 2: # one hand on each side, or from behind the door would just be a door that doesn't open
 				var way: Vector3 = d.along * (side if side else 1.0) * (1 - k * 2)
 				var hand := grow(t, 1.3, "hand" if not k else "other")
 				hand.from_there(d.node.global_position + Vector3.UP * 2.5 + way * 0.38, Vector3.DOWN, -way, 2.1)
@@ -681,7 +681,7 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 				return
 			var hand := grow(t, 0.95)
 			var side := Vector3.RIGHT.rotated(Vector3.UP, hash(id) % 6)
-			hand.from_there(at + Vector3.UP * (Arena.WALL_H + 0.3), Vector3.DOWN, side, 0.8) # its fingers come through
+			hand.from_there(at + Vector3.UP * (Arena.WALL_H + 0.3), Vector3.DOWN, side, 0.8) # the hand's fingers come through
 			hand.close = 0.1
 			hand.spread = 1.0
 			sound("stone_nails", at + Vector3.UP * 4)
@@ -721,7 +721,7 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 		"claw":
 			var hand := grow(t, CLAW.size)
 			t.way = (to - at).normalized() if flat(at, to) > 0.3 else Vector3.RIGHT.rotated(Vector3.UP, hash(id) % 6)
-			t.low = to + Vector3.UP * LONG * CLAW.size * 0.86 # its fingers on the floor
+			t.low = to + Vector3.UP * LONG * CLAW.size * 0.86 # the claw's fingers on the floor
 			t.start = to - t.way * clampf(flat(at, to), 2.0, 5.0) + Vector3.UP * CLAW.from
 			hand.from_there(t.start, Vector3.DOWN, t.way, CLAW.high)
 			hand.spread = 1.0
@@ -754,11 +754,11 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 						t.who = e
 	touches.append(t)
 
-# as_what: "hand", or "other" if it needs two.
+# as_what: "hand", or "other" if the attack needs two hands.
 func grow(t: Dictionary, size: float, as_what := "hand") -> StoneHand:
 	var hand := StoneHand.new(arena, Floors.theme(arena.tower_seed, maxi(arena.wave, 1)) if not arena.crane else {stone = "7d5a10"}, called(), size)
 	add_child(hand)
-	if arena.crane: # it hangs on a chain, out of the dark
+	if arena.crane: # the claw hangs on a chain, out of the dark
 		var chain := Node3D.new()
 		chain.position.y = -StoneHand.ARM * 0.9
 		chain.rotation.x = PI / 2
@@ -772,7 +772,7 @@ func grow(t: Dictionary, size: float, as_what := "hand") -> StoneHand:
 func hands_of(t: Dictionary) -> Array:
 	return [t.hand, t.get("other")].filter(func(h: Variant) -> bool: return is_instance_valid(h))
 
-# The first few times you're told what to do about it.
+# The first few times the player is told what to do about the attack.
 func lesson(what: String) -> void:
 	arena.hud.learn.call("tower " + what)
 
@@ -789,10 +789,10 @@ func prompt() -> String:
 		if t.what == "door" and t.step == 1 and arena.shell and arena.shell.doors.has(t.key) and arena.shell.doors[t.key].held > 0:
 			var off: Vector3 = arena.shell.doors[t.key].node.global_position - p.global_position
 			if off.length() < 2.6 and absf(off.y) < 1.5 and turned_away(arena.shell.doors[t.key].node.global_position) < 0.9:
-				return "[SHIFT] RUN AT IT, OR SHOOT THE HAND"
+				return "[SHIFT] RUN AT THE DOOR, OR SHOOT THE HAND"
 	return ""
 
-# Where on that wall, and which way it looks.
+# Where on that wall, and which way the wall looks.
 func wall_at(at: Vector3, c: Vector2i) -> Array:
 	var middle: Vector3 = arena.cell_center(c.x, c.y)
 	var off := (at - middle) * Vector3(1, 0, 1)
@@ -803,25 +803,25 @@ func _physics_process(delta: float) -> void:
 	clock += delta
 	if arena.level.get_instance_id() != level: # everything belonged to the floor you left
 		look_about()
-	if whose >= 0 and (not arena.coop or whose not in arena.coop.net.here): # they left, and their phone with them
+	if whose >= 0 and (not arena.coop or whose not in arena.coop.net.here): # the friend left, and the friend's phone left too
 		leaves()
 	if not here and not touches:
 		return
 	watch_you(delta)
 	var was: bool = arena.apart
-	arena.apart = true # every machine shows all of this by itself
+	arena.apart = true # every machine shows all of this without help
 	breathe(delta)
 	blind = maxf(blind - delta, 0)
 	calm_down(delta)
 	if leads():
 		fill(delta)
 		watch_trap()
-	elif arena.player.health < health_was: # it feeds on you too
+	elif arena.player.health < health_was: # the tower feeds on this player too
 		tell(["ouch", health_was - arena.player.health])
 	health_was = arena.player.health
 	swat()
 	for t in touches.duplicate():
-		if t not in touches: # something else ended it
+		if t not in touches: # something else ended the touch
 			continue
 		t.t += delta
 		for hand: StoneHand in hands_of(t):
@@ -841,10 +841,10 @@ func _physics_process(delta: float) -> void:
 			touches.erase(t)
 	arena.apart = was
 
-# Blood comes by itself, and faster when somebody is hurt.
+# Blood comes without help, and faster when a player is hurt.
 func fill(delta: float) -> void:
 	said_here += delta
-	if arena.coop and said_here > 8: # for whoever comes later
+	if arena.coop and said_here > 8: # for friends who come later
 		said_here = 0
 		tell(["here", name_now])
 	if arena.over or arena.wave < 1:
@@ -903,7 +903,7 @@ func lets_loose(t: Dictionary) -> void:
 	if t.erase("grip"):
 		arena.player.holds.end("leg")
 
-# Somebody hit its hand: with a shot (player.gd's trace), a blast, a boot. It lets go of whatever it had, and the phone goes black.
+# A player hit the tower's hand: with a shot (player.gd's trace), a blast, a boot. The hand lets go of whatever the hand had, and the phone goes black.
 # A giant's takes a few.
 func struck(hand: Node3D, at: Vector3, told := false) -> void:
 	for t in touches:
@@ -954,12 +954,12 @@ func swat() -> void:
 			if not t.spoiled and hand.visible and (t.has("grip") or off.length() < 2.5 + 0.6 * hand.scale.x and off.normalized().dot(-p.camera.global_basis.z) > 0.4):
 				struck(hand, hand.middle() - off.normalized() * 0.2)
 
-# It never takes the last of it: that's up to them.
+# The tower never takes the last of the player's health: killing is up to the zombies.
 func hurt_you(much: int, from: Vector3, over := false) -> void:
 	var p = arena.player
 	if p.fall.helpless() or p.down or arena.over:
 		return
-	if p.health <= 1 and not p.suit: # and it doesn't keep the dead off you either
+	if p.health <= 1 and not p.suit: # and the tower doesn't keep zombies off the player either
 		p.shake = maxf(p.shake, 0.6)
 		return
 	if over and p.dodging <= 0 and p.safe <= p.HURT_DELAY: # a scratch a moment ago is no shelter from a ceiling
@@ -971,11 +971,11 @@ func hurt_you(much: int, from: Vector3, over := false) -> void:
 	if p.health < before and leads():
 		news.append([DONE, p.position, 1])
 
-# --- One by one. Each returns whether it's over ---
+# --- One by one. Each function returns whether the attack is over ---
 
 func do_lamp(t: Dictionary, delta: float) -> bool:
 	var l: Dictionary = t.lamp
-	if not is_instance_valid(l.light) or not is_instance_valid(l.on) or l.of and l.of.mood == "dead": # shot down with its piece of the ceiling
+	if not is_instance_valid(l.light) or not is_instance_valid(l.on) or l.of and l.of.mood == "dead": # shot down with the lamp's piece of the ceiling
 		return true
 	var hand: StoneHand = t.hand
 	if t.t < WARNS.lamp:
@@ -992,9 +992,9 @@ func do_lamp(t: Dictionary, delta: float) -> bool:
 		arena.burst(l.at, Color("fff0c0"), 26)
 	elif t.t < WARNS.lamp + LASTS.lamp:
 		hand.close = 0.6 + 0.05 * sin(clock * 2.6)
-		if l.light.light_energy > 0: # a generator started meanwhile, but it still holds this one
+		if l.light.light_energy > 0: # a generator started meanwhile, but the hand still holds this lamp
 			show_lamp(l, false)
-		if randf() < delta * 1.5: # some of it gets out between its fingers
+		if randf() < delta * 1.5: # some of the light gets out between the hand's fingers
 			arena.burst(l.at, Color("ffd890"), 3)
 	else:
 		if t.step == 1:
@@ -1011,7 +1011,7 @@ func do_door(t: Dictionary, delta: float) -> bool:
 	if not s or not s.doors.has(t.key):
 		return true
 	var d: Dictionary = s.doors[t.key]
-	if d.broken: # right through its fingers
+	if d.broken: # right through the hand's fingers
 		for one: StoneHand in hands_of(t):
 			one.hit(one.middle())
 		if is_instance_valid(t.get("roots")):
@@ -1020,10 +1020,10 @@ func do_door(t: Dictionary, delta: float) -> bool:
 		return false
 	var here_at: Vector3 = d.node.global_position
 	var hands := hands_of(t)
-	if t.t < WARNS.door: # it creaks and shivers, and they come down over it
+	if t.t < WARNS.door: # the door creaks and shivers, and the hands come down over the door
 		var share: float = t.t / WARNS.door
 		var off: Vector3 = arena.player.global_position - here_at
-		var most := 0.24 if absf(off.dot(d.along)) < 1.5 and absf(off.dot(d.along.cross(Vector3.UP))) < 1.3 and absf(off.y) < 2 else 1.0 # you stand in it: only their fingers, over your head
+		var most := 0.24 if absf(off.dot(d.along)) < 1.5 and absf(off.dot(d.along.cross(Vector3.UP))) < 1.3 and absf(off.y) < 2 else 1.0 # the player stands in the door: only the hands' fingers, over the player's head
 		for one: StoneHand in hands:
 			one.out = move_toward(one.out, most * smoothstep(0, 0.6, share), delta * 4)
 			one.close = 0.35 * share
@@ -1056,7 +1056,7 @@ func do_door(t: Dictionary, delta: float) -> bool:
 			one.spread = 1.0
 			one.close = 0.1 + 0.06 * sin(clock * 5) + 0.25 * shoved
 			one.twitch = maxf(one.twitch, 0.25 + 0.75 * maxf(d.strain / s.HOLDS, shoved))
-		if d.shut and absf(d.angle) < 0.02: # it bulges, and strains under them
+		if d.shut and absf(d.angle) < 0.02: # the door bulges, and strains under the hands
 			for i in 2:
 				d.leaves[i].rotation.y = pulls * (i * 2 - 1) * signf(sin(clock * 1.15))
 		var grown: float = clampf((t.t - WARNS.door) / 0.6, 0, 1)
@@ -1072,7 +1072,7 @@ func do_door(t: Dictionary, delta: float) -> bool:
 		return hands.all(func(one: StoneHand) -> bool: return one.out <= 0)
 	return false
 
-# What runs in its hands grows down over both halves of the door, on both sides.
+# What runs in the hands grows down over both halves of the door, on both sides.
 func roots(d: Dictionary) -> MultiMeshInstance3D:
 	var all := []
 	var across: Vector3 = d.along.cross(Vector3.UP)
@@ -1117,7 +1117,7 @@ func slam_dust(at: Vector3, along: Vector3) -> void:
 			dust.life = 1.2
 			dust.gravity = 1.5
 
-# Whoever stands in it gets it in the face, and is thrown out to the side they came from. One of its own loses an arm.
+# A player who stands in the door gets the door in the face, and is thrown out to the side the player came from. A zombie in the door loses an arm.
 func caught_in(key: Vector2i, d: Dictionary, at: Vector3) -> void:
 	var across: Vector3 = d.along.cross(Vector3.UP)
 	var p = arena.player
@@ -1162,9 +1162,9 @@ func do_rise(t: Dictionary, delta: float) -> bool:
 		p.shake = maxf(p.shake, clampf(0.9 - t.to.distance_to(p.position) / 12, 0, 0.7))
 		if flat(p.position, t.to) < GRABS and absf(p.position.y - t.to.y) < 0.6 and p.is_on_floor() and p.dodging <= 0 and p.safe <= 0 and not p.down and p.holds.can_you(p.Holds.HURT) and p.holds.take("leg", Leg.new(self, t)): # by the leg
 			var ahead: Vector3 = (-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
-			var hand := grow(t, 0.88) # out of the floor right before you, where you see it, and never around your eyes
+			var hand := grow(t, 0.88) # out of the floor right before the player, where the player sees the hand, and never around the player's eyes
 			hand.from_there(Vector3(p.position.x, t.to.y, p.position.z) + ahead * 0.92 + Vector3.UP * 0.36, Vector3.UP - ahead * 0.22, -ahead, 1.7)
-			hand.tag.position.z *= -1.25 # so you can read whose it is
+			hand.tag.position.z *= -1.25 # so the player can read whose hand this is
 			t.grip = GRIPS
 			p.reloading = 0
 			hurt_you(10, t.to + ahead)
@@ -1186,11 +1186,11 @@ func do_rise(t: Dictionary, delta: float) -> bool:
 		hand.twitch = maxf(hand.twitch, 0.4)
 	else:
 		hand.out = smoothstep(0, 0.14, since) if since < 1.0 else 1 - smoothstep(1.25, 1.7, since)
-		hand.close = 0.0 if since < 0.5 else 0.85 * smoothstep(0.5, 0.8, since) # it takes hold of the edge, and pulls
+		hand.close = 0.0 if since < 0.5 else 0.85 * smoothstep(0.5, 0.8, since) # the hand takes hold of the edge, and pulls
 	if since > 0.95 and t.step == 1:
 		t.step = 2
 		var from: Vector3 = t.to
-		if t.long > 0.3: # back along its crack if somebody stands on the end of it, so you see who comes
+		if t.long > 0.3: # back along the crack if a player stands on the end of the crack, so the player sees who comes
 			for who: Vector3 in arena.coop.standing().values() if arena.coop else [arena.player.position]:
 				if flat(who, from) < 1.2:
 					from = t.to.move_toward(t.at, 2.3)
@@ -1200,7 +1200,7 @@ func do_rise(t: Dictionary, delta: float) -> bool:
 	t.earth.on.position.y = -0.5 * smoothstep(3.4, 4.6, since)
 	return since > 4.6
 
-# It pulls you down by the leg, until you tear loose (C), hit it or shoot it.
+# The hand pulls the player down by the leg, until the player tears loose (C), hits the hand or shoots the hand.
 func has_you(t: Dictionary, delta: float) -> void:
 	var p = arena.player
 	t.grip -= delta
@@ -1217,7 +1217,7 @@ func has_you(t: Dictionary, delta: float) -> void:
 	p.body.speed += Vector3(18 * sin(clock * 23), -210 * 0.4, -30 * 0.4) * delta
 	p.neck.speed += Vector3(-170 * 0.44, 0, 34 * sin(clock * 17)) * delta
 	p.shake = maxf(p.shake, 0.24)
-	p.dodged = maxf(p.dodged, p.DODGE.again) # you can always tear loose, if you've got the breath for it
+	p.dodged = maxf(p.dodged, p.DODGE.again) # the player can always tear loose, with enough breath for the dodge
 	if p.stamina < 0.1:
 		p.stamina = 0.1
 
@@ -1229,8 +1229,8 @@ func blood_at(at: Vector3) -> void:
 		b.fastest = 5.0
 		b.life = 0.9
 
-# One of those that would have come anyway climbs out here instead of from a grave. With as many on the floor as there can be, or
-# nobody left to come, it's whoever is furthest away and out of your sight.
+# A zombie that would have come anyway climbs out here instead of from a grave. With as many on the floor as there can be, or
+# no zombie left to come, the zombie that is furthest away and out of the player's sight climbs out.
 func wakes(at: Vector3) -> void:
 	if arena.next or arena.over:
 		return
@@ -1260,7 +1260,7 @@ func wakes(at: Vector3) -> void:
 		arena.coop.born(e, prey, arena.to_spawn)
 	news.append([DONE, at, 2])
 
-# As when one has lost you (LOST in enemy.gd): it goes under, and comes out here.
+# As when a zombie has lost the player (LOST in enemy.gd): the zombie goes under, and comes out here.
 func fetches(at: Vector3) -> void:
 	var best: Node3D = null
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -1270,7 +1270,7 @@ func fetches(at: Vector3) -> void:
 		if off < 11 or best and off < best.position.distance_to(arena.player.position):
 			continue
 		if turned_away(e.position) < 0.9 and not arena.ray(arena.player.camera.global_position, e.position + Vector3.UP * 1.2, Arena.WORLD):
-			continue # you'd see it go
+			continue # the player would see the zombie go
 		best = e
 	if not best:
 		return
@@ -1281,7 +1281,7 @@ func do_steam(t: Dictionary, delta: float) -> bool:
 	heave(t.earth, clampf(t.t / t.runs, 0, 1) * t.long, t.t, delta)
 	var way: Vector3 = (t.to - t.at).normalized() if t.long > 0.1 else Vector3.RIGHT
 	if t.t < WARNS.steam:
-		if Engine.get_physics_frames() % 6 == 0: # it hisses out of the joints first
+		if Engine.get_physics_frames() % 6 == 0: # the steam hisses out of the joints first
 			var from: Vector3 = t.at + way * randf_range(0, minf(t.t / t.runs, 1) * t.long)
 			var wisp = arena.burst(from + Vector3.UP * 0.1, Color("c8ccca"), 6, 0.1)
 			wisp.direction = Vector3.UP
@@ -1351,14 +1351,14 @@ func do_roof(t: Dictionary, delta: float) -> bool:
 		return true
 	var hand: StoneHand = t.hand
 	var up: Vector3 = t.at + Vector3.UP * (Arena.WALL_H - 0.1)
-	if t.step == 0 and t.key not in s.covered: # it's down already
+	if t.step == 0 and t.key not in s.covered: # the piece of the ceiling is down already
 		t.spoiled = true
 		return false
 	if t.t < WARNS.roof:
 		var share: float = t.t / WARNS.roof
 		hand.out = 0.25 + 0.75 * smoothstep(0, 0.5, share)
 		hand.close = 0.08 + 0.4 * share + 0.14 * sin(clock * 9)
-		if Engine.get_physics_frames() % 3 == 0: # all of it trickles, so you see how much will come down
+		if Engine.get_physics_frames() % 3 == 0: # the whole piece trickles, so the player sees how much will come down
 			var dust = arena.burst(up + Vector3(randf_range(-0.95, 0.95), 0, randf_range(-0.95, 0.95)), Color(s.look.stone).lightened(0.25), int(5 + 9 * share), 0.05 + 0.04 * share)
 			dust.direction = Vector3.DOWN
 			dust.spread = 10
@@ -1371,9 +1371,9 @@ func do_roof(t: Dictionary, delta: float) -> bool:
 	if t.step == 0:
 		t.step = 1
 		if leads():
-			s.drop(t.key, Vector3.DOWN) # friends are told by itself
+			s.drop(t.key, Vector3.DOWN) # friends are told by `drop`
 			news.append([DONE, t.at, 0])
-		hand.home.origin += Vector3.DOWN * 1.1 # it comes down after it
+		hand.home.origin += Vector3.DOWN * 1.1 # the hand comes down after the piece
 		hand.close = 0.9
 		hand.twitch = 1.0
 	if t.step == 1 and t.t > WARNS.roof + 0.4:
@@ -1388,7 +1388,7 @@ func do_roof(t: Dictionary, delta: float) -> bool:
 		hand.out = move_toward(hand.out, 0, delta * 1.6)
 	return t.t > WARNS.roof + 1.4
 
-# What's tallest around there: [how high, where its top is, what]. The walls and posts of the floor count, and so do you.
+# What's tallest around there: [how high, where the top is, what]. The walls and posts of the floor count, and so does the player.
 func tallest(at: Vector3) -> Array:
 	var best := [-INF, at, null]
 	var tries := func(top: Vector3, what: Variant) -> void:
@@ -1421,14 +1421,14 @@ func tallest(at: Vector3) -> Array:
 func do_sky(t: Dictionary, delta: float) -> bool:
 	if t.t < WARNS.sky:
 		var share: float = t.t / WARNS.sky
-		if Engine.get_physics_frames() % 4 == 0: # the air crackles around whatever it would be
+		if Engine.get_physics_frames() % 4 == 0: # the air crackles around whatever the lightning would hit
 			t.top = tallest(t.at)
 			var top: Vector3 = t.top[1]
 			arena.player.smith.spark(top + Vector3(randfn(0, 0.2), randf_range(-0.6, 0.1), randfn(0, 0.2)), int(5 + 14 * share), 0.05 + 0.05 * share)
 			var lines := []
-			for k in 2: # it feels its way up from there
+			for k in 2: # the lightning feels the way up from there
 				crooked(lines, top, top + Vector3(randfn(0, 0.9), randf_range(0.6, 1.6 + 2.5 * share), randfn(0, 0.9)), 0.02 + 0.05 * share)
-			var from := clock * 2.6 # and runs around the place it could still go to
+			var from := clock * 2.6 # and runs around the place the lightning could still go to
 			for k in 3:
 				var a: Vector3 = t.at + Vector3.FORWARD.rotated(Vector3.UP, from + k * TAU / 3) * STRIKES + Vector3.UP * 0.12
 				crooked(lines, a, t.at + Vector3.FORWARD.rotated(Vector3.UP, from + k * TAU / 3 + 0.5) * STRIKES + Vector3.UP * 0.12, 0.04 + 0.04 * share)
@@ -1436,7 +1436,7 @@ func do_sky(t: Dictionary, delta: float) -> bool:
 			strokes(lines, 0.13)
 			t.light.position = top + Vector3.UP * 0.3
 			t.light.light_energy = (1.0 + 5.0 * share) * randf_range(0.4, 1.0)
-			if t.top[2] is CharacterBody3D and t.top[2] == arena.player: # it's you: your hair stands up
+			if t.top[2] is CharacterBody3D and t.top[2] == arena.player: # the player is the tallest: the player's hair stands up
 				arena.player.shake = maxf(arena.player.shake, 0.12 + 0.35 * share)
 		if randf() < delta * (4 + 10 * share):
 			sound("streamer", t.at + Vector3.UP * 2, randf_range(0.73, 1.06) + share * 0.61, -5 + 6 * share)
@@ -1470,13 +1470,13 @@ func strike(t: Dictionary, top: Vector3, you: bool) -> void:
 	if you:
 		hurt_you(30, top + arena.player.basis.z * 0.3, true)
 	for l in lamps:
-		if flat(l.at, top) < 0.6 and lit(l) and not l.dark: # it takes the lamp with it, for a while
+		if flat(l.at, top) < 0.6 and lit(l) and not l.dark: # the lightning takes the lamp too, for a while
 			l.dark = true
 			show_lamp(l, false)
 			get_tree().create_timer(12.0, false).timeout.connect(relight.bind(l))
 	if leads():
 		news.append([DONE, top, 3])
-	for e in arena.near(Vector3(top.x, t.at.y, top.z), 2.4): # the dead can't die of it. They burn, and they're furious
+	for e in arena.near(Vector3(top.x, t.at.y, top.z), 2.4): # zombies can't die of the lightning. Struck zombies burn, and are furious
 		if not e.boss and e.rising <= 0 and e.health > 0 and not e.giant:
 			arena.player.smith.light(e, WILD, 0)
 			if arena.is_ours(e) and e.kind in PUPPETS:
@@ -1493,7 +1493,7 @@ func calm_down(delta: float) -> void:
 				w[0].excite(0.0)
 			wild.erase(w)
 
-# What the tower does to its own dead is worth nothing, or a friend who likes you would clear the floor for you.
+# What the tower does to the tower's zombies is worth nothing, or a friend who likes the player would clear the floor for the player.
 func unpaid(what: Callable) -> void:
 	var was := [arena.cash, arena.score, arena.best]
 	what.call()
@@ -1503,7 +1503,7 @@ func unpaid(what: Callable) -> void:
 
 # --- The hand over the edge ---
 
-# It waits behind the parapet with its fingers over it, stands up, and comes down flat. Then it goes back the way it came.
+# The hand waits behind the parapet with the fingers over the parapet, stands up, and comes down flat. Then the hand goes back the way the hand came.
 func do_slap(t: Dictionary, delta: float) -> bool:
 	var hand: StoneHand = t.hand
 	var size: float = hand.scale.x
@@ -1514,7 +1514,7 @@ func do_slap(t: Dictionary, delta: float) -> bool:
 		hand.out = smoothstep(0, 0.45, t.t)
 		hand.close = 0.5 + 0.1 * sin(clock * 6)
 		hand.spread = 0.7
-		if randf() < delta * 26: # it crumbles where it holds on
+		if randf() < delta * 26: # the parapet crumbles where the hand holds on
 			var grit = arena.burst(t.at + t.way.cross(Vector3.UP) * randf_range(-0.4, 0.4) * size + Vector3.UP * 1.2, Color("77776c"), 8, randf_range(0.06, 0.14))
 			grit.direction = t.way + Vector3.UP * 0.5
 			grit.spread = 50
@@ -1539,7 +1539,7 @@ func do_slap(t: Dictionary, delta: float) -> bool:
 	elif t.t < lands + 0.9:
 		hand.home = t.lies
 		hand.close = 0.06 + 0.22 * smoothstep(0.3, 0.9, t.t - lands)
-	else: # its fingers scrape back over the floor
+	else: # the hand's fingers scrape back over the floor
 		var u: float = (t.t - lands - 0.9) / 1.3
 		var back: float = smoothstep(0, 1, u) * flat(t.at, t.to) * 0.75
 		hand.home = t.lies.translated(-t.way * back + Vector3.UP * 0.5 * size * smoothstep(0.1, 0.9, u)).interpolate_with(t.waits, smoothstep(0.55, 1.0, u))
@@ -1556,7 +1556,7 @@ func do_slap(t: Dictionary, delta: float) -> bool:
 		if u > 1:
 			hand.out = move_toward(hand.out, 0, delta * 2.4)
 			return hand.out <= 0
-	if is_instance_valid(t.shade): # dark where it's going to be, and growing
+	if is_instance_valid(t.shade): # dark where the hand is going to land, and growing
 		var there := smoothstep(0, 0.85, t.t / lands)
 		t.shade.scale = Vector3.ONE * maxf(size * there, 0.01)
 		t.shade.visible = t.t < lands
@@ -1573,7 +1573,7 @@ func comes_down(t: Dictionary, size: float) -> void:
 	sound("slab_return", middle)
 	p.shake = maxf(p.shake, clampf(1.7 - middle.distance_to(p.position) / 16, 0.2, 1.5))
 	Wreck.cracks(arena, middle, 0.8 * size, 12)
-	for k in 26: # everything flies out from under it
+	for k in 26: # everything flies out from under the hand
 		var at: Vector3 = from.lerp(t.to, randf()) + side * wide * [-1.0, 1.0][k % 2] + Vector3.UP * 0.1
 		var dust = arena.burst(at, Color(["8a8272", "5b564c", "3e3a34"].pick_random()), 12, randf_range(0.08, 0.26))
 		dust.direction = (at - middle).normalized() + Vector3.UP * 0.35
@@ -1585,7 +1585,7 @@ func comes_down(t: Dictionary, size: float) -> void:
 	if leads():
 		for i in int(long / 0.8) + 1:
 			for x: float in [-0.7, 0.0, 0.7]:
-				arena.smash(arena.cell_of(from + t.way * i * 0.8 + side * wide * x), t.way + Vector3.UP) # friends are told by itself
+				arena.smash(arena.cell_of(from + t.way * i * 0.8 + side * wide * x), t.way + Vector3.UP) # friends are told by `smash`
 		news.append([DONE, middle, 4])
 	var under := func(at: Vector3, more := 0.0) -> bool:
 		var off := (at - from) * Vector3(1, 0, 1)
@@ -1593,7 +1593,7 @@ func comes_down(t: Dictionary, size: float) -> void:
 	if under.call(p.position, 0.25) and p.dodging <= 0:
 		var off: float = (p.position - from).dot(side)
 		var way: Vector3 = side * (signf(off) if absf(off) > 0.05 else 1.0)
-		if not p.suit and not p.fall.helpless(): # out from under it, or you'd see it from the inside
+		if not p.suit and not p.fall.helpless(): # out from under the hand, or the player would see the hand from the inside
 			var goes: float = wide + 0.55 - absf(off)
 			var hit: Dictionary = arena.ray(p.position + Vector3.UP, p.position + Vector3.UP + way * (goes + 0.5), Arena.WORLD | Arena.FENCE)
 			p.position += way * (goes if not hit else maxf(p.position.distance_to(hit.position - Vector3.UP) - 0.5, 0))
@@ -1605,7 +1605,7 @@ func comes_down(t: Dictionary, size: float) -> void:
 
 # --- The claw ---
 
-# A chain runs out over you, and it hangs there, opens, and drops, in the way the finger went. The dark on the floor says where.
+# A chain runs out over the player, and the claw hangs there, opens, and drops, in the way the finger went. The dark on the floor says where.
 func do_claw(t: Dictionary, delta: float) -> bool:
 	var hand: StoneHand = t.hand
 	var p = arena.player
@@ -1632,7 +1632,7 @@ func do_claw(t: Dictionary, delta: float) -> bool:
 		t.free = t.t
 		if t.has("grip"):
 			return false
-	var m: Variant = t.get("mate") # a friend of yours it has, on their own machine
+	var m: Variant = t.get("mate") # a friend of the player's that the claw has, on the friend's own machine
 	if m != null and is_instance_valid(m) and t.t - WARNS.claw < CLAW.holds + 0.3 and (t.t - WARNS.claw < 0.6 or m.global_position.y > t.to.y + 0.25):
 		has_there(hand, m.global_position, m.global_basis.z * -1.0)
 		t.free = t.t
@@ -1646,7 +1646,7 @@ func do_claw(t: Dictionary, delta: float) -> bool:
 		sound("chain_out", hand.middle(), 0.7, 2)
 	return since > 1.5
 
-# It's down.
+# The claw is down.
 func claws(t: Dictionary) -> void:
 	var p = arena.player
 	sound("iron_land", t.to, 1.25, -4)
@@ -1680,14 +1680,14 @@ func claws(t: Dictionary) -> void:
 			if e.health > 0:
 				e.stagger(((e.position - t.to) * Vector3(1, 0, 1)).normalized(), 7)
 
-# In front of you, with its fingers round your collar, so you see what has you.
+# In front of the player, with the claw's fingers round the player's collar, so the player sees what has the player.
 func has_there(hand: StoneHand, at: Vector3, ahead: Vector3) -> void:
 	hand.out = 1.0
 	hand.close = 0.62 + 0.04 * sin(clock * 11)
 	hand.spread = 0.5
 	hand.home = StoneHand.pose(at + ahead * 0.98 + Vector3.UP * (1.42 + LONG * CLAW.size * 0.8), Vector3.DOWN - ahead * 0.3, -ahead)
 
-# Up, with your legs kicking, until you tear loose, somebody shoots it, or it has had enough of you.
+# Up, with the player's legs kicking, until the player tears loose, a player shoots the claw, or the claw has had enough of the player.
 func lifts_you(t: Dictionary, delta: float) -> void:
 	var p = arena.player
 	t.grip -= delta
@@ -1709,7 +1709,7 @@ func lifts_you(t: Dictionary, delta: float) -> void:
 
 # --- The dark ---
 
-# Every lamp dies, the furthest first. Then there's nothing, and nobody makes a sound. Fire a shot and it's over at once.
+# Every lamp dies, the furthest first. Then there's nothing, and nobody makes a sound. Fire a shot and the dark is over at once.
 func do_dark(t: Dictionary, delta: float) -> bool:
 	var p = arena.player
 	if arena.city.kaboom.sweeping() or arena.over:
@@ -1739,7 +1739,7 @@ func do_dark(t: Dictionary, delta: float) -> bool:
 				e.hark(LASTS.dark)
 	var since: float = t.t - WARNS.dark
 	if t.step < 3:
-		if p.flash_time > 0 and since > 0.25: # you see them for as long as that lasts
+		if p.flash_time > 0 and since > 0.25: # the player sees the zombies for as long as the flash lasts
 			t.step = maxi(t.step, 2)
 			since = LASTS.dark
 			t.t = WARNS.dark + since
@@ -1761,7 +1761,7 @@ func do_dark(t: Dictionary, delta: float) -> bool:
 	out.call(lerpf(0.5, 1.0, u) * (1.0 if u >= 1 or fmod(since, 0.13) < 0.08 else 0.35))
 	return u >= 1
 
-# Nobody saw it. They stand where they'd have been in a few steps, look at you, and none is close enough to touch you.
+# Nobody saw the zombies move. The zombies stand where a few steps would have brought the zombies, look at the player, and no zombie is close enough to touch the player.
 func nearer() -> void:
 	var people: Array = arena.coop.standing().values() if arena.coop else [arena.player.position]
 	if not people:
@@ -1791,7 +1791,7 @@ func crooked(into: Array, from: Vector3, to: Vector3, wide: float, many := 3) ->
 		into.append([was, next, wide])
 		was = next
 
-# Lines of light, all of them drawn as one: each of its own took too long when lightning strikes.
+# Lines of light, all drawn as one mesh: a mesh for each line took too long when lightning strikes.
 func strokes(all: Array, time: float) -> void:
 	var it := MultiMeshInstance3D.new()
 	it.multimesh = MultiMesh.new()
@@ -1809,11 +1809,11 @@ func strokes(all: Array, time: float) -> void:
 	var life := it.create_tween()
 	life.tween_callback(it.queue_free).set_delay(time)
 
-# Every machine makes these by itself.
+# Every machine makes the tower's sounds without help.
 func sound(what: String, at: Variant = null, pitch := 1.0, louder := 0.0) -> void:
 	quietly(arena.play.bind(what, at, pitch, louder))
 
-# What every machine shows by itself, and friends needn't be told.
+# What every machine shows without help, and friends needn't be told.
 func quietly(what: Callable) -> void:
 	var was: bool = arena.quiet
 	arena.quiet = true
@@ -1822,11 +1822,11 @@ func quietly(what: Callable) -> void:
 
 # --- On strings ---
 
-# A finger is on one of them, and wants it there. The first time it costs something.
+# A finger is on a zombie, and wants the zombie there. The first time costs something.
 func pull(e: Node3D, to: Vector3) -> void:
 	for t in touches.duplicate():
 		if t.what == "hold" and t.tag == e.tag:
-			if t.t >= LASTS.hold: # it had let go of this one. So once more
+			if t.t >= LASTS.hold: # the tower had let go of this zombie. So once more
 				if blood >= COSTS.hold and not t.spoiled:
 					end(t)
 					touches.erase(t)
@@ -1850,7 +1850,7 @@ func pull(e: Node3D, to: Vector3) -> void:
 func do_hold(t: Dictionary, delta: float) -> bool:
 	var e = t.get("who")
 	if not is_instance_valid(e) or e.health <= 0 or e.is_queued_for_deletion() or e.parts:
-		if t.t < 0.5 and not t.has("who"): # which one it is comes in a moment
+		if t.t < 0.5 and not t.has("who"): # which zombie the strings hold comes in a moment
 			return false
 		snap_strings(t)
 		return true
@@ -1898,7 +1898,7 @@ func lets_go(t: Dictionary) -> void:
 	if leads():
 		tell(["drops", t.id])
 
-# Whoever moves it makes it go there, around walls. Close to one of you it knows what to do by itself.
+# The machine that moves the zombie makes the zombie go there, around walls. Close to a player the zombie knows what to do without help.
 func steer(e: Node3D, to: Vector3, t: Dictionary) -> void:
 	if not arena.is_ours(e):
 		return
@@ -1907,7 +1907,7 @@ func steer(e: Node3D, to: Vector3, t: Dictionary) -> void:
 	if near_you or flat(to, e.position) < 0.5:
 		e.lost = 0.0 if near_you else 0.2
 		if not near_you:
-			e.harks = maxf(e.harks, 0.2) # it stands there, and waits
+			e.harks = maxf(e.harks, 0.2) # the zombie stands there, and waits
 		return
 	t.look = t.get("look", 0.0) - 1 / 60.0
 	if t.look <= 0:
@@ -1918,7 +1918,7 @@ func steer(e: Node3D, to: Vector3, t: Dictionary) -> void:
 	e.lost = 0.3
 	e.stray = ((t.get("next", to) - e.position) * Vector3(1, 0, 1)).normalized()
 
-# Four of them, from its hands, its head and its back.
+# Four strings, from the zombie's hands, head and back.
 func strings(e: Node3D) -> MultiMeshInstance3D:
 	var on := MultiMeshInstance3D.new()
 	on.multimesh = MultiMesh.new()
@@ -1945,7 +1945,7 @@ func follow(t: Dictionary, e: Node3D, delta: float) -> void:
 		hand.out = smoothstep(0, WARNS.hold, t.t) * t.under
 		hand.twitch = maxf(hand.twitch, 0.3)
 		over = over.lerp(hangs + Vector3.DOWN * 1.05 * hand.scale.x, t.under)
-	for k in 2: # its arms go up with them
+	for k in 2: # the zombie's arms go up with the strings
 		var i := 3 + k * 2
 		if arena.is_ours(e) and not e.armless(i) and not e.crawling:
 			e.turn(i, 2.3 + 0.35 * sin(clock * 6 + k * 2.4), 0, (k * 2 - 1) * (0.55 + 0.2 * sin(clock * 4.1 + k)), 0.7)
@@ -1993,12 +1993,12 @@ func cut(t: Dictionary) -> void:
 	if is_instance_valid(e) and e.health > 0 and arena.is_ours(e):
 		e.excite(0.0)
 		e.lost = 0.0
-		if t.spoiled: # it drops on its face
+		if t.spoiled: # the zombie drops face down
 			e.stagger(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), 5)
 
 func do_knock(t: Dictionary, _delta: float) -> bool:
-	var much: float = t.much # the first after a while is loud and close, the next ones less and less
-	if is_instance_valid(t.get("who")): # one of them jerks, as if somebody had pulled at it
+	var much: float = t.much # the first knock after a while is loud and close, the next knocks less and less
+	if is_instance_valid(t.get("who")): # a zombie jerks, as if the strings had been pulled
 		if t.step == 0:
 			t.step = 1
 			var e = t.who
@@ -2008,7 +2008,7 @@ func do_knock(t: Dictionary, _delta: float) -> bool:
 					e.hark(0.7)
 				sound(Arena.Sfx.Foley.CALLS.get(e.kind, "groan"), e.position + Vector3.UP * 1.5, e.throat * 1.4, 6 * much)
 		return t.t > 0.7
-	if not t.wall: # somebody walks there, towards you, and there's nobody
+	if not t.wall: # steps come towards the player, and nobody is there
 		if t.t > 0.1 + t.step * 0.52:
 			t.step += 1
 			var to: Vector3 = (arena.player.position - t.at) * Vector3(1, 0, 1)
@@ -2034,7 +2034,7 @@ func do_knock(t: Dictionary, _delta: float) -> bool:
 		arena.player.shake = maxf(arena.player.shake, clampf(0.1 + 0.4 * much - at.distance_to(arena.player.position) / 20, 0, 0.35))
 	return false
 
-# A bare foot, wet, and nobody in it. They don't use the places blood has (`splat`), or drumming on a phone would wipe the floor.
+# A bare foot, wet, and nobody above the foot. Footprints don't use the places blood has (`splat`), or drumming on a phone would wipe the floor.
 func footprint(at: Vector3, way: Vector3, left: bool) -> void:
 	if not prints:
 		prints = MultiMesh.new()
@@ -2064,7 +2064,7 @@ func footprint(at: Vector3, way: Vector3, left: bool) -> void:
 
 # --- Earth ---
 
-# Clods along a line, that lie in the floor until it has got to them. steel: a seam in a floor of a rig instead.
+# Clods along a line, that lie in the floor until the crack has got to the clods. steel: a seam in a floor of a rig instead.
 func crack(from: Vector3, to: Vector3, steel: bool) -> Dictionary:
 	var on := MultiMeshInstance3D.new()
 	on.multimesh = MultiMesh.new()
@@ -2081,7 +2081,7 @@ func crack(from: Vector3, to: Vector3, steel: bool) -> Dictionary:
 	var clods := []
 	var wander := 0.0
 	for i in int(long / (0.075 if not steel else 0.11)) + (22 if not steel else 0):
-		var end := i >= int(long / 0.075) and not steel # a heap where it breaks through
+		var end := i >= int(long / 0.075) and not steel # a heap where the hand breaks through
 		var there := randf_range(-0.7, 0.7) if end else float(i) / (long / (0.075 if not steel else 0.11)) * long
 		wander = clampf(wander + randfn(0, 0.09), -0.3, 0.3) if not steel else 0.0
 		var off := randfn(0, 0.34 if end else 0.13) + wander if not steel else randf_range(-0.09, 0.09)
@@ -2092,7 +2092,7 @@ func crack(from: Vector3, to: Vector3, steel: bool) -> Dictionary:
 		on.multimesh.set_instance_color(i, clods[i].color)
 		on.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), clods[i].at))
 	add_child(on)
-	var lit := MultiMeshInstance3D.new() # and what runs in its hand runs down there too
+	var lit := MultiMeshInstance3D.new() # and what runs in the tower's hand runs down there too
 	lit.multimesh = MultiMesh.new()
 	lit.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	lit.multimesh.mesh = on.multimesh.mesh
@@ -2112,7 +2112,7 @@ func crack(from: Vector3, to: Vector3, steel: bool) -> Dictionary:
 	on.add_child(lit)
 	return {on = on, clods = clods, steel = steel, lit = lit.multimesh, veins = veins}
 
-# far: how much of it has broken open.
+# far: how much of the crack has broken open.
 func heave(earth: Dictionary, far: float, _time: float, delta: float) -> void:
 	var copies: MultiMesh = earth.on.multimesh
 	for i: int in earth.veins.size():
@@ -2127,7 +2127,7 @@ func heave(earth: Dictionary, far: float, _time: float, delta: float) -> void:
 			c.up = 0.0
 		c.up = minf(c.up + delta, 0.6)
 		var u: float = c.up / 0.6
-		var hop: float = sin(minf(u * 1.35, 1) * PI) * 0.45 * c.high * float(not earth.steel) # it jumps, and settles crooked
+		var hop: float = sin(minf(u * 1.35, 1) * PI) * 0.45 * c.high * float(not earth.steel) # the clod jumps, and settles crooked
 		var stays: float = c.size.y * (0.32 if not earth.steel else 0.45)
 		copies.set_instance_transform(i, Transform3D((c.turn as Basis).rotated(Vector3.UP, u * c.high).scaled_local(c.size * minf(u * 5, 1)), c.at + Vector3.UP * (stays + hop)))
 
@@ -2147,7 +2147,7 @@ func rumble(t: Dictionary, delta: float) -> void:
 
 # --- Lamps ---
 
-# Which there are on this floor. Whatever it was doing on the last one is over.
+# Which lamps there are on this floor. Whatever the tower was doing on the last floor is over.
 func look_about() -> void:
 	var now: int = arena.level.get_instance_id()
 	if now != level:
@@ -2165,7 +2165,7 @@ func look_about() -> void:
 	if not lamps:
 		find_lamps()
 
-# Only adds to them. Those it knows stay as they are: one that lightning has put out looks like no lamp at all.
+# Only adds lamps. Lamps the tower knows stay as before: a lamp that lightning has put out looks like no lamp at all.
 func find_lamps() -> bool:
 	var before := lamps.size()
 	for l in lamps_on(view() if not hangs() else {node = arena.level, n = arena.wave, shell = arena.shell}):
@@ -2181,14 +2181,14 @@ func lamps_on(v: Dictionary) -> Array[Dictionary]:
 		return all
 	var shines: Material = Arena.glow(Color(Floors.theme(arena.tower_seed, v.n).lamp), 2.6)
 	var glows: Array = v.node.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.material_override == shines)
-	for light: OmniLight3D in v.node.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D and not n.get_script()): # those with one have a will of their own (memory.gd)
+	for light: OmniLight3D in v.node.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D and not n.get_script()): # lights with a script have a will too (memory.gd)
 		glows.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(light.position) < b.position.distance_squared_to(light.position))
 		if glows and glows[0].position.distance_to(light.position) < 2.6:
 			var out: Vector3 = (glows[0].position - light.position) * Vector3(1, 0, 1)
 			all.append({at = glows[0].global_position, out = out.normalized() if out.length() > 0.1 else Vector3.RIGHT, light = light, on = glows[0], off = null, energy = light.light_energy, of = null, dark = false, touched = false})
 	return all
 
-# Whether there's light in it, as far as the tower can help it: not when the power is out (goals.gd) or it has been shot down.
+# Whether there's light in the lamp, as far as the tower decides that: not when the power is out (goals.gd) or the lamp has been shot down.
 func lit(l: Dictionary) -> bool:
 	return is_instance_valid(l.light) and is_instance_valid(l.on) and not arena.rush.held.has(l.light) and (not l.of or l.of.mood != "dead" and not l.of.get("cut", false))
 
@@ -2201,13 +2201,13 @@ func show_lamp(l: Dictionary, on: bool, much := 1.0) -> void:
 	l.touched = true
 	l.light.light_energy = l.energy * much if on else 0.0
 	if l.of:
-		l.of.gripped = true # shell.gd leaves it alone meanwhile
+		l.of.gripped = true # shell.gd leaves the lamp alone meanwhile
 		l.on.visible = on
 		l.off.visible = not on
 	else:
 		l.on.material_override = Arena.glow(Color(Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).lamp), 2.6) if on else arena.slate
 
-# It lets go of one. Whatever else keeps it dark goes on doing that.
+# The tower lets go of a lamp. Whatever else keeps the lamp dark goes on doing so.
 func relight(l: Dictionary) -> void:
 	if not l.touched:
 		return
@@ -2225,7 +2225,7 @@ func relight(l: Dictionary) -> void:
 
 # --- The building breathes ---
 
-# All light goes up and down with it, dust falls when it breathes out, and doors that stand open move. Deeper the more it could do.
+# All light goes up and down with the breath, dust falls when the tower breathes out, and doors that stand open move. The more blood the tower has, the deeper the breath.
 func breathe(delta: float) -> void:
 	var deep := 0.5 + 0.5 * blood / FULL if leads() else 0.8
 	breath += delta * 1.15
@@ -2266,7 +2266,7 @@ func breathe(delta: float) -> void:
 
 # --- What the phone sees ---
 
-# All of the floor as it is now: walls, crates, doors, lamps, graves, and what stands there.
+# All of the floor as the floor is now: walls, crates, doors, lamps, graves, and what stands there.
 func floor_plan() -> String:
 	look_about()
 	var v := view()
@@ -2343,7 +2343,7 @@ func picture() -> PackedByteArray:
 			news.append([OPEN, arena.cell_center(c.x, c.y), 0])
 	if v.shell and v.shell.covered.size() != told_roof:
 		told_roof = v.shell.covered.size()
-		told_floor = -1 # it gets all of it again
+		told_floor = -1 # the phone gets the whole floor again
 	var out := PackedByteArray([Phone.PICTURE, int(get_tree().paused) | int(arena.over) << 1 | int(hangs()) << 2 | int(arena.wave == 0) << 3 | int(blind > 0) << 4 | int(spare <= 0 and arena.still_to_come() <= 0) << 5 | int(jokes > 0) << 6 | int(not trap.is_empty()) << 7,
 		roundi(blood * 40), clampi(roundi(lerpf(1.25, 0.42, arena.hud.dread) * 100), 0, 255), Phone.us.takes & 255, Phone.us.eaten & 255])
 	var place := func(at: Vector3) -> void:
@@ -2358,7 +2358,7 @@ func picture() -> PackedByteArray:
 		for id: int in arena.coop.mates:
 			var m: Node3D = arena.coop.mates[id]
 			if m.visible:
-				var back: Vector3 = m.parts[-1].global_basis.z # of their head
+				var back: Vector3 = m.parts[-1].global_basis.z # of the friend's head
 				hearts.append([id, m.global_position, atan2(back.x, back.z), m.health, m.down])
 	out.append(hearts.size())
 	for h: Array in hearts:
@@ -2375,7 +2375,7 @@ func picture() -> PackedByteArray:
 		out.append(maxi(KINDS.find(e.kind), 0) | int(e.crawling) << 4 | int(e.rising > 0) << 5 | int(held) << 6 | int(e.frenzy > 0) << 7)
 		place.call(e.position)
 		turned.call(e.rotation.y)
-	var off := 0 # and which of them it's holding
+	var off := 0 # and which lamps the tower is holding
 	var mine := 0
 	for i in mini(lamps.size(), 32) if not hangs() else 0:
 		off |= int(lamps[i].dark or not lit(lamps[i])) << i
@@ -2399,13 +2399,13 @@ func picture() -> PackedByteArray:
 
 # --- For friends ---
 
-# What the one who invited it says, and what we say to them. It comes from somebody else's computer.
+# What the player who invited the tower says, and what we say to friends. The message comes from another person's computer.
 func hear(from: int, v: Array) -> void:
 	var Coop = arena.Coop
 	if v.is_empty() or not v[0] is String:
 		return
 	var rest := v.slice(1)
-	if v[0] == "struck": # anybody can shoot it
+	if v[0] == "struck": # any player can shoot the hand
 		if Coop.fits(rest, [TYPE_INT]):
 			for t in touches:
 				if t.id == rest[0] and t.hand and not t.spoiled:
@@ -2422,13 +2422,13 @@ func hear(from: int, v: Array) -> void:
 		return
 	if v[0] == "here" and leads(): # there's only one
 		if here and Phone.us and Phone.us.held and arena.coop.net.me < from:
-			tell(["here", name_now]) # and that's mine
+			tell(["here", name_now]) # and that tower is mine
 			return
 		if Phone.us:
 			Phone.hang_up(true)
 		if here:
 			leaves()
-	elif here and leads() or v[0] == "here" and here and whose < from and whose in arena.coop.net.here: # two others have one each. That's over in a moment
+	elif here and leads() or v[0] == "here" and here and whose < from and whose in arena.coop.net.here: # two other friends have a tower each. The doubt is over in a moment
 		return
 	arena.quiet = true
 	match v[0]:
@@ -2474,7 +2474,7 @@ func hear(from: int, v: Array) -> void:
 # --- For the console and the tests: what a finger would do, near you and for free ---
 
 func try_out(what: String) -> bool:
-	if not here and leads(): # or friends wouldn't see any of it for the first seconds
+	if not here and leads(): # or friends wouldn't see any of the attack for the first seconds
 		tell(["here", name_now])
 	here = true
 	blood = FULL
@@ -2513,7 +2513,7 @@ func try_out(what: String) -> bool:
 			if arena.shell or arena.rig:
 				return false
 			var best: Array = []
-			for w: Vector2i in Floors.WAYS: # from whichever side it can reach you
+			for w: Vector2i in Floors.WAYS: # from whichever side the hand can reach the player
 				var out := Vector3(w.x, 0, w.y)
 				var from: Vector3 = p.position
 				while on_floor(from) != Vector3.INF:

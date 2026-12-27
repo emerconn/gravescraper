@@ -1,6 +1,6 @@
 extends MultiMeshInstance3D
-# Empty shells: out of the gun, down, two bounces, and then they lie there until there are MOST newer ones. Where and when each comes
-# down is worked out once, as it's thrown, and the shader does the rest, so a floor full of them costs nothing.
+# Empty shells: out of the gun, down, two bounces, and then the shells lie there until there are MOST newer shells. Where and when each shell comes
+# down is worked out once, when the shell is thrown, and the shader does the rest, so a floor full of shells costs nothing.
 const Bits := preload("res://game/bits.gd")
 const MOST := 360
 const G := 11.0
@@ -8,11 +8,11 @@ const LOOK := """
 shader_type spatial;
 render_mode skip_vertex_transform, shadows_disabled;
 """ + Bits.SHARED + """
-uniform float lowest = -1e6; // those on floors you've left are gone
+uniform float lowest = -1e6; // the shells on floors the player has left are gone
 uniform float highest = 1e6;
 varying vec3 light;
 void vertex() {
-	mat4 m = MODEL_MATRIX; // [how fast, when, long and thick and how high the ground is, where], and as custom: when it lands, dice, how fast it's still going then
+	mat4 m = MODEL_MATRIX; // [how fast, when, long and thick and how high the ground is, where], and as custom: when the shell lands, dice, how fast the shell is still going then
 	float age = now - m[1].x, lands = INSTANCE_CUSTOM.x, dice = INSTANCE_CUSTOM.y;
 	vec3 a = rnd(dice), b = rnd(dice + 5.0), v = m[0].xyz, at;
 	float up = INSTANCE_CUSTOM.z, second = 2.0 * up / 11.0, third = second * 0.4, whole = lands + second + third;
@@ -25,7 +25,7 @@ void vertex() {
 		at += along * min(t, second + third);
 		if (t < second) at.y += up * t - 5.5 * t * t;
 		else if (t < second + third) { float s = t - second; at.y += up * 0.4 * s - 5.5 * s * s; }
-		at += along * 0.35 * (1.0 - exp(-max(t - second - third, 0.0) * 6.0)); // it rolls a little
+		at += along * 0.35 * (1.0 - exp(-max(t - second - third, 0.0) * 6.0)); // the shell rolls a little
 	}
 	float left = max(whole - age, 0.0), yaw = b.x * TAU + left * 7.0 * (b.y - 0.5), pitch = left * mix(14.0, 26.0, b.z);
 	vec3 z = vec3(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch)), x = normalize(cross(vec3(0.0, 1.0, 0.0), vec3(cos(yaw), 0.0, sin(yaw)))), y = cross(z, x);
@@ -35,7 +35,7 @@ void vertex() {
 	} else {
 		vec3 n = x * NORMAL.x + y * NORMAL.y + z * NORMAL.z;
 		at.y += m[2].y * 0.5;
-		float near = min(1.0, 0.45 + age * 1.4); // right beside your eyes it would be as big as a bottle
+		float near = min(1.0, 0.45 + age * 1.4); // right beside the player's eyes the shell would be as big as a bottle
 		at += x * VERTEX.x * m[2].y * near + y * VERTEX.y * m[2].y * near + z * VERTEX.z * m[2].x * near;
 		light = flared(at, n, 0.2);
 		VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
@@ -50,7 +50,7 @@ void fragment() {
 	SPECULAR = 0.9;
 }
 """
-# long and thick in metres, colour, how fast it's thrown out. Not their real size, or you'd never see one
+# long and thick in metres, colour, how fast the shell is thrown out. Bigger than real shells, or the player would never see a shell
 const ALL := {
 	pistol = [0.055, 0.022, "d2a24a", 2.4], smg = [0.055, 0.022, "d2a24a", 3.0], rifle = [0.085, 0.024, "c4954a", 3.2], minigun = [0.1, 0.028, "c4954a", 3.6], drone = [0.05, 0.02, "d2a24a", 2.0], cannon = [0.2, 0.06, "b98b3c", 3.0]}
 var arena: Node3D
@@ -73,7 +73,7 @@ static func shell() -> ArrayMesh:
 			tool.add_vertex(box[Mesh.ARRAY_VERTEX][k] * part[0] + Vector3.BACK * part[1])
 	return tool.commit()
 
-# Out of this gun, at a place, to its right, while whoever holds it moves. Returns when you hear it land, or -1 if it never does.
+# Out of this gun, at a place, to the gun's right, while the shooter moves. Returns when the player hears the shell land, or -1 if the shell never does.
 func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO, audible := true) -> float:
 	if arena.wave != floor_now: # up or down
 		floor_now = arena.wave
@@ -82,11 +82,11 @@ func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO, audible
 	var v: Vector3 = (right * randf_range(0.7, 1.1) + Vector3.UP * randf_range(0.6, 1.0) + right.cross(Vector3.UP) * randf_range(-0.35, 0.15)) * of[3] + speed * 0.8
 	var level := Vector3(v.x, 0, v.z)
 	var wall: Dictionary = arena.ray(at, at + level * 0.9, arena.WORLD)
-	if wall: # it drops at the foot of it
+	if wall: # the shell drops at the foot of the wall
 		v = level * (maxf(at.distance_to(wall.position) - 0.1, 0) / maxf(level.length() * 0.9, 0.01)) + Vector3.UP * v.y
 	var lands := 0.8
 	var ground := {}
-	for i in 2: # where it comes down depends on how high it is there
+	for i in 2: # where the shell comes down depends on how high the ground is there
 		var over := at + Vector3(v.x, 0, v.z) * lands
 		ground = arena.ray(over + Vector3.UP * 0.1, over + Vector3.DOWN * 14, arena.SOLID)
 		if not ground:
@@ -109,7 +109,7 @@ func clink(cue: String, at: Vector3, floor_number: int) -> void:
 	if at.distance_squared_to(arena.player.camera.global_position) < 484:
 		arena.play(cue, at)
 
-# Those that lie between these heights are still there.
+# Shells that lie between the two heights are still there.
 func only(low: float, high: float) -> void:
 	swarm.look.set_shader_parameter("lowest", low)
 	swarm.look.set_shader_parameter("highest", high)

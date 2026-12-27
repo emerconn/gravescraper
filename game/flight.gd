@@ -1,15 +1,15 @@
 extends RefCounted
-# You're the thing that's thrown. The gravity gun has nothing in it and points at something right before you: it kicks you away from
-# that, over their heads, over a wall, out over the street and back (`kicks`). Or a friend points theirs at you: you hang there on a
-# rope of light, go on shooting, and fly where they aim, boots first, through everybody on the way (`lifted`, `thrown`). You always
-# come down hard, on one knee and a fist (Fall.lands), and those around you go over.
+# The player gets thrown. The gravity gun is empty and points at something right before the player: the gun kicks the player away from
+# the wall or floor there, over the enemies' heads, over a wall, out over the street and back (`kicks`). Or a friend points a gravity gun at the player: the player hangs there on a
+# rope of light, goes on shooting, and flies where the friend aims, boots first, through every enemy on the way (`lifted`, `thrown`). The player always
+# comes down hard, on one knee and a fist (Fall.lands), and the enemies around the player go over.
 #
-# how: lifted (a friend has you), flies (straight, where they aimed), leaps (through the air, as you fall). Empty on your feet.
-# Whatever interrupts it, you fall on as you were (`let_go`), so nobody can stop in the air, on top of a wall or over the street: only
-# `lands`, `catches` (the edge, edge.gd) and `goes_down` (past it) end it.
+# how: lifted (a friend has the player), flies (straight, where the friend aimed), leaps (through the air, as the player falls). Empty on the player's feet.
+# Whatever interrupts the flight, the player falls on as before (`let_go`), so no player can stop in the air, on top of a wall or over the street: only
+# `lands`, `catches` (the edge, edge.gd) and `goes_down` (past the edge) end the flight.
 #
-# With friends: who's thrown moves themselves, as always. The thrower only says "lift" (whom), "throw" (where to), and where you hang
-# is worked out here from where their gun points, which you're told anyway. `ropes` says who holds whom, for everybody's screen.
+# With friends: the thrown player's game moves the thrown player, as always. The thrower only says "lift" (which player), "throw" (where to), and where the lifted player hangs
+# is worked out here from where the thrower's gun points, which every game is told anyway. `ropes` says which player holds which player, for every screen.
 
 const Arena := preload("res://game/arena.gd")
 const FLAT := Vector3(1, 0, 1)
@@ -17,22 +17,22 @@ const LOOSE := Arena.SOLID | Arena.ROOF # what stops you up there: no fence
 const KICK := {near = 2.7, far = 4.6, out = 9.0, speed = 13.8, weak = 0.72, least = 6.4, saves = 20.0, deep = 9.0} # near: metres to what you kick off, far: to a boss, out: over the street. least: always up that fast. deep: metres you've fallen, and you can't get back up
 const THROWN := 27.0 # metres a second
 const AMONG := 21.0 # and with a crowd in the way, so there's time to swing something and to scream
-const FAR := 26.0 # metres they can throw you
-const REACH := 22.0 # and from where they can pick you up
-const HANGS := 3.0 # metres before them,
-const HIGHER := 0.6 # and above where they point, so you hang over the heads of the crowd
+const FAR := 26.0 # metres a friend can throw the player
+const REACH := 22.0 # and from where a friend can pick the player up
+const HANGS := 3.0 # metres before the friend,
+const HIGHER := 0.6 # and above where the friend points, so the player hangs over the heads of the crowd
 const WEARS := 5.0 # seconds, and the rope of light gets thin and flickers,
-const HOLDS := 7.5 # and then it breaks. Nobody hangs up there and shoots for ever
+const HOLDS := 7.5 # and then the rope breaks. Nobody hangs up there and shoots for ever
 const STEERS := {flies = 9.0, leaps = 7.0, most = 7.4, out = 10.0} # metres a second, and then metres a second squared. most: how fast you get by steering
 const CLAWS := 24.0 # metres a second squared, back to the stone, unless you really want to go
 const RISES := 0.42 # seconds in which your head comes up after a kick, and your body turns to where you'll come down
 const GRAVITY := 18.0
 const LOOSE_IN := 1.0 # seconds of kicking about and you're free
-const BOOTS := {flies = 120, leaps = 60, lands = 45, under = 130} # what they do to them. They grow with the floors
-const BURSTS := 2 # and the first ones a thrown friend hits come apart, on any floor
-const AROUND := 2.7 # metres from you, and they go over
-const ARMS := 1.9 # metres from the edge, and you still get a hand on it
-const CLEARS := {near = 3.6, far = 7.0, safe = 2.6} # metres: when you come up over the edge among those who waited for you, so many go down and the others back off. And seconds nobody hurts you
+const BOOTS := {flies = 120, leaps = 60, lands = 45, under = 130} # what the boots do to enemies. The numbers grow with the floors
+const BURSTS := 2 # and the first enemies a thrown friend hits come apart, on any floor
+const AROUND := 2.7 # metres from the player, and enemies go over
+const ARMS := 1.9 # metres from the edge, and the player still gets a hand on the edge
+const CLEARS := {near = 3.6, far = 7.0, safe = 2.6} # metres: when the player comes up over the edge among the enemies that waited there, so many go down and the other enemies back off. And seconds nobody hurts the player
 const DENTS := 6 # broken places that stay
 const GLOW := "b06bff"
 const LINKS := 9
@@ -40,14 +40,14 @@ const COILS := 7 # links round your chest
 
 var me: CharacterBody3D
 var arena: Node3D
-var clears := false # you come up over the edge of the tower, and those who waited for you there give way
+var clears := false # the player comes up over the edge of the tower, and the enemies that waited there give way
 var how := ""
 var t := 0.0
 var way := Vector3.ZERO # which way you go
 var by := -1 # the friend who has you, or threw you
-var anchor := Vector3.INF # where you hang, if it isn't a friend who has you (the console, the tests)
+var anchor := Vector3.INF # where the player hangs, if no friend has the player (the console, the tests)
 var goals: Array = []
-var solid := true # the last of them is on something
+var solid := true # the last of the goals is on something solid
 var met: Array = [] # who you've hit on the way
 var pushed := Vector3.ZERO # how far you've steered away from where you were sent
 var struggles := 0.0 # how close you are to being free, 0-1
@@ -55,26 +55,26 @@ var works := 0.0 # how much your legs do
 var level: Node3D
 var stuck := 0
 var fell := 0.0 # how fast, just before you came down
-var kept_out := 0.0 # seconds until somebody can pick you up again
+var kept_out := 0.0 # seconds until a friend can pick the player up again
 var tilt := Vector3.ZERO # of your head
 var stops := false # you're there
 var fast := THROWN
-var let_up := false # you've let go of the key that takes you out over the street, so when you press it again you mean it
+var let_up := false # the player has let go of the key that leads out over the street, so when the player presses the key again the player means the street
 var turn_left := 0.0 # radians your body still turns you by
-var looks_up := INF # how far your head comes up by itself, or INF
+var looks_up := INF # how far the player's head comes up alone, or INF
 var turned := 1.0 # share of that
 var looked := -INF # where your head was a step ago
 # The one you have
 var holding := -1
 var held_for := 0.0
-var seen := false # they really hang there
-var threw := -1 # whom you've just thrown, and when
+var seen := false # the friend really hangs there
+var threw := -1 # the friend the player has just thrown, and when
 var threw_at := -9.0
-var ropes := {} # who has whom, all of you: number, number
+var ropes := {} # which player has which player, for all players: number, number
 var beams := {} # and what you see of that
 var clock := 0.0
 var since := {} # and for how long: number, seconds
-var glows := {} # and the light under them
+var glows := {} # and the light under the hanging players
 var dents: Array = [] # where you've broken the floor
 
 func _init(player: CharacterBody3D) -> void:
@@ -95,22 +95,22 @@ func wind() -> float:
 
 # --- You kick yourself off something ---
 
-# What you'd be kicked away from now, or nothing: a wall, a crate, the floor, a boss. One of the ordinary ones in between is
-# somebody to pick up instead. Only once for each time you're in the air, unless there's nothing but the street under you.
+# What the player would be kicked away from now, or nothing: a wall, a crate, the floor, a boss. An ordinary enemy in between is
+# an enemy to pick up instead. Only once for each time the player is in the air, unless there's nothing but the street below.
 func off_what() -> Dictionary:
 	arena = me.arena
 	if arena.over or me.down or me.suit or me.fall.helpless() or not me.fall.armed() or how in ["lifted", "flies"] or holding >= 0 or me.caught or me.smith.stone != null or arena.rest.holds_some():
 		return {}
 	var from := eyes()
 	var outside: bool = me.edge.how != "" or how != "" and not over_roof(from)
-	if how == "leaps" and not outside or me.edge.how in ["over", "up"] or how == "" and not me.holds.free_for("lifted") or me.ledge.over > 0 or whom() >= 0: # leaning out it plucks them off the wall (debt.gd)
+	if how == "leaps" and not outside or me.edge.how in ["over", "up"] or how == "" and not me.holds.free_for("lifted") or me.ledge.over > 0 or whom() >= 0: # leaning out the gravity gun plucks climbers off the wall (debt.gd)
 		return {}
 	var dir: Vector3 = me.aim_way()
-	if me.smith.has("stone") and not outside and dir.y > -0.9 and dir.y < -0.1: # the floor is where that one gets its gravestones. Steeper than this and it's your own boots
+	if me.smith.has("stone") and not outside and dir.y > -0.9 and dir.y < -0.1: # the floor is where the gun with the stone part gets the gravestones. Steeper than this and the player points at the player's own boots
 		return {}
 	var reach: float = KICK.out if outside else KICK.far
 	var hit: Dictionary = arena.ray(from, from + dir * reach, LOOSE | Arena.ENEMY)
-	if not hit: # hanging there or falling, it's the side of the tower, or the air itself
+	if not hit: # for a player who hangs there or falls, the side of the tower, or the air
 		return {at = from + dir * 2, normal = -dir, much = 1.0} if me.edge.how == "falls" or me.edge.how == "hangs" and dir.y < -0.35 else {}
 	var gap := from.distance_to(hit.position)
 	var who: Variant = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
@@ -139,7 +139,7 @@ func down_at(speed: Vector3) -> Vector3:
 	return me.position + speed * FLAT * maxf(2 * speed.y / GRAVITY, 0.1)
 
 # You've been staring at the floor to do this. Now your head comes up, and if there's anybody where you'll come down, your body
-# turns round to them, so you see their faces come up under your boots.
+# turns round to the enemies, so the player sees the enemies' faces come up under the boots.
 func looks_there(speed: Vector3) -> void:
 	var there := down_at(speed)
 	var flat := (there - me.position) * FLAT
@@ -157,7 +157,7 @@ func looks_there(speed: Vector3) -> void:
 	elif flat.length() <= 2.0:
 		looks_up = maxf(-0.8, me.camera.rotation.x)
 
-# You come up over the edge and over their heads. Your body doesn't turn you round to them: it did, and that felt wrong (the user).
+# The player comes up over the edge and over the enemies' heads. The body doesn't turn the player round to the enemies: the body once did, and that turn felt wrong (the user).
 func keeps_looking() -> void:
 	turned = 0.0
 	turn_left = 0.0
@@ -171,12 +171,12 @@ func kicks(off: Dictionary) -> void:
 	if from:
 		var last: Variant = me.get("last") # how you die (last.gd)
 		if from == "falls" and last and last.how == "falls":
-			if last.fell() > KICK.deep: # too far down to get back up: it pushes you to the wall, and slows you down
+			if last.fell() > KICK.deep: # too far down to get back up: the kick pushes the player to the wall, and slows the player down
 				last.speed += -dir * 15
 				splash(off, 0.0)
 				return
 			last.gets_off()
-		if from == "falls": # as much as it takes to get back up there, if you know where to point it
+		if from == "falls": # as much as the player needs to get back up there, if the player knows where to point the gun
 			speed = clampf(sqrt(2 * GRAVITY * maxf(me.edge.top(me.edge.s).y - me.edge.eyes.y + 2.2, 0)) * 1.12, speed, KICK.saves)
 		off_the_edge()
 	if from == "falls":
@@ -191,12 +191,12 @@ func kicks(off: Dictionary) -> void:
 	splash(off, 0.7 if from == "" else 0.0)
 	if off.has("who"):
 		blow(off.who, dir, BOOTS.leaps, false)
-		off.who.grab(off.at) # that gun slows it down, as ever
-	for e in arena.near(off.at, 2.2): # and whoever stands there gets it
+		off.who.grab(off.at) # the gravity gun slows the boss down, as ever
+	for e in arena.near(off.at, 2.2): # and every enemy that stands there gets hurled
 		if not e.boss and can_hit(e):
 			arena.hurl(e, (e.position - me.position) * FLAT + dir * FLAT, 9)
 
-# What it does to you, and to what it points at.
+# What the kick does to the player, and to what the gun points at.
 func splash(off: Dictionary, much: float) -> void:
 	var to: Vector3 = -me.aim_way()
 	me.shake = maxf(me.shake, 0.9)
@@ -214,7 +214,7 @@ func splash(off: Dictionary, much: float) -> void:
 	flash.fastest = 9
 	flash.life = 0.5
 
-# The sawed-off, both barrels, with nothing under your feet: it throws you about a little.
+# The sawed-off, both barrels, with nothing under the player's feet: the shot throws the player about a little.
 func recoils(id: String) -> void:
 	if id != "sawed_off" or me.is_on_floor() or me.in_air < 0.08 or how == "flies" or me.edge.how:
 		return
@@ -248,7 +248,7 @@ func begins(what: String) -> bool:
 
 # --- A friend has you ---
 
-# They say so. false: something stronger has you, or you've only just got away.
+# The friend says so. false: something stronger has the player, or the player has only just got away.
 func lifted(who: int, at := Vector3.INF) -> bool:
 	arena = me.arena
 	if arena.over or me.down or me.suit or kept_out > 0 or arena.coop and arena.coop.busy or not me.holds.free_for("lifted") and how == "":
@@ -265,7 +265,7 @@ func lifted(who: int, at := Vector3.INF) -> bool:
 	struggles = 0.0
 	works = 1.0
 	if fresh:
-		me.safe = maxf(me.safe, 0.5) # whoever was just about to hit you misses
+		me.safe = maxf(me.safe, 0.5) # an enemy that was just about to hit the player misses
 		me.velocity.y = maxf(me.velocity.y, 3.0)
 		me.body.speed += Vector3(0, -1.6, 0)
 		me.neck.speed += Vector3(1.6, 0, [-1.6, 1.6].pick_random())
@@ -274,7 +274,7 @@ func lifted(who: int, at := Vector3.INF) -> bool:
 		arena.play("gun_gravity", null, 0.8, -8)
 	return true
 
-# Where you hang: before their gun, wherever that points. Never in the floor.
+# Where the player hangs: before the friend's gun, wherever the gun points. Never in the floor.
 func hangs_at() -> Vector3:
 	var at := anchor
 	if by >= 0 and arena.coop and arena.coop.mates.has(by):
@@ -284,7 +284,7 @@ func hangs_at() -> Vector3:
 		at.y = maxf(at.y, arena.level.position.y + 2.0) if not arena.rig else at.y
 	return at
 
-# From out there the roof is in the way: up beside it first, and then in over the stone, or through the window.
+# From out there the roof is in the way: up beside the roof first, and then in over the stone, or through the window.
 func past_the_stone(to: Vector3) -> Vector3:
 	var here := me.position
 	if not over_roof(to) or over_roof(here) and here.y > level.position.y - 0.4 or arena.rig and arena.rig.holds(here):
@@ -303,7 +303,7 @@ func has_you() -> bool:
 	var m: Variant = arena.coop.mates.get(by) if arena.coop else null
 	return m != null and m.visible and m.stands() and m.held.begins_with("gravity") and m.global_position.distance_to(me.position) < REACH + 6
 
-# They let go, or lose you.
+# The friend lets go, or loses the player.
 func dropped() -> void:
 	if how != "lifted":
 		return
@@ -329,7 +329,7 @@ func snaps(at: Vector3) -> void:
 		bits.fastest = 6.0
 		bits.life = 0.7
 
-# Off you go, boots first, by way of these points.
+# Off the player goes, boots first, by way of `points`.
 func thrown(points: Array, on_something: bool, from: Vector3) -> void:
 	if how != "lifted":
 		return
@@ -349,7 +349,7 @@ func thrown(points: Array, on_something: bool, from: Vector3) -> void:
 	arena.play("whip", null, 0.6, 5)
 	arena.play_for_all("pain", middle(), 1.3, 1)
 
-# How many of them you'll go through.
+# How many enemies the player will go through.
 func in_the_way() -> int:
 	return arena.near((middle() + goals[-1]) / 2, middle().distance_to(goals[-1]) / 2 + 1).filter(func(e) -> bool:
 		return can_hit(e) and Geometry3D.get_closest_point_to_segment(e.middle(), middle(), goals[-1]).distance_to(e.middle()) < 1.3).size()
@@ -369,7 +369,7 @@ func path(points: Array, from: Vector3) -> Array:
 			return [over] + points
 	return points.duplicate()
 
-# They aim off the roof, not at what stands around it.
+# The friend aims off the roof, not at what stands around the roof.
 func over_parapet() -> void:
 	if solid or arena.shell:
 		return
@@ -386,7 +386,7 @@ func over_parapet() -> void:
 				return
 		from = to
 
-# If there's one on the way you go through its middle, and not against what's under it.
+# If there's a window on the way the player goes through the middle of the window, and not against the wall below.
 func through_window() -> void:
 	if not arena.shell or goals.size() > 1:
 		return
@@ -426,7 +426,7 @@ func moves(speed: Vector3, wants: Vector3, delta: float) -> Vector3:
 		"flies": return fly(wants, delta)
 	var out := not over_roof(me.position)
 	var flat := speed * FLAT
-	if arena.over: # that's only your body
+	if arena.over: # only the player's body is left
 		wants = Vector3.ZERO
 	var before := flat.length()
 	flat += wants.limit_length(1) * float(STEERS.out if out else STEERS.leaps) * delta
@@ -435,14 +435,14 @@ func moves(speed: Vector3, wants: Vector3, delta: float) -> Vector3:
 		var r := rim(8.0)
 		var outward: float = wants.dot(r.e.off) if r else 0.0
 		let_up = let_up or outward < 0.3
-		# You go no further than you must, and claw for the stone: down along it at arm's length, where your hand finds it. A key you
+		# The player goes no further than the player must, and claws for the stone: down along the wall at arm's length, where the hand finds the stone. A key the player
 		# held anyway when you went doesn't count, only one you press out there.
 		if r and not (outward > 0.3 and let_up and by < 0 and anchor == Vector3.INF):
 			var goes: float = flat.dot(r.e.off)
 			var along: Vector3 = flat - r.e.off * goes
 			goes = move_toward(goes, clampf((0.9 - r.gap) * 4, -5, 5) if outward > -0.3 else -7.0, CLAWS * delta)
 			flat = r.e.off * goes + along.limit_length(maxf(along.length() - 20 * delta, 3))
-	speed = flat.limit_length(20) + Vector3.UP * speed.y + arena.lean.down * GRAVITY * delta # on a floor that leans that's downhill
+	speed = flat.limit_length(20) + Vector3.UP * speed.y + arena.lean.down * GRAVITY * delta # on a leaning floor this pulls downhill
 	way = speed.normalized()
 	return speed
 
@@ -461,7 +461,7 @@ func hang(speed: Vector3, wants: Vector3, delta: float) -> Vector3:
 		shakes_loose()
 		return speed
 	var to := past_the_stone(hangs_at()) - (me.position + Vector3.UP * 1.1) + Vector3(sin(t * 1.3) * 0.12, sin(t * 1.9) * 0.14, cos(t * 1.1) * 0.12)
-	speed += (to * 38 - speed * 6.5) * delta # you're a weight on a rope: late, past it, and back
+	speed += (to * 38 - speed * 6.5) * delta # the player is a weight on a rope: late, past the goal, and back
 	return speed.limit_length(16)
 
 func fly(wants: Vector3, delta: float) -> Vector3:
@@ -492,7 +492,7 @@ func after(delta: float) -> void:
 		rams()
 	if how == "":
 		return
-	if arena.over: # you're dead, and that's how you come down
+	if arena.over: # the player is dead, and comes down like this
 		if how == "leaps" and me.is_on_floor():
 			drops_dead()
 		return
@@ -505,7 +505,7 @@ func after(delta: float) -> void:
 				crash(hit.get_position(), hit.get_normal())
 			elif not over_roof(me.position) and over_roof(me.position - speed * delta * 1.5) and catches(true):
 				pass
-			elif not solid and not over_roof(me.position): # they missed, and it lets go of you out there
+			elif not solid and not over_roof(me.position): # the friend missed, and the light lets go of the player out there
 				goes_on(way * 9)
 			elif stops:
 				if solid:
@@ -538,7 +538,7 @@ func drops_dead() -> void:
 	me.velocity *= 0.3
 	ends()
 
-# What you ran into, if it stops you.
+# What the player ran into, if the hit stops the player.
 func meets() -> KinematicCollision3D:
 	for i in me.get_slide_collision_count():
 		var c := me.get_slide_collision(i)
@@ -561,14 +561,14 @@ func bumps() -> void:
 	if arena.shell:
 		arena.shell.wear(me.position + Vector3.UP * 2.2, 70)
 
-# A wall, a crate, the floor: it breaks where you hit it, and you come down.
+# A wall, a crate, the floor: the stone breaks where the player hits, and the player comes down.
 func crash(at: Vector3, normal: Vector3) -> void:
 	arena.play_for_all("crater", at, 1.05, -2)
-	if normal.y <= 0.6: # or that's `lands`
+	if normal.y <= 0.6: # or `lands` does the ring
 		ring(at, normal, 1.0)
 	me.shake = maxf(me.shake, 1.6)
 	for e in arena.near(me.position, 2.1):
-		if can_hit(e) and (normal.y <= 0.6 or e.boss or e.kind == "brute"): # the others on the floor get it from `lands`
+		if can_hit(e) and (normal.y <= 0.6 or e.boss or e.kind == "brute"): # the other enemies on the floor get the blow from `lands`
 			blow(e, way, BOOTS.flies)
 	fell = 13.0
 	if normal.y > 0.6:
@@ -583,7 +583,7 @@ func crash(at: Vector3, normal: Vector3) -> void:
 	arena.play("winded_hit", null, 1.0)
 	goes_on(normal * 2.6 + Vector3.UP * 1.2)
 
-# --- Whoever is in your way ---
+# --- Enemies in the player's way ---
 
 func can_hit(e: Node3D) -> bool:
 	return e not in met and e.rising <= 0 and not e.thrown and not e.parts and not e.clutch and e.health > 0 and not me.holds.keeps(e)
@@ -592,10 +592,10 @@ func rams() -> void:
 	var flat := (me.velocity * FLAT).normalized()
 	var stats: Dictionary = me.weapon().stats
 	var blade: bool = stats.get("mode") == "swing" and not me.hands_full() and not me.weapon().has("away")
-	if arena.later.size() > 3: # they've still got work with the last ones
+	if arena.later.size() > 3: # `later` still has work with the last enemies
 		return
 	for e in arena.near(me.position, 1.55 if not blade else 2.3):
-		if not can_hit(e) or how == "leaps" and e.position.y < me.position.y - 1.2 and me.velocity.y > -3: # over his head
+		if not can_hit(e) or how == "leaps" and e.position.y < me.position.y - 1.2 and me.velocity.y > -3: # over the enemy's head
 			continue
 		if blade and not e.boss and e.kind != "brute":
 			cuts(e, stats, flat if flat else Vector3.UP)
@@ -611,9 +611,9 @@ func rams() -> void:
 				met.append(id)
 				arena.coop.net.tell("knock", [id, flat])
 
-# With a blade in your hands it goes through everybody you fly past.
+# With a blade in the player's hands the blade goes through every enemy the player flies past.
 func cuts(e: Node3D, stats: Dictionary, to: Vector3) -> void:
-	if met.all(func(x: Variant) -> bool: return typeof(x) == TYPE_INT): # it's held out for that. Friends are numbers, and don't ask what the others are: they may be gone
+	if met.all(func(x: Variant) -> bool: return typeof(x) == TYPE_INT): # the blade is held out for the cut. Friends are numbers, and don't ask what the other entries are: the enemies may be gone
 		me.slash_from = Transform3D(me.gun.basis.orthonormalized(), me.gun.position)
 		me.slash = 0
 		me.combo = me.ONE_ARC
@@ -636,7 +636,7 @@ func blow(e: Node3D, to: Vector3, hurts: int, bounces := true) -> void:
 	if e.giant:
 		e.bash(me.position)
 		e.hurt(hurts)
-	elif e.boss or e.kind == "brute": # off his chest, and he goes down on a knee
+	elif e.boss or e.kind == "brute": # off the enemy's chest, and the enemy goes down on a knee
 		e.hurt(hurts)
 		e.stagger(to, 13)
 		e.sag.speed.y -= 7
@@ -660,7 +660,7 @@ func blow(e: Node3D, to: Vector3, hurts: int, bounces := true) -> void:
 
 # --- Down again ---
 
-# Whether that's somewhere to stay. On top of a wall, a parapet or a ceiling your boots slip, towards the nearest floor.
+# Whether the player can stay there. On top of a wall, a parapet or a ceiling the boots slip, towards the nearest floor.
 func stands_well() -> bool:
 	var c: Vector2i = arena.cell_of(me.position)
 	var high: float = me.position.y - level.position.y
@@ -708,11 +708,11 @@ func lands() -> void:
 	ends()
 	if room:
 		gives_way(at)
-	if me.holds.has("throat"): # and he comes down under you
+	if me.holds.has("throat"): # and the enemy held by the throat comes down under the player
 		var e: Node3D = me.holds.on.throat.it
 		me.holds.drop("throat")
 		arena.hurl(e, -me.basis.z, 6, int(BOOTS.under * sqrt(e.toughness(arena.wave))))
-	if hard < 0.42: # they only let you down
+	if hard < 0.42: # the friend only let the player down
 		return
 	me.velocity = Vector3.ZERO
 	me.fall.lands(hard, speed)
@@ -723,7 +723,7 @@ func lands() -> void:
 	me.shake = maxf(me.shake, 1.0 + 0.6 * hard)
 	if not room:
 		arena.play_for_all("crater", at, 0.95 if not mine else 1.1, -4)
-	ring(at + me.basis * Vector3(me.fall.side() * 0.12, 0, -0.75), Vector3.UP, hard) # before you, where you see it
+	ring(at + me.basis * Vector3(me.fall.side() * 0.12, 0, -0.75), Vector3.UP, hard) # before the player, where the player sees the ring
 	for e in arena.near(at, AROUND * minf(hard, 1.15)):
 		if e.giant or not can_hit(e):
 			continue
@@ -735,7 +735,7 @@ func lands() -> void:
 		else:
 			arena.hurl(e, out if out.length() > 0.1 else speed * FLAT, 10, int(hurts * sqrt(e.toughness(arena.wave))))
 
-# You've come up over the edge, and there's a ring of floor around you with nobody in it.
+# The player has come up over the edge, and there's a ring of floor around the player with no enemy inside.
 func gives_way(at: Vector3) -> void:
 	me.safe = maxf(me.safe, CLEARS.safe)
 	arena.play_for_all("vault_land", at)
@@ -748,8 +748,8 @@ func gives_way(at: Vector3) -> void:
 		else:
 			e.stagger(out.normalized(), 8)
 
-# The floor breaks where your knee and your fist hit it: dust in a ring, cracks that bend and branch, and on a solid floor its slabs
-# tip up. Everybody's machine makes its own from the same number.
+# The floor breaks where the player's knee and fist hit: dust in a ring, cracks that bend and branch, and on a solid floor the slabs
+# tip up. Every player's machine makes the same ring from the same number.
 func ring(at: Vector3, normal: Vector3, much: float) -> void:
 	var seed := randi() & 0xffffff
 	if arena.coop:
@@ -769,7 +769,7 @@ func broken(at: Vector3, normal: Vector3, much: float, seed := randi()) -> void:
 	var dark := Arena.matte(Color("17130f"))
 	var shades := [0.5, 0.68, 0.85, 1.1].map(func(k: float) -> Material: return Arena.matte(Color(stone.r * k, stone.g * k, stone.b * k).clamp()))
 	var all := []
-	# Bent pieces, each a little higher than the last, or they flicker.
+	# Bent pieces, each a little higher than the last, or the pieces flicker.
 	var line := func(from: Vector3, way: Vector3, long: float, wide: float) -> bool:
 		var to := from + way * long
 		if arena.ray(at + to + normal * 0.15, at + to - normal * 0.15, Arena.WORLD).is_empty(): # past an edge
@@ -786,11 +786,11 @@ func broken(at: Vector3, normal: Vector3, much: float, seed := randi()) -> void:
 			if not line.call(here, way, long, wide):
 				break
 			here += way * long
-			if k > 0 and rng.randf() < 0.45: # and a small one leaves it
+			if k > 0 and rng.randf() < 0.45: # and a small crack leaves the big crack
 				line.call(here, way.rotated(normal, rng.randf_range(0.5, 1.0) * [-1.0, 1.0][rng.randi() % 2]), long * 0.8, wide * 0.6)
 			way = way.rotated(normal, rng.randf_range(-0.65, 0.65))
 			wide *= 0.75
-	if much > 0.75 and all.size() > 9: # its slabs lean outwards around a dent
+	if much > 0.75 and all.size() > 9: # the floor's slabs lean outwards around a dent
 		for k in 5:
 			var a := k * TAU / 5 + rng.randf() * 0.5
 			all.append([facing(normal, side, a) * Transform3D(Basis(), Vector3(0.07, 0.014 + k * 0.001, 0)), Vector3(rng.randf_range(0.18, 0.27) * much, 0.012, rng.randf_range(0.15, 0.23) * much), dark])
@@ -812,7 +812,7 @@ func broken(at: Vector3, normal: Vector3, much: float, seed := randi()) -> void:
 	while dents.size() > DENTS:
 		dents.pop_front().queue_free()
 
-# Lying on it, with x that way round.
+# Lying on the surface, with x that way round.
 func facing(normal: Vector3, side: Vector3, a: float) -> Transform3D:
 	var out := side.rotated(normal, a)
 	return Transform3D(Basis(out, normal, out.cross(normal)), Vector3.ZERO)
@@ -822,7 +822,7 @@ func raise_dust(at: Vector3, normal: Vector3, much: float) -> void:
 	var big := clampf(at.distance_to(me.camera.global_position) / 5, 0.35, 1.0)
 	for i in 8:
 		var out := side.rotated(normal, i * TAU / 8)
-		var dust = arena.burst(at + normal * 0.1 + out * 0.5, Color("5a5249").darkened(randf() * 0.4), int(12 * much) + 2, 0.2 * big) # it starts around you, not in your face
+		var dust = arena.burst(at + normal * 0.1 + out * 0.5, Color("5a5249").darkened(randf() * 0.4), int(12 * much) + 2, 0.2 * big) # the dust starts around the player, not in the player's face
 		dust.life = 0.8
 		dust.direction = out + normal * 0.13
 		dust.spread = 14
@@ -903,7 +903,7 @@ func rim(most: float) -> Dictionary:
 			return {e = e, stand = stand, gap = a[3]}
 	return {}
 
-# Your hand slams onto the stone as you go past it. crossing: on your way out, or else on your way down.
+# The player's hand slams onto the stone as the player goes past the edge. crossing: on the way out, or else on the way down.
 func catches(crossing: bool) -> bool:
 	if not crossing and me.velocity.y > 1.0:
 		return false
@@ -921,7 +921,7 @@ func take_edge(r: Dictionary) -> void:
 	var speed := me.velocity
 	var seen: Vector3 = me.camera.global_position
 	ends()
-	me.position.y = r.stand.y # where they look for you
+	me.position.y = r.stand.y # where friends look for the player
 	if me.edge.goes(r.e, "thrown"):
 		me.edge.from = seen
 		me.edge.eyes = seen
@@ -931,7 +931,7 @@ func take_edge(r: Dictionary) -> void:
 		me.position = r.stand + Vector3.UP * 0.05
 		me.velocity = Vector3.ZERO
 
-# Past all of it.
+# Past the whole edge.
 func goes_down() -> void:
 	var r := rim(9.0)
 	if not r:
@@ -945,8 +945,8 @@ func goes_down() -> void:
 		me.edge.eyes = me.edge.from
 		me.edge.lets_go()
 
-# You go over with your hand round somebody's throat: he doesn't let go of you either. He's on your leg then, and when your hand
-# comes off the stone he falls with you.
+# The player goes over with a hand round an enemy's throat: the enemy doesn't let go of the player either. The enemy is on the player's leg then, and when the player's hand
+# comes off the stone the enemy falls with the player.
 func throat_you_had() -> Node3D:
 	if not me.holds.has("throat") or not me.holds.free_for("edge"):
 		return null
@@ -964,7 +964,7 @@ func takes_along(e: Node3D) -> void:
 
 # --- You have a friend in your gun ---
 
-# The one you point it at, or -1. Easier if they're in the air: that may be the last chance they have.
+# The friend the player points the gun at, or -1. Easier if the friend is in the air: this may be the last chance the friend has.
 func whom() -> int:
 	if not arena.coop or me.weapon().id != "gravity" or me.weapon().has("away") or how == "lifted":
 		return -1
@@ -973,22 +973,22 @@ func whom() -> int:
 	var best := -1
 	var least := 1.0
 	var hit: Dictionary = arena.ray(from, from + dir * REACH, Arena.WORLD | Arena.ENEMY)
-	var first: float = from.distance_to(hit.position) if hit and hit.collider.collision_layer & Arena.WORLD == 0 else INF # somebody else is what you point at
+	var first: float = from.distance_to(hit.position) if hit and hit.collider.collision_layer & Arena.WORLD == 0 else INF # the player points at an enemy
 	for id: int in arena.coop.mates:
 		var m: Node3D = arena.coop.mates[id]
 		if not m.visible or not m.stands() or not m.body.visible or arena.coop.net.silent(id):
 			continue
 		var to: Vector3 = m.parts[11].global_position - from
 		var far := to.dot(dir)
-		var lost: bool = m.hanging or m.aloft and not over_roof(to + from) # then this may be the last chance they have
+		var lost: bool = m.hanging or m.aloft and not over_roof(to + from) # then this may be the last chance the friend has
 		var room := 0.5 + far * 0.025 if not lost else 1.5 + far * 0.08
 		var aside := (to - dir * far).length()
 		var off := aside / room
-		if id == threw and clock - threw_at < 1.2 and not lost: # what you shoot at now is what they're flying into
+		if id == threw and clock - threw_at < 1.2 and not lost: # what the player shoots at now is what the friend is flying into
 			continue
 		if far < 0.8 or far > REACH or off >= least or not lost and first < far or arena.ray(from + dir * minf(2.2, far / 2) if lost else from, from + to, Arena.WORLD): # over the parapet, you lean
 			continue
-		if not lost and arena.near(from + dir * far / 2, far / 2 + 1).any(func(e: Node3D) -> bool: # one of them is nearer to you and to that line: that's whom you mean
+		if not lost and arena.near(from + dir * far / 2, far / 2 + 1).any(func(e: Node3D) -> bool: # an enemy is nearer to the player and to the line of aim: the player means the enemy
 			var there: Vector3 = e.middle() - from
 			return there.dot(dir) > 0.5 and there.dot(dir) < far + 0.3 and e != me.leech and (there - dir * there.dot(dir)).length() < maxf(aside, 0.3)):
 			continue
@@ -1002,7 +1002,7 @@ func picks_up(id: int) -> void:
 	seen = false
 	ropes[arena.coop.net.me] = id
 	arena.coop.net.tell("lift", [id])
-	arena.by_itself(arena.burst.bind(arena.coop.mates[id].parts[11].global_position, Color(GLOW), 40)) # to them it would be right before their eyes
+	arena.by_itself(arena.burst.bind(arena.coop.mates[id].parts[11].global_position, Color(GLOW), 40)) # on the friend's screen the burst would be right before the friend's eyes
 	me.arms.speed.z += 1.0
 
 func gives_up(tell := true) -> void:
@@ -1014,7 +1014,7 @@ func gives_up(tell := true) -> void:
 		if tell:
 			arena.coop.net.tell("lift", [-1])
 
-# Every step, for whoever you have: whether you still do.
+# Every step, for the friend the player has: whether the player still has the friend.
 func keep(delta: float) -> void:
 	if not arena.coop:
 		ropes.clear()
@@ -1028,12 +1028,12 @@ func keep(delta: float) -> void:
 		gives_up()
 		return
 	seen = seen or m.aloft == 1
-	if seen and m.aloft != 1 or not seen and held_for > 1.2: # they got away
+	if seen and m.aloft != 1 or not seen and held_for > 1.2: # the friend got away
 		gives_up()
 		return
-	me.arms.speed += Vector3(randfn(0, 0.1), randfn(0, 0.14), 0) # they weigh something
+	me.arms.speed += Vector3(randfn(0, 0.1), randfn(0, 0.14), 0) # a friend weighs something
 
-# You throw them where you aim.
+# The player throws the friend where the player aims.
 func throws() -> void:
 	var to := target(eyes(), me.aim_way())
 	arena.coop.net.tell("throw", [holding, to[0], to[1], eyes()])
@@ -1044,7 +1044,7 @@ func throws() -> void:
 	me.shake = maxf(me.shake, 0.6)
 	me.body.speed.z += 1.6
 
-# Where that is: [the place, whether there's something there]. Aimed at a crowd you go through all of it and come down at the end.
+# Where the throw goes: [the place, whether there's something there]. Aimed at a crowd the friend goes through the whole crowd and comes down at the end.
 func target(from: Vector3, dir: Vector3) -> Array:
 	var hit: Dictionary = arena.ray(from, from + dir * FAR, LOOSE)
 	var wall: float = from.distance_to(hit.position) if hit else FAR
@@ -1069,7 +1069,7 @@ func target(from: Vector3, dir: Vector3) -> Array:
 		return [(on if over_roof(on) else there) + Vector3.UP * 0.95, true]
 	if not hit:
 		return [from + dir * FAR, false]
-	if arena.is_low_edge(hit.position + dir * 0.1) and hit.normal.y < 0.6: # they mean over it
+	if arena.is_low_edge(hit.position + dir * 0.1) and hit.normal.y < 0.6: # the player means over the edge
 		return [hit.position + (dir * FLAT).normalized() * 6 + Vector3.UP, false]
 	return [hit.position + (Vector3.UP * 0.95 if hit.normal.y > 0.6 else hit.normal * 0.55), true]
 
@@ -1091,11 +1091,11 @@ func hear(from: int, what: String, v: Array) -> void:
 					dropped()
 				ropes.erase(from)
 				return
-			for who: int in ropes.keys(): # nobody hangs on two of them
+			for who: int in ropes.keys(): # nobody hangs on two ropes
 				if ropes[who] == v[0]:
 					ropes.erase(who)
 			ropes[from] = v[0]
-			if v[0] == holding: # they took them from you
+			if v[0] == holding: # the other player took the friend from this player
 				gives_up(false)
 			if v[0] == line.net.me and not lifted(from):
 				line.net.tell("shook", [from])
@@ -1128,10 +1128,10 @@ func tag() -> String:
 		if id >= 0:
 			return "[CLICK] Pick up and throw %s" % arena.coop.name_of(id)
 	if me.is_on_floor() and me.fall.how == "" and hud.learnt("kicked_off") < 3 and off_what():
-		return "[CLICK] Kick yourself off it"
+		return "[CLICK] Kick yourself off"
 	return ""
 
-# Before anything else on that tag: you only see the floor, so nothing else would tell you that it goes over the edge.
+# Before anything else on that tag: the player only sees the floor, so nothing else would say that the kick goes over the edge.
 func risk() -> String:
 	if me.weapon().id != "gravity" or me.weapon().has("away") or me.weapon().ammo == 0 or me.reloading > 0 or not me.is_on_floor() or me.camera.rotation.x > -0.3:
 		return ""
@@ -1142,7 +1142,7 @@ func risk() -> String:
 func pose(delta: float) -> void:
 	var to := Vector3.ZERO
 	var much: float = arena.hud.movement.value
-	if how == "" and me.fall.how != "lands" or me.camera.rotation.x < looked - 0.004: # it's over, or you want to look down yourself
+	if how == "" and me.fall.how != "lands" or me.camera.rotation.x < looked - 0.004: # the turn is over, or the player wants to look down
 		turned = 1.0
 	if turned < 1:
 		var before := smoothstep(0, 1, turned)
@@ -1174,7 +1174,7 @@ func hips(base: Vector3) -> Vector3:
 		"lifted": return head + me.basis.z * 0.17 + Vector3.DOWN * 0.72 - me.velocity.limit_length(6) * 0.02
 	return head + me.basis.z * 0.16 + Vector3.DOWN * 0.66
 
-# How far your hips lean back, and with them the rest of you.
+# How far the player's hips lean back, and with the hips the rest of the body.
 func leans() -> float:
 	return 0.85 * way.dot(-Basis(Vector3.UP, me.limbs.facing).z) if how == "flies" else 0.0
 
@@ -1209,14 +1209,14 @@ func dangle(feet: Array[Dictionary], delta: float) -> void:
 				yaw = atan2(-way.x, -way.z)
 			"lifted":
 				var kicking := sin(t * (4.0 + 7.0 * works) + i * PI)
-				var wild := smoothstep(0, 0.65, works) # out in front of you, where you see them
+				var wild := smoothstep(0, 0.65, works) # out in front of the player, where the player sees the boots
 				to = turn * Vector3(one * 0.13, lerpf(-0.76, -0.2, wild) + 0.16 * absf(kicking), kicking * lerpf(0.14, 0.34, wild) - lerpf(0.1, 0.66, wild)) - me.velocity.limit_length(8) * 0.03
 				tip = -0.3 + 0.6 * kicking
 			"leaps":
 				var down := clampf(-me.velocity.y / 9, -1, 1)
 				to = turn * (Vector3(one * 0.12, -0.7 + 0.1 * i, 0.22 + 0.1 * i).lerp(Vector3(one * 0.1, -0.5 - 0.08 * i, -0.12), smoothstep(-0.9, 0.1, down)).lerp(Vector3(one * 0.1, -0.68 + 0.1 * i, -0.42 + 0.12 * i), smoothstep(0.1, 0.8, down)))
 				tip = lerpf(-0.6, 0.7, smoothstep(-0.2, 0.7, down))
-		var was: Vector3 = (f.at - me.position if f.down else f.from) - (on - me.position) # as your hips see it, or they'd be left behind
+		var was: Vector3 = (f.at - me.position if f.down else f.from) - (on - me.position) # as the player's hips see the foot, or the feet would be left behind
 		f.from = was.lerp(to, 1 - exp(-delta * 13)) if was.length() < 2 else to
 		f.was = f.at
 		f.at = on + f.from
@@ -1228,7 +1228,7 @@ func dangle(feet: Array[Dictionary], delta: float) -> void:
 		f.tip = lerpf(f.tip, tip, 1 - exp(-delta * 12))
 		f.yaw = lerp_angle(f.yaw, yaw, 1 - exp(-delta * 12))
 
-# Every frame: the ropes of light between a gun and whoever hangs on it, yours and theirs. They run to a coil round the chest.
+# Every frame: the ropes of light between a gun and the player who hangs on the rope, on this screen and the friends'. The ropes run to a coil round the chest.
 func show(delta: float) -> void:
 	clock += delta
 	for who: int in beams.keys():
@@ -1244,7 +1244,7 @@ func show(delta: float) -> void:
 	for who: int in ropes.keys():
 		var from: Variant = end_of(who, true)
 		var to: Variant = end_of(ropes[who], false)
-		if from == null or to == null or from.distance_to(to) > 40: # one of them is gone
+		if from == null or to == null or from.distance_to(to) > 40: # a player on the rope is gone
 			ropes.erase(who)
 			continue
 		var yours: bool = ropes[who] == me.arena.coop.net.me # not before your eyes
@@ -1263,7 +1263,7 @@ func show(delta: float) -> void:
 			me.arena.game.add_child(glows[who])
 		since[who] += delta
 		var worn := smoothstep(WEARS, HOLDS, since[who])
-		var there := randf() > worn * 0.75 # it goes out now and then, more and more
+		var there := randf() > worn * 0.75 # the light goes out now and then, more and more
 		glows[who].global_position = to + Vector3.DOWN * 1.1
 		glows[who].light_energy = (2.6 + sin(clock * 19) * 0.5) * float(there) * lerpf(1, 0.5, worn) * (1.0 if not yours else 0.5)
 		var along: Vector3 = (to - from).normalized()
@@ -1282,7 +1282,7 @@ func show(delta: float) -> void:
 				link.visible = link.visible and there
 				link.scale *= Vector3(1 - worn * 0.6, 1 - worn * 0.6, 1) * (Vector3(0.5, 0.5, 1) if yours else Vector3.ONE)
 				was = next
-		for ring in 2: # round their chest, loose, one over the other
+		for ring in 2: # round the hanging player's chest, loose, one over the other
 			for k in COILS:
 				var at: Array = [k, k + 1].map(func(n: int) -> Vector3:
 					var a := n * TAU / COILS + clock * (2.6 if ring else -3.4)
@@ -1290,7 +1290,7 @@ func show(delta: float) -> void:
 				var link: Node3D = beams[who][LINKS * 2 + ring * COILS + k]
 				Arena.stretch_out(link, at[0], at[1])
 				link.visible = there
-				if yours: # it's right under your chin
+				if yours: # the coil is right under the player's chin
 					link.scale *= Vector3(0.4, 0.4, 1)
 		if randf() < delta * 14:
 			me.arena.by_itself(func() -> void:
