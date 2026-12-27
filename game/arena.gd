@@ -34,6 +34,7 @@ const Gargoyle := preload("res://game/gargoyle.gd")
 const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
 const Gush := preload("res://game/gush.gd")
+const Clots := preload("res://game/clots.gd")
 const Brass := preload("res://game/brass.gd")
 const Rites := preload("res://game/rites.gd")
 const Vents := preload("res://game/vents.gd")
@@ -295,6 +296,7 @@ var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, 
 var stains: Array[Array] = [] # drops still in the air: [from, how far the drops go, power, the step in which the drops land]
 var bits := Bits.new() # blood, sparks and the like
 var gush := Gush.new() # and blood in one piece
+var clots := Clots.new() # and the blocks of blood that land, stick and slide
 var gushes := "" # how blood leaves the enemy who is hit just now (gush.gd): whatever hits the enemy says so
 var brass := Brass.new() # empty shells
 var shock := Shock.new() # current that has hold of everybody
@@ -332,6 +334,8 @@ func _ready() -> void:
 	game.add_child(bits)
 	gush.arena = self
 	game.add_child(gush)
+	clots.arena = self
+	game.add_child(clots)
 	brass.arena = self
 	game.add_child(brass)
 	shock.arena = self
@@ -2085,6 +2089,7 @@ func settle_in() -> void:
 	pools.moves_in()
 	bounce.moves_in()
 	bleeds.moves_in()
+	clots.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
@@ -3141,18 +3146,7 @@ func spray(at: Vector3, dir: Vector3, power: float, how := gushes, across := Vec
 			m.body.splashed(at, power)
 	if coop and not quiet and not apart:
 		coop.show([at, dir, power, how, across])
-	var was := apart
-	apart = true
 	gush.pour(at, dir, power, how, across)
-	for big: bool in [false, true]:
-		var p := burst(at, BLOOD, int(clampf(power * (3 if big else 14), 2, 48)), 0.075 if big else 0.042)
-		p.direction = dir + Vector3.UP * 0.2
-		p.spread = 42
-		p.slowest = 1.5
-		p.fastest = 5 + power * 3
-		p.life = 0.9
-		p.smallest = 0.4
-	apart = was
 	var seen := player.camera.to_local(at)
 	if seen.z < 0 and seen.z > -2.4 and not glass: # right in front of you
 		hud.eyes.spatter(Vector2(0.5, 0.5) + Vector2(seen.x * 0.4, -seen.y * 0.6) / -seen.z, power * (1 + seen.z / 2.6))
@@ -3251,6 +3245,7 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	mist.sweep(at, reach * 1.3)
 	album.bang(at, reach)
+	clots.blast = Vector4(at.x, at.y, at.z, reach * 1.2)
 	player.edge.blast(at, reach)
 	if sound:
 		play(sound, at)

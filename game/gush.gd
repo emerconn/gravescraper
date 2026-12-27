@@ -10,6 +10,7 @@ const Bits := preload("res://game/bits.gd")
 const EACH := 60
 const MOST := 170
 const KINDS := ["jet", "sheet", "arc", "spurt"]
+const LEAVES := {jet = 70, sheet = 130, arc = 130, spurt = 24} # blocks that go on when the rope is torn, and land (clots.gd)
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
@@ -149,6 +150,7 @@ func _process(_delta: float) -> void:
 	for w in waiting:
 		var much: float = minf(w.power, 6)
 		var fast: float = 2.6 + sqrt(much) * 2.4
+		arena.clots.pour(w.at, (w.dir + Vector3.UP * 0.25) * fast, int(30 + 60 * much), 0.9) # and all around
 		match w.how:
 			"arc":
 				throw("arc", w.at, w.dir * fast * 0.95, 0.028 + 0.008 * minf(much, 3), 0.95, 0.75, w.across)
@@ -171,6 +173,7 @@ func throw(kind: String, at: Vector3, way: Vector3, size: float, wide: float, li
 		across = way.cross(Vector3.UP).rotated(way.normalized(), randf_range(-0.7, 0.7))
 	var wall: Dictionary = arena.ray(at, at + way * life, arena.WORLD | arena.ROOF)
 	var low: Dictionary = arena.ray(at + Vector3.UP * 0.1, at + Vector3.DOWN * 5, arena.WORLD)
+	arena.clots.pour(at, way, ceili(LEAVES[kind] * minf(size / 0.04, 1.6)), maxf(wide, 0.12), clampf(size, 0.001, 0.05), across, 0.2 if kind == "arc" else 1.0)
 	var clock: float = arena.bits.clock
 	swarm.add(Transform3D(way, Vector3(clock, life, size), Vector3(randi() % 50000, KINDS.find(kind), -9.8), at), Color(across.x, across.y, across.z),
 		Color(wide, at.distance_to(wall.position) + 0.05 if wall else 100.0, low.position.y - at.y if low else -100.0, 0), clock + life)

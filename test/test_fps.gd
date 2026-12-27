@@ -5137,7 +5137,37 @@ func gore() -> void:
 		spitter.hurt(5)
 		await frames(60)
 		check(orbs.call().is_empty() and spitter.pieces[0].mesh.scale == Vector3.ONE, "a hit spoils the throw")
-		clear(a)
+		# Blood that lands (clots.gd). Without a graphics chip the blocks are only counted
+	var clots = a.clots
+	a.go_to_floor(3) # a rig, with ramps and railings
+	await frames(3)
+	var rows := range(clots.boxes.size() / 16).map(func(i: int) -> PackedFloat32Array: return clots.boxes.slice(i * 16, i * 16 + 16))
+	check([0.0, 1.0, 2.0].all(func(kind: float) -> bool: return rows.any(func(r) -> bool: return r[3] == kind)) and rows.size() < clots.BOXES, "the chip knows floor, gratings and railings (%d boxes)" % rows.size())
+	var ramps := rows.filter(func(r) -> bool: return r[3] == 1.0 and absf(r[9]) < 0.99)
+	check(ramps.size() > 0 and ramps.all(func(r) -> bool: return r[9] > 0.8 and r[11] < 0.1 and maxf(r[7], r[15]) > 3.2 and maxf(r[7], r[15]) < 3.6), "and ramps as slanting planks (%d)" % ramps.size())
+	a.spray(p.position + Vector3.UP, Vector3.FORWARD, 2.0)
+	await frames(2)
+	check(clots.next > 200 and clots.used == clots.next and clots.waiting.is_empty() and clots.visible, "a spray leaves hundreds of blocks (%d)" % clots.next)
+	var ruined = zombie_at(a, "walker", p.position + Vector3(0, 0, -3))
+	for k in clots.SPRAYS + 9:
+		clots.pour(p.position + Vector3.UP, Vector3.UP, 10, 0.5)
+	await frames(1)
+	check(clots.waiting.size() == 9, "too many sprays at once wait for the next frame (%d)" % clots.waiting.size())
+	await frames(25)
+	check(clots.worn.any(func(w) -> bool: return w and w[0] == ruined) and clots.bodies(Vector3.ZERO).size() == clots.WORN * 16, "an enemy nearby gets bloody")
+	ruined.free()
+	await frames(25)
+	check(not clots.worn.any(func(w) -> bool: return w != null), "and an enemy who is gone takes the blood along")
+	a.go_to_floor(1)
+	await frames(3)
+	var crate: Vector2i = a.map.find_key("c") if a.map.find_key("c") != null else Vector2i.MAX
+	var whole: int = clots.boxes.size()
+	check(clots.next == 0 and clots.used == 0 and whole > 0, "another floor is clean")
+	if crate != Vector2i.MAX:
+		a.smash(crate, Vector3.FORWARD)
+		await frames(int(clots.LOOKS * 60) + 5)
+		check(clots.boxes.size() == whole - 16, "and the blood on a broken crate has nothing left to lie on (%d boxes, %d before)" % [clots.boxes.size() / 16, whole / 16])
+	clear(a)
 	a.free()
 
 func wares() -> void:

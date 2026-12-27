@@ -1,0 +1,573 @@
+extends MultiMeshInstance3D
+# Blood that lands (issue 39). Whatever sprays (gush.gd) also throws small blocks of blood, which fly in an arc, hit the floor, walls, crates, steel and railings and
+# stay there: on a wall a block slides down and leaves a trace, through a grating and under a ceiling drops gather and fall one by one, and on the floor
+# the blocks lie, get dry and sink into the pools (pools.gd). The graphics chip does all of the work for every block (WORK), and writes the blocks the player can see into
+# the buffer that is drawn. The main thread only says where blood sprays, and which boxes the floor is made of. Without a chip (tests) blood is only counted.
+
+const Arena := preload("res://game/arena.gd")
+const Bits := preload("res://game/bits.gd")
+const MOST := 262144 # blocks. The newest take the places of the oldest
+const SPRAYS := 32 # in one frame. More wait for the next frame
+const BOXES := 2048 # that a floor is made of
+const IN_CELL := 31 # boxes that the chip looks at in one cell of 2 m
+const WORN := 24 # heads and chests that get bloody
+const NEAR := 14.0 # metres to an enemy who gets bloody
+const LOOKS := 1.5 # seconds from one look at what the floor is made of to the next
+const KINDS := {Arena.WORLD: 0.0, Arena.GRATE: 1.0, Arena.RAILS: 2.0, Arena.ROOF: 0.0}
+const WORK := """#version 450
+layout(local_size_x = 64) in;
+struct Block {
+	vec4 at; // where, and how big
+	vec4 way; // the speed, or which way the surface under the block looks. Then what the block does: see below
+	vec4 how; // when the block came out, since when the block is there, until when the block hangs there, dice
+	vec4 along; // which way the trace goes, and how long the trace is
+};
+struct Box { vec4 middle, x, y, z; }; // and the kind of thing: 0 solid, 1 a grating, 2 a railing. Each way ends with half of how long the box is that way
+struct Spray { vec4 at, way, across, about; }; // the first block, how many, how flat, and [how wide, how big, dice]
+layout(set = 0, binding = 0, std430) restrict buffer A { Block blocks[]; };
+layout(set = 0, binding = 1, std430) restrict readonly buffer B {
+	vec4 eye; // and how much time has gone by
+	vec4 now; // the time, how many blocks there are, the next block, how many frames so far
+	vec4 down; // and how near to the eyes nothing comes
+	vec4 many; // how many blocks spray, how many sprays, how many boxes
+	vec4 blast; // where, and how far the blast reaches. 0: no blast
+	vec4 sides[4]; // of what the player sees
+	Box worn[WORN]; // heads and chests of enemies. The kind is a number, new for every enemy. 0: nobody
+	Spray sprays[SPRAYS];
+};
+layout(set = 0, binding = 2, std430) restrict readonly buffer C { Box boxes[]; };
+layout(set = 0, binding = 3, std430) restrict buffer D { uint cells[]; }; // for every cell how many boxes there are, and which
+layout(set = 0, binding = 4, std430) restrict writeonly buffer E { vec4 seen[]; };
+layout(set = 0, binding = 5, std430) restrict buffer F { uint draws[]; };
+layout(set = 1, binding = 0) uniform sampler2D pool; // the blood on the floor (pools.gd)
+layout(push_constant) uniform G { uvec4 job; };
+const float GONE = 0.0, FLIES = 1.0, SLIDES = 2.0, LIES = 3.0, HANGS = 4.0, RIDES = 5.0; // on an enemy: then all places are the places on that enemy's head or chest
+
+vec3 rnd(uint n) { // three numbers from 0 to 1
+	uvec3 k = uvec3(n, n * 747796405u + 2891336453u, n ^ 277803737u) * 1664525u + 1013904223u;
+	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
+	k ^= k >> 16u;
+	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
+	return vec3(k & 65535u) / 65535.0;
+}
+uint cell_of(vec3 p) {
+	ivec2 c = clamp(ivec2(floor((p.xz + 32.0) * 0.5)), ivec2(0), ivec2(63));
+	return uint(c.y * 64 + c.x) * uint(IN_CELL + 1);
+}
+vec3 inside_of(Box b, vec3 v) { return vec3(dot(v, b.x.xyz), dot(v, b.y.xyz), dot(v, b.z.xyz)); }
+bool is_solid(vec3 p) {
+	uint c = cell_of(p);
+	for (uint k = 1u; k <= cells[c]; k++) {
+		Box b = boxes[cells[c + k]];
+		if (all(lessThan(abs(inside_of(b, p - b.middle.xyz)), vec3(b.x.w, b.y.w, b.z.w) + 0.005))) { return true; }
+	}
+	return false;
+}
+// Where on the way the block goes into the box, 2 for nowhere.
+float enters(Box b, vec3 p, vec3 go, out vec3 normal) {
+	vec3 o = inside_of(b, p - b.middle.xyz), d = inside_of(b, go) + 1e-6, half_ = vec3(b.x.w, b.y.w, b.z.w), s = sign(d);
+	vec3 into = (-half_ * s - o) / d, out_ = (half_ * s - o) / d;
+	float t = max(into.x, max(into.y, into.z));
+	normal = -(t == into.x ? b.x.xyz * s.x : t == into.y ? b.y.xyz * s.y : b.z.xyz * s.z);
+	return t < 0.0 || t >= 1.0 || t > min(out_.x, min(out_.y, out_.z)) ? 2.0 : t;
+}
+// What the block meets first.
+float meets(vec3 p, vec3 go, out vec3 normal, out int which) {
+	float best = 2.0;
+	vec3 n;
+	uint c = cell_of(p);
+	for (uint k = 1u; k <= cells[c]; k++) {
+		Box b = boxes[cells[c + k]];
+		float t = enters(b, p, go, n);
+		if (t >= best) { continue; }
+		if (b.middle.w == 1.0 && abs(n.y) > 0.99) { // a grating is bars, too: every quarter metre, across in every other cell (`grating` in rig.gd)
+			vec2 q = (p + go * t).xz;
+			ivec2 in_cell = ivec2(floor(q * 0.5));
+			if (abs(fract(((in_cell.x + in_cell.y) % 2 == 0 ? q.y : q.x) * 4.0) - 0.5) > 0.26) { continue; }
+		}
+		if (b.middle.w > 1.5) { // a railing is three bars, and air in between
+			float high = dot(p + go * t - b.middle.xyz, b.y.xyz) + b.y.w;
+			if (high > 0.17 && abs(high - 0.5) > 0.04 && high < b.y.w * 2.0 - 0.05) { continue; }
+		}
+		best = t;
+		which = int(cells[c + k]);
+		normal = n;
+	}
+	return best;
+}
+
+void sorts() { // which boxes reach into this cell
+	uint c = gl_GlobalInvocationID.x, n = 0u;
+	vec2 middle = vec2(c % 64u, c / 64u) * 2.0 - 31.0;
+	for (int k = 0; k < int(many.z) && n < uint(IN_CELL); k++) {
+		Box b = boxes[k];
+		vec3 reach = abs(b.x.xyz) * b.x.w + abs(b.y.xyz) * b.y.w + abs(b.z.xyz) * b.z.w;
+		if (all(lessThan(abs(b.middle.xz - middle), reach.xz + 1.35))) {
+			n++;
+			cells[c * uint(IN_CELL + 1) + n] = uint(k);
+		}
+	}
+	cells[c * uint(IN_CELL + 1)] = n;
+}
+
+void starts() {
+	uint i = gl_GlobalInvocationID.x;
+	if (i >= uint(many.x)) { return; }
+	int s = 0;
+	while (s < int(many.y) - 1 && i >= uint(sprays[s].way.w)) { i -= uint(sprays[s].way.w); s++; }
+	Spray from = sprays[s];
+	uint seed = uint(from.about.z) + i * 3u;
+	vec3 a = rnd(seed), b = rnd(seed + 1u), c = rnd(seed + 2u);
+	float fast = length(from.way.xyz), off = tan(min(from.about.x * sqrt(a.x), 1.35)), turn = a.y * 6.2831853;
+	vec3 way = from.way.xyz / max(fast, 0.001), across = normalize(from.across.xyz - way * dot(from.across.xyz, way) + vec3(0.0001, 0.0, 0.0002));
+	vec3 dir = normalize(way + (across * cos(turn) + cross(way, across) * sin(turn) * from.across.w) * off);
+	Block o;
+	o.at = vec4(from.at.xyz + dir * 0.1 * c.x, from.about.y * (0.6 + 1.3 * b.x * b.x * b.x * b.x));
+	o.way = vec4(dir * fast * mix(0.3, 1.1, a.z), FLIES);
+	o.how = vec4(now.x + b.y * 0.08, 0.0, 0.0, floor(c.y * 65535.0));
+	o.along = vec4(0.0);
+	blocks[(uint(from.at.w) + i) % uint(MOST)] = o;
+}
+
+void moves(uint i, inout Block o) {
+	vec3 dice = rnd(uint(o.how.w)), p = o.at.xyz;
+	float dt = eye.w, size = o.at.w, does = o.way.w;
+	if (does == RIDES) {
+		int k = int(o.how.z) % 32;
+		if (worn[k].middle.w != floor(o.how.z / 32.0)) { o.way.w = GONE; }
+		return;
+	}
+	float burst = 1.0 - distance(p, blast.xyz) / max(blast.w, 0.001);
+	if (does != FLIES && burst > 0.0 && dice.y < burst * 1.6) { // off the wall again
+		o.at.xyz += o.way.xyz * 0.02;
+		o.way = vec4((normalize(p - blast.xyz) + o.way.xyz * 0.8) * (3.0 + 9.0 * burst) * (0.3 + dice.z), FLIES);
+		o.along.w = 0.0;
+		return;
+	}
+	if (does == FLIES) {
+		vec3 v = (o.way.xyz + down.xyz * 9.8 * dt) * (1.0 - 0.25 * dt), n;
+		int which;
+		float t = meets(p, v * dt, n, which);
+		o.way.xyz = v;
+		o.at.xyz = p + v * dt * min(t, 1.0);
+		if (t < 1.0) {
+			float up = -dot(n, down.xyz), hard = -dot(v, n);
+			vec3 slips = v + n * hard;
+			o.way = vec4(n, LIES);
+			o.how.y = now.x;
+			o.how.z = 1e9;
+			o.along = vec4(length(slips) > 0.1 ? -normalize(slips) : normalize(cross(n, vec3(0.3, 0.2, 0.9))), min(length(slips) * 0.03 * dice.x, 0.3)); // what comes in at a slant is a streak
+			float kind = boxes[which].middle.w;
+			if (kind > 1.5 || up < -0.5) {
+				o.way.w = dice.y < 0.7 ? HANGS : LIES;
+				o.how.z = o.way.w == HANGS ? now.x + 0.4 - log(dice.z + 0.02) * 4.0 : 1e9;
+			} else if (kind > 0.5 && up > 0.5) { // seeps through the grating, sooner or later
+				o.how.z = now.x + 0.2 - log(dice.z + 0.004) * 6.0;
+			} else if (abs(up) <= 0.5) {
+				o.way.w = SLIDES;
+				o.along = vec4(normalize(-down.xyz + n * dot(n, down.xyz)), 0.0);
+			}
+			return;
+		}
+		if (o.at.y < -14.0) { o.way.w = GONE; }
+		for (int k = 0; k < WORN; k++) {
+			if (worn[k].middle.w > 0.5 && enters(worn[k], p, v * dt, n) < 1.0) {
+				vec3 on = inside_of(worn[k], p + v * dt * enters(worn[k], p, v * dt, n) - worn[k].middle.xyz);
+				o.at.xyz = on * 0.92;
+				o.along = vec4(normalize(inside_of(worn[k], cross(n, vec3(0.3, 0.2, 0.9)))), 0.0);
+				o.way = vec4(inside_of(worn[k], n), RIDES);
+				o.how.y = now.x;
+				o.how.z = float(k) + 32.0 * worn[k].middle.w;
+				return;
+			}
+		}
+	} else if (does == SLIDES) { // quickly at first, then slower and slower
+		float goal = size * (0.3 + 45.0 * dice.x * dice.x * dice.x * dice.x), slow = 0.8 + 6.0 * dice.y, age = now.x - o.how.y;
+		float far = goal * (1.0 - exp(-age / slow));
+		p -= o.along.xyz * max(far - o.along.w, 0.0);
+		o.at.xyz = p;
+		o.along.w = max(far, o.along.w);
+		if (is_solid(p - o.along.xyz * size * 0.5 + o.way.xyz * 0.03) || age > slow * 5.0) { // down on the floor, or dry
+			o.way.w = LIES;
+		} else if (!is_solid(p - o.way.xyz * 0.03)) { // the edge
+			o.way.w = HANGS;
+			o.how.z = now.x + 0.3 + 3.0 * dice.z;
+		}
+	} else if (does == HANGS) {
+		if (now.x > o.how.z) {
+			o.at.xyz += down.xyz * 0.02;
+			o.way = vec4(o.way.xyz * 0.15, FLIES);
+			o.along.w = 0.0;
+		}
+	} else if (now.x > o.how.z) { // through the grating
+		o.at.xyz += down.xyz * 0.06;
+		o.way = vec4(down.xyz, HANGS);
+		o.along.w = 0.0;
+		o.how.z = now.x + 0.6 + dice.x;
+	} else if ((i + uint(now.w)) % 16u == 0u) {
+		if (!is_solid(p - o.way.xyz * 0.03)) { // what the block lay on has gone
+			o.way = vec4(0.0, 0.0, 0.0, FLIES);
+			o.along.w = 0.0;
+		} else if (o.way.y > 0.9 && abs(p.y) < 0.06) { // a deep fresh pool takes the block
+			vec4 blood = texelFetch(pool, ivec2((p.xz + 32.0) * 8.0), 0);
+			if (blood.r > 0.8 && blood.g > 0.3) { o.at.w *= 0.9; }
+			if (o.at.w < 0.012) { o.way.w = GONE; }
+		}
+	}
+}
+
+void shows(uint i, Block o) {
+	if (o.way.w == RIDES) {
+		Box b = worn[int(o.how.z) % 32];
+		mat3 turn = mat3(b.x.xyz, b.y.xyz, b.z.xyz);
+		o = Block(vec4(b.middle.xyz + turn * o.at.xyz, o.at.w), vec4(turn * o.way.xyz, LIES), o.how, vec4(turn * o.along.xyz, 0.0));
+	}
+	vec3 dice = rnd(uint(o.how.w) + 7u), to = o.at.xyz - eye.xyz;
+	float size = o.at.w, far = length(to), age = o.way.w == FLIES ? 0.0 : now.x - o.how.y, reach = size * 2.0 + o.along.w;
+	for (int k = 0; k < 4; k++) {
+		if (dot(sides[k].xyz, o.at.xyz) - sides[k].w > reach) { return; }
+	}
+	float share = pow(min(9.0 / far, 1.0), 1.3) - fract(float(i) * 0.61803399); // far away only some of the blocks are drawn, but bigger
+	if (share <= 0.0 || far > 60.0 || far < max(down.w, 0.25)) { return; }
+	size *= min(share * 12.0, 1.0) * clamp(pow(far / 9.0, 0.6), 1.0, 2.2);
+	if (now.y >= float(MOST)) { // the oldest go
+		size *= min(float((i + uint(MOST) - uint(now.z)) % uint(MOST)) / (float(MOST) * 0.05), 1.0);
+	}
+	vec3 x, y, z, big, middle = o.at.xyz;
+	if (o.way.w == FLIES || o.way.w == HANGS) {
+		float quick = length(o.way.xyz), longer = 1.0 + min(quick * 0.2, 2.2);
+		y = o.way.w == FLIES && quick > 0.3 ? o.way.xyz / quick : -down.xyz;
+		x = normalize(cross(y, dice - 0.5 + vec3(0.001)));
+		z = cross(x, y);
+		big = size * vec3(1.0 / sqrt(longer), longer, 1.0 / sqrt(longer));
+		if (o.way.w == HANGS) {
+			float grown = clamp(1.0 - (o.how.z - now.x) * 0.8, 0.25, 1.0);
+			big = size * vec3(0.7, 0.5 + 1.1 * grown, 0.7);
+			middle += down.xyz * big.y * 0.5;
+		}
+	} else {
+		z = o.way.xyz;
+		y = o.along.xyz;
+		x = cross(y, z);
+		float dry = min(age / 120.0, 1.0), flat_ = dice.y < 0.3 ? 2.0 : 1.0; // some of the blocks burst into a flat patch
+		big = vec3(size * (0.7 + 0.6 * dice.x) * flat_, size * flat_ + o.along.w, size * (0.3 + 0.5 * dice.y) * (1.0 - 0.5 * dry) / flat_);
+		middle += y * o.along.w * 0.5 + z * big.z * 0.5;
+	}
+	uint k = atomicAdd(draws[1], 1u) * 4u;
+	seen[k] = vec4(x.x * big.x, y.x * big.y, z.x * big.z, middle.x);
+	seen[k + 1u] = vec4(x.y * big.x, y.y * big.y, z.y * big.z, middle.y);
+	seen[k + 2u] = vec4(x.z * big.x, y.z * big.y, z.z * big.z, middle.z);
+	seen[k + 3u] = vec4(dice.z, clamp(age / 120.0, 0.0, 1.0), o.way.w == SLIDES || o.way.w == LIES ? o.along.w : 0.0, size);
+}
+
+void main() {
+	uint i = gl_GlobalInvocationID.x;
+	if (job.x == 0u) { sorts(); return; }
+	if (job.x == 1u) { starts(); return; }
+	if (i >= uint(now.y)) { return; }
+	Block o = blocks[i];
+	if (o.way.w == GONE || now.x < o.how.x) { return; }
+	if (eye.w > 0.0) {
+		moves(i, o);
+		blocks[i] = o;
+	}
+	if (o.way.w != GONE) { shows(i, o); }
+}
+"""
+const LOOK := """
+shader_type spatial;
+#include "res://game/light.gdshaderinc"
+render_mode skip_vertex_transform, shadows_disabled, fog_disabled, cull_disabled;
+varying flat vec4 mine; // dice, how dry, how long the trace is, how big
+varying flat float wide;
+varying vec2 at; // in metres, from the lower end of the trace
+varying vec3 paint;
+varying float wet;
+void vertex() { // three sides are enough: always the three sides that the player sees
+	mat4 m = MODEL_MATRIX;
+	vec3 to = CAMERA_POSITION_WORLD - m[3].xyz;
+	vec3 turned = vec3(dot(to, m[0].xyz) < 0.0 ? -1.0 : 1.0, dot(to, m[1].xyz) < 0.0 ? -1.0 : 1.0, dot(to, m[2].xyz) < 0.0 ? -1.0 : 1.0);
+	vec3 v = VERTEX * turned, n = NORMAL * turned;
+	mine = INSTANCE_CUSTOM;
+	wide = length(m[0].xyz);
+	at = vec2(v.x * wide, (v.y + 0.5) * length(m[1].xyz));
+	float thin = mine.z > 0.0 ? smoothstep(0.0, 1.0, v.y + 0.5) : 0.0;
+	v.z = mix(v.z, -0.5, thin * step(0.0, v.z) * 0.7);
+	paint = mix(vec3(0.15, 0.0, 0.004), vec3(0.56, 0.006, 0.01), mine.x * mine.x) * (1.0 + 0.35 * step(0.5, NORMAL.z));
+	paint = mix(paint, vec3(0.13, 0.018, 0.012), mine.y * 0.75);
+	wet = 1.0;
+	vec3 round_ = normalize(m[0].xyz) * (n.x + v.x) + normalize(m[1].xyz) * (n.y + v.y * 0.6) + normalize(m[2].xyz) * (n.z + v.z);
+	NORMAL = normalize((VIEW_MATRIX * vec4(round_, 0.0)).xyz);
+	VERTEX = (VIEW_MATRIX * m * vec4(v, 1.0)).xyz;
+}
+float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 c = floor(at / 0.018 + vec2(0.5, 0.0));
+	float grain = rnd(c + mine.x * 57.0);
+	vec3 red = paint * (0.8 + 0.4 * grain);
+	if (mine.z > 0.0 && at.y > mine.w) { // the trace: thinner than the block, and torn further up
+		float up = at.y / (mine.z + mine.w);
+		red *= 0.7;
+		if (abs(at.x) > wide * (0.2 + 0.3 * rnd(vec2(c.y, mine.x * 91.0))) || grain < up * up * 0.6) { discard; }
+	}
+	ALBEDO = to_light(red);
+	EMISSION = to_light(red * 0.3); // blood is never lost in the dark
+	ROUGHNESS = 1.0;
+}
+""" + Bits.WET
+
+var arena: Node3D
+var chip: RenderingDevice
+var parts := {} # what the chip works with
+var clock := 0.0
+var frames := 0
+var next := 0 # block
+var used := 0 # blocks so far, MOST at most
+var waiting := [] # sprays: [where, way, across, how flat, how wide, how big, how many]
+var boxes := PackedFloat32Array() # what the floor is made of
+var shapes := [] # and which shapes of the floor the boxes came from
+var due := 0.0
+var blast := Vector4.ZERO # an explosion that throws the blood about: where, and how far the explosion reaches
+var worn := [] # [enemy, head or chest, half the size, number]
+var numbers := 0
+var asks := 0.0
+var sent := false # whether the chip knows the boxes
+
+func _init() -> void:
+	var look := ShaderMaterial.new()
+	look.shader = Shader.new()
+	look.shader.code = LOOK
+	material_override = look
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	custom_aabb = AABB(Vector3.ONE * -300, Vector3.ONE * 900)
+	process_mode = PROCESS_MODE_ALWAYS # the player can look around while the game stands still
+	process_priority = 100 # after whatever moves the player's eyes
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	hide()
+
+func _ready() -> void:
+	chip = RenderingServer.get_rendering_device()
+	if chip:
+		RenderingServer.multimesh_allocate_data(multimesh.get_rid(), MOST, RenderingServer.MULTIMESH_TRANSFORM_3D, false, true, true)
+	multimesh.mesh = corner()
+	if chip:
+		RenderingServer.call_on_render_thread(sets_up)
+
+func _exit_tree() -> void:
+	if parts:
+		RenderingServer.call_on_render_thread(func() -> void:
+			for id: String in ["line", "shader", "blocks", "frame", "boxes", "cells", "smooth", "dry"]: # the engine frees what hangs on the shader
+				chip.free_rid(parts[id])
+			parts = {})
+
+# Three sides of a block of one metre.
+static func corner() -> ArrayMesh:
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var order := PackedInt32Array()
+	for k in 3:
+		for i: int in [0, 1, 2, 2, 1, 3]:
+			order.append(points.size() + i)
+		for i in 4:
+			var p := Vector3.ONE * 0.5
+			p[(k + 1) % 3] = i % 2 - 0.5
+			p[(k + 2) % 3] = i / 2 - 0.5
+			points.append(p)
+			normals.append([Vector3.RIGHT, Vector3.UP, Vector3.BACK][k])
+	all[Mesh.ARRAY_VERTEX] = points
+	all[Mesh.ARRAY_NORMAL] = normals
+	all[Mesh.ARRAY_INDEX] = order
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	return mesh
+
+func sets_up() -> void:
+	var source := RDShaderSource.new()
+	source.source_compute = WORK.replace("SPRAYS", str(SPRAYS)).replace("MOST", str(MOST)).replace("WORN", str(WORN)).replace("IN_CELL", str(IN_CELL))
+	var made := chip.shader_compile_spirv_from_source(source)
+	if made.compile_error_compute:
+		push_error("SHADER ERROR: " + made.compile_error_compute)
+		return
+	parts.shader = chip.shader_create_from_spirv(made)
+	parts.line = chip.compute_pipeline_create(parts.shader)
+	parts.blocks = chip.storage_buffer_create(MOST * 64)
+	parts.frame = chip.storage_buffer_create((9 + WORN * 4 + SPRAYS * 4) * 16)
+	parts.boxes = chip.storage_buffer_create(BOXES * 64)
+	parts.cells = chip.storage_buffer_create(64 * 64 * (IN_CELL + 1) * 4)
+	parts.command = RenderingServer.multimesh_get_command_buffer_rd_rid(multimesh.get_rid())
+	var all: Array[RDUniform] = []
+	for id: RID in [parts.blocks, parts.frame, parts.boxes, parts.cells, RenderingServer.multimesh_get_buffer_rd_rid(multimesh.get_rid()), parts.command]:
+		var one := RDUniform.new()
+		one.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+		one.binding = all.size()
+		one.add_id(id)
+		all.append(one)
+	parts.smooth = chip.sampler_create(RDSamplerState.new())
+	var small := RDTextureFormat.new()
+	small.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
+	small.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+	parts.dry = chip.texture_create(small, RDTextureView.new(), [PackedByteArray([0, 0, 0, 0])])
+	parts.with = chip.uniform_set_create(all, parts.shader, 0)
+
+# The player is on another floor.
+func moves_in() -> void:
+	next = 0
+	used = 0
+	waiting.clear()
+	shapes.clear()
+	worn.clear()
+	due = 0.0
+	asks = 0.0
+
+# Blood sprays. way: which way and how fast. wide: how far the blood spreads, in radians, and flat: how little of that goes up and down from `across`.
+func pour(at: Vector3, way: Vector3, many: int, wide: float, size := 0.045, across := Vector3.ZERO, flat := 1.0) -> void:
+	waiting.append([at, way, across if across else way.cross(Vector3.UP) + Vector3.RIGHT * 0.01, flat, wide, size, many])
+
+# What the floor is made of. The chip hears of the floor only when something has changed: a crate broke, a door opened.
+func looks() -> void:
+	var all: Array = arena.level.find_children("*", "CollisionShape3D", true, false).filter(func(s: CollisionShape3D) -> bool: return not s.disabled and s.get_parent() is StaticBody3D and s.get_parent().collision_layer in KINDS)
+	if all == shapes:
+		return
+	shapes = all
+	sent = false
+	boxes.clear()
+	for s: CollisionShape3D in all.slice(0, BOXES):
+		var place: Transform3D = arena.level.global_transform.affine_inverse() * s.global_transform
+		var half := Vector3.ZERO
+		if s.shape is BoxShape3D:
+			half = s.shape.size / 2
+		elif s.shape is ConvexPolygonShape3D:
+			var plank := slant(s.shape.points)
+			place *= plank[0]
+			half = plank[1]
+		else:
+			continue
+		boxes.append_array([place.origin.x, place.origin.y, place.origin.z, KINDS[s.get_parent().collision_layer]])
+		for k in 3:
+			var way := place.basis[k].normalized()
+			boxes.append_array([way.x, way.y, way.z, half[k]])
+
+# The box that a ramp or a ramp's railing nearly is: [where, half the size].
+static func slant(points: PackedVector3Array) -> Array:
+	var middle := Vector3.ZERO
+	for p in points:
+		middle += p / points.size()
+	var rise := Vector3.ZERO # how much the ramp goes up each way
+	var run := Vector3.ONE * 0.0001
+	for p in points:
+		var off := p - middle
+		rise += Vector3(off.x, 0, off.z) * off.y
+		run += off * off
+	var up := Vector3(-rise.x / run.x, 1, -rise.z / run.z).normalized()
+	var side := up.cross(Vector3.RIGHT if absf(up.z) > absf(up.x) else Vector3.BACK).normalized()
+	var turned := Basis(side, up, side.cross(up))
+	var half := Vector3.ZERO
+	for p in points:
+		half = half.max((turned.inverse() * (p - middle)).abs())
+	half.y /= 1.0 + absf(up.x + up.z) * 0.3 # the ends stand upright
+	return [Transform3D(turned, middle), half]
+
+# Whose head and chest get bloody: the enemies nearby, living before dead. The blood stays on until the enemy is gone.
+func dresses() -> void:
+	worn.resize(WORN / 2)
+	var on := {}
+	for k in worn.size():
+		var who: Variant = worn[k][0] if worn[k] else null
+		if is_instance_valid(who) and who.position.distance_to(arena.player.position) < NEAR * 1.5:
+			on[who] = k
+		else:
+			worn[k] = null
+	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
+		if e in on or e.pieces.size() < 2 or e.position.distance_to(arena.player.position) > NEAR:
+			continue
+		var k := worn.find(null)
+		if k < 0:
+			k = worn.find_custom(func(w: Array) -> bool: return not w[0].is_in_group("enemies"))
+		if k < 0:
+			return
+		numbers = numbers % 100000 + 1
+		worn[k] = [e, numbers]
+
+func bodies(here: Vector3) -> PackedFloat32Array:
+	var all := PackedFloat32Array()
+	for w: Variant in worn:
+		for i in 2:
+			var part: Variant = w[0].pieces[i] if w and is_instance_valid(w[0]) and w[0].pieces.size() > i else null
+			if not part or not is_instance_valid(part.mesh) or not part.mesh.is_visible_in_tree():
+				all.resize(all.size() + 16)
+				continue
+			var t: Transform3D = part.mesh.global_transform
+			all.append_array([t.origin.x - here.x, t.origin.y - here.y, t.origin.z - here.z, w[1]])
+			for k in 3:
+				var way := t.basis[k]
+				var long := maxf(way.length(), 0.001)
+				all.append_array([way.x / long, way.y / long, way.z / long, part.size[k] * long * 0.5])
+	return all
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(arena.level):
+		return
+	var dt := 0.0 if get_tree().paused else minf(delta, 0.05)
+	clock += dt
+	frames += 1
+	due -= dt
+	if due <= 0:
+		due = LOOKS
+		looks()
+	asks -= dt
+	if asks <= 0:
+		asks = 0.3
+		dresses()
+	var here: Vector3 = arena.level.global_position
+	var head := PackedFloat32Array()
+	var many := 0
+	var now := waiting.slice(0, SPRAYS)
+	waiting = waiting.slice(SPRAYS)
+	for s: Array in now:
+		var at: Vector3 = s[0] - here
+		for v: Array in [[at, next], [s[1], s[6]], [s[2], s[3]], [Vector3(s[4], s[5], randi() % 1000000), 0]]:
+			head.append_array([v[0].x, v[0].y, v[0].z, v[1]])
+		next = (next + s[6]) % MOST
+		used = mini(used + s[6], MOST)
+		many += s[6]
+	visible = used > 0
+	var eye := get_viewport().get_camera_3d()
+	if not chip or not parts or not used or not eye:
+		return
+	position = here
+	var from := eye.global_position - here
+	var about: ShaderMaterial = arena.bits.solid.look
+	var up: Variant = about.get_shader_parameter("upwards")
+	var down: Vector3 = -up if up else Vector3.DOWN
+	var glass: Variant = about.get_shader_parameter("glass")
+	var top := PackedFloat32Array([from.x, from.y, from.z, dt, clock, used, next, frames, down.x, down.y, down.z, glass if glass else 0.0, many, now.size(), boxes.size() / 16, 0, blast.x - here.x, blast.y - here.y, blast.z - here.z, blast.w])
+	blast = Vector4.ZERO
+	for side: Plane in eye.get_frustum().slice(2):
+		top.append_array([side.normal.x, side.normal.y, side.normal.z, side.d - side.normal.dot(here)])
+	top.append_array(bodies(here))
+	RenderingServer.call_on_render_thread(works.bind((top + head).to_byte_array(), many, used, PackedByteArray() if sent else boxes.to_byte_array(), arena.pools.pictures[0].get_rid() if arena.pools.pictures else RID()))
+	sent = true
+
+func works(frame: PackedByteArray, many: int, all: int, made_of: PackedByteArray, pool: RID) -> void:
+	chip.buffer_update(parts.frame, 0, frame.size(), frame)
+	chip.buffer_clear(parts.command, 4, 4)
+	if made_of:
+		chip.buffer_update(parts.boxes, 0, made_of.size(), made_of)
+	var wet := RDUniform.new()
+	wet.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	wet.add_id(parts.smooth)
+	wet.add_id(RenderingServer.texture_get_rd_texture(pool) if pool else parts.dry)
+	var list := chip.compute_list_begin()
+	chip.compute_list_bind_compute_pipeline(list, parts.line)
+	chip.compute_list_bind_uniform_set(list, parts.with, 0)
+	chip.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(parts.shader, 1, [wet]), 1)
+	for job: Array in [[0, 4096 if made_of else 0], [1, many], [2, all]]: # sort the boxes, throw what is new, move and show everything
+		if job[1]:
+			chip.compute_list_set_push_constant(list, PackedInt32Array([job[0], 0, 0, 0]).to_byte_array(), 16)
+			chip.compute_list_dispatch(list, ceili(job[1] / 64.0), 1, 1)
+			chip.compute_list_add_barrier(list)
+	chip.compute_list_end()
