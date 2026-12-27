@@ -674,6 +674,8 @@ func apply() -> void:
 		moon.light_energy = arena.MOONLIGHT * smoothstep(MOON_BACK, MOON_BACK + 5, since) * (1 - gloom * 0.4) * (1 - out * 0.72) * (1 - dusk * 0.78)
 		moon.light_color = Film.toned(Color("c4dccb"), tone, 0.45 * up)
 	bolt.shine(env, moon, up, burning)
+	var open := float(not arena.shell) * up
+	RenderingServer.global_shader_parameter_set("mirrored", Vector4(open * kaboom.power * (1 - dusk * 0.9) * (1 - gloom), fire * open, 0, 0))
 	moon.light_specular = 1 - gloom # or in a bolt of lightning every stain on the floor is a white square
 	arena.moonlit.albedo_color = Color("d9e6c4").lerp(Color("c8401c"), minf(fire * 1.6, 1)).lerp(Color("5a2c16"), murk).lerp(Color("2a3432"), dusk * 0.8).lerp(Color("3a0b06"), gloom) # through the smoke
 	var paint: Dictionary = kaboom.look()

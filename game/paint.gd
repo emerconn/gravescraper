@@ -40,6 +40,7 @@ uniform vec3 soiled = vec3(0.0); // blood on the player's clothes and boots, how
 varying vec3 spot; // where on the gun or on the piece of clothing, in metres
 uniform vec4 pale = vec4(1.0); // this body's own skin,
 uniform vec4 dyed = vec4(1.0); // and cloth
+global uniform vec4 mirrored; // how much of the city wet things here mirror, and how much of the city burns (city.gd)
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
 varying flat vec2 half_face; // and how far that goes
@@ -56,6 +57,14 @@ float rnd(vec2 c) {
 	h *= 2246822519u;
 	h ^= h >> 13u;
 	return float(h & 65535u) / 65535.0;
+}
+
+// Towers and lit windows that way, for whatever mirrors. What stands on the floor comes from the picture (the engine's own reflections).
+vec3 skyline(vec3 way, float fine) { // fine: how small the windows are
+	float round_ = atan(way.x, way.z) * 7.0, high = way.y / max(length(way.xz), 0.05), tower = rnd(vec2(floor(round_), 3.0));
+	vec2 p = vec2(round_ * 5.0, high * 22.0) * fine;
+	float lit = mix(step(0.72, rnd(floor(p))), 0.25, clamp(length(fwidth(p)) - 0.6, 0.0, 1.0)) * step(high, 0.15 + tower * 0.9) * step(-0.12, high);
+	return vec3(1.0, 0.6, 0.24) * lit * (0.5 + tower) + vec3(0.03, 0.05, 0.07);
 }
 
 void vertex() {
@@ -125,6 +134,7 @@ void fragment() {
 	vec3 paint = COLOR.rgb * albedo_color.rgb;
 	float rough = roughness, metal = metallic;
 	vec3 glint = vec3(0.0);
+	float mirrors = 0.0;
 	if (wide > 0.0) {
 		// Blocks with sharp edges, however near: the picture is only smoothed over the width of a pixel.
 		vec2 p = at * blocks, along = dFdx(p), down = dFdy(p), one = vec2(1.0 / wide), pixel = max(sqrt(along * along + down * down), vec2(0.0001));
@@ -164,11 +174,12 @@ void fragment() {
 				paint = mix(paint, vec3(0.06, 0.052, 0.042), dirt);
 				rough = mix(rough, 1.0, dirt);
 				metal *= 1.0 - dirt;
-				float pool = wet * clamp((near.b - 0.3 - high * 0.42) * 24.0, 0.0, 1.0); // water stands in what lies low
+				float pool = wet * clamp((near.b - 0.12 - high * 0.42) * 24.0, 0.0, 1.0); // water stands in what lies low
 				paint *= 1.0 - wet * 0.15 - pool * 0.3;
-				rough = mix(rough * (1.0 - wet * 0.35), 0.17, pool);
+				rough = mix(rough * (1.0 - wet * 0.45), 0.08, pool);
 				metal *= 1.0 - pool;
-				slope *= 1.0 - pool * 0.7;
+				slope *= 1.0 - pool;
+				mirrors = pool;
 				if (bled > 0.5) { // the seams fill first, then the hollows, and in a pool the stones are gone
 					float small = clamp(max(pixel.x, pixel.y) * 1.2 - 0.4, 0.0, 1.0); // blocks smaller than a pixel
 					vec2 mine = floor(p) + 0.5;
@@ -182,13 +193,19 @@ void fragment() {
 					glint = red * there * mix(0.12, 0.03, old); // or on a dark floor blood would be black, and blood is the strongest red there is
 					rough = mix(rough, mix(0.1, 0.8, old), there);
 					metal *= 1.0 - there;
-					slope *= 1.0 - there * (1.0 - old) * clamp(deep * 5.0, 0.0, 0.9);
+					slope *= 1.0 - there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0);
+					mirrors = max(mirrors * (1.0 - there), there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0));
 				}
 			} else if (up < -0.5) { // in the shade of the box
 				paint *= 0.55;
 			}
 		}
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
+		if (mirrors > 0.01 && mirrored.x + mirrored.y > 0.01) {
+			vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+			float over = smoothstep(0.06, 0.3, r.y); // low over the horizon there's the parapet
+			RADIANCE = vec4(skyline(r, 2.0) * 1.5 * mirrored.x * over + vec3(1.6, 0.5, 0.08) * mirrored.y * exp(-max(r.y, 0.0) * 3.0), mirrors);
+		}
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier + glint;
 	if (forged > 0.5) {
@@ -203,10 +220,7 @@ void fragment() {
 			vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, off = here - muzzle.xyz;
 			float back = -dot(off, barrel), beside = length(off + barrel * back);
 			if (metal > 0.2) { // towers and lit windows, along the steel
-				vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
-				float round_ = atan(r.x, r.z) * 7.0, high = r.y / max(length(r.xz), 0.05), tower = rnd(vec2(floor(round_), 3.0));
-				float lit = step(0.72, rnd(vec2(floor(round_ * 5.0), floor(high * 22.0)))) * step(high, 0.15 + tower * 0.9) * step(-0.12, high);
-				RADIANCE = vec4((vec3(1.0, 0.6, 0.24) * lit * (0.5 + tower) + vec3(0.03, 0.05, 0.07)) * been.w, close);
+				RADIANCE = vec4(skyline(mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL)), 1.0) * been.w, close);
 			}
 			if (been.z > 0.01) { // rain: darker, and drops that come and go
 				float drop = step(1.0 - 0.13 * been.z, rnd(c.xz + c.y * 13.0 + floor(TIME * 0.6 + a * 7.0) * 3.0));
@@ -323,7 +337,6 @@ void fragment() {
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	// NEXT: light of our own that stops at walls. IRRADIANCE = vec4(lit / shut, shut) adds the light to the air's light and takes the air's light away where no sky is.
-	// NEXT: a skyline to reflect. RADIANCE = vec4(what's seen along reflect(-VIEW, NORMAL), 1.0); the engine does roughness, metal and angle.
 	ALBEDO = to_light(ALBEDO);
 	EMISSION = to_light(EMISSION);
 	RADIANCE.rgb = to_light(RADIANCE.rgb);

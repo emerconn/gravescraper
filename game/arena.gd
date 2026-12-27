@@ -1489,9 +1489,10 @@ func shade(lamp: Variant) -> void:
 	if not is_instance_valid(lamp) or lamp.is_in_group("bare") or lamp.light_cull_mask != 0xFFFFFFFF:
 		return
 	var small: bool = lamp.is_in_group("candles")
+	var window: bool = small and lamp is SpotLight3D # the dearest, because each point asks for the picture
 	lamp.distance_fade_enabled = true
-	lamp.distance_fade_begin = 20.0 if small else 45.0
-	lamp.distance_fade_shadow = 9.0 if small else 16.0
+	lamp.distance_fade_begin = 13.0 if window else 20.0 if small else 45.0
+	lamp.distance_fade_shadow = 7.0 if small else 11.0
 	lamp.distance_fade_length = 5.0
 	lamp.shadow_enabled = (lamp.omni_range if lamp is OmniLight3D else lamp.spot_range) > 4.5
 
@@ -1502,6 +1503,9 @@ func build_lighting() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8fa898")
 	env.ambient_light_energy = 0.6
+	env.ssr_enabled = true # wet stone, blood and polished floors mirror what the player sees
+	env.ssr_fade_in = 0.1
+	env.ssr_fade_out = 1.2
 	env.volumetric_fog_enabled = true # the haze here, and what lies on the floor in mist.gd
 	env.volumetric_fog_emission = Color("1a2a22")
 	env.volumetric_fog_density = 0.008

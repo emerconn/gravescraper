@@ -58,7 +58,7 @@ var lights := [] # [where, colour, power, reach, which way or nowhere, which chu
 
 # A small light for something that glows, unless there's one of that colour already nearby: each light costs wherever the light reaches.
 func shines(at: Vector3, color: String, power: float, reach: float, way := Vector3.ZERO, window := 0) -> void:
-	if lights.all(func(l: Array) -> bool: return l[1] != color or l[0].distance_to(at) > (reach * 0.8 if not way else 2.5)):
+	if lights.all(func(l: Array) -> bool: return l[1] != color or l[0].distance_to(at) > (reach * 0.8 if not way else 3.0)):
 		lights.append([at, color, power, reach, way, window])
 
 # Rush.gd lets every such light go down with the lamps.
