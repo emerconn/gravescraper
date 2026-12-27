@@ -35,6 +35,8 @@ paths:
 - `--fight=kamikaze,drone,apache` compares all three engines. A marked kamikaze has two more sounds of its own. Air tearing through the frame rises in pitch as the mark gets closer. The roar below it drops in pitch and swells. Both live on the drone, also in a friend's game, and end at impact.
 - Inside the iron coffin, drops follow the rain that reaches the pane. A hard hit makes the player breathe on the glass. Leaving silences both, even if the suit stays on the floor.
 
+- `--fight=first_gun` walks up to the soldier, tries without cash, then buys. His breath follows the chest. The loose parts rattle only with the gun held out. `lot` and `buy_gun` keep the usual price feedback.
+
 ## Files
 
 | File | What it does |

@@ -27,6 +27,7 @@ var lamp := OmniLight3D.new()
 var t := 0.0
 var lifts := 0.0 # how far he holds it out, 0 to 1
 var bows := 1.0 # how far his head hangs
+var rattle := 0.0
 var shrinks := 0.0 # seconds he holds it back
 var empty := -1.0 # seconds since you took it
 var tips: Array[Vector3] = [Vector3.INF, Vector3.INF]
@@ -168,6 +169,15 @@ func _process(delta: float) -> void:
 	bows = lerpf(bows, 0.1 if far < 7 and empty < 0 else 1.0, 1 - exp(-delta * 2.5))
 	lamp.light_energy = lerpf(lamp.light_energy, (5.0 if empty < 0 else 0.0) * (0.94 + 0.06 * sin(t * 23) * sin(t * 7)), 1 - exp(-delta * 3))
 	lantern.rotation = Vector3(0.1 * sin(t * 1.9), 0, 0.13 * sin(t * 1.5 + 1))
+	if empty < 0 and far < 7 and is_visible_in_tree() and absf(p.position.y - global_position.y) < 2.5:
+		var chest := global_position + Vector3.UP
+		var cycle := t * 2.1 + PI * 0.5
+		if floori(cycle / PI) != floori((cycle - delta * 2.1) / PI):
+			arena.play("soldier_in" if cos(t * 2.1) > 0 else "soldier_out", chest)
+		rattle -= delta
+		if rattle <= 0 and lifts > 0.77 and shrinks <= 0:
+			arena.play("shaking_stock", gun.global_position, randf_range(0.81, 1.14))
+			rattle = randf_range(0.72, 1.58)
 	var breath := sin(t * 2.1) * 0.012
 	var shakes := Vector3(sin(t * 31), sin(t * 27 + 1), 0) * 0.004 * lifts
 	for b: Array in body:
@@ -197,9 +207,10 @@ func put(bone: Dictionary, joint: Vector3, d: Vector3, front: Vector3) -> void:
 # You haven't got that much.
 func refuses() -> void:
 	if shrinks <= 0:
-		arena.play("cloth_grab", global_position + Vector3.UP, 0.8)
+		arena.play("gun_withheld", global_position + Vector3.UP)
 	shrinks = 1.3
 
 # It's yours.
 func gives() -> void:
+	arena.play("empty_gloves", global_position + Vector3.UP)
 	empty = 0.0

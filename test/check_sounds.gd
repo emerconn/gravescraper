@@ -732,6 +732,30 @@ func encounter(a, which: String) -> bool:
 			assert("jar_full" in a.heard and "discharge" in a.heard, str(a.heard.keys()))
 			p.smith.strike_down(p.position + Vector3.FORWARD * 5, p.weapon().stats)
 			await create_timer(2.6).timeout
+		"first_gun":
+			a.go_to_floor(1)
+			await frames(3)
+			clear(a)
+			a.timer = INF
+			a.to_spawn = 0
+			a.alive = 0
+			a.floor_cleared()
+			await frames(156)
+			var him = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level and s.offered)[0]
+			var side: Vector3 = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD].filter(func(w): return a.map.get(a.cell_of(him.position + w * 1.6), " ") == ".")[0]
+			p.position = him.position + side * 1.6 + Vector3.UP * 0.05
+			p.rotation.y = atan2(side.x, side.z)
+			a.cash = 0
+			await frames(198)
+			him.use()
+			await frames(112)
+			assert("lot" in a.heard and p.guns.size() == 1)
+			a.cash = him.price()
+			him.use()
+			await frames(193)
+			assert("buy_gun" in a.heard and p.guns.size() == 2)
+			for cue in ["soldier_in", "soldier_out", "shaking_stock", "gun_withheld", "empty_gloves"]:
+				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
 		"market":
 			a.cash = 99999
 			p.kit.drink(a.Shop.Soda.sold()[0])
