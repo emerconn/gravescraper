@@ -192,7 +192,7 @@ func _init(e: CharacterBody3D, found: Dictionary) -> void:
 		e.gear.spoil()
 	if found.pane >= 0:
 		arena.shell.break_pane(found.pane, out)
-	arena.play("teeter", from, 1.1)
+	arena.play("up_on_wall", from, who.throat)
 	stares(rim)
 
 func step(delta: float) -> void:
@@ -240,7 +240,7 @@ func settles() -> void:
 	mood = "sways"
 	t = 0
 	spin = 0
-	arena.play("brace" if back > 0 else "thud", rim, 0.8, 2)
+	arena.play("rim_heels" if back > 0 else "belly_rim", rim)
 	grit(14)
 
 # Face down, turned round his hips.
@@ -285,12 +285,12 @@ func sway(delta: float) -> void:
 		next_grit = randf_range(0.18, 0.4)
 		grit(5)
 		if randf() < 0.4:
-			arena.play("scuff", rim, 1.2)
+			arena.play("rim_pebbles", rim, randf_range(0.84, 1.17))
 	if (Engine.get_physics_frames() + who.shift) % 4 == 0 and t > DEAF:
 		for e in arena.near(who.position + Vector3.DOWN * (there.y - inside.y), 2.0):
 			var off: Vector3 = (e.position - who.position) * Vector3(1, 0, 1)
 			if e != who and off.length() < BUMPS + 0.3 * float(e.slams) and e.rising <= 0 and (falls_by(e) if e.upset else e.velocity.length() > 0.6 or e.flow.length() > 0.6 or e.parts):
-				arena.play("jostle", who.position + Vector3.UP)
+				arena.play("rim_stagger", who.position + Vector3.UP)
 				goes(out, 3)
 				return
 	if t < time:
@@ -393,8 +393,8 @@ func goes(way: Vector3, power: float) -> void:
 	speed = 1.5 + clampf(power, 0, 12) * 0.24 * maxf(way.dot(out), 0.3)
 	spin = 1.2 + clampf(power, 0, 12) * 0.32
 	tilt = maxf(tilt, 0.1)
-	arena.play("scream" if who.kind != "host" else "groan", who.position + Vector3.UP * 1.4, who.throat * 1.12, 2)
-	arena.play("stumble", rim, 0.9)
+	arena.play("horror_back", who.mouth(), who.throat * (0.67 if who.kind == "host" else 1.0))
+	arena.play("last_heel", rim)
 	who.glare(Color("fff0b0"), 1.5)
 	grit(18)
 	stares(rim)
@@ -496,8 +496,8 @@ func grabs(p: CharacterBody3D) -> void:
 	p.arms.speed += Vector3(-0.8, -1.4, -1.0)
 	p.wrist.speed += Vector3(-3, 3, 3)
 	p.shake = maxf(p.shake, 0.8)
-	arena.play("cloth_grab", rim, 0.8, 5)
-	arena.play("scream" if who.kind != "host" else "groan", who.position + Vector3.UP * 1.4, who.throat * 1.2, 1)
+	arena.play("seam_catch", rim)
+	arena.play("mouth_at_wrist", who.mouth(), who.throat)
 	who.glare(Color("fff0b0"), 1.6)
 	grit(20)
 
@@ -556,7 +556,9 @@ func on_your_arm() -> void:
 		p.arms.speed += Vector3(randf_range(-0.6, 0.2), -0.7, -0.4)
 		p.wrist.speed += Vector3(randf_range(-2, 1), randf_range(-1.5, 1.5), randf_range(-2, 2))
 		p.shake = maxf(p.shake, 0.3)
-		arena.play("struggle", rim, 0.95, 2)
+		arena.play("seam_strain" if climbs < 0.5 else "seam_fails", null, 0.85 + 0.26 * climbs, 3 * climbs)
+		arena.play("mouth_at_wrist", who.mouth(), who.throat * (0.9 + 0.22 * climbs), 6 * climbs - 2)
+		arena.play("ledge_gust", rim, 0.92 + 0.24 * climbs, 4 * climbs)
 		grit(8)
 	elif pull < 0.1:
 		struck = false
@@ -573,7 +575,8 @@ func drops_off() -> void:
 	mood = "drops"
 	speed = 1.5
 	spin = 0.7
-	arena.play("scream" if who.kind != "host" else "groan", who.position + Vector3.UP * 1.4, who.throat * 1.1, 3)
+	arena.play("sleeve_free")
+	arena.play("horror_back", who.mouth(), who.throat * 1.1)
 	arena.player.neck.speed += Vector3(2.4, -0.5, -1.2)
 	arena.player.body.speed += Vector3(0.3, 0.7, 1.4)
 	shoved = true
@@ -608,7 +611,7 @@ func comes_back() -> void:
 			if has_room(p.position, side, 1.3):
 				beside = p.position + side
 				break
-	arena.play(Arena.Sfx.Foley.STRIKE.get(who.kind, "snarl"), who.position + Vector3.UP * 1.4, who.throat, 2)
+	arena.play("rim_leap", who.mouth(), who.throat)
 
 func has_room(at: Vector3, way: Vector3, far: float) -> bool:
 	return arena.is_roof(at + way * far) and arena.ray(at + Vector3.UP * 0.7, at + Vector3.UP * 0.7 + way * far, Arena.WORLD | Arena.FENCE).is_empty()
@@ -652,7 +655,7 @@ func land() -> void:
 	if u < 1:
 		return
 	ends()
-	arena.play("land", who.position, 0.9)
+	arena.play("safe_boots", who.position, 0.87)
 	who.velocity = -out * 2.5
 	who.trunk.at = Vector3(-0.5, 0, 0)
 	who.pacing = 1.5
@@ -677,7 +680,7 @@ func lands_on(p: CharacterBody3D, off: Vector3) -> void:
 	p.arms.speed += Vector3(1.3, -1.0, 1.5)
 	p.wrist.speed += Vector3(3.5, -4.5, -5)
 	p.shake = maxf(p.shake, 1.0)
-	arena.play("barge", who.position, 0.9)
+	arena.play("shoulders_down", who.position)
 
 func ends() -> void:
 	lets_loose()

@@ -381,12 +381,12 @@ func drops(e: CharacterBody3D, at: Vector3, speed: Vector3, to: Dictionary, aliv
 	fell += 1
 	if f.body:
 		if alive:
-			arena.play("scream" if e.kind != "host" else "groan", at, e.throat * 0.92, 3, e.parts[0])
+			arena.play("long_drop", at, e.throat * (0.74 if e.kind == "host" else 1.0), 0, e.parts[0])
 	elif falling.filter(func(o: Dictionary) -> bool: return o.node != null).size() < AT_ONCE:
 		f.node = figure(e, at)
 		e.skin.emission = Color("b9b8a0")
 		if alive:
-			arena.play("scream" if e.kind != "host" else "groan", at, e.throat * 0.92, 3, f.node)
+			arena.play("long_drop", at, e.throat * (0.74 if e.kind == "host" else 1.0), 0, f.node)
 	falling.append(f)
 	if f.i >= 0 and f.i < spots.size():
 		spots[f.i].aimed += 1 # the next one gets another
@@ -478,15 +478,14 @@ func lands(f: Dictionary) -> void:
 		var glass = arena.burst(arena.lean.seen(f.to), Color("ffd9a0"), 40, 0.35)
 		glass.fastest = 9
 		glass.life = 2.0
-		heard("pane", f.to, 0.8, 0)
+		heard("street_glass", f.to, 1.0, 1)
 		return
 	var s: Dictionary = spots[f.i] if f.i >= 0 and f.i < spots.size() else {}
 	var at: Vector3 = f.to
 	if s and not s.hidden:
 		at = hits(s)
 	else:
-		heard("backfall", at, 0.62, 2)
-		heard("crater", at, 0.7, -4)
+		heard("street_body", at, 1.0, 2)
 	lies(at, f.kind, 1.0 if not s or s.kind != "car" else 0.8)
 
 # What it does to what's there. Returns where he comes to lie.
@@ -510,8 +509,7 @@ func hits(s: Dictionary, loud := true) -> Vector3:
 				b[2].g = 1.0
 			top += Vector3.UP * (1.05 + (s.high - 1.05) * crushed + 0.1)
 			if loud:
-				heard("iron_wall", top, 0.86, 3)
-				heard("pane", top, 0.9, 1)
+				heard("car_caves", top, 1.0, 3)
 		"lamp":
 			if s.hits == 1:
 				var bends := Transform3D(Basis(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), randf_range(0.6, 1.1)), Vector3.ZERO)
@@ -522,8 +520,7 @@ func hits(s: Dictionary, loud := true) -> Vector3:
 				s.lights[0][1] = Color.BLACK
 				top += bends.basis * Vector3.UP * 3 * Vector3(1, 0, 1)
 			if loud:
-				heard("girder", top, 0.9, 2)
-				heard("bulb", top, 0.8, 3)
+				heard("pole_folds", top, 1.0, 2)
 		"stall":
 			if s.hits == 1:
 				for n in 16: # the middle of it goes down with him
@@ -534,8 +531,7 @@ func hits(s: Dictionary, loud := true) -> Vector3:
 				s.lights[0][1] = Color(0.3, 0.06, 0.03)
 			top += Vector3.UP * 1.0
 			if loud:
-				heard("splinter", top, 0.85, 2)
-				heard("brass", top, 0.8, 3)
+				heard("stall_roof", top, 1.0, 2)
 	show_spot(s)
 	if s.kind != "car":
 		for o in spots:
@@ -595,7 +591,7 @@ func ring(s: Dictionary, delta: float) -> void:
 	var edge := at_edge()
 	var much := maxf(1 - s.alarm / RINGS, 0) * 0.6 + edge
 	if much > 0.05:
-		arena.play("alarm", from_below(s.at.origin), 1.25 + s.blink * 0.7, linear_to_db(minf(much, 1)) - 13, null, "street") # not in place of the one in the iron coffin
+		arena.play("car_horn", from_below(s.at.origin), 0.84 + s.blink * 0.38, linear_to_db(minf(much, 1)) - 10)
 
 # How close you are to one: 1 right at it.
 func at_edge() -> float:

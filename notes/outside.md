@@ -24,6 +24,8 @@ paths:
 
 - The delay to the thunder is the distance divided by `SOUND`. Keep the direction from the flash, even if another bolt comes first. At 180 m the tear gives way to a roll. A fork has a second answer. `bolt sky` tears across in `RUNS` and rolls back the other way. `bolt near` leaves the burst lamp spitting. Each surviving lamp buzzes once as it comes on.
 
+- `--fight=street` checks a lamp, stall and car. The fall travels with the body. The impact takes time to reach the roof. The two horn notes share a pitch set by the blink rate of each car.
+
 ## Files
 
 | File | What it does |

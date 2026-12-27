@@ -219,6 +219,41 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"sleeve", "leap_back":
+			var found: Array = []
+			for rim: Array in rims(a):
+				var test = dummy(a, rim[0])
+				var good: bool = not Brink.edge(test, rim[1]).is_empty()
+				test.free()
+				if good:
+					found = rim
+					break
+			var e = await on_rim(a, p, "runner", found)
+			p.position = found[0] - found[1] * 0.5
+			e.stagger(found[1], 6)
+			assert(e.upset is Brink)
+			e.upset.time = 20.0
+			await create_timer(1.25).timeout
+			assert("rim_heels" in a.heard)
+			e.upset.grabs(p)
+			await create_timer(3.86).timeout
+			assert("seam_catch" in a.heard and "seam_strain" in a.heard and "seam_fails" in a.heard)
+			if which == "sleeve":
+				e.upset.drops_off()
+				await create_timer(6.7).timeout
+				assert("sleeve_free" in a.heard and "long_drop" in a.heard)
+			else:
+				await create_timer(2.25).timeout
+				assert("rim_leap" in a.heard)
+		"street":
+			var road = a.city.street
+			for kind in ["lamp", "stall", "car"]:
+				var target = road.spots.filter(func(s) -> bool: return s.kind == kind and not s.hidden)[0]
+				road.hits(target)
+				await create_timer(1.6).timeout
+			await create_timer(2).timeout
+			for cue in ["pole_folds", "stall_roof", "car_caves", "car_horn"]:
+				assert(cue in a.heard, cue)
 		"stamp", "missed_boot", "ankle", "hammer", "drip", "vault":
 			var edge = p.edge
 			var rim: Array = edge.nearest()

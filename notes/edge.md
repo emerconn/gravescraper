@@ -31,6 +31,8 @@ paths:
 
 - `--fight=stamp,missed_boot,ankle,hammer,drip,vault` follows a boot, a walker dragged over, a brute who misses, a spitter and a swing up. Keep the warning on Contact. The boot gives 0.74 s to move, the fist 0.9. The cry follows the body past your ear.
 
+- `--fight=sleeve,leap_back` follows the shove. Each pull on your arm tightens the cloth and brings the mouth closer. On the third pull stitches begin to go.
+
 ## Files
 
 | File | What it does |
