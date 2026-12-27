@@ -4,7 +4,7 @@ extends RefCounted
 # with friends. What comes in and what the messages do to the player is in haunt.gd; phone.gd carries the messages. `us` is null until the player invites a tower, and
 # static, so the line stays when the player has died and begins again.
 #
-# The code comes out of a secret that only this page knows, so a phone with the code can be the tower and never the game. To throw
+# The code comes out of a secret that only this game knows, so a phone with the code can be the tower and never the game. To throw
 # the tower out the player hangs up, and the next code is another code. The phone is told nothing about the player but what the floor looks like.
 #
 # Cloudflare counts messages, so while nobody is there the game says next to nothing, and otherwise PACE pictures a second.
@@ -41,12 +41,12 @@ static func open(at := "") -> void:
 	if at:
 		us.address = at + us.code
 		us.page = at
-	elif not OS.has_feature("web"): # there's nobody to ask
+	elif DisplayServer.get_name() == "headless": # a test, and nobody to ask
 		us.page = "#" + us.code
 		return
 	else:
-		us.address = str(JavaScriptBridge.eval("new URL('tower/%s', location.href.replace(/^http/, 'ws')).href" % us.code, true))
-		us.page = str(JavaScriptBridge.eval("new URL('tower', location.href).href.replace(/[?#].*/, '')", true))
+		us.address = Net.SERVER + "tower/" + us.code
+		us.page = Net.SERVER.replace("wss", "https") + "tower"
 	us.page += "#" + us.code
 	us.dial()
 
@@ -71,8 +71,7 @@ func dial() -> void:
 	socket = WebSocketPeer.new()
 	socket.inbound_buffer_size = 1 << 14
 	socket.outbound_buffer_size = 1 << 17
-	if not OS.has_feature("web"):
-		socket.handshake_headers = PackedStringArray(["Origin: http://" + address.get_slice("/", 2)])
+	socket.handshake_headers = Net.from_page(address)
 	socket.connect_to_url("%s?as=game&me=%s" % [address, secret])
 
 func say(what: Variant) -> void:

@@ -180,7 +180,7 @@ func run(delta: float, in_menu: bool) -> void:
 		if finished:
 			return # the rest is for the next one
 	if net.refused:
-		arena.hud.announce("THE ROOM IS FULL\nYou're on your own" if net.refused == "full" else "THE GAME WAS UPDATED\nReload the page, all of you")
+		arena.hud.announce("THE ROOM IS FULL\nYou're on your own" if net.refused == "full" else "THE GAMES ARE NOT THE SAME\nEverybody needs the newest version")
 		end()
 		return
 	if net.lost > Net.PATIENCE:

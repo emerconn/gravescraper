@@ -1,5 +1,5 @@
 extends VBoxContainer
-# Cheats for testing. ` opens the console. Also runs from the page address: ?cmd=god;give grav 2;money 50000
+# Cheats for testing. ` opens the console. Also runs from the command line: Gravescraper -- "--cmd=god;give grav 2;money 50000"
 
 const Guns := preload("res://game/guns.gd")
 const Shop := preload("res://game/shop.gd")
@@ -37,11 +37,10 @@ bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the 
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 sound <name>        plays a sound
-quality [0-3]       how much is drawn, 3 is everything. auto if you don't say
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "shock", "sky", "sound", "haunt", "quality", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "shock", "sky", "sound", "haunt", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -156,7 +155,7 @@ func submit(line: String) -> void:
 	suggest("")
 	if line.strip_edges():
 		past.append(line)
-		out.text = "> %s\n%s" % [line, run(line)]
+		out.text = "> %s\n%s" % [line, "\n".join(PackedStringArray(Array(line.split(";", false)).map(run)))]
 
 # Does what the line says and returns what to show.
 func run(line: String) -> String:
@@ -169,12 +168,6 @@ func run(line: String) -> String:
 	match words[0]:
 		"help":
 			return HELP
-		"echo": # the web test looks for this
-			print(arg)
-			return arg
-		"quality":
-			arena.quality.force(number if number >= 0 else -1)
-			return "%s, level %d now" % [arena.quality.says(), arena.Quality.level]
 		"god":
 			p.god = not p.god
 			return "God mode " + ("on" if p.god else "off")

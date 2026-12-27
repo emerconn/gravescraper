@@ -37,6 +37,7 @@ var how := "" # menu, pause or death; empty while you play
 var t := 0.0 # seconds since that began
 var rising := -1.0 # seconds into getting out, below 0 when you aren't
 var clock := 0.0
+var no_code := -INF # when the player pressed JOIN A FRIEND without a code
 var look := Vector2.ZERO # where the mouse is, -1 to 1
 var pointer := Vector2.INF # and on the screen
 var shock := 0.0
@@ -306,14 +307,19 @@ func write_walls() -> void:
 	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
 	slider(0.34, 0.79, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
 	# On your right, what you can press.
-	button(-0.36, 1.34, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.07)
-	button(-0.36, 1.1, tower_says, press_tower, 0.064)
+	button(-0.36, 1.38, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.066, 0.17)
+	button(-0.36, 1.23, join_says, func() -> void: no_code = -INF if arena.join() else clock, 0.05, 0.13)
+	button(-0.36, 1.065, tower_says, press_tower, 0.06, 0.2)
 	button(-0.36, 0.39, new_code_says, new_code, 0.05, 0.14) # nothing lower than this is ever in view
 	button(-0.36, 0.87, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
 		func() -> void: hud.output.button_pressed = not hud.output.button_pressed, 0.058)
 	put(2, Vector2(-0.36, 0.805), written("BEST WITH HEADPHONES", 0.036, DIM))
 	button(-0.36, 0.67, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055, 0.14)
-	button(-0.36, 0.53, func() -> String: return arena.quality.says(), func() -> void: arena.quality.choose(), 0.055, 0.14)
+	button(-0.36, 0.53, func() -> String: return "FULL SCREEN: " + ("ON" if hud.is_full() else "OFF"), func() -> void:
+		hud.fills_screen(not hud.is_full())
+		hud.config.set_value("video", "full", hud.is_full())
+		hud.config.save(hud.SETTINGS), 0.055, 0.14)
+	button(0.34, 0.39, func() -> String: return "QUIT", func() -> void: arena.quit(), 0.055, 0.14, 0)
 
 # CLIMB OUT, or whatever gets you out of here.
 func say(what: String) -> void:
@@ -340,14 +346,14 @@ func slider(x: float, y: float, on: Range, title: String, value: Callable, knob:
 	put(0, Vector2(x, y), grip, 0.05)
 	spots.append({wall = 0, area = Rect2(x - long / 2 - 0.1, y - 0.12, long + 0.2, 0.3), x = x - long / 2, long = long, y = y, slider = on, name = name, title = title, value = value, full = full, grip = grip, knob = knob, warm = 0.0})
 
-func button(x: float, y: float, what: Callable, use: Callable, size: float, tall := 0.25) -> void:
+func button(x: float, y: float, what: Callable, use: Callable, size: float, tall := 0.25, wall := 2) -> void:
 	var name := written("", size, CLAY)
 	name.width = 0.95 / name.pixel_size
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	put(2, Vector2(x, y), name, 0.05) # clear of what sticks out of the wall
+	put(wall, Vector2(x, y), name, 0.05) # clear of what sticks out of the wall
 	var line := Arena.mesh_box(Vector3(0.86, 0.018, 0.01), Arena.glow(Color("b0140c"), 0.6))
-	put(2, Vector2(x, y - tall / 2 + 0.005), line, 0.005)
-	spots.append({wall = 2, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, warm = 0.0})
+	put(wall, Vector2(x, y - tall / 2 + 0.005), line, 0.005)
+	spots.append({wall = wall, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, warm = 0.0})
 
 # What you pull: an eye that looks where you look, a coffin that rocks, a skull that screams, a candle that burns higher.
 func make_knob(kind: String) -> Node3D:
@@ -465,6 +471,10 @@ func tower_says() -> String:
 	if h and h.here:
 		return "%s IS THE TOWER. THROW THE TOWER OUT" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
 	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "THE LINK IS COPIED TOO. PUT THE STONE BACK" if shows_code else "NOBODY SCANNED THE CODE YET. SHOW THE CODE"
+
+# With a friend's code, which the player has copied from a message.
+func join_says() -> String:
+	return "" if arena.coop else "COPY THE FRIEND'S CODE FIRST" if clock - no_code < 4 else "JOIN WITH A COPIED CODE"
 
 # Only while there's one that nobody has used.
 func new_code_says() -> String:
@@ -1045,7 +1055,7 @@ func react(delta: float) -> void:
 	var left: int = arena.collapse.still_in_there() if arena.collapse and how in ["death", "out"] else -1
 	say("%s IS STILL IN THERE" % arena.coop.name_of(left) if left >= 0 else "CLIMB OUT" if how not in ["death", "out"] else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
 	under.text = "click to climb. clear each floor, don't look down" if how == "menu" else "click" if how == "death" else "" if left >= 0 else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
-	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "?seed=%d in the address is this tower" % arena.tower_seed
+	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "tower %d" % arena.tower_seed
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse: # not where the mouse is by now: on a slow computer the mouse has moved on

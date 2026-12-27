@@ -1,15 +1,15 @@
 # Gravescraper
 
-A zombie shooter in the browser. Fight your way up an endless tower with no ceiling: clear a floor, and the next one drops in above you.
+A zombie shooter for Mac, Windows and Linux. Fight your way up an endless tower with no ceiling: clear a floor, and the next one drops in above you.
 
-**Play: https://emerconn.com/gravescraper/** (desktop, needs a mouse and keyboard)
+**Play:** the newest apps are under [Actions](https://github.com/emerconn/gravescraper/actions/workflows/build.yml), at the bottom of the newest run (needs a GitHub account, a mouse and a keyboard). An older version stays playable in the browser: https://emerconn.com/gravescraper/
 
-- Every run is a new tower, generated from a seed. The death screen shows the seed; add `?seed=123456` to the address to replay or share a tower.
+- Every run is a new tower, generated from a seed. The death screen shows the number of the tower. Start the game with `-- --seed=123456` to climb the same tower again.
 - WASD to move, mouse to aim, left click to shoot, right click to aim down sights, Shift to sprint, C to dodge, V to hit with your gun (and to kick or stamp on what crawls), Space to jump, R to reload, Q and E to lean (around a corner, or out over the edge), 1 and 2 for your guns, 3 and 4 for what's in your pockets (drones, an Apache, a walking iron coffin), G for some attachments, hold the left button to draw a bow, F to buy, to grab a zombie by the throat (V kicks the zombie off, F lets go, right click puts your gun under the zombie's chin), to shove your hand into a brute's arm you've shot off (V hits with the brute's arm, keep V down to pound the floor), and to rip off what sits on your face. A tap of F takes, and F kept down puts away what's in your left hand. Esc to pause.
 - A hard blow takes you over the edge of the tower, or Space against the parapet. You hang there by one hand and shoot with the other hand: Space pulls you up, or swings you up over the enemies' heads boots first if enemies are waiting for you, A and D take your hand away from the enemies' boots, F takes a lifted boot by the ankle and pulls the boot's owner past you, V kicks an enemy off your leg. A friend takes your wrist with F.
-- Up to four play together: press Esc, then PLAY WITH FRIENDS, and send the link the game copies. Every player has separate money, guns and upgrades. A player who goes down can be helped up by a friend standing next to the player.
+- Up to four play together: press Esc, then PLAY WITH FRIENDS, and send the code the game copies. The friend copies the message with the code and presses JOIN WITH A COPIED CODE. Every player has separate money, guns and upgrades. A player who goes down can be helped up by a friend standing next to the player.
 - **A friend can be the tower.** INVITE THE TOWER in your grave cuts a code into your headstone. A friend who scans the code with a phone sees your floor from above and plays against you with a finger: puts out lamps, slams doors, brings down the ceiling, reaches over the edge with a hand as big as a truck, and pulls the dead about on strings. Shoot the giant hand.
-- To try things out, press \` for a console (type `help`, Tab completes), or put commands in the address: `?cmd=god;give grav 2`.
+- To try things out, press \` for a console (type `help`, Tab completes), or start the game with commands: `-- "--cmd=god;give grav 2"`.
 - You start with a pistol. Clear a floor and three coffins rise by the stairs, each with an upgrade: take one for free and build a way to kill. Throw enemies off the roof, cut enemies up, chain headshots or freeze enemies solid.
 - Kills earn money for guns, ammo, healing, other coffins and two rounds of Pack-a-Punch. The gunsmith by the stairs has two or three attachments for every weapon, from a coffin bell to a scythe on a chain. The mystery box, with the wonder weapons, is somewhere on each floor: a coffin with a hole in the side, and you put your arm in. Hold F to go deeper, let go to pull out what you feel, and hold on while your hand feels something alive.
 - From floor 3 on, what you shoot off isn't gone: a limb crawls to a grave, and goes up the tower with you. Stamp on the limb, or what climbs out of the grave is made of all the limbs.
@@ -28,12 +28,13 @@ A zombie shooter in the browser. Fight your way up an endless tower with no ceil
 Needs Docker and Node 22+. Docker builds an ARM64 image, so the image is made for Apple Silicon or ARM Linux.
 
 ```sh
-./build.sh                                            # export the Mac app and the browser version to build/. FOR=Windows or FOR=Linux ./build.sh for the others
-npx wrangler@4.177.0 dev -c web/wrangler.jsonc        # then open http://localhost:8000/gravescraper/
+./build.sh                                  # makes build/Gravescraper.app
+FOR="Mac Windows Linux" ./build.sh          # all three
+open build/Gravescraper.app
 ```
 
-`./test.sh` runs every test against a fresh build. The tests also need Chrome.
+`./test.sh` runs every test, without a window.
 
-Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is published to Cloudflare.
+Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is built for all three systems. Friends meet on a small server at Cloudflare (`web/`).
 
 Working on the code? Read [AGENTS.md](AGENTS.md), and for the part you change the part's note in [notes/](notes/).

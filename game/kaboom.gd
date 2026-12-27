@@ -34,14 +34,10 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 """
-# Where a pixel is, for INV_PROJECTION_MATRIX. In the browser's renderer depth goes from -1 to 1, natively from 0 to 1.
+# Where a pixel is, for INV_PROJECTION_MATRIX: depth goes from 0 to 1, unlike the other two.
 const DEPTH := """
 vec4 on_screen(float depth_there, vec2 uv) {
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	return vec4(vec3(uv, depth_there) * 2.0 - 1.0, 1.0);
-#else
 	return vec4(uv * 2.0 - 1.0, depth_there, 1.0);
-#endif
 }
 """
 # The shockwave: a thin wall of air so dense that the air bends what's behind the wall, in blocks, like thick glass bricks (smooth, the wall turned the

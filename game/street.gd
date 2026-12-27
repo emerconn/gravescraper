@@ -119,7 +119,7 @@ func setup(from: Node3D, city: Node3D) -> void:
 	lights.sorting_offset = -100
 	for mesh: MultiMeshInstance3D in [boxes, lights]:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mesh.custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000) # always drawn, or the browser needs another shader for the street the first time the player looks down
+		mesh.custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000) # always drawn, or the street needs another shader the first time the player looks down
 		add_child(mesh)
 		city.inks.append(mesh.material_override)
 	lay_down(city)

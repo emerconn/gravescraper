@@ -47,7 +47,7 @@ if (!process.env.WORK) {
 		const tar = spawnSync('git', ['archive', process.env.AT, 'game'], {cwd: root, maxBuffer: 1e9});
 		if (tar.status || spawnSync('tar', ['-x', '-C', work], {input: tar.stdout}).status) throw Error('no such version: ' + tar.stderr);
 	}
-	for (const f of ['web', 'project.godot', 'export_presets.cfg', 'Dockerfile', 'build.sh', ...process.env.AT ? [] : ['game']]) cpSync(join(root, f), join(work, f), {recursive: true});
+	for (const f of ['project.godot', 'export_presets.cfg', 'Dockerfile', 'build.sh', ...process.env.AT ? [] : ['game']]) cpSync(join(root, f), join(work, f), {recursive: true});
 }
 rmSync(join(root, 'reference/film.png'), {force: true}); // or a failed run shows the last one
 const change = (file, how) => process.env.WORK || writeFileSync(join(work, file), how(readFileSync(join(work, file), 'utf8')));
@@ -56,10 +56,10 @@ const twice = /^[^#\n]*\b(still\b|moment\()/m.test(scene), only = (process.env.O
 const moments = [...scene.matchAll(/^\s*if moment\((\d+)/gm)].map(m => m[1]).filter(n => !only.length || only.includes(n));
 const RUNS = +(process.env.RUNS ?? 1), said = [];
 const say = text => { said.push(text); console.log(text); };
-change('project.godot', s => s.replace('[application]\n', '[application]\n\nrun/flush_stdout_on_print=true').replace('[display]\n', '[display]\n\nwindow/size/borderless=true'));
+change('project.godot', s => s.replace('[application]\n', '[application]\n\nrun/flush_stdout_on_print=true').replace('window/size/mode=3', 'window/size/borderless=true'));
 // What the game takes for the time while `still` is on: a sixtieth of a second a frame. The time creeps on a little, or code that waits for the time would never be done.
 if (!process.env.WORK) {
-	for (const f of readdirSync(join(work, 'game')).filter(f => f.endsWith('.gd'))) change('game/' + f, s => s.replace(/\bTime\.get_ticks_/g, 'Steady.get_ticks_').replace('Input.mouse_mode = Input.MOUSE_MODE_CAPTURED', 'pass'));
+	for (const f of readdirSync(join(work, 'game')).filter(f => f.endsWith('.gd'))) change('game/' + f, s => s.replace(/\bTime\.get_ticks_/g, 'Steady.get_ticks_').replace(/Input\.mouse_mode = .*/, 'pass').replaceAll('DisplayServer.clipboard_', 'Steady.clipboard_')); // the real mouse and the real clipboard are the user's
 	writeFileSync(join(work, 'game/steady.gd'), `class_name Steady
 static var now := -1 # in millionths of a second, or the real time
 
@@ -71,6 +71,14 @@ static func get_ticks_usec() -> int:
 
 static func get_ticks_msec() -> int:
 	return get_ticks_usec() / 1000
+
+static var copied := ""
+
+static func clipboard_set(what: String) -> void:
+	copied = what
+
+static func clipboard_get() -> String:
+	return copied
 `);
 }
 change('game/gore.gd', s => s.replace('\trng.randomize()', '\tif at_once:\n\t\trng.seed = randi()\n\telse:\n\t\trng.randomize()'));
@@ -78,11 +86,17 @@ change('game/arena.gd', s => s
 	.replace('var need_mouse := true', 'var need_mouse := false')
 	.replace('var tower_seed := 0', 'var rolled := roll()\nvar tower_seed := 0')
 	.replace('\tSfx.start()\n', '\tif still: # the threads that make the sounds would throw the same dice\n\t\tSfx.setup_buses()\n\telse:\n\t\tSfx.start()\n')
-	.replace('\tfor line in from_address("cmd")', '\tfilm()\n\tfor line in from_address("cmd")') + `
-var still := from_address("still") != ""
+	.replace(/\tfor line in \w+\("cmd"\)/, '\tfilm()\n$&') + `
+var still := told("still") != ""
 var clock := 0.0 # what a shader reads as TIME
 var dice := 0
 var steps_since := 0
+
+static func told(key: String) -> String:
+	for said in OS.get_cmdline_user_args():
+		if said.begins_with("--%s=" % key):
+			return said.get_slice("=", 1)
+	return ""
 
 static func roll() -> bool: # before the first stone is painted
 	seed(3)
@@ -92,7 +106,7 @@ static func roll() -> bool: # before the first stone is painted
 
 # Whether this part of the scene is wanted in this app.
 func moment(n: int, measured := false) -> bool:
-	var only := from_address("only")
+	var only := told("only")
 	return (only == "" or str(n) in only.split(",")) and (still or measured or not ${twice})
 
 # Drawn by hand, not by the engine: a window that nobody can see is never drawn.
@@ -109,7 +123,7 @@ func shot(what: String) -> void:
 	if picture.get_format() > Image.FORMAT_RGBA8:
 		picture.linear_to_srgb()
 		picture.convert(Image.FORMAT_RGB8)
-	var file := from_address("out") + "/" + what.get_slice(" ", 0).validate_filename() + ".png"
+	var file := told("out") + "/" + what.get_slice(" ", 0).validate_filename() + ".png"
 	picture.save_png(file)
 	print("SHOT %s|%d|%d|%s" % [file, picture.get_width(), picture.get_height(), what])
 	Engine.time_scale = 1.0
@@ -294,7 +308,7 @@ async function play(engine, game) {
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
-	const child = spawn(app, ['--audio-driver', 'Dummy', '--disable-vsync', '--resolution', `${wide * sharp}x${high * sharp}`, '--position', '0,0', ...engine, '--', '--seed=1', `--quality=${process.env.QUALITY ?? 3}`, '--out=' + mine, ...game], {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
+	const child = spawn(app, ['--audio-driver', 'Dummy', '--disable-vsync', '--resolution', `${wide * sharp}x${high * sharp}`, '--position', '0,0', ...engine, '--', '--seed=1', '--out=' + mine, ...game], {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
 	children.push(child);
 	let last = '';
 	await new Promise((done, fail) => {

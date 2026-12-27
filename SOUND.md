@@ -68,5 +68,5 @@ The sound has to work on laptop speakers as well, where there's no deep bass and
 
 - **Loudness:** ordinary fights stay below 1 dB of average estimated limiter reduction. The few biggest moments may go over 1 dB, because everything steps back for the biggest moments. Fights that never touch the limiter at all are too polite.
 - **Masking:** `node test/hear.mjs` estimates what gets lost on a laptop. The estimate is a hint, not a verdict. Never auto-level the mix to make every sound cut through.
-- **Loading:** all sounds are ready about a second after the menu (`node test/load.mjs`).
+- **Loading:** all sounds are ready about a second after the menu (measured in the browser version).
 - **Frames:** none over 8.3 ms because of sound.

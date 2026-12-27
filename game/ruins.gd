@@ -212,7 +212,7 @@ func _init(from: Node3D) -> void:
 		swarm[0].custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
 		add_child(swarm[0])
 
-# What the browser has to have drawn once before the drawing is needed (warm_up in arena.gd).
+# What the game has to have drawn once before the drawing is needed (warm_up in arena.gd).
 static func samples() -> Array:
 	var all := []
 	for of: Array in [["shard", null], ["cloud", lump()], ["grit", null]]:

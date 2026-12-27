@@ -1,8 +1,7 @@
 name: Run all tests
 
-# After every push to main, next to publishing: the game goes live after a quick check, and this run finds the rest. Red means: fix the failure at once.
+# After every push to main, next to the build. Red means: fix the failure at once.
 # Also for a commit that isn't ready yet: push the commit to try/<something new>, and delete the branch when the run is done.
-# Only the web test isn't here, because the web test needs Chrome with a graphics chip.
 on:
   push:
     branches: [main, 'try/**']
@@ -39,7 +38,7 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot. Not 26.04: GitHub ran that on older processors, and the same tests took half as long again (2026-12-26)
     timeout-minutes: 15
-    strategy: # GitHub gives us 20 machines at once. Nobody waits for the run on main, so that run takes half of the machines and leaves the rest for publishing and tries
+    strategy: # GitHub gives us 20 machines at once. Nobody waits for the run on main, so that run takes ten machines, the build takes two, and eight are left for tries
       fail-fast: false
       max-parallel: ${{ github.ref == 'refs/heads/main' && 10 || 16 }}
       matrix:
@@ -48,14 +47,13 @@ jobs:
       - name: Get the code
         uses: actions/checkout@v7.0.1
       - name: Get Godot from the cache
-        id: godot # the one publish.yml keeps
+        id: godot # what build.yml keeps
         uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-            ~/.npm/_npx
-          key: godot-${{ hashFiles('Dockerfile', '.github/workflows/publish.yml') }}
+          key: godot-${{ hashFiles('Dockerfile') }}
       - name: Build Godot, if it changed
         if: steps.godot.outputs.cache-hit != 'true'
         run: |

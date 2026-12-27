@@ -1,0 +1,84 @@
+name: Build the game
+
+# Builds the apps from the newest main and keeps the apps for a week (Artifacts, at the bottom of a run's page). Then a Windows machine starts the Windows app.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['notes/**', '*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: false # or agents that push often would keep stopping each other; only the newest waits in line
+
+env: # git warns about the default branch name otherwise
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  build:
+    name: Build for Mac, Windows and Linux
+    runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      # Building the image takes over a minute, so keep what's needed from the image until this file or the Dockerfile changes.
+      - name: Get Godot from the cache
+        id: godot
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ hashFiles('Dockerfile') }}
+      - name: Build Godot, if it changed
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          docker build -t godot-arm - < Dockerfile
+          id=$(docker create godot-arm)
+          mkdir -p ~/.local/share/godot
+          docker cp "$id":/usr/local/bin/godot ~/godot
+          docker cp "$id":/root/.local/share/godot/export_templates ~/.local/share/godot/
+      - name: Build the game
+        run: FOR="Mac Windows Linux" GODOT=~/godot ./build.sh
+      - name: Keep the Mac app
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Gravescraper for Mac, path: build/Gravescraper.zip, retention-days: 7, if-no-files-found: error}
+      - name: Keep the Windows app
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Gravescraper for Windows, path: build/Gravescraper.exe, retention-days: 7, if-no-files-found: error}
+      - name: Keep the Linux app
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Gravescraper for Linux, path: build/Gravescraper.x86_64, retention-days: 7, if-no-files-found: error}
+
+  windows:
+    needs: build
+    name: Start the Windows app
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Get the Windows app
+        uses: actions/download-artifact@v8.0.2
+        with: {name: Gravescraper for Windows}
+      - name: Start the game and look for errors
+        shell: pwsh
+        run: |
+          $game = Start-Process ./Gravescraper.exe -PassThru -ArgumentList '--windowed --audio-driver Dummy --log-file log.txt -- --seed=1 "--cmd=god;spawn walker 5;spawn runner 3"'
+          Start-Sleep 90
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $size.Width, $size.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD/screen.png")
+          Get-Content log.txt
+          if ($game.HasExited) { "The game crashed: $($game.ExitCode)"; exit 1 }
+          $game.Kill()
+          if (Select-String log.txt -Pattern 'ERROR' -Quiet) { 'There are errors in the log'; exit 1 }
+      - name: Keep the picture
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Windows screen, path: screen.png, retention-days: 7}

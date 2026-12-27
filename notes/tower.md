@@ -7,7 +7,6 @@ paths:
   - "web/tower.html"
   - "web/tower.js"
   - "test/test_tower.gd"
-  - "test/tower.mjs"
 ---
 
 # A friend with a phone is the tower
@@ -20,7 +19,7 @@ paths:
   - `touches` is what's going on, all touches end with the floor, and `end` has to put back what the touch changed: `dragged` in `player.gd`, `dim` in `city.gd`, doors, and only the lamps the tower held (`touched`, `gripped`), because the power may be out for another reason.
   - The phone is never idle. While the player shops the phone sees the floor that hangs over the player (`view`), walks about on that floor over the player's head, and sets one `trap` there. When the player has died the phone is shown how, and told to hand the phone on. A line that breaks has `GRACE` seconds.
   - Out in the open there's nothing to come out of, so there the hand is a giant's hand with an arm that comes over the edge (`stretch` in `stone_hand.gd`), for the strings and for `slap`. On a floor that hangs from a crane the tower isn't there at all: `ask` turns `rise` and `slap` into `claw`, and `grow` makes every hand a hand of steel, on a chain out of the dark above. The claw lifts the player up by the collar until the player tears loose (C), and a friend sees the claw on the player (`has_there`).
-  - A new deed for the tower is a line in `COSTS`, `WARNS` and `DEEDS` (also in the page, in the same order), a branch in `ask` and `begin`, a `do_` function, a gesture on the page, and a test in `tower`. A finger takes what's nearest: a tap is for lamps and doors, whatever zombie stands in front, and holding still is for a zombie. The page writes with a copy of the cuts in `letters.gd`, draws the page's heart with the cuts of `chest.gd`, and has separate sounds, which are placeholders. The page must look scratched into a tomb, never like an app. Look at the page with `./build.sh && node test/tower.mjs 3` (which floor), from both sides.
+  - A new deed for the tower is a line in `COSTS`, `WARNS` and `DEEDS` (also in the page, in the same order), a branch in `ask` and `begin`, a `do_` function, a gesture on the page, and a test in `tower`. A finger takes what's nearest: a tap is for lamps and doors, whatever zombie stands in front, and holding still is for a zombie. The page writes with a copy of the cuts in `letters.gd`, draws the page's heart with the cuts of `chest.gd`, and has separate sounds, which are placeholders. The page must look scratched into a tomb, never like an app.
 
 - `--fight=crane_claw,claw_shot,claw_miss,stone_hand` checks steel on floor 7 against stone on floor 1. Listen for links, jaws opening, the drop and the stop. Only a loaded chain strains. On the phone a swipe starts links and the drop. A floor strike waits for `DONE` 4 on a crane. `SPOILED` cuts the chain sound short, even before the jaws open. The collar and the tear belong to the player caught.
 
@@ -32,6 +31,5 @@ paths:
 | `game/stone_hand.gd` | The tower's hand: out of floors, walls and ceilings, with a tag on the wrist. |
 | `game/phone.gd` | The line to the tower's phone: the code, the secret the code comes from, and what a message is. |
 | `game/qr.gd` | Makes the square code on the headstone. |
-| `test/tower.mjs` | The game in one browser and the tower's page in another, at the size of a phone, which reads the code off a picture of your headstone. Both photographed: `reference/tower.png`. |
 | `web/tower.html` | The page on the phone of the friend who is the tower: one file, plain JavaScript on a canvas. |
 | `web/tower.js` | The room for a game and that phone. |

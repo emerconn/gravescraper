@@ -43,11 +43,11 @@ for (const f of files.filter(f => /^game\/[^/]+\.gd$|^web\/[^/]+\.(js|html)$/.te
 	if (/(sfx|foley|shapes)\.gd$/.test(f)) continue; // SOUND.md
 	const owners = of(f);
 	if (!owners.length) wrong.push(`${f} belongs to no note: add the file to the paths of a note, with a line in the note's table`);
-	else if (f.startsWith('game/') && !owners.some(n => n.text.includes('`' + f + '`'))) wrong.push(`${f} has no line in the table of ${its.map(n => n.file).join(' or ')}`);
+	else if (f.startsWith('game/') && !owners.some(n => n.text.includes('`' + f + '`'))) wrong.push(`${f} has no line in the table of ${owners.map(n => n.file).join(' or ')}`);
 	else if (f.startsWith('game/') && !main.includes('`' + f.slice(5, -3) + '`')) wrong.push(`${f} isn't in the list in AGENTS.md`);
 }
 // And every suite runs on GitHub after a push, once: publishing only ran 7 of 81 for two days, because nobody had added the new suites.
-const suites = readFileSync('test.sh', 'utf8').match(/\|\| SUITES="([^"]+)"/)[1].split(' ').filter(s => s !== 'web');
+const suites = readFileSync('test.sh', 'utf8').match(/\|\| SUITES="([^"]+)"/)[1].split(' ');
 const there = Object.values(groups).flatMap(g => g.split(' '));
 for (const s of suites) if (there.filter(t => t === s).length !== 1) wrong.push(`the suite ${s} has to be in exactly one group of test/groups.mjs`);
 for (const t of there) if (!suites.includes(t)) wrong.push(`test/groups.mjs runs ${t}, which isn't in test.sh`);

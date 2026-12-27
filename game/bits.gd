@@ -5,7 +5,6 @@ extends MultiMeshInstance3D
 # What each block is made of shows without a setting: blood and slime are wet and stretch in the air, small blocks that glow are streaks,
 # what `burns` goes from white to black, and `smoke` is a second mesh that you can see through.
 
-const Quality := preload("res://game/quality.gd")
 const EACH := 24 # blocks in one instance
 const MOST := 512 # instances
 const PUFF := 8 # and in one instance of smoke, because a thread of smoke is many times a single puff
@@ -338,7 +337,7 @@ static func settle(b: Burst) -> void:
 
 func throw(b: Burst) -> void:
 	settle(b)
-	var left := b.amount if Quality.level > (1 if b.smoke else 0) else ceili(b.amount * 0.5) # smoke costs a weak chip the most
+	var left := b.amount
 	var way := b.direction.normalized() * maxf(b.fastest, 0.001)
 	var paint := b.color # the colour unchanged: this renderer turns the colour into light without help
 	paint.a = b.shine

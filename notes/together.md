@@ -5,7 +5,6 @@ paths:
   - "game/mate.gd"
   - "web/worker.js"
   - "test/test_coop.gd"
-  - "test/duo.mjs"
 ---
 
 # Playing together
@@ -17,6 +16,7 @@ paths:
   - Everything the player has in the air (`snap_drones`): a new flying item is a word in `AIR`, a line in `in_air` in `smith.gd` and a look in `thing`.
   - Holes, cuts and where a body goes that the player has shot or thrown (`wounded`, `sliced`, `pack_bodies` in `coop.gd`). Arrows and chains fly on every machine, and with `from_friend` arrows and chains do nothing there.
   - What friends do shows `BEHIND` late, just as the friends' bodies do (`due`), or shots would come out of thin air ahead of the friend. A fight of 14 zombies is about 25 kB a second.
+- **How a friend joins:** PLAY WITH FRIENDS in the grave makes a room and copies `grave-` and ten letters. The friend copies the message with the code and presses JOIN WITH A COPIED CODE, and the friend's game starts again in that room, as the same tower. Two games on one computer without a window: `Gravescraper --headless -- --room=abcdefghjk`, twice.
 - **What only the leader knows** has to be told when the fact changes: after the bell was rung, friends had the old number of zombies still to come for two seconds and more, because only `born` brings the number.
 - **A friend may have sounds the player doesn't have yet.** A friend who has only just joined has hardly any sounds for some seconds (20 seconds on a busy test machine), but zombies hunt the friend already. So `play` tells the other machines what a zombie does before `play` asks whether the sound is made here.
 - **Only the dead can be cut in half**, and a death is told in the next `step`. The cut goes out after the death (`cuts`): when a message left in between, the cut came before the death, and the zombie stayed whole on friends' machines for good.
@@ -30,5 +30,4 @@ paths:
 | `game/coop.gd` | Playing together: who moves which zombie, what everybody is told, who's down, going up, joining, starting again. |
 | `game/net.gd` | The line to the others: one message from each player 20 times a second, through the room in `web/worker.js`. |
 | `game/mate.gd` | The other players as the player sees the other players, and how positions and turns are packed. |
-| `test/duo.mjs` | Two browsers play the build together in a real room, photographed from both sides (`reference/duo.png`). |
-| `web/worker.js` | Serves the compressed `index.wasm`, see below, and is the room where people who play together meet. |
+| `web/worker.js` | The room where people who play together meet. |

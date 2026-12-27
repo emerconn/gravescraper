@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
 # A friend with a phone is the tower (haunt.gd): what a finger does to the player, what the player can do about the finger, and that nothing gets stuck.
-# "code" checks the code on the headstone, "deeds" the rest. test/tower.mjs plays the tower with the real page in a real browser.
+# "code" checks the code on the headstone, "deeds" the rest.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_tower.gd -- tower
 
 const Haunt := preload("res://game/haunt.gd")

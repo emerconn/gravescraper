@@ -6,7 +6,7 @@ extends "res://test/test_fps.gd"
 #   -- pairs 0 4     everything in holds.gd in the middle of everything else, the first of four parts. That takes hours
 #   -- seams         what this test has found so far, each fault alone. Every fault ended a run for good, or broke the code
 # Without a debugger Godot says nothing when code calls a function of what's already freed, Godot just crashes ("handle_crash", exit
-# 134, with the lines Godot was in). In the browser the message is "null function".
+# 134, with the lines Godot was in). 
 
 const SEEDS := [11, 12, 13]
 const SEAMS := ["left_alive", "nobody_left", "raised_falling", "chant_cut_short", "ritual", "one_knee", "cut_soldier", "soldier_below", "summoner_below", "not_coming_down"]

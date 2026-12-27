@@ -82,7 +82,7 @@ void blit() {
 }
 """
 
-# Plain GLSL, so the code can also be looked at in a browser alone.
+# Plain GLSL, so the code can also be tried alone.
 const LOOKS := """
 struct Spot {
 	vec3 tint;

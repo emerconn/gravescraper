@@ -1,7 +1,7 @@
 extends RefCounted
 # Makes the square code a phone's camera reads (QR, ISO 18004): bytes only, up to 106 bytes, which is version 1 to 6 with
 # medium error correction, so the code can be read with a seventh of the code scratched away. `make` gives rows of true for dark, without
-# the empty border the code needs around the edge (4 wide). test_tower.gd reads the code back, and test/tower.mjs has a browser scan the picture.
+# the empty border the code needs around the edge (4 wide). test_tower.gd reads the code back.
 
 const BORDER := 4
 const EXTRA := [10, 16, 26, 18, 24, 16] # for each version: bytes of error correction in a block,

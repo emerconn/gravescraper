@@ -80,7 +80,6 @@ void vertex() { // INSTANCE_CUSTOM: how hot the block is, which block, which par
 }
 void fragment() { ALBEDO = paint; }
 """
-const Quality := preload("res://game/quality.gd")
 const HOT := "ff5a0c"
 static var look: ShaderMaterial
 static var made := {}
@@ -317,7 +316,7 @@ func smoulder(delta: float) -> void:
 	next_wisp -= delta
 	if since < 0.13 or next_wisp > 0 or warm < 0.05 or not is_instance_valid(air) or not visible_but_for_fire():
 		return
-	next_wisp = lerpf(0.07, 0.022, warm) * (1.0 if Quality.level > 1 else 2.0)
+	next_wisp = lerpf(0.07, 0.022, warm)
 	air.only_here(func() -> void:
 		var s = puff(air, global_position + Vector3.UP * 0.012, Color("b4aea4"), 1, lerpf(0.008, 0.016, warm) * randf_range(0.8, 1.2), Vector3.UP - global_basis.z.normalized() * 0.25, randf_range(0.3, 0.42))
 		s.spread = 5

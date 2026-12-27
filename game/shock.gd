@@ -103,7 +103,7 @@ func _ready() -> void:
 	multimesh.mesh = BoxMesh.new()
 	multimesh.instance_count = SHADES + SKELETONS * SPINES + ARCS
 	var look := ShaderMaterial.new()
-	look.shader = arena.city.bolt.material_override.shader # the same as the lightning outside, or the browser has another one to compile
+	look.shader = arena.city.bolt.material_override.shader # the same as the lightning outside, or there is another shader to compile
 	for what: String in ["heat", "side", "grown", "rim"]:
 		look.set_shader_parameter(what, 1.0)
 	material_override = look
@@ -438,7 +438,7 @@ func bare(h: Held, slot: int) -> void:
 # The lamps here throw no shadows. So this function draws the shadows: every enemy's, from where the light is right now, over the floor and up the wall
 # behind the enemy, which is why the shadows jump.
 func cast_shadows() -> void:
-	if fields.is_empty() or held.is_empty() or arena.Quality.level < 1:
+	if fields.is_empty() or held.is_empty():
 		return
 	var all := held.values()
 	up_next = (up_next + 1) % all.size()

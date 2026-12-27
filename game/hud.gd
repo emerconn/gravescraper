@@ -14,7 +14,6 @@ const Eyes := preload("res://game/eyes.gd")
 const Chest := preload("res://game/chest.gd")
 const Grave := preload("res://game/grave.gd")
 const Signs := preload("res://game/signs.gd")
-const Quality := preload("res://game/quality.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const SETTINGS := "user://settings.cfg"
 const BONE := Color("e9e0c9")
@@ -94,9 +93,9 @@ var fps_frames := 0
 var show_fps := Button.new()
 var output := Button.new()
 var invite := Button.new() # brings a friend into your tower
-var invited := 0.0 # seconds since you copied the link
+var invited := 0.0 # seconds since you copied the code
 var console := Console.new()
-static var config := ConfigFile.new() # all the settings, for quality.gd as well: two config files would each undo what the other saved
+static var config := ConfigFile.new() # all the settings
 var keep_best: Callable # saves the best result
 var outs := [] # the floors you've rung the bell on and got out from (collapse.gd), over all your games
 var keep_out: Callable
@@ -182,6 +181,8 @@ func light_rests(at: float) -> void:
 
 func remember() -> void:
 	config.load(SETTINGS) # missing on the first run, which leaves the default
+	if config.has_section_key("video", "full") and config.get_value("video", "full") != is_full():
+		fills_screen(not is_full())
 	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0], [brightness, "video", "brightness", 0.0, 1.0]]:
 		var slider: HSlider = of[0]
 		slider.min_value = of[3]
@@ -213,7 +214,7 @@ func remember() -> void:
 		fps.visible = on
 		config.set_value("video", "fps", on)
 		config.save(SETTINGS))
-	invite.pressed.connect(func() -> void: # while the mouse goes down: browsers only let you copy something in the middle of a click
+	invite.pressed.connect(func() -> void:
 		arena.invite()
 		invited = 6.0)
 	for c: Control in [sensitivity, movement, volume, brightness, show_fps, output, invite]:
@@ -248,7 +249,7 @@ func _process(delta: float) -> void:
 	fps_time += delta
 	slowest = maxf(slowest, delta)
 	if fps_time >= 0.5:
-		fps.text = "%d FPS   slowest frame %d ms   quality %d" % [roundi(fps_frames / fps_time), roundi(slowest * 1000), Quality.level]
+		fps.text = "%d FPS   slowest frame %d ms" % [roundi(fps_frames / fps_time), roundi(slowest * 1000)]
 		fps_frames = 0
 		fps_time = 0.0
 		slowest = 0.0
@@ -403,16 +404,22 @@ func goal(what: String, share := 0.0) -> void:
 	goal_share = clampf(share, 0, 1)
 
 # Who's in the room with you, on the button that brings in more.
+func is_full() -> bool:
+	return get_window().mode == Window.MODE_FULLSCREEN
+
+func fills_screen(on: bool) -> void:
+	get_window().mode = Window.MODE_FULLSCREEN if on else Window.MODE_WINDOWED
+
 func friends() -> String:
 	if not arena.coop:
 		return "PLAY WITH FRIENDS"
 	if invited > 0:
-		return "LINK COPIED. SEND THE LINK TO A FRIEND"
+		return "CODE COPIED. SEND THE CODE TO A FRIEND"
 	var c = arena.coop
 	if not c.net.is_in():
 		return "CONNECTING"
 	if not c.net.others():
-		return "NOBODY HERE YET. COPY THE LINK AGAIN"
+		return "NOBODY HERE YET. COPY THE CODE AGAIN"
 	return "%s (YOU), %s" % [c.name_of(c.net.me), ", ".join(c.net.others().map(c.name_of))]
 
 func hit_marker(head: bool) -> void:

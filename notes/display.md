@@ -24,7 +24,7 @@ paths:
 
 | File | What the file does |
 |---|---|
-| `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `?cmd=god;give grav 2` in the address. `see` shows everybody through walls, what each is doing and what the floor still waits for (`Seer`): the user couldn't find the last one. |
+| `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `-- "--cmd=god;give grav 2"` on the command line. `see` shows everybody through walls, what each is doing and what the floor still waits for (`Seer`): the user couldn't find the last one. |
 | `game/hud.gd` | What you see that isn't the world: who's left, prompts, announcements, the settings. Drawn by hand in `paint`. Text sizes must be in `SIZES`. |
 | `game/grave.gd` | The menu, the pause and the player's death: the player lies in a grave at the foot of the tower. What's scratched on the grave's walls, who leans over the grave, climbing out and falling in. |
 | `game/eyes.gd` | What gets on your eyes: blood that lands, runs and dries, veins, the dark when you're dying, your breath. |

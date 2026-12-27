@@ -1,6 +1,6 @@
 extends ShaderMaterial
 # The one shader for everything solid in the world, with the names a StandardMaterial3D has, so code that changes a Paint needn't
-# know. Each further shader costs the browser 50 to 600 ms, and everything that comes to lie on the world (light, blood, rain) has to
+# know. Each further shader costs 50 to 600 ms the first time, and everything that comes to lie on the world (light, blood, rain) has to
 # go into every shader: so add to this shader, and never make a second.
 # What a floor or wall is laid out of comes from two pictures (laid.gd). Here the picture is only put in place, each block with a sharp
 # edge however near the player is, and smaller blocks fading into each other further off, so nothing crawls when the player walks.

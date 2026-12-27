@@ -1,8 +1,8 @@
 #!/bin/sh
-# Builds the game into build/ of this folder: ./build.sh makes the Mac app and the web version. FOR="Mac" makes only what's named: Mac, Windows, Linux, Web.
+# Builds the game into build/ of this folder: ./build.sh makes the Mac app. FOR="Mac Windows Linux" ./build.sh makes all the apps.
 set -e
 cd "$(dirname "$0")"
-FOR="${FOR:-Mac Web}"
+FOR="${FOR:-Mac}"
 if pgrep -qf "$PWD/build/Gravescraper.app/" 2>/dev/null; then
 	echo "The game is running, and nobody may replace the app until the game is closed."
 	exit 1
@@ -11,19 +11,18 @@ mkdir -p build
 touch build/.gdignore
 all=''
 for one in $FOR; do
-	case $one in
-		Web) all="$all && godot --headless --export-release Web build/index.html && cp ~/.local/share/godot/export_templates/*/index.wasm.br build/" ;;
-		Mac) all="$all && godot --headless --export-release Mac build/Gravescraper.zip" ;;
-		Windows) all="$all && mkdir -p build/windows && godot --headless --export-release Windows build/windows/Gravescraper.exe" ;;
-		Linux) all="$all && mkdir -p build/linux && godot --headless --export-release Linux build/linux/Gravescraper.x86_64" ;;
-	esac
+	case $one in Mac) file=Gravescraper.zip ;; Windows) file=Gravescraper.exe ;; Linux) file=Gravescraper.x86_64 ;; esac
+	all="$all && godot --headless --export-release $one build/$file"
 done
-if [ "$GODOT" ]; then # the publish workflow has a separate copy of Godot, which is faster than Docker
+if [ "$GODOT" ]; then # the workflow has a separate copy of Godot, which is faster than Docker
 	sh -c "true $(echo "$all" | sed "s#godot --headless#$GODOT --headless#g")"
 else
 	docker build -q --provenance=false -t godot-arm - < Dockerfile # or each build gets another name, and test.sh loses count of the games in the old one
 	# On a copy inside the container: through the folder the container shares with the Mac the build takes five times as long.
-	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game web project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore $all && cp -r build/* /game/build/"
+	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore $all && cp -r build/* /game/build/"
 fi
-case $FOR in *Web*) cp web/_headers web/.assetsignore web/tower.html build/ ;; esac
-case $FOR in *Mac*) [ "$(uname)" != Darwin ] || { rm -rf build/Gravescraper.app; unzip -q -o build/Gravescraper.zip -d build; rm build/Gravescraper.zip; } ;; esac
+if [ -e build/Gravescraper.zip ] && [ "$(uname)" = Darwin ]; then
+	rm -rf build/Gravescraper.app
+	unzip -q -o build/Gravescraper.zip -d build
+	rm build/Gravescraper.zip
+fi

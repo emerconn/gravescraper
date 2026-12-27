@@ -1080,16 +1080,12 @@ static func fracture(n: String) -> Dictionary:
 static func vary(x: float) -> float:
 	return x * randf_range(0.86, 1.16)
 
-# Web has ten Godot workers. Let seven make sound while the rest stay
-# available for bodies and gore. Elsewhere leave scheduling to the engine.
 static var workers := -1
-static var trace_load := false
 const OPENING := ["gun_pistol", "wind", "soil", "ascend", "etch", "carve", "lid", "chisel", "step", "run", "gore", "hit", "headshot",
 	"impact", "groan", "wave", "tread", "head", "casing", "rip", "kill", "rain", "nuke", "thunder"]
 
 static func dispatch(job: Callable, count: int) -> void:
-	var web := OS.has_feature("web")
-	workers = WorkerThreadPool.add_group_task(job, count, 7 if web else -1, web)
+	workers = WorkerThreadPool.add_group_task(job, count)
 
 # Makes every sound on other threads. The first sounds made are the sounds the player hears first.
 static func start() -> void:
@@ -1098,7 +1094,6 @@ static func start() -> void:
 	started = true
 	setup_buses()
 	bank.resize(BANDS)
-	trace_load = OS.has_feature("web") and JavaScriptBridge.eval("location.search.includes('load_sounds')", true)
 	dispatch(func(b: int) -> void: add_band.call_deferred(b, make_band(b)), BANDS)
 
 static func make_all() -> void:
@@ -1168,12 +1163,8 @@ static func pick(n: String) -> AudioStreamWAV:
 static func add(n: String, sound: AudioStreamWAV) -> void:
 	all.get_or_add(n, []).append(sound)
 	pending -= 1
-	if trace_load and n in OPENING and all[n].size() == 1 and OPENING.all(func(cue: String) -> bool: return cue in all):
-		print("LOAD opening sounds ready")
 	if pending == 0:
 		WorkerThreadPool.wait_for_group_task_completion(workers)
-		if trace_load:
-			print("LOAD sounds ready")
 
 # World gets some echo and can be muffled; the limiter keeps big fights from distorting.
 const WORLD_DB := -13.0

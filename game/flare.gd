@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	next -= delta
 	spit -= delta
 	if next <= 0:
-		next = EVERY * (1.6 if arena.Quality.level < 2 else 1.0) * (1.4 if in_hand else 1.0)
+		next = EVERY * (1.4 if in_hand else 1.0)
 		arena.only_here(smokes if strong > 0.15 else dies)
 	if spit <= 0 and strong > 0.15:
 		spit = 0.04

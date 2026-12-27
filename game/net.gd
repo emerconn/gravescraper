@@ -7,30 +7,13 @@ extends RefCounted
 # first what happened (`tell`: a name and some values, never lost, in the order of sending), then how everything looks right
 # now, where only the newest counts.
 
-const PROTOCOL := "32" # raise the number when a message changes, and players with an older version are told to reload
+const PROTOCOL := "32" # raise the number when a message changes, and players with an older version are told so
 const PACE := 1 / 20.0
-const SILENT := 3.0 # seconds without a word from a player, and that player's tab is asleep or the line is dead
+const SILENT := 3.0 # seconds without a word from a player, and that player's computer is asleep or the line is dead
 const PATIENCE := 6.0 # seconds you wait for a broken line before you go on alone
 const JAM := 16384 # bytes still waiting to go out: what things look like can wait then, what happened can't
 const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789" # none that look alike
-# Browsers stop drawing a page nobody sees, and the game with the page, so all the player's zombies would freeze for everybody as soon as the player
-# leaves the tab to send the link to a friend. A worker's clock goes on.
-const AWAKE := """
-(() => {
-	if (window.stays_awake) return;
-	window.stays_awake = true;
-	const raf = requestAnimationFrame.bind(window);
-	let jobs = [], asked = false;
-	const run = t => { const now = jobs; jobs = []; for (const job of now) job(t); };
-	window.requestAnimationFrame = job => {
-		jobs.push(job);
-		if (!asked) { asked = true; raf(t => { asked = false; run(t); }); }
-		return 1;
-	};
-	const clock = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'])));
-	clock.onmessage = () => { if (document.hidden) run(performance.now()); };
-})()
-"""
+const SERVER := "wss://emerconn.com/gravescraper/"
 
 static var us: RefCounted
 
@@ -62,17 +45,14 @@ static func new_code() -> String:
 		all += LETTERS[b % LETTERS.length()]
 	return all
 
-# The code comes out of a link, and goes into an address.
+# The code goes into an address.
 static func is_code(what: String) -> bool:
 	return RegEx.create_from_string("^[a-z0-9]{8,16}$").search(what) != null
 
-# On the web the room is at the address the game came from.
-static func join(room: String, at := "") -> void:
+static func join(room: String, at := SERVER + "room/") -> void:
 	us = new()
 	us.code = room
-	us.address = at + room if at else str(JavaScriptBridge.eval("new URL('room/%s', location.href.replace(/^http/, 'ws')).href" % room, true))
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval(AWAKE, true)
+	us.address = at + room
 	us.dial()
 
 static func leave() -> void:
@@ -80,21 +60,25 @@ static func leave() -> void:
 		us.socket.close()
 	us = null
 
-# What to send a friend. The link also goes into the player's own address bar: copying can fail without a word.
-func link(seed_of_tower: int) -> String:
-	var asks := "?room=%s&seed=%d" % [code, seed_of_tower]
-	if not OS.has_feature("web"):
-		return asks
-	JavaScriptBridge.eval("history.replaceState(null, '', location.pathname + '%s')" % asks, true)
-	return str(JavaScriptBridge.eval("location.origin + location.pathname", true)) + asks
+# What to send a friend. The friend may copy the whole message around the code too.
+func invites() -> String:
+	return "grave-" + code
+
+# The room again, or nothing.
+static func reads(text: String) -> String:
+	var found := RegEx.create_from_string("grave-([a-z0-9]{10})\\b").search(text.to_lower())
+	return found.get_string(1) if found else ""
+
+# The server only lets the game's own page in, so the game says to be that page.
+static func from_page(address_there: String) -> PackedStringArray:
+	return ["Origin: %s://%s" % ["https" if address_there.begins_with("wss") else "http", address_there.get_slice("/", 2)]]
 
 func dial() -> void:
 	dialled = 0
 	socket = WebSocketPeer.new()
 	socket.inbound_buffer_size = (1 << 20) - 1 # the socket drops the newest message when the buffer is full
 	socket.outbound_buffer_size = (1 << 20) - 1
-	if not OS.has_feature("web"):
-		socket.handshake_headers = PackedStringArray(["Origin: http://" + address.get_slice("/", 2)])
+	socket.handshake_headers = from_page(address)
 	socket.connect_to_url("%s?me=%s&id=%d&build=%s" % [address, secret, me, PROTOCOL])
 
 func is_in() -> bool:

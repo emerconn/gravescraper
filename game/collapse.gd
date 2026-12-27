@@ -122,7 +122,7 @@ func peep(root: Node3D, n: int) -> void:
 				unseen.append(m)
 	root.set_meta("unseen", unseen)
 
-# What the browser has to have drawn once before the collapse needs the pictures (warm_up in arena.gd).
+# What the game has to have drawn once before the collapse needs the pictures (warm_up in arena.gd).
 static func samples() -> Array:
 	var lamps := MultiMeshInstance3D.new()
 	lamps.multimesh = Ruins.many(1)

@@ -59,7 +59,6 @@ const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
 const Target := preload("res://game/target.gd")
 const Pools := preload("res://game/pools.gd")
-const Quality := preload("res://game/quality.gd")
 const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -185,7 +184,6 @@ var quiet := false # what's happening now is a friend's doing: the player has se
 var apart := false # what shows now is also worked out by every friend's game, so friends aren't told
 var player: Player
 var hud: Hud
-var quality := Quality.new(self) # how much this computer gets to draw
 var grid := AStarGrid2D.new()
 var spawns: Array[Vector3] = []
 var map := {} # the floor being fought on (floors.gd)
@@ -275,8 +273,6 @@ var splats := MultiMeshInstance3D.new() # all splats at once, because each separ
 var splat_count := 0
 var pools := Pools.new(self) # the blood on this floor
 var playing := false # not paused
-var had_mouse := false
-var paused_at := 0
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
 var loaded := false # the first picture is there
 static var veil: CanvasLayer # what's over the picture while the next game is built (start_over)
@@ -306,7 +302,6 @@ func _ready() -> void:
 		tower_seed = pick_seed()
 	game.process_mode = PROCESS_MODE_PAUSABLE
 	game.child_exiting_tree.connect(uncount)
-	add_child(quality)
 	add_child(game)
 	add_child(mason)
 	build_lighting()
@@ -346,31 +341,31 @@ func _ready() -> void:
 	hud.console.arena = self
 	add_child(hud)
 	get_window().size_changed.connect(fit_view)
+	fit_view()
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	warm_up()
-	if not Net.us and Net.is_code(from_address("room")):
-		Net.join(from_address("room"))
+	if not Net.us and Net.is_code(option("room")):
+		Net.join(option("room"))
 	if Net.us:
 		coop = Coop.new(self, Net.us)
 	if Haunt.Phone.us: # the phone is still the tower
 		Haunt.of(self)
-	for line in from_address("cmd").split(";"):
+	for line in option("cmd").split(";"):
 		if line:
 			print(hud.console.run(line))
 
-# From the page address (?seed=123456), or natively from the command line (Gravescraper -- --seed=123456), so towers can be shared.
+# Gravescraper -- --seed=123456 on the command line, or any tower.
 func pick_seed() -> int:
-	var wanted := from_address("seed")
+	var wanted := option("seed")
 	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
 
-func from_address(key: String) -> String:
-	if not OS.has_feature("web"):
-		for said in OS.get_cmdline_user_args():
-			if said.begins_with("--%s=" % key):
-				return said.get_slice("=", 1)
-		return ""
-	return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key, true))
+# What the command line says after --: seed, room, or cmd for lines of the console.
+static func option(key: String) -> String:
+	for said in OS.get_cmdline_user_args():
+		if said.begins_with("--%s=" % key):
+			return said.get_slice("=", 1)
+	return ""
 
 func _exit_tree() -> void:
 	Gore.finish()
@@ -381,9 +376,9 @@ func _exit_tree() -> void:
 	Guns.built.clear()
 
 func fit_view() -> void:
-	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y) * Quality.sharp
+	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y)
 
-# Browsers stall the first time a new mesh or shader is drawn. So draw everything once, tiny, behind the loading screen or the veil.
+# The first time a new mesh or shader is drawn takes long. So draw everything once, tiny, behind the loading screen or the veil.
 func warm_up() -> void:
 	var all := Node3D.new()
 	all.position.z = -1
@@ -577,8 +572,6 @@ func warm_up() -> void:
 	loaded = true
 	for i in 2: # without all that
 		await get_tree().process_frame
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.uncover && uncover()", true)
 	Guns.make_ahead()
 	if is_instance_valid(veil):
 		var fades := veil.create_tween()
@@ -1526,39 +1519,34 @@ func add_pickup(root: Node3D, at: Vector3) -> void:
 # --- Game loop ---
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_QUOTELEFT:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_QUOTELEFT:
 		hud.console.toggle()
-		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_ESCAPE and need_mouse and not over:
+		playing = not playing
+		hud.console.hide()
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 func has_mouse() -> bool:
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
-# Browsers let go of the mouse on Esc and won't give the mouse back for another Esc, only for a click or any other key.
-# So Esc resumes at once with the mouse merely hidden, and the next key or click captures the mouse.
 # Unhandled, so clicks on the menu's slider don't start the game.
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or not (event is InputEventMouseButton or event is InputEventKey):
+	if not event is InputEventMouseButton or not event.pressed:
 		return
-	var esc: bool = event is InputEventKey and event.keycode == KEY_ESCAPE
 	if over:
-		if event is InputEventMouseButton and over_time > (1.0 if not coop or not coop.net.others() else 3.5) and event.button_index == MOUSE_BUTTON_LEFT and (not collapse or collapse.settled()): # some of you were still shooting
+		if over_time > (1.0 if not coop or not coop.net.others() else 3.5) and event.button_index == MOUSE_BUTTON_LEFT and (not collapse or collapse.settled()): # some of you were still shooting
 			if not coop:
 				start_over()
 			elif coop.leads():
 				coop.start_again()
 			else:
 				coop.net.tell("want_again")
-	elif not need_mouse or has_mouse():
-		return
-	elif esc:
-		if playing:
-			playing = false
-		elif Time.get_ticks_msec() - paused_at > 200: # not the same press that paused the game
-			playing = true
-			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	elif playing or event is InputEventMouseButton:
+	elif need_mouse:
 		playing = true
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 # Everything is built and drawn once again, for a second or so. Until then you see the last picture there was.
 func start_over() -> void:
@@ -1579,31 +1567,40 @@ func start_over() -> void:
 		get_tree().root.add_child(veil) # the veil outlives this game
 	get_tree().reload_current_scene()
 
-# Playing with friends: a room of the player's own, and the link to the room. From here on the room is in the player's address bar too.
+# Playing with friends: a room of the player's own, and a code for the friends to copy.
 func invite() -> void:
 	if not coop:
 		Net.join(Net.new_code())
 		coop = Coop.new(self, Net.us)
-	DisplayServer.clipboard_set(coop.net.link(tower_seed))
+	DisplayServer.clipboard_set(coop.net.invites())
+
+# With the code that a friend has sent and the player has copied. Everything is built again, as the friend's tower.
+func join() -> bool:
+	var code := Net.reads(DisplayServer.clipboard_get())
+	if code:
+		Net.join(code)
+		start_over()
+	return code != ""
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		playing = false
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit()
+
+# The engine hangs when other threads still make sounds, up to three seconds after the start.
+func quit() -> void:
+	while Sfx.started and (Sfx.all.is_empty() or Sfx.pending > 0):
+		await get_tree().process_frame
+	get_tree().quit()
 
 func _process(delta: float) -> void:
 	Gore.deliver(1200)
 	if market:
 		set_up_stand()
-	if had_mouse and not has_mouse(): # Esc, or switching to something else
-		playing = false
-		paused_at = Time.get_ticks_msec()
-		hud.console.hide()
-	had_mouse = has_mouse()
-	if had_mouse and Input.is_action_just_pressed("ui_cancel"): # outside a browser Esc doesn't let go of the mouse without help
-		playing = false
 	var paused := need_mouse and not playing
-	if paused and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if need_mouse and has_mouse() == paused:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
 	var busy: bool = paused or hud.console.visible
 	if coop:
 		coop.run(delta, busy)
@@ -2252,14 +2249,7 @@ func make_enemy(kind: String) -> Enemy:
 	e.arena = self
 	e.kind = kind
 	e.ready.connect(show_in_the_dark.bind(e))
-	if Quality.level < 1:
-		e.ready.connect(throws_no_shadow.bind(e))
 	return e
-
-# On the weakest computers. Never do this to a wall or a ceiling: the moon would shine into every room.
-func throws_no_shadow(of: Node3D) -> void:
-	for part: GeometryInstance3D in of.find_children("*", "GeometryInstance3D", true, false):
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # Whatever node is given, `sheen` in player.gd falls on the node, and on nothing else.
 static func show_in_the_dark(model: Node) -> void:
