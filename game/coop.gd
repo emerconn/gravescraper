@@ -52,6 +52,7 @@ const RAGE := 32
 const RISING := 64
 const STAKED := 128
 const TEETERS := 256 # on an edge
+const STOOPS := 1024 # on both hands, in a hole in a wall (burrow.gd)
 const SHOCKED := 512 # in the current of a generator (shock.gd)
 const KABOOM := 64 # and how the zombie died: in the wave
 const TORCH := 128 # or in flames, running about
@@ -365,7 +366,7 @@ func report(e: Enemy) -> void:
 		e.torn = false
 		var gone := gone_of(e)
 		if gone & ~e.told_gone:
-			net.tell("lost", [e.tag, gone, e.crawling])
+			net.tell("lost", [e.tag, gone, e.crawling and not e.stooped])
 			e.told_gone = gone
 
 # A zombie turns to a player who is clearly nearer, unless this player has just hurt the zombie, and leaves alone who can't fight.
@@ -527,6 +528,8 @@ func give_up(e: Enemy, to: int) -> void:
 		e.upset.lets_go()
 	if e.volts:
 		e.volts.given_up()
+	if e.burrow:
+		e.burrow.ends()
 	if e.parts:
 		e.gather()
 	if has_body(e):
@@ -591,7 +594,7 @@ func looks() -> PackedByteArray:
 func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 	out.encode_u32(at, e.tag)
 	out.encode_u16(at + 4, e.turns)
-	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0) | STAKED * int(e.stake != null) | TEETERS * int(e.upset is Enemy.Brink) | SHOCKED * int(e.volts != null and e.volts.is_in()))
+	out.encode_u16(at + 6, LIMP * int(not e.parts.is_empty()) | FROZEN * int(e.frozen > 0) | CRAWLS * int(e.crawling and not e.stooped) | STOOPS * int(not e.stooped.is_empty()) | FRENZY * int(e.frenzy > 0) | RAGE * int(e.rage > 0) | RISING * int(e.rising > 0) | STAKED * int(e.stake != null) | TEETERS * int(e.upset is Enemy.Brink) | SHOCKED * int(e.volts != null and e.volts.is_in()))
 	Mate.put_place(out, at + 8, e.position - Vector3.UP * Arena.floor_y(arena.wave))
 	out.encode_s16(at + 14, roundi(wrapf(e.rotation.y, -PI, PI) / PI * 32767))
 	var more := e.shows()
@@ -681,6 +684,8 @@ func wear(e: Enemy, flags: int) -> void:
 	if new & CRAWLS and flags & CRAWLS and not e.crawling and has_body(e):
 		e.crawling = true
 		e.set_hull()
+	if new & STOOPS and has_body(e):
+		e.stoops(flags & STOOPS != 0)
 	if new & FRENZY:
 		e.excite(1.0 if flags & FRENZY else 0.0)
 	if new & STAKED and has_body(e):
@@ -1319,7 +1324,7 @@ func show_bits(from: PackedByteArray, ground: Vector3) -> void:
 
 # Everything friends have to know about a zombie to make the same zombie on the friends' machines.
 func about(e: Enemy) -> Array:
-	return [e.tag, e.kind, e.look if e.gear or e.look < Enemy.Bodies.LOOKS else e.look + BARE, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0]
+	return [e.tag, e.kind, e.look if e.gear or e.look < Enemy.Bodies.LOOKS else e.look + BARE, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling and not e.stooped, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0]
 
 func is_whole(v: Array) -> bool:
 	return fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]) \

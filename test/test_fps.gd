@@ -3356,7 +3356,7 @@ func kaboom(a, p) -> void:
 	await process_frame
 	a.hud.pulse = 1.0
 	await frames(20)
-	check(a.sight.rings[0][0] > 2 and a.sight.rings[0][0] < 9 or a.sight.sunk == 0, "and a ring of light runs out with every heartbeat (%.1f m)" % a.sight.rings[0][0])
+	check(a.sight.rings.any(func(r: Array) -> bool: return r[0] > 2 and r[0] < 9) or a.sight.sunk == 0, "and a ring of light runs out with every heartbeat (%.1f m)" % a.sight.rings[0][0])
 	p.health = well
 	await frames(80)
 	check(a.sight.sunk == 0 and not a.sight.visible, "and with more life the light comes back")

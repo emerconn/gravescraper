@@ -12,6 +12,7 @@ paths:
   - "game/goals.gd"
   - "game/flutter.gd"
   - "game/holes.gd"
+  - "game/burrow.gd"
 ---
 
 # Floors: how floors are planned, built, remembered and won
@@ -32,6 +33,7 @@ paths:
   - *Coming down:* when 45% of the lower two metres are gone, the whole cell falls (`falls`), the map gets a `.`, and the way is open, like after a crate. Smaller holes never change a path, so no enemy gets stuck: enemies walk by the map, but see and strike through holes. Cells beside the stairs and behind shops lose blocks and never fall (`may_fall`).
   - *Floors:* an explosion of more than 3.5 m on the ground tears a cell out with `Wreck.hole`, five at most on a floor, and only where everybody still gets past.
   - *Friends and memory:* messages `hole`, `fell` and `torn`, and `about` packs everything for a friend who comes later and for the floor's note.
+  - *Enemies come through* (`burrow.gd`): a hole a metre wide and high, up to a metre over the floor, is a way (`bores`, `tunnels`). An enemy near the hole who saves three cells of walking goes down on both hands and crawls through head first, claws up to three times at a player who stands at the mouth, tumbles out and gets up. Inside the wall the enemy follows a line by the clock, so nothing holds the enemy up. The map never knows about holes, and brutes, bosses and rigs don't use holes. `stoops` sets the hull and `crawling` for so long, and friends hear of that (`STOOPS`).
   - What hangs on a wall (`hangs`) and the candles there go with the blocks. The parapet, windows, doors and railings don't break this way yet.
 - **Grates:** `dressing.gd` notes where the glowing grates are and `dress` hands the grates to one `vents.gd` per floor. Each grate hisses and flickers for a second before the steam blows, so the player can get off the grate, or lure zombies onto the grate. Anything see-through that should show in the shimmer must draw after the shimmer (`render_priority`).
 - **The wind, and what hangs in the wind** (`flutter.gd`, issue #39): rags and hair on zombies, banners, strips on parapets and lamp posts, torn tape, plastic, chains, and nooses on the gallows, all rows of hard little blocks. No script moves any of that: the shader works out for each block where the block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall) and from the wind, which is a set of numbers that all shaders share (`wind`, `wind_pull`, `puff0` to `puff3`, `puffs` in `project.godot`).
@@ -67,6 +69,7 @@ paths:
 | `game/memory.gd` | What the tower remembers of the floors the player left, and how a floor comes back: broken things, blood, the dead as the bodies lay, coffins, the lamps out. |
 | `game/vigil.gd` | The fight on a floor you've come back to in the dark: who gets up when, who comes nearer while you can't see, and the one in the coffin. |
 | `game/holes.gd` | Walls, crates and floors that break block by block. |
+| `game/burrow.gd` | Enemies who come through a hole in a wall. |
 | `game/dressing.gd` | Makes each theme look like somewhere: walls, ceilings, crates, clutter, landmarks. |
 | `game/goals.gd` | Floors that want something else than every enemy dead: three generators in the dark, a drill to hold, three marked zombies to find. |
 | `game/shell.gd` | What makes a floor the inside of a building: ceiling panels, windows, doors, lamps, and which enemies come through doors, windows and ceiling. |

@@ -113,6 +113,7 @@ func holes() -> void:
 		h.was = a.Memory.unpack(kept)
 		await frames(5)
 		check(a.map[stands[1]] == "." and h.gone.get(stands[0], PackedByteArray()) == had, "and the same holes come back, on another machine or when the player comes back")
+	await crawls(a)
 	# A big blast tears a cell out of the floor, but only where everybody still gets past
 	var opened := 0
 	for at: Vector2i in a.map.keys():
@@ -124,3 +125,84 @@ func holes() -> void:
 	check(opened > 0, "a big blast tears a hole into the floor (%d)" % opened)
 	a.queue_free()
 	await frames(3)
+
+# Enemies come through a hole that saves a long way round (burrow.gd).
+func crawls(a) -> void:
+	a.go_to_floor(1)
+	await frames(200)
+	clear(a)
+	var h = a.holes
+	var up: float = a.level.global_position.y
+	var best := []
+	for c: Vector2i in a.map:
+		for to: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			if a.map[c] == "#" and a.map.get(c + to) == "." and a.map.get(c - to) == "." and h.may_fall(c):
+				var long: int = a.path(a.cell_center(c.x + to.x, c.y + to.y), a.cell_center(c.x - to.x, c.y - to.y)).size()
+				if not best or long > best[0]:
+					best = [long, c, to]
+	check(best and best[0] >= 7, "a wall with a long way round (%s)" % [best])
+	var c: Vector2i = best[1]
+	var way := Vector3(best[2].x, 0, best[2].y)
+	var across := Vector3(way.z, 0, way.x)
+	var middle: Vector3 = a.cell_center(c.x, c.y) + Vector3.UP * up
+	var p = a.player
+	var slow := 0
+	var clawed := 0
+	for high: float in [0.0, 0.5, 1.0]:
+		h.gone.erase(c) # the wall is whole again
+		h.lumps.erase(c)
+		h.slot.erase(c)
+		for k in 9:
+			for y: float in [0.25, 0.75]:
+				for z: float in [-0.25, 0.25]:
+					h.hits(middle + way * (k * 0.25 - 1) + across * z + Vector3.UP * (high + y), 0.2, way)
+		for k in 9: # what is left of the edges
+			h.hits(middle + way * (k * 0.25 - 1) + Vector3.UP * (high + 0.5), 0.56, way)
+		await frames(6)
+		check(a.map[c] == "#" and h.tunnels.has(c), "a hole a metre wide, %.1f m up, is a way through (%s)" % [high, h.tunnels.get(c)])
+		for kind: String in ["walker", "runner", "spitter"]:
+			p.position = middle + way * 2.1 # at the mouth of the hole
+			p.velocity = Vector3.ZERO
+			p.god = kind != "walker"
+			p.health = 100
+			var e = comes(a, kind, middle - way * 2.6)
+			var tall: float = e.hull.shape.height
+			var went := 0
+			var stays := 0
+			var worst := 0.0
+			for k in 60 * 25:
+				await physics_frame
+				if not is_instance_valid(e):
+					break
+				if e.burrow and e.burrow.inside:
+					went += 1
+					worst = maxf(worst, absf((e.position - middle).dot(across)))
+				elif went and e.parts.is_empty() and not e.rouse and e.getting_up <= 0:
+					break
+			stays = int(is_instance_valid(e) and not e.burrow and e.stooped.is_empty() and not e.crawling and (e.position - middle).dot(way) > 0.5 and absf(e.position.y - up) < 0.6 and is_equal_approx(e.hull.shape.height, tall) and is_zero_approx(e.hull.rotation.x))
+			check(went > 60 and stays, "a %s comes through and stands up on the other side (%d steps in the wall, %s)" % [kind, went, [e.position - middle, e.burrow, e.crawling, e.hull.shape.height] if is_instance_valid(e) else "gone"])
+			slow = maxi(slow, went)
+			if kind == "walker" and p.health < 100:
+				clawed += 1
+			clear(a)
+			await frames(3)
+	check(slow < 60 * 14, "nobody stays in a wall (%.1f s)" % (slow / 60.0))
+	check(clawed >= 2, "hands come out of the hole and hurt a player who stands there (%d of 3)" % clawed)
+	# Shot in the hole
+	p.god = true
+	var e = comes(a, "walker", middle - way * 2.6)
+	for k in 600:
+		await physics_frame
+		if e.burrow and e.burrow.inside and e.burrow.far > 0:
+			break
+	check(e.crawling and e.stooped, "on both hands in the hole")
+	e.hurt(999999)
+	await frames(40)
+	check(not is_instance_valid(e) or e.burrow == null and e.dying <= 0, "an enemy shot in the hole lies in the hole")
+	check(h.taken.is_empty(), "and the hole is free for the next enemy")
+	clear(a)
+
+func comes(a, kind: String, at: Vector3):
+	var e = dummy(a, at, kind)
+	e.speed = e.KINDS[kind].speed
+	return e

@@ -16,6 +16,7 @@ const Innards := preload("res://game/innards.gd")
 const Boss := preload("res://game/boss.gd")
 const GetUp := preload("res://game/getup.gd")
 const Brink := preload("res://game/brink.gd")
+const Burrow := preload("res://game/burrow.gd")
 const Headlong := preload("res://game/headlong.gd")
 const Scars := preload("res://game/scars.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
@@ -120,6 +121,8 @@ var brings := false # the zombie has something on for the player,
 var gear: RefCounted # and the gear is here (gear.gd). Zombies that come back after losing the gear only look like carriers
 var bowed := 0.0 # how far the gear bends the zombie
 var volts: RefCounted # shock.gd, while there's current in the zombie
+var burrow: RefCounted # burrow.gd, while the zombie comes through a hole in a wall
+var stooped := [] # the hull as the hull was, while the zombie is on both hands for a hole
 var upset: RefCounted # the zombie's weight does what the weight wants: brink.gd at an edge, headlong.gd after a blow that met nobody
 var unpaid := false # the zombie went over the edge and the player had nothing to do with the fall
 var spared := 0 # health that a hit has to leave the zombie
@@ -981,6 +984,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if arena.lean.far > 0 and pinned <= 0 and not sliding and arena.lean.carries(self, delta):
 		return
+	if burrow and frozen <= 0 and burrow.step(delta):
+		return
 	if getting_up > 0 and frozen <= 0 and pinned <= 0:
 		slow -= delta
 		if rouse:
@@ -1154,6 +1159,8 @@ func find_way(target: Vector3) -> void:
 	elif route and route.size() < nearest_way: # a long way round isn't lost
 		nearest_way = route.size()
 		unseen = 0.0
+	if not burrow and arena.holes.tunnels:
+		burrow = Burrow.find(self, target)
 
 # Down into the ground here, and up again there.
 func goes_under(at: Vector3) -> void:
@@ -1366,7 +1373,7 @@ func disturbed() -> bool:
 
 # Not in the middle of anything, so another machine can go on with the zombie.
 func calm() -> bool:
-	return not disturbed() and not volts and slipping.is_empty() and not clutch and not lurks and swallows <= 0 and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
+	return not disturbed() and not volts and stooped.is_empty() and slipping.is_empty() and not clutch and not lurks and swallows <= 0 and frozen <= 0 and getting_up <= 0 and casting < 0 and rising <= 0 and kept <= 0 and strike > wind_up + STRIKE
 
 # The zombie has just become this machine's, and the zombie may have been in the middle of something this machine knows nothing about.
 func taken_over() -> void:
@@ -1387,9 +1394,11 @@ func hurries() -> bool:
 	return kind == "runner" or final
 
 # Another errand the zombie has to do first (hurler.gd, or a bell): which way to go for the errand, or null.
-func errand(_delta: float) -> Variant:
+func errand(delta: float) -> Variant:
 	if arena.collapse: # a zombie about to be buried has something better to do
 		return arena.collapse.errand(self)
+	if burrow:
+		return burrow.leads(delta)
 	if called == Vector3.INF:
 		return null
 	var way := (called - position) * Vector3(1, 0, 1)
@@ -2497,6 +2506,21 @@ func set_hull() -> void:
 		hull.rotation.x = 0
 		hull.position.y = 0.9 * size
 
+# On both hands for a while, and up again (burrow.gd).
+func stoops(low: bool) -> void:
+	if low and not crawling:
+		stooped = [hull.shape.radius, hull.shape.height, hull.rotation.x, hull.position.y]
+		crawling = true
+		set_hull()
+	elif not low and stooped:
+		crawling = [2, 4, HIPS, 7, 9].any(is_lost)
+		if not crawling:
+			hull.shape.radius = stooped[0]
+			hull.shape.height = stooped[1]
+			hull.rotation.x = stooped[2]
+			hull.position.y = stooped[3]
+		stooped = []
+
 # --- What special guns do to the zombie ---
 
 func tint() -> void:
@@ -2519,6 +2543,8 @@ func limp(joined := true) -> void:
 		arena.hush(fire_cry)
 	if parts:
 		return
+	if burrow:
+		burrow.ends()
 	if rope:
 		arena.crane.off_rope(self)
 	if clutch:

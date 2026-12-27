@@ -26,6 +26,8 @@ var shapes := {} # cell: what the cell is made of for everything solid
 var unsettled := {} # cells that were hit: {cell: which way the hit went}
 var alone := false # every wall of this floor has a shape for each cell
 var nails := {} # cell: what hangs there in the wind, [copies, which copy, which block the nail is in]
+var tunnels := {} # cell: a hole that an enemy fits through, a metre wide and high: [0 along x or 1 along z, how many lumps across, how many up]
+var taken := {} # cell: which enemy is in the tunnel (burrow.gd)
 var was := {} # what the player had broken here before, until the floor is dressed
 var drawn := {} # material: {copies, all: [transform, colour, cell]}
 var holder: Node3D
@@ -42,6 +44,8 @@ func moves_in() -> void:
 	shapes.clear()
 	unsettled.clear()
 	nails.clear()
+	tunnels.clear()
+	taken.clear()
 	alone = false
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
@@ -217,6 +221,27 @@ func step() -> void:
 		falls(cell, way)
 	else:
 		solid(cell)
+		bores(cell)
+
+# Is there a way through for an enemy on both hands (burrow.gd)?
+func bores(cell: Vector2i) -> void:
+	tunnels.erase(cell)
+	if arena.map[cell] != "#":
+		return
+	for up in 3: # the lowest hole is the best
+		for across: int in [1, 0, 2]:
+			for axis in 2:
+				var free := true
+				for i in 16:
+					var at := Vector3i(i & 3, up + (i >> 3), across + (i >> 2 & 1))
+					if axis:
+						at = Vector3i(at.z, at.y, at.x)
+					if lumps[cell][index(at)] > 2:
+						free = false
+						break
+				if free:
+					tunnels[cell] = [axis, across, up]
+					return
 
 # Lumps that are cut off from the floor and from the walls beside the cell. True if there were any.
 func drops(cell: Vector2i, way: Vector3) -> bool:
@@ -351,6 +376,7 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		arena.map[cell] = "#"
 		opens(cell)
 		arena.map[cell] = "."
+	tunnels.erase(cell)
 	clears(cell)
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
 	var ground: float = arena.level.global_position.y
