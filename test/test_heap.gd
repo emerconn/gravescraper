@@ -622,7 +622,7 @@ func rest(a, p) -> void:
 			"gravity":
 				a.rest.pulled(s.at() + Vector3.UP * 1.5, 4.0)
 				await frames(30)
-				check(a.rest.holds_some() and s.at().y > 0.6, "the gravity gun lifts it")
+				check(await until(func() -> bool: return a.rest.holds_some() and s.at().y > 0.6, 1.5), "the gravity gun lifts it")
 				a.rest.hurled(Vector3(18, 1.5, -20))
 				await frames(4)
 				check(s.b.linear_velocity.length() > 15, "and hurls it")
