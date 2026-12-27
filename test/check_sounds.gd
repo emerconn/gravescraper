@@ -13,6 +13,10 @@ func _initialize() -> void:
 		elif not arg.begins_with("--"):
 			wanted.append(arg)
 	var sfx = load("res://game/sfx.gd")
+	if not sfx or not sfx.can_instantiate():
+		push_error("Cannot compile game/sfx.gd, no sound bank for recording")
+		quit(1)
+		return
 	var layout := AudioServer.generate_bus_layout()
 	var began := Time.get_ticks_msec()
 	sfx.start()
@@ -1738,6 +1742,12 @@ func encounter(a, which: String) -> bool:
 			assert(not get_node_count_in_group("playing_scaled_pipe"))
 		"box":
 			var box = a.stand("box", "", p.position + Vector3.FORWARD * 1.55, 0.0, 0.0)
+			a.cash = 0
+			await frames(42)
+			assert(box.price() > 0 and "lot" not in a.heard)
+			box.use()
+			await frames(23)
+			assert("lot" in a.heard and not p.reach.dark)
 			var hole = box.hole
 			hole.shows("opens")
 			await create_timer(0.7).timeout
