@@ -133,7 +133,7 @@ func says() -> String:
 	if me.grabs.what not in ["", "throat", "club"]: # what's before you comes first
 		return ""
 	if arena.hud.learnt("slap") < 3:
-		return "[V] Slap somebody with it"
+		return "[V] Slap enemies with it"
 	return "[V] Keep it down: drop it" if arena.hud.learnt("dropped club") < 1 and me.grabs.what == "" and arena.near(me.position, 9.0).is_empty() else ""
 
 # It falls, with all that's left of it.

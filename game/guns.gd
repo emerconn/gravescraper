@@ -288,7 +288,7 @@ static func at_range(stats: Dictionary, far: float) -> float:
 static func top_at(id: String, z: float) -> float:
 	var top := -1.0
 	for part: Array in Armory.MODELS[id].parts:
-		if part.size() < 5 and absf(part[2].z - z) <= part[1].z / 2 + 0.01 and absf(part[2].x) < 0.05:
+		if (part.size() < 5 or part[4] == Vector3.ZERO) and absf(part[2].z - z) <= part[1].z / 2 + 0.01 and absf(part[2].x) < 0.05:
 			top = maxf(top, part[2].y + part[1].y / 2)
 	return top
 
@@ -420,6 +420,8 @@ static func add_irons(add: Callable, kind: String, line: float, front: float, ba
 			stem.call(0, front, foot, line, 0.007, black)
 			add.call(Vector3(0.005, 0.005, 0.013), Vector3(0, line + 0.002, front), lit) # a dot of light on the post
 			notch.call(line, 0.0165, black)
+			for side: float in [-1, 1]: # and one on each side of the notch, to line them up
+				add.call(Vector3(0.005, 0.005, 0.003), Vector3(side * 0.0165, line - 0.006, back + 0.0075), "!e8e6da 0.8")
 	return line
 
 # What an optic is built of, with its glass (lens.gd) apart so that can glow. line: how high the gun is there, back: where you look

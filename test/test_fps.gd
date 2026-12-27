@@ -4203,6 +4203,15 @@ func guns() -> void:
 	var p = a.player
 	var ahead := Vector3(18, 0, 7)
 
+	var sunk := [] # once the sights of half of the guns were inside them, because boxes with details on them weren't counted
+	for id: String in a.Guns.ALL:
+		var about: Dictionary = a.Guns.sights_of(id, 0)
+		if not about:
+			continue
+		var top: float = a.Guns.Armory.MODELS[id].parts.filter(func(part): return (part.size() < 5 or part[4] == Vector3.ZERO) and absf(part[2].x) < 0.03 and part[2].z < 0.05 and part[2].z > about.front).reduce(func(most, part): return maxf(most, part[2].y + part[1].y / 2), -1.0)
+		if about.sight.y < top + 0.004:
+			sunk.append([id, about.sight.y, top])
+	check(sunk.is_empty(), "every gun's sights stand on it, and you see over it %s" % [sunk])
 	var flicker := {}
 	for id in a.Guns.ALL:
 		var bad := flickers(a.Guns.Armory.MODELS[id].parts.filter(func(part): return part.size() < 5))

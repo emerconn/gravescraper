@@ -72,13 +72,13 @@ const TEACHES := {
 	"Cut enemies in half": [30, 12.0],
 	"Punch enemies with the big fist": [30, 12.0],
 	"Keep it down: jump, and slam the floor": [20, 10.0],
-	"Slap somebody with it": [20, 10.0],
+	"Slap enemies with it": [20, 10.0],
 	"Keep it down: into your belt": [10, 8.0],
 	"Keep it down: take your axe out": [10, 8.0],
-	"Keep it down: tear the arm off": [10, 8.0],
+	"Keep it down: pull your hand out": [10, 8.0],
 	"Keep it down: drop it": [6, 6.0],
-	"Nail this one on instead": [4, 4.0],
-	"NAIL THE ARM ON": [4, 6.0],
+	"Put this one on instead": [4, 4.0],
+	"SHOVE YOUR HAND IN": [4, 6.0],
 	"THE LIMBS GATHER": [6, 7.0],
 	"A BELL": [4, 12.0],
 }
@@ -310,7 +310,7 @@ func arrow_stairs() -> Array: # closer than that it would cover their signs
 
 func arrow_limb() -> Array: # nobody knows that you can, until they have
 	var limb: Variant = me.graft.points_out()
-	return at_least(["NAIL THE ARM ON", limb.global_position + Vector3.UP * 0.5, hud.BONE, 2.3]) if limb else []
+	return at_least(["SHOVE YOUR HAND IN", limb.global_position + Vector3.UP * 0.5, hud.BONE, 2.3]) if limb else []
 
 func arrow_staff() -> Array: # until the player has had one
 	var one: Node3D = me.grabs.closest(me.grabs.Staff.lying(me), 25.0, -1.0) if hud.learnt("staff") < 1 else null

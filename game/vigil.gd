@@ -21,7 +21,7 @@ const HEARS := 0.5 # so much sooner with every shot
 const STEALS := Vector2(4.5, 17.0) # how far from you somebody may be to come nearer in the dark, and never nearer than the first
 const POUNDS := [0.0, 0.85, 1.5, 1.95, 2.25, 2.5, 2.7] # blows against the lid
 const BURSTS := 2.95
-const HEARD := 6.0 # metres from the coffin when he starts
+const HEARD := 9.0 # metres from the coffin when he starts: also if you go straight to the steps
 const STRIKES := Vector2(6.0, 10.0) # seconds between two flashes of lightning, out in the open
 
 var arena: Node3D
