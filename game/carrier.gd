@@ -423,7 +423,7 @@ func below() -> void:
 	var p = arena.player
 	if p.is_on_floor() and not p.suit:
 		p.velocity.y = 4.2
-	arena.play("fault", p.position, 0.8, 4)
+	arena.play("floor_kick", p.position)
 	for k in 26:
 		var at: Vector3 = p.position + Vector3(randfn(0, 6), 0.05, randfn(0, 6))
 		if arena.is_roof(at):

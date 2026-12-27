@@ -367,7 +367,7 @@ func over_the_edge() -> void:
 		way = from_middle.normalized()
 	collision_mask = 0
 	collision_layer = 0
-	arena.play("plunge", position, 1.2)
+	arena.passing("shell_whistle", self, position)
 
 # --- Going off ---
 
@@ -395,9 +395,8 @@ func goes_up(where: Vector3) -> void:
 	collision_layer = 0
 	collision_mask = 0
 	shine(beacon, 1.0)
-	arena.play("ignition", position, 0.9, 4)
-	arena.play("missile", position, 0.8, 4)
-	arena.play("release_seal", position, 1.1, 2)
+	arena.play("motor_split", position)
+	arena.passing("warhead_motor", self, position)
 	arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.4 - position.distance_to(arena.player.position) / 16, 0.3, 1))
 	arena.only_here(func() -> void:
 		var out = arena.burst(global_position, Color("ff8a20"), 60, 0.4)
@@ -516,9 +515,8 @@ class Plume extends Node3D:
 		light.omni_range = 26
 		light.position = middle + out * 2 + Vector3.DOWN * 3
 		add_child(light)
-		arena.play("street_quake", middle, 0.9, 5)
-		arena.play("boom", middle, 0.62, 4)
-		arena.play("collapse", null, 0.9)
+		arena.play("floor_column" if out == Vector3.ZERO else "street_column", middle)
+		arena.play("plume_bass", null, 0.85 if out == Vector3.ZERO else 1.0, 0 if out == Vector3.ZERO else 3)
 		arena.player.shake = maxf(arena.player.shake, 1.7)
 		arena.player.body.speed += Vector3(0, 1.4, 0)
 		arena.player.neck.speed += Vector3(1.6, randfn(0, 0.8), randfn(0, 1.2))

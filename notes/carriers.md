@@ -24,6 +24,8 @@ paths:
 
 - A split casing hisses within eight metres on the back and on the ground. The roll has a cooldown shared with dust and shake. The hard impact still sounds during that cooldown. Short overlapping jets die away when the shell disappears. `--fight=convict,split_bomb,bomb_boot,bomb_fire` checks the dirty blast, a split shell, a loose one and fire.
 
+- The launch and fall ride the shell. Freeing the shell at the flash cuts the motor at 0.75 seconds. The street answers after 1.7 seconds. A warhead left on the last floor sounds through concrete under the player (`--fight=bomb_up,bomb_over,bomb_below`).
+
 ## Files
 
 | File | What the file does |

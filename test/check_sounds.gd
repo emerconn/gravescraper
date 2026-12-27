@@ -649,7 +649,7 @@ func encounter(a, which: String) -> bool:
 				if cut:
 					high = maxf(high, cut.pitch_scale)
 			assert(low < 0.89 and high > 1.32, str([low, high]))
-			assert("cut_through" in a.heard and "ignition" in a.heard)
+			assert("cut_through" in a.heard and "warhead_motor" in a.heard)
 			assert(not get_first_node_in_group("playing_mill_steel"))
 		"blade_bomb", "blade_load", "chain_bomb", "tight_chain":
 			await with(a, p, "tether")
@@ -693,7 +693,7 @@ func encounter(a, which: String) -> bool:
 				assert("links_taut" in a.heard and a.heard.links_taut < a.heard.catch_chain)
 			else:
 				assert(("blade_chain" if which == "blade_load" else "blade_casing") in a.heard)
-				assert("ignition" in a.heard and "blade_hit" not in a.heard)
+				assert("warhead_motor" in a.heard and "blade_hit" not in a.heard)
 				assert("links_taut" not in a.heard)
 		"shaft", "deck_drop":
 			a.go_to_floor(3)
@@ -1181,6 +1181,27 @@ func encounter(a, which: String) -> bool:
 			bomb.fuse = 2.0
 			await frames(83)
 			assert("fuse_burn" in a.heard)
+		"bomb_up", "bomb_over", "bomb_below":
+			stand_at(a, p, Vector3(18, 0, 16))
+			if which == "bomb_below":
+				a.carriers.below()
+				await frames(171)
+				assert("floor_kick" in a.heard and "floor_column" in a.heard and "street_column" not in a.heard)
+			else:
+				var bomb = a.carriers.lays("bomb", Transform3D(Basis(), p.position + Vector3(-2, 0.6, -3)), Vector3.ZERO)
+				await frames(60)
+				if which == "bomb_up":
+					bomb.shot()
+				else:
+					bomb.over_the_edge()
+				var group := "playing_warhead_motor" if which == "bomb_up" else "playing_shell_whistle"
+				await frames(17)
+				assert(get_first_node_in_group(group).get_parent() == bomb)
+				await frames(36 if which == "bomb_up" else 94)
+				assert(not get_first_node_in_group(group) and not is_instance_valid(bomb))
+				if which == "bomb_over":
+					assert("street_column" in a.heard and "plume_bass" in a.heard)
+				await frames(142)
 		"bomb_boot", "split_bomb":
 			stand_at(a, p, Vector3(18, 0, 16))
 			var bomb = a.carriers.lays("bomb", Transform3D(Basis(Vector3.BACK, PI / 2), p.position + Vector3(0, 2.7, -1.3)), Vector3.ZERO, int(which == "split_bomb"))
