@@ -1166,7 +1166,7 @@ func encounter(a, which: String) -> bool:
 			for cue in ["soldier_in", "soldier_out", "shaking_stock", "gun_withheld", "empty_gloves"]:
 				assert(cue in a.heard and cue not in a.Sfx.APPROACH, cue)
 		"bench":
-			p.guns.assign([a.Guns.make("rifle")])
+			p.guns.assign([a.Guns.make("rifle", 0, "urn")])
 			p.equip(0)
 			var shop = a.stand("bench", "", p.position + Vector3(0, 0, -1.55), 0.0, 0.0)
 			a.cash = 90000
@@ -1174,22 +1174,35 @@ func encounter(a, which: String) -> bool:
 			shop.use()
 			await frames(40)
 			var work = p.holds.on.bench
-			for part: String in ["laser", "brake", "choked", "choked", "laser"]:
+			for part: String in ["rifle_laser", "rifle_comp", "rifle_long", "bayonet", "bayonet", "rifle_laser"]:
 				var rack: Dictionary = shop.racks.filter(func(r): return r.id == part)[0]
 				aim(p, shop.to_global(Vector3(rack.at.x, rack.at.y - 0.08, 0.42)))
 				await frames(5)
 				assert(shop.item == part)
+				var removing: bool = work.is_on(part)
 				work.use()
-				await frames(145 if part == "choked" and work.job.then else 90)
-				assert(work.job.is_empty())
-				if part == "choked" and work.is_on("choked"):
+				var pegs := 0
+				var last: int = a.heard.get("peg_back", -1)
+				for frame in 215:
+					await physics_frame
+					if a.heard.get("peg_back", -1) != last:
+						last = a.heard.peg_back
+						pegs += 1
+					if not work.job:
+						break
+				await frames(12)
+				assert(work.job.is_empty() and work.is_on(part) != removing)
+				if part == "bayonet" and not removing:
+					assert(pegs == 2 and a.heard.peg_back < a.heard.peg_free)
+					assert(a.heard.peg_free < a.heard.rail_tap and a.heard.rail_tap < a.heard.install)
+				if part == "rifle_long":
 					assert(a.heard.part_loose < a.heard.peg_back and a.heard.peg_back < a.heard.peg_free)
 					assert(a.heard.peg_free < a.heard.thread_turn and a.heard.thread_turn < a.heard.install)
 			assert(a.heard.gun_down < a.heard.rail_tap and a.heard.rail_tap < a.heard.peg_back)
 			assert("rack" not in a.heard and "mag_in" not in a.heard)
 			work.leaves()
 			await frames(45)
-			assert("gun_up" in a.heard and not p.holds.has("bench") and not work.is_on("laser") and not work.is_on("brake"))
+			assert("gun_up" in a.heard and not p.holds.has("bench") and not p.weapon().extras and not p.weapon().fit)
 		"patch_up":
 			var cabinet = a.stand("heal", "", p.position + Vector3(0, 0, -1.6), 0.0, 0.0)
 			await frames(82)
