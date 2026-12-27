@@ -524,8 +524,8 @@ func derrick(hole: Rect2i) -> void:
 			var t := Vector2([1, 1, -1, -1][i], [-1, 1, 1, -1][i])
 			beam(c + Vector3(a.x * s.x, low, a.y * s.y), c + Vector3(b.x * s.x, high, b.y * s.y), 0.28, "8a4a1c")
 			if low > 5.9 or k == 0: # nothing across where people walk
-				beam(c + Vector3(a.x * s.x, low, a.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.12, "6a3c1c")
-				beam(c + Vector3(b.x * s.x, high, b.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.14, "6a3c1c")
+				beam(c + Vector3(a.x * s.x, low, a.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.12, "7a5428")
+				beam(c + Vector3(b.x * s.x, high, b.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.14, "7a5428")
 	var drill := Node3D.new()
 	drill.position = c
 	drill.visible = false

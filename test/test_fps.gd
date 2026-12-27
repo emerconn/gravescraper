@@ -3101,6 +3101,11 @@ func reds(film) -> void:
 	for c: String in ["c9774a", "d38466", "c66516", "d66693"]:
 		var was := Color(c)
 		check(film.spilled(was.r, was.g, was.b) < 0.2, "and rust, brick, fire and roses are not blood (%s)" % c)
+	for ends: Array in [[0.8, ["621e15", "903529", "d35d4c", "ff9a82"], ["a45b39", "e39165", "975834"]], [1.6, ["410000", "970000", "f54b00"], ["bf3b00", "f9a663", "ac3400"]]]: # both ends of the slider
+		for c: String in ends[1] + ends[2]:
+			var was := Color(c)
+			var is_now: Color = film.grade(was.r, was.g, was.b, Color.WHITE, Color.WHITE, 1.0, 0.5, ends[0])
+			check((is_now.r > is_now.g * 2.8 and is_now.r > is_now.b * 2.8) == (c in ends[1]), "blood is red and rust is not with a contrast of %.1f (%s: %s)" % [ends[0], c, is_now.to_html(false)])
 
 func lightning(a, p) -> void:
 	stand_at(a, p, Vector3(18, 0, 18))

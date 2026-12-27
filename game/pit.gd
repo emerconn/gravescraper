@@ -22,7 +22,7 @@ const BITS := 150
 const PAYS := 40 # for each it swallowed
 const RIM := 0.66 # how high it is
 const WIDE := [[-1.3, -1.02, 0.72], [-1.02, -0.72, 0.92], [-0.72, -0.3, 1.12], [-0.3, 0.15, 1.02], [0.15, 0.6, 0.9], [0.6, 1.0, 0.78], [1.0, 1.3, 0.66]] # along it: from, to, how wide
-const WOOD := ["3a2412", "2c1a0c", "442c18", "331f10"]
+const WOOD := ["5a4224", "46331a", "664c2a", "503a1e"]
 
 # What you see when you look into it: a shaft worked out from where your eyes are, that everything falls down.
 const ABYSS := """

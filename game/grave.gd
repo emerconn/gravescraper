@@ -930,7 +930,7 @@ func lies(w: Dictionary) -> void:
 	var home := (w.at as Vector3) * Vector3(1, 0, 1)
 	var out := (home - Vector3(0, 0, clampf(home.z, -1.3, 0.2))).normalized()
 	e.basis = Basis(Vector3.UP, atan2(out.x, out.z) + sin(w.phase) * 0.6) * Basis(Vector3.RIGHT, -PI / 2 - 0.12)
-	e.position = home + out * 1.3 + Vector3.UP * (DEEP + 0.2)
+	e.position = home + out * (1.3 if absf(out.x) < 0.7 else 1.8) + Vector3.UP * (DEEP + 0.2) # but not over what's written on the walls
 	e.turn(0, -0.1, sin(w.phase * 3) * 0.3, 0, 1)
 	e.turn(1, -0.7, sin(w.phase * 2) * 0.7, 0.3, 1)
 	for k in 2:

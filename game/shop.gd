@@ -104,7 +104,7 @@ func burst_open() -> void:
 	var out := global_basis.z
 	for k in 13: # the lid in planks, and the boards
 		var size := Vector3(randf_range(0.12, 0.3), randf_range(0.35, 1.0), 0.06) if k < 7 else Vector3(randf_range(0.3, 0.7), 0.17, 0.05) if k < 11 else Vector3(0.1, 0.12, 0.05)
-		var look := Arena.matte(Color(["5e3a20", "4a2c18", "6e5232"][k % 3]).darkened(randf() * 0.3))
+		var look := Arena.matte(Color(["7a5c36", "6e502e", "84683e"][k % 3]).darkened(randf() * 0.3))
 		arena.gib_body(Arena.mesh_box(size, look), Transform3D(global_basis * Basis(Vector3.BACK, randfn(0, 0.5)), to_global(Vector3(randf_range(-0.35, 0.35), randf_range(0.4, 1.9), 0.4))), AABB(-size / 2, size),
 			out * randf_range(3, 9) + global_basis.x * randfn(0, 2.4) + Vector3.UP * randf_range(1, 4), look)
 	for big: bool in [false, true]:

@@ -72,7 +72,7 @@ static func arm(reach: float) -> Array:
 		beam(all, Vector3(-w, 0, 1 + i * 3.4), Vector3(w, 0, 1 + i * 3.4), 0.14, dark)
 	for k in 3: # what keeps it from falling over
 		box(all, Vector3(0, -1.5, BACK - 1.6 - k * 1.7), Vector3(2.9, 4.0, 1.5), paint(["6e6a60", "5f5b52", "77736a"][k]))
-		box(all, Vector3(0, -0.4, BACK - 1.6 - k * 1.7), Vector3(3.0, 0.3, 1.56), paint("a02a18"))
+		box(all, Vector3(0, -0.4, BACK - 1.6 - k * 1.7), Vector3(3.0, 0.3, 1.56), paint("a8481f"))
 	for x: float in [-0.9, 0.9]: # its peak, and the lines that hold the arm up
 		for z: float in [-0.9, 0.9]:
 			beam(all, Vector3(x, 0, z), Vector3(x * 0.25, TOWER, z * 0.25), 0.26, yellow)
@@ -84,7 +84,7 @@ static func arm(reach: float) -> Array:
 		beam(all, Vector3(x, TOWER, 0), Vector3(x * 2, 0.2, BACK - 2), 0.09, dark)
 	box(all, Vector3(0, -0.55, 0), Vector3(4.2, 0.9, 4.2), dark) # what it turns on
 	box(all, Vector3(0, -0.15, -reach), Vector3(2.6, 0.5, 2.0), dark) # and what runs along it, with the winch
-	box(all, Vector3(-0.8, 0.5, -reach), Vector3(0.8, 0.9, 1.4), paint("8a2a18", 0.3))
+	box(all, Vector3(-0.8, 0.5, -reach), Vector3(0.8, 0.9, 1.4), paint("944220", 0.3))
 	# Where whoever does this sits.
 	var cab := Vector3(-2.4, -1.5, -2.2)
 	box(all, cab + Vector3(0, -1.25, 0), Vector3(2.1, 0.2, 2.6), dark)
@@ -161,7 +161,7 @@ static func anchor(at: Vector3, in_way: Vector3, yours: bool) -> Array:
 	var all := []
 	var turn := Vector3(0, atan2(in_way.x, in_way.z), 0)
 	box(all, at + Vector3.UP * 0.06, Vector3(1.5, 0.12, 1.5), paint("3a3e42", 0.5), turn)
-	box(all, at + Vector3.UP * 0.35, Vector3(0.85, 0.6, 0.85), paint("a02a18" if yours else "4c5358", 0.3), turn)
+	box(all, at + Vector3.UP * 0.35, Vector3(0.85, 0.6, 0.85), paint("a8481f" if yours else "4c5358", 0.3), turn)
 	for k in 4:
 		box(all, at + Vector3(0.6, 0.15, 0.6).rotated(Vector3.UP, k * PI / 2 + turn.y), Vector3.ONE * 0.14, paint("9aa2a6", 0.8))
 	box(all, at + Vector3.UP * 0.78, Vector3(0.5, 0.3, 0.24), paint(DARK, 0.6), turn)
@@ -177,7 +177,7 @@ static func anchor(at: Vector3, in_way: Vector3, yours: bool) -> Array:
 static func sign_board(yours: bool) -> Node3D:
 	var board := Node3D.new()
 	var all := []
-	box(all, Vector3.ZERO, Vector3(1.5, 0.86, 0.05), paint("b3241a" if yours else "3a3e42"))
+	box(all, Vector3.ZERO, Vector3(1.5, 0.86, 0.05), paint("b84a20" if yours else "3a3e42"))
 	box(all, Vector3(0, 0, 0.02), Vector3(1.4, 0.76, 0.03), paint("d8d2c0" if yours else "4c5358"))
 	Arena.batch(board, all)
 	var words := Label3D.new()
@@ -299,20 +299,20 @@ static func litter(kind: String, i: int) -> Array:
 			for k in 3:
 				box(all, Vector3(0, -0.13 + k * 0.13, 0), Vector3.ONE * (0.22 - k * 0.055) + Vector3(0, 0.13 - 0.22 + k * 0.055, 0), paint(["e05a18", "e8e4d8", "e05a18"][k]))
 		"bucket":
-			box(all, Vector3(0, -0.02, 0), Vector3(0.28, 0.28, 0.28), paint(["7d8488", "a02a18", "2f5a7a"][i % 3], 0.4))
+			box(all, Vector3(0, -0.02, 0), Vector3(0.28, 0.28, 0.28), paint(["7d8488", "a8481f", "2f5a7a"][i % 3], 0.4))
 			box(all, Vector3(0, 0.13, 0), Vector3(0.3, 0.04, 0.3), paint("3a3e42", 0.5))
 			box(all, Vector3(0, 0.145, 0), Vector3(0.22, 0.03, 0.22), paint("9a9484"))
 		"plank":
 			box(all, Vector3.ZERO, Vector3(0.2, 0.05, 1.9), paint(["8a6a3c", "7a5a34"][i % 2]))
 			for z: float in [-0.93, 0.93]:
-				box(all, Vector3(0, 0, z), Vector3(0.205, 0.055, 0.05), paint("a02a18"))
+				box(all, Vector3(0, 0, z), Vector3(0.205, 0.055, 0.05), paint("a8481f"))
 		"helmet":
 			var color: String = ["e8b81c", "e8e4d8"][i % 2]
 			box(all, Vector3(0, 0.015, 0), Vector3(0.22, 0.12, 0.24), paint(color, 0.4))
 			box(all, Vector3(0, 0.08, 0), Vector3(0.14, 0.04, 0.17), paint(color, 0.4))
 			box(all, Vector3(0, -0.06, -0.03), Vector3(0.26, 0.03, 0.3), paint(color, 0.4))
 		"drum":
-			var color: String = ["2f5a7a", "a02a18", "8a6a1c"][i % 3]
+			var color: String = ["2f5a7a", "a8481f", "8a6a1c"][i % 3]
 			for k in 2:
 				box(all, Vector3.ZERO, Vector3(0.6, 0.88, 0.25), paint(color, 0.4), Vector3(0, k * PI / 2, 0))
 				box(all, Vector3.ZERO, Vector3(0.6, 0.88, 0.25), paint(color, 0.4), Vector3(0, PI / 4 + k * PI / 2, 0))

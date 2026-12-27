@@ -739,6 +739,6 @@ vec2 lean(int kind, ivec2 c) {
 		case 23: id = down(c, 16).x + down(c, 16).y * 1024; break;
 		case 24: id = rows(c, 64, 32, 32).id; break;
 	}
-	return (vec2(of(id, 60), of(id, 61)) - 0.5) * (id == 0 ? 0.0 : 0.085) + (vec2(grain(c, 2, 62), grain(c, 2, 63)) - 0.5) * 0.045;
+	return (vec2(of(id, 60), of(id, 61)) - 0.5) * (id == 0 ? 0.0 : 0.085) + (vec2(grain(c, 2, 62), grain(c, 2, 63)) - 0.5) * (kind == 5 || kind == 8 || kind == 13 ? 0.15 : 0.045); // on what shines, or a lamp is a smooth round spot in it
 }
 """

@@ -24,6 +24,7 @@ var goes := "" # and whose it's on its way to
 var laid := 0
 var wait := 0.0
 var busy := false
+var seen_with := 1.2 # the contrast all of it was worked out for: the slider in the menu changes what the renderer makes of blood
 
 func _init() -> void:
 	var plain: Array[Image] = [] # or everything on the screen would compile again when the first real one comes
@@ -37,15 +38,19 @@ func make(theme: String) -> void:
 	if theme in asked:
 		return
 	asked[theme] = true
+	var with := seen_with
 	if theme == STARK:
-		stock[STARK] = here
-		Gore.later(starkly, func(all: Array[Image]) -> void:
+		if theme not in stock:
+			stock[STARK] = here
+		Gore.later(starkly.bind(with), func(all: Array[Image]) -> void:
 			var t := ImageTexture3D.new()
 			t.create(Image.FORMAT_RGBAH, N, N, N, false, all)
 			stock[STARK] = t)
 		return
 	var look := {} if theme == YOURS else Floors.THEMES[Floors.THEMES.find_custom(func(t: Dictionary) -> bool: return t.name == theme)] as Dictionary
-	Gore.later(table.bind(Color(look.get("lamp", "ffd8a8")), Color(look.get("shade", "4a5a68")), look.get("left", 1.0), 0.5 if theme != YOURS else 0.12), func(all: Array) -> void:
+	Gore.later(table.bind(Color(look.get("lamp", "ffd8a8")), Color(look.get("shade", "4a5a68")), look.get("left", 1.0), 0.5 if theme != YOURS else 0.12, with), func(all: Array) -> void:
+		if with != seen_with: # the slider has moved on
+			return
 		tables[theme] = all
 		if theme == YOURS or not mix: # nothing has been there yet
 			var t := ImageTexture3D.new()
@@ -56,7 +61,22 @@ func make(theme: String) -> void:
 				here = t
 				mix = all[0]
 				shows = theme
-				goes = theme)
+				goes = theme
+		elif theme == shows: # the same, seen with another contrast
+			mix = all[0]
+			here.update(mix))
+
+# The slider in the menu has come to rest.
+func sees(with: float) -> void:
+	if is_equal_approx(with, seen_with):
+		return
+	seen_with = with
+	var had := asked.keys()
+	tables.clear()
+	asked.clear()
+	for theme: String in had:
+		if theme in [YOURS, STARK, goes]:
+			make(theme)
 
 # Where you are. It slides there in some two seconds.
 func turn_to(theme: String, delta: float) -> void:
@@ -74,7 +94,8 @@ func turn_to(theme: String, delta: float) -> void:
 	laid += 1
 	busy = true
 	var last := laid > 26
-	Gore.later(over.bind(mix, tables[goes][1]) if not last else func() -> Array[Image]: return tables[goes][0], func(all: Array[Image]) -> void:
+	var whole: Array[Image] = tables[goes][0]
+	Gore.later(over.bind(mix, tables[goes][1]) if not last else func() -> Array[Image]: return whole, func(all: Array[Image]) -> void:
 		busy = false
 		mix = all
 		here.update(all)
@@ -108,7 +129,7 @@ static func toned(c: Color, by: Color, much: float) -> Color:
 	var l := bright(c)
 	return c.lerp(Color(by.r * l, by.g * l, by.b * l), much)
 
-static func table(lamp: Color, shade: Color, left: float, hold: float) -> Array:
+static func table(lamp: Color, shade: Color, left: float, hold: float, with := 1.2) -> Array:
 	lamp = even(lamp)
 	shade = even(shade)
 	var solid: Array[Image] = []
@@ -119,7 +140,7 @@ static func table(lamp: Color, shade: Color, left: float, hold: float) -> Array:
 		var i := 0
 		for g in N:
 			for r in N:
-				var c := grade((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N, lamp, shade, left, hold)
+				var c := grade((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N, lamp, shade, left, hold, with)
 				all[i] = c.r
 				all[i + 1] = c.g
 				all[i + 2] = c.b
@@ -132,7 +153,7 @@ static func table(lamp: Color, shade: Color, left: float, hold: float) -> Array:
 	return [solid, thin]
 
 # What lightning leaves of all that. The white is cold, and what's as red as blood stays that way.
-static func starkly() -> Array[Image]:
+static func starkly(with := 1.2) -> Array[Image]:
 	var out: Array[Image] = []
 	for b in N:
 		var all := PackedFloat32Array()
@@ -144,7 +165,7 @@ static func starkly() -> Array[Image]:
 				var l := from.x * 0.3 + from.y * 0.5 + from.z * 0.2
 				l = lerpf(l, smoothstep(0.05, 0.72, l), 0.85) # and hardly anything between
 				var red := smoothstep(0.62, 0.8, (from.x - maxf(from.y, from.z)) / maxf(from.x, 0.03)) * smoothstep(0.17, 0.34, from.x) * (1 - smoothstep(0.04, 0.14, (from.y - from.z) / maxf(from.x, 0.03))) # no brick and no rust
-				red = maxf(red, spilled(from.x, from.y, from.z))
+				red = maxf(red, spilled(from.x, from.y, from.z, with))
 				all[i] = lerpf(l * 0.95, minf(from.x * 1.5, 1.0), red)
 				all[i + 1] = lerpf(l * 0.985, from.y * 0.3, red)
 				all[i + 2] = lerpf(minf(l * 1.09 + 0.01, 1.0), from.z * 0.3, red)
@@ -154,23 +175,25 @@ static func starkly() -> Array[Image]:
 	return out
 
 # How much of a bright color is blood in the light of a lamp, a shot or a fire. The tone mapping makes that orange, and then pink, so what counts is
-# what it was before: this goes the same way back (tonemap_agx in the engine, at the middle of the slider).
-static func spilled(r: float, g: float, b: float) -> float:
-	if r < 0.35 or r < maxf(g, b) * 1.25:
+# what it was before: this goes the same way back (tonemap_agx in the engine). with: the contrast (`contrast`).
+static func spilled(r: float, g: float, b: float, with := 1.2) -> float:
+	if r < 0.29 * with or r < maxf(g, b) * 1.25: # darker than that, and it can't be told from brown
 		return 0.0
 	var c := Color(r, g, b).srgb_to_linear()
 	var v := BACK_OUT * Vector3(c.r, c.g, c.b)
 	for k in 3:
-		v[k] = before(clampf(v[k], 0, 0.999))
+		v[k] = before(clampf(v[k], 0, 0.999), with)
 	v = BACK_IN * v
 	return smoothstep(0.93, 0.975, (v.x - maxf(v.y, v.z * 0.8)) / maxf(v.x, 0.001))
 
-static func before(y: float) -> float:
+static func before(y: float, with := 1.2) -> float:
+	var foot := 0.82 / 0.18 * pow(0.18, with)
 	if y < 0.18:
-		return pow(0.5819 * y / (1 - y), 1 / 1.2)
+		return pow(foot * y / (1 - y), 1 / with)
 	y -= 0.18
-	var a := 0.984 / 311.44
-	var b := 0.984 - y * 1.2
+	var steep := with * 0.82 # how steep it is in the middle
+	var a := 0.00316
+	var b := steep - y * steep / 0.82
 	return 0.18 + (sqrt(b * b + 4 * a * y) - b) / (2 * a)
 
 static func packed(all: PackedFloat32Array) -> Image:
@@ -179,14 +202,14 @@ static func packed(all: PackedFloat32Array) -> Image:
 	return out
 
 # What becomes of one color. left: how much of its own it keeps. hold: how much of the theme's it takes on.
-static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left: float, hold: float) -> Color:
+static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left: float, hold: float, with := 1.2) -> Color:
 	var l := r * 0.3 + g * 0.55 + b * 0.15
 	var most := maxf(r, maxf(g, b))
 	var strong := (most - minf(r, minf(g, b))) / maxf(most, 0.04) # signs, neon, acid: whatever has a color of its own keeps it, also where there's hardly any
 	left = lerpf(left, 1.0, smoothstep(0.55, 0.9, strong) * smoothstep(0.3, 0.6, most))
 	# Blood is what's red and nothing else. Rust, brick and wood have some yellow in them, and roses some blue.
 	var red := smoothstep(0.76, 0.9, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.08, 0.2, r) * (1 - smoothstep(0.05, 0.14, (g - b) / maxf(r, 0.03)))
-	red = maxf(red, spilled(r, g, b) * smoothstep(0.35, 0.5, r))
+	red = maxf(red, spilled(r, g, b, with) * smoothstep(0.29 * with, 0.29 * with + 0.15, r))
 	var much := (1 + 0.5 * smoothstep(0.02, 0.25, l) * smoothstep(1.0, 0.6, l)) * left # the film took some away
 	var c := Color(l + (r - l) * much, l + (g - l) * much, l + (b - l) * much)
 	# What has light on it goes one way, and what hasn't the other. A lamp's light is warm, or bright.

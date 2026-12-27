@@ -177,6 +177,11 @@ func fit_sheet() -> void:
 	make_letters()
 
 # The settings, as you left them. What you see of these is in the grave.
+# The brightness slider has been let go: working all colours out again (film.gd) takes a moment, so not for every step of it.
+func light_rests(at: float) -> void:
+	if brightness.value == at:
+		arena.city.film.sees(arena.air.tonemap_agx_contrast)
+
 func remember() -> void:
 	config.load(SETTINGS) # missing on the first run, which leaves the default
 	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0], [brightness, "video", "brightness", 0.0, 1.0]]:
@@ -193,7 +198,9 @@ func remember() -> void:
 	volume.value_changed.connect(loud)
 	var light := func(v: float) -> void: arena.air.tonemap_agx_contrast = arena.city.Film.contrast(v)
 	light.call(brightness.value)
+	arena.city.film.sees(arena.air.tonemap_agx_contrast)
 	brightness.value_changed.connect(light)
+	brightness.value_changed.connect(func(v: float) -> void: get_tree().create_timer(0.4).timeout.connect(light_rests.bind(v)))
 	output.toggle_mode = true
 	output.button_pressed = config.get_value("sound", "headphones", false)
 	arena.Sfx.output(output.button_pressed)

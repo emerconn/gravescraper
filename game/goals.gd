@@ -219,7 +219,7 @@ func light(at: Vector3, color: Color, reach: float) -> OmniLight3D:
 	lights.append(lamp)
 	return lamp
 
-# A diesel on a skid, that hasn't run for years: tank, cylinders, a flywheel, a pipe, and a red lamp.
+# A diesel on a skid, that hasn't run for years: tank, cylinders, a flywheel, a pipe, and a lamp that says it does not run.
 func generator(at: Vector3, turn: float) -> void:
 	var it := Node3D.new()
 	it.position = at
@@ -227,7 +227,7 @@ func generator(at: Vector3, turn: float) -> void:
 	add_child(it)
 	var paint := Arena.Dressing.new({}, 0)
 	for b: Array in [[Vector3(1.5, 0.14, 0.9), Vector3(0, 0.07, 0), "1c1e20"], [Vector3(1.0, 0.62, 0.66), Vector3(-0.1, 0.46, 0), "8a5a1c"], [Vector3(0.8, 0.26, 0.5), Vector3(-0.1, 0.9, 0), "3c4146"], [Vector3(0.12, 0.3, 0.12), Vector3(-0.36, 1.14, 0), "565d64"], [Vector3(0.12, 0.3, 0.12), Vector3(-0.1, 1.14, 0), "565d64"], [Vector3(0.12, 0.3, 0.12), Vector3(0.16, 1.14, 0), "565d64"],
-			[Vector3(0.1, 1.1, 0.1), Vector3(-0.62, 1.2, 0.2), "2a2e32"], [Vector3(0.16, 0.12, 0.16), Vector3(-0.62, 1.78, 0.2), "2a2e32"], [Vector3(0.3, 0.5, 0.3), Vector3(0.62, 0.4, 0.22), "a01c14"], [Vector3(0.5, 0.36, 0.06), Vector3(0.0, 0.56, 0.36), "15181a"]]:
+			[Vector3(0.1, 1.1, 0.1), Vector3(-0.62, 1.2, 0.2), "2a2e32"], [Vector3(0.16, 0.12, 0.16), Vector3(-0.62, 1.78, 0.2), "2a2e32"], [Vector3(0.3, 0.5, 0.3), Vector3(0.62, 0.4, 0.22), "5a6230"], [Vector3(0.5, 0.36, 0.06), Vector3(0.0, 0.56, 0.36), "15181a"]]:
 		paint.add(b[0], b[1], paint.paint(b[2], 0.4))
 	Arena.batch(it, paint.boxes)
 	var wheel := Node3D.new()
@@ -246,7 +246,7 @@ func generator(at: Vector3, turn: float) -> void:
 	it.add_child(handle)
 	arena.box(self, at + Vector3.UP * 0.6, Vector3(1.0, 1.2, 1.0), null)
 	rigs.append(it)
-	light(at + Vector3.UP * 2.1, Color("ff3a1a"), 6.5)
+	light(at + Vector3.UP * 2.1, Color("ff8a30"), 6.5)
 
 # A ring painted on the floor, with posts of light, and the engine of the drill in it.
 func ring(at: Vector3) -> void:

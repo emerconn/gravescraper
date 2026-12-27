@@ -144,7 +144,7 @@ void vertex() {
 			float heat = 1.0 - u * (0.55 + 0.6 * b.y);
 			coal = 1.0 - smoothstep(0.1, 0.92, heat);
 			parts = clamp(floor(size / 0.09), 2.0, 9.0);
-			vec3 fire = mix(vec3(0.66, 0.1, 0.0), vec3(1.0, 0.3, 0.012), smoothstep(0.3, 0.6, heat)); // the film (film.gd) makes whatever is bright paler, and what is redder than this would be blood
+			vec3 fire = mix(vec3(0.6, 0.23, 0.02), vec3(1.0, 0.42, 0.03), smoothstep(0.3, 0.6, heat)); // the film (film.gd) makes whatever is bright paler, and what is redder than this would be blood
 			fire = mix(fire, vec3(1.0, 0.72, 0.3), smoothstep(0.72, 0.97, heat));
 			shine = fire * smoothstep(0.1, 0.45, heat) * mix(1.1, 1.0 + COLOR.a, smoothstep(0.62, 0.98, heat)) * (0.6 + 0.4 * abs(n.y)); // or its blocks melt into one
 			paint.rgb = vec3(0.05, 0.043, 0.04);

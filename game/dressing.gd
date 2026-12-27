@@ -106,7 +106,7 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 			if open and cell.x % 3 == 0:
 				add(Vector3(0.3, 0.3, 2), under + Vector3(0, -0.15, 0), paint("4a3a2c", 0.5))
 			if open and cell.y % 4 < 2:
-				add(Vector3(2, 0.26, 0.26), under + Vector3(0, -0.42, some(-0.02, 0.02) + 0.5 * (cell.y % 2)), paint(["6a3a20", "5a5a56"][cell.y % 2], 0.7))
+				add(Vector3(2, 0.26, 0.26), under + Vector3(0, -0.42, some(-0.02, 0.02) + 0.5 * (cell.y % 2)), paint(["7a5530", "5a5a56"][cell.y % 2], 0.7))
 			if open and rng.randf() < 0.1:
 				add(Vector3(0.05, some(0.4, 1.3), 0.05), under + Vector3(some(-0.7, 0.7), -0.4, some(-0.7, 0.7)), paint("7d8488", 0.8))
 		"arch": # ribs
@@ -248,7 +248,7 @@ func wall_office(at: Vector3, sides: Array) -> void:
 			4: # a clock that has stopped, and a plant that has too
 				add(flat(0.5, 0.5, 0.05, turned), face - way * 0.02 + Vector3.UP * 2.6, paint("d8d4c4"))
 				add(flat(0.04, 0.2, 0.02, turned), face + way * 0.02 + Vector3.UP * 2.68, paint("151515"))
-				add(flat(0.3, 0.4, 0.3, turned), face + way * 0.14 + Vector3.UP * 0.2 + aside(0.6, turned), paint("6a3a24"))
+				add(flat(0.3, 0.4, 0.3, turned), face + way * 0.14 + Vector3.UP * 0.2 + aside(0.6, turned), paint("6e4c2c"))
 				for k in 4:
 					add(Vector3(0.05, 0.7, 0.05), face + way * 0.14 + Vector3.UP * 0.65 + aside(0.6, turned), paint("5a5230"), Vector3(some(-0.5, 0.5), 0, some(-0.5, 0.5)))
 	faces(at, sides, each)
@@ -366,8 +366,8 @@ func crate_coffin(at: Vector3) -> void:
 	add(Vector3(2, 0.5, 2), at + Vector3.UP * 0.25, paint("4d5049"))
 	add(Vector3(1.8, 0.1, 1.8), at + Vector3.UP * 0.55, paint("666a60"))
 	for k: float in [-0.48, 0.48]:
-		add(Vector3(0.82, 0.5, 1.7), at + Vector3(k, 0.85, 0), paint("4a2c18"))
-		add(Vector3(0.88, 0.1, 1.76), at + Vector3(k, 1.14, 0), paint("5e3a20"), Vector3(0, some(-0.05, 0.05), 0))
+		add(Vector3(0.82, 0.5, 1.7), at + Vector3(k, 0.85, 0), paint("6e502e"))
+		add(Vector3(0.88, 0.1, 1.76), at + Vector3(k, 1.14, 0), paint("7a5c36"), Vector3(0, some(-0.05, 0.05), 0))
 		add(Vector3(0.08, 0.03, 0.7), at + Vector3(k, 1.2, 0.1), paint("a88642", 0.8))
 		add(Vector3(0.36, 0.03, 0.08), at + Vector3(k, 1.2, -0.05), paint("a88642", 0.8))
 
@@ -386,7 +386,7 @@ func crate_girders(at: Vector3) -> void:
 		for k in 2 + row % 2:
 			var by := (k - (1 + row % 2) / 2.0) * 0.66
 			var up := 0.2 + row * 0.39
-			var rust: String = ["8a3f1c", "7a3519", "a0501f", "6a3a22"][rng.randi() % 4]
+			var rust: String = ["8a5628", "7a4a24", "a0642a", "6a4a2c"][rng.randi() % 4]
 			for y: float in [-0.16, 0.16]:
 				add(Vector3(1.98, 0.055, 0.42), at + Vector3(some(-0.01, 0.01), up + y, by), paint(rust, 0.35))
 			add(Vector3(1.98, 0.3, 0.07), at + Vector3(0, up, by), paint(rust, 0.35))
@@ -437,8 +437,8 @@ func crate_vent(at: Vector3) -> void:
 
 func crate_pew(at: Vector3) -> void:
 	for z: float in [-0.6, 0.4]:
-		add(Vector3(2, 0.1, 0.55), at + Vector3(0, 0.5, z), paint("4e3018"))
-		add(Vector3(2, 0.75, 0.1), at + Vector3(0, 0.82, z + 0.3), paint("5a3a1e"))
+		add(Vector3(2, 0.1, 0.55), at + Vector3(0, 0.5, z), paint("66492a"))
+		add(Vector3(2, 0.75, 0.1), at + Vector3(0, 0.82, z + 0.3), paint("735434"))
 		for x: float in [-0.95, 0.95]:
 			add(Vector3(0.1, 1.15, 0.7), at + Vector3(x, 0.58, z + 0.05), paint("3c2412"))
 	for k in 3:
@@ -467,7 +467,7 @@ func clutter(at: Vector3) -> void:
 					skull(spot, Vector3(some(-0.25, 0.1), turn.y, some(-0.45, 0.45)))
 				1, 2:
 					for k in 7: # leaves
-						add(Vector3(some(0.06, 0.12), 0.015, some(0.06, 0.12)), spot + Vector3(some(-0.6, 0.6), 0.012 + k * 0.001, some(-0.6, 0.6)), paint(["6a3a18", "7a5a20"][k % 2]), Vector3(0, some(0, 3), 0))
+						add(Vector3(some(0.06, 0.12), 0.015, some(0.06, 0.12)), spot + Vector3(some(-0.6, 0.6), 0.012 + k * 0.001, some(-0.6, 0.6)), paint(["72502a", "7a5a20"][k % 2]), Vector3(0, some(0, 3), 0))
 		"container":
 			if look.shell == "crane": # what lies about there slides (crane.gd)
 				pass

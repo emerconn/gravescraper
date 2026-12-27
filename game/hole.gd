@@ -19,7 +19,7 @@ const TOP := 1.0 # where its lid lies
 const MID := 0.04 # its middle, from front to back
 const ROWS := [[0.3, 0.36], [0.32, 0.46], [0.24, 0.54], [0.66, 0.62], [0.24, 0.52], [0.2, 0.42]] # from its feet to its head: how long each part is, and how wide
 const BOARDS := 5
-const WOOD := ["3a281b", "42301f", "332317", "3d2a1c", "2e2016"]
+const WOOD := ["4c3a22", "56432a", "42341e", "4e3b24", "3c301c"]
 const RAW := "94683a" # where it's freshly broken
 const FIRE := Color("ffb860")
 const ASK := [" ### ", "#   #", "    #", "  ## ", "  #  ", "     ", "  #  "]
@@ -222,7 +222,7 @@ func build_lid(rng: RandomNumberGenerator) -> void:
 			var at := Vector3(along + sin(i * 1.7) * 0.012, -0.34 + i * 0.1 if up else 0.12, front_at(along) - MID + 0.03 if up else front_at(along) - MID - (i - 3.6) * 0.09)
 			d.add(Vector3(0.05, 0.1, 0.016) if i % 2 else Vector3(0.016, 0.1, 0.05), at, d.paint("6a6e70", 0.7), Vector3(0 if up else PI / 2, 0, rng.randf_range(-0.1, 0.1)))
 	# What it is, from far off
-	d.add(Vector3(0.46, 0.68, 0.04), Vector3(-0.36, 0.44, -0.24), d.paint("4c2f1b"), Vector3(0, 0, 0.06))
+	d.add(Vector3(0.46, 0.68, 0.04), Vector3(-0.36, 0.44, -0.24), d.paint("5e4526"), Vector3(0, 0, 0.06))
 	d.add(Vector3(0.12, 0.8, 0.05), Vector3(-0.6, 0.4, -0.25), d.paint("5a3820"), Vector3(0, 0, 0.03))
 	Arena.batch(lid, d.boxes)
 	var sign := Node3D.new()
