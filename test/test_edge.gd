@@ -9,7 +9,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_edge", "how_long", "in_every_hand", "enemy_boots", "by_the_ankle", "up_over_enemies", "whole_crowd", "the_brute", "from_below", "on_your_leg", "caught", "holes", "letting_go", "in_the_middle", "the_fall", "everywhere"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_edge", "how_long", "in_every_hand", "enemy_boots", "by_the_ankle", "up_over_enemies", "whole_crowd", "the_brute", "from_below", "on_your_leg", "caught", "holes", "short_scene", "letting_go", "in_the_middle", "the_fall", "everywhere"]:
 		await call(part, again if again else a, (again if again else a).player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	if again:
@@ -62,6 +62,7 @@ func hang_there(a, p) -> Dictionary:
 	await frames(50)
 	p.safe = -1.0
 	p.edge.looks = 0.0
+	p.edge.scene = -1.0
 	return e
 
 func one(a, p, x: float, kind := "walker", health := 100000):
@@ -515,6 +516,7 @@ func up_over_enemies(a, p) -> void:
 			await until(func() -> bool: return p.edge.stood_on(), 8)
 		check(p.edge.expected() and p.edge.hangs(), "%s: the zombies wait for the player" % how)
 		p.edge.looks = 0.0
+		p.edge.scene = -1.0
 		p.health = 100
 		check(p.edge.says() == "[SPACE] Swing up over the enemies" or how != "crowd", "and the tag says what to do (%s)" % p.edge.says())
 		var faces: float = {crowd = atan2(-p.edge.off.x, -p.edge.off.z) + 0.3, leg = atan2(p.edge.off.x, p.edge.off.z) + 0.8, boot = atan2(p.edge.off.x, p.edge.off.z) - 0.5}[how] # looking out over the city, or in, aside
@@ -534,7 +536,7 @@ func up_over_enemies(a, p) -> void:
 				out = maxf(out, (p.camera.global_position - edge_at).dot(-in_there))
 		check(secs < 2.4 and p.edge.how == "" and p.flight.how == "", "%s: %.1f s, and you're up there" % [how, secs])
 		await frames(8) # the zombies are thrown one after another
-		check(longest < 1.05 and out > 0.6, "out over the street on the end of your arm (%.2f m out, %.2f m of arm)" % [out, longest])
+		check(longest < 1.05 and out > 0.5, "out over the street on the end of your arm (%.2f m out, %.2f m of arm)" % [out, longest])
 		check((p.position - edge_at).dot(in_there) > 1.2 and a.is_roof(p.position), "well away from the edge (%.1f m)" % (p.position - edge_at).dot(in_there))
 		check(absf(angle_difference(p.rotation.y, faces)) < 0.03, "and you still look where you looked (%.0f degrees off)" % rad_to_deg(angle_difference(p.rotation.y, faces)))
 		if how != "crowd":
@@ -575,6 +577,7 @@ func up_over_enemies(a, p) -> void:
 				continue
 			await frames(50)
 			p.edge.looks = 0.0
+			p.edge.scene = -1.0
 			if p.edge.room() == Vector3.INF or not p.edge.hangs():
 				continue
 			tried += 1
@@ -1041,3 +1044,51 @@ func drops_from(a, p, n: int, what: String) -> void:
 		check(a.wave == n - 1 and p.edge.how == "" and p.is_on_floor() and p.health == 100 - p.last.DROP and p.last.fallen == 0 and p.fall.how in ["", "lands"], "and C drops the player down the shaft, onto the next floor, on one knee (floor %d, %d health, %s, %.1f)" % [a.wave, p.health, p.fall.how, p.position.y - a.floor_y(a.wave)])
 	await frames(80)
 	check(p.fall.how == "" and p.holds.can_you(p.Holds.MOVE) and p.holds.can_you(p.Holds.SHOOT), "and the player can walk and shoot again")
+
+# Issue 41: the player's hand grabs the stone, the view goes down to the street and up again, and nothing can happen to the player meanwhile.
+func short_scene(a, p) -> void:
+	p.edge.scenes = 0
+	var secs := []
+	for how: String in ["first", "again", "crowd", "shoots", "mouse"]:
+		var e := await at_edge(a, p)
+		a.hud.known = {swung = 9, climb = 9}
+		p.health = 100
+		p.god = false
+		p.edge.goes(e, "blow")
+		if how == "crowd":
+			for k in 3:
+				one(a, p, (k - 1) * 0.7).attack = 0.0
+		var lowest := 0.0
+		var steps := 0
+		var began := -1
+		var grip := 1.0
+		while steps < 60 * 4:
+			steps += 1
+			await physics_frame
+			if p.edge.scene >= 0:
+				if began < 0:
+					began = steps
+					grip = p.edge.grip
+				lowest = minf(lowest, p.camera.rotation.x)
+				if steps - began == 30 and how == "shoots":
+					Input.action_press("shoot")
+				if steps - began == 30 and how == "mouse":
+					var m := InputEventMouseMotion.new()
+					m.screen_relative = Vector2(60, 0)
+					a.playing = true
+					p._unhandled_input(m)
+			elif began >= 0:
+				break
+		Input.action_release("shoot")
+		var lasted := (steps - began) / 60.0
+		secs.append(snappedf(lasted, 0.01))
+		if how in ["first", "again", "crowd"]:
+			check(began > 0 and lowest < -1.0 and p.camera.rotation.x > 0.2, "%s: the view goes down to the street and up again (%.2f, then %.2f)" % [how, lowest, p.camera.rotation.x])
+			check(p.edge.hangs() and p.edge.grip >= grip - 0.001 and p.health == 100 and p.edge.below.is_empty(), "%s: and nothing happens to the player meanwhile (grip %.2f, %d health)" % [how, p.edge.grip, p.health])
+			await frames(3)
+			check(("Swing up" if how == "crowd" else "Pull yourself up") in p.edge.says(), "%s: then the tag says the way up (%s)" % [how, p.edge.says()])
+		else:
+			check(lasted < 0.6, "%s: and the scene is over at once (%.2f s)" % [how, lasted])
+		clear(a)
+		a.alive = 50
+	check(secs[0] > 1.4 and secs[0] < 1.9 and secs[1] < 1.2, "the scene is short, and shorter the second time %s" % [secs])

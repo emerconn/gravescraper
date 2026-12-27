@@ -302,6 +302,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() # slower the further you zoom
 		turn = smith.ties(turn)
 		turned += turn
+		edge.nudged += turn.length()
 		rotate_y(-turn.x)
 		reach.turns()
 		camera.rotation.x = clampf(camera.rotation.x - turn.y, -1.5, 1.5)

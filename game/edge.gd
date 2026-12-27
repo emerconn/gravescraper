@@ -22,6 +22,9 @@ const FLUNG := 0.85 # seconds you go on flying after that
 const RUN_UP := 0.55 # metres a dodge needs before the dodge carries the player over a parapet
 const MEANT := 0.5 # and how much the player has to look out over the parapet: the cosine of 60 degrees. If not, the stone holds the player
 const TIMES := {over = 0.74, turns = 0.2, catches = 0.5, up = 1.2, falls = 1.7, shuffle = 0.4}
+# The short scene after the hand holds (issue 41, the user): seconds until the view goes down from the hand, until the view comes up again, and
+# until the scene is over. pitch: how far down the player looks. again: how much faster the scene goes the next times in a run.
+const SCENE := {hand = 0.26, down = 1.02, up = 1.62, pitch = -1.3, again = 1.7, prompt = 3.5}
 const SKIDS := 0.16 # metres the player's hand slides over the stone before the hand holds
 const LASTS := 23.0 # seconds you can hang still
 const KICKS := [0.0028, 0.0165] # of your grip, times how hard your gun kicks (KICK in player.gd), for each shot: a light gun and a heavy one
@@ -76,6 +79,10 @@ var shot := 9.0 # seconds since you last fired
 var draught: Node
 var grunt := 2.0
 var slides := false # your hand does, right now
+var scene := -1.0 # seconds into that short scene, or -1
+var scenes := 0 # how many the player has seen in this run
+var nudged := 0.0 # radians the mouse has moved during the scene
+var since_scene := 9.0
 var looks := 0.0 # seconds your eyes still go to your hand
 var looked := false
 var owed := 0 # what kills paid the player while the player hung there. The player gets the money when standing again
@@ -451,6 +458,8 @@ func goes(e: Dictionary, what: String) -> bool:
 	pinned = 0.0
 	stopped = false
 	looks = 0.0
+	scene = -1.0
+	since_scene = 9.0
 	looked = false
 	quiet = 0.0
 	asked = -1
@@ -556,6 +565,14 @@ func step(delta: float) -> void:
 	if arena.over and how != "falls":
 		return
 	quiet -= delta
+	since_scene += delta
+	if scene >= 0:
+		since_scene = 0.0
+		quiet = maxf(quiet, 0.25) # no enemy stamps on the hand or grabs a leg while the player can't look
+		me.safe = maxf(me.safe, 0.1)
+		if how != "hangs" or by >= 0 or nudged > 0.05 or ["shoot", "aim", "jump", "melee", "use", "dodge", "reload", "left", "right"].any(Input.is_action_just_pressed):
+			scene = -1.0
+			looks = 0.0
 	if me.recoil.max() > 0.9 and shot > 0.05: # a shot costs the player as much grip as the shot kicks
 		shot = 0.0
 		var hard: float = me.KICK.get(me.weapon().id, 0.5)
@@ -608,6 +625,10 @@ func fly(delta: float) -> void:
 		roll = 0.0
 		nod = 0.0
 		looks = 0.55
+		if asked < 0 and below.is_empty() and not me.last.together and not arena.collapse and arena.hud.movement.value > 0.05:
+			scene = 0.0
+			nudged = 0.0
+			scenes += 1
 		drop.at.y = -0.14
 		jerks()
 		arena.play("air_punched")
@@ -682,7 +703,7 @@ func hang(delta: float) -> void:
 # Your hand slides over the stone, a little at a time.
 func tire(delta: float) -> void:
 	var fast := (1 + below.size() + float(me.leech != null)) / LASTS
-	if by >= 0 or away(): # a friend has you
+	if by >= 0 or away() or scene >= 0: # a friend has you
 		fast = 0.0
 	if me.god:
 		grip = maxf(grip, 0.3)
@@ -1127,6 +1148,8 @@ func pose() -> void:
 		me.gun.rotate_object_local(Vector3.BACK, 0.4 * hooks)
 	if how in ["hangs", "up"]:
 		clear_of_wall()
+		if scene > SCENE.hand: # the player's stomach drops
+			me.camera.fov += 13 * sin(clampf((scene - SCENE.hand) / (SCENE.up - SCENE.hand), 0, 1) * PI) * much
 	else: # your stomach
 		me.camera.fov += 11 * (sin(clampf(t / TIMES.over, 0, 1) * PI) if how == "over" else smoothstep(0, 1.2, t)) * much
 
@@ -1170,6 +1193,17 @@ func show(part: float, delta: float) -> void:
 			faces_hand(turn / maxf(1 - was, 0.001))
 		elif turned >= 1:
 			faces_hand(1 - exp(-delta * 16))
+	elif scene >= 0 and how == "hangs":
+		scene += delta * (1.0 if scenes < 2 else SCENE.again)
+		if scene < SCENE.hand:
+			faces_hand(1 - exp(-delta * 18))
+		elif scene < SCENE.down: # past the boots, all the way down to the street
+			me.camera.rotation.x = lerpf(me.camera.rotation.x, lerpf(0.0, SCENE.pitch, arena.hud.movement.value) - me.head.rotation.x, 1 - exp(-delta * (11.0 if scenes < 2 else 17.0)))
+		elif scene < SCENE.up: # and up again, to where the enemies come from
+			faces_hand(1 - exp(-delta * (11.0 if scenes < 2 else 17.0)), 0.3)
+		else:
+			scene = -1.0
+			looks = 0.0
 	elif looks > 0 and how == "hangs":
 		looks -= delta
 		var much := 1 - exp(-delta * (14.0 if not looked else 8.0))
@@ -1445,7 +1479,7 @@ func tears_off(leech: Node3D) -> void:
 func says() -> String:
 	if me.last.how == "falls":
 		return me.last.says()
-	if not hangs() or me.leech or taken or looks > 0 and not looked:
+	if not hangs() or me.leech or taken or looks > 0 and not looked or scene >= 0 and scene < SCENE.down:
 		return ""
 	if by >= 0:
 		return arena.coop.name_of(by) + " has you"
@@ -1465,7 +1499,9 @@ func says() -> String:
 	for one: Tread in above:
 		if one.warns() and untold(one.warns()):
 			return {boot = "[A / D] Move your hand", acid = "[A / D] Get out from under the enemy"}[one.warns()]
-	if blocked() or w or not untold("climb"):
+	if not w and since_scene < SCENE.prompt and expected() and room() != Vector3.INF: # nothing is more urgent, so say the way up again
+		return "[SPACE] Swing up over the enemies"
+	if blocked() or w or not untold("climb") and since_scene > SCENE.prompt:
 		return down_there()
 	return "[SPACE] Pull yourself up" if room() != Vector3.INF else "[A / D] There's no way up here"
 
