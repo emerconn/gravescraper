@@ -323,6 +323,18 @@ func how_long(a, p) -> void:
 	await frames(30)
 	check(p.edge.hangs() and p.edge.goes_on(p.edge.cell_at(p.edge.s), 0), "you can't go along any further than the stone does")
 	p.edge.grip = 1.0
+	for keys: Array in [["left"], ["right", "forward"], ["left", "back"], ["left", "right"]]: # Space counts whatever else the player holds down (the user)
+		for after: int in [3, 14]: # also in the middle of a hold to the side
+			e = await hang_there(a, p)
+			for key: String in keys:
+				Input.action_press(key)
+			await frames(after)
+			await tap("jump")
+			await frames(28)
+			check(p.edge.how == "up", "Space pulls the player up while the player holds %s (%d)" % [" and ".join(keys), after])
+			for key: String in keys:
+				Input.action_release(key)
+			await frames(80)
 	e = await hang_there(a, p)
 	p.edge.grip = 0.5
 	check(p.grabs.tag().begins_with("[SPACE]"), "the tag says how you get up: %s" % p.grabs.tag())

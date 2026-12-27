@@ -25,6 +25,7 @@ const TIMES := {over = 0.74, turns = 0.2, catches = 0.5, up = 1.2, falls = 1.7, 
 # The short scene after the hand holds (issue 41, the user): seconds until the view goes down from the hand, until the view comes up again, and
 # until the scene is over. pitch: how far down the player looks. again: how much faster the scene goes the next times in a run.
 const SCENE := {hand = 0.26, down = 1.02, up = 1.62, pitch = -1.3, again = 1.7, prompt = 3.5}
+const UP_WAITS := 0.6 # seconds that Space is remembered. One hold to the side takes less
 const SKIDS := 0.16 # metres the player's hand slides over the stone before the hand holds
 const LASTS := 23.0 # seconds you can hang still
 const KICKS := [0.0028, 0.0165] # of your grip, times how hard your gun kicks (KICK in player.gd), for each shot: a light gun and a heavy one
@@ -71,6 +72,7 @@ var floor_no := 0 # of a rig: -1 below, 1 above
 var level: Node3D
 var s := 0.0
 var hop := Vector2.ZERO # the player's hand on the way along: from, to
+var wants_up := 0.0 # seconds left of the last Space
 var hopped := 9.0 # seconds since that began
 # Your arm
 var grip := 1.0
@@ -457,6 +459,7 @@ func goes(e: Dictionary, what: String) -> bool:
 	s = 0.0
 	hop = Vector2.ZERO
 	hopped = 9.0
+	wants_up = 0.0
 	flung_for = 0.0
 	pinned = 0.0
 	stopped = false
@@ -550,6 +553,7 @@ func jerks(much := 1.0) -> void:
 
 func step(delta: float) -> void:
 	t += delta
+	wants_up = UP_WAITS if Input.is_action_just_pressed("jump") else maxf(wants_up - delta, 0)
 	shot += delta
 	hopped += delta
 	kicked += delta
@@ -688,9 +692,11 @@ func hang(delta: float) -> void:
 		return
 	var free: bool = hopped > TIMES.shuffle and not taken
 	var way := Input.get_axis("left", "right") * (1.0 if me.basis.x.dot(along) > -0.2 else -1.0)
-	if free and absf(way) > 0.5:
-		shuffle(signf(way))
-	elif Input.is_action_just_pressed("jump") and (free or taken):
+	if wants_up <= 0:
+		if free and absf(way) > 0.5:
+			shuffle(signf(way))
+	elif free or taken: # Space counts whatever other keys the player holds, and also while the hand is still on the way to the next hold (the user)
+		wants_up = 0.0
 		if not expected():
 			pull_up()
 		elif not swings_up():
