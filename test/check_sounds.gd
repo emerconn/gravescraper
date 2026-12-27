@@ -589,18 +589,28 @@ func encounter(a, which: String) -> bool:
 				var quietest := 0.0
 				var lowest := INF
 				var highest := 0.0
+				var roar := -INF
+				var split := false
 				for i in 13 * 60:
 					await physics_frame
 					var motor = get_first_node_in_group("playing_prop")
 					var siren = get_first_node_in_group("playing_siren")
+					var air = get_first_node_in_group("playing_dive_air")
+					if air:
+						assert(siren and air.get_parent() == siren.get_parent())
+						roar = maxf(roar, air.volume_db)
+						if siren.pitch_scale > 1.79 and air.pitch_scale < 1:
+							split = true
 					if motor and not siren:
 						quietest = minf(quietest, motor.volume_db)
 					if siren:
 						lowest = minf(lowest, siren.pitch_scale)
 						highest = maxf(highest, siren.pitch_scale)
+				assert(split and roar > 6 and "detonate" in a.heard and not get_first_node_in_group("playing_dive_air"))
 				assert(quietest < -18 and lowest < 0.56 and highest > 1.79, str([quietest, lowest, highest]))
 			else:
 				await create_timer(5.0 if which == "drone" else 13.5).timeout
+				assert("siren" not in a.heard and "dive_air" not in a.heard)
 			if which == "drone":
 				p.kit.flying[0].left = 1.1
 				await create_timer(2.6).timeout

@@ -537,7 +537,15 @@ static func flight(r: Dictionary) -> void:
 	r.rotor = {machine = [18, 57, 344, 0.77]}
 	r.prop = {machine = [81, 143, 295, 0.38]}
 	r.quad = {machine = [137, 249, 511, 0.16]}
-	r.siren = {machine = [37, 427, 902, 0.12]}
+	# A low shudder runs under the scream until impact.
+	r.siren = {airframe = true}
+	var rush := [{n = [[0, 2.31, 1.6, 395, 623, 52, 0.08, 0.01], [0, 2.31, 0.58, 1317, 2761, 256, 0.03, 0.01]],
+		v = [[0, 2.31, 1.68, 113, 152, 0.44, 0.88, 0.19],
+			[0, 2.31, 1.2, 228, 319, 0.35, 0.44, 0.91]]}]
+	for i in 35:
+		var at := i * 0.062 + randf_range(0, 0.017)
+		rush.append(blow(at, 0.147, randf_range(0.7, 1.45), randf_range(512, 1450), randf_range(62, 117)))
+	r.dive_air = mix(rush).merged({rate = 16000, loud = 0.92, drive = 2.64, broken = true, sustain = true})
 	r.deploy = take("clack", mix([blow(0, 0.074, 1.17, 3270, 179), blow(0.088, 0.087, 1.04, 2510, 135),
 		ticks(0, 0.177, 0.71, 1560, 7)]), 0.92)
 	r.spool = take("gears", mix([sweep(0, 0.3, 1.13, 410, 5200, 0.81), {t = [[0, 0.3, 0.73, 76, 317, 0.17, 1.2]]},
@@ -585,6 +593,42 @@ static func flight(r: Dictionary) -> void:
 		{t = [[0, 1.3, 0.8, 693, 81, 0.013, 1.86]]}, sweep(0.039, 1.14, 1.01, 5900, 540, 0.26)]), 0.62)
 	r.detonate.body.echo = [[0.28, 0.32], [0.61, 0.25], [0.96, 0.14]]
 	r.shrapnel.delay = 0.26
+
+# A ragged scream as air tears through the frame. A single stream of
+# turbulent air sets off several resonances which drift apart under load.
+static func airframe(rate: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(2.34 * rate))
+	var phase := 0.0
+	var slip := 0.0
+	var air := 0.0
+	for i in out.size():
+		if i & 63 == 0:
+			slip = slip * 0.93 + randf_range(-0.023, 0.023)
+		phase += 311.0 * (1 + slip) / rate
+		var pulse := fmod(phase, 1.0)
+		air += 0.35 * (randf_range(-1, 1) - air)
+		out[i] = (air + 0.24 * (pulse * pulse * 3 - 1)) * (0.69 + 0.31 * sin(phase * 0.37 + 2.4 * sin(phase * 0.15)))
+	var wind := out.duplicate()
+	for band: Array in [[421, 74, 0.72], [633, 43, 1.0], [804, 33, 0.94], [1328, 83, 0.81], [1891, 197, 0.48]]:
+		var hz: float = band[0]
+		var r := exp(-PI * float(band[1]) / rate)
+		var strength := float(band[2]) * sin(TAU * hz / rate) * sqrt(1 - r * r)
+		var a := 0.0
+		var x := 0.0
+		var y := 0.0
+		var gust := 0.0
+		for i in out.size():
+			if i & 31 == 0:
+				gust = gust * 0.97 + randf_range(-0.013, 0.013)
+				a = 2 * r * cos(TAU * hz * (1 + gust) / rate)
+			var p := wind[i] * strength + a * x - r * r * y
+			y = x
+			x = p
+			out[i] += p
+	for i in out.size():
+		out[i] = tanh(1.9 * out[i])
+	return out
 
 # Blade slap with a different load on each blade. Integer cycles meet
 # cleanly at the seam. The fan hiss is crossfaded across the join.

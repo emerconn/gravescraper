@@ -98,7 +98,10 @@ static func flyby(where: Node3D, drone: Node3D, speed: Vector3, tipped: float, t
 		return
 	var tip := smoothstep(0, TIPS + 0.19, tipped)
 	var closing := clampf(1 - drone.global_position.distance_to(target) / HIGH, 0, 1)
-	where.engine(drone, "siren", 0.48 + 0.31 * tip + 1.12 * closing, gain - 9 + 10 * tip + 7 * closing)
+	var shudder := 0.037 * sin(tipped * 23 + sin(tipped * 31)) + 0.016 * sin(tipped * 61)
+	var scream := 0.48 + 0.64 * tip + 0.85 * closing + shudder
+	where.engine(drone, "siren", scream, gain - 4 + 6 * tip + 2 * closing)
+	where.engine(drone, "dive_air", 0.78 + 0.43 * tip - 0.27 * closing, gain - 12 + 10 * tip + 10 * closing)
 
 # Turns towards a direction, but only so fast.
 func steer(to: Vector3, fast: float, speed: float, delta: float, pulls := 1.6) -> void:

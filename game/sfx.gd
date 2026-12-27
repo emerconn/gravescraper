@@ -111,7 +111,7 @@ const RANGE := {
 	intruder = 7.0, ceiling = 7.0, pane = 6.0, twitch = 5.0, bore = 5.0,
 	knocking = 6.0, lonely = 7.0, iron_wind = 7.0, rainpipe = 5.0, answer = 6.0, settle = 7.0,
 	exhaust = 12.0, concussion = 17.0, belly_slap = 6.0,
-	quad = 4.0, rotor = 26.0, prop = 13.0, siren = 52.0, burst_fire = 6.0, shorted = 7.0, battery = 6.0,
+	quad = 4.0, rotor = 26.0, prop = 13.0, siren = 87.0, dive_air = 61.0, burst_fire = 6.0, shorted = 7.0, battery = 6.0,
 	lock_on = 30.0, detonate = 20.0, shrapnel = 13.0, cannon = 28.0, barrage = 8.0, launch = 23.0, rocket = 11.0,
 	tailspin = 26.0,
 	below = 23.0, handhold = 16.0, abyss = 19.0, shade = 14.0, squash = 14.0, sweep_hand = 9.0, finger = 9.0,
@@ -273,7 +273,7 @@ const LEVELS := {
 	seal = 1.5, soil = -3.0, lid = -1.0, ascend = -2.0, plunge = -1.0, buried = 1.0, chisel = -4.0, etch = -4.0,
 	carve = -3.0, overhead = -2.0,
 	exhaust = 1.5, concussion = 4.5, belly_slap = 1.0,
-	quad = -13.0, prop = -3.5, rotor = -1.0, siren = -1.0, deploy = -1.0, spool = -3.0, cast = -1.0, burst_fire = 2.5,
+	quad = -13.0, prop = -3.5, rotor = -1.0, siren = 1.0, dive_air = 0.0, deploy = -1.0, spool = -3.0, cast = -1.0, burst_fire = 2.5,
 	shorted = 2.5, circuit = 0.5, battery = -6.5, arm = 1.0, ignition = 3.0, lock_on = 3.0, detonate = 10.5,
 	shrapnel = 3.5, fuse_pull = -1.0, flare_light = 0.5, flare_can = -2.0, cannon = 6.5, barrage = 3.0, launch = 5.0,
 	rocket = 7.0, tailspin = 5.0,
@@ -1006,6 +1006,10 @@ static func make_all() -> void:
 # Several workers enter these functions for the first time together. Keep the
 # operands typed so the VM never has to patch the same operator on two threads.
 static func render(n: String, r: Dictionary) -> AudioStreamWAV:
+	if r.has("airframe"):
+		var cry := Foley.airframe(22050)
+		wrap_audio(cry, 22050)
+		return finish(cry, 22050, 0.94, true)
 	if r.has("machine"):
 		return finish(Foley.machine(r.machine, 16000), 16000, 0.93, true)
 	if not r.has("shape"):
