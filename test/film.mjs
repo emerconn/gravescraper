@@ -12,7 +12,7 @@
 //   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
 // SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
 // The app opens a window. When there is a file called no-windows in the shared .git folder, the user is at the computer, and no window may open. Then the
-// processor draws the pictures in Docker: the same pictures, about a minute for each moment, but no frame rates. NO_WINDOW=1 does the same without the file.
+// processor draws the pictures in Docker: the same pictures, about a minute for each moment and two moments at once, but no frame rates. NO_WINDOW=1 does the same without the file.
 // The sound runs, though nobody hears the sound: without a sound output no sound would ever be over, sounds would pile up, and the game would look slower and slower.
 // BUILD=folder only builds, the scene and all, in that folder (somewhere in ~/neldevsrc, no app starts elsewhere), and WORK=folder films what was built there.
 // So two versions can be built first and then measured in turns, minutes apart. AT=61f86e4 takes the game from commit 61f86e4, and everything here from now.
@@ -311,6 +311,7 @@ async function run() {
 let apps = 0;
 const USER = 'Library/Application Support/Godot/app_userdata/Gravescraper', prepared = join(shared, 'film-shaders');
 async function play(engine, game) {
+	while (hidden && spawnSync('docker', ['ps', '-q', '--filter', 'name=^film-'], {encoding: 'utf8'}).stdout.trim().split('\n').filter(Boolean).length > 1) await sleep(1000 + Math.random() * 2000); // two pictures at once, for all agents together
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
@@ -357,7 +358,7 @@ function drawn(size, words) {
 	const box = `film-${process.pid}-${boxes.length}`, kept = join(shared, 'film-drawn');
 	mkdirSync(kept, {recursive: true});
 	boxes.push(box);
-	return Object.assign(spawn('docker', ['run', '--rm', '--init', '--name', box, '--cpus', process.env.CORES ?? '6', '--cpu-shares', '256', '-v', `${work}:/work:ro`, '-v', `${kept}:/kept`, '-v', `${mine}:/out`, '-e', 'MESA_SHADER_CACHE_DIR=/kept', '--entrypoint', 'sh', 'godot-drawn', '-c',
+	return Object.assign(spawn('docker', ['run', '--rm', '--init', '--name', box, '--cpus', process.env.CORES ?? '5', '--cpu-shares', '256', '-v', `${work}:/work:ro`, '-v', `${kept}:/kept`, '-v', `${mine}:/out`, '-e', 'MESA_SHADER_CACHE_DIR=/kept', '--entrypoint', 'sh', 'godot-drawn', '-c',
 		'mkdir -p /tmp/g /kept/godot /root/.local/share/godot && cp -r /kept/godot /root/.local/share/godot/app_userdata; cp -r /work/game /work/project.godot /tmp/g && cd /tmp/g && godot --headless --import > /dev/null 2>&1; screen=$1; shift; exec xvfb-run -a -s "-screen 0 ${screen}x24" godot --rendering-driver vulkan "$@"', 'sh', size, ...words], {stdio: ['ignore', 'pipe', 'pipe']}), {box});
 }
 const end = () => { children.forEach(c => c.kill('SIGKILL')); if (boxes.length) spawnSync('docker', ['rm', '-f', ...boxes]); };
