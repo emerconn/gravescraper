@@ -518,6 +518,50 @@ func encounter(a, which: String) -> bool:
 				"vault":
 					await create_timer(1.56).timeout
 					assert("vault_air" in a.heard and "vault_land" in a.heard)
+		"blade_bomb", "blade_load", "chain_bomb", "tight_chain":
+			await with(a, p, "tether")
+			a.alive = 50
+			p.slash = 9.0
+			if which == "blade_load":
+				a.carriers.asked = "bomb"
+				a.spawn_enemy()
+				var carrier = get_nodes_in_group("enemies").back()
+				carrier.rising = 0.0
+				carrier.frozen = 0
+				carrier.position = Vector3(18, 0, 4.9)
+				carrier.ground = 0.0
+				carrier.velocity = Vector3.ZERO
+				carrier.set_physics_process(false)
+				carrier.rotation.y = PI
+				await frames(2)
+				aim(p, carrier.gear.at_rest().origin)
+				await frames(2)
+				carrier.set_physics_process(true)
+			elif which != "tight_chain":
+				a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.5, 5 if which == "blade_bomb" else 10)), Vector3.ZERO)
+				await frames(30)
+			if which in ["tight_chain", "chain_bomb"]:
+				p.drawn = 9.0
+				Input.action_press("aim")
+				await frames(2)
+				Input.action_release("aim")
+				assert(p.smith.sickle != null)
+				if which == "tight_chain":
+					a.playing = true
+					for k in 20:
+						var motion := InputEventMouseMotion.new()
+						motion.screen_relative = Vector2(128, 27)
+						p._unhandled_input(motion)
+						await physics_frame
+			else:
+				p.shoot(p.weapon())
+			await frames(103)
+			if which == "tight_chain":
+				assert("links_taut" in a.heard and a.heard.links_taut < a.heard.catch_chain)
+			else:
+				assert(("blade_chain" if which == "blade_load" else "blade_casing") in a.heard)
+				assert("ignition" in a.heard and "blade_hit" not in a.heard)
+				assert("links_taut" not in a.heard)
 		"shaft", "deck_drop":
 			a.go_to_floor(3)
 			a.timer = INF

@@ -937,6 +937,8 @@ func ties(turn: Vector2) -> Vector2:
 			var most := maxf(TIED.most, absf(off[i]) * float(wants * off[i] > 0))
 			gets[i] = off[i] - clampf(off[i] - turn[i] * (1 - smoothstep(TIED.free, TIED.most, absf(off[i])) * 0.9), -most, most)
 	var held := (turn - gets).limit_length(0.12) # the chain pulls at your hand instead
+	if held.length_squared() > 0.000009 and Time.get_ticks_msec() - arena.heard.get("links_taut", -1000) > 320:
+		arena.play("links_taut", null, 0.9 + held.length() * 2)
 	me.wrist.speed += Vector3(held.y, held.x, 0) * 9
 	me.arms.speed += Vector3(-held.x, held.y, 0) * 3
 	return gets

@@ -2082,8 +2082,7 @@ func reap(s: Dictionary, cut: int) -> void:
 func cuts_bomb(w: Node3D) -> void:
 	if w.mood not in ["lies", "held", "thrown"]:
 		return
-	arena.play("blade_hit", w.position, 0.8, 3)
-	arena.play("iron_wall", w.position, 1.3)
+	arena.play_for_all("blade_casing", w.position)
 	var sparks = arena.burst(w.position + Vector3.UP * 0.2, Color("ffd890"), 40, 0.05)
 	sparks.fastest = 9
 	shake = maxf(shake, 0.5)
@@ -2102,7 +2101,7 @@ func cuts_load(e: Node3D, normal: Vector3) -> bool:
 	if not looks and (bomb.length() > chest.length() or absf(Plane(normal, blade_through(e)).distance_to(eye + bomb)) > 0.7):
 		return false
 	arena.hud.hit_marker(false)
-	arena.play("blade_hit", eye + bomb, 0.8, 3)
+	arena.play_for_all("blade_chain", eye + bomb)
 	shake = maxf(shake, 0.5)
 	e.gear.hit(e.gear.mine[0], Vector3.ZERO, 100)
 	return true
