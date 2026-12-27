@@ -73,6 +73,7 @@ var hopped := 9.0 # seconds since that began
 var grip := 1.0
 var seen_grip := 1.0 # what you see of it. It goes in jerks
 var shot := 9.0 # seconds since you last fired
+var draught: Node
 var grunt := 2.0
 var slides := false # your hand does, right now
 var looks := 0.0 # seconds your eyes still go to your hand
@@ -146,7 +147,7 @@ func worn() -> float:
 
 # How much more wind there is out here (arena.listen).
 func wind() -> float:
-	return 0.0 if how in ["", "up"] else -8.0 if how == "falls" else 7.0
+	return 0.0 if how in ["", "up"] else -8.0 if how == "falls" else 0.0 if how == "hangs" else 7.0
 
 # --- Finding one ---
 
@@ -339,8 +340,7 @@ func holds_you(e: Dictionary) -> void:
 	me.arms.speed += Vector3(-into.x * 1.2, 2.4, 0.8)
 	me.wrist.speed += Vector3(3.0, randf_range(-2, 2), -into.x * 4.0)
 	me.shake = maxf(me.shake, 0.9)
-	arena.play("shoulder", null, 0.8, 3)
-	arena.play("spall", null, 0.9, -4)
+	arena.play("hip_stone")
 	crumbs(e.foot + e.off * e.deep + Vector3.UP * e.high, 34, e.off, 3.2)
 
 # Which way you mean to go, by the keys you hold.
@@ -411,7 +411,7 @@ func sways(way: Vector3) -> void:
 	me.arms.speed += Vector3(falls * 0.8, 1.9, 0.5)
 	me.wrist.speed += Vector3(3.4, falls * 2.2, falls * 3.2)
 	me.velocity -= e.off * 1.6
-	arena.play("boot_catch", null, 1.1)
+	arena.play("heel_check")
 	crumbs(e.foot, 12, e.off)
 
 # --- Over ---
@@ -491,8 +491,8 @@ func goes(e: Dictionary, what: String) -> bool:
 	if e.pane >= 0:
 		arena.shell.break_pane(e.pane, off)
 	me.shake = maxf(me.shake, 0.5)
-	arena.play("gasp", null, 1.2, 4)
-	arena.play_for_all("whip", foot + Vector3.UP, 0.7, 4)
+	arena.play("drop_breath")
+	arena.play_for_all("feet_out", foot + Vector3.UP)
 	arena.hud.learn.call("edge")
 	if arena.coop and not me.last.together: # nobody is left up there to take your hand
 		arena.coop.net.tell("hangs", [arena.wave])
@@ -503,9 +503,8 @@ func goes(e: Dictionary, what: String) -> bool:
 func catches() -> void:
 	var at := top(s) - off * (0.1 if how != "over" else SKIDS)
 	if how == "over":
-		arena.play("slide_hand", null, 0.62, 10)
-	arena.play_for_all("handhold", at, 1.35, -3)
-	arena.play("palm", null, 0.8, 5)
+		arena.play("rim_grind")
+	arena.play_for_all("rim_slap", at)
 	crumbs(at, 26, off, 3.0)
 	me.shake = maxf(me.shake, 0.7)
 
@@ -520,7 +519,7 @@ func jerks(much := 1.0) -> void:
 	for l in legs:
 		l.speed += (off * randf_range(0.6, 1.4) + Vector3.UP * 1.1) * much
 	struggles = 1.0
-	arena.play("gear_slam", null, 1.05, 2 * much)
+	arena.play("arm_catch", null, 1.0, 3 * (much - 1))
 
 # --- Sixty times a second, instead of moving you ---
 
@@ -533,6 +532,14 @@ func step(delta: float) -> void:
 	if arena.level != level: # you were taken along to another floor
 		ends()
 		return
+	if how == "hangs" and not arena.over:
+		if not is_instance_valid(draught):
+			draught = arena.play_on("ledge_wind")
+		if is_instance_valid(draught):
+			draught.pitch_scale = 0.92 + 0.19 * (1 - grip) + minf(0.14, swing.speed.length() * 0.09)
+	elif is_instance_valid(draught):
+		arena.hush(draught)
+		draught = null
 	if arena.over and how != "falls":
 		return
 	quiet -= delta
@@ -590,7 +597,7 @@ func fly(delta: float) -> void:
 		looks = 0.55
 		drop.at.y = -0.14
 		jerks()
-		arena.play("winded_hit", null, 0.95)
+		arena.play("air_punched")
 		if asked >= 0:
 			wrist(asked, 1)
 
@@ -678,11 +685,11 @@ func tire(delta: float) -> void:
 		looks = 0.55 * arena.hud.movement.value
 	if grunt <= 0:
 		grunt = lerpf(1.6, 3.4, grip) * randf_range(0.8, 1.2)
-		arena.play("effort" if grip > 0.45 else "struggle_up", null, randf_range(0.9, 1.1), lerpf(2, -5, grip))
+		arena.play("arm_tight" if grip > 0.45 else "arm_shaking", null, randf_range(0.9, 1.1), lerpf(2, -5, grip))
 		struggles = maxf(struggles, 0.25 + 0.6 * (1 - grip))
 
 func slips(much: float) -> void:
-	arena.play("slide_hand", null, randf_range(0.7, 0.9), 9 * much)
+	arena.play("hand_skids" if much >= 1 else "hand_creep", null, randf_range(0.87, 1.12), 4 * minf(much, 1))
 	drop.speed.y -= 1.1 * much
 	me.arms.speed.y -= 0.8 * much
 	crumbs(top(s), int(5 + 14 * much), off)
@@ -725,7 +732,7 @@ func shuffle(way: float) -> void:
 			hopped = 0.0 # it can't
 			hop = Vector2(s, s)
 			swing.speed += along * way * 0.7
-			arena.play("scuff", null, 0.9, 6)
+			arena.play("rim_block")
 		return
 	hop = Vector2(s, s + HEAVE * way)
 	s = hop.y
@@ -739,12 +746,12 @@ func shuffle(way: float) -> void:
 	var c := cell_at(s)
 	if stands(c, floor_no):
 		me.position = Vector3(foot.x, me.position.y, foot.z) + along * s - off * 0.46
-	arena.play("glove", null, 0.8, 5)
+	arena.play("reach_wide")
 	arena.get_tree().create_timer(TIMES.shuffle * 0.75, false).timeout.connect(func() -> void:
 		if hangs():
 			crumbs(top(s), 8, off)
 			drop.speed.y -= 0.8
-			arena.play("palm", null, 0.95, 2))
+			arena.play("next_hold"))
 
 # --- Up ---
 
@@ -766,7 +773,7 @@ func pull_up(quick := 1.0) -> bool:
 			drop.speed.y += 2.2
 			struggles = 1.0
 			grip = maxf(grip - 0.03, 0)
-			arena.play("struggle_up", null, 1.1)
+			arena.play("arm_shaking", null, 1.1)
 		return false
 	how = "up"
 	t = 0.0
@@ -782,8 +789,7 @@ func pull_up(quick := 1.0) -> bool:
 		arena.coop.net.tell("wrist", [by, 3])
 	else:
 		arena.hud.learn.call("climb")
-	arena.play("push_up", null, 0.9, 3)
-	arena.play("cloth_grab", null, 0.8)
+	arena.play("elbow_up")
 	return true
 
 # Whether somebody waits for you up there, or won't let you up: climbing you'd be right in the middle of them (the user).
@@ -911,7 +917,7 @@ func rise(delta: float) -> void:
 	eyes = from.bezier_interpolate(top(s) + off * 0.42 + Vector3.UP * (0.5 + rail), top(s) - off * 0.25 + Vector3.UP * (0.62 + rail), home, e)
 	roll = sin(u * PI) * -0.12
 	struggles = 1.0 - u
-	for when: Array in [[0.34, "knee"], [0.52, "struggle_up"], [0.94, "land"]]:
+	for when: Array in [[0.34, "knee_over"], [0.52, "arm_tight"], [0.94, "safe_boots"]]:
 		if t / TIMES.up >= when[0] and (t - delta * pace_up) / TIMES.up < when[0]:
 			arena.play(when[1], null, 1.05)
 			crumbs(top(s), 10, off)
@@ -929,6 +935,9 @@ func rise(delta: float) -> void:
 
 # You're on your feet, or somewhere else altogether.
 func ends() -> void:
+	if is_instance_valid(draught):
+		arena.hush(draught)
+		draught = null
 	how = ""
 	swung = -1.0
 	vaults = false
@@ -1027,7 +1036,7 @@ func fall(delta: float) -> void:
 		me.last.lies_there()
 	else:
 		me.health = left
-		arena.play("collapse")
+		arena.play("wake_stone")
 
 # --- Where all of that puts you ---
 
@@ -1418,8 +1427,8 @@ func wrist(who: int, what: int) -> void:
 	if what == 5:
 		if by == who and hangs():
 			jerks(0.7)
-			arena.play("slip", null, 1.2, 3)
-			arena.play("effort", null, 1.1)
+			arena.play("grip_opens")
+			arena.play("arm_shaking", null, 1.1)
 		return
 	if what == 1 and by < 0 and how in ["over", "hangs", "up"]:
 		arena.coop.net.tell("wrist", [who, 4])
@@ -1443,8 +1452,7 @@ func wrist(who: int, what: int) -> void:
 				taken = null
 				looks = 0.6
 				looked = true
-				arena.play("cloth_grab", null, 0.9, 4)
-				arena.play("palm", null, 1.1)
+				arena.play("wrist_lock")
 				jerks(0.35)
 		0:
 			if by == who and how in ["hangs", "up"]:

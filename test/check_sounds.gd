@@ -148,6 +148,24 @@ func encounter(a, which: String) -> bool:
 	p.rotation.y = 0
 	await create_timer(0.2).timeout
 	match which:
+		"ledge":
+			var rim: Array = p.edge.nearest()
+			p.position = rim[0]
+			p.edge.goes(rim[1], "blow")
+			await create_timer(2.3).timeout
+			assert("rim_slap" in a.heard and "rim_grind" in a.heard and "arm_catch" in a.heard)
+			assert("ledge_wind" in a.heard)
+			var way := 1.0 if p.edge.holds_at(p.edge.HEAVE) else -1.0
+			p.edge.shuffle(way)
+			await create_timer(1.2).timeout
+			p.edge.grip = 0.31
+			p.edge.grunt = 0.9
+			await create_timer(2.45).timeout
+			assert("next_hold" in a.heard and "hand_skids" in a.heard and "arm_shaking" in a.heard)
+			p.edge.pull_up()
+			await create_timer(2.15).timeout
+			assert("knee_over" in a.heard and "safe_boots" in a.heard)
+			assert(not get_first_node_in_group("playing_ledge_wind"))
 		"window", "plummet":
 			a.go_to_floor(2)
 			a.timer = INF
@@ -521,7 +539,7 @@ func encounter(a, which: String) -> bool:
 				a.play("scramble", high)
 				await create_timer(0.32).timeout
 			await create_timer(1.7).timeout
-			for cue: String in ["deck", "bridge_step", "underfoot", "drill_pipe", "gas_jet", "stay"]:
+			for cue: String in ["deck", "bridge_step", "ledge_wind", "drill_pipe", "gas_jet", "stay"]:
 				assert(cue in a.heard, cue)
 			a.go_to_floor(1)
 			await create_timer(0.4).timeout

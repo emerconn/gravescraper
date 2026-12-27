@@ -27,6 +27,8 @@ paths:
 
 - When the glove comes off, the roof wind falls away. `last.gd` brings up the wind of the fall.
 
+- `--fight=ledge` follows the glove. Keep the slap and grit on Contact while the roof goes dull. The 240 ms before the shoulder takes your weight belong to the slide. Wind under your boots lasts only while hanging.
+
 ## Files
 
 | File | What it does |

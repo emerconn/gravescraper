@@ -46,7 +46,7 @@ func _init(player: CharacterBody3D, friend: Node3D, number: int) -> void:
 	hand = Transform3D(me.camera.global_basis, me.camera.global_transform * Vector3(-0.25, -0.3, -0.35))
 	me.limbs.hold_on(where, "fist")
 	me.body.speed += Vector3(0, -0.8, -1.2)
-	arena.play("cloth_grab", null, 0.85, 3)
+	arena.play("wrist_lock")
 	arena.coop.net.tell("wrist", [id, 1])
 
 func theirs() -> Vector3:
@@ -91,13 +91,13 @@ func loosens(delta: float) -> void:
 	var before := opens
 	opens += delta
 	if before < WARNS and opens >= WARNS:
-		arena.play("cloth_grab", null, 0.7)
+		arena.play("grip_opens")
 		arena.coop.net.tell("wrist", [id, 5])
 	if opens > WARNS:
 		me.arms.speed += Vector3(randf_range(-0.4, 0.4), randf_range(-0.5, 0.2), 0) * opens
 	if opens < OPENS:
 		return
-	arena.play("slip", null, 0.8)
+	arena.play("wrist_gone")
 	arena.coop.net.tell("wrist", [id, 0])
 	me.limbs.grips = false
 	gone = 0.0
@@ -114,8 +114,7 @@ func hears(what: int) -> void:
 		me.neck.speed += Vector3(1.4, 0, 0.6)
 		me.torso.speed.y += 1.5
 		me.shake = maxf(me.shake, 0.4)
-		arena.play("lift_mate", null, 1.0, 3)
-		arena.play("effort", null, 0.9, 3)
+		arena.play("friend_heave")
 
 # Sixty times a second, before you move: a step to the edge, and out over it.
 func step(delta: float) -> void:
