@@ -491,10 +491,10 @@ func _physics_process(delta: float) -> void:
 
 # The motor, up there. hard: how much it has to do, 0-1.
 func pulls(hard: float, high: float) -> void:
-	arena.engine(self, "gears", lerpf(0.3, 0.62, hard), lerpf(0, 8, hard), arena.player.position + Vector3.UP * high)
+	arena.engine(self, "winch", lerpf(0.62, 1.08, hard), lerpf(-4, 3, hard), arena.player.position + Vector3.UP * high)
 
 func hush_motor() -> void:
-	arena.hush(get_node_or_null("motor_gears"))
+	arena.hush(get_node_or_null("motor_winch"))
 
 # When it leans, something up there slips a little every few seconds, and everybody finds out how well they stand.
 func lurch(delta: float) -> void:
@@ -705,7 +705,7 @@ func strain(k: int, share: float, at: Vector3) -> void:
 	c.left -= share
 	arena.lean.kick(c.way, 1.5)
 	if c.left < 0.4:
-		arena.play("taut", at, 0.6, 4)
+		arena.play("link_tight", at)
 	if c.left <= 0 and mood == "hangs" and (not arena.coop or arena.coop.leads()): # before that, as soon as it's out there
 		gives(k)
 
@@ -720,8 +720,7 @@ func gives(k: int) -> void:
 	c.left = 0
 	c.t = 0
 	arena.hud.announce("HOLD ON", true)
-	arena.play("strain", get_parent().position + c.at, 0.7, 6)
-	arena.play("groan_steel" if "groan_steel" in arena.Sfx.all else "teeter", get_parent().position + c.at, 0.6, 5)
+	arena.play("groan_steel", get_parent().position + c.at)
 	arena.lean.kick(c.way, 7)
 
 # One of them is about to go.
@@ -796,7 +795,7 @@ func hang_down(delta: float) -> void:
 	if before < SLIPS and falling.t >= SLIPS:
 		slips_again(c)
 	if before < falling.ends and falling.t >= falling.ends:
-		arena.play("siren" if "siren" in arena.Sfx.all else "alarm", me.position + Vector3.UP * 14, 0.8)
+		arena.play("winch_horn", me.position + Vector3.UP * 14)
 		arena.play("girder", null, 0.8, 3)
 		crooked += c.way * CROOKED
 	if before < falling.ends + SUMS and falling.t >= falling.ends + SUMS:
@@ -816,7 +815,7 @@ func hang_down(delta: float) -> void:
 	if u >= 1:
 		falling = {}
 		hush_motor()
-		arena.play("settle", null, 0.8)
+		arena.play("brake_seats", me.position + Vector3.UP * 8)
 		arena.lean.kick(-c.way, 5)
 		arena.lean.eases()
 		if homeward:
@@ -826,8 +825,7 @@ func hang_down(delta: float) -> void:
 func slips_again(c: Dictionary) -> void:
 	var me: CharacterBody3D = arena.player
 	arena.lean.speed += c.way * 0.5
-	arena.play("chain_snap", me.position + Vector3.UP * 9, 0.55, 5)
-	arena.play("strain", me.position + Vector3.UP * 7, 0.6, 5)
+	arena.play("drum_slips", me.position + Vector3.UP * 9)
 	arena.play("slab", null, 0.7)
 	me.shake = maxf(me.shake, 1.3)
 	me.body.speed += me.basis.inverse() * c.way * 1.8 + Vector3.DOWN * 2.2

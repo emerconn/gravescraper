@@ -891,6 +891,27 @@ func encounter(a, which: String) -> bool:
 				Input.action_release("shoot")
 				await create_timer(2.4).timeout
 			assert("taut" in a.heard and "unspool" in a.heard and "bolt" in a.heard, str(a.heard.keys()))
+		"chain":
+			await hang(a)
+			var c = a.crane
+			var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+			var near: Array = c.posts.filter(func(q): return ((q - mine.at) * Vector3(1, 0, 1)).length() < 11)
+			p.position = a.level.position + near[0] - Vector3.UP * 1.12 - mine.way * 1.6
+			p.rotation.y = atan2(-mine.way.x, -mine.way.z)
+			Input.action_press("forward")
+			c.gives(c.chains.find(mine))
+			await frames(6)
+			Input.action_press("use")
+			await frames(3)
+			Input.action_release("use")
+			await frames(114)
+			assert(a.lean.grip != null and c.falling and "chain_snap" in a.heard)
+			Input.action_release("forward")
+			await frames(524)
+			assert(not c.falling and not get_node_count_in_group("playing_winch"))
+			for cue in ["groan_steel", "drum_slips", "winch_horn", "winch", "brake_seats"]:
+				assert(cue in a.heard, cue)
+			assert("siren" not in a.heard and "gears" not in a.heard)
 		"rig":
 			for floor_number in range(1, 101):
 				if a.Floors.shell(a.tower_seed, floor_number) == "rig" and a.Rig.of(a.tower_seed, floor_number).kind != "stacks":

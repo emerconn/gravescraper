@@ -20,6 +20,8 @@ paths:
   - The first second of a drop belongs to the view: nobody at your leg, and piles of girders only pass you by, never from behind onto you.
   - With friends, whoever leads says how it leans (`lean`) and when a chain goes. Everything after that each machine does by itself. What slides hurts only those zombies that are yours, and only those come down the chains.
 
+- `--fight=chain,kamikaze` follows a corner all the way back up. The groan gives a second to grab a post. A double horn means the winch has the load again. The dive scream belongs to the drone alone.
+
 ## Files
 
 | File | What it does |
