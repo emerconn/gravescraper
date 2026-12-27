@@ -52,7 +52,6 @@ func _init(at: Node3D) -> void:
 		me.camera.add_child(h)
 		me.grabbing.append(h)
 	lay_down()
-	arena.play("case_latch", shop.global_position + Vector3.UP, 0.9)
 	arena.hud.learn.call("bench")
 
 # --- Special attachments and standard parts, told apart here and nowhere else ---
@@ -174,7 +173,7 @@ func use() -> void:
 			return
 		arena.cash -= about(part).price
 		me.drawer[part] = me.drawer.get(part, 0) + 1
-		arena.play("buy_gun", null, 1.3, -4)
+		arena.play("coins", shop.global_position + Vector3.UP, 0.86, -14)
 	var old := in_place_of(part)
 	if on or not old:
 		begin(part, on)
@@ -196,7 +195,6 @@ func begin(part: String, off: bool) -> void:
 	hearts.erase(part)
 	if off: # the part comes off the gun, so the gun on the bench is one without that part
 		change(part, false)
-	arena.play("rack", null, 1.3, -4)
 
 # Whether the player's hand has that part, so the part doesn't hang on the board.
 func has_in_hand(part: String) -> bool:
@@ -227,7 +225,7 @@ func ends() -> void:
 		h.queue_free()
 	me.grabbing.clear()
 	me.equip(me.slot)
-	arena.play("case_latch", null, 1.2)
+	arena.play("gun_up")
 
 # --- Every frame ---
 
@@ -238,6 +236,8 @@ func show_at(_base: Vector3, delta: float) -> void:
 	t += delta
 	denied -= delta
 	if before < COMES: # to the bench, face the bench, and down to the gun
+		if t >= COMES:
+			arena.play("gun_down", shop.to_global(LIES), 1.09 if me.weapon().id == "pistol" else 0.94)
 		var u := smoothstep(0, COMES, t) - smoothstep(0, COMES, before)
 		var share := u / maxf(1 - smoothstep(0, COMES, before), 0.001)
 		var to: Vector3 = shop.global_transform * Vector3(LIES.x, 0, STANDS)
@@ -277,9 +277,12 @@ func middle_of(part: String) -> Vector3:
 	return hearts[part]
 
 func works(delta: float) -> void:
+	var before: float = job.t
 	job.t += delta * (HURRIES if job.then else 1.0)
 	var u: float = job.t if not job.off else TURNS + TAKES - job.t # the same, backwards
 	var part: String = job.part
+	if before < TAKES and job.t >= TAKES:
+		arena.play("part_loose" if job.off else "peg_free")
 	var board := on_board(part)
 	var there := on_gun(part)
 	var node: Node3D = job.node
@@ -300,11 +303,19 @@ func works(delta: float) -> void:
 		var far := s if spins else floorf(s * 2.999) / 2
 		node.global_transform = there * Transform3D(Basis(Vector3.BACK, (1 - s) * TAU * 1.5 if spins else 0.0), way * (1 - far))
 		if int(s * 3) != int(clampf((u - delta - BRINGS) / (TURNS - BRINGS), 0, 1) * 3): # each turn and each knock
-			arena.play("rack" if spins else "mag_in", null, 1.2 + s * 0.3, -3)
 			me.shake = maxf(me.shake, 0.12)
+		# Two contacts in either direction, including the faster swap.
+		var start: float = TAKES if job.off else BRINGS
+		var step := (TURNS - BRINGS) / 3
+		for beat in range(1, 3):
+			var at: float = start + step * beat
+			if before < at and job.t >= at:
+				arena.play("thread_turn" if spins else "rail_tap", null, 0.83 + s * 0.32)
 	if job.t < TURNS:
 		return
 	var on: bool = not job.off
+	if job.off:
+		arena.play("peg_back", board.origin)
 	var next: String = job.then
 	node.queue_free()
 	job = {}
@@ -312,7 +323,7 @@ func works(delta: float) -> void:
 		begin(next, false)
 	elif on:
 		change(part, true)
-		arena.play("install", shop.global_position + Vector3.UP)
+		arena.play("install", heart(part, on_gun(part)))
 		var sparks = arena.burst(heart(part, on_gun(part)), Color("ffd890"), 22, 0.012)
 		sparks.fastest = 1.6
 		sparks.life = 0.4

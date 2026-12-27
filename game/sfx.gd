@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	gun_down = 5.0, peg_back = 4.0,
 	mill_steel = 7.0, cut_through = 7.0,
 	blade_casing = 6.0, blade_chain = 6.0, links_taut = 5.0,
 	under_tiles = 9.0, breathing_grave = 6.0, hole_wakes = 10.0, hole_swallows = 9.0, burrow_in = 14.0,
@@ -150,6 +151,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	gun_down = 2.0, peg_free = 0.0, part_loose = 2.0, thread_turn = -2.0, rail_tap = 1.0, peg_back = 0.0, gun_up = 1.0,
 	mill_steel = 2.0, cut_through = 6.0,
 	blade_casing = 9.0, blade_chain = 8.0, links_taut = 5.0,
 	palm_free = 3.0, shaft_draft = 2.0, ceiling_in = 4.0, grate_drop = 5.0,
@@ -365,6 +367,7 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const SMALL := ["cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	gun_down = 2, peg_free = 2, part_loose = 2, thread_turn = 2, rail_tap = 2, peg_back = 2, gun_up = 2,
 	mill_steel = 3, cut_through = 2,
 	blade_casing = 2, blade_chain = 2, links_taut = 1,
 	palm_free = 1, shaft_draft = 1, ceiling_in = 1, grate_drop = 1,
@@ -824,6 +827,7 @@ static func recipes() -> Dictionary:
 							[vary(0.053), 0.08, 0.48, 3100, 760, 360, 0.002, 52]],
 						t = [[0, 0.19 if heavy else 0.065, 0.94, vary(217), 54, 0.001, 21 if heavy else 59]]}
 	Foley.voices(r)
+	Foley.bench(r)
 	Foley.saw_teeth(r)
 	Foley.chain_cuts(r)
 	Foley.let_go(r)
@@ -1234,6 +1238,8 @@ static func output(phones: bool) -> void:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
 static func bus(sound: String) -> String:
+	if sound in ["gun_down", "peg_free", "part_loose", "thread_turn", "rail_tap", "peg_back", "install", "gun_up"]:
+		return "Contact"
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
 		return "Contact"
 	if sound in ["bandage", "arm_shock", "ear_claws", "coat_over"]:
