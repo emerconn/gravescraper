@@ -1181,6 +1181,45 @@ func encounter(a, which: String) -> bool:
 			bomb.fuse = 2.0
 			await frames(83)
 			assert("fuse_burn" in a.heard)
+		"ammo_full", "ammo_half", "ammo_floor":
+			stand_at(a, p, Vector3(18, 0, 16))
+			a.alive = 100
+			p.fill(p.weapon()) # wait until every belt has landed before walking over
+			if which == "ammo_floor":
+				var dropped = a.carriers.lays("ammo", Transform3D(Basis(), p.position + Vector3(0, 0.6, -5)), Vector3.ZERO)
+				await frames(63)
+				dropped.burns()
+			else:
+				a.carriers.asked = "ammo"
+				a.spawn_enemy()
+				var soldier = get_nodes_in_group("enemies").back()
+				soldier.rising = 0.0
+				soldier.position = p.position + Vector3(0, 0, -7)
+				soldier.ground = 0.0
+				soldier.velocity = Vector3.ZERO
+				soldier.frozen = 0
+				await frames(85)
+				assert("brass_sway" in a.heard)
+				if which == "ammo_full":
+					soldier.wound(1, Vector3(0, 0.1, -0.15), 35)
+					await frames(51)
+					soldier.hurt(soldier.health, true)
+				else:
+					soldier.wound(11, Vector3(0, 0, -0.2), 35)
+			await frames(98 if which == "ammo_full" else 218)
+			var pile = get_first_node_in_group("piles")
+			assert(pile and not pile.taken, str(a.heard.keys()))
+			p.weapon().ammo = 1
+			p.weapon().reserve = 0
+			p.position = pile.things[0].position * Vector3(1, 0, 1)
+			await frames(81)
+			for cue in ["brass_pile", "belt_haul", "brass_feeds", "full_load" if which == "ammo_full" else "short_belt"]:
+				assert(cue in a.heard, str([cue, a.heard.keys()]))
+			if which == "ammo_full":
+				assert("helmet_out" in a.heard and "helmet_stone" in a.heard)
+			else:
+				assert("belt_scorch" in a.heard and "case_bursts" in a.heard and "round_pops" in a.heard)
+				assert("gun_pistol" not in a.heard and a.carriers.cooking.is_empty())
 		"bomb_up", "bomb_over", "bomb_below":
 			stand_at(a, p, Vector3(18, 0, 16))
 			if which == "bomb_below":

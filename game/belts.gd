@@ -204,7 +204,7 @@ func body(m: MeshInstance3D, from: Transform3D, speed: Vector3) -> RigidBody3D:
 	b.angular_velocity = speed.cross(Vector3.UP) * 2 + Vector3(0, 2, 0)
 	b.contact_monitor = true
 	b.max_contacts_reported = 1
-	b.body_entered.connect(func(_on: Node) -> void: arena.play("brass_links", b.position, randf_range(0.85, 1.2), -3), CONNECT_ONE_SHOT)
+	b.body_entered.connect(func(_on: Node) -> void: arena.play("brass_pile", b.position, randf_range(0.85, 1.2), -2), CONNECT_ONE_SHOT)
 	add_child(b)
 	return b
 
@@ -240,8 +240,8 @@ func take() -> void:
 			g.reserve = mini(g.reserve + int(g.stats.reserve * share), g.stats.reserve)
 	if p.suit:
 		p.suit.left = p.suit.LASTS
-	arena.play("full_load")
-	arena.play("bandolier")
+	arena.play("belt_haul")
+	arena.play("full_load" if share == 1.0 else "short_belt")
 	arena.hud.announce("EVERY GUN IS FULL" if share == 1 else "HALF THE AMMO WAS LEFT")
 	p.body.speed += Vector3(0, -1.0, -0.3)
 	p.arms.speed += Vector3(0, 0.9, 0.5)
@@ -260,7 +260,7 @@ func take() -> void:
 		comes.tween_property(belt_part, "scale", Vector3.ONE * 0.5, 0.34 + i * 0.03)
 		comes.tween_callback(belt_part.queue_free).set_delay(0.36 + i * 0.03)
 		if i % 2 == 0:
-			comes.tween_callback(arena.play.bind("brass_links", null, randf_range(0.9, 1.3), -2)).set_delay(0.2 + i * 0.03)
+			comes.tween_callback(arena.play.bind("brass_feeds", null, randf_range(0.9, 1.3), -2)).set_delay(0.2 + i * 0.03)
 	things.clear()
 	comes.chain().tween_callback(queue_free)
 
@@ -298,7 +298,7 @@ class Cookoff extends Node3D:
 		light.light_color = Color("ffb050")
 		light.omni_range = 7
 		add_child(light)
-		arena.play("fizzing", position, 0.8, 3)
+		arena.play("belt_scorch", position)
 
 	func middle() -> Vector3:
 		if is_instance_valid(on):
@@ -354,7 +354,7 @@ class Cookoff extends Node3D:
 				smoke.shrinks = true
 			if hit:
 				arena.burst(to, Color("ffc060"), 4))
-		arena.play("gun_pistol" if rng.randi() % 3 else "crackle", from, rng.randf_range(1.35, 1.9), -5)
+		arena.play("round_pops" if rng.randi() % 3 else "case_bursts", from, rng.randf_range(0.78, 1.52))
 		if not hit:
 			return
 		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider

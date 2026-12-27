@@ -26,6 +26,8 @@ paths:
 
 - The launch and fall ride the shell. Freeing the shell at the flash cuts the motor at 0.75 seconds. The street answers after 1.7 seconds. A warhead left on the last floor sounds through concrete under the player (`--fight=bomb_up,bomb_over,bomb_below`).
 
+- `--fight=ammo_full,ammo_half,ammo_floor` follows the soldier's helmet and belts to the floor. A few links clack for half a load. Keep the cookoff's two random draws per pop. The same generator picks where the next cartridge flies.
+
 ## Files
 
 | File | What the file does |

@@ -623,10 +623,10 @@ func show_belts(delta: float) -> void:
 		var hat := helmet
 		helmet = null
 		hat.show()
-		arena.toss(hat, e.away() * 5 + Vector3.UP * 5, "clack")
+		arena.toss(hat, e.away() * 5 + Vector3.UP * 5, "helmet_stone")
 		hat.hide()
-		arena.play("ricochet", e.position + Vector3.UP * 1.6, 0.9)
+		arena.play("helmet_out", e.position + Vector3.UP * 1.6)
 	clinks -= delta * (0.3 + e.velocity.length())
 	if clinks <= 0 and e.rising <= 0 and not e.parts:
 		clinks = randf_range(0.9, 1.2)
-		arena.play("brass_links", e.position + Vector3.UP, randf_range(0.75, 0.95), -2)
+		arena.play("brass_sway", e.position + Vector3.UP, randf_range(0.87, 1.07))
