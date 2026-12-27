@@ -1,4 +1,4 @@
-// Stages a moment of the game and photographs the moment, in the real Mac app on the real graphics chip. The project isn't touched.
+// Stages a moment of the game and photographs the moment, in the real Mac app on the real graphics chip, or without a window. The project isn't touched.
 //   node test/film.mjs scene.gd        writes reference/film.png, all shots on one page. OUT=folder also keeps each picture as a separate file in there,
 //                                      full size and called what the picture's name begins with ("3 a fight" is 3.png), and all that was printed in numbers.txt
 // scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In scene.gd:
@@ -11,7 +11,8 @@
 //   await mouse(0.5, 0.8)              moves the mouse to the middle and most of the way down, for menus. mouse(0.5, 0.8, true) clicks there
 //   var e = put("walker", 0.0, 4.0)    a zombie standing 0 m to the right and 4 m ahead of the player
 // SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
-// The app opens a window. When there is a file called no-windows in the shared .git folder, the user is at the computer, and film.mjs refuses.
+// The app opens a window. When there is a file called no-windows in the shared .git folder, the user is at the computer, and no window may open. Then the
+// processor draws the pictures in Docker: the same pictures, about a minute for each moment, but no frame rates. NO_WINDOW=1 does the same without the file.
 // The sound runs, though nobody hears the sound: without a sound output no sound would ever be over, sounds would pile up, and the game would look slower and slower.
 // BUILD=folder only builds, the scene and all, in that folder (somewhere in ~/neldevsrc, no app starts elsewhere), and WORK=folder films what was built there.
 // So two versions can be built first and then measured in turns, minutes apart. AT=61f86e4 takes the game from commit 61f86e4, and everything here from now.
@@ -36,7 +37,8 @@ const [wide, high, sharp] = (process.env.SIZE ?? '1280x720x1').split('x').map(Nu
 const began = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
 const lives = pid => { try { return process.kill(+pid, 0); } catch { return false; } };
 const shared = resolve(root, spawnSync('git', ['rev-parse', '--git-common-dir'], {cwd: root, encoding: 'utf8'}).stdout.trim()); // the same for all worktrees
-if (!process.env.BUILD && existsSync(join(shared, 'no-windows'))) throw Error('the user is at the computer: no windows');
+const hidden = !process.env.BUILD && (!!process.env.NO_WINDOW || existsSync(join(shared, 'no-windows')));
+if (hidden && process.env.PICTURES === '0') throw Error('the user is at the computer: no windows, and so no frame rates');
 mkdirSync(mine, {recursive: true});
 for (const old of readdirSync(builds)) if (old.startsWith('film-') && !lives(old.slice(5))) rmSync(join(builds, old), {recursive: true, force: true}); // of runs that were cut off
 writeFileSync(join(builds, '.gdignore'), '');
@@ -54,7 +56,7 @@ const change = (file, how) => process.env.WORK || writeFileSync(join(work, file)
 const scene = readFileSync(resolve(process.argv[2]), 'utf8').trimEnd().split('\n').map(l => '\t' + l).join('\n');
 const twice = /^[^#\n]*\b(still\b|moment\()/m.test(scene), only = (process.env.ONLY ?? '').split(',').filter(Boolean);
 const moments = [...scene.matchAll(/^\s*if moment\((\d+)/gm)].map(m => m[1]).filter(n => !only.length || only.includes(n));
-const RUNS = +(process.env.RUNS ?? 1), said = [];
+const RUNS = hidden ? 0 : +(process.env.RUNS ?? 1), said = [];
 const say = text => { said.push(text); console.log(text); };
 change('project.godot', s => s.replace('[application]\n', '[application]\n\nrun/flush_stdout_on_print=true').replace('window/size/mode=3', 'window/size/borderless=true'));
 // What the game takes for the time while `still` is on: a sixtieth of a second a frame. The time creeps on a little, or code that waits for the time would never be done.
@@ -119,7 +121,7 @@ func shot(what: String) -> void:
 	for i in 4: # what hasn't been drawn all the while catches up: the display is a separate picture
 		await get_tree().process_frame
 		RenderingServer.force_draw(false, 1e-8)
-	for i in 60: # the engine smooths fog and bounced light over many frames
+	for i in ${hidden ? 20 : 60}: # the engine smooths fog over many frames
 		RenderingServer.force_draw(false, 1e-8)
 	var picture := get_viewport().get_texture().get_image()
 	if picture.get_format() > Image.FORMAT_RGBA8:
@@ -248,14 +250,16 @@ ${scene}
 `);
 const app = join(work, 'build/Gravescraper.app/Contents/MacOS/Gravescraper');
 let built;
-for (let i = 0; i < 4 && !existsSync(app); i++) { // Docker kills the build when too much else is running
+if (hidden) {
+	for (const [name, file] of [['godot-arm', 'Dockerfile'], ['godot-drawn', 'test/drawn.Dockerfile']]) spawnSync('docker', ['build', '-q', '--provenance=false', '-t', name, '-'], {input: readFileSync(join(root, file))});
+} else for (let i = 0; i < 4 && !existsSync(app); i++) { // Docker kills the build when too much else is running
 	if (i) await sleep(5000);
 	built = spawnSync('./build.sh', {cwd: work, encoding: 'utf8', env: {...process.env, FOR: 'Mac'}});
 }
 const wrong = built && (built.stdout + built.stderr).match(/SCRIPT ERROR.*\n.*/g);
 const children = [], shots = [], lock = join(shared, 'measuring'), draws = join(shared, 'drawing-' + process.pid);
 const free = () => { rmSync(draws, {force: true}); if (existsSync(lock) && +readFileSync(lock, 'utf8') === process.pid) rmSync(lock); };
-for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { children.forEach(c => c.kill('SIGKILL')); free(); process.exit(1); }); // or the app goes on without us
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { end(); free(); process.exit(1); }); // or the app goes on without us
 // Waits until nobody measures, and for measuring also until nobody takes pictures.
 async function turn(measures) {
 	for (;; await sleep(500)) {
@@ -273,15 +277,15 @@ async function turn(measures) {
 }
 async function run() {
 	if (wrong) throw Error(wrong.join('\n'));
-	if (!existsSync(app)) throw Error('no build: ' + (built.stdout + built.stderr).slice(-400));
+	if (!hidden && !existsSync(app)) throw Error('no build: ' + (built.stdout + built.stderr).slice(-400));
 	if (process.env.BUILD) return;
 	if (!twice || process.env.PICTURES !== '0') {
 		await turn(!twice);
 		const left = !twice ? [null] : moments.length ? [...moments] : [only];
-		await Promise.all([1, 2, 3].map(async () => {
+		await Promise.all((hidden ? [1, 2] : [1, 2, 3]).map(async () => {
 			while (left.length) {
 				const n = left.shift();
-				await play(n === null ? [] : ['--fixed-fps', '60'], n === null ? [] : ['--still=1', '--only=' + n]);
+				await play(n === null && !hidden ? [] : ['--fixed-fps', '60'], n === null ? hidden ? ['--still=1'] : [] : ['--still=1', '--only=' + n]);
 			}
 		}));
 		shots.sort((a, b) => a.text.localeCompare(b.text, 'en', {numeric: true}));
@@ -310,7 +314,8 @@ async function play(engine, game) {
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
-	const child = spawn(app, ['--audio-driver', 'Dummy', '--disable-vsync', '--resolution', `${wide * sharp}x${high * sharp}`, '--position', '0,0', ...engine, '--', '--seed=1', '--out=' + mine, ...game], {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
+	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', '--disable-vsync', '--resolution', size, '--position', '0,0', ...engine, '--', '--seed=1', '--out=' + (hidden ? '/out' : mine), ...game];
+	const child = hidden ? drawn(size, words) : spawn(app, words, {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
 	children.push(child);
 	let last = '';
 	await new Promise((done, fail) => {
@@ -329,7 +334,7 @@ async function play(engine, game) {
 					if (/^FILM/.test(text)) measured.push(line);
 					say(line);
 				} else if (text.startsWith('SHOT ')) {
-					const [file, w, h, what] = text.slice(5).split('|');
+					const [said, w, h, what] = text.slice(5).split('|'), file = said.replace(/^\/out\//, mine + '/');
 					if (Math.abs(+w - wide * sharp) > 2 || Math.abs(+h - high * sharp) > 2) say(`ERROR: the picture is ${w}x${h}`);
 					shots.push({file, text: what});
 				}
@@ -338,13 +343,24 @@ async function play(engine, game) {
 		child.stdout.setEncoding('utf8').on('data', hears);
 		child.stderr.setEncoding('utf8').on('data', data => { last += data; for (const l of data.split('\n')) if (/ERROR/.test(l)) say(l); });
 	});
+	if (hidden) spawnSync('docker', ['exec', child.box, 'sh', '-c', 'cd /root/.local/share/godot/app_userdata && for f in $(find . -name "*.cache"); do [ -e /kept/godot/$f ] || { mkdir -p /kept/godot/${f%/*}; cp $f /kept/godot/$f.$$; mv /kept/godot/$f.$$ /kept/godot/$f; }; done']);
 	child.kill('SIGKILL');
-	if (!existsSync(prepared)) {
+	if (!hidden && !existsSync(prepared)) {
 		for (const f of readdirSync(join(home, USER))) if (!/shader|pipeline|vulkan|metal/i.test(f)) rmSync(join(home, USER, f), {recursive: true});
 		try { renameSync(join(home, USER), prepared); } catch {} // another run was faster
 	}
 	return measured;
 }
+// The game drawn by the processor, in a container without a screen. What the shaders became is kept for all worktrees, so only the first run takes minutes.
+const boxes = [];
+function drawn(size, words) {
+	const box = `film-${process.pid}-${boxes.length}`, kept = join(shared, 'film-drawn');
+	mkdirSync(kept, {recursive: true});
+	boxes.push(box);
+	return Object.assign(spawn('docker', ['run', '--rm', '--init', '--name', box, '--cpus', process.env.CORES ?? '6', '--cpu-shares', '256', '-v', `${work}:/work:ro`, '-v', `${kept}:/kept`, '-v', `${mine}:/out`, '-e', 'MESA_SHADER_CACHE_DIR=/kept', '--entrypoint', 'sh', 'godot-drawn', '-c',
+		'mkdir -p /tmp/g /kept/godot /root/.local/share/godot && cp -r /kept/godot /root/.local/share/godot/app_userdata; cp -r /work/game /work/project.godot /tmp/g && cd /tmp/g && godot --headless --import > /dev/null 2>&1; screen=$1; shift; exec xvfb-run -a -s "-screen 0 ${screen}x24" godot --rendering-driver vulkan "$@"', 'sh', size, ...words], {stdio: ['ignore', 'pipe', 'pipe']}), {box});
+}
+const end = () => { children.forEach(c => c.kill('SIGKILL')); if (boxes.length) spawnSync('docker', ['rm', '-f', ...boxes]); };
 let failed = false;
 try {
 	await run();
@@ -352,7 +368,7 @@ try {
 	failed = true;
 	console.log('FAILED:', e.message);
 }
-children.forEach(c => c.kill('SIGKILL'));
+end();
 free();
 if (shots.length) {
 	mkdirSync(join(root, 'reference'), {recursive: true});

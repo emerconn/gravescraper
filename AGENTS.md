@@ -30,7 +30,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - This repo is public. Keep private details out of code, docs and commits.
 - This is a personal project. Use only the tools set up in this repo and the user's personal accounts, never anything connected to work.
 - Screenshots the user mentions are the newest `Screenshot*.png` in `~/Desktop`.
-- **Never disturb the user's desktop.** The user plays and works on this computer while you test, and an app that starts pulls the user out of the full-screen terminal. So never open the app or a window unless the user has said so: `film.mjs` opens the app, and refuses while the file `no-windows` is in the shared `.git` folder. The app only starts from inside `~/neldevsrc`. Always run the app silent (`--audio-driver Dummy`), never take the real mouse or the clipboard, and close every app you started. The suites run in Docker without a window.
+- **Never disturb the user's desktop.** The user plays and works on this computer while you test, and an app that starts pulls the user out of the full-screen terminal. So never open the app or a window unless the user has said so: `film.mjs` opens the app, but while the file `no-windows` is in the shared `.git` folder, the processor draws the pictures in Docker, without a window and without frame rates. The app only starts from inside `~/neldevsrc`. Always run the app silent (`--audio-driver Dummy`), never take the real mouse or the clipboard, and close every app you started. The suites run in Docker without a window.
 - One bug report usually means a whole class of bug: check every gun, every zombie, every surface.
 - Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
 - **You only ever see the player's arms and hands, never where an arm ends.** The shoulders hang just behind the eyes, whichever way you look (`socket` in `limbs.gd`).
@@ -58,7 +58,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 |---|---|---|
 | [floors](notes/floors.md) | Floors: how a floor is planned, built, remembered and won | `arena` `floors` `mason` `memory` `vigil` `dressing` `shell` `rig` `vents` `goals` |
 | [surfaces](notes/surfaces.md) | What everything solid looks like: the one shader for the world, and what floors and walls are laid out of | `paint` `laid` `pools` |
-| [light](notes/light.md) | Light: lamps, windows, neon, shadows and fog. Read this before you add a light | `mist` `light.gdshaderinc` |
+| [light](notes/light.md) | Light: lamps, windows, neon, shadows, bounce and fog. Read this before you add a light | `mist` `bounce` `light.gdshaderinc` |
 | [crane](notes/crane.md) | The floor that leans, and the one that hangs from a crane | `lean` `crane` `mast` `crane_look` |
 | [outside](notes/outside.md) | Everything outside: the city, lightning, the KABOOM and the street. And how all colours come out | `city` `bolt` `kaboom` `street` `film` |
 | [edge](notes/edge.md) | The edge of the tower: hanging, leaning out, pushing enemies over, and enemies who climb back up | `edge` `tread` `wrist` `ledge` `brink` `peer` `debt` `strewn` `hook` |

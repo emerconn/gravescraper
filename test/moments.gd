@@ -4,7 +4,7 @@
 #   AT=61f86e4 SIZE=... OUT=... node test/film.mjs test/moments.gd          the same of the game as the game was at that commit
 #   ONLY=2,3 RUNS=0 SIZE=... OUT=... node test/film.mjs test/moments.gd     only the named moments, which look the same as in a full run, and no numbers
 #   node test/compare.mjs /tmp/before /tmp/after /tmp/sheet.png             side by side, and how much each has changed
-#   ONLY=2 SOFT=1 SIZE=1200x750x1 node test/film.mjs test/moments.gd        a look without the graphics chip: no numbers
+#   ONLY=2 NO_WINDOW=1 SIZE=800x500x1 node test/film.mjs test/moments.gd      without a window, drawn by the processor: no numbers
 # Each moment has a separate page (film.mjs) and begins with `on`. A new moment goes at the end, with a new number.
 var wait := func(secs: float) -> void: await get_tree().create_timer(secs).timeout
 get_tree().process_frame.connect(func() -> void: # no announcement across the middle of the picture

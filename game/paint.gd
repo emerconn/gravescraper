@@ -40,6 +40,8 @@ uniform vec3 soiled = vec3(0.0); // blood on the player's clothes and boots, how
 varying vec3 spot; // where on the gun or on the piece of clothing, in metres
 uniform vec4 pale = vec4(1.0); // this body's own skin,
 uniform vec4 dyed = vec4(1.0); // and cloth
+global uniform sampler2D bounced : filter_linear, repeat_disable; // this floor from above: the light that comes from all sides there, and how much of the sky (bounce.gd)
+global uniform vec4 bounce_at; // y: how high this floor lies, w: how much of that counts
 global uniform vec4 mirrored; // how much of the city wet things here mirror, and how much of the city burns (city.gd)
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
@@ -336,7 +338,13 @@ void fragment() {
 	EMISSION = shine;
 	METALLIC = metal;
 	ROUGHNESS = rough;
-	// NEXT: light of our own that stops at walls. IRRADIANCE = vec4(lit / shut, shut) adds the light to the air's light and takes the air's light away where no sky is.
+	vec3 here_ = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, faces = mat3(INV_VIEW_MATRIX) * NORMAL;
+	float counts = bounce_at.w * step(abs(here_.y - bounce_at.y - 2.8), 3.1);
+	if (counts > 0.0) { // light that bounces, instead of the air's light where no sky is
+		vec4 around = texture(bounced, (here_.xz + faces.xz * 0.6 + 32.0) / 128.0);
+		float shut = counts * clamp(1.0 - around.a * (0.65 + 0.35 * faces.y), 0.15, 1.0);
+		IRRADIANCE = vec4(around.rgb * counts / shut, shut);
+	}
 	ALBEDO = to_light(ALBEDO);
 	EMISSION = to_light(EMISSION);
 	RADIANCE.rgb = to_light(RADIANCE.rgb);

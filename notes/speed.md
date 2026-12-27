@@ -28,4 +28,4 @@ paths:
 | File | What the file does |
 |---|---|
 | `game/bits.gd` | Blood, sparks, earth, fire and smoke: every burst in one mesh, moved by a shader. |
-| `test/film.mjs` | Stages a moment and photographs the moment on the real graphics chip. |
+| `test/film.mjs` | Stages a moment and photographs the moment on the real graphics chip, or without a window with the processor. |

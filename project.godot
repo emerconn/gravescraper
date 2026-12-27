@@ -40,3 +40,11 @@ mirrored={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+bounce_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bounced={
+"type": "sampler2D",
+"value": ""
+}

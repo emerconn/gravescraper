@@ -60,6 +60,7 @@ const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
 const Target := preload("res://game/target.gd")
 const Pools := preload("res://game/pools.gd")
+const Bounce := preload("res://game/bounce.gd")
 const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -276,6 +277,7 @@ var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all splats at once, because each separate splat costs time
 var splat_count := 0
 var pools := Pools.new(self) # the blood on this floor
+var bounce := Bounce.new(self) # the light that bounces there
 var playing := false # not paused
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
 var loaded := false # the first picture is there
@@ -1483,6 +1485,7 @@ static func matte(color: Color) -> Paint:
 # (the group "bare"), where the player would never see the shadow. Far off the shadows fade away.
 func stop_at_walls(node: Node) -> void:
 	if node is OmniLight3D or node is SpotLight3D:
+		bounce.lights.append(node)
 		shade.call_deferred(node) # once the lamp knows how far the lamp reaches
 
 func shade(lamp: Variant) -> void:
@@ -1658,6 +1661,7 @@ func _physics_process(delta: float) -> void:
 	if get_tree().paused or over:
 		return
 	pools.step(delta)
+	bounce.step(delta)
 	if coop:
 		coop.step(delta)
 	for p in get_tree().get_nodes_in_group("pickups"):
@@ -2065,6 +2069,7 @@ func come_to(site: Mason.Site) -> Node3D:
 # Which building the player is in, and what the rain needs to know about the building.
 func settle_in() -> void:
 	pools.moves_in()
+	bounce.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
