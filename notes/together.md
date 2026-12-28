@@ -83,6 +83,7 @@ Up to four players in one tower, each in a separate game that shows the same fig
 
 ## Testing with friends
 
+- **Real apps that host and join**, on Windows, Linux and Mac: `test/friends.mjs` ([host](host.md)).
 - **Suites** are in [tests](tests.md). `shows` is for what one player does, `amid` for a friend who comes in the middle of an event, `climb` stops the line on purpose (`bad_line`): while the line doesn't stop, nobody ever jumps.
 - **Two games without a window:** `Gravescraper --headless -- --host` prints the code once the router has answered, and `Gravescraper --headless -- --join=grave-…` joins. Without a mouse the games stay in the menu, where the room works all the same.
 - **As in two homes**, with two containers that each have an address: `docker network create two`, then in one terminal `docker run --rm --network two -v "$PWD":/game godot-arm -- --host` and in the other `docker run --rm --network two -v "$PWD":/game godot-arm -- --join=grave-…`.

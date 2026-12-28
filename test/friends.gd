@@ -1,0 +1,181 @@
+extends Node
+# Plays the real app like a player with a mouse and a keyboard, for test/friends.mjs, which builds a copy of the game with this script inside. One app hosts and
+# the other apps join, all with a click on the button in the grave: the crash of 0.2.0 was in what came right after that click, and only in a release app.
+#   Gravescraper -- --friends=host [--guests=3] [--hunters=2] [--reach=1.2.3.4]     presses PLAY WITH FRIENDS and prints the code, walks, and sees the
+#                                                        enemies of so many guests die. `reach`: an address the guests come in by
+#   Gravescraper -- --friends=guest --code=grave-...     presses JOIN WITH A COPIED CODE, sees the host move, and shoots an enemy until the enemy is dead.
+#                                                        With --looks=1 the guest doesn't shoot: one picture a second is too little for aiming
+# Each line of the script begins with FRIENDS, and FINE means that all went well.
+
+const Net := preload("res://game/net.gd")
+const PREY := "runner" # no runner comes in the first seconds of floor 1, so a runner is the enemy that the guest has made
+
+var who := ""
+var way := "" # the host walks in a square, from when the guests may come until the last guest has gone,
+var next := 0 # and turns then
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	who = option("friends")
+	if who:
+		play()
+
+func _process(_delta: float) -> void:
+	if way and Time.get_ticks_msec() > next:
+		next = Time.get_ticks_msec() + 900
+		Input.action_release(way)
+		way = {forward = "right", right = "back", back = "left", left = "forward"}[way]
+		Input.action_press(way)
+
+func option(key: String) -> String:
+	for said in OS.get_cmdline_user_args():
+		if said.begins_with("--%s=" % key):
+			return said.get_slice("=", 1)
+	return ""
+
+func say(what: String) -> void:
+	print("FRIENDS %.1f %s: %s" % [Time.get_ticks_msec() / 1000.0, who, what])
+
+func play() -> void:
+	var wrong: String = await hosts() if who == "host" else await joins()
+	say(wrong if wrong else "FINE")
+	if who == "host" and not wrong: # the host goes last
+		await sees(func(a) -> bool: return a.coop.mates.is_empty(), 90)
+	say("GOES")
+	if wrong:
+		get_tree().quit(1)
+	else:
+		game().quit()
+
+# The game of now: joining builds another one.
+func game() -> Node3D:
+	return get_tree().current_scene as Node3D
+
+# Whether something comes true in time.
+func sees(what: Callable, secs: float) -> bool:
+	var end := Time.get_ticks_msec() + secs * 1000
+	while Time.get_ticks_msec() < end:
+		if is_instance_valid(game()) and game().is_node_ready() and game().loaded and what.call(game()):
+			return true
+		await get_tree().process_frame
+	return false
+
+func hosts() -> String:
+	if not await sees(func(_a) -> bool: return true, 240):
+		return "the game never got ready"
+	if option("reach"):
+		game().hud.console.run("address " + option("reach"))
+	if not await press("PLAY WITH FRIENDS"):
+		return "no button to host with"
+	if not await sees(func(a) -> bool: return a.coop and a.coop.net.is_in() and not Net.Host.us.asks, 30):
+		return "hosting never began"
+	say("CODE " + game().coop.net.invites())
+	enters()
+	way = "forward"
+	var guests := maxi(int(option("guests")), 1)
+	var hunters := int(option("hunters")) if option("hunters") else guests
+	var came := {many = 0, here = []} # a guest who comes late may get the number of a guest who has gone
+	var prey := {} # the enemies that the guests have made
+	var died := func(a) -> int: return prey.keys().filter(func(tag: Variant) -> bool: return not a.coop.roll.has(tag)).size()
+	var well := await sees(func(a) -> bool:
+		for id in a.coop.mates:
+			if id not in came.here:
+				came.many += 1
+				say("guest number %d came, as player %d" % [came.many, id + 1])
+		came.here = a.coop.mates.keys()
+		for e in a.coop.roll.values():
+			if e.kind == PREY:
+				prey[e.tag] = true
+		return came.many >= guests and died.call(a) >= hunters, 400)
+	return "" if well else "%d of %d guests came, and %d of %d enemies of the guests died" % [came.many, guests, died.call(game()), prey.size()]
+
+func joins() -> String:
+	if not await sees(func(_a) -> bool: return true, 240):
+		return "the game never got ready"
+	var alone := game().get_instance_id()
+	say("presses JOIN")
+	if not await press("JOIN WITH A COPIED CODE", option("code")):
+		return "no button to join with"
+	if not await sees(func(a) -> bool: return a.get_instance_id() != alone and a.coop and a.coop.net.is_in() and not a.coop.waiting and a.coop.mates.size() > 0, 240):
+		return "not in the room: " + (game().coop.net.refused if game() and game().coop else "no room")
+	say("is in the room")
+	enters()
+	var host: Node3D = game().coop.mates.get(game().coop.net.runs_room())
+	if not host:
+		return "the host isn't there"
+	var from := host.position
+	if not await sees(func(_a) -> bool: return is_instance_valid(host) and host.position.distance_to(from) > 1.0, 60):
+		return "the host never moved"
+	say("saw the host move")
+	if not option("looks"):
+		var wrong := await hunts()
+		if wrong:
+			return wrong
+	var end := Time.get_ticks_msec() + 5000
+	await sees(func(_a) -> bool: return Time.get_ticks_msec() > end, 10)
+	return "" if game().coop and game().coop.net.is_in() and game().coop.mates.size() > 0 else "the line broke"
+
+# Makes an enemy, and shoots until the enemy is dead.
+func hunts() -> String:
+	if not await sees(func(a) -> bool: return a.wave > 0, 60): # without a wave the floor would be over with the first dead enemy
+		return "no enemies came"
+	game().hud.console.run("give smg 2") # hits also when a computer without a graphics chip only draws three pictures a second
+	game().hud.console.run("spawn " + PREY)
+	var prey: Node3D = null
+	for e in game().coop.roll.values():
+		prey = e if e.kind == PREY else prey
+	if not prey:
+		return "no enemy to shoot at"
+	var shot := await sees(func(a) -> bool:
+		if not is_instance_valid(prey) or prey.health <= 0:
+			return true
+		aims(a.player, prey.position + Vector3.UP * (0.3 if prey.crawling else 1.1))
+		Input.action_press("shoot")
+		return false, 90)
+	Input.action_release("shoot")
+	if not shot:
+		return "the enemy never died"
+	say("shot the enemy")
+	return ""
+
+# Out of the grave, without the mouse: on one computer only one of the apps can have the mouse.
+func enters() -> void:
+	game().need_mouse = false
+	game().hud.console.run("god")
+	game().hud.console.run("ammo")
+
+func aims(p: Node3D, at: Vector3) -> void:
+	var to: Vector3 = at - p.camera.global_position
+	p.rotation.y = atan2(-to.x, -to.z) - p.drift.y
+	p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length()) - p.drift.x
+
+# A click on a button in the grave. The code comes out of the clipboard, or without a screen, where there's no clipboard, from here.
+func press(text: String, code := "") -> bool:
+	var g = game().hud.grave
+	if not await sees(func(_a) -> bool: return g.is_written() and g.landed and g.spots.any(func(s: Dictionary) -> bool: return s.has("use") and s.name.text == text), 30):
+		return false
+	var spot: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.has("use") and s.name.text == text)[0]
+	if code and DisplayServer.get_name() == "headless":
+		spot.use = func() -> void:
+			Net.join(Net.reads(code))
+			game().start_over()
+	elif code:
+		DisplayServer.clipboard_set(code)
+	if not await sees(func(_a) -> bool: # the player's head follows the mouse, so the button moves a little
+		var e := InputEventMouseMotion.new()
+		e.position = g.eye.unproject_position(spot.name.global_position)
+		e.global_position = e.position
+		get_tree().root.push_input(e, true)
+		return is_same(g.over, spot), 20):
+		return false
+	click(g.eye.unproject_position(spot.name.global_position))
+	return true
+
+func click(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		get_tree().root.push_input(e, true)

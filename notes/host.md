@@ -3,6 +3,9 @@ paths:
   - "game/net.gd"
   - "game/host.gd"
   - "game/door.gd"
+  - "test/friends.gd"
+  - "test/friends.mjs"
+  - ".github/workflows/friends.yml"
 ---
 
 # One player hosts: the room, the code, the door in the router
@@ -16,11 +19,13 @@ One player's game is the server, and friends connect to that computer (the user,
 | `game/net.gd` | The line to the others: one message from each player 20 times a second (`PACE`), through the room of the host. And the code. |
 | `game/host.gd` | The room in the host's game: which players are here, which strangers get in, and passing on what everybody sends. |
 | `game/door.gd` | The host's address at home and on the internet, and the door in the router between the two (UPnP). |
+| `test/friends.mjs`, `test/friends.gd` | Real release apps host and join each other, on one computer or on three, and the player inside each app who clicks, walks and shoots. |
 
 ## Hosting and joining
 
 - **Hosting:** PLAY WITH FRIENDS in the grave opens the room (`host.gd`) in that player's game, asks the router for a door (`door.gd`, some seconds, on a thread) and then copies the code (`copy_code` in `arena.gd`).
 - **Joining:** the friend copies the message with the code and presses JOIN WITH A COPIED CODE. The friend's game starts again in that room, as the same tower.
+- **The restart waits for the end of the frame** (`start_over` in `arena.gd`): `reload_current_scene` takes the game out of the tree at once, and the code that called still wants the tree. In 0.2.0 the line after the click on JOIN was `get_viewport().set_input_as_handled()`, and every release app crashed there, on Windows (0xC0000005), Mac and Linux. The debug engine only prints an error, and no suite had pressed the button.
 - **A player who plays alone** has no open port and no thread.
 - **When the host leaves**, everybody goes on alone, where everybody is (`end` in `coop.gd`).
 - **The host's own game** joins the room like a friend's game, over 127.0.0.1. So for the rest of the code nobody is special, and the host leads only because the host is there first (`runs_room`).
@@ -46,3 +51,14 @@ One player's game is the server, and friends connect to that computer (the user,
 - **The first message of a line must never change** (`poll` in `net.gd`, `greet` in `host.gd`), or two versions can't read any more that the versions are different.
 - **The friend's game hangs up, never the room**, after "full", "old" or "gone" (`hear` in `net.gd`), and the room waits for that (`close`). A line that ends while something on the line is still unread takes the last words along (also in Godot: status 3 and nothing to read).
 - **Silence only counts while this computer listens** (`looked` in `host.gd`): after a sleep or a long stall the room would otherwise throw out the host's own game, and a friend would lead from then on.
+
+## Real apps on all systems (`test/friends.mjs`)
+
+- **Why:** the suites run in the debug engine on ARM Linux, where a fault only prints a line that ends a release app. A friend on Windows found the crash of 0.2.0 before any test did.
+- **What happens:** `test/friends.gd` goes into a copy of the app. The host clicks PLAY WITH FRIENDS and walks in a square. Each guest clicks JOIN WITH A COPIED CODE, sees the host move, makes a runner and shoots the runner dead, and the host has to see the runner die. A crash or an `ERROR` line makes the test red at once, a step that is never reached only the second time.
+- **Here, without a window, in 20 seconds:** `node test/friends.mjs build Mac`, then `A=build/friends/Gravescraper.app/Contents/MacOS/Gravescraper; node test/friends.mjs play $A $A`. Up to three guests. `AT=v0.2.0` in front of the first command takes an older game.
+- **After every push** (the workflow Build the game): Linux with Linux, and on one Windows machine Windows and Linux both ways round, with Linux in WSL 1, which shares the network. One Windows guest has a window and the real clipboard, and only looks, because without a graphics chip the game draws one picture a second. No Mac, because a release waits for that workflow, and GitHub has too few Macs: a job may wait for 15 minutes and is then cancelled (2026-12-28).
+- **All nine pairs, before a release** (the pull request becomes ready) **and by hand** (`gh workflow run friends.yml`, the workflow Play together on every system): three machines meet over Tailscale, every machine hosts once, and all three join. While the secrets `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` are missing, only Mac with Mac is tested instead. A cancelled run means that GitHub had no Mac. No key is stored: Tailscale trusts what GitHub says about the repo.
+- **"NO LINE"** is a warning and never red: Tailscale was down, and that says nothing about the game.
+- **Try the three-machine mode on one computer:** `PEERS="linux=127.0.0.1:9001 mac=127.0.0.1:9002 windows=127.0.0.1:9003"` in front of three `node test/friends.mjs everywhere <linux, mac or windows> $A`.
+- **Don't stop the clock before the first wave** in such a test: with the only enemy dead the floor counts as cleared, and floor 0 has no shop.

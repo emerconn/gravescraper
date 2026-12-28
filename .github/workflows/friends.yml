@@ -1,0 +1,111 @@
+name: Play together on every system
+
+# Mac, Windows and Linux host and join each other, all nine pairs (test/friends.mjs), once the user takes the release pull request out of draft, and by hand.
+# Not a part of "Build the game", because a release waits for that workflow, and GitHub has too few Macs: a job for a Mac may wait for 15 minutes and is then
+# cancelled (2026-12-28). A cancelled run says nothing about the game.
+on:
+  pull_request:
+    types: [ready_for_review] # never opened or synchronize: a draft would start runs then
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: friends-${{ github.ref }}
+  cancel-in-progress: true
+
+env: # git warns about the default branch name otherwise
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  build:
+    name: Build the apps for the tests
+    runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
+    outputs:
+      line: ${{ steps.line.outputs.there }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Get Godot
+        uses: ./.github/actions/godot
+      - name: Build the apps with the player of the tests inside
+        run: GODOT=~/godot node test/friends.mjs build
+      - name: Keep the apps for the tests
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Apps for the tests, path: build/friends, retention-days: 1, if-no-files-found: error}
+      - name: Is there a line between the machines?
+        id: line
+        env:
+          KEY: ${{ secrets.TS_OAUTH_CLIENT_ID && secrets.TS_AUDIENCE }}
+        run: |
+          [ "$KEY" ] && echo "there=yes" >> $GITHUB_OUTPUT || echo "::notice title=Mac with Windows and Linux not tested::The secrets TS_OAUTH_CLIENT_ID and TS_AUDIENCE are missing (notes/host.md)"
+
+  # Without a line between the machines.
+  mac:
+    needs: build
+    if: needs.build.outputs.line != 'yes'
+    name: Friends on a Mac
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Get the apps
+        uses: actions/download-artifact@v8.0.2
+        with: {name: Apps for the tests, path: apps}
+      - name: The Mac hosts, and the Mac joins
+        run: |
+          unzip -q apps/Gravescraper.zip -d apps
+          node test/friends.mjs play apps/Gravescraper.app/Contents/MacOS/Gravescraper apps/Gravescraper.app/Contents/MacOS/Gravescraper
+
+  # Three machines find each other over Tailscale, every machine hosts once, and all three join.
+  everywhere:
+    needs: build
+    if: needs.build.outputs.line == 'yes'
+    name: Friends everywhere (${{ matrix.me }})
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # Tailscale lets the machine in because GitHub says which repo the machine works for, so there's no key
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {me: linux, on: ubuntu-24.04, app: apps/Gravescraper.x86_64}
+          - {me: mac, on: macos-15, app: apps/Gravescraper.app/Contents/MacOS/Gravescraper}
+          - {me: windows, on: windows-2025, app: apps/Gravescraper.exe}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Get the apps
+        uses: actions/download-artifact@v8.0.2
+        with: {name: Apps for the tests, path: apps}
+      - name: Make the app ready
+        shell: bash
+        run: |
+          case ${{ matrix.me }} in
+            linux) chmod +x ${{ matrix.app }} ;;
+            mac) unzip -q apps/Gravescraper.zip -d apps ;;
+            windows) netsh advfirewall set allprofiles state off ;; # or nobody gets in
+          esac
+      - name: Get a line to the other machines
+        id: line
+        continue-on-error: true # no line says nothing about the game
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          hostname: friends-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.me }}
+          log-mode: quiet
+      - name: Every machine hosts once, and all three join
+        shell: bash
+        env:
+          FRIENDS: friends-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          if [ "${{ steps.line.outcome }}" = success ]; then node test/friends.mjs everywhere ${{ matrix.me }} ${{ matrix.app }}
+          else echo "::warning title=Not tested::NO LINE: Tailscale didn't let this machine in. That says nothing about the game."; fi
