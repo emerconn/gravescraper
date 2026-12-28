@@ -998,7 +998,7 @@ func into(what: String) -> void:
 				load("res://game/staff.gd").new(p, 0, p.global_transform)
 		"box", "jaws", "haul", "tug":
 			if not is_instance_valid(box) or box.get_parent() != a.level:
-				box = a.stand("box", "", a.level.to_local(ahead(1.6)), p.rotation.y, 0.0)
+				box = a.yard.stand("box", "", a.level.to_local(ahead(1.6)), p.rotation.y, 0.0)
 				await steps(70)
 			if p.holds.can_you(p.Holds.USE) and a.shop == box:
 				Input.action_press("use")

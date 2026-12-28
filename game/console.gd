@@ -225,7 +225,7 @@ func run(line: String) -> String:
 				return "Not while the stairs are open"
 			var mystery_box: Node3D = arena.mystery()
 			if not mystery_box:
-				mystery_box = arena.stand("box", "", arena.level.to_local(before_you()), p.rotation.y, 0.0)
+				mystery_box = arena.yard.stand("box", "", arena.level.to_local(before_you()), p.rotation.y, 0.0)
 				mystery_box.position.y = 0
 			p.position = mystery_box.to_global(Vector3(0.3, 0.05, 1.35))
 			p.rotation.y = mystery_box.global_rotation.y

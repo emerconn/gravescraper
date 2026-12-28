@@ -146,7 +146,7 @@ func start(from: Node3D = null) -> void:
 	arena.mason.due = INF
 	arena.mason.other = {}
 	arena.mason.forget()
-	arena.market.clear()
+	arena.yard.market.clear()
 	arena.vigil = null
 	if arena.goal: # the goal of this floor doesn't matter any more
 		arena.goal.process_mode = PROCESS_MODE_DISABLED

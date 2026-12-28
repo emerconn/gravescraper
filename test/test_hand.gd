@@ -87,7 +87,7 @@ func pairs(a, p) -> void:
 	engine.add_child(engine.rigs[0])
 	a.game.add_child(engine)
 	engine.position = Vector3(18, 0, 15)
-	var box: Node3D = a.stand("box", "", Vector3(18, 0, 21.6), PI, 0.0)
+	var box: Node3D = a.yard.stand("box", "", Vector3(18, 0, 21.6), PI, 0.0)
 	await frames(70)
 	var bug := func() -> Node3D:
 		var l = a.Leech.new()
@@ -99,7 +99,7 @@ func pairs(a, p) -> void:
 		return l
 	# Each hold, as the hold begins in the game: the hold asks first, or other code asks for the hold.
 	you(a, p)
-	var smith: Node3D = a.stand("bench", "", p.position - p.basis.z * 1.5, p.rotation.y, 0.0)
+	var smith: Node3D = a.yard.stand("bench", "", p.position - p.basis.z * 1.5, p.rotation.y, 0.0)
 	var starts := {
 		suit = func() -> void:
 			if p.holds.can_you(Holds.USE):
@@ -425,7 +425,7 @@ func taking_hold(a, p) -> void:
 	clear(a)
 	a.alive = 50
 	e = dummy(a, p.position - p.basis.z.rotated(Vector3.UP, 0.45) * 1.15)
-	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.55), p.rotation.y, 0)
+	var crate = a.yard.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.55), p.rotation.y, 0)
 	a.cash = 100000
 	p.weapon().reserve = 0
 	await frames(60)
@@ -847,7 +847,7 @@ func right_before_wall(a, p) -> void:
 	a.alive = 50
 	a.cash = 100000
 	p.weapon().reserve = 0
-	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.55), p.rotation.y, 0)
+	var crate = a.yard.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.55), p.rotation.y, 0)
 	await frames(60)
 	check(p.grabs.what == "shop", "a crate of ammo right before you")
 	var e = dummy(a, p.position - p.basis.z * 0.9)

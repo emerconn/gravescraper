@@ -90,7 +90,7 @@ func ring(a, p) -> void:
 	await cleared_boss(a, p)
 	check(is_instance_valid(a.toll) and a.next != null, "a dead boss's bell hangs there, next to the stairs up")
 	check(p.grabs.tag().begins_with("[V]"), "and the bell's tag says what the bell does: %s" % p.grabs.tag())
-	check(a.path(p.position, a.stairs_foot()).size() > 1 and a.path(p.position, a.coffins[1].global_position + a.coffins[1].global_basis.z * 2).size() > 0, "nothing is cut off by the bell")
+	check(a.path(p.position, a.stairs_foot()).size() > 1 and a.path(p.position, a.yard.coffins[1].global_position + a.yard.coffins[1].global_basis.z * 2).size() > 0, "nothing is cut off by the bell")
 	Input.action_press("melee")
 	await frames(3)
 	Input.action_release("melee")

@@ -1225,10 +1225,10 @@ func encounter(a, which: String) -> bool:
 				await frames(27)
 				assert("stone_step" in a.heard)
 			else:
-				a.deal_coffins()
+				a.yard.deal_coffins()
 				await frames(105)
 				assert("coffin_open" in a.heard)
-				a.coffins.front().sink()
+				a.yard.coffins.front().sink()
 			var step: int = a.heard.get("stone_step", -1)
 			var lid: int = a.heard.get("coffin_open", -1)
 			a.go_to_floor(2)
@@ -1486,7 +1486,7 @@ func encounter(a, which: String) -> bool:
 			a.timer = INF
 			a.to_spawn = 0
 			await frames(5)
-			a.open_market()
+			a.yard.open_market()
 			await frames(187)
 			var lid = a.level.get_node("target")
 			p.guns.assign([a.Guns.make("rifle")])
@@ -1510,7 +1510,7 @@ func encounter(a, which: String) -> bool:
 		"bench":
 			p.guns.assign([a.Guns.make("rifle", 0, "urn")])
 			p.equip(0)
-			var shop = a.stand("bench", "", p.position + Vector3(0, 0, -1.55), 0.0, 0.0)
+			var shop = a.yard.stand("bench", "", p.position + Vector3(0, 0, -1.55), 0.0, 0.0)
 			a.cash = 90000
 			await frames(45)
 			shop.use()
@@ -1546,7 +1546,7 @@ func encounter(a, which: String) -> bool:
 			await frames(45)
 			assert("gun_up" in a.heard and not p.holds.has("bench") and not p.weapon().extras and not p.weapon().fit)
 		"patch_up":
-			var cabinet = a.stand("heal", "", p.position + Vector3(0, 0, -1.6), 0.0, 0.0)
+			var cabinet = a.yard.stand("heal", "", p.position + Vector3(0, 0, -1.6), 0.0, 0.0)
 			await frames(82)
 			p.health = p.max_health - 58
 			a.cash = cabinet.price()
@@ -1559,7 +1559,7 @@ func encounter(a, which: String) -> bool:
 			await frames(21)
 			assert(a.heard.bandage == patched and "lot" in a.heard)
 		"shelf":
-			var machine = a.stand("soda", "", p.position + Vector3(0, 0, -1.7), 0.0, 0.0)
+			var machine = a.yard.stand("soda", "", p.position + Vector3(0, 0, -1.7), 0.0, 0.0)
 			p.rotation.y = 0.4
 			await frames(60)
 			a.cash = 90000
@@ -1579,7 +1579,7 @@ func encounter(a, which: String) -> bool:
 			assert("can_tray" not in a.heard and "can_tab" in a.heard and "drink" in a.heard and "crumple" in a.heard, str(a.heard.keys()))
 			a.wave = 6
 			p.position = Vector3(18.1, 0, 17.5)
-			a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
+			a.yard.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
 			await create_timer(1.1).timeout
 			Input.action_press("use")
 			await create_timer(0.12).timeout
@@ -2146,7 +2146,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(0.24).timeout
 			assert(not get_node_count_in_group("playing_scaled_pipe"))
 		"box":
-			var box = a.stand("box", "", p.position + Vector3.FORWARD * 1.55, 0.0, 0.0)
+			var box = a.yard.stand("box", "", p.position + Vector3.FORWARD * 1.55, 0.0, 0.0)
 			a.cash = 0
 			await frames(42)
 			assert(box.price() > 0 and "lot" not in a.heard)
@@ -2177,7 +2177,7 @@ func encounter(a, which: String) -> bool:
 			a.wave = 6
 			a.cash = 9999
 			p.position = Vector3(18.1, 0, 17.5)
-			a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
+			a.yard.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
 			await create_timer(1.1).timeout
 			Input.action_press("use")
 			await create_timer(0.13).timeout
@@ -2932,7 +2932,7 @@ func encounter(a, which: String) -> bool:
 			p.click = 0.08
 			await create_timer(1.8).timeout
 		"press":
-			var m = a.stand("pap", "", p.position + Vector3(0, 0, -3), 0.0, 0.0)
+			var m = a.yard.stand("pap", "", p.position + Vector3(0, 0, -3), 0.0, 0.0)
 			a.cash = 99999
 			await create_timer(1.1).timeout
 			m.use()

@@ -2303,7 +2303,7 @@ func reach() -> void:
 	a.to_spawn = 5
 	var p = a.player
 	p.god = true
-	var box: Node3D = a.stand("box", "", Vector3(18, 0, 12), 0.0, 0.0)
+	var box: Node3D = a.yard.stand("box", "", Vector3(18, 0, 12), 0.0, 0.0)
 	p.position = Vector3(18.1, 0, 13.5 + who * 6)
 	p.rotation.y = 0
 	var mate := func(): return a.coop.mates.values()[0]
@@ -2786,7 +2786,7 @@ func fallen() -> void:
 		a.player.god = true
 	await all_at("in the dark")
 	check(a.wave == 3 and a.is_dark() and a.level.position.y == 12, "both are down there, and the floor is dark for both (%d, %s)" % [a.wave, a.is_dark()])
-	check(get_nodes_in_group("shops").all(func(s) -> bool: return s.waits or not a.level.is_ancestor_of(s)) and a.coffins.is_empty(), "with nothing for sale and nothing to win for the player who came")
+	check(get_nodes_in_group("shops").all(func(s) -> bool: return s.waits or not a.level.is_ancestor_of(s)) and a.yard.coffins.is_empty(), "with nothing for sale and nothing to win for the player who came")
 	check(a.Mason.site_of(a.level).note.size() > 0 and a.player.last.fallen <= 1, "the floor is the floor ONE had left")
 	check(await until(func() -> bool: return a.next != null, 24), "the stairs come down for both")
 	await wait(2.5)
@@ -3312,7 +3312,7 @@ func called() -> void:
 		await wait(0.1)
 	check(await until(func() -> bool: return a.next != null, 5), "the zombies are dead in time")
 	await wait(0.5)
-	check(R.won and a.picks == 2, "and each may take one more coffin (%d)" % a.picks)
+	check(R.won and a.yard.picks == 2, "and each may take one more coffin (%d)" % a.yard.picks)
 	# And over the stairs. The seed says that zombies walk there; here the test makes sure
 	if not R.above.stay:
 		R.above.begin(3, 4.5, true)
@@ -3829,7 +3829,7 @@ func friends_join(scenes: Array) -> void:
 		if name == "the current is back":
 			check(await until(func() -> bool: return get_node_count_in_group("playing_idle_motor") == 3, 4), "all three generators hum on each machine")
 		if name == "a won bell":
-			check(a.picks == 2 and a.coffins.size() == 3, "%s: one more coffin for each (%d)" % [name, a.picks])
+			check(a.yard.picks == 2 and a.yard.coffins.size() == 3, "%s: one more coffin for each (%d)" % [name, a.yard.picks])
 		await all_at("done " + name)
 		if who == 1:
 			a.free()
@@ -3859,5 +3859,5 @@ func whole_game() -> Dictionary:
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
-		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.picks if a.next else 0,
+		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.yard.picks if a.next else 0,
 	}

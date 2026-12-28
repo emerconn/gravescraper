@@ -41,10 +41,10 @@ static func spot(arena: Node3D) -> Vector3:
 	var p: Vector3 = arena.player.position
 	var view: Vector3 = (-arena.player.basis.z * FLAT).normalized()
 	var way: Array = arena.path(p, arena.stairs_foot()).map(func(c: Vector2i) -> Vector3: return arena.cell_center(c.x, c.y))
-	var stands: Array = arena.market.map(func(m: Array) -> Vector3: return m[2]) + arena.get_tree().get_nodes_in_group("shops").filter(func(s: Node3D) -> bool: return s.get_parent() == arena.level).map(func(s: Node3D) -> Vector3: return s.position)
+	var stands: Array = arena.yard.market.map(func(m: Array) -> Vector3: return m[2]) + arena.get_tree().get_nodes_in_group("shops").filter(func(s: Node3D) -> bool: return s.get_parent() == arena.level).map(func(s: Node3D) -> Vector3: return s.position)
 	stands = stands.filter(func(at: Vector3) -> bool: return at.is_finite())
 	for k in 3: # and where you stand to look at the coffins
-		stands.append(arena.by_stairs(arena.ALTAR.x + (k - 1) * 1.6, arena.ALTAR.y - 1.9))
+		stands.append(arena.by_stairs(arena.yard.ALTAR.x + (k - 1) * 1.6, arena.yard.ALTAR.y - 1.9))
 	var ground: float = arena.floor_y(arena.wave)
 	var best := -INF
 	var found: Vector3 = arena.by_stairs(1.3, 8.6)

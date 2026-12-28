@@ -50,7 +50,7 @@ func fresh(a, p, wave := 6) -> Node3D:
 	p.fall.how = ""
 	p.dodging = 0.0
 	p.down = false
-	var box: Node3D = a.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
+	var box: Node3D = a.yard.stand("box", "", Vector3(18, 0, 16), 0.0, 0.0)
 	stand_at(a, p, Vector3(18.1, 0, 17.5))
 	p.rotation.y = 0 # looking at the box
 	await frames(70)

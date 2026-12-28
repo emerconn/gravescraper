@@ -208,8 +208,8 @@ func past(a, p) -> void:
 	# Up the stairs.
 	a.floor_cleared()
 	await frames(150)
-	var left: int = a.coffins.size() - 1
-	a.coffin_taken(a.coffins[1]) # the others sink
+	var left: int = a.yard.coffins.size() - 1
+	a.yard.coffin_taken(a.yard.coffins[1]) # the others sink
 	await frames(30)
 	for e in fighters: # where the bodies lie by now
 		if is_instance_valid(e):
@@ -305,7 +305,7 @@ func past(a, p) -> void:
 	var money: int = a.score
 	a.slay_all()
 	await frames(5)
-	check(a.score - money <= can * 10 and a.market.is_empty() and a.coffins.is_empty(), "the dead pay next to nothing, and there's nothing to be had (%d)" % (a.score - money))
+	check(a.score - money <= can * 10 and a.yard.market.is_empty() and a.yard.coffins.is_empty(), "the dead pay next to nothing, and there's nothing to be had (%d)" % (a.score - money))
 	check(a.next != null, "when the zombies are dead again, the next floor comes")
 	check(Mason.site_of(a.next).note.get("number", 0) == 3, "and that one remembers you too")
 	await frames(200)
@@ -444,7 +444,7 @@ func dark(a, p) -> void:
 	check(least > 2.6, "and between the zombies' eyes and feet were at least %.1f seconds" % least)
 	check(site.box.gaping and not site.box.lid.visible, "one zombie out of the coffin")
 	await frames(60)
-	check(a.market.is_empty() and a.coffins.is_empty() and get_nodes_in_group("shops").all(func(s): return not a.level.is_ancestor_of(s)), "there are only the stairs, nothing to buy and no coffins")
+	check(a.yard.market.is_empty() and a.yard.coffins.is_empty() and get_nodes_in_group("shops").all(func(s): return not a.level.is_ancestor_of(s)), "there are only the stairs, nothing to buy and no coffins")
 	await frames(120)
 	a.enter_next()
 	a.timer = INF

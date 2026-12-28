@@ -2057,10 +2057,10 @@ func drones() -> void:
 	# From the stand
 	a.wave = 1
 	a.cash = 100000
-	a.open_market()
+	a.yard.open_market()
 	var sized := []
 	for thing: String in a.Shop.Kit.ALL: # on the plinth every pocket item has to have a size, or the item is drawn endlessly big, and nobody sees the item
-		var plinth = a.stand("kit", thing, Vector3(18, 0, 18), 0.0, 0.0)
+		var plinth = a.yard.stand("kit", thing, Vector3(18, 0, 18), 0.0, 0.0)
 		await frames(2)
 		var wrong: Array = plinth.find_children("*", "Node3D", true, false).filter(func(n: Node3D) -> bool: return not n.global_transform.is_finite())
 		if wrong:
@@ -2337,7 +2337,7 @@ func toys() -> void:
 	check(got.slice(0, 5) == ["drone", "kamikaze", "pit", "judge", "mech"] and got[6] == "apache", "something new after each of the first floors %s" % [got])
 	a.wave = 3
 	a.cash = 0
-	a.open_market()
+	a.yard.open_market()
 	var stand = get_nodes_in_group("shops").filter(func(x): return x.kind == "kit")[0]
 	check(stand.price() == 0 and stand.item == "pit", "and the first one is free")
 	stand.use()
@@ -4193,7 +4193,7 @@ func two_ways(a, p) -> void:
 				stands[s.kind] = s
 		match id:
 			"crowd": check(many == 33 and pays == 100, "FULL HOUSE: half as many again, and the zombies pay double (%d, $%d)" % [many, pays])
-			"restless": check(kinds.get("runner", 0) > 40 and a.picks == 2, "THE RESTLESS: most run, and you take two coffins (%d of 80)" % kinds.get("runner", 0))
+			"restless": check(kinds.get("runner", 0) > 40 and a.yard.picks == 2, "THE RESTLESS: most run, and you take two coffins (%d of 80)" % kinds.get("runner", 0))
 			"blackout":
 				a.cash = 0
 				var free: int = stands.kit.price()
@@ -5003,7 +5003,7 @@ func gore() -> void:
 		p.perks.clear()
 		p.guns.assign([a.Guns.make("pistol")])
 		p.equip(0)
-		a.open_market()
+		a.yard.open_market()
 		var stands := {}
 		for s in get_nodes_in_group("shops"):
 			if s.get_parent() == a.level:
@@ -5054,12 +5054,12 @@ func gore() -> void:
 			if c.is_in_group("shops"):
 				c.use()
 				taken += 1
-		check(taken == (2 if n == 5 else 1) and p.perks.size() == taken and a.coffins.is_empty(), "taking %d is free, and the rest go (%d)" % [taken, p.perks.size()])
+		check(taken == (2 if n == 5 else 1) and p.perks.size() == taken and a.yard.coffins.is_empty(), "taking %d is free, and the rest go (%d)" % [taken, p.perks.size()])
 		if n == 5:
 			a.cash = 100000
 			stands.gun[0].use()
 			check(p.guns.size() == 2 and p.weapon().id == stands.gun[0].item, "the stand sells a gun")
-			var machine = a.stand("pap", "", a.by_stairs(-7, 7), 0.0, 0.0)
+			var machine = a.yard.stand("pap", "", a.by_stairs(-7, 7), 0.0, 0.0)
 			var other: String = p.guns[0].id
 			for i in 2:
 				p.equip(1)
@@ -5130,16 +5130,16 @@ func gore() -> void:
 			await frames(2)
 			check(not sodas.cans[3].visible and sodas.blocked() == "That can is gone", "a can once taken never comes back into the machine")
 			stands.redeal[0].use()
-			check(a.deals == 1, "nothing to dig for once you've chosen")
+			check(a.yard.deals == 1, "nothing to dig for once you've chosen")
 	p.perks.clear()
 	a.wave = 3
-	a.open_market()
-	var first: Array = a.coffins.map(func(c): return c.item)
+	a.yard.open_market()
+	var first: Array = a.yard.coffins.map(func(c): return c.item)
 	a.cash = 1000
 	for s in get_nodes_in_group("shops"):
-		if s.kind == "redeal" and s.get_parent() == a.level and a.deals == 1:
+		if s.kind == "redeal" and s.get_parent() == a.level and a.yard.deals == 1:
 			s.use()
-	check(a.deals == 2 and a.cash == 750 and a.coffins.map(func(c): return c.item) != first, "digging again brings other coffins")
+	check(a.yard.deals == 2 and a.cash == 750 and a.yard.coffins.map(func(c): return c.item) != first, "digging again brings other coffins")
 	var rng := RandomNumberGenerator.new()
 	var lean := 0
 	for i in 400:
@@ -5497,7 +5497,7 @@ func wares() -> void:
 	p.guns[0].ammo = 1
 	p.guns[0].reserve = 7
 	p.equip(0)
-	var smith = a.stand("bench", "", p.position + Vector3(0, 0, 1.55), PI, 0.0)
+	var smith = a.yard.stand("bench", "", p.position + Vector3(0, 0, 1.55), PI, 0.0)
 	a.cash = 5000
 	p.rotation.y = PI
 	await frames(60)
@@ -9712,7 +9712,7 @@ func extras(a, p) -> void:
 	p.position = Vector3(18, 0, 3)
 	p.rotation.y = PI
 	p.camera.rotation.x = 0
-	var bench = a.stand("bench", "", Vector3(18, 0, 4.55), PI, 0.0)
+	var bench = a.yard.stand("bench", "", Vector3(18, 0, 4.55), PI, 0.0)
 	await frames(60)
 	a.cash = 10000
 	check(a.shop == bench and "Work on your" in bench.prompt(), "F at the bench is for the gun in your hands (%s)" % bench.prompt())

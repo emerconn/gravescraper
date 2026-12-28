@@ -28,7 +28,7 @@ static func stands(from: Node3D, bench: Vector3, turn: float) -> void:
 	for far: float in FAR:
 		var at := bench + way * far
 		var cell: Vector2i = from.cell_of(at)
-		if from.map.get(cell, " ") != "." or from.market.any(func(m: Array) -> bool: return m[2].is_finite() and m[2].distance_to(at) < 2.6):
+		if from.map.get(cell, " ") != "." or from.yard.market.any(func(m: Array) -> bool: return m[2].is_finite() and m[2].distance_to(at) < 2.6):
 			continue
 		var up: Vector3 = Vector3.UP * (from.floor_y(from.wave) + 1.5)
 		if from.ray(bench * Vector3(1, 0, 1) + way * 1.5 + up, at * Vector3(1, 0, 1) + up, from.WORLD):

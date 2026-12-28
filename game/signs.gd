@@ -306,7 +306,7 @@ func arrow_prize() -> Array:
 	return at_least([arena.Guns.ALL[prize.weapon].name, prize.global_position + Vector3.UP * 1.7, prize.color.lerp(Color.WHITE, 0.3), 4.0]) if is_instance_valid(prize) and prize.lying else []
 
 func arrow_stairs() -> Array: # closer than that the arrow would cover the stairs' signs
-	return at_least(["STAIRS", arena.stairs_foot(), hud.AMBER, 16.0 if arena.coffins else 4.0]) if arena.next else []
+	return at_least(["STAIRS", arena.stairs_foot(), hud.AMBER, 16.0 if arena.yard.coffins else 4.0]) if arena.next else []
 
 func arrow_limb() -> Array: # no player knows that a hand can go in, until the player has tried
 	var limb: Variant = me.graft.points_out()

@@ -301,7 +301,7 @@ func one_floor_down(a, p) -> void:
 	check(await until(func() -> bool: return a.vigil != null and a.vigil.awake.size() > 0, 2) and p.fall.how != "" and a.vigil.awake[0].e.position.distance_to(p.position) < 7, "a zombie lies before the player's boots, with glowing eyes (%s, %s)" % [p.fall.t, a.vigil.awake.map(func(w) -> float: return w.e.position.distance_to(p.position)) if a.vigil else a.vigil])
 	check(await until(func() -> bool: return a.alive > 0, 9), "the zombies get up again (%d of %d)" % [a.alive, a.vigil.left() if a.vigil else -1])
 	check(await until(func() -> bool: return p.fall.how == "", 3) and p.is_on_floor(), "and so did you")
-	check(a.coffins.is_empty() and a.market.is_empty() and a.to_spawn == 0, "nobody else comes, and there's no market")
+	check(a.yard.coffins.is_empty() and a.yard.market.is_empty() and a.to_spawn == 0, "nobody else comes, and there's no market")
 	# Up again, on your own feet
 	p.god = true
 	check(await until(func() -> bool: return a.next != null, 16), "after a while the stairs come down")
@@ -370,7 +370,7 @@ func both_of_you(a, p) -> void:
 		check(await until(func() -> bool: return a.wave == 2 or a.over, 6) and not a.over, "%s: and you're in (%.1f s)" % [what, last.t])
 		Input.action_release("forward")
 		Input.action_release("use")
-		check(a.cash < 400 and a.coffins.is_empty() and last.owed.has(3) and last.owed[3].left == 0, "the zombie was the last enemy, but the floor isn't cleared before the player is back (%d, %s)" % [a.cash, last.owed])
+		check(a.cash < 400 and a.yard.coffins.is_empty() and last.owed.has(3) and last.owed[3].left == 0, "the zombie was the last enemy, but the floor isn't cleared before the player is back (%d, %s)" % [a.cash, last.owed])
 		a.cash = 0
 		await frames(60)
 
@@ -383,8 +383,8 @@ func floor_you_left(a, p) -> void:
 	var had: int = a.cash
 	a.floor_cleared()
 	await frames(150)
-	check(a.cash == had and a.picks == 2 and a.coffins.size() == 3, "a boss is dead, and there are two coffins to take")
-	a.picks = 1
+	check(a.cash == had and a.yard.picks == 2 and a.yard.coffins.size() == 3, "a boss is dead, and there are two coffins to take")
+	a.yard.picks = 1
 	p.last.fallen = 1
 	await hangs(a, p)
 	check(await save(a, p), "you fall")
@@ -397,7 +397,7 @@ func floor_you_left(a, p) -> void:
 	a.timer = 0.0
 	check(await until(func() -> bool: return a.next != null, 3), "the stairs are open")
 	await frames(150)
-	check(a.cash == had and a.picks == 1 and a.coffins.size() == 3 and p.last.fallen == 2, "nobody pays you twice, and there's one coffin left for you (%d, %d, %d)" % [a.cash - had, a.picks, a.coffins.size()])
+	check(a.cash == had and a.yard.picks == 1 and a.yard.coffins.size() == 3 and p.last.fallen == 2, "nobody pays you twice, and there's one coffin left for you (%d, %d, %d)" % [a.cash - had, a.yard.picks, a.yard.coffins.size()])
 	# The boss, as badly hurt as before
 	a.free()
 	a = await new_game(true)

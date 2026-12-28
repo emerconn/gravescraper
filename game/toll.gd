@@ -40,7 +40,7 @@ static func place(from: Node3D) -> Vector3:
 	var least := INF
 	var usual := best
 	var below: Dictionary = from.Floors.generate(from.tower_seed, from.wave - 1) if from.wave > 1 else {}
-	var others: Array = from.market.map(func(m: Array) -> Vector3: return m[2]) + from.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c)).map(func(c: Node3D) -> Vector3: return c.position)
+	var others: Array = from.yard.market.map(func(m: Array) -> Vector3: return m[2]) + from.yard.coffins.filter(func(c: Variant) -> bool: return is_instance_valid(c)).map(func(c: Node3D) -> Vector3: return c.position)
 	var middle: Vector2i = from.cell_of(usual)
 	for x in range(-7, 8):
 		for y in range(-7, 8):

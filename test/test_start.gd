@@ -127,13 +127,13 @@ func offers() -> void:
 			await frames(2)
 			there = a.map.keys().filter(func(c): return a.map[c] == ".").map(func(c): return a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(a.wave))
 		p.position = there.pick_random()
-		a.market.assign([["way", "", a.by_stairs(3.3, 1.3)], ["way", "", a.by_stairs(-3.3, 1.3)], ["redeal", "", a.by_stairs(5.8, 4.9)], ["kit", "", a.by_stairs(8.2, 4.9)], ["soda", "", a.by_stairs(10.9, 4.9)]])
+		a.yard.market.assign([["way", "", a.by_stairs(3.3, 1.3)], ["way", "", a.by_stairs(-3.3, 1.3)], ["redeal", "", a.by_stairs(5.8, 4.9)], ["kit", "", a.by_stairs(8.2, 4.9)], ["soda", "", a.by_stairs(10.9, 4.9)]])
 		for i in 3:
-			a.market.append_array([["ammo", "", a.by_stairs(2.3, -3.7 - i * 2.2)], ["coffin", "", a.by_stairs((i - 1) * 2.6, 4.9)]])
+			a.yard.market.append_array([["ammo", "", a.by_stairs(2.3, -3.7 - i * 2.2)], ["coffin", "", a.by_stairs((i - 1) * 2.6, 4.9)]])
 		var at: Vector3 = a.Offer.spot(a)
-		if a.map.get(a.cell_of(at), " ") != "." or a.market.any(func(m): return ((m[2] - at) * Vector3(1, 0, 1)).length() < 2.5) or ((at - p.position) * Vector3(1, 0, 1)).length() < 3.3:
+		if a.map.get(a.cell_of(at), " ") != "." or a.yard.market.any(func(m): return ((m[2] - at) * Vector3(1, 0, 1)).length() < 2.5) or ((at - p.position) * Vector3(1, 0, 1)).length() < 3.3:
 			bad.append([a.tower_seed, a.wave, p.position, at])
-		a.market.clear()
+		a.yard.market.clear()
 	check(bad.is_empty(), "wherever the player is there's a place for the dead seller %s" % [bad.slice(0, 3)])
 	a.free()
 

@@ -46,7 +46,6 @@ const Goals := preload("res://game/goals.gd")
 const Shock := preload("res://game/shock.gd")
 const Rest := preload("res://game/rest.gd")
 const Heap := preload("res://game/heap.gd")
-const Chain := preload("res://game/chain.gd")
 const Carrier := preload("res://game/carrier.gd")
 const Lean := preload("res://game/lean.gd")
 const Crane := preload("res://game/crane.gd")
@@ -62,7 +61,6 @@ const Astray := preload("res://game/astray.gd")
 const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
-const Target := preload("res://game/target.gd")
 const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
 const Mirror := preload("res://game/mirror.gd")
@@ -74,6 +72,7 @@ const Sounds := preload("res://game/sounds.gd")
 const Builder := preload("res://game/builder.gd")
 const Stains := preload("res://game/stains.gd")
 const Breaks := preload("res://game/breaks.gd")
+const Yard := preload("res://game/yard.gd")
 const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -85,7 +84,6 @@ const CELL := 2.0
 const WALL_H := 4.0
 const CRATE_H := 1.2
 const PARAPET_H := 1.2
-const ALTAR := Vector2(0.5, 5.2) # where the middle coffin stands: metres beside the way to the steps, and in front of the first step. Coffins, shovel, pocket item and sodas stand in front of the stairs in an arc and face the stairs (the user), and the stairs' corner and the stands along the side of the stairs close the yard
 const PARAPET_W := 0.6
 const KERB_H := 0.35
 const FLOOR_H := 6.0
@@ -176,10 +174,7 @@ var cash := 0 # the same points, to spend
 var boss: Enemy
 var boss_due := false
 var shop: Shop # the one you're standing at
-var coffins: Array[Shop] = []
-var market: Array[Array] = [] # stands that are still to come up by the stairs
-var picks := 0 # coffins you may still take
-var deals := 0 # how often this floor's were dealt
+var yard := Yard.new(self) # coffins and stands by the stairs, once the floor is cleared
 var to_spawn := 0
 var unlit := false # the floor under construction has no lamps
 var waking := 0 # of the zombies to spawn, come out one right after another
@@ -696,8 +691,8 @@ func quit() -> void:
 
 func _process(delta: float) -> void:
 	Gore.deliver(1200)
-	if market:
-		set_up_stand()
+	if yard.market:
+		yard.set_up_stand()
 	var paused := need_mouse and not playing
 	var free := paused or over and hud.grave != null and hud.grave.is_ready() # a dead player can use everything in the grave, too
 	if need_mouse and has_mouse() == free:
@@ -873,12 +868,12 @@ func floor_cleared() -> void:
 		danger.clear(self)
 		play("rumble")
 		hud.announce("FLOOR %d\nas you left the floor" % wave)
-		get_tree().create_timer(0.08, false).timeout.connect(open_market.bind(player.last.settled[wave]))
+		get_tree().create_timer(0.08, false).timeout.connect(yard.open_market.bind(player.last.settled[wave]))
 		return
 	player.last.settled[wave] = 0
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
-	get_tree().create_timer(0.08, false).timeout.connect(open_market) # the floor above was work enough for one frame
+	get_tree().create_timer(0.08, false).timeout.connect(yard.open_market) # the floor above was work enough for one frame
 	hud.announce("%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
 	danger.clear(self)
 	play("rumble")
@@ -983,104 +978,6 @@ func by_stairs(aside: float, out: float) -> Vector3:
 	var middle: float = s.cells.get_center().x * CELL
 	return Vector3(middle + aside * signf(COLS * CELL / 2 - middle), 0, (s.cells.position.y if s.up > 0 else s.cells.end.y) * CELL - s.up * out)
 
-# A stand in front of the stairs, looking at a player who comes: [where, how the stand is turned]. turned: that much more towards the way to the steps.
-func before_stairs(aside: float, out: float, turned := 0.0) -> Array:
-	return [by_stairs(aside, out), (0.0 if stairs_of(wave).up < 0 else PI) - turned]
-
-# The same beside the way, but with the front to the rest of the floor, where the player comes from (the user: coffins, pocket items and the soda
-# machine once showed the player the backs).
-func beside_stairs(aside: float, out: float, turned := 0.0) -> Array:
-	return [by_stairs(aside, out), (PI if stairs_of(wave).up < 0 else 0.0) + turned]
-
-# The way to the steps is open, with a headstone for each next floor right at the two corners of the first step, like gateposts. In front of the stairs, facing
-# the steps in an arc, stand the coffins, close together like an altar, with the shovel leaning against the last one, and then what's for your pockets and
-# the sodas. The other stands are along the side of the stairs.
-# left: how many you hadn't taken yet when you fell from here.
-func open_market(left := -1) -> void:
-	picks = (2 if wave % BOSS_EVERY == 0 else 1) + int(twist() == "restless") + int(rush.won) if left < 0 else left
-	deals = 0
-	coffins.clear()
-	if picks:
-		deal_coffins()
-	market.clear()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/market" % [tower_seed, wave])
-	var stands := ["gun", "ammo", "heal", "bench"]
-	if not Floors.one_way(wave + 1) and not memory.note(wave + 1): # there's only one way to a boss, or back to a floor you've been on
-		mason.due = Mason.AHEAD
-		for i in 2:
-			market.append(["way", ["", "other"][i]] + before_stairs(2.8 * (i * 2 - 1), 0.7, 0.35 * (i * 2 - 1)) + [0.7 + i * 0.2])
-	if Offer.needed(player): # the gun comes to the player instead
-		market.append(["gun", Guns.for_floor(wave + 1, rng), Vector3.INF, 0.0, 0.9])
-		stands[0] = ""
-	for i in stands.size():
-		if stands[i]:
-			market.append([stands[i], Guns.for_floor(wave + 1, rng) if stands[i] == "gun" else "", by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(by_stairs(1, 0).x - by_stairs(0, 0).x), 1.0 + i * 0.15])
-	if picks:
-		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
-	market.append(["kit", Player.Kit.for_floor(wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y - 0.5, 0.25) + [1.5])
-	if wave in Player.Kit.UNLOCKS: # once the floor's own announcement has been read
-		get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
-			if next:
-				hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[wave]].name, "the first one is free"]))
-	market.append(["soda", ""] + beside_stairs(ALTAR.x + 6.8, ALTAR.y - 1.5, 0.6) + [1.65])
-	if wave % BOSS_EVERY == 0:
-		Toll.hang(self)
-	var bench: Array = market.filter(func(m: Array) -> bool: return m[0] == "bench")[0]
-	Target.stands(self, bench[2], bench[3])
-	while Gore.at_once and market:
-		set_up_stand()
-
-# One stand each frame, because all stands at once are too much for one frame. The stands are still deep in the ground.
-func set_up_stand() -> void:
-	stand.callv(market.pop_front())
-
-func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -> Shop:
-	var new_shop := Shop.new()
-	new_shop.arena = self
-	new_shop.kind = kind
-	new_shop.item = item
-	if not at.is_finite(): # the hand that holds a gun out to the player
-		new_shop.offered = true
-		at = Offer.spot(self)
-		grid.set_point_solid(cell_of(at))
-	new_shop.position = at
-	new_shop.rotation.y = turn
-	level.add_child(new_shop)
-	if new_shop.offer:
-		new_shop.offer.faces(player.position)
-	new_shop.rise(delay)
-	return new_shop
-
-func deal_coffins() -> void:
-	var site := Mason.site_of(level)
-	for c: Variant in coffins + (site.coffins if site else []): # also the coffins that waited here since the player left
-		if is_instance_valid(c):
-			c.sink()
-	if site:
-		site.coffins.clear()
-	coffins.clear()
-	deals += 1
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/coffins %d" % [tower_seed, wave, deals])
-	var dealt := Perks.deal(player.perks, 3, rng)
-	for i in dealt.size():
-		var off := i - (dealt.size() - 1) / 2.0
-		var place := beside_stairs(ALTAR.x + off * 1.42, ALTAR.y - absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
-		var at: Vector3 = place[0]
-		coffins.append(stand("coffin", dealt[i], at, place[1], 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
-		grid.set_point_solid(cell_of(at))
-
-func coffin_taken(c: Shop) -> void:
-	picks -= 1
-	coffins.erase(c)
-	c.sink(0.6)
-	if picks == 0:
-		memory.turned_down = coffins.map(Memory.what_stands)
-		for other in coffins:
-			other.sink(0.2)
-		coffins.clear()
-
 func has(perk: String) -> bool:
 	return perk in player.perks and not quiet
 
@@ -1106,7 +1003,7 @@ func enter_next() -> void:
 	level = next
 	next = null
 	mason.forget()
-	market.clear()
+	yard.market.clear()
 	use_map(wave + 1)
 	settle_in(wave + 1)
 	start_wave()
@@ -1122,7 +1019,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	level = site.root
 	wave = site.number
 	mason.forget()
-	market.clear()
+	yard.market.clear()
 	use_map(wave)
 	settle_in(wave)
 	rush.elsewhere()
@@ -1245,7 +1142,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	next = null
 	sealed()
 	mason.forget()
-	market.clear()
+	yard.market.clear()
 	level = build_floor(floor_number)
 	if floor_number > 1:
 		builder.slab(level, stairwell(floor_number - 1), builder.ground_of(floor_number))

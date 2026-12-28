@@ -616,7 +616,7 @@ func axes(a, p) -> void:
 	await frames(80)
 	check(p.axe.says().begins_with("[V] Keep V down"), "a used axe says how you put the axe away (%s)" % p.axe.says())
 	a.cash = 0
-	var crate = a.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.5), p.rotation.y, 0.0)
+	var crate = a.yard.stand("ammo", "", a.level.to_local(p.position - p.basis.z * 1.5), p.rotation.y, 0.0)
 	await frames(60)
 	check(p.grabs.what == "shop" and p.axe.says() == "" and a.hud.asked.contains("Ammo"), "but not before a crate of ammo (%s, %s)" % [p.axe.says(), a.hud.asked])
 	crate.free()

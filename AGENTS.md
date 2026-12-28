@@ -74,7 +74,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [player](notes/player.md) | You: how you move, your body, your arms | `player` `limbs` |
 | [guns](notes/guns.md) | Guns, aiming, arrows and attachments | `guns` `armory` `forge` `fire` `grime` `brass` `lens` `fits` `sets` `extras` `bench` `smith` `ice` `arrow` `chain` `stake` `lob` `press` |
 | [left-hand](notes/left-hand.md) | Your left hand: F, who has hold of you, one-handed guns, throats, arms, the necromancer's staff, and the mystery box | `holds` `grabs` `onehand` `throat` `club` `graft` `staff` `reach` `dark` `hole` |
-| [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `perks` `soda` `target` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `flare` `mech` `mech_look` `vise` `pane` |
+| [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `yard` `perks` `soda` `target` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `flare` `mech` `mech_look` `vise` `pane` |
 | [together](notes/together.md) | Playing together | `coop` `net` `host` `door` `mate` `test/test_coop.gd` |
 | [tower](notes/tower.md) | A friend with a phone is the tower | `haunt` `stone_hand` `phone` `qr` `tower.html` `test/test_tower.gd` |
 | [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` `album` `version` |

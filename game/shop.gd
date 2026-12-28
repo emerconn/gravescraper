@@ -789,7 +789,7 @@ func _physics_process(delta: float) -> void:
 func is_looked_at() -> bool:
 	var eye: Transform3D = arena.player.camera.global_transform
 	var off := func(c: Node3D) -> float: return (c.global_position + Vector3.UP * 1.5 - eye.origin).angle_to(-eye.basis.z)
-	return eye.origin.distance_to(global_position) < READS and off.call(self) < 0.7 and arena.coffins.all(func(c: Variant) -> bool: return not is_instance_valid(c) or c == self or off.call(c) >= off.call(self))
+	return eye.origin.distance_to(global_position) < READS and off.call(self) < 0.7 and arena.yard.coffins.all(func(c: Variant) -> bool: return not is_instance_valid(c) or c == self or off.call(c) >= off.call(self))
 
 # The player's hand is in the hole. From now on the box is the player's, and everybody knows. False if the player can't pay.
 func opens() -> bool:
@@ -812,7 +812,7 @@ func price() -> int:
 		"soda": return PERKS[item].price / (2 if arena.twist() == "infested" else 1)
 		"way": return 0
 		"bench": return 0 # each part has a price (bench.gd)
-		"redeal": return 250 << mini(arena.deals - 1, 6) # twice as much each time
+		"redeal": return 250 << mini(arena.yard.deals - 1, 6) # twice as much each time
 	return Guns.ALL[item].price if kind == "gun" else Kit.ALL[item].price if gifted or arena.twist() != "blackout" and Kit.UNLOCKS.get(arena.wave) != item else 0
 
 # Why the shop can't be used right now, or "" if the shop can.
@@ -842,7 +842,7 @@ func blocked() -> String:
 			if p.health >= p.max_health:
 				return "You're not hurt"
 		"redeal":
-			if arena.picks == 0:
+			if arena.yard.picks == 0:
 				return "You took what was yours"
 		"way":
 			if offers.get("twist", "") == Floors.twist_of(arena.wave + 1):
@@ -955,9 +955,9 @@ func use() -> void:
 			arena.burst(global_position + Vector3.UP * 1.3, Color(PERKS[item].color), 50)
 			arena.hud.announce(PERKS[item].name)
 			arena.play("blessing")
-			arena.coffin_taken(self)
+			arena.yard.coffin_taken(self)
 		"redeal":
-			arena.deal_coffins()
+			arena.yard.deal_coffins()
 			arena.play("redeal")
 		"ammo":
 			p.guns.map(p.fill)

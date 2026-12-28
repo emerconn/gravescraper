@@ -330,14 +330,14 @@ var n := put("necromancer", 0.0, 9.0)
 n.attack = 0.0
 await watch.call("raising the dead", 4.5)
 await crowd.call(0)
-var m := stand("pap", "", from + Vector3(0, 0, -3), 0.0, 0.0)
+var m := yard.stand("pap", "", from + Vector3(0, 0, -3), 0.0, 0.0)
 cash = 99999
 await get_tree().create_timer(1.2).timeout
 m.use()
 await watch.call("Pack-a-Punch", 5.4)
 m.use()
 await watch.call("and taking the gun back", 0.5)
-var b := stand("box", "", from + Vector3(0, 0, -1.4), 0.0, 0.0)
+var b := yard.stand("box", "", from + Vector3(0, 0, -1.4), 0.0, 0.0)
 await get_tree().create_timer(1.2).timeout
 await crowd.call(8)
 Input.action_press("use")

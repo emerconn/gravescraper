@@ -657,7 +657,7 @@ func bells() -> void:
 	await frames(90)
 	a.slay_all()
 	await frames(90)
-	check(a.next != null and R.won and a.picks == 2, "all dead before the bell hangs still: one more coffin (%s, %d)" % [R.won, a.picks])
+	check(a.next != null and R.won and a.yard.picks == 2, "all dead before the bell hangs still: one more coffin (%s, %d)" % [R.won, a.yard.picks])
 	# Too late
 	await fresh.call()
 	a.rare.clear()
@@ -672,7 +672,7 @@ func bells() -> void:
 		if a.next:
 			break
 	await frames(30)
-	check(a.next != null and not R.won and a.picks == 1, "too late: nothing lost, and nothing gained (%d, %s, %s, %d left, %.1f)" % [a.picks, a.next != null, R.won, a.alive, R.bell.left])
+	check(a.next != null and not R.won and a.yard.picks == 1, "too late: nothing lost, and nothing gained (%d, %s, %s, %d left, %.1f)" % [a.yard.picks, a.next != null, R.won, a.alive, R.bell.left])
 	# On the first floors the bell waits for the player
 	a.tower_seed = 1
 	a.Floors.made.clear()

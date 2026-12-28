@@ -1840,7 +1840,7 @@ func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false, on_pur
 	for old in [was, up]:
 		if old:
 			arena.mason.clear_away(old)
-	arena.coffins.clear()
+	arena.yard.coffins.clear()
 	arena.stains.splat_count = 0
 	arena.stains.splats.multimesh.visible_instance_count = 0
 	arena.timer = 4.0
@@ -1917,7 +1917,7 @@ func writes_down() -> void:
 		settled[n] = settled.get(n, 0)
 		return
 	if settled.has(n): # the floor is cleared, and maybe the player hadn't taken all of the coffins yet
-		settled[n] = arena.picks if arena.next else settled[n]
+		settled[n] = arena.yard.picks if arena.next else settled[n]
 		return
 	owed[n] = {left = arena.alive + arena.still_to_come()}
 	if n % Arena.BOSS_EVERY == 0:
