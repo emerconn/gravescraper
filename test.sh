@@ -22,10 +22,13 @@ suite() {
 	else
 		case $1 in ram|hurler|climber|wheel) from=test/test_bosses.gd ;; pieces|past|dark) from=test/test_mason.gd ;; hand|hand2) from=test/test_hand.gd ;; carry) from=test/test_carriers.gd ;; bulk) from=test/test_bulk.gd ;; hook) from=test/test_hook.gd ;; box) from=test/test_box.gd ;; holes) from=test/test_holes.gd ;; blaze) from=test/test_blaze.gd ;; horde) from=test/test_horde.gd ;; tower) from=test/test_tower.gd ;; arm) from=test/test_arm.gd ;; staff) from=test/test_staff.gd ;; ledge|ledge2) from=test/test_edge.gd ;; dying|dying2) from=test/test_last.gd ;; flight) from=test/test_flight.gd ;; rest|heap|fights|hunts|hunts2) from=test/test_heap.gd ;; rush|lies|ends|bell|turns) from=test/test_rush.gd ;; starts) from=test/test_start.gd ;; threads) from=test/test_threads.gd ;; lost) from=test/test_lost.gd ;; chaos|seams) from=test/test_chaos.gd ;; signs) from=test/test_signs.gd ;; ring|down1|down2|down3|real|trouble|again) from=test/test_waydown.gd ;; *) from=test/test_fps.gd ;; esac
 		if [ "$GODOT" ]; then # as in build.sh
-			$GODOT --headless --fixed-fps 60 --script $from -- "$1"
+			timeout 300 $GODOT --headless --fixed-fps 60 --script $from -- "$1"
 		else
-			inside --cpu-shares 1024 godot --headless --fixed-fps 60 --script $from -- "$1"
+			inside --cpu-shares 1024 timeout 900 godot --headless --fixed-fps 60 --script $from -- "$1"
 		fi
+		code=$? # a suite hung on GitHub once, and after 15 minutes nobody knew which suite (2026-12-28)
+		[ $code = 124 ] && echo "FAIL $1 hangs: no end after 300 seconds (900 in Docker)"
+		return $code
 	fi
 }
 [ "$SUITES" ] || SUITES="notes unused rules holes blaze horde bulk signs threads chaos seams high inside rig rig2 goals rush lies ends bell turns starts hoist edge debt bot floors guns aims noises gore wares hand hand2 arm staff carry box ledge ledge2 hook dying dying2 ram hurler climber wheel rest heap fights hunts hunts2 fits fliers drones bow kaboom topple mech pieces past dark tower flight climb fight join down kinds wings faces alone bang chiefs shows walls haunted grip owed reach brings over hoisted leftovers heirs fallen hangs tides called lifts ring down1 down2 down3 real trouble again bells late amid amid2 unfound raised hosts lost"
