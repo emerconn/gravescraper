@@ -32,7 +32,8 @@ More details (tab Metadata): inputs keyboard and mouse, average session about ha
 | Buttons | `#b3130f` |
 | Headers | `#e9e0c9` |
 | Banner | `banner.png` |
-| Background | `background.png`, no repeat, at the top in the middle |
+| Background | `background.png`. Repeat: Horizontal. Align: Center. Fixed: ticked |
 | Font | Barlow |
-| Header font | Metal Mania |
+| Size | Large |
+| Header font | Metal Mania (under More options) |
 | Screenshots | Sidebar |
