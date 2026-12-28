@@ -75,7 +75,7 @@ export function texts(file, t) {
 if (import.meta.filename === process.argv[1]) {
 	const root = resolve(import.meta.dirname, '..'), asked = process.argv.slice(2).map(f => relative(root, resolve(f)));
 	process.chdir(root);
-	const ignored = /\.(uid|tscn|import)$|assetsignore|_headers$|^test\/check_words\.mjs$/;
+	const ignored = /\.(uid|tscn|import|png)$|assetsignore|_headers$|^test\/check_words\.mjs$/;
 	const files = asked.length ? asked : ['game', 'web', 'test', 'notes', '.github', '.codex', '.'].flatMap(d => list(d));
 	const alone = new Set(words.replaceAll("'", '_').split('|'));
 	let wrong = 0;

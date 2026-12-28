@@ -1495,7 +1495,9 @@ func raised() -> void:
 		e.hurt(9999)
 	if who == 0:
 		for k in 2: # two of the three get up from here, and one digs a way out
-			put("walker", Vector3(16 + k * 4, 0, 13), 0).hurt(150)
+			var e = put("walker", Vector3(16 + k * 4, 0, 13), 0)
+			e.health = 1
+			e.hurt(5) # a harder blow tears the body apart, and then nobody can raise the body
 	check(await until(func() -> bool: return a.coop.roll.is_empty() and get_nodes_in_group("bodies").filter(func(b) -> bool: return b.can_rise()).size() >= 2, 15), "two bodies lie there")
 	await wait(2.0)
 	await all_at("bodies")
@@ -1507,6 +1509,7 @@ func raised() -> void:
 	else:
 		check(await until(func() -> bool: return not get_nodes_in_group("raisings").is_empty(), 6), "TWO sees ONE raise")
 		var r = get_nodes_in_group("raisings")[0]
+		await frames(5)
 		check(r.bodies.size() + r.diggers.size() == 3 and r.tip.distance_to(a.coop.mates[0].global_position) < 3.5, "threads go from the staff of ONE to three places (%d bodies)" % r.bodies.size())
 	check(await until(func() -> bool: return allies.call().size() == 3 and allies.call().all(func(e) -> bool: return e.rising <= 0 or not a.coop.mine(e)), 12), "three friendly zombies are up (%d)" % allies.call().size())
 	check(await until(func() -> bool: return get_nodes_in_group("raisings").is_empty(), 4), "and the raising is over")

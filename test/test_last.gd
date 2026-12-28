@@ -596,7 +596,6 @@ func every_floor(a, p) -> void:
 		if last.how == "sinks":
 			check(await until(func() -> bool: return a.wave == n - 1, 5), "and out of the ceiling")
 		else:
-			clear(a)
 			a.alive = 9
 			var end: bool = await until(func() -> bool: return a.over or a.wave != n, 8)
 			check(end and a.over == (what != "shaft"), "and thrown off the tower the player is dead (%s, %d m)" % [what, last.fell()])
