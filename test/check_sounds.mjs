@@ -20,7 +20,7 @@ if (scenes?.some(s => !s)) throw Error('Expected a name for each --fight scene')
 const timeout = 180 * (scenes?.length ?? 1);
 // Only the recordings need a writable mount. Keep Godot errors in order with
 // the scene markers, so a failed assertion names the right encounter.
-const inside = 'cp -r game test web project.godot export_presets.cfg /tmp/g && cd /tmp/g && exec timeout "$@" 2>&1';
+const inside = 'cp -r game test server project.godot export_presets.cfg /tmp/g && cd /tmp/g && exec timeout "$@" 2>&1';
 const run = spawn('docker', ['run', '--rm', '--init', '-v', `${root}:/game:ro`, '-v', `${root}/reference:/tmp/g/reference`,
 	'--entrypoint', 'sh', 'godot-arm', '-c', inside, 'sh', String(timeout), 'godot', '--headless', '--script', 'test/check_sounds.gd', '--', ...args],
 	{stdio: ['ignore', 'pipe', 'inherit']});

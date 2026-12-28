@@ -39,7 +39,7 @@ for (const n of notes) {
 	for (const p of n.paths) if (!files.some(f => matches(f, p))) wrong.push(`${n.file}: there's no ${p}`);
 }
 for (const m of main.matchAll(/\]\((notes\/[^)]+)\)/g)) if (!existsSync(m[1])) wrong.push(`AGENTS.md lists ${m[1]}, which isn't there`);
-for (const f of files.filter(f => /^game\/[^/]+\.gd$|^web\/[^/]+\.(js|html)$/.test(f))) {
+for (const f of files.filter(f => /^game\/[^/]+\.gd$|^server\/[^/]+\.(js|html)$/.test(f))) {
 	if (/(sfx|foley|shapes)\.gd$/.test(f)) continue; // SOUND.md
 	const owners = of(f);
 	if (!owners.length) wrong.push(`${f} belongs to no note: add the file to the paths of a note, with a line in the note's table`);
