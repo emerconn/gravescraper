@@ -53,7 +53,7 @@ if (!process.env.WORK) {
 		const tar = spawnSync('git', ['archive', process.env.AT, 'game', 'project.godot'], {cwd: root, maxBuffer: 1e9});
 		if (tar.status || spawnSync('tar', ['-x', '-C', work], {input: tar.stdout}).status) throw Error('no such version: ' + tar.stderr);
 	}
-	for (const f of ['export_presets.cfg', 'Dockerfile', 'build.sh', ...process.env.AT ? [] : ['game', 'project.godot']]) cpSync(join(root, f), join(work, f), {recursive: true});
+	for (const f of ['export_presets.cfg', 'Dockerfile', 'scripts/build.sh', ...process.env.AT ? [] : ['game', 'project.godot']]) cpSync(join(root, f), join(work, f), {recursive: true});
 	for (const f of ['game/icon.png', 'game/tower.html']) if (!existsSync(join(work, f))) cpSync(join(root, f), join(work, f)); // which older versions don't have
 }
 rmSync(join(root, 'reference/film.png'), {force: true}); // or a failed run shows the last one
@@ -261,7 +261,7 @@ if (hidden) {
 	for (const [name, file] of [['godot-arm', 'Dockerfile'], ['godot-drawn', 'test/drawn.Dockerfile']]) spawnSync('docker', ['build', '-q', '--provenance=false', '-t', name, '-'], {input: readFileSync(join(root, file))});
 } else for (let i = 0; i < 4 && !existsSync(app); i++) { // Docker kills the build when too much else is running
 	if (i) await sleep(5000);
-	built = spawnSync('./build.sh', {cwd: work, encoding: 'utf8', env: {...process.env, FOR: 'Mac'}});
+	built = spawnSync('scripts/build.sh', {cwd: work, encoding: 'utf8', env: {...process.env, FOR: 'Mac'}});
 }
 const wrong = built && (built.stdout + built.stderr).match(/SCRIPT ERROR.*\n.*/g);
 const children = [], shots = [], lock = join(shared, 'measuring'), draws = join(shared, 'drawing-' + process.pid);

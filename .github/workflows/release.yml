@@ -37,6 +37,7 @@ jobs:
       - name: Bring the pull request up to date, or make the release after the merge
         id: release
         uses: googleapis/release-please-action@v5.0.4
+        with: {config-file: .github/release-please-config.json, manifest-file: .github/.release-please-manifest.json}
       - name: The same for a pull request that became ready in the meantime
         run: |
           for n in $(gh pr list --head release-please--branches--main --json number,isDraft --jq "$READY"); do gh pr ready "$n" --undo || gh pr close "$n"; done
@@ -85,4 +86,4 @@ jobs:
         env:
           STORE: ${{ inputs.store || 'all' }}
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: RELEASE=1 GODOT=~/godot ./upload.sh "$STORE"
+        run: RELEASE=1 GODOT=~/godot scripts/upload.sh "$STORE"

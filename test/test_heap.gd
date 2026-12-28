@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# No part the player shoots off is gone: what crawls to the grave (rest.gd), and the heap that climbs out of the grave (heap.gd). ./test.sh runs each part as a
+# No part the player shoots off is gone: what crawls to the grave (rest.gd), and the heap that climbs out of the grave (heap.gd). scripts/test.sh runs each part as a
 # separate suite:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_heap.gd -- rest
 

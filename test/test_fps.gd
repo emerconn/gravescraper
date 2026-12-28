@@ -1,6 +1,6 @@
 extends SceneTree
 # "rules" checks the rules, "high" floor 102, "guns" guns, shops, bosses and zombies, "mech" the iron coffin, "fits" what the gunsmith puts on guns, "fliers" crows, floaters and gargoyles, "bow" the chain of the bow, "kaboom" what the KABOOM does to everyone, "topple" the skyscraper that falls,
-# "debt" zombies the player threw off and leaning out to look at the climbing zombies, "floors" generated floors, "hoist" the floor that hangs from a crane and leans, and "bot" has a bot fight through three floors. ./test.sh runs all suites at once, so give anything long a separate suite:
+# "debt" zombies the player threw off and leaning out to look at the climbing zombies, "floors" generated floors, "hoist" the floor that hangs from a crane and leans, and "bot" has a bot fight through three floors. scripts/test.sh runs all suites at once, so give anything long a separate suite:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
 const Brink := preload("res://game/brink.gd")

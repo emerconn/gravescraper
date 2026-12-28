@@ -1,7 +1,7 @@
 extends "res://test/test_fps.gd"
 # Everything at once, until something breaks. A bot does whatever comes into the bot's head while the console sets off all there is, and
 # after each minute the bot has to be able to finish the floor, walk, look, shoot and climb on, with nothing left over from anything.
-#   -- chaos         three games of a minute, for test.sh
+#   -- chaos         three games of a minute, for scripts/test.sh
 #   -- chaos 7 5     seed 7, five minutes. After changing code that a lot of other code touches, run a few dozen such games, on GitHub
 #   -- pairs 0 4     everything in holds.gd in the middle of everything else, the first of four parts. That takes hours
 #   -- seams         what this test has found so far, each fault alone. Every fault ended a run for good, or broke the code

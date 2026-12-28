@@ -1,7 +1,7 @@
 extends "res://test/test_fps.gd"
 # Several players in one game: a process for each player, in real time. The first process hosts (game/host.gd), and every game, also the first, reaches the
 # room through a slow line. Each process writes down what the player there sees, and the first process compares.
-# test/coop.sh starts the processes: ./test.sh, or SUITES=fight ./test.sh for one part
+# test/coop.sh starts the processes: scripts/test.sh, or SUITES=fight scripts/test.sh for one part
 
 const LATE := 0.07 # seconds a message needs from the room to a game
 const Coop := preload("res://game/coop.gd")

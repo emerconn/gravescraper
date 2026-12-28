@@ -1,6 +1,6 @@
 # The page on itch.io: what goes where
 
-The page: <https://emerconn.itch.io/gravescraper>. Everything here is typed or uploaded by hand, because itch.io has no other way in. The builds come from every release (`notes/releases.md`) and from `./upload.sh itch`.
+The page: <https://emerconn.itch.io/gravescraper>. Everything here is typed or uploaded by hand, because itch.io has no other way in. The builds come from every release (`notes/releases.md`) and from `scripts/upload.sh itch`.
 
 ## Edit game
 

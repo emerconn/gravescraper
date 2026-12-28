@@ -1,9 +1,9 @@
 #!/bin/sh
-# Puts this version of the game on a store: ./upload.sh itch, or ./upload.sh all for every store. Builds the apps for Mac, Windows and Linux into build/apps, one
-# folder each, and hands the folders to store/<name>/upload.sh. An upload is a release to other people. DRY=--dry-run ./upload.sh itch sends nothing.
+# Puts this version of the game on a store: scripts/upload.sh itch, or scripts/upload.sh all for every store. Builds the apps for Mac, Windows and Linux into build/apps, one
+# folder each, and hands the folders to store/<name>/upload.sh. An upload is a release to other people. DRY=--dry-run scripts/upload.sh itch sends nothing.
 # On Linux with GODOT=, as build.sh: the workflow "Release the game" uploads from there.
 set -e
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 stores=$(cd store && ls */upload.sh | xargs -n 1 dirname)
 to=${1:-itch}
 [ "$to" != all ] || to=$stores
@@ -11,7 +11,7 @@ for one in $to; do [ -f "store/$one/upload.sh" ] || { echo "No such store: $one.
 version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 [ "$RELEASE" ] || version="$version+$(git rev-parse --short=7 HEAD)" # as the game says on the screen (version.gd)
 export version DRY
-FOR="Mac Windows Linux" ./build.sh
+FOR="Mac Windows Linux" scripts/build.sh
 rm -rf build/apps
 mkdir -p build/apps/mac build/apps/windows build/apps/linux
 if [ "$(uname)" = Darwin ]; then

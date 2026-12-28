@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# The bosses: which boss comes when, what the bosses do and what the player can do about a boss. ./test.sh runs each part as a separate suite:
+# The bosses: which boss comes when, what the bosses do and what the player can do about a boss. scripts/test.sh runs each part as a separate suite:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_bosses.gd -- ram
 
 const Boss := preload("res://game/boss.gd")

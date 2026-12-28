@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# No enemy may keep a floor from ending because the player can't find that enemy. ./test.sh runs the whole file as the suite `lost`, and one part goes like this:
+# No enemy may keep a floor from ending because the player can't find that enemy. scripts/test.sh runs the whole file as the suite `lost`, and one part goes like this:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_lost.gd -- lost swung_over
 const Throat := preload("res://game/throat.gd")
 const TIPS := 30 # the enemy got stuck 1 time in 400

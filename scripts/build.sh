@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds the game into build/ of this folder: ./build.sh makes the Mac app. FOR="Mac Windows Linux" ./build.sh makes all the apps.
+# Builds the game into build/ of this folder: scripts/build.sh makes the Mac app. FOR="Mac Windows Linux" scripts/build.sh makes all the apps.
 set -e
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 FOR="${FOR:-Mac}"
 if pgrep -qf "$PWD/build/Gravescraper.app/" 2>/dev/null; then
 	echo "The game is running, and nobody may replace the app until the game is closed."

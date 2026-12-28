@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run every check at once. Needs Docker and Node 22+. SUITES="rules guns" runs only the suites named.
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 # Docker has little memory, and several agents test at once: with too many games in Docker some games are killed. And each game takes a whole core, on the
 # computer the user plays on. So the games wait for room. GAMES=12 when nobody else is there.
 room() {

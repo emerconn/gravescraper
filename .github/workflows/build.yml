@@ -32,7 +32,7 @@ jobs:
       - name: Get Godot
         uses: ./.github/actions/godot
       - name: Build the game
-        run: FOR="Mac Windows Linux" GODOT=~/godot ./build.sh
+        run: FOR="Mac Windows Linux" GODOT=~/godot scripts/build.sh
       - name: Keep the Mac app
         uses: actions/upload-artifact@v7.0.2
         with: {name: Gravescraper for Mac, path: build/Gravescraper.zip, retention-days: 7, if-no-files-found: error}

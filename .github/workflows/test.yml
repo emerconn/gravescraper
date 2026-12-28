@@ -58,7 +58,7 @@ jobs:
         run: |
           mine=$SUITES_HERE
           for s in $mine; do
-            (from=$SECONDS; SUITES=$s GODOT=~/godot ./test.sh > /tmp/$s 2>&1 && ok=0 || ok=1
+            (from=$SECONDS; SUITES=$s GODOT=~/godot scripts/test.sh > /tmp/$s 2>&1 && ok=0 || ok=1
             echo "RESULT $s: $(tail -1 /tmp/$s) ($((SECONDS - from)) s)"
             [ $ok = 0 ] && echo "- **$s** passed" >> $GITHUB_STEP_SUMMARY || { echo "- **$s FAILED**"; grep '^FAIL ' /tmp/$s | sed 's/^FAIL /  - /' | cut -c1-300; } >> $GITHUB_STEP_SUMMARY
             exit $ok) & pids="$pids $!"

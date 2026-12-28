@@ -1,5 +1,5 @@
 name: Get Godot
-description: Puts Godot where GODOT=~/godot ./build.sh and ./test.sh look for Godot, with the export templates
+description: Puts Godot where GODOT=~/godot scripts/build.sh and scripts/test.sh look for Godot, with the export templates
 runs:
   using: composite
   steps:

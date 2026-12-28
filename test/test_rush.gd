@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# The shape of a fight: tides, the last enemy, the bell, and the zombies who wait over the stairs. ./test.sh runs each part as a suite:
+# The shape of a fight: tides, the last enemy, the bell, and the zombies who wait over the stairs. scripts/test.sh runs each part as a suite:
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_rush.gd -- rush
 
 func _initialize() -> void:
