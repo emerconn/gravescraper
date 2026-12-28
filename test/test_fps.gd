@@ -321,21 +321,6 @@ func rules() -> void:
 	check(a.hud.sensitivity.value == 2, "mouse sensitivity is remembered")
 	check(is_equal_approx(a.hud.movement.value, 0.3), "and so is how much the view moves")
 	check(is_equal_approx(a.hud.brightness.value, 0.8) and is_equal_approx(a.air.tonemap_agx_contrast, a.city.Film.contrast(0.8)), "and how light the dark is")
-	# A screen that shows more than white (HDR): what the engine makes of a colour there, and what the film's table makes of that
-	var F = a.city.Film
-	var off := 0.0
-	var gains := []
-	for c: Vector3 in [Vector3(0.1, 0.08, 0.06), Vector3(0.4, 0.3, 0.22), Vector3(0.2, 0.3, 0.6), Vector3(0.62, 0.5, 0.4), Vector3(0.7, 0.05, 0.05), Vector3(0.93, 0.92, 0.9), Vector3(0.985, 0.98, 0.97)]:
-		var l := Color(c.x, c.y, c.z).srgb_to_linear()
-		var v: Vector3 = F.BACK_OUT * Vector3(l.r, l.g, l.b)
-		for k in 3:
-			v[k] = F.after(F.before(maxf(v[k], 0.0), 1.2), 1.2, 4.0)
-		v = F.BACK_OUT.inverse() * v / 4
-		var there := Color(maxf(v.x, 0), maxf(v.y, 0), maxf(v.z, 0)).linear_to_srgb()
-		var back: Vector4 = F.usual(Vector3(there.r, there.g, there.b), 1.2, 4.0)
-		off = maxf(off, (Vector3(back.x, back.y, back.z) - c).length())
-		gains.append(snappedf(back.w, 0.01))
-	check(off < 0.02 and gains[0] < 1.02 and gains[1] < 1.1 and gains[-1] > 1.8, "on a screen that shows more than white everything looks the same but what is brighter than white (%.3f off, times brighter: %s)" % [off, gains])
 	a.hud.brightness.value = 0.5
 	a.hud.movement.value = 1
 	check(is_equal_approx(a.hud.volume.value, 0.5) and absf(AudioServer.get_bus_volume_db(0) + 12) < 0.1, "and how loud the game is")

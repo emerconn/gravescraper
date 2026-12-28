@@ -9,8 +9,6 @@ const DRY := 1.0 / 32 # seconds from one drawing of the picture to the next
 const MOST := 70 # drops running at once
 const LOOK := """
 shader_type canvas_item;
-#include "res://game/light.gdshaderinc"
-uniform bool light = false; // the screen wants light, not screen colours (film.gd)
 uniform sampler2D wet : filter_linear;
 uniform sampler2D veins : filter_linear;
 uniform float hurt; // 0-1
@@ -77,7 +75,7 @@ void fragment() {
 		color.rgb = mix(color.rgb, vec3(0.8, 0.87, 0.9), clamp(puff / max(puff + color.a, 0.001), 0.0, 1.0));
 		color.a = max(color.a, puff);
 	}
-	COLOR = light ? vec4(to_light(color.rgb), color.a) : color;
+	COLOR = color;
 }
 """
 

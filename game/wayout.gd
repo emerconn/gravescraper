@@ -598,7 +598,7 @@ func morning() -> void:
 	env.adjustment_color_correction = arena.city.film.stock[arena.city.Film.YOURS] # no floor's colours any more
 	env.volumetric_fog_density = 0.0
 	env.volumetric_fog_emission = Color("e0a878")
-	env.adjustment_brightness = 1.0 / arena.city.film.peak
+	env.adjustment_brightness = 1.0
 	env.adjustment_saturation = 1.0
 	env.adjustment_contrast = 1.0
 	var light: DirectionalLight3D = arena.moonlight

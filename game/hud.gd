@@ -185,12 +185,6 @@ func fit_sheet() -> void:
 	signs.fixed = false
 	make_letters()
 
-# Whether lamps, fire and above all a KABOOM may be brighter than white, on a screen that can do that (HDR). film.gd does the rest. The console says `hdr`.
-func brighter_than_white(on: bool) -> void:
-	get_window().hdr_output_requested = on
-	config.set_value("video", "hdr", on)
-	config.save(SETTINGS)
-
 # The settings, as the player left the settings. The sliders that the player sees are in the grave.
 # The brightness slider has been let go: working all colours out again (film.gd) takes a moment, so not for every step of the slider.
 func light_rests(at: float) -> void:
@@ -199,8 +193,6 @@ func light_rests(at: float) -> void:
 
 func remember() -> void:
 	config.load(SETTINGS) # missing on the first run, which leaves the default
-	if config.get_value("video", "hdr", false):
-		brighter_than_white(true)
 	if config.has_section_key("video", "full") and config.get_value("video", "full") != is_full():
 		fills_screen(not is_full())
 	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0], [brightness, "video", "brightness", 0.0, 1.0]]:
@@ -359,8 +351,6 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	if beaten > lerpf(1.25, 0.5, dread) and dread > 0.12 and not get_tree().paused:
 		pulse = 1
 	eyes.wash = arena.city.now.rain * (1 - arena.dry)
-	for of: ShaderMaterial in [eyes.look] + chest.looks:
-		of.set_shader_parameter("light", arena.city.film.light)
 	if arena.city.now.snow > 0.2 and not get_tree().paused: # your breath freezes in front of you
 		breathed += delta * (1 + p.strain * 1.6)
 		if breathed > 3.0:

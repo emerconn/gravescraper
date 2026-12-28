@@ -758,9 +758,8 @@ func clear_eyes(delta: float) -> void:
 		arena.city.apply() # which doesn't run while the game stands still
 	if within:
 		arena.air.ambient_light_energy = GLOOM
-		for what: String in ["saturation", "contrast"]:
+		for what: String in ["saturation", "contrast", "brightness"]:
 			arena.air.set("adjustment_" + what, 1.0)
-		arena.air.adjustment_brightness = 1.0 / arena.city.film.peak
 
 func noise(what: String, pitch := 1.0, louder := 0.0) -> void:
 	if what not in Sfx.all:

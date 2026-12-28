@@ -25,8 +25,6 @@ var laid := 0
 var wait := 0.0
 var busy := false
 var seen_with := 1.2 # the contrast the tables were worked out for: the slider in the menu changes what the renderer makes of blood
-var light := false # the screen can show more than white (HDR). Then the engine wants the tables in light and not in screen colours
-var peak := 1.0 # and how many times as bright as white. A Mac changes that number with the brightness of the screen
 
 func _init() -> void:
 	var plain: Array[Image] = [] # or everything on the screen would compile again when the first real one comes
@@ -44,13 +42,13 @@ func make(theme: String) -> void:
 	if theme == STARK:
 		if theme not in stock:
 			stock[STARK] = here
-		Gore.later(starkly.bind(with, peak, light), func(all: Array[Image]) -> void:
+		Gore.later(starkly.bind(with), func(all: Array[Image]) -> void:
 			var t := ImageTexture3D.new()
 			t.create(Image.FORMAT_RGBAH, N, N, N, false, all)
 			stock[STARK] = t)
 		return
 	var look := {} if theme == YOURS else Floors.THEMES[Floors.THEMES.find_custom(func(t: Dictionary) -> bool: return t.name == theme)] as Dictionary
-	Gore.later(table.bind(Color(look.get("lamp", "ffd8a8")), Color(look.get("shade", "4a5a68")), look.get("left", 1.0), 0.5 if theme != YOURS else 0.12, with, peak, light), func(all: Array) -> void:
+	Gore.later(table.bind(Color(look.get("lamp", "ffd8a8")), Color(look.get("shade", "4a5a68")), look.get("left", 1.0), 0.5 if theme != YOURS else 0.12, with), func(all: Array) -> void:
 		if with != seen_with: # the slider has moved on
 			return
 		tables[theme] = all
@@ -72,18 +70,6 @@ func make(theme: String) -> void:
 func sees(with: float) -> void:
 	if is_equal_approx(with, seen_with):
 		return
-	again(with)
-
-# What the player's screen can show. Asked in every frame, because the player may move the window to another screen.
-func shows_on(window: Window) -> void:
-	var most := clampf(window.get_output_max_linear_value(), 1.0, 8.0)
-	if light != window.use_hdr_2d or absf(most / peak - 1) > 0.08:
-		light = window.use_hdr_2d
-		peak = most
-		again(seen_with)
-
-# All tables anew.
-func again(with: float) -> void:
 	seen_with = with
 	var had := asked.keys()
 	tables.clear()
@@ -143,7 +129,7 @@ static func toned(c: Color, by: Color, much: float) -> Color:
 	var l := bright(c)
 	return c.lerp(Color(by.r * l, by.g * l, by.b * l), much)
 
-static func table(lamp: Color, shade: Color, left: float, hold: float, with := 1.2, peak_ := 1.0, light_ := false) -> Array:
+static func table(lamp: Color, shade: Color, left: float, hold: float, with := 1.2) -> Array:
 	lamp = even(lamp)
 	shade = even(shade)
 	var solid: Array[Image] = []
@@ -154,8 +140,7 @@ static func table(lamp: Color, shade: Color, left: float, hold: float, with := 1
 		var i := 0
 		for g in N:
 			for r in N:
-				var from := usual(Vector3((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N), with, peak_)
-				var c := sent(grade(from.x, from.y, from.z, lamp, shade, left, hold, with), from.w, light_)
+				var c := grade((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N, lamp, shade, left, hold, with)
 				all[i] = c.r
 				all[i + 1] = c.g
 				all[i + 2] = c.b
@@ -168,7 +153,7 @@ static func table(lamp: Color, shade: Color, left: float, hold: float, with := 1
 	return [solid, thin]
 
 # What lightning leaves of all that. The white is cold, and what's as red as blood stays that way.
-static func starkly(with := 1.2, peak_ := 1.0, light_ := false) -> Array[Image]:
+static func starkly(with := 1.2) -> Array[Image]:
 	var out: Array[Image] = []
 	for b in N:
 		var all := PackedFloat32Array()
@@ -176,15 +161,14 @@ static func starkly(with := 1.2, peak_ := 1.0, light_ := false) -> Array[Image]:
 		var i := 0
 		for g in N:
 			for r in N:
-				var from := usual(Vector3((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N), with, peak_)
+				var from := Vector3((r + 0.5) / N, (g + 0.5) / N, (b + 0.5) / N)
 				var l := from.x * 0.3 + from.y * 0.5 + from.z * 0.2
 				l = lerpf(l, smoothstep(0.05, 0.72, l), 0.85) # and hardly anything between
 				var red := smoothstep(0.62, 0.8, (from.x - maxf(from.y, from.z)) / maxf(from.x, 0.03)) * smoothstep(0.17, 0.34, from.x) * (1 - smoothstep(0.04, 0.14, (from.y - from.z) / maxf(from.x, 0.03))) # no brick and no rust
 				red = maxf(red, spilled(from.x, from.y, from.z, with))
-				var c := sent(Color(lerpf(l * 0.95, minf(from.x * 1.5, 1.0), red), lerpf(l * 0.985, from.y * 0.3, red), lerpf(minf(l * 1.09 + 0.01, 1.0), from.z * 0.3, red)), from.w, light_)
-				all[i] = c.r
-				all[i + 1] = c.g
-				all[i + 2] = c.b
+				all[i] = lerpf(l * 0.95, minf(from.x * 1.5, 1.0), red)
+				all[i + 1] = lerpf(l * 0.985, from.y * 0.3, red)
+				all[i + 2] = lerpf(minf(l * 1.09 + 0.01, 1.0), from.z * 0.3, red)
 				all[i + 3] = 1.0
 				i += 4
 		out.append(packed(all))
@@ -202,44 +186,15 @@ static func spilled(r: float, g: float, b: float, with := 1.2) -> float:
 	v = BACK_IN * v
 	return smoothstep(0.93, 0.975, (v.x - maxf(v.y, v.z * 0.8)) / maxf(v.x, 0.001))
 
-static func before(y: float, with := 1.2, peak_ := 1.0) -> float:
+static func before(y: float, with := 1.2) -> float:
 	var foot := 0.82 / 0.18 * pow(0.18, with)
 	if y < 0.18:
 		return pow(foot * y / (1 - y), 1 / with)
 	y -= 0.18
 	var steep := with * 0.82 # how steep the curve is in the middle
-	var top := peak_ - 0.18
-	var a := top / (16.29 * peak_ - 0.18) ** 2
-	var b := steep - y * steep / top
+	var a := 0.00316
+	var b := steep - y * steep / 0.82
 	return 0.18 + (sqrt(b * b + 4 * a * y) - b) / (2 * a)
-
-# And the way there.
-static func after(x: float, with := 1.2, peak_ := 1.0) -> float:
-	if x < 0.18:
-		var low := pow(maxf(x, 0.0), with)
-		return low / (0.82 / 0.18 * pow(0.18, with) + low)
-	x -= 0.18
-	var steep := with * 0.82
-	var top := peak_ - 0.18
-	return 0.18 + (top / (16.29 * peak_ - 0.18) ** 2 * x * x + steep * x) / (1 + steep * x / top)
-
-# On a screen that shows more than white the engine's curve goes on up to `peak`, and city.gd has divided by `peak` (`adjustment_brightness`), so that everything fits into the table.
-# Gives back the colour an ordinary screen would have got, and how many times brighter this screen shows that.
-static func usual(c: Vector3, with: float, peak_: float) -> Vector4:
-	if peak_ <= 1.0:
-		return Vector4(c.x, c.y, c.z, 1.0)
-	var bright_ := Color(c.x, c.y, c.z).srgb_to_linear() * peak_
-	var v := BACK_OUT * Vector3(bright_.r, bright_.g, bright_.b)
-	for k in 3:
-		v[k] = after(before(clampf(v[k], 0, peak_ - 0.001), with, peak_), with)
-	v = BACK_OUT.inverse() * v
-	var out := Color(clampf(v.x, 0, 1), clampf(v.y, 0, 1), clampf(v.z, 0, 1))
-	var more := clampf(maxf(bright_.r, maxf(bright_.g, bright_.b)) / maxf(maxf(out.r, maxf(out.g, out.b)), 0.001), 1.0, peak_)
-	out = out.linear_to_srgb()
-	return Vector4(out.r, out.g, out.b, more)
-
-static func sent(c: Color, more: float, light_: bool) -> Color:
-	return c.srgb_to_linear() * more if light_ else c
 
 static func packed(all: PackedFloat32Array) -> Image:
 	var out := Image.create_from_data(N, N, false, Image.FORMAT_RGBAF, all.to_byte_array())

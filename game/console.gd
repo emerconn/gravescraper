@@ -39,12 +39,11 @@ burn                sets fire to what the player looks at, or to whatever burns 
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 sound <name>        plays a sound
-hdr                 lamps, fire and a KABOOM brighter than white, on a screen with HDR (again to turn off)
 address <1.2.3.4>    where friends find you on the internet, when you have opened a port for the game yourself. 1.2.3.4:5678 for another port than the game's
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "sound", "hdr", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "sound", "haunt", "address", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -346,11 +345,6 @@ func run(line: String) -> String:
 			for key: String in arena.city.want:
 				arena.city.now[key] = Color(arena.city.want[key]) if arena.city.want[key] is String else arena.city.want[key]
 			return "The weather is " + wanted
-		"hdr":
-			if not DisplayServer.window_is_hdr_output_supported():
-				return "This screen shows nothing brighter than white"
-			arena.hud.brighter_than_white(not get_window().hdr_output_requested)
-			return "HDR is on" if get_window().hdr_output_requested else "HDR is off"
 		"sound":
 			if arg not in Sfx.all:
 				return "Which sound? " + ", ".join(Sfx.all.keys())
