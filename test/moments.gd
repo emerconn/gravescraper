@@ -38,7 +38,7 @@ var fires := func(at: Vector3) -> void: # what you hold, at that place
 	player.rotation.y = atan2(-to.x, -to.z) - player.drift.y
 	player.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length()) - player.drift.x
 	player.weapon().ammo = 9
-	player.shoot(player.weapon())
+	player.shots.shoot(player.weapon())
 var bang := func(right: float, ahead: float) -> void:
 	var at := player.position + player.basis * Vector3(right, 1, -ahead)
 	explode(at, 4)
@@ -59,7 +59,7 @@ var fights := func(secs: float, many: int, every: int, bangs := 0) -> void:
 		player.rotation.y = yaw + sin(step * 0.03) * 0.3
 		if step % every == 0:
 			player.weapon().ammo = 9
-			player.shoot(player.weapon())
+			player.shots.shoot(player.weapon())
 
 if not still: # a Mac holds every new app at 120 frames a second for some seconds, between 10 and 16 seconds after the start, and the first measurement used to fall right into that time
 	await wait.call(maxf(0.0, 18.0 - Time.get_ticks_msec() / 1000.0))
@@ -129,7 +129,7 @@ if moment(5): # a zombie by the throat, and a shot past the zombie's face
 	await wait.call(0.1)
 	player.grabs.take_throat(e)
 	await wait.call(0.9)
-	player.shoot(player.weapon())
+	player.shots.shoot(player.weapon())
 	await wait.call(0.02)
 	await shot("5 a zombie by the throat")
 
@@ -154,7 +154,7 @@ if moment(7, true): # an explosion in a crowd, and a rifle
 	await wait.call(0.8)
 	bang.call(-1.4, 5.0)
 	await wait.call(0.12)
-	player.shoot(player.weapon())
+	player.shots.shoot(player.weapon())
 	await wait.call(0.02)
 	await shot("7 an explosion in a crowd, and a rifle")
 	fights.call(4.0, 14, 6, 80)

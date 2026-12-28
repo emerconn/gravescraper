@@ -177,7 +177,7 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 				p.click = 0.08
 			elif stress and k % (2 if " I" in g else 6) == 0 and not p.weapon().stats.has("auto"):
 				p.reloading = 0
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 			await create_timer(0.05).timeout
 			most = maxi(most, a.game.find_children("*", "AudioStreamPlayer", false, false).size() + a.game.find_children("*", "AudioStreamPlayer3D", false, false).size())
 			peaks.append(maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0)))
@@ -248,7 +248,7 @@ func encounter(a, which: String) -> bool:
 					a.box(a.game, p.position + Vector3.UP * 3.7, Vector3(9, 0.4, 9), null)
 				p.camera.rotation.x = -1.45
 				await frames(8)
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 				assert(p.flight.how == "leaps")
 				await frames(12)
 				if which == "flight_dead":
@@ -630,7 +630,7 @@ func encounter(a, which: String) -> bool:
 			var bomb = a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.4, 9)), Vector3.ZERO)
 			await frames(24)
 			aim(p, bomb.position)
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			var low := INF
 			var high := 0.0
 			for i in 39:
@@ -687,7 +687,7 @@ func encounter(a, which: String) -> bool:
 						p._unhandled_input(motion)
 						await physics_frame
 			else:
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 			await frames(103)
 			if which == "tight_chain":
 				assert("links_taut" in a.heard and a.heard.links_taut < a.heard.catch_chain)
@@ -1497,14 +1497,14 @@ func encounter(a, which: String) -> bool:
 			for height: float in [0.9, 1.68]:
 				p.kick.at = Vector3.ZERO
 				aim(p, lid.global_position + Vector3.UP * height)
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 				await frames(96)
 				assert(lid.sum == (40 if height < 1 else 80))
 				assert(("lid_body" if height < 1 else "lid_skull") in a.heard)
 			assert("impact" not in a.heard)
 			for n in 5:
 				aim(p, lid.global_position + Vector3.UP * 1.05)
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 				await frames(9)
 			await frames(54)
 		"bench":
@@ -2283,7 +2283,7 @@ func encounter(a, which: String) -> bool:
 			Input.action_press("aim")
 			await create_timer(0.8).timeout
 			assert(p.holds.on.throat.ready())
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			Input.action_release("aim")
 			await create_timer(1.35).timeout
 			assert("chin_shot" in a.heard)
@@ -2538,12 +2538,12 @@ func encounter(a, which: String) -> bool:
 					look_along(p, pane.out)
 					if which == "glass_shot":
 						await frames(12)
-						p.shoot(p.weapon())
+						p.shots.shoot(p.weapon())
 						await frames(105)
 						assert(pane.broken and "pane" in a.heard)
 						a.heard.erase("pane")
 						a.heard.erase("gun_pistol")
-						p.shoot(p.weapon())
+						p.shots.shoot(p.weapon())
 						await frames(40)
 						assert("gun_pistol" in a.heard and "pane" not in a.heard)
 					else:

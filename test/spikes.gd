@@ -99,12 +99,12 @@ for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun"
 	player.equip(0)
 	player.drawn = 9.0
 	for k in 3:
-		player.shoot(player.weapon())
+		player.shots.shoot(player.weapon())
 		await get_tree().create_timer(0.12).timeout
 	await watch.call("firing the " + id, 0.7)
 await crowd.call(16) # the player gets thrown: off the floor and down among the zombies, and by a friend, through all the zombies
 player.camera.rotation.x = -1.35
-player.shoot(player.guns[0])
+player.shots.shoot(player.guns[0])
 await watch.call("kicking yourself off the floor", 0.5)
 player.velocity = -player.basis.z * 9 + Vector3.DOWN * 9
 await watch.call("and down among the zombies", 1.6)
@@ -167,7 +167,7 @@ if player.leech:
 await seize.call("runner")
 Input.action_press("aim")
 await get_tree().create_timer(0.3).timeout
-player.shoot(player.weapon())
+player.shots.shoot(player.weapon())
 Input.action_release("aim")
 await watch.call("your gun under the zombie's chin", 0.7)
 for kind: String in ["walker", "host", "floater"]:
@@ -200,17 +200,17 @@ player.equip(0)
 await crowd.call(20)
 player.camera.rotation.x = -0.06
 player.draw = 1.0
-player.shoot(player.weapon())
+player.shots.shoot(player.weapon())
 await watch.call("a chain through twenty", 1.2)
 player.camera.rotation.x = 0
 player.guns.assign([Guns.make("gravity", 2), Guns.make("pistol")])
 player.equip(0)
 await crowd.call(16)
-player.shoot(player.weapon())
+player.shots.shoot(player.weapon())
 await get_tree().create_timer(1.0).timeout
 player.camera.rotation.x = -0.25
 await get_tree().process_frame
-player.shoot(player.weapon())
+player.shots.shoot(player.weapon())
 await watch.call("%d thrown at the floor" % get_tree().get_nodes_in_group("enemies").size(), 1.5)
 player.camera.rotation.x = 0
 await crowd.call(6)
@@ -314,7 +314,7 @@ for i in 6:
 await get_tree().create_timer(0.6).timeout
 player.combo = 1
 player.slash = 0.3
-player.shoot(player.weapon())
+player.shots.shoot(player.weapon())
 await watch.call("a nest of parasites split from above", 1.5)
 await crowd.call(8)
 var b2 := put("brute", 0.0, 12.0)

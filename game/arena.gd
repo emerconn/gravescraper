@@ -1355,7 +1355,7 @@ func enemy_died(e: Enemy) -> void:
 	if coop:
 		coop.gone(e)
 	if has("rob"):
-		player.rob()
+		player.shots.rob()
 	if not quiet:
 		if not city.kaboom.sweeping() and Time.get_ticks_msec() - heard.get("knell", -1000) > 100:
 			play("knell", null, 0.73 if e.boss else 1.0)

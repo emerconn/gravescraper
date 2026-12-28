@@ -582,7 +582,7 @@ func step(delta: float) -> void:
 			looks = 0.0
 	if me.recoil.max() > 0.9 and shot > 0.05: # a shot costs the player as much grip as the shot kicks
 		shot = 0.0
-		var hard: float = me.KICK.get(me.weapon().id, 0.5)
+		var hard: float = me.shots.KICK.get(me.weapon().id, 0.5)
 		if hangs() and by < 0:
 			grip = maxf(grip - hard * lerpf(KICKS[0], KICKS[1], me.heft ** 2), 0)
 		swing.speed += me.camera.global_basis.z * hard * 0.4

@@ -242,13 +242,13 @@ func stab(g: Dictionary) -> void:
 			me.reach.cut("impale")
 			return
 		for off: float in [0.0, -0.16, 0.16, -0.32, 0.32]: # you hardly miss at that distance
-			var shot: Dictionary = me.trace(way.rotated(Vector3.UP, off), 0, me.camera.global_position, STABS.reach)
+			var shot: Dictionary = me.shots.trace(way.rotated(Vector3.UP, off), 0, me.camera.global_position, STABS.reach)
 			if shot.hits:
-				me.arrow_hits(shot.hits[0], g, s, way)
+				me.shots.arrow_hits(shot.hits[0], g, s, way)
 				me.kick.speed += Vector3(-0.8, 0.5, 1.2)
 				me.shake = maxf(me.shake, 0.45)
 				arena.play("shaft_stick")
 				return
 			if off == 0 and shot.wall and arena.crane:
 				arena.crane.shot(shot.what, shot.end, s.damage)
-			me.maul(shot.dead, s, way))
+			me.shots.maul(shot.dead, s, way))

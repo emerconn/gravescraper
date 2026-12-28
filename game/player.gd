@@ -1,5 +1,5 @@
 extends CharacterBody3D
-# Movement, health, perks, and the guns you carry.
+# Movement, health, perks, and the guns you carry. What the trigger does is in shots.gd.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
@@ -7,13 +7,11 @@ const Armory := preload("res://game/armory.gd")
 const Fire := preload("res://game/fire.gd")
 const Grime := preload("res://game/grime.gd")
 const Sfx := preload("res://game/sfx.gd")
-const Arrow := preload("res://game/arrow.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Stab := preload("res://game/stab.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
 const Fall := preload("res://game/fall.gd")
-const Chain := preload("res://game/chain.gd")
 const Holds := preload("res://game/holds.gd")
 const Onehand := preload("res://game/onehand.gd")
 const Grabs := preload("res://game/grabs.gd")
@@ -27,14 +25,13 @@ const Last := preload("res://game/last.gd")
 const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
+const Shots := preload("res://game/shots.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
 const REST_TIME := 5.0 # seconds to get all the breath back
 const REST_DELAY := 0.8
 const WINDED := 0.35 # once the breath is gone, the player needs this much back before running again
-const TROPHY := 0.05 # more damage for each
-const TROPHIES := 20 # at most
 const DODGE := {speed = 13.0, time = 0.4, lands = 0.27, cost = 0.28, safe = 0.38, again = 0.65} # nothing hits the player while the dodge is safe. lands: when the player's foot comes down
 const BACK := 0.72 # as fast as forwards
 const ASIDE := 0.85
@@ -45,14 +42,11 @@ const JUMP := 7.1
 const GRAVITY := 18.0
 const SENSITIVITY := 0.0022
 const BASE_HEALTH := 100
-const HEADSHOT := 2.0 # a pistol needs two, so you see the first one take a chunk
-const LIMB := 0.6 # arms and legs come off before the shots kill
 const EYES := 1.6
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
 const SLOTS := 2
 const CLICK := 0.2 # a click this early still counts
-const OVERHEAT := 2.5
 # The scythe: where the hands are, which way the handle points and which way the blade does, as seen by the camera.
 # Each slash winds up, passes in front of the player and follows through. Slashes in a row go through the whole list.
 const CARRY := [Vector3(0.44, -0.46, -0.66), Vector3(-0.2, 0.93, -0.3), Vector3(-0.9, -0.2, -0.4)]
@@ -67,7 +61,6 @@ const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followe
 const CUT_TIME := 0.1 # when the blade is in front of you
 const ONE_ARC := 4 # the slash with one hand: up from behind you, wide and clumsy
 const COMBO := 1.4 # seconds before the slashes start over
-const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
 const FOV := 80.0
 const LAGS := {least = 0.16, most = 0.3, end = 0.1} # the share of a turn that your view is behind, with a pistol and with a minigun, and how far at most, in radians
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much the head tilts
@@ -96,8 +89,6 @@ var click := 0.0
 var held_for := 0.0 # seconds the trigger has been down
 var v_down := -1.0 # and V, or below 0 if this press of V has done what V does
 var v_waits := false # whether the blow comes once the player lets go of V
-var luck: float = Arena.Perks.LUCK # how often a perk that gives ammo back does so. Tests change the number
-var bloom := 0.0 # how wild your fire has become, from 0 to 1
 var heat := 0.0
 var draw := 0.0 # how far a bow is drawn, 0-1
 var loosed := 0.0 # and how far the bow was drawn when the player let go
@@ -133,11 +124,9 @@ var slid := [0.0, 0.0] # how far each hand has slipped off the parasite, 0-1
 var grabbing: Array[Node3D] = [] # the player's hands, on the parasite
 var stowed := 0.0 # 1 with your gun out of the way
 var safe := 0.0
-var trophies := 0 # heads you've taken since you were last hurt
 var bob := 0.0
 var shake := 0.0 # 0-2, from explosions
 var in_air := 0.0
-var hits := 0 # for every fifth one
 var sprinting := false
 var stamina := 1.0
 var winded := false
@@ -206,6 +195,7 @@ var kit := Kit.new(self) # what you have on 3 and 4
 var suit: Kit.Mech # the iron coffin you're in, or null
 var girth := 0.0 # how much of the iron coffin is around the player, which enemies can't get through
 var smith := Smith.new(self) # what's fitted to your guns
+var shots := Shots.new(self) # what the trigger does, and where a shot goes
 var ledge := Ledge.new(self) # leaning out over the edge
 var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the hand or in the belt
 var graft := Graft.new(self) # a dead enemy's arm, on the player's arm
@@ -335,7 +325,7 @@ func _physics_process(delta: float) -> void:
 			if hands_full(): # something out of your pocket
 				struggle(delta)
 			else:
-				update_gun(delta)
+				shots.update_gun(delta)
 	elif not arena.over:
 		move = Input.get_vector("left", "right", "forward", "back") * Vector2(ASIDE, 1)
 		sprint(delta, move)
@@ -366,7 +356,7 @@ func _physics_process(delta: float) -> void:
 		if hands_full():
 			struggle(delta)
 		else:
-			update_gun(delta)
+			shots.update_gun(delta)
 		smith.step(delta)
 		if held_for > 0:
 			speed *= weapon().stats.get("walk", 1.0)
@@ -924,16 +914,12 @@ func work_string(id: String, t: float, moved: Array) -> void:
 
 # With a chain between the arrows the player holds the bow flat, because the arrows fan out between the bow's limbs. usual: how the player would hold the bow otherwise.
 func bow_roll(usual: float) -> float:
-	flat = lerpf(flat, (0.55 + 0.45 * smoothstep(0, 0.4, draw)) * float(volley() > 1 and reloading <= 0), 0.16)
+	flat = lerpf(flat, (0.55 + 0.45 * smoothstep(0, 0.4, draw)) * float(shots.volley() > 1 and reloading <= 0), 0.16)
 	return lerpf(usual, -PI / 2 - lean * TILT, flat)
-
-# How many arrows go off together.
-func volley() -> int:
-	return mini(weapon().stats.get("volley", 1), weapon().ammo)
 
 # What you see of a volley on the string.
 func fan_out(g: Node3D, t: float) -> void:
-	var on: int = volley() if t < 0 else weapon().stats.volley
+	var on: int = shots.volley() if t < 0 else weapon().stats.volley
 	var mag: Node3D = g.get_node("mag")
 	mag.visible = on != 2 and on > 0
 	for n: String in ["fan0", "fan1", "links"]:
@@ -1031,13 +1017,6 @@ func puff(at: Vector3, many: int, size: float) -> void:
 	smoke.life = 0.7
 	smoke.smallest = 0.4
 	smoke.shrinks = true
-
-func jump_back(id: String) -> void:
-	var s: Dictionary = weapon().stats
-	var k: float = KICK.get(id, 0.5) * (lerpf(2.0, 1.0, aim) if s.has("bloom") else 0.55 if smith.fanning() else 1.0) * s.get("kick", 1.0)
-	kick.speed += Vector3(randf_range(1.9, 2.5), randf_range(-0.9, 0.9), randf_range(-1.6, 1.6)) * k
-	shove.speed += Vector3(0, 0.25, randf_range(1.1, 1.4)) * minf(k, 1.8)
-	one.kicks()
 
 # From hands, handle and blade directions to where the model goes.
 func held(pose: Array) -> Transform3D:
@@ -1263,6 +1242,8 @@ func draw_gun() -> void:
 	flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
 	fire.suits(g.id, g.level, Color(g.stats.glow))
 
+# --- Health and upgrades ---
+
 func add_perk(id: String) -> void:
 	perks.append(id)
 	guns.map(stock)
@@ -1282,448 +1263,6 @@ func stock(g: Dictionary) -> void:
 		g.deep = true
 		g.stats.mag = maxi(int(g.stats.mag * 1.5), g.stats.mag + g.stats.get("volley", 1) if g.stats.mag else 0)
 
-# --- Shooting ---
-
-func update_gun(delta: float) -> void:
-	cooldown -= delta
-	click -= delta
-	if Input.is_action_just_pressed("shoot"):
-		click = CLICK
-	if Input.is_action_just_pressed("swap"):
-		equip((slot + 1) % guns.size())
-	for i in SLOTS:
-		if Input.is_action_just_pressed("slot%d" % (i + 1)) and i != slot:
-			equip(i)
-	var g := weapon()
-	var s: Dictionary = g.stats
-	if g.has("away"):
-		return
-	if reloading > 0:
-		reloading -= delta
-		held_for = 0
-		bloom = 0
-		if reloading <= 0:
-			heat = 0
-			var moved := mini(s.mag - g.ammo, g.reserve)
-			g.ammo += moved
-			g.reserve -= moved
-		return
-	var trigger := Input.is_action_pressed("shoot")
-	held_for = held_for + delta if trigger else 0.0
-	bloom = move_toward(bloom, float(trigger and reloading <= 0), delta / 1.1)
-	if not trigger:
-		heat = maxf(heat - delta * 0.4, 0)
-	var alone := one.alone()
-	var load: bool = Input.is_action_just_pressed("reload") or g.ammo == 0 or axe != null and axe.loading > 0
-	if alone and axe and holds.has("axe") and load and g.ammo < s.mag and g.reserve > 0 and not one.reloads(g):
-		axe.lends_a_hand()
-	elif alone and Input.is_action_just_pressed("reload") and not one.reloads(g) and s.mag:
-		one.fumbles()
-	if g.ammo < s.mag and g.reserve > 0 and (load or one.again > 0) and not sprinting and not smith.roped() and (not alone or one.reloads(g)):
-		reload_time = s.reload * (0.5 if "hands" in perks else 1.0) * smith.reloads(g) * (one.LONGER if alone else 1.0) * (1.5 if down else 1.0)
-		reloading = reload_time
-	elif one.arrow():
-		if click > 0:
-			click = 0
-			one.stab(g)
-	elif s.get("mode") == "draw" and g.ammo > 0:
-		if trigger and cooldown <= 0 and dash < 0.3:
-			if draw <= 0:
-				arena.play("draw", null, 0.74 / s.draw, -3)
-			elif draw >= 1 and floori((held_for - delta) * 1.36) < floori(held_for * 1.36):
-				arena.play("taut", null, randf_range(0.81, 1.08), minf(-6, held_for - 12))
-			draw = minf(draw + delta / s.draw * (1.5 if "hands" in perks else 1.0), 1)
-			click = 0
-		elif draw > 0.12 and not trigger:
-			shoot(g)
-		else: # not drawn far enough to shoot
-			draw = move_toward(draw, 0, delta * 5)
-	elif s.has("jar") and g.ammo > 0:
-		if trigger and cooldown <= 0 and dash < 0.3:
-			smith.charge_up(mini(s.jar, g.ammo), delta)
-			click = 0
-		elif smith.jar > 0:
-			shoot(g)
-	elif smith.sickle: # the sickle isn't back yet
-		pass
-	elif cooldown <= 0 and dash < 0.3 and (click > 0 or trigger and (s.has("auto") or smith.fanning())):
-		click = 0
-		if g.ammo == 0 and s.get("mode") != "swing":
-			arena.play("click")
-			if one.alone(): # V is for that, and may do something else now
-				cooldown = 0.25
-			else:
-				melee()
-		else:
-			shoot(g)
-
-func shoot(g: Dictionary) -> void:
-	var s: Dictionary = g.stats
-	var mode: String = s.get("mode", "bullet")
-	if mode == "well":
-		caught = caught.filter(func(e) -> bool: return is_instance_valid(e) and e.held > 0)
-	var off: Dictionary = flight.off_what() if mode == "well" else {} # what you kick yourself off
-	var flinging: bool = mode == "well" and (not caught.is_empty() or smith.stone != null or flight.holding >= 0 or arena.rest.holds_some())
-	cooldown = s.delay * (lerpf(1.0, 0.4, minf(held_for / 2.5, 1)) if s.has("ramp") else 1.0) * (one.about().get("slow", 1.0) if one.alone() else 1.0) if not smith.fanning() else s.fan
-	var report: String = "gun_" + (g.fit if g.fit in ["slug", "pillow", "switch", "snow"] else "choke" if "sawed_off_choke" in g.get("extras", {}).values() else g.id)
-	if smith.fanning():
-		report = "gun_fan"
-	if flinging or off:
-		report = "repulse"
-	if mode == "swing":
-		combo = ONE_ARC if one.alone() else (combo + 1) % ONE_ARC if slash < COMBO else 0
-		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_hook"][combo]
-	var speed: float = [1.0, 0.93, 0.86][g.level]
-	var gain := -1.5 if s.has("blast") else 0.0
-	var close_shot: bool = holds.has("throat") and holds.on.throat.ready() and mode not in ["well", "frost", "swing"]
-	arena.play(report, null, speed * (0.86 if close_shot else 1.0), gain - (4 if close_shot else 0))
-	if arena.coop:
-		arena.coop.net.tell("noise", [report, speed, gain])
-	if mode == "swing":
-		slash = 0
-		slash_from = Transform3D(gun.basis.orthonormalized(), gun.position)
-		camera.rotation.z = [0.03, -0.03, 0.0, 0.045, 0.07][combo] * arena.hud.movement.value
-		if combo == ONE_ARC: # the scythe swings the player as much as the player swings the scythe
-			body.speed += Vector3(0.9, -0.5, -0.4)
-			neck.speed += Vector3(-0.4, -1.4, 1.2)
-			torso.speed.y -= 2.4
-			velocity -= basis.x * 1.8
-		get_tree().create_timer(CUT_TIME * (one.about().slow if one.alone() else 1.0), false).timeout.connect(reap.bind(s, combo))
-		smith.swung(s)
-		arc.sweeps(combo, g.level, Color(s.glow), SLASHES[combo].map(func(p: Array) -> Transform3D:
-			var at := held(p)
-			return Transform3D(at.basis.scaled(Vector3.ONE * 0.65), at.origin)), 0.4 * (one.about().slow if one.alone() else 1.0))
-		if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(self, s.reach):
-			arena.toll.struck(-basis.z)
-		return
-	if arena.toll and is_instance_valid(arena.toll): # a dead boss's bell rings, whatever hits the bell
-		arena.toll.shot_at(self, aim_way(), s.get("flies", 0.0))
-	hand = (hand + 1) % hands.size() if one.pair() else 0 # left, right, left
-	recoil[hand] = 1.0
-	jump_back(g.id)
-	flight.recoils(g.id)
-	flash_time = 0.04 if not s.has("flies") else 0.0
-	var dark := maxf(arena.gloom, arena.rush.dusk * 0.75)
-	flash.omni_range = 7 + 11 * dark # where there's no other light you see by your shots
-	flash.light_energy = (0.7 + 0.45 * Fire.ALL.get(g.id, {light = 0.6}).light) * (1 + 3.5 * dark)
-	flash.light_specular = 0.5 - 0.42 * dark
-	flash_mesh.position.x = hands[hand].position.x
-	if s.has("shells"): # the empty one flies out, and hits the floor
-		var side := 1.0 - 2.0 * hand
-		arena.brass.out(g.id, gun.global_transform * Vector3(flash_mesh.position.x + 0.05 * side, 0.03, -0.06), camera.global_basis.x * side, velocity)
-	if fire.kind and not flinging and not s.has("hushed"):
-		fire.position = flash_mesh.position
-		fire.go(arena)
-		Fire.smokes(arena, g.id, g.level, Color(g.stats.glow), flash_mesh.global_position, aim_way())
-	var arrows := maxi(volley(), 1)
-	if not flinging and not endless:
-		g.ammo -= arrows
-		if g.ammo == 0: # nothing left: the slide stays open
-			get_tree().create_timer(0.09, false).timeout.connect(arena.play.bind("lock", null, 1.0 if g.id == "pistol" else 0.8))
-	if s.has("heat"):
-		heat += s.heat
-		if heat >= 1:
-			reload_time = OVERHEAT
-			reloading = OVERHEAT
-			arena.play("purge", null, 0.74, 3)
-	s = smith.loads(g, s)
-	if holds.has("throat") and holds.on.throat.ready():
-		holds.on.throat.point_blank(s)
-		return
-	if reach.ready():
-		reach.shoots_into_box()
-		return
-	match mode:
-		"bullet": bullets(s)
-		"frost": beam(s)
-		"arc": lightning(s)
-		"arrow": loose(g)
-		"draw":
-			loose(g, maxf(draw, 0.2), arrows)
-			loosed = draw
-			draw = 0
-		"well":
-			if flight.holding >= 0:
-				flight.throws()
-			elif off:
-				flight.kicks(off)
-			elif smith.stone:
-				smith.hurl_stone(s)
-			elif flinging:
-				fling(s)
-			else:
-				grab(s)
-
-# A streak from the barrel, wherever the barrel goes.
-func trail(to: Vector3, color: Color, width := 0.02, time := 0.05) -> void:
-	arena.tracer(flash_mesh.global_position, to, color, width, time, flash_mesh)
-
-# Everything along a line of fire: zombies the shot goes through, then where the shot stops.
-func trace(dir: Vector3, pierce: int, from := camera.global_position, reach := 100.0, skip: Array[RID] = []) -> Dictionary:
-	var found := {hits = [], dead = [], end = from + dir * reach, wall = false}
-	while true:
-		var hit: Dictionary = arena.ray(from, from + dir * reach, Arena.WORLD | Arena.ENEMY | Arena.DEAD | Arena.ROOF, skip)
-		if not hit:
-			if arena.shell:
-				arena.shell.pierce(from, found.end)
-			return found
-		skip.append(hit.rid)
-		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
-		if hit.collider.has_meta("stone_hand"): # the hand of the friend who is the tower
-			arena.haunt.struck(hit.collider.get_meta("stone_hand"), hit.position)
-			continue
-		if hit.collider.collision_layer & Arena.DEAD: # dead bodies never stop a shot
-			hit.collider = who
-			if who is Arena.Enemy:
-				for b in who.parts:
-					skip.append(b.get_rid())
-				hit.merge(who.struck(from, dir), true)
-			found.dead.append(hit)
-			continue
-		if hit.collider.has_meta("outline"): # the outline is roomier than the body inside
-			var met: Dictionary = who.struck(from, dir)
-			if not met or arena.ray(from, met.position, Arena.WORLD):
-				continue
-		found.end = hit.position
-		if not who.has_method("hurt"):
-			found.wall = true
-			found.normal = hit.normal
-			found.what = hit.collider
-			if hit.collider.has_meta("bell"):
-				hit.collider.get_meta("bell").struck(hit.position, dir)
-			if hit.collider.has_meta("target"): # opposite the gunsmith
-				hit.collider.get_meta("target").struck(hit.position, dir)
-			if arena.shell:
-				arena.shell.pierce(from, found.end)
-			return found
-		hit.collider = who
-		if found.hits.any(func(h: Dictionary) -> bool: return h.collider == who): # another part of a ragdoll
-			continue
-		hit.merge(hit.collider.struck(from, dir), true)
-		hit.head = hit.piece == 1 if hit.has("piece") else hit.collider.is_head(hit.position)
-		found.hits.append(hit)
-		if found.hits.size() > pierce:
-			return found
-	return found
-
-# What one hit does. Returns whether the hit saved the player the round.
-func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
-	hurts = int(hurts * (1 + TROPHY * trophies))
-	arena.gushes = "sheet" if s.get("pellets", 1) > 3 or s.damage > 400 else "jet"
-	var saves := strikes(hit, s, dir, hurts)
-	arena.gushes = ""
-	return saves
-
-func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
-	var e = hit.collider
-	var head: bool = hit.head
-	var was_alive: bool = e.health > 0
-	if not head and e.clings_on(hurts):
-		return false
-	if hit.has("piece"):
-		e.wound(hit.piece, hit.on_piece, (hurts if not s.has("flies") else 10) * (2 if "saw" in perks and e.is_limb(hit.piece) else 1)) # an arrow makes a small hole, or the arrow would have nothing to stick in
-	e.hurt(int(hurts * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) and "saw" not in perks else 1.0)), head)
-	if head and was_alive and e.health <= 0 and "kin" in perks:
-		next_of_kin(e, s)
-	if "frost" in perks and e.health > 0:
-		e.chill(0.16 / sqrt(s.get("pellets", 1)), 0, 120)
-	if s.has("pop") and head and was_alive and e.health <= 0:
-		arena.blast(hit.position, s.pop, int(s.damage * 0.75))
-	if "locker" in perks and hit.has("piece") and e.health > 0 and e.cold > 0.3 and not e.boss and Engine.get_physics_frames() - e.snapped > 6:
-		e.snapped = Engine.get_physics_frames()
-		var limbs: Array = [2, 3, 4, 5].filter(func(i: int) -> bool: return not e.pieces[i].has("gone"))
-		if limbs:
-			var i: int = hit.piece if hit.piece in limbs else limbs.pick_random()
-			e.sever(i, dir * 6 + Vector3.UP * 2)
-			e.lose(i)
-			arena.play("shatter", e.position, 1.3, -6)
-	if s.has("nail"):
-		e.nail(dir, s.get("fuse", 0.0), s.damage)
-	smith.hits(hit, s)
-	return head and was_alive and "steady" in perks
-
-# --- Arrows ---
-
-# power: how far the bow was drawn. many: with more than one arrow, the outer two arrows have a chain in between.
-func loose(g: Dictionary, power := 1.0, many := 1) -> void:
-	var s: Dictionary = g.stats.duplicate()
-	s.damage = int(s.damage * lerpf(0.15, 1, pow(power, 1.6)))
-	if g.get("burning"):
-		s.burns = smith.HOT
-	for i: int in s.get("pellets", 1) if many != 2 else 0:
-		var a := Arrow.new()
-		a.arena = arena
-		a.gun = g
-		a.stats = s
-		a.bolt = s.has("bolt")
-		var aside: float = (i - (s.get("pellets", 1) - 1) / 2.0) * s.get("spread", 0.0)
-		var dir := (aim_way() + camera.global_basis.x * aside).normalized()
-		a.velocity = dir * s.flies * lerpf(0.4, 1, power) + Vector3.UP * 0.9 # so the arrow flies true at about 15 metres
-		a.position = camera.global_position
-		arena.game.add_child(a)
-		if i == s.get("pellets", 1) / 2 and s.has("winch"):
-			smith.pay_out(a)
-		a.look_at(a.position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
-		if arena.coop:
-			arena.coop.net.tell("loosed", [a.position, a.velocity])
-	if many > 1:
-		var chain := Chain.new()
-		chain.arena = arena
-		chain.stats = s
-		chain.power = power
-		chain.way = aim_way()
-		chain.across = camera.global_basis * Vector3.RIGHT.rotated(Vector3.BACK, -lean * TILT)
-		chain.across = (chain.across - chain.way * chain.across.dot(chain.way)).normalized()
-		arena.game.add_child(chain)
-		chain.launch(g, camera.global_position)
-		if arena.coop:
-			arena.coop.net.tell("chained", [camera.global_position, chain.way, chain.across, power])
-
-func arrow_hits(hit: Dictionary, g: Dictionary, s: Dictionary, dir: Vector3) -> void:
-	var far := Guns.at_range(s, camera.global_position.distance_to(hit.position))
-	var e = hit.collider
-	e.sliced = e.sliced or e.health > 0 # an arrow makes a hole, and doesn't burst enemies
-	if deal(hit, s, dir, int(s.damage * far)) and randf() < luck:
-		g.reserve = mini(g.reserve + 1, g.stats.reserve)
-	if "heavy" in perks:
-		hits += 1
-		if hits % 5 == 0 and e.rising <= 0:
-			e.launch(dir, 15)
-	if e.health <= 0 and e.rising <= 0 and hit.has("piece") and s.has("bolt"): # carried off the feet, and onto the wall if there is one
-		e.limp()
-		e.maul(hit, s, dir, 15)
-	arena.hud.hit_marker(hit.head)
-	arena.play("headshot" if hit.head else "hit", null, 0.8, 1)
-	arena.play_for_all("pierce", hit.position, 0.86 if s.has("bolt") else 1.12)
-
-# How far from where the gun points a bullet may go, as a share of the distance.
-func scatter(s: Dictionary) -> float:
-	return (s.get("spread", 0.0) * (1 + s.get("bloom", 0.0) * bloom) + one.scatter()) * (1 - aim * s.get("choke", 0.65))
-
-func bullets(s: Dictionary) -> void:
-	var color := Color(s.glow).lerp(Color("ffe08a"), 0.5)
-	var struck := {} # zombie: how many pellets
-	var dealt := {} # and how much the pellets hurt
-	var headshot := false
-	var saved := false
-	if "words" in perks and weapon().ammo == 0: # that was the last one
-		s = s.duplicate()
-		s.damage *= 4
-		shake = maxf(shake, 0.5)
-	for i: int in s.get("pellets", 1):
-		var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * scatter(s)
-		var dir := (aim_way() + camera.global_basis.x * off.x + camera.global_basis.y * off.y).normalized()
-		var shot := trace(dir, s.get("pierce", 0))
-		if holds.has("throat"):
-			holds.on.throat.shot_through(camera.global_position, dir, s)
-		maul(shot.dead, s, dir)
-		for hit: Dictionary in shot.hits:
-			var e = hit.collider
-			var head: bool = hit.head
-			headshot = headshot or head
-			var hurts := int(s.damage * Guns.at_range(s, camera.global_position.distance_to(hit.position)))
-			struck[e] = struck.get(e, 0) + 1
-			dealt[e] = dealt.get(e, 0) + hurts
-			saved = deal(hit, s, dir, hurts) or saved
-			if s.has("ricochet"):
-				ricochet(e, s, color)
-		if arena.horde.is_there() and i < 5:
-			arena.horde.shot(camera.global_position, shot.end, shot.what if shot.wall else null)
-		if shot.wall and arena.horde.ramp and is_same(shot.what, arena.horde.ramp):
-			pass # bodies, and no stone
-		elif shot.wall:
-			arena.burst(shot.end, Color("ffc060"), 5)
-			one.chews(shot.end, shot.normal)
-			if not s.has("blast"):
-				arena.holes.shot(shot.end + dir * 0.04, clampf(sqrt(s.damage) * 0.03, 0.15, 0.55), dir)
-			reach.shot_at(shot.end)
-			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
-				shot.what.get_meta("lamp").goes_out()
-			elif arena.shell:
-				arena.shell.shot(shot, s, dir)
-			if arena.crane:
-				arena.crane.shot(shot.what, shot.end, s.damage)
-			if i == 0 and not s.has("blast") and not shot.what.has_meta("target"):
-				get_tree().create_timer(0.04 if s.has("hushed") else 0.085, false).timeout.connect(arena.play.bind("impact", shot.end, 1.0, s.get("hushed", 0.0) * 0.5))
-		if s.has("blast"):
-			arena.blast(shot.end, s.blast, s.damage, true, "meat" if shot.hits else "masonry" if shot.wall else "airburst")
-		if i < 4: # enough to see the spread
-			trail(shot.end, color, s.get("wide", 0.013), 0.05 if not s.has("wide") else 0.16)
-	if saved and randf() < luck:
-		weapon().ammo = mini(weapon().ammo + 1, s.mag)
-	if "heavy" in perks:
-		for e in struck:
-			hits += 1
-			if hits % 5 == 0 and e.rising <= 0:
-				e.launch(-camera.global_basis.z, 15)
-				shake = maxf(shake, 0.4)
-	if struck:
-		arena.hud.hit_marker(headshot)
-		# A moment after the bang. The more the shot hurts, the deeper the sound.
-		land("headshot" if headshot else "hit", dealt.values().max(), s.get("hushed", 0.0))
-	if s.has("knock"):
-		var push := -camera.global_basis.z
-		for e in struck.keys():
-			for other in (arena.near(e.position, s.shove) if s.has("shove") else [e]):
-				if holds.keeps(other):
-					continue
-				other.launch(push, s.knock * (1.0 if s.has("heavy") else clampf(struck.get(other, 4) / 5.0, 0.3, 1.0)) * clampf(1.6 - other.position.distance_to(position) / 12, 0.2, 1))
-
-# What a deadly headshot sets off. e is still standing, and dies right after this.
-func took_head(e) -> void:
-	trophies = mini(trophies + 1, TROPHIES) if "trophies" in perks else 0
-	if "chill" in perks:
-		arena.burst(e.middle(), Color("a8f0ff"), 40, 0.09)
-		arena.play("freeze", e.position)
-		for other in arena.near(e.position, 5):
-			if other != e:
-				other.chill(0.6, 0, 120)
-	e.sliced = e.sliced or "sendoff" in perks # or there'd be nothing left to send
-
-# The rest of the body flies at the enemy behind, and takes that enemy along.
-func send_off(e) -> void:
-	if e.rising > 0:
-		return
-	var way: Vector3 = ((e.position - position) * Vector3(1, 0, 1)).normalized()
-	var next: Node3D = nearest(e.position + way * 4, 7, [e]) # not an enemy in front of the body
-	if next:
-		e.throw_to([next.position + Vector3.UP * (0.5 if next.crawling else 1.1)], int(180 * sqrt(e.toughness(arena.wave))), false)
-	else:
-		e.launch(way, 12)
-
-# Something for the living, out of the pockets of the dead.
-func rob() -> void:
-	var g := weapon()
-	if g.stats.mag and not g.has("away") and randf() < luck:
-		g.ammo = mini(g.ammo + maxi(1, g.stats.mag / 5), g.stats.mag)
-
-# A deadly headshot goes on to the nearest other head, for as long as each one dies.
-func next_of_kin(from, s: Dictionary) -> void:
-	var done := [from]
-	while done.size() < 6:
-		var last = done[-1]
-		var e = nearest(last.position, 12, done)
-		if not e:
-			return
-		done.append(e)
-		arena.tracer(last.position + Vector3.UP * 1.5, e.position + Vector3.UP * (0.4 if e.crawling else 1.5), Color("b06bff"), 0.05, 0.18)
-		e.hurt(int(s.damage * HEADSHOT), true)
-		if e.health > 0:
-			return
-
-# What a shot does to the dead and to what's left of the dead.
-func maul(dead: Array, s: Dictionary, dir: Vector3) -> void:
-	var force: float = clampf(5 + s.damage * 0.07, 6, 18) / pow(s.get("pellets", 1), 0.7) * (1.4 if s.has("knock") else 1.0)
-	for hit: Dictionary in dead:
-		if hit.collider is RigidBody3D:
-			arena.knock_about(hit.collider, hit.position, dir, force)
-		else:
-			var left := s
-			if s.has("fade"):
-				left = s.duplicate()
-				left.damage = int(s.damage * Guns.at_range(s, camera.global_position.distance_to(hit.position)))
-			hit.collider.maul(hit, left, dir, force)
-
 # Bodies and bits don't lie still when the player runs through the bodies and bits.
 func wade() -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z)
@@ -1736,7 +1275,7 @@ func wade() -> void:
 				e.launch(-basis.z, 15)
 				stamina -= 0.08
 				shake = maxf(shake, 0.6)
-				land("hit", 200)
+				shots.land("hit", 200)
 	arena.carriers.wade(flat)
 	var loose: Array = [] + get_tree().get_nodes_in_group("gibs")
 	for e in arena.near(position, 3, "bodies"):
@@ -1745,125 +1284,6 @@ func wade() -> void:
 		var off := b.global_position - position
 		if absf(off.x) < 0.5 and absf(off.z) < 0.5 and off.y < 1 and b.linear_velocity.length() < flat.length() * 0.6:
 			b.apply_central_impulse((flat * 0.35 + Vector3.UP * 0.7) * b.mass)
-
-# The normal hit lands over the next quiet shot. Tuck the impact behind the bolt.
-func land(sound: String, damage: int, hushed := 0.0) -> void:
-	get_tree().create_timer(0.04 if hushed < 0 else 0.062, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12), hushed))
-
-func ricochet(from, s: Dictionary, color: Color) -> void:
-	var at = from
-	var done := [from]
-	for i: int in s.ricochet:
-		at = nearest(at.position, 8, done)
-		if not at:
-			return
-		arena.tracer(done[-1].position + Vector3.UP * 1.2, at.position + Vector3.UP * 1.2, color)
-		at.hurt(s.damage)
-		done.append(at)
-
-func nearest(to: Vector3, reach: float, skip: Array):
-	var best = null
-	for e in arena.near(to, reach):
-		if e not in skip and not holds.keeps(e) and (best == null or e.position.distance_to(to) < best.position.distance_to(to)):
-			if arena.ray(to + Vector3.UP * 1.3, e.position + Vector3.UP * 1.3, Arena.WORLD).is_empty():
-				best = e
-	return best
-
-func lightning(s: Dictionary) -> void:
-	var shot := trace(aim_way(), 0)
-	var from := flash_mesh.global_position
-	var done := []
-	# Doesn't have to be a clean hit.
-	var at = shot.hits[0].collider if shot.hits else nearest(shot.end - Vector3.UP * 1.0, 4, done)
-	if not at:
-		trail(shot.end, Color(s.glow))
-	while at and done.size() < s.chain:
-		var to: Vector3 = at.position + Vector3.UP * 1.2
-		if done:
-			arena.tracer(from, to, Color(s.glow), s.get("wide", 0.07), 0.15)
-		else:
-			trail(to, Color(s.glow), s.get("wide", 0.07), 0.15)
-		at.slow = 1.0
-		if s.has("wide") and done.size() > 2: # the enemies are fried, and don't all burst
-			at.sliced = true
-			smith.fry(at)
-		if done.size() < 2:
-			at.hurt(s.damage)
-		else: # a dozen dying at once is too much for one step
-			arena.later.append([at.get_instance_id(), "hurt", [s.damage]])
-		done.append(at)
-		from = to
-		at = nearest(at.position, 7, done)
-	if done:
-		arena.hud.hit_marker(false)
-	if arena.crane and not done:
-		arena.crane.shot(shot.get("what"), shot.end, s.damage)
-	if s.has("sky"):
-		smith.strike_down(done[0].position if done else shot.end, s)
-	for e in arena.near(shot.end, 5, "bodies"): # the dead twitch
-		for b: RigidBody3D in e.parts:
-			b.apply_central_impulse((e.random_direction() + Vector3.UP) * randf_range(1, 3.5) * b.mass)
-
-func beam(s: Dictionary) -> void:
-	if s.has("cone"):
-		smith.blizzard(s)
-		return
-	var shot := trace(aim_way(), s.pierce)
-	for hit: Dictionary in shot.hits:
-		if hit.collider.frozen > 0 and held_for < 0.1: # let go and click again to shatter the frozen enemy
-			hit.collider.hurt(1)
-			continue
-		hit.collider.chill(s.chill, s.damage, s.shatter)
-	trail(shot.end, Color(s.glow), 0.04)
-	arena.burst(shot.end, Color(s.glow), 4)
-	if s.has("glazes") and shot.wall and shot.normal.y > 0.7:
-		smith.glaze(shot.end, s.glazes)
-
-func grab(s: Dictionary) -> void:
-	var friend: int = flight.aimed_friend()
-	if friend >= 0:
-		flight.picks_up(friend)
-		return
-	var from := camera.global_position
-	var shot := trace(aim_way(), 0)
-	var reach := minf(from.distance_to(shot.end), 22)
-	var at := from + aim_way() * maxf(reach - 1.6, 1.5) # clear of the wall the shot hit
-	at.y = position.y + 2.2
-	var aimed: Vector3 = from + aim_way() * reach + Vector3.DOWN # enemies overhead come down to this point
-	caught = get_tree().get_nodes_in_group("enemies").filter(func(e) -> bool: return not holds.keeps(e) and minf(e.position.distance_to(at), e.position.distance_to(aimed)) < s.radius) + arena.near(at, s.radius, "bodies").filter(func(e) -> bool: return e.rising <= 0)
-	caught += arena.carriers.to_grab(at, aimed, s.radius)
-	for e in caught:
-		e.grab(at)
-	arena.rest.pulled(at, s.radius)
-	arena.burst(at, Color(s.glow), 40)
-	if not caught and not (ledge.out_there() and arena.debt.blast(aimed + Vector3.UP, s.radius)) and s.has("stone"): # the gravity gun plucks stones off the wall
-		smith.tear_out(aimed)
-
-# Each caught enemy flies from where the enemy floats to the point the player is aiming at. The nearest goes first and the enemies come down one after another.
-func fling(s: Dictionary) -> void:
-	var from := camera.global_position
-	var dir := aim_way()
-	var skip: Array[RID] = []
-	for e in caught:
-		e.held = 1.0
-		skip.append(e.get_rid())
-		for b in e.parts:
-			skip.append(b.get_rid())
-	var shot := trace(dir, 0, from, 100.0, skip)
-	var goals := [shot.end + shot.get("normal", Vector3.ZERO) * 0.3]
-	if arena.is_roof(goals[0]) and goals[0].y > arena.floor_y(arena.wave) - 0.6: # where two slabs of the roof meet, the surface can face sideways
-		goals[0].y = maxf(goals[0].y, arena.floor_y(arena.wave) + 0.3)
-	if not shot.hits and (not shot.wall or arena.ways.is_low_edge(shot.end + dir * 0.1)):
-		goals = arena.ways.way_out(from, dir if not shot.wall else Vector3(dir.x, 0, dir.z).normalized())
-		shot.wall = false
-	if ledge.over > 0.5:
-		goals = ledge.down(dir)
-		shot.wall = false
-	arena.rest.hurled(goals[0])
-	caught.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(goals[0]) < b.position.distance_squared_to(goals[0]))
-	for i in caught.size():
-		get_tree().create_timer(i * 0.045, false).timeout.connect(caught[i].throw_to.bind(goals, s.damage, shot.wall, from))
-	caught = []
 
 # Every enemy in front of the player, alive ("enemies") or not ("bodies").
 func in_front(group: String, reach: float) -> Array:
@@ -2174,7 +1594,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	if arena.collapse: # down there enemies cost the player time
 		damage = arena.collapse.takes(damage, from)
 	safe = HURT_DELAY
-	trophies = 0
+	shots.trophies = 0
 	health = maxi(health - damage, 0)
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))

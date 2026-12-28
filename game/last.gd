@@ -1184,7 +1184,7 @@ func fall(delta: float) -> void:
 	if clung:
 		flat += off * 6.0 * delta # the zombie drags the player away from the wall
 	if e.shot == 0.0: # nothing holds the player, so every shot pushes the player away from where the shot goes, and a sawed-off a long way
-		flat += me.camera.global_basis.z * FLAT * me.KICK.get(me.weapon().id, 0.5) * 2.4
+		flat += me.camera.global_basis.z * FLAT * me.shots.KICK.get(me.weapon().id, 0.5) * 2.4
 	var down := -speed.y
 	down += 15.0 * (1 - down / FASTEST) * delta
 	e.eyes += flat * delta

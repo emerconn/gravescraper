@@ -1030,7 +1030,7 @@ func kinds() -> void:
 		wall.add_child(shape)
 		wall.position = Vector3(14, 2, 27)
 		a.level.add_child(wall)
-		var bolt = p.Arrow.new()
+		var bolt = p.shots.Arrow.new()
 		bolt.arena = a
 		bolt.bolt = true
 		bolt.gun = {id = "crossbow"}
@@ -1543,7 +1543,7 @@ func shows() -> void:
 	await hold.call("censer")
 	var before: int = a.coop.seen
 	if who == 0:
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await wait(1.5)
 	else:
 		check(await until(func() -> bool: return a.coop.seen > before + 8, 5), "the smoke of ONE hangs there for both (%d bursts)" % (a.coop.seen - before))
@@ -1571,10 +1571,10 @@ func shows() -> void:
 		for e in get_nodes_in_group("bodies"):
 			e.queue_free()
 		await wait(0.1)
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		check(await until(func() -> bool: return p.smith.stone != null, 2), "ONE tears out a gravestone")
 		await all_at("the stone floats")
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 	else:
 		var floats: bool = await until(two_sees.bind("stone"), 12)
 		check(floats, "TWO sees the stone float")
@@ -1661,7 +1661,7 @@ func shows() -> void:
 			aim(p, e.pieces[0].mesh.global_position + Vector3(0, 0.1 * (k - 1), 0))
 			p.weapon().ammo = 2
 			p.cooldown = 0
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			await wait(0.2)
 	check(await until(func() -> bool: return is_instance_valid(e) and blocks.call() < whole - 12, 4), "%s sees the holes (%d of %d blocks are left)" % [["ONE", "TWO"][who], blocks.call() if is_instance_valid(e) else 0, whole])
 	await all_at("holes")
@@ -1702,7 +1702,7 @@ func shows() -> void:
 		p.rotation.y = PI / 2
 		p.camera.rotation.x = -0.3
 		p.draw = 1.0
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 	else:
 		check(await until(func() -> bool: return get_nodes_in_group("arrows").any(func(x) -> bool: return x.from_friend), 4), "TWO sees the arrow stick in the floor")
 	await all_at("arrow")
@@ -1711,7 +1711,7 @@ func shows() -> void:
 		p.equip(0)
 		await wait(0.5)
 		p.draw = 1.0
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		check(get_nodes_in_group("chains").size() == 1, "ONE shoots the chain")
 	else:
 		check(await until(func() -> bool: return get_nodes_in_group("chains").any(func(x) -> bool: return x.from_friend), 4), "TWO sees the chain")

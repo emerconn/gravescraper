@@ -1165,13 +1165,13 @@ func fire() -> void:
 	var skip: Array[RID] = []
 	if is_instance_valid(gripped):
 		skip = rids_of(gripped)
-	var shot: Dictionary = me.trace(dir, 1, cam.origin, 90.0, skip)
+	var shot: Dictionary = me.shots.trace(dir, 1, cam.origin, 90.0, skip)
 	var s := {damage = hurts}
-	me.maul(shot.dead, s, dir)
+	me.shots.maul(shot.dead, s, dir)
 	var head := false
 	for hit: Dictionary in shot.hits:
 		head = head or hit.head
-		me.deal(hit, s, dir, hurts)
+		me.shots.deal(hit, s, dir, hurts)
 		if hit.position.distance_to(cam.origin) < 2.6:
 			splash(2)
 	if shot.hits:
@@ -1399,7 +1399,7 @@ func let_go(hurls: bool) -> void:
 	me.neck.speed.x -= 0.5
 	var was: Array = me.caught
 	me.caught = [e]
-	me.fling({damage = int(PUNCH.throws * sqrt(arena.Enemy.toughness(arena.wave)))})
+	me.shots.fling({damage = int(PUNCH.throws * sqrt(arena.Enemy.toughness(arena.wave)))})
 	me.caught = was
 	arena.play("sling")
 

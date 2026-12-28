@@ -274,7 +274,7 @@ static func show_on(e: CharacterBody3D, on: bool) -> void:
 	elif on and not there_is:
 		var m := MeshInstance3D.new()
 		m.name = "stake"
-		m.mesh = e.arena.player.Arrow.looking(true, Color("ff6a3a"))
+		m.mesh = e.arena.player.shots.Arrow.looking(true, Color("ff6a3a"))
 		m.transform = Transform3D(Basis.looking_at(Vector3.BACK).scaled_local(Vector3(1, 1, LONG)), Vector3(0, -0.06, 0.3))
 		e.pieces[0].mesh.add_child(m)
 

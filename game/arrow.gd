@@ -78,12 +78,12 @@ func _physics_process(delta: float) -> void:
 		arena.city.kaboom.flame(position, 0.13, 3)
 	var step := velocity.length() * delta
 	var dir := velocity.normalized()
-	var found: Dictionary = arena.player.trace(dir, 99, position, step)
+	var found: Dictionary = arena.player.shots.trace(dir, 99, position, step)
 	for hit: Dictionary in found.dead:
 		if hit.collider not in done:
 			done.append(hit.collider)
 			if not from_friend:
-				arena.player.maul([hit], stats, dir)
+				arena.player.shots.maul([hit], stats, dir)
 			# A body lying against something stops the arrow. A body that is only in the way doesn't.
 			if hit.has("piece") and arena.ray(hit.position, hit.position + dir * 0.9, Arena.WORLD):
 				stick(hit, dir)
@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		if wall: # through the enemy and into the wall, and the enemy lives through the shot
 			hit.collider.spared = maxi(int(hit.collider.max_health * Stake.KEEPS), 1)
-		arena.player.arrow_hits(hit, gun, stats, dir)
+		arena.player.shots.arrow_hits(hit, gun, stats, dir)
 		hit.collider.spared = 0
 		if wall and hit.collider.health > 0 and not hit.collider.parts:
 			Stake.new(self, hit.collider, wall, dir)

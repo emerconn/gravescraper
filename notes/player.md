@@ -6,7 +6,7 @@ paths:
 
 # You: how you move, your body, your arms
 
-- **Movement** in `player.gd` runs on springs (`Spring`): `neck` and `body` move the head, `wrist` and `arms` the weapon, `torso` the player's shoulders, `kick` and `shove` are recoil (`KICK` per gun). To react to something, add to a spring's `speed`; never set the pose. `camera` only turns where the player points the camera; everything else moves `head`, which the camera sits on. Move the weapon more than the view and turn the view as little as possible, or players get seasick.
+- **Movement** in `player.gd` runs on springs (`Spring`): `neck` and `body` move the head, `wrist` and `arms` the weapon, `torso` the player's shoulders, `kick` and `shove` are recoil (`KICK` per gun in `shots.gd`). To react to something, add to a spring's `speed`; never set the pose. `camera` only turns where the player points the camera; everything else moves `head`, which the camera sits on. Move the weapon more than the view and turn the view as little as possible, or players get seasick.
 - **Weight:** every gun has a `weight` in kilos (`guns.gd`). `heft` comes from the weight, and decides how long the player takes to get going and stop (`walk`), how far the gun trails a turn, swings and overshoots, and how late the gun settles. `jolt` leaves the player's head and gun behind when the player speeds up or stops.
 - **Steps** are `bob`: a foot lands at every multiple of PI, which is where `plant` plays the foot's sound and lets the player's weight down, a little different each time (`gait`). Between two steps the player rises over the hip. The player never stops with a foot in the air, and when the player turns on the spot the feet follow. Anything multiplied by `gait` must be zero, or go through a spring, when a foot lands, or the value jumps.
 - **The player's body** (`limbs.gd`) is placed in the world, so a foot stays where the foot was put. `feet` lift and land with `bob`, which keeps the feet in step with the sound. When the player looks down the player bends over (`bent`), or the player would see into the player's own belly. The player's legs, arms and gun throw the player's shadow, and `show_shade` puts a chest and a head between the arms and legs that are never drawn, so the shadow does whatever the player does.
@@ -23,5 +23,5 @@ paths:
 
 | File | What the file does |
 |---|---|
-| `game/player.gd` | Movement, health, perks, carrying and firing guns, key bindings. |
+| `game/player.gd` | Movement, health, perks, carrying guns, key bindings, and how the gun in the player's hands moves. What a shot does is in `shots.gd` ([guns](guns.md)). |
 | `game/limbs.gd` | The player's own body: arms with elbows, the legs under the player, the player's shadow, and the left hand when the left hand lets go of the gun. |

@@ -242,7 +242,7 @@ func throw_find() -> void:
 	if arena.coop:
 		arena.coop.net.tell("falls", ["steel", Arena.Coop.Mate.out_of_the_box(got), speed])
 	gun_flies(arena, prop, speed)
-	var shot: Dictionary = me.trace(way, 0, me.camera.global_position, 9.0)
+	var shot: Dictionary = me.shots.trace(way, 0, me.camera.global_position, 9.0)
 	if shot.hits: # the gun gets there a moment later
 		var id: int = shot.hits[0].collider.get_instance_id()
 		me.get_tree().create_timer(me.camera.global_position.distance_to(shot.end) / 15, false).timeout.connect(func() -> void:

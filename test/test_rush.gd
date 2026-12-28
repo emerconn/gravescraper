@@ -714,7 +714,7 @@ func bells() -> void:
 	# A machine that shoots for the player leaves the bell alone
 	await fresh.call()
 	a.to_spawn = 20
-	p.trace((R.bell.middle() - (R.bell.middle() + Vector3.UP * 5)).normalized(), 0, R.bell.middle() + Vector3.UP * 5, 60.0, R.deaf())
+	p.shots.trace((R.bell.middle() - (R.bell.middle() + Vector3.UP * 5)).normalized(), 0, R.bell.middle() + Vector3.UP * 5, 60.0, R.deaf())
 	a.rush.deafened(a.blast.bind(R.bell.middle(), 4.0, 200))
 	check(not R.bell.rung, "neither a drone nor an Apache nor acid rings the bell for the player")
 	# A KABOOM while the bell swings

@@ -767,18 +767,18 @@ func point_blank(s: Dictionary) -> void:
 	if mode == "well": # the zombie hangs on to nothing any more
 		let_go(false)
 		me.caught = [e]
-		me.fling(s)
+		me.shots.fling(s)
 		return
 	press.speed += Vector3(-0.8, 0, 0)
 	arena.play("chin_shot")
 	e.wound(1, Vector3(0.0, -0.08, 0.02), 90)
-	e.hurt(int(s.damage * s.get("pellets", 1) * me.HEADSHOT), true)
+	e.hurt(int(s.damage * s.get("pellets", 1) * me.shots.HEADSHOT), true)
 	arena.spray(at, out, 3.0)
 	arena.spray(at, Vector3.UP, 1.6)
 	arena.hud.hit_marker(true)
-	me.land("headshot", s.damage * s.get("pellets", 1))
+	me.shots.land("headshot", s.damage * s.get("pellets", 1))
 	if mode == "arc": # and on through all the others
-		me.lightning(s)
+		me.shots.lightning(s)
 	if s.has("blast"):
 		arena.blast(at + out * 0.3, s.blast, s.damage, true, "meat")
 	for other in arena.near(me.position + way() * 2.6, 2.3):

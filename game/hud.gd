@@ -629,9 +629,9 @@ func paint_health() -> void:
 		var at := Vector2(176, ink.size.y - 58) + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (bad * 1.4 + pulse * bad * 4)
 		var wide := text(at, str(p.health), 64 if share < 0.3 else 48, Color(BONE.lerp(Color("ff3a26"), clampf(bad * 1.4 + pulse * 0.3, 0, 1)), seen))
 		signs.takes("health", Rect2(at - Vector2(4, 48), Vector2(wide + 8, 54)))
-	if p.trophies and "trophies" in p.perks: # a line for each head, crossed out in fives
+	if p.shots.trophies and "trophies" in p.perks: # a line for each head, crossed out in fives
 		var color := Color(Color(Shop.PERKS.trophies.color).lerp(BONE, 0.3), 0.85)
-		for k in p.trophies:
+		for k in p.shots.trophies:
 			var at := Vector2(178 + k * 7 + k / 5 * 8, ink.size.y - 30)
 			if k % 5 == 4:
 				ink.draw_line(at + Vector2(-32, -2), at + Vector2(3, -17), color, 3)
@@ -1063,7 +1063,7 @@ func paint_cross() -> void:
 	var at := ink.size / 2
 	var kick: float = maxf(p.recoil[0], p.recoil[1])
 	at += p.aim_spot() * ink.size.y / 2 # where the barrel points, which is never quite where you look
-	var gap: float = 5 + p.scatter(s) * 260 + kick * 9 + Vector2(p.velocity.x, p.velocity.z).length() * 0.45
+	var gap: float = 5 + p.shots.scatter(s) * 260 + kick * 9 + Vector2(p.velocity.x, p.velocity.z).length() * 0.45
 	var shown: float = (1 - clampf(p.aim * 2, 0, 1) if p.optic() else 1.0) * (1 - p.dash)
 	gap += p.dash * 22
 	gap *= 1 - p.aim * 0.4

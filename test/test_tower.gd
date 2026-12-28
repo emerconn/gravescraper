@@ -446,7 +446,7 @@ func in_the_open() -> void:
 	aim(p, h.touches[0].hand.to_global(Vector3(0, 0.95, 0)))
 	Phone.us.outbox.clear()
 	p.cooldown = 0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(3)
 	check(h.blind > 0 and not l.dark and l.light.light_energy > 0, "shoot the tower's hand, and there's light again")
 	var blood: float = h.blood
@@ -513,7 +513,7 @@ func in_the_open() -> void:
 			"shoots":
 				aim(p, t.hand.middle())
 				p.cooldown = 0
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 			"hits the hand":
 				p.melee()
 			"waits":
@@ -532,7 +532,7 @@ func in_the_open() -> void:
 	await until(func() -> bool: return h.touches.size() == 1 and h.touches[0].hand != null and h.touches[0].hand.out > 0.9, 2)
 	aim(p, h.touches[0].hand.middle())
 	p.cooldown = 0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await secs(3)
 	check(get_node_count_in_group("enemies") == 0 and a.to_spawn > 0, "shoot the hand in time, and nobody climbs out")
 	# Never without end
@@ -581,7 +581,7 @@ func in_the_open() -> void:
 				await frames(1)
 				aim(p, h.touches[0].hand.middle())
 				p.cooldown = 0
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 				await frames(4)
 			check(h.touches[0].spoiled and h.blind > 0, "three shots, and the hand lets go")
 		await secs(1.1)
@@ -611,7 +611,7 @@ func in_the_open() -> void:
 	says(Phone.FIST)
 	await secs(Haunt.WARNS.dark + 0.4)
 	p.cooldown = 0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await secs(0.7)
 	check(a.city.dim == 1 and h.touches.is_empty(), "a shot ends the night")
 	# Lightning, into what's tallest

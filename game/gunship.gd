@@ -308,10 +308,10 @@ func shoot(delta: float, good: bool) -> void:
 	var from: Vector3 = gun.global_transform * Vector3(0, -0.1, -1.7)
 	var dir := (to + Vector3(randfn(0, 0.012), randfn(0, 0.012), randfn(0, 0.012))).normalized()
 	var hurts := int(SHOT * sqrt(arena.Enemy.toughness(arena.wave)))
-	var shot: Dictionary = p.trace(dir, 1, from, 110.0, arena.rush.deaf())
-	p.maul(shot.dead, {damage = hurts}, dir)
+	var shot: Dictionary = p.shots.trace(dir, 1, from, 110.0, arena.rush.deaf())
+	p.shots.maul(shot.dead, {damage = hurts}, dir)
 	for hit: Dictionary in shot.hits:
-		p.deal(hit, {damage = hurts}, dir, hurts)
+		p.shots.deal(hit, {damage = hurts}, dir, hurts)
 	arena.tracer(from, shot.end, Color("ffb050"), 0.07, 0.05)
 	if shot.wall:
 		arena.hits_wall(shot, 60, dir)

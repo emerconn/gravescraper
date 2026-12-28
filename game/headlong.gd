@@ -259,7 +259,7 @@ func hits(e: CharacterBody3D, share: float) -> void:
 		return
 	var next = null
 	if arena.has("dominoes"):
-		next = arena.player.nearest(e.position, 9, met + arena.get_tree().get_nodes_in_group("enemies").filter(func(o) -> bool: return o.thrown or o.rising > 0))
+		next = arena.player.shots.nearest(e.position, 9, met + arena.get_tree().get_nodes_in_group("enemies").filter(func(o) -> bool: return o.thrown or o.rising > 0))
 	if next:
 		arena.later.push_front([e.get_instance_id(), "throw_to", [[next.position + Vector3.UP * (0.5 if next.crawling else 1.1)], int(e.max_health * share), false]])
 	elif not Brink.takes(e, way, 8):

@@ -107,7 +107,7 @@ func struck(at: Vector3, way: Vector3) -> void:
 	if quiet > HOLDS:
 		sum = 0
 	quiet = 0.0
-	sum += int(stats.damage * arena.Player.Guns.at_range(stats, me.global_position.distance_to(at)) * (me.HEADSHOT if head else 1.0))
+	sum += int(stats.damage * arena.Player.Guns.at_range(stats, me.global_position.distance_to(at)) * (me.shots.HEADSHOT if head else 1.0))
 	counter.text = str(sum)
 	var wide := randf_range(0.022, 0.034) * (1.4 if stats.damage > 100 else 1.0)
 	holes.multimesh.set_instance_transform(made % HOLES, Transform3D(Basis(Vector3.BACK, randf() * TAU).scaled(Vector3(wide, wide, 0.012)), Vector3(here.x, here.y, 0.042)))

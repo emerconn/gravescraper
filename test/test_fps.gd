@@ -422,7 +422,7 @@ func hurl_at(a, p, many: int, level: int, at: Vector3, sights := false, from := 
 	var way: Vector3 = p.aim_way()
 	var eye: Vector3 = p.camera.global_position
 	var target: Vector3 = Plane(Vector3.UP, at).intersects_ray(eye, way) if way.y < -0.02 else at
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	Input.action_release("aim")
 	var off := {}
 	var flying := {}
@@ -605,9 +605,9 @@ func brute(a, p) -> void:
 	p.position = b.position + Vector3(-5, 0, -0.6) # the brute's head sticks out of the brute's hull
 	await physics_frame
 	var side: Vector3 = p.camera.global_position
-	var seen: Dictionary = p.trace((b.pieces[1].mesh.global_position - side).normalized(), 0)
+	var seen: Dictionary = p.shots.trace((b.pieces[1].mesh.global_position - side).normalized(), 0)
 	check(seen.hits.size() == 1 and seen.hits[0].has("piece"), "and from the side the player can hit what sticks out of the brute's hull")
-	check(p.trace((b.position + Vector3.UP * 2.1 - side).normalized(), 0).hits.is_empty(), "but not the air above the brute's back")
+	check(p.shots.trace((b.position + Vector3.UP * 2.1 - side).normalized(), 0).hits.is_empty(), "but not the air above the brute's back")
 	# Step aside at the last moment
 	stand_at(a, p, Vector3(18, 0, 8))
 	b = furious(a, Vector3(18, 0, 18), Vector3.FORWARD)
@@ -798,7 +798,7 @@ func charges(a, p) -> void:
 	check(mark.call(1.5, Vector3.ZERO) == 1 and mark.call(1.5, Vector3(0.6, 0, 0)) < 0.7 and mark.call(1.5, Vector3(0.6, 0, 0)) > 0.2 and mark.call(1.5, Vector3.UP) == 0, "blood and soot never stick out into the air past an edge")
 	var lump = a.gib_body(a.mesh_box(Vector3.ONE * 0.2, a.bone), Transform3D(Basis(), top + Vector3.UP * 0.11), AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2), Vector3.ZERO, a.bone)
 	lump.angular_velocity = Vector3.ZERO
-	var arrow = p.Arrow.new()
+	var arrow = p.shots.Arrow.new()
 	arrow.arena = a
 	arrow.gun = {id = "bow"}
 	arrow.stats = a.Guns.make("bow").stats
@@ -1120,7 +1120,7 @@ func arrows(a, p) -> void:
 # Three arrows with a chain between the outer two: the bow's second Pack-a-Punch.
 func long_goodbye(a, p) -> void:
 	var chains := func() -> Array: return get_nodes_in_group("chains").filter(func(c): return not c.is_queued_for_deletion())
-	var arrows_about := func() -> Array: return a.find_children("*", "Node3D", true, false).filter(func(n): return n.get_script() == p.Arrow and not n.is_queued_for_deletion())
+	var arrows_about := func() -> Array: return a.find_children("*", "Node3D", true, false).filter(func(n): return n.get_script() == p.shots.Arrow and not n.is_queued_for_deletion())
 	var walls := []
 	var wall := func(at: Vector3, size: Vector3) -> void:
 		var w := StaticBody3D.new()
@@ -1148,7 +1148,7 @@ func long_goodbye(a, p) -> void:
 	var shoot := func(at: Vector3, power := 1.0) -> void:
 		aim(p, at)
 		p.draw = power
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 	var row := func(kind := "walker") -> Array: # five abreast, each strong enough for floor 10
 		return range(5).map(func(i):
 			var e = dummy(a, Vector3(16.4 + i * 0.8, 0, 12), kind)
@@ -1158,7 +1158,7 @@ func long_goodbye(a, p) -> void:
 	for level in 2:
 		p.guns.assign([a.Guns.make("bow", level)])
 		var plain: Node3D = a.Guns.model("bow", level)
-		check(p.volley() == 1 and not plain.has_node("links") and p.weapon().ammo == 1, "one arrow at a time at level %d" % level)
+		check(p.shots.volley() == 1 and not plain.has_node("links") and p.weapon().ammo == 1, "one arrow at a time at level %d" % level)
 		plain.free()
 	await fresh.call()
 	var all: int = p.weapon().ammo + p.weapon().reserve
@@ -1305,10 +1305,10 @@ func long_goodbye(a, p) -> void:
 		p.weapon().ammo = 3
 		p.rotation.y = PI + c * 0.7
 		p.draw = 1.0
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(3)
 	await frames(30)
-	check(chains.call().filter(func(c): return c.broken < 0).size() <= p.Chain.MOST, "no more than %d chains at once" % p.Chain.MOST)
+	check(chains.call().filter(func(c): return c.broken < 0).size() <= p.shots.Chain.MOST, "no more than %d chains at once" % p.shots.Chain.MOST)
 	arrows_about.call().map(func(n): n.free()) # as the arrows are when the player leaves the floor
 	await frames(3)
 	check(chains.call().is_empty(), "when the walls go, so do the chains")
@@ -1892,7 +1892,7 @@ func parasite(a, p) -> void:
 			l.velocity = Vector3.ZERO if not l.impact else l.velocity
 			l.attack = 9.0
 			aim(p, l.position + Vector3.UP * 0.3)
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			fired += 1
 			await frames(12)
 			while is_instance_valid(l) and l.flying and l.impact:
@@ -1934,7 +1934,7 @@ func parasite(a, p) -> void:
 		living = a.alive
 		p.combo = 1 if how == "from above" else 0
 		p.slash = 0.3
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(9)
 		var bits: Array = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("strung"))
 		var ends := bits.filter(func(b): return b.get_children().all(func(n): return not n is PinJoint3D)).size()
@@ -1946,7 +1946,7 @@ func parasite(a, p) -> void:
 			p.rotation.y = atan2(-one.x, -one.z)
 			p.combo = 0
 			p.slash = 0.3
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			await frames(9)
 			var whole: Array = get_nodes_in_group("gibs").filter(func(b): return is_instance_valid(b) and b.has_meta("strung"))
 			check(whole.size() < 12, "and the halves can be cut again")
@@ -3073,7 +3073,7 @@ func crows() -> void:
 					c.velocity = Vector3.ZERO
 				aim(p, c.middle())
 				p.draw = 1.0
-				p.shoot(p.weapon())
+				p.shots.shoot(p.weapon())
 				shots += 1
 				for k in 70 if id == "gravity" else 40 if id in ["bow", "crossbow"] else 14:
 					await physics_frame
@@ -3105,7 +3105,7 @@ func crows() -> void:
 	check(get_nodes_in_group("gibs").any(func(g): return g.position.y < 1), "down to the floor") # now and then a wing ends up on a wall
 	var gib = get_first_node_in_group("gibs")
 	aim(p, gib.position)
-	var hit: Array = p.trace((gib.position - p.camera.global_position).normalized(), 0).dead
+	var hit: Array = p.shots.trace((gib.position - p.camera.global_position).normalized(), 0).dead
 	check(not hit.is_empty(), "where the player can still shoot the part")
 	for k in 3:
 		bird.call(Vector3(17 + k, 4, 8))
@@ -3822,7 +3822,7 @@ func gargoyles() -> void:
 			else:
 				aim(p, g.chest())
 			p.draw = 1.0
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			p.fill(p.weapon())
 			shots += 1
 			await frames(50 if id == "gravity" else 14)
@@ -3938,9 +3938,9 @@ func floaters() -> void:
 	e.health = 100000
 	await frames(5)
 	aim(p, e.belly())
-	var hit: Dictionary = p.trace((e.belly() - p.camera.global_position).normalized(), 0).hits[0]
+	var hit: Dictionary = p.shots.trace((e.belly() - p.camera.global_position).normalized(), 0).hits[0]
 	check(hit.piece == 0, "the floater's belly is what the shot hits")
-	p.deal(hit, p.weapon().stats, -p.camera.global_basis.z, 35)
+	p.shots.deal(hit, p.weapon().stats, -p.camera.global_basis.z, 35)
 	check(not e.holes.is_empty(), "a shot makes a hole")
 	await frames(60)
 	check(e.position.z > 9.7, "and the gas pushes the floater away (%.1f m)" % (e.position.z - 9))
@@ -4004,7 +4004,7 @@ func floaters() -> void:
 			p.position = Vector3(18, 0, 3)
 			aim(p, e.belly())
 			p.draw = 1.0
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			p.fill(p.weapon())
 			shots += 1
 			await frames(60 if id == "gravity" else 16)
@@ -4237,13 +4237,13 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	fresh.call(["rob"])
 	p.weapon().ammo = 1
-	p.luck = 0.0
+	p.shots.luck = 0.0
 	dummy(a, Vector3(18, 0, 8)).hurt(200000)
 	var unlucky: int = p.weapon().ammo
-	p.luck = 1.0
+	p.shots.luck = 1.0
 	dummy(a, Vector3(18, 0, 8)).hurt(200000)
-	p.luck = a.Perks.LUCK
-	check(unlucky == 1 and p.weapon().ammo == 2 and p.luck < 0.3, "Grave Robber: a kill gives a round back, with some luck")
+	p.shots.luck = a.Perks.LUCK
+	check(unlucky == 1 and p.weapon().ammo == 2 and p.shots.luck < 0.3, "Grave Robber: a kill gives a round back, with some luck")
 	fresh.call(["dance"])
 	var partner = dummy(a, Vector3(18, 0, 5))
 	p.rotation.y = PI
@@ -4277,7 +4277,7 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	var behind = dummy(a, Vector3(18.5, 0, 11))
 	await frames(3)
 	at_head.call(shell_head)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(40)
 	check(shell_head.health <= 0 and (behind.health < 100000 or behind.thrown), "Send-Off: the body knocks down the one behind")
 	fresh.call(["chill"])
@@ -4286,27 +4286,27 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	first_head.health = 50
 	await frames(3)
 	at_head.call(first_head)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	check(witness.cold > 0.5, "Cold Case: a deadly headshot chills the zombies nearby")
 	fresh.call(["trophies"])
 	var bigger = dummy(a, Vector3(18, 0, 7))
 	for i in 3:
-		p.took_head(bigger)
+		p.shots.took_head(bigger)
 	await frames(3)
 	at_head.call(bigger)
-	p.shoot(p.weapon())
-	check(p.trophies == 3 and 100000 - bigger.health == int(130 * 1.15) * 2, "Trophy Hunter: three heads, 15%% more damage (%d)" % (100000 - bigger.health))
+	p.shots.shoot(p.weapon())
+	check(p.shots.trophies == 3 and 100000 - bigger.health == int(130 * 1.15) * 2, "Trophy Hunter: three heads, 15%% more damage (%d)" % (100000 - bigger.health))
 	p.god = false
 	p.safe = 0
 	p.hurt(5, p.position + Vector3.BACK)
-	check(p.trophies == 0, "until you're hurt")
+	check(p.shots.trophies == 0, "until you're hurt")
 	fresh.call(["locker"])
 	var stiff = dummy(a, Vector3(18, 0, 7))
 	stiff.chill(0.5, 0, 100)
 	await frames(8)
 	at_head.call(stiff)
 	aim(p, stiff.pieces[0].mesh.global_position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	check([2, 3, 4, 5].filter(func(i): return stiff.pieces[i].has("gone")).size() == 1, "Meat Locker: a hit costs a cold one a limb")
 	var both := 0
 	for i in 400:
@@ -4365,7 +4365,7 @@ func guns() -> void:
 			p.equip(0)
 			p.reloading = 0
 			var flew: int = a.brass.swarm.next
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			if not (p.arc if id == "scythe" else p.fire).visible:
 				plain.append(id)
 			if p.weapon().stats.has("shells") and a.brass.swarm.next == flew:
@@ -4380,7 +4380,7 @@ func guns() -> void:
 		p.guns.assign([a.Guns.make(of[0])])
 		p.equip(0)
 		for k: int in of[1]:
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			await frames(4)
 		var hot: float = p.fire.warm
 		await frames(12)
@@ -4397,7 +4397,7 @@ func guns() -> void:
 	check(p.grime.hot < 0.05, "a cold gun doesn't glow")
 	for k in 14:
 		p.weapon().ammo = 30
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(4)
 	var glows: float = p.grime.hot
 	await frames(120)
@@ -4431,7 +4431,7 @@ func guns() -> void:
 	var shown := []
 	for k in 40:
 		p.weapon().ammo = 30
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		shown.append(p.fire.has_sign())
 		await frames(4)
 	check(shown[0] and shown.count(true) < 22 and shown.count(true) > 1, "the first shot of the SMG II is a honeycomb, and only some of the others (%d of 40)" % shown.count(true))
@@ -4509,7 +4509,7 @@ func aims() -> void:
 	var slashes := []
 	var ways := []
 	for i in 5:
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		slashes.append(p.combo)
 		await frames(5)
 		var tip: Vector3 = p.gun.position - p.gun.basis.z
@@ -4517,7 +4517,7 @@ func aims() -> void:
 		ways.append((p.gun.position - p.gun.basis.z - tip).normalized())
 		await frames(16)
 	await frames(80)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	slashes.append(p.combo)
 	var alike := 0
 	for i in 4:
@@ -4532,7 +4532,7 @@ func aims() -> void:
 	await frames(30)
 	var kicked := []
 	for i in 2:
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(1)
 		kicked.append([p.hands[0].position.z > 0.01, p.hands[1].position.z > 0.01])
 		await frames(20)
@@ -4578,7 +4578,7 @@ func aims() -> void:
 	Input.action_press("aim")
 	await frames(60)
 	var still: Vector2 = p.aim_spot()
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	var far := 0.0
 	for i in 12:
 		await frames(1)
@@ -5043,7 +5043,7 @@ func gore() -> void:
 				p.kick.at = Vector3.ZERO
 				aim(p, dummy_lid.global_position + Vector3.UP * height)
 				p.weapon().reserve = full - 5
-				p.bullets(p.weapon().stats)
+				p.shots.bullets(p.weapon().stats)
 				counts.append([dummy_lid.sum, dummy_lid.counter.text, p.weapon().reserve - full + 5])
 			check(counts == [[40, "40", 1], [80, "80", 1]] and dummy_lid.speed != 0, "the target counts what a shot does, a hit on the head twice, and gives the round back %s" % [counts])
 		var builds: Array = stands.coffin.map(func(s): return a.Perks.ALL[s.item].build).filter(func(b): return b != "")
@@ -5451,7 +5451,7 @@ func wares() -> void:
 		p.camera.rotation = Vector3.ZERO
 		p.head.rotation = Vector3.ZERO
 		aim(p, target_there.pieces[0].mesh.global_position)
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		took.append(100000 - target_there.health)
 	check(took[1] < took[0] / 3, "so a far shot does far less (%d at 4 m, %d at 16 m)" % took)
 	clear(a)
@@ -5464,7 +5464,7 @@ func wares() -> void:
 		aim(p, across.pieces[1].mesh.global_position)
 		await frames(12)
 	for k in 20:
-		p.bullets(sawn)
+		p.shots.bullets(sawn)
 	check(across.health < 100000 and 100000 - across.health < 20 * 60, "aiming at a head 12 m away doesn't kill with the shotgun (%d a shot)" % ((100000 - across.health) / 20))
 	Input.action_release("aim")
 	clear(a)
@@ -5485,7 +5485,7 @@ func wares() -> void:
 				p.camera.rotation = Vector3.ZERO
 				p.head.rotation = Vector3.ZERO
 				aim(p, there.pieces[0].mesh.global_position)
-				p.bullets(p.weapon().stats)
+				p.shots.bullets(p.weapon().stats)
 				total += 100000 - there.health
 			far_zombies["%s %d" % [fit, metres]] = total / 6
 	check(far_zombies["slug 20"] > 120 and far_zombies[" 20"] < 20, "a slug hits hard from far away %s" % [far_zombies])
@@ -5526,13 +5526,13 @@ func wares() -> void:
 	# The minigun runs away with you from the hip
 	p.guns.assign([a.Guns.make("minigun")])
 	p.equip(0)
-	var wild := [p.scatter(p.weapon().stats)]
-	p.bloom = 1.0
-	wild.append(p.scatter(p.weapon().stats))
+	var wild := [p.shots.scatter(p.weapon().stats)]
+	p.shots.bloom = 1.0
+	wild.append(p.shots.scatter(p.weapon().stats))
 	p.aim = 1.0
-	wild.append(p.scatter(p.weapon().stats))
+	wild.append(p.shots.scatter(p.weapon().stats))
 	p.aim = 0.0
-	p.bloom = 0.0
+	p.shots.bloom = 0.0
 	check(wild[1] > wild[0] * 2 and wild[2] < wild[1] * 0.5, "the longer the player fires a minigun the wilder the minigun gets, less so when the player aims %s" % [wild])
 
 	# Your heart only pounds when you're hurt or out of breath, whatever goes on around you
@@ -5589,9 +5589,9 @@ func wares() -> void:
 		row[i].health = 50
 	await frames(3)
 	at_head.call(row[0])
-	p.luck = 1.0
-	p.shoot(p.weapon())
-	p.luck = a.Perks.LUCK
+	p.shots.luck = 1.0
+	p.shots.shoot(p.weapon())
+	p.shots.luck = a.Perks.LUCK
 	check(row.all(func(e): return e.health <= 0), "Next of Kin: one headshot goes down the row")
 	check(p.weapon().ammo == p.weapon().stats.mag, "Steady Hands: and costs nothing, with some luck")
 	fresh.call(["words"])
@@ -5599,14 +5599,14 @@ func wares() -> void:
 	await frames(3)
 	at_head.call(last_one)
 	p.weapon().ammo = 1
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	check(100000 - last_one.health == 130 * 8, "Last Words: the last round hits four times as hard (%d)" % (100000 - last_one.health))
 	fresh.call(["heavy"])
 	var shoved = dummy(a, Vector3(18, 0, 7))
 	await frames(3)
-	p.hits = 4
+	p.shots.hits = 4
 	at_head.call(shoved)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	check(shoved.thrown, "Heavy Hands: the fifth hit throws the zombie")
 	fresh.call(["dominoes"])
 	var pin = dummy(a, Vector3(18, 0, 10))
@@ -5653,7 +5653,7 @@ func wares() -> void:
 		at_head.call(chilly)
 		aim(p, chilly.pieces[0].mesh.global_position)
 		if chilly.frozen <= 0:
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 		await physics_frame
 	check(chilly.frozen > 0, "Cold Hands: enough shots freeze the zombie")
 	await frames(20)
@@ -5775,7 +5775,7 @@ func wares() -> void:
 	var whole: float = corpse.pieces.reduce(func(sum, piece): return sum + piece.get("left", 1.0), 0.0)
 	var points: int = a.score
 	p.aim = 0.0 # down the sights the shot goes where the barrel points, which takes a frame
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	var fastest := 0.0
 	for i in 4:
 		await physics_frame
@@ -5790,14 +5790,14 @@ func wares() -> void:
 	for i in 6:
 		p.cooldown = 0
 		aim(p, behind.position + Vector3.UP * 0.9)
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 	await frames(3)
 	check(behind.health < unhurt, "and doesn't shield the living")
 	behind.position = Vector3(8, 0, 26) # the living zombie would shield the dead
 	for i in 12:
 		if is_instance_valid(corpse) and corpse.parts:
 			var dir: Vector3 = (corpse.parts[i % corpse.parts.size()].global_position - p.camera.global_position).normalized()
-			p.maul(p.trace(dir, 0).dead, p.weapon().stats, dir) # not shoot(), whose recoil spoils the aim
+			p.shots.maul(p.shots.trace(dir, 0).dead, p.weapon().stats, dir) # not shoot(), whose recoil spoils the aim
 			await physics_frame
 	await frames(3)
 	check(corpse.burst or corpse.parts.size() < 8, "enough shots tear the body apart (%d parts left)" % corpse.parts.size())
@@ -5874,10 +5874,10 @@ func attachments(a, p) -> void:
 	near_one.attack = 0.0
 	await frames(30)
 	p.weapon().ammo = 2
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(3)
 	check(near_one.harks <= 0, "the bell waits for the last round")
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(25)
 	var stood: Vector3 = near_one.position
 	await frames(60)
@@ -5900,7 +5900,7 @@ func attachments(a, p) -> void:
 	await frames(40)
 	Input.action_release("shoot")
 	Input.action_release("aim")
-	check(p.weapon().ammo == 5 and p.scatter(p.weapon().stats) < 0.001, "but down the sights the gun fires one careful shot (%d left)" % p.weapon().ammo)
+	check(p.weapon().ammo == 5 and p.shots.scatter(p.weapon().stats) < 0.001, "but down the sights the gun fires one careful shot (%d left)" % p.weapon().ammo)
 
 	# The devil's chamber
 	await with(a, p, "cursed")
@@ -5912,7 +5912,7 @@ func attachments(a, p) -> void:
 		var there = dummy(a, Vector3(18, 0, 8))
 		await frames(2)
 		aim(p, there.pieces[0].mesh.global_position)
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		hurts.append(100000 - there.health)
 	check(hurts[1] > hurts[0] * 5 and hurts[2] < hurts[0] * 2, "and hits six times as hard, once %s" % [hurts])
 	p.weapon().ammo = 0
@@ -5937,7 +5937,7 @@ func attachments(a, p) -> void:
 	await frames(60)
 	var came: float = 10.0 - hunter.position.z
 	aim(p, hunter.pieces[0].mesh.global_position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	check(came > 0.8 and hunter.lost > 2, "a zombie hit through the pillow loses the player")
 	var most := 0.0
 	for k in 120:
@@ -5996,7 +5996,7 @@ func fire_and_ropes(a, p) -> void:
 	var away = dummy(a, Vector3(26, 0, 12))
 	await frames(2)
 	aim(p, burnt.pieces[0].mesh.global_position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(2)
 	var at_once: int = 100000 - burnt.health
 	await frames(200)
@@ -6027,13 +6027,13 @@ func fire_and_ropes(a, p) -> void:
 	await frames(2)
 	aim(p, lit.pieces[0].mesh.global_position)
 	p.draw = 1.0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(20)
 	check(p.smith.fires.size() > 0, "burning arrows set zombies on fire")
 	await with(a, p, "pyre")
 	p.camera.rotation.x = -0.35
 	p.draw = 1.0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(20)
 	var arrow = get_nodes_in_group("arrows")[-1]
 	var walks_in = dummy(a, arrow.global_position * Vector3(1, 0, 1))
@@ -6048,7 +6048,7 @@ func fire_and_ropes(a, p) -> void:
 		aim(p, Vector3(18, 1.6, 13))
 		p.draw = 1.0
 		p.weapon().stats.pierce = 5
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(50)
 		var got: int = heads.filter(func(e): return e.health < 100000).size()
 		check(got >= 2 if fit == "feathers" else got <= 1, "%s: %d of three heads in the wrong place" % [fit, got])
@@ -6058,7 +6058,7 @@ func fire_and_ropes(a, p) -> void:
 	var crowd := range(4).map(func(k): return dummy(a, Vector3(17 + k * 0.8, 0, 9)))
 	await frames(2)
 	aim(p, crowd[1].pieces[0].mesh.global_position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(20)
 	check(p.smith.charges.size() == 1 and crowd[3].health == 100000, "the fuse on a bolt burns down")
 	await frames(130)
@@ -6116,13 +6116,13 @@ func current_and_saws(a, p) -> void:
 	var free_one = dummy(a, Vector3(18.5, 0, 9.5))
 	await frames(2)
 	aim(p, wired[0].pieces[0].mesh.global_position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(40)
 	var alone: int = wired[0].health
 	await frames(30)
 	check(wired[0].health == alone, "one live nail does nothing")
 	aim(p, wired[1].pieces[0].mesh.global_position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(90)
 	check(wired[0].health < alone - 60 and wired[1].health < 100000 - 100 and free_one.health == 100000, "but with two nailed zombies, current jumps between the two (%d and %d)" % [alone - wired[0].health, 100000 - wired[1].health])
 	await frames(60 * 8)
@@ -6162,7 +6162,7 @@ func wonders(a, p) -> void:
 		var under = dummy(a, Vector3(18, 0, 10))
 		await frames(2)
 		aim(p, under.pieces[0].mesh.global_position)
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(20)
 		losses.append(100000 - under.health)
 	check(losses[3] > losses[0] * 2.5 and losses[2] == losses[0], "every fourth shot of the tesla comes out of the sky %s" % [losses])
@@ -6189,7 +6189,7 @@ func wonders(a, p) -> void:
 	var floats := range(3).map(func(k): return dummy(a, Vector3(17 + k, 0, 9)))
 	await frames(2)
 	aim(p, Vector3(18, 1, 9))
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(100)
 	check(p.caught.size() >= 2 and floats.all(func(e): return e.health < 100000 - 200), "what floats is ground up %s" % [floats.map(func(e): return 100000 - e.health)])
 	p.caught.clear()
@@ -6200,7 +6200,7 @@ func wonders(a, p) -> void:
 	var bomb = a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.4, 9)), Vector3.ZERO)
 	await frames(20)
 	aim(p, bomb.position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(40)
 	check(p.caught == [bomb] and bomb.mood == "held", "the grinder grinds on a warhead as well (%s, %s)" % [bomb.mood, p.caught])
 	await frames(80)
@@ -6212,19 +6212,19 @@ func wonders(a, p) -> void:
 	# The gravestone
 	await with(a, p, "stone")
 	aim(p, Vector3(18, 1, 11))
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(40)
 	check(p.smith.stone != null and p.smith.stone.position.distance_to(p.camera.global_position) < 4.5, "with nobody there, the gravity gun has a gravestone")
 	var in_line := range(3).map(func(k): return dummy(a, Vector3(18, 0, 9 + k * 2)))
 	await frames(2)
 	var spent: int = p.weapon().ammo
 	p.cooldown = 0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(40)
 	check(in_line.all(func(e): return e.health <= 100000 - 500) and p.weapon().ammo == spent, "which goes through all the zombies %s" % [in_line.map(func(e): return 100000 - e.health)])
 	await frames(120)
 	check(p.smith.stone == null and p.smith.flying.is_empty(), "and breaks")
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(10)
 	p.guns.append(a.Guns.make("pistol"))
 	p.equip(1)
@@ -6266,7 +6266,7 @@ func wonders(a, p) -> void:
 	# Incense
 	await with(a, p, "censer")
 	p.cooldown = 0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(20)
 	var coughs = dummy(a, Vector3(18, 0, 5.2))
 	await frames(90)
@@ -6528,7 +6528,7 @@ func indoors() -> void:
 	p.camera.rotation.x = 1.4
 	var many: int = s.covered.size()
 	for i in 8:
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		p.fill(p.weapon())
 		await frames(20)
 	check(s.covered.size() < many and s.covered.size() > many - 4, "shots bring a panel down (%d of %d)" % [many - s.covered.size(), many])
@@ -6677,7 +6677,7 @@ func rigs() -> void:
 	var below = dummy(a, a.cell_center(over.x, over.z) + Vector3.UP * ground)
 	await frames(5)
 	aim(p, below.pieces[0].mesh.global_position)
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	check(below.health < 100000, "and shoots a zombie under the walkway")
 	# Nothing to fall through, nothing to trip over
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
@@ -6902,7 +6902,7 @@ func under_walkways() -> void:
 		if c:
 			await frames(20)
 			aim(p, c.middle())
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			check(not is_instance_valid(c) or c.health <= 0, "where the player can shoot the crow through the grating")
 			empty.call()
 			c = bird.call()
@@ -6990,7 +6990,7 @@ func under_walkways() -> void:
 			left.sort_custom(func(x, y): return x.position.distance_to(p.position) < y.position.distance_to(p.position))
 			p.fill(p.weapon())
 			aim(p, left[0].middle())
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			shots += 1
 	await frames(120)
 	check(get_nodes_in_group("crows").is_empty() and a.is_cleared(), "the player can shoot all the crows from under there, and the floor is over (%d shots)" % shots)
@@ -7499,7 +7499,7 @@ func debts() -> void:
 		var to: Vector3 = there - p.camera.global_position
 		p.camera.rotation.x = clampf(-PI / 2 - atan2(-to.dot(out), -to.y) - p.drift.x + p.ledge.nod(), -1.5, 1.5) # a little past straight down
 		await frames(2)
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(1)
 		if top.state == "falls":
 			break
@@ -7633,7 +7633,7 @@ func debts() -> void:
 	look_along(p, out, 1.42)
 	await frames(50)
 	p.cooldown = 0.0
-	p.shoot(p.weapon())
+	p.shots.shoot(p.weapon())
 	await frames(420)
 	check(got >= 1 and p.ledge.over == 1 and not is_instance_valid(ball) and d.climbing.size() <= 7, "hold a zombie with the gravity gun, lean out and throw the zombie down the wall: the throw clears the wall (%d of 12 left, held %d, out %.1f, gone %s)" % [d.climbing.size(), got, p.ledge.over, not is_instance_valid(ball)])
 	look_along(p, out)
@@ -8242,7 +8242,7 @@ func cut_loose() -> void:
 		var shots := 0
 		while chain.state == "holds" and shots < 12:
 			aim(p, a.level.position + chain.at + chain.line.normalized() * 2.2)
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			p.weapon().ammo = 8
 			shots += 1
 			await frames(14)
@@ -8486,7 +8486,7 @@ func down_the_chains() -> void:
 		p.velocity = Vector3.ZERO
 		await frames(25)
 		aim(p, a.level.position + mine.at + mine.line.normalized() * far)
-		p.shoot(p.weapon())
+		p.shots.shoot(p.weapon())
 		await frames(2)
 		check(mine.left < before, "your chain can be hit %d m up" % far)
 	mine.left = 1.0

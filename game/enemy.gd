@@ -1620,7 +1620,7 @@ func hurt(amount: int, head := false) -> void:
 		if head:
 			arena.earn(arena.per_head(50 if points else 0))
 			if not boss:
-				arena.player.took_head(self)
+				arena.player.shots.took_head(self)
 		arena.only_here(die) # friends see the zombie die on the friends' own machines
 		if head and not boss:
 			ruin_head(float(recent) / max_health)
@@ -1628,7 +1628,7 @@ func hurt(amount: int, head := false) -> void:
 				death = "headless"
 				dying = DEATHS.headless
 			if arena.has("sendoff"):
-				arena.player.send_off(self)
+				arena.player.shots.send_off(self)
 		blow_up.call_deferred() # once every pellet has landed
 	elif cold <= 0: # what's cold stays blue
 		skin.emission_energy_multiplier = 0.5
@@ -2807,7 +2807,7 @@ func run_over(at: Vector3, reach: float, way: Vector3) -> void:
 			continue
 		var after = null
 		if arena.has("dominoes"):
-			after = arena.player.nearest(e.position, 9, [e] + get_tree().get_nodes_in_group("enemies").filter(func(o) -> bool: return o.thrown or o.rising > 0))
+			after = arena.player.shots.nearest(e.position, 9, [e] + get_tree().get_nodes_in_group("enemies").filter(func(o) -> bool: return o.thrown or o.rising > 0))
 		if after:
 			arena.later.push_front([e.get_instance_id(), "throw_to", [[after.position + Vector3.UP * (0.5 if after.crawling else 1.1)], (ram if ram else 60) * 2, false]])
 		else:

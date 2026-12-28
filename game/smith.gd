@@ -271,7 +271,7 @@ func stab(tired: float) -> void:
 				e.shove(-me.basis.z * 5 + Vector3.UP * 2)
 				e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.08), 60)
 				me.weapon().bloody = STAB.stays
-				me.land("hit", 200)
+				me.shots.land("hit", 200)
 
 func run_through(e, hurts: float) -> void:
 	stabbed = 0
@@ -289,7 +289,7 @@ func run_through(e, hurts: float) -> void:
 		e.shove(-me.basis.z * 8 + Vector3.UP * 2.5)
 	arena.hud.hit_marker(false)
 	sound("impale", null, 0.96)
-	me.land("hit", 200)
+	me.shots.land("hit", 200)
 	me.shake = maxf(me.shake, 0.7)
 	me.kick.speed += Vector3(-1.6, 0.5, 1.6)
 	me.body.speed.z += 0.7

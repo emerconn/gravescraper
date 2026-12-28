@@ -153,7 +153,7 @@ func blades(a, p) -> void:
 			Input.action_release("aim")
 			await frames(45)
 		else:
-			p.shoot(p.weapon())
+			p.shots.shoot(p.weapon())
 			await frames(25)
 		# A waist cut can leave a live crawler. The shell must still be on the
 		# carrier. Finish the kill to check the same intact drop in both cases.

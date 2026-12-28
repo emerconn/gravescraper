@@ -701,7 +701,7 @@ func rest(a, p) -> void:
 	e.limp()
 	for i: int in [2, 3, 4]:
 		e.sever(i, Vector3.UP)
-	var arrow = p.Arrow.new()
+	var arrow = p.shots.Arrow.new()
 	arrow.arena = a
 	arrow.gun = a.Guns.make("bow")
 	arrow.stats = arrow.gun.stats
