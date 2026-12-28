@@ -77,6 +77,7 @@ const Yard := preload("res://game/yard.gd")
 const Ways := preload("res://game/ways.gd")
 const Feud := preload("res://game/feud.gd")
 const Wounds := preload("res://game/wounds.gd")
+const Deaths := preload("res://game/deaths.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -1363,7 +1364,7 @@ func enemy_died(e: Enemy) -> void:
 		player.smith.killed(e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # bodies with parts are still flying
-		bodies[0].rot_away()
+		Deaths.rot_away(bodies[0])
 	earn(per_head(e.points))
 	carriers.died(e)
 	if e.boss:

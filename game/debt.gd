@@ -15,6 +15,7 @@ const Floors := preload("res://game/floors.gd")
 const Goals := preload("res://game/goals.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Wounds := preload("res://game/wounds.gd")
+const Deaths := preload("res://game/deaths.gd")
 const LIVES := {walker = 52, runner = 52, spitter = 52, host = 52, brute = 30} # how many of a hundred. Nobody else ever comes back
 const MOST := 24 # on the wall at once, and as many around your grave
 const AFTER := 2 # floors from the first zombie who went over until the thrown zombies arrive. More, if the floor is a boss's or has a goal
@@ -203,7 +204,7 @@ func build(r: Dictionary, under: Node3D) -> Node3D:
 	e.torn = false
 	if r.burnt:
 		e.skin.albedo_color = Arena.CHAR
-		e.burn_clothes()
+		Deaths.burn_clothes(e)
 	if r.stuck:
 		wear(e, r.stuck)
 	throws_shadow(e, false)

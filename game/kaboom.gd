@@ -10,6 +10,7 @@ extends RefCounted
 
 const Bolt := preload("res://game/bolt.gd")
 const Burnt := preload("res://game/burnt.gd")
+const Deaths := preload("res://game/deaths.gd")
 const SWELL := 0.12
 const FADES := 1.0
 const SETS_OFF := 0.8
@@ -676,7 +677,7 @@ func smoulder(delta: float) -> void:
 		var old: Node3D = arena.get_tree().get_first_node_in_group("bodies") # there were too many at once
 		if old.parts:
 			flame(old.parts[0].position, 0.12, 14)
-			old.rot_away()
+			Deaths.rot_away(old)
 
 # A lick of fire and the smoke above the fire.
 func flame(at: Vector3, big: float, many: int) -> void:

@@ -9,6 +9,7 @@ const Guns := preload("res://game/guns.gd")
 const Chain := preload("res://game/chain.gd")
 const Kit := preload("res://game/kit.gd")
 const Lob := preload("res://game/lob.gd")
+const Deaths := preload("res://game/deaths.gd")
 const HOT := 4.0 # seconds that cartridges out of the mystery box set an enemy on fire for
 const EARSHOT := 16.0 # metres you hear the bell from
 const STAB := {reach = 3.5, again = 0.3, stays = 14.0} # how far the spike goes, how often the spike runs an enemy through, and how long the blood stays on the spike
@@ -414,7 +415,7 @@ func burn(delta: float) -> void:
 		for other in arena.near(e.position, 1.35):
 			if f[4] < JUMPS and other != e and randf() < 0.3 and not fires.any(func(o: Array) -> bool: return is_same(o[0], other)):
 				light(other, f[1] + 1.5, f[2], f[4] + 1)
-		if e.health <= f[2] and e.can_torch() and randf() < 0.6: # runs about in flames
+		if e.health <= f[2] and Deaths.can_torch(e) and randf() < 0.6: # runs about in flames
 			e.torch = true
 			sound("charred", e.middle(), clampf(e.throat, 0.8, 1.05))
 		e.sliced = true # the enemy doesn't burst

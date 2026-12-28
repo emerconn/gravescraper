@@ -25,6 +25,7 @@ const Kit := preload("res://game/kit.gd")
 const Stake := preload("res://game/stake.gd")
 const Wreck := preload("res://game/wreck.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
+const Deaths := preload("res://game/deaths.gd")
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
@@ -1898,7 +1899,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 			if gone >> i & 1 and not e.pieces[i].has("gone") and not e.pieces[e.pieces[i].on].has("gone"):
 				e.sever(i, kick + e.random_direction() * 2 + Vector3.UP * 3)
 		e.shattered = how & 2
-		e.torch = how & TORCH and e.can_torch()
+		e.torch = how & TORCH and Deaths.can_torch(e)
 		e.kick = kick
 		if e.kind == "floater":
 			e.in_head = how & 16

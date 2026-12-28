@@ -21,6 +21,7 @@ const Scars := preload("res://game/scars.gd")
 const Wounds := preload("res://game/wounds.gd")
 const Blades := preload("res://game/blades.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
+const Deaths := preload("res://game/deaths.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from the thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -926,32 +927,7 @@ func _physics_process(delta: float) -> void:
 	if position.y < ground - 1.5 and rising <= 0 and feud and feud.friend and not feud.lifts and not parts and not arena.collapse: # a friendly zombie always finds the way back
 		feud.digs_out()
 	if position.y < ground - FALL and rising <= 0:
-		goes_down = not arena.collapse and (arena.debt.over(self) or arena.crane != null) # the zombie may be back (debt.gd). From a floor that leans the player sees zombies fall all the way
-		if not arena.debt.caught(self): # or lands on a car
-			arena.city.street.takes(self)
-		if health > 0 and not arena.collapse:
-			kick = parts[0].linear_velocity if parts else velocity
-			var had := [arena.cash, arena.score, arena.best, arena.player.edge.owed, arena.crane.owed if arena.crane else 0]
-			var hangs: bool = arena.player.edge.how != "" # the player, from the edge: down there the player needs to see, and the player hears the zombie fall
-			var evicted: bool = arena.has("evict") and not came_back and not (arena.crane and arena.crane.falling) # once each, and a corner that drops isn't your doing
-			if not unpaid:
-				if arena.crane:
-					arena.crane.goes_down()
-				if evicted:
-					if not hangs:
-						arena.hud.announce("EVICTED")
-					arena.earn(EVICTION.pays, true)
-					arena.player.mend(EVICTION.heals)
-			arena.only_here(die)
-			if unpaid:
-				arena.cash = had[0]
-				arena.score = had[1]
-				arena.best = had[2]
-				arena.player.edge.owed = had[3]
-				if arena.crane:
-					arena.crane.owed = had[4]
-		if not goes_down or not parts:
-			queue_free()
+		Deaths.goes_over(self)
 		return
 	if parts:
 		tumble(delta)
@@ -1664,7 +1640,7 @@ func die() -> void:
 		below = 0
 		rope = {}
 	var buried := rising > 0
-	if buried and not torn_out(): # still in the ground
+	if buried and not Deaths.torn_out(self): # still in the ground
 		collision_layer = 0
 		set_physics_process(false)
 		var sink := create_tween()
@@ -1704,77 +1680,6 @@ func blasted(at: Vector3, amount: int) -> void:
 			lose(i)
 	kick = Vector3.ZERO
 
-# Dead, but still standing.
-func last_moments(delta: float) -> void:
-	dying -= delta
-	var t: float = 1 - maxf(dying, 0) / DEATHS[death]
-	var off: Vector3 = position - arena.player.position
-	off.y = 0
-	off = off.normalized()
-	velocity = Vector3(0, velocity.y - 18 * delta, 0)
-	jolt = jolt.lerp(Vector3.ZERO, 0.08)
-	drip_time -= delta
-	if drip_time <= 0:
-		drip_time = 0.1
-		arena.stains.drip(position + Vector3(randfn(0, 0.15), 0.3, randfn(0, 0.15)), 0.4)
-	match death:
-		"torch": # runs about blindly, beating at the flames, and then the legs give way
-			if is_instance_valid(fire_cry):
-				fire_cry.global_position = middle()
-			elif t >= 0.2 and t - delta / DEATHS.torch < 0.2 and arena.city.kaboom.over_you:
-				fire_cry = arena.play("burning", middle(), clampf(throat, 0.8, 1.05), 0, self)
-			spun = lerpf(spun, randf_range(-1, 1), 0.06)
-			rotation.y += (spun * 7 + sin(dying * 5) * 3) * delta
-			velocity -= basis.z * 4.2 * (1 - t * t)
-			stride += delta * 13
-			walk()
-			turn(0, 0.35 - 0.9 * smoothstep(0.7, 1, t), sin(stride * 1.3) * 0.5, 0, 0.35)
-			turn(1, 0.7, sin(stride * 1.9) * 0.6, 0, 0.35)
-			for k in 2:
-				turn(3 + k * 2, 2.2 + sin(stride * 1.6 + k * 2.4) * 1.0, 0, (k * 2 - 1) * (0.7 + sin(stride * 1.1 + k) * 0.5), 0.4)
-				turn(8 + k * 2, 0.9 + cos(stride * 1.7 + k) * 0.8, 0, 0, 0.4)
-		"knees":
-			var down := smoothstep(0.05, 0.5, t)
-			var bend := 1.65 * down
-			var pelvis: Node3D = pieces[HIPS].node
-			pelvis.position = pelvis.position.lerp(Vector3(0, 0.05 + THIGH + SHIN * maxf(cos(bend), 0.12), 0), 0.5)
-			turn(HIPS, -0.15 * down, 0, 0.05)
-			turn(0, jolt.x - 0.2 - 0.75 * smoothstep(0.6, 1, t), jolt.y, jolt.z + 0.1)
-			turn(1, 0.35 - 1.0 * smoothstep(0.4, 0.9, t), 0, tilt)
-			for k in 2:
-				turn(2 + k * 2, 0.12, 0, (k * 2 - 1) * 0.12)
-				turn(7 + k * 2, -bend, 0, 0, 0.5)
-				turn(3 + k * 2, 0.15 + (0.9 if carry == k else 0.0) * (1 - t), 0, (k * 2 - 1) * 0.15, 0.15)
-				turn(8 + k * 2, 0.3 + (1.3 if carry == k else 0.0) * (1 - t), 0, 0, 0.15) # clutches the chest
-		"back": # stumbles away from the shot
-			velocity += off * 2.6 * (1 - t * 0.6)
-			stride -= delta * 11
-			walk()
-			turn(0, 0.45 + jolt.x, jolt.y, jolt.z, 0.3)
-			for k in 2:
-				turn(3 + k * 2, 1.9 - k * 0.4, 0, (k * 2 - 1) * 0.7, 0.25)
-				turn(8 + k * 2, 0.5, 0, 0, 0.25)
-		"spin":
-			rotation.y += spun * 9 * delta * (1 - t * 0.5)
-			velocity += off * 1.2
-			stride += delta * 7
-			walk()
-			turn(0, -0.3, spun * 0.6, spun * 0.35, 0.3)
-			for k in 2:
-				turn(3 + k * 2, 0.5, 0, (k * 2 - 1) * 1.1, 0.25)
-		"headless": # a few more steps, grabbing at nothing
-			velocity -= basis.z * 1.5 * (1 - t)
-			stride += delta * 6
-			walk()
-			for k in 2:
-				turn(3 + k * 2, 1.6 + sin(stride * 1.7 + k * 2) * 0.6, 0, (k * 2 - 1) * 0.3, 0.2)
-			if randf() < 0.3:
-				arena.stains.drip(position + Vector3(randfn(0, 0.4), 1, randfn(0, 0.4)), 0.35)
-	move_and_slide()
-	if dying <= 0:
-		limp()
-		shove(velocity + (off * 1.8 if death == "back" else -basis.z * 1.4))
-
 # Where to bleed from: the chest, or just above the grave if the chest is still in the grave.
 func middle() -> Vector3:
 	var at := position + Vector3.UP * 1.1
@@ -1782,113 +1687,8 @@ func middle() -> Vector3:
 		at.y = maxf(at.y, ground + 0.3)
 	return at
 
-# Killed halfway out of the grave: what's still in the ground stays there, and the rest is a body like any other.
-# Returns false if the chest isn't out yet; then whatever does stick out bursts.
-func torn_out() -> bool:
-	var chest_out: bool = pieces[0].mesh.global_position.y > ground + 0.1
-	for i: int in [1, 3, 5, 8, 10, HIPS, 2, 4, 7, 9]:
-		var piece := pieces[i]
-		if piece.has("gone"):
-			continue
-		if piece.mesh.global_position.y < ground:
-			Wounds.remove_piece(self, i)
-		elif not chest_out:
-			pop(i)
-	if chest_out:
-		rising = 0
-	return chest_out
-
 func away() -> Vector3:
 	return (global_position + Vector3.UP - (hit_from if hit_from != null else arena.player.camera.global_position)).normalized()
-
-# --- A KABOOM ---
-
-# The wave gets here. The zombie catches fire, turns black and is hurled along, each zombie in a different way. Behind a wall the zombie is only knocked
-# down. The wave throws bosses back, and costs a boss a third of the boss's health.
-func swept(way: Vector3) -> void:
-	var fire = arena.city.kaboom
-	if health <= 0: # one of the dead
-		for b in parts:
-			if not b.freeze:
-				b.sleeping = false
-				b.apply_central_impulse((way * randf_range(7, 15) + Vector3.UP * randf_range(2, 6)) * b.mass)
-		return
-	fire.kindle(self, 9.0 if not boss else 5.0)
-	fire.flame(middle(), 0.3 * size, 14)
-	skin.emission = Color("ff4a08")
-	skin.emission_energy_multiplier = 0.25 # hardly, so the zombie is a black shape before the fire
-	blacken()
-	if boss:
-		excite(0.0) # the wave knocks the frenzy out of the boss
-		chief.sure = true
-		hurt(max_health / 3)
-		chief.sure = false
-		if health > 0:
-			push = way * 15
-			reeling = 0.9
-			strike = 9.0
-			attack = maxf(attack, 1.4)
-		return
-	sliced = true # enough happens to the zombie
-	burst = true
-	blown = true
-	var roll := randf()
-	kick = way * randf_range(8, 20) / size + Vector3.UP * randf_range(5, 10)
-	var lee: Dictionary = arena.ways.shelter(position, -way, false)
-	if lee and lee.position.distance_to(position) < 4.5: # right behind the wall
-		kick = way * 3 + Vector3.UP * 2.5
-	elif roll < 0.3: # apart at every joint
-		shattered = true
-	elif roll < 0.5 and can_torch(): # still standing
-		torch = true
-		kick = Vector3.ZERO
-	held = 0
-	toss_time = 0
-	Ragdoll.end_flight(self)
-	hurt(max_health * 4)
-	if parts and not torch:
-		shove(kick) # the zombie may have been in the air already
-		for b in parts:
-			b.angular_velocity = random_direction() * (14 if shattered else 7)
-			b.linear_velocity += random_direction() * (4.0 if shattered else 0.8)
-		if shattered:
-			arena.spray(middle(), way, 2.5)
-
-func blacken() -> void:
-	if arena.coop and not arena.quiet and not arena.apart:
-		arena.coop.net.tell("charred", [tag])
-	var chars := create_tween()
-	chars.tween_property(skin, "albedo_color", Arena.CHAR.lerp(Color.WHITE, 0.3 if boss else 0.0), 0.45)
-	if not boss:
-		chars.tween_callback(burn_clothes)
-	chars.tween_property(skin, "emission_energy_multiplier", 0.05 if not boss else 0.0, 0.8)
-
-# Whether the zombie can run about in flames before the zombie drops.
-func can_torch() -> bool:
-	return pieces.size() >= own and rising <= 0 and not parts and not crawling and not brood and not slams and not boss and not stake and frozen <= 0 and toppling <= 0 and getting_up <= 0 and not upset
-
-func burn_clothes() -> void:
-	if is_instance_valid(rags):
-		rags.hide()
-	for piece in pieces:
-		for extra in piece.mesh.get_children():
-			if extra is MeshInstance3D and extra not in eyes:
-				extra.material_override = Arena.burnt
-
-# Flung against a wall by the wave. The zombie leaves a hole in the wall.
-func meets_wall(way: Vector3) -> void:
-	smashed = true
-	var torso := parts[0]
-	var hit: Dictionary = arena.ray(torso.position - way * 0.5, torso.position + way * 1.6, Arena.WORLD)
-	if not hit:
-		arena.play("thud", position)
-		return
-	arena.stains.crater(hit.position, hit.normal, way, true)
-	arena.spray(torso.position, hit.normal, 2.4)
-	arena.city.kaboom.flame(torso.position, 0.24, 20)
-	if arena.city.kaboom.over_you:
-		arena.play("body_wall", hit.position, 0.82)
-	arena.later.append([get_instance_id(), "pop", [[1, 3, 5].pick_random()]])
 
 # --- Losing pieces (wounds.gd) ---
 
@@ -2047,7 +1847,7 @@ func tumble(delta: float) -> void:
 			drip_time = 0.12
 			arena.stains.drip(torso.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)), 0.5)
 		if left <= 0:
-			rot_away()
+			Deaths.rot_away(self)
 	if held > 0:
 		held -= delta
 		orbit = orbit.rotated(orbit_axis, orbit_speed * delta)
@@ -2082,7 +1882,7 @@ func tumble(delta: float) -> void:
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
 	var wall_hit: bool = stopped and wave and burst and health <= 0 and not smashed and absf(speed_before.normalized().y) < 0.6
 	if wall_hit:
-		meets_wall(speed_before.normalized())
+		Deaths.meets_wall(self, speed_before.normalized())
 	var hit := stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5
 	if hit and ram and not soft:
 		Ragdoll.crash(self, speed_before.normalized())
@@ -2221,18 +2021,6 @@ func patch_head() -> void:
 	for eye in eyes:
 		eye.show()
 	Wounds.redraw(self, 1)
-
-# The dead sink into the floor.
-func rot_away() -> void:
-	arena.memory.bury(self)
-	remove_from_group("bodies")
-	set_physics_process(false)
-	var sink := create_tween().set_parallel()
-	for b in parts:
-		b.collision_layer = 0
-		b.freeze = true
-		sink.tween_property(b, "position:y", b.position.y - 0.8, 1.0)
-	sink.chain().tween_callback(queue_free)
 
 # Knocked off balance: back a few steps, and whatever the zombie was about to do is off.
 func stagger(way: Vector3, power: float) -> void:
@@ -2411,3 +2199,13 @@ func smash(hurts: int) -> void:
 
 func grab(at: Vector3) -> void:
 	Ragdoll.grab(self, at)
+
+# deaths.gd
+func last_moments(delta: float) -> void:
+	Deaths.last_moments(self, delta)
+
+func swept(way: Vector3) -> void:
+	Deaths.swept(self, way)
+
+func blacken() -> void:
+	Deaths.blacken(self)

@@ -1247,7 +1247,7 @@ func drop_zombie() -> void:
 		b.linear_velocity = Vector3(randfn(0, 4), randf_range(-2, 4), randfn(0, 4))
 	var lying := get_tree().get_nodes_in_group("bodies")
 	if lying.size() > Arena.BODIES + 4 and lying[0].parts:
-		lying[0].rot_away()
+		Deaths.rot_away(lying[0])
 
 func bursts() -> void:
 	at.y = ground + 1.3
