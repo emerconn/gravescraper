@@ -46,7 +46,7 @@ jobs:
     if: ${{ !cancelled() && (inputs.tag || needs.next.outputs.tag) }}
     name: Put the game on the stores
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
-    timeout-minutes: 30
+    timeout-minutes: 60 # with the wait for the tests
     concurrency: {group: release-upload} # one upload at a time. If more wait, only the newest stays, which is the right one
     permissions:
       actions: read
@@ -58,19 +58,26 @@ jobs:
       - name: Get the code of the release
         uses: actions/checkout@v7.0.1
         with: {ref: "${{ env.TAG }}"}
-      - name: Check that this is the newest release, and that the tests have seen exactly this code
+      - name: Wait until the tests and builds of exactly this code are green
         env:
           GH_TOKEN: ${{ github.token }}
         run: | # who starts the upload by hand, with a tag, has decided about the tests
           no() { echo "::error::$1"; exit 1; }
           [ "$TAG" = "$(gh release view --json tagName --jq .tagName)" ] || no "$TAG is not the newest release, and would replace the newer game in the stores."
           [ "$GITHUB_EVENT_NAME" = push ] || exit 0
-          then="Nothing went to the stores. Once all tests on main are green: gh workflow run release.yml -f tag=$TAG"
-          tested=$(gh pr list --state merged --head release-please--branches--main --limit 1 --json headRefOid --jq '.[].headRefOid')
-          git fetch -q --depth=1 origin "$tested"
-          git diff --quiet "$tested" HEAD || no "New work landed just before the merge, and the tests of the pull request have not seen that work. $then"
+          commits=$(git rev-parse HEAD) # the merge starts all tests and builds on main,
+          asked=$(gh pr list --state merged --head release-please--branches--main --limit 1 --json headRefOid --jq '.[].headRefOid')
+          git fetch -q --depth=1 origin "$asked"
+          if git diff --quiet "$asked" HEAD; then commits="$commits $asked"; fi # and the runs of the pull request count as well, if no other work came in between
           for w in test.yml build.yml; do
-            [ "$(gh run list --workflow $w --event pull_request --commit "$tested" --limit 1 --json conclusion --jq '.[].conclusion')" = success ] || no "$w was not green in the pull request. $then"
+            while true; do
+              runs=$(for c in $commits; do gh run list --workflow $w --commit "$c" --json status,conclusion --jq '.[] | if .status == "completed" then .conclusion else "running" end'; done)
+              case "$runs" in
+                *success*) echo "$w is green"; break ;;
+                *running*) echo "$w is still running"; sleep 20 ;;
+                *) no "$w is not green, so nothing went to the stores. Mend the cause or run the failed jobs there again, and once green: gh workflow run release.yml -f tag=$TAG" ;;
+              esac
+            done
           done
       - name: Get Godot
         uses: ./.github/actions/godot
