@@ -66,9 +66,7 @@ const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5, 0.6, 0
 const BODY_TIME := 16.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times the zombie's full health in a quarter second blows the zombie apart
-const SPIT := 6.5 # how fast acid flies: slow enough to see coming and step aside
 const CAST := {gone = 0.8, over = 1.35} # seconds a spitter needs: when the acid leaves the mouth or hand, and when the spitter is done
-const THROWS := 0.3 # how often the spitter throws a piece of the spitter's own body instead
 const WIND_UP := 0.38 # seconds a zombie draws back before the zombie strikes
 const STRIKE := 0.57 # and seconds for the rest of the blow
 const DEATHS := {knees = 0.75, back = 0.55, spin = 0.45, headless = 1.3, torch = 1.7} # how long each death lasts before the zombie drops
@@ -1427,100 +1425,8 @@ func slam(dist: float) -> void:
 func armless(i: int) -> bool:
 	return is_lost(i) or is_lost(lower_of(i))
 
-func begin_cast() -> void:
-	attack = randf_range(2.8, 4.2)
-	casting = 0.0
-	var arms := [0, 1].filter(func(k: int) -> bool: return not armless(3 + k * 2))
-	throwing = arms.pick_random() if arms and randf() < THROWS else -1
-	acid_breath = arena.play("retch" if throwing < 0 else "belly_hand", mouth(), throat)
-
-# The spitter was hit while spitting or throwing.
-func spoil() -> void:
-	if casting < CAST.gone: # the acid goes down the wrong way
-		arena.play("choke_back", mouth(), throat)
-		arena.burst(mouth(), Orb.ACID, 14, 0.05)
-		stop_casting()
-		attack = maxf(attack, 1.6)
-
-# Getting ready to spit or throw, and then spitting or throwing.
-func cast(delta: float) -> void:
-	var before := casting
-	casting += delta
-	if crawling:
-		stop_casting()
-		return
-	if throwing >= 0 and before < 0.32 and casting >= 0.32: # digs into the spitter's own belly
-		Gore.carve(pieces[0], Vector3(randf_range(-0.12, 0.12), -0.08, -0.2), 0.13)
-		settle(0)
-		arena.spray(mouth() + Vector3.DOWN * 0.6, -basis.z, 0.9)
-		arena.play("dig_out", position + Vector3.UP, throat)
-		if casting < 0 or health <= 0: # the digging killed the spitter
-			return
-		lump = Arena.mesh_box(Vector3(0.22, 0.2, 0.22), Arena.matte(Color("7a1414")), Vector3(0, -0.26, -0.04))
-		lump.add_child(Arena.mesh_box(Vector3(0.13, 0.12, 0.13), Arena.glow(Orb.ACID, 2.5), Vector3(0.07, 0.05, -0.05)))
-		pieces[8 + throwing * 2].mesh.add_child(lump)
-	elif throwing < 0 and casting < CAST.gone and int(before * 14) != int(casting * 14): # the acid runs over
-		arena.burst(mouth(), Orb.ACID, 1, 0.045)
-	if before < CAST.gone and casting >= CAST.gone:
-		spit()
-	if casting >= CAST.over:
-		stop_casting()
-
-func stop_casting() -> void:
-	if is_instance_valid(acid_breath):
-		arena.hush(acid_breath)
-	casting = -1.0
-	pieces[0].mesh.scale = Vector3.ONE
-	if is_instance_valid(lump):
-		lump.queue_free()
-	lump = null
-
-# The spitter leans back while the belly swells, then snaps forwards. Or the spitter reaches into the belly, winds up and throws.
-func cast_pose() -> void:
-	var t: float = casting / CAST.gone
-	if throwing < 0:
-		var full := smoothstep(0, 0.95, t) if t < 1 else 0.0
-		pieces[0].mesh.scale = Vector3(1 + full * 0.16, 1 + full * 0.05, 1 + full * 0.42 + sin(casting * 30) * 0.03 * full)
-		if t < 1:
-			turn(0, 0.62 * full, 0, sin(casting * 24) * 0.04, 0.35)
-			turn(1, 0.45 * full + sin(casting * 21) * 0.1, 0, 0, 0.35)
-		elif casting < CAST.gone + 0.24:
-			turn(0, -0.85, 0, 0, 0.75)
-			turn(1, 0.62, 0, 0, 0.75)
-		for k in 2: # arms back, then flung behind the spitter
-			turn(3 + k * 2, -0.5 * full if t < 1 else -1.0, 0, (k * 2 - 1) * (0.35 + 0.4 * full), 0.3)
-		return
-	var i := 3 + throwing * 2
-	var side := throwing * 2 - 1.0
-	if casting < 0.36: # into the belly
-		reach(i, Vector3(0, 0.95, -0.3), Vector3(side, -0.4, 0.3), 0.5)
-		turn(0, -0.35, side * 0.3, 0, 0.3)
-		turn(1, -0.4, 0, 0, 0.3)
-	elif t < 1: # back and up
-		turn(i, 2.9, 0, side * 0.4, 0.3)
-		turn(i + LOWER, 1.1, 0, 0, 0.3)
-		turn(0, 0.35, side * -0.7, 0, 0.3)
-		turn(1, 0.1, side * 0.5, 0, 0.3)
-	elif casting < CAST.gone + 0.26: # and over the top
-		turn(i, 0.6, 0, side * -0.3, 0.7)
-		turn(i + LOWER, 0.1, 0, 0, 0.7)
-		turn(0, -0.75, side * 0.7, 0, 0.7)
-
 func mouth() -> Vector3:
 	return pieces[1].mesh.global_transform * Vector3(0, -0.12, -0.24)
-
-func spit() -> void:
-	var orb := Orb.new()
-	orb.arena = arena
-	orb.flesh = throwing >= 0
-	orb.position = lump.global_position if is_instance_valid(lump) else mouth()
-	if is_instance_valid(lump):
-		lump.queue_free()
-	orb.aim(arena.player.position + Vector3.UP * 1.25, SPIT * (1.35 if orb.flesh else 1.0))
-	arena.game.add_child(orb)
-	if arena.coop:
-		arena.coop.net.tell("spit", [orb.position, orb.velocity, orb.flesh, false])
-	arena.play("lob" if orb.flesh else "spit", orb.position)
 
 # --- What a boss does that happens to everybody ---
 
@@ -2122,3 +2028,19 @@ func blacken() -> void:
 # revival.gd
 func rise_again() -> void:
 	Revival.rise_again(self)
+
+# orb.gd
+func begin_cast() -> void:
+	Orb.begin_cast(self)
+
+func spoil() -> void:
+	Orb.spoil(self)
+
+func cast(delta: float) -> void:
+	Orb.cast(self, delta)
+
+func stop_casting() -> void:
+	Orb.stop_casting(self)
+
+func cast_pose() -> void:
+	Orb.cast_pose(self)

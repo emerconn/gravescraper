@@ -1,10 +1,14 @@
 extends Node3D
 # What spitters send at the player: a wobbling string of acid out of the mouth, or a lump of the spitter's own flesh. The orb drops in flight,
-# drips on the way and splashes on landing.
+# drips on the way and splashes on landing. The functions at the end take the spitter: how a spitter gets ready, spits or throws, and chokes when hit.
 
 const Arena := preload("res://game/arena.gd")
+const Enemy := preload("res://game/enemy.gd")
+const Gore := preload("res://game/gore.gd")
 const ACID := Color("a6ff3a")
 const DROP := 3.5 # how fast the orb falls
+const SPIT := 6.5 # how fast acid flies: slow enough to see coming and step aside
+const THROWS := 0.3 # how often the spitter throws a piece of the spitter's own body instead
 
 var arena: Node3D
 var velocity := Vector3.ZERO
@@ -112,3 +116,95 @@ func splash(hit: Dictionary) -> void:
 		for i in 4:
 			var off := Vector3(randfn(0, 0.22), randfn(0, 0.22), randfn(0, 0.22))
 			arena.splat(hit.position + off - hit.normal * off.dot(hit.normal), hit.normal, randf_range(0.2, 0.55), Color("6f9c20"))
+
+static func begin_cast(e: Enemy) -> void:
+	e.attack = randf_range(2.8, 4.2)
+	e.casting = 0.0
+	var arms := [0, 1].filter(func(k: int) -> bool: return not e.armless(3 + k * 2))
+	e.throwing = arms.pick_random() if arms and randf() < THROWS else -1
+	e.acid_breath = e.arena.play("retch" if e.throwing < 0 else "belly_hand", e.mouth(), e.throat)
+
+# The spitter was hit while spitting or throwing.
+static func spoil(e: Enemy) -> void:
+	if e.casting < Enemy.CAST.gone: # the acid goes down the wrong way
+		e.arena.play("choke_back", e.mouth(), e.throat)
+		e.arena.burst(e.mouth(), ACID, 14, 0.05)
+		e.stop_casting()
+		e.attack = maxf(e.attack, 1.6)
+
+# Getting ready to spit or throw, and then spitting or throwing.
+static func cast(e: Enemy, delta: float) -> void:
+	var before := e.casting
+	e.casting += delta
+	if e.crawling:
+		e.stop_casting()
+		return
+	if e.throwing >= 0 and before < 0.32 and e.casting >= 0.32: # digs into the spitter's own belly
+		Gore.carve(e.pieces[0], Vector3(randf_range(-0.12, 0.12), -0.08, -0.2), 0.13)
+		e.settle(0)
+		e.arena.spray(e.mouth() + Vector3.DOWN * 0.6, -e.basis.z, 0.9)
+		e.arena.play("dig_out", e.position + Vector3.UP, e.throat)
+		if e.casting < 0 or e.health <= 0: # the digging killed the spitter
+			return
+		e.lump = Arena.mesh_box(Vector3(0.22, 0.2, 0.22), Arena.matte(Color("7a1414")), Vector3(0, -0.26, -0.04))
+		e.lump.add_child(Arena.mesh_box(Vector3(0.13, 0.12, 0.13), Arena.glow(ACID, 2.5), Vector3(0.07, 0.05, -0.05)))
+		e.pieces[8 + e.throwing * 2].mesh.add_child(e.lump)
+	elif e.throwing < 0 and e.casting < Enemy.CAST.gone and int(before * 14) != int(e.casting * 14): # the acid runs over
+		e.arena.burst(e.mouth(), ACID, 1, 0.045)
+	if before < Enemy.CAST.gone and e.casting >= Enemy.CAST.gone:
+		spit(e)
+	if e.casting >= Enemy.CAST.over:
+		e.stop_casting()
+
+static func stop_casting(e: Enemy) -> void:
+	if is_instance_valid(e.acid_breath):
+		e.arena.hush(e.acid_breath)
+	e.casting = -1.0
+	e.pieces[0].mesh.scale = Vector3.ONE
+	if is_instance_valid(e.lump):
+		e.lump.queue_free()
+	e.lump = null
+
+# The spitter leans back while the belly swells, then snaps forwards. Or the spitter reaches into the belly, winds up and throws.
+static func cast_pose(e: Enemy) -> void:
+	var t: float = e.casting / Enemy.CAST.gone
+	if e.throwing < 0:
+		var full := smoothstep(0, 0.95, t) if t < 1 else 0.0
+		e.pieces[0].mesh.scale = Vector3(1 + full * 0.16, 1 + full * 0.05, 1 + full * 0.42 + sin(e.casting * 30) * 0.03 * full)
+		if t < 1:
+			e.turn(0, 0.62 * full, 0, sin(e.casting * 24) * 0.04, 0.35)
+			e.turn(1, 0.45 * full + sin(e.casting * 21) * 0.1, 0, 0, 0.35)
+		elif e.casting < Enemy.CAST.gone + 0.24:
+			e.turn(0, -0.85, 0, 0, 0.75)
+			e.turn(1, 0.62, 0, 0, 0.75)
+		for k in 2: # arms back, then flung behind the spitter
+			e.turn(3 + k * 2, -0.5 * full if t < 1 else -1.0, 0, (k * 2 - 1) * (0.35 + 0.4 * full), 0.3)
+		return
+	var i := 3 + e.throwing * 2
+	var side := e.throwing * 2 - 1.0
+	if e.casting < 0.36: # into the belly
+		e.reach(i, Vector3(0, 0.95, -0.3), Vector3(side, -0.4, 0.3), 0.5)
+		e.turn(0, -0.35, side * 0.3, 0, 0.3)
+		e.turn(1, -0.4, 0, 0, 0.3)
+	elif t < 1: # back and up
+		e.turn(i, 2.9, 0, side * 0.4, 0.3)
+		e.turn(i + Enemy.LOWER, 1.1, 0, 0, 0.3)
+		e.turn(0, 0.35, side * -0.7, 0, 0.3)
+		e.turn(1, 0.1, side * 0.5, 0, 0.3)
+	elif e.casting < Enemy.CAST.gone + 0.26: # and over the top
+		e.turn(i, 0.6, 0, side * -0.3, 0.7)
+		e.turn(i + Enemy.LOWER, 0.1, 0, 0, 0.7)
+		e.turn(0, -0.75, side * 0.7, 0, 0.7)
+
+static func spit(e: Enemy) -> void:
+	var orb := new()
+	orb.arena = e.arena
+	orb.flesh = e.throwing >= 0
+	orb.position = e.lump.global_position if is_instance_valid(e.lump) else e.mouth()
+	if is_instance_valid(e.lump):
+		e.lump.queue_free()
+	orb.aim(e.arena.player.position + Vector3.UP * 1.25, SPIT * (1.35 if orb.flesh else 1.0))
+	e.arena.game.add_child(orb)
+	if e.arena.coop:
+		e.arena.coop.net.tell("spit", [orb.position, orb.velocity, orb.flesh, false])
+	e.arena.play("lob" if orb.flesh else "spit", orb.position)
