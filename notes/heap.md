@@ -1,26 +1,52 @@
 ---
 paths:
-  - "game/rest.gd"
   - "game/heap.gd"
 ---
 
-# What the player shoots off crawls to a grave, and what climbs out of the grave
+# The heap: what climbs out of the strays' grave
 
-- **Nothing the player shoots off is gone** (`rest.gd`, issue #38): on floors from 3 on without a boss, a crane or a job to do (`is_open`), `sever` and `cut_limb` hand each loose part to `keep`, and bodies cut in half or shot down to a chest come apart (`part_ways`). Only what the player cut or shot off moves: what an explosion tore off (`blown`) or a gun burst (`burst`) stays dead, so how the player kills decides what comes of the parts. A `Stray` is still the same rigid body, and only sets the stray's speed: as soon as anything else moves the stray, the stray is a thing that flies (`tumble`) until the stray lies still. So whatever throws loose parts about works on strays without knowing of strays. What destroys strays has to say so: `burst`, `burn`, `scorched`, `crushed`, `blasted`, `booted` (V: look ahead to kick, down to stamp, and on the grave the player stamps on what's in the grave). Each kind of part has a different way to go, a function named after the part's `gait`, and a hand that holds on stays in place. Green thread hangs out of parts that move (`fray`), or the player would take moving parts for the gore on the floor. At a shut door (`meets_door`) arms and legs squeeze through underneath, and three or more of anything get the door open. The player's arrows ride along and stay when the stray is done for (`be_gone`).
-- **The strays' grave** (`rest.gd`): all strays want the darkest grave nearby (`find_hole`), which no zombie climbs out of any more. The wet trails show the player where, and the arrow only for a moment (`pointing`), never while a goal has the arrow. What's in there shows in the earth (`churn`), never in a number. When a floor is over the strays go down, and up inside the tower with the player: `inside` lives on from floor to floor, and on the next floor the strays are in a grave there after a few seconds (`come_along`). The first time in the player's life (`is_first`, remembered between runs as `heap` in `hud.learnt`) the heap comes on floor 3, as the end of that floor: only when no other enemy is left, in the quiet (`is_ready`), with the lamps down (`looms`), in front of the player, because if the player isn't looking at the grave the strays dig on under the floor to where the player is (`digs_on`, `in_front`), and with no more than `SMALL` strays in the heap. The first heap needs all of that: weaker alone changed nothing, and later alone made the heap deadlier. Dead bodies give up the parts the heap is missing (`is_hungry`), and in later runs only on some floors (`LUCK`), so that the heap isn't always on floor 3. From then on the heap takes 14 parts, all the player's own doing, and at least three floors in between (`needs`, `may_rise`). The heap rises once more than half of the floor is dead, but only when nothing else has the turn (`stage.gd`), and no tide comes on top of the heap. When no enemy is left alive the floor waits for strays that can still get there (`unfinished`, `hopeful`), never for more than `SILENCE` seconds: nothing may be empty for long after the last enemy. After `DIVES` seconds the strays no longer crawl, each stray goes through the floor on the spot and comes up in the grave, so either the heap stands there within some five seconds or the stairs come at once. Stamp on five or more strays until the grave is empty and the grave caves in for good, everything that still crawls drops, and a dead hand holds something out to the player, ammo or a medkit (`cave_in`, `gift`): stopping the heap has to be worth more than killing the heap, which pays less than a brute. A test that wants a floor to end at once sets `rest.risen`. With friends, the leader says which strays wake, where the strays are and what's in the grave; `id` is the same for every player, and each player sees a separate copy with that player's own holes. A friend who joins is told what's in there (`state`), because that friend may lead later.
-- **The heap** (`heap.gd`; `spawn heap 14` in the console: a heap made of 14 pieces) is one long chain that goes where the heap's front went (`trail`), so the heap never cuts a corner. One rule for building the heap, or the heap is a random pile: a back of chests and halves with the widest in front (with too few, arms and legs lie down in a row), legs along both sides, two arms ahead, heads where none should be (`arrange` in `rest.gd` sorts the pieces, `build` and `grow` seat the pieces). What the heap can do is only what the player sees on the heap (the critics of #38 were right about that): `fastest` counts legs, `reach_out` arms, without a head the heap `listens`, without a leg the heap `gathers` and jumps. No numbers anywhere else. The heap hunts like a snake: with the player in sight the front stands up on the links behind, face at the player's height or above (`rear`, `cranes`), and the heap goes round the player, so the player sees the whole heap from the side. Then the heap drops flat, all the heap's feet drum on the spot (`paws`: the warning), and the heap runs at the player faster than the player can run and hardly able to turn (`gallops`: step aside, and the heap may hit a wall or go over the edge). After that the heap heaves for breath and feels everything more (`heaves`, `OPEN`). From in front the heap's arms and chest take what's meant for the thin places behind (`covers`), so the player has to get to the heap's side to cut the heap. Cut near the front the heap reels, cut further back the heap comes for the player at once (`angers`). Only while the heap climbs out is any part under the ground (`in_earth`): the heap may stand below the heap's grave later, under a rig. Every hand and foot stands still while carrying the link (`Limb.tread`: a wave from front to back; `walk` when the heap only shuffles about), and the tests measure that. The heap's health is the sum of what holds the heap together (`strength` of each link, limb and head): `give_way` takes the strength away, `drop` lets fall what that strength held, and behind a cut link everything falls. So whatever hurts the heap goes through `hurt`, after `wound` or with a separate place. `pieces[0]` is only a mark for whatever aims at a chest, `pieces[1]` the heap's first head, and `part_of` says what a piece belongs to. The heap takes hold of the player once and then not for ten seconds (`holds`): the heap turns the player round to the heap's face, every V counts whichever way the player looks and whatever the player carries (`beaten_off`), the heap lets go if a parasite gets to the player, and parasites wait while the heap has the player. The heap sets `dragged`, and `lets_go` is the one way out of `dragged`. Friends are told what the heap is made of (`recipe`) before the heap is born, then only where the heap's front is and what the heap does.
-
-- Two sounds live on the grave. The grave breathes while full, then a scrape moves under the floor with the burrow. The little bursts of dirt stay silent during the scrape. Listen with `--fight=burrow,no_skulls` for a rising Heap with voices and a Heap with only neck stumps.
-
-- `--fight=strays,heel_grave,stray_kick,stray_stamp` checks the claws, teeth, shin, stub, sinking, both directions of V, the cave-in and the gift hand rising. The boot sounds higher on the first stamp than on the last.
-
-- The heap's feet drum faster through the 0.8 second warning. In full stride, every hand and foot sounds where the limb lands. The staggered gasps after a collision mark the opening to shoot. Listen with `--fight=heap_run,heap_blind`.
-
-- `heap_arms` records two real V blows to break the grip. `heap_heads` loses every head, turns to listen, then loses a stretch of back. The final rip follows each falling link. `heap_throw` checks a legless heap. The rush, landing and strikes follow the same calls on every machine, and only the leader sends the cries.
+The heap is one long chain, sewn together from exactly the parts in the grave ([strays](strays.md) says which parts, and when the heap rises). What the heap can do is only what the player sees on the heap. Try the heap out with `spawn heap 14` in the console: a heap made of 14 pieces.
 
 ## Files
 
 | File | What the file does |
 |---|---|
-| `game/rest.gd` | What becomes of what the player shoots off (`arena.rest`): arms, legs, heads and halves that crawl to one grave, that grave, how the player stops the crawling parts, and when the heap rises. |
 | `game/heap.gd` | The heap: what climbs out of that grave, sewn together from exactly the pieces in the grave. |
+
+## The rules here
+
+- **No numbers anywhere** (the critics of #38 were right about that): `fastest` counts legs, `reach_out` arms, without a head the heap `listens`, without a leg the heap `gathers` and jumps.
+- **Whatever hurts the heap goes through `hurt`**, after `wound` or with a separate place.
+- **`lets_go` is the one way out of `dragged`**, which the heap sets while the heap holds the player.
+
+## How the heap is built
+
+- **One rule**, or the heap is a random pile: a back of chests and halves with the widest in front (with too few, arms and legs lie down in a row), legs along both sides, two arms ahead, heads where none should be. `arrange` in `rest.gd` sorts the pieces, `build` and `grow` seat the pieces.
+- **The chain goes where the heap's front went** (`trail`), so the heap never cuts a corner.
+- **Pieces**: `pieces[0]` is only a mark for whatever aims at a chest, `pieces[1]` the heap's first head, and `part_of` says what a piece belongs to.
+- **Hands and feet** stand still while carrying the link (`Limb.tread` in `rest.gd`: a wave from front to back; `walk` when the heap only shuffles about), and the tests measure that.
+- **Under the ground** (`in_earth`): only while the heap climbs out is any part under the ground. The heap may stand below the heap's grave later, under a rig.
+
+## How the heap hunts
+
+- **Like a snake** (`rear`, `cranes`): with the player in sight the front stands up on the links behind, face at the player's height or above, and the heap goes round the player, so the player sees the whole heap from the side.
+- **The warning** (`paws`): the heap drops flat and all the heap's feet drum on the spot.
+- **The run** (`gallops`): faster than the player can run and hardly able to turn. Step aside, and the heap may crash into a wall, or into the fence at the edge (`FENCE`). A heap that does fall off the tower is dead.
+- **The opening** (`heaves`, `OPEN`): after the run the heap heaves for breath and feels everything more.
+- **The hold** (`holds`): the heap takes hold of the player once and then not for ten seconds (`HOLDS.again`). The heap turns the player round to the heap's face, and every V counts whichever way the player looks and whatever the player carries (`beaten_off`). The heap lets go if a parasite gets to the player, and parasites wait while the heap has the player.
+
+## Shooting the heap apart
+
+- **Health** is the sum of what holds the heap together (`strength` of each link, limb and head): `give_way` takes the strength away, `drop` lets fall what that strength held, and behind a cut link everything falls.
+- **From in front** the heap's arms and chest take what's meant for the thin places behind (`covers`), so the player has to get to the heap's side to cut the heap.
+- **Where the cut is** (`angers`): cut near the front the heap reels, cut further back the heap comes for the player at once.
+
+## Friends
+
+- Friends are told what the heap is made of (`recipe` in `rest.gd`) before the heap is born, then only where the heap's front is and what the heap does.
+
+## Sound
+
+- **Drumming**: the heap's feet drum faster through the 0.8 second warning. In full stride, every hand and foot sounds where the limb lands. The staggered gasps after a collision mark the opening to shoot. Listen with `--fight=heap_run,heap_blind`.
+- `--fight=heap_arms` records two real V blows to break the grip. `heap_heads` loses every head, turns to listen, then loses a stretch of back. The final rip follows each falling link. `heap_throw` checks a legless heap.
+- The rush, landing and strikes follow the same calls on every machine, and only the leader sends the cries.

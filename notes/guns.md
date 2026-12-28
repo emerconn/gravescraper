@@ -8,67 +8,85 @@ paths:
   - "game/grime.gd"
   - "game/brass.gd"
   - "game/lens.gd"
-  - "game/fits.gd"
-  - "game/extras.gd"
-  - "game/sets.gd"
-  - "game/bench.gd"
-  - "game/smith.gd"
-  - "game/ice.gd"
-  - "game/arrow.gd"
-  - "game/chain.gd"
-  - "game/stake.gd"
-  - "game/lob.gd"
   - "game/press.gd"
 ---
 
-# Guns, aiming, arrows and attachments
+# Guns: how guns look, reload, aim and shoot
 
-- **Guns** are boxes in named groups (`armory.gd`). `pose` moves the groups through a reload, `work_parts` in `player.gd` moves the groups while firing, and `events` throw magazines away and jolt the player's hands. A hand must always hold something the player can see: any part a hand pulls or twists needs a piece on the side facing the player. Every gun has a different reload, and the reload should look like nothing else: coffin wood, girders, bone, gravestone. New guns need a `reload`, `grip` and `fore`. A gun with a `swap` has the new magazine in the player's hand before the old magazine is out; the rifle knocks the old magazine out with the new magazine. Empty shells and cartridges fly out one by one (`empty_out`) and keep up with the player, so the player can watch the shells fall: thrown past the player's head in one piece, the user missed the shells. A gun in each hand has no hand free, so the pair reloads differently (`pose_pair`): the left gun flings the magazine out to the left, the right gun to the right, then both guns are pushed down onto fresh magazines.
-- The slide has two sounds. Play `slide_back` when the hand starts pulling and `rack` when the metal stops. Keep the hand jolt on the old frame. The slide and magazine use the dry Contact bus. Compare `--fight=reload_pistol,reload_belt,reload_smg,reload_tape,reload_rifle`.
-- **Guns are built of small blocks** (`forge.gd`; the user asked for blocks as small as the blocks of the faces). `parts` in `armory.gd` still says in boxes where a gun is, and `top_at`, the hands and the attachments go by the boxes. `Forge.build` cuts each box into blocks of 6 mm on a grid per box, paints every block with the material of the box (`STUFF`, and how in `dab`), wears the edges bare in long strokes, knocks off corners and puts dirt where two parts meet. The sixth entry of a box is what's cut into the box or stands out of the box: little pictures, one letter a block (the top of `forge.gd` has all letters), so vents, screws, serrations, numbers and engravings are typed, not modelled. `-` is only cut once the gun is Pack-a-Punched and has the light at the bottom, `=` only at level II. **To add a gun**: the gun's boxes first, look at the gun from the hip and from the side, then the letters, then `reload`, `grip`, `fore` in `armory.gd` and the gun's line in `guns.gd`. What the player sees most is the gun's back, top and left side: spend the blocks there. Everything of a gun that moves together is one mesh and one draw, all in one material (`Armory.paint()`, `forged` in `paint.gd`): the colours are in the mesh, and UV says how metallic and rough each block is, or below 0 how much the block glows.
-- **Cutting a gun takes 2 to 10 ms**, so the cutting is done on the other thread, one gun after the other, once the menu is there (`make_ahead` in `guns.gd`: all guns and attachments at level 0, then I, then II, about a second). Whatever is needed sooner is made at once. The tests make only what the tests use. The mesh of an attachment that lies on a moving part hangs inside that part's mesh, so the attachment is thrown away with the part.
-- **A gun shows what the gun has been through** (`grime.gd`, and `forged` in `paint.gd`): the barrel glows from the muzzle back after a burst and cools long after the smoke is gone, blood of anyone who bleeds within arm's reach sticks to gun and gloves block by block, dries brown and wears off, rain stands on the gun in drops and washes the gun, and towers and lit windows slide along bare steel as the player turns. All of this is in the one material every gun and glove has, so the grime costs no draw. The grime only shows within 1.5 m of the player's eyes, or a gun on a wall would be bloody as well. Where a block is comes from `spot`, so a stain stays in place while the gun moves.
-- **Where a shot goes** is always where the barrel points (`aim_way`), also from the hip, and the crosshair goes along with the barrel; the user saw at once that the minigun shot off to the side. `drift` is how far the barrel is from where the player looks: the gun comes after a turn, swings past and settles, wobbles with the player's steps and breath, and climbs with the kick. Whatever turns the gun while the gun can shoot belongs in there. The player's view has weight too (`carry`): the view is a little behind the mouse, goes past and comes back. `carry` is stepped with every frame, like the mouse, or the view would stutter.
-- **What a shot looks like** (`fire.gd`): every gun has a fire of a different shape (`ALL`), turned, stretched and thinned out by the shader so no two shots are alike, violet and bigger at level I, and at level II a picture (`SIGNS`): a cross, a coffin, a skull. Shots leave thin streaks (`tracer`), because wide streaks hid the fire. The fire goes by frames (`_process`), because the flash comes on with the next step and lasts only two or three. A picture leaves the barrel, grows and burns apart block by block, and a gun that never stops shows the picture only now and then (`other`): the honeycomb of the SMG II, the same with each shot, was "just one static ring of smoke" to the user. `smokes` throws smoke out of the barrel and out of the gun's sides, no two shots alike, fast at first and soon stopped by the air, so the smoke fills the whole way instead of hanging in one place, and tells `bits.flare` where the shot flared up: the flare lights whatever blood and smoke is near, also from inside. Then the hot barrel goes on smoking (`warm`, `smoulder`): a thread of single small blocks, thicker the longer the player has shot, that curls as one because blocks that left at nearly the same time curl the same way. Smoke crumbles into smaller blocks instead of fading, and close to where the player aims the smoke is thin (`seen` in `bits.gd`), or the smoke hides the enemies that come at the player. Everything else that shoots has a fire too (`at_end`): the iron coffin, drones, the Apache, friends. A blade leaves an arc (`sweeps`) made from the poses of the slash. Empty shells (`brass.gd`) are worked out once as the shells fly out, and the shader does the rest, so hundreds may lie about.
-- **Aiming** (right click): `Guns.add_sight` puts iron sights on every gun (`IRONS`: most guns have a special kind, and the sights must stand on the gun), or an optic once Pack-a-Punched (`OPTICS`), and leaves the point to look through as `sight` on the model. `move_weapon` brings that point to the middle of the view. The gun keeps moving with recoil, breath and steps while aimed; the reticle shows where the barrel points (`aim_way`) and shots go there. Never lock the reticle to the middle of the screen. The reticle glows inside the glass (`lens.gd`), at about real size, never on the HUD: the user found a reticle on the HUD flat and too big. The scope magnifies only what's in the lens, from a copy of the screen, so anything see-through is missing in the scope. Sights zoom only a little (`SIGHTS`), because the user wants to see what comes from the sides. The gun is scaled to cancel the zoom.
-- **Arrows** fly (`flies` in `guns.gd`), unlike bullets, which hit at once. Both go through `trace` and `deal` in `shots.gd`. An arrow makes a small hole and never bursts a zombie, or the arrow would have nothing to stick in. `string` in `armory.gd` says where a string runs, and `pull` bends the limbs. Each gun has a different shot in `sfx.gd` or `foley.gd`.
-- **Bolts pin living zombies** (`stake.gd`; the user: the zombies were dead before the zombies ever hung there): with a wall within `FAR` behind the zombie, a bolt to the body leaves a zombie `KEEPS` of the zombie's health and nails the zombie up, where the zombie struggles, breaks the bolt and gets off with a hole in the body. Heads, bosses, brutes, crawlers and zombies with no wall behind just take the damage. Everything that throws the zombie tears the zombie off, and a dead zombie stays hanging.
-- **The bow's chain** (LONG GOODBYE II, `chain.gd`): `volley` in `guns.gd` nocks three arrows at once, each arrow costs ammo. The middle arrow flies as before. The outer two are pulled apart until the chain is taut, and what the chain goes through is cut along the chain (`halve` in `blades.gd`, one body a step through `later`). The outer arrows scrape along walls for a while before the arrows bite, further the more the player drew, so in a hall the chain goes from wall to wall and then hangs across the hall (`trap`: walkers trip, runners are cut). A post between the arrows catches the chain (`snag`), and an arrow still in flight swings around whatever holds the other end (`leash`). The player holds the bow flat (`bow_roll`), the chain flies in the plane of the bow's limbs, and leaning tilts both. Nobody can have the chain's arrows until the chain lets go. `again` in `guns.gd` is what only the second Pack-a-Punch changes, and `second` in `armory.gd` the parts the second Pack-a-Punch adds. Packed arrays are shared, not copied, when assigned: `duplicate()` to keep the old array.
-- Bone Mill counts the cuts on each warhead. Each contact gets louder and higher with depth until the shell gives way. `--fight=mill,mill_crowd,apache` checks the build, release and air support.
-- The Grave Chain rattles under tension only when the chain resists a turn, at most once per 320 ms. Check `--fight=tight_chain,chain_bomb,blade_load,blade_bomb` for a turn against the chain and blade strikes on both kinds of warhead.
-- **The scythe on a chain** (`tether`, `throw_scythe` in `smith.gd`): right click throws the scythe out and the scythe cuts once more on the way home. Until the player has the scythe back the player looks about where the scythe is (`ties`): turning away from the scythe gets heavier and stops at 35 degrees, and the chain pulls at the player's hand. Turning right round with the scythe out there wasn't real, and wasn't fair (the user). `faces` follows the scythe, so walking round the scythe also turns the place the player can look at.
-- **The bow** comes up first, then the string comes back to the player's cheek. `loosed` is how far the bow was drawn when the player let go: the string hand flies open from there, back over the player's shoulder for the next arrow.
-- **Standard attachments** (`sets.gd`, `extras.gd`; `give laser` in the console; issue 43). **Every weapon has parts of that weapon only, drawn for that weapon** (the user, 2026-12-27, about one long barrel between the two barrels of the sawed-off: "wtf is that?"): five to eight parts for each of the 13 weapons. Never make one part for all weapons again. Each weapon has **exactly two special attachments** (`fits.gd`; the user), and everything else is standard. One part goes in each place, and a special attachment takes one or two places (`takes`), so no part is ever on top of another (`beside` in `extras.gd`). A new part is a line in `build` in `sets.gd`: place, name, what the part does, price, blocks as the gun sees the blocks (with the group of the gun that the block moves with), `times` or `sets` for the numbers, `longer` for the muzzle, `hold` for the left hand. `extras` in the gun's dictionary says what is on, by place, and whatever makes a gun again (`Guns.make`) has to pass `extras` along. The gunsmith's bench (`build_bench`, `restock`, `hang_part` in `shop.gd`; the user wanted gunsmith and workbench in one) hangs up the parts for the gun in the player's hands, and there the player fits the parts by hand (`bench.gd`): F puts the gun down on the bench, F on a part on the board puts the part on or takes the part off, and Space takes the gun back. A part the player has paid for stays the player's (`drawer` in `player.gd`) and goes on for nothing. With a foregrip on, the player's left hand holds the foregrip (`foregrip` in `pose` in `armory.gd`; the user), and a reload still starts from where the hand usually is. Friends see the parts and the flashlight's light (`parts_as` in `mate.gd`, one bit for each part).
-  - **A bigger magazine follows the gun's own magazine** (`more_mag` in `sets.gd`; the user): the same slant and the same thickness, right where that magazine ends.
-  - **The laser goes where the barrel points** (`show`; the user), also while the player sprints or reloads. Only while the gun is ready the dot lies exactly where the next shot goes.
-  - `--fight=bench` listens for the gun reaching the bench at `COMES`, the hand taking a part at `TAKES`, two rail taps or two turns of a muzzle part, and the lock. A swap has to put each old part back on a peg before the next part comes free. Putting a bayonet on a rifle with a long barrel and the urn gives two clinks before pickup. Use the time on the job for both directions and speeds.
-  - **Never one part over another** (the user): with a part in that place, the hand first takes the old part off (`in_place_of`, `next_job` in `bench.gd`).
-- **What attachments do to zombies**, for anything else that wants the same effects: `smith.light` sets a zombie on fire, which hurts, spreads and ends in a black body (the fire uses the KABOOM's flames and one light), `electrify` puts zombies in the circuit, `e.hark` makes a zombie stand still and listen, and `e.lose_track` lets a zombie wander off without knowing where the player is. The last two only work on the machine that moves the zombie, so friends are told (`toll`, `smothered`, `lit` in `coop.gd`). Planned next: a skill tree that unlocks options more than power.
-
-- `brass.out` schedules the sound at first contact for every gun, including friends. The shader and the sound share the flight time and velocity. No ground, no clink. The Apache, belt and drone have different cases.
-
-- Fire on a zombie makes separate pops only away from the roar of a burning floor. Keep the cry and the first ignition on the zombie.
+A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands, reload), cut into small blocks by `forge.gd`. A shot goes where the barrel points, never to the middle of the screen. Parts and special attachments are in [attachments](attachments.md), arrows and bolts in [bow](bow.md), guns in one hand in [left-hand](left-hand.md).
 
 ## Files
 
 | File | What the file does |
 |---|---|
+| `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. Also iron sights and optics. |
 | `game/shots.gd` | What the trigger does and where a shot goes (`player.shots`): bullets, arrows, lightning, the beam and the gravity gun, everything along a line of fire (`trace`), and what a hit does (`deal`). |
-| `game/arrow.gd` | Arrows and bolts: flying, dropping, sticking in things, being picked up again. |
-| `game/stake.gd` | A crossbow bolt that pins a living zombie to a wall: the slam, the struggle, breaking the bolt and getting off the bolt. |
-| `game/chain.gd` | The chain between two arrows of the bow at the second Pack-a-Punch: a rope that cuts, and hangs there as a trap. |
-| `game/press.gd` | The Pack-a-Punch machine: the machine's looks and 5 seconds of work. |
+| `game/armory.gd` | What guns look like: parts, moving groups, hands, and each gun's own reload as keyframes. |
+| `game/forge.gd` | Builds guns out of small blocks: what each block is painted with, what's cut into a box and what stands out of a box. |
 | `game/fire.gd` | What comes out of each gun when the gun goes off: the fire, the smoke and the light in the smoke. |
 | `game/grime.gd` | How hot, bloody and wet the gun in the player's hands is, for the gun's material. |
 | `game/brass.gd` | Empty shells that fly out, bounce and stay on the floor. |
-| `game/armory.gd` | What guns look like: parts, moving groups, hands, and each gun's own reload as keyframes. |
-| `game/forge.gd` | Builds guns out of small blocks: what each block is painted with, what's cut into a box and what stands out of a box. |
 | `game/lens.gd` | The glass of optics: reticles, coating, and the scope's magnified picture, in one shader. |
-| `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. |
-| `game/fits.gd` | Table of every attachment the gunsmith has: price, what the attachment changes, looks. Add attachments here. |
-| `game/sets.gd` | The standard attachments of every weapon: name, price, place, what the part changes, and the blocks. |
-| `game/extras.gd` | Putting standard attachments on a weapon, what the parts do to the numbers, the flashlight's light and the laser's beam. |
-| `game/bench.gd` | Working on a gun by hand at the workbench: the gun on the bench, taking a part from the board, putting the part on and taking the part off. |
-| `game/ice.gd` | A patch of BLACK ICE on the floor: the plates, crystals and crumbs, and how the ice freezes and melts. What the ice looks like inside is `frost` in `paint.gd`. |
-| `game/smith.gd` | What attachments do while the player plays, and how attachments move: fire, current, ropes, ice, smoke. |
-| `game/lob.gd` | Something thrown that flies in a curve until the throw hits something. |
+| `game/press.gd` | The Pack-a-Punch machine: the machine's looks and `TIME` seconds of work. Money and taking the gun back are in `shop.gd`. |
+
+## Add a gun
+
+- **The order**: the gun's boxes in `parts` in `armory.gd` first, look at the gun from the hip and from the side, then the letters (`forge.gd`), then `reload`, `grip` and `fore` in `armory.gd`, and the gun's line in `ALL` in `guns.gd`.
+- **A new gun also needs** a line in `GUNS` in `onehand.gd`, a fire in `ALL` in `fire.gd`, a separate shot sound in `sfx.gd` or `foley.gd` (Codex), exactly two special attachments (`fits.gd`) and standard parts (`sets.gd`).
+- **Spend the blocks where the player looks**: the gun's back, top and left side.
+- **What Pack-a-Punch changes** (`make` in `guns.gd`): `pap` is the first Pack-a-Punch, the second makes the numbers bigger, `again` in `guns.gd` is what only the second changes, and `second` in `armory.gd` the parts the second adds.
+
+## Boxes and blocks
+
+- **A gun is boxes in named groups** (`MODELS` in `armory.gd`). `parts` says where the gun is, and `top_at`, the hands and the attachments go by the boxes, not by the small blocks.
+- **Small blocks** (`Forge.build`; the user asked for blocks as small as the blocks of the faces): each box is cut into blocks of 6 mm on a grid per box, painted with the material of the box (`STUFF`, and how in `dab`), with edges worn bare in long strokes, corners knocked off and dirt where two parts meet.
+- **Details are typed, not modelled**: the sixth entry of a box is little pictures, one letter a block, for vents, screws, serrations, numbers and engravings. The top of `forge.gd` has all letters. `-` is only cut once the gun is Pack-a-Punched and has the light at the bottom, `=` only at level II.
+- **One mesh and one draw for everything that moves together**, all in one material (`Armory.paint()`, `forged` in `paint.gd`): the colours are in the mesh, and UV says how metallic and rough each block is, or below 0 how much the block glows.
+- **Cutting a gun takes longer than a frame**, so the cutting is done on the other thread, one gun after the other, once the menu is there (`make_ahead` in `guns.gd`). Whatever is needed sooner is made at once. The tests make only what the tests use.
+- **A special attachment on a moving part** hangs inside that part's mesh, so the attachment is thrown away with the part.
+
+## Hands and reloading
+
+- **A hand must always hold something the player can see**: any part a hand pulls or twists needs a piece on the side facing the player.
+- **Every gun has a different reload**, and the reload should look like nothing else: coffin wood, girders, bone, gravestone.
+- **How a reload moves** (`armory.gd`): `pose` moves the groups through a reload, `work_parts` in `player.gd` moves the groups while firing, and `events` throw magazines away and jolt the player's hands.
+- **A gun with a `swap`** has the new magazine in the player's hand before the old magazine is out. The rifle knocks the old magazine out with the new magazine.
+- **Empty shells and cartridges fly out one by one** (`empty_out` in `player.gd`) and keep up with the player, so the player can watch the shells fall. Not thrown past the player's head in one piece: the user missed the shells.
+- **A gun in each hand** (`pose_pair`) has no hand free: the left gun flings the magazine out to the left, the right gun to the right, then both guns are pushed down onto fresh magazines.
+
+## Where a shot goes
+
+- **Always where the barrel points** (`aim_way` in `player.gd`), also from the hip, and the crosshair goes along with the barrel. The user saw at once that the minigun shot off to the side.
+- **`drift`** is how far the barrel is from where the player looks: the gun comes after a turn, swings past and settles, wobbles with steps and breath, and climbs with the kick. **Whatever turns the gun while the gun can shoot belongs in `drift`.**
+- **The view has weight too** (`carry` in `player.gd`): the view is a little behind the mouse, goes past and comes back. `carry` is stepped with every frame, like the mouse, or the view would stutter.
+- **Bullets hit at once, arrows fly** (`flies` in `guns.gd`). Both go through `trace` and `deal` in `shots.gd`, so upgrades work for both.
+
+## Aiming
+
+- **Right click** (`move_weapon` in `player.gd`): brings the point to look through (`sight` on the model) to the middle of the view. The gun keeps moving with recoil, breath and steps, the reticle shows where the barrel points, and shots go there. **Never lock the reticle to the middle of the screen.**
+- **Iron sights** (`sights_of`, `add_irons` in `guns.gd`): most guns have a special kind (`IRONS`), and the sights must stand on the gun. Once Pack-a-Punched, the guns in `OPTICS` get an optic.
+- **The reticle glows inside the glass** (`lens.gd`), at about real size, never on the HUD: the user found a reticle on the HUD flat and too big.
+- **The scope magnifies only what's in the lens**, from a copy of the screen, so anything see-through is missing in the scope.
+- **Sights zoom only a little** (`SIGHTS`), because the user wants to see what comes from the sides. The gun is scaled to cancel the zoom.
+
+## Fire and smoke
+
+- **A different shape of fire for every gun** (`ALL` in `fire.gd`): turned, stretched and thinned out by the shader so no two shots are alike, violet and bigger at level I, and at level II a picture (`SIGNS`): a cross, a coffin, a skull. The picture leaves the barrel, grows and burns apart block by block.
+- **A gun that never stops shows the picture only now and then** (`other`). With each shot, the honeycomb of the SMG II was "just one static ring of smoke" to the user.
+- **The fire goes by frames** (`_process`), because the flash comes on with the next step and lasts only two or three frames.
+- **Shots leave thin streaks** (`tracer` in `arena.gd`), because wide streaks hid the fire.
+- **Smoke of a shot** (`smokes`): out of the barrel and out of the gun's sides, no two shots alike, fast at first and soon stopped by the air, so the smoke fills the whole way instead of hanging in one place. `bits.flare` lights whatever blood and smoke is near, also from inside.
+- **Smoke of a hot barrel** (`warm`, `smoulder`): a thread of single small blocks, thicker the longer the player has shot, that curls as one because blocks that left at nearly the same time curl the same way.
+- **Smoke crumbles into smaller blocks** instead of fading, and is thin close to where the player aims (`seen` in `bits.gd`), or the smoke hides the enemies that come at the player.
+- **Everything else that shoots has a fire too** (`at_end`): the iron coffin, drones, the Apache, friends. A blade leaves an arc (`sweeps`) made from the poses of the slash.
+
+## Wear, blood and shells
+
+- **A gun shows what the gun has been through** (`grime.gd`, and `forged` in `paint.gd`): the barrel glows from the muzzle back after a burst, blood of an enemy who bleeds close in front of the player sticks to gun and gloves, dries brown and wears off, rain stands on the gun in drops and washes the gun, and towers and lit windows slide along bare steel as the player turns.
+- **The grime costs no draw**: all of the grime is in the one material every gun and glove has. The grime only shows within 1.5 m of the player's eyes, or a gun on a wall would be bloody as well. Where a block is comes from `spot`, so a stain stays in place while the gun moves.
+- **Empty shells** (`brass.gd`) are worked out once as the shells fly out, and the shader does the rest, so hundreds may lie about (`MOST`).
+
+## Sound
+
+- The slide has two sounds. Play `slide_back` when the hand starts pulling and `rack` when the metal stops. Keep the hand jolt on the old frame. The slide and magazine use the dry Contact bus. Compare `--fight=reload_pistol,reload_belt,reload_smg,reload_tape,reload_rifle`.
+- `brass.out` schedules the sound at first contact for every gun, including friends. The shader and the sound share the flight time and velocity. No ground, no clink. The Apache, belt and drone have different cases.

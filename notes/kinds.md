@@ -1,54 +1,44 @@
 ---
 paths:
-  - "game/leech.gd"
-  - "game/stab.gd"
-  - "game/maw.gd"
-  - "game/crow.gd"
-  - "game/flock.gd"
   - "game/floater.gd"
   - "game/downpour.gd"
   - "game/gargoyle.gd"
-  - "game/rites.gd"
-  - "game/revival.gd"
-  - "game/feud.gd"
   - "game/orb.gd"
 ---
 
-# Parasites, crows, the bloated, gargoyles, spitters, summoners and necromancers
+# The bloated, gargoyles and spitters
 
-- **Parasites:** from floor 4 some zombies are hosts. `die` calls `hatch` in `arena.gd` unless an explosion or shattering killed the host, and the parasite counts in `alive` right away, or the floor would be cleared without the parasite. The parasite extends `enemy.gd`, so anything that finds zombies finds the parasite, but the parasite has no body parts: a new function in `enemy.gd` that touches `pieces` needs an empty one in `leech.gd`. For the same reason the parasite's health hardly grows with the floors: zombies die of lost parts, so nobody notices how much health a zombie has on floor 100, but a parasite there couldn't be killed at all (the user found this). Blades and the bow's chain cut the parasite in two whatever the parasite's health is (`halve`): across between two links, or lengthwise from above. On the player's face the parasite's `body` hangs on the camera while the node stays in the world. `struggle` in `stab.gd` is ripping the parasite off, and then the player holds the parasite by the neck and kills the parasite with a knife (`stab.gd`; `hands_full` in `player.gd` is true the whole time). All that time no other enemy can hurt the player (`holds.gd`; the user), and the parasite's own bites never kill. The parasite rears up, and at that moment one tap of F counts: too early, too late, or the player gets knocked down, and the parasite is alive on the floor with a third of the health gone. The user wanted the kill timed, but never to have to hold F, so mashing on from ripping the parasite off isn't "too early" (`STILL`). Then one of two things happens (`ENDS`, half and half, the user's idea): the knife down the parasite's throat and twisted, or five fast stabs in the belly while the parasite lies across the player's hand (`cradle` in `leech.gd`), and the parasite flinches less and less. The player tosses the parasite underhand (`TOSS`), the hand going down, up and on with the parasite. The knife kills the parasite whatever the parasite's health is. In the player's hand the parasite is a chain of links with real weight (`dangle`), and a dead parasite stays in one piece (`drop_dead`; `string_up` pulls the links together first, because the player's fist keeps the head further from the rest than the parasite is long). The parasite's mouth (`maw.gd`) is made of blocks as big as the blocks of a zombie's face right in front of the player, like everything that fills the view: the mouth was smooth once, and the user hated the smooth mouth. No two parts of the mouth move exactly alike (`roll` gives each bite a new order around the lips), because as one piece the mouth looked like a machine. What makes the mouth frightening is movement: `unfold` opens the mouth during the leap, `chew` moves the whole mouth, the mouth comes at the player's eyes and shuts out the light with each bite (`dim` in `city.gd`, which leaves the F key readable), and the lips come off one by one as the player pulls (`COMES_OFF`). After that no parasite gets at the player's face for `REST` seconds: the other parasites go round the player, out of reach (`waits`), because a nest of parasites used to be impossible to fight off.
-- **Crows** (`crow.gd`) extend `enemy.gd` and, like the parasite, have no body parts. A crow's `position` is `MID` below the bird, because every gun and effect aims at a zombie's chest; keep that for anything else that flies. Crows don't use `path`: above the walls nothing is in the way. Below the top of the walls crows fly through nothing, walkways and railings least of all (the user): `finds_way` looks once for a place to hang with a clear way to the player's eyes, from the open side if there's steel over the player, and now and then a crow lands on that steel instead (`roost`), looks at the player through the steel, hops to the edge and drops in from there. Crows warn first (`hover`: down in front of the player, screeching), dive only from where the player is looking, and one at a time, two from floor 9 on, with a few seconds in between (`flock.gd`; the user had too many crows, too fast), because nothing may hit the player from behind without a warning. A crow the player hasn't been able to see for `STRAY` seconds comes in from the sky again, or the crow would block the next floor. Crows have no nodes to look at: each crow works out where the crow's parts are (`pose`, into `placed`) and the flock draws the parts in one call for each kind of part. From further away crows are drawn lighter, or crows would be black on black.
-- **Floaters** (`floater.gd`) are ordinary zombies with every body part, until the floaters are full (`air`) and `floats()`: then the floater's own movement takes over, and anything that would make a floater walk, crawl or fall over only pushes the floater (`drift`). Everything else, from the grave to the ragdoll, is `enemy.gd`. The point is where floaters are when floaters burst: a shot in the belly makes a hole that pushes the floater away, enough holes burst the floater (`go_off`), and the acid (`downpour.gd`) kills everybody below, the player too. Over the player a floater bursts without a shot after `FUSE`. A deadly headshot empties the floater instead (`leaking`), so there's a safe way when the floater is already above the player. Emptied floaters (`empty`) can be raised and then only walk. In a KABOOM a floater burns up without raining on the player. `together` in `arena.gd` says how many of a kind come at once.
-- **Gargoyles** (`gargoyle.gd`) are zombies with every body part, plus wings. `mood` says what a gargoyle does; only on `ground` does `enemy.gd` move the gargoyle. While the player looks at a gargoyle on the wall (`is_watched`) nothing about the gargoyle may move, not even the wings: the stillness is the whole fright. A gargoyle always warns the player before the dive (`WAKES`), longer when the player isn't looking. `crust` takes all damage before `health` (and hardly grows after floor 15: zombies up there die of lost parts, but stone can't lose anything, and a gargoyle on floor 102 couldn't be killed), and `shed` swaps every part for the part's raw twin (`gargoyle_raw` in `bodies.gd`), so don't carve the gargoyle before that. `pick_perch` finds the walls around the player; without any wall the gargoyle stays on the ground, so a gargoyle can't keep a floor from ending.
-- **Rituals** (`rites.gd`, both kinds use `casting` for how far along the ritual is): a summoner sets `frenzy` on every living zombie, a necromancer puts bodies that `can_rise` back together piece by piece (`revival.gd`), then calls `rise_again`. Every raised zombie gets some kind of head back (`patch_head`), because the user wants headshots to work on raised zombies. Any hit calls `spoil`. Summoners and necromancers keep away from the player while there's something to do, but a player who comes within `CORNERED` makes the summoner or necromancer attack (`turn_on_you`; the user). The raised keep every hole and stump. A severed limb knows which zombie the limb belonged to (`of` and `pieces` in the limb's meta), and flies back on if the limb still lies about.
-- **Friendly zombies** (`feud.gd`; `raise` in the console): three get up when the player lifts the necromancer's staff (`staff.gd`), bodies that lie near first, and the rest dig out of the ground. Always exactly three, the user wants that. Friendly zombies go for the nearest enemy, and an enemy that meets a friendly zombie fights the friendly zombie instead of the player (`angers`): both have a `feud`, whose `step` runs instead of the usual way of hunting. Between fights the friendly zombies come along with the player and never stand in the way.
-  - **Friendly zombies stay with the player until enemies kill the friendly zombies** (the user: the player has earned the friendly zombies), also on the next floors. A friendly zombie follows the player up the stairs (`comes_along`), the closing steps lift a friendly zombie that still stands on the steps (`lifts`), and a friendly zombie that came too late, fell, or whose player got to another floor in any other way digs out of the ground near the player (`digs_out`). A KABOOM kills friendly zombies, and when the run ends the friendly zombies fall apart. A friendly zombie is never in `alive`, so no floor waits for a friendly zombie.
-  - The user wants friendly zombies told from enemies at a glance, also in a crowd and in the dark: green eyes, a green light, green stitches at every joint (`marks`).
-  - Friendly zombies are in the group `allies`, not `enemies`, on no collision layer, and not in `alive`. So nothing aims at friendly zombies, no shot, blast or drone hurts friendly zombies, no bell or tide counts friendly zombies, and friendly zombies never keep a floor from ending. Anything new that looks for enemies leaves friendly zombies alone without extra code.
-  - With friends in the game the friendly zombies of all players fight for all players, but come along only with the player who raised the friendly zombies, and fall apart when that player leaves the game. How the other machines hear of friendly zombies: `pals` in together.md.
-  - Only enemies hurt friendly zombies (`takes`), and friendly zombies lose flesh until the bodies fall apart. When the floor is over, or the player leaves the floor or dies, the friendly zombies stop, look at the player and fall apart (`bye`).
-
-- `unfold` travels with the leaping parasite. `clamp` marks contact. Keep `suction` on the parasite under the separate bites and fade the loop on a slip, a pull or game over. Parent the sound to the parasite so removal also ends the loop.
-
-- `--fight=spat,ridden` puts a walker behind the dodge. Acid hisses on the victim. A mouth under a parasite tries to cry out with each bite.
-
-- `--fight=roost,crow` compares a crow on the steel overhead with a dive. The claws and folded wings on a landing reach friends too. Only a dive gives the warning.
-
-- The high breath and ring in a friendly voice come from the staff. Keep `friend_voice` out of `APPROACH` so the player can still tell when an enemy comes up behind.
+Three kinds that extend `enemy.gd` and have every body part. More kinds: [parasite](parasite.md), [crows](crows.md), [rituals](rituals.md) (summoners, necromancers, friendly zombies), [brute](brute.md), [heap](heap.md).
 
 ## Files
 
 | File | What the file does |
 |---|---|
-| `game/maw.gd` | The parasite's mouth up close: lips, fangs, rings of teeth, throat, tongue, claws and spit, and the blood that sticks to your eyes. |
-| `game/crow.gd` | Carrion crows: circling, diving, being shot to pieces, and what crows are built from. |
-| `game/flock.gd` | Draws all crows at once and decides which one dives, and when. |
-| `game/floater.gd` | The bloated: fills up with gas, floats after you, bursts. |
-| `game/gargoyle.gd` | The statue on the walls that moves when the player looks away, dives at the player, and is raw flesh under the stone. |
+| `game/floater.gd` | The bloated: fills up with gas, floats after the player, bursts. |
 | `game/downpour.gd` | The acid that comes out of a floater, and the pool the acid leaves. |
-| `game/leech.gd` | The parasite that gets out of a dead host, and sits on your face. |
-| `game/stab.gd` | A parasite on the player's face: pulling the parasite off, and then killing the parasite with a knife: the moment to tap F, the two ways the parasite dies, and what the player's hands do. |
+| `game/gargoyle.gd` | The statue on the walls that moves when the player looks away, dives at the player, and is raw flesh under the stone. |
 | `game/orb.gd` | Spitter acid, and how a spitter spits or throws. |
-| `game/revival.gd` | How a body is put back together: the spiral, the pieces slamming into place, the stitches, and the enemy who gets up. |
-| `game/feud.gd` | Zombies that fight zombies: raising three friendly zombies, what tells friendly zombies from enemies, which enemies the friendly zombies go for, and how the friendly zombies end. |
-| `game/rites.gd` | Summoners and necromancers: clothes, rituals, and the light that shows which body or zombie the ritual is working on. |
+
+`together` in `arena.gd` says how many of a kind come at once.
+
+## Floaters
+
+- **The point** is where floaters are when floaters burst: a shot in the belly makes a hole that pushes the floater away (`wound`, `vent`), enough holes burst the floater (`go_off`), and the acid (`downpour.gd`) hurts everybody below, the player too.
+- **When a floater floats** (`floats()`): floaters are ordinary zombies until the floaters are full (`air`). Then the floater's own movement takes over, and anything that would make a floater walk, crawl or fall over only pushes the floater (`drift`). Everything else, from the grave to the ragdoll, is `enemy.gd`.
+- **Over the player** a floater bursts without a shot after `FUSE`.
+- **The safe way** (`leaking`): a deadly headshot empties the floater instead, for when the floater is already above the player. Emptied floaters (`empty`) can be raised and then only walk.
+- **In a KABOOM** (`swept`) a floater burns up without raining on the player: acid would be the player's own fault for picking up a power-up.
+
+## Gargoyles
+
+- **Stillness is the whole fright** (`is_watched`): while the player looks at a gargoyle on the wall nothing about the gargoyle may move, not even the wings. With friends, no player may see the gargoyle move (`look_at_statue`, `watchers`).
+- **`mood`** says what a gargoyle does. Only on `ground` does `enemy.gd` move the gargoyle.
+- **The warning** (`WAKES`): a gargoyle always warns the player before the dive, longer when the player isn't looking (`BEHIND`).
+- **Stone first** (`crust`): takes all damage before `health`, and hardly grows after floor 15 (`HARDEST`). Zombies up there die of lost parts, but stone can't lose anything, and a gargoyle on floor 102 couldn't be killed.
+- **Don't carve the gargoyle before `shed`**, which swaps every part for the part's raw twin (`gargoyle_raw` in `bodies.gd`).
+- **No wall, no perch** (`pick_perch`): finds the walls around the player. Without any wall the gargoyle stays on the ground, so a gargoyle can't keep a floor from ending.
+
+## Spitters
+
+- **Acid is slow enough to dodge** (`SPIT` in `orb.gd`). Now and then a spitter throws a lump of the spitter's own body instead (`THROWS`). A hit while the spitter gets ready spoils the shot (`spoil`).
+- **A dodged orb** (`missed`) is for the enemy behind the player ([dodge](dodge.md)). An orb from a spitter that a player holds by the throat is for the other enemies (`at_enemies`).

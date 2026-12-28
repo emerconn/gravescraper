@@ -1,50 +1,83 @@
 ---
 paths:
   - "game/rush.gd"
-  - "game/horde.gd"
   - "game/stage.gd"
-  - "game/bell.gd"
-  - "game/above.gd"
   - "game/danger.gd"
   - "game/astray.gd"
 ---
 
-# The shape of a fight: tides, the bell, the last enemy, the zombies upstairs, and how hard the game is
+# The shape of a fight: tides, the dark, the last enemy, and how hard a fight is
 
-- **The blood that runs into the last zombie goes around walls, crates and stands** (`ways_to_last` in `rush.gd`; the user), from corner to corner like the threads of the summoner and the necromancer: both ask `around` in `rites.gd`. Where nobody could walk, the blood goes over the wall.
-- **The shape of a fight** (`rush.gd`; `arena.rush`): the user's biggest complaint was one zombie every second or so for ever. An ordinary floor is now `calm` (2 to 4 strays), `breath` (all enemies stand still with heads up, the wind drops, the lamps on one side go out towards the player and the city behind the lamps goes black from the horizon, hands come over the parapet and out of the graves, more than will come), `tide` (all enemies from the dark side, 0.2 to 0.35 s apart, the furthest first, so that the whole tide is on the player at once), `lull` (6 to 9 s, with one or two more enemies), and so on: two tides below floor 4, three below 10, four above, each bigger than the tide before. From floor 4 the breath doesn't always tell the truth (`plan`): a breath lasts 2 to 5 seconds, once a floor nothing follows (`feint`: the lamps come back, a zombie breathes out right behind the player, and seconds later all the lamps go at once), from 6 a tide may be all runners, all crawlers or a brute with company (`flavour`, `who`), and from 10 the last tide may come from two sides. Keep the surprises: once players know a fight by heart, the quiet stops being frightening.
-  - The player who leads runs `lead`; the friends' machines are told `breath`, `hands`, `tide`, `last`, `bell`, `dumb` and show each moment without the leader (`inhale`, `relent`, `slam`, `exhale`, `turn_last`, `rings`), so what the player sees belongs there and what decides anything in `lead`. `state` is what a friend is told who joins in the middle of a fight. `arena.timer` still says when the next enemy may come, `lets_in` whether, and `next_in` how long after; nothing moves on while the timer is over `STOPPED`, which is how tests and films stop the fight.
-  - A tide is over when the enemies who came for the player are dead (`storming`): an enemy in a tide goes straight for the player (`storms` in `enemy.gd`), also a spitter, and enemies who hang about don't keep the lamps out. Once no enemy is left to come, every enemy storms.
-  - Never from behind without a warning: `gather` knows all ways in there are (graves, parapets, windows, ceiling, walkways, shafts), `pick_side` takes a side in front of the player or beside the player where the player can see the enemies come, `prove` throws out ways that lead around the player, and because the player walks on meanwhile, `is_fair` asks again at the moment each enemy comes in and `keep_up` finds new ways. A new way in is a line in `gather`, a line in `way_for` and what stirs there in `stir`.
-  - In the dark (`dusk`) eyes are bright and the player's shots light up the enemies there; the small lights of a theme go down with the lamps (`candles` in `dressing.gd`), and `cuts` in `kaboom.gd` puts out the city. The floor never gets so dark that the player doesn't see a near enemy. A lamp in `held` belongs to the tide, and no other code may touch the lamp.
-  - Anything that adds zombies in the middle uses `arena.wake` (the zombies come at once, whatever the mood) or raises `to_spawn` (the zombies come with the next tide). On a floor with a goal the mood is `stream`, only a few enemies at a time (`stream()`), and `surge` brings a tide for something the player did, which fills the few up and doesn't come on top. A floor that hangs from a crane has tides as well, once the floor hangs out there, and the enemies come down over a corner whose chain is the player's (`drops_there`): the floor leans at the corner, and then the player shoots the chain. The crane's floor has no bell. Boss floors and floors the player has come back to have no mood (`elsewhere`), and while the enemies the player threw off arrive (`debt.phase`) everything here waits.
-- **One big thing at a time** (`stage.gd`): a tide and the tide's breath, the last enemy, the bell, the heap, the enemies who climb back, a KABOOM, a corner of the crane's floor going down. `now` works out which big moment has the turn, and no script tells `now` anything. Whatever wants to begin a big moment asks `free_for` and tries again later, so the new moment gets the lull after the current moment, and a lull goes on for as long as another moment has the turn (never longer than `ALONE`). While the floor goes quiet for the enemies who climb back no enemy at all moves (`quiver` in `debt.gd`), not even an enemy who was just getting up. A new big moment is a line there. Before `stage.gd` half of the giants climbed out in the middle of a tide.
-- **The horde** (`horde.gd`, issue 39; `horde` in the console, twice if the bodies are not made yet): on open floors from floor 6 on, at most every fourth floor, the last tide may be the horde (`is_due`, flavour `horde`). Thousands of zombies climb up one side of the tower in 11 seconds, pile up at the `crest`, spill over the parapet, and nearly twice as many enemies as in a tide come over the pile, slower one after the other (`GAPS`), so that blowing up the pile early pays.
-  - *The thousands are a picture.* `bake` makes a whole body into one mesh, fine, coarse and very coarse, and says for each corner which arm or leg the corner belongs to. The shader (`LOOK`) works out from the clock and the number of the body where the body climbs, what arms and legs do, the mountain of bodies under the crest (`thick`), the holes of blasts and the fall. The scripts only set a few numbers a frame. 4,400 bodies are 2.3 million triangles; the 3,200 far bodies are only drawn while the player's eyes are near the edge.
-  - *The pile on the floor* has a solid ramp (`pave`), so enemies walk down and the player walks up. Shots into the pile or the mass bleed (`shot`), and a body lets go.
-  - *Blasts* at the crest take a third of the pile each (`blast`, `worth`). When the pile is gone, the enemies who were still to come fall with the pile (`pile_breaks`) and count as beaten.
-  - *The end:* `exhale` of the tide, a broken pile or `LONGEST` seconds make the whole side let go. So no floor waits for the horde.
-  - The game that leads picks the wall (`horde_comes`) and tells the friends the cell and the direction. Everything else each game works out alone.
-  - Pictures without a window: set `horde.t` and `horde.clock` forward instead of waiting, and show the mass only in the last frames of a picture, or a film takes ten minutes.
-  - The horde stopped the game for 90 ms when the horde began (2026-12-28), and for longer on a new version's first evening. Three reasons: the warm-up drew a sample with another shader object and a mesh with fewer data for each corner, so the sample was no help (`sample` has both now), 4,000 bodies were put in place one by one (`row` does that on another thread), and the pictures for the puddles (`mirror.gd`) showed the whole horde six times every 3 seconds, because the horde wasn't on the enemies' layer (`SEEN`). On that layer the pile also gets the faint light around the player, so the player sees faces and arms. The slowest frame is 7.8 ms now.
-- **The last enemy** (`turn_last`): no player has to look for a limping leftover. The last enemy screams while the blood of the other dead runs into the last enemy, grows, burns red from inside while everything else goes dark, and comes at the player faster than the player walks (`final` in `enemy.gd`; `MAD`). Only the kinds in `PLAIN` do the whole change. A brute or a parasite only gets angry while the lamps go out, and one in six floors ends with a brute or a parasite, the crane's floor too.
-- **No enemy is ever lost** (`astray.gd`; the user, 2026-12-26: "there is one enemy that i cannot find anywhere"). With one or two enemies left and `LONG` seconds in which the player saw no enemy, hurt none and had none near, each enemy comes out of a grave before the player's eyes, from any state at all (`recovers_fully` in `ragdoll.gd`). An enemy the player hasn't met `LONG` seconds later is gone, so the floor ends. `astray.gd` asks for nothing else, because each kind of enemy had a special way out of trouble, and each way had a hole: a limp enemy never got to the way out. What's meant to take time is in `counts` and `is_busy` (a boss, the rest of the dead, a job to do, a dark floor, the enemies who climb back, the crane, the last enemy's scream, an enemy in the player's fist), and anything new of the same sort needs a line there. With friends only the player who leads runs `astray.gd`, and a friend who sees the enemy counts. The suites are `lost` and `unfound`.
-- **The bell** (`bell.gd`): a shot, a blow, a blast or a thrown body rings the bell, and everything that isn't the player's own doing must not (`deaf` for whatever shoots for the player, `deafened` around such explosions). Every enemy left comes at once, and half as many again (`MORE`), faster than without the bell (`MAD`, `HURRY`). Some enemies go to the bell first (`TO_BELL`; `called`, and `mob` moves the enemies who are there: one on top of the other), and the others straight for the player. Ringing must be a bet: when all enemies stood at the bell for nine seconds, ringing the bell at once was simply the best thing to do, and shorter. Of twenty bots that aim badly and ring the bell as soon as possible, six were dead by floor 3, and none of twenty that never ring. Check the bots again after changing any of the numbers. The bell's swing is the clock, `LONG` and `EACH` for everyone who comes, and with each stroke every lamp and every head on the display goes along, so never add a timer. The clock stands still while a KABOOM has the player on the ground. All dead before the bell hangs still means one more coffin (`won`), and nothing else. Once ringing is too late, the bell's clapper falls out (`is_too_late`): with fewer than half of the floor still to come, or the player would always ring the bell for the last two enemies, and on the first three floors when the last tide begins. The bell on floor 1 stands on the roof right in front of the player.
-- **Zombies are already up there** (`above.gd`): after about half of the floors, never before a boss. Steps cross the next floor over the player's head, stop at the hole, and where the steps stopped (`arrives`) a hand comes over the edge, then a face: one zombie kneels, one zombie hangs head down like a bat. The first zombie comes alone, so the player can follow the steps by ear. The zombies who wait are real zombies in the group `enemies` who `lurk`, with `hold` instead of the zombie's own step, and the zombies count in `alive`: ask `rush.above.waiting()` before taking such a zombie for an enemy on the player's floor. The zombies wait for as long as the player shops, back off as the player climbs, and are the first of the next floor, which has as many fewer enemies.
-- **Difficulty** is in `start_wave` (count), the top of `rush.gd` (when and how many at once), `stage.gd` (what waits for what), `spawn_enemy` (mix), `KINDS` and `toughness` (stats) and `floors.gd` (graves, pickups). No person had tuned the difficulty as of December 2026.
-- **One new thing at a time.** A new player met 43 new things on the way to floor 5, half of the new things on floor 3 within three seconds of the one before. So each new thing comes when nothing else does, and anything new needs a place in this list: floor 1 walkers, two tides, the last enemy, the bell, coffins, the gun held out to the player. Floor 2 runners, the runner's arm, the throat, a zombie who wears something with the floor's last tide. Then the zombies who wait over the stairs. Floor 3 limbs that crawl, the first spitter alone after the first tide, and the heap as the floor's end. Floor 4 the power cut, with only a few enemies until lamps burn (`stream`), and then hosts. Crows and brutes from floor 6. `too_soon` in `rush.gd` holds back an enemy who comes too early, and `starts` tests the whole list. After any change here let thirty bots play the first floors.
-
-- `--fight=power_tide,crane_tide,returning` checks the crowd answering the first generator, the lamps over the crane wind, and the hush before the thrown zombies come back. Keep `arena.timer` running for the generator or `surge` never starts.
-- `above` in the sound check follows the feet across the ceiling, both hands and the arm falling on the steps. `overhead` belongs to the tower player. `slab_heel` means a real walker.
+A floor breathes: a few strays, a quiet with the lamps going out, a tide from the dark side, a lull, and again, each tide bigger than the one before. The user's biggest complaint was one zombie every second or so for ever, so keep the shape and the surprises: once players know a fight by heart, the quiet stops being frightening. The horde is in [horde](horde.md), and the bell and the enemies who wait upstairs are in [bell](bell.md).
 
 ## Files
 
 | File | What the file does |
 |---|---|
-| `game/rush.gd` | The shape of a fight: a few strays, a breath, a tide, a lull, and the last one. Decides who comes when and from where. |
-| `game/bell.gd` | The bell on every ordinary floor that calls all enemies at once, and the enemies who climb over each other to get at the bell. |
-| `game/above.gd` | Who's already up there while you shop: steps over your head, and two or three who hang over the edge of the hole. |
-| `game/stage.gd` | Which big moment has the turn (`arena.stage`): so many big moments share a floor, and only one moment at a time. |
-| `game/horde.gd` | Thousands of zombies who climb up one side of the tower, the pile on the parapet, and the fall. |
+| `game/rush.gd` | The shape of a fight (`arena.rush`): strays, a breath, a tide, a lull, and the last enemy. Decides which enemy comes when and from where. |
+| `game/stage.gd` | Which big moment has the turn (`arena.stage`): many big moments share a floor, and only one moment at a time. |
+| `game/danger.gd` | What's close enough to matter and what the player can't see coming: sets the quiet, the heartbeat and the knocking before an enemy comes. |
 | `game/astray.gd` | Fetches the last two enemies when the player can't find the enemies, or lets the floor end without the last two. |
-| `game/danger.gd` | What's close enough to matter and what the player can't see coming: `danger.gd` sets the quiet, the heartbeat and the knocking before an enemy comes. |
+
+## The moods of a floor
+
+- **`calm`**: 2 to 4 strays (`left_in` in `begin`).
+- **`breath`**: all enemies stand still with heads up, the wind drops, the lamps on one side go out towards the player, and the city behind the lamps goes black from the horizon. Hands come over the parapet and out of the graves, more hands than enemies will come.
+- **`tide`**: all enemies from the dark side, `FAST` seconds apart, the furthest first, so that the whole tide is on the player at once.
+- **`lull`**: `LULL` seconds, with one or two more enemies.
+- **How many tides** (`begin`): two below floor 4, three below floor 10, four above, and more when very many enemies are to come. Each tide is bigger than the tide before (`GAINS`).
+- **Lies from floor 4** (`plan`, `breath_of`): a breath lasts 2 to 5 seconds, and once a floor nothing follows (`feint`): the lamps come back, a zombie breathes out right behind the player, and seconds later all the lamps go at once.
+- **Alike tides from floor 6** (`flavour`, `who`): all runners, all crawlers, or a brute with company.
+- **Two sides from floor 10** (`pick_side`): the last tide may come from two sides.
+- **`stream`**: on a floor with a goal only a few enemies at a time (`stream()`), and `surge` brings a tide for something the player did, which fills the few up and doesn't come on top.
+- **No mood** (`""`): boss floors, floors the player has come back to (`elsewhere`), and most tests. While the enemies the player threw off arrive (`debt.phase`) everything here waits.
+- **A floor that hangs from a crane** has tides as well, once the floor hangs out there. The enemies come down over a corner whose chain is the player's (`drops_there` in `crane.gd`): the floor leans at the corner, and then the player shoots the chain. The crane's floor has no bell.
+
+## The rules here
+
+- **The player who leads runs `lead`.** Friends' machines are told `breath`, `hands`, `tide`, `last`, `bell`, `dumb` and show each moment without the leader (`inhale`, `relent`, `slam`, `exhale`, `turn_last`, `rings`). So what the player sees belongs in the showing functions, and what decides anything in `lead`.
+- **`state` in `rush.gd`** is what a friend is told who joins in the middle of a fight.
+- **The clock** (`arena.timer`): says when the next enemy may come, `lets_in` says whether, and `next_in` how long after. Nothing moves on while the timer is over `STOPPED`, which is how tests and films stop the fight.
+- **Never from behind without a warning:** `pick_side` takes a side in front of the player or beside the player where the player can see the enemies come, and `prove` throws out ways that lead around the player. The player walks on meanwhile, so `is_fair` asks again at the moment each enemy comes in, and `keep_up` finds new ways.
+- **A new way in** is a line in `gather` (all ways in: graves, parapets, windows, ceiling, walkways, shafts), a line in `way_for` and what stirs there in `stir`.
+- **Adding enemies in the middle:** `arena.wake` (the enemies come at once, whatever the mood), or raise `to_spawn` (the enemies come with the next tide).
+- **A lamp in `held` belongs to the tide**, and no other code may touch the lamp.
+
+## The dark
+
+- **How dark** (`dusk`): eyes are bright, and the player's shots light up the enemies there. The small lights of a theme go down with the lamps (`candles` in `dressing.gd`), and `cuts` in `rush.gd` puts out the city. The floor never gets so dark that the player doesn't see a near enemy.
+- **When a tide is over** (`storming`): when the enemies who came for the player are dead. An enemy in a tide goes straight for the player (`storms` in `enemy.gd`), also a spitter, but not a summoner or necromancer. Enemies who hang about don't keep the lamps out. Once no enemy is left to come, every enemy storms (`all_storm`).
+
+## One big thing at a time
+
+- **`stage.gd`** works out which big moment has the turn (`now`): a KABOOM, the enemies who climb back, the heap, the last enemy, the bell, a corner of the crane's floor going down, a breath, a feint, a tide. No script tells `now` anything, so no script can forget to give a turn back.
+- **A new big moment** is a line in `now`, and asks `free_for` before the moment begins, and tries again later. So the new moment gets the lull after the current moment. Only the bell doesn't ask.
+- **A lull goes on** for as long as another moment has the turn, never longer than `ALONE` (`rush.gd`).
+- **While the floor goes quiet for the enemies who climb back** no enemy at all moves (`quiver` in `debt.gd`), not even an enemy who was just getting up.
+
+## The last enemy
+
+- **The change** (`turn_last`): the last enemy screams while the blood of the other dead runs into the last enemy, grows, burns red from inside while everything else goes dark, and comes at the player faster than the player walks (`final` in `enemy.gd`; `MAD`). So no player has to look for a limping leftover.
+- **Which kinds** (`PLAIN`) do the whole change. A brute gets furious while the lamps go out, and with other kinds, a parasite for example, only the lamps go out. One in six floors ends with a brute or a parasite, the crane's floor too.
+- **The blood goes around walls, crates and stands** (`ways_to_last`; the user), from corner to corner like the threads of the summoner and the necromancer: both ask `around` in `rites.gd`. Where nobody could walk, the blood goes over the wall.
+
+## No enemy is ever lost
+
+- **Fetching** (`astray.gd`; the user, 2026-12-26: "there is one enemy that i cannot find anywhere"): with `FEW` enemies left and `LONG` seconds in which the player saw no enemy, hurt none and had none near, each enemy comes out of a grave before the player's eyes, from any state at all (`recovers_fully` in `ragdoll.gd`). An enemy the player hasn't met `LONG` seconds later is gone, so the floor ends.
+- **`astray.gd` asks for nothing else:** each kind of enemy had a special way out of trouble, and each way had a hole. A limp enemy never got to the way out.
+- **Something meant to take time** needs a line in `counts` or `is_busy`: there are a boss, the rest of the dead, a job to do, a dark floor, the enemies who climb back, the crane, the last enemy's scream, an enemy in the player's fist.
+- **With friends** only the player who leads runs `astray.gd`, and a friend who sees the enemy counts. The suites are `lost` and `unfound`.
+
+## How hard a fight is
+
+- **The numbers** are in `start_wave` (count), the top of `rush.gd` (when and how many at once), `stage.gd` (what waits for what), `spawn_enemy` and `RARE` (mix), `KINDS` and `toughness` (stats), and `floors.gd` (graves, pickups). No person had tuned the difficulty as of December 2026.
+- **One new thing at a time:** a new player met 43 new things on the way to floor 5, half of the new things on floor 3 within three seconds of the one before. So each new thing comes when nothing else does, and anything new needs a place in the list below. `too_soon` in `rush.gd` holds back an enemy who comes too early.
+- **Floor 1:** walkers, two tides, the last enemy, the bell, coffins, the gun held out to the player.
+- **Floor 2:** runners, the runner's arm, the throat, a zombie who wears something with the floor's last tide. Then the zombies who wait over the stairs.
+- **Floor 3:** limbs that crawl, the first spitter alone after the first tide, and the heap as the floor's end.
+- **Floor 4:** the power cut, with only a few enemies until lamps burn (`stream`), and then hosts. Crows and brutes come from floor 6.
+- **After any change here** the suite `starts` tests the whole list, and thirty bots should play the first floors.
+
+## Sound
+
+- **Power, crane, returning** (`--fight=power_tide,crane_tide,returning`) checks the crowd answering the first generator, the lamps over the crane wind, and the hush before the thrown zombies come back. Keep `arena.timer` running for the generator or `surge` never starts.

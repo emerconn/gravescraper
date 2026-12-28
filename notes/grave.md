@@ -1,0 +1,68 @@
+---
+paths:
+  - "game/grave.gd"
+  - "game/album.gd"
+  - "game/console.gd"
+  - "game/version.gd"
+---
+
+# The menu is a grave: settings, photographs, the console, the version
+
+The menu, the pause and the player's death are one place: the player's open grave in the cemetery at the foot of the tower. The most important thing to keep: nothing that happens up on the tower may change the picture down here.
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `game/grave.gd` | The menu, the pause and the player's death: what's scratched on the grave's walls, which zombies lean over the grave, climbing out and falling in. |
+| `game/album.gd` | Photographs of the best moments: which moments are worth a picture, taking a picture on the graphics chip, the prints on the wall of the grave, and keeping a print as a file. |
+| `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `-- "--cmd=god;give grav 2"` on the command line. `help` lists the commands. |
+| `game/version.gd` | Which version of the game this is. |
+
+## The grave
+
+- **The place:** a block of `city.gd` without towers (`GRAVE`), from where the player always sees the moon. The grave has a separate camera (`eye`), and the menu runs while the game is stopped.
+- **Getting in and out** (`lie` in `hud.gd`): a flight up along the tower when the player starts (`climb`), at once when the game was paused (`shut`), and a fall all the way back down when the player dies (`drop`).
+- **What the player can use** is in `spots`, on one of the `walls`, and found with the mouse by calculation (`on_wall`). A click anywhere else starts the game, but not a near miss on the left or the right wall.
+- **A new button or slider** is a line in `write_walls`. The right wall is full, and on the left wall there's no room for a fifth slider.
+- **The real settings** are the sliders and buttons in `hud.gd`, which the player never sees.
+- **A dead player gets the mouse as soon as the player has hit the bottom** (`is_ready`), and can use everything there (the user, 2026-12-27). A click during the fall still starts the next climb at once.
+- **The zombie who leans over the grave** never looks away from the player.
+- **What changes the picture up there must not be seen from down here** (`is_in`, which `city.gd` asks in `apply`): no dark, fire, lightning, blur or drained colours, and none of the tower's lamps (`LAMPS`), because only 32 lights are ever drawn and a cleared floor has more than that.
+- **Red** (`RUST`, `WET`): the game's name and what's cut in red are the red of blood, dark and with next to no yellow, or the lamp above turns the letters orange.
+
+## Brightness
+
+- **The slider** changes the contrast of the tone mapping (`contrast` in `film.gd`), which lifts or sinks the dark, leaves the bright alone and costs nothing. Once the slider comes to rest the film look is worked out again for the new brightness (`sees` in `film.gd`).
+- **The face under the lid** (`close_lid`): while the player's mouse is on the slider a lid slides over the grave with a face under the lid that takes no light, so the face is a true measure: at the right setting the player only just sees the face.
+
+## While the game loads
+
+- **Nobody sees the game being built** (the user met an orange box before the headstone twice). `warmup.gd` draws everything there is once, right in front of the camera in the player's grave, so `hides` in `warmup.gd` puts a black sheet with the game's name over everything until that is done: half a minute on the first start of a new version, a second or two later on.
+- **`CPUParticles3D` in the warm-up** ignore the scale of the node above unless `local_coords` is on. The orange box was one such particle.
+- **Starting again after dying** (`start_over` in `arena.gd`): the last picture lies over the new game (`veil`), or the screen would be grey for a second. Both sheets fade.
+
+## Photographs
+
+- **What gets a picture** (issue 39): `arena.gd` and `breaks.gd` tell the album what happens (`died`, `bang`, `kaboom`, `ends`), and the album looks for hanging from the edge alone. Each moment has a kind and a worth. Only the best picture of each kind stays, never two within two seconds, at most `MOST`, and the last moment before death always.
+- **When the picture is taken:** a few frames after the report, when the bodies fly, and only if the moment is still in view, with no wall in between, and the player isn't dazed.
+- **A new kind of picture** is a call of `sees` with a kind, a worth, a line of few words and the place that has to be in view.
+- **The prints** drop onto the wall at the player's feet, over the list of keys (`legend` in `grave.gd`), when the player is dead or has got out. The print under the mouse comes closer, and a click writes a PNG into the folder Gravescraper in the player's Pictures (`folder`; without a screen `user://photographs`, so no test writes there).
+- **No hitch, and no display in the picture** (`Lens`): for one frame the world gets a compositor effect, which hands over the engine's own picture of the world, still as light and not yet as colours. The graphics chip copies that picture onto a print (`TONED`), with the engine's own tone mapping (AgX, the way that `film.gd` goes back) and the floor's table of colours, but without the glow.
+- **Never `get_image()` while the player plays:** `get_image()` stops the game for a whole frame, so only a click calls `get_image()`. Both shaders are drawn once in `warmup.gd`. The prints need 45 MB on the graphics chip.
+
+## The version
+
+- **The version is always on the display** (`version` in `hud.gd`), light gray, small, at the bottom in the middle (the user, 2026-12-27).
+- **What the version says** (`version.gd`): `config/version` in `project.godot`, and between two releases the short name of the commit, which `scripts/build.sh` writes into the app. Only the same version plays together ([host](host.md)).
+- **`film.mjs` hides the version**, or no two versions would take the same picture.
+
+## The console
+
+- **`see`** shows everybody through walls, what each enemy is doing and what the floor still waits for (`Seer`): the user couldn't find the last enemy.
+- **A new command** is a line in `HELP`, a word in `COMMANDS` (or Tab doesn't know the command) and a branch in `run`.
+
+## Sound
+
+- **After the escape**, wait for `OUT.click` to bring back the wind and `dawn_dust`. The stone has a short, dry cut.
+- **The grave plays straight to Master** (`noise` in `grave.gd`), so the muffling of the fight (`muffle` in `sfx.gd`) doesn't reach the grave.

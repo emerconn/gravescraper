@@ -1,0 +1,51 @@
+---
+paths:
+  - "game/flutter.gd"
+  - "game/mist.gd"
+  - "game/city.gd"
+---
+
+# The air: wind, what hangs in the wind, mist and fog
+
+There is one wind for rain, rags, chains and mist, and one fog for near and far that takes the light of every lamp. The rest of `city.gd` is in [outside](outside.md).
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `game/flutter.gd` | The one wind, and everything that hangs in the wind: rags, hair, banners, tape, plastic, chains. |
+| `game/mist.gd` | The air on the player's floor, and the mist that bodies and blasts push aside. |
+| `game/city.gd` | Weather (`WEATHER`): how strong the wind blows, and how thick the haze is over the city (`apply`). |
+
+## The wind
+
+- **The wind is a set of numbers that all shaders share** (`wind`, `wind_pull`, `puff0` to `puff3`, `puffs` in `project.godot`), told by `_process` in `flutter.gd`.
+- **Strength**: the wind blows the way the rain slants, as hard as the weather in `city.gd` says, drops before the enemies come (`rush.hush`), and is weak under a ceiling.
+- **A gust** is a front that runs over the floor at 8 to 21 m/s, so the player sees the gust come. Mist drifts with the same wind (`drift`).
+- **An Apache** (`rotors`, `wind` in `gunship.gd`): while the Apache is still below the roof, the rotor draws all the air (`pull`) to the place where the Apache will come up. As soon as the Apache is over the edge, the wind turns round and presses everything away.
+- **Pushes**: the wave of a KABOOM comes from `city.gust` as `pull`. `blast` is for explosions, called by `show_blast`: things fly away from the blast and swing back once. Four pushes at most, Apaches first.
+
+## What hangs in the wind
+
+- **All rows of hard little blocks**, and no script moves any of the blocks: the shader works out where each block hangs, from the block's own numbers (metres down from the nail, how light, any number, how long the whole thing is, less than 0 for a thing on a wall).
+- **`Hangs`** collects what hangs somewhere (`strip`, `chain`, `noose`, `sheet`, `tape`), and `hang` makes one MultiMesh of everything, one for each patch of eight cells. Use the dice in `Hangs`, never `randf()`.
+- **What a theme has** is in `HANGS`, by the kind of wall. No red in there: blood is the strongest red there is.
+- **Nothing is solid, and nothing throws a shadow** (a lamp would draw the lamp's shadows again and again). Nothing hangs lower than a head where the player or enemies walk.
+- **Where nothing may hang**: on a side of a wall where something glows (`faces` in `dressing.gd`), on a crate or on a ceiling. What hangs on a wall is in the group `hangs`, so that `holes.gd` takes the blocks down with the wall.
+- **How big** (`custom_aabb` in `hang`): the engine only knows where the nails are, so `hang` says how big the whole thing can get.
+- **Who pushes strips and chains aside** (`bodies`, `BODIES`): the player and the nearest nine bodies. The list comes from the mist (`wakes`).
+
+## Rags and hair on zombies (`dress` in flutter.gd)
+
+- **A zombie has rags or hair, never both**, because each is one more draw. All zombies of the same look share one MultiMesh, drawn up to `NEAR` metres.
+- **Rags hang on the chest, hair on the head**, so whatever is shot off goes without rags. Rags have the zombie's own dye, paler than the shirt, or nobody sees the rags. Rags trail behind a zombie who runs (`going`).
+
+## Fog
+
+- **The haze over the city's first 64 metres** is `volumetric_fog_density` and `volumetric_fog_emission` in `city.gd`. `through_air` in `kaboom.gd` goes on from there, so the skyline stands in the same air as the floor.
+- **`mist.gd` adds what is on this floor only**: thicker air in rooms (`AIRS`, by kind of wall), so a lamp has a glow, a zombie before a lamp is a black shape, and moonlight falls through every hole in shafts. And mist that lies on the floor.
+- **What moves the mist**: every body pushes the mist aside and leaves a wake, a blast sweeps the mist away for some seconds (`sweep`), rain beats the mist down, and a KABOOM blows all of the mist away (`swept`).
+- **Blood in the air has no fog** (`fog_disabled` in `bits.gd` and `gush.gd`): with a golden haze in front the film takes blood for rust. Blood that lands (`clots.gd`) fades with the distance by a simple rule in the shader, or every flake far away is black on grey.
+- **Fog knows nothing of a light's picture**, so a church window's light counts next to nothing in the fog (`light_volumetric_fog_energy`), or the fog would be white.
+- **The moon** counts six times in clear air, and less the thicker the haze is, or the haze is a white wall.
+- **Pictures of fog** need some 60 frames before each picture (`shot` in `film.mjs`), because the engine smooths fog over many frames. All fog together costs 0.1 to 0.2 ms.

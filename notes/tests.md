@@ -1,67 +1,93 @@
 ---
 paths:
-  - "test/**"
-  - "test.sh"
+  - "test/test_*.gd"
+  - "test/groups.mjs"
+  - "test/coop.sh"
+  - "test/unused.sh"
+  - "test/check_notes.mjs"
+  - "test/check_words.mjs"
+  - "scripts/test.sh"
   - ".github/workflows/test.yml"
 ---
 
-# The tests: what each suite does, and how to run many
+# Tests: run the right suites fast, and write new suites
 
-How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each suite does.
+Pictures and frame rates are in [measuring](measuring.md), the scenes for listening in [sound-tests](sound-tests.md).
 
-- **Suites are deaf** (`_init` in `test_fps.gd`): making the sounds was two thirds of what each suite cost, so in a suite every sound is a second of silence, which the game plays, stops and counts as ever. `HEARS` lists the suites that make real sounds, and any script that isn't called `test_…gd` (Codex's `check_sounds.gd`) always does.
-- **No suite may take longer than about a minute here** (`TOOK` in what `test.sh` says): everybody waits for the longest suite, here and on GitHub. `guns`, `fliers`, `rush` and `fights` took two to three and were cut in pieces (2026-12-26). Give each part a separate game (`on_the_range`), a name in `test.sh` and a place in `groups.mjs`.
-- `test.sh` runs the following suites at once: `test/test_coop.gd` as `climb`, `fight`, `join`, `down`, `kinds`, `wings`, `faces`, `bang`, `hoisted` (the crane), `tides`, `called` (the bell, and which zombies wait over the stairs), `shows` (everything one player does, the friend sees), `grip` (a zombie in a player's fist), `hangs` (a friend's hand at the edge), `bells` (one player rings, every player runs), `late` (a friend comes in the middle of the way down), `brings` (one warhead, one axe and one wonder weapon for both players), `haunted` (a player is the tower), `owed` (zombies that a player threw off come back for both players), `reach` (an arm in the mystery box, and a friend who pulls the arm out), `over` (pushed off the roof by a friend, and the same cars blink for both players), `leftovers` (what crawls, and what climbs out), `heirs` (a friend who comes late and is left alone with the heap), `fallen` (a friend joins the player on the floor the player fell to), `amid`, `amid2` (a friend joins in the middle of a tide, a bell, a goal, a dropped corner and so on, and has all of the event), `unfound` (the last enemy is on a friend's machine, and neither player finds the enemy), `lifts` (a friend in the player's gravity gun) `raised` (one player lifts the necromancer's staff, and both players see the same three friendly zombies get up, fight and fall apart) and `alone` (two or three separate games that play together through a slow line to the host, and compare what the games see), `hosts` (strangers at the host's port, one player too many, another version, a player who sends nonsense, and a host who leaves), `test/test_fps.gd` as `rules`, `inside` (ceilings, windows, doors), `rig` and `rig2` (also that nothing flies through a walkway), `goals`, `hoist` (the floor that leans), `edge` (dodging at the last moment, pushing enemies over the edge, and what the enemies fall on), `debt` (zombies that the player threw off, and leaning out), `high` (every enemy can still be killed on floor 102), `guns` (every gun at every level), `aims` (blades, sights, where shots go, the gravity gun), `gore` (wounds, blades, pickups, stairs, fire, spitters), `wares` (reloads, hitting with the gun, upgrades, perks, the console, the boss), `noises` (every sound there is, really made), `fits` (attachments), `test/test_flight.gd` as `flight` (the player gets thrown), `test/test_edge.gd` as `ledge` and `ledge2` (going over the edge, hanging there and everything that can come between), `test/test_hook.gd` as `hook` (the zipline hook: out of a fall and back up), `test/test_last.gd` as `dying` and `dying2` (dragged, falling, one floor down and up again), `fliers` (crows, floaters), `drones` (gargoyles, drones, the Apache), `bow`, `kaboom`, `mech` (the iron coffin), `test/test_bulk.gd` as `bulk` (no body walks through another body, and nobody is ever shut in), `test/test_fps.gd` as `bot` (clears and climbs three floors) and `floors` (2,400 generated floors), `test/test_hand.gd` as `hand` and `hand2` (every pair of things that can have hold of the player, every gun in one hand, holding a zombie by the throat), `test/test_arm.gd` as `arm` (shooting an arm off, nailing the arm on, what the arm does until the arm breaks), `test/test_staff.gd` as `staff` (the necromancer's staff falls, the player takes and lifts the staff, and three friendly zombies fight until the floor is over), `test/test_carriers.gd` as `carry` (zombies that wear what the player wants), `test/test_holes.gd` as `holes` (walls, crates and floors that break block by block), `test/test_blaze.gd` as `blaze` (fire that spreads, ends, hurts and goes out in the rain), `test/test_horde.gd` as `horde` (thousands on the wall, the pile, blasts, and three ways to the end), `test/test_box.gd` as `box` (the mystery box: what's in there, what bites, and everything that interrupts the reach), `test/test_mason.gd` as `pieces` (floors built bit by bit), `past` (floors that come back) and `dark` (the fight on a floor that came back), `test/test_heap.gd` as `rest` (what the player shoots off crawls), `heap`, `fights` (what climbs out of the grave, against every gun) and `hunts`, `hunts2` (the heap finds the player on real floors), `test/test_rush.gd` as `rush` (tides), `lies` (the player walks on, feints, tides of one kind), `ends` (what comes in the middle, and the last zombie), `turns` (one big event at a time, what the event pays, and the crane's tides) and `bell` (the bell, and which zombies wait over the stairs), `test/test_start.gd` as `starts` (the first floors for a new player: what comes when, the gun, the first heap, getting loose), `test/test_tower.gd` as `tower` (a phone plays against the player), `test/test_threads.gd` as `threads` (what other threads do meanwhile), `test/test_lost.gd` as `lost` (no enemy stays where the player can't find the enemy, whatever the enemy was doing), `test/test_chaos.gd` as `chaos` (a bot and the console do everything at once for three minutes, and after each event the player still has to be able to walk, look, shoot, finish the floor and climb on) and `seams` (what `chaos` has found so far), `test/test_signs.gd` as `signs` (no text lies on anything else), `test/test_waydown.gd` as `ring` (the bell), `down1` to `down3` (a player runs down from floors 5, 10 and 25), `real` (rung for real in ten towers, with coffins and machines all around), `trouble` (everything that can come between) and `again` (through floors the player has been on).
-- **A test that crashes with "The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...` in the crash lines) isn't your test's fault: Godot's mixer reads where a sound goes to while the sound's target is freed two frames later, and in a test two frames can be over in a millisecond. Twice in 2,000 minutes.
-- **On a busy machine the game is slower than the clock**, because a frame counts for 133 ms at most. Bodies and fires in the game rot or burn out later than a `wait` thinks, so don't count what lies about before and after an event: look for the body you mean.
-- **Pictures that can be compared** (`still` in `film.mjs`): every frame is a sixtieth of a second, every step has separate dice, clock, shaders and count of steps begin at the same place (`again`), nothing runs on other threads and no sounds are made, because threads and sounds throw the same dice. Each moment has a separate app, so a moment never depends on the moment before. Two runs of the same version give the same pixels, on a busy computer too: tried with all eleven, natively again on 2026-12-27. So every difference comes from the change, but one more die thrown in a fight already moves a zombie a little. Before `still`, a quarter of the picture was different in every run. Natively the game asks `Steady` for the time instead of the engine (`film.mjs` puts that file into the copy), and the pictures are drawn by hand (`force_draw`, 60 frames for each picture, until fog and light have settled), because a window that nobody can see is never drawn.
-- **Pictures without a window**: while `no-windows` is in the shared `.git` folder, `film.mjs` runs the game in Docker, on a screen that exists only there, and the processor draws (Mesa's llvmpipe, `test/drawn.Dockerfile`). The pictures are the same as from the chip. A moment takes 30 to 60 seconds at `SIZE=800x500x1`, two moments at once, and the first run after a change to a shader a minute longer. GitHub's Macs can't draw the game at all: the graphics chip there refuses the shaders.
-- `put` in `film.mjs` used to send one zombie in four over the edge or in by a window, so numbers from `spikes.gd` from before 2026-12-26 can't be compared with later numbers.
+## Run suites
 
-- `node test/check_sounds.mjs --fight=blood,shock,pillow` runs the real mixer in real time. One render, a fresh arena for each name, 180 seconds per name. A failed check names the scene at the end. A broken `sfx.gd` stops the whole run before rendering, so a compile error never costs the timeout for every scene. Run one command at a time because each run replaces `reference/.game`. Add `gun_pillow` to save all takes of that sound. Without `--fight`, every take is saved. The shockwave peak is checked in memory on every run.
-- `--fight=behind,brute_rush,pistol_II,reload_pistol,stairs,black_room --headphones --stress` checks both master peaks, the temporary crate and pressing and releasing keys across scenes. `--fight=ledge,rig` checks that the wind stops and footsteps below the grating still sound.
-- `--fight=fallout,quench,kaboom,leave_fire` checks one continuous fire after the nuke on floor 2 of 552994, a burning pallet breaking, rain on a second pallet and a change of floor with fire still burning.
-- `--fight=pillow,pillow_hits` compares the bare SMG with every level of Dead Man's Pillow, a friend's shot, a wall and a walker. All eight takes must end before the next round at the slowest upgrade pitch. The burst must stay distinct through the impacts. `--fight=roof_pillow` puts the suppressed SMG through the minute on floor four. `--fight=innards,pillow_hits` checks the ribs, lung, heart and belly separately from the gun, then together with the gun. Count the 11 pulses after death because death restarts the heart.
-- `--fight=belly,mouth` checks all five belly hits in order or the throat strike, turn and withdrawal before the body lands.
-- `--fight=leech,face_slip` checks the leap, seal, bite and a single feeding loop. The loop must last across bites and stop when the player pulls the parasite off or loses the hold.
-- `--fight=glass_shot,elbow,return_inside,window` breaks a window with a shot, an elbow, an enemy and the falling player. A second shot through the hole must stay clear of glass.
-- `--fight=hurt_reload,hearing` compares pistol reloads at full health, at 10 and after healing, then checks hearing after a fall. `noises` checks the mixer path for every reload event.
-- `--fight=box_sleeve,fourth,full_hand,sleeve` checks the arm climbing your sleeve out of the box, the fourth escape with each hand state, then the enemy hanging from your sleeve at the edge.
-- `node test/check_sounds.mjs --fight=dragged` records the player being dragged to the edge. `--fight=boot` kicks the first one in the face. `--fight=window` brakes into the room below and checks both loops stop and hearing comes back. `--fight=plummet` misses every window.
-- **Shooting at a zombie on the wall while the player leans out:** `aim` turns the player round to the wall, and the turn takes the player back in. Stand right over the zombie and look a little past straight down, as `debts` does. And a body that goes over the edge takes along any zombie that hangs there, so kill a zombie far from the hanging zombies.
+- **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot without a window, in Docker, on a copy of the project.
+- **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script say what goes behind `--`.
+- **More suites on GitHub:** commit the names of the suites to `.github/suites`, then `git push origin HEAD:refs/heads/try/<new name>`. The run takes one machine for every five suites. Without `.github/suites` all suites run, on 16 of our 20 machines, two to six minutes. Drop the commit with `.github/suites` before the work lands.
+- **Read a run:** `gh run view <id> --log | grep RESULT` says which suite failed, and the output of a suite stands behind `SAID <suite>|`. Afterwards `git push origin --delete try/<name>`.
+- **The same suites several times** (for a rare failure): GitHub starts one run per commit, so start the others with `gh workflow run test.yml --ref try/<name>` on further branches.
+- **At most five games at once** (`GAMES` in `scripts/test.sh`), for all agents together, because the user plays on this computer. The co-op suites run in real time and fail on a busy machine, so `test.sh` gives the co-op suites more of the processor (`--cpu-shares`).
+- **Never edit files while a suite runs:** a second try reads the files again.
 
-- `--fight=pursuit` waits for the tower to bury the player and checks the speed and end of the tower's rumble. `--fight=escape` records the bot running from floor 5 to the grave.
+## What the output means
 
-- `--fight=blood` follows three sprays to the ground and checks walls and small drops stay quiet.
+- **`ONCE, so X runs again`:** zombies are random, so only a second failure counts. Make the named test less strict, or fix what the test found.
+- **`SCRIPT ERROR` fails at once:** the tests go on after the error, but the real app may crash there.
+- **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker.
+- **Leak lines at the end:** a node was made and never added to the scene, or a test quit without freeing the game. `free` every such node.
+- **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) is Godot's mixer, not the test: the mixer reads where a sound goes while the target is being freed. Twice in 2,000 minutes, so run the suite again.
 
-- `--fight=shock` records a generator catching seven zombies, through the release.
+## Write a test
 
-- `--fight=pillow` compares the SMG with and without Dead Man's Pillow. The fight checks that the shot ends before the next shot, even at level II, and a friend's shot stays dry.
+- **A new suite needs three places:** the function in a test script, the name in `SUITES` of `scripts/test.sh` (with the script in `case` unless the script is `test_fps.gd`; a co-op suite in the long `elif`), and one group in `test/groups.mjs`. The suite `notes` fails without the group. Add a row to the table below.
+- **No suite takes longer than about a minute** (`TOOK`), because everybody waits for the longest one. Cut a long suite in pieces, each with a separate game (`on_the_range`).
+- **Suites are deaf** (`_init` in `test_fps.gd`): every sound is a second of silence, which the game plays, stops and counts as ever, because making sounds was two thirds of the cost. `HEARS` lists the suites with real sounds, and a script that isn't called `test_…gd` always has real sounds.
+- **On a busy machine the game is slower than the clock**, because a frame counts for 133 ms at most. So bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames, and look for the body you mean instead of counting bodies.
+- **Other threads do nothing in suites** except in `threads`, because suites count frames.
+- **Ask `is_instance_valid` first** about every enemy that may be gone: calling a freed object kills even the debug engine.
+- **Shooting at a zombie on the wall while the player leans out:** `aim` turns the player to the wall and takes the player back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there, so kill a zombie far from the hanging zombies.
+- **In `carry`** a horizontal scythe cut can take just the legs: check that the crawler still has the warhead before the kill. Clear loose arms before checking F and V on the dropped shell, because a club in reach takes F.
 
-- `--fight=brass` listens for the four sizes at first contact and checks the one thrown off the roof stays quiet.
+## Which suite checks what
 
-- `--fight=storm --headphones` plays thunder close to the left, far to the right, across the sky and finally on the roof.
-
-- `--fight=hearing,braced` checks the World filter through a blast, standing, low health, healing and a change of floor during the ram's death. `faint` can stay high while the heart pounds. Check the actual filter too, as `chaos` does.
-
-- `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
-
-- `--fight=leave_fire,leave_coffin,leave_stairs,stair_seal` changes floor during a burning cry, a moving lid and rising stone, then finishes the climb normally. No more callbacks from a discarded floor.
-
-- In `carry` a horizontal scythe cut can take just the legs. Check that the crawler still has the warhead before finishing the kill. Clear loose arms before checking F and V on the dropped shell, since a club in reach can take F. The suite checks both sound calls and both distances. Listen with `--fight=bomb_boot,blade_bomb,blade_load`.
-
-- The playback map and `checkCalls` also follow `toss`, `on_landing`, `show_blast`, `blast` and `engine`. Count commas outside nested calls, lists, strings and dictionaries. Check computed choices in a recorded scene.
+| Suite | Script | What the suite checks |
+|---|---|---|
+| `notes`, `unused` | `check_notes.mjs`, `check_words.mjs`, `unused.sh` | Notes, pronouns, commit words. No name or line in the game that nobody needs |
+| `rules` | `test_fps.gd` | The basic rules, and the edge |
+| `inside`, `high`, `floors` | `test_fps.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
+| `rig`, `rig2`, `hoist` | `test_fps.gd` | Scaffolding, also that nothing flies through a walkway. The floor that hangs from the crane and leans |
+| `goals` | `test_fps.gd` | The jobs on a floor, and the current |
+| `edge`, `debt` | `test_fps.gd` | Dodging at the last moment, enemies over the edge. Enemies who climb back, and leaning out |
+| `guns`, `aims`, `fits`, `bow` | `test_fps.gd` | Every gun at every level. Blades, sights, where shots go, gravity gun. Attachments. The chain of the bow |
+| `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
+| `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
+| `kaboom`, `topple` | `test_fps.gd` | What the KABOOM does to everyone. The skyscraper that falls |
+| `bot` | `test_fps.gd` | A bot clears and climbs three floors |
+| `ledge`, `ledge2`, `hook` | `test_edge.gd`, `test_hook.gd` | Going over the edge and hanging there. The zipline hook |
+| `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
+| `hand`, `hand2`, `arm`, `staff` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd` | Every pair of holds, one-handed guns, throats. A brute's arm. The necromancer's staff |
+| `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
+| `bulk` | `test_bulk.gd` | No body walks through another, and nobody is shut in |
+| `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
+| `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun. The heap finds the player on real floors |
+| `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |
+| `starts` | `test_start.gd` | The first floors for a new player |
+| `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
+| `holes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls that break block by block. Fire that spreads. Thousands on the wall |
+| `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Through floors the player knows |
+| `tower` | `test_tower.gd` | A phone plays against the player |
+| `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything. Work on other threads. No enemy stays where nobody finds the enemy |
+| `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` has found so far |
+| `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
+| `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
+| `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
+| `hoisted`, `tides`, `called` | `test_coop.gd` | The crane, tides and the bell, the same for all |
+| `grip`, `reach`, `raised`, `lifts` | `test_coop.gd` | A zombie in a fist, an arm in the box, the staff, a friend in the gravity gun |
+| `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
+| `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
+| `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
+| `alone`, `hosts` | `test_coop.gd` | Separate games through a slow line see the same. Strangers, too many players, another version, nonsense, a host who leaves |
 
 ## Files
 
 | File | What the file does |
 |---|---|
-| `test/test_chaos.gd` | Everything at once, by seed: `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. After a big change run some dozens of seeds: chaos breaks what several people built the same night. |
-| `test/check_words.mjs` | Nouns only: fails on every pronoun in a comment, a note, a test message or a text in the game. Part of the suite `notes`. Fix the text, never the check. Also looks at the first line of every commit that isn't on `main` yet: the word at the beginning ([releases](releases.md)) and pronouns. |
-| `test/unused.sh` | The suite `unused`: no variable, parameter, constant or line in the game that nobody needs. |
-| `test/film.mjs`, `test/drawn.Dockerfile` | Stages a moment and photographs the moment, in the real Mac app on the real graphics chip, or in Docker without a window. |
-| `test/stopwatch.mjs` | Which functions make a step slow: a stopwatch round every function, a scene without a window, and the slowest functions in the slowest step of each event. |
-| `test/moments.gd` | Nine moments, the same in every run to the last pixel, and what four of the moments cost. `AT=<commit>` films the game from that commit. |
-| `test/sheet.mjs`, `test/sheet.gd` | Lay pictures out on one page with a line of text over each picture, in Docker without a screen. `film.mjs` and `compare.mjs` use both. |
-| `test/compare.mjs` | Two folders of pictures side by side in one picture, with how much each picture has changed and the numbers of both folders. |
-| `test/match_sounds.mjs`, `test/check_sounds.mjs`, `test/hear.mjs` | Match sounds to real recordings, check the sounds the game makes, and check that the player can hear the sounds in play. |
+| `test/test_chaos.gd` | `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. After a big change run some dozens of seeds: chaos breaks what several people built the same night. |
+| `test/check_notes.mjs` | Every script has a note, notes and lines are short, every suite has a group. With file names: which note to read. |
+| `test/check_words.mjs` | Nouns only: fails on every pronoun in a comment, note, test message or text of the game, and on a commit without a word like `feat:` ([releases](releases.md)). Fix the text, never the check. |
+| `test/unused.sh` | No variable, parameter, constant or line that nobody needs, and no name twice in a `match`. |

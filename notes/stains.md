@@ -1,0 +1,55 @@
+---
+paths:
+  - "game/pools.gd"
+  - "game/clots.gd"
+  - "game/bleeds.gd"
+  - "game/stains.gd"
+---
+
+# Stains: blood on floors, walls and the outside of the tower
+
+Blood on the floor is painted into a picture (`pools.gd`), blood that sprays lands as small blocks (`clots.gd`), blood and soot elsewhere are flat marks (`stains.gd`), and the tower bleeds on the outside (`bleeds.gd`). Blood has to be the strongest red in the game. Issue 39.
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `game/pools.gd` | The blood on the floor: painting drops into the floor's picture, letting blood run and dry, boot prints and trails, and what a floor recalls. |
+| `game/clots.gd` | Blood that lands: up to 262,144 small blocks that fly, stick, slide, drip and dry, all worked out by the graphics chip. |
+| `game/bleeds.gd` | The blood that runs down the outside of the tower, below every floor. |
+| `game/stains.gd` | Blood and soot on walls, crates and stairs: the marks and the look of a mark, drops in the air until the drops land, wounds that pump, and the crater of a body that hits a wall. |
+
+## Who gets a stain
+
+- **`splat`** (`arena.gd`) gives every red stain on the floor to `lands` (`pools.gd`). Soot, acid, and blood on walls, crates and steps stay stains (`sticks` in `stains.gd`), 500 at most, the oldest go first.
+
+## Blood on the floor (pools.gd)
+
+- **One picture of the floor from above**, a dot for every 12 cm, red for how much blood lies there and green for how fresh the blood is. The graphics chip paints each drop into the picture (`DROP`), and three times a second lets the blood run into the neighbouring dots and dry (`RUN`), downhill when the floor leans.
+- **The shader lays the picture over the floor** block by block (`bled` in `paint.gd`): the seams fill first, a pool covers the stones, and blood dries from the edges.
+- **Boots** that step into a fresh pool leave prints (`treads`), and enemies without legs, limbs and the heap draw trails (`drags`).
+- **The main thread can't read the picture**, so `wet` keeps a rough map for the boots, and `fell` writes down every stain for the day the player comes back (`recalls`; `memory.gd` keeps the biggest 220).
+- **A trap in the engine**: after `blit_rect_multi` with two pictures (`laid.gd`) the second picture stays attached, and every later `blit_rect` is cut off at the size of that second picture. Blood vanished in the seconds after a wall was laid out. So paint with `blit_rect_multi` and an equally big `spare`.
+
+## Blood that lands (clots.gd)
+
+- **Whatever `gush.gd` throws** also throws small blocks (`pour`; `LEAVES` in `gush.gd` says how many for each kind), which land on floor, walls, crates, gratings, railings and enemies and stay there.
+- **The graphics chip does all of the work** in one compute shader (`WORK`): three jobs a frame, first sorting the floor's boxes into cells (only when a box has changed), then throwing the new blocks, then moving all blocks and writing the blocks in view into the buffer of an indirect MultiMesh. So the main thread can't know where a block is, and pays 0.06 ms a frame however much blood there is.
+- **What the blocks hit** are the floor's real collision boxes (`looks`, once every 1.5 s), so whatever `arena.box` builds counts without being told, and blood on a crate that breaks falls down. Gratings and railings are solid boxes for the physics, but bars for the blood (`meets`), or blood would stick to thin air.
+- **A block** flies, slides down a wall and leaves a trace (the block and the trace are one long box), hangs as a drop and falls, lies, or rides on an enemy's head or chest (`dresses`, the 12 enemies nearby). An explosion throws the blood off again (`blast`). A deep fresh pool takes the blocks that lie in the pool.
+- **Landed blood takes over whole blocks of the floor or the wall** (`BLOCKS`; the user, 2026-12-27: lighting and blood weren't "blending together well"): the same grid of 3 cm, flat, with the slope of the stone, the red of the pools, and the light of the floor. Not loose flakes at any angle and in any red: the floor after a fight looked strewn with confetti. One in five of the bigger flakes still sticks up.
+- **No real haze and mist** on landed blood (`FOG`), because under blue mist the film turns red into rust. Far away the flakes fade, and only few are drawn.
+- **How many** (`MOST`): the newest blocks take the places of the oldest. Beyond 9 m only some of the blocks are drawn, but bigger, and of the blocks that lie there only some from 5.5 m on: further away the pools show the blood, and many flakes look strewn. Each block has three sides, always the three sides that the player sees.
+- **What landed blood costs** (2026-12-28, an explosion in a crowd, 200,000 blocks, some 60,000 in view): 0.65 ms of the chip, nearly all of that lamplight on the blocks 6 to 12 m away. What saves nothing: leaving blocks alone that lie still, no `discard`, no blood beyond 12 m, and no blood in the mirrors. What saved a quarter is in [mirrors](mirrors.md).
+- **To see all of this without a window** use `film.mjs`: `_process` gives the chip work in every frame, drawn or not. A mistake in `WORK` says `SHADER ERROR` only there, because the suites have no chip.
+
+## The tower bleeds (bleeds.gd)
+
+- **`leaves` (`pools.gd`) tells the outside of the tower** about every stain (`takes`), and the more blood on a floor, the more streaks run down the wall below that floor's edge (`many`, 44 at most), nearest to where the blood lies.
+- **The streaks of all floors the player has been on** hang there, laid out anew whenever the tower gets the outline of another floor (`moves_in`, called by `raise_to` in `city.gd`). Never work out the outline in `bleeds.gd`: the tower changes some seconds after the floor, and all blood hung in the air.
+- **The wall a player falls along** (`facade.gd`) has a copy.
+- **One draw for all streaks**, and the shader cuts each streak into drips of different length.
+
+## Sound
+
+- **`blood_floor`** (`blood_lands` in `stains.gd`) comes from the first nearby floor hit of a spray, in `stain` or in the downward ray of `drip`. The next 155 ms of drops belong to that slap. No extra rays or network messages.

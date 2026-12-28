@@ -1,0 +1,44 @@
+---
+paths:
+  - "game/ragdoll.gd"
+---
+
+# Thrown zombies: ragdolls, throws and crashes
+
+Throwing zombies off the roof must always be easy. Bursting and knocking over go through `arena.later`, because sixteen zombies can land in under a second.
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `game/ragdoll.gd` | Going limp, being thrown, flying, crashing, and standing up again. |
+
+What a limp enemy does in every step is `tumble` in `enemy.gd`. Getting up is in [zombies](zombies.md).
+
+## The rules here
+
+- **An enemy that goes limp over an edge** needs `slips_through`: nothing solid holds the enemy until the enemy is out of everything. Never give the parts the collisions back by the clock: a zombie with one half on either side of a parapet hangs there alive for good, and the floor never ends.
+- **A zombie the player throws off** always gets off: see `detours` below.
+
+## Going limp
+
+- **Ragdoll** (`limp`): held, thrown and dead zombies are ragdolls. Each body part is a separate `RigidBody3D`, marked with a `zombie` meta, and `position` follows the torso. `stand` puts the parts back together (`gather`). Physics is Jolt.
+- **Layers**: a limp zombie ignores `FENCE`, so the zombie can leave the roof. Only torsos bump into each other, which is enough and much cheaper.
+
+## Two ways to throw
+
+- **`launch`** kicks a zombie flat along the ground and up a bit, for blasts, shotguns and boots. A living brute only flies from a push of 20 or more.
+- **The gravity gun is exact, also downwards** (the user asked): `fling` in `shots.gd` finds the point the player is aiming at and `throw_to` flies each zombie straight there from where the zombie floats (`fly`), one zombie just after another.
+- **Over the edge** (`way_out` in `ways.gd`): aiming past the roof, or at the top of a parapet, means over the edge.
+- **Around obstacles** (`way_past` in `ways.gd`): finds a way around what the zombies float behind, over the top of the walls if need be.
+- **`detours`** (`fly`): a zombie who swings back in and lies on the parapet, with the way down right through the parapet, first goes out over the drop, and after four `detours` the zombie is let go. Without the limit one zombie tried forever, and that floor never ended.
+
+## On the way, and the end
+
+- **Zombies in the way** (`run_over`) are hurt once and knocked over, and the thrown zombie goes on through every zombie. While a zombie flies the zombie doesn't touch other torsos, or the zombies behind would get stuck.
+- **The end** (`crash`): the zombie stops dead, with a `crater`, and `smash` does the damage. A zombie marked `soft` was thrown by nothing but the zombie's own weight and leaves no crater ([dodge](dodge.md)).
+
+## Sound
+
+- **Walls** (`play_wall_hit` in `sfx.gd`): the first half second of `launch` pushes the torso even against a wall. `play_wall_hit` checks for a sudden loss of forward speed before the next push and on landing. A wall behind the stopped chest gets one crash. The gravity gun and the chain already know the point of impact.
+- `--fight=fist_wall,late_wall,chain_wall,gravity_wall,gravity_floor` checks early and late hits, a dead walker and a floor landing without a wall sound.

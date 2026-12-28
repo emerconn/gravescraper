@@ -1,0 +1,62 @@
+---
+paths:
+  - "test/check_sounds.*"
+  - "test/match_sounds.*"
+  - "test/sound_changes.mjs"
+  - "test/hear.*"
+  - "test/picture.mjs"
+  - "test/audio.sh"
+  - "test/fetch_references.sh"
+---
+
+# Scenes for listening: which `--fight` plays which sound (Codex)
+
+How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Below is what each scene of `node test/check_sounds.mjs --fight=...` plays, and what to check.
+
+## Run a scene
+
+- `node test/check_sounds.mjs --fight=blood,shock,pillow` runs the real mixer in real time. One render, a fresh arena for each name, 180 seconds per name. A failed check names the scene at the end. A broken `sfx.gd` stops the whole run before rendering, so a compile error never costs the timeout for every scene.
+- Run one command at a time because each run replaces `reference/.game`. Add `gun_pillow` to save all takes of that sound. Without `--fight`, every take is saved. The shockwave peak is checked in memory on every run.
+- `--fight=behind,brute_rush,pistol_II,reload_pistol,stairs,black_room --headphones --stress` checks both master peaks, the temporary crate and pressing and releasing keys across scenes.
+- The playback map and `checkCalls` also follow `toss`, `on_landing`, `show_blast`, `blast` and `engine`. Count commas outside nested calls, lists, strings and dictionaries. Check computed choices in a recorded scene.
+
+## Guns and wounds
+
+- `--fight=pillow,pillow_hits` compares the bare SMG with every level of Dead Man's Pillow, a friend's shot, a wall and a walker. All eight takes must end before the next round at the slowest upgrade pitch, also at level II, and a friend's shot stays dry. The burst must stay distinct through the impacts.
+- `--fight=roof_pillow` puts the suppressed SMG through the minute on floor four.
+- `--fight=innards,pillow_hits` checks the ribs, lung, heart and belly separately from the gun, then together with the gun. Count the 11 pulses after death because death restarts the heart.
+- `--fight=belly,mouth` checks all five belly hits in order or the throat strike, turn and withdrawal before the body lands.
+- `--fight=blood` follows three sprays to the ground and checks walls and small drops stay quiet.
+- `--fight=brass` listens for the four sizes at first contact and checks the one thrown off the roof stays quiet.
+- `--fight=hurt_reload,hearing` compares pistol reloads at full health, at 10 and after healing, then checks hearing after a fall. `noises` checks the mixer path for every reload event.
+- `--fight=hearing,braced` checks the World filter through a blast, standing, low health, healing and a change of floor during the ram's death. `faint` can stay high while the heart pounds. Check the actual filter too, as `chaos` does.
+
+## Enemies and hands
+
+- `--fight=leech,face_slip` checks the leap, seal, bite and a single feeding loop. The loop must last across bites and stop when the player pulls the parasite off or loses the hold.
+- `--fight=box_sleeve,fourth,full_hand,sleeve` checks the arm climbing your sleeve out of the box, the fourth escape with each hand state, then the enemy hanging from your sleeve at the edge.
+- `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
+- `--fight=shock` records a generator catching seven zombies, through the release.
+- `--fight=bomb_boot,blade_bomb,blade_load` plays the dropped warhead. The suite `carry` checks both sound calls and both distances.
+
+## Falling, floors and the outside
+
+- `--fight=dragged` records the player being dragged to the edge. `--fight=boot` kicks the first one in the face. `--fight=window` brakes into the room below and checks both loops stop and hearing comes back. `--fight=plummet` misses every window.
+- `--fight=glass_shot,elbow,return_inside,window` breaks a window with a shot, an elbow, an enemy and the falling player. A second shot through the hole must stay clear of glass.
+- `--fight=ledge,rig` checks that the wind stops and footsteps below the grating still sound.
+- `--fight=leave_fire,leave_coffin,leave_stairs,stair_seal` changes floor during a burning cry, a moving lid and rising stone, then finishes the climb normally. No more callbacks from a discarded floor.
+- `--fight=fallout,quench,kaboom,leave_fire` checks one continuous fire after the nuke on floor 2 of 552994, a burning pallet breaking, rain on a second pallet and a change of floor with fire still burning.
+- `--fight=storm --headphones` plays thunder close to the left, far to the right, across the sky and finally on the roof.
+- `--fight=pursuit` waits for the tower to bury the player and checks the speed and end of the tower's rumble. `--fight=escape` records the bot running from floor 5 to the grave.
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `test/check_sounds.mjs`, `test/check_sounds.gd` | Records the real mix, single sounds or whole scenes, and says how loud each is. |
+| `test/match_sounds.mjs`, `test/match_sounds.json` | Measures real recordings and writes `game/shapes.gd`. |
+| `test/fetch_references.sh` | Downloads the CC0 recordings into `reference/`. Never commit or ship the recordings. |
+| `test/hear.mjs`, `test/hear.gd` | Estimates which sounds get lost on laptop speakers. |
+| `test/sound_changes.mjs` | What the game plays differently since the last review in issue #40. |
+| `test/picture.mjs` | Draws sounds as pictures: time across, pitch up. |
+| `test/audio.sh` | ffmpeg, ffprobe and sox in Docker. |

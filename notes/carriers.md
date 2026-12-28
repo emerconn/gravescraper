@@ -4,29 +4,13 @@ paths:
   - "game/gear.gd"
   - "game/warhead.gd"
   - "game/belts.gd"
-  - "game/axe.gd"
-  - "game/prize.gd"
 ---
 
-# Carriers, the zombies that wear what the player wants: the warhead, the belts, the axe, and what sticks in a boss
+# Carriers: zombies who wear what the player wants, the warhead and the ammo belts
 
-- **Carriers wear what the player wants** (`carrier.gd`; the user: no floating cubes, nothing that looks like an arcade machine). Whatever the player could want from a fight is on a zombie coming for the player, as real blocks: the player knows the carrier from across the floor by shape, then by light, then by sound, never by a name or an icon. On two of every three ordinary floors, but never on the first, one of three carriers comes, in the middle of a crowd: `who` works out from the tower which, and the warhead is always among the first two. A player who has never met a carrier (`gentle`, remembered as `carrier`) gets a single carrier on the first four floors, on floor 2 and not the warhead (`brings`): the player has to know that a carrier's gear can be shot before a convict dives at the player. The warhead comes near the head of the last tide but one, with company (`HEAD`, `COMPANY`): from the shot to the fire are five seconds, so with no zombie still to come there'd be nothing to keep the bang for. On a floor where zombies never stop coming, a player who is nearly out of bullets is sent the soldier with the belts (`helps`). A carrier is a walker or a runner with a `look` beyond the usual (`GUISES` in `bodies.gd`) that `brings` something: then the carrier has a `gear` whose pieces come after the carrier's own (11 and up), marked `gear`, so shots find the gear. A carrier that comes back without the gear (raised, remembered) only has the look. Carriers come AT the player, and count like any other enemy. A new carrier is a guise, a line in `WHO`, a branch in each function of `gear.gd`, and what the gear becomes in `lays`.
-  - **The convict** has to be the tensest second of the floor, not a delivery (`runs_at_you`): from a few steps off the convict dives at the player's feet with the bomb held high and beats the bomb on the floor three times (`BEAT`), and then the bomb cracks in the player's face. The first blow already splits the bomb (`split`: the bomb leaks and glows), and from then on the bomb is no KABOOM any more, whatever hits the bomb. What helps is a shot in the head, V, the convict's throat, a wall or a dodge. Walking backwards isn't enough. Whatever breaks the convict's stride goes through `spoil`, and the convict has to come again. A claw just before doesn't save the player from the bang, a dodge does, and nobody pays the player for the bang.
-  - **The warhead** (`warhead.gd`): hit the warhead before that and the motor lights, and the warhead screams off over the roofs with the convict still chained on, because the KABOOM is a nuke at the edge of the city and the warhead has to get there. `flash` then calls `kaboom` with that way, and nothing about the KABOOM's times may change. Kill the convict without hitting the warhead and the warhead is the player's: the warhead rolls, V kicks the warhead, F rolls the warhead, the gravity gun throws the warhead, a rocket sets the warhead off and an exploding bullet doesn't (`TOUGH`). A blade sets the warhead off like a shot does (the user; `cuts_bomb` and `cuts_load` in `blows.gd`): the scythe, in the player's hands or on the chain, and the axe. On the convict's back only when the blade gets to the warhead before the blade gets to the convict: from behind, or when the player looks right at the warhead. Cut the convict down from the front and the warhead is the player's. Over the edge the warhead goes off in the street, and left behind on a cleared floor the warhead goes off under the player, which only shakes the player. The warhead comes with the thickest crowd of the floor, and brings some more zombies on the first three (`gather`), or the KABOOM would burn nobody. `busy` keeps two warheads from going off at once.
-  - On seed 541946, floor 3, the drone beep on a convict below the player sounded like a shop above. The chain now scrapes at the last link. Only a nearby convict on the player's level has a ticking catch. A dropped warhead stays quiet at rest unless the fuse burns. Listen with `--fight=floor_beep,convict,loose_bomb`.
-  - **Fire** gets into what carriers wear (`ticks`): a soldier's belts go off, and a convict gets a `fuse`, which also burns on when the warhead has fallen off the convict.
-  - **The belts** (`belts.gd`): a head shot leaves all the ammo on the floor, a hit on the belts, fire or blowing the soldier apart sets the belts off (`Cookoff`, the same on every machine from one seed) and leaves half. Every player takes a separate share.
-  - **The axe** (`axe.gd`, `me.axe`): F pulls the axe out of the executioner, V swings the axe, and each living body takes a piece out of the blade until the blade breaks in the last body (`LASTS`). No clock and no bar: the player sees how much is left. The axe chops what's in the way (`chop`): doors off the hinges, crates and windows for nothing, and stone costs a piece. The axe never goes through a wall. The axe has the lowest rank in `holds.gd`, so whatever else needs the player's left hand gets the hand, and the axe waits in the player's belt and comes back without a key. V kept down puts the axe in the belt, and V kept down again takes the axe out (`stows`, `draws`, and `v` in `blows.gd`; the user). The player holds the axe with the edge facing away, like anybody (`REST`): once the axe showed the player the broad side, and the user found that unreal. If two players pull at the same axe, the leading player's machine says who has the axe (`wants_skull`).
-  - The `axe` sound check pulls the axe free, stows, draws, cuts with a fresh and a worn blade, breaks the haft and pulls a dropped axe from stone. V opens the buckle (`belt_free`). The hand catches the haft (`haft_catch`) on manual draws and after reloading. The blade rings lower and less with every bite. `axe_door` checks the door and stone on floor 2.
-  - **What a boss wears** (`prize.gd`): a wonder weapon nobody has, in plain view from the first second, where the player looks at the weapon the whole fight: in the eye or the skull of the giants, which always face the player, and much too big there. Only the last change tears the weapon loose. There's one weapon for all players: the leading player's machine decides who has the weapon (`wants`, `give`). If the player's hands are full, the gun the player gives up for the weapon stands there in exchange, as the player left the gun, and F swaps the two back (`stands`): one press may never cost anybody the best gun. What the boss had swallowed is a heap of ammo where the boss dies.
-  - `--fight=prize` checks the pulse through a boss, the tear and four sweeps in 1.25 seconds of flight, stone breaking, taking and swapping back, and the swallowed ammunition. A gun jumping from a broken roof has no second tear.
-  - What lies about is in `loose`, by the tag of the carrier, and stays until the player climbs on (`leave`): nothing blinks away. What stands in a crate or in the roof falls when the crate or roof breaks (`holds` in `axe.gd`). With friends, whatever takes the gear off the carrier has to use the carrier's tag and tell which pieces are gone (`unload` in `coop.gd`), or there's a second copy left on the dead carrier, and the copy goes off.
+Whatever the player could want from a fight is on a zombie coming for the player, as real blocks (the user: no floating cubes, nothing that looks like an arcade machine). The player knows the carrier from across the floor by shape, then by light, then by sound, never by a name or an icon. The third carrier, the executioner, wears the [axe](axe.md).
 
-- A split casing hisses within eight metres on the back and on the ground. The roll has a cooldown shared with dust and shake. The hard impact still sounds during that cooldown. Short overlapping jets die away when the shell disappears. `--fight=convict,split_bomb,bomb_boot,bomb_fire` checks the dirty blast, a split shell, a loose one and fire.
-
-- The launch and fall ride the shell. Freeing the shell at the flash cuts the motor at 0.75 seconds. The street answers after 1.7 seconds. A warhead left on the last floor sounds through concrete under the player (`--fight=bomb_up,bomb_over,bomb_below`).
-
-- `--fight=ammo_full,ammo_half,ammo_floor` follows the soldier's helmet and belts to the floor. A few links clack for half a load. Keep the cookoff's two random draws per pop. The same generator picks where the next cartridge flies.
+To try: `carry bomb`, `carry ammo` or `carry axe` in the console.
 
 ## Files
 
@@ -36,5 +20,48 @@ paths:
 | `game/gear.gd` | What each carrier wears while alive: the pieces the gear is made of, what the carrier does with the gear (the convict's dive), what a hit or fire does to the gear. |
 | `game/warhead.gd` | The warhead: on a back, rolling about, taking off, going over the edge, and the fire that comes up from the street. |
 | `game/belts.gd` | The dead soldier's belts and crate, the heap the belts make on the floor, and two seconds of belts going off. |
-| `game/axe.gd` | The executioner's axe: out of the executioner's skull, in the player's left hand, what the axe chops, and how the axe wears down. |
-| `game/prize.gd` | The wonder weapon that sticks in a boss until the last change, and the gun the player leaves there in exchange. |
+
+## The rules here
+
+- **A new carrier needs** a guise (`GUISES` in `bodies.gd`), a line in `ALL` and `WHO` in `gear.gd`, a branch in each function of `gear.gd`, and what the gear becomes in `lays`.
+- **With friends** whatever takes the gear off the carrier has to use the carrier's tag and tell which pieces are gone (`unload` in `coop.gd`), or there's a second copy left on the dead carrier, and the copy goes off.
+- **What lies about** (`loose`, by the tag of the carrier) stays until the player climbs on (`leave`): nothing blinks away.
+- **Nothing about the KABOOM's times may change:** `flash` calls `kaboom` with the way the warhead went.
+
+## Which carrier comes, and when (`carrier.gd`)
+
+- **How often** (`who`): on two of every three ordinary floors, but never on the first, one of three carriers comes. `who` works out from the tower which, and the warhead is always among the first two.
+- **When** (`due`): in the middle of a crowd. Carriers come AT the player, and count like any other enemy.
+- **A player who has never met a carrier** (`gentle`, `brings`; remembered as `carrier`) gets a single carrier on the first four floors, on floor 2 and not the warhead: the player has to know that a carrier's gear can be shot before a convict dives at the player.
+- **The warhead's crowd** (`HEAD`, `COMPANY`, `gather`): the warhead comes near the head of the last tide but one, and brings some more zombies. From the shot to the fire are five seconds, so with no zombie still to come there'd be nothing to keep the bang for, and the KABOOM would burn nobody.
+- **Nearly out of bullets** (`helps`, `DRY`): on a floor where zombies never stop coming, and in the fight with the heap, the player is sent the soldier with the belts.
+- **How a carrier is made** (`gear` in `enemy.gd`): a walker or a runner with a `look` beyond the usual, which `brings` something. The gear's pieces come after the carrier's own (11 and up), marked `gear`, so shots find the gear. A carrier that comes back without the gear (raised, remembered) only has the look.
+
+## The convict (`gear.gd`)
+
+- **The tensest second of the floor, not a delivery** (`runs_at_you`, `BEAT`): from a few steps off the convict dives at the player's feet with the bomb held high and beats the bomb on the floor three times, and then the bomb cracks in the player's face.
+- **The first blow already splits the bomb** (`split`: the bomb leaks and glows), and from then on the bomb is no KABOOM any more, whatever hits the bomb.
+- **What helps** (`spoil`): a shot in the head, V, the convict's throat, a wall or a dodge. Walking backwards isn't enough. Whatever breaks the convict's stride goes through `spoil`, and the convict has to come again.
+- **The bang** (`crack` in `carrier.gd`): a claw just before doesn't save the player from the bang, a dodge does, and nobody pays the player for the bang.
+- **Fire gets into what carriers wear** (`ticks`): a soldier's belts go off, and a convict gets a `fuse`, which also burns on when the warhead has fallen off the convict.
+
+## The warhead (`warhead.gd`)
+
+- **Hit before the convict's first blow on the floor** the motor lights, and the warhead screams off over the roofs with the convict still chained on, because the KABOOM is a nuke at the edge of the city and the warhead has to get there.
+- **Kill the convict without hitting the warhead** and the warhead is the player's: the warhead rolls, V kicks the warhead, F rolls the warhead, the gravity gun throws the warhead.
+- **What sets the warhead off** (`TOUGH`, `HARD`): a shot, a rocket or a hard throw, but not an exploding bullet. `busy` keeps two warheads from going off at once.
+- **A blade sets the warhead off like a shot does** (the user; `cuts_bomb` and `cuts_load` in `blows.gd`): the scythe, in the player's hands or on the chain, and the axe. On the convict's back only when the blade gets to the warhead before the blade gets to the convict: from behind, or when the player looks right at the warhead. Cut the convict down from the front and the warhead is the player's.
+- **Over the edge** the warhead goes off in the street. Left behind on a cleared floor the warhead goes off under the player, which only shakes the player (`below` in `carrier.gd`).
+
+## The belts (`belts.gd`)
+
+- **How much ammo is left** (`cook`, `Cookoff`): a head shot leaves all the ammo on the floor. A hit on the belts, fire or blowing the soldier apart sets the belts off, the same on every machine from one seed, and leaves half.
+- **Every player takes a separate share.**
+- **A dead boss** leaves such a heap too: what the boss had swallowed (`swallowed`).
+
+## Sound
+
+- On seed 541946, floor 3, the drone beep on a convict below the player sounded like a shop above. The chain now scrapes at the last link. Only a nearby convict on the player's level has a ticking catch. A dropped warhead stays quiet at rest unless the fuse burns. Listen with `--fight=floor_beep,convict,loose_bomb`.
+- A split casing hisses within eight metres on the back and on the ground. The roll has a cooldown shared with dust and shake. The hard impact still sounds during that cooldown. Short overlapping jets die away when the shell disappears. `--fight=convict,split_bomb,bomb_boot,bomb_fire` checks the dirty blast, a split shell, a loose one and fire.
+- The launch and fall ride the shell. Freeing the shell at the flash cuts the motor at 0.75 seconds (`FLIES`). The street answers after 1.7 seconds (`FALLS`). A warhead left on the last floor sounds through concrete under the player (`--fight=bomb_up,bomb_over,bomb_below`).
+- `--fight=ammo_full,ammo_half,ammo_floor` follows the soldier's helmet and belts to the floor. A few links clack for half a load. Keep the cookoff's two random draws per pop. The same generator picks where the next cartridge flies.

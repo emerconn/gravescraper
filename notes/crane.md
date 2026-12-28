@@ -1,38 +1,68 @@
 ---
 paths:
-  - "game/lean.gd"
   - "game/crane.gd"
   - "game/mast.gd"
   - "game/crane_look.gd"
 ---
 
-# The floor that leans, and the one that hangs from a crane
+# The floor that hangs from a crane
 
-- **A floor that leans** (`lean.gd`; `arena.lean`, always there): the floor never moves. The city, the sky, the moon and the rain turn the other way, and so does what falls (`down`), so walls, paths, aiming and where friends are stay the same. Any code may ask for a lean: `lean.to(way, degrees)` goes there like a ship, with a third number the floor falls, `kick` hits the floor, and `gone` is where a crane has carried the floor to. `reset` puts the whole lean back, and a new floor does that automatically (`settle_in`). `far`, `way` and `pull` are how far, which way is downhill, and how hard. In the console: `tip 14`, on any floor under the sky.
-  - Every shader that paints something outside goes through `seen_at` and `out_there` (`LOOK` in `kaboom.gd`): paint in the city's own places, and only turn the paint where the paint is drawn. A new shader needs both, and to be in `inks` in `city.gd`, or the painted thing stays behind when the floor leans. Real things that stand in the city take `lean.laid` as a transform, as `mast.gd` does, and a zombie or player who falls into the street is in the city from then on (`out_of` and `seen` go from the player's floor to the city and back). What flies calls `lean.drift` in every step, so the flying thing stays in place among the towers while the player's floor turns away below, and what falls by separate code falls along `lean.down`, not `Vector3.DOWN`. From the player's grave no lean shows.
-  - What doesn't stay put is in a list at the top, from which angle: `LOOSE`, `BODIES`, `WALKERS`, `CRATES`, `RUNNERS`, `BRUTES`. `carries` takes over a zombie's step while the zombie slides. Zombies slide standing up and go limp only at the edge, a few at once (`later`), because thirty sliding ragdolls are more than a frame. A zombie who has slid all the way down comes back up on hands and feet (`fours`). The floor gets slippery for what physics moves (`slick`), and sleeping bodies are woken when the floor leans two degrees further, never all the time: that cost 2 ms a frame.
-  - People get seasick: the player's view and the crosshair stay level with the floor, `ROLL` is all that the player's head goes along, and the view movement slider takes the lean out of the city while the slope stays. Never turn the camera by the lean, but for the single look down the slope while the player hangs there (`PEERS`), and keep the lean playable with that slider at nothing.
-- **The crane** (`crane.gd`; `arena.crane`, null elsewhere): floor 7 always (`HOIST` in `floors.gd`), so everybody meets the crane, which is why there's only one way up to floor 7 (`one_way`), and about every other open floor from 13 on. The crane takes the floor off the tower and swings the floor out over the cemetery. `weigh` adds up who stands and lies where, `balance` leans the floor there, never further than `MOST`, and `lurch` lets the floor slip a little every few seconds. Nobody may go over the edge without the player, or the floor empties without a fight: so only while a corner is down (`falling`) the edge lets people out (`pours_out`), and only then anybody slides limp. Two chains are the player's: `strain` is a hit, anywhere along the two chains, with whatever the player aims (guns, arrows, V, the axe, explosions, the iron coffin's cannon and fist: `hits_wall` in `arena.gd`), but never a stray shot of a drone or the Apache, `gives` a second of groaning, `snap` the corner dropping. Then `hang_down`: all of that corner's railing goes in long pieces (`peel`), the winch slips once more (`slips_again`), and the winch heaves the floor up again. Railings also break under a pile that lies against the railing at `MOST`, which is how the floor gets rid of the dead, so nobody has to clean up. The dead stay and count, and rot only after the floor has landed.
-  - **The best seat is on the slope, looking down the slope.** From uphill of a post the player has one arm round the post (`hangs_at` in `lean.gd`: where the player hangs depends on where the player looks), and sees that hand, both boots, all the zombies going past, and the street. For that view there are posts close to each of the player's chains, no walls between the corners, nothing that stands still on a slope (whatever lies about is loose: `put_litter`), and no money before the drop is over (`holds_back`). With friends a drop is everybody's: one player is the bait and another shoots, so each player counts and is paid for all the zombies who went (`FELL` in `coop.gd`), a moment after the drop is over (`SUMS`), when all the falls have been reported. After a change to the drop, look at the drop from there.
-  - Holding on (`grip`, `take`, `drop_hold`): `nearest_grip` says what the player's left hand can reach, posts between the cells, where nobody walks, and every piece of railing, whose posts stay when the railing breaks (`slides_to`). F takes hold as soon as a chain groans, and the player's hand takes hold without F when the player would slide past something. In the middle of a drop (`is_dire`) only jump lets go: people run up to a post with W down and hammer at F, and the hand has to hold (`stale`). Nothing that slides may tear the player off, or holding on is no answer. Only a zombie who gets hold of the player's leg can (`clutch`), after five pulls, and a shot or V gets that zombie off. Some zombies hold on as well (`clings`) and come up the slope at the player (`hauls`).
-  - Nobody comes out of a grave here, or over the railing out of thin air: zombies come down the chains (`rope` in `enemy.gd`, `climbs_down`), are dropped from the arm, or come up through hatches, because the zombies hung under the floor all along. A zombie on a chain that goes, goes too.
-  - The way home takes a while: `floor_cleared` calls `home` first, which waits for a corner that is down, and comes again once the floor has landed and the chains are out of the way. All that time `arena.next` is still null, so ask `arena.is_cleared()` whether the fight is over. No chain goes any more then, and if the player dies nobody clears the floor.
-  - The chains go up like real chains (the user, 2026-12-27): once the floor is down, all four are loose ends (`whip`), and while the hook rises the links stay where the links lie until the links above pull. So the lower end drags over the floor to the middle and swings away. The points of a loose end are measured from the rigging, so `whip` takes off what the rigging has risen (`rose`).
-  - The sea of clouds has a hole around the crane (`crane` in `clouds.gd`), or nobody on floor 7 sees the crane.
-  - The first second of a drop belongs to the view: nobody at your leg, and piles of girders only pass you by, never from behind onto you.
-  - With friends, the player who leads says how the floor leans (`lean`) and when a chain goes. Each machine works out everything after that alone. What slides hurts only the zombies that hunt that machine's player, and only such zombies come down the chains.
+A crane takes the floor off the tower and swings the floor out over the cemetery (`arena.crane`, null elsewhere). The floor leans to where the weight is, and the player shoots one of two chains to drop a corner with the crowd on the corner. After a change, look at a drop from the best seat: at a post, looking down the slope.
 
-- `--fight=chain,kamikaze` follows a corner all the way back up. The groan gives a second to grab a post. A double horn means the winch has the load again. The dive scream belongs to the drone alone.
-
-- `--fight=chain,corner_paid` compares a falling corner empty and with a crowd. The shackle snaps where the chain goes, the floor drops under both boots. A single tally only after the winch horn and only with money owed. `hoisted` checks both players hear the break and the payout.
-
-- `--fight=heel_free,heel_lost` tests a kick after the first pull and losing the post after five pulls. `hull_slope` uses a straight wall to hear a sliding empty coffin strike once and come to rest.
+How the floor leans, who slides and how the player holds on is in [lean](lean.md).
 
 ## Files
 
 | File | What the file does |
 |---|---|
-| `game/lean.gd` | A floor that leans: the city, the moon, the rain and which way is down turn around the floor, and how everybody slides, claws a way up and holds on. |
 | `game/crane.gd` | The floor that hangs from a crane: what the floor weighs, the four chains, how zombies come down the chains, railings that break, what rolls and slides, being carried off and put back. |
 | `game/mast.gd` | The body of the crane, which stands in the city: the crane comes up on the floor before and goes down again on the floor after. |
 | `game/crane_look.gd` | What all of that is made of, box by box. |
+
+## The rules here
+
+- **Nobody goes over the edge without the player**, or the floor empties without a fight: only while a corner is down (`falling`) the edge lets people out (`pours_out` in `lean.gd`), and only then anybody slides limp.
+- **No stray shot may wear down a chain**: only what the player aims (`chain` in `hits_wall` in `arena.gd`), never a shot of a drone or the Apache.
+- **Ask `arena.is_cleared()`** whether the fight is over, not `arena.next`: `next` is still null until the floor is home.
+- **No enemy out of thin air**: nobody comes out of a grave here, or over the railing.
+
+## Which floors
+
+- **Which floors hang from a crane** (`HOIST`, `hoisted` in `floors.gd`): floor 7 always, so everybody meets the crane, which is why there's only one way up to floor 7 (`one_way`), and about every other open floor from 13 on.
+- **The sea of clouds has a hole** around the crane (`crane` in `clouds.gd`), or nobody on floor 7 sees the crane.
+
+## Weight
+
+- **The balance** (`weigh`, `balance` in `crane.gd`): `weigh` adds up who stands and lies where, and `balance` leans the floor there. Weight alone never leans the floor further than `MOST`. `lurch` lets the floor slip a little every few seconds.
+- **The dead stay and count** (`keeps`), and rot only after the floor has landed.
+- **Railings break under a pile** that lies against the railing at `MOST` (`press`, `rammed`). That is how the floor gets rid of the dead, so nobody has to clean up.
+
+## The chains, and a corner that drops
+
+- **Two chains are the player's** (`yours`), and the other two always hold. `strain` is a hit, anywhere along the two chains, with whatever the player aims: guns, arrows, V, the axe, explosions, the iron coffin's cannon and fist.
+- **The drop** (`gives`, `snap`, `hang_down`): a second of groaning, the corner drops, all of that corner's railing goes in long pieces (`peel`), the winch slips once more (`slips_again`), and the winch heaves the floor up again.
+- **The first second of a drop belongs to the view**: nobody at the player's leg (`catches` in `lean.gd`), and piles of girders only pass the player by, never from behind onto the player (`break_loose`).
+- **The best seat is on the slope, looking down the slope**, from uphill of a post. For that view there are posts close to each of the player's chains (`put_posts`), no walls between the corners, nothing that stands still on a slope (whatever lies about is loose: `put_litter`), and no money before the drop is over (`holds_back`).
+
+## How zombies come
+
+- **Three roads** (`ROADS`, `let_in` in `crane.gd`): down the chains (`rope` in `enemy.gd`, `climbs_down`), dropped from the arm (`let_fall`), or up through hatches, because the zombies hung under the floor all along.
+- **A zombie on a chain that goes, goes too** (`shaken_off`).
+
+## The way home
+
+- **Home takes a while** (`home`, `is_home`): `floor_cleared` calls `home` first, which waits for a corner that is down, and comes again once the floor has landed and the chains are out of the way. No chain goes any more then, and if the player dies nobody clears the floor.
+- **The chains go up like real chains** (`whip`; the user, 2026-12-27): once the floor is down, all four are loose ends, and while the hook rises the links stay where the links lie until the links above pull. So the lower end drags over the floor to the middle and swings away.
+- **Points of a loose end** are measured from the rigging, so `whip` takes off what the rigging has risen (`rose`).
+
+## With friends
+
+- **The player who leads** says how the floor leans (`lean`) and when a chain goes (`chain_goes`). Each machine works out everything after that alone.
+- **What slides hurts** only the zombies that hunt that machine's player, and only such zombies come down the chains.
+- **A drop is everybody's** (`FELL` in `coop.gd`, `SUMS`): one player is the bait and another shoots, so each player counts and is paid for all the zombies who went, a moment after the drop is over, when all the falls have been reported.
+
+## Sound
+
+- `--fight=chain,kamikaze` follows a corner all the way back up. The groan gives a second to grab a post. A double horn means the winch has the load again. The dive scream belongs to the drone alone.
+- `--fight=chain,corner_paid` compares a falling corner empty and with a crowd. The shackle snaps where the chain goes, the floor drops under both boots. A single tally only after the winch horn and only with money owed. `hoisted` checks both players hear the break and the payout.
+- `--fight=heel_free,heel_lost` tests a kick after the first pull and losing the post after five pulls. `hull_slope` uses a straight wall to hear a sliding empty coffin strike once and come to rest.

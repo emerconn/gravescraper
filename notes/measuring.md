@@ -1,0 +1,65 @@
+---
+paths:
+  - "test/film.mjs"
+  - "test/moments.gd"
+  - "test/spikes*.gd"
+  - "test/stopwatch.mjs"
+  - "test/compare.mjs"
+  - "test/sheet.*"
+  - "test/drawn.Dockerfile"
+---
+
+# Measuring: pictures of a moment, frame rates, and what made a frame slow
+
+The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every other frame also has a physics step. What makes the game fast or slow is in [speed](speed.md). All switches of `film.mjs` are at the top of `film.mjs`.
+
+## Which tool answers which question
+
+| Question | Command |
+|---|---|
+| How does the change look? | `node test/film.mjs scene.gd`, then read `reference/film.png`. A scene is a few lines: `put("walker", 0.0, 4.0)`, `await shot("name")` |
+| What changed in the picture, and in the frame rate? | `SIZE=1728x1080x2 OUT=/tmp/after node test/film.mjs test/moments.gd`, the same with `AT=<commit before> OUT=/tmp/before`, then `node test/compare.mjs /tmp/before /tmp/after sheet.png` |
+| What does the player get? | `VSYNC=1 PICTURES=0 SIZE=1728x1080x2 node test/film.mjs scene.gd`, with a fight that goes on for a while. Only the frames a second count then |
+| Which big moment makes one frame slow? | `SIZE=1728x1080x2 node test/film.mjs test/spikes.gd`, `test/spikes_bosses.gd`, `test/spikes_big.gd`, `test/spikes_crane.gd` |
+| Which function takes the time? | `node test/stopwatch.mjs scene.gd`, in Docker without a window |
+| How long does the app load? | `LOAD=1 node test/film.mjs scene.gd`, 2.8 seconds with prepared shaders |
+
+- **Windows:** frame rates need a window, and a window needs the user's word. While the file `no-windows` is in the shared `.git` folder, the processor draws the pictures in Docker (Mesa's llvmpipe, `test/drawn.Dockerfile`): the same pictures, 30 to 60 seconds for a moment at `SIZE=800x500x1`, but no frame rates. GitHub's Macs can't draw the game at all.
+- **Only one agent measures at a time**, in all worktrees together (a lock in the shared `.git` folder).
+
+## Trust a number only when
+
+- **The Mac has calmed down:** macOS holds every new app at 120 frames a second for two to three seconds, some 10 to 16 seconds after the start, with single frames of 14 to 27 ms, also on an empty floor. So wait 18 seconds first, as `moments.gd` and `spikes.gd` do.
+- **Both versions ran in the same hour, in turns:** the same version ran at 310 to 350 frames a second in the morning and at 225 in the evening. `BUILD=folder` and `WORK=folder` build two versions first, `RUNS=3` measures three times.
+- **The slow event is slow alone, too:** the long list of `spikes.gd` takes ten minutes and warms the Mac, so everything near the end looks slow (26 ms in the list, 6 ms alone). A single frame of 16 ms with a frame of 9 behind, at another place in each run, comes from macOS.
+- **The fight went on for a while:** once the four seconds of `moments.gd` looked fine while a long church fight fell from 120 to 89 frames.
+- **"busy" is under 100%.** Over 100% the numbers say more about other programs.
+
+## Read the output
+
+- **"late", "step" and the slowest frame** say more than the average. "scripts and physics" is the longest step of each second, not a usual step.
+- **`NOT IN THE WARM-UP`** (the engine's counters `PIPELINE_COMPILATIONS_...`): the graphics chip had to compile a program in the middle of the game. 13 ms here, but 0.6 seconds on every player's first evening with a new version. Draw the new thing in `warmup.gd`.
+- **"shaders made"** should be 0 while playing.
+- **Usual costs (2026-12-28):** the chip needs 3 to 5 of 8.3 ms, so the chip decides. A physics step in a fight takes 1.6 to 2.3 ms, three quarters of the step scripts. An enemy who walks costs 0.1 ms, the player 0.35 ms. So look for work that is done again although nothing changed.
+
+## Pictures that can be compared (`still`)
+
+- **Two runs of the same version give the same pixels:** every frame is a sixtieth of a second, every step has separate dice, clock and shaders begin at the same place (`again`), nothing runs on other threads, and each moment has a separate app. So every difference comes from the change, but one more die thrown in a fight already moves a zombie a little.
+- **The game asks `Steady` for the time** instead of the engine (`film.mjs` puts that file into the copy), and the pictures are drawn by hand (`force_draw`, 60 frames each, until fog and light have settled), because a window that nobody sees is never drawn. The engine still draws a frame unasked as soon as pictures wait to go to the chip, also with `render_loop_enabled` off, so times measured while drawing by hand count double.
+- **Two versions of the scripts without a window:** build a scene with `BUILD=folder`, then start the app in there with `--headless --audio-driver Dummy --fixed-fps 60 -- --still=1 --seed=1 --only=2`. Both versions play the same fight, a thousand steps in seconds, and the time between `physics_frame` and `process_frame` differs only by the work. When all body parts end at the same places, nothing moves differently.
+
+## After a change
+
+- **A new big moment** gets a line in `spikes.gd`, `spikes_bosses.gd` or `spikes_big.gd`. Run the scenes after changing effects.
+- **After changing effects or a fight,** compare before and after. Reference of 2026-12-28 at `SIZE=1728x1080x2`: 190 frames a second in an open fight without a limit, 168 in the church, and 116 to 120 with `VSYNC=1`.
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `test/film.mjs`, `test/drawn.Dockerfile` | Stages a moment and photographs the moment, in the real Mac app on the real graphics chip, or in Docker without a window. |
+| `test/moments.gd` | Nine moments, the same in every run to the last pixel, and what four of the moments cost. |
+| `test/spikes.gd`, `test/spikes_bosses.gd`, `test/spikes_big.gd`, `test/spikes_crane.gd` | Everything big in the game, and the slowest frame of each event. |
+| `test/stopwatch.mjs` | A stopwatch round every function, and the slowest functions in the slowest step of each event. |
+| `test/compare.mjs` | Two folders of pictures side by side, with how much each picture has changed and the numbers of both. |
+| `test/sheet.mjs`, `test/sheet.gd` | Lay pictures out on one page with a line of text over each. |

@@ -1,46 +1,91 @@
 ---
 paths:
   - "game/coop.gd"
-  - "game/net.gd"
-  - "game/host.gd"
-  - "game/door.gd"
   - "game/mate.gd"
   - "test/test_coop.gd"
 ---
 
-# Playing together
+# Playing together: what friends must see, and which machine moves what
 
-- **Playing together** (the top of `coop.gd` has the rules): `arena.coop` is null when the player plays alone, and nothing may cost anything then. Every living zombie belongs to the player the zombie hunts, `arena.player` always means the player at this machine, and on every other machine the zombie is a puppet: `_physics_process` off, showing a pose that comes over the line. What the player does to a zombie happens on the player's machine at once, whichever player the zombie belongs to; `step` compares the zombie with what the other machines know and tells the other machines. So a gun or an upgrade needs no co-op code, as long as the effect shows in health, lost pieces, being limp, frozen or reeling. Everything that isn't a zombie has to be told: `coop.net.tell` in the function that does the deed, a line in `hear` and a function named after the message (`hear_pit`), (for a sound, `play_for_all`), and `arena.quiet` around doing the deed again there, so the deed pays nobody and isn't told once more. What comes in is from another player's computer: check the message first in that function (`fits`). Never count zombies (`roll`), never bring back a dead zombie under the same `tag`, and tell changes, not totals. A new kind of zombie needs the following to be shared: the pose must be complete in `pack` (a parasite sends where each link is, so the parasite shows on a face, in a hand and on the floor alike), what a pose doesn't show goes in the two bytes of `shows` and comes out in `show_as`, `calm` says when the zombie may change hands, and `taken_over` leaves the zombie whole when the zombie had to change hands in the middle of something. What hurts zombies without a player's shot (acid, grates) does so only on one machine (`ours`, `mine`), or the damage would come once for each player. Friends have bodies (`elbow`): the player can't walk through a friend, and sprinting or dashing into a friend knocks the friend flat for two and a half seconds (`knocked` in `fall.gd`; the user), in which nothing hurts the friend. Nobody pauses the game for the other players: in the menu the player is `busy`, no key does anything, and no enemy hunts the player. Everything goes up the host's line to the internet, once for each friend, so never send more often: put new data in the message that goes out anyway. Messages may change freely, because only the same version plays together. A friend who joins in the middle gets everything a floor begins with from `given` in `arena.gd`, also on floor 1, and then how far each event is, from `state` and `hear_state`: anything new that begins with a floor belongs in both, with a scene in `amid`.
-- **Friends see everything the player does** (the user asked for exactly that), and nearly everything is sent without extra code, so test anything new in `shows` and look from a friend's side:
-  - Every `burst`, `spray` and `mark` in `arena.gd` is passed on, packed into some 20 bytes when the message goes out. What every machine works out alone (an explosion the machine has been told about, a zombie dying, the KABOOM, a shop) has to run in `only_here`, or friends would see the effect twice.
-  - Every part of the player's gun that isn't in the usual place, the player's hands off the gun and what the hands hold (`snap_hands` in `mate.gd`). A new item in the player's hands is a line in `LOOSE`.
-  - Everything the player has in the air (`snap_drones`): a new flying item is a word in `AIR`, a line in `in_air` in `smith.gd` and a look in `thing`.
-  - Holes, cuts and where a body goes that the player has shot or thrown (`wounded`, `sliced`, `pack_bodies` in `coop.gd`). Arrows and chains fly on every machine, and with `from_friend` arrows and chains do nothing there.
-  - What friends do shows `BEHIND` late, just as the friends' bodies do (`due`), or shots would come out of thin air ahead of the friend. A fight of 14 zombies is about 25 kB a second.
-- **One player hosts** (the user, 2026-12-27: no Cloudflare, one player's PC, and everybody else connects to that PC). PLAY WITH FRIENDS in the grave opens the room (`host.gd`) in that player's game, asks the router for a door (`door.gd`, some seconds, on a thread) and then copies the code. The friend copies the message with the code and presses JOIN WITH A COPIED CODE, and the friend's game starts again in that room, as the same tower. A player who plays alone has no open port and no thread. When the host leaves, everybody goes on alone, where everybody is.
-- **The code** is `grave-` and 31 letters (`writes` in `net.gd`): the host's address at home, the host's address on the internet, both with the port, the secret, and a letter that shows a typo or a missing piece. The friend's game tries the address at home for three seconds, then the address on the internet, in turns for 20 seconds. No third party is asked for anything, also not for the address: the router knows the address.
-- **What a home needs, so friends from elsewhere get in:** a router with UPnP switched on. The Mac or Windows asks once whether the game may take connections, and the player has to say yes (a new Mac also asks whether the game may look for devices at home). Where the router says no, or the provider gives several homes one address together, the grave says so, and only friends at home get in: then a friend should host. A player who has opened a port by hand (TCP 27414) says the address with `address 1.2.3.4` in the console, or `--host --address=1.2.3.4`. Friends who get the code learn the host's address on the internet, and the line isn't encrypted.
-- **The port may be open to the whole internet**, so `host.gd` trusts nobody before the secret (49 bits): 8 strangers at a time, 5 seconds each, 100 bytes, no answer. After the secret a friend can still be a changed game: messages have a longest length, a number for each second and a longest queue, and what makes no sense throws the player out for good (`throw_out`): the address stays out, except for players from the same home who were in the room before. The room passes every message on to everybody, so the host's game sees all the nonsense there is. **Never a `WebSocketPeer` where strangers can knock:** in Godot 4.8 the request `GET /`, `A:b`, `B:c`, `C:d` ends the whole game with `Index p_index = 2 is out of bounds`. And `bytes_to_var`, `decode_var` and `has_encoded_var` print an `ERROR` for each broken message, so the room passes messages on unread.
-- **A line that ends while something on the line is still unread takes the last words along** (also in Godot: status 3 and nothing to read). So a friend's game hangs up when the game hears "full", "old" or "gone", and the room waits for that.
-- **Silence only counts while this computer listens** (`looked` in `host.gd`): after a sleep or a long stall the host's room used to throw out the host's own game, and a friend led from then on.
-- **What a friend asks for is answered once in a message** (`asked` in `coop.gd`): a `state` is some 8 kB, and 300 questions in one message broke the host's own line.
-- **The door was tried against a real router program** (miniupnpd in a container, 2026-12-27): opening, a friend from outside, closing. A real router at home has not been tried yet.
-- **Only the same version plays together:** the first message says `Version.text()`, and host and friend both read the two numbers. Between two releases the commit is part of the version, so two builds of `main` don't play together either. The first message must never change, or nobody reads the numbers any more.
-- **Two games without a window:** `Gravescraper --headless -- --host` prints the code once the router has answered, and `Gravescraper --headless -- --join=grave-…` joins. As in two homes, with two containers that each have an address: `docker network create two`, then in one terminal `docker run --rm --network two -v "$PWD":/game godot-arm -- --host` and in the other `docker run --rm --network two -v "$PWD":/game godot-arm -- --join=grave-…`. Without a mouse the games stay in the menu, where the room works all the same. For a whole fight in two containers start `test/test_coop.gd` once in each (as in `test/coop.sh`, with the numbers 0 and 1 and the same port), with one shared folder as the last word.
-- **What only the leader knows** has to be told when the fact changes: after the bell was rung, friends had the old number of zombies still to come for two seconds and more, because only `born` brings the number.
-- **A friend may have sounds the player doesn't have yet.** A friend who has only just joined has hardly any sounds for some seconds (20 seconds on a busy test machine), but zombies hunt the friend already. So `play` tells the other machines what a zombie does before `play` asks whether the sound is made here.
-- **Friendly zombies** (`feud.gd`) are in `pals`, never in `roll`, so no floor waits for a friendly zombie. A friendly zombie never changes hands: the machine of the player who raised the friendly zombie moves the zombie, and everybody else sees a puppet. On the way there: `lifts` (a friend raises; the friend's machine only shows threads and bodies in the air), then `raised` or `born` as for any zombie, then `pal` (that zombie has changed sides), and `pal_falls` at the end. An enemy that fights a friendly zombie has to be on the same machine as the friendly zombie, or the two would fight in different places: `turns_on` takes the enemy over, and while an enemy has a `feud` the enemy isn't `calm` and nobody gets the enemy. Not an enemy in a friend's fist, and not for 1.5 seconds after a friend has taken the enemy, or two machines would pull the enemy to and fro. When a player leaves, that player's friendly zombies fall apart (`drop_mate`), and when only the line broke, the player tells the friends again (`pal_here`).
-- **Lamps that lightning has hit** are in `smashed` in `bolt.gd`. Everybody sees the bolt (`sky`), but a friend who came later had one lamp more than the others, now and then, until `state` told so.
-- **Only the dead can be cut in half**, and a death is told in the next `step`. The cut goes out after the death (`cuts`): when a message left in between, the cut came before the death, and the zombie stayed whole on friends' machines for good.
-- **A line that stops for a moment** (a tenth of a second is enough) put friends and zombies 1 to 3 m further in one frame, some 30 times a minute. Now friends and zombies hurry there (`catch_up` in `mate.gd`). In `climb` the test stops the line on purpose (`bad_line`); while the line doesn't stop, nobody ever jumps.
-- **Before you believe that two games see different things**, look whether a message was still on the way. For a day `same` in `test_coop.gd` seemed to find a zombie that only one game knew (`down`, `fight`, `join`), but in 1,500 births the other game had always heard of the zombie a moment later: a tide sets `arena.timer` to 0 when the tide begins, so the two seconds `same` had added to the timer kept no zombie away, and on a busy machine every look fell between a birth and the birth's message. Now `same` stops the clock (`STOPPED` in `rush.gd`) and every game's own zombies while `same` looks. With the clock stopped tides take longer to come, so make sure that there are zombies to compare (`more_come`): two empty floors are always the same.
+Up to four players in one tower, each in a separate game that shows the same fight. `arena.coop` is null when the player plays alone, and then nothing may cost anything. The top of `coop.gd` has the rules. How the games find each other, and what goes over the line, is in [host](host.md).
 
 ## Files
 
 | File | What the file does |
 |---|---|
-| `game/coop.gd` | Playing together: who moves which zombie, what everybody is told, who's down, going up, joining, starting again. |
-| `game/net.gd` | The line to the others: one message from each player 20 times a second, through the room of the host. And the code. |
-| `game/host.gd` | The room in the host's game: who is here, who gets in, and passing on what everybody sends. |
-| `game/door.gd` | The host's address at home and on the internet, and the door in the router between the two (UPnP). |
+| `game/coop.gd` | Playing together: which machine moves which zombie, what everybody is told, friends who are down, going up, joining, starting again. |
 | `game/mate.gd` | The other players as the player sees the other players, and how positions and turns are packed. |
+| `test/test_coop.gd` | Two or three games at once, for all co-op suites (`test/coop.sh`, [tests](tests.md)). |
+
+## A new thing that friends must see
+
+- **Step 1, look whether the effect shows on a zombie:** a gun or an upgrade needs no co-op code as long as the effect shows in health, lost pieces, being limp, frozen or reeling. `step` in `coop.gd` compares each zombie with what the friends know, and tells the friends the difference.
+- **Step 2, a new message for everything that isn't a zombie:** `arena.coop.net.tell("pit", [values])` in the function that does the deed, only if there is an `arena.coop` and `arena.quiet` is off. Then a line in `hear` (`coop.gd`) and a function named after the message (`hear_pit`).
+- **Step 3, check the message** (`fits`, first thing in `hear_pit`): the values come from another player's computer. Check kinds and ranges too, and do nothing if anything is wrong.
+- **Step 4, do the deed again inside `arena.quiet`** (`true` before, `false` after), so that the deed pays nobody and isn't told once more.
+- **Step 5, a deed that belongs to the friend's body** (a shot, an arrow, a throw): put the name into the `hear_later` line of `hear` and a branch into `reveal`. Then the deed shows `BEHIND` late, just as the friends' bodies do, or shots would come out of thin air ahead of the friend.
+- **Step 6, a sound:** `play_for_all` (`arena.gd`, `sounds.gd`). What a zombie says unprompted is a name in `SPOKEN` (`coop.gd`).
+- **Step 7, something in the player's hands:** a line in `LOOSE` (`mate.gd`), the place in `snap_hands` and the look in `loose_one`.
+- **Step 8, something in the air:** a word in `AIR` (`mate.gd`). What a gun throws gets a line in `in_air` and a look in `thing` (`smith.gd`), and what comes out of the pockets gets a line in `snap_drones` and a look in `take_drones` (`mate.gd`).
+- **Step 9, something that begins with a floor or changes during a floor:** a friend who joins in the middle gets everything a floor begins with from `given` in `arena.gd`, also on floor 1, and then how far each event is, from `state` and `hear_state` in `coop.gd`. The new thing belongs in both, with a scene in `amid` (`test_coop.gd`).
+- **Step 10, look from a friend's side:** test the new thing in `shows` (`test_coop.gd`). A new kind of zombie: see Zombies below.
+
+## The rules here
+
+- **Friends see everything the player does** (the user asked for exactly that). Nearly everything is sent without extra code: see What is sent without extra code.
+- **`arena.player` always means the player at this machine.** Other players are in `mates`.
+- **Never send more often** (`PACE` in `net.gd`): everything goes up the host's line to the internet, once for each friend. Put new data in the message that goes out anyway. A fight of 14 zombies is about 25 kB a second.
+- **Never count zombies** (`roll`): a list of living zombies keeps all machines in agreement, and `arena.alive` follows the list. Tell changes, not totals.
+- **Dead is final** (`dead`): never bring back a dead zombie under the same `tag`. A raised zombie is a new zombie.
+- **What hurts zombies without a player's shot** (acid, grates, fire) does so on one machine only (`is_ours` in `arena.gd`, `mine` in `coop.gd`), or the damage would come once for each player.
+- **What only the leader knows** has to be told when the fact changes. After the bell was rung, friends had the old number of zombies still to come for two seconds and more, because only `born` brings the number. So `ring` in `rush.gd` tells `wave` too.
+- **What every machine works out alone** runs in `only_here` (`arena.gd`): an explosion the machine has been told about, a zombie dying, the KABOOM, a shop. Otherwise friends see the bursts twice.
+- **Nobody pauses the game for the other players** (`busy`): in the menu no key does anything, and no enemy hunts the player.
+- **Messages may change freely**, because only the same version plays together. The one exception is the first message of a line ([host](host.md)).
+- **A question from a friend is answered once in a message** (`asked` in `coop.gd`): a `state` is some 8 kB, and many questions in one message broke the host's own line.
+
+## Zombies
+
+- **Every living zombie belongs to the player the zombie hunts** (`whose`): only that player's machine lets the zombie think. On every other machine the zombie is a puppet: `_physics_process` is off, and the zombie shows a pose that comes over the line (`show_puppet`).
+- **What the player does to a zombie happens on the player's machine at once**, whichever player the zombie belongs to. If the zombie then needs a step of the zombie's own (thrown, frozen, a leg lost), the player's machine takes the zombie over (`take`).
+- **A new kind of zombie** has to be complete in `pack`. What a pose doesn't show goes into the two bytes of `shows` and comes out in `show_as`. `calm` says when the zombie may change hands, and `taken_over` leaves the zombie whole when the zombie had to change hands in the middle of something.
+- **A kind that isn't made of the usual pieces** needs a separate pose: a parasite sends where each link is (`pack_links`, `links_of` in `leech.gd`), so the parasite shows on a face, in a hand and on the floor alike. Giants use `tell_pose` and `pose_of`.
+- **Only the dead can be cut in half** (`cuts`): a death is told in the next `step`, and the cut goes out after the death. When a message left in between, the cut came before the death, and the zombie stayed whole on friends' machines for good.
+- **Zombies hunt a friend who has only just joined**, and the friend's game has hardly any sounds for some seconds (20 on a busy machine). So `play` (`sounds.gd`) tells the other machines what a zombie does before `play` asks whether the sound is made here.
+- **After a stall friends and zombies hurry to the right place** (`catch_up` in `mate.gd`). A line that stops for a tenth of a second put friends and zombies 1 to 3 m further in one frame, some 30 times a minute.
+
+## Friends' bodies
+
+- **Friends are solid** (`elbow`, `coop.gd`): the player can't walk through a friend. Sprinting or dashing into a friend knocks the friend flat for two and a half seconds (`knocked` in `fall.gd`; the user), and nothing hurts the friend meanwhile.
+- **A friend's body copies the player's body** (`snap`, `take` in `mate.gd`): what the player's body does shows on the friend's body without extra code.
+
+## What is sent without extra code
+
+- **Bursts and marks:** every `burst`, `spray` and `mark` in `arena.gd` is passed on, packed into some 20 bytes when the message goes out (`pack_bits`).
+- **The gun and the hands** (`snap_hands`, `mate.gd`): every part of the gun that isn't in the usual place, the hands off the gun, and what the hands hold.
+- **What the player has in the air** (`snap_drones`, `mate.gd`).
+- **Wounds, cuts and where a body goes** that the player has shot or thrown (`wounded`, `sliced`, `pack_bodies` in `coop.gd`).
+- **Arrows and chains** fly on every machine. With `from_friend` arrows and chains do nothing there but fly.
+
+## Friendly zombies
+
+- **Friendly zombies** (`feud.gd`, see [rituals](rituals.md)) are in `pals`, never in `roll`, so no floor waits for a friendly zombie.
+- **A friendly zombie never changes hands:** the machine of the player who raised the friendly zombie moves the zombie, and everybody else sees a puppet.
+- **The messages of a raising:** `lifts` (a friend raises, and the player's machine only shows threads and bodies in the air), `raised` or `born` as for any zombie, `pal` (that zombie has changed sides), and `pal_falls` at the end.
+- **An enemy that fights a friendly zombie** has to be on the same machine as the friendly zombie, or the two would fight in different places. So `turns_on` takes the enemy over, and while an enemy has a `feud` the enemy isn't `calm` and nobody gets the enemy.
+- **`turns_on` refuses** an enemy in a friend's fist, and any enemy for 1.5 seconds after a friend has taken the enemy, or two machines would pull the enemy to and fro.
+- **When a player leaves**, that player's friendly zombies fall apart (`drop_mate`). When only the line broke, the player tells the friends about the friendly zombies again (`pal_here`).
+
+## Joining in the middle
+
+- **Lamps that lightning has hit** are in `smashed` (`bolt.gd`) and in `state`. Everybody sees the bolt (`sky`), but a friend who came later once had one lamp more than the others.
+- **What friends said before the state came** waits in `kept`, and is heard after the state.
+
+## Testing with friends
+
+- **Suites** are in [tests](tests.md). `shows` is for what one player does, `amid` for a friend who comes in the middle of an event, `climb` stops the line on purpose (`bad_line`): while the line doesn't stop, nobody ever jumps.
+- **Two games without a window:** `Gravescraper --headless -- --host` prints the code once the router has answered, and `Gravescraper --headless -- --join=grave-…` joins. Without a mouse the games stay in the menu, where the room works all the same.
+- **As in two homes**, with two containers that each have an address: `docker network create two`, then in one terminal `docker run --rm --network two -v "$PWD":/game godot-arm -- --host` and in the other `docker run --rm --network two -v "$PWD":/game godot-arm -- --join=grave-…`.
+- **A whole fight in two containers:** start `test/test_coop.gd` once in each (as in `test/coop.sh`, with the numbers 0 and 1 and the same port), with one shared folder as the last word.
+- **Before you believe that two games see different things**, look whether a message was still on the way. For a day `same` in `test_coop.gd` seemed to find a zombie that only one game knew, but the other game heard of the zombie a moment later. So `same` stops the clock (`arena.timer` over `STOPPED` in `rush.gd`) and every game's own zombies while `same` looks.
+- **With the clock stopped tides take longer to come**, so make sure that there are zombies to compare (`more_come`): two empty floors are always the same.
