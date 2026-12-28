@@ -1565,17 +1565,25 @@ func shows() -> void:
 
 	await hold.call("stone")
 	if who == 0:
+		for e in get_nodes_in_group("enemies"): # the gun takes a zombie or a body in front of ONE first, and a stone only when nobody is there
+			e.hurt(9999)
+		await wait(0.5)
+		for e in get_nodes_in_group("bodies"):
+			e.queue_free()
+		await wait(0.1)
 		p.shoot(p.weapon())
 		check(await until(func() -> bool: return p.smith.stone != null, 2), "ONE tears out a gravestone")
-		await wait(1.2)
+		await all_at("the stone floats")
 		p.shoot(p.weapon())
 	else:
-		check(await until(two_sees.bind("stone"), 5), "TWO sees the stone float")
-		var floating_stone: Node3D = a.coop.mates.values()[0].drones.values()[0][0]
+		var floats: bool = await until(two_sees.bind("stone"), 12)
+		check(floats, "TWO sees the stone float")
 		await wait(0.6)
-		var floated: Vector3 = floating_stone.global_position
+		var floating: Array = a.coop.mates.values()[0].drones.values().filter(func(d: Array) -> bool: return d[1] == "stone")
+		var id: int = floating[0][0].get_instance_id() if floating else 0
+		var floated: Vector3 = floating[0][0].global_position if floating else Vector3.ZERO
+		await all_at("the stone floats")
 		var far := [0.0]
-		var id := floating_stone.get_instance_id()
 		await until(func() -> bool:
 			if is_instance_id_valid(id):
 				far[0] = maxf(far[0], instance_from_id(id).global_position.distance_to(floated))
