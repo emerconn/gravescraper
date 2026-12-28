@@ -2,10 +2,13 @@ name: Run all tests
 
 # After every push to main, next to the build. Red means: fix the failure at once.
 # Also for a commit that isn't ready yet: push the commit to try/<something new>, and delete the branch when the run is done.
+# And for the release pull request, once the user takes the pull request out of draft (notes/releases.md).
 on:
   push:
     branches: [main, 'try/**']
     paths-ignore: ['notes/**', '*.md'] # what doesn't change the game needs no machines
+  pull_request:
+    types: [ready_for_review] # never opened or synchronize: a draft would start runs then
   workflow_dispatch:
 
 permissions:
@@ -46,20 +49,8 @@ jobs:
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1
-      - name: Get Godot from the cache
-        id: godot # what build.yml keeps
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: |
-            ~/godot
-            ~/.local/share/godot/export_templates
-          key: godot-${{ hashFiles('Dockerfile') }}
-      - name: Build Godot, if it changed
-        if: steps.godot.outputs.cache-hit != 'true'
-        run: |
-          docker build -t godot-arm - < Dockerfile
-          id=$(docker create godot-arm)
-          docker cp "$id":/usr/local/bin/godot ~/godot
+      - name: Get Godot
+        uses: ./.github/actions/godot
       # All of this group at once.
       - name: Run the tests
         env:

@@ -1,6 +1,7 @@
 // Nouns only: no comment, note, test message or text in the game may say a pronoun, because the user can't tell who or what a pronoun means.
 //   node test/check_words.mjs                 every pronoun in the repo, with the file and the line (part of the suite `notes`)
 //   node test/check_words.mjs game/edge.gd    only in these files
+// Without a file, also the first line of every commit that isn't on main yet and can still be changed: the word the line begins with, and pronouns.
 // The test looks at comments, at sentences in quotes, at Markdown, and at the names of variables and functions: no `over_it`, no `them`.
 import {execFileSync} from 'node:child_process';
 import {lstatSync, readFileSync} from 'node:fs';
@@ -75,7 +76,7 @@ export function texts(file, t) {
 if (import.meta.filename === process.argv[1]) {
 	const root = resolve(import.meta.dirname, '..'), asked = process.argv.slice(2).map(f => relative(root, resolve(f)));
 	process.chdir(root);
-	const ignored = /\.(uid|tscn|import|png|jpg)$|assetsignore|_headers$|^test\/check_words\.mjs$/;
+	const ignored = /\.(uid|tscn|import|png|jpg)$|assetsignore|_headers$|^test\/check_words\.mjs$|^CHANGELOG\.md$/; // the changelog is made of the commits
 	const files = asked.length ? asked : ['game', 'server', 'store', 'test', 'notes', '.github', '.codex', '.'].flatMap(d => list(d));
 	const alone = new Set(words.replaceAll("'", '_').split('|'));
 	let wrong = 0;
@@ -93,8 +94,18 @@ if (import.meta.filename === process.argv[1]) {
 			if (m[0].toLowerCase().split('_').some(part => alone.has(part)) && wrong++ < (process.env.ALL ? 1e9 : 40)) console.log(`FAIL words: ${f}:${t.slice(0, m.index).split('\n').length} has a name with a pronoun: ${m[0]}. Name the variable or function after a noun`);
 		}
 	}
+	if (!asked.length) {
+		for (const commit of commits()) {
+			if (!/^(feat|fix|chore|docs|test|ci|refactor)!?: /.test(commit) && ++wrong) console.log(`FAIL words: a commit has to begin with feat:, fix:, chore:, docs:, test:, ci: or refactor: (notes/releases.md, git commit --amend): ${commit}`);
+			if (pronouns(commit).length && ++wrong) console.log(`FAIL words: a commit says "${pronouns(commit).join('", "')}", and players may read the line. Write the noun: ${commit}`);
+		}
+	}
 	console.log(wrong ? `FAIL words: ${wrong} texts and names with pronouns` : 'PASS words: no pronoun in any comment, note, text or name');
 	process.exit(wrong ? 1 : 0);
+}
+// The first lines of the commits that aren't on main yet. GitHub's machines get no history and don't know main, so nothing is checked there.
+function commits() {
+	try { return execFileSync('git', ['log', '--format=%s', 'origin/main..HEAD'], {encoding: 'utf8', stdio: 'pipe'}).split('\n').filter(Boolean); } catch { return []; }
 }
 // Every file git knows or would take.
 function list(d) {

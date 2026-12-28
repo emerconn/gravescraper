@@ -1,0 +1,23 @@
+name: Get Godot
+description: Puts Godot where GODOT=~/godot ./build.sh and ./test.sh look for Godot, with the export templates
+runs:
+  using: composite
+  steps:
+    # Building the image takes over a minute, so keep what's needed from the image until the Dockerfile changes.
+    - name: Get Godot from the cache
+      id: godot
+      uses: actions/cache@v6.1.0
+      with:
+        path: |
+          ~/godot
+          ~/.local/share/godot/export_templates
+        key: godot-${{ hashFiles('Dockerfile') }}
+    - name: Build Godot, if Godot changed
+      if: steps.godot.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        docker build -t godot-arm - < Dockerfile
+        id=$(docker create godot-arm)
+        mkdir -p ~/.local/share/godot
+        docker cp "$id":/usr/local/bin/godot ~/godot
+        docker cp "$id":/root/.local/share/godot/export_templates ~/.local/share/godot/

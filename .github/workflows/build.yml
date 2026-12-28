@@ -1,18 +1,21 @@
 name: Build the game
 
 # Builds the apps from the newest main and keeps the apps for a week (Artifacts, at the bottom of a run's page). Then a Windows machine starts the Windows app.
+# The same for the release pull request, once the user takes the pull request out of draft (notes/releases.md).
 on:
   push:
     branches: [main]
     paths-ignore: ['notes/**', '*.md']
+  pull_request:
+    types: [ready_for_review] # never opened or synchronize: a draft would start runs then
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: build
-  cancel-in-progress: false # or agents that push often would keep stopping each other; only the newest waits in line
+concurrency: # on main a run always gets to the end, or agents that push often would keep stopping each other; only the newest waits in line
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env: # git warns about the default branch name otherwise
   GIT_CONFIG_COUNT: 1
@@ -26,23 +29,8 @@ jobs:
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1
-      # Building the image takes over a minute, so keep what's needed from the image until this file or the Dockerfile changes.
-      - name: Get Godot from the cache
-        id: godot
-        uses: actions/cache@v6.1.0
-        with:
-          path: |
-            ~/godot
-            ~/.local/share/godot/export_templates
-          key: godot-${{ hashFiles('Dockerfile') }}
-      - name: Build Godot, if it changed
-        if: steps.godot.outputs.cache-hit != 'true'
-        run: |
-          docker build -t godot-arm - < Dockerfile
-          id=$(docker create godot-arm)
-          mkdir -p ~/.local/share/godot
-          docker cp "$id":/usr/local/bin/godot ~/godot
-          docker cp "$id":/root/.local/share/godot/export_templates ~/.local/share/godot/
+      - name: Get Godot
+        uses: ./.github/actions/godot
       - name: Build the game
         run: FOR="Mac Windows Linux" GODOT=~/godot ./build.sh
       - name: Keep the Mac app
