@@ -406,7 +406,7 @@ func light_up(site: Node) -> void:
 		lamp.arena = arena
 		lamp.position = spots[0]
 		lamp.light_color = Color(Floors.theme(site.tower, site.number).lamp)
-		lamp.omni_range = Arena.LAMP_REACH * (0.8 if inside else 1.35)
+		lamp.omni_range = Arena.Builder.LAMP_REACH * (0.8 if inside else 1.35)
 		lamp.full = 3.2 if inside else 6.5 # out there the lamp is all the light there is
 		lamp.light_specular = 0.35
 		lamp.inside = inside

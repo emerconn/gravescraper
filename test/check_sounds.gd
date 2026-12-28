@@ -1221,7 +1221,7 @@ func encounter(a, which: String) -> bool:
 			a.timer = INF
 			p.position = a.by_stairs(0, 3)
 			if which == "leave_stairs":
-				a.build_stairs()
+				a.builder.build_stairs()
 				await frames(27)
 				assert("stone_step" in a.heard)
 			else:

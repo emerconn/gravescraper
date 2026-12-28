@@ -101,7 +101,7 @@ static func is_way_on(a: Node3D, c: Vector2i, side: Vector2i, level: int) -> boo
 # What stands there: a parapet, a kerb with a railing, a window or nothing at all. foot: where the floor ends.
 static func look_at_edge(a: Node3D, foot: Vector3, off: Vector3, level: int) -> Dictionary:
 	var along := off.cross(Vector3.UP)
-	var post: float = a.post_by(foot, off) if level == 0 else 99.0
+	var post: float = a.builder.post_by(foot, off) if level == 0 else 99.0
 	if absf(post) < LAMP:
 		foot -= along * (LAMP - absf(post)) * (signf(post) if post else 1.0)
 	var rim := foot + off * (Arena.PARAPET_W - 0.08 if level == 0 else 0.0)

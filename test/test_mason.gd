@@ -477,7 +477,7 @@ func dark(a, p) -> void:
 	await waits(20, func(): return a.alive >= 2)
 	check(a.alive >= 2, "two are up")
 	a.lower_next()
-	a.build_stairs()
+	a.builder.build_stairs()
 	await frames(140)
 	a.enter_next()
 	a.timer = 0.0

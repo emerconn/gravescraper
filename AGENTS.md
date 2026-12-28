@@ -57,7 +57,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 | Note | What the note is about | Files |
 |---|---|---|
-| [floors](notes/floors.md) | Floors: how a floor is planned, built, remembered and won | `arena` `floors` `mason` `memory` `vigil` `dressing` `shell` `rig` `vents` `goals` `flutter` `holes` `burrow` `blaze` |
+| [floors](notes/floors.md) | Floors: how a floor is planned, built, remembered and won | `arena` `builder` `floors` `mason` `memory` `vigil` `dressing` `shell` `rig` `vents` `goals` `flutter` `holes` `burrow` `blaze` |
 | [surfaces](notes/surfaces.md) | What everything solid looks like: the one shader for the world, and what floors and walls are laid out of | `boxes` `paint` `laid` `pools` `clots` `bleeds` |
 | [light](notes/light.md) | Light: lamps, windows, neon, shadows, bounce and fog. Read this before you add a light | `mist` `bounce` `mirror` `light.gdshaderinc` `around.gdshaderinc` |
 | [crane](notes/crane.md) | The floor that leans, and the one that hangs from a crane | `lean` `crane` `mast` `crane_look` |
@@ -96,7 +96,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **The player moves 60 times a second, and screens are faster.** `_process` shows the player's head and gun on the way from one step to the next (`shown`). Set where head and gun go in `_physics_process`, and never read `gun.transform` there as if the value were final.
 - **Pace** is deliberate, not run and gun: tense, a little more like real life, never hyperrealistic (the user, 2026-12-24). The player walks at 5 m/s, slower aside and backwards, walkers shuffle at under 2, runners nearly keep up, acid is slow enough to dodge, and reloading, aiming and swapping cost time. Keep the ratios when changing a speed.
 - **Sound** is generated in code on worker threads, and no recordings ship. Everything else about sound is in [SOUND.md](SOUND.md). `play` lets the looping sounds (`beam`, `gears`, `firefront`) go round once. A sound that should go on longer uses `sounds.play_on`: keep the returned player and `hush` that player, or the sound never stops.
-  - `game/sfx.gd` makes every sound on other threads: rebuilt from `shapes.gd`, or layered by hand, with volumes and effects. `game/sounds.gd` plays the sounds.
+  - `game/sfx.gd` makes every sound: rebuilt from `shapes.gd`, or layered by hand, with volumes and effects. `game/sounds.gd` plays the sounds.
   - `game/shapes.gd` has the measured shapes of real recordings. Written by `test/match_sounds.mjs`; never edit this file.
 
 ## Traps

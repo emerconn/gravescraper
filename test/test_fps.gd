@@ -473,7 +473,7 @@ func throws(a, p) -> void:
 	check(r.off == [-1.0, -1.0, -1.0], "and over the parapet, if the player aims at the top of the parapet %s" % [r.off])
 
 	# Up the stairs
-	a.open_stairs()
+	a.builder.open_stairs()
 	var ramp: Node = a.level.get_children()[-1]
 	var well: Rect2 = a.stairwell(1)
 	var step := Vector3(well.get_center().x, a.FLOOR_H / 2, well.get_center().y)
@@ -4170,7 +4170,7 @@ func two_ways(a, p) -> void:
 		a.timer = INF
 		var many: int = a.to_spawn
 		var brutes: int = a.rare.count("brute")
-		var lamps: int = a.level.find_children("*", "OmniLight3D", true, false).filter(func(l): return l.omni_range == a.LAMP_REACH).size()
+		var lamps: int = a.level.find_children("*", "OmniLight3D", true, false).filter(func(l): return l.omni_range == a.Builder.LAMP_REACH).size()
 		var pressed: bool = a.press_stand() != null
 		var kinds := {}
 		a.rare.clear()

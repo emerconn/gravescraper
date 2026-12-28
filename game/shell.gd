@@ -106,7 +106,7 @@ func top() -> float:
 
 # The wall above a parapet: posts, a lintel, and glass between the posts. r: where the parapet is, axis: which way the parapet runs.
 func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNumberGenerator, b: Arena.Mason.Site) -> void:
-	var rock: Material = Arena.rock_of(look)
+	var rock: Material = Arena.Builder.rock_of(look)
 	var c := r.get_center()
 	var long: float = r.size[axis]
 	var bays := maxi(roundi(long / BAY), 1)
@@ -645,7 +645,7 @@ func add_lamps(root: Node3D, _b: Arena.Mason.Site) -> void:
 	var hangs: bool = look.wall in ["crypt", "arch", "tank", "hedge"]
 	for at: Vector2i in Floors.shuffled(spots, "%d/%d/lamps" % [arena.tower_seed, number]):
 		var here: Vector3 = arena.cell_center(at.x, at.y)
-		if lamps.size() >= Arena.MOST_LAMPS or lamps.any(func(l: Dictionary) -> bool: return Vector2(l.at.x - here.x, l.at.z - here.z).length() < Arena.LAMP_REACH * 0.62):
+		if lamps.size() >= Arena.Builder.MOST_LAMPS or lamps.any(func(l: Dictionary) -> bool: return Vector2(l.at.x - here.x, l.at.z - here.z).length() < Arena.Builder.LAMP_REACH * 0.62):
 			continue
 		var size := Vector3(0.26, 0.36, 0.26) if hangs else Vector3(1.5, 0.07, 0.22) if rng.randf() < 0.5 else Vector3(0.22, 0.07, 1.5)
 		var high := 3.05 if hangs else Arena.WALL_H - 0.12
@@ -662,7 +662,7 @@ func add_lamps(root: Node3D, _b: Arena.Mason.Site) -> void:
 		light.position = here + Vector3.UP * (high - 0.45)
 		light.light_color = Color(look.lamp)
 		light.light_energy = LIT
-		light.omni_range = Arena.LAMP_REACH * 0.85
+		light.omni_range = Arena.Builder.LAMP_REACH * 0.85
 		root.add_child(light)
 		var mood: String = "dead" if arena.unlit else "flickers" if rng.randf() < 0.24 else "candle" if hangs else "on"
 		lamps.append({at = here, cell = at, light = light, on = shine, off = dead, mood = mood, t = rng.randf() * 9, lit = true})

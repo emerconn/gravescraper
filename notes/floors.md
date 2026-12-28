@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/arena.gd"
+  - "game/builder.gd"
   - "game/floors.gd"
   - "game/mason.gd"
   - "game/memory.gd"
@@ -73,8 +74,9 @@ paths:
 
 | File | What the file does |
 |---|---|
-| `game/arena.gd` | Main script: builds floors and stairs, runs waves, pausing, effects. Root of `arena.tscn`. |
+| `game/arena.gd` | Main script: runs waves, going from floor to floor, pausing, money, effects. Root of `arena.tscn`. |
 | `game/floors.gd` | Generates each floor's map from tower seed + floor number. Themes, plans and sizes live here. |
+| `game/builder.gd` | What stands on a floor: slabs, parapets, lamps, stairs, graves, ammo and mystery box, and laying out the dressing. `mason.gd` calls each part. |
 | `game/mason.gd` | Builds floors a little each frame, over the player or under the player while the player fights, and throws floors away the same way. |
 | `game/memory.gd` | What the tower remembers of the floors the player left, and how a floor comes back: broken things, blood, the dead as the bodies lay, coffins, the lamps out. |
 | `game/vigil.gd` | The fight on a floor you've come back to in the dark: who gets up when, who comes nearer while you can't see, and the one in the coffin. |

@@ -1980,7 +1980,7 @@ func opens_up() -> void:
 		return
 	lamp(arena.stairs_foot() + Vector3.UP * 2.7, Color("ff9438"), 7.0, 17.0)
 	arena.lower_next()
-	arena.build_stairs()
+	arena.builder.build_stairs()
 	arena.play("stairs_below")
 	arena.hud.announce("THE STAIRS\nGet back up to %d" % (arena.wave + 1))
 
@@ -2121,7 +2121,7 @@ func pays_off() -> void:
 # --- Your grave ---
 
 func opens_grave() -> void:
-	tomb = arena.grave(goal.at + Vector3.UP * 0.02, false, false, hash([arena.tower_seed, arena.wave, fallen]))
+	tomb = arena.builder.grave(goal.at + Vector3.UP * 0.02, false, false, hash([arena.tower_seed, arena.wave, fallen]))
 	tomb.rotation.y = 0.0
 	tomb.scale = Vector3.ONE
 	arena.level.add_child(tomb)

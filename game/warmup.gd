@@ -180,7 +180,7 @@ func _ready() -> void:
 		smoke.emitting = true
 	for m in Collapse.samples():
 		all.add_child(m)
-	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), arena.ground_of(1), Arena.rock_of(Floors.theme(arena.tower_seed, 1)), arena.moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
+	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), arena.builder.ground_of(1), Arena.Builder.rock_of(Floors.theme(arena.tower_seed, 1)), arena.moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:
 		all.add_child(Arena.mesh_box(Vector3.ONE, look, Vector3.LEFT))
 	var pane := MultiMeshInstance3D.new() # a window, and a glass roof
 	pane.multimesh = Chain.copies(1, Color(0.6, 0.8, 0.9, 0.3))
@@ -188,7 +188,7 @@ func _ready() -> void:
 	pane.material_override = Shell.glass_look()
 	all.add_child(pane)
 	Arena.batch(all, [[Transform3D.IDENTITY, Vector3.ONE, Dressing.new({}, 0).glass("a8d8c0", 0.16)]])
-	all.add_child(Holes.sample(Arena.rock_of(Floors.THEMES[0]))) # a wall with holes
+	all.add_child(Holes.sample(Arena.Builder.rock_of(Floors.THEMES[0]))) # a wall with holes
 	all.add_child(Blaze.sample())
 	all.add_child(Horde.sample())
 	for worn: bool in [false, true]: # what hangs in the wind

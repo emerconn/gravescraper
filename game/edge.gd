@@ -207,7 +207,7 @@ func is_way_on(c: Vector2i, way: Vector2i, no: int) -> bool:
 
 # What stands there, and whether there's nothing but air behind the edge.
 func look_at_edge(at: Vector3, out: Vector3) -> Dictionary:
-	var post: float = arena.post_by(at, out)
+	var post: float = arena.builder.post_by(at, out)
 	if absf(post) < POST: # past the lamp post, and not through the post
 		at -= out.cross(Vector3.UP) * (POST - absf(post)) * (signf(post) if post else 1.0)
 		var c := Vector2i(floori((at.x - out.x * 0.3) / Arena.CELL), floori((at.z - out.z * 0.3) / Arena.CELL))
@@ -252,7 +252,7 @@ func holds_at(at: float) -> bool:
 
 # The same for a zombie who stands or lies on the stone: not where a lamp is.
 func has_room(at: float) -> bool:
-	return holds_at(at) and (floor_no != 0 or absf(arena.post_by(top(at), off)) > POST / 2)
+	return holds_at(at) and (floor_no != 0 or absf(arena.builder.post_by(top(at), off)) > POST / 2)
 
 func cell_at(at: float) -> Vector2i:
 	var p := foot + along * at - off * 0.3

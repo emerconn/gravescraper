@@ -81,7 +81,7 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 		for r: Rect2 in [Rect2(whole.position, Vector2(out.position.x - whole.position.x, whole.size.y)), Rect2(out.end.x, whole.position.y, whole.end.x - out.end.x, whole.size.y),
 				Rect2(out.position.x, whole.position.y, out.size.x, out.position.y - whole.position.y), Rect2(out.position.x, out.end.y, out.size.x, whole.end.y - out.end.y)]:
 			if r.size.x > 0.01 and r.size.y > 0.01:
-				arena.slab(patches(arena), r, look)
+				arena.builder.slab(patches(arena), r, look)
 		arena.map[c] = " "
 		arena.grid.set_point_solid(c)
 		arena.box(patches(arena), middle + Vector3.UP * Arena.FLOOR_H / 2, Vector3(Arena.CELL, Arena.FLOOR_H, Arena.CELL), null, Arena.FENCE)

@@ -264,7 +264,7 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 				glass.material_override = arena.slate
 			get_parent().add_child(glass)
 			if i % 3 == 0:
-				arena.add_light(get_parent(), at + Vector3.UP * 3.6, look, glass)
+				arena.builder.add_light(get_parent(), at + Vector3.UP * 3.6, look, glass)
 				if get_parent().get_child(-1) is OmniLight3D: # not on a floor you've come back to
 					lit.append(get_parent().get_child(-1))
 			else:

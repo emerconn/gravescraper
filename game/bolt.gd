@@ -658,7 +658,7 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 	env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(PALE * 0.55, now * seen * 0.6)
 	if now * seen > STARK: # the stark film has all the contrast there is. More contrast here would turn dark brown into red first
 		env.adjustment_contrast = 1.0
-		env.adjustment_saturation = 1.0 # arena.gd sets both again sixty times a second
+		env.adjustment_saturation = 1.0 # sounds.gd (drain) sets both again sixty times a second
 		env.adjustment_color_correction = city.film.stock[city.Film.STARK]
 	if level * shown > 0 and way:
 		moon.basis = Basis.looking_at(-way)

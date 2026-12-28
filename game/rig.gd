@@ -378,9 +378,9 @@ func build(top: Node3D, b: Arena.Mason.Site) -> void:
 	if rig.holes and rig.kind != "stacks":
 		derrick(rig.holes[0])
 	if b.tired(): await b.go
-	await arena.batch_slowly(top, boxes, b)
+	await arena.builder.batch_slowly(top, boxes, b)
 	await hangs.hang(top, b)
-	await arena.batch_slowly(under, lower, b)
+	await arena.builder.batch_slowly(under, lower, b)
 	boxes.clear()
 	lower.clear()
 

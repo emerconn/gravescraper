@@ -461,7 +461,7 @@ func furnish(n: int) -> void:
 			return
 		match w.kind:
 			"stairs": hang_stairs(root, n)
-			"slab": lay_slab(root, w, arena.ground_of(n + 1))
+			"slab": lay_slab(root, w, arena.builder.ground_of(n + 1))
 			"drop": heap(root, w)
 	if n == 1 and not wayout:
 		wayout = Wayout.new(self, plans[1].ways[0])
@@ -781,7 +781,7 @@ func tear(root: Node3D, out: Rect2) -> void:
 			var whole := Rect2(shape.position.x - size.x / 2, shape.position.z - size.z / 2, size.x, size.z)
 			if not whole.intersects(out.grow(-0.02)):
 				continue
-			var look: Material = arena.ground_of(maxi(arena.wave, 1))
+			var look: Material = arena.builder.ground_of(maxi(arena.wave, 1))
 			shape.disabled = true
 			for m in body.get_parent().get_children():
 				if m is MeshInstance3D and m.position.is_equal_approx(shape.position) and m.mesh is BoxMesh and m.mesh.size.is_equal_approx(size):
@@ -791,7 +791,7 @@ func tear(root: Node3D, out: Rect2) -> void:
 			for r: Rect2 in [Rect2(whole.position, Vector2(cut.position.x - whole.position.x, whole.size.y)), Rect2(cut.end.x, whole.position.y, whole.end.x - cut.end.x, whole.size.y),
 					Rect2(cut.position.x, whole.position.y, cut.size.x, cut.position.y - whole.position.y), Rect2(cut.position.x, cut.end.y, cut.size.x, whole.end.y - cut.end.y)]:
 				if r.size.x > 0.01 and r.size.y > 0.01:
-					arena.slab(patches(root), r, look)
+					arena.builder.slab(patches(root), r, look)
 	for m in root.get_children(): # the steps that rose to close the hole
 		if m is MeshInstance3D and m.is_in_group("over_hole") and out.has_point(Vector2(m.position.x, m.position.z)):
 			m.hide()

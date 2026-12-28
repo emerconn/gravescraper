@@ -6,6 +6,19 @@ const Paint := preload("res://game/paint.gd")
 const Laid := Paint.Laid
 const CHAR := Color("2a2220") # what's left of the colours of a body burnt black
 
+# Physics layers
+const WORLD := 1
+const PLAYER := 2
+const ENEMY := 4
+const BODY := 16 # ragdoll torsos, so torsos bump into each other
+const DEAD := 32 # bodies and loose parts: shots tear bodies and parts up and go on
+const ROOF := 64 # ceilings (shell.gd). Only what moves or shoots meets ceilings: looking up at the sky doesn't
+const GRATE := 128 # walkways (rig.gd): the player stands on walkways, and sees and shoots through walkways
+const SOLID := WORLD | GRATE # whatever can be stood on
+const FENCE := 8 # invisible: keeps everyone on the tower but lets shots out
+const RAILS := 256 # the railings of walkways, as high as the railings look. The fences there are taller, and only stop bodies that walk
+const AIR := SOLID | RAILS # what's in the way of everything that flies
+
 # Making materials and meshes anew for every zombie and shot caused stutters. Don't change a shared material or mesh: duplicate() the material or mesh first.
 static var boxes := {}
 static var mattes := {}
@@ -75,6 +88,22 @@ static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshIn
 	if mat is Paint and mat.emission_energy_multiplier > 1.0 and mat.emission != Color.BLACK: # or a lamp would stand in the lamp's own light
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
+
+# Something solid. No material makes the box invisible.
+static func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD) -> void:
+	var body: StaticBody3D = root.get_node_or_null("solid%d" % layer) # one body for the whole floor, or moving the floor takes long
+	if not body:
+		body = StaticBody3D.new()
+		body.name = "solid%d" % layer
+		body.collision_layer = layer
+		root.add_child(body)
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	shape.position = at
+	body.add_child(shape)
+	if mat:
+		root.add_child(mesh_box(size, mat, at))
 
 # Every box under a node, as [where, size, material].
 static func gather(root: Node3D, into: Array) -> void:

@@ -292,7 +292,7 @@ class Site extends Node:
 		for at: Vector2i in arena.memory.which(Floors.area(tower, number), note.get("crates", PackedByteArray())):
 			map[at] = "."
 		var look := Floors.theme(tower, number)
-		var ground: Arena.Paint = arena.ground_of(number)
+		var ground: Arena.Paint = arena.builder.ground_of(number)
 		if tired(): await go
 		ground = ground.duplicate()
 		self.ground = ground
@@ -306,9 +306,9 @@ class Site extends Node:
 					torn[at] = "O"
 		# Leave a hole for the stairs coming up. In small slabs, because only a few lamps can light each.
 		for r: Rect2i in Arena.pieces(torn, ".#cPSHD/", 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
-			arena.slab(root, Rect2(r.position * Arena.CELL, r.size * Arena.CELL), ground)
+			arena.builder.slab(root, Rect2(r.position * Arena.CELL, r.size * Arena.CELL), ground)
 		if number > 1 and note and not how.has("open"): # the stairs you came up by are the floor by now
-			arena.slab(root, Arena.stairwell(number - 1), ground)
+			arena.builder.slab(root, Arena.stairwell(number - 1), ground)
 		if tired(): await go
 		var inside: Shell = null
 		if Floors.is_inside(tower, number):
@@ -325,7 +325,7 @@ class Site extends Node:
 		var hoisted := Floors.plan_of(tower, number) == "crane" # the crane floor has railings and lamps from crane.gd
 		var posts: Array[Vector3] = []
 		if not hoisted:
-			posts = await arena.add_edges(root, plan, look, inside, frame, self)
+			posts = await arena.builder.add_edges(root, plan, look, inside, frame, self)
 		if frame:
 			await frame.build(root, self)
 		# dress() makes the bare boxes look like something.
@@ -339,7 +339,7 @@ class Site extends Node:
 				arena.player.position = arena.cell_center(at.x, at.y)
 			elif plan[at] == "H" and note.get("medkit", true):
 				var up_there: Array = frame.rig.nodes.filter(func(c: Vector2i) -> bool: return Vector3i(c.x, 1, c.y) in frame.rig.decks) if frame else []
-				arena.add_pickup(root, arena.cell_center(at.x, at.y) if not up_there else arena.cell_center(up_there[-1].x, up_there[-1].y) + Vector3.UP * Rig.HIGH) # something to go up for
+				arena.builder.add_pickup(root, arena.cell_center(at.x, at.y) if not up_there else arena.cell_center(up_there[-1].x, up_there[-1].y) + Vector3.UP * Rig.HIGH) # something to go up for
 				if how.has("dark"): # the player has to find the medkit
 					for m: MeshInstance3D in root.get_child(-1).get_children():
 						m.material_override = Arena.glow(Color("a01822"), 0.25)
@@ -349,10 +349,10 @@ class Site extends Node:
 			await inside.add_lamps(root, self)
 			lamps.assign(inside.lamps.map(func(l: Dictionary) -> Vector3: return l.light.position))
 		elif not hoisted:
-			arena.add_lamps(root, plan, look, posts, number)
+			arena.builder.add_lamps(root, plan, look, posts, number)
 		if tired(): await go
 		var falls: bool = how.has("holes") # the tower is coming down, and nothing may stand in the way (collapse.gd)
-		var taken: Dictionary = arena.add_shops(root, plan, number) if not falls else {}
+		var taken: Dictionary = arena.builder.add_shops(root, plan, number) if not falls else {}
 		if how.has("dark"): # nothing is for sale down there
 			for s in root.get_children():
 				if s is Arena.Shop:
@@ -381,7 +381,7 @@ class Site extends Node:
 			arena.memory.break_again(self, inside)
 		built = true
 		await go
-		await arena.dress(root, torn, look, number, taken, inside, self)
+		await arena.builder.dress(root, torn, look, number, taken, inside, self)
 		root.set_meta("dressed", true) # and walls may break (holes.gd)
 		if note:
 			await arena.memory.haunt(self)

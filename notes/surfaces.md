@@ -35,7 +35,7 @@ paths:
 
 | File | What the file does |
 |---|---|
-| `game/boxes.gd` | The boxes everything is built of: meshes and materials that everybody shares, and many boxes drawn as one thing. `arena.gd` extends the file, so the whole game says `Arena.mesh_box`, `Arena.glow` and `Arena.batch`. |
+| `game/boxes.gd` | The boxes everything is built of: solid boxes, what each layer stops, meshes and materials that everybody shares, and many boxes drawn as one thing. `arena.gd` extends the file, so the whole game says `Arena.mesh_box`, `Arena.glow` and `Arena.batch`. |
 | `game/paint.gd` | The material everything solid is made of, and the material's shader. |
 | `game/light.gdshaderinc` | Colours as on the screen into light, and back. In every shader. |
 | `game/laid.gd` | What each floor and wall is laid out of, block by block, drawn once by the graphics chip. |

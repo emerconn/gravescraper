@@ -1,6 +1,6 @@
 extends RefCounted
 # Makes each theme look like somewhere. Walls and crates get a builder each, and open floor gets clutter you can walk over.
-# Everything here is only for show and stays inside the cells of the wall or crate; collision is made in arena.gd.
+# Everything here is only for show and stays inside the cells of the wall or crate; collision is made in builder.gd.
 
 const Arena := preload("res://game/arena.gd")
 const H := 4.0 # walls

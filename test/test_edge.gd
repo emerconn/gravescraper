@@ -145,7 +145,7 @@ func past_lamps(a, p) -> void:
 					var e: Dictionary = p.edge.find(foot - out * 0.3 + out.cross(Vector3.UP) * off, out)
 					if e:
 						found += 1
-						if absf(a.post_by(e.foot, out)) < p.edge.POST - 0.01:
+						if absf(a.builder.post_by(e.foot, out)) < p.edge.POST - 0.01:
 							through.append([n, post, off])
 	check(asked > 10 and found > asked / 2 and through.is_empty(), "beside a lamp there's still a way over the edge (%d of %d), and never through the lamp %s" % [found, asked, through])
 	a.go_to_floor(1)
