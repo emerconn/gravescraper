@@ -795,7 +795,7 @@ func apply() -> void:
 	env.ambient_light_color = Film.toned(now.light, tone, 0.7 * up).lerp(Color("ff8a4a"), fire * 0.55).lerp(Color("ffd9a8"), glare)
 	env.ambient_light_energy = 0.24 * lerpf(1, airy, up * (1 - gloom)) * (1 - dusk * lerpf(0.68, 0.3, cover)) * (1 - cover * 0.45) * (1 - gloom * 0.3) * (1 - out * 0.35) + fire * 0.12 + glare * 0.5
 	# Too much light for the player's eyes: who looks at the flash sees nothing but white, and who looks away a glaring roof with hard shadows.
-	env.tonemap_exposure = pow(2, glare * lerpf(1.6, 6.0, smoothstep(-0.3, 0.6, -arena.player.camera.global_basis.z.dot(kaboom.way))) * (1 - cover * 0.4))
+	env.tonemap_exposure = pow(2, glare * lerpf(1.6, 6.0, smoothstep(-0.3, 0.6, -arena.player.camera.global_basis.z.dot(kaboom.way))) * (1 - cover * 0.4)) if glare > 0 else 1.0
 	env.adjustment_color_correction = film.here if not below else film.stock[Film.YOURS]
 	env.adjustment_brightness = lerpf(1, dim, up) * (1 + glare * 0.6) * (1 - 0.3 * arena.debt.still * up)
 	# There's only one light for all of the outside. The fire has the light first, low and long, and then the moon gets the light back.
