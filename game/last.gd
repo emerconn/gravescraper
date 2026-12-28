@@ -1841,8 +1841,8 @@ func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false, on_pur
 		if old:
 			arena.mason.clear_away(old)
 	arena.coffins.clear()
-	arena.splat_count = 0
-	arena.splats.multimesh.visible_instance_count = 0
+	arena.stains.splat_count = 0
+	arena.stains.splats.multimesh.visible_instance_count = 0
 	arena.timer = 4.0
 	for kit: Node3D in arena.get_tree().get_nodes_in_group("pickups"): # nothing down there is worth falling for
 		if arena.level.is_ancestor_of(kit):

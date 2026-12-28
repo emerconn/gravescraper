@@ -1608,7 +1608,7 @@ func fall_off(l: Link) -> RigidBody3D:
 	for s in l.heads:
 		all.append(s.i)
 	for k in 2:
-		arena.drip(l.at + Vector3(randfn(0, 0.3), 0, randfn(0, 0.3)), 0.6)
+		arena.stains.drip(l.at + Vector3(randfn(0, 0.3), 0, randfn(0, 0.3)), 0.6)
 	return come_off(all, away() * randf_range(1, 2.5) + l.frame.x * randf_range(-2, 2) + Vector3.UP * randf_range(1.5, 3.5))
 
 func come_off(which: Array, speed_now: Vector3) -> RigidBody3D:

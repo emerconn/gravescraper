@@ -794,7 +794,7 @@ func charges(a, p) -> void:
 	cell = a.map.find_key("c")
 	var low: float = a.level.position.y
 	var top: Vector3 = a.cell_center(cell.x, cell.y) + Vector3.UP * (low + a.CRATE_H)
-	var mark := func(size: float, off: Vector3) -> float: return a.fit(Transform3D(Basis.from_scale(Vector3(size, 1, size)), top + off))
+	var mark := func(size: float, off: Vector3) -> float: return a.stains.fit(Transform3D(Basis.from_scale(Vector3(size, 1, size)), top + off))
 	check(mark.call(1.5, Vector3.ZERO) == 1 and mark.call(1.5, Vector3(0.6, 0, 0)) < 0.7 and mark.call(1.5, Vector3(0.6, 0, 0)) > 0.2 and mark.call(1.5, Vector3.UP) == 0, "blood and soot never stick out into the air past an edge")
 	var lump = a.gib_body(a.mesh_box(Vector3.ONE * 0.2, a.bone), Transform3D(Basis(), top + Vector3.UP * 0.11), AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2), Vector3.ZERO, a.bone)
 	lump.angular_velocity = Vector3.ZERO
@@ -4730,9 +4730,9 @@ func gore() -> void:
 	clear(a)
 	var pools = a.pools
 	var there := Vector3(18, 0, 16)
-	var had: Array = [pools.fell.size(), a.splat_count]
+	var had: Array = [pools.fell.size(), a.stains.splat_count]
 	a.splat(there, Vector3.UP, 0.8)
-	check(pools.fell.size() == had[0] + 1 and a.splat_count == had[1], "blood on the floor goes into the picture of the floor")
+	check(pools.fell.size() == had[0] + 1 and a.stains.splat_count == had[1], "blood on the floor goes into the picture of the floor")
 	a.city.raise_to(a.floor_y(a.wave), a.ground_plan(a.tower_seed, a.wave, 99))
 	var hangs: int = a.bleeds.hung.get(a.wave, 0)
 	for i in 30:
@@ -4751,12 +4751,12 @@ func gore() -> void:
 	falls.t = falls.ENDS
 	await frames(3)
 	check(not is_instance_valid(falls), "and stops")
-	had = [pools.fell.size() - 1, a.splat_count]
+	had = [pools.fell.size() - 1, a.stains.splat_count]
 	a.splat(there, Vector3.UP, 0.8, a.SOOT, 1.0)
 	a.splat(there, Vector3.UP, 0.8, Color("5d8a1a"), 1.0)
 	a.splat(there + Vector3.UP, Vector3.RIGHT, 0.4)
 	a.splat(there + Vector3.UP, Vector3.UP, 0.4)
-	check(pools.fell.size() == had[0] + 1 and a.splat_count == had[1] + 4, "soot, acid and blood on walls and crates are stains as before")
+	check(pools.fell.size() == had[0] + 1 and a.stains.splat_count == had[1] + 4, "soot, acid and blood on walls and crates are stains as before")
 	for k in 12:
 		a.splat(there + Vector3(randfn(0, 0.4), 0, randfn(0, 0.4)), Vector3.UP, 0.8)
 	stand_at(a, p, there + Vector3(0, 0.05, 1.5))

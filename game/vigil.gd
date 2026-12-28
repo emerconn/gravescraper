@@ -245,7 +245,7 @@ func steal(many := 1) -> void:
 		moved[e] = moved.get(e, 0) + 1
 		hauled(e, torso + way * far, way)
 		for k in int(far / 0.35):
-			arena.drip(torso + way * k * 0.35 + Vector3(randfn(0, 0.12), 0.3, randfn(0, 0.12)), 0.62)
+			arena.stains.drip(torso + way * k * 0.35 + Vector3(randfn(0, 0.12), 0.3, randfn(0, 0.12)), 0.62)
 		arena.play("blood_trail", torso + way * far, 0.9)
 		many -= 1
 		if many <= 0:

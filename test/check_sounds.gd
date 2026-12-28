@@ -2698,8 +2698,8 @@ func encounter(a, which: String) -> bool:
 			assert("cannon_brass" not in a.heard)
 		"blood":
 			var at: Vector3 = p.position + Vector3.UP
-			a.blood_lands(at, Vector3.RIGHT, 2.6)
-			a.blood_lands(at, Vector3.UP, 0.15)
+			a.stains.blood_lands(at, Vector3.RIGHT, 2.6)
+			a.stains.blood_lands(at, Vector3.UP, 0.15)
 			assert("blood_floor" not in a.heard)
 			for i in 3:
 				a.play("gore", at)

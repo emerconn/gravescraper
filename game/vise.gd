@@ -79,7 +79,7 @@ func step(delta: float) -> void:
 	if notch < 3 and t > NOTCHES[notch] and (foe.parts or by >= 0):
 		closes()
 	if notch > 0 and randf() < delta * 5 * notch: # the blood runs out between the hooks
-		arena().drip(m.claw(), 0.3)
+		arena().stains.drip(m.claw(), 0.3)
 		arena().burst(m.claw(), Arena.BLOOD, 5, 0.05)
 
 func arena() -> Node3D:

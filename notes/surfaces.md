@@ -4,6 +4,7 @@ paths:
   - "game/paint.gd"
   - "game/laid.gd"
   - "game/pools.gd"
+  - "game/stains.gd"
   - "game/clots.gd"
   - "game/bleeds.gd"
   - "game/light.gdshaderinc"
@@ -42,3 +43,4 @@ paths:
 | `game/bleeds.gd` | The blood that runs down the outside of the tower, below every floor. |
 | `game/clots.gd` | Blood that lands: up to 262,144 small blocks that fly, stick, slide, drip and dry, all worked out by the graphics chip. |
 | `game/pools.gd` | The blood on the floor: painting drops into the floor's picture, letting blood run and dry, boot prints and trails, and what a floor recalls. |
+| `game/stains.gd` | Blood and soot on walls, crates and stairs: the marks and the look of a mark, drops in the air until the drops land, wounds that pump, and the crater of a body that hits a wall. |

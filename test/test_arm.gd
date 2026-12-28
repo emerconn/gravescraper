@@ -420,14 +420,14 @@ func off_again(a, p) -> void:
 
 func only_here(a, p) -> void:
 	await wears(a, p)
-	a.splat_count = 0
+	a.stains.splat_count = 0
 	p.graft.wakes = 0
 	p.graft.wet = 6
 	for k in 60 * 12: # running up and down
 		p.dash = 1.0
 		p.velocity = Vector3(0, 0, 6 if k / 60 % 2 else -6)
 		await physics_frame
-	check(a.splat_count < 30, "the arm's knuckles don't cover the whole floor in blood (%d marks)" % a.splat_count)
+	check(a.stains.splat_count < 30, "the arm's knuckles don't cover the whole floor in blood (%d marks)" % a.stains.splat_count)
 	p.dash = 0
 	var kinds := {}
 	for k in 60 * 100:

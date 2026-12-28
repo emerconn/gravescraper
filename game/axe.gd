@@ -326,7 +326,7 @@ func comes_out(e: Node3D) -> void:
 	me.neck.speed += Vector3(1.4, -0.4, -0.6)
 	me.shake = maxf(me.shake, 0.8)
 	arena.spray(head_top(e), (Vector3.UP * 1.2 + me.basis.z * 0.5).normalized(), 3.0)
-	arena.bleed(e.pieces[0].mesh, Vector3(0, 0.24, 0), Vector3.UP, 2.5)
+	arena.stains.bleed(e.pieces[0].mesh, Vector3(0, 0.24, 0), Vector3.UP, 2.5)
 	e.sliced = true
 	e.spared = 0
 	e.doomed = true

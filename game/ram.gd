@@ -574,7 +574,7 @@ func bare_heart(quietly := false) -> void:
 	arena.play("open_chest", position + Vector3.UP * 2)
 	for k in 5:
 		arena.spray(chest.mesh.global_position, (-basis.z + Vector3(randfn(0, 0.6), randf_range(0, 0.7), randfn(0, 0.6))).normalized(), 2.6)
-	arena.bleed(chest.mesh, Vector3(0, 0, -0.3), Vector3(0, 0.2, -1), 2.5)
+	arena.stains.bleed(chest.mesh, Vector3(0, 0, -0.3), Vector3(0, 0.2, -1), 2.5)
 
 # One of the ram's eyes hangs out on the nerve, and swings.
 var nerve: MeshInstance3D
@@ -597,7 +597,7 @@ func beat(delta: float) -> void:
 	var thump := pow(maxf(sin(beats), 0), 4) + 0.6 * pow(maxf(sin(beats - 0.9), 0), 6)
 	heart.scale = Vector3.ONE * (0.92 + 0.35 * thump)
 	if thump > 0.5 and randf() < 0.2:
-		arena.drip(heart.global_position, 0.4)
+		arena.stains.drip(heart.global_position, 0.4)
 
 # --- What the player does to the ram ---
 
@@ -787,7 +787,7 @@ func die() -> void:
 	drop_bell()
 	bare_heart()
 	maims(1, 3, false, 7) # the head goes first. The ram does the rest without a brain
-	arena.bleed(pieces[1].mesh, Vector3(0, 0.1, 0), Vector3.UP, LAST.kneels + LAST.rises)
+	arena.stains.bleed(pieces[1].mesh, Vector3(0, 0.1, 0), Vector3.UP, LAST.kneels + LAST.rises)
 	arena.play("heart_stops", position)
 	chief.quake(position, 1.4)
 	last = way_off()
@@ -820,7 +820,7 @@ func last_steps(before: float, delta: float) -> void:
 	if is_instance_valid(heart):
 		heart.scale = Vector3.ONE * (0.9 + 0.5 * pow(maxf(sin(beats), 0), 4))
 	if randf() < 0.3:
-		arena.drip(pieces[0].mesh.global_position - basis.z * 0.6, 0.6)
+		arena.stains.drip(pieces[0].mesh.global_position - basis.z * 0.6, 0.6)
 	if ending < rises or not last:
 		kneeling = smoothstep(0, 0.4, ending) * (1 - smoothstep(LAST.kneels, rises, ending))
 		if last:

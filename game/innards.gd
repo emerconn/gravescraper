@@ -383,7 +383,7 @@ func pumps(strong: float) -> void:
 	arena.gush.throw("spurt", from, way * lerpf(2.4, 5.8, strong), lerpf(0.024, 0.046, strong), 0.1, 1.0)
 	arena.gush.throw("jet", from, way * lerpf(2.0, 4.8, strong), lerpf(0.02, 0.036, strong), 0.22, 0.9)
 	for k in 2:
-		arena.stains.append([from, Vector3(way.x, 0, way.z) * randf_range(0.6, 1.0 + 3.0 * strong), 0.4 + strong * 0.6, Engine.get_physics_frames() + 30])
+		arena.stains.drops.append([from, Vector3(way.x, 0, way.z) * randf_range(0.6, 1.0 + 3.0 * strong), 0.4 + strong * 0.6, Engine.get_physics_frames() + 30])
 	arena.only_here(arena.play.bind("open_pulse", from, lerpf(1.08, 0.92, strong), lerpf(-13, 0, strong)))
 
 func empties(name: String) -> void:

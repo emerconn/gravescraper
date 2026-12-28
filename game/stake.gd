@@ -171,7 +171,7 @@ func cry(delta: float, pitch: float) -> void:
 		b.direction = out + Vector3.DOWN
 		b.spread = 25
 		b.fastest = 1.5
-		arena.drip(there + out * randf_range(0.1, 0.35) + out.cross(Vector3.UP) * randf_range(-0.2, 0.2), randf_range(0.15, 0.4))
+		arena.stains.drip(there + out * randf_range(0.1, 0.35) + out.cross(Vector3.UP) * randf_range(-0.2, 0.2), randf_range(0.15, 0.4))
 
 # A place on the bolt, this far out of the zombie's chest, as seen from the zombie's feet.
 func on_bolt(far: float) -> Vector3:

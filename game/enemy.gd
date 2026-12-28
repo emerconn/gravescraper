@@ -790,7 +790,7 @@ func topple(delta: float) -> void:
 		arena.play("knee_break", position)
 		arena.spray(position + Vector3.UP * 0.25, (basis.x * lame_side + Vector3.UP * 0.7).normalized(), 1.6)
 		for n in 3:
-			arena.drip(position + Vector3(randfn(0, 0.3), 0.3, randfn(0, 0.3)), 0.6)
+			arena.stains.drip(position + Vector3(randfn(0, 0.3), 0.3, randfn(0, 0.3)), 0.6)
 	if before < 0.78 and t >= 0.78:
 		arena.play("crawls", position, throat)
 
@@ -1116,7 +1116,7 @@ func _physics_process(delta: float) -> void:
 		drip_time -= delta
 		if drip_time <= 0:
 			drip_time = 0.22
-			arena.drip(position - basis.z * -0.6, 0.35)
+			arena.stains.drip(position - basis.z * -0.6, 0.35)
 	if is_on_wall() and holding:
 		strafe = -strafe
 
@@ -1718,7 +1718,7 @@ func last_moments(delta: float) -> void:
 	drip_time -= delta
 	if drip_time <= 0:
 		drip_time = 0.1
-		arena.drip(position + Vector3(randfn(0, 0.15), 0.3, randfn(0, 0.15)), 0.4)
+		arena.stains.drip(position + Vector3(randfn(0, 0.15), 0.3, randfn(0, 0.15)), 0.4)
 	match death:
 		"torch": # runs about blindly, beating at the flames, and then the legs give way
 			if is_instance_valid(fire_cry):
@@ -1771,7 +1771,7 @@ func last_moments(delta: float) -> void:
 			for k in 2:
 				turn(3 + k * 2, 1.6 + sin(stride * 1.7 + k * 2) * 0.6, 0, (k * 2 - 1) * 0.3, 0.2)
 			if randf() < 0.3:
-				arena.drip(position + Vector3(randfn(0, 0.4), 1, randfn(0, 0.4)), 0.35)
+				arena.stains.drip(position + Vector3(randfn(0, 0.4), 1, randfn(0, 0.4)), 0.35)
 	move_and_slide()
 	if dying <= 0:
 		limp()
@@ -1885,7 +1885,7 @@ func meets_wall(way: Vector3) -> void:
 	if not hit:
 		arena.play("thud", position)
 		return
-	arena.crater(hit.position, hit.normal, way, true)
+	arena.stains.crater(hit.position, hit.normal, way, true)
 	arena.spray(torso.position, hit.normal, 2.4)
 	arena.city.kaboom.flame(torso.position, 0.24, 20)
 	if arena.city.kaboom.over_you:
@@ -1952,7 +1952,7 @@ func ruin_head(force: float) -> void:
 		Gore.carve(head, through * 0.13, randf_range(0.14, 0.19))
 		pours_out(head.mesh.global_transform * (through * 0.2), away(), 2.2)
 		arena.play("crack", position)
-	arena.bleed(head.mesh, Vector3.ZERO, Vector3.UP, 1.5)
+	arena.stains.bleed(head.mesh, Vector3.ZERO, Vector3.UP, 1.5)
 	if head.has("cells") and not head.has("dirty"):
 		head.dirty = true
 		settle.call_deferred(1)
@@ -2066,7 +2066,7 @@ func maims(i: int, phase: int, quietly := false, lumps := 5) -> void:
 	shatter_piece(gone, lumps)
 	for k in 3:
 		pours_out(from, ((from - at.origin).normalized() + random_direction() * 0.5 + Vector3.UP * 0.4).normalized(), 2.2)
-	arena.bleed(piece.mesh, at.affine_inverse() * from, Vector3(0, 0.6, -1), 1.8)
+	arena.stains.bleed(piece.mesh, at.affine_inverse() * from, Vector3(0, 0.6, -1), 1.8)
 	arena.play("head", from, 0.72, 4)
 	arena.play("crack", from, 0.8, 4)
 
@@ -2297,7 +2297,7 @@ func trip_on(way: Vector3, hurts: int) -> void:
 
 func bleed_from_cut(piece: Dictionary) -> void:
 	var plane: Plane = piece.cuts[-1]
-	arena.bleed(piece.mesh, plane.project(Gore.bounds(piece).get_center()), plane.normal, 1.5)
+	arena.stains.bleed(piece.mesh, plane.project(Gore.bounds(piece).get_center()), plane.normal, 1.5)
 
 # A slash the zombie survives: deep wounds along the blade, and perhaps an arm or a leg.
 func gash(plane: Plane, way: Vector3) -> void:
@@ -2463,7 +2463,7 @@ func remove_piece(i: int) -> void:
 	if piece.has("on"):
 		var from: Node3D = pieces[piece.on].mesh
 		var stump := from.to_local(piece.mesh.global_transform * piece.hinge)
-		arena.bleed(from, stump, stump.normalized(), 2.5)
+		arena.stains.bleed(from, stump, stump.normalized(), 2.5)
 		if not piece.has("gone"):
 			Innards.stub(self, i)
 	for j in hanging_from(i):
@@ -2820,7 +2820,7 @@ func crash(way: Vector3) -> void:
 	if not hit: # skimming the floor
 		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.SOLID)
 	var out: Vector3 = hit.normal if hit else Vector3.UP
-	arena.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
+	arena.stains.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
 	if hit and absf(out.y) < 0.55: # the wall remembers the body
 		arena.holes.shot(hit.position - out * 0.05, 0.42 * size, way)
 	if absf(out.y) < 0.55:
@@ -2848,7 +2848,7 @@ func slam_into(way: Vector3) -> void:
 		return
 	if Engine.get_physics_frames() - slammed > 7:
 		slammed = Engine.get_physics_frames()
-		arena.crater(hit.position, hit.normal, way, true)
+		arena.stains.crater(hit.position, hit.normal, way, true)
 		arena.play_for_all("body_wall", hit.position, 0.95)
 	else:
 		arena.play("collision", hit.position, 0.9)
@@ -2936,7 +2936,7 @@ func tumble(delta: float) -> void:
 		drip_time -= delta
 		if drip_time <= 0 and left > BODY_TIME - 2.5 and not keeps: # a trail, then a pool
 			drip_time = 0.12
-			arena.drip(torso.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)), 0.5)
+			arena.stains.drip(torso.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)), 0.5)
 		if left <= 0:
 			rot_away()
 	if held > 0:

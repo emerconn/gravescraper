@@ -531,7 +531,7 @@ func hatch(delta: float) -> void:
 		var chest: Dictionary = host.pieces[0]
 		Gore.carve(chest, Vector3(0, 0.04, -0.12), 0.21)
 		host.settle(0)
-		arena.bleed(chest.mesh, Vector3(0, 0, -0.1), Vector3.FORWARD, 2.0)
+		arena.stains.bleed(chest.mesh, Vector3(0, 0, -0.1), Vector3.FORWARD, 2.0)
 	arena.spray(position, (out.normalized() + Vector3.UP).normalized(), 3.0)
 	arena.spray(position, Vector3.UP, 1.6)
 	arena.burst(position, Color("a8c040"), 26, 0.06)
@@ -944,7 +944,7 @@ func cap(b: RigidBody3D, link: Node3D, end: float) -> void:
 	b.add_child(m)
 	var wide: float = LINKS[links.find(link)] / 0.25
 	m.global_transform = link.global_transform * Transform3D(Basis(Vector3.UP, 0.0 if end > 0 else PI) * Basis.from_scale(Vector3(wide, wide, 1)), Vector3(0, 0, end * LINK * 0.55))
-	arena.bleed(m, Vector3.ZERO, Vector3.BACK, 0.9)
+	arena.stains.bleed(m, Vector3.ZERO, Vector3.BACK, 0.9)
 
 # The parasite doesn't know yet that the parasite is dead. to: the player or zombie the front half still comes for, for a second or two. Nothing but a show.
 static func twitch(segments: Array[RigidBody3D], to: Node3D = null) -> void:

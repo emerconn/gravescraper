@@ -569,7 +569,7 @@ func burst_belly(quietly := false) -> void:
 	arena.play("chest", position + Vector3.UP, 0.7, 6)
 	for k in 5:
 		arena.spray(chest.mesh.global_position + Vector3.DOWN * 0.4, (-basis.z + Vector3(randfn(0, 0.6), randf_range(-0.3, 0.6), randfn(0, 0.6))).normalized(), 2.6)
-	arena.bleed(chest.mesh, Vector3(0, -0.2, -0.3), Vector3(0, 0, -1), 3.0)
+	arena.stains.bleed(chest.mesh, Vector3(0, -0.2, -0.3), Vector3(0, 0, -1), 3.0)
 
 func sway_guts() -> void:
 	for n in guts.size():

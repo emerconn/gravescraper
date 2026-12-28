@@ -608,8 +608,8 @@ func dig_in(e: Node3D, delta: float) -> void:
 func runs(at: Vector3, size: float, color: Color) -> void:
 	if streams.size() >= RUNS or randf() < 0.3:
 		return
-	streams.append({at = at, size = clampf(size * 0.3, 0.05, 0.16), color = color, long = 0.0, most = clampf(size * randf_range(2.0, 6.0), 0.5, 3.5), slot = arena.splat_count % Arena.SPLATS, way = way.rotated(Vector3.UP, randf_range(-0.1, 0.1))})
-	arena.sticks(at, Vector3.UP, 0.01, color, 1.0)
+	streams.append({at = at, size = clampf(size * 0.3, 0.05, 0.16), color = color, long = 0.0, most = clampf(size * randf_range(2.0, 6.0), 0.5, 3.5), slot = arena.stains.splat_count % Arena.Stains.SPLATS, way = way.rotated(Vector3.UP, randf_range(-0.1, 0.1))})
+	arena.stains.sticks(at, Vector3.UP, 0.01, color, 1.0)
 
 func run_down(delta: float) -> void:
 	for s: Dictionary in streams.duplicate():
@@ -618,7 +618,7 @@ func run_down(delta: float) -> void:
 		if s.long >= s.most * 0.97 or far < LOOSE * 0.6 or not arena.is_roof(end):
 			streams.erase(s)
 		var across: Vector3 = s.way.cross(Vector3.UP)
-		arena.splats.multimesh.set_instance_transform(s.slot, Transform3D(Basis(across * s.size, Vector3.UP, s.way * maxf(s.long, 0.05)), s.at + s.way * s.long / 2 + Vector3.UP * 0.034))
+		arena.stains.splats.multimesh.set_instance_transform(s.slot, Transform3D(Basis(across * s.size, Vector3.UP, s.way * maxf(s.long, 0.05)), s.at + s.way * s.long / 2 + Vector3.UP * 0.034))
 
 # --- You ---
 

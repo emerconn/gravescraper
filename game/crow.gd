@@ -675,7 +675,7 @@ func flutter(b: RigidBody3D, torn: int) -> void:
 		b.angular_velocity = Vector3(randf_range(-3, 3), -side * randf_range(13, 20), randf_range(-3, 3))
 		var stump := Arena.mesh_box(Vector3(0.1, 0.09, 0.13), Arena.matte(Color("7a1414")), Vector3(side * 0.12, 0.05, -0.05))
 		m.add_child(stump)
-		arena.bleed(m, stump.position, Vector3(side, 0.3, 0), 1.6)
+		arena.stains.bleed(m, stump.position, Vector3(side, 0.3, 0), 1.6)
 	var arms := []
 	for n in 2:
 		var arm := m.get_node_or_null("arm%d" % n)

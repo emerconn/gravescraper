@@ -289,7 +289,7 @@ func show_at(_base: Vector3, delta: float) -> void:
 		var side := down.cross(eyes.basis.z).normalized()
 		fore.global_transform = Transform3D(Basis(side, -down, side.cross(-down)), elbow + down * LOWER / 2)
 	if randf() < delta * 9 and worn_of(code) < WORN:
-		arena.drip(upper.global_position, randf_range(0.1, 0.25))
+		arena.stains.drip(upper.global_position, randf_range(0.1, 0.25))
 
 # The forearm is a weight on a joint: the forearm wants to stay in place, falls, and is still stiff enough to feel about for a victim.
 func swing_hand(elbow: Vector3, eyes: Transform3D, way: Vector3, delta: float) -> void:

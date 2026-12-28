@@ -1278,7 +1278,7 @@ func hits_home(holds: bool) -> void:
 	if not found:
 		var wall: Dictionary = arena.ray(eye + Vector3.DOWN * 0.5, eye + Vector3.DOWN * 0.5 + ahead * 2.6, Arena.WORLD)
 		if wall:
-			arena.crater(wall.position, wall.normal, ahead, true)
+			arena.stains.crater(wall.position, wall.normal, ahead, true)
 			arena.holes.shot(wall.position + ahead * 0.1, 0.8, ahead)
 			arena.play("iron_wall", wall.position, 1.07)
 			me.shake = maxf(me.shake, 0.8)

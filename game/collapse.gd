@@ -796,7 +796,7 @@ func tear(root: Node3D, out: Rect2) -> void:
 		if m is MeshInstance3D and m.is_in_group("over_hole") and out.has_point(Vector2(m.position.x, m.position.z)):
 			m.hide()
 			m.remove_from_group("over_hole")
-	arena.wipe(AABB(Vector3(out.position.x, root.position.y - 1, out.position.y), Vector3(out.size.x, 2, out.size.y)))
+	arena.stains.wipe(AABB(Vector3(out.position.x, root.position.y - 1, out.position.y), Vector3(out.size.x, 2, out.size.y)))
 
 func patches(root: Node3D) -> Node3D:
 	var on: Node3D = root.get_node_or_null("torn")

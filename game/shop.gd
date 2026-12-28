@@ -735,7 +735,7 @@ func hand_back() -> void:
 
 func sink(delay := 0.0) -> void:
 	remove_from_group("shops")
-	arena.wipe(global_transform * AABB(Vector3(-1.1, 0, -0.36), Vector3(2.2, 2.9, 0.8)))
+	arena.stains.wipe(global_transform * AABB(Vector3(-1.1, 0, -0.36), Vector3(2.2, 2.9, 0.8)))
 	var down := create_tween()
 	if lid:
 		down.tween_property(lid, "position:y", 0.0, 0.25).set_delay(delay)

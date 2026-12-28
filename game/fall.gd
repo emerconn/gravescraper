@@ -318,7 +318,7 @@ func step(delta: float) -> void:
 				arena.play("cough_blood" if when == COUGHS[-1] else "cough", null, randf_range(0.85, 1.04))
 				spit()
 		if t > FOURS[0] and t < FOURS[1] and randf() < delta * 5: # blood runs out of the player's nose, onto the concrete below
-			arena.drip(me.camera.global_position - me.basis.z * randf_range(0.02, 0.16) + me.basis.x * randfn(0, 0.05), 0.045)
+			arena.stains.drip(me.camera.global_position - me.basis.z * randf_range(0.02, 0.16) + me.basis.x * randfn(0, 0.05), 0.045)
 		if now.call(FOURS[1]):
 			planted = null
 		if now.call(KNEE):
@@ -420,7 +420,7 @@ func spit() -> void:
 	b.slowest = 1.0
 	b.fastest = 3.0
 	b.life = 0.5
-	arena.drip(from, 0.09)
+	arena.stains.drip(from, 0.09)
 
 # Flat on your back.
 func land() -> void:

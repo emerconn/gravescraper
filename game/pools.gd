@@ -2,7 +2,7 @@ extends RefCounted
 # What the floor remembers of the blood (issue 39). A picture of this floor from above, a dot for every 12 cm: how much blood lies there, and how fresh the
 # blood is. The graphics chip paints each drop into the picture (`lands`) and lets the blood run on and dry (`flows`), and paint.gd lays the picture over the
 # floor, block by block: the seams fill first, then the hollows, and a pool covers the stones. Nothing here costs the main thread more than a few calls.
-# Blood on walls, crates and stairs is still a stain (`splat` in arena.gd).
+# Blood on walls, crates and stairs is still a stain (stains.gd).
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")

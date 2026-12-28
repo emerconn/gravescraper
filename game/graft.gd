@@ -799,7 +799,7 @@ func lives(delta: float) -> void:
 		hand.speed += Vector3(-0.8, -2.6, 0.6)
 		points.speed += Vector3(-2, -4, 0)
 		arena.play("shake_arm")
-		arena.drip(tip, 0.25)
+		arena.stains.drip(tip, 0.25)
 
 # The zombie the arm would like to be with: a brute first.
 func finds_kin() -> bool:
@@ -1276,7 +1276,7 @@ func punches() -> void:
 		var from: Vector3 = me.camera.global_position
 		var wall: Dictionary = arena.ray(from, from + out * 1.9 + Vector3.DOWN * 0.2, Arena.WORLD)
 		if wall:
-			arena.crater(wall.position, wall.normal, out, true)
+			arena.stains.crater(wall.position, wall.normal, out, true)
 			lands(0.8)
 			wear(wall.normal)
 			if spent():
@@ -1364,7 +1364,7 @@ func pounds(hard: float) -> void:
 	var at: Vector3 = me.position + out * 1.1
 	var around := AROUND * sqrt(hard)
 	var all: Array = there(around + 0.6) + arena.near(me.position, around * 0.75).filter(func(e: Node3D) -> bool: return e != me.leech and absf(e.position.y - me.position.y) < 1.6 and gets_to(e))
-	arena.crater(at + Vector3.UP * 0.02, Vector3.UP, Vector3.DOWN, true)
+	arena.stains.crater(at + Vector3.UP * 0.02, Vector3.UP, Vector3.DOWN, true)
 	arena.dig(at, 1.1 * hard)
 	arena.play_for_all("fist_floor", at, 1.0 / sqrt(hard), 2 * (hard - 1))
 	if meat() == 0:

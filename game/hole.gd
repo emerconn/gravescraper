@@ -525,7 +525,7 @@ func dust(at: Vector3, many: int, power: float) -> void:
 func spill(at: Vector3, power: float) -> void:
 	Reach.gore(arena, at, global_basis.z + Vector3.DOWN * 0.3, power)
 	for i in 2:
-		arena.drip(at + global_basis * Vector3(randf_range(-0.2, 0.2), 0, randf_range(0.1, 0.4)), randf_range(0.2, 0.4))
+		arena.stains.drip(at + global_basis * Vector3(randf_range(-0.2, 0.2), 0, randf_range(0.1, 0.4)), randf_range(0.2, 0.4))
 
 # A zombie comes out of the box, through the lid.
 func breaks() -> void:
@@ -689,7 +689,7 @@ func goes_on(delta: float) -> void:
 			slime.fastest = 0.7
 			slime.life = 0.6
 			if randf() < 0.6:
-				arena.drip(at + global_basis * Vector3(randf_range(-0.1, 0.1), 0, 0.12), 0.12)
+				arena.stains.drip(at + global_basis * Vector3(randf_range(-0.1, 0.1), 0, 0.12), 0.12)
 		"lure": # the lure doesn't knock. All the player hears is something soft, and very close
 			beat = SWELL
 			arena.play("false_light", at)

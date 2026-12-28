@@ -61,8 +61,8 @@ func leave() -> void:
 	scraps.clear()
 	turned_down = []
 	var stains := []
-	var marks: MultiMesh = arena.splats.multimesh
-	for i in mini(arena.splat_count, Arena.SPLATS):
+	var marks: MultiMesh = arena.stains.splats.multimesh
+	for i in mini(arena.stains.splat_count, Arena.Stains.SPLATS):
 		var at := marks.get_instance_transform(i)
 		var wide := at.basis.x.length()
 		if wide > 0.05 and absf(at.origin.y - here.y - 1.5) < 4.2:
@@ -293,9 +293,9 @@ func haunt(site: Node) -> void:
 		stains.multimesh = MultiMesh.new()
 		stains.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		stains.multimesh.use_colors = true
-		stains.multimesh.mesh = arena.splats.multimesh.mesh
+		stains.multimesh.mesh = arena.stains.splats.multimesh.mesh
 		stains.multimesh.instance_count = many
-		stains.material_override = arena.splats.material_override
+		stains.material_override = arena.stains.splats.material_override
 		stains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in many:
 			if site.tired(): await site.go
@@ -357,9 +357,9 @@ func box_up(site: Node) -> void:
 	trail.multimesh = MultiMesh.new()
 	trail.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	trail.multimesh.use_colors = true
-	trail.multimesh.mesh = arena.splats.multimesh.mesh
+	trail.multimesh.mesh = arena.stains.splats.multimesh.mesh
 	trail.multimesh.instance_count = spots.size() * 2
-	trail.material_override = arena.splats.material_override
+	trail.material_override = arena.stains.splats.material_override
 	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in spots.size() * 2: # two streaks side by side, where the body's heels went
 		var side := way.normalized().cross(Vector3.UP) * (0.13 * (i % 2 * 2 - 1))

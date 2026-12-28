@@ -404,7 +404,7 @@ func spurt(from: Vector3, out: Vector3, many: int, color := Arena.BLOOD, size :=
 	b.slowest = 0.6
 	b.fastest = 3.4
 	b.smallest = 0.4
-	arena.drip(from + out * randf_range(0, 0.6), 0.3)
+	arena.stains.drip(from + out * randf_range(0, 0.6), 0.3)
 
 func bloody() -> void:
 	knife.get_child(1).show()
