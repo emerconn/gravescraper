@@ -18,6 +18,7 @@ const IRON := 0.2
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
 global uniform vec4 wind; // x, z: which way and how strong, then how far the gusts have run, and a clock that runs faster the harder the wind blows
 global uniform vec4 wind_pull; // x, z: what pulls everything the same way, then where down is on a floor that leans
@@ -26,8 +27,6 @@ global uniform vec4 puff1;
 global uniform vec4 puff2;
 global uniform vec4 puff3;
 global uniform vec4 puffs; // and how strongly each of the four pushes. Less than 0: sucks
-global uniform sampler2D bounced : filter_linear, repeat_disable; // light that bounces (bounce.gd), as in paint.gd
-global uniform vec4 bounce_at;
 global uniform vec4 heart_at; // the light of the heartbeat (sight.gd), as in paint.gd
 global uniform vec4 heart_rings;
 uniform vec4 bodies[10]; // who pushes things aside: where, and how wide
@@ -102,12 +101,7 @@ void fragment() {
 		vec2 lit = step(vec2(0.0), late) * (exp(-late * 0.35) + 1.6 * exp(-late * late * 5.0)) * heart_rings.yw;
 		shine = (paint * 1.3 + 0.09) * smoothstep(0.7, 1.5, length(off)) * vec3(0.72, 0.86, 1.0) * (lit.x + lit.y) * (0.45 + 0.55 * max(dot(faces, -normalize(off)), 0.0)) * heart_at.w;
 	}
-	float counts = bounce_at.w * step(abs(here.y - bounce_at.y - 2.8), 3.1);
-	if (counts > 0.0) {
-		vec4 around = texture(bounced, (here.xz + faces.xz * 0.6 + 32.0) / 128.0);
-		float shut = counts * clamp(1.0 - around.a * (0.65 + 0.35 * faces.y), 0.15, 1.0);
-		IRRADIANCE = vec4(around.rgb * counts / shut, shut);
-	}
+	IRRADIANCE = from_all_sides(here, faces);
 	ALBEDO = to_light(paint);
 	EMISSION = to_light(shine);
 }

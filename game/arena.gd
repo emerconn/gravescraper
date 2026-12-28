@@ -67,6 +67,7 @@ const Toll := preload("res://game/toll.gd")
 const Target := preload("res://game/target.gd")
 const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
+const Mirror := preload("res://game/mirror.gd")
 const Holes := preload("res://game/holes.gd")
 const Horde := preload("res://game/horde.gd")
 const Album := preload("res://game/album.gd")
@@ -123,6 +124,7 @@ const STAINS := 10 # that land in one physics step
 const MARKS := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/around.gdshaderinc"
 varying flat float wet;
 varying vec3 at;
 varying vec2 inside;
@@ -148,7 +150,7 @@ void fragment() {
 		ALBEDO = COLOR.rgb * (0.5 + 1.3 * mix(rnd(block + 7.0), 0.5, far));
 		ROUGHNESS = 1.0;
 	} else {
-		vec3 block = floor(at / 0.0625), off = (block + 0.5) * 0.0625 - middle;
+		vec3 block = floor(at / 0.03125), off = (block + 0.5) * 0.03125 - middle; // the blocks of the wall under the stain (paint.gd)
 		float l = dot(long, long), w = dot(wide, wide);
 		vec2 p = vec2(l > 0.02 ? dot(off, long) / l : inside.x, w > 0.02 ? dot(off, wide) / w : inside.y) * 2.0; // what's narrower than a block has none
 		float turn = floor(atan(p.y, p.x) * 2.2 + middle.x * 9.0), finger = rnd(vec3(turn, floor(middle.xz * 50.0))), grain = mix(rnd(block), 0.5, far);
@@ -157,9 +159,10 @@ void fragment() {
 		float deep = smoothstep(0.0, 0.7, (edge - reach) * min(sqrt(l), 1.2) * 1.6);
 		ALBEDO = COLOR.rgb * mix(1.5, 0.42, deep) * (0.8 + 0.4 * grain);
 		vec3 tilt = vec3(rnd(block + 3.0), rnd(block + 5.0), rnd(block + 9.0)) - 0.5; // or a big one mirrors a lamp as one white square
-		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt, 0.0)).xyz * 0.7 * (1.0 - far));
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt, 0.0)).xyz * 0.25 * (1.0 - far));
 		ROUGHNESS = 1.0;
 	}
+	IRRADIANCE = from_all_sides((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL);
 	ALBEDO = to_light(ALBEDO);
 }
 """ + Bits.WET
@@ -290,6 +293,7 @@ var splats := MultiMeshInstance3D.new() # all splats at once, because each separ
 var splat_count := 0
 var pools := Pools.new(self) # the blood on this floor
 var bounce := Bounce.new(self) # the light that bounces there
+var mirror := Mirror.new(self) # what puddles mirror
 var holes := Holes.new(self) # what is gone from the walls
 var blaze := Blaze.new() # and what burns
 var horde := Horde.new() # thousands of zombies on the outside of the tower
@@ -334,6 +338,7 @@ func _ready() -> void:
 	player.arena = self
 	city.setup(self, moon_way)
 	add_child(city)
+	add_child(mirror)
 	mist.arena = self
 	game.add_child(mist)
 	flutter.arena = self
@@ -1762,6 +1767,7 @@ func _physics_process(delta: float) -> void:
 		return
 	pools.step(delta)
 	bounce.step(delta)
+	mirror.step(delta)
 	holes.step()
 	blaze.step(delta)
 	if coop:

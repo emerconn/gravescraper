@@ -48,7 +48,7 @@ void light() {
 	if (wet > 0.5) {
 		on *= much;
 		DIFFUSE_LIGHT += vec3(on / (1.0 + on * 1.3));
-		SPECULAR_LIGHT += step(0.994, dot(NORMAL, normalize(LIGHT + VIEW))) * min(much, 1.0) * 0.8;
+		SPECULAR_LIGHT += step(0.994, dot(NORMAL, normalize(LIGHT + VIEW))) * min(much, 1.0) * 0.4;
 	} else {
 		DIFFUSE_LIGHT += on * ATTENUATION * LIGHT_COLOR / PI;
 	}

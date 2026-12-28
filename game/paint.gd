@@ -10,7 +10,8 @@ const Laid := preload("res://game/laid.gd")
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
-render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://game/around.gdshaderinc"
+render_mode specular_occlusion_disabled;
 uniform vec4 albedo_color = vec4(1.0);
 uniform vec4 emission = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy_multiplier = 1.0;
@@ -35,16 +36,13 @@ uniform float frost = 0.0; // 1: ice (ice.gd)
 uniform float forged = 0.0; // 1: a gun in small blocks, and each block says what the block is made of (forge.gd)
 uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in the player's hands, and how hot the muzzle is (grime.gd)
 uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
-uniform vec4 been = vec4(0.0, 1.0, 0.0, 0.0); // blood on the gun, how dry the blood is, rain, and how much sky the gun mirrors
+uniform vec3 been = vec3(0.0, 1.0, 0.0); // blood on the gun, how dry the blood is, and rain
 uniform vec3 soiled = vec3(0.0); // blood on the player's clothes and boots, how dry the blood is, and a number that makes the stains of each piece different (limbs.gd)
 varying vec3 spot; // where on the gun or on the piece of clothing, in metres
 uniform vec4 pale = vec4(1.0); // this body's own skin,
 uniform vec4 dyed = vec4(1.0); // and cloth
-global uniform sampler2D bounced : filter_linear, repeat_disable; // this floor from above: the light that comes from all sides there, and how much of the sky (bounce.gd)
-global uniform vec4 bounce_at; // y: how high this floor lies, w: how much of that counts
 global uniform vec4 heart_at; // where the player's heart beats, and how dark everything has gone (sight.gd)
 global uniform vec4 heart_rings; // how far the last two beats have run out, and how strong each ring is
-global uniform vec4 mirrored; // how much of the city wet things here mirror, and how much of the city burns (city.gd)
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
 varying flat vec2 half_face; // and how far that goes
@@ -52,6 +50,7 @@ varying flat vec3 right;
 varying flat vec3 under;
 varying flat float up;
 varying float high_up;
+varying float mirrors; // 1: water or fresh blood lies here, as flat as glass
 const float PORE = 160.0; // blocks to a metre of skin
 
 float rnd(vec2 c) {
@@ -64,14 +63,6 @@ float rnd(vec2 c) {
 }
 
 //HOLES
-// Towers and lit windows that way, for whatever mirrors. What stands on the floor comes from the picture (the engine's own reflections).
-vec3 skyline(vec3 way, float fine) { // fine: how small the windows are
-	float round_ = atan(way.x, way.z) * 7.0, high = way.y / max(length(way.xz), 0.05), tower = rnd(vec2(floor(round_), 3.0));
-	vec2 p = vec2(round_ * 5.0, high * 22.0) * fine;
-	float lit = mix(step(0.72, rnd(floor(p))), 0.25, clamp(length(fwidth(p)) - 0.6, 0.0, 1.0)) * step(high, 0.15 + tower * 0.9) * step(-0.12, high);
-	return vec3(1.0, 0.6, 0.24) * lit * (0.5 + tower) + vec3(0.03, 0.05, 0.07);
-}
-
 void vertex() {
 	//HOLE_OF
 	vec3 big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -141,7 +132,7 @@ void fragment() {
 	vec3 paint = COLOR.rgb * albedo_color.rgb;
 	float rough = roughness, metal = metallic;
 	vec3 glint = vec3(0.0);
-	float mirrors = 0.0;
+	mirrors = 0.0;
 	if (wide > 0.0) {
 		// Blocks with sharp edges, however near: the picture is only smoothed over the width of a pixel.
 		vec2 p = at * blocks, along = dFdx(p), down = dFdy(p), one = vec2(1.0 / wide), pixel = max(sqrt(along * along + down * down), vec2(0.0001));
@@ -203,16 +194,12 @@ void fragment() {
 					slope *= 1.0 - there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0);
 					mirrors = max(mirrors * (1.0 - there), there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0));
 				}
+				SPECULAR = 0.5 + 0.5 * mirrors;
 			} else if (up < -0.5) { // in the shade of the box
 				paint *= 0.55;
 			}
 		}
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
-		if (mirrors > 0.01 && mirrored.x + mirrored.y > 0.01) {
-			vec3 r = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-			float over = smoothstep(0.06, 0.3, r.y); // low over the horizon there's the parapet
-			RADIANCE = vec4(skyline(r, 2.0) * 1.5 * mirrored.x * over + vec3(1.6, 0.5, 0.08) * mirrored.y * exp(-max(r.y, 0.0) * 3.0), mirrors);
-		}
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier + glint;
 	if (forged > 0.5) {
@@ -226,9 +213,6 @@ void fragment() {
 			float a = rnd(c.xy + c.z * 17.0), b = rnd(c.yz * 3.0 + c.x * 29.0 + 5.0);
 			vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, off = here - muzzle.xyz;
 			float back = -dot(off, barrel), beside = length(off + barrel * back);
-			if (metal > 0.2) { // towers and lit windows, along the steel
-				RADIANCE = vec4(skyline(mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL)), 1.0) * been.w, close);
-			}
 			if (been.z > 0.01) { // rain: darker, and drops that come and go
 				float drop = step(1.0 - 0.13 * been.z, rnd(c.xz + c.y * 13.0 + floor(TIME * 0.6 + a * 7.0) * 3.0));
 				paint *= 1.0 - 0.28 * been.z * close;
@@ -245,7 +229,6 @@ void fragment() {
 				paint = mix(vec3(0.46, 0.004, 0.004), vec3(0.14, 0.022, 0.014), been.y) * (0.65 + 0.6 * b);
 				metal = 0.0;
 				rough = mix(0.14, 0.85, been.y);
-				RADIANCE.a = 0.0;
 			}
 			float hot = muzzle.w * exp(-max(back, 0.0) / (0.05 + 0.27 * muzzle.w)) * step(-0.05, back) * (1.0 - smoothstep(0.045, 0.1, beside)) * (0.78 + 0.44 * b) * (metal > 0.2 ? 1.0 : 0.25);
 			vec3 ember = mix(vec3(0.55, 0.015, 0.0), vec3(1.0, 0.27, 0.02), smoothstep(0.2, 0.5, hot));
@@ -351,15 +334,21 @@ void fragment() {
 	EMISSION = shine;
 	METALLIC = metal;
 	ROUGHNESS = rough;
-	float counts = bounce_at.w * step(abs(here_.y - bounce_at.y - 2.8), 3.1);
-	if (counts > 0.0) { // light that bounces, instead of the air's light where no sky is
-		vec4 around = texture(bounced, (here_.xz + faces.xz * 0.6 + 32.0) / 128.0);
-		float shut = counts * clamp(1.0 - around.a * (0.65 + 0.35 * faces.y), 0.15, 1.0);
-		IRRADIANCE = vec4(around.rgb * counts / shut, shut);
-	}
+	IRRADIANCE = from_all_sides(here_, faces);
 	ALBEDO = to_light(ALBEDO);
 	EMISSION = to_light(EMISSION);
-	RADIANCE.rgb = to_light(RADIANCE.rgb);
+}
+
+// The engine's own light (Burley and GGX) but for one thing: a puddle mirrors the lamp already (mirror.gd), and with the engine's shine on top each lamp was a white ball on the floor.
+void light() {
+	float to_lamp = max(dot(NORMAL, LIGHT), 0.0), to_eye = max(dot(NORMAL, VIEW), 0.0001);
+	vec3 half_way = normalize(LIGHT + VIEW);
+	float turned = max(dot(LIGHT, half_way), 0.0), even = max(dot(NORMAL, half_way), 0.0), slant = 2.0 * turned * turned * ROUGHNESS - 0.5;
+	vec3 much = LIGHT_COLOR * ATTENUATION * to_lamp;
+	DIFFUSE_LIGHT += much / PI * (1.0 + slant * pow(1.0 - to_lamp, 5.0)) * (1.0 + slant * pow(1.0 - to_eye, 5.0));
+	float a = ROUGHNESS * ROUGHNESS, fall = 1.0 + even * even * (a * a - 1.0), shine = a * a / (PI * fall * fall) * 0.5 / max(mix(2.0 * to_lamp * to_eye, to_lamp + to_eye, a), 0.0001);
+	vec3 back = mix(vec3(0.04 + 0.1 * frost), ALBEDO, METALLIC);
+	SPECULAR_LIGHT += much * SPECULAR_AMOUNT * shine * (back + (1.0 - back) * pow(1.0 - turned, 5.0)) * (1.0 - mirrors);
 }
 """
 

@@ -21,7 +21,7 @@ var rain := 0.0
 
 func _init(player: CharacterBody3D) -> void:
 	me = player
-	tells(Vector3.DOWN * 1000, Vector3.FORWARD, 1.0)
+	tells(Vector3.DOWN * 1000, Vector3.FORWARD)
 
 # A body bleeds there.
 func splashed(at: Vector3, power: float) -> void:
@@ -45,11 +45,11 @@ func step(delta: float) -> void:
 	var pours: float = arena.city.now.rain * (1 - arena.dry)
 	rain = move_toward(rain, minf(pours * 1.4, 1), delta / SOAKS if pours > rain else delta * 0.12)
 	blood = maxf(blood - delta * lerpf(WEARS, WASHES, rain), 0)
-	tells(me.flash_mesh.global_position, me.aim_way(), 1 - arena.cover * 0.85)
+	tells(me.flash_mesh.global_position, me.aim_way())
 	me.limbs.dries(delta, rain)
 
-func tells(muzzle: Vector3, way: Vector3, sky: float) -> void:
+func tells(muzzle: Vector3, way: Vector3) -> void:
 	var paint := Armory.paint()
 	paint.set_shader_parameter("muzzle", Vector4(muzzle.x, muzzle.y, muzzle.z, hot))
 	paint.set_shader_parameter("barrel", way)
-	paint.set_shader_parameter("been", Vector4(blood, old, rain, sky))
+	paint.set_shader_parameter("been", Vector3(blood, old, rain))

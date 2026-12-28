@@ -41,6 +41,7 @@ layout(set = 0, binding = 4, std430) restrict writeonly buffer E { vec4 seen[]; 
 layout(set = 0, binding = 5, std430) restrict buffer F { uint draws[]; };
 layout(set = 1, binding = 0) uniform sampler2D pool; // the blood on the floor (pools.gd)
 layout(push_constant) uniform G { uvec4 job; };
+const float BLOCKS = 32.0; // to a metre, as in paint.gd
 const float GONE = 0.0, FLIES = 1.0, SLIDES = 2.0, LIES = 3.0, HANGS = 4.0, RIDES = 5.0; // on an enemy: then all places are the places on that enemy's head or chest
 
 vec3 rnd(uint n) { // three numbers from 0 to 1
@@ -217,7 +218,8 @@ void moves(uint i, inout Block o) {
 }
 
 void shows(uint i, Block o) {
-	if (o.way.w == RIDES) {
+	bool rides = o.way.w == RIDES;
+	if (rides) {
 		Box b = worn[int(o.how.z) % 32];
 		mat3 turn = mat3(b.x.xyz, b.y.xyz, b.z.xyz);
 		o = Block(vec4(b.middle.xyz + turn * o.at.xyz, o.at.w), vec4(turn * o.way.xyz, LIES), o.how, vec4(turn * o.along.xyz, 0.0));
@@ -248,10 +250,21 @@ void shows(uint i, Block o) {
 	} else {
 		z = o.way.xyz;
 		y = o.along.xyz;
-		x = cross(y, z);
 		float dry = min(age / 120.0, 1.0), flat_ = dice.y < 0.3 ? 2.0 : 1.0; // some of the blocks burst into a flat patch
 		big = vec3(size * (0.7 + 0.6 * dice.x) * flat_, size * flat_ + o.along.w, size * (0.3 + 0.5 * dice.y) * (1.0 - 0.5 * dry) / flat_);
-		middle += y * o.along.w * 0.5 + z * big.z * 0.5;
+		vec3 a = abs(z), b = abs(y);
+		if (!rides && max(a.x, max(a.y, a.z)) > 0.99) { // blood takes over whole blocks of the floor or the wall under the blood (paint.gd), or the blood would lie there like confetti
+			z = round(z);
+			y = sign(y) * (b.x >= b.y && b.x >= b.z ? vec3(1.0, 0.0, 0.0) : b.y >= b.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+			x = cross(y, z);
+			middle -= x * big.x * 0.5 + y * size * flat_ * 0.5;
+			big = vec3(max(round(big.xy * BLOCKS), vec2(1.0)) / BLOCKS, dice.y > 0.8 && size > 0.03 ? big.z : 0.002 + 0.004 * dice.z);
+			middle = mix(round(middle * BLOCKS) / BLOCKS, middle, abs(z)) + x * big.x * 0.5 + y * big.y * 0.5 + z * big.z * 0.5;
+			size = -size;
+		} else {
+			x = cross(y, z);
+			middle += y * o.along.w * 0.5 + z * big.z * 0.5;
+		}
 	}
 	uint k = atomicAdd(draws[1], 1u) * 4u;
 	seen[k] = vec4(x.x * big.x, y.x * big.y, z.x * big.z, middle.x);
@@ -277,8 +290,9 @@ void main() {
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
-render_mode skip_vertex_transform, shadows_disabled, fog_disabled, cull_disabled;
-varying flat vec4 mine; // dice, how dry, how long the trace is, how big
+#include "res://game/around.gdshaderinc"
+render_mode skip_vertex_transform, shadows_disabled, cull_disabled;
+varying flat vec4 mine; // dice, how dry, how long the trace is, how big. Less than 0: the blood has taken over blocks of the floor or the wall
 varying flat float wide;
 varying vec2 at; // in metres, from the lower end of the trace
 varying vec3 paint;
@@ -296,22 +310,28 @@ void vertex() { // three sides are enough: always the three sides that the playe
 	paint = mix(vec3(0.15, 0.0, 0.004), vec3(0.56, 0.006, 0.01), mine.x * mine.x) * (1.0 + 0.35 * step(0.5, NORMAL.z));
 	paint = mix(paint, vec3(0.13, 0.018, 0.012), mine.y * 0.75);
 	wet = 1.0;
+	if (mine.w < 0.0) { // the same red, slope and light as a pool of blood on the floor (paint.gd)
+		paint = mix(mix(vec3(0.58, 0.0, 0.004), vec3(0.42, 0.0, 0.004), mine.x), vec3(0.15, 0.02, 0.012), mine.y);
+		wet = 0.0;
+	}
 	vec3 round_ = normalize(m[0].xyz) * (n.x + v.x) + normalize(m[1].xyz) * (n.y + v.y * 0.6) + normalize(m[2].xyz) * (n.z + v.z);
-	NORMAL = normalize((VIEW_MATRIX * vec4(round_, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(mine.w < 0.0 ? m[2].xyz : round_, 0.0)).xyz);
 	VERTEX = (VIEW_MATRIX * m * vec4(v, 1.0)).xyz;
 }
 float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
-	vec2 c = floor(at / 0.018 + vec2(0.5, 0.0));
+	bool taken = mine.w < 0.0;
+	vec2 c = taken ? floor(at * 32.0 + vec2(wide * 16.0, 0.0) + 0.01) : floor(at / 0.018 + vec2(0.5, 0.0));
 	float grain = rnd(c + mine.x * 57.0);
 	vec3 red = paint * (0.8 + 0.4 * grain);
-	if (mine.z > 0.0 && at.y > mine.w) { // the trace: thinner than the block, and torn further up
-		float up = at.y / (mine.z + mine.w);
+	if (mine.z > 0.0 && at.y > abs(mine.w)) { // the trace: thinner than the block, and torn further up
+		float up = at.y / (mine.z + abs(mine.w));
 		red *= 0.7;
-		if (abs(at.x) > wide * (0.2 + 0.3 * rnd(vec2(c.y, mine.x * 91.0))) || grain < up * up * 0.6) { discard; }
+		if (!taken && abs(at.x) > wide * (0.2 + 0.3 * rnd(vec2(c.y, mine.x * 91.0))) || grain < up * up * 0.6) { discard; }
 	}
 	ALBEDO = to_light(red);
-	EMISSION = to_light(red * 0.3); // blood is never lost in the dark
+	EMISSION = to_light(red * (taken ? mix(0.42, 0.06, mine.y) : 0.3)); // blood is never lost in the dark, and in a golden haze blood without a little light of the blood's own is brown
+	IRRADIANCE = from_all_sides((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL);
 	ROUGHNESS = 1.0;
 }
 """ + Bits.WET
