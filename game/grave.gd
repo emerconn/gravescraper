@@ -731,6 +731,10 @@ func climb() -> void:
 func still() -> bool:
 	return hud.movement.value < 0.15
 
+# Whether the player lies in the grave and there's anything on the walls, so the player wants the mouse.
+func is_ready() -> bool:
+	return how != "" and landed and is_written()
+
 # Whether the player lies in the grave, and not on the way down or up. Then nothing that happens up there changes what the player sees: not the tower's lamps, the tower's
 # dark, the tower's fire, or whatever is wrong with the player's eyes. city.gd asks this function as well.
 func is_in() -> bool:
@@ -1029,7 +1033,7 @@ func react(delta: float) -> void:
 		return
 	var there := [on_wall(0), on_wall(1), on_wall(2)]
 	for s in spots:
-		if held == s or not held and s.area.has_point(there[s.wall]) and s.name.text: # one that says nothing isn't there
+		if landed and (held == s or not held and s.area.has_point(there[s.wall]) and s.name.text): # one that says nothing isn't there
 			over = s
 	if over and over != before:
 		noise("etch", 0.94, -11)
@@ -1097,7 +1101,7 @@ func _input(event: InputEvent) -> void:
 			held = over
 			react(0)
 	var near := func(side: int) -> bool: return absf(on_wall(side).x) < 1.2 and on_wall(side).y < DEEP + 0.2
-	if over or how != "death" and (near.call(0) or near.call(2)): # a near miss shouldn't start the game
+	if over or landed and (near.call(0) or near.call(2)): # a near miss shouldn't start the game
 		get_viewport().set_input_as_handled()
 
 # --- Dead ---

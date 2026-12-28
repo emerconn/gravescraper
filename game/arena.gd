@@ -318,12 +318,14 @@ var debt := Debt.new() # the enemies the player threw off, who climb back up
 var stage := Stage.new(self) # which part of a fight comes next
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
+static var goes_on := false # the next game starts at once, without the menu
 
 func _ready() -> void:
 	hides()
 	Sfx.start()
 	process_mode = PROCESS_MODE_ALWAYS
-	playing = has_mouse() # after dying and starting again
+	playing = goes_on # after dying and starting again
+	goes_on = false
 	if Net.us and Net.us.tower: # everybody started again
 		tower_seed = Net.us.tower
 	if tower_seed == 0:
@@ -1687,6 +1689,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if over:
 		if over_time > (1.0 if not coop or not coop.net.others() else 3.5) and event.button_index == MOUSE_BUTTON_LEFT and (not collapse or collapse.settled()): # some of you were still shooting
+			playing = true
 			if not coop:
 				start_over()
 			elif coop.leads():
@@ -1698,6 +1701,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # Everything is built and drawn once again, for a second or so. Until then you see the last picture there was.
 func start_over() -> void:
+	goes_on = playing
 	if not is_instance_valid(veil):
 		veil = CanvasLayer.new()
 		veil.layer = 100
@@ -1766,8 +1770,9 @@ func _process(delta: float) -> void:
 	if market:
 		set_up_stand()
 	var paused := need_mouse and not playing
-	if need_mouse and has_mouse() == paused:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
+	var free := paused or over and hud.grave != null and hud.grave.is_ready() # a dead player can use everything in the grave, too
+	if need_mouse and has_mouse() == free:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if free else Input.MOUSE_MODE_CAPTURED
 	var busy: bool = paused or hud.console.visible
 	if coop:
 		coop.run(delta, busy)

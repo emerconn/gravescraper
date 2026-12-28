@@ -10,10 +10,11 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "photographs", "the_version"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "photographs", "the_version", "dead_with_a_mouse"]:
 		clear(a)
 		await call(part, a, a.player)
-	a.free()
+	if is_instance_valid(a):
+		a.free()
 	await finish()
 
 func on(a, p, n: int) -> void:
@@ -401,3 +402,50 @@ func the_version(a, p) -> void:
 	ProjectSettings.set_setting("application/config/commit", "abc1234")
 	check(a.hud.Version.text() == v.text + "+abc1234", "and between two releases which commit (%s)" % a.hud.Version.text())
 	ProjectSettings.set_setting("application/config/commit", null)
+
+# A dead player falls into the grave, gets the mouse there and can use everything on the walls. And CLIMB AGAIN is a new climb at once, not the menu.
+func dead_with_a_mouse(a, p) -> void:
+	await on(a, p, 1)
+	a.need_mouse = true
+	a.playing = true
+	if not a.over:
+		a.game_over()
+	a.over_time = 0.0
+	if not a.hud.grave:
+		a.hud.lie_down()
+	var g = a.hud.grave
+	g.shut()
+	g.open("death")
+	var early := false
+	while not g.landed and g.t < 9:
+		early = early or g.is_ready()
+		await process_frame
+	check(g.is_ready() and not early, "the mouse is there when the player hits the bottom, and not before (%.1f s)" % g.t)
+	a.over_time = 9.0
+	var click := func(wall: int, at: Vector2) -> void:
+		for how in ["move", "press", "release"]:
+			if not g.is_inside_tree(): # the next climb has begun
+				return
+			var e: InputEvent = InputEventMouseMotion.new() if how == "move" else InputEventMouseButton.new()
+			if how != "move":
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = how == "press"
+			e.position = g.eye.unproject_position(g.to_global(g.walls[wall] * Vector3(at.x, at.y, 0)))
+			e.global_position = e.position
+			root.push_input(e, true)
+	var on_the_wall := func(text: String) -> Vector2: return g.spots.filter(func(s: Dictionary) -> bool: return text in s.name.text)[0].area.get_center()
+	await frames(60)
+	var was: bool = a.hud.fps.visible
+	click.call(2, on_the_wall.call("FPS COUNTER"))
+	await frames(3)
+	check(a.hud.fps.visible != was, "a dead player can press what's on the right wall")
+	click.call(2, on_the_wall.call("FPS COUNTER"))
+	click.call(0, on_the_wall.call("VOLUME"))
+	click.call(2, Vector2(-0.95, 0.9)) # beside everything
+	await frames(3)
+	check(not a.goes_on and not is_instance_valid(a.veil), "and neither that nor a near miss starts the next climb")
+	current_scene = a
+	click.call(1, Vector2(0, 1.14))
+	await frames(5)
+	check(not is_instance_valid(a) and current_scene and current_scene.playing and not current_scene.over, "but CLIMB AGAIN does, at once and without the menu")
+	current_scene.free()
