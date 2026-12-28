@@ -55,6 +55,7 @@ func holes() -> void:
 	check(a.map[c] == "#" and a.ray(from, from + Vector3(5, 0, 0), W).is_empty(), "a shot flies through a hole (%s)" % [a.ray(from, from + Vector3(5, 0, 0), W).get("position")])
 	check(not a.ray(from + Vector3(0, 1.6, 0), from + Vector3(5, 1.6, 0), W).is_empty(), "and still not through the wall above the hole")
 	check(a.grid.is_point_solid(c), "nobody walks through a hole that small")
+	h.stood.erase(c)
 	var began := Time.get_ticks_usec()
 	h.solid(c)
 	print("     new shapes for one cell: ", h.shapes[c].size(), " boxes in ", Time.get_ticks_usec() - began, " us")
@@ -87,9 +88,12 @@ func holes() -> void:
 	check(crates.size() > 1, "there are crates")
 	var box: Vector2i = crates[0]
 	var there: Vector3 = a.cell_center(box.x, box.y) + Vector3.UP * (a.level.global_position.y + 0.6)
-	h.hits(there + Vector3(0.9, 0, 0), 0.3, Vector3.LEFT)
+	h.hits(there + Vector3(0.95, 0, 0), 0.16, Vector3.LEFT)
 	await frames(4)
-	check(h.gone.has(box) and a.map[box] == "c" and h.shapes[box].size() > 0, "a shot takes blocks out of a crate")
+	check(h.gone.has(box) and not h.bodies.has(box), "a scratch in a crate makes no new body")
+	h.hits(there + Vector3(0.9, 0, 0), 0.45, Vector3.LEFT)
+	await frames(4)
+	check(a.map[box] == "c" and h.shapes.has(box), "a shot takes blocks out of a crate")
 	var highest: float = h.shapes[box].map(func(s: CollisionShape3D) -> float: return s.position.y + s.shape.size.y / 2).max()
 	check(absf(highest - a.CRATE_H) < 0.01, "and the crate stays as high as the crate was (%.2f m)" % highest)
 	for k in 7:
@@ -102,7 +106,7 @@ func holes() -> void:
 	check(a.crane != null, "floor 7 hangs from the crane")
 	box = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "c")[0]
 	there = a.cell_center(box.x, box.y) + Vector3.UP * (a.level.global_position.y + 0.4)
-	h.hits(there + Vector3(0.9, 0, 0), 0.4, Vector3.LEFT)
+	h.hits(there + Vector3(0.9, 0, 0), 0.5, Vector3.LEFT)
 	await frames(6)
 	check(h.bodies.has(box), "the crate has a hole")
 	a.crane.set_loose(box)

@@ -26,6 +26,7 @@ var lumps := {} # cell: how many blocks of each lump are left, 0 to 8
 var shapes := {} # cell: what the cell is made of for everything solid
 var unsettled := {} # cells that were hit: {cell: which way the hit went}
 var bodies := {} # cell: the body that has the cell's shapes. Any change in the body of the whole floor makes physics put the floor together again, which takes milliseconds
+var stood := {} # cell: which lumps the body is made of, so that no body is made again for nothing
 var nails := {} # cell: what hangs there in the wind, [copies, which copy, which block the nail is in]
 var tunnels := {} # cell: a hole that an enemy fits through, a metre wide and high: [0 along x or 1 along z, how many lumps across, how many up]
 var taken := {} # cell: which enemy is in the tunnel (burrow.gd)
@@ -57,6 +58,7 @@ func moves_in() -> void:
 	tunnels.clear()
 	taken.clear()
 	bodies.clear()
+	stood.clear()
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
 	was = Arena.Memory.unpack(site.note.get("holes", PackedByteArray())) if site else {}
@@ -157,11 +159,7 @@ func opens(cell: Vector2i) -> bool:
 	var all := PackedByteArray()
 	all.resize(N.x * N.y * N.z)
 	gone[cell] = all
-	var whole := PackedByteArray()
-	whole.resize(ROUGH.x * ROUGH.y * ROUGH.z)
-	for i in whole.size():
-		whole[i] = in_lump(cell, i)
-	lumps[cell] = whole
+	lumps[cell] = whole(cell).duplicate()
 	slot[cell] = slot.size()
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(slot[cell] + 2, 0, 0))
 	uncut[cell] = boxes_of(cell).duplicate()
@@ -280,6 +278,31 @@ func singes(cell: Vector2i, i: int, much: float) -> void:
 func in_lump(cell: Vector2i, i: int) -> int:
 	return clampi(ceili((top(cell) - i / ROUGH.x % ROUGH.y * 0.5) / SIZE), 0, 2) * 4
 
+# All lumps of a whole wall or a whole crate.
+static var wholes := {}
+func whole(cell: Vector2i) -> PackedByteArray:
+	var high := top(cell)
+	if high not in wholes:
+		var all := PackedByteArray()
+		all.resize(ROUGH.x * ROUGH.y * ROUGH.z)
+		for i in all.size():
+			all[i] = in_lump(cell, i)
+		wholes[high] = all
+	return wholes[high]
+
+# For each lump: the lumps beside, and which sides of the cell the lump is at (1 left, 2 right, 4 up on the map, 8 down on the map, 16 on the floor).
+static var beside: Array[PackedInt32Array] = []
+static var sides := PackedInt32Array()
+static func learns() -> void:
+	for i in ROUGH.x * ROUGH.y * ROUGH.z:
+		var at := Vector3i(i % ROUGH.x, i / ROUGH.x % ROUGH.y, i / (ROUGH.x * ROUGH.y))
+		var all := PackedInt32Array()
+		for to: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]:
+			if at + to == (at + to).clamp(Vector3i.ZERO, ROUGH - Vector3i.ONE):
+				all.append(index(at + to))
+		beside.append(all)
+		sides.append(int(at.x == 0) | int(at.x == ROUGH.x - 1) << 1 | int(at.z == 0) << 2 | int(at.z == ROUGH.z - 1) << 3 | int(at.y == 0) << 4)
+
 static func lump_of(block: Vector3i) -> int:
 	return (block.x >> 1) + ROUGH.x * ((block.y >> 1) + ROUGH.y * (block.z >> 1))
 
@@ -300,10 +323,12 @@ func step() -> void:
 	unhangs(cell)
 	var low := 0
 	var most := 0
-	for i in lumps[cell].size():
-		if i / ROUGH.x % ROUGH.y < 4:
-			low += lumps[cell][i]
-			most += in_lump(cell, i)
+	var left: PackedByteArray = lumps[cell]
+	var full_ := whole(cell)
+	for z in ROUGH.z:
+		for i in range(index(Vector3i(0, 0, z)), index(Vector3i(0, 4, z))): # the lower two metres
+			low += left[i]
+			most += full_[i]
 	if low < most * (1 - FALLS) and arena.map[cell] == "c":
 		arena.smash(cell, way)
 	elif low < most * (1 - FALLS) and may_fall(cell):
@@ -334,38 +359,36 @@ func bores(cell: Vector2i) -> void:
 
 # Lumps that are cut off from the floor and from the walls beside the cell. True if there were any.
 func drops(cell: Vector2i, way: Vector3) -> bool:
+	if beside.is_empty():
+		learns()
 	var left: PackedByteArray = lumps[cell]
+	var held := 16 | int(leans(cell + Vector2i.LEFT)) | int(leans(cell + Vector2i.RIGHT)) << 1 | int(leans(cell + Vector2i.UP)) << 2 | int(leans(cell + Vector2i.DOWN)) << 3
 	var holds := PackedByteArray()
 	holds.resize(left.size())
-	var queue: Array[Vector3i] = []
-	for x in ROUGH.x:
-		for z in ROUGH.z:
-			for y in ROUGH.y:
-				var at := Vector3i(x, y, z)
-				if left[index(at)] > 2 and (y == 0 or x == 0 and leans(cell + Vector2i.LEFT) or x == 3 and leans(cell + Vector2i.RIGHT) or z == 0 and leans(cell + Vector2i.UP) or z == 3 and leans(cell + Vector2i.DOWN)):
-					holds[index(at)] = 1
-					queue.append(at)
+	var queue := PackedInt32Array()
+	for i in left.size():
+		if left[i] > 2 and sides[i] & held:
+			holds[i] = 1
+			queue.append(i)
 	while queue:
-		var at: Vector3i = queue.pop_back()
-		for to: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]:
-			var next := at + to
-			if next == next.clamp(Vector3i.ZERO, ROUGH - Vector3i.ONE) and not holds[index(next)] and left[index(next)] > 2:
-				holds[index(next)] = 1
+		var at := queue[-1]
+		queue.resize(queue.size() - 1)
+		for next in beside[at]:
+			if not holds[next] and left[next] > 2:
+				holds[next] = 1
 				queue.append(next)
 	var fell := 0
-	for x in ROUGH.x:
-		for y in ROUGH.y:
-			for z in ROUGH.z:
-				var at := Vector3i(x, y, z)
-				if holds[index(at)] or not left[index(at)]:
-					continue
-				lumps[cell][index(at)] = 0
-				for k in 8:
-					var block := at * 2 + Vector3i(k & 1, k >> 1 & 1, k >> 2)
-					takes(cell, block.x + N.x * (block.y + N.y * block.z))
-				if fell < 5:
-					lump(cell, (Vector3(at) + Vector3.ONE / 2) * 0.5, 0.42, way)
-				fell += 1
+	for i in left.size():
+		if holds[i] or not left[i]:
+			continue
+		var at := Vector3i(i % ROUGH.x, i / ROUGH.x % ROUGH.y, i / (ROUGH.x * ROUGH.y))
+		lumps[cell][i] = 0
+		for k in 8:
+			var block := at * 2 + Vector3i(k & 1, k >> 1 & 1, k >> 2)
+			takes(cell, block.x + N.x * (block.y + N.y * block.z))
+		if fell < 5:
+			lump(cell, (Vector3(at) + Vector3.ONE / 2) * 0.5, 0.42, way)
+		fell += 1
 	return fell > 0
 
 # A wall that something can hang on.
@@ -377,11 +400,16 @@ static func index(at: Vector3i) -> int:
 
 # Boxes around the lumps that are left, as few as a simple rule finds: along, then up, then deep.
 func solid(cell: Vector2i) -> void:
-	parts(cell)
 	var there := PackedByteArray()
-	there.resize(lumps[cell].size())
+	var left: PackedByteArray = lumps[cell]
+	var most := whole(cell)
+	there.resize(left.size())
 	for i in there.size():
-		there[i] = int(lumps[cell][i] * 2 >= maxi(in_lump(cell, i), 1))
+		there[i] = int(left[i] * 2 >= maxi(most[i], 1))
+	if cell in stood and stood[cell] == there or cell not in stood and there.count(1) == most.size() - most.count(0): # most shots take some blocks, but not half a lump
+		return
+	stood[cell] = there.duplicate()
+	parts(cell)
 	var out := []
 	for z in ROUGH.z:
 		for y in ROUGH.y:
@@ -506,6 +534,7 @@ func clears(cell: Vector2i) -> void:
 		bodies[cell].queue_free()
 	bodies.erase(cell)
 	shapes.erase(cell)
+	stood.erase(cell)
 	unsettled.erase(cell)
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(0, 0, 0))
 	if cell not in slot:
