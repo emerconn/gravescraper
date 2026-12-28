@@ -2208,7 +2208,7 @@ func hangs() -> void:
 				next[0] = Time.get_ticks_msec() + 170
 				tap.call("use")
 			return p.edge.helping != null, 2)
-		check(p.edge.helping != null and await until(func() -> bool: return p.edge.helping == null or p.edge.helping.sure, 2) and p.edge.helping != null, "and ONE knows about that hand")
+		check(p.edge.helping != null and await until(func() -> bool: return p.edge.helping == null or p.edge.helping.sure, 2) and p.edge.helping != null, "and ONE knows about that hand (%s, ONE hangs: %s, %.1f m away, %s)" % ["a hand" if p.edge.helping else "no hand", mate.call().hanging, mate.call().global_position.distance_to(p.position), [p.holds.on.keys(), p.fall.how, p.edge.how, p.is_on_floor(), a.hud.signs.kind]])
 		check(await until(func() -> bool: return p.edge.helping == null, 6), "until ONE is up again")
 	await all_at("caught")
 	# Nobody hunts you while you're in the menu
