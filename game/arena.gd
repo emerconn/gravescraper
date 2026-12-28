@@ -1377,7 +1377,7 @@ func enemy_died(e: Enemy) -> void:
 		game.add_child(rain_)
 	if coop and not coop.leads():
 		return
-	if alive == 0 and still_to_come() == 0 and not over and not is_awed() and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
+	if wave > 0 and alive == 0 and still_to_come() == 0 and not over and not is_awed() and player.last.how != "falls" and (not goal or goal.lets_go()) and not get_tree().get_node_count_in_group("bowing") and not rest.unfinished() and not debt.comes(0):
 		later.push_front([get_instance_id(), "floor_cleared", []]) # the last one dying was work enough for this frame
 
 # --- What carriers carry (carrier.gd) ---

@@ -117,7 +117,7 @@ func joins() -> String:
 
 # Makes an enemy, and shoots until the enemy is dead.
 func hunts() -> String:
-	if not await sees(func(a) -> bool: return a.wave > 0, 60): # without a wave the floor would be over with the first dead enemy
+	if not await sees(func(a) -> bool: return a.wave > 0, 60): # as in a real game: the fight has begun
 		return "no enemies came"
 	game().hud.console.run("give smg 2") # hits also when a computer without a graphics chip only draws three pictures a second
 	game().hud.console.run("spawn " + PREY)

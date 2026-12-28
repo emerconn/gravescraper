@@ -268,6 +268,11 @@ func rules() -> void:
 
 	# A separate game, so the stairs don't get in the way of the rest.
 	var b: Node3D = await new_game()
+	b.timer = 99
+	b.spawn_enemy("walker") # as the console does
+	get_nodes_in_group("enemies")[-1].hurt(100000) # never slay_all, which also kills in the other game
+	await frames(10)
+	check(b.alive == 0 and b.wave == 0 and not b.next, "an enemy who dies before the first wave ends no floor")
 	b.wave = 1
 	b.floor_cleared()
 	var well: Rect2 = b.stairwell(1)
