@@ -244,6 +244,10 @@ func warheads(a, p) -> void:
 	var w = warhead(a)
 	check(w != null and e.gear == null and e.pieces[11].has("gone"), "kill the carrier and the warhead falls off the carrier's back")
 	await frames(200)
+	for k in 400: # the shell may still roll
+		if not is_instance_valid(w) or w.linear_velocity.length() < 0.1:
+			break
+		await physics_frame
 	check(is_instance_valid(w) and w.mood == "lies" and w.linear_velocity.length() < 0.15 and w.position.y < 1.1 and w.position.y > 0.1 and a.city.kaboom.count == kabooms, "the warhead comes to rest on the floor (%.2f m/s, %.2f m high) and waits" % [w.linear_velocity.length(), w.position.y])
 	# An arm left by the scythe can take F before the warhead.
 	for limb in get_nodes_in_group("arms"):

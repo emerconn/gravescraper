@@ -53,7 +53,7 @@ So the user clicks twice, and no agent ever clicks for the user: neither button 
 - `gh pr ready --undo` needs `contents: write`, and with less GitHub says "Resource not accessible by integration".
 - `bootstrap-sha` is where the first list begins, and means nothing after the first release.
 - `test/check_words.mjs` leaves out `CHANGELOG.md`, because release-please writes the file from the commits, and looks at the commits instead, while the commits can still be mended.
-- Release-please ran against a made-up GitHub on 2026-12-27, with the real config: first release, pushes while draft and while ready, a refused draft, all three ways to merge, a push together with the merge, a breaking change, `Release-As`, and a release made by hand. All was as above, and all 667 commits so far could be read with a word in front. On a machine of GitHub the whole upload with `DRY=--dry-run` took half a minute. The first real pull request, #49, showed that the draft, the click, the way back to draft and the release work.
+- Release-please ran against a made-up GitHub on 2026-12-27, with the real config: first release, pushes while draft and while ready, a refused draft, all three ways to merge, a push together with the merge, a breaking change, `Release-As`, and a release made by hand. All was as above, and all 667 commits so far could be read with a word in front. On a machine of GitHub the whole upload with `DRY=--dry-run` took half a minute. The first real pull request, #49, showed that the draft, the click, the way back to draft and the release work. The first real upload, 0.2.0, took a minute and a half, and an update costs players some 2 to 3 MB.
 
 ## Files
 

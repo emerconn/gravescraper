@@ -28,6 +28,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - Keep the game small: everything is built in code, with no art, sound files or addons.
 - Godot's version is set only in `Dockerfile`.
 - Pin GitHub Actions to the latest release.
+- Close an issue as soon as the work on the issue is done.
 - This repo is public. Keep private details out of code, docs and commits.
 - This is a personal project. Use only the tools set up in this repo and the user's personal accounts, never anything connected to work.
 - Screenshots the user mentions are the newest `Screenshot*.png` in `~/Desktop`.

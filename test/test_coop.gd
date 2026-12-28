@@ -2202,7 +2202,10 @@ func hangs() -> void:
 	else:
 		p.position = there[0] - there[1].off * 1.0
 		check(await until(func() -> bool: return mate.call().hanging, 6), "TWO sees ONE go over")
-		await tap.call("use")
+		await until(func() -> bool: # again and again, as a player would, because ONE may still be out of reach
+			if p.edge.helping == null and Engine.get_physics_frames() % 10 == 0:
+				tap.call("use")
+			return p.edge.helping != null, 1)
 		check(p.edge.helping != null and await until(func() -> bool: return p.edge.helping == null or p.edge.helping.sure, 1) and p.edge.helping != null, "and ONE knows about that hand")
 		check(await until(func() -> bool: return p.edge.helping == null, 6), "until ONE is up again")
 	await all_at("caught")
@@ -2396,6 +2399,7 @@ func over() -> void:
 		if a.map[at] == "." and a.map.get(at + Vector2i.UP, " ") == " " and not a.Floors.kept_clear(at, 1):
 			rims.append(a.cell_center(at.x, at.y) + Vector3(0, 0, -0.3))
 	check(rims.size() > 5, "there's an edge")
+	a.coop.think = INF # nobody hands a zombie over, or the wrong machine pushes the zombie
 	await all_at("begin")
 	for k in 5: # whose zombie, and who sends the zombie over: 0 the same player, 1 a friend's push, 2 a friend's shot, 3 nobody, 4 the zombie is on the arm of ONE and TWO shoots the zombie off the arm
 		var whose := k % 2

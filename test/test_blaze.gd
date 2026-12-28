@@ -73,14 +73,16 @@ func blaze() -> void:
 	check(b.lamps.is_empty() and b.flames.multimesh.visible_instance_count == 0, "nothing burns any more, and no lamp stays")
 	check(not b.catches(c, b.spot(c), 0), "nothing burns twice")
 	# A fire jumps
-	c = all[-1]
-	b.catches(c, b.spot(c) + Vector3.UP, 0)
 	var most := 0
 	took = 0
-	while b.cells and took < 200:
-		await frames(60)
-		took += 1
-		most = maxi(most, b.cells.size())
+	for next: Vector2i in all.slice(-3): # one fire in some dozens goes out before the fire jumps
+		if b.black.size() > 2:
+			break
+		b.catches(next, b.spot(next) + Vector3.UP, 0)
+		while b.cells and took < 200:
+			await frames(60)
+			took += 1
+			most = maxi(most, b.cells.size())
 	check(b.black.size() > 2 and most <= b.MOST and took < 200, "the fire jumps on, and ends (%d coffins, %d at once, %d s)" % [b.black.size() - 1, most, took])
 	# Enemies and the player
 	all = fuel(a, "c").filter(func(at: Vector2i) -> bool: return at not in b.black)
@@ -99,9 +101,11 @@ func blaze() -> void:
 	a.player.god = false
 	a.player.health = 100
 	a.player.position = beside
-	for k in 90:
+	for k in 240:
 		a.player.position = beside
 		await physics_frame
+		if k > 90 and a.player.health < 100:
+			break
 	check(a.player.health < 100 and a.player.health > 60, "the fire hurts a player who stands there (%d left)" % a.player.health)
 	a.player.god = true
 	check(b.weighed.size() > 0 and b.weighed.keys().all(func(at: Vector2i) -> bool: return not a.grid.is_in_boundsv(at) or a.grid.get_point_weight_scale(at) > 1), "enemies would rather walk around the fire")

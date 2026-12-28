@@ -35,7 +35,7 @@ run() {
 		said=$(suite "$1" 2>&1) && ok=0 || ok=1
 		case "$said" in *"SCRIPT ERROR"*) ok=1; break ;; esac # the tests go on after one, but the app may crash
 		[ $ok = 0 ] && break
-		[ $try = 1 ] && echo "$said" | sed -n "s/^FAIL /ONCE, so $1 runs again: /p"
+		[ $try = 1 ] && echo "$said" | awk -v s="$1" '/^FAIL /{sub(/^FAIL /, "ONCE, so " s " runs again: "); print; f=1; next} f && /^ /{print; next} {f=0}' # with the lines below that say more
 	done
 	echo "$said" | awk '!/^SCRIPT ERROR|^ +at: / || !seen[$0]++' # each error once
 	echo "TOOK $1 $(($(date +%s) - from)) s"

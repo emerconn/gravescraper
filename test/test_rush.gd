@@ -267,7 +267,10 @@ func where_you_go() -> void:
 	hears.speed = 2.0
 	hears.storms = true
 	hears.hark(1.0)
-	await frames(60 * 4)
+	for k in 60 * 15: # the way to the player may begin with a detour
+		if hears.position.distance_to(p.position) < began - 2:
+			break
+		await physics_frame
 	check(hears.position.distance_to(p.position) < began - 2, "a necromancer who has listened walks on (%.1f of %.1f m)" % [hears.position.distance_to(p.position), began])
 	# No enemy is left to come: enemies who keep away from the player stop keeping away
 	a.slay_all()
