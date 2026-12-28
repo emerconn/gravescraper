@@ -186,9 +186,7 @@ func run(line: String) -> String:
 		"back": return do_back(number)
 		"tip": return do_tip(number)
 		"burn": return do_burn()
-		"topple":
-			if not arena.city.topple.goes():
-				return "The skyscraper has fallen already."
+		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
 		"bolt": return do_bolt(arg)
 		"shock": return do_shock(number)
 		"sky": return do_sky(arg)

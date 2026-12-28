@@ -224,7 +224,7 @@ func boom() -> void:
 			arena.later.append([arena.get_instance_id(), "smash", [c, (arena.cell_center(c.x, c.y) - at * Vector3(1, 0, 1)).normalized()]])
 		arena.only_here(blaze.bind(arena, at))
 		if arena.coop:
-			arena.coop.net.tell("blaze", [at])
+			arena.coop.net.tell("detonates", [at])
 	queue_free()
 
 # What the player sees, hears and feels of the bang, wherever the player stands and no matter which player threw the drone.

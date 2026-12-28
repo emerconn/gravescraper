@@ -11,9 +11,14 @@ printf 'extends SceneTree\nfunc _initialize() -> void:\n\tfor f in DirAccess.get
 found=$("${GODOT:-godot}" --headless --script all.gd 2>&1 | grep -A1 "Warning treated as error" | sed -n 's/.*Parse Error: \(.*\) (Warning.*/\1/p; s/.*res:\/\/\(.*\))/     \1/p')
 cat game/*.gd test/*.gd | grep -oE '\w+' | sort | uniq -c | awk '$1 == 1 {print $2}' > names
 once=$(grep -HoE '^	*(static )?(const|var) \w+' game/*.gd | awk 'NR == FNR {one[$1] = 1; next} $NF in one {sub(/:.*/, "", $1); print $1 " never uses " $NF}' names -)
-if [ "$found$once" ]; then
+# a name that stands twice in the same match: the second line never runs. Godot doesn't say so
+twice=$(awk '{ match($0, /^\t*/); d = RLENGTH; line = substr($0, d + 1) }
+	line ~ /^match .*:/ { turn[d + 1]++ }
+	line ~ /^"[^"]*"(, "[^"]*")*:/ { sub(/":.*/, "\"", line); n = split(line, all, ", ")
+		for (i = 1; i <= n; i++) if (seen[FILENAME, d, turn[d], all[i]]++) print FILENAME ":" FNR " has " all[i] " twice in a match" }' game/*.gd)
+if [ "$found$once$twice" ]; then
 	echo "FAIL unused names:"
-	printf '%s\n%s\n' "$found" "$once" | sed '/^$/d; s/^/     /'
+	printf '%s\n%s\n%s\n' "$found" "$once" "$twice" | sed '/^$/d; s/^/     /'
 	exit 1
 fi
 echo "PASS every name in the game is used"

@@ -951,7 +951,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"boom": hear_boom(v)
 		"kaboom": hear_kaboom(v)
 		"topple": hear_topple(v)
-		"blaze": hear_drone_bang(v) # never gets here, because the first "blaze" takes every message of that name
+		"detonates": hear_drone_bang(v)
 		"spit": hear_spit(v)
 		"graft": hear_graft(from, v)
 		"arm": hear_arm(from, v)
