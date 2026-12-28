@@ -1,7 +1,7 @@
 extends RefCounted
-# Finishing off the parasite the player has just pulled off the player's face, by hand. The player holds the parasite by the neck, the parasite
-# snaps at the player, and the player's other hand comes up with a knife. Then the parasite rears up and opens a wide mouth at the sky for a moment: at that moment
-# the player has to tap F, once. Everything after that goes without a key, one way or the other (`ENDS`), half and half:
+# A parasite on the player's face: the player rips the parasite off with F (`struggle`), and then finishes the parasite off by hand. The player holds the
+# parasite by the neck, the parasite snaps at the player, and the player's other hand comes up with a knife. Then the parasite rears up and opens a wide
+# mouth at the sky for a moment: at that moment the player has to tap F, once. Everything after that goes without a key, one way or the other (`ENDS`), half and half:
 #   mouth: down the parasite's throat with the whole blade. The parasite goes stiff, the player twists the knife three times and every leg wriggles, and the parasite is dead.
 #   belly: the player lays the parasite across one hand and stabs five times, fast. Every stab leaves a cut, and the parasite flinches less and less.
 # Then the parasite hangs there like a rag, and the player tosses the body onto the floor ahead.
@@ -11,6 +11,8 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
+const RIP := 0.17 # how much closer the player is to ripping the parasite off, each time the player presses F
+const SLIDES := 0.28 # and how much of that is lost in a second
 const DEAF := 0.33 # seconds in which nothing counts, because you were still mashing F
 const OPENS := [0.52, 0.98] # when the parasite shows the player the throat, somewhere in between
 const TELLS := 0.17 # the parasite begins to rear up this much earlier
@@ -42,7 +44,9 @@ const BELT := Vector3(0.32, -0.62, -0.2) # where the knife comes from
 static var made := {} # built once
 
 var me: CharacterBody3D
-var arena: Node3D
+var arena: Node3D:
+	get: return me.arena
+var slid := [0.0, 0.0] # how far each hand has slipped off the parasite, 0-1
 var parasite: Node3D
 var how := "" # hold, stab or slip; empty when your hands are free
 var end := "mouth" # or belly
@@ -64,9 +68,64 @@ var bites := 0.3
 func _init(player: CharacterBody3D) -> void:
 	me = player
 
+# A parasite has jumped onto the player's face.
+func seize(by: Node3D) -> void:
+	me.holds.take("face")
+	me.leech = by
+	me.grip = 0
+	me.reloading = 0
+	me.held_for = 0
+	me.neck.speed += Vector3(4, randf_range(-1, 1), 2)
+	me.body.speed += Vector3(0, 0.3, 1.2)
+	me.shake = maxf(me.shake, 0.9)
+	for side: int in [1, -1]:
+		var h := Node3D.new()
+		Armory.shape(h, "fist", side, Vector2(0.03, 0))
+		h.position = Vector3(side * 0.4, -0.7, -0.3)
+		me.camera.add_child(h)
+		me.grabbing.append(h)
+		h.visible = side > 0 or not me.edge.how # that one can't leave the stone
+
+# The player can't do anything else until the parasite is off, and the parasite slips back when the player rests.
+func struggle(delta: float) -> void:
+	me.held_for = 0
+	if me.kit.how:
+		return
+	if how:
+		if Input.is_action_just_pressed("use"):
+			press()
+		return
+	me.grip = maxf(me.grip - SLIDES * delta, 0)
+	if Input.is_action_just_pressed("use"):
+		me.grip += RIP
+		slid[int(slid[1] > slid[0])] = 0.0 # the hand that slipped most takes hold again
+		me.neck.speed += Vector3(randf_range(-1.6, -0.6), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))
+		me.shake = maxf(me.shake, 0.35)
+		arena.play("squirm", null, 1.2)
+	if me.grip >= 1:
+		me.grip = 0
+		me.neck.speed += Vector3(-3, 0, 1)
+		me.body.speed.z -= 1.2
+		if me.edge.how:
+			me.edge.tears_off(me.leech)
+			return
+		take(me.leech)
+
+# The player's hands on the parasite, which is slippery.
+func hold_on(delta: float) -> void:
+	if not me.leech:
+		for h in me.grabbing: # the parasite died on the player
+			h.queue_free()
+		me.grabbing.clear()
+	for i: int in me.grabbing.size():
+		var side := 1.0 - i * 2
+		slid[i] = minf(slid[i] + delta * 1.7, 1) # the parasite is slippery
+		var to: Vector3 = me.leech.handle(side) + Vector3(side * 0.03, -0.08, 0.02) * slid[i] * slid[i] + Vector3(0, randfn(0, 0.007), 0) * me.grip
+		me.grabbing[i].position = me.grabbing[i].position.lerp(to, 1 - exp(-20 * delta))
+		me.grabbing[i].rotation = Vector3(0.5 - slid[i] * 0.4, side * (0.15 - me.grip * 0.3), side * (0.6 - slid[i] * 0.5))
+
 # The parasite is off. grabbing: the player's hands are still where the hands pulled.
 func take(leech: Node3D) -> void:
-	arena = me.arena
 	parasite = leech
 	how = "hold"
 	t = 0.0

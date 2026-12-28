@@ -1,6 +1,6 @@
 extends "res://game/enemy.gd"
 # The parasite that bursts out of a dead host. The parasite scuttles at the player, rears up, leaps for the player's face and sucks the player dry until
-# the player rips the parasite off (player.gd, struggle) and finishes the parasite with a knife (stab.gd). Step aside or dodge and the leap misses.
+# the player rips the parasite off and finishes the parasite with a knife (both in stab.gd). Step aside or dodge and the leap misses.
 # If the player holds a zombie by the throat and the parasite comes from ahead, the parasite lands on the zombie's back, and climbs over the zombie's head to the player's (ride).
 # The parasite counts as a zombie, so everything that hurts zombies hurts the parasite. The parasite has no body parts though, so code about body parts does nothing here.
 # Blades and the bow's chain cut the parasite in two, whatever the parasite's health is (halve).
@@ -656,7 +656,7 @@ func latch() -> void:
 	bite = 0.25
 	collision_layer = 0
 	velocity = Vector3.ZERO
-	arena.player.seize(self)
+	arena.player.stab.seize(self)
 	body.reparent(arena.player.camera, false)
 	for link in links:
 		link.rotation = Vector3.ZERO # or the parasite's mouth is off to one side

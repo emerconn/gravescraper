@@ -93,7 +93,6 @@ var peer := Peer.new(self) # your eyes, where the rest of you isn't
 var leech: Node3D # what sits on your face
 var bare := 99.0 # seconds since one did
 var grip := 0.0 # how close the player is to ripping the parasite off, 0-1
-var slid := [0.0, 0.0] # how far each hand has slipped off the parasite, 0-1
 var grabbing: Array[Node3D] = [] # the player's hands, on the parasite
 var stowed := 0.0 # 1 with your gun out of the way
 var safe := 0.0
@@ -163,7 +162,7 @@ var last := Last.new(self) # how you die: dragged, over the edge, falling
 var bulk := Bulk.new(self) # nobody walks through anybody
 var down := false # with no health left, on your back
 var deaf := false # in the menu, while the game goes on for the others
-var stab := Stab.new(self) # what sat on your face, at the end of your arm
+var stab := Stab.new(self) # what sits on your face, and then at the end of your arm
 var kit := Kit.new(self) # what you have on 3 and 4
 var suit: Kit.Mech # the iron coffin you're in, or null
 var girth := 0.0 # how much of the iron coffin is around the player, which enemies can't get through
@@ -298,7 +297,7 @@ func _physics_process(delta: float) -> void:
 	if fall.helpless():
 		if fall.armed() and not arena.over:
 			if hands_full(): # something out of your pocket
-				struggle(delta)
+				stab.struggle(delta)
 			else:
 				shots.update_gun(delta)
 	elif not arena.over:
@@ -329,7 +328,7 @@ func _physics_process(delta: float) -> void:
 			arms.speed.y -= 1.1
 			wrist.speed.x -= 1.6
 		if hands_full():
-			struggle(delta)
+			stab.struggle(delta)
 		else:
 			shots.update_gun(delta)
 		smith.step(delta)
@@ -993,74 +992,17 @@ func puff(at: Vector3, many: int, size: float) -> void:
 	smoke.smallest = 0.4
 	smoke.shrinks = true
 
-# --- Something on your face ---
-
-const RIP := 0.17 # of the way, each time you press
-const SLIPS := 0.28 # a second
-
-func seize(by: Node3D) -> void:
-	holds.take("face")
-	leech = by
-	grip = 0
-	reloading = 0
-	held_for = 0
-	neck.speed += Vector3(4, randf_range(-1, 1), 2)
-	body.speed += Vector3(0, 0.3, 1.2)
-	shake = maxf(shake, 0.9)
-	for side: int in [1, -1]:
-		var h := Node3D.new()
-		Armory.shape(h, "fist", side, Vector2(0.03, 0))
-		h.position = Vector3(side * 0.4, -0.7, -0.3)
-		camera.add_child(h)
-		grabbing.append(h)
-		h.visible = side > 0 or not edge.how # that one can't leave the stone
-
 # Both hands are taken, and the gun is put away. If only the left hand is taken, the player goes on shooting (onehand.gd).
 func hands_full() -> bool:
 	return holds.both_hands()
-
-# The player can't do anything else until the parasite is off, and the parasite slips back when the player rests.
-func struggle(delta: float) -> void:
-	held_for = 0
-	if kit.how:
-		return
-	if stab.how:
-		if Input.is_action_just_pressed("use"):
-			stab.press()
-		return
-	grip = maxf(grip - SLIPS * delta, 0)
-	if Input.is_action_just_pressed("use"):
-		grip += RIP
-		slid[int(slid[1] > slid[0])] = 0.0 # the hand that slipped most takes hold again
-		neck.speed += Vector3(randf_range(-1.6, -0.6), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))
-		shake = maxf(shake, 0.35)
-		arena.play("squirm", null, 1.2)
-	if grip >= 1:
-		grip = 0
-		neck.speed += Vector3(-3, 0, 1)
-		body.speed.z -= 1.2
-		if edge.how:
-			edge.tears_off(leech)
-			return
-		stab.take(leech)
 
 func move_grip(delta: float) -> void:
 	stowed = move_toward(stowed, float(hands_full()), delta * (9 if hands_full() else 5))
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
 	kit.step(delta)
-	if stab.how or kit.how or holds.has("bench"):
-		return
-	if not leech:
-		for h in grabbing: # the parasite died on the player
-			h.queue_free()
-		grabbing.clear()
-	for i in grabbing.size():
-		var side := 1.0 - i * 2
-		slid[i] = minf(slid[i] + delta * 1.7, 1) # the parasite is slippery
-		var to: Vector3 = leech.handle(side) + Vector3(side * 0.03, -0.08, 0.02) * slid[i] * slid[i] + Vector3(0, randfn(0, 0.007), 0) * grip
-		grabbing[i].position = grabbing[i].position.lerp(to, 1 - exp(-20 * delta))
-		grabbing[i].rotation = Vector3(0.5 - slid[i] * 0.4, side * (0.15 - grip * 0.3), side * (0.6 - slid[i] * 0.5))
+	if not stab.how and not kit.how and not holds.has("bench"):
+		stab.hold_on(delta)
 
 # The gun in the player's hands.
 func weapon() -> Dictionary:
