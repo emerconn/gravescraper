@@ -100,7 +100,7 @@ func arrive() -> void:
 
 func turn_to(what: String) -> void:
 	if what == "dive":
-		arena.passing("dive", self, position + Vector3.UP * MID)
+		arena.sounds.passing("dive", self, position + Vector3.UP * MID)
 	mood = what
 	since = 0
 	hang = 0

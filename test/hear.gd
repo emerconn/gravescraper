@@ -12,9 +12,9 @@ func _initialize() -> void:
 	while not sfx.all or sfx.pending:
 		await create_timer(0.05).timeout
 	a.alive = 1000
-	a.far_time = 1e9
+	a.sounds.far_time = 1e9
 	a.set_physics_process(false) # no wind
-	a.ambience.stop()
+	a.sounds.ambience.stop()
 	var tape := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(0, tape)
 	await create_timer(0.3).timeout
@@ -23,8 +23,8 @@ func _initialize() -> void:
 		var away := float(w[1])
 		tape.set_recording_active(true)
 		if w[0] == "wind":
-			a.ambience.volume_db = sfx.LEVELS.wind
-			a.ambience.play()
+			a.sounds.ambience.volume_db = sfx.LEVELS.wind
+			a.sounds.ambience.play()
 		else:
 			var offset := Vector3(away * 0.3, 1, -away)
 			if w.size() > 4: # same take and pitch at all four bearings
@@ -35,7 +35,7 @@ func _initialize() -> void:
 		await create_timer(1.1).timeout
 		tape.set_recording_active(false)
 		tape.get_recording().save_to_wav("res://reference/.heard/hear_%s.wav" % what.replace("/", "_"))
-		a.ambience.stop()
+		a.sounds.ambience.stop()
 		for n in get_nodes_in_group("playing"):
 			n.free()
 		await create_timer(0.35).timeout # the echo

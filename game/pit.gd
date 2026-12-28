@@ -294,7 +294,7 @@ func fling_open() -> void:
 	for ring in rings:
 		ring.show()
 	arena.play("uncork", mouth())
-	hum = arena.play_on("vortex", mouth())
+	hum = arena.sounds.play_on("vortex", mouth())
 	arena.player.shake = maxf(arena.player.shake, 0.6)
 	arena.only_here(func() -> void:
 		for color: String in ["b06bff", "ff8a2a"]:

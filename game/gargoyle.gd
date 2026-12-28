@@ -69,7 +69,7 @@ func _ready() -> void:
 
 func be(now: String) -> void:
 	if now == "dive":
-		arena.passing("plummet", self, chest())
+		arena.sounds.passing("plummet", self, chest())
 	mood = now
 	since = 0
 	set_hull()

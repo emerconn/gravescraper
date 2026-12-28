@@ -103,7 +103,7 @@ func _physics_process(delta: float) -> void:
 func sticks(delta: float) -> void:
 	if not is_instance_valid(on):
 		return
-	arena.engine(self, "prize_pulse", 1.0 + 0.34 * (1.0 - tearing / 1.1) if tearing > 0 else 1.0, 6 * cos(TAU * clock / 1.5) - 3)
+	arena.sounds.engine(self, "prize_pulse", 1.0 + 0.34 * (1.0 - tearing / 1.1) if tearing > 0 else 1.0, 6 * cos(TAU * clock / 1.5) - 3)
 	if on.pieces[home].has("gone"): # a zombie in the wheel let go of the ring
 		for i: int in [0] + range(2, 13):
 			if on.kind == "wheel" and not on.pieces[i].has("gone"):
@@ -156,7 +156,7 @@ func flies_to(spot: Vector3) -> void:
 	get_parent().remove_child(self)
 	arena.game.add_child(self)
 	transform = from
-	arena.passing("prize_spin", self, global_position)
+	arena.sounds.passing("prize_spin", self, global_position)
 	t = 0.0
 
 func fly(delta: float) -> void:

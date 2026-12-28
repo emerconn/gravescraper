@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if arena.shell and position.y > arena.shell.global_position.y - 1:
 		arena.shell.open_roof(position, 0.5)
-	arena.engine(self, "inferno", 0.85 + 0.03 * velocity.length(), -10 * smoothstep(LASTS - 0.7, LASTS, t - COMES))
+	arena.sounds.engine(self, "inferno", 0.85 + 0.03 * velocity.length(), -10 * smoothstep(LASTS - 0.7, LASTS, t - COMES))
 	scorch()
 	next -= delta
 	if next <= 0:

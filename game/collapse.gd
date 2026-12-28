@@ -1352,7 +1352,7 @@ func _process(delta: float) -> void:
 	var lean := LEANS * clampf(front / maxf(top, 1), 0, 1) if t > HEAD_START else 0.0
 	arena.lean.to(way_down, lean)
 	if not is_instance_valid(roar) or not roar.is_inside_tree():
-		roar = arena.play_on("tower_grind", null, 0.71, -14)
+		roar = arena.sounds.play_on("tower_grind", null, 0.71, -14)
 	if roar is AudioStreamPlayer:
 		roar.pitch_scale = lerpf(0.68, 1.26, near) - deep * 0.66
 		roar.volume_db = lerpf(-12, 3, near) - deep * 8

@@ -355,7 +355,7 @@ func rockets(delta: float) -> void:
 		r.way = (-basis.z + Vector3.DOWN * 0.1).normalized()
 		velocity += basis.z * 0.5
 		arena.play_for_all("launch", r.position)
-		arena.passing("exhaust", r, r.position)
+		arena.sounds.passing("exhaust", r, r.position)
 
 # What the rotor does to the dust on the roof.
 func blow(delta: float) -> void:
@@ -467,7 +467,7 @@ func chopping(loud: float) -> void:
 	var at: Vector3 = position if mood != "called" else arena.player.position - arena.player.basis.z * 30 + Vector3.DOWN * 20
 	var approaching: float = velocity.dot(at.direction_to(arena.player.position))
 	var speed := 1.0 + clampf(approaching * 0.004, -0.13, 0.12) - spin_out * 0.028
-	arena.engine(self, "rotor", speed, linear_to_db(clampf(loud, 0.05, 1)), at)
+	arena.sounds.engine(self, "rotor", speed, linear_to_db(clampf(loud, 0.05, 1)), at)
 
 class Rocket extends Node3D:
 	var arena: Node3D

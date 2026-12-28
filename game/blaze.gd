@@ -501,7 +501,7 @@ func sound_of_fire(near: Array) -> void:
 		roar = null
 		return
 	if not is_instance_valid(roar) or not roar.is_in_group("playing"):
-		roar = arena.play_on("floor_fire", at)
+		roar = arena.sounds.play_on("floor_fire", at)
 		if not roar:
 			return
 		roar.volume_db = -30

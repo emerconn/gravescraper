@@ -415,7 +415,7 @@ func leap() -> void:
 	flying = true
 	leaping = true
 	missed = false
-	arena.passing("unfold", self, position, clampf(0.33 / time, 0.84, 1.1))
+	arena.sounds.passing("unfold", self, position, clampf(0.33 / time, 0.84, 1.1))
 
 # The player slipped past the parasite. A zombie behind the player has a head as well.
 func misses() -> void:
@@ -664,7 +664,7 @@ func latch() -> void:
 	unfold(0)
 	hold_on(1.0)
 	arena.play("clamp")
-	suction = arena.play_on("suction", null, 1.0, 0.0, self)
+	suction = arena.sounds.play_on("suction", null, 1.0, 0.0, self)
 
 func suck(delta: float) -> void:
 	position = arena.player.position + Vector3.UP * 0.9

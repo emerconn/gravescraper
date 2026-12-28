@@ -716,7 +716,7 @@ func drive(delta: float) -> void:
 		position = me.position if mood != "leaves" else from.origin
 	if worn():
 		var rev: float = minf(me.velocity.length() / SPEED, 1.6)
-		arena.engine(self, "flywheel", 0.88 + rev * 0.19 + heat * 0.1, rev * 2.0)
+		arena.sounds.engine(self, "flywheel", 0.88 + rev * 0.19 + heat * 0.1, rev * 2.0)
 		if is_instance_valid(grind):
 			contact_sound -= delta
 			if contact_sound <= 0:
@@ -955,7 +955,7 @@ func grinds(_e: Node3D, out: Vector3) -> void:
 	cab.speed += Vector3(randfn(0, 0.2), randfn(0, 0.2), 0)
 	contact_sound = 0.08
 	if not is_instance_valid(grind):
-		grind = arena.play_on("hull_grind", me.position - out + Vector3.UP, 1.0, 0.0, self)
+		grind = arena.sounds.play_on("hull_grind", me.position - out + Vector3.UP, 1.0, 0.0, self)
 	if is_instance_valid(grind):
 		grind.global_position = me.position - out + Vector3.UP
 	if Engine.get_physics_frames() % 6 == 0:

@@ -90,7 +90,7 @@ func eyes() -> Vector3:
 func over_roof(at: Vector3) -> bool:
 	return arena.is_roof(at)
 
-# How much more wind you hear (arena.listen).
+# How much more wind you hear (sounds.gd).
 func wind() -> float:
 	return clampf(me.velocity.length() / 3, 0, 9) if how else 0.0
 
@@ -1235,7 +1235,7 @@ func show(delta: float) -> void:
 	clock += delta
 	if how == "lifted":
 		if not is_instance_valid(field_sound):
-			field_sound = me.arena.play_on("lift_field")
+			field_sound = me.arena.sounds.play_on("lift_field")
 		if is_instance_valid(field_sound):
 			var wear := smoothstep(WEARS, HOLDS, t)
 			field_sound.pitch_scale = 0.95 + struggles * 0.58 + wear * 0.18
@@ -1280,7 +1280,7 @@ func show(delta: float) -> void:
 		if yours and is_instance_valid(field_sound):
 			field_sound.volume_db = Arena.Sfx.LEVELS.lift_field + 3 * struggles - (0.0 if there else 16.0)
 		elif not yours:
-			me.arena.engine(glows[who], "lift_field", 0.95 + worn * 0.18, 0.0 if there else -16.0, to)
+			me.arena.sounds.engine(glows[who], "lift_field", 0.95 + worn * 0.18, 0.0 if there else -16.0, to)
 		glows[who].global_position = to + Vector3.DOWN * 1.1
 		glows[who].light_energy = (2.6 + sin(clock * 19) * 0.5) * float(there) * lerpf(1, 0.5, worn) * (1.0 if not yours else 0.5)
 		var along: Vector3 = (to - from).normalized()

@@ -1216,7 +1216,7 @@ func fall(delta: float) -> void:
 	var drags_hand: bool = touching and me.hook.mood == "" and t > LOST and Input.is_action_pressed("use")
 	var near: Dictionary = wall.next_window(s, e.eyes.y - 0.45)
 	if not is_instance_valid(slipstream):
-		slipstream = arena.play_on("fall_wind")
+		slipstream = arena.sounds.play_on("fall_wind")
 	if slipstream:
 		slipstream.pitch_scale = 0.64 + 0.66 * down / FASTEST
 		slipstream.volume_db = Arena.Sfx.LEVELS.fall_wind - 15 * (1 - smoothstep(0, 4.8, t)) - 6 * (1 - down / FASTEST)
@@ -1348,7 +1348,7 @@ func brakes(delta: float, down: float) -> void:
 	if Engine.get_physics_frames() % 5 == 0:
 		arena.spray(at, Vector3.UP * 1.0 + off * 0.3, 0.25)
 	if not is_instance_valid(rasping):
-		rasping = arena.play_on("wall_glove")
+		rasping = arena.sounds.play_on("wall_glove")
 	if rasping:
 		rasping.pitch_scale = lerpf(0.51, 1.38, down / FASTEST)
 		rasping.volume_db = Arena.Sfx.LEVELS.wall_glove - 5 * (1 - down / FASTEST)

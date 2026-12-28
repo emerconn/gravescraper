@@ -367,7 +367,7 @@ func over_the_edge() -> void:
 		way = from_middle.normalized()
 	collision_mask = 0
 	collision_layer = 0
-	arena.passing("shell_whistle", self, position)
+	arena.sounds.passing("shell_whistle", self, position)
 
 # --- Going off ---
 
@@ -396,7 +396,7 @@ func goes_up(where: Vector3) -> void:
 	collision_mask = 0
 	shine(beacon, 1.0)
 	arena.play("motor_split", position)
-	arena.passing("warhead_motor", self, position)
+	arena.sounds.passing("warhead_motor", self, position)
 	arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.4 - position.distance_to(arena.player.position) / 16, 0.3, 1))
 	arena.only_here(func() -> void:
 		var out = arena.burst(global_position, Color("ff8a20"), 60, 0.4)

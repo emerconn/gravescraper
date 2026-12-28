@@ -157,11 +157,11 @@ func top(at: float) -> Vector3:
 func inside(at: float) -> Vector3:
 	return foot + along * at - off * 0.46
 
-# How bad the player's grip is: the player's heart pounds and the rest of the world goes quiet (arena.listen).
+# How bad the player's grip is: the player's heart pounds and the rest of the world goes quiet (sounds.gd).
 func worn() -> float:
 	return 0.0 if how in ["", "up"] else 0.8 if how == "over" else 1.0 if how == "falls" else smoothstep(0.75, 0.15, grip) * 0.95
 
-# How much more wind there is out here (arena.listen).
+# How much more wind there is out here (sounds.gd).
 func wind() -> float:
 	return 0.0 if how in ["", "up"] else -8.0 if how == "falls" else 0.0 if how == "hangs" else 7.0
 
@@ -563,7 +563,7 @@ func step(delta: float) -> void:
 		return
 	if how == "hangs" and not arena.over:
 		if not is_instance_valid(draught):
-			draught = arena.play_on("ledge_wind")
+			draught = arena.sounds.play_on("ledge_wind")
 		if is_instance_valid(draught):
 			draught.pitch_scale = 0.92 + 0.19 * (1 - grip) + minf(0.14, swing.speed.length() * 0.09)
 	elif is_instance_valid(draught):

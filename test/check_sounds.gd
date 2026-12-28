@@ -1078,7 +1078,7 @@ func encounter(a, which: String) -> bool:
 			assert(a.Sfx.bus("gun_pillow") == "World" and a.Sfx.all.gun_pillow.size() >= 8)
 			for take in a.Sfx.all.gun_pillow:
 				assert(take.get_length() < a.Guns.ALL.smg.delay * 0.86 * 0.95)
-			a.outside_shot("gun_pillow", p.position + Vector3(4, 1.3, -9), 1.0, 0.0, 42)
+			a.sounds.outside_shot("gun_pillow", p.position + Vector3(4, 1.3, -9), 1.0, 0.0, 42)
 			var friend = get_first_node_in_group("playing_gun_pillow_42")
 			assert(friend and friend.bus == "World" and friend.unit_size == 3.0)
 			await create_timer(0.5).timeout
@@ -1696,9 +1696,9 @@ func encounter(a, which: String) -> bool:
 		"company":
 			var start: Vector3 = p.position
 			for x: int in [-20, 10, -3]:
-				a.outside_shot("gun_pistol", start + Vector3(x, 1.3, -2), 1.0, 0.0, 8)
+				a.sounds.outside_shot("gun_pistol", start + Vector3(x, 1.3, -2), 1.0, 0.0, 8)
 				await create_timer(0.56).timeout
-			a.outside_shot("gun_pistol", start + Vector3(8, 1.3, -1), 1.0, 0.0, 8)
+			a.sounds.outside_shot("gun_pistol", start + Vector3(8, 1.3, -1), 1.0, 0.0, 8)
 			assert(a.play("gun_pistol") and "gun_pistol_8" in a.heard)
 			await create_timer(0.49).timeout
 			a.play("mate_down", start + Vector3(9, 1.0, 3))
@@ -1713,7 +1713,7 @@ func encounter(a, which: String) -> bool:
 			a.play("down")
 			await create_timer(2.1).timeout
 			for i in 180:
-				a.hauling_up(i / 180.0, (i + 1) / 180.0)
+				a.sounds.hauling_up(i / 180.0, (i + 1) / 180.0)
 				await physics_frame
 			p.get_up(40)
 			await create_timer(1.5).timeout
@@ -2114,7 +2114,7 @@ func encounter(a, which: String) -> bool:
 			var e = put.call("walker", 1, 6)
 			assert(h.try_out("dark"))
 			await create_timer(2).timeout
-			assert("total_dark" in a.heard and a.ambience.volume_db < -45)
+			assert("total_dark" in a.heard and a.sounds.ambience.volume_db < -45)
 			await create_timer(2.4).timeout
 			assert("surge_back" in a.heard and "closer" in a.heard)
 			if is_instance_valid(e):
@@ -2438,7 +2438,7 @@ func encounter(a, which: String) -> bool:
 		"help_friend":
 			p.down = true
 			for k in 180:
-				a.hauling_up(float(k) / 180, float(k + 1) / 180)
+				a.sounds.hauling_up(float(k) / 180, float(k + 1) / 180)
 				await physics_frame
 			p.get_up(40)
 			await frames(78)
@@ -2635,7 +2635,7 @@ func encounter(a, which: String) -> bool:
 			assert(a.over and a.collapse.how == "out")
 			assert("last_air" in a.heard and "home_earth" in a.heard)
 			await create_timer(7.2).timeout
-			assert(a.collapse.wayout.quiet and not a.ambience.playing and not a.rain.playing)
+			assert(a.collapse.wayout.quiet and not a.sounds.ambience.playing and not a.sounds.rain.playing)
 			assert(not a.play("groan", p.position))
 			for cue in ["tower_grind", "crate_slide", "pipe_roll", "fall_wind"]:
 				assert(not get_first_node_in_group("playing_" + cue))

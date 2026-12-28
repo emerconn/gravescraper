@@ -491,7 +491,7 @@ func _physics_process(delta: float) -> void:
 
 # The motor, up there. hard: how much work the motor has, 0-1.
 func pulls(hard: float, high: float) -> void:
-	arena.engine(self, "winch", lerpf(0.62, 1.08, hard), lerpf(-4, 3, hard), arena.player.position + Vector3.UP * high)
+	arena.sounds.engine(self, "winch", lerpf(0.62, 1.08, hard), lerpf(-4, 3, hard), arena.player.position + Vector3.UP * high)
 
 func hush_motor() -> void:
 	arena.hush(get_node_or_null("motor_winch"))
@@ -1165,7 +1165,7 @@ func let_fall(e: Node3D) -> void:
 	e.rising = 0
 	e.ground = get_parent().position.y
 	e.position = arena.cell_center(c.x, c.y) + Vector3.UP * e.ground - arena.lean.down * FROM
-	arena.passing("scream", e, e.position, e.throat)
+	arena.sounds.passing("scream", e, e.position, e.throat)
 	e.limp()
 	e.shove(arena.lean.down * 13)
 	dropped.append(e)

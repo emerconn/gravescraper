@@ -1310,7 +1310,7 @@ func do_steam(t: Dictionary, delta: float) -> bool:
 			add_child(jet)
 			jet.emitting = true
 			t.jets.append(jet)
-		t.voice = arena.play_on("scaled_pipe", (t.at + t.to) / 2, 0.87)
+		t.voice = arena.sounds.play_on("scaled_pipe", (t.at + t.to) / 2, 0.87)
 		sound("blowoff", (t.at + t.to) / 2)
 		arena.player.shake = maxf(arena.player.shake, clampf(0.7 - t.to.distance_to(arena.player.position) / 14, 0, 0.5))
 	if t.t < WARNS.steam + LASTS.steam:

@@ -385,7 +385,7 @@ func step(delta: float) -> void:
 	if before < SETS_OFF and since >= SETS_OFF:
 		arena.play("sleeve")
 		if not is_instance_valid(roar):
-			roar = arena.play_on("firefront", arena.player.position)
+			roar = arena.sounds.play_on("firefront", arena.player.position)
 	if is_instance_valid(roar):
 		if since >= OVER:
 			arena.hush(roar)

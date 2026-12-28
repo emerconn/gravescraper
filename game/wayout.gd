@@ -283,7 +283,7 @@ func go() -> void:
 	arena.city.turn_to("clear")
 	arena.lean.reset() # out there the player is going down, not the floor
 	run.quiet()
-	roar = arena.play_on("fall_wind", null, 0.75, -7)
+	roar = arena.sounds.play_on("fall_wind", null, 0.75, -7)
 	for i in DUSTS:
 		puffs.append({off = randf_range(-26, 0), aside = randfn(0, 9), high = absf(randfn(0, 3.2)), size = randf_range(2.0, 5.5), spin = Vector3(randf(), randf(), randf()) * 6, color = Ruins.dust()})
 	for i in ROCKS:
@@ -557,8 +557,8 @@ func still_now() -> void:
 	for p in get_tree().get_nodes_in_group("playing"):
 		arena.hush(p)
 	arena.hush(roar)
-	arena.ambience.stop()
-	arena.rain.stop()
+	arena.sounds.ambience.stop()
+	arena.sounds.rain.stop()
 	clouds.hide()
 	slabs.hide()
 	if shines:

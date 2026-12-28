@@ -83,7 +83,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [releases](notes/releases.md) | Versions, and how a release goes | `release-please-config.json` `release.yml` |
 | [stores](notes/stores.md) | itch.io, later Steam and others: pictures, texts, uploads | `store/**` `upload.sh` |
 | [tests](notes/tests.md) | The tests: what each suite does, and how to run many | `test/**` `test.sh` `.github/workflows/test.yml` |
-| [SOUND.md](SOUND.md) | All sound (Codex) | `sfx` `foley` `shapes` |
+| [SOUND.md](SOUND.md) | All sound (Codex) | `sfx` `sounds` `foley` `shapes` |
 
 ## What matters everywhere
 
@@ -95,8 +95,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **The view movement slider** in the menu scales everything that moves the view without the player's doing (`hud.movement`): multiply every new view movement by the slider too. Never the gun, and never what a shot follows.
 - **The player moves 60 times a second, and screens are faster.** `_process` shows the player's head and gun on the way from one step to the next (`shown`). Set where head and gun go in `_physics_process`, and never read `gun.transform` there as if the value were final.
 - **Pace** is deliberate, not run and gun: tense, a little more like real life, never hyperrealistic (the user, 2026-12-24). The player walks at 5 m/s, slower aside and backwards, walkers shuffle at under 2, runners nearly keep up, acid is slow enough to dodge, and reloading, aiming and swapping cost time. Keep the ratios when changing a speed.
-- **Sound** is generated in code on worker threads, and no recordings ship. Everything else about sound is in [SOUND.md](SOUND.md). `play` lets the looping sounds (`beam`, `gears`, `firefront`) go round once. A sound that should go on longer uses `play_on`: keep the returned player and `hush` that player, or the sound never stops.
-  - `game/sfx.gd` makes every sound on other threads: rebuilt from `shapes.gd`, or layered by hand. Volumes, effects and how many can play at once.
+- **Sound** is generated in code on worker threads, and no recordings ship. Everything else about sound is in [SOUND.md](SOUND.md). `play` lets the looping sounds (`beam`, `gears`, `firefront`) go round once. A sound that should go on longer uses `sounds.play_on`: keep the returned player and `hush` that player, or the sound never stops.
+  - `game/sfx.gd` makes every sound on other threads: rebuilt from `shapes.gd`, or layered by hand, with volumes and effects. `game/sounds.gd` plays the sounds.
   - `game/shapes.gd` has the measured shapes of real recordings. Written by `test/match_sounds.mjs`; never edit this file.
 
 ## Traps

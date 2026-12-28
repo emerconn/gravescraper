@@ -320,7 +320,7 @@ func throw_zombie(e: Node3D) -> void:
 	var time := maxf(from.distance_to(me.position) / FAST, 0.2)
 	var to: Vector3 = me.position + Vector3.UP * 1.0 + Vector3(me.velocity.x, 0, me.velocity.z) * time * 0.5 - from
 	e.hurl(Vector3(to.x / time, to.y / time + 4.9 * time, to.z / time), HURTS)
-	arena.passing("missile", e, from, randf_range(0.87, 1.14))
+	arena.sounds.passing("missile", e, from, randf_range(0.87, 1.14))
 
 func drop() -> void:
 	for l in burden:

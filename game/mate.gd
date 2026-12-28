@@ -621,9 +621,9 @@ func fly(delta: float) -> void:
 				var dt: float = maxf(0.025, now[1][0] - now[0][0])
 				var speed: Vector3 = (now[1][1].origin - now[0][1].origin) / dt
 				match d[1]:
-					"judge": arena.engine(d[0], "inferno", 0.86 + 0.03 * minf(9, speed.length()), -4)
-					"apache": arena.engine(d[0], "rotor", clampf(1 + speed.y * 0.004, 0.75, 1.13), -3)
-					"drone": arena.engine(d[0], "quad", 0.87 + minf(speed.length() * 0.025, 0.5), -3)
+					"judge": arena.sounds.engine(d[0], "inferno", 0.86 + 0.03 * minf(9, speed.length()), -4)
+					"apache": arena.sounds.engine(d[0], "rotor", clampf(1 + speed.y * 0.004, 0.75, 1.13), -3)
+					"drone": arena.sounds.engine(d[0], "quad", 0.87 + minf(speed.length() * 0.025, 0.5), -3)
 					"kamikaze":
 						var mark: Array = drones.get(d[0].get_meta("siren_target", -1), [])
 						var diving: bool = not mark.is_empty() and mark[0].visible

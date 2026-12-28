@@ -36,6 +36,7 @@ The sound has to work on laptop speakers as well, where there's no deep bass and
 
 ## Where to work
 
+- `game/sfx.gd` makes the sounds, and `game/sounds.gd` plays the sounds: from where, how loud, how many at once, what friends hear too, wind, rain and the breath behind the player. `arena.play`, `arena.play_for_all` and `arena.hush` are short ways to say the same in `sounds.gd`. The rest is `arena.sounds.play_on`, `arena.sounds.engine` and so on.
 - Start with the body and new comments on [#40](https://github.com/emerconn/gravescraper/issues/40). Use only the emerconn account. Keep the log in that issue.
 - After syncing with main, run `node test/sound_changes.mjs <reviewed-commit>` with the revision recorded in the issue. The script compares playback calls by function, shows changed game files for review and lists cues that appear in more than one place with `--map`. Check timing, computed names, new silent actions and co-op by hand. A shared cue can be intentional.
 - Record new findings in the issue, including the action, temporary cue or silence, and a way to hear the action. Focus on the changed events and leave unrelated work in place. Publish each clear improvement and check the publish workflow. Then update the issue with the commit, listening check and remaining gaps. Advance the reviewed revision only after checking the intervening game changes.

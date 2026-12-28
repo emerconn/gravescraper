@@ -535,7 +535,7 @@ class LastLamp extends OmniLight3D:
 				if not tries or not waking:
 					arena.play("tube_out", global_position)
 			else:
-				humming = arena.play_on("tube", global_position, 1.0, 0.0, self)
+				humming = arena.sounds.play_on("tube", global_position, 1.0, 0.0, self)
 
 	# The last light there was. A white flash, a shower of sparks, and what's left of the light falls to the floor and dies there.
 	func goes_out() -> void:
@@ -611,7 +611,7 @@ class Flies extends MultiMeshInstance3D:
 				here = global_position + at
 		if close < 3.0:
 			if not is_instance_valid(buzz):
-				buzz = arena.play_on("bluebottle", here, 1.0, 0.0, self)
+				buzz = arena.sounds.play_on("bluebottle", here, 1.0, 0.0, self)
 			if is_instance_valid(buzz):
 				buzz.global_position = here + Vector3(sin(clock * 8), 0.9, cos(clock * 6)) * 0.46
 				buzz.pitch_scale = 0.97 + sin(clock * 17) * 0.06 + sin(clock * 6.2) * 0.09

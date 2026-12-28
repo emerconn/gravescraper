@@ -301,7 +301,7 @@ func from_your_grave(a, p) -> void:
 	p.fall.daze = 1.0
 	p.fall.lids = 0.2
 	a.city.apply()
-	a.drain()
+	a.sounds.drain()
 	var before: Array = look.call()
 	await pause.call(true)
 	check(look.call() == clear, "whatever happens to your eyes, the lamps and the city %s, %s" % [look.call(), clear])

@@ -145,7 +145,7 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 	glare.position = at + Vector3.UP * 0.5
 	arena.bits.flare(at, LIGHT, 3.0, 5.0, 0.5)
 	arena.play("cord_fault", at)
-	f.hum = arena.play_on("cord_hum", at, 1.0, 0.0, self)
+	f.hum = arena.sounds.play_on("cord_hum", at, 1.0, 0.0, self)
 	arena.only_here(bursts_out.bind(at))
 	for k in 7: # and into the floor and the walls around the source
 		var out := Vector3(randfn(0, 1), randf_range(-0.6, 0.5), randfn(0, 1)).normalized()
@@ -250,7 +250,7 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(f.hum):
 			f.hum.pitch_scale = 0.48 + 0.52 * smoothstep(0.0, 0.63, f.lasts - f.t)
 		elif f.lasts - f.t > 0.63:
-			f.hum = arena.play_on("cord_hum", f.at, 1.0, 0.0, self)
+			f.hum = arena.sounds.play_on("cord_hum", f.at, 1.0, 0.0, self)
 		if f.left:
 			spreads(f)
 		elif f.t < f.lasts - 0.6 and f.who.size() < MOST: # an enemy that comes near the source, or is thrown there

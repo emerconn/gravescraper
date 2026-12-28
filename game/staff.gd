@@ -138,7 +138,7 @@ static func lies(where: Node3D, number: int, at: Transform3D, speed: Vector3, wh
 	b.linear_velocity = speed.limit_length(6)
 	b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-3, 3), randf_range(-2, 2))
 	where.game.add_child(b)
-	b.look.pulse = where.play_on("staff_light", b.look.global_transform * TIP, 1.0, 0.0, b.look)
+	b.look.pulse = where.sounds.play_on("staff_light", b.look.global_transform * TIP, 1.0, 0.0, b.look)
 	return b
 
 # One of nobody's, for the console, tests and pictures.
@@ -181,7 +181,7 @@ func _init(player: CharacterBody3D, looks: int, at: Transform3D, whose := 0) -> 
 	light = from * TIP
 	me.limbs.hold_on(fist, "fist")
 	arena.play("staff_take")
-	look.pulse = arena.play_on("staff_light", light, 1.0, 0.0, look)
+	look.pulse = arena.sounds.play_on("staff_light", light, 1.0, 0.0, look)
 	arena.hud.learn.call("staff")
 
 # [which of LOOSE in mate.gd, the staff's code, where], for friends.

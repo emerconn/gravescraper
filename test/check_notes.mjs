@@ -23,7 +23,7 @@ const asked = process.argv.slice(2);
 if (asked.length) {
 	for (const a of asked) {
 		const file = relative(root, resolve(process.env.INIT_CWD ?? root, a));
-		console.log(`${file}: ${of(file).map(n => n.file).join(', ') || (/(sfx|foley|shapes)\.gd$/.test(file) ? 'SOUND.md' : 'no note')}`);
+		console.log(`${file}: ${of(file).map(n => n.file).join(', ') || (/(sfx|sounds|foley|shapes)\.gd$/.test(file) ? 'SOUND.md' : 'no note')}`);
 	}
 	process.exit(0);
 }
@@ -40,7 +40,7 @@ for (const n of notes) {
 }
 for (const m of main.matchAll(/\]\((notes\/[^)]+)\)/g)) if (!existsSync(m[1])) wrong.push(`AGENTS.md lists ${m[1]}, which isn't there`);
 for (const f of files.filter(f => /^game\/[^/]+\.(gd|html)$/.test(f))) {
-	if (/(sfx|foley|shapes)\.gd$/.test(f)) continue; // SOUND.md
+	if (/(sfx|sounds|foley|shapes)\.gd$/.test(f)) continue; // SOUND.md
 	const owners = of(f);
 	if (!owners.length) wrong.push(`${f} belongs to no note: add the file to the paths of a note, with a line in the note's table`);
 	else if (f.startsWith('game/') && !owners.some(n => n.text.includes('`' + f + '`'))) wrong.push(`${f} has no line in the table of ${owners.map(n => n.file).join(' or ')}`);

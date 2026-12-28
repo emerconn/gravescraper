@@ -470,7 +470,7 @@ func rains(delta: float) -> void:
 	var wet: float = arena.city.now.rain * (1 - arena.dry)
 	if m.worn() and wet >= 0.05:
 		if not is_instance_valid(drops):
-			drops = arena.play_on("pane_rain", null, 1.0, 0.0, self)
+			drops = arena.sounds.play_on("pane_rain", null, 1.0, 0.0, self)
 		if is_instance_valid(drops):
 			drops.volume_db = arena.Sfx.LEVELS.pane_rain + linear_to_db(sqrt(wet))
 	elif is_instance_valid(drops):

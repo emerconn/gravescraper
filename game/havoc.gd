@@ -170,7 +170,7 @@ func slides(hazard: Dictionary, delta: float) -> void:
 		if node.position.y < arena.level.position.y - 30:
 			hazard.over = true
 		return
-	arena.engine(node, "crate_slide", 0.58 + 0.7 * hazard.fast / TOP)
+	arena.sounds.engine(node, "crate_slide", 0.58 + 0.7 * hazard.fast / TOP)
 	node.rotate_y(sin(hazard.t * 9 + hazard.at.x) * 0.25 * delta)
 	for k in 2: # the crate ploughs through the floor
 		run.ruins.grit(node.position + hazard.way.cross(Vector3.UP) * randf_range(-1, 1) + Vector3.UP * 0.08, -hazard.way * randf_range(0, 3) + hazard.way.cross(Vector3.UP) * randfn(0, 2), randf_range(0.08, 0.24))
@@ -366,7 +366,7 @@ func rolls(hazard: Dictionary, delta: float) -> void:
 		if hazard.node.position.y < arena.level.position.y - 30:
 			hazard.over = true
 		return
-	arena.engine(hazard.node, "pipe_roll", 0.57 + hazard.fast * 0.076)
+	arena.sounds.engine(hazard.node, "pipe_roll", 0.57 + hazard.fast * 0.076)
 	meets(hazard, 10)
 	var c: Vector2i = arena.cell_of(hazard.node.position + hazard.way * 0.3)
 	var there: String = arena.map.get(c, " ")

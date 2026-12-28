@@ -515,7 +515,7 @@ func help(delta: float) -> void:
 	helping = move_toward(helping, 1.0, delta / HELP) if other and not arena.player.down else 0.0
 	var now := maxf(helped, helping)
 	if now > before:
-		arena.hauling_up(before, now)
+		arena.sounds.hauling_up(before, now)
 	if helped >= 1:
 		helped = 0
 		arena.player.get_up(40)
@@ -1266,7 +1266,7 @@ func reveal(from: int, what: String, v: Array) -> void:
 		"noise":
 			if fits(v, [TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT]):
 				mates[from].flash()
-				arena.outside_shot(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6), from)
+				arena.sounds.outside_shot(v[0], mates[from].global_position + Vector3.UP * 1.3, clampf(v[1], 0.2, 4), clampf(v[2], -30, 6), from)
 		"falls":
 			if fits(v, [TYPE_STRING, TYPE_INT, TYPE_VECTOR3]):
 				mates[from].lets_fall(v[0], v[1], v[2].limit_length(20))

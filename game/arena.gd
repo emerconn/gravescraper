@@ -70,6 +70,7 @@ const Holes := preload("res://game/holes.gd")
 const Horde := preload("res://game/horde.gd")
 const Album := preload("res://game/album.gd")
 const Warmup := preload("res://game/warmup.gd")
+const Sounds := preload("res://game/sounds.gd")
 const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -218,7 +219,7 @@ var collapse: Collapse # the way down, once a player has rung the bell
 var mason := Mason.new(self) # builds the floors
 var memory := Memory.new(self) # what the player left on the floors the player has been to
 var steps: Array[MeshInstance3D] = [] # of the stairs up to the next floor, bottom first
-var ambience := AudioStreamPlayer.new()
+var sounds := Sounds.new(self) # who hears what
 var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
@@ -229,13 +230,8 @@ var sight := Sight.new() # nearly dead, the player sees by the heartbeat
 var city := City.new()
 var rush := Rush.new() # who comes when and from where
 var moon_way := Vector3.UP # towards the moon
-var rain := AudioStreamPlayer.new()
 var heard := {} # sound: when the sound last started
-var breath := 0.0
-var pursuer: Enemy
 var lights_out := false # the tower swallowed the city, but you can still hear your attackers
-var drip_time := 1.2
-var far_time := 3.8 # until the next sound from the city
 var wave := 0
 var score := 0 # only goes up
 var cash := 0 # the same points, to spend
@@ -365,8 +361,8 @@ func _ready() -> void:
 	game.add_child(rest)
 	Sfx.vacuum()
 	Sfx.muffle(0.0)
-	game.add_child(ambience)
-	game.add_child(rain)
+	game.add_child(sounds.ambience)
+	game.add_child(sounds.rain)
 	Floors.picked.clear()
 	level = build_floor(1)
 	use_map(1)
@@ -1326,7 +1322,7 @@ func _process(delta: float) -> void:
 			faint = move_toward(faint, 0, delta * 1.2)
 			cover = move_toward(cover, 0, delta * 2)
 			gloom = move_toward(gloom, 0, delta * 2)
-			drain()
+			sounds.drain()
 
 func _physics_process(delta: float) -> void:
 	if get_tree().paused or over:
@@ -1354,7 +1350,7 @@ func _physics_process(delta: float) -> void:
 	lean.step(delta)
 	stain()
 	catch_up()
-	listen(delta)
+	sounds.listen(delta)
 	shop = null
 	var nearest := INF
 	for s: Shop in get_tree().get_nodes_in_group("shops"):
@@ -2307,250 +2303,18 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 
 # --- Effects ---
 
-func out_of_view(at: Vector3) -> bool:
-	return player.position.distance_squared_to(at) < 49 and not player.camera.is_position_in_frustum(at + Vector3.UP * 1.2)
-
-func hear_breath(e: Enemy, distance: float) -> void:
-	if breath > 0 or not out_of_view(e.position):
-		return
-	if not is_instance_valid(pursuer) or distance < player.position.distance_to(pursuer.position):
-		pursuer = e
-
-func hauling_up(before: float, now: float) -> void:
-	if before == 0:
-		play("cloth_grab")
-	if before < 0.43 and now >= 0.43:
-		play("pull_strap")
-	if before < 0.82 and now >= 0.82:
-		play("lift_mate")
-
-# Give each shooter's bursts a limit of the shooter's own. Two friends with the same
-# gun can fire on the same frame and each friend still hears the friend's own shots.
-func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: int) -> void:
-	var far := smoothstep(3, 21, at.distance_to(player.position))
-	var shot := play(report, at, pitch, gain - 3 + far, null, str(who))
-	if shot is AudioStreamPlayer3D:
-		shot.unit_size = 3.0 if report == "gun_pillow" else 5.5
-		shot.attenuation_filter_cutoff_hz = lerpf(6800, 1550, far)
-		shot.attenuation_filter_db = -21
-		if report != "gun_pillow":
-			shot.bus = "Across" if far > 0.15 else "Rooftop"
-
+# Every part of the game plays sounds, so arena.play, arena.play_for_all and arena.hush stay short to write. The rest is arena.sounds (sounds.gd).
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
-	if over and collapse and collapse.how == "out" and is_instance_valid(collapse.wayout) and collapse.wayout.quiet:
-		return null # Nothing on the old floor can break the silence in the grave.
-	if sound not in Sfx.all: # the sound is still being made, but a friend may have the sound already
-		if who == "":
-			say_too(sound, at, pitch, louder)
-		return null
-	var now := Time.get_ticks_msec()
-	var key := sound if who == "" else sound + "_" + who
-	var playing := "playing_" + key
-	var rear := false
-	var approach := at != null and (sound in Sfx.APPROACH or sound in Sfx.Foley.calls)
-	var urgent := approach and out_of_view(at)
-	if urgent:
-		var local: Vector3 = player.basis.inverse() * (at - player.position)
-		rear = local.z > absf(local.x) * 0.5
-		playing += "_back" if rear else "_left" if local.x < 0 else "_right"
-		louder += 4.5 * (1 - smoothstep(1.5, 7.0, local.length()))
-	elif now - heard.get(key, -99) < 30:
-		return null
-	elif approach and now - heard.get("rasp", -2000) < 1500:
-		louder -= 2
-	elif sound.begins_with("gun_"):
-		var since: int = now - heard.get("lunge", -1000)
-		louder -= 3 * (1 - smoothstep(420, 760, since))
-	var others := get_tree().get_nodes_in_group(playing)
-	var small_sound := not urgent and sound in Sfx.SMALL
-	# Keep the closest warning on each side, even if a crowd steps on the same frame.
-	if urgent and others:
-		if others[0].global_position.distance_squared_to(player.position) <= player.position.distance_squared_to(at):
-			return null
-		hush(others[0])
-	elif others.size() >= Sfx.MOST.get(sound, 2 if sound.begins_with("gun_") else 99):
-		hush(others[0])
-	elif get_tree().get_node_count_in_group("playing") >= Sfx.VOICES:
-		var small := get_tree().get_nodes_in_group("playing_small")
-		if small:
-			hush(small[0])
-		elif small_sound:
-			return null
-	if sound == "lunge":
-		# Let the first cry cut through. Keep the others audible without burying the gun.
-		if now - heard.get(sound, -1000) < 420:
-			louder -= 4
-		breath = maxf(breath, 0.6)
-	if sound in ["far", "thunder", "lonely", "iron_wind", "knocking", "rainpipe"]:
-		louder -= danger.hush_db + (2 if Sfx.headphones else -1)
-	elif sound == "dig":
-		louder -= 7 * danger.level
-	heard[key] = now
-	if who == "":
-		say_too(sound, at, pitch, louder)
-	var out: Node = AudioStreamPlayer.new() if at == null else AudioStreamPlayer3D.new()
-	out.stream = Sfx.pick(sound)
-	out.pitch_scale = pitch * randf_range(0.95, 1.05)
-	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
-	if not urgent and now - heard.get("gun_pillow", -1000) < 100:
-		out.volume_db -= Sfx.UNDER_PILLOW.get(sound, 0)
-	out.bus = "Behind" if rear else Sfx.bus(sound)
-	if gloom > 0.5 and out.bus == "Rooftop":
-		out.bus = "World" # the city has gone silent, even the echoes
-	out.add_to_group(playing)
-	out.add_to_group("playing")
-	if small_sound:
-		out.add_to_group("playing_small")
-	(source if source else game).add_child(out)
-	if at != null:
-		out.global_position = at
-		if approach:
-			out.panning_strength = 1.7
-		out.unit_size = Sfx.RANGE.get(sound, 3.5)
-		out.max_db = out.volume_db
-		out.attenuation_filter_cutoff_hz = 9500 # keep nearby threats crisp
-	out.finished.connect(out.queue_free)
-	out.play()
-	if rig and sound in ["scuff", "step", "land", "ally_step", "shuffle", "squelch", "drag", "crawl", "scramble", "stomp", "tread", "knuckle"]:
-		rig.ring_deck(at, pitch, louder + (4 if sound in ["stomp", "tread", "land"] else -6 if sound == "scuff" else 0))
-	if out.stream is AudioStreamWAV and out.stream.loop_mode != AudioStreamWAV.LOOP_DISABLED: # once round, or the sound would never stop
-		var ends := out.create_tween()
-		ends.tween_callback(hush.bind(out)).set_delay(out.stream.get_length() / out.pitch_scale - 0.06)
-		out.set_meta("ends", ends)
-	return out
+	return sounds.play(sound, at, pitch, louder, source, who)
 
-# What a zombie of this player's machine does unprompted, friends hear as well.
-func say_too(sound: String, at: Variant, pitch: float, louder: float) -> void:
-	if coop and at != null and not quiet and (sound in Coop.SPOKEN or sound in Sfx.Foley.calls):
-		coop.net.tell("heard", [sound, at, pitch, louder])
-
-# Move a short passing sound with the sound's source, including on a friend's machine.
-func passing(sound: String, source: Node3D, at: Vector3, pitch := 1.0) -> void:
-	play(sound, at, pitch, 0.0, source)
-
-# A motor lives exactly as long as the aircraft the motor follows. Start on the
-# next frame if the recording isn't ready yet. Mirrors use the same motor.
-func engine(source: Node3D, sound: String, pitch: float, gain := 0.0, at = null) -> void:
-	var motor: AudioStreamPlayer3D = source.get_node_or_null("motor_" + sound)
-	if not motor:
-		motor = play_on(sound, source.global_position if at == null else at, pitch, gain, source)
-		if not motor:
-			return
-		motor.name = "motor_" + sound
-	if at != null:
-		motor.global_position = at
-	motor.pitch_scale = maxf(pitch, 0.21)
-	motor.volume_db = Sfx.LEVELS[sound] + gain
-	motor.max_db = motor.volume_db
-
-# A sound that goes on for as long as the caller wants: keep the returned node, and `hush` the node. Otherwise the loops among the sounds end without a `hush`.
-func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null) -> Node:
-	var speaker := play(sound, at, pitch, louder, source)
-	if speaker and speaker.has_meta("ends"):
-		speaker.get_meta("ends").kill()
-	return speaker
-
-# One that friends hear as well, from the same place.
 func play_for_all(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> Node:
-	if coop and not quiet:
-		coop.net.tell("heard", [sound, at, pitch, louder])
-	return play(sound, at, pitch, louder)
+	return sounds.play_for_all(sound, at, pitch, louder)
 
 func hush(playing) -> void:
-	if not is_instance_valid(playing) or not playing.is_in_group("playing") or not playing.is_inside_tree():
-		return
-	for group in playing.get_groups():
-		playing.remove_from_group(group)
-	var fade: Tween = playing.create_tween()
-	fade.tween_property(playing, "volume_db", -50.0, 0.06)
-	fade.tween_callback(playing.queue_free)
+	sounds.hush(playing)
 
-# Wind, the city, and the sound of being hunted.
-func listen(delta: float) -> void:
-	if over and collapse and collapse.how == "out" and is_instance_valid(collapse.wayout) and collapse.wayout.quiet:
-		return
-	breath -= delta
-	if is_instance_valid(pursuer):
-		play("rasp", pursuer.position + Vector3.UP, pursuer.throat)
-		breath = 0.66 + 0.16 * player.position.distance_to(pursuer.position)
-		pursuer = null
-	if not ambience.playing and "wind" in Sfx.all:
-		ambience.stream = Sfx.all.wind[0]
-		ambience.volume_db = Sfx.LEVELS.wind
-		ambience.bus = "World"
-		ambience.play()
-	if not rain.playing and "rain" in Sfx.all:
-		rain.stream = Sfx.all.rain[0]
-		rain.bus = "World"
-		rain.volume_db = -60
-		rain.play()
-	var injury := maxf(clampf(1 - (player.health - 10) / 35.0, 0, 1), player.edge.worn())
-	var hurt := maxf(injury, player.fall.stunned)
-	cover = move_toward(cover, float(shell != null and shell.is_covered(player.position)), delta * 1.6)
-	var site := Mason.site_of(level)
-	gloom = move_toward(gloom, float(site != null and site.how.has("dark")), delta * 1.6)
-	dry = move_toward(dry, float(shell != null and shell.is_covered(player.position) or is_under_next(player.position)), delta * 1.6)
-	var before := danger.beat
-	danger.listen(self, delta, hurt)
-	if danger.beat > before: # the player hears the beat, so the player sees the beat
-		hud.pulse = 1
-	var returning := city.kaboom.returns()
-	var hush_db := 0.0 if city.kaboom.since < City.Kaboom.LEAVES else danger.hush_db * (1 - returning) + rush.hush * 26
-	rain.volume_db = linear_to_db(maxf(city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(cover * 9, dry * 5)
-	rain.volume_db -= 26 * debt.still
-	ambience.volume_db = Sfx.LEVELS.wind - 45 * debt.still + 6 * player.ledge.over + city.now.wind * 5 - hush_db - cover * 7 + (-2 if Sfx.headphones else 1)
-	if city.kaboom.since < City.Kaboom.LEAVES:
-		ambience.volume_db += 8 * (1 - smoothstep(0, 1.65, absf(city.kaboom.due(player.position))))
-	ambience.volume_db += 7 * returning + player.edge.wind() + player.flight.wind()
-	if gloom > 0 and city.kaboom.since > City.Kaboom.LEAVES:
-		ambience.volume_db -= 36 * gloom
-		rain.volume_db -= 36 * gloom
-		drip_time -= delta
-		if drip_time <= 0:
-			drip_time = randf_range(2.7, 5.8)
-			var at := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(2.5, 6.0)
-			play("cold_drip" if randf() < 0.72 or "cold_drip" not in heard else "cloth_shift", player.position + at, randf_range(0.83, 1.15))
-	else:
-		drip_time = 1.2
-	if player.reach and is_instance_valid(player.reach.hole) and player.reach.hole.hushed:
-		ambience.volume_db -= 24
-		rain.volume_db -= 24
-	if lights_out:
-		ambience.volume_db = -80
-		rain.volume_db = -80
-	far_time -= delta
-	if far_time <= 0:
-		far_time = randf_range(8.5, 19)
-		if not lights_out and gloom == 0 and danger.level < 0.58 and danger.quiet <= 0 and rush.hush <= 0 and city.kaboom.since > City.Kaboom.LEAVES:
-			var where := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6, 10)
-			var voices := ["far", "lonely", "knocking" if shell else "iron_wind"]
-			if city.now.rain > 0.21:
-				voices.append("rainpipe")
-			play(voices.pick_random(), player.position + where + Vector3.DOWN * 3, randf_range(0.79, 1.14))
-	faint = move_toward(faint, hurt, delta * 1.5)
-	drain(injury)
-
-# Colours and sounds go away when you're badly hurt.
-func drain(injury := 0.0) -> void:
-	var muffled := maxf(faint * 0.75, smoothstep(0, 0.7, player.fall.daze) if not over else 0.0)
-	# The pulse and pale colours last longer than the ringing. Let the player
-	# hear again while getting up, even with the heart still pounding.
-	var fall = player.fall
-	if not over and fall.stunned > 0:
-		var up := smoothstep(fall.FOURS[0], fall.TIMES.down.over, fall.t) if fall.how == "down" else 1.0
-		muffled = lerpf(muffled, minf(muffled, injury * 0.75), up)
-	if is_instance_valid(player.leech) and player.leech.on:
-		muffled = maxf(muffled, 0.91 * smoothstep(0.54, 0.66, player.leech.bite))
-	var k = city.kaboom
-	if not over and k.since < k.met and k.since < k.LEAVES:
-		Sfx.vacuum(51 * smoothstep(0.0, 0.39, k.since))
-	elif not over and k.since >= k.met and k.since - k.met < 1.1:
-		# Keep the edge of the bang clear before your hearing goes.
-		var after: float = k.since - k.met
-		muffled = maxf(muffled, 1 - smoothstep(0.43, 1.1, after)) * smoothstep(0.083, 0.4, after)
-	Sfx.muffle(muffled)
-	air.adjustment_saturation = 1 - maxf(faint * 0.7, debt.still * 0.55)
-	air.adjustment_contrast = 1 + faint * 0.15
+func out_of_view(at: Vector3) -> bool:
+	return player.position.distance_squared_to(at) < 49 and not player.camera.is_position_in_frustum(at + Vector3.UP * 1.2)
 
 # A magazine or other part thrown away in a reload: the part falls, clatters and lies there for a while.
 # clinks: when the part hits the floor.

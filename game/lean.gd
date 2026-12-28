@@ -320,7 +320,7 @@ func slip(e: Node3D, delta: float) -> void:
 		if not e.has_meta("goes") and (off or limp_zombies() < 7):
 			e.set_meta("goes", true)
 			if off and arena.get_tree().get_node_count_in_group("playing_scream") < 2 and randf() < 0.5: # all the way down
-				arena.passing("scream", e, e.position, e.throat * 0.9)
+				arena.sounds.passing("scream", e, e.position, e.throat * 0.9)
 			arena.later.append([e.get_instance_id(), "goes_limp", []])
 		s.falls = false
 	if s.t > 0.8 and s.v.length() < 0.6 and not e.slams and not e.crawling and not e.fours: # as far down as the zombie goes

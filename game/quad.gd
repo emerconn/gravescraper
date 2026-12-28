@@ -219,7 +219,7 @@ func crash(push: Vector3) -> void:
 	queue_free()
 
 func noise(delta: float) -> void:
-	arena.engine(self, "quad", (0.87 + minf(velocity.length() * 0.025, 0.5)) * lerpf(0.62, 1.0, smoothstep(0, 1.3, left)))
+	arena.sounds.engine(self, "quad", (0.87 + minf(velocity.length() * 0.025, 0.5)) * lerpf(0.62, 1.0, smoothstep(0, 1.3, left)))
 	if left < LOW:
 		blinks -= delta
 		if blinks <= 0:

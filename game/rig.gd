@@ -599,8 +599,8 @@ func ring_deck(at: Variant, pitch: float, volume: float) -> void:
 func rig_noise(delta: float) -> void:
 	if flare:
 		sounding = true
-		arena.engine(self, "gas_jet", 0.94 + flare.light_energy * 0.018, -arena.danger.hush_db, to_global(flare_at))
-		arena.engine(self, "drill_pipe", 0.43 + 0.41 * speed, -8.0 if speed < 0.3 else 0.0, to_global(drills[0].position))
+		arena.sounds.engine(self, "gas_jet", 0.94 + flare.light_energy * 0.018, -arena.danger.hush_db, to_global(flare_at))
+		arena.sounds.engine(self, "drill_pipe", 0.43 + 0.41 * speed, -8.0 if speed < 0.3 else 0.0, to_global(drills[0].position))
 	strain_in -= delta
 	if strain_in <= 0:
 		strain_in = randf_range(8, 17)

@@ -138,7 +138,7 @@ func play_old(delta: float) -> void:
 				arena.play("starved", to_global(spots[i]))
 			if burns[i] > 0:
 				var failing := 1.0 - smoothstep(0, 0.6, burns[i])
-				arena.engine(rigs[i], "spent_motor", 0.93 + 0.05 * sin(burns[i] * 15) - failing * 0.54, -9 * failing)
+				arena.sounds.engine(rigs[i], "spent_motor", 0.93 + 0.05 * sin(burns[i] * 15) - failing * 0.54, -9 * failing)
 			turns[i] = 24.0
 			glimmers(i, 0.0 if burns[i] <= 0 or randf() > burns[i] * 1.4 else 1.0 if randf() > 0.08 else 0.35)
 			if burns[i] <= 0:
@@ -366,7 +366,7 @@ func _physics_process(delta: float) -> void:
 	if kind == "power" and "idle_motor" in arena.Sfx.all:
 		for i in rigs.size():
 			if shares[i] >= 1 and not rigs[i].has_node("motor_idle_motor"):
-				arena.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
+				arena.sounds.engine(rigs[i], "idle_motor", 0.88 + 0.065 * i)
 	clock += delta
 	if done:
 		finish_off(delta)

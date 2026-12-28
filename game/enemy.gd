@@ -1137,7 +1137,7 @@ func _physics_process(delta: float) -> void:
 				arena.play("lunge", position + Vector3.UP, throat)
 				warned = 0.78
 		if warned <= 0 and strike > wind_up + 0.2:
-			arena.hear_breath(self, dist)
+			arena.sounds.hear_breath(self, dist)
 		if dist < reach and attack <= 0:
 			attack = 1.4 if not slams else 1.6 if rage > 0 else 2.2
 			strike = 0.0

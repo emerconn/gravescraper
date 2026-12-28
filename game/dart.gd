@@ -93,15 +93,15 @@ func noise() -> void:
 static func flyby(where: Node3D, drone: Node3D, speed: Vector3, tipped: float, target: Vector3, gain := 0.0) -> void:
 	var high := smoothstep(22, HIGH * 0.87, drone.global_position.y - where.player.position.y)
 	var pitch := 0.71 + minf(speed.length() * 0.009, 0.84)
-	where.engine(drone, "prop", pitch * (1 - 0.21 * high), gain - (22.0 if tipped >= 0 else 17.0 * high))
+	where.sounds.engine(drone, "prop", pitch * (1 - 0.21 * high), gain - (22.0 if tipped >= 0 else 17.0 * high))
 	if tipped < 0:
 		return
 	var tip := smoothstep(0, TIPS + 0.19, tipped)
 	var closing := clampf(1 - drone.global_position.distance_to(target) / HIGH, 0, 1)
 	var shudder := 0.037 * sin(tipped * 23 + sin(tipped * 31)) + 0.016 * sin(tipped * 61)
 	var scream := 0.48 + 0.64 * tip + 0.85 * closing + shudder
-	where.engine(drone, "siren", scream, gain - 4 + 6 * tip + 2 * closing)
-	where.engine(drone, "dive_air", 0.78 + 0.43 * tip - 0.27 * closing, gain - 12 + 10 * tip + 10 * closing)
+	where.sounds.engine(drone, "siren", scream, gain - 4 + 6 * tip + 2 * closing)
+	where.sounds.engine(drone, "dive_air", 0.78 + 0.43 * tip - 0.27 * closing, gain - 12 + 10 * tip + 10 * closing)
 
 # Turns towards a direction, but only so fast.
 func steer(to: Vector3, fast: float, speed: float, delta: float, pulls := 1.6) -> void:

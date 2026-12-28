@@ -1218,7 +1218,7 @@ func burrows(delta: float) -> void:
 		arena.only_here(arena.dig.bind(at, 1.5))
 		arena.only_here(arena.mark.bind(at + Vector3.UP * 0.02, Vector3.UP, randf_range(0.8, 1.5), Color("2f2015", 0.5)))
 		if is_instance_valid(earth):
-			arena.engine(earth, "under_tiles", 0.75 + 0.48 * k, k * 4, at)
+			arena.sounds.engine(earth, "under_tiles", 0.75 + 0.48 * k, k * 4, at)
 		arena.player.shake = maxf(arena.player.shake, 0.25 + 0.35 * k)
 	if digs < DIGS:
 		return
@@ -1430,7 +1430,7 @@ func churn(delta: float) -> void:
 			var m: MeshInstance3D = g.bone.mesh
 			m.global_transform = Transform3D(Basis(m.global_basis.get_rotation_quaternion().slerp(turn.get_rotation_quaternion(), 1 - exp(-delta * 4))) * (g.bone.big as float), here)
 	if many and not arena.next and digs < 0 and not risen and not caved:
-		arena.engine(earth, "breathing_grave", 0.83 + hard * 0.08, minf(many, 10) * 0.6 + breath * 3)
+		arena.sounds.engine(earth, "breathing_grave", 0.83 + hard * 0.08, minf(many, 10) * 0.6 + breath * 3)
 	else:
 		arena.hush(earth.get_node_or_null("motor_breathing_grave"))
 
