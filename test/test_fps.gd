@@ -6597,7 +6597,10 @@ func indoors() -> void:
 	await frames(10)
 	check(a.wave == 3 and (a.shell == null) == not a.Floors.is_inside(a.tower_seed, 3), "and on the next floor you're somewhere else")
 	var light := [a.bounce.part, a.bounce.fall.get_shader_parameter("gives")]
+	var read: PackedInt64Array = a.bounce.walls # what another thread may be reading right now
+	var had := read.duplicate()
 	a.bounce.moves_in(3)
+	check(read == had and had.size() == a.bounce.CELLS, "and a new floor leaves the old list of walls alone, because another thread may still be reading that list")
 	check(light == [a.bounce.part, a.bounce.fall.get_shader_parameter("gives")], "the light that bounces knows that floor, and not the floor below")
 	for i in 60 * 20: # until the stairs have closed, and the tower reaches up to under this floor
 		if not a.leaving:

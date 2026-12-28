@@ -154,7 +154,7 @@ func moves_in(floor_number: int) -> void:
 	due = 0.0
 	planned = null
 	looks.clear()
-	walls.clear()
+	walls = PackedInt64Array() # a new list, never the old list emptied: another thread may still be reading the old list (looks_from)
 	walls.resize(CELLS)
 	var area: Rect2i = Floors.area(arena.tower_seed, floor_number)
 	part = Rect2i(Vector2i((Vector2(area.position) * Arena.CELL + Vector2.ONE * SHIFT) * DOTS), Vector2i(Vector2(area.size) * Arena.CELL * DOTS)).grow(4).intersection(Rect2i(0, 0, WIDE, WIDE))
