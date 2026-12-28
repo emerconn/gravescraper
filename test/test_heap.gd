@@ -621,9 +621,11 @@ func rest(a, p) -> void:
 				p.guns.assign([a.Guns.make("pistol")])
 				p.loadout.equip(0)
 			"gravity":
-				a.rest.pulled(s.at() + Vector3.UP * 1.5, 4.0)
-				await frames(30)
-				check(await until(func() -> bool: return a.rest.holds_some() and s.at().y > 0.6, 4), "the gravity gun lifts the part")
+				var up: Vector3 = s.at() + Vector3.UP * 1.5
+				var lifted := func() -> bool: # the gun pulls all the time, each time to another place near there
+					a.rest.pulled(up, 4.0)
+					return a.rest.holds_some() and s.at().y > 0.6
+				check(await until(lifted, 4), "the gravity gun lifts the part")
 				a.rest.hurled(Vector3(18, 1.5, -20))
 				await frames(4)
 				check(s.b.linear_velocity.length() > 15, "and hurls the part")

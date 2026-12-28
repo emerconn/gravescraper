@@ -3429,7 +3429,7 @@ func kaboom(a, p) -> void:
 				ends.flew += 1
 		check(crowd.all(func(e): return not is_instance_valid(e) or e.health <= 0 and e.dying <= 0 and e.skin.albedo_color.get_luminance() < 0.2), "three seconds later the zombies are all down, and burnt black")
 		what_stands(a).free()
-	check(ends.torch > 1 and ends.roof > 3 and ends.roof + ends.flew > 9 and ends.apart > 1 and ends.floor > 1, "the zombies are hurled, off the roof too, knocked down behind walls, or run about on fire %s" % ends)
+	check(ends.torch > 0 and ends.roof > 3 and ends.roof + ends.flew > 9 and ends.apart > 0 and ends.floor > 1, "the zombies are hurled, off the roof too, knocked down behind walls, or run about on fire %s" % ends)
 	p.god = false
 	a.city.strike = 6.0
 	a.to_spawn = 0

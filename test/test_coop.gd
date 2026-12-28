@@ -2426,8 +2426,9 @@ func over() -> void:
 			e.stagger(Vector3.FORWARD, 6)
 			check(e.upset != null, "the zombie is up on the edge")
 			e.upset.saves = false
-			e.upset.time = 1.0 if k == 3 else 5.0
+			e.upset.time = 2.5 if k == 3 else 5.0 # nobody helps the third zombie over: long enough for both players to see that zombie first
 		await wait(0.9)
+		await until(func() -> bool: return is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), 1)
 		check(is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), "both see the zombie up there (%.1f m)" % (e.position.y if is_instance_valid(e) else 0.0))
 		await all_at("up %d" % k)
 		var cash: int = a.cash
