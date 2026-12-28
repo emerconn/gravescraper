@@ -754,44 +754,6 @@ func hit_out() -> void:
 		turn(0, (0.25 if back else -0.75) * much, twist * (-1.0 if back else 1.0) * much, 0, fast)
 		turn(1, -0.1 if back else 0.4, 0, tilt, fast)
 
-# A leg is gone: the zombie lurches onto the stump, grabs at the air, goes down on both hands, lies there, and then looks up.
-func topple(delta: float) -> void:
-	var before := 1 - toppling / TOPPLE
-	toppling -= delta
-	var t := 1 - maxf(toppling, 0) / TOPPLE
-	var sink := smoothstep(0.0, 0.3, t)
-	var over := pow(clampf((t - 0.2) / 0.27, 0, 1), 2) # falls faster and faster
-	var up := smoothstep(0.76, 0.98, t)
-	var twitch := sin(t * 70) * 0.09 * float(t > 0.52 and t < 0.7)
-	velocity = Vector3(0, velocity.y - 18 * delta, 0) - basis.z * (1.5 if t < 0.47 else 0.0) * size
-	move_and_slide()
-	flinch = 0
-	jolt = jolt.lerp(Vector3.ZERO, 0.1)
-	var pelvis: Node3D = pieces[HIPS].node
-	var bounce := sin(clampf((t - 0.47) / 0.12, 0, 1) * PI) * 0.07
-	pelvis.position = Vector3(lame_side * 0.12 * sink * (1 - over), lerpf(lerpf(0.69, 0.42, sink), 0.16, over) + bounce, 0.4 * over)
-	turn(HIPS, lerpf(-0.2 * sink, -1.35, over), 0, -lame_side * (0.42 * sink * (1 - over) + 0.1), 0.6)
-	turn(0, lerpf(0.25 * sink, lerpf(-0.12, 0.35, up), over) + jolt.x + bounce, lame_side * -0.4 * sink * (1 - over) + twitch, -lame_side * 0.25 * sink * (1 - over), 0.5)
-	turn(1, lerpf(0.4, lerpf(-0.25, 1.05, up), over), twitch * 3 + (sin(t * 60) * 0.25 * up), tilt, 0.35)
-	for k in 2:
-		var side := 1.0 if k else -1.0
-		var i := 3 + k * 2
-		if over < 0.35: # grabs at nothing
-			turn(i, 1.5 + sin(t * 30 + k * 2) * 0.7, 0, side * (1.1 if side == lame_side else 0.5), 0.35)
-			turn(i + LOWER, 0.5, 0, 0, 0.3)
-		else: # lands on both hands, then the arms give way
-			reach(i, Vector3(side * (0.34 + 0.12 * float(t > 0.5)), 0.03, -0.62 - 0.1 * k), Vector3(side, 0.8, 0.5), 0.55)
-		turn(2 + k * 2, lerpf(0.5 if side != lame_side else 0.15, -0.25, over), 0, side * 0.12, 0.35)
-		turn(i - 1 + LOWER, lerpf(-1.1 if side != lame_side else -0.3, -0.12, over), 0, 0, 0.35)
-	if before < 0.47 and t >= 0.47:
-		set_hull()
-		arena.play("knee_break", position)
-		arena.spray(position + Vector3.UP * 0.25, (basis.x * lame_side + Vector3.UP * 0.7).normalized(), 1.6)
-		for n in 3:
-			arena.stains.drip(position + Vector3(randfn(0, 0.3), 0.3, randfn(0, 0.3)), 0.6)
-	if before < 0.78 and t >= 0.78:
-		arena.play("crawls", position, throat)
-
 # The crawler hauls the body along on both arms, chest up: a hand slams down ahead and stays put while the body drags past the hand,
 # then the other one. The hips and whatever is left of the legs scrape along behind.
 func crawl() -> void:
@@ -953,7 +915,7 @@ func _physics_process(delta: float) -> void:
 		upset.step(delta)
 		return
 	if toppling > 0:
-		topple(delta)
+		Wounds.topple(self, delta)
 		return
 	if arena.lean.far > 0 and pinned <= 0 and not sliding and arena.lean.carries(self, delta):
 		return
@@ -1143,45 +1105,6 @@ func goes_under(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 	ground = at.y
 	position = at + Vector3.DOWN * DEPTH * size
-
-# On two feet again, whatever the zombie was doing, whatever has hold of the zombie and wherever the zombie is stuck. The caller then puts the zombie somewhere else.
-func recovers_fully() -> void:
-	limp() # which ends nearly everything there is
-	if parts:
-		Ragdoll.gather(self)
-	taken_over()
-	for i in own if pieces.size() >= own else 0:
-		if not pieces[i].has("gone"):
-			pieces[i].node.transform = Transform3D(Basis.IDENTITY, pieces[i].at)
-	if standing:
-		standing.kill()
-	if frozen > 0:
-		tint()
-	clutch = null
-	upset = null
-	stake = null
-	volts = null
-	rouse = null
-	set_physics_process(true)
-	for what: String in ["frozen", "held", "toss_time", "impact", "hurled", "ram", "reeling", "pinned", "harks", "lost", "kept", "peeks", "below", "blends", "spared", "resting", "slow"]:
-		set(what, 0)
-	for what: String in ["thrown", "soft", "lurks", "dragged"]:
-		set(what, false)
-	sliding = Vector3.ZERO
-	goals = []
-	slipping = {}
-	remove_meta("goes")
-	vaults = Vector3.ZERO
-	called = Vector3.INF
-	push = Vector3.ZERO
-	strike = 9.0
-	think = 0.0
-	spots.fill(Vector3.INF)
-	body.transform = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
-	collision_layer = Arena.ENEMY
-	collision_mask = Arena.SOLID | Arena.FENCE
-	hull.disabled = false
-	set_hull()
 
 func face(way: Vector3, delta: float) -> void:
 	var light: bool = arena.city.kaboom.stares()
@@ -1736,7 +1659,7 @@ func tumble(delta: float) -> void:
 			Ragdoll.is_solid_again(self)
 	limp_for = limp_for + delta if health > 0 and held <= 0 and not goals and toss_time <= 0 and not goes_down and arena.lean.far <= 0 else 0.0
 	if limp_for > WEDGED.digs and not arena.ways.off_edge(position): # the zombie can't get up, whatever the reason. A zombie that hangs over the edge falls
-		recovers_fully()
+		Ragdoll.recovers_fully(self)
 		goes_under(arena.ways.way_back())
 		return
 	if arena.shell and torso.linear_velocity.length() > 4:
@@ -1779,18 +1702,7 @@ func tumble(delta: float) -> void:
 		speed_before = toss
 		return
 	if hurled:
-		var me = arena.player
-		if parts.any(func(b: RigidBody3D) -> bool: return Vector2(b.position.x - me.position.x, b.position.z - me.position.z).length() < 0.75 and b.position.y > me.position.y - 0.2 and b.position.y < me.position.y + 2):
-			if me.dodged > me.DODGE.safe:
-				me.hurt(hurled, position)
-				me.velocity += speed_before.normalized() * 8 + Vector3.UP * 3
-				arena.play("collision")
-				shove(speed_before * 0.25 + Vector3.UP * 2)
-			else: # the zombie goes on without the player, towards any zombie behind the player
-				ram = maxi(max_health / 2, 1)
-				soft = true
-				met = [self]
-			hurled = 0
+		Ragdoll.hits_player(self)
 	var stopped := (speed_before - torso.linear_velocity).length() > 7
 	var wall_hit: bool = stopped and wave and burst and health <= 0 and not smashed and absf(speed_before.normalized().y) < 0.6
 	if wall_hit:

@@ -400,3 +400,57 @@ static func stand(e: Enemy, time := 0.0) -> void:
 	e.ram = 0
 	e.getting_up = maxf(time, 0.01)
 	e.think = 0
+
+# Whether a zombie that was thrown at the player meets the player.
+static func hits_player(e: Enemy) -> void:
+	var me = e.arena.player
+	if e.parts.any(func(b: RigidBody3D) -> bool: return Vector2(b.position.x - me.position.x, b.position.z - me.position.z).length() < 0.75 and b.position.y > me.position.y - 0.2 and b.position.y < me.position.y + 2):
+		if me.dodged > me.DODGE.safe:
+			me.hurt(e.hurled, e.position)
+			me.velocity += e.speed_before.normalized() * 8 + Vector3.UP * 3
+			e.arena.play("collision")
+			e.shove(e.speed_before * 0.25 + Vector3.UP * 2)
+		else: # the zombie goes on without the player, towards any zombie behind the player
+			e.ram = maxi(e.max_health / 2, 1)
+			e.soft = true
+			e.met = [e]
+		e.hurled = 0
+
+# On two feet again, whatever the zombie was doing, whatever has hold of the zombie and wherever the zombie is stuck. The caller then puts the zombie somewhere else.
+static func recovers_fully(e: Enemy) -> void:
+	e.limp() # which ends nearly everything there is
+	if e.parts:
+		gather(e)
+	e.taken_over()
+	for i in e.own if e.pieces.size() >= e.own else 0:
+		if not e.pieces[i].has("gone"):
+			e.pieces[i].node.transform = Transform3D(Basis.IDENTITY, e.pieces[i].at)
+	if e.standing:
+		e.standing.kill()
+	if e.frozen > 0:
+		e.tint()
+	e.clutch = null
+	e.upset = null
+	e.stake = null
+	e.volts = null
+	e.rouse = null
+	e.set_physics_process(true)
+	for what: String in ["frozen", "held", "toss_time", "impact", "hurled", "ram", "reeling", "pinned", "harks", "lost", "kept", "peeks", "below", "blends", "spared", "resting", "slow"]:
+		e.set(what, 0)
+	for what: String in ["thrown", "soft", "lurks", "dragged"]:
+		e.set(what, false)
+	e.sliding = Vector3.ZERO
+	e.goals = []
+	e.slipping = {}
+	e.remove_meta("goes")
+	e.vaults = Vector3.ZERO
+	e.called = Vector3.INF
+	e.push = Vector3.ZERO
+	e.strike = 9.0
+	e.think = 0.0
+	e.spots.fill(Vector3.INF)
+	e.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * e.size), Vector3.ZERO)
+	e.collision_layer = Arena.ENEMY
+	e.collision_mask = Arena.SOLID | Arena.FENCE
+	e.hull.disabled = false
+	e.set_hull()

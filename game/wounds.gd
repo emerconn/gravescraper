@@ -413,3 +413,41 @@ static func vanish(e: Enemy, piece: Dictionary) -> void:
 		piece.erase("link")
 	if e.gear:
 		e.gear.lost_home(piece)
+
+# A leg is gone: the zombie lurches onto the stump, grabs at the air, goes down on both hands, lies there, and then looks up.
+static func topple(e: Enemy, delta: float) -> void:
+	var before := 1 - e.toppling / Enemy.TOPPLE
+	e.toppling -= delta
+	var t := 1 - maxf(e.toppling, 0) / Enemy.TOPPLE
+	var sink := smoothstep(0.0, 0.3, t)
+	var over := pow(clampf((t - 0.2) / 0.27, 0, 1), 2) # falls faster and faster
+	var up := smoothstep(0.76, 0.98, t)
+	var twitch := sin(t * 70) * 0.09 * float(t > 0.52 and t < 0.7)
+	e.velocity = Vector3(0, e.velocity.y - 18 * delta, 0) - e.basis.z * (1.5 if t < 0.47 else 0.0) * e.size
+	e.move_and_slide()
+	e.flinch = 0
+	e.jolt = e.jolt.lerp(Vector3.ZERO, 0.1)
+	var pelvis: Node3D = e.pieces[Enemy.HIPS].node
+	var bounce := sin(clampf((t - 0.47) / 0.12, 0, 1) * PI) * 0.07
+	pelvis.position = Vector3(e.lame_side * 0.12 * sink * (1 - over), lerpf(lerpf(0.69, 0.42, sink), 0.16, over) + bounce, 0.4 * over)
+	e.turn(Enemy.HIPS, lerpf(-0.2 * sink, -1.35, over), 0, -e.lame_side * (0.42 * sink * (1 - over) + 0.1), 0.6)
+	e.turn(0, lerpf(0.25 * sink, lerpf(-0.12, 0.35, up), over) + e.jolt.x + bounce, e.lame_side * -0.4 * sink * (1 - over) + twitch, -e.lame_side * 0.25 * sink * (1 - over), 0.5)
+	e.turn(1, lerpf(0.4, lerpf(-0.25, 1.05, up), over), twitch * 3 + (sin(t * 60) * 0.25 * up), e.tilt, 0.35)
+	for k in 2:
+		var side := 1.0 if k else -1.0
+		var i := 3 + k * 2
+		if over < 0.35: # grabs at nothing
+			e.turn(i, 1.5 + sin(t * 30 + k * 2) * 0.7, 0, side * (1.1 if side == e.lame_side else 0.5), 0.35)
+			e.turn(i + Enemy.LOWER, 0.5, 0, 0, 0.3)
+		else: # lands on both hands, then the arms give way
+			e.reach(i, Vector3(side * (0.34 + 0.12 * float(t > 0.5)), 0.03, -0.62 - 0.1 * k), Vector3(side, 0.8, 0.5), 0.55)
+		e.turn(2 + k * 2, lerpf(0.5 if side != e.lame_side else 0.15, -0.25, over), 0, side * 0.12, 0.35)
+		e.turn(i - 1 + Enemy.LOWER, lerpf(-1.1 if side != e.lame_side else -0.3, -0.12, over), 0, 0, 0.35)
+	if before < 0.47 and t >= 0.47:
+		e.set_hull()
+		e.arena.play("knee_break", e.position)
+		e.arena.spray(e.position + Vector3.UP * 0.25, (e.basis.x * e.lame_side + Vector3.UP * 0.7).normalized(), 1.6)
+		for n in 3:
+			e.arena.stains.drip(e.position + Vector3(randfn(0, 0.3), 0.3, randfn(0, 0.3)), 0.6)
+	if before < 0.78 and t >= 0.78:
+		e.arena.play("crawls", e.position, e.throat)

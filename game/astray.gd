@@ -7,6 +7,7 @@ extends RefCounted
 # Enemies that are meant to be slow are in `counts` and `is_busy`: anything new of that kind needs a line there.
 
 const Arena := preload("res://game/arena.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const FEW := 2
 const LONG := 25.0 # seconds
 const SEES := 18.0 # metres. Further off in the dark the player may well look at an enemy and not notice the enemy
@@ -120,7 +121,7 @@ func brings(e: Node3D) -> void:
 			e.position = at + Vector3.UP * 0.3
 			arena.dig(at, 0.8)
 		"gargoyle": # the way the gargoyle came the first time
-			e.recovers_fully()
+			Ragdoll.recovers_fully(e)
 			e.rising = 0.0
 			var perch: Vector3 = e.pick_perch() if not e.crawling else Vector3.INF
 			if perch == Vector3.INF:
@@ -130,7 +131,7 @@ func brings(e: Node3D) -> void:
 				e.position = perch + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 26 + Vector3.UP * 6
 				e.fly_to(perch)
 		_:
-			e.recovers_fully()
+			Ragdoll.recovers_fully(e)
 			if e.kind == "floater":
 				e.air = 0.0
 				e.fuse = 0.0
