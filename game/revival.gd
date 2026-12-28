@@ -1,11 +1,14 @@
 extends RefCounted
 # Putting a body back together, for the necromancer. The body's parts let go of one another and rise in a spiral, with the body's own loose
 # limbs and any scraps lying near, and then slam into place one after the other: hips first, the head last. Each leaves green
-# stitches. If the ritual breaks off, whatever isn't done falls down in pieces.
+# stitches. If the ritual breaks off, whatever isn't done falls down in pieces. In the end the body is an enemy again, with a patched head (`rise_again`).
 
 const Arena := preload("res://game/arena.gd")
+const Enemy := preload("res://game/enemy.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Gore := preload("res://game/gore.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
+const Wounds := preload("res://game/wounds.gd")
 const COLOR := Color("18ff4a")
 const ORDER := [6, 0, 2, 4, 7, 9, 3, 5, 8, 10, 1] # which piece goes on when
 const SPIRAL := 0.3 # when all parts are up there, as a share of the whole ritual
@@ -60,7 +63,7 @@ func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
 # The body's limbs that lie about: piece: what the limb is now.
 func limbs() -> Dictionary:
 	var found := {}
-	for g: Node in e.own_limbs():
+	for g: Node in own_limbs(e):
 		found[g.get_meta("pieces")[0]] = g
 	return found
 
@@ -206,3 +209,93 @@ func finish() -> void:
 	ring.damping = 9
 	ring.gravity = -1
 	arena.play("restart_lung", base)
+
+# Limbs lying about that belong to the zombie.
+static func own_limbs(body: Enemy) -> Array:
+	if not body.is_inside_tree(): # the whole game is going
+		return []
+	return body.get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return g.has_meta("of") and is_instance_valid(g.get_meta("of")) and g.get_meta("of") == body)
+
+# Up again, with every hole the player put in the zombie. Without legs the zombie crawls. revival.gd has put everything in place.
+static func rise_again(body: Enemy) -> void:
+	body.raised = true
+	body.doomed = false
+	for g: Node in own_limbs(body):
+		var glued: Array = g.get_meta("pieces")
+		if not body.pieces[body.pieces[glued[0]].on].has("gone"):
+			for i: int in glued:
+				var piece := body.pieces[i]
+				piece.erase("gone")
+				piece.left = maxf(piece.was, Enemy.LOSE[i] + 0.05)
+				piece.mesh.show()
+			g.remove_from_group("gibs")
+			g.queue_free()
+	patch_head(body)
+	for piece in body.pieces: # standing straight, whatever the death was like
+		piece.rest = Transform3D(Basis.IDENTITY, piece.at)
+	body.remove_from_group("bodies")
+	body.add_to_group("enemies")
+	body.collision_layer = Arena.ENEMY
+	for b in body.parts:
+		b.freeze = false # the part may have been nailed to a wall
+		b.collision_layer = b.collision_layer & ~Arena.DEAD | Arena.ENEMY
+	body.max_health = maxi(body.max_health / 2, 1)
+	body.health = body.max_health
+	body.points = 10
+	body.speed *= 0.85
+	body.hunch = 0.5
+	body.tilt = 0.5 * signf(body.tilt)
+	body.crawling = [2, 4, 7, 9].any(body.is_lost)
+	body.recent = 0
+	body.kick = Vector3.ZERO
+	body.impact = 0
+	body.shattered = false
+	body.sliced = false
+	body.thrown = false
+	body.rage = 0
+	body.strike = 9.0
+	body.attack = 1.0
+	body.unseen = 0
+	body.left = Enemy.BODY_TIME
+	body.arena.alive += 1
+	body.usual_eyes()
+	Ragdoll.stand(body, 0.0 if body.keeps else 0.3) # a body that lay there all this time gets up by hand and foot
+	body.keeps = false
+	if body.arena.coop:
+		body.arena.coop.back(body)
+
+# Every raised zombie gets a head again, so there's something to aim at: what's left of the head with some of the holes filled in, or a new head
+# from scraps. Never a whole one.
+static func patch_head(body: Enemy) -> void:
+	var head := body.pieces[1]
+	var lost := head.has("gone")
+	head.erase("gone")
+	head.erase("torn")
+	Gore.split(head)
+	head.cuts = []
+	if lost:
+		head.cells = head.solid.duplicate()
+		for k in 3:
+			Gore.carve(head, Vector3(randf_range(-0.2, 0.2), randf_range(0.0, 0.2), randf_range(-0.12, 0.2)), 0.085)
+		head.erase("torn")
+		Gore.loose(head)
+	else:
+		var i: int = head.solid.find(1)
+		while i >= 0: # from the neck up, where most of the head is still there
+			if not head.cells[i] and randf() < 0.55:
+				head.cells[i] = 1
+			i = head.solid.find(1, i + 1)
+		Gore.loose(head)
+	if head.left > 0.95: # the head was only torn off, but the head can't come back like new
+		Gore.carve(head, Vector3(0.14 * body.spun, 0.13, randf_range(-0.1, 0.1)), 0.1)
+		head.erase("torn")
+		Gore.loose(head)
+	if body.is_lost(1) or head.left < 0.6: # too many holes
+		head.cells = head.solid.duplicate()
+		Gore.carve(head, Vector3(0.12 * body.spun, 0.12, -0.05), 0.12)
+		head.erase("torn")
+		Gore.loose(head)
+	head.mesh.show()
+	for eye in body.eyes:
+		eye.show()
+	Wounds.redraw(body, 1)

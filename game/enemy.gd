@@ -22,6 +22,7 @@ const Wounds := preload("res://game/wounds.gd")
 const Blades := preload("res://game/blades.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
 const Deaths := preload("res://game/deaths.gd")
+const Revival := preload("res://game/revival.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from the thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -1731,6 +1732,11 @@ func trip_on(way: Vector3, hurts: int) -> void:
 func is_lost(i: int) -> bool:
 	return i < own and pieces[i].get("left", 1.0) < LOSE[i]
 
+# Once each, and only if there's enough left: shoot, blow or cut bodies up and the bodies stay down. Not on the way down to the street.
+func can_rise() -> bool:
+	return health <= 0 and not parts.is_empty() and not goes_down and not raised and not burst and pieces.size() == own and not boss and kind not in ["summoner", "necromancer"] \
+		and is_in_group("bodies") and not is_lost(0) and not is_lost(HIPS)
+
 # What the hole shows.
 func opens_up(piece: Dictionary) -> void:
 	Innards.look(self, piece)
@@ -1925,103 +1931,6 @@ func tumble(delta: float) -> void:
 		return
 	Ragdoll.stand(self)
 
-# --- Raised by a necromancer ---
-
-# Once each, and only if there's enough left: shoot, blow or cut bodies up and the bodies stay down. Not on the way down to the street.
-func can_rise() -> bool:
-	return health <= 0 and not parts.is_empty() and not goes_down and not raised and not burst and pieces.size() == own and not boss and kind not in ["summoner", "necromancer"] \
-		and is_in_group("bodies") and not is_lost(0) and not is_lost(HIPS)
-
-# Limbs lying about that belong to the zombie.
-func own_limbs() -> Array:
-	if not is_inside_tree(): # the whole game is going
-		return []
-	return get_tree().get_nodes_in_group("gibs").filter(func(g: Node) -> bool: return g.has_meta("of") and is_instance_valid(g.get_meta("of")) and g.get_meta("of") == self)
-
-# Up again, with every hole the player put in the zombie. Without legs the zombie crawls. revival.gd has put everything in place.
-func rise_again() -> void:
-	raised = true
-	doomed = false
-	for g: Node in own_limbs():
-		var glued: Array = g.get_meta("pieces")
-		if not pieces[pieces[glued[0]].on].has("gone"):
-			for i: int in glued:
-				var piece := pieces[i]
-				piece.erase("gone")
-				piece.left = maxf(piece.was, LOSE[i] + 0.05)
-				piece.mesh.show()
-			g.remove_from_group("gibs")
-			g.queue_free()
-	patch_head()
-	for piece in pieces: # standing straight, whatever the death was like
-		piece.rest = Transform3D(Basis.IDENTITY, piece.at)
-	remove_from_group("bodies")
-	add_to_group("enemies")
-	collision_layer = Arena.ENEMY
-	for b in parts:
-		b.freeze = false # the part may have been nailed to a wall
-		b.collision_layer = b.collision_layer & ~Arena.DEAD | Arena.ENEMY
-	max_health = maxi(max_health / 2, 1)
-	health = max_health
-	points = 10
-	speed *= 0.85
-	hunch = 0.5
-	tilt = 0.5 * signf(tilt)
-	crawling = [2, 4, 7, 9].any(is_lost)
-	recent = 0
-	kick = Vector3.ZERO
-	impact = 0
-	shattered = false
-	sliced = false
-	thrown = false
-	rage = 0
-	strike = 9.0
-	attack = 1.0
-	unseen = 0
-	left = BODY_TIME
-	arena.alive += 1
-	usual_eyes()
-	Ragdoll.stand(self, 0.0 if keeps else 0.3) # a body that lay there all this time gets up by hand and foot
-	keeps = false
-	if arena.coop:
-		arena.coop.back(self)
-
-# Every raised zombie gets a head again, so there's something to aim at: what's left of the head with some of the holes filled in, or a new head
-# from scraps. Never a whole one.
-func patch_head() -> void:
-	var head := pieces[1]
-	var lost := head.has("gone")
-	head.erase("gone")
-	head.erase("torn")
-	Gore.split(head)
-	head.cuts = []
-	if lost:
-		head.cells = head.solid.duplicate()
-		for k in 3:
-			Gore.carve(head, Vector3(randf_range(-0.2, 0.2), randf_range(0.0, 0.2), randf_range(-0.12, 0.2)), 0.085)
-		head.erase("torn")
-		Gore.loose(head)
-	else:
-		var i: int = head.solid.find(1)
-		while i >= 0: # from the neck up, where most of the head is still there
-			if not head.cells[i] and randf() < 0.55:
-				head.cells[i] = 1
-			i = head.solid.find(1, i + 1)
-		Gore.loose(head)
-	if head.left > 0.95: # the head was only torn off, but the head can't come back like new
-		Gore.carve(head, Vector3(0.14 * spun, 0.13, randf_range(-0.1, 0.1)), 0.1)
-		head.erase("torn")
-		Gore.loose(head)
-	if is_lost(1) or head.left < 0.6: # too many holes
-		head.cells = head.solid.duplicate()
-		Gore.carve(head, Vector3(0.12 * spun, 0.12, -0.05), 0.12)
-		head.erase("torn")
-		Gore.loose(head)
-	head.mesh.show()
-	for eye in eyes:
-		eye.show()
-	Wounds.redraw(self, 1)
-
 # Knocked off balance: back a few steps, and whatever the zombie was about to do is off.
 func stagger(way: Vector3, power: float) -> void:
 	if volts and volts.pushed(way):
@@ -2209,3 +2118,7 @@ func swept(way: Vector3) -> void:
 
 func blacken() -> void:
 	Deaths.blacken(self)
+
+# revival.gd
+func rise_again() -> void:
+	Revival.rise_again(self)

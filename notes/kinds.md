@@ -49,6 +49,6 @@ paths:
 | `game/leech.gd` | The parasite that gets out of a dead host, and sits on your face. |
 | `game/stab.gd` | A parasite on the player's face: pulling the parasite off, and then killing the parasite with a knife: the moment to tap F, the two ways the parasite dies, and what the player's hands do. |
 | `game/orb.gd` | Spitter acid. |
-| `game/revival.gd` | How a body is put back together: the spiral, the pieces slamming into place, the stitches. |
+| `game/revival.gd` | How a body is put back together: the spiral, the pieces slamming into place, the stitches, and the enemy who gets up. |
 | `game/feud.gd` | Zombies that fight zombies: raising three friendly zombies, what tells friendly zombies from enemies, which enemies the friendly zombies go for, and how the friendly zombies end. |
 | `game/rites.gd` | Summoners and necromancers: clothes, rituals, and the light that shows which body or zombie the ritual is working on. |

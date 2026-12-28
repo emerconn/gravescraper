@@ -6,7 +6,6 @@ extends "res://game/enemy.gd"
 # With nobody left to do the ritual for, summoners and necromancers come for the player like any other zombie. And if the player comes too near, both turn on the player: a scream, and then
 # both hands, fast, until the player has got away.
 
-const Revival := preload("res://game/revival.gd")
 const Staff := preload("res://game/staff.gd")
 const RITES := { # full: seconds until the ritual is complete. first and again: seconds before the ritual starts, and after the ritual was broken off
 	summoner = {color = "ff1020", full = 6.0, first = 1.5, again = 5.0},
