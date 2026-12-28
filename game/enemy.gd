@@ -890,72 +890,7 @@ func _physics_process(delta: float) -> void:
 	if position.y < ground - FALL and rising <= 0:
 		Deaths.goes_over(self)
 		return
-	if parts:
-		tumble(delta)
-		return
-	if lurks and frozen <= 0:
-		arena.rush.above.hold(self, delta)
-		return
-	if dying > 0:
-		last_moments(delta)
-		return
-	if volts and volts.step(delta):
-		return
-	kept -= delta * 5 # here, or a zombie that takes the player's boot with the player's hand still on the zombie's chest stays as straight as a post, far from the hand
-	if clutch:
-		clutch.step(delta)
-		return
-	if stake and frozen <= 0:
-		stake.step(delta)
-		return
-	if upset and frozen <= 0:
-		if arena.lean.pours_out(): # nobody sways at an edge that drops
-			limp()
-			return
-		upset.step(delta)
-		return
-	if toppling > 0:
-		Wounds.topple(self, delta)
-		return
-	if arena.lean.far > 0 and pinned <= 0 and not sliding and arena.lean.carries(self, delta):
-		return
-	if burrow and frozen <= 0 and burrow.step(delta):
-		return
-	if getting_up > 0 and frozen <= 0 and pinned <= 0:
-		slow -= delta
-		if rouse:
-			clock += delta
-			rouse.step(delta)
-		else:
-			getting_up -= delta
-		return
-	if frozen > 0 and sliding:
-		glide(delta)
-		return
-	if frozen > 0:
-		frozen -= delta
-		if frozen <= 0:
-			tint()
-		elif position.distance_to(arena.player.position) < 1.5:
-			hurt(1) # walk into frozen zombies to break the ice
-		return
-	slow -= delta
-	if pinned > 0:
-		pinned -= delta
-		velocity = push * 15
-		move_and_slide()
-		return
-	if reeling > 0 and rising <= 0:
-		reeling -= delta
-		push = push.lerp(Vector3.ZERO, 1 - exp(-(7.0 if not slams else 3.5) * delta)) # so much weight goes on for longer
-		velocity = Vector3(push.x, velocity.y - 18 * delta, push.z)
-		move_and_slide()
-		stride += push.length() * delta * 2.2 # a few steps to stay up
-		flinch = clampf(reeling * 2.2, 0, 1)
-		if not crawling:
-			walk()
-		return
-	if feud and feud.step(delta):
+	if is_busy(delta):
 		return
 	var target: Vector3 = arena.player.position
 	var to := target - position
@@ -994,9 +929,106 @@ func _physics_process(delta: float) -> void:
 
 	if temper(delta) or called != Vector3.INF and arena.rush.bell and arena.rush.bell.mob(self, delta):
 		return
-	var dir := Vector3.ZERO
 	var business: Variant = errand(delta) if not arena.over else null
 	var holding := not crawling and sees and keeps_back(dist)
+	var dir := where_to(delta, to, dist, business, holding)
+	dir.y = 0
+	var keen := maxf(dir.length(), 1) if business != null else 1.0
+	dir = dir.normalized()
+	dir = gets_sidetracked(dir, delta, dist)
+	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
+	if rage > 0:
+		pace *= BRUTE.fast
+	if not crawling and not boss and not slams:
+		pace *= zest * (1.0 if kind != "runner" else 1.1) * (1 + 0.3 * minf(sway, 1.2) * (cos(gait) ** 2 - 0.5)) * (1.0 if trip <= 0 else 1.5 if trip > TRIP * 0.45 else 0.4)
+	drive(dir * pace * keen, delta)
+	shamble(Vector2(velocity.x, velocity.z).length() * delta)
+	if casting >= 0 and not crawling:
+		cast_pose()
+	if crawling:
+		drip_time -= delta
+		if drip_time <= 0:
+			drip_time = 0.22
+			arena.stains.drip(position - basis.z * -0.6, 0.35)
+	if is_on_wall() and holding:
+		strafe = -strafe
+
+	if not arena.over:
+		attacks(delta, to, dist, holding, business == null)
+
+# Whatever has hold of the enemy, and whatever the enemy is in the middle of, does the step then: a ragdoll, a fist, the current, an edge, ice, getting up.
+func is_busy(delta: float) -> bool:
+	if parts:
+		tumble(delta)
+		return true
+	if lurks and frozen <= 0:
+		arena.rush.above.hold(self, delta)
+		return true
+	if dying > 0:
+		last_moments(delta)
+		return true
+	if volts and volts.step(delta):
+		return true
+	kept -= delta * 5 # here, or a zombie that takes the player's boot with the player's hand still on the zombie's chest stays as straight as a post, far from the hand
+	if clutch:
+		clutch.step(delta)
+		return true
+	if stake and frozen <= 0:
+		stake.step(delta)
+		return true
+	if upset and frozen <= 0:
+		if arena.lean.pours_out(): # nobody sways at an edge that drops
+			limp()
+			return true
+		upset.step(delta)
+		return true
+	if toppling > 0:
+		Wounds.topple(self, delta)
+		return true
+	if arena.lean.far > 0 and pinned <= 0 and not sliding and arena.lean.carries(self, delta):
+		return true
+	if burrow and frozen <= 0 and burrow.step(delta):
+		return true
+	if getting_up > 0 and frozen <= 0 and pinned <= 0:
+		slow -= delta
+		if rouse:
+			clock += delta
+			rouse.step(delta)
+		else:
+			getting_up -= delta
+		return true
+	if frozen > 0 and sliding:
+		glide(delta)
+		return true
+	if frozen > 0:
+		frozen -= delta
+		if frozen <= 0:
+			tint()
+		elif position.distance_to(arena.player.position) < 1.5:
+			hurt(1) # walk into frozen zombies to break the ice
+		return true
+	slow -= delta
+	if pinned > 0:
+		pinned -= delta
+		velocity = push * 15
+		move_and_slide()
+		return true
+	if reeling > 0 and rising <= 0:
+		reeling -= delta
+		push = push.lerp(Vector3.ZERO, 1 - exp(-(7.0 if not slams else 3.5) * delta)) # so much weight goes on for longer
+		velocity = Vector3(push.x, velocity.y - 18 * delta, push.z)
+		move_and_slide()
+		stride += push.length() * delta * 2.2 # a few steps to stay up
+		flinch = clampf(reeling * 2.2, 0, 1)
+		if not crawling:
+			walk()
+		return true
+	return feud != null and feud.step(delta)
+
+# Which way the enemy goes, before the crowd and the enemy's moods change the way: on an errand, away from the player, or towards the player.
+func where_to(delta: float, to: Vector3, dist: float, business: Variant, holding: bool) -> Vector3:
+	var dir := Vector3.ZERO
+	var flat := Vector3(to.x, 0, to.z)
 	if arena.over:
 		pass
 	elif business != null:
@@ -1015,9 +1047,10 @@ func _physics_process(delta: float) -> void:
 			dir = arena.cell_center(route[1].x, route[1].y) - position
 			if Vector2(dir.x, dir.z).length() < 0.5:
 				route.remove_at(0)
-	dir.y = 0
-	var keen := maxf(dir.length(), 1) if business != null else 1.0
-	dir = dir.normalized()
+	return dir
+
+# The same way once the crowd, the enemy's moods and whatever the enemy hears or sees have had a say.
+func gets_sidetracked(dir: Vector3, delta: float, dist: float) -> Vector3:
 	if final and dist > 2.5: # the last zombie doesn't come in a straight line
 		dir = dir.rotated(Vector3.UP, sin(clock * 5.3) * 0.6 * smoothstep(2.5, 7, dist))
 	if kept > 0: # slower the closer the zombie is, or the zombie would tremble there
@@ -1038,36 +1071,21 @@ func _physics_process(delta: float) -> void:
 		attack = maxf(attack, 0.4)
 		stray = stray.rotated(Vector3.UP, sin(clock * 0.9) * delta * 1.4 + float(is_on_wall()) * delta * 5)
 		dir = stray * 0.8
-	var pace := speed * (1 + frenzy * 0.55) * (0.4 if slow > 0 else 1.0) * (0.55 * lurch() if crawling else 1.0)
-	if rage > 0:
-		pace *= BRUTE.fast
-	if not crawling and not boss and not slams:
-		pace *= zest * (1.0 if kind != "runner" else 1.1) * (1 + 0.3 * minf(sway, 1.2) * (cos(gait) ** 2 - 0.5)) * (1.0 if trip <= 0 else 1.5 if trip > TRIP * 0.45 else 0.4)
-	drive(dir * pace * keen, delta)
-	shamble(Vector2(velocity.x, velocity.z).length() * delta)
-	if casting >= 0 and not crawling:
-		cast_pose()
-	if crawling:
-		drip_time -= delta
-		if drip_time <= 0:
-			drip_time = 0.22
-			arena.stains.drip(position - basis.z * -0.6, 0.35)
-	if is_on_wall() and holding:
-		strafe = -strafe
+	return dir
 
-	if arena.over:
-		return
+# Spits, or strikes when the player is close enough. free: the enemy has no other errand.
+func attacks(delta: float, to: Vector3, dist: float, holding: bool, free: bool) -> void:
 	attack -= delta
 	warned -= delta
 	if holding:
 		if attack <= 0:
 			begin_cast()
-	elif business == null and fights() and sees and absf(to.y) < 2 and (boss or not arena.player.edge.how): # the player isn't up there. The zombies come to the edge (tread.gd)
+	elif free and fights() and sees and absf(to.y) < 2 and (boss or not arena.player.edge.how): # the player isn't up there. The zombies come to the edge (tread.gd)
 		var reach := reach_out()
 		# Start the cry on the last stride. The swing and the hit stay in time with the animation.
 		var lead := maxf(0.7 - wind_up, 0)
 		if warned <= 0 and attack <= lead:
-			var closing: float = (velocity - arena.player.velocity).dot(flat.normalized())
+			var closing: float = (velocity - arena.player.velocity).dot((to * Vector3(1, 0, 1)).normalized())
 			if dist < reach + lead * maxf(closing, 0) and arena.out_of_view(position):
 				arena.play("lunge", position + Vector3.UP, throat)
 				warned = 0.78
