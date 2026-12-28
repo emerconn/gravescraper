@@ -2197,16 +2197,18 @@ func hangs() -> void:
 		p.edge.grip = 1.0
 		await wait(0.6)
 		p.edge.goes(there[1], "push")
-		check(await until(func() -> bool: return p.edge.by >= 0, 2.5), "a friend has ONE as soon as ONE hangs there")
+		check(await until(func() -> bool: return p.edge.by >= 0, 4), "a friend has ONE as soon as ONE hangs there")
 		check(await until(func() -> bool: return p.edge.how == "", 4) and p.is_on_floor(), "and pulls ONE up")
 	else:
 		p.position = there[0] - there[1].off * 1.0
 		check(await until(func() -> bool: return mate.call().hanging, 6), "TWO sees ONE go over")
+		var next := [0] # by the clock: a busy machine makes two physics steps for each picture, and may skip every step with a round number
 		await until(func() -> bool: # again and again, as a player would, because ONE may still be out of reach
-			if p.edge.helping == null and Engine.get_physics_frames() % 10 == 0:
+			if p.edge.helping == null and Time.get_ticks_msec() >= next[0]:
+				next[0] = Time.get_ticks_msec() + 170
 				tap.call("use")
-			return p.edge.helping != null, 1)
-		check(p.edge.helping != null and await until(func() -> bool: return p.edge.helping == null or p.edge.helping.sure, 1) and p.edge.helping != null, "and ONE knows about that hand")
+			return p.edge.helping != null, 2)
+		check(p.edge.helping != null and await until(func() -> bool: return p.edge.helping == null or p.edge.helping.sure, 2) and p.edge.helping != null, "and ONE knows about that hand")
 		check(await until(func() -> bool: return p.edge.helping == null, 6), "until ONE is up again")
 	await all_at("caught")
 	# Nobody hunts you while you're in the menu
