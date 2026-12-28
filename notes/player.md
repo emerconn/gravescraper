@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/player.gd"
+  - "game/loadout.gd"
   - "game/blows.gd"
   - "game/limbs.gd"
 ---
@@ -24,6 +25,7 @@ paths:
 
 | File | What the file does |
 |---|---|
-| `game/player.gd` | Movement, health, perks, carrying guns, key bindings, and how the gun in the player's hands moves. What a shot does is in `shots.gd` ([guns](guns.md)). |
+| `game/player.gd` | Movement, health, perks, key bindings, and how the gun in the player's hands moves. What a shot does is in `shots.gd` ([guns](guns.md)). |
+| `game/loadout.gd` | The guns the player carries (`player.loadout`): taking, filling and swapping guns, parts on a gun, into the Pack-a-Punch and back, and the gun in the player's hands (`draw_gun`). `weapon()` in `player.gd` is the gun in the player's hands. |
 | `game/blows.gd` | Hitting by hand (`player.blows`): V, the blow with the gun, and the slashes of the scythe: what the blow hits, and how gun, hands and blade move. |
 | `game/limbs.gd` | The player's own body: arms with elbows, the legs under the player, the player's shadow, and the left hand when the left hand lets go of the gun. |

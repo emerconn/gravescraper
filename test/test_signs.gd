@@ -54,7 +54,7 @@ func everywhere_at_once(a, p) -> void:
 		await on(a, p, n)
 		a.cash = 99999
 		p.guns.assign([a.Guns.make("sawed_off", 1), a.Guns.make("pistol")])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.kit.have.assign(["drone", "drone"])
 		p.guns[0].ammo = 0
 		p.guns[0].reserve = 0

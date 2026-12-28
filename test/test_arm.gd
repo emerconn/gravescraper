@@ -29,7 +29,7 @@ func you(a, p, at := Vector3(18, 0, 20)) -> void:
 	p.stamina = 1.0
 	p.safe = -1.0
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 
 func tap(key: String, n := 2) -> void:
 	Input.action_press(key)
@@ -481,7 +481,7 @@ func with_guns(a, p) -> void:
 		for level: int in [0, 2]:
 			await wears(a, p)
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			var g: Dictionary = p.weapon()
 			await frames(50)
 			if not p.holds.has("graft") or p.one.much < 1:
@@ -522,7 +522,7 @@ func with_guns(a, p) -> void:
 	# A blow comes before reloading
 	await wears(a, p)
 	p.guns.assign([a.Guns.make("rifle")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(50)
 	p.weapon().ammo = 3
 	await tap("reload")

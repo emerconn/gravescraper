@@ -199,13 +199,13 @@ func title() -> String:
 	return gun.stats.name if gun else Guns.ALL[weapon].name
 
 func prompt() -> String:
-	var mine: Dictionary = arena.player.owned(weapon)
+	var mine: Dictionary = arena.player.loadout.owned(weapon)
 	return "[F] Take the %s" % title() if not mine else "You have the %s" % mine.stats.name
 
 func about() -> Array[String]:
 	var lines: Array[String] = []
 	var old := gives_up()
-	if old and not arena.player.owned(weapon):
+	if old and not arena.player.loadout.owned(weapon):
 		lines.append("and leave your %s standing here" % old.stats.name)
 	lines.append_array(Guns.about(weapon, gun.get("level", 0), gun.get("fit", "")))
 	return lines.slice(0, 3)
@@ -213,7 +213,7 @@ func about() -> Array[String]:
 # The gun the player would leave here for the prize, or nothing while the player has room.
 func gives_up() -> Dictionary:
 	var p = arena.player
-	if p.guns.size() < p.SLOTS:
+	if p.guns.size() < p.loadout.SLOTS:
 		return {}
 	return p.weapon() if not p.weapon().has("away") else p.guns[1 - p.slot]
 
@@ -227,17 +227,17 @@ func taken(yours: bool) -> void:
 	var p = arena.player
 	var old := gives_up()
 	if not gun:
-		p.take(weapon)
+		p.loadout.take(weapon)
 		arena.play("prize_draw")
 	else: # as the player left the gun
 		if p.weapon().has("away") and old:
 			p.slot = 1 - p.slot
 		if old:
 			p.guns[p.slot] = gun
-			p.equip(p.slot)
+			p.loadout.equip(p.slot)
 		else:
 			p.guns.append(gun)
-			p.equip(p.guns.size() - 1)
+			p.loadout.equip(p.guns.size() - 1)
 		arena.play("old_gun_back")
 	arena.hud.announce(title())
 	if old:

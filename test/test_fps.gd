@@ -184,7 +184,7 @@ func rules() -> void:
 	Input.action_release("sprint")
 	await frames(60 * 6)
 	check(p.stamina == 1 and not p.winded, "resting gives the breath back")
-	p.fill(p.weapon())
+	p.loadout.fill(p.weapon())
 	p.weapon().ammo = 1
 	await click()
 	Input.action_press("forward")
@@ -193,7 +193,7 @@ func rules() -> void:
 	check(p.sprinting and p.reloading <= 0, "you can drop a reload to run")
 	Input.action_release("forward")
 	Input.action_release("sprint")
-	p.fill(p.weapon())
+	p.loadout.fill(p.weapon())
 	p.reloading = 0
 	await frames(60 * 4)
 	p.position = Vector3(6, 0, 16)
@@ -400,7 +400,7 @@ func hurl_at(a, p, many: int, level: int, at: Vector3, sights := false, from := 
 	for e in get_nodes_in_group("bodies"):
 		e.free()
 	p.guns.assign([a.Guns.make("gravity", level)])
-	p.equip(0)
+	p.loadout.equip(0)
 	var held := []
 	for i in many:
 		held.append(dummy(a, from + Vector3(i % 4 * 1.3 - 2, 0, 4 + i / 4 * 1.3)))
@@ -1005,7 +1005,7 @@ func arrows(a, p) -> void:
 	var stuck := func() -> Array: return get_nodes_in_group("arrows")
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.guns.assign([a.Guns.make("crossbow")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var e = dummy(a, Vector3(18, 0, 12))
 	aim(p, Vector3(18, 1.1, 12))
 	await frames(30)
@@ -1093,7 +1093,7 @@ func arrows(a, p) -> void:
 	# The bow
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.guns.assign([a.Guns.make("bow")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var did := []
 	for held: int in [14, 70]:
 		var target = dummy(a, Vector3(18, 0, 9))
@@ -1114,7 +1114,7 @@ func arrows(a, p) -> void:
 	check(p.weapon().ammo == 1 and p.draw == 0, "barely drawing the bow doesn't waste an arrow")
 	get_nodes_in_group("arrows").map(func(n): n.free())
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	stand_at(a, p, Vector3(18, 0, 3))
 
 # Three arrows with a chain between the outer two: the bow's second Pack-a-Punch.
@@ -1140,7 +1140,7 @@ func long_goodbye(a, p) -> void:
 		a.later.clear()
 		stand_at(a, p, Vector3(18, 0, 3))
 		p.guns.assign([a.Guns.make("bow", 2)])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.drawn = 9.0
 		p.lean = 0.0
 		p.head.rotation = Vector3.ZERO
@@ -1313,13 +1313,13 @@ func long_goodbye(a, p) -> void:
 	await frames(3)
 	check(chains.call().is_empty(), "when the walls go, so do the chains")
 	p.perks.assign(["deep"])
-	p.stock(p.weapon())
-	p.fill(p.weapon())
+	p.loadout.stock(p.weapon())
+	p.loadout.fill(p.weapon())
 	check(p.weapon().ammo == 6, "Deep Pockets holds two volleys (%d)" % p.weapon().ammo)
 	p.perks.clear()
 	await fresh.call()
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	stand_at(a, p, Vector3(18, 0, 3))
 
 # How you move, and how the gun moves with you.
@@ -1327,7 +1327,7 @@ func weight(a, p) -> void:
 	clear(a)
 	var fresh := func(id: String) -> void:
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.position = Vector3(18, 0, 26)
 		p.velocity = Vector3.ZERO
 		p.rotation.y = 0
@@ -1435,7 +1435,7 @@ func weight(a, p) -> void:
 	check(dips[0].size() > 5 and dips[0].max() > dips[0].min() * 1.15 and absf(sum.call(dips[0]) / sum.call(dips[1]) - 1) > 0.15, "no two steps are the same, and left isn't right (%.2f, %.2f)" % [sum.call(dips[0]), sum.call(dips[1])])
 	# What the player sees through the sights is where the shot goes, also in the middle of a turn.
 	p.guns.assign([a.Guns.make("smg", 1)])
-	p.equip(0)
+	p.loadout.equip(0)
 	Input.action_press("aim")
 	await frames(60)
 	var off := 0.0
@@ -1458,7 +1458,7 @@ func flesh(a, p) -> void:
 	stand_at(a, p, Vector3(18, 0, 26))
 	p.rotation.y = 0
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(60)
 	var l = p.limbs
 	# The player's shadow does what the player does: the shadow is of the player's own arms and gun, and a chest and a head that move.
@@ -1565,7 +1565,7 @@ func flesh(a, p) -> void:
 		p.rotation.y = 0
 		p.god = true
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		var e = dummy(a, Vector3(18, 0, 15.15))
 		await frames(60)
 		at.append(hands.call())
@@ -1582,7 +1582,7 @@ func flesh(a, p) -> void:
 	check(at == [["zombie", true, false], ["", false, true], ["", false, true], ["", false, true]], "a free hand keeps a zombie off you, and only one at a time is on the gun %s" % [at])
 	clear(a)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	# The zombie leans on the player's fist with all the zombie's weight. The fist moves with the zombie and never trembles, and a wrist only bends so far.
 	stand_at(a, p, Vector3(18, 0, 16))
 	p.rotation.y = 0
@@ -1645,7 +1645,7 @@ func flesh(a, p) -> void:
 	var straight := []
 	for id: String in a.Guns.ALL:
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(40)
 		for busy in [false, true]:
 			if busy:
@@ -1665,7 +1665,7 @@ func flesh(a, p) -> void:
 		p.reloading = 0
 	check(loose.is_empty() and straight.is_empty(), "your arms hold on to every gun, and bend at the elbow (loose %s, straight %s)" % [loose, straight])
 	p.guns.assign([a.Guns.make("bow")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(40)
 	Input.action_press("shoot")
 	await frames(70)
@@ -1678,7 +1678,7 @@ func flesh(a, p) -> void:
 	await frames(60)
 	check(not bow.get_node("right/busy").visible, "and hooks on again")
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	# The view can be kept still. The gun goes on moving.
 	a.hud.movement.value = 0
@@ -1829,7 +1829,7 @@ func parasite(a, p) -> void:
 	clear(a)
 	p.god = false
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.position = Vector3(18, 0, 3)
 	p.rotation.y = PI
 	p.camera.rotation = Vector3.ZERO
@@ -1876,7 +1876,7 @@ func parasite(a, p) -> void:
 		clear(a)
 		a.alive = 5
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.position = Vector3(18, 0, 3)
 		var l = a.Leech.new()
 		l.arena = a
@@ -1911,7 +1911,7 @@ func parasite(a, p) -> void:
 	for how in ["on the floor", "in a leap", "in the body", "from above"]:
 		clear(a)
 		p.guns.assign([a.Guns.make("scythe")])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.position = Vector3(18, 0, 3)
 		p.bare = 99.0
 		var l = a.Leech.new()
@@ -1953,7 +1953,7 @@ func parasite(a, p) -> void:
 			p.rotation.y = PI
 	clear(a)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.rotation.y = PI
 	p.camera.rotation = Vector3.ZERO
 	for how in ["killed", "removed"]:
@@ -2046,7 +2046,7 @@ func drones() -> void:
 	a.timer = INF
 	stand_at(a, p, Vector3(18, 0, 7))
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(40)
 	var press := func(key: String) -> void:
 		Input.action_press(key)
@@ -3062,7 +3062,7 @@ func crows() -> void:
 			var at := Vector3(18, 1.7, 6) if i == 0 else Vector3(18, 3.4, 4.6) if id == "scythe" else Vector3(18, 7, 8) # a blade has to reach the crow
 			stand_at(a, p, Vector3(18, 0, 3))
 			p.guns.assign([a.Guns.make(id, maxi(i - 1, 0))])
-			p.equip(0)
+			p.loadout.equip(0)
 			a.alive = 5
 			var c = bird.call(at)
 			await frames(2) # until shots find the crow there
@@ -3087,7 +3087,7 @@ func crows() -> void:
 	check(hard.is_empty(), "every gun kills a crow, near and overhead, Pack-a-Punched or not %s" % [hard])
 	check(slow.is_empty(), "with one shot %s" % [slow])
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 
 	# What else kills crows
 	stand_at(a, p, Vector3(18, 0, 3))
@@ -3498,7 +3498,7 @@ func thrown_down() -> void:
 	clear(a)
 	var at := Vector3(18, 0, 14)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var wave := func(way: Vector3, what := "", far := 2.0) -> void: # the wave is about to get here, and the box stands in the wave's way
 		stand_at(a, p, at)
 		p.god = false
@@ -3562,7 +3562,7 @@ func thrown_down() -> void:
 	check(p.fall.how == "stagger", "a wall far away only covers half of you")
 	what_stands(a).free()
 	p.guns.assign([a.Guns.make("smg")]) # goes on firing
-	p.equip(0)
+	p.loadout.equip(0)
 
 	# In the open. A dodge doesn't help, and nobody can hurt you on the ground.
 	for side: float in [0.0, 1.5, 3.1, -1.5]:
@@ -3582,7 +3582,7 @@ func thrown_down() -> void:
 		var looked := false
 		Input.action_press("forward")
 		Input.action_press("shoot")
-		p.fill(p.weapon())
+		p.loadout.fill(p.weapon())
 		var ammo: int = p.weapon().ammo
 		var fired := 0.0
 		var up := 0.0
@@ -3630,7 +3630,7 @@ func thrown_down() -> void:
 		p.fall.how = ""
 		k.since = 999.0
 		p.guns.assign([a.Guns.make(id), a.Guns.make("pistol")])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.weapon().ammo = 1
 		await frames(40)
 		Input.action_press("shoot")
@@ -3808,7 +3808,7 @@ func gargoyles() -> void:
 		var id: String = todo.pop_front()
 		g = await fresh.call()
 		p.guns.assign([a.Guns.make(id, 2)])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.god = true
 		var shots := 0
 		while is_instance_valid(g) and g.health > 0 and shots < 60:
@@ -3823,7 +3823,7 @@ func gargoyles() -> void:
 				aim(p, g.chest())
 			p.draw = 1.0
 			p.shots.shoot(p.weapon())
-			p.fill(p.weapon())
+			p.loadout.fill(p.weapon())
 			shots += 1
 			await frames(50 if id == "gravity" else 14)
 		if a.alive != 1 or is_instance_valid(g) and g.health > 0:
@@ -3835,7 +3835,7 @@ func gargoyles() -> void:
 		p.god = false
 	check(hard.is_empty(), "every gun kills a gargoyle %s" % [hard])
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	g = await fresh.call()
 	g.chill(1.0, 1, 100)
 	check(g.frozen > 0, "the gargoyle can be frozen")
@@ -3995,7 +3995,7 @@ func floaters() -> void:
 		dry.call()
 		stand_at(a, p, Vector3(18, 0, 3))
 		p.guns.assign([a.Guns.make(id, level)])
-		p.equip(0)
+		p.loadout.equip(0)
 		e = bag.call(Vector3(18, 1.6, 7) if id != "scythe" else Vector3(18, 1.6, 5))
 		await frames(3)
 		var shots := 0
@@ -4005,7 +4005,7 @@ func floaters() -> void:
 			aim(p, e.belly())
 			p.draw = 1.0
 			p.shots.shoot(p.weapon())
-			p.fill(p.weapon())
+			p.loadout.fill(p.weapon())
 			shots += 1
 			await frames(60 if id == "gravity" else 16)
 		if is_instance_valid(e) and e.health > 0 or a.alive != 1:
@@ -4212,7 +4212,7 @@ func two_ways(a, p) -> void:
 	a.timer = INF
 	a.cash = 5000
 	p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var machine = a.press_stand()
 	check(machine and machine.global_position.distance_to(a.by_stairs(0, 0)) > 4 and not machine.blocked(), "on the floor before the boss, Pack-a-Punch is out there while you fight")
 	machine.use()
@@ -4362,7 +4362,7 @@ func guns() -> void:
 		for level in 3:
 			clear(a)
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.reloading = 0
 			var flew: int = a.brass.swarm.next
 			p.shots.shoot(p.weapon())
@@ -4378,7 +4378,7 @@ func guns() -> void:
 	# A hot barrel goes on smoking, and then the barrel is cold
 	for of: Array in [["revolver", 1], ["smg", 12], ["tesla", 1]]:
 		p.guns.assign([a.Guns.make(of[0])])
-		p.equip(0)
+		p.loadout.equip(0)
 		for k: int in of[1]:
 			p.shots.shoot(p.weapon())
 			await frames(4)
@@ -4392,7 +4392,7 @@ func guns() -> void:
 		check(p.fire.warm == 0, "%s: and then the barrel is cold" % of[0])
 	# The gun shows what the gun has been through
 	p.guns.assign([a.Guns.make("smg"), a.Guns.make("revolver")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(2)
 	check(p.grime.hot < 0.05, "a cold gun doesn't glow")
 	for k in 14:
@@ -4402,7 +4402,7 @@ func guns() -> void:
 	var glows: float = p.grime.hot
 	await frames(120)
 	check(glows > 0.5 and p.grime.hot < glows and p.grime.hot > 0.2 and p.fire.warm < 0.2, "the gun's barrel glows after a burst, and longer than the barrel smokes (%.2f, %.2f)" % [glows, p.grime.hot])
-	p.equip(1)
+	p.loadout.equip(1)
 	await frames(2)
 	check(p.grime.hot == 0, "the other one is cold")
 	a.spray(p.camera.global_position - p.camera.global_basis.z * 9, Vector3.BACK, 1.5)
@@ -4427,7 +4427,7 @@ func guns() -> void:
 	check(boot.blood < most and boot.look.get_shader_parameter("soiled").x > 0 and p.limbs.legs[0][2].material_override == boot.look, "and wears off there, too (%.3f, %.3f)" % [boot.blood, most])
 	# At the last level the muzzle fire shows a picture. A gun that never stops shows the picture now and then, or the picture stands there like a ring
 	p.guns.assign([a.Guns.make("smg", 2)])
-	p.equip(0)
+	p.loadout.equip(0)
 	var shown := []
 	for k in 40:
 		p.weapon().ammo = 30
@@ -4451,7 +4451,7 @@ func guns() -> void:
 		for level in 3:
 			clear(a)
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.position = Vector3(18, 0, 3)
 			p.velocity = Vector3.ZERO
 			p.health = 50
@@ -4504,7 +4504,7 @@ func aims() -> void:
 	var p = a.player
 	# The scythe goes through different slashes, and starts over after a pause.
 	p.guns.assign([a.Guns.make("scythe")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	var slashes := []
 	var ways := []
@@ -4528,7 +4528,7 @@ func aims() -> void:
 
 	# A pair of pistols takes turns, and only the one that fired kicks.
 	p.guns.assign([a.Guns.make("pistol", 1)])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	var kicked := []
 	for i in 2:
@@ -4556,7 +4556,7 @@ func aims() -> void:
 	for id: String in a.Guns.ALL:
 		for level in 2:
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			if not p.optic():
 				continue
 			await frames(40)
@@ -4574,7 +4574,7 @@ func aims() -> void:
 
 	# The dot moves with the gun, and shots follow the dot.
 	p.guns.assign([a.Guns.make("smg", 1)])
-	p.equip(0)
+	p.loadout.equip(0)
 	Input.action_press("aim")
 	await frames(60)
 	var still: Vector2 = p.aim_spot()
@@ -4592,7 +4592,7 @@ func aims() -> void:
 	# Trails stay on the barrel while you move.
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(20)
 	Input.action_press("right")
 	Input.action_press("shoot")
@@ -4777,7 +4777,7 @@ func gore() -> void:
 	# Gore
 	clear(a)
 	p.guns.assign([a.Guns.make("revolver")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.position = Vector3(18, 0, 3)
 	p.velocity = Vector3.ZERO
 	var target = dummy(a, Vector3(18, 0, 7))
@@ -4972,7 +4972,7 @@ func gore() -> void:
 	# What's out on the floor
 	clear(a)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var up: Node3D = a.build_floor(5)
 	var shops := {}
 	for s in get_nodes_in_group("shops"):
@@ -4984,7 +4984,7 @@ func gore() -> void:
 	a.cash = 100000
 	p.weapon().reserve = 0
 	shops.ammo.use()
-	check(p.is_full(p.weapon()) and a.cash < 100000, "the crate fills your guns")
+	check(p.loadout.is_full(p.weapon()) and a.cash < 100000, "the crate fills your guns")
 	p.reach.got = {what = "steel", id = "tesla", level = 0} # the rest of the box test is in test_box.gd
 	p.reach.given = false
 	p.reach.give()
@@ -4994,7 +4994,7 @@ func gore() -> void:
 
 	# Between floors
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	for n: int in [3, 4, 5]:
 		a.wave = n
 		a.level.free()
@@ -5002,7 +5002,7 @@ func gore() -> void:
 		a.use_map(n)
 		p.perks.clear()
 		p.guns.assign([a.Guns.make("pistol")])
-		p.equip(0)
+		p.loadout.equip(0)
 		a.yard.open_market()
 		var stands := {}
 		for s in get_nodes_in_group("shops"):
@@ -5032,7 +5032,7 @@ func gore() -> void:
 		if dummy_lid:
 			await frames(180)
 			p.guns.assign([a.Guns.make("rifle")])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.position = dummy_lid.global_position + dummy_lid.global_basis.z * 4
 			p.velocity = Vector3.ZERO
 			await frames(30)
@@ -5062,12 +5062,12 @@ func gore() -> void:
 			var machine = a.yard.stand("pap", "", a.by_stairs(-7, 7), 0.0, 0.0)
 			var other: String = p.guns[0].id
 			for i in 2:
-				p.equip(1)
+				p.loadout.equip(1)
 				p.weapon().ammo = 0
 				machine.use()
 				check(p.weapon().id == other and p.guns[1].has("away"), "the machine takes your gun, and you still have the other")
 				check(a.hud.carried().is_empty(), "and the gun in the machine isn't on the display until the player has the gun back")
-				p.equip(1)
+				p.loadout.equip(1)
 				machine.use()
 				check(p.weapon().id == other and p.guns[1].level == i, "the player can't have the gun back early")
 				await frames(270)
@@ -5079,14 +5079,14 @@ func gore() -> void:
 			machine.use()
 			check(p.weapon().level == 2 and machine.press.at < 0, "Pack-a-Punch works exactly twice")
 			p.guns.assign([a.Guns.make("rifle")])
-			p.equip(0)
+			p.loadout.equip(0)
 			machine.use()
 			check(not p.gun.visible, "with one gun your hands are empty")
 			Input.action_press("shoot")
 			await frames(20)
 			Input.action_release("shoot")
 			check(p.guns[0].ammo == 30, "and you can't shoot")
-			p.take("smg")
+			p.loadout.take("smg")
 			check(p.guns.size() == 2 and p.gun.visible, "but you can take another")
 			machine.free()
 			check(p.guns[0].level == 1 and not p.guns[0].has("away") and p.gun.visible, "if the player leaves without the gun, the gun comes along")
@@ -5154,7 +5154,7 @@ func gore() -> void:
 	p.max_health = 100
 	p.health = 100
 	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("tesla")])
-	p.equip(1)
+	p.loadout.equip(1)
 	a.level.free()
 	strip(a)
 	a.level = a.build_floor(1)
@@ -5263,7 +5263,7 @@ func wares() -> void:
 	for id: String in ["sawed_off", "revolver"]:
 		stand_at(a, p, Vector3(18, 0, 3))
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(40)
 		var loose := func() -> Array: return a.game.get_children().filter(func(n): return n is RigidBody3D and not n.has_meta("zombie") and not n.is_in_group("gibs"))
 		var had: Array = loose.call()
@@ -5287,7 +5287,7 @@ func wares() -> void:
 		for doing: String in ["", "aim", "reload", "melee", "shoot", "sprint"]:
 			stand_at(a, p, Vector3(18, 0, 12))
 			p.guns.assign([a.Guns.make(id)])
-			p.equip(0)
+			p.loadout.equip(0)
 			await frames(30)
 			p.stamina = 1.0
 			p.blow = 9.0
@@ -5333,7 +5333,7 @@ func wares() -> void:
 	# Hitting with the gun
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.position = Vector3(18, 0, 3)
 	p.rotation.y = PI
 	p.camera.rotation = Vector3.ZERO
@@ -5373,7 +5373,7 @@ func wares() -> void:
 		if id == "scythe":
 			continue
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.blow = 0.12
 		await frames(3)
 		var g: Node3D = p.hands[0]
@@ -5387,11 +5387,11 @@ func wares() -> void:
 	await frames(2)
 	check(p.hands[0].get_node("left").position.distance_to(p.hands[0].get_node("left").get_meta("rest")) < 0.01, "and the hands go back")
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 
 	# A pair throws the magazines out to either side
 	p.guns.assign([a.Guns.make("pistol", 1)])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.weapon().ammo = 3
 	get_nodes_in_group("gibs").map(func(g): g.free())
 	p.reload_time = p.weapon().stats.reload
@@ -5407,7 +5407,7 @@ func wares() -> void:
 	check(p.weapon().ammo == 20 and p.hands.all(func(h): return h.get_node("mag").visible and h.get_node("mag").position.distance_to(h.get_node("mag").get_meta("rest")) < 0.001 and absf(h.rotation.z) < 0.01), "and has two fresh magazines in")
 	# The rifle's new magazine knocks out the old one
 	p.guns.assign([a.Guns.make("rifle")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.weapon().ammo = 0
 	get_nodes_in_group("gibs").map(func(g): g.free())
 	p.reload_time = p.weapon().stats.reload
@@ -5425,7 +5425,7 @@ func wares() -> void:
 	check(p.hands[0].get_node("mag").visible and not p.hands[0].get_node("fresh").visible and p.weapon().ammo == 30, "and is in")
 	check(a.Guns.SIGHTS.values().all(func(s): return s.fov >= 50), "no sight takes away what's beside you")
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 
 	# Iron sights stand on the gun, and not all guns have the same
 	var floating_sights := []
@@ -5444,7 +5444,7 @@ func wares() -> void:
 	for metres: float in [4.0, 16.0]:
 		clear(a)
 		p.guns.assign([a.Guns.make("sawed_off")])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.position = Vector3(18, 0, 3)
 		var target_there = dummy(a, Vector3(18, 0, 3 + metres))
 		await frames(2)
@@ -5475,7 +5475,7 @@ func wares() -> void:
 	for fit: String in ["", "slug", "choke"]:
 		for metres: float in [3.0, 9.0, 20.0]:
 			p.guns.assign([a.Guns.make("sawed_off", 0, fit) if fit != "choke" else a.Guns.make("sawed_off", 0, "", {muzzle = "sawed_off_choke"})])
-			p.equip(0)
+			p.loadout.equip(0)
 			var total := 0
 			for k in 6: # a new zombie each time, or the shot goes through the holes
 				clear(a)
@@ -5493,10 +5493,10 @@ func wares() -> void:
 	check(far_zombies[" 3"] > far_zombies["slug 3"] * 0.8, "up close buckshot is still worth having")
 	clear(a)
 	p.guns.assign([a.Guns.make("sawed_off"), a.Guns.make("pistol")])
-	p.equip(1)
+	p.loadout.equip(1)
 	p.guns[0].ammo = 1
 	p.guns[0].reserve = 7
-	p.equip(0)
+	p.loadout.equip(0)
 	var smith = a.yard.stand("bench", "", p.position + Vector3(0, 0, 1.55), PI, 0.0)
 	a.cash = 5000
 	p.rotation.y = PI
@@ -5518,14 +5518,14 @@ func wares() -> void:
 	p.holds.drop("bench")
 	await frames(20)
 	p.guns[0].extras = {rail = "sawed_off_torch"}
-	p.hand_over()
-	p.take_back()
+	p.loadout.hand_over()
+	p.loadout.take_back()
 	check(p.weapon().fit == "dragon" and p.weapon().level == 1 and p.weapon().stats.pellets == 14 and p.weapon().extras.size() == 1, "Pack-a-Punch leaves the attachment and the parts on")
 	smith.free()
 
 	# The minigun runs away with you from the hip
 	p.guns.assign([a.Guns.make("minigun")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var wild := [p.shots.scatter(p.weapon().stats)]
 	p.shots.bloom = 1.0
 	wild.append(p.shots.scatter(p.weapon().stats))
@@ -5573,8 +5573,8 @@ func wares() -> void:
 		for id in perks:
 			p.add_perk(id)
 		p.guns.assign([a.Guns.make("revolver")])
-		p.equip(0)
-		p.stock(p.weapon())
+		p.loadout.equip(0)
+		p.loadout.stock(p.weapon())
 		p.position = Vector3(18, 0, 3)
 		clear(a)
 	var at_head := func(e) -> void:
@@ -5646,7 +5646,7 @@ func wares() -> void:
 	check(beside.health < 100000, "Splash Zone: a dead crawler goes off")
 	fresh.call(["frost"])
 	p.guns.assign([a.Guns.make("smg")]) # a revolver might kill the zombie first
-	p.equip(0)
+	p.loadout.equip(0)
 	p.weapon().stats.damage = 1 # or the zombie has no chest left before the zombie is cold
 	var chilly = dummy(a, Vector3(18, 0, 7))
 	for i in 60: # the zombie moves when hit, so some shots miss
@@ -5677,7 +5677,7 @@ func wares() -> void:
 	p.health = p.max_health
 	p.rotation.y = 0
 	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("tesla")])
-	p.equip(1)
+	p.loadout.equip(1)
 	clear(a)
 
 	# Perks
@@ -5763,7 +5763,7 @@ func wares() -> void:
 	# Boss
 	clear(a)
 	p.position = Vector3(18, 0, 3)
-	p.take("rifle")
+	p.loadout.take("rifle")
 	var corpse = dummy(a, Vector3(18, 0, 8))
 	corpse.health = 1
 	corpse.max_health = 80
@@ -5834,7 +5834,7 @@ func with(a, p, fit: String, level := 0) -> void:
 	Input.action_release("shoot")
 	Input.action_release("aim")
 	p.guns.assign([a.Guns.make(a.Guns.FITS[fit].gun, level, fit)])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.drawn = 9.0
 	p.cooldown = 0
 	p.position = Vector3(18, 0, 3)
@@ -6227,7 +6227,7 @@ func wonders(a, p) -> void:
 	p.shots.shoot(p.weapon())
 	await frames(10)
 	p.guns.append(a.Guns.make("pistol"))
-	p.equip(1)
+	p.loadout.equip(1)
 	await frames(3)
 	check(p.smith.stone == null, "the stone drops when the player takes another gun")
 
@@ -6313,7 +6313,7 @@ func edges() -> void:
 		a.timer = INF
 		a.alive = 100
 		p.guns.assign([a.Guns.make("pistol")])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(5)
 		var ground: float = a.floor_y(n)
 		for cell: Vector2i in a.map:
@@ -6358,7 +6358,7 @@ func high_up() -> void:
 			clear(a)
 			a.alive = 100
 			p.guns.assign([a.Guns.make("rifle", 1)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.position = Vector3(18, 0, 26)
 			await frames(30)
 			var e = a.make_enemy(kind)
@@ -6523,13 +6523,13 @@ func indoors() -> void:
 	await frames(40)
 	check(a.cover > 0.3, "the floor is darker and quieter under the ceiling (%.2f)" % a.cover)
 	p.guns.assign([a.Guns.make("revolver")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(40)
 	p.camera.rotation.x = 1.4
 	var many: int = s.covered.size()
 	for i in 8:
 		p.shots.shoot(p.weapon())
-		p.fill(p.weapon())
+		p.loadout.fill(p.weapon())
 		await frames(20)
 	check(s.covered.size() < many and s.covered.size() > many - 4, "shots bring a panel down (%d of %d)" % [many - s.covered.size(), many])
 	many = s.covered.size()
@@ -6988,7 +6988,7 @@ func under_walkways() -> void:
 		p.rotation.y += 0.01
 		if i % 20 == 0:
 			left.sort_custom(func(x, y): return x.position.distance_to(p.position) < y.position.distance_to(p.position))
-			p.fill(p.weapon())
+			p.loadout.fill(p.weapon())
 			aim(p, left[0].middle())
 			p.shots.shoot(p.weapon())
 			shots += 1
@@ -7488,7 +7488,7 @@ func debts() -> void:
 	d.let_go(last, out)
 	check(a.cash == cash and d.climbing.filter(func(r: Dictionary) -> bool: return r.state == "falls").size() == 1, "a zombie that lets go falls, and the player has been paid for the zombie already")
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.cooldown = 0.0
 	var top: Dictionary = d.climbing[0]
 	for again in 8: # your gun wavers
@@ -7622,7 +7622,7 @@ func debts() -> void:
 	d.owe(12)
 	d.follow()
 	p.guns.assign([a.Guns.make("gravity")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.position = at
 	var ball = dummy(a, at - out * 2.5)
 	await frames(60)
@@ -8232,12 +8232,12 @@ func cut_loose() -> void:
 	var mid: Vector3 = c.middle + a.level.position
 	var hard: Dictionary = c.chains.filter(func(x): return not x.yours)[0]
 	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(60)
 	# With the pistol, one armoured chain and one of the player's chains
 	for chain in [hard, mine]:
 		p.position = a.level.position + chain.at * Vector3(1, 0, 1) - chain.way * 6
-		p.fill(p.weapon())
+		p.loadout.fill(p.weapon())
 		await frames(20)
 		var shots := 0
 		while chain.state == "holds" and shots < 12:
@@ -8478,11 +8478,11 @@ func down_the_chains() -> void:
 	var hard: Dictionary = c.chains.filter(func(x): return not x.yours)[0]
 	p.position = c.middle + a.level.position
 	# Any part of a chain can be hit
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(60)
 	for far in [3.0, 12.0, 20.0]:
 		var before: float = mine.left
-		p.fill(p.weapon())
+		p.loadout.fill(p.weapon())
 		p.velocity = Vector3.ZERO
 		await frames(25)
 		aim(p, a.level.position + mine.at + mine.line.normalized() * far)
@@ -9229,7 +9229,7 @@ func at_the_wall() -> void:
 		e = await on_rim(a, p, "walker", w)
 		p.position = w[0] - w[1] * 0.5
 		p.guns.assign([a.Guns.make("pistol"), a.Guns.make("rifle")])
-		p.equip(0)
+		p.loadout.equip(0)
 		e.stagger(w[1], 6)
 		e.upset.time = 20.0
 		await frames(40)
@@ -9258,7 +9258,7 @@ func at_the_wall() -> void:
 				bug.rising = 0
 				bug.latch()
 			"gun": # any gun can be held in one hand
-				p.equip(1)
+				p.loadout.equip(1)
 				await frames(40)
 				check(p.holds.has("sleeve"), "with a rifle as well")
 				p.one.much = 1.0
@@ -9673,7 +9673,7 @@ func extras(a, p) -> void:
 				if E.ALL[part].place not in all:
 					all[E.ALL[part].place] = part
 			p.guns.assign([a.Guns.make(id, level, "", all)])
-			p.equip(0)
+			p.loadout.equip(0)
 			await frames(2)
 			var worn: Dictionary = E.in_one_hand(all) if p.weapon().stats.has("dual") else all
 			for gun: Node3D in p.hands:
@@ -9699,7 +9699,7 @@ func extras(a, p) -> void:
 	for part: String in E.ALL.keys().filter(func(q): return E.ALL[q].has("hold")):
 		var id: String = E.ALL[part].gun
 		p.guns.assign([a.Guns.make(id, 0, "", {E.ALL[part].place: part})])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(50)
 		var left: Node3D = p.hands[0].get_node("left")
 		if left.position.distance_to(E.ALL[part].hold) > 0.02 or not left.get_node("rest").visible:
@@ -9720,7 +9720,7 @@ func extras(a, p) -> void:
 	# At the bench
 	clear(a)
 	p.guns.assign([a.Guns.make("rifle", 0, "urn")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var special: String = p.weapon().fit
 	p.position = Vector3(18, 0, 3)
 	p.rotation.y = PI
@@ -9799,13 +9799,13 @@ func extras(a, p) -> void:
 	Input.action_release("forward")
 	Input.action_release("sprint")
 	p.guns[0] = a.Guns.make(p.guns[0].id, 1, p.guns[0].fit, p.guns[0].extras)
-	p.equip(0)
+	p.loadout.equip(0)
 	check(p.weapon().stats.mag > a.Guns.make("rifle", 1).stats.mag, "the parts stay on through Pack-a-Punch")
-	p.add_extra("rifle_torch")
+	p.loadout.add_extra("rifle_torch")
 	await frames(2)
 	check(is_instance_valid(p.extras.lamp) and not is_instance_valid(p.extras.dot), "a flashlight takes the place of the laser")
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(2)
 	check(not is_instance_valid(p.extras.lamp), "and another gun has no light")
 	bench.free()

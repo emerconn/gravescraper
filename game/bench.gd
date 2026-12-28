@@ -88,7 +88,7 @@ func change(part: String, on: bool) -> void:
 		parts[Extras.ALL[part].place] = part
 	else:
 		parts.erase(Extras.ALL[part].place)
-	me.refit(fit, parts)
+	me.loadout.refit(fit, parts)
 	lay_down()
 
 # --- The gun on the bench ---
@@ -237,7 +237,7 @@ func ends() -> void:
 	for h in me.grabbing:
 		h.queue_free()
 	me.grabbing.clear()
-	me.equip(me.slot)
+	me.loadout.equip(me.slot)
 	arena.play("gun_up")
 
 # --- Every frame ---

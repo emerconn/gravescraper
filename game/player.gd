@@ -1,5 +1,6 @@
 extends CharacterBody3D
-# Movement, health, perks, and the guns you carry. What the trigger does is in shots.gd, and hitting by hand in blows.gd.
+# Movement, health, perks, and how the gun moves in the player's hands. The guns the player carries are in loadout.gd, what the trigger does in shots.gd,
+# and hitting by hand in blows.gd.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
@@ -25,6 +26,7 @@ const Last := preload("res://game/last.gd")
 const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
+const Loadout := preload("res://game/loadout.gd")
 const Shots := preload("res://game/shots.gd")
 const Blows := preload("res://game/blows.gd")
 const SPEED := 5.0
@@ -46,7 +48,6 @@ const BASE_HEALTH := 100
 const EYES := 1.6
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
-const SLOTS := 2
 const CLICK := 0.2 # a click this early still counts
 const FOV := 80.0
 const LAGS := {least = 0.16, most = 0.3, end = 0.1} # the share of a turn that your view is behind, with a pistol and with a minigun, and how far at most, in radians
@@ -167,6 +168,7 @@ var kit := Kit.new(self) # what you have on 3 and 4
 var suit: Kit.Mech # the iron coffin you're in, or null
 var girth := 0.0 # how much of the iron coffin is around the player, which enemies can't get through
 var smith := Smith.new(self) # what's fitted to your guns
+var loadout := Loadout.new(self) # the guns the player carries
 var shots := Shots.new(self) # what the trigger does, and where a shot goes
 var blows := Blows.new(self) # hitting by hand, with the gun or the scythe
 var ledge := Ledge.new(self) # leaning out over the edge
@@ -263,7 +265,7 @@ func _ready() -> void:
 	camera.add_child(arc)
 	limbs = Limbs.new(self)
 	add_child(limbs)
-	draw_gun()
+	loadout.draw_gun()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and arena.playing and not arena.over and holds.can_you(Holds.LOOK):
@@ -1060,135 +1062,15 @@ func move_grip(delta: float) -> void:
 		grabbing[i].position = grabbing[i].position.lerp(to, 1 - exp(-20 * delta))
 		grabbing[i].rotation = Vector3(0.5 - slid[i] * 0.4, side * (0.15 - grip * 0.3), side * (0.6 - slid[i] * 0.5))
 
-# --- Carrying guns ---
-
+# The gun in the player's hands.
 func weapon() -> Dictionary:
 	return guns[slot]
-
-# The gun of this kind you carry, or an empty dictionary.
-func owned(id: String) -> Dictionary:
-	for g in guns:
-		if g.id == id:
-			return g
-	return {}
-
-func is_full(g: Dictionary) -> bool:
-	return g.ammo >= g.stats.mag and g.reserve >= g.stats.reserve
-
-func fill(g: Dictionary) -> void:
-	g.ammo = g.stats.mag
-	g.reserve = g.stats.reserve
-
-# The gunsmith fits a part to one of the player's guns, in place of the part that was on the gun. The rounds in the gun stay in the gun.
-func fit(what: String) -> void:
-	for i in guns.size():
-		var g := guns[i]
-		if g.id == Guns.FITS[what].gun and not g.has("away"):
-			guns[i] = Guns.make(g.id, g.level, what, g.get("extras", {}))
-			stock(guns[i])
-			guns[i].ammo = mini(g.ammo, guns[i].stats.mag)
-			guns[i].reserve = g.reserve + g.ammo - guns[i].ammo
-			equip(i)
-
-# A standard attachment goes on the gun in the player's hands (extras.gd).
-func add_extra(part: String) -> void:
-	var parts: Dictionary = weapon().get("extras", {}).duplicate()
-	parts[Guns.Extras.ALL[part].place] = part
-	var special: String = weapon().get("fit", "")
-	refit("" if special and Guns.Extras.ALL[part].place in Guns.FITS[special].takes else special, parts)
-	equip(slot)
-
-# From now on the gun in the player's hands has this special attachment (or none, "") and the standard parts `parts`, by place, and no others.
-func refit(special: String, parts: Dictionary) -> void:
-	var g := weapon()
-	guns[slot] = Guns.make(g.id, g.level, special, parts)
-	stock(guns[slot])
-	guns[slot].ammo = mini(g.ammo, guns[slot].stats.mag)
-	guns[slot].reserve = g.reserve + g.ammo - guns[slot].ammo
-
-# Goes in an empty slot, or replaces the gun in your hands.
-func take(id: String, level := 0) -> void:
-	if weapon().has("away") and guns.size() == SLOTS: # the gun in the machine is still the player's
-		slot = 1 - slot
-	if guns.size() < SLOTS:
-		guns.append(Guns.make(id, level))
-		equip(guns.size() - 1)
-	else:
-		guns[slot] = Guns.make(id, level)
-		equip(slot)
-	stock(weapon())
-	fill(weapon())
-
-# Into the Pack-a-Punch machine the gun goes. Until the player takes the gun back, that hand is empty.
-func hand_over() -> void:
-	weapon().away = true
-	if guns.size() > 1:
-		equip(1 - slot)
-	else:
-		equip(slot)
-
-# The gun never went in after all.
-func keep_gun() -> void:
-	for i in guns.size():
-		if guns[i].erase("away"):
-			equip(i)
-
-func take_back() -> void:
-	for i in guns.size():
-		if guns[i].has("away"):
-			guns[i] = Guns.make(guns[i].id, guns[i].level + 1, guns[i].get("fit", ""), guns[i].get("extras", {}))
-			equip(i)
-			stock(weapon())
-			fill(weapon())
-
-func equip(to: int) -> void:
-	if to >= guns.size() or guns[to].has("away") and to != slot:
-		return
-	slot = to
-	reloading = 0
-	heat = 0
-	draw = 0
-	held_for = 0
-	cooldown = 0.4
-	drawn = 0
-	aim = 0
-	draw_gun()
-
-func draw_gun() -> void:
-	for old in gun.get_children():
-		if old not in [flash_mesh, fire]:
-			old.queue_free()
-	var g := weapon()
-	gun.visible = not g.has("away")
-	heft = sqrt(g.stats.weight / 18) if gun.visible else 0.0
-	wrist.stiff = 200 * pow(0.18, heft)
-	wrist.damp = 0.9 * sqrt(wrist.stiff)
-	arms.stiff = 190 * pow(0.2, heft)
-	arms.damp = sqrt(arms.stiff)
-	hands.clear()
-	posed.clear()
-	hand = 0
-	for i in 2 if g.stats.has("dual") else 1:
-		hands.append(Guns.model(g.id, g.level, true, g.get("fit", "")))
-		hands[i].position.x = -2 * i * GUN_POS.x / 0.65
-		gun.add_child(hands[i])
-		if i: # the left one is held in the left hand
-			for n: String in ["left", "right"]:
-				hands[i].get_node(n).scale.x = -1
-		if g.stats.has("dual"):
-			hands[i].get_node("left").hide()
-	extras.wear()
-	Arena.show_in_the_dark(gun)
-	lens = hands[0].find_child("lens", true, false)
-	flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
-	flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)
-	fire.suits(g.id, g.level, Color(g.stats.glow))
 
 # --- Health and upgrades ---
 
 func add_perk(id: String) -> void:
 	perks.append(id)
-	guns.map(stock)
+	guns.map(loadout.stock)
 	if id == "skull":
 		max_health = BASE_HEALTH + 75
 		health = max_health
@@ -1198,12 +1080,6 @@ func mend(amount: int) -> void:
 		return
 	if health > 0:
 		health = mini(health + amount, max_health)
-
-# What your upgrades do to a gun you carry.
-func stock(g: Dictionary) -> void:
-	if "deep" in perks and not g.has("deep"):
-		g.deep = true
-		g.stats.mag = maxi(int(g.stats.mag * 1.5), g.stats.mag + g.stats.get("volley", 1) if g.stats.mag else 0)
 
 # Bodies and bits don't lie still when the player runs through the bodies and bits.
 func wade() -> void:
@@ -1295,7 +1171,7 @@ func lose_sodas() -> void:
 	for id: String in Kit.Soda.sold():
 		perks.erase(id)
 	max_health = BASE_HEALTH
-	guns.map(stock)
+	guns.map(loadout.stock)
 
 # A friend helped you, or the fight is over.
 func get_up(with: int) -> void:

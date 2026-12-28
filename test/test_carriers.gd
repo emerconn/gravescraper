@@ -127,7 +127,7 @@ func who_comes(a, p) -> void:
 func blades(a, p) -> void:
 	var had: Array = p.guns.duplicate()
 	p.guns.assign([a.Guns.make("scythe", 0, "tether")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var said := []
 	for how: String in ["lies", "behind", "looks", "front", "thrown"]:
 		fresh(a, p)
@@ -167,7 +167,7 @@ func blades(a, p) -> void:
 	check(said == ["up", "up", "up", "lies", "up"], "the scythe sets a warhead off: a warhead that lies there, a warhead on the carrier's back from behind or if you look at the warhead, and a thrown warhead. From the front the warhead is yours %s" % [said])
 	fresh(a, p)
 	p.guns.assign(had)
-	p.equip(0)
+	p.loadout.equip(0)
 
 func awed(a, p) -> void:
 	fresh(a, p)
@@ -279,7 +279,7 @@ func warheads(a, p) -> void:
 	p.position = Vector3(18, 0, 3)
 	aim(p, w.position)
 	var where: Vector3 = ((w.position - p.position) * Vector3(1, 0, 1)).normalized()
-	p.take("pistol")
+	p.loadout.take("pistol")
 	await frames(30)
 	for i in 6: # the warhead isn't big, that far off
 		if is_instance_valid(w) and w.mood == "lies":
@@ -341,7 +341,7 @@ func warheads(a, p) -> void:
 	fresh(a, p)
 	kabooms = a.city.kaboom.count
 	p.guns.assign([a.Guns.make("gravity")])
-	p.equip(0)
+	p.loadout.equip(0)
 	w = a.carriers.lays("bomb", Transform3D(Basis(Vector3.BACK, 1.5), Vector3(18, 0.6, 9)), Vector3.ZERO)
 	await frames(60)
 	aim(p, w.position + Vector3.UP * 0.4)
@@ -457,7 +457,7 @@ func burning(a, p) -> void:
 func belts(a, p) -> void:
 	fresh(a, p)
 	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("smg")])
-	p.equip(0)
+	p.loadout.equip(0)
 	use_up(p)
 	var e = carrier(a, Vector3(18, 0, 10), "ammo")
 	check(e.gear and e.pieces.size() == 13, "a dead soldier, hung with belts and a crate")
@@ -468,7 +468,7 @@ func belts(a, p) -> void:
 	await frames(60)
 	p.position = pile.things[0].position * Vector3(1, 0, 1)
 	await frames(4)
-	check(p.guns.all(p.is_full) and pile.taken, "walk over the ammo, and every gun is full")
+	check(p.guns.all(p.loadout.is_full) and pile.taken, "walk over the ammo, and every gun is full")
 	await frames(60)
 	check(not is_instance_valid(pile), "and the ammo is gone")
 	await cooked(a, p)
@@ -546,7 +546,7 @@ func blown(a, p) -> void:
 func axes(a, p) -> void:
 	fresh(a, p)
 	p.guns.assign([a.Guns.make("rifle")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var e = carrier(a, Vector3(18, 0, 4.9), "axe")
 	check(e.gear and e.size > 1.2 and e.max_health > 250, "a big zombie, with an axe in the skull (%d health)" % e.max_health)
 	await frames(4)
@@ -761,7 +761,7 @@ func chops(a, p) -> void:
 	# Running with an empty gun: the axe stays in the hand
 	fresh(a, p)
 	p.guns.assign([a.Guns.make("rifle")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await armed(a, p)
 	p.weapon().ammo = 0
 	var changes := 0
@@ -877,7 +877,7 @@ func ugly(a, p) -> void:
 func left_behind(a, p) -> void:
 	fresh(a, p)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var kabooms: int = a.city.kaboom.count
 	a.wave = 2
 	a.go_to_floor(2)
@@ -903,7 +903,7 @@ func left_behind(a, p) -> void:
 func indoors_with_bomb(a, p) -> void:
 	fresh(a, p)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await on_floor(a, 2)
 	fresh(a, p, p.position)
 	var s = a.shell
@@ -992,7 +992,7 @@ func fresh_axe(p) -> void:
 func swaps(a, p) -> void:
 	fresh(a, p, await on_floor(a, 10))
 	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("rifle", 2)])
-	p.equip(1)
+	p.loadout.equip(1)
 	p.weapon().ammo = 21
 	var name: String = p.weapon().stats.name
 	a.carriers.prize = Prize.new()
@@ -1051,7 +1051,7 @@ func prizes(a, p) -> void:
 			check(p.weapon().id == id and a.carriers.prize.gun, "F takes the prize, and the gun you had stands there now")
 			await frames(3)
 			p.guns.assign([a.Guns.make("pistol"), a.Guns.make("scythe")])
-			p.equip(0)
+			p.loadout.equip(0)
 		clear(a)
 	# Dead at once
 	var mid: Vector3 = await on_floor(a, 5)
@@ -1068,7 +1068,7 @@ func prizes(a, p) -> void:
 	check(heap and heap.swallowed and heap.share == 1.0, "and everything the boss had swallowed falls out of the boss")
 	p.position = heap.things[0].position * Vector3(1, 0, 1) + Vector3.UP * a.floor_y(5)
 	await frames(4)
-	check(p.is_full(p.guns[0]), "with ammo for all your guns")
+	check(p.loadout.is_full(p.guns[0]), "with ammo for all your guns")
 	a.carriers.leave()
 	await frames(60)
 	check(a.carriers.prize == null and get_nodes_in_group("piles").is_empty(), "what you leave behind stays down there")

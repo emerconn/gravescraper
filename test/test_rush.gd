@@ -574,7 +574,7 @@ func bells() -> void:
 			a.to_spawn = 20
 			a.timer = INF
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			await frames(40)
 			for i in 90:
 				if i % 30 < 24:
@@ -599,7 +599,7 @@ func bells() -> void:
 	a.to_spawn = 20
 	await before.call(1.6)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	p.blows.melee()
 	await frames(20)
@@ -786,7 +786,7 @@ func overhead() -> void:
 		# Shoot one from below
 		p.guns.assign([a.Guns.make("pistol")])
 		p.endless = true
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(40)
 		var zombie_above = U.there[1].zombie
 		var well: Rect2 = a.stairwell(a.wave)
@@ -799,7 +799,7 @@ func overhead() -> void:
 			else:
 				Input.action_release("shoot")
 			await physics_frame
-			p.fill(p.weapon())
+			p.loadout.fill(p.weapon())
 			if not is_instance_valid(zombie_above) or zombie_above.health <= 0:
 				break
 		Input.action_release("shoot")

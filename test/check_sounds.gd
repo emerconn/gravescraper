@@ -127,7 +127,7 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 		p.guns.assign([a.Guns.make(id, int(gun == "pair"), "tape" if gun == "tape" else "")])
 		if gun == "belt":
 			p.holds.take("club", p)
-		p.equip(0)
+		p.loadout.equip(0)
 		p.weapon().ammo = 1
 		await create_timer(0.5).timeout
 		tape.set_recording_active(true)
@@ -154,7 +154,7 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 			p.health = 50
 			await create_timer(0.4).timeout
 		p.guns.assign([a.Guns.make(g.get_slice(" ", 0), 2 if "II" in g else 1 if " I" in g else 0)])
-		p.equip(0)
+		p.loadout.equip(0)
 		var peaks: Array[float] = []
 		var most := 0
 		tape.set_recording_active(true)
@@ -241,7 +241,7 @@ func encounter(a, which: String) -> bool:
 			stand_at(a, p, Vector3(18, 0, 20))
 			a.alive = 50
 			p.guns.assign([a.Guns.make("scythe" if which == "blade_row" else "gravity")])
-			p.equip(0)
+			p.loadout.equip(0)
 			await frames(50)
 			if which in ["self_kick", "flight_dead", "ceiling_hit"]:
 				if which == "ceiling_hit":
@@ -859,7 +859,7 @@ func encounter(a, which: String) -> bool:
 			a.timer = 1e9
 			p.position = a.stairs_foot() + Vector3(0, -1.6, 5)
 			p.guns.assign([a.Guns.make("smg", 0, "pillow") if quiet else a.Guns.make("revolver")])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.endless = false
 			var bells: Array[float] = []
 			a.game.child_entered_tree.connect(func(child):
@@ -919,7 +919,7 @@ func encounter(a, which: String) -> bool:
 			p.rotation.y = PI
 			if which == "surrounded":
 				p.guns.assign([a.Guns.make("minigun")])
-				p.equip(0)
+				p.loadout.equip(0)
 				Input.action_press("shoot")
 			var walker = put.call("walker", 0, 5)
 			walker.speed = 1.55
@@ -1042,7 +1042,7 @@ func encounter(a, which: String) -> bool:
 			var wall: Vector3 = p.position - p.basis.z * 6
 			a.box(a.game, wall + Vector3.UP * 3, Vector3(8, 6, 1), null)
 			p.guns.assign([a.Guns.make("smg", 0, "pillow")])
-			p.equip(0)
+			p.loadout.equip(0)
 			await frames(40)
 			for target in ["impact", "hit"]:
 				if target == "hit":
@@ -1063,7 +1063,7 @@ func encounter(a, which: String) -> bool:
 			for level in [-1, 0, 1, 2]:
 				var fit := "pillow" if level >= 0 else ""
 				p.guns.assign([a.Guns.make("smg", maxi(level, 0), fit)])
-				p.equip(0)
+				p.loadout.equip(0)
 				await create_timer(0.62).timeout
 				a.heard.erase("gun_pillow")
 				a.heard.erase("gun_smg")
@@ -1085,14 +1085,14 @@ func encounter(a, which: String) -> bool:
 		"fits":
 			p.endless = false
 			p.guns.assign([a.Guns.make("pistol", 0, "bell")])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.weapon().ammo = 1
 			await create_timer(0.62).timeout
 			p.click = 0.12
 			await create_timer(3.12).timeout
 			assert("coffin_bell" in a.heard, str(a.heard.keys()))
 			p.guns.assign([a.Guns.make("tesla", 0, "jar")])
-			p.equip(0)
+			p.loadout.equip(0)
 			await create_timer(0.6).timeout
 			Input.action_press("shoot")
 			await create_timer(1.65).timeout
@@ -1111,7 +1111,7 @@ func encounter(a, which: String) -> bool:
 			stand_at(a, p, mid + Vector3.FORWARD * 5)
 			p.god = true
 			p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
-			p.equip(0)
+			p.loadout.equip(0)
 			var boss = dummy(a, mid, "boss")
 			boss.max_health = 12000
 			boss.health = boss.max_health
@@ -1284,7 +1284,7 @@ func encounter(a, which: String) -> bool:
 		"ammo_full", "ammo_half", "ammo_floor":
 			stand_at(a, p, Vector3(18, 0, 16))
 			a.alive = 100
-			p.fill(p.weapon()) # wait until every belt has landed before walking over
+			p.loadout.fill(p.weapon()) # wait until every belt has landed before walking over
 			if which == "ammo_floor":
 				var dropped = a.carriers.lays("ammo", Transform3D(Basis(), p.position + Vector3(0, 0.6, -5)), Vector3.ZERO)
 				await frames(63)
@@ -1395,7 +1395,7 @@ func encounter(a, which: String) -> bool:
 		"axe":
 			stand_at(a, p, Vector3(18, 0, 16))
 			p.guns.assign([a.Guns.make("rifle")])
-			p.equip(0)
+			p.loadout.equip(0)
 			a.alive = 100
 			a.carriers.asked = "axe"
 			a.spawn_enemy()
@@ -1490,7 +1490,7 @@ func encounter(a, which: String) -> bool:
 			await frames(187)
 			var lid = a.level.get_node("target")
 			p.guns.assign([a.Guns.make("rifle")])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.position = lid.global_position + lid.global_basis.z * 4
 			p.velocity = Vector3.ZERO
 			await frames(50)
@@ -1509,7 +1509,7 @@ func encounter(a, which: String) -> bool:
 			await frames(54)
 		"bench":
 			p.guns.assign([a.Guns.make("rifle", 0, "urn")])
-			p.equip(0)
+			p.loadout.equip(0)
 			var shop = a.yard.stand("bench", "", p.position + Vector3(0, 0, -1.55), 0.0, 0.0)
 			a.cash = 90000
 			await frames(45)
@@ -1723,7 +1723,7 @@ func encounter(a, which: String) -> bool:
 			p.endless = false
 			for weapon: String in ["bow", "crossbow"]:
 				p.guns.assign([a.Guns.make(weapon, 2 if weapon == "bow" else 0)])
-				p.equip(0)
+				p.loadout.equip(0)
 				p.camera.rotation.x = -0.21
 				await create_timer(0.45).timeout
 				Input.action_press("shoot")
@@ -2217,7 +2217,7 @@ func encounter(a, which: String) -> bool:
 			stand_at(a, p, Vector3(18, 0, 20))
 			a.alive = 50
 			p.guns.assign([a.Guns.make("rifle")])
-			p.equip(0)
+			p.loadout.equip(0)
 			await frames(30)
 			var code := Club.code_for("gargoyle" if which == "stone_club" else "walker", 0, 0)
 			var part := "head" if which == "head_club" else "arm0"
@@ -2265,7 +2265,7 @@ func encounter(a, which: String) -> bool:
 			p.endless = false
 			p.position = Vector3(18, 0, 20)
 			p.guns.assign([a.Guns.make("pistol")])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.weapon().ammo = 5
 			var e = put.call("walker", 0, 1.4)
 			e.crawling = false
@@ -3008,7 +3008,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(2.0).timeout
 		"hurt_reload":
 			p.guns.assign([a.Guns.make("pistol")])
-			p.equip(0)
+			p.loadout.equip(0)
 			for health in [p.max_health, 10, p.max_health]:
 				p.health = health
 				p.weapon().ammo = 1

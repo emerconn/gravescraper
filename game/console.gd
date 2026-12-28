@@ -176,7 +176,7 @@ func run(line: String) -> String:
 			return "God mode " + ("on" if p.god else "off")
 		"ammo":
 			p.endless = not p.endless
-			p.fill(p.weapon())
+			p.loadout.fill(p.weapon())
 			return "Endless ammo " + ("on" if p.endless else "off")
 		"money":
 			arena.cash += number if number >= 0 else 10000
@@ -192,25 +192,25 @@ func run(line: String) -> String:
 				return "%s, on %s" % [Shop.Kit.ALL[thing].name, " and ".join(range(2).filter(func(i: int) -> bool: return p.kit.have[i] != "").map(func(i: int) -> String: return str(i + 3)))]
 			var fit := find(arg, Guns.FITS)
 			if fit and not find(arg, Guns.ALL):
-				if not p.owned(Guns.FITS[fit].gun):
-					p.take(Guns.FITS[fit].gun)
-				p.fit(fit)
+				if not p.loadout.owned(Guns.FITS[fit].gun):
+					p.loadout.take(Guns.FITS[fit].gun)
+				p.loadout.fit(fit)
 				return "%s, on your %s" % [Guns.FITS[fit].name, p.weapon().stats.name]
 			var parts := {} # the parts of the gun in the player's hands, without the gun's name
 			for id: String in Guns.Extras.Sets.of(p.weapon().id):
 				parts[id.trim_prefix(p.weapon().id + "_")] = Guns.Extras.ALL[id]
 			var part := find(arg, parts)
 			if part and not find(arg, Guns.ALL):
-				p.add_extra(p.weapon().id + "_" + part)
+				p.loadout.add_extra(p.weapon().id + "_" + part)
 				return "%s, on your %s" % [parts[part].name, p.weapon().stats.name]
 			var id := find(arg, Guns.ALL)
 			if not id:
 				return "Which gun? " + ", ".join(Guns.ALL.keys())
-			p.take(id, clampi(number, 0, Guns.MAX_LEVEL))
+			p.loadout.take(id, clampi(number, 0, Guns.MAX_LEVEL))
 			return "You have the " + p.weapon().stats.name
 		"pap":
 			p.guns[p.slot] = Guns.make(p.weapon().id, clampi(number, 0, Guns.MAX_LEVEL) if number >= 0 else mini(p.weapon().level + 1, Guns.MAX_LEVEL), p.weapon().get("fit", ""), p.weapon().get("extras", {}))
-			p.equip(p.slot)
+			p.loadout.equip(p.slot)
 			return "You have the " + p.weapon().stats.name
 		"perk":
 			var wanted: Array = Shop.PERKS.keys() if arg == "all" else [find(arg, Shop.PERKS)]

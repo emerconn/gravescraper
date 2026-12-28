@@ -23,7 +23,7 @@ var on := func(n: int, floor_number: int, x: float, z: float, yaw: float, pitch:
 		city.now[key] = Color(city.want[key])
 	cash = 0
 	player.guns.assign([Guns.make(gun_id)])
-	player.equip(0)
+	player.loadout.equip(0)
 	player.position = Vector3(x, floor_y(floor_number) + 0.02, z)
 	player.rotation.y = deg_to_rad(yaw)
 	player.camera.rotation.x = deg_to_rad(pitch)

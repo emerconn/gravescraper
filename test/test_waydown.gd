@@ -101,7 +101,7 @@ func ring(a, p) -> void:
 		await frames(6)
 	check(a.toll.strokes == 1 and not a.collapse, "shooting on and on is still the first stroke")
 	await frames(60)
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(40)
 	aim(p, a.toll.global_position + Vector3.UP * 1.7)
 	Input.action_press("shoot")
@@ -256,7 +256,7 @@ func rung(a, p) -> void:
 	for id: String in a.Guns.ALL:
 		p.endless = true
 		p.guns.assign([a.Guns.make(id, 0)])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.drawn = 9.0
 		a.toll.strokes = 0
 		a.toll.quiet_for = 9.0
@@ -275,7 +275,7 @@ func rung(a, p) -> void:
 	a.toll.strokes = 0
 	a.toll.quiet_for = 9.0
 	p.guns.assign([a.Guns.make("scythe", 0)])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.drawn = 9.0
 	await frames(30)
 	Input.action_press("melee")
@@ -285,4 +285,4 @@ func rung(a, p) -> void:
 	check(a.toll.strokes == 1, "and so does the scythe with V (%d)" % a.toll.strokes)
 	p.endless = false
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)

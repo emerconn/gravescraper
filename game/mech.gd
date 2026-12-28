@@ -673,7 +673,7 @@ func get_off() -> void:
 	me.stamina = maxf(me.stamina, 0.6)
 	me.shown_was = []
 	me.turned = Vector2.ZERO
-	me.equip(me.slot)
+	me.loadout.equip(me.slot)
 	headlamp.light_energy = 0
 	muzzle.light_energy = 0
 	blaze.hide()

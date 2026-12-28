@@ -143,7 +143,7 @@ func separate_game() -> void:
 
 func dress_up() -> void:
 	p.guns.assign([a.Guns.make(a.Guns.ALL.keys()[r.randi() % a.Guns.ALL.size()], r.randi() % 3), a.Guns.make(a.Guns.ALL.keys()[r.randi() % a.Guns.ALL.size()], r.randi() % 3)])
-	p.equip(0)
+	p.loadout.equip(0)
 	for k in r.randi_range(0, 8):
 		order("perk " + a.Shop.PERKS.keys()[r.randi() % a.Shop.PERKS.size()])
 	p.god = r.randf() < 0.6
@@ -545,7 +545,7 @@ func look(dx: float) -> void:
 func back_to_normal(also := false) -> void:
 	if a.over or not a.next and not also:
 		return
-	p.fill(p.weapon())
+	p.loadout.fill(p.weapon())
 	p.stamina = 1.0
 	var F: int = a.wave
 	# Your eyes
@@ -610,7 +610,7 @@ func back_to_normal(also := false) -> void:
 	if p.gun.position.length() > 1.6 or not p.gun.position.is_finite():
 		wrong("your gun is out of place", "%s %s" % [id, p.gun.position])
 	if id not in ["scythe", "gravity"] and not (id == "bow" and p.one.alone()): # then you stab with an arrow
-		p.fill(p.weapon())
+		p.loadout.fill(p.weapon())
 		var fired := false
 		for tries in 12:
 			var had: int = p.weapon().ammo
@@ -831,7 +831,7 @@ func bare_game() -> void:
 	you_there()
 	a.cash = 5000
 	p.guns.assign([a.Guns.make(["pistol", "smg", "sawed_off", "rifle", "bow", "minigun", "revolver", "crossbow"][r.randi() % 8], r.randi() % 3), a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	off = a.alive - get_node_count_in_group("enemies")
 	await steps(50)
 
@@ -1044,7 +1044,7 @@ func into(what: String) -> void:
 					p.flight.sent(p.camera.global_position, p.aim_way())
 		"leaps":
 			p.guns.assign([a.Guns.make("gravity")])
-			p.equip(0)
+			p.loadout.equip(0)
 			await steps(45)
 			p.camera.rotation.x = -1.2
 			await steps(8)

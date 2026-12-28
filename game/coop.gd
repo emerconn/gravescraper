@@ -959,7 +959,7 @@ func hear(from: int, what: String, v: Array) -> void:
 				if machine.press.at >= 0 and machine.press.whose < 0: # both at once: the lower number was first
 					if net.me < from:
 						return
-					arena.player.keep_gun()
+					arena.player.loadout.keep_gun()
 					arena.cash += machine.PAP_PRICES[machine.press.level]
 					arena.hud.announce("%s WAS FASTER" % name_of(from))
 				machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)

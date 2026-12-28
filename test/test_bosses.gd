@@ -268,7 +268,7 @@ func ram(a, p) -> void:
 			b.speed = 0.0
 			b.rotation.y = PI
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.drawn = 9.0
 			p.cooldown = 0
 			await frames(2)
@@ -686,7 +686,7 @@ func climber(a, p) -> void:
 		for level in [0, 2]:
 			b = await hangs(a, p, 3.0 if id_of == "scythe" else 6.0, 3.5 if id_of == "scythe" else 0.0)
 			p.guns.assign([a.Guns.make(id_of, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.drawn = 9.0
 			p.cooldown = 0
 			await frames(2)
@@ -700,7 +700,7 @@ func climber(a, p) -> void:
 	check(useless.is_empty(), "every gun does something to the climber %s" % [useless])
 	b = await hangs(a, p, 3.0, 3.5)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	aim(p, b.hands[1].at)
 	p.blows.blow_lands()
 	check(b.health < b.max_health and b.hands[1].worn > 0, "so does the butt of one")
@@ -940,7 +940,7 @@ func wheel(a, p) -> void:
 		for level in [0, 2]:
 			b = await floats(a, p, "lies", Vector3(0, 1.8, -9 if id != "scythe" else -6))
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.drawn = 9.0
 			p.cooldown = 0
 			await frames(30)

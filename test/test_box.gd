@@ -39,7 +39,7 @@ func fresh(a, p, wave := 6) -> Node3D:
 	a.cash = 1000
 	a.alive = 50
 	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("smg")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.kit.have.assign(["", ""])
 	p.max_health = 100
 	p.health = 100
@@ -235,7 +235,7 @@ func what_you_get(a, p) -> void:
 			await frames(100)
 		var mine := false
 		match loot.what:
-			"rounds": mine = p.is_full(p.guns[0]) and p.guns[0].hot == 16 and p.guns[1].hot == Reach.HOT
+			"rounds": mine = p.loadout.is_full(p.guns[0]) and p.guns[0].hot == 16 and p.guns[1].hot == Reach.HOT
 			"steel": mine = p.weapon().id == loot.id and p.weapon().level == loot.level and p.guns.size() == 2 and p.guns[1].id == "smg"
 			"rag": mine = p.kit.have[0] == loot.id and p.health == (30 if loot.id else 100 + Reach.BANDAGE) and p.max_health == (100 if loot.id else 100 + Reach.BANDAGE)
 		check(seen and mine and free_again(p) and not box.paid and a.cash == 50, "  let go of F, the find comes out in the player's fist, and belongs to the player (%s %s %s)" % [seen, mine, p.reach.how])
@@ -260,7 +260,7 @@ func no_room(a, p) -> void:
 	for how: String in ["better", "yes", "dropped", "thrown", "third"]:
 		await fresh(a, p)
 		p.guns.assign([a.Guns.make("tesla", 1), a.Guns.make("smg")] if how != "third" else [a.Guns.make("tesla", 1)])
-		p.equip(0)
+		p.loadout.equip(0)
 		await reach_in(a, p)
 		await put_there(p, {what = "steel", id = "sawed_off", level = 0})
 		Input.action_release("use")
@@ -641,10 +641,10 @@ func on_your_sleeve(a, p) -> void:
 				continue
 			await fresh(a, p)
 			p.guns.assign([a.Guns.make(id if id != "nothing" else "rifle")])
-			p.equip(0)
+			p.loadout.equip(0)
 			if id == "nothing":
 				p.weapon().away = true
-				p.equip(0)
+				p.loadout.equip(0)
 			await reach_in(a, p, 0.5)
 			p.reach.got = {what = "arm"}
 			p.reach.leave()

@@ -205,7 +205,7 @@ func heap(a, p) -> void:
 			you(a, p, Vector3(18, 0, 20))
 			p.endless = true
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.drawn = 9.0
 			p.god = true
 			e = await made_of(a, 5, 6, 3, 2, Vector3(18, 0, 14))
@@ -230,7 +230,7 @@ func heap(a, p) -> void:
 			check(not is_instance_valid(e) or e.health <= 0, "%s kills the heap in %.1f s (%d links, %d)" % [p.weapon().stats.name, i / 60.0, links, full])
 	p.endless = false
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 
 func fights(a, p) -> void:
 	a.wave = 3
@@ -330,12 +330,12 @@ func fights(a, p) -> void:
 					await frames(42)
 			"cuts at the heap with your back turned":
 				p.guns.assign([a.Guns.make("scythe")])
-				p.equip(0)
+				p.loadout.equip(0)
 				for k in 2:
 					p.blows.reap(p.weapon().stats, 0)
 					await frames(4)
 				p.guns.assign([a.Guns.make("pistol")])
-				p.equip(0)
+				p.loadout.equip(0)
 			"a parasite comes":
 				var worm = a.make_enemy("leech")
 				worm.position = p.position + Vector3(2, 0, 0)
@@ -616,10 +616,10 @@ func rest(a, p) -> void:
 			"burn": a.rest.scorched(s.at(), 1.0)
 			"blade":
 				p.guns.assign([a.Guns.make("scythe")])
-				p.equip(0)
+				p.loadout.equip(0)
 				p.blows.reap(p.weapon().stats, 0)
 				p.guns.assign([a.Guns.make("pistol")])
-				p.equip(0)
+				p.loadout.equip(0)
 			"gravity":
 				a.rest.pulled(s.at() + Vector3.UP * 1.5, 4.0)
 				await frames(30)

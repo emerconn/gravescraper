@@ -225,7 +225,7 @@ func loses() -> Dictionary:
 
 # Whether what hangs from your fist would take the place of another, and you can still say no.
 func offers() -> bool:
-	return how == "out" and away > 0.25 and not given and got.get("what", "") == "steel" and me.guns.size() >= me.SLOTS
+	return how == "out" and away > 0.25 and not given and got.get("what", "") == "steel" and me.guns.size() >= me.loadout.SLOTS
 
 # And whether the player would be mad to swap: then the swap only happens if the player says so.
 func worse() -> bool:
@@ -739,11 +739,11 @@ func give() -> void:
 	given = true
 	match got.what:
 		"steel":
-			me.take(got.id, got.level)
+			me.loadout.take(got.id, got.level)
 			arena.play("claim")
 		"rounds":
 			for g: Dictionary in me.guns:
-				me.fill(g)
+				me.loadout.fill(g)
 				if g.stats.mag:
 					g.hot = mini(g.stats.mag * 2, HOT)
 			arena.play("bandolier")

@@ -187,7 +187,7 @@ func wait(delta: float) -> void:
 	var me = arena.player
 	if (global_position - me.position - Vector3.UP * 0.7).length() > 2:
 		return
-	var mine: Dictionary = me.owned(gun.id)
+	var mine: Dictionary = me.loadout.owned(gun.id)
 	if mine and not mine.has("away") and mine.reserve < mine.stats.reserve:
 		mine.reserve += 1
 		arena.play("snatch", null, 1.12, -2)

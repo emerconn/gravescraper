@@ -155,7 +155,7 @@ func says_prize(target: Node3D) -> String: return target.prompt()
 func more_prize(target: Node3D) -> Array[String]: return target.about()
 
 func take_prize(target: Node3D) -> void:
-	if not me.owned(target.weapon):
+	if not me.loadout.owned(target.weapon):
 		arena.carriers.wants(target)
 
 func find_warhead() -> Variant:

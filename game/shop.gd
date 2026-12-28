@@ -604,7 +604,7 @@ func hang(r: Dictionary) -> void:
 # The player left without the gun. The gun is the player's, so the gun comes along.
 func _exit_tree() -> void:
 	if press and press.at >= 0 and press.whose < 0 and is_instance_valid(arena.player) and arena.player.is_inside_tree():
-		arena.player.take_back()
+		arena.player.loadout.take_back()
 
 func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
 	var s := Label3D.new()
@@ -728,7 +728,7 @@ func close_down() -> void:
 
 func hand_back() -> void:
 	var p = arena.player
-	p.take_back()
+	p.loadout.take_back()
 	arena.play("return_gun")
 	arena.burst(global_position + Vector3.UP * 1.5, Color(p.weapon().stats.glow), 40)
 	arena.hud.announce(p.weapon().stats.name)
@@ -836,7 +836,7 @@ func blocked() -> String:
 			if p.weapon().level >= Guns.MAX_LEVEL:
 				return "%s can't be upgraded any more" % p.weapon().stats.name
 		"ammo":
-			if p.guns.all(p.is_full):
+			if p.guns.all(p.loadout.is_full):
 				return "Your guns are full"
 		"heal":
 			if p.health >= p.max_health:
@@ -866,8 +866,8 @@ func blocked() -> String:
 			if p.kit.full():
 				return "You can't carry more. Use one with 3 or 4"
 		"gun":
-			if p.owned(item):
-				return "You have the %s" % p.owned(item).stats.name
+			if p.loadout.owned(item):
+				return "You have the %s" % p.loadout.owned(item).stats.name
 	return ""
 
 func prompt() -> String:
@@ -960,7 +960,7 @@ func use() -> void:
 			arena.yard.deal_coffins()
 			arena.play("redeal")
 		"ammo":
-			p.guns.map(p.fill)
+			p.guns.map(p.loadout.fill)
 			arena.play("bandolier")
 		"heal":
 			p.health = p.max_health
@@ -974,11 +974,11 @@ func use() -> void:
 			else:
 				var g: Dictionary = p.weapon()
 				press.take(g.id, g.level, p.gun.global_transform)
-				p.hand_over()
+				p.loadout.hand_over()
 				if arena.coop:
 					arena.coop.net.tell("press", [arena.wave, g.id, g.level])
 		"gun":
-			p.take(item)
+			p.loadout.take(item)
 			arena.play("buy_gun")
 			if offer:
 				offer.gives()

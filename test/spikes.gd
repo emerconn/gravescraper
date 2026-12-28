@@ -96,7 +96,7 @@ await watch.call("and in the floor below", 1.8)
 for id: String in ["pistol", "sawed_off", "smg", "revolver", "rifle", "nail_gun", "minigun", "crossbow", "bow", "tesla", "gravity", "scythe", "freeze"]:
 	await crowd.call(6)
 	player.guns.assign([Guns.make(id, 1), Guns.make("pistol")])
-	player.equip(0)
+	player.loadout.equip(0)
 	player.drawn = 9.0
 	for k in 3:
 		player.shots.shoot(player.weapon())
@@ -117,7 +117,7 @@ player.camera.rotation.x = 0
 for fit: String in Guns.FITS: # and with everything the gunsmith has
 	await crowd.call(12)
 	player.guns.assign([Guns.make(Guns.FITS[fit].gun, 0, fit), Guns.make("pistol")])
-	player.equip(0)
+	player.loadout.equip(0)
 	player.drawn = 9.0
 	player.weapon().ash = 8
 	player.weapon().volts = 3
@@ -132,7 +132,7 @@ for fit: String in Guns.FITS: # and with everything the gunsmith has
 		Input.action_release(key)
 	await get_tree().create_timer(0.1).timeout
 player.guns.assign([Guns.make("sawed_off"), Guns.make("pistol")])
-player.equip(0)
+player.loadout.equip(0)
 var seize := func(kind: String) -> Enemy: # a zombie by the throat, with the rest right behind the zombie
 	await crowd.call(16)
 	var e = put(kind, 0.0, 1.4)
@@ -196,7 +196,7 @@ for kind: String in ["brute"]: # a zombie's arm (graft.gd)
 	player.graft.gone()
 player.camera.rotation.x = 0
 player.guns.assign([Guns.make("bow", 2), Guns.make("pistol")])
-player.equip(0)
+player.loadout.equip(0)
 await crowd.call(20)
 player.camera.rotation.x = -0.06
 player.draw = 1.0
@@ -204,7 +204,7 @@ player.shots.shoot(player.weapon())
 await watch.call("a chain through twenty", 1.2)
 player.camera.rotation.x = 0
 player.guns.assign([Guns.make("gravity", 2), Guns.make("pistol")])
-player.equip(0)
+player.loadout.equip(0)
 await crowd.call(16)
 player.shots.shoot(player.weapon())
 await get_tree().create_timer(1.0).timeout
@@ -214,7 +214,7 @@ player.shots.shoot(player.weapon())
 await watch.call("%d thrown at the floor" % get_tree().get_nodes_in_group("enemies").size(), 1.5)
 player.camera.rotation.x = 0
 await crowd.call(6)
-player.equip(1)
+player.loadout.equip(1)
 await watch.call("swapping", 0.4)
 explode(from + Vector3(0, 1, -5), 4)
 blast(from + Vector3(0, 1, -5), 5, 400)
@@ -301,7 +301,7 @@ player.position.z -= 5
 tank.go_critical()
 await watch.call("blowing up among sixteen", 4.0)
 player.guns.assign([Guns.make("scythe")])
-player.equip(0)
+player.loadout.equip(0)
 player.bare = 0.0
 for i in 6:
 	var one := Leech.new()

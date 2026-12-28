@@ -1461,7 +1461,7 @@ func shows() -> void:
 	var hold := func(fit: String) -> void:
 		if who == 0:
 			p.guns.assign([a.Guns.make(a.Guns.FITS[fit].gun, 0, fit)])
-			p.equip(0)
+			p.loadout.equip(0)
 			p.drawn = 9.0
 			p.cooldown = 0
 			p.camera.rotation.x = 0
@@ -1476,7 +1476,7 @@ func shows() -> void:
 	# Standard parts on the gun of ONE, and the flashlight's light
 	if who == 0:
 		p.guns.assign([a.Guns.make("rifle", 0, "urn", {rail = "rifle_torch", muzzle = "rifle_long", mag = "rifle_mag", stock = "rifle_cheek"})])
-		p.equip(0)
+		p.loadout.equip(0)
 		await wait(1.5)
 	else:
 		var seen := func() -> bool: # TWO sees the parts on the gun of ONE
@@ -1487,7 +1487,7 @@ func shows() -> void:
 	await all_at("parts")
 	if who == 0:
 		p.guns.assign([a.Guns.make("pistol")])
-		p.equip(0)
+		p.loadout.equip(0)
 	# The iron coffin: all parts of the coffin, wherever the parts are, and nobody standing in the coffin.
 	var suit = null
 	if who == 0:
@@ -1667,7 +1667,7 @@ func shows() -> void:
 	await all_at("holes")
 	if who == 0:
 		p.guns.assign([a.Guns.make("scythe")])
-		p.equip(0)
+		p.loadout.equip(0)
 		e = a.coop.roll.values()[0]
 		p.position = e.position + Vector3(0, 0, 1.7)
 		p.rotation.y = 0
@@ -1708,7 +1708,7 @@ func shows() -> void:
 	await all_at("arrow")
 	if who == 0:
 		p.guns.assign([a.Guns.make("bow", 2)])
-		p.equip(0)
+		p.loadout.equip(0)
 		await wait(0.5)
 		p.draw = 1.0
 		p.shots.shoot(p.weapon())
@@ -2669,7 +2669,7 @@ func brings() -> void:
 	var id: String = a.carriers.prize.weapon
 	a.carriers.wants(a.carriers.prize)
 	await until(func() -> bool: return not is_instance_valid(a.carriers.prize), 3)
-	has = await tell_place.call("yours", Vector3.UP * float(not p.owned(id).is_empty()))
+	has = await tell_place.call("yours", Vector3.UP * float(not p.loadout.owned(id).is_empty()))
 	check(has > 0.5 and not is_instance_valid(a.carriers.prize), "both want the prize, and only one player gets the prize")
 	await all_at("end")
 
@@ -2700,7 +2700,7 @@ func join() -> void:
 		p.get_up(100)
 	a.cash = 5000
 	p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await all_at("the press")
 	if who == 0:
 		machine.use()
@@ -2716,7 +2716,7 @@ func join() -> void:
 		await all_at("the gun is in")
 		check(await until(func() -> bool: return machine.press.at < 0, 5), "until ONE has")
 	a.cash = 10000
-	p.equip(1)
+	p.loadout.equip(1)
 	await all_at("the press is free")
 	machine.use() # both at the same time
 	await wait(1.5)
@@ -2725,7 +2725,7 @@ func join() -> void:
 	if who == 0:
 		machine.use()
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	a.cash = money
 	await all_at("done with the press")
 	p.god = false
@@ -3368,11 +3368,11 @@ func lifts() -> void:
 	var there: Array = p.edge.nearest()
 	if who == 0:
 		p.guns.assign([a.Guns.make("gravity")])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.position = at
 	else:
 		p.guns.assign([a.Guns.make("smg")])
-		p.equip(0)
+		p.loadout.equip(0)
 		p.position = at + Vector3(0, 0, 6)
 	p.rotation.y = PI if who == 0 else 0.0
 	await wait(1.0)
@@ -3525,11 +3525,11 @@ func lifts() -> void:
 			3: # and you can put your gun away
 				if who == 0:
 					p.guns.append(a.Guns.make("pistol"))
-					p.equip(1)
+					p.loadout.equip(1)
 					await wait(0.3)
 					check(p.flight.holding < 0, "TWO drops when ONE takes another gun")
 					p.guns.pop_back()
-					p.equip(0)
+					p.loadout.equip(0)
 				else:
 					check(await until(func() -> bool: return p.flight.how == "", 4) and p.is_on_floor(), "TWO comes down where TWO hung")
 		await all_at("over %d" % round)

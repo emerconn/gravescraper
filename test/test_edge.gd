@@ -42,7 +42,7 @@ func you(a, p, at := Vector3(18, 0, 20)) -> void:
 	a.hud.known = {swung = 9} # that hint comes before all the others
 	if p.guns[0].id != "pistol" or p.guns.size() > 1:
 		p.guns.assign([a.Guns.make("pistol")])
-		p.equip(0)
+		p.loadout.equip(0)
 
 func tap(key: String, n := 2) -> void:
 	Input.action_press(key)
@@ -285,7 +285,7 @@ func how_long(a, p) -> void:
 	check(secs > 60 * 13 and secs < 60 * 20, "somewhat shorter if you keep shooting a pistol (%.1f)" % (secs / 60.0))
 	e = await hang_there(a, p)
 	p.guns.assign([a.Guns.make("minigun")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.endless = true
 	secs = 0
 	Input.action_press("shoot")
@@ -357,8 +357,8 @@ func in_every_hand(a, p) -> void:
 			continue
 		var e := await hang_there(a, p)
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
-		p.fill(p.weapon())
+		p.loadout.equip(0)
+		p.loadout.fill(p.weapon())
 		p.camera.rotation.x = 1.2
 		await frames(50)
 		var ammo: int = p.weapon().ammo

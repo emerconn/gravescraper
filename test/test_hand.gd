@@ -290,7 +290,7 @@ func one_handed(a, p) -> void:
 		for level in 3:
 			you(a, p)
 			p.guns.assign([a.Guns.make(id, level)])
-			p.equip(0)
+			p.loadout.equip(0)
 			var g: Dictionary = p.weapon()
 			await frames(40)
 			var usual: Transform3D = p.gun.transform
@@ -361,7 +361,7 @@ func one_handed(a, p) -> void:
 	for id: String in ["pistol", "revolver", "sawed_off", "minigun"]:
 		you(a, p)
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(30)
 		await hold(a, p)
 		await frames(30)
@@ -384,7 +384,7 @@ func one_handed(a, p) -> void:
 	# A pair: one hits
 	you(a, p)
 	p.guns.assign([a.Guns.make("pistol", 1)])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	await hold(a, p)
 	var left_fired := false
@@ -393,7 +393,7 @@ func one_handed(a, p) -> void:
 		left_fired = left_fired or p.recoil[1] > 0
 	check(not left_fired, "of a pair only the right one fires")
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	clear(a)
 
 # --- F ---
@@ -558,7 +558,7 @@ func by_the_throat(a, p) -> void:
 	# Your own shots
 	you(a, p)
 	p.guns.assign([a.Guns.make("rifle")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	e = await hold(a, p)
 	var throat: RefCounted = p.holds.on.throat
@@ -569,7 +569,7 @@ func by_the_throat(a, p) -> void:
 	var across := {}
 	for id: String in ["pistol", "revolver", "smg", "rifle", "nail_gun"]:
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(60)
 		var n := 0
 		for k in 90:
@@ -579,7 +579,7 @@ func by_the_throat(a, p) -> void:
 		across[id] = n * 100 / 90
 	check(held(p, e) and across.values().max() <= 35, "but the zombie's face and chest are seldom in the way while you stand still (%% of the time: %s)" % across)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	you(a, p)
 	e = await hold(a, p)
@@ -688,7 +688,7 @@ func by_the_throat(a, p) -> void:
 	for id: String in ["pistol", "sawed_off", "crossbow", "tesla"]:
 		you(a, p)
 		p.guns.assign([a.Guns.make(id)])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(30)
 		e = await hold(a, p, "walker", 60)
 		behind = dummy(a, p.position - p.basis.z * 2.4)
@@ -700,7 +700,7 @@ func by_the_throat(a, p) -> void:
 		await frames(3)
 		check(there and e.health <= 0 and not p.holds.has("throat") and behind.lost > 0, "%s: with your gun under the zombie's chin the zombie dies of one shot, and the zombie behind can't see" % id)
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	# Walls
 	a.tower_seed = 1
 	var close := 9.0
@@ -728,7 +728,7 @@ func whats_left(a, p) -> void:
 	for part: String in ["arm0", "head"]:
 		you(a, p)
 		p.guns.assign([a.Guns.make("rifle")])
-		p.equip(0)
+		p.loadout.equip(0)
 		await frames(30)
 		var club := Club.new(p, part, 0, p.camera.global_transform.translated_local(Vector3(-0.4, -0.3, -0.7)))
 		await frames(30)
@@ -756,7 +756,7 @@ func whats_left(a, p) -> void:
 	p.reloading = 0
 	# The next one
 	p.guns.assign([a.Guns.make("pistol")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(30)
 	Club.new(p, "arm1", 4, p.camera.global_transform)
 	var e = dummy(a, p.position - p.basis.z * 1.4)

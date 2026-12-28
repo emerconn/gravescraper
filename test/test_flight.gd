@@ -26,7 +26,7 @@ func you(a, p, at := Vector3(18, 0, 20)) -> void:
 	p.edge.grip = 1.0
 	if p.guns[0].id != "gravity" or p.guns[0].fit or p.guns.size() > 1:
 		p.guns.assign([a.Guns.make("gravity")])
-		p.equip(0)
+		p.loadout.equip(0)
 	p.guns[0].ammo = 4
 	p.guns[0].reserve = 24
 	p.reloading = 0
@@ -265,7 +265,7 @@ func hanging_there(a, p) -> void:
 	check(p.position.y > 1.2 and p.flight.how == "lifted", "off your feet (%.1f m)" % p.position.y)
 	check(p.holds.can_you(p.Holds.SHOOT) and not p.holds.can_you(p.Holds.MOVE) and not p.holds.can_you(p.Holds.USE), "you can only shoot")
 	p.guns.assign([a.Guns.make("smg")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var e = dummy(a, p.position * Vector3(1, 0, 1) - p.basis.z * 5)
 	p.drawn = 9.0
 	for k in 120:
@@ -421,7 +421,7 @@ func in_the_middle(a, p) -> void:
 				"gone": p.flight.anchor = Vector3.INF
 				"new floor": a.go_to_floor(3 if a.wave != 3 else 1)
 				"dodge": await tap("dodge")
-				"swap": p.equip(0)
+				"swap": p.loadout.equip(0)
 				"reload": await tap("reload")
 			if when == "lifted" and what in ["blow", "dodge", "swap", "reload", "parasite"]:
 				await frames(10)
@@ -497,7 +497,7 @@ func with_captive(a, p) -> void:
 func sawed(a, p) -> void:
 	you(a, p)
 	p.guns.assign([a.Guns.make("sawed_off")])
-	p.equip(0)
+	p.loadout.equip(0)
 	await frames(40)
 	p.velocity.y = p.JUMP
 	await frames(14)
@@ -597,7 +597,7 @@ func fair(a, p) -> void:
 	# With the headstone on the gun the floor is where the gun gets stones
 	you(a, p)
 	p.guns.assign([a.Guns.make("gravity", 0, "stone")])
-	p.equip(0)
+	p.loadout.equip(0)
 	p.drawn = 9.0
 	var did := []
 	for pitch: float in [-0.3, -0.5, -0.65, -0.9]:
@@ -669,7 +669,7 @@ func with_boots(a, p) -> void:
 	you(a, p)
 	a.wave = 1
 	p.guns.assign([a.Guns.make("scythe")])
-	p.equip(0)
+	p.loadout.equip(0)
 	var cut := []
 	for k in 6:
 		cut.append(dummy(a, p.position + Vector3([-0.9, 0.9][k % 2], 0, 4.0 + k * 1.5)))

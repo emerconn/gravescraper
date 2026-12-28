@@ -1380,7 +1380,7 @@ func enemy_died(e: Enemy) -> void:
 # A power-up by name, for the tests and the console.
 func power_up(kind: String) -> void:
 	match kind:
-		"ammo": player.guns.map(player.fill)
+		"ammo": player.guns.map(player.loadout.fill)
 		"nuke": kaboom()
 
 # from: which way the warhead comes, if the way is already decided. There's only one warhead for all players.

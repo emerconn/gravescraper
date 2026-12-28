@@ -173,7 +173,7 @@ func find(deep: float) -> Dictionary:
 # One that you don't have yet.
 func gun(sort: String) -> Dictionary:
 	var wonder := sort == "wonder" or sort == "packed" and randf() < 0.35
-	var fine := func(id: String) -> bool: return id != "pistol" and not arena.player.owned(id)
+	var fine := func(id: String) -> bool: return id != "pistol" and not arena.player.loadout.owned(id)
 	var pool: Array = Guns.ALL.keys().filter(func(id: String) -> bool: return fine.call(id) and Guns.ALL[id].has("wonder") == wonder)
 	if not pool: # the player has all the guns
 		pool = Guns.ALL.keys().filter(fine)

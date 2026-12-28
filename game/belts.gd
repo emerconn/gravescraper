@@ -228,13 +228,13 @@ func _physics_process(delta: float) -> void:
 func take() -> void:
 	taken = true
 	var p = arena.player
-	if p.guns.all(p.is_full) and not p.suit:
+	if p.guns.all(p.loadout.is_full) and not p.suit:
 		taken = false
 		return
 	arena.carriers.gone(self)
 	for g: Dictionary in p.guns:
 		if share == 1:
-			p.fill(g)
+			p.loadout.fill(g)
 		else:
 			g.ammo = maxi(g.ammo, g.stats.mag)
 			g.reserve = mini(g.reserve + int(g.stats.reserve * share), g.stats.reserve)

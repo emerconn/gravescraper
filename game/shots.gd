@@ -32,10 +32,10 @@ func update_gun(delta: float) -> void:
 	if Input.is_action_just_pressed("shoot"):
 		me.click = Player.CLICK
 	if Input.is_action_just_pressed("swap"):
-		me.equip((me.slot + 1) % me.guns.size())
-	for i in Player.SLOTS:
+		me.loadout.equip((me.slot + 1) % me.guns.size())
+	for i in me.loadout.SLOTS:
 		if Input.is_action_just_pressed("slot%d" % (i + 1)) and i != me.slot:
-			me.equip(i)
+			me.loadout.equip(i)
 	var g := me.weapon()
 	var s: Dictionary = g.stats
 	if g.has("away"):
