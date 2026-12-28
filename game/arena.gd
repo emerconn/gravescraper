@@ -34,6 +34,7 @@ const Floater := preload("res://game/floater.gd")
 const Gargoyle := preload("res://game/gargoyle.gd")
 const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
+const Lines := preload("res://game/lines.gd")
 const Blaze := preload("res://game/blaze.gd")
 const Gush := preload("res://game/gush.gd")
 const Clots := preload("res://game/clots.gd")
@@ -116,7 +117,6 @@ const BLOOD := Color("a00a0a")
 const MOONLIGHT := 0.8 # dark enough that you go from lamp to lamp
 const SEEN := 1 << 8 # the render layer of everybody who wants to kill you, and of what you hold (sheen in player.gd)
 const SOOT := Color(0.075, 0.065, 0.058, 0.5)
-const MAX_LINES := 1200.0 # the 3D view is drawn at most this tall, then stretched; the text stays sharp
 
 static var best := 0
 
@@ -217,6 +217,7 @@ var loaded := false # the first picture is there
 static var veil: CanvasLayer # what's over the picture while the next game is built (start_over)
 var moonlit: Material # what the moon is made of
 var moon := MeshInstance3D.new()
+var lines := Lines.new(self) # how many the 3D view is drawn with
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
 var bits := Bits.new() # blood, sparks and the like
 var gush := Gush.new() # and blood in one piece
@@ -300,8 +301,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.console.arena = self
 	add_child(hud)
-	get_window().size_changed.connect(fit_view)
-	fit_view()
+	get_window().size_changed.connect(lines.fit)
+	lines.fit()
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	add_child(Warmup.new(self))
@@ -339,9 +340,6 @@ func _exit_tree() -> void:
 	for gun: Node3D in Guns.built.values(): # the built guns are in no scene, so nothing else would free the guns
 		gun.free()
 	Guns.built.clear()
-
-func fit_view() -> void:
-	get_window().scaling_3d_scale = minf(1, MAX_LINES / get_window().size.y)
 
 # A shot of a machine ends in a wall: the shot does what a shot from the player's hands does. chain: whether the shot may also wear down a chain of the crane.
 # Only what the player aims may do that, or a stray shot of a drone drops a corner of the floor.
@@ -625,6 +623,8 @@ func quit() -> void:
 
 func _process(delta: float) -> void:
 	Gore.deliver(1200)
+	Laid.goes_on()
+	lines.step()
 	if yard.market:
 		yard.set_up_stand()
 	var paused := need_mouse and not playing
@@ -1394,6 +1394,7 @@ func kaboom(from: Variant = null) -> void:
 
 func game_over() -> void:
 	over = true
+	bounce.all_shine() # the player's eyes fly through the building
 	album.ends()
 	Sfx.vacuum()
 	play("all_down" if coop and player.down else "die")

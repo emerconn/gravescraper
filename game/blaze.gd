@@ -240,6 +240,7 @@ func starts(cell: Vector2i, at: Vector3, jumps: int, began := 0.0) -> bool:
 	var fire := {t = began, secs = FUEL[kind][1] * (0.8 + 0.4 * chance(cell, 1)), from = at - spot(cell), jumps = jumps, what = kind, order = PackedInt32Array(), eaten = 0, lit = 0,
 		wet = 0.0, eats = arena.map[cell] == "c" or arena.holes.may_fall(cell), place = 0}
 	if not is_low(cell):
+		arena.holes.cuts(cell, true)
 		fire.order = order(cell, fire.from, FUEL[kind][0])
 	cells[cell] = fire
 	black[cell] = [began / fire.secs, fire.from]
@@ -281,12 +282,14 @@ func step(delta: float) -> void:
 	if was and arena.level.has_meta("dressed"):
 		recalls(was)
 		was = []
-	look.set_shader_parameter("now", clock)
-	look.set_shader_parameter("wind", Vector3(arena.flutter.WAY.x, 0, arena.flutter.WAY.y) * arena.flutter.strong * (1.0 if not arena.shell else 0.2))
 	if not cells:
 		if lamps:
 			shine(delta)
 		return
+	look.set_shader_parameter("now", clock)
+	look.set_shader_parameter("wind", Vector3(arena.flutter.WAY.x, 0, arena.flutter.WAY.y) * arena.flutter.strong * (1.0 if not arena.shell else 0.2))
+	for d: Dictionary in arena.holes.drawn.values():
+		d.look.set_shader_parameter("now", clock)
 	for cell: Vector2i in cells:
 		cells[cell].t += delta
 	turn += 1
@@ -295,7 +298,7 @@ func step(delta: float) -> void:
 	if dirty and shown > 0.09:
 		dirty = false
 		shown = 0.0
-		arena.holes.shows()
+		arena.holes.shows_soon()
 	tick -= delta
 	if tick <= 0:
 		tick = 0.25
@@ -379,7 +382,7 @@ func ends(cell: Vector2i, wet := false) -> void:
 	var at := spot(cell)
 	if arena.map.get(cell) in ["c", "#"] and f.order:
 		chars(cell, f, black[cell][0] * GROWS, true)
-		arena.holes.shows()
+		arena.holes.shows_soon()
 	if wet:
 		if Time.get_ticks_msec() - arena.heard.get("wet_ash", -1500) > 900:
 			arena.play("wet_ash", at + Vector3.UP)
@@ -607,5 +610,6 @@ func recalls(all: Array) -> void:
 		black[a[0]] = [a[4], a[1]]
 		if not is_low(a[0]) and (a[0] in arena.holes.slot or arena.holes.opens(a[0])):
 			var kind := what(a[0])
+			arena.holes.cuts(a[0], true)
 			chars(a[0], {order = order(a[0], a[1], FUEL[kind][0]), eaten = 0, lit = 0, eats = false, what = kind}, a[4] * GROWS, true)
-			arena.holes.shows()
+			arena.holes.shows_soon()

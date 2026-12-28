@@ -1054,6 +1054,7 @@ func set_loose(best: Vector2i) -> void:
 	if arena.map.get(best) != "c":
 		return
 	let_go += 1
+	arena.holes.clears(best)
 	arena.map[best] = "."
 	arena.grid.set_point_solid(best, false)
 	var at: Vector3 = arena.cell_center(best.x, best.y)

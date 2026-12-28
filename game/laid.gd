@@ -22,6 +22,8 @@ const DARK := Color(0.25, 0.25, 0.25)
 static var press: ShaderMaterial
 static var drawn := {} # [kind, colours]: both pictures, the last pictures used at the end
 static var blank: ImageTexture
+static var spares := [] # pairs of pictures for floors, not used yet or not used any more
+static var unpainted := [] # the floors that are being painted: [pictures, kind, colour, colour of the seams, rows painted so far]
 
 static func pictures(kind: String, base := GREY, line := DARK) -> Array:
 	var key := [kind, base, line]
@@ -33,22 +35,52 @@ static func pictures(kind: String, base := GREY, line := DARK) -> Array:
 			press.shader = Shader.new()
 			press.shader.code = DRAWN.replace("//LOOKS", LOOKS)
 			blank = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
+			for k in KEEP + 1: # in a fight a new picture makes the main thread wait 5 to 11 ms for the graphics chip, so floors paint over old pictures
+				spares.append(pair(FLOORS))
 		var wide := FLOORS if base != GREY else THINGS if kind in ["worn", "steel", "timber", "leaves", "gunmetal"] else WALLS
-		for k in 2:
-			made.append(DrawableTexture2D.new())
-			made[k].setup(wide, wide, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color.GRAY, true)
-		press.set_shader_parameter("what", KINDS.find(kind))
-		press.set_shader_parameter("wide", wide)
-		press.set_shader_parameter("main_color", Vector3(base.r, base.g, base.b))
-		press.set_shader_parameter("seam_color", Vector3(line.r, line.g, line.b))
-		made[0].blit_rect_multi(Rect2i(0, 0, wide, wide), [blank], [made[1]], Color.WHITE, 0, press)
-		made[0].generate_mipmaps()
-		made[1].generate_mipmaps()
+		var free := range(spares.size() if wide == FLOORS else 0).filter(func(k: int) -> bool: return spares[k][0].get_reference_count() <= 2) # 3 as soon as a material still shows the picture
+		made = spares.pop_at(free[0]) if free else pair(wide)
+		if wide == FLOORS:
+			unpainted.append([made, kind, base, line, 0])
+		else:
+			paints(made, kind, base, line, wide, 0, wide)
 	drawn[key] = made
 	var floors := drawn.keys().filter(func(k: Array) -> bool: return k[1] != GREY)
 	for k in floors.size() - KEEP: # a floor that still uses the picture keeps the picture
+		spares.append(drawn[floors[k]])
 		drawn.erase(floors[k])
 	return made
+
+# Part of a picture: so many rows from there.
+static func paints(made: Array, kind: String, base: Color, line: Color, wide: int, from: int, rows: int) -> void:
+	press.set_shader_parameter("what", KINDS.find(kind))
+	press.set_shader_parameter("wide", wide)
+	press.set_shader_parameter("main_color", Vector3(base.r, base.g, base.b))
+	press.set_shader_parameter("seam_color", Vector3(line.r, line.g, line.b))
+	made[0].blit_rect_multi(Rect2i(0, from, wide, rows), [blank], [made[1]], Color.WHITE, 0, press)
+	if from + rows >= wide:
+		made[0].generate_mipmaps()
+		made[1].generate_mipmaps()
+
+# Once a frame: the next strip of a floor's picture, because the graphics chip needs up to 12 ms for a whole floor of earth, and the main thread waits for the chip.
+static func goes_on(rows := FLOORS / 16) -> void:
+	if unpainted:
+		var f: Array = unpainted[0]
+		paints(f[0], f[1], f[2], f[3], FLOORS, f[4], mini(rows, FLOORS - f[4]))
+		f[4] += rows
+		if f[4] >= FLOORS:
+			unpainted.pop_front()
+
+# All at once, when nobody is looking yet.
+static func finish() -> void:
+	while unpainted:
+		goes_on(FLOORS)
+
+static func pair(wide: int) -> Array:
+	return range(2).map(func(_k: int) -> DrawableTexture2D:
+		var picture := DrawableTexture2D.new()
+		picture.setup(wide, wide, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color.GRAY, true)
+		return picture)
 
 # What stands near, for the dirt along walls: a dot for each cell, smoothed by the graphics chip. No floor is wider than 64 cells, so the picture
 # may repeat. Red: walls and edges. Green: open graves. Blue: how low the floor lies, for puddles.

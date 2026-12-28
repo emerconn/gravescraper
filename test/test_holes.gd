@@ -96,6 +96,21 @@ func holes() -> void:
 		h.hits(there + Vector3(0.75 - k * 0.25, 0, 0), 0.6, Vector3.LEFT)
 	await frames(6)
 	check(a.map[box] == "." and not h.shapes.has(box), "enough shots, and the crate falls apart")
+	# A crate with a hole that slides away takes everything solid along
+	a.go_to_floor(7)
+	await frames(60)
+	check(a.crane != null, "floor 7 hangs from the crane")
+	box = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "c")[0]
+	there = a.cell_center(box.x, box.y) + Vector3.UP * (a.level.global_position.y + 0.4)
+	h.hits(there + Vector3(0.9, 0, 0), 0.4, Vector3.LEFT)
+	await frames(6)
+	check(h.bodies.has(box), "the crate has a hole")
+	a.crane.set_loose(box)
+	await frames(150)
+	var stays: Dictionary = a.ray(there + Vector3(-0.9, 0, 0), there + Vector3(0.9, 0, 0), a.WORLD)
+	check(not h.bodies.has(box) and (not stays or stays.collider is RigidBody3D), "and leaves nothing solid behind when the crate slides away")
+	a.go_to_floor(3)
+	await frames(200)
 	# The floor remembers
 	var stands: Array = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "#" and h.may_fall(at))
 	if stands.size() > 1:

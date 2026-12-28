@@ -286,7 +286,8 @@ func from_your_grave(a, p) -> void:
 	check(g.eye.current and g.is_in() and seen.call() <= 28 and up_there > seen.call(), "from down there you don't see the lamps of the tower, or none would be left for you (%d, %d from up there)" % [seen.call(), up_there])
 	var clear: Array = look.call()
 	await pause.call(false)
-	check(p.camera.current and seen.call() > up_there - 4, "and back up there all the lamps are lit")
+	await frames(4)
+	check(p.camera.current and seen.call() > up_there / 3, "and back up there all the lamps in sight are lit (%d of %d)" % [seen.call(), up_there])
 	a.gloom = 1.0
 	a.cover = 1.0
 	a.faint = 1.0

@@ -17,6 +17,7 @@ const PANES := 0.06 # of a church window's light comes through the window's pict
 const SHOT := 6.0 # times the light of a shot, or nobody would notice the light: a shot lasts three steps
 const GIVES := 0.2 # how much of the light the floor and the walls give back
 const GLASS := 0.25 # how much of the sky comes in through the windows
+const CORNERS: Array[Vector2] = [Vector2.ZERO, Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 const PLANNED := """
 uniform sampler2D plan : filter_nearest; // red: a wall. green: something overhead. blue: a floor
 vec3 cell(vec2 p) { return texelFetch(plan, clamp(ivec2(p / 4.0), ivec2(0), ivec2(63)), 0).rgb; }
@@ -121,6 +122,10 @@ var planned: ImageTexture
 var grated := {} # cells with a walkway over the cell
 var due := 0.0 # seconds until the plan is looked at again
 var there := 0.0 # how much the picture counts: comes up slowly when the player comes to a floor
+var walls := PackedInt64Array() # the cells that nobody sees through: a number for each row, a bit for each cell
+var looks := {} # cell: the cells that can be seen from there, laid out like the walls
+var eyed := [] # the cells around the player's eyes at the last look
+var asked := false # another thread is working out more looks
 
 func _init(from: Node3D) -> void:
 	arena = from
@@ -148,6 +153,9 @@ func moves_in(floor_number: int) -> void:
 	there = 0.0
 	due = 0.0
 	planned = null
+	looks.clear()
+	walls.clear()
+	walls.resize(CELLS)
 	var area: Rect2i = Floors.area(arena.tower_seed, floor_number)
 	part = Rect2i(Vector2i((Vector2(area.position) * Arena.CELL + Vector2.ONE * SHIFT) * DOTS), Vector2i(Vector2(area.size) * Arena.CELL * DOTS)).grow(4).intersection(Rect2i(0, 0, WIDE, WIDE))
 	var ground := Color(Floors.theme(arena.tower_seed, floor_number).ground).srgb_to_linear()
@@ -156,6 +164,8 @@ func moves_in(floor_number: int) -> void:
 
 func draws_plan() -> void:
 	plan.fill(Color.BLACK)
+	var rows := PackedInt64Array()
+	rows.resize(CELLS)
 	var shell: Node3D = arena.shell
 	if not planned: # asking the walkways about every cell takes 1.7 ms
 		grated = {}
@@ -171,6 +181,8 @@ func draws_plan() -> void:
 		var wall: bool = what == "#" or (what == "D" and shell and at in shell.doors and shell.doors[at].shut and not shell.doors[at].broken)
 		var roof := float(at in shell.covered) if shell else 0.6 * float(at in grated) # light comes through the grating
 		plan.set_pixelv(spot, Color(float(wall), roof, 1.0))
+		if wall and arena.holes.gone.get(at, PackedByteArray()).count(1) < 8: # a hole right through a wall is eight blocks deep
+			rows[spot.y] |= 1 << spot.x
 	if planned:
 		planned.update(plan)
 	else:
@@ -178,6 +190,95 @@ func draws_plan() -> void:
 		for m: ShaderMaterial in [fall, gather]:
 			m.set_shader_parameter("plan", planned)
 	gather.set_shader_parameter("glass", GLASS if shell else 1.0)
+	for y in range(1, CELLS - 1): # who sees a place beside a wall that is gone sees further now
+		var gone := walls[y] & ~rows[y]
+		if gone:
+			for at: Vector2i in looks.keys():
+				if (looks[at][y - 1] | looks[at][y + 1]) & gone or looks[at][y] & (gone << 1 | gone >> 1):
+					looks.erase(at)
+					eyed.clear()
+	walls = rows
+
+# Nobody asks any more what the player's eyes see.
+func all_shine() -> void:
+	for l: Variant in lights:
+		if is_instance_valid(l):
+			l.layers = 1
+
+# --- Lamps that light nothing the player can see ---
+# The engine reckons with every lamp wherever the lamp reaches, also behind walls: in a church more than half of the lamps are in other rooms, and cost 0.8 ms of each frame. So indoors,
+# where no light comes over a wall, a lamp is only drawn if some cell can be seen from the lamp and from the cells around the player's eyes. In doubt a lamp is drawn.
+# `layers`, not `visible`, because light that bounces still counts.
+
+static func looks_from(at: Vector2i, solid: PackedInt64Array) -> PackedInt64Array:
+	var out := PackedInt64Array()
+	out.resize(CELLS)
+	for c in 5:
+		for k in 120:
+			var way := Vector2.from_angle((k + c * 0.2) * TAU / 120.0) * 0.5
+			var p := Vector2(at) + Vector2(0.5, 0.5) + CORNERS[c] * 0.45
+			while true:
+				p += way
+				var x := int(p.x)
+				var y := int(p.y)
+				if p.x < 0.0 or p.y < 0.0 or x >= CELLS or y >= CELLS or solid[y] >> x & 1:
+					break
+				out[y] |= 1 << x
+	return out
+
+func hides(ground: float) -> void:
+	var eyes: Camera3D = arena.get_viewport().get_camera_3d()
+	var now := []
+	if arena.shell and arena.shell.covered and eyes and eyes.global_position.y > ground and eyes.global_position.y < ground + Arena.WALL_H:
+		for c in CORNERS:
+			now.append(spot_of(eyes.global_position + Vector3(c.x, 0, c.y) * 0.7))
+	if now == eyed:
+		return
+	eyed = now
+	var seen := PackedInt64Array()
+	seen.resize(CELLS)
+	var wanted := {}
+	for at: Vector2i in eyed:
+		if at in looks:
+			for y in CELLS:
+				seen[y] |= looks[at][y]
+		elif is_free(at):
+			wanted[at] = true
+	var blind := not eyed.any(func(at: Vector2i) -> bool: return at in looks)
+	for l: Variant in lights:
+		if not is_instance_valid(l) or l.get_parent() != arena.level:
+			continue
+		var at := spot_of(l.global_position)
+		if eyed and at not in looks and is_free(at):
+			wanted[at] = true
+		if not blind and at in looks: # a small light without a shadow, or too far away for a shadow, goes through walls
+			var stops: bool = l.shadow_enabled and (not l.is_in_group("candles") or l.global_position.distance_to(eyes.global_position) < l.distance_fade_shadow - Arena.CELL)
+			l.layers = int(meets(seen, looks[at] if stops else seen, at, l.omni_range if l is OmniLight3D else l.spot_range))
+		else:
+			l.layers = 1
+	if wanted and not asked:
+		asked = true
+		var some := wanted.keys().slice(0, 6)
+		var solid := walls
+		Arena.Gore.later(func() -> Array: return some.map(func(at: Vector2i) -> PackedInt64Array: return looks_from(at, solid)), func(all: Array) -> void:
+			asked = false
+			eyed.clear() # look again
+			if solid == walls:
+				for i in some.size():
+					looks[some[i]] = all[i])
+
+func meets(a: PackedInt64Array, b: PackedInt64Array, at: Vector2i, reach: float) -> bool:
+	var far := ceili(reach / Arena.CELL)
+	for y in range(maxi(at.y - far, 0), mini(at.y + far + 1, CELLS)):
+		if (a[y] & b[y]) >> maxi(at.x - far, 0) & (1 << 2 * far + 1) - 1:
+			return true
+	return false
+
+func spot_of(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)) + Vector2i.ONE * CELLS / 4
+
+func is_free(at: Vector2i) -> bool:
+	return Rect2i(0, 0, CELLS, CELLS).has_point(at) and not walls[at.y] >> at.x & 1
 
 func shines() -> void:
 	var ground: float = arena.floor_y(maxi(arena.wave, 1))
@@ -225,6 +326,7 @@ func step(delta: float) -> void:
 		due = 0.3
 		lights = lights.filter(is_instance_valid)
 		draws_plan()
+	hides(arena.floor_y(maxi(arena.wave, 1)))
 	shines()
 	lit.blit_rect_multi(part, [picture], [spare], Color.WHITE, 0, fall)
 	picture.blit_rect_multi(part, [lit], [spare], Color.WHITE, 0, gather)

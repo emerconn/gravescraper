@@ -353,14 +353,15 @@ void light() {
 """
 
 static var one: Shader
-static var cut: Shader # the same for walls with holes (holes.gd)
+static var cut: Shader # the same for walls with holes (holes.gd): what is left of the outside,
+static var deep: Shader # and what the player sees in the hole. A shader that moves a point back (`DEPTH`) is slow, because the chip works out every wall behind a wall
 # The parts that are only in there. A block that is gone lets the line of sight in, and the line goes on from block to block until one stands there.
 const HOLES := """
 uniform sampler2D gone : filter_nearest;
 uniform sampler2D slots : filter_nearest;
 uniform float ground = 0.0; // how high the floor lies
+uniform float now = 0.0; // for the glow of a fire. A shader that asks for TIME and leaves points out makes the engine draw the shadows of all lamps nearby anew in every frame
 varying flat vec2 cell_at; // the middle of the cell that this box belongs to
-varying flat mat4 into_box;
 vec2 block_at(vec3 w) { // gone, and how burnt. w: where, over the floor. What sticks out of the cell goes with the nearest block in the cell
 	vec3 c = floor(vec3(clamp(w.x, cell_at.x - 0.99, cell_at.x + 0.99), clamp(w.y, 0.01, 3.99), clamp(w.z, cell_at.y - 0.99, cell_at.y + 0.99)) * 4.0);
 	int s = int(texelFetch(slots, ivec2(floor(cell_at * 0.5)) & ivec2(63), 0).r * 255.0 + 0.5) - 2;
@@ -368,16 +369,19 @@ vec2 block_at(vec3 w) { // gone, and how burnt. w: where, over the floor. What s
 }
 bool is_gone(vec3 w) { return block_at(w).r > 0.5; }
 """
+const HOLE_LEFT := """
+	if (is_gone((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0) - mat3(INV_VIEW_MATRIX) * NORMAL * 0.004)) { discard; }
+"""
 const HOLE_SEEN := """
-	vec3 from_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0), broken = vec3(0.0), broken_way = vec3(0.0);
-	bool in_hole = false;
+	vec3 from_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0), broken = vec3(0.0), broken_way = mat3(INV_VIEW_MATRIX) * NORMAL;
+	vec3 behind = from_here - broken_way * 0.004;
+	bool there = false;
 	DEPTH = FRAGCOORD.z;
-	if (is_gone(from_here - mat3(INV_VIEW_MATRIX) * NORMAL * 0.004)) {
+	if (is_gone(behind + 0.0007) || is_gone(behind - 0.0007)) { // a hair more than what's left out of the outside, or there would be gaps between the two
 		vec3 dir = PROJECTION_MATRIX[3][3] > 0.5 ? -INV_VIEW_MATRIX[2].xyz : normalize(from_here + vec3(0.0, ground, 0.0) - INV_VIEW_MATRIX[3].xyz);
 		dir += vec3(0.00001);
 		vec3 p = from_here + dir * 0.003, c = floor(p * 4.0), way = sign(dir), next = ((c + step(vec3(0.0), dir)) * 0.25 - p) / dir, each = 0.25 / abs(dir);
 		float t = 0.0;
-		bool there = false;
 		for (int i = 0; i < 40; i++) {
 			vec3 now_at = p + dir * (t + 0.004);
 			if (any(greaterThan(abs((into_box * vec4(now_at + vec3(0.0, ground, 0.0), 1.0)).xyz), vec3(0.5)))) { break; } // out on the other side of this box
@@ -388,14 +392,13 @@ const HOLE_SEEN := """
 			next += each * which;
 			broken_way = -way * which;
 		}
-		if (!there) { discard; }
-		in_hole = true;
 		broken = p + dir * t;
 		broken_way = normalize(broken_way + vec3(0.0, 0.0001, 0.0));
 	}
+	if (!there) { discard; }
 """
 const HOLE_SHOWN := """
-	if (in_hole) {
+	{
 		here_ = broken + vec3(0.0, ground, 0.0);
 		faces = broken_way;
 		vec2 flat_ = abs(faces.y) > 0.5 ? here_.xz : abs(faces.x) > 0.5 ? here_.zy : here_.xy;
@@ -410,6 +413,8 @@ const HOLE_SHOWN := """
 		vec4 seen_there = PROJECTION_MATRIX * vec4(LIGHT_VERTEX, 1.0);
 		DEPTH = seen_there.z / seen_there.w;
 	}
+"""
+const BURNT := """
 	vec3 on_ = here_ - vec3(0.0, ground, 0.0) - faces * 0.006;
 	vec3 burnt_ = vec3(block_at(on_).g, block_at(on_ + 0.11).g, block_at(on_ - 0.11).g); // and of the blocks beside, so the edge between burnt and whole is ragged
 	if (max(burnt_.x, max(burnt_.y, burnt_.z)) > 0.004) { // fire (blaze.gd): first the seams glow, then everything is black, block by block
@@ -426,7 +431,7 @@ const HOLE_SHOWN := """
 		vec2 plank = c + vec2(floor(rnd(vec2(floor(c.y / 7.0), 5.0)) * 9.0), 0.0); // charred wood splits into squares
 		vec2 seam = abs(fract(plank / vec2(9.0, 7.0)) - 0.5) * vec2(9.0, 7.0);
 		float split = max(step(4.0, seam.x), step(3.0, seam.y));
-		float breath = 0.55 + 0.45 * sin(TIME * (1.3 + rough_ * 2.6) + rough_ * 40.0);
+		float breath = 0.55 + 0.45 * sin(now * (1.3 + rough_ * 2.6) + rough_ * 40.0);
 		float hot = (1.0 - cold) * (1.0 - smoothstep(0.75, 1.0, far) * 0.3);
 		paint *= 1.0 - 0.6 * split * done;
 		shine += hot * done * (split * breath * (0.35 + 0.65 * fine) * vec3(1.9, 0.5, 0.05) + step(0.9, fine) * breath * vec3(0.8, 0.2, 0.02));
@@ -464,14 +469,26 @@ func _init() -> void:
 		one.code = LOOK
 	shader = one
 
-# The same material, for a wall with holes.
+# The same material, for what a hole has left of a wall's outside.
 func holed() -> ShaderMaterial:
 	if not cut:
-		cut = Shader.new()
-		cut.code = LOOK.replace("//HOLES", HOLES).replace("//HOLE_OF", "cell_at = INSTANCE_CUSTOM.xy;\n	into_box = inverse(MODEL_MATRIX);").replace("//HOLE_SEEN", HOLE_SEEN).replace("//HOLE_SHOWN", HOLE_SHOWN)
+		cut = with_holes("", HOLE_LEFT, BURNT)
 	var m: ShaderMaterial = duplicate()
 	m.shader = cut
 	return m
+
+# And for the inside of every wall.
+static func hollow() -> ShaderMaterial:
+	if not deep:
+		deep = with_holes("into_box = inverse(MODEL_MATRIX);", HOLE_SEEN, HOLE_SHOWN + BURNT)
+	var m := ShaderMaterial.new()
+	m.shader = deep
+	return m
+
+static func with_holes(of: String, seen: String, shown: String) -> Shader:
+	var out := Shader.new()
+	out.code = LOOK.replace("TIME", "now").replace("//HOLES", HOLES + ("varying flat mat4 into_box;" if of else "")).replace("//HOLE_OF", "cell_at = INSTANCE_CUSTOM.xy;" + of).replace("//HOLE_SEEN", seen).replace("//HOLE_SHOWN", shown)
+	return out
 
 # A colour as plain numbers for a shader, as on the screen (light.gdshaderinc). A Color handed to a shader is turned into light by the engine.
 static func raw(c: Color) -> Vector4:

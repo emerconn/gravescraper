@@ -709,6 +709,7 @@ func give_back() -> void:
 	var p = arena.player
 	p.camera.current = true
 	eye.cull_mask = 0xFFFFF
+	arena.bounce.eyed.clear() # which lamps the player sees by
 	arena.city.apply()
 	p.body.speed.y -= 2.2 # you were just lying down
 	p.neck.speed.x += 1.4

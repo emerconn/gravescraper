@@ -144,6 +144,7 @@ func clear_to(at: Vector3, way: Vector3, far: float) -> bool:
 
 # The cell a crate stood on is free, and the crate's shape is gone.
 func open_cell(c: Vector2i) -> void:
+	arena.holes.clears(c)
 	arena.map[c] = "."
 	arena.grid.set_point_solid(c, false)
 	if arena.rig:

@@ -65,6 +65,8 @@ const STRONG := 3 # the rank from which on something has you, and not you someth
 # The holds here don't need the same of the player, and still can't be both: off the ground the player can't pull a cord down there, or hold on to a post.
 const APART := {lifted = ["cord", "rail"]}
 
+# The holds that `has` asks for in another file. The other holds are in `on`.
+const ELSEWHERE := ["suit", "floored", "staggered", "knocked", "landed", "face", "knife", "soda", "cord", "pocket"]
 const ON_YOUR_BACK := ["ankle", "claw", "pocket", "graft"] # what can have the player while a zombie drags the player
 
 var me: CharacterBody3D
@@ -87,16 +89,16 @@ func has(what: String) -> bool:
 		"pocket": return me.kit.how not in ["", "soda", "cord"]
 	return on.has(what) and is_instance_valid(on[what])
 
-# Everything that has you, the strongest first.
+# Everything that has you, the strongest first. Many ask in every step, and nearly always nothing has you.
 func now() -> Array:
-	return ALL.keys().filter(has)
+	var all := on.keys().filter(func(held: String) -> bool: return held in ALL and has(held))
+	if me.suit != null or me.leech != null or me.fall.how or me.stab.how or me.kit.how:
+		all.append_array(ELSEWHERE.filter(has))
+	return all if all.size() < 2 else ALL.keys().filter(func(held: String) -> bool: return held in all)
 
 # Whether everything that has you leaves you that: MOVE, DODGE, LOOK, SHOOT, USE, HURT.
 func can_you(what: int) -> bool:
-	for held: String in ALL:
-		if not leaves(held) & what and has(held):
-			return false
-	return true
+	return now().all(func(held: String) -> bool: return leaves(held) & what != 0)
 
 func leaves(what: String) -> int:
 	return ALL[what].leaves | (SHOOT if what in ["floored", "staggered", "knocked"] and me.fall.armed() else 0)
@@ -104,27 +106,27 @@ func leaves(what: String) -> int:
 # How fast you still walk.
 func pace() -> float:
 	var least := 1.0
-	for held: String in ALL:
-		if ALL[held].has("pace") and has(held):
+	for held: String in now():
+		if ALL[held].has("pace"):
 			least = minf(least, ALL[held].pace)
-		elif on.has(held) and has(held) and on[held].has_method("pace"): # the pace changes
+		elif on.has(held) and on[held].has_method("pace"): # the pace changes
 			least = minf(least, on[held].pace())
 	return least
 
 # Whether the hold takes both the player's hands, so the player's gun is put away.
 func both_hands() -> bool:
-	return ALL.keys().any(func(held: String) -> bool: return ALL[held].has("away") and has(held))
+	return now().any(func(held: String) -> bool: return ALL[held].has("away"))
 
 # Your left hand has something else to do and the right one still has the gun.
 func one_hand() -> bool:
-	return ALL.keys().any(func(held: String) -> bool: return ALL[held].needs & (LEFT | RIGHT) == LEFT and has(held))
+	return now().any(func(held: String) -> bool: return ALL[held].needs & (LEFT | RIGHT) == LEFT)
 
 func clash(a: String, b: String) -> bool:
 	return a != b and (ALL[a].needs & ALL[b].needs != 0 or a in APART.get(b, []) or b in APART.get(a, [])) and not ("edge" in [a, b] and "face" in [a, b]) and not (me.last.lies() and "floored" in [a, b] and (a in ON_YOUR_BACK or b in ON_YOUR_BACK))
 
 # Whether the hold could have the player now. If not, the holder has to wait, or miss.
 func free_for(what: String) -> bool:
-	return not has(what) and not ALL.keys().any(func(held: String) -> bool: return clash(held, what) and ALL[held].rank >= ALL[what].rank and has(held))
+	return not has(what) and not now().any(func(held: String) -> bool: return clash(held, what) and ALL[held].rank >= ALL[what].rank)
 
 # The hold has the player, and every weaker hold lets go. who: for holds that don't have a separate place in `has`.
 func take(what: String, who: Object = null) -> bool:
@@ -206,8 +208,8 @@ func show_at(base: Vector3, delta: float) -> void:
 
 # What the paper tag says about the hold, and the lines under that (signs.gd). strong: about what has the player, or about what the player has in hand.
 func said(strong: bool) -> Array:
-	for held: String in ALL: # the strongest first
-		if (ALL[held].rank >= STRONG) == strong and on.has(held) and has(held) and on[held].has_method("says"):
+	for held: String in now(): # the strongest first
+		if (ALL[held].rank >= STRONG) == strong and on.has(held) and on[held].has_method("says"):
 			var what: String = on[held].says()
 			if what:
 				return [what, on[held].more() if on[held].has_method("more") else []]

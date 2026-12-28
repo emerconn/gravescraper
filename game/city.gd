@@ -431,6 +431,7 @@ var moon_home := Basis() # how the moon shines
 var blown := Vector3.ZERO
 var outside := Transform3D() # where the whole city is while the floor leans, as the player sees the city from there (lean.gd)
 var inks: Array[ShaderMaterial] = [] # of everything the KABOOM paints on
+var painted := {} # what the inks were told last
 var clouds := Clouds.new() # the sea of clouds around floor 12
 var street := Street.new() # what lies down there, and who falls on the street
 var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
@@ -832,9 +833,11 @@ func apply() -> void:
 	paint.high = arena.player.position.y + carried.y - STREET + 40 # over your roof, however high that is
 	for ink: ShaderMaterial in [towers.material_override, shaft.material_override]:
 		ink.set_shader_parameter("stares", smoothstep(0.0, 1.0, stares))
-	for ink in inks:
-		for key: String in paint:
-			ink.set_shader_parameter(key, paint[key])
+	for key: String in paint: # hardly anything changes from one frame to the next
+		if painted.get(key) != paint[key]:
+			for ink in inks:
+				ink.set_shader_parameter(key, paint[key])
+	painted = paint
 	clouds.step(get_process_delta_time(), place.lamp * (1 - dusk) * (1 - gloom), (1 - dusk * 0.78) * (1 - gloom * 0.85) * (1 - fire * 0.7))
 	air.visible = since > 2.4 and since < kaboom.ARRIVES + kaboom.CROSSES + 0.3
 	wash.visible = since > 3.0 and since < kaboom.ARRIVES + kaboom.CROSSES + 0.7

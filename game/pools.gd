@@ -134,11 +134,11 @@ func lands(at: Vector3, normal: Vector3, size: float, color: Color, thin := 1.0,
 		return false
 	leaves(at, size, thin, turned, clampf(0.48 + size * 0.2, 0.0, 0.9))
 	var reach := ceili(size * 0.35 / NEAR)
-	for x in range(-reach, reach + 1):
-		for y in range(-reach, reach + 1):
-			var cell := cell_of(at) + Vector2i(x, y)
-			var was: Array = wet.get(cell, [0.0, 0.0])
-			wet[cell] = [minf((was[0] if clock - was[1] < STAYS_WET else 0.0) + size * 0.7, 1.0), clock]
+	var here := cell_of(at)
+	for x in range(here.x - reach, here.x + reach + 1):
+		for y in range(here.y - reach, here.y + reach + 1):
+			var was: Variant = wet.get(Vector2i(x, y))
+			wet[Vector2i(x, y)] = [minf((was[0] if was and clock - was[1] < STAYS_WET else 0.0) + size * 0.7, 1.0), clock]
 	return true
 
 static func cell_of(at: Vector3) -> Vector2i:

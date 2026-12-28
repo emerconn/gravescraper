@@ -59,6 +59,7 @@ var arena: Arena
 var splats := MultiMeshInstance3D.new() # all splats at once, because each separate splat costs time
 var splat_count := 0
 var drops: Array[Array] = [] # drops still in the air: [from, how far the drops go, power, the step in which the drops land]
+var landed := 0 # how many of the drops have landed already
 
 func _init(from: Arena) -> void:
 	arena = from
@@ -126,8 +127,8 @@ func clean_up() -> void:
 
 # Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so the drops take turns.
 func stain() -> void:
-	var landed := 0
-	while landed < mini(STAINS, drops.size()) and drops[landed][3] <= Engine.get_physics_frames():
+	var most := mini(landed + STAINS, drops.size())
+	while landed < most and drops[landed][3] <= Engine.get_physics_frames():
 		var s := drops[landed]
 		landed += 1
 		var hit := arena.ray(s[0], s[0] + s[1], Arena.WORLD | Arena.ROOF)
@@ -136,7 +137,9 @@ func stain() -> void:
 			blood_lands(hit.position, hit.normal, s[2])
 		else:
 			drip(s[0] + s[1], 0.16 + s[2] * 0.08, s[2])
-	drops = drops.slice(landed)
+	if landed > 200 or landed == drops.size(): # a crowd that bursts leaves thousands, too many to move up in every step
+		drops = drops.slice(landed)
+		landed = 0
 
 # A spray can land on ten spots at once. One wet slap follows the first
 # nearby floor hit. Leave small drips, walls and gaps quiet.

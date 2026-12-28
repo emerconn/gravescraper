@@ -30,42 +30,46 @@ float noise(vec2 p) {
 }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	float edge = pow(pow(abs(p.x), 3.0) + pow(abs(p.y), 3.0), 1.0 / 3.0); // 0 in the middle, 1 at the sides
-	vec4 color = vec4(0.0);
-	// The dark, which closes in with every beat.
-	float reach = hurt * (0.62 + beat * 0.12);
-	float ragged = (hurt + hit > 0.01) ? noise(vec2(UV.x * aspect, UV.y) * 7.0) - 0.5 : 0.0;
-	float dark = smoothstep(1.22 - reach, 1.55 - reach * 0.75, edge + ragged * 0.22) * min(hurt * 2.5, 1.0);
-	float red = smoothstep(1.02 - reach * 1.1, 1.5, edge) * min(hurt * 1.6, 0.75) + smoothstep(0.35, 1.3, dot(p, side) + ragged * 0.3) * hit * 0.55;
-	color = vec4(mix(vec3(0.42, 0.0, 0.0), vec3(0.035, 0.0, 0.004), dark), max(dark * 0.94, red));
-	// Veins.
-	vec4 vein = texture(veins, UV);
-	float there = vein.r * smoothstep(dread + 0.02, dread - 0.12, vein.g) * step(0.01, dread);
-	float swell = exp(-pow((vein.g - wave) * 7.0, 2.0)) * (0.5 + 0.5 * dread);
-	float thick = smoothstep(0.62 - swell * 0.4, 0.9 - swell * 0.4, vein.r) * step(0.01, there);
-	float seen = clamp(there * (0.55 + dread * 0.5 + swell), 0.0, 1.0);
-	color = mix(color, vec4(mix(vec3(0.34, 0.0, 0.015), vec3(0.95, 0.07, 0.04), clamp(thick * 0.45 + swell * 0.9, 0.0, 1.0)), 1.0), seen * 0.9);
-	color.a = max(color.a, seen * 0.9);
-	// Blood, wet and heavy.
-	if (bloody > 0.0) {
+	vec4 color = vec4(0.42, 0.0, 0.0, 0.0);
+	if (hurt + hit > 0.0) { // the dark, which closes in with every beat
+		float edge = pow(pow(abs(p.x), 3.0) + pow(abs(p.y), 3.0), 1.0 / 3.0); // 0 in the middle, 1 at the sides
+		float reach = hurt * (0.62 + beat * 0.12);
+		float ragged = hurt + hit > 0.01 ? noise(vec2(UV.x * aspect, UV.y) * 7.0) - 0.5 : 0.0;
+		float dark = smoothstep(1.22 - reach, 1.55 - reach * 0.75, edge + ragged * 0.22) * min(hurt * 2.5, 1.0);
+		float red = smoothstep(1.02 - reach * 1.1, 1.5, edge) * min(hurt * 1.6, 0.75) + smoothstep(0.35, 1.3, dot(p, side) + ragged * 0.3) * hit * 0.55;
+		color = vec4(mix(vec3(0.42, 0.0, 0.0), vec3(0.035, 0.0, 0.004), dark), max(dark * 0.94, red));
+	}
+	if (dread >= 0.01) { // veins
+		vec4 vein = texture(veins, UV);
+		float there = vein.r * smoothstep(dread + 0.02, dread - 0.12, vein.g);
+		if (there > 0.0) {
+			float swell = exp(-pow((vein.g - wave) * 7.0, 2.0)) * (0.5 + 0.5 * dread);
+			float thick = smoothstep(0.62 - swell * 0.4, 0.9 - swell * 0.4, vein.r) * step(0.01, there);
+			float seen = clamp(there * (0.55 + dread * 0.5 + swell), 0.0, 1.0);
+			color = mix(color, vec4(mix(vec3(0.34, 0.0, 0.015), vec3(0.95, 0.07, 0.04), clamp(thick * 0.45 + swell * 0.9, 0.0, 1.0)), 1.0), seen * 0.9);
+			color.a = max(color.a, seen * 0.9);
+		}
+	}
+	if (bloody > 0.0) { // blood, wet and heavy
 		vec2 q = UV * vec2(aspect, 1.0) * blocks, back = 1.0 / (blocks * vec2(aspect, 1.0));
 		vec2 at = (floor(q) + 0.5) * back; // in blocks, like everything here
 		float deep = texture(wet, at).r;
-		float up = texture(wet, at - vec2(0.0, back.y)).r, left = texture(wet, at - vec2(back.x, 0.0)).r;
-		float down = texture(wet, at + vec2(0.0, back.y)).r, right = texture(wet, at + vec2(back.x, 0.0)).r;
-		float on = step(0.2, deep);
-		float grain = hash(floor(q));
-		float full = clamp((deep - 0.2) / 0.7, 0.0, 1.0);
-		vec3 blood = mix(vec3(0.62, 0.018, 0.012), vec3(0.17, 0.0, 0.002), sqrt(full)) * (0.82 + 0.3 * grain);
-		vec2 in_cell = fract(q);
-		float lip = max(step(up, 0.2) * step(in_cell.y, 0.38), step(left, 0.2) * step(in_cell.x, 0.3)); // light on the edges towards the moon
-		float under = max(step(down, 0.2) * step(0.6, in_cell.y), step(right, 0.2) * step(0.66, in_cell.x));
-		blood = mix(blood, vec3(0.88, 0.1, 0.06), lip * 0.75);
-		blood *= 1.0 - under * 0.6;
-		float slope = (down - up) + (right - left) * 0.5;
-		blood += vec3(1.0, 0.55, 0.45) * step(0.1, slope) * step(0.9, grain) * step(0.45, deep) * 0.55; // the blood shines
-		color = mix(color, vec4(blood, 1.0), on * (0.86 + 0.14 * full));
-		color.a = max(color.a, on * (0.86 + 0.14 * full));
+		if (deep >= 0.2) { // most of the view has none
+			float up = texture(wet, at - vec2(0.0, back.y)).r, left = texture(wet, at - vec2(back.x, 0.0)).r;
+			float down = texture(wet, at + vec2(0.0, back.y)).r, right = texture(wet, at + vec2(back.x, 0.0)).r;
+			float grain = hash(floor(q));
+			float full = clamp((deep - 0.2) / 0.7, 0.0, 1.0);
+			vec3 blood = mix(vec3(0.62, 0.018, 0.012), vec3(0.17, 0.0, 0.002), sqrt(full)) * (0.82 + 0.3 * grain);
+			vec2 in_cell = fract(q);
+			float lip = max(step(up, 0.2) * step(in_cell.y, 0.38), step(left, 0.2) * step(in_cell.x, 0.3)); // light on the edges towards the moon
+			float under = max(step(down, 0.2) * step(0.6, in_cell.y), step(right, 0.2) * step(0.66, in_cell.x));
+			blood = mix(blood, vec3(0.88, 0.1, 0.06), lip * 0.75);
+			blood *= 1.0 - under * 0.6;
+			float slope = (down - up) + (right - left) * 0.5;
+			blood += vec3(1.0, 0.55, 0.45) * step(0.1, slope) * step(0.9, grain) * step(0.45, deep) * 0.55; // the blood shines
+			color = mix(color, vec4(blood, 1.0), 0.86 + 0.14 * full);
+			color.a = max(color.a, 0.86 + 0.14 * full);
+		}
 	}
 	if (fog > 0.004) { // hangs before your mouth
 		vec2 q = vec2((UV.x - 0.5) * aspect, UV.y - 1.05);

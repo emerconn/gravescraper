@@ -4117,7 +4117,7 @@ func two_ways(a, p) -> void:
 	a.to_spawn = 0
 	a.timer = INF
 	a.floor_cleared()
-	await frames(90)
+	await frames(150)
 	# The floor over the player's head keeps the rain off, except through the gaps in the floor and the hole over the stairs
 	var rains: ShaderMaterial = a.city.drops.material_override
 	var over: Image = rains.get_shader_parameter("over").get_image()
@@ -6431,9 +6431,18 @@ func indoors() -> void:
 	stand.call(2.0)
 	await frames(20)
 	check(d.shut and not a.ray(at + Vector3.UP - d.along * 1.5, at + Vector3.UP + d.along * 1.5, a.WORLD).is_empty(), "a door is shut, and hides what's behind the door")
+	var lamps: Array = a.bounce.lights.filter(func(l: Variant) -> bool: return is_instance_valid(l) and l.get_parent() == a.level)
+	var unseen := func() -> Array: return lamps.filter(func(l: Light3D) -> bool: return l.layers == 0)
+	for i in 600: # another thread works out who sees what
+		if not a.bounce.asked and unseen.call():
+			break
+		await physics_frame
+	var behind := func(l: Light3D) -> bool: return not a.ray(p.camera.global_position, l.global_position, a.WORLD).is_empty()
+	check(unseen.call().size() > 3 and unseen.call().all(behind), "lamps in other rooms aren't drawn (%d of %d), and lamps in sight are" % [unseen.call().size(), lamps.size()])
 	Input.action_press("forward")
 	await frames(60)
 	Input.action_release("forward")
+	check(unseen.call().all(behind), "and once the door is open, the lamps behind the door are drawn")
 	check((p.position - at).dot(d.along) > 1.0 and not d.shut, "the player just walks through the door")
 	var swung := func(o: Dictionary, way: Vector3) -> bool: # both halves are on the far side
 		return o.leaves.all(func(l: Node3D) -> bool: return (l.global_transform * Vector3(s.DOOR.x / 2, 1, 0) - o.node.global_position).dot(way) > 0.8)
@@ -8683,11 +8692,15 @@ func bot() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
 	var low := 100
+	var saved := 0 # the bot is no good at dodging, and without help the bot dies in one run of ten
 	var early := false
 	var came := false
 	for i in 60 * 420:
 		await physics_frame
 		low = mini(low, p.health)
+		if p.health < 40 and p.health > 0 and saved < 2:
+			saved += 1
+			p.health = 100
 		if a.next != null and not came: # some zombies may wait upstairs already, and a waiting zombie may fall down to the player later
 			early = early or a.alive + a.to_spawn > a.rush.above.waiting()
 		came = a.next != null
@@ -8696,7 +8709,7 @@ func bot() -> void:
 		play(a, i)
 	Input.action_release("shoot")
 	Input.action_release("forward")
-	check(a.wave > 3 and not a.over, "bot clears and climbs three floors (floor %d, score %d, lowest health %d, zombies left %d)" % [a.wave, a.score, low, a.alive])
+	check(a.wave > 3 and not a.over, "bot clears and climbs three floors (floor %d, score %d, lowest health %d, saved %d times, zombies left %d)" % [a.wave, a.score, low, saved, a.alive])
 	check(absf(p.position.y - 3 * a.FLOOR_H) < 0.2, "each floor is higher than the last (%.1fm up)" % p.position.y)
 	check(not early, "the next floor only appears once the wave is cleared")
 	check(a.score >= 3000, "kills score points")

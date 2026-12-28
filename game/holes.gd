@@ -1,7 +1,8 @@
 extends RefCounted
 # Walls break block by block (issue 39, step 5). A wall is made of cells of 2 x 2 x 4 m, and each cell of blocks of a quarter of a metre. Nothing is kept for a cell nobody has hit.
-# The first hit takes the cell's boxes out of what is drawn together and draws the boxes with a shader that knows which blocks are gone (`holed` in paint.gd): the
-# shader follows the line of sight into the hole until a block stands there, so the player sees broken edges inside the wall, and light and shadows go through the hole.
+# A box that a hole has reached is taken out of what is drawn together and drawn by a shader that leaves out the blocks that are gone (`holed` in paint.gd). What the player
+# sees in the hole is drawn on top of that, only where the hole is (`hollow`): that second shader follows the line of sight into the hole until a block stands there, so
+# the player sees broken edges inside the wall, and light and shadows go through the hole. A shader that moves a point back is slow, so nothing else is drawn that way.
 
 const Arena := preload("res://game/arena.gd")
 const Wreck := preload("res://game/wreck.gd")
@@ -24,12 +25,17 @@ var slot := {} # cell: which place in the picture
 var lumps := {} # cell: how many blocks of each lump are left, 0 to 8
 var shapes := {} # cell: what the cell is made of for everything solid
 var unsettled := {} # cells that were hit: {cell: which way the hit went}
-var alone := false # every wall of this floor has a shape for each cell
+var bodies := {} # cell: the body that has the cell's shapes. Any change in the body of the whole floor makes physics put the floor together again, which takes milliseconds
 var nails := {} # cell: what hangs there in the wind, [copies, which copy, which block the nail is in]
 var tunnels := {} # cell: a hole that an enemy fits through, a metre wide and high: [0 along x or 1 along z, how many lumps across, how many up]
 var taken := {} # cell: which enemy is in the tunnel (burrow.gd)
 var was := {} # what the player had broken here before, until the floor is dressed
-var drawn := {} # material: {copies, all: [transform, colour, cell]}
+var uncut := {} # cell: the boxes that no hole has reached yet, drawn like everything else
+var reach := {} # cell: the box around all the blocks that are gone, in blocks
+var wider := {} # cells where that box has grown since the last `shows`
+var drawn := {} # material: {copies, look, all: [transform, colour, cell]}. And under null what the player sees in all the holes
+var insides := {} # cell: which places the cell has under null
+var late := false # there's something new to show at the end of this frame
 var holder: Node3D
 
 func _init(from: Node3D) -> void:
@@ -39,14 +45,18 @@ func _init(from: Node3D) -> void:
 func moves_in() -> void:
 	gone.clear()
 	slot.clear()
+	uncut.clear()
+	reach.clear()
+	wider.clear()
 	drawn.clear()
+	insides.clear()
 	lumps.clear()
 	shapes.clear()
 	unsettled.clear()
 	nails.clear()
 	tunnels.clear()
 	taken.clear()
-	alone = false
+	bodies.clear()
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
 	was = Arena.Memory.unpack(site.note.get("holes", PackedByteArray())) if site else {}
@@ -60,9 +70,23 @@ func moves_in() -> void:
 		plan_shown = ImageTexture.create_from_image(plan)
 	shows()
 
+# A sawed-off hits ten times in one step, and the pictures go to the graphics chip only once.
+func shows_soon() -> void:
+	if not late:
+		shows.call_deferred()
+	late = true
+
 func shows() -> void:
+	late = false
+	if not is_instance_valid(arena.level):
+		return
+	for cell: Vector2i in wider:
+		cuts(cell)
+	wider.clear()
 	blocks_shown.update(blocks)
 	plan_shown.update(plan)
+	for mat: Arena.Paint in drawn: # lamps draw shadows again only when something has moved, and light falls through the new hole
+		puts(mat, 0)
 
 # --- What a hit does ---
 
@@ -83,7 +107,7 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 				if took:
 					unsettled[cell] = way
 	if out:
-		shows()
+		shows_soon()
 	return out
 
 func carves(cell: Vector2i, here: Vector3, big: float) -> int:
@@ -106,12 +130,19 @@ func carves(cell: Vector2i, here: Vector3, big: float) -> int:
 					if not opens(cell):
 						return 0
 				if not gone[cell][i]:
-					gone[cell][i] = 1
+					takes(cell, i)
 					lumps[cell][lump_of(block)] -= 1
 					out += 1
-					var s: int = slot[cell]
-					blocks.set_pixel(s % ACROSS * 64 + x + N.x * z, s / ACROSS * 16 + y, Color.WHITE)
 	return out
+
+func takes(cell: Vector2i, i: int) -> void:
+	gone[cell][i] = 1
+	blocks.set_pixelv(dot(cell, i), Color.WHITE)
+	var corner := Vector3(i % N.x, i / N.x % N.y, i / (N.x * N.y))
+	if cell not in reach or not reach[cell].has_point(corner + Vector3.ONE / 2):
+		var block := AABB(corner, Vector3.ONE)
+		reach[cell] = reach.get(cell, block).merge(block)
+		wider[cell] = true
 
 func boxes_of(cell: Vector2i) -> Array:
 	return arena.level.get_meta("walls" if arena.map[cell] == "#" else "crates").get(cell, [])
@@ -119,7 +150,7 @@ func boxes_of(cell: Vector2i) -> Array:
 func top(cell: Vector2i) -> float:
 	return Arena.WALL_H if arena.map[cell] == "#" else Arena.CRATE_H
 
-# The first hit: from now on the cell is drawn apart from the others.
+# The first hit.
 func opens(cell: Vector2i) -> bool:
 	if slot.size() >= SLOTS or not arena.level.has_meta("walls"):
 		return false
@@ -133,7 +164,8 @@ func opens(cell: Vector2i) -> bool:
 	lumps[cell] = whole
 	slot[cell] = slot.size()
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(slot[cell] + 2, 0, 0))
-	var boxes := boxes_of(cell)
+	uncut[cell] = boxes_of(cell).duplicate()
+	reach.erase(cell)
 	nails[cell] = []
 	var here := AABB(Vector3(cell.x, 0, cell.y) * Arena.CELL, Vector3(Arena.CELL, Arena.WALL_H + 0.3, Arena.CELL)).grow(0.12)
 	for m: Node in arena.get_tree().get_nodes_in_group("hangs"):
@@ -143,19 +175,45 @@ func opens(cell: Vector2i) -> bool:
 				if here.has_point(nail):
 					var block := Vector3i(((nail - here.position - Vector3.ONE * 0.12) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
 					nails[cell].append([m.multimesh, i, block.x + N.x * (block.y + N.y * block.z)])
-	for b: Array in boxes:
-		if b.size() > 3: # else the box hasn't been drawn yet
-			b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), b[0].origin))
-		draws(b, cell)
 	return true
 
-func draws(b: Array, cell: Vector2i) -> void:
+# Around everything that is gone in that cell, and a block further. What sticks out of the cell goes with the nearest block (`block_at` in paint.gd).
+func hollow(cell: Vector2i) -> AABB:
+	var from: Vector3 = reach[cell].position - Vector3.ONE
+	var to: Vector3 = reach[cell].end + Vector3.ONE
+	for k in 3:
+		from[k] = from[k] if from[k] >= 0 else -8.0
+		to[k] = to[k] if to[k] <= N[k] else N[k] + 8.0
+	return AABB(Vector3(cell.x, 0, cell.y) * Arena.CELL + from * SIZE, (to - from) * SIZE)
+
+# The boxes that the hole has reached, or all boxes if the cell burns, are drawn apart from now on.
+func cuts(cell: Vector2i, all := false) -> void:
+	var left := []
+	for b: Array in uncut[cell]:
+		if all or (b[0] * AABB(-b[1] / 2, b[1])).intersects(hollow(cell)):
+			hides(b)
+			var use: Array = Arena.ink(b[2])
+			draws(use[0], [b[0].scaled_local(b[1]), use[1], cell])
+			draws(null, [b[0].scaled_local(b[1]), use[1] * use[0].albedo_color, cell])
+		else:
+			left.append(b)
+	uncut[cell] = left
+	for i: int in insides.get(cell, []):
+		puts(null, i)
+
+static func hides(b: Array) -> void:
+	if b.size() > 3: # else the box hasn't been drawn yet
+		b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), b[0].origin))
+
+func hold() -> Node3D:
 	if not holder:
 		holder = Node3D.new()
 		holder.name = "holed"
 		arena.level.add_child(holder)
-	var use: Array = Arena.ink(b[2])
-	if use[0] not in drawn:
+	return holder
+
+func draws(mat: Arena.Paint, box: Array) -> void:
+	if mat not in drawn:
 		var copies := MultiMesh.new()
 		copies.transform_format = MultiMesh.TRANSFORM_3D
 		copies.use_colors = true
@@ -163,25 +221,35 @@ func draws(b: Array, cell: Vector2i) -> void:
 		copies.mesh = Arena.box_mesh(Vector3.ONE)
 		copies.instance_count = 32
 		copies.visible_instance_count = 0
-		var mat: ShaderMaterial = use[0].holed()
-		mat.set_shader_parameter("gone", blocks_shown)
-		mat.set_shader_parameter("slots", plan_shown)
-		mat.set_shader_parameter("ground", arena.level.global_position.y)
-		drawn[use[0]] = {copies = copies, all = []}
-		holder.add_child(Arena.drawn(copies, mat))
-	var d: Dictionary = drawn[use[0]]
-	d.all.append([b[0].scaled_local(b[1]), use[1], cell])
+		var look := mat.holed() if mat else Arena.Paint.hollow()
+		look.set_shader_parameter("gone", blocks_shown)
+		look.set_shader_parameter("slots", plan_shown)
+		look.set_shader_parameter("ground", arena.level.global_position.y)
+		drawn[mat] = {copies = copies, look = look, all = []}
+		hold().add_child(Arena.drawn(copies, look))
+	var d: Dictionary = drawn[mat]
+	d.all.append(box)
+	if not mat:
+		insides.get_or_add(box[2], []).append(d.all.size() - 1)
 	if d.all.size() > d.copies.instance_count:
 		d.copies.instance_count *= 2
 		for i in d.all.size():
-			puts(d, i)
+			puts(mat, i)
 	else:
-		puts(d, d.all.size() - 1)
+		puts(mat, d.all.size() - 1)
 	d.copies.visible_instance_count = d.all.size()
 
-func puts(d: Dictionary, i: int) -> void:
-	var middle: Vector3 = arena.cell_center(d.all[i][2].x, d.all[i][2].y)
-	d.copies.set_instance_transform(i, d.all[i][0])
+func puts(mat: Arena.Paint, i: int) -> void:
+	var d: Dictionary = drawn[mat]
+	var at: Transform3D = d.all[i][0]
+	var cell: Vector2i = d.all[i][2]
+	if not mat: # only as much of the box as the hole has reached
+		var part := AABB()
+		if cell in reach and not at.basis.get_scale().is_zero_approx():
+			part = (at.affine_inverse() * hollow(cell)).intersection(AABB(-Vector3.ONE / 2, Vector3.ONE))
+		at = at * Transform3D(Basis.from_scale(part.size), part.get_center())
+	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
+	d.copies.set_instance_transform(i, at)
 	d.copies.set_instance_color(i, d.all[i][1])
 	d.copies.set_instance_custom_data(i, Color(middle.x, middle.z, 0))
 
@@ -195,8 +263,7 @@ func dot(cell: Vector2i, i: int) -> Vector2i:
 func eats(cell: Vector2i, i: int) -> bool:
 	if gone[cell][i]:
 		return false
-	gone[cell][i] = 1
-	blocks.set_pixelv(dot(cell, i), Color.WHITE)
+	takes(cell, i)
 	var l := lump_of(Vector3i(i % N.x, i / N.x % N.y, i / (N.x * N.y)))
 	lumps[cell][l] -= 1
 	if lumps[cell][l] == 1:
@@ -286,7 +353,6 @@ func drops(cell: Vector2i, way: Vector3) -> bool:
 				holds[index(next)] = 1
 				queue.append(next)
 	var fell := 0
-	var s: int = slot[cell]
 	for x in ROUGH.x:
 		for y in ROUGH.y:
 			for z in ROUGH.z:
@@ -296,8 +362,7 @@ func drops(cell: Vector2i, way: Vector3) -> bool:
 				lumps[cell][index(at)] = 0
 				for k in 8:
 					var block := at * 2 + Vector3i(k & 1, k >> 1 & 1, k >> 2)
-					gone[cell][block.x + N.x * (block.y + N.y * block.z)] = 1
-					blocks.set_pixel(s % ACROSS * 64 + block.x + N.x * block.z, s / ACROSS * 16 + block.y, Color.WHITE)
+					takes(cell, block.x + N.x * (block.y + N.y * block.z))
 				if fell < 5:
 					lump(cell, (Vector3(at) + Vector3.ONE / 2) * 0.5, 0.42, way)
 				fell += 1
@@ -312,15 +377,7 @@ static func index(at: Vector3i) -> int:
 
 # Boxes around the lumps that are left, as few as a simple rule finds: along, then up, then deep.
 func solid(cell: Vector2i) -> void:
-	if not alone:
-		parts()
-	var body: StaticBody3D = arena.level.get_node("solid%d" % Arena.WORLD)
-	for s: CollisionShape3D in shapes.get(cell, []):
-		s.queue_free()
-	if arena.map[cell] == "c" and cell not in shapes:
-		for s: CollisionShape3D in body.get_children():
-			if s.position.is_equal_approx(arena.cell_center(cell.x, cell.y) + Vector3.UP * Arena.CRATE_H / 2):
-				s.disabled = true
+	parts(cell)
 	var there := PackedByteArray()
 	there.resize(lumps[cell].size())
 	for i in there.size():
@@ -341,9 +398,19 @@ func solid(cell: Vector2i) -> void:
 				shape.shape = BoxShape3D.new()
 				shape.shape.size = Vector3(big.x * 0.5, minf(big.y * 0.5, top(cell) - y * 0.5), big.z * 0.5)
 				shape.position = Vector3(cell.x, 0, cell.y) * Arena.CELL + Vector3(x, y, z) * 0.5 + shape.shape.size / 2
-				body.add_child(shape)
 				out.append(shape)
-	shapes[cell] = out
+	stands(cell, out)
+
+func stands(cell: Vector2i, all: Array) -> void:
+	if cell in bodies:
+		bodies[cell].queue_free()
+	var body := StaticBody3D.new()
+	body.collision_layer = Arena.WORLD
+	for s: CollisionShape3D in all:
+		body.add_child(s)
+	hold().add_child(body)
+	bodies[cell] = body
+	shapes[cell] = all
 
 # Whether the next layer along that axis is there as well.
 static func full(there: PackedByteArray, at: Vector3i, big: Vector3i, axis: int) -> bool:
@@ -359,26 +426,27 @@ static func full(there: PackedByteArray, at: Vector3i, big: Vector3i, axis: int)
 				return false
 	return true
 
-# The mason makes one shape for many cells of wall. From the first hole on each cell has a shape alone.
-func parts() -> void:
-	alone = true
-	var body: StaticBody3D = arena.level.get_node("solid%d" % Arena.WORLD)
-	for s: CollisionShape3D in body.get_children():
-		if not s.shape is BoxShape3D or not is_equal_approx(s.shape.size.y, Arena.WALL_H) or not is_equal_approx(s.position.y, Arena.WALL_H / 2):
+# The mason makes one shape for many cells of wall. From the first hole on each cell of that piece of wall has a separate body, and a crate too.
+func parts(cell: Vector2i) -> void:
+	if cell in bodies:
+		return
+	var high := Arena.CRATE_H if arena.map[cell] == "c" else Arena.WALL_H
+	for s: CollisionShape3D in arena.level.get_node("solid%d" % Arena.WORLD).get_children():
+		if s.disabled or not s.shape is BoxShape3D or not is_equal_approx(s.shape.size.y, high) or not is_equal_approx(s.position.y, high / 2):
 			continue
 		var from := Vector2i(((Vector2(s.position.x, s.position.z) - Vector2(s.shape.size.x, s.shape.size.z) / 2) / Arena.CELL).round())
 		var many := Vector2i((Vector2(s.shape.size.x, s.shape.size.z) / Arena.CELL).round())
-		if arena.map.get(from) != "#":
+		if not Rect2i(from, many).has_point(cell):
 			continue
-		s.queue_free()
+		s.disabled = true
 		for x in many.x:
 			for z in many.y:
 				var one := CollisionShape3D.new()
 				one.shape = BoxShape3D.new()
-				one.shape.size = Vector3(Arena.CELL, Arena.WALL_H, Arena.CELL)
-				one.position = Vector3((from.x + x + 0.5) * Arena.CELL, Arena.WALL_H / 2, (from.y + z + 0.5) * Arena.CELL)
-				body.add_child(one)
-				shapes[from + Vector2i(x, z)] = [one]
+				one.shape.size = Vector3(Arena.CELL, high, Arena.CELL)
+				one.position = Vector3((from.x + x + 0.5) * Arena.CELL, high / 2, (from.y + z + 0.5) * Arena.CELL)
+				stands(from + Vector2i(x, z), [one])
+		return
 
 # --- A wall comes down ---
 
@@ -405,6 +473,7 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 	for l: Node in arena.level.get_children(): # candles, torches and window light on that wall
 		if l is Light3D and l.is_in_group("candles") and AABB(middle - Vector3(1, 0, 1), Vector3(2, Arena.WALL_H, 2)).grow(0.65).has_point(l.position):
 			l.queue_free()
+	boxes.map(hides)
 	arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
 	if not way: # the wall came down long ago
 		return
@@ -430,10 +499,12 @@ func unhangs(cell: Vector2i, all := false) -> void:
 
 # Nothing is left of that cell.
 func clears(cell: Vector2i) -> void:
-	if not alone and arena.map[cell] != "c":
-		parts()
-	for s: CollisionShape3D in shapes.get(cell, []):
-		s.queue_free()
+	arena.bounce.due = 0.0 # the lamps behind light the room at once
+	if arena.map[cell] != "c":
+		parts(cell)
+	if cell in bodies:
+		bodies[cell].queue_free()
+	bodies.erase(cell)
 	shapes.erase(cell)
 	unsettled.erase(cell)
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(0, 0, 0))
@@ -441,11 +512,11 @@ func clears(cell: Vector2i) -> void:
 		return
 	unhangs(cell, true)
 	shows()
-	for d: Dictionary in drawn.values():
-		for i in d.all.size():
-			if d.all[i][2] == cell:
-				d.all[i][0] = Transform3D(Basis.from_scale(Vector3.ZERO), d.all[i][0].origin)
-				puts(d, i)
+	for mat: Arena.Paint in drawn:
+		for i in drawn[mat].all.size():
+			if drawn[mat].all[i][2] == cell:
+				drawn[mat].all[i][0] = Transform3D(Basis.from_scale(Vector3.ZERO), drawn[mat].all[i][0].origin)
+				puts(mat, i)
 
 # A lump of the wall flies off. at: where in the cell.
 func lump(cell: Vector2i, at: Vector3, big: float, way: Vector3) -> void:
@@ -515,11 +586,10 @@ func recalls(all: Dictionary) -> void:
 			continue
 		for i in N.x * N.y * N.z:
 			if bits[i >> 3] >> (i & 7) & 1 and not gone[cell][i]:
-				var block := Vector3i(i % N.x, i / N.x % N.y, i / (N.x * N.y))
-				gone[cell][i] = 1
-				if lumps[cell][lump_of(block)]:
-					lumps[cell][lump_of(block)] -= 1
-				blocks.set_pixel(slot[cell] % ACROSS * 64 + block.x + N.x * block.z, slot[cell] / ACROSS * 16 + block.y, Color.WHITE)
+				var l := lump_of(Vector3i(i % N.x, i / N.x % N.y, i / (N.x * N.y)))
+				takes(cell, i)
+				if lumps[cell][l]:
+					lumps[cell][l] -= 1
 		solid(cell)
 	shows()
 	arena.quiet = quiet
@@ -533,4 +603,4 @@ static func sample(mat: ShaderMaterial) -> MultiMeshInstance3D:
 	copies.mesh = Arena.box_mesh(Vector3.ONE)
 	copies.instance_count = 1
 	copies.set_instance_transform(0, Transform3D())
-	return Arena.drawn(copies, mat.holed())
+	return Arena.drawn(copies, mat)

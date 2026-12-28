@@ -467,6 +467,7 @@ func bare_door(d: Dictionary) -> void:
 	arena.breaks.let_fall(AABB(d.node.global_position - size * Vector3(0.5, 0, 0.5), size), d.along * 0.2, true, d.node.global_position.y, [through, -through], [d.shape.get_parent().get_rid()])
 
 func burst_door(d: Dictionary, way: Vector3) -> void:
+	arena.bounce.due = 0.0
 	if d.shut:
 		bare_door(d)
 	d.shape.set_deferred("disabled", true)
@@ -556,6 +557,7 @@ func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
 	d.goal = signf(way.dot(d.along)) * 1.75
 	d.speed = d.goal * (3 + fast * 1.3)
 	d.shut = false
+	arena.bounce.due = 0.0 # the lamps behind the door light the room from the first gap on
 	d.shape.set_deferred("disabled", true)
 	bare_door(d)
 	if fast >= 6 or (told and arena.player.sprinting and fast > 4):

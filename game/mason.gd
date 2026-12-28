@@ -293,7 +293,11 @@ class Site extends Node:
 			map[at] = "."
 		var look := Floors.theme(tower, number)
 		var ground: Arena.Paint = arena.builder.ground_of(number)
-		if tired(): await go
+		while Arena.Laid.unpainted: # the floor's picture, a strip in each frame
+			if rush: # which may begin at any time
+				Arena.Laid.finish()
+			else:
+				await go
 		ground = ground.duplicate()
 		self.ground = ground
 		ground.set_shader_parameter("about", Arena.Laid.about(plan, Floors.plan_of(tower, number) != "crane"))
