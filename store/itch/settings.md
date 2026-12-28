@@ -11,7 +11,7 @@ The page: <https://emerconn.itch.io/gravescraper>. Everything here is typed or u
 | Kind of project | Downloadable |
 | Release status | In development |
 | Pricing | No payments |
-| Description | the text of `page.html`: click `<>` in the editor and paste |
+| Description | the text of `page.html`, pasted with the formatting: copy the text from the preview page or from `page.html` opened in a browser. Or click the button `<>` in the editor's toolbar and paste the code |
 | Genre | Shooter |
 | Tags | zombies, fps, first-person, roguelite, gore, horror, voxel, co-op, procedural generation, wave shooter |
 | AI disclosure | Yes. Code, graphics, sound and text: AI assistants wrote the code, and the code draws and plays everything |
