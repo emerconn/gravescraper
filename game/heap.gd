@@ -1152,8 +1152,8 @@ func hit() -> bool: # V
 	var p = arena.player
 	if p.weapon().stats.get("mode") == "swing" and not p.weapon().has("away"):
 		p.click = p.CLICK
-	elif p.blow >= p.MELEE.delay:
-		p.swing_weapon(beaten_off)
+	elif p.blow >= p.blows.MELEE.delay:
+		p.blows.swing_weapon(beaten_off)
 	return true
 
 func says() -> String:
@@ -1244,7 +1244,7 @@ func listens(delta: float) -> void:
 	var p = arena.player
 	var alone: bool = arena.alive <= 1 and arena.to_spawn == 0
 	var far := 0.0
-	if p.flash_time > 0 or p.slash < 0.1:
+	if p.flash_time > 0 or p.blows.slash < 0.1:
 		far = HEARS.shot
 	elif p.blow < 0.3:
 		far = HEARS.blow

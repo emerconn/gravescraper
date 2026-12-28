@@ -133,7 +133,7 @@ func blades(a, p) -> void:
 		fresh(a, p)
 		p.drawn = 9.0
 		p.cooldown = 0.0
-		p.slash = 9.0
+		p.blows.slash = 9.0
 		var e = null
 		if how in ["lies", "thrown"]:
 			a.carriers.lays("bomb", Transform3D(Basis(), Vector3(18, 0.5, 5.0 if how == "lies" else 10.0)), Vector3.ZERO, 0, 9000)

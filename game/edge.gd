@@ -1415,16 +1415,16 @@ func hit() -> bool:
 			if hangs() and below:
 				below[0].kicked())
 		return true
-	if me.weapon().has("away") or me.blow < me.MELEE.delay:
+	if me.weapon().has("away") or me.blow < me.blows.MELEE.delay:
 		return true
 	kicked = 0.43 # nothing for your boot to do
 	me.reloading = 0
 	me.blow = 0
 	me.swing = 1.0
-	me.cooldown = maxf(me.cooldown, me.MELEE.delay * 0.8)
+	me.cooldown = maxf(me.cooldown, me.blows.MELEE.delay * 0.8)
 	swing.speed += off * 0.5
 	arena.play("stock_arc")
-	arena.get_tree().create_timer(me.MELEE.lands, false).timeout.connect(func() -> void:
+	arena.get_tree().create_timer(me.blows.MELEE.lands, false).timeout.connect(func() -> void:
 		if not hangs():
 			return
 		var w := in_reach(false)

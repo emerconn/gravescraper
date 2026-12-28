@@ -601,7 +601,7 @@ func bells() -> void:
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 	await frames(30)
-	p.melee()
+	p.blows.melee()
 	await frames(20)
 	check(R.bell.rung, "and so does the butt of a gun")
 	await fresh.call()

@@ -1932,8 +1932,8 @@ func parasite(a, p) -> void:
 		for g in get_nodes_in_group("gibs"):
 			g.remove_from_group("gibs")
 		living = a.alive
-		p.combo = 1 if how == "from above" else 0
-		p.slash = 0.3
+		p.blows.combo = 1 if how == "from above" else 0
+		p.blows.slash = 0.3
 		p.shots.shoot(p.weapon())
 		await frames(9)
 		var bits: Array = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("strung"))
@@ -1944,8 +1944,8 @@ func parasite(a, p) -> void:
 			p.camera.rotation.x = 0
 			var one: Vector3 = get_nodes_in_group("gibs").filter(func(b): return b.has_meta("strung"))[0].position - p.position # the piece may have flown past the player
 			p.rotation.y = atan2(-one.x, -one.z)
-			p.combo = 0
-			p.slash = 0.3
+			p.blows.combo = 0
+			p.blows.slash = 0.3
 			p.shots.shoot(p.weapon())
 			await frames(9)
 			var whole: Array = get_nodes_in_group("gibs").filter(func(b): return is_instance_valid(b) and b.has_meta("strung"))
@@ -3092,7 +3092,7 @@ func crows() -> void:
 	# What else kills crows
 	stand_at(a, p, Vector3(18, 0, 3))
 	var c = bird.call(Vector3(18, 1.4, 5))
-	p.blow_lands()
+	p.blows.blow_lands()
 	check(not is_instance_valid(c) or c.health <= 0, "so does the butt of a gun")
 	for thing in get_nodes_in_group("gibs"):
 		thing.remove_from_group("gibs")
@@ -4258,7 +4258,7 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	var ball_two = dummy(a, Vector3(18, 0, 4.6))
 	ball_two.start_legless()
 	await frames(3)
-	p.blow_lands()
+	p.blows.blow_lands()
 	await frames(50)
 	check(ball_two.position.distance_to(p.position) > 9, "Punt: a crawler flies (%.0f m)" % ball_two.position.distance_to(p.position))
 	fresh.call(["curling"])
@@ -4267,7 +4267,7 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	var pins := [dummy(a, Vector3(18, 0, 9)), dummy(a, Vector3(18.3, 0, 13)), dummy(a, Vector3(23.5, 0, 9))]
 	stone.chill(1.0, 1, 100)
 	await frames(2)
-	p.blow_lands()
+	p.blows.blow_lands()
 	check(stone.health > 0 and stone.sliding, "Curling: hit a frozen zombie, and off the zombie goes")
 	await frames(110)
 	check(pins[0].health <= 0 and pins[1].health <= 0 and pins[2].health > 0 and (not is_instance_valid(stone) or stone.health <= 0), "and takes along every zombie in the way, and nobody else")
@@ -4510,7 +4510,7 @@ func aims() -> void:
 	var ways := []
 	for i in 5:
 		p.shots.shoot(p.weapon())
-		slashes.append(p.combo)
+		slashes.append(p.blows.combo)
 		await frames(5)
 		var tip: Vector3 = p.gun.position - p.gun.basis.z
 		await frames(9)
@@ -4518,7 +4518,7 @@ func aims() -> void:
 		await frames(16)
 	await frames(80)
 	p.shots.shoot(p.weapon())
-	slashes.append(p.combo)
+	slashes.append(p.blows.combo)
 	var alike := 0
 	for i in 4:
 		for j in i:
@@ -5294,7 +5294,7 @@ func wares() -> void:
 			if doing == "reload":
 				p.weapon().ammo = 0
 			elif doing == "melee":
-				p.melee()
+				p.blows.melee()
 			elif doing == "sprint":
 				Input.action_press("forward")
 			if doing in ["aim", "shoot", "sprint"]:
@@ -5349,7 +5349,7 @@ func wares() -> void:
 		p.blow = 9.0
 		p.weapon().ammo = 5
 		p.reloading = 1.0
-		p.melee()
+		p.blows.melee()
 		check(hit_one.health == 100000 and p.reloading == 0, "a blow drops the reload, and takes a moment to land")
 		await frames(16)
 		if hit_one.health > 0:
@@ -5362,7 +5362,7 @@ func wares() -> void:
 	down.crawling = true
 	p.blow = 9.0
 	p.winded = false
-	p.melee()
+	p.blows.melee()
 	await frames(16)
 	check(100000 - down.health >= 170, "a crawler gets stamped on (%d)" % (100000 - down.health))
 	p.rotation.y = 0
@@ -5380,7 +5380,7 @@ func wares() -> void:
 		var other: Node3D = g.get_node("left" if id != "bow" else "right")
 		var letting_go: float = g.to_global(other.get_meta("rest")).distance_to(other.global_position)
 		var butt_ahead: float = p.camera.to_local(g.global_position).z - p.camera.to_local(g.to_global(a.Guns.Armory.butt(id))).z
-		if (letting_go < 0.1 or butt_ahead > 0) if id in p.WHIPS else (letting_go > 0.01 or butt_ahead < 0.02):
+		if (letting_go < 0.1 or butt_ahead > 0) if id in p.blows.WHIPS else (letting_go > 0.01 or butt_ahead < 0.02):
 			wrong_blows.append([id, letting_go, butt_ahead])
 	check(wrong_blows.is_empty(), "pistols hit one-handed and long guns with the butt %s" % [wrong_blows])
 	p.blow = 9.0
@@ -5953,7 +5953,7 @@ func attachments(a, p) -> void:
 	var second = dummy(a, Vector3(18.1, 0, 6.3))
 	var beside = dummy(a, Vector3(20, 0, 5))
 	await frames(2)
-	p.melee()
+	p.blows.melee()
 	await frames(14)
 	check(100000 - first.health >= 200 and 100000 - second.health >= 200 and beside.health == 100000, "the spike goes through two, further than a butt reaches (%d, %d)" % [100000 - first.health, 100000 - second.health])
 	check(p.weapon().bloody > 0, "and is bloody")
@@ -6256,7 +6256,7 @@ func wonders(a, p) -> void:
 	p.camera.rotation.x = 0
 	Input.action_press("shoot")
 	await frames(10)
-	check(p.slash > 1, "and the player can't cut with the scythe until the scythe is back")
+	check(p.blows.slash > 1, "and the player can't cut with the scythe until the scythe is back")
 	Input.action_release("shoot")
 	await frames(110)
 	check(p.smith.sickle == null and reached.all(func(e): return e.health < 100000 - 300), "the scythe cuts every zombie on the way and comes back %s" % [reached.map(func(e): return 100000 - e.health)])
@@ -7750,7 +7750,7 @@ func debts() -> void:
 			look_along(p, one.spot[1])
 			await frames(3)
 			p.blow = 9.0
-			p.blow_lands()
+			p.blows.blow_lands()
 			check(one.state == "falls" and a.to_spawn == 2, "hit a zombie that hangs on the edge, and the zombie lets go (%d to come)" % a.to_spawn)
 			var hung: Array = d.climbing.filter(func(r: Dictionary) -> bool: return r.state == "waits").map(func(r: Dictionary) -> Node3D: return r.body)
 			var feet: Array = hung.map(func(b: Node3D) -> float: return b.position.y) # not the head, which the zombie ducks when climbing up
@@ -8341,7 +8341,7 @@ func by_the_leg() -> void:
 			zombie.hurt(5)
 		elif how == "kicked":
 			p.rotation.y = atan2(mine.way.x, mine.way.z) # looking the other way
-			p.melee()
+			p.blows.melee()
 		var holds := true
 		for i in 40 if how != "nothing" else 170:
 			await physics_frame
@@ -9243,7 +9243,7 @@ func at_the_wall() -> void:
 			"shot": e.hurt(10)
 			"butt":
 				p.blow = 9.0
-				p.melee()
+				p.blows.melee()
 			"dodge":
 				p.dodged = 9.0
 				p.stamina = 1.0
@@ -9311,10 +9311,10 @@ func at_the_wall() -> void:
 	p.dodged = 9.0
 	await frames(30)
 	p.blow = 9.0
-	p.melee()
+	p.blows.melee()
 	await frames(45)
 	p.blow = 9.0
-	p.melee()
+	p.blows.melee()
 	await frames(20)
 	check(a.hud.known.shove == 1, "V does, once for each zombie (%d)" % a.hud.known.shove)
 	# The player looks after the falling zombie
@@ -9428,7 +9428,7 @@ func over_the_edge() -> void:
 		var e = await on_rim(a, p, kind, r)
 		if kind == "floater":
 			e.empty = true # or the floater only floats away
-		p.melee()
+		p.blows.melee()
 		await frames(14)
 		if not e.upset is Brink:
 			bad.append(kind + " isn't up there")
@@ -9440,7 +9440,7 @@ func over_the_edge() -> void:
 		var had: int = a.cash
 		var down: int = st.fell
 		p.blow = 9.0
-		p.melee()
+		p.blows.melee()
 		for i in 160:
 			await physics_frame
 			if not is_instance_valid(e) or e.goes_down: # the player looks after the zombie

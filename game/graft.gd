@@ -1193,7 +1193,7 @@ func ahead() -> Vector3:
 
 # Every enemy the player's fist gets to, the enemy nearest to the player and to where the player looks first.
 func there(reach: float) -> Array:
-	var all: Array = me.in_front("enemies", reach).filter(func(e: Node3D) -> bool: return e != me.leech and (e.giant or absf(e.position.y - me.position.y) < 2.2) and gets_to(e))
+	var all: Array = me.blows.in_front("enemies", reach).filter(func(e: Node3D) -> bool: return e != me.leech and (e.giant or absf(e.position.y - me.position.y) < 2.2) and gets_to(e))
 	var first := func(e: Node3D) -> float:
 		var way: Vector3 = ((e.nearest_to(me.position) if e.boss else e.position) - me.position) * FLAT
 		return way.length() + way.angle_to(ahead()) * 1.2
@@ -1234,7 +1234,7 @@ func smashes(out: Vector3, at: Vector3, reach: float) -> bool:
 # The player's knuckles are in the enemy's face, and stay there for a moment: long enough to see the hit.
 func meets() -> void:
 	var out := ahead()
-	for g: RigidBody3D in me.in_front("gibs", 2.6):
+	for g: RigidBody3D in me.blows.in_front("gibs", 2.6):
 		g.apply_central_impulse((out * 6 + Vector3.UP * 3) * g.mass)
 	var all := there(REACH)
 	if not all:
@@ -1256,7 +1256,7 @@ func punches() -> void:
 	var out := ahead()
 	me.body.speed += Vector3(0.3, -0.5, -1.2)
 	me.neck.speed += Vector3(-0.8, -0.6, -0.8)
-	for e: Node3D in me.in_front("bodies", 3.0).slice(0, 3):
+	for e: Node3D in me.blows.in_front("bodies", 3.0).slice(0, 3):
 		if e.rising <= 0:
 			e.limp()
 			e.shove(out * 9 + Vector3.UP * 4)

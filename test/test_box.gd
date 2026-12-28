@@ -612,10 +612,10 @@ func on_your_sleeve(a, p) -> void:
 		var up: float = p.reach.climbs
 		check(up > 0.1, "the arm climbs (%.2f)" % up)
 		if how == "melee":
-			p.melee()
+			p.blows.melee()
 			await frames(45)
 			check(p.reach.climbs < up and p.reach.clings(), "one blow sends the arm back down")
-			p.melee()
+			p.blows.melee()
 			await frames(15)
 		else:
 			await frames(500)

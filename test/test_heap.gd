@@ -320,19 +320,19 @@ func fights(a, p) -> void:
 			"hits the heap":
 				for k in 2:
 					aim(p, e.links[0].at)
-					p.melee()
+					p.blows.melee()
 					check(p.blow == 0, "with your gun")
 					await frames(42)
 			"hits the heap with your back turned":
 				check(absf(angle_difference(p.rotation.y, PI)) < 0.1, "with the view kept still nobody turns you round")
 				for k in 2:
-					p.melee()
+					p.blows.melee()
 					await frames(42)
 			"cuts at the heap with your back turned":
 				p.guns.assign([a.Guns.make("scythe")])
 				p.equip(0)
 				for k in 2:
-					p.reap(p.weapon().stats, 0)
+					p.blows.reap(p.weapon().stats, 0)
 					await frames(4)
 				p.guns.assign([a.Guns.make("pistol")])
 				p.equip(0)
@@ -596,7 +596,7 @@ func rest(a, p) -> void:
 				check(a.rest.prompt().begins_with("[V]"), "a tag says what V does")
 				p.blow = 9.0
 				p.weapon().ammo = 8
-				p.melee()
+				p.blows.melee()
 				check(p.limbs.kicked == 0.0 and not p.limbs.stamps, "with your boot")
 				await frames(38)
 				check(s.mood == "flies" and s.at().distance_to(at) > 2.5, "V kicks one away (%.1f m)" % s.at().distance_to(at))
@@ -606,7 +606,7 @@ func rest(a, p) -> void:
 				check(await until(func() -> bool: return s not in a.rest.strays, 9) and not (is_instance_valid(fell) and not fell.is_queued_for_deletion()), "unless the part went over the edge")
 			"stamp":
 				p.camera.rotation.x = -0.9
-				p.blow_lands()
+				p.blows.blow_lands()
 			"shoot":
 				for k in 6:
 					if is_instance_valid(s.b):
@@ -617,7 +617,7 @@ func rest(a, p) -> void:
 			"blade":
 				p.guns.assign([a.Guns.make("scythe")])
 				p.equip(0)
-				p.reap(p.weapon().stats, 0)
+				p.blows.reap(p.weapon().stats, 0)
 				p.guns.assign([a.Guns.make("pistol")])
 				p.equip(0)
 			"gravity":
@@ -652,7 +652,7 @@ func rest(a, p) -> void:
 	check(a.rest.under() == 3 and s.mood == "crawls", "as long as you stand on the grave nothing gets in")
 	check(a.rest.prompt().begins_with("[V]"), "and your boot goes for the rest")
 	for k in 3:
-		p.blow_lands()
+		p.blows.blow_lands()
 		await frames(5)
 	check(a.rest.under() == 0 and a.rest.gropes.is_empty() and a.rest.stares.is_empty(), "until there's nothing in there")
 	p.position = Vector3(26, 0, 30)
@@ -739,7 +739,7 @@ func rest(a, p) -> void:
 	p.guns[0].reserve = 0
 	for k in 6:
 		check(not a.rest.caved, "not yet")
-		p.blow_lands()
+		p.blows.blow_lands()
 		await frames(4)
 	check(a.rest.caved and not a.rest.is_open() and s.mood == "lies", "stamp on all of the parts, and the grave falls in: whatever still crawls drops")
 	check(await until(func() -> bool: return p.grabs.what == "gift", 4) and p.grabs.tag() == "[F] Take the gift out of the hand", "and a hand comes up with a gift")

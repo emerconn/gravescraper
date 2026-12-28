@@ -347,7 +347,7 @@ static func prompt(p: CharacterBody3D) -> String:
 	if p.arena.hud.learnt("shove") >= LESSONS or p.hands_full() or p.holds.has("throat") or p.holds.has("sleeve") or p.down or p.fall.helpless() or p.weapon().stats.get("mode") == "swing" or p.weapon().has("away"):
 		return ""
 	var there := ""
-	for e in p.in_front("enemies", p.MELEE.reach):
+	for e in p.blows.in_front("enemies", p.blows.MELEE.reach):
 		if e.upset and e.upset.has_method("sway"):
 			return "[V] One more push" if e.upset.mood in ["sways", "hops"] else ""
 		if there == "" and can(e) and not e.upset and edge(e, e.position - p.position):

@@ -71,7 +71,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [bosses](notes/bosses.md) | The four bosses | `boss` `ram` `hurler` `climber` `wheel` `giants` `scars` `wreck` `redrain` |
 | [waydown](notes/waydown.md) | The way down: a dead boss's bell, and the tower coming down after you | `toll` `collapse` `havoc` `ruins` `wayout` |
 | [fights](notes/fights.md) | The shape of a fight: tides, the bell, the last enemy, the enemies upstairs, and how hard a fight is | `rush` `stage` `bell` `above` `danger` `astray` `horde` |
-| [player](notes/player.md) | You: how you move, your body, your arms | `player` `limbs` |
+| [player](notes/player.md) | You: how you move, your body, your arms | `player` `blows` `limbs` |
 | [guns](notes/guns.md) | Guns, aiming, arrows and attachments | `guns` `shots` `armory` `forge` `fire` `grime` `brass` `lens` `fits` `sets` `extras` `bench` `smith` `ice` `arrow` `chain` `stake` `lob` `press` |
 | [left-hand](notes/left-hand.md) | Your left hand: F, who has hold of you, one-handed guns, throats, arms, the necromancer's staff, and the mystery box | `holds` `grabs` `onehand` `throat` `club` `graft` `staff` `reach` `dark` `hole` |
 | [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `yard` `perks` `soda` `target` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `flare` `mech` `mech_look` `vise` `pane` |

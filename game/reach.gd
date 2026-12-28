@@ -249,7 +249,7 @@ func throw_find() -> void:
 			var e: Variant = instance_from_id(id)
 			if e and e.health > 0:
 				e.stagger(way * Vector3(1, 0, 1), 9.0)
-				e.hurt(int(me.MELEE.damage * sqrt(e.toughness(arena.wave))))
+				e.hurt(int(me.blows.MELEE.damage * sqrt(e.toughness(arena.wave))))
 				arena.hud.hit_marker(false)
 				arena.play("gun_blunt", e.middle()))
 	over()

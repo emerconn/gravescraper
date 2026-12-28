@@ -616,12 +616,12 @@ func rams() -> void:
 func cuts(e: Node3D, stats: Dictionary, to: Vector3) -> void:
 	if met.all(func(x: Variant) -> bool: return typeof(x) == TYPE_INT): # the blade is held out for the cut. Friends are numbers, and don't ask what the other entries are: the enemies may be gone
 		arena.play_for_all("blade_flight", middle())
-		me.slash_from = Transform3D(me.gun.basis.orthonormalized(), me.gun.position)
-		me.slash = 0
-		me.combo = me.ONE_ARC
+		me.blows.slash_from = Transform3D(me.gun.basis.orthonormalized(), me.gun.position)
+		me.blows.slash = 0
+		me.blows.combo = me.blows.ONE_ARC
 	met.append(e)
 	var side := to.cross(Vector3.UP).normalized() * float([-1, 1].pick_random())
-	me.cut_down(e, stats, Vector3.UP.rotated(to, randf_range(-0.6, 0.6)), (to + side * 0.6).normalized())
+	me.blows.cut_down(e, stats, Vector3.UP.rotated(to, randf_range(-0.6, 0.6)), (to + side * 0.6).normalized())
 	arena.spray(e.middle(), (to + Vector3.UP * 0.5).normalized(), 2.4)
 	me.shake = maxf(me.shake, 0.5)
 	if e.health > 0:

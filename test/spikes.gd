@@ -78,7 +78,7 @@ for e in get_tree().get_nodes_in_group("enemies"):
 	e.position = from + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.6, -2.8))
 carriers.lays("axe", Transform3D(Basis(), from + Vector3(0, 1, -1)), Vector3.ZERO).taken(true)
 await get_tree().create_timer(0.6).timeout
-player.melee()
+player.blows.melee()
 await watch.call("an axe through sixteen", 1.5)
 player.axe.drops()
 city.kaboom.since = 99.0
@@ -153,7 +153,7 @@ for k in 12:
 		await get_tree().create_timer(0.1).timeout
 await watch.call("torn apart in your fist", 0.6)
 for k in 4:
-	player.melee()
+	player.blows.melee()
 	await watch.call("slapping zombies with what's left of the body", 0.5)
 await seize.call("host")
 for k in 3:
@@ -172,7 +172,7 @@ Input.action_release("aim")
 await watch.call("your gun under the zombie's chin", 0.7)
 for kind: String in ["walker", "host", "floater"]:
 	await seize.call(kind)
-	player.melee()
+	player.blows.melee()
 	await watch.call("a %s kicked off" % kind, 1.4)
 await seize.call("spitter")
 await watch.call("a spitter pointed at the crowd", 1.6)
@@ -219,7 +219,7 @@ await watch.call("swapping", 0.4)
 explode(from + Vector3(0, 1, -5), 4)
 blast(from + Vector3(0, 1, -5), 5, 400)
 await watch.call("a big blast", 1.0)
-player.melee()
+player.blows.melee()
 await watch.call("melee", 0.6)
 for kind: String in ["brute", "summoner", "necromancer", "hurler", "boss", "host"]:
 	await crowd.call(0)
@@ -312,8 +312,8 @@ for i in 6:
 	one.dazed = 9.0
 	one.show()
 await get_tree().create_timer(0.6).timeout
-player.combo = 1
-player.slash = 0.3
+player.blows.combo = 1
+player.blows.slash = 0.3
 player.shots.shoot(player.weapon())
 await watch.call("a nest of parasites split from above", 1.5)
 await crowd.call(8)

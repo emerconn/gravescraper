@@ -1679,7 +1679,7 @@ func shows() -> void:
 				p.position = Vector3(e.position.x, p.position.y, e.position.z + 1.5)
 			if e.health > 0 or e.pieces.size() <= 11:
 				aim(p, e.pieces[0].mesh.global_position) # or the blade goes over the zombie
-				p.reap(p.weapon().stats, 0)
+				p.blows.reap(p.weapon().stats, 0)
 				a.coop.net.speak(a.coop.looks()) # that goes out at once, and the next message much later
 				a.coop.net.paced = -0.3
 			await wait(0.35)
@@ -3007,7 +3007,7 @@ func leftovers() -> void:
 		p.position = r.hole + Vector3(0, 0.02, 1.2)
 		await wait(0.3)
 		var had: int = r.inside.size()
-		p.blow_lands()
+		p.blows.blow_lands()
 		check(r.inside.size() == had - 1, "TWO stamps on an arm")
 		f = FileAccess.open(notes + "/stamped", FileAccess.WRITE)
 		f.store_string(var_to_str({n = r.inside.size()}))

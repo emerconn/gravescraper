@@ -189,7 +189,7 @@ func lands() -> void:
 	var eyes: Vector3 = me.camera.global_position
 	var out: Vector3 = -me.camera.global_basis.z
 	var right: Vector3 = me.camera.global_basis.x
-	var met: Array = me.in_front("enemies", HITS.reach).filter(func(e: Node3D) -> bool: return e.rising <= 0 and out.angle_to(face_of(e) - eyes) < HITS.wide)
+	var met: Array = me.blows.in_front("enemies", HITS.reach).filter(func(e: Node3D) -> bool: return e.rising <= 0 and out.angle_to(face_of(e) - eyes) < HITS.wide)
 	met.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(me.position) < b.position.distance_squared_to(me.position))
 	if not met:
 		return

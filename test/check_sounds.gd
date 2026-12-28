@@ -654,7 +654,7 @@ func encounter(a, which: String) -> bool:
 		"blade_bomb", "blade_load", "chain_bomb", "tight_chain":
 			await with(a, p, "tether")
 			a.alive = 50
-			p.slash = 9.0
+			p.blows.slash = 9.0
 			if which == "blade_load":
 				a.carriers.asked = "bomb"
 				a.spawn_enemy()
@@ -1794,7 +1794,7 @@ func encounter(a, which: String) -> bool:
 				await frames(62)
 				assert(a.heard.ankle_jolt < a.heard.boot_pull and "post_slip" in a.heard)
 				if which == "heel_free":
-					p.melee()
+					p.blows.melee()
 					await frames(30)
 					assert(a.lean.clutch == null and a.lean.grip != null and "boot_clear" in a.heard)
 				else:
@@ -2207,9 +2207,9 @@ func encounter(a, which: String) -> bool:
 			p.reach.heave = 0
 			p.reach.choke = 0.3
 			await create_timer(1.1).timeout
-			p.melee()
+			p.blows.melee()
 			await create_timer(0.81).timeout
-			p.melee()
+			p.blows.melee()
 			await create_timer(1).timeout
 			assert("windpipe" in a.heard and "club_free" in a.heard)
 		"arm_club", "head_club", "stone_club", "club_drop":
@@ -2223,7 +2223,7 @@ func encounter(a, which: String) -> bool:
 			var part := "head" if which == "head_club" else "arm0"
 			var club := Club.new(p, part, code, p.camera.global_transform.translated_local(Vector3(-0.4, -0.3, -0.7)))
 			await frames(26)
-			p.melee()
+			p.blows.melee()
 			await frames(46)
 			assert(Club.worn_of(club.code) == 0 and p.holds.has("club"))
 			if which == "club_drop":
@@ -2233,7 +2233,7 @@ func encounter(a, which: String) -> bool:
 					clear(a)
 					var e = dummy(a, p.position - p.basis.z * 1.9)
 					e.attack = 99
-					p.melee()
+					p.blows.melee()
 					await frames(48)
 					assert(e.health < 100000 and Club.worn_of(club.code) == mini(n + 1, Club.WORN))
 			await frames(59)
@@ -2300,7 +2300,7 @@ func encounter(a, which: String) -> bool:
 				await frames(62)
 				for n in r.DEEP:
 					p.stamina = 1.0
-					p.melee()
+					p.blows.melee()
 					await frames(48)
 				await frames(144)
 				assert(r.caved and r.can_take(), str([r.inside.size(), r.pulped, r.gift.size()]))
@@ -2331,7 +2331,7 @@ func encounter(a, which: String) -> bool:
 					await frames(48)
 					p.camera.rotation.x = -1.1 if which == "stray_stamp" else 0.0
 					assert(r.for_boots())
-					p.melee()
+					p.blows.melee()
 					await frames(93)
 					assert(("heel_pulp" if which == "stray_stamp" else "heel_flick") in a.heard)
 		"heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw":
@@ -2364,7 +2364,7 @@ func encounter(a, which: String) -> bool:
 				e.takes_hold()
 				await frames(40)
 				for k in 2:
-					p.melee()
+					p.blows.melee()
 					await frames(46)
 				await frames(65)
 				for cue in ["sewn_grip", "ear_bite", "skull_butt", "sewn_loose"]:

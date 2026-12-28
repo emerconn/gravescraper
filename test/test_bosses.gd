@@ -702,7 +702,7 @@ func climber(a, p) -> void:
 	p.guns.assign([a.Guns.make("pistol")])
 	p.equip(0)
 	aim(p, b.hands[1].at)
-	p.blow_lands()
+	p.blows.blow_lands()
 	check(b.health < b.max_health and b.hands[1].worn > 0, "so does the butt of one")
 	was = b.health
 	a.blast(b.hands[0].at, 3, 300)

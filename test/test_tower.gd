@@ -515,7 +515,7 @@ func in_the_open() -> void:
 				p.cooldown = 0
 				p.shots.shoot(p.weapon())
 			"hits the hand":
-				p.melee()
+				p.blows.melee()
 			"waits":
 				await secs(0.8)
 		await secs(0.2)

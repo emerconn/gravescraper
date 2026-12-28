@@ -117,7 +117,7 @@ func step(delta: float) -> void:
 		grind(delta)
 	if has("mills"):
 		mill(delta)
-	if has("thrown") and Input.is_action_just_pressed("aim") and not sickle and not me.hands_full() and me.drawn > 0.3 and me.slash > me.SLASH_TIMES[2]:
+	if has("thrown") and Input.is_action_just_pressed("aim") and not sickle and not me.hands_full() and me.drawn > 0.3 and me.blows.slash > me.blows.SLASH_TIMES[2]:
 		throw_scythe(g)
 	if has("bayonet"):
 		g.bloody = maxf(g.get("bloody", 0.0) - delta, 0)
@@ -251,7 +251,7 @@ func thrust(hip: Transform3D) -> Transform3D:
 	for key: Array in THRUST:
 		poses.append(Transform3D(Basis.from_euler(key[2]), key[1]))
 	poses.append(hip)
-	var times: Array = [0.0] + THRUST.map(func(key: Array) -> float: return key[0]) + [me.BLOW_TIME]
+	var times: Array = [0.0] + THRUST.map(func(key: Array) -> float: return key[0]) + [me.blows.BLOW_TIME]
 	var n := 1
 	while n < times.size() - 1 and me.blow > times[n]:
 		n += 1
@@ -260,12 +260,12 @@ func thrust(hip: Transform3D) -> Transform3D:
 
 # The enemy right in front of the spike, and the enemy behind that enemy.
 func stab(tired: float) -> void:
-	var found: Array = me.in_front("enemies", STAB.reach).filter(func(e) -> bool: return (e.rising <= 0 or e.vaults) and e.is_ahead(me.position - me.basis.z * -0.4, -me.basis.z) and absf((e.position - me.position).dot(me.basis.x)) < 0.75)
+	var found: Array = me.blows.in_front("enemies", STAB.reach).filter(func(e) -> bool: return (e.rising <= 0 or e.vaults) and e.is_ahead(me.position - me.basis.z * -0.4, -me.basis.z) and absf((e.position - me.position).dot(me.basis.x)) < 0.75)
 	found.sort_custom(func(a, b) -> bool: return a.position.distance_squared_to(me.position) < b.position.distance_squared_to(me.position))
 	for e in found.slice(0, 2):
 		run_through(e, me.weapon().stats.bayonet * tired)
 	if not found:
-		for e in me.in_front("bodies", STAB.reach): # the spike is good for the dead as well
+		for e in me.blows.in_front("bodies", STAB.reach): # the spike is good for the dead as well
 			if e.rising <= 0:
 				e.limp()
 				e.shove(-me.basis.z * 5 + Vector3.UP * 2)
@@ -439,7 +439,7 @@ func smoulder(arrow: Node3D, delta: float) -> void:
 func breathe_fire(s: Dictionary) -> void:
 	for far: float in [1.5, 3.0, 4.5, 6.0]:
 		arena.rest.scorched(me.camera.global_position + me.aim_way() * far, 0.4 + far * 0.25, 0.4)
-	for e in me.in_front("enemies", 7.0):
+	for e in me.blows.in_front("enemies", 7.0):
 		var off: Vector3 = e.middle() - me.camera.global_position
 		if me.aim_way().angle_to(off) < 0.42 and not arena.ray(me.camera.global_position, e.middle(), Arena.WORLD):
 			light(e, s.burns, int(s.damage * 1.5))
@@ -692,7 +692,7 @@ func grind(delta: float) -> void:
 	var s: Dictionary = me.weapon().stats
 	var way: Vector3 = -me.basis.z
 	var found := false
-	for e in me.in_front("enemies", SAW.reach) + me.in_front("bodies", SAW.reach):
+	for e in me.blows.in_front("enemies", SAW.reach) + me.blows.in_front("bodies", SAW.reach):
 		if e.rising > 0 or absf((e.position - me.position).dot(me.basis.x)) > 0.85:
 			continue
 		found = true
@@ -922,7 +922,7 @@ func throw_scythe(g: Dictionary) -> void:
 	arena.game.add_child(sickle)
 	away = {at = me.camera.global_transform * Vector3(0.25, -0.25, -0.8), way = me.aim_way(), faces = Vector2(me.rotation.y, me.camera.rotation.x), left = g.stats.thrown, back = false, done = [], turn = 0.0, tilt = randf_range(-0.25, 0.25)}
 	links = sickle.get_node("links")
-	me.combo = -1
+	me.blows.combo = -1
 	me.arms.speed += Vector3(-1.4, 0.4, -4.5)
 	me.wrist.speed += Vector3(-2, 5, -3)
 	me.body.speed.z -= 1.3
@@ -953,7 +953,7 @@ func caught_scythe(gently := true) -> void:
 	sickle = null
 	links = null
 	if gently: # the scythe comes in hard
-		me.slash = 9.0
+		me.blows.slash = 9.0
 		me.cooldown = 0.15
 		me.arms.speed += Vector3(0.8, 0.6, 3.4)
 		me.wrist.speed += Vector3(2.5, -2.5, 2)
@@ -998,12 +998,12 @@ func reel_in(delta: float) -> void:
 	arena.tracer(tip, tip - sickle.global_basis * Vector3(0.1, 0, 0.8), Color(s.glow), 0.05, 0.1, null, 0.02)
 	for w: Node3D in me.get_tree().get_nodes_in_group("warheads"):
 		if w.position.distance_to(away.at) < THROW.wide:
-			me.cuts_bomb(w)
+			me.blows.cuts_bomb(w)
 	if Engine.get_physics_frames() % 2 == 0:
 		for e in arena.near(away.at + Vector3.DOWN * 1.1, THROW.wide) + arena.near(away.at + Vector3.DOWN * 1.1, THROW.wide, "bodies"):
 			if e not in away.done:
 				away.done.append(e)
-				me.cut_down(e, s, up, sickle.global_basis.x)
+				me.blows.cut_down(e, s, up, sickle.global_basis.x)
 				break
 	hang_chain(links.multimesh, hand, away.at, 0.35 if not away.back else 0.08, clock)
 

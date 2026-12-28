@@ -2,7 +2,7 @@ extends RefCounted
 # The executioner's own axe, out of the executioner's skull and in the player's left hand. V swings the axe, and everybody in front of the player comes apart in two.
 # There's no clock: each body takes a piece out of the blade, until what's left of the blade breaks off in the last body's ribs. The player's right
 # hand goes on shooting (onehand.gd). Whatever else needs the player's left hand gets the hand: the axe waits in the player's belt meanwhile and comes back
-# without a key. V kept down puts the axe there, and kept down again takes the axe out (`v` in player.gd). The axe chops whatever else is in the way as well (`chop`):
+# without a key. V kept down puts the axe there, and kept down again takes the axe out (`v` in blows.gd). The axe chops whatever else is in the way as well (`chop`):
 # doors, crates and windows, and stone takes a piece out of the blade like an enemy's bones.
 # An axe of this class is `axe` in player.gd. Lying is an axe on the floor, waiting for a player.
 
@@ -359,9 +359,9 @@ func strike() -> void:
 	me.body.speed += Vector3(SWINGS[which].sweep.x * 0.7, SWINGS[which].sweep.y * 0.5, -0.9)
 	me.torso.speed.y -= SWINGS[which].sweep.x * 2.2
 	me.neck.speed += Vector3(-0.7, -SWINGS[which].sweep.x * 0.7, -SWINGS[which].sweep.x * 0.9)
-	var there: Array = me.in_front("enemies", REACH).filter(func(e: Node3D) -> bool: return e != me.leech and (e.giant or absf(e.position.y - me.position.y) < 2.2 and reaches(e)))
+	var there: Array = me.blows.in_front("enemies", REACH).filter(func(e: Node3D) -> bool: return e != me.leech and (e.giant or absf(e.position.y - me.position.y) < 2.2 and reaches(e)))
 	there.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.dot(way) < b.position.dot(way))
-	var dead: Array = me.in_front("bodies", REACH - 0.5).filter(reaches).slice(0, 2)
+	var dead: Array = me.blows.in_front("bodies", REACH - 0.5).filter(reaches).slice(0, 2)
 	if chop(way, there.is_empty()) and there.is_empty() and not dead:
 		return
 	for w: Node3D in arena.get_tree().get_nodes_in_group("warheads"):
@@ -373,7 +373,7 @@ func strike() -> void:
 			await me.get_tree().physics_frame # one each step
 		if not is_instance_valid(e) or e.is_queued_for_deletion() or arena.over:
 			continue
-		var plane := Plane(normal, me.blade_through(e) if e.pieces and not e.giant else e.position + Vector3.UP * 0.4)
+		var plane := Plane(normal, me.blows.blade_through(e) if e.pieces and not e.giant else e.position + Vector3.UP * 0.4)
 		if e.health <= 0:
 			if e.rising <= 0 and e.pieces.size() < e.own + 6 and e.is_in_group("bodies"):
 				e.slice(plane, way)
@@ -385,7 +385,7 @@ func strike() -> void:
 		if not hit:
 			arena.hud.learn.call("cuts")
 		hit = true
-		if me.cuts_load(e, normal):
+		if me.blows.cuts_load(e, normal):
 			continue
 		cut(e, plane, normal, way)
 		bites += 1

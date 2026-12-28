@@ -490,7 +490,7 @@ func hold_up(delta: float) -> void:
 		to = 1.0
 	elif how in ["", "stand"] and bomb.since > SHIELDS.from and wave < (1.1 if how == "stand" else 0.0):
 		to = 1.0
-	var busy: bool = me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.BLOW_TIME or arena.over or me.hands_full() or me.holds.one_hand()
+	var busy: bool = me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.blows.BLOW_TIME or arena.over or me.hands_full() or me.holds.one_hand()
 	if busy:
 		to = 0.0
 	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 14.0 if how == "lands" and to else 5.0 if busy or planted != null or how in ["down", "stagger", "knocked", "lands"] else 0.8))

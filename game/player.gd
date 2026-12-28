@@ -1,5 +1,5 @@
 extends CharacterBody3D
-# Movement, health, perks, and the guns you carry. What the trigger does is in shots.gd.
+# Movement, health, perks, and the guns you carry. What the trigger does is in shots.gd, and hitting by hand in blows.gd.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
@@ -26,6 +26,7 @@ const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
 const Shots := preload("res://game/shots.gd")
+const Blows := preload("res://game/blows.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
@@ -47,34 +48,12 @@ const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
 const SLOTS := 2
 const CLICK := 0.2 # a click this early still counts
-# The scythe: where the hands are, which way the handle points and which way the blade does, as seen by the camera.
-# Each slash winds up, passes in front of the player and follows through. Slashes in a row go through the whole list.
-const CARRY := [Vector3(0.44, -0.46, -0.66), Vector3(-0.2, 0.93, -0.3), Vector3(-0.9, -0.2, -0.4)]
-const SLASHES := [
-	[[Vector3(0.45, -0.12, -0.35), Vector3(0.85, 0.35, -0.4), Vector3(-0.4, 0, -0.9)], [Vector3(0.05, -0.22, -0.85), Vector3(0.05, 0.05, -1), Vector3(-1, 0, 0)], [Vector3(-0.45, -0.3, -0.4), Vector3(-0.9, -0.15, -0.4), Vector3(-0.4, 0, 0.9)]],
-	[[Vector3(-0.45, -0.1, -0.35), Vector3(-0.85, 0.3, -0.4), Vector3(0.4, 0, -0.9)], [Vector3(0, -0.2, -0.85), Vector3(0, 0.1, -1), Vector3(1, -0.1, 0)], [Vector3(0.5, -0.25, -0.4), Vector3(0.9, -0.1, -0.4), Vector3(0.4, 0, 0.9)]],
-	[[Vector3(0.15, 0.2, -0.3), Vector3(0.1, 0.85, 0.5), Vector3(0, 0.5, -0.85)], [Vector3(0.05, 0, -0.8), Vector3(0, 0.35, -0.95), Vector3(0, -0.95, -0.35)], [Vector3(-0.05, -0.4, -0.65), Vector3(-0.05, -0.55, -0.85), Vector3(0, -0.85, 0.55)]],
-	[[Vector3(0.45, -0.5, -0.35), Vector3(0.7, -0.6, -0.4), Vector3(-0.3, 0.5, -0.8)], [Vector3(0.05, -0.1, -0.9), Vector3(0, 0.05, -1), Vector3(-0.75, 0.65, 0)], [Vector3(-0.35, 0.15, -0.4), Vector3(-0.7, 0.65, -0.3), Vector3(-0.1, 0.3, 0.95)]],
-	[[Vector3(0.62, -0.3, -0.12), Vector3(0.9, 0.1, 0.1), Vector3(-0.1, 0.1, -1)], [Vector3(0.3, -0.12, -0.72), Vector3(0.25, 0.12, -1), Vector3(-1, 0.2, -0.2)], [Vector3(0.02, 0.1, -0.5), Vector3(-0.75, 0.55, -0.35), Vector3(-0.35, 0.1, 0.9)]],
-]
-const SLASH_TIMES := [0.07, 0.15, 0.24, 0.32, 0.6] # wound up, in front, followed through, let go, back to carrying
-const CUT_TIME := 0.1 # when the blade is in front of you
-const ONE_ARC := 4 # the slash with one hand: up from behind you, wide and clumsy
-const COMBO := 1.4 # seconds before the slashes start over
 const FOV := 80.0
 const LAGS := {least = 0.16, most = 0.3, end = 0.1} # the share of a turn that your view is behind, with a pistol and with a minigun, and how far at most, in radians
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much the head tilts
 const TILT := 1.05 # and how much further the player tilts a bow with a chain between the arrows
 const AIM_TIME := 0.24 # seconds to bring the sights up
 const DRAW := 0.5 # seconds to bring a weapon up
-const V_LONG := 0.3 # seconds V is down until the press is no tap any more
-const MELEE := {damage = 60, reach = 2.5, delay = 0.62, lands = 0.13, cost = 0.12} # lands: seconds until the blow hits
-# How a pistol hits, held in the right hand alone: where the pistol is and how the pistol is turned, at each moment of the blow.
-const WHIP := [[0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(0.1, 0.2, 0.1), Vector3(1.2, -0.35, -0.6)], [0.15, Vector3(-0.17, 0.05, -0.2), Vector3(-0.2, 0.55, 0.5)], [0.24, Vector3(-0.28, -0.06, -0.12), Vector3(-0.4, 0.85, 0.7)], [0.58, Vector3.ZERO, Vector3.ZERO]]
-# Every longer gun hits with the butt: where the butt is as seen by the camera, where the barrel points, and which way the top of the gun faces.
-const BUTT := [[0.09, Vector3(0.3, -0.34, -0.2), Vector3(-0.35, 0.8, -0.5), Vector3(0.1, 0.5, 0.85)], [0.15, Vector3(0.05, -0.07, -0.64), Vector3(-0.62, 0.12, 0.72), Vector3(-0.2, 0.95, -0.3)], [0.25, Vector3(-0.1, -0.02, -0.62), Vector3(-0.55, 0.1, 0.8), Vector3(-0.35, 0.9, -0.3)]]
-const BLOW_TIME := 0.6
-const WHIPS := {pistol = "right", revolver = "right", bow = "left"} # and the hand the gun stays in
 
 const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R, dodge = KEY_C, melee = KEY_V,
 	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2, kit1 = KEY_3, kit2 = KEY_4, gadget = KEY_G}
@@ -87,8 +66,6 @@ var guns: Array[Dictionary] = [Guns.make("pistol")]
 var slot := 0
 var click := 0.0
 var held_for := 0.0 # seconds the trigger has been down
-var v_down := -1.0 # and V, or below 0 if this press of V has done what V does
-var v_waits := false # whether the blow comes once the player lets go of V
 var heat := 0.0
 var draw := 0.0 # how far a bow is drawn, 0-1
 var loosed := 0.0 # and how far the bow was drawn when the player let go
@@ -112,11 +89,6 @@ var dodged := 9.0 # seconds since the last one began
 var slip := 0.0 # seconds in which only your head is out of the way of a blow (sidestep.gd)
 var jarred: Array[int] = [] # who your shoulder has hit in this one
 var peer := Peer.new(self) # your eyes, where the rest of you isn't
-var slash := 9.0 # seconds since the scythe's last slash
-var combo := -1
-var slash_from := Transform3D() # how the scythe was held when the slash began
-var blade_was := Vector3.ZERO
-var swing_grip := 0.0 # the left hand slides up the handle in a slash
 var leech: Node3D # what sits on your face
 var bare := 99.0 # seconds since one did
 var grip := 0.0 # how close the player is to ripping the parasite off, 0-1
@@ -196,6 +168,7 @@ var suit: Kit.Mech # the iron coffin you're in, or null
 var girth := 0.0 # how much of the iron coffin is around the player, which enemies can't get through
 var smith := Smith.new(self) # what's fitted to your guns
 var shots := Shots.new(self) # what the trigger does, and where a shot goes
+var blows := Blows.new(self) # hitting by hand, with the gun or the scythe
 var ledge := Ledge.new(self) # leaning out over the edge
 var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the hand or in the belt
 var graft := Graft.new(self) # a dead enemy's arm, on the player's arm
@@ -340,10 +313,10 @@ func _physics_process(delta: float) -> void:
 		if not hands_full():
 			if Input.is_action_just_pressed("dodge") and holds.can_you(Holds.DODGE):
 				dodge(move)
-			v(delta)
+			blows.v(delta)
 			kit.keys()
 		else:
-			v_down = -1.0
+			blows.v_down = -1.0
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			holds.drop("throat") # you don't jump with 70 kilos on your arm
 		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not edge.vault():
@@ -808,8 +781,8 @@ func move_weapon(delta: float) -> void:
 			turn = Vector3(-0.03, 0.16, 0.5)
 			by = Vector3(-0.09, 0.02, -0.08)
 		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + by * away)
-	if blow < BLOW_TIME:
-		hip = strike(hip)
+	if blow < blows.BLOW_TIME:
+		hip = blows.strike(hip)
 	hip = graft.gun_at(hip)
 	if holds.has("throat"):
 		hip = holds.on.throat.under_chin(hip)
@@ -821,7 +794,7 @@ func move_weapon(delta: float) -> void:
 		gun.transform = one.arrow_pose()
 	camera.rotation.z = move_toward(camera.rotation.z, 0, delta * 0.6)
 	if weapon().stats.get("mode") == "swing":
-		hold_scythe(delta)
+		blows.hold_scythe(delta)
 		# The scythe lifts off the player's shoulder when the player falls.
 		var lag := Basis.from_euler((wrist.at + Vector3(-out * 0.8, 0, out * 0.7)) * Vector3(1.2, 1.1, 1.3))
 		gun.transform = Transform3D(lag, arms.at * 1.3 + Vector3(0, -out * 0.5 + heave * 0.03, 0)) * gun.transform
@@ -873,7 +846,7 @@ func work_parts(delta: float, t: float) -> Array:
 			elif id == "freeze" and back > 0:
 				hands[i].position += Vector3(randfn(0, 0.0015), randfn(0, 0.0015), 0)
 		if id == "scythe":
-			part.call("left").position.z = -0.12 - swing_grip * 0.06
+			part.call("left").position.z = -0.12 - blows.swing_grip * 0.06
 	if t >= 0:
 		for e: Array in Armory.PAIR_EVENTS if pair else smith.events(id):
 			if t >= e[0] and e not in posed:
@@ -1017,37 +990,6 @@ func puff(at: Vector3, many: int, size: float) -> void:
 	smoke.life = 0.7
 	smoke.smallest = 0.4
 	smoke.shrinks = true
-
-# From hands, handle and blade directions to where the model goes.
-func held(pose: Array) -> Transform3D:
-	var back: Vector3 = -pose[1].normalized()
-	var right: Vector3 = (-pose[2] - back * back.dot(-pose[2])).normalized()
-	return Transform3D(Basis(right, back.cross(right), back), pose[0])
-
-func hold_scythe(delta: float) -> void:
-	slash += delta / one.about().slow if one.alone() else delta
-	# Carried upright at a slant, and swinging with every stride.
-	var run := pace
-	var carry := held(CARRY)
-	carry.origin += Vector3(sin(bob) * 0.08, absf(cos(bob)) * 0.08 - 0.03, sin(bob * 2) * 0.04) * run + Vector3(0, sin(Time.get_ticks_msec() / 900.0) * 0.008, 0)
-	carry.basis = Basis.from_euler(Vector3(sin(bob * 2) * 0.09 - 0.16, sin(bob) * 0.2, sin(bob) * 0.17) * run) * carry.basis
-	carry = Transform3D(Basis.from_euler(Vector3(0.45, 0.3, 0.5) * dash) * carry.basis, carry.origin + Vector3(-0.06, -0.02, 0.06) * dash)
-	var pose := carry
-	if slash < SLASH_TIMES[-1]:
-		var poses: Array = [slash_from] + SLASHES[combo].map(held)
-		poses += [poses[-1], carry]
-		var i := 0
-		while slash > SLASH_TIMES[i]:
-			i += 1
-		var began: float = SLASH_TIMES[i - 1] if i else 0.0
-		var t: float = (slash - began) / (SLASH_TIMES[i] - began)
-		if i == 0 or i == 4: # smooth to wind up and recover; the cut is all speed
-			t = smoothstep(0, 1, t)
-		pose = poses[i].interpolate_with(poses[i + 1], t)
-	gun.transform = Transform3D(pose.basis.scaled(Vector3.ONE * 0.65), pose.origin)
-	var blade := gun.global_transform * Vector3(-0.5, 0, -0.95)
-	swing_grip = lerpf(swing_grip, 1.0 if slash < SLASH_TIMES[2] else 0.0, 0.25)
-	blade_was = blade
 
 # --- Something on your face ---
 
@@ -1284,298 +1226,6 @@ func wade() -> void:
 		var off := b.global_position - position
 		if absf(off.x) < 0.5 and absf(off.z) < 0.5 and off.y < 1 and b.linear_velocity.length() < flat.length() * 0.6:
 			b.apply_central_impulse((flat * 0.35 + Vector3.UP * 0.7) * b.mass)
-
-# Every enemy in front of the player, alive ("enemies") or not ("bodies").
-func in_front(group: String, reach: float) -> Array:
-	return (get_tree().get_nodes_in_group(group) + (get_tree().get_nodes_in_group("hanging") if group == "enemies" else [])).filter(func(e) -> bool:
-		if holds.keeps(e):
-			return false
-		var to: Vector3 = (e.nearest_to(position) if group == "enemies" and (e.boss or e.giant) else e.position) - position
-		return to.length() < reach + (1.1 if group == "enemies" and e.upset is Arena.Enemy.Brink else 0.0) and (Vector3(to.x, 0, to.z).normalized().dot(-basis.z) > 0.3 or to.length() < 1))
-
-# Hits with whatever is in the player's hands. Drops a reload to do so.
-# V: a tap hits with whatever is in the player's hands. V kept down puts away what the player hits with, or gets the axe out (the user). With an enemy
-# in reach the blow comes at once; else the blow waits until the player lets go of V, so the player doesn't chop at nothing each time the axe is put away.
-func v(delta: float) -> void:
-	if Input.is_action_just_pressed("melee"):
-		v_down = 0.0
-		var slams: bool = graft.worn() and not (axe and axe.out()) # V kept down slams with the brute's arm (graft.gd), but with no enemy about V is for the axe
-		v_waits = (holds.has("club") or holds.has("staff") or axe != null and (axe.can_draw() or axe.out())) and in_front("enemies", axe.REACH if axe and axe.out() else MELEE.reach).is_empty() and not (slams and arena.near(position, 7.0))
-		if not v_waits:
-			melee()
-	elif v_down < 0:
-		return
-	elif Input.is_action_pressed("melee"):
-		v_down += delta
-		if v_down >= V_LONG and puts_away():
-			v_down = -1.0
-	else:
-		v_down = -1.0
-		if v_waits:
-			melee()
-
-# Whether there was anything to put away, or to get out.
-func puts_away() -> bool:
-	if holds.has("staff"):
-		holds.on.staff.put_down()
-		return true
-	if holds.has("club"):
-		holds.drop("club")
-		arena.hud.learn.call("dropped club")
-		return true
-	if not axe:
-		return false
-	if axe.can_draw():
-		axe.draws()
-		return true
-	return axe.out() and axe.stows()
-
-func melee() -> void:
-	if not holds.has("throat") and arena.carriers.boots() or holds.hit():
-		return
-	if weapon().has("away"):
-		return
-	if weapon().stats.get("mode") == "swing": # the scythe is one already
-		click = CLICK
-		return
-	if blow < MELEE.delay or reloading > 0 and heat >= 1:
-		return
-	swing_weapon(blow_lands)
-
-# With whatever is in the player's hands. lands: what happens when the blow gets there.
-func swing_weapon(lands: Callable) -> void:
-	reloading = 0
-	draw = 0
-	blow = 0
-	swing = 1.0
-	cooldown = maxf(cooldown, MELEE.delay * 0.8)
-	stamina -= MELEE.cost
-	rested = 0
-	body.speed += Vector3(0.2, 0.2, 0.5) # back, and then along with the blow
-	neck.speed += Vector3(0.5, -0.4, 0.6)
-	if arena.rest.for_boots() and lands == blow_lands: # with the player's boot, if the target is on the floor
-		limbs.kicked = 0.0
-		limbs.stamps = arena.rest.looks_down() or arena.rest.at_grave()
-		limbs.only_boot = in_front("enemies", MELEE.reach).is_empty()
-	arena.play("heel_lift" if limbs.kicked == 0 and limbs.only_boot else "whip" if weapon().id in WHIPS else "butt")
-	for e in in_front("enemies", MELEE.reach):
-		if e.upset is Arena.Enemy.Brink: # the player steps in and puts weight behind the blow
-			velocity += ((e.position - position) * Vector3(1, 0, 1)).normalized() * 8
-			edge.yours()
-			break
-	get_tree().create_timer(MELEE.lands, false).timeout.connect(lands)
-
-# Moves the gun, and the hands on the gun, through a blow. Takes where the gun would be and returns where the gun goes.
-func strike(hip: Transform3D) -> Transform3D:
-	if limbs.only_boot and limbs.kicked < BLOW_TIME:
-		return hip
-	var left: Node3D = hands[0].get_node("left")
-	if weapon().id in WHIPS: # the other hand lets go and stays behind, or keeps the other pistol
-		if WHIPS[weapon().id] == "left":
-			left = hands[0].get_node("right")
-		var i := 1
-		while i < WHIP.size() - 1 and blow > WHIP[i][0]:
-			i += 1
-		var t := ease_blow(inverse_lerp(WHIP[i - 1][0], WHIP[i][0], blow), i)
-		var off := smoothstep(0, 0.07, blow) * (1 - smoothstep(0.36, BLOW_TIME, blow))
-		var stays := left.transform
-		hands[0].transform = Transform3D(Basis.from_euler(WHIP[i - 1][2].lerp(WHIP[i][2], t)), WHIP[i - 1][1].lerp(WHIP[i][1], t) / 0.65)
-		left.transform = hands[0].transform.affine_inverse() * Transform3D(Basis.from_euler(Vector3(0.3, 0.35, 0.5) * off) * stays.basis, stays.origin + Vector3(-0.24, -0.16, 0.02) * off)
-		return hip
-	if weapon().stats.has("bayonet"):
-		return smith.thrust(hip)
-	var butt: Vector3 = Armory.butt(weapon().id) * 0.65
-	var poses := [hip]
-	for key: Array in BUTT:
-		var turned := Basis.looking_at(key[2], key[3])
-		poses.append(Transform3D(turned, key[1] - turned * butt))
-	poses.append(hip)
-	var times: Array = [0.0] + BUTT.map(func(key: Array) -> float: return key[0]) + [BLOW_TIME]
-	var n := 1
-	while n < times.size() - 1 and blow > times[n]:
-		n += 1
-	return poses[n - 1].interpolate_with(poses[n], ease_blow(inverse_lerp(times[n - 1], times[n], blow), n))
-
-# The blow speeds up into the hit.
-func ease_blow(t: float, part: int) -> float:
-	return t * t if part == 2 else smoothstep(0, 1, t)
-
-func blow_lands() -> void:
-	if arena.over:
-		return
-	if reach.clings():
-		reach.knocked()
-	var tired := 0.5 if winded else 1.0
-	var found: bool = arena.rest.booted() # what crawls at your feet
-	if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(self):
-		arena.toll.struck(-basis.z)
-		found = true
-	body.speed.z -= 1.0
-	neck.speed += Vector3(-1.2, 0.5, -0.9)
-	arena.rush.swung(MELEE.reach)
-	if weapon().stats.has("bayonet"):
-		smith.stab(tired)
-		return
-	for e in in_front("enemies", MELEE.reach):
-		var stomp: bool = e.crawling and e.position.distance_to(position) < 1.9
-		if e.frozen > 0 and not e.boss and "curling" in perks:
-			e.slide(-basis.z)
-			arena.hud.hit_marker(false)
-			found = true
-			continue
-		if e.crawling and e.rising <= 0 and not e.boss and "punt" in perks: # with your boot
-			e.hurt(60)
-			e.launch(-basis.z, 26)
-			arena.play("punt")
-			body.speed += Vector3(0, -0.6, -1.2)
-			arena.hud.hit_marker(false)
-			found = true
-			continue
-		if e.vaults and not e.clinging and e.rising > e.RISE * 0.18 and e.rising < e.RISE * 0.76 and e.kind != "brute": # the climbing zombie only holds on by the hands
-			e.loses_hold(-basis.z)
-			arena.hud.hit_marker(false)
-			found = true
-			continue
-		if e.upset is Arena.Enemy.Brink: # one blow is enough, unless the zombie gets hold of the player's arm
-			if not e.upset.catches(self):
-				e.stagger((e.position - position).normalized(), 9 * tired)
-				Arena.Enemy.Brink.learnt(e)
-			arena.hud.hit_marker(false)
-			found = true
-			continue
-		e.stagger((e.position - position).normalized(), 7.5 * tired)
-		Arena.Enemy.Brink.learnt(e)
-		if e.giant:
-			e.bash(position)
-		elif e.rising <= 0 and not e.upset and e.is_ahead(position, -basis.z): # up on the edge the zombie needs both arms
-			e.wound(3 if randf() < 0.3 else 0, Vector3(randf_range(-0.1, 0.1), randf_range(0, 0.15), -0.1), 45)
-		e.hurt(int(MELEE.damage * sqrt(e.toughness(arena.wave)) * tired * (3 if stomp else 1)))
-		if stomp:
-			body.speed.y -= 2.2
-		arena.hud.hit_marker(false)
-		found = true
-	if found:
-		arena.play("pistol_whip" if weapon().id in WHIPS else "buttstroke")
-		shake = maxf(shake, 0.55)
-		kick.speed += Vector3(-1.5, 0.6, 1.2)
-	found = arena.lean.kicks_off() or found
-	if arena.crane: # you can hammer at a chain too
-		arena.crane.shock(position - basis.z * 1.0 + Vector3.UP * 1.1, 1.0, 0.12 * tired)
-	for e in in_front("bodies", MELEE.reach):
-		if e.rising <= 0:
-			e.limp()
-			e.shove(-basis.z * 5 + Vector3.UP * 2.5)
-			e.wound(0, Vector3(randf_range(-0.1, 0.1), 0.05, -0.08), 40)
-			arena.play("dead_hit", e.position, 0.8, 2)
-
-# Which way the blade's tip moves across the screen in a slash.
-static func sweep(cut: int) -> Vector3:
-	var tips: Array = [0, 2].map(func(i: int) -> Vector3:
-		var pose: Array = SLASHES[cut][i]
-		return pose[0] + pose[1].normalized() * 0.6 + pose[2].normalized() * 0.35)
-	var way: Vector3 = tips[1] - tips[0]
-	return Vector3(way.x, way.y, 0).normalized()
-
-# The scythe cuts everything in front of you, the way the blade goes and about where you look.
-# The dead still lying there get cut again.
-func reap(s: Dictionary, cut: int) -> void:
-	if arena.over:
-		return
-	reach.cut("slice")
-	var way := camera.global_basis * sweep(cut)
-	var normal := (camera.global_basis * sweep(cut).cross(Vector3.FORWARD)).normalized()
-	arena.rush.swung(s.reach)
-	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)
-	targets.sort_custom(func(a, b) -> bool: return a.position.dot(way) < b.position.dot(way))
-	for b: RigidBody3D in in_front("gibs", s.reach): # before there are new gibs
-		if b.has_meta("strung"): # half a parasite
-			arena.spray(b.position, way, 0.6)
-			arena.Leech.cut_loose(b, way)
-	arena.rest.reaped(s.reach, way)
-	for w: Node3D in in_front("warheads", s.reach):
-		cuts_bomb(w)
-	if holds.has("sewn"): # the scythe's blade counts whichever way the player looks
-		holds.on.sewn.beaten_off()
-	var healed := false
-	for i in targets.size():
-		if i: # in the order the blade gets there, which also spreads the work out
-			await get_tree().physics_frame
-		if is_instance_valid(targets[i]) and not targets[i].is_queued_for_deletion():
-			var before := health
-			arena.gushes = "arc"
-			arena.blade = way
-			cut_down(targets[i], s, normal, way)
-			arena.gushes = ""
-			if not healed and health > before:
-				arena.play("harvest")
-				healed = true
-
-# A blade meets a warhead that lies about, and the blade sets the warhead off like a shot does (the user).
-func cuts_bomb(w: Node3D) -> void:
-	if w.mood not in ["lies", "held", "thrown"]:
-		return
-	arena.play_for_all("blade_casing", w.position)
-	var sparks = arena.burst(w.position + Vector3.UP * 0.2, Color("ffd890"), 40, 0.05)
-	sparks.fastest = 9
-	shake = maxf(shake, 0.5)
-	w.shot()
-
-# And the warhead a zombie carries: only if the blade gets to the warhead before the blade gets to the zombie, so from behind, or when the player looks right at the warhead. Cut the zombie
-# down from the front and the warhead is the player's. Returns whether the blade got to the warhead.
-func cuts_load(e: Node3D, normal: Vector3) -> bool:
-	if e.health <= 0 or not e.gear or e.gear.what != "bomb" or not e.gear.still_worn():
-		return false
-	var eye := camera.global_position
-	var bomb: Vector3 = e.gear.at_rest().origin - eye
-	var chest: Vector3 = e.pieces[0].mesh.global_position - eye
-	var ahead := -camera.global_basis.z
-	var looks := ahead.angle_to(bomb) < 0.24 and ahead.angle_to(bomb) < ahead.angle_to(chest) * 0.6
-	if not looks and (bomb.length() > chest.length() or absf(Plane(normal, blade_through(e)).distance_to(eye + bomb)) > 0.7):
-		return false
-	arena.hud.hit_marker(false)
-	arena.play_for_all("blade_chain", eye + bomb)
-	shake = maxf(shake, 0.5)
-	e.gear.hit(e.gear.mine[0], Vector3.ZERO, 100)
-	return true
-
-func cut_down(e, s: Dictionary, normal: Vector3, way: Vector3) -> void:
-	var plane := Plane(normal, blade_through(e))
-	if e.health <= 0:
-		if e.rising <= 0 and e.pieces.size() < e.own + 6 and e.is_in_group("bodies"):
-			arena.play("slice", null, 0.85, -5)
-			e.slice(plane, way)
-		return
-	if e == leech or cuts_load(e, normal):
-		return
-	arena.hud.hit_marker(false)
-	arena.play("blade_tick" if flight.how in ["leaps", "flies"] else "slice", null, randf_range(0.9, 1.1))
-	arena.spray(blade_through(e), way, 2.4)
-	body.speed.z -= 0.12
-	kick.speed += Vector3(0.5, 0, randf_range(-0.7, 0.7))
-	if e.kind in ["leech", "crow"]: # right through
-		e.halve(plane.project(e.position) - e.position, normal, way, s.damage, 6.0)
-		health = mini(health + s.heal, max_health)
-		return
-	if absf(normal.y) > 0.8 and e.clings_on(s.damage, e.CLING, true, way):
-		return
-	e.hurt(s.damage)
-	if e.health > 0:
-		e.gash(plane, way)
-		return
-	health = mini(health + s.heal, max_health)
-	if e.rising <= 0:
-		e.slice(plane, way)
-	else: # still in the grave
-		e.sever(1, way * 3 + Vector3.UP * 5)
-
-# Where the blade meets a body: where the player looks, a little lower, but never past the body's edges.
-func blade_through(e) -> Vector3:
-	var chest: Vector3 = e.pieces[0].mesh.global_position
-	var eye := camera.global_position
-	var ahead := -camera.global_basis.z
-	var off := eye + ahead * maxf((chest - eye).dot(ahead), 0.5) - chest
-	var side := Vector3(off.x, 0, off.z).limit_length(0.12)
-	return chest + Vector3(side.x, clampf(off.y, -0.5, 0.5) - randf_range(0, 0.45), side.z) * e.size
 
 # bite: by the parasite on the player's face, the only enemy that can hurt the player while the parasite is there.
 func hurt(damage: int, from: Vector3, bite := false) -> void:

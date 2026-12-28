@@ -945,9 +945,9 @@ func blasted(at: Vector3, reach: float) -> void:
 # The butt of your gun, or a blade.
 func swat() -> void:
 	var p = arena.player
-	var lands: bool = blow_was < p.MELEE.lands and p.blow >= p.MELEE.lands or slash_was < p.CUT_TIME and p.slash >= p.CUT_TIME
+	var lands: bool = blow_was < p.blows.MELEE.lands and p.blow >= p.blows.MELEE.lands or slash_was < p.blows.CUT_TIME and p.blows.slash >= p.blows.CUT_TIME
 	blow_was = p.blow
-	slash_was = p.slash
+	slash_was = p.blows.slash
 	if not lands:
 		return
 	for t in touches:

@@ -654,7 +654,7 @@ func boots() -> bool:
 			if p.limbs.booted < 0.5:
 				return true
 			p.limbs.booted = 0.0
-			p.stamina -= p.MELEE.cost
+			p.stamina -= p.blows.MELEE.cost
 			p.body.speed += Vector3(0, -0.3, 0.4)
 			arena.get_tree().create_timer(0.1, false).timeout.connect(meets_boot.bind(w.id))
 			return true

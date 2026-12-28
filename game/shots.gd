@@ -95,7 +95,7 @@ func update_gun(delta: float) -> void:
 			if me.one.alone(): # V is for that, and may do something else now
 				me.cooldown = 0.25
 			else:
-				me.melee()
+				me.blows.melee()
 		else:
 			shoot(g)
 
@@ -113,8 +113,8 @@ func shoot(g: Dictionary) -> void:
 	if flinging or off:
 		report = "repulse"
 	if mode == "swing":
-		me.combo = Player.ONE_ARC if me.one.alone() else (me.combo + 1) % Player.ONE_ARC if me.slash < Player.COMBO else 0
-		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_hook"][me.combo]
+		me.blows.combo = me.blows.ONE_ARC if me.one.alone() else (me.blows.combo + 1) % me.blows.ONE_ARC if me.blows.slash < me.blows.COMBO else 0
+		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_hook"][me.blows.combo]
 	var speed: float = [1.0, 0.93, 0.86][g.level]
 	var gain := -1.5 if s.has("blast") else 0.0
 	var close_shot: bool = me.holds.has("throat") and me.holds.on.throat.ready() and mode not in ["well", "frost", "swing"]
@@ -122,21 +122,7 @@ func shoot(g: Dictionary) -> void:
 	if arena.coop:
 		arena.coop.net.tell("noise", [report, speed, gain])
 	if mode == "swing":
-		me.slash = 0
-		me.slash_from = Transform3D(me.gun.basis.orthonormalized(), me.gun.position)
-		me.camera.rotation.z = [0.03, -0.03, 0.0, 0.045, 0.07][me.combo] * arena.hud.movement.value
-		if me.combo == Player.ONE_ARC: # the scythe swings the player as much as the player swings the scythe
-			me.body.speed += Vector3(0.9, -0.5, -0.4)
-			me.neck.speed += Vector3(-0.4, -1.4, 1.2)
-			me.torso.speed.y -= 2.4
-			me.velocity -= me.basis.x * 1.8
-		me.get_tree().create_timer(Player.CUT_TIME * (me.one.about().slow if me.one.alone() else 1.0), false).timeout.connect(me.reap.bind(s, me.combo))
-		me.smith.swung(s)
-		me.arc.sweeps(me.combo, g.level, Color(s.glow), Player.SLASHES[me.combo].map(func(p: Array) -> Transform3D:
-			var at := me.held(p)
-			return Transform3D(at.basis.scaled(Vector3.ONE * 0.65), at.origin)), 0.4 * (me.one.about().slow if me.one.alone() else 1.0))
-		if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(me, s.reach):
-			arena.toll.struck(-me.basis.z)
+		me.blows.begins_slash(g)
 		return
 	if arena.toll and is_instance_valid(arena.toll): # a dead boss's bell rings, whatever hits the bell
 		arena.toll.shot_at(me, me.aim_way(), s.get("flies", 0.0))
