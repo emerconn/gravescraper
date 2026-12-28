@@ -127,7 +127,6 @@ func begin(many: int) -> int:
 	swell = 0
 	later = 0
 	waited = 0.0
-	rests = 0.0
 	whole = 0
 	feints = 0
 	tides = 0

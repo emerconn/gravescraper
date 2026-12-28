@@ -1,6 +1,6 @@
 extends RefCounted
 # F is the player's left hand, and F takes hold of whatever matters most right in front of the player. ALL is the list of what there is.
-# F only ever takes. Whatever the player hits with is V's: a tap hits, and V kept down puts the weapon away or gets the axe out (`v` in player.gd; the
+# F only ever takes. Whatever the player hits with is V's: a tap hits, and V kept down puts the weapon away or gets the axe out (`v` in blows.gd; the
 # user). Only a brute's arm on the player's arm comes off with F kept down, because V does something else with the brute's arm (graft.gd).
 #
 # Something new is a line in ALL and up to three functions here, named after the line in ALL:

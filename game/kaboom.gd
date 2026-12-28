@@ -2,8 +2,8 @@ extends RefCounted
 # The KABOOM power-up: a nuke at the edge of the city. This file keeps the KABOOM's clock, and has the shader code that paints the KABOOM over
 # everything outside. Nothing more is drawn for the KABOOM: the ring of fire and the wall of dust are only worked out where the player looks
 # past the fire and the dust, in the shaders of the sky, the towers and the streets (city.gd).
-# Seconds from picking the KABOOM up: 0.12 the flash is brightest, 1.0 the flash begins to fade, 0.8 the wave sets off at the edge of
-# the city and puts out the lights as the wave comes, 2 everything on the roof begins to tremble, 3.3 the player's arm comes up, 3.9 the air
+# Seconds from picking the KABOOM up: 0.12 the flash is brightest, 1.0 the flash begins to fade, 0.8 the player's hand comes up (SHIELDS in
+# fall.gd), and the wave sets off at the edge of the city and puts out the lights as the wave comes, 2 everything on the roof begins to tremble, 3.9 the air
 # is sucked towards the wave, 4.4 the wave is at the edge of the player's roof, 5.3 at the other edge, 9 the wave is gone, 11 to 31 the lights come back
 # on, 11 to 34 the sky fades. Where the wave meets the player everything happens at once: shockwave, bang, push and light. Nothing may get
 # there before the wave, or the blow feels like three small blows instead of one big blow.

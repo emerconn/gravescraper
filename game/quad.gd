@@ -2,7 +2,7 @@ extends Node3D
 # The gun drone: four rotors with a gun below. The drone drops out of the player's hands before the rotors catch the air, stays close to the player, and
 # shoots the nearest enemy, above all the enemies the player can't see. The drone flies like the real thing: the drone can only go somewhere by leaning
 # that way, and the drone's gun turns before the gun shoots. When the battery is empty the drone comes down, for good.
-# The drone's shots go through deal() in player.gd, so the shots are the player's shots, with everything the player's upgrades do.
+# The drone's shots go through deal() in shots.gd, so the shots are the player's shots, with everything the player's upgrades do.
 
 const Arena := preload("res://game/arena.gd")
 const Fire := preload("res://game/fire.gd")

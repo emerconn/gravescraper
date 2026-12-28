@@ -98,7 +98,7 @@ func _ready() -> void:
 static func draw(root: Node3D, parts: Array) -> void:
 	Arena.batch(root, parts.map(func(b: Array) -> Array: return [Transform3D(Basis.IDENTITY, b[0]), b[1], Arena.glow(Color(b[2].substr(1)), 0.9) if b[2].begins_with("!") else Arena.matte(Color(b[2]))]))
 
-# A shot, an arrow or a ray hits the lid there (trace in player.gd).
+# A shot, an arrow or a ray hits the lid there (trace in shots.gd).
 func struck(at: Vector3, way: Vector3) -> void:
 	var here := lid.global_transform.affine_inverse() * at
 	var me: CharacterBody3D = arena.player

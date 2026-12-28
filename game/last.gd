@@ -236,7 +236,7 @@ func drop_stubs() -> void:
 			stub[i].queue_free()
 			stub[i] = null
 
-# The floor below is built while the zombies have the player, or while the player hangs there, so the floor is there when the player falls into the floor.
+# The floor below is built before the player gets there: already while the zombies drag the player to a grave or a shaft, or else as soon as the player falls.
 func prepare() -> void:
 	arena = me.arena
 	if arena.wave < 2 or no_window() and not me.edge.chosen or friends() and not together or is_instance_valid(site) and site.number == arena.wave - 1:
@@ -487,7 +487,6 @@ func ends() -> void:
 func let_go() -> void:
 	ends()
 
-# You're somewhere else altogether: none of this goes on. For the console and the tests.
 # The hook has the player (hook.gd): the wall that flew by and everything else about the fall is gone, and the player is still on this floor.
 func hauled_out() -> void:
 	clears_up()
@@ -495,6 +494,7 @@ func hauled_out() -> void:
 	grinding = 0.0
 	how = ""
 
+# The player is somewhere else altogether: none of this goes on. For the console and the tests.
 func stops() -> void:
 	opens = -1.0
 	doomed = false

@@ -1,5 +1,5 @@
 extends RefCounted
-# Working on a gun by hand at the gunsmith's bench (issue 43). F puts the gun down on the bench, big, with the left side up. On the board hang the special
+# Working on a gun by hand at the gunsmith's bench (issue 43). F puts the gun down on the bench, big, with the left side up. On the board hang the
 # two special attachments of this weapon (fits.gd), and below the weapon's standard parts (sets.gd). The player looks at a part, F, and the
 # player's hand takes the part from the board, brings the part to the gun and screws or knocks the part on. F on a part that is on the gun takes the part
 # off again. If another part is in that place, the hand takes off that part first and hangs that part back. A part that the player has paid for stays

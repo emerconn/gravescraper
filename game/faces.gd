@@ -1,7 +1,7 @@
 extends RefCounted
 # Faces: the heads of all zombies that aren't bosses, in blocks half as big as the blocks of the bodies (bodies.gd). Each face is put together from
-# what has happened to the face: the mouth, the nose, the eyes, the hair, how much of the skull shows. The parts are picked so that the few looks
-# of one kind never have the same mouth or the same hair.
+# what has happened to the face: the mouth, the nose, the eyes, the hair, how much of the skull shows. The parts are picked so that the four looks
+# of a common kind never have the same mouth or the same hair. Kinds with lists in `style` may have the same mouth twice.
 # A head is 13 blocks wide (0-12, the middle is 6), 14 high (0 is where the head sits on the neck) and 13 deep. z 0 is only for what sticks
 # out: the brow, the nose, the cheekbones. The flat of the face is at z 1, and the sockets are two blocks deep.
 

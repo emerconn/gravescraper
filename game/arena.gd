@@ -847,7 +847,6 @@ func press_stand() -> Shop:
 			return s
 	return null
 
-# The next floor comes down out of the sky.
 # Whether the next floor is over this place.
 func is_under_next(p: Vector3) -> bool:
 	if not next or p.y > next.position.y:
@@ -855,6 +854,7 @@ func is_under_next(p: Vector3) -> bool:
 	var at := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	return Floors.generate(tower_seed, wave + 1).get(at, " ") != " " and not stairs_of(wave).cells.has_point(at)
 
+# The next floor comes down out of the sky.
 func lower_next() -> void:
 	var site := mason.above(Floors.picked.get(wave + 1, {}))
 	next = site.root

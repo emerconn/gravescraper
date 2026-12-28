@@ -61,7 +61,7 @@ const ALL := {
 		muzzle = -0.7,
 		pap = {name = "GRAVEDIGGER", what = "never reloads, but the barrels can overheat", damage = 80, mag = 999, reserve = 0, heat = 0.011},
 	},
-	# Wonder weapons: mystery box only.
+	# Sold on stands from the floor in `floor` on, and in the mystery box.
 	crossbow = { # flies: how fast the crossbow's bolts go, in m/s.
 		weight = 4.5, name = "CROSSBOW", what = "bolts pin enemies to walls", floor = 7, price = 2000, mode = "arrow", bolt = true, flies = 62.0, damage = 330, nail = true, delay = 0.4, mag = 1, reserve = 24, reload = 2.0, glow = "ff6a3a",
 		muzzle = -0.55,
@@ -73,6 +73,7 @@ const ALL := {
 		pap = {name = "LONG GOODBYE", what = "quick to draw, goes through six", damage = 650, draw = 0.45, pierce = 5, flies = 80.0, reserve = 48},
 		again = {what = "a chain that cuts, lean to tilt the chain", volley = 3, mag = 3, reserve = 96},
 	},
+	# Wonder weapons: mystery box only.
 	tesla = {
 		weight = 9.0, name = "TESLA COIL", what = "lightning that jumps to 8 zombies", wonder = true, mode = "arc", damage = 260, chain = 8, delay = 0.6, mag = 10, reserve = 60, reload = 2.4, glow = "7ab8ff",
 		muzzle = -0.5,

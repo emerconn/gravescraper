@@ -28,7 +28,7 @@ const SCENE := {hand = 0.26, down = 1.02, up = 1.62, pitch = -1.3, again = 1.7, 
 const UP_WAITS := 0.6 # seconds that Space is remembered. One hold to the side takes less
 const SKIDS := 0.16 # metres the player's hand slides over the stone before the hand holds
 const LASTS := 23.0 # seconds you can hang still
-const KICKS := [0.0028, 0.0165] # of your grip, times how hard your gun kicks (KICK in player.gd), for each shot: a light gun and a heavy one
+const KICKS := [0.0028, 0.0165] # of your grip, times how hard your gun kicks (KICK in shots.gd), for each shot: a light gun and a heavy one
 const LAST := 0.34 # of the player's grip, from where on the hand shows how bad the grip is
 const LOOKS := 0.25 # and here your eyes go up to your hand, once
 const COMES_BACK := 14.0 # seconds on your feet until your arm is as good as new
@@ -1088,8 +1088,8 @@ func drops() -> void:
 	yours()
 	lands = true
 
-# The player's hand comes off the stone. The long fall belongs here (last.gd, once the long fall is there): until then the fall is short, dark, and
-# you come to by the stairs, badly hurt.
+# The player's hand comes off the stone. The long fall belongs to last.gd (`falls_from`). Only when last.gd doesn't take the fall, the fall is short and dark, and
+# the player comes to by the stairs, badly hurt.
 func lets_go() -> void:
 	if me.last.catches_rope(self):
 		return

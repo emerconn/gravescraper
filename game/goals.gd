@@ -464,7 +464,7 @@ func is_on(i: int, long_since := false) -> void:
 	lights[i].light_color = Color("ffe0a0")
 	rigs[i].get_node("dial").material_override = Arena.glow(Color("60ff70"), 2.4)
 	if arena.shell:
-		arena.shell.restore(to_global(spots[i]), i, spots.map(to_global), long_since)
+		arena.shell.restore(to_global(spots[i]), spots.map(to_global), long_since)
 
 # A generator runs: light, and everything the generator has goes into every enemy near the generator (shock.gd), so the player can get out of there.
 func runs(i: int) -> void:

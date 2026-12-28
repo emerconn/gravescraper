@@ -295,7 +295,7 @@ func bring_down(cell: Vector2i, way: Vector3) -> void:
 		if arena.is_ours(e) and e.rising <= 0 and not e.parts:
 			e.stagger(Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized(), 3)
 
-# A KABOOM goes over the building: everything the wave reaches is torn off and carried away. due: how long until the wave is there, in seconds.
+# A KABOOM goes over the building: everything the wave reaches is torn off and carried away. until(place): how long until the wave is there, in seconds.
 func sweep(until: Callable, way: Vector3) -> void:
 	for p in panes:
 		if not p.broken and until.call(to_global(p.at)) < 0.02:
@@ -691,7 +691,7 @@ func cut_power(cut: bool) -> void:
 			l.light.light_energy = 0.0 if cut else LIT
 
 # A generator runs, and the lamps nearest to the generator come back one by one.
-func restore(from: Vector3, _which: int, all: Array, at_once := false) -> void:
+func restore(from: Vector3, all: Array, at_once := false) -> void:
 	for l: Dictionary in lamps:
 		var here := to_global(l.at)
 		if l.get("cut", false) and range(all.size()).all(func(i: int) -> bool: return here.distance_to(all[i]) >= here.distance_to(from)):

@@ -73,7 +73,7 @@ static func drink(kit: RefCounted, delta: float) -> void:
 	var at: Array = Armory.along(MOVES, t)
 	var where: Vector3 = at[0]
 	var turn: Vector3 = at[1]
-	var other := int(me.graft.worn()) # with a zombie's arm nailed on, the player's right hand drinks, and the zombie's arm only holds still
+	var other := int(me.graft.worn()) # with a brute's arm on, the player's right hand drinks, and the brute's arm only holds still
 	var flip := Vector3(1 - 2 * other, 1, 1)
 	if other:
 		where *= flip

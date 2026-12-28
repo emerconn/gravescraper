@@ -60,7 +60,7 @@ void vertex() { // INSTANCE_CUSTOM: how hot the block is, which block, which par
 	float grow = (inward ? 1.15 - age : mix(0.6, 1.12, 1.0 - (1.0 - age) * (1.0 - age))) * mix(0.72, 1.28, rnd(part + 11.0));
 	VERTEX *= mix(0.65, 1.35, rnd(id + 3.0)) * (1.0 - age * age * 0.75) * step(0.1, rnd(id + 40.0) + heat);
 	if (part > 299.5) { // the arc of a blade: each block shows as the blade goes by
-		float late = age - 0.17 - (part - 300.0) * 0.0043; // SLASH_TIMES in player.gd, out of the time the arc lasts
+		float late = age - 0.17 - (part - 300.0) * 0.0043; // SLASH_TIMES in blows.gd, out of the time the arc lasts
 		VERTEX *= late < 0.0 ? 0.0 : max(1.0 - late * 2.0, 0.0) / (1.0 - age * age * 0.75);
 		heat -= late * 1.2;
 	}
