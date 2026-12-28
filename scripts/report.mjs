@@ -4,7 +4,13 @@
 //   node scripts/report.mjs <branch, run or link>     another run, also while the run is still going
 //   node scripts/report.mjs <...> wait                says at once what breaks, and the whole page at the end
 // The job "Result" of the workflow puts the same page on the page of the run.
-import {execFile} from 'node:child_process';
+import {execFile, spawnSync} from 'node:child_process';
+
+// With the account that owns the repo, when several accounts are logged in: in a script gh would take the active account, which may be the one for work.
+const ask = (...words) => spawnSync(words[0], words.slice(1), {encoding: 'utf8'}).stdout?.trim();
+const owner = ask('git', 'remote', 'get-url', 'origin')?.match(/[:/]([^:/]+)\/[^/]+$/)?.[1];
+const token = process.env.GH_TOKEN || ask('gh', 'auth', 'token', '--user', owner);
+if (token) process.env.GH_TOKEN = token;
 
 const gh = (...words) => new Promise((done, no) => execFile('gh', words, {maxBuffer: 1e9}, (e, out) => e ? no(e) : done(out)));
 const api = async path => JSON.parse(await gh('api', 'repos/{owner}/{repo}/actions/' + path));
