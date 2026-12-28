@@ -20,6 +20,7 @@ How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each 
 
 - `node test/check_sounds.mjs --fight=blood,shock,pillow` runs the real mixer in real time. One render, a fresh arena for each name, 180 seconds per name. A failed check names the scene at the end. A broken `sfx.gd` stops the whole run before rendering, so a compile error never costs the timeout for every scene. Run one command at a time because each run replaces `reference/.game`. Add `gun_pillow` to save all takes of that sound. Without `--fight`, every take is saved. The shockwave peak is checked in memory on every run.
 - `--fight=behind,brute_rush,pistol_II,reload_pistol,stairs,black_room --headphones --stress` checks both master peaks, the temporary crate and pressing and releasing keys across scenes. `--fight=ledge,rig` checks that the wind stops and footsteps below the grating still sound.
+- `--fight=pillow,pillow_hits` compares the bare SMG with every level of Dead Man's Pillow, a friend's shot, a wall and a walker. The burst must stay distinct through the impacts.
 - `--fight=belly,mouth` checks all five belly hits in order or the throat strike, turn and withdrawal before the body lands.
 - `--fight=leech,face_slip` checks the leap, seal, bite and a single feeding loop. The loop must last across bites and stop when the player pulls the parasite off or loses the hold.
 - `--fight=glass_shot,elbow,return_inside,window` breaks a window with a shot, an elbow, an enemy and the falling player. A second shot through the hole must stay clear of glass.

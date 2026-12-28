@@ -413,7 +413,7 @@ const LEVELS := {
 	drag = -2.5, scramble = 0.5, crawl = -1.0, jostle = -5.0, tread = 4.5, fists = 5.0,
 	glove = -4.5, rail = -4.0, slide_hand = -12.0, rebuff = 2.0, struggle = -3.0,
 	gun_bow = 4.0, gun_crossbow = 6.5, gun_slug = 10.0, gun_choke = 10.0, gun_fan = 8.5, gun_switch = 7.5,
-	gun_pillow = 0.5, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
+	gun_pillow = -2.0, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
 	bellow = 4.0, defiance = 3.0, heave = 2.5,
 	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
@@ -732,6 +732,9 @@ static func recipes() -> Dictionary:
 		r[n] = []
 		for take in takes:
 			for shape: String in Shapes.ALL[n]:
+				if n == "gun_pillow":
+					r[n].append(Foley.pillow(shape))
+					continue
 				if n in LATCH:
 					r[n].append(Foley.latch(n))
 					continue
@@ -1685,6 +1688,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var rate := RATE >> 1 if voiced else RATE
 	# When each moment is, in samples. Never quite the same speed twice.
 	var stretch := 1.0 if loops else randf_range(0.94, 1.07)
+	stretch *= float(r.get("suppressor", 1.0))
 	var fine := r.has("fine")
 	var when := PackedInt32Array()
 	var t := 0.0
@@ -1767,6 +1771,8 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	return [out, rate]
 
 static func perform(r: Dictionary, out: PackedFloat32Array, rate: int, loops: bool) -> AudioStreamWAV:
+	if r.has("suppressor"):
+		Foley.suppress(out, rate)
 	if r.has("body"):
 		var body := layers(r.body.merged({rate = rate}, true)) # both at one speed, or the body plays too slow or too fast
 		if r.body.has("under"):

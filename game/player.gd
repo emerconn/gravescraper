@@ -1644,7 +1644,7 @@ func bullets(s: Dictionary) -> void:
 			if arena.crane:
 				arena.crane.shot(shot.what, shot.end, s.damage)
 			if i == 0 and not s.has("blast") and not shot.what.has_meta("target"):
-				get_tree().create_timer(0.085, false).timeout.connect(arena.play.bind("impact", shot.end)) # any sooner and the gun hides the impact
+				get_tree().create_timer(0.04 if s.has("hushed") else 0.085, false).timeout.connect(arena.play.bind("impact", shot.end, 1.0, s.get("hushed", 0.0) * 0.5))
 		if s.has("blast"):
 			arena.blast(shot.end, s.blast, s.damage, true, "meat" if shot.hits else "masonry" if shot.wall else "airburst")
 		if i < 4: # enough to see the spread
@@ -1660,7 +1660,7 @@ func bullets(s: Dictionary) -> void:
 	if struck:
 		arena.hud.hit_marker(headshot)
 		# A moment after the bang. The more the shot hurts, the deeper the sound.
-		land("headshot" if headshot else "hit", dealt.values().max())
+		land("headshot" if headshot else "hit", dealt.values().max(), s.get("hushed", 0.0))
 	if s.has("knock"):
 		var push := -camera.global_basis.z
 		for e in struck.keys():
@@ -1746,8 +1746,9 @@ func wade() -> void:
 		if absf(off.x) < 0.5 and absf(off.z) < 0.5 and off.y < 1 and b.linear_velocity.length() < flat.length() * 0.6:
 			b.apply_central_impulse((flat * 0.35 + Vector3.UP * 0.7) * b.mass)
 
-func land(sound: String, damage: int) -> void:
-	get_tree().create_timer(0.062, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12)))
+# The normal hit lands over the next quiet shot. Tuck the impact behind the bolt.
+func land(sound: String, damage: int, hushed := 0.0) -> void:
+	get_tree().create_timer(0.04 if hushed < 0 else 0.062, false).timeout.connect(arena.play.bind(sound, null, clampf(1.12 - damage * 0.0016, 0.72, 1.12), hushed))
 
 func ricochet(from, s: Dictionary, color: Color) -> void:
 	var at = from

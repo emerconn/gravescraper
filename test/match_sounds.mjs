@@ -155,7 +155,7 @@ function match([part, start = 0, secs = 1, voice = false]) {
 	x = x.subarray(Math.round(start * RATE));
 	if (x.length < 100) throw Error(`${part} is shorter than ${start} s`);
 	// A catch or a puncture can last a millisecond before a louder strike.
-	const fine = ['handgun', 'knife'].includes(only[1]);
+	const fine = ['handgun', 'knife', 'gun_pillow'].includes(only[1]);
 	const seen = start ? x.subarray(0, Math.round((fine ? secs : secs + 0.6) * RATE)) : x;
 	let top = seen.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 	const first = seen.findIndex(v => Math.abs(v) > top * (voice ? 0.05 : start ? 0.12 : 0.25));
@@ -179,7 +179,7 @@ function match([part, start = 0, secs = 1, voice = false]) {
 		fix(s.bass, want.bass, got.bass);
 	}
 	// A single noise draw overcorrects narrow bands and makes voices and outdoor reflections flutter.
-	if (voice || ['pant', 'rain', 'wind', 'thunder', 'strain', 'far', 'nuke'].includes(only[1]) || only[1].startsWith('gun_') && !['gun_freeze', 'gun_nail_gun'].includes(only[1])) s.bands = s.bands.map((row, b) => row.map((v, i) => {
+	if (voice || ['pant', 'rain', 'wind', 'thunder', 'strain', 'far', 'nuke'].includes(only[1]) || only[1].startsWith('gun_') && !['gun_freeze', 'gun_nail_gun', 'gun_pillow'].includes(only[1])) s.bands = s.bands.map((row, b) => row.map((v, i) => {
 		if (!voice && ts[i] < 0.018) return v;
 		const window = want.bands[b].slice(Math.max(0, i - 2), i + 3);
 		return Math.hypot(...window) / Math.sqrt(window.length) * 0.7;

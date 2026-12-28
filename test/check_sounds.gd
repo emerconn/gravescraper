@@ -38,7 +38,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -1003,6 +1003,27 @@ func encounter(a, which: String) -> bool:
 					goal.pull(i)
 			await create_timer(1.5).timeout
 			assert("current" in a.heard)
+		"pillow_hits":
+			stand_at(a, p, Vector3(18, 0, 16))
+			a.alive = 100
+			var wall: Vector3 = p.position - p.basis.z * 6
+			a.box(a.game, wall + Vector3.UP * 3, Vector3(8, 6, 1), null)
+			p.guns.assign([a.Guns.make("smg", 0, "pillow")])
+			p.equip(0)
+			await frames(40)
+			for target in ["impact", "hit"]:
+				if target == "hit":
+					var walker = dummy(a, p.position - p.basis.z * 3)
+					await frames(10)
+					aim(p, walker.position + Vector3.UP * 0.96)
+				a.heard.clear()
+				p.click = 0.05
+				await frames(23)
+				Input.action_press("shoot")
+				await frames(40)
+				Input.action_release("shoot")
+				await frames(51)
+				assert("gun_pillow" in a.heard and "gun_smg" not in a.heard and target in a.heard, str(a.heard.keys()))
 		"pillow":
 			# Same trigger and ammunition, then the fitted SMG at every level.
 			p.camera.rotation.x = 0.87
@@ -1021,11 +1042,12 @@ func encounter(a, which: String) -> bool:
 				assert(("gun_pillow" in a.heard) == (level >= 0))
 				assert(("gun_smg" in a.heard) == (level < 0))
 				await create_timer(0.87).timeout
+			assert(a.Sfx.bus("gun_pillow") == "World" and a.Sfx.all.gun_pillow.size() >= 4)
 			for take in a.Sfx.all.gun_pillow:
-				assert(take.get_length() < 0.07 * 0.86 * 0.95)
+				assert(take.get_length() < a.Guns.ALL.smg.delay * 0.86 * 0.95)
 			a.outside_shot("gun_pillow", p.position + Vector3(4, 1.3, -9), 1.0, 0.0, 42)
 			var friend = get_first_node_in_group("playing_gun_pillow_42")
-			assert(friend and friend.bus == "World")
+			assert(friend and friend.bus == "World" and friend.unit_size == 3.0)
 			await create_timer(0.5).timeout
 		"fits":
 			p.endless = false

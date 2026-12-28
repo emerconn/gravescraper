@@ -63,6 +63,7 @@
 	"pant": [["freesound/543243.", 1.54, 0.76], ["freesound/543243.", 2.6, 0.76], ["freesound/543243.", 3.66, 0.76]],
 	"gun_pistol": [["freesound/244138.", 0, 0.48]],
 	"gun_sawed_off": [["freesound/569309.", 0, 1.15]],
+	"gun_pillow": [["freesound/675677.", 0.031, 0.12], ["freesound/675677.", 0.794, 0.12]],
 	"gun_smg": [["gunshots/22%20Pistol", 0, 0.3], ["gunshots/22%20Pistol", 0.48, 0.3], ["gunshots/22%20Pistol", 0.88, 0.3]],
 	"gun_revolver": [["freesound/232750.", 0, 1.2], ["freesound/232750.", 2.35, 1.2], ["freesound/232750.", 4.25, 1.2]],
 	"gun_rifle": [["freesound/773867.", 0, 0.48], ["freesound/773868.", 0, 0.48]],
