@@ -1,6 +1,6 @@
 ---
 paths:
-  - "web/**"
+  - "server/**"
   - "build.sh"
   - "upload.sh"
   - "Dockerfile"
@@ -12,11 +12,11 @@ paths:
 - **The apps:** `./build.sh` exports the Mac app in Docker into `build/` of the same worktree, in some 8 seconds, and `FOR="Mac Windows Linux" ./build.sh` all three. The Mac app is signed by Godot without a certificate (`codesign=1`), which is enough inside `~/neldevsrc`, and not enough for a friend's Mac or Steam. The game starts in full screen, and FULL SCREEN and QUIT are in the player's grave.
 - **Command line:** what stands behind `--` is for the game: `Gravescraper -- --seed=1 --room=abcdefghjk "--cmd=god;floor 3"` (`option` in `arena.gd`). Without a window, for example to try the line to a friend: `--headless` in front of `--`.
 - **The workflow Build the game** builds the newest `main` on one Linux machine, keeps the three apps as artifacts for a week, and starts the Windows app on a Windows machine: a crash or an `ERROR` in the log makes the run red, and the picture of the screen is an artifact too.
-- **The server** is one Cloudflare Worker (`web/wrangler.jsonc`) at `emerconn.com/gravescraper`: the room where friends meet (`web/worker.js`), the room and the page for the phone of a friend who is the tower (`web/tower.js`, `web/tower.html`), and nothing else. The browser version is gone since 2026-12-27 (the user), and the old address leads to the game's page on GitHub.
-  - Nothing publishes the server automatically, so a change in `web/` does nothing until the server is published. Try the server here first: `npx wrangler@4.177.0 dev -c web/wrangler.jsonc`. To publish, put a workflow on a branch that runs `npx -y wrangler@4.177.0 deploy -c web/wrangler.jsonc` with the two `CLOUDFLARE_` secrets of the repo, and delete the branch and the run afterwards, because the user wants two workflows and no more. A new version waits up to a day for games that are going on.
+- **The server** (the folder was called `web` until 2026-12-27, but has nothing to do with a browser version) is one Cloudflare Worker (`server/wrangler.jsonc`) at `emerconn.com/gravescraper`: the room where friends meet (`server/worker.js`), the room and the page for the phone of a friend who is the tower (`server/tower.js`, `server/tower.html`), and nothing else. The browser version is gone since 2026-12-27 (the user), and the old address leads to the game's page on GitHub.
+  - Nothing publishes the server automatically, so a change in `server/` does nothing until the server is published. Try the server here first: `npx wrangler@4.177.0 dev -c server/wrangler.jsonc`. To publish, put a workflow on a branch that runs `npx -y wrangler@4.177.0 deploy -c server/wrangler.jsonc` with the two `CLOUDFLARE_` secrets of the repo, and delete the branch and the run afterwards, because the user wants two workflows and no more. A new version waits up to a day for games that are going on.
 - The server only lets the game and the phone's page in, so the game says `Origin: https://emerconn.com` (`from_page` in `net.gd`).
 - A room is a Durable Object, on the free plan: 100,000 requests a day, where 20 messages count as one, so about 7 hours a day of four people playing. Beyond that the room stops until the next day and costs nothing. The game goes on alone when the room is gone.
-- The tower's room (`web/tower.js`) counts towards the same limit: a phone gets four pictures a second and sends only what a finger does, so an hour of the tower's room is some 750 requests. Any person with the code can be the hand, one at a time, and the game proves to be the game with the secret the code is made from. The code is behind the `#` of the address, so no server is ever told the code with the page, and hanging up makes the code worthless.
+- The tower's room (`server/tower.js`) counts towards the same limit: a phone gets four pictures a second and sends only what a finger does, so an hour of the tower's room is some 750 requests. Any person with the code can be the hand, one at a time, and the game proves to be the game with the secret the code is made from. The code is behind the `#` of the address, so no server is ever told the code with the page, and hanging up makes the code worthless.
 - **The mixer runs at 48,000 Hz** (`driver/mix_rate`). At 24,000, as with Bluetooth headphones on a call, a low-pass filter set to 20,000 Hz squeals and then everything is silent until the player starts again.
 
 - **For friends who test the game:** `./upload.sh` in the main checkout builds all three apps and puts the apps on `emerconn.itch.io/gravescraper` (since 2026-12-27) with itch.io's own tool, butler, which the script fetches into `build/butler/`. The page is restricted: only a person with a key sees the page, and the user makes the keys (Edit game, Distribute, Download keys). An upload is a release to other people, so only upload when the user asks. `DRY=--dry-run ./upload.sh` sends nothing. Players only play together with the same `PROTOCOL` (`net.gd`), so after a change to a message friends need a new upload. On a Mac friends start the game through the itch.io app, or the Mac calls the game damaged.
@@ -26,4 +26,4 @@ paths:
 
 | File | What the file does |
 |---|---|
-| `web/worker.js` | The room where people who play together meet. |
+| `server/worker.js` | The room where people who play together meet. |

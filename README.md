@@ -35,6 +35,6 @@ open build/Gravescraper.app
 
 `./test.sh` runs every test, without a window.
 
-Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is built for all three systems. Friends meet on a small server at Cloudflare (`web/`).
+Built with [Godot](https://godotengine.org) 4.8. Every push to `main` is built for all three systems. Friends meet on a small server at Cloudflare (`server/`).
 
 Working on the code? Read [AGENTS.md](AGENTS.md), and for the part you change the part's note in [notes/](notes/).

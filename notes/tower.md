@@ -4,14 +4,14 @@ paths:
   - "game/stone_hand.gd"
   - "game/phone.gd"
   - "game/qr.gd"
-  - "web/tower.html"
-  - "web/tower.js"
+  - "server/tower.html"
+  - "server/tower.js"
   - "test/test_tower.gd"
 ---
 
 # A friend with a phone is the tower
 
-- **A friend is the tower** (`haunt.gd`; `arena.haunt`, null until the player invites a friend; `haunt door`, `haunt slap` and so on in the console does what a phone would, `haunt invite` opens the line): INVITE THE TOWER in the player's grave bends the headstone down to the player with a code cut into the stone, and the friend who scans the code gets `web/tower.html`: the player's floor from above, the player as a heart, and one finger. The tower works alone and with friends, because the tower's line has nothing to do with `coop.gd`: only the game that invited the tower has a line, decides everything (`ask`) and tells friends (`"haunt"`), and every machine shows the deeds separately (`begin`, then `do_` and the deed's name). There's one tower for each game: a friend's code that nobody used goes when a tower comes, and of two towers the lower number stays (`hear`). Rules to keep:
+- **A friend is the tower** (`haunt.gd`; `arena.haunt`, null until the player invites a friend; `haunt door`, `haunt slap` and so on in the console does what a phone would, `haunt invite` opens the line): INVITE THE TOWER in the player's grave bends the headstone down to the player with a code cut into the stone, and the friend who scans the code gets `server/tower.html`: the player's floor from above, the player as a heart, and one finger. The tower works alone and with friends, because the tower's line has nothing to do with `coop.gd`: only the game that invited the tower has a line, decides everything (`ask`) and tells friends (`"haunt"`), and every machine shows the deeds separately (`begin`, then `do_` and the deed's name). There's one tower for each game: a friend's code that nobody used goes when a tower comes, and of two towers the lower number stays (`hear`). Rules to keep:
   - A phone only says what a finger did, never what the touch does, and everything the phone says is checked. The game says back what really began and where the deed ends (`BEGAN`, `ENDS`), and only then does the page draw the deed.
   - Whatever the tower starts warns the player for about a second (`WARNS`), where the player can see and hear the warning, and has an answer. Most deeds are done by a hand of stone, and shooting the hand is always an answer: the hand lets go, and the phone goes black (`struck`). The first few times a paper tag says what to do (`lesson`, `prompt`). Never put the player's eyes inside a hand: the hand comes up in front of the player, on both sides of a door, and the player is thrown out from under the hand.
   - A deed costs blood (`COSTS`), which fills slowly over time. Fright pays more: `watch_you` sees whether the player turns round to a noise, runs or shoots at nothing. Noises are free, but each noise is weaker than the noise before, and after `LISTENS` noises the player doesn't listen for a while. The tower may laugh once for each time the tower bit or frightened the player.
@@ -33,5 +33,5 @@ paths:
 | `game/stone_hand.gd` | The tower's hand: out of floors, walls and ceilings, with a tag on the wrist. |
 | `game/phone.gd` | The line to the tower's phone: the code, the secret the code comes from, and what a message is. |
 | `game/qr.gd` | Makes the square code on the headstone. |
-| `web/tower.html` | The page on the phone of the friend who is the tower: one file, plain JavaScript on a canvas. |
-| `web/tower.js` | The room for a game and that phone. |
+| `server/tower.html` | The page on the phone of the friend who is the tower: one file, plain JavaScript on a canvas. |
+| `server/tower.js` | The room for a game and that phone. |

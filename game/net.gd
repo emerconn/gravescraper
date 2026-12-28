@@ -1,5 +1,5 @@
 extends RefCounted
-# The line to the others you play with: a room on Cloudflare (web/worker.js) that passes on what everybody sends. This only
+# The line to the others you play with: a room on Cloudflare (server/worker.js) that passes on what everybody sends. This only
 # carries messages; what the messages mean is in coop.gd. `us` is null when the player plays alone, and then nothing here costs anything.
 # `us` is static, so the line survives when everybody died and the game starts again.
 #

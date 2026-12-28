@@ -3,7 +3,7 @@ paths:
   - "game/coop.gd"
   - "game/net.gd"
   - "game/mate.gd"
-  - "web/worker.js"
+  - "server/worker.js"
   - "test/test_coop.gd"
 ---
 
@@ -30,6 +30,6 @@ paths:
 | File | What the file does |
 |---|---|
 | `game/coop.gd` | Playing together: who moves which zombie, what everybody is told, who's down, going up, joining, starting again. |
-| `game/net.gd` | The line to the others: one message from each player 20 times a second, through the room in `web/worker.js`. |
+| `game/net.gd` | The line to the others: one message from each player 20 times a second, through the room in `server/worker.js`. |
 | `game/mate.gd` | The other players as the player sees the other players, and how positions and turns are packed. |
-| `web/worker.js` | The room where people who play together meet. |
+| `server/worker.js` | The room where people who play together meet. |

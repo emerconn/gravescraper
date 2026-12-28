@@ -1,6 +1,6 @@
 extends Node3D
 # A friend plays the tower: the friend scanned the code on the player's headstone with a phone, sees this floor from above, and plays against
-# the player with one finger. arena.haunt is null until the player invites a friend. The line to the phone is phone.gd, the phone's page web/tower.html.
+# the player with one finger. arena.haunt is null until the player invites a friend. The line to the phone is phone.gd, the phone's page server/tower.html.
 #
 # What the tower can do costs blood (`blood`, up to FULL), which fills slowly without help, faster when a player is hurt, and at once when players
 # jump: when a noise makes the player turn round, run or shoot at nothing (`watch_you`). So listening, waiting and picking the moment pays:

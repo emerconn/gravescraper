@@ -1,6 +1,6 @@
 extends RefCounted
-# The line to the friend who is the tower: a friend with a phone who scanned the code on the player's headstone (web/tower.html). The line goes through
-# a separate room on Cloudflare (web/tower.js) with only the player and the tower inside, so the line works the same whether the player plays alone or
+# The line to the friend who is the tower: a friend with a phone who scanned the code on the player's headstone (server/tower.html). The line goes through
+# a separate room on Cloudflare (server/tower.js) with only the player and the tower inside, so the line works the same whether the player plays alone or
 # with friends. What comes in and what the messages do to the player is in haunt.gd; phone.gd carries the messages. `us` is null until the player invites a tower, and
 # static, so the line stays when the player has died and begins again.
 #
@@ -58,7 +58,7 @@ static func hang_up(taken := false) -> void:
 			us.socket.close()
 	us = null
 
-# web/tower.js does the same to see that the caller is really the game.
+# server/tower.js does the same to see that the caller is really the game.
 static func code_of(what: String) -> String:
 	var hashed := what.sha256_buffer()
 	var all := ""

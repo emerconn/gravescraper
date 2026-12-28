@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
 # Several players in one game: a process for each player, in real time, with a room between the players that works like the room
-# on Cloudflare (web/worker.js) but is slow. The first process also is the room. Each process writes down what the player there sees, and the first process compares.
+# on Cloudflare (server/worker.js) but is slow. The first process also is the room. Each process writes down what the player there sees, and the first process compares.
 # test/coop.sh starts the processes: ./test.sh, or SUITES=fight ./test.sh for one part
 
 const LATE := 0.07 # seconds a message needs to the room and on

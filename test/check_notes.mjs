@@ -1,5 +1,5 @@
 // The notes in notes/, which say how each part of the game works and why.
-//   node test/check_notes.mjs game/edge.gd web/tower.js    which notes the named files belong to: read the notes before you change a file
+//   node test/check_notes.mjs game/edge.gd server/tower.js    which notes the named files belong to: read the notes before you change a file
 //   node test/check_notes.mjs                              whether everything is in order (the suite `notes`)
 // Claude Code loads a note automatically when Claude Code opens a file in the note's `paths`, through .claude/rules, which is a link to notes/.
 // Codex reads only AGENTS.md automatically, and once got no more than the first 32 kB of 164, so AGENTS.md has to stay short.
@@ -12,7 +12,7 @@ process.chdir(root);
 // The same patterns Claude Code understands: ** any folders, * anything in one, {a,b} either.
 const pattern = p => RegExp('^' + p.replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\*\*\/?|\*|\{|\}|,/g, m => ({'*': '[^/]*', '{': '(?:', '}': ')', ',': '|'})[m] ?? '.*') + '$');
 const matches = (file, p) => pattern(p).test(file);
-const files = readdirSync('.').filter(f => statSync(f).isFile()).concat(...['game', 'web', 'test', '.github'].map(d => readdirSync(d, {recursive: true}).map(f => `${d}/${f}`)));
+const files = readdirSync('.').filter(f => statSync(f).isFile()).concat(...['game', 'server', 'test', '.github'].map(d => readdirSync(d, {recursive: true}).map(f => `${d}/${f}`)));
 const notes = readdirSync('notes').filter(f => f.endsWith('.md')).map(f => {
 	const text = readFileSync('notes/' + f, 'utf8');
 	const head = text.match(/^---\npaths:\n((?:  - ".+"\n)+)---\n/);
