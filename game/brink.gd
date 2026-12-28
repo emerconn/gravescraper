@@ -9,6 +9,7 @@ extends RefCounted
 # enemy.gd calls `step` instead of the enemy's own step, through `upset`. Friends see the state in the zombie's pose, and the player who pushes the zombie has the zombie from then on.
 
 const Arena := preload("res://game/arena.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const WHO := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"] # a brute has another way of falling off
 const NEAR := 1.4 # metres from the zombie to the edge
 const LAMP := 0.8 # metres the zombie keeps from a lamp on the parapet
@@ -695,7 +696,7 @@ func lets_go() -> void:
 	ends()
 	if mood == "lands" or mood == "hops" and t < HOP * 0.5 or who.kick.dot(out) < -1: # such a blow takes the zombie the other way
 		return
-	who.slips_through(BLIND)
+	Ragdoll.slips_through(who, BLIND)
 
 # --- Zombies that see the fall ---
 

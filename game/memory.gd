@@ -14,6 +14,7 @@ const Bodies := preload("res://game/bodies.gd")
 const Wreck := preload("res://game/wreck.gd")
 const Shop := preload("res://game/shop.gd")
 const Vigil := preload("res://game/vigil.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const Wounds := preload("res://game/wounds.gd")
 const MOST := 40 # floors. The player runs back down through all 40
 const DEAD := 14 # who lay there
@@ -761,7 +762,7 @@ func rain(site: Node) -> void:
 func wake_one(e: Enemy) -> void:
 	for piece in e.pieces:
 		if piece.has("on") and piece.has("part") and piece.on < e.pieces.size() and e.pieces[piece.on].has("part"):
-			piece.link = e.join(piece.part, e.pieces[piece.on].part, piece.pivot, piece.bend)
+			piece.link = Ragdoll.join(e, piece.part, e.pieces[piece.on].part, piece.pivot, piece.bend)
 	for b in e.parts:
 		b.linear_velocity = Vector3.ZERO
 		b.angular_velocity = Vector3.ZERO

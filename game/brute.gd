@@ -287,7 +287,7 @@ func launch(dir: Vector3, power: float) -> void:
 	var walled: bool = not arena.ray(chest_high, chest_high + over * 1.8, Arena.WORLD).is_empty()
 	toss = over * (6.5 if walled else 3.5) # over the parapet, or down a gap and not across the gap
 	shove(toss + Vector3.UP * (6.8 if walled else 3.0))
-	slips_through(0.35) # the brute is leaning into the parapet, which would hold the brute back
+	Ragdoll.slips_through(self, 0.35) # the brute is leaning into the parapet, which would hold the brute back
 
 # Four tons with jets came at the brute: the brute's feet leave the floor and the brute comes down flat on the back (mech.gd). Enemies behind the brute fall too.
 func bowled(way: Vector3) -> void:
@@ -297,7 +297,7 @@ func bowled(way: Vector3) -> void:
 	way = (way * Vector3(1, 0, 1)).normalized()
 	unearth()
 	limp()
-	end_flight()
+	Ragdoll.end_flight(self)
 	held = 0
 	soft = false
 	toss_time = 0

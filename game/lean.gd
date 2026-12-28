@@ -13,6 +13,7 @@ extends RefCounted
 # seasick. The view movement slider makes the horizon lean less. The slope stays just as steep.
 
 const Arena := preload("res://game/arena.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const FALLS := 18.0 # how fast people do, in m/s² (player.gd)
 # From how many degrees each kind of body starts to slide
 const LOOSE := 3.5 # empty shells, heads, pipes; and blood runs
@@ -262,7 +263,7 @@ func start(e: Node3D) -> void:
 	if e.casting >= 0:
 		e.stop_casting()
 	if e.rouse:
-		e.end_rouse()
+		Ragdoll.end_rouse(e)
 	e.getting_up = 0
 	e.reeling = 0
 	e.strike = 9.0

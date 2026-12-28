@@ -14,13 +14,13 @@ const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Innards := preload("res://game/innards.gd")
 const Boss := preload("res://game/boss.gd")
-const GetUp := preload("res://game/getup.gd")
 const Brink := preload("res://game/brink.gd")
 const Burrow := preload("res://game/burrow.gd")
 const Headlong := preload("res://game/headlong.gd")
 const Scars := preload("res://game/scars.gd")
 const Wounds := preload("res://game/wounds.gd")
 const Blades := preload("res://game/blades.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from the thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -61,8 +61,6 @@ const BRUTE := {size = 1.32, wind_up = 0.72, tough = 0.55, rage = 0.4, fast = 2.
 const FREEZE_TIME := 5.0
 const HELD_TIME := 4.0
 const LOSE := [0.35, 0.45, 0.65, 0.6, 0.65, 0.6, 0.4, 0.6, 0.5, 0.6, 0.5, 0.6, 0.6, 0.5, 0.5] # a part is lost below this share of the part's own health; same order as pieces
-const TOSS_TIME := 0.5 # a throw keeps pushing this long, so the zombie gets over the edge
-const FLUNG := 38.0 # how fast the gravity gun throws zombies, in m/s
 const BODY_TIME := 16.0 # how long the dead lie around
 const FALL := 6.0 # this far below the floor counts as thrown off the roof
 const OVERKILL := 1.2 # this many times the zombie's full health in a quarter second blows the zombie apart
@@ -80,8 +78,6 @@ const PULL := 0.54 # share of a crawler's stroke that the hand is on the ground
 const CLING := 0.25 # a body shot that would kill has this chance to take the legs instead
 const LOST := 20.0 # seconds without seeing the player or getting any nearer before the zombie tries another grave
 const WEDGED := {frees = 2.5, digs = 8.0} # seconds alive and limp: then nothing solid holds the zombie any more, and then the zombie goes under
-
-static var slammed := -99 # the physics frame the last one was dragged into a wall
 
 var arena: Node3D
 # When several play together (coop.gd)
@@ -1177,7 +1173,7 @@ func goes_under(at: Vector3) -> void:
 func recovers_fully() -> void:
 	limp() # which ends nearly everything there is
 	if parts:
-		gather()
+		Ragdoll.gather(self)
 	taken_over()
 	for i in own if pieces.size() >= own else 0:
 		if not pieces[i].has("gone"):
@@ -1848,7 +1844,7 @@ func swept(way: Vector3) -> void:
 		kick = Vector3.ZERO
 	held = 0
 	toss_time = 0
-	end_flight()
+	Ragdoll.end_flight(self)
 	hurt(max_health * 4)
 	if parts and not torch:
 		shove(kick) # the zombie may have been in the air already
@@ -1985,107 +1981,6 @@ func unearth() -> void:
 		below = 0
 		position.y = ground
 
-# The zombie's muscles let go: every body part becomes a physical object.
-func limp(joined := true) -> void:
-	if torch:
-		arena.hush(fire_cry)
-	if parts:
-		return
-	if burrow:
-		burrow.ends()
-	if rope:
-		arena.crane.off_rope(self)
-	if clutch:
-		clutch.let_go(false)
-	if casting >= 0:
-		stop_casting()
-	hull.disabled = true
-	dying = 0
-	toppling = 0
-	getting_up = 0
-	if rouse:
-		rouse.lets_go()
-		rouse = null
-	pinned = 0
-	for piece in pieces:
-		if piece.has("gone") or piece.has("fixed"):
-			continue
-		var node: Node3D = piece.node
-		piece.rest = node.transform
-		var b := RigidBody3D.new()
-		b.top_level = true
-		b.mass = piece.mass
-		b.continuous_cd = true # or fast parts go through walls
-		b.angular_damp = 0.6
-		b.collision_layer = Arena.ENEMY if health > 0 else Arena.DEAD
-		b.collision_mask = Arena.SOLID | Arena.ROOF
-		if parts.is_empty(): # only torsos bump into each other, which is enough and much cheaper
-			b.collision_layer |= Arena.BODY
-			b.collision_mask |= Arena.BODY
-		b.set_meta("zombie", self)
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		var box := Gore.bounds(piece)
-		shape.shape.size = box.size * size
-		b.add_child(shape)
-		var at: Transform3D = piece.mesh.global_transform
-		b.transform = Transform3D(at.basis.orthonormalized(), at * box.get_center()) # everything before the part is in the world, or each change costs again
-		b.linear_velocity = velocity
-		b.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
-		piece.pivot = at * piece.hinge
-		add_child(b)
-		node.reparent(b)
-		parts.append(b)
-		piece.part = b
-	if joined:
-		for piece in pieces:
-			if piece.has("on") and piece.has("part") and pieces[piece.on].has("part"):
-				piece.link = join(piece.part, pieces[piece.on].part, piece.pivot, piece.bend)
-	passes = -1.0
-	limp_for = 0.0
-	if vaults: # half over an edge, with the edge between the arms and the legs
-		vaults = Vector3.ZERO
-		slips_through()
-	if stake:
-		stake.let_go()
-	if upset:
-		upset.lets_go()
-	if volts:
-		volts.went_limp()
-
-# Nothing solid holds the zombie for so long, and after that until the zombie is out of everything. An enemy that goes limp with one half on either side of a
-# parapet hangs there by the joints for good, alive, where the player can't find the enemy, and the floor never ends. So use this function for any enemy that goes
-# over an edge, and never give the enemy's parts the collisions back by the clock.
-func slips_through(least := 0.0) -> void:
-	passes = least
-	for b in parts:
-		b.collision_mask = 0
-
-# Is the zombie clear of everything solid? Over a floor always, or the zombie would sink into the floor.
-func gets_out() -> bool:
-	var torso := parts[0]
-	if not arena.ways.off_edge(position) and arena.ray(torso.position, torso.position + Vector3.DOWN * 2.5, Arena.SOLID | Arena.ROOF):
-		return true
-	var ask := PhysicsShapeQueryParameters3D.new()
-	ask.collision_mask = Arena.SOLID | Arena.ROOF
-	for piece in pieces:
-		if not piece.has("part"):
-			continue
-		var b: RigidBody3D = piece.part
-		ask.shape = b.get_child(0).shape
-		ask.transform = b.transform.scaled_local(Vector3.ONE * 0.85) # the part may touch the wall
-		if get_world_3d().direct_space_state.intersect_shape(ask, 1):
-			return false
-		if piece.has("on") and pieces[piece.on].has("part") and arena.ray(b.position, pieces[piece.on].part.position, ask.collision_mask): # or hang on the other side of the wall
-			return false
-	return true
-
-func is_solid_again() -> void:
-	passes = -1.0
-	for b in parts:
-		b.collision_mask |= Arena.SOLID | Arena.ROOF
-	parts[0].collision_mask |= Arena.BODY
-
 # The zombie has slipped and fallen, or slid over the edge (lean.gd).
 func goes_limp() -> void:
 	remove_meta("goes")
@@ -2096,21 +1991,6 @@ func goes_limp() -> void:
 	limp()
 	thrown = true
 	resting = 0
-
-func join(b: RigidBody3D, to: RigidBody3D, at: Vector3, bend: float) -> Joint3D:
-	var j := ConeTwistJoint3D.new()
-	j.top_level = true
-	j.swing_span = bend
-	j.twist_span = 0.4
-	# The joint's x axis runs down the limb.
-	var along := (b.global_position - at).normalized()
-	var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
-	j.transform = Transform3D(Basis(along, side, along.cross(side)), at)
-	j.node_a = NodePath("../" + to.name) # all the joints hang on this zombie
-	j.node_b = NodePath("../" + b.name)
-	add_child(j)
-	joints.append(j)
-	return j
 
 func shove(speed_now: Vector3) -> void:
 	if health <= 0 and not arena.quiet and not follows:
@@ -2135,232 +2015,13 @@ func loses_hold(way: Vector3) -> void:
 		b.linear_velocity += over.cross(b.global_position - parts[0].global_position) + random_direction() * 1.6
 	arena.play_for_all("wall_cry", position + Vector3.UP, throat)
 
-func launch(dir: Vector3, power: float) -> void:
-	if clinging:
-		arena.debt.hit(self, 1, false, dir.normalized() * power)
-		return
-	if boss or health <= 0 and rising > 0:
-		return
-	if kind == "brute" and health > 0 and power < 20 and not parts: # a brute takes a harder push
-		stagger(dir, power)
-		return
-	unearth()
-	limp()
-	held = 0
-	soft = false
-	thrown = health > 0
-	resting = 0
-	end_flight()
-	met = [self]
-	dir.y = 0
-	toss = dir.normalized() * power
-	toss_time = TOSS_TIME if power > 0 else 0.0
-	shove(toss + Vector3.UP * minf(power * 0.6, 9))
-	parts[0].angular_velocity = random_direction() * randf_range(2, 9)
-
-# By the gravity gun: straight to each point in turn, and the zombie doesn't stop for any enemy on the way.
-# solid: the last point is on a floor or a wall. Otherwise the zombie goes on if no enemy is there. eye: where the player is aiming from, to
-# find a way around the obstacle the zombie floats behind.
-func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> void:
-	unearth()
-	limp()
-	if not parts: # a parasite or a crow, all in one piece
-		var time := maxf(position.distance_to(points[0]) / FLUNG, 0.05)
-		launch(Vector3.FORWARD, 0)
-		velocity = (points[0] - position) / time + Vector3.UP * 9 * time # makes up for falling
-		impact = power
-		return
-	held = 0
-	resting = 0
-	thrown = health > 0
-	impact = power
-	soft = false
-	ram = maxi(power / 2, 1)
-	met = [self]
-	lands = solid
-	detours = 0
-	if passes >= 0:
-		is_solid_again()
-	head_for(arena.ways.way_past(parts[0].position, points, solid, eye) if eye != null else points.duplicate())
-	for b in parts:
-		b.freeze = false # nailed to something
-		b.collision_layer &= ~Arena.BODY # zombies behind the thrown zombie would get stuck on the parts
-		b.collision_mask &= ~Arena.BODY
-		if not solid and b != parts[0]: # off the roof: an arm that catches on a corner would hold the zombie back
-			b.collision_mask = 0
-		b.linear_velocity = toss
-		b.sleeping = false
-	parts[0].angular_velocity = random_direction() * randf_range(4, 12)
-
-func head_for(points: Array) -> void:
-	goals = points
-	stuck = 0
-	toss = parts[0].position.direction_to(goals[0]) * FLUNG
-	toss_time = 0.3 # and 0.3 is more than the flight needs
-	var from := parts[0].position
-	for at: Vector3 in goals:
-		toss_time += from.distance_to(at) / FLUNG
-		from = at
-
-func end_flight() -> void:
-	if goals:
-		goals = []
-		if not lands and not goes_down and parts: # an arm may be in the wall by now, and the zombie would hang there by the arm. The chest is as solid as ever
-			passes = 0.0
-
-func fly(delta: float) -> void:
-	var torso := parts[0]
-	var way := toss.normalized()
-	toss_time -= delta
-	stuck = stuck + 1 if torso.linear_velocity.dot(way) < toss.length() * 0.25 else 0 # the zombie's own limbs can hold the zombie back for a moment
-	if toss_time <= 0 or stuck > 2 or arena.ray(torso.position, torso.position + way * 0.6, Arena.WORLD): # something is in the way
-		if not lands and (goals.size() > 1 or not arena.is_roof(goals[0])) and way.y < 0.9 and toss_time > 0 and detours < 4: # leaving, and not going up already
-			detours += 1 # a zombie lay on the parapet once and tried forever, and the floor never ended
-			var out: Vector3 = arena.ways.off_edge(position)
-			head_for(arena.ways.over_top(torso.position, goals) if not out else [torso.position + out.normalized() * 0.8 + Vector3.UP * 0.5] + goals)
-		else:
-			crash(way)
-			return
-	var to: Vector3 = goals[0] - torso.position
-	if to.length() < 0.25:
-		if goals.size() == 1:
-			end_flight()
-			toss_time = 0
-			if lands or arena.near(position, 1.7).any(func(e) -> bool: return e != self and e in met):
-				crash(way)
-			else: # nothing there, so the zombie goes on
-				shove(way * FLUNG)
-				speed_before = way * FLUNG
-			return
-		goals.pop_front()
-		to = goals[0] - torso.position
-	toss = to.limit_length(FLUNG * delta) / delta
-	torso.linear_velocity = toss
-	if randf() < 0.4:
-		arena.burst(torso.position, Arena.BLOOD, 8, 0.08).fastest = 3
-
-# A thrown zombie knocks down every zombie in the way, once each. With Dominoes the zombies that were hit fly on, into the next zombie.
-func run_over(at: Vector3, reach: float, way: Vector3) -> void:
-	for e in arena.near(at, reach):
-		if e in met or e.rising > RISE * 0.6 or e.thrown or e.clutch:
-			continue
-		met.append(e)
-		arena.play("plough", e.position, 1.1)
-		arena.spray(e.middle(), (way + Vector3.UP * 0.4).normalized(), 2.0)
-		e.hurt(ram if ram else 60)
-		if e.rising > 0: # still halfway in the grave
-			continue
-		if e.boss or e.kind == "brute":
-			e.stagger(way, 12)
-			continue
-		var after = null
-		if arena.has("dominoes"):
-			after = arena.player.shots.nearest(e.position, 9, [e] + get_tree().get_nodes_in_group("enemies").filter(func(o) -> bool: return o.thrown or o.rising > 0))
-		if after:
-			arena.later.push_front([e.get_instance_id(), "throw_to", [[after.position + Vector3.UP * (0.5 if after.crawling else 1.1)], (ram if ram else 60) * 2, false]])
-		else:
-			arena.later.push_front([e.get_instance_id(), "launch", [way + random_direction() * 0.5, 7]])
-
-# The end of a throw: the zombie stops dead, and whatever the zombie hit gives way.
-func crash(way: Vector3) -> void:
-	var torso := parts[0]
-	var hit: Dictionary = arena.ray(torso.position - way * 0.5, torso.position + way * 1.5, Arena.WORLD)
-	if not hit: # skimming the floor
-		hit = arena.ray(torso.position, torso.position + Vector3.DOWN * 0.9, Arena.SOLID)
-	var out: Vector3 = hit.normal if hit else Vector3.UP
-	arena.stains.crater(hit.get("position", torso.position), out, way, not hit.is_empty())
-	if hit and absf(out.y) < 0.55: # the wall remembers the body
-		arena.holes.shot(hit.position - out * 0.05, 0.42 * size, way)
-	if absf(out.y) < 0.55:
-		arena.play_for_all("body_wall", hit.position, 0.87, 1)
-	else:
-		arena.play("crater", hit.get("position", torso.position), 0.91)
-	end_flight()
-	toss_time = 0
-	if gear:
-		gear.slams()
-	run_over(torso.position + Vector3.DOWN * 0.9, 2.1, way)
-	arena.later.append([get_instance_id(), "smash", [impact]])
-	impact = 0
-	ram = 0
-	for b in parts:
-		b.linear_velocity = out * randf_range(1.5, 4) + random_direction() * 1.5
-	torso.collision_layer |= Arena.BODY
-	torso.collision_mask |= Arena.BODY
-	speed_before = torso.linear_velocity
-
-# Dragged into a wall by a chain. Some zombies leave a crater, zombies right behind only a stain.
-func slam_into(way: Vector3) -> void:
-	var hit: Dictionary = arena.ray(parts[0].position - way * 0.3, parts[0].position + way * 1.2, Arena.WORLD)
-	if not hit:
-		return
-	if Engine.get_physics_frames() - slammed > 7:
-		slammed = Engine.get_physics_frames()
-		arena.stains.crater(hit.position, hit.normal, way, true)
-		arena.play_for_all("body_wall", hit.position, 0.95)
-	else:
-		arena.play("collision", hit.position, 0.9)
-		arena.spray(hit.position + hit.normal * 0.2, (way.bounce(hit.normal) + hit.normal).normalized(), 2.5)
-		for i in 3:
-			arena.splat(hit.position + random_direction() * 0.4 * (Vector3.ONE - hit.normal.abs()), hit.normal, randf_range(0.6, 1.3))
-	for b in parts:
-		b.linear_velocity = hit.normal * randf_range(0.5, 2) + random_direction()
-	speed_before = Vector3.ZERO
-
-# What the wall does to the zombie. The zombie bursts a moment later, because there are rarely fewer than two zombies on the chain.
-func smash(hurts: int) -> void:
-	var was_alive := health > 0
-	hurt(hurts)
-	recent = 0 # or the zombie would burst right now
-	if health > 0:
-		return
-	if was_alive:
-		shove(Vector3.UP * 2)
-	if not burst and hurts >= max_health * OVERKILL:
-		arena.later.append([get_instance_id(), "blow_apart", [0.65]])
-
-# Thrown at you by another one.
-func hurl(speed_now: Vector3, hurts: int) -> void:
-	held = 0
-	end_flight()
-	toss_time = 0
-	resting = 0
-	thrown = health > 0
-	hurled = hurts
-	impact = max_health / 4 if health > 0 else 0
-	for b in parts:
-		b.linear_velocity = speed_now
-		b.angular_velocity = random_direction() * 5
-		b.sleeping = false
-	speed_before = speed_now
-
-func grab(at: Vector3) -> void:
-	if boss:
-		slow = HELD_TIME
-		return
-	unearth()
-	limp()
-	touched = HELD_TIME + 2.5
-	follows = false
-	held = HELD_TIME
-	thrown = true
-	end_flight()
-	ram = 0
-	resting = 0
-	held_at = at
-	spin = random_direction() * randf_range(1.5, 8)
-	orbit = random_direction() * randf_range(0.6, 2.2)
-	orbit_axis = random_direction()
-	orbit_speed = randf_range(0.6, 3) * [-1, 1].pick_random()
-	shove(Vector3.UP * randf_range(2, 5)) # not all at once
-
 func tumble(delta: float) -> void:
 	var torso := parts[0]
 	position = torso.position + Vector3.DOWN * 0.9 * size
 	if passes >= 0:
 		passes = maxf(passes - delta, 0)
-		if passes == 0 and gets_out():
-			is_solid_again()
+		if passes == 0 and Ragdoll.gets_out(self):
+			Ragdoll.is_solid_again(self)
 	limp_for = limp_for + delta if health > 0 and held <= 0 and not goals and toss_time <= 0 and not goes_down and arena.lean.far <= 0 else 0.0
 	if limp_for > WEDGED.digs and not arena.ways.off_edge(position): # the zombie can't get up, whatever the reason. A zombie that hangs over the edge falls
 		recovers_fully()
@@ -2372,9 +2033,9 @@ func tumble(delta: float) -> void:
 			arena.shell.burst_through(torso.position, torso.position + torso.linear_velocity * delta)
 	bowls -= delta
 	if held <= 0 and torso.linear_velocity.length() > 6 and (ram or bowls > 0 or thrown and arena.has("dominoes")):
-		run_over(position, 1.5 if ram else 1.9, torso.linear_velocity.normalized())
+		Ragdoll.run_over(self, position, 1.5 if ram else 1.9, torso.linear_velocity.normalized())
 	if goals:
-		fly(delta)
+		Ragdoll.fly(self, delta)
 		return
 	if soft and health > 0:
 		Headlong.flies(self)
@@ -2399,7 +2060,7 @@ func tumble(delta: float) -> void:
 		if dragged and arena.ray(torso.position, torso.position + toss.normalized() * 0.8, Arena.WORLD):
 			dragged = false
 			toss_time = 0
-			slam_into(toss.normalized())
+			Ragdoll.slam_into(self, toss.normalized())
 			return
 		Arena.Sfx.play_wall_hit(self, torso, toss)
 		torso.linear_velocity = Vector3(toss.x, torso.linear_velocity.y, toss.z)
@@ -2424,7 +2085,7 @@ func tumble(delta: float) -> void:
 		meets_wall(speed_before.normalized())
 	var hit := stopped or speed_before.y < -2.5 and torso.linear_velocity.y > -0.5
 	if hit and ram and not soft:
-		crash(speed_before.normalized())
+		Ragdoll.crash(self, speed_before.normalized())
 		return
 	if stopped and soft:
 		soft = false
@@ -2458,64 +2119,11 @@ func tumble(delta: float) -> void:
 	var out: Vector3 = arena.ways.off_edge(position)
 	if out:
 		if limp_for > WEDGED.frees: # part of the zombie is in the stone
-			slips_through(0.5)
+			Ragdoll.slips_through(self, 0.5)
 		shove(out.normalized() * 4 + Vector3.UP * 3)
 		resting = 0
 		return
-	stand()
-
-# The opposite of limp: the parts stop being physical objects, wherever the parts are.
-func gather() -> void:
-	velocity = parts[0].linear_velocity
-	for i: int in [HIPS] + range(pieces.size()): # what others hang from comes first
-		var piece := pieces[i]
-		if piece.has("part"):
-			piece.node.reparent(piece.home)
-			piece.erase("part")
-			piece.erase("link")
-	for b in parts:
-		b.queue_free()
-	for j in joints:
-		j.queue_free()
-	parts.clear()
-	joints.clear()
-
-func end_rouse() -> void:
-	rouse.lets_go()
-	rouse = null
-	getting_up = 0
-	for i in own:
-		if i != HIPS:
-			pieces[i].node.position = pieces[i].at
-
-# The zombie gets up (getup.gd). With a time, the body parts only swing back into place for so long.
-func stand(time := 0.0) -> void:
-	var floor_hit: Dictionary = arena.ray(parts[0].position, parts[0].position + Vector3.DOWN * 6, Arena.SOLID | Arena.ROOF) # so far down, because the zombie may hang over the edge of a hole in the ceiling
-	if not floor_hit: # the zombie hangs in the edge of the floor, right under the player
-		slips_through()
-		return
-	if arena.shell and floor_hit.collider == arena.shell.roof: # the zombie lies on top of the ceiling, where the player would never find the zombie
-		arena.shell.drop(arena.cell_of(floor_hit.position), Vector3(0.01, -1, 0))
-		resting = 0
-		return
-	set_hull()
-	if time > 0:
-		position = floor_hit.position
-	else:
-		rouse = GetUp.new(self, floor_hit.position)
-	gather() # after moving, so the parts stay where the parts lie
-	velocity = Vector3.ZERO
-	if time > 0:
-		standing = create_tween().set_parallel()
-		for piece in pieces:
-			if not piece.has("gone"):
-				standing.tween_property(piece.node, "transform", piece.get("rest", piece.node.transform), time)
-	hull.disabled = false
-	thrown = false
-	soft = false
-	ram = 0
-	getting_up = maxf(time, 0.01)
-	think = 0
+	Ragdoll.stand(self)
 
 # --- Raised by a necromancer ---
 
@@ -2573,7 +2181,7 @@ func rise_again() -> void:
 	left = BODY_TIME
 	arena.alive += 1
 	usual_eyes()
-	stand(0.0 if keeps else 0.3) # a body that lay there all this time gets up by hand and foot
+	Ragdoll.stand(self, 0.0 if keeps else 0.3) # a body that lay there all this time gets up by hand and foot
 	keeps = false
 	if arena.coop:
 		arena.coop.back(self)
@@ -2787,3 +2395,19 @@ func part_ways(off: Vector3, normal: Vector3, way: Vector3, fast: float) -> void
 
 func gash(plane: Plane, way: Vector3) -> void:
 	Blades.gash(self, plane, way)
+
+# ragdoll.gd
+func limp(joined := true) -> void:
+	Ragdoll.limp(self, joined)
+
+func launch(dir: Vector3, power: float) -> void:
+	Ragdoll.launch(self, dir, power)
+
+func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> void:
+	Ragdoll.throw_to(self, points, power, solid, eye)
+
+func smash(hurts: int) -> void:
+	Ragdoll.smash(self, hurts)
+
+func grab(at: Vector3) -> void:
+	Ragdoll.grab(self, at)

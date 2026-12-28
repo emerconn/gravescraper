@@ -18,6 +18,7 @@ const Gore := preload("res://game/gore.gd")
 const Orb := preload("res://game/orb.gd")
 const Club := preload("res://game/club.gd")
 const Wounds := preload("res://game/wounds.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const KINDS := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"] # nobody holds a brute like that
 const FAR := 0.86 # metres from the player's eyes to the zombie's neck: as far as an arm goes
 const TOES := 0.09 # the player holds the zombie up that far, so the zombie stands on tiptoe
@@ -214,7 +215,7 @@ func tip(e: CharacterBody3D) -> void:
 	for b: RigidBody3D in e.parts:
 		b.linear_velocity = ahead() * (0.8 + 3.2 * clampf((b.position.y - me.position.y) / 1.5, 0, 1)) + Vector3.UP * 4.7 # the zombie's head goes first
 	if e.parts:
-		e.slips_through(0.5)
+		Ragdoll.slips_through(e, 0.5)
 		e.parts[0].angular_velocity = me.basis.x * -5
 
 # Whether there's an edge right in front of the player, and only a parapet before the edge.

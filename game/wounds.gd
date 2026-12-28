@@ -8,6 +8,7 @@ const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Gore := preload("res://game/gore.gd")
 const Innards := preload("res://game/innards.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const Scars := preload("res://game/scars.gd")
 
 # Each part but the torso has this chance to come off, whole or in bits.
@@ -344,7 +345,7 @@ static func lose(e: Enemy, i: int) -> void:
 	elif i in [2, 4, Enemy.HIPS, 7, 9]:
 		if e.rouse: # the zombie was getting up. The parts still on the floor stay there
 			e.crawling = e.crawling or not e.rouse.old_hull.is_empty()
-			e.end_rouse()
+			Ragdoll.end_rouse(e)
 		if not e.crawling and not e.parts and e.health > 0 and e.rising <= 0 and not e.clutch:
 			e.toppling = Enemy.TOPPLE
 			e.lame_side = 1.0 if i in [4, 9] else -1.0 if i != Enemy.HIPS else [-1.0, 1.0].pick_random()

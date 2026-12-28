@@ -19,6 +19,7 @@ const Holds := preload("res://game/holds.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Club := preload("res://game/club.gd")
 const Wounds := preload("res://game/wounds.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 # Whose arms go on. blows: how many blows a whole arm lasts. big: times as big as on the owner. hurts: a blow, times toughness. stiff: how fast the arm
 # goes where the player wants the arm, and damp: how little the arm swings after that.
 const WAYS := {
@@ -1343,7 +1344,7 @@ func knocks_away(e: Node3D, out: Vector3, far: bool) -> void:
 	e.shove(out * fast + Vector3.UP * high)
 	e.kick = Vector3.ZERO
 	if far: # no part of the enemy catches on the parapet
-		e.slips_through(0.45)
+		Ragdoll.slips_through(e, 0.45)
 	e.impact = e.max_health
 	var id: int = e.get_instance_id()
 	me.get_tree().create_timer(0.1, false).timeout.connect(func() -> void: # and every enemy that stands behind goes over like a skittle

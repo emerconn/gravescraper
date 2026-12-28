@@ -4,6 +4,7 @@ extends SceneTree
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
 const Brink := preload("res://game/brink.gd")
+const GetUp := preload("res://game/getup.gd")
 const Wounds := preload("res://game/wounds.gd")
 
 var failed := false
@@ -2380,7 +2381,7 @@ func gets_up() -> void:
 			for i in 60 * 9:
 				await physics_frame
 				if e.rouse:
-					ways[e.rouse.keys[0] == e.GetUp.SUPINE] = true
+					ways[e.rouse.keys[0] == GetUp.SUPINE] = true
 					secs += 1.0 / 60
 					var now := [1, 8, 10, 7, 9].map(func(k: int) -> Vector3: return e.pieces[k].mesh.global_position if not e.pieces[k].has("gone") else Vector3.ZERO)
 					if was:

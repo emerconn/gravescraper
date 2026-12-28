@@ -64,7 +64,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [outside](notes/outside.md) | Everything outside: the city, lightning, the KABOOM and the street. And how all colours come out | `city` `clouds` `bolt` `kaboom` `burnt` `street` `topple` `film` |
 | [edge](notes/edge.md) | The edge of the tower: hanging, leaning out, pushing enemies over, and enemies who climb back up | `edge` `tread` `wrist` `ledge` `brink` `peer` `debt` `strewn` `hook` |
 | [falling](notes/falling.md) | Dying, falling, and flying through the air | `last` `hauler` `facade` `fall` `flight` |
-| [zombies](notes/zombies.md) | Zombies: bodies, how zombies move and die, and what throws zombies | `enemy` `wounds` `blades` `bodies` `faces` `tint` `gore` `gush` `innards` `getup` `sidestep` `headlong` `bulk` `brute` `shock` |
+| [zombies](notes/zombies.md) | Zombies: bodies, how zombies move and die, and what throws zombies | `enemy` `wounds` `blades` `ragdoll` `bodies` `faces` `tint` `gore` `gush` `innards` `getup` `sidestep` `headlong` `bulk` `brute` `shock` |
 | [kinds](notes/kinds.md) | Parasites, crows, the bloated, gargoyles, spitters, summoners and necromancers | `leech` `stab` `maw` `crow` `flock` `floater` `downpour` `gargoyle` `rites` `revival` `feud` `orb` |
 | [heap](notes/heap.md) | Limbs you shoot off crawl to a grave, and the heap climbs out of the grave | `rest` `heap` |
 | [carriers](notes/carriers.md) | Enemies who wear what you want: the warhead, the belts, the axe, and the weapon stuck in a boss | `carrier` `gear` `warhead` `belts` `axe` `prize` |

@@ -9,6 +9,7 @@ extends RefCounted
 # the turn is part of the zombie's pose, friends see the turn.
 
 const Arena := preload("res://game/arena.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const FLAT := Vector3(1, 0, 1)
 const STANDS := ["walker", "runner", "host"]
 const LEANS := ["spitter", "summoner", "necromancer"] # and spitters, summoners and necromancers only lie over the stone
@@ -802,7 +803,7 @@ func drops(speed := Vector3.DOWN * 2.0) -> void:
 	e.velocity = speed
 	mood = "falls"
 	e.limp()
-	e.slips_through() # until now nothing solid was in the zombie's way, so the zombie may be right inside a wall
+	Ragdoll.slips_through(e) # until now nothing solid was in the zombie's way, so the zombie may be right inside a wall
 	e.thrown = e.health > 0
 
 # --- On your leg ---

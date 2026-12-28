@@ -1089,7 +1089,7 @@ class Held:
 			for i: int in who.seams.size():
 				who.seams[i].visible = who.crust > 0 and i < ceili((1 - float(who.crust) / who.crust_full) * who.seams.size())
 
-	# The enemy is a body in the air now, or on the floor (limp in enemy.gd).
+	# The enemy is a body in the air now, or on the floor (ragdoll.gd).
 	func went_limp() -> void:
 		falls = Vector3.ZERO
 		who.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * who.size), Vector3.ZERO)

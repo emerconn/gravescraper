@@ -7,6 +7,7 @@ const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Gore := preload("res://game/gore.gd")
 const Innards := preload("res://game/innards.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const Wounds := preload("res://game/wounds.gd")
 
 # Cuts the whole body along a plane: chest, head and whatever limbs are in the way. For the dead, who can be cut again.
@@ -14,7 +15,7 @@ static func slice(e: Enemy, plane: Plane, way: Vector3) -> void:
 	if e.arena.coop and not e.arena.quiet:
 		e.arena.coop.sliced(e, plane, way)
 	if e.parts:
-		e.gather()
+		Ragdoll.gather(e)
 	e.sliced = true
 	if plane.normal.y < 0:
 		plane = -plane

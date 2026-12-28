@@ -24,6 +24,7 @@ const Orb := preload("res://game/orb.gd")
 const Kit := preload("res://game/kit.gd")
 const Stake := preload("res://game/stake.gd")
 const Wreck := preload("res://game/wreck.gd")
+const Ragdoll := preload("res://game/ragdoll.gd")
 const MORE := 0.6 # as many zombies again for each player after the first
 const UNHEARD := 1.5
 const BYTES := 90 # of a zombie in a message
@@ -643,11 +644,11 @@ func give_up(e: Enemy, to: int) -> void:
 		e.feud = null
 	e.set_meta("given", clock)
 	if e.parts:
-		e.gather()
+		Ragdoll.gather(e)
 	if has_body(e):
 		for piece in e.pieces: # the zombie may have been getting up
 			piece.node.position = piece.at
-	e.end_flight()
+	Ragdoll.end_flight(e)
 	e.hull.disabled = false
 	e.held = 0
 	e.thrown = false
