@@ -311,7 +311,7 @@ func write_walls() -> void:
 	slider(0.34, 0.79, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
 	# On your right, what you can press.
 	button(-0.36, 1.38, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.066, 0.17)
-	button(-0.36, 1.23, join_says, func() -> void: no_code = -INF if arena.join() else clock, 0.05, 0.13)
+	button(-0.36, 1.23, join_says, func() -> void: no_code = -INF if arena.coop or arena.join() else clock, 0.05, 0.13)
 	button(-0.36, 1.065, tower_says, press_tower, 0.06, 0.2)
 	button(-0.36, 0.39, new_code_says, new_code, 0.05, 0.14) # nothing lower than this is ever in view
 	button(-0.36, 0.87, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
@@ -477,7 +477,7 @@ func tower_says() -> String:
 
 # With a friend's code, which the player has copied from a message.
 func join_says() -> String:
-	return "" if arena.coop else "COPY THE FRIEND'S CODE FIRST" if clock - no_code < 4 else "JOIN WITH A COPIED CODE"
+	return "COPY A WHOLE CODE FIRST" if clock - no_code < 4 and not arena.coop else hud.joins()
 
 # Only while there's one that nobody has used.
 func new_code_says() -> String:

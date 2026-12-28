@@ -391,10 +391,13 @@ func _ready() -> void:
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	warm_up()
-	if not Net.us and Net.is_code(option("room")):
-		Net.join(option("room"))
+	if not Net.us and Net.reads(option("join")):
+		Net.join(Net.reads(option("join")))
 	if Net.us:
 		coop = Coop.new(self, Net.us)
+	elif "--host" in OS.get_cmdline_user_args():
+		hud.console.run("address " + option("address"))
+		invite()
 	if Haunt.Phone.us: # the phone is still the tower
 		Haunt.of(self)
 	for line in option("cmd").split(";"):
@@ -406,7 +409,7 @@ func pick_seed() -> int:
 	var wanted := option("seed")
 	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
 
-# What the command line says after --: seed, room, or cmd for lines of the console.
+# What the command line says after --: seed, join (a friend's code), address (for --host, console.gd), or cmd for lines of the console.
 static func option(key: String) -> String:
 	for said in OS.get_cmdline_user_args():
 		if said.begins_with("--%s=" % key):
@@ -1710,12 +1713,26 @@ func start_over() -> void:
 		get_tree().root.add_child(veil) # the veil outlives this game
 	get_tree().reload_current_scene()
 
-# Playing with friends: a room of the player's own, and a code for the friends to copy.
+# Playing with friends: this game hosts, and as soon as the router has answered there's a code for the friends to copy. A friend can copy the host's code too.
 func invite() -> void:
 	if not coop:
-		Net.join(Net.new_code())
+		if not Net.host():
+			hud.tells("NO PORT IS FREE\nOther games on this computer host already")
+			return
 		coop = Coop.new(self, Net.us)
+	if Net.Host.us:
+		Net.Host.us.ask()
+	else:
+		copy_code()
+
+func copy_code() -> void:
 	DisplayServer.clipboard_set(coop.net.invites())
+	hud.invited = 6.0
+	if "--host" in OS.get_cmdline_user_args():
+		print(coop.net.invites())
+	var why: Array = hud.shut_out()
+	if why:
+		hud.announce("ONLY FRIENDS IN YOUR HOME CAN JOIN\n%s. %s%s" % [why[0], why[1], " in the router" if "UPnP" in why[1] else ""])
 
 # With the code that a friend has sent and the player has copied. Everything is built again, as the friend's tower.
 func join() -> bool:
@@ -1731,8 +1748,13 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit()
 
-# The engine hangs when other threads still make sounds, up to three seconds after the start.
+# The engine hangs when other threads still make sounds, up to three seconds after the start. And a router that is slow to close the door gets two seconds.
 func quit() -> void:
+	if coop:
+		coop.end()
+	var from := Time.get_ticks_msec()
+	while not Net.Host.Door.shut() and Time.get_ticks_msec() - from < 2000:
+		await get_tree().process_frame
 	while Sfx.started and (Sfx.all.is_empty() or Sfx.pending > 0):
 		await get_tree().process_frame
 	get_tree().quit()

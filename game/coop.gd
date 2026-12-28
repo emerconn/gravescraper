@@ -42,6 +42,8 @@ const BY := 2.0 # metres that is
 const WAITS := 45.0 # seconds after the first one is upstairs, before the others are fetched
 const IN_MENU := 15.0 # and if the only players missing are in the menu
 const SHOWS := 240 # bursts of blood, sparks and the like for each message, at most
+const ALONE := {full = "THE ROOM IS FULL\nYou're on your own", gone = "THE HOST HAS LEFT\nYou're on your own now", broke = "THE LINE TO THE HOST BROKE\nYou're on your own now",
+	far = "NO WAY TO THE HOST\nThe host has stopped playing, or the host's router or firewall lets nobody in"} # why the player goes on alone (net.gd)
 const COME_BACK := 30.0 # seconds a player in the menu has to come and help, when all other players are down
 # What a puppet has to know besides the pose.
 const LIMP := 1
@@ -250,11 +252,7 @@ func run(delta: float, in_menu: bool) -> void:
 		if finished:
 			return # the rest is for the next one
 	if net.refused:
-		arena.hud.announce("THE ROOM IS FULL\nYou're on your own" if net.refused == "full" else "THE GAMES ARE NOT THE SAME\nEverybody needs the newest version")
-		end()
-		return
-	if net.lost > Net.PATIENCE:
-		arena.hud.announce("THE LINE BROKE\nYou're on your own now")
+		arena.hud.tells(ALONE[net.refused] if net.refused != "old" else "THE HOST HAS %s, YOU HAVE %s\nEverybody needs the same version" % [net.host_has, Net.Host.Version.text()])
 		end()
 		return
 	for id: int in mates:
@@ -306,10 +304,18 @@ func ask() -> void:
 func frozen() -> bool:
 	return net.lost >= 0 and net.company or waiting and arena.wave > 0
 
-# The game goes on for you alone.
+# The game goes on for you alone, wherever everybody was: a friend's wrist in your hand, your wrist in a friend's, or all of you on the way down.
 func end() -> void:
-	for id: int in mates:
-		mates[id].queue_free()
+	var p = arena.player
+	if p.edge.helping:
+		p.edge.helping.let_go()
+	p.edge.wrist(p.edge.by, 2)
+	p.edge.by = -1
+	p.flight.dropped()
+	var missed: bool = p.last.together and p.last.missed.has(net.me) # the last window, and only the leader's word was still to come
+	p.last.together = false
+	for id: int in mates.keys():
+		forget(id)
 	for e: Enemy in roll.values():
 		if not mine(e):
 			go_live(e)
@@ -318,12 +324,18 @@ func end() -> void:
 		if is_instance_valid(e) and not mine(e):
 			drop_pal(e)
 	arena.coop = null
-	if arena.player.down:
-		arena.player.get_up(arena.player.max_health / 2)
+	if p.down:
+		p.get_up(p.max_health / 2)
+	if missed:
+		p.last.hits()
 	Net.leave()
 
 func note(n: Array) -> void:
 	match n[0]:
+		"code":
+			arena.copy_code()
+		"old":
+			arena.hud.announce("A FRIEND HAS %s, YOU HAVE %s\nEverybody needs the same version" % [n[1].left(40), Net.Host.Version.text()])
 		"lost":
 			lost_line = true
 			arena.play("lost_line")
@@ -349,13 +361,7 @@ func note(n: Array) -> void:
 			arena.play("leaves_room")
 			asking.erase(n[1])
 			arena.hud.announce("%s IS GONE" % name_of(n[1]))
-			drop_mate(n[1])
-			var machine = arena.press_stand() # the friend's gun went too
-			if machine and machine.press.whose == n[1]:
-				machine.press.give_back()
-			for e: Enemy in roll.values():
-				if e.kind == "gargoyle":
-					e.watchers.erase(n[1])
+			forget(n[1])
 			if waiting and net.others().is_empty(): # the game was the friend's, and nobody has told the player about that game
 				waiting = false
 				meet_all()
@@ -363,6 +369,16 @@ func note(n: Array) -> void:
 				for e: Enemy in roll.values():
 					if e.whose == n[1]:
 						take(e)
+
+# A friend is gone for good, and so is the friend's gun in the press.
+func forget(id: int) -> void:
+	drop_mate(id)
+	var machine = arena.press_stand()
+	if machine and machine.press.whose == id:
+		machine.press.give_back()
+	for e: Enemy in roll.values():
+		if e.kind == "gargoyle":
+			e.watchers.erase(id)
 
 func drop_mate(id: int) -> void:
 	for e: Enemy in pals_of(id):
@@ -537,6 +553,8 @@ func watch_over(delta: float) -> void:
 func words() -> Array:
 	if net.lost >= 0 and net.company:
 		return ["THE LINE BROKE", "trying again", net.lost / Net.PATIENCE]
+	if not net.been and not Net.Host.us:
+		return ["LOOKING FOR THE HOST", "at home and on the internet", net.sought / Net.SEARCH]
 	if waiting and net.others():
 		return ["JOINING", "waiting for the others to tell you what's going on", -1]
 	if arena.player.down and arena.player.last.lead():

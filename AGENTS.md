@@ -74,11 +74,11 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [guns](notes/guns.md) | Guns, aiming, arrows and attachments | `guns` `armory` `forge` `fire` `grime` `brass` `lens` `fits` `sets` `extras` `bench` `smith` `ice` `arrow` `chain` `stake` `lob` `press` |
 | [left-hand](notes/left-hand.md) | Your left hand: F, who has hold of you, one-handed guns, throats, arms, the necromancer's staff, and the mystery box | `holds` `grabs` `onehand` `throat` `club` `graft` `staff` `reach` `dark` `hole` |
 | [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `perks` `soda` `target` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `flare` `mech` `mech_look` `vise` `pane` |
-| [together](notes/together.md) | Playing together | `coop` `net` `mate` `server/worker.js` `test/test_coop.gd` |
+| [together](notes/together.md) | Playing together | `coop` `net` `host` `door` `mate` `test/test_coop.gd` |
 | [tower](notes/tower.md) | A friend with a phone is the tower | `haunt` `stone_hand` `phone` `qr` `server/tower.html` `server/tower.js` `test/test_tower.gd` |
 | [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` `album` `version` |
 | [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `bits` `export_presets.cfg` `project.godot` `test/film.mjs` `test/spikes*.gd` |
-| [hosting](notes/hosting.md) | The apps, the workflow that builds the apps, and the server where friends meet | `server/**` `build.sh` `Dockerfile` `.github/workflows/build.yml` |
+| [hosting](notes/hosting.md) | The apps, and the workflow that builds the apps | `server/**` `build.sh` `Dockerfile` `.github/workflows/build.yml` |
 | [releases](notes/releases.md) | Versions, and how a release goes | `release-please-config.json` `release.yml` |
 | [stores](notes/stores.md) | itch.io, later Steam and others: pictures, texts, uploads | `store/**` `upload.sh` |
 | [tests](notes/tests.md) | The tests: what each suite does, and how to run many | `test/**` `test.sh` `.github/workflows/test.yml` |

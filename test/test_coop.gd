@@ -1,20 +1,21 @@
 extends "res://test/test_fps.gd"
-# Several players in one game: a process for each player, in real time, with a room between the players that works like the room
-# on Cloudflare (server/worker.js) but is slow. The first process also is the room. Each process writes down what the player there sees, and the first process compares.
+# Several players in one game: a process for each player, in real time. The first process hosts (game/host.gd), and every game, also the first, reaches the
+# room through a slow line. Each process writes down what the player there sees, and the first process compares.
 # test/coop.sh starts the processes: ./test.sh, or SUITES=fight ./test.sh for one part
 
-const LATE := 0.07 # seconds a message needs to the room and on
+const LATE := 0.07 # seconds a message needs from the room to a game
 const Coop := preload("res://game/coop.gd")
+const Host := preload("res://game/host.gd")
 
 var port := 0
 var who := 0
 var many := 0
 var part := ""
 var notes := "" # the folder where the processes tell each other how far along the test is
-var server: TCPServer
-var lines: Array = [] # [socket, number, since, what's on the way to that player: [when, text or bytes], until when nothing comes]
+var code := "" # the host's, with the address of the slow line
+var slow: TCPServer
+var lines: Array = [] # the slow lines: [the end at the game, the end at the room, what's on the way to the game: [when, bytes], until when nothing comes]
 var now := 0.0
-var since := 0
 var bad_line := false # what comes from the room stops for a moment now and then, and then all the messages come at once
 var a: Node3D
 
@@ -26,65 +27,66 @@ func _initialize() -> void:
 	part = args[3]
 	notes = args[4]
 	if who == 0:
-		server = TCPServer.new()
-		server.listen(port)
+		check(Host.open(Coop.Net.new_code(), port + 10000), "the first process hosts")
+		slow = TCPServer.new()
+		slow.listen(port)
+		var home := Host.Door.at_home() # so each process can also have a separate container (notes/together.md)
+		FileAccess.open(notes + "/code", FileAccess.WRITE).store_string("grave-" + Coop.Net.writes("%s:%d" % [home if home else "127.0.0.1", port], "", Host.us.secret))
 		check_pure()
 	seed(hash([part, who]))
-	Coop.Net.join("testroom", "ws://127.0.0.1:%d/" % port)
+	while code == "":
+		await process_frame
+		code = Coop.Net.reads(FileAccess.get_file_as_string(notes + "/code")) if FileAccess.file_exists(notes + "/code") else ""
+	Coop.Net.join(code)
 	await call(part)
 	if a:
 		a.free()
+	FileAccess.open(notes + "/%d.over" % who, FileAccess.WRITE).close()
+	if who == 0: # the host goes last
+		await until(func() -> bool: return range(many).all(func(i: int) -> bool: return FileAccess.file_exists(notes + "/%d.over" % i)), 20)
 	Coop.Net.leave()
 	await finish()
 
 func check(ok: bool, what: String) -> void:
 	super.check(ok, "%s: %s" % [["ONE", "TWO", "THREE", "FOUR"][who], what])
 
-# --- The room ---
+# --- The slow line ---
 
 func _process(delta: float) -> bool:
-	if server:
-		now += delta
-		while server.is_connection_available():
-			var ws := WebSocketPeer.new()
-			ws.inbound_buffer_size = 1 << 20
-			ws.outbound_buffer_size = 1 << 20
-			ws.accept_stream(server.take_connection())
-			lines.append([ws, -1, 0, [], 0.0])
-		for l: Array in lines.duplicate():
-			var ws: WebSocketPeer = l[0]
-			ws.poll()
-			if ws.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-				lines.erase(l)
-				if l[1] >= 0:
-					say({left = l[1]}, l)
-				continue
-			if ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
-				continue
-			if l[1] < 0:
-				l[1] = range(4).filter(func(n: int) -> bool: return lines.all(func(o: Array) -> bool: return o[1] != n))[0]
-				since += 1
-				l[2] = since
-				say({came = {id = l[1], since = since}}, l)
-				l[3].append([now + LATE, JSON.stringify({you = l[1], here = lines.filter(func(o: Array) -> bool: return o[1] >= 0).map(func(o: Array) -> Dictionary: return {id = o[1], since = o[2]})})])
-			while ws.get_available_packet_count():
-				var b := ws.get_packet()
-				b[0] = l[1]
-				say(b, l)
-			if bad_line and now > l[4] + 1:
-				l[4] = now + randf_range(0.1, 0.4)
-			while l[3] and l[3][0][0] <= now and now >= l[4]:
-				var out: Variant = l[3].pop_front()[1]
-				if out is String:
-					ws.send_text(out)
-				else:
-					ws.send(out)
+	if Host.us: # also when there's no game here
+		Host.us.poll()
+	if not slow:
+		return false
+	now += delta
+	while slow.is_connection_available():
+		var to_room := StreamPeerTCP.new()
+		to_room.connect_to_host("127.0.0.1", port + 10000)
+		lines.append([slow.take_connection(), to_room, [], 0.0])
+	for l: Array in lines.duplicate():
+		var game: StreamPeerTCP = l[0]
+		var room: StreamPeerTCP = l[1]
+		game.poll()
+		room.poll()
+		if room.get_status() == StreamPeerTCP.STATUS_CONNECTING:
+			continue
+		if room.get_status() == StreamPeerTCP.STATUS_CONNECTED and room.get_available_bytes():
+			l[2].append([now + LATE, room.get_partial_data(room.get_available_bytes())[1]])
+		if bad_line and now > l[3] + 1:
+			l[3] = now + randf_range(0.1, 0.4)
+		while l[2] and l[2][0][0] <= now and now >= l[3]:
+			game.put_data(l[2].pop_front()[1])
+		if game.get_status() == StreamPeerTCP.STATUS_CONNECTED and game.get_available_bytes():
+			room.put_data(game.get_partial_data(game.get_available_bytes())[1])
+		if game.get_status() != StreamPeerTCP.STATUS_CONNECTED or room.get_status() != StreamPeerTCP.STATUS_CONNECTED and not l[2]:
+			game.disconnect_from_host()
+			room.disconnect_from_host()
+			lines.erase(l)
 	return false
 
-func say(what: Variant, but: Array) -> void:
-	for l: Array in lines:
-		if l != but and l[1] >= 0:
-			l[3].append([now + LATE, JSON.stringify(what) if what is Dictionary else what])
+# The player goes, and the room stays, or everybody would be alone.
+func goes() -> void:
+	Coop.Net.us.line.close()
+	Coop.Net.us = null
 
 # --- What needs nobody else ---
 
@@ -97,8 +99,22 @@ func check_pure() -> void:
 		Coop.Mate.put_turn(b, 0, q)
 		worst = maxf(worst, q.angle_to(Coop.Mate.turn_of(b, 0)))
 	check(worst < 0.002, "a turn comes out the same as the turn that went in (%.4f off at most)" % worst)
-	check(Coop.Net.is_code(Coop.Net.new_code()) and not Coop.Net.is_code("abc'); alert(1") and not Coop.Net.is_code("ABCDEFGHI"), "only a proper code gets you into a room")
 	check(Coop.fits([1, 2.0, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, NAN, Vector3.ONE], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1, 2.0, Vector3(0, INF, 0)], [TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3]) and not Coop.fits([1], []), "what isn't a number doesn't get in")
+	var key := Coop.Net.new_code()
+	var letters := Coop.Net.writes("192.168.100.23:27414", "203.0.113.255:65535", key)
+	var said := "Come and play!\nGRAVE-%s, the code" % letters.to_upper()
+	Coop.Net.join(Coop.Net.reads(said))
+	check(letters.length() == 31 and Coop.Net.us.ways == ["192.168.100.23:27414", "203.0.113.255:65535"] and Coop.Net.us.code.substr(20, 10) == key, "what goes into a code comes out again, also out of a whole message (%s, %s)" % [letters, Coop.Net.us.ways])
+	Coop.Net.join(Coop.Net.writes("10.0.0.2:27415", "", key))
+	check(Coop.Net.us.ways == ["10.0.0.2:27415"], "a code for one home has one address")
+	var wrong := 0
+	for k in letters.length():
+		for l in Coop.Net.LETTERS:
+			wrong += int(l != letters[k] and Coop.Net.reads("grave-" + letters.left(k) + l + letters.substr(k + 1)) != "")
+		wrong += int(k < 30 and letters[k] != letters[k + 1] and Coop.Net.reads("grave-" + letters.left(k) + letters[k + 1] + letters[k] + letters.substr(k + 2)) != "")
+		wrong += int(Coop.Net.reads("grave-" + letters.left(k)) != "")
+	check(wrong == 0 and Coop.Net.reads("grave-abcdefghjk") == "" and Coop.Net.reads("grave-" + letters + "a") == "", "a code with one wrong letter, with two letters swapped or with a piece missing is refused (%d weren't)" % wrong)
+	Coop.Net.us = null
 	var at := Vector3.ZERO # a runner whose line stops for a third of a second
 	var track: Array = range(40).map(func(i: int) -> Array: return [i * 0.05, Vector3(i * 0.5, 0, 0)])
 	var known: Array = []
@@ -202,6 +218,202 @@ func enter_room(bare := true) -> void:
 	await until(func() -> bool: return a.coop.net.is_in(), 20)
 	FileAccess.open(notes + "/%d.in" % who, FileAccess.WRITE).close()
 	check(await until(func() -> bool: return a.coop.mates.size() >= 1 and a.wave > 0 and not a.coop.waiting, 25), "is in the room, sees others, and the game has begun")
+
+class Ears extends Logger: # what the engine complains about
+	var heard: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, what: String, why: String, _editor: bool, _kind: int, _traces: Array[ScriptBacktrace]) -> void:
+		heard.append(why if why else what)
+
+# A line straight to the room, and what a stranger says there.
+func knock(bytes: PackedByteArray) -> StreamPeerTCP:
+	var tcp := StreamPeerTCP.new()
+	tcp.connect_to_host("127.0.0.1", port + 10000)
+	await until(func() -> bool:
+		tcp.poll()
+		return tcp.get_status() != StreamPeerTCP.STATUS_CONNECTING, 3)
+	if bytes:
+		tcp.put_data(bytes)
+	return tcp
+
+static func with_length(message: PackedByteArray) -> PackedByteArray:
+	var all := PackedByteArray([0, 0, 0, 0])
+	all.encode_u32(0, message.size())
+	return all + message
+
+# One more player, who is nothing but a line.
+func extra(there := code) -> Coop.Net:
+	var net := Coop.Net.new()
+	net.code = there
+	net.ways.append(Coop.Net.unpack(there.left(10)))
+	net.dial()
+	return net
+
+# Until all the lines of the extra players say so.
+func lines_until(nets: Array, what: Callable, most: float) -> bool:
+	var at := [Time.get_ticks_msec()]
+	return await until(func() -> bool:
+		for net: Coop.Net in nets:
+			net.poll((Time.get_ticks_msec() - at[0]) / 1000.0)
+			while net.next():
+				pass
+		at[0] = Time.get_ticks_msec()
+		return what.call(), most)
+
+# Strangers at the host's port, one player too many, another version, a player who sends nonsense, and a host who leaves.
+func hosts() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	a.coop.think = INF
+	var number: String = Host.Version.text()
+	await all_at("in")
+	var longest := [0.0]
+	var watch := func() -> void:
+		longest[0] = maxf(longest[0], a.coop.net.quiet.get(1 - a.coop.net.me, 99.0) if a.coop else 99.0)
+	process_frame.connect(watch)
+	if who == 0:
+		var ears := Ears.new()
+		OS.add_logger(ears)
+		var room: Host = Host.us
+		var hello := "aaaaaaaaaabbbbbbbbbb\n-1\n" + number
+		var strangers := {
+			"with a wrong secret": with_length(hello.to_ascii_buffer()),
+			"with the beginning of the secret": with_length((room.secret.left(9) + "\n-1\n" + number).to_ascii_buffer()),
+			"with a web browser": "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUser-Agent: Mozilla/5.0\r\n\r\n".to_ascii_buffer(),
+			"with a request that ends a game with a WebSocketPeer": "GET /\r\nA:b\r\nB:c\r\nC:d\r\n\r\n".to_ascii_buffer(),
+			"with garbage": Crypto.new().generate_random_bytes(1000),
+			"with an empty message": PackedByteArray([0, 0, 0, 0]),
+			"with a length below 0": PackedByteArray([255, 255, 255, 255, 1, 2, 3]),
+			"with a first message that is too long": with_length((hello + "x".repeat(100)).to_ascii_buffer()),
+		}
+		for what: String in strangers:
+			var tcp: StreamPeerTCP = await knock(strangers[what])
+			var answers := [0]
+			check(await until(func() -> bool:
+				tcp.poll()
+				answers[0] += tcp.get_available_bytes() if tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED else 0
+				return tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED, 1) and answers[0] == 0, "a stranger %s is sent away without a word" % what)
+		var slowly: StreamPeerTCP = await knock(PackedByteArray([90, 0, 0, 0, 65, 66]))
+		var alive: StreamPeerTCP = await knock(PackedByteArray())
+		var from := Time.get_ticks_msec()
+		check(await until(func() -> bool:
+			for tcp: StreamPeerTCP in [slowly, alive]:
+				tcp.poll()
+			if alive.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+				alive.put_data(PackedByteArray([1, 0, 0, 0, 0])) # a sign of life
+			return slowly.get_status() != StreamPeerTCP.STATUS_CONNECTED and alive.get_status() != StreamPeerTCP.STATUS_CONNECTED, 8), "half a message doesn't stay for ever, nor a stranger who only says to be alive (%.1f s)" % ((Time.get_ticks_msec() - from) / 1000.0))
+		var crowd: Array[StreamPeerTCP] = []
+		for k in 100:
+			var tcp := StreamPeerTCP.new()
+			tcp.connect_to_host("127.0.0.1", port + 10000)
+			crowd.append(tcp)
+		var most := [0]
+		var ends := Time.get_ticks_msec() + 3000
+		await until(func() -> bool:
+			most[0] = maxi(most[0], room.lines.size())
+			for tcp in crowd:
+				tcp.poll()
+			return Time.get_ticks_msec() > ends, 9)
+		check(most[0] <= Host.MOST + 2 * Host.KNOCKS, "a hundred lines at once are a few at a time (%d)" % most[0])
+		var friend: StreamPeerTCP = await knock(with_length((room.secret + "cccccccccc\n-1\n" + number).to_ascii_buffer()))
+		check(await until(func() -> bool: return room.players().size() == 3, 3), "a friend gets in between all the strangers")
+		var big := PackedByteArray()
+		big.resize(Host.LONGEST)
+		var g: Host.Guest = room.players()[-1]
+		from = Time.get_ticks_usec()
+		var sent := 0
+		while g.is_open() and sent < 400:
+			g.say(big)
+			sent += 1
+		check(not g.is_open(), "a friend who never reads is out after %d MB, and the host has waited %.0f ms" % [sent / 16, (Time.get_ticks_usec() - from) / 1000.0])
+		check(await until(func() -> bool: return room.lines.size() == 2 and a.coop.net.others().size() == 1, 8), "and in the end only the two players are left (%d lines)" % room.lines.size())
+		friend.disconnect_from_host()
+		for tcp in crowd:
+			tcp.disconnect_from_host()
+		OS.remove_logger(ears)
+		check(ears.heard.is_empty(), "and the engine never complains %s" % [ears.heard.slice(0, 4)])
+	await all_at("strangers")
+	check(longest[0] < 2 and a.coop.net.lost < 0, "the two players hear each other all the time (%.2f s without a word)" % longest[0])
+	process_frame.disconnect(watch)
+	# One too many, and a player whose line breaks
+	if who == 1:
+		var others: Array = [extra(), extra()]
+		check(await lines_until(others, func() -> bool: return others.all(func(n: Coop.Net) -> bool: return n.here.size() == 4), 5), "two more players come in")
+		var fifth := extra()
+		check(await lines_until(others + [fifth], func() -> bool: return fifth.refused != "", 5) and fifth.refused == "full", "a fifth player is told that the room is full")
+		var one: Coop.Net = others[0]
+		var place := one.me
+		one.line.close()
+		check(await lines_until(others, func() -> bool: return one.lost >= 0, 5) and await lines_until(others, func() -> bool: return one.lost < 0 and one.is_in(), 5) and one.me == place, "a player whose line broke is back in the same place (%d)" % one.me)
+		var old := one.line # and now the room doesn't know yet that the line broke
+		one.been = false
+		one.here.clear()
+		one.dial()
+		check(await lines_until(others, func() -> bool: return one.is_in() and one.here.size() == 4, 5) and one.me == place and others[1].here.size() == 4, "also when the room hasn't noticed yet")
+		old.close()
+		for k in Host.RATE * Host.SILENT + 20: # far too many messages at once
+			others[1].line.say(PackedByteArray([255, 0, 0, 0, 0, 0]))
+		check(await lines_until(others, func() -> bool: return others[1].lost >= 0, 5), "a player who floods the room is out")
+		for n: Coop.Net in others:
+			n.line.close()
+	await all_at("too many")
+	check(await until(func() -> bool: return a.coop.net.here.size() == 2, 5), "and then there are two again")
+	# Another version
+	if who == 1:
+		ProjectSettings.set_setting("application/config/version", "9.9.9")
+		a.coop.net.line.close()
+		check(await until(func() -> bool: return a.coop == null, 5) and a.hud.told == "THE HOST HAS %s, YOU HAVE %s" % [number, Host.Version.text()], "a player with another version is sent away, and reads both numbers (%s)" % a.hud.told)
+		ProjectSettings.set_setting("application/config/version", number.get_slice("+", 0))
+	else:
+		var text := "A FRIEND HAS 9.9.9, YOU HAVE %s\nEverybody needs the same version" % number
+		check(await until(func() -> bool: return a.hud.banner == text or text in a.hud.waiting, 8), "and the host reads both numbers too")
+	await all_at("another version")
+	if who == 1:
+		a.free()
+		Coop.Net.join(code)
+		a = await new_game(false)
+		current_scene = a
+	check(await until(func() -> bool: return a.coop.net.is_in() and a.coop.mates.size() == 1 and not a.coop.waiting, 25), "with the same version the player comes in")
+	await all_at("the same version")
+	# Nonsense
+	if who == 1:
+		var bad := extra()
+		check(await lines_until([bad], func() -> bool: return bad.is_in(), 5), "one more player comes in")
+		bad.line.say(PackedByteArray([255, 0, 4, 0, 0, 0, 250, 0, 0, 0]))
+		check(await lines_until([bad], func() -> bool: return bad.lost >= 0, 5), "a player who sends nonsense is out")
+		check(not await lines_until([bad], func() -> bool: return bad.is_in(), 1), "and stays out")
+	await all_at("nonsense")
+	check(a.coop.net.lost < 0 and a.coop.mates.size() >= 1, "which the others never notice")
+	# The host leaves, whose gun is in the press, who looks at a gargoyle and has the other player in the air, when both fall
+	if who == 0:
+		a.go_to_floor(4)
+	check(await until(func() -> bool: return a.wave == 4 and a.press_stand() != null, 5), "there's a press")
+	a.timer = INF
+	await all_at("at the press")
+	await wait(0.5)
+	var press = a.press_stand().press
+	if who == 1:
+		put("gargoyle", a.player.position + Vector3(4, 0, 0), 0).watchers[a.coop.net.here.keys().filter(func(id: int) -> bool: return id != a.coop.net.me)[0]] = true
+		press.whose = a.coop.net.others()[0]
+		press.at = 1.0
+		a.player.flight.how = "lifted"
+		a.player.flight.by = press.whose
+		a.player.last.together = true
+		a.player.last.missed[a.coop.net.me] = true
+	await all_at("the gun is in")
+	if who == 0:
+		var from := Time.get_ticks_msec()
+		a.coop.end()
+		check(Host.us == null and Coop.Net.us == null and Time.get_ticks_msec() - from < 600, "the host leaves (%d ms)" % (Time.get_ticks_msec() - from))
+	else:
+		check(await until(func() -> bool: return a.coop == null, 3) and a.hud.told == "THE HOST HAS LEFT", "the other player hears that the host has left, and goes on alone (%s)" % a.hud.told)
+		check(press.whose < 0 and press.at < 0 and get_nodes_in_group("enemies").all(func(e) -> bool: return e.kind != "gargoyle" or e.watchers.is_empty()), "the host's gun is gone from the press, and nobody but this player looks at the gargoyle")
+		check(a.player.flight.says() == "" and a.over, "no friend has the player in the air any more, and a player who missed the last window needn't wait for the others")
+		var nobody := extra()
+		check(await lines_until([nobody], func() -> bool: return nobody.refused != "", Coop.Net.SEARCH + 4) and nobody.refused == "far" and nobody.lost < 0, "and a player who comes now finds no host after %.0f s" % nobody.sought)
+	await all_at("the end")
 
 func climb() -> void:
 	await in_order([0, 1])
@@ -983,7 +1195,7 @@ func alone() -> void:
 	for e in c.roll.values():
 		e.hurt(9999)
 	check(await until(func() -> bool: return a.next != null, 5), "and when nobody is left the floor is over (%d alive)" % a.alive)
-	c.net.socket.close()
+	c.net.line.close()
 	await until(func() -> bool: return c.net.lost >= 0, 5)
 	check(not paused and not c.words(), "a broken line doesn't matter to you")
 	check(await until(func() -> bool: return c.net.lost < 0, 5), "and the line comes back without help")
@@ -1088,7 +1300,7 @@ func wings() -> void:
 	check(await until(func() -> bool: return of_kind("hurler").all(func(h) -> bool: return h.pieces[11].has("gone") and h.pieces[13].has("gone")), 5), "an arm of the hurler's second pair comes off for everybody")
 	await same("thrown about")
 	if who == 1: # the hurler is gone with the player that the hurler was after
-		a.coop.net.socket.close()
+		a.coop.net.line.close()
 		await wait(0.2)
 	await wait(6)
 	await same("and another player has the hurler")
@@ -1573,7 +1785,7 @@ func raised() -> void:
 	check(a.alive == 0, "and still nobody counts the friendly zombies (%d)" % a.alive)
 	await all_at("the end")
 	if who == 0:
-		Coop.Net.leave()
+		goes()
 		await wait(4)
 	else:
 		check(await until(func() -> bool: return allies.call().is_empty() and a.coop.pals.is_empty(), 15), "ONE has left, and the friendly zombies of ONE fall apart")
@@ -2129,7 +2341,7 @@ func reach() -> void:
 			check(p.reach.how == "in" and a.coop == null, "ONE goes on alone")
 			Input.action_release("use")
 		else:
-			check(await until(func() -> bool: return a.coop.mates.is_empty(), 12), "ONE is gone")
+			check(await until(func() -> bool: return a.coop == null, 12), "ONE is gone, and as ONE was the host, TWO goes on alone")
 			check(box.prompt().begins_with("[F]"), "and the box doesn't think there's still an arm inside (%s)" % box.prompt())
 			check(await until(func() -> bool: return not box.hole.hushed and box.hole.what == "", 3), "and doesn't go on as if there were")
 	await all_at("end")
@@ -2484,7 +2696,7 @@ func join() -> void:
 	await havoc(3)
 	await same("after a fight")
 	if who == 1: # the line breaks
-		a.coop.net.socket.close()
+		a.coop.net.line.close()
 		await until(func() -> bool: return a.coop.net.lost >= 0, 5)
 		check(true, "the line broke")
 		await wait(0.1)
@@ -2858,7 +3070,7 @@ func heirs() -> void:
 	if who == 0:
 		a.free()
 		a = null
-		Coop.Net.leave()
+		goes()
 		await until(func() -> bool: return FileAccess.file_exists(notes + "/done"), 60)
 		return
 	check(await until(func() -> bool: return a.coop.leads(), 20), "TWO leads now")
@@ -3311,7 +3523,7 @@ func bells() -> void:
 	else:
 		a.player.god = false
 		await wait(2)
-		a.coop.net.socket.close()
+		a.coop.net.line.close()
 		check(await until(func() -> bool: return a.coop.frozen(), 5), "TWO's line breaks, and the game stands still")
 		check(await until(func() -> bool: return a.coop.net.is_in() and not a.coop.frozen(), 25), "the line is back, and the tower goes on coming down")
 		check(await until(func() -> bool: return c.how == "buried", 90), "TWO stayed, and is buried")
@@ -3541,7 +3753,7 @@ func friends_join(scenes: Array) -> void:
 			FileAccess.open(notes + "/ready " + name, FileAccess.WRITE).close()
 		else:
 			check(await until(func() -> bool: return FileAccess.file_exists(notes + "/ready " + name), 60), "%s: time to join" % name)
-			Coop.Net.join("testroom", "ws://127.0.0.1:%d/" % port)
+			Coop.Net.join(code)
 			a = await new_game(false)
 			current_scene = a
 		check(await until(func() -> bool: return a.coop.net.is_in() and a.coop.mates.size() == 1 and a.wave > 0 and not a.coop.waiting, 25), "%s: a player joins" % name)

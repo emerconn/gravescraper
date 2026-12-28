@@ -1,35 +1,41 @@
 extends RefCounted
-# The line to the others you play with: a room on Cloudflare (server/worker.js) that passes on what everybody sends. This only
+# The line to the others you play with: to the room in the game of the player who hosts (host.gd), which passes on what everybody sends. This only
 # carries messages; what the messages mean is in coop.gd. `us` is null when the player plays alone, and then nothing here costs anything.
 # `us` is static, so the line survives when everybody died and the game starts again.
 #
-# There's one message from each player, PACE times a second and always to everybody, because Cloudflare counts messages:
+# There's one message from each player, PACE times a second and always to everybody:
 # first what happened (`tell`: a name and some values, never lost, in the order of sending), then how everything looks right
 # now, where only the newest counts.
 
-const PROTOCOL := "33" # raise the number when a message changes, and players with an older version are told so
+const Host := preload("res://game/host.gd")
 const PACE := 1 / 20.0
 const SILENT := 3.0 # seconds without a word from a player, and that player's computer is asleep or the line is dead
 const PATIENCE := 6.0 # seconds you wait for a broken line before you go on alone
+const TRY := 3.0 # seconds for the host to answer at one address,
+const SEARCH := 20.0 # and at all addresses in turns
 const JAM := 16384 # bytes still waiting to go out: what things look like can wait then, what happened can't
 const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789" # none that look alike
-const SERVER := "wss://emerconn.com/gravescraper/"
+const SERVER := "wss://emerconn.com/gravescraper/" # gone with the phone's part, like is_code and from_page
 
 static var us: RefCounted
 
-var code := ""
-var address := ""
+var code := "" # the host's
+var ways: Array[String] = [] # the host's addresses: at home, and on the internet
+var way := -1 # the address tried last
 var secret := new_code() # lets you have your place back when your line breaks
-var socket: WebSocketPeer # null in the tests, which use the two lists instead
-var inbox: Array = []
-var outbox: Array = []
+var line: Host.Line
+var greeted := false
+var inbox: Array[PackedByteArray] = []
 var me := -1 # your number, 0 to 3
 var here := {} # number: since when. The player who has been here longest runs the waves
 var quiet := {} # number: seconds since that player last said anything
-var refused := "" # "full" or "old", and then the refusal stays
+var refused := "" # why the player goes on alone: "full", "old", "gone" (the host has left), "broke", or "far" (the host was at no address). The refusal stays
+var host_has := "" # the host's version, when "old"
+var been := false # in the room before
+var sought := 0.0 # seconds until then
 var lost := -1.0 # seconds since the line broke, or below 0
 var company := false # there was another player then
-var news: Array[Array] = [] # what the room says: [in, came, left or lost, who]
+var news: Array[Array] = [] # what the room says: [in, came, left or lost, who], and to the host more (host.gd)
 var said: Array = [] # what happened, for the next message
 var paced := 0.0
 var pace := PACE # slower while there's nothing to see of you
@@ -45,41 +51,81 @@ static func new_code() -> String:
 		all += LETTERS[b % LETTERS.length()]
 	return all
 
-# The code goes into an address.
 static func is_code(what: String) -> bool:
 	return RegEx.create_from_string("^[a-z0-9]{8,16}$").search(what) != null
 
-static func join(room: String, at := SERVER + "room/") -> void:
-	us = new()
-	us.code = room
-	us.address = at + room
-	us.dial()
-
-static func leave() -> void:
-	if us and us.socket:
-		us.socket.close()
-	us = null
-
-# What to send a friend. The friend may copy the whole message around the code too.
-func invites() -> String:
-	return "grave-" + code
-
-# The room again, or nothing.
-static func reads(text: String) -> String:
-	var found := RegEx.create_from_string("grave-([a-z0-9]{10})\\b").search(text.to_lower())
-	return found.get_string(1) if found else ""
-
-# The server only lets the game's own page in, so the game says to be that page.
 static func from_page(address_there: String) -> PackedStringArray:
 	return ["Origin: %s://%s" % ["https" if address_there.begins_with("wss") else "http", address_there.get_slice("/", 2)]]
 
+# What a friend needs to find the host, in 31 letters: ten for the address at home ("1.2.3.4:5678"), ten for the address on the internet (or ""), ten for the
+# secret, and a last letter that only fits when all the others are right.
+static func writes(home: String, outside: String, key: String) -> String:
+	var all := pack(home) + pack(outside) + key
+	return all + last_letter(all)
+
+static func pack(address: String) -> String:
+	var n := 0
+	for part in address.get_slice(":", 0).split("."):
+		n = n << 8 | int(part)
+	n = n << 16 | int(address.get_slice(":", 1))
+	var all := ""
+	for i in 10: # more than the 48 bits of an address
+		all = LETTERS[n % LETTERS.length()] + all
+		n /= LETTERS.length()
+	return all
+
+static func unpack(letters: String) -> String:
+	var n := 0
+	for l in letters:
+		n = n * LETTERS.length() + LETTERS.find(l)
+	return "%d.%d.%d.%d:%d" % [n >> 40 & 255, n >> 32 & 255, n >> 24 & 255, n >> 16 & 255, n & 65535]
+
+# Another letter when any one letter is another, or two neighbours have changed places.
+static func last_letter(letters: String) -> String:
+	var n := 0
+	for l in letters:
+		n = (n * 3 + LETTERS.find(l) + 1) % LETTERS.length()
+	return LETTERS[n]
+
+# The code in a message, or nothing. The friend may copy the whole message around the code too.
+static func reads(text: String) -> String:
+	var found := RegEx.create_from_string("grave-([%s]{31})\\b" % LETTERS).search(text.to_lower())
+	return found.get_string(1) if found and last_letter(found.get_string(1).left(30)) == found.get_string(1)[-1] else ""
+
+# What to send a friend.
+func invites() -> String:
+	return "grave-" + (writes(Host.us.at_home(), Host.us.outside(), Host.us.secret) if Host.us else code)
+
+# This player hosts, and is the first player in the room.
+static func host() -> bool:
+	if not Host.open(new_code()):
+		return false
+	join(writes("127.0.0.1:%d" % Host.us.port, "", Host.us.secret))
+	return true
+
+static func join(there: String) -> void:
+	us = new()
+	us.code = there
+	us.ways.append(unpack(there.left(10)))
+	if there.substr(10, 10) != pack(""):
+		us.ways.append(unpack(there.substr(10, 10)))
+	us.dial()
+
+static func leave() -> void:
+	if us and us.line:
+		us.line.close()
+	us = null
+	if Host.us:
+		Host.us.close()
+
 func dial() -> void:
 	dialled = 0
-	socket = WebSocketPeer.new()
-	socket.inbound_buffer_size = (1 << 20) - 1 # the socket drops the newest message when the buffer is full
-	socket.outbound_buffer_size = (1 << 20) - 1
-	socket.handshake_headers = from_page(address)
-	socket.connect_to_url("%s?me=%s&id=%d&build=%s" % [address, secret, me, PROTOCOL])
+	greeted = false
+	if not been:
+		way = (way + 1) % ways.size()
+	var tcp := StreamPeerTCP.new()
+	tcp.connect_to_host(ways[way].get_slice(":", 0), int(ways[way].get_slice(":", 1)))
+	line = Host.Line.new(tcp)
 
 func is_in() -> bool:
 	return me in here
@@ -111,7 +157,7 @@ func is_due() -> bool:
 func speak(looks: PackedByteArray) -> void:
 	paced = fmod(paced, pace)
 	var events := var_to_bytes(said) if said else PackedByteArray()
-	if socket and socket.get_current_outbound_buffered_amount() > JAM:
+	if line.waits.size() > JAM:
 		if not said:
 			return
 		looks = PackedByteArray()
@@ -119,10 +165,7 @@ func speak(looks: PackedByteArray) -> void:
 	out.encode_u32(2, events.size())
 	out.append_array(events)
 	out.append_array(looks)
-	if not socket:
-		outbox.append(out)
-	elif socket.send(out) != OK:
-		return # and once more next time
+	line.say(out)
 	said = []
 
 # Collects what has arrived. Call `poll` every frame, also when the game is paused.
@@ -131,29 +174,39 @@ func poll(delta: float) -> void:
 	dialled += delta
 	if lost >= 0: # also while a new try neither works nor fails
 		lost += delta
+	elif not been:
+		sought += delta
 	for id: int in quiet:
 		quiet[id] += delta
-	if socket:
-		socket.poll()
-		var state := socket.get_ready_state()
-		if state == WebSocketPeer.STATE_CLOSED or state == WebSocketPeer.STATE_CONNECTING and dialled > 5:
-			hang_on()
-		else:
-			while socket.get_available_packet_count():
-				var bytes := socket.get_packet()
-				inbox.append(bytes.get_string_from_utf8() if socket.was_string_packet() else bytes)
+	if Host.us:
+		Host.us.poll()
+		news.append_array(Host.us.news)
+		Host.us.news.clear()
+	if refused:
+		return
+	inbox.append_array(line.hears())
+	if line.is_open() and not greeted:
+		greeted = true
+		line.tcp.set_no_delay(true)
+		line.say(("%s%s\n%d\n%s" % [code.substr(20, 10), secret, me, Host.Version.text()]).to_ascii_buffer())
+	if lost > PATIENCE or sought > SEARCH:
+		refused = "broke" if been else "far"
+	elif not inbox and (line.is_over() or line.is_silent() or not is_in() and dialled > TRY): # or the host's last words are still in the inbox
+		hang_on()
 
 # The next message: [the sender's number, how often the sender started again, what happened, how things look]. From -1: look at `news`.
 func next() -> Array:
 	if not inbox:
 		return []
-	var packet: Variant = inbox.pop_front()
-	if packet is String:
-		hear(JSON.parse_string(packet))
+	var packet: PackedByteArray = inbox.pop_front()
+	if packet[0] == Host.ALL:
+		hear(bytes_to_var(packet.slice(1)))
 	elif packet.size() >= 6 and packet[0] in here and packet[0] != me:
 		var long: int = packet.decode_u32(2)
 		if long <= packet.size() - 6:
 			var events: Variant = bytes_to_var(packet.slice(6, 6 + long)) if long else []
+			if events == null and Host.us:
+				Host.us.throw_out(packet[0])
 			quiet[int(packet[0])] = 0.0
 			return [int(packet[0]), packet[1], events.slice(0, 300).filter(is_event) if events is Array else [], packet.slice(6 + long)]
 	return [-1]
@@ -162,39 +215,40 @@ static func is_event(event: Variant) -> bool:
 	return event is Array and event.size() == 2 and event[0] is String and event[1] is Array
 
 func hang_on() -> void:
-	if socket.get_close_reason() in ["full", "old"]:
-		refused = socket.get_close_reason()
-	if refused:
-		return
-	if lost < 0:
+	if been and lost < 0:
 		lost = 0.0
 		company = here.size() > 1
 		here.clear()
 		said.clear()
 		news.append(["lost", me])
-	if dialled > 0.3 + lost / 3:
+	if dialled > 0.3 + maxf(lost, 0) / 3:
 		dial()
 
-# What the room says.
+# What the room says. Another person's computer may be the host's.
 func hear(message: Variant) -> void:
 	if not message is Dictionary:
 		return
-	if message.has("full") or message.has("old"):
-		refused = "full" if message.has("full") else "old"
-	elif message.has("you"):
-		me = int(message.you)
+	var places := range(Host.MOST)
+	if message.has("full") or message.has("old") or message.has("gone"):
+		refused = "full" if message.has("full") else "old" if message.has("old") else "gone"
+		host_has = str(message.get("old")).left(40)
+		line.close()
+	elif message.get("you") in places and message.get("here") is Dictionary:
+		me = message.you
+		been = true
 		lost = -1.0
 		here.clear()
 		quiet.clear()
-		for p: Dictionary in message.here:
-			here[int(p.id)] = int(p.since)
-			quiet[int(p.id)] = 0.0
+		for id: Variant in message.here:
+			if id in places and message.here[id] is int:
+				here[id] = message.here[id]
+				quiet[id] = 0.0
 		news.append(["in", me])
-	elif message.has("came"):
-		here[int(message.came.id)] = int(message.came.since)
-		quiet[int(message.came.id)] = 0.0
-		news.append(["came", int(message.came.id)])
-	elif message.has("left"):
-		here.erase(int(message.left))
-		quiet.erase(int(message.left))
-		news.append(["left", int(message.left)])
+	elif message.get("came") in places and message.get("since") is int:
+		here[message.came] = message.since
+		quiet[message.came] = 0.0
+		news.append(["came", message.came])
+	elif message.get("left") in places:
+		here.erase(message.left)
+		quiet.erase(message.left)
+		news.append(["left", message.left])

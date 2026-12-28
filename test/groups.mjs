@@ -14,7 +14,7 @@ export const groups = {
 	'The way down': 'down1 down2 down3 real trouble again',
 	'Chaos, threads and the phone': 'chaos seams threads tower mech',
 	'Friends fight together': 'climb fight kinds wings faces',
-	'Friends join late': 'join late amid amid2 alone',
+	'Friends join late': 'join late amid amid2 alone hosts',
 	'Friends in tides and bells': 'tides called bells bell bang hoisted',
 	'Friends go down': 'down heirs fallen owed hangs',
 	'Friends grab and throw': 'grip reach lifts over brings raised',

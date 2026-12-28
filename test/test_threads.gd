@@ -49,12 +49,12 @@ func in_line() -> void:
 # the value has a type, and no whole numbers may be divided. This test reads the scripts, so the test finds what a crash would only find now and then.
 func written_so() -> void:
 	for all: Array in [["gore.gd", Gore.TOGETHER + [&"work_off", &"alone"]], ["sfx.gd", ["render", "render_takes", "make_band"]], ["foley.gd", ["machine"]],
-			["floors.gd", ["kept_clear", "fill"]]]: # floors.gd draws on another thread too, and the listed functions are used here meanwhile
+			["floors.gd", ["kept_clear", "fill"]], ["door.gd", ["ask"]]]: # floors.gd draws on another thread too, and the listed functions are used here meanwhile. door.gd waits seconds for the router
 		var bad: Array = await undecided(all[0], all[1])
 		check(bad.is_empty(), "%s: Godot knows how to work out every line that threads share %s" % [all[0], bad])
 	var own := []
 	for file in DirAccess.get_files_at("res://game"):
-		if file.ends_with(".gd") and file not in ["gore.gd", "floors.gd", "sfx.gd"] and RegEx.create_from_string("WorkerThreadPool\\.add_|\\bThread\\.new").search(FileAccess.get_file_as_string("res://game/" + file)):
+		if file.ends_with(".gd") and file not in ["gore.gd", "floors.gd", "sfx.gd", "door.gd"] and RegEx.create_from_string("WorkerThreadPool\\.add_|\\bThread\\.new").search(FileAccess.get_file_as_string("res://game/" + file)):
 			own.append(file)
 	check(own.is_empty(), "everybody else goes through `Gore.later` %s" % [own])
 

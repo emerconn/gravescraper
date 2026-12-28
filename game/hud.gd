@@ -95,7 +95,9 @@ var version := Label.new() # which version this is, at the bottom, always (the u
 var show_fps := Button.new()
 var output := Button.new()
 var invite := Button.new() # brings a friend into your tower
-var invited := 0.0 # seconds since you copied the code
+var invited := 0.0 # seconds in which the button says that the code is copied
+var told := "" # why the player plays alone again, for the player in the grave,
+var told_for := 0.0 # and for how many seconds
 var console := Console.new()
 static var config := ConfigFile.new() # all the settings
 var keep_best: Callable # saves the best result
@@ -232,9 +234,7 @@ func remember() -> void:
 		fps.visible = on
 		config.set_value("video", "fps", on)
 		config.save(SETTINGS))
-	invite.pressed.connect(func() -> void:
-		arena.invite()
-		invited = 6.0)
+	invite.pressed.connect(func() -> void: arena.invite())
 	for c: Control in [sensitivity, movement, volume, brightness, show_fps, output, invite]:
 		c.hide()
 		add_child(c)
@@ -263,6 +263,7 @@ func learnt(what: String) -> int:
 # The FPS counter changes twice a second. The slowest frame shows hitches that the average hides.
 func _process(delta: float) -> void:
 	invited -= delta
+	told_for -= delta
 	fps_frames += 1
 	fps_time += delta
 	slowest = maxf(slowest, delta)
@@ -436,11 +437,33 @@ func friends() -> String:
 	if invited > 0:
 		return "CODE COPIED. SEND THE CODE TO A FRIEND"
 	var c = arena.coop
+	if c.Net.Host.us and c.Net.Host.us.asks:
+		return "ASKING THE ROUTER TO LET FRIENDS IN"
 	if not c.net.is_in():
-		return "CONNECTING"
+		return "LOOKING FOR THE HOST"
 	if not c.net.others():
 		return "NOBODY HERE YET. COPY THE CODE AGAIN"
 	return "%s (YOU), %s" % [c.name_of(c.net.me), ", ".join(c.net.others().map(c.name_of))]
+
+# Under that button: a friend's code, or why the last code didn't work, or why only friends at home can join.
+func joins() -> String:
+	if not arena.coop:
+		return told if told_for > 0 else "JOIN WITH A COPIED CODE"
+	var why := shut_out()
+	return "HOME ONLY: " + why[1].to_upper() if why else "" # one line, or the text runs into the button above
+
+# Why nobody gets in from the internet, and what helps. [] if friends can, or while the router is still being asked.
+func shut_out() -> Array:
+	var Host = arena.Net.Host
+	if not Host.us or Host.us.asks or Host.us.outside():
+		return []
+	return {none = ["No router answers", "Turn on UPnP"], off = ["The router says no", "Turn on UPnP"], shared = ["Your provider gives several homes one address", "Let a friend host"]}.get(Host.Door.why, [])
+
+# News for a player who may be in the grave, where no announcement can be read.
+func tells(text: String) -> void:
+	announce(text)
+	told = text.get_slice("\n", 0)
+	told_for = 12.0
 
 func hit_marker(head: bool) -> void:
 	marker = 1

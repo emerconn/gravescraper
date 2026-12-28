@@ -40,10 +40,11 @@ shock [seconds]     what a generator does to every enemy near the generator when
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 sound <name>        plays a sound
 hdr                 lamps, fire and a KABOOM brighter than white, on a screen with HDR (again to turn off)
+address <1.2.3.4>    where friends find you on the internet, when you have opened a port for the game yourself. 1.2.3.4:5678 for another port than the game's
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "sound", "hdr", "haunt", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "sound", "hdr", "haunt", "address", "help"]
 
 var arena: Node3D
 var out := Label.new()
@@ -374,6 +375,14 @@ func run(line: String) -> String:
 				arena.Haunt.of(arena).throw_out()
 				return "Gone"
 			return "Look out" if arena.Haunt.of(arena).try_out(arg) else "Not here. One of: " + ", ".join(names("haunt"))
+		"address":
+			var Host = arena.Net.Host
+			if not arg.get_slice(":", 0).is_valid_ip_address() or ":" in arg and int(arg.get_slice(":", 1)) not in range(1, 65536):
+				return "Which address?"
+			Host.by_hand = arg
+			if Host.us:
+				arena.copy_code()
+			return "The code says %s now. There, the router has to lead friends to port %d of this computer%s" % [arg, Host.us.port if Host.us else Host.Door.PORT, ". The new code is copied" if Host.us else ""]
 		"kill":
 			arena.slay_all()
 			return "Done"
