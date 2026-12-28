@@ -356,10 +356,25 @@ func hosts() -> void:
 		for k in Host.RATE * Host.SILENT + 20: # far too many messages at once
 			others[1].line.say(PackedByteArray([255, 0, 0, 0, 0, 0]))
 		check(await lines_until(others, func() -> bool: return others[1].lost >= 0, 5), "a player who floods the room is out")
+		for k in 50:
+			one.line.say(PackedByteArray([0]))
+		check(await lines_until(others, func() -> bool: return one.lost >= 0, 5) and await lines_until(others, func() -> bool: return one.lost < 0 and one.is_in(), 5), "also with nothing but signs of life")
+		var host := one.runs_room()
+		for k in 300: # each asks for everything that goes on, which is a big message
+			one.said.append(["hello", [0, false]])
+		one.speak(PackedByteArray())
+		await lines_until(others, func() -> bool: return false, 2)
+		check(one.runs_room() == host and one.here.get(host) == 1, "and a player who asks 300 times at once doesn't break the host's own line")
 		for n: Coop.Net in others:
 			n.line.close()
 	await all_at("too many")
 	check(await until(func() -> bool: return a.coop.net.here.size() == 2, 5), "and then there are two again")
+	if who == 0: # as if this computer had slept
+		for line: Host.Line in Host.us.lines.filter(func(g: Host.Guest) -> bool: return g.me == a.coop.net.secret) + [a.coop.net.line]:
+			line.heard -= 12000
+			line.looked -= 12000
+	await wait(1)
+	check(a.coop.net.lost < 0 and a.coop.net.here.values().min() == 1 and a.coop.leads() == (who == 0), "after a sleep of 12 seconds the host still leads")
 	# Another version
 	if who == 1:
 		ProjectSettings.set_setting("application/config/version", "9.9.9")
@@ -381,11 +396,19 @@ func hosts() -> void:
 	if who == 1:
 		var bad := extra()
 		check(await lines_until([bad], func() -> bool: return bad.is_in(), 5), "one more player comes in")
-		bad.line.say(PackedByteArray([255, 0, 4, 0, 0, 0, 250, 0, 0, 0]))
-		check(await lines_until([bad], func() -> bool: return bad.lost >= 0, 5), "a player who sends nonsense is out")
+		await all_at("one more")
+		await all_at("listed")
+		bad.line.say(PackedByteArray([a.coop.net.me, 0, 4, 0, 0, 0, 250, 0, 0, 0]))
+		check(await lines_until([bad], func() -> bool: return bad.lost >= 0, 5), "a player who sends nonsense is out, also with nonsense for one player only")
 		check(not await lines_until([bad], func() -> bool: return bad.is_in(), 1), "and stays out")
+		a.coop.net.line.close()
+		check(await until(func() -> bool: return a.coop.net.lost >= 0, 3) and await until(func() -> bool: return a.coop.net.lost < 0 and a.coop.net.is_in(), 5), "but another player from the same home may come back")
+	else:
+		await all_at("one more")
+		Host.us.out.append("127.0.0.1") # which the room never does alone, because the host's game comes from there too
+		await all_at("listed")
 	await all_at("nonsense")
-	check(a.coop.net.lost < 0 and a.coop.mates.size() >= 1, "which the others never notice")
+	check(await until(func() -> bool: return a.coop.net.lost < 0 and a.coop.mates.size() == 1 and a.coop.net.here.values().min() == 1, 5), "and the two are together as before, with the host in the lead")
 	# The host leaves, whose gun is in the press, who looks at a gargoyle and has the other player in the air, when both fall
 	if who == 0:
 		a.go_to_floor(4)
@@ -402,6 +425,7 @@ func hosts() -> void:
 		a.player.flight.by = press.whose
 		a.player.last.together = true
 		a.player.last.missed[a.coop.net.me] = true
+		a.player.last.sunk = 4.0
 	await all_at("the gun is in")
 	if who == 0:
 		var from := Time.get_ticks_msec()
@@ -410,6 +434,7 @@ func hosts() -> void:
 	else:
 		check(await until(func() -> bool: return a.coop == null, 3) and a.hud.told == "THE HOST HAS LEFT", "the other player hears that the host has left, and goes on alone (%s)" % a.hud.told)
 		check(press.whose < 0 and press.at < 0 and get_nodes_in_group("enemies").all(func(e) -> bool: return e.kind != "gargoyle" or e.watchers.is_empty()), "the host's gun is gone from the press, and nobody but this player looks at the gargoyle")
+		check(a.player.last.sunk == 0, "nobody waits in the cradle for a friend who can't come")
 		check(a.player.flight.says() == "" and a.over, "no friend has the player in the air any more, and a player who missed the last window needn't wait for the others")
 		var nobody := extra()
 		check(await lines_until([nobody], func() -> bool: return nobody.refused != "", Coop.Net.SEARCH + 4) and nobody.refused == "far" and nobody.lost < 0, "and a player who comes now finds no host after %.0f s" % nobody.sought)

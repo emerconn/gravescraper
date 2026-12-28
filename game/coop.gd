@@ -43,7 +43,7 @@ const WAITS := 45.0 # seconds after the first one is upstairs, before the others
 const IN_MENU := 15.0 # and if the only players missing are in the menu
 const SHOWS := 240 # bursts of blood, sparks and the like for each message, at most
 const ALONE := {full = "THE ROOM IS FULL\nYou're on your own", gone = "THE HOST HAS LEFT\nYou're on your own now", broke = "THE LINE TO THE HOST BROKE\nYou're on your own now",
-	far = "NO WAY TO THE HOST\nThe host has stopped playing, or the host's router or firewall lets nobody in"} # why the player goes on alone (net.gd)
+	far = "NO WAY TO THE HOST\nThe host has stopped playing, or a router or firewall is in the way. Is your own network on?"} # why the player goes on alone (net.gd)
 const COME_BACK := 30.0 # seconds a player in the menu has to come and help, when all other players are down
 # What a puppet has to know besides the pose.
 const LIMP := 1
@@ -85,6 +85,7 @@ var helped := 0.0 # how close you are to being up again, 0-1
 var helping := 0.0 # and a friend the player helps
 var waited := 0.0 # seconds you've been waiting
 var asking := {} # who else is
+var asked := false # and wants to know from this player what's going on
 var ran_into := {} # and which friend the player ran into, and when
 var streaks := [] # of your shots, since the last message
 var finished := false # everybody starts again
@@ -282,6 +283,9 @@ func run(delta: float, in_menu: bool) -> void:
 		if shown:
 			net.tell("bits", [arena.wave, pack_bits()])
 			shown.clear()
+		if asked: # once in a message, however often a friend asks: a state is some 8 kB
+			asked = false
+			net.tell("state", [state(), false])
 		net.speak(looks())
 
 # For the leader to say what's going on. If all friends are asleep, the player begins without the friends.
@@ -312,6 +316,10 @@ func end() -> void:
 	p.edge.wrist(p.edge.by, 2)
 	p.edge.by = -1
 	p.flight.dropped()
+	if p.last.sunk > 0: # nobody can haul the player up any more, so the player hangs at the edge again
+		p.last.sunk = 0.0
+		p.last.sinks_at = 0.0
+		p.last.pullers.clear()
 	var missed: bool = p.last.together and p.last.missed.has(net.me) # the last window, and only the leader's word was still to come
 	p.last.together = false
 	for id: int in mates.keys():
@@ -324,7 +332,7 @@ func end() -> void:
 		if is_instance_valid(e) and not mine(e):
 			drop_pal(e)
 	arena.coop = null
-	if p.down:
+	if p.down and not arena.over:
 		p.get_up(p.max_health / 2)
 	if missed:
 		p.last.hits()
@@ -878,7 +886,7 @@ func hear(from: int, what: String, v: Array) -> void:
 					arena.hud.announce("%s IS HERE" % name_of(from))
 				asking[from] = true
 				if leads() and not arena.player.last.together: # nobody can join in the middle of a fall. The friend asks again
-					net.tell("state", [state(), false])
+					asked = true
 		"state":
 			if v.size() == 2 and v[0] is Dictionary and v[1] is bool and is_state(v[0]):
 				hear_state(from, v[0], v[1])

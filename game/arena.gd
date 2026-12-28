@@ -391,11 +391,13 @@ func _ready() -> void:
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	warm_up()
-	if not Net.us and Net.reads(option("join")):
+	var first := not Net.begun # what the command line says about friends counts once, not after every death
+	Net.begun = true
+	if first and Net.reads(option("join")):
 		Net.join(Net.reads(option("join")))
 	if Net.us:
 		coop = Coop.new(self, Net.us)
-	elif "--host" in OS.get_cmdline_user_args():
+	elif first and "--host" in OS.get_cmdline_user_args():
 		hud.console.run("address " + option("address"))
 		invite()
 	if Haunt.Phone.us: # the phone is still the tower

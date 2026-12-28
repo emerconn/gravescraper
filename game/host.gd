@@ -7,9 +7,9 @@ extends RefCounted
 # The port may be open to the whole internet, where strangers knock on every port all day. So the secret from the code comes first, and until then the room
 # reads next to nothing, answers nothing and keeps nothing. Never a WebSocketPeer here: a stranger's broken request ends the whole game there (Godot 4.8).
 #
-# A message is four bytes that say how long the message is, and then the message. The first byte is the player the message is for (or ALL), and the room
-# replaces that byte with the player the message is from. ALL as the sender is the room, which says something about the players: a Dictionary with you, came, left,
-# old, full or gone.
+# A message is four bytes that say how long the message is, and then the message. The room writes the player the message is from into the first byte and passes the
+# message on to everybody else, always, so the host's game sees everything a bad friend sends. ALL as the sender is the room, which says something about the
+# players: a Dictionary with you, came, left, old, full or gone.
 
 const Door := preload("res://game/door.gd")
 const Version := preload("res://game/version.gd")
@@ -33,10 +33,12 @@ var port := 0
 var secret := ""
 var lines: Array[Guest] = []
 var asks := false # the router, and the router hasn't answered yet
+var asked := false # the question has gone out
 var news: Array[Array] = [] # for the player who hosts: ["code"] (the code can be copied now), ["old", the version of a friend who can't come in]
 var came := 0 # players so far
 var told := -INF # when the player last heard about a friend with another version
-var out := PackedStringArray() # addresses of players who sent nonsense, and stay out
+var out := PackedStringArray() # addresses of players who sent nonsense, and stay out,
+var known := {} # and the players who may come back all the same, because a home has one address for everybody there
 
 # One end of a line between two games, for the room and for net.gd. Nothing here ever waits.
 class Line:
@@ -46,6 +48,7 @@ class Line:
 	var waits := PackedByteArray() # to go out
 	var heard := Time.get_ticks_msec() # when the other end last said anything,
 	var said := heard # and this end
+	var looked := heard # when this game last listened
 
 	func _init(from: StreamPeerTCP) -> void:
 		tcp = from
@@ -79,12 +82,17 @@ class Line:
 	# The messages that are whole by now. Call `hears` every frame.
 	func hears() -> Array[PackedByteArray]:
 		var all: Array[PackedByteArray] = []
+		var now := Time.get_ticks_msec()
+		if now - looked > 1000: # this computer slept, or built a floor: the silence was here
+			heard += now - looked
+		looked = now
 		tcp.poll()
 		var many := mini(tcp.get_available_bytes(), most + 4) if is_open() else 0
 		if many > 0:
 			got.append_array(tcp.get_partial_data(many)[1])
-			heard = Time.get_ticks_msec()
+			heard = now
 			var at := 0
+			var beats := 0
 			while got.size() >= at + 4:
 				var long := got.decode_u32(at) # below 0 is far too long
 				if long < 1 or long > most:
@@ -92,11 +100,16 @@ class Line:
 					break
 				if got.size() < at + 4 + long:
 					break
-				if long > 1: # or a sign of life
+				if long > 1:
 					all.append(got.slice(at + 4, at + 4 + long))
+				else: # a sign of life
+					beats += 1
+					if beats > SILENT: # more than a line can hold up
+						close()
+						break
 				at += 4 + long
 			got = got.slice(at)
-		if Time.get_ticks_msec() - said > PULSE * 1000:
+		if now - said > PULSE * 1000:
 			say(PackedByteArray([0]))
 		sends()
 		return all
@@ -150,19 +163,22 @@ func outside() -> String:
 
 # The router first, if friends from elsewhere can't get in yet: then `news` has the code.
 func ask() -> void:
-	if not asks and not outside():
-		Door.open(port)
 	asks = true
 
 # --- Every frame, also when the game stands still ---
 
 func poll() -> void:
-	if asks and not Door.is_busy():
-		asks = false
-		news.append(["code"])
+	if asks and not Door.is_busy(): # with closing the last door, too
+		if asked or outside():
+			asks = false
+			asked = false
+			news.append(["code"])
+		else:
+			asked = true
+			Door.open(port)
 	for k in KNOCKS:
 		var tcp := door.take_connection() if door.is_connection_available() else null
-		if tcp and tcp.get_connected_host() not in out:
+		if tcp:
 			tcp.set_no_delay(true)
 			var g := Guest.new(tcp)
 			g.most = FIRST
@@ -197,6 +213,8 @@ func greet(g: Guest, first: PackedByteArray) -> void:
 	var says := first.slice(secret.length()).get_string_from_ascii().split("\n")
 	if says.size() != 3:
 		return g.close()
+	if g.tcp.get_connected_host() in out and says[0] not in known:
+		return g.close()
 	var ghost: Guest = null # the room hasn't noticed yet that the player's line broke
 	var taken := {}
 	for p in players():
@@ -220,6 +238,7 @@ func greet(g: Guest, first: PackedByteArray) -> void:
 	tell_all({came = id, since = came})
 	g.id = id
 	g.me = says[0]
+	known[g.me] = true
 	g.since = came
 	g.most = LONGEST
 	taken[g.id] = g.since
@@ -235,10 +254,9 @@ func pass_on(from: Guest, message: PackedByteArray) -> void:
 	from.counted = now
 	if from.budget < 0:
 		return from.close()
-	var to := message[0]
 	message[0] = from.id
 	for p in players():
-		if p != from and to in [ALL, p.id]:
+		if p != from:
 			p.say(message)
 
 func tell(g: Guest, what: Dictionary) -> void:
@@ -248,9 +266,12 @@ func tell_all(what: Dictionary) -> void:
 	for p in players():
 		tell(p, what)
 
-# A player whose messages make no sense plays with another program than this game. Reading such a message prints an error, so there's no second time.
+# A player whose messages make no sense plays with another program than this game. Reading such a message prints an error, so there's no second time. Never this
+# computer's own address, where the host's game comes from as well.
 func throw_out(id: int) -> void:
 	for p in players():
 		if p.id == id:
-			out.append(p.tcp.get_connected_host())
+			known.erase(p.me)
+			if p.tcp.get_connected_host() != "127.0.0.1":
+				out.append(p.tcp.get_connected_host())
 			p.close()

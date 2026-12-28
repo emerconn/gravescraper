@@ -22,10 +22,10 @@ static func at_home() -> String:
 		var real := ["en", "eth", "wl", "wi-fi", "ethernet"].any(func(s: String) -> bool: return name.begins_with(s) or " " + s in name)
 		var fake := ["docker", "bridge", "br-", "veth", "vmnet", "vethernet", "virtual", "utun", "tun", "tap", "tailscale", "wsl"].any(func(s: String) -> bool: return s in name)
 		for address: String in card.addresses:
-			if not is_private(address) or address.begins_with("127.") or address.begins_with("169.254."):
+			if ":" in address or address.begins_with("127.") or address.begins_with("169.254."):
 				continue
 			fake = fake or address.begins_with("192.168.56.") # VirtualBox
-			var good := (4 if real else 2) * int(not fake) + int(address.begins_with("192.168."))
+			var good := (4 if real else 2) * int(not fake) + int(address.begins_with("192.168.")) + 1 if is_private(address) else 0
 			if good > most:
 				most = good
 				best = address
@@ -45,7 +45,14 @@ static func open(inside: int) -> void:
 	finish()
 	outside = ""
 	why = ""
+	router = null
+	var here := at_home()
+	if here and not is_private(here): # no router in between
+		outside = here
+		port = inside
+		return
 	router = UPNP.new() # not on the thread: the engine wants the first of a kind made here
+	UPNPDevice.new()
 	thread = Thread.new()
 	thread.start(ask.bind(inside))
 

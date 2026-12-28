@@ -17,6 +17,7 @@ const JAM := 16384 # bytes still waiting to go out: what things look like can wa
 const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789" # none that look alike
 
 static var us: RefCounted
+static var begun := false # a game has started since the app was opened
 
 var code := "" # the host's
 var ways: Array[String] = [] # the host's addresses: at home, and on the internet
@@ -117,7 +118,8 @@ func dial() -> void:
 	if not been:
 		way = (way + 1) % ways.size()
 	var tcp := StreamPeerTCP.new()
-	tcp.connect_to_host(ways[way].get_slice(":", 0), int(ways[way].get_slice(":", 1)))
+	if tcp.connect_to_host(ways[way].get_slice(":", 0), int(ways[way].get_slice(":", 1))) != OK: # no network here, so there's no hurry
+		dialled = -TRY
 	line = Host.Line.new(tcp)
 
 func is_in() -> bool:
