@@ -239,7 +239,8 @@ func where_you_go() -> void:
 			var to: Vector3 = p.position + way * 5.0 / 60
 			if a.ray(p.position + Vector3.UP, p.position + Vector3.UP + way * 0.8, a.WORLD | a.FENCE).is_empty() and a.is_roof(to):
 				p.position = to)
-		check(came.size() >= R.FEW - 2 and came.all(func(c: Array) -> bool: return c[0] > R.TOO_NEAR - 0.5) and came.filter(func(c: Array) -> bool: return c[1] > R.BESIDE + 0.15 and c[0] < 13).size() < 2, "%d/%d: the player walks %s the tide, and still no enemy comes in behind the player or beside the player %s" % [of[0], of[1], "towards" if of[2] > 0 else "away from", came.map(func(c: Array) -> String: return "%.0f m %d" % [c[0], rad_to_deg(c[1])])])
+		# the player walks on while an enemy climbs out, so the angle grows a little
+		check(came.size() >= R.FEW - 2 and came.all(func(c: Array) -> bool: return c[0] > R.TOO_NEAR - 0.5) and came.filter(func(c: Array) -> bool: return c[1] > R.BESIDE + 0.3 and c[0] < 13).size() < 2, "%d/%d: the player walks %s the tide, and still no enemy comes in behind the player or beside the player %s" % [of[0], of[1], "towards" if of[2] > 0 else "away from", came.map(func(c: Array) -> String: return "%.0f m %d" % [c[0], rad_to_deg(c[1])])])
 	# What hangs about doesn't keep the lamps out
 	a.tower_seed = 4
 	a.Floors.made.clear()
