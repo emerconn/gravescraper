@@ -559,7 +559,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif need_mouse:
 		playing = true
 
-# Everything is built and drawn once again, for a second or so. Until then you see the last picture there was.
+# Everything is built and drawn once again, for a second or so. Until then you see the last picture there was. The change waits for the end of the frame, because
+# the engine takes this game out of the tree at once, and the code that called still wants the tree: after a click on JOIN every release app crashed there (0.2.0).
 func start_over() -> void:
 	goes_on = playing
 	if not is_instance_valid(veil):
@@ -577,7 +578,7 @@ func start_over() -> void:
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		veil.add_child(picture)
 		get_tree().root.add_child(veil) # the veil outlives this game
-	get_tree().reload_current_scene()
+	get_tree().reload_current_scene.call_deferred()
 
 # Playing with friends: this game hosts, and as soon as the router has answered there's a code for the friends to copy. A friend can copy the host's code too.
 func invite() -> void:

@@ -385,7 +385,17 @@ func grave() -> void:
 	a.game_over()
 	await frames(int(g.FALLS[1] * 60) + 130)
 	check(g.how == "death" and g.landed and g.engraved.all(func(l) -> bool: return l.visible), "dead, you fall all the way down, and your headstone comes after you")
-	a.free()
+	var joins: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.has("use") and s.name.text == "JOIN WITH A COPIED CODE")[0]
+	joins.use = a.start_over # what joining does after reading the clipboard
+	current_scene = a
+	for k in 3:
+		point.call(g.eye.unproject_position(joins.name.global_position))
+		await frames(40)
+	point.call(g.eye.unproject_position(joins.name.global_position), "press")
+	var stays: bool = a.is_inside_tree()
+	await frames(5)
+	check(stays and is_instance_valid(current_scene) and current_scene != a, "a click on JOIN builds the game again, but only after the click is over")
+	current_scene.free()
 
 func click() -> void:
 	Input.action_release("shoot")
