@@ -12,17 +12,21 @@ var crowd := func(n: int) -> void:
 	for k in n:
 		put(["walker", "runner", "spitter", "walker", "host"][k % 5], -4.5 + k % 8 * 1.2, 5.0 + k / 8 * 1.6)
 	await get_tree().create_timer(0.6).timeout
+# Programs the graphics chip had to compile. Each one is a standstill on the first evening with a new version, 0.6 seconds for a new shader: draw the new thing in warmup.gd
+var compiled := func() -> int:
+	return [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW].reduce(func(sum: int, m: int) -> int: return sum + int(Performance.get_monitor(m)), 0)
 var watch := func(what: String, secs: float) -> void:
 	var all: Array[float] = []
 	var t := 0.0
+	var had: int = compiled.call()
 	while t < secs:
 		var before := Time.get_ticks_usec()
 		await get_tree().process_frame
 		all.append((Time.get_ticks_usec() - before) / 1000.0)
 		t += all[-1] / 1000
 	all.sort()
-	print("FILM %s %s: slowest %.1f ms, then %.1f and %.1f" % ["SLOW" if all[-1] > 8.3 else "ok  ", what, all[-1], all[-2], all[-3]])
-await get_tree().create_timer(3.0).timeout
+	print("FILM %s %s: slowest %.1f ms, then %.1f and %.1f%s" % ["SLOW" if all[-1] > 8.3 else "ok  ", what, all[-1], all[-2], all[-3], ", NOT IN THE WARM-UP: %d programs" % (compiled.call() - had) if compiled.call() > had else ""])
+await get_tree().create_timer(18.0).timeout # macOS holds a new app at 120 frames a second for a while
 await crowd.call(0)
 spawn_enemy("boss")
 await watch.call("the boss of floor 5 breaks out of the roof", 5.6)

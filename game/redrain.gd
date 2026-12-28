@@ -31,29 +31,43 @@ void fragment() {
 """
 
 static var ink: ShaderMaterial
+static var drops: MultiMesh
 
 var arena: Node3D
 var from := Vector3.ZERO # where the boss died
 var t := 0.0
 var drip := 0.0
 
+# Made behind the loading screen (warmup.gd): the shader alone stopped the game for 0.6 seconds when the first boss died.
+static func make() -> void:
+	if ink:
+		return
+	var made := Shader.new()
+	made.code = LOOK
+	ink = ShaderMaterial.new()
+	ink.shader = made
+	drops = MultiMesh.new()
+	drops.transform_format = MultiMesh.TRANSFORM_3D
+	drops.use_custom_data = true
+	drops.mesh = QuadMesh.new()
+	drops.instance_count = DROPS
+	for i in DROPS:
+		drops.set_instance_transform(i, Transform3D())
+		drops.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf()))
+
+static func sample() -> MultiMeshInstance3D:
+	make()
+	var out: MultiMeshInstance3D = Arena.drawn(drops, ink)
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE) # the shader says where the drops are, so the engine thinks that there is nothing to draw
+	return out
+
 func _ready() -> void:
-	if not ink:
-		var made := Shader.new()
-		made.code = LOOK
-		ink = ShaderMaterial.new()
-		ink.shader = made
+	make()
 	material_override = ink
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -5000, Vector3.ONE * 10000)
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_custom_data = true
-	multimesh.mesh = QuadMesh.new()
-	multimesh.instance_count = DROPS
-	for i in DROPS:
-		multimesh.set_instance_transform(i, Transform3D())
-		multimesh.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf()))
+	multimesh = drops
 
 # How hard the blood rains, 0-1.
 func amount() -> float:

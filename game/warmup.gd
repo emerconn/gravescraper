@@ -192,6 +192,7 @@ func _ready() -> void:
 		all.add_child(Holes.sample(look))
 	all.add_child(Blaze.sample())
 	all.add_child(Horde.sample())
+	all.add_child(Arena.RedRain.sample())
 	for worn: bool in [false, true]: # what hangs in the wind
 		all.add_child(Flutter.sample(worn))
 	var rope := MultiMeshInstance3D.new()
