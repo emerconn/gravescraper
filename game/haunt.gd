@@ -1610,7 +1610,6 @@ func comes_down(t: Dictionary, size: float) -> void:
 # A chain runs out over the player, and the claw hangs there, opens, and drops, in the way the finger went. The dark on the floor says where.
 func do_claw(t: Dictionary, delta: float) -> bool:
 	var hand: StoneHand = t.hand
-	var p = arena.player
 	if t.t < WARNS.claw:
 		var u: float = t.t / WARNS.claw
 		var falls := pow(clampf((t.t - WARNS.claw + CLAW.drops) / CLAW.drops, 0, 1), 1.6)
@@ -1716,7 +1715,7 @@ func lifts_you(t: Dictionary, delta: float) -> void:
 # --- The dark ---
 
 # Every lamp dies, the furthest first. Then there's nothing, and nobody makes a sound. Fire a shot and the dark is over at once.
-func do_dark(t: Dictionary, delta: float) -> bool:
+func do_dark(t: Dictionary, _delta: float) -> bool:
 	var p = arena.player
 	if arena.city.kaboom.sweeping() or arena.over:
 		return true

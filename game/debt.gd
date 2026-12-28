@@ -712,7 +712,7 @@ func neck(r: Dictionary) -> float:
 # --- How the zombies fall ---
 
 # Something hit one that hangs on the wall (enemy.gd: clinging).
-func hit(e: Node3D, amount: int, head := false, push := Vector3.ZERO) -> void:
+func hit(e: Node3D, amount: int, _head := false, push := Vector3.ZERO) -> void:
 	for r in climbing:
 		if is_same(r.body, e) and r.state != "falls":
 			var way: Vector3 = (e.position - arena.player.camera.global_position).normalized()

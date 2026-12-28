@@ -836,7 +836,6 @@ var digs_from := Vector3.INF
 var digs_to := Vector3.INF
 var seen_for := 0.0 # and how long the player has had the parts' grave in view
 var recipes := {} # what a heap that a friend's machine made consists of: tag: list
-var met_wave := 0
 
 func _init(from: Node3D) -> void:
 	arena = from

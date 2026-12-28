@@ -563,7 +563,7 @@ func comes(before: float, delta: float) -> void:
 
 # --- In the air ---
 
-func circles(before: float, delta: float) -> void:
+func circles(_before: float, delta: float) -> void:
 	bearing += round_way * CRUISES / 33.0 * delta
 	beats = 5.0
 	rolling = 0.9

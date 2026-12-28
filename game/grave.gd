@@ -1106,7 +1106,7 @@ func _input(event: InputEvent) -> void:
 # --- Dead ---
 
 # Your headstone comes down, and is cut line by line.
-func tell(delta: float) -> void:
+func tell(_delta: float) -> void:
 	var since := t - FALLS[1] - 0.25
 	var was := stone_down
 	stone_down = clampf(since / 0.22, 0, 1)

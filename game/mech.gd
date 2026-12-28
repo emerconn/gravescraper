@@ -538,7 +538,7 @@ func wear() -> void:
 	(me.get_child(0) as CollisionShape3D).shape.height = TALL - 0.1
 	(me.get_child(0) as CollisionShape3D).position.y = TALL / 2
 
-func boarding(delta: float) -> void:
+func boarding(_delta: float) -> void:
 	me.safe = 1.0
 	me.velocity = Vector3.ZERO
 	var into := smoothstep(0, BOARD.turned, t)

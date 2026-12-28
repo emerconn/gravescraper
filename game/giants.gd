@@ -375,7 +375,7 @@ static func hide(p: Vector3, seed_of: float, rng: RandomNumberGenerator) -> Colo
 		skin = skin.lerp(Color("201f26"), 0.6)
 	return skin * rng.randf_range(0.93, 1.05)
 
-static func titan_block(p: Vector3, c: Vector3i, rng: RandomNumberGenerator, part: String) -> Variant:
+static func titan_block(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator, part: String) -> Variant:
 	var x := absf(p.x)
 	match part:
 		"head": # a skull with a little skin left. Nothing covers the teeth

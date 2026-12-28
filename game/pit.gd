@@ -19,7 +19,6 @@ const EATS := 1.15
 const FALLS := 0.42 # seconds that an enemy needs to go down the shaft
 const BANG := {reach = 5.5, damage = 150}
 const BITS := 150
-const PAYS := 40 # for each enemy the coffin swallowed
 const RIM := 0.66 # how high the coffin is
 const WIDE := [[-1.3, -1.02, 0.72], [-1.02, -0.72, 0.92], [-0.72, -0.3, 1.12], [-0.3, 0.15, 1.02], [0.15, 0.6, 0.9], [0.6, 1.0, 0.78], [1.0, 1.3, 0.66]] # along the coffin: from, to, how wide
 const WOOD := ["5a4224", "46331a", "664c2a", "503a1e"]

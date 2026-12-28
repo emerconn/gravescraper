@@ -314,7 +314,7 @@ func quake(before: float, delta: float) -> void:
 		done()
 
 # The stone all the way round, at any player who is too near.
-func swipe(before: float, delta: float, to: Vector3) -> void:
+func swipe(before: float, delta: float, _to: Vector3) -> void:
 	if before < delta * 1.5:
 		does("swings", position, Vector3.ZERO, 0.6)
 	if t < SWIPE.back:
@@ -474,7 +474,7 @@ func uses_arm(k: int, chest: Quaternion, _into: Transform3D) -> bool:
 			return true
 	return false
 
-func bearing(seat: Vector3, lean: Vector3, go: float) -> Array:
+func bearing(seat: Vector3, lean: Vector3, _go: float) -> Array:
 	match act:
 		"paw": # drags a foot back over the floor
 			var down := smoothstep(0, 0.5, t)

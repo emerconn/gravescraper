@@ -19,7 +19,6 @@ const STONE := Color("686c64")
 const BONE := Color("d9cfae")
 const HAZARD := Color("c99a22")
 const AMBER := Color("ffb040")
-const OUTSIDE := ["hull", "lid", "thigh", "shin", "foot", "upper", "gun", "barrels", "ram", "fist", "jaw_up", "jaw_low", "eye"]
 const INSIDE := ["frame", "rim", "dash", "gauge", "needle", "charm", "links", "candle", "flame", "lever", "shutter"]
 const LETTERS := ["###.#.###", "#.#.#.#.#", "##..#.###", "#.#.#.#..", "#.#.#.#.."] # on the lid, from the top
 const SKULL := [" ##### ", "#######", "#######", "#oo#oo#", "#oo#oo#", " ##o## ", " #o#o# "] # o: a hole
@@ -259,7 +258,7 @@ static func paint_belt(c: Vector3i, _d: Vector3i) -> Variant:
 static func paint_barrel(c: Vector3i, d: Vector3i) -> Variant:
 	return Color("0b0b0c") if c.z == 0 else STEEL * (0.55 + 0.25 * float(c.z) / d.z)
 
-static func paint_claw(c: Vector3i, d: Vector3i) -> Variant:
+static func paint_claw(c: Vector3i, _d: Vector3i) -> Variant:
 	return Color("6a1010") if noise(c.x, c.y, c.z) > 0.55 else STEEL * 1.1
 
 static func paint_shutter(c: Vector3i, d: Vector3i) -> Variant:

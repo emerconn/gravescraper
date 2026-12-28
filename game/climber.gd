@@ -91,7 +91,6 @@ var shapes: Array = [] # what shots meet first: [body, piece, where the body's m
 var neck: MeshInstance3D
 var stuck_arrows: Array[MeshInstance3D] = []
 var gone_eye := -1
-var dying_for := -1.0
 var clock_of := randf() * 9
 
 func _ready() -> void:
@@ -507,7 +506,6 @@ func comes(before: float) -> void:
 	for i in COMES.steps.size():
 		if now(before, COMES.steps[i]):
 			does("step", spot(-1.5, (i % 2 * 2 - 1) * 3.0, -14 + i * 2.2), out(), i / 5.0)
-	var h := [hands[1], hands[0]]
 	for n in 2: # over the edge, and the hand feels for a hold
 		var k := 1 - n
 		var when: float = [COMES.first, COMES.second][n]

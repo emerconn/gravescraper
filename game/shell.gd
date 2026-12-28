@@ -635,7 +635,7 @@ func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
 
 # --- Lamps ---
 
-func add_lamps(root: Node3D, b: Arena.Mason.Site) -> void:
+func add_lamps(root: Node3D, _b: Arena.Mason.Site) -> void:
 	var spots := []
 	for at: Vector2i in covered:
 		if plan[at] in ".SHc":
@@ -689,7 +689,7 @@ func cut_power(cut: bool) -> void:
 			l.light.light_energy = 0.0 if cut else LIT
 
 # A generator runs, and the lamps nearest to the generator come back one by one.
-func restore(from: Vector3, which: int, all: Array, at_once := false) -> void:
+func restore(from: Vector3, _which: int, all: Array, at_once := false) -> void:
 	for l: Dictionary in lamps:
 		var here := to_global(l.at)
 		if l.get("cut", false) and range(all.size()).all(func(i: int) -> bool: return here.distance_to(all[i]) >= here.distance_to(from)):

@@ -2,12 +2,15 @@ extends "res://test/test_edge.gd"
 # How you die (last.gd): dragged by the ankle, over the edge or into a grave, past your own floors, and one floor down in the dark.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_last.gd -- dying    With the name of a function after dying, only that function.
 
+const HALVES := { # the suite was the longest of all, so there are two
+	false: ["dragged", "hauler_hand", "getting_off", "from_the_floor", "falling", "both_of_you", "one_floor_down", "floor_you_left", "no_more_windows", "your_grave"],
+	true: ["a_boss", "in_the_way", "on_a_rig", "every_floor"]}
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["dragged", "hauler_hand", "getting_off", "from_the_floor", "falling", "both_of_you", "one_floor_down", "floor_you_left", "no_more_windows", "your_grave", "a_boss", "in_the_way", "on_a_rig", "every_floor"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else HALVES[OS.get_cmdline_user_args() == PackedStringArray(["dying2"])]:
 		if a.over:
 			a.free()
 			a = await new_game(true)

@@ -4,12 +4,15 @@ extends "res://test/test_fps.gd"
 
 const Wreck := preload("res://game/wreck.gd")
 
+const PARTS := { # the suite was the longest of all, so there are two
+	false: ["not_by_walking", "past_lamps", "over_edge", "how_long", "in_every_hand", "enemy_boots", "by_the_ankle", "up_over_enemies", "whole_crowd", "the_brute", "from_below", "on_your_leg", "caught", "holes"],
+	true: ["short_scene", "letting_go", "in_the_middle", "the_fall", "everywhere"]}
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["not_by_walking", "past_lamps", "over_edge", "how_long", "in_every_hand", "enemy_boots", "by_the_ankle", "up_over_enemies", "whole_crowd", "the_brute", "from_below", "on_your_leg", "caught", "holes", "short_scene", "letting_go", "in_the_middle", "the_fall", "everywhere"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else PARTS[OS.get_cmdline_user_args() == PackedStringArray(["ledge2"])]:
 		await call(part, again if again else a, (again if again else a).player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	if again:

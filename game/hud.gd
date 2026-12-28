@@ -294,7 +294,7 @@ func make_letters() -> void:
 			for outline: int in outlines(f, size):
 				writer.font_render_range(rid, Vector2i(roundi(size * over), roundi(outline * over)), 33, 126)
 
-func outlines(f: Font, size: int) -> Array:
+func outlines(f: Font, _size: int) -> Array:
 	return [0, 6] if f == heavy else [0, 5]
 
 # All letters, for the arena's warm_up. Everything else drawn on the screen as well.

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Every name in the game is used by somebody. Godot's own warnings about unused variables, parameters and signals and about lines that are never reached count as
+# errors here, and a constant or variable that is written down once and never named again fails too. An unused parameter that has to be there gets a _ in front.
+dir=$(mktemp -d) && cp -r game test project.godot "$dir" && cd "$dir" || exit 1
+printf '\n[debug]\n\n' >> project.godot
+for w in unused_variable unused_local_constant unused_private_class_variable unused_parameter unused_signal unreachable_code unreachable_pattern standalone_expression; do
+	echo "gdscript/warnings/$w=2" >> project.godot
+done
+printf 'extends SceneTree\nfunc _initialize() -> void:\n\tfor f in DirAccess.get_files_at("res://game"):\n\t\tif f.ends_with(".gd"):\n\t\t\tload("res://game/" + f)\n\tquit()\n' > all.gd
+# a script with an error can hide the errors in the scripts that need that script, so run the suite again after mending
+found=$("${GODOT:-godot}" --headless --script all.gd 2>&1 | grep -A1 "Warning treated as error" | sed -n 's/.*Parse Error: \(.*\) (Warning.*/\1/p; s/.*res:\/\/\(.*\))/     \1/p')
+cat game/*.gd test/*.gd | grep -oE '\w+' | sort | uniq -c | awk '$1 == 1 {print $2}' > names
+once=$(grep -HoE '^	*(static )?(const|var) \w+' game/*.gd | awk 'NR == FNR {one[$1] = 1; next} $NF in one {sub(/:.*/, "", $1); print $1 " never uses " $NF}' names -)
+if [ "$found$once" ]; then
+	echo "FAIL unused names:"
+	printf '%s\n%s\n' "$found" "$once" | sed '/^$/d; s/^/     /'
+	exit 1
+fi
+echo "PASS every name in the game is used"

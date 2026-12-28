@@ -272,7 +272,6 @@ var loose_stone: Paint = stone.loose() # for what flies or turns
 var grounds := {} # what each floor is laid out of
 var brick := Paint.wall("brick", Color("4a443f"))
 var wood := Paint.wall("planks", Color("4d3521"))
-var low_brick := Paint.wall("brick", Color("4a443f"), PARAPET_H)
 var dirt := Paint.thing("worn", Color("3a2818"))
 var mud := Paint.thing("worn", Color("261a10"))
 var planks := Paint.thing("timber", Color("3d2a1a"))

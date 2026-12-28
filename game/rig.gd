@@ -471,7 +471,6 @@ func ramp(root: Node3D, r: Dictionary) -> void:
 		var at := top + way * (k + 0.5) * long / steps + Vector3.DOWN * (k + 0.5) * HIGH / steps
 		add(Vector3(0.3, 0.05, 1.84) if turned else Vector3(1.84, 0.05, 0.3), at, STEEL[k % 3])
 		add(Vector3(0.05, 0.07, 1.84) if turned else Vector3(1.84, 0.07, 0.05), at - way * 0.17, YELLOW, 0.1)
-	var leans := atan2(HIGH, long)
 	for s: float in [-1.0, 1.0]:
 		var middle := top + way * long / 2 + Vector3.DOWN * HIGH / 2 + side * s * 0.96
 		var length := sqrt(HIGH * HIGH + long * long)

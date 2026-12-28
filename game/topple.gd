@@ -494,7 +494,7 @@ func crush() -> void:
 
 # --- Up here ---
 
-func feels(before: float, delta: float) -> void:
+func feels(before: float, _delta: float) -> void:
 	var me: CharacterBody3D = arena.player
 	var there := (Vector3(tower.at.x, me.position.y, tower.at.z) - me.position).normalized()
 	var near: Vector3 = me.camera.global_position + there * 9

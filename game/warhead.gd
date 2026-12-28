@@ -441,7 +441,7 @@ func fly(delta: float) -> void:
 		arena.carriers.flash(where)
 
 # The carrier who is chained to the warhead comes along.
-func drag(delta: float, speed: Vector3) -> void:
+func drag(_delta: float, speed: Vector3) -> void:
 	if not is_instance_valid(tow) or not tow.parts or not tow.died or Engine.get_physics_frames() - tow.died > 90:
 		return
 	var chest: RigidBody3D = tow.parts[0]

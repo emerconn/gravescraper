@@ -455,7 +455,7 @@ func spit(delta: float) -> void:
 		next_spit = SPITS.again
 
 # The zombie's feet step along with the player, the zombie's weight is on the player's arm, one hand holds on to the player's sleeve, and the other hand comes for the player's face.
-func pose(delta: float, moved: float) -> void:
+func pose(_delta: float, moved: float) -> void:
 	captive.close = true
 	captive.gaze = 0.0
 	captive.off = 0.0

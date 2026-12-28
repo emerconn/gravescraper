@@ -113,7 +113,6 @@ var tall := 1.75 # how high the heap can stand up out of the grave: part of the 
 var ending := -1.0
 var lamp := OmniLight3D.new()
 var beat := 0.0
-var fast_was := 0.0
 var sturdy := 1.0 # how well the heap's back holds together
 var first_count := 1 # links the heap began with
 var smeared := Vector3.INF
@@ -785,7 +784,7 @@ func in_your_way() -> void:
 			p.velocity += out * (maxf(-p.velocity.dot(out), 0) + 0.8)
 
 # First the heap's arms, over the edge of the grave. Then the whole front stands up out of the grave, sees the player, and comes down on the floor.
-func rises(before: float, delta: float) -> void:
+func rises(before: float, _delta: float) -> void:
 	shows_rise(before)
 	rising = maxf(COMES.bursts - t, 0)
 	var goes := way

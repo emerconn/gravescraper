@@ -19,13 +19,17 @@ class Engine_ extends Node3D:
 	var rigs := []
 	func pull(_i: int) -> void: pass
 
+const PARTS := { # the suite was the longest of all, so there are two
+	false: ["pairs"],
+	true: ["one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]}
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
 	a.wave = 1
 	clear(a)
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["pairs", "one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else PARTS[OS.get_cmdline_user_args() == PackedStringArray(["hand2"])]:
 		await call(part, a, a.player)
+		print("TIME ", part, " ", Time.get_ticks_msec() / 1000)
 	a.free()
 	await finish()
 

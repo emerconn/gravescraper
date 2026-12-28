@@ -49,7 +49,6 @@ static var meshes := {}
 var parts: Array[Control] = []
 var looks: Array[ShaderMaterial] = []
 var level := 1.0
-var urge := 0.0 # how much the heart asks to be looked at, 0-1
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
