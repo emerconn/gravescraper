@@ -2854,7 +2854,11 @@ func encounter(a, which: String) -> bool:
 				await create_timer(maxf(0.01, p.stab.opens - p.stab.t + 0.06)).timeout
 				p.stab.press()
 				await create_timer(3.3).timeout
-				assert("flop" in a.heard and ("stab4" if which == "belly" else "skewer") in a.heard)
+				var last: int = a.heard.tear_free
+				for hit in (["stab0", "stab1", "stab2", "stab3", "stab4"] if which == "belly" else ["skewer", "twist", "extract"]):
+					assert(hit in a.heard and a.heard[hit] > last, hit)
+					last = a.heard[hit]
+				assert(a.heard.flop > last)
 			else:
 				await create_timer(1.0).timeout
 		"spitter":

@@ -154,8 +154,8 @@ function match([part, start = 0, secs = 1, voice = false]) {
 	}
 	x = x.subarray(Math.round(start * RATE));
 	if (x.length < 100) throw Error(`${part} is shorter than ${start} s`);
-	// Isolate the catch, magazine, pull and stop. The next strike can be much louder.
-	const fine = only[1] === 'handgun';
+	// A catch or a puncture can last a millisecond before a louder strike.
+	const fine = ['handgun', 'knife'].includes(only[1]);
 	const seen = start ? x.subarray(0, Math.round((fine ? secs : secs + 0.6) * RATE)) : x;
 	let top = seen.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 	const first = seen.findIndex(v => Math.abs(v) > top * (voice ? 0.05 : start ? 0.12 : 0.25));

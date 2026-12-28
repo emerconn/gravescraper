@@ -400,7 +400,8 @@ const LEVELS := {
 	uproot = 4.0, quarry = 5.0, fault = 7.0, shove = 6.0, entomb = 7.5, open_chest = 7.0, heart_hit = 4.0, haul = 4.5,
 	fury = 7.5, hook_cast = 5.5, whirl = 3.0, hook_in = 5.0, hook_out = 4.0, four_arms = 5.0, gut = 5.0, missile = 4.0,
 	unfold = 6.0, suction = 1.5, fang = -5.5, gnaw = 2.0, gulp = 1.0, lip = -3.0, clench = -2.0, slip = 1.5, unsheathe = -2.0,
-	rear = 3.0, skewer = 5.5, twist = 3.0, extract = 2.5, fold = 0.5, toss = -3.0, flop = 3.5, split = 4.0,
+	stab0 = 4.0, stab1 = 4.0, stab2 = 4.5, stab3 = 5.0, stab4 = 6.0,
+	rear = 3.0, whine = -5.0, skewer = 6.5, twist = 4.0, extract = 3.0, fold = 0.5, toss = -3.0, flop = 3.5, split = 4.0,
 	feathers = -7.0, caw = -1.0, peck = 3.0, dive = 1.0, flutter = -3.0, crop = 0.0, squawk = 1.5, pluck = 1.5,
 	scrape = 2.0, plummet = 3.5, stonefall = 7.0, stone_hit = 4.5, chip = 3.0, fissure = 4.0, shed = 5.5, raw = 4.0,
 	stone_wing = 0.5, perch = 1.5, inflate = -1.0, bubble = -2.0, leak = 1.0, deflate = 2.5, bladder = 7.5, downpour = 3.0,
@@ -723,8 +724,8 @@ static func recipes() -> Dictionary:
 		freeze = {rate = 32000, drive = 1.3, loud = 0.7, n = [[0, 0.7, 0.5, 3000, 9000, 2200, 0.15, 5], [0.12, 0.02, 0.8, 12000, 7000, 2500, 0.0005, 200], [0.21, 0.02, 0.9, 12000, 6000, 2000, 0.0005, 180], [0.33, 0.03, 1.0, 11000, 5000, 1800, 0.0005, 140]], m = [[0.2, 0.4, 0.2, 3300, 12]]},
 	}
 	for n: String in Shapes.ALL:
-		if n == "handgun":
-			continue # four parts of the same reload
+		if n in ["handgun", "knife"]:
+			continue # measured at 1 ms intervals for Foley
 		# Distinct recordings already give us variation. Spend the extra pass on short single takes.
 		var twice: bool = Shapes.ALL[n].size() == 1 and Shapes.ALL[n][0].length() < 2000
 		var takes := 2 if twice or n.begins_with("gun_") else 1

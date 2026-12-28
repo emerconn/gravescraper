@@ -446,6 +446,33 @@ static func face_seal() -> Dictionary:
 		slurp(0.008, 0.154, 1.54, 434), {t = [[0.121, 0.102, 1.24, 563, 91, 0.002, 37]]},
 		sweep(0.027, 0.165, 0.97, 5520, 417, 0.28)]), 0.61, 1)
 
+# The point splits the skin, the blade sinks in, then the cut sucks shut.
+# Time the draw to clear the next stroke, as little as 180 ms away.
+static func puncture(i: int) -> Dictionary:
+	var jaw := i == 5
+	var depth: float = [103, 74, 128, 89, 63, 58][i]
+	var stop: float = [0.016, 0.031, 0.012, 0.021, 0.029, 0.048][i]
+	var d := mix([sweep(0, 0.041, 1.02, 10470, 1520, 0.14), blow(stop, 0.111, 1.92, 2010, depth),
+		slurp(stop, 0.053, 1.24, 312), {t = [[stop + 0.006, 0.103, 1.02, 481, depth * 1.42, 0.001, 42]]}])
+	if jaw:
+		d = mix([d, enamel(0, 1.43), enamel(0.034, 1.27), slurp(0.082, 0.176, 1.45, 235),
+			{v = [[0.087, 0.201, 0.21, 168, 57, 0.72, 0.91, 0.05]]}])
+	else:
+		var pull: float = [0.08, 0.073, 0.082, 0.105, 0.117][i]
+		d = mix([d, slurp(pull, 0.065, 1.31, 396 + 0.8 * depth), ticks(pull, 0.036, 0.42, 1200, 4, 1),
+			sweep(pull - 0.013, 0.084, 0.78, 1050, 7680, 0.65),
+			{t = [[pull + 0.009, 0.047, 0.53, 219, depth * 5.4, 0.001, 62]]}])
+	d.drive = 2.05
+	d.under = 1.38 if jaw else 1.24
+	return {shape = Shapes.ALL.knife[i], fine = true, drive = 1.84, loud = 0.97, body = d}
+
+# A tooth catches the blade. A gritty scrape ends in a sharp snap.
+static func enamel(at: float, gain: float) -> Dictionary:
+	var hz := randf_range(1420, 2110)
+	return mix([steel(at, gain * 0.77, hz), ticks(at + 0.011, 0.047, gain, hz, 5, 1.0),
+		{t = [[at, 0.081, gain * 0.54, hz * 2.21, hz * 1.23, 0.007, 39],
+			[at + 0.018, 0.057, gain * 0.47, hz, hz * 1.91, 0.005, 47]]}])
+
 static func maw(r: Dictionary) -> void:
 	# A scream comes up off the floor with the parasite. Contact shuts the mouth.
 	r.unfold = take("shriek", mix([blow(0, 0.052, 0.94, 5230, 115), sweep(0, 0.264, 1.22, 690, 8120, 0.72),
@@ -479,15 +506,15 @@ static func maw(r: Dictionary) -> void:
 		blow(0, 0.044, 0.86, 4930, 212)]), 0.62)
 	r.rear = take("shriek", mix([{v = [[0, 0.136, 0.85, 162, 507, 0.84, 0.13, 0.89]]},
 		sweep(0, 0.17, 0.91, 1290, 7570, 0.75), blow(0.155, 0.046, 0.83, 5980, 267)]), 0.51)
-	r.skewer = take("sever_rite", mix([ring(0, 0.096, 0.69, 1720), ticks(0, 0.073, 0.96, 1640, 6),
-		{v = [[0, 0.113, 0.68, 491, 179, 0.57, 0.78, 0.09]]}, blow(0.039, 0.19, 1.33, 3830, 69),
-		sweep(0.048, 0.25, 0.87, 4260, 530, 0.1)]), 0.49)
-	r.twist = take("grind", mix([ticks(0, 0.16, 0.72, 731, 7), sweep(0.004, 0.154, 0.89, 610, 4830, 0.5),
-		blow(0.072, 0.097, 0.92, 3610, 93)]), 1.14)
-	r.whine = take("shriek", mix([{v = [[0, 0.198, 0.86, 519, 209, 0.41, 0.83, 0.1]]},
-		{v = [[0.014, 0.15, 0.31, 353, 69, 0.51, 0.7, 0.07]]}]), 0.86)
-	r.extract = take("rip", mix([sweep(0, 0.26, 1.08, 840, 4710, 0.63), blow(0.183, 0.097, 1.27, 4310, 86),
-		ticks(0.21, 0.104, 0.46, 1520, 4)]), 1.02)
+	r.skewer = puncture(5)
+	r.twist = []
+	for i in 3:
+		r.twist.append(take("rip", mix([enamel(0.003, 1.13), blow(0.048, 0.101, 1.14, 4300, 160),
+			slurp(0.036, 0.106, 1.24, 198 + 75 * i), ticks(0.019, 0.112, 0.74, 1190, 5, 1.0)]), 0.84, i))
+	r.whine = take("shriek", {v = [[0, 0.131, 0.86, 539, 168, 0.26, 0.83, 0.1]]}, 0.48)
+	r.whine.delay = 0.034
+	r.extract = take("squelch", mix([slurp(0, 0.145, 1.33, 315), sweep(0, 0.152, 1.06, 796, 4830, 0.73),
+		blow(0.14, 0.08, 0.86, 3950, 132), enamel(0.16, 0.67), slurp(0.192, 0.114, 0.72, 396)]), 0.4, 1)
 	r.fold = take("squirm", mix([{v = [[0, 0.29, 0.94, 147, 49, 0.93, 0.39, 0.02]]},
 		sweep(0, 0.31, 0.76, 3610, 650, 0.11), ticks(0.126, 0.28, 0.29, 513, 4)]), 0.49)
 	r.toss = take("effort", mix([sweep(0, 0.27, 0.91, 350, 2590, 0.52), ticks(0, 0.146, 0.26, 1310, 4)]), 0.73)
@@ -495,14 +522,8 @@ static func maw(r: Dictionary) -> void:
 		ticks(0.072, 0.32, 0.62, 1170, 8)]), 0.83)
 	r.split = take("slice", mix([blow(0, 0.11, 1.2, 5210, 121), {v = [[0, 0.11, 0.86, 551, 248, 0.6, 0.7, 0.09]]},
 		sweep(0.008, 0.214, 1.1, 6900, 1080, 0.18), ticks(0.033, 0.15, 0.69, 845, 6)]), 0.94)
-	# Short enough for the next stroke to be heard, with a different depth
-	# and resistance at each point along the body.
 	for i in 5:
-		r["stab%d" % i] = take(["slice", "gore", "squelch", "rip", "chunk"][i],
-			mix([blow(0.019, 0.112, 0.9, [3820, 2370, 4710, 2310, 1760][i], [107, 76, 118, 95, 63][i]),
-				sweep(0, 0.065, 1.08, 6400, 1970, 0.27), sweep(0.062, 0.122, 1.01, 710, 3850, 0.51),
-				{v = [[0.031, 0.142, 0.79, 198, 67 + i * 8, 0.81, 0.08, 0.29]]},
-				ticks(0.048, 0.13, 0.63, 812, 4 + i)]), 1.31)
+		r["stab%d" % i] = puncture(i)
 
 static func giants(r: Dictionary) -> void:
 	# A heavy iron bell with a split rim. The two sides ring at slightly

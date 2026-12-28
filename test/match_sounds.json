@@ -44,6 +44,7 @@
 	"tear_free": [["fleshy-bone-breaksnap-sfx/wet break 5.", 0, 0.43]],
 	"spiral": [["freesound/108265.", 0.82, 1.34]],
 	"join_bone": [["deep-bone-crackbreak-sfx/deep break 3.", 0, 0.13], ["deep-bone-crackbreak-sfx/deep break 5.", 0, 0.14]],
+	"knife": [["fleshy-bone-breaksnap-sfx/wet break 9.", 0.082, 0.163], ["fleshy-bone-breaksnap-sfx/wet break 6.", 0.429, 0.151], ["fleshy-bone-breaksnap-sfx/wet break 2.", 0.072, 0.153], ["fleshy-bone-breaksnap-sfx/wet break 8.", 0.172, 0.179], ["fleshy-bone-breaksnap-sfx/wet break 3.", 0.244, 0.224], ["fleshy-bone-breaksnap-sfx/wet break 1.", 0.176, 0.303]],
 	"stitch": [["fleshy-bone-breaksnap-sfx/wet break 5.", 0, 0.078]],
 	"skull": [["fleshy-bone-breaksnap-sfx/wet break 4.", 0, 0.21]],
 	"reborn": [["100-cc0-sfx/slam_01", 0, 0.47]],
