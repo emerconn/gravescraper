@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every name in the game is used by somebody. Godot's own warnings about unused variables, parameters and signals and about lines that are never reached count as
+# Every name in the game is needed. Godot's own warnings about unused variables, parameters and signals and about lines that are never reached count as
 # errors here, and a constant or variable that is written down once and never named again fails too. An unused parameter that has to be there gets a _ in front.
 dir=$(mktemp -d) && cp -r game test project.godot "$dir" && cd "$dir" || exit 1
 printf '\n[debug]\n\n' >> project.godot
