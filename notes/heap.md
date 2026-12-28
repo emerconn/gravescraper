@@ -34,6 +34,7 @@ The heap is one long chain, sewn together from exactly the parts in the grave ([
 - **The run** (`gallops`): faster than the player can run and hardly able to turn. Step aside, and the heap may crash into a wall, or into the fence at the edge (`FENCE`). A heap that does fall off the tower is dead.
 - **The opening** (`heaves`, `OPEN`): after the run the heap heaves for breath and feels everything more.
 - **The hold** (`holds`): the heap takes hold of the player once and then not for ten seconds (`HOLDS.again`). The heap turns the player round to the heap's face, and every V counts whichever way the player looks and whatever the player carries (`beaten_off`). The heap lets go if a parasite gets to the player, and parasites wait while the heap has the player.
+- **Without a head** the heap goes to the last sound and forgets the sound there (`heard`, `hunts`). Whether the heap hears the player (`hears`) is decided before the forgetting: decided afterwards, a heap of only legs drove the player round the whole roof and never kicked (2026-12-28).
 
 ## Shooting the heap apart
 

@@ -853,6 +853,7 @@ func hunts(_before: float, delta: float) -> void:
 		there = false
 		goal = position + stray * 3
 		stray = stray.rotated(Vector3.UP, sin(clock * 0.9) * delta * 1.4 + float(is_on_wall()) * delta * 5)
+	var hears := there and not (is_blind() and heard.distance_to(prey) > 2.5) # before the heap forgets the sound, below: a heap of legs once drove the player round the whole roof without a kick
 	var off := (prey - position) * Vector3(1, 0, 1)
 	var dist: float = off.length() - arena.player.girth
 	think -= delta
@@ -922,7 +923,6 @@ func hunts(_before: float, delta: float) -> void:
 		pushes = lerpf(0.15, 1.75, smoothstep(0.4, 1.0, float(stands) / limbs.size())) * (0.7 + 0.5 * sin(clock * 5.2))
 	pace = move_toward(pace, to, delta * (7.0 if to < pace else 4.2))
 	go(way * pace * pushes, delta)
-	var hears := there and not (is_blind() and heard.distance_to(prey) > 2.5)
 	if next_run <= 0 and there and not helpless and not arena.over:
 		var near := (goal - position).length()
 		next_run = randf_range(2.6, 4.2)
