@@ -2827,6 +2827,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	out.stream = Sfx.pick(sound)
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
+	if not urgent and now - heard.get("gun_pillow", -1000) < 100:
+		out.volume_db -= Sfx.UNDER_PILLOW.get(sound, 0)
 	out.bus = "Behind" if rear else Sfx.bus(sound)
 	if gloom > 0.5 and out.bus == "Rooftop":
 		out.bus = "World" # the city has gone silent, even the echoes

@@ -3297,3 +3297,25 @@ static func torn_body(r: Dictionary) -> void:
 		blow(0.061, 0.174, 0.78, 2150, 92), ticks(0.096, 0.151, 0.55, 1830, 5)]), 0.53)
 	r.half_chest = take("shoulder", mix([blow(0, 0.257, 1.26, 2130, 83), blow(0.029, 0.183, 1.05, 1650, 56),
 		sweep(0.052, 0.293, 0.94, 3190, 517, 0.14), ticks(0.071, 0.165, 0.62, 2490, 6)]), 0.61)
+
+static func organs(r: Dictionary) -> void:
+	# A single round can reach ribs, both lungs and the heart.
+	r.rib_snap = []
+	r.heart_spray = []
+	r.open_pulse = []
+	for i in 3:
+		var gap := 0.009 + 0.006 * i
+		r.rib_snap.append(take("join_bone", mix([ticks(0, 0.012, 1.35, 1710 + 180 * i, 3),
+			blow(gap, 0.032, 0.56, 5160, 368), ticks(gap, 0.021, 1.04, 1120, 3, 1.0)]), 0.63, i))
+		r.heart_spray.append(take("squelch", mix([slurp(0, 0.041 + gap, 1.27, 236 + i * 41),
+			sweep(gap, 0.08, 0.87, 6730, 1130, 0.08)]), 0.58, i))
+		r.open_pulse.append(take("gurgle", mix([{t = [[0, 0.136, 1.37, 133, 58, 0.013, 25],
+			[0.109 + gap, 0.096, 0.74, 166, 81, 0.007, 31]]}, sweep(0, 0.123, 0.74, 527, 225, 0.16),
+			slurp(0.024, 0.066, 0.64, 216 + i * 31), sweep(0.115, 0.09, 0.47, 850, 215)]), 0.22, i))
+	r.emptied_lung = take("gurgle", mix([sweep(0, 1.9, 0.43, 4560, 580, 0.046),
+		sweep(0.042, 0.53, 0.88, 2220, 670), slurp(0.16, 0.19, 0.83, 184),
+		sweep(0.54, 0.59, 0.55, 2640, 420), slurp(0.63, 0.13, 0.46, 174),
+		sweep(1.04, 0.71, 0.32, 1440, 320), slurp(1.19, 0.21, 0.26, 155)]), 0.31)
+	r.uncoil = take("squirm", mix([sweep(0, 0.31, 1.16, 863, 5360, 0.69), slurp(0, 0.22, 0.87, 314),
+		blow(0.21, 0.14, 1.23, 1710, 86), slurp(0.198, 0.122, 1.05, 234),
+		blow(0.355, 0.17, 0.86, 3070, 74), slurp(0.378, 0.16, 0.77, 316)]), 0.71)

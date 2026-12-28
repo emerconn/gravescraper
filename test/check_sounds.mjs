@@ -40,7 +40,7 @@ for await (const line of createInterface({input: run.stdout})) {
 		if (scene) console.log(`${scene} ${seconds} s`);
 		// The limiter ceiling is -0.5 dB. A silent or saturated recording can
 		// still pass timing checks, particularly when switching output modes.
-		if (['roof', 'behind', 'surrounded', 'vigil', 'black_room'].includes(scene)) {
+		if (['roof', 'roof_pillow', 'behind', 'surrounded', 'vigil', 'black_room'].includes(scene)) {
 			const name = `fight_${scene}${args.includes('--headphones') ? '_phones' : ''}.wav`;
 			try {
 				const {x} = read(join('..', name));

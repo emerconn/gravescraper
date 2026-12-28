@@ -328,10 +328,10 @@ func breaks(name: String, organ: Dictionary) -> void:
 	if organ.left < 0.3:
 		organ.mesh.hide()
 	if name == "cage":
-		arena.only_here(arena.play.bind("crack", global_position, randf_range(1.15, 1.45)))
+		arena.only_here(arena.play.bind("rib_snap", global_position, randf_range(0.88, 1.12)))
 	elif name == "heart":
 		arena.only_here(arena.spray.bind(organ.mesh.global_position, (off + Vector3.UP * 0.5).normalized(), 2.4))
-		arena.only_here(arena.play.bind("heart_hit", global_position))
+		arena.only_here(arena.play.bind("heart_spray", organ.mesh.global_position))
 	elif name != "brain":
 		empties(name)
 
@@ -384,14 +384,14 @@ func pumps(strong: float) -> void:
 	arena.gush.throw("jet", from, way * lerpf(2.0, 4.8, strong), lerpf(0.02, 0.036, strong), 0.22, 0.9)
 	for k in 2:
 		arena.stains.append([from, Vector3(way.x, 0, way.z) * randf_range(0.6, 1.0 + 3.0 * strong), 0.4 + strong * 0.6, Engine.get_physics_frames() + 30])
-	arena.only_here(arena.play.bind("plop", from, lerpf(0.95, 0.6, strong), lerpf(-8, 1, strong)))
+	arena.only_here(arena.play.bind("open_pulse", from, lerpf(1.08, 0.92, strong), lerpf(-13, 0, strong)))
 
 func empties(name: String) -> void:
 	if name in sunk or e.keeps:
 		return
 	sunk[name] = 0.0
 	set_physics_process(true)
-	e.arena.only_here(e.arena.play.bind("air_lost", global_position, randf_range(0.9, 1.15)))
+	e.arena.only_here(e.arena.play.bind("emptied_lung", organs[name].mesh.global_position))
 
 # One long breath out through the hole, red with blood.
 func sink(name: String, delta: float) -> void:
@@ -449,7 +449,7 @@ func spill(at: Vector3, over: Vector3) -> void:
 		before.append(links[i] - (way * randf_range(0.01, 0.045) + Vector3(randfn(0, 0.008), 0.01, randfn(0, 0.008))))
 	swinging += 1
 	set_physics_process(true)
-	e.arena.only_here(e.arena.play.bind("gut", from, randf_range(0.95, 1.2)))
+	e.arena.only_here(e.arena.play.bind("uncoil", from, randf_range(0.91, 1.08)))
 
 static func link() -> Mesh:
 	if "link" not in made:

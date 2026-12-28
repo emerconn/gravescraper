@@ -38,7 +38,7 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 1
-		if scenes[i] in ["pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -201,7 +201,7 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 		tape.set_recording_active(false)
 		if captured:
 			var recording := tape.get_recording()
-			if only == "roof": # the headless mixer runs a little behind the physics clock
+			if only in ["roof", "roof_pillow"]: # the headless mixer runs a little behind the physics clock
 				assert(recording.get_length() >= 60)
 				recording.data = recording.data.slice(0, recording.mix_rate * 60 * 4) # stereo, 16-bit
 			save_wave(recording, "fight_%s%s" % [only, "_phones" if phones else ""])
@@ -848,7 +848,8 @@ func encounter(a, which: String) -> bool:
 			assert("ankle_lock" in a.heard and "body_drag" in a.heard, str(a.heard.keys()))
 			if which == "pull_free":
 				assert(not p.down and "air_back" in a.heard and "rush_out" in a.heard, str(a.heard.keys()))
-		"roof":
+		"roof", "roof_pillow":
+			var quiet := which == "roof_pillow"
 			# A minute on floor four. Stage the entrances in the open stairwell, let the zombies hunt and fight.
 			seed(4)
 			a.go_to_floor(4)
@@ -857,9 +858,13 @@ func encounter(a, which: String) -> bool:
 				a.goal.set_physics_process(false)
 			a.timer = 1e9
 			p.position = a.stairs_foot() + Vector3(0, -1.6, 5)
-			p.guns.assign([a.Guns.make("revolver")])
+			p.guns.assign([a.Guns.make("smg", 0, "pillow") if quiet else a.Guns.make("revolver")])
 			p.equip(0)
 			p.endless = false
+			var bells: Array[float] = []
+			a.game.child_entered_tree.connect(func(child):
+				if child.is_in_group("playing_knell"):
+					bells.append(child.volume_db))
 			var entrances := [6, 11, 13, 14, 17, 18, 18, 20, 24, 27, 28, 29, 30, 32, 35, 44]
 			# Keep this take comparable when Rush changes the size of a real wave.
 			a.to_spawn = entrances.size()
@@ -895,7 +900,7 @@ func encounter(a, which: String) -> bool:
 				if a.next and not cleared:
 					print("SOUND last kill at %.2f s, health %d" % [frame / 60.0, p.health])
 					cleared = true
-				if frame % 9 or second < 10 or (second >= 43 and second < 49):
+				if frame % (5 if quiet else 9) or second < 10 or (second >= 43 and second < 49):
 					continue
 				var target = null
 				for e in get_nodes_in_group("enemies"):
@@ -906,7 +911,8 @@ func encounter(a, which: String) -> bool:
 					p.rotation.y = atan2(-to.x, -to.z)
 					p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 					p.click = 0.08
-			assert(cleared and "rasp" in a.heard and "gun_revolver" in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
+			assert(bells and (bells.min() < a.Sfx.LEVELS.knell) == quiet, str(bells))
+			assert(cleared and "rasp" in a.heard and ("gun_pillow" if quiet else "gun_revolver") in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
 			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
 		"behind", "surrounded":
 			p.position = a.cell_center(9, 14)
@@ -1003,6 +1009,33 @@ func encounter(a, which: String) -> bool:
 					goal.pull(i)
 			await create_timer(1.5).timeout
 			assert("current" in a.heard)
+		"innards":
+			stand_at(a, p, Vector3(18, 0, 16))
+			var walker = dummy(a, p.position - p.basis.z * 2.8)
+			await frames(10)
+			# Death restarts the heart. Open the chest after death to count a single run.
+			walker.hurt(walker.health)
+			await frames(44)
+			a.heard.clear()
+			var beats: Array[float] = []
+			a.game.child_entered_tree.connect(func(child):
+				if child.is_in_group("playing_open_pulse"):
+					beats.append(child.volume_db))
+			walker.wound(0, Vector3(0, 0.06, -0.17), 60)
+			await frames(24)
+			var chest = walker.pieces[0].mesh.get_node("innards")
+			walker.wound(0, Vector3(0.14, 0.05, -0.08), 160)
+			await frames(30)
+			chest.torn([Vector4(-0.015, 0.03, -0.04, 0.09)])
+			await frames(104)
+			chest.spill(Vector3(0, -0.13, -0.15), Vector3.FORWARD)
+			await frames(320)
+			for cue in ["rib_snap", "open_pulse", "emptied_lung", "heart_spray", "uncoil"]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
+			assert(chest.beats == 0 and "heart_hit" not in a.heard and "air_lost" not in a.heard)
+			assert(beats.size() == chest.BEATS and beats.front() - beats.back() > 10, str(beats))
+			for take in a.Sfx.all.emptied_lung:
+				assert(absf(take.get_length() - chest.SINKS) < 0.03)
 		"pillow_hits":
 			stand_at(a, p, Vector3(18, 0, 16))
 			a.alive = 100

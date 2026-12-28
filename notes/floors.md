@@ -60,7 +60,7 @@ paths:
 
 - `blood_floor` comes from the first nearby floor hit in `stain` or the hit's downward `drip` ray. The next 155 ms of drops belong to that slap. No extra rays or network messages.
 
-- `outside_shot` keeps a friend's `gun_pillow` on World. The rooftop and street echoes would fill the gaps between shots.
+- `outside_shot` keeps a friend's `gun_pillow` on World. The rooftop and street echoes would fill the gaps between shots. For 100 ms the local shot softens fresh wounds, the kill bell and a walker's turn (`UNDER_PILLOW`). Warnings from outside the view keep full volume. A friend's gun has a separate key in `heard`.
 
 - The empty case thrown to warm the shader is silent.
 

@@ -50,6 +50,8 @@ paths:
 
 - After a blade splits a torso, `halves_fall` listens for the first contact of each half. Arms and legs can slow a half too gently for `tumble` to catch. A chest and hips still joined count as a single landing.
 
+- Keep `heart_hit` for bosses. A burst through an ordinary chest can hit a rib, lung and heart together. Use a short snap and spray, a hiss as long as `SINKS`, and one weakening pulse per visible beat.
+
 ## Files
 
 | File | What the file does |
