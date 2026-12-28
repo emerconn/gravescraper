@@ -235,7 +235,7 @@ func aim(floor_number: int) -> void:
 	var high := clampf(arena.floor_y(floor_number) + OVER, city.STREET + 70, city.STREET + TALL * 0.55)
 	foot = Vector3(tower.at.x, high, tower.at.z) + way * half.y
 
-# A plan takes a millisecond or two, so the plans of this floor and the next floor are ready before the first crack.
+# From a finished map a plan takes a millisecond or two, so the plans of this floor and the next floor are ready before the first crack.
 func plan_of(n: int) -> Array:
 	if n not in plans:
 		plans[n] = arena.ground_plan(arena.tower_seed, n, 99)
@@ -414,7 +414,7 @@ func _physics_process(delta: float) -> void:
 		if arena.wave not in plans:
 			plans.clear()
 			plan_of(arena.wave)
-		elif arena.wave + 1 not in plans:
+		elif arena.wave + 1 not in plans and arena.Floors.is_drawn(arena.tower_seed, arena.wave + 1): # on another thread: a whole map takes 10 to 20 ms
 			plan_of(arena.wave + 1)
 	if wants():
 		goes()

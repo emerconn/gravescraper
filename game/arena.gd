@@ -221,6 +221,8 @@ var moonlit: Material # what the moon is made of
 var moon := MeshInstance3D.new()
 var lines := Lines.new(self) # how many the 3D view is drawn with
 var later: Array[Array] = [] # heavy work that can wait a frame or two: [whose, function, what with]
+var torn_at := -1 # the step in which the last body came apart (wounds.gd)
+var settling := Vector2i(-1, 0) # the step, and how many microseconds hit body parts have taken in that step (wounds.gd)
 var bits := Bits.new() # blood, sparks and the like
 var gush := Gush.new() # and blood in one piece
 var clots := Clots.new() # and the blocks of blood that land, stick and slide

@@ -1877,6 +1877,9 @@ func chill(amount: float, hit: int, power: int) -> void:
 func blow_apart(chance: float) -> void:
 	Wounds.blow_apart(self, chance)
 
+func scatters(chance: float, quietly: bool, from_blow: Vector3) -> void:
+	Wounds.scatters(self, chance, quietly, from_blow)
+
 func tear() -> void:
 	Wounds.tear(self)
 
@@ -1906,6 +1909,9 @@ func clings_on(amount: int, chance := CLING, waist := false, way := Vector3.ZERO
 
 func settle(i: int) -> void:
 	Wounds.settle(self, i)
+
+func settle_in_turn(i: int) -> void:
+	Wounds.settle_in_turn(self, i)
 
 func lose(i: int) -> void:
 	Wounds.lose(self, i)

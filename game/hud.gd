@@ -777,7 +777,7 @@ func paint_watchers() -> void:
 	var looks: float = (PI - absf(atan2(ahead.x, -ahead.z))) * (1.0 if ahead.x >= 0 else -1.0) * float(rush.looks > 0)
 	var rings: float = rush.bell.angle if rush.bell and rush.bell.left > 0 else 0.0
 	var there := watchers.filter(func(w: Dictionary) -> bool: return w.falls < 0)
-	while there.size() < left:
+	for k in mini(left - there.size(), 5): # a few in each frame: a floor with forty enemies took 6 ms to find room for all heads
 		var w := {at = free_spot(there), falls = -1.0, down = 0.0, seed = randi() % 1000, turn = 0.0, spins = randf_range(-5, 5)}
 		watchers.append(w)
 		there.append(w)
@@ -826,7 +826,9 @@ static func free_spot(there: Array) -> float:
 	var room := -1.0
 	for k in 16:
 		var at := randf_range(-1, 1)
-		var off: float = there.reduce(func(least: float, w: Dictionary) -> float: return minf(least, absf(w.at - at)), 2.0)
+		var off := 2.0
+		for w: Dictionary in there:
+			off = minf(off, absf(w.at - at))
 		if off > room:
 			room = off
 			best = at

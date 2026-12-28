@@ -17,21 +17,33 @@ static func blow_apart(e: Enemy, chance: float) -> void:
 		return
 	e.burst = true
 	e.limp(not e.shattered)
+	if e.arena.torn_at == Engine.get_physics_frames(): # one bullet through four enemies: the pieces of four bodies in one step make a frame late
+		e.arena.later.append([e.get_instance_id(), "scatters", [chance, e.arena.quiet, e.kick]])
+	else:
+		e.arena.torn_at = Engine.get_physics_frames()
+		scatters(e, chance, e.arena.quiet, e.kick)
+	e.pours_out(e.pieces[0].mesh.global_position, (e.away() + Vector3.UP * 0.6).normalized(), 2.5)
+	e.arena.play("chest", e.position)
+
+static func scatters(e: Enemy, chance: float, quietly: bool, thrown: Vector3) -> void:
+	if e.health > 0 or e.raised or not e.parts: # raised again in the meantime
+		return
+	var was: bool = e.arena.quiet
+	e.arena.quiet = quietly
 	for i: int in [7, 8, 9, 10, 1, 2, 3, 4, 5]:
 		if randf() < (chance if i < Enemy.HIPS else chance * 0.4):
 			if randf() < 0.5:
 				e.pop(i)
 			else:
-				e.sever(i, e.kick + e.away() * 3 + e.random_direction() * 4 + Vector3.UP * 3)
+				e.sever(i, thrown + e.away() * 3 + e.random_direction() * 4 + Vector3.UP * 3)
 	if chance < 1 and e.parts and randf() < 0.5: # the body tears in two as well
 		e.arena.later.append([e.get_instance_id(), "tear", []])
 	var torso := e.pieces[0]
 	Gore.carve(torso, Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2), randf_range(-0.15, 0.15)), 0.24)
 	if not torso.has("dirty"):
 		torso.dirty = true
-		e.settle.call_deferred(0)
-	e.pours_out(torso.mesh.global_position, (e.away() + Vector3.UP * 0.6).normalized(), 2.5)
-	e.arena.play("chest", e.position)
+		e.settle_in_turn.call_deferred(0)
+	e.arena.quiet = was
 
 static func tear(e: Enemy) -> void:
 	if e.parts and e.health <= 0 and not e.raised:
@@ -68,7 +80,7 @@ static func ruin_head(e: Enemy, force: float) -> void:
 	e.arena.stains.bleed(head.mesh, Vector3.ZERO, Vector3.UP, 1.5)
 	if head.has("cells") and not head.has("dirty"):
 		head.dirty = true
-		e.settle.call_deferred(1)
+		e.settle_in_turn.call_deferred(1)
 
 # Throws a piece as a few uneven lumps. The lumps are worked out on another thread, and fly a frame or two later.
 static func shatter_piece(e: Enemy, piece: Dictionary, lumps: int) -> void:
@@ -123,7 +135,7 @@ static func wound(e: Enemy, i: int, at: Vector3, power: int) -> void:
 		e.get_tree().create_timer(0.05, false).timeout.connect(e.arena.play.bind("gore", e.global_position + Vector3.UP, clampf(1.15 - power * 0.0025, 0.7, 1.15) * randf_range(0.9, 1.1)))
 		if i > 0 and randf() < 0.35: # bone
 			e.arena.play("crack", e.position, randf_range(1.0, 1.4))
-		e.settle.call_deferred(i)
+		e.settle_in_turn.call_deferred(i)
 
 static func lost_share(e: Enemy) -> float:
 	return 1 - clampf(float(e.health) / e.max_health, 0, 1)
@@ -273,6 +285,20 @@ static func start_legless(e: Enemy) -> void:
 			e.vanish(e.pieces[i + Enemy.LOWER])
 	e.crawling = true
 	e.set_hull()
+
+# A load of buckshot hits nine parts of four enemies at once, and each part takes a third of a millisecond. What takes longer than TURN waits for the next step, if the enemy is dead.
+const TURN := 1200 # microseconds in each step
+
+static func settle_in_turn(e: Enemy, i: int) -> void:
+	var a: Arena = e.arena
+	if a.settling.x != Engine.get_physics_frames():
+		a.settling = Vector2i(Engine.get_physics_frames(), 0)
+	if e.health <= 0 and a.settling.y > TURN and not Gore.at_once:
+		a.later.append([e.get_instance_id(), "settle", [i]])
+		return
+	var from := Time.get_ticks_usec()
+	e.settle(i)
+	a.settling.y += Time.get_ticks_usec() - from
 
 # Drops what came loose and redraws the rest.
 static func settle(e: Enemy, i: int) -> void:
