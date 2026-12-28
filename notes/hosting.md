@@ -2,6 +2,7 @@
 paths:
   - "web/**"
   - "build.sh"
+  - "upload.sh"
   - "Dockerfile"
   - ".github/workflows/build.yml"
 ---
@@ -18,6 +19,7 @@ paths:
 - The tower's room (`web/tower.js`) counts towards the same limit: a phone gets four pictures a second and sends only what a finger does, so an hour of the tower's room is some 750 requests. Any person with the code can be the hand, one at a time, and the game proves to be the game with the secret the code is made from. The code is behind the `#` of the address, so no server is ever told the code with the page, and hanging up makes the code worthless.
 - **The mixer runs at 48,000 Hz** (`driver/mix_rate`). At 24,000, as with Bluetooth headphones on a call, a low-pass filter set to 20,000 Hz squeals and then everything is silent until the player starts again.
 
+- **For friends who test the game:** `./upload.sh` in the main checkout builds all three apps and puts the apps on `emerconn.itch.io/gravescraper` (since 2026-12-27) with itch.io's own tool, butler, which the script fetches into `build/butler/`. The page is restricted: only a person with a key sees the page, and the user makes the keys (Edit game, Distribute, Download keys). An upload is a release to other people, so only upload when the user asks. `DRY=--dry-run ./upload.sh` sends nothing. Players only play together with the same `PROTOCOL` (`net.gd`), so after a change to a message friends need a new upload. On a Mac friends start the game through the itch.io app, or the Mac calls the game damaged.
 - **The icon** (`game/icon.png`) is drawn by `node test/icon.mjs`: a headstone that is a skyscraper, with two lit windows for eyes, in blocks. Change the picture there, never in the file. `config/icon` in `project.godot` is all the apps need: Godot makes the Mac's and the Windows icon from the picture. On a Mac the picture must keep the empty rim and the round corners, or the icon is bigger than all the others in the Dock.
 
 ## Files
