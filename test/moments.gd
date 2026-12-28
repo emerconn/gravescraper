@@ -61,6 +61,9 @@ var fights := func(secs: float, many: int, every: int, bangs := 0) -> void:
 			player.weapon().ammo = 9
 			player.shoot(player.weapon())
 
+if not still: # a Mac holds every new app at 120 frames a second for some seconds, between 10 and 16 seconds after the start, and the first measurement used to fall right into that time
+	await wait.call(maxf(0.0, 18.0 - Time.get_ticks_msec() / 1000.0))
+
 if moment(1): # a tide on floor 1 comes out of the dark
 	await on.call(1, 1, 15, 25, -67, -2, "pistol")
 	rush.breathe_in(14)
