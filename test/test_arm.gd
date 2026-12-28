@@ -4,6 +4,7 @@ extends "res://test/test_fps.gd"
 
 const Holds := preload("res://game/holds.gd")
 const Throat := preload("res://game/throat.gd")
+const Blades := preload("res://game/blades.gd")
 
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
@@ -100,7 +101,7 @@ func coming_off(a, p) -> void:
 		e = dummy(a, p.position - p.basis.z * 1.8, "runner")
 		await frames(2)
 		var plane := Plane(Vector3.UP, e.pieces[3].mesh.global_position + Vector3.UP * 0.05)
-		e.cut_limb(3, plane if not plane.is_point_over(e.pieces[3].mesh.global_transform * e.pieces[3].hinge) else -plane, Vector3.RIGHT)
+		Blades.cut_limb(e, 3, plane if not plane.is_point_over(e.pieces[3].mesh.global_transform * e.pieces[3].hinge) else -plane, Vector3.RIGHT)
 		cut += arms().filter(func(b: Node) -> bool: return b.get_meta("arm").does == "club").size()
 	check(cut == 12, "a blade right through the arm leaves you one to beat enemies with (%d of 12)" % cut)
 	# Only a brute's goes on. A walker's and a runner's are clubs, and a boss's is nothing to you

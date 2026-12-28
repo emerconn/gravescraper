@@ -20,6 +20,7 @@ const Burrow := preload("res://game/burrow.gd")
 const Headlong := preload("res://game/headlong.gd")
 const Scars := preload("res://game/scars.gd")
 const Wounds := preload("res://game/wounds.gd")
+const Blades := preload("res://game/blades.gd")
 # Pieces: chest, head, then left thigh, left upper arm, right thigh, right upper arm, then the hips, then what hangs
 # from the thighs and arms in the same order: shin with foot, forearm with hand. Slicing adds halves at the end.
 const HIPS := 6
@@ -1923,138 +1924,6 @@ func is_tough(i: int) -> bool:
 func part_name(i: int) -> String:
 	return pieces[i].what[2]
 
-# --- Blades ---
-
-# Cuts the whole body along a plane: chest, head and whatever limbs are in the way. For the dead, who can be cut again.
-func slice(plane: Plane, way: Vector3) -> void:
-	if arena.coop and not arena.quiet:
-		arena.coop.sliced(self, plane, way)
-	if parts:
-		gather()
-	sliced = true
-	if plane.normal.y < 0:
-		plane = -plane
-	var halves := {} # upper: lower
-	for k in pieces.size():
-		var torso := pieces[k]
-		if torso.root != Vector3.ZERO or torso.has("gone"):
-			continue
-		var under := Gore.cut(torso, -plane)
-		if not under:
-			continue
-		var joint := Node3D.new()
-		body.add_child(joint)
-		joint.global_transform = torso.node.global_transform
-		var m := MeshInstance3D.new()
-		m.mesh = torso.mesh.mesh # both halves look whole until the meshes of the halves are ready
-		m.material_override = skin
-		joint.add_child(m)
-		m.global_transform = torso.mesh.global_transform
-		under.merge({mesh = m, node = joint, home = body}, true)
-		torso.mass /= 2
-		under.mass = torso.mass
-		var n := pieces.size()
-		halves[k] = n
-		pieces.append(under)
-		for piece in pieces: # each half keeps the pieces that hang from the half
-			if piece.get("on", -1) == k and not plane.is_point_over(piece.mesh.global_transform * piece.hinge):
-				piece.on = n
-		if torso.has("on"): # hips: each half goes with the matching half of the chest, or the lower half just drops
-			var over: bool = plane.is_point_over(torso.mesh.global_transform * torso.hinge)
-			if torso.on in halves or halves.values().has(torso.on):
-				var chest: int = torso.on if torso.on in halves else halves.find_key(torso.on)
-				torso.on = chest
-				under.on = halves[chest]
-			else:
-				(under if over else torso).erase("on")
-		Wounds.redraw(self, k)
-		Wounds.redraw(self, n)
-		bleed_from_cut(torso)
-		bleed_from_cut(under)
-	for i in range(1, own):
-		var piece := pieces[i]
-		if piece.has("gone") or not is_limb(i) and i != 1:
-			continue
-		var hinge_over := plane.is_point_over(piece.mesh.global_transform * piece.hinge)
-		var on := pieces[piece.on]
-		if plane.is_point_over(on.mesh.global_transform * Gore.bounds(on).get_center()) != hinge_over: # cut right at the joint
-			sever(i, way * 3 + Vector3.UP * randf_range(2, 4.5))
-		else:
-			cut_limb(i, -plane if hinge_over else plane, way)
-	limp(not shattered)
-	for b in parts:
-		if plane.is_point_over(b.position):
-			b.linear_velocity += plane.normal * 1.6 + way * 2.5 + Vector3.UP * 1.2
-		else:
-			b.linear_velocity -= plane.normal * 1.2
-	pours_out(pieces[0].mesh.global_position, (way + Vector3.UP * 0.3).normalized(), 2.5)
-	arena.play("rip", position)
-	arena.play("crack", position)
-	Arena.Sfx.halves_fall(self, halves)
-
-# Takes off what's over the plane. Returns whether there was anything.
-func cut_limb(i: int, plane: Plane, way: Vector3) -> bool:
-	if pieces[i].has("gone"):
-		return false
-	var off := Gore.cut(pieces[i], plane)
-	if not off:
-		return false
-	var with := Wounds.hanging_from(self, i).filter(func(j: int) -> bool: return plane.is_point_over(pieces[j].mesh.global_transform * pieces[j].hinge))
-	var goes := plane.normal * 1.5 + way * randf_range(2, 4) + Vector3.UP * randf_range(1.5, 3.5)
-	var fell = arena.add_gib(off, off.cells, goes, with.map(func(j: int) -> Dictionary: return pieces[j]))
-	arena.Graft.comes_off(fell, self, i, [off] + with.map(func(j: int) -> Dictionary: return pieces[j]), goes)
-	arena.rest.keep(fell, self, i, [off] + with.map(func(j: int) -> Dictionary: return pieces[j]))
-	for j: int in with:
-		vanish(pieces[j])
-	Wounds.redraw(self, i)
-	bleed_from_cut(pieces[i])
-	Innards.cut_through(self, pieces[i], fell)
-	return true
-
-# A chain between two arrows goes through the zombie. off: where, from the zombie's position. normal and way: the cut, and where the chain goes on to.
-# The parts that the chain cuts off go along with the chain.
-func halve(off: Vector3, normal: Vector3, way: Vector3, hurts: int, fast: float) -> void:
-	if normal.y < 0:
-		normal = -normal
-	if health > 0:
-		var level := normal.y > 0.7
-		var at_legs := off.y < 0.72 * size
-		if level and clings_on(hurts, 0.5 if at_legs else 0.12, not at_legs, way):
-			return
-		sliced = true
-		dragged = true # so the zombie stays standing until the cut, because going limp twice takes too long
-		hurt(hurts)
-		dragged = false
-		if health > 0: # too strong for that
-			sliced = false
-			gash(Plane(normal, position + off), way)
-			stagger(way, 16)
-			jolt = (jolt + Vector3(0.6, randf_range(-0.6, 0.6), randf_range(-0.4, 0.4))).limit_length(0.9)
-			return
-		if dying > 0 and level and off.y > (HEAD_Y + 0.08) * size: # only the head, and the rest hasn't noticed yet
-			if cut_limb(1, Plane(normal, position + off), way * 2):
-				death = "headless"
-				dying = DEATHS.headless * randf_range(0.5, 1.2)
-				return
-	elif burst or pieces.size() > own + 4 or not is_in_group("bodies"):
-		return
-	if rising <= 0 and not shattered:
-		arena.later.push_front([get_instance_id(), "part_ways", [off, normal, way, fast]])
-
-func part_ways(off: Vector3, normal: Vector3, way: Vector3, fast: float) -> void:
-	if burst or not is_in_group("bodies"):
-		return
-	var plane := Plane(normal, position + off)
-	slice(plane, way)
-	if not parts or fast < 12:
-		return
-	way.y = 0
-	toss = way.normalized() * minf(fast * 0.55, 24) * randf_range(0.8, 1.1)
-	toss_time = randf_range(0.25, 0.4)
-	dragged = true
-	for b in parts:
-		b.linear_velocity += toss * (0.9 if plane.is_point_over(b.position) else 0.25)
-
 # The zombie walks into a chain that hangs there.
 func trip_on(way: Vector3, hurts: int) -> void:
 	if health <= 0 or parts or rising > 0:
@@ -2062,25 +1931,6 @@ func trip_on(way: Vector3, hurts: int) -> void:
 	hurt(hurts)
 	if health > 0:
 		launch(way, 3)
-
-func bleed_from_cut(piece: Dictionary) -> void:
-	var plane: Plane = piece.cuts[-1]
-	arena.stains.bleed(piece.mesh, plane.project(Gore.bounds(piece).get_center()), plane.normal, 1.5)
-
-# A slash the zombie survives: deep wounds along the blade, and perhaps an arm or a leg.
-func gash(plane: Plane, way: Vector3) -> void:
-	var from: Vector3 = arena.player.camera.global_position
-	for k: float in [-0.25, 0.0, 0.25]:
-		var hit := struck(from, (plane.project(pieces[0].mesh.global_position) + way * k * size - from).normalized())
-		if hit:
-			wound(hit.piece, hit.on_piece, 90)
-	for i: int in [2, 3, 4, 5, 7, 8, 9, 10]:
-		var root: Vector3 = pieces[i].mesh.global_transform * pieces[i].hinge
-		var was_lost := is_lost(i)
-		if randf() < 0.3 and (not boss or is_arm(i) and randf() < 0.3) and cut_limb(i, -plane if plane.is_point_over(root) else plane, way):
-			arena.play("rip", position)
-			if is_lost(i) and not was_lost:
-				lose(i)
 
 func is_lost(i: int) -> bool:
 	return i < own and pieces[i].get("left", 1.0) < LOSE[i]
@@ -2924,3 +2774,16 @@ func sever(i: int, speed_now: Vector3) -> void:
 
 func vanish(piece: Dictionary) -> void:
 	Wounds.vanish(self, piece)
+
+# blades.gd
+func slice(plane: Plane, way: Vector3) -> void:
+	Blades.slice(self, plane, way)
+
+func halve(off: Vector3, normal: Vector3, way: Vector3, hurts: int, fast: float) -> void:
+	Blades.halve(self, off, normal, way, hurts, fast)
+
+func part_ways(off: Vector3, normal: Vector3, way: Vector3, fast: float) -> void:
+	Blades.part_ways(self, off, normal, way, fast)
+
+func gash(plane: Plane, way: Vector3) -> void:
+	Blades.gash(self, plane, way)
