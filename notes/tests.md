@@ -7,6 +7,8 @@ paths:
   - "test/check_notes.mjs"
   - "test/check_words.mjs"
   - "scripts/test.sh"
+  - "scripts/note_hint.mjs"
+  - ".claude/settings.json"
   - ".github/workflows/test.yml"
 ---
 
@@ -89,5 +91,6 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 |---|---|
 | `test/test_chaos.gd` | `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. After a big change run some dozens of seeds: chaos breaks what several people built the same night. |
 | `test/check_notes.mjs` | Every script has a note, notes and lines are short, every suite has a group. With file names: which note to read. |
+| `scripts/note_hint.mjs` | The hint for Claude Code after a command: which note belongs to the script. Started by `.claude/settings.json`, once in two hours for each note and helper. |
 | `test/check_words.mjs` | Nouns only: fails on every pronoun in a comment, note, test message or text of the game, and on a commit without a word like `feat:` ([releases](releases.md)). Fix the text, never the check. |
 | `test/unused.sh` | No variable, parameter, constant or line that nobody needs, and no name twice in a `match`. |

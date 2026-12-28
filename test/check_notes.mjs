@@ -13,7 +13,7 @@ process.chdir(root);
 // The same patterns Claude Code understands: ** any folders, * anything in one, {a,b} either.
 const pattern = p => RegExp('^' + p.replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\*\*\/?|\*|\{|\}|,/g, m => ({'*': '[^/]*', '{': '(?:', '}': ')', ',': '|'})[m] ?? '.*') + '$');
 const matches = (file, p) => pattern(p).test(file);
-const files = readdirSync('.').filter(f => statSync(f).isFile()).concat(...['game', 'store', 'test', 'scripts', '.github'].map(d => readdirSync(d, {recursive: true}).map(f => `${d}/${f}`)));
+const files = readdirSync('.').filter(f => statSync(f).isFile()).concat('.claude/settings.json', ...['game', 'store', 'test', 'scripts', '.github'].map(d => readdirSync(d, {recursive: true}).map(f => `${d}/${f}`)));
 const notes = readdirSync('notes').filter(f => f.endsWith('.md')).map(f => {
 	const text = readFileSync('notes/' + f, 'utf8');
 	const head = text.match(/^---\npaths:\n((?:  - ".+"\n)+)---\n/);
