@@ -60,6 +60,7 @@ How to run the suites is in [AGENTS.md](../AGENTS.md). This note says what each 
 | `test/check_words.mjs` | Nouns only: fails on every pronoun in a comment, a note, a test message or a text in the game. Part of the suite `notes`. Fix the text, never the check. Also looks at the first line of every commit that isn't on `main` yet: the word at the beginning ([releases](releases.md)) and pronouns. |
 | `test/unused.sh` | The suite `unused`: no variable, parameter, constant or line in the game that nobody needs. |
 | `test/film.mjs`, `test/drawn.Dockerfile` | Stages a moment and photographs the moment, in the real Mac app on the real graphics chip, or in Docker without a window. |
+| `test/stopwatch.mjs` | Which functions make a step slow: a stopwatch round every function, a scene without a window, and the slowest functions in the slowest step of each event. |
 | `test/moments.gd` | Nine moments, the same in every run to the last pixel, and what four of the moments cost. `AT=<commit>` films the game from that commit. |
 | `test/sheet.mjs`, `test/sheet.gd` | Lay pictures out on one page with a line of text over each picture, in Docker without a screen. `film.mjs` and `compare.mjs` use both. |
 | `test/compare.mjs` | Two folders of pictures side by side in one picture, with how much each picture has changed and the numbers of both folders. |
