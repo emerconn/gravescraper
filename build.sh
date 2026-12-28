@@ -14,12 +14,19 @@ for one in $FOR; do
 	case $one in Mac) file=Gravescraper.zip ;; Windows) file=Gravescraper.exe ;; Linux) file=Gravescraper.x86_64 ;; esac
 	all="$all && godot --headless --export-release $one build/$file"
 done
+# The app says which commit the app is made of (version.gd). RELEASE=1 leaves the commit out: then the number is enough.
+commit=''
+[ "$RELEASE" ] || commit=$(git rev-parse --short=7 HEAD)$([ -z "$(git status --porcelain --untracked-files=no)" ] || echo .changed)
+says="grep -v '^config/commit=' project.godot | sed 's#^config/version=.*#&\\nconfig/commit=\"$commit\"#' > project.new && mv project.new project.godot"
 if [ "$GODOT" ]; then # the workflow has a separate copy of Godot, which is faster than Docker
-	sh -c "true $(echo "$all" | sed "s#godot --headless#$GODOT --headless#g")"
+	cp project.godot build/project.kept
+	sh -c "$says $(echo "$all" | sed "s#godot --headless#$GODOT --headless#g")" && ok=0 || ok=1
+	mv build/project.kept project.godot
+	[ $ok = 0 ]
 else
 	docker build -q --provenance=false -t godot-arm - < Dockerfile # or each build gets another name, and test.sh loses count of the games in the old one
 	# On a copy inside the container: through the folder the container shares with the Mac the build takes five times as long.
-	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore $all && cp -r build/* /game/build/"
+	docker run --rm --init --cpu-shares 4096 -v "$PWD":/game --entrypoint sh godot-arm -c "mkdir -p /tmp/g/build && cp -r game project.godot export_presets.cfg /tmp/g && cd /tmp/g && touch build/.gdignore && $says $all && cp -r build/* /game/build/"
 fi
 if [ -e build/Gravescraper.zip ] && [ "$(uname)" = Darwin ]; then
 	rm -rf build/Gravescraper.app

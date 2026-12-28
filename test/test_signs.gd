@@ -10,7 +10,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "photographs"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "photographs", "the_version"]:
 		clear(a)
 		await call(part, a, a.player)
 	a.free()
@@ -390,3 +390,14 @@ func photographs(a, p) -> void:
 	DirAccess.remove_absolute(folder)
 	a.need_mouse = false
 	a.playing = true
+
+# Which version this is stands at the bottom in the middle, always, and under everything else.
+func the_version(a, p) -> void:
+	await on(a, p, 1)
+	var v: Label = a.hud.version
+	var size: Vector2 = a.hud.slate.size
+	check(v.text == a.hud.Version.text() and v.text.split(".").size() == 3 and v.is_visible_in_tree(), "the screen says which version this is (%s)" % v.text)
+	check(absf(v.get_global_rect().get_center().x - size.x / 2) < 2 and v.get_global_rect().end.y <= size.y and v.get_global_rect().position.y > size.y - 30 and v.mouse_filter == Control.MOUSE_FILTER_IGNORE, "at the bottom in the middle %s" % v.get_global_rect())
+	ProjectSettings.set_setting("application/config/commit", "abc1234")
+	check(a.hud.Version.text() == v.text + "+abc1234", "and between two releases which commit (%s)" % a.hud.Version.text())
+	ProjectSettings.set_setting("application/config/commit", null)

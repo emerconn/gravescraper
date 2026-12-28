@@ -10,6 +10,7 @@ const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
 const Floors := preload("res://game/floors.gd")
 const Letters := preload("res://game/letters.gd")
+const Version := preload("res://game/version.gd")
 const Eyes := preload("res://game/eyes.gd")
 const Chest := preload("res://game/chest.gd")
 const Grave := preload("res://game/grave.gd")
@@ -90,6 +91,7 @@ var fps := Label.new()
 var slowest := 0.0 # longest frame since the counter last changed
 var fps_time := 0.0
 var fps_frames := 0
+var version := Label.new() # which version this is, at the bottom, always (the user: for a friend who plays another version, and for every screenshot of a bug)
 var show_fps := Button.new()
 var output := Button.new()
 var invite := Button.new() # brings a friend into your tower
@@ -150,6 +152,14 @@ func _ready() -> void:
 	fps.add_theme_color_override("font_outline_color", INK)
 	fps.modulate = DIM_BONE
 	fps.offset_top = 3
+	version.text = Version.text()
+	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version.add_theme_font_override("font", plain)
+	version.add_theme_font_size_override("font_size", 14)
+	version.modulate = Color(0.78, 0.78, 0.78, 0.6)
+	add_child(version)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 3)
 	remember()
 	add_child(console)
 	console.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)

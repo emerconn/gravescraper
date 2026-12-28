@@ -238,6 +238,7 @@ func film() -> void:
 		get_tree().process_frame.connect(func() -> void: Steady.now += 16667)
 	OS.low_processor_usage_mode_sleep_usec = 1 # or the engine waits after each frame while nobody can see the window
 	player.god = true
+	hud.version.hide() # or no two versions would take the same picture
 	while not loaded:
 		await get_tree().process_frame
 	print("LOADED %d" % Time.get_ticks_msec())

@@ -35,7 +35,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
 - **You only ever see the player's arms and hands, never where an arm ends.** The shoulders hang just behind the eyes, whichever way you look (`socket` in `limbs.gd`).
 - **The player's hands have no fingers.** Plain blocks for gloves, on every gun, wall, railing and parasite, and no thumbs either. The user has said so twice, so never try fingers again.
-- Waiting for the user's verdict as of 2026-12-26: everything in [#38](https://github.com/emerconn/gravescraper/issues/38), built in one night while the user slept. All numbers there are guesses. Also the sound overhaul, the difficulty, attachments and prices, and all four bosses. Delete what gets settled.
+- Waiting for the user's verdict as of 2026-12-26: everything in [#38](https://github.com/emerconn/gravescraper/issues/38), built in one night while the user slept. Also the sound overhaul, the difficulty, attachments and prices, and all four bosses. Delete what gets settled.
 
 ## Build and test
 
@@ -76,7 +76,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [shops](notes/shops.md) | Money, shops, upgrades, and what you carry in your pockets (drones, the Apache, the iron coffin) | `shop` `perks` `soda` `target` `offer` `kit` `quad` `dart` `pit` `judge` `gunship` `flare` `mech` `mech_look` `vise` `pane` |
 | [together](notes/together.md) | Playing together | `coop` `net` `mate` `server/worker.js` `test/test_coop.gd` |
 | [tower](notes/tower.md) | A friend with a phone is the tower | `haunt` `stone_hand` `phone` `qr` `server/tower.html` `server/tower.js` `test/test_tower.gd` |
-| [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` `album` |
+| [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` `album` `version` |
 | [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `bits` `export_presets.cfg` `project.godot` `test/film.mjs` `test/spikes*.gd` |
 | [hosting](notes/hosting.md) | The apps, the workflow that builds the apps, and the server where friends meet | `server/**` `build.sh` `Dockerfile` `.github/workflows/build.yml` |
 | [stores](notes/stores.md) | itch.io, later Steam and others: pictures, texts, uploads | `store/**` `upload.sh` |

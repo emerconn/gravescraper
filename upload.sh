@@ -5,7 +5,8 @@ set -e
 cd "$(dirname "$0")"
 to=${1:-itch}
 [ -f "store/$to/upload.sh" ] || { echo "No such store. There are: $(cd store && ls -d */ | grep -v shared | tr -d '/\n')"; exit 1; }
-version="$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)+$(git describe --always --dirty)"
+version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+[ "$RELEASE" ] || version="$version+$(git rev-parse --short=7 HEAD)" # as the game says on the screen (version.gd)
 FOR="Mac Windows Linux" ./build.sh
 rm -rf build/apps
 mkdir -p build/apps/mac build/apps/windows build/apps/linux
