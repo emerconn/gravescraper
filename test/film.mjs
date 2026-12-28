@@ -47,10 +47,11 @@ if (process.env.BUILD) rmSync(work, {recursive: true, force: true});
 if (!process.env.WORK) {
 	mkdirSync(work, {recursive: true});
 	if (process.env.AT) {
-		const tar = spawnSync('git', ['archive', process.env.AT, 'game'], {cwd: root, maxBuffer: 1e9});
+		const tar = spawnSync('git', ['archive', process.env.AT, 'game', 'project.godot'], {cwd: root, maxBuffer: 1e9});
 		if (tar.status || spawnSync('tar', ['-x', '-C', work], {input: tar.stdout}).status) throw Error('no such version: ' + tar.stderr);
 	}
-	for (const f of ['project.godot', 'export_presets.cfg', 'Dockerfile', 'build.sh', ...process.env.AT ? [] : ['game']]) cpSync(join(root, f), join(work, f), {recursive: true});
+	for (const f of ['export_presets.cfg', 'Dockerfile', 'build.sh', ...process.env.AT ? [] : ['game', 'project.godot']]) cpSync(join(root, f), join(work, f), {recursive: true});
+	for (const f of ['game/icon.png', 'game/tower.html']) if (!existsSync(join(work, f))) cpSync(join(root, f), join(work, f)); // which older versions don't have
 }
 rmSync(join(root, 'reference/film.png'), {force: true}); // or a failed run shows the last one
 const change = (file, how) => process.env.WORK || writeFileSync(join(work, file), how(readFileSync(join(work, file), 'utf8')));
