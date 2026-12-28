@@ -154,6 +154,7 @@ void fragment() {
 """
 
 static var made := {} # [which of KINDS, how coarse]: a whole body in one mesh, which arm or leg each corner belongs to is in UV.x, and whether the corner glows in UV.y
+static var rows: Array[PackedFloat32Array] = [] # for each of the sets and kinds, in the order of build: what the MultiMesh needs to know about each body
 
 var arena: Node3D
 var place := {} # {at, out, along, low, high, crest}: the wall
@@ -259,35 +260,67 @@ static func prepare() -> void:
 					var mesh := ArrayMesh.new()
 					mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
 					made[key] = mesh)
+	for n in SETS.size() * KINDS.size():
+		if n >= rows.size():
+			rows.append(PackedFloat32Array())
+			Gore.later(row.bind(n * 10000, SETS[n / KINDS.size()][1]), func(all: PackedFloat32Array) -> void: rows[n] = all)
+
+# For so many bodies of one kind: a place, which only the shader fills in, and the body's number. One body at a time took 14 ms, right when the horde came.
+static func row(first: int, many: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(many * 16)
+	for i: int in many:
+		out[i * 16] = 1.0
+		out[i * 16 + 5] = 1.0
+		out[i * 16 + 10] = 1.0
+		out[i * 16 + 12] = float(first + i)
+	return out
 
 static func is_ready() -> bool:
-	return not made.is_empty() and made.values().all(func(m: Variant) -> bool: return m != null)
+	return not made.is_empty() and made.values().all(func(m: Variant) -> bool: return m != null) and rows.all(func(r: PackedFloat32Array) -> bool: return not r.is_empty())
+
+static var code: Shader
 
 static func looking() -> ShaderMaterial:
+	if not code:
+		code = Shader.new()
+		code.code = LOOK
 	var mat := ShaderMaterial.new()
-	var code := Shader.new()
-	code.code = LOOK
 	mat.shader = code
 	return mat
 
-# Drawn once while the game loads (warmup.gd).
+# Drawn once while the game loads (warmup.gd): the same shader and a body with the same data for each corner, or the first horde stops the game all the same.
 static func sample() -> MultiMeshInstance3D:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var order := PackedInt32Array()
+	side_of(points, normals, order, Vector3.ZERO, Vector3.ONE * 0.01, Vector3.BACK)
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	all[Mesh.ARRAY_VERTEX] = points
+	all[Mesh.ARRAY_NORMAL] = normals
+	all[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
+	all[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	all[Mesh.ARRAY_INDEX] = order
+	var one := ArrayMesh.new()
+	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
 	var copies := MultiMesh.new()
 	copies.transform_format = MultiMesh.TRANSFORM_3D
 	copies.use_custom_data = true
-	copies.mesh = Arena.box_mesh(Vector3.ONE * 0.01)
+	copies.mesh = one
 	copies.instance_count = 1
 	copies.set_instance_transform(0, Transform3D.IDENTITY)
-	return Arena.drawn(copies, looking())
+	var out: MultiMeshInstance3D = Arena.drawn(copies, looking())
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE)
+	return out
 
 # The mass, ready to climb.
 func build() -> void:
 	if sets:
 		return
-	var first := looking()
 	for s: Array in SETS:
-		var mat := looking() if look else first
-		mat.shader = first.shader
+		var mat := looking()
 		mat.set_shader_parameter("deep", Vector2(s[2], s[3]))
 		mat.set_shader_parameter("share", s[4])
 		mat.set_shader_parameter("spilled", float(s[3] == 0))
@@ -299,12 +332,11 @@ func build() -> void:
 			copies.use_custom_data = true
 			copies.mesh = made[[k, s[0]]]
 			copies.instance_count = s[1]
-			for i: int in s[1]:
-				copies.set_instance_transform(i, Transform3D.IDENTITY)
-				copies.set_instance_custom_data(i, Color(sets.size() * 10000 + i, 0, 0, 0))
+			copies.buffer = rows[sets.size()]
 			var m := MultiMeshInstance3D.new()
 			m.multimesh = copies
 			m.material_override = mat
+			m.layers = Arena.SEEN # like every enemy, or the pictures for the puddles (mirror.gd) show the whole horde six times every 3 seconds, 14 ms each time
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.custom_aabb = AABB(Vector3.ONE * -120, Vector3.ONE * 240)
 			add_child(m)
