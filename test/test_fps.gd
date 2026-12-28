@@ -3299,13 +3299,21 @@ func kaboom(a, p) -> void:
 	k.point(Vector3.BACK)
 	var steady := true
 	var was: float = k.fire
+	var turned: float = p.rotation.y
+	var blind := []
 	for i in int(k.ARRIVES * 60) - 6:
+		if i in [20, 30]: # to the light, and away from the light
+			p.rotation.y = atan2(-k.way.x, -k.way.z) + (PI if i == 30 else 0.0)
+		elif i in [28, 38]:
+			blind.append(a.air.tonemap_exposure)
+			p.rotation.y = turned
 		await physics_frame
 		steady = steady and absf(k.fire - was) < 0.05
 		was = k.fire
 	check(get_node_count_in_group("enemies") == before and victims.all(func(e): return is_instance_valid(e) and e.health > 0), "in the light of a KABOOM nobody dies yet, and nobody new comes")
 	check(p.health < health and victims[1].position.distance_to(ran) > 3 and victims[5].casting > 0, "the enemies go on hunting the player (%d health, %.1f m)" % [p.health, victims[1].position.distance_to(ran)])
 	check(steady and victims.slice(0, 7).all(func(e): return e.skin.albedo_color == Color.WHITE), "and don't burn yet")
+	check(blind[0] > 30 and blind[1] > 2 and blind[1] < 6 and a.air.tonemap_exposure < 1.1, "who looks at the flash sees nothing but white, who looks away sees the roof, and then the eyes are as before (%.0f, %.1f and %.2f times the light)" % [blind[0], blind[1], a.air.tonemap_exposure])
 	p.health = 100
 	var from := {}
 	var gone := {} # who died when
