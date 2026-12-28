@@ -52,6 +52,8 @@ paths:
 
 - `--fight=street` checks a lamp, stall and car. The fall travels with the body. The impact takes time to reach the roof. `--fight=car_alarm` puts a body on a car below floor 3 on seed 541946. The alarm alternates double sweeps and rapid yelps at the blink rate of the car. Only the edge facing the car brings the alarm up close. The lights can keep flashing after the sound fades (22 seconds at most).
 
+- Seed 552994, floor 2. A KABOOM used to start a new fire sound every 0.38 s. After the first second leave the crackle to the floor fire while the floor burns. Space the embers on a body unevenly.
+
 ## Files
 
 | File | What the file does |

@@ -46,6 +46,8 @@ paths:
 
 - `brass.out` schedules the sound at first contact for every gun, including friends. The shader and the sound share the flight time and velocity. No ground, no clink. The Apache, belt and drone have different cases.
 
+- Fire on a zombie makes separate pops only away from the roar of a burning floor. Keep the cry and the first ignition on the zombie.
+
 ## Files
 
 | File | What the file does |

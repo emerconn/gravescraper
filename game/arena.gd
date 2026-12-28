@@ -978,7 +978,7 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 	crumble(crates.get(at, []), middle, way, level.position.y, blaze.dark(at))
 	crates[at] = []
 	middle.y += level.position.y
-	play("splinter", middle)
+	play("charred_wood" if at in blaze.cells else "splinter", middle)
 	let_fall(AABB(middle - Vector3(CELL / 2, 0, CELL / 2), Vector3(CELL, CRATE_H, CELL)), way)
 
 # The given boxes (from Dressing) stop being drawn in place and fly apart. ground: how high the floor under the boxes is.

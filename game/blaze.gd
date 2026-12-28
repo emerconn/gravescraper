@@ -104,7 +104,7 @@ var clock := 0.0
 var turn := 0 # which cell is next
 var tick := 0.0
 var bite := 0.0
-var crackles := 0.0
+var roar: AudioStreamPlayer3D
 var puffs := 0.0
 var shown := 0.0
 var dirty := false
@@ -146,6 +146,8 @@ static func sample() -> MultiMeshInstance3D:
 
 # The player is on another floor.
 func moves_in() -> void:
+	arena.hush(roar)
+	roar = null
 	cells.clear()
 	black.clear()
 	weighed.clear()
@@ -212,6 +214,7 @@ func heat(at: Vector3, reach: float, odds := 1.0) -> void:
 func knocks(at: Vector3) -> void:
 	for l: Light3D in arena.get_tree().get_nodes_in_group("candles"):
 		if l.light_color.r > l.light_color.b * 1.6 and l.light_energy > 0.05 and l.global_position.distance_squared_to(at) < 0.6:
+			arena.play("torch_sparks", at)
 			var falls = arena.burst(at, Color("ffa040"), 24, 0.05)
 			falls.shine = 4
 			falls.slowest = 0.5
@@ -242,8 +245,9 @@ func starts(cell: Vector2i, at: Vector3, jumps: int, began := 0.0) -> bool:
 	black[cell] = [began / fire.secs, fire.from]
 	redraws()
 	weigh()
-	if began == 0:
-		arena.play("catch_fire", spot(cell) + Vector3.UP * 0.8, randf_range(0.8, 1.0))
+	var near := jumps == 0 and gap(cell, arena.player.position) < 5
+	if began == 0 and (cells.size() == 1 or near and Time.get_ticks_msec() - arena.heard.get("wood_flare", -1500) > 1200):
+		arena.play("wood_flare", spot(cell) + Vector3.UP * 0.8)
 	return true
 
 static func chance(cell: Vector2i, no: int) -> float:
@@ -300,7 +304,6 @@ func step(delta: float) -> void:
 			spreads()
 		scorches()
 	bite -= delta
-	crackles -= delta
 	puffs -= delta
 	if cells:
 		breathes()
@@ -368,6 +371,9 @@ func chars(cell: Vector2i, f: Dictionary, front: float, cold := false) -> void:
 func ends(cell: Vector2i, wet := false) -> void:
 	var f: Dictionary = cells[cell]
 	cells.erase(cell)
+	if not cells:
+		arena.hush(roar)
+		roar = null
 	redraws()
 	weigh()
 	var at := spot(cell)
@@ -375,7 +381,8 @@ func ends(cell: Vector2i, wet := false) -> void:
 		chars(cell, f, black[cell][0] * GROWS, true)
 		arena.holes.shows()
 	if wet:
-		arena.play("steam", at + Vector3.UP, randf_range(1.1, 1.3), -6)
+		if Time.get_ticks_msec() - arena.heard.get("wet_ash", -1500) > 900:
+			arena.play("wet_ash", at + Vector3.UP)
 		var steam = arena.burst(at + Vector3.UP * 0.8, Color("9aa2a4"), 26, 0.4)
 		steam.smoke = true
 		steam.direction = Vector3.UP
@@ -461,6 +468,7 @@ func breathes() -> void:
 	if puffs <= 0:
 		puffs = 0.16
 		var near := by_distance()
+		sound_of_fire(near)
 		var cell: Vector2i = near[randi() % mini(near.size(), 7)]
 		var f: Dictionary = cells[cell]
 		var kind: Array = FUEL[f.what]
@@ -483,11 +491,31 @@ func breathes() -> void:
 			embers.fastest = 3.2
 			embers.gravity = 1.6
 			embers.life = 2.0
-	if crackles <= 0:
-		crackles = 0.38
-		var at: Vector3 = spot(by_distance()[0]) + Vector3.UP * 0.8
-		if at.distance_to(arena.player.position) < 20:
-			arena.play("crackle", at, randf_range(0.7, 1.05), minf(cells.size(), 8) - 2)
+
+# One fire across the floor. Follow the nearest flame, with the heat of the others behind.
+func sound_of_fire(near: Array) -> void:
+	var at := spot(near[0]) + Vector3.UP * 0.8
+	var ear: Vector3 = arena.player.camera.global_position
+	if ear.distance_to(at) > 22:
+		arena.hush(roar)
+		roar = null
+		return
+	if not is_instance_valid(roar) or not roar.is_in_group("playing"):
+		roar = arena.play_on("floor_fire", at)
+		if not roar:
+			return
+		roar.volume_db = -30
+	var heat_here := 0.0
+	for cell: Vector2i in near:
+		heat_here += strong(cells[cell]) * (1.0 - smoothstep(4, 21, ear.distance_to(spot(cell))))
+	var size := smoothstep(0, 3, sqrt(heat_here))
+	# Stop the ray just short of the burning crate or wall.
+	var behind: bool = ear.distance_to(at) > 1.6 and not arena.ray(ear, at.move_toward(ear, 1.5), Arena.WORLD).is_empty()
+	roar.global_position = roar.global_position.lerp(at, 0.44)
+	roar.attenuation_filter_cutoff_hz = 1200 if behind else 8900
+	roar.attenuation_filter_db = -23 if behind else -7
+	roar.pitch_scale = lerpf(1.09, 0.8, size)
+	roar.volume_db = lerpf(roar.volume_db, roar.max_db - 12 * (1 - size) - (6 if behind else 0), 0.48)
 
 func by_distance() -> Array:
 	var all := cells.keys()

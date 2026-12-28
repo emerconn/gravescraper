@@ -37,7 +37,7 @@ func _initialize() -> void:
 		randomize() # roof and vigil seed the global generator
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
-		a.tower_seed = 1
+		a.tower_seed = 552994 if scenes[i] in ["fallout", "quench"] else 1
 		if scenes[i] in ["innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
@@ -3069,6 +3069,50 @@ func encounter(a, which: String) -> bool:
 			assert(AudioServer.get_bus_volume_db(1) == a.Sfx.WORLD_DB)
 			a.play("gun_pistol")
 			await frames(65)
+		"fallout":
+			# Floor 2 of 552994 used to restart a crackle every 0.38 seconds.
+			a.go_to_floor(2)
+			await frames(210)
+			var starts: Array[Node] = []
+			a.game.child_entered_tree.connect(func(child):
+				if child.is_in_group("playing_floor_fire"):
+					starts.append(child))
+			a.power_up("nuke")
+			await frames(845)
+			assert(a.wave == 2 and "nuke" in a.heard and "wood_flare" in a.heard, str(a.heard.keys()))
+			assert(starts.size() == 1 and starts[0].playing and starts[0].stream.get_length() > 7.0, str(starts.size()))
+			assert(a.blaze.cells.size() > 1 and get_node_count_in_group("playing_floor_fire") == 1)
+			a.go_to_floor(3)
+			await frames(45)
+			assert(not is_instance_valid(starts[0]) and not get_first_node_in_group("playing_floor_fire"))
+		"quench":
+			# Rain reaches every pallet on the scaffold.
+			var roof := 2
+			while a.Floors.theme(a.tower_seed, roof).name != "THE SCAFFOLD" or a.Floors.generate(a.tower_seed, roof).values().count("c") < 3:
+				roof += 1
+				assert(roof < 150)
+			a.go_to_floor(roof)
+			a.timer = INF
+			await frames(80)
+			var b = a.blaze
+			var boxes = a.map.keys().filter(func(c): return a.map[c] == "c" and b.what(c) != "")
+			assert(boxes.size() >= 2)
+			boxes.sort_custom(func(c, d): return b.spot(c).distance_to(p.position) < b.spot(d).distance_to(p.position))
+			p.position = b.spot(boxes[0]) + Vector3(0, 0.6, 2.1)
+			a.city.want = a.city.WEATHER.clear
+			a.city.now.rain = 0.0
+			b.catches(boxes[0], b.spot(boxes[0]), b.JUMPS)
+			await frames(90)
+			assert(get_first_node_in_group("playing_floor_fire"))
+			a.smash(boxes[0], Vector3.RIGHT)
+			await frames(25)
+			assert("charred_wood" in a.heard)
+			b.catches(boxes[1], b.spot(boxes[1]), b.JUMPS)
+			await frames(65)
+			a.city.want = a.city.WEATHER.rain
+			a.city.now.rain = 1.0
+			await frames(310)
+			assert("wet_ash" in a.heard and not b.cells and not get_first_node_in_group("playing_floor_fire"), str([b.cells.keys(), a.heard.keys()]))
 		"kaboom", "open", "braced", "crate", "wall":
 			var exposed := which in ["open", "braced"]
 			if which == "kaboom":

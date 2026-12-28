@@ -665,8 +665,9 @@ func smoulder(delta: float) -> void:
 			nearest = far
 			spot = at
 	if left > 0:
-		next_crackle = 0.42
-		arena.play("embers", ember, 0.85 + left * 0.28, linear_to_db(left))
+		next_crackle = randf_range(0.48, 1.05)
+		if since < met + 1.0 or not is_instance_valid(arena.blaze.roar):
+			arena.play("embers", ember, 0.85 + left * 0.28, linear_to_db(left))
 	light.light_energy = move_toward(light.light_energy, 3.5 if nearest < 25 else 0.0, delta * 9)
 	light.visible = light.light_energy > 0.01
 	if nearest < 25:

@@ -916,7 +916,6 @@ static func smith(r: Dictionary) -> void:
 	r.catch_fire = take("ignite", mix([blow(0, 0.14, 1.03, 2510, 79), sweep(0, 0.36, 1.01, 710, 4580, 0.29)]), 0.88)
 	r.charred = take("burning", mix([{v = [[0, 0.55, 0.73, 190, 72, 0.64, 0.88, 0.13]]},
 		sweep(0.12, 0.41, 0.64, 4700, 1300, 0.38)]))
-	r.crackle = take("embers", mix([ticks(0, 0.39, 0.61, 1600, 11), sweep(0, 0.5, 0.68, 2130, 520)]))
 	r.dragon_breath = take("flame", mix([{v = [[0.012, 0.56, 0.66, 92, 36, 0.9, 0.79, 0.3]]},
 		sweep(0, 0.51, 1.5, 560, 5250, 0.22), {t = [[0.01, 0.38, 0.87, 145, 53, 0.04, 8]]},
 		ticks(0.19, 0.38, 0.42, 1160, 15)]))
@@ -3319,3 +3318,30 @@ static func organs(r: Dictionary) -> void:
 	r.uncoil = take("squirm", mix([sweep(0, 0.31, 1.16, 863, 5360, 0.69), slurp(0, 0.22, 0.87, 314),
 		blow(0.21, 0.14, 1.23, 1710, 86), slurp(0.198, 0.122, 1.05, 234),
 		blow(0.355, 0.17, 0.86, 3070, 74), slurp(0.378, 0.16, 0.77, 316)]), 0.71)
+
+static func spreading_fire(r: Dictionary) -> void:
+	# Random pockets of hot gas, then much shorter sparks. Overlap the ends in Sfx.make.
+	var fire := {n = [[0, 10.7, 0.59, 310, 240, 44, 0.02, 0], [0, 10.7, 0.21, 3150, 3790, 810, 0.04, 0]]}
+	for i in 39:
+		var span := randf_range(0.24, 1.34)
+		fire.n.append([randf_range(0, 10.6 - span), span, randf_range(0.28, 0.8),
+			randf_range(430, 1480), 155, 77, span * 0.28, 2.3 / span])
+	for i in 210:
+		var span := randf_range(0.006, 0.048)
+		fire.n.append([randf_range(0, 10.62), span, randf_range(0.39, 1.94),
+			randf_range(3100, 8100), 780, randf_range(450, 1490), 0.00012, 5.8 / span])
+	r.floor_fire = fire.merged({rate = 16000, loud = 0.91, drive = 1.81, sustain = true})
+	r.wood_flare = take("flame", mix([sweep(0, 0.52, 1.17, 4310, 470, 0.14),
+		blow(0.026, 0.22, 0.76, 730, 86), ticks(0.11, 0.41, 0.4, 2650, 7, 1)]), 0.45)
+	r.wet_ash = take("steam", mix([sweep(0, 1.63, 1.25, 7740, 810, 0.094),
+		sweep(0.31, 1.12, 0.61, 1210, 6710), ticks(0.018, 0.35, 0.42, 2850, 11, 1)]), 0.47)
+	r.charred_wood = take("splinter", mix([ticks(0, 0.18, 0.83, 1230, 7, 1), sweep(0, 0.31, 0.92, 2340, 210),
+		blow(0.14, 0.32, 1.3, 1310, 71), ticks(0.23, 0.39, 0.57, 2480, 12, 1)]), 0.74)
+	r.torch_sparks = take("embers", mix([ticks(0, 0.056, 0.86, 1840, 4),
+		sweep(0.02, 0.35, 1, 5760, 690), ticks(0.17, 0.26, 0.54, 2440, 6, 1)]), 0.46)
+	# Clothes make little separate pops inside the roar.
+	r.crackle = []
+	for i in 5:
+		var start := randf_range(0.012, 0.21)
+		r.crackle.append(mix([ticks(start, 0.084, 0.65, randf_range(1320, 3310), 2 + i, 1),
+			sweep(start, 0.15, 0.92, 5200, 740, 0.07)]).merged({rate = 16000, loud = 0.77, drive = 1.3}))

@@ -398,8 +398,9 @@ func burn(delta: float) -> void:
 			if e.skin and e.health > 0 and e.cold <= 0 and e.kind != "floater":
 				e.skin.emission_energy_multiplier = randf_range(0.1, 0.45)
 		if next_crackle <= 0 and at.distance_to(me.position) < 14:
-			next_crackle = 0.42
-			arena.play("crackle", at, randf_range(0.81, 1.21), minf(fires.size() - 1, 5), e)
+			next_crackle = randf_range(0.33, 0.92)
+			if not is_instance_valid(arena.blaze.roar):
+				arena.play("crackle", at, randf_range(0.81, 1.21), minf(fires.size() - 1, 5), e)
 		if f[3] > 0:
 			continue
 		f[3] = TICK
