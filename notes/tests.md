@@ -1,15 +1,18 @@
 ---
 paths:
   - "test/test_*.gd"
+  - "test/suites.txt"
   - "test/groups.mjs"
   - "test/coop.sh"
   - "test/unused.sh"
   - "test/check_notes.mjs"
   - "test/check_words.mjs"
   - "scripts/test.sh"
+  - "scripts/try.sh"
+  - "scripts/report.mjs"
   - "scripts/note_hint.mjs"
   - ".claude/settings.json"
-  - ".github/workflows/test.yml"
+  - ".github/workflows/check.yml"
 ---
 
 # Tests: run the right suites fast, and write new suites
@@ -20,9 +23,9 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 - **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot without a window, in Docker, on a copy of the project.
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script say what goes behind `--`.
-- **More suites on GitHub:** commit the names of the suites to `.github/suites`, then `git push origin HEAD:refs/heads/try/<new name>`. The run takes one machine for every five suites. Without `.github/suites` all suites run, on 16 of our 20 machines, two to six minutes. Drop the commit with `.github/suites` before the work lands.
-- **Read a run:** `gh run view <id> --log | grep RESULT` says which suite failed, and the output of a suite stands behind `SAID <suite>|`. Afterwards `git push origin --delete try/<name>`.
-- **The same suites several times** (for a rare failure): GitHub starts one run per commit, so start the others with `gh workflow run test.yml --ref try/<name>` on further branches.
+- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about three minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites. Claude Code starts the command in the background.
+- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, while the run is still going, and with `wait` at the end. The same page is at the bottom of the run on GitHub (Result). The log has one fold for each suite.
+- **How rare is a failure?** `TIMES=10 scripts/try.sh hangs` runs the suite on ten machines.
 - **At most five games at once** (`GAMES` in `scripts/test.sh`), for all agents together, because the user plays on this computer. The co-op suites run in real time and fail on a busy machine, so `test.sh` gives the co-op suites more of the processor (`--cpu-shares`).
 - **Never edit files while a suite runs:** a second try reads the files again.
 
@@ -36,8 +39,8 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 ## Write a test
 
-- **A new suite needs three places:** the function in a test script, the name in `SUITES` of `scripts/test.sh` (with the script in `case` unless the script is `test_fps.gd`; a co-op suite in the long `elif`), and one group in `test/groups.mjs`. The suite `notes` fails without the group. Add a row to the table below.
-- **No suite takes longer than about a minute** (`TOOK`), because everybody waits for the longest one. Cut a long suite in pieces, each with a separate game (`on_the_range`).
+- **A new suite needs two places:** the function in a test script, and `<script>:<suite>` on one line of `test/suites.txt`, the list that `scripts/test.sh` and GitHub both read. Add a row to the table below.
+- **No suite takes longer than about a minute** (`TOOK`), because everybody waits for the longest one. The 16 machines are full (four cores each, `test/suites.txt`), so a run only gets faster when suites get cheaper (measured 2026-12-28). Cut a long suite in pieces, each with a separate game (`on_the_range`).
 - **Suites are deaf** (`_init` in `test_fps.gd`): every sound is a second of silence, which the game plays, stops and counts as ever, because making sounds was two thirds of the cost. `HEARS` lists the suites with real sounds, and a script that isn't called `test_…gd` always has real sounds.
 - **On a busy machine the game is slower than the clock**, because a frame counts for 133 ms at most. So bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames, and look for the body you mean instead of counting bodies.
 - **Other threads do nothing in suites** except in `threads`, because suites count frames.

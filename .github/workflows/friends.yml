@@ -1,7 +1,8 @@
-name: Play together on every system
+name: Friends on all systems
 
-# Mac, Windows and Linux host and join each other, all nine pairs (test/friends.mjs), once the user takes the release pull request out of draft, and by hand.
-# Not a part of "Build the game", because a release waits for that workflow, and GitHub has too few Macs: a job for a Mac may wait for 15 minutes and is then
+# Mac, Windows and Linux host and join each other over Tailscale, all nine pairs (test/friends.mjs, notes/host.md): once the user takes the release pull request
+# out of draft, and by hand (gh workflow run friends.yml).
+# Not a part of "Check the game", because a release waits for that workflow, and GitHub has too few Macs: a job for a Mac may wait for 15 minutes and is then
 # cancelled (2026-12-28). A cancelled run says nothing about the game.
 on:
   pull_request:
@@ -21,11 +22,9 @@ env: # git warns about the default branch name otherwise
   GIT_CONFIG_VALUE_0: main
 
 jobs:
-  build:
-    name: Build the apps for the tests
+  players:
+    name: "Friends: apps with a player inside"
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
-    outputs:
-      line: ${{ steps.line.outputs.there }}
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1
@@ -35,37 +34,18 @@ jobs:
         run: GODOT=~/godot node test/friends.mjs build
       - name: Keep the apps for the tests
         uses: actions/upload-artifact@v7.0.2
-        with: {name: Apps for the tests, path: build/friends, retention-days: 1, if-no-files-found: error}
-      - name: Is there a line between the machines?
-        id: line
-        env:
-          KEY: ${{ secrets.TS_OAUTH_CLIENT_ID && secrets.TS_AUDIENCE }}
-        run: |
-          [ "$KEY" ] && echo "there=yes" >> $GITHUB_OUTPUT || echo "::notice title=Mac with Windows and Linux not tested::The secrets TS_OAUTH_CLIENT_ID and TS_AUDIENCE are missing (notes/host.md)"
+        with: # with the script, so the machines that play don't need the code: on Windows the code once took two minutes
+          name: Apps for the tests
+          path: |
+            build/friends
+            test/friends.mjs
+          retention-days: 1
+          if-no-files-found: error
 
-  # Without a line between the machines.
-  mac:
-    needs: build
-    if: needs.build.outputs.line != 'yes'
-    name: Friends on a Mac
-    runs-on: macos-15
-    timeout-minutes: 10
-    steps:
-      - name: Get the code
-        uses: actions/checkout@v7.0.1
-      - name: Get the apps
-        uses: actions/download-artifact@v8.0.2
-        with: {name: Apps for the tests, path: apps}
-      - name: The Mac hosts, and the Mac joins
-        run: |
-          unzip -q apps/Gravescraper.zip -d apps
-          node test/friends.mjs play apps/Gravescraper.app/Contents/MacOS/Gravescraper apps/Gravescraper.app/Contents/MacOS/Gravescraper
-
-  # Three machines find each other over Tailscale, every machine hosts once, and all three join.
-  everywhere:
-    needs: build
-    if: needs.build.outputs.line == 'yes'
-    name: Friends everywhere (${{ matrix.me }})
+  # The three machines find each other over Tailscale. Every machine hosts once, and all three join.
+  friends:
+    name: "Friends: ${{ matrix.me }}"
+    needs: players
     runs-on: ${{ matrix.on }}
     timeout-minutes: 45
     permissions:
@@ -75,23 +55,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {me: linux, on: ubuntu-24.04, app: apps/Gravescraper.x86_64}
-          - {me: mac, on: macos-15, app: apps/Gravescraper.app/Contents/MacOS/Gravescraper}
-          - {me: windows, on: windows-2025, app: apps/Gravescraper.exe}
+          - {me: Linux, on: ubuntu-24.04}
+          - {me: Mac, on: macos-15}
+          - {me: Windows, on: windows-2025}
     steps:
-      - name: Get the code
-        uses: actions/checkout@v7.0.1
       - name: Get the apps
         uses: actions/download-artifact@v8.0.2
-        with: {name: Apps for the tests, path: apps}
-      - name: Make the app ready
-        shell: bash
-        run: |
-          case ${{ matrix.me }} in
-            linux) chmod +x ${{ matrix.app }} ;;
-            mac) unzip -q apps/Gravescraper.zip -d apps ;;
-            windows) netsh advfirewall set allprofiles state off ;; # or nobody gets in
-          esac
+        with: {name: Apps for the tests}
+      - name: Open the firewall of Windows, or nobody gets in
+        if: matrix.me == 'Windows'
+        run: netsh advfirewall set allprofiles state off
       - name: Get a line to the other machines
         id: line
         continue-on-error: true # no line says nothing about the game
@@ -103,9 +76,28 @@ jobs:
           hostname: friends-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.me }}
           log-mode: quiet
       - name: Every machine hosts once, and all three join
-        shell: bash
+        if: steps.line.outcome == 'success'
         env:
           FRIENDS: friends-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          if [ "${{ steps.line.outcome }}" = success ]; then node test/friends.mjs everywhere ${{ matrix.me }} ${{ matrix.app }}
-          else echo "::warning title=Not tested::NO LINE: Tailscale didn't let this machine in. That says nothing about the game."; fi
+        run: node test/friends.mjs everywhere ${{ matrix.me }}
+      - name: Say that nothing was tested
+        if: steps.line.outcome != 'success'
+        run: echo "::warning title=Not tested::NO LINE, because Tailscale didn't let this machine in. That says nothing about the game."
+
+  result:
+    name: Result
+    needs: friends
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Sum up the run
+        continue-on-error: true # the other jobs decide whether the run is red
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/report.mjs ${{ github.run_id }} | tee -a "$GITHUB_STEP_SUMMARY"

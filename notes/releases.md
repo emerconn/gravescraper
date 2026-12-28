@@ -12,9 +12,9 @@ The user (2026-12-27): a proper versioning system, a pull request that makes the
 ## How a release goes
 
 1. Work lands on `main` as always. The workflow **Release the game** then writes one pull request, `chore: release 0.2.0`, with the next number and the list of what is new. The pull request is a draft, and nothing runs on a draft.
-2. The user opens the pull request, reads the list and clicks **Ready for review**. Only now **Run all tests** runs every suite, and **Build the game** builds the three apps and starts the Windows app.
+2. The user opens the pull request, reads the list and clicks **Ready for review**. Only now **Check the game** runs every suite, builds the three apps and lets real apps play together, and **Friends on all systems** does the same with a Mac. The checks take about three minutes, the Mac some seven, or longer when GitHub has no free Mac.
 3. When everything is green, the user clicks **Merge**. All three ways to merge work.
-4. **Release the game** makes the tag `v0.2.0` and the release on GitHub with the same list, builds the apps from the tag with nothing but the number as the version (`RELEASE=1`), and uploads the apps to every store (`scripts/upload.sh all`). Before that the workflow waits until all tests and builds of exactly the released code are green, on the pull request or on `main`, so an early merge only means a later upload. If a test is red, nothing is uploaded and the run is red.
+4. **Release the game** makes the tag `v0.2.0` and the release on GitHub with the same list, builds the apps from the tag with nothing but the number as the version (`RELEASE=1`), and uploads the apps to every store (`scripts/upload.sh all`). Before that the workflow waits until **Check the game** is green for exactly the released code, on the pull request or on `main`, so an early merge only means a later upload. A run with only some suites (`scripts/try.sh edge`) doesn't count, and neither does the run with the Mac. If a check is red, nothing is uploaded and the run is red.
 
 So the user clicks twice, and no agent ever clicks for the user: neither button is for Claude Code or Codex.
 
@@ -29,7 +29,7 @@ So the user clicks twice, and no agent ever clicks for the user: neither button 
 ## When something goes wrong
 
 - **New work lands while the pull request is ready:** the pull request goes back to draft within a minute, because the checks don't know the new work. Click **Ready for review** again. If GitHub refuses the draft, the workflow closes the pull request, and release-please opens a new one. So click nothing on the pull request in the minute after a push. While the pull request is ready, Claude Code and Codex hold back every push that doesn't mend a red check ([AGENTS.md](../AGENTS.md)), or the pull request would keep falling back.
-- **"test.yml is not green" after the merge:** there is a tag and a release on GitHub, and no store has the game. If only chance made a test fail, run the failed jobs of **Run all tests** again. Once green: `gh workflow run release.yml -f tag=v0.2.0`. An upload by hand asks nothing about tests. (The user, 2026-12-27: after an early merge the workflow has to wait and go on alone.)
+- **"Check the game is not green" after the merge:** there is a tag and a release on GitHub, and no store has the game. If only chance made a test fail, run the failed jobs of **Check the game** again. Once green: `gh workflow run release.yml -f tag=v0.2.0`. An upload by hand asks nothing about tests. (The user, 2026-12-27: after an early merge the workflow has to wait and go on alone.)
 - **A test or a build is red:** the fix lands on `main` as always, the pull request is a draft again and has the fix, and the user clicks **Ready for review** again. If only chance made a test fail: open the red run, **Re-run failed jobs**.
 - **The upload is red:** tag and release are there already, and only the upload is missing. Open the run, **Re-run failed jobs**, and never "Re-run all jobs": the first job finds nothing to release the second time, so nothing is uploaded, and the run is green all the same. Or, also later and for one store alone: `gh workflow run release.yml -f tag=v0.2.0 -f store=itch`. Only the newest release can be uploaded, so no older game ever replaces a newer game. A store that gets the same apps twice comes to no harm. If one store is red, the others have the game all the same.
 - **The upload script is broken:** the tag keeps the broken script, so mend the script on `main` and make the next release.
@@ -47,7 +47,7 @@ So the user clicks twice, and no agent ever clicks for the user: neither button 
 ## Why the workflow is built this way
 
 - What a workflow does with GitHub's own token starts no other workflow. So the upload is a job in **Release the game**, and not a workflow that waits for the release.
-- **`build.yml` and `test.yml` listen to `ready_for_review` and to nothing else about pull requests.** With `opened` or `synchronize`, GitHub puts runs that wait for an approval on every draft (GitHub's docs, 2026-12).
+- **`check.yml` and `friends.yml` listen to `ready_for_review` and to nothing else about pull requests.** With `opened` or `synchronize`, GitHub puts runs that wait for an approval on every draft (GitHub's docs, 2026-12).
 - `always-update`: release-please puts the pull request on top of the newest `main` after every push, also when the list stays the same. So the tests see exactly what `main` will be after the merge, and old checks stay behind on the old commit.
 - `pull-request-header` ends with an empty line (`\n`), because release-please puts `---` right below, and GitHub makes a big bold headline out of a line with `---` below.
 - `gh pr ready --undo` needs `contents: write`, and with less GitHub says "Resource not accessible by integration".

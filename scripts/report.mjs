@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// What a run on GitHub says, on one page: what is broken and why, which systems played together, what failed only by chance, and what takes longest.
+//   node scripts/report.mjs                           the newest run of "Check the game" on main
+//   node scripts/report.mjs <branch, run or link>     another run, also while the run is still going
+//   node scripts/report.mjs <...> wait                says at once what breaks, and the whole page at the end
+// The job "Result" of the workflow puts the same page on the page of the run.
+import {execFile} from 'node:child_process';
+
+const gh = (...words) => new Promise((done, no) => execFile('gh', words, {maxBuffer: 1e9}, (e, out) => e ? no(e) : done(out)));
+const api = async path => JSON.parse(await gh('api', 'repos/{owner}/{repo}/actions/' + path));
+const [which = 'main', wait] = process.argv.slice(2);
+const id = which.match(/runs\/(\d+)|^(\d{6,})$/)?.slice(1).find(Boolean) ?? (await api(`workflows/check.yml/runs?per_page=1&branch=${encodeURIComponent(which)}`)).workflow_runs[0]?.id;
+if (!id) { console.log(`There is no run for ${which}.`); process.exit(1); }
+
+// What the log of one machine says: {suites: [{name, well, seconds, lines}], pairs: [{well, host, guest, why}], errors}
+function read(log) {
+	const said = {suites: [], pairs: [], errors: []};
+	let suite = null;
+	for (const line of log.split('\n').map(l => l.replace(/^\uFEFF?\S+Z /, '').replace(/\x1b\[[\d;]*[A-Za-z]|[^\P{Cc}\t]/gu, '').trimEnd())) {
+		const [, name, well, seconds] = line.match(/^##\[group\](\w+) (passed|FAILED) \((\d+) s\)$/) ?? [];
+		if (name) said.suites.push(suite = {name, well: well === 'passed', seconds: +seconds, lines: []});
+		else if (line.startsWith('##[endgroup]')) suite = null;
+		else if (suite) suite.lines.push(line);
+		const [, fine, host, guest, why] = line.match(/^(PASS|FAIL) (\w+) hosts, (\w+) joins(?:: (.+))?$/) ?? [];
+		if (fine) said.pairs.push({well: fine === 'PASS', host, guest, why});
+		if (/^##\[error\]/.test(line) && !/exit code/.test(line)) said.errors.push(line.slice(9));
+	}
+	return said;
+}
+
+const logs = new Map(), tries = new Map(); // GitHub hands out the log of a job some seconds after the result
+async function look() {
+	const [run, {jobs}] = await Promise.all([api('runs/' + id), api(`runs/${id}/jobs?per_page=100`)]);
+	const work = jobs.filter(j => j.name !== 'Result' && j.conclusion !== 'skipped'), ended = work.filter(j => j.conclusion);
+	await Promise.all(ended.filter(j => !logs.has(j.id)).map(async j => {
+		const path = `repos/{owner}/{repo}/actions/jobs/${j.id}/logs`, n = (tries.get(j.id) ?? 0) + 1;
+		const log = await gh('api', '--allow-escape-sequences', path).catch(() => gh('api', path)).catch(() => ''); // an older gh doesn't know the option
+		tries.set(j.id, n);
+		if (log.includes('Complete job') || log.includes('Cleaning up') || n > 5) logs.set(j.id, read(log));
+	}));
+	const done = ended.filter(j => logs.has(j.id));
+	const suites = [], pairs = new Map(), broken = [];
+	for (const j of done) {
+		const log = logs.get(j.id), before = broken.length;
+		for (const s of log.suites) {
+			suites.push(s);
+			const why = s.lines.filter(l => /^(FAIL|SCRIPT ERROR)/.test(l)).map(l => l.replace(/^FAIL /, ''));
+			if (!s.well) broken.push({what: s.name, job: j, why: why.length ? why : s.lines.filter(Boolean).slice(-3), again: true});
+		}
+		for (const p of log.pairs) pairs.set(p.host + p.guest, {...p, job: j}); // the second try counts
+		for (const p of pairs.values()) if (p.job === j && !p.well) broken.push({what: `${p.host} hosts, ${p.guest} joins`, job: j, why: [p.why ?? 'no reason']});
+		if (j.conclusion !== 'success' && broken.length === before) broken.push({what: j.name, job: j, why: log.errors.length ? log.errors.slice(0, 5) : [`${j.conclusion}: the log says no more`]});
+	}
+	return {run, work, done, suites, pairs: [...pairs.values()], broken, over: done.length === work.length && (run.status === 'completed' || work.length > 1), late: ended.length > done.length};
+}
+
+const cut = text => text.length > 300 ? text.slice(0, 300) + ' …' : text;
+const list = (b, link) => `- **${b.what}**${link ? ` ([${b.job.name}](${b.job.html_url}))` : ` (${b.job.name})`}\n${b.why.slice(0, 6).map(w => '  - ' + cut(w)).join('\n')}`;
+function page({run, work, done, suites, pairs, broken, over}, files, link) {
+	const seconds = Math.round((Math.max(...done.map(j => Date.parse(j.completed_at)), 0) - Date.parse(run.run_started_at)) / 1000), out = [];
+	const add = (title, ...lines) => out.push(`\n## ${title}\n`, ...lines);
+	out.push(broken.length ? `# ${broken.length === 1 ? '1 thing is' : broken.length + ' things are'} broken` : over ? '# Everything works' : '# Nothing is broken so far');
+	out.push(`\n${over ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${done.length} of ${work.length} machines are done`}, ${suites.length} suites, ${run.head_branch} ${run.head_sha.slice(0, 8)}: ${run.display_title}${link ? '' : '\n' + run.html_url}`);
+	if (broken.length) {
+		add('Broken', ...broken.map(b => list(b, link)));
+		const names = [...new Set(broken.filter(b => b.again).map(b => b.what))].slice(0, 6).join(' ');
+		if (names) out.push(`\nThe same here: \`SUITES="${names}" scripts/test.sh\`. How often on GitHub: \`TIMES=10 scripts/try.sh ${names}\``);
+	}
+	if (files.length) add('The apps', files.map(f => `[${f.name.replace('Gravescraper for ', '')}](${run.html_url}/artifacts/${f.id})`).join(' · '));
+	if (pairs.length) {
+		const guests = [...new Set(pairs.map(p => p.guest))].sort(), hosts = [...new Set(pairs.map(p => p.host))].sort();
+		const cell = (h, g) => { const p = pairs.find(p => p.host === h && p.guest === g); return p ? p.well ? 'works' : '**broken**' : '-'; };
+		add('Played together', `| Host | ${guests.map(g => g + ' joins').join(' | ')} |`, `|---|${guests.map(() => '---|').join('')}`, ...hosts.map(h => `| ${h} | ${guests.map(g => cell(h, g)).join(' | ')} |`));
+	}
+	const chance = suites.filter(s => s.well && s.lines.some(l => l.startsWith('ONCE'))); // and the second time all was well
+	if (chance.length) add('Failed once, by chance', ...chance.map(s => `- **${s.name}**: ${cut(s.lines.find(l => l.startsWith('ONCE')).replace(/^ONCE, so \w+ runs again: /, ''))}`));
+	if (suites.length > 5) add('The longest suites', [...suites].sort((a, b) => b.seconds - a.seconds).slice(0, 5).map(s => `${s.name} ${s.seconds} s`).join(' · '));
+	return out.join('\n');
+}
+
+let now = await look();
+for (const told = new Set(); now.late || wait && !now.over; now = await look()) {
+	for (const b of now.broken) if (!told.has(b.what)) { told.add(b.what); console.log('BROKEN ' + list(b).slice(2)); }
+	await new Promise(r => setTimeout(r, now.late ? 2000 : 10000));
+}
+const files = (await api(`runs/${id}/artifacts`)).artifacts.filter(f => f.name.startsWith('Gravescraper for') && !f.expired);
+console.log(page(now, files, !!process.env.GITHUB_ACTIONS));
+process.exit(now.broken.length ? 1 : 0);

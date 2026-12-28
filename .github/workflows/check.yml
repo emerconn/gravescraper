@@ -1,0 +1,174 @@
+name: Check the game
+
+# After every push to main: all suites, the three apps, and real apps that play together. "Result" at the bottom of a run's page says what is broken and why, and
+# so does node scripts/report.mjs in the terminal. Red means: fix the failure at once.
+# A commit that isn't ready yet: scripts/try.sh. The release pull request: once the user takes the pull request out of draft (notes/releases.md).
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['notes/**', '*.md'] # what doesn't change the game needs no machines
+  pull_request:
+    types: [ready_for_review] # never opened or synchronize: a draft would start runs then
+  workflow_dispatch:
+    inputs:
+      suites: {description: 'Only some suites, for example: edge carry. Empty means everything', default: ''}
+      times: {description: 'How often, to find a rare failure', default: '1'}
+run-name: ${{ inputs.suites && format('Only {0}, {1} x', inputs.suites, inputs.times) || '' }}
+
+permissions:
+  contents: read
+
+concurrency: # on main a run always gets to the end, and only the newest push waits in line: with several agents hardly any run ever did
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env: # git warns about the default branch name otherwise
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+  GODOT: /home/runner/godot # from .github/actions/godot
+
+# GitHub gives us 20 machines at once, and this needs 19: 16 for the suites, and the rest for the apps. All Linux machines that need Godot are ubuntu-24.04-arm, because the
+# Dockerfile installs arm64 Godot. Not 26.04: GitHub ran that on older processors, and the same tests took half as long again (2026-12-26).
+jobs:
+  start:
+    name: Quick look
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      machines: ${{ steps.suites.outputs.machines }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Which suites, on which machines?
+        id: suites
+        env:
+          SUITES: ${{ inputs.suites }}
+          TIMES: ${{ inputs.times }}
+        run: node test/groups.mjs >> "$GITHUB_OUTPUT"
+      - name: Notes, pronouns and commit words
+        run: SUITES=notes scripts/test.sh
+
+  suites:
+    name: "Suites: ${{ matrix.name }}"
+    needs: start
+    if: ${{ !cancelled() && needs.start.outputs.machines }} # also when a note is wrong
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.start.outputs.machines) }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Get Godot
+        uses: ./.github/actions/godot
+      - name: Run the suites
+        env:
+          SUITES: ${{ matrix.suites }}
+        run: scripts/test.sh
+
+  apps:
+    name: "Apps: Mac, Windows and Linux"
+    if: ${{ !inputs.suites }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Get Godot
+        uses: ./.github/actions/godot
+      - name: Build the apps
+        run: FOR="Mac Windows Linux" scripts/build.sh
+      - name: Keep the Mac app
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Gravescraper for Mac, path: build/Gravescraper.zip, retention-days: 7, if-no-files-found: error}
+      - name: Keep the Windows app
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Gravescraper for Windows, path: build/Gravescraper.exe, retention-days: 7, if-no-files-found: error}
+      - name: Keep the Linux app
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Gravescraper for Linux, path: build/Gravescraper.x86_64, retention-days: 7, if-no-files-found: error}
+
+  windows:
+    name: "Apps: the Windows app starts"
+    needs: apps
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+        with: {sparse-checkout: test}
+      - name: Get the Windows app
+        uses: actions/download-artifact@v8.0.2
+        with: {name: Gravescraper for Windows}
+      - name: Start the game and look for errors
+        run: test/windows.ps1
+      - name: Keep the picture
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Windows screen, path: screen.png, retention-days: 7}
+
+  players:
+    name: "Friends: apps with a player inside"
+    if: ${{ !inputs.suites }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Get Godot
+        uses: ./.github/actions/godot
+      - name: Build the apps with the player of the tests inside
+        run: node test/friends.mjs build Windows Linux
+      - name: Keep the apps for the tests
+        uses: actions/upload-artifact@v7.0.2
+        with: # with the script, so the machines that play don't need the code: on Windows the code once took two minutes
+          name: Apps for the tests
+          path: |
+            build/friends
+            test/friends.mjs
+          retention-days: 1
+          if-no-files-found: error
+
+  # The real apps host and join each other, three on each machine. The pairs with a Mac are in friends.yml, because GitHub has too few Macs.
+  friends:
+    name: "Friends: ${{ matrix.host }} hosts, Windows and Linux join"
+    needs: players
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [Windows, Linux]
+    steps:
+      - name: Get the apps
+        uses: actions/download-artifact@v8.0.2
+        with: {name: Apps for the tests}
+      - name: Get Linux on Windows
+        shell: bash
+        run: |
+          curl -fsSLo ubuntu.tar.gz https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-amd64.tar.gz
+          echo "e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86 *ubuntu.tar.gz" | sha256sum -c -
+          wsl --import linux "$RUNNER_TEMP/linux" ubuntu.tar.gz --version 1 # the version that shares the machine's network
+          wsl -d linux chmod +x ./build/friends/Gravescraper.x86_64
+      - name: Play together
+        env:
+          WINDOW: ${{ github.event_name == 'pull_request' && 'guest 1' || '' }} # before a release the Windows guest has a window and the real clipboard, which takes two minutes more without a graphics chip
+        run: node test/friends.mjs play ${{ matrix.host }} Windows Linux
+
+  result:
+    name: Result
+    needs: [start, suites, windows, friends]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+      - name: Sum up the run
+        continue-on-error: true # the other jobs decide whether the run is red
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/report.mjs ${{ github.run_id }} | tee -a "$GITHUB_STEP_SUMMARY"

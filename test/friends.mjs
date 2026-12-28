@@ -1,19 +1,21 @@
 // Do the real apps find each other and play together, on whatever systems? Every game here is the release app with one more script inside, test/friends.gd,
 // which clicks the buttons in the grave and plays. The suites run the scripts in the debug engine on Linux, where a fault only prints a line that ends a release app.
 //   node test/friends.mjs build [Mac Windows Linux]       the apps with that script, in build/friends. AT=v0.2.0 takes the game from that commit
-//   node test/friends.mjs play <host's app> <guest's app> [more guests]    all on this computer. Without a window, but WINDOW="guest 1" gives that guest a window
-//   node test/friends.mjs everywhere <linux, mac or windows> <app>         on three computers at once, each with this command: every computer hosts once, and all
+//   node test/friends.mjs play Mac Mac                    the first app hosts, the second app joins, and up to two more, all on this computer. Without a window,
+//                                                         but WINDOW="guest 1" gives that guest a window. On Windows the Linux app runs in WSL
+//   node test/friends.mjs everywhere <Linux, Mac or Windows>   on three computers at once, each with this command: every computer hosts once, and all
 //                                                         three join, so all nine pairs. The computers find each other over Tailscale (friends.yml), or at the
-//                                                         addresses in PEERS: PEERS="linux=127.0.0.1:9001 mac=127.0.0.1:9002 windows=127.0.0.1:9003"
-// Every app has to say FINE, end with 0 and print no ERROR. An app is what `build` makes, or any command: "wsl ./Gravescraper.x86_64".
+//                                                         addresses in PEERS: PEERS="Linux=127.0.0.1:9001 Mac=127.0.0.1:9002 Windows=127.0.0.1:9003"
+// Every app has to say FINE, end with 0 and print no ERROR.
 import {spawn, spawnSync} from 'node:child_process';
-import {appendFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 
 const root = join(import.meta.dirname, '..'), apps = join(root, 'build/friends');
 const LONG = 420; // seconds for everything, with the first start of an app on a computer without a graphics chip
 const [what, ...rest] = process.argv.slice(2);
+process.chdir(root);
 let crash = false; // or an error: that never counts as chance
 if (what === 'build') build(rest.length ? rest : ['Mac', 'Windows', 'Linux']);
 else if (what === 'play') process.exit(await play(rest) || !crash && (console.log('ONCE, so the same again: zombies are random'), await play(rest)) ? 0 : 1);
@@ -46,9 +48,19 @@ function build(systems) {
 	console.log('built: ' + readdirSync(apps).join(', '));
 }
 
+// How to start the app for a system, as `build` or GitHub left the app in build/friends.
+function app(system) {
+	const at = 'build/friends/Gravescraper';
+	if (system === 'Windows') return [at + '.exe'];
+	if (system === 'Linux' && process.platform === 'win32') return ['wsl', '-d', 'linux', `./${at}.x86_64`];
+	if (system === 'Linux') chmodSync(at + '.x86_64', 0o755);
+	else if (existsSync(at + '.zip')) spawnSync('unzip', ['-q', '-o', at + '.zip', '-d', apps]);
+	return [system === 'Linux' ? at + '.x86_64' : at + '.app/Contents/MacOS/Gravescraper'];
+}
+
 // Starts an app, and hands back what the app has said so far, and how the app ended.
-function start(name, app, args) {
-	const [command, ...more] = app.split(' ');
+function start(name, system, args) {
+	const [command, ...more] = app(system);
 	const engine = process.env.WINDOW === name ? ['--windowed', '--resolution', '640x360'] : ['--headless', '--max-fps', '60']; // or the games without a window take the processor from the game that draws
 	const game = {name, said: '', code: null};
 	const run = spawn(command, [...more, ...engine, '--audio-driver', 'Dummy', '--', `--seed=${name === 'host' ? 2 : 1}`, ...args], {stdio: ['ignore', 'pipe', 'pipe']});
@@ -91,27 +103,25 @@ async function play([host, ...guests]) {
 	const games = [start('host', host, ['--friends=host', '--guests=' + guests.length, '--hunters=' + (guests.length - looks.length)])];
 	await wait(() => code(games[0]) || games[0].code !== null);
 	if (code(games[0])) {
-		guests.forEach((app, i) => games.push(start(names[i], app, ['--friends=guest', '--code=' + code(games[0]), ...looks.includes(names[i]) ? ['--looks=1'] : []])));
+		guests.forEach((g, i) => games.push(start(names[i], g, ['--friends=guest', '--code=' + code(games[0]), ...looks.includes(names[i]) ? ['--looks=1'] : []])));
 		await wait(() => games.every(fine) || games.some(g => g.code !== null && !fine(g)));
 	}
-	let well = games.length > 1;
-	for (const g of games) {
-		const why = await judge(g);
-		console.log(why ? `FAIL ${g.name} ${why}` : `PASS ${g.name}`);
-		well &&= !why;
-	}
-	return well;
+	const wrong = [];
+	for (const g of games) wrong.push(await judge(g));
+	const why = guests.map((_, i) => wrong[0] ? 'the host ' + wrong[0] : wrong[i + 1] && 'the guest ' + wrong[i + 1]);
+	guests.forEach((g, i) => console.log(`${why[i] ? 'FAIL' : 'PASS'} ${host} hosts, ${g} joins${why[i] && ': ' + why[i]}`));
+	return games.length > 1 && !why.some(Boolean);
 }
 
 // Three computers, three rounds. Each computer tells the others over a small web page how far along the computer is: {round, codes, done}.
-async function everywhere(me, app) {
-	const all = ['linux', 'mac', 'windows'], PORT = 27500, mine = {round: -1, codes: [], done: [], over: false};
+async function everywhere(me) {
+	const all = ['Linux', 'Mac', 'Windows'], PORT = 27500, mine = {round: -1, codes: [], done: [], over: false};
 	const peers = process.env.PEERS && Object.fromEntries(process.env.PEERS.split(' ').map(p => p.split('=')));
 	createServer((_, answer) => answer.end(JSON.stringify(mine))).listen(peers ? +peers[me].split(':')[1] : PORT);
 	const address = who => { // where the other computer is, or nothing yet
 		if (peers) return peers[who];
-		const net = JSON.parse(spawnSync('tailscale', ['status', '--json'], {encoding: 'utf8'}).stdout || '{}'), name = `${process.env.FRIENDS}-${who}`;
-		const found = [net.Self, ...Object.values(net.Peer ?? {})].find(p => p?.HostName === name);
+		const net = JSON.parse(spawnSync('tailscale', ['status', '--json'], {encoding: 'utf8'}).stdout || '{}'), name = `${process.env.FRIENDS}-${who}`.toLowerCase();
+		const found = [net.Self, ...Object.values(net.Peer ?? {})].find(p => p?.HostName.toLowerCase() === name);
 		return found?.TailscaleIPs?.[0] && `${found.TailscaleIPs[0]}:${PORT}`;
 	};
 	const ask = async who => { try { return await (await fetch('http://' + address(who), {signal: AbortSignal.timeout(5000)})).json(); } catch { return null; } };
@@ -128,7 +138,7 @@ async function everywhere(me, app) {
 		for (const o of others) if (!await wait(o, said => said.round >= round, 600)) return no_line(o);
 		let room = null;
 		if (host === me) {
-			room = start('host', app, ['--friends=host', '--guests=3', '--reach=' + address(me).split(':')[0]]);
+			room = start('host', me, ['--friends=host', '--guests=3', '--reach=' + address(me).split(':')[0]]);
 			for (const end = Date.now() + 300000; !code(room) && room.code === null && Date.now() < end;) await pause(200);
 			mine.codes[round] = code(room) ?? 'none';
 		}
@@ -136,7 +146,7 @@ async function everywhere(me, app) {
 		if (!there) return no_line(host);
 		let why = 'the host never got ready';
 		if (there.codes[round] !== 'none') {
-			const guest = start('guest', app, ['--friends=guest', '--code=' + there.codes[round]]);
+			const guest = start('guest', me, ['--friends=guest', '--code=' + there.codes[round]]);
 			for (const end = Date.now() + LONG * 1000; !fine(guest) && guest.code === null && Date.now() < end;) await pause(200);
 			why = await judge(guest);
 			if (why && host !== me && !await ask(host)) return no_line(host);
@@ -153,6 +163,5 @@ async function everywhere(me, app) {
 	mine.over = true;
 	for (const o of others) await wait(o, said => said.over, 60);
 	await pause(3000); // the others may still be asking whether this computer is through
-	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, says.map(s => `- ${s}\n`).join(''));
 	return says.every(s => s.startsWith('PASS'));
 }

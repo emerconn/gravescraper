@@ -1,31 +1,18 @@
-// Which tests run together on one of GitHub's machines (.github/workflows/test.yml): all tests, or only the suites named in .github/suites on
-// a try branch. We get 20 machines at once, for everybody, and building needs two machines. So a try takes only as many machines as needed.
-// A machine has four cores: eight suites on one machine took five minutes, five suites half of that.
-import {existsSync, readFileSync} from 'node:fs';
-export const groups = { // the longest first: on main only ten run at once
-	'Hanging, flying and dying': 'ledge hook edge dying flight ring lost',
-	'Kinds of floors': 'inside rig hoist pieces past dark bulk holes blaze',
-	'Your hands and the box': 'hand arm staff box carry noises',
-	'Tides, the bell and jobs': 'horde rush lies ends turns goals',
-	'The way down': 'down1 down2 down3 real trouble again dying2',
-	'Chaos, threads and the phone': 'chaos seams threads tower mech ledge2',
-	'Crows and bosses': 'fliers drones ram hurler climber wheel',
-	'Friends in tides and bells': 'tides called bells bell bang hoisted',
-	'Friends see the same': 'shows walls chiefs haunted leftovers unfound',
-	'Guns and attachments': 'guns aims gore wares fits bow kaboom topple',
-	'Crawlers, climbers and falls': 'rest heap fights hunts hunts2 debt rig2',
-	'Basics and first floors': 'notes unused rules signs starts bot floors high hand2',
-	'Friends go down': 'down heirs fallen owed hangs',
-	'Friends join late': 'join late amid amid2 alone hosts',
-	'Friends fight together': 'climb fight kinds wings faces',
-	'Friends grab and throw': 'grip reach lifts over brings raised',
-};
-const all = Object.entries(groups).map(([name, suites]) => ({name, suites}));
-export function chosen() {
-	if (!existsSync('.github/suites')) return all;
-	const known = all.flatMap(g => g.suites.split(' ')), want = readFileSync('.github/suites', 'utf8').split(/\s+/).filter(s => known.includes(s));
-	const some = [];
-	for (let i = 0; i < want.length; i += 5) some.push({name: want.slice(i, i + 5).join(', '), suites: want.slice(i, i + 5).join(' ')});
-	return some;
+// Which suites run together on one of GitHub's machines (.github/workflows/check.yml), from test/suites.txt. SUITES="edge carry" takes only edge and carry, five suites on
+// a machine, and TIMES=10 runs everything ten times, to find out how rare a failure is.
+import {readFileSync} from 'node:fs';
+
+export const groups = readFileSync(new URL('suites.txt', import.meta.url), 'utf8').split('\n').filter(line => /^[^#].*: /.test(line)).map(line => {
+	const [name, suites] = line.split(': ');
+	return {name, suites: suites.split(' ').map(s => ({script: s.split(':')[0], suite: s.split(':')[1]}))};
+});
+
+export function machines(only = '', times = 1) {
+	const all = groups.filter(g => g.name !== 'Quick look').map(g => ({name: g.name, suites: g.suites.map(s => s.suite)}));
+	const known = groups.flatMap(g => g.suites.map(s => s.suite)), want = only.split(/\s+/).filter(Boolean), none = want.filter(s => !known.includes(s));
+	if (none.length) throw Error(`There is no suite ${none.join(', ')}. All suites are in test/suites.txt.`);
+	const once = want.length ? Array.from({length: Math.ceil(want.length / 5)}, (_, i) => want.slice(i * 5, i * 5 + 5)).map(suites => ({name: suites.join(', '), suites})) : all;
+	return Array.from({length: times}, (_, i) => once.map(m => ({name: times > 1 ? `${m.name} (${i + 1})` : m.name, suites: m.suites.join(' ')}))).flat();
 }
-if (process.argv[1]?.endsWith('groups.mjs')) console.log('groups=' + JSON.stringify(chosen()));
+
+if (process.argv[1]?.endsWith('groups.mjs')) console.log('machines=' + JSON.stringify(machines(process.env.SUITES, +process.env.TIMES || 1)));

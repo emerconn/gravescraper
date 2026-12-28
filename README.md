@@ -1,11 +1,13 @@
 # Gravescraper
 
+[![Check the game](https://github.com/emerconn/gravescraper/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/emerconn/gravescraper/actions/workflows/check.yml?query=branch%3Amain)
+
 A zombie shooter for Mac, Windows and Linux, for one to four players. Fight your way up an endless tower with no ceiling: clear a floor, and the next one drops in above you. Built with [Godot](https://godotengine.org) 4.8, and everything in the game is made in code: no art files, no sound files.
 
 ## Play
 
 - **With a key:** [emerconn.itch.io/gravescraper](https://emerconn.itch.io/gravescraper). The page is only open to testers for now.
-- **The newest apps:** the bottom of the newest run of [Build the game](https://github.com/emerconn/gravescraper/actions/workflows/build.yml) (needs a GitHub account).
+- **The newest apps:** the newest green run of [Check the game](https://github.com/emerconn/gravescraper/actions/workflows/check.yml?query=branch%3Amain), at the bottom of the page (needs a GitHub account).
 - **With friends:** press Esc, then PLAY WITH FRIENDS, and send the code the game copies. A friend copies the message with the code and presses JOIN WITH A COPIED CODE. Your computer is the host, and there is no server. All players need the same version.
 
 | Key | What the key does |

@@ -65,11 +65,12 @@ for (const f of files.filter(f => /^game\/[^/]+\.(gd|html)$/.test(f))) {
 	else if (f.startsWith('game/') && !main.includes('`' + f.slice(5).replace('.gd', '') + '`')) wrong.push(`${f} isn't in the list in AGENTS.md`);
 }
 for (const f of files.filter(f => /^test\/.+\.(gd|mjs|sh)$/.test(f))) if (!of(f).length) wrong.push(`${f} belongs to no note: add the file to the paths of a note`);
-// And every suite runs on GitHub after a push, once: publishing only ran 7 of 81 for two days, because nobody had added the new suites.
-const suites = readFileSync('scripts/test.sh', 'utf8').match(/\|\| SUITES="([^"]+)"/)[1].split(' ');
-const there = Object.values(groups).flatMap(g => g.split(' '));
-for (const s of suites) if (there.filter(t => t === s).length !== 1) wrong.push(`the suite ${s} has to be in exactly one group of test/groups.mjs`);
-for (const t of there) if (!suites.includes(t)) wrong.push(`test/groups.mjs runs ${t}, which isn't in scripts/test.sh`);
+// Every suite stands once in the list of suites, and the script is there.
+const suites = groups.flatMap(g => g.suites);
+for (const {script, suite} of suites) {
+	if (suites.filter(s => s.suite === suite).length > 1) wrong.push(`the suite ${suite} stands twice in test/suites.txt`);
+	if (!['check', 'coop'].includes(script) && !existsSync(`test/test_${script}.gd`)) wrong.push(`test/suites.txt: there's no test/test_${script}.gd for the suite ${suite}`);
+}
 for (const w of wrong) console.log('FAIL notes: ' + w);
 if (!wrong.length) console.log(`PASS notes: AGENTS.md has ${size('AGENTS.md')} bytes, and every file has a note (${notes.length})`);
 process.exit(wrong.length ? 1 : 0);
