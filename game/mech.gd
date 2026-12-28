@@ -267,7 +267,7 @@ func lands_at(near: Vector3) -> Vector3:
 	room.collision_mask = Arena.WORLD
 	var best: Vector3 = me.position
 	var least := INF
-	for spot: Array in arena.within(me.position, 11.0):
+	for spot: Array in arena.ways.within(me.position, 11.0):
 		var at: Vector3 = spot[1]
 		var cell: Vector2i = arena.cell_of(at)
 		if arena.map.get(cell, " ") != "." or arena.Floors.near_stairs(cell) or (at - me.position).length() < 2.4:

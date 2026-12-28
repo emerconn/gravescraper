@@ -220,7 +220,7 @@ func tip(e: CharacterBody3D) -> void:
 func at_edge(far: float) -> bool:
 	var from_here := me.position + Vector3.UP * 0.7
 	var hit: Dictionary = arena.ray(from_here, from_here + ahead() * far, Arena.WORLD)
-	return hit and arena.is_low_edge(hit.position + ahead() * 0.1)
+	return hit and arena.ways.is_low_edge(hit.position + ahead() * 0.1)
 
 # --- Where the zombie is ---
 

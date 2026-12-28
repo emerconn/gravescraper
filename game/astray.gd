@@ -152,8 +152,8 @@ func grave() -> Vector3:
 			here = there.values()[0]
 	var all: Array = arena.spawns.filter(func(s: Vector3) -> bool: return s.distance_to(here) > LEAST)
 	if not all:
-		return arena.pick_grave(here) if arena.spawns else here
-	arena.by_way(all, here)
+		return arena.ways.pick_grave(here) if arena.spawns else here
+	arena.ways.by_way(all, here)
 	if here == p.position:
 		var open: Array = all.filter(func(s: Vector3) -> bool: return sees(s + Vector3.UP * 0.7, cam.global_position, SEES))
 		for s: Vector3 in open:

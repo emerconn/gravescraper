@@ -96,7 +96,7 @@ func _physics_process(delta: float) -> void:
 	look_around(to)
 	if unseen > LOST and not arena.over: # as in enemy.gd
 		air = 0
-		goes_under(arena.way_back())
+		goes_under(arena.ways.way_back())
 		return
 	if fuse > 0 or to.length() < FUSE.near and air >= 1 and not arena.over and position.y > arena.player.position.y + 1:
 		squeeze(delta)

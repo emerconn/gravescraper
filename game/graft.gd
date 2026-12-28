@@ -1215,7 +1215,7 @@ func over_edge(out: Vector3) -> bool:
 		var from: Vector3 = me.position + Vector3.UP * 0.7
 		var hit: Dictionary = arena.ray(from, from + out * far, Arena.WORLD)
 		if hit:
-			return arena.is_low_edge(hit.position + out * 0.1)
+			return arena.ways.is_low_edge(hit.position + out * 0.1)
 	return false
 
 # Crates, doors and windows. True if there was anything.

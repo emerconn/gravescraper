@@ -1288,7 +1288,7 @@ func out_of_nothing(many: int, chests := -1) -> Node3D:
 	if not hole.is_finite():
 		var near: Array = arena.spawns.filter(func(s: Vector3) -> bool: return s.distance_to(arena.player.position) > 5)
 		near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(arena.player.position) < b.distance_to(arena.player.position))
-		hole = near[0] if near else arena.pick_grave()
+		hole = near[0] if near else arena.ways.pick_grave()
 	return rise()
 
 # The earth gives way, and whatever still crawls has come too late.

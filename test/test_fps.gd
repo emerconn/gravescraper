@@ -3665,7 +3665,7 @@ func thrown_down() -> void:
 			k.fire = 0
 			await frames(3)
 			k.begin()
-			hidden[int(a.within(p.position, 9.0).any(func(s: Array) -> bool: return not a.shelter(s[1], k.way, false).is_empty()))] += 1
+			hidden[int(a.ways.within(p.position, 9.0).any(func(s: Array) -> bool: return not a.ways.shelter(s[1], k.way, false).is_empty()))] += 1
 			a.bits.waiting.clear()
 			k.gale()
 			for b in a.bits.waiting:
@@ -6715,7 +6715,7 @@ func rigs() -> void:
 	for i in 16:
 		var dir := Vector3(sin(i * TAU / 16), 0.05, cos(i * TAU / 16)).normalized()
 		var eye: Vector3 = p.position + Vector3.UP * p.EYES
-		if a.way_out(eye, dir).any(func(g: Vector3) -> bool: return Vector2(g.x - eye.x, g.z - eye.z).dot(Vector2(dir.x, dir.z)) < -0.1):
+		if a.ways.way_out(eye, dir).any(func(g: Vector3) -> bool: return Vector2(g.x - eye.x, g.z - eye.z).dot(Vector2(dir.x, dir.z)) < -0.1):
 			back.append(i)
 	check(back.is_empty(), "what you throw from down there goes where you look %s" % [back])
 	var coffin = load("res://game/mech.gd").new()
@@ -6777,7 +6777,7 @@ func rigs() -> void:
 	p.position = stairs_foot(a, 3) + Vector3.UP * (ground + 0.05)
 	var climbed := []
 	for i in 60:
-		var edge: Variant = a.way_over(p.position)
+		var edge: Variant = a.ways.way_over(p.position)
 		if edge and climbed.size() < 6:
 			var e = a.make_enemy("walker")
 			e.position = edge[0]

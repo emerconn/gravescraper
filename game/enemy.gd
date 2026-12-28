@@ -1054,7 +1054,7 @@ func _physics_process(delta: float) -> void:
 	# One stuck zombie would keep the next floor from ever appearing.
 	unseen = 0.0 if sees else unseen + delta
 	if unseen > LOST and not arena.over:
-		goes_under(arena.way_back())
+		goes_under(arena.ways.way_back())
 		return
 
 	if temper(delta) or called != Vector3.INF and arena.rush.bell and arena.rush.bell.mob(self, delta):
@@ -1836,7 +1836,7 @@ func swept(way: Vector3) -> void:
 	blown = true
 	var roll := randf()
 	kick = way * randf_range(8, 20) / size + Vector3.UP * randf_range(5, 10)
-	var lee: Dictionary = arena.shelter(position, -way, false)
+	var lee: Dictionary = arena.ways.shelter(position, -way, false)
 	if lee and lee.position.distance_to(position) < 4.5: # right behind the wall
 		kick = way * 3 + Vector3.UP * 2.5
 	elif roll < 0.3: # apart at every joint
@@ -2616,7 +2616,7 @@ func slips_through(least := 0.0) -> void:
 # Is the zombie clear of everything solid? Over a floor always, or the zombie would sink into the floor.
 func gets_out() -> bool:
 	var torso := parts[0]
-	if not arena.off_edge(position) and arena.ray(torso.position, torso.position + Vector3.DOWN * 2.5, Arena.SOLID | Arena.ROOF):
+	if not arena.ways.off_edge(position) and arena.ray(torso.position, torso.position + Vector3.DOWN * 2.5, Arena.SOLID | Arena.ROOF):
 		return true
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.collision_mask = Arena.SOLID | Arena.ROOF
@@ -2733,7 +2733,7 @@ func throw_to(points: Array, power: int, solid := true, eye: Variant = null) -> 
 	detours = 0
 	if passes >= 0:
 		is_solid_again()
-	head_for(arena.way_past(parts[0].position, points, solid, eye) if eye != null else points.duplicate())
+	head_for(arena.ways.way_past(parts[0].position, points, solid, eye) if eye != null else points.duplicate())
 	for b in parts:
 		b.freeze = false # nailed to something
 		b.collision_layer &= ~Arena.BODY # zombies behind the thrown zombie would get stuck on the parts
@@ -2768,8 +2768,8 @@ func fly(delta: float) -> void:
 	if toss_time <= 0 or stuck > 2 or arena.ray(torso.position, torso.position + way * 0.6, Arena.WORLD): # something is in the way
 		if not lands and (goals.size() > 1 or not arena.is_roof(goals[0])) and way.y < 0.9 and toss_time > 0 and detours < 4: # leaving, and not going up already
 			detours += 1 # a zombie lay on the parapet once and tried forever, and the floor never ended
-			var out: Vector3 = arena.off_edge(position)
-			head_for(arena.over_top(torso.position, goals) if not out else [torso.position + out.normalized() * 0.8 + Vector3.UP * 0.5] + goals)
+			var out: Vector3 = arena.ways.off_edge(position)
+			head_for(arena.ways.over_top(torso.position, goals) if not out else [torso.position + out.normalized() * 0.8 + Vector3.UP * 0.5] + goals)
 		else:
 			crash(way)
 			return
@@ -2914,9 +2914,9 @@ func tumble(delta: float) -> void:
 		if passes == 0 and gets_out():
 			is_solid_again()
 	limp_for = limp_for + delta if health > 0 and held <= 0 and not goals and toss_time <= 0 and not goes_down and arena.lean.far <= 0 else 0.0
-	if limp_for > WEDGED.digs and not arena.off_edge(position): # the zombie can't get up, whatever the reason. A zombie that hangs over the edge falls
+	if limp_for > WEDGED.digs and not arena.ways.off_edge(position): # the zombie can't get up, whatever the reason. A zombie that hangs over the edge falls
 		recovers_fully()
-		goes_under(arena.way_back())
+		goes_under(arena.ways.way_back())
 		return
 	if arena.shell and torso.linear_velocity.length() > 4:
 		arena.shell.pierce(torso.position, torso.position + torso.linear_velocity * delta * 3)
@@ -3007,7 +3007,7 @@ func tumble(delta: float) -> void:
 	if resting < 0.35:
 		return
 	# Landed on the edge: the zombie goes over.
-	var out: Vector3 = arena.off_edge(position)
+	var out: Vector3 = arena.ways.off_edge(position)
 	if out:
 		if limp_for > WEDGED.frees: # part of the zombie is in the stone
 			slips_through(0.5)

@@ -1853,8 +1853,8 @@ func fling(s: Dictionary) -> void:
 	var goals := [shot.end + shot.get("normal", Vector3.ZERO) * 0.3]
 	if arena.is_roof(goals[0]) and goals[0].y > arena.floor_y(arena.wave) - 0.6: # where two slabs of the roof meet, the surface can face sideways
 		goals[0].y = maxf(goals[0].y, arena.floor_y(arena.wave) + 0.3)
-	if not shot.hits and (not shot.wall or arena.is_low_edge(shot.end + dir * 0.1)):
-		goals = arena.way_out(from, dir if not shot.wall else Vector3(dir.x, 0, dir.z).normalized())
+	if not shot.hits and (not shot.wall or arena.ways.is_low_edge(shot.end + dir * 0.1)):
+		goals = arena.ways.way_out(from, dir if not shot.wall else Vector3(dir.x, 0, dir.z).normalized())
 		shot.wall = false
 	if ledge.over > 0.5:
 		goals = ledge.down(dir)

@@ -2064,7 +2064,7 @@ func come_back() -> void:
 		var steps: Vector3 = arena.stairs_foot()
 		var near: Array = arena.spawns.duplicate()
 		near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(steps) < b.distance_squared_to(steps))
-		e.position = near[randi() % mini(near.size(), 3)] if near else arena.pick_grave()
+		e.position = near[randi() % mini(near.size(), 3)] if near else arena.ways.pick_grave()
 		arena.game.add_child(e)
 		for i: int in g[2]:
 			if i not in [arena.Enemy.HIPS]:

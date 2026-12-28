@@ -217,7 +217,7 @@ func finds_way() -> bool:
 		for turn: float in ASIDE:
 			var out := half if turn == 0 else view.rotated(Vector3.UP, turn)
 			var at: Vector3 = me + out * h[0] + Vector3.UP * h[1]
-			if arena.gets_through(at, eye, SLIM, Arena.AIR) and gets_to(at):
+			if arena.ways.gets_through(at, eye, SLIM, Arena.AIR) and gets_to(at):
 				bearing = at - me
 				return true
 	bearing = half * HANGS[0][0] + Vector3.UP * HANGS[0][1]
@@ -227,10 +227,10 @@ func finds_way() -> bool:
 func gets_to(at: Vector3) -> bool:
 	trail.clear()
 	var here := position + Vector3.UP * MID
-	if arena.gets_through(here, at, SLIM):
+	if arena.ways.gets_through(here, at, SLIM):
 		return true
 	var top := Vector3(at.x, maxf(here.y, ground + OVER), at.z)
-	if arena.gets_through(top, at, SLIM):
+	if arena.ways.gets_through(top, at, SLIM):
 		trail = [top]
 		return true
 	if arena.rig and arena.rig.covers(at):
@@ -260,7 +260,7 @@ func hover(delta: float) -> void:
 			arena.play("crow_warn", position + Vector3.UP * MID)
 		hang += delta
 	if hang > TELL.hang:
-		if arena.over or arena.player.down or arena.player.leech or not arena.gets_through(position + Vector3.UP * MID, arena.player.camera.global_position, 0.4): # the player's face is taken, or the player has gone where the crow can't follow
+		if arena.over or arena.player.down or arena.player.leech or not arena.ways.gets_through(position + Vector3.UP * MID, arena.player.camera.global_position, 0.4): # the player's face is taken, or the player has gone where the crow can't follow
 			leave()
 			return
 		way = (arena.player.camera.global_position - position - Vector3.UP * MID).normalized()
@@ -321,7 +321,7 @@ func sits_down() -> void:
 	near.shuffle()
 	var e: Array = arena.debt.edges.pick_random()
 	for one: Array in near.slice(0, 6):
-		if arena.gets_through(position + Vector3.UP * MID, one[2] + Vector3.UP * (Arena.PARAPET_H + 0.7), 0.4):
+		if arena.ways.gets_through(position + Vector3.UP * MID, one[2] + Vector3.UP * (Arena.PARAPET_H + 0.7), 0.4):
 			e = one
 			break
 	var out := Vector3(e[1].x, 0, e[1].y)
@@ -344,7 +344,7 @@ func lands_over_you() -> bool:
 	if not arena.rig or not arena.rig.covers(arena.player.camera.global_position):
 		return false
 	to_there = on_steel(me - arena.player.basis.z * 1.3, 0.45)
-	if to_there == Vector3.INF or not arena.gets_through(Vector3(to_there.x, ground + OVER, to_there.z), to_there + Vector3.UP * 0.4, 0.4):
+	if to_there == Vector3.INF or not arena.ways.gets_through(Vector3(to_there.x, ground + OVER, to_there.z), to_there + Vector3.UP * 0.4, 0.4):
 		return false
 	turn_to("roost")
 	trail = [Vector3(to_there.x, ground + OVER, to_there.z)]
@@ -401,7 +401,7 @@ func roost(delta: float) -> void:
 		rest = randf_range(0.5, 1.5) # the player has come out from under the walkway
 		return
 	if brink and to_there.distance_to(brink[0]) < 0.05: # up on the railing
-		if arena.gets_through(brink[1], me.camera.global_position, SLIM):
+		if arena.ways.gets_through(brink[1], me.camera.global_position, SLIM):
 			bearing = brink[1] - me.position
 			var out: Vector3 = (brink[1] - position) * Vector3(1, 0, 1)
 			turn_to("hover")
@@ -455,7 +455,7 @@ func finds_brink() -> Array:
 				found.append([stand.distance_to(to_there) + absf(to.length() - 4), stand, at])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for one: Array in found.slice(0, 6):
-		if arena.gets_through(one[2], arena.player.camera.global_position, SLIM) and arena.gets_through(Vector3(one[2].x, one[1].y + 0.3, one[2].z), one[2], SLIM) \
+		if arena.ways.gets_through(one[2], arena.player.camera.global_position, SLIM) and arena.ways.gets_through(Vector3(one[2].x, one[1].y + 0.3, one[2].z), one[2], SLIM) \
 			and range(1, 5).all(func(k: int) -> bool: # all the way there on steel
 				var p: Vector3 = to_there.lerp(one[1], k / 5.0)
 				return Vector3i(floori(p.x / Arena.CELL), 1, floori(p.z / Arena.CELL)) in decks):

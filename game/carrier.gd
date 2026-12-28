@@ -241,7 +241,7 @@ func falls_apart(e: Node3D, swept: bool) -> void:
 	if not is_instance_valid(e) or e.gear == null or e.gear.cooks:
 		return
 	var at: Vector3 = e.middle() if not e.parts else e.parts[0].position
-	if arena.off_edge(at) or at.y < arena.floor_y(arena.wave) - 1 and not arena.rig: # the gear went down with the carrier
+	if arena.ways.off_edge(at) or at.y < arena.floor_y(arena.wave) - 1 and not arena.rig: # the gear went down with the carrier
 		e.gear.takes_off()
 		return
 	if e.burst or swept or e.gear.lit > 0.1:
@@ -278,7 +278,7 @@ func cook(id: int, at: Vector3, on: Node3D, told := false) -> void:
 				if on.health <= 0 and not on.burst and on.rising <= 0:
 					on.blow_apart(0.9)
 			arena.explode(where, 2.4, "airburst")
-			if not arena.off_edge(where):
+			if not arena.ways.off_edge(where):
 				lays("ammo", Transform3D(Basis(), where), Vector3.UP * 2, 1, id)
 	arena.game.add_child(c)
 

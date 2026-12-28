@@ -345,7 +345,7 @@ func _physics_process(delta: float) -> void:
 	unseen = 0.0 if sees else unseen + delta
 	if unseen > LOST and not arena.over: # or the parasite could hold up the next floor forever
 		unseen = 0
-		position = arena.way_back() + Vector3.UP * 0.3
+		position = arena.ways.way_back() + Vector3.UP * 0.3
 		arena.dig(position, 0.8)
 		return
 	var waiting: bool = waits() or arena.player.holds.has("sewn") # another enemy has the player

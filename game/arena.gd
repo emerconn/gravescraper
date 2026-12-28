@@ -73,6 +73,7 @@ const Builder := preload("res://game/builder.gd")
 const Stains := preload("res://game/stains.gd")
 const Breaks := preload("res://game/breaks.gd")
 const Yard := preload("res://game/yard.gd")
+const Ways := preload("res://game/ways.gd")
 const Feud := preload("res://game/feud.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -132,6 +133,7 @@ var grid := AStarGrid2D.new()
 var spawns: Array[Vector3] = []
 var map := {} # the floor being fought on (floors.gd)
 var area := Rect2i(0, 0, COLS, ROWS) # and which cells the floor covers
+var ways := Ways.new(self) # where things and enemies can go
 var level: Node3D # the floor being fought on
 var shell: Shell # what makes the floor the inside of a building, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
@@ -394,76 +396,8 @@ func use_map(floor_number: int) -> void:
 		elif map[at] == "S":
 			spawns.append(cell_center(at.x, at.y) + Vector3.UP * floor_y(floor_number))
 
-# Which way to fall for a body or item lying over the edge of the floor. Zero if the body or item lies on the floor.
-func off_edge(p: Vector3) -> Vector3:
-	var at := cell_of(p)
-	if map[at] != " " or rig and rig.holds(p):
-		return Vector3.ZERO
-	var out := Vector3.ZERO # away from the floor beside the body
-	for way: Vector2i in Floors.WAYS:
-		if map.get(at + way, " ") != " ":
-			out -= Vector3(way.x, 0, way.y)
-	return out if out else (cell_center(at.x, at.y) - p) * Vector3(1, 0, 1)
-
 func is_roof(p: Vector3) -> bool:
 	return map.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), " ") != " " or rig != null and rig.holds(p)
-
-# The upper part of a parapet: a player who aims there means over the parapet.
-func is_low_edge(p: Vector3) -> bool:
-	return not is_roof(p) and p.y > floor_y(wave) + PARAPET_H / 2 and p.y < floor_y(wave) + PARAPET_H + 0.1
-
-# The points a body or item thrown along this line flies through to get off the roof: over the edge, down past the edge, and on.
-func way_out(from: Vector3, dir: Vector3) -> Array:
-	var ground := minf(floor_y(wave), from.y - Player.EYES) # you can stand on a walkway below the floor
-	var edge := from
-	for i in 160:
-		var p := from + dir * i * 0.5
-		if p.y < ground:
-			break
-		if is_roof(p):
-			edge = p
-	edge.y = maxf(edge.y, floor_y(wave) + PARAPET_H + 0.9)
-	var goals := [edge]
-	var down := (from.y - ground + 1) / maxf(-dir.y, 0.001)
-	if down < 60:
-		goals.append(from + dir * down)
-	goals.append(goals[-1] + dir * 20)
-	return goals
-
-# Whether a body fits through between the points. The body may touch whatever is at the last point.
-func fits(points: Array) -> bool:
-	var ball := PhysicsShapeQueryParameters3D.new()
-	ball.shape = SphereShape3D.new()
-	ball.shape.radius = 0.4
-	ball.collision_mask = WORLD
-	for i in points.size() - 1:
-		var way: Vector3 = points[i + 1] - points[i]
-		ball.transform.origin = points[i]
-		ball.motion = way
-		var gap := (1 - get_world_3d().direct_space_state.cast_motion(ball)[0]) * way.length()
-		if gap > (0.8 if i == points.size() - 2 else 0.05) or ray(points[i], points[i + 1], WORLD): # the ball doesn't feel what the ball starts in
-			return false
-	return true
-
-# How a floating item gets to the goal points: straight, or by way of the player's line of sight, because what's between the item and the goals
-# isn't between the player and the goals, or over the top of everything.
-func way_past(at: Vector3, goals: Array, solid: bool, eye: Vector3) -> Array:
-	at.y = maxf(at.y, floor_y(wave) + 0.45)
-	var first: Vector3 = goals[0] + Vector3.UP * 0.15
-	var by := Geometry3D.get_closest_point_to_segment(at, eye, goals[0])
-	if fits([at, first]):
-		return goals.duplicate()
-	if fits([at, by, first]):
-		return [by] + goals
-	var over := over_top(at, goals)
-	if not solid:
-		return over
-	return [over[0]] + goals if fits([at, over[0], first]) else goals.duplicate()
-
-# Straight up, and then above everything on the roof.
-func over_top(at: Vector3, goals: Array) -> Array:
-	var top := floor_y(wave) + WALL_H + 0.7
-	return ([at] + goals).map(func(p: Vector3) -> Vector3: return Vector3(p.x, maxf(p.y, top), p.z) if is_roof(p) else p)
 
 # The cells that hold any of the characters in `what`, as a few rectangles that don't overlap.
 static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) -> Array[Rect2i]:
@@ -1226,29 +1160,6 @@ func slay(e: Enemy) -> void:
 		e.chief.sure = true
 	e.hurt(maxi(e.health, 1))
 
-func pick_grave(near_to := player.position) -> Vector3:
-	var far := spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8 and s.distance_to(near_to) > 8)
-	if not far:
-		far = spawns.duplicate()
-	far.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(near_to) < b.distance_to(near_to))
-	return far.slice(0, 6).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
-
-# The given graves, first the grave with the shortest way on foot. Through walls the nearest grave may be the furthest.
-func by_way(graves: Array, to: Vector3) -> Array:
-	var far := {}
-	for g: Vector3 in graves:
-		var way := path(g, to)
-		far[g] = way.size() if way else 9999
-	graves.sort_custom(func(a: Vector3, b: Vector3) -> bool: return far[a] < far[b])
-	return graves
-
-# Where an enemy that has lost the player comes out: not far for the enemy to walk.
-func way_back() -> Vector3:
-	var all: Array = spawns.filter(func(s: Vector3) -> bool: return s.distance_to(player.position) > 8)
-	if not all:
-		return pick_grave()
-	return by_way(all, player.position).slice(0, 3).pick_random() + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.2, 0.2))
-
 # How many of a rare kind come as one.
 func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
@@ -1311,7 +1222,7 @@ func spawn_enemy(kind := "") -> void:
 	var prey: int = coop.next_prey() if coop else 0
 	var near_to: Vector3 = coop.place_of(prey) if coop else player.position
 	var way := rush.way_for(kind, legs, not coop or prey == coop.net.me) # with a tide
-	e.position = (way.at if way else pick_grave(near_to)) if kind not in Enemy.BOSSES else Boss.spot(self, near_to, -player.basis.z)
+	e.position = (way.at if way else ways.pick_grave(near_to)) if kind not in Enemy.BOSSES else Boss.spot(self, near_to, -player.basis.z)
 	game.add_child(e)
 	var how: Variant = way.get("how") if way else shell.way_in(near_to) if shell and legs and wave > 0 and kind in ["walker", "runner", "spitter", "host"] else null # not by the grave
 	if not legs and not e.boss and kind not in RARE:
@@ -1320,7 +1231,7 @@ func spawn_enemy(kind := "") -> void:
 		player.last.hurts_boss(e)
 	alive += 1
 	var out_there: bool = player.ledge.out_there() and prey == (coop.net.me if coop else 0)
-	var edge: Variant = way.get("edge") if way else way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
+	var edge: Variant = way.get("edge") if way else ways.way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
 	if edge and not way and out_there and player.edge.hangs() and player.edge.high > 1 and randf() < 0.5: # right under your boots
 		edge = player.edge.way_up()
 	if edge:
@@ -1348,24 +1259,6 @@ func spawn_enemy(kind := "") -> void:
 		carriers.arm(e)
 	if shell and to_spawn > 1 and not way and randf() < 0.45:
 		shell.warn(near_to)
-
-# A place at the edge of the roof where an enemy can climb over: [where the enemy comes down, which way is out], or null.
-# side: the side a player leans out over, who'll get to see the enemy there.
-func way_over(near_to: Vector3, side := Vector3.ZERO) -> Variant:
-	var found := []
-	for at: Vector2i in map:
-		if map[at] != "." or Floors.kept_clear(at, wave):
-			continue
-		var here := cell_center(at.x, at.y) + Vector3.UP * floor_y(wave)
-		var far := Vector2(here.x - near_to.x, here.z - near_to.z).length()
-		if far < (6 if not side else 2) or far > (22 if not side else 9):
-			continue
-		for way in Floors.WAYS:
-			if side and side.dot(Vector3(way.x, 0, way.y)) < 0.9:
-				continue
-			if map.get(at + way, " ") == " " and not (rig and Vector3i(at.x + way.x, -1, at.y + way.y) in rig.rig.decks):
-				found.append([here + Vector3(way.x, 0, way.y) * 0.35, Vector3(way.x, 0, way.y)])
-	return found.pick_random() if found else null
 
 # Every enemy who counts is in `game`. An enemy who leaves `game` without having died is taken off the count here and nowhere else: fallen all the
 # way to the street, swallowed, or gone with a floor.
@@ -1499,39 +1392,6 @@ func kaboom(from: Variant = null) -> void:
 	if from == null and coop:
 		coop.net.tell("kaboom", [city.kaboom.way])
 
-# What's between a player standing here and the wave. A wall covers the whole player ("whole"), a crate or the parapet only the legs.
-# Cover is the same as standing in the shadow of the blast, so the player can see where the player is safe.
-func shelter(at: Vector3, way: Vector3, low_too := true) -> Dictionary:
-	var to := (way + Vector3.UP * City.Kaboom.LIGHT) * 14
-	for aside: float in [0.0, -0.3, 0.3]: # the edge of a wall will do
-		var from := at + Vector3.UP * 1.3 + way.cross(Vector3.UP) * aside
-		var hit := ray(from, from + to, WORLD)
-		if hit:
-			return {whole = true, position = hit.position}
-	var low := ray(at + Vector3.UP * 0.5, at + Vector3.UP * 0.5 + to, WORLD) if low_too else {}
-	return {whole = false, position = low.position} if low else {}
-
-# Everywhere you can walk to from here in so many metres: [how far, where], nearest first.
-func within(from: Vector3, most: float) -> Array:
-	var start := cell_of(from)
-	var far := {start: 0.0}
-	var found := [[0.0, from]]
-	var queue: Array[Vector2i] = [start]
-	while queue:
-		var at: Vector2i = queue.pop_front()
-		for way in Floors.WAYS + [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
-			var to: Vector2i = at + way
-			var d: float = far[at] + way.length() * CELL
-			if d > most or far.get(to, INF) <= d or map.get(to, " ") in "#c " or map.get(at + Vector2i(way.x, 0), " ") in "#c " or map.get(at + Vector2i(0, way.y), " ") in "#c ":
-				continue
-			far[to] = d
-			queue.append(to)
-	for at: Vector2i in far:
-		if at != start:
-			found.append([far[at], cell_center(at.x, at.y) + Vector3.UP * from.y])
-	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	return found
-
 func game_over() -> void:
 	over = true
 	album.ends()
@@ -1543,17 +1403,6 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 
 func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))
-
-# Whether something this big gets from here to there through the air without touching anything.
-func gets_through(from: Vector3, to: Vector3, room: float, mask := AIR) -> bool:
-	var ball := PhysicsShapeQueryParameters3D.new()
-	ball.shape = SphereShape3D.new()
-	ball.shape.radius = room
-	ball.collision_mask = mask
-	ball.transform.origin = from
-	ball.motion = to - from
-	var space := get_world_3d().direct_space_state
-	return space.intersect_shape(ball, 1).is_empty() and space.cast_motion(ball)[0] >= 1 # the ball doesn't feel what the ball starts in
 
 func near(at: Vector3, reach: float, group := "enemies") -> Array:
 	return get_tree().get_nodes_in_group(group).filter(func(e: Enemy) -> bool: return e.position.distance_to(at) < reach or (e.boss or e.giant) and e.nearest_to(at).distance_to(at) < reach)

@@ -335,7 +335,7 @@ func throw_to(points: Array, _power: int, stops := true, eye: Variant = null) ->
 	touched = 5.0
 	mood = "thrown"
 	solid = stops
-	goals = arena.way_past(position, points, stops, eye) if eye != null else points.duplicate()
+	goals = arena.ways.way_past(position, points, stops, eye) if eye != null else points.duplicate()
 	if not stops:
 		collision_mask = 0 # nothing holds the warhead back on the way out
 	angular_velocity = Vector3(randfn(0, 7), randfn(0, 3), randfn(0, 7))

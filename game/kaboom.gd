@@ -437,7 +437,7 @@ func look() -> Dictionary:
 func somewhere() -> Vector3:
 	var ahead: Vector3 = (-arena.player.basis.z * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5))
 	var from := Time.get_ticks_usec()
-	var spots: Array = arena.within(arena.player.position, 10.0)
+	var spots: Array = arena.ways.within(arena.player.position, 10.0)
 	var best := ahead
 	var least := INF
 	for k in 9: # a little to the left, a little to the right, and further
@@ -447,7 +447,7 @@ func somewhere() -> Vector3:
 		for spot: Array in spots:
 			if spot[0] >= least:
 				break
-			if arena.shelter(spot[1], try, false):
+			if arena.ways.shelter(spot[1], try, false):
 				least = spot[0]
 				best = try
 				break

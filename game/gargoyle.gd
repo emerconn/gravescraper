@@ -181,14 +181,14 @@ func is_watched() -> bool:
 
 func can_dive(from := position) -> bool:
 	return arena.ray(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, Arena.WORLD).is_empty() \
-		and (not arena.rig or arena.gets_through(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, 0.5, Arena.GRATE | Arena.RAILS))
+		and (not arena.rig or arena.ways.gets_through(from + Vector3.UP * size, arena.player.position + Vector3.UP * 1.2, 0.5, Arena.GRATE | Arena.RAILS))
 
 # Whether the gargoyle gets there in the air, as glide() goes, with no walkway in between.
 func can_fly(to: Vector3) -> bool:
 	if not arena.rig:
 		return true
 	for k in 6:
-		if not arena.gets_through(on_the_way(position, to, k / 6.0) + Vector3.UP * 1.1, on_the_way(position, to, (k + 1) / 6.0) + Vector3.UP * 1.1, 0.5, Arena.GRATE | Arena.RAILS):
+		if not arena.ways.gets_through(on_the_way(position, to, k / 6.0) + Vector3.UP * 1.1, on_the_way(position, to, (k + 1) / 6.0) + Vector3.UP * 1.1, 0.5, Arena.GRATE | Arena.RAILS):
 			return false
 	return true
 
@@ -445,7 +445,7 @@ func open_floor() -> Vector3:
 			var p: Vector3 = arena.cell_center(here.x + x, here.y + y) + Vector3.UP * ground
 			if arena.map.get(here + Vector2i(x, y), " ") == "." and not arena.rig.covers(p) and (best == Vector3.INF or p.distance_to(arena.player.position) < best.distance_to(arena.player.position)) and can_fly(p):
 				best = p
-	return best if best != Vector3.INF else arena.pick_grave()
+	return best if best != Vector3.INF else arena.ways.pick_grave()
 
 # --- On foot ---
 

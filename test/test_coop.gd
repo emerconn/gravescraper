@@ -3070,7 +3070,7 @@ func heirs() -> void:
 		a.timer = INF
 		await wait(0.5)
 		a.rest.inside = a.Rest.scraps(13, 5)
-		a.rest.open_up(a.pick_grave())
+		a.rest.open_up(a.ways.pick_grave())
 		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "a friend comes")
 	else:
 		await wait(7)

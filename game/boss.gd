@@ -57,7 +57,7 @@ static func spot(arena_of: Node3D, near_to: Vector3, ahead: Vector3) -> Vector3:
 		if good > most:
 			most = good
 			best = c
-	return best if best != Vector3.INF else arena_of.pick_grave(near_to)
+	return best if best != Vector3.INF else arena_of.ways.pick_grave(near_to)
 
 # Sixty times a second, for a puppet too.
 func step(delta: float) -> void:

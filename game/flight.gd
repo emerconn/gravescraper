@@ -360,14 +360,14 @@ func in_the_way() -> int:
 func path(points: Array, from: Vector3) -> Array:
 	var at := middle()
 	var first: Vector3 = points[0]
-	if arena.fits([at, first]):
+	if arena.ways.fits([at, first]):
 		return points.duplicate()
 	var beside := Geometry3D.get_closest_point_to_segment(at, from, first)
-	if arena.fits([at, beside, first]):
+	if arena.ways.fits([at, beside, first]):
 		return [beside] + points
 	if not arena.shell:
-		var over: Vector3 = arena.over_top(at, points)[0]
-		if arena.fits([at, over, first]):
+		var over: Vector3 = arena.ways.over_top(at, points)[0]
+		if arena.ways.fits([at, over, first]):
 			return [over] + points
 	return points.duplicate()
 
@@ -1071,7 +1071,7 @@ func target(from: Vector3, dir: Vector3) -> Array:
 		return [(on if over_roof(on) else there) + Vector3.UP * 0.95, true]
 	if not hit:
 		return [from + dir * FAR, false]
-	if arena.is_low_edge(hit.position + dir * 0.1) and hit.normal.y < 0.6: # the player means over the edge
+	if arena.ways.is_low_edge(hit.position + dir * 0.1) and hit.normal.y < 0.6: # the player means over the edge
 		return [hit.position + (dir * FLAT).normalized() * 6 + Vector3.UP, false]
 	return [hit.position + (Vector3.UP * 0.95 if hit.normal.y > 0.6 else hit.normal * 0.55), true]
 

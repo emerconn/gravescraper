@@ -1006,7 +1006,7 @@ func plan() -> void:
 					best = s
 			again += 1
 		if best.is_empty():
-			best = {at = arena.pick_grave(place_of(r.by)), out = Vector3.ZERO, under = false}
+			best = {at = arena.ways.pick_grave(place_of(r.by)), out = Vector3.ZERO, under = false}
 		r.spot = [best.at, best.out]
 		r.under = best.under and again == 1
 		r.comes += (again - 1) * 1.7

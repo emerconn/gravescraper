@@ -191,7 +191,7 @@ func struck(from: Vector3) -> void:
 	if me.edge.how:
 		me.edge.rolls_over(-from)
 		return
-	var lee: Dictionary = arena.shelter(me.position, from)
+	var lee: Dictionary = arena.ways.shelter(me.position, from)
 	if not lee and me.edge.shoved(-from, "gale", 2.2): # and there the wave goes over the player's head
 		return
 	var falls := "down" if not lee else "stand" if lee.whole else "stagger"
