@@ -878,381 +878,578 @@ static func fits(v: Array, kinds: Array) -> bool:
 			return false
 	return true
 
+# What came in, by the name of the message. The function behind a name checks the values first (`fits`), because the values come from other people's computers.
 func hear(from: int, what: String, v: Array) -> void:
 	match what:
-		"hello": # a new friend, who needs to know everything
-			if fits(v, [TYPE_INT, TYPE_BOOL]):
-				if not asking.has(from):
-					arena.hud.announce("%s IS HERE" % name_of(from))
-				asking[from] = true
-				if leads() and not arena.player.last.together: # nobody can join in the middle of a fall. The friend asks again
-					asked = true
+		"hello": hear_hello(from, v)
 		"state":
 			if v.size() == 2 and v[0] is Dictionary and v[1] is bool and is_state(v[0]):
 				hear_state(from, v[0], v[1])
-		"born":
-			if v.size() == 2 and v[0] is Array and v[1] is int:
-				if v[1] >= 0:
-					arena.to_spawn = mini(v[1], MOST)
-				raise(v[0])
-		"hurt":
-			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]):
-				feel(roll[v[0]], v[1])
-		"lost":
-			if fits(v, [TYPE_INT, TYPE_INT, TYPE_BOOL]) and (roll.has(v[0]) or is_instance_valid(pals.get(v[0]))):
-				lose(roll[v[0]] if roll.has(v[0]) else pals[v[0]], v[1], v[2])
-		"charred":
-			var e := anyone(v[0]) if fits(v, [TYPE_INT]) else null
-			if e and has_body(e):
-				arena.quiet = true
-				e.blacken()
-				arena.quiet = false
-		"chilled":
-			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and roll[v[0]].skin and roll[v[0]].frozen <= 0:
-				roll[v[0]].cold = maxf(roll[v[0]].cold, clampf(v[1], 0, 0.99))
-				roll[v[0]].turn_blue()
-		"ripped":
-			var e := body_of(v[0]) if fits(v, [TYPE_INT, TYPE_INT]) else null
-			if e and has_body(e):
-				arena.quiet = true
-				unload(e, v[1])
-				for i in range(1, mini(e.pieces.size(), e.own)):
-					if v[1] >> i & 1 and not e.pieces[i].has("gone"):
-						e.sever(i, e.random_direction() * 3 + Vector3.UP * 3)
-				arena.quiet = false
-		"died":
-			if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3]):
-				bury(v[0], v[1], v[2], v[3])
-		"yours":
-			if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT]) and roll.has(v[0]):
-				claim(roll[v[0]], v[2], v[1])
-		"wave":
-			if fits(v, [TYPE_INT, TYPE_INT]):
-				if v[0] == 1 and arena.wave == 0:
-					arena.start_wave()
-				if v[0] == arena.wave:
-					arena.to_spawn = clampi(v[1], 0, MOST)
-		"clear":
-			if fits(v, [TYPE_INT, TYPE_BOOL]) and v[0] == arena.wave and not arena.next:
-				arena.rush.won = v[1]
-				arena.to_spawn = 0
-				for e: Enemy in roll.values(): # nobody should be left
-					bury(e.tag, 0, 8, Vector3.ZERO)
-				if arena.crane:
-					arena.crane.down_now()
-				arena.floor_cleared()
-		"enter":
-			if fits(v, [TYPE_INT]):
-				enter(v[0])
-		"want_way":
-			if v.size() == 1 and v[0] is Dictionary and is_offered(v[0]) and leads():
-				arena.choose_way(v[0])
-		"way":
-			if v.size() == 2 and v[0] is int and v[1] is Dictionary and v[0] == arena.wave and is_offered(v[1]):
-				arena.choose_way(v[1], true)
-		"want_more":
-			if fits(v, [TYPE_INT]) and leads():
-				arena.wake(clampi(v[0], 0, 12))
-		"press": # the friend's gun goes into the Pack-a-Punch, and nobody else's until that gun is out again
-			var machine = arena.press_stand()
-			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT]) and v[0] == arena.wave and machine and mates.has(from) and Arena.Guns.ALL.has(v[1]) and v[2] in range(Arena.Guns.MAX_LEVEL):
-				if machine.press.at >= 0 and machine.press.whose < 0: # both at once: the lower number was first
-					if net.me < from:
-						return
-					arena.player.loadout.keep_gun()
-					arena.cash += machine.PAP_PRICES[machine.press.level]
-					arena.hud.announce("%s WAS FASTER" % name_of(from))
-				machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)
-		"owed", "wall", "loose", "hush", "now", "waits", "returns": # zombies that were thrown off, and climb back up
-			arena.debt.hear(from, what, v)
-		"toll":
-			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
-				arena.player.smith.hush(v[0], clampf(v[1], 0, 5))
-		"lit":
-			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]):
-				arena.player.smith.light(roll[v[0]], clampf(v[1], 0, 9), 0)
-		"smothered":
-			if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and mine(roll[v[0]]):
-				roll[v[0]].lose_track(clampf(v[1], 0, 6))
-		"dark": # what moves in the mystery box, while a friend's arm is in there
-			var box = arena.mystery()
-			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_COLOR]) and v[0] == arena.wave and box and v[1] in Arena.Shop.Hole.SAYS:
-				box.hole.shows(v[1], v[2])
-		"collar":
-			if fits(v, [TYPE_INT]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
-				arena.player.reach.pulled()
-		"breath": # the floor gets dark on one side
-			if v.size() == 7 and fits(v.slice(0, 6), [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[0] == arena.wave and are_places(v[6]):
-				arena.rush.mood = "breath"
-				arena.rush.inhale(v[1], v[2], v[3], clampf(v[4], 0.5, 14), v[5], v[6])
-		"horde": # thousands climb up that side
-			if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR2I]) and v[0] == arena.wave and v[2] in arena.Floors.WAYS:
-				arena.horde.begins(arena.horde.wall_at(v[1], v[2]))
-		"horde_falls": # with so many enemies
-			if fits(v, [TYPE_INT, TYPE_INT]) and v[0] == arena.wave:
-				arena.horde.falls(clampi(v[1], 0, 200))
-		"hands": # and in other places than the friends thought
-			if v.size() == 2 and v[0] is int and v[0] == arena.wave and are_places(v[1]) and arena.rush.breathing > 0:
-				arena.rush.reach_up(v[1])
-		"tide":
-			if fits(v, [TYPE_INT, TYPE_STRING]) and v[0] == arena.wave:
-				arena.rush.turns_to(v[1])
-		"dumb":
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.rush.bell and not arena.next:
-				arena.rush.bell.fall_silent()
-		"last":
-			if fits(v, [TYPE_INT]) and roll.has(v[0]):
-				arena.rush.turn_last(roll[v[0]])
-		"want_bell":
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and leads():
-				arena.rush.ring()
-		"bell":
-			if fits(v, [TYPE_INT, TYPE_FLOAT]) and v[0] == arena.wave:
-				arena.rush.rings(clampf(v[1], 1, 999))
-		"above":
-			if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and v[0] == arena.wave and arena.next:
-				arena.rush.above.hear(v[1], v[2])
-		"unpress":
-			var machine = arena.press_stand()
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
-				machine.press.give_back()
-		"carry": # what a carrier brought, and where the load is now
-			arena.carriers.hear(from, v)
-		"pull": # a friend at a generator
-			if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind == "power" and leads():
-				arena.goal.pull(v[1])
-		"catches": # an old one, on a floor you've been on before
-			if fits(v, [TYPE_INT, TYPE_INT]) and arena.relic and arena.relic.number == v[0] and arena.relic.old:
-				arena.relic.catches(v[1])
-		"goal":
-			if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and arena.goal and arena.goal.number == v[0]:
-				arena.goal.hear(v[1], v[2])
-		"marked":
-			if fits(v, [TYPE_INT]) and arena.goal and arena.goal.kind == "marked" and arena.goal.marks.size() < 3:
-				arena.goal.wear(v[0])
-				if roll.has(v[0]): # if the zombie hunts the player, the player's machine has to know
-					roll[v[0]].max_health = int(roll[v[0]].max_health * arena.goal.TOUGH)
-					roll[v[0]].speed *= 1.25
-					roll[v[0]].excite(0.5)
-		"pit": # a friend's pit opened
-			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
-				var hole := Kit.Pit.new()
-				hole.arena = arena
-				hole.from_friend = true
-				hole.position = v[0] # first, because the pit opens at once
-				hole.rotation.y = v[1]
-				arena.game.add_child(hole)
-		"shell":
-			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell and arena.shell.number == v[0]: # not one that you've left
-				arena.quiet = true
-				arena.shell.hear(v[1], v[2], v[3].limit_length(1))
-				arena.quiet = false
-		"plunge": # over the edge, and the place where the zombie comes down
-			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_BOOL]) and anyone(v[0]) and has_body(anyone(v[0])) and v[3] >= -2 and v[3] < arena.city.street.spots.size():
-				arena.city.street.drops(anyone(v[0]), v[1], v[2].limit_length(60), {i = v[3], at = v[4], secs = clampf(v[5], 0.1, 20)}, v[6])
-		"smash":
-			if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave: # not one on a floor that you've left
-				arena.quiet = true
-				arena.smash(v[1], v[2])
-				arena.quiet = false
-		"hole": # a friend's shot met a wall
-			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3]) and v[0] == arena.wave:
-				arena.holes.hits(v[1], clampf(v[2], 0, 1), v[3].limit_length(1))
-		"heat": # a friend's fire touches something
-			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]) and v[0] == arena.wave and leads():
-				arena.blaze.heat(v[1], clampf(v[2], 0, 8))
-		"blaze": # and something caught
-			if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3, TYPE_INT]) and v[0] == arena.wave:
-				arena.blaze.starts(v[1], v[2], v[3])
-		"fell", "torn": # a cell of a wall came down, or of the floor
-			arena.quiet = true
-			if what == "fell" and fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave and arena.map.get(v[1]) == "#":
-				arena.holes.falls(v[1], v[2].limit_length(1))
-			elif what == "torn" and fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == arena.wave:
-				arena.holes.pit(v[1])
-			arena.quiet = false
-		"lean", "chain", "chain_goes", "rail", "loosens", "crane_home":
-			if v and v[0] is int and arena.crane and arena.crane.number == v[0]:
-				arena.crane.hear(what, v)
-		"hangs": # the friend went over the edge
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and mates.has(from) and not arena.next:
-				arena.hud.announce("%s WENT OVER\nF at the edge takes your friend's hand" % name_of(from))
-		"wrist": # a friend's hand at the edge (wrist.gd)
-			if fits(v, [TYPE_INT, TYPE_INT]) and v[0] == net.me and mates.has(from):
-				if v[1] in [3, 4]:
-					if arena.player.edge.helping and arena.player.edge.helping.id == from:
-						arena.player.edge.helping.hears(v[1])
-				else:
-					arena.player.last.wrist(from, v[1])
-		"all_fall": # nobody was left standing
-			if fits(v, [TYPE_INT, TYPE_INT, TYPE_PACKED_BYTE_ARRAY, TYPE_ARRAY, TYPE_ARRAY]) and v[0] == arena.wave and v[0] > 1 and v[2].size() < 30000 and net.me in v[3]:
-				arena.player.last.plunge(v[2], clampi(v[1], 0, 1), v[3], v[4])
-		"stairs": # out of the dark, after a fall
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.is_dark():
-				arena.player.last.opens_up()
-		"missed":
-			arena.player.last.missed[from] = true
-		"window": # a friend got in, and the player too
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.player.last.together:
-				arena.player.last.pulled_in()
-		"cradle": # the friend has fallen, and hangs under the edge there
-			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
-				arena.player.last.hang_cradle(v[0], v[1], from)
-				arena.hud.announce("%s FELL\nHaul your friend up at the edge" % name_of(from))
-		"lift": # a friend's gravity gun has another player, or lets go of the player (flight.gd)
-			if fits(v, [TYPE_INT]) and mates.has(from) and (v[0] < 0 or v[0] == net.me or mates.has(v[0])):
-				arena.player.flight.hear(from, what, v)
-		"throw":
-			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_BOOL, TYPE_VECTOR3]) and mates.has(from):
-				arena.player.flight.hear(from, what, v)
-		"shook":
-			if fits(v, [TYPE_INT]):
-				arena.player.flight.hear(from, what, v)
-		"breaks": # the friend came down there, and the floor didn't like the landing
-			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT]) and v[1].length() > 0.5:
-				arena.player.flight.hear(from, what, v)
-		"knock": # the friend ran into a player, maybe this player
-			if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
-				arena.player.fall.knocked(v[1])
-		"halved": # a parasite, by a blade
-			if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3]) and roll.has(v[0]) and roll[v[0]].kind == "leech" and v[1].length() > 0.5:
-				var e: Enemy = roll[v[0]]
-				dead[e.tag] = true
-				roll.erase(e.tag)
-				arena.alive = roll.size()
-				if not mine(e):
-					e.whose = net.me
-					go_live(e)
-				if e.on or e.in_hand:
-					e.let_go()
-				arena.quiet = true
-				e.halve(Vector3.ZERO, v[1].normalized(), v[2], 0, 6.0)
-				arena.quiet = false
-		"shot", "noise", "bits", "falls", "rubble", "wounds", "bodies", "sliced", "loosed", "chained", "snapped": # goes with how the friend looks, so the message is shown when the friend's body gets there
-			if mates.has(from):
-				due.append([clock + Mate.BEHIND, from, what, v])
-		"ice":
-			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
-				arena.quiet = true
-				arena.player.smith.glaze(v[0], clampf(v[1], 0, 30), true)
-				arena.quiet = false
-		"rest": # what crawls to the grave (rest.gd)
-			arena.rest.hear(from, v)
-		"sky":
-			if fits(v, [TYPE_VECTOR3, TYPE_BOOL]): # whether the lightning hits what's there, or a player's weather vane called the lightning
-				if v[1]:
-					arena.city.bolt.home(v[0])
-				else:
-					arena.city.lightning(v[0])
-		"boom":
-			if fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[2] in ["", "meat", "masonry", "airburst", "rocket", "detonate", "core_burst", "plate_rain"]:
-				arena.quiet = true
-				arena.explode(v[0], clampf(v[1], 0.5, 12), v[2])
-				arena.quiet = false
-		"kaboom":
-			if fits(v, [TYPE_VECTOR3]) and (v[0] * Vector3(1, 0, 1)).length() > 0.5:
-				arena.kaboom((v[0] * Vector3(1, 0, 1)).normalized())
-		"topple": # on which floor, and how long ago
-			if fits(v, [TYPE_INT, TYPE_FLOAT]) and v[0] in range(1, 1000):
-				arena.city.topple.begin(v[0], clampf(v[1], 0, 99))
-		"blaze":
-			if fits(v, [TYPE_VECTOR3]):
-				Kit.Dart.blaze(arena, v[0])
-		"spit":
-			if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL, TYPE_BOOL]) and arena.get_tree().get_node_count_in_group("acid") < SPAT:
-				var orb := Orb.new()
-				orb.arena = arena
-				orb.position = v[0]
-				orb.velocity = v[1]
-				orb.flesh = v[2]
-				orb.at_enemies = v[3]
-				orb.ours = false
-				arena.game.add_child(orb)
-				arena.play("lob" if orb.flesh else "shield_spit" if orb.at_enemies else "spit", orb.position)
-		"graft": # whose arm the friend has on now
-			wears[from] = arena.Graft.heard(v)
-			if mates.has(from):
-				mates[from].arm = wears[from]
-		"arm": # the friend has taken an arm that lay here as well
-			if fits(v, [TYPE_INT, TYPE_INT]):
-				arena.player.graft.friend_took(v[0], v[1], from)
-		"lifts": # a friend raises three friendly zombies with the staff: which bodies get up, and where the others dig out of the ground
-			if v.size() == 2 and v[0] is Array and v[1] is Array and v[0].size() + v[1].size() <= arena.Feud.MANY and mates.has(from) \
-					and v[0].all(func(s: Variant) -> bool: return s is Array and fits(s, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT])) and v[1].all(func(at: Variant) -> bool: return at is Vector3 and at.length() < 1e4):
-				arena.Feud.raises(arena, mates[from].staff_light, v)
-				arena.play("staff_call", mates[from].staff_light())
+		"born": hear_born(v)
+		"hurt": hear_hurt(v)
+		"lost": hear_lost(v)
+		"charred": hear_charred(v)
+		"chilled": hear_chilled(v)
+		"ripped": hear_ripped(v)
+		"died": hear_died(v)
+		"yours": hear_yours(v)
+		"wave": hear_wave(v)
+		"clear": hear_clear(v)
+		"enter": hear_enter(v)
+		"want_way": hear_want_way(v)
+		"way": hear_way(v)
+		"want_more": hear_want_more(v)
+		"press": hear_press(from, v)
+		"owed", "wall", "loose", "hush", "now", "waits", "returns": arena.debt.hear(from, what, v) # zombies that were thrown off, and climb back up
+		"toll": hear_toll(v)
+		"lit": hear_lit(v)
+		"smothered": hear_smothered(v)
+		"dark": hear_dark(v)
+		"collar": hear_collar(from, v)
+		"breath": hear_breath(v)
+		"horde": hear_horde(v)
+		"horde_falls": hear_horde_falls(v)
+		"hands": hear_hands(v)
+		"tide": hear_tide(v)
+		"dumb": hear_dumb(v)
+		"last": hear_last(v)
+		"want_bell": hear_want_bell(v)
+		"bell": hear_bell(v)
+		"above": hear_above(v)
+		"unpress": hear_unpress(from, v)
+		"carry": arena.carriers.hear(from, v) # what a carrier brought, and where the load is now
+		"pull": hear_pull(v)
+		"catches": hear_catches(v)
+		"goal": hear_goal(v)
+		"marked": hear_marked(v)
+		"pit": hear_pit(v)
+		"shell": hear_shell(v)
+		"plunge": hear_plunge(v)
+		"smash": hear_smash(v)
+		"hole": hear_hole(v)
+		"heat": hear_heat(v)
+		"blaze": hear_blaze(v)
+		"fell", "torn": hear_fell(what, v)
+		"lean", "chain", "chain_goes", "rail", "loosens", "crane_home": hear_crane(what, v)
+		"hangs": hear_hangs(from, v)
+		"wrist": hear_wrist(from, v)
+		"all_fall": hear_all_fall(v)
+		"stairs": hear_stairs(v)
+		"missed": arena.player.last.missed[from] = true
+		"window": hear_window(v)
+		"cradle": hear_cradle(from, v)
+		"lift": hear_lift(from, what, v)
+		"throw": hear_throw(from, what, v)
+		"shook": hear_shook(from, what, v)
+		"breaks": hear_breaks(from, what, v)
+		"knock": hear_knock(from, v)
+		"halved": hear_halved(v)
+		"shot", "noise", "bits", "falls", "rubble", "wounds", "bodies", "sliced", "loosed", "chained", "snapped": hear_later(from, what, v)
+		"ice": hear_ice(v)
+		"rest": arena.rest.hear(from, v) # what crawls to the grave (rest.gd)
+		"sky": hear_sky(v)
+		"boom": hear_boom(v)
+		"kaboom": hear_kaboom(v)
+		"topple": hear_topple(v)
+		"blaze": hear_drone_bang(v) # never gets here, because the first "blaze" takes every message of that name
+		"spit": hear_spit(v)
+		"graft": hear_graft(from, v)
+		"arm": hear_arm(from, v)
+		"lifts": hear_lifts(from, v)
 		"pal": # and one of the three is up
 			if fits(v, [TYPE_INT]):
 				hears_pal(from, v[0])
-		"pal_here":
-			if v.size() == 1 and v[0] is Array and is_whole(v[0]) and v[0][4] == from:
-				adds_pal(v[0])
-		"pal_falls":
-			if fits(v, [TYPE_INT]) and is_instance_valid(pals.get(v[0])) and pals[v[0]].whose == from:
-				dead[v[0]] = true
-				drop_pal(pals[v[0]])
-		"staff": # and a necromancer's staff
-			if fits(v, [TYPE_INT]):
-				for b: Node in arena.get_tree().get_nodes_in_group("staffs"):
-					if b.who and b.who == v[0]:
-						b.queue_free()
-		"lies": # and this arm has just come off a zombie, or off the friend
-			arena.Graft.lies_too(arena, v)
-		"heard":
-			if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
-				arena.quiet = true
-				arena.play(v[0], v[1], clampf(v[2], 0.2, 4), clampf(v[3], -30, 10))
-				arena.quiet = false
-		"slam":
-			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and not mine(roll[v[0]]):
-				var e: Enemy = roll[v[0]]
-				e.blow = v[1]
-				e.slam(Vector2(e.position.x - arena.player.position.x, e.position.z - arena.player.position.z).length())
-		"deed": # what a boss does to all of you
-			if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT]) and roll.has(v[0]) and not mine(roll[v[0]]):
-				roll[v[0]].happen(v[1], v[2], v[3], v[4])
-		"chip":
-			if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle" and roll[v[0]].crust > 0:
-				arena.quiet = true
-				roll[v[0]].provoked = true
-				roll[v[0]].chip(maxi(v[1], 0))
-				arena.quiet = false
-		"watch":
-			if fits(v, [TYPE_INT, TYPE_BOOL]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle":
-				if v[1]:
-					roll[v[0]].watchers[from] = true
-				else:
-					roll[v[0]].watchers.erase(from)
-		"raise": # a necromancer begins with this body
-			if fits(v, [TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]) and roll.has(v[0]) and roll[v[0]].kind == "necromancer":
-				var e := body_of(v[1])
-				if e and e.can_rise():
-					roll[v[0]].working_on.append(e)
-					roll[v[0]].revivals[e] = roll[v[0]].Revival.new(e, v[2], v[3])
+		"pal_here": hear_pal_here(from, v)
+		"pal_falls": hear_pal_falls(from, v)
+		"staff": hear_staff(v)
+		"lies": arena.Graft.lies_too(arena, v) # and this arm has just come off a zombie, or off the friend
+		"heard": hear_heard(v)
+		"slam": hear_slam(v)
+		"deed": hear_deed(v)
+		"chip": hear_chip(v)
+		"watch": hear_watch(from, v)
+		"raise": hear_raise(v)
 		"raised":
 			if v.size() == 2 and v[0] is int and v[1] is Array:
 				hear_raised(v[0], v[1])
-		"ruined":
-			if fits(v, [TYPE_INT]) and body_of(v[0]):
-				body_of(v[0]).raised = true # nobody gets up twice
-		"haunt": # a friend with a phone plays the tower, in the game of a player here
-			arena.Haunt.of(arena).hear(from, v)
-		"stroke": # of a dead boss's bell
-			if fits(v, [TYPE_INT]) and arena.toll and is_instance_valid(arena.toll):
-				arena.toll.stroke(mini(v[0], 2))
-		"fate":
-			if fits(v, [TYPE_BOOL]) and arena.collapse:
-				arena.collapse.fates[from] = v[0]
-				arena.hud.announce("%s\n%s" % [name_of(from), "is out" if v[0] else "is buried"])
-		"over":
-			if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.over:
-				arena.game_over()
-		"want_again":
-			if arena.over and leads():
-				start_again()
-		"again":
-			if fits(v, [TYPE_INT, TYPE_INT]) and (waiting or v[1] > net.again):
-				begin_again(v[0], v[1])
+		"ruined": hear_ruined(v)
+		"haunt": arena.Haunt.of(arena).hear(from, v) # a friend with a phone plays the tower, in the game of a player here
+		"stroke": hear_stroke(v)
+		"fate": hear_fate(from, v)
+		"over": hear_over(v)
+		"want_again": hear_want_again()
+		"again": hear_again(v)
+
+# A new friend, who needs to know everything.
+func hear_hello(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_BOOL]):
+		if not asking.has(from):
+			arena.hud.announce("%s IS HERE" % name_of(from))
+		asking[from] = true
+		if leads() and not arena.player.last.together: # nobody can join in the middle of a fall. The friend asks again
+			asked = true
+
+func hear_born(v: Array) -> void:
+	if v.size() == 2 and v[0] is Array and v[1] is int:
+		if v[1] >= 0:
+			arena.to_spawn = mini(v[1], MOST)
+		raise(v[0])
+
+func hear_hurt(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]):
+		feel(roll[v[0]], v[1])
+
+func hear_lost(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT, TYPE_BOOL]) and (roll.has(v[0]) or is_instance_valid(pals.get(v[0]))):
+		lose(roll[v[0]] if roll.has(v[0]) else pals[v[0]], v[1], v[2])
+
+func hear_charred(v: Array) -> void:
+	var e := anyone(v[0]) if fits(v, [TYPE_INT]) else null
+	if e and has_body(e):
+		arena.quiet = true
+		e.blacken()
+		arena.quiet = false
+
+func hear_chilled(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and roll[v[0]].skin and roll[v[0]].frozen <= 0:
+		roll[v[0]].cold = maxf(roll[v[0]].cold, clampf(v[1], 0, 0.99))
+		roll[v[0]].turn_blue()
+
+func hear_ripped(v: Array) -> void:
+	var e := body_of(v[0]) if fits(v, [TYPE_INT, TYPE_INT]) else null
+	if e and has_body(e):
+		arena.quiet = true
+		unload(e, v[1])
+		for i in range(1, mini(e.pieces.size(), e.own)):
+			if v[1] >> i & 1 and not e.pieces[i].has("gone"):
+				e.sever(i, e.random_direction() * 3 + Vector3.UP * 3)
+		arena.quiet = false
+
+func hear_died(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3]):
+		bury(v[0], v[1], v[2], v[3])
+
+func hear_yours(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT]) and roll.has(v[0]):
+		claim(roll[v[0]], v[2], v[1])
+
+func hear_wave(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]):
+		if v[0] == 1 and arena.wave == 0:
+			arena.start_wave()
+		if v[0] == arena.wave:
+			arena.to_spawn = clampi(v[1], 0, MOST)
+
+func hear_clear(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_BOOL]) and v[0] == arena.wave and not arena.next:
+		arena.rush.won = v[1]
+		arena.to_spawn = 0
+		for e: Enemy in roll.values(): # nobody should be left
+			bury(e.tag, 0, 8, Vector3.ZERO)
+		if arena.crane:
+			arena.crane.down_now()
+		arena.floor_cleared()
+
+func hear_enter(v: Array) -> void:
+	if fits(v, [TYPE_INT]):
+		enter(v[0])
+
+func hear_want_way(v: Array) -> void:
+	if v.size() == 1 and v[0] is Dictionary and is_offered(v[0]) and leads():
+		arena.choose_way(v[0])
+
+func hear_way(v: Array) -> void:
+	if v.size() == 2 and v[0] is int and v[1] is Dictionary and v[0] == arena.wave and is_offered(v[1]):
+		arena.choose_way(v[1], true)
+
+func hear_want_more(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and leads():
+		arena.wake(clampi(v[0], 0, 12))
+
+# The friend's gun goes into the Pack-a-Punch, and nobody else's until that gun is out again.
+func hear_press(from: int, v: Array) -> void:
+	var machine = arena.press_stand()
+	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT]) and v[0] == arena.wave and machine and mates.has(from) and Arena.Guns.ALL.has(v[1]) and v[2] in range(Arena.Guns.MAX_LEVEL):
+		if machine.press.at >= 0 and machine.press.whose < 0: # both at once: the lower number was first
+			if net.me < from:
+				return
+			arena.player.loadout.keep_gun()
+			arena.cash += machine.PAP_PRICES[machine.press.level]
+			arena.hud.announce("%s WAS FASTER" % name_of(from))
+		machine.press.take(v[1], v[2], mates[from].guns[0].global_transform, from)
+
+func hear_toll(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
+		arena.player.smith.hush(v[0], clampf(v[1], 0, 5))
+
+func hear_lit(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]):
+		arena.player.smith.light(roll[v[0]], clampf(v[1], 0, 9), 0)
+
+func hear_smothered(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and mine(roll[v[0]]):
+		roll[v[0]].lose_track(clampf(v[1], 0, 6))
+
+# What moves in the mystery box, while a friend's arm is in there.
+func hear_dark(v: Array) -> void:
+	var box = arena.mystery()
+	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_COLOR]) and v[0] == arena.wave and box and v[1] in Arena.Shop.Hole.SAYS:
+		box.hole.shows(v[1], v[2])
+
+func hear_collar(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
+		arena.player.reach.pulled()
+
+# The floor gets dark on one side.
+func hear_breath(v: Array) -> void:
+	if v.size() == 7 and fits(v.slice(0, 6), [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[0] == arena.wave and are_places(v[6]):
+		arena.rush.mood = "breath"
+		arena.rush.inhale(v[1], v[2], v[3], clampf(v[4], 0.5, 14), v[5], v[6])
+
+# Thousands climb up that side.
+func hear_horde(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR2I]) and v[0] == arena.wave and v[2] in arena.Floors.WAYS:
+		arena.horde.begins(arena.horde.wall_at(v[1], v[2]))
+
+# The horde falls, with so many enemies.
+func hear_horde_falls(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and v[0] == arena.wave:
+		arena.horde.falls(clampi(v[1], 0, 200))
+
+# The hands come up in other places than the friends thought.
+func hear_hands(v: Array) -> void:
+	if v.size() == 2 and v[0] is int and v[0] == arena.wave and are_places(v[1]) and arena.rush.breathing > 0:
+		arena.rush.reach_up(v[1])
+
+func hear_tide(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_STRING]) and v[0] == arena.wave:
+		arena.rush.turns_to(v[1])
+
+func hear_dumb(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.rush.bell and not arena.next:
+		arena.rush.bell.fall_silent()
+
+func hear_last(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and roll.has(v[0]):
+		arena.rush.turn_last(roll[v[0]])
+
+func hear_want_bell(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and leads():
+		arena.rush.ring()
+
+func hear_bell(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_FLOAT]) and v[0] == arena.wave:
+		arena.rush.rings(clampf(v[1], 1, 999))
+
+func hear_above(v: Array) -> void:
+	if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and v[0] == arena.wave and arena.next:
+		arena.rush.above.hear(v[1], v[2])
+
+func hear_unpress(from: int, v: Array) -> void:
+	var machine = arena.press_stand()
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
+		machine.press.give_back()
+
+# A friend at a generator.
+func hear_pull(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind == "power" and leads():
+		arena.goal.pull(v[1])
+
+# The old generator, on a floor the player has been on before.
+func hear_catches(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and arena.relic and arena.relic.number == v[0] and arena.relic.old:
+		arena.relic.catches(v[1])
+
+# How far the job on this floor is.
+func hear_goal(v: Array) -> void:
+	if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and arena.goal and arena.goal.number == v[0]:
+		arena.goal.hear(v[1], v[2])
+
+func hear_marked(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and arena.goal and arena.goal.kind == "marked" and arena.goal.marks.size() < 3:
+		arena.goal.wear(v[0])
+		if roll.has(v[0]): # if the zombie hunts the player, the player's machine has to know
+			roll[v[0]].max_health = int(roll[v[0]].max_health * arena.goal.TOUGH)
+			roll[v[0]].speed *= 1.25
+			roll[v[0]].excite(0.5)
+
+# A friend's pit opened.
+func hear_pit(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
+		var hole := Kit.Pit.new()
+		hole.arena = arena
+		hole.from_friend = true
+		hole.position = v[0] # first, because the pit opens at once
+		hole.rotation.y = v[1]
+		arena.game.add_child(hole)
+
+func hear_shell(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell and arena.shell.number == v[0]: # not one that you've left
+		arena.quiet = true
+		arena.shell.hear(v[1], v[2], v[3].limit_length(1))
+		arena.quiet = false
+
+# Over the edge, and the place where the zombie comes down.
+func hear_plunge(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_BOOL]) and anyone(v[0]) and has_body(anyone(v[0])) and v[3] >= -2 and v[3] < arena.city.street.spots.size():
+		arena.city.street.drops(anyone(v[0]), v[1], v[2].limit_length(60), {i = v[3], at = v[4], secs = clampf(v[5], 0.1, 20)}, v[6])
+
+func hear_smash(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave: # not one on a floor that you've left
+		arena.quiet = true
+		arena.smash(v[1], v[2])
+		arena.quiet = false
+
+# A friend's shot met a wall.
+func hear_hole(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3]) and v[0] == arena.wave:
+		arena.holes.hits(v[1], clampf(v[2], 0, 1), v[3].limit_length(1))
+
+# A friend's fire touches something.
+func hear_heat(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]) and v[0] == arena.wave and leads():
+		arena.blaze.heat(v[1], clampf(v[2], 0, 8))
+
+# Something caught fire.
+func hear_blaze(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3, TYPE_INT]) and v[0] == arena.wave:
+		arena.blaze.starts(v[1], v[2], v[3])
+
+# A cell of a wall came down, or of the floor.
+func hear_fell(what: String, v: Array) -> void:
+	arena.quiet = true
+	if what == "fell" and fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave and arena.map.get(v[1]) == "#":
+		arena.holes.falls(v[1], v[2].limit_length(1))
+	elif what == "torn" and fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == arena.wave:
+		arena.holes.pit(v[1])
+	arena.quiet = false
+
+func hear_crane(what: String, v: Array) -> void:
+	if v and v[0] is int and arena.crane and arena.crane.number == v[0]:
+		arena.crane.hear(what, v)
+
+# The friend went over the edge.
+func hear_hangs(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and mates.has(from) and not arena.next:
+		arena.hud.announce("%s WENT OVER\nF at the edge takes your friend's hand" % name_of(from))
+
+# A friend's hand at the edge (wrist.gd).
+func hear_wrist(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and v[0] == net.me and mates.has(from):
+		if v[1] in [3, 4]:
+			if arena.player.edge.helping and arena.player.edge.helping.id == from:
+				arena.player.edge.helping.hears(v[1])
+		else:
+			arena.player.last.wrist(from, v[1])
+
+# Nobody was left standing, so everybody falls.
+func hear_all_fall(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT, TYPE_PACKED_BYTE_ARRAY, TYPE_ARRAY, TYPE_ARRAY]) and v[0] == arena.wave and v[0] > 1 and v[2].size() < 30000 and net.me in v[3]:
+		arena.player.last.plunge(v[2], clampi(v[1], 0, 1), v[3], v[4])
+
+# Out of the dark, after a fall.
+func hear_stairs(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.is_dark():
+		arena.player.last.opens_up()
+
+# A friend got in, and the player too.
+func hear_window(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.player.last.together:
+		arena.player.last.pulled_in()
+
+# The friend has fallen, and hangs under the edge there.
+func hear_cradle(from: int, v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
+		arena.player.last.hang_cradle(v[0], v[1], from)
+		arena.hud.announce("%s FELL\nHaul your friend up at the edge" % name_of(from))
+
+# A friend's gravity gun has another player, or lets go of the player (flight.gd).
+func hear_lift(from: int, what: String, v: Array) -> void:
+	if fits(v, [TYPE_INT]) and mates.has(from) and (v[0] < 0 or v[0] == net.me or mates.has(v[0])):
+		arena.player.flight.hear(from, what, v)
+
+func hear_throw(from: int, what: String, v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_BOOL, TYPE_VECTOR3]) and mates.has(from):
+		arena.player.flight.hear(from, what, v)
+
+func hear_shook(from: int, what: String, v: Array) -> void:
+	if fits(v, [TYPE_INT]):
+		arena.player.flight.hear(from, what, v)
+
+# The friend came down there, and the floor didn't like the landing.
+func hear_breaks(from: int, what: String, v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT]) and v[1].length() > 0.5:
+		arena.player.flight.hear(from, what, v)
+
+# The friend ran into a player, maybe this player.
+func hear_knock(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == net.me and mates.has(from) and mates[from].global_position.distance_to(arena.player.position) < 4:
+		arena.player.fall.knocked(v[1])
+
+# A blade has cut a parasite in half.
+func hear_halved(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3]) and roll.has(v[0]) and roll[v[0]].kind == "leech" and v[1].length() > 0.5:
+		var e: Enemy = roll[v[0]]
+		dead[e.tag] = true
+		roll.erase(e.tag)
+		arena.alive = roll.size()
+		if not mine(e):
+			e.whose = net.me
+			go_live(e)
+		if e.on or e.in_hand:
+			e.let_go()
+		arena.quiet = true
+		e.halve(Vector3.ZERO, v[1].normalized(), v[2], 0, 6.0)
+		arena.quiet = false
+
+# What goes with how the friend looks is shown when the friend's body gets there.
+func hear_later(from: int, what: String, v: Array) -> void:
+	if mates.has(from):
+		due.append([clock + Mate.BEHIND, from, what, v])
+
+func hear_ice(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
+		arena.quiet = true
+		arena.player.smith.glaze(v[0], clampf(v[1], 0, 30), true)
+		arena.quiet = false
+
+func hear_sky(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_BOOL]): # whether the lightning hits what's there, or a player's weather vane called the lightning
+		if v[1]:
+			arena.city.bolt.home(v[0])
+		else:
+			arena.city.lightning(v[0])
+
+func hear_boom(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[2] in ["", "meat", "masonry", "airburst", "rocket", "detonate", "core_burst", "plate_rain"]:
+		arena.quiet = true
+		arena.explode(v[0], clampf(v[1], 0.5, 12), v[2])
+		arena.quiet = false
+
+func hear_kaboom(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3]) and (v[0] * Vector3(1, 0, 1)).length() > 0.5:
+		arena.kaboom((v[0] * Vector3(1, 0, 1)).normalized())
+
+# The skyscraper falls: on which floor, and how long ago.
+func hear_topple(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_FLOAT]) and v[0] in range(1, 1000):
+		arena.city.topple.begin(v[0], clampf(v[1], 0, 99))
+
+# A friend's kamikaze drone went off (dart.gd).
+func hear_drone_bang(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3]):
+		Kit.Dart.blaze(arena, v[0])
+
+func hear_spit(v: Array) -> void:
+	if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_BOOL, TYPE_BOOL]) and arena.get_tree().get_node_count_in_group("acid") < SPAT:
+		var orb := Orb.new()
+		orb.arena = arena
+		orb.position = v[0]
+		orb.velocity = v[1]
+		orb.flesh = v[2]
+		orb.at_enemies = v[3]
+		orb.ours = false
+		arena.game.add_child(orb)
+		arena.play("lob" if orb.flesh else "shield_spit" if orb.at_enemies else "spit", orb.position)
+
+# Whose arm the friend has on now.
+func hear_graft(from: int, v: Array) -> void:
+	wears[from] = arena.Graft.heard(v)
+	if mates.has(from):
+		mates[from].arm = wears[from]
+
+# The friend has taken an arm that lay here as well.
+func hear_arm(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]):
+		arena.player.graft.friend_took(v[0], v[1], from)
+
+# A friend raises three friendly zombies with the staff: which bodies get up, and where the others dig out of the ground.
+func hear_lifts(from: int, v: Array) -> void:
+	if v.size() == 2 and v[0] is Array and v[1] is Array and v[0].size() + v[1].size() <= arena.Feud.MANY and mates.has(from) \
+			and v[0].all(func(s: Variant) -> bool: return s is Array and fits(s, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT])) and v[1].all(func(at: Variant) -> bool: return at is Vector3 and at.length() < 1e4):
+		arena.Feud.raises(arena, mates[from].staff_light, v)
+		arena.play("staff_call", mates[from].staff_light())
+
+func hear_pal_here(from: int, v: Array) -> void:
+	if v.size() == 1 and v[0] is Array and is_whole(v[0]) and v[0][4] == from:
+		adds_pal(v[0])
+
+func hear_pal_falls(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT]) and is_instance_valid(pals.get(v[0])) and pals[v[0]].whose == from:
+		dead[v[0]] = true
+		drop_pal(pals[v[0]])
+
+# A friend has taken a necromancer's staff.
+func hear_staff(v: Array) -> void:
+	if fits(v, [TYPE_INT]):
+		for b: Node in arena.get_tree().get_nodes_in_group("staffs"):
+			if b.who and b.who == v[0]:
+				b.queue_free()
+
+func hear_heard(v: Array) -> void:
+	if fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
+		arena.quiet = true
+		arena.play(v[0], v[1], clampf(v[2], 0.2, 4), clampf(v[3], -30, 10))
+		arena.quiet = false
+
+func hear_slam(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and not mine(roll[v[0]]):
+		var e: Enemy = roll[v[0]]
+		e.blow = v[1]
+		e.slam(Vector2(e.position.x - arena.player.position.x, e.position.z - arena.player.position.z).length())
+
+# What a boss does to all of you.
+func hear_deed(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT]) and roll.has(v[0]) and not mine(roll[v[0]]):
+		roll[v[0]].happen(v[1], v[2], v[3], v[4])
+
+func hear_chip(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle" and roll[v[0]].crust > 0:
+		arena.quiet = true
+		roll[v[0]].provoked = true
+		roll[v[0]].chip(maxi(v[1], 0))
+		arena.quiet = false
+
+func hear_watch(from: int, v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_BOOL]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle":
+		if v[1]:
+			roll[v[0]].watchers[from] = true
+		else:
+			roll[v[0]].watchers.erase(from)
+
+# A necromancer begins with this body.
+func hear_raise(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]) and roll.has(v[0]) and roll[v[0]].kind == "necromancer":
+		var e := body_of(v[1])
+		if e and e.can_rise():
+			roll[v[0]].working_on.append(e)
+			roll[v[0]].revivals[e] = roll[v[0]].Revival.new(e, v[2], v[3])
+
+func hear_ruined(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and body_of(v[0]):
+		body_of(v[0]).raised = true # nobody gets up twice
+
+# A stroke of a dead boss's bell.
+func hear_stroke(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and arena.toll and is_instance_valid(arena.toll):
+		arena.toll.stroke(mini(v[0], 2))
+
+func hear_fate(from: int, v: Array) -> void:
+	if fits(v, [TYPE_BOOL]) and arena.collapse:
+		arena.collapse.fates[from] = v[0]
+		arena.hud.announce("%s\n%s" % [name_of(from), "is out" if v[0] else "is buried"])
+
+func hear_over(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and not arena.over:
+		arena.game_over()
+
+func hear_want_again() -> void:
+	if arena.over and leads():
+		start_again()
+
+func hear_again(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT]) and (waiting or v[1] > net.again):
+		begin_again(v[0], v[1])
 
 # What a friend does, at the moment the player sees the friend do so.
 func reveal(from: int, what: String, v: Array) -> void:
