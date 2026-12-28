@@ -18,6 +18,7 @@ const Tint := preload("res://game/tint.gd")
 const Holds := preload("res://game/holds.gd")
 const Limbs := preload("res://game/limbs.gd")
 const Club := preload("res://game/club.gd")
+const Wounds := preload("res://game/wounds.gd")
 # Whose arms go on. blows: how many blows a whole arm lasts. big: times as big as on the owner. hurts: a blow, times toughness. stiff: how fast the arm
 # goes where the player wants the arm, and damp: how little the arm swings after that.
 const WAYS := {
@@ -1523,7 +1524,7 @@ static func lies_too(where: Node3D, v: Array) -> void:
 			for i: int in piece.cells.size():
 				piece.cells[i] = piece.cells[i] & ~limb.upper.cells[i] & 1
 			Gore.measure(piece)
-			e.redraw(v[6])
+			Wounds.redraw(e, v[6])
 	limb.merge({who = v[5], i = v[6], kind = limb.kind.trim_suffix("_raw")}, true)
 	limb.does = does_of(limb.kind)
 	if limb.does:

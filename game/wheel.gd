@@ -970,8 +970,8 @@ func changes(phase: int, fresh: bool) -> void:
 		var gone: int = [2, 7, 5, 10][phase * 2 - 2 + n]
 		if is_there(gone):
 			lose_knot(gone, fresh)
-	maims(EYE, phase, fresh, 6)
-	maims(LID, phase, fresh, 3)
+	Wounds.maims(self, EYE, phase, fresh, 6)
+	Wounds.maims(self, LID, phase, fresh, 3)
 	if phase > 1:
 		for w in 4: # what's left of the wings holds on to what's left of the ring
 			wing_left[w] = 0.8 if w < 2 else 0.6
@@ -1114,7 +1114,7 @@ func blasted(from: Vector3, amount: int) -> void:
 	elif near[0] < WING:
 		Gore.carve(pieces[near[0]], pieces[near[0]].mesh.to_local(from).limit_length(0.4), 0.2)
 		pieces[near[0]].erase("torn")
-		redraw(near[0])
+		Wounds.redraw(self, near[0])
 	hurt(amount)
 
 func gash(plane: Plane, _way: Vector3) -> void:
@@ -1155,7 +1155,7 @@ func show_wound(i: int, on: Vector3, power: int, from: Vector3) -> void:
 		else:
 			Gore.carve(pieces[i], on, clampf(0.14 + power * 0.0011, 0.15, 0.3) * 0.6)
 		pieces[i].erase("torn")
-		redraw(i)
+		Wounds.redraw(self, i)
 	arena.spray(where, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
 	hit_from = null
 
@@ -1253,8 +1253,8 @@ func bursts() -> void:
 	at.y = ground + 1.3
 	arena.play("eye", at)
 	arena.play("knell", at, 0.6, 6)
-	shatter_piece(pieces[EYE], 11)
-	shatter_piece(pieces[LID], 3)
+	Wounds.shatter_piece(self, pieces[EYE], 11)
+	Wounds.shatter_piece(self, pieces[LID], 3)
 	chief.quake(at, 2.0)
 	arena.only_here(func() -> void:
 		Wreck.dust(arena, at, 2.0)

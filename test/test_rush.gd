@@ -457,7 +457,7 @@ func last_zombies() -> void:
 		check(e.burst, "and everything the last enemy took comes out")
 	# One without legs
 	var c = one.call("walker")
-	c.start_legless()
+	Wounds.start_legless(c)
 	R.turn_last(c)
 	await frames(int(R.REARS * 60) + 100)
 	check(c.position.distance_to(p.position) < 7.5, "a crawler is no leftover either (%.1f m left of 12)" % c.position.distance_to(p.position))

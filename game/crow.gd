@@ -632,7 +632,7 @@ func die() -> void:
 		feathers(24, 1.4)
 		arena.spray(middle(), (away() + Vector3.UP).normalized(), 1.8)
 		arena.play("pluck", position)
-		shatter_piece(pieces[0], 3)
+		Wounds.shatter_piece(self, pieces[0], 3)
 		for n in 2:
 			drop(["arm%d" % n, "tip%d" % n], off + random_direction() * 4 + Vector3.UP * 3)
 		drop(["head%d" % mini(skull, 1)], off + random_direction() * 3 + Vector3.UP * 4)

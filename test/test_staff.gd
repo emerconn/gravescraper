@@ -50,7 +50,7 @@ func falling(a, p) -> void:
 		cut = func(n) -> void: n.slice(Plane(Vector3.UP, n.position + Vector3.UP * 1.1), Vector3.RIGHT),
 		"without that arm" = func(n) -> void: n.sever(5, Vector3.UP * 2),
 		"without that hand" = func(n) -> void: n.sever(10, Vector3.UP * 2),
-		"with that hand shot to bits" = func(n) -> void: n.remove_piece(10),
+		"with that hand shot to bits" = func(n) -> void: Wounds.remove_piece(n, 10),
 		"in the ground" = func(n) -> void:
 			n.rising = 1.0
 			n.hurt(1000000),

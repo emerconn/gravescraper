@@ -9,6 +9,7 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Giants := preload("res://game/giants.gd")
+const Wounds := preload("res://game/wounds.gd")
 const LASTS := 14 # bodies
 const BLADE := [Vector3(0.066, 0.52, 0.4), Vector3i(2, 15, 12)]
 const HEAD_AT := Vector3(0, 0.62, -0.2) # the middle of the blade, from your fist
@@ -333,8 +334,8 @@ func comes_out(e: Node3D) -> void:
 	if not head.has("gone"): # the head opens where the blade was
 		var off := Gore.cut(head, Plane(turned.basis.x.normalized(), head.mesh.global_position + turned.basis.x.normalized() * 0.03))
 		if off:
-			e.shatter_piece(off, 2)
-			e.redraw(1)
+			Wounds.shatter_piece(e, off, 2)
+			Wounds.redraw(e, 1)
 	e.hurt(maxi(e.health, 1))
 
 # V.

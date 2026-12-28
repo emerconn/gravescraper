@@ -4,6 +4,7 @@ extends SceneTree
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_fps.gd -- rules
 
 const Brink := preload("res://game/brink.gd")
+const Wounds := preload("res://game/wounds.gd")
 
 var failed := false
 
@@ -3267,7 +3268,7 @@ func kaboom(a, p) -> void:
 	victims[1].position = Vector3(18, 0, 13)
 	victims[5].begin_cast()
 	victims.append(dummy(a, Vector3(16, 0, 5)))
-	victims[-1].start_legless()
+	Wounds.start_legless(victims[-1])
 	victims.append(dummy(a, Vector3(20, 0, 5)))
 	victims[-1].launch(Vector3.RIGHT, 4)
 	victims.append(dummy(a, Vector3(21, 0, 5)))
@@ -4256,7 +4257,7 @@ func more_upgrades(a, p, fresh: Callable, at_head: Callable) -> void:
 	fresh.call(["punt"])
 	p.rotation.y = PI
 	var ball_two = dummy(a, Vector3(18, 0, 4.6))
-	ball_two.start_legless()
+	Wounds.start_legless(ball_two)
 	await frames(3)
 	p.blows.blow_lands()
 	await frames(50)
@@ -4770,7 +4771,7 @@ func gore() -> void:
 	check(prints.size() >= 3 and prints.size() < 16 and prints[-1][0].y < there.z - 2.0 and prints[0][4] > prints[-1][4], "out of a pool the player's boots leave prints, fainter and fainter (%d)" % prints.size())
 	before = pools.fell.size()
 	var legless = zombie_at(a, "walker", there + Vector3(3, 0, -9))
-	legless.start_legless()
+	Wounds.start_legless(legless)
 	await frames(240)
 	var dragged: Array = pools.fell.slice(before).filter(func(s: Array) -> bool: return s[2] < 0.75 and s[1] > 0.4)
 	check(dragged.size() >= 2, "an enemy without legs draws a trail (%d)" % dragged.size())
@@ -4871,7 +4872,7 @@ func gore() -> void:
 		check(cut.parts.all(func(b): return b.position.is_finite() and b.position.y > -0.3), "and nothing falls through the floor")
 	clear(a)
 	var low = dummy(a, Vector3(18, 0, 14), "spitter")
-	low.start_legless()
+	Wounds.start_legless(low)
 	low.attack = 0.0
 	await frames(60)
 	check(get_nodes_in_group("playing_orb").is_empty() and a.game.find_children("*", "", false, false).all(func(n): return n.get_script() != a.Orb), "a spitter that crawls doesn't spit")
@@ -7160,7 +7161,7 @@ func shocks() -> void:
 	who.call("a brute", "brute")
 	who.call("a summoner", "summoner")
 	who.call("one without an arm").sever(3, Vector3.UP)
-	who.call("a crawler").start_legless()
+	Wounds.start_legless(who.call("a crawler"))
 	who.call("a nearly dead zombie").health = 1
 	who.call("one in the ground").rising = 1.2
 	who.call("one of ice").chill(9.0, 0, 50)
@@ -9541,7 +9542,7 @@ func over_the_edge() -> void:
 		if e.upset:
 			bad.append(kind)
 	var crawler = await on_rim(a, p, "walker", good[5])
-	crawler.start_legless()
+	Wounds.start_legless(crawler)
 	crawler.stagger(good[5][1], 7)
 	check(bad.is_empty() and crawler.upset == null, "brutes, stone and crawlers stay in place %s" % [bad])
 	var far = await on_rim(a, p, "walker", [good[5][0] - good[5][1] * 2.2, good[5][1]])

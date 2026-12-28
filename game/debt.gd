@@ -14,6 +14,7 @@ const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Goals := preload("res://game/goals.gd")
 const Bodies := preload("res://game/bodies.gd")
+const Wounds := preload("res://game/wounds.gd")
 const LIVES := {walker = 52, runner = 52, spitter = 52, host = 52, brute = 30} # how many of a hundred. Nobody else ever comes back
 const MOST := 24 # on the wall at once, and as many around your grave
 const AFTER := 2 # floors from the first zombie who went over until the thrown zombies arrive. More, if the floor is a boss's or has a goal
@@ -198,7 +199,7 @@ func build(r: Dictionary, under: Node3D) -> Node3D:
 	for i: int in r.holes:
 		if not e.pieces[i].has("gone"):
 			e.pieces[i].merge(r.holes[i], true)
-			e.redraw(i)
+			Wounds.redraw(e, i)
 	e.torn = false
 	if r.burnt:
 		e.skin.albedo_color = Arena.CHAR
@@ -230,7 +231,7 @@ func owe(many: int, floors_ago := AFTER, lives := true) -> void:
 					arena.Gore.carve(r.body.pieces[i], Vector3(randf_range(-0.2, 0.2), randf_range(-0.15, 0.2), -0.15), 0.12)
 					r.body.pieces[i].erase("torn")
 					arena.Gore.loose(r.body.pieces[i])
-					r.body.redraw(i)
+					Wounds.redraw(r.body, i)
 			r.holes = record(r.body, true, me()).holes
 			r.body.hide()
 	for r in climbing:

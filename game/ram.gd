@@ -359,7 +359,7 @@ func changes(phase: int, fresh: bool) -> void:
 		else:
 			bare_heart(true)
 			rage = TANTRUM + 1
-		maims(1, phase, true)
+		Wounds.maims(self, 1, phase, true)
 		if phase > 1:
 			hang_eye()
 		return
@@ -377,13 +377,13 @@ func changes(phase: int, fresh: bool) -> void:
 		steps.tween_callback(drop_bell).set_delay(0.55)
 		steps.tween_callback(func() -> void: # on the ram's own skull
 			drop_stone()
-			maims(1, 1)).set_delay(0.95)
+			Wounds.maims(self, 1, 1)).set_delay(0.95)
 		steps.tween_callback(bellow).set_delay(0.35)
 	else:
 		steps.tween_callback(bare_heart).set_delay(1.25)
 		steps.tween_callback(func() -> void: # so loud that the ram's own cheek tears
 			bellow()
-			maims(1, 2)
+			Wounds.maims(self, 1, 2)
 			hang_eye()).set_delay(0.45)
 
 func bellow() -> void:
@@ -565,7 +565,7 @@ func bare_heart(quietly := false) -> void:
 		chest.erase("torn")
 	chest.full = maxi(chest.cells.count(1), 1) # that doesn't count as damage
 	chest.left = 1.0
-	redraw(0)
+	Wounds.redraw(self, 0)
 	heart = Bodies.prop("heart", Giants.heart())
 	heart.position = Vector3(0.02, 0.0, -0.24)
 	chest.mesh.add_child(heart)
@@ -641,7 +641,7 @@ func chip(at: Vector3, much: float) -> void:
 	Gore.carve(piece, at, much)
 	piece.erase("torn")
 	Gore.loose(piece)
-	redraw(STONE)
+	Wounds.redraw(self, STONE)
 	var grit = arena.burst(where, Giants.STONE, 9, 0.07)
 	grit.direction = -away()
 	grit.spread = 55
@@ -786,7 +786,7 @@ func die() -> void:
 	bow_out()
 	drop_bell()
 	bare_heart()
-	maims(1, 3, false, 7) # the head goes first. The ram does the rest without a brain
+	Wounds.maims(self, 1, 3, false, 7) # the head goes first. The ram does the rest without a brain
 	arena.stains.bleed(pieces[1].mesh, Vector3(0, 0.1, 0), Vector3.UP, LAST.kneels + LAST.rises)
 	arena.play("heart_stops", position)
 	chief.quake(position, 1.4)
@@ -794,7 +794,7 @@ func die() -> void:
 	arena.enemy_died(self)
 
 func falls_down(speed_now: Vector3, over := false) -> void:
-	bursts_head()
+	Wounds.bursts_head(self)
 	super(speed_now, over)
 
 # The nearest edge the ram can run straight to.

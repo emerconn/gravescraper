@@ -1421,7 +1421,7 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	Gore.carve(pieces[i], at, clampf(0.14 + power * 0.0011, 0.15, 0.3) * 0.75)
 	pieces[i].erase("torn")
 	arena.spray(pieces[i].mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
-	redraw(i)
+	Wounds.redraw(self, i)
 	hit_from = null
 	var part: Variant = part_of.get(i)
 	if part and part.strength > 1: # a friend's hits on the part count here too, but only the friend's machine says what came off
@@ -1449,7 +1449,7 @@ func settle(i: int) -> void:
 	var fell := Gore.loose(piece)
 	if Gore.many(piece, fell) > 3:
 		arena.add_gib(piece, fell, away() * 2 + Vector3.UP * 2)
-	redraw(i)
+	Wounds.redraw(self, i)
 	if piece.left < 0.34 and health > 0 and part_of.has(i): # there's nothing left to sew to anything
 		give_way(part_of[i], maxf(part_of[i].strength, 1))
 

@@ -525,7 +525,7 @@ func bare_head(quietly := false) -> void:
 	sack.queue_free()
 	for e in eyes: # no holes to look out through
 		e.position.z = -0.215
-	maims(1, 1, quietly)
+	Wounds.maims(self, 1, 1, quietly)
 
 func tear_off(what: MeshInstance3D, quietly: bool) -> void:
 	if not quietly:
@@ -541,7 +541,7 @@ func burst_belly(quietly := false) -> void:
 		return
 	bare_head(quietly)
 	if ending < 0:
-		maims(1, 2, quietly)
+		Wounds.maims(self, 1, 2, quietly)
 		eyes[0].hide()
 	tear_off(apron, quietly)
 	var chest := pieces[0]
@@ -553,7 +553,7 @@ func burst_belly(quietly := false) -> void:
 		chest.erase("torn")
 	chest.full = maxi(chest.cells.count(1), 1) # that doesn't count as damage
 	chest.left = 1.0
-	redraw(0)
+	Wounds.redraw(self, 0)
 	for k in 3:
 		var from: Node3D = chest.mesh
 		for n in 4: # each hangs from the one before, and swings
@@ -849,10 +849,10 @@ class Hook extends Node3D:
 # What's in the sack gets hurt as well.
 func scar(i: int, at: Vector3, power: int) -> int:
 	if i == 1 and is_instance_valid(sack) and not sack.is_queued_for_deletion():
-		if Scars.hit(linen, kind, "sack", at * 1.25, 0.11, lost_share() * 1.6):
+		if Scars.hit(linen, kind, "sack", at * 1.25, 0.11, Wounds.lost_share(self) * 1.6):
 			linen.erase("torn")
 			linen.erase("shed")
-			draw_again(linen)
+			Wounds.draw_again(self, linen)
 	return super(i, at, power)
 
 func swept(way: Vector3) -> void:
@@ -893,12 +893,12 @@ func last_steps(before: float, delta: float) -> void:
 		puff(position, 1.6)
 		chief.quake(position, 1.2)
 	if before < 3.0 and ending >= 3.0: # and the head too
-		maims(1, 3, false, 2)
+		Wounds.maims(self, 1, 3, false, 2)
 	if ending >= 3.6:
 		arena.play("butcher_end", position)
 		for k in 6:
 			arena.spray(middle(), (Vector3(randfn(0, 1), randf_range(0.2, 1), randfn(0, 1))).normalized(), 3.0)
-		bursts_head()
+		Wounds.bursts_head(self)
 		falls_down(-basis.z * 3.5 + Vector3.UP * 2)
 
 # Two bytes: whether the hurler is on all six and sways, and how far along the throw is.

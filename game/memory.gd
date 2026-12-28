@@ -14,6 +14,7 @@ const Bodies := preload("res://game/bodies.gd")
 const Wreck := preload("res://game/wreck.gd")
 const Shop := preload("res://game/shop.gd")
 const Vigil := preload("res://game/vigil.gd")
+const Wounds := preload("res://game/wounds.gd")
 const MOST := 40 # floors. The player runs back down through all 40
 const DEAD := 14 # who lay there
 const LIMBS := 14
@@ -704,7 +705,7 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 					piece.cells[b] = blocks[b / 8] >> b % 8 & 1
 			piece.cuts = cuts
 			Gore.measure(piece)
-			e.redraw(i)
+			Wounds.redraw(e, i)
 			for extra in piece.mesh.get_children(): # what the body wore there
 				if extra is MeshInstance3D and not Gore.around(piece, piece.cells, extra.position):
 					extra.hide()

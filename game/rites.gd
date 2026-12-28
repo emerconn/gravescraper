@@ -271,7 +271,7 @@ func drops_staff(speed_now: Vector3, falls := true) -> void:
 	if casting >= 0:
 		spoil()
 	if not pieces[10].has("gone"):
-		remove_piece(10)
+		Wounds.remove_piece(self, 10)
 	if falls and position.y > ground - 2: # not on the way down to the street
 		at.origin.y = maxf(at.origin.y, ground + 0.4) # out of the ground, if the necromancer still was in the grave
 		Staff.lies(arena, Staff.Club.code_of(self, 1), at, speed_now, tag)

@@ -317,7 +317,7 @@ func go_off(burnt := false) -> void:
 		if not pieces[i].has("gone"):
 			var out: Vector3 = (pieces[i].mesh.global_position - at).normalized()
 			sever(i, kick * 0.8 + out * randf_range(4, 8) + random_direction() * 2 + Vector3.UP * randf_range(2, 5))
-	shatter_piece(pieces[0], 9)
+	Wounds.shatter_piece(self, pieces[0], 9)
 	for piece in pieces:
 		vanish(piece)
 	for dir: Vector3 in [Vector3.UP, Vector3.DOWN, away(), -away()]:

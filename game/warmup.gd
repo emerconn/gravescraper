@@ -29,6 +29,7 @@ const Carrier := preload("res://game/carrier.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Holes := preload("res://game/holes.gd")
 const Horde := preload("res://game/horde.gd")
+const Wounds := preload("res://game/wounds.gd")
 
 var arena: Arena
 
@@ -87,7 +88,7 @@ func _ready() -> void:
 		if kind == "walker": # with holes in the walker
 			for i in e.pieces.size():
 				Gore.carve(e.pieces[i], Vector3.ZERO, 0.1)
-				e.redraw(i)
+				Wounds.redraw(e, i)
 			e.pieces[1].mesh.material_override = Arena.flesh
 	for k in Carrier.Axe.LASTS: # what's left of the blade after each blow
 		Carrier.Axe.worn(k)

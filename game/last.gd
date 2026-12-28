@@ -15,6 +15,7 @@ const Arena := preload("res://game/arena.gd")
 const Hauler := preload("res://game/hauler.gd")
 const Memory := preload("res://game/memory.gd")
 const Facade := preload("res://game/facade.gd")
+const Wounds := preload("res://game/wounds.gd")
 const FLAT := Vector3(1, 0, 1)
 const TAKES := {usual = 6.8, least = 0.85, most = 2.0} # seconds to where the zombies drag the player, and how slow and fast the zombies can be, in m/s
 const NEAR := 4.5 # metres the way should be at least
@@ -2070,7 +2071,7 @@ func come_back() -> void:
 			if i not in [arena.Enemy.HIPS]:
 				e.vanish(e.pieces[i])
 		if g[2].any(func(i: int) -> bool: return i in [2, 4, 7, 9]):
-			e.start_legless()
+			Wounds.start_legless(e)
 		arena.alive += 1
 		arena.to_spawn = maxi(arena.to_spawn - 1, 0)
 		if arena.coop:

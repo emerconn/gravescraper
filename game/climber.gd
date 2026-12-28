@@ -971,11 +971,11 @@ func changes(phase: int, fresh: bool) -> void:
 	if gone_eye < 0:
 		gone_eye = 1
 		eyes[1].hide()
-	maims(HEAD, phase, fresh, 7)
-	maims(JAW, phase, fresh, 2)
+	Wounds.maims(self, HEAD, phase, fresh, 7)
+	Wounds.maims(self, JAW, phase, fresh, 2)
 	Gore.carve(pieces[CHEST], Vector3(0.4, 0.1, -0.4) if phase == 1 else Vector3(-0.45, -0.1, -0.4), 0.3)
 	pieces[CHEST].erase("torn")
-	redraw(CHEST)
+	Wounds.redraw(self, CHEST)
 	for e in eyes:
 		e.material_override = Arena.glow(Color("ff7a2a") if phase == 1 else Color("ff2412"), 4)
 	if fresh or not lives_here():
@@ -1111,7 +1111,7 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 		Gore.carve(pieces[i], at, clampf(0.14 + power * 0.0011, 0.15, 0.3) * 0.6)
 	pieces[i].erase("torn")
 	arena.spray(pieces[i].mesh.global_transform * at, away(), clampf(0.25 + power * 0.008, 0.3, 1.5))
-	redraw(i)
+	Wounds.redraw(self, i)
 	hit_from = null
 
 func struck(from: Vector3, dir: Vector3) -> Dictionary:
@@ -1131,7 +1131,7 @@ func die() -> void:
 		s[0].collision_layer = 0
 	position = spot(3.5, 0, 0) # the climber's drops lie on the roof
 	arena.play("falls", head_at)
-	maims(HEAD, 3, false, 9)
+	Wounds.maims(self, HEAD, 3, false, 9)
 	if not pieces[JAW].has("gone"): # that stays on the roof
 		arena.add_gib(pieces[JAW], null, -out() * 7 + Vector3.UP * 5)
 		pieces[JAW].gone = true

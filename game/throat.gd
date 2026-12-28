@@ -17,6 +17,7 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Orb := preload("res://game/orb.gd")
 const Club := preload("res://game/club.gd")
+const Wounds := preload("res://game/wounds.gd")
 const KINDS := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"] # nobody holds a brute like that
 const FAR := 0.86 # metres from the player's eyes to the zombie's neck: as far as an arm goes
 const TOES := 0.09 # the player holds the zombie up that far, so the zombie stands on tiptoe
@@ -625,7 +626,7 @@ func all_thats_left() -> void:
 	var i := 5 if e.kind != "necromancer" and not e.pieces[5].has("gone") and not e.pieces[10].has("gone") else 3 if not e.pieces[3].has("gone") and not e.pieces[8].has("gone") else 1
 	var piece: Dictionary = e.pieces[i]
 	var at: Transform3D = piece.mesh.global_transform.orthonormalized()
-	e.remove_piece(i)
+	Wounds.remove_piece(e, i)
 	arena.spray(at.origin, Vector3.UP, 2.5)
 	arena.play("club_free", at.origin, 0.87, 2)
 	me.body.speed += Vector3(0, 0.3, 0.8)

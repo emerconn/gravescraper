@@ -76,6 +76,7 @@ const Breaks := preload("res://game/breaks.gd")
 const Yard := preload("res://game/yard.gd")
 const Ways := preload("res://game/ways.gd")
 const Feud := preload("res://game/feud.gd")
+const Wounds := preload("res://game/wounds.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -1226,7 +1227,7 @@ func spawn_enemy(kind := "") -> void:
 	game.add_child(e)
 	var how: Variant = way.get("how") if way else shell.way_in(near_to) if shell and legs and wave > 0 and kind in ["walker", "runner", "spitter", "host"] else null # not by the grave
 	if not legs and not e.boss and kind not in RARE:
-		e.start_legless()
+		Wounds.start_legless(e)
 	if e == boss:
 		player.last.hurts_boss(e)
 	alive += 1

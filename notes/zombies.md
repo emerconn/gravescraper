@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/enemy.gd"
+  - "game/wounds.gd"
   - "game/bodies.gd"
   - "game/gore.gd"
   - "game/faces.gd"
@@ -17,6 +18,7 @@ paths:
 
 # Zombies: zombies' bodies, how zombies move, how zombies die, and what throws zombies
 
+- **Files of static functions around `enemy.gd`** (issue #48) take the enemy, so that no enemy needs one more object: `wounds.gd`. Where a boss, a parasite or the heap does the same another way, or `arena.later` calls by name, `enemy.gd` has a function of the same name, one line at the end. Always call the enemy's own then (`e.pop(1)`), or a boss bursts like a zombie. What runs for every enemy in every step stays in `enemy.gd`: Godot is slower at reading another object's variables.
 - **Zombie states** in `enemy.gd`: rising, frozen, held, pinned, thrown. Held, thrown and dead zombies are ragdolls (`limp`): each body part is a separate `RigidBody3D`, marked with a `zombie` meta, and `position` follows the torso. `stand` puts the parts back together. Physics is Jolt.
 - **Two ways to throw a zombie:** `launch` kicks a zombie flat along the ground and up a bit, for blasts, shotguns and boots. The gravity gun is exact, also downwards (the user asked): `fling` in `shots.gd` finds the point the player is aiming at and `throw_to` flies each zombie straight there from where the zombie floats (`fly`), one zombie just after another. Thrown zombies go through every zombie on the way, and the zombies on the way are hurt once and knocked over (`run_over`). Thrown zombies end in `crash`, with a `crater`; bursting and knocking over go through `later`, because sixteen zombies can land in under a second. Aiming past the roof, or at the top of a parapet, means over the edge (`way_out`). `way_past` finds a way around what the zombies float behind, over the top of the walls if need be: throwing zombies off the roof must always be easy. A zombie who swings back in and lies on the parapet, with the way down right through the parapet, first goes out over the drop, and after four `detours` the zombie is let go: one zombie tried forever, and that floor never ended. While a zombie flies the zombie doesn't touch other torsos, or the zombies behind would get stuck.
 - The first half second of `launch` pushes the torso even against a wall. `Sfx.play_wall_hit` checks for a sudden loss of forward speed before the next push and on landing. A wall behind the stopped chest gets one crash. The gravity gun and chain already know the point of impact. `--fight=fist_wall,late_wall,chain_wall,gravity_wall,gravity_floor` checks early and late hits, a dead walker and a floor landing without a wall sound.
@@ -57,15 +59,16 @@ paths:
 | File | What the file does |
 |---|---|
 | `game/enemy.gd` | Zombies. `KINDS` has health, speed and points. |
+| `game/wounds.gd` | Losing pieces: what a shot, a blast or a blow takes out of an enemy, which parts come off, and what the loss does to the enemy. |
 | `game/getup.gd` | Getting off the floor: how depends on how the zombie lies there. |
 | `game/brute.gd` | The brute, and the heavy walk, turn and blows the brute shares with the ram and the hurler, which extend `brute.gd`. |
-| `game/bodies.gd` | Sculpts every zombie from small painted blocks: shapes, clothes, wounds, a few looks for each kind. |
-| `game/faces.gd` | Zombies' heads, in blocks half as big: mouths, noses, eyes, scalps, ears, and which mouths, noses, eyes, scalps and ears each look of a kind has. |
+| `game/bodies.gd` | Every zombie's shape, clothes and looks, in small painted blocks. |
+| `game/faces.gd` | Zombies' heads, in blocks half as big: mouths, noses, eyes, scalps, ears, and which of each a look has. |
 | `game/tint.gd` | Zombies' colours, and what each is the colour of: skin, something wet, bone, something that glows. |
 | `game/gush.gd` | Blood in the air in one piece: jets, sheets, arcs and spurts. |
-| `game/innards.gd` | What a hole in a body shows: ribs that break, lungs that empty, a heart that pumps, the brain, guts, and the bone where a limb came off. |
+| `game/innards.gd` | What a hole in a body shows: ribs, lungs, heart, brain, guts, and the bone where a limb came off. |
 | `game/gore.gd` | Body parts as grids of blocks: carving holes, slicing along planes, dropping what comes loose, redrawing. |
-| `game/sidestep.gd` | Dodging in the last 0.22 seconds before a blow lands: which enemy is about to hit the player, and how the player feels how close the blow was. |
-| `game/bulk.gd` | How much room everybody takes: the player and the iron coffin against every enemy, walking and running. |
+| `game/sidestep.gd` | Dodging just before a blow lands: which enemy is about to hit the player, and how close the blow was. |
+| `game/bulk.gd` | How much room the player, the iron coffin and every enemy take. |
 | `game/headlong.gd` | What a dodged blow does without the player: enemies run on after the blow or dive past the player, into any enemy who stands there. |
-| `game/shock.gd` | Current that holds up every enemy near a generator that catches: the arcs, how each enemy stands in the current, and what becomes of the enemy when the current lets go. |
+| `game/shock.gd` | Current that holds up every enemy near a generator that catches. |
