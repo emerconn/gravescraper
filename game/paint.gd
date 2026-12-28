@@ -73,7 +73,7 @@ void vertex() {
 	}
 	high_up = world.y;
 	up = (turn * n).y;
-	if (UV2.x > 0.0) { // one of many boxes in one mesh (merge in arena.gd): the mesh says where on the box this point is
+	if (UV2.x > 0.0) { // one of many boxes in one mesh (merge in boxes.gd): the mesh says where on the box this point is
 		in_face = UV * big.x;
 		half_face = UV2 * big.x;
 		at = in_face;
@@ -527,7 +527,7 @@ func loose() -> ShaderMaterial:
 	m.sets({still = 0.0, edge = 0.022})
 	return m
 
-# Everything but the colour. Things with the same answer can be drawn together (ink in arena.gd).
+# Everything but the colour. Things with the same answer can be drawn together (ink in boxes.gd).
 func alike() -> Array:
 	return [kind, snappedf(metallic, 0.2), how.get("top", 0.0), how.get("still", 1.0), how.get("edge", 0.0), how.get("stands", 0.0), how.get("blocks", 32.0)]
 

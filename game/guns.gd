@@ -284,7 +284,7 @@ static func empties(id: String, level: int) -> Array:
 static func extent(of: Node3D) -> AABB:
 	var size := AABB()
 	for m: GeometryInstance3D in of.find_children("*", "GeometryInstance3D", true, false):
-		if not m is MeshInstance3D and not m.has_meta("size"): # copies say how big all copies together are (batch in arena.gd)
+		if not m is MeshInstance3D and not m.has_meta("size"): # copies say how big all copies together are (batch in boxes.gd)
 			continue
 		var at := Transform3D.IDENTITY
 		var up: Node3D = m

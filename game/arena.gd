@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://game/boxes.gd"
 # Builds the tower floor by floor, runs the waves, and owns pausing, effects and sound.
 
 const Player := preload("res://game/player.gd")
@@ -59,8 +59,6 @@ const Haunt := preload("res://game/haunt.gd")
 const Debt := preload("res://game/debt.gd")
 const Stage := preload("res://game/stage.gd")
 const Astray := preload("res://game/astray.gd")
-const Paint := preload("res://game/paint.gd")
-const Laid := Paint.Laid
 const Rush := preload("res://game/rush.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
@@ -112,7 +110,6 @@ const RARE := { # from this floor on there is one enemy of the kind, and one mor
 }
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
 const BLOOD := Color("a00a0a")
-const CHAR := Color("2a2220") # what's left of the colours of a body burnt black
 const TILE := 8 # cells; decoration is drawn in squares this big
 const LAMP_REACH := 13.0
 const MOST_LAMPS := 18
@@ -184,12 +181,6 @@ const RAILS := 256 # the railings of walkways, as high as the railings look. The
 const AIR := SOLID | RAILS # what's in the way of everything that flies
 
 static var best := 0
-# Making materials and meshes anew for every zombie and shot caused stutters. Don't change a shared material or mesh: duplicate() the material or mesh first.
-static var boxes := {}
-static var mattes := {}
-static var glows := {}
-static var shared := {} # what batch() draws with
-static var inks := {} # material: which of the shared materials, and in what colour
 
 var tower_seed := 0 # which tower this is; 0 picks one
 
@@ -283,10 +274,6 @@ var slate := Paint.wall("rock", Color("2e3338"))
 var steel := Paint.thing("steel", Color("7d8488"), 0.35, 0.6)
 var blood := matte(Color("3d0808"))
 var pit := matte(Color("0a0705"))
-static var coat := painted() # for anything made of painted blocks
-static var cloth := sewn() # and for sleeves: nothing chips off sleeves
-static var flesh: Paint = Paint.body() # for anybody
-static var burnt: Paint = charred()
 var amber := glow(Color("ffb040"))
 var splats := MultiMeshInstance3D.new() # all splats at once, because each separate splat costs time
 var splat_count := 0
@@ -1265,32 +1252,6 @@ func grave(at: Vector3, tight_x: bool, tight_z: bool, random_seed: int) -> Node3
 			g.add_child(mesh_box(Vector3(0.035, 0.06, 0.035), amber, spot + Vector3.UP * (tall + 0.09)))
 	return g
 
-# Every box under a node, as [where, size, material].
-static func gather(root: Node3D, into: Array) -> void:
-	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var at := m.transform
-		var up: Node = m
-		while up != root:
-			up = up.get_parent()
-			at = up.transform * at
-		into.append([at, m.mesh.size, m.material_override])
-
-# Draws lots of boxes as copies of one box, each with the box's own colour. Separate meshes, or one mesh for each material, take far longer.
-# Adds to each box where the box went: the copies, and which copy the box is.
-static func batch(root: Node3D, all: Array) -> void:
-	var kinds := by_ink(all)
-	for mat: Material in kinds:
-		var copies := box_copies(kinds[mat].size())
-		var size := AABB()
-		for i in copies.instance_count:
-			var b: Array = kinds[mat][i]
-			put_box(copies, i, b)
-			var box := b[0] * AABB(-b[1] / 2, b[1]) as AABB
-			size = size.merge(box) if i else box
-		var one := drawn(copies, mat)
-		one.set_meta("size", size) # for the code that measures the thing (extent in guns.gd): without a display there is no other way to know
-		root.add_child(one)
-
 # The same as batch, for a floor under construction (mason.gd).
 func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:
 	var kinds := by_ink(all)
@@ -1300,134 +1261,6 @@ func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:
 			if i % 12 == 0 and site.tired(): await site.go
 			put_box(copies, i, kinds[mat][i])
 		root.add_child(drawn(copies, mat))
-
-static func by_ink(all: Array) -> Dictionary:
-	var kinds := {}
-	for b: Array in all:
-		if b[2] not in inks:
-			inks[b[2]] = ink(b[2])
-		var use: Array = inks[b[2]]
-		if use[0] not in kinds:
-			kinds[use[0]] = []
-		kinds[use[0]].append(b)
-	return kinds
-
-static func box_copies(many: int) -> MultiMesh:
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true
-	copies.mesh = box_mesh(Vector3.ONE)
-	copies.instance_count = many
-	return copies
-
-static func put_box(copies: MultiMesh, i: int, b: Array) -> void:
-	copies.set_instance_transform(i, b[0].scaled_local(b[1]))
-	copies.set_instance_color(i, inks[b[2]][1])
-	b.append_array([copies, i])
-
-static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
-	var instances := MultiMeshInstance3D.new()
-	instances.multimesh = copies
-	instances.material_override = mat
-	return instances
-
-# A shared material that takes the colour from each copy, and the colour that makes the shared material look like the given material.
-static func ink(mat: Material) -> Array:
-	if not mat is Paint or not mat.kind or mat.emission != Color.BLACK or mat.how.has("wet"): # materials like that can't share, and no floor does
-		return [mat, Color.WHITE]
-	var key: Array = mat.alike()
-	if key not in shared:
-		shared[key] = mat.duplicate()
-		shared[key].albedo_color = Color.WHITE
-		shared[key].metallic = key[1]
-		shared[key].roughness = 0.95 - key[1] * 0.78
-	return [shared[key], mat.albedo_color] # the colour as on the screen: the shader turns the colour into light
-
-# Turns everything under a node into one mesh, because each separate thing takes time to draw.
-static var unit_box := []
-static var sides := [] # of that box, in pairs, eight points each: [which way the side faces, which way x and y go on the side, where on the side each point is, and which of the two sides]
-static func merge(root: Node3D) -> MeshInstance3D:
-	var all := {} # material: [points, which way the points face, texture coordinates, colours if any, and the order]
-	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var at := Transform3D.IDENTITY
-		var up: Node = m
-		while up != root:
-			at = up.transform * at
-			up = up.get_parent()
-		if m.material_override not in all:
-			all[m.material_override] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array(), PackedVector2Array(), PackedFloat32Array()]
-		var to: Array = all[m.material_override]
-		if not unit_box:
-			unit_box = BoxMesh.new().surface_get_arrays(0)
-			for k in 3:
-				var n: Vector3 = unit_box[Mesh.ARRAY_NORMAL][k * 8].abs()
-				var axes: Array = [0, 2, 1.0] if n.y > 0.5 else [2, 1, -1.0] if n.x > 0.5 else [0, 1, -1.0]
-				var on := PackedVector2Array()
-				var which := []
-				for i in range(k * 8, k * 8 + 8):
-					var v: Vector3 = unit_box[Mesh.ARRAY_VERTEX][i]
-					on.append(Vector2(v[axes[0]], v[axes[1]] * axes[2]))
-					which.append(signf(unit_box[Mesh.ARRAY_NORMAL][i].dot(n)) * (1.0 if n.x > 0.5 else -1.0))
-				sides.append([axes, on, which])
-		var from: Array = unit_box if m.mesh is BoxMesh else m.mesh.surface_get_arrays(0) # a mesh comes back from the graphics chip, which takes long
-		var first: int = to[0].size()
-		var many: int = from[Mesh.ARRAY_VERTEX].size()
-		to[0].append_array((at if m.mesh is not BoxMesh else at.scaled_local(m.mesh.size)) * from[Mesh.ARRAY_VERTEX])
-		var turn := Transform3D(at.basis.inverse().transposed(), Vector3.ZERO)
-		var faces: PackedVector3Array = turn * from[Mesh.ARRAY_NORMAL]
-		if not at.basis.get_scale().is_equal_approx(Vector3.ONE):
-			for i in many:
-				faces[i] = faces[i].normalized()
-		to[1].append_array(faces)
-		if m.material_override is Paint: # each box says where on the box a point is, or nobody would know any more where the box's edges are
-			to[5].resize(first)
-			to[6].resize(first * 4)
-			if m.mesh is BoxMesh:
-				var size: Vector3 = m.mesh.size * at.basis.get_scale()
-				for side: Array in sides:
-					var across := Vector2(size[side[0][0]], size[side[0][1]])
-					to[2].append_array(Transform2D(0, across, 0, Vector2.ZERO) * side[1])
-					var way := at.basis[side[0][0]].normalized()
-					for w: float in side[2]:
-						to[5].append(across / 2)
-						to[6].append_array([way.x, way.y, way.z, w])
-			else:
-				var forged: bool = m.material_override.how.has("forged") # on forged parts the texture coordinates say how the part shines
-				for i in many:
-					to[2].append(from[Mesh.ARRAY_TEX_UV][i] if forged else Vector2.ZERO)
-					to[5].append(-Vector2.ONE)
-					to[6].append_array([1.0, 0.0, 0.0, 1.0])
-		elif from[Mesh.ARRAY_TEX_UV] != null:
-			to[2].resize(first)
-			to[2].append_array(from[Mesh.ARRAY_TEX_UV])
-		if from[Mesh.ARRAY_COLOR] != null:
-			while to[3].size() < first:
-				to[3].append(Color.WHITE)
-			to[3].append_array(from[Mesh.ARRAY_COLOR])
-		var order: Variant = from[Mesh.ARRAY_INDEX]
-		for i in many if order == null else order.size():
-			to[4].append(first + (i if order == null else order[i]))
-	for child in root.get_children():
-		child.free()
-	var whole := MeshInstance3D.new()
-	whole.mesh = ArrayMesh.new()
-	for mat: Material in all:
-		var made := []
-		made.resize(Mesh.ARRAY_MAX)
-		var many: int = all[mat][0].size()
-		for k: Array in [[Mesh.ARRAY_VERTEX, 0], [Mesh.ARRAY_NORMAL, 1], [Mesh.ARRAY_TEX_UV, 2], [Mesh.ARRAY_COLOR, 3]]:
-			if all[mat][k[1]]:
-				while all[mat][k[1]].size() < many: # no such values in the last meshes
-					all[mat][k[1]].append(Color.WHITE if k[1] == 3 else Vector2.ZERO)
-				made[k[0]] = all[mat][k[1]]
-		if mat is Paint:
-			made[Mesh.ARRAY_TEX_UV2] = all[mat][5]
-			made[Mesh.ARRAY_TANGENT] = all[mat][6]
-		made[Mesh.ARRAY_INDEX] = all[mat][4]
-		whole.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
-		whole.mesh.surface_set_material(whole.mesh.get_surface_count() - 1, mat)
-	root.add_child(whole)
-	return whole
 
 func clod(on: Node3D, size: Vector3, mat: Material, at: Vector3, rng: RandomNumberGenerator, tilt: float) -> void:
 	var c := mesh_box(size.snappedf(0.04).max(Vector3.ONE * 0.04), mat, at)
@@ -1532,65 +1365,6 @@ func open_stairs() -> void:
 	var surface := level.position.y + absf(p.z - foot) / area.size.y * FLOOR_H
 	if area.has_point(Vector2(p.x, p.z)) and surface < p.y + 2.3:
 		player.position.y = maxf(p.y, surface + 0.3)
-
-static func box_mesh(size: Vector3) -> BoxMesh:
-	if size not in boxes:
-		boxes[size] = BoxMesh.new()
-		boxes[size].size = size
-	return boxes[size]
-
-static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.mesh = box_mesh(size)
-	m.material_override = mat
-	m.position = at
-	if mat is Paint and mat.emission_energy_multiplier > 1.0 and mat.emission != Color.BLACK: # or a lamp would stand in the lamp's own light
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return m
-
-# A surface with nothing but a colour, like all that glows.
-static func plain() -> Paint:
-	return Paint.new()
-
-# A part of only skin, only bone or only wet flesh: the colour says which (tint.gd).
-static var bodily := {}
-static func made_of(color: Color) -> Paint:
-	if color not in bodily:
-		var m: Paint = Paint.body()
-		m.albedo_color = Color(color, 1)
-		m.set_shader_parameter("like", color.a)
-		bodily[color] = m
-	return bodily[color]
-
-# Parts painted block by block: the colours are in the mesh.
-static func painted() -> Paint:
-	return Paint.thing("worn", Color.WHITE, 0.0, 0.85, {blocks = 77.0, edge = 0.0, stands = 0.0})
-
-static func sewn() -> Paint:
-	var m := plain()
-	m.roughness = 0.85
-	return m
-
-static func charred() -> Paint:
-	var m: Paint = Paint.body()
-	m.albedo_color = CHAR
-	return m
-
-static func glow(color: Color, energy := 2.0) -> Paint:
-	var key := [color, energy]
-	if key not in glows:
-		var m := plain()
-		m.albedo_color = color
-		m.emission = color
-		m.emission_energy_multiplier = energy
-		glows[key] = m
-	return glows[key]
-
-# A surface of this colour. The colour decides the material.
-static func matte(color: Color) -> Paint:
-	if color not in mattes:
-		mattes[color] = Paint.thing(Paint.guess(color, 0.0), color)
-	return mattes[color]
 
 # Every lamp with some reach stops at walls and throws the shadow of whatever stands before the lamp. Not what shines from the player's own eyes or gun
 # (the group "bare"), where the player would never see the shadow. Far off the shadows fade away.
