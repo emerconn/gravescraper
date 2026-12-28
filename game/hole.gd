@@ -482,7 +482,7 @@ static func chip(i: int) -> MeshInstance3D:
 static func cartridge() -> MeshInstance3D:
 	return lump(Vector3(0.03, 0.03, 0.078), Arena.glow(Color("d0902c"), 0.45))
 
-# One of each kind of lump, and of what the player can drag out: for the arena's warm_up, or the first lumps take a whole frame.
+# One of each kind of lump, and of what the player can drag out: for warmup.gd, or the first lumps take a whole frame.
 static func warm() -> Node3D:
 	var all := Node3D.new()
 	for i in 9:

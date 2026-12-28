@@ -253,7 +253,7 @@ static func hatch(arena_of: Node3D, at: Vector3, into: Vector3) -> void:
 	light.position = Vector3(0, 0.6, 0)
 	on.add_child(light)
 
-# Which floor the storey was, on the wall. All numbers are drawn once while loading (arena.warm_up).
+# Which floor the storey was, on the wall. All numbers are drawn once while loading (warmup.gd).
 static func number_sign(what: String) -> Label3D:
 	var number := Label3D.new()
 	number.text = what

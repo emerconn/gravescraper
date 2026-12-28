@@ -23,7 +23,7 @@ const BLOOD := Color("b3130f")
 const AMBER := Color("ffb347")
 const INK := Color(0.035, 0.04, 0.04, 0.82)
 const REPAINT := 1.0 / 32
-const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in the sizes of this list, so warm_up can prepare the letters
+const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in the sizes of this list, so warmup.gd can prepare the letters
 const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "pockets"], ["F", "buy"]]
 const PAPER := Color("d6c79c")
 const WRITING := Color("2b1c12") # on paper
@@ -297,7 +297,7 @@ func make_letters() -> void:
 func outlines(f: Font, _size: int) -> Array:
 	return [0, 6] if f == heavy else [0, 5]
 
-# All letters, for the arena's warm_up. Everything else drawn on the screen as well.
+# All letters, for warmup.gd. Everything else drawn on the screen as well.
 func letters() -> Control:
 	var all := Control.new()
 	var text := ""

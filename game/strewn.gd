@@ -212,7 +212,7 @@ func run(delta: float) -> void:
 	roof.scale.y = lerpf(roof.scale.y, 1.0, 1 - exp(-delta * 9))
 	roof.position.y = lerpf(roof.position.y, 1.72 - 0.16 * dented, 1 - exp(-delta * 14))
 	for k in lamps.size():
-		lamps[k].visible = arena.loaded # until then arena.warm_up draws everything with other lights
+		lamps[k].visible = arena.loaded # until then warmup.gd draws everything with other lights
 		lamps[k].light_energy = 4.5 * (1 + 0.08 * sin(clock * 11 + k * 4) + 0.06 * sin(clock * 5.3)) * (0.25 if k == 0 and sin(clock * 0.8) + sin(clock * 9.1) > 1.75 else 1.0)
 	climb()
 	var built := false

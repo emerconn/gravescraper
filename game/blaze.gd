@@ -133,7 +133,7 @@ static func looking() -> ShaderMaterial:
 	mat.shader = made
 	return mat
 
-# Drawn once while the game loads (`warm_up` in arena.gd).
+# Drawn once while the game loads (warmup.gd).
 static func sample() -> MultiMeshInstance3D:
 	var copies := MultiMesh.new()
 	copies.transform_format = MultiMesh.TRANSFORM_3D

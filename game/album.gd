@@ -218,7 +218,7 @@ func develop(drawn: RID, size: Vector2) -> void:
 	onto.blit_rect_multi(Rect2i(0, 0, WIDE, HIGH), [view], [spare], Color.WHITE, 0, toned)
 	onto = null
 
-# Both shaders, once, while the game loads (`warm_up` in arena.gd).
+# Both shaders, once, while the game loads (warmup.gd).
 func sample() -> Node3D:
 	look(blanks[0])
 	return sheet(blanks[0], 0)

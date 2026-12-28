@@ -524,7 +524,7 @@ func recalls(all: Dictionary) -> void:
 	shows()
 	arena.quiet = quiet
 
-# Drawn once while the game loads (`warm_up` in arena.gd), or the first shot at a wall would wait for the shader.
+# Drawn once while the game loads (warmup.gd), or the first shot at a wall would wait for the shader.
 static func sample(mat: ShaderMaterial) -> MultiMeshInstance3D:
 	var copies := MultiMesh.new()
 	copies.transform_format = MultiMesh.TRANSFORM_3D

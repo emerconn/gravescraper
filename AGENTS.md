@@ -78,7 +78,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [together](notes/together.md) | Playing together | `coop` `net` `host` `door` `mate` `test/test_coop.gd` |
 | [tower](notes/tower.md) | A friend with a phone is the tower | `haunt` `stone_hand` `phone` `qr` `tower.html` `test/test_tower.gd` |
 | [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` `album` `version` |
-| [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `bits` `export_presets.cfg` `project.godot` `test/film.mjs` `test/spikes*.gd` |
+| [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `bits` `warmup` `export_presets.cfg` `project.godot` `test/film.mjs` `test/spikes*.gd` |
 | [hosting](notes/hosting.md) | The apps, and the workflow that builds the apps | `build.sh` `Dockerfile` `.github/workflows/build.yml` |
 | [releases](notes/releases.md) | Versions, and how a release goes | `release-please-config.json` `release.yml` |
 | [stores](notes/stores.md) | itch.io, later Steam and others: pictures, texts, uploads | `store/**` `upload.sh` |

@@ -70,7 +70,7 @@ func draw(all: Array) -> void:
 		parts[name].multimesh.visible_instance_count = count.get(name, 0)
 		parts[name].visible = count.has(name)
 
-# For the arena's warm_up: one of everything.
+# For warmup.gd: one of everything.
 func sample() -> void:
 	for name: String in parts:
 		parts[name].multimesh.set_instance_transform(0, Transform3D.IDENTITY)
