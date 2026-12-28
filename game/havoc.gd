@@ -152,7 +152,7 @@ func open_cell(c: Vector2i) -> void:
 	for shape: CollisionShape3D in arena.level.get_node("solid%d" % Arena.WORLD).get_children():
 		if shape.position.is_equal_approx(middle + Vector3.UP * Arena.CRATE_H / 2):
 			shape.disabled = true
-	arena.let_fall(AABB(middle + Vector3.UP * arena.level.position.y - Vector3(1, 0, 1), Vector3(2, Arena.CRATE_H, 2)), run.way_down)
+	arena.breaks.let_fall(AABB(middle + Vector3.UP * arena.level.position.y - Vector3(1, 0, 1), Vector3(2, Arena.CRATE_H, 2)), run.way_down)
 
 func slides(hazard: Dictionary, delta: float) -> void:
 	var node: Node3D = hazard.node
@@ -217,7 +217,7 @@ func breaks(hazard: Dictionary) -> void:
 	var at: Vector3 = node.position
 	for b: Array in hazard.boxes:
 		b[0] = Transform3D(node.basis, at - Vector3.UP * ground) * b[0]
-	arena.crumble(hazard.boxes, at - Vector3.UP * ground, -hazard.way * 0.4, ground)
+	arena.breaks.crumble(hazard.boxes, at - Vector3.UP * ground, -hazard.way * 0.4, ground)
 	arena.play("crate_burst", at)
 	run.ruins.ring(at, 36, 4.5)
 	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - arena.player.position.distance_to(at) / 14, 0, 0.9))

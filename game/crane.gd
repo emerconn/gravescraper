@@ -560,7 +560,7 @@ func touch_down() -> void:
 			c.state = "gone"
 			if not c.yours: # the plates fall off
 				var plates := Look.armour(6.5).slice(0, 12).map(func(b: Array) -> Array: return [c.node.transform * b[0], b[1], b[2]])
-				arena.only_here(arena.crumble.bind(plates, c.at + c.line.normalized() * 2, -c.way * 0.3, get_parent().position.y))
+				arena.only_here(arena.breaks.crumble.bind(plates, c.at + c.line.normalized() * 2, -c.way * 0.3, get_parent().position.y))
 			whips.append(loose_end(c, 0.0))
 	var me: CharacterBody3D = arena.player
 	me.shake = 2.0
@@ -889,7 +889,7 @@ func burst(i: int, told := false) -> void:
 	if arena.coop and not arena.quiet and not told:
 		arena.coop.net.tell("rail", [number, i])
 	r.shape.disabled = true
-	arena.only_here(arena.crumble.bind(r.boxes, r.at + Vector3.UP * 0.6, r.out, get_parent().position.y))
+	arena.only_here(arena.breaks.crumble.bind(r.boxes, r.at + Vector3.UP * 0.6, r.out, get_parent().position.y))
 	arena.play("rebar", get_parent().position + r.at, randf_range(0.8, 1.2), 2)
 	for k: int in [i - 1, i + 1]: # and the next pieces of railing don't hold as well any more
 		if k >= 0 and k < rails.size() and rails[k].out == r.out:
@@ -1083,7 +1083,7 @@ func set_loose(best: Vector2i) -> void:
 	Look.draw(body, boxes)
 	get_parent().add_child(body)
 	body.linear_velocity = arena.lean.way * 1.5
-	arena.let_fall(AABB(get_parent().position + at - Vector3(1, 0, 1), Vector3(2, 1.2, 2)), arena.lean.way)
+	arena.breaks.let_fall(AABB(get_parent().position + at - Vector3(1, 0, 1), Vector3(2, 1.2, 2)), arena.lean.way)
 	arena.play("topple", get_parent().position + at, 0.8)
 	loose.append({body = body, boxes = boxes, met = [], still = 0.0})
 
@@ -1129,7 +1129,7 @@ func shove_along(l: Dictionary, delta: float) -> void:
 		loose.erase(l)
 		var where := body.transform
 		var boxes: Array = l.boxes.map(func(b: Array) -> Array: return [where * b[0], b[1], b[2]])
-		arena.only_here(arena.crumble.bind(boxes, body.position, arena.lean.way, get_parent().position.y))
+		arena.only_here(arena.breaks.crumble.bind(boxes, body.position, arena.lean.way, get_parent().position.y))
 		arena.play("splinter", at, 0.7)
 		body.queue_free()
 

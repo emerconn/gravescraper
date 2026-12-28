@@ -276,7 +276,7 @@ func take_off(cell: Vector2i) -> Array:
 
 func bring_down(cell: Vector2i, way: Vector3) -> void:
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * (Arena.WALL_H + THICK / 2)
-	arena.crumble(take_off(cell), to_global(middle) - Vector3.UP * 0.1, way, global_position.y)
+	arena.breaks.crumble(take_off(cell), to_global(middle) - Vector3.UP * 0.1, way, global_position.y)
 	var at := to_global(middle) + Vector3.DOWN * 0.3
 	for k in 4: # plaster dust, that hangs there for a while
 		var dust = arena.burst(at + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), Color(look.stone).lightened(0.25).darkened(randf() * 0.4), 9, 0.3)
@@ -288,7 +288,7 @@ func bring_down(cell: Vector2i, way: Vector3) -> void:
 		dust.gravity = 0.5
 		dust.life = 1.7
 		dust.shrinks = true
-	arena.let_fall(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)), Vector3.DOWN, true, global_position.y)
+	arena.breaks.let_fall(AABB(to_global(middle) - Vector3(1, THICK / 2 + 0.02, 1), Vector3(2, THICK + 0.04, 2)), Vector3.DOWN, true, global_position.y)
 	arena.play("ceiling", at)
 	arena.play("plaster", at + Vector3.DOWN * 3)
 	for e in arena.near(at + Vector3.DOWN * 4, 1.3): # on a zombie's head
@@ -318,7 +318,7 @@ func sweep(until: Callable, way: Vector3) -> void:
 			for i in covered.size():
 				flying.multimesh.set_instance_color(i, Color(look.stone).darkened(randf() * 0.5))
 			flying.material_override = Arena.ink(Arena.matte(Color.WHITE))[0] # a material that has been drawn before
-			arena.let_fall(AABB(Vector3(-200, top() - 0.05, -200), Vector3(400, THICK + 0.1, 400)), way, false, global_position.y)
+			arena.breaks.let_fall(AABB(Vector3(-200, top() - 0.05, -200), Vector3(400, THICK + 0.1, 400)), way, false, global_position.y)
 			flying.top_level = true
 			add_child(flying)
 		take_off(cell).map(func(b: Array) -> void:
@@ -464,7 +464,7 @@ func break_door(at: Vector2i, way: Vector3, told := true) -> void:
 func bare_door(d: Dictionary) -> void:
 	var size: Vector3 = d.along.abs() * 0.5 + d.along.cross(Vector3.UP).abs() * 2.0 + Vector3.UP * DOOR.y
 	var through := Vector2i(roundi(d.along.x), roundi(d.along.z)) # the wall beside the door doesn't hold a zombie who's nailed to the door
-	arena.let_fall(AABB(d.node.global_position - size * Vector3(0.5, 0, 0.5), size), d.along * 0.2, true, d.node.global_position.y, [through, -through], [d.shape.get_parent().get_rid()])
+	arena.breaks.let_fall(AABB(d.node.global_position - size * Vector3(0.5, 0, 0.5), size), d.along * 0.2, true, d.node.global_position.y, [through, -through], [d.shape.get_parent().get_rid()])
 
 func burst_door(d: Dictionary, way: Vector3) -> void:
 	if d.shut:

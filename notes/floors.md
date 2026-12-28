@@ -13,6 +13,7 @@ paths:
   - "game/goals.gd"
   - "game/flutter.gd"
   - "game/holes.gd"
+  - "game/breaks.gd"
   - "game/burrow.gd"
   - "game/blaze.gd"
 ---
@@ -81,6 +82,7 @@ paths:
 | `game/memory.gd` | What the tower remembers of the floors the player left, and how a floor comes back: broken things, blood, the dead as the bodies lay, coffins, the lamps out. |
 | `game/vigil.gd` | The fight on a floor you've come back to in the dark: who gets up when, who comes nearer while you can't see, and the one in the coffin. |
 | `game/holes.gd` | Walls, crates and floors that break block by block. |
+| `game/breaks.gd` | Crates and pieces of wall that fly apart, what lay on a crate and comes down, and what an explosion looks like. |
 | `game/burrow.gd` | Enemies who come through a hole in a wall. |
 | `game/blaze.gd` | Fire that eats coffins, pews, desks, hedges, carpet and boards, and jumps on. |
 | `game/dressing.gd` | Makes each theme look like somewhere: walls, ceilings, crates, clutter, landmarks. |

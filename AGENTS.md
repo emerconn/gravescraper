@@ -57,7 +57,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 | Note | What the note is about | Files |
 |---|---|---|
-| [floors](notes/floors.md) | Floors: how a floor is planned, built, remembered and won | `arena` `builder` `floors` `mason` `memory` `vigil` `dressing` `shell` `rig` `vents` `goals` `flutter` `holes` `burrow` `blaze` |
+| [floors](notes/floors.md) | Floors: how a floor is planned, built, remembered and won | `arena` `builder` `floors` `mason` `memory` `vigil` `dressing` `shell` `rig` `vents` `goals` `flutter` `holes` `breaks` `burrow` `blaze` |
 | [surfaces](notes/surfaces.md) | What everything solid looks like: the one shader for the world, and what floors and walls are laid out of | `boxes` `paint` `laid` `pools` `clots` `bleeds` `stains` |
 | [light](notes/light.md) | Light: lamps, windows, neon, shadows, bounce and fog. Read this before you add a light | `mist` `bounce` `mirror` `light.gdshaderinc` `around.gdshaderinc` |
 | [crane](notes/crane.md) | The floor that leans, and the one that hangs from a crane | `lean` `crane` `mast` `crane_look` |

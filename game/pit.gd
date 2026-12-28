@@ -449,7 +449,7 @@ func give_back() -> void:
 	queue_free()
 
 func burst_open() -> void:
-	arena.show_blast(mouth(), 3.2, "")
+	arena.breaks.show_blast(mouth(), 3.2, "")
 	var top := MeshInstance3D.new()
 	top.mesh = mesh("lid")
 	arena.gib_body(top, lid.global_transform.orthonormalized(), top.mesh.get_aabb().grow(-0.03), Vector3(randfn(0, 1.5), 9, randfn(0, 1.5)), Arena.coat)

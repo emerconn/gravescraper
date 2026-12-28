@@ -408,9 +408,9 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 	arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
 	if not way: # the wall came down long ago
 		return
-	arena.crumble(boxes, middle + Vector3.UP, way, ground, arena.blaze.dark(cell))
+	arena.breaks.crumble(boxes, middle + Vector3.UP, way, ground, arena.blaze.dark(cell))
 	arena.play("splinter", middle + Vector3.UP * (ground + 1))
-	arena.let_fall(AABB(middle + Vector3(-1, ground, -1), Vector3(2, Arena.WALL_H, 2)), way)
+	arena.breaks.let_fall(AABB(middle + Vector3(-1, ground, -1), Vector3(2, Arena.WALL_H, 2)), way)
 	for k in 3:
 		var dust = arena.burst(middle + Vector3.UP * (ground + 0.6 + k), Color("6a645a"), 16, 0.5)
 		dust.smoke = true

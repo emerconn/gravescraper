@@ -289,7 +289,7 @@ func crack(at: Vector3, ours: bool) -> void:
 		arena.later.append([arena.get_instance_id(), "blast", [at, CRACK.reach, int(CRACK.enemies * arena.Enemy.toughness(maxi(arena.wave, 1))), false]])
 	var off: Vector3 = (at - p.camera.global_position).normalized() * 1.3 # right before the player's eyes the blast would hide everything
 	arena.only_here(func() -> void:
-		arena.show_blast(at, 4.6, "dirty_blast")
+		arena.breaks.show_blast(at, 4.6, "dirty_blast")
 		var hot = arena.burst(at + off, Color("ffb347"), 40, 0.42)
 		hot.shine = 3.5
 		hot.fastest = 15
