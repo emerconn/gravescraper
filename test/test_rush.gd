@@ -263,6 +263,8 @@ func where_you_go() -> void:
 	R.breaks()
 	check(not spits.storms and spits.keeps_back(10), "and then the spitter keeps back again")
 	# Listening is over at some point, also for enemies who have no moods
+	a.slay(spits) # who has no speed, and would stand in the necromancer's way if the tide came from that side
+	await frames(2)
 	var hears = dummy(a, in_sight(a, 12), "necromancer")
 	var began: float = hears.position.distance_to(p.position)
 	hears.speed = 2.0
