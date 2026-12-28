@@ -4,7 +4,7 @@
 	"always-update": true,
 	"draft-pull-request": true,
 	"pull-request-title-pattern": "chore: release ${version}",
-	"pull-request-header": "The next version of the game. **Ready for review** starts all tests and builds. When everything is green, **Merge** puts the version on every store ([how a release goes](https://github.com/emerconn/gravescraper/blob/main/notes/releases.md)).",
+	"pull-request-header": "The next version of the game. **Ready for review** starts all tests and builds. When everything is green, **Merge** puts the version on every store ([how a release goes](https://github.com/emerconn/gravescraper/blob/main/notes/releases.md)).\n",
 	"pull-request-footer": "Written by release-please from the commits on `main`.",
 	"packages": {
 		".": {
