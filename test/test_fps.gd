@@ -3732,20 +3732,20 @@ func what_stands(a) -> Node3D:
 		a.game.add_child(stands_root)
 	return a.game.get_node("stands")
 
-# Puts the player where the player sees the given place, some five metres away, unless the player sees the place well already.
+# Puts the player where the player sees the given place, some eight metres away, unless the player sees the place well already.
 func goes_after(a, p, to: Vector3) -> void:
 	var eyes := Vector3.UP * 1.6
-	if p.position.distance_to(to) < 9 and a.ray(p.position + eyes, to, a.WORLD).is_empty():
+	if p.position.distance_to(to) < 14 and a.ray(p.position + eyes, to, a.WORLD).is_empty():
 		return
 	var best := Vector3.INF
 	for c: Vector2i in a.map:
 		var at: Vector3 = a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(a.wave)
-		if a.map[c] == "." and absf(at.distance_to(to) - 5) < absf(best.distance_to(to) - 5) and a.ray(at + eyes, to, a.WORLD).is_empty():
+		if a.map[c] == "." and absf(at.distance_to(to) - 8) < absf(best.distance_to(to) - 8) and a.ray(at + eyes, to, a.WORLD).is_empty():
 			best = at
 	if best.is_finite():
 		p.position = best
 		p.velocity = Vector3.ZERO
-		await frames(1)
+		await frames(3) # the eyes arrive a frame or two later
 
 # A statue that only moves when you don't look.
 func gargoyles() -> void:
