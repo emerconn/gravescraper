@@ -18,6 +18,7 @@ func _initialize() -> void:
 	clear(a)
 	p = a.player
 	await the_line()
+	await a_real_phone()
 	await in_the_open()
 	await inside()
 	await on_strings()
@@ -131,16 +132,16 @@ func product(x: int, y: int) -> int:
 
 func code() -> void:
 	var wrong := []
-	for text: String in ["A", "https://a.b", "https://emerconn.com/gravescraper/tower#abcdefghjk", "http://localhost:8000/gravescraper/tower#zz23456789", "x".repeat(26), "x".repeat(42), "x".repeat(43), "y".repeat(84), "z".repeat(106)]:
+	for text: String in ["A", "https://a.b", "http://192.168.178.123:65535/#abcdefghjk", "http://10.0.0.7:49152/#zz23456789", "x".repeat(26), "x".repeat(42), "x".repeat(43), "y".repeat(84), "z".repeat(106)]:
 		var made := Qr.make(text)
 		var says := read(made) if made else "nothing"
 		if says != text:
 			wrong.append([text.length(), says])
 	check(wrong.is_empty(), "the code says what the code should, whatever the text is %s" % [wrong])
-	check(Qr.make("https://emerconn.com/gravescraper/tower#abcdefghjk").size() == 33 and Qr.make("w".repeat(107)).is_empty(), "and the code is no bigger than the code has to be")
+	check(Qr.make("http://192.168.178.123:65535/#abcdefghjk").size() == 29 and Qr.make("w".repeat(107)).is_empty(), "and the code is no bigger than the code has to be")
 	var one := Phone.new()
 	var two := Phone.new()
-	check(Phone.Net.is_code(one.code) and one.code.length() == 10 and one.code != two.code and one.code not in one.secret and Phone.code_of(one.secret) == one.code, "every code is another code, and comes out of a secret that doesn't contain the code (%s)" % one.code)
+	check(one.code.length() == 10 and one.code != two.code, "every code is another code (%s)" % one.code)
 
 # --- What comes over the line ---
 
@@ -275,6 +276,131 @@ func the_line() -> void:
 	await secs(4)
 
 # --- Out in the open ---
+
+# --- A real phone: the page and the line from the running game ---
+
+# What the game answers, until the game hangs up. Meanwhile the tower's phone says that the phone is still there.
+func ask(what: PackedByteArray, tower: WebSocketPeer = null) -> PackedByteArray:
+	var line := StreamPeerTCP.new()
+	line.connect_to_host("127.0.0.1", Phone.us.server.get_local_port())
+	var answer := PackedByteArray()
+	var sent := false
+	for i in 900:
+		await physics_frame
+		if tower:
+			tower.poll()
+			if i % 300 == 0:
+				tower.send(PackedByteArray([Phone.THERE]))
+		line.poll()
+		if line.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+			if not sent:
+				line.put_data(what)
+				sent = true
+			if line.get_available_bytes() > 0:
+				answer.append_array(line.get_partial_data(line.get_available_bytes())[1])
+		elif sent:
+			break
+	return answer
+
+func dial(code_there: String, me: String) -> WebSocketPeer:
+	var line := WebSocketPeer.new()
+	line.connect_to_url("ws://127.0.0.1:%d/%s?me=%s" % [Phone.us.server.get_local_port(), code_there, me])
+	await hears(line)
+	return line
+
+# Everything the game says in half a second.
+func hears(line: WebSocketPeer) -> Array:
+	var all := []
+	for i in 30:
+		await physics_frame
+		line.poll()
+		while line.get_available_packet_count():
+			var bytes := line.get_packet()
+			all.append(bytes.get_string_from_utf8() if line.was_string_packet() else bytes)
+	return all
+
+func is_open(line: WebSocketPeer) -> bool:
+	return line.get_ready_state() == WebSocketPeer.STATE_OPEN
+
+func a_real_phone() -> void:
+	h.throw_out()
+	check(Haunt.invite(a) and RegEx.create_from_string("^http://[0-9.]{7,15}:[0-9]+/#[a-z0-9]{10}$").search(Phone.us.page()) != null, "the stone says where the game is at home: %s" % Phone.us.page())
+	var code_now: String = Phone.us.code
+	var whole := FileAccess.get_file_as_bytes(Phone.PAGE)
+	var got: PackedByteArray = await ask("GET / HTTP/1.1\r\nHost: x\r\n\r\n".to_ascii_buffer())
+	var text := got.get_string_from_utf8()
+	check(whole.size() > 50000 and text.begins_with("HTTP/1.1 200") and got.slice(-whole.size()) == whole, "the game hands out the whole page, %d bytes" % whole.size())
+	check(FileAccess.get_file_as_string("res://export_presets.cfg").count('include_filter="game/tower.html"') == 3, "and the page goes into all three apps")
+	check(code_now not in text and "https:" not in text and "http:" not in text.get_slice("<html", 1), "and the page says neither the code nor any address on the internet")
+	check((await ask("GET /?from=a-friend HTTP/1.1\r\nHost: x\r\n\r\n".to_ascii_buffer())).slice(-whole.size()) == whole, "also when a messenger has put something behind the address")
+	check((await ask("GET /favicon.ico HTTP/1.1\r\nHost: x\r\n\r\n".to_ascii_buffer())).get_string_from_utf8().begins_with("HTTP/1.1 404"), "and there's nothing else to have")
+	var wrong := await dial("abcdefghjk", "wrongphone")
+	check(not is_open(wrong) and wrong.get_close_reason() == "nobody" and not h.here, "a phone with a wrong code finds nobody")
+	var one := await dial(code_now, "firstphone")
+	one.send(PackedByteArray([Phone.HELLO, 3, 0]))
+	var said := await hears(one)
+	check(is_open(one) and h.here and h.called() == Haunt.NAMES[3] and said.any(func(m: Variant) -> bool: return m is String and JSON.parse_string(m).has("rows")) and said.any(func(m: Variant) -> bool: return m is PackedByteArray and m[0] == Phone.PICTURE and seen(m).whole), "a phone with the right code is the tower, and gets the floor and pictures")
+	var two := await dial(code_now, "secondphone")
+	await hears(one)
+	check(not is_open(two) and two.get_close_reason() == "taken" and is_open(one) and h.here, "a second phone is told that the place is taken")
+	a.hud.banner = ""
+	var again := await dial(code_now, "firstphone")
+	await hears(one)
+	check(is_open(again) and not is_open(one) and Phone.us.held and h.here and a.hud.banner == "", "a phone whose line broke gets the same place back")
+	Phone.us.quiet = Phone.ASLEEP + 1
+	two = await dial(code_now, "secondphone")
+	await hears(again)
+	check(is_open(two) and not is_open(again) and Phone.us.held, "and when a phone sleeps, another phone may have the place")
+	# Whatever a stranger at home sends. The first one crashes Godot's WebSocketPeer
+	var junk := PackedByteArray()
+	for i in 9000:
+		junk.append(randi() % 256)
+	for what: PackedByteArray in ["GET /\r\nA:b\r\nB:c\r\nC:d\r\n\r\n".to_ascii_buffer(), "GET\r\n\r\n".to_ascii_buffer(), "GET / HTTP/1.1".to_ascii_buffer(), "POST / HTTP/1.1\r\n\r\n".to_ascii_buffer(), PackedByteArray([0, 0, 0]), junk, ("GET /" + "x".repeat(9000)).to_ascii_buffer(),
+			("GET /%s HTTP/1.1\r\nSec-WebSocket-Key\r\nSec-WebSocket-Key:\r\n\r\n" % code_now).to_ascii_buffer(), "GET /?me=?me=?me= HTTP/1.1\r\nSec-WebSocket-Key: : :\r\n\r\n".to_ascii_buffer()]:
+		var answer := (await ask(what, two)).get_string_from_ascii()
+		if code_now in answer or "101" in answer and "nobody" not in answer:
+			check(false, "a stranger gets %s for %s" % [answer.left(60), what.slice(0, 40)])
+	var crowd: Array[StreamPeerTCP] = []
+	for i in 40:
+		crowd.append(StreamPeerTCP.new())
+		crowd[-1].connect_to_host("127.0.0.1", Phone.us.server.get_local_port())
+	await hears(two)
+	check(Phone.us.callers.size() <= Phone.CALLERS and is_open(two) and h.here and Phone.us.held, "strangers who knock and send nonsense change nothing for the tower")
+	check((await ask("GET / HTTP/1.1\r\n\r\n".to_ascii_buffer())).size() > whole.size(), "and the next phone still gets the page")
+	crowd.clear()
+	for what in [PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]), "text"]:
+		two.send(what) if what is PackedByteArray else two.send_text(what)
+		await hears(two)
+		check(not is_open(two) and Phone.us.hand == null, "a phone that sends anything else than what a finger does is out")
+		two = await dial(code_now, "secondphone")
+	for i in 60:
+		two.send(PackedByteArray([Phone.THERE]))
+	await hears(two)
+	check(not is_open(two), "and a phone that sends too much")
+	var told := [] # byte by byte, because Godot's WebSocketPeer forgets the last message when the line ends
+	(func() -> void: told.append(await ask(("GET /%s?me=secondphone HTTP/1.1\r\nSec-WebSocket-Key: x\r\n\r\n" % code_now).to_ascii_buffer()))).call()
+	await frames(30)
+	check(Phone.us.held and h.here and told.is_empty(), "but may try again")
+	var twin := StreamPeerTCP.new()
+	twin.connect_to_host("127.0.0.1", Phone.us.server.get_local_port())
+	await frames(5)
+	twin.poll()
+	Phone.us.hand.heard.append_array(PackedByteArray([0x88, 0x82, 0, 0, 0, 0, 3, 232])) # the old page's goodbye, in the same moment as the new page
+	twin.put_data(("GET /%s?me=loadedagain HTTP/1.1\r\nSec-WebSocket-Key: x\r\n\r\n" % code_now).to_ascii_buffer())
+	await frames(5)
+	check(Phone.us.hand and Phone.us.hand.me == "loadedagain" and h.here, "a friend who loads the page again is the tower again at once")
+	(func() -> void: told.append(await ask(("GET /%s?me=loadedagain HTTP/1.1\r\nSec-WebSocket-Key: x\r\n\r\n" % code_now).to_ascii_buffer()))).call()
+	await frames(30)
+	h.throw_out()
+	await frames(30)
+	check(told and told[-1].slice(-8) == PackedByteArray([0x82, 2, Phone.OUT, 0, 0x88, 2, 3, 232]) and not h.here, "the player throws the phone out, and the phone is told so")
+	Haunt.invite(a)
+	two = await dial(code_now, "secondphone")
+	check(Phone.us.code != code_now and two.get_close_reason() == "nobody" and not h.here, "and the old code is worth nothing")
+	h.throw_out()
+	Phone.us = Phone.new() # the lists again
+	says(Phone.HELLO, [2])
+	await frames(5)
 
 func fresh(health := 100) -> void:
 	h.blood = Haunt.FULL

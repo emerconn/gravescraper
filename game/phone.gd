@@ -1,141 +1,221 @@
 extends RefCounted
-# The line to the friend who is the tower: a friend with a phone who scanned the code on the player's headstone (server/tower.html). The line goes through
-# a separate room on Cloudflare (server/tower.js) with only the player and the tower inside, so the line works the same whether the player plays alone or
-# with friends. What comes in and what the messages do to the player is in haunt.gd; phone.gd carries the messages. `us` is null until the player invites a tower, and
-# static, so the line stays when the player has died and begins again.
+# The line to the friend who is the tower: a friend with a phone who scanned the code on the player's headstone. The player's game is the server: the game hands
+# the phone the page (tower.html) over plain http, and the page opens a WebSocket to the same port. So nothing runs on the internet, and the phone has to be in the
+# player's Wi-Fi. What comes in and what the messages do to the player is in haunt.gd; phone.gd carries the messages. `us` is null until the player invites a tower,
+# and static, so the line stays when the player has died and begins again.
 #
-# The code comes out of a secret that only this game knows, so a phone with the code can be the tower and never the game. To throw
-# the tower out the player hangs up, and the next code is another code. The phone is told nothing about the player but what the floor looks like.
+# Every device at home may knock. A caller without the code gets the page, which says nothing about the game, and nothing else. One phone at a time is the `hand`.
+# To throw the tower out the player hangs up, and the next code is another code. The game never waits for a caller.
 #
-# Cloudflare counts messages, so while nobody is there the game says next to nothing, and otherwise PACE pictures a second.
+# phone.gd reads the web requests and the WebSocket's frames without WebSocketPeer: there a request with two words in the first line crashes Godot 4.8, and every
+# other broken request prints an error, so any device at home could shut the game. And this way page and line need only one port.
 
 const Net := preload("res://game/net.gd")
+const Door := preload("res://game/door.gd")
+const PAGE := "res://game/tower.html" # Godot doesn't know the page as a part of the game, so export_presets.cfg names the page too
 const PACE := 0.25 # seconds between two pictures of the floor
-const PING := 30.0 # and between two signs of life while no phone is there. The room answers pings while asleep
-const GONE := 25.0 # a phone sends a message every 10 seconds. Without a word for this long nobody is holding the phone
-const LONG := 10 # letters of a code
+const GONE := 25.0 # a phone sends a message every 10 seconds. Without a word for this long nobody is holding the phone,
+const ASLEEP := 30.0 # and after this long another phone may have the place
+const CALLERS := 8 # at once, besides the hand
+const PATIENCE := 10.0 # seconds a caller has to ask, and to take the next piece of the answer
+const ASKS := 8192 # bytes in a request,
+const LONGEST := 16 # and in a message from the phone
+const RATE := 10.0 # messages a second from the phone,
+const BURST := 40.0 # and how many at once
+const SEAL := "258EAFA5-E914-47DA-95CA-C5AB0DC85B11" # the same for every WebSocket: shows that the server has understood the request
+# The kinds of frames in a WebSocket.
+const TEXT := 1
+const BYTES := 2
+const CLOSE := 8
+const PING := 9
+const PONG := 10
 
 static var us: RefCounted
 
-var secret := Net.new_code() + Net.new_code()
-var code := code_of(secret)
-var address := ""
-var page := "" # what the code on the stone says
-var socket: WebSocketPeer # null in the tests, which use the two lists instead
+var code := Net.new_code()
+var server: TCPServer # null in the tests, which use the two lists instead
+var html := PackedByteArray()
+var callers: Array[Caller] = []
+var hand: Caller # the phone that is the tower
 var inbox: Array = [] # from the phone, as bytes
 var outbox: Array = []
-var up := false # there's a room
-var held := false # and a phone in the room
+var held := false # a phone is there
 var quiet := 0.0 # seconds since the phone said anything
 var paced := 0.0
-var pinged := 0.0
-var dialled := 0.0
-var tries := 0 # since the line last worked
+var may := BURST # how many messages the phone may send right now
 var name := -1 # which of haunt.gd's names the tower has
 var known := false # the tower has been announced
 var takes := 0 # how often a player was hurt since the phone is the tower
 var eaten := 0 # and how often the tower killed all players
 
-static func open(at := "") -> void:
-	us = new()
-	if at:
-		us.address = at + us.code
-		us.page = at
-	elif DisplayServer.get_name() == "headless": # a test, and nobody to ask
-		us.page = "#" + us.code
-		return
-	else:
-		us.address = Net.SERVER + "tower/" + us.code
-		us.page = Net.SERVER.replace("wss", "https") + "tower"
-	us.page += "#" + us.code
-	us.dial()
+# A browser that wants the page, the phone's line, or a stranger.
+class Caller:
+	var stream: StreamPeerTCP
+	var heard := PackedByteArray() # and not read yet
+	var out := PackedByteArray() # still to be sent
+	var age := 0.0
+	var me := "" # a word the page makes up once, so that a phone whose line broke gets the same place back
+	var answered := false # only the end is still to come
+
+	func _init(from: StreamPeerTCP) -> void:
+		stream = from
+		stream.set_no_delay(true)
+
+	# Hears and sends as much as goes right now. False once the line is dead, or the caller has the whole answer.
+	func is_there() -> bool:
+		stream.poll()
+		if stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			return false
+		var many := mini(stream.get_available_bytes(), ASKS - heard.size())
+		if many > 0:
+			heard.append_array(stream.get_partial_data(many)[1])
+		if out:
+			var sent: int = stream.put_partial_data(out)[1]
+			out = out.slice(sent)
+			if sent:
+				age = 0
+		return not answered or not out.is_empty() or heard.is_empty() and age < 2 # a browser hangs up first, or says goodbye
+
+	func frame(kind: int, what: PackedByteArray) -> void:
+		var long := what.size()
+		out.append_array(PackedByteArray([0x80 | kind, long] if long < 126 else [0x80 | kind, 126, long >> 8, long & 255]))
+		out.append_array(what)
+
+	func bye(number: int, why := "") -> void:
+		frame(CLOSE, PackedByteArray([number >> 8, number & 255]) + why.to_ascii_buffer())
+		answered = true
+		heard.clear()
+		age = 0
+
+# False when this computer is in no network, so that no phone could get here.
+static func open() -> bool:
+	if not Door.at_home():
+		return false
+	if us:
+		return true
+	var line := new()
+	line.html = FileAccess.get_file_as_bytes(PAGE)
+	line.server = TCPServer.new()
+	if line.server.listen(0, "0.0.0.0") != OK: # any free port
+		return false
+	us = line
+	return true
+
+# What the code on the stone says. The computer may be in another network than a moment ago.
+func page() -> String:
+	return "http://%s:%d/#%s" % [Door.at_home(), server.get_local_port(), code]
 
 # taken: because another phone is the tower of this game.
 static func hang_up(taken := false) -> void:
 	if us:
 		us.say(PackedByteArray([OUT, int(taken)]))
-		if us.socket:
-			us.socket.close()
+		if us.hand:
+			us.hand.bye(1000)
+			us.hand.is_there() # the last moment to send anything
 	us = null
 
-# server/tower.js does the same to see that the caller is really the game.
-static func code_of(what: String) -> String:
-	var hashed := what.sha256_buffer()
-	var all := ""
-	for i in LONG:
-		all += Net.LETTERS[hashed[i] % Net.LETTERS.length()]
-	return all
-
-func dial() -> void:
-	dialled = 0
-	socket = WebSocketPeer.new()
-	socket.inbound_buffer_size = 1 << 14
-	socket.outbound_buffer_size = 1 << 17
-	socket.handshake_headers = Net.from_page(address)
-	socket.connect_to_url("%s?as=game&me=%s" % [address, secret])
-
 func say(what: Variant) -> void:
-	if not socket:
+	if not server:
 		outbox.append(what)
-	elif socket.get_ready_state() == WebSocketPeer.STATE_OPEN and socket.get_current_outbound_buffered_amount() < 1 << 16:
-		if what is String:
-			socket.send_text(what)
-		else:
-			socket.send(what)
+	elif hand and hand.out.size() < 1 << 16: # in a bad Wi-Fi some pictures are left out
+		hand.frame(TEXT if what is String else BYTES, what.to_utf8_buffer() if what is String else what)
 
-# Collects what has arrived. Call `poll` every frame, also when the game is paused. Returns true when a phone has just come or gone.
-func poll(delta: float) -> bool:
+# Lets callers in, and collects what has arrived. Call `poll` every frame, also when the game is paused.
+func poll(delta: float) -> void:
 	paced += delta
-	dialled += delta
 	quiet += delta
-	var was := held
-	if socket:
-		socket.poll()
-		var state := socket.get_ready_state()
-		if state == WebSocketPeer.STATE_CLOSED or state == WebSocketPeer.STATE_CONNECTING and dialled > 8:
-			up = false
-			if dialled > 3 and quiet > 6: # the phone gets a moment, or the tower would be announced again each time the line breaks
-				held = false
-			if dialled > minf(3 * pow(2, tries), 40): # not too often: everybody at home shares what one address may do
-				tries += 1
-				dial()
-		else:
-			while socket.get_available_packet_count():
-				var bytes := socket.get_packet()
-				if socket.was_string_packet():
-					hear(bytes.get_string_from_utf8())
-				elif inbox.size() < 60:
-					inbox.append(bytes)
-	if up and not held:
-		pinged += delta
-		if pinged > PING:
-			pinged = 0
-			say("ping")
-	if held and quiet > GONE:
+	may = minf(may + delta * RATE, BURST)
+	if server:
+		if hand and not hand.is_there():
+			hand = null
+			held = false
+		listens() # before the callers: a page that is loaded again says goodbye and knocks in the same moment
+		for i in CALLERS:
+			var stream := server.take_connection() if server.is_connection_available() else null
+			if not stream:
+				break
+			callers.append(Caller.new(stream))
+		callers = callers.slice(-CALLERS) # with too many callers, the callers who came first have to go
+		for c: Caller in callers.duplicate():
+			c.age += delta
+			if not c.is_there() or c.age > PATIENCE:
+				callers.erase(c)
+			elif c.heard and not c.answered:
+				answer(c)
+	if quiet > GONE:
 		held = false
-	return held != was
 
-# What the room says.
-func hear(what: String) -> void:
-	if what == "pong":
+# What the caller gets: the page, a place as the hand, or the reason why not.
+func answer(c: Caller) -> void:
+	var asked := c.heard.get_string_from_ascii()
+	if not asked.begins_with("GET /".left(asked.length())) or c.heard.size() >= ASKS:
+		callers.erase(c)
 		return
-	var message: Variant = JSON.parse_string(what)
-	if not message is Dictionary:
+	if not asked.contains("\r\n\r\n"):
 		return
-	if message.has("you"):
-		up = true
-		tries = 0
-	if message.get("hand") is bool:
-		held = message.hand
+	c.heard.clear()
+	var path := asked.get_slice("\r\n", 0).get_slice(" ", 1)
+	var key := ""
+	for row in asked.split("\r\n"):
+		if row.to_lower().begins_with("sec-websocket-key:"):
+			key = row.get_slice(":", 1).strip_edges()
+	if not key:
+		var body := html if path.get_slice("?", 0) == "/" else PackedByteArray()
+		c.out = ("HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" % ["200 OK" if body else "404 Not Found", body.size()]).to_ascii_buffer() + body
+		c.answered = true
+		return
+	c.out = ("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n" % Marshalls.raw_to_base64((key + SEAL).sha1_buffer())).to_ascii_buffer()
+	c.me = path.get_slice("?me=", 1).left(40)
+	if path != "/%s?me=%s" % [code, c.me] or c.me.length() < 8:
+		c.bye(4000, "nobody") # after a yes, because a page can't see why a WebSocket was refused
+	elif hand and hand.me != c.me and quiet < ASLEEP:
+		c.bye(4000, "taken")
+	else:
+		if hand:
+			lets_go(4000, "replaced")
+		callers.erase(c)
+		hand = c
+		held = true
 		quiet = 0
+		may = BURST
+		say('{"you": "hand"}')
+
+# Reads the frames from the phone. A browser never cuts messages as short as the page's in two.
+func listens() -> void:
+	while hand and hand.heard.size() > 1:
+		var b := hand.heard
+		var kind := b[0] ^ 0x80 # the highest bit says that the message is whole,
+		var long := b[1] ^ 0x80 # and here that the message is masked, as every browser's messages are
+		if kind not in [BYTES, CLOSE, PING, PONG] or long > (LONGEST if kind == BYTES else 125) or may < 1:
+			lets_go(1008, "not a message, or too many")
+		elif b.size() < 6 + long:
+			return
+		elif kind == CLOSE:
+			lets_go(1000)
+		else:
+			may -= 1
+			hand.heard = b.slice(6 + long)
+			var said := b.slice(6, 6 + long)
+			for i in long:
+				said[i] ^= b[2 + i % 4]
+			if kind == PING:
+				hand.frame(PONG, said)
+			elif kind == BYTES and inbox.size() < 60:
+				inbox.append(said)
+
+func lets_go(number: int, why := "") -> void:
+	hand.bye(number, why)
+	callers.append(hand)
+	hand = null
+	held = false
 
 # The next thing a finger did: [what, numbers ...], or nothing.
 func next() -> Array:
 	while inbox:
 		var b: PackedByteArray = inbox.pop_front()
 		quiet = 0.0
-		held = held or up or not socket # only a phone sends such messages
-		if b.size() < 1 or b.size() > 16:
+		held = hand != null or not server
+		if b.size() < 1 or b.size() > LONGEST:
 			continue
 		var all := [b[0]]
 		for i in range(1, b.size() - 1, 2):

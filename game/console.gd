@@ -369,8 +369,7 @@ func run(line: String) -> String:
 			return arg
 		"haunt": # rise is steam on a rig, and roof is sky where there's no ceiling
 			if arg == "invite":
-				arena.Haunt.invite(arena)
-				return arena.Haunt.Phone.us.page
+				return arena.Haunt.Phone.us.page() if arena.Haunt.invite(arena) else "This computer is in no network"
 			if arg == "off":
 				arena.Haunt.of(arena).throw_out()
 				return "Gone"

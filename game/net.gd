@@ -15,7 +15,6 @@ const TRY := 3.0 # seconds for the host to answer at one address,
 const SEARCH := 20.0 # and at all addresses in turns
 const JAM := 16384 # bytes still waiting to go out: what things look like can wait then, what happened can't
 const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789" # none that look alike
-const SERVER := "wss://emerconn.com/gravescraper/" # gone with the phone's part, like is_code and from_page
 
 static var us: RefCounted
 
@@ -50,12 +49,6 @@ static func new_code() -> String:
 	for b in Crypto.new().generate_random_bytes(10): # nobody finds you by guessing
 		all += LETTERS[b % LETTERS.length()]
 	return all
-
-static func is_code(what: String) -> bool:
-	return RegEx.create_from_string("^[a-z0-9]{8,16}$").search(what) != null
-
-static func from_page(address_there: String) -> PackedStringArray:
-	return ["Origin: %s://%s" % ["https" if address_there.begins_with("wss") else "http", address_there.get_slice("/", 2)]]
 
 # What a friend needs to find the host, in 31 letters: ten for the address at home ("1.2.3.4:5678"), ten for the address on the internet (or ""), ten for the
 # secret, and a last letter that only fits when all the others are right.

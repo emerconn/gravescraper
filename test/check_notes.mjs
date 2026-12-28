@@ -1,5 +1,5 @@
 // The notes in notes/, which say how each part of the game works and why.
-//   node test/check_notes.mjs game/edge.gd server/tower.js    which notes the named files belong to: read the notes before you change a file
+//   node test/check_notes.mjs game/edge.gd game/tower.html  which notes the named files belong to: read the notes before you change a file
 //   node test/check_notes.mjs                              whether everything is in order (the suite `notes`)
 // Claude Code loads a note automatically when Claude Code opens a file in the note's `paths`, through .claude/rules, which is a link to notes/.
 // Codex reads only AGENTS.md automatically, and once got no more than the first 32 kB of 164, so AGENTS.md has to stay short.
@@ -12,7 +12,7 @@ process.chdir(root);
 // The same patterns Claude Code understands: ** any folders, * anything in one, {a,b} either.
 const pattern = p => RegExp('^' + p.replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\*\*\/?|\*|\{|\}|,/g, m => ({'*': '[^/]*', '{': '(?:', '}': ')', ',': '|'})[m] ?? '.*') + '$');
 const matches = (file, p) => pattern(p).test(file);
-const files = readdirSync('.').filter(f => statSync(f).isFile()).concat(...['game', 'server', 'store', 'test', '.github'].map(d => readdirSync(d, {recursive: true}).map(f => `${d}/${f}`)));
+const files = readdirSync('.').filter(f => statSync(f).isFile()).concat(...['game', 'store', 'test', '.github'].map(d => readdirSync(d, {recursive: true}).map(f => `${d}/${f}`)));
 const notes = readdirSync('notes').filter(f => f.endsWith('.md')).map(f => {
 	const text = readFileSync('notes/' + f, 'utf8');
 	const head = text.match(/^---\npaths:\n((?:  - ".+"\n)+)---\n/);
@@ -39,12 +39,12 @@ for (const n of notes) {
 	for (const p of n.paths) if (!files.some(f => matches(f, p))) wrong.push(`${n.file}: there's no ${p}`);
 }
 for (const m of main.matchAll(/\]\((notes\/[^)]+)\)/g)) if (!existsSync(m[1])) wrong.push(`AGENTS.md lists ${m[1]}, which isn't there`);
-for (const f of files.filter(f => /^game\/[^/]+\.gd$|^server\/[^/]+\.(js|html)$/.test(f))) {
+for (const f of files.filter(f => /^game\/[^/]+\.(gd|html)$/.test(f))) {
 	if (/(sfx|foley|shapes)\.gd$/.test(f)) continue; // SOUND.md
 	const owners = of(f);
 	if (!owners.length) wrong.push(`${f} belongs to no note: add the file to the paths of a note, with a line in the note's table`);
 	else if (f.startsWith('game/') && !owners.some(n => n.text.includes('`' + f + '`'))) wrong.push(`${f} has no line in the table of ${owners.map(n => n.file).join(' or ')}`);
-	else if (f.startsWith('game/') && !main.includes('`' + f.slice(5, -3) + '`')) wrong.push(`${f} isn't in the list in AGENTS.md`);
+	else if (f.startsWith('game/') && !main.includes('`' + f.slice(5).replace('.gd', '') + '`')) wrong.push(`${f} isn't in the list in AGENTS.md`);
 }
 // And every suite runs on GitHub after a push, once: publishing only ran 7 of 81 for two days, because nobody had added the new suites.
 const suites = readFileSync('test.sh', 'utf8').match(/\|\| SUITES="([^"]+)"/)[1].split(' ');

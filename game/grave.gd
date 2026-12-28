@@ -39,6 +39,7 @@ var t := 0.0 # seconds since that began
 var rising := -1.0 # seconds into getting out, below 0 when you aren't
 var clock := 0.0
 var no_code := -INF # when the player pressed JOIN A FRIEND without a code
+var no_network := -INF # and INVITE THE TOWER where no phone could get in
 var look := Vector2.ZERO # where the mouse is, -1 to 1
 var pointer := Vector2.INF # and on the screen
 var shock := 0.0
@@ -473,6 +474,8 @@ func tower_says() -> String:
 	var h = arena.haunt
 	if h and h.here:
 		return "%s IS THE TOWER. THROW THE TOWER OUT" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
+	if clock - no_network < 4:
+		return "NO NETWORK HERE, SO NO PHONE GETS IN"
 	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "THE LINK IS COPIED TOO. PUT THE STONE BACK" if shows_code else "NOBODY SCANNED THE CODE YET. SHOW THE CODE"
 
 # With a friend's code, which the player has copied from a message.
@@ -487,8 +490,8 @@ func new_code() -> void:
 	if new_code_says() == "":
 		return
 	arena.Haunt.of(arena).throw_out()
-	arena.Haunt.invite(arena)
-	cut_code(arena.Haunt.Phone.us.page)
+	shows_code = false
+	press_tower()
 
 func press_tower() -> void:
 	var h = arena.haunt
@@ -498,10 +501,13 @@ func press_tower() -> void:
 			crumble(30, 1.2)
 			carve()
 		return
-	arena.Haunt.invite(arena) # which copies the link, each time
-	shows_code = not shows_code # the code stays good: the player may have sent the code to a friend who isn't here yet
 	if shows_code:
-		cut_code(arena.Haunt.Phone.us.page)
+		shows_code = false # the code stays good: the player may have sent the code to a friend who isn't here yet
+	elif arena.Haunt.invite(arena): # which copies the link, each time
+		shows_code = true
+		cut_code(arena.Haunt.Phone.us.page())
+	else:
+		no_network = clock
 
 # In rows of holes, with a red eye in three of the code's corners.
 func cut_code(what: String) -> void:
@@ -543,7 +549,7 @@ func cut_code(what: String) -> void:
 	slab.add_child(cuts)
 	for corner: Vector2 in [Vector2(3, 3), Vector2(size - 4, 3), Vector2(3, size - 4)]:
 		slab.add_child(Arena.mesh_box(Vector3(each * 2.7, each * 2.7, 0.022), Arena.glow(Color("5c0a06"), 0.8), Vector3((corner.x - middle) * each, (middle - corner.y) * each, 0.014)))
-	for text: Array in [["BE THE TOWER", 0.72, 0.085, Color("8c0f0a")], ["POINT A PHONE HERE", -0.665, 0.052, Color("120f0d")]]:
+	for text: Array in [["BE THE TOWER", 0.72, 0.085, Color("8c0f0a")], ["POINT A PHONE IN YOUR WI-FI HERE", -0.665, 0.052, Color("120f0d")]]:
 		var line := written(text[0], text[2], text[3], Letters.heavy)
 		line.position = Vector3(0, text[1], 0.02)
 		slab.add_child(line)

@@ -10,8 +10,8 @@
 <!--
 A friend who scans the code on a player's headstone holds this page in the hand and is the tower that the player climbs (game/haunt.gd).
 One canvas, no libraries, nothing stored. The page shows the floor from above, scratched into stone, and sends only what a finger did:
-the game decides what that does. What goes over the line is in game/phone.gd, and the room both meet in is server/tower.js.
-The code is behind the # in the address, which browsers never send anywhere alone.
+the game decides what that does. The game on the player's computer serves the page and takes the line (game/phone.gd), and nothing here comes from the
+internet. The page comes without https, so a browser leaves out some things: `wakeLock` and `crypto.subtle` are never there.
 -->
 <style>
 	html, body {margin: 0; height: 100%; background: #0a0b0a; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent}
@@ -49,7 +49,7 @@ const shade = (hex, by, alpha = 1) => { const n = parseInt(hex.replace('#', ''),
 const sheet = (w, h, sharp = R) => { const c = document.createElement('canvas'); c.width = max(1, round(w * sharp)); c.height = max(1, round(h * sharp)); const g = c.getContext('2d'); g.scale(sharp, sharp); return g; };
 
 // --- Letters: the same knife cuts as in game/letters.gd ---
-const SHAPES = {'A':[.64,[[0,0,.3,1],[.32,1,.64,0],[.13,.32,.54,.36]]],'B':[.56,[[.05,0,.05,1],[.0,.98,.48,.82,.44,.6,.08,.53],[.08,.53,.56,.36,.5,.1,0,.02]]],'C':[.54,[[.52,.84,.3,1,.04,.78,.04,.24,.27,0,.54,.16]]],'D':[.6,[[.05,0,.05,1],[0,.99,.38,.92,.58,.62,.56,.3,.34,.05,0,.01]]],'E':[.5,[[.05,0,.05,1],[0,.96,.5,.99],[.05,.52,.42,.5],[0,.03,.5,.05]]],'F':[.49,[[.05,0,.05,1],[0,.96,.5,.99],[.05,.5,.42,.48]]],'G':[.6,[[.54,.83,.3,1,.04,.77,.04,.24,.27,0,.56,.14],[.55,.02,.56,.48],[.3,.46,.62,.46]]],'H':[.6,[[.05,0,.05,1],[.55,0,.55,1],[.05,.48,.55,.53]]],'I':[.16,[[.08,0,.08,1]]],'J':[.44,[[.38,1,.38,.22,.2,.01,0,.2]]],'K':[.58,[[.05,0,.05,1],[.54,1,.06,.45],[.2,.55,.58,0]]],'L':[.46,[[.05,1,.05,0],[0,.04,.45,.06]]],'M':[.74,[[.04,0,.07,1],[.05,1,.37,.36],[.35,.36,.67,1],[.67,1,.7,0]]],'N':[.6,[[.05,0,.05,1],[.04,1,.56,0],[.55,0,.55,1]]],'O':[.6,[[.28,1,.04,.76,.04,.24,.28,0],[.28,0,.56,.23,.56,.76,.27,1]]],'P':[.54,[[.05,0,.05,1],[0,.98,.42,.93,.53,.72,.4,.47,.06,.42]]],'Q':[.62,[[.28,1,.04,.76,.04,.24,.28,0],[.28,0,.56,.23,.56,.76,.27,1],[.34,.3,.66,-.1]]],'R':[.57,[[.05,0,.05,1],[0,.98,.42,.93,.52,.73,.4,.5,.06,.45],[.24,.46,.57,0]]],'S':[.52,[[.5,.86,.26,1,.04,.78,.1,.59,.44,.42,.5,.2,.25,0,0,.15]]],'T':[.56,[[0,.95,.56,.98],[.28,.97,.28,0]]],'U':[.58,[[.05,1,.05,.24,.28,0],[.28,0,.53,.24,.53,1]]],'V':[.6,[[0,1,.3,0],[.3,0,.6,1]]],'W':[.84,[[0,1,.2,0],[.2,0,.42,.74],[.42,.74,.63,0],[.63,0,.84,1]]],'X':[.58,[[.02,1,.58,0],[.56,1,0,0]]],'Y':[.56,[[0,1,.28,.48],[.56,1,.27,.46],[.28,.5,.28,0]]],'Z':[.54,[[.02,.96,.54,.97],[.52,.98,.02,.02],[0,.03,.55,.05]]],'0':[.56,[[.27,1,.04,.76,.04,.24,.27,0],[.27,0,.52,.23,.52,.76,.26,1]]],'1':[.34,[[0,.76,.2,1],[.2,1,.2,0]]],'2':[.54,[[.02,.78,.24,1,.5,.8,.44,.52,.02,.03],[0,.04,.55,.05]]],'3':[.52,[[.02,.93,.46,.95],[.46,.96,.22,.58],[.2,.58,.48,.42,.46,.14,.23,0,0,.12]]],'4':[.58,[[.36,1,.02,.32],[0,.32,.6,.33],[.42,.66,.42,0]]],'5':[.52,[[.08,1,.06,.56],[.05,.96,.5,.98],[.06,.57,.36,.6,.5,.36,.42,.1,.2,0,0,.13]]],'6':[.58,[[.46,1,.14,.66,.04,.28],[.05,.36,.28,0,.55,.26,.32,.56,.07,.34]]],'7':[.52,[[0,.95,.52,.98],[.51,.98,.17,0]]],'8':[.6,[[.16,.97,.08,.78,.2,.56],[.16,.97,.44,.98,.52,.78,.42,.56],[.2,.55,.42,.56],[.2,.55,.04,.32,.12,.03],[.42,.55,.56,.32,.48,.03],[.12,.03,.48,.03]]],'9':[.58,[[.52,.66,.3,.44,.03,.72,.3,1,.54,.7],[.54,.76,.42,.3,.14,0]]],'.':[.12,[[.06,.01,.065,.13]]],',':[.14,[[.1,.13,.02,-.14]]],'!':[.14,[[.08,1,.06,.33],[.06,.02,.065,.14]]],'?':[.48,[[.01,.82,.22,1,.46,.82,.4,.6,.22,.46],[.22,.48,.21,.32],[.21,.02,.215,.14]]],"'":[.1,[[.07,1,.03,.74]]]};
+const SHAPES = {'A':[.64,[[0,0,.3,1],[.32,1,.64,0],[.13,.32,.54,.36]]],'B':[.56,[[.05,0,.05,1],[.0,.98,.48,.82,.44,.6,.08,.53],[.08,.53,.56,.36,.5,.1,0,.02]]],'C':[.54,[[.52,.84,.3,1,.04,.78,.04,.24,.27,0,.54,.16]]],'D':[.6,[[.05,0,.05,1],[0,.99,.38,.92,.58,.62,.56,.3,.34,.05,0,.01]]],'E':[.5,[[.05,0,.05,1],[0,.96,.5,.99],[.05,.52,.42,.5],[0,.03,.5,.05]]],'F':[.49,[[.05,0,.05,1],[0,.96,.5,.99],[.05,.5,.42,.48]]],'G':[.6,[[.54,.83,.3,1,.04,.77,.04,.24,.27,0,.56,.14],[.55,.02,.56,.48],[.3,.46,.62,.46]]],'H':[.6,[[.05,0,.05,1],[.55,0,.55,1],[.05,.48,.55,.53]]],'I':[.16,[[.08,0,.08,1]]],'J':[.44,[[.38,1,.38,.22,.2,.01,0,.2]]],'K':[.58,[[.05,0,.05,1],[.54,1,.06,.45],[.2,.55,.58,0]]],'L':[.46,[[.05,1,.05,0],[0,.04,.45,.06]]],'M':[.74,[[.04,0,.07,1],[.05,1,.37,.36],[.35,.36,.67,1],[.67,1,.7,0]]],'N':[.6,[[.05,0,.05,1],[.04,1,.56,0],[.55,0,.55,1]]],'O':[.6,[[.28,1,.04,.76,.04,.24,.28,0],[.28,0,.56,.23,.56,.76,.27,1]]],'P':[.54,[[.05,0,.05,1],[0,.98,.42,.93,.53,.72,.4,.47,.06,.42]]],'Q':[.62,[[.28,1,.04,.76,.04,.24,.28,0],[.28,0,.56,.23,.56,.76,.27,1],[.34,.3,.66,-.1]]],'R':[.57,[[.05,0,.05,1],[0,.98,.42,.93,.52,.73,.4,.5,.06,.45],[.24,.46,.57,0]]],'S':[.52,[[.5,.86,.26,1,.04,.78,.1,.59,.44,.42,.5,.2,.25,0,0,.15]]],'T':[.56,[[0,.95,.56,.98],[.28,.97,.28,0]]],'U':[.58,[[.05,1,.05,.24,.28,0],[.28,0,.53,.24,.53,1]]],'V':[.6,[[0,1,.3,0],[.3,0,.6,1]]],'W':[.84,[[0,1,.2,0],[.2,0,.42,.74],[.42,.74,.63,0],[.63,0,.84,1]]],'X':[.58,[[.02,1,.58,0],[.56,1,0,0]]],'Y':[.56,[[0,1,.28,.48],[.56,1,.27,.46],[.28,.5,.28,0]]],'Z':[.54,[[.02,.96,.54,.97],[.52,.98,.02,.02],[0,.03,.55,.05]]],'0':[.56,[[.27,1,.04,.76,.04,.24,.27,0],[.27,0,.52,.23,.52,.76,.26,1]]],'1':[.34,[[0,.76,.2,1],[.2,1,.2,0]]],'2':[.54,[[.02,.78,.24,1,.5,.8,.44,.52,.02,.03],[0,.04,.55,.05]]],'3':[.52,[[.02,.93,.46,.95],[.46,.96,.22,.58],[.2,.58,.48,.42,.46,.14,.23,0,0,.12]]],'4':[.58,[[.36,1,.02,.32],[0,.32,.6,.33],[.42,.66,.42,0]]],'5':[.52,[[.08,1,.06,.56],[.05,.96,.5,.98],[.06,.57,.36,.6,.5,.36,.42,.1,.2,0,0,.13]]],'6':[.58,[[.46,1,.14,.66,.04,.28],[.05,.36,.28,0,.55,.26,.32,.56,.07,.34]]],'7':[.52,[[0,.95,.52,.98],[.51,.98,.17,0]]],'8':[.6,[[.16,.97,.08,.78,.2,.56],[.16,.97,.44,.98,.52,.78,.42,.56],[.2,.55,.42,.56],[.2,.55,.04,.32,.12,.03],[.42,.55,.56,.32,.48,.03],[.12,.03,.48,.03]]],'9':[.58,[[.52,.66,.3,.44,.03,.72,.3,1,.54,.7],[.54,.76,.42,.3,.14,0]]],'.':[.12,[[.06,.01,.065,.13]]],',':[.14,[[.1,.13,.02,-.14]]],'!':[.14,[[.08,1,.06,.33],[.06,.02,.065,.14]]],'-':[.3,[[0,.45,.3,.47]]],'?':[.48,[[.01,.82,.22,1,.46,.82,.4,.6,.22,.46],[.22,.48,.21,.32],[.21,.02,.215,.14]]],"'":[.1,[[.07,1,.03,.74]]]};
 const cut = {};
 function letter(c, second) {
 	const key = c + (second ? 1 : 0);
@@ -303,12 +303,13 @@ function spill(x, z, much, way = null) {
 }
 
 // --- The line ---
-let socket = null, trouble = '', left_at = 0, wait = 0, tries = 0, last_word = 0, name_now = -1, thrown = false;
+let socket = null, trouble = '', knocked = 0, wait = 0, tries = 0, last_word = 0, name_now = -1, thrown = false;
 const code = location.hash.slice(1), me = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 function knock() {
 	if (!/^[a-z0-9]{8,16}$/.test(code)) { trouble = 'nocode'; return; }
 	if (thrown || socket && socket.readyState < 2) return;
-	const line = socket = new WebSocket(new URL(`tower/${code}?as=hand&me=${me}`, location.href).href.replace(/^http/, 'ws'));
+	const line = socket = new WebSocket(`ws://${location.host}/${code}?me=${me}`);
+	knocked = now;
 	line.binaryType = 'arraybuffer';
 	line.onopen = () => { tries = 0; };
 	line.onmessage = m => {
@@ -317,17 +318,17 @@ function knock() {
 			let message;
 			try { message = JSON.parse(m.data); } catch { return; }
 			if (message.you) { trouble = ''; send(HELLO, name_now); }
-			else if (message.game === false) { trouble = 'broke'; left_at = now; }
 			else if (message.rows) { trouble = ''; take(message); }
 		} else if (new Uint8Array(m.data)[0] === OUT) { thrown = true; trouble = new Uint8Array(m.data)[1] ? 'other' : 'out'; line.close(); }
 		else if (plan) { trouble = ''; look(new DataView(m.data)); }
 	};
 	line.onclose = e => {
 		if (line !== socket || thrown) return;
-		trouble = ['taken', 'nobody'].includes(e.reason) ? e.reason : started || plan ? 'broke' : 'nobody';
+		trouble = ['taken', 'nobody'].includes(e.reason) ? e.reason : lost();
 		wait = trouble === 'taken' ? 7 : trouble === 'nobody' ? 12 : min(1 + tries++ * 2, 10);
 	};
 }
+const lost = () => plan && now - seen < 15 ? 'broke' : 'away'; // a page can't see why nobody answers
 function send(what, ...numbers) {
 	if (!socket || socket.readyState !== 1) return false;
 	const b = new DataView(new ArrayBuffer(1 + numbers.length * 2));
@@ -681,8 +682,13 @@ function holding() { // while a finger stays down
 		touch = null;
 	}
 }
-let awake = null;
-const stay_awake = async () => { try { if (!awake || awake.released) awake = await navigator.wakeLock?.request('screen'); } catch {} };
+let film = null;
+// Without https a page can't ask for the screen to stay on. But Chrome leaves the screen on while a film from a live source plays, so an unseen film of this
+// page plays. Safari wants a film with sound, so an iPhone goes dark when no finger has touched the screen for a while, and the line is back with the next touch.
+const stay_awake = async () => { try {
+	if (!film) { film = document.createElement('video'); film.muted = film.playsInline = true; film.srcObject = canvas.captureStream(1); }
+	await film.play();
+} catch {} };
 
 // --- Drawing the page ---
 let started_at = 0, tag_turns = -9, back = null;
@@ -1066,7 +1072,7 @@ function words(big, small, color = BONE, y = H * .4) {
 	rows.forEach((r, k) => write(r, W / 2, y + (k - rows.length + 1) * size * 1.18, size, color, 0, .16));
 	lines(small, W - 60, 15).forEach((r, k) => write(r, W / 2, y + 36 + k * 23, 15, '#c8bfa6'));
 }
-const TROUBLES = {nocode: ['NO CODE', 'PRESS INVITE THE TOWER IN YOUR GRAVE, AND SCAN THE STONE'], nobody: ['NOBODY/IS HOME', 'THE GAME IS SHUT, OR THE PLAYER MADE A NEW CODE. TAP TO KNOCK AGAIN'], taken: ['ANOTHER PHONE IS/THE TOWER', 'WAIT YOUR TURN. YOU ARE LET IN WHEN THAT PHONE LETS GO'], broke: ['THE LINE/BROKE', 'KNOCKING AGAIN'], out: ['THE PLAYER/THREW YOU OUT', 'ASK THE PLAYER NICELY FOR A NEW CODE'], other: ['ANOTHER PHONE/WAS FASTER', 'THE OTHER PLAYER HAS A TOWER ALREADY']};
+const TROUBLES = {nocode: ['NO CODE', 'PRESS INVITE THE TOWER IN YOUR GRAVE, AND SCAN THE STONE'], nobody: ['THE WRONG/CODE', "SCAN THE STONE IN THE PLAYER'S GRAVE AGAIN"], away: ['NOBODY/ANSWERS', "THE GAME IS SHUT, THE PLAYER MADE A NEW CODE, OR THIS PHONE ISN'T IN THE PLAYER'S WI-FI. TAP TO KNOCK AGAIN"], taken: ['ANOTHER PHONE IS/THE TOWER', 'WAIT YOUR TURN. YOU ARE LET IN WHEN THAT PHONE LETS GO'], broke: ['THE LINE/BROKE', 'KNOCKING AGAIN'], out: ['THE PLAYER/THREW YOU OUT', 'ASK THE PLAYER NICELY FOR A NEW CODE'], other: ['ANOTHER PHONE/WAS FASTER', 'THE OTHER PLAYER HAS A TOWER ALREADY']};
 
 // The first thing you see: what you are, and the five things a finger does.
 function title() {
@@ -1125,7 +1131,8 @@ function frame(t) {
 	shake = max(shake - dt * 26, 0); flash = max(flash - dt * 2.4, 0);
 	if (plan && started && now - beat_at > (state.beat ?? 1) && !state.over && !trouble) { beat_at = now; pulse = 1; noise('heart'); const p = people[0]; if (p && !state.menu) { const [x, y] = spot(p.x, p.z); ring(x, y, s * 1.7, '#ff3a20', .55, 1.6); } }
 	if (trouble && !thrown && trouble !== 'nocode') { wait -= dt; if (wait <= 0) { wait = 5; if (!socket || socket.readyState > 1) knock(); } }
-	if (trouble === 'broke' && socket?.readyState === 1 && now - left_at > 15) { const line = socket; socket = null; line.close(); trouble = 'nobody'; wait = 12; } // the player shut the game
+	if (socket?.readyState === 0 && now - knocked > 6) { const line = socket; socket = null; line.close(); trouble = lost(); wait = 2; } // in another Wi-Fi a browser waits for minutes
+	if (socket?.readyState === 1 && now - max(seen, knocked) > 6) { const line = socket; socket = null; line.close(); trouble = 'broke'; wait = .5; } // pictures come all the time, also while the game is paused, and a dead line says nothing
 	if (!trouble && now - last_word > 10) send(THERE);
 	holding();
 	ctx = screen;
@@ -1181,6 +1188,7 @@ function size_up() {
 	fit();
 }
 document.addEventListener('visibilitychange', () => { // nobody is holding the phone, or the page is back
+	if (thrown) return;
 	if (document.hidden) { if (socket) { const line = socket; socket = null; line.close(); } trouble = plan ? 'broke' : ''; wait = 0; }
 	else { knock(); if (started) stay_awake(); }
 });

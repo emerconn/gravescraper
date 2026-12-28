@@ -24,6 +24,7 @@ static func at_home() -> String:
 		for address: String in card.addresses:
 			if not is_private(address) or address.begins_with("127.") or address.begins_with("169.254."):
 				continue
+			fake = fake or address.begins_with("192.168.56.") # VirtualBox
 			var good := (4 if real else 2) * int(not fake) + int(address.begins_with("192.168."))
 			if good > most:
 				most = good

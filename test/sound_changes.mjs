@@ -7,7 +7,7 @@ import {join} from 'node:path';
 
 const cwd = join(import.meta.dirname, '..');
 const git = (...args) => execFileSync('git', args, {cwd, encoding: 'utf8'}).trimEnd();
-const phone = 'server/tower.html';
+const phone = 'game/tower.html';
 const files = () => readdirSync(join(cwd, 'game')).filter(f => f.endsWith('.gd')).map(f => 'game/' + f).concat(phone);
 const synthesis = new Set(['game/foley.gd', 'game/shapes.gd']);
 const read = file => readFileSync(join(cwd, file), 'utf8');

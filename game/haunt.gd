@@ -1,6 +1,6 @@
 extends Node3D
 # A friend plays the tower: the friend scanned the code on the player's headstone with a phone, sees this floor from above, and plays against
-# the player with one finger. arena.haunt is null until the player invites a friend. The line to the phone is phone.gd, the phone's page server/tower.html.
+# the player with one finger. arena.haunt is null until the player invites a friend. The line to the phone is phone.gd, the phone's page tower.html.
 #
 # What the tower can do costs blood (`blood`, up to FULL), which fills slowly without help, faster when a player is hurt, and at once when players
 # jump: when a noise makes the player turn round, run or shoot at nothing (`watch_you`). So listening, waiting and picking the moment pays:
@@ -143,12 +143,13 @@ static func of(arena: Node3D) -> Node3D:
 func leads() -> bool:
 	return whose < 0
 
-# The code to scan. Opens the line if there is none.
-static func invite(arena: Node3D) -> void:
-	if not Phone.us:
-		Phone.open()
+# The code to scan. Opens the line if there is none. False when this computer is in no network, where a phone could be too.
+static func invite(arena: Node3D) -> bool:
+	if not Phone.open():
+		return false
 	of(arena).whose = -1
-	DisplayServer.clipboard_set(Phone.us.page) # for a friend who isn't in the room
+	DisplayServer.clipboard_set(Phone.us.page()) # for a friend at home who isn't in the room
+	return true
 
 func throw_out() -> void:
 	Phone.hang_up()

@@ -1,7 +1,6 @@
 .godot/
 *.import
 build/
-.wrangler/
 reference/
 .claude/worktrees/
 .worktrees/
