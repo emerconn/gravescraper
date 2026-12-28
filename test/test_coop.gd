@@ -2206,6 +2206,8 @@ func hangs() -> void:
 		await until(func() -> bool: # again and again, as a player would, because ONE may still be out of reach
 			if p.edge.helping == null and Time.get_ticks_msec() >= next[0]:
 				next[0] = Time.get_ticks_msec() + 170
+				p.position = there[0] - there[1].off * 1.0
+				p.rotation.y = atan2(-there[1].off.x, -there[1].off.z) # what happened before leaves TWO turned any way, and F only takes what's in front
 				tap.call("use")
 			return p.edge.helping != null, 2)
 		check(p.edge.helping != null and await until(func() -> bool: return p.edge.helping == null or p.edge.helping.sure, 2) and p.edge.helping != null, "and ONE knows about that hand (%s, ONE hangs: %s, %.1f m away, %s)" % ["a hand" if p.edge.helping else "no hand", mate.call().hanging, mate.call().global_position.distance_to(p.position), [p.holds.on.keys(), p.fall.how, p.edge.how, p.is_on_floor(), a.hud.signs.kind]])
