@@ -3,6 +3,7 @@
 //   node scripts/report.mjs                           the newest run of "Check the game" on main
 //   node scripts/report.mjs <branch, run or link>     another run, also while the run is still going
 //   node scripts/report.mjs <...> wait                says at once what breaks, and the whole page at the end
+//   node scripts/report.mjs <...> chaos               everything the suite said, wherever the suite failed, also by chance
 // The job "Result" of the workflow puts the same page on the page of the run.
 import {execFile, spawnSync} from 'node:child_process';
 
@@ -14,7 +15,7 @@ if (token) process.env.GH_TOKEN = token;
 
 const gh = (...words) => new Promise((done, no) => execFile('gh', words, {maxBuffer: 1e9}, (e, out) => e ? no(e) : done(out)));
 const api = async path => JSON.parse(await gh('api', 'repos/{owner}/{repo}/actions/' + path));
-const [which = 'main', wait] = process.argv.slice(2);
+const [which = 'main', word] = process.argv.slice(2), wait = word === 'wait';
 const id = which.match(/runs\/(\d+)|^(\d{6,})$/)?.slice(1).find(Boolean) ?? (await api(`workflows/check.yml/runs?per_page=1&branch=${encodeURIComponent(which)}`)).workflow_runs[0]?.id;
 if (!id) { console.log(`There is no run for ${which}.`); process.exit(1); }
 
@@ -93,6 +94,12 @@ let now = await look();
 for (const told = new Set(); now.late || wait && !now.over; now = await look()) {
 	for (const b of now.broken) if (!told.has(b.what)) { told.add(b.what); console.log('BROKEN ' + list(b).slice(2)); }
 	await new Promise(r => setTimeout(r, now.late ? 2000 : 10000));
+}
+if (word && !wait) {
+	const all = now.suites.filter(s => s.name === word), bad = all.filter(s => !s.well || s.lines.some(l => l.startsWith('ONCE')));
+	for (const s of bad) console.log(`# ${s.name} ${s.well ? 'failed once' : 'FAILED'}\n${s.lines.filter(Boolean).join('\n')}\n`);
+	console.log(all.length ? `${word}: ${bad.length} of ${all.length} failed at least once` : `The suite ${word} didn't run there.`);
+	process.exit(0);
 }
 const files = (await api(`runs/${id}/artifacts`)).artifacts.filter(f => f.name.startsWith('Gravescraper for') && !f.expired);
 console.log(page(now, files, !!process.env.GITHUB_ACTIONS));

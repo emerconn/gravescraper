@@ -24,7 +24,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot without a window, in Docker, on a copy of the project.
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script say what goes behind `--`.
 - **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about three minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites. Claude Code starts the command in the background.
-- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, while the run is still going, and with `wait` at the end. The same page is at the bottom of the run on GitHub (Result). The log has one fold for each suite.
+- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, while the run is still going, and with `wait` at the end. The same page is at the bottom of the run on GitHub (Result). The log has one fold for each suite, and `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
 - **How rare is a failure?** `TIMES=10 scripts/try.sh hangs` runs the suite on ten machines.
 - **At most five games at once** (`GAMES` in `scripts/test.sh`), for all agents together, because the user plays on this computer. The co-op suites run in real time and fail on a busy machine, so `test.sh` gives the co-op suites more of the processor (`--cpu-shares`).
 - **Never edit files while a suite runs:** a second try reads the files again.
@@ -46,6 +46,8 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **Other threads do nothing in suites** except in `threads`, because suites count frames.
 - **Ask `is_instance_valid` first** about every enemy that may be gone: calling a freed object kills even the debug engine.
 - **Shooting at a zombie on the wall while the player leans out:** `aim` turns the player to the wall and takes the player back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there, so kill a zombie far from the hanging zombies.
+- **Go after the enemy** (`goes_after`): a shotgun throws a gargoyle 20 metres away or behind a wall, and from there not one of 60 shots kills. The test missed the kill in every fourth try.
+- **Measure free room with the body** (`test_move`), not with rays: rays look over a ledge as high as a hand, and the bot walked against the ledge.
 - **In `carry`** a horizontal scythe cut can take just the legs: check that the crawler still has the warhead before the kill. Clear loose arms before checking F and V on the dropped shell, because a club in reach takes F.
 
 ## Which suite checks what

@@ -54,7 +54,7 @@ What the wave does to the player is in `game/fall.gd` ([flight](flight.md)) and 
 ## Thrown down
 
 - **Nothing hurts the player** until the player stands (`TIMES.down.over`, `safe`, and `dodged` for code that asks `dodged` instead), enemies who are left keep off (`KEEPS_OFF` in `enemy.gd`), and no new enemy comes.
-- **Not into anything** (`room` in `fall.gd`): the wave keeps the player off walls, edges and stairs.
+- **Not into anything** (`room` in `fall.gd`): the wave keeps the player off walls, edges and stairs. The engine tries the way with the player's whole body (`test_move`): measured along a line through the middle, a shoulder scraped along something in 5 of 100 throws.
 - **Over the edge** the wind takes the player only within about two metres of an edge, with nothing before the player (`shoved` in `edge.gd`). Then the fire goes over the player's head while the player hangs there.
 - **Longer, scarier and more intense** (the user): black while things come down around the player (`RAINS`), double vision and a pounding heart (`twice`, `stunned`), the roof moving (`SHOCKS`), an arm that gives way (`SINKS`), then hanging on all fours, coughing blood.
 - **The view** of the fall is laid over the player's head and gun after `move_head` and `move_weapon`, never mixed into the two.

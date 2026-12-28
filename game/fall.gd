@@ -36,6 +36,7 @@ const SHOCKS := [3.05, 5.75, 7.95] # the roof moves under you
 const RAINS := [1.0, 1.45, 1.9, 2.5, 3.3, 4.2, 5.2, 6.6] # what was thrown up comes down
 const CARE := 0.9 # you're still safe this long after you stand
 const FAR := 4.0 # metres the wave throws the player at most
+const EVEN := 0.12 # and over nothing higher or lower than this
 const SHIELDS := {from = 0.8, takes = 1.3} # seconds from the flash until the player's hand begins to come up, slowly, and how long the hand takes
 const LIMPS := {stand = 4.0, stagger = 6.0, down = 12.0} # seconds you're unsteady after that
 const QUICKER := {hurt = 1.45, helped = 1.9} # how much faster the fall goes when zombies got the player down and not a nuke, and when a friend pulls the player up
@@ -232,16 +233,15 @@ func hit(with: String, way: Vector3, lee := {}) -> void:
 
 # How far the wave can throw the player: never against anything, over an edge or onto the stairs.
 func room(most: float) -> float:
+	var stops := KinematicCollision3D.new()
+	if me.test_move(me.global_transform.translated(Vector3.UP * EVEN), away * most, stops):
+		most = maxf(stops.get_travel().dot(away) - 0.02, 0)
 	var ok := 0.0
 	while ok < most:
 		var to := ok + 0.3
-		for high: float in [0.4, 1.4]:
-			var from := me.position + Vector3.UP * high
-			if arena.ray(from, from + away * (to + 0.5), Arena.SOLID | Arena.FENCE):
-				return ok
 		var under := me.position + away * to + Vector3.UP * 0.5
 		var ground: Dictionary = arena.ray(under, under + Vector3.DOWN * 0.8, Arena.SOLID)
-		if not ground or absf(ground.position.y - me.position.y) > 0.12 or ground.normal.y < 0.98:
+		if not ground or absf(ground.position.y - me.position.y) > EVEN or ground.normal.y < 0.98:
 			return ok
 		ok = to
 	return minf(ok, most)

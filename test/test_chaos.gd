@@ -542,6 +542,20 @@ func look(dx: float) -> void:
 	e.relative = e.screen_relative
 	root.push_input(e)
 
+# What the player's body is in or right beside: which body, with which script, which shape, and where.
+func inside_what() -> Array:
+	var asks := PhysicsShapeQueryParameters3D.new()
+	var body: CollisionShape3D = p.get_child(0)
+	asks.shape = body.shape
+	asks.transform = body.global_transform
+	asks.collision_mask = p.collision_mask
+	asks.exclude = [p.get_rid()]
+	return a.get_world_3d().direct_space_state.intersect_shape(asks, 8).map(func(hit: Dictionary) -> String:
+		var c: CollisionObject3D = hit.collider
+		var shape: Node3D = c.shape_owner_get_owner(c.shape_find_owner(hit.shape))
+		var owner_of: Script = c.get_script() if c.get_script() else c.get_parent().get_script()
+		return "%s %s %s size %s at %s" % [c.name, owner_of.resource_path.get_file() if owner_of else c.get_parent().name, c.get("kind"), shape.shape.get("size"), (shape.global_position - a.level.position).snapped(Vector3.ONE * 0.01)])
+
 func back_to_normal(also := false) -> void:
 	if a.over or not a.next and not also:
 		return
@@ -578,28 +592,25 @@ func back_to_normal(also := false) -> void:
 	await steps(40)
 	if p.position.distance_to(slid) > 0.15 and a.lean.far < 1:
 		wrong("you slide while standing still", "%.2f, %s" % [p.position.distance_to(slid), p.velocity])
-	# Walk where there's room
+	# Walk where there's room for the whole body: rays look over a ledge beside the player and find 6 free metres
 	var most := 0.0
 	var best := 0.0
 	for k in 16:
-		var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16)
-		var d := 6.0
-		for aside: float in [-0.42, 0.0, 0.42]: # as wide as you are
-			for high: float in [0.4, 1.4]:
-				var from: Vector3 = p.position + Vector3.UP * high + way.cross(Vector3.UP) * aside
-				var hit: Dictionary = a.ray(from, from + way * 6, a.WORLD | a.FENCE)
-				if hit:
-					d = minf(d, hit.position.distance_to(from))
+		var stops := KinematicCollision3D.new()
+		var hit: bool = p.test_move(p.global_transform.translated(Vector3.UP * 0.05), Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16) * 6, stops)
+		var d := stops.get_travel().length() if hit else 6.0
 		if d > most:
 			most = d
 			best = k * TAU / 16
+	if most < 0.2:
+		wrong("you're stuck", str(inside_what()))
 	p.rotation.y = best
 	var at: Vector3 = p.position
 	Input.action_press("forward")
 	await steps(45)
 	Input.action_release("forward")
 	if p.position.distance_to(at) < minf(1.2, most - 0.6):
-		wrong("you can't walk", "%.2f of %.2f m, pace %.2f can %s vel %s floor %s" % [p.position.distance_to(at), most, p.holds.pace(), p.holds.can_you(p.Holds.MOVE), p.velocity, p.is_on_floor()])
+		wrong("you can't walk", "%.2f of %.2f m, pace %.2f can %s vel %s floor %s, inside %s" % [p.position.distance_to(at), most, p.holds.pace(), p.holds.can_you(p.Holds.MOVE), p.velocity, p.is_on_floor(), inside_what()])
 	# Your gun
 	p.rotation.y = best
 	p.camera.rotation.x = 0.5 # into the air
