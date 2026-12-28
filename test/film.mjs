@@ -5,6 +5,7 @@
 //   await shot("name")                 takes a picture with everything frozen
 //   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
 //                                      long for a 120 Hz screen. "step": how long the frames with a physics step take, half of all frames at 120.
+//                                      "scripts and physics": the longest step of each second, not a usual step.
 //                                      "draw": how long the main thread needs to draw one frame. "chip": how long
 //                                      the graphics chip draws one frame. "busy": over 100% other programs were waiting for a core as well,
 //                                      and the numbers say more about the other programs
@@ -26,6 +27,8 @@
 //                                      moment(7, true) are there, all in one app
 //   await again(7)                     from here on the dice, the clock and the count of steps are the same in every run
 // RUNS=0 leaves the second time out, so there are only pictures, and RUNS=3 measures three times and gives the middle, the least and the most.
+// VSYNC=1 lets the app keep the screen's rhythm, as a player plays: then a frame over 10 ms is a frame that the screen really missed. Without the rhythm long and short frames take turns, and many
+// more look late than a player would ever notice.
 // PICTURES=0 only measures. Only one agent measures at a time, in all worktrees together, and nobody takes pictures meanwhile (`turn`).
 import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
@@ -55,6 +58,7 @@ if (!process.env.WORK) {
 }
 rmSync(join(root, 'reference/film.png'), {force: true}); // or a failed run shows the last one
 const change = (file, how) => process.env.WORK || writeFileSync(join(work, file), how(readFileSync(join(work, file), 'utf8')));
+if (!process.env.ADAPTS && existsSync(join(work, 'game/lines.gd'))) change('game/lines.gd', s => s.replace('fixed := false', 'fixed := true')); // or two versions would not draw the same number of dots
 const scene = readFileSync(resolve(process.argv[2]), 'utf8').trimEnd().split('\n').map(l => '\t' + l).join('\n');
 const twice = /^[^#\n]*\b(still\b|moment\()/m.test(scene), only = (process.env.ONLY ?? '').split(',').filter(Boolean);
 const moments = [...scene.matchAll(/^\s*if moment\((\d+)/gm)].map(m => m[1]).filter(n => !only.length || only.includes(n));
@@ -318,7 +322,7 @@ async function play(engine, game) {
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
-	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', '--disable-vsync', '--resolution', size, '--position', '0,0', ...engine, '--', '--seed=1', '--out=' + (hidden ? '/out' : mine), ...game];
+	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...engine, '--', '--seed=1', '--out=' + (hidden ? '/out' : mine), ...game];
 	const child = hidden ? drawn(size, words) : spawn(app, words, {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
 	children.push(child);
 	let last = '';
