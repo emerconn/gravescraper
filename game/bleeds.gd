@@ -107,16 +107,17 @@ func takes(at: Vector3, much: float) -> void:
 		var dice := RandomNumberGenerator.new()
 		hangs(n, Vector2(at.x, at.z), 14, clock, dice)
 
-# The player is on another floor, and the tower below has the outline of that floor.
-func moves_in() -> void:
-	plan = Arena.ground_plan(arena.tower_seed, arena.wave, 99) if arena.wave > 0 and not arena.crane else []
+# The tower below the player has another shape, up to that height (raise_to in city.gd). The blood gets the shape from there and never works out the shape alone:
+# when the player climbs, the tower only changes some seconds after the floor, and once all blood hung in the air on the outline of the floor below.
+func moves_in(y: float, shape: Array) -> void:
+	plan = shape if not arena.crane else []
 	count = 0
 	multimesh.visible_instance_count = 0
 	if not plan:
 		return
 	var dice := RandomNumberGenerator.new()
 	for n: int in spilled:
-		if n <= arena.wave:
+		if n > 0 and Arena.floor_y(n) < y + 1:
 			hung[n] = many(n)
 			dice.seed = hash([arena.tower_seed, n])
 			for k in hung[n]:

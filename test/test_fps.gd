@@ -35,9 +35,8 @@ func _initialize() -> void:
 		["inside"]:
 			await indoors()
 			await gets_up()
-		["rig"]:
-			await rigs()
-			await under_walkways()
+		["rig"]: await rigs()
+		["rig2"]: await under_walkways()
 		["goals"]:
 			await goals()
 			await shocks()
@@ -4741,12 +4740,12 @@ func gore() -> void:
 	var had: Array = [pools.fell.size(), a.splat_count]
 	a.splat(there, Vector3.UP, 0.8)
 	check(pools.fell.size() == had[0] + 1 and a.splat_count == had[1], "blood on the floor goes into the picture of the floor")
-	a.bleeds.moves_in()
+	a.city.raise_to(a.floor_y(a.wave), a.ground_plan(a.tower_seed, a.wave, 99))
 	var hangs: int = a.bleeds.hung.get(a.wave, 0)
 	for i in 30:
 		a.bleeds.takes(p.position, 1.0)
 	check(a.bleeds.hung.get(a.wave, 0) > hangs and a.bleeds.count > 0 and a.bleeds.hung[a.wave] <= a.bleeds.EACH, "and runs down the outside of the tower (%d streaks)" % a.bleeds.hung.get(a.wave, 0))
-	a.bleeds.moves_in()
+	a.city.raise_to(a.floor_y(a.wave), a.ground_plan(a.tower_seed, a.wave, 99))
 	check(a.bleeds.count >= a.bleeds.hung[a.wave] - 3, "where the streaks still hang when the player comes back (%d of %d)" % [a.bleeds.count, a.bleeds.hung[a.wave]])
 	var falls = a.RedRain.new() # a boss is dead
 	falls.arena = a
@@ -6586,11 +6585,22 @@ func indoors() -> void:
 	p.god = true
 	clear(a)
 	a.to_spawn = 0
+	for i in 40:
+		a.bleeds.takes(p.position, 1.0)
 	a.floor_cleared()
 	await frames(60 * 4)
 	a.enter_next()
 	await frames(10)
 	check(a.wave == 3 and (a.shell == null) == not a.Floors.is_inside(a.tower_seed, 3), "and on the next floor you're somewhere else")
+	var light := [a.bounce.part, a.bounce.fall.get_shader_parameter("gives")]
+	a.bounce.moves_in(3)
+	check(light == [a.bounce.part, a.bounce.fall.get_shader_parameter("gives")], "the light that bounces knows that floor, and not the floor below")
+	for i in 60 * 20: # until the stairs have closed, and the tower reaches up to under this floor
+		if not a.leaving:
+			break
+		await physics_frame
+	var shape: Array = a.ground_plan(a.tower_seed, 3, 99)
+	check(a.bleeds.plan == shape and a.bleeds.count > 10, "and the blood of the floor below runs down the tower's wall as the tower is now, not through the air (%d streaks)" % a.bleeds.count)
 	a.free()
 
 # Walkways a storey up and a storey down.

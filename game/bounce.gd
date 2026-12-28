@@ -137,7 +137,7 @@ static func empty() -> DrawableTexture2D:
 	return out
 
 # The player is on another floor.
-func moves_in() -> void:
+func moves_in(floor_number: int) -> void:
 	if not fall:
 		fall = made(LIT)
 		gather = made(GATHER)
@@ -148,9 +148,9 @@ func moves_in() -> void:
 	there = 0.0
 	due = 0.0
 	planned = null
-	var area: Rect2i = Floors.area(arena.tower_seed, maxi(arena.wave, 1))
+	var area: Rect2i = Floors.area(arena.tower_seed, floor_number)
 	part = Rect2i(Vector2i((Vector2(area.position) * Arena.CELL + Vector2.ONE * SHIFT) * DOTS), Vector2i(Vector2(area.size) * Arena.CELL * DOTS)).grow(4).intersection(Rect2i(0, 0, WIDE, WIDE))
-	var ground := Color(Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).ground).srgb_to_linear()
+	var ground := Color(Floors.theme(arena.tower_seed, floor_number).ground).srgb_to_linear()
 	var most := maxf(ground.r, maxf(ground.g, ground.b))
 	fall.set_shader_parameter("gives", Vector3(ground.r, ground.g, ground.b).lerp(Vector3.ONE * most, 0.5) / most * GIVES)
 

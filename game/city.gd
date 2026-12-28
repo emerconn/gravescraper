@@ -664,6 +664,7 @@ func raise_to(y: float, plan: Array) -> void:
 			var high := STREET + (floorf((top - STREET) / ROW) - i) * ROW
 			all.append([Vector3(r.size.x + LEDGE * 2, 0.3, r.size.y + LEDGE * 2), at + Vector3.UP * high, 0.0, Color(0.37, 0.05, 0, 9999)])
 	shaft.multimesh = boxes(all, BoxMesh.new())
+	arena.bleeds.moves_in(y, plan)
 	clouds.stands_on(plan)
 	if street.spots:
 		street.make_way(plan)

@@ -338,6 +338,7 @@ func _ready() -> void:
 	build_lighting()
 	player = Player.new()
 	player.arena = self
+	bleeds.arena = self
 	city.setup(self, moon_way)
 	add_child(city)
 	add_child(mirror)
@@ -351,7 +352,6 @@ func _ready() -> void:
 	game.add_child(horde)
 	sight.arena = self
 	game.add_child(sight)
-	bleeds.arena = self
 	game.add_child(bleeds)
 	game.add_child(bits)
 	gush.arena = self
@@ -383,7 +383,7 @@ func _ready() -> void:
 	Floors.picked.clear()
 	level = build_floor(1)
 	use_map(1)
-	settle_in()
+	settle_in(1)
 	game.add_child(player)
 	hud = Hud.new()
 	hud.console.arena = self
@@ -2179,7 +2179,7 @@ func enter_next() -> void:
 	mason.forget()
 	market.clear()
 	use_map(wave + 1)
-	settle_in()
+	settle_in(wave + 1)
 	start_wave()
 
 # You're on another floor than the one above: one that was built below you, or anywhere (mason.gd). Returns the one you were on,
@@ -2195,7 +2195,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	mason.forget()
 	market.clear()
 	use_map(wave)
-	settle_in()
+	settle_in(wave)
 	rush.elsewhere()
 	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave, 99))
 	city.turn_to(Floors.weather(tower_seed, wave) if not site.how.has("dark") else "mist")
@@ -2205,14 +2205,13 @@ func come_to(site: Mason.Site) -> Node3D:
 	site.come()
 	return was
 
-# Which building the player is in, and what the rain needs to know about the building.
-func settle_in() -> void:
+# Which building the player is in, and what the rain needs to know about the building. `wave` may still be the floor below: the wave only begins after this.
+func settle_in(floor_number: int) -> void:
 	pools.moves_in()
-	bounce.moves_in()
+	bounce.moves_in(floor_number)
 	holes.moves_in()
 	blaze.moves_in()
 	horde.ends()
-	bleeds.moves_in()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
@@ -2321,9 +2320,9 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 	level = build_floor(floor_number)
 	if floor_number > 1:
 		slab(level, stairwell(floor_number - 1), ground_of(floor_number))
-	city.raise_to(floor_y(floor_number), ground_plan(tower_seed, floor_number, 99))
 	use_map(floor_number)
-	settle_in()
+	settle_in(floor_number)
+	city.raise_to(floor_y(floor_number), ground_plan(tower_seed, floor_number, 99))
 	var stairs: Rect2i = stairs_of(floor_number).cells
 	player.position = cell_center(stairs.position.x, stairs.position.y - 1) + Vector3.UP * floor_y(floor_number)
 	player.velocity = Vector3.ZERO
