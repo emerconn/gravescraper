@@ -162,7 +162,8 @@ function match([part, start = 0, secs = 1, voice = false]) {
 	x = Float64Array.from(x.subarray(Math.max(0, first - 40), first + Math.round(secs * RATE)));
 	top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 	if (top < 0.01) throw Error(`${part} is silent at ${start} s`);
-	x = x.map((v, i) => v / top * Math.min(1, (x.length - i) / (0.04 * RATE)));
+	const fade = only[1] === 'gun_pillow' ? 0.01 : 0.04;
+	x = x.map((v, i) => v / top * Math.min(1, (x.length - i) / (fade * RATE)));
 	// (a voice is never marked 0, which is how sfx.gd can tell)
 	const ts = moments(x.length / RATE, voice, fine), want = measure(x, ts), low = lowpass(x, voice ? 500 : 150);
 	const s = {bands: want.bands.map(r => [...r]), bass: [...want.bass], hz: [], voice: voice ? [] : null};

@@ -150,33 +150,17 @@ static func broken_window(boots := false) -> Dictionary:
 			weight *= 0.51
 	return take("shatter", d, 0.66, 1)
 
-# Compress the moving bands of air into one SMG shot. The bolt shuts
-# before the next shot, even at the slowest upgraded pitch.
+# Four reports from a suppressed burst. Keep the measured pressure under
+# the short hiss and the two metal contacts of the cycling action.
 static func pillow(shape: String) -> Dictionary:
-	var close := randf_range(0.035, 0.038)
-	return {shape = shape, fine = true, suppressor = 0.424, drive = 1.24, loud = 0.94,
-		body = {drive = 1.72, under = 0.61,
-			t = [[0.001, 0.04, 1.01, 438, 96, 0.001, 72], [0.019, 0.033, 0.97, 737, 177, 0.006, 57]],
-			n = [[0.002, 0.032, 0.41, 7060, 967, 824, 0.006, 54], [close, 0.011, 1.03, 10500, 1840, 1530, 0.0001, 387]],
-			m = [[close, 0.015, 1.0, 2140, 228]]}}
-
-# The whistle falls with the pressure. Drive the resonance with air from
-# the shot so the pitch breaks up as the bolt comes forward.
-static func suppress(out: PackedFloat32Array, rate: int) -> void:
-	var high := randf_range(2880, 3280)
-	var low := randf_range(413, 488)
-	var x := 0.0
-	var y := 0.0
-	for i in out.size():
-		var t := float(i) / out.size()
-		var hz := lerpf(high, low, smoothstep(0.031, 0.83, t))
-		var angle := TAU * hz / rate
-		var r := exp(-PI * (hz * 0.074 + 58.0) / rate)
-		var air := out[i] + 0.32 * randf_range(-1.0, 1.0)
-		var next := r * (cos(angle) * x - sin(angle) * y) + sqrt(1 - r * r) * air
-		y = r * (cos(angle) * y + sin(angle) * x)
-		x = next
-		out[i] = out[i] * 0.48 + smoothstep(0.0, 0.07, t) * tanh(2.45 * x)
+	var bolt := randf_range(0.022, 0.027)
+	return {shape = shape, fine = true, drive = 2.18, loud = 0.94, keep_bass = true,
+		body = {drive = 1.54, under = 0.66,
+			n = [[0.0005, 0.044, 1.07, 9180, 2240, 2340, 0.002, 32],
+				[0.004, 0.043, 0.73, 12270, 5180, 4430, 0.008, 29],
+				[bolt, 0.012, 0.93, 9610, 1640, 2830, 0.0001, 321],
+				[bolt + 0.008, 0.011, 0.51, 5270, 1790, 1210, 0.0002, 277]],
+			m = [[bolt + 0.008, 0.01, 0.26, 1960, 342]]}}
 
 static func guns(r: Dictionary) -> void:
 	r.gun_bow = take("swing", mix([sweep(0, 0.24, 1.2, 7600, 820, 0.08), blow(0, 0.07, 0.93, 4100, 135),

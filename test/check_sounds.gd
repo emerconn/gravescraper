@@ -1075,7 +1075,7 @@ func encounter(a, which: String) -> bool:
 				assert(("gun_pillow" in a.heard) == (level >= 0))
 				assert(("gun_smg" in a.heard) == (level < 0))
 				await create_timer(0.87).timeout
-			assert(a.Sfx.bus("gun_pillow") == "World" and a.Sfx.all.gun_pillow.size() >= 4)
+			assert(a.Sfx.bus("gun_pillow") == "World" and a.Sfx.all.gun_pillow.size() >= 8)
 			for take in a.Sfx.all.gun_pillow:
 				assert(take.get_length() < a.Guns.ALL.smg.delay * 0.86 * 0.95)
 			a.outside_shot("gun_pillow", p.position + Vector3(4, 1.3, -9), 1.0, 0.0, 42)

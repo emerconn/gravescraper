@@ -417,7 +417,7 @@ const LEVELS := {
 	drag = -2.5, scramble = 0.5, crawl = -1.0, jostle = -5.0, tread = 4.5, fists = 5.0,
 	glove = -4.5, rail = -4.0, slide_hand = -12.0, rebuff = 2.0, struggle = -3.0,
 	gun_bow = 4.0, gun_crossbow = 6.5, gun_slug = 10.0, gun_choke = 10.0, gun_fan = 8.5, gun_switch = 7.5,
-	gun_pillow = -2.0, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
+	gun_pillow = -0.5, gun_snow = 2.5, repulse = 6.5, meat = 7.0, masonry = 7.5, airburst = 8.0,
 	bellow = 4.0, defiance = 3.0, heave = 2.5,
 	squelch = -1.0, rasp = 0.5, lunge = 2.5,
 	kneel = 5.0, knuckle = 3.0, shoulder = 2.0, ram = 6.0, topple = 5.5, teeter = 3.0, splinter = 4.0, wreck = 6.0,
@@ -1700,7 +1700,6 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var rate := RATE >> 1 if voiced else RATE
 	# When each moment is, in samples. Never quite the same speed twice.
 	var stretch := 1.0 if loops else randf_range(0.94, 1.07)
-	stretch *= float(r.get("suppressor", 1.0))
 	var fine := r.has("fine")
 	var when := PackedInt32Array()
 	var t := 0.0
@@ -1720,10 +1719,11 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	var tune := randf_range(0.93, 1.08)
 	# Air and rolling thunder have no steady bass note.
 	var rolling := r.has("rumble")
+	var body_bass := r.has("body") and not r.has("keep_bass")
 	var air := 0.0
 	var low := 0.0
 	for k in moments - 1:
-		if not voiced and r.has("body"):
+		if not voiced and body_bass:
 			continue # the body supplies all bass and there is no buzz to filter
 		var from := k * ROW + BANDS
 		var hz := tune / rate
@@ -1733,7 +1733,7 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 			hz *= 30 * pow(2, (shape.unicode_at(from + 1) - 48) / 8.0)
 		else: # following the measured pitch of a bang makes the bang go "boing"; bangs only slide down
 			hz *= 48 + 80 * exp(-float(when[k]) / rate * 22)
-		var strength: float = 0.0 if r.has("body") else r.get("bass", 1.41) if voiced else 0.9
+		var strength: float = 0.0 if body_bass else r.get("bass", 1.41) if voiced else 0.9
 		var bass := level(shape, from) * strength
 		var bass_step := (level(shape, from + ROW) * strength - bass) / (when[k + 1] - when[k])
 		var voice: float = sqrt(level(shape, from + 2)) * float(r.get("voicing", 1.0))
@@ -1783,8 +1783,6 @@ static func rebuild(r: Dictionary, loops: bool, stop: float) -> Array:
 	return [out, rate]
 
 static func perform(r: Dictionary, out: PackedFloat32Array, rate: int, loops: bool) -> AudioStreamWAV:
-	if r.has("suppressor"):
-		Foley.suppress(out, rate)
 	if r.has("body"):
 		var body := layers(r.body.merged({rate = rate}, true)) # both at one speed, or the body plays too slow or too fast
 		if r.body.has("under"):
