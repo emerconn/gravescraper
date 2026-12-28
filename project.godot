@@ -3,6 +3,7 @@ config_version=5
 [application]
 
 config/name="Gravescraper"
+config/version="0.1"
 config/icon="res://game/icon.png"
 config/auto_accept_quit=false
 run/main_scene="res://game/arena.tscn"

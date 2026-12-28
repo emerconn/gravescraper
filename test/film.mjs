@@ -13,6 +13,7 @@
 // SIZE=1728x1080x2 node test/film.mjs scene.gd is a MacBook's screen. Always measure like that.
 // The app opens a window. When there is a file called no-windows in the shared .git folder, the user is at the computer, and no window may open. Then the
 // processor draws the pictures in Docker: the same pictures, about a minute for each moment and two moments at once, but no frame rates. NO_WINDOW=1 does the same without the file.
+// WINDOW=1 opens the window all the same: only for pictures for the stores, which the user always wants taken like that (2026-12-27), or when the user has said so.
 // The sound runs, though nobody hears the sound: without a sound output no sound would ever be over, sounds would pile up, and the game would look slower and slower.
 // BUILD=folder only builds, the scene and all, in that folder (somewhere in ~/neldevsrc, no app starts elsewhere), and WORK=folder films what was built there.
 // So two versions can be built first and then measured in turns, minutes apart. AT=61f86e4 takes the game from commit 61f86e4, and everything here from now.
@@ -37,7 +38,7 @@ const [wide, high, sharp] = (process.env.SIZE ?? '1280x720x1').split('x').map(Nu
 const began = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
 const lives = pid => { try { return process.kill(+pid, 0); } catch { return false; } };
 const shared = resolve(root, spawnSync('git', ['rev-parse', '--git-common-dir'], {cwd: root, encoding: 'utf8'}).stdout.trim()); // the same for all worktrees
-const hidden = !process.env.BUILD && (!!process.env.NO_WINDOW || existsSync(join(shared, 'no-windows')));
+const hidden = !process.env.BUILD && !process.env.WINDOW && (!!process.env.NO_WINDOW || existsSync(join(shared, 'no-windows')));
 if (hidden && process.env.PICTURES === '0') throw Error('the user is at the computer: no windows, and so no frame rates');
 mkdirSync(mine, {recursive: true});
 for (const old of readdirSync(builds)) if (old.startsWith('film-') && !lives(old.slice(5))) rmSync(join(builds, old), {recursive: true, force: true}); // of runs that were cut off

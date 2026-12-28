@@ -30,12 +30,12 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - This repo is public. Keep private details out of code, docs and commits.
 - This is a personal project. Use only the tools set up in this repo and the user's personal accounts, never anything connected to work.
 - Screenshots the user mentions are the newest `Screenshot*.png` in `~/Desktop`.
-- **Never disturb the user's desktop.** The user plays and works on this computer while you test, and an app that starts pulls the user out of the full-screen terminal. So never open the app or a window unless the user has said so: `film.mjs` opens the app, but while the file `no-windows` is in the shared `.git` folder, the processor draws the pictures in Docker, without a window and without frame rates. The app only starts from inside `~/neldevsrc`. Always run the app silent (`--audio-driver Dummy`), never take the real mouse or the clipboard, and close every app you started. The suites run in Docker without a window.
+- **Never disturb the user's desktop.** The user plays and works on this computer while you test, and an app that starts pulls the user out of the full-screen terminal. So never open the app or a window unless the user has said so (for store pictures the user has: `WINDOW=1`): `film.mjs` opens the app, but while the file `no-windows` is in the shared `.git` folder, the processor draws the pictures in Docker, without a window and without frame rates. The app only starts from inside `~/neldevsrc`. Always run the app silent (`--audio-driver Dummy`), never take the real mouse or the clipboard, and close every app you started. The suites run in Docker without a window.
 - One bug report usually means a whole class of bug: check every gun, every zombie, every surface.
 - Effects should be intense, dramatic and varied: big gore, big explosions. Subtle reads as missing.
 - **You only ever see the player's arms and hands, never where an arm ends.** The shoulders hang just behind the eyes, whichever way you look (`socket` in `limbs.gd`).
 - **The player's hands have no fingers.** Plain blocks for gloves, on every gun, wall, railing and parasite, and no thumbs either. The user has said so twice, so never try fingers again.
-- Waiting for the user's verdict as of 2026-12-26: everything in [#38](https://github.com/emerconn/gravescraper/issues/38), built in one night while the user slept, and all numbers there are guesses (the table there says how to get to each feature). Also the sound overhaul, the difficulty, the 27 attachments with prices, the new display with the grave as the menu, the floors indoors and on rigs, the goals, the consumables, and all four bosses. Delete what gets settled.
+- Waiting for the user's verdict as of 2026-12-26: everything in [#38](https://github.com/emerconn/gravescraper/issues/38), built in one night while the user slept. All numbers there are guesses. Also the sound overhaul, the difficulty, attachments and prices, and all four bosses. Delete what gets settled.
 
 ## Build and test
 
@@ -79,6 +79,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | [display](notes/display.md) | What you see that is not the world: the display, tags, the menu in your grave, letters | `hud` `signs` `eyes` `sight` `chest` `grave` `letters` `console` `album` |
 | [speed](notes/speed.md) | Frame rate, loading and threads. Read this before you add an effect, a shader, or anything there are many of | `bits` `export_presets.cfg` `project.godot` `test/film.mjs` `test/spikes*.gd` |
 | [hosting](notes/hosting.md) | The apps, the workflow that builds the apps, and the server where friends meet | `server/**` `build.sh` `Dockerfile` `.github/workflows/build.yml` |
+| [stores](notes/stores.md) | itch.io, later Steam and others: pictures, texts, uploads | `store/**` `upload.sh` |
 | [tests](notes/tests.md) | The tests: what each suite does, and how to run many | `test/**` `test.sh` `.github/workflows/test.yml` |
 | [SOUND.md](SOUND.md) | All sound (Codex) | `sfx` `foley` `shapes` |
 
