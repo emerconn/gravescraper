@@ -102,7 +102,7 @@ func horde() -> void:
 		var on_pile := {}
 		var secs := 0
 		var seen := {}
-		while secs < 60 * 100 and (a.to_spawn > 0 or a.alive > 0 or h.gone < 0):
+		while secs < 60 * 200 and (a.to_spawn > 0 or a.alive > 0 or h.gone < 0):
 			await physics_frame
 			secs += 1
 			for e in get_nodes_in_group("enemies"):

@@ -55,7 +55,9 @@ Needs Docker and Node 22 or newer, on Apple Silicon or ARM Linux.
 scripts/build.sh                          # build/Gravescraper.app, about 8 seconds
 FOR="Mac Windows Linux" scripts/build.sh  # all three apps
 open build/Gravescraper.app
-scripts/test.sh                           # every test, without a window
+SUITES="guns aims" scripts/test.sh         # some tests, without a window (all suites: test/suites.txt)
+scripts/try.sh                            # everything on GitHub, about three minutes, and what is broken
+node scripts/report.mjs                   # is anything broken on main?
 ```
 
 ## Work on the code
