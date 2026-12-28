@@ -41,14 +41,14 @@ vec3 flared(vec3 at, vec3 n, float around) { // around: how much of the light co
 }
 """
 # What light does to blood, wherever the blood is: the blood keeps the blood's own colour next to a fire, too, never gets so bright that nothing of the shape is left, and
-# what glints on the blood is hard. `wet` has to be there.
+# what glints on the blood is hard. `wet` has to be there: 1 for blood, 0.7 for blood that has landed and doesn't glint, 0 for anything else.
 const WET := """
 void light() {
 	float much = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b)) * ATTENUATION / PI, on = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	if (wet > 0.5) {
 		on *= much;
 		DIFFUSE_LIGHT += vec3(on / (1.0 + on * 1.3));
-		SPECULAR_LIGHT += step(0.994, dot(NORMAL, normalize(LIGHT + VIEW))) * min(much, 1.0) * 0.4;
+		SPECULAR_LIGHT += step(0.994, dot(NORMAL, normalize(LIGHT + VIEW))) * min(much, 1.0) * 0.4 * step(0.9, wet);
 	} else {
 		DIFFUSE_LIGHT += on * ATTENUATION * LIGHT_COLOR / PI;
 	}

@@ -341,12 +341,12 @@ void fragment() {
 
 // The engine's own light (Burley and GGX) but for one thing: a puddle mirrors the lamp already (mirror.gd), and with the engine's shine on top each lamp was a white ball on the floor.
 void light() {
-	float to_lamp = max(dot(NORMAL, LIGHT), 0.0), to_eye = max(dot(NORMAL, VIEW), 0.0001);
-	vec3 half_way = normalize(LIGHT + VIEW);
-	float turned = max(dot(LIGHT, half_way), 0.0), even = max(dot(NORMAL, half_way), 0.0), slant = 2.0 * turned * turned * ROUGHNESS - 0.5;
+	float to_lamp = clamp(dot(NORMAL, LIGHT), 0.0, 1.0), to_eye = clamp(dot(NORMAL, VIEW), 0.0001, 1.0); // a hair over 1, and pow() makes a dot that is no number: a white ball on the screen
+	vec3 half_way = normalize(LIGHT + VIEW + vec3(0.00001));
+	float turned = clamp(dot(LIGHT, half_way), 0.0, 1.0), even = clamp(dot(NORMAL, half_way), 0.0, 1.0), slant = 2.0 * turned * turned * ROUGHNESS - 0.5;
 	vec3 much = LIGHT_COLOR * ATTENUATION * to_lamp;
 	DIFFUSE_LIGHT += much / PI * (1.0 + slant * pow(1.0 - to_lamp, 5.0)) * (1.0 + slant * pow(1.0 - to_eye, 5.0));
-	float a = ROUGHNESS * ROUGHNESS, fall = 1.0 + even * even * (a * a - 1.0), shine = a * a / (PI * fall * fall) * 0.5 / max(mix(2.0 * to_lamp * to_eye, to_lamp + to_eye, a), 0.0001);
+	float a = max(ROUGHNESS * ROUGHNESS, 0.001), fall = 1.0 + even * even * (a * a - 1.0), shine = a * a / (PI * fall * fall) * 0.5 / max(mix(2.0 * to_lamp * to_eye, to_lamp + to_eye, a), 0.0001);
 	vec3 back = mix(vec3(0.04 + 0.1 * frost), ALBEDO, METALLIC);
 	SPECULAR_LIGHT += much * SPECULAR_AMOUNT * shine * (back + (1.0 - back) * pow(1.0 - turned, 5.0)) * (1.0 - mirrors);
 }

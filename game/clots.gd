@@ -229,7 +229,7 @@ void shows(uint i, Block o) {
 	for (int k = 0; k < 4; k++) {
 		if (dot(sides[k].xyz, o.at.xyz) - sides[k].w > reach) { return; }
 	}
-	float share = pow(min(9.0 / far, 1.0), 1.3) - fract(float(i) * 0.61803399); // far away only some of the blocks are drawn, but bigger
+	float share = (o.way.w == LIES && !rides ? pow(min(5.5 / far, 1.0), 2.2) : pow(min(9.0 / far, 1.0), 1.3)) - fract(float(i) * 0.61803399); // far away only some of the blocks are drawn, but bigger
 	if (share <= 0.0 || far > 60.0 || far < max(down.w, 0.25)) { return; }
 	size *= min(share * 12.0, 1.0) * clamp(pow(far / 9.0, 0.6), 1.0, 2.2);
 	if (now.y >= float(MOST)) { // the oldest go
@@ -312,7 +312,7 @@ void vertex() { // three sides are enough: always the three sides that the playe
 	wet = 1.0;
 	if (mine.w < 0.0) { // the same red, slope and light as a pool of blood on the floor (paint.gd)
 		paint = mix(mix(vec3(0.58, 0.0, 0.004), vec3(0.42, 0.0, 0.004), mine.x), vec3(0.15, 0.02, 0.012), mine.y);
-		wet = 0.0;
+		wet = 0.7; // no glint, but the light of a lamp nearby is held back, or the film turns the blood orange
 	}
 	vec3 round_ = normalize(m[0].xyz) * (n.x + v.x) + normalize(m[1].xyz) * (n.y + v.y * 0.6) + normalize(m[2].xyz) * (n.z + v.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(mine.w < 0.0 ? m[2].xyz : round_, 0.0)).xyz);
@@ -330,9 +330,10 @@ void fragment() {
 		if (!taken && abs(at.x) > wide * (0.2 + 0.3 * rnd(vec2(c.y, mine.x * 91.0))) || grain < up * up * 0.6) { discard; }
 	}
 	ALBEDO = to_light(red);
-	EMISSION = to_light(red * (taken ? mix(0.42, 0.06, mine.y) : 0.3)); // blood is never lost in the dark, and in a golden haze blood without a little light of the blood's own is brown
+	EMISSION = to_light(red * (taken ? mix(0.3, 0.06, mine.y) : 0.3)); // blood is never lost in the dark, and in a golden haze blood without a little light of the blood's own is brown
 	IRRADIANCE = from_all_sides((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL);
 	ROUGHNESS = 1.0;
+	FOG = vec4(0.03, 0.012, 0.014, taken ? 0.6 * smoothstep(6.0, 26.0, length(VERTEX)) : 0.0); // instead of the real haze and mist: under blue mist the film takes blood for rust, and without any haze every flake far away is black on grey
 }
 """ + Bits.WET
 
