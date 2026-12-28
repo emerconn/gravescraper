@@ -2429,7 +2429,7 @@ func over() -> void:
 			e.upset.time = 2.5 if k == 3 else 5.0 # nobody helps the third zombie over: long enough for both players to see that zombie first
 		await wait(0.9)
 		await until(func() -> bool: return is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), 1)
-		check(is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), "both see the zombie up there (%.1f m)" % (e.position.y if is_instance_valid(e) else 0.0))
+		check(is_instance_valid(e) and e.position.y > (0.8 if k != 1 else 0.5), "both see the zombie up there (zombie %d of player %d, %s)" % [k, whose + 1, "%.1f m, %s, %s" % [e.position.y, e.upset.mood if e.upset else "not on the edge", "%d health" % e.health] if is_instance_valid(e) else "gone, %d fell" % (st.fell - gone)])
 		await all_at("up %d" % k)
 		var cash: int = a.cash
 		if k == 0 and who == 0 or k == 1 and who == 0:

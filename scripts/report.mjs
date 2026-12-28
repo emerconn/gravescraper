@@ -78,9 +78,14 @@ function page({run, work, done, suites, pairs, broken, over}, files, link) {
 		const cell = (h, g) => { const p = pairs.find(p => p.host === h && p.guest === g); return p ? p.well ? 'works' : '**broken**' : '-'; };
 		add('Played together', `| Host | ${guests.map(g => g + ' joins').join(' | ')} |`, `|---|${guests.map(() => '---|').join('')}`, ...hosts.map(h => `| ${h} | ${guests.map(g => cell(h, g)).join(' | ')} |`));
 	}
-	const chance = suites.filter(s => s.well && s.lines.some(l => l.startsWith('ONCE'))); // and the second time all was well
-	if (chance.length) add('Failed once, by chance', ...chance.map(s => `- **${s.name}**: ${cut(s.lines.find(l => l.startsWith('ONCE')).replace(/^ONCE, so \w+ runs again: /, ''))}`));
-	if (suites.length > 5) add('The longest suites', [...suites].sort((a, b) => b.seconds - a.seconds).slice(0, 5).map(s => `${s.name} ${s.seconds} s`).join(' · '));
+	const chance = suites.filter(s => s.well && s.lines.some(l => l.startsWith('ONCE'))), times = (all, name) => all.filter(s => s.name === name).length; // and the second time all was well
+	const again = [...new Set(chance.map(s => s.name))].map(name => {
+		const ran = times(suites, name), why = chance.filter(s => s.name === name).map(s => s.lines.find(l => l.startsWith('ONCE')).replace(/^ONCE, so \w+ runs again: /, ''));
+		return `- **${name}**${ran > 1 ? ` (${why.length} of ${ran})` : ''}: ${[...new Set(why)].slice(0, 4).map(cut).join('; ')}`;
+	});
+	if (again.length) add('Failed once, by chance', ...again);
+	const longest = suites.filter(s => !suites.some(o => o.name === s.name && o.seconds > s.seconds));
+	if (longest.length > 5) add('The longest suites', longest.sort((a, b) => b.seconds - a.seconds).slice(0, 5).map(s => `${s.name} ${s.seconds} s`).join(' · '));
 	return out.join('\n');
 }
 

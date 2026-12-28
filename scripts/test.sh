@@ -39,7 +39,7 @@ run() {
 		said=$(suite "$1" 2>&1) && ok=0 || ok=1
 		case "$said" in *"SCRIPT ERROR"*) ok=1; break ;; esac # the tests go on after one, but the app may crash
 		[ $ok = 0 ] && break
-		[ $try = 1 ] && once=$(echo "$said" | awk -v s="$1" '/^FAIL /{sub(/^FAIL /, "ONCE, so " s " runs again: "); print; f=1; next} f && /^ /{print; next} {f=0}') # with the lines below that say more
+		[ $try = 1 ] && once=$(echo "$said" | awk -v s="$1" '/^FAIL /{sub(/^FAIL /, "ONCE, so " s " runs again: "); print; f=1; next} /^WRONG /{print} f && /^ /{print; next} {f=0}') # with the lines that say more: below, and what the chaos suite found
 	done
 	took=$(($(date +%s) - from))
 	said=$(echo "$said" | awk '!/^SCRIPT ERROR|^ +at: / || !seen[$0]++') # each error once

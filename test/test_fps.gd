@@ -9360,8 +9360,13 @@ func at_the_wall() -> void:
 	check(sees.any(func(s: Array) -> bool: return s[0].awed), "the zombies see the fall")
 	await frames(50)
 	var back := 0.0
-	for s: Array in sees:
-		back += (s[1] - s[0].position).dot(good[6][1]) / sees.size()
+	for i in 60: # not all zombies see the fall at once
+		back = 0.0
+		for s: Array in sees:
+			back += (s[1] - s[0].position).dot(good[6][1]) / sees.size()
+		if back > 0.3:
+			break
+		await physics_frame
 	check(back > 0.3, "and draw back from the edge (%.1f m)" % back)
 	clear(a)
 	a.free()
