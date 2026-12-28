@@ -37,7 +37,8 @@ function read(log) {
 
 const logs = new Map(), tries = new Map(); // GitHub hands out the log of a job some seconds after the result
 async function look() {
-	const [run, {jobs}] = await Promise.all([api('runs/' + id), api(`runs/${id}/jobs?per_page=100`)]);
+	const [run, first] = await Promise.all([api('runs/' + id), api(`runs/${id}/jobs?per_page=100`)]), jobs = first.jobs;
+	for (let n = 2; jobs.length < first.total_count && n < 9; n++) jobs.push(...(await api(`runs/${id}/jobs?per_page=100&page=${n}`)).jobs); // TIMES=8 of everything
 	const work = jobs.filter(j => j.name !== 'Result' && j.conclusion !== 'skipped'), ended = work.filter(j => j.conclusion);
 	await Promise.all(ended.filter(j => !logs.has(j.id)).map(async j => {
 		const path = `repos/{owner}/{repo}/actions/jobs/${j.id}/logs`, n = (tries.get(j.id) ?? 0) + 1;

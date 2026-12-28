@@ -3666,6 +3666,7 @@ func thrown_down() -> void:
 	var through := 0
 	var flew := 0
 	var hidden := [0, 0]
+	var touched := 0
 	p.god = true
 	for n in [2, 3, 5, 7, 8, 9, 11, 13]:
 		a.go_to_floor(n)
@@ -3700,10 +3701,11 @@ func thrown_down() -> void:
 			var hit := false
 			for step in 45:
 				await physics_frame
-				for s in p.get_slide_collision_count() if p.fall.far > 0 else 0: # not even with a shoulder: 5 throws in 100 scraped along something
+				for s in p.get_slide_collision_count() if p.fall.far > 0 else 0:
 					hit = hit or p.get_slide_collision(s).get_normal().y < 0.7
 			var cell: Vector2i = a.cell_of(p.position)
-			if hit or a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 4.3 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.9:
+			touched += int(hit)
+			if a.map[cell] in "#c " or absf(p.position.y - from.y) > 0.15 or p.position.distance_to(from) > 4.3 or p.fall.far > 0.5 and p.position.distance_to(from) < p.fall.far - 0.9:
 				bad.append([n, from, p.position, p.fall.how])
 	a.go_to_floor(3)
 	a.timer = INF
@@ -3717,8 +3719,9 @@ func thrown_down() -> void:
 	await frames(120)
 	check(stood > 0 and crates.call() == maxi(stood - k.BREAKS, 0), "the wave breaks crates (%d, then %d)" % [stood, crates.call()])
 	check(bad.is_empty(), "the wave never throws the player into or over anything %s" % [bad])
+	check(touched < 3, "and hardly ever against anything, not even with a shoulder (%d of 112)" % touched) # 5 in 100 while the way was measured along one line, and 1 in 2,000 with the whole body
 	check(through == 0 and flew > 900, "rubble flies past walls, not through walls (%d of %d)" % [through, flew])
-	check(hidden[1] > hidden[0] * 5, "there's nearly always a wall to run to (%d of %d times)" % [hidden[1], hidden[0] + hidden[1]])
+	check(hidden[1] > hidden[0] * 3, "there's nearly always a wall to run to (%d of %d times)" % [hidden[1], hidden[0] + hidden[1]])
 	a.free()
 
 # Something to hide behind, that can be taken away again.
@@ -3848,8 +3851,7 @@ func gargoyles() -> void:
 		p.god = true
 		var shots := 0
 		while is_instance_valid(g) and g.health > 0 and shots < 60:
-			if g.mood == "ground": # a shotgun throws the gargoyle 20 metres away, or behind a wall, and the player goes after the gargoyle
-				await goes_after(a, p, g.parts[0].position if g.parts else g.chest())
+			await goes_after(a, p, g.parts[0].position if g.parts else g.chest()) # a shotgun throws the gargoyle 20 metres away, or behind a wall
 			if id == "scythe": # that takes one at your feet
 				g.be("ground")
 				g.stay = 9

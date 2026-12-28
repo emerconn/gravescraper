@@ -29,6 +29,7 @@
 // RUNS=0 leaves the second time out, so there are only pictures, and RUNS=3 measures three times and gives the middle, the least and the most.
 // VSYNC=1 lets the app keep the screen's rhythm, as a player plays: then a frame over 10 ms is a frame that the screen really missed. Without the rhythm long and short frames take turns, and many
 // more look late than a player would ever notice.
+// PASSES=1 also says what the chip did in each measurement, pass by pass (the engine's --gpu-profile): shadows, solid things, mirrors, fog, glow ...
 // PICTURES=0 only measures. Only one agent measures at a time, in all worktrees together, and nobody takes pictures meanwhile (`turn`).
 import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
@@ -195,6 +196,7 @@ func measure(what: String, secs: float) -> void:
 	var made := func() -> int: return Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS)
 	var shaders: int = made.call()
 	RenderingServer.viewport_set_measure_render_time(view, true)
+	print("PASSES from here")
 	var d := 0.0
 	var by_hand := 0
 	while t < secs:
@@ -322,10 +324,11 @@ async function play(engine, game) {
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
-	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...engine, '--', '--seed=1', '--out=' + (hidden ? '/out' : mine), ...game];
+	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...process.env.PASSES ? ['--gpu-profile'] : [], ...engine, '--', '--seed=1', '--out=' + (hidden ? '/out' : mine), ...game];
 	const child = hidden ? drawn(size, words) : spawn(app, words, {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
 	children.push(child);
-	let last = '';
+	let last = '', seconds = 0;
+	const passes = new Map(); // what the engine says about the chip, once a second
 	await new Promise((done, fail) => {
 		setTimeout(() => fail(Error('took over 11 minutes')), 660000).unref();
 		child.on('exit', (code, signal) => fail(Error(`the game crashed (${signal ?? code}). Run the scene in the debug engine to see why (AGENTS.md).\n${last.slice(-1500)}`)));
@@ -341,6 +344,12 @@ async function play(engine, game) {
 					const line = text.replace(/^FILM /, '') + (/ FPS,/.test(text) ? `, computer ${Math.round(100 * loadavg()[0] / cpus().length)}% busy` : '');
 					if (/^FILM/.test(text)) measured.push(line);
 					say(line);
+					if (/ FPS,/.test(text) && seconds) say('   ' + [...passes].map(([name, ms]) => [name, ms / seconds]).sort((a, b) => b[1] - a[1]).filter(p => p[1] >= 0.02).map(([name, ms]) => `${name} ${ms.toFixed(2)}`).join(' · '));
+				} else if (text === 'PASSES from here') passes.clear(), seconds = 0;
+				else if (text.startsWith('GPU PROFILE')) seconds++;
+				else if (/^\t-.*: [\d.]+ms$/.test(text)) {
+					const [, name, ms] = text.match(/^\t-(.*): ([\d.]+)ms$/);
+					passes.set(name, (passes.get(name) ?? 0) + +ms);
 				} else if (text.startsWith('SHOT ')) {
 					const [said, w, h, what] = text.slice(5).split('|'), file = said.replace(/^\/out\//, mine + '/');
 					if (Math.abs(+w - wide * sharp) > 2 || Math.abs(+h - high * sharp) > 2) say(`ERROR: the picture is ${w}x${h}`);

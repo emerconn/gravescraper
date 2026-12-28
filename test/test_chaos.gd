@@ -526,6 +526,8 @@ func free_again() -> bool:
 				for k in 5:
 					await tap_key("use", 2)
 					await steps(4)
+			elif p.holds.has("staff"): # with no enemy left only R, or V kept down, puts the staff away
+				await tap_key("reload")
 			else:
 				tap_free()
 		if clock - from == 60 * 40:
@@ -683,7 +685,7 @@ func back_to_normal(also := false) -> void:
 	var hp: int = p.health
 	p.hurt(10, p.position + Vector3.RIGHT)
 	await step()
-	if p.health >= hp:
+	if p.health >= hp and p.safe <= 0: # a blade may have caught the blow, but then the player is safe for a moment, as after any blow
 		wrong("nothing can hurt you any more", "safe %.1f holds %s dodge %.2f" % [p.safe, p.holds.now(), p.dodging])
 	p.god = true
 	if a.get_children().size() + a.game.get_child_count() > 900:
