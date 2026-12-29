@@ -2512,7 +2512,7 @@ func gets_up() -> void:
 	var bad := []
 	var ways := {}
 	for kind: String in ["walker", "runner", "spitter", "host", "brute", "summoner", "floater", "walker without legs"]:
-		for lies: String in ["belly", "back", "side", "sits"]:
+		for lies: String in ["belly", "back", "back", "side", "sits"]: # twice on the back: four of ten roll over all the same, and once in 600 runs all seven did
 			clear(a)
 			a.alive = 100
 			for b in get_nodes_in_group("bodies") + get_nodes_in_group("gibs"):
