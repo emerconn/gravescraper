@@ -114,7 +114,7 @@ func sticks(at: Vector3, normal: Vector3, size: float, color: Color, thin: float
 	var cell := Vector2i.MAX
 	if size > 0.05: # what is smaller runs down a floor that leans, and needs the next place
 		var on: Dictionary = arena.clings.shown(at + normal * 0.3, at - normal * 0.9)
-		if not on:
+		if not on or on.has("collider") and on.collider.has_meta("bell"): # a bell swings, and a mark would stay behind in the air
 			return
 		at = on.position
 		normal = on.normal

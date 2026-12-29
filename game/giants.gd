@@ -293,10 +293,10 @@ static func heart() -> Array:
 	return [[Arena.glow(Color("ff3a18"), 2.6), Vector3(0.2, 0.22, 0.16), Vector3.ZERO], [Arena.glow(Color("ff6a28"), 3.2), Vector3(0.12, 0.14, 0.2), Vector3(0.05, 0.03, 0)], ["5a0f10", Vector3(0.09, 0.14, 0.12), Vector3(-0.09, 0.08, 0)], ["5a0f10", Vector3(0.05, 0.2, 0.05), Vector3(0.04, 0.18, 0.02)]]
 
 # half: -1 the whole bell, or only the left (0) or right (1) side, once the bell has split.
+const RINGS := [[-0.3, 0.4, 0.1], [-0.2, 0.37, 0.12], [-0.08, 0.33, 0.14], [0.06, 0.305, 0.14], [0.2, 0.28, 0.14], [0.31, 0.22, 0.1], [0.38, 0.13, 0.07]] # of the bell: how high, how wide, how thick
 static func bell(half := -1) -> Array:
 	var all := []
 	var bronze := ["453b26", "4b4029", "3f3724", "3f4433"]
-	const RINGS := [[-0.3, 0.4, 0.1], [-0.2, 0.37, 0.12], [-0.08, 0.33, 0.14], [0.06, 0.305, 0.14], [0.2, 0.28, 0.14], [0.31, 0.22, 0.1], [0.38, 0.13, 0.07]]
 	for r: Array in RINGS:
 		var n := 14
 		for k in n:

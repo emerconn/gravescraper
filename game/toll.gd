@@ -95,11 +95,16 @@ func _ready() -> void:
 	swings.add_child(Arena.mesh_box(Vector3(0.09, 1.7, 0.09), Arena.matte(Color("2c2a26")), Vector3(0, -1.55, 0)))
 	swings.add_child(Arena.mesh_box(Vector3(0.36, 0.4, 0.36), Arena.matte(Color("37332c")), Vector3(0, -2.45, 0)))
 	body.collision_layer = Arena.WORLD
-	for part: Array in [[Vector3(0.4, HIGH, 0.4), Vector3(-1.75, HIGH / 2, 0)], [Vector3(0.4, HIGH, 0.4), Vector3(1.75, HIGH / 2, 0)], [Vector3(2.4, 2.5, 1.9), Vector3(0, 1.75, 0)]]:
+	var parts := [[Vector3(0.4, HIGH, 0.4), Vector3(-1.75, HIGH / 2, 0), 0.0], [Vector3(0.4, HIGH, 0.4), Vector3(1.75, HIGH / 2, 0), 0.0]]
+	for ring: Array in Arena.Bodies.Giants.RINGS: # round as the bell is, or blood would hang beside the bell
+		for k in 2:
+			parts.append([Vector3(ring[1] * 1.72, ring[2], ring[1] * 1.72) * BIG, Vector3(0, HIGH - 0.2 + (ring[0] - 0.56) * BIG, 0), k * PI / 4])
+	for part: Array in parts:
 		var shape := CollisionShape3D.new()
 		shape.shape = BoxShape3D.new()
 		shape.shape.size = part[0]
 		shape.position = part[1]
+		shape.rotation.y = part[2]
 		body.add_child(shape)
 	add_child(body)
 	for k in 2: # made now, and not when the bell is falling (collapse.gd)
