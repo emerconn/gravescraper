@@ -578,7 +578,7 @@ func hangs(delta: float) -> void:
 
 # The first time as soon as the climber is down to half, so the player learns what the antenna is for. From anywhere on the edge, and wherever the player is.
 func wants_storm() -> bool:
-	return antenna.works() and health < max_health * Antenna.BELOW and last_act != "storm" and head_at.distance_to(arena.player.position) < Antenna.FAR and not chief.helpless() and (antenna.rounds == 0 or randf() < STORM.often)
+	return antenna.works() and health < max_health * Antenna.BELOW and last_act != "storm" and head_at.distance_to(arena.player.position) < Antenna.FAR and not chief.helpless() and (antenna.rounds == 0 or last_act == "asked" or randf() < STORM.often)
 
 # For the console: with the antenna in the head already, and lightning next.
 func draws_lightning() -> void:
@@ -588,7 +588,7 @@ func draws_lightning() -> void:
 	health = mini(health, int(max_health * Antenna.BELOW) - 1)
 	chief.age = 0.0 # without the fall
 	rest = 0.0
-	last_act = ""
+	last_act = "asked"
 	if act == "hangs":
 		begin("storm")
 

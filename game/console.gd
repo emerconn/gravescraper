@@ -540,6 +540,7 @@ func do_bolt(arg: String) -> String:
 		"climber":
 			var all := get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.kind == "climber")
 			if not all:
+				arena.boss_due = false # or the floor's own boss would come, too
 				arena.spawn_enemy("climber")
 				all = [arena.boss]
 			all[0].draws_lightning()
