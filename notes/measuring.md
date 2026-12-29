@@ -39,6 +39,8 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 - **The slow event is slow alone, too:** the long list of `spikes.gd` takes ten minutes and warms the Mac, so everything near the end looks slow (26 ms in the list, 6 ms alone). A single frame of 16 ms with a frame of 9 behind, at another place in each run, comes from macOS.
 - **The fight went on for a while:** once the four seconds of `moments.gd` looked fine while a long church fight fell from 120 to 89 frames.
 - **A cleared floor counts as much as a fight:** the four fights of `moments.gd` were fine while cleared floors ran at 60 to 80 frames, because stands, coffins and the floor overhead bring many lamps (#58). So run `tour.gd` after every change to lamps, shadows, stands or floors.
+- **The tour of 2026-12-29** (15 floors, 480 views): 11 views under 117 frames, the worst 109, and 43 views with fewer lines. The rest is the coffins and stairs in the club, the refinery, the offices and a church (3,500 to 5,000 shadows a frame), and the fight in the morgue, where the chip needs only 3 to 6 ms, so look at the main thread there.
+- **Two rounds that contradict each other:** measure fixed places without the rhythm, three times in turns, and compare the chip's milliseconds. The tour with the rhythm swings by 40 frames when other programs work.
 - **Nothing has to reach the screen:** `measure` draws by hand and never shows the picture. When a notification lies over the window, macOS holds every window at 120 frames a second, also in full screen.
 - **"busy" is under 100%.** Over 100% the numbers say more about other programs.
 
