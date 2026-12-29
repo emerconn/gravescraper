@@ -265,7 +265,7 @@ static func roof(cells: Array, high: float) -> MultiMeshInstance3D:
 	all.layers = ONLY_RAIN
 	return all
 
-# In every frame: what falls, which way, and how much. ash: how much of what falls is ash, hot: embers rise from the boilers.
+# The weather, in every frame of the game: what falls, which way, and how much. ash: how much of what falls is ash, hot: embers rise from the boilers.
 func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float, hot: bool) -> void:
 	var much := maxf(maxf(now.rain, now.snow * 0.8), 0.35 if hot else 0.0)
 	var pours: float = now.rain * float(not arena.next or not arena.next.visible) # the next floor is a roof
@@ -274,30 +274,32 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 	RenderingServer.global_shader_parameter_set("rain", Vector4(pours, clock, wet, 0))
 	visible = much > 0.02 or ash > 0.01 or not arena.loaded # behind the menu, or the first drop takes 50 ms
 	field.visible = visible
-	if not visible or not is_inside_tree(): # the city is painted once before the city is there
-		return
 	var down: Basis = arena.city.outside.basis # straight down out there, however the player's floor leans (lean.gd)
-	var snows: bool = now.snow > now.rain
 	var rises: bool = hot and now.rain < 0.1
 	var fall := down * (Vector3(wind * 5, -21, wind * 2.5) + gust)
-	var drifts := down * (Vector3(wind * 2.6, 1.1 if rises else -1.5, wind) + gust)
-	var eyes: Camera3D = arena.get_viewport().get_camera_3d()
-	var eye := eyes.global_position if eyes else Vector3.ZERO
-	var ahead := -eyes.global_basis.z if eyes else Vector3.ZERO
-	for what: Array in [["eye", eye], ["ahead", (ahead * Vector3(1, 0, 1)).normalized()], ["fall", fall], ["drifts", drifts], ["amount", much], ["snow", float(snows)], ["ember", float(rises)], ["ash", ash]]:
+	for what: Array in [["fall", fall], ["drifts", down * (Vector3(wind * 2.6, 1.1 if rises else -1.5, wind) + gust)], ["amount", much], ["snow", float(now.snow > now.rain)], ["ember", float(rises)], ["ash", ash]]:
 		falls.set_shader_parameter(what[0], what[1])
+	drop.set_shader_parameter("fall", fall)
+
+# The rain falls around whichever camera looks, also in the player's grave, where the game stands still.
+func _process(delta: float) -> void:
+	var eyes: Camera3D = get_viewport().get_camera_3d()
+	if not visible or not eyes:
+		return
+	var eye := eyes.global_position
+	falls.set_shader_parameter("eye", eye)
+	falls.set_shader_parameter("ahead", (-eyes.global_basis.z * Vector3(1, 0, 1)).normalized())
 	var gun: Node3D = arena.player.gun
-	var held := now.rain * (1 - arena.dry) * float(gun.is_visible_in_tree() and not arena.player.suit) as float
+	var held: float = arena.city.now.rain * (1 - arena.dry) * float(gun.is_visible_in_tree() and not arena.player.suit)
 	falls.set_shader_parameter("gun", Vector4(gun.global_position.x, gun.global_position.y + 0.03, gun.global_position.z, held))
 	falls.set_shader_parameter("muzzle", arena.player.flash_mesh.global_position + Vector3.UP * 0.015)
-	drop.set_shader_parameter("fall", fall)
-	drop.set_shader_parameter("clear", 1.1 if arena.player.suit else 0.6) # nothing falls inside the iron coffin
+	drop.set_shader_parameter("clear", 1.8 if arena.city.is_below() else 1.1 if arena.player.suit else 0.6) # nothing falls before the letters of the menu, or inside the iron coffin
 	due -= delta
 	if due > 0:
 		return
-	due = FRESH if arena.get_tree().get_first_node_in_group("enemies") else FRESH * 3
+	due = FRESH if get_tree().get_first_node_in_group("enemies") else FRESH * 3
 	looked -= due
-	if looked <= 0 and now.rain > 0.1:
+	if looked <= 0 and arena.city.now.rain > 0.1:
 		looked = 1.0
 		drips(eye)
 	field.global_position = eye

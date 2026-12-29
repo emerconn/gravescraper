@@ -257,6 +257,7 @@ func _ready() -> void:
 			for l: Variant in lights:
 				if is_instance_valid(l):
 					l.hide()
+		arena.city.rain.due = 0.0 # the rain's picture from above shows everything, too
 		for i in 2:
 			await get_tree().process_frame
 	all.position.z = -1

@@ -32,4 +32,4 @@ Rain, snow, ash and embers. The user (2026-12-28) wants drops that hit the floor
 ## Pictures
 
 - **A picture needs rain that has fallen and then stands still** (`freezes` in `film.mjs`): the drops are moved by drawing, so 90 frames go by first. Then `speed_scale` is 0, because the engine starts all particles anew in a frame too short to change the particles' age, and `shot` freezes the game with such frames. For a while every picture showed rain that never hit anything, while the rain in the game was right.
-- **The rain goes on in a pause**, like the city behind the menu.
+- **The rain goes on in a pause and follows whichever camera looks** (`_process`), or no rain falls into the grave with the menu. `city.gd` only says what the weather is (`step`).
