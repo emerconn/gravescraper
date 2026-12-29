@@ -4,7 +4,7 @@
 Quick look: check:notes
 Basics and first floors: check:unused report:report settings:settings fps:rules signs:signs start:starts arrival:arrives fps:bot fps:floors fps:high hand:hand2 waydown:ring heap:fights
 Kinds of floors: fps:inside fps:rig fps:hoist mason:pieces mason:past mason:dark bulk:bulk holes:holes holes:doorways holes:upstairs holes:dashes clings:clings clings:stands clings:balls blaze:blaze flush:flush
-Tides, the bell and jobs: bridge:bridge bridge:bridge2 horde:horde rush:rush rush:lies rush:ends rush:turns fps:goals fps:wages derrick:shaft derrick:valves derrick:job derrick:skipped derrick:headroom
+Tides, the bell and jobs: bridge:bridge bridge:bridge2 horde:horde rush:rush rush:lies rush:ends rush:turns fps:goals fps:wages derrick:shaft derrick:valves derrick:job derrick:skipped derrick:headroom slab:slab slab:slab2 slab:slab3
 Guns and attachments: trials:trials2 fps:guns fps:aims fps:gore fps:wares fps:fits fps:bow rope:rope fps:kaboom fps:topple worm:worm worm:throat worm:burst worm:meal freefall:freefall freefall:freefall2 freefall:freefall3
 Your hands and the box: hand:hand arm:arm ride:ride staff:staff box:box carriers:carry fps:noises
 Hanging, flying and dying: edge:ledge hook:hook fps:edge last:dying flight:flight lost:lost
@@ -12,7 +12,7 @@ Crawlers, climbers and falls: crowds:crowds heap:rest heap:heap heap:hunts heap:
 Crows and bosses: coop:amid3 trials:trials fps:fliers fps:drones bosses:ram bosses:hurler bosses:climber bosses:wheel
 Chaos, threads and the phone: trials:trials3 chaos:chaos chaos:seams coop:storm threads:threads tower:tower fps:mech overboard:overboard edge:ledge2
 The way down: waydown:down1 waydown:down2 waydown:down3 waydown:real waydown:trouble waydown:again last:dying2
-Friends in tides and bells: coop:tides coop:called coop:bells rush:bell coop:bang coop:hoisted coop:plunge
+Friends in tides and bells: coop:tides coop:called coop:bells rush:bell coop:bang coop:hoisted coop:plunge coop:crushed coop:crushed2
 Friends see the same: coop:bridges coop:shows coop:walls coop:chiefs coop:haunted coop:leftovers coop:unfound
 Friends go down: coop:down coop:heirs coop:fallen coop:owed coop:hangs
 Friends join late: coop:join coop:gathers coop:parts coop:deserted coop:picks coop:flown coop:late coop:amid coop:amid2 coop:alone coop:hosts check:routers

@@ -701,7 +701,7 @@ func with_boots(a, p) -> void:
 func onto_a_wall(a, p) -> void:
 	var wrong := []
 	var tops := {rail = 0, shaft = 0, wall = 0}
-	for n: int in [4, 8, 14]:
+	for n: int in [4, 11, 14]:
 		a.go_to_floor(n)
 		a.timer = INF
 		a.to_spawn = 5

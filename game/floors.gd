@@ -17,6 +17,8 @@ const GRAVES := 60 # one for every so many open cells
 const COURSE := ["open", "inside", "rig", "inside"] # the shells of the floors before each boss. The first floors go in this order, later floors in any
 const HOIST := 7 # the first floor that hangs from a crane, in every run (crane.gd)
 const HOISTS := 0.45 # and how many of the open floors above the second boss do
+const SLAB := 8 # the first floor on which the next floor hangs over the player on chains (slab.gd), in half of all towers
+const SLABS := 0.45 # and how many of the open floors above the second boss do
 const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95} # walls and shafts take up a lot of the room
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which dressing.gd builders to use. Each theme has two separate colours, so the player knows
@@ -102,6 +104,12 @@ static func turn_of(tower: int, floor_number: int) -> Array:
 	var i := (floor_number - 1) % Arena.BOSS_EVERY
 	if i >= COURSE.size():
 		return ["open", 0]
+	var shells := course(tower, block)
+	var more := course(tower, block_of(HOIST)).count(shells[i]) - COURSE.count(shells[i]) if block > block_of(HOIST) else 0 # what that block had more or less of
+	return [shells[i], block * COURSE.count(shells[i]) + more + shells.slice(0, i).count(shells[i])]
+
+# The shells of the four floors before a boss.
+static func course(tower: int, block: int) -> Array:
 	var key := Vector2i(tower, block)
 	if key not in courses:
 		courses[key] = COURSE if block == 0 else shuffled(COURSE.duplicate(), "%d course %d" % [tower, block])
@@ -110,9 +118,10 @@ static func turn_of(tower: int, floor_number: int) -> Array:
 			turns[turns.find("open")] = turns[(HOIST - 1) % Arena.BOSS_EVERY]
 			turns[(HOIST - 1) % Arena.BOSS_EVERY] = "open"
 			turns[turns.rfind("inside")] = "open" # and one more floor in the open after the crane, where the tower next door falls (bridge.gd)
-	var shells: Array = courses[key]
-	var more: int = {open = 1, inside = -1}.get(shells[i], 0) * int(block > block_of(HOIST)) # what that block had more or less of
-	return [shells[i], block * COURSE.count(shells[i]) + more + shells.slice(0, i).count(shells[i])]
+			if has_slab(tower): # that is the floor before the boss then, and the floor under the slab lies in the open as well
+				turns[(SLAB - 1) % Arena.BOSS_EVERY] = "open"
+				turns[SLAB % Arena.BOSS_EVERY] = "open"
+	return courses[key]
 
 # An item from the list, a different item each turn until all have been used, and never the same twice in a row.
 static func take_turns(list: Array, turn: int, key: String) -> Variant:
@@ -183,6 +192,24 @@ static func hoisted(tower: int, floor_number: int) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/hoist" % [tower, floor_number])
 	return turn_of(tower, floor_number)[0] == "open" and rng.randf() < HOISTS
+
+# Whether the next floor hangs over this one on chains (slab.gd): only out in the open, never under a boss's floor, with the crane or on a rig.
+static func slabbed(tower: int, floor_number: int) -> bool:
+	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or shell(tower, floor_number) != "open" or "crane" in [plan_of(tower, floor_number), plan_of(tower, floor_number + 1)]:
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d/%d/chains" % [tower, floor_number])
+	return has_slab(tower) if floor_number == SLAB else rng.randf() < SLABS
+
+static func has_slab(tower: int) -> bool:
+	return hash("%d slab" % tower) % 2 == 0
+
+# The first floor of this tower under a slab. For the console and the tests.
+static func slab_floor(tower: int) -> int:
+	var n := SLAB
+	while not slabbed(tower, n) and n < 99:
+		n += 1
+	return n
 
 # Some floors everybody has to meet, so there's only one way up to such a floor.
 static func one_way(floor_number: int) -> bool:

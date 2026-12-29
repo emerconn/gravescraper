@@ -567,11 +567,11 @@ func where_bells_hang() -> void:
 	var wrong := []
 	var far := 0
 	var floors := 0
-	for of: Array in [[1, 1], [2, 1], [3, 2], [1, 3], [2, 3], [3, 3], [4, 6], [4, 7], [2, 8], [3, 8], [4, 9], [2, 9], [3, 9], [3, 11], [5, 13], [5, 14], [3, 14], [1, 16], [3, 16], [6, 7], [7, 8], [8, 9], [9, 11]]:
+	for of: Array in [[1, 1], [2, 1], [3, 2], [1, 3], [2, 3], [3, 3], [4, 6], [4, 7], [2, 8], [3, 8], [4, 9], [2, 9], [3, 9], [3, 11], [5, 13], [5, 14], [3, 14], [1, 16], [3, 16], [6, 7], [7, 8], [8, 9], [9, 11], [2, 6], [4, 11], [6, 11], [7, 13], [9, 14], [8, 12], [5, 17]]:
 		a.tower_seed = of[0]
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
-		if of[1] % 5 == 0 or a.Goals.of(of[0], of[1]) or a.Floors.plan_of(of[0], of[1]) == "crane":
+		if of[1] % 5 == 0 or a.Goals.of(of[0], of[1]) or a.Floors.plan_of(of[0], of[1]) == "crane" or a.Floors.slabbed(of[0], of[1]):
 			continue
 		clear(a)
 		a.go_to_floor(of[1])
@@ -595,11 +595,12 @@ func bells() -> void:
 	var a: Node3D = await new_game()
 	var R = a.rush
 	var p = a.player
-	a.tower_seed = 3
-	a.Floors.made.clear()
+	var tower: int = range(1, 400).filter(func(t: int) -> bool: return a.Floors.shell(t, 16) == "open" and a.Rush.Bell.hangs(t, 16))[0]
 	p.god = true
 	var fresh := func() -> void:
 		clear(a)
+		a.tower_seed = tower
+		a.Floors.made.clear()
 		a.go_to_floor(16)
 		a.timer = INF
 		a.rest.risen = true # what lies about doesn't hold up the end
@@ -738,8 +739,6 @@ func bells() -> void:
 	check(R.bell.dumb and a.to_spawn > 0, "and then ringing the bell is too late")
 	p.position = R.bell.under() + R.bell.global_basis.z * 1.5
 	check("TOO LATE" in R.bell.prompt() and R.bell.details().is_empty(), "the tag tells the player so, and nothing about coffins yet")
-	a.tower_seed = 3
-	a.Floors.made.clear()
 	# With a KABOOM on the way
 	await fresh.call()
 	a.timer = 0.0

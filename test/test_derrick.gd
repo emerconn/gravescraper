@@ -147,7 +147,7 @@ func valves() -> void:
 	var tight := []
 	var many := 0
 	var least := INF
-	for k in 200:
+	for k in 300:
 		if many >= 40:
 			break
 		var tower: int = 3 + k * 2477
@@ -193,7 +193,7 @@ func job() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
 	p.god = true
-	for of: Array in [[5, 3], [1, 8]]:
+	for of: Array in [[5, 3], [1, 11]]:
 		await up_to(a, of[0], of[1])
 		var g = a.goal
 		var d = a.rig.derrick

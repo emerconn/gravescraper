@@ -61,7 +61,7 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
 
@@ -238,6 +238,7 @@ func run(line: String) -> String:
 		"tip": return do_tip(number)
 		"burn": return do_burn()
 		"worm": return arena.worm.calls() if words.size() < 2 else do_floor(arena.worm.next_one())
+		"slab": return do_slab(number)
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
 		"bridge": return do_bridge()
 		"freefall": return "The floor breaks in some five seconds" if arena.freefall.goes() else "Not here, and not now. The player has to stand on a floor with no other floor overhead."
@@ -268,6 +269,12 @@ func run(line: String) -> String:
 		"clear": return do_clear()
 		"tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above": return arena.rush.cheat(words[0])
 	return "No such command. Type help."
+
+# Breaks so many locks of the slab over the player, or goes to a floor under a slab first.
+func do_slab(number: int) -> String:
+	if not arena.slab:
+		do_floor(arena.Floors.slab_floor(arena.tower_seed))
+	return arena.slab.cheat(number) if arena.slab else "No floor hangs here"
 
 func do_god() -> String:
 	var p = arena.player

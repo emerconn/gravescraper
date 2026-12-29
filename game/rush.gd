@@ -1018,6 +1018,8 @@ func show_breath(delta: float) -> void:
 		gloom = 0.55
 	elif arena.rest.looms():
 		gloom = 0.6
+	elif arena.slab and arena.slab.is_falling(): # and the light under the hole shines all the more
+		gloom = 0.85
 	var was := dusk
 	dusk = move_toward(dusk, gloom, delta * (0.42 if gloom > dusk else 0.6))
 	looks -= delta

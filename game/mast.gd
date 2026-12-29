@@ -68,11 +68,11 @@ static func looks_ahead(from: Node3D) -> void:
 		elif is_instance_valid(from.mast):
 			from.mast.goes = true
 
-# The floor under floor n whose crane still stands beside floor n, or 0. The same for all friends, also for a friend who comes late.
+# The floor under floor n whose crane still stands beside floor n, or 0. No crane stands where the next floor hangs over the player (slab.gd). The same for all friends, also for a friend who comes late.
 static func still_up(tower: int, n: int) -> int:
 	for k in range(n - 1, maxi(n - 1 - LASTS, 0), -1):
 		if Floors.plan_of(tower, k) == "crane":
-			return 0 if range(k + 1, n + 1).any(func(m: int) -> bool: return m % Arena.BOSS_EVERY == 0 or in_the_way(tower, k, m + 1)) else k
+			return 0 if range(k + 1, n + 1).any(func(m: int) -> bool: return m % Arena.BOSS_EVERY == 0 or Floors.slabbed(tower, m) or in_the_way(tower, k, m + 1)) else k
 	return 0
 
 # --- Where there is room ---

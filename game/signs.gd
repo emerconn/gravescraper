@@ -37,6 +37,7 @@ const TAGS := {
 }
 const ARROWS := {
 	out = NOW, # the tower comes down
+	light = NOW, # the slab comes down
 	goal = WAY,
 	chain = WAY,
 	gun = WAY, # yours, in the machine
@@ -47,6 +48,7 @@ const ARROWS := {
 	staff = NICE, # a dead necromancer's
 	gather = NICE,
 	bell = NICE,
+	lock = NICE, # of the slab over the player
 }
 # Texts that explain something: how many times the player sees the text, and for how many seconds at most.
 const TEACHES := {
@@ -292,6 +294,13 @@ func arrow_out() -> Array:
 
 func arrow_goal() -> Array:
 	return pointed(arena.goal.next_place(), hud.AMBER) if arena.goal else []
+
+func arrow_light() -> Array: # there the slab crushes nobody
+	return at_least(["RUN TO THE LIGHT", arena.slab.safe_place(), hud.BONE, 2.0]) if arena.slab and arena.slab.is_falling() else []
+
+func arrow_lock() -> Array: # until the player has broken a lock or two
+	var to: Variant = arena.slab.next_lock() if arena.slab and hud.learnt("slab") < 3 else null
+	return ["SHOOT THE LOCK", to, hud.AMBER, 3.0] if to else []
 
 func arrow_chain() -> Array:
 	return pointed(arena.crane.next_place(), hud.AMBER) if arena.crane and not arena.goal else []

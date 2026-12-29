@@ -85,7 +85,7 @@ func meets(speed: Vector3, wide: float, delta: float) -> Array:
 
 # Too near, because the enemy moved there, or something pushed the enemy: the enemy moves back, and never the player.
 func parts(e: Node3D, out: Vector3, deep: float, delta: float) -> void:
-	if e.lives_here() and e.frozen <= 0 and not e.giant and not e.stake and e.kind != "gargoyle":
+	if e.lives_here() and e.can_process() and e.frozen <= 0 and not e.giant and not e.stake and e.kind != "gargoyle":
 		e.move_and_collide(-out * minf(deep, 2.5 * delta))
 
 # The enemy is falling already, or dead on both feet: the enemy goes on ahead, and only holds up the player for as long as the fall takes. What's

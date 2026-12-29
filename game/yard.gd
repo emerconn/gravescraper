@@ -35,6 +35,8 @@ func open_market(left := -1) -> void:
 	if picks:
 		deal_coffins()
 	market.clear()
+	if arena.slab and arena.slab.is_down(): # the stands are under the slab, and there's only room for the coffins
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/market" % [arena.tower_seed, arena.wave])
 	var stands := ["gun", "ammo", "heal", "bench"]
@@ -73,7 +75,7 @@ func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -
 	new_shop.item = item
 	new_shop.position = at
 	new_shop.rotation.y = turn
-	arena.level.add_child(new_shop)
+	(arena.level if not arena.slab or not arena.slab.is_down() else arena.slab.pit).add_child(new_shop)
 	new_shop.rise(delay)
 	return new_shop
 
@@ -91,7 +93,7 @@ func deal_coffins() -> void:
 	var dealt := Perks.deal(arena.player.perks, 3, rng)
 	for i in dealt.size():
 		var off := i - (dealt.size() - 1) / 2.0
-		var place := beside_stairs(ALTAR.x + off * 1.42, ALTAR.y - absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
+		var place: Array = arena.slab.niche(off) if arena.slab and arena.slab.is_down() else beside_stairs(ALTAR.x + off * 1.42, ALTAR.y - absf(off) * 0.42, off * 0.44) # the outer coffins look at the same place as the middle coffin
 		var at: Vector3 = place[0]
 		coffins.append(stand("coffin", dealt[i], at, place[1], 0.5 + i * 0.3 if deals == 1 else 0.9 + i * 0.15))
 		arena.grid.set_point_solid(arena.cell_of(at))

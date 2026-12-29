@@ -547,7 +547,7 @@ func hangs_well() -> void:
 	check(clubs >= 20 and wrong.is_empty(), "%d nightclubs have mirror balls over open floor, so many each: %s %s" % [clubs, many, wrong.slice(0, 6)])
 
 func balls(a) -> void:
-	await goes_to(a, 349161, 6)
+	await goes_to(a, 311, 6)
 	var disco: Node3D = a.shell.disco
 	var all: Array = disco.balls
 	check(not all.is_empty() and all.all(func(b: Dictionary) -> bool: return a.shell.lamps.all(func(l: Dictionary) -> bool: return l.at.distance_to(b.at) > 3)), "%d balls hang in the club, and no lamp close by" % all.size())
@@ -603,7 +603,7 @@ func balls(a) -> void:
 	check(not is_instance_valid(e) or e.health < health, "and hurts the enemy below")
 	check(disco.fallen() == [b.cell] and a.shell.broken()[5] == [b.cell], "a friend who comes later hears of the ball")
 	clear(a)
-	await goes_to(a, 349161, 6)
+	await goes_to(a, 311, 6)
 	disco = a.shell.disco
 	b = disco.balls[0]
 	await frames(60)

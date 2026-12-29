@@ -3596,7 +3596,7 @@ func topples() -> void:
 	var a: Node3D = await new_game(true)
 	var p = a.player
 	var fall = a.city.topple
-	var n := 8 # out in the open and without a job
+	var n := 9 # out in the open and without a job, and no slab hangs over the player
 	a.tower_seed = range(1, 400).filter(func(t: int) -> bool: return not a.Floors.is_inside(t, n) and not a.Floors.hoisted(t, n) and a.Goals.of(t, n) == "")[0]
 	a.go_to_floor(n)
 	p.god = false
@@ -4065,7 +4065,7 @@ func gargoyles() -> void:
 	await frames(150)
 	check(a.alive == 1, "a KABOOM takes the gargoyle along")
 	# The gargoyle never keeps a floor from ending: the gargoyle comes for the player wherever the player stands and looks
-	for n: int in [11, 13, 14, 16]:
+	for n: int in [12, 13, 14, 16]:
 		a.go_to_floor(n)
 		a.timer = INF
 		await frames(5)

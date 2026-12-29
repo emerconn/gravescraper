@@ -34,6 +34,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - Enemies come in tides. Or ring the bell yourself and have all enemies at once, for one more coffin.
 - A cleared floor brings three coffins by the stairs, each with an upgrade: one is free. Every fifth floor has a boss.
 - Floor 7 hangs from a crane on four chains, and leans to where the weight is. Two of the chains are yours to shoot.
+- Over some floors from floor 8 on the next floor hangs on four chains. Shoot three of the glowing locks and run into the light: the whole floor comes down and crushes everything else.
 - A dead boss leaves a bell. Hit the bell twice and the tower comes down, with you running ahead of the collapse, down to your own grave. That is the way to win.
 
 **The fight**

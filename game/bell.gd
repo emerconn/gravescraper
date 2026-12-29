@@ -58,7 +58,7 @@ var ranked := 0 # and in which step that was
 
 # Whether a floor has one.
 static func hangs(tower: int, n: int) -> bool:
-	return n % Arena.BOSS_EVERY != 0 and not Arena.Goals.of(tower, n) and Floors.plan_of(tower, n) != "crane"
+	return n % Arena.BOSS_EVERY != 0 and not Arena.Goals.of(tower, n) and Floors.plan_of(tower, n) != "crane" and not Floors.slabbed(tower, n)
 
 # Hangs the bell up, where the player sees the bell when the player comes. Takes the bell's cell.
 static func hang(from: Node3D, root: Node3D, plan: Dictionary, n: int, taken: Dictionary) -> void:

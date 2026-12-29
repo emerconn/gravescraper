@@ -931,6 +931,8 @@ func bullet(at: Vector3, much: float, way: Vector3) -> void:
 	if arena.upstairs(at): # the next floor, from the stairs
 		arena.up_there("holes", "bullet", [at, much, way])
 		return
+	if at.y > arena.level.global_position.y + Arena.FLOOR_H: # what hangs over the player (slab.gd)
+		return
 	arena.blaze.knocks(at)
 	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
 	var cell := cell_at(here)

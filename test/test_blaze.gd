@@ -13,7 +13,7 @@ func _initialize() -> void:
 func floor_of(theme: String, weathers: Array) -> Array:
 	for tower_seed in range(1, 200):
 		for n in [2, 3, 4, 6, 7, 8, 9, 11, 12, 13]:
-			if Floors.theme(tower_seed, n).name == theme and Floors.weather(tower_seed, n) in weathers and Floors.generate(tower_seed, n).values().count("c") >= 3:
+			if Floors.theme(tower_seed, n).name == theme and Floors.weather(tower_seed, n) in weathers and Floors.generate(tower_seed, n).values().count("c") >= 6:
 				return [tower_seed, n]
 	return []
 

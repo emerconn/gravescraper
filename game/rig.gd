@@ -492,7 +492,7 @@ func grating(root: Node3D, at: Vector2i, level: int, here: Dictionary) -> void:
 	var lengthwise := (at.x + at.y) % 2 == 0
 	for k in 8:
 		var by := -0.875 + k * 0.25
-		add(Vector3(1.98, 0.05, 0.09) if lengthwise else Vector3(0.09, 0.05, 1.98), c + (Vector3(0, -0.03, by) if lengthwise else Vector3(by, -0.03, 0)), STEEL[(k + at.x) % 3])
+		add(Vector3(1.98, 0.05, 0.094) if lengthwise else Vector3(0.094, 0.05, 1.98), c + (Vector3(0, -0.03, by) if lengthwise else Vector3(by, -0.03, 0)), STEEL[(k + at.x) % 3])
 	for side: float in [-0.94, 0.94]:
 		add(Vector3(0.1, 0.16, 2), c + Vector3(side, -0.1, 0), "2a2e32")
 	for way in Floors.WAYS:

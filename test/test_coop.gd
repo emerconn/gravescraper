@@ -1069,8 +1069,8 @@ func walls() -> void:
 # Each player shuts a valve, and the derrick falls for both.
 func rig_blows() -> void:
 	if who == 0:
-		a.go_to_floor(8)
-	check(await until(func() -> bool: return a.wave == 8 and a.goal != null and a.goal.valves != null, 10), "both are on a rig with a derrick")
+		a.go_to_floor(11)
+	check(await until(func() -> bool: return a.wave == 11 and a.goal != null and a.goal.valves != null, 10), "both are on a rig with a derrick")
 	a.timer = INF
 	a.to_spawn = 0
 	await wait(1)
@@ -1469,6 +1469,80 @@ func hoisted() -> void:
 	check(await until(func() -> bool: return a.next != null and c.mood == "down", 26), "and the next floor comes for both")
 	check(a.mast.winch != null and a.mast.winch.is_clear(), "with the chains out of the way for both")
 	await wait(2)
+
+# The next floor comes down on both players (slab.gd): ONE stands in the light, and TWO, who shot the locks, doesn't.
+func crushed() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	var n: int = a.Floors.slab_floor(a.tower_seed)
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.slab != null and not a.slab.tasks, 20), "both are under the slab")
+	a.timer = INF
+	a.to_spawn = 5
+	var s = a.slab
+	s.cheat(0)
+	var light := Vector3(s.well.get_center().x, a.floor_y(n) + 0.05, s.well.get_center().y)
+	await all_at("the slab hangs")
+	if who == 1: # the player who doesn't lead shoots
+		for k in 2:
+			for shot in 4:
+				a.wears_down(s.chains[k].body, s.chains[k].body.global_position, 200)
+				await wait(0.15)
+	check(await until(func() -> bool: return s.gone == [0, 1], 6), "TWO shoots two locks, and the locks are gone for both (%s)" % [s.gone])
+	var free: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and not s.in_light(a.cell_center(c.x, c.y), 2.0) and s.in_light(a.cell_center(c.x, c.y), 9.0))
+	if who == 0:
+		for k in 6:
+			put(["walker", "runner"][k % 2], a.cell_center(free[k * 5].x, free[k * 5].y) + Vector3.UP * a.floor_y(n), k % 2)
+		put("walker", light + Vector3(0, 0, 3), 0)
+		for e in get_nodes_in_group("enemies"): # or the enemies walk into the light
+			e.speed = 0.0
+	a.player.position = light if who == 0 else a.cell_center(free[-1].x, free[-1].y) + Vector3.UP * (a.floor_y(n) + 0.05)
+	a.player.velocity = Vector3.ZERO
+	await wait(1.0)
+	for e in get_nodes_in_group("enemies"):
+		e.speed = 0.0
+	await all_at("the enemies stand there")
+	a.player.god = false
+	a.player.health = a.player.max_health
+	var cash: int = a.cash
+	if who == 1:
+		for shot in 4:
+			a.wears_down(s.chains[2].body, s.chains[2].body.global_position, 200)
+			await wait(0.1)
+	check(await until(func() -> bool: return s.mood == "falls", 4), "the third lock goes for both")
+	check(await until(func() -> bool: return s.is_down(), 6), "and the slab comes down for both")
+	a.player.god = true
+	await wait(1.2)
+	check(a.player.down == (who == 1) and not a.over, "ONE stands in the hole, and TWO is down")
+	check(who == 0 or absf(a.player.position.y - a.floor_y(n + 1)) < 0.6 and not s.in_light(a.player.position), "TWO lies on top, beside the hole")
+	check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "six enemies are crushed for both, and one enemy lives (%d)" % a.coop.roll.size())
+	check(a.cash - cash >= 6 * 20, "and both are paid ($%d)" % (a.cash - cash))
+	await same("after the blow")
+	if who == 0:
+		a.timer = 0.0
+		a.slay_all()
+	check(await until(func() -> bool: return a.next != null and not a.yard.coffins.is_empty() and not a.player.down, 8), "the floor is cleared for both, with coffins in the hole, and TWO is up again")
+	await all_at("the way is open")
+	a.player.position = Vector3(light.x + who * 1.5 - 0.7, a.floor_y(n + 1) + 0.1, light.z - 8.0)
+	check(await until(func() -> bool: return a.wave == n + 1 and a.slab == null, 12), "and the next floor begins for both")
+	await wait(2.5)
+	check(get_nodes_in_group("under_floor").is_empty(), "the hole is closed")
+
+# A friend comes while a lock is gone, and when the slab lies there.
+func crushed2() -> void:
+	await friends_join([
+		["a lock is gone", under_slab(), func() -> void:
+			a.slab.cheat(1)
+			await wait(0.5)],
+		["the slab lies there", under_slab(), func() -> void:
+			a.slab.cheat(0)
+			var e = put("walker", Vector3(a.slab.well.get_center().x, a.floor_y(a.wave), a.slab.well.get_center().y + 2), 0)
+			e.speed = 0.0
+			a.slab.cheat(3)
+			await until(func() -> bool: return a.slab.is_down(), 8)
+			await wait(2)]])
 
 func leans(at: String) -> void:
 	var f := FileAccess.open(notes + "/%d.lean %s" % [who, at], FileAccess.WRITE)
@@ -4609,7 +4683,7 @@ func with_room(n: int) -> int:
 	return n
 
 func plain(n: int) -> int:
-	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) == "crane":
+	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) == "crane" or load("res://game/floors.gd").slabbed(1, n):
 		n += 1
 	return n
 
@@ -4618,6 +4692,9 @@ func with_goal(what: String, crate := "") -> int:
 	while a_goal(n) != what or crate and load("res://game/floors.gd").theme(1, n).crate != crate:
 		n += 1
 	return n
+
+func under_slab() -> int:
+	return load("res://game/floors.gd").slab_floor(1)
 
 func a_goal(n: int) -> String:
 	return load("res://game/goals.gd").of(1, n)
@@ -4755,6 +4832,7 @@ func whole_game() -> Dictionary:
 		derrick = [a.rig.derrick.is_down(), a.level.get_meta("wrecks", []).size()] if a.rig and a.rig.derrick else [],
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
+		slab = [a.slab.mood, a.slab.gone, a.slab.chains.map(func(x: Dictionary) -> bool: return x.left > 0)] if a.slab else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
 		wrecked = broken_on(a.holes, a.map, a.shell).slice(1), antennas = tags.filter(func(t: int) -> bool: return c.roll[t].kind == "climber").map(func(t: int) -> Array: return [c.roll[t].antenna.stage, c.roll[t].antenna.rounds]),
 		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.yard.picks if a.next else 0,

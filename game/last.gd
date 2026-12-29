@@ -1935,6 +1935,8 @@ func writes_down() -> void:
 		settled[n] = arena.yard.picks if arena.next else settled[n]
 		return
 	owed[n] = {left = arena.alive + arena.still_to_come()}
+	if arena.slab:
+		owed[n].slab = arena.slab.gone.duplicate()
 	if n % Arena.BOSS_EVERY == 0:
 		var chief: Variant = arena.boss
 		owed[n].boss = float(chief.health) / chief.max_health if is_instance_valid(chief) and chief.health > 0 else 1.0 if arena.boss_due else 0.0

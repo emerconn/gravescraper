@@ -21,7 +21,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 ## Run suites
 
-- **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot without a window, in Docker, on a copy of the project.
+- **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot in Docker, on a copy of the project.
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script explain `--`.
 - **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about three minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites.
 - **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, and with `wait` at the end. The log has one fold for each suite, and `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
@@ -45,7 +45,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **On a busy machine the game is slower than the clock**, because a frame counts for 133 ms at most. So bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames, and look for the body you mean instead of counting bodies.
 - **Other threads do nothing in suites** except in `threads`, because suites count frames.
 - **Ask `is_instance_valid` first** about every enemy that may be gone: calling a freed object kills even the debug engine.
-- **Shooting at a zombie on the wall while the player leans out:** `aim` turns the player to the wall and takes the player back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there, so kill a zombie far from the hanging zombies.
+- **Shooting at a zombie on the wall:** `aim` takes a player who leans out back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there.
 - **Go after the enemy** (`goes_after`): a shotgun throws a gargoyle 20 metres away or behind a wall, and from there not one of 60 shots kills.
 - **Every loop that waits needs an end**, or the test looks like a game that hangs.
 - **Measure free room with the body** (`test_move`), not with rays: rays look over a ledge as high as a hand, and the bot walked against the ledge.
@@ -81,6 +81,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2` | `test_bridge.gd` | The fallen skyscraper |
+| `slab`, `slab2`, `slab3` | `test_slab.gd` | The next floor crushes the crowd, or comes down in peace |
 | `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing, not even blood, hangs in the air. Mirror balls |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
@@ -93,8 +94,8 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
-| `storm`, `amid3` | `test_coop.gd` | Three break everything at once over a bad line. A friend joins amid lightning and holes |
-| `hoisted`, `plunge`, `tides`, `called`, `bridges` | `test_coop.gd` | The crane, tides, bell and bridge, the same for all |
+| `storm`, `amid3` | `test_coop.gd` | Three break everything over a bad line. A friend joins amid lightning and holes |
+| `hoisted`, `plunge`, `crushed`, `crushed2`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
 | `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
@@ -107,7 +108,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 | File | What the file does |
 |---|---|
-| `test/test_chaos.gd` | `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. After a big change run some dozens of seeds. |
+| `test/test_chaos.gd` | `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. |
 | `test/check_notes.mjs` | Every script has a note, notes and lines are short, every suite has a group. With file names: which note to read. |
 | `scripts/note_hint.mjs` | The hint for Claude Code after a command: which note belongs to the script. Started by `.claude/settings.json`, once in two hours for each note and helper. |
 | `test/check_words.mjs` | Nouns only: fails on every pronoun in a comment, note, test message or text of the game, and on a commit without a word like `feat:` ([releases](releases.md)). Fix the text, never the check. |

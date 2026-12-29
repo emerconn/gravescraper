@@ -97,13 +97,13 @@ static func may_lead_to(tower: int, n: int) -> bool:
 	return n % Arena.BOSS_EVERY != 0 and Arena.Floors.shell(tower, n) != "rig" and not Arena.Floors.hoisted(tower, n)
 
 static func may_have(tower: int, n: int) -> bool:
-	return n % Arena.BOSS_EVERY != 0 and Arena.Floors.shell(tower, n) != "rig" and not Arena.Floors.hoisted(tower, n) and Arena.Goals.of(tower, n) == "" and Arena.Floors.twist_of(n) not in ["blackout", "crowd"]
+	return n % Arena.BOSS_EVERY != 0 and Arena.Floors.shell(tower, n) != "rig" and not Arena.Floors.hoisted(tower, n) and Arena.Goals.of(tower, n) == "" and not Arena.Floors.slabbed(tower, n) and Arena.Floors.twist_of(n) not in ["blackout", "crowd"]
 
 # A floor begins (`given` in arena.gd).
 func begin() -> void:
 	stops()
 	left = 0
-	if not is_due(arena.tower_seed, arena.wave) or arena.goal or arena.rig or arena.crane or arena.boss_due or arena.is_dark() or arena.to_spawn <= 0:
+	if not is_due(arena.tower_seed, arena.wave) or arena.goal or arena.rig or arena.crane or arena.slab or arena.boss_due or arena.is_dark() or arena.to_spawn <= 0:
 		return
 	var before: Array = made.get(arena.wave, [0, 0])
 	left = 2 + hash([arena.tower_seed, arena.wave, "passes"]) % 3 - before[0]
@@ -883,7 +883,7 @@ func next_one() -> int:
 
 # The worm comes now, on whatever floor.
 func calls() -> String:
-	if arena.wave < 1 or arena.next or arena.crane or arena.rig or mood:
+	if arena.wave < 1 or arena.next or arena.crane or arena.slab or arena.rig or mood:
 		return "Not here, and not now"
 	if full == 1 or left <= 0:
 		awakes(0)

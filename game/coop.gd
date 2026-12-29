@@ -965,6 +965,9 @@ func hear(from: int, what: String, v: Array) -> void:
 		"fell", "torn": hear_fell(what, v)
 		"worm": arena.worm.hear(from, v)
 		"lean", "chain", "chain_goes", "rail", "loosens", "crane_home": hear_crane(what, v)
+		"lock", "lock_goes": # of the slab over the player (slab.gd)
+			if v and v[0] is int and arena.slab and arena.slab.number == v[0]:
+				arena.slab.hear(what, v)
 		"hangs": hear_hangs(from, v)
 		"wrist": hear_wrist(from, v)
 		"all_fall": hear_all_fall(v)
@@ -1974,6 +1977,8 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 	elif how & FELL and arena.crane and arena.crane.falling: # and so does a corner that drops: one of you was the bait and the other shot the chain
 		arena.crane.goes_down()
 		arena.pay(e, e.points)
+	elif arena.slab and arena.slab.is_on(): # and so does the next floor that crushes a crowd (slab.gd)
+		arena.pay(e, e.points)
 	arena.quiet = true
 	e.follows = true
 	if not mine(e):
@@ -2061,7 +2066,7 @@ func state() -> Dictionary:
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else -1.0, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		worm = arena.worm.state(), rush = arena.rush.state(), ropes = arena.ropes.state(), above = arena.rush.above.state(),
-		wrecked = arena.holes.all_broken(), up_there = arena.up_there("holes", "all_broken") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], broke = arena.freefall.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
+		wrecked = arena.holes.all_broken(), up_there = arena.up_there("holes", "all_broken") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], broke = arena.freefall.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], slab = arena.slab.about() if arena.slab and arena.slab.mood in arena.Slab.MOODS else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How a zombie comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
@@ -2172,6 +2177,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.crane.catch_up(s.crane)
 	for rope: Variant in s.ropes.slice(0, 8) if s.get("ropes") is Array else []:
 		arena.ropes.hear(from, ["rope", rope])
+	if s.get("slab") is Array:
+		arena.Slab.joins(arena, s.slab)
 	if s.get("rush") is Dictionary:
 		arena.rush.won = s.rush.get("won") is bool and s.rush.won # one more coffin, for you as well
 	if s.cleared and not arena.next:

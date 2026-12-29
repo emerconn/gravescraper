@@ -378,7 +378,7 @@ func wall_tank(at: Vector3, sides: Array) -> void:
 			0: # the fire
 				add(flat(0.99, 0.8, 0.17, turned), face - way * 0.045 + Vector3.UP * 0.8, paint("1c1815", 0.5))
 				for k in 4:
-					add(flat(0.12, 0.5, 0.03, turned), face + way * 0.05 + Vector3.UP * 0.8 + aside(-0.33 + k * 0.22, turned), lit("ff7a20", 3.2))
+					add(flat(0.125, 0.5, 0.03, turned), face + way * 0.05 + Vector3.UP * 0.8 + aside(-0.33 + k * 0.22, turned), lit("ff7a20", 3.2))
 			1: # a valve
 				add(flat(0.07, 0.07, 0.24, turned), face + Vector3.UP * 1.5, paint("2c2622", 0.6)) # the axle
 				add(flat(0.5, 0.09, 0.06, turned), face + way * 0.12 + Vector3.UP * 1.5, paint("a8781c"))

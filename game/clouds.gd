@@ -127,8 +127,8 @@ func step(delta: float, lamp: Color, shines: float) -> void:
 	s.set_shader_parameter("stands", stands)
 	torn = move_toward(torn, float(arena.goal != null and arena.goal.bridge != null and arena.goal.bridge.t >= 0), delta * 0.3)
 	s.set_shader_parameter("gaps", maxf(lerpf(GAPS, 0.0, clampf(stands / 54, 0, 1)), maxf(city.topple.opens, smoothstep(0, 1, torn)) * 0.95)) # a falling tower tears the sea open
-	opens = move_toward(opens, float((arena.crane != null or arena.next != null and arena.Floors.plan_of(arena.tower_seed, arena.wave + 1) == "crane") and stands < LEVEL), delta * 0.5)
-	var middle_of: Vector3 = arena.crane.middle if arena.crane else arena.player.position
+	opens = move_toward(opens, float((arena.crane != null or arena.slab != null or arena.next != null and arena.Floors.plan_of(arena.tower_seed, arena.wave + 1) == "crane") and stands < LEVEL), delta * 0.5)
+	var middle_of: Vector3 = arena.crane.middle if arena.crane else arena.slab.middle if arena.slab else arena.player.position
 	s.set_shader_parameter("crane", Vector3(middle_of.x, middle_of.z, opens))
 	s.set_shader_parameter("lamp", Vector3(lamp.r, lamp.g, lamp.b))
 	s.set_shader_parameter("shines", shines)

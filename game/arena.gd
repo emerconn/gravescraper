@@ -51,6 +51,7 @@ const Carrier := preload("res://game/carrier.gd")
 const Lean := preload("res://game/lean.gd")
 const Crane := preload("res://game/crane.gd")
 const Mast := preload("res://game/mast.gd")
+const Slab := preload("res://game/slab.gd")
 const Net := preload("res://game/net.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
@@ -151,6 +152,7 @@ var goal: Goals # what this floor wants from you besides killing everybody, or n
 var rig: Rig # what makes the floor an oil rig, or null
 var carriers := Carrier.new() # which enemies bring an item, and which brought items lie about
 var crane: Crane # the crane that the floor hangs from, or null
+var slab: Slab # the next floor that hangs over this one as a weapon, or null
 var mast: Node3D # and the crane's mast, from the floor before to the floor after the crane floor, or null
 var lean := Lean.new(self) # how far the floor leans, and which way
 var rest: Rest # what becomes of everything you shoot off
@@ -393,8 +395,10 @@ func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false, wa
 	if chain:
 		wears_down(shot.what, shot.end, damage)
 
-# What the player aims or strikes has met something that wears down: a chain of the crane, a gas pipe on the bridge.
+# What the player aims or strikes has met something that wears down: a chain of the crane, a lock of the slab, a gas pipe on the bridge.
 func wears_down(what: Object, at: Vector3, damage: float) -> void:
+	if slab:
+		slab.shot(what, at, damage)
 	if crane:
 		crane.shot(what, at, damage)
 	elif goal and goal.bridge:
@@ -402,6 +406,8 @@ func wears_down(what: Object, at: Vector3, damage: float) -> void:
 
 # The same for an explosion or a blow of so much of an explosion.
 func shakes(at: Vector3, reach: float, share := 1.0) -> void:
+	if slab:
+		slab.shock(at, reach, share)
 	if crane:
 		crane.shock(at, reach, share)
 	elif goal and goal.bridge:
@@ -914,7 +920,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name], true)
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name], true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
@@ -937,6 +943,7 @@ func given() -> void:
 		goal.begin()
 	if crane:
 		crane.begin()
+	Slab.comes(self)
 	Mast.looks_ahead(self)
 	debt.begin()
 	worm.begin()
@@ -951,6 +958,8 @@ func floor_cleared() -> void:
 		return
 	if crane and not crane.is_down(): # the crane floor has to be put back on the tower first, and then floor_cleared comes again
 		crane.home()
+		return
+	if slab and not slab.lets_go(): # the next floor is on the way down as a weapon, and then floor_cleared comes again
 		return
 	if rig and rig.derrick and not rig.derrick.is_down(): # the next floor would come down right through the derrick (the user), so the derrick falls first, and then floor_cleared comes again
 		if goal: # nobody comes any more
@@ -975,8 +984,12 @@ func floor_cleared() -> void:
 	if machine:
 		machine.close_down()
 	lower_next()
-	rush.above.begin()
-	builder.build_stairs()
+	var fell := slab != null and slab.is_down() # the next floor lies on this one already
+	if fell:
+		slab.builds_steps()
+	else:
+		rush.above.begin()
+		builder.build_stairs()
 	if is_dark(): # you've had what this floor has to give: only the way up again, or falling would be the best way to get rich
 		danger.clear(self)
 		play("settling", player.position + Vector3.UP * FLOOR_H)
@@ -993,7 +1006,7 @@ func floor_cleared() -> void:
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(yard.open_market) # the floor above was work enough for one frame
 	hud.waiting.clear() # whatever still waits to be read is about the fight
-	hud.announce("%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
+	hud.announce(slab.tells() if fell else "%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
 	danger.clear(self)
 	play("rumble")
 	# The weight settles overhead after the last gunshot dies away.
@@ -1037,6 +1050,8 @@ func is_under_next(p: Vector3) -> bool:
 
 # The next floor comes down out of the sky.
 func lower_next() -> void:
+	if slab and slab.brings_next(): # the next floor has hung there all along
+		return
 	var site := mason.above(Floors.picked.get(wave + 1, {}))
 	next = site.root
 	next.position.y = floor_y(wave + 1) + 30
@@ -1066,6 +1081,8 @@ func choose_way(way: Dictionary, told := false) -> void:
 			return
 		coop.net.tell("way", [wave, way])
 	rush.above.leave_with(next)
+	if slab:
+		slab.lets_go_of_next()
 	var old := next
 	if way:
 		Floors.picked[wave + 1] = way
@@ -1154,6 +1171,8 @@ func come_to(site: Mason.Site) -> Node3D:
 func settle_in(floor_number: int) -> void:
 	if arrival:
 		arrival.ends()
+	if slab:
+		slab.ends()
 	pools.moves_in()
 	bounce.moves_in(floor_number)
 	var known: bool = upper.get("level") == level # the player has seen the floor from the stairs, and may have broken things there
@@ -1255,6 +1274,7 @@ func sealed() -> void:
 	if is_instance_valid(leaving):
 		mason.clear_away(leaving) # which lets the tower reach up to under this one
 		get_tree().call_group("over_hole", "show")
+		Slab.sheds_frame(self)
 	leaving = null
 
 # The tower isn't coming down after all, because you're put somewhere else.
