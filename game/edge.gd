@@ -1066,6 +1066,9 @@ func in_shaft(from_cell: Vector2i) -> bool:
 
 # The player lets go on purpose.
 func drops() -> void:
+	if me.last.adrift(): # there's no floor below to land on
+		lets_go()
+		return
 	crumbs(top(s), 14, off, 2.0)
 	arena.play("palm_free")
 	if below_hand() == "floor":

@@ -454,14 +454,7 @@ func _physics_process(delta: float) -> void:
 				mood = "hangs"
 				hush_motor()
 				arena.play("strain", arena.player.position + Vector3.UP * 10)
-				var shot_already := false
-				for k in 4: # a player couldn't wait
-					if chains[k].yours and chains[k].left <= 0:
-						shot_already = true
-						if not arena.coop or arena.coop.leads():
-							gives(k)
-				if not shot_already:
-					arena.hud.announce("TWO CHAINS ARE YOURS\nshoot one, and hold on")
+				arena.hud.announce("TWO CHAINS ARE YOURS\nshoot one, and hold on")
 		"comes":
 			var before := up
 			out = from_out * (1 - smoothstep(0, 1, t / TIMES.back))
@@ -714,7 +707,7 @@ func strain(k: int, share: float, at: Vector3) -> void:
 		arena.play("hull_hit", at, randf_range(0.9, 1.2))
 		return
 	arena.play("ding", at, 0.8 + c.left * 0.5)
-	if c.state != "holds" or is_home():
+	if c.state != "holds" or mood != "hangs" or is_home(): # on the way out no hit counts, or the corner dropped the moment the floor was there (the user)
 		return
 	if arena.coop and not arena.quiet:
 		arena.coop.net.tell("chain", [number, k, float(share)])
@@ -722,7 +715,7 @@ func strain(k: int, share: float, at: Vector3) -> void:
 	arena.lean.kick(c.way, 1.5)
 	if c.left < 0.4:
 		arena.play("link_tight", at)
-	if c.left <= 0 and mood == "hangs" and (not arena.coop or arena.coop.leads()): # before the floor is out there, the chain gives as soon as the floor is out
+	if c.left <= 0 and (not arena.coop or arena.coop.leads()):
 		gives(k)
 
 # The hit was too much: the chain stretches, screams, and the player has a second.

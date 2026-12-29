@@ -1,22 +1,19 @@
 extends RefCounted
 # The zipline hook (issue 42). The hook has a place just for the hook (`has`) and never takes a pocket on 3 or 4 (the user). When the player falls past
-# the tower, the launcher comes up into the player's left fist and sways in the wind. For half a second, sooner or later, the launcher comes to rest
-# on the ledge: the claw glints and clicks, and one tap of F at that moment shoots the hook (the same idea as in stab.gd). Too early, and the claw
-# scrapes off the wall, the player reels the rope in, and the moment comes once more. Too late, and the fall goes on as without a hook.
+# the tower, the launcher comes up into the player's left fist and sways in the wind. Now and then the launcher comes to rest on the ledge: the claw
+# glints and clicks for half a second, and F at that moment shoots the hook. F before that moment costs nothing, and the moment comes again and again for
+# as long as the rope reaches the ledge (the user hammered F, was "too early" twice without a chance to see that, and lost the shot).
 # The claw bites, the rope stops the fall and yanks the player up along the wall, over the edge and higher, and the player comes down among
-# the enemies on one knee and a fist, as after a swing (`goes_over_enemies` in edge.gd). Only the right shot uses up the hook. The user: falling
-# and coming in through a window of a lower floor stays exactly as without a hook, so F at the wall is the glove's (`at_wall`).
+# the enemies on one knee and a fist, as after a swing (`goes_over_enemies` in edge.gd). Only the shot uses up the hook. As long as the hook can help, F is
+# the hook's and not the glove's (`busy`). Further down, and without a hook, the player comes in through a window of a lower floor as ever.
 
 const Arena := preload("res://game/arena.gd")
 const COMES_UP := 0.12 # seconds the player falls before the launcher comes up
 const RISES := 0.3 # and how long the launcher takes
-const WAITS := 0.45 # seconds of the fall in which F does nothing, because the player was still pressing F at the edge
-const OPENS := [0.85, 1.5] # seconds from the launcher to the moment, somewhere in between
-const AGAIN := [0.3, 0.7] # and to the moment after a shot that came too early, or once the hand is free again
-const LASTS := [0.5, 0.4] # how long the moment lasts: at first, and after a shot that came too early
+const OPENS := [0.55, 1.0] # seconds from the launcher to the moment, somewhere in between
+const AGAIN := [0.25, 0.5] # and to the next moment, or to the first once the hand is free again
+const LASTS := 0.55 # how long the moment lasts
 const TELLS := 0.2 # the launcher begins to come to rest this much earlier
-const GRAZES := 0.09 # seconds until the claw of a shot that came too early hits the wall
-const REELS := 0.55 # and until the claw is back in the launcher
 const ROPE := 85.0 # metres. Further down the ledge is out of reach
 const FLIES := 170.0 # metres a second that the claw flies
 const BITES := 0.3 # seconds in which the rope stops the fall
@@ -32,15 +29,14 @@ const STEEL := ["4a5056", "2c3136", "7d8488"]
 var me: CharacterBody3D
 var arena: Node3D
 var has := false # whether the player has a hook. One, never two
-# "waits": the launcher is in the fist, and the moment is still to come. "opens": this is the moment. "scrapes": that was too early.
+# "waits": the launcher is in the fist, and the moment is still to come. "opens": this is the moment.
 # "flies": the claw is on the way up. "bites": the rope is tight. "pulls": the player is on the way up
 var mood := ""
 var t := 0.0
-var tries := 0 # how many more shots this fall has
+var helped := false # whether the hook still counts in this fall
 var left := 0.0 # seconds until the moment
 var up := 0.0 # how far up the fist is, 0-1
 var loose := 1.0 # how much the launcher sways, 0-1
-var graze := Vector3.ZERO # where on the wall a shot that came too early hits
 var speed := Vector3.ZERO
 var goal := Vector3.ZERO # where the claw bites
 var tip := Vector3.ZERO # and where the claw is
@@ -102,22 +98,18 @@ static func star() -> Node3D:
 func begins() -> void:
 	if mood:
 		gone()
-	tries = 2
+	helped = true
 
 # Whether the hook could get the player back up in this fall at all.
 func helps() -> bool:
 	arena = me.arena
-	if not has or me.edge.how != "falls" or me.edge.chosen or arena.over or arena.collapse or arena.crane or me.last.together or me.last.doomed:
+	if not has or me.edge.how != "falls" or arena.over or arena.collapse or me.last.together or me.last.doomed:
 		return false
 	return me.last.how != "falls" or not me.last.enters and not me.last.through
 
 # Whether the player's left hand is free for the launcher: no enemy clings to the player, and the glove isn't on the wall.
 func hand_free() -> bool:
 	return me.last.how != "falls" or me.last.grinding <= 0 and not (me.last.partner and me.last.partner.mood == "clings")
-
-# Whether F lays the glove on the wall now (last.gd).
-func at_wall() -> bool:
-	return me.last.how == "falls" and me.last.touching and me.last.t > me.last.LOST
 
 # Seconds until the rope is too short, or the fall is over.
 func time_left() -> float:
@@ -126,37 +118,33 @@ func time_left() -> float:
 	var rope_left: float = (ROPE - (me.edge.top(me.edge.s).y - me.edge.eyes.y)) / maxf(-me.last.speed.y, 1.0)
 	return minf(rope_left, me.last.UNSEEN - me.last.t) if me.last.no_window() else rope_left
 
-func lasts() -> float:
-	return LASTS[0] if tries > 1 else LASTS[1]
-
 # Whether F would get the player back up now.
 func can() -> bool:
 	return mood == "opens"
 
 # Whether the left hand and F belong to the hook, and not to the wall.
 func busy() -> bool:
-	return mood not in ["", "waits"]
+	return mood != ""
 
 func says() -> String:
 	match mood:
+		"waits": return "Hook: [F] when the claw glints"
 		"opens": return "[F] Shoot the hook at the ledge"
-		"scrapes": return "Too early. Wait until the claw glints" if tries > 1 else "Too early"
 	return ""
 
 # --- The right moment ---
 
 # From the first moment of the fall to the right shot, or until the moment has gone by.
 func aims(delta: float) -> void:
-	if tries <= 0:
+	if not helped:
 		return
 	if not helps() or time_left() <= 0:
 		misses()
 		return
-	if mood != "scrapes" and not hand_free():
+	if not hand_free():
 		if mood:
 			gone()
 		return
-	var taps: bool = me.edge.t >= WAITS and Input.is_action_just_pressed("use")
 	up = move_toward(up, 1, delta / RISES)
 	loose = move_toward(loose, float(mood == "waits" and left > TELLS), delta / TELLS)
 	match mood:
@@ -165,19 +153,18 @@ func aims(delta: float) -> void:
 				takes_up()
 		"waits":
 			left -= delta
+			if Input.is_action_just_pressed("use"): # not yet, and the launcher only jerks
+				me.arms.speed += Vector3(0, -0.3, 0.7)
+				arena.play("clack", null, 0.8, -3)
 			if left <= 0:
 				opens()
-			if taps and mood == "opens":
-				fires()
-			elif taps and not at_wall():
-				too_early()
 		"opens":
-			if taps:
+			if Input.is_action_pressed("use"):
 				fires()
-			elif t > lasts():
+			elif t > LASTS:
 				arena.play("clack", null, 0.7, 2)
-				misses()
-		"scrapes": scrapes(delta)
+				turn_to("waits")
+				plans(AGAIN)
 
 # The launcher comes up into the player's left fist, at the beginning of the fall or once the hand is free again.
 func takes_up() -> void:
@@ -192,17 +179,17 @@ func takes_up() -> void:
 	for part: Node3D in [launcher, claw, rope, glint]:
 		part.top_level = true
 		arena.game.add_child(part)
-	plans(OPENS if me.edge.t < WAITS else AGAIN)
+	plans(OPENS if me.edge.t < 0.4 else AGAIN)
 	me.limbs.hold_on(fist, "fist")
 	fist()
 	arena.play("unpack", null, 1.15, 3)
 
 # When the moment comes. Sooner if the fall is soon over.
 func plans(soon: Array) -> void:
-	left = randf_range(soon[0], soon[1]) * clampf((time_left() - lasts() - 0.05) / soon[1], 0, 1) # a few steps to spare, or the last moment of all never comes
+	left = randf_range(soon[0], soon[1]) * clampf((time_left() - LASTS - 0.05) / soon[1], 0, 1) # a few steps to spare, or the last moment of all never comes
 
 func opens() -> void:
-	if time_left() < lasts():
+	if time_left() < LASTS:
 		misses()
 		return
 	turn_to("opens")
@@ -211,50 +198,16 @@ func opens() -> void:
 
 # No more hook in this fall. The player keeps the hook.
 func misses() -> void:
-	tries = 0
+	helped = false
 	if mood:
 		gone()
-
-func too_early() -> void:
-	var e: RefCounted = me.edge
-	turn_to("scrapes")
-	graze = e.eyes + Vector3.UP * 7 + e.along * 2.4 * [-1.0, 1.0].pick_random()
-	graze.y = minf(graze.y, e.top(e.s).y - 0.8)
-	graze -= e.off * ((graze - e.top(e.s)).dot(e.off) - 0.05)
-	me.arms.speed += Vector3(0, -0.6, 1.6)
-	me.shake = maxf(me.shake, 0.4)
-	arena.play("release_seal", null, 1.6)
-
-# The claw scrapes along the wall with sparks, finds nothing to bite, and the player reels the rope in.
-func scrapes(delta: float) -> void:
-	var mouth: Vector3 = launcher.global_transform * MOUTH
-	var u := smoothstep(GRAZES, REELS, t)
-	if t < GRAZES:
-		tip = mouth.lerp(graze, t / GRAZES)
-	else:
-		if t - delta < GRAZES:
-			sparks(graze, 40)
-			me.edge.crumbs(graze, 14, me.edge.off, 2.0)
-			arena.play("rake_deck", graze, 1.2, 9)
-			arena.play("claw_reel", null, 1.5, 4)
-		tip = (graze + Vector3.DOWN * 5 * u).lerp(mouth, u * u) + me.edge.off * 0.5 * sin(u * PI)
-		if u < 0.5 and Engine.get_physics_frames() % 2 == 0:
-			sparks(tip - me.edge.off * 0.5 * sin(u * PI), 9)
-	if t < REELS:
-		return
-	tries -= 1
-	if tries <= 0:
-		misses()
-		return
-	turn_to("waits")
-	plans(AGAIN)
 
 # --- The shot ---
 
 # Sixty times a second while the player falls. True if the rope moves the player now.
 func step(delta: float) -> bool:
 	t += delta
-	if mood in ["", "waits", "opens", "scrapes"]:
+	if mood in ["", "waits", "opens"]:
 		aims(delta)
 		return false
 	me.safe = maxf(me.safe, 0.5)
@@ -306,7 +259,7 @@ func turn_to(what: String) -> void:
 func fires() -> void:
 	var e: RefCounted = me.edge
 	has = false
-	tries = 0
+	helped = false
 	turn_to("flies")
 	if me.last.how == "falls" and is_instance_valid(me.last.rasping):
 		arena.hush(me.last.rasping)
@@ -384,7 +337,7 @@ func sparks(at: Vector3, many := 46) -> void:
 func fist() -> Transform3D:
 	var eyes: Transform3D = me.camera.global_transform
 	var middle: Vector3 = eyes * (HELD + LOW * (1 - smoothstep(0, 1, up)) + ASIDE * loose + me.arms.at * 0.5)
-	var way := ((graze if mood == "scrapes" else goal) - middle).normalized()
+	var way := (goal - middle).normalized()
 	var clock: float = me.edge.t
 	way = way.rotated(eyes.basis.x.normalized(), 0.4 * loose * sin(clock * 6.1)).rotated(eyes.basis.z.normalized(), 0.6 * loose * sin(clock * 4.3 + 1))
 	var at := middle - way * 0.12

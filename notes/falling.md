@@ -45,6 +45,7 @@ To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at 
 - **What works on the floor:** shooting the zombie or the zombie's arm off, V in the zombie's face, F on whatever the player can reach (or the glove over the floor, `reaches`), and the player's pockets.
 - **Free** (`FREES`, `is_coming`, `gets_free`, `FREE_WITH`): when no zombie has the player's leg and no zombie is on the way to the leg for a moment, the player is up on one knee with some health, less each time.
 - **Room to breathe** (`gives_room`): a zombie that stood over the player is thrown over, a tide is broken and no new zombie comes for a few seconds. Without that the player was dragged off again at once.
+- **Off the crane's floor is the end** (`adrift`; the user, 2026-12-29: "theres no tower below me because the crane moved the floor", a "perma death"): from the start of that floor until the floor is back on the tower there's no wall, no window and no floor below. Before, the player slid down a wall of air into the floor below, climbed back up and met no enemies.
 - **Never a routine** (`on_this`, `ENOUGH`): after twice on the same floor the zombies make the dragging short, so that the chain goes on with the fall.
 - **The boot** (`loses_boot`, `PRINTS`): a zombie that the player gets off the leg keeps the boot, and the player leaves blood behind until a boss is dead (`pays_off`).
 

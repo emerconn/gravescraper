@@ -45,6 +45,7 @@ How the floor leans, who slides and how the player holds on is in [lean](lean.md
 ## The chains, and a corner that drops
 
 - **Two chains are the player's** (`yours`), and the other two always hold. `strain` is a hit, anywhere along the two chains, with whatever the player aims: guns, arrows, V, the axe, explosions, the iron coffin's cannon and fist.
+- **No hit counts before the floor hangs in place** (`strain`; the user, 2026-12-29): sparks and a ring, but no damage. Before, the chain gave the moment the floor arrived.
 - **The drop** (`gives`, `snap`, `hang_down`): a second of groaning, the corner drops, all of that corner's railing goes in long pieces (`peel`), the winch slips once more (`slips_again`), and the winch heaves the floor up again.
 - **The first second of a drop belongs to the view**: nobody at the player's leg (`catches` in `lean.gd`), and piles of girders only pass the player by, never from behind onto the player (`break_loose`).
 - **The best seat is on the slope, looking down the slope**, from uphill of a post. For that view there are posts close to each of the player's chains (`put_posts`), no walls between the corners, nothing that stands still on a slope (whatever lies about is loose: `put_litter`), and no money before the drop is over (`holds_back`).

@@ -254,7 +254,12 @@ func is_hole(at: Vector3, out: Vector3) -> bool:
 	return range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") != " ")
 
 func no_window() -> bool:
-	return doomed or arena.wave < 2 or fallen >= PRICE.size()
+	return doomed or adrift() or arena.wave < 2 or fallen >= PRICE.size()
+
+# Whether the crane has the floor: then no floor below takes a player who falls, and only the hook saves the player (the user). A player who fell and climbed back up found a floor
+# without enemies.
+func adrift() -> bool:
+	return me.arena.crane != null and me.arena.crane.mood not in ["lands", "down"]
 
 # Where the zombies take the player: the edge, if there's one at the right distance, or else an open grave.
 func choose(from: Vector3) -> Dictionary:
@@ -1119,6 +1124,7 @@ func falls_from(e: RefCounted) -> bool:
 	if is_instance_valid(wall):
 		wall.queue_free()
 	wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
+	wall.visible = not adrift() or arena.crane.mood == "rests" # beside the tower there's only air
 	arena.game.add_child(wall)
 	front = wall.front
 	if through: # there's a hole in the middle of the floor, and the player lands on the next floor
@@ -1192,7 +1198,7 @@ func fall(delta: float) -> void:
 	e.eyes += flat * delta
 	var s: float = (e.eyes - wall.origin).dot(along)
 	var there: float = wall.stone_at(s)
-	if there == -INF: # past the corner: the wind has you back
+	if there == -INF and wall.visible: # past the corner: the wind has you back
 		flat += along * -signf(s) * 30 * delta
 		there = front
 	front = move_toward(front, there, delta * 16)
@@ -1200,7 +1206,7 @@ func fall(delta: float) -> void:
 	var near_to := TOUCH if grinding <= 0 else 0.42 # an arm's length
 	if grinding > 0 and gap > near_to:
 		e.eyes -= off * (gap - near_to) * minf(delta * 9, 1)
-	if e.eyes.y > wall.top + Arena.FLOOR_H / 2 + 0.3: # there's no wall yet
+	if e.eyes.y > wall.top + Arena.FLOOR_H / 2 + 0.3 or not wall.visible: # there's no wall yet, or none at all
 		gap = 9.0
 	if gap < near_to:
 		e.eyes += off * (near_to - gap) * minf(delta * 14, 1)

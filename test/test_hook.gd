@@ -3,7 +3,7 @@ extends "res://test/test_edge.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_hook.gd -- hook    With the name of a function after the suite, only that function.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["own_place", "bought_once", "back_up", "too_early", "too_late", "glove_first", "sooner_or_later", "into_a_crowd", "too_deep", "last_chance", "short_fall", "clinging", "every_side"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["own_place", "bought_once", "back_up", "too_early", "too_late", "glove_after", "off_the_crane", "sooner_or_later", "into_a_crowd", "too_deep", "last_chance", "short_fall", "clinging", "every_side"]:
 		var a: Node3D = await new_game(true)
 		a.go_to_floor(4)
 		a.timer = INF
@@ -25,7 +25,7 @@ func until_hook(p, mood: String, most := 300) -> bool:
 	for k in most:
 		if p.hook.mood == mood:
 			return true
-		if p.edge.how != "falls" or p.hook.tries == 0:
+		if p.edge.how != "falls" or not p.hook.helped:
 			return false
 		await physics_frame
 	return false
@@ -95,7 +95,7 @@ func back_up(a, p) -> void:
 	check(p.edge.how == "falls" and p.edge.says() == "" and p.hook.mood == "", "in the first moment there is no hook and no tag")
 	check(await until_hook(p, "waits", 30) and is_instance_valid(p.hook.launcher), "then the launcher comes up into the fist")
 	await frames(24)
-	check(p.edge.says() == "" and p.limbs.place == Callable(p.hook, "fist"), "and no tag says anything before the moment")
+	check("glints" in p.edge.says() and p.limbs.place == Callable(p.hook, "fist"), "and the tag says what to wait for (%s)" % p.edge.says())
 	check(await until_hook(p, "opens") and p.edge.says() == "[F] Shoot the hook at the ledge", "at the moment the tag says the key (%s, %.1f s)" % [p.edge.says(), p.edge.t])
 	await physics_frame
 	await process_frame
@@ -117,67 +117,107 @@ func back_up(a, p) -> void:
 	check(p.last.how == "" and p.last.fallen == 0 and not is_instance_valid(p.last.wall) and p.hook.launcher == null, "nothing of the fall is left")
 	check(p.holds.now().is_empty() and p.holds.can_you(p.Holds.MOVE) and p.holds.can_you(p.Holds.SHOOT), "and the player can walk and shoot %s" % [p.holds.now()])
 
+# F before the moment costs nothing, however often: the user hammered F, and nothing happened.
 func too_early(a, p) -> void:
 	await falls(a, p)
 	await until_hook(p, "waits")
-	await taps()
-	check(p.hook.mood == "waits" and p.hook.tries == 2, "F while the hand still comes off the stone does nothing")
-	while p.edge.t < p.hook.WAITS + 0.1:
-		await physics_frame
-	await taps()
-	check(p.hook.mood == "scrapes" and "Too early" in p.edge.says() and p.hook.has, "F too early: the claw scrapes off the wall (%s)" % p.edge.says())
-	await frames(10)
-	check(p.hook.tip.distance_to(p.hook.graze) < 3 and absf((p.hook.tip - p.edge.top(p.edge.s)).dot(p.edge.off)) < 0.9, "the claw is at the wall (%.1f m)" % p.hook.tip.distance_to(p.hook.graze))
-	await taps()
-	check(p.hook.mood == "scrapes" and p.edge.how == "falls", "F does nothing while the player reels the rope in")
-	check(await until_hook(p, "waits") and await until_hook(p, "opens") and p.hook.lasts() < p.hook.LASTS[0], "the moment comes once more, a little shorter (%.1f s)" % p.edge.t)
-	await frames(12)
-	await taps()
-	check(p.hook.mood == "flies" and not p.hook.has, "and the second shot counts")
-	await lands_again(p)
-	check(a.wave == 4 and a.is_roof(p.position), "and brings the player back up")
-	# Twice too early
-	await falls(a, p)
-	for k in 2:
-		await until_hook(p, "waits")
-		while p.edge.t < p.hook.WAITS + 0.1:
-			await physics_frame
+	var tapped := 0
+	while p.hook.mood == "waits":
 		await taps()
-	await until_hook(p, "opens")
-	check(p.edge.how == "falls" and p.hook.mood == "" and p.hook.launcher == null and p.hook.has and p.limbs.place == Callable(p.edge, "glove"), "twice too early: the fall goes on as without a hook, and the player keeps the hook")
+		await frames(3)
+		tapped += 1
+	check(tapped > 4 and p.hook.mood in ["opens", "flies"], "F before the moment costs nothing (%d taps, %s)" % [tapped, p.hook.mood])
+	await taps()
+	await frames(4)
+	await taps()
+	check(p.hook.mood in ["flies", "bites", "pulls"] and not p.hook.has, "and a player who hammers F gets the hook to the ledge (%s)" % p.hook.mood)
+	await lands_again(p)
+	check(a.wave == 4 and a.is_roof(p.position), "and is back up")
+	# F held from the first moment on
+	await falls(a, p)
+	Input.action_press("use")
+	await until_hook(p, "flies")
+	Input.action_release("use")
+	check(p.hook.mood == "flies" and p.last.grinding <= 0, "F held down fires at the first moment, and no glove goes to the wall")
+	await lands_again(p)
 
 func too_late(a, p) -> void:
 	await falls(a, p)
 	await until_hook(p, "opens")
-	await frames(int(p.hook.LASTS[0] * 60) + 4)
-	check(p.hook.mood == "" and p.hook.launcher == null and p.edge.says() != "[F] Shoot the hook at the ledge", "after half a second the moment is gone")
+	await frames(int(p.hook.LASTS * 60) + 4)
+	check(p.hook.mood == "waits" and "glints" in p.edge.says() and p.hook.has, "after half a second the moment is gone")
+	check(await until_hook(p, "opens"), "and comes again (%.1f s)" % p.edge.t)
+	await frames(12)
 	await taps()
-	check(p.hook.mood == "" and p.edge.how == "falls" and p.hook.has, "F too late shoots nothing, and the player keeps the hook")
+	check(p.hook.mood == "flies", "and the second moment counts as much as the first")
+	await lands_again(p)
 
-# F at the wall is the glove's, also with a hook, and the player comes in through a window with the hook still there.
-func glove_first(a, p) -> void:
+# Once the rope is too short, F is the glove's again, and the player comes in through a window with the hook still there.
+func glove_after(a, p) -> void:
 	await falls(a, p)
 	Input.action_press("forward")
-	for k in 200:
-		if p.hook.at_wall():
-			break
-		if p.hook.mood == "opens": # this fall's moment came first
-			p.hook.turn_to("waits")
-			p.hook.left = 1.0
+	while p.edge.how == "falls" and p.hook.helped:
 		await physics_frame
-	p.hook.left = maxf(p.hook.left, 0.2)
+	check(p.edge.how == "falls" and p.hook.mood == "" and p.hook.launcher == null, "too far down the launcher goes down (%.0f m)" % p.last.fell())
 	Input.action_press("use")
-	await frames(3)
-	check(p.last.grinding > 0.5 and p.hook.mood == "" and p.hook.launcher == null, "F at the wall lays the glove on the wall, and the launcher goes down (%s)" % p.hook.mood)
-	var shot := false
 	for k in 60 * 8:
-		shot = shot or p.hook.mood != ""
 		if p.edge.how != "falls":
 			break
 		await physics_frame
 	Input.action_release("use")
 	Input.action_release("forward")
-	check(not shot and a.wave == 3 and not a.over and p.hook.has, "holding F brakes all the way into a window, and the hook is still there (floor %d)" % a.wave)
+	check(a.wave == 3 and not a.over and p.hook.has, "and F brakes into a window, with the hook still there (floor %d)" % a.wave)
+
+# Beside the tower, where the crane carries the floor, there's no wall and no floor below: the end, unless the hook saves the player (the user).
+func off_the_crane(a, p) -> void:
+	a.go_to_floor(7)
+	a.to_spawn = 0
+	a.timer = INF
+	a.alive = 1000
+	a.crane.mood = "goes"
+	a.crane.t = 9.6
+	await frames(30)
+	var c = a.crane
+	check(c.is_out() and p.last.adrift(), "the floor hangs beside the tower (%s)" % c.mood)
+	# No hit counts before the floor hangs there
+	var k: int = range(4).filter(func(i: int) -> bool: return c.chains[i].yours)[0]
+	c.mood = "goes"
+	c.strain(k, 5.0, a.level.position + c.chains[k].at)
+	c.mood = "hangs"
+	check(c.chains[k].left == 1.0 and c.chains[k].state == "holds", "no hit counts for a chain on the way out")
+	p.position = c.middle + a.level.position + Vector3.UP * 0.1
+	var e := await falls(a, p)
+	check(p.edge.how == "falls" and p.last.how == "falls" and not p.last.wall.visible, "there's no wall under the floor")
+	var shot: bool = await right_shot(p)
+	await lands_again(p)
+	check(shot and not a.over and a.wave == 7 and a.is_roof(p.position) and absf(p.position.y - a.floor_y(7)) < 0.4, "the hook brings the player back up (%s)" % [p.position])
+	var had: int = get_nodes_in_group("enemies").size()
+	a.to_spawn = 6
+	a.timer = 0.0
+	for i in 60 * 14:
+		await physics_frame
+		if get_nodes_in_group("enemies").size() > had + 1:
+			break
+	check(a.crane == c and c.is_out() and c.chains.all(func(x: Dictionary) -> bool: return x.state == "holds") and get_nodes_in_group("enemies").size() > had + 1, "and the floor goes on as before: the same chains, and enemies keep coming (%d more)" % (get_nodes_in_group("enemies").size() - had))
+	clear(a)
+	a.to_spawn = 0
+	a.timer = INF
+	a.alive = 1000
+	p.position = c.middle + a.level.position + Vector3.UP * 0.1
+	await frames(20)
+	await falls(a, p, e)
+	p.hook.has = false
+	var ground := false
+	for i in 60 * 7:
+		Input.action_press("forward")
+		Input.action_press("use")
+		await physics_frame
+		ground = ground or p.last.touching or p.last.grinding > 0
+		if a.over:
+			break
+	Input.action_release("forward")
+	Input.action_release("use")
+	check(a.over and not ground and a.wave == 7, "and without the hook the fall is the end, with no wall to hold on to (floor %d)" % a.wave)
 
 # When the moment comes, over many falls.
 func sooner_or_later(a, p) -> void:
@@ -189,7 +229,7 @@ func sooner_or_later(a, p) -> void:
 		p.edge.ends()
 		p.last.stops()
 		await frames(5)
-	check(at.size() == 8 and at.min() > 0.9 and at.max() < 1.75 and at.max() - at.min() > 0.08, "the moment comes sooner or later, never in the first moment %s" % [at])
+	check(at.size() == 8 and at.min() > 0.6 and at.max() < 1.3 and at.max() - at.min() > 0.08, "the moment comes sooner or later, never in the first moment %s" % [at])
 
 func into_a_crowd(a, p) -> void:
 	var e := await falls(a, p)
@@ -205,10 +245,10 @@ func into_a_crowd(a, p) -> void:
 
 func too_deep(a, p) -> void:
 	await falls(a, p)
-	p.hook.tries = 0
+	p.hook.helped = false
 	while p.edge.how == "falls" and not p.last.enters and a.floor_y(4) - p.edge.eyes.y < p.hook.ROPE - 8 and not a.over:
 		await physics_frame
-	p.hook.tries = 2
+	p.hook.helped = true
 	var came: bool = await until_hook(p, "opens")
 	await taps()
 	check(not came and not p.edge.says().contains("hook") and p.hook.mood == "" and p.hook.has, "too far down the moment doesn't come any more")
@@ -218,11 +258,11 @@ func last_chance(a, p) -> void:
 	p.last.fallen = 2
 	await falls(a, p)
 	await frames(40)
-	await taps() # too early, and the player gets the second shot before the ground comes
+	await taps()
 	var second: bool = await right_shot(p)
 	await frames(20)
 	await lands_again(p)
-	check(second and not a.over and a.wave == 4 and p.health == 100, "with no window left the hook still saves the player, also with the second shot")
+	check(second and not a.over and a.wave == 4 and p.health == 100, "with no window left the hook still saves the player")
 
 # With friends the player falls only a moment, and comes to by the stairs.
 func short_fall(a, p) -> void:

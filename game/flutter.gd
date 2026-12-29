@@ -220,7 +220,7 @@ const HANGS := {
 	tile = [["sheet", ["9ab0a8", "aabeb6", "88a098"]], ["rags", ["a8aea6", "8e968e"]]],
 	tank = [["chains", []], ["rags", ["94805e", "766448"]], ["chains", []]],
 	arch = [["banner", ["4a2468", "5a3078"]], ["chains", []]],
-	neon = [["rags", ["c45ab8", "7a56d8", "3aa8c0"]], ["banner", ["4a1c5c", "3a1448"]], ["chains", []]], # streamers from the last night. Tape only where somebody builds (the user, about the club)
+	neon = [["rags", ["c45ab8", "7a56d8", "3aa8c0"]], ["banner", ["4a1c5c", "3a1448"]], ["chains", []]], # streamers from the last night. Tape hangs only on building sites (the user, about the club)
 }
 const TAPE := ["d8a818", "17171a"]
 const SHROUD := ["8a7c60", "6c604a", "9c8e70"]
