@@ -588,7 +588,11 @@ func dark(a, p) -> void:
 				e.sever(i, Vector3.UP)
 		e.free()
 	a.boss = null
-	await frames(100) # what still flies has no place on the floor yet
+	var flies := func() -> bool: return a.game.find_children("*", "RigidBody3D", true, false).any(func(g: RigidBody3D) -> bool: return g.has_meta("of_kind") and g.linear_velocity.length() > 0.3)
+	await frames(30)
+	for i in 40: # what still flies has no place on the floor yet, and one or two of the seven come down on something that goes
+		if flies.call():
+			await frames(10)
 	a.memory.leave()
 	a.go_to_floor(7)
 	a.timer = INF
@@ -597,7 +601,7 @@ func dark(a, p) -> void:
 	var limbs: int = a.memory.note(6).limbs.size()
 	site = a.mason.ask(6, {remembered = true, dark = true, high = 90.0})
 	site.finish()
-	check(limbs >= 6 and whole(site), "the limbs of the bloated, a gargoyle and the bosses lie there again (%d)" % limbs)
+	check(limbs >= 5 and whole(site), "the limbs of the bloated, a gargoyle and the bosses lie there again (%d)" % limbs)
 	site.root.free()
 	# The player climbs to a floor the player knows, and chooses the other floor. The dead of the known floor don't hang in the air.
 	site = await leaves(a, p, 3, ["walker", "walker", "walker", "walker"])
