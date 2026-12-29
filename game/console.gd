@@ -241,7 +241,7 @@ func run(line: String) -> String:
 		"slab": return do_slab(number)
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
 		"bridge": return do_bridge()
-		"freefall": return "The floor breaks in some five seconds" if arena.freefall.goes() else "Not here, and not now. The player has to stand on a floor with no other floor overhead."
+		"freefall": return do_freefall()
 		"bolt": return do_bolt(arg)
 		"shock": return do_shock(number)
 		"rope": return do_rope(arg)
@@ -269,6 +269,12 @@ func run(line: String) -> String:
 		"clear": return do_clear()
 		"tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above": return arena.rush.cheat(words[0])
 	return "No such command. Type help."
+
+# Where no floor can break away, the player gets to the floor that the tower keeps for that.
+func do_freefall() -> String:
+	if not arena.freefall.how and (arena.wave < 1 or arena.next or arena.slab or arena.rig or arena.crane):
+		do_floor(arena.freefall.due())
+	return "The floor breaks in some five seconds" if arena.freefall.goes() else "Not now. The player has to stand on the floor."
 
 # Breaks so many locks of the slab over the player, or goes to a floor under a slab first.
 func do_slab(number: int) -> String:

@@ -70,6 +70,10 @@ func kicked() -> void:
 func moves(delta: float) -> void:
 	at += fast * delta
 	fall.keeps_apart(self, delta)
+	for of: Array in [[at, me.position + Vector3.UP * clampf(at.y - me.position.y, 0.2, 1.7), 0.7], [at + e.body.global_basis.y.normalized() * 0.85, me.camera.global_position, 0.6]]: # hips and face: an enemy that swam right through the player's head was all the player saw
+		var off: Vector3 = of[0] - of[1]
+		if off.length() < of[2]:
+			at += (off.normalized() if off.length() > 0.01 else -me.basis.z) * (of[2] - off.length())
 	if fall.hits_wall(at, 0.45): # the wall goes by at 90 km/h
 		fall.bursts(self)
 

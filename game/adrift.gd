@@ -378,12 +378,17 @@ func fills(many: int) -> void:
 		var far := rng.randf_range(0.45, 0.93)
 		crowd.append({pose = i % made.size(), at = Vector3(cos(side) * half.x * far, rng.randf_range(-22, 12), sin(side) * half.y * far), speed = Vector3.ZERO, spin = Vector3(rng.randf_range(-2, 2), rng.randf_range(-1, 1), rng.randf_range(-1.5, 1.5)), dice = rng.randf() * TAU, size = rng.randf_range(0.94, 1.12)})
 
-func show_crowd(delta: float) -> void:
+func show_crowd(delta: float, eyes: Vector3) -> void:
 	var counts := []
 	counts.resize(poses.size())
 	counts.fill(0)
 	for z: Dictionary in crowd:
 		z.speed = z.speed.lerp(Vector3(sin(t * 0.5 + z.dice), cos(t * 0.4 + z.dice * 2) * 1.6 - z.at.y * 0.05, cos(t * 0.45 + z.dice * 3)), minf(delta, 1.0))
+		var off: Vector3 = z.at - (eyes - position)
+		if off.length() < 3.0: # never through the player's head
+			z.speed += off.normalized() * 14 * delta
+		if off.length() < 1.6:
+			z.at += off.normalized() * (1.6 - off.length())
 		z.at += z.speed * delta
 		var on: MultiMesh = poses[z.pose].multimesh
 		on.set_instance_transform(counts[z.pose], Transform3D(Basis.from_euler(z.spin * t * 0.7 + Vector3.ONE * z.dice).scaled(Vector3.ONE * z.size), z.at))

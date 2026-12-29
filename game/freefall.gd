@@ -500,7 +500,7 @@ func _process(delta: float) -> void:
 		return
 	shows()
 	if not arena.get_tree().paused:
-		adrift.show_crowd(delta)
+		adrift.show_crowd(delta, me.camera.global_position)
 
 # How many degrees more the player sees, because the tower races past.
 func wider() -> float:
