@@ -10229,6 +10229,17 @@ func extras(a, p) -> void:
 				hung.append([rack.id, back, there.size])
 	check(hung.is_empty(), "every attachment hangs on the wall alone, for every gun %s" % [hung])
 	check(bench.racks.all(func(rack): return rack.rests), "and what nobody touches hangs still, or every lamp nearby would draw all shadows in every frame")
+	# Nothing on a gun stands before the sights (the user, about the air tank)
+	var covers := []
+	for id: String in a.Guns.ALL:
+		for level in 3:
+			var line: Vector3 = a.Guns.sights_of(id, level).get("sight", Vector3.INF)
+			for part: String in a.Guns.FITS.keys().filter(func(f): return a.Guns.FITS[f].gun == id) + E.Sets.of(id):
+				for b: Array in bench.Bench.Rack.blocks(part):
+					var takes: AABB = b[0] * AABB(-b[1] / 2, b[1])
+					if takes.end.y > line.y + 0.002 and takes.position.x < 0.012 and takes.end.x > -0.012 and takes.end.z < 0.2 and [id, part] not in covers and not (b[2].size() > 3 and b[2][3] is String and b[2][3] == "gore"):
+						covers.append([id, part, takes.end.y, line.y])
+	check(covers.is_empty(), "no part of any gun stands before the sights %s" % [covers])
 	# The floor goes while the hand still has a part, for example because a friend went up
 	p.guns.assign([a.Guns.make("rifle")])
 	p.loadout.equip(0)
