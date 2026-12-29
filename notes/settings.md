@@ -59,3 +59,4 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 - **Never an option for how many bodies stay:** necromancers raise the bodies, so the number belongs to the rules. BLOOD AND DUST only changes how many blocks a burst has (`some`).
 - **Flashes** (`flashes`): whatever flares up multiplies the light by that number. Lightning has one stroke then, and never the stark picture.
 - **Colours** (`tell`): friends, prices and the arrow to a friend. Acid stays green, because acid glows and blood is dark.
+- **The field of view** (`fov` in `player.gd`): the gun is made as much bigger or smaller as the view (`zoom`), so gun, hands and sights look the same from 60 to 110 degrees. When `zoom` once counted from the player's own view, the arms covered the sights at 110. While aiming the view is that of the sight, whatever the player has set.

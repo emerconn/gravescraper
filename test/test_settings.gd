@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters", "wide_view"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -273,4 +273,34 @@ func big_letters() -> void:
 							bad["%s on %s" % [one, other]] = [all[one], all[other]]
 		check(bad.is_empty() and seen > 0, "letters of %d%%: nothing lies on anything (%s, %d tags) %s" % [roundi(big * 100), a.hud.slate.size, seen, bad])
 	a.hud.settings.change("letters", 1.0)
+	a.free()
+
+# From 60 to 110 degrees the gun stays where the gun was on the screen, from the hip and down the sights, and a turn of the mouse stays the same.
+func wide_view() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.timer = INF
+	p.god = true
+	p.guns.assign([a.Guns.make("rifle")])
+	p.loadout.equip(0)
+	var on_screen := func() -> Vector2:
+		var to: Vector3 = p.gun.transform * (p.hands[0].get_meta("sight") as Vector3)
+		return Vector2(to.x, to.y) / -to.z / tan(deg_to_rad(p.camera.fov) / 2)
+	for how: String in ["from the hip", "down the sights"]:
+		if how == "down the sights":
+			Input.action_press("aim")
+		var where := []
+		var turns := []
+		for degrees: float in [80.0, 60.0, 110.0]:
+			a.hud.settings.change("fov", degrees)
+			await frames(60)
+			var all := Vector2.ZERO
+			for i in 60: # the hands never hold still
+				await physics_frame
+				all += on_screen.call() / 60
+			where.append(all)
+			turns.append(tan(deg_to_rad(p.camera.fov) / 2) / tan(deg_to_rad(p.fov) / 2) if how == "from the hip" else 1.0)
+		check(where.all(func(at: Vector2) -> bool: return at.distance_to(where[0]) < 0.06) and turns.all(func(t: float) -> bool: return absf(t - 1) < 0.001), "%s the gun is at the same place on the screen in every view %s" % [how, where])
+	Input.action_release("aim")
+	a.hud.settings.change("fov", 80.0)
 	a.free()

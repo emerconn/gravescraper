@@ -44,6 +44,7 @@ const TWIST := 0.8 # how far you turn on the spot before a foot has to follow
 const JUMP := 7.1
 const GRAVITY := 18.0
 const SENSITIVITY := 0.0022
+const USUAL := 80.0 # degrees of the view, unless the player wants another view (settings.gd)
 const BASE_HEALTH := 100
 const EYES := 1.6
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
@@ -255,7 +256,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and arena.playing and not arena.over and holds.can_you(Holds.LOOK):
-		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() * lerpf(1, Settings.now.aim_speed, aim) # slower the further you zoom
+		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * tan(deg_to_rad(camera.fov) / 2) / tan(deg_to_rad(fov) / 2) * lerpf(1, Settings.now.aim_speed, aim) # slower the further you zoom
 		if Settings.now.flipped:
 			turn.y *= -1
 		turn = smith.ties(turn)
@@ -649,9 +650,9 @@ func aim_spot() -> Vector2:
 func optic() -> String:
 	return hands[0].get_meta("optic", "") if hands else ""
 
-# How much smaller the view is than from the hip.
+# How much smaller the view is than a view of USUAL degrees. The gun is made that much smaller too, so gun and sights look the same however much the player sees.
 func zoom() -> float:
-	return tan(deg_to_rad(camera.fov) / 2) / tan(deg_to_rad(fov) / 2)
+	return tan(deg_to_rad(camera.fov) / 2) / tan(deg_to_rad(USUAL) / 2)
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
