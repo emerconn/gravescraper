@@ -2,6 +2,7 @@
 paths:
   - "game/bridge.gd"
   - "game/bridge_look.gd"
+  - "game/bridge_face.gd"
   - "game/throng.gd"
 ---
 
@@ -15,6 +16,7 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 |---|---|
 | `game/bridge.gd` | The job: which floor and which side, the clock, the gap in the parapet, who comes over the bridge, the gas pipes, the end. |
 | `game/bridge_look.gd` | The offices box by box, the tower in parts and how each part moves, dust, rubble, lamps. |
+| `game/bridge_face.gd` | What the player sees of the tower from near, in blocks: windows, rooms, torn cladding. And the breaks: the crown, the lower end, the stump. |
 | `game/throng.gd` | The mass of enemies behind the wreckage: a picture, like the horde. |
 
 ## Trying the bridge out
@@ -32,11 +34,23 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 ## The fall
 
 - **Everything is worked out from the clock** (`t`, `fell`, `pose`), so every friend sees the same fall. `home` is the place of the edge while the tower stands, and in the end `home` lies on the edge of the player's floor, always with the same slope (`LEAN`), however far away the tower stands.
-- **The tower is drawn by the city's own shader**, with a copy of the material (`begins`): the copy has separate numbers for `falls` and `doom`, so the other skyscraper isn't disturbed, and no new shader has to be compiled. The parts are the stump, the part under the bridge, the storey of the bridge with everything above, the front of that storey (gone with the slam), and the top.
+- **What the player sees from near is built of blocks, the rest is drawn by the city's own shader**, with a copy of the material (`begins`): the copy has separate numbers for `falls` and `doom`, so the other skyscraper isn't disturbed, and no new shader has to be compiled. The parts (`FULL`, `parts`) are the stump, the part under the bridge, the storey of the bridge with everything above, the smooth wall before the front (gone with the slam), the top, and the torn storeys, which stay away until the tower breaks.
 - **The sea of clouds tears open** (`torn` in `clouds.gd`) from the first crack until the player leaves the floor: on floors 8 and 9 the clouds hang right overhead and hid the tower.
 - **The front stays pale with dust** (`doom` in `shows`) as long as the tower lies there. When the front went dark after the slam, the enemies who crawl down the front hung in front of nothing.
 - **The top goes down behind the tower**, or the top would hang over the floor when the next floor comes.
 - **The offices** are built one thing in each step before the first crack (`prepare`), hidden and not solid until the slam.
+
+## The front of blocks, and the breaks (bridge_face.gd)
+
+- **Why** (the user, 2026-12-29): right beside the opening the painted tower looked "like a fake building compared to how the opening looks", and from the grave the tower looked "perfectly sliced in half".
+- **The windows are where the shader paints the windows** (`plan`): `BAY`, `ROW` and `EDGE` are the numbers of `style` 0 in `TOWERS`, and the count begins at the same place, so no line shows where the blocks end. Change both together.
+- **Where blocks are**: the front from `LOW` up to the crown, and the first seventh of both sides. There the painted boxes only begin behind the rooms (`ROOM`), so nothing flickers. Where the opening is right at the corner of the tower the rooms at the side are less deep (`deep`), or the furniture stands in the offices.
+- **No swap is seen**: until the fall a smooth painted wall stands `COAT` before the blocks and bursts window by window (`bursts`).
+- **How broken a window is** (`harm`) goes by how far the opening (`off`) and the crown are. In a storey that is torn (`breaks`) the wall is made of single blocks that end where the hole or the sky begins.
+- **No lamp for a room**: walls that glow a little (`stock`), and one tube in three flickers. Two lamps in all: the fire at the crown, and what shines out of the opening.
+- **The breaks** (`ruin`) are boxes of the city's shader, the same function for the crown, the lower end and the stump: slabs, pillars, bits of wall, a lift shaft, bent steel. Each box says in place of the lit windows (`look.z`) what the box is: `BARE`, `FIRE`, `SMOKE` or `DROPS`. Smoke and falling stones move by the shader's own clock, so both go on while the player looks up from the grave.
+- **The stump** gets the torn end for the rest of the run from the dice of the tower (`stump`), so every friend sees the same stump.
+- **What the front costs**: some 9,200 boxes in 22 draws, 2,800 boxes more for the city's shader in one draw, built in some 35 steps of 1 to 2.6 ms. Frame rates are not measured yet (2026-12-29).
 
 ## The bridge as a place
 

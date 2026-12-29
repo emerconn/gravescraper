@@ -9,6 +9,7 @@ func _initialize() -> void:
 		await callv(args[1], Array(args).slice(2).map(func(s: String) -> int: return int(s)))
 	elif args[0] == "bridge":
 		await places()
+		await front()
 		await job()
 		await hold()
 	elif args[0] == "bridge2":
@@ -58,6 +59,40 @@ func places() -> void:
 				bad.append([tower, all[0], c, map[c]])
 	check(bad.size() < 4, # where every open floor hangs from a crane
 		 "every tower has one floor where the tower next door falls %s %s %s" % [floors, ways, bad.slice(0, 4)])
+	a.free()
+
+# The front of blocks (bridge_face.gd): built in small steps before anybody sees the front, with a free opening, and the front goes along with the tower.
+func front() -> void:
+	var a: Node3D = await new_game()
+	var b = await up_to(a, 93745)
+	var steps := 0
+	var longest := 0
+	while not (b.look.face and b.look.face.painted and b.look.face.todo.is_empty()) and steps < 2000:
+		var from := Time.get_ticks_usec()
+		b.look.prepare()
+		longest = maxi(longest, Time.get_ticks_usec() - from)
+		steps += 1
+		if steps % 50 == 0:
+			await physics_frame
+	var face: Node3D = b.look.face
+	var many := 0
+	var inside := []
+	for pile: Dictionary in face.piles:
+		for kind: int in pile:
+			many += pile[kind].size()
+			for box: Array in pile[kind]:
+				var at: Vector3 = box[0].origin
+				if absf(at.x) < b.HALF - 0.3 and at.y > 0.8 and at.y < b.look.HIGH - 0.6 and at.z > -0.8:
+					inside.append([kind, at])
+	print("the front: %d boxes in %d draws, %d boxes for the city's shader, built in %d steps, the longest %.1f ms" % [many, face.upper.get_child_count() + face.lower.get_child_count(), face.far.size(), steps, longest / 1000.0])
+	check(many > 2000 and steps < 420, "the front is built before the first crack (%d boxes in %d steps)" % [many, steps])
+	check(inside.is_empty(), "and nothing of the front stands in the opening %s" % [inside.slice(0, 5)])
+	b.begins()
+	check(not face.upper.visible, "before the first window bursts the tower looks whole")
+	b.t = b.SLAMS + 5
+	b.look.step(0.0, b.t)
+	face.bursts(b.t)
+	check(face.upper.visible and face.coats.is_empty() and face.upper.global_transform.origin.distance_to(b.place.global_transform.origin) < 0.02, "and in the end the front stands around the offices %s %s" % [face.upper.global_transform, b.place.global_transform])
 	a.free()
 
 func job() -> void:

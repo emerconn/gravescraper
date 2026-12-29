@@ -7,6 +7,7 @@ const Arena := preload("res://game/arena.gd")
 const Topple := preload("res://game/topple.gd")
 const Ruins := preload("res://game/ruins.gd")
 const Throng := preload("res://game/throng.gd")
+const Face := preload("res://game/bridge_face.gd")
 const DEEP := 38.0 # metres that the tower is deep, away from the player's tower (deeper, and the helicopter of arrival.gd flies through the back),
 const WIDE := 36.0 # wide
 const TALL := 330.0 # and high over the street
@@ -17,7 +18,7 @@ const LOW := 1.15 # what is left of a wall in the middle of the bridge,
 const HIDES := 1.7 # and how far from the middle the wall still hides a pipe
 const HOLES := [[1.7, 4.0, 9.2, 11.8], [-4.0, -1.7, 15.4, 17.8]] # in the floor: from x to x, from z to z
 const PIPES := [Vector3(-3.1, 0, 7.6), Vector3(3.1, 0, 14.6), Vector3(-3.1, 0, 21.0)]
-const FULL := {stump = 1, low = 2, top = 3, high = 4, front = 5} # which part of the tower moves how (`falls` in city.gd)
+const FULL := {stump = 1, low = 2, top = 3, high = 4, front = 5, ruin = 6, crown = 7} # which part of the tower moves how (`falls` in city.gd)
 const LUMPS := 320 # only small lumps near the player: a big lump up close is a smooth box and no dust
 const BLOCKS := 150
 
@@ -25,6 +26,7 @@ var bridge: Node3D
 var arena: Node3D
 var city: Node3D
 var throng: Throng
+var face: Face
 var d: Arena.Dressing # what the offices are made of
 var steps: Array[Callable] = [] # what is still to be built, one thing in each step
 var tower := {} # one of city.tops
@@ -57,7 +59,11 @@ func _ready() -> void:
 func prepare() -> void:
 	if steps:
 		steps.pop_front().call()
-	else:
+	elif not face:
+		face = Face.new()
+		face.look = self
+		add_child(face)
+	elif face.builds():
 		throng.build()
 
 func _exit_tree() -> void: # the player leaves the floor in the middle: the tower stands again until the player is back, or lies in the street if the player fell with the tower
@@ -363,46 +369,28 @@ static func stands(of: Node3D, which: Dictionary, there: bool, low := INF) -> vo
 		var b: Array = of.tips[k]
 		of.beacons.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(b[0] if there and low == INF else Vector3.ZERO), b[1]))
 	which.foot.y = minf(low + 6, of.tips[which.tip][1].y)
+	if low < INF and not which.has("ruin"): # and the stump has a torn end
+		var all := Face.stump(of, which, low)
+		which.ruin = MultiMeshInstance3D.new()
+		which.ruin.multimesh = Face.canvas(all.size())
+		which.ruin.material_override = of.towers.material_override
+		for i in all.size():
+			Face.paint(which.ruin.multimesh, i, all[i][0], all[i][1], all[i][2], which.look)
+		of.add(which.ruin)
+
+# Where the edge of the bridge is in the upright tower.
+func finds() -> void:
+	var aside := shifted()
+	over = Vector3.UP.cross(-bridge.out)
+	home = tower.at * Vector3(1, 0, 1) - bridge.out * DEEP / 2 + bridge.across * aside + Vector3.UP * (bridge.middle().y + CUT * (1 - cos(bridge.LEAN)))
 
 # From here on the tower is drawn alone, in parts: the stump, the part under the bridge, the storey of the bridge and what's above, and the top.
 func begins() -> void:
-	while steps:
+	while not face:
 		prepare()
-	var aside := shifted()
-	var out: Vector3 = bridge.out
-	over = Vector3.UP.cross(-out)
-	home = tower.at * Vector3(1, 0, 1) - out * DEEP / 2 + bridge.across * aside + Vector3.UP * (bridge.middle().y + CUT * (1 - cos(bridge.LEAN)))
-	var all := [] # as in `list` of city.gd
-	var look: Color = tower.look
-	# from x to x across, seen from the middle of the bridge, from z to z deep in, from y to y over the bridge
-	var part := func(which: String, x: Vector2, z: Vector2, y: Vector2, plain := false) -> void:
-		var size: Vector3 = bridge.across.abs() * (x.y - x.x) + out.abs() * (z.y - z.x) + Vector3.UP * (y.y - y.x)
-		all.append([size, home + bridge.across * (x.x + x.y) / 2 + out * (z.x + z.y) / 2 + Vector3.UP * (y.x + y.y) / 2, 0.0, Color(look.r, look.g + FULL[which], 0.0 if plain else look.b, 9999.0 if plain else look.a)])
-	var x := Vector2(-WIDE / 2 - aside, WIDE / 2 - aside)
-	var half: float = bridge.HALF + 0.32
-	var long: float = bridge.LONG + 0.8
-	part.call("stump", x, Vector2(0, DEEP), Vector2(city.STREET - home.y - 1, -CUT))
-	var z := 0.0
-	for h: Array in HOLES + [[0, 0, DEEP, DEEP]]: # with a shaft under each hole in the floor of the bridge
-		part.call("low", x, Vector2(z, h[2]), Vector2(-CUT, -0.4))
-		if h[2] < DEEP:
-			part.call("low", Vector2(x.x, h[0]), Vector2(h[2], h[3]), Vector2(-CUT, -0.4))
-			part.call("low", Vector2(h[1], x.y), Vector2(h[2], h[3]), Vector2(-CUT, -0.4))
-		z = h[3]
-	part.call("high", Vector2(x.x, -half), Vector2(0, long), Vector2(-0.4, HIGH + 0.4))
-	part.call("high", Vector2(half, x.y), Vector2(0, long), Vector2(-0.4, HIGH + 0.4))
-	part.call("high", Vector2(x.x, x.x + 0.5), Vector2(long, DEEP), Vector2(-0.4, HIGH + 0.4))
-	part.call("high", Vector2(x.y - 0.5, x.y), Vector2(long, DEEP), Vector2(-0.4, HIGH + 0.4))
-	part.call("high", x, Vector2(DEEP - 0.3, DEEP), Vector2(-0.4, HIGH + 0.4))
-	part.call("high", x, Vector2(0, DEEP), Vector2(HIGH + 0.4, CROWN))
-	part.call("front", Vector2(-half, half), Vector2(0, 1), Vector2(-0.4, HIGH + 0.4))
-	part.call("top", x, Vector2(0, DEEP), Vector2(CROWN, city.STREET + TALL - home.y))
-	part.call("top", x * 0.6, Vector2(DEEP * 0.2, DEEP * 0.8), Vector2(city.STREET + TALL - home.y, city.STREET + TALL + 9 - home.y))
-	for k in 22: # broken walls and beams that show when the top is off
-		var at := Vector2(some(x.x + 1, x.y - 3), some(0, DEEP - 3))
-		part.call("high", Vector2(at.x, at.x + some(0.6, 3)), Vector2(at.y, at.y + some(0.6, 3)), Vector2(CROWN - 1, CROWN + some(0.5, 5)), true)
+	face.builds(true)
 	fallen = MultiMeshInstance3D.new()
-	fallen.multimesh = city.boxes(all, BoxMesh.new())
+	fallen.multimesh = face.painted
 	fallen.material_override = city.towers.material_override.duplicate()
 	city.add(fallen)
 	city.inks.append(fallen.material_override)
@@ -462,15 +450,18 @@ func shows() -> void:
 		now = drop(torn, true)
 		low = drop(torn, false)
 		bridge.place.global_transform = now * Transform3D(Basis(bridge.across, Vector3.UP, bridge.out), Vector3.ZERO)
+	face.moves(now, low)
 	var rows := PackedVector4Array()
+	var nowhere := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.DOWN * 900)
 	for at: Transform3D in [Transform3D(), low * Transform3D(Basis(), -home), top * Transform3D(Basis(), -home), now * Transform3D(Basis(), -home),
-			now * Transform3D(Basis(), -home) if t < bridge.SLAMS else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.DOWN * 900), Transform3D()]:
+			now * Transform3D(Basis(), -home) if t < bridge.SLAMS else nowhere, Transform3D() if t > bridge.BREAKS else nowhere, now * Transform3D(Basis(), -home) if since > 0 else nowhere]: # what is torn shows only once the tower is torn
 		for row in 3:
 			rows.append(Vector4(at.basis.x[row], at.basis.y[row], at.basis.z[row], at.origin[row]))
 	var mat: ShaderMaterial = fallen.material_override
 	mat.set_shader_parameter("falls", rows)
 	var dark := lerpf(city.STREET + TALL, city.STREET, clampf((t - 0.8) / 4.6, 0, 1) ** 1.2)
-	mat.set_shader_parameter("doom", Vector4(dark, smoothstep(0, 0.3, t), 0.75 * smoothstep(bridge.SLAMS - 1.2, bridge.SLAMS, t), home.y + CROWN))
+	mat.set_shader_parameter("doom", Vector4(dark, smoothstep(0, 0.3, t), 0.75 * smoothstep(bridge.SLAMS - 1.2, bridge.SLAMS, t) * (1 - 0.8 * smoothstep(bridge.SLAMS, bridge.SLAMS + 2, t)), home.y + face.top()))
+	mat.set_shader_parameter("sooted", smoothstep(bridge.SLAMS - 0.6, bridge.SLAMS + 0.8, t)) # from then on only the fires in the storeys burn, and not the joint
 	for swarm in swarms:
 		swarm.material_override.set_shader_parameter("since", t)
 
@@ -482,6 +473,8 @@ func step(delta: float, before: float) -> void:
 	elif fallen:
 		for swarm in swarms:
 			swarm.material_override.set_shader_parameter("since", t)
+	if t < bridge.SLAMS + 1:
+		face.bursts(t)
 	if t < bridge.SLAMS:
 		cracks(before)
 	if t > bridge.SLAMS:
@@ -644,6 +637,7 @@ func ends() -> void:
 	gone = true
 	stands(city, tower, true, home.y - CUT)
 	fallen.hide()
+	face.hide()
 	bridge.place.hide()
 	throng.hide()
 	arena.play("rumble", null, 0.5, 6)

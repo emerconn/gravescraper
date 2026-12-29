@@ -95,17 +95,22 @@ varying flat vec4 look; // seed, style, how much is lit, how high the top is
 varying flat vec2 out_from; // lightning has put the building out (bolt.gd)
 varying flat float close; // 1 for the towers in the two nearest rings of blocks: there are rooms behind the windows
 // The tower that falls (topple.gd). `at` and `way` stay where the tower was built, so every window stays in the wall, and `there` and `faces` are where the wall is now.
-uniform vec4 falls[18]; // where each of the six parts is, three rows each. The first part is the stump
+uniform vec4 falls[24]; // where each of the eight parts is at most, three rows each. The first part is the stump
 uniform vec4 doom; // down to where the tower is dark, how much the lamps go mad, how much the break burns, and how high the break is
 uniform float rips = 0.0; // and how much the other joints burn
+uniform float sooted = 0.0; // how black the walls around the break are
 varying flat float part; // 0 for every other tower
 varying vec3 there;
 varying vec3 faces;
 """ + Kaboom.NOISE + Kaboom.LOOK + Bolt.DARK + ROOMS + """
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	look = INSTANCE_CUSTOM;
+	vec3 corner = VERTEX;
+	if (look.z < -1.5 && look.z > -2.5) { // a tongue of fire jumps
+		corner.y = (corner.y + 0.5) * (0.62 + 0.38 * sin(TIME * (6.0 + 7.0 * look.x) + look.x * 50.0) * sin(TIME * 4.1 + look.x * 90.0)) - 0.5;
+	}
+	at = (MODEL_MATRIX * vec4(corner, 1.0)).xyz;
+	way = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	vec2 stands = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz;
 	out_from = dark_from(stands);
 	close = step(max(abs(stands.x - middle.x), abs(stands.y - middle.y)), 155.0);
@@ -120,6 +125,18 @@ void vertex() {
 		int k = int(part) * 3 - 3;
 		there = vec3(dot(falls[k], vec4(at, 1.0)), dot(falls[k + 1], vec4(at, 1.0)), dot(falls[k + 2], vec4(at, 1.0)));
 		faces = vec3(dot(falls[k].xyz, way), dot(falls[k + 1].xyz, way), dot(falls[k + 2].xyz, way));
+	}
+	if (look.z < -2.5) { // no wall, but smoke that drifts off, or something that comes loose now and then (bridge_face.gd)
+		vec3 whole = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, off = at - whole;
+		if (part > 0.0) { int k = int(part) * 3 - 3; whole = vec3(dot(falls[k], vec4(whole, 1.0)), dot(falls[k + 1], vec4(whole, 1.0)), dot(falls[k + 2], vec4(whole, 1.0))); }
+		if (look.z > -3.5) {
+			float k = fract(TIME * (0.05 + 0.05 * look.x) + look.x * 7.0);
+			there = whole + off * smoothstep(0.0, 0.12, k) * (0.4 + 1.5 * k) * (1.0 - smoothstep(0.65, 1.0, k)) + vec3(9.0 * k * k + 3.0 * sin(look.x * 40.0 + k * 5.0), 30.0 * k, 14.0 * k * k);
+		} else {
+			float s = mod(TIME + look.x * 97.0, 5.0 + 14.0 * fract(look.x * 7.3)), a = s * (2.0 + 4.0 * look.x);
+			off = vec3(off.x, off.y * cos(a) - off.z * sin(a), off.y * sin(a) + off.z * cos(a)) * step(s, 5.5);
+			there = whole + off - vec3(0.0, 4.9 * s * s, 0.0);
+		}
 	}
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * seen_at(there);
 }
@@ -138,7 +155,9 @@ void fragment() {
 	vec3 heat = facing * (vec3(1.5, 0.42, 0.1) * fire + vec3(9.0, 6.2, 3.4) * glare);
 	color += stone * heat;
 	float power_on = lit(at.xz) * (1.0 - burnt) * (1.0 - glare * 0.8);
-	if (abs(way.y) < 0.6) {
+	if (look.z < -0.5) { // concrete, broken and bare, in blocks
+		color = mix(vec3(0.15, 0.145, 0.135), vec3(0.1, 0.075, 0.06), step(0.8, fract(look.x * 13.0))) * face * (0.75 + 0.5 * hash(floor(vec2(at.x + at.z * 1.3, at.y + at.x * 0.7) / 0.45))) + stone * heat;
+	} else if (abs(way.y) < 0.6) {
 		vec2 size = style == 0 ? vec2(2.6, 3.6) : style == 1 ? vec2(1.5, 3.6) : style == 2 ? vec2(3.4, 4.0) : style == 3 ? vec2(5.2, 3.6) : vec2(2.0, 3.4);
 		vec2 p = vec2(dot(at.xz, normalize(vec2(-way.z, way.x))), at.y - street) / size + vec2(seed, 0.0);
 		vec2 cell = floor(p), f = fract(p);
@@ -220,8 +239,16 @@ void fragment() {
 		float long = (street + 400.0 - doom.w) / 5.0, joint = abs(fract((at.y - doom.w) / long + 0.5) - 0.5) * long;
 		color += vec3(0.24, 0.222, 0.196) * doom.y * (0.45 + 0.35 * faces.y + 0.9 * max(dot(faces, moon), 0.0)) * (0.7 + 0.6 * hash(floor(vec2(at.x + at.z, at.y) / 1.2)));
 		vec2 lump = floor(vec2(at.x - at.z, at.y) / 1.3);
-		float lick = (noise(vec2(lump.x * 0.4, lump.y * 0.3 - TIME * 3.0)) + 0.4 * hash(lump + floor(TIME * 7.0))) * (abs(at.y - doom.w) < long * 0.5 ? doom.z : rips) - joint / 13.0;
+		float lick = (noise(vec2(lump.x * 0.4, lump.y * 0.3 - TIME * 3.0)) + 0.4 * hash(lump + floor(TIME * 7.0))) * (abs(at.y - doom.w) < long * 0.5 ? doom.z : rips) - joint / 13.0 - sooted;
 		color = lick > 0.62 ? vec3(3.0, 1.9, 0.6) : lick > 0.42 ? vec3(2.2, 0.85, 0.1) : lick > 0.3 ? vec3(0.95, 0.24, 0.03) : color + vec3(0.6, 0.23, 0.04) * max(lick + 0.35, 0.0);
+	}
+	color *= 1.0 - sooted * 0.75 * smoothstep(-16.0, -1.0, at.y - doom.w); // black from the fire, more and more towards the break
+	if (look.z < -2.5) { // smoke, lit from below, and stones
+		color = look.z > -3.5 ? vec3(0.055, 0.05, 0.05) * (0.8 + 0.4 * hash(floor(at.xz / 0.8) + floor(at.y / 0.8))) + vec3(0.32, 0.1, 0.02) * max(-faces.y, 0.0) : vec3(0.13, 0.12, 0.11) * face;
+	} else if (look.z < -1.5) { // flames, in blocks that jump
+		vec2 q = floor(vec2(at.x + at.z * 0.8, at.y) / 0.45);
+		float lick = noise(vec2(q.x * 0.55, q.y * 0.32 - TIME * 3.2)) + 0.35 * hash(q + floor(TIME * 8.0));
+		color = lick > 0.95 ? vec3(3.0, 1.9, 0.6) : lick > 0.6 ? vec3(2.3, 0.85, 0.1) : lick > 0.35 ? vec3(1.1, 0.26, 0.03) : vec3(0.12, 0.03, 0.02);
 	}
 	color *= mix(0.25, 1.0, smoothstep(street - 5.0, street + 130.0, there.y));
 	color += vec3(0.55, 0.26, 0.08) * exp(-(there.y - street) / 20.0) * 0.8 * power_on; // the glow of the streets
@@ -460,6 +487,9 @@ func lay_out() -> void:
 	rng.seed = hash(["city", laid])
 	list.clear()
 	tips.clear()
+	for t in tops:
+		if t.has("ruin"): # what is left of the skyscraper that fell (bridge_look.gd)
+			t.ruin.queue_free()
 	tops.clear()
 	skyline(rng)
 	for i in Topple.SPARE:
