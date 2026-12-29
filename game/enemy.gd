@@ -378,7 +378,7 @@ func part(i: int, name: String, home: Node3D, at: Vector3, offset: Vector3, hing
 	var m := MeshInstance3D.new()
 	m.mesh = piece.mesh
 	m.material_override = skin
-	m.position = offset
+	m.position = offset + Vector3.ONE * 0.0006 * i # no two parts in one plane, or both flicker: a straight elbow, two thighs side by side
 	joint.add_child(m)
 	piece.merge({node = joint, mesh = m, home = home, at = at, hinge = hinge, mass = mass, bend = bend, what = [kind, look, name]}, true)
 	if ON[i] >= 0:

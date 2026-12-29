@@ -215,7 +215,7 @@ static func chunks() -> Dictionary:
 	all.lid = [[Vector3(1.16, 1.9, 0.21), Vector3(0.58, 0, -0.105), paint_lid]] # the lid turns on the left edge
 	all.thigh = [[Vector3(0.28, 0.63, 0.07), Vector3(0, -0.32, 0.12), paint(OXIDE, 0.2)], [Vector3(0.28, 0.63, 0.07), Vector3(0, -0.32, -0.12), paint(OXIDE, 0.2)], [Vector3(0.07, 0.56, 0.21), Vector3(0, -0.32, 0), paint(OXIDE * 0.7, 0.2)],
 		[Vector3(0.28, 0.21, 0.28), Vector3(0, 0, 0), paint(STEEL * 0.8, 0.2)], [Vector3(0.28, 0.21, 0.28), Vector3(0, -0.66, 0), paint(STEEL * 0.8, 0.2)]]
-	all.shin = [[Vector3(0.21, 0.56, 0.21), Vector3(0, -0.34, 0), stripes], [Vector3(0.28, 0.35, 0.07), Vector3(0, -0.26, -0.14), paint(IRON, 0.4)], [Vector3(0.07, 0.49, 0.07), Vector3(0, -0.3, 0.17), paint_flat(Color("c4cccb"))], [Vector3(0.14, 0.14, 0.14), Vector3(0, -0.56, 0.17), paint(DARK, 0.2)]]
+	all.shin = [[Vector3(0.21, 0.56, 0.21), Vector3(0, -0.34, 0), stripes], [Vector3(0.262, 0.35, 0.07), Vector3(0, -0.26, -0.14), paint(IRON, 0.4)], [Vector3(0.07, 0.49, 0.07), Vector3(0, -0.3, 0.17), paint_flat(Color("c4cccb"))], [Vector3(0.14, 0.14, 0.14), Vector3(0, -0.56, 0.17), paint(DARK, 0.2)]]
 	all.foot = [[Vector3(0.42, 0.14, 0.49), Vector3(0, 0.07, 0.02), paint(IRON, 0.3)], [Vector3(0.28, 0.14, 0.28), Vector3(0, 0.2, 0.04), paint(STEEL * 0.7, 0.25)], [Vector3(0.21, 0.14, 0.14), Vector3(0, 0.07, 0.33), paint(STEEL * 0.8, 0.2)]]
 	for x: float in [-0.15, 0.0, 0.15]: # the foot's toes
 		all.foot.append([Vector3(0.1, 0.12, 0.21), Vector3(x, 0.06, -0.33 + absf(x) * 0.3), paint(STEEL * 0.8, 0.2)])
@@ -274,11 +274,12 @@ static func weld(parts: Array, seed_of: int) -> Array:
 	var order := PackedInt32Array()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_of
-	for p: Array in parts:
-		var size: Vector3 = p[0]
+	for nr in parts.size():
+		var p: Array = parts[nr]
 		var painter: Callable = p[2]
 		var block: float = p[3] if p.size() > 3 else BLOCK
-		var d := Vector3i((size / block).round()).maxi(1)
+		var d := Vector3i((p[0] / block).round()).maxi(1)
+		var size: Vector3 = p[0] + Vector3.ONE * block * 0.0146 * (nr % 7 + 0.4) # no two chunks in one plane, or both flicker
 		var cells: Array = []
 		cells.resize(d.x * d.y * d.z)
 		for i in cells.size():

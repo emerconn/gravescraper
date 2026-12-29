@@ -61,14 +61,15 @@ static func prop_mesh(name: String, boxes: Array) -> Mesh:
 	if name not in props:
 		var root := Node3D.new()
 		var made := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
-		for b: Array in boxes:
+		for k in boxes.size():
+			var b: Array = boxes[k]
 			var turn: Vector3 = b[3] if b.size() > 3 else Vector3.ZERO
 			if b[0] is Material:
 				var part := Arena.mesh_box(b[1], b[0], b[2])
 				part.rotation = turn
 				root.add_child(part)
 			else:
-				add_box(made, Transform3D(Basis.from_euler(turn), b[2]), b[1], Tint.of_thing(Color(b[0])))
+				add_box(made, Transform3D(Basis.from_euler(turn), b[2]), b[1] + Vector3.ONE * 0.0008 * (k % 5), Tint.of_thing(Color(b[0]))) # no two boxes in one plane, or both flicker
 		props[name] = Arena.merge(root).mesh if root.get_child_count() else ArrayMesh.new()
 		if made[0]:
 			var all := []
@@ -113,7 +114,7 @@ static func brood() -> Node3D:
 		return Color("521522").lerp(Color("7a2c34"), 0.5 + 0.5 * Tint.lump(p * 1.7, 4.0)), {stuff = 0, wet = true}).mesh
 	m.material_override = Arena.flesh
 	root.add_child(m)
-	root.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.03), Arena.glow(Color("ffd23a"), 2.0), Vector3(-0.035, -0.005, -0.125))) # the parasite's eye looks back at the player
+	root.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.03), Arena.glow(Color("ffd23a"), 2.0), Vector3(-0.035, -0.005, -0.131))) # the parasite's eye looks back at the player, and stands out of the skin, or eye and skin flicker
 	return root
 
 # No zombie in a crowd has quite the same skin or clothes as the zombie beside, though many have the same blocks. nr: the zombie's own number (`tag`), so

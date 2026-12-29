@@ -180,6 +180,7 @@ func piece(i: int, made: Dictionary) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = made.mesh
 	m.material_override = skin
+	m.position = Vector3.ONE * 0.0008 * i # no two knots in one plane, or both flicker
 	joint.add_child(m)
 	made.merge({node = joint, mesh = m, home = body, at = Vector3.ZERO, hinge = Vector3.ZERO, mass = 10.0, bend = 0.5}, true)
 	pieces[i] = made

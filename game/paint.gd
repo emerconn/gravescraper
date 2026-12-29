@@ -131,7 +131,7 @@ void vertex() {
 			right = under;
 			under = was;
 		}
-		vec2 other = fract(floor(half_face * 2000.0 + 0.5) * vec2(0.01885, 0.04565) + NORMAL.y * 0.37 + float(which & 1023) * vec2(0.618, 0.755)); // no two the same, and the same however the thing is turned: with `up` the pattern jumped whenever something rocked
+		vec2 other = fract(floor(half_face * 2000.0 + 0.3719) * vec2(0.01885, 0.04565) + NORMAL.y * 0.37 + float(which & 1023) * vec2(0.618, 0.755)); // no two the same, and the same however the thing is turned: with `up` the pattern jumped whenever something rocked. And 0.3719, because with 0.5 a box of 110.5 mm lay right between two patterns, and the eyeball on the slider jumped from the one to the other while the eyeball turned
 		if (flesh < 0.5) {
 			at = in_face + half_face + floor(other * wide) / blocks; // the first block begins at the box's corner
 		}
