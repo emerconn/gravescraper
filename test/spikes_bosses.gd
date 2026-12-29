@@ -86,7 +86,7 @@ titan.here_for = -INF
 player.position = titan.spot(7.0, 0.0, 0.05)
 titan.begin("storm")
 await watch.call("lightning out of the antenna", 4.0)
-titan.antenna.rounds = 2
+titan.antenna.rounds = 3
 titan.antenna.wears(1.0)
 await watch.call("the antenna comes off", 3.0)
 titan.hurt(2000000)

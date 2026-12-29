@@ -1309,7 +1309,7 @@ func antennas(b) -> void:
 	if who == 0:
 		b.chief.lately = 0.0
 		b.wound(b.ANTENNA, Vector3.UP * 0.4, 20)
-		b.hurt(int(b.max_health * 0.045))
+		b.hurt(int(b.max_health * 0.07))
 	check(await until(func() -> bool: return b.antenna.stage == 1, 4), "ONE bends the antenna, and both see that (%d)" % b.antenna.stage)
 	await all_at("bent")
 	a.player.fall.how = ""

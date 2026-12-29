@@ -840,9 +840,9 @@ func lightning_from(a, p) -> void:
 		b.wound(b.ANTENNA, Vector3.UP * 0.5, 20)
 		b.hurt(int(b.max_health * much))
 	var had: int = b.health
-	hits.call(0.04)
-	check(b.antenna.stage == 1 and had - b.health < b.max_health * 0.015, "the antenna bends, and the climber feels only some of the shot (%d of %d)" % [had - b.health, b.max_health])
-	for k in 6:
+	hits.call(0.06)
+	check(b.antenna.stage == 1 and had - b.health < b.max_health * 0.02, "the antenna bends, and the climber feels only some of the shot (%d of %d)" % [had - b.health, b.max_health])
+	for k in 8:
 		hits.call(0.03)
 		await frames(2)
 	check(b.antenna.stage == 2 and b.antenna.works(), "however much the player shoots, the antenna lasts for %d rounds" % b.Antenna.ROUNDS)
