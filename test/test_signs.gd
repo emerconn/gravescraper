@@ -18,7 +18,12 @@ func _initialize() -> void:
 		await call(part, a, a.player)
 	if is_instance_valid(a):
 		a.free()
+	await frames(3)
+	var left := prints.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
+	check(left == 0, "nothing is left of the pictures in the grave once the next climb begins, or every death costs memory (%d of %d)" % [left, prints.size()])
 	await finish()
+
+var prints := [] # of the last death
 
 func on(a, p, n: int) -> void:
 	a.go_to_floor(n)
@@ -530,6 +535,7 @@ func photographs(a, p) -> void:
 	check(files.size() == 1 and album.says(album.photos[2]) == "KEPT", "a click keeps the picture %s" % [files])
 	check(files and Image.load_from_file(folder.path_join(files[0])).get_size() == Vector2i(64, 40), "as large as the picture is")
 	check(a.over and album.photos.size() == album.MOST, "and doesn't start the game")
+	prints = album.photos.map(func(m: Dictionary) -> WeakRef: return weakref(m.picture))
 	for file in files:
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)

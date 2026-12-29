@@ -103,6 +103,11 @@ func _init() -> void:
 		blank.setup(WIDE, HIGH, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color.BLACK, true)
 		blanks.append(blank)
 
+# A print keeps the print's spot on the wall, and the spot keeps the print for a click: such a ring is never freed, and every death left some 11 MB of pictures on the chip.
+func _exit_tree() -> void:
+	for p in photos:
+		p.erase("spot")
+
 # --- What's worth a picture ---
 
 func died(e: Node3D) -> void:
