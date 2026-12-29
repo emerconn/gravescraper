@@ -22,6 +22,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 - **The meeting point can't read a letter and logs nothing** (`observability` is off). What the games write is sealed with the code, and the name of a room is a hash of the code, so the meeting point never learns the code.
 - **Limits:** 30 lines a minute from one address (`ratelimits`), 60 letters a minute on one line, 1,024 bytes in a letter, 8 guests at a time in one room. Then the line ends with a number that says why (`NOBODY` and the others in `worker.js`).
 - **One other Worker lives in the same account:** never touch that Worker, and never run `wrangler` with the key anywhere but in the workflow.
+- **A line closed from another request still says that the line is open** on Cloudflare, though not in `wrangler dev`: letters went to the old host. So the room marks such a line (`gone`, `ends` in `worker.js`), and never asks only for `readyState` (2026-12-28).
 - **Every upload ends all open lines**, so hosts must come back alone.
 - **A line on which nobody has written yet hears of the end only much later** (`wrangler dev` 4.173.1, 2026-12-28). A game writes at once, so only a test can notice.
 - **Nothing but functions and classes may be exported from `worker.js`**, or the Worker doesn't start.

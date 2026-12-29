@@ -44,13 +44,14 @@ async function tests() {
 	first.says(null, 'x'.repeat(1025));
 	check(await first.is(l => l.over === 4002) && !host.over, 'a letter that is too long ends the line of the writer only');
 	const back = await line('host', here), third = await line('guest', here);
+	host.says(1, 'the old host'); // on Cloudflare the old line only hears of the end with the next letter
 	check(await host.is(l => l.over === 4000), 'a host who comes back takes the place of the old line');
 	third.says(null, 'you there?');
-	check(await back.is(l => l.got[0] === '\x01you there?'), 'and gets the letters');
+	check(await back.is(l => l.got[0] === '\x01you there?') && !third.got.length, 'and gets the letters, and the old host reaches nobody');
 	if (!online) for (let i = 0; i < 61; i++) third.says(null, 'spam');
 	check(online || await third.is(l => l.over === 4029) && back.got.length <= 60, 'a guest who writes without end is out');
 	back.ws.close();
-	await pause(200);
+	await pause(online ? 2000 : 200);
 	const late = await line('guest', here);
 	check(await late.is(l => l.over === 4004), 'when the host has left, nobody is there');
 	check(await status('/') === 404 && await status('/host/' + here) === 404 && await status('/host/../../etc') === 404, 'a web browser gets nothing');

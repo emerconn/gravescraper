@@ -6,7 +6,7 @@ name: Check the game
 on:
   push:
     branches: [main]
-    paths-ignore: ['notes/**', '*.md'] # what doesn't change the game needs no machines
+    paths-ignore: ['notes/**', '*.md', 'meet/**', .github/workflows/meet.yml] # what doesn't change the game needs no machines
   pull_request:
     types: [ready_for_review] # never opened or synchronize: a draft would start runs then
   workflow_dispatch:

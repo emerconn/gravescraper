@@ -23,43 +23,59 @@ export default {
 
 export class Room extends DurableObject {
 	fetch(request) {
-		const [there, here] = Object.values(new WebSocketPair()), guests = this.ctx.getWebSockets('guest');
+		const [there, here] = Object.values(new WebSocketPair()), now = Date.now();
 		if (request.url.endsWith('/host')) {
-			for (const old of this.ctx.getWebSockets()) old.close(REPLACED); // the host's line broke, and the host is back
-			this.ctx.acceptWebSocket(here, ['host']);
-			here.serializeAttachment({id: 0, came: Date.now(), from: Date.now(), letters: 0});
+			for (const old of this.ctx.getWebSockets()) this.ends(old, REPLACED); // the host's line broke, and the host is back
+			this.enters(here, 'host', {id: 0, came: now, from: now, letters: 0});
 		} else if (!this.host()) {
 			here.accept();
 			here.close(NOBODY);
 		} else {
-			const all = guests.filter(g => g.readyState === WebSocket.OPEN).map(g => ({g, ...g.deserializeAttachment()})).sort((a, b) => a.came - b.came);
-			for (const {g} of all.splice(0, Math.max(all.length + 1 - GUESTS, 0))) g.close(TOO_MUCH);
+			const all = this.lines('guest').sort((a, b) => a.came - b.came);
+			for (const {line} of all.splice(0, Math.max(all.length + 1 - GUESTS, 0))) this.ends(line, TOO_MUCH);
 			let id = 1;
 			while (all.some(a => a.id === id)) id++;
-			this.ctx.acceptWebSocket(here, ['guest']);
-			here.serializeAttachment({id, came: Date.now(), from: Date.now(), letters: 0});
+			this.enters(here, 'guest', {id, came: now, from: now, letters: 0});
 		}
 		return new Response(null, {status: 101, webSocket: there});
 	}
 
+	enters(line, who, me) {
+		this.ctx.acceptWebSocket(line, [who]);
+		line.serializeAttachment(me);
+	}
+
+	// On Cloudflare a line that was closed from here still says for a while that the line is open, so the room remembers.
+	ends(line, code) {
+		line.serializeAttachment({...line.deserializeAttachment(), gone: code});
+		line.close(code);
+	}
+
+	lines(who) {
+		return this.ctx.getWebSockets(who).map(line => ({line, ...line.deserializeAttachment()})).filter(l => !l.gone && l.line.readyState === WebSocket.OPEN);
+	}
+
 	host() {
-		return this.ctx.getWebSockets('host').find(h => h.readyState === WebSocket.OPEN);
+		return this.lines('host')[0]?.line;
 	}
 
 	webSocketMessage(from, letter) {
 		const me = from.deserializeAttachment(), now = Date.now();
+		if (me.gone) return from.close(me.gone);
 		if (now - me.from > 60000) Object.assign(me, {from: now, letters: 0});
 		from.serializeAttachment({...me, letters: ++me.letters});
-		if (me.letters > LETTERS) return from.close(TOO_MUCH);
-		if (typeof letter === 'string' || letter.byteLength < 2 || letter.byteLength > LETTER) return from.close(NONSENSE);
+		if (me.letters > LETTERS) return this.ends(from, TOO_MUCH);
+		if (typeof letter === 'string' || letter.byteLength < 2 || letter.byteLength > LETTER) return this.ends(from, NONSENSE);
 		const bytes = new Uint8Array(letter);
-		if (me.id) return this.host() ? this.host().send(new Uint8Array([me.id, ...bytes])) : from.close(NOBODY);
-		this.ctx.getWebSockets('guest').find(g => g.deserializeAttachment().id === bytes[0])?.send(bytes.slice(1));
+		if (me.id) return this.host() ? this.host().send(new Uint8Array([me.id, ...bytes])) : this.ends(from, NOBODY);
+		this.lines('guest').find(g => g.id === bytes[0])?.line.send(bytes.slice(1));
 	}
 
 	webSocketClose(line, code) {
-		line.close(code === 1005 || code === 1006 ? 1000 : code);
+		this.ends(line, code === 1005 || code === 1006 ? 1000 : code);
 	}
 
-	webSocketError() {}
+	webSocketError(line) {
+		this.ends(line, 1011);
+	}
 }
