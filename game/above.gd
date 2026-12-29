@@ -9,6 +9,7 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
+const Shade := preload("res://game/shade.gd")
 const BEGINS := 4.5 # seconds after the floor is cleared
 const PACE := 0.56 # seconds between two steps,
 const GAITS := [1.0, 1.15, 0.9] # because nobody walks alike
@@ -100,6 +101,7 @@ func waits(w: Dictionary) -> bool:
 
 func forget() -> void:
 	on = false
+	there.map(shades_alone)
 	lamp.visible = false
 	lamp.light_energy = 0.0
 	there.clear()
@@ -292,7 +294,15 @@ func hold_back(e: Node3D, k: int) -> void:
 	e.body.visible = stepped[k] < WALKS # until the zombie lies down there (lean)
 	var w := {zombie = e, at = walks[k][1], inn = walks[k][2], how = "hangs" if (k + arena.wave) % 2 else "kneels", phase = randf() * 20, near = 0.0, came = 0.0, hands = 0, rips = randf_range(1.5, 3.5) if k == many - 1 and randf() < 0.6 else INF, slides = 0.0, hide = hiding_place(walks[k][1], k)}
 	e.set_meta("place", there.size())
+	w.shade = Shade.new(e, 0.04) # the zombie sways all the time, right between the lamps of two floors
+	add_child(w.shade)
 	there.append(w)
+
+# The zombie walks and falls like any other, and so does the zombie's shadow.
+func shades_alone(w: Dictionary) -> void:
+	if is_instance_valid(w.shade):
+		w.shade.ends()
+	w.shade = null
 
 # A place in the dark in front of a player who comes up, that the zombie can scuttle to in a straight line.
 func hiding_place(at: Vector3, k: int) -> Vector3:
@@ -321,6 +331,7 @@ func hiding_place(at: Vector3, k: int) -> Vector3:
 func look_after(w: Dictionary) -> void:
 	var e: Node3D = w.zombie
 	if not e.lurks:
+		shades_alone(w)
 		if w.slides > 0 and e.parts: # the zombie's legs still lie on the edge, and the rest of the body pulls the legs along
 			w.slides -= get_physics_process_delta_time()
 			for b: RigidBody3D in e.parts:

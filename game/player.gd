@@ -9,6 +9,7 @@ const Fire := preload("res://game/fire.gd")
 const Grime := preload("res://game/grime.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Limbs := preload("res://game/limbs.gd")
+const Shade := preload("res://game/shade.gd")
 const Stab := preload("res://game/stab.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
@@ -248,6 +249,7 @@ func _ready() -> void:
 	camera.add_child(arc)
 	limbs = Limbs.new(self)
 	add_child(limbs)
+	add_child(Shade.new(self))
 	loadout.draw_gun()
 
 func _input(event: InputEvent) -> void:

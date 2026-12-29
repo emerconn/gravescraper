@@ -44,7 +44,7 @@ Movement and view run on springs, so everything has weight. Most important: move
 
 - **Feet stay where the feet were put** (`feet`): the player's body is placed in the world. `feet` lift and land with `bob`, which keeps the feet in step with the sound.
 - **Looking down the player bends over** (`bent`), or the player would see into the player's own belly.
-- **The shadow** (`show_shade`): the player's legs, arms and gun throw the player's shadow, and `show_shade` puts a chest and a head between the arms and legs that are never drawn, so the shadow does whatever the player does.
+- **The shadow** (`show_shade`): the player's legs, arms and gun throw the player's shadow, and `show_shade` puts a chest and a head between the arms and legs that are never drawn, so the shadow does whatever the player does. `shade.gd` throws the shadow for all pieces ([light](light.md)): a piece of the player or of the gun never throws a shadow alone.
 - **Blood gets on all the player wears** (`wears`, `stains`, `splashed`, `dries`; the user, 2026-12-26: on the entire player, not only on hands and gun): every piece has a material alone, so what is nearest to the bleeding enemy gets most. The stains build up over several kills, dry brown, and wear off or wash out in the rain. `soiled` in `paint.gd` draws the stains.
 - **Blood elsewhere:** friends' bodies are built from the same pieces and get bloody the same way (`mate.gd`). Gun and gloves are in `grime.gd`.
 

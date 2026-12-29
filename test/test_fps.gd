@@ -1551,7 +1551,23 @@ func flesh(a, p) -> void:
 	# The player's shadow does what the player does: the shadow is of the player's own arms and gun, and a chest and a head that move.
 	var leans := func() -> float: return l.shade.chest.global_basis.y.angle_to(Vector3.UP)
 	var upright: float = leans.call()
-	check(p.hands[0].find_children("*", "MeshInstance3D", true, false).any(func(m): return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON) and l.arms[0][0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "your arms and your gun are in your shadow")
+	var shade: Node3D = p.get_children().filter(func(n: Node) -> bool: return n.get_script() == p.Shade)[0]
+	var throws := func(m: Node) -> bool: return shade.pairs.any(func(t: Array) -> bool: return t[0] == m and t[1].visible and t[1].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and t[1].global_position.distance_to(m.global_position) < 0.02)
+	check(p.hands[0].find_children("*", "MeshInstance3D", true, false).any(throws) and throws.call(l.arms[0][0]) and throws.call(l.shade.head), "the player's arms, gun and head are in the player's shadow")
+	var moves := [0, 0]
+	for walks: int in 2: # every time the shadow moves, all lamps around draw all shadows anew
+		if walks:
+			Input.action_press("forward")
+		var was: Transform3D = shade.pairs[0][1].transform
+		for i in 60:
+			await physics_frame
+			await process_frame
+			moves[walks] += int(shade.pairs[0][1].transform != was)
+			was = shade.pairs[0][1].transform
+		Input.action_release("forward")
+	check(moves[0] < 12 and moves[1] > 40, "the player's shadow keeps still while the player only breathes (%d of 60), and walks along (%d of 60)" % moves)
+	stand_at(a, p, Vector3(18, 0, 26))
+	await frames(40)
 	p.camera.rotation.x = -0.8
 	await frames(4)
 	await process_frame

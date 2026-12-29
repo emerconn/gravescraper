@@ -9,6 +9,7 @@ const Rest := preload("res://game/rest.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Guns := preload("res://game/guns.gd")
 const Floors := preload("res://game/floors.gd")
+const Shade := preload("res://game/shade.gd")
 const FLAT := Vector3(1, 0, 1)
 const LONG := 1.12 # metres the offered gun is, a little more than the real length, because the player should see the gun from far off
 const HOLDS := Vector3(0, 1.62, -0.3) # where, with the gun's side in front of the dead man
@@ -31,7 +32,7 @@ var lifts := 0.0 # how far the dead man holds the gun out, 0 to 1
 var bows := 1.0 # how far the dead man's head hangs
 var rattle := 0.0
 var shrinks := 0.0 # seconds the dead man holds the gun back
-var shades := true
+var shade := Shade.new(self)
 var empty := -1.0 # seconds since the player took the gun
 var tips: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
@@ -145,6 +146,7 @@ func _init(from: Node3D, item: String) -> void:
 		still.append([Transform3D(Basis(), at + Vector3.UP * high / 2), Vector3(0.075, high, 0.075), Arena.matte(Color("d8ccb0"))])
 		still.append([Transform3D(Basis(), at + Vector3.UP * (high + 0.05)), Vector3(0.04, 0.08, 0.04), Arena.glow(Color("ffb040"), 2.2)])
 	Arena.batch(ground, still)
+	add_child(shade)
 
 func piece(look: int, part: String) -> Dictionary:
 	var bone: Dictionary = Rest.scrap("walker", look, part)
@@ -176,10 +178,7 @@ func _process(delta: float) -> void:
 	lamp.light_energy = lerpf(lamp.light_energy, (5.0 if empty < 0 else 0.0) * (0.94 + 0.06 * sin(t * 23) * sin(t * 7)), 1 - exp(-delta * 3))
 	if far < NEAR:
 		lantern.rotation = Vector3(0.1 * sin(t * 1.9), 0, 0.13 * sin(t * 1.5 + 1))
-	if (far < NEAR) != shades:
-		shades = far < NEAR
-		for bone: Dictionary in body.map(func(b: Array) -> Dictionary: return b[0]) + [head] + arms[0].bones + arms[1].bones:
-			bone.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shades else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.visible = far < NEAR
 	if empty < 0 and far < 7 and is_visible_in_tree() and absf(p.position.y - global_position.y) < 2.5:
 		var chest := global_position + Vector3.UP
 		var cycle := t * 2.1 + PI * 0.5

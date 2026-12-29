@@ -4,6 +4,7 @@ paths:
   - "game/around.gdshaderinc"
   - "game/light.gdshaderinc"
   - "game/dressing.gd"
+  - "game/shade.gd"
 ---
 
 # Light: lamps, shadows and bounce. Read this before you add a light
@@ -17,6 +18,7 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 | `game/bounce.gd` | Light that bounces off floors and walls, corners that no light reaches, and which lamps needn't be drawn. |
 | `game/around.gdshaderinc` | The bounced light, for every shader of whatever stands or lies on a floor. |
 | `game/light.gdshaderinc` | Colours as on the screen into light, and back. In every shader. |
+| `game/shade.gd` | The shadow of a body that stands there and never stands quite still: the player, the dead man with the gun, the enemies in the hole of the stairs. |
 | `game/dressing.gd` | What glows in the scenery and lights the room (`shines`, `light`, `picture`). The rest is in [plans](plans.md). |
 
 ## What the user wants
@@ -37,6 +39,8 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 - **What shadows cost**: 1 to 1.5 ms of the chip and 0.5 ms of the main thread in a crowd. The engine draws a lamp's shadows again whenever anything moves within the lamp's reach, and each piece of a body is a separate draw, so the number of lamps near a crowd decides.
 - **All shadows share one picture** with a fixed number of places (`atlas_size`, `atlas_quadrant_..._subdiv` in `project.godot`). When more lamps want a place than there are, the lamps push each other out in every frame and draw all shadows anew, even when nothing moves: 13,000 draws instead of 600 in the cleared club (#58). So the picture has 4,096 dots and 64 places of the same size. With places of different sizes near lamps kept asking for a bigger place, and the club was 10 to 20% slower.
 - **Whatever moves all the time and throws a shadow** makes every lamp in reach draw all shadows in every frame. So what only floats, turns or glows throws none (`shadeless` in `boxes.gd`, and `drawn` for what glows), and what stands still never hangs on something that turns (the ground around the kneeling dead man in `offer.gd`). Setting the same place again counts as moving.
+- **The player's own breath was the dearest of all** (2026-12-29): arms and gun sway by millimetres, so all lamps around the player drew 2,400 to 4,500 shadows in every frame of a cleared floor, and up to 7,700 with blood and bodies about. Now twins that nobody sees throw the shadow (`shade.gd`) and only follow once a piece has moved a centimetre, and never more often than the game steps. A body that stands still for long and sways gets a `Shade`, too. An enemy who fights needs none.
+- **`shadow_caster_mask` doesn't help**: a lamp that leaves out the player's shadow draws all other shadows anew all the same when the player moves.
 - **To count**: `RenderingServer.viewport_get_render_info(view, VIEWPORT_RENDER_INFO_TYPE_SHADOW, ...DRAW_CALLS_IN_FRAME)`. Some hundred is quiet, thousands mean that something keeps the lamps busy.
 - **Tried, and too ugly**: shadows in two halves instead of six sides (`SHADOW_DUAL_PARABOLOID`) save 0.4 ms, but bend the edges of walls, and light leaks into black corners. Shadows that end at 8 m instead of 11 m save only 0.1 to 0.2 ms.
 
