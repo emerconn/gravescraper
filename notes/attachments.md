@@ -4,6 +4,7 @@ paths:
   - "game/sets.gd"
   - "game/extras.gd"
   - "game/bench.gd"
+  - "game/rack.gd"
   - "game/smith.gd"
   - "game/ice.gd"
   - "game/lob.gd"
@@ -21,6 +22,7 @@ Every weapon has parts of that weapon only (`sets.gd`) and exactly two special a
 | `game/sets.gd` | The standard attachments of every weapon: name, price, place, what the part changes, and the blocks. |
 | `game/extras.gd` | Putting standard attachments on a weapon, what the parts do to the numbers, the flashlight's light and the laser's beam. |
 | `game/bench.gd` | Working on a gun by hand at the workbench: the gun on the bench, taking a part from the board, putting the part on and taking the part off. |
+| `game/rack.gd` | How an attachment hangs on the gunsmith's wall without the gun: the pieces, which side shows, the pegs, the painted shape, and the pieces in the player's hand. |
 | `game/smith.gd` | What special attachments do while the player plays (`me.smith`), and how attachments move: fire, current, ropes, ice, smoke. |
 | `game/ice.gd` | A patch of BLACK ICE on the floor: the plates, crystals and crumbs, and how the ice freezes and melts. What the ice looks like inside is `frost` in `paint.gd`. |
 | `game/lob.gd` | Something thrown that flies in a curve until the throw hits something (the urn launcher). |
@@ -48,9 +50,13 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 ## The bench
 
 - **How the player works** (`bench.gd`): F puts the gun down on the bench, F on a part on the board puts the part on or takes the part off, and Space (or S, C, V) takes the gun back. Gunsmith and workbench are one stand (the user).
-- **A part the player has paid for stays the player's** (`drawer` in `player.gd`) and goes on for nothing.
+- **An attachment is paid for once in a run** (`bought` in `player.gd`; issue 67) and goes on for nothing from then on, also on the next gun of that kind after the player swapped, packed or lost the first gun. Whatever is on a gun when the gun comes into the player's hands (`draw_gun` in `loadout.gd`) belongs to the player too, for example on a gun a friend left. A new run makes a new player, and each friend is another player, so nothing has to be cleared or sent.
 - **With a part in that place** the hand first takes the old part off (`in_place_of`, `next_job`).
-- **The board** (`build_bench`, `restock`, `hang`, `hang_part` in `shop.gd`) shows the parts for the gun in the player's hands: the two special attachments on top, each on a gun like the player's, the standard parts below.
+- **The wall** (`build_bench`, `restock`, `hang`, `pick_part` in `shop.gd`) shows what goes on the gun in the player's hands: the two special attachments on top, the standard parts below. What is on the gun or in the player's hand leaves a painted shape on the boards, and what the player owns has a green tick instead of a price.
+- **Special attachments hang there alone, never on a gun** (the user, issue 54), as big as the standard parts. Without the gun many attachments are pieces that sit far apart, and lying loose in the air looked like nothing. So `lay` in `rack.gd` brings the pieces together, turns the broadest side to the player, puts each back on the boards and each piece on pegs. The pieces go back to the places on the gun while the hand brings the attachment.
+- **What says nothing without the gun gets more parts for the wall only** (`wall` in `fits.gd`): PYRE and CROW FEATHERS are an arrow, the GRAVE CHAIN has links.
+- **The blocks of a special attachment without the gun are cut again** (`ready_alone` in `guns.gd`), on the other thread, once the gunsmith needs the blocks. The wall waits, and F at the bench waits for the wall.
+- **A pair of pistols gets no foregrip** (`fits_on` in `extras.gd`): no hand is free, and the foregrip was sold but never seen.
 
 ## The scythe on a chain
 

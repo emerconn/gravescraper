@@ -43,6 +43,7 @@ static func wonders() -> Array:
 # The gun alone. The back end is stuck in something, and what the player knows the gun by, the muzzle or the blade, points out along z.
 func build() -> void:
 	var model := Guns.model(weapon, gun.get("level", 0), false, gun.get("fit", ""))
+	Guns.Extras.put_on(model, weapon, gun.get("extras", {}))
 	var size := Guns.extent(model)
 	var big := minf(LONG / size.size.z, 2.0)
 	model.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * big), Vector3(0, -size.get_center().y, size.end.z) * big + Vector3.FORWARD * 0.14) # that far in

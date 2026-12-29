@@ -107,6 +107,9 @@ func draw_gun() -> void:
 		if old not in [me.flash_mesh, me.fire]:
 			old.queue_free()
 	var g := me.weapon()
+	for part: String in [g.get("fit", "")] + g.get("extras", {}).values():
+		if part:
+			me.bought[part] = true
 	me.gun.visible = not g.has("away")
 	me.heft = sqrt(g.stats.weight / 18) if me.gun.visible else 0.0
 	me.wrist.stiff = 200 * pow(0.18, me.heft)

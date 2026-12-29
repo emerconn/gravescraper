@@ -991,7 +991,7 @@ func fresh_axe(p) -> void:
 # You want what stuck in the boss, and your hands are full.
 func swaps(a, p) -> void:
 	fresh(a, p, await on_floor(a, 10))
-	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("rifle", 2)])
+	p.guns.assign([a.Guns.make("pistol"), a.Guns.make("rifle", 2, "bayonet", {rail = "rifle_torch"})])
 	p.loadout.equip(1)
 	p.weapon().ammo = 21
 	var name: String = p.weapon().stats.name
@@ -1019,7 +1019,7 @@ func swaps(a, p) -> void:
 	a.carriers.clear()
 	for v in said:
 		a.carriers.again(v)
-	check(said.size() == 1 and a.carriers.prize and a.carriers.prize.gun.id == "rifle" and a.carriers.prize.gun.ammo == 21, "who comes in later sees that too")
+	check(said.size() == 1 and a.carriers.prize and a.carriers.prize.gun.id == "rifle" and a.carriers.prize.gun.ammo == 21 and a.carriers.prize.gun.fit == "bayonet" and a.carriers.prize.gun.extras == {rail = "rifle_torch"} and a.carriers.prize.look.find_child("rifle_torch", true, false), "who comes in later sees that too")
 	a.carriers.clear()
 	await frames(3)
 

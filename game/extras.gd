@@ -22,8 +22,8 @@ func _init(player: CharacterBody3D) -> void:
 
 # --- What goes on what ---
 
-static func fits_on(id: String, part: String) -> bool:
-	return ALL[part].gun == id
+static func fits_on(g: Dictionary, part: String) -> bool:
+	return ALL[part].gun == g.id and not (g.stats.has("dual") and ALL[part].has("hold"))
 
 # The parts by place that can be on a gun beside that special attachment: never two parts in one place.
 static func beside(parts: Dictionary, special: String) -> Dictionary:
@@ -47,28 +47,11 @@ static func alter(stats: Dictionary, parts: Dictionary) -> void:
 
 # --- What a part looks like ---
 
-static func middle_of(part: String) -> Vector3:
-	return extent_of(part).get_center()
-
-static func extent_of(part: String) -> AABB:
-	var all := AABB()
-	for b: Array in ALL[part].boxes:
-		var one := Transform3D(Basis.from_euler(b[4]), b[1]) * AABB(-b[0] / 2, b[0])
-		all = one if not all.size else all.merge(one)
-	return all
-
 static func draw(root: Node3D, boxes: Array, from := Vector3.ZERO) -> void:
 	var all := []
 	for b: Array in boxes:
 		all.append([Transform3D(Basis.from_euler(b[4]), b[1] - from), b[0], Arena.glow(Color(b[2].substr(1)), 2.5) if b[2].begins_with("!") else Arena.matte(Color(b[2]))])
 	Arena.batch(root, all)
-
-# The part alone, for the board and for the player's hand. The part is drawn around the gun's own middle, so the place of the whole gun is the place of the part.
-static func loose(part: String) -> Node3D:
-	var root := Node3D.new()
-	root.name = part
-	draw(root, ALL[part].boxes)
-	return root
 
 # --- On the gun in the player's hands ---
 
@@ -156,8 +139,6 @@ func wear() -> void:
 	var parts: Dictionary = g.get("extras", {})
 	if not parts:
 		return
-	if g.stats.has("dual"):
-		parts = in_one_hand(parts)
 	for gun: Node3D in me.hands:
 		put_on(gun, g.id, parts)
 	var torch := lit(parts, "torch")

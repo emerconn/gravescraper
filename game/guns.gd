@@ -16,6 +16,7 @@ const Armory := preload("res://game/armory.gd")
 const Lens := preload("res://game/lens.gd")
 const Fits := preload("res://game/fits.gd")
 const Extras := preload("res://game/extras.gd")
+const Rack := preload("res://game/rack.gd")
 const Gore := preload("res://game/gore.gd")
 const MAX_LEVEL := 2
 # What the player looks through once a gun is Pack-a-Punched. fov: how far the optic zooms. eye: how close the player holds the optic.
@@ -122,6 +123,8 @@ static func make(id: String, level := 0, fit := "", extras := {}) -> Dictionary:
 		stats.merge(ALL[id].get("again", {}), true)
 	if fit:
 		Fits.alter(stats, fit)
+	if stats.has("dual"):
+		extras = Extras.in_one_hand(extras)
 	if extras:
 		Extras.alter(stats, extras)
 	return {id = id, level = level, stats = stats, ammo = stats.mag, reserve = stats.reserve, fit = fit, extras = extras}
@@ -137,12 +140,12 @@ static func for_floor(n: int, rng: RandomNumberGenerator) -> String:
 	return open[rng.randi_range(0, open.size() - 1)]
 
 # A gun lying on one side, this long and centred, for showing off.
-static func displayed(id: String, level: int, long: float, most := 1.8, fit := "", high := 9.0) -> Node3D:
+static func displayed(id: String, level: int, long: float, most := 1.8, fit := "") -> Node3D:
 	var gun := model(id, level, false, fit)
 	var size := extent(gun)
 	var flat := Basis(Vector3.BACK, PI / 2) if size.size.x > size.size.y else Basis.IDENTITY # a crossbow lies with the back to the wall
 	var turned := Transform3D(flat, Vector3.ZERO) * size
-	var big := minf(minf(most, long / turned.size.z), minf(long * 0.75, high) / turned.size.y)
+	var big := minf(minf(most, long / turned.size.z), long * 0.75 / turned.size.y)
 	gun.basis = (Basis(Vector3.UP, PI / 2) * flat).scaled(Vector3.ONE * big)
 	gun.position = -(gun.basis * size.get_center())
 	var root := Node3D.new()
@@ -178,6 +181,7 @@ static func upgrade(id: String, level: int) -> Array[String]:
 
 static var built := {} # [gun, level, hands, attachment]: one of each, for copying
 static var made := {} # [gun or attachment, level]: the meshes of the gun's groups. Cutting the meshes out of small blocks (forge.gd) takes longer than a frame
+static var coming := {} # what the other thread is making for the gunsmith's wall
 
 static func model(id: String, level := 0, hands := true, fit := "") -> Node3D:
 	var key := [id, level, hands, fit]
@@ -211,21 +215,36 @@ static func assemble(id: String, level: int, fit := "") -> Node3D:
 # The meshes of a gun or an attachment. A mesh that wasn't made ahead is made now, and making a mesh now costs a late frame.
 static func meshes(id: String, level: int) -> Dictionary:
 	if [id, level] not in made:
-		keep([id, level], Gore.alone(forge.bind(id, level)))
+		keep(Gore.alone(work_for(id, level)), [id, level])
 	return made[[id, level]]
 
-# A special attachment without the gun, drawn as if the gun were there (bench.gd).
-static func loose(fit: String, level: int) -> Node3D:
-	var root := Node3D.new()
-	var own: Dictionary = Armory.MODELS[FITS[fit].gun].get("pivots", {})
-	var all := meshes(fit, level)
-	for n: String in all:
-		var part := Armory.shown(all[n])
-		part.position = own.get(n, FITS[fit].get("pivots", {}).get(n, Vector3.ZERO))
-		root.add_child(part)
-	return root
+# Makes the meshes of a special attachment without the gun (rack.gd) on the other thread. True once the meshes are there.
+static func ready_alone(fit: String, level: int) -> bool:
+	var key := [fit + " alone", level]
+	if key in made:
+		return true
+	if key not in coming:
+		coming[key] = true
+		Gore.later(work_for(key[0], level), keep.bind(key))
+	return false
 
-static func keep(key: Array, all: Dictionary) -> void:
+# The work that makes the meshes. The pieces of a special attachment without the gun are worked out here, on the main thread, and only the cutting is left.
+static func work_for(id: String, level: int) -> Callable:
+	if not id.ends_with(" alone"):
+		return forge.bind(id, level)
+	var fit := id.trim_suffix(" alone")
+	var own := []
+	var all := Rack.pieces(fit)
+	for i in all.size():
+		for b: Array in all[i]:
+			var part: Array = b[2].duplicate()
+			part.resize(maxi(part.size(), 4))
+			part[3] = "piece%d" % i
+			own.append(part)
+	return Armory.Forge.build.bind(own, {}, Color(make(FITS[fit].gun, level).stats.glow), level, FITS[fit].get("cell", Armory.Forge.CELL))
+
+static func keep(all: Dictionary, key: Array) -> void:
+	coming.erase(key)
 	if key in made:
 		return
 	made[key] = Armory.meshes(all)
@@ -273,7 +292,7 @@ static func next_of(todo: Array) -> void:
 	if todo:
 		var key: Array = todo.pop_front()
 		Gore.later(forge.bind(key[0], key[1]), func(all: Dictionary) -> void:
-			keep(key, all)
+			keep(all, key)
 			next_of(todo))
 
 # The empties a gun throws out, each a mesh.

@@ -488,7 +488,7 @@ func stands(id: int, at: Transform3D, gun: Dictionary, told := false) -> void:
 	arena.game.add_child(prize)
 	prize.lies(at.origin, at.basis)
 	if not told:
-		tell(["stands", id, at, gun.id, gun.level, gun.get("fit", ""), gun.ammo, gun.reserve])
+		tell(["stands", id, at, gun.id, gun.level, gun.get("fit", ""), gun.ammo, gun.reserve, gun.get("extras", {}).values()])
 
 # --- Only one player can have the gear ---
 
@@ -601,8 +601,12 @@ func hear(from: int, v: Array) -> void:
 			elif fits.call(rest, [TYPE_INT, TYPE_INT]):
 				pulls(rest[0], rest[1])
 		"stands":
-			if rest.size() == 7 and rest[0] is int and is_place(rest[1]) and fits.call(rest.slice(2), [TYPE_STRING, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT]) and Arena.Guns.ALL.has(rest[2]) and (rest[4] == "" or Arena.Guns.FITS.has(rest[4])):
-				var g: Dictionary = Arena.Guns.make(rest[2], clampi(rest[3], 0, 2), rest[4])
+			if rest.size() == 8 and rest[0] is int and is_place(rest[1]) and fits.call(rest.slice(2), [TYPE_STRING, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_ARRAY]) and Arena.Guns.ALL.has(rest[2]) and (rest[4] == "" or Arena.Guns.FITS.has(rest[4])):
+				var parts := {}
+				for part: Variant in rest[7].slice(0, 8):
+					if part is String and Arena.Guns.Extras.ALL.has(part) and Arena.Guns.Extras.ALL[part].gun == rest[2]:
+						parts[Arena.Guns.Extras.ALL[part].place] = part
+				var g: Dictionary = Arena.Guns.make(rest[2], clampi(rest[3], 0, 2), rest[4], parts)
 				g.ammo = clampi(rest[5], 0, g.stats.mag)
 				g.reserve = clampi(rest[6], 0, g.stats.reserve * 2)
 				stands(rest[0], rest[1], g, true)
@@ -622,7 +626,7 @@ func list() -> Array:
 			all.append(["bomb" if loot is Warhead else "axe" if loot is Axe.Lying else "heap" if loot.swallowed else "ammo", id, loot.global_transform if not loot is Belts else Transform3D(Basis(), loot.middle_of()), Vector3.ZERO, loot.bites if loot is Axe.Lying else state(loot.split, loot.fuse) if loot is Warhead else int(loot.share < 1)])
 	if is_instance_valid(prize):
 		var g: Dictionary = prize.gun
-		all.append(["prize", prize.id, prize.global_transform, prize.global_position, prize.weapon] if not g else ["stands", prize.id, prize.global_transform, Vector3.ZERO, [g.id, g.level, g.get("fit", ""), g.ammo, g.reserve]])
+		all.append(["prize", prize.id, prize.global_transform, prize.global_position, prize.weapon] if not g else ["stands", prize.id, prize.global_transform, Vector3.ZERO, [g.id, g.level, g.get("fit", ""), g.ammo, g.reserve, g.get("extras", {}).values()]])
 	return all
 
 func again(d: Variant) -> void:

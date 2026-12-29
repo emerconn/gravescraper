@@ -13,6 +13,7 @@ const Soda := preload("res://game/soda.gd")
 const Hole := preload("res://game/hole.gd")
 const Offer := preload("res://game/offer.gd")
 const Bench := preload("res://game/bench.gd")
+const Rack := preload("res://game/rack.gd")
 const NEAR := 1.35 # metres from the front of the shop, for F to be about the shop at all (`before_you`)
 const ASIDE := 0.3 # and so far past the shop's sides the player may stand and look
 # Half as wide as each shop is, how far the shop's front is from the shop's middle, and how high the shop is.
@@ -24,6 +25,8 @@ const PERKS := Perks.ALL
 const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", bench = "ffb46a"}
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", bench = "GUNSMITH"}
 const RACK := 2.1 # how wide the gunsmith's wall is
+const BOARDS := -0.143 # and where the front of the boards is
+const TICK := [Vector2(-3, 0), Vector2(-2, -1), Vector2(-1, -2), Vector2(0, -1), Vector2(1, 0), Vector2(2, 1), Vector2(3, 2), Vector2(-3, 1), Vector2(-2, 0), Vector2(-1, -1), Vector2(0, 0), Vector2(1, 1), Vector2(2, 2), Vector2(3, 3)] # in blocks
 const FLOATS := 1.34 # how high above the plinth a thing for the pockets turns
 const DEPTH := 2.8 # how far under the floor the shops start
 const READS := 6.4 # metres from which you can read what a coffin does,
@@ -47,9 +50,9 @@ var dark: RefCounted # and what's in there then (dark.gd)
 var offered := false # the gun isn't on a board: a dead soldier holds the gun out to the player,
 var offer: Offer # and this is the dead soldier
 var gifted := false # one usable is free after a blackout
-var racks: Array[Dictionary] = [] # at the gunsmith's, each with what the attachment is, where the attachment hangs, the gun the attachment is on, and the light
-var racked := [] # the guns that the racks are for
-var to_rack: Array[Dictionary] = [] # still to come, one after another, because each is a gun to build
+var racks: Array[Dictionary] = [] # on the gunsmith's wall, for each attachment: {id, at, laid: how the attachment hangs (rack.gd), gun: what turns, part: the attachment in there, shape: on the boards behind, price, tick, lamp}
+var racked := [] # the gun that the racks are for
+var to_rack: Array[Dictionary] = [] # still to come, one after another
 var waits := false # the shop has stood here since the player left, on a floor the player has come back to: the player can't use the shop any more (memory.gd)
 var says: Label3D # what a coffin does, while the player looks at the coffin
 var boards: Node3D # nailed over the lid of a coffin you turned down
@@ -376,7 +379,8 @@ func build_bench(color: Color) -> void:
 	label(TITLES.bench, color, Vector3(0, 2.84, 0.3))
 	light(color.lerp(Color("fff0d8"), 0.5), Vector3(0, 2.1, 0.8))
 
-# Which part the player looks at.
+# Which part the player looks at, and what hangs there: an attachment on the gun or in the player's hand leaves only a painted shape, and what the
+# player has paid for has a tick instead of a price.
 func pick_part(delta: float) -> void:
 	var look := looked_at()
 	var best := INF
@@ -385,14 +389,19 @@ func pick_part(delta: float) -> void:
 		if off.length() < best:
 			best = off.length()
 			item = r.id
+	var g: Dictionary = arena.player.weapon()
+	var bench: Variant = arena.player.holds.on.get("bench")
+	if bench and bench.shop != self:
+		bench = null
 	for r in racks:
-		var chosen: bool = arena.player.holds.has("bench") and arena.player.holds.on.bench.shop == self and r.id == item
+		var chosen: bool = bench != null and not bench.job and r.id == item
 		r.lamp.visible = chosen
-		if not Bench.special(r.id):
-			var bench: Variant = arena.player.holds.on.get("bench")
-			r.gun.visible = not bench or not bench.is_on(r.id) and not bench.has_in_hand(r.id) # on the gun or in the hand, and not on the board
-		r.gun.position.z = lerpf(r.gun.position.z, 0.1 if chosen else -0.04, 1 - exp(-delta * 12))
-		r.gun.rotation.y += delta * 1.6 if chosen and not Bench.special(r.id) else 0.0
+		r.gun.visible = not Bench.is_on(g, r.id) and not (bench and bench.has_in_hand(r.id))
+		r.shape.visible = not r.gun.visible
+		r.tick.visible = r.id in arena.player.bought
+		r.price.visible = not r.tick.visible
+		r.gun.position.z = lerpf(r.gun.position.z, BOARDS + r.laid.size.z / 2 + (0.05 + r.laid.size.x / 2 if chosen else 0.0), 1 - exp(-delta * 12)) # off the pegs, with room to turn
+		r.gun.rotation.y = r.gun.rotation.y + delta * 1.6 if chosen else lerp_angle(r.gun.rotation.y, 0.0, 1 - exp(-delta * 12))
 
 # A thing for the pockets, as in a museum: a stepped plinth with a plaque, a rope behind the plinth, and the thing floating over the plinth in
 # the light that comes out of the stone. The player can walk all around the plinth.
@@ -539,66 +548,59 @@ func looked_at() -> Vector2:
 
 # --- The gunsmith ---
 
-# The special attachments of the gun in the player's hands hang on top of the board, each on a gun like the player's. New guns, new row.
+# The attachments for the gun in the player's hands: the two special attachments on top, and the standard parts below in two rows, four at most in a row.
 func restock() -> void:
 	var g: Dictionary = arena.player.weapon()
 	if [g.id, g.level] != racked:
 		racked = [g.id, g.level]
 		for r in racks:
-			for part: Node in r.parts:
+			for part: Node in r.nodes:
 				part.queue_free()
 		racks.clear()
 		to_rack.clear()
-		var ids: Array = Guns.FITS.keys().filter(func(f: String) -> bool: return Guns.FITS[f].gun == g.id)
-		for k in ids.size():
-			var room := RACK / ids.size()
-			to_rack.append({id = ids[k], gun = g, room = room, at = Vector2((k + 0.5) * room - RACK / 2, 2.3)})
-		var parts: Array = Guns.Extras.Sets.of(g.id) # in two rows, four at most in a row
+		var all := Bench.all_for(g)
+		var special := all.filter(Bench.special)
+		var parts := all.filter(func(part: String) -> bool: return not Bench.special(part))
+		for k in special.size():
+			to_rack.append({id = special[k], wide = 0.8, high = 0.32, at = Vector2((k + 0.5 - special.size() / 2.0) * RACK / special.size(), 2.345)})
+			Guns.ready_alone(special[k], g.level)
 		for k in parts.size():
 			var row := int(k >= 4)
 			var many := mini(parts.size() - row * 4, 4)
-			to_rack.append({id = parts[k], at = Vector2((k % 4 - (many - 1) / 2.0) * 0.52, 1.8 - row * 0.44)})
+			to_rack.append({id = parts[k], wide = 0.42, high = 0.22, at = Vector2((k % 4 - (many - 1) / 2.0) * 0.52, 1.81 - row * 0.44)})
 	elif to_rack and Engine.get_physics_frames() % 3 == 0:
-		if Bench.special(to_rack[0].id):
-			hang(to_rack.pop_front())
+		var r: Dictionary = to_rack.pop_front()
+		if Bench.special(r.id) and not Guns.ready_alone(r.id, g.level): # the other thread still cuts the blocks
+			to_rack.append(r)
 		else:
-			hang_part(to_rack.pop_front())
+			hang(r, g.level)
 
-# A standard part, as big as there is room, turned a little so the player sees the shape.
-func hang_part(r: Dictionary) -> void:
-	var one: Dictionary = Guns.Extras.ALL[r.id]
-	var size: AABB = Guns.Extras.extent_of(r.id)
+func hang(r: Dictionary, level: int) -> void:
+	var one := Bench.about(r.id)
+	r.laid = Rack.lay(r.id, r.wide, r.high)
+	r.part = Rack.put(Rack.loose(r.id, level), r.laid)
 	r.gun = Node3D.new()
-	r.gun.position = Vector3(r.at.x, r.at.y, -0.04)
-	r.gun.basis = Basis(Vector3.UP, PI / 2 + 0.35).scaled(Vector3.ONE * clampf(0.34 / size.get_longest_axis_size(), 0.4, 2.6))
-	add_child(r.gun)
-	var part: Node3D = Guns.Extras.loose(r.id)
-	part.position = -size.get_center()
-	r.gun.add_child(part)
-	var name_tag := label(one.name, Color("e8e0c8"), Vector3(r.at.x, r.at.y - 0.135, -0.12), true)
-	name_tag.pixel_size = 0.0017
+	r.gun.add_child(r.part)
+	r.gun.position = Vector3(r.at.x, r.at.y, BOARDS + r.laid.size.z / 2)
+	r.shape = Rack.shape(r.id, r.laid)
+	r.shape.position = Vector3(r.at.x, r.at.y, BOARDS + 0.002)
+	var pegs := Node3D.new()
+	pegs.position = r.gun.position
+	show_boxes(Rack.pegs(r.id, r.laid), pegs)
+	var name_tag := label(one.name, Color("ffd36b" if Bench.special(r.id) else "e8e0c8"), Vector3(r.at.x, r.at.y - (0.175 if Bench.special(r.id) else 0.145), -0.12), true)
+	name_tag.pixel_size = 0.0019 if Bench.special(r.id) else 0.0017
 	name_tag.width = 330
 	name_tag.line_spacing = -8
 	name_tag.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var price_tag := label("$%d" % one.price, Color("ffc860"), Vector3(r.at.x, r.at.y - 0.27, -0.12), true)
-	price_tag.pixel_size = 0.0021
-	r.lamp = Arena.mesh_box(Vector3(0.44, 0.016, 0.02), Arena.glow(Color(COLORS.bench), 3), Vector3(r.at.x, r.at.y - 0.315, -0.13))
-	add_child(r.lamp)
-	r.parts = [r.gun, name_tag, price_tag, r.lamp]
-	racks.append(r)
-
-func hang(r: Dictionary) -> void:
-	var one: Dictionary = Guns.FITS[r.id]
-	r.gun = Guns.displayed(r.gun.id, r.gun.level, r.room * 0.8, 1.25, r.id, 0.24)
-	r.gun.position = Vector3(r.at.x, r.at.y, 0.0)
-	add_child(r.gun)
-	var name_tag := label(one.name, Color("ffd36b"), Vector3(r.at.x, r.at.y - 0.17, -0.12), true)
-	name_tag.pixel_size = 0.0019
-	var price_tag := label("$%d" % one.price, Color("ffc860"), Vector3(r.at.x, r.at.y - 0.245, -0.12), true)
-	price_tag.pixel_size = 0.0021
-	r.lamp = Arena.mesh_box(Vector3(r.room * 0.8, 0.016, 0.02), Arena.glow(Color(COLORS.bench), 3), Vector3(r.at.x, r.at.y - 0.29, -0.13))
-	add_child(r.lamp)
-	r.parts = [r.gun, name_tag, price_tag, r.lamp]
+	r.price = label("$%d" % one.price, Color("ffc860"), Vector3(r.at.x, r.at.y - (0.3 if Bench.special(r.id) else 0.28), -0.12), true)
+	r.price.pixel_size = 0.0021
+	r.tick = Node3D.new()
+	r.tick.position = Vector3(r.at.x, r.at.y - (0.305 if Bench.special(r.id) else 0.285), -0.135)
+	Arena.batch(r.tick, TICK.map(func(at: Vector2) -> Array: return [Transform3D(Basis(), Vector3(at.x, at.y, 0) * 0.013), Vector3.ONE * 0.0135, Arena.glow(Color("3fc86a"), 0.9)]))
+	r.lamp = Arena.mesh_box(Vector3(r.wide, 0.016, 0.02), Arena.glow(Color(COLORS.bench), 3), Vector3(r.at.x, r.at.y - (0.345 if Bench.special(r.id) else 0.325), -0.13))
+	for node: Node3D in [r.gun, r.shape, pegs, r.tick, r.lamp]:
+		add_child(node)
+	r.nodes = [r.gun, r.shape, pegs, name_tag, r.price, r.tick, r.lamp]
 	racks.append(r)
 
 # The player left without the gun. The gun is the player's, so the gun comes along.
@@ -860,7 +862,7 @@ func blocked() -> String:
 			var held: Dictionary = p.weapon()
 			if held.has("away"):
 				return "Your gun is in the machine"
-			if not Bench.has_for(held.id):
+			if not Bench.all_for(held):
 				return "No part here goes on your %s" % held.stats.name
 		"kit":
 			if p.kit.full():

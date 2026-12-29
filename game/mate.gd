@@ -725,7 +725,7 @@ func hold(what: String) -> void:
 	var fit := fit_of(what)
 	var made := Guns.make(id, level, fit, parts_of(id, int(what.get_slice(" ", 3))))
 	stats = made.stats
-	var parts: Dictionary = Guns.Extras.in_one_hand(made.extras) if stats.has("dual") else made.extras
+	var parts: Dictionary = made.extras
 	muzzle.position = Vector3(0, 0.02, stats.muzzle)
 	fire.position = muzzle.position
 	fire.suits(id, level, Color(stats.glow))

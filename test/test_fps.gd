@@ -81,6 +81,10 @@ func _initialize() -> void:
 			await extras(a, a.player)
 			clear(a)
 			await attachments(a, a.player)
+			var had: int = a.player.bought.size()
+			a.free()
+			a = await new_game(true)
+			check(had > 20 and a.player.bought.is_empty(), "a new run starts without any attachments (%d before)" % had)
 			a.free()
 		["kaboom"]:
 			var a: Node3D = await new_game(true)
@@ -9724,7 +9728,9 @@ func extras(a, p) -> void:
 			p.guns.assign([a.Guns.make(id, level, "", all)])
 			p.loadout.equip(0)
 			await frames(2)
-			var worn: Dictionary = E.in_one_hand(all) if p.weapon().stats.has("dual") else all
+			var worn: Dictionary = p.weapon().extras
+			if worn.size() != all.size() - int(p.weapon().stats.has("dual") and all.values().any(func(part: String) -> bool: return E.ALL[part].has("hold"))):
+				lost.append([id, level, "parts gone", worn])
 			for gun: Node3D in p.hands:
 				if worn.values().any(func(part: String) -> bool: return not gun.has_node(part)):
 					lost.append([id, level])
@@ -9768,6 +9774,7 @@ func extras(a, p) -> void:
 	check(loose.is_empty(), "the left hand holds the foregrip on every gun, and leaves the foregrip only to reload %s" % [loose])
 	# At the bench
 	clear(a)
+	p.bought.clear()
 	p.guns.assign([a.Guns.make("rifle", 0, "urn")])
 	p.loadout.equip(0)
 	var special: String = p.weapon().fit
@@ -9788,7 +9795,7 @@ func extras(a, p) -> void:
 		await frames(4)
 		if bench.item != part:
 			wrong.append([part, bench.item])
-		work.use()
+		p.holds.on.bench.use()
 		await frames(90)
 	for part: String in ["rifle_laser", "rifle_mag", "rifle_foregrip", "rifle_cheek"]:
 		var cash: int = a.cash
@@ -9799,7 +9806,7 @@ func extras(a, p) -> void:
 	await pick.call("rifle_comp")
 	check(work.marks.is_empty() and p.weapon().extras.muzzle == "rifle_comp", "and with a part in every place nothing glows any more")
 	await pick.call("rifle_comp")
-	check(not p.weapon().extras.has("muzzle") and p.drawer.rifle_comp == 1 and work.marks.has("muzzle"), "F again takes the part off, and the part stays yours")
+	check(not p.weapon().extras.has("muzzle") and p.bought.has("rifle_comp") and work.marks.has("muzzle"), "F again takes the part off, and the part stays yours")
 	var had: int = a.cash
 	await pick.call("rifle_long")
 	var pulls := []
@@ -9813,7 +9820,7 @@ func extras(a, p) -> void:
 			pulls.append(now)
 		await physics_frame
 	check(pulls == [["rifle_long", true, ""], ["rifle_comp", false, ""], ["", false, "rifle_comp"]], "the hand first takes the old part off, and then puts the new part on: never one part over the other %s" % [pulls])
-	check(a.cash == had - E.ALL.rifle_long.price and p.weapon().extras.muzzle == "rifle_comp" and p.drawer.rifle_long == 1 and p.drawer.rifle_comp == 0, "a part you own goes on for nothing, and the other part comes off (%d)" % (had - a.cash))
+	check(a.cash == had - E.ALL.rifle_long.price and p.weapon().extras.muzzle == "rifle_comp" and p.bought.has("rifle_long"), "a part you own goes on for nothing, and the other part comes off (%d)" % (had - a.cash))
 	a.cash = 10000
 	pulls.clear() # the other special attachment goes where the muzzle brake is
 	r = bench.racks.filter(func(rack): return rack.id == "bayonet")[0]
@@ -9825,7 +9832,17 @@ func extras(a, p) -> void:
 			pulls.append([work.job.part, work.job.off])
 		await physics_frame
 	check(pulls == [["urn", true], ["rifle_comp", true], ["bayonet", false]] and p.weapon().fit == "bayonet" and not p.weapon().extras.has("muzzle") and p.weapon().extras.size() == 4, "a special attachment comes on once the other special attachment and the part in that place are off %s" % [pulls])
+	var hangs := func(part: String) -> bool:
+		var one: Dictionary = bench.racks.filter(func(rack): return rack.id == part)[0]
+		return one.gun.visible and not one.shape.visible
+	check(not hangs.call("bayonet") and not hangs.call("rifle_laser") and hangs.call("urn") and hangs.call("rifle_comp"), "a special attachment on the gun leaves the wall like every other part, and what came off hangs there again")
 	a.cash = 10
+	await pick.call("urn")
+	await frames(60)
+	check(p.weapon().fit == "urn" and a.cash == 10 and hangs.call("bayonet"), "a special attachment you own goes on again for nothing (%s, $%d)" % [p.weapon().fit, a.cash])
+	await pick.call("bayonet")
+	await frames(60)
+	check(p.weapon().fit == "bayonet" and a.cash == 10, "and so does the other special attachment (%s, $%d)" % [p.weapon().fit, a.cash])
 	await pick.call("rifle_torch")
 	check(p.weapon().extras.rail == "rifle_laser" and a.cash == 10, "without the money nothing happens")
 	Input.action_press("jump")
@@ -9857,4 +9874,44 @@ func extras(a, p) -> void:
 	p.loadout.equip(0)
 	await frames(2)
 	check(not is_instance_valid(p.extras.lamp), "and another gun has no light")
+	# What the player has paid for in this run costs nothing for the next gun of that kind, however the player lost the first gun
+	p.loadout.take("smg")
+	p.loadout.take("rifle")
+	p.position = Vector3(18, 0, 3)
+	p.rotation.y = PI
+	p.camera.rotation.x = 0
+	await frames(60)
+	var tags := func() -> Array: return bench.racks.filter(func(rack): return rack.tick.visible and not rack.price.visible).map(func(rack): return str(rack.id))
+	var owned: Array = tags.call()
+	owned.sort()
+	check(p.weapon().fit == "" and p.weapon().extras.is_empty() and owned == ["bayonet", "rifle_cheek", "rifle_comp", "rifle_foregrip", "rifle_laser", "rifle_long", "rifle_mag", "rifle_torch", "urn"], "a new rifle comes bare, and the wall still knows what is yours %s" % [owned])
+	a.cash = 0
+	bench.use()
+	await frames(40)
+	work = p.holds.on.get("bench")
+	for part: String in ["bayonet", "rifle_mag"]:
+		await pick.call(part)
+	check(p.weapon().fit == "bayonet" and p.weapon().extras == {mag = "rifle_mag"} and a.cash == 0, "and everything goes on the new rifle for nothing %s" % [[p.weapon().fit, p.weapon().extras, a.cash]])
+	check(not p.bought.has("rifle_quick"), "but what the player has never bought still has a price")
+	p.holds.drop("bench")
+	await frames(20)
+	# A pair of pistols leaves no hand for a foregrip
+	p.guns.assign([a.Guns.make("pistol", 1, "", {rail = "pistol_foregrip", mag = "pistol_mag"})])
+	p.loadout.equip(0)
+	await frames(60)
+	check(p.weapon().extras == {mag = "pistol_mag"} and bench.racks.size() == 9 and not bench.racks.any(func(rack): return rack.id == "pistol_foregrip"), "nobody sells a foregrip for a pistol in each hand")
+	# Every attachment alone on the wall, with the back on the boards, in the attachment's own place, and as big as the place allows
+	var hung := []
+	for id: String in a.Guns.ALL:
+		p.guns.assign([a.Guns.make(id)])
+		p.loadout.equip(0)
+		await frames(50)
+		if bench.racks.size() != 2 + E.Sets.of(id).size():
+			hung.append([id, bench.racks.size()])
+		for rack: Dictionary in bench.racks:
+			var there: AABB = a.Guns.extent(rack.gun)
+			var back: float = rack.gun.position.z + there.position.z
+			if absf(back - bench.BOARDS) > 0.03 and rack.id != bench.item or there.size.x > rack.wide + 0.03 or there.size.y > rack.high + 0.03 or maxf(there.size.x / rack.wide, there.size.y / rack.high) < 0.3:
+				hung.append([rack.id, back, there.size])
+	check(hung.is_empty(), "every attachment hangs on the wall alone, for every gun %s" % [hung])
 	bench.free()
