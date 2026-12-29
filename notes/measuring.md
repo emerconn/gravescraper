@@ -3,6 +3,8 @@ paths:
   - "test/film.mjs"
   - "test/moments.gd"
   - "test/spikes*.gd"
+  - "test/tour.gd"
+  - "test/flicker.gd"
   - "test/stopwatch.mjs"
   - "test/compare.mjs"
   - "test/sheet.*"
@@ -18,6 +20,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 | Question | Command |
 |---|---|
 | How does the change look? | `node test/film.mjs scene.gd`, then read `reference/film.png`. A scene is a few lines: `put("walker", 0.0, 4.0)`, `await shot("name")` |
+| Which places in the game are too slow for the player? | `VSYNC=1 ADAPTS=1 PICTURES=0 SIZE=1728x1080x2 TOUR=861501:4,861501:13 node test/film.mjs test/tour.gd`: a tour through whole floors, fight, stands and stairs, with a look all round. Without `TOUR` one floor of each theme |
 | Does the picture flicker while the view moves? | `await row("name", 8, func(i: int) -> Vector2: return Vector2(i * 0.006, 0))` in a scene: frames in a row, and a number. Under 0.5 is calm, a door frame that flickered had 1.3 |
 | What changed in the picture, and in the frame rate? | `SIZE=1728x1080x2 OUT=/tmp/after node test/film.mjs test/moments.gd`, the same with `AT=<commit before> OUT=/tmp/before`, then `node test/compare.mjs /tmp/before /tmp/after sheet.png` |
 | What does the player get? | `VSYNC=1 PICTURES=0 SIZE=1728x1080x2 node test/film.mjs scene.gd`, with a fight that goes on for a while. Only the frames a second count then |
@@ -35,6 +38,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 - **Both versions ran in the same hour, in turns:** the same version ran at 310 to 350 frames a second in the morning and at 225 in the evening. `BUILD=folder` and `WORK=folder` build two versions first, `RUNS=3` measures three times.
 - **The slow event is slow alone, too:** the long list of `spikes.gd` takes ten minutes and warms the Mac, so everything near the end looks slow (26 ms in the list, 6 ms alone). A single frame of 16 ms with a frame of 9 behind, at another place in each run, comes from macOS.
 - **The fight went on for a while:** once the four seconds of `moments.gd` looked fine while a long church fight fell from 120 to 89 frames.
+- **A cleared floor counts as much as a fight:** the four fights of `moments.gd` were fine while cleared floors ran at 60 to 80 frames, because stands, coffins and the floor overhead bring many lamps (#58). So run `tour.gd` after every change to lamps, shadows, stands or floors.
 - **Nothing has to reach the screen:** `measure` draws by hand and never shows the picture. When a notification lies over the window, macOS holds every window at 120 frames a second, also in full screen.
 - **"busy" is under 100%.** Over 100% the numbers say more about other programs.
 
@@ -62,6 +66,8 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 |---|---|
 | `test/film.mjs`, `test/drawn.Dockerfile` | Stages a moment and photographs the moment, in the real Mac app on the real graphics chip, or in Docker without a window. |
 | `test/moments.gd` | Nine moments, the same in every run to the last pixel, and what four of the moments cost. |
+| `test/tour.gd` | A tour through whole floors as a player plays. Names every place under 120 frames a second, or with fewer lines, with tower, floor, place and view. |
+| `test/flicker.gd` | Frames in a row close to doors, walls, crates, ceilings, the iron coffin and the stands. Says FAULT where the picture jumps. |
 | `test/spikes.gd`, `test/spikes_bosses.gd`, `test/spikes_big.gd`, `test/spikes_crane.gd` | Everything big in the game, and the slowest frame of each event. |
 | `test/stopwatch.mjs` | A stopwatch round every function, and the slowest functions in the slowest step of each event. |
 | `test/compare.mjs` | Two folders of pictures side by side, with how much each picture has changed and the numbers of both. |

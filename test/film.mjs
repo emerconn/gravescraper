@@ -147,9 +147,9 @@ func shot(what: String) -> void:
 
 # Frames in a row, and how much the picture flickers: how far each spot is from the middle of the same spot in the frame before and the frame after, in 255 steps of grey.
 # The eyes only turn, so every spot of a frame can be found in the frames beside.
-func row(what: String, frames: int, looks: Callable) -> void:
+func row(what: String, frames: int, looks: Callable) -> float:
 	if ${twice} and not still:
-		return
+		return 0.0
 	get_tree().paused = true
 	set_process(false)
 	Engine.time_scale = 1e-6
@@ -225,6 +225,7 @@ func row(what: String, frames: int, looks: Callable) -> void:
 	Engine.time_scale = 1.0
 	set_process(true)
 	get_tree().paused = false
+	return all / many
 
 # Whatever a scene has done before, from here on the scene goes the same way: the shaders' clock is put forward to a separate minute for each n
 # (the minutes have to go up), with everything else standing still.
