@@ -13,7 +13,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["left_below", "everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "clear_letters", "photographs", "the_version", "dead_with_a_mouse"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["left_below", "beside_writing", "everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "clear_letters", "photographs", "the_version", "dead_with_a_mouse"]:
 		clear(a)
 		await call(part, a, a.player)
 	if is_instance_valid(a):
@@ -308,6 +308,41 @@ func left_below(a, p) -> void:
 		a.to_spawn = 0
 		await frames(3)
 		check(not says.call() and get_nodes_in_group("staffs").is_empty() and a.carriers.prize == null, "%s: and nothing on the next floor" % what)
+
+# At the headstones for the next floor and at the coffins: an arrow goes beside the writing, and an announcement hides the writing underneath.
+func beside_writing(a, p) -> void:
+	await on(a, p, 3)
+	a.hud.waiting = ["THE REST OF THE DEAD"] as Array[String]
+	a.floor_cleared()
+	check("THE REST OF THE DEAD" not in a.hud.waiting, "what still waited to be read about the fight is gone with the fight")
+	await frames(200)
+	var signs = a.hud.signs
+	var ground: Vector3 = Vector3.UP * (a.floor_y(3) + 0.05)
+	var bad := []
+	var many := 0
+	var hidden := 0
+	for from: Vector3 in [a.by_stairs(0.0, 4.0), a.by_stairs(1.5, 3.0), a.by_stairs(0.0, 9.0)]:
+		for k in 24:
+			p.position = from + ground
+			p.velocity = Vector3.ZERO
+			p.rotation.y = k * TAU / 24
+			p.camera.rotation.x = 0.2
+			await physics_frame
+			signs.moving.clear()
+			signs.moving.banner = Rect2(a.hud.slate.size.x / 2 - 220, 140, 440, 110) if k % 2 else Rect2()
+			signs.goes = ["STAIRS", from + ground + Vector3(sin(k), 0.3, cos(k)) * 8, Color.WHITE, 1.0]
+			signs.reads_stands()
+			many += signs.written.size()
+			hidden += get_nodes_in_group("writing").filter(func(s: Label3D) -> bool: return s.transparency > 0).size()
+			var size := Rect2(-70, -40, 140, 80)
+			var at: Variant = signs.point(signs.goes[1], size)
+			if at != null and signs.written.any(Rect2(at + size.position, size.size).intersects):
+				bad.append([from, k, at])
+	check(many > 40 and bad.is_empty(), "an arrow never lies on what a stand says (%d texts in view, %s)" % [many, bad])
+	signs.moving.clear()
+	signs.goes = []
+	signs.reads_stands()
+	check(hidden > 0 and get_nodes_in_group("writing").all(func(s: Label3D) -> bool: return s.transparency == 0), "an announcement hides the writing underneath, and the writing comes back (%d)" % hidden)
 
 # In the menu your eyes are clear and the light is always the same, whatever happens up there.
 func from_your_grave(a, p) -> void:

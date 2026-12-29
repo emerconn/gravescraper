@@ -947,6 +947,7 @@ func floor_cleared() -> void:
 	for g in player.guns: # later floors may not sell this gun
 		g.reserve = mini(g.reserve + g.stats.reserve / 2, g.stats.reserve)
 	get_tree().create_timer(0.08, false).timeout.connect(yard.open_market) # the floor above was work enough for one frame
+	hud.waiting.clear() # whatever still waits to be read is about the fight
 	hud.announce("%s\n%s" % ["FLOOR CLEARED" if not called else "THE BELL STILL SWINGS", ("Take a coffin" if not called else "Take one more coffin") + (", choose a floor, climb" if not Floors.one_way(wave + 1) else ", then climb")])
 	danger.clear(self)
 	play("rumble")

@@ -1007,6 +1007,7 @@ func wheel(a, p) -> void:
 		b.hurt(int(b.max_health * 0.03))
 	await frames(3)
 	check(b.wing_left[0] == 0 and b.act == "plunges", "a wing shot to pieces, and the wheel comes down")
+	check(range(4).all(func(w: int) -> bool: return absf(b.pieces[b.WING + w].mesh.global_basis.determinant()) > 0.001), "and a shot meets no part without a size, or the log fills up")
 	check(await until(func() -> bool: return b.act == "lies", 9), "and lies on the roof")
 	# The wheel's phases
 	b = await floats(a, p, "circles")

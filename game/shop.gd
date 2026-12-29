@@ -638,6 +638,7 @@ func label(text: String, color: Color, at: Vector3, small := false) -> Label3D:
 		s.pixel_size = 0.0042
 		s.autowrap_mode = TextServer.AUTOWRAP_WORD
 		s.width = 540
+	s.add_to_group("writing") # an arrow and an announcement never lie on that (signs.gd)
 	add_child(s)
 	return s
 

@@ -32,6 +32,7 @@
 // VSYNC=1 lets the app keep the screen's rhythm, as a player plays: then only a frame over 16.7 ms counts as late, because a frame with a physics step takes 10 ms, the next one 6, and the screen still gets all 120. Without the rhythm long and short frames take turns, and many
 // more look late than a player would ever notice.
 // PASSES=1 also says what the chip did in each measurement, pass by pass (the engine's --gpu-profile): shadows, solid things, mirrors, fog, glow ...
+// REAL=1 changes nothing about the game: the scene begins in the menu, as for a player, and enemies come. mouse(0.5, 0.45, true) on CLIMB OUT starts the game.
 // SEED=861501 is another tower than tower 1.
 // TRY=19,24 node test/film.mjs test/tries.gd takes a picture of the things to try with the numbers 19 and 24 (game/trials.gd), as the player meets each thing.
 // PICTURES=0 only measures. Only one agent measures at a time, in all worktrees together, and nobody takes pictures meanwhile (`turn`).
@@ -95,9 +96,10 @@ static func clipboard_get() -> String:
 	return copied
 `);
 }
+if (process.env.REAL) change('game/settings.gd', s => s.replace('if not arena.need_mouse:', 'if true:')); // the window stays as the window is
 change('game/gore.gd', s => s.replace('\trng.randomize()', '\tif at_once:\n\t\trng.seed = randi()\n\telse:\n\t\trng.randomize()'));
 change('game/arena.gd', s => s
-	.replace('var need_mouse := true', 'var need_mouse := false')
+	.replace('var need_mouse := true', process.env.REAL ? '$&' : 'var need_mouse := false')
 	.replace('var tower_seed := 0', 'var rolled := roll()\nvar tower_seed := 0')
 	.replace('\tSfx.start()\n', '\tif still: # the threads that make the sounds would throw the same dice\n\t\tSfx.setup_buses()\n\telse:\n\t\tSfx.start()\n')
 	.replace(/\tfor line in \w+\("cmd"\)/, '\tfilm()\n$&') + `
@@ -349,13 +351,13 @@ func film() -> void:
 		get_tree().process_frame.connect(func() -> void: Steady.now += 16667)
 	OS.low_processor_usage_mode_sleep_usec = 1 # or the engine waits after each frame while nobody can see the window
 	var tries: bool = ${existsSync(join(work, 'game/trials.gd')) ? 'Trials.now >= 0' : 'false'} # the commands of a thing to try set everything up
-	player.god = not tries
+	player.god = not tries and not need_mouse
 	hud.version.hide() # or no two versions would take the same picture
 	while not loaded:
 		await get_tree().process_frame
 	print("LOADED %d" % Time.get_ticks_msec())
 	await get_tree().create_timer(1.5).timeout
-	if not tries:
+	if not tries and not need_mouse:
 		timer = 1e9
 		alive = 1000
 		player.position = cell_center(9, 14)

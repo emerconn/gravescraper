@@ -45,11 +45,12 @@ The display happens to the player and isn't an interface (the user: "way more fu
 - **What the player has in the left hand:** the tag says what V and F do until the player has really done that a few times (`says` in `axe.gd`, `graft.gd`, `club.gd`, `reach.gd`; the user didn't understand the axe, the arm, the club and the box). So there the numbers in `TEACHES` are high.
 - **Wording:** keep a tag to a few words, and name who the tag is about, an enemy, a friend, the dead, never a pronoun (the user).
 - **Nothing lies on top of anything:** whatever else is painted on the display says where the painting is (`signs.takes`), and the `signs` suite fails when something overlaps.
+- **Writing in the world counts too** (`reads_stands` in `signs.gd`): an arrow goes beside what a stand or headstone says, and an announcement hides the writing underneath. Every `label` of `shop.gd` is in the group `writing`.
 
 ## Announcements
 
 - **A big announcement that explains something** goes through `hud.teach`, which says the announcement once, when there's time to read.
-- **Every other `announce` waits for a free moment**, unless the text is about a danger or a new floor (`now`). At most three texts wait, and the oldest falls out.
+- **Every other `announce` waits for a free moment**, unless the text is about a danger or a new floor (`now`). At most three texts wait, and the oldest falls out. The end of a floor throws out what still waits (`floor_cleared`), because the waiting texts are about the fight, but never cuts off the text the player is reading.
 - **How long an announcement stays** (`reads`, `READS`): as long as reading the text twice takes, and a floor or a boss at least `READS.title` seconds. The user couldn't read the announcements in time.
 - **For a player in the grave** (`tells`): the text also shows on the button in the grave, because no announcement can be read there.
 

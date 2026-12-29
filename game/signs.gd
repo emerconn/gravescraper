@@ -93,6 +93,7 @@ const EDGE := 14.0 # nothing is nearer to the edge of the screen, in the screen'
 const LOW := 30.0 # and a tag is so far over the lower one
 const CROSS := Vector2(54, 50) # around the crosshair
 const GAP := 6.0 # between two texts
+const WRITES := 11.0 # metres from which the player reads what is written on a stand
 const WINGS := Vector2(150, 215) # an arrow to something behind you stays that far away from the sides and the bottom
 
 var hud: CanvasLayer
@@ -113,6 +114,8 @@ var area := Rect2() # where the tag is
 var fixed := false # the tag has had a place
 var there := {} # what's on the view, and where: what's painted on the sheet
 var moving := {} # and what moves with the view
+var written: Array[Rect2] = [] # and what is written on the stands near the player
+var covered := false # an announcement hides some of that writing
 var read := {} # seconds of each text that explains something, until the text counts
 var rests := {} # and until when the text is away
 var waits := {} # how long each has been true
@@ -354,6 +357,33 @@ func all() -> Dictionary:
 			found.erase(what)
 	return found
 
+# What the stands and headstones near the player say: an arrow goes beside the writing, and an announcement hides the writing underneath, or two texts lie on top of each other.
+func reads_stands() -> void:
+	written.clear()
+	var says: Rect2 = moving.get("banner", Rect2())
+	if not goes and not says.has_area() and not is_instance_valid(friend) and not covered: # nothing to give way to
+		return
+	covered = false
+	var eye: Transform3D = me.camera.global_transform
+	for s: Label3D in arena.get_tree().get_nodes_in_group("writing"):
+		var off := eye.origin - s.global_position
+		var here := Rect2()
+		if s.is_visible_in_tree() and off.length() < minf(WRITES, s.visibility_range_end if s.visibility_range_end else INF) and (s.billboard or off.dot(s.global_basis.z) > 0) and off.dot(eye.basis.z) > 0.5:
+			var box := s.get_aabb()
+			for k: int in [0, 2, 4, 6]: # the corners of the front
+				var at := on_view((s.global_transform * box.get_endpoint(k)) * eye)
+				here = here.expand(at) if k else Rect2(at, Vector2.ZERO)
+			written.append(here)
+		var gone := float(here.has_area() and here.intersects(says))
+		covered = covered or gone > 0
+		if s.transparency != gone:
+			s.transparency = gone
+
+# Where on the view something is, seen from the player's eyes.
+func on_view(seen: Vector3) -> Vector2:
+	var middle := screen().size / 2
+	return middle + Vector2(seen.x, -seen.y) / maxf(-seen.z, 0.01) * middle.y / tan(deg_to_rad(me.camera.fov / 2))
+
 func cross() -> Rect2:
 	return Rect2(screen().get_center() - CROSS, CROSS * 2) if not hud.bare else Rect2()
 
@@ -390,16 +420,14 @@ func place(size: Vector2) -> Rect2:
 # room, and the arrow waits.
 func point(goal: Vector3, size: Rect2) -> Variant:
 	var full := screen()
-	var camera: Camera3D = me.camera
-	var middle := full.size / 2
-	var seen := camera.to_local(goal)
-	var at := middle + Vector2(seen.x, -seen.y) / maxf(-seen.z, 0.01) * middle.y / tan(deg_to_rad(camera.fov / 2))
+	var seen: Vector3 = me.camera.to_local(goal)
+	var at := on_view(seen)
 	var room := Rect2(Vector2.ONE * WINGS.x, full.size - Vector2(WINGS.x * 2, WINGS.x + WINGS.y))
 	if seen.z > -0.5 or not room.has_point(at): # slide along to the edge
 		var side := Vector2(seen.x, -seen.y if seen.z < 0 else absf(seen.z)).normalized()
 		var reach := room.size / 2 / side.abs().max(Vector2.ONE * 0.001)
 		at = room.get_center() + side * minf(reach.x, reach.y)
-	var others := all().values()
+	var others := all().values() + written
 	var stage := full.grow(-EDGE)
 	var here := Rect2(at + size.position, size.size)
 	for turn in 6: # out from under whatever covers the arrow, the shortest way

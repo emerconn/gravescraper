@@ -1373,7 +1373,7 @@ func open_up(at: Vector3) -> void:
 	earth.add_child(lamp)
 	sounds("hole_wakes", at)
 	pointing = 7.0
-	arena.hud.teach("grave", "NOTHING IS GONE\nstop the limbs before the limbs reach the grave", func() -> bool: return is_open() and hole.is_finite())
+	arena.hud.teach("grave", "NOTHING IS GONE\nstop the limbs before the limbs reach the grave", func() -> bool: return is_open() and hole.is_finite() and (arena.alive + arena.still_to_come() > 0 or unfinished())) # not in the step between the last enemy and the end of the floor
 
 func close_up() -> void:
 	if is_instance_valid(earth):

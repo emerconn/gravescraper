@@ -621,6 +621,7 @@ func paint_glass() -> void:
 	paint_earned()
 	paint_dust()
 	paint_banner()
+	signs.reads_stands()
 	if signs.goes: # after everything that the arrows must give way to
 		point_at("arrow", signs.goes[1], signs.goes[0], signs.goes[2])
 	if is_instance_valid(signs.friend):
