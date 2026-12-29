@@ -67,7 +67,7 @@ func leave() -> void:
 	for i in mini(arena.stains.splat_count, Arena.Stains.SPLATS):
 		var at := marks.get_instance_transform(i)
 		var wide := at.basis.x.length()
-		if wide > 0.05 and absf(at.origin.y - here.y - 1.5) < 4.2:
+		if wide > 0.05 and absf(at.origin.y - here.y - 1.5) < 4.2 and (arena.stains.cells[i] != Vector2i.MAX or stays(at.origin, -at.basis.y.normalized() * 0.2)):
 			stains.append([wide * at.basis.z.length(), at.translated(-here), marks.get_instance_color(i)])
 	for s: Array in arena.pools.fell: # what the floor soaked up. See-through, so `haunt` knows the floor's blood from a stain
 		stains.append([s[1] * s[1] * s[2], Transform3D(Basis(Vector3.UP, s[3] * TAU) * Basis.from_scale(Vector3(s[1], 1, s[1] * s[2])), Vector3(s[0].x, 0, s[0].y)), Color(s[4], 0, 0, FLOORS)])
@@ -94,10 +94,15 @@ func bury(e: Enemy) -> void:
 			gone.pop_front()
 
 func drop(g: RigidBody3D) -> void:
-	if g.has_meta("of_kind") and kind_of(g) in LEFT and is_here(g.position):
+	if g.has_meta("of_kind") and kind_of(g) in LEFT and is_here(g.position) and stays(g.position, Vector3.DOWN * 0.6):
 		scraps.append([g.position, pack_limb(g, Vector3.UP * Arena.floor_y(arena.wave))])
 		if scraps.size() > 60:
 			scraps.pop_front()
+
+# Whether what holds a stain or a limb is still there on the day the player comes back: floor and walls do, but no stand, no door and no step. way: where the hold is, and how far.
+func stays(at: Vector3, way: Vector3) -> bool:
+	var hit: Dictionary = arena.ray(at - way * 0.3, at + way, Arena.WORLD | Arena.ROOF | Arena.GRATE)
+	return not hit.is_empty() and hit.collider.get_parent() in [arena.level, arena.shell, arena.level.get_node_or_null("patches")] and not hit.collider.has_meta("steps")
 
 static func kind_of(g: RigidBody3D) -> String:
 	var kind: String = g.get_meta("of_kind")[0]
@@ -771,11 +776,12 @@ func wake_one(e: Enemy) -> void:
 	for piece in e.pieces:
 		if piece.has("on") and piece.has("part") and piece.on < e.pieces.size() and e.pieces[piece.on].has("part"):
 			piece.link = Ragdoll.join(e, piece.part, e.pieces[piece.on].part, piece.pivot, piece.bend)
+	var lies_there: bool = not arena.ray(e.parts[0].position, e.parts[0].position + Vector3.DOWN * 0.6 * e.size, Arena.SOLID).is_empty() # or the body lay on a stand or on the steps, and comes down now
 	for b in e.parts:
 		b.linear_velocity = Vector3.ZERO
 		b.angular_velocity = Vector3.ZERO
 		b.freeze = false
-		b.sleeping = true
+		b.sleeping = lies_there
 	shades(e, true)
 	e.add_to_group("bodies")
 	e.set_physics_process(true)

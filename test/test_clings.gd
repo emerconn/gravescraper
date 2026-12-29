@@ -160,6 +160,7 @@ func clings(a) -> void:
 	await rubble(a, floors.values()[0])
 	await corner(a)
 	await next_floor(a)
+	await comes_back(a)
 
 # The blood stains on that wall that the player sees.
 func on_wall(a, c: Vector2i) -> Array:
@@ -298,6 +299,35 @@ func stuck(a, where: Array) -> void:
 			walls = [walls[-1]]
 			middle = a.cell_center(walls[0].x, walls[0].y) + up
 	clear(a)
+
+# Down there again: Pack-a-Punch and the steps are gone, and so is the blood that lay there. Blood on a wall and on the parapet is still there.
+func comes_back(a) -> void:
+	await goes_to(a, 861501, 4)
+	var up: Vector3 = a.level.global_position
+	var press: Node3D = get_nodes_in_group("shops").filter(func(s: Node3D) -> bool: return s.kind == "pap")[0]
+	var out: Vector3 = press.global_basis.z
+	a.to_spawn = 0
+	a.alive = 0
+	a.builder.build_stairs()
+	a.builder.open_stairs()
+	await frames(3)
+	var step: Node3D = a.steps[4]
+	var first: int = a.stains.splat_count
+	a.splat(press.global_position + out * 0.4 + Vector3.UP * 0.25, out, 0.4) # the machine's base
+	a.splat(step.global_position + Vector3.UP * a.STEP_H / 2, Vector3.UP, 0.4)
+	check(a.stains.splat_count == first + 2, "blood on the Pack-a-Punch and on a step (%d)" % (a.stains.splat_count - first))
+	var wall: Vector2i = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.map.get(c + Vector2i.LEFT, " ") == ".")[0]
+	a.splat(a.cell_center(wall.x, wall.y) + up + Vector3(-1, 2, 0), Vector3.LEFT, 0.4)
+	var before: int = a.stains.splat_count - first
+	var floor_: Vector2i = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and Floors.WAYS.any(func(way: Vector2i) -> bool: return a.map.get(c + way, " ") == " "))[0]
+	var side: Vector2i = Floors.WAYS.filter(func(way: Vector2i) -> bool: return a.map.get(floor_ + way, " ") == " ")[0]
+	a.splat(a.cell_center(floor_.x, floor_.y) + up + Vector3(side.x, 0.6 / 1.0, side.y), -Vector3(side.x, 0, side.y), 0.3) # low on the parapet
+	var all: int = a.stains.splat_count - first
+	var kept := 0
+	for i in range(first, a.stains.splat_count):
+		var at: Transform3D = a.stains.marks[i]
+		kept += int(a.stains.cells[i] != Vector2i.MAX or a.memory.stays(at.origin, -at.basis.y.normalized() * 0.2))
+	check(before == 3 and all == 4 and kept == 2, "of %d stains the note keeps %d: the stain on the wall and the stain on the parapet" % [all, kept])
 
 # --- Blood lies on what the player sees ---
 

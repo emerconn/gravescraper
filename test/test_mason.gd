@@ -588,6 +588,7 @@ func dark(a, p) -> void:
 				e.sever(i, Vector3.UP)
 		e.free()
 	a.boss = null
+	await frames(100) # what still flies has no place on the floor yet
 	a.memory.leave()
 	a.go_to_floor(7)
 	a.timer = INF
