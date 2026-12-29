@@ -54,7 +54,7 @@ Idea 9 of issue 84 (the user, 2026-12-29): "A worm as thick as a tunnel eats thr
 
 ## The player and the worm
 
-- **Swallowed**: 5 seconds in the throat, which hangs 5 m under the floor, away from every hole (`apart`). Beside a hole the shots met the wall of the tube, and deeper down the sea of clouds went through the throat. Shots count, and so do five blows with V, also without bullets. The player comes out of the side of the worm, and the worm leaves the player alone for a moment (`spares`), or the same worm swallowed the player again at once. Too late means the end for a player alone. Friends find the player on the floor with no health.
+- **Swallowed**: 5 seconds in the throat, which hangs 5 m under the floor, away from every hole (`apart`). Beside a hole the shots met the wall of the tube. The sea of clouds around floor 12 goes right through there, so `clouds.gd` hides the sea while the player is in a tunnel or in the throat. Shots count, and so do five blows with V, also without bullets. The player comes out of the side of the worm, and the worm leaves the player alone for a moment (`spares`), or the same worm swallowed the player again at once. Too late means the end for a player alone. Friends find the player on the floor with no health.
 - **The flank** throws the player aside, also over the parapet.
 - **The iron coffin** holds the worm by the mouth for a moment, and the mouth is soft.
 - **Soft skin** (`is_soft`): between the plates every shot counts, on a plate an eighth. The mouth counts double. A warhead down the throat kills the worm.

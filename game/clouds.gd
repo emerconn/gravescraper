@@ -122,7 +122,7 @@ func step(delta: float, lamp: Color, shines: float) -> void:
 	if arena.collapse:
 		y = minf(y, arena.player.position.y)
 	stands = lerpf(stands, y, 1 - exp(-delta * 0.9)) if absf(y - stands) < 20 else y
-	visible = not city.is_below() and not (arena.collapse and arena.collapse.wayout) or not arena.loaded # the player's grave has a clear sky, and the sea is drawn once behind the menu
+	visible = not arena.worm.gullet and not city.is_below() and not (arena.collapse and arena.collapse.wayout) or not arena.loaded # the player's grave has a clear sky, and the sea is drawn once behind the menu
 	var s: ShaderMaterial = material_override
 	s.set_shader_parameter("stands", stands)
 	torn = move_toward(torn, float(arena.goal != null and arena.goal.bridge != null and arena.goal.bridge.t >= 0), delta * 0.3)
