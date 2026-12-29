@@ -222,7 +222,8 @@ func set_stage(to: int) -> void:
 func plan(many: int) -> Array[Vector3]:
 	var me: CharacterBody3D = arena.player
 	var all: Array[Vector3] = []
-	var here: Variant = floor_at(me.position, me.position.y)
+	var under: Dictionary = arena.ray(me.position + Vector3.UP * 0.5, me.position + Vector3.DOWN * 2.5, Arena.SOLID) # a jump at the right moment ends no lightning
+	var here: Variant = floor_at(me.position, under.position.y if under else me.position.y)
 	if here == null:
 		return all
 	var way := way_out(here)
@@ -234,6 +235,8 @@ func plan(many: int) -> Array[Vector3]:
 		if all.size() >= many:
 			break
 		var off := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(APART, AROUND)
+		if tries < 6 and all.size() < 3: # two where the player looks, because a player who aims at the Climber sees no floor nearer than three metres
+			off = (-me.basis.z).rotated(Vector3.UP, randf_range(0.15, 0.6) * (tries % 2 * 2 - 1)) * randf_range(AROUND - 0.7, AROUND)
 		var ahead := off.dot(way)
 		if ahead > -0.5 and (off - way * ahead).length() < LANE:
 			continue

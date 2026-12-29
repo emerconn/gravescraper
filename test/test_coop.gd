@@ -1313,10 +1313,13 @@ func antennas(b) -> void:
 	check(await until(func() -> bool: return b.antenna.stage == 1, 4), "ONE bends the antenna, and both see that (%d)" % b.antenna.stage)
 	await all_at("bent")
 	a.player.fall.how = ""
+	if not b.lives_here(): # the edge on the other side of the tower
+		b.perch = b.perches.reduce(func(far: Array, one: Array) -> Array: return one if one[0].distance_to(b.trunk_at) > far[0].distance_to(b.trunk_at) else far)
 	if who == 1:
 		b.begin("storm")
 	check(await until(func() -> bool: return is_instance_valid(b.antenna.marks) and b.antenna.marks.at.size() >= 5, 4), "both see the marks on the floor")
 	check(await until(func() -> bool: return not b.antenna.loaded and not is_instance_valid(b.antenna.marks), 4) and b.antenna.heat > 0.3, "and the lightning")
+	check(b.perch[0].distance_to(b.nearest_perch(b.trunk_at)[0]) < 0.1, "both know which edge the Climber hangs from")
 	await wait(1.5)
 	calm_down(b)
 	await all_at("lightning")

@@ -401,6 +401,11 @@ func calm() -> bool:
 func disturbed() -> bool:
 	return false
 
+# A friend's machine is only told where the climber's body is, and the stones, the antenna and the dead climber have to fall the right way there, too.
+func knows_perch() -> void:
+	if not lives_here():
+		perch = nearest_perch(trunk_at)
+
 func taken_over() -> void:
 	perch = nearest_perch(trunk_at)
 	for k in 2:
@@ -1212,6 +1217,7 @@ func struck(from: Vector3, dir: Vector3) -> Dictionary:
 func die() -> void:
 	if act == "dies":
 		return
+	knows_perch()
 	health = 0
 	let_go()
 	drop_handful()
@@ -1272,6 +1278,7 @@ func drop_shade() -> void:
 
 func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 	var me = arena.player
+	knows_perch()
 	match what:
 		"worn": # a friend has hurt one of the climber's hands
 			if lives_here() and int(much) == 2:

@@ -30,8 +30,10 @@ The boss that hangs on the outside of the tower. What all bosses share, and the 
 - **How the attack goes** (`storm` in `climber.gd`): the current fills the antenna, marks light up, `WARNS` seconds later all marks are struck at once. Each step is a `does`, so friends see the same marks.
 - **Always fair** (`plan`): the first mark lies where the player stands, and a lane as wide as `LANE` on the longest free way stays without marks. With no way out there are no marks at all. `helpless` (`boss.gd`) says when the player can't walk away: no lightning begins then, and no lightning hurts.
 - **A player who looks up at the Climber doesn't see the floor**, so the blocks of a mark rise to the player's eyes, and the gun sparks and trembles in the player's hands (`tingles`) while the player stands in a mark.
+- **Two marks lie where the player looks** (first tries in `plan`), 3.3 to 4 m ahead: a player who aims at the head sees no floor nearer than 3 m.
 - **What ends the lightning early** (`fizzles` in `begin`): a hand that lets go, a fall, ice, another machine taking over.
 - **The antenna's health** (`LASTS`) is a share of the Climber's, so the antenna's health grows with the floor. The Climber feels only `FELT` of such shots. Before `ROUNDS` rounds of lightning the antenna bends but never breaks. After that the Climber `reels` and feels more for `REELS` seconds.
 - **The antenna is a piece without blocks** (`ANTENNA`): `struck` asks `meets`, and `pieces` says `gone`, so all code that looks for flesh leaves the antenna alone.
 - **Under a ceiling or a walkway** (`way_to`) the lightning goes into the steel from above and comes out over the mark.
+- **Friends don't know `perch`** (`knows_perch`): friends are only told where the body is, so each deed and `die` ask for the nearest perch first. Before, stones, parapet and antenna fell at the wrong side of the tower.
 - **A friend's hits on hands and antenna** go to the machine that moves the Climber as `worn`. `hear_deed` (`coop.gd`) lets only `worn` through on that machine. Before 2026-12-28 no such hit ever counted.
