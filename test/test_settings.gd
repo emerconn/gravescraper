@@ -134,6 +134,17 @@ func every_page() -> void:
 					g.react(0.016)
 	g.pages.opens("MENU")
 	g.open("menu")
+	var tab: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.get("tab", "") == "GRAPHICS")[0]
+	var found := []
+	for covered: float in [0.0, 1.0]: # with the code the headstone stands before the tabs
+		g.lies_over = covered
+		g.landed = true
+		for k in 20: # the eyes follow the mouse
+			g.pointer = g.eye.unproject_position(g.to_global(g.walls[1] * Vector3(tab.area.get_center().x, tab.area.get_center().y, 0)))
+			g.face(1.0)
+		g.react(0.016)
+		found.append(g.over.get("tab", ""))
+	check(found == ["GRAPHICS", ""], "a click on the stone with the code turns no page %s" % [found])
 	g.shut()
 	a.free()
 
@@ -210,7 +221,7 @@ func every_key() -> void:
 			if not InputMap.event_is_action(key(code), what) or Keys.now[what] != Keys.codes(what, code) or not spot.on.text:
 				deaf.append([what, Keys.names[what]])
 			var ends: float = (g.walls[1].affine_inverse() * spot.name.position).x + width_of(spot.name)
-			if ends > spot.at.x + 0.59:
+			if ends > spot.at.x + 0.55:
 				wide.append([what, Keys.names[what], snappedf(ends - spot.at.x, 0.01)])
 	check(deaf.is_empty(), "every action takes every key %s" % [deaf])
 	check(wide.is_empty(), "and every key has room on the wall %s" % [wide])

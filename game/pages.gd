@@ -218,7 +218,7 @@ func write_controls() -> void:
 		line += 1 if i % 4 == 0 else 0
 		var of: String = all[i]
 		var spot: Dictionary = grave.cell(-1.16 + i % 4 * 0.59, 0.805 - i / 4 * 0.088, func() -> String: return Keys.names[of] if waits_for != of else "?" if fmod(grave.clock, 0.5) < 0.3 else " ", func() -> String: return Keys.WHAT[of], func() -> void: waits_for = of if waits_for != of else "", 0.82)
-		spot.room = 0.57
+		spot.room = 0.53
 		spot.red = func() -> bool: return waits_for == of or of in clash
 		says("Click to change the key. Red: two actions share a key", spot)
 

@@ -1239,6 +1239,10 @@ func on_wall(side: int) -> Vector2:
 	var hit := start - way * start.z / way.z
 	return Vector2(hit.x, hit.y)
 
+# Whether the headstone with the code stands before that line, for the player's eyes. A click on the stone must not turn a page, or HIDE THE CODE would be gone.
+func is_covered(s: Dictionary) -> bool:
+	return lies_over > 0.5 and s.wall == 1 and s.area.end.y > 0.72
+
 func react(delta: float) -> void:
 	var before := over
 	over = {}
@@ -1249,7 +1253,7 @@ func react(delta: float) -> void:
 		return
 	var there := [on_wall(0), on_wall(1), on_wall(2)]
 	for s in spots:
-		if landed and pages.has(s) and (held == s or not held and s.area.has_point(there[s.wall]) and s.name.text and (s.has("slider") or s.use.is_valid())): # one that says nothing isn't there
+		if landed and pages.has(s) and not is_covered(s) and (held == s or not held and s.area.has_point(there[s.wall]) and s.name.text and (s.has("slider") or s.use.is_valid())): # one that says nothing isn't there
 			over = s
 	if over and over != before:
 		noise("etch", 0.94, -11)
