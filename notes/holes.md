@@ -40,13 +40,13 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **`holed`** draws the outside of the box without the blocks that are gone.
 - **`hollow`** draws what the player sees in the hole, and only where the hole is (`hollow` in `holes.gd`). The shader follows the line of sight into the box from block to block until one stands there, moves the point there (`DEPTH`, `LIGHT_VERTEX`), and draws nothing where the line comes out on the other side. So light and shadows go through holes too.
 - **Why twice**: a shader that writes `DEPTH` is worked out in full for every wall behind a wall, with all lamps, while leaving points out (`discard`) costs next to nothing.
-- **The parapet and railings** don't break this way yet.
+- **The parapet and railings** don't break this way, also below a window: enemies climb over exactly 1.2 m of stone (`lip` in `enemy.gd`), and crows, the horde and everybody who hangs at the edge need the stone too. Only bosses tear pieces out (`gap` in `wreck.gd`).
 
 ## Solid
 
 - **Bullets and bodies** meet lumps of half a metre (`lumps`, `solid`), one cell in each step.
 - **Each damaged cell has a separate body** (`stands`, `parts`), because any change in the body of the whole floor makes physics put the whole floor together again. No new body when no lump changed (`stood`), or every shot costs a frame.
-- **`drops`** lets lumps fall that no longer hang on the floor or on the very lump beside, also in the next cell. When a cell loses hold, `stirs` has the cells beside looked at again.
+- **`drops`** follows block after block that touch, from the floor or a cell beside, and whatever the way doesn't reach falls. `bits` has a bit for each block of a lump, so that costs a tenth of a millisecond. Going by whole lumps left single blocks in the air after every other explosion, and once 54 blocks of a window frame. When the side of a cell changes, `stirs` has the cell beside looked at again.
 
 ## Coming down
 
@@ -68,7 +68,8 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 ## The next floor, from the stairs (issue 57)
 
 - **Everything that breaks knows only the player's floor** (`arena.level`, `map`, `shell`, `holes`, `clings`). So for one call the next floor takes the place of this floor: `up_there` in `arena.gd`. Nothing in such a call may wait for anything, and what runs later (`shows`) goes by the `root` of the holes.
-- **Each floor has separate holes** (`upper` in `arena.gd`), and `settle_in` hands the holes over when the player arrives.
+- **Each floor has separate holes** (`upper` in `arena.gd`), and `settle_in` hands the holes over when the player arrives. A player who falls down a floor before going up finds everything broken as before (`keeps_upper`).
+- **Never through the stone**: an explosion belongs to the floor the explosion is on. `shock` measures only the distance, so a big explosion down here once broke windows up there.
 - **Who decides**: `hits`, `picks`, `bullet`, `shot`, `tears` and `pit` ask `upstairs(where)`. For glass, ceilings and doors call `arena.pierce`, `arena.burst_through` and `arena.wears`, never `arena.shell` alone, because the shell is null in the open while the next floor may have windows.
 - **Friends**: messages carry the number of the floor, and `on_floor` keeps what a friend broke until the next floor is in place here, too.
 - **Fire** waits until the player is there (`heat` in `blaze.gd`).
@@ -84,7 +85,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 
 ## Friends and memory
 
-- Messages `hole`, `fell` and `torn` (`coop.gd`). `about` packs everything for a friend who comes later and for the floor's note, `recalls` brings everything back.
+- Messages `hole`, `fell` and `torn` (`coop.gd`). `about` packs all holes for the floor's note, and `recalls` brings the holes back. `all_broken` and `breaks_again` do the same for everything that breaks: for a friend who comes later, and for the next floor.
 
 ## Enemies come through (burrow.gd)
 
