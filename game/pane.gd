@@ -135,7 +135,7 @@ void fragment() {
 	mist *= (0.55 + 0.75 * n4) * smoothstep(-0.07, -0.17, p.y); // never as high as the player aims
 	over(all, vec3(0.5, 0.56, 0.58) * (0.16 + 0.5 * lit) + light * 0.5, floor(clamp(mist, 0.0, 0.6) * 9.0) / 9.0);
 	// And what the glass reflects, the clearer the darker the outside is. The candle:
-	float mirrors = (0.55 + 0.45 * dark) * lit;
+	float mirrors = (0.55 + 0.45 * dark) * lit * (1.0 - 0.5 * smoothstep(0.34, 0.14, length(p * vec2(0.62, 1.0)))); // half as clear where the player aims
 	vec2 q = p - sway;
 	vec2 flame = q - vec2(0.015, -0.075);
 	if (abs(flame.x) < 0.006 && abs(flame.y) < 0.016) {

@@ -73,7 +73,7 @@ vec3 rings(vec2 c) {
 		float a = rnd(cell * 7.0 + vec2(n * 3.0, n)), b = fract(a * 57.0);
 		vec2 off = mod(g, 24.0) - 9.0 - floor(6.0 * vec2(a, b));
 		float far = length(off), out_ = k * 9.5;
-		float ring = (step(abs(far - out_), 0.75) + 0.6 * step(abs(far - out_ + 3.0), 0.6) * step(3.0, out_)) * (1.0 - k) + step(far, 1.0) * step(k, 0.12) * 2.0;
+		float ring = (step(abs(far - out_), 0.75) + 0.6 * step(abs(far - out_ + 3.0), 0.6) * step(3.0, out_)) * (1.0 - k * k) + step(far, 1.0) * step(k, 0.12) * 2.0;
 		ring *= step(fract(a * 131.0), rain.x + 0.25);
 		all += vec3(off / max(far, 0.5), 1.0) * ring;
 	}
@@ -218,8 +218,9 @@ void fragment() {
 				falls *= pool * clamp(1.6 - max(pixel.x, pixel.y), 0.0, 1.0); // too small to see far away
 				if (falls > 0.02) {
 					vec3 ring = rings(floor(p)) * falls;
-					slope += ring.xy * 0.3;
-					paint += vec3(0.16, 0.19, 0.21) * ring.z;
+					slope += ring.xy * 0.45;
+					paint += vec3(0.3, 0.36, 0.4) * min(ring.z, 1.0);
+					glint = vec3(0.1, 0.135, 0.15) * min(ring.z, 1.0); // a little light, as the drops have, or nobody sees a ring on a dark floor
 				}
 				if (bled > 0.5) { // the seams fill first, then the hollows, and in a pool the stones are gone
 					float small = clamp(max(pixel.x, pixel.y) * 1.2 - 0.4, 0.0, 1.0); // blocks smaller than a pixel
@@ -231,7 +232,7 @@ void fragment() {
 					float old = clamp(1.0 - lies.g + (0.14 - deep) * 1.6 * (1.0 - lies.g * 0.6), 0.0, 1.0); // dry from the edges on
 					vec3 red = mix(mix(vec3(0.5, 0.002, 0.004), vec3(0.3, 0.0, 0.004), clamp(deep * 2.0, 0.0, 1.0)), vec3(0.13, 0.024, 0.014), old) * (0.75 + 0.5 * grain);
 					paint = mix(paint, red, there);
-					glint = red * there * mix(0.12, 0.03, old); // or on a dark floor blood would be black, and blood is the strongest red there is
+					glint = glint * (1.0 - there) + red * there * mix(0.12, 0.03, old); // or on a dark floor blood would be black, and blood is the strongest red there is
 					rough = mix(rough, mix(0.1, 0.8, old), there);
 					metal *= 1.0 - there;
 					slope *= 1.0 - there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0);

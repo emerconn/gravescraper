@@ -9,6 +9,17 @@ const FIELD := Vector3(32, 24, 32) # metres around the player that the picture s
 const FRESH := 0.1 # seconds between two pictures, because enemies walk. A picture draws the whole floor once more, some 280 draws. With nobody there three times as long
 const ONLY_RAIN := 1 << 24 # the render layer that no camera sees, only the rain: grating, which has gaps, and glass roofs, which the picture leaves out
 
+# The gust that also swings the flags (LOOK in flutter.gd): a front that runs over the floor, hits all at once and dies down slowly. Metres a second, sideways.
+const GUSTS := """
+global uniform vec4 wind;
+vec3 gusts(vec3 at) {
+	float strong = length(wind.xy);
+	vec2 way = wind.xy / max(strong, 0.001);
+	float u = (dot(at.xz, way) - wind.z) / 34.0 + 0.13 * sin(dot(at.xz, vec2(-way.y, way.x)) * 0.14), past = 1.0 - fract(u);
+	float mine = fract(sin(dot(vec3(floor(u), 3.0, 7.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	return vec3(way.x, 0.0, way.y) * strong * 11.0 * smoothstep(0.0, 0.05, past) * exp(-past * 3.6) * (0.35 + 0.65 * mine);
+}
+"""
 const EDGES := 64 # near the player, that water drips from
 const FALLS := """
 shader_type particles;
@@ -29,6 +40,7 @@ const uint ON_GUN = 16u; // the first drops only ever hit the gun,
 const uint DRIPS = 5u; // and the next only drip from edges, five from each
 const float HIGH = 10.0; // metres over the eyes where a drop begins
 const float LASTS = 0.4; // seconds a drop flies apart
+//GUSTS
 
 float dice(inout uint s) {
 	s = s * 747796405u + 2891336453u;
@@ -51,7 +63,8 @@ void process() {
 	} else {
 		bool again = RESTART || CUSTOM.x < -1.5;
 		float kind = CUSTOM.y;
-		vec3 way = kind < 0.5 ? fall : kind > 4.5 ? VELOCITY : drifts;
+		vec3 way = kind < 0.5 ? fall + gusts(TRANSFORM[3].xyz) : kind > 4.5 ? VELOCITY : drifts + 0.35 * gusts(TRANSFORM[3].xyz);
+		TRANSFORM[0].xyz = way; // DROP lays the blocks of the drop along the way
 		if (!again && CUSTOM.x >= 0.0) {
 			CUSTOM.x += DELTA;
 			again = CUSTOM.x > (kind < 0.5 ? LASTS : 1.3);
@@ -79,7 +92,7 @@ void process() {
 				}
 				vec3 off = TRANSFORM[3].xyz - eye;
 				again = off.y < -HIGH;
-				if (off.y > HIGH + 9.0) { // the player falls faster than the rain
+				if (off.y > HIGH + 14.0) { // the player falls faster than the rain
 					TRANSFORM[3].y -= 2.0 * HIGH;
 				}
 				if (kind > 0.5 && kind < 4.5 && length(off.xz) > 15.0) { // the player walks, and flakes left behind come in again ahead
@@ -94,11 +107,12 @@ void process() {
 			float turn = dice(s) * 6.283, out_ = far > 0.5 && slow < 0.5 ? 12.0 + 20.0 * dice(s) : 14.0 * pow(dice(s), 0.66);
 			vec3 at = vec3(cos(turn), 0.0, sin(turn)) * out_ + ahead * (slow > 0.5 ? 0.0 : 5.0);
 			way = slow > 0.5 ? drifts : fall;
-			float high = ember > 0.5 ? dice(s) * 2.0 * HIGH - HIGH : RESTART ? dice(s) * (HIGH + 9.7) - 1.7 : HIGH + 8.0 * dice(s); // spread out, or all drops hit at the same time, and the rain beats like waves
+			float high = ember > 0.5 ? dice(s) * 2.0 * HIGH - HIGH : RESTART ? dice(s) * 24.2 - 1.7 : HIGH + 8.0 * dice(s); // spread out, or all drops hit at the same time, and the rain beats like waves. At the start over a whole round, the splash too: 1.15 seconds
 			at += way * ((high + 1.7) / min(way.y, -0.5)) * step(slow, 0.5); // so the drop comes down there
 			at.y = high;
 			TRANSFORM = mat4(1.0);
 			TRANSFORM[3].xyz = eye + at;
+			TRANSFORM[0].xyz = way;
 			if (!hot && mine > amount) {
 				CUSTOM.x = -2.0;
 			}
@@ -119,7 +133,6 @@ shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled, blend_mix, specular_disabled;
-uniform vec3 fall = vec3(0.0, -21.0, 0.0);
 uniform float clear = 0.6; // metres before the eyes where nothing shows
 varying flat vec4 paint;
 varying flat float glows;
@@ -139,7 +152,7 @@ void vertex() {
 	paint = vec4(0.62, 0.74, 0.82, 0.5);
 	if (kind < 0.5 && t < 0.0) { // rain: a thick head and a thin tail
 		if (n < 3) {
-			vec3 y = normalize(fall), x = normalize(cross(y, vec3(0.3, 0.1, 1.0)));
+			vec3 y = normalize(MODEL_MATRIX[0].xyz), x = normalize(cross(y, vec3(0.3, 0.1, 1.0)));
 			turn = mat3(x, y, cross(x, y));
 			float wide = (n == 0 ? 0.017 : n == 1 ? 0.011 : 0.006) * big + 0.35 * dot_;
 			size = vec3(wide, n == 0 ? 0.1 : n == 1 ? 0.22 : 0.3, wide);
@@ -211,7 +224,7 @@ var wet := 0.0 # how wet everything under the sky is
 func setup(from: Node3D) -> void:
 	arena = from
 	falls.shader = Shader.new()
-	falls.shader.code = FALLS.replace("EDGES", str(EDGES))
+	falls.shader.code = FALLS.replace("EDGES", str(EDGES)).replace("//GUSTS", GUSTS)
 	drop.shader = Shader.new()
 	drop.shader.code = DROP
 	process_material = falls
@@ -279,7 +292,6 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 	var fall := down * (Vector3(wind * 5, -21, wind * 2.5) + gust)
 	for what: Array in [["fall", fall], ["drifts", down * (Vector3(wind * 2.6, 1.1 if rises else -1.5, wind) + gust)], ["amount", much], ["snow", float(now.snow > now.rain)], ["ember", float(rises)], ["ash", ash]]:
 		falls.set_shader_parameter(what[0], what[1])
-	drop.set_shader_parameter("fall", fall)
 
 # The rain falls around whichever camera looks, also in the player's grave, where the game stands still.
 func _process(delta: float) -> void:

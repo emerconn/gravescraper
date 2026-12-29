@@ -29,7 +29,7 @@
 //                                      moment(7, true) are there, all in one app
 //   await again(7)                     from here on the dice, the clock and the count of steps are the same in every run
 // RUNS=0 leaves the second time out, so there are only pictures, and RUNS=3 measures three times and gives the middle, the least and the most.
-// VSYNC=1 lets the app keep the screen's rhythm, as a player plays: then a frame over 10 ms is a frame that the screen really missed. Without the rhythm long and short frames take turns, and many
+// VSYNC=1 lets the app keep the screen's rhythm, as a player plays: then only a frame over 16.7 ms counts as late, because a frame with a physics step takes 10 ms, the next one 6, and the screen still gets all 120. Without the rhythm long and short frames take turns, and many
 // more look late than a player would ever notice.
 // PASSES=1 also says what the chip did in each measurement, pass by pass (the engine's --gpu-profile): shadows, solid things, mirrors, fog, glow ...
 // SEED=861501 is another tower than tower 1.
@@ -299,7 +299,7 @@ func measure(what: String, secs: float) -> void:
 	var shaders: int = made.call()
 	RenderingServer.viewport_set_measure_render_time(view, true)
 	print("PASSES from here")
-	RenderingServer.render_loop_enabled = ${!!process.env.VSYNC} # drawn by hand and never shown: when a notification lies over the window, macOS holds every window at 120 frames a second
+	RenderingServer.render_loop_enabled = told("vsync") != "" # drawn by hand and never shown: when a notification lies over the window, macOS holds every window at 120 frames a second
 	var d := 0.0
 	var by_hand := 0
 	while t < secs:
@@ -322,7 +322,7 @@ func measure(what: String, secs: float) -> void:
 	all.sort()
 	steps.sort()
 	var middle: float = steps[steps.size() / 2] if steps else 0.0
-	print("FILM %s: %d FPS, %.1f%% late, step %.1f ms, 99%% under %.1f ms, slowest frame %.1f ms, draw %.1f ms, chip %.1f ms, %d draw calls, %d nodes, scripts and physics %.1f ms, %d shaders made, %d%% drawn by hand" % [what, all.size() / t, 100.0 * all.filter(func(x: float) -> bool: return x > 0.0083).size() / all.size(), middle * 1000,
+	print("FILM %s: %d FPS, %.1f%% late, step %.1f ms, 99%% under %.1f ms, slowest frame %.1f ms, draw %.1f ms, chip %.1f ms, %d draw calls, %d nodes, scripts and physics %.1f ms, %d shaders made, %d%% drawn by hand" % [what, all.size() / t, 100.0 * all.filter(func(x: float) -> bool: return x > (0.0083 if told("vsync") == "" else 0.0167)).size() / all.size(), middle * 1000,
 		all[int(all.size() * 0.99)] * 1000, all[-1] * 1000, draws / all.size(), chip / all.size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), physics / maxi(steps.size(), 1) * 1000, made.call() - shaders, 100 * by_hand / all.size()])
 
 func put(kind: String, right: float, ahead: float) -> Enemy:
@@ -430,7 +430,7 @@ async function play(engine, game) {
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
-	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...process.env.PASSES ? ['--gpu-profile'] : [], ...engine, '--', '--seed=' + (process.env.SEED ?? 1), '--out=' + (hidden ? '/out' : mine), ...process.env.TRY ? ['--try=' + process.env.TRY] : [], ...game];
+	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...process.env.PASSES ? ['--gpu-profile'] : [], ...engine, '--', '--seed=' + (process.env.SEED ?? 1), '--out=' + (hidden ? '/out' : mine), ...process.env.VSYNC ? ['--vsync=1'] : [], ...process.env.TRY ? ['--try=' + process.env.TRY] : [], ...game];
 	const child = hidden ? drawn(size, words) : spawn(app, words, {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
 	children.push(child);
 	let last = '', seconds = 0;
