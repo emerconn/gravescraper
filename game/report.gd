@@ -10,6 +10,7 @@ const LOGS := 5
 const CRASHES := 3
 const HEAD := 40000 # letters of a long log: from the start,
 const TAIL := 160000 # and from the end
+const LINUX := ["signal:", "timestamp:", "stack trace", "#"] # the lines of coredumpctl that help
 const OLD := 14 * 86400 # seconds, and older crashes are no news
 const ABOUT := """This file is for the maker of the game you play. Nothing was sent: only you can send the file.
 Inside: what happened in your last few games, how many frames a second you had, the errors of the game, what the system says
@@ -117,9 +118,9 @@ static func crashes_here() -> Dictionary:
 			all["windows.txt"] = "\n".join(found.slice(0, CRASHES).map(only.bind(["date:", "faulting application name", "faulting module name", "exception", "fault offset", "hang", "stopped"])))
 	elif OS.get_name() == "Linux" and FileAccess.file_exists("/usr/bin/coredumpctl"):
 		var said := []
-		OS.execute("/usr/bin/coredumpctl", ["info", "--no-pager", "-%d" % CRASHES, "--since=-14d", "COREDUMP_COMM=" + OS.get_executable_path().get_file().left(15)], said)
+		OS.execute("/usr/bin/coredumpctl", ["info", "--no-pager", "-r", "-n", str(CRASHES), "--since=-14d", "COREDUMP_COMM=" + OS.get_executable_path().get_file().left(15)], said)
 		if said and "Signal:" in said[0]:
-			all["linux.txt"] = only(said[0], ["signal:", "timestamp:", "stack trace", "#"])
+			all["linux.txt"] = only(said[0], LINUX)
 	return all
 
 # The lines that begin with one of the words, or hold the word early on.

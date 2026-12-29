@@ -22,6 +22,17 @@ const CRASH := """{"app_name":"Gravescraper","timestamp":"2026-12-28 22:41:07.00
 "osVersion":{"train":"macOS 27.2"},"exception":{"type":"EXC_BAD_ACCESS","signal":"SIGSEGV"},"faultingThread":0,"threads":[{"triggered":true,"queue":"main","frames":[{"imageOffset":1234,"imageIndex":0,"symbol":"hurt"}]}],
 "usedImages":[{"name":"Gravescraper","uuid":"aa-bb","arch":"arm64","path":"/Users/friedolin/Gravescraper.app"}]}"""
 
+const LINUX := """           PID: 4711 (Gravescraper.x8)
+           UID: 1000 (friedolin)
+        Signal: 11 (SEGV)
+     Timestamp: Mon 2026-12-28 22:41:07 CET (3min ago)
+  Command Line: /home/friedolin/Gravescraper.x86_64
+      Hostname: GRUFTI-PC
+       Message: Process 4711 (Gravescraper.x8) of user 1000 dumped core.
+                Stack trace of thread 4711:
+                #0  0x0000000001c2d3e4 n/a (Gravescraper.x86_64 + 0x182d3e4)
+"""
+
 func _initialize() -> void:
 	for part: String in ["diary", "logs", "crashes", "out"]:
 		DirAccess.make_dir_recursive_absolute(AT.path_join(part))
@@ -37,6 +48,8 @@ func _initialize() -> void:
 	put("crashes/Gravescraper-2026-12-28-224107.ips", CRASH)
 	for i in 6:
 		put("diary/2026-12-0%d 10.00.00 1.jsonl" % (i + 1), '{"t":1,"what":"start"}\n{"t":9,"what":"floor","floor":4}\n' + ('{"t":10,"what":"quit"}\n' if i < 5 else ""))
+	var linux := Report.only(LINUX, Report.LINUX)
+	check("SEGV" in linux and "0x182d3e4" in linux and "friedolin" not in linux and "GRUFTI" not in linux and "1000" not in linux, "of a crash on Linux only the signal and the places stay: %s" % linux.replace("\n", " | "))
 	await plays()
 	await finish()
 
