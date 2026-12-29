@@ -78,7 +78,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter that a run begins with |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
-| `clings`, `stands` | `test_clings.gd` | No scenery floats (`-- together`). Every wall in every theme breaks, and nothing, not even blood, hangs in the air |
+| `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing, not even blood, hangs in the air. Mirror balls |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
 | `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Known floors |

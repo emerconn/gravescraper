@@ -158,6 +158,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **light**: lamps. `bounce` `shade` `around.gdshaderinc` `light.gdshaderinc` `dressing`
 - **windows**: church windows. `stained`
 - **reflections**: `reflections` `seen.gdshaderinc`
+- **disco**: mirror balls. `disco` `disco.gdshaderinc`
 - **colours**: `film`
 - **rain**: `rain`
 - **wind**: `flutter` `mist` `city`

@@ -109,6 +109,10 @@ air_light={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+mirrors={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
 seen_from={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

@@ -326,7 +326,7 @@ class Site extends Node:
 			root.add_child(inside)
 			await inside.setup(arena, number, look, self)
 			for r: Rect2i in how.get("lid", []):
-				inside.as_left([[], Arena.cells_of(r), [], [], []])
+				inside.as_left([[], Arena.cells_of(r), [], [], [], []])
 		var frame: Rig = null
 		if Floors.shell(tower, number) == "rig":
 			frame = Rig.new()

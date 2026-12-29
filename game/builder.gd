@@ -188,6 +188,8 @@ func post_by(at: Vector3, out: Vector3) -> float:
 # Everything that makes a floor look like the floor's theme, a little each frame so the game never stops for the dressing.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, b: Mason.Site) -> void:
 	var d := Dressing.new(look, hash([arena.tower_seed, floor_number, "dressing"]))
+	if inside and inside.disco:
+		d.bare = inside.disco.cells
 	var hangs := Flutter.Hangs.new(hash([arena.tower_seed, floor_number, "hangs"]), look)
 	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {})
 	var decks: Dictionary = Rig.of(arena.tower_seed, floor_number).get("decks", {})

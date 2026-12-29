@@ -12,6 +12,7 @@ shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 #include "res://game/seen.gdshaderinc"
+#include "res://game/disco.gdshaderinc"
 render_mode ambient_light_disabled; // the engine would look for what each dot reflects, also on dry stone (reflections.gd)
 uniform vec4 albedo_color = vec4(1.0);
 uniform vec4 emission = vec4(0.0, 0.0, 0.0, 1.0);
@@ -35,6 +36,7 @@ uniform float flesh = 0.0; // 1: a body, and COLOR.a says which material the col
 uniform float like = 0.0; // or `like` says the material, for something made of one material only
 uniform float frost = 0.0; // 1: ice (ice.gd)
 uniform float glass = 0.0; // 1: a church window. The picture lies on the box once, and light comes through whatever isn't lead (stained.gd)
+uniform float mirror = 0.0; // 1: a mirror ball with the lamps on (disco.gd)
 uniform float forged = 0.0; // 1: a gun in small blocks, and each block says what the block is made of (forge.gd)
 uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in the player's hands, and how hot the muzzle is (grime.gd)
 uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
@@ -55,6 +57,7 @@ varying flat vec3 right;
 varying flat vec3 under;
 varying flat float up;
 varying float high_up;
+varying vec3 lies_at; // where in the world, for light()
 varying float reflects; // 1: water or fresh blood lies here, as flat as glass
 const float PORE = 160.0; // blocks to a metre of skin
 
@@ -412,6 +415,10 @@ void fragment() {
 	vec4 around = from_all_sides(here_, faces);
 	vec3 air = mix(air_light.rgb, around.rgb, around.a);
 	EMISSION = to_light(EMISSION) + ALBEDO * (1.0 - metal) * air;
+	lies_at = here_;
+	if (mirror > 0.0) {
+		EMISSION += flashes(faces, mat3(INV_VIEW_MATRIX) * VIEW) * ALBEDO * mirror;
+	}
 	if (CAMERA_VISIBLE_LAYERS != 1u) { // the picture for the puddles needs no puddles
 		if (up > 0.5 && wide > 0.0) {
 			here_.xz += off_middle;
@@ -424,7 +431,15 @@ void fragment() {
 // The engine's own light (Burley and GGX) but for one thing: a puddle reflects the lamp already (reflections.gd), and with the engine's shine on top each lamp was a white ball on the floor.
 void light() {
 	float to_lamp = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
-	if (ATTENUATION * to_lamp > 0.0) { // the engine asks for every lamp in this part of the screen, also for lamps that don't reach here or stand behind a wall. The engine's own light skips the lamps alone, a light() doesn't
+	if (SPECULAR_AMOUNT > 15.0) { // the light of a mirror ball. No other lamp shines like that, and the number says which ball
+		if (ATTENUATION * to_lamp > 0.0) {
+			vec4 ball = SPECULAR_AMOUNT < 17.0 ? mirrors[0] : SPECULAR_AMOUNT < 19.0 ? mirrors[1] : mirrors[2];
+			float far = max(distance(lies_at, ball.xyz), 0.01);
+			vec3 much = thrown((lies_at - ball.xyz) / far, far, ball.w) * LIGHT_COLOR * ATTENUATION * (0.35 + 0.65 * to_lamp) * 190.0;
+			DIFFUSE_LIGHT += much / PI;
+			SPECULAR_LIGHT += much * 0.008; // the club is black, and black lacquer gives no light back but this
+		}
+	} else if (ATTENUATION * to_lamp > 0.0) { // the engine asks for every lamp in this part of the screen, also for lamps that don't reach here or stand behind a wall. The engine's own light skips the lamps alone, a light() doesn't
 		float to_eye = clamp(dot(NORMAL, VIEW), 0.0001, 1.0); // a hair over 1, and a power makes a dot that is no number: a white ball on the screen
 		vec3 half_way = normalize(LIGHT + VIEW + vec3(0.00001));
 		float turned = clamp(dot(LIGHT, half_way), 0.0, 1.0), even = clamp(dot(NORMAL, half_way), 0.0, 1.0), slant = 2.0 * turned * turned * ROUGHNESS - 0.5;

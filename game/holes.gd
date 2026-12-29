@@ -969,7 +969,7 @@ func breaks_again(all: Variant) -> void:
 			arena.smash(at, Vector3.UP)
 	if all[1].size() in range(1, 60000):
 		was = Arena.Memory.unpack(all[1]) # as soon as the floor is dressed
-	if arena.shell and all[2].size() == 5 and all[2].all(func(w: Variant) -> bool: return w is Array):
+	if arena.shell and all[2].size() == 6 and all[2].all(func(w: Variant) -> bool: return w is Array):
 		arena.shell.catch_up(all[2])
 	if not Wreck.list(arena):
 		Wreck.again(arena, all[3])

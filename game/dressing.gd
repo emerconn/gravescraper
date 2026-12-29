@@ -9,6 +9,7 @@ const LOW := 1.2 # crates
 
 var grates: Array[Vector3] = [] # glowing grates, which are more than decoration (vents.gd)
 var boxes := [] # what has been added: [where, size, material] of each, for Arena.batch
+var bare := {} # cells whose ceiling has to stay free, for a mirror ball (disco.gd)
 var rng := RandomNumberGenerator.new()
 var look: Dictionary
 
@@ -172,14 +173,10 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 					add(Vector3(0.26, 0.2, 0.26), under + Vector3(0, -0.66, 0), paint("a88642", 0.6))
 		"neon":
 			plate.call("0e0b14", 0.8)
-			if open and rng.randf() < 0.3:
+			if open and cell not in bare and rng.randf() < 0.3:
 				var color: String = ["ff2ad0", "2ae8ff", "8a4aff"][(cell.x / 3 + cell.y / 3) % 3 if cell.x + cell.y >= 0 else 0]
 				add(Vector3(1.9, 0.05, 0.06) if cell.y % 2 else Vector3(0.06, 0.05, 1.9), under + Vector3(0, -0.04, 0), lit(color, 2.2))
 				shines(under + Vector3.DOWN * 0.5, color, 1.6, 5.0)
-			elif open and rng.randf() < 0.05: # a mirror ball
-				add(Vector3(0.03, 0.5, 0.03), under + Vector3(0, -0.25, 0), paint("5a5678"))
-				for k in 3:
-					add(Vector3.ONE * 0.42, under + Vector3(0, -0.7, 0), paint(["c8c4e8", "8a86a8", "a8a4c8"][k], 1.0), Vector3(k * 0.5, k * 0.8, k * 0.3))
 		"crypt": # stones that will come down one day, and roots
 			plate.call("34312a")
 			if open:

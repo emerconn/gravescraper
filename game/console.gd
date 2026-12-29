@@ -59,7 +59,7 @@ Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -500,6 +500,13 @@ func places(what: String) -> Array:
 					if far > most:
 						most = far
 						all = [[arena.cell_center(at.x, at.y) + up, Vector3(way.x, 0, way.y), 0.0]]
+		"ball": # of a nightclub: a few steps off, on the side with the most room
+			for b: Dictionary in arena.shell.disco.balls if arena.shell and arena.shell.disco else []:
+				var steps := func(way: Vector2i) -> int: return range(1, 7).filter(func(k: int) -> bool: return range(1, k + 1).all(func(i: int) -> bool: return arena.map.get(b.cell + way * i, " ") == ".")).size()
+				var ways: Array = arena.Floors.WAYS.duplicate()
+				ways.sort_custom(func(m: Vector2i, n: Vector2i) -> bool: return steps.call(m) > steps.call(n))
+				if not b.falls:
+					all.append([ground.call(b.at), Vector3(ways[0].x, 0, ways[0].y), minf(steps.call(ways[0]) * 2.0, 5.0), 3.2])
 		"edge":
 			var edge: Array = arena.player.edge.nearest()
 			if edge:

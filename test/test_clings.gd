@@ -1,5 +1,5 @@
 extends "res://test/test_fps.gd"
-# "clings": every kind of wall in every theme breaks, and nothing may hang in the air afterwards. "stands": blood at every stand, wall and crate, and no blood in the air (clings.gd).
+# "clings": every kind of wall in every theme breaks, and nothing may hang in the air afterwards. "stands": blood at every stand, wall and crate, and no blood in the air (clings.gd). "balls": the mirror balls of the nightclub (disco.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_clings.gd -- clings
 
 const Floors := preload("res://game/floors.gd")
@@ -7,6 +7,7 @@ const Shop := preload("res://game/shop.gd")
 const Wreck := preload("res://game/wreck.gd")
 const Flutter := preload("res://game/flutter.gd")
 const Dressing := preload("res://game/dressing.gd")
+const Disco := preload("res://game/disco.gd")
 const GAP := 0.03 # metres between two boxes that still look joined
 const NEAR := 0.075 # metres from what the player sees to where blood may lie
 
@@ -17,6 +18,9 @@ func _initialize() -> void:
 		hangs_together()
 	elif "stands" in OS.get_cmdline_user_args():
 		await stands(a)
+	elif "balls" in OS.get_cmdline_user_args():
+		hangs_well()
+		await balls(a)
 	else:
 		hangs_together()
 		await many_shells(a)
@@ -519,3 +523,98 @@ func stands(a) -> void:
 	await frames(4)
 	var after: Dictionary = a.clings.shown(face + Vector3.LEFT * 0.5, face + Vector3.RIGHT)
 	check(before and after and after.position.x > before.position.x + 0.2 and after.normal == Vector3.LEFT, "in a hole the blood lies at the back of the hole (%s, %s)" % [before.get("position"), after.get("position")])
+
+# --- Mirror balls ---
+
+# Every nightclub of 30 towers has one to three balls, over open floor and under a ceiling.
+func hangs_well() -> void:
+	var clubs := 0
+	var many := {}
+	var wrong := []
+	for tower in range(1, 31):
+		for n in range(2, 13):
+			if Floors.theme(tower, n).wall != "neon" or not Floors.is_inside(tower, n):
+				continue
+			clubs += 1
+			var map := Floors.generate(tower, n)
+			var spots := Disco.spots(tower, n)
+			many[spots.size()] = many.get(spots.size(), 0) + 1
+			if spots.size() not in [1, 2, 3] or spots != Disco.spots(tower, n):
+				wrong.append("%d balls in tower %d, floor %d" % [spots.size(), tower, n])
+			for at in spots:
+				if map[at] not in ".S" or at not in Floors.covered(tower, n) or Floors.WAYS.any(func(way: Vector2i) -> bool: return map.get(at + way, " ") in "#D "):
+					wrong.append("%s in tower %d, floor %d" % [at, tower, n])
+	check(clubs >= 20 and wrong.is_empty(), "%d nightclubs have mirror balls over open floor, so many each: %s %s" % [clubs, many, wrong.slice(0, 6)])
+
+func balls(a) -> void:
+	await goes_to(a, 349161, 6)
+	var disco: Node3D = a.shell.disco
+	var all: Array = disco.balls
+	check(not all.is_empty() and all.all(func(b: Dictionary) -> bool: return a.shell.lamps.all(func(l: Dictionary) -> bool: return l.at.distance_to(b.at) > 3)), "%d balls hang in the club, and no lamp close by" % all.size())
+	for s: Node3D in get_nodes_in_group("shops"):
+		check(not a.level.is_ancestor_of(s) or all.all(func(b: Dictionary) -> bool: return (s.global_position - a.level.global_position).slide(Vector3.UP).distance_to(b.at.slide(Vector3.UP)) > 1.4), "no ball hangs in the stand %s" % s.kind)
+	var b: Dictionary = all[0]
+	await frames(60)
+	var was: float = b.turned
+	await frames(120)
+	var by := fposmod(b.turned - was, TAU)
+	check(b.lit and b.light.visible and b.rays.visible and b.light.light_energy > 0.1, "the lamps on the ball are lit")
+	check(by > 0.15 and by < 0.8 and is_equal_approx(fposmod(b.ball.rotation.y, TAU), b.turned), "the ball turns (%.2f in two seconds)" % by)
+	check(b.light.position == b.at, "and the light stands still, or all shadows would be drawn anew")
+	a.shell.cut_power(true)
+	await frames(60)
+	check(not b.lit and not b.light.visible and b.spin > 0.5 and b.lenses[0].material_override == a.slate, "a power cut puts the lamps out, and the ball still turns (%.2f)" % b.spin)
+	await frames(420)
+	was = b.turned
+	await frames(30)
+	check(b.spin == 0 and b.turned == was, "and then stands still")
+	a.shell.restore(a.player.position, [], true)
+	await frames(240)
+	check(b.lit and b.spin == 1, "with the current back the lamps shine, and the ball turns (%.2f)" % b.spin)
+	a.rush.dusk = 0.8
+	a.rush.dark = true
+	await frames(10)
+	a.rush.dark = true
+	await frames(40)
+	check(not b.lit, "a tide puts the lamps out")
+	a.rush.dark = false
+	await frames(240)
+	check(b.lit, "and after the tide the lamps come back")
+	var way := Vector3(1, 0, 0)
+	var at: Vector3 = b.ball.global_position
+	a.pierce(at + Vector3(-3, 1, 0), at + Vector3(3, 1, 0))
+	check(b.hits == 0, "a shot past the ball does nothing")
+	for k in disco.HOLDS - 1:
+		a.pierce(at - way * 3, at + way * 3)
+	check(b.hits == disco.HOLDS - 1 and not b.falls, "the ball holds %d shots" % b.hits)
+	var light: Light3D = b.light
+	var gibs := get_nodes_in_group("gibs").size()
+	var e = a.make_enemy("brute")
+	a.game.add_child(e)
+	a.alive += 1
+	e.position = at * Vector3(1, 0, 1) + Vector3.UP * a.level.global_position.y
+	e.rising = 0.0
+	e.speed = 0.0
+	var health: int = e.health
+	a.pierce(at - way * 3, at + way * 3)
+	check(b.falls and is_instance_valid(b.ball), "and comes down with the next shot")
+	await frames(90)
+	check(b.ball == null and not is_instance_valid(light) and get_nodes_in_group("gibs").size() >= gibs + 6, "the ball bursts on the floor, and the light is out (%d pieces)" % (get_nodes_in_group("gibs").size() - gibs))
+	check(not is_instance_valid(e) or e.health < health, "and hurts the enemy below")
+	check(disco.fallen() == [b.cell] and a.shell.broken()[5] == [b.cell], "a friend who comes later hears of the ball")
+	clear(a)
+	await goes_to(a, 349161, 6)
+	disco = a.shell.disco
+	b = disco.balls[0]
+	await frames(60)
+	a.shell.drop(b.cell, Vector3.DOWN)
+	check(b.falls and b.lenses.is_empty(), "without the piece of ceiling the ball falls")
+	await frames(90)
+	var left: Array = a.level.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.visible and not n.is_queued_for_deletion() and n.position.distance_to(b.at) < 1.3)
+	check(b.ball == null and left.is_empty(), "and nothing of the ball hangs in the air (%d things)" % left.size())
+	var other: Dictionary = disco.balls[1]
+	a.shell.hear("ball", other.cell, way)
+	check(other.hits == 1 and not other.falls, "a friend's shot counts")
+	a.shell.catch_up([[], [], [], [], [], [other.cell]])
+	await frames(2)
+	check(other.falls and other.ball == null and disco.fallen().size() == 2, "and a ball that fell before the player joined is gone")

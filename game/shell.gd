@@ -5,6 +5,7 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
+const Disco := preload("res://game/disco.gd")
 const THICK := 0.25 # of the ceiling, which lies on the walls
 const SILL := Arena.PARAPET_H
 const HEAD := 3.5 # the top of the windows. Windows and doors end at whole blocks (holes.gd), or a strip as thin as paper would stay in the air
@@ -70,6 +71,7 @@ var sheets := MultiMeshInstance3D.new()
 var doors := {} # cell: {node, body, leaves, along: which way the door leads, angle, speed, strain, shut, goal, broken}
 var frames := {} # cell: the boxes of the door frame or the window frame there, because a frame breaks cell by cell (holes.gd)
 var lamps := [] # {light, on, off, cell, mood, t}
+var disco: Disco # the mirror balls of a nightclub, or null
 var loose := Vector2i.MAX # the panel that a zombie is about to come through
 var loosens := 0.0 # and seconds until the panel is ready
 var torn := [] # panels in the air: [where, speed, spin, how long]
@@ -229,10 +231,12 @@ func glaze() -> void:
 
 # Something goes from here to there: a shot, or a zombie. Breaks the windows in between.
 func pierce(from: Vector3, to: Vector3) -> bool:
-	if arena.is_roof(to) and arena.is_roof(from):
-		return false
 	var a := to_local(from)
 	var b := to_local(to)
+	if disco:
+		disco.pierced(a, b)
+	if arena.is_roof(to) and arena.is_roof(from):
+		return false
 	for p in panes:
 		if p.broken:
 			continue
@@ -332,6 +336,8 @@ func take_off(cell: Vector2i) -> Array:
 	if arena.level == get_parent():
 		arena.clings.goes_out(Vector3i(cell.x, arena.Clings.OVER, cell.y))
 		arena.clings.roof_due = true
+	if disco:
+		disco.lets_go(cell)
 	var all: Array = get_parent().get_meta("panels", {}).get(cell, [])
 	for lamp: Dictionary in lamps:
 		if lamp.cell == cell:
@@ -700,9 +706,13 @@ func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
 # --- Lamps ---
 
 func add_lamps(root: Node3D, _b: Arena.Mason.Site) -> void:
+	if look.wall == "neon":
+		disco = Disco.new()
+		add_child(disco)
+		disco.setup(self)
 	var spots := []
 	for at: Vector2i in covered:
-		if plan[at] in ".SHc":
+		if plan[at] in ".SHc" and not (disco and disco.is_near(at)):
 			spots.append(at)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([arena.tower_seed, number, "ceiling lamps"])
@@ -846,6 +856,9 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 			if which.x >= 0 and which.x < panes.size():
 				break_pane(which.x, way, false)
 		"panel": drop(which, way, false)
+		"ball":
+			if disco:
+				disco.hear(which, way)
 		"door":
 			if which in doors:
 				break_door(which, way, false)
@@ -856,7 +869,7 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 # What's broken or open, for a friend who joins later.
 func broken() -> Array:
 	return [range(panes.size()).filter(func(i: int) -> bool: return panes[i].broken), Floors.covered(arena.tower_seed, number).keys().filter(func(c: Vector2i) -> bool: return c not in covered), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].broken),
-		doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal > 0 and not doors[c].broken), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal < 0 and not doors[c].broken)]
+		doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal > 0 and not doors[c].broken), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal < 0 and not doors[c].broken), disco.fallen() if disco else []]
 
 func catch_up(all: Array) -> void:
 	for i: Variant in all[0]:
@@ -872,6 +885,9 @@ func catch_up(all: Array) -> void:
 		for c: Variant in all[3 + k]:
 			if c is Vector2i and c in doors:
 				hear("open", c, doors[c].along * (1 - k * 2))
+	for c: Variant in all[5]:
+		if c is Vector2i and disco:
+			disco.is_gone(c)
 
 # A floor that is built again as the player left the floor (memory.gd): all the breaking happened long ago, so there's no noise and nothing flies.
 func as_left(all: Array) -> void:
@@ -884,6 +900,8 @@ func as_left(all: Array) -> void:
 		covered.erase(c)
 		shapes[c].disabled = true
 		leaks(c)
+		if disco:
+			disco.is_gone(c, true)
 		for lamp: Dictionary in lamps:
 			if lamp.cell == c:
 				lamp.mood = "dead"
@@ -893,6 +911,8 @@ func as_left(all: Array) -> void:
 				(get_or_add_panels(lamp.light.get_parent(), c) as Array).map(func(b: Array) -> void:
 					if b.size() > 3:
 						b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)))
+	for c: Vector2i in all[5] if disco else []:
+		disco.is_gone(c)
 	for k in 3:
 		for c: Vector2i in all[2 + k]:
 			if c not in doors:

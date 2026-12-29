@@ -14,6 +14,7 @@ const ALL := [
 	[0, "TODAY", "Aiming with the bow", "god;ammo;floor 2;give bow;give laser;spawn walker 4", 0, "Draw with everything on the bow. The bow no longer hides the target, and the red dot lies on the crosshair."],
 	[0, "TODAY", "Sights without anything in the way", "god;ammo;floor 2;give nail_gun;spawn walker 4", 0, "The air tank sits behind the nail gun now. Look through the sights with every part of every gun."],
 	[0, "TODAY", "Blow the rig", "god;ammo;give rifle 2;floor 3;go valve", 5, "Shut the three red valves with F, then run from the derrick. The derrick blows up, folds and falls off the tower, and only then the next floor comes. Big enough?"],
+	[0, "TODAY", "The mirror ball in the club", "god;ammo;give rifle 1;floor 6;calm;go ball", 349161, "Look up, then around: squares of light wander over floor, walls and gun. Shoot the ball down. Bright enough, and slow enough?"],
 	[81, "TONIGHT", "The pages of the menu", "", 0, "Click GRAPHICS, CONTROLS, COMFORT and SOUND under CLIMB OUT. The walls turn over. Is every letter easy to read, and does the first page look as before?"],
 	[81, "TONIGHT", "Graphics from LOW to BEST", "god;fps on;floor 2;calm", 861501, "Press Esc, open GRAPHICS and pull ALL to the left. The counter shows many more frames. Is LOW still good to look at? Then back to BEST."],
 	[81, "TONIGHT", "Your own keys", "god;floor 2;calm;drop axe", 0, "Press Esc, open CONTROLS, click HIT and press another key. The new key hits, and the paper tag names the new key. START VALUES brings all keys back."],
