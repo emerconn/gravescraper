@@ -456,6 +456,10 @@ func open_side(at: Vector2i, way: Vector2i, level: int, here: Dictionary) -> boo
 	return at + way in here or rig.ramps.any(func(r: Dictionary) -> bool:
 		return r.level == level and r.top == at and r.way == way or r.level - 1 == level and r.top + r.way * (LONG + 1) == at and r.way == -way)
 
+# Whether there's a way over the edge of the floor here, up there: along a walkway, or up a ramp whose upper end is over a shaft.
+func goes_over(at: Vector2i, way: Vector2i) -> bool:
+	return Vector3i(at.x + way.x, 1, at.y + way.y) in rig.decks and (Vector3i(at.x, 1, at.y) in rig.decks or rig.ramps.any(func(r: Dictionary) -> bool: return r.level == 1 and r.top == at + way and r.way == -way))
+
 func grating(root: Node3D, at: Vector2i, level: int, here: Dictionary) -> void:
 	var c: Vector3 = arena.cell_center(at.x, at.y) + Vector3.UP * level * HIGH
 	var lengthwise := (at.x + at.y) % 2 == 0

@@ -101,15 +101,15 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 				Arena.box(root, Vector3(c.x, Arena.FLOOR_H / 2, c.y), Vector3(r.size.x, Arena.FLOOR_H, r.size.y), null, Arena.FENCE)
 				continue
 			Arena.box(root, Vector3(c.x, 1.4, c.y), Vector3(r.size.x, 2.8, r.size.y), null, Arena.FENCE)
-			for k in absi((end - at).x) + absi((end - at).y) + 1: # and above that fence, except where a walkway goes over the fence
+			for k in absi((end - at).x) + absi((end - at).y) + 1: # and above that fence, except where a walkway goes over the fence, or a ramp up to a walkway
 				var here := at + along * k
-				if Vector3i(here.x, 1, here.y) not in frame.rig.decks or Vector3i(here.x + way.x, 1, here.y + way.y) not in frame.rig.decks:
+				if not frame.goes_over(here, way):
 					var over := arena.cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + Arena.PARAPET_W / 2)
 					Arena.box(root, over + Vector3.UP * 4.4, Vector3(Arena.CELL, 3.2, Arena.PARAPET_W) if axis == 0 else Vector3(Arena.PARAPET_W, 3.2, Arena.CELL), null, Arena.FENCE) # up to the next floor and no further
 	for gate: Array in gates: # over the ramps down, or you could jump into the shaft off a walkway
 		var here: Vector2i = gate[0]
 		var way: Vector2i = gate[1]
-		if Vector3i(here.x, 1, here.y) not in frame.rig.decks or Vector3i(here.x + way.x, 1, here.y + way.y) not in frame.rig.decks:
+		if not frame.goes_over(here, way):
 			Arena.box(root, arena.cell_center(here.x, here.y) + Vector3(way.x, 0, way.y) * (1 + Arena.PARAPET_W / 2) + Vector3.UP * 4.4, Vector3(Arena.CELL if way.y else Arena.PARAPET_W, 3.2, Arena.CELL if way.x else Arena.PARAPET_W), null, Arena.FENCE)
 	if b.tired(): await b.go
 	Arena.batch(root, rails)
