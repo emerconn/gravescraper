@@ -153,10 +153,14 @@ func saves(a: Node3D) -> void:
 	zip.close()
 	check(all.keys().any(func(f: String) -> bool: return f.begins_with("diary/")) and all.has("logs/godot.log") and all.has("report.json") and all.has("crashes/mac 1.txt"), "with diaries, logs, crashes and the computer %s" % [all.keys()])
 	var said := []
-	for secret: String in SECRETS + ["SECRETKEY", OS.get_environment("HOME") + "/", "501"]:
+	for secret: String in SECRETS + ["SECRETKEY", OS.get_environment("HOME") + "/"]:
 		for one: String in all:
 			if secret in all[one]:
 				said.append([secret, one])
+	var number := RegEx.create_from_string("(?i)(uid|user ?id)\\W{0,6}501\\b") # the friend's number on a Mac. 501 alone may be a frame rate or a time
+	for one: String in all:
+		if number.search(all[one]):
+			said.append(["501", one])
 	check(said.is_empty(), "nothing in the report says who the friend is %s" % [said])
 	var text: String = all["logs/godot.log"]
 	check("Apple M4 Max" in text and "res://game/player.gd:1057" in text and "22:41:07" in text and "32.0.15.6094" in text and "/d3d12.dll" in text and "/lib.dylib" in text and "version: 0.3.0.0" in text and "x.pck" in text, "but all that helps is there: %s" % text.replace("SCRIPT ERROR", "").replace("ERROR", "").replace("\n", " | "))

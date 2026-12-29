@@ -6734,13 +6734,13 @@ func indoors() -> void:
 	for turn in 2:
 		for c: Vector2i in s.doors.keys().slice(2 + turn * 4, 6 + turn * 4):
 			s.break_door(c, s.doors[c].along * (1 - turn * 2))
-		await frames(60 * 3)
+		await frames(60 * 4) # the last push against a wedged piece comes after 2.85 s, and then the piece still has to fall
 		for g in get_nodes_in_group("gibs"):
 			for c: Vector2i in s.doors:
 				var off: Vector3 = g.position - s.doors[c].node.global_position
 				var far := off.dot(s.doors[c].along)
 				if absf(far) < 0.4 and (off - s.doors[c].along * far - Vector3.UP * off.y).length() < 0.8 and off.y > 0.7: # a piece may lean on the wall beside the frame
-					stands.append([c, off, g.basis.y.y])
+					stands.append([c, off, g.basis.y.y, g.linear_velocity.length()])
 	check(stands.is_empty(), "nothing of a broken door stays up in the frame %s" % [stands.slice(0, 4)])
 	# The ceiling
 	clear(a)
