@@ -43,6 +43,9 @@ const TOO_LONG := 18.0 # seconds; if a few zombies of a tide are lost, the fight
 const ON_YOU := 9.0 # and when no zombie of the tide has been so near to any player
 const FOR := 4.0 # for so long
 const WILD := {scuttle = 6.4} # crawlers of a tide with only crawlers
+const WRIST := 0.03 # of the model of a hand: from the middle up to the wrist
+const FOREARM := 0.34 # metres on the wall, where the arms are bigger
+const UPPER := 0.44
 const GOES_BACK := 0.45 # seconds until a hand is back in the earth, or gone over the edge
 const STOPPED := 60.0 # an arena.timer longer than this means a test or the console has stopped the clock
 const REARS := 1.25 # seconds the last one screams
@@ -82,6 +85,7 @@ var breathing := 0.0 # seconds left of a breath,
 var breath := 1.0 # how long the breath is,
 var began := 0.0 # and when the breath began
 var spots: Array = [] # what stirs then: [how, where, which way is out]
+var halves := {} # [look, side, half]: a fist or a forearm out of the model of a hand
 var hands: Array[Dictionary] = [] # and gets hold of an edge: {it, k: whose, at, way, from}
 var dark := false # a side of the floor has no lamps
 var dusk := 0.0 # how dark the floor is, 0-1: a cloud before the moon
@@ -883,8 +887,8 @@ func reach_up(stirs: Array) -> void:
 			var way := Vector3.UP # from the elbow to the hand
 			match spots[k][0]:
 				"edge":
-					at += out * 0.56 + side_of * (n - 0.5) * randf_range(0.55, 0.85) + Vector3.UP * ((Arena.PARAPET_H if not Tunnel.is_rim(arena, at, out) else 0.0) + 0.07)
-					way = (-out - Vector3.UP * randf_range(0.05, 0.4)).normalized()
+					at += out * (0.65 + Arena.PARAPET_W) + side_of * (n - 0.5) * randf_range(0.5, 0.75) + Vector3.UP * (Arena.PARAPET_H if not Tunnel.is_rim(arena, at, out) else 0.0) # the outer edge of the wall, on top
+					way = -out
 				"window":
 					at += out * 1.72 + side_of * ((n - 0.5) * 0.9 + randfn(0, 0.12)) + Vector3.UP * randf_range(1.75, 2.5)
 				"grave":
@@ -894,8 +898,12 @@ func reach_up(stirs: Array) -> void:
 					way = Vector3(clampf(randfn(0, 0.25), -0.4, 0.4), 1, clampf(randfn(0, 0.25), -0.4, 0.4)).normalized()
 				_:
 					continue
-			var claw := MeshInstance3D.new()
 			var look: int = randi() % arena.Bodies.LOOKS
+			var up_at: float = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15
+			if spots[k][0] == "edge":
+				hands.append({claw = hooked(look, n), at = at, way = way, aside = side_of * (n * 2 - 1.0), deep = randf_range(0.28, 0.4) if (n + k) % 2 else randf_range(0.08, 0.2), slams = false, left = -1.0, up = up_at, goes = breath + 0.5 + k * 0.29, there = false})
+				continue
+			var claw := MeshInstance3D.new()
 			claw.mesh = arena.Bodies.model("walker", look, "hand%d" % n).mesh
 			claw.material_override = Arena.flesh
 			claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -905,7 +913,77 @@ func reach_up(stirs: Array) -> void:
 			claw.basis = faces(way, turn)
 			shoulders(claw, look, n, -way if spots[k][0] == "grave" else Vector3.DOWN + out * 0.2)
 			var clods: Array = earth(claw, at - way * 0.66 / way.y) if spots[k][0] == "grave" else []
-			hands.append({claw = claw, at = at, way = way, turn = turn, clods = clods, left = -1.0, up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15, goes = breath + 0.5 + k * 0.29, there = false})
+			hands.append({claw = claw, at = at, way = way, turn = turn, clods = clods, left = -1.0, up = up_at, goes = breath + 0.5 + k * 0.29, there = false})
+
+# An arm that comes over a wall: the fist, the forearm, the upper arm and what is below the shoulder, each with the pivot at the joint. A fist bends at the
+# wrist. With fist and forearm in one piece, flat on the stone, the arm had a corner like a shelf (the user: "look like right angles").
+func hooked(look: int, n: int) -> Node3D:
+	var all := Node3D.new()
+	var hand: Dictionary = arena.Bodies.model("walker", look, "hand%d" % n)
+	var arm: Mesh = arena.Bodies.model("walker", look, "arm%d" % n).mesh
+	for k in 4:
+		var bone := Node3D.new()
+		var m := MeshInstance3D.new()
+		m.mesh = fist_or_arm(hand, look, n, k) if k < 2 else arm
+		m.position.y = WRIST if k < 2 else -0.15
+		m.material_override = Arena.flesh
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bone.add_child(m)
+		all.add_child(bone)
+	all.visible = false
+	add_child(all)
+	return all
+
+# Half of the model of a hand: 0 the fist, 1 the forearm, with one row of blocks in both, so that no gap opens at the wrist.
+func fist_or_arm(hand: Dictionary, look: int, n: int, half: int) -> Mesh:
+	var key := [look, n, half]
+	if key not in halves:
+		var d: Vector3i = hand.dims
+		var solid: PackedByteArray = hand.solid.duplicate()
+		for i in solid.size():
+			var row := i / d.x % d.y
+			if row > 2 if half == 0 else row < 2:
+				solid[i] = 0
+		halves[key] = arena.Gore.mesh_of(arena.Gore.arrays(arena.Gore.snapshot(hand, solid)))
+	return halves[key]
+
+# How a bone is turned that points along `to`, with the front of the bone towards `front`.
+static func along(to: Vector3, front: Vector3) -> Basis:
+	var z := -(front - to * front.dot(to)).normalized()
+	return Basis((-to).cross(z), -to, z)
+
+# An arm over the wall, `on` seconds after the arm began. Up over the edge, the fist open in the air, then down on the stone; and then the arm hauls: the shoulder
+# comes up and the elbow lifts with every pull, and between two pulls the fist slips back a little. back: 0-1, how far the fist has let go.
+func hauls(h: Dictionary, on: float, back: float) -> void:
+	var out: Vector3 = -h.way
+	var slam := smoothstep(0.2, 0.32, on)
+	if slam > 0.6 and not h.slams:
+		h.slams = true
+		arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
+		arena.burst(h.at + h.way * h.deep, Color("6a665e"), 5, 0.05)
+	var pulls := pow(maxf(sin(on * 3.4 + h.up * 9), 0), 2) * slam * (1 - back)
+	var wrist: Vector3 = h.at + h.way * (h.deep - 0.05 * sin(on * 1.7 + h.up * 5) * slam) + Vector3.UP * 0.15
+	var in_air: Vector3 = h.at + out * 0.12 + Vector3.UP * (lerpf(-0.75, 0.42, smoothstep(0, 0.2, on)) + 0.03 * sin(on * 40))
+	wrist = in_air.lerp(wrist, slam)
+	wrist = wrist.lerp(h.at + out * 0.3 + Vector3.DOWN * 1.1, back * back) + Vector3.UP * 0.2 * sin(PI * back)
+	var shoulder: Vector3 = h.at + out * 0.34 + h.aside * 0.1 + Vector3.UP * (lerpf(-1.3, -0.34, smoothstep(0, 0.3, on)) + 0.17 * pulls - 1.2 * back * back)
+	var off := shoulder - wrist
+	var far := clampf(off.length(), 0.2, FOREARM + UPPER - 0.01)
+	var to := off.normalized()
+	shoulder = wrist + to * far
+	var bend: Vector3 = Vector3.UP * 0.9 + h.aside * (0.5 + 0.35 * pulls) + out * 0.25 # the elbow goes up and to the side, never into the stone
+	bend = (bend - to * bend.dot(to)).normalized()
+	var share := clampf((FOREARM * FOREARM + far * far - UPPER * UPPER) / (2 * FOREARM * far), -1, 1)
+	var elbow := wrist + (to * share + bend * sqrt(1 - share * share)) * FOREARM
+	var open: Vector3 = (Vector3.UP + h.way * 0.35 + h.aside * 0.2).normalized() # the fist in the air
+	var grips: Vector3 = (h.way + Vector3.DOWN * (0.34 + 0.14 * pulls + 0.1 * sin(on * 7 + h.up * 40)) - h.aside * 0.18).normalized() # and on the stone, with the claws in the cracks
+	var fist: Vector3 = open.slerp(grips, slam).slerp((h.way * 0.4 + Vector3.UP).normalized(), smoothstep(0, 0.5, back))
+	var joints := [[wrist, fist], [wrist, (wrist - elbow).normalized()], [shoulder, (elbow - shoulder).normalized()], [shoulder, (Vector3.UP - out * 0.16).normalized()]]
+	for k in 4:
+		var bone: Node3D = h.claw.get_child(k)
+		var turn := along(joints[k][1], Vector3.UP * 0.6 + out * float(k > 1) + h.way * float(k == 0) * (1 - slam))
+		var at: Vector3 = joints[k][0] if k < 3 else shoulder - joints[k][1] * UPPER * 0.9
+		bone.global_transform = Transform3D(turn, at).scaled_local(Vector3.ONE * 1.4) # bigger than real hands, because the floor is dark
 
 # How a forearm is turned, with the hand at the end of `way`.
 func faces(way: Vector3, turn: float) -> Basis:
@@ -960,7 +1038,11 @@ func grasp() -> void:
 		if not h.there:
 			h.there = true
 			h.claw.show()
-			arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
+			if not h.has("aside"):
+				arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
+		if h.has("aside"):
+			hauls(h, on - h.up, back)
+			continue
 		var up := minf((on - h.up) / 0.14, 1)
 		var claws := sin(clock * 7 + h.up * 40) * 0.12
 		for clod: MeshInstance3D in h.clods:

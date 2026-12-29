@@ -24,6 +24,7 @@ A floor breathes: a few strays, a quiet with the lamps going out, a tide from th
 - **`calm`**: 2 to 4 strays (`left_in` in `begin`).
 - **`breath`**: all enemies stand still with heads up, the wind drops, the lamps on one side go out towards the player, and the city behind the lamps goes black from the horizon. Hands come over the parapet and out of the graves, more hands than enemies will come.
 - **Hands belong to whole arms** (`shoulders`, `earth` in `rush.gd`; the user, 2026-12-29): an arm out of a grave goes on into the ground, with earth pushed up around the arm, and an arm over the parapet goes on down the outside. A forearm alone stood on the grave, and the player saw where the arm began.
+- **An arm over the parapet has a wrist, an elbow and a shoulder** (`hooked`, `hauls` in `rush.gd`; the user, 2026-12-29: the arms "look like right angles"): the fist shoots up over the edge, slams down and claws into the stone, and the elbow lifts with every pull. The model of a hand has the forearm in one piece, so `fist_or_arm` cuts the model at the wrist.
 - **`tide`**: all enemies from the dark side, `FAST` seconds apart, the furthest first, so that the whole tide is on the player at once.
 - **`lull`**: `LULL` seconds, with one or two more enemies.
 - **How many tides** (`begin`): two below floor 4, three below floor 10, four above, and more when very many enemies are to come. Each tide is bigger than the tide before (`GAINS`).

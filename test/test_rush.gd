@@ -186,7 +186,7 @@ func tides() -> void:
 	# Nobody ever sees where an arm ends: the arm goes on into the earth, and over the parapet down the outside (the user saw a forearm that stood on the grave)
 	var ends := func(h: Dictionary) -> float:
 		var lowest := INF
-		for m: MeshInstance3D in [h.claw] + h.claw.find_children("*", "MeshInstance3D", false, false).filter(func(m: Node3D) -> bool: return not m.top_level):
+		for m: MeshInstance3D in ([h.claw] if h.claw is MeshInstance3D else []) + h.claw.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node3D) -> bool: return not m.top_level):
 			var box: AABB = m.mesh.get_aabb()
 			lowest = minf(lowest, range(8).map(func(k: int) -> float: return (m.global_transform * box.get_endpoint(k)).y).min())
 		return lowest
@@ -212,9 +212,21 @@ func tides() -> void:
 	var outside := []
 	for h: Dictionary in R.hands:
 		h.up = 0.0
+	R.clock += 0.6
 	R.grasp()
 	for h: Dictionary in R.hands:
 		outside.append(ends.call(h) - grave.y)
+	var bent := [] # at the elbow and at the wrist, in degrees: no arm like a shelf (the user: "look like right angles")
+	var in_stone := 0.0
+	for h: Dictionary in R.hands.slice(0, 2):
+		var bones: Array = h.claw.get_children()
+		for k in 2:
+			bent.append(roundi(rad_to_deg(bones[k].global_basis.y.angle_to(bones[k + 1].global_basis.y))))
+		var out: Vector3 = -h.way
+		var elbow: Vector3 = bones[2].global_transform * Vector3(0, -0.31, 0) - h.at
+		in_stone = minf(in_stone, elbow.y + maxf(elbow.dot(out), 0) * 3)
+	check(bent.all(func(d: int) -> bool: return d < 82), "the arm is bent at the wrist and at the elbow, and nowhere like a corner %s" % [bent])
+	check(in_stone > -0.1, "and the elbow is over the stone or outside (%.2f)" % in_stone)
 	check(outside.size() == 4 and outside.slice(0, 2).max() < a.PARAPET_H, "and an arm over the parapet goes on down the outside %s" % [outside])
 	R.let_go(true)
 	R.dark = false
