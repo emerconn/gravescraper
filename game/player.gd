@@ -1006,6 +1006,13 @@ func move_grip(delta: float) -> void:
 	if not stab.how and not kit.how and not holds.has("bench"):
 		stab.hold_on(delta)
 
+# Does something in so many seconds, unless another game has begun by then. A timer of the tree outlives the game, and what a helper of the player's (a blow, the
+# throat, the bow) wants to do then uses what is freed, which ends the app. With the things to try a game can start anew in the middle of a blow.
+func soon(secs: float, what: Callable) -> void:
+	var wait := create_tween()
+	wait.tween_interval(secs)
+	wait.tween_callback(what)
+
 # The gun in the player's hands.
 func weapon() -> Dictionary:
 	return guns[slot]

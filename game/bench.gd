@@ -28,6 +28,7 @@ var arena: Node3D
 var over := false
 var t := 0.0
 var gun: Node3D # on the bench
+var id := "" # which gun that is. With another gun in the hands (the console can do that) there is nothing to work on
 var big := 1.0
 var middle := Vector3.ZERO # of the gun, as the gun sees that point
 var marks := {} # place: a light where a part could go
@@ -43,6 +44,7 @@ func _init(at: Node3D) -> void:
 	if not me.holds.take("bench", self):
 		over = true
 		return
+	id = me.weapon().id
 	me.reloading = 0
 	for h in me.grabbing:
 		h.queue_free()
@@ -127,7 +129,7 @@ func place_gun() -> void:
 # --- For holds.gd ---
 
 func still() -> bool:
-	return is_instance_valid(shop) and shop.is_inside_tree()
+	return is_instance_valid(shop) and shop.is_inside_tree() and me.weapon().id == id
 
 func pace() -> float:
 	return 0.0
@@ -231,7 +233,7 @@ func ends() -> void:
 		return
 	over = true
 	if job: # the hand lets go of the part, and the part is where the part was going
-		if not job.off:
+		if not job.off and goes_on(me.weapon(), job.part):
 			change(job.part, true)
 		if is_instance_valid(job.node):
 			job.node.queue_free()

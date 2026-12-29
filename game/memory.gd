@@ -429,6 +429,7 @@ func light_up(site: Node) -> void:
 		lamp.bulb = glows[0]
 		lamp.glass = glows[1]
 		lamp.cell = glows[2]
+		lamp.hangs = glows[3]
 		site.root.add_child(lamp)
 		var steps: Vector2 = Arena.stairwell(site.number).get_center()
 		var way_up := Vector3(steps.x, 2.5, steps.y)
@@ -442,9 +443,8 @@ func light_up(site: Node) -> void:
 			ember.omni_range = 9.0
 			site.root.add_child(ember)
 			var end := bulb_of(site.root, spots[0], ember.light_color)
-			ember.inside = inside
 			ember.bulb = end[0]
-			ember.cell = end[2]
+			ember.hangs = end[3]
 			ember.bulb.call(true)
 	if inside:
 		var open: Array = inside.panes.filter(func(p: Dictionary) -> bool: return p.broken)
@@ -464,7 +464,7 @@ func light_up(site: Node) -> void:
 			flies.over.append(at)
 		site.root.add_child(flies)
 
-# The lamp whose light comes from here: [what makes the lamp glow, called with whether the lamp does, where the lamp is, and in which cell].
+# The lamp whose light comes from here: [what makes the lamp glow, called with whether the lamp does, where the lamp is, in which cell, and whether the lamp still hangs there].
 static func bulb_of(root: Node3D, from: Vector3, color: Color) -> Array:
 	var inside: Node3D = root.get_node_or_null("shell")
 	if inside:
@@ -472,15 +472,17 @@ static func bulb_of(root: Node3D, from: Vector3, color: Color) -> Array:
 			if l.light.position.is_equal_approx(from):
 				return [func(on: bool) -> void:
 					l.on.visible = on
-					l.off.visible = not on and l.cell in inside.covered, l.on.position, l.cell]
+					l.off.visible = not on and l.cell in inside.covered, l.on.position, l.cell, func() -> bool: return l.cell in inside.covered]
 	var glass: MeshInstance3D = null
 	for m in root.get_children():
 		if m is MeshInstance3D and m.mesh is BoxMesh and m.mesh.size in [Vector3(0.4, 0.5, 0.4), Vector3(0.24, 0.36, 0.24)] and m.position.distance_to(from) < 1.8 and (not glass or m.position.distance_to(from) < glass.position.distance_to(from)):
 			glass = m
 	var out: Material = glass.material_override if glass else null
+	var hung := [glass] # in a list, because a function that keeps a lamp complains each time once the lamp has fallen with the wall
 	return [func(on: bool) -> void:
-		if is_instance_valid(glass):
-			glass.material_override = Arena.glow(color, 2.6) if on else out, glass.position if glass else from, Vector2i.ZERO]
+		if is_instance_valid(hung[0]):
+			hung[0].material_override = Arena.glow(color, 2.6) if on else out, glass.position if glass else from, Vector2i.ZERO,
+		func() -> bool: return not out or is_instance_valid(hung[0]) and not hung[0].is_queued_for_deletion()]
 
 # Mostly the lamp is out. Then the lamp catches a few times, and for a moment the player sees all the dead. The lamp dies for good when the player shoots the lamp, or when the
 # ceiling above the lamp comes down.
@@ -492,6 +494,7 @@ class LastLamp extends OmniLight3D:
 	var glass := Vector3.ZERO # where that is
 	var cell := Vector2i.ZERO
 	var inside: Node3D # the ceiling the lamp hangs from, or null
+	var hangs: Callable # whether the wall or the ceiling still holds the lamp
 	var full := 3.2
 	var t := 0.4
 	var burns := false
@@ -518,7 +521,7 @@ class LastLamp extends OmniLight3D:
 	func _process(delta: float) -> void:
 		if dead:
 			return
-		if inside and cell not in inside.covered:
+		if not hangs.call():
 			goes_out()
 			return
 		t -= delta
@@ -588,12 +591,11 @@ class LastLamp extends OmniLight3D:
 
 # What still glows by the stairs, as long as there's something for the ember to hang from.
 class Ember extends OmniLight3D:
-	var inside: Node3D
-	var cell := Vector2i.ZERO
 	var bulb: Callable
+	var hangs: Callable
 
 	func _process(_delta: float) -> void:
-		if inside and cell not in inside.covered:
+		if not hangs.call():
 			bulb.call(false)
 			hide()
 			set_process(false)

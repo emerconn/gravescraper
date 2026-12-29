@@ -456,7 +456,7 @@ func _physics_process(delta: float) -> void:
 
 # The real body still falls. Returns whether the real body goes on falling for now.
 func follows(f: Dictionary) -> bool:
-	var there: bool = is_instance_valid(f.body) and not f.body.parts.is_empty()
+	var there: bool = is_instance_valid(f.body) and not f.body.parts.is_empty() and is_instance_valid(f.body.parts[0]) # the way down is long, and the floor above may tidy up meanwhile
 	if there:
 		f.at = arena.lean.out_of(f.body.parts[0].global_position)
 		f.v = clampf(f.body.parts[0].linear_velocity.dot(arena.lean.down), 0, FALLS.most)

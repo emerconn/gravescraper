@@ -31,7 +31,7 @@ Some zombies are hosts (from floor 4). The parasite gets out when the host dies,
 
 ## Ripping the parasite off, and the knife
 
-- **On the face** the parasite's `body` hangs on the camera while the node stays in the world. `struggle` in `stab.gd` is ripping the parasite off with F. `hands_full` in `player.gd` is true the whole time.
+- **On the face** the parasite's `body` hangs on the camera while the node stays in the world. `struggle` in `stab.gd` is ripping the parasite off with F. `hands_full` in `player.gd` is true the whole time, and at the gunsmith's bench too, so `struggle` asks for a parasite first.
 - **One tap of F, timed** (`OPENS`, `LASTS`): the player holds the parasite by the neck, the parasite rears up, and at that moment one tap of F counts. Too early or too late and the player gets knocked off balance, and the parasite is alive on the floor with a third of the health gone (`slip`).
 - **Timed, but never held** (the user wanted the kill timed, but never to have to hold F): mashing on from ripping the parasite off isn't "too early" (`STILL`).
 - **Two ways to die** (`ENDS`, half and half, the user's idea): the knife down the parasite's throat and twisted, or five fast stabs in the belly while the parasite lies across the player's hand (`cradle` in `leech.gd`), and the parasite flinches less and less. The knife kills the parasite whatever the parasite's health is.

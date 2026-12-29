@@ -461,7 +461,7 @@ func breathe_fire(s: Dictionary) -> void:
 	sound("dragon_breath")
 	for spot in 2: # and what falls out of the fire burns on the floor for a moment
 		var on: Vector3 = me.position + Vector3(way.x, 0, way.z).normalized() * randf_range(3, 7) + me.basis.x * randf_range(-1, 1)
-		me.get_tree().create_timer(0.25 + spot * 0.1, false).timeout.connect(func() -> void: arena.city.kaboom.flame(on + Vector3.UP * 0.1, 0.18, 9))
+		me.soon(0.25 + spot * 0.1, func() -> void: arena.city.kaboom.flame(on + Vector3.UP * 0.1, 0.18, 9))
 
 # --- Dynamite ---
 

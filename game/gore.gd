@@ -215,6 +215,8 @@ static func center(piece: Dictionary, c: Vector3i) -> Vector3:
 
 # Where a line first meets what's left of the piece, in the mesh's space, or null.
 static func meet(piece: Dictionary, from: Vector3, dir: Vector3) -> Variant:
+	if piece.mesh.global_basis.determinant() == 0: # folded away to nothing
+		return null
 	var back: Transform3D = piece.mesh.global_transform.affine_inverse()
 	var a := back * from
 	var d := (back.basis * dir).normalized()

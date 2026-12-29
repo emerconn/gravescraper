@@ -743,7 +743,7 @@ func kick() -> void:
 		return
 	kicked = 0.0
 	arena.play("whip", null, 0.8)
-	arena.get_tree().create_timer(0.13, false).timeout.connect(func() -> void:
+	me.soon(0.13, func() -> void:
 		if how == "drags" and one.still():
 			arena.play("boot_teeth", null, randf_range(0.9, 1.1))
 			me.shake = maxf(me.shake, 0.6)
@@ -914,7 +914,7 @@ func rolls_you_off() -> void:
 	if not goal:
 		goal = nearest_edge()
 	sets_pace()
-	arena.get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
+	me.soon(0.5, func() -> void:
 		if how == "drags":
 			arena.play("deck_spill")
 			me.shake = 1.8
@@ -1407,7 +1407,7 @@ func kicks() -> void:
 	kicked = 0.0
 	me.edge.kicked = 0.0
 	arena.play("knee_whirl")
-	arena.get_tree().create_timer(0.14, false).timeout.connect(func() -> void:
+	me.soon(0.14, func() -> void:
 		if how != "falls" or not partner or partner.mood != "clings":
 			return
 		arena.play("jaw_heel", null, randf_range(0.9, 1.1))
@@ -1693,7 +1693,7 @@ func sweeps(delta: float) -> void:
 		hits()
 
 func slips_soon() -> void:
-	arena.get_tree().create_timer(0.75, false).timeout.connect(func() -> void:
+	me.soon(0.75, func() -> void:
 		if together and me.edge.how and how != "falls":
 			me.edge.how = "hangs"
 			me.edge.lets_go())

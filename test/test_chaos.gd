@@ -9,7 +9,7 @@ extends "res://test/test_fps.gd"
 # 134, with the lines Godot was in). 
 
 const SEEDS := [11, 12, 13]
-const SEAMS := ["left_alive", "nobody_left", "raised_falling", "chant_cut_short", "ritual", "one_knee", "cut_soldier", "soldier_below", "summoner_below", "not_coming_down"]
+const SEAMS := ["left_alive", "nobody_left", "raised_falling", "chant_cut_short", "ritual", "one_knee", "cut_soldier", "soldier_below", "summoner_below", "not_coming_down", "taps_at_the_bench", "last_lamp_falls", "starts_anew"]
 const HELD := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "lean_left", "lean_right"]
 const TAPS := ["dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
 const Trials := preload("res://game/trials.gd")
@@ -100,6 +100,7 @@ func let_go_of() -> void:
 var seen := {} # number: what the enemy was doing a step ago
 var off := 0 # how many more count than there are
 var off_for := 0
+var pretends := false # in `pairs` most of the enemies that count aren't there, so that no floor ends
 var gone: Array[String] = [] # the last enemies that went
 
 func census() -> void:
@@ -124,7 +125,9 @@ func census() -> void:
 	var much: int = a.alive - now.size()
 	off_for = off_for + 1 if much != off else 0
 	if off_for > 90:
-		if much > off and much > 0:
+		if pretends and absi(much - off) > 9: # the fifty of `bare_game` have come or gone
+			pass
+		elif much > off and much > 0:
 			wrong("an enemy counts and isn't there", "%d of %d | %s" % [now.size(), a.alive, "  ##  ".join(gone)])
 		elif much < off and much < 0:
 			wrong("an enemy is there and doesn't count", "%d of %d | %s | %s" % [now.size(), a.alive, "  ##  ".join(gone), seen.values().slice(-5)])
@@ -744,6 +747,8 @@ func free_again() -> bool:
 					await steps(4)
 			elif p.holds.has("staff"): # with no enemy left only R, or V kept down, puts the staff away
 				await tap_key("reload")
+			elif p.holds.has("club"): # and V kept down drops the arm
+				await tap_key("melee", 50)
 			else:
 				tap_free()
 		if clock - from == 60 * 40:
@@ -863,7 +868,7 @@ func back_to_normal(also := false) -> void:
 	# The world
 	var space: RID = root.world_3d.space
 	var g: Vector3 = PhysicsServer3D.area_get_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR)
-	if not a.crane and a.lean.want == Vector3.ZERO and (g.distance_to(Vector3.DOWN) > 0.02 or absf(PhysicsServer3D.area_get_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY) - 9.8) > 0.1):
+	if not a.crane and a.lean.want == Vector3.ZERO and a.lean.far < 0.3 and (g.distance_to(Vector3.DOWN) > 0.02 or absf(PhysicsServer3D.area_get_param(space, PhysicsServer3D.AREA_PARAM_GRAVITY) - 9.8) > 0.1):
 		wrong("things don't fall straight down", "%s lean %s" % [g, a.lean.far])
 	if not a.crane and a.lean.want == Vector3.ZERO and a.lean.far < 0.3 and a.city.outside.basis.y.y < 0.9999:
 		wrong("the city stands crooked", str(a.city.outside))
@@ -980,6 +985,7 @@ const EVENTS := ["dies", "falls dead", "floor", "back", "cleared", "climbs on", 
 
 func pairs(part: int, parts: int) -> void:
 	who = part
+	pretends = true
 	seed(part)
 	r.seed = part
 	var all := []
@@ -1275,7 +1281,7 @@ func into(what: String) -> void:
 					p.edge.grip = 0.0
 					await steps(20)
 		"stump", "graft":
-			if what == "graft":
+			if what == "graft" and not p.holds.has("stump"):
 				p.graft.puts_on_at_once("brute")
 			elif p.holds.can_you(p.Holds.USE):
 				p.graft.takes(a.Graft.out_of_nothing(a, "brute", ahead(1.4) + Vector3.UP * 0.4))
@@ -1660,3 +1666,62 @@ func not_coming_down() -> void:
 	await steps(60)
 	check(p.suit == null or p.edge.how == "", "nobody falls out of the iron coffin")
 	a.free()
+
+# F at the gunsmith's bench again and again: both hands are taken there, too, and the player once pulled a parasite off the face that wasn't there.
+func taps_at_the_bench() -> void:
+	await bare_game()
+	await into("bench")
+	check(p.holds.has("bench"), "the player's gun lies on the bench")
+	a.heard.clear()
+	for i in 20:
+		await tap_key("use", 1)
+	check(p.stab.how == "" and p.grip == 0 and "squirm" not in a.heard, "and however fast the player taps F, no parasite and no knife comes (%.2f)" % p.grip)
+	a.free()
+
+# A floor in the dark, out in the open: the wall with the last lamp comes down, and no light is left in the air.
+func last_lamp_falls() -> void:
+	await on_floor(2)
+	order("floor 3")
+	await steps(30)
+	order("back 2")
+	await until_so(func() -> bool: return a.is_dark() and a.level.has_meta("dressed") and get_node_count_in_group("last_lamps") > 0, 10)
+	await steps(20)
+	var lamp: Node3D = get_first_node_in_group("last_lamps")
+	check(lamp != null and lamp.hangs.call(), "one lamp still hangs in the dark")
+	if lamp:
+		var near: Vector2i = a.cell_of(lamp.global_position)
+		for x in range(-1, 2):
+			for z in range(-1, 2):
+				var cell := near + Vector2i(x, z)
+				if a.holes.kind(cell):
+					a.holes.falls(cell, Vector3.LEFT)
+				elif a.shell and cell in a.shell.covered:
+					a.shell.drop(cell, Vector3.DOWN)
+		await steps(10)
+		check(lamp.dead or not is_instance_valid(lamp), "the lamp goes out as soon as the wall or the ceiling is gone")
+	a.free()
+
+class Ears extends Logger: # what the engine complains about
+	var heard: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, what: String, why: String, _editor: bool, _kind: int, _traces: Array[ScriptBacktrace]) -> void:
+		heard.append(why if why else what)
+
+# The player presses T and NEXT in the middle of a blow, and the next game begins. What was still to come of the blow goes with the old game, or the app ends.
+func starts_anew() -> void:
+	for what: String in ["club", "throat", "arrow"]:
+		await bare_game()
+		if what == "arrow":
+			p.guns.assign([a.Guns.make("bow")])
+			p.loadout.equip(0)
+			await steps(40)
+		await into("throat" if what == "arrow" else what)
+		check(p.holds.has("throat") or p.holds.has("club"), "%s: something is in the left hand" % what)
+		await steps(30)
+		var ears := Ears.new()
+		OS.add_logger(ears)
+		await tap_key("shoot" if what == "arrow" else "melee", 1)
+		a.free()
+		await steps(90)
+		OS.remove_logger(ears)
+		check(ears.heard.is_empty(), "%s: nothing happens after the game is gone %s" % [what, ears.heard.slice(0, 3)])

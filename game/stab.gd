@@ -89,7 +89,7 @@ func seize(by: Node3D) -> void:
 # The player can't do anything else until the parasite is off, and the parasite slips back when the player rests.
 func struggle(delta: float) -> void:
 	me.held_for = 0
-	if me.kit.how:
+	if me.kit.how or not me.leech and not how: # the gunsmith's bench takes both hands, too, and F there once pulled at a parasite that wasn't there
 		return
 	if how:
 		if Input.is_action_just_pressed("use"):

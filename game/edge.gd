@@ -793,7 +793,7 @@ func shuffle(way: float) -> void:
 	if stands(c, floor_no):
 		me.position = Vector3(foot.x, me.position.y, foot.z) + along * s - off * 0.46
 	arena.play("reach_wide")
-	arena.get_tree().create_timer(TIMES.shuffle * 0.75, false).timeout.connect(func() -> void:
+	me.soon(TIMES.shuffle * 0.75, func() -> void:
 		if hangs():
 			crumbs(top(s), 8, off)
 			drop.speed.y -= 0.8
@@ -1411,7 +1411,7 @@ func hit() -> bool:
 		struggles = 0.6
 		arena.hud.learn.call("kick")
 		arena.play("boot_arc", null, 0.64)
-		arena.get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
+		me.soon(0.2, func() -> void:
 			if hangs() and below:
 				below[0].kicked())
 		return true
@@ -1424,7 +1424,7 @@ func hit() -> bool:
 	me.cooldown = maxf(me.cooldown, me.blows.MELEE.delay * 0.8)
 	swing.speed += off * 0.5
 	arena.play("stock_arc")
-	arena.get_tree().create_timer(me.blows.MELEE.lands, false).timeout.connect(func() -> void:
+	me.soon(me.blows.MELEE.lands, func() -> void:
 		if not hangs():
 			return
 		var w := in_reach(false)

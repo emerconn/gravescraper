@@ -156,7 +156,7 @@ func says() -> String:
 	return "[F] Let go of the enemy" if hud.learnt("throat") < 8 and hud.learnt("dropped") < 1 else ""
 
 func use() -> void:
-	if t > SURE: # not the same F twice, if you were in a hurry
+	if t > SURE and is_instance_valid(captive): # not the same F twice, if you were in a hurry
 		drop()
 
 # Something stronger has the player, the zombie is dead, or the zombie doesn't belong to the player any more.
@@ -686,7 +686,7 @@ func hit() -> bool:
 	me.neck.speed += Vector3(0.7, 0.2, 0.3)
 	me.torso.speed.y -= 0.8
 	arena.play("shield_heave", null, 1.11, -4)
-	me.get_tree().create_timer(KICK.lands, false).timeout.connect(func() -> void:
+	me.soon(KICK.lands, func() -> void:
 		if not over and still():
 			boot())
 	return true
@@ -728,7 +728,7 @@ func thrown_off(e: CharacterBody3D, out: Vector3) -> void:
 		e.impact = e.max_health / 3
 		if e.kind == "host": # what's in the host doesn't stay in there for that
 			var id: int = e.get_instance_id()
-			me.get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
+			me.soon(0.55, func() -> void:
 				var host: Variant = instance_from_id(id)
 				if host and host.health > 0:
 					host.hurt(host.max_health * 3))

@@ -227,7 +227,7 @@ func stab(g: Dictionary) -> void:
 	me.body.speed += Vector3(0.1, 0.15, 0.5)
 	me.torso.speed.y -= 1.0
 	arena.play("shaft_thrust", null, 1.2)
-	me.get_tree().create_timer(STABS.lands, false).timeout.connect(func() -> void:
+	me.soon(STABS.lands, func() -> void:
 		if arena.over or not arrow():
 			return
 		me.body.speed.z -= 1.4

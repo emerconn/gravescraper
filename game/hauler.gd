@@ -191,7 +191,8 @@ func goes_to(to: Vector3, fastest: float, delta: float) -> float:
 				arena.shell.open_door(door, e.velocity.normalized(), 5.0)
 				wall = {}
 		if wall:
-			e.velocity = e.velocity.slide((wall.normal * FLAT).normalized())
+			var out: Vector3 = wall.normal * FLAT
+			e.velocity = e.velocity.slide(out.normalized()) if out else Vector3.ZERO # no way out at all inside of a wall
 	e.position += e.velocity * delta
 	e.position.y = lerpf(e.position.y, last.ground_at(e.position), 0.3)
 	e.close = true

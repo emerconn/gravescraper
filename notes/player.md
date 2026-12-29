@@ -25,6 +25,7 @@ Movement and view run on springs, so everything has weight. Most important: move
 - **The view:** `camera` only turns where the player points the camera; everything else moves `head`, which the camera sits on. Move the weapon more than the view and turn the view as little as possible, or players get seasick.
 - **Anything multiplied by `gait`** must be zero, or go through a spring, when a foot lands, or the value jumps.
 - **Whatever needs both hands** goes in `hand_free` in `limbs.gd`.
+- **Something a moment later** (`soon` in `player.gd`): a timer of the tree outlives the game, and a helper that isn't a node (a blow, the throat, the bow) then uses what is freed. T and NEXT in the middle of a stab with an arrow ended the app.
 
 ## Moving
 

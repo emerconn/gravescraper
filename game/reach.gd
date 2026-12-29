@@ -245,7 +245,7 @@ func throw_find() -> void:
 	var shot: Dictionary = me.shots.trace(way, 0, me.camera.global_position, 9.0)
 	if shot.hits: # the gun gets there a moment later
 		var id: int = shot.hits[0].collider.get_instance_id()
-		me.get_tree().create_timer(me.camera.global_position.distance_to(shot.end) / 15, false).timeout.connect(func() -> void:
+		me.soon(me.camera.global_position.distance_to(shot.end) / 15, func() -> void:
 			var e: Variant = instance_from_id(id)
 			if e and e.health > 0:
 				e.stagger(way * Vector3(1, 0, 1), 9.0)

@@ -1347,7 +1347,7 @@ func knocks_away(e: Node3D, out: Vector3, far: bool) -> void:
 		Ragdoll.slips_through(e, 0.45)
 	e.impact = e.max_health
 	var id: int = e.get_instance_id()
-	me.get_tree().create_timer(0.1, false).timeout.connect(func() -> void: # and every enemy that stands behind goes over like a skittle
+	me.soon(0.1, func() -> void: # and every enemy that stands behind goes over like a skittle
 		var zombie: Variant = instance_from_id(id)
 		if zombie:
 			zombie.bowls = 0.8)
@@ -1355,7 +1355,7 @@ func knocks_away(e: Node3D, out: Vector3, far: bool) -> void:
 # One after the other, as the blow gets to each enemy. All at once would take a frame.
 func after(secs: float, e: Node3D, way: Vector3, power: float, hurts: int) -> void:
 	var id: int = e.get_instance_id()
-	me.get_tree().create_timer(secs, false).timeout.connect(func() -> void:
+	me.soon(secs, func() -> void:
 		var zombie: Variant = instance_from_id(id)
 		if zombie and zombie.health > 0:
 			arena.hurl(zombie, way, power, mini(hurts, int(zombie.max_health * 1.1)) if not zombie.slams else hurts)) # whole, or there's nothing to see fly

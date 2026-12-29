@@ -4422,7 +4422,8 @@ func world() -> Dictionary:
 		fallen.sort()
 		var blocks := {}
 		for cell: Vector2i in holes.gone:
-			blocks[cell] = holes.gone[cell].count(1)
+			if map.get(cell, "") in ["#", "c", "D"]: # nobody sees which blocks were gone before the whole cell fell
+				blocks[cell] = holes.gone[cell].count(1)
 		return {walls = map.values().count("#"), crates = map.values().count("c"), doorways = map.values().count("D"), fallen = fallen, broken = shell.broken() if shell else [], blocks = blocks}
 	var guns := {} # as the player holds the gun, and as each friend sees the gun
 	var g: Dictionary = a.player.weapon()

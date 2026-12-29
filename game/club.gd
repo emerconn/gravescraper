@@ -177,7 +177,7 @@ func hit() -> bool:
 	me.body.speed += Vector3(0.25, 0.1, 0.5)
 	me.torso.speed.y += 1.6
 	arena.play("teeth_air" if is_head() else "flail", null, 0.91 + worn_of(code) * 0.08)
-	me.get_tree().create_timer(HITS.lands, false).timeout.connect(func() -> void:
+	me.soon(HITS.lands, func() -> void:
 		if not over and still():
 			lands())
 	return true
