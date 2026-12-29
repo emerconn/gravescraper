@@ -36,7 +36,7 @@ const ALL := {
 			["o", Vector3(0.034, 0.034, 0.03), Vector3(0, 0.012, -0.482)], ["k", Vector3(0.0345, 0.01, 0.008), Vector3(0, 0.02, -0.4972)], ["o", Vector3(0.05, 0.012, 0.012), Vector3(0, 0.04, -0.475), "", Vector3(0, 0, 0.3)], ["o", Vector3(0.05, 0.012, 0.012), Vector3(0, 0.04, -0.475), "", Vector3(0, 0, -0.3)], # a small skull with horns around the muzzle
 			["!ff2412", Vector3(0.008, 0.008, 0.004), Vector3(-0.01, 0.022, -0.5)], ["!ff2412", Vector3(0.008, 0.008, 0.004), Vector3(0.01, 0.022, -0.5)],
 			["!ff2412", Vector3(0.047, 0.006, 0.03), Vector3(0, -0.075, 0.087), "", Vector3(-0.35, 0, 0)], ["!ff2412", Vector3(0.047, 0.03, 0.006), Vector3(0, -0.075, 0.087), "", Vector3(-0.35, 0, 0)]]},
-	tape = {gun = "smg", takes = ["mag"], name = "GRAVE TAPE", tag = "TAPED", what = "two magazines in one: every second reload is quick", price = 1000,
+	tape = {gun = "smg", takes = ["mag"], name = "GRAVE TAPE", tag = "TAPED", what = "every second reload is very quick", price = 1000,
 		sets = {taped = true}, pivots = {mag = Vector3(-0.0205, -0.2105, -0.11)},
 		parts = [ # the second magazine upside down beside the first, so half a turn swaps the two magazines
 			["s", Vector3(0.034, 0.25, 0.046), Vector3(-0.041, -0.241, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(-0.041, -0.261, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(-0.041, -0.221, -0.11), "mag"], ["k", Vector3(0.036, 0.008, 0.048), Vector3(-0.041, -0.181, -0.11), "mag"], ["b", Vector3(0.044, 0.016, 0.058), Vector3(-0.041, -0.113, -0.11), "mag"],
@@ -114,7 +114,7 @@ const ALL := {
 			["x", Vector3(0.011, 0.011, 0.13), Vector3(-0.09, 0.085, -0.03), "", Vector3(0.35, 0, 0)], ["x", Vector3(0.011, 0.011, 0.2), Vector3(-0.066, 0.092, -0.17), "", Vector3(-0.2, -0.3, 0)], ["x", Vector3(0.011, 0.011, 0.14), Vector3(-0.034, 0.056, -0.31), "", Vector3(-0.35, -0.1, 0)],
 			["k", Vector3(0.011, 0.011, 0.1), Vector3(-0.096, 0.076, -0.1), "", Vector3(0.2, 0, 0)], ["k", Vector3(0.011, 0.011, 0.2), Vector3(-0.076, 0.06, -0.23), "", Vector3(-0.25, -0.25, 0)], ["k", Vector3(0.011, 0.011, 0.07), Vector3(-0.04, 0.03, -0.345), "", Vector3(-0.2, -0.5, 0)],
 			["u", Vector3(0.014, 0.034, 0.05), Vector3(-0.016, 0.03, -0.385), "", Vector3(0.3, 0, 0)], ["u", Vector3(0.014, 0.034, 0.05), Vector3(-0.024, 0.0, -0.385), "", Vector3(-0.3, 0.2, 0)], ["!7ad8ff", Vector3(0.024, 0.024, 0.014), Vector3(0, 0.01, -0.424)], ["!7ad8ff", Vector3(0.018, 0.006, 0.006), Vector3(-0.016, 0.03, -0.41)]]},
-	lid = {gun = "nail_gun", takes = ["front"], name = "COFFIN LID", tag = "LID", what = "a shield: blocks 65% of the damage from the front", price = 1600,
+	lid = {gun = "nail_gun", takes = ["front"], name = "COFFIN LID", tag = "LID", what = "blocks 65% of the damage from ahead", price = 1600,
 		times = {weight = 1.5}, sets = {shield = 0.35}, pivots = {lid = Vector3(-0.08, 0.0, -0.3)},
 		parts = [
 			["d", Vector3(0.1, 0.02, 0.02), Vector3(-0.08, 0.0, -0.3)], ["d", Vector3(0.1, 0.02, 0.02), Vector3(-0.08, -0.05, -0.27)],

@@ -10514,7 +10514,7 @@ func extras(a, p) -> void:
 	var riddles := []
 	for id: String in E.ALL.keys() + a.Guns.FITS.keys():
 		var what: String = B.about(id).what
-		if ["again", "half as", "third", "quarter", "fifth"].any(func(word: String) -> bool: return word in what) or what.length() > 52:
+		if ["again", "half as", "third", "quarter", "fifth"].any(func(word: String) -> bool: return word in what) or what.length() > 46:
 			riddles.append([id, what])
 	check(riddles.is_empty(), "every part says plainly what the player gets %s" % [riddles])
 	# Nothing on a gun stands before the sights (the user, about the air tank)
