@@ -70,6 +70,21 @@ static func ring(at: Vector3, wide: float, deep: float, colour: String, group :=
 		all.append(box(Vector3(wide, wide * 0.414, deep), at, colour, group, Vector3(0, 0, k * PI / slabs)))
 	return all
 
+# On each claw of the gravity gun a steel sleeve and a longer point, exactly as the claw's own pieces lie: at another angle the prongs went across through the claws (the user).
+static func prongs() -> Array:
+	var all := []
+	for k in 3:
+		var claw: Array = Armory.MODELS.gravity.parts.filter(func(p: Array) -> bool: return p.size() > 4 and p[3] == "prong%d" % k)
+		var finger: Array = claw[1]
+		var tip: Array = claw[2]
+		all.append(box(finger[1] + Vector3(0.012, 0.012, -0.05), finger[2], STEEL, finger[3], finger[4]))
+		var end: Vector3 = tip[2] + Basis.from_euler(tip[4]) * Vector3.FORWARD * tip[1].z / 2
+		var on := Basis.from_euler(tip[4] * 0.25) * Vector3.FORWARD # hardly inwards any more, or the three points would meet
+		all.append(box(tip[1] + Vector3(0.01, 0.01, -0.02), tip[2], STEEL, tip[3], tip[4]))
+		all.append(box(Vector3(0.018, 0.018, 0.12), end + on * 0.05, DARK, tip[3], tip[4] * 0.25))
+		all.append(box(Vector3(0.024, 0.024, 0.03), end + on * 0.115, "!b06bff", tip[3], tip[4] * 0.25))
+	return all
+
 # The lowest block of the gun's magazine, or an empty list.
 static func foot_of_mag(id: String) -> Array:
 	var foot := []
@@ -148,9 +163,9 @@ static func build() -> Dictionary:
 	add.call("revolver", "wrap", "grip", "LEATHER WRAP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.095), Vector3(0.05, 0.12, 0.066), -0.35, 5, LEATHER), {times = {kick = 0.85}})
 
 	lit.call("rifle", "rail", Vector3(0.048, 0.018, -0.31), Vector3(-0.012, 0, 0))
-	add.call("rifle", "foregrip", "grip", "FOREGRIP", "35% less recoil", 700, foregrip(Vector3(0, -0.028, -0.4)), {times = {kick = 0.65}, hold = Vector3(0, -0.083, -0.392)})
+	add.call("rifle", "foregrip", "grip", "FOREGRIP", "35% less recoil", 700, foregrip(Vector3(0, -0.028, -0.365)), {times = {kick = 0.65}, hold = Vector3(0, -0.083, -0.357)})
 	add.call("rifle", "comp", "muzzle", "MUZZLE BRAKE", "40% tighter spread, 20% less recoil", 900, brake(Vector3(0, 0.006, -0.588), 0.09, 0.044), {times = {spread = 0.6, kick = 0.8}, longer = 0.09})
-	add.call("rifle", "long", "muzzle", "LONG BARREL", "20% more damage", 1300, barrel(Vector3(0, 0.006, -0.585), 0.2, 0.03), {times = {damage = 1.2}, longer = 0.2})
+	add.call("rifle", "long", "muzzle", "LONG BARREL", "20% more damage", 1300, barrel(Vector3(0, 0.006, -0.616), 0.17, 0.03), {times = {damage = 1.2}, longer = 0.2})
 	add.call("rifle", "mag", "mag", "BIG MAGAZINE", "50% more rounds, but reloads 20% slower", 1000, more_mag("rifle", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
 	add.call("rifle", "quick", "mag", "PULL TAB", "reloads 33% faster", 900, more_mag("rifle", PULL_TAB), {times = {reload = 0.67}})
 	var cheek := [box(Vector3(0.056, 0.03, 0.12), Vector3(0, 0.036, 0.22), LEATHER)]
@@ -177,7 +192,7 @@ static func build() -> Dictionary:
 		heavy.append(box(Vector3(0.036, 0.036, 0.206), Vector3(at.x, at.y, -0.459), DARK, "barrels")) # between the gun's two bands, which went through the thick barrels (the user)
 		heavy.append(box(Vector3(0.04, 0.04, 0.07), Vector3(at.x, at.y, -0.633), STEEL, "barrels")) # and before the band in front
 	add.call("minigun", "heavy", "muzzle", "HEAVY BARRELS", "20% more damage", 1800, heavy, {times = {damage = 1.2}, longer = 0.03})
-	add.call("minigun", "motor", "body", "BIG MOTOR", "fires 15% faster", 2000, ring(Vector3(0, 0.095, 0.1), 0.08, 0.11, COPPER) + ring(Vector3(0, 0.095, 0.16), 0.086, 0.016, STEEL) + ring(Vector3(0, 0.095, 0.04), 0.086, 0.016, STEEL), {times = {delay = 0.85}})
+	add.call("minigun", "motor", "body", "BIG MOTOR", "fires 15% faster", 2000, ring(Vector3(0, 0.085, 0.175), 0.08, 0.09, COPPER) + ring(Vector3(0, 0.085, 0.222), 0.086, 0.016, STEEL) + ring(Vector3(0, 0.085, 0.128), 0.086, 0.016, STEEL), {times = {delay = 0.85}})
 	add.call("minigun", "crate", "mag", "AMMO CRATE", "50% more rounds, but reloads 20% slower", 1500, more_mag("minigun", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
 	add.call("minigun", "quick", "mag", "QUICK LATCHES", "reloads 33% faster", 1300, [box(Vector3(0.13, 0.02, 0.05), Vector3(0.17, -0.002, 0.07), RED, "mag"), box(Vector3(0.012, 0.06, 0.04), Vector3(0.238, -0.04, 0.02), RED, "mag"), box(Vector3(0.012, 0.06, 0.04), Vector3(0.238, -0.04, 0.12), RED, "mag"), box(Vector3(0.016, 0.014, 0.046), Vector3(0.24, -0.066, 0.02), STEEL, "mag"), box(Vector3(0.016, 0.014, 0.046), Vector3(0.24, -0.066, 0.12), STEEL, "mag")], {times = {reload = 0.67}})
 	add.call("minigun", "strap", "strap", "SHOULDER STRAP", "walk 30% faster while firing", 1200, [box(Vector3(0.012, 0.04, 0.24), Vector3(-0.084, -0.02, 0.09), LEATHER), box(Vector3(0.02, 0.05, 0.026), Vector3(-0.084, -0.02, -0.02), BRASS), box(Vector3(0.02, 0.05, 0.026), Vector3(-0.084, -0.02, 0.19), BRASS)], {times = {walk = 1.3}})
@@ -223,10 +238,9 @@ static func build() -> Dictionary:
 	add.call("tesla", "fan", "fan", "COOLING FINS", "fires 20% faster", 1500, range(5).map(func(k: int) -> Array: return box(Vector3(0.1, 0.05, 0.008), Vector3(0, -0.075, -0.04 + k * 0.024), BRIGHT)) + [box(Vector3(0.05, 0.02, 0.12), Vector3(0, -0.062, 0.008), DARK)], {times = {delay = 0.8}})
 
 	lit.call("gravity", "rail", Vector3(0, 0.086, 0.0), Vector3(0, -0.016, 0), "", {delay = 0.9})
-	add.call("gravity", "prongs", "muzzle", "LONG PRONGS", "pulls in everything in a 25% wider circle", 1800, [box(Vector3(0.034, 0.034, 0.12), Vector3(-0.07, 0.066, -0.3), STEEL, "prong0", Vector3(-0.1, 0.25, 0)), box(Vector3(0.034, 0.034, 0.12), Vector3(0.07, 0.066, -0.3), STEEL, "prong1", Vector3(-0.1, -0.25, 0)), box(Vector3(0.034, 0.034, 0.12), Vector3(0, -0.108, -0.3), STEEL, "prong2", Vector3(-0.25, 0, 0)),
-		box(Vector3(0.02, 0.02, 0.03), Vector3(-0.052, 0.074, -0.37), "!b06bff", "prong0"), box(Vector3(0.02, 0.02, 0.03), Vector3(0.052, 0.074, -0.37), "!b06bff", "prong1"), box(Vector3(0.02, 0.02, 0.03), Vector3(0, -0.128, -0.36), "!b06bff", "prong2")], {times = {radius = 1.25}})
-	add.call("gravity", "cell", "cell", "BIG CELL", "50% more charges, but reloads 20% slower", 1500, [box(Vector3(0.09, 0.05, 0.12), Vector3(0, -0.085, 0.03), DARK), box(Vector3(0.094, 0.012, 0.1), Vector3(0, -0.08, 0.03), "!b06bff"), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, -0.02), STEEL), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, 0.08), STEEL)], {times = {mag = 1.5, reload = 1.2}})
-	add.call("gravity", "quick", "cell", "QUICK CELL", "reloads 33% faster", 1300, [box(Vector3(0.07, 0.03, 0.08), Vector3(0, -0.075, 0.03), RED), box(Vector3(0.03, 0.03, 0.02), Vector3(0, -0.095, 0.06), STEEL), box(Vector3(0.074, 0.008, 0.06), Vector3(0, -0.07, 0.03), "!b06bff")], {times = {reload = 0.67}})
+	add.call("gravity", "prongs", "muzzle", "LONG PRONGS", "pulls in everything in a 25% wider circle", 1800, prongs(), {times = {radius = 1.25}})
+	add.call("gravity", "cell", "cell", "BIG CELL", "50% more charges, but reloads 20% slower", 1500, [box(Vector3(0.09, 0.05, 0.1), Vector3(0, -0.085, 0.003), DARK), box(Vector3(0.094, 0.012, 0.08), Vector3(0, -0.08, 0.003), "!b06bff"), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, -0.038), STEEL), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, 0.043), STEEL)], {times = {mag = 1.5, reload = 1.2}})
+	add.call("gravity", "quick", "cell", "QUICK CELL", "reloads 33% faster", 1300, [box(Vector3(0.07, 0.03, 0.08), Vector3(0, -0.075, 0.01), RED), box(Vector3(0.03, 0.03, 0.02), Vector3(0, -0.095, 0.034), STEEL), box(Vector3(0.074, 0.008, 0.06), Vector3(0, -0.07, 0.01), "!b06bff")], {times = {reload = 0.67}})
 	add.call("gravity", "lead", "body", "LEAD RINGS", "what you throw does 30% more damage", 1700, ring(Vector3(0, 0, -0.03), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.156, 0.01, BRASS), {times = {damage = 1.3}})
 
 	add.call("scythe", "torch", "hook", "LANTERN", "lights up the dark ahead of the blade", 700, [box(Vector3(0.012, 0.05, 0.012), Vector3(0, -0.04, -0.78), DARK), box(Vector3(0.06, 0.012, 0.06), Vector3(0, -0.07, -0.78), DARK), box(Vector3(0.044, 0.06, 0.044), Vector3(0, -0.105, -0.78), "!ffd890"), box(Vector3(0.06, 0.014, 0.06), Vector3(0, -0.14, -0.78), DARK),

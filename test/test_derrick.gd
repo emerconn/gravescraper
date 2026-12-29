@@ -107,15 +107,10 @@ func shaft() -> void:
 				var site = a.mason.ask(n)
 				site.finish()
 				for m: Node3D in site.root.find_children("*", "MultiMeshInstance3D", true, false):
-					if not m.has_meta("on") or site.root.get_node("rig").is_ancestor_of(m): # the walkways' own rags hang on the railings
-						continue
-					for cell: Vector2i in m.get_meta("on"):
-						for one: Array in m.get_meta("on")[cell]:
-							var nail: Transform3D = one[1]
-							var top: float = nail.origin.y - one[3].r
-							if top > a.Rig.HIGH - 0.1 and top - nail.basis.get_scale().y < a.Rig.HIGH + 1.0 or top > a.Rig.HIGH and top - nail.basis.get_scale().y < a.Rig.HIGH:
-								if Vector3i(floori(nail.origin.x / a.CELL), 1, floori(nail.origin.z / a.CELL)) in rig.decks:
-									through.append([tower, n, nail.origin])
+					for one: Array in m.get_meta("on", {}).values().reduce(func(sum: Array, some: Array) -> Array: return sum + some, []):
+						var nail: Vector3 = one[1].origin # the walkways' own rags hang on the railings, a metre higher, or below the grating
+						if nail.y > a.Rig.HIGH and nail.y < a.Rig.HIGH + 0.95 and Vector3i(floori(nail.x / a.CELL), 1, floori(nail.z / a.CELL)) in rig.decks:
+							through.append([tower, n, nail])
 				site.root.free()
 				await process_frame
 	check(many > 60 and inside.is_empty(), "no walkway and no ramp goes through a derrick, on %d floors %s" % [many, inside.slice(0, 3)])

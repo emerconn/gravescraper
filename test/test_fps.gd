@@ -6963,11 +6963,12 @@ func rigs() -> void:
 			var high: Array = rig.decks.keys().filter(func(d): return d.y == 1)
 			var low: Array = rig.decks.keys().filter(func(d): return d.y == -1)
 			decks += high.size()
-			var ok: bool = high.size() > 15 and low.size() > 12 and rig.ramps.any(func(r): return r.level == 1) and rig.ramps.any(func(r): return r.level == 0)
+			var below: bool = rig.holes.size() > int(rig.kind in a.Rig.DERRICKS) # the derrick has a shaft alone
+			var ok: bool = high.size() > 15 and rig.ramps.any(func(r): return r.level == 1) and (low.size() > 12 and rig.ramps.any(func(r): return r.level == 0) if below else low.is_empty())
 			ok = ok and high.all(func(d): return map[Vector2i(d.x, d.z)] != "#" and not a.Floors.kept_clear(Vector2i(d.x, d.z), n))
 			if not ok:
 				bad.append([a.tower_seed, n, rig.kind, high.size(), low.size(), rig.ramps.size()])
-	check(bad.is_empty() and kinds.size() == 3, "every rig has walkways above and below, and ramps to the walkways: %s, %d %s" % [kinds, decks, bad.slice(0, 4)])
+	check(bad.is_empty() and kinds.size() == 3, "every rig has walkways above, and below in every shaft but the derrick's, and ramps to the walkways: %s, %d %s" % [kinds, decks, bad.slice(0, 4)])
 	a.tower_seed = 2477
 	a.go_to_floor(3)
 	a.timer = INF
@@ -7158,6 +7159,8 @@ func rigs() -> void:
 	a.city.look_about()
 	check(a.city.place.of[1] == 4 and a.goes_up(), "and halfway up the stairs the colours of the next floor")
 	p.position = at.call(over) + Vector3(3, 0, 0)
+	a.reflections.left = 0.0
+	a.reflections.to_take = 0
 	a.reflections.step(0.1)
 	check(((a.reflections.eye.position - p.position) * Vector3(1, 0, 1)).length() < 0.1 and absf(a.reflections.eye.position.y - ground - a.reflections.LOW) < 0.1 and a.reflections.eye.cull_mask & a.SEEN == 0, "what the puddles reflect is seen from where the player is, close to the floor, and without enemies")
 	a.free()
@@ -10698,7 +10701,7 @@ func extras(a, p) -> void:
 		var gun: String = E.ALL[id].gun
 		for one: Array in E.ALL[id].boxes:
 			for of: Array in a.Guns.Armory.MODELS[gun].parts:
-				if (of[3] if of.size() > 3 else "") != one[3] or of.size() > 4 and of[4] or one.size() > 4 and one[4]:
+				if (of[3] if of.size() > 3 else "") != one[3] or of.size() > 4 and of[4] or one.size() > 4 and one[4] or one[1].is_equal_approx(of[2]): # the same middle: a bigger one instead of the gun's own
 					continue
 				var low: Vector3 = one[1] - one[0] / 2 - of[2] + of[1] / 2
 				var high: Vector3 = of[2] + of[1] / 2 - one[1] - one[0] / 2
