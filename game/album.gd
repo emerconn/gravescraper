@@ -206,12 +206,12 @@ func look(print_: DrawableTexture2D) -> void:
 	if not RenderingServer.get_rendering_device():
 		return
 	onto = print_
-	arena.mirror.works([lens])
+	arena.reflections.works([lens])
 
 func develop(drawn: RID, size: Vector2) -> void:
 	if not onto or not is_inside_tree():
 		return
-	arena.mirror.works([])
+	arena.reflections.works([])
 	var view := Texture2DRD.new()
 	view.texture_rd_rid = drawn
 	var shape := float(WIDE) / HIGH

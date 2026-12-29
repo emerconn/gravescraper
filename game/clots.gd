@@ -332,8 +332,8 @@ shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, shadows_disabled, cull_disabled, ambient_light_disabled;
-global uniform vec4 air_light; // the air's own light, which the engine would add. But the engine would also look for what each dot mirrors, and that was a quarter of what landed blood cost
-const float GREY = 0.006; // what even dry blood mirrors: without that grey the film takes dried blood for fresh blood
+global uniform vec4 air_light; // the air's own light, which the engine would add. But the engine would also look for what each dot reflects, and that was a quarter of what landed blood cost
+const float GREY = 0.006; // what even dry blood reflects: without that grey the film takes dried blood for fresh blood
 varying flat vec4 mine; // dice, how dry, how long the trace is, how big. Less than 0: the blood has taken over blocks of the floor or the wall
 varying flat float wide;
 varying vec2 at; // in metres, from the lower end of the trace

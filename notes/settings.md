@@ -75,10 +75,10 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 | SHARPNESS 720 / 900 | +40 / 23% | +45 / 26% | +42 / 27% |
 | SHADOWS none / low | +6 / 2% | +17 / 0% | +7 / 13% |
 | FOG none / low | +6 / -2% | +5 / 2% | +3 / -4% |
-| MIRRORS off | +5% | +7% | +20% |
+| REFLECTIONS off | +5% | +7% | +20% |
 | GLOW off | +7% | +5% | +6% |
 | RAIN low / medium | +6 / 1%, and no rain fell | 0 / 0%, and no rain fell | 0 / 0% |
 | BLOOD AND DUST low | -1%, and +2% in a slaughter | 0% | -1% |
 
-- **In a fight up to 6% is noise**, as the RAIN shows where no rain fell. The cleared floor is calm, so the small numbers there count: FOG, MIRRORS and GLOW are worth 5 to 7% each. FOG on LOW, RAIN and BLOOD AND DUST gain nothing on this Mac. The three stay because the user asked for the three (issue 81) and weaker chips may gain, which nobody has measured.
+- **In a fight up to 6% is noise**, as the RAIN shows where no rain fell. The cleared floor is calm, so the small numbers there count: FOG, REFLECTIONS and GLOW are worth 5 to 7% each. FOG on LOW, RAIN and BLOOD AND DUST gain nothing on this Mac. The three stay because the user asked for the three (issue 81) and weaker chips may gain, which nobody has measured.
 - **A fight fills up while the clock runs** (224 to 189 frames in one minute), so an option only counts against BEST right before and right after.

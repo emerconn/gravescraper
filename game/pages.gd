@@ -191,13 +191,13 @@ func write_graphics() -> void:
 	choice(3, "full", "SCREEN", ["WINDOW", "BORDERLESS", "FULL"], "Borderless: other apps come up fast. Full: only the game")
 	button(4, func() -> String: return "ON SCREEN %d OF %d" % [grave.get_window().current_screen + 1, DisplayServer.get_screen_count()] if DisplayServer.get_screen_count() > 1 else "", func() -> void: settings.turn("screen"))
 	button(5, func() -> String: return "WINDOW: %d X %d" % [settings.SIZES[Settings.now.size].x, settings.SIZES[Settings.now.size].y] if Settings.now.full == 0 else "", func() -> void: settings.turn("size"))
-	var six := [["shadows", "SHADOWS", "Of the lamps. The moon always throws shadows"], ["fog", "FOG", "The haze between the player and the city"], ["mirrors", "MIRRORS", "Puddles and steel show lamps and enemies, or only the light around"],
+	var six := [["shadows", "SHADOWS", "Of the lamps. The moon always throws shadows"], ["fog", "FOG", "The haze between the player and the city"], ["reflections", "REFLECTIONS", "Puddles and steel show lamps and enemies, or only the light around"],
 		["rain", "RAIN", "How many drops fall"], ["glow", "GLOW", "The halo of lamps and eyes"], ["mess", "BLOOD AND DUST", "How many blocks fly and stay"]]
 	for i in six.size():
 		var of: Array = six[i]
-		var words: Array = ["NONE", "LOW", "HIGH"] if of[0] in ["shadows", "fog"] else ["OFF", "", "ON"] if of[0] in ["mirrors", "glow"] else ["LOW", "MEDIUM", "HIGH"]
+		var words: Array = ["NONE", "LOW", "HIGH"] if of[0] in ["shadows", "fog"] else ["OFF", "", "ON"] if of[0] in ["reflections", "glow"] else ["LOW", "MEDIUM", "HIGH"]
 		cell(i % 3, i / 3, func() -> String: return words[Settings.now[of[0]]], of[1], func() -> void: settings.turn(of[0]), of[2])
-	start_values(["lines", "rhythm", "limit", "gives", "shadows", "fog", "mirrors", "rain", "glow", "mess"], [[hud.brightness, 0.5]])
+	start_values(["lines", "rhythm", "limit", "gives", "shadows", "fog", "reflections", "rain", "glow", "mess"], [[hud.brightness, 0.5]])
 
 # The keys, four beside each other and five rows, and what the mouse does.
 func write_controls() -> void:

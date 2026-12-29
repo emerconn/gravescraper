@@ -135,13 +135,13 @@ void fragment() {
 	mist *= (0.55 + 0.75 * n4) * smoothstep(-0.07, -0.17, p.y); // never as high as the player aims
 	over(all, vec3(0.5, 0.56, 0.58) * (0.16 + 0.5 * lit) + light * 0.5, floor(clamp(mist, 0.0, 0.6) * 9.0) / 9.0);
 	// And what the glass reflects, the clearer the darker the outside is. The candle:
-	float mirrors = (0.55 + 0.45 * dark) * lit * (1.0 - 0.5 * smoothstep(0.34, 0.14, length(p * vec2(0.62, 1.0)))); // half as clear where the player aims
+	float reflects = (0.55 + 0.45 * dark) * lit * (1.0 - 0.5 * smoothstep(0.34, 0.14, length(p * vec2(0.62, 1.0)))); // half as clear where the player aims
 	vec2 q = p - sway;
 	vec2 flame = q - vec2(0.015, -0.075);
 	if (abs(flame.x) < 0.006 && abs(flame.y) < 0.016) {
-		over(all, candle * 1.6, 0.6 * mirrors);
+		over(all, candle * 1.6, 0.6 * reflects);
 	} else if (length(flame) < 0.05) {
-		over(all, candle, 0.1 * mirrors);
+		over(all, candle, 0.1 * reflects);
 	}
 	// both gauges, the wrong way round,
 	for (int i = 0; i < 2; i++) {
@@ -152,7 +152,7 @@ void fragment() {
 			float turn = i == 0 ? gauges.x : gauges.y;
 			vec2 hand = vec2(-sin(turn), -cos(turn));
 			bool needle = abs(dot(g, vec2(-hand.y, hand.x))) < 0.005 && dot(g, hand) > -0.004;
-			over(all, needle ? vec3(1.0, 0.25, 0.1) : r > 0.034 ? candle * 0.75 : vec3(0.6, 0.5, 0.36), (needle ? 0.6 : r > 0.034 ? 0.36 : 0.16) * mirrors);
+			over(all, needle ? vec3(1.0, 0.25, 0.1) : r > 0.034 ? candle * 0.75 : vec3(0.6, 0.5, 0.36), (needle ? 0.6 : r > 0.034 ? 0.36 : 0.16) * reflects);
 		}
 	}
 	// and the face of the player who looks through the glass.
@@ -162,7 +162,7 @@ void fragment() {
 		bool eye = skin > 0.95;
 		skin = eye ? (gauges.z > 0.5 ? 0.3 : 0.6) : skin;
 		if (skin > 0.02) {
-			over(all, eye ? candle * 0.8 + 0.15 : candle * (0.25 + 0.75 * skin), (0.14 + 0.42 * skin) * mirrors);
+			over(all, eye ? candle * 0.8 + 0.15 : candle * (0.25 + 0.75 * skin), (0.14 + 0.42 * skin) * reflects);
 		}
 	}
 	// Shot to pieces, the whole glass is as white as ice between the cracks, and only the middle still lets the player see something.

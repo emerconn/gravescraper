@@ -336,7 +336,7 @@ func build() -> void:
 			var m := MultiMeshInstance3D.new()
 			m.multimesh = copies
 			m.material_override = mat
-			m.layers = Arena.SEEN # like every enemy, or the pictures for the puddles (mirror.gd) show the whole horde six times every 3 seconds, 14 ms each time
+			m.layers = Arena.SEEN # like every enemy, or the pictures for the puddles (reflections.gd) show the whole horde six times every 3 seconds, 14 ms each time
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.custom_aabb = AABB(Vector3.ONE * -120, Vector3.ONE * 240)
 			add_child(m)

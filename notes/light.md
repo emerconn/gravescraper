@@ -9,7 +9,7 @@ paths:
 
 # Light: lamps, shadows and bounce. Read this before you add a light
 
-Lamps light the room, stop at walls and throw the crowd's shadows, and corners stay truly dark. How colours come out is in [colours](colours.md), why every shader ends with `to_light` in [surfaces](surfaces.md), fog in [wind](wind.md), puddles in [mirrors](mirrors.md).
+Lamps light the room, stop at walls and throw the crowd's shadows, and corners stay dark. How colours come out is in [colours](colours.md), why every shader ends with `to_light` in [surfaces](surfaces.md), fog in [wind](wind.md), puddles in [reflections](reflections.md).
 
 ## Files
 
@@ -27,7 +27,7 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 
 ## The rules here
 
-- **Every shader of whatever stands or lies on a floor** ends with `IRRADIANCE = from_all_sides(...)` (`around.gdshaderinc`). `paint.gd` and `clots.gd` add that light without the engine ([mirrors](mirrors.md)). A shader without that line is too bright in every room: the stains on the walls and the landed blood were, and seemed to float.
+- **Every shader of whatever stands or lies on a floor** ends with `IRRADIANCE = from_all_sides(...)` (`around.gdshaderinc`). `paint.gd` and `clots.gd` add that light without the engine ([reflections](reflections.md)). A shader without that line is too bright in every room: the stains on the walls and the landed blood were, and seemed to float.
 - **No shader says both `TIME` and `discard`** in `fragment()`, or moves `VERTEX` by `TIME`: a lamp then draws all shadows again in every frame, even when nothing moves. One bullet hole in a wall did that to every lamp around (2026-12-28). Use a uniform that is only set while something moves (`now` in `paint.gd`), and tell the lamps when something has changed (`shows` in `holes.gd`).
 - **A new kind of light** (a first spotlight, say) is a new shader for everything the light touches: see [speed](speed.md).
 

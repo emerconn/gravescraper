@@ -251,7 +251,7 @@ func setup(from: Node3D) -> void:
 	seed = 7
 	visibility_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	layers = Arena.SEEN # not in the pictures for the puddles (mirror.gd)
+	layers = Arena.SEEN # not in the pictures for the puddles (reflections.gd)
 	field.size = FIELD
 	field.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_1024
 	field.heightfield_mask = 1 | Arena.SEEN | ONLY_RAIN

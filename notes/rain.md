@@ -28,13 +28,13 @@ Rain, snow, ash and embers. The user (2026-12-28) wants drops that hit the floor
 - **Flakes are 4 to 8 cm big.** At half the size nobody noticed the snow. Ash and embers are smaller, because embers also float inside, before letters.
 - **What the rain costs** (2026-12-29, storm on an empty floor, all in one app): 0.45 ms of the chip, 0.2 for wet things and rings, 0.25 for the drops. A height picture is some 280 draws.
 - **Gaps and glass** (`roof`, the layer `ONLY_RAIN`): grating has gaps, and the picture leaves out everything see-through, so walkways and ceilings get plates that only the rain sees. When a panel of a ceiling goes, `leaks` in `shell.gd` takes the plate away. Everything new with gaps or of glass that should keep the rain off needs such plates.
-- **Not in the pictures for the puddles** ([mirrors](mirrors.md)): the rain is on the layer `SEEN`.
+- **Not in the pictures for the puddles** ([reflections](reflections.md)): the rain is on the layer `SEEN`.
 
 ## Wet things (paint.gd)
 
 - **`rain`** (shared numbers): how much falls now, a clock, and how wet everything is. The clock is there because no shader with `discard` may ask for `TIME` ([light](light.md)).
 - **Only under the open sky**: `soaked` asks the picture of bounced light how much of the sky a place sees. That picture knows ceilings and walkways, but not the next floor overhead. So `roofed` dries everything below that floor in two and a half seconds, or coffins and the Pack-a-Punch come up wet under a roof.
-- **Rings** (`rings` in `paint.gd`) all differ in size, speed, strength and shape, and break up on the way out, because perfect double circles looked made by a machine (the user). Rings are made of blocks of 3 cm, only in puddles, and lean the water, so the mirrored lamps break up. The rings don't belong to single drops, and nobody can tell. A ring has a little light of the ring's own (`glint`), as the drops have: without that light the rings were dark on dark, and nobody saw the rings.
+- **Rings** (`rings` in `paint.gd`) all differ in size, speed, strength and shape, and break up on the way out, because perfect double circles looked made by a machine (the user). Rings are made of blocks of 3 cm, only in puddles, and lean the water, so the reflected lamps break up. The rings don't belong to single drops, and nobody can tell. A ring has a little light of the ring's own (`glint`), as the drops have: without that light the rings were dark on dark, and nobody saw the rings.
 
 ## Pictures
 

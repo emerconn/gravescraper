@@ -334,7 +334,7 @@ func packages() -> void:
 	for name: String in Settings.PACKAGES:
 		a.hud.settings.take_package(name)
 		await frames(3)
-		check(a.Mirror.Glare.calm.enabled == Settings.now.soft and Settings.package() == name and lamp.shadow_enabled == (name != "LOW") and a.air.glow_enabled == (name != "LOW") and a.city.rain.amount == Settings.DROPS[Settings.now.rain], "%s sets everything at once" % name)
+		check(a.Reflections.Glare.calm.enabled == Settings.now.soft and Settings.package() == name and lamp.shadow_enabled == (name != "LOW") and a.air.glow_enabled == (name != "LOW") and a.city.rain.amount == Settings.DROPS[Settings.now.rain], "%s sets everything at once" % name)
 	a.hud.settings.change("rain", 0)
 	check(Settings.package() == "", "a mixture has no name")
 	a.hud.settings.take_package("BEST")

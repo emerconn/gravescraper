@@ -106,7 +106,7 @@ static func turned(at: Transform3D) -> Projection:
 
 func _render_callback(_when: int, data: RenderData) -> void:
 	var drawn: RenderSceneBuffersRD = data.get_render_scene_buffers()
-	if not drawn or drawn.get_internal_size().x <= 256: # the small camera of the mirrors
+	if not drawn or drawn.get_internal_size().x <= 256: # the small camera of the reflections
 		return
 	if not chip:
 		set_up()

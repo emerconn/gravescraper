@@ -68,7 +68,7 @@ void fragment() {
 	vec3 light = red * (halo + ghost) + mix(red, vec3(1.0, 0.42, 0.3), core * 0.45) * core;
 	if (aim.x > 5.0) light = vec3(0.0);
 
-	// Coated glass: the glass takes a little red away, and gives the red back at the edge. The mirrored light slides over the glass as the gun moves.
+	// Coated glass: the glass takes a little red away, and gives the red back at the edge. The reflected light slides over the glass as the gun moves.
 	float slide = dot(at + off * 1.4, vec2(0.55, 0.83));
 	float shine = smoothstep(0.2, 0.0, abs(slide - 0.42)) * 0.035 + smoothstep(0.06, 0.0, abs(slide - 0.08)) * 0.02;
 	float dust = step(0.9965, noise(at * 46.0 + 3.0)) * 0.05 * noise(at * 46.0);

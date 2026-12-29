@@ -156,7 +156,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **surfaces**: `paint` `laid` `boxes` `light.gdshaderinc`
 - **stains**: blood that stays. `pools` `clots` `bleeds` `stains`
 - **light**: lamps. `bounce` `shade` `around.gdshaderinc` `light.gdshaderinc` `dressing`
-- **mirrors**: `mirror` `seen.gdshaderinc`
+- **reflections**: `reflections` `seen.gdshaderinc`
 - **colours**: `film`
 - **rain**: `rain`
 - **wind**: `flutter` `mist` `city`

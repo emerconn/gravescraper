@@ -12,7 +12,7 @@ const ALL := {
 	gives = ["video", true, [true, false]], # whether the game may take fewer lines when frames come late (lines.gd)
 	shadows = ["video", 2, [2, 1, 0]], # of the lamps. The moon always throws shadows, because the shadows show where the KABOOM can't reach
 	fog = ["video", 2, [2, 1, 0]], # how fine the haze is, 0 for none
-	mirrors = ["video", 2, [2, 0]], # whether puddles and steel show what the player sees, or only the light all around
+	reflections = ["video", 2, [2, 0]], # whether puddles and steel show what the player sees, or only the light all around
 	rain = ["video", 2, [2, 1, 0]], # how many drops
 	glow = ["video", 2, [2, 0]], # the halo of lamps and eyes
 	mess = ["video", 2, [2, 1, 0]], # how many blocks blood, dust and sparks have
@@ -37,10 +37,10 @@ const ALL := {
 const SIZES := [Vector2i(1440, 900), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440)]
 
 const PACKAGES := { # one button for everything (`package`)
-	LOW = {lines = 720.0, shadows = 0, fog = 0, mirrors = 0, rain = 0, glow = 0, mess = 0},
-	MEDIUM = {lines = 900.0, shadows = 1, fog = 1, mirrors = 0, rain = 1, glow = 2, mess = 1},
-	HIGH = {lines = 1080.0, shadows = 1, fog = 2, mirrors = 2, rain = 2, glow = 2, mess = 2},
-	BEST = {lines = 1200.0, shadows = 2, fog = 2, mirrors = 2, rain = 2, glow = 2, mess = 2},
+	LOW = {lines = 720.0, shadows = 0, fog = 0, reflections = 0, rain = 0, glow = 0, mess = 0},
+	MEDIUM = {lines = 900.0, shadows = 1, fog = 1, reflections = 0, rain = 1, glow = 2, mess = 1},
+	HIGH = {lines = 1080.0, shadows = 1, fog = 2, reflections = 2, rain = 2, glow = 2, mess = 2},
+	BEST = {lines = 1200.0, shadows = 2, fog = 2, reflections = 2, rain = 2, glow = 2, mess = 2},
 }
 const MESS := [0.35, 0.65, 1.0] # how many of the blocks are left
 const DROPS := [2500, 5000, 9000]
@@ -127,7 +127,7 @@ static func tell(color: String) -> String:
 	return TELLS[now.colours].get(color, color)
 
 func _ready() -> void:
-	for what: String in ["letters", "fog", "mirrors", "rain", "glow", "soft"]:
+	for what: String in ["letters", "fog", "reflections", "rain", "glow", "soft"]:
 		if now[what] != ALL[what][1]:
 			does(what)
 	for what: String in Mixer.GROUPS:
@@ -193,9 +193,9 @@ func does(what: String) -> void:
 		"fog":
 			arena.air.volumetric_fog_enabled = now.fog > 0
 			RenderingServer.environment_set_volumetric_fog_volume_size(64 if now.fog == 2 else 40, 64 if now.fog == 2 else 40)
-		"mirrors": arena.mirror.shows(now.mirrors > 0)
+		"reflections": arena.reflections.shows(now.reflections > 0)
 		"rain": arena.city.rain.amount = DROPS[now.rain]
-		"soft": arena.Mirror.Glare.calm.enabled = now.soft
+		"soft": arena.Reflections.Glare.calm.enabled = now.soft
 		"glow": arena.air.glow_enabled = now.glow > 0
 		"colours":
 			for friend: Node3D in arena.coop.mates.values() if arena.coop else []: # the names over the friends' heads. A friend's clothes keep the colour until the next game

@@ -63,7 +63,7 @@ const Collapse := preload("res://game/collapse.gd")
 const Toll := preload("res://game/toll.gd")
 const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
-const Mirror := preload("res://game/mirror.gd")
+const Reflections := preload("res://game/reflections.gd")
 const Holes := preload("res://game/holes.gd")
 const Clings := preload("res://game/clings.gd")
 const Horde := preload("res://game/horde.gd")
@@ -220,7 +220,7 @@ var amber := glow(Color("ffb040"))
 var stains := Stains.new(self) # blood and soot on whatever isn't the floor
 var pools := Pools.new(self) # the blood on this floor
 var bounce := Bounce.new(self) # the light that bounces there
-var mirror := Mirror.new(self) # what puddles mirror
+var reflections := Reflections.new(self) # what puddles reflect
 var breaks := Breaks.new(self) # what flies apart
 var holes := Holes.new(self) # what is gone from the walls
 var clings := Clings.new(self) # and what goes with the walls
@@ -277,7 +277,7 @@ func _ready() -> void:
 	bleeds.arena = self
 	city.setup(self, moon_way)
 	add_child(city)
-	add_child(mirror)
+	add_child(reflections)
 	mist.arena = self
 	game.add_child(mist)
 	flutter.arena = self
@@ -780,7 +780,7 @@ func _physics_process(delta: float) -> void:
 		return
 	pools.step(delta)
 	bounce.step(delta)
-	mirror.step(delta)
+	reflections.step(delta)
 	step_walls()
 	if next and is_up():
 		up_there("", "step_walls")

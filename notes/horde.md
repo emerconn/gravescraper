@@ -37,4 +37,4 @@ On open floors from floor 6 on the last tide may be the horde (issue 39). Thousa
 
 - **The first drawing** (`sample`): the warm-up has to draw the same shader object and a mesh with the same data for each corner. A sample with another shader or fewer data is no help.
 - **Putting the bodies in place** (`row`) happens on another thread, never one body at a time: 4,000 bodies one by one stop the game.
-- **The horde is on the enemies' layer** (`SEEN`), or the pictures for the puddles (`mirror.gd`) show the whole horde six times every 3 seconds. On that layer the pile also gets the faint light around the player, so the player sees faces and arms.
+- **The horde is on the enemies' layer** (`SEEN`), or the pictures for the puddles (`reflections.gd`) show the whole horde six times every 3 seconds. On that layer the pile also gets the faint light around the player, so the player sees faces and arms.

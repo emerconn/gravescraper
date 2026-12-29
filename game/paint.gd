@@ -12,7 +12,7 @@ shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 #include "res://game/seen.gdshaderinc"
-render_mode ambient_light_disabled; // the engine would look for what each dot mirrors, also on dry stone (mirror.gd)
+render_mode ambient_light_disabled; // the engine would look for what each dot reflects, also on dry stone (reflections.gd)
 uniform vec4 albedo_color = vec4(1.0);
 uniform vec4 emission = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy_multiplier = 1.0;
@@ -54,7 +54,7 @@ varying flat vec3 right;
 varying flat vec3 under;
 varying flat float up;
 varying float high_up;
-varying float mirrors; // 1: water or fresh blood lies here, as flat as glass
+varying float reflects; // 1: water or fresh blood lies here, as flat as glass
 const float PORE = 160.0; // blocks to a metre of skin
 
 float rnd(vec2 c) {
@@ -163,8 +163,8 @@ void fragment() {
 	vec3 paint = COLOR.rgb * albedo_color.rgb;
 	float rough = roughness, metal = metallic;
 	vec3 glint = vec3(0.0), leans = vec3(0.0);
-	vec2 off_middle = vec2(0.0); // from here to the middle of the block, in metres: on a floor the whole block mirrors one thing (mirror.gd)
-	mirrors = 0.0;
+	vec2 off_middle = vec2(0.0); // from here to the middle of the block, in metres: on a floor the whole block reflects one thing (reflections.gd)
+	reflects = 0.0;
 	float soaked = 0.0, falls = 0.0; // by the rain, and how much rain falls there now
 	if (rain.z > 0.0 && flesh < 0.5 && forged < 0.5) {
 		vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -225,7 +225,7 @@ void fragment() {
 				rough = mix(rough * (1.0 - wet_ * 0.45), 0.08, pool);
 				metal *= 1.0 - pool;
 				slope *= 1.0 - pool;
-				mirrors = pool;
+				reflects = pool;
 				falls *= pool * clamp(1.6 - max(pixel.x, pixel.y), 0.0, 1.0); // too small to see far away
 				if (falls > 0.02) {
 					vec3 ring = rings(floor(p)) * falls;
@@ -247,11 +247,11 @@ void fragment() {
 					rough = mix(rough, mix(0.1, 0.8, old), there);
 					metal *= 1.0 - there;
 					slope *= 1.0 - there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0);
-					mirrors = max(mirrors * (1.0 - there), there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0));
+					reflects = max(reflects * (1.0 - there), there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0));
 				}
-				SPECULAR = 0.5 + 0.5 * mirrors;
+				SPECULAR = 0.5 + 0.5 * reflects;
 				if (rough < 0.7) {
-					float whole = (1.0 - mirrors) * clamp(2.0 - max(pixel.x, pixel.y) * 2.0, 0.0, 1.0); // not in water, and not where a block is hardly bigger than a pixel
+					float whole = (1.0 - reflects) * clamp(2.0 - max(pixel.x, pixel.y) * 2.0, 0.0, 1.0); // not in water, and not where a block is hardly bigger than a pixel
 					vec2 middle = floor(p) + 0.5;
 					off_middle = (middle / blocks - at) * whole;
 					leans = vec3((textureLod(relief, middle * one, 0.0).xy * 2.0 - 1.0 - slope) * whole, 0.0);
@@ -413,11 +413,11 @@ void fragment() {
 			here_.xz += off_middle;
 			faces = mat3(INV_VIEW_MATRIX) * normalize(leans);
 		}
-		EMISSION += mirrors_back(here_, normalize(here_ - CAMERA_POSITION_WORLD), faces, mat3(INV_VIEW_MATRIX) * plain, rough, mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, metal), metal, air, rnd(floor(at * 32.0)), up > 0.5 ? 1.0 : mirrors);
+		EMISSION += reflects_back(here_, normalize(here_ - CAMERA_POSITION_WORLD), faces, mat3(INV_VIEW_MATRIX) * plain, rough, mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, metal), metal, air, rnd(floor(at * 32.0)), up > 0.5 ? 1.0 : reflects);
 	}
 }
 
-// The engine's own light (Burley and GGX) but for one thing: a puddle mirrors the lamp already (mirror.gd), and with the engine's shine on top each lamp was a white ball on the floor.
+// The engine's own light (Burley and GGX) but for one thing: a puddle reflects the lamp already (reflections.gd), and with the engine's shine on top each lamp was a white ball on the floor.
 void light() {
 	float to_lamp = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	if (ATTENUATION * to_lamp > 0.0) { // the engine asks for every lamp in this part of the screen, also for lamps that don't reach here or stand behind a wall. The engine's own light skips the lamps alone, a light() doesn't
@@ -430,7 +430,7 @@ void light() {
 		DIFFUSE_LIGHT += much / PI * (1.0 + slant * fifth.x) * (1.0 + slant * fifth.y);
 		float a = max(ROUGHNESS * ROUGHNESS, 0.001), fall = 1.0 + even * even * (a * a - 1.0), shine = a * a / (PI * fall * fall) * 0.5 / max(mix(2.0 * to_lamp * to_eye, to_lamp + to_eye, a), 0.0001);
 		vec3 back = mix(vec3(0.04 + 0.1 * frost), ALBEDO, METALLIC);
-		SPECULAR_LIGHT += much * SPECULAR_AMOUNT * shine * (back + (1.0 - back) * fifth.z) * (1.0 - mirrors);
+		SPECULAR_LIGHT += much * SPECULAR_AMOUNT * shine * (back + (1.0 - back) * fifth.z) * (1.0 - reflects);
 	}
 }
 """

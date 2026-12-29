@@ -1,7 +1,7 @@
 extends Node3D
 # A patch of ice on the floor (BLACK ICE, the freeze ray's attachment; smith.gd says who slips on the ice). The patch was one flat glowing box, and
 # the user missed everything ice has. Now the patch is cracked like ice: plates with five or six corners each, big in the middle and small at the
-# rim, every one of another height and tilt, so each mirrors a lamp another way. Crystals stand up along the rim, and crumbs of frost lie
+# rim, every one of another height and tilt, so each reflects a lamp another way. Crystals stand up along the rim, and crumbs of frost lie
 # around the patch. The patch freezes outwards ring by ring and melts from the rim. What's inside the ice, cracks, bubbles and milk, is in the shader
 # (`frost` in paint.gd). There are SHAPES shapes of ice, made while loading, and each patch is one shape turned another way.
 

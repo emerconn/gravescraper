@@ -8,7 +8,7 @@ paths:
 
 # Surfaces: the one shader for the world, and what floors and walls are laid out of
 
-Everything solid is made of one shader (`paint.gd`), and floors and walls are laid out of blocks of 3 cm in two pictures (`laid.gd`). Blood on surfaces is in [stains](stains.md), light in [light](light.md), reflections in [mirrors](mirrors.md), holes in [holes](holes.md).
+Everything solid is made of one shader (`paint.gd`), and floors and walls are laid out of blocks of 3 cm in two pictures (`laid.gd`). Blood on surfaces is in [stains](stains.md), light in [light](light.md), reflections in [reflections](reflections.md), holes in [holes](holes.md).
 
 ## Files
 
@@ -21,7 +21,7 @@ Everything solid is made of one shader (`paint.gd`), and floors and walls are la
 
 ## The rules here
 
-- **One shader for everything**: add to `LOOK` in `paint.gd`, never make a second shader for something solid. A second shader costs 50 to 600 ms the first time the shader is drawn, and whatever comes to lie on the world later (blood, light that stops at walls, mirrors) would have to go into both.
+- **One shader for everything**: add to `LOOK` in `paint.gd`, never make a second shader for something solid. A second shader costs 50 to 600 ms the first time the shader is drawn, and whatever comes to lie on the world later (blood, light that stops at walls, reflections) would have to go into both.
 - **Every `fragment()` ends with `ALBEDO = to_light(ALBEDO)`**, and the same for `EMISSION` and `RADIANCE` (`light.gdshaderinc`, included at the top of every shader). What a shader reads from the picture so far goes through `to_screen` first. Without both, everything comes out pale and much too bright, because in the game's shaders colours are as on the screen, and Forward+ wants light.
 - **A script hands a colour to a shader as plain numbers** (`Paint.raw`, or a `Vector3`), because the engine turns every `Color` into light without being asked: with a `Color` the wall came out twice as dark. A `StandardMaterial3D` does all of that alone, but needs `vertex_color_is_srgb`.
 - **A new variable in `paint.gd`** needs `@export`, or `duplicate()` forgets the variable. Settings go through `sets`, with `1.0` and not `1`: a whole number given to `set_shader_parameter` for a `float` is forgotten too, and every floor was white.
@@ -71,4 +71,4 @@ Everything solid is made of one shader (`paint.gd`), and floors and walls are la
 - **Whatever has spread or run** goes through `patches`, which is in blocks of two: smooth edges look as if from another game.
 - **On floors that shine each block leans more than elsewhere** (`lean`), or the reflection of a lamp is a smooth round spot, the only smooth thing in the picture.
 - **Plain GLSL**: no `long`, no `cast`, no `?:` between two `Spot`s, and no function may use a uniform's name for a variable.
-- **Colours**: about as bright on average as `base`, which is the theme's `ground`, or zombies get harder to see. Blood has to stay the strongest red, so rust and brick are brown. Metal over 0.4 is black wherever no lamp shines on the metal, because hardly anything else mirrors.
+- **Colours**: about as bright on average as `base`, which is the theme's `ground`, or zombies get harder to see. Blood has to stay the strongest red, so rust and brick are brown. Metal over 0.4 is black wherever no lamp shines on the metal, because hardly anything else reflects.

@@ -1,12 +1,12 @@
-// What whatever shines mirrors: puddles, fresh blood, steel, wet flesh, ice (mirror.gd).
+// What whatever shines reflects: puddles, fresh blood, steel, wet flesh, ice (reflections.gd).
 global uniform sampler2D seen : filter_linear, repeat_disable; // the world as the player saw the world a frame ago: the light, and how many metres away
 global uniform mat4 seen_from; // from the world onto that picture
 global uniform sampler2D beyond : filter_linear, repeat_disable; // all around, in six directions: three and three beside each other
 global uniform vec4 air_light; // the air's own light, which the engine adds to everything that lets the engine
 // Follows a line of sight from `here` until the line meets something in the picture. The light there, and how sure that is. uneven: 0 to 1, a number of the block's own, so that gaps
 // between two steps break up into blocks. calm: 1 for floors, where even a small lamp far away glints, and the slope of every block shows. A wall or a ceiling like that glittered. blurs: 0 for glass, more for
-// whatever is matt, which mirrors a patch and not a point.
-vec4 mirrored(vec3 here, vec3 way, float uneven, float calm, float blurs) {
+// whatever is matt, which reflects a patch and not a point.
+vec4 reflected(vec3 here, vec3 way, float uneven, float calm, float blurs) {
 	float was = 0.0, t = 0.12 + 0.1 * uneven, grows = calm > 0.5 ? 1.15 : 1.42;
 	for (int i = 0; i < (calm > 0.5 ? 44 : 16); i++) {
 		vec4 at = seen_from * vec4(here + way * t, 1.0);
@@ -25,7 +25,7 @@ vec4 mirrored(vec3 here, vec3 way, float uneven, float calm, float blurs) {
 					was = half_way;
 				}
 			}
-			vec2 rim = smoothstep(vec2(0.0), vec2(0.08), 0.5 - abs(on - 0.5)); // the picture ends, and the mirror fades before the end
+			vec2 rim = smoothstep(vec2(0.0), vec2(0.08), 0.5 - abs(on - 0.5)); // the picture ends, and the reflection fades before the end
 			float sure = rim.x * rim.y * (1.0 - smoothstep(20.0 + 20.0 * calm, 30.0 + 25.0 * calm, t));
 			vec2 patch_ = vec2(0.62, 1.0) * blurs * t / max(at.w, 0.5);
 			vec3 light = textureLod(seen, on, 0.0).rgb;
@@ -52,12 +52,12 @@ vec3 from_beyond(vec3 way) {
 	return textureLod(beyond, (vec2(mod(side, 3.0), floor(side / 3.0)) + in_side) / vec2(3.0, 2.0), 0.0).rgb;
 }
 // All that a spot throws back of the world. rough and shiny as the engine means ROUGHNESS and the colour of the shine, air: the light from all sides there.
-vec3 mirrors_back(vec3 here, vec3 look, vec3 faces, vec3 smooth_, float rough, vec3 shiny, float metal, vec3 air, float uneven, float calm) {
+vec3 reflects_back(vec3 here, vec3 look, vec3 faces, vec3 smooth_, float rough, vec3 shiny, float metal, vec3 air, float uneven, float calm) {
 	float facing = clamp(-dot(look, faces), 0.0001, 1.0);
 	vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); // how much, by how rough and how flat the player looks, nearly as the engine reckons
 	vec2 much = vec2(-1.04, 1.04) * (min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y) + r.zw;
-	vec3 light = air; // whatever is dull mirrors only a grey of everything
-	float dull = calm > 0.5 ? 0.7 : 0.4; // dull walls, doors and ceilings flickered when the view moved, and no picture showed what the mirrors were good for there
+	vec3 light = air; // whatever is dull reflects only a grey of everything
+	float dull = calm > 0.5 ? 0.7 : 0.4; // dull walls, doors and ceilings flickered when the view moved, and no picture showed what the reflections were good for there
 	if (rough < dull) {
 		float matt = smoothstep(0.2, 0.5, rough);
 		vec3 way = reflect(look, normalize(mix(faces, smooth_, max(matt * 0.85, 0.8 - 0.8 * calm))));
@@ -70,7 +70,7 @@ vec3 mirrors_back(vec3 here, vec3 look, vec3 faces, vec3 smooth_, float rough, v
 			}
 			light *= 0.2;
 		}
-		vec4 saw = mirrored(here + faces * 0.01, way, uneven, calm, matt * 0.12);
+		vec4 saw = reflected(here + faces * 0.01, way, uneven, calm, matt * 0.12);
 		light = mix(light * (1.0 - saw.a) + saw.rgb, air, smoothstep(dull - 0.1, dull, rough));
 	}
 	return light * (shiny * much.x + clamp(50.0 * shiny.g, metal, 1.0) * much.y);

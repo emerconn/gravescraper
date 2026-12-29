@@ -76,7 +76,7 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 
 - **For anything else that wants the same effects**: `smith.light` sets a zombie on fire, which hurts, spreads and ends in a black body (the fire uses the KABOOM's flames and one light), `electrify` puts zombies in the circuit, `e.hark` makes a zombie stand still and listen, and `e.lose_track` lets a zombie wander off without knowing where the player is.
 - **`hark` and `lose_track` only work on the machine that moves the zombie**, so friends are told (`toll`, `smothered`, `lit` in `coop.gd`).
-- **BLACK ICE is made of plates, not one flat glowing box** (`ice.gd`): the user missed everything ice has. Every plate has another height and tilt and mirrors a lamp another way.
+- **BLACK ICE is made of plates, not one flat glowing box** (`ice.gd`): the user missed everything ice has. Every plate has another height and tilt and reflects a lamp another way.
 - **Friends see the parts and the flashlight's light** (`parts_as` in `mate.gd`, one bit for each part). Friends' machines count the children of the gun, so `put_on` in `extras.gd` always goes in the same order.
 - **Planned next**: a skill tree that unlocks options more than power.
 

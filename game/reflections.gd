@@ -1,7 +1,7 @@
 extends SubViewport
-# What puddles, fresh blood, steel and wet flesh mirror. Two pictures: what the player sees at the same moment (zombies, lamps, muzzle flashes), copied from the last
+# What puddles, fresh blood, steel and wet flesh reflect. Two pictures: what the player sees at the same moment (zombies, lamps, muzzle flashes), copied from the last
 # frame, and everything beyond the edge of the view (the towers, the steel overhead, the walls), taken from where the player is, in all six directions.
-# Only what really shines looks into the two pictures (seen.gdshaderinc). The engine's own mirrors and probes do the same for every dot of the screen, also for dry
+# Only what really shines looks into the two pictures (seen.gdshaderinc). The engine's own reflections and probes do the same for every dot of the screen, also for dry
 # stone, and took a fifth of the graphics chip's time.
 
 const Arena := preload("res://game/arena.gd")
@@ -117,14 +117,14 @@ func _init(from: Node3D) -> void:
 	add_child(eye)
 	works([])
 
-# What happens to every finished picture: the mirrors take a copy, a photograph too, and the limit for flashes comes last (glare.gd).
+# What happens to every finished picture: the reflections take a copy, a photograph too, and the limit for flashes comes last (glare.gd).
 func works(more: Array) -> void:
 	var all: Array[CompositorEffect] = [seen]
 	all.append_array(more)
 	all.append(Glare.calm)
 	sees.compositor_effects = all
 
-# Without the picture of what the player sees, whatever shines only mirrors the light all around, and the shader has less to do.
+# Without the picture of what the player sees, whatever shines only reflects the light all around, and the shader has less to do.
 func shows(on: bool) -> void:
 	seen.enabled = on
 	if not on:

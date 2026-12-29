@@ -31,7 +31,7 @@
 // RUNS=0 leaves the second time out, so there are only pictures, and RUNS=3 measures three times and gives the middle, the least and the most.
 // VSYNC=1 lets the app keep the screen's rhythm, as a player plays: then only a frame over 16.7 ms counts as late, because a frame with a physics step takes 10 ms, the next one 6, and the screen still gets all 120. Without the rhythm long and short frames take turns, and many
 // more look late than a player would ever notice.
-// PASSES=1 also says what the chip did in each measurement, pass by pass (the engine's --gpu-profile): shadows, solid things, mirrors, fog, glow ...
+// PASSES=1 also says what the chip did in each measurement, pass by pass (the engine's --gpu-profile): shadows, solid things, reflections, fog, glow ...
 // REAL=1 changes nothing about the game: the scene begins in the menu, as for a player, and enemies come. mouse(0.5, 0.45, true) on CLIMB OUT starts the game.
 // SEED=861501 is another tower than tower 1.
 // TRY=19,24 node test/film.mjs test/tries.gd takes a picture of the things to try with the numbers 19 and 24 (game/trials.gd), as the player meets each thing.
