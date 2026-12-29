@@ -1,22 +1,25 @@
 extends "res://test/test_fps.gd"
 # The things to try (trials.gd): every line of the table starts once in a new game, every command does something, and what the line is about is there. And the page.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_trials.gd -- trials    With words behind "trials" only the lines with the words in the title.
+# Without words the suites trials, trials2 and trials3 take a third of the lines each.
 
 const Trials := preload("res://game/trials.gd")
-const REFUSES := ["No such", "Which", "What?", "Whose", "Who should", "Where to", "Drop what", "Not ", "There is no", "There are only", "That floor", "You haven't", "Only where", "Nothing", "This computer", "Spawn"] # how the console says no
+const REFUSES := ["No such", "Which", "What?", "Whose", "Who should", "Where to", "Drop what", "Not ", "There is no", "There are only", "That floor", "You haven't", "Only where", "Nothing", "This computer", "Spawn", "The enemies have heard the noise", "The horde is on the way", "No side", "No enem", "Only the player", "Clear the floor first", "Never before"] # how the console says no
 const FALLS := ["arrive", "edge", "fall", "die", "throw", "ring"] # after such a command the player stands nowhere
 
 func _initialize() -> void:
 	Trials.file = "user://trials_of_the_suite.cfg"
 	DirAccess.remove_absolute(Trials.file)
 	var words := " ".join(OS.get_cmdline_user_args().slice(1)).to_lower()
-	table()
+	var third := maxi(int((OS.get_cmdline_user_args() + PackedStringArray(["trials"]))[0].right(1)), 1) - 1
+	if third == 0:
+		table()
 	await process_frame # before the first frame no game gets ready
 	for i in Trials.ALL.size():
-		if not words or words in Trials.ALL[i][2].to_lower():
+		if words in Trials.ALL[i][2].to_lower() if words else i % 3 == third:
 			await begins(i)
 	Trials.now = -1
-	if not words:
+	if not words and third == 0:
 		await page()
 	DirAccess.remove_absolute(Trials.file)
 	await finish()
@@ -64,7 +67,7 @@ func begins(i: int) -> void:
 	var goes: String = asked.get("back", asked.get("floor", ""))
 	if goes and a.wave != int(goes.get_slice(" ", 1)):
 		missing.append("floor, but %d" % a.wave)
-	if asked.has("clear") and not a.next:
+	if asked.has("clear") and not asked.has("back") and not a.next:
 		missing.append("the stairs")
 	if asked.has("spawn") and not asked.has("kill") and get_node_count_in_group("enemies") == 0:
 		missing.append("enemies")
@@ -72,8 +75,10 @@ func begins(i: int) -> void:
 		missing.append("the iron coffin")
 	if asked.has("arrive") and not (a.arrival and a.arrival.carries()):
 		missing.append("the helicopter")
-	if asked.has("give"):
-		var said: String = asked.give.get_slice(" ", 1)
+	for line: String in of[3].split(";"): # every one: the second gun once took the place of the first
+		if not line.begins_with("give "):
+			continue
+		var said: String = line.get_slice(" ", 1)
 		if not (p.guns.map(func(g: Dictionary) -> String: return g.id + g.get("fit", "") + g.stats.name.to_lower()) + p.kit.have).any(func(s: String) -> bool: return said in s) and not p.guns.any(func(g: Dictionary) -> bool: return g.get("extras", {}).values().any(func(e: Variant) -> bool: return said in str(e))):
 			missing.append(said)
 	if not FALLS.any(func(what: String) -> bool: return what in asked) and not p.suit:
@@ -112,6 +117,14 @@ func page() -> void:
 	await frames(2)
 	check(not page.visible and not paused, "Esc shuts the list again")
 	page.opens(0)
+	tap.call(KEY_B)
+	for down: bool in [true, false]: # Enter with nothing typed
+		var e := InputEventKey.new()
+		e.keycode = KEY_ENTER
+		e.pressed = down
+		Input.parse_input_event(e)
+		await frames(2)
+	check(page.visible and page.entry.is_editing() and Trials.mark_of(0) == "", "BAD wants words, and after Enter without words the player can still type")
 	page.entry.text = "the rope is too short"
 	Trials.judge(0, "bad", page.entry.text, "0")
 	check(Trials.mark_of(0) == "bad" and Trials.next_after(-1) == 1 and Trials.next_after(Trials.ALL.size() - 1) == 1, "a verdict is kept, and the next thing is one without a verdict")

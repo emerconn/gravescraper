@@ -6,7 +6,7 @@ const Shop := preload("res://game/shop.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Sfx := preload("res://game/sfx.gd")
 const HELP := """god                 can't die (again to turn off)
-give <gun> [0-2]    replaces the gun in your hands; number is Pack-a-Punch level
+give <gun> [0-2]    takes the place of your first pistol, or else of the gun in your hands; number is Pack-a-Punch level
 give drone          a gun drone for 3 or 4. Or: give kamikaze, give apache, give mech
 pap [0-2]           Pack-a-Punch the gun in your hands
 money [amount]      10000 if you don't say
@@ -45,7 +45,7 @@ shock [seconds]     what a generator does to every enemy near the generator when
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 ride                the iron coffin comes down, and the player climbs in
 sound <name>        plays a sound
-fps                 how many frames a second (again to turn off)
+fps [on]            how many frames a second (again to turn off)
 pause               down into your grave, as Esc does
 report              saves a file with what happened lately, for the maker of the game. In your grave there is a button for that
 crash               the game crashes on purpose, to see what the next start and the report say
@@ -240,11 +240,11 @@ func run(line: String) -> String:
 		"address": return do_address(arg)
 		"kill": return do_kill()
 		"calm": return do_calm()
-		"fps": return do_fps()
+		"fps": return do_fps(arg)
 		"pause": return do_pause()
 		"report": return do_report()
 		"crash": OS.crash("The player asked for a crash in the console")
-		"try": return do_try(line.get_slice(" ", 1) if arg else "")
+		"try": return do_try(" ".join(words.slice(1)))
 		"thrown": return do_thrown(number)
 		"die": return do_die()
 		"fall": return do_fall()
@@ -299,6 +299,9 @@ func do_give(arg: String, number: int) -> String:
 	var id := find(arg, Guns.ALL)
 	if not id:
 		return "Which gun? " + ", ".join(Guns.ALL.keys())
+	for i in p.guns.size(): # with two guns the plain pistol goes first, so that two `give` in a row give two guns
+		if p.guns.size() == p.loadout.SLOTS and p.guns[i].id == "pistol" and p.guns[i].level == 0 and id != "pistol" and not p.guns[i].has("away"):
+			p.slot = i
 	p.loadout.take(id, clampi(number, 0, Guns.MAX_LEVEL))
 	return "You have the " + p.weapon().stats.name
 
@@ -467,7 +470,7 @@ func places(what: String) -> Array:
 		"edge":
 			var edge: Array = arena.player.edge.nearest()
 			if edge:
-				all.append([edge[0], Vector3.ZERO, 0.0])
+				all.append([edge[0], edge[1].off, 0.0])
 		"wall", "narrow":
 			for at: Vector2i in arena.map:
 				if arena.map[at] != ".":
@@ -647,8 +650,9 @@ func do_calm() -> String:
 		arena.slay_all()
 	return "Nobody comes" if calm else "The enemies come again"
 
-func do_fps() -> String:
-	arena.hud.fps.visible = not arena.hud.fps.visible
+func do_fps(arg: String) -> String:
+	arena.hud.fps.visible = arg == "on" or not arena.hud.fps.visible # the player may have the counter on already
+	arena.hud.show_fps.set_pressed_no_signal(arena.hud.fps.visible)
 	return "The frames are at the top" if arena.hud.fps.visible else "Off"
 
 func do_report() -> String:
@@ -661,6 +665,7 @@ func do_pause() -> String:
 	return "Your grave"
 
 func do_try(words: String) -> String:
+	hide() # or the console lies over the page, and takes the keys
 	return arena.hud.trials.tries(words) if arena.hud.trials else "Not in the game that the stores have"
 
 func do_thrown(number: int) -> String:

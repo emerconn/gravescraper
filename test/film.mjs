@@ -33,6 +33,7 @@
 // more look late than a player would ever notice.
 // PASSES=1 also says what the chip did in each measurement, pass by pass (the engine's --gpu-profile): shadows, solid things, mirrors, fog, glow ...
 // SEED=861501 is another tower than tower 1.
+// TRY=19,24 node test/film.mjs test/tries.gd takes a picture of the things to try with the numbers 19 and 24 (game/trials.gd), as the player meets each thing.
 // PICTURES=0 only measures. Only one agent measures at a time, in all worktrees together, and nobody takes pictures meanwhile (`turn`).
 import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
@@ -332,16 +333,18 @@ func film() -> void:
 		RenderingServer.render_loop_enabled = false
 		get_tree().process_frame.connect(func() -> void: Steady.now += 16667)
 	OS.low_processor_usage_mode_sleep_usec = 1 # or the engine waits after each frame while nobody can see the window
-	player.god = true
+	var tries: bool = ${existsSync(join(work, 'game/trials.gd')) ? 'Trials.now >= 0' : 'false'} # the commands of a thing to try set everything up
+	player.god = not tries
 	hud.version.hide() # or no two versions would take the same picture
 	while not loaded:
 		await get_tree().process_frame
 	print("LOADED %d" % Time.get_ticks_msec())
 	await get_tree().create_timer(1.5).timeout
-	timer = 1e9
-	alive = 1000
-	player.position = cell_center(9, 14)
-	player.rotation.y = 0
+	if not tries:
+		timer = 1e9
+		alive = 1000
+		player.position = cell_center(9, 14)
+		player.rotation.y = 0
 ${scene}
 	print("FILM done")
 `);
@@ -412,7 +415,7 @@ async function play(engine, game) {
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
-	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...process.env.PASSES ? ['--gpu-profile'] : [], ...engine, '--', '--seed=' + (process.env.SEED ?? 1), '--out=' + (hidden ? '/out' : mine), ...game];
+	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...process.env.PASSES ? ['--gpu-profile'] : [], ...engine, '--', '--seed=' + (process.env.SEED ?? 1), '--out=' + (hidden ? '/out' : mine), ...process.env.TRY ? ['--try=' + process.env.TRY] : [], ...game];
 	const child = hidden ? drawn(size, words) : spawn(app, words, {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
 	children.push(child);
 	let last = '', seconds = 0;

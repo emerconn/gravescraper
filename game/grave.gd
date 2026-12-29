@@ -1181,7 +1181,7 @@ func react(delta: float) -> void:
 	var goes_on: bool = arena.coop and not get_tree().paused # for the others
 	var left: int = arena.collapse.still_in_there() if arena.collapse and how in ["death", "out"] else -1
 	say("%s IS STILL IN THERE" % arena.coop.name_of(left) if left >= 0 else "CLIMB OUT" if how not in ["death", "out"] else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
-	under.text = "click to climb. clear each floor, don't look down" if how == "menu" else "click" if how == "death" and hud.Trials.now < 0 else "click to try again. T: good or bad?" if how == "death" else "" if left >= 0 else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
+	under.text = ("click to climb. clear each floor, don't look down" if hud.Trials.now < 0 else "click to climb. T: good or bad?") if how == "menu" else "" if left >= 0 else "click to try again. T: good or bad?" if how in ["death", "out"] and hud.Trials.now >= 0 else "click" if how == "death" else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
 	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "tower %d" % arena.tower_seed
 
 func _input(event: InputEvent) -> void:

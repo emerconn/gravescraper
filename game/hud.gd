@@ -252,10 +252,12 @@ func remember() -> void:
 	outs = Array(config.get_value("score", "outs", [])).filter(func(n: Variant) -> bool: return n is int and n > 0)
 	keep_out = func(from: int) -> void: # a stone for each time you got out of there
 		outs.append(from)
+		if Trials.helps(): # the console brought the player there
+			return
 		config.set_value("score", "outs", outs)
 		config.save(SETTINGS)
 	keep_best = func() -> void:
-		if arena.best > config.get_value("score", "best", 0) and Trials.now < 0:
+		if arena.best > config.get_value("score", "best", 0) and not Trials.helps():
 			config.set_value("score", "best", arena.best)
 			config.save(SETTINGS)
 
@@ -980,10 +982,10 @@ func paint_trial() -> void:
 		return
 	var of: Array = Trials.ALL[Trials.now]
 	var at := Vector2(24, 82)
-	var lines := folded(of[5], 14, 250)
-	var area := Rect2(at - Vector2(8, 20), Vector2(272, 32 + lines.size() * 17 + 28))
+	var lines := folded(of[5], 14, 236)
+	var area := Rect2(at - Vector2(8, 20), Vector2(256, 32 + lines.size() * 17 + 28))
 	strip(area, Color(INK, 0.6))
-	text(at, of[2], fitting(of[2], 250, [20, 17, 14]), AMBER, -1, plain, 0)
+	text(at, of[2], fitting(of[2], 236, [20, 17, 14]), AMBER, -1, plain, 0)
 	for line in lines:
 		at.y += 17
 		text(at + Vector2(0, 3), line, 14, BONE, -1, plain, 0)

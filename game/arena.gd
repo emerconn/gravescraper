@@ -343,7 +343,7 @@ func _ready() -> void:
 
 # Gravescraper -- --seed=123456 on the command line, or any tower.
 func pick_seed() -> int:
-	if Trials.now >= 0:
+	if Trials.helps():
 		return Trials.tower(Trials.now)
 	var wanted := option("seed")
 	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
@@ -623,7 +623,7 @@ func build_lighting() -> void:
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.physical_keycode == KEY_QUOTELEFT:
+	if event.physical_keycode == KEY_QUOTELEFT and not hud.asks(): # the player may be typing what is wrong
 		hud.console.toggle()
 	elif event.keycode == KEY_ESCAPE and need_mouse and loaded and not over:
 		playing = not playing
@@ -1487,7 +1487,7 @@ func earn(points: int, promised := false) -> void:
 	cash += got
 	made += got
 	score += points
-	if Trials.now < 0: # what the console gave the player for a try is no record
+	if not Trials.helps(): # what the console gave the player for a try is no record
 		best = maxi(best, score)
 
 # What an enemy pays, if this floor still pays for enemies (goals.gd). If not, the money turns to dust before the player's eyes.

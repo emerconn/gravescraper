@@ -83,6 +83,7 @@ func does(what: String) -> void:
 		"bad":
 			if not entry.text.strip_edges():
 				entry.grab_focus()
+				entry.edit()
 				entry.placeholder_text = "What is wrong? A few words, then Enter"
 				return
 			judges("bad")
@@ -174,6 +175,7 @@ func build_card() -> void:
 	rows.add_child(look)
 	entry = LineEdit.new()
 	entry.text = Trials.words_of(about)
+	entry.keep_editing_on_text_submit = true # or nothing can be typed any more after Enter without words
 	entry.placeholder_text = "What is wrong, in a few words"
 	entry.add_theme_font_override("font", Letters.plain)
 	entry.add_theme_font_size_override("font_size", 20)
