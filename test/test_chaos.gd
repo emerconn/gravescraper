@@ -1452,6 +1452,7 @@ func happens(what: String) -> void:
 # A fresh floor, with nobody there but the player.
 func on_floor(n: int) -> void:
 	await bare_game()
+	a.tower_seed = no_derrick(a, n)
 	order("floor %d" % n)
 	a.timer = INF
 	a.to_spawn = 0

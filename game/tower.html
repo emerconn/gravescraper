@@ -287,7 +287,7 @@ function thing(g, what, x, y) {
 	if (what === 'medkit') { k(0, -.9, 0, .9, '#ff3848', 4); k(-.9, 0, .9, 0, '#ff3848', 4); }
 	else if (what === 'box') { k(-.6, -.5, 0, -.9, AMBER); k(0, -.9, .5, -.5, AMBER); k(.5, -.5, 0, .1, AMBER); k(0, .1, 0, .4, AMBER); k(0, .7, 0, .95, AMBER); }
 	else if (what === 'pap') { k(-.9, .5, .9, .5, '#c04dff'); k(-.5, .5, -.5, -.8, '#c04dff'); k(.5, .5, .5, -.8, '#c04dff'); k(-.9, -.8, .9, -.8, '#c04dff'); }
-	else if (what === 'power' || what === 'drill') { k(.3, -1, -.4, .1, AMBER, 3); k(-.4, .1, .4, 0, AMBER, 3); k(.4, 0, -.3, 1, AMBER, 3); }
+	else if (what === 'power' || what === 'drill' || what === 'blowout') { k(.3, -1, -.4, .1, AMBER, 3); k(-.4, .1, .4, 0, AMBER, 3); k(.4, 0, -.3, 1, AMBER, 3); }
 	else for (const i of [-.6, 0, .6]) k(i, -.6, i, .7, '#9fe08a', 3);
 }
 

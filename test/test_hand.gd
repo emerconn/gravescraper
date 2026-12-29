@@ -808,7 +808,7 @@ func right_before_wall(a, p) -> void:
 		if n in [3, 8, 14]: # and everything for sale once the wave is over
 			clear(a)
 			a.alive = 0
-			a.floor_cleared()
+			over_at_once(a)
 			await frames(230)
 		clear(a)
 		a.alive = 50

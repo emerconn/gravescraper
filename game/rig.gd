@@ -7,6 +7,8 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
+const Derrick := preload("res://game/derrick.gd")
+const DERRICKS := ["gantry", "derrick"] # the plans with a derrick over the first shaft
 const HIGH := 3.0 # from one level to the next. Everybody but a boss fits under a walkway
 const THICK := 0.12
 const LONG := 3 # cells a ramp takes
@@ -23,6 +25,7 @@ const PLANS := { # platforms up there, shafts, and how big the shafts are
 static var laid := {} # the same key as in Floors.made: what goes on that map
 
 var arena: Node3D
+var number := 0
 var plan := {}
 var rig := {}
 var nav := AStar3D.new()
@@ -37,6 +40,7 @@ var rails := {} # the sides of walkways that have a railing, as [cell, way], whi
 var under: Node3D # everything below the floor. The lower part would hang into the floor the player is on while the new floor waits overhead
 var paint: RefCounted
 var hangs: RefCounted # chains, ropes and torn tape in the wind (flutter.gd)
+var derrick: Derrick # over the first shaft, or null
 var drills: Array[Node3D] = []
 var beacons: Array[Node3D] = []
 var flare: OmniLight3D
@@ -199,6 +203,7 @@ static func walk(from: Vector2i, to: Vector2i, inside: Rect2i, n: int) -> Array[
 func setup(from: Node3D, floor_number: int, look: Dictionary, b: Arena.Mason.Site) -> void:
 	arena = from
 	name = "rig"
+	number = floor_number
 	plan = Floors.generate(arena.tower_seed, floor_number)
 	rig = of(arena.tower_seed, floor_number)
 	paint = Arena.Dressing.new(look, hash([arena.tower_seed, floor_number, "rig"]))
@@ -250,10 +255,10 @@ func join(at: Vector3i) -> void:
 			if to != at and to in ids and (x == 0 or y == 0 or at + Vector3i(x, 0, 0) in ids and at + Vector3i(0, 0, y) in ids):
 				nav.connect_points(ids[at], ids[to])
 
-# Something stands there.
-func close(at: Vector2i) -> void:
-	if Vector3i(at.x, 0, at.y) in ids:
-		nav.set_point_disabled(ids[Vector3i(at.x, 0, at.y)])
+# Something stands there, on the floor or on a walkway (level 1).
+func close(at: Vector2i, level := 0) -> void:
+	if Vector3i(at.x, level, at.y) in ids:
+		nav.set_point_disabled(ids[Vector3i(at.x, level, at.y)])
 
 # Half of the cell is full (half_full in arena.gd).
 func weigh(at: Vector2i, much: float) -> void:
@@ -452,8 +457,8 @@ func build(top: Node3D, b: Arena.Mason.Site) -> void:
 			legs(node)
 	for hole: Rect2i in rig.holes:
 		hangers(hole)
-	if rig.holes and rig.kind != "stacks":
-		derrick(rig.holes[0])
+	if rig.holes and rig.kind in DERRICKS:
+		await add_derrick(rig.holes[0], b)
 	if b.tired(): await b.go
 	await arena.builder.batch_slowly(top, boxes, b)
 	await hangs.hang(top, b)
@@ -593,41 +598,29 @@ func hangers(hole: Rect2i) -> void:
 		for x: int in [hole.position.x, hole.end.x - 1]:
 			add(Vector3(0.07, HIGH, 0.07), Vector3((x + (0.02 if x == hole.position.x else 0.98)) * Arena.CELL, -HIGH / 2, (y + 0.5) * Arena.CELL), "565d64")
 
-# A lattice tower over the shaft, a drill that turns in the shaft and goes down as far as the player can see, and a flame at the top of the tower.
-func derrick(hole: Rect2i) -> void:
-	var c := Vector3((hole.position.x + hole.size.x / 2.0) * Arena.CELL, 0, (hole.position.y + hole.size.y / 2.0) * Arena.CELL)
-	var wide := Vector2(hole.size) * Arena.CELL / 2 - Vector2.ONE * 0.4
-	var tall := 24.0
-	var parts := 6
-	for k in parts:
-		var a := wide * (1 - 0.72 * k / parts)
-		var b := wide * (1 - 0.72 * (k + 1) / parts)
-		var low := -HIGH + (tall + HIGH) * k / parts
-		var high := -HIGH + (tall + HIGH) * (k + 1) / parts
-		for i in 4:
-			var s := Vector2([-1, 1, 1, -1][i], [-1, -1, 1, 1][i])
-			var t := Vector2([1, 1, -1, -1][i], [-1, 1, 1, -1][i])
-			beam(c + Vector3(a.x * s.x, low, a.y * s.y), c + Vector3(b.x * s.x, high, b.y * s.y), 0.28, "8a4a1c")
-			if low > 5.9 or k == 0: # nothing across where people walk
-				beam(c + Vector3(a.x * s.x, low, a.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y), 0.12, "7a5428")
-				var ends := [c + Vector3(b.x * s.x, high, b.y * s.y), c + Vector3(b.x * t.x, high, b.y * t.y)]
-				beam(ends[0], ends[1], 0.14, "7a5428")
-				if k == 3:
-					hangs.lattice(ends[0], ends[1])
+# A lattice tower over the shaft (derrick.gd), a drill that turns in the shaft and goes down as far as the player can see, and a flame at the top of the tower.
+func add_derrick(hole: Rect2i, b: Arena.Mason.Site) -> void:
+	for k in 2:
+		var lamp := Arena.mesh_box(Vector3(0.34, 0.34, 0.34), Arena.glow(Color("ff2a14"), 4))
+		beacons.append(lamp)
+		add_child(lamp)
+	derrick = Derrick.new()
+	add_child(derrick)
+	derrick.setup(self, number, hole)
+	await derrick.hang(paint.look, b)
+	var tall := Derrick.TALL
 	var drill := Node3D.new()
-	drill.position = c
+	drill.position = derrick.c
 	drill.visible = false
 	add_child(drill)
 	drills.append(drill)
 	var iron := []
 	for k in 22:
-		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4)), Vector3(0.34, 2.4, 0.34), paint.paint("6a7078", 0.9)])
-		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4 - 1.2)), Vector3(0.6, 0.3, 0.6), paint.paint("3c4146", 0.9)])
-		iron.append([Transform3D(Basis(Vector3.UP, k * 0.9), Vector3.UP * (tall - 4 - k * 2.4 - 0.4)), Vector3(1.3, 0.1, 0.24), paint.paint("8a9096", 0.9)])
+		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4)), Vector3(0.46, 2.4, 0.46), paint.paint("6a7078", 0.9)])
+		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4 - 1.2)), Vector3(0.8, 0.34, 0.8), paint.paint("3c4146", 0.9)])
+		iron.append([Transform3D(Basis(Vector3.UP, k * 0.9), Vector3.UP * (tall - 4 - k * 2.4 - 0.4)), Vector3(1.6, 0.14, 0.32), paint.paint("8a9096", 0.9)])
 	Arena.batch(drill, iron)
-	add(Vector3(2.4, 1.6, 2.4), c + Vector3.UP * (tall - 2), "8a4a1c")
-	flare_at = c + Vector3(wide.x * 0.9, tall + 1.5, 0)
-	beam(c + Vector3.UP * tall, flare_at, 0.3, "3c4146")
+	flare_at = derrick.c + Vector3(derrick.wide.x * 0.9, tall + 1.5, 0)
 	flare = OmniLight3D.new()
 	flare.position = flare_at + Vector3.UP * 2
 	flare.light_color = Color("ff7a28")
@@ -635,23 +628,15 @@ func derrick(hole: Rect2i) -> void:
 	flare.omni_range = 40
 	flare.omni_attenuation = 0.7
 	add_child(flare)
-	for k in 2:
-		var lamp := Arena.mesh_box(Vector3(0.34, 0.34, 0.34), Arena.glow(Color("ff2a14"), 4), c + Vector3((k * 2 - 1) * wide.x * 0.5, tall * 0.55, 0))
-		beacons.append(lamp)
-		add_child(lamp)
-
-func beam(from: Vector3, to: Vector3, thick: float, color: String) -> void:
-	var way := (to - from).normalized()
-	pile(Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT), (from + to) / 2), Vector3(thick, thick, from.distance_to(to)), paint.paint(color, 0.3))
 
 func _process(delta: float) -> void:
 	clock += delta
-	for d in drills:
+	for d in drills if not derrick or derrick.t < 0 else []:
 		d.rotation.y += delta * 2.2 * speed
 		turned += delta * 0.8 * speed
 		d.position.y = -fposmod(turned, 2.4)
 	for i in beacons.size():
-		beacons[i].visible = fposmod(clock + i * 0.7, 1.4) < 0.7
+		beacons[i].visible = fposmod(clock * (1 + 2 * int(speed > 5)) + i * 0.7, 1.4) < 0.7
 	if flare:
 		flare.light_energy = 5 * (0.8 + 0.2 * sin(clock * 11) * sin(clock * 7.3) + 0.15 * sin(clock * 3.1))
 

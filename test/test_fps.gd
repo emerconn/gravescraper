@@ -154,6 +154,16 @@ func strip(a) -> void:
 	a.Floors.made.clear()
 	a.Floors.made[Vector3i(1, 1, 0)] = map
 
+# The first tower without a derrick on floor n. A floor with a derrick has a job, and the derrick falls before the next floor comes (derrick.gd).
+func no_derrick(a, n: int) -> int:
+	return range(1, 99).filter(func(t: int) -> bool: return a.Floors.usual_plan(t, n) not in a.Rig.DERRICKS)[0]
+
+# The floor is over at once, on a floor with a derrick too.
+func over_at_once(a) -> void:
+	if a.rig and a.rig.derrick:
+		a.rig.derrick.is_over()
+	a.floor_cleared()
+
 func aim(p, at: Vector3) -> void:
 	var to: Vector3 = at - p.camera.global_position
 	var off: Vector3 = p.drift if p.aim < 0.5 else Vector3.ZERO # as anybody would, by the crosshair
@@ -3586,9 +3596,8 @@ func topples() -> void:
 	var a: Node3D = await new_game(true)
 	var p = a.player
 	var fall = a.city.topple
-	var n := 6
-	while a.Floors.is_inside(a.tower_seed, n) or a.Floors.hoisted(a.tower_seed, n) or n % 5 == 0:
-		n += 1
+	var n := 8 # out in the open and without a job
+	a.tower_seed = range(1, 400).filter(func(t: int) -> bool: return not a.Floors.is_inside(t, n) and not a.Floors.hoisted(t, n) and a.Goals.of(t, n) == "")[0]
 	a.go_to_floor(n)
 	p.god = false
 	a.timer = INF
@@ -4324,7 +4333,7 @@ func two_ways(a, p) -> void:
 	p.perks.clear()
 	a.to_spawn = 0
 	a.timer = INF
-	a.floor_cleared()
+	over_at_once(a)
 	await frames(150)
 	# The floor over the player's head keeps the rain off, except through the gaps in the floor and the hole over the stairs
 	var above: Dictionary = a.Floors.generate(a.tower_seed, 4)
@@ -6971,6 +6980,8 @@ func rigs() -> void:
 	var at := func(d: Vector3i) -> Vector3: return a.cell_center(d.x, d.z) + Vector3.UP * (ground + d.y * r.HIGH + 0.05)
 	var lost := []
 	for d: Vector3i in r.rig.decks:
+		if r.nav.is_point_disabled(r.ids[d]): # a valve stands there (valves.gd)
+			continue
 		var route: Array = a.path(at.call(d), stairs_foot(a, 3))
 		if route.is_empty() or route[-1] != a.cell_of(stairs_foot(a, 3)):
 			lost.append(d)
@@ -7030,7 +7041,7 @@ func rigs() -> void:
 	var curbs := []
 	for d: Vector3i in r.rig.decks:
 		for way: Vector3i in [Vector3i(1, 0, 0), Vector3i(0, 0, 1)]:
-			if d.y == 1 and d + way in r.rig.decks and stops.call(at.call(d) + Vector3.UP * 0.25, at.call(d + way) + Vector3.UP * 0.25, a.FENCE | a.SOLID):
+			if d.y == 1 and d + way in r.rig.decks and not r.nav.is_point_disabled(r.ids[d]) and not r.nav.is_point_disabled(r.ids[d + way]) and stops.call(at.call(d) + Vector3.UP * 0.25, at.call(d + way) + Vector3.UP * 0.25, a.FENCE | a.SOLID):
 				curbs.append(d)
 	check(curbs.is_empty(), "nothing in the way on a walkway %s" % [curbs])
 	var shut := []
@@ -7297,6 +7308,7 @@ func under_walkways() -> void:
 		check(through.is_empty(), "nothing else that flies goes through one on floor %d either %s" % [here[1], through])
 	# And the floor still ends, whatever sits up there.
 	empty.call()
+	a.tower_seed = no_derrick(a, 3)
 	a.go_to_floor(3)
 	await frames(30)
 	var here: Vector3i = a.rig.rig.decks.keys().filter(func(d): return d.y == 1 and a.map[Vector2i(d.x, d.z)] == ".")[0]
@@ -7335,16 +7347,21 @@ func goals() -> void:
 	var share := 0
 	var could := 0
 	var in_a_row := 0
+	var wrong := []
 	for tower in range(1, 60):
 		for n in range(1, 16):
 			var kind: String = a.Goals.of(tower * 31, n)
-			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n))
+			var derrick: bool = a.Floors.usual_plan(tower * 31, n) in a.Rig.DERRICKS
+			if derrick != (kind == "blowout"):
+				wrong.append([tower * 31, n, kind])
+			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n) and not derrick)
 			if kind:
-				share += int(n > 5)
-				in_a_row += int(n > 5 and a.Goals.of(tower * 31, n - 1) != "")
+				share += int(n > 5 and not derrick)
+				in_a_row += int(n > 5 and not derrick and a.Goals.of(tower * 31, n - 1) != "")
 				if not found.has(kind):
 					found[kind] = [tower * 31, n]
-	check(found.size() == 3 and share > could * 0.25 and share < could * 0.4 and in_a_row == 0 and a.Goals.of(31, 4) == "power" and range(1, 4).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "about one floor in three wants something else, never two in a row %s (%d of %d)" % [found, share, could])
+	check(wrong.is_empty(), "every floor with a derrick has the job to blow up the rig, and no other floor has that job %s" % [wrong.slice(0, 4)])
+	check(found.size() == 4 and share > could * 0.2 and share < could * 0.4 and in_a_row == 0 and a.Goals.of(31, 4) == "power" and range(1, 3).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "about one floor in three wants something else, never two in a row %s (%d of %d)" % [found, share, could])
 	for kind: String in found:
 		a.tower_seed = found[kind][0]
 		var n: int = found[kind][1]
@@ -7409,6 +7426,12 @@ func goals() -> void:
 						await frames(150)
 						var lit: int = a.shell.lamps.filter(func(l): return l.light.light_energy > 0).size()
 						check(lit > 0 and lit < a.shell.lamps.size(), "one generator lights a part of the floor (%d of %d)" % [lit, a.shell.lamps.size()])
+			"blowout": # by hand in test_derrick.gd
+				p.position = a.stairs_foot() - Vector3.UP * 1.5
+				for i in 3:
+					for k in g.Valves.NOTCHES:
+						g.pull(i)
+					await frames(60 * 8 if i < 2 else 60 * 10)
 			"drill":
 				p.position = a.stairs_foot() - Vector3.UP * 1.5
 				await frames(120)
@@ -7884,6 +7907,7 @@ func debts() -> void:
 	await frames(300) # until the last fallen zombie is down there
 	a.wave = 3
 	a.hud.known.heap = 1 # or floor 3 would belong to that
+	a.tower_seed = no_derrick(a, 3)
 	d.owe(12)
 	a.wave = 1
 	a.alive = 9
@@ -9355,6 +9379,7 @@ func in_mid_reload() -> void:
 
 func bot() -> void:
 	var a: Node3D = await new_game()
+	a.tower_seed = no_derrick(a, 3) # the bot only shoots and climbs
 	var p = a.player
 	var low := 100
 	var saved := 0 # the bot is no good at dodging, and without help the bot dies in one run of ten

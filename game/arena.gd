@@ -924,6 +924,12 @@ func floor_cleared() -> void:
 	if crane and not crane.is_down(): # the crane floor has to be put back on the tower first, and then floor_cleared comes again
 		crane.home()
 		return
+	if rig and rig.derrick and not rig.derrick.is_down(): # the next floor would come down right through the derrick (the user), so the derrick falls first, and then floor_cleared comes again
+		if goal: # nobody comes any more
+			goal.finish(true)
+		rig.derrick.clears = true
+		rig.derrick.blows(true)
+		return
 	if goal:
 		goal.finish(true)
 	var called := rush.finish()

@@ -20,7 +20,8 @@ drop <what>         puts loot in front of you: nuke (the warhead), ammo or axe
 spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
-go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, ramp, walkway, grave, edge
+rig                 the next floor of this tower with an oil derrick, and with the job to blow up the rig. go valve: to the nearest valve. rig blow: the derrick blows up now
+go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge
                     or narrow passage, or in the middle of the floor. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
@@ -56,9 +57,9 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "ramp", "walkway", "grave", "edge", "narrow", "middle"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -226,6 +227,7 @@ func run(line: String) -> String:
 		"raise": return do_raise()
 		"arm": return do_arm(arg)
 		"floor": return do_floor(number)
+		"rig": return do_rig(arg)
 		"go": return do_go(words.slice(1))
 		"arrive": return do_arrive()
 		"back": return do_back(number)
@@ -397,6 +399,17 @@ func do_floor(number: int) -> String:
 	arena.go_to_floor(number)
 	return "Floor %d" % number
 
+func do_rig(arg: String) -> String:
+	if arg:
+		if not arena.rig or not arena.rig.derrick or arena.rig.derrick.t >= 0 or arena.rig.derrick.gone or not arena.goal:
+			return "There is no derrick here"
+		arena.goal.finish()
+		return "Get away from the rig"
+	for n in range(maxi(arena.wave, 1) + 1, maxi(arena.wave, 1) + 60):
+		if arena.Floors.plan_of(arena.tower_seed, n) in arena.Rig.DERRICKS:
+			return do_floor(n)
+	return "This tower has no rig up there"
+
 # In front of something on this floor, with the eyes on the thing.
 func do_go(words: Array) -> String:
 	var up: Vector3 = Vector3.UP * arena.floor_y(maxi(arena.wave, 1)) # before the first wave the player is on floor 0
@@ -461,6 +474,10 @@ func places(what: String) -> Array:
 		"generator":
 			for spot: Vector3 in arena.goal.spots if arena.goal else []:
 				all.append([ground.call(spot), inside.call(spot, Vector3.RIGHT), 1.7, 1.2])
+		"valve":
+			for i in arena.goal.valves.fronts.size() if arena.goal and arena.goal.valves else 0:
+				if not arena.goal.valves.turned(i):
+					all.append([arena.goal.to_global(arena.goal.spots[i]), arena.goal.valves.fronts[i], 1.35, 1.2])
 		"ramp", "walkway":
 			for r: Dictionary in arena.rig.rig.ramps if arena.rig else []:
 				if r.level == 1:

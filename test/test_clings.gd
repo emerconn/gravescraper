@@ -313,7 +313,7 @@ func next_floor(a) -> void:
 	var low: Vector3 = a.level.global_position
 	a.to_spawn = 0
 	a.alive = 0
-	a.floor_cleared()
+	over_at_once(a)
 	await frames(200)
 	check(a.next.has_meta("dressed") and a.is_up(), "the next floor hangs over the player")
 	var high: Vector3 = a.next.global_position

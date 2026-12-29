@@ -2,6 +2,7 @@
 paths:
   - "game/rig.gd"
   - "game/vents.gd"
+  - "game/derrick.gd"
 ---
 
 # Rigs: walkways over and under the floor, and the glowing grates
@@ -12,7 +13,8 @@ paths:
 
 | File | What the file does |
 |---|---|
-| `game/rig.gd` | Walkways a storey above the floor and a storey below the floor in the shafts, ramps, the derrick, and the way through the rig for every walker. |
+| `game/rig.gd` | Walkways a storey above the floor and a storey below the floor in the shafts, ramps, the drill, and the way through the rig for every walker. |
+| `game/derrick.gd` | The derrick over the shaft: the gauges, the trembling, the blowout, the fall off the tower and the stump. |
 | `game/vents.gd` | The glowing grates of the boilers and the refinery: steam, shimmering air, and fire that burns anyone standing there. |
 
 ## The rules here
@@ -38,6 +40,17 @@ paths:
 - **Half over the side** (`tips_over`, `point_at`): an enemy whose middle is over the side goes all the way over, and the way goes on from the floor below. A crawler is long, and once turned back to the walkway there and began again, for ever.
 - **On top of a crate** (`crates`): an enemy who has fallen there gets down on a side without a walkway overhead, or the head stays under the steel for good.
 - **For everybody that flies**: `covers` says whether there is steel over a place, `way_up` gives the way out from under the steel, `glances` slides along the steel.
+
+## The derrick (derrick.gd)
+
+- **The next floor never comes down through the derrick** (the user, 2026-12-29: "the oil rig phases through the next floor"). `floor_cleared` in `arena.gd` asks `is_down` first. If the derrick still stands, the derrick falls quickly (`blows(true)`), and then calls `floor_cleared` again.
+- **Nothing of any floor may reach the next floor**, 5.5 m up. The suite `headroom` measures every box and every solid thing of 120 floors of all plans. On 2026-12-29 only the crane (which flies away first) and the derrick were too high.
+- **The fall is worked out before the fall** (`fold`, on another thread, 15 ms): corners of the storeys as points, beams that bend, get shorter for good and break. `show_fall` only plays the pictures, so the fall costs next to nothing and is the same for every friend.
+- **Which way**: over the nearest edge (`think`). Whatever is not over the edge in time is pulled there, so nothing ever stays on the floor, and nothing has to be waited for.
+- **The wreck lies on top of walls and railings** (`over`), never in a wall.
+- **The player is hurt and thrown, but never dies of the derrick** (`throws`, `crushes`). Enemies under the steel die.
+- **Only the stump stays** (`is_over`): burnt legs under two metres and a fire in the shaft. So on a floor the player comes back to, and on the way down through the tower.
+- **What trembles throws no shadow** (`push`), or every lamp would draw all shadows anew in each frame.
 
 ## Glowing grates (vents.gd)
 

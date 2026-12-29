@@ -340,6 +340,8 @@ class Site extends Node:
 			await inside.put_frames(root, self)
 		if frame:
 			await frame.build(root, self)
+			if frame.derrick and how.has("holes"): # the tower is coming down, and the derrick fell long ago
+				frame.derrick.is_over(true)
 		# dress() makes the bare boxes look like something.
 		for r in Arena.pieces(plan, "#", 99):
 			arena.box(root, Vector3(r.position.x + r.size.x / 2.0, Arena.WALL_H / 2 / Arena.CELL, r.position.y + r.size.y / 2.0) * Arena.CELL, Vector3(r.size.x * Arena.CELL, Arena.WALL_H, r.size.y * Arena.CELL), null)
@@ -395,6 +397,8 @@ class Site extends Node:
 		await go
 		await arena.builder.dress(root, torn, look, number, taken, inside, self)
 		root.set_meta("dressed", true) # and walls may break (holes.gd)
+		for torn_out: AABB in root.get_meta("bare", []): # a boss or a derrick took the parapet there (wreck.gd)
+			arena.clings.unties(torn_out, Vector3.ZERO, root)
 		if note:
 			await arena.memory.haunt(self)
 		done = true

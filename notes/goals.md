@@ -1,17 +1,19 @@
 ---
 paths:
   - "game/goals.gd"
+  - "game/valves.gd"
 ---
 
 # Goals: floors that want something else than every enemy dead
 
-Three generators in the dark, a drill to hold, or three marked zombies to find. `arena.goal` is the goal of the player's floor, and null on most floors.
+Three generators in the dark, a rig to blow up, a drill to hold, or three marked zombies to find. `arena.goal` is the goal of the player's floor, and null on most floors.
 
 ## Files
 
 | File | What the file does |
 |---|---|
 | `game/goals.gd` | Which floor has a goal, what stands there, how the goal is played, and how the floor ends. |
+| `game/valves.gd` | BLOW THE RIG: where the three valves stand, what each shut valve does to the rig, and the pipes that burst. |
 
 ## The rules here
 
@@ -24,8 +26,9 @@ Three generators in the dark, a drill to hold, or three marked zombies to find. 
 
 ## Which floors
 
+- **Every floor with a derrick has BLOW THE RIG** (`DERRICKS` in `rig.gd`: the plans `gantry` and `derrick`), also a floor the player chose with a twist, and floor 3. The user asked for the job so that the derrick is gone before the next floor comes down ([rig](rig.md)). HOLD THE DRILL is only left for rigs without a derrick.
 - **`of` says which floor has a goal**: floor 4 is always the power cut, later floors about one in three (`OFTEN`), never two in a row, never a boss's floor or a crane floor.
-- **Never a floor the player chose with a twist** (`Floors.picked`).
+- **Never a floor the player chose with a twist** (`Floors.picked`), but for a derrick.
 - **Not more often**: only the other floors have a bell, and enemies the player threw off only come there.
 
 ## How a goal floor goes
@@ -39,6 +42,15 @@ Three generators in the dark, a drill to hold, or three marked zombies to find. 
 - **Started by hand** (`pull_cord` in `kit.gd`), and the player can't shoot meanwhile. A generator that is left alone forgets the pulls slowly.
 - **A generator that catches** throws the player's hands off the cord (`thrown_off` in `kit.gd`) and holds up every enemy near the generator for four seconds (`shock.gd`), which is the player's time to get out.
 - **On dark floors** the old generators do the same, weaker each time (`WEAKER`), or the player could hold all enemies up for ever. Some loud pulls give a few seconds of light (`play_old`, `sputters`), and the noise wakes the dead ([memory](memory.md)). On such a floor the old goal is `arena.relic`, not `arena.goal`.
+
+## Blow the rig (valves.gd)
+
+- **The user** (2026-12-29): "something fun and unique that makes sense with the oil rig, and then the oil rig explodes and crumples and falls off the tower".
+- **Three valves** (`places`): one up on a platform, one beside the shaft, one as far from both as the floor allows. `open_side` takes a cell only if the free cells around stay in one piece, so a valve never cuts a way off. The suite `valves` walks to every valve on 40 floors.
+- **F kept down turns the wheel** (`turns_wheel` in `kit.gd`), three seconds for each valve. A valve stays as far shut as the player left the valve, also after a fall (`writes_down` in `last.gd`).
+- **Each shut valve** (`shuts`) brings a tide, turns the drill faster, raises the needles on the derrick (`push` in `derrick.gd`) and bursts three pipes. A pipe hisses first, then throws a jet that throws over enemies and a careless player (`strikes`).
+- **The last share is time**: after the third valve `shares[3]` runs for nine seconds (`FLEES`), and only then the job is done and the derrick blows. So a friend who joins knows how much time is left without another message.
+- **The floor ends** when the last enemy is dead and the derrick is down (`lets_go`).
 
 ## A new goal
 

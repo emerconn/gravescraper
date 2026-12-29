@@ -206,6 +206,8 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		arena.clots.soon()
 		if arena.level.has_meta("dressed"):
 			arena.clings.unties(AABB(broken - reach, reach * 2), out if flies else Vector3.ZERO)
+		else: # torn out before the player came: what hangs there comes off as soon as the floor is dressed (mason.gd)
+			arena.level.set_meta("bare", arena.level.get_meta("bare", []) + [AABB(broken - reach, reach * 2)])
 		if flies:
 			for k in 5:
 				var lump := Vector3(randf_range(0.3, 0.8), randf_range(0.25, 0.6), randf_range(0.3, 0.6))

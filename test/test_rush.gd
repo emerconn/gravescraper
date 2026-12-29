@@ -90,7 +90,7 @@ func tides() -> void:
 	var a: Node3D = await new_game()
 	var R = a.rush
 	a.player.god = true
-	for of: Array in [[1, 1], [1, 2], [2, 3], [4, 9], [3, 16]]:
+	for of: Array in [[1, 1], [1, 2], [2, 3], [1, 9], [3, 16]]:
 		a.tower_seed = of[0]
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
@@ -167,7 +167,7 @@ func tides() -> void:
 	check(R.mood == "" and is_instance_valid(a.boss) and a.alive > 1, "a boss's floor is as before the tides (%d)" % a.alive)
 	clear(a)
 	# And the clock can still be stopped
-	a.tower_seed = 1
+	a.tower_seed = no_derrick(a, 3)
 	a.go_to_floor(3)
 	a.timer = INF
 	await frames(60 * 12)
@@ -247,7 +247,7 @@ func where_you_go() -> void:
 	var R = a.rush
 	var p = a.player
 	p.god = true
-	for of: Array in [[1, 1, 1], [1, 2, 1], [3, 16, 1], [1, 3, 1], [4, 9, -1], [2, 1, -1]]:
+	for of: Array in [[1, 1, 1], [1, 2, 1], [3, 16, 1], [2, 3, 1], [1, 9, -1], [2, 1, -1]]:
 		a.tower_seed = of[0]
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
@@ -344,7 +344,7 @@ func lies() -> void:
 	check(a.next != null and s.moods.count("feint") == 0, "only once a floor, and the floor ends")
 	# All of one kind
 	for flavour: String in ["runners", "crawlers", "brute"]:
-		a.tower_seed = 4
+		a.tower_seed = 1
 		a.Floors.made.clear()
 		await begin(a, 9)
 		a.rare.clear()
@@ -368,6 +368,7 @@ func in_the_middle() -> void:
 	var p = a.player
 	p.god = true
 	# A KABOOM
+	a.tower_seed = no_derrick(a, 3)
 	await begin(a, 3)
 	check(await comes_to(a, "breath"), "the floor breathes in")
 	await frames(90)
@@ -384,6 +385,7 @@ func in_the_middle() -> void:
 	R = a.rush
 	p = a.player
 	p.god = true
+	a.tower_seed = no_derrick(a, 3)
 	await begin(a, 3)
 	await comes_to(a, "breath")
 	await frames(100)

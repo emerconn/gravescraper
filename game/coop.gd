@@ -948,6 +948,9 @@ func hear(from: int, what: String, v: Array) -> void:
 		"catches": hear_catches(v)
 		"goal": hear_goal(v)
 		"marked": hear_marked(v)
+		"rig_falls": # on a floor that is over without the job (derrick.gd)
+			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.rig and arena.rig.derrick:
+				arena.rig.derrick.blows(true)
 		"pit": hear_pit(v)
 		"shell": hear_shell(v)
 		"plunge": hear_plunge(v)
@@ -1086,6 +1089,8 @@ func hear_clear(v: Array) -> void:
 			bury(e.tag, 0, 8, Vector3.ZERO)
 		if arena.crane:
 			arena.crane.down_now()
+		if arena.rig and arena.rig.derrick:
+			arena.rig.derrick.has_to_go()
 		arena.floor_cleared()
 
 func hear_enter(v: Array) -> void:
@@ -1188,9 +1193,9 @@ func hear_unpress(from: int, v: Array) -> void:
 	if fits(v, [TYPE_INT]) and v[0] == arena.wave and machine and machine.press.whose == from:
 		machine.press.give_back()
 
-# A friend at a generator.
+# A friend at a generator or a valve.
 func hear_pull(v: Array) -> void:
-	if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind == "power" and leads():
+	if fits(v, [TYPE_INT, TYPE_INT]) and arena.goal and arena.goal.number == v[0] and arena.goal.kind in ["power", "blowout"] and v[1] in range(3) and leads():
 		arena.goal.pull(v[1])
 
 # The old generator, on a floor the player has been on before.
@@ -2132,6 +2137,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.quiet = true
 		if arena.crane:
 			arena.crane.down_now()
+		if arena.rig and arena.rig.derrick:
+			arena.rig.derrick.has_to_go()
 		arena.floor_cleared()
 		arena.quiet = false
 	if arena.next and s.get("up_there"):

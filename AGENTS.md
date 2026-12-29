@@ -117,7 +117,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **fights**: tides, the last enemy, how hard. `rush` `stage` `danger` `astray`
 - **bell**: the bell, enemies upstairs. `bell` `above`
 - **horde**: `horde`
-- **goals**: jobs on a floor. `goals`
+- **goals**: jobs. `goals` `valves`
 
 **The player**
 - **player**: moving, body, arms. `player` `loadout` `blows` `limbs`
@@ -144,7 +144,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **floors**: the loop, building, `arena`. `arena` `mason` `builder` `ways`
 - **plans**: maps, themes. `floors` `dressing`
 - **inside**: ceilings, windows, doors. `shell`
-- **rig**: walkways. `rig` `vents`
+- **rig**: walkways. `rig` `vents` `derrick`
 - **holes**: walls that break. `holes` `breaks` `clings` `burrow`
 - **blaze**: `blaze`
 - **memory**: floors that come back. `memory` `vigil`

@@ -4,7 +4,7 @@
 Quick look: check:notes
 Basics and first floors: check:unused report:report settings:settings fps:rules signs:signs start:starts arrival:arrives fps:bot fps:floors fps:high hand:hand2 waydown:ring heap:fights
 Kinds of floors: fps:inside fps:rig fps:hoist mason:pieces mason:past mason:dark bulk:bulk holes:holes holes:doorways holes:upstairs holes:dashes clings:clings clings:stands blaze:blaze flush:flush
-Tides, the bell and jobs: horde:horde rush:rush rush:lies rush:ends rush:turns fps:goals fps:wages
+Tides, the bell and jobs: horde:horde rush:rush rush:lies rush:ends rush:turns fps:goals fps:wages derrick:valves derrick:job derrick:skipped derrick:headroom
 Guns and attachments: trials:trials2 fps:guns fps:aims fps:gore fps:wares fps:fits fps:bow fps:kaboom fps:topple
 Your hands and the box: hand:hand arm:arm staff:staff box:box carriers:carry fps:noises
 Hanging, flying and dying: edge:ledge hook:hook fps:edge last:dying flight:flight lost:lost

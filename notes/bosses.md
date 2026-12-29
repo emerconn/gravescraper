@@ -31,6 +31,7 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 
 ## The rules here
 
+- **What hangs over a gap in the parapet** goes with the parapet, also on a floor that is built again with the gap (`bare` in `wreck.gd`): `mason.gd` hangs cloth and chains up after the gap is made, and then takes down what would hang in the air.
 - **Ask `e.boss`**, never `kind == "boss"` (only the ram), for anything all bosses share.
 - **The floor gets dark first** where a blow will come down: under the Climber's hand (`show_shade`), a boulder, and whatever the wheel is about to do (`darken`). Keep to that.
 - **Nothing in a `deed` may hurt the boss, pay anybody or tell the other machines** (see "With friends").

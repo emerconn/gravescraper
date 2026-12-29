@@ -136,7 +136,9 @@ func cancel() -> void:
 		return
 	Soda.give(self)
 	if how == "cord" and is_instance_valid(cord[0]):
-		cord[0].rigs[cord[1]].get_node("handle").show()
+		var handle: Node3D = cord[0].rigs[cord[1]].get_node_or_null("handle")
+		if handle:
+			handle.show()
 	how = ""
 	if is_instance_valid(prop):
 		prop.queue_free()
@@ -318,6 +320,9 @@ func throw_cord(delta: float) -> void:
 	if flung > 0:
 		flies_off(delta)
 		return
+	if is_instance_valid(cord[0]) and cord[0].get("valves"):
+		turns_wheel(delta)
+		return
 	if not is_instance_valid(cord[0]) or cord[0].done and not cord[0].old or cord[0].shares[cord[1]] >= 1 and t < TUG.pulled:
 		cancel()
 		return
@@ -357,6 +362,36 @@ func throw_cord(delta: float) -> void:
 	if t >= TUG.again and Input.is_action_pressed("use") and cord[0].shares[cord[1]] < 1: # and again
 		t = TUG.has - 0.02
 		happened.clear()
+
+# Both hands on the rim of a valve's wheel: the hands go round with the wheel, let go and take hold again, for as long as the player keeps F down (valves.gd).
+func turns_wheel(delta: float) -> void:
+	var valves: Node3D = cord[0].valves
+	var wheel: Node3D = cord[0].rigs[cord[1]].get_node("wheel")
+	prop.hide()
+	if (cord[0].at_cord() != cord[1] or not Input.is_action_pressed("use")) and t < TUG.again:
+		t = TUG.again
+	elif t >= TUG.again - 0.02 and t < TUG.again: # the next turn
+		t = TUG.has
+		happened.clear()
+	var u := clampf((t - TUG.has) / (TUG.again - TUG.has), 0, 1)
+	var grip := lerpf(0.75, -0.75, smoothstep(0, 0.68, u)) if u < 0.7 else lerpf(-0.75, 0.75, smoothstep(0.7, 1, u))
+	for k in 2:
+		var side := 1.0 if k == 0 else -1.0
+		var hand: Node3D = me.grabbing[k]
+		var a := grip + (0.0 if k == 0 else PI)
+		var to: Vector3 = me.camera.to_local(wheel.get_parent().to_global(valves.WHEEL + Vector3(cos(a), sin(a), 0.1 + 0.15 * smoothstep(0.7, 0.85, u) * (1 - smoothstep(0.85, 1, u))) * valves.RIM))
+		to = to.normalized() * clampf(to.length(), 0.42, 0.74)
+		if t >= TUG.again or cord[0].at_cord() != cord[1]:
+			to = Vector3(side * 0.36, -0.85, -0.3)
+		hand.position = hand.position.lerp(to, 1 - exp(-delta * 20))
+		hand.rotation = Vector3(0.7, side * 0.2, side * 0.35 + grip)
+	for n in 2: # two notches a turn
+		if once(TUG.has + 0.05 + n * valves.NOTCH):
+			me.body.speed += Vector3(0.35 - n * 0.2, -0.5, -0.4)
+			me.torso.speed.y -= 0.9
+			me.neck.speed += Vector3(0.2, 0, 0.35)
+			me.shake = maxf(me.shake, 0.12)
+			cord[0].pull(cord[1])
 
 # The generator has caught, and the whole current goes through the player's hand as well. The current doesn't hurt the player, but the player can't hold on.
 func thrown_off(goal: Node3D, i: int) -> void:

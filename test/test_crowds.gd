@@ -170,6 +170,8 @@ func blocked() -> Array:
 		body.shape.radius = 0.36 # the parapet's fence takes some of a walkway beside the parapet
 		for id: int in nav.get_point_ids():
 			for to: int in nav.get_point_connections(id):
+				if nav.is_point_disabled(id) or nav.is_point_disabled(to): # a valve stands there
+					continue
 				var from_at := nav.get_point_position(id)
 				var way := nav.get_point_position(to) - from_at
 				if absf(way.y) > 1.1 or absf(from_at.y) < 0.1 and absf(way.y) < 0.1 or id in a.rig.crates.values() or id > to and nav.are_points_connected(to, id, false): # a drop, a step on the floor (below), or done already

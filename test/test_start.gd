@@ -48,6 +48,7 @@ func order() -> void:
 	var came := {}
 	var early := 0
 	for n in range(1, 5):
+		a.tower_seed = no_derrick(a, n)
 		a.go_to_floor(n)
 		await frames(3)
 		came[n] = {}
@@ -111,7 +112,7 @@ func first_gun() -> void:
 # The heap climbs out when no other enemy is there, where the player sees the heap, and small.
 func first_heap() -> void:
 	var met := 0
-	for tower: int in [7, 3, 12, 15, 21, 24]:
+	for tower: int in [7, 2, 10, 15, 16, 24]: # with no derrick on floor 3
 		if met == 3:
 			break
 		var a: Node3D = await newcomer(tower)

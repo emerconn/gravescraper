@@ -111,7 +111,7 @@ func pieces(a, p) -> void:
 	clear(a)
 	check(a.next == null and a.mason.sites.any(func(s): return s.number == 4 and not s.wanted), "the next floor is being made ready while you fight")
 	await frames(120)
-	a.floor_cleared()
+	over_at_once(a)
 	check(a.next and not a.next.visible, "the next floor doesn't hang there half built")
 	await frames(8)
 	check(a.next.visible and a.next.position.y > a.floor_y(4) + 10, "a moment later the floor is on the way down (%.0f m up)" % (a.next.position.y - a.floor_y(4)))

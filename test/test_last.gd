@@ -283,6 +283,7 @@ func save(a, p) -> bool:
 	return a.wave == n - 1 and not a.over
 
 func one_floor_down(a, p) -> void:
+	a.tower_seed = no_derrick(a, 3)
 	await ready(a, p, 2)
 	for e in some(a, p, 5, 60):
 		a.slay(e)
@@ -346,6 +347,7 @@ func climbs(a, p) -> bool:
 
 # The zombie has the player, and the player the zombie: first the zombie has to go.
 func both_of_you(a, p) -> void:
+	a.tower_seed = no_derrick(a, 3)
 	for what: String in ["kick", "wall"]:
 		await ready(a, p, 3)
 		var last = p.last

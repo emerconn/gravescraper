@@ -188,8 +188,8 @@ func lets_go(cell: Vector2i, way: Vector3, all := true) -> void:
 	if way:
 		loosens(cell, way, gone)
 
-func hung() -> Array:
-	return arena.get_tree().get_nodes_in_group("hangs").filter(func(m: Node) -> bool: return arena.level.is_ancestor_of(m))
+func hung(on: Node3D = arena.level) -> Array:
+	return arena.get_tree().get_nodes_in_group("hangs").filter(func(m: Node) -> bool: return on.is_ancestor_of(m))
 
 # What hung there comes down in one piece: the rows swing out, fall and lie on the floor (`going` in flutter.gd).
 func unhook(m: MultiMeshInstance3D, cell: Vector2i, loose: Callable, way: Vector3) -> void:
@@ -207,8 +207,8 @@ func unhook(m: MultiMeshInstance3D, cell: Vector2i, loose: Callable, way: Vector
 			arena.flutter.falls(falls)
 
 # Whatever is tied to something else than a wall, a parapet for example. here: where, on the floor.
-func unties(here: AABB, way: Vector3) -> void:
-	for m: MultiMeshInstance3D in hung():
+func unties(here: AABB, way: Vector3, on: Node3D = arena.level) -> void:
+	for m: MultiMeshInstance3D in hung(on):
 		for cell: Vector2i in m.get_meta("on"):
 			unhook(m, cell, func(b: Array) -> bool: return here.has_point(b[1].origin), way)
 

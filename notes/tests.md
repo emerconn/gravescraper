@@ -60,7 +60,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `inside`, `high`, `floors` | `test_fps.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
 | `rig`, `rig2`, `hoist` | `test_fps.gd` | Scaffolding, also that nothing flies through a walkway. The floor that hangs from the crane and leans |
 | `goals`, `wages` | `test_fps.gd` | The jobs on a floor, and the current. A floor with a job stops paying |
-| `edge`, `debt` | `test_fps.gd` | Dodging at the last moment, enemies over the edge. Enemies who climb back, and leaning out |
+| `edge`, `debt` | `test_fps.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
 | `guns`, `aims`, `fits`, `bow` | `test_fps.gd` | Every gun at every level. Blades, sights, where shots go, gravity gun. Attachments. The chain of the bow |
 | `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
@@ -70,17 +70,18 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
 | `hand`, `hand2`, `arm`, `staff` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd` | Every pair of holds, one-handed guns, throats. A brute's arm. The necromancer's staff |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
-| `crowds` | `test_crowds.gd` | A crowd walks from the graves to a player far away, on the floor, on walkways and past the Pack-a-Punch, and everybody arrives. `-- crowds narrow 1:2-9` measures every narrow passage on floors 2 to 9 of tower 1 |
+| `crowds` | `test_crowds.gd` | A crowd walks from the graves to a far player, on the floor, walkways and past the Pack-a-Punch, and everybody arrives. `-- crowds narrow 1:2-9` measures every narrow passage on floors 2 to 9 of tower 1 |
 | `bulk` | `test_bulk.gd` | No body walks through another, and nobody is shut in |
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun. The heap finds the player on real floors |
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |
 | `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter that a run begins with |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
-| `clings`, `stands` | `test_clings.gd` | No scenery floats (`-- together`). Every wall in every theme breaks, and nothing hangs in the air. Nor blood before stands, walls and crates |
+| `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
+| `clings`, `stands` | `test_clings.gd` | No scenery floats (`-- together`). Every wall in every theme breaks, and nothing, not even blood, hangs in the air |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
-| `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Through floors the player knows |
+| `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Known floors |
 | `tower` | `test_tower.gd` | A phone plays against the player |
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar in the air. Work on other threads. No enemy stays where nobody finds the enemy |
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts and is there, a third in each ([trials](trials.md)) |

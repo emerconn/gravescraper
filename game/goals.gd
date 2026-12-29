@@ -4,7 +4,9 @@ extends Node3D
 # that enemy is the last enemy (rush.gd). Goal floors breathe like any other floor: every step of the goal brings a tide as big as any out of the dark, each
 # bigger than the one before.
 #   power   a building without light. Start three generators: stand by each until the generator runs, and that part of the floor lights up
-#   drill   on a rig. A player has to stay in the ring until the drill is through, and then the drill strikes blood
+#   blowout on every floor with a derrick. Shut three valves until the pressure tears the derrick off the tower (valves.gd, derrick.gd), because the next floor can only
+#           come down when the derrick is gone
+#   drill   on a rig without a derrick. A player has to stay in the ring until the drill is through, and then the drill strikes blood
 #   marked  three zombies wear a light the player can see from anywhere. Only the marked count, and the marked are worse than other zombies. Each comes in the
 #           middle of a tide, and the next marked zombie only once the last is dead
 # One goal node hangs on such a floor ("goal"), and arena.goal is the goal of the player's floor, or null. With friends, the player who leads keeps
@@ -12,13 +14,16 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
+const Rig := preload("res://game/rig.gd")
+const Valves := preload("res://game/valves.gd")
 const KINDS := {
 	power = {name = "POWER CUT", tell = "pull the cords of the three generators", shells = ["inside"]},
+	blowout = {name = "BLOW THE RIG", tell = "shut the three red valves", shells = []}, # never by chance
 	drill = {name = "HOLD THE DRILL", tell = "stay in the ring until the drill is through", shells = ["rig"]},
 	marked = {name = "THE MARKED", tell = "only the three with the light count", shells = ["open", "inside", "rig"]},
 }
 const OFTEN := 0.42 # share of the later floors that have a goal, and never two in a row: about one in three. More, and there's hardly a floor left with a bell, a feint or enemies the player threw off
-const STEPS := {power = 2, drill = 3, marked = 3} # tides
+const STEPS := {power = 2, drill = 3, marked = 3, blowout = 3} # tides
 const PULLS := 6 # at the cord of a generator until the generator runs
 const LAST_PULLS := 3 # when you've come back in the dark, and that gives you so many seconds of light
 const LAST := 6.5
@@ -55,18 +60,21 @@ var next_kill := 0.0
 var close := false # a player is at a generator
 var bites := 0 # of the drill, that enemies have noticed
 var purse := 0 # how many more enemies this floor pays for: as many as would have come without a job (issue 59)
+var valves: Valves # on a floor with a derrick
 var spared := false # one enemy is left on purpose, or has been sent
 
 # Which kind a floor has, or "".
 static func of(tower: int, n: int) -> String:
-	return "" if n in Floors.picked else usual(tower, n) # a floor the player chose has a twist already
+	return "blowout" if Floors.plan_of(tower, n) in Rig.DERRICKS else "" if n in Floors.picked else usual(tower, n) # a floor the player chose has a twist already
 
 # And what goal the floor would have, whatever the player chose.
 static func usual(tower: int, n: int) -> String:
-	if n < 4 or n % Arena.BOSS_EVERY == 0 or Floors.hoisted(tower, n):
+	if n < 3 or n % Arena.BOSS_EVERY == 0 or Floors.hoisted(tower, n):
 		return ""
-	if n == 4:
-		return "power"
+	if Floors.usual_plan(tower, n) in Rig.DERRICKS:
+		return "blowout"
+	if n < 5:
+		return "power" if n == 4 else ""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/goal" % [tower, n])
 	var good := KINDS.keys().filter(func(k: String) -> bool: return Floors.shell(tower, n) in KINDS[k].shells)
@@ -85,6 +93,9 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 				taken[at] = Vector2i.ZERO # nothing else goes there
 				spots.append(arena.cell_center(at.x, at.y))
 				generator(spots[-1], rng.randf() * TAU)
+		"blowout":
+			valves = Valves.new()
+			valves.setup(self, plan, taken, rng)
 		"drill":
 			var rig: Dictionary = arena.Rig.of(arena.tower_seed, number)
 			var hole: Rect2i = rig.holes[0]
@@ -106,7 +117,7 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 				best = Vector2i(hole.position.x - 1, hole.get_center().y)
 			spots.append(arena.cell_center(best.x, best.y))
 			ring(spots[0])
-	shares.resize(spots.size() if spots else MARKS)
+	shares.resize(MARKS + int(valves != null) if valves or not spots else spots.size()) # the last share of a blowout is the time until the derrick blows
 	shares.fill(0.0)
 	for each: Array in [rested, heard, turns]:
 		each.resize(shares.size())
@@ -118,6 +129,8 @@ func is_over(dark: bool) -> void:
 	name = "was_goal"
 	done = true
 	old = dark
+	if valves:
+		get_parent().get_node("rig").derrick.is_over(dark)
 	for i in rigs.size():
 		lights[i].hide()
 		rigs[i].get_node("dial").material_override = arena.slate
@@ -274,6 +287,9 @@ func ring(at: Vector3) -> void:
 func block() -> void:
 	for s in spots:
 		var at := Vector2i(floori(s.x / Arena.CELL), floori(s.z / Arena.CELL))
+		if valves and s.y > 1: # up on a walkway, and the floor below is free
+			arena.rig.close(at, 1)
+			continue
 		arena.grid.set_point_solid(at)
 		if arena.rig:
 			arena.rig.close(at)
@@ -305,6 +321,7 @@ func line() -> String:
 	match kind:
 		"power": return "START THE GENERATORS  %d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size()
 		"drill": return "DRILLING. STAY IN THE RING" if close else "GET INTO THE RING"
+		"blowout": return "SHUT THE RED VALVES  %d OF 3 SHUT" % valves.shut() if valves.shut() < Valves.MANY else "GET AWAY FROM THE RIG  %d" % ceili((1 - shares[Valves.MANY]) * Valves.FLEES)
 	return ("KILL THE ONE WITH THE LIGHT  %d OF 3" if marks else "ONE WITH A LIGHT IS COMING  %d OF 3") % gone
 
 # The place the player should go to, or null: [where, what the place is called, how near the player is when the arrow isn't needed].
@@ -313,7 +330,7 @@ func next_place() -> Variant:
 		return null
 	var all := []
 	match kind:
-		"power":
+		"power", "blowout":
 			for i in spots.size():
 				if shares[i] < 1:
 					all.append(to_global(spots[i]) + Vector3.UP * 1.9)
@@ -327,11 +344,14 @@ func next_place() -> Variant:
 	if all.is_empty():
 		return null
 	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(arena.player.position) < b.distance_to(arena.player.position))
-	return [all[0], {power = "GENERATOR", drill = "THE RING", marked = "MARKED"}[kind], 3.4]
+	var what: String = {power = "GENERATOR", drill = "THE RING", marked = "MARKED", blowout = "VALVE"}[kind]
+	if valves and all[0].y > arena.player.position.y + 3.5:
+		what = "VALVE, UP THERE"
+	return [all[0], what, 3.4]
 
 # Which generator you're standing at, or -1.
 func at_cord() -> int:
-	if done and not old or kind != "power" or arena.wave != number or arena.player.down:
+	if done and (not old or valves) or kind not in ["power", "blowout"] or arena.wave != number or arena.player.down:
 		return -1
 	for i in spots.size():
 		var to: Vector3 = to_global(spots[i]) - arena.player.global_position
@@ -340,7 +360,7 @@ func at_cord() -> int:
 	return -1
 
 func prompt() -> String:
-	return "[F] PULL THE CORD" if at_cord() >= 0 else ""
+	return "" if at_cord() < 0 else "[F] TURN THE VALVE" if valves else "[F] PULL THE CORD"
 
 # The player, or a friend.
 func pull(i: int) -> void:
@@ -353,13 +373,20 @@ func pull(i: int) -> void:
 		arena.coop.net.tell("pull", [number, i])
 		return
 	rested[i] = 0.0
-	shares[i] = minf(shares[i] + 1.0 / PULLS + 0.001, 1)
+	shares[i] = minf(shares[i] + 1.0 / (PULLS if not valves else Valves.NOTCHES) + 0.001, 1)
 	if shares[i] >= 1:
+		works(i)
+
+# A generator runs, or a valve is shut.
+func works(i: int) -> void:
+	if not valves:
 		runs(i)
+	elif i < Valves.MANY:
+		valves.shuts(i, clock < 0.5)
 
 func show_line() -> void:
 	if arena.hud.has_method("goal"):
-		arena.hud.goal(line() if not done else "", share())
+		arena.hud.goal(line() if not done else "", share() if not valves else shares.slice(0, Valves.MANY).reduce(func(a: float, b: float) -> float: return a + b) / Valves.MANY if valves.shut() < Valves.MANY else 1 - shares[-1])
 
 func leads() -> bool:
 	return not arena.coop or arena.coop.leads()
@@ -409,18 +436,18 @@ func hear(all: Array, dead: int) -> void:
 		if all[i] is float:
 			var was: float = shares[i]
 			shares[i] = clampf(all[i], 0, 1)
-			if was < 1 and shares[i] >= 1 and kind == "power":
-				runs(i)
+			if was < 1 and shares[i] >= 1 and kind in ["power", "blowout"]:
+				works(i)
 	gone = clampi(dead, 0, MARKS)
 	if share() >= 0.999 and not done:
 		finish()
 
 # For a player who comes in the middle of the goal: how far the goal is, and nothing of what the goal was like.
 func about() -> Array:
-	return [shares, gone, done, float(clock), float(ends), purse]
+	return [shares, gone, done, float(clock), float(ends), purse, arena.rig.derrick.about() if valves else -1.0]
 
 func catch_up(v: Array) -> void:
-	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_INT, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]):
+	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_INT, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT, TYPE_FLOAT]):
 		return
 	purse = clampi(v[5], 0, arena.Coop.MOST)
 	gone = clampi(v[1], 0, MARKS)
@@ -431,6 +458,10 @@ func catch_up(v: Array) -> void:
 			heard[i] = shares[i]
 			if kind == "power" and shares[i] >= 1:
 				is_on(i, true)
+			elif valves and i < Valves.MANY and shares[i] >= 1:
+				valves.shuts(i, true)
+	if valves:
+		arena.rig.derrick.catch_up(v[6])
 	if v[2] and not done: # every enemy that is left is dying at this moment
 		done = true
 		ends = v[4]
@@ -493,6 +524,11 @@ func runs(i: int) -> void:
 	if clock > 0.5: # not one that ran already when you came back to this floor
 		arena.shock.discharge(here + Vector3.UP * SPARK)
 		arena.player.kit.thrown_off(self, i)
+
+func play_blowout(delta: float) -> void:
+	if leads() and valves.shut() == Valves.MANY:
+		shares[Valves.MANY] = minf(shares[Valves.MANY] + delta / Valves.FLEES, 1)
+	valves.step(delta)
 
 func play_drill(delta: float) -> void:
 	var here := to_global(spots[0])
@@ -626,8 +662,10 @@ func finish(quietly := false) -> void:
 		if kind == "power" and arena.shell:
 			arena.shell.cut_power(false)
 		return
-	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "THE DRILL STRUCK BLOOD", marked = "ALL OTHER ENEMIES FALL TOO"}[kind])
-	arena.play({power = "current", drill = "gusher", marked = "reckoning"}[kind])
+	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "THE DRILL STRUCK BLOOD", marked = "ALL OTHER ENEMIES FALL TOO", blowout = "BLOWOUT"}[kind], valves != null)
+	arena.play({power = "current", drill = "gusher", marked = "reckoning", blowout = "crown_break"}[kind])
+	if valves and arena.rig and arena.rig.derrick:
+		arena.rig.derrick.blows()
 	arena.player.shake = maxf(arena.player.shake, 1.0)
 	arena.city.bolt.glow(0.8)
 
@@ -674,7 +712,7 @@ func finish_off(delta: float) -> void:
 
 # Whether the last enemy has been here, and the player has seen what there is to see, before the next floor comes down over the goal.
 func lets_go() -> bool:
-	return done and (spared or ends >= 9) and ends > (5.0 if kind == "drill" else 1.5)
+	return done and (spared or ends >= 9) and ends > (5.0 if kind == "drill" else 1.5) and (not valves or arena.rig == null or arena.rig.derrick.is_down())
 
 # How good one is to be the last: some way off, and in front of you. Less is better.
 func is_near(e: Node3D) -> float:

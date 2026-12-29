@@ -407,7 +407,7 @@ func upstairs() -> void:
 	await frames(30)
 	clear(a)
 	a.alive = 0
-	a.floor_cleared()
+	over_at_once(a)
 	await frames(200) # the floor has come down and is dressed
 	var up: Node3D = a.next
 	var site: Node = a.Mason.site_of(up)

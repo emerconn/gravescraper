@@ -26,6 +26,7 @@ func _initialize() -> void:
 var prints := [] # of the last death
 
 func on(a, p, n: int) -> void:
+	a.tower_seed = no_derrick(a, n)
 	a.go_to_floor(n)
 	a.timer = INF
 	a.to_spawn = 0

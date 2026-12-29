@@ -1028,6 +1028,36 @@ func walls() -> void:
 	await wait(2)
 
 	await breaks_upstairs()
+	await rig_blows()
+
+# Each player shuts a valve, and the derrick falls for both.
+func rig_blows() -> void:
+	if who == 0:
+		a.go_to_floor(8)
+	check(await until(func() -> bool: return a.wave == 8 and a.goal != null and a.goal.valves != null, 10), "both are on a rig with a derrick")
+	a.timer = INF
+	a.to_spawn = 0
+	await wait(1)
+	await all_at("on the rig")
+	a.player.position = a.stairs_foot() - Vector3.UP * 1.5 + Vector3(0, 0, who)
+	for k in a.goal.Valves.NOTCHES:
+		a.goal.pull(who)
+		await wait(0.1)
+	check(await until(func() -> bool: return a.goal.shares[0] >= 1 and a.goal.shares[1] >= 1, 5), "each player shuts a valve, and both see both valves shut")
+	for k in a.goal.Valves.NOTCHES if who == 1 else 0:
+		a.goal.pull(2)
+		await wait(0.1)
+	check(await until(func() -> bool: return a.goal.valves.shut() == 3 and a.rig.derrick.pressure > 0.8, 6), "the third valve is shut, and the pressure climbs for both")
+	check(await until(func() -> bool: return a.goal.done and a.rig.derrick.t >= 0, 14), "the derrick blows for both")
+	check(await until(func() -> bool: return a.rig.derrick.is_down(), 14), "and falls off the tower for both")
+	for k in 60:
+		if a.next:
+			break
+		if who == 0:
+			a.slay_all()
+		await wait(0.5)
+	check(a.next != null and a.level.get_meta("wrecks", []).size() > 0, "and then the next floor comes for both, with a gap in the parapet for both (%d)" % a.level.get_meta("wrecks", []).size())
+	await all_at("the rig is gone")
 
 # The next floor breaks from the stairs, for both, and stays broken when both arrive.
 func breaks_upstairs() -> void:
@@ -3659,6 +3689,7 @@ func tides() -> void:
 	a.timer = INF
 	p.god = true
 	if who == 0:
+		a.tower_seed = no_derrick(a, 3)
 		a.go_to_floor(3)
 	check(await until(func() -> bool: return a.wave == 3, 10), "both are on a rig")
 	a.timer = INF
@@ -3810,6 +3841,7 @@ func called() -> void:
 	a.timer = INF
 	p.god = true
 	if who == 0:
+		a.tower_seed = no_derrick(a, 3)
 		a.go_to_floor(3)
 	check(await until(func() -> bool: return a.wave == 3 and not a.next and a.rush.bell != null and not a.rush.bell.rung, 10), "both are on a floor with a bell")
 	a.timer = INF
@@ -4156,11 +4188,11 @@ func amid() -> void:
 			a.rush.cheat("tide")
 			await until(func() -> bool: return a.rush.dark, 8)
 			a.timer = INF],
-		["the bell", 3, func() -> void:
+		["the bell", plain(6), func() -> void:
 			a.timer = 0.0
 			a.rush.cheat("bell")
 			await wait(1.0)],
-		["a won bell", 3, func() -> void:
+		["a won bell", plain(6), func() -> void:
 			a.timer = 0.0
 			a.to_spawn = 2
 			a.rush.cheat("bell")
@@ -4169,7 +4201,7 @@ func amid() -> void:
 					break
 				a.slay_all()
 				await wait(0.1)],
-		["over the stairs", 3, func() -> void:
+		["over the stairs", plain(6), func() -> void:
 			a.floor_cleared()
 			if not a.rush.above.stay:
 				a.rush.above.begin(3, 4.5, true)
@@ -4226,6 +4258,15 @@ func amid2() -> void:
 			await wait(0.3)
 			a.slay(a.coop.roll.values()[0])
 			await wait(0.3)],
+		["valves on a rig", with_goal("blowout"), func() -> void:
+			for i in 2:
+				for k in a.goal.Valves.NOTCHES:
+					a.goal.pull(i)
+			await wait(0.5)],
+		["a derrick that falls", with_goal("blowout", "vent"), func() -> void: # with crates that don't burn, or the fire goes on while both games are compared
+			a.goal.shares.fill(1.0)
+			await wait(1.5)
+			a.goal.next_kill = INF],
 		["the crane goes", 7, func() -> void:
 			await until(func() -> bool: return a.crane.mood == "goes" and a.crane.t > 2, 9)],
 		["a corner is down", 7, func() -> void:
@@ -4338,9 +4379,9 @@ func plain(n: int) -> int:
 		n += 1
 	return n
 
-func with_goal(what: String) -> int:
+func with_goal(what: String, crate := "") -> int:
 	var n := 6
-	while a_goal(n) != what:
+	while a_goal(n) != what or crate and load("res://game/floors.gd").theme(1, n).crate != crate:
 		n += 1
 	return n
 
@@ -4474,6 +4515,7 @@ func whole_game() -> Dictionary:
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
 		over = [R.above.waiting(), R.above.many], steps = R.above.stepped.duplicate(), night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
+		derrick = [a.rig.derrick.is_down(), a.level.get_meta("wrecks", []).size()] if a.rig and a.rig.derrick else [],
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
