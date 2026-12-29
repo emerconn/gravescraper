@@ -32,7 +32,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 - **All times** are at the top of `arrival.gd`, in seconds of the scene.
 - **The way** (`comes`, `climbs`, `goes`) is a list of places and times from the middle of the tower. `plans` tries each part on both sides and at five heights, and takes the way with the most room between the buildings (`clear`). `every_tower` in the suite checks 59 cities: the first way flew through a wall in three of the cities. Choosing takes 7 ms, because the buildings are sorted into cells.
 - **The streets:** 37 m around the tower, 14 m between other blocks, and the player's own block before the tower is open. The rotor needs 11 m.
-- **Where the player lands** (`finds_spot`): `EDGE` metres from an edge without a lamp post, so the helicopter can stand right outside, with the soldier's face and salute close enough to read. Floor 1 is always open.
+- **Where the player lands** (`finds_spot`): `EDGE` metres from an edge without a lamp post, so the helicopter can stand right outside the parapet (`BESIDE`, or the skids go through the stone), with the soldier's face and salute close enough to read. Floor 1 is always open.
 - **The player on the rope** (`drive`, `show_at`): as in the iron coffin, `player.gd` hands everything over. The player turns around the rope, and the rope stays before the player. The rope feels less than half of the helicopter's turns (`SWAY`), or the player would fly into the walls.
 - **The player's arms are long only while the rope pulls** (`HANGS`), and then the rope is at the player's chest. With the hands over the head all the time the arms hid the city.
 - **The player's eyes go to what there is to see** while the mouse rests (`turns_eyes`). The mouse always wins.

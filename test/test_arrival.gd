@@ -41,6 +41,13 @@ func whole() -> void:
 	await until(a, s.OFF + 1.4)
 	check(s.stage == "waits" and p.is_on_floor() and a.is_roof(p.position) and p.position.distance_to(s.spot) < 2.5, "after a while the player lets go without a key, and stands on the roof (%s from %s)" % [p.position, s.spot])
 	await until(a, s.SIDE + 0.2)
+	var near := 99.0 # the boxes of the helicopter that are lower than the parapet, from the outside of the parapet
+	var hull: MeshInstance3D = s.look.get_child(0)
+	for v: Vector3 in hull.mesh.get_faces():
+		var off: Vector3 = hull.global_transform * v - s.spot
+		if off.y < a.PARAPET_H + 0.05:
+			near = minf(near, off.dot(s.out) - s.EDGE - a.PARAPET_W)
+	check(near > 0.0 and near < 0.8, "the helicopter stands right outside the parapet (%.2f m)" % near)
 	var top := 0.0 # of the helmet, from the floor of the cabin
 	for m: MeshInstance3D in s.look.head.find_children("*", "MeshInstance3D", true, false):
 		for k in 8:
