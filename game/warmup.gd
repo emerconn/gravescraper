@@ -68,6 +68,8 @@ func _ready() -> void:
 	if get_viewport().disable_3d: # the cover goes on the screen first, alone, because the next picture may take half a minute
 		for i in 2:
 			await get_tree().process_frame
+			if not is_inside_tree(): # the next game has begun already
+				return
 		get_viewport().disable_3d = false
 	var all := Node3D.new()
 	all.position.z = -1
@@ -260,6 +262,8 @@ func _ready() -> void:
 		arena.city.rain.due = 0.0 # the rain's picture from above shows everything, too
 		for i in 2:
 			await get_tree().process_frame
+			if not is_inside_tree(): # the next game has begun already
+				return
 	all.position.z = -1
 	var torch := SpotLight3D.new() # the flashlight on a gun is the only spotlight there is. The first one stopped the game for up to a second, when the player bought the flashlight
 	torch.spot_range = 90
@@ -272,6 +276,8 @@ func _ready() -> void:
 		arena.player.flash_mesh.visible = lamps_on
 		for i in 2:
 			await get_tree().process_frame
+			if not is_inside_tree(): # the next game has begun already
+				return
 	arena.player.flash_mesh.visible = false
 	torch.queue_free()
 	all.queue_free()
@@ -281,6 +287,8 @@ func _ready() -> void:
 	arena.loaded = true
 	for i in 2: # without all that
 		await get_tree().process_frame
+		if not is_inside_tree(): # the next game has begun already
+			return
 	Guns.make_ahead()
 	if is_instance_valid(Arena.veil):
 		var fades := Arena.veil.create_tween()

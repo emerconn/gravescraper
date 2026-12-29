@@ -538,7 +538,7 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 # No piece of the door stays standing in the doorway, where the piece would look like half a door.
 func tip_over(planks: Array[RigidBody3D], way: Vector3) -> void:
 	for b in planks:
-		if is_instance_valid(b) and maxf(absf(b.basis.y.y), absf(b.basis.x.y)) > 0.4:
+		if is_instance_valid(b) and b.is_inside_tree() and maxf(absf(b.basis.y.y), absf(b.basis.x.y)) > 0.4:
 			b.sleeping = false
 			var end := b.basis.y if absf(b.basis.y.y) > absf(b.basis.x.y) else b.basis.x
 			b.apply_impulse((way * 2.4 + Vector3(randfn(0, 1), 0.6, randfn(0, 1))) * b.mass, end * signf(end.y) * 0.45)

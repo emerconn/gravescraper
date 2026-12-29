@@ -913,6 +913,12 @@ func back_to_normal(also := false) -> void:
 		print("   MANY nodes in the game: ", a.game.get_child_count())
 	left_behind("after a minute")
 
+# Whether the player stands free and has a way to the stairs, and only the bot doesn't get there.
+func wanders(n: int) -> bool:
+	var way: Array = a.path(p.position, stairs_foot(a, n))
+	var free := range(16).filter(func(k: int) -> bool: return not p.test_move(p.global_transform.translated(Vector3.UP * 0.05), Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16) * 1.5))
+	return way.size() > 0 and way[-1] == a.cell_of(stairs_foot(a, n)) and free.size() >= 8
+
 func climbs() -> void:
 	if a.over or not a.next:
 		return
@@ -928,6 +934,9 @@ func climbs() -> void:
 		if a.over:
 			return
 		if a.rig and p.position.y < a.level.position.y - 1 and p.is_on_floor() and p.holds.now().all(func(h: String) -> bool: return h in FINE): # the bot doesn't know what a ramp is. The `rig` suite does
+			p.position = stairs_foot(a, n) + Vector3.UP * (a.level.position.y + 0.1)
+		if clock - from == 60 * 60 and wanders(n): # between two ways of the same length the bot turns round and round
+			note("PUT AT THE STAIRS")
 			p.position = stairs_foot(a, n) + Vector3.UP * (a.level.position.y + 0.1)
 		if clock - from > 60 * 100:
 			var against := range(p.get_slide_collision_count()).map(func(k: int) -> String:
