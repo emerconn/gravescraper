@@ -260,6 +260,7 @@ func knock(message: PackedByteArray, secret := "") -> Wire.Line:
 		line.say(message)
 	elif message:
 		line.peer.send(0, message, ENetPacketPeer.FLAG_RELIABLE)
+		line.socket.flush() # or the message waits here until the line is asked for news
 	return line
 
 # One more player, who is nothing but a line.
@@ -324,7 +325,9 @@ func hosts() -> void:
 		first = room.seal.locks(first, room.seal.stamp) # as the stranger has recorded the message on the way
 		var real: Wire.Line = await knock(first)
 		var is_in := func() -> bool: return room.players().any(func(g: Host.Guest) -> bool: return g.me == "dddddddddd")
-		check(await until(is_in, 2), "a friend comes in")
+		check(await until(func() -> bool:
+			real.hears()
+			return is_in.call(), 2), "a friend comes in")
 		var thief: Wire.Line = await knock(first)
 		check(await until(func() -> bool:
 			real.hears()
