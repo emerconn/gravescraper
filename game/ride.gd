@@ -194,8 +194,9 @@ func calms_down() -> void:
 
 # --- For holds.gd ---
 
+# A brute that has been switched off lies under the slab (slab.gd).
 func still() -> bool:
-	return is_instance_valid(beast) and not beast.is_queued_for_deletion() and arena.level == level and (beast.clutch == self or how == "slides" and not beast.parts.is_empty())
+	return is_instance_valid(beast) and not beast.is_queued_for_deletion() and beast.process_mode != Node.PROCESS_MODE_DISABLED and arena.level == level and (beast.clutch == self or how == "slides" and not beast.parts.is_empty())
 
 # The strongest thing first, and one thing at a time.
 func says() -> String:
@@ -263,6 +264,8 @@ func let_go(dropped := true) -> void:
 	me.holds.end("ride")
 	me.collision_mask = me.MEETS
 	me.velocity = going * 0.5
+	if how != "slides": # a low ceiling pushes the player down between the brute's shoulders, and the boots into the floor
+		me.position.y = maxf(me.position.y, place.origin.y + 0.05)
 	me.edge.yours()
 	saddle.goes()
 	if how != "alone":
