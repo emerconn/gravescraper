@@ -884,12 +884,14 @@ func which_target(a, p) -> void:
 	check(held(p, e) and p.holds.on.throat.by_leg and e.position.y > p.position.y + 1.2, "a bloated one you have by the leg")
 	crowd = [dummy(a, p.position - p.basis.z * 6)]
 	await tap("melee")
-	await until(func() -> bool: return not is_instance_valid(e) or e.burst_open, 2.0)
+	var number: int = e.get_instance_id() # a function that keeps a freed enemy is an error in the log
+	await until(func() -> bool: return not is_instance_id_valid(number) or instance_from_id(number).burst_open, 2.0)
 	await frames(60)
 	check(not is_instance_valid(e) and crowd[0].health < 100000 and p.health == 100, "you throw the floater, and the floater bursts over the crowd")
 	you(a, p)
 	e = await hold(a, p, "floater", 70)
-	check(await until(func() -> bool: return not is_instance_valid(e), 5.0) and not p.holds.has("throat"), "hold on to the floater, and the floater bursts over you")
+	number = e.get_instance_id()
+	check(await until(func() -> bool: return not is_instance_id_valid(number), 5.0) and not p.holds.has("throat"), "hold on to the floater, and the floater bursts over you")
 	await frames(90)
 	check(p.health < 100, "which hurts (%d)" % p.health)
 	for d in a.game.get_children():

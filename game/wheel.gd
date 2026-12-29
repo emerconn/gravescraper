@@ -198,6 +198,7 @@ func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
 # --- Where every part of the wheel is ---
 
 const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+const NOWHERE := Transform3D(Basis.IDENTITY, Vector3(0, -1e4, 0)) # for what shots meet, when the wing is gone: physics can't have a body without a size, and says so in every step
 
 func is_there(n: int) -> bool:
 	return not pieces[knot(n)].has("gone")
@@ -248,7 +249,7 @@ func place() -> void:
 	place_arms(b, knots, snake)
 	for s: Array in shapes:
 		var on: Transform3D = pieces[s[1]].node.transform
-		s[0].global_transform = Transform3D(on.basis.orthonormalized(), on.origin)
+		s[0].global_transform = Transform3D(on.basis.orthonormalized(), on.origin) if on != HIDDEN else NOWHERE
 	lamp.position = eye_at - eye_basis.z * 2.3
 	lamp.light_energy = 1.2 + lids * (3.0 if not burns else 5.0)
 	ray.visible = burns

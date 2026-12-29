@@ -437,6 +437,7 @@ func hosts() -> void:
 	check(await until(func() -> bool: return a.coop.net.is_in() and a.coop.mates.size() == 1 and not a.coop.waiting, 25), "with the same version the player comes in")
 	await all_at("the same version")
 	# Nonsense
+	Engine.print_error_messages = false # the engine says that the nonsense is nonsense, and the log of a good run shows no errors
 	if who == 1:
 		var bad := extra()
 		check(await lines_until([bad], func() -> bool: return bad.is_in(), 5), "one more player comes in")
@@ -452,6 +453,7 @@ func hosts() -> void:
 		Host.us.out.append("127.0.0.1") # which the room never does alone, because the host's game comes from there too
 		await all_at("listed")
 	await all_at("nonsense")
+	Engine.print_error_messages = true
 	check(await until(func() -> bool: return a.coop.net.lost < 0 and a.coop.mates.size() == 1 and a.coop.net.here.values().min() == 1, 5), "and the two are together as before, with the host in the lead")
 	# The host leaves, whose gun is in the press, who looks at a gargoyle and has the other player in the air, when both fall
 	if who == 0:
@@ -1673,7 +1675,8 @@ func shows() -> void:
 	await all_at("mech seen")
 	if who == 0:
 		suit.go_critical()
-		check(await until(func() -> bool: return not is_instance_valid(suit), 15), "the iron coffin goes up")
+		var number: int = suit.get_instance_id() # a function that keeps a freed coffin is an error in the log
+		check(await until(func() -> bool: return not is_instance_id_valid(number), 15), "the iron coffin goes up")
 		p.position = Vector3(10, 0, 16)
 		p.velocity = Vector3.ZERO
 		p.rotation.y = 0

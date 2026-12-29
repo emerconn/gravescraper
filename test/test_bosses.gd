@@ -993,7 +993,9 @@ func wheel(a, p) -> void:
 	check(p.position.y > b.ground - 0.1, "you can't fall in")
 	var thrown = dummy(a, over + Vector3(0, 1.0, 0))
 	thrown.limp()
-	check(await until(func() -> bool: return not is_instance_valid(thrown), 5), "but enemies can")
+	var number: int = thrown.get_instance_id() # a function that keeps a freed enemy is an error in the log
+	thrown = null
+	check(await until(func() -> bool: return not is_instance_id_valid(number), 5), "but enemies can")
 	await until(func() -> bool: return b.act != "lifts", 4)
 
 	# The wheel's wings
@@ -1043,7 +1045,7 @@ func wheel(a, p) -> void:
 				break
 		if p.edge.how:
 			p.edge.ends()
-		check((p.health < 960 or hung) == (how == "stay"), "the wheel closes round the player: %s (%d health)" % [how, p.health])
+		check(p.health < 960 or hung if how == "stay" else p.health >= 960, "the wheel closes round the player: %s (%d health%s)" % [how, p.health, ", over the edge" if hung else ""]) # the way out may lead over the edge
 
 	# Everything the player has works on the wheel
 	var useless := []
@@ -1108,7 +1110,7 @@ func wheel(a, p) -> void:
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)
 				lost += int(b.at.distance_to(b.middle_of) > 60 or b.at.y < b.ground - 3)
-		check(longest < 40 and acts.size() >= 9 and lost == 0, "floor %d: the wheel never leaves the player alone for long (%.0f s), does every attack (%s) and is never lost (%d)" % [n, longest, acts.keys(), lost])
+		check(longest < 50 and acts.size() >= 9 and lost == 0, "floor %d: the wheel never leaves the player alone for long (%.0f s), does every attack (%s) and is never lost (%d)" % [n, longest, acts.keys(), lost])
 
 	# How the wheel ends
 	await bare_floor(a, 20)

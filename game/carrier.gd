@@ -265,18 +265,20 @@ func cook(id: int, at: Vector3, on: Node3D, told := false) -> void:
 	c.rng.seed = id
 	if on and on.gear:
 		on.gear.cooks = true
+	var number := on.get_instance_id() if on else 0 # by number, because the soldier may be gone by then
 	c.ends = func() -> void:
 		cooking.erase(id)
-		if is_instance_valid(on) and on.gear and not told: # the soldier died of the fire, and half of the belts is left
-			var where: Vector3 = on.middle() if not on.parts else on.parts[0].position
-			on.gear.takes_off()
-			if on.health > 0:
-				on.kick = Vector3(randfn(0, 3), 6, randfn(0, 3))
-				on.doomed = true
-				on.spared = 0
-				on.hurt(maxi(on.health, 1) * 3)
-				if on.health <= 0 and not on.burst and on.rising <= 0:
-					on.blow_apart(0.9)
+		var soldier: Variant = instance_from_id(number)
+		if is_instance_valid(soldier) and soldier.gear and not told: # the soldier died of the fire, and half of the belts is left
+			var where: Vector3 = soldier.middle() if not soldier.parts else soldier.parts[0].position
+			soldier.gear.takes_off()
+			if soldier.health > 0:
+				soldier.kick = Vector3(randfn(0, 3), 6, randfn(0, 3))
+				soldier.doomed = true
+				soldier.spared = 0
+				soldier.hurt(maxi(soldier.health, 1) * 3)
+				if soldier.health <= 0 and not soldier.burst and soldier.rising <= 0:
+					soldier.blow_apart(0.9)
 			arena.explode(where, 2.4, "airburst")
 			if not arena.ways.off_edge(where):
 				lays("ammo", Transform3D(Basis(), where), Vector3.UP * 2, 1, id)
