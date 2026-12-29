@@ -421,6 +421,9 @@ func upstairs() -> void:
 	# Near the top of the stairs, with the eyes over the next floor
 	var well: Rect2 = a.stairwell(3)
 	var stand := Vector3(well.get_center().x, y - 0.4, well.get_center().y)
+	var pane: Vector3 = s.panes[0].at - s.panes[0].out * 2
+	a.blast(pane + Vector3.UP * (y - a.FLOOR_H - pane.y + 1.0), 6.5, 100)
+	check(s.panes.all(func(q: Dictionary) -> bool: return not q.broken) and s.doors.values().all(func(q: Dictionary) -> bool: return not q.broken), "an explosion down here breaks no glass and no door through the stone")
 	var shoots := func(at: Vector3, most: int, done: Callable) -> int:
 		for k in most:
 			p.position = stand

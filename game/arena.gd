@@ -1571,10 +1571,10 @@ func near(at: Vector3, reach: float, group := "enemies") -> Array:
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") -> void:
 	if damage >= 50:
-		if shell and not upstairs(at):
-			shell.shock(at, reach)
-		if next and is_up():
+		if upstairs(at): # never through the stone between two floors
 			up_there("shell", "shock", [at, reach])
+		elif shell:
+			shell.shock(at, reach)
 	if haunt:
 		haunt.blasted(at, reach)
 	debt.blast(at, reach)
