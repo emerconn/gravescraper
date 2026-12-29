@@ -5,7 +5,7 @@
 	"compatibility_date": "2026-12-01",
 	"workers_dev": true,
 	"preview_urls": false,
-	"observability": {"enabled": false}, // no log, so no address is ever written down
+	"observability": {"logs": {"enabled": true, "invocation_logs": true}}, // the user wants the logs (2026-12-29). Each line has the address that a game came from, and Cloudflare keeps the lines for some days
 	"send_metrics": false,
 	"durable_objects": {"bindings": [{"name": "ROOMS", "class_name": "Room"}]},
 	"migrations": [{"tag": "v1", "new_sqlite_classes": ["Room"]}], // the only kind the free plan has. Nothing is ever stored

@@ -2,7 +2,7 @@
 // (game/meet.gd). No word of the fight ever goes through here.
 // The host keeps one line open (/host/<room>), and a guest comes for a few seconds (/guest/<room>). The room is a number that only players with the code can
 // work out. What the two write is sealed with the code, so the meeting point can't read a letter, and passes each letter on: from a guest to the host with the guest's
-// number in front, and from the host to the guest whose number stands in front. Nothing is stored, nothing is logged.
+// number in front, and from the host to the guest whose number stands in front. Nothing is stored here. Cloudflare logs each request (wrangler.jsonc).
 // While nobody writes, the room sleeps and costs nothing, also with the host's line open.
 import {DurableObject} from 'cloudflare:workers';
 
