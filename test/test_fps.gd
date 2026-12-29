@@ -4027,6 +4027,8 @@ func gargoyles() -> void:
 		while is_instance_valid(g) and g.health > 0 and shots < 150: # the nail gun and the minigun have small shots
 			climbs_up.call()
 			await goes_after(a, p, g.parts[0].position if g.parts else g.chest()) # a shotgun throws the gargoyle 20 metres away, or behind a wall
+			if not is_instance_valid(g): # dead on the way there
+				break
 			if id == "scythe": # that takes one at your feet
 				g.be("ground")
 				g.stay = 9
