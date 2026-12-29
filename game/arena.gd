@@ -66,6 +66,7 @@ const Pools := preload("res://game/pools.gd")
 const Bounce := preload("res://game/bounce.gd")
 const Mirror := preload("res://game/mirror.gd")
 const Holes := preload("res://game/holes.gd")
+const Clings := preload("res://game/clings.gd")
 const Horde := preload("res://game/horde.gd")
 const Album := preload("res://game/album.gd")
 const Warmup := preload("res://game/warmup.gd")
@@ -211,6 +212,7 @@ var bounce := Bounce.new(self) # the light that bounces there
 var mirror := Mirror.new(self) # what puddles mirror
 var breaks := Breaks.new(self) # what flies apart
 var holes := Holes.new(self) # what is gone from the walls
+var clings := Clings.new(self) # and what goes with the walls
 var blaze := Blaze.new() # and what burns
 var horde := Horde.new() # thousands of zombies on the outside of the tower
 var album := Album.new() # photographs of the best moments, for the player's grave
@@ -665,6 +667,7 @@ func _physics_process(delta: float) -> void:
 	bounce.step(delta)
 	mirror.step(delta)
 	holes.step()
+	clings.step()
 	blaze.step(delta)
 	if coop:
 		coop.step(delta)
@@ -979,6 +982,7 @@ func settle_in(floor_number: int) -> void:
 	pools.moves_in()
 	bounce.moves_in(floor_number)
 	holes.moves_in()
+	clings.moves_in()
 	blaze.moves_in()
 	horde.ends()
 	clots.moves_in()

@@ -8,8 +8,9 @@ const Arena := preload("res://game/arena.gd")
 const Bits := preload("res://game/bits.gd")
 const MOST := 262144 # blocks. The newest take the places of the oldest
 const SPRAYS := 32 # in one frame. More wait for the next frame
-const BOXES := 2048 # that a floor is made of
-const IN_CELL := 31 # boxes that the chip looks at in one cell of 2 m
+const BOXES := 4096 # that a floor is made of
+const IN_CELL := 95 # boxes that the chip looks at in one cell of 2 m
+const CELLS := 4 # walls and crates in one frame, whose looks are worked out for the chip
 const WORN := 24 # heads and chests that get bloody
 const NEAR := 14.0 # metres to an enemy who gets bloody
 const LOOKS := 1.5 # seconds from one look at what the floor is made of to the next
@@ -22,7 +23,7 @@ struct Block {
 	vec4 how; // when the block came out, since when the block is there, until when the block hangs there, dice
 	vec4 along; // which way the trace goes, and how long the trace is
 };
-struct Box { vec4 middle, x, y, z; }; // and the kind of thing: 0 solid, 1 a grating, 2 a railing. Each way ends with half of how long the box is that way
+struct Box { vec4 middle, x, y, z; }; // and the kind of thing: 0 solid, 1 a grating, 2 a railing, from 8 on a part of a wall or a crate, and which cell. Each way ends with half of how long the box is that way
 struct Spray { vec4 at, way, across, about; }; // the first block, how many, how flat, and [how wide, how big, dice]
 layout(set = 0, binding = 0, std430) restrict buffer A { Block blocks[]; };
 layout(set = 0, binding = 1, std430) restrict readonly buffer B {
@@ -40,6 +41,8 @@ layout(set = 0, binding = 3, std430) restrict buffer D { uint cells[]; }; // for
 layout(set = 0, binding = 4, std430) restrict writeonly buffer E { vec4 seen[]; };
 layout(set = 0, binding = 5, std430) restrict buffer F { uint draws[]; };
 layout(set = 1, binding = 0) uniform sampler2D pool; // the blood on the floor (pools.gd)
+layout(set = 1, binding = 1) uniform sampler2D gone; // the blocks that are gone from walls and crates, and which cell has which place there (holes.gd)
+layout(set = 1, binding = 2) uniform sampler2D slots;
 layout(push_constant) uniform G { uvec4 job; };
 const float BLOCKS = 32.0; // to a metre, as in paint.gd
 const float GONE = 0.0, FLIES = 1.0, SLIDES = 2.0, LIES = 3.0, HANGS = 4.0, RIDES = 5.0; // on an enemy: then all places are the places on that enemy's head or chest
@@ -56,11 +59,22 @@ uint cell_of(vec3 p) {
 	return uint(c.y * 64 + c.x) * uint(IN_CELL + 1);
 }
 vec3 inside_of(Box b, vec3 v) { return vec3(dot(v, b.x.xyz), dot(v, b.y.xyz), dot(v, b.z.xyz)); }
+bool is_gone(Box b, vec3 p) { // a hole in the wall (block_at in paint.gd)
+	if (b.middle.w < 7.5) { return false; }
+	int id = int(b.middle.w) - 8;
+	ivec2 cell = ivec2(id & 63, id >> 6);
+	int s = int(texelFetch(slots, cell, 0).r * 255.0 + 0.5) - 2;
+	if (s < 0) { return false; }
+	vec2 corner = (vec2(cell) + 64.0 * round((b.middle.xz * 0.5 - 0.5 - vec2(cell)) / 64.0)) * 2.0;
+	ivec3 k = ivec3(clamp((p - vec3(corner.x, 0.0, corner.y)) * 4.0, vec3(0.0), vec3(7.99, 15.99, 7.99)));
+	return texelFetch(gone, ivec2((s & 15) * 64 + k.x + 8 * k.z, (s >> 4) * 16 + k.y), 0).r > 0.5;
+}
+bool is_in(Box b, vec3 p) { return all(lessThan(abs(inside_of(b, p - b.middle.xyz)), vec3(b.x.w, b.y.w, b.z.w) + 0.005)); }
 bool is_solid(vec3 p) {
 	uint c = cell_of(p);
 	for (uint k = 1u; k <= cells[c]; k++) {
 		Box b = boxes[cells[c + k]];
-		if (all(lessThan(abs(inside_of(b, p - b.middle.xyz)), vec3(b.x.w, b.y.w, b.z.w) + 0.005))) { return true; }
+		if (is_in(b, p) && !is_gone(b, p)) { return true; }
 	}
 	return false;
 }
@@ -80,13 +94,22 @@ float meets(vec3 p, vec3 go, out vec3 normal, out int which) {
 	for (uint k = 1u; k <= cells[c]; k++) {
 		Box b = boxes[cells[c + k]];
 		float t = enters(b, p, go, n);
+		if (b.middle.w > 7.5) {
+			if (t < 2.0) {
+				if (is_gone(b, p + go * t - n * 0.01)) { continue; } // into the hole
+			} else if (is_in(b, p + go) && is_gone(b, p) && !is_gone(b, p + go)) { // and against a block in there
+				vec3 a = floor(p * 4.0), d = abs(floor((p + go) * 4.0) - a) * abs(go);
+				n = d.x >= d.y && d.x >= d.z ? vec3(-sign(go.x), 0.0, 0.0) : d.y >= d.z ? vec3(0.0, -sign(go.y), 0.0) : vec3(0.0, 0.0, -sign(go.z));
+				t = clamp(dot(abs(n), ((a + step(vec3(0.0), go)) * 0.25 - p) / (go + vec3(1e-6))), 0.0, 0.999);
+			}
+		}
 		if (t >= best) { continue; }
 		if (b.middle.w == 1.0 && abs(n.y) > 0.99) { // a grating is bars, too: every quarter metre, across in every other cell (`grating` in rig.gd)
 			vec2 q = (p + go * t).xz;
 			ivec2 in_cell = ivec2(floor(q * 0.5));
 			if (abs(fract(((in_cell.x + in_cell.y) % 2 == 0 ? q.y : q.x) * 4.0) - 0.5) > 0.26) { continue; }
 		}
-		if (b.middle.w > 1.5) { // a railing is three bars, and air in between
+		if (b.middle.w == 2.0) { // a railing is three bars, and air in between
 			float high = dot(p + go * t - b.middle.xyz, b.y.xyz) + b.y.w;
 			if (high > 0.17 && abs(high - 0.5) > 0.04 && high < b.y.w * 2.0 - 0.05) { continue; }
 		}
@@ -158,7 +181,7 @@ void moves(uint i, inout Block o) {
 			o.how.y = now.x;
 			o.how.z = 1e9;
 			o.along = vec4(length(slips) > 0.1 ? -normalize(slips) : normalize(cross(n, vec3(0.3, 0.2, 0.9))), min(length(slips) * 0.03 * dice.x, 0.3)); // what comes in at a slant is a streak
-			float kind = boxes[which].middle.w;
+			float kind = boxes[which].middle.w > 7.5 ? 0.0 : boxes[which].middle.w;
 			if (kind > 1.5 || up < -0.5) {
 				o.way.w = dice.y < 0.7 ? HANGS : LIES;
 				o.how.z = o.way.w == HANGS ? now.x + 0.4 - log(dice.z + 0.02) * 4.0 : 1e9;
@@ -349,7 +372,9 @@ var next := 0 # block
 var used := 0 # blocks so far, MOST at most
 var waiting := [] # sprays: [where, way, across, how flat, how wide, how big, how many]
 var boxes := PackedFloat32Array() # what the floor is made of
-var shapes := [] # and which shapes of the floor the boxes came from
+var shapes := [] # and which shapes and walls of the floor the boxes came from
+var packed := {} # what the chip is told about each shape, wall and crate
+var skinned := false # every wall and crate is in there, as the player sees the wall and the crate
 var due := 0.0
 var blast := Vector4.ZERO # an explosion that throws the blood about: where, and how far the explosion reaches
 var worn := [] # [enemy, head or chest, half the size, number]
@@ -443,6 +468,8 @@ func moves_in() -> void:
 	used = 0
 	waiting.clear()
 	shapes.clear()
+	packed.clear()
+	skinned = false
 	worn.clear()
 	due = 0.0
 	asks = 0.0
@@ -451,29 +478,65 @@ func moves_in() -> void:
 func pour(at: Vector3, way: Vector3, many: int, wide: float, size := 0.045, across := Vector3.ZERO, flat := 1.0) -> void:
 	waiting.append([at, way, across if across else way.cross(Vector3.UP) + Vector3.RIGHT * 0.01, flat, wide, size, many])
 
-# What the floor is made of. The chip hears of the floor only when something has changed: a crate broke, a door opened.
+# What the floor is made of. The chip hears of the floor only when something has changed: a crate broke, a door opened. A wall or a crate is what the player sees of the wall and the crate
+# (clings.gd), and not the solid box: the solid box of a pew is mostly air. Holes need no message: the chip has the picture of the holes.
 func looks() -> void:
-	var all: Array = arena.level.find_children("*", "CollisionShape3D", true, false).filter(func(s: CollisionShape3D) -> bool: return not s.disabled and s.get_parent() is StaticBody3D and s.get_parent().collision_layer in KINDS)
-	if all == shapes:
+	var walls: Array = arena.map.keys().filter(func(cell: Vector2i) -> bool: return arena.map[cell] in ["#", "c"] and cell in packed) if skinned else []
+	var ground: Node = arena.level.get_node_or_null("solid%d" % Arena.WORLD)
+	var all: Array = arena.level.find_children("*", "CollisionShape3D", true, false).filter(func(s: CollisionShape3D) -> bool:
+		var on: Node = s.get_parent()
+		return not s.disabled and on is StaticBody3D and on.collision_layer in KINDS and not (skinned and (on.get_parent() == arena.holes.holder or on == ground and arena.holes.is_wall(s))))
+	var stands: Array = arena.get_tree().get_nodes_in_group("shops").map(func(s: Node3D) -> Vector3: return s.global_position) # the stands come up out of the floor
+	if all + walls + stands == shapes:
 		return
-	shapes = all
+	shapes = all + walls + stands
 	sent = false
 	boxes.clear()
-	for s: CollisionShape3D in all.slice(0, BOXES):
-		var place: Transform3D = arena.level.global_transform.affine_inverse() * s.global_transform
-		var half := Vector3.ZERO
-		if s.shape is BoxShape3D:
-			half = s.shape.size / 2
-		elif s.shape is ConvexPolygonShape3D:
-			var plank := slant(s.shape.points)
-			place *= plank[0]
-			half = plank[1]
-		else:
-			continue
-		boxes.append_array([place.origin.x, place.origin.y, place.origin.z, KINDS[s.get_parent().collision_layer]])
-		for k in 3:
-			var way := place.basis[k].normalized()
-			boxes.append_array([way.x, way.y, way.z, half[k]])
+	for s: CollisionShape3D in all:
+		var stays: bool = s.get_parent() == ground
+		if not stays or s not in packed:
+			packed[s] = told(s)
+		boxes.append_array(packed[s])
+	for cell: Vector2i in walls:
+		boxes.append_array(packed[cell])
+	boxes.resize(mini(boxes.size(), BOXES * 16))
+
+func told(s: CollisionShape3D) -> PackedFloat32Array:
+	var place: Transform3D = arena.level.global_transform.affine_inverse() * s.global_transform
+	if s.shape is BoxShape3D:
+		return as_numbers(place, s.shape.size / 2, KINDS[s.get_parent().collision_layer])
+	if s.get_parent().has_meta("steps"): # the stairs: a smooth ramp, and the player sees steps
+		var all := PackedFloat32Array()
+		for step: Array in arena.clings.steps(s.get_parent()):
+			all.append_array(as_numbers(step[2], step[1], 0.0))
+		return all
+	if s.shape is ConvexPolygonShape3D:
+		var plank := slant(s.shape.points)
+		return as_numbers(place * plank[0], plank[1], KINDS[s.get_parent().collision_layer])
+	return PackedFloat32Array()
+
+static func as_numbers(place: Transform3D, half: Vector3, kind: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array([place.origin.x, place.origin.y, place.origin.z, kind])
+	for k in 3:
+		var way := place.basis[k].normalized()
+		out.append_array([way.x, way.y, way.z, half[k]])
+	return out
+
+# A few walls and crates in each frame, once the floor is dressed. Until then blood lands on the solid boxes.
+func learns() -> void:
+	if skinned or not arena.level.has_meta("dressed"):
+		return
+	var left := CELLS
+	for cell: Vector2i in arena.map:
+		if arena.map[cell] in ["#", "c"] and cell not in packed:
+			packed[cell] = PackedFloat32Array()
+			for b: Array in arena.clings.skin(cell):
+				packed[cell].append_array(as_numbers(b[2], b[1], 8 + posmod(cell.x, 64) + 64 * posmod(cell.y, 64)))
+			left -= 1
+			if left == 0:
+				return
+	skinned = true
+	due = 0.0
 
 # The box that a ramp or a ramp's railing nearly is: [where, half the size].
 static func slant(points: PackedVector3Array) -> Array:
@@ -538,6 +601,7 @@ func _process(delta: float) -> void:
 	var dt := 0.0 if get_tree().paused else minf(delta, 0.05)
 	clock += dt
 	frames += 1
+	learns()
 	due -= dt
 	if due <= 0:
 		due = LOOKS
@@ -573,22 +637,26 @@ func _process(delta: float) -> void:
 	for side: Plane in eye.get_frustum().slice(2):
 		top.append_array([side.normal.x, side.normal.y, side.normal.z, side.d - side.normal.dot(here)])
 	top.append_array(bodies(here))
-	RenderingServer.call_on_render_thread(works.bind((top + head).to_byte_array(), many, used, PackedByteArray() if sent else boxes.to_byte_array(), arena.pools.pictures[0].get_rid() if arena.pools.pictures else RID()))
+	RenderingServer.call_on_render_thread(works.bind((top + head).to_byte_array(), many, used, PackedByteArray() if sent else boxes.to_byte_array(), [arena.pools.pictures[0].get_rid() if arena.pools.pictures else RID(), arena.holes.blocks_shown.get_rid(), arena.holes.plan_shown.get_rid()]))
 	sent = true
 
-func works(frame: PackedByteArray, many: int, all: int, made_of: PackedByteArray, pool: RID) -> void:
+func works(frame: PackedByteArray, many: int, all: int, made_of: PackedByteArray, pictures: Array) -> void:
 	chip.buffer_update(parts.frame, 0, frame.size(), frame)
 	chip.buffer_clear(parts.command, 4, 4)
 	if made_of:
 		chip.buffer_update(parts.boxes, 0, made_of.size(), made_of)
-	var wet := RDUniform.new()
-	wet.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-	wet.add_id(parts.smooth)
-	wet.add_id(RenderingServer.texture_get_rd_texture(pool) if pool else parts.dry)
+	var seen: Array[RDUniform] = []
+	for picture: RID in pictures:
+		var one := RDUniform.new()
+		one.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		one.binding = seen.size()
+		one.add_id(parts.smooth)
+		one.add_id(RenderingServer.texture_get_rd_texture(picture) if picture else parts.dry)
+		seen.append(one)
 	var list := chip.compute_list_begin()
 	chip.compute_list_bind_compute_pipeline(list, parts.line)
 	chip.compute_list_bind_uniform_set(list, parts.with, 0)
-	chip.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(parts.shader, 1, [wet]), 1)
+	chip.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(parts.shader, 1, seen), 1)
 	for job: Array in [[0, 4096 if made_of else 0], [1, many], [2, all]]: # sort the boxes, throw what is new, move and show everything
 		if job[1]:
 			chip.compute_list_set_push_constant(list, PackedInt32Array([job[0], 0, 0, 0]).to_byte_array(), 16)

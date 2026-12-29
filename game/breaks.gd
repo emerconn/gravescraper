@@ -17,7 +17,7 @@ func _init(from: Arena) -> void:
 	arena = from
 
 func break_crate(at: Vector2i, way: Vector3) -> void:
-	arena.holes.clears(at)
+	arena.holes.clears(at, way if way else Vector3.UP)
 	arena.map[at] = "."
 	arena.grid.set_point_solid(at, false)
 	if arena.rig:
@@ -71,7 +71,8 @@ func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float, dark :=
 # What was on a crate that broke: the stains go with the crate, and whatever lay on, leant on or stuck in the crate comes down.
 # ways: where another wall can still hold up a zombie who's nailed there, and skip: what doesn't count, because the wall or crate is going.
 func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.position.y, ways: Array = Floors.WAYS, skip := []) -> void:
-	arena.stains.wipe(crate)
+	arena.stains.sheds(crate, way)
+	arena.brass.drops(crate)
 	var past: Array[RID] = []
 	past.assign(skip)
 	var about := PhysicsShapeQueryParameters3D.new()
@@ -95,12 +96,16 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 		var tip: Vector3 = arrow.global_position
 		if arrow.stuck_in or crate.intersects_segment(tip, tip + arrow.global_basis.z * 0.3) == null:
 			continue
-		if arrow.chained():
-			arrow.chain.snap(0 if arrow == arrow.chain.ends[0] else Chain.POINTS)
-		var fall: Tween = arrow.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		var time := sqrt(maxf(tip.y - down_to, 0) / 4.9)
-		fall.tween_property(arrow, "global_position:y", down_to + 0.03, time)
-		fall.tween_property(arrow, "rotation:x", 0.0, time)
+		drops(arrow, down_to)
+
+# An arrow has nothing to stick in any more.
+func drops(arrow: Node3D, down_to: float) -> void:
+	if arrow.chained():
+		arrow.chain.snap(0 if arrow == arrow.chain.ends[0] else Chain.POINTS)
+	var fall := arrow.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var time := sqrt(maxf(arrow.global_position.y - down_to, 0) / 4.9)
+	fall.tween_property(arrow, "global_position:y", down_to + 0.03, time)
+	fall.tween_property(arrow, "rotation:x", 0.0, time)
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func show_blast(at: Vector3, reach: float, sound: String) -> void:

@@ -61,12 +61,13 @@ func lit(color: String, power := 2.0) -> Material:
 const GLASS := ["d03a2a", "2a6ad0", "d0a02a", "2aa05a", "8a3ad0"]
 const WINDOWS := 8 # kinds of church windows
 static var pictures := {}
-var lights := [] # [where, colour, power, reach, which way or nowhere, which church window]
+var lights := [] # [where, colour, power, reach, which way or nowhere, which church window, on what]
+var on := Vector3i.ZERO # what is being made: a cell, and which part of the cell (clings.gd)
 
 # A small light for something that glows, unless there's one of that colour already nearby: each light costs wherever the light reaches.
 func shines(at: Vector3, color: String, power: float, reach: float, way := Vector3.ZERO, window := 0) -> void:
 	if lights.all(func(l: Array) -> bool: return l[1] != color or l[0].distance_to(at) > (reach * 0.8 if not way else 3.0)):
-		lights.append([at, color, power, reach, way, window])
+		lights.append([at, color, power, reach, way, window, on])
 
 # Rush.gd lets every such light go down with the lamps.
 static func light(l: Array) -> Light3D:

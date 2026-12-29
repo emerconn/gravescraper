@@ -86,6 +86,28 @@ static func front_at(x: float) -> float:
 			return MID + row[1] / 2
 	return MID + ROWS[-1][1] / 2
 
+# What is solid: the coffin on two blocks, and around the hole a front with a hole.
+static func solid() -> Array:
+	var all := [[Vector3(-0.66, LOW / 2, 0.02), Vector3(0.36, LOW, 0.5)], [Vector3(0.62, LOW / 2, 0.02), Vector3(0.36, LOW, 0.5)], [Vector3(0, LOW / 2, -0.08), Vector3(1.0, LOW, 0.3)]]
+	var x := -0.98
+	for k in ROWS.size():
+		var long: float = ROWS[k][0]
+		var wide: float = ROWS[k][1]
+		var deep := 0.0 if k != 3 else 0.17 # the hole
+		all.append([Vector3(x + long / 2, (LOW + TOP) / 2, MID - deep / 2), Vector3(long, TOP - LOW, wide - deep)])
+		all.append([Vector3(x + long / 2, TOP + 0.05, MID), Vector3(long, 0.1, wide - 0.02)])
+		if deep:
+			var front := MID + wide / 2 - 0.03
+			for side: float in [-1, 1]:
+				var from := x if side < 0 else x + long
+				var to: float = RIM.x + side * WIDE * 0.9
+				all.append([Vector3((from + to) / 2, (LOW + TOP) / 2, front), Vector3(absf(to - from), TOP - LOW, 0.06)])
+				var ends := TOP if side > 0 else LOW
+				var rim: float = RIM.y + side * HIGH * 0.9
+				all.append([Vector3(RIM.x, (ends + rim) / 2, front), Vector3(WIDE * 2, absf(ends - rim), 0.06)])
+		x += long
+	return all
+
 func build() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("a hole")

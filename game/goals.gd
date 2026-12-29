@@ -244,7 +244,7 @@ func generator(at: Vector3, turn: float) -> void:
 	var handle := Arena.mesh_box(Vector3(0.2, 0.045, 0.045), Arena.glow(Color("ffb040"), 1.4), CORD + Vector3(0, -0.02, 0.05)) # of the cord: the handle wants to be pulled
 	handle.name = "handle"
 	machine.add_child(handle)
-	arena.box(self, at + Vector3.UP * 0.6, Vector3(1.0, 1.2, 1.0), null)
+	Arena.hard(machine, [[Vector3(0, 0.07, 0), Vector3(1.5, 0.14, 0.9)], [Vector3(-0.1, 0.46, 0), Vector3(1.0, 0.62, 0.68)], [Vector3(-0.1, 0.9, 0), Vector3(0.8, 0.26, 0.5)], [Vector3(0.62, 0.4, 0.22), Vector3(0.3, 0.5, 0.3)], [Vector3(0.5, 0.56, 0), Vector3(0.1, 0.84, 0.84)]])
 	rigs.append(machine)
 	light(at + Vector3.UP * 2.1, Color("ff8a30"), 6.5)
 
@@ -263,7 +263,7 @@ func ring(at: Vector3) -> void:
 	var dial := Arena.mesh_box(Vector3(0.6, 0.08, 0.02), Arena.glow(Color("ffb040"), 2.4), Vector3(0, 0.95, 0.21))
 	dial.name = "dial"
 	drill.add_child(dial)
-	arena.box(self, at + Vector3.UP * 0.6, Vector3(0.9, 1.2, 0.7), null)
+	Arena.hard(drill, [[Vector3(0, 0.35, 0), Vector3(0.9, 0.7, 0.6)], [Vector3(0, 0.95, 0), Vector3(0.5, 0.5, 0.4)], [Vector3(0.36, 1.3, 0), Vector3(0.08, 1.4, 0.08)]])
 	rigs.append(drill)
 	light(at + Vector3.UP * 2.4, Color("ffb040"), 9)
 

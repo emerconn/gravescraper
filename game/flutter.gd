@@ -32,7 +32,7 @@ global uniform vec4 heart_rings;
 uniform vec4 bodies[10]; // who pushes things aside: where, and how wide
 uniform float worn = 0.0; // 1: on a zombie, and no zombie pushes the zombie's own rags
 instance uniform vec3 dyed = vec3(1.0); // the zombie's own cloth
-instance uniform vec3 going = vec3(0.0); // how fast the zombie goes: rags trail behind
+instance uniform vec3 going = vec3(0.0); // how fast the zombie goes: rags trail behind. For what has come off a wall, x: how far down everything is, 0 to 1
 varying vec3 spot;
 
 float rnd(vec3 c) { return fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -48,6 +48,8 @@ void vertex() {
 	vec3 size = vec3(length(across), length(up), length(out_));
 	across /= size.x;
 	out_ /= size.z;
+	float down_there = going.x * (1.0 - worn); // nothing holds the nail any more, and the nail ends on the floor
+	nail.y = mix(nail.y, max(nail.y, bounce_at.y + 0.03 + 0.05 * INSTANCE_CUSTOM.z), step(0.001, down_there));
 	// The gust: a front that runs over the floor, hits all at once and dies down slowly.
 	float strong = length(wind.xy);
 	vec2 way = wind.xy / max(strong, 0.001);
@@ -64,6 +66,7 @@ void vertex() {
 			leans += off.xz / max(beside, 0.05) * smoothstep(bodies[i].w, bodies[i].w * 0.3, beside) * step(abs(off.y), 1.4) * 1.5;
 		}
 	}
+	leans += (out_.xz + across.xz * (INSTANCE_CUSTOM.z - 0.5) * 2.4) * down_there * down_there * 24.0; // and the rest swings out and lies down
 	float phase = dot(nail, vec3(1.9, 0.7, 2.3)) + INSTANCE_CUSTOM.z * 6.283, clock = wind.w;
 	float flaps = light * (0.1 + 0.2 * min(hard, 3.0)) * (1.0 + 0.35 * min(hard * hard, 9.0) * light);
 	vec3 ends[2];
@@ -408,11 +411,40 @@ class Hangs:
 			if b and i % 12 == 0 and b.tired(): await b.go
 			Arena.Flutter.put(many, i, mine[i])
 			box = box.expand(mine[i][0].origin)
+		var on := {} # cell: what hangs on the wall there, [which copy, and the block], for the day the wall breaks (clings.gd)
+		for i in mine.size():
+			if b and i % 40 == 0 and b.tired(): await b.go
+			var held: Vector3 = (mine[i][0].origin - mine[i][0].basis.z.normalized() * 0.3) / Arena.CELL # in the wall behind the nail
+			on.get_or_add(Vector2i(floori(held.x), floori(held.z)), []).append([i] + mine[i])
 		var m: MultiMeshInstance3D = Arena.Flutter.shown(many)
+		m.set_meta("on", on)
 		m.custom_aabb = box.grow(reach) # the engine only knows where the nails are
 		m.visibility_range_end = 55
-		m.add_to_group("hangs") # what hangs on a wall goes with the wall (holes.gd)
+		m.add_to_group("hangs") # what hangs on a wall goes with the wall (clings.gd)
 		root.add_child(m)
+
+# The wall behind has gone, and what hung there comes down and stays on the floor. blocks: [where, colour, numbers]. Chains fall like stones, and cloth sails.
+func falls(blocks: Array) -> void:
+	var lying := get_tree().get_nodes_in_group("heaps")
+	if lying.size() >= Arena.Clings.HEAPS:
+		lying[0].queue_free()
+	var m := shown(copies(blocks))
+	var box := AABB(blocks[0][0].origin, Vector3.ZERO)
+	var light := 0.0
+	var long := 0.0
+	for b: Array in blocks:
+		box = box.expand(b[0].origin)
+		light += b[2].g / blocks.size()
+		long = maxf(long, absf(b[2].a))
+	var high := box.end.y
+	m.custom_aabb = AABB(Vector3(box.position.x, 0, box.position.z), Vector3(box.size.x, high, box.size.z)).grow(long + 0.1)
+	m.visibility_range_end = 55
+	m.add_to_group("heaps")
+	arena.level.add_child(m)
+	var secs := sqrt(maxf(high, 0.1) / 4.9) * (1.0 + 0.8 * minf(light, 1.0))
+	var down := m.create_tween().set_parallel()
+	down.tween_property(m, "position:y", -high, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	down.tween_method(func(far: float) -> void: m.set_instance_shader_parameter("going", Vector3(far, 0, 0)), 0.01, 1.0, secs)
 
 static func room_for(blocks: int) -> MultiMesh:
 	var many := MultiMesh.new()

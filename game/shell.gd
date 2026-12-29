@@ -251,7 +251,7 @@ func open_roof(at: Vector3, reach: float, way := Vector3.DOWN) -> void:
 			drop(cell, way)
 
 func drop(cell: Vector2i, way: Vector3, told := true) -> void:
-	if cell not in covered or plan[cell] == "#" and way == Vector3.DOWN: # what lies on a wall stays there
+	if cell not in covered or (arena.map if arena.shell == self else plan).get(cell) == "#" and way == Vector3.DOWN: # what lies on a wall stays there
 		return
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "panel", cell, way])
@@ -261,6 +261,9 @@ func take_off(cell: Vector2i) -> Array:
 	covered.erase(cell)
 	shapes[cell].disabled = true
 	shade_at(cell, false)
+	if arena.level == get_parent():
+		arena.clings.goes_out(Vector3i(cell.x, arena.Clings.OVER, cell.y))
+		arena.clings.roof_due = true
 	var all: Array = get_parent().get_meta("panels", {}).get(cell, [])
 	for lamp: Dictionary in lamps:
 		if lamp.cell == cell:

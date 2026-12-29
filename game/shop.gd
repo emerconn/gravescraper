@@ -56,6 +56,7 @@ var to_rack: Array[Dictionary] = [] # still to come, one after another
 var waits := false # the shop has stood here since the player left, on a floor the player has come back to: the player can't use the shop any more (memory.gd)
 var says: Label3D # what a coffin does, while the player looks at the coffin
 var boards: Node3D # nailed over the lid of a coffin you turned down
+var shut: StaticBody3D # and what is solid about that lid
 var gaping := false # and a zombie broke out of the coffin (vigil.gd)
 var seeps: Node3D # the light through the coffin's back
 
@@ -121,6 +122,7 @@ func burst_open() -> void:
 		chips.fastest = 11
 		chips.life = 1.1
 	lid.hide()
+	shut.queue_free()
 	boards.hide()
 
 func build() -> void:
@@ -141,14 +143,14 @@ func build() -> void:
 		build_plinth(color)
 		return
 	if kind == "box":
-		arena.box(self, Vector3(0, 0.55, 0.03), Vector3(1.96, 1.1, 0.58), null)
+		Arena.hard(self, Hole.solid())
 		hole = Hole.new(arena)
 		add_child(hole)
 		return
 	if offered:
-		arena.box(self, Vector3(0, 0.6, 0), Vector3(0.8, 1.2, 0.8), null)
 		offer = Offer.new(arena, item)
 		add_child(offer)
+		Arena.hard(offer, [[Vector3(0, 0.8, 0), Vector3(0.44, 0.5, 0.26)], [Vector3(0, 1.22, -0.12), Vector3(0.26, 0.3, 0.26)], [Vector3(0, 0.34, 0), Vector3(0.44, 0.44, 0.24)], [Vector3(-0.17, 0.1, 0.05), Vector3(0.16, 0.2, 0.32)], [Vector3(0.17, 0.1, 0.05), Vector3(0.16, 0.2, 0.32)]])
 		return
 	if kind == "redeal":
 		build_shovel()
@@ -179,7 +181,7 @@ func build() -> void:
 # Crates off a truck (the user: stacked ammo crates with loose ammo and belts, realistic): a pallet with two long crates, a crate across the crates, an
 # open crate full of cartridges with a belt that runs out over the edge and down to the floor, steel cans, and loose rounds everywhere.
 func build_ammo(color: Color) -> void:
-	arena.box(self, Vector3(0, 0.52, -0.02), Vector3(1.8, 1.04, 0.56), null)
+	Arena.hard(self, [[Vector3(0, 0.05, 0), Vector3(1.86, 0.1, 0.66)], [Vector3(-0.45, 0.3, 0), Vector3(0.84, 0.4, 0.52), 0.03], [Vector3(0.46, 0.3, -0.01), Vector3(0.8, 0.4, 0.5), -0.05], [Vector3(-0.42, 0.66, -0.04), Vector3(0.74, 0.32, 0.44), 0.14], [Vector3(0.44, 0.65, -0.02), Vector3(0.72, 0.3, 0.44), -0.1]])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var pallet := []
@@ -297,7 +299,6 @@ static func belt(all: Array, line: PackedVector3Array) -> void:
 
 # A gravedigger's shovel that leans against the last coffin, the blade in the dug-up earth, the gravedigger's lantern on the shovel, and a tag on the grip.
 func build_shovel() -> void:
-	arena.box(self, Vector3(0, 0.8, 0), Vector3(0.34, 1.6, 0.3), null)
 	var heap := []
 	for k in 16:
 		var a := k * 2.4
@@ -308,6 +309,7 @@ func build_shovel() -> void:
 	shown.position = Vector3(-0.1, 0.1, 0.05)
 	shown.rotation = Vector3(-0.1, -0.3, -0.3) # onto the coffin beside the shovel
 	add_child(shown)
+	Arena.hard(shown, [[Vector3(0, 0.02, 0), Vector3(0.3, 0.42, 0.04)], [Vector3(0, 0.96, 0), Vector3(0.06, 1.7, 0.06)]])
 	var parts := [[Vector3(0, 0.02, 0), Vector3(0.3, 0.34, 0.035), "8a9096"], [Vector3(0, -0.17, 0), Vector3(0.22, 0.08, 0.035), "a4aab0"], [Vector3(0, 0.2, 0), Vector3(0.32, 0.035, 0.07), "6b7176"], [Vector3(0, 0.27, 0), Vector3(0.07, 0.16, 0.06), "6b7176"]]
 	for k in 7: # an old handle, worn pale where hands have been
 		parts.append([Vector3(0, 0.42 + k * 0.17, 0), Vector3(0.052, 0.172, 0.052), ["6a4a2a", "5c3f23", "7a5732"][k % 3]])
@@ -326,7 +328,7 @@ func build_shovel() -> void:
 
 # Out of a morgue: drawers of cold steel, bottles behind glass, a red cross that glows, and a dead man's blood on a stand.
 func build_cabinet(color: Color) -> void:
-	arena.box(self, Vector3(0, 1.1, 0), Vector3(1.8, 2.2, 0.5), null)
+	Arena.hard(self, [[Vector3(0, 0.44, 0), Vector3(1.8, 0.88, 0.5)], [Vector3(0, 0.91, 0.02), Vector3(1.88, 0.06, 0.54)], [Vector3(0, 1.5, -0.2), Vector3(1.8, 1.14, 0.06)], [Vector3(-0.88, 1.5, 0), Vector3(0.05, 1.14, 0.42)], [Vector3(0.88, 1.5, 0), Vector3(0.05, 1.14, 0.42)], [Vector3(0, 2.1, 0), Vector3(1.84, 0.08, 0.46)], [Vector3(0, 1.52, 0), Vector3(1.72, 0.03, 0.36)], [Vector3(0, 2.48, 0.02), Vector3(0.64, 0.64, 0.08)]])
 	var parts := [[Vector3(0, 0.44, 0), Vector3(1.8, 0.88, 0.48), "b9c0bd"], [Vector3(0, 0.05, 0.01), Vector3(1.72, 0.1, 0.48), "3b4143"], [Vector3(0, 0.91, 0.02), Vector3(1.88, 0.06, 0.54), "dfe5e2"], # the drawers, and what lies on top
 		[Vector3(0, 1.5, -0.2), Vector3(1.8, 1.14, 0.06), "8f9896"], [Vector3(-0.88, 1.5, 0), Vector3(0.05, 1.14, 0.42), "cfd6d3"], [Vector3(0.88, 1.5, 0), Vector3(0.05, 1.14, 0.42), "cfd6d3"], [Vector3(0, 2.1, 0), Vector3(1.84, 0.08, 0.46), "dfe5e2"], [Vector3(0, 1.52, 0), Vector3(1.72, 0.03, 0.36), "aab2af"]]
 	for row in 3:
@@ -354,8 +356,7 @@ func build_cabinet(color: Color) -> void:
 # A bench of thick planks with a vice, a board for the tools over the bench, a work lamp, and the standard attachments (extras.gd) in two rows on the
 # board, each with a name and a price. The player buys the part the player looks at, for the gun in the player's hands.
 func build_bench(color: Color) -> void:
-	arena.box(self, Vector3(0, 0.46, 0.06), Vector3(2.2, 0.92, 0.72), null)
-	arena.box(self, Vector3(0, 1.75, -0.2), Vector3(2.3, 1.7, 0.14), null)
+	Arena.hard(self, [[Vector3(0, 0.9, 0.0625), Vector3(2.2, 0.07, 0.695)], [Vector3(0, 0.22, 0.06), Vector3(1.95, 0.05, 0.5)], [Vector3(0.01, 0.35, 0.04), Vector3(1.82, 0.24, 0.3)], [Vector3(-1, 0.43, 0.32), Vector3(0.12, 0.87, 0.12)], [Vector3(1, 0.43, 0.32), Vector3(0.12, 0.87, 0.12)], [Vector3(-1, 0.43, -0.18), Vector3(0.12, 0.87, 0.12)], [Vector3(1, 0.43, -0.18), Vector3(0.12, 0.87, 0.12)], [Vector3(0, 1.77, -0.19), Vector3(2.3, 1.72, 0.09)]])
 	var parts := []
 	for k in 4: # planks, worn and stained with oil
 		parts.append([Vector3(0, 0.9, -0.2 + k * 0.175), Vector3(2.2, 0.07, 0.17), ["6a4a2a", "5c3f23", "72502e", "604426"][k]])
@@ -449,17 +450,20 @@ func build_plinth(color: Color) -> void:
 	tilt.add_child(thing)
 
 func build_press(color: Color) -> void:
-	arena.box(self, Vector3(0, 1.25, 0), Vector3(1.96, 2.5, 0.74), null)
+	var solid := [[Vector3(0, 0.25, 0), Vector3(1.96, 0.5, 0.78)], [Vector3(0, 2.16, 0), Vector3(1.96, 0.42, 0.78)], [Vector3(0, 1.22, -0.29), Vector3(1.4, 1.5, 0.12)], [Vector3(0, 2.46, -0.04), Vector3(1.0, 0.22, 0.5)], [Vector3(0, 2.63, -0.04), Vector3(0.72, 0.14, 0.46)],
+		[Vector3(0, 0.56, 0.04), Vector3(1.1, 0.13, 0.6)], [Vector3(0, 0.76, 0.04), Vector3(0.6, 0.3, 0.34)], [Vector3(0, 0.94, 0.04), Vector3(0.84, 0.1, 0.42)]] # open in front: blood once hung there as on a pane of glass
 	var parts := [[Vector3(0, 0.25, 0), Vector3(1.96, 0.5, 0.78), "474d4a"], [Vector3(0, 2.16, 0), Vector3(1.96, 0.42, 0.78), "474d4a"], [Vector3(0, 1.22, -0.29), Vector3(1.4, 1.5, 0.12), "1c1a22"],
 		[Vector3(0, 2.46, -0.04), Vector3(1.0, 0.22, 0.5), "565d58"], [Vector3(0, 2.63, -0.04), Vector3(0.72, 0.14, 0.46), "565d58"], [Vector3(0, 0.56, 0.04), Vector3(1.1, 0.13, 0.6), "2c3036"], [Vector3(0, 0.76, 0.04), Vector3(0.6, 0.3, 0.34), "3a4046"], [Vector3(0, 0.94, 0.04), Vector3(0.84, 0.1, 0.42), "4d5358"]]
 	for side: float in [-1, 1]:
 		parts.append([Vector3(side * 0.84, 1.22, 0), Vector3(0.28, 1.46, 0.7), "3f4542"])
+		solid.append(parts[-1])
 		for y: float in [0.62, 1.82]:
 			parts.append([Vector3(side * 0.84, y, 0), Vector3(0.32, 0.08, 0.74), "b8892f"])
 		add_child(Arena.mesh_box(Vector3(0.045, 0.95, 0.02), Arena.glow(color), Vector3(side * 0.84, 1.22, 0.355)))
 		for k in 3:
 			add_child(Arena.mesh_box(Vector3(0.15, 0.035, 0.02), Arena.glow(color), Vector3(side * 0.84, 0.95 + k * 0.27, 0.354)))
 	show_boxes(parts, self)
+	Arena.hard(self, solid.map(func(b: Array) -> Array: return b.slice(0, 2)))
 	label(TITLES.pap, color, Vector3(0, 2.16, 0.41))
 	press = Press.new()
 	press.arena = arena
@@ -467,7 +471,7 @@ func build_press(color: Color) -> void:
 
 # Four windows with a can in each, a price under each can, and a sign that never quite stays on.
 func build_machine(color: Color) -> void:
-	arena.box(self, Vector3(0, 1.25, 0), Vector3(2.36, 2.5, 0.84), null)
+	var solid := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76)], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84)], [Vector3(0, 0.86, 0.1), Vector3(2.2, 0.05, 0.62)], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34)], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84)], [Vector3(0, 2.56, -0.03), Vector3(2.0, 0.13, 0.74)], [Vector3(0, 2.67, -0.05), Vector3(1.5, 0.11, 0.66)]]
 	var parts := [[Vector3(0, 0.12, 0), Vector3(2.3, 0.24, 0.76), "1c1a1a"], [Vector3(0, 0.55, 0), Vector3(2.36, 0.62, 0.84), "1f5248"], [Vector3(0, 2.22, 0), Vector3(2.36, 0.56, 0.84), "1f5248"], [Vector3(0, 1.4, -0.24), Vector3(2.2, 1.1, 0.34), "241c1c"],
 		[Vector3(0, 2.56, -0.03), Vector3(2.0, 0.13, 0.74), "1a463d"], [Vector3(0, 2.67, -0.05), Vector3(1.5, 0.11, 0.66), "163b34"], # rounded like a gravestone
 		[Vector3(0, 0.5, 0.41), Vector3(0.9, 0.26, 0.06), "0c0a0a"], [Vector3(0, 0.66, 0.44), Vector3(0.98, 0.05, 0.1), "8a8e92"], [Vector3(0, 0.35, 0.44), Vector3(0.98, 0.05, 0.12), "8a8e92"],
@@ -475,6 +479,8 @@ func build_machine(color: Color) -> void:
 		[Vector3(0, 0.86, 0.1), Vector3(2.2, 0.05, 0.62), "8a8e92"]]
 	for k in 5: # what holds the glass
 		parts.append([Vector3((k - 2) * (Soda.WIDE + 0.03), 1.4, 0.36), Vector3(0.07, 1.1, 0.1) if k % 4 else Vector3(0.18, 1.1, 0.12), "1f5248"])
+		solid.append(parts[-1].slice(0, 2))
+	Arena.hard(self, solid)
 	show_boxes(parts, self)
 	var sold := Soda.sold()
 	for k in sold.size():
@@ -504,7 +510,7 @@ func build_way() -> void:
 		offers = Floors.other_way(arena.tower_seed, number)
 	var twist: Dictionary = Floors.TWISTS[offers.twist] if offers else {}
 	var plan := Floors.preview(arena.tower_seed, number, offers)
-	arena.box(self, Vector3(0, 1.0, 0), Vector3(1.5, 2.0, 0.3), null)
+	Arena.hard(self, [[Vector3(0, 0.95, 0), Vector3(1.5, 1.9, 0.28)], [Vector3(0, 1.96, 0), Vector3(1.26, 0.14, 0.26)], [Vector3(0, 2.08, 0), Vector3(0.9, 0.12, 0.26)], [Vector3(0, 0.08, 0.02), Vector3(1.7, 0.16, 0.44)]])
 	var parts := [[Vector3(0, 0.95, 0), Vector3(1.5, 1.9, 0.26), "6b726c"], [Vector3(0, 1.96, 0), Vector3(1.26, 0.14, 0.26), "6b726c"], [Vector3(0, 2.08, 0), Vector3(0.9, 0.12, 0.26), "6b726c"], [Vector3(0, 0.08, 0.02), Vector3(1.7, 0.16, 0.44), "565d58"],
 		[Vector3(0, 1.0, 0.13), Vector3(1.34, 1.3, 0.02), "14171a"]]
 	var ends := Rect2i(plan.keys()[0], Vector2i.ONE)
@@ -644,7 +650,6 @@ func show_boxes(parts: Array, on: Node3D) -> void:
 # Standing up, open, lit from inside, with a sign of the upgrade's build floating in the coffin.
 func build_coffin() -> void:
 	var color := Color(PERKS[item].color)
-	arena.box(self, Vector3(0, 1.02, 0), Vector3(0.95, 2.05, 0.5), null)
 	lid = Node3D.new()
 	lid.position = Vector3(-0.49, 0, 0.24)
 	add_child(lid)
@@ -673,6 +678,9 @@ func build_coffin() -> void:
 			through.append([Transform3D(Basis(), Vector3(0, y, -0.247)), Vector3(minf(wide, was) - 0.12, 0.026, 0.012), shines])
 		was = wide
 		y += high
+	Arena.hard(self, shell.map(func(b: Array) -> Array: return b.slice(0, 2)))
+	if waits: # shut for good
+		shut = Arena.hard(lid, cover.map(func(b: Array) -> Array: return b.slice(0, 2)))
 	shell.append([Vector3(0, 0.03, 0.01), Vector3(0.56, 0.06, 0.44), "6e502e"])
 	shell.append([Vector3(0, y - 0.03, 0.01), Vector3(0.62, 0.06, 0.44), "6e502e"])
 	cover.append([Vector3(0.49, 1.25, 0.045), Vector3(0.09, 0.8, 0.03), "c09a4a"])

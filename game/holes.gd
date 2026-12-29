@@ -27,7 +27,6 @@ var shapes := {} # cell: what the cell is made of for everything solid
 var unsettled := {} # cells that were hit: {cell: which way the hit went}
 var bodies := {} # cell: the body that has the cell's shapes. Any change in the body of the whole floor makes physics put the floor together again, which takes milliseconds
 var stood := {} # cell: which lumps the body is made of, so that no body is made again for nothing
-var nails := {} # cell: what hangs there in the wind, [copies, which copy, which block the nail is in]
 var tunnels := {} # cell: a hole that an enemy fits through, a metre wide and high: [0 along x or 1 along z, how many lumps across, how many up]
 var taken := {} # cell: which enemy is in the tunnel (burrow.gd)
 var was := {} # what the player had broken here before, until the floor is dressed
@@ -57,7 +56,6 @@ func moves_in() -> void:
 	lumps.clear()
 	shapes.clear()
 	unsettled.clear()
-	nails.clear()
 	tunnels.clear()
 	taken.clear()
 	bodies.clear()
@@ -68,11 +66,12 @@ func moves_in() -> void:
 	blocks.fill(Color.BLACK)
 	plan.fill(Color.BLACK)
 	for at: Vector2i in arena.map:
-		if arena.map[at] == "#":
+		if arena.map[at] in ["#", "c"]:
 			plan.set_pixel(posmod(at.x, 64), posmod(at.y, 64), Color8(1, 0, 0))
 	if not blocks_shown:
 		blocks_shown = ImageTexture.create_from_image(blocks)
 		plan_shown = ImageTexture.create_from_image(plan)
+	arena.stains.looks(blocks_shown, plan_shown, arena.level.global_position.y)
 	shows()
 
 # A sawed-off hits ten times in one step, and the pictures go to the graphics chip only once.
@@ -109,8 +108,8 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 			if arena.map.get(cell) in ["#", "c"]:
 				var took := carves(cell, here, big)
 				out += took
-				if took:
-					unsettled[cell] = way
+				if took: # an explosion throws every wall away from the middle of the explosion
+					unsettled[cell] = way if way else ((arena.cell_center(x, z) - here) * Vector3(1, 0, 1)).normalized() + Vector3.UP * 0.2
 	if out:
 		shows_soon()
 	return out
@@ -207,7 +206,14 @@ func takes(cell: Vector2i, i: int) -> void:
 		wider[cell] = true
 
 func boxes_of(cell: Vector2i) -> Array:
-	return arena.level.get_meta("walls" if arena.map[cell] == "#" else "crates").get(cell, [])
+	return arena.level.get_meta("walls" if arena.map[cell] == "#" else "crates", {}).get(cell, [])
+
+# Whether the block of that cell nearest to this place is gone.
+func is_gone(cell: Vector2i, at: Vector3) -> bool:
+	if cell not in gone:
+		return false
+	var block := Vector3i(((at - Vector3(cell.x * Arena.CELL, arena.level.global_position.y, cell.y * Arena.CELL)) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+	return gone[cell][block.x + N.x * (block.y + N.y * block.z)] == 1
 
 func top(cell: Vector2i) -> float:
 	return Arena.WALL_H if arena.map[cell] == "#" else Arena.CRATE_H
@@ -224,15 +230,6 @@ func opens(cell: Vector2i) -> bool:
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(slot[cell] + 2, 0, 0))
 	uncut[cell] = boxes_of(cell).duplicate()
 	reach.erase(cell)
-	nails[cell] = []
-	var here := AABB(Vector3(cell.x, 0, cell.y) * Arena.CELL, Vector3(Arena.CELL, Arena.WALL_H + 0.3, Arena.CELL)).grow(0.12)
-	for m: Node in arena.get_tree().get_nodes_in_group("hangs"):
-		if m.get_parent() == arena.level and m.custom_aabb.intersects(here):
-			for i: int in m.multimesh.instance_count:
-				var nail: Vector3 = m.multimesh.get_instance_transform(i).origin
-				if here.has_point(nail):
-					var block := Vector3i(((nail - here.position - Vector3.ONE * 0.12) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
-					nails[cell].append([m.multimesh, i, block.x + N.x * (block.y + N.y * block.z)])
 	return true
 
 # Around everything that is gone in that cell, and a block further. What sticks out of the cell goes with the nearest block (`block_at` in paint.gd).
@@ -374,13 +371,13 @@ func step() -> void:
 	if unsettled.is_empty() or not is_instance_valid(arena.level):
 		return
 	var cell: Vector2i = unsettled.keys()[0]
-	var way: Vector3 = unsettled[cell]
+	var way: Vector3 = unsettled[cell] if unsettled[cell] else Vector3.UP * 0.2 # fire pushes nowhere, and no way at all means long ago
 	unsettled.erase(cell)
 	if arena.map.get(cell) not in ["#", "c"]:
 		return
 	if drops(cell, way):
 		shows()
-	unhangs(cell)
+	arena.clings.lets_go(cell, way, false)
 	var low := 0
 	var most := 0
 	var left: PackedByteArray = lumps[cell]
@@ -514,6 +511,10 @@ static func full(there: PackedByteArray, at: Vector3i, big: Vector3i, axis: int)
 				return false
 	return true
 
+# Whether a shape of the whole floor is a piece of wall or a crate.
+static func is_wall(s: CollisionShape3D) -> bool:
+	return s.shape is BoxShape3D and [Arena.WALL_H, Arena.CRATE_H].any(func(high: float) -> bool: return is_equal_approx(s.shape.size.y, high) and is_equal_approx(s.position.y, high / 2))
+
 # The mason makes one shape for many cells of wall. From the first hole on each cell of that piece of wall has a separate body, and a crate too.
 func parts(cell: Vector2i) -> void:
 	if cell in bodies:
@@ -555,12 +556,9 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		opens(cell)
 		arena.map[cell] = "."
 	tunnels.erase(cell)
-	clears(cell)
+	clears(cell, way)
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
 	var ground: float = arena.level.global_position.y
-	for l: Node in arena.level.get_children(): # candles, torches and window light on that wall
-		if l is Light3D and l.is_in_group("candles") and AABB(middle - Vector3(1, 0, 1), Vector3(2, Arena.WALL_H, 2)).grow(0.65).has_point(l.position):
-			l.queue_free()
 	boxes.map(hides)
 	arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
 	if not way: # the wall came down long ago
@@ -579,14 +577,9 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		if cell + to in lumps and arena.map.get(cell + to) == "#":
 			unsettled[cell + to] = way
 
-# What hung on a block that is gone. all: on the whole cell.
-func unhangs(cell: Vector2i, all := false) -> void:
-	for n: Array in nails.get(cell, []):
-		if all or gone[cell][n[2]]:
-			n[0].set_instance_transform(n[1], Transform3D(Basis.from_scale(Vector3.ZERO), n[0].get_instance_transform(n[1]).origin))
-
 # Nothing is left of that cell.
-func clears(cell: Vector2i) -> void:
+func clears(cell: Vector2i, way := Vector3.UP) -> void:
+	arena.clings.lets_go(cell, way)
 	arena.bounce.due = 0.0 # the lamps behind light the room at once
 	if arena.map[cell] != "c":
 		parts(cell)
@@ -599,7 +592,6 @@ func clears(cell: Vector2i) -> void:
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(0, 0, 0))
 	if cell not in slot:
 		return
-	unhangs(cell, true)
 	shows()
 	for mat: Arena.Paint in drawn:
 		for i in drawn[mat].all.size():
@@ -726,6 +718,7 @@ func recalls(all: Dictionary) -> void:
 				if lumps[cell][l]:
 					lumps[cell][l] -= 1
 		solid(cell)
+		arena.clings.lets_go(cell, Vector3.ZERO, false)
 	shows()
 	arena.quiet = quiet
 

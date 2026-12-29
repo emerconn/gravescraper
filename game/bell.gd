@@ -190,15 +190,7 @@ func build_gallows(paint: RefCounted) -> void:
 		paint.add(Vector3(0.2, 0.18, 1.15), Vector3(0, 0.09, out) + foot * 0.55, paint.paint(wood[k % 3]), Vector3(0, a, 0))
 		paint.add(Vector3(0.13, 0.13, 1.25), Vector3(0, 0.62, out) + foot * 0.42, paint.paint(wood[(k + 1) % 3]), Vector3(0.95, a, 0))
 		paint.add(Vector3(0.3, 0.24, 0.26), Vector3(0, 0.14, out) + foot * 1.05, paint.paint(["6a6a64", "5a5c56"][k % 2]), Vector3(0, a + 0.3 * k, 0))
-	var post := StaticBody3D.new()
-	post.collision_layer = Arena.WORLD
-	var shape := CollisionShape3D.new()
-	shape.shape = CylinderShape3D.new()
-	shape.shape.radius = 0.3
-	shape.shape.height = 3.8
-	shape.position = Vector3(0, 1.9, out)
-	post.add_child(shape)
-	add_child(post)
+	Arena.hard(self, [[Vector3(0, 1.9, out), Vector3(0.28, 3.8, 0.28)]])
 
 func build_fire(paint: RefCounted) -> void:
 	var back: float = -DEEP.fire + 0.02

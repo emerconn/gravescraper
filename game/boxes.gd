@@ -105,6 +105,22 @@ static func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer :
 	if mat:
 		root.add_child(mesh_box(size, mat, at))
 
+# Something solid that isn't a plain box, so that blood and shots go where the player sees something, and not to the front of an invisible box (issue 60).
+# all: [where, size, and how the box is turned around y]
+static func hard(on: Node3D, all: Array) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = WORLD
+	for b: Array in all:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = b[1]
+		shape.position = b[0]
+		if b.size() > 2:
+			shape.rotation.y = b[2]
+		body.add_child(shape)
+	on.add_child(body)
+	return body
+
 # Every box under a node, as [where, size, material].
 static func gather(root: Node3D, into: Array) -> void:
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -129,6 +145,7 @@ static func batch(root: Node3D, all: Array) -> void:
 			size = size.merge(box) if i else box
 		var one := drawn(copies, mat)
 		one.set_meta("size", size) # for the code that measures the thing (extent in guns.gd): without a display there is no other way to know
+		one.set_meta("boxes", kinds[mat]) # and for the tests, which look for anything that hangs in the air
 		root.add_child(one)
 
 static func by_ink(all: Array) -> Dictionary:

@@ -73,8 +73,12 @@ func _ready() -> void:
 	lamp.omni_range = 4.5
 	lamp.position = Vector3(0, 2.1, 0.75)
 	add_child(lamp)
-	arena.box(self, Vector3(0, 1.18, -0.01), Vector3(0.9, 2.1, 0.09), null)
-	get_node("solid%d" % Arena.WORLD).set_meta("target", self)
+	var boards := []
+	high = 0.12
+	for plank: Array in PLANKS:
+		boards.append([Vector3(0, high + plank[0] / 2, -0.01), Vector3(plank[1], plank[0], 0.09)])
+		high += plank[0]
+	Arena.hard(self, boards).set_meta("target", self)
 	var copies := Arena.box_copies(HOLES)
 	for i in HOLES:
 		copies.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))

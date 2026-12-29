@@ -76,6 +76,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |
 | `starts` | `test_start.gd` | The first floors for a new player |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
+| `clings`, `stands` | `test_clings.gd` | Every wall in every theme breaks, and nothing hangs in the air. No blood in the air before stands, walls and crates |
 | `holes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls that break block by block. Fire that spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
 | `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Through floors the player knows |

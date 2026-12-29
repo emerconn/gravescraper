@@ -197,6 +197,9 @@ static func on_the_way(from: Vector3, to: Vector3, u: float) -> Vector3:
 
 func sit(delta: float) -> void:
 	velocity = Vector3.ZERO
+	if arena.map.get(arena.cell_of(position)) != "#": # the wall fell
+		wake()
+		return
 	watched = is_watched() or not watchers.is_empty()
 	unwatched = 0.0 if watched else unwatched + delta
 	if since < 0.5: # still settling
@@ -480,7 +483,7 @@ func pick_perch() -> Vector3:
 	var found := []
 	for at: Vector3 in ledges:
 		var far := Vector2(at.x - me.position.x, at.z - me.position.z).length()
-		if far < 4 or far > 26 or others.any(func(o: Vector3) -> bool: return o.distance_to(at) < 2.5):
+		if far < 4 or far > 26 or arena.map.get(arena.cell_of(at)) != "#" or others.any(func(o: Vector3) -> bool: return o.distance_to(at) < 2.5):
 			continue
 		var seen: bool = me.camera.is_position_in_frustum(at + Vector3.UP)
 		found.append([absf(far - 8.5) + (5.0 if seen else 0.0) + randf() * 4, at])

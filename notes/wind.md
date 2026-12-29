@@ -31,7 +31,8 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 - **`Hangs`** collects what hangs somewhere (`strip`, `chain`, `noose`, `sheet`, `tape`), and `hang` makes one MultiMesh of everything, one for each patch of eight cells. Use the dice in `Hangs`, never `randf()`.
 - **What a theme has** is in `HANGS`, by the kind of wall. No red in there: blood is the strongest red there is.
 - **Nothing is solid, and nothing throws a shadow** (a lamp would draw the lamp's shadows again and again). Nothing hangs lower than a head where the player or enemies walk.
-- **Where nothing may hang**: on a side of a wall where something glows (`faces` in `dressing.gd`), on a crate or on a ceiling. What hangs on a wall is in the group `hangs`, so that `holes.gd` takes the blocks down with the wall.
+- **Where nothing may hang**: on a side of a wall where something glows (`faces` in `dressing.gd`), on a crate or on a ceiling. What hangs on a wall is in the group `hangs`, and `on` says what hangs on which cell, so that `clings.gd` takes everything down with the wall.
+- **What has come down** (`falls`): the same blocks once more, and the shader lays the blocks out on the floor (`going`), chains fast and cloth slowly. The newest `HEAPS` stay there.
 - **How big** (`custom_aabb` in `hang`): the engine only knows where the nails are, so `hang` says how big the whole thing can get.
 - **Who pushes strips and chains aside** (`bodies`, `BODIES`): the player and the nearest nine bodies. The list comes from the mist (`wakes`).
 

@@ -6,6 +6,7 @@ const Arena := preload("res://game/arena.gd")
 const Bits := preload("res://game/bits.gd")
 
 const SPLATS := 500 # most blood stains from fighting; the oldest go first
+const UNDER := Vector3(0, -0.04, 0) # just under a stain
 const STAINS := 10 # that land in one physics step
 # Marks are made of blocks like the blocks of the walls. Blood (of whatever colour) is a wet blot, thick and dark in the middle, with
 # fingers and drops around the blot. Soot (with a see-through colour) is thick in the middle and crumbles away.
@@ -19,6 +20,11 @@ varying vec2 inside;
 varying flat vec3 middle;
 varying flat vec3 long;
 varying flat vec3 wide;
+varying flat vec4 on_cell; // the middle of the wall or the crate under the mark, 1 if there is one, and 1 if the mark lies on top
+varying flat vec3 into; // the wall
+uniform sampler2D gone : filter_nearest; // what is gone from walls and crates (holes.gd)
+uniform sampler2D slots : filter_nearest;
+uniform float ground = -1e6; // how high the player's floor lies
 float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -27,8 +33,20 @@ void vertex() {
 	long = MODEL_MATRIX[0].xyz;
 	wide = MODEL_MATRIX[2].xyz;
 	wet = step(0.9, COLOR.a);
+	on_cell = INSTANCE_CUSTOM;
+	into = -normalize(MODEL_MATRIX[1].xyz) * 0.05;
+}
+bool is_bare(vec3 w) { // nothing stands there any more. What is gone takes the mark along, block by block
+	if (on_cell.z < 0.5) { return false; }
+	vec2 off = w.xz - on_cell.xy, out_ = abs(into.xz) * 20.0;
+	off = mix(off, clamp(off, vec2(-0.99), vec2(0.99)), max(step(vec2(0.7), out_), vec2(on_cell.w))); // some of a wall's boxes stand out of the wall
+	off += on_cell.xy;
+	int s = int(texelFetch(slots, ivec2(floor(off * 0.5)) & ivec2(63), 0).r * 255.0 + 0.5);
+	ivec3 c = ivec3(floor(vec3(off.x, w.y - ground, off.y) * 4.0));
+	return s == 0 || s > 1 && texelFetch(gone, ivec2(((s - 2) & 15) * 64 + (c.x & 7) + 8 * (c.z & 7), ((s - 2) >> 4) * 16 + clamp(c.y, 0, 15)), 0).r > 0.5;
 }
 void fragment() {
+	if (is_bare(at + into)) discard;
 	float far = clamp(length(fwidth(at)) / 0.07 - 0.4, 0.0, 1.0); // blocks smaller than a pixel would flicker
 	if (wet < 0.5) {
 		vec3 block = floor(at / 0.07);
@@ -58,6 +76,9 @@ void fragment() {
 var arena: Arena
 var splats := MultiMeshInstance3D.new() # all splats at once, because each separate splat costs time
 var splat_count := 0
+var marks: Array[Transform3D] = [] # where each splat is, because the graphics chip doesn't tell,
+var bloody := PackedByteArray() # whether that is blood,
+var cells: Array[Vector2i] = [] # and on which wall or crate the splat is, if on any
 var drops: Array[Array] = [] # drops still in the air: [from, how far the drops go, power, the step in which the drops land]
 var landed := 0 # how many of the drops have landed already
 
@@ -66,9 +87,13 @@ func _init(from: Arena) -> void:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_colors = true
+	m.use_custom_data = true
 	m.mesh = PlaneMesh.new()
 	m.mesh.size = Vector2.ONE
 	m.instance_count = SPLATS
+	marks.resize(SPLATS)
+	bloody.resize(SPLATS)
+	cells.resize(SPLATS)
 	m.visible_instance_count = 0
 	splats.multimesh = m
 	var look := ShaderMaterial.new()
@@ -78,8 +103,22 @@ func _init(from: Arena) -> void:
 	splats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	splats.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 
-# A stain on whatever isn't the floor.
+# The holes in the walls of the player's floor.
+func looks(blocks: Texture2D, plan: Texture2D, high: float) -> void:
+	splats.material_override.set_shader_parameter("gone", blocks)
+	splats.material_override.set_shader_parameter("slots", plan)
+	splats.material_override.set_shader_parameter("ground", high)
+
+# A stain on whatever isn't the floor, and never in the air: on what the player sees there, or nowhere.
 func sticks(at: Vector3, normal: Vector3, size: float, color: Color, thin: float) -> void:
+	var cell := Vector2i.MAX
+	if size > 0.05: # what is smaller runs down a floor that leans, and needs the next place
+		var on: Dictionary = arena.clings.shown(at + normal * 0.3, at - normal * 0.9)
+		if not on:
+			return
+		at = on.position
+		normal = on.normal
+		cell = on.get("cell", cell)
 	var flat := Basis(Quaternion(Vector3.UP, normal)) if normal.y > -0.99 else Basis(Vector3.RIGHT, PI)
 	flat = flat * Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(size, 1, size * thin))
 	if size > 0.5:
@@ -88,13 +127,21 @@ func sticks(at: Vector3, normal: Vector3, size: float, color: Color, thin: float
 			return
 		flat = flat.scaled_local(Vector3(share, 1, share))
 	var i := splat_count % SPLATS
-	# Slightly different heights, or overlapping marks flicker.
-	splats.multimesh.set_instance_transform(i, Transform3D(flat, at + normal * randf_range(0.012, 0.03)))
+	marks[i] = Transform3D(flat, at + normal * randf_range(0.012, 0.03)) # slightly different heights, or overlapping marks flicker
+	bloody[i] = int(color.r > 0.18 and color.a > 0.9)
+	cells[i] = cell
+	splats.multimesh.set_instance_transform(i, marks[i])
+	splats.multimesh.set_instance_custom_data(i, on_cell(cell, normal))
 	splats.multimesh.set_instance_color(i, color.darkened(randf() * 0.5))
 	splat_count += 1
 	splats.multimesh.visible_instance_count = mini(splat_count, SPLATS)
 	if arena.lean.far > arena.lean.LOOSE and normal.y > 0.9 and size > 0.1 and color.r > 0.2: # blood runs down a floor that leans
 		arena.lean.runs(at, size, color)
+
+# What the shader has to know about the wall or the crate under a mark.
+func on_cell(cell: Vector2i, normal: Vector3) -> Color:
+	var middle: Vector3 = arena.cell_center(cell.x, cell.y) if cell != Vector2i.MAX else Vector3.ZERO
+	return Color(middle.x, middle.z, float(cell != Vector2i.MAX), float(absf(normal.y) > 0.7))
 
 # How much of a mark's size fits without sticking out into the air past an edge. 0: there's nothing under the mark.
 func fit(mark: Transform3D) -> float:
@@ -104,7 +151,7 @@ func fit(mark: Transform3D) -> float:
 		var all_on := true
 		for corner: Vector3 in [Vector3(0.5, 0, 0.5), Vector3(-0.5, 0, 0.5), Vector3(0.5, 0, -0.5), Vector3(-0.5, 0, -0.5)]:
 			var at := mark * (corner * share)
-			if arena.ray(at + up, at - up, Arena.WORLD).is_empty():
+			if arena.clings.shown(at + up, at - up).is_empty():
 				all_on = false
 				break
 		if all_on:
@@ -112,17 +159,37 @@ func fit(mark: Transform3D) -> float:
 		share *= 0.75
 	return 0.0
 
-# Takes the blood and soot off something that goes away.
-func wipe(thing: AABB) -> void:
+# Takes the blood and soot off something that goes away. Returns where the blood was.
+func wipe(thing: AABB) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
 	for i in mini(splat_count, SPLATS):
-		if thing.has_point(splats.multimesh.get_instance_transform(i) * Vector3(0, -0.04, 0)): # just under the stain
-			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		if thing.has_point(marks[i] * UNDER) or cells[i] != Vector2i.MAX and thing.has_point(arena.cell_center(cells[i].x, cells[i].y) + Vector3.UP * (arena.level.global_position.y + 0.6)):
+			if bloody[i]:
+				out.append(marks[i])
+			marks[i] = Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
+			splats.multimesh.set_instance_transform(i, marks[i])
+	var old: MultiMeshInstance3D = arena.level.get_node_or_null("stains") if is_instance_valid(arena.level) else null # from the time before (memory.gd)
+	for i in old.multimesh.instance_count if old else 0:
+		if thing.has_point(old.global_transform * old.multimesh.get_instance_transform(i) * UNDER):
+			old.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	return out
+
+# The wall, the crate or the ceiling under the blood breaks, and the blood goes along: blocks of blood fly with the pieces, and some of the blood ends at the foot.
+func sheds(thing: AABB, way: Vector3) -> void:
+	var all := wipe(thing)
+	all.shuffle()
+	for t: Transform3D in all.slice(0, 12):
+		var out := t.basis.y.normalized()
+		var size := t.basis.x.length()
+		arena.clots.pour(t.origin, out * 1.4 + way * 2.2 + Vector3.UP * 0.4, int(clampf(size * 34, 6, 60)), 0.9, 0.05)
+		if size > 0.3:
+			drip(t.origin + out * randf_range(0.2, 0.7), size * 0.7)
 
 # Drops the stains on the floor you left.
 func clean_up() -> void:
 	arena.brass.only(Arena.floor_y(arena.wave + 1) - 0.1, Arena.floor_y(arena.wave + 1) + 5.4)
 	for i in mini(splat_count, SPLATS):
-		if splats.multimesh.get_instance_transform(i).origin.y < Arena.floor_y(arena.wave + 1) - 0.1:
+		if splats.multimesh.get_instance_transform(i).origin.y < Arena.floor_y(arena.wave + 1) - 0.1: # not `marks`: blood that runs down a floor that leans moves (lean.gd)
 			splats.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 # Where the blood of a few sprays lands. A body blown apart throws a hundred drops at once, so the drops take turns.

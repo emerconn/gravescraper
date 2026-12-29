@@ -23,6 +23,9 @@ Blood on the floor is painted into a picture (`pools.gd`), blood that sprays lan
 
 - **`splat`** (`arena.gd`) gives every red stain on the floor to `lands` (`pools.gd`). Soot, acid, and blood on walls, crates and steps stay stains (`sticks` in `stains.gd`), 500 at most, the oldest go first.
 
+- **Never in the air** (issue 60): `sticks` asks `shown` (`clings.gd`) for the place where the player sees something, and without such a place there is no mark. A mark knows the wall or crate underneath (`cells`), goes along when the wall falls (`sheds`), and the shader leaves out what lies over blocks that are gone (`is_bare`).
+- **A solid box bigger than the look** is the cause of every such complaint: use `hard` (`boxes.gd`) with boxes as the player sees the thing, never one big box.
+
 ## Blood on the floor (pools.gd)
 
 - **One picture of the floor from above**, a dot for every 12 cm, red for how much blood lies there and green for how fresh the blood is. The graphics chip paints each drop into the picture (`DROP`), and three times a second lets the blood run into the neighbouring dots and dry (`RUN`), downhill when the floor leans.
@@ -35,7 +38,7 @@ Blood on the floor is painted into a picture (`pools.gd`), blood that sprays lan
 
 - **Whatever `gush.gd` throws** also throws small blocks (`pour`; `LEAVES` in `gush.gd` says how many for each kind), which land on floor, walls, crates, gratings, railings and enemies and stay there.
 - **The graphics chip does all of the work** in one compute shader (`WORK`): three jobs a frame, first sorting the floor's boxes into cells (only when a box has changed), then throwing the new blocks, then moving all blocks and writing the blocks in view into the buffer of an indirect MultiMesh. So the main thread can't know where a block is, and pays 0.06 ms a frame however much blood there is.
-- **What the blocks hit** are the floor's real collision boxes (`looks`, once every 1.5 s), so whatever `arena.box` builds counts without being told, and blood on a crate that breaks falls down. Gratings and railings are solid boxes for the physics, but bars for the blood (`meets`), or blood would stick to thin air.
+- **What the blocks hit** are the floor's real collision boxes (`looks`, once every 1.5 s, and at once when a wall falls), so whatever `arena.box` builds counts without being told, and blood on a crate that breaks falls down. Walls and crates are what the player sees of each (`skin` in `clings.gd`), because the solid box of a pew is mostly air, and the chip looks into the picture of the holes (`is_gone`), so blood lies in a hole and falls when the blocks go. Gratings and railings are solid boxes for the physics, but bars for the blood (`meets`), or blood would stick to thin air.
 - **A block** flies, slides down a wall and leaves a trace (the block and the trace are one long box), hangs as a drop and falls, lies, or rides on an enemy's head or chest (`dresses`, the 12 enemies nearby). An explosion throws the blood off again (`blast`). A deep fresh pool takes the blocks that lie in the pool.
 - **Landed blood takes over whole blocks of the floor or the wall** (`BLOCKS`; the user, 2026-12-27: lighting and blood weren't "blending together well"): the same grid of 3 cm, flat, with the slope of the stone, the red of the pools, and the light of the floor. Not loose flakes at any angle and in any red: the floor after a fight looked strewn with confetti. One in five of the bigger flakes still sticks up.
 - **No real haze and mist** on landed blood (`FOG`), because under blue mist the film turns red into rust. Far away the flakes fade, and only few are drawn.

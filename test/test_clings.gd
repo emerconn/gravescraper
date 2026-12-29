@@ -1,0 +1,230 @@
+extends "res://test/test_fps.gd"
+# "clings": every kind of wall in every theme breaks, and nothing may hang in the air afterwards. "stands": blood at every stand, wall and crate, and no blood in the air (clings.gd).
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_clings.gd -- clings
+
+const Floors := preload("res://game/floors.gd")
+const Shop := preload("res://game/shop.gd")
+const NEAR := 0.075 # metres from what the player sees to where blood may lie
+
+func _initialize() -> void:
+	var a: Node3D = await new_game()
+	a.player.god = true
+	if "stands" in OS.get_cmdline_user_args():
+		await stands(a)
+	else:
+		await clings(a)
+	a.queue_free()
+	await finish()
+
+# The first small floor of each theme that has walls enough: [tower, floor].
+func themed() -> Dictionary:
+	var out := {}
+	for tower in range(1, 60):
+		for n in range(1, 13):
+			var look: Dictionary = Floors.theme(tower, n)
+			if look.name in out or n % 5 == 0:
+				continue
+			var plan := Floors.generate(tower, n)
+			if plan.values().count("#") >= 9 and plan.size() < 700:
+				out[look.name] = [tower, n]
+		if out.size() == Floors.THEMES.size() - 1:
+			break
+	return out
+
+func goes_to(a, tower: int, n: int) -> void:
+	a.tower_seed = tower
+	a.go_to_floor(n)
+	a.timer = INF
+	a.to_spawn = 9
+	var tries := 0
+	while not a.level.has_meta("dressed") and tries < 900:
+		tries += 1
+		await physics_frame
+	await frames(3)
+	clear(a)
+
+# Every single box over the floor, and every light: is there something solid near?
+func holds(a, n: Node3D) -> bool:
+	var about := PhysicsShapeQueryParameters3D.new()
+	about.shape = BoxShape3D.new()
+	about.shape.size = (n.mesh.get_aabb().size * n.global_basis.get_scale() if n is MeshInstance3D else Vector3.ZERO) + Vector3.ONE * (0.4 if n is MeshInstance3D else 2.0)
+	about.transform.origin = n.global_position
+	about.collision_mask = a.WORLD | a.ROOF | a.GRATE | a.RAILS
+	return not a.get_world_3d().direct_space_state.intersect_shape(about, 1).is_empty()
+
+func singles(a) -> Array:
+	return a.level.get_children().filter(func(n: Node) -> bool: return (n is MeshInstance3D and n.mesh is BoxMesh or n is Light3D and n.is_in_group("candles") or n is OmniLight3D and n.has_meta("shine")) and n.visible and not n.is_queued_for_deletion() and n.position.y > 0.4)
+
+# What hangs in the wind on a wall: whether the wall is still there, block by block.
+func adrift(a) -> Array:
+	var out := []
+	for m: MultiMeshInstance3D in a.clings.hung():
+		var on: Dictionary = m.get_meta("on")
+		for cell: Vector2i in on:
+			for b: Array in on[cell]:
+				var nail: Vector3 = b[1].origin
+				if b[3].a < 0 and nail.y > 1.4 and (a.map.get(cell) != "#" or a.holes.is_gone(cell, nail + a.level.global_position)): # less than 0: against a wall. Lower, and the nail is in a parapet
+					out.append([cell, nail])
+	return out
+
+func clings(a) -> void:
+	var floors := themed()
+	check(floors.size() == Floors.THEMES.size() - 1, "a floor of every theme with walls (%d), and on the crane there are none" % floors.size())
+	var fell := {} # how much of what came down, in all themes together
+	for theme: String in floors:
+		await goes_to(a, floors[theme][0], floors[theme][1])
+		var held := {}
+		for n: Node3D in singles(a):
+			held[n] = holds(a, n)
+		var nails := 0
+		for m: MultiMeshInstance3D in a.clings.hung():
+			for all: Array in m.get_meta("on").values():
+				nails += all.filter(func(b: Array) -> bool: return b[3].a < 0 and b[1].origin.y > 1.4).size()
+		check(adrift(a).is_empty(), "%s: %d blocks hang on walls, and %d other things" % [theme, nails, held.size()])
+		var walls: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#")
+		var up: Vector3 = a.level.global_position
+		for c: Vector2i in walls: # blood on every side
+			for way: Vector2i in Floors.WAYS:
+				if a.map.get(c + way, " ") in ".SP":
+					var out := Vector3(way.x, 0, way.y)
+					a.splat(a.cell_center(c.x, c.y) + up + out + Vector3.UP * 2.0, out, 0.4)
+		var bloody: int = a.stains.cells.filter(func(c: Vector2i) -> bool: return c in walls).size()
+		check(bloody > 5, "and there is blood on the walls (%d)" % bloody)
+		var step := 0
+		for c: Vector2i in walls: # one wall loses blocks, the next comes down, and the next is blown up
+			step += 1
+			var middle: Vector3 = a.cell_center(c.x, c.y) + up
+			if a.map[c] != "#":
+				continue
+			if step % 3 == 0 and a.holes.may_fall(c):
+				a.holes.falls(c, Vector3(0.7, 0.2, 0.7))
+			elif step % 3 == 1:
+				for k in 6:
+					a.holes.shot(middle + Vector3(sin(k * 2.0) * 0.9, 1.4 + k * 0.45, cos(k * 2.0) * 0.9), 0.55, Vector3.LEFT)
+			else:
+				a.holes.hits(middle + Vector3(0.6, 0.9, 0.6), 1.7)
+			if step % 4 == 0:
+				await physics_frame
+		await frames(walls.size() + 100)
+		var gone: Array = walls.filter(func(c: Vector2i) -> bool: return a.map[c] != "#")
+		var hang := adrift(a)
+		check(hang.is_empty(), "%s: with %d of %d walls down, nothing hangs in the wind where no wall is %s" % [theme, gone.size(), walls.size(), hang.slice(0, 3)])
+		var air := singles(a).filter(func(n: Node3D) -> bool: return held.get(n, false) and not n.is_queued_for_deletion() and not holds(a, n))
+		check(air.is_empty(), "no lamp and no light either (%d) %s" % [held.size(), air.slice(0, 4).map(func(n: Node3D) -> Array: return [n.get_class(), n.position])])
+		var left: Array = range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] in gone)
+		check(left.is_empty(), "and no blood (%d)" % left.size())
+		var lies: int = get_nodes_in_group("heaps").size()
+		fell[theme] = lies
+		# Crates and the ceiling
+		for c: Vector2i in a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c"):
+			a.splat(a.cell_center(c.x, c.y) + up + Vector3.UP * a.CRATE_H, Vector3.UP, 0.4)
+			a.smash(c, Vector3.RIGHT)
+		if a.shell:
+			var up_there: int = a.shell.covered.size()
+			for k in 900:
+				await physics_frame
+				if not a.clings.roof_due and a.clings.falling.is_empty():
+					break
+			check(a.clings.unheld().is_empty(), "and no piece of ceiling (%d of %d panels are left)" % [a.shell.covered.size(), up_there])
+			a.shell.open_roof(up + Vector3(10, a.WALL_H, 14), 30.0)
+			await frames(5)
+			var glow: Array = get_nodes_in_group("candles").filter(func(l: Light3D) -> bool: return a.level.is_ancestor_of(l) and l.position.y > 3.3 and not l.is_queued_for_deletion() and not holds(a, l))
+			check(glow.is_empty(), "no light hangs where the ceiling was (%d)" % glow.size())
+		await frames(5)
+		left = range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] != Vector2i.MAX and a.map.get(a.stains.cells[i], " ") not in "#c")
+		check(left.is_empty(), "no blood where a crate was (%d)" % left.size())
+	check(fell.values().max() > 3, "rags, chains and tape lie on the floor %s" % fell)
+
+# --- Blood lies on what the player sees ---
+
+# Every box that is drawn there: [the box's place turned round, half the size].
+func drawn(root: Node3D) -> Array:
+	var out := []
+	for n: Node3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree():
+			continue
+		if n is MeshInstance3D and n.mesh:
+			var box: AABB = n.mesh.get_aabb()
+			out.append([(n.global_transform * Transform3D(Basis(), box.get_center())).affine_inverse(), box.size / 2])
+		elif n is MultiMeshInstance3D and n.has_meta("boxes"):
+			for b: Array in n.get_meta("boxes"):
+				out.append([(n.global_transform * b[0]).affine_inverse(), b[1].abs() / 2])
+	return out
+
+func off_by(boxes: Array, at: Vector3) -> float:
+	var best := INF
+	for b: Array in boxes:
+		var here: Vector3 = b[0] * at
+		best = minf(best, (here - here.clamp(-b[1], b[1])).length())
+	return best
+
+func stands(a) -> void:
+	await goes_to(a, 1, 3) # with an ordinary floor above
+	var kinds := {gun = "smg", ammo = "", heal = "", bench = "", box = "", pap = "", soda = "", way = "", redeal = "", kit = "drone", coffin = Shop.PERKS.keys()[0]}
+	var clear_spot: Vector3 = a.level.global_position + Vector3(0, 60, 0) # up in the air, where nothing else is
+	for kind: String in kinds.keys() + ["offered", "shut"]:
+		var s := Shop.new()
+		s.arena = a
+		s.kind = {offered = "gun", shut = "coffin"}.get(kind, kind)
+		s.item = {offered = "smg", shut = kinds.coffin}.get(kind, kinds.get(kind, ""))
+		s.offered = kind == "offered"
+		s.waits = kind == "shut"
+		a.game.add_child(s)
+		s.global_position = clear_spot
+		await frames(4)
+		var boxes := drawn(s)
+		var hits := 0
+		var worst := [0.0]
+		var bad := 0
+		for side in 4:
+			var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, side * PI / 2)
+			for x in range(-12, 13):
+				for y in range(1, 28):
+					for slant: float in [-0.5, 0.0]:
+						var to: Vector3 = clear_spot + out.cross(Vector3.UP) * x * 0.11 + Vector3.UP * y * 0.1
+						var hit: Dictionary = a.ray(to + out * 2.5 + out.cross(Vector3.UP) * slant, to - out * 1.0 - out.cross(Vector3.UP) * slant * 0.4, a.WORLD)
+						if not hit:
+							continue
+						hits += 1
+						var far := off_by(boxes, hit.position)
+						bad += int(far > NEAR)
+						if far > worst[0]:
+							worst = [far, (hit.position - clear_spot).snappedf(0.01), side]
+		check(hits > 60 and bad == 0, "%s: %d drops of blood, %d in the air %s" % [kind, hits, bad, worst])
+		s.free()
+	# Walls and crates of every theme: the solid box is bigger than the look
+	var floors := themed()
+	for theme: String in floors:
+		await goes_to(a, floors[theme][0], floors[theme][1])
+		var up: Vector3 = a.level.global_position
+		var worst := 0.0
+		var hits := 0
+		var through := 0
+		var solid := 0.0
+		for what: String in ["#", "c"]:
+			var spots: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == what)
+			for c: Vector2i in spots.slice(0, 6):
+				var boxes: Array = a.holes.boxes_of(c).map(func(b: Array) -> Array: return [b[0].affine_inverse(), b[1] / 2])
+				for way: Vector2i in Floors.WAYS:
+					if a.map.get(c + way, " ") not in ".S":
+						continue
+					var out := Vector3(way.x, 0, way.y)
+					for k in 24:
+						var to: Vector3 = a.cell_center(c.x, c.y) + out.cross(Vector3.UP) * (k % 6 - 2.5) * 0.3 + Vector3.UP * (0.15 + k / 6 * (0.95 if what == "#" else 0.3))
+						var hit: Dictionary = a.clings.shown(up + to + out * 1.9, up + to - out * 0.9)
+						if not hit or hit.get("cell") != c:
+							through += 1
+							continue
+						hits += 1
+						worst = maxf(worst, off_by(boxes, hit.position - up))
+						var plain: Dictionary = a.ray(up + to + out * 1.9, up + to - out * 0.9, a.WORLD)
+						solid = maxf(solid, off_by(boxes, plain.position - up) if plain else 0.0)
+		check(hits > 40 and worst < 0.02, "%s: blood lies on walls and crates (%d drops, %.3f m off, and %.2f m on what is solid; %d go through a gap)" % [theme, hits, worst, solid, through])
+	# In a hole, on the blocks that are left
+	var c: Vector2i = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "#" and a.map.get(at + Vector2i.LEFT, " ") in ".S")[0]
+	var face: Vector3 = a.cell_center(c.x, c.y) + a.level.global_position + Vector3(-1, 1.6, 0)
+	var before: Dictionary = a.clings.shown(face + Vector3.LEFT * 0.5, face + Vector3.RIGHT)
+	a.holes.hits(face, 0.6, Vector3.RIGHT)
+	await frames(4)
+	var after: Dictionary = a.clings.shown(face + Vector3.LEFT * 0.5, face + Vector3.RIGHT)
+	check(before and after and after.position.x > before.position.x + 0.2 and after.normal == Vector3.LEFT, "in a hole the blood lies at the back of the hole (%s, %s)" % [before.get("position"), after.get("position")])

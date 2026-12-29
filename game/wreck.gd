@@ -107,6 +107,8 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 			lump.add_child(part)
 		lump.position = middle + arena.level.position
 		arena.game.add_child(lump)
+		if arena.level.has_meta("dressed"):
+			arena.clings.floor_goes(c)
 		return lump
 	return null
 
@@ -193,6 +195,11 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		var broken: Vector3 = shape.position
 		broken[axis] += (ends[1] + ends[2]) / 2
 		clear_away(arena, broken, (ends[2] - ends[1]) / 2 + 0.3, axis)
+		var reach := Vector3.ONE * 1.0
+		reach[axis] = (ends[2] - ends[1]) / 2 + 0.1
+		reach.y = 2.4
+		if arena.level.has_meta("dressed"):
+			arena.clings.unties(AABB(broken - reach, reach * 2), out if flies else Vector3.ZERO)
 		if flies:
 			for k in 5:
 				var lump := Vector3(randf_range(0.3, 0.8), randf_range(0.25, 0.6), randf_range(0.3, 0.6))

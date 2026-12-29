@@ -2,6 +2,7 @@
 paths:
   - "game/holes.gd"
   - "game/breaks.gd"
+  - "game/clings.gd"
   - "game/burrow.gd"
 ---
 
@@ -15,6 +16,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 |---|---|
 | `game/holes.gd` | Which blocks are gone, how the hole looks, what is still solid, and when a wall comes down. |
 | `game/breaks.gd` | Crates and pieces of wall that fly apart, what lay on a crate and comes down, and what an explosion looks like. |
+| `game/clings.gd` | What is on a wall, a crate, a ceiling or a piece of floor goes along: rags, tape, chains, lamps, small lights, arrows, bodies. And where on a wall or a crate the player sees something (`shown`). |
 | `game/burrow.gd` | Enemies who come through a hole in a wall. |
 
 ## The rules here
@@ -38,7 +40,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **`holed`** draws the outside of the box without the blocks that are gone.
 - **`hollow`** draws what the player sees in the hole, and only where the hole is (`hollow` in `holes.gd`). The shader follows the line of sight into the box from block to block until one stands there, moves the point there (`DEPTH`, `LIGHT_VERTEX`), and draws nothing where the line comes out on the other side. So light and shadows go through holes too.
 - **Why twice**: a shader that writes `DEPTH` is worked out in full for every wall behind a wall, with all lamps, while leaving points out (`discard`) costs next to nothing.
-- **What hangs on a wall** (`nails`, `unhangs`) and the candles there go with the blocks. The parapet, windows, doors and railings don't break this way yet.
+- **The parapet, windows, doors and railings** don't break this way yet.
 
 ## Solid
 
@@ -53,6 +55,15 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **Floors** (`tears`, `pit`): an explosion of more than 3.5 m on the ground tears a cell out with `Wreck.hole`, five at most on a floor (`pits`), and only where the eight cells around are open floor and no player or shop is near (`can_tear` in `wreck.gd`). Never on a dark floor, on the crane or before the boss is there.
 - **What lay on a crate or stuck in a crate** comes down with `let_fall` (`breaks.gd`): stains go, bodies and arrows fall, and nailed zombies come loose unless another wall holds the nail.
 - **An explosion** (`show_blast`) only shows. Everything that should notice an explosion on every machine has a line there: holes, fire, horde, mist, wind, photographs, blood.
+
+## What goes with a wall (clings.gd; issues 60, 63 and 64)
+
+- **The user** has complained about floating blood more than once, so nothing may ever hang in the air. The suite `clings` breaks the walls of every theme and looks for anything that hangs from nothing, and `stands` sprays blood at every stand, wall and crate.
+- **`lets_go(cell, way)`** takes everything off a cell, or only what hung on blocks that are gone. Rags, tape and chains swing out, fall and stay on the floor (`falls` in `flutter.gd`), a lamp falls and bursts, a torch's light goes out, arrows drop, nailed enemies come loose, and blood flies off with the pieces (`sheds` in `stains.gd`).
+- **Something new on a wall** that isn't one of the wall's boxes (`walls` of the floor) needs a line with `Clings.note` in `builder.gd`, or hangs in the air one day. A light made with `shines` gets the line alone.
+- **No way at all means long ago**: with `Vector3.ZERO` nothing flies and nothing falls. An explosion once gave no way, so walls that blew up went without a sound and left all blood in the air. `hits` gives every wall a way out from the explosion.
+- **How far out**: nails sit 14 cm in front of the wall, saints and sinks stand out 25 cm. A test with 12 cm found no rag, no tape and no chain, ever. So everything on a wall knows the wall's cell, and nobody measures.
+- **A piece of the floor** (`floor_goes`) takes litter, light, blood and bodies along, and a piece of parapet whatever is tied there (`unties`).
 
 ## Friends and memory
 

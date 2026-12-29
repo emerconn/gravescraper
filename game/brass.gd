@@ -59,6 +59,7 @@ const ALL := {
 var arena: Node3D
 var swarm: Bits.Swarm
 var floor_now := 0
+var lie := {} # which shell: [where the shell came down, what kind]
 
 func _ready() -> void:
 	swarm = Bits.Swarm.new(self, LOOK, shell(), MOST)
@@ -95,7 +96,10 @@ func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO, audible
 		if not ground:
 			break
 		lands = (v.y + sqrt(maxf(v.y * v.y + 2 * G * (at.y - ground.position.y), 0.01))) / G
-	if not ground:
+	if ground:
+		lie[swarm.next] = [ground.position, id]
+	else:
+		lie.erase(swarm.next)
 		lands = 99.0
 	var fast: float = absf(v.y - G * minf(lands, 3)) * randf_range(0.2, 0.32)
 	swarm.add(Transform3D(v, Vector3(arena.bits.clock, 0, 0), Vector3(of[0], of[1], ground.position.y + 0.004 if ground else 0.0), at), Color(of[2]), Color(lands, randi() % 1000, fast, 0), INF)
@@ -105,6 +109,14 @@ func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO, audible
 		contact.y = ground.position.y
 		get_tree().create_timer(lands, false).timeout.connect(clink.bind(cue, contact, arena.wave))
 	return lands if ground else -1.0
+
+# What the shells lie on goes, and the shells drop.
+func drops(thing: AABB) -> void:
+	for k: int in lie.keys():
+		if thing.grow(0.2).has_point(lie[k][0]):
+			swarm.mesh.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.DOWN * 1e4))
+			out(lie[k][1], lie[k][0] + Vector3.UP * 0.05, Vector3(randfn(0, 0.3), 0, randfn(0, 0.3)), Vector3.ZERO, false)
+			lie.erase(k)
 
 func clink(cue: String, at: Vector3, floor_number: int) -> void:
 	if arena.wave != floor_number or arena.over or not is_inside_tree():

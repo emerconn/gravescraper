@@ -12,6 +12,7 @@ const Rig := preload("res://game/rig.gd")
 const Crane := preload("res://game/crane.gd")
 const Mason := preload("res://game/mason.gd")
 const Memory := preload("res://game/memory.gd")
+const Clings := preload("res://game/clings.gd")
 const Paint := preload("res://game/paint.gd")
 const Laid := Paint.Laid
 
@@ -130,10 +131,10 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 	return lamps
 
 # shine: what the player sees of the lamp, which goes dark with the lamp (rush.gd).
-func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3D = null) -> void:
+func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3D = null) -> Light3D:
 	Mason.site_of(root).lamps.append(at)
 	if arena.unlit:
-		return
+		return null
 	var lamp := OmniLight3D.new()
 	lamp.position = at
 	lamp.light_color = Color(look.lamp)
@@ -142,6 +143,7 @@ func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3
 	if shine:
 		lamp.set_meta("shine", shine)
 	root.add_child(lamp)
+	return lamp
 
 # More lamps on walls and parapets further in, so big floors aren't dark in the middle.
 func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Vector3], floor_number: int) -> void:
@@ -159,15 +161,19 @@ func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Ve
 		if lamps.size() >= MOST_LAMPS or lamps.any(func(l: Vector3) -> bool: return Vector2(l.x - at.x, l.z - at.z).length() < LAMP_REACH):
 			continue
 		lamps.append(at)
+		var arm: MeshInstance3D
 		if wall:
-			root.add_child(Arena.mesh_box(Vector3(0.12, 0.12, 0.12) + out.abs() * 0.3, arena.slate, at + out * 0.05 + Vector3.DOWN * 0.24))
+			arm = Arena.mesh_box(Vector3(0.12, 0.12, 0.12) + out.abs() * 0.3, arena.slate, at + out * 0.05 + Vector3.DOWN * 0.24)
+			root.add_child(arm)
 		else:
 			root.add_child(Arena.mesh_box(Vector3(0.14, 0.9, 0.14), arena.slate, at + Vector3.UP * 0.45))
 			root.set_meta("posts", root.get_meta("posts", []) + [at])
 			at.y += 1.1
 		var shine := Arena.mesh_box(Vector3(0.24, 0.36, 0.24), Arena.glow(Color(look.lamp), 2.6) if not arena.unlit else arena.slate, at)
 		root.add_child(shine)
-		add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look, shine)
+		var light := add_light(root, at - out * 0.5 + Vector3.UP * 0.2, look, shine)
+		if wall:
+			Clings.note(root, Vector3i(s[0].x + s[1].x, 0, s[0].y + s[1].y), at + out * 0.3 + Vector3.DOWN * 0.24, light, [arm, shine])
 
 # Where the edge is out from there, how far along the edge the nearest lamp post stands: to the right of a player who looks out, or left if the number is
 # less than nothing. Nobody goes over the edge, stands on the edge or is pushed off the edge with a lamp post through the chest.
@@ -195,6 +201,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 	var walls := {} # and the same for each cell of the walls
 	root.set_meta("walls", walls)
 	root.set_meta("taken", taken)
+	var litter := {} # and what lies on the floor, for when a piece of the floor goes
+	root.set_meta("litter", litter)
 	var marks := 0
 	for tile in all.get_area() / TILE / TILE * 2 + 99: # patch by patch, because what's out of view isn't drawn
 		var across := ceili(float(all.size.x) / TILE)
@@ -209,6 +217,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 				var middle := arena.cell_center(x, y)
 				if at in covered:
 					var above := d.boxes.size()
+					d.on = Vector3i(x, Clings.OVER, y)
 					d.ceiling(middle, at, plan[at] != "#")
 					if at not in inside.covered: # the ceiling is down already
 						var was := d.boxes.slice(above)
@@ -221,6 +230,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					hangs.edges(at, middle, plan, gates)
 				if plan[at] in " PHDO":
 					continue
+				d.on = Vector3i(x, 0 if plan[at] in "#c" else Clings.UNDER, y)
 				var sideways := [Vector2i.LEFT, Vector2i.RIGHT].filter(func(way: Vector2i) -> bool: return plan[at + way] == " ")
 				if plan[at] == "S" and Floors.plan_of(arena.tower_seed, floor_number) == "crane": # there's no earth up there
 					d.boxes.append_array(Crane.Look.hatch(middle, hash([arena.tower_seed, floor_number, at]) % 4 * PI / 2))
@@ -253,7 +263,13 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					marks += 1
 					d.landmark(middle + Vector3(sideways[0].x * 0.75, 0, 0))
 				elif d.rng.randf() < 0.3:
+					var bare := d.boxes.size()
 					d.clutter(middle)
+					if b.map[at] == " ": # torn out before the player came
+						d.boxes.resize(bare)
+						d.lights = d.lights.filter(func(l: Array) -> bool: return l[6] != d.on)
+						d.grates.erase(middle)
+					litter[at] = d.boxes.slice(bare)
 				elif d.rng.randf() < 0.06: # old blood
 					d.add(Vector3(d.some(0.5, 1.6), 0.02, d.some(0.5, 1.6)), middle, arena.blood)
 		if b.how.has("dark"):
@@ -262,7 +278,9 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		await hangs.hang(root, b)
 	if not b.how.has("dark"):
 		for l: Array in d.lights:
-			root.add_child(Dressing.light(l))
+			var small := Dressing.light(l)
+			root.add_child(small)
+			Clings.note(root, l[6], l[0], small)
 	if d.grates and not b.how.has("dark"):
 		var vents := Vents.new()
 		vents.name = "vents"
@@ -278,7 +296,9 @@ func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:
 		for i in copies.instance_count:
 			if i % 12 == 0 and site.tired(): await site.go
 			Arena.put_box(copies, i, kinds[mat][i])
-		root.add_child(Arena.drawn(copies, mat))
+		var one := Arena.drawn(copies, mat)
+		one.set_meta("boxes", kinds[mat]) # for the tests (boxes.gd)
+		root.add_child(one)
 
 # What's out on the floor during the fight: ammo, and the mystery box as far from the stairs as the box can get. The other shops come up by the
 # stairs afterwards (open_market). Against walls and parapets, never in a passage. Returns the cells the shops stand in and which
@@ -450,6 +470,7 @@ func open_stairs() -> void:
 	var shape := CollisionShape3D.new()
 	shape.shape = ramp
 	body.add_child(shape)
+	body.set_meta("steps", arena.steps.duplicate()) # where blood lies (clings.gd)
 	arena.level.add_child(body)
 	# Anyone the stairs grew through ends up on top of the stairs. Under the high end there's room to stand.
 	var p := arena.player.position

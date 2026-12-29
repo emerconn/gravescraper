@@ -163,7 +163,8 @@ func put_chains(first: int, look: Dictionary) -> void:
 		way = ((corner - middle) * Vector3(1, 0, 1)).normalized()
 		var yours := k % 2 == first
 		all.append_array(Look.anchor(corner, -way, yours))
-		arena.box(get_parent(), corner + Vector3.UP * 0.45, Vector3(0.8, 0.9, 0.8), null)
+		var turn := atan2(-way.x, -way.z)
+		Arena.hard(get_parent(), [[corner + Vector3.UP * 0.35, Vector3(0.85, 0.6, 0.85), turn], [corner + Vector3.UP * 0.78, Vector3(0.5, 0.3, 0.24), turn]])
 		var foot := corner + Vector3.UP * 0.85
 		var node := Node3D.new()
 		var line := ring - foot

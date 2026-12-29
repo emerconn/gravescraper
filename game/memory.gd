@@ -295,6 +295,7 @@ func haunt(site: Node) -> void:
 		stains.multimesh = MultiMesh.new()
 		stains.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		stains.multimesh.use_colors = true
+		stains.multimesh.use_custom_data = true
 		stains.multimesh.mesh = arena.stains.splats.multimesh.mesh
 		stains.multimesh.instance_count = many
 		stains.material_override = arena.stains.splats.material_override
@@ -304,6 +305,10 @@ func haunt(site: Node) -> void:
 			var at: Transform3D = stuck[i][0]
 			var color: Color = stuck[i][3]
 			stains.multimesh.set_instance_transform(i, at.scaled_local(Vector3(stuck[i][1], 1, stuck[i][2])))
+			for deep: float in [0.3, 0.1]: # on a wall or a crate
+				var cell: Vector2i = arena.clings.cell_near(at * (Vector3.DOWN * deep))
+				if site.map.get(cell) in ["#", "c"] and at.origin.y > 0.1:
+					stains.multimesh.set_instance_custom_data(i, arena.stains.on_cell(cell, at.basis.y))
 			stains.multimesh.set_instance_color(i, Color(color.r * DRIED, color.g * DRIED * 0.9, color.b * DRIED * 0.9, color.a))
 		site.root.add_child(stains)
 	for limb: PackedByteArray in note.limbs:
