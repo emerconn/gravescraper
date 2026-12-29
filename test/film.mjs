@@ -187,6 +187,7 @@ func row(what: String, frames: int, looks: Callable) -> void:
 	var many := 0
 	var seen_ := 0
 	var worst := 0.0
+	var where := Image.create_empty(size.x / 3 + 1, size.y / 3 + 1, false, Image.FORMAT_L8) # the brighter, the more the spot jumps
 	for i in range(1, frames - 1):
 		var here := 0.0
 		for y in range(size.y / 8, size.y * 7 / 8, 3):
@@ -204,12 +205,19 @@ func row(what: String, frames: int, looks: Callable) -> void:
 				here += absf(off)
 				many += 1
 				seen_ += int(absf(off) > 12)
+				if absf(off) * 8 > where.get_pixel(x / 3, y / 3).r8:
+					where.set_pixel(x / 3, y / 3, Color.from_rgba8(mini(int(absf(off) * 8), 255), 0, 0))
 		all += here
 		worst = maxf(worst, here)
 	for k in range(maxi(frames / 2 - 2, 0), mini(frames / 2 + 2, frames)): # the middle
 		var file := told("out") + "/" + what.get_slice(" ", 0).validate_filename() + "-%d.png" % k
 		pictures[k].save_png(file)
 		print("SHOT %s|%d|%d|%s frame %d" % [file, pictures[k].get_width(), pictures[k].get_height(), what.get_slice(" ", 0) + "-%d " % k + what.get_slice(" ", 1), k])
+	var map := told("out") + "/" + what.get_slice(" ", 0).validate_filename() + "-where.png"
+	where.resize(pictures[0].get_width(), pictures[0].get_height(), Image.INTERPOLATE_NEAREST)
+	where.convert(Image.FORMAT_RGB8)
+	where.save_png(map)
+	print("SHOT %s|%d|%d|%s-where %s, where" % [map, where.get_width(), where.get_height(), what.get_slice(" ", 0), what.get_slice(" ", 1)])
 	print("FILM %s: flicker %.2f, worst frame %.2f, %.2f%% of the spots jump" % [what, all / many, worst * (frames - 2) / many, 100.0 * seen_ / many])
 	for n: Node in hidden_:
 		n.show()
