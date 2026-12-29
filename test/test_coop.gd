@@ -3910,7 +3910,7 @@ func friends_join(scenes: Array) -> void:
 		if who == 0:
 			a.timer = maxf(a.timer, 9.0)
 		await wait(0.9)
-		if name == "holes in the next floor":
+		if a.next: # still on the way down for the friend
 			check(await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed") and a.up_due.is_empty() and a.upper.holes.was.is_empty(), 12), "the next floor is there")
 		if name == "the first breath": # the clock of the first breath has been stopped, so the lamps of ONE are all out by now, and the lamps of TWO still go out one after another
 			await until(func() -> bool: return a.rush.lamps.all(func(l: Dictionary) -> bool: return l.turns == INF), 6)

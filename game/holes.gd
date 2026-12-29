@@ -39,6 +39,8 @@ var drawn := {} # material: {copies, look, all: [transform, colour, cell]}. And 
 var insides := {} # cell: which places the cell has under null
 var airy := {} # cell of a frame: 2 for each block where nothing ever was
 var full_of := {} # and how many blocks of each lump there were
+var feet := {} # cell of a frame: whether a post or a column stands there
+var stirred := {} # cells that only lost hold, and nothing hit the cell
 var firm := {} # cell: which lumps held on to something at the last look
 var fallen := {} # frames that came down
 var late := false # there's something new to show at the end of this frame
@@ -70,6 +72,8 @@ func moves_in() -> void:
 	airy.clear()
 	full_of.clear()
 	firm.clear()
+	feet.clear()
+	stirred.clear()
 	fallen.clear()
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
@@ -162,6 +166,7 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 				var took := carves(cell, here, big)
 				out += took
 				if took: # an explosion throws every wall away from the middle of the explosion
+					stirred.erase(cell)
 					unsettled[cell] = way if way else ((arena.cell_center(x, z) - here) * Vector3(1, 0, 1)).normalized() + Vector3.UP * 0.2
 	if out:
 		shows_soon()
@@ -197,6 +202,7 @@ func picks(at: Vector3, most: int, way := Vector3.ZERO) -> int:
 			continue
 		breaks_out(cell, i & 1023)
 		unsettled[cell] = way
+		stirred.erase(cell)
 		out += 1
 	if out:
 		shows_soon()
@@ -381,6 +387,7 @@ func eats(cell: Vector2i, i: int) -> bool:
 	lumps[cell][l] -= 1
 	if lumps[cell][l] == 1:
 		unsettled[cell] = Vector3.ZERO
+		stirred.erase(cell)
 	return lumps[cell][l] == 1
 
 func singes(cell: Vector2i, i: int, much: float) -> void:
@@ -447,6 +454,8 @@ func step() -> void:
 	if not what or cell not in lumps and not opens(cell):
 		return
 	var fell := drops(cell, way)
+	if stirred.erase(cell) and not fell and (what != "D" or rests_on_both(cell)): # everything still holds
+		return
 	if fell:
 		shows()
 	arena.clings.lets_go(cell, way, false)
@@ -476,21 +485,27 @@ func step() -> void:
 
 # How much of a frame is left, from one lump to another: in a doorway the lintel begins at lump 24, and the thin posts are below.
 func share(cell: Vector2i, from: int, to: int) -> float:
+	var there: PackedByteArray = lumps[cell]
+	var full_ := whole(cell)
 	var left := 0
 	var most := 0
 	for i in 64:
 		if i & 31 >= from and i & 31 < to:
-			left += lumps[cell][i]
-			most += whole(cell)[i]
+			left += there[i]
+			most += full_[i]
 	return left / maxf(most, 1)
 
 # A lintel over a door lies on both walls. Held by one wall alone the lintel would stick out into the air.
 func rests_on_both(cell: Vector2i) -> bool:
-	var sides_ := 0
+	var left: PackedByteArray = lumps[cell]
+	var on := 0
 	for k in 4:
 		var by := leans(cell, SIDES[k], "D")
-		sides_ += int(by and range(64).any(func(i: int) -> bool: return i & 31 >= 24 and sides[i] >> k & 1 and lumps[cell][i] and by[0][i + ACROSS_TO[k]]))
-	return sides_ > 1
+		for i in range(24, 64) if by else []:
+			if i & 31 >= 24 and sides[i] >> k & 1 and left[i] and by[0][i + ACROSS_TO[k]]:
+				on += 1
+				break
+	return on > 1
 
 # Is there a way through for an enemy on both hands (burrow.gd)?
 func bores(cell: Vector2i) -> void:
@@ -521,19 +536,26 @@ func drops(cell: Vector2i, way: Vector3) -> bool:
 	var left: PackedByteArray = lumps[cell]
 	var full_ := whole(cell)
 	var what := kind(cell)
-	var frame := what in ["D", "W"]
-	var by := SIDES.map(func(to: Vector2i) -> Array: return leans(cell, to, what))
+	var door := what == "D"
+	var window := what == "W"
+	var by := []
+	for to in SIDES:
+		by.append(leans(cell, to, what))
 	var holds := PackedByteArray()
 	holds.resize(left.size())
 	var queue := PackedInt32Array()
 	for i in left.size():
 		if left[i] * 4 <= full_[i] or not full_[i]:
 			continue
-		var held := sides[i] & 16 > 0 and what != "D" or what == "W" and is_foot(full_, i)
-		for k in 4:
-			if not held and sides[i] >> k & 1 and by[k]:
-				var other: int = i + ACROSS_TO[k]
-				held = by[k][0][other] * 4 > by[k][1][other]
+		var side := sides[i]
+		var held := side & 16 and not door or window and is_foot(full_, i)
+		if not held and side & 15:
+			for k in 4:
+				if side >> k & 1 and by[k]:
+					var other: int = i + ACROSS_TO[k]
+					if by[k][0][other] * 4 > by[k][1][other]:
+						held = true
+						break
 		if held:
 			holds[i] = 1
 			queue.append(i)
@@ -541,7 +563,7 @@ func drops(cell: Vector2i, way: Vector3) -> bool:
 		var at := queue[-1]
 		queue.resize(queue.size() - 1)
 		for next in beside[at]:
-			if not holds[next] and left[next] * 4 > full_[next] and not (frame and next == at - ROUGH.x):
+			if not holds[next] and left[next] * 4 > full_[next] and not ((door or window) and next == at - ROUGH.x):
 				holds[next] = 1
 				queue.append(next)
 	var fell := 0
@@ -568,15 +590,19 @@ func drops(cell: Vector2i, way: Vector3) -> bool:
 func stirs(cell: Vector2i, way: Vector3) -> void:
 	for to in SIDES:
 		if cell + to in lumps and kind(cell + to) == "#" or is_frame(cell + to):
-			unsettled.get_or_add(cell + to, way)
+			if cell + to not in unsettled:
+				unsettled[cell + to] = way
+				stirred[cell + to] = true
 
 # Where a window's post begins, on the parapet.
 static func is_foot(full_: PackedByteArray, i: int) -> bool:
 	return i / ROUGH.x % ROUGH.y == 2 and full_[i] > 0 and not full_[i - ROUGH.x]
 
 func has_foot(cell: Vector2i) -> bool:
-	var full_ := whole(cell)
-	return range(full_.size()).any(func(i: int) -> bool: return full_[i] > 0 and (is_foot(full_, i) or i / ROUGH.x % ROUGH.y == 0))
+	if cell not in feet:
+		var full_ := whole(cell)
+		feet[cell] = range(full_.size()).any(func(i: int) -> bool: return full_[i] > 0 and (is_foot(full_, i) or i / ROUGH.x % ROUGH.y == 0))
+	return feet[cell]
 
 # What the cell can hold on to there: [the lumps of the cell beside, and how many blocks each lump had], or nothing.
 func leans(cell: Vector2i, to: Vector2i, what: String) -> Array:
@@ -595,6 +621,7 @@ func solid(cell: Vector2i) -> void:
 	var left: PackedByteArray = lumps[cell]
 	var most := whole(cell)
 	var frame := is_frame(cell)
+	var thick := boxes_of(cell).filter(Shell.is_thick) if frame else []
 	there.resize(left.size())
 	for i in there.size():
 		there[i] = int(left[i] * 2 >= maxi(most[i], 1) or frame and left[i] * 4 > most[i]) # a post is thin, so a lump of a post is solid as long as the lump holds anything up (`drops`)
@@ -617,7 +644,7 @@ func solid(cell: Vector2i) -> void:
 				var room := AABB(Vector3(cell.x, 0, cell.y) * Arena.CELL + Vector3(x, y, z) * 0.5, Vector3(big.x * 0.5, minf(big.y * 0.5, top(cell) - y * 0.5), big.z * 0.5))
 				if frame: # a post is thinner than a lump
 					room.size.y += Shell.THICK * float(y + big.y == ROUGH.y) # and a lintel ends a little over the cell
-					for b: Array in boxes_of(cell).filter(Shell.is_thick):
+					for b: Array in thick:
 						out.append(room.intersection(AABB(b[0].origin - b[1] / 2, b[1])))
 				else:
 					out.append(room)
