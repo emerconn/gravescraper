@@ -119,6 +119,12 @@ func check_pure() -> void:
 		wrong += int(Coop.Net.reads("grave-" + letters.left(k)) != "")
 	check(wrong == 0 and Coop.Net.reads("grave-abcdefghjk") == "" and Coop.Net.reads("grave-" + letters + "a") == "", "a code with one wrong letter, with two letters swapped or with a piece missing is refused (%d weren't)" % wrong)
 	Coop.Net.us = null
+	var seal := Wire.Seal.of(key)
+	var letter := func(place: String) -> Array: return Host.Meet.Way.reads(seal.locks(("0abcdefghabcdefgh\n0\n" + place).to_ascii_buffer(), seal.letter), seal, false)
+	var good := ["192.168.1.20 5000", "203.0.113.7 65535", "2001:db8:0:0:0:0:0:1 1024"]
+	var bad := ["127.0.0.1 27414", "192.168.1.255 5000", "239.255.255.250 1900", "255.255.255.255 9", "0.0.0.0 5000", "ff02:0:0:0:0:0:0:1 5000", "0:0:0:0:0:0:0:1 5000", "192.168.1.20 0", "192.168.1.20 70000", "example.com 80", ""]
+	check(good.all(func(p: String) -> bool: return letter.call(p) != []) and bad.all(func(p: String) -> bool: return letter.call(p) == []), "a friend's letter can only name another computer, never this computer or everybody at once %s" % [good.filter(func(p: String) -> bool: return letter.call(p) == []) + bad.filter(func(p: String) -> bool: return letter.call(p) != [])])
+	check(Host.Meet.Way.reads(seal.locks("0abcdefghabcdefgh\n0\n192.168.1.20 5000".to_ascii_buffer(), seal.stamp), seal, false) == [], "and a message of a line is no letter")
 	var at := Vector3.ZERO # a runner whose line stops for a third of a second
 	var track: Array = range(40).map(func(i: int) -> Array: return [i * 0.05, Vector3(i * 0.5, 0, 0)])
 	var known: Array = []
