@@ -1,5 +1,5 @@
 extends Node3D
-# The shadow of a body that stands there and never stands quite still: the player, the dead man who holds a gun out, and the enemies who hang into the hole of the stairs. When a thing that throws a shadow moves by a hair, every lamp
+# The shadow of a body that stands there and never stands quite still: the player, a friend, the dead man who holds a gun out, and the enemies who hang into the hole of the stairs. When a thing that throws a shadow moves by a hair, every lamp
 # in reach draws all shadows around the lamp anew. So a player who only breathed made the lamps of a cleared floor draw 4,000 shadows in each frame instead of 800 (#58).
 # What is seen throws no shadow any more. Each piece has a twin that nobody sees and that throws the shadow, and the twins only follow once a piece has moved a centimetre or so,
 # all twins at once, and never more often than the game steps (enemies don't move more often either).

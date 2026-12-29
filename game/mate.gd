@@ -10,6 +10,7 @@ const Guns := preload("res://game/guns.gd")
 const Fire := preload("res://game/fire.gd")
 const LOOSE := ["open left", "open right", "fist left", "fist right", "knife", "blood", "flare", "drone", "kamikaze", "pit", "judge", "cord", "arm", "forearm", "head", "rounds", "rag", "hair", "clings", "axe", "graft upper", "graft lower", "staff"] # what hands can be doing off a gun, and hold: what crawls out of the mystery box (reach.gd) and clings is in the list, too, and the axe, the brute's arm and the staff. After the last of the list come the cans, and guns out of the box
 const Limbs := preload("res://game/limbs.gd")
+const Shade := preload("res://game/shade.gd")
 const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
 const Soda := preload("res://game/soda.gd")
@@ -105,6 +106,7 @@ func _init(number: int) -> void:
 	sign.fixed_size = true
 	sign.pixel_size = 0.0009
 	add_child(sign)
+	add_child(Shade.new(self))
 	hide() # until the friend's place is known
 
 static func nodes_of(of: Limbs) -> Array[Node3D]:
