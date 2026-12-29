@@ -525,6 +525,17 @@ func gathers() -> void:
 	await all_at("the graves")
 	await wait(a.Mason.AHEAD + 2.5) # long enough for the mason to look ahead: on floor 1 that ended every app on Windows and Linux
 	check(a.wave == 0 and lobby().is_open() and a.Floors.other_way(1, 1) == {}, "no fight begins while friends wait, and nobody plans a second floor 1")
+	if who == 0: # what a changed game could send
+		var bytes := RandomNumberGenerator.new()
+		bytes.seed = 82
+		var odd := 0
+		for i in 2000:
+			var block := PackedByteArray(range(lobby().BLOCK).map(func(_k: int) -> int: return bytes.randi() % 256))
+			var says: Dictionary = lobby().read(block)
+			odd += int(absf(says.pitch) > 1.5 or absf(says.yaw) > 3.3 or says.up > 1 or says.earth > 1 or says.act >= 6 or says.holds > 2 or says.tower[1] > 999999 or lobby().Epitaph.says(says.climb).size() != 3)
+		for nonsense: Array in [[], ["go"], ["go", 5], ["go", [true, 1]], ["toss", [9, Vector3.ZERO, Vector3.ZERO]], ["toss", [0, Vector3.ONE * 900, Vector3.ZERO]], ["toss", [0, Vector3(NAN, 0, 0), Vector3.ZERO]], ["load", [Vector3.ZERO, Vector3.ONE * 9000, 1]], ["struck", [77, Vector3.UP, 1, true, false]], ["struck", [0, Vector3.ONE * 50, 1, true, false]], ["crow", [-3]], ["crow", [4000]], ["crow", ["x"]], [4, 4], ["toss", {}]]:
+			lobby().hear(2, nonsense)
+		check(odd == 0 and lobby().pelt.flights.is_empty() and lobby().wakes < 0 and lobby().pelt.crows.all(func(c: Dictionary) -> bool: return c.gone < 0), "nonsense from a friend's computer does nothing in the cemetery (%d odd blocks)" % odd)
 	lobby().stands(true)
 	check(await until(func() -> bool: return lobby().people.values().all(func(p: Dictionary) -> bool: return p.up > 0.9), 6), "all stand up, and everybody sees that")
 	check(await until(func() -> bool: return lobby().plots.values().all(func(p: Node3D) -> bool: return p.visible and p.body.visible), 4), "with a body in every grave")
@@ -585,7 +596,16 @@ func parts() -> void:
 		lobby().does(lobby().Sitter.THROWS)
 		check(await until(func() -> bool: return not lobby().people[1].hat, 5), "the bone of ONE takes the cap off TWO")
 	else:
-		check(await until(func() -> bool: return not lobby().body.hat, 8), "TWO loses the cap")
+		var near := [99.0, 99.0] # how near the bone comes to the eyes of TWO, and how far the eyes of ONE look past TWO
+		check(await until(func() -> bool:
+			var eyes: Vector3 = lobby().body.eyes().origin
+			for f: Dictionary in lobby().pelt.flights:
+				if f.by == 0 and f.kind == 0:
+					near[0] = minf(near[0], f.at.distance_to(eyes))
+			var from: Transform3D = friend.where() * friend.body.eyes()
+			near[1] = minf(near[1], (-from.basis.z).angle_to(eyes - from.origin))
+			return not lobby().body.hat, 8), "TWO loses the cap")
+		check(near[0] < 0.9 and near[1] < 0.12, "the bone flies into the face of TWO, and ONE is seen to look at TWO (%.2f m, %.2f)" % near)
 		check(await until(func() -> bool: return lobby().body.hat, 8), "and finds the cap again")
 	await all_at("the cap", 2)
 	if who == 0:
