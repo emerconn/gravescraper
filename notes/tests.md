@@ -23,8 +23,8 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 - **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot without a window, in Docker, on a copy of the project.
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script say what goes behind `--`.
-- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about three minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites. Claude Code starts the command in the background.
-- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, while the run is still going, and with `wait` at the end. The same page is at the bottom of the run on GitHub (Result). The log has one fold for each suite, and `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
+- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about three minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites.
+- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, and with `wait` at the end. The same page is at the bottom of the run on GitHub (Result). The log has one fold for each suite, and `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
 - **How rare is a failure?** `TIMES=10 scripts/try.sh hangs` runs the suite on ten machines.
 - **At most five games at once** (`GAMES` in `scripts/test.sh`), for all agents together, because the user plays on this computer. The co-op suites run in real time and fail on a busy machine, so `test.sh` gives the co-op suites more of the processor (`--cpu-shares`).
 - **Never edit files while a suite runs:** a second try reads the files again.
@@ -89,7 +89,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
-| `storm`, `amid3` | `test_coop.gd` | Three break, burn and change everything at once over a bad line, and have the same world afterwards. A friend joins with doorways down, in the Climber's lightning, and between the shops |
+| `storm`, `amid3` | `test_coop.gd` | Three break everything at once over a bad line. A friend joins amid lightning and holes |
 | `hoisted`, `tides`, `called` | `test_coop.gd` | The crane, tides and the bell, the same for all |
 | `grip`, `reach`, `raised`, `lifts` | `test_coop.gd` | A zombie in a fist, an arm in the box, the staff, a friend in the gravity gun |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
@@ -103,7 +103,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 | File | What the file does |
 |---|---|
-| `test/test_chaos.gd` | `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. After a big change run some dozens of seeds: chaos breaks what several people built the same night. |
+| `test/test_chaos.gd` | `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. After a big change run some dozens of seeds. |
 | `test/check_notes.mjs` | Every script has a note, notes and lines are short, every suite has a group. With file names: which note to read. |
 | `scripts/note_hint.mjs` | The hint for Claude Code after a command: which note belongs to the script. Started by `.claude/settings.json`, once in two hours for each note and helper. |
 | `test/check_words.mjs` | Nouns only: fails on every pronoun in a comment, note, test message or text of the game, and on a commit without a word like `feat:` ([releases](releases.md)). Fix the text, never the check. |
