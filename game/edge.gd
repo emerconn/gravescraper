@@ -1057,10 +1057,11 @@ func in_shaft(from_cell: Vector2i) -> bool:
 	var next: Array[Vector2i] = [from_cell]
 	while next:
 		var c: Vector2i = next.pop_back()
-		if arena.map.get(c, " ") != " ":
-			continue
-		if not arena.area.has_point(c):
+		var what: String = arena.map.get(c, " ")
+		if what == Arena.Goals.Bridge.ON or what == " " and not arena.area.has_point(c): # under the bridge of offices is the street
 			return false
+		if what != " ":
+			continue
 		for way: Vector2i in Arena.Floors.WAYS:
 			if c + way not in seen:
 				seen[c + way] = true

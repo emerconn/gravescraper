@@ -18,6 +18,7 @@ var arena: Node3D
 var off := Vector3.ZERO # away from the wall
 var along := Vector3.ZERO
 var origin := Vector3.ZERO # everything about the facade is measured from here
+var edge := 0.0 # how far out the edge of the floor is. Far behind `origin` when the player falls from deep in the bridge (bridge.gd)
 var plan := [] # of the floor the player fell from: the tower's wall follows this plan until there's another floor underneath (city.gd)
 var front := 0.0 # how far out the wall is where the player began
 var top := 0.0 # the middle of the first storey
@@ -38,9 +39,10 @@ func _init(from: Node3D, at: Vector3, foot: Vector3, out: Vector3, way: Vector3,
 	turn = Basis(along, Vector3.UP, off)
 	rng.seed = hash([arena.tower_seed, arena.wave, times])
 	plan = Arena.ground_plan(arena.tower_seed, arena.wave, 99)
+	edge = (foot - origin).dot(off)
 	front = wall_at(0.0)
-	if front < -9.0: # there's nothing under this corner: the nearest part of the wall
-		front = (foot - origin).dot(off) - DEEP
+	if front < edge - 9.0: # there's nothing under this corner: the nearest part of the wall
+		front = edge - DEEP
 	front += DEEP
 	top = Arena.floor_y(arena.wave) - 4.0 - Arena.FLOOR_H / 2
 	streaks.ours = false
@@ -66,7 +68,7 @@ func wall_at(s: float) -> float:
 # And the wall the player sees go by. Where the tower ends early there's a piece of wall all the same. -INF is past the wall's corner.
 func stone_at(s: float) -> float:
 	var real := wall_at(s) + DEEP
-	return real if real > -9.0 and absf(real - front) < 6 else front if absf(s) < 7.5 else -INF
+	return real if real > edge - 9.0 and absf(real - front) < 6 else front if absf(s) < 7.5 else -INF
 
 func _process(_delta: float) -> void:
 	for i in 2:
@@ -96,7 +98,7 @@ func build(i: int) -> void:
 	for k in range(-SIDES, SIDES + 1):
 		var s := k * APART
 		var out := stone_at(s)
-		if out < -9.0 or absf(out - front) > 6:
+		if out < edge - 9.0 or absf(out - front) > 6:
 			continue
 		var stone: Material = [arena.brick, arena.stone, arena.brick][(k + i * 2 + 9) % 3]
 		if i == 0: # what the facade stands on up there, or the player would see into the facade from above

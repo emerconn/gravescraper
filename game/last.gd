@@ -1137,6 +1137,8 @@ func falls_from(e: RefCounted) -> bool:
 		places(0.5)
 	else:
 		speed = off * THROWN + Vector3.DOWN * 1.5 # your boots kick you clear of the wall
+		if e.why == "bridge": # out of the offices everything slides back towards the player's tower, or the windows would be over before the player gets there
+			speed = -off * minf((start - e.foot).dot(off) * 0.35, 7.0) + Vector3.DOWN * 1.5
 	light = OmniLight3D.new()
 	light.omni_range = 13.0
 	light.light_color = Color("ffa050")

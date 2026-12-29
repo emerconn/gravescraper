@@ -98,6 +98,9 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 			b.freeze = false
 		b.sleeping = false # bodies that lie still don't notice that the crate is gone
 		b.apply_central_impulse((way + Vector3.UP * 2) * b.mass)
+	for pile in arena.get_tree().get_nodes_in_group("piles"): # ammo has no layer, so the question above doesn't find ammo
+		for b: RigidBody3D in pile.things:
+			b.sleeping = b.sleeping and not crate.grow(0.3).has_point(b.position)
 	for arrow in arena.get_tree().get_nodes_in_group("arrows"):
 		var tip: Vector3 = arrow.global_position
 		if arrow.stuck_in or crate.intersects_segment(tip, tip + arrow.global_basis.z * 0.3) == null:

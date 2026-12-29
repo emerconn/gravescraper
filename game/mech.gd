@@ -1194,7 +1194,7 @@ func cannon(delta: float, trigger: bool) -> void:
 	trigger = trigger and jammed <= 0
 	spin = move_toward(spin, float(trigger), delta * (4.5 if trigger else 1.1))
 	spun += spin * delta * 34
-	barrel_motor = arena.sounds.barrels(look.gun, barrel_motor, spin, trigger)
+	barrel_motor = arena.sounds.barrels(look.gun, barrel_motor if is_instance_valid(barrel_motor) else null, spin, trigger) # louder sounds may have taken the motor's place
 	if trigger and spin > 0.8 and wait <= 0:
 		fire()
 	elif not trigger:

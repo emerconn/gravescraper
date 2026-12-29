@@ -60,14 +60,14 @@ func prepare() -> void:
 	else:
 		throng.build()
 
-func _exit_tree() -> void: # the player leaves the floor in the middle: the tower stands again until the player is back
+func _exit_tree() -> void: # the player leaves the floor in the middle: the tower stands again until the player is back, or lies in the street if the player fell with the tower
 	if is_instance_valid(fallen):
 		fallen.queue_free()
 	for s: Variant in swarms:
 		if is_instance_valid(s):
 			s.queue_free()
 	if tower and not gone and is_instance_valid(city) and city.is_inside_tree():
-		stands(city, tower, true)
+		stands(city, tower, true, INF if bridge.torn < 0 else home.y - CUT)
 
 # --- The offices ---
 

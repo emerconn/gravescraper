@@ -1,6 +1,6 @@
 extends "res://test/test_fps.gd"
 # The fallen skyscraper (bridge.gd, issue 84). "bridge": which floors, the fall, the offices, enemies over the bridge, both ways to win, and the player who falls along.
-# "bridge2": the rare cases.
+# "bridge2": the rare cases. "bridge3": a floor down with the bridge and up again, the iron coffin over a hole, on a brute's back, and what lies on the bridge.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_bridge.gd -- bridge job
 
 func _initialize() -> void:
@@ -16,6 +16,12 @@ func _initialize() -> void:
 		await trouble2()
 		await coffins()
 		await hooked()
+	elif args[0] == "bridge3":
+		await below()
+		await coffin_in_hole()
+		await rider()
+		await gear()
+		await free_way()
 	await finish()
 
 # The floor with the bridge, right before the first crack.
@@ -361,3 +367,177 @@ func trouble2() -> void:
 	await frames(60)
 	check(p.position.is_finite() and p.position.y > b.global_position.y - 2, "and the player isn't lost when the bridge falls")
 	a.free()
+
+# The bridge lies there, and the player is that deep in.
+func lies_there(a, tower: int, deep: float) -> Node3D:
+	var b = await up_to(a, tower)
+	b.begins()
+	b.t = b.SLAMS - 0.1
+	await frames(20)
+	a.player.position = b.deep_in(deep, 0.5, 0.1)
+	await frames(10)
+	return b
+
+# The player falls with the bridge, without a hook, and lands one floor down. The tower lies in the street for good, and up there the floor can end.
+func below(deep := 20.0) -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var b = await lies_there(a, 9911, deep)
+	var n: int = a.wave
+	var stump: Dictionary = a.city.tops[a.city.beside[b.site.way]]
+	b.tears()
+	await frames(70)
+	p.rotation.y = atan2(p.last.off.x, p.last.off.z) # to the wall, a hand on the wall, and in through a window
+	p.edge.turned = 1.0
+	Input.action_press("forward")
+	Input.action_press("use")
+	for i in 60 * 12:
+		await physics_frame
+		if a.over or a.wave == n - 1 and p.is_on_floor() and p.last.how == "" and p.edge.how == "":
+			break
+	Input.action_release("forward")
+	Input.action_release("use")
+	check(a.wave == n - 1 and not a.over, "the player who falls with the bridge lands one floor down (%d, %s)" % [a.wave, p.last.how])
+	await frames(30)
+	check(stump.foot.y < a.floor_y(n) - 40, "and the tower lies in the street (%.0f m over the floor)" % (stump.foot.y - a.floor_y(n)))
+	on_stairs = false
+	for i in 60 * 150:
+		await physics_frame
+		p.health = p.max_health
+		for e in root.get_tree().get_nodes_in_group("enemies") if i % 30 == 0 else []:
+			if e.health > 0:
+				a.slay(e)
+		if a.wave == n:
+			break
+		play(a, i)
+	for key in ["forward", "shoot", "sprint", "left", "right"]:
+		Input.action_release(key)
+	check(a.wave == n, "the player climbs up again (%d, next %s)" % [a.wave, a.next != null])
+	for i in 60 * 60:
+		await physics_frame
+		p.health = p.max_health
+		for e in root.get_tree().get_nodes_in_group("enemies") if i % 30 == 0 else []:
+			if e.health > 0:
+				a.slay(e)
+		if a.next:
+			break
+	check(a.next != null and stump.foot.y < a.floor_y(n) - 40 and not (a.goal and a.goal.bridge and a.goal.bridge.is_open()), "the job is done, and the floor ends (alive %d, to come %d, goal %s, mood %s)" % [a.alive, a.to_spawn, a.goal, a.rush.mood])
+	a.free()
+
+# The iron coffin walks over a hole in the floor of the bridge.
+func coffin_in_hole() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var b = await lies_there(a, 9911, 7)
+	var c = p.Kit.Mech.new()
+	c.arena = a
+	a.game.add_child(c)
+	p.kit.flying.append(c)
+	c.comes_down(b.deep_in(7, 2.6, 0))
+	c.position = b.deep_in(7, 2.6, 0.1)
+	c.mood = "open"
+	p.position = b.deep_in(6, 2.6, 0.1)
+	await frames(10)
+	c.board()
+	await frames(420)
+	check(p.suit == c, "the player sits in the iron coffin")
+	p.position = b.deep_in(10.5, 2.85, 0.3)
+	p.velocity = Vector3.ZERO
+	var said := []
+	var falls := false
+	for i in 60 * 6:
+		await physics_frame
+		falls = falls or is_instance_valid(c) and c.over.falls()
+		if i % 30 == 0:
+			said.append("%s %s %s" % [b.seen(p.position).snapped(Vector3.ONE * 0.1), p.suit != null, c.over.how if is_instance_valid(c) else "gone"])
+		if falls:
+			break
+	check(falls, "an iron coffin over a hole falls as over any edge %s" % [said])
+	a.free()
+
+# On the back of a brute when the bridge falls.
+func rider() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var b = await lies_there(a, 9911, 8)
+	p.rotation.y = atan2(-b.out.x, -b.out.z)
+	print("saddle: ", a.hud.console.run("saddle"))
+	await frames(20)
+	Input.action_press("use")
+	await frames(3)
+	Input.action_release("use")
+	await frames(60)
+	var rides: bool = p.holds.has("ride")
+	if rides:
+		var brute = p.holds.on.ride
+		print("rides ", brute, " at ", b.seen(p.position))
+	b.tears()
+	await frames(60)
+	check(not p.holds.has("ride") and (p.edge.how == "falls" or p.is_on_floor() and p.position.y > b.global_position.y - 1), "rides %s: the bridge falls under the brute, and the player falls or stands (%s, %s, %s)" % [rides, p.edge.how, p.holds.now(), p.position - b.middle()])
+	for i in 60 * 50:
+		await physics_frame
+		p.health = p.max_health
+		if p.last.how == "" and p.edge.how == "" and p.is_on_floor():
+			break
+	check(p.is_on_floor() and p.holds.now().is_empty(), "and stands somewhere in the end (%s, %s)" % [a.wave, p.holds.now()])
+	a.free()
+
+# What an enemy drops deep in the bridge lies on the slanted floor, and falls with the bridge.
+func gear() -> void:
+	var a: Node3D = await new_game()
+	var b = await lies_there(a, 9911, 8)
+	a.carriers.lays("ammo", Transform3D(Basis(), b.deep_in(14, 0.5, 1.0)), Vector3.ZERO, 0, 7001)
+	a.carriers.lays("bomb", Transform3D(Basis(), b.deep_in(12, 0.5, 1.0)), Vector3.ZERO, 0, 7002)
+	a.carriers.lays("axe", Transform3D(Basis(), b.deep_in(10, 0.5, 1.0)), Vector3.ZERO, 0, 7003)
+	await frames(150)
+	var where := func() -> Dictionary:
+		var all := {}
+		for id in a.carriers.loose:
+			var loot: Variant = a.carriers.loose[id]
+			all[id] = null if not is_instance_valid(loot) else loot.middle_of() if loot.has_method("middle_of") else loot.global_position
+		return all
+	var lay: Dictionary = where.call()
+	print("lies: ", lay.values().map(func(at): return b.seen(at).snapped(Vector3.ONE * 0.1) if at else at))
+	b.tears()
+	await frames(150)
+	var now: Dictionary = where.call()
+	print("then: ", now.values().map(func(at): return b.seen(at).snapped(Vector3.ONE * 0.1) if at else at), " ", now)
+	check(lay.size() == 3 and now.values().all(func(at): return at == null or at.y < b.global_position.y - 2 or (at - b.middle()).dot(b.out) < 0), "what lay on the bridge falls with the bridge")
+	a.free()
+
+# Nothing solid stands in the gap or on the way out of the gap, and a friend who joins floors later takes the same tower out of the city.
+func free_way() -> void:
+	var a: Node3D = await new_game()
+	var bad := []
+	for k in 16:
+		var tower: int = 5 + k * 1311
+		var b = await up_to(a, tower)
+		var n: int = a.wave
+		if b.site.way != a.Goals.Bridge.find(a.Floors.generate(tower, n)).way:
+			bad.append([tower, n, "another side"])
+		for shop: Node3D in root.get_tree().get_nodes_in_group("shops"):
+			if a.level.is_ancestor_of(shop) and a.cell_of(shop.global_position) in b.cells(-3, 0):
+				bad.append([tower, n, shop.kind])
+		b.begins()
+		b.t = b.SLAMS - 0.1
+		await frames(40)
+		p_walks(a, b, bad, tower)
+	check(bad.is_empty(), "the way onto the bridge is free on 16 towers %s" % [bad])
+	a.free()
+
+# A body as big as the player gets from the floor into the bridge, in the middle or beside the middle.
+func p_walks(a, b, bad: Array, tower: int) -> void:
+	var p = a.player
+	var best := 0.0
+	for x: float in [-2.6, -1.3, 0.0, 1.3, 2.6]:
+		p.position = b.middle() - b.out * 3.2 + b.across * x + Vector3.UP * 0.1
+		p.velocity = Vector3.ZERO
+		var into: Vector3 = b.place.global_basis.z
+		var hit := KinematicCollision3D.new()
+		var far := 3.2 if not p.test_move(p.global_transform, b.out * 3.2, hit) else hit.get_travel().length()
+		if far > 3.1:
+			p.position = b.deep_in(0.5, x, 0.15)
+			far += 4.0 if not p.test_move(p.global_transform, into * 4.0, hit) else hit.get_travel().length()
+		best = maxf(best, far)
+	if best < 6.5:
+		bad.append([tower, "stuck after %.1f m" % best])

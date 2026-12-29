@@ -81,10 +81,11 @@ static func floor_of(tower: int) -> int:
 	return 0
 
 # The outermost side of the floor, or the tower would come down on another part of the floor. Four cells in a row, as near to the middle of the tower as possible.
+# taken: where something stands already. Only the place depends on what stands there, never the side: a friend who joins floors later knows only the map (`was_here`).
 static func find(plan: Dictionary, taken := {}) -> Dictionary:
 	var best := {}
 	var least := INF
-	for way in SIDES:
+	for way: Vector2i in [find(plan).way] if taken else SIDES:
 		var along := Vector2i(absi(way.y), absi(way.x))
 		var rim := -999
 		for c: Vector2i in plan:
@@ -303,7 +304,7 @@ func plays(delta: float) -> void:
 	hears()
 	keeps_out(delta)
 	var me: CharacterBody3D = arena.player
-	if me.edge.how == "" and not me.suit and is_on_bridge(me.position) and seen(me.position).y < -1.5: # through a hole in the floor
+	if me.edge.how == "" and not (me.suit and me.suit.over.falls()) and is_on_bridge(me.position) and seen(me.position).y < -1.5: # through a hole in the floor, in the iron coffin too
 		drops(me)
 	if arena.city.kaboom.sweeping():
 		if flees < 0:
