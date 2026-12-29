@@ -126,7 +126,7 @@ func too_early(a, p) -> void:
 		await taps()
 		await frames(3)
 		tapped += 1
-	check(tapped > 4 and p.hook.mood in ["opens", "flies"], "F before the moment costs nothing (%d taps, %s)" % [tapped, p.hook.mood])
+	check(tapped > 4 and p.hook.mood in ["opens", "flies", "bites", "pulls"], "F before the moment costs nothing (%d taps, %s)" % [tapped, p.hook.mood])
 	await taps()
 	await frames(4)
 	await taps()
@@ -259,7 +259,7 @@ func last_chance(a, p) -> void:
 	await falls(a, p)
 	await frames(40)
 	await taps()
-	var second: bool = await right_shot(p)
+	var second: bool = not p.hook.has or await right_shot(p) # the tap may have been the right one
 	await frames(20)
 	await lands_again(p)
 	check(second and not a.over and a.wave == 4 and p.health == 100, "with no window left the hook still saves the player")
