@@ -63,7 +63,7 @@ static func looks_ahead(from: Node3D) -> void:
 		of(from, n + 1)
 	elif Floors.plan_of(tower, n) != "crane":
 		var below := still_up(tower, n)
-		if below:
+		if below > from.city.topple.fell_at: # the falling skyscraper sent every older crane away
 			of(from, below).keeps_chains()
 		elif is_instance_valid(from.mast):
 			from.mast.goes = true

@@ -16,6 +16,7 @@ The skyscraper beside the player's tower breaks, leans, falls past the player's 
 ## When
 
 - **When the skyscraper falls** (`due`, `wants` in `topple.gd`): from floor 6 to 9 on, by the tower's seed, on an open floor, in the lull between two crowds. After a KABOOM on any floor, too, `DAWNS` seconds later: 20 seconds after the last lamp is back. `wants` lists everything that keeps the skyscraper standing: a new big moment needs a line there.
+- **An old crane goes first** (`begin`, `looks_ahead` in `mast.gd`): the crane of an earlier floor may still stand where the tower falls, so the crane sinks away during the first seven seconds and doesn't come back on the next floor. While a crane waits for the next floor, the tower stands.
 - **The next crowd waits** (`goes`: `lasts` and `rests` of `rush.gd`) and comes out of the dust.
 - **With friends** the leader says when, and one message is enough: everything is worked out from the clock (`think_out`, `place`), so all friends see the same fall. A friend who comes later gets the stump (`fell` in the state in `coop.gd`).
 

@@ -155,6 +155,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 # Another tower, or the same tower again: the skyscraper stands.
 func stands() -> void:
 	t = -1.0
+	fell_at = 0
 	tower = city.tops[city.falls_one]
 	spare = city.list.size() - SPARE
 	due = FROM + hash(["topple", arena.tower_seed]) % 4
@@ -178,6 +179,8 @@ func wants() -> bool:
 		return false
 	var since: float = city.kaboom.since
 	if since < DAWNS or arena.wave < due and city.kaboom.count == 0:
+		return false
+	if is_instance_valid(arena.mast) and arena.mast.number > arena.wave: # the crane has come for the next floor, and the tower would fall through the crane
 		return false
 	var rush: Node3D = arena.rush
 	if arena.shell or arena.crane or arena.is_dark() or arena.boss_due or is_instance_valid(arena.boss) or arena.timer > rush.STOPPED or arena.stage.now() != "":
@@ -203,6 +206,8 @@ func begin(floor_number: int, since := 0.0) -> void:
 	if t >= 0:
 		return
 	fell_at = floor_number
+	if is_instance_valid(arena.mast) and arena.mast.number <= floor_number: # an old crane with chains stands where the tower falls, and sinks away while the tower still cracks
+		arena.mast.goes = true
 	aim(floor_number)
 	cut_up()
 	think_out()

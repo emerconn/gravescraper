@@ -3609,9 +3609,19 @@ func topples() -> void:
 	check(not fall.wants(), "never during a KABOOM")
 	a.city.kaboom.since = 999.0
 	check(fall.wants(), "but between two crowds on floor %d the skyscraper falls %s" % [n, [a.rush.mood, a.stage.now(), a.timer, a.shell, a.goal, a.crane]])
+	# An old crane with chains sinks away before the tower comes down, and the tower waits while a crane stands there for the next floor
+	var old: Node3D = a.mast if is_instance_valid(a.mast) else a.Mast.of(a, n - 1)
+	old.keeps_chains()
+	var came_for: int = old.number
+	old.number = n + 1
+	check(not fall.wants(), "the skyscraper waits while a crane has come for the next floor")
+	old.number = came_for
 	fall.goes()
 	a.timer = INF
 	check(a.rush.lasts > fall.hits, "and the next crowd waits for the fall")
+	while fall.t < 9:
+		await physics_frame
+	check(not is_instance_valid(old) and not is_instance_valid(a.mast), "an old crane has sunk away before the tower falls past the floor")
 	var plan: Array = a.ground_plan(a.tower_seed, n, 99)
 	var close := INF
 	var slowest := 0.0
