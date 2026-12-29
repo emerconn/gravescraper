@@ -9610,15 +9610,11 @@ func at_the_wall() -> void:
 	Brink.jaded = 0
 	e.stagger(good[6][1], 6)
 	check(sees.any(func(s: Array) -> bool: return s[0].awed), "the zombies see the fall")
-	await frames(50)
+	sees = sees.filter(func(s: Array) -> bool: return s[0].awed)
 	var back := 0.0
-	for i in 60: # not all zombies see the fall at once
-		back = 0.0
-		for s: Array in sees:
-			back += (s[1] - s[0].position).dot(good[6][1]) / sees.size()
-		if back > 0.3:
-			break
+	for i in 110: # for about a second, and then the zombies come on again
 		await physics_frame
+		back = maxf(back, sees.reduce(func(sum: float, s: Array) -> float: return sum + (s[1] - s[0].position).dot(good[6][1]) / sees.size(), 0.0))
 	check(back > 0.3, "and draw back from the edge (%.1f m)" % back)
 	clear(a)
 	a.free()

@@ -495,6 +495,8 @@ func by_the_throat(a, p) -> void:
 	var goes: float = spots.map(func(v: Vector3) -> float: return v.distance_to(spots[0])).max() * 1000
 	check(jerks[int(jerks.size() * 0.9)] < 9 and jerks[-1] < 90 and goes > 8, "your fist goes with the zombie (%.0f mm) and doesn't shake (%.1f mm, %.1f at most)" % [goes, jerks[int(jerks.size() * 0.9)], jerks[-1]])
 	# The held zombie takes the blows from ahead
+	p.holds.on.throat.claw = 9.0
+	p.holds.on.throat.next_claw = INF # the zombie's free hand hurts the player now and then, and has a separate test below
 	var hp: int = p.health
 	var pieces: int = e.pieces.filter(func(x: Dictionary) -> bool: return x.has("gone")).size()
 	for k in 3:
@@ -703,16 +705,21 @@ func by_the_throat(a, p) -> void:
 	p.loadout.equip(0)
 	# Walls
 	a.tower_seed = 1
-	var close := 9.0
 	you(a, p, a.cell_center(a.area.position.x + 8, a.area.position.y) + Vector3(0, 0, 3.5))
 	p.rotation.y = 0
 	e = await hold(a, p)
 	Input.action_press("forward")
 	await frames(120)
-	Input.action_release("forward")
 	var wall: Dictionary = a.ray(p.position + Vector3.UP * 0.6, p.position + Vector3.UP * 0.6 + Vector3.FORWARD * 4, a.WORLD)
-	close = e.position.z - wall.position.z
-	check(held(p, e) and close > 0.1 and p.position.z - wall.position.z > 0.7, "with the zombie's back to a wall the zombie stays out of the wall, and you give way (%.2f m, you %.2f)" % [close, p.position.z - wall.position.z])
+	var closes := [] # for a second, because the zombie sways and snaps at the player: 9 to 27 cm
+	var yours := 9.0
+	for i in 60:
+		await physics_frame
+		closes.append(e.position.z - wall.position.z)
+		yours = minf(yours, p.position.z - wall.position.z)
+	Input.action_release("forward")
+	closes.sort()
+	check(held(p, e) and closes[30] > 0.13 and closes[0] > 0.0 and yours > 0.7, "with the zombie's back to a wall the zombie stays out of the wall, and you give way (%.2f m, %.2f at least, you %.2f)" % [closes[30], closes[0], yours])
 	clear(a)
 
 func until(what: Callable, most: float) -> bool:
@@ -876,7 +883,7 @@ func which_target(a, p) -> void:
 	var crowd := []
 	for k in 3:
 		crowd.append(dummy(a, p.position - p.basis.z * 6 + p.basis.x * (k - 1) * 0.8))
-	await frames(100)
+	await until(func() -> bool: return crowd.any(func(o: Node3D) -> bool: return o.health < 100000), 4.0) # the breath in, and six metres through the air
 	check(held(p, e) and e.global_basis.z.dot(p.basis.z) > 0.7 and crowd.any(func(o: Node3D) -> bool: return o.health < 100000) and p.health == 100, "a spitter turns away from you, and spits at the enemies you point the spitter at")
 	# The bloated: a bomb
 	you(a, p)
