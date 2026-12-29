@@ -3913,7 +3913,7 @@ func whole_game() -> Dictionary:
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
 		over = [R.above.waiting(), R.above.many, R.above.stepped], night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
-		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
+		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.purse, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
 		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.yard.picks if a.next else 0,
