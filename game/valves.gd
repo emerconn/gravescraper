@@ -128,8 +128,9 @@ func standpipe(at: Vector3, front: Vector3) -> void:
 	pipe.rotation.y = atan2(front.x, front.z)
 	goal.add_child(pipe)
 	var paint := Arena.Dressing.new({}, 0)
-	for b: Array in [[Vector3(0.78, 0.1, 0.78), Vector3(0, 0.05, 0), "2a2e32"], [Vector3(0.36, 1.0, 0.36), Vector3(0, 0.55, 0), "5a2a20"], [Vector3(0.52, 0.12, 0.52), Vector3(0, 0.82, 0), "3c4146"], [Vector3(0.5, 0.56, 0.46), Vector3(0, 1.22, 0), "6e1a14"],
-			[Vector3(0.52, 0.12, 0.52), Vector3(0, 1.56, 0), "3c4146"], [Vector3(0.3, 0.34, 0.3), Vector3(0, 1.76, 0), "5a2a20"], [Vector3(0.12, 0.12, 0.3), Vector3(0, WHEEL.y, 0.32), "8a9096"]]:
+	var blocks := [[Vector3(0.78, 0.1, 0.78), Vector3(0, 0.05, 0), "2a2e32"], [Vector3(0.36, 1.0, 0.36), Vector3(0, 0.55, 0), "5a2a20"], [Vector3(0.52, 0.12, 0.52), Vector3(0, 0.82, 0), "3c4146"], [Vector3(0.5, 0.56, 0.46), Vector3(0, 1.22, 0), "6e1a14"],
+			[Vector3(0.52, 0.12, 0.52), Vector3(0, 1.56, 0), "3c4146"], [Vector3(0.3, 0.34, 0.3), Vector3(0, 1.76, 0), "5a2a20"], [Vector3(0.12, 0.12, 0.3), Vector3(0, WHEEL.y, 0.32), "8a9096"]]
+	for b: Array in blocks:
 		paint.add(b[0], b[1], paint.paint(b[2], 0.5))
 	for k in 8: # bolts
 		paint.add(Vector3(0.07, 0.07, 0.07), Vector3(cos(k * PI / 4) * 0.31, 0.12, sin(k * PI / 4) * 0.31), paint.paint("8a9096", 0.7))
@@ -144,7 +145,9 @@ func standpipe(at: Vector3, front: Vector3) -> void:
 	var dial := Arena.mesh_box(Vector3(0.2, 0.2, 0.2), Arena.glow(Color("ff2a14"), 3.0), Vector3(0, 2.03, 0))
 	dial.name = "dial"
 	pipe.add_child(dial)
-	Arena.hard(pipe, [[Vector3(0, 0.55, 0), Vector3(0.4, 1.1, 0.4)], [Vector3(0, 1.4, 0), Vector3(0.52, 0.9, 0.48)], [Vector3(0, WHEEL.y, 0.42), Vector3(0.6, 0.6, 0.1)]])
+	# Solid is exactly what is drawn, or blood sticks to nothing (the user). Between the spokes blood and shots fly through the wheel, which only stops people.
+	Arena.hard(pipe, blocks.map(func(b: Array) -> Array: return [b[1], b[0]]))
+	Arena.box(pipe, Vector3(0, WHEEL.y, 0.42), Vector3(0.6, 0.6, 0.1), null, Arena.FENCE)
 	goal.rigs.append(pipe)
 	goal.light(at + Vector3.UP * 2.3 + front * 0.5, Color("ff3a20"), 6.5)
 
