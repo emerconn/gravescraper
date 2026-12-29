@@ -94,7 +94,8 @@ const LOW := 30.0 # and a tag is so far over the lower one
 const CROSS := Vector2(54, 50) # around the crosshair
 const GAP := 6.0 # between two texts
 const WRITES := 11.0 # metres from which the player reads what is written on a stand
-const WINGS := Vector2(150, 215) # an arrow to something behind you stays that far away from the sides and the bottom
+const BEHIND := 190.0 # an arrow to something behind you stays that far away from the bottom
+const MOST_LIFT := 230.0 # and an arrow to something in view never goes further up than that
 
 var hud: CanvasLayer
 var arena: Node3D
@@ -108,6 +109,9 @@ var way := "" # the arrow that is there,
 var way_said := ""
 var goes := [] # and everything about the arrow
 var way_up := 0.0
+var tip := Vector2.ZERO # where the arrow of the last `point` really points,
+var turn := 0.0 # how far the arrow is turned from straight down,
+var lifted := {} # and for each arrow how far up the arrow gave way, and until when at least
 var friend: Node3D # and the friend that is down
 var pressed := 0.0 # seconds until you have time to read again
 var area := Rect2() # where the tag is
@@ -416,23 +420,49 @@ func place(size: Vector2) -> Rect2:
 	fixed = true
 	return area
 
-# Where an arrow to `goal` goes, so big: over the goal if the goal is in view, and to the edge if not. The arrow gives way to everything else that is there. Nothing: there's no
-# room, and the arrow waits.
-func point(goal: Vector3, size: Rect2) -> Variant:
+# Where an arrow to `goal` goes. size: the arrow and the words over the arrow, seen from the arrow's tip. Gives back where the tip is as far as the words are concerned, `tip` is the
+# exact place, and `turn` how far the arrow is turned from straight down. Nothing: there's no room, and the arrow waits.
+# In view the tip is always right on the thing, and gives way to whatever is there only straight up. The arrow once took the shortest way out, down and to the side as well, and showed
+# places where nothing was (the user). Out of view the arrow lies at the edge of the screen and points there.
+func point(goal: Vector3, size: Rect2, which := "arrow") -> Variant:
 	var full := screen()
+	var stage := full.grow(-EDGE)
 	var seen: Vector3 = me.camera.to_local(goal)
 	var at := on_view(seen)
-	var room := Rect2(Vector2.ONE * WINGS.x, full.size - Vector2(WINGS.x * 2, WINGS.x + WINGS.y))
-	if seen.z > -0.5 or not room.has_point(at): # slide along to the edge
-		var side := Vector2(seen.x, -seen.y if seen.z < 0 else absf(seen.z)).normalized()
-		var reach := room.size / 2 / side.abs().max(Vector2.ONE * 0.001)
-		at = room.get_center() + side * minf(reach.x, reach.y)
 	var others := all().values() + written
-	var stage := full.grow(-EDGE)
-	var here := Rect2(at + size.position, size.size)
-	for turn in 6: # out from under whatever covers the arrow, the shortest way
+	turn = 0.0
+	if seen.z < -0.3 and stage.has_point(at):
+		var from := Rect2(Vector2(clampf(at.x + size.position.x, stage.position.x, stage.end.x - size.size.x), at.y + size.position.y), size.size)
+		var here := from
+		for again in 8:
+			var under := others.filter(here.intersects)
+			if not under:
+				break
+			here.position.y = under.map(func(r: Rect2) -> float: return r.position.y).min() - size.size.y - 1
+		var was: Array = lifted.get(which, [0.0, 0.0])
+		if from.position.y - here.position.y < was[0] - 1 and hud.time < was[1]: # down again only after a moment, or the arrow would hop
+			var stays := Rect2(from.position - Vector2(0, was[0]), size.size)
+			if not others.any(stays.intersects):
+				here = stays
+		var lift := from.position.y - here.position.y
+		if here.position.y < stage.position.y or lift > MOST_LIFT or others.any(here.intersects):
+			return null
+		if lift >= was[0] - 1 or hud.time >= was[1]:
+			lifted[which] = [lift, hud.time + 0.35]
+		tip = Vector2(at.x, at.y - lift)
+		return here.position - size.position
+	var side := Vector2(seen.x, -seen.y if seen.z < 0 else absf(seen.z)).normalized()
+	var room := Rect2(stage.position + size.size / 2, stage.size - size.size)
+	if seen.z >= 0: # behind the player: over the gun and the heart
+		room.size.y -= BEHIND
+	var reach := room.size / 2 / side.abs().max(Vector2.ONE * 0.001)
+	var middle := room.get_center() + side * minf(reach.x, reach.y)
+	var here := Rect2(middle - size.size / 2, size.size)
+	turn = side.angle() - PI / 2
+	for again in 6: # along the edge, out from under whatever is there
 		var under := others.filter(here.intersects)
 		if not under:
+			tip = Vector2(here.get_center().x, here.end.y - 20)
 			return here.position - size.position
 		var ways: Array[Rect2] = []
 		for other: Rect2 in under:

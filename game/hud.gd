@@ -953,20 +953,22 @@ func paint_goal() -> void:
 func point_at(which: String, goal: Vector3, what: String, color: Color) -> void:
 	what = "%s %d m" % [what, goal.distance_to(arena.player.position)]
 	var wide := maxf(heavy.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 8, 52)
-	var size := Rect2(-wide / 2, -40, wide, 80)
-	var where: Variant = signs.point(goal, size)
+	var size := Rect2(-wide / 2, -82, wide, 86) # the words stand over the arrow, and the arrow's tip on the thing
+	var where: Variant = signs.point(goal, size, which)
 	if where == null:
 		return
-	var at: Vector2 = where
-	signs.takes(which, Rect2(at + size.position, size.size), true)
-	var bounce := sin(time * 5) * 4
+	var here := Rect2(where + size.position, size.size)
+	signs.takes(which, here, true)
+	var bounce := sin(time * 5) * 4 - 4
+	ink.draw_set_transform(signs.tip, signs.turn)
 	for k in 2: # two quick cuts of a knife
-		var tip := at + Vector2(0, bounce - k * 12)
+		var end := Vector2(0, bounce - k * 12 + (12 if signs.turn else 0))
 		for fat: float in [4.5, 0.0]:
 			var paint := Color(0.02, 0.02, 0.02, 0.7) if fat else color
-			ink.draw_colored_polygon(PackedVector2Array([tip + Vector2(-19 - fat, -14 - fat), tip + Vector2(-13 + fat * 0.3, -14 - fat), tip + Vector2(3 + fat, fat * 0.6), tip + Vector2(-2, 4 + fat)]), paint)
-			ink.draw_colored_polygon(PackedVector2Array([tip + Vector2(17 + fat, -17 - fat), tip + Vector2(20 + fat, -11), tip + Vector2(1, 5 + fat), tip + Vector2(-4 - fat * 0.4, 0)]), paint)
-	text(at + Vector2(0, 28 + bounce), what, 20, color, 0)
+			ink.draw_colored_polygon(PackedVector2Array([end + Vector2(-19 - fat, -14 - fat), end + Vector2(-13 + fat * 0.3, -14 - fat), end + Vector2(3 + fat, fat * 0.6), end + Vector2(-2, 4 + fat)]), paint)
+			ink.draw_colored_polygon(PackedVector2Array([end + Vector2(17 + fat, -17 - fat), end + Vector2(20 + fat, -11), end + Vector2(1, 5 + fat), end + Vector2(-4 - fat * 0.4, 0)]), paint)
+	ink.draw_set_transform(Vector2.ZERO)
+	text(Vector2(here.get_center().x, here.position.y + 26), what, 20, color, 0)
 
 # --- Money ---
 

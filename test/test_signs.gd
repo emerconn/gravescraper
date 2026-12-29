@@ -152,6 +152,22 @@ func never_on_each_other(a, p) -> void:
 					if not what.begins_with("tag"):
 						bad[what] = [signs.moving, size]
 	check(bad.is_empty(), "wherever the arrow goes %s" % [bad])
+	# In view the arrow points at the thing and at nothing else, whatever is in the way (the user: the arrow went down further than the thing, and moved all over)
+	var wrong := []
+	var points := 0
+	var size := Rect2(-70, -82, 140, 86)
+	for k in 400:
+		var far := rng.randf_range(3, 40)
+		var to: Vector3 = p.camera.global_transform * Vector3(rng.randf_range(-1.1, 1.1) * far, rng.randf_range(-0.6, 0.6) * far, -far)
+		var spot: Vector2 = signs.on_view(p.camera.to_local(to))
+		if not signs.screen().grow(-signs.EDGE).has_point(spot):
+			continue
+		signs.lifted.clear()
+		if signs.point(to, size) != null:
+			points += 1
+			if absf(signs.tip.x - spot.x) > 0.5 or signs.tip.y > spot.y + 0.5 or spot.y - signs.tip.y > signs.MOST_LIFT + 1 or signs.turn != 0:
+				wrong.append([spot, signs.tip])
+	check(points > 100 and wrong.is_empty(), "the tip of the arrow is on the thing, or straight above (%d arrows) %s" % [points, wrong.slice(0, 5)])
 	check(placed > asked * 0.95, "and there's nearly always room (%d of %d)" % [placed, asked])
 	signs.moving.clear()
 	signs.there.clear()
