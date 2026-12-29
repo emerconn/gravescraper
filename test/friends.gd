@@ -75,8 +75,7 @@ func hosts() -> String:
 	var guests := maxi(int(option("guests")), 1)
 	var hunters := int(option("hunters")) if option("hunters") else guests
 	var came := {many = 0, here = []} # a guest who comes late may get the number of a guest who has gone
-	var prey := {} # the enemies that the guests have made
-	var died := func(a) -> int: return prey.keys().filter(func(tag: Variant) -> bool: return not a.coop.roll.has(tag)).size()
+	var prey := {} # the enemies that the guests have made, and whether each is dead
 	var well := await sees(func(a) -> bool:
 		for id in a.coop.mates:
 			if id not in came.here:
@@ -84,10 +83,15 @@ func hosts() -> String:
 				say("guest number %d came, as player %d" % [came.many, id + 1])
 		came.here = a.coop.mates.keys()
 		for e in a.coop.roll.values():
-			if e.kind == PREY:
-				prey[e.tag] = true
-		return came.many >= guests and died.call(a) >= hunters, 400)
-	return "" if well else "%d of %d guests came, and %d of %d enemies of the guests died" % [came.many, guests, died.call(game()), prey.size()]
+			if e.kind == PREY and e.tag not in prey:
+				prey[e.tag] = false
+				say("sees the enemy %d" % e.tag)
+		for tag: Variant in prey:
+			if not prey[tag] and not a.coop.roll.has(tag):
+				prey[tag] = true
+				say("sees the enemy %d die" % tag)
+		return came.many >= guests and prey.values().count(true) >= hunters, 400)
+	return "" if well else "%d of %d guests came, and %d of %d enemies of the guests died" % [came.many, guests, prey.values().count(true), prey.size()]
 
 func joins() -> String:
 	if not await sees(func(_a) -> bool: return true, 240):
