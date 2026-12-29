@@ -23,6 +23,7 @@ const Sidestep := preload("res://game/sidestep.gd")
 const Peer := preload("res://game/peer.gd")
 const Edge := preload("res://game/edge.gd")
 const Flight := preload("res://game/flight.gd")
+const Hurdle := preload("res://game/hurdle.gd")
 const Last := preload("res://game/last.gd")
 const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
@@ -158,6 +159,7 @@ var grabs := Grabs.new(self) # what F takes hold of
 var reach := Reach.new(self) # your arm, in the mystery box
 var edge := Edge.new(self) # going over the edge, and hanging there
 var flight := Flight.new(self) # thrown through the air, by a friend or by your own gun
+var hurdle := Hurdle.new(self) # over a railing, with a hand on the railing
 var bought := {} # every attachment the player has paid for, or has found on a gun, in this run: the attachment never costs anything again
 var extras := Guns.Extras.new(self) # standard attachments on the gun in the player's hands
 var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
@@ -315,13 +317,15 @@ func _physics_process(delta: float) -> void:
 			blows.v_down = -1.0
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			holds.drop("throat") # you don't jump with 70 kilos on your arm
-		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not edge.vault():
+		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not hurdle.vault() and not edge.vault():
 			velocity.y = JUMP
 			edge.jumped = true
 			stamina -= 0.06 * float(sprinting)
 			body.speed.y -= 0.9 # knees bend first
 			arms.speed.y -= 1.1
 			wrist.speed.x -= 1.6
+		elif edge.jumped and not is_on_floor() and holds.can_you(Holds.JUMP) and edge.wish(): # Space came early, and now the railing is there
+			hurdle.vault()
 		if hands_full():
 			stab.struggle(delta)
 		else:
@@ -346,6 +350,8 @@ func _physics_process(delta: float) -> void:
 		velocity = dragged
 	if flight.how:
 		velocity = flight.moves(flies, basis * Vector3(move.x, 0, move.y), delta)
+	elif hurdle.how:
+		velocity = hurdle.moves(delta)
 	else:
 		if arena.coop:
 			velocity = arena.coop.elbow(velocity)
@@ -388,6 +394,7 @@ func _physics_process(delta: float) -> void:
 	last.pose()
 	edge.pose()
 	flight.pose(delta)
+	hurdle.pose()
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
 	limbs.step(delta)

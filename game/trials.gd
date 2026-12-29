@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "Over the railing of a ramp", "god;ammo;floor 6;calm;give pistol 1;give rifle;go railing", 93745, "SPACE before the railing, walking or running, then back over from the ramp. The left hand grips the railing, and both boots swing over. Fast enough, and real? Try both guns."],
 	[0, "TODAY", "Crush the can", "god;money 90000;floor 2;clear;wait 4;go soda", 0, "F at the soda machine. After the last gulp both gloves crush the can, and the left hand tosses the flat can. A shot or V cuts that short. Long enough, or too long?"],
 	[0, "TODAY", "The helicopter flies for real", "arrive", 93745, "Touch nothing. The letters fall behind the stone, the helicopter circles the tower and leans into every turn, and the soldier looks at you. Does the light look real?"],
 	[0, "TODAY", "Blood in the mist", "god;ammo;give pistol 2;floor 4;spawn walker 9", 93745, "Kill near and far. Far blood fades into the mist like the walls, and blood in a shadow is dark. Is the blood part of the world now?"],

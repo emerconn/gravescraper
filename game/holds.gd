@@ -48,6 +48,8 @@ const ALL := {
 	jaws = {rank = 3, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT}, # and something in the box has the arm
 	haul = {rank = 2, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # what you've dragged out of there (reach.gd)
 	ride = {rank = 3.6, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # the player sits on a brute, with an ear in the left hand (ride.gd)
+	vault = {rank = 3.4, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # over a railing with the left hand on the railing (hurdle.gd)
+	hurdle = {rank = 3.4, needs = LEGS, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # and the same while the left hand is busy
 	sleeve = {rank = 3, needs = LEGS | LEFT, leaves = DODGE | LOOK | SHOOT | HURT}, # a zombie the player pushed over the edge, and the zombie hangs on the player's sleeve (brink.gd)
 	slope = {rank = 4, needs = LEGS, leaves = LOOK | SHOOT | USE | HURT}, # you slide down a slab, or the front of the tower (collapse.gd)
 	wrist = {rank = 3, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # of a friend who hangs there (wrist.gd)

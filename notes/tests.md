@@ -58,7 +58,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `notes`, `unused` | `check_notes.mjs`, `check_words.mjs`, `unused.sh` | Notes, pronouns, commit words. No name or line in the game that nobody needs |
 | `rules` | `test_fps.gd` | The basic rules, and the edge |
 | `inside`, `high`, `floors` | `test_fps.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
-| `rig`, `rig2`, `hoist` | `test_fps.gd` | Scaffolding, also that nothing flies through a walkway. The floor that hangs from the crane and leans |
+| `rig`, `rig2`, `railings`, `hoist` | `test_fps.gd` | Rigs: nothing flies through walkways. Over railings. The floor that hangs from the crane and leans |
 | `goals`, `wages` | `test_fps.gd` | The jobs on a floor, and the current. A job stops paying |
 | `edge`, `debt` | `test_fps.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
 | `guns`, `aims`, `fits`, `bow`, `rope` | `test_fps.gd`, `test_rope.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow |

@@ -63,7 +63,7 @@ Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -522,13 +522,17 @@ func places(what: String) -> Array:
 			for i in arena.goal.valves.fronts.size() if arena.goal and arena.goal.valves else 0:
 				if not arena.goal.valves.turned(i):
 					all.append([arena.goal.to_global(arena.goal.spots[i]), arena.goal.valves.fronts[i], 1.35, 1.2])
-		"ramp", "walkway":
+		"ramp", "railing", "walkway":
 			for r: Dictionary in arena.rig.rig.ramps if arena.rig else []:
 				if r.level == 1:
 					var way := Vector3(r.way.x, 0, r.way.y)
 					var top: Vector3 = arena.cell_center(r.top.x, r.top.y) + up + Vector3.UP * arena.Rig.HIGH
 					var foot: Vector3 = top + way * (arena.Rig.LONG + 0.5) * arena.CELL + Vector3.DOWN * arena.Rig.HIGH
-					all.append([foot, way, 3.0] if what == "ramp" else [top, way, 0.0])
+					for side: Vector3 in [way.cross(Vector3.UP), Vector3.UP.cross(way)] if what == "railing" else []: # beside the low end, where the player gets over (hurdle.gd)
+						if arena.map.get(arena.cell_of(foot - way * 2.0 + side * 2.0), " ") == ".":
+							all.append([foot - way * 1.6 + side * 0.96, side, 1.1, 0.8])
+					if what != "railing":
+						all.append([foot, way, 3.0] if what == "ramp" else [top, way, 0.0])
 		"grave":
 			for s: Vector3 in arena.spawns:
 				all.append([s, inside.call(s, Vector3.RIGHT if arena.map.get(arena.cell_of(s) + Vector2i(signi(int(centre.x - s.x)), 0), " ") == "." else Vector3.BACK), 3.6, 0.2])

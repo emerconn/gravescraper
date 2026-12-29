@@ -43,6 +43,7 @@ func _initialize() -> void:
 			await gets_up()
 		["rig"]: await rigs()
 		["rig2"]: await under_walkways()
+		["railings"]: await railings()
 		["goals"]:
 			await goals()
 			await shocks()
@@ -7212,6 +7213,241 @@ func rigs() -> void:
 	a.reflections.to_take = 0
 	a.reflections.step(0.1)
 	check(((a.reflections.eye.position - p.position) * Vector3(1, 0, 1)).length() < 0.1 and absf(a.reflections.eye.position.y - ground - a.reflections.LOW) < 0.1 and a.reflections.eye.cull_mask & a.SEEN == 0, "what the puddles reflect is seen from where the player is, close to the floor, and without enemies")
+	a.free()
+
+# Space before a railing (hurdle.gd): over the railings of ramps and walkways from both sides, on several towers. Never into steel, never off the tower, and both hands
+# keep what the hands held.
+func railings() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.shape = CapsuleShape3D.new()
+	body.shape.radius = 0.36
+	body.shape.height = 1.66
+	var fits := func(at: Vector3, mask: int) -> bool:
+		body.transform.origin = at + Vector3.UP * 0.95
+		body.collision_mask = mask
+		return space.intersect_shape(body, 1).is_empty()
+	var stand := func(at: Vector3, way: Vector3) -> void:
+		p.position = at
+		p.velocity = Vector3.ZERO
+		p.rotation.y = atan2(-way.x, -way.z)
+		p.camera.rotation.x = 0.0
+		p.edge.yours()
+		a.alive = 100
+	# Presses Space, and says how the player got over the railing, or nothing
+	var space_bar := func(keys: Array = []) -> String:
+		for key: String in keys:
+			Input.action_press(key)
+		Input.action_press("jump")
+		await frames(2)
+		var how: String = p.hurdle.how
+		Input.action_release("jump")
+		for i in 90:
+			await physics_frame
+			how = how if how else p.hurdle.how
+			if how and not p.hurdle.how:
+				for key: String in keys:
+					Input.action_release(key)
+			if i > 5 and p.is_on_floor() and not p.hurdle.how:
+				break
+		for key: String in keys:
+			Input.action_release(key)
+		await frames(3)
+		for i in 60:
+			if p.is_on_floor() or p.edge.how:
+				break
+			await physics_frame
+		return how
+	var did := {}
+	var wrong := []
+	var ways := {}
+	for here: Array in [[93745, 6], [2477, 3], [905298, 16]]:
+		a.tower_seed = here[0]
+		a.go_to_floor(here[1])
+		a.timer = INF
+		p.god = true
+		await frames(30)
+		clear(a)
+		var ground: float = a.floor_y(here[1])
+		var n := 0
+		for r: Dictionary in a.rig.rig.ramps:
+			var way := Vector3(r.way.x, 0, r.way.y)
+			var side := way.cross(Vector3.UP)
+			var low: float = ground + (r.level - 1) * a.Rig.HIGH
+			for s: float in [-1.0, 1.0]:
+				for high: float in [0.1, 0.35, 0.6, 1.3, 2.2]: # of the ramp there
+					for far: float in [0.5, 1.0, -0.5, -1.0]: # to the railing, from outside and from on the ramp
+						n += 1
+						if n % 8 > 3 and high > 1:
+							continue
+						var rail: Vector3 = a.cell_center(r.top.x, r.top.y) + way * (1 + (a.Rig.HIGH - high) * 2) + side * s * 0.96
+						var from: Vector3 = rail + side * s * far + Vector3.UP * (low + 0.06 + (high if far < 0 else 0.0))
+						if not fits.call(from, p.MEETS | a.AIR) or not a.ray(from + Vector3.UP * 0.2, from + Vector3.DOWN * 0.6, a.SOLID):
+							continue
+						stand.call(from, side * s * -signf(far) + way * ([0.0, 0.7, -0.7][n % 3] if high < 1 or far < 0 else 0.0))
+						var how: String = await space_bar.call(["forward"] if n % 5 or absf(far) > 0.8 else [])
+						var over: bool = (p.position - rail).dot(side * s) * signf(far) < 0
+						var what := "%s %s" % ["from the floor" if far > 0 else "from the ramp", "low" if high < 1 else "high"]
+						did[what] = did.get(what, Vector2i.ZERO) + Vector2i(int(how != ""), 1)
+						if p.edge.how and not how: # a jump over the parapet, as ever
+							p.edge.ends()
+						if how and (not over or not fits.call(p.position, a.AIR) or not p.is_on_floor() or high > 1 and far > 0) or p.collision_mask != p.MEETS or p.holds.now() or not a.is_roof(p.position) or p.edge.how:
+							wrong.append([here, r, s, high, far, how, over, p.position - Vector3.UP * ground])
+							p.edge.ends()
+		# Off a walkway, a storey down
+		var jumps := 0
+		var missed := 0
+		for d: Vector3i in a.rig.rig.decks:
+			for w: Vector2i in a.Floors.WAYS:
+				var out := Vector3(w.x, 0, w.y)
+				var from: Vector3 = a.cell_center(d.x, d.z) + out * 0.4 + Vector3.UP * (ground + d.y * a.Rig.HIGH + 0.06)
+				if hash([d, w]) % 7 or not fits.call(from, p.MEETS | a.AIR) or not a.ray(from + Vector3.UP * 0.5, from + Vector3.UP * 0.5 + out * 0.8, a.RAILS):
+					continue
+				var lands: bool = d.y == 1 and a.map.get(Vector2i(d.x, d.z) + w, " ") == "." and fits.call(from + out * 1.14 + Vector3.DOWN * a.Rig.HIGH, a.AIR | p.MEETS) and fits.call(from + out * 1.1, a.AIR)
+				stand.call(from, out)
+				var how: String = await space_bar.call()
+				jumps += int(how != "")
+				missed += int(lands and how == "") # where a ramp leaves right beside the railing
+				if how and absf(p.position.y - from.y) > 3.3 or p.collision_mask != p.MEETS or p.holds.now() or not a.is_roof(p.position) or p.edge.how or how and not fits.call(p.position, a.AIR):
+					wrong.append([here, d, w, how, lands, p.position - Vector3.UP * ground])
+					p.edge.ends()
+		ways[here[0]] = jumps - missed * 5
+		# And over the kerb of a shaft, onto the walkway below
+		jumps = 0
+		for d: Vector3i in a.rig.rig.decks:
+			for w: Vector2i in a.Floors.WAYS:
+				var c := Vector2i(d.x, d.z) - w
+				var out := Vector3(w.x, 0, w.y)
+				var from: Vector3 = a.cell_center(c.x, c.y) + out * 0.5 + Vector3.UP * (ground + 0.06)
+				if d.y != -1 or a.map.get(c, " ") != "." or [c, w] in a.rig.rig.gates or hash([d, w]) % 5 or not fits.call(from, p.MEETS | a.AIR):
+					continue
+				stand.call(from, out)
+				var how: String = await space_bar.call()
+				jumps += int(how != "")
+				if how and (absf(p.position.y - ground + a.Rig.HIGH) > 0.2 or not fits.call(p.position, a.AIR)) or p.collision_mask != p.MEETS or p.holds.now() or p.edge.how:
+					wrong.append([here, "kerb", c, w, how, p.position - Vector3.UP * ground])
+					p.edge.ends()
+		if a.rig.rig.holes.size() > int(a.rig.rig.kind in a.Rig.DERRICKS):
+			ways[-here[0]] = jumps
+	check(did.size() == 4 and did["from the floor low"].x > did["from the floor low"].y * 0.7 and did["from the ramp low"].x > did["from the ramp low"].y * 0.6 and did["from the ramp high"].x > 0 and did["from the floor high"].x == 0, "Space takes the player over the low part of a ramp's railing from both sides, off the high part only downwards %s" % [did])
+	check(wrong.is_empty(), "and never into steel, off the tower or halfway %s" % [wrong.slice(0, 4)])
+	check(ways.values().all(func(k: int) -> bool: return k > 0), "over the railing of a walkway the player gets down to the floor, and over a kerb onto the walkway below %s" % [ways])
+	# The hands, on one ramp with room on both sides
+	a.tower_seed = 93745
+	a.go_to_floor(6)
+	a.timer = INF
+	await frames(30)
+	clear(a)
+	var r: Dictionary = a.rig.rig.ramps.filter(func(x: Dictionary) -> bool: return x.level == 1)[0]
+	var way := Vector3(r.way.x, 0, r.way.y)
+	var out: Vector3 = Vector3.UP.cross(way) # from the floor onto the ramp
+	var rail: Vector3 = a.cell_center(r.top.x, r.top.y) + way * 6.3 - out * 0.96 + Vector3.UP * a.floor_y(6)
+	var before := func(guns: Array) -> void:
+		p.guns.assign(guns)
+		p.loadout.equip(0)
+		stand.call(rail - out * 0.55 + Vector3.UP * 0.05, out)
+		await frames(50)
+	# One vault: how, how far the left hand moves on the railing, how low the boots pass over the railing, how near the player's eyes
+	var over := func() -> Dictionary:
+		var said := {how = "", slides = 0.0, low = 9.0, near = 9.0, most = 0.0}
+		var h = p.hurdle
+		var held := []
+		Input.action_press("jump")
+		for i in 70:
+			await physics_frame
+			if i == 2:
+				Input.action_release("jump")
+			said.most = maxf(said.most, p.position.y - a.floor_y(6))
+			if not h.how:
+				continue
+			said.how = h.how
+			p.limbs.show_at(p.position, 1.0) # as the next frame draws the player
+			var hand: Node3D = p.limbs.palm if h.how == "vault" else p.hands[-1].get_node("right")
+			if h.gripped and (h.pressed >= 1 or p.limbs.place.is_valid() and p.limbs.out >= 1):
+				held.append(hand.global_position)
+			for leg: Array in p.limbs.legs:
+				var boot: Vector3 = leg[2].global_position
+				said.near = minf(said.near, boot.distance_to(p.camera.global_position))
+				if absf((boot - h.bar).dot(h.out)) < 0.12:
+					said.low = minf(said.low, boot.y - h.bar.y - h.rises * (boot - h.bar).dot(h.right))
+		for at: Vector3 in held:
+			said.slides = maxf(said.slides, at.distance_to(held[0]))
+		said.held = held.size()
+		said.over = (p.position - rail).dot(out) > 0.3
+		return said
+	await before.call([a.Guns.make("rifle")])
+	var said: Dictionary = await over.call()
+	check(said.how == "vault" and said.over and said.held > 12 and said.slides < 0.05, "the left glove takes the railing, and stays on one place %s" % [said])
+	check(said.low > 0.05 and said.near > 0.4, "both boots go over the railing, and not past the player's eyes %s" % [said])
+	check(p.hands[0].get_node("left").visible and not p.limbs.palm.visible and p.one.much == 0, "and then the hand is back on the gun")
+	await before.call([a.Guns.make("pistol", 1)])
+	said = await over.call()
+	check(said.how == "hurdle" and said.over and said.held > 8 and said.slides < 0.06 and p.hands.size() == 2 and p.hands[1].visible, "with two pistols the left fist comes down on the railing, pistol and all %s" % [said])
+	await before.call([a.Guns.make("rifle")])
+	p.weapon().ammo = 3
+	Input.action_press("reload")
+	await frames(2)
+	Input.action_release("reload")
+	await frames(20)
+	var loads: bool = p.reloading > 0
+	said = await over.call()
+	await frames(150)
+	check(loads and said.how == "hurdle" and said.over and p.weapon().ammo > 20, "a reload goes on over the railing (%d) %s" % [p.weapon().ammo, said])
+	await before.call([a.Guns.make("pistol")])
+	load("res://game/club.gd").new(p, "arm0", 0, p.global_transform)
+	await frames(20)
+	var had: bool = p.holds.has("club")
+	said = await over.call()
+	check(had and said.how == "hurdle" and said.over and p.holds.has("club"), "and the player keeps what the left hand held %s" % [said])
+	p.holds.drop("club")
+	# Nobody stands in the way of the boots, and Space held down is one vault
+	await before.call([a.Guns.make("pistol")])
+	var e = dummy(a, rail + out * 0.9 + Vector3.UP * 0.4)
+	e.health = 100
+	Input.action_press("jump")
+	await frames(20)
+	check(e.reeling > 0 and e.health == 100, "the boots shove back the zombie behind the railing")
+	clear(a)
+	await frames(70)
+	check((p.position - rail).dot(out) > 0.3 and (p.position - rail).dot(out) < 1.7 and p.is_on_floor(), "and with Space held down the player stays on the ramp")
+	Input.action_release("jump")
+	# No room behind the railing: a jump, as ever
+	await before.call([a.Guns.make("pistol")])
+	var block := StaticBody3D.new()
+	block.add_child(CollisionShape3D.new())
+	block.get_child(0).shape = BoxShape3D.new()
+	block.get_child(0).shape.size = Vector3(1, 1, 1)
+	block.position = rail + out * 0.8 + Vector3.UP
+	a.game.add_child(block)
+	await frames(2)
+	said = await over.call()
+	check(said.how == "" and said.most > 1.0 and not said.over, "with something behind the railing Space is a jump %s" % [said])
+	block.free()
+	# The stairs to the next floor have no railing, so a jump gets the player onto the side
+	clear(a)
+	a.alive = 0
+	a.to_spawn = 0
+	a.floor_cleared()
+	for i in 900:
+		await physics_frame
+		if a.next and a.steps and a.steps[-1].visible:
+			break
+	await frames(10)
+	var well: Rect2 = a.stairwell(6)
+	var goes_up: int = a.stairs_of(6).up
+	var on := []
+	for high: float in [0.3, 0.8, 1.2]:
+		for s: float in [-1.0, 1.0]:
+			var z: float = (well.position.y if goes_up > 0 else well.end.y) + goes_up * well.size.y * high / a.FLOOR_H
+			var from := Vector3(well.get_center().x + s * (well.size.x / 2 + 0.6), a.floor_y(6) + 0.05, z)
+			if not fits.call(from, p.MEETS):
+				continue
+			stand.call(from, Vector3(-s, 0, 0))
+			await space_bar.call(["forward"])
+			on.append(well.has_point(Vector2(p.position.x, p.position.z)) and p.position.y > from.y + high * 0.6)
+	check(on.size() > 2 and not false in on, "a jump gets the player onto the side of the stairs to the next floor %s" % [on])
 	a.free()
 
 # Nothing that flies goes through a walkway, a ramp or a railing. (Tower 905298, floor 16: the user stood in the drill's ring, and

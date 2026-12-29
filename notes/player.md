@@ -4,6 +4,7 @@ paths:
   - "game/loadout.gd"
   - "game/blows.gd"
   - "game/limbs.gd"
+  - "game/hurdle.gd"
 ---
 
 # The player: how the player moves, the player's body and arms
@@ -18,6 +19,7 @@ Movement and view run on springs, so everything has weight. Most important: move
 | `game/loadout.gd` | The guns the player carries (`player.loadout`): taking, filling and swapping guns, parts on a gun, into the Pack-a-Punch and back, and the gun in the player's hands (`draw_gun`). `weapon()` in `player.gd` is the gun in the player's hands. |
 | `game/blows.gd` | Hitting by hand (`player.blows`): V, the blow with the gun, and the slashes of the scythe: what the blow hits, and how gun, hands and blade move. |
 | `game/limbs.gd` | The player's own body: arms with elbows, the legs under the player, the player's shadow, the blood on the player's clothes, and the left hand when the left hand lets go of the gun. |
+| `game/hurdle.gd` | Over a railing with a hand on the railing (`player.hurdle`): which railing, where the player lands, the way there, and what hand, boots and view do meanwhile. |
 
 ## The rules here
 
@@ -40,6 +42,21 @@ Movement and view run on springs, so everything has weight. Most important: move
 - **V hits with the gun** (`melee`, `strike` in `blows.gd`): pistols whip with the right hand alone and the bow with the left (`WHIPS`), every longer gun drives the butt into the enemies, as the user asked, and a gun with a bayonet stabs.
 - **V kept down** (`v`, `puts_away` in `blows.gd`; the user) puts away what the player hits with, or gets the axe out. With no enemy in reach the blow waits until the player lets go of V, so the player doesn't chop at nothing.
 - **A blow knocks a zombie off balance** (`stagger` in `enemy.gd`) and spoils what the zombie was about to do.
+
+## Over a railing (`hurdle.gd`)
+
+The user, beside a ramp of a rig: "i cant jump over the stairs when [the stairs are] angled like this". To try: `go railing` in the console on a rig, or the first line of the things to try.
+
+- **Space before a railing** takes the player over: the sloping railings of ramps from both sides, the railings of walkways down to the floor, and the railing on the kerb of a shaft when a walkway hangs below. Also when Space came too early and the player is already in the jump. Only towards the railing, and only when the player looks over the railing.
+- **Why a jump never did that:** the fence of a ramp (`FENCE`) stands 1.7 m over the steps, and a jump lifts the boots 1.4 m. So on the way over the player has no body to bump into (`collision_mask`), and `let_go` gives the body back, whatever ends the vault.
+- **The railing is found with rays on the layer `RAILS`** (`finds`), and the slope comes from the top face of the railing. Railings on a kerb are only drawn, so the kerb says where such a railing is.
+- **As high as `TALL`**, measured from the floor the player jumped from. Higher up the ramp Space is only a jump.
+- **Room first** (`plans`): a place to stand behind the railing at most a storey below, and a free way for a body with the legs drawn up. Without room Space is the old jump. A railing with nothing but air behind stays with `vault` in `edge.gd`.
+- **`hurdle.vault` is asked before `edge.vault`:** beside the low end of a ramp in a shaft `edge.gd` finds an edge, and the player went over that edge through the railing.
+- **The hand stays on one place** (`grip`, `clenched` in `limbs.gd`). That only works while the player's eyes are no more than `EYES` over the railing: any higher, and the arm is too short.
+- **With the left hand busy** the hold is `hurdle` and not `vault`: the boots go over without the hand, a reload goes on, and the player keeps club and axe. (A jump always lets go of a throat, see `throat` in `holds.gd`.) With a pair of pistols the left fist comes down on the railing, pistol and all (`props`).
+- **One press of Space is one vault** (`spent`), or the player went back over the other railing of the ramp at once.
+- **The stairs to the next floor** need nothing of this: without a railing and a fence a jump gets the player onto the side.
 
 ## The body (`limbs.gd`)
 

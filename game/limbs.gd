@@ -291,11 +291,14 @@ func step(delta: float) -> void:
 		bob_was = me.bob
 		me.holds.on.ride.boots(feet)
 		return
-	if me.flight.how:
+	if me.flight.how or me.hurdle.how:
 		facing_was = facing
 		facing = lerp_angle(facing, me.rotation.y, 1 - exp(-delta * 6))
 		bob_was = me.bob
-		me.flight.dangle(feet, delta)
+		if me.flight.how:
+			me.flight.dangle(feet, delta)
+		else:
+			me.hurdle.swings(feet)
 		return
 	if me.fall.how == "lands" and me.fall.helpless():
 		facing_was = facing
@@ -806,6 +809,7 @@ func show_at(base: Vector3, t: float) -> void:
 	show_hand(t)
 	me.graft.swaps_hands()
 	me.fall.show_hand(t)
+	me.hurdle.props()
 	keep_hold()
 	show_arms()
 	me.graft.dress()
@@ -820,6 +824,8 @@ func show_at(base: Vector3, t: float) -> void:
 		middle = me.edge.helping.hips()
 	elif me.flight.how:
 		middle = me.flight.hips(base)
+	elif me.hurdle.how:
+		middle = me.hurdle.hips(base, t)
 	elif me.holds.has("ride"):
 		middle = me.holds.on.ride.hips(base)
 	elif me.arena.arrival and me.arena.arrival.carries():
@@ -845,7 +851,7 @@ func show_at(base: Vector3, t: float) -> void:
 		var far := clampf(to.length(), 0.2, THIGH + SHIN - 0.004)
 		to = to.normalized()
 		var bend := -turn.z - stand.z + turn.x * (0.15 - i * 0.3)
-		bend = bend.lerp(Vector3.UP, lies)
+		bend = bend.lerp(Vector3.UP, maxf(lies, me.hurdle.leans()))
 		if on_back:
 			bend = Vector3.UP + turn.x * (0.3 - i * 0.6)
 		bend = (bend - to * bend.dot(to)).normalized()

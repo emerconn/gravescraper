@@ -13,7 +13,7 @@ A zombie shooter for Mac, Windows and Linux, for one to four players. Fight your
 
 | Key | What the key does |
 |---|---|
-| W A S D, Shift, Space | Walk, sprint, jump |
+| W A S D, Shift, Space | Walk, sprint, jump, and over a railing with a hand on the railing |
 | C | Dodge. In the last moment before a blow, the enemy's own weight carries the enemy on |
 | Q, E | Lean around a corner, or out over the edge |
 | Left click, right click, R | Shoot (hold to draw a bow), aim, reload |

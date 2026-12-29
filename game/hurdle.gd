@@ -1,0 +1,294 @@
+extends RefCounted
+# Over a railing with a hand on the railing: Space while the player goes towards the railing of a ramp or a walkway, or stands right before the railing. The left glove
+# grips one place of the railing, the view leans to that hand and dips, both boots swing over the railing on the player's right, and the player lands behind the railing
+# with bent knees and goes on. The fences there (FENCE in boxes.gd) stop everybody who walks or jumps, so on the way the player has no body to bump into.
+# A railing with nothing but air behind belongs to edge.gd.
+
+const Arena := preload("res://game/arena.gd")
+const FLAT := Vector3(1, 0, 1)
+const TALL := 1.7 # metres from the floor the player jumps from to the top of the highest railing the player gets over
+const NEAR := [0.74, 0.1] # metres to the railing, and seconds of run on top
+const PAST := 0.58 # metres behind the railing where the player has a body again, clear of the fence
+const KERB := 1.13 # metres from the floor to the top of the railing on a kerb
+const DEEP := 3.4 # metres from the player's boots down to where the player lands, at most: the height of a walkway
+const EYES := 0.78 # metres over the railing at the top of the vault. Any more, and the arm is too short for the railing
+const TIMES := [0.66, 0.46] # seconds a vault takes: from a standstill, and out of a sprint
+const LEANS := {roll = 0.2, nod = 0.3, aside = 0.13} # radians to the hand and down, and metres to the hand
+const HAND := 0.24 # metres the hand is to the left of the player's way
+
+var me: CharacterBody3D
+var arena: Node3D
+var how := "" # what this is in holds.gd: vault with the left hand on the railing, hurdle without. Empty while the player isn't over a railing
+var t := 0.0
+var long := 0.6
+var out := Vector3.ZERO # over the railing
+var right := Vector3.ZERO # and along the railing, to the player's right
+var bar := Vector3.ZERO # the top of the railing where the player goes over
+var rises := 0.0 # metres the railing goes up for each metre to the right
+var from := Vector3.ZERO
+var to := Vector3.ZERO
+var at := Vector3.ZERO # where the player's boots would be if the player stood
+var top := 0.0 # how high that is over the railing
+var over := 0.5 # the share of the time in which the player gets to the railing
+var ease_in := 1.0
+var past := PAST
+var speed := Vector3.ZERO # behind the railing
+var stood := 0.0 # how high the floor was that the player jumped from
+var spent := false # this press of Space is used up. Else the player went back over the other railing of a ramp at once
+var fist := false # a pistol is in that hand
+var gripped := false
+var pressed := 0.0 # how far that fist is on the railing, 0-1
+var pistol := Transform3D() # and where the pistol would be otherwise
+var seat := Vector3.ZERO # the player's hips, as the player's eyes see the hips, and a step ago
+var seat_was := Vector3.ZERO
+var kicked: Array[int] = []
+
+func _init(player: CharacterBody3D) -> void:
+	me = player
+
+# Space, on the floor or in the jump before the railing. True if there's nothing left for Space to do.
+func vault() -> bool:
+	if me.edge.spaced < 0.03: # Space went down in this step
+		spent = false
+	if spent or how:
+		return true
+	arena = me.arena
+	if not arena.rig: # no other floor has railings that anybody bumps into
+		return false
+	if me.is_on_floor():
+		stood = me.position.y
+	var sight: Vector3 = (-me.basis.z * FLAT).normalized()
+	var way: Vector3 = me.edge.wish()
+	if way == Vector3.ZERO:
+		way = sight
+	if not finds(way) or minf(sight.dot(out), way.dot(out)) < 0.3 or not plans():
+		return false
+	var left_free: bool = me.reloading <= 0 and me.weapon().id != "bow" and not me.holds.now().any(func(held: String) -> bool: return me.holds.ALL[held].needs & me.holds.LEFT)
+	fist = left_free and me.hands.size() > 1
+	var what := "vault" if left_free and not fist else "hurdle"
+	if not me.holds.take(what, self):
+		return false
+	how = what
+	t = 0.0
+	spent = true
+	gripped = false
+	pressed = 0.0
+	kicked.clear()
+	at = me.position
+	seat = me.basis.z * 0.16 + Vector3.DOWN * 0.66
+	seat_was = seat
+	me.collision_mask = 0
+	me.edge.jumped = false
+	me.stamina -= 0.06 * float(me.sprinting)
+	me.body.speed.y -= 1.1
+	me.arms.speed.y -= 1.0
+	arena.play("vault_push")
+	return true
+
+# The railing the player would run into that way.
+func finds(way: Vector3) -> bool:
+	var far: float = NEAR[0] + NEAR[1] * maxf(me.velocity.dot(way), 0)
+	for high: float in [0.85, 0.4, 1.3, 0.0, -0.3]:
+		var eye := me.position + Vector3.UP * high
+		var hit: Dictionary = arena.ray(eye, eye + way * far, Arena.RAILS)
+		if not hit or absf(hit.normal.y) > 0.1 or not arena.ray(hit.position - hit.normal * 0.35, hit.position, Arena.RAILS): # the end of a railing, not the side
+			continue
+		out = -hit.normal
+		right = out.cross(Vector3.UP)
+		bar = Vector3.DOWN * 999
+		for deep: float in [0.04, 0.12]: # beside a walkway a ramp has two railings, one right behind the other
+			var up: Dictionary = arena.ray(hit.position + out * deep + Vector3.UP * 1.7, hit.position + out * deep + Vector3.DOWN * 0.1, Arena.RAILS)
+			if up and up.position.y > bar.y:
+				bar = up.position
+				rises = -up.normal.dot(right) / up.normal.y
+		past = PAST
+		return bar.y - me.position.y > -0.4 and bar.y - me.position.y < TALL
+	# On the kerb round a shaft stands a railing that is only drawn (builder.gd), and a walkway may hang below
+	var foot := Vector3(me.position.x, arena.level.position.y + 0.2, me.position.z)
+	var kerb: Dictionary = arena.ray(foot, foot + way * far, Arena.WORLD)
+	if not kerb or absf(kerb.normal.y) > 0.1 or absf(me.position.y - foot.y - 0.5) > 0.9:
+		return false
+	out = -kerb.normal
+	right = out.cross(Vector3.UP)
+	rises = 0.0
+	bar = Vector3(kerb.position.x, arena.level.position.y + KERB, kerb.position.z) + out * Arena.PARAPET_W / 2
+	past = Arena.PARAPET_W / 2 + 0.48
+	var lid: Dictionary = arena.ray(bar + Vector3.UP * 0.5, bar + Vector3.DOWN * 1.2, Arena.WORLD)
+	return lid and absf(lid.position.y - arena.level.position.y - Arena.KERB_H) < 0.05
+
+# Where the player comes down, and whether there's room for the player there and on the way.
+func plans() -> bool:
+	var pace := me.velocity * FLAT
+	var run := clampf(pace.dot(out) / (me.SPEED * me.SPRINT), 0, 1)
+	long = lerpf(TIMES[0], TIMES[1], run)
+	ease_in = lerpf(1.5, 1.0, run)
+	from = me.position
+	var near := maxf((bar - from).dot(out), 0.05)
+	var aside := clampf(pace.dot(right) * long * 0.8, -1, 1)
+	var share := near / (near + past)
+	over = pow(share, 1 / ease_in)
+	bar.y += rises * ((from - bar).dot(right) + aside * share)
+	bar += right * ((from - bar).dot(right) + aside * share)
+	if bar.y - stood > TALL:
+		return false
+	to = from + out * (near + past) + right * aside
+	top = maxf(bar.y + EYES - me.EYES, from.y - 0.3)
+	var land: Dictionary = arena.ray(Vector3(to.x, top + 0.3, to.z), Vector3(to.x, stood - DEEP, to.z), Arena.SOLID)
+	if not land or land.normal.y < 0.7 or not arena.is_roof(land.position + Vector3.UP * 0.1):
+		return false
+	to.y = maxf(land.position.y + 0.02, top - 0.5 * me.GRAVITY * pow(long * (1 - over), 2)) # the player falls the rest of the way as after any jump
+	speed = out * clampf(pace.dot(out) * 0.9, 2.6, 6.5) + right * pace.dot(right) + Vector3.DOWN * (2 * (top - to.y) / (long * (1 - over)) if to.y > land.position.y + 0.1 else 0.0)
+	# The player stands behind the railing, and gets there with the legs drawn up: up on this side, over the railing, and down
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = CapsuleShape3D.new()
+	ask.shape.radius = 0.38
+	ask.shape.height = 1.7
+	ask.collision_mask = me.MEETS | Arena.RAILS
+	ask.transform.origin = land.position + Vector3.UP * 0.95
+	var space: PhysicsDirectSpaceState3D = me.get_world_3d().direct_space_state
+	if not space.intersect_shape(ask, 1).is_empty():
+		return false
+	ask.shape.radius = 0.26
+	ask.shape.height = 0.9
+	ask.collision_mask = Arena.AIR | Arena.ROOF
+	var high := maxf(bar.y + 0.6, from.y + 1.1)
+	var goes := [Vector3(from.x, from.y + 1.1, from.z), Vector3(from.x, high, from.z), Vector3(to.x, high, to.z), to + Vector3.UP * 0.6]
+	for i in 3:
+		ask.transform.origin = goes[i]
+		ask.motion = goes[i + 1] - goes[i]
+		if space.cast_motion(ask)[0] < 1:
+			return false
+	return true
+
+func still() -> bool:
+	return how != ""
+
+# Something stronger wants the player: the player falls on from here, with a body again.
+func let_go() -> void:
+	if not how:
+		return
+	me.holds.end(how)
+	how = ""
+	me.collision_mask = me.MEETS
+	if gripped:
+		me.limbs.lets_go()
+	me.edge.yours()
+
+# How fast the player goes in this step, instead of walking.
+func moves(delta: float) -> Vector3:
+	if me.position.distance_to(at) > 0.5: # put somewhere else
+		let_go()
+		return me.velocity
+	if t >= long:
+		me.velocity = speed
+		let_go()
+		me.body.speed.y -= 1.9 # the player's knees take the rest
+		me.neck.speed.x -= 0.7
+		return speed
+	t = minf(t + delta, long)
+	at = spot(t / long)
+	if t / long > 0.15:
+		kicks()
+	return (at - me.position) / delta
+
+func spot(u: float) -> Vector3:
+	var on := from.lerp(to, pow(u, ease_in))
+	on.y = lerpf(from.y, top, sin(minf(u / over, 1) * PI / 2)) if u < over else lerpf(top, to.y, pow((u - over) / (1 - over), 2))
+	return on
+
+# The boots shove back every enemy behind the railing.
+func kicks() -> void:
+	for e in arena.near(at + out * 0.7, 1.1):
+		if e.get_instance_id() not in kicked and absf(e.position.y - to.y) < 1.8 and (e.position - at).dot(out) > 0:
+			kicked.append(e.get_instance_id())
+			e.stagger(out + right * randf_range(-0.3, 0.3), 8)
+			arena.play("vault_boots", e.position)
+
+# --- What the player sees ---
+
+# How far the player leans on the hand, 0-1.
+func leans() -> float:
+	var u := t / long
+	return smoothstep(0, 0.3, u) * (1 - smoothstep(over + 0.1, 1, u)) if how else 0.0
+
+func pose() -> void:
+	if not how:
+		return
+	var much: float = arena.hud.movement.value
+	var u := t / long
+	var lean := leans()
+	me.head.rotation.z += LEANS.roll * lean * much
+	me.head.rotation.x = maxf(me.head.rotation.x - LEANS.nod * smoothstep(0, 0.22, u) * (1 - smoothstep(over, 0.95, u)) * much, -1.5 - me.camera.rotation.x)
+	me.head.position += me.basis.inverse() * (right * -LEANS.aside + Vector3.DOWN * 0.04) * lean * much
+	var legs := smoothstep(0.1, over * 0.8, u) * (1 - smoothstep(0.9, 1, u))
+	me.gun.position += Vector3(0.07, 0.1, 0.05) * legs # the arm with the gun gives way to the legs, up and out
+	me.gun.rotate_object_local(Vector3.RIGHT, 0.45 * legs)
+	me.gun.rotate_object_local(Vector3.BACK, -0.3 * lean)
+	if how != "vault" and not fist:
+		return
+	var there: bool = u < over + 0.62 * (1 - over) and me.limbs.too_far(grip()) < 0.16
+	if there and not gripped:
+		gripped = true
+		arena.play("rail")
+		if not fist:
+			me.limbs.hold_on(grip, "fist")
+	elif gripped and not there and u > over and me.limbs.place.is_valid():
+		me.limbs.lets_go()
+	if fist:
+		pistol = me.hands[1].transform
+		pressed = move_toward(pressed, float(there), 1 / 60.0 / (0.12 if there else 0.2))
+
+# Every frame, before the arms are drawn: with a pistol in each hand the left fist comes down on the railing, pistol and all.
+func props() -> void:
+	if how and fist and pressed > 0 and me.hands.size() > 1:
+		var ahead := (out * 0.8 - right * 0.35 + Vector3.DOWN * 0.55).normalized()
+		var held := Basis.looking_at(ahead, Vector3.UP)
+		var hand: Vector3 = me.hands[1].get_node("right").position
+		var rail := Transform3D(held.scaled_local(Vector3.ONE * 0.65), bar - right * HAND + Vector3.UP * (0.06 - rises * HAND))
+		rail.origin -= rail.basis * hand
+		var usual: Transform3D = me.gun.global_transform * pistol
+		var e := smoothstep(0, 1, pressed)
+		me.hands[1].global_transform = Transform3D(Basis(usual.basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), e)).scaled_local(Vector3.ONE * 0.65), usual.origin.lerp(rail.origin, e))
+
+# The glove round the railing: always the same place.
+func grip() -> Transform3D:
+	var on := bar - right * HAND + Vector3.DOWN * rises * HAND
+	return me.limbs.clenched(on + Vector3.UP * 0.02, (out * 0.5 + Vector3.DOWN).normalized())
+
+# The player's hips, for limbs.gd. base: the player's boots at this moment.
+func hips(base: Vector3, part: float) -> Vector3:
+	return base + Vector3.UP * me.EYES + seat_was.lerp(seat, part)
+
+# Both boots, close together: up to the right, over the railing, and down for the floor.
+func swings(feet: Array[Dictionary]) -> void:
+	var u := t / long
+	var eye: Vector3 = at + Vector3.UP * me.EYES
+	var lean := smoothstep(0.05, over * 0.8, u) * (1 - smoothstep(over + 0.12, 1, u))
+	seat_was = seat
+	seat = (me.basis.z * 0.16 + Vector3.DOWN * 0.66).lerp(right * 0.24 - out * 0.12 + Vector3.DOWN * 0.52, lean)
+	seat.y = maxf(seat.y, clears(eye + seat, 0.2) - eye.y)
+	var on: Vector3 = eye + seat
+	for i in 2:
+		var f := feet[i]
+		var side := 1.0 - i * 2
+		var v := clampf(u - 0.05 * i, 0, 1)
+		var keys := [[0.0, me.basis.x * side * 0.11 + me.basis.z * 0.05 + Vector3.DOWN * 0.78], [over * 0.4, right * 0.55 + out * 0.25 + Vector3.DOWN * 0.2], [over * 0.82, out * 0.82 + Vector3.DOWN * 0.34], [over + 0.4 * (1 - over), out * 0.76 + Vector3.DOWN * 0.42], [1.0, right * side * 0.1 + out * 0.3 + Vector3.DOWN * 0.72]]
+		var n := 1
+		while n < 4 and v > keys[n][0]:
+			n += 1
+		var leg: Vector3 = keys[n - 1][1].lerp(keys[n][1], smoothstep(keys[n - 1][0], keys[n][0], v)) + right * side * 0.07 * lean
+		var to_there: Vector3 = on + leg
+		to_there.y = maxf(to_there.y, clears(to_there, 0.13))
+		f.was = f.at
+		f.at = f.at.lerp(to_there, smoothstep(0, 0.2, u))
+		f.from = f.at - me.position
+		f.down = false
+		f.t = 1.0
+		var level := clampf(1 + leg.y / 0.7, 0, 1) # the toes point up while the leg is out in front of the player
+		f.tip = lerpf(f.tip, 1.0 * level, 0.35)
+		f.yaw = lerp_angle(f.yaw, atan2(-leg.x, -leg.z) if level > 0.4 else me.rotation.y, 0.35)
+
+# How high something has to be here to stay that far over the railing. Further from the railing there's no need.
+func clears(here: Vector3, room: float) -> float:
+	var off := here - bar
+	return bar.y + rises * off.dot(right) + room - maxf(absf(off.dot(out)) - 0.24, 0) * 2.5
