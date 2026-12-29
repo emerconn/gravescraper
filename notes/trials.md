@@ -1,0 +1,42 @@
+---
+paths:
+  - "game/trials.gd"
+  - "game/trial_page.gd"
+  - "test/test_trials.gd"
+---
+
+# Things to try: every open change as a situation that one click loads
+
+The user (issue 44): "Make the tests loadable scenarios. Give me or put me whatever I am testing. So I don't have to type console commands myself." The most important thing to keep: a new thing to try is one line in one table.
+
+## Files
+
+| File | What the file does |
+|---|---|
+| `game/trials.gd` | The table `ALL` with everything that waits for the user's verdict, and the verdicts. |
+| `game/trial_page.gd` | The list in the player's grave, and the card for GOOD, BAD or SKIP. |
+
+## Read the verdicts
+
+- **The file** is `trials.cfg` in the user folder of the game, on the Mac `~/Library/Application Support/Godot/app_userdata/Gravescraper/trials.cfg`: a part for each title with `mark` (good, bad or skip), `words`, the issue, when, which version, and the commands.
+- **After reading:** a line marked good goes out of the table. A line marked bad stays until the fault is mended. Then change the title a little, because the verdict belongs to the title, and the thing is open again.
+
+## Write a line
+
+- **A line** says: issue, group, title (34 letters at most), commands, tower (0 is tower 1), and what to do and look for (200 letters at most). Numbers to judge go into the last part as a question.
+- **Order of the commands:** first what the player gets (`god`, `give`), then `floor`, then `calm`, `go` and `spawn`. `floor` starts the fight anew, so `calm` in front of `floor` does nothing. After `clear` the stands need `wait 4` before `go gunsmith` finds the gunsmith.
+- **`go`** (`do_go` in `console.gd`) puts the player in front of the nearest door, window, wall, stand and so on. `go 9 14 90` is a place on the map, and a new kind of place is a branch in `places`.
+- **`""`** starts in the menu, and **`"friend"`** starts nothing: the page only takes the verdict.
+- **The suite `trials`** starts every line once, half a second each, and fails when the console says no, or what the line is about isn't there. `-- trials coffin` starts only lines with that word in the title.
+
+## How a try begins
+
+- **Always a new game** (`starts` calls `start_over`), so no try spoils the next. `Trials.now` outlives the new start. Commands run as soon as the game is loaded, still behind the last picture.
+- **Dying** starts the same thing again. X on the card ends the trying and leads back to the menu.
+- **No records:** while the player tries something, `best` stays as `best` was.
+- **With friends** nothing starts, because everybody would have to start again.
+- **`film.mjs`** films a try: call `hud.trials.starts(5)` and `return`, and the scene runs a second time in the new game with `Trials.now` at 5.
+
+## Who sees the page
+
+- **Every app but the store's** (`tries` in `version.gd`): `scripts/build.sh` writes `config/trials=true` into the app, also with `RELEASE=1`. Only `scripts/upload.sh`, which builds for the stores, says `FOR_STORES=1`, and then the page is gone, with the key T.

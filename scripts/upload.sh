@@ -11,7 +11,7 @@ for one in $to; do [ -f "store/$one/upload.sh" ] || { echo "No such store: $one.
 version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 [ "$RELEASE" ] || version="$version+$(git rev-parse --short=7 HEAD)" # as the game says on the screen (version.gd)
 export version DRY
-FOR="Mac Windows Linux" scripts/build.sh
+FOR_STORES=1 FOR="Mac Windows Linux" scripts/build.sh
 rm -rf build/apps
 mkdir -p build/apps/mac build/apps/windows build/apps/linux
 if [ "$(uname)" = Darwin ]; then

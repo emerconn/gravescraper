@@ -17,7 +17,10 @@ done
 # The app says which commit the app is made of (version.gd). RELEASE=1 leaves the commit out: then the number is enough.
 commit=''
 [ "$RELEASE" ] || commit=$(git rev-parse --short=7 HEAD)$([ -z "$(git status --porcelain --untracked-files=no)" ] || echo .changed)
-says="grep -v '^config/commit=' project.godot | sed 's#^config/version=.*#&\\nconfig/commit=\"$commit\"#' > project.new && mv project.new project.godot"
+# FOR_STORES=1 (upload.sh) leaves the page with the things to try out of the apps.
+trials=true
+[ ! "$FOR_STORES" ] || trials=false
+says="grep -v '^config/commit=\|^config/trials=' project.godot | sed 's#^config/version=.*#&\\nconfig/commit=\"$commit\"\\nconfig/trials=$trials#' > project.new && mv project.new project.godot"
 if [ "$GODOT" ]; then # the workflow has a separate copy of Godot, which is faster than Docker
 	cp project.godot build/project.kept
 	sh -c "$says $(echo "$all" | sed "s#godot --headless#$GODOT --headless#g")" && ok=0 || ok=1

@@ -9,7 +9,7 @@ Guns and attachments: fps:guns fps:aims fps:gore fps:wares fps:fits fps:bow fps:
 Your hands and the box: hand:hand arm:arm staff:staff box:box carriers:carry fps:noises
 Hanging, flying and dying: edge:ledge hook:hook fps:edge last:dying flight:flight lost:lost
 Crawlers, climbers and falls: crowds:crowds heap:rest heap:heap heap:hunts heap:hunts2 fps:debt fps:rig2
-Crows and bosses: fps:fliers fps:drones bosses:ram bosses:hurler bosses:climber bosses:wheel
+Crows and bosses: trials:trials fps:fliers fps:drones bosses:ram bosses:hurler bosses:climber bosses:wheel
 Chaos, threads and the phone: chaos:chaos chaos:seams threads:threads tower:tower fps:mech edge:ledge2
 The way down: waydown:down1 waydown:down2 waydown:down3 waydown:real waydown:trouble waydown:again last:dying2
 Friends in tides and bells: coop:tides coop:called coop:bells rush:bell coop:bang coop:hoisted

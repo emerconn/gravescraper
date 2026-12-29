@@ -20,10 +20,13 @@ drop <what>         puts loot in front of you: nuke (the warhead), ammo or axe
 spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
+go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, ramp, walkway, grave, edge
+                    or narrow passage. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 raise               three friendly zombies, as with the necromancer's staff
 kill                kills every zombie
+calm                nobody comes on this floor unless you send for enemies (again to turn off)
 thrown [how many]   so many of the enemies you threw off climb back up
 see                 every enemy, through walls, and what the floor still waits for (again to turn off)
 clear               finishes this floor, so you can see the coffins
@@ -38,12 +41,19 @@ topple              the skyscraper beside the tower falls past the floor, once i
 burn                sets fire to what the player looks at, or to whatever burns near there
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
+ride                the iron coffin comes down, and the player climbs in
 sound <name>        plays a sound
+fps                 how many frames a second (again to turn off)
+pause               down into your grave, as Esc does
+try [words]         starts the thing to try with the given words in the title. Without words: the list of all things to try
+wait <seconds>      between two commands on one line: floor 2;wait 3;go door
 address <1.2.3.4>    where friends find you on the internet, when you have opened a port for the game yourself. 1.2.3.4:5678 for another port than the game's
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "back", "tip", "raise", "kill", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "sound", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "go", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "try", "wait", "haunt", "address", "help"]
+const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "ramp", "walkway", "grave", "edge", "narrow"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -53,6 +63,8 @@ var hint := Label.new() # what you could be typing
 var cycle: Array[String] = [] # whole lines Tab goes through
 var turn := 0
 var seer: Seer # while `see` is on
+var todo: Array[String] = [] # commands that wait for a turn (does),
+var waits := 0.0 # and seconds until the next turn
 
 # A few steps ahead of you, or to one side if there's no room, and never on top of another drop.
 func before_you() -> Vector3:
@@ -124,6 +136,7 @@ func names(command: String) -> Array:
 		"drop": return DROPS.keys()
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
+		"go": return SPOTS + PLACES.keys()
 		"bolt": return ["near", "sky", "glow"]
 		"sky": return arena.City.WEATHER.keys() + ["star"]
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
@@ -158,7 +171,32 @@ func submit(line: String) -> void:
 	suggest("")
 	if line.strip_edges():
 		past.append(line)
+		if "wait" in line:
+			does(line)
+			return
 		out.text = "> %s\n%s" % [line, "\n".join(PackedStringArray(Array(line.split(";", false)).map(run)))]
+
+# One command after the other, as soon as the game is there, with `wait 2` for two seconds between two commands.
+func does(line: String) -> void:
+	todo.assign(line.split(";", false))
+	waits = 0.0
+
+func _process(delta: float) -> void:
+	if not todo or not arena.loaded or get_tree().paused and not visible:
+		return
+	waits -= delta
+	while todo and waits <= 0:
+		var line: String = todo.pop_front().strip_edges()
+		if line.begins_with("wait"):
+			waits = float(line.get_slice(" ", 1))
+		else:
+			answers(line, run(line))
+
+# What the console said to a command that had to wait, for the suite `trials`.
+signal answered(line: String, said: String)
+func answers(line: String, said: String) -> void:
+	out.text = "> %s\n%s" % [line, said]
+	answered.emit(line, said)
 
 # Does what the line says and returns what to show.
 func run(line: String) -> String:
@@ -183,6 +221,7 @@ func run(line: String) -> String:
 		"raise": return do_raise()
 		"arm": return do_arm(arg)
 		"floor": return do_floor(number)
+		"go": return do_go(words.slice(1))
 		"back": return do_back(number)
 		"tip": return do_tip(number)
 		"burn": return do_burn()
@@ -190,10 +229,15 @@ func run(line: String) -> String:
 		"bolt": return do_bolt(arg)
 		"shock": return do_shock(number)
 		"sky": return do_sky(arg)
+		"ride": return do_ride()
 		"sound": return do_sound(arg)
 		"haunt": return do_haunt(arg)
 		"address": return do_address(arg)
 		"kill": return do_kill()
+		"calm": return do_calm()
+		"fps": return do_fps()
+		"pause": return do_pause()
+		"try": return do_try(line.get_slice(" ", 1) if arg else "")
 		"thrown": return do_thrown(number)
 		"die": return do_die()
 		"fall": return do_fall()
@@ -339,6 +383,104 @@ func do_floor(number: int) -> String:
 	arena.go_to_floor(number)
 	return "Floor %d" % number
 
+# In front of something on this floor, with the eyes on the thing.
+func do_go(words: Array) -> String:
+	var up: Vector3 = Vector3.UP * arena.floor_y(maxi(arena.wave, 1)) # before the first wave the player is on floor 0
+	if words.size() >= 2 and words[0].is_valid_int() and words[1].is_valid_int():
+		var there: Vector3 = arena.cell_center(int(words[0]), int(words[1]))
+		if arena.map.get(Vector2i(int(words[0]), int(words[1])), " ") in " #":
+			return "There is no floor there"
+		var way: float = deg_to_rad(float(words[2])) if words.size() > 2 else arena.player.rotation.y
+		stands(there + up, there + up + Vector3.BACK.rotated(Vector3.UP, way) * -3 + Vector3.UP * 1.6)
+		return "You stand there"
+	var known := names("go").filter(func(place: String) -> bool: return words and place.begins_with(words[0]))
+	var what: String = known[0] if known else ""
+	if not what:
+		return "Where to? " + ", ".join(names("go"))
+	var all: Array = places(PLACES.get(what, what)) # [the place, the way out of the place towards the player, how far off the player stands]
+	var here: Vector3 = arena.player.position
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0].distance_to(here) < b[0].distance_to(here))
+	var wanted := maxi(int(words[1]), 1) if words.size() > 1 else 1
+	if all.size() < wanted:
+		return "There is no %s here" % what if not all else "There are only %d here" % all.size()
+	var one: Array = all[wanted - 1]
+	var at: Vector3 = one[0]
+	for k in 8: # nearer, when something is in the way
+		at = one[0] + one[1] * maxf(one[2] - k * 0.3, 0.0)
+		var free: Vector3 = one[0] + one[1] * minf(one[2], 0.7) + Vector3.UP
+		if arena.map.get(arena.cell_of(at), " ") in ".SPH" and not arena.ray(free, at + Vector3.UP, arena.WORLD):
+			break
+	stands(at, one[0] + Vector3.UP * (1.5 if one.size() < 4 else one[3]) if one[2] > 0 else at + one[1] * 3 + Vector3.UP * 1.6)
+	return "In front of the %s" % what
+
+func stands(at: Vector3, looks_at: Vector3) -> void:
+	var p = arena.player
+	p.position = at + Vector3.UP * 0.05
+	p.velocity = Vector3.ZERO
+	var way: Vector3 = looks_at - at
+	if Vector2(way.x, way.z).length() > 0.05:
+		p.rotation.y = atan2(-way.x, -way.z)
+	p.camera.rotation.x = clampf(atan2(way.y - 1.6, maxf(Vector2(way.x, way.z).length(), 1.0)), -0.6, 0.6) if way else 0.0
+
+func places(what: String) -> Array:
+	var up: Vector3 = Vector3.UP * arena.floor_y(maxi(arena.wave, 1)) # before the first wave the player is on floor 0
+	var ground := func(p: Vector3) -> Vector3: return p * Vector3(1, 0, 1) + up
+	var all := []
+	var centre: Vector3 = ground.call(arena.cell_center(arena.area.get_center().x, arena.area.get_center().y))
+	var inside := func(at: Vector3, way: Vector3) -> Vector3: return way if way.dot(centre - at) > 0 else -way
+	match what:
+		"door":
+			for at: Vector2i in arena.shell.doors if arena.shell else {}:
+				var d: Dictionary = arena.shell.doors[at]
+				if not d.broken:
+					var there: Vector3 = arena.cell_center(at.x, at.y) + up
+					all.append([there, d.along * signf((arena.player.position - there).dot(d.along) + 0.01), 3.2])
+		"window":
+			for pane: Dictionary in arena.shell.panes if arena.shell else []:
+				if not pane.broken:
+					all.append([ground.call(pane.at), -pane.out, 3.4, 2.0])
+		"stairs": all.append([arena.by_stairs(0, 0) + up, (arena.by_stairs(0, 1) - arena.by_stairs(0, 0)), 9.0])
+		"target":
+			for t: Node in arena.level.get_children():
+				if t.name.begins_with("target"):
+					all.append([t.global_position, t.global_basis.z, 3.4])
+		"generator":
+			for spot: Vector3 in arena.goal.spots if arena.goal else []:
+				all.append([ground.call(spot), inside.call(spot, Vector3.RIGHT), 1.7, 1.2])
+		"ramp", "walkway":
+			for r: Dictionary in arena.rig.rig.ramps if arena.rig else []:
+				if r.level == 1:
+					var way := Vector3(r.way.x, 0, r.way.y)
+					var top: Vector3 = arena.cell_center(r.top.x, r.top.y) + up + Vector3.UP * arena.Rig.HIGH
+					var foot: Vector3 = top + way * (arena.Rig.LONG + 0.5) * arena.CELL + Vector3.DOWN * arena.Rig.HIGH
+					all.append([foot, way, 3.0] if what == "ramp" else [top, way, 0.0])
+		"grave":
+			for s: Vector3 in arena.spawns:
+				all.append([s, inside.call(s, Vector3.RIGHT if arena.map.get(arena.cell_of(s) + Vector2i(signi(int(centre.x - s.x)), 0), " ") == "." else Vector3.BACK), 3.6, 0.2])
+		"edge":
+			var edge: Array = arena.player.edge.nearest()
+			if edge:
+				all.append([edge[0], Vector3.ZERO, 0.0])
+		"wall", "narrow":
+			for at: Vector2i in arena.map:
+				if arena.map[at] != ".":
+					continue
+				var shut := func(way: Vector2i) -> bool: return arena.map.get(at + way, " ") in " #c/"
+				var there: Vector3 = arena.cell_center(at.x, at.y) + up
+				for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+					var side := Vector2i(way.y, way.x)
+					if what == "narrow" and shut.call(side) and shut.call(-side) and not shut.call(way) and not shut.call(-way):
+						all.append([there, Vector3(way.x, 0, way.y), 0.0])
+					elif what == "wall":
+						for k: int in [-1, 1]:
+							if arena.map.get(at + way * k, " ") == "#" and arena.map.get(at - way * k, " ") == ".":
+								all.append([there + Vector3(way.x, 0, way.y) * k * arena.CELL / 2, Vector3(way.x, 0, way.y) * -k, 3.4])
+		_:
+			for s: Node3D in get_tree().get_nodes_in_group("shops"):
+				if s.kind == what:
+					all.append([ground.call(s.global_position), s.global_basis.z, 2.0])
+	return all
+
 func do_back(number: int) -> String:
 	var to: int = number if number > 0 else arena.wave - 1
 	if arena.coop or to not in arena.memory.notes and to != arena.wave:
@@ -410,6 +552,24 @@ func do_sky(arg: String) -> String:
 		arena.city.now[key] = Color(arena.city.want[key]) if arena.city.want[key] is String else arena.city.want[key]
 	return "The weather is " + wanted
 
+func do_ride() -> String:
+	var p = arena.player
+	if p.suit or p.last.how or p.edge.how:
+		return "Not now"
+	var coffin: Node3D = p.Kit.Mech.new()
+	coffin.arena = arena
+	arena.game.add_child(coffin)
+	coffin.comes_down(coffin.lands_at(before_you()))
+	p.kit.flying.append(coffin)
+	climbs_in(coffin)
+	return "The coffin is on the way down"
+
+func climbs_in(coffin: Variant) -> void:
+	while is_instance_valid(coffin) and coffin.mood == "comes":
+		await get_tree().physics_frame
+	if is_instance_valid(coffin) and coffin.mood == "open" and not arena.player.suit and not arena.over:
+		coffin.board()
+
 func do_sound(arg: String) -> String:
 	if arg not in Sfx.all:
 		return "Which sound? " + ", ".join(Sfx.all.keys())
@@ -448,6 +608,26 @@ func do_address(arg: String) -> String:
 func do_kill() -> String:
 	arena.slay_all()
 	return "Done"
+
+# Until the next floor, or until the player types the command again.
+func do_calm() -> String:
+	var calm: bool = arena.timer < 1e6
+	arena.timer = 1e9 if calm else 1.0
+	if calm:
+		arena.slay_all()
+	return "Nobody comes" if calm else "The enemies come again"
+
+func do_fps() -> String:
+	arena.hud.fps.visible = not arena.hud.fps.visible
+	return "The frames are at the top" if arena.hud.fps.visible else "Off"
+
+func do_pause() -> String:
+	arena.playing = false
+	visible = false
+	return "Your grave"
+
+func do_try(words: String) -> String:
+	return arena.hud.trials.tries(words) if arena.hud.trials else "Not in the game that the stores have"
 
 func do_thrown(number: int) -> String:
 	arena.debt.owe(clampi(number, 1, arena.debt.MOST))

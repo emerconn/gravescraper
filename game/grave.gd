@@ -320,7 +320,7 @@ func write_walls() -> void:
 	under = written("", 0.056, CLAY)
 	put(1, Vector2(0, 1.03), under)
 	hint = written("", 0.05, DIM)
-	put(1, Vector2(0, 0.42), hint)
+	put(1, Vector2(0 if not hud.trials else -0.5, 0.42), hint)
 	for i in hud.KEYS.size(): # three rows of four
 		var k: Array = hud.KEYS[i]
 		var at := Vector2(-1.0 + i % 4 * 0.6, 0.88 - i / 4 * 0.145)
@@ -351,6 +351,8 @@ func write_walls() -> void:
 		hud.fills_screen(not hud.is_full())
 		hud.config.set_value("video", "full", hud.is_full())
 		hud.config.save(hud.SETTINGS), 0.055, 0.14)
+	if hud.trials: # where the photographs hang after a death
+		button(0.7, 0.42, func() -> String: return "THINGS TO TRY" if how not in ["death", "out"] else "", func() -> void: hud.trials.opens(), 0.066, 0.17, 1)
 	button(0.34, 0.39, func() -> String: return "QUIT", func() -> void: arena.quit(), 0.055, 0.14, 0)
 
 # CLIMB OUT, or whatever gets you out of here.
@@ -1060,7 +1062,7 @@ func on_wall(side: int) -> Vector2:
 func react(delta: float) -> void:
 	var before := over
 	over = {}
-	if not is_written():
+	if not is_written() or hud.asks():
 		return
 	var there := [on_wall(0), on_wall(1), on_wall(2)]
 	for s in spots:
@@ -1101,7 +1103,7 @@ func react(delta: float) -> void:
 	var goes_on: bool = arena.coop and not get_tree().paused # for the others
 	var left: int = arena.collapse.still_in_there() if arena.collapse and how in ["death", "out"] else -1
 	say("%s IS STILL IN THERE" % arena.coop.name_of(left) if left >= 0 else "CLIMB OUT" if how not in ["death", "out"] else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
-	under.text = "click to climb. clear each floor, don't look down" if how == "menu" else "click" if how == "death" else "" if left >= 0 else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
+	under.text = "click to climb. clear each floor, don't look down" if how == "menu" else "click" if how == "death" and hud.Trials.now < 0 else "click to try again. T: good or bad?" if how == "death" else "" if left >= 0 else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
 	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "tower %d" % arena.tower_seed
 
 func _input(event: InputEvent) -> void:
@@ -1117,7 +1119,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and held:
 		react(0)
-	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or hud.console.visible:
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or hud.console.visible or hud.asks():
 		return
 	if not event.pressed:
 		held = {}

@@ -78,6 +78,7 @@ const Ways := preload("res://game/ways.gd")
 const Feud := preload("res://game/feud.gd")
 const Wounds := preload("res://game/wounds.gd")
 const Deaths := preload("res://game/deaths.gd")
+const Trials := preload("res://game/trials.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -321,12 +322,18 @@ func _ready() -> void:
 		invite()
 	if Haunt.Phone.us: # the phone is still the tower
 		Haunt.of(self)
-	for line in option("cmd").split(";"):
+	if Net.us or not hud.trials:
+		Trials.now = -1
+	if Trials.now >= 0:
+		hud.console.does(Trials.ALL[Trials.now][3])
+	for line in option("cmd").split(";") if Trials.now < 0 else []: # film.mjs puts the call of the scene in front of this line
 		if line:
 			print(hud.console.run(line))
 
 # Gravescraper -- --seed=123456 on the command line, or any tower.
 func pick_seed() -> int:
+	if Trials.now >= 0:
+		return Trials.tower(Trials.now)
 	var wanted := option("seed")
 	return int(wanted) if wanted.is_valid_int() and int(wanted) > 0 else randi_range(1, 999999)
 
@@ -630,10 +637,10 @@ func _process(delta: float) -> void:
 	if yard.market:
 		yard.set_up_stand()
 	var paused := need_mouse and not playing
-	var free := paused or over and hud.grave != null and hud.grave.is_ready() # a dead player can use everything in the grave, too
+	var free := paused or hud.asks() or over and hud.grave != null and hud.grave.is_ready() # a dead player can use everything in the grave, too
 	if need_mouse and has_mouse() == free:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if free else Input.MOUSE_MODE_CAPTURED
-	var busy: bool = paused or hud.console.visible
+	var busy: bool = paused or hud.console.visible or hud.asks()
 	if coop:
 		coop.run(delta, busy)
 	if haunt:
@@ -1347,7 +1354,8 @@ func earn(points: int, promised := false) -> void:
 	cash += got
 	made += got
 	score += points
-	best = maxi(best, score)
+	if Trials.now < 0: # what the console gave the player for a try is no record
+		best = maxi(best, score)
 
 func enemy_died(e: Enemy) -> void:
 	alive -= 1

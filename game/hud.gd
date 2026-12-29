@@ -15,6 +15,8 @@ const Eyes := preload("res://game/eyes.gd")
 const Chest := preload("res://game/chest.gd")
 const Grave := preload("res://game/grave.gd")
 const Signs := preload("res://game/signs.gd")
+const Trials := preload("res://game/trials.gd")
+const TrialPage := preload("res://game/trial_page.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const SETTINGS := "user://settings.cfg"
 const BONE := Color("e9e0c9")
@@ -99,6 +101,7 @@ var invited := 0.0 # seconds in which the button says that the code is copied
 var told := "" # why the player plays alone again, for the player in the grave,
 var told_for := 0.0 # and for how many seconds
 var console := Console.new()
+var trials: TrialPage # the things to try, or null in an app from a store
 static var config := ConfigFile.new() # all the settings
 var keep_best: Callable # saves the best result
 var outs := [] # the floors you've rung the bell on and got out from (collapse.gd), over all your games
@@ -163,12 +166,17 @@ func _ready() -> void:
 	add_child(version)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 3)
 	remember()
+	if Version.tries():
+		trials = TrialPage.new()
+		trials.arena = arena
+		add_child(trials)
 	add_child(console)
 	console.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE, Control.PRESET_MODE_MINSIZE, 24)
 	if arena.need_mouse:
 		lie_down()
 		if arena.playing: # you've started again
-			grave.climb()
+			if Trials.now < 0: # something to try begins at once
+				grave.climb()
 		else:
 			grave.open("menu")
 
@@ -244,7 +252,7 @@ func remember() -> void:
 		config.set_value("score", "outs", outs)
 		config.save(SETTINGS)
 	keep_best = func() -> void:
-		if arena.best > config.get_value("score", "best", 0):
+		if arena.best > config.get_value("score", "best", 0) and Trials.now < 0:
 			config.set_value("score", "best", arena.best)
 			config.save(SETTINGS)
 
@@ -386,6 +394,10 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 			school()
 		slate.queue_redraw()
 		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# Whether the page with the things to try is open, which needs the mouse.
+func asks() -> bool:
+	return trials != null and trials.visible
 
 # Puts you in your grave and gets you out again. Returns whether you're there now.
 func lie(_delta: float) -> bool:
@@ -612,6 +624,7 @@ func paint() -> void:
 		paint_watchers()
 		paint_floor()
 		paint_money()
+		paint_trial()
 		paint_boss()
 		if not arena.player.last.how:
 			paint_goal()
@@ -952,6 +965,23 @@ func paint_money() -> void:
 	var seen := see("cash", earned_for < 2.2 or arena.next != null or arena.shop != null, ago)
 	var wide := text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER, lerpf(0.92, 1.0, seen)))
 	signs.takes("money", Rect2(20, 18, wide + 8, 40))
+
+# What the player tries right now (trials.gd), small under the money: the title, what to look for, and the key for the verdict.
+func paint_trial() -> void:
+	if not trials or Trials.now < 0:
+		return
+	var of: Array = Trials.ALL[Trials.now]
+	var at := Vector2(24, 82)
+	var lines := folded(of[5], 14, 250)
+	var area := Rect2(at - Vector2(8, 20), Vector2(272, 32 + lines.size() * 17 + 28))
+	strip(area, Color(INK, 0.6))
+	text(at, of[2], fitting(of[2], 250, [20, 17, 14]), AMBER, -1, plain, 0)
+	for line in lines:
+		at.y += 17
+		text(at + Vector2(0, 3), line, 14, BONE, -1, plain, 0)
+	at.y += 12
+	text(at + Vector2(key(at, "T", 14) + 8, 17), "good or bad?", 14, DIM_BONE, -1, plain, 0)
+	signs.takes("trial", area)
 
 # What the player has just made, by the crosshair, all in one number that grows until the player stops for a second.
 func paint_earned() -> void:

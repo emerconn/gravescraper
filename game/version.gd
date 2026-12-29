@@ -6,3 +6,8 @@ static func text() -> String:
 	var number: String = ProjectSettings.get_setting("application/config/version", "0")
 	var commit: String = ProjectSettings.get_setting("application/config/commit", "")
 	return number + "+" + commit if commit else number
+
+# Whether the game has the page with the things to try (trial_page.gd): always for everybody who works on the game, never in an app from a store. build.sh writes `config/trials`
+# into every app that isn't built for the stores (upload.sh).
+static func tries() -> bool:
+	return not OS.has_feature("template") or ProjectSettings.get_setting("application/config/trials", false)

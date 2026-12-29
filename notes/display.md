@@ -31,6 +31,7 @@ The display happens to the player and isn't an interface (the user: "way more fu
 - **The ammo** (`paint_ammo`) is in the lower right corner, across from the heart, and above the ammo are the player's other gun and the pockets (`paint_side`). Nothing is ever written on the gun: the user found an ammo tag on the gun weird. A gun in the Pack-a-Punch isn't on the display, because the gun can't be used until the player has taken the gun out.
 - **The watchers** (`paint_watchers`): the enemies that are left hang over the top edge as heads and look down at the player, one head for each enemy, and one head falls with every kill. Each new head takes the freest spot and all heads make room (`free_spot`, `make_room`), or on floors where a new enemy comes for each dead enemy all heads would hang in one place.
 - **The heartbeat** (`pulse`): the whole display beats with the player's heart. `pulse` is 1 at every beat the player hears, and at silent beats when things look bad (`dread`).
+- **While the player tries something** (`paint_trial`, [trials](trials.md)), a small strip under the money says what to look for.
 - **For other scripts:** `announce(text)`, `goal(text, share)` for a floor that wants something else than killing everybody, and `bare = true` hides health, ammo and crosshair while the player is in a machine with separate gauges.
 - **Text sizes must be in `SIZES`** (`hud.gd`): only the sizes of that list are made while loading (`make_letters`).
 
