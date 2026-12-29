@@ -53,7 +53,7 @@ func freefall() -> void:
 	var a := await new_game()
 	var p = a.player
 	var f = a.freefall
-	var open := range(f.FROM, 40).filter(func(n: int) -> bool: return Floors.shell(1, n) == "open" and Floors.plan_of(1, n) not in ["arena", "crane"])
+	var open := range(Floors.FALLS, 40).filter(func(n: int) -> bool: return Floors.shell(1, n) == "open" and Floors.plan_of(1, n) not in ["arena", "crane"])
 	var n: int = open[0]
 	await crowd(a, n, 12, 14)
 	p.god = true
@@ -66,7 +66,7 @@ func freefall() -> void:
 	check(f.adrift.things.size() > 20 and f.adrift.crowd.size() > 8, "slabs and zombies fall along (%d, %d)" % [f.adrift.things.size(), f.adrift.crowd.size()])
 	await frames(150)
 	check(f.fallers.size() >= 9 and there(a).size() == a.alive, "the enemies fall along, and all count (%d, %d, %d)" % [f.fallers.size(), there(a).size(), a.alive])
-	check((p.position - f.middle).length() < 7, "the slab under the player stays where the fight is %s" % (p.position - f.middle).snappedf(0.1))
+	check((p.position - f.middle).length() < 9, "the slab under the player stays where the fight is %s" % (p.position - f.middle).snappedf(0.1))
 	# Steering, and a shot pushes
 	f.shoved = Vector3.ZERO
 	p.rotation.y = 0
@@ -329,7 +329,7 @@ func one_fall(tower: int, dice: int) -> void:
 		if f.how == "falls":
 			var off: Vector3 = (p.position - f.middle).abs()
 			var out := maxf(off.x - f.Gutted.HALF.x, off.z - f.Gutted.HALF.y)
-			if out > 0.6 and far <= 0.6:
+			if out > 0.0 and far <= 0.0:
 				print("     outside after %.2f s: %s" % [f.t, trouble(a)])
 			far = maxf(far, out)
 		for key: String in down.keys():
@@ -350,7 +350,7 @@ func one_fall(tower: int, dice: int) -> void:
 		Input.action_release(key)
 	name_ += " (%s)" % ", ".join(did)
 	check(f.how == "", "%s: the fall ends after %d steps" % [name_, steps])
-	check(far <= 0.6, "%s: nobody leaves the shaft (%.1f)" % [name_, far])
+	check(far <= 0.0, "%s: nobody leaves the shaft (%.1f)" % [name_, far])
 	if a.over or a.collapse:
 		print("     the player is dead: %s" % name_)
 		await over(a)

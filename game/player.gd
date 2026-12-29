@@ -358,6 +358,7 @@ func _physics_process(delta: float) -> void:
 		holds.on.ride.carries(delta)
 	else:
 		move_and_slide()
+		arena.freefall.keeps_in()
 		flight.after(delta)
 		edge.left_at = velocity
 	climb = lerpf(climb, get_real_velocity().y if is_on_floor() and in_air == 0 else 0.0, 1 - exp(-delta * 12))

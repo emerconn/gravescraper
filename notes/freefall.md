@@ -29,7 +29,8 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 
 ## When
 
-- **`fits`**: from floor 11 to 14 on, by the tower's seed (`due`), on the first open floor without a job, a boss, a crane, a rig, a worm or a hanging floor, and three floors later on a floor under a roof, too. Only 4 in 10 towers have such an open floor before floor 19.
+- **The tower keeps a floor free** (`falls`, `falling_floor` in `floors.gd`): the first open floor from floor 11 to 14 on, or else the first floor under a roof, always from floor 11 to 18. That floor has no job, no worm and no hanging floor. At first the moment took any floor with nothing else that is big, and with all the other moments of the game half of all towers had no such floor before floor 22.
+- **`fits`**: that floor, and if the moment didn't come there, any later floor without a job, a boss, a crane, a rig, a worm or a hanging floor.
 - **`wants`**: in the second half of the tides, with enough enemies (`LEAST`, and fewer in the last tide, `IN_THE_END`). At first five enemies had to be within nine metres, and for a bot that never misses the floor broke on none of three towers. `freefall5` guards that. Few enemies are no harm: during the fall at least `MORE` zombies further off come nearer. Never while the player hangs, sits in the iron coffin, lies on the floor or has a parasite on the face (`holds_up`).
 - **The fire far below shines through the cracks** (`embers`) from the drop until the floor breaks, and lights the enemies from underneath.
 - **When the floor breaks and `holds_up` says no**, the black cracks stay and the floor holds, and the moment comes with a later tide.
@@ -48,6 +49,7 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 - **A friend who joins** (`about`, `joins`): during the cracks the friend falls along. Later the friend waits on the floor on which everybody lands, with the same wreckage.
 - **With friends everybody falls** (`lets_go_of_all`): a friend who hangs from the edge or sits in the iron coffin when the floor breaks falls as well, and the coffin stands open in the crater (`brings_enemies`). A player alone doesn't: then the floor holds.
 - **Nobody dies in the air** (`saves`): without health the player is limp for a moment, with a little health left.
+- **No step of the player is longer than `STEP`** (`keeps_in`): a slab that turned into the player threw the player six metres out through the wall of the tower, for one frame.
 - **Everything the player rides** stays put (`step` in `adrift.gd` pushes big things away from the player's eyes, but never the slab under the boots: once a slab carried the player 11 m to the side within half a second).
 - **With friends** all fall down the hole of the leader (`shared`), and a friend from the other end of the floor is pulled in while the dust hides the floor.
 

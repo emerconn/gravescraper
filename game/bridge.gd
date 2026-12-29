@@ -68,7 +68,7 @@ static func is_due(tower: int, n: int) -> bool:
 	return has_side(tower, n)
 
 static func may_be(tower: int, n: int) -> bool:
-	return n % Arena.BOSS_EVERY != 0 and Floors.turn_of(tower, n)[0] == "open" and not Floors.hoisted(tower, n) and not Floors.slabbed(tower, n)
+	return n % Arena.BOSS_EVERY != 0 and Floors.turn_of(tower, n)[0] == "open" and not Floors.hoisted(tower, n) and not Floors.slabbed(tower, n) and not Floors.falls(tower, n)
 
 static func has_side(tower: int, n: int) -> bool:
 	if [tower, n] not in fits:

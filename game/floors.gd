@@ -15,6 +15,7 @@ const MOST := 700
 const REACH := 25 # cells a floor may stretch from the tower's middle, or the floor runs into the neighbours
 const GRAVES := 60 # one for every so many open cells
 const COURSE := ["open", "inside", "rig", "inside"] # the shells of the floors before each boss. The first floors go in this order, later floors in any
+const FALLS := 11 # from here on one floor breaks away in the middle of the fight
 const HOIST := 7 # the first floor that hangs from a crane, in every run (crane.gd)
 const HOISTS := 0.45 # and how many of the open floors above the second boss do
 const SLAB := 8 # the first floor on which the next floor hangs over the player on chains (slab.gd), in half of all towers
@@ -195,11 +196,29 @@ static func hoisted(tower: int, floor_number: int) -> bool:
 
 # Whether the next floor hangs over this one on chains (slab.gd): only out in the open, never under a boss's floor, with the crane or on a rig.
 static func slabbed(tower: int, floor_number: int) -> bool:
-	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or shell(tower, floor_number) != "open" or "crane" in [plan_of(tower, floor_number), plan_of(tower, floor_number + 1)]:
+	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or falls(tower, floor_number) or shell(tower, floor_number) != "open" or "crane" in [plan_of(tower, floor_number), plan_of(tower, floor_number + 1)]:
 		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/chains" % [tower, floor_number])
 	return has_slab(tower) if floor_number == SLAB else rng.randf() < SLABS
+
+# The floor that breaks away in the middle of the fight (freefall.gd): the first open floor from floor 11 to 14 on, or else the first floor under a roof. So that floor has no job, no worm and
+# no other floor on chains. Before that such a floor was so rare that half of all towers had none before floor 22.
+static func falls(tower: int, floor_number: int) -> bool:
+	return floor_number >= FALLS and floor_number < FALLS + 10 and floor_number == falling_floor(tower)
+
+static func falling_floor(tower: int) -> int:
+	var first := FALLS + absi(hash("%d falls" % tower)) % 4
+	var under_roof := 0
+	for n in range(first, FALLS + 10):
+		if n % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or hoisted(tower, n) or hoisted(tower, n + 1): # nor beside a crane that waits for the next floor
+			continue
+		var what: String = turn_of(tower, n)[0]
+		if what == "open":
+			return n
+		if what == "inside" and not under_roof:
+			under_roof = n
+	return under_roof # 0: one tower in forty has no such floor
 
 static func has_slab(tower: int) -> bool:
 	return hash("%d slab" % tower) % 2 == 0

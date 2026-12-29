@@ -15,8 +15,6 @@ const Adrift := preload("res://game/adrift.gd")
 const Faller := preload("res://game/faller.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
 const FLAT := Vector3(1, 0, 1)
-const FROM := 11 # the first floor on which the floor may break, and up to so many floors later, by the tower's seed
-const LATER := 4
 const LEAST := [9, 6, 3] # enemies who are left, who are there, and who are close to the player. A bot that never misses met five enemies within nine metres on no floor, and the floor never broke
 const IN_THE_END := [6, 4, 1] # and in the last tide, or the moment never comes for a player who shoots well
 const CLOSE := 14.0
@@ -30,6 +28,7 @@ const PLANS := ["hall", "nave"] # inside, because the player has to fall through
 const STEERS := 6.0 # metres a second through the air
 const HEAVY := 7.5 # how quickly the player gets there, in m/s²
 const HIGH := [-5.5, 4.5] # as far as the player gets from the middle, down and up
+const STEP := 0.4 # metres, the longest way in a sixtieth of a second
 const RECOIL := 2.6 # metres a second for each shot, times KICK in shots.gd
 const KICKS_OFF := 7.0 # metres a second, away from a slab or an enemy
 const PULLS := 4.2 # metres: F gets the player to a slab this near
@@ -72,6 +71,7 @@ var places := {} # what of the player is taken: by which enemy
 var limp_for := {} # enemy: seconds since a shot or a blast has thrown the enemy about
 var heavy: Array[String] = [] # brutes and the like, who come down with the wreck
 var drift := Vector3.ZERO # how fast the player goes through the air
+var stood := Vector3.ZERO # where the player was before the last step
 var shoved := Vector3.ZERO # and what pushes the player: shots, kicks, walls
 var shot := 9.0 # seconds since the player's last one
 var scraped := 9.0 # and since the player touched the wall
@@ -100,11 +100,11 @@ func leads() -> bool:
 	return not arena.coop or arena.coop.leads()
 
 func due() -> int:
-	return FROM + absi(hash(["freefall", arena.tower_seed])) % LATER
+	return maxi(Arena.Floors.falling_floor(arena.tower_seed), Arena.Floors.FALLS)
 
-# An ordinary floor in the open, with nothing else that is big. Most towers have no such floor before floor 20, so a little later a floor under a roof will do.
+# The tower keeps a floor free for the moment (`falls` in floors.gd). If the moment didn't come there, the next ordinary floor with nothing else that is big will do.
 func fits() -> bool:
-	return not done and how == "" and arena.wave >= due() + (3 if arena.shell else 0) and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.slab or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand() or is_instance_valid(arena.mast) and arena.mast.number > arena.wave or Arena.Worm.is_due(arena.tower_seed, arena.wave)) # nor beside a crane that waits for the next floor
+	return not done and how == "" and arena.wave >= due() and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.slab or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand() or is_instance_valid(arena.mast) and arena.mast.number > arena.wave or Arena.Worm.is_due(arena.tower_seed, arena.wave)) # nor beside a crane that waits for the next floor
 
 func wants() -> bool:
 	var rush: Node3D = arena.rush
@@ -253,7 +253,7 @@ func cracking(delta: float) -> void:
 		arena.rush.hush = 1.0
 		var spreads := smoothstep(DROPS, DROPS + 0.9, t)
 		embers.multimesh.visible_instance_count = ceili(embers.multimesh.instance_count * spreads)
-		under_light.light_energy = 7.0 * spreads
+		under_light.light_energy = 5.0 * spreads
 		if not adrift:
 			lays_out()
 	if t >= BREAKS:
@@ -286,7 +286,7 @@ func drops() -> void:
 	arena.play("slab_warn")
 	arena.play("backfall", null, 0.55, 6)
 	arena.play("tower_chest", null, 0.7, 4)
-	embers = crack(struck + Vector3.UP * 0.008, dice, 11.0, Arena.glow(Color("ff5a14"), 5.0), 0.5)
+	embers = crack(struck + Vector3.UP * 0.008, dice, 11.0, Arena.glow(Color("ff5a14"), 2.8), 0.5)
 	under_light = OmniLight3D.new()
 	under_light.light_color = Color("ff6a1c")
 	under_light.light_energy = 0.0
@@ -368,6 +368,7 @@ func breaks() -> void:
 	adrift.fills(clampi(40 - arena.alive, 12, Adrift.FAR))
 	weightless()
 	lifts_all()
+	stood = me.position
 	me.velocity = Vector3.ZERO
 	me.fall.how = ""
 	me.shake = 2.0
@@ -574,6 +575,13 @@ func steers(delta: float) -> void:
 		scrapes(out)
 	me.dragged = drift + shoved + Vector3.ONE * 1e-4
 	me.edge.yours()
+	stood = me.position
+
+# Right after the player has moved (player.gd). A slab or a wall that turns into the player throws the player out on the other side in a single step, once six metres
+# out through the wall of the tower, and the player saw that for a moment. So no step is longer than `STEP`.
+func keeps_in() -> void:
+	if how == "falls":
+		me.position = middle + (stood + (me.position - stood).limit_length(STEP) - middle).clamp(Vector3(-Gutted.HALF.x + 0.4, -99, -Gutted.HALF.y + 0.4), Vector3(Gutted.HALF.x - 0.4, 99, Gutted.HALF.y - 0.4))
 
 # The wall goes by at ninety kilometres an hour.
 func scrapes(out: Vector3) -> void:
