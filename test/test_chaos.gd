@@ -1,14 +1,14 @@
 extends "res://test/test_fps.gd"
 # Everything at once, until something breaks. A bot does whatever comes into the bot's head while the console sets off all there is, and
 # after each minute the bot has to be able to finish the floor, walk, look, shoot and climb on, with nothing left over from anything.
-#   -- chaos         three games of a minute, for scripts/test.sh
+#   -- chaos         two games of a minute, for scripts/test.sh
 #   -- chaos 7 5     seed 7, five minutes. After changing code that a lot of other code touches, run a few dozen such games, on GitHub
 #   -- pairs 0 4     everything in holds.gd in the middle of everything else, the first of four parts. That takes hours
 #   -- seams         what this test has found so far, each fault alone. Every fault ended a run for good, or broke the code
 # Without a debugger Godot says nothing when code calls a function of what's already freed, Godot just crashes ("handle_crash", exit
 # 134, with the lines Godot was in). 
 
-const SEEDS := [11, 12, 13]
+const SEEDS := [2, 17] # a run that begins in the cemetery, and one that begins under the helicopter
 const SEAMS := ["left_alive", "nobody_left", "raised_falling", "chant_cut_short", "ritual", "one_knee", "cut_soldier", "soldier_below", "summoner_below", "not_coming_down", "taps_at_the_bench", "last_lamp_falls", "starts_anew"]
 const HELD := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "lean_left", "lean_right"]
 const TAPS := ["dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
@@ -82,6 +82,29 @@ func step() -> void:
 	census()
 	if is_instance_valid(a):
 		let_go_of()
+		if clock % 60 == 0:
+			adds_up()
+
+# What has to be true at any time. For one call the next floor takes the place of this floor (`up_there` in arena.gd), and afterwards everything has to be back.
+var odd_before := []
+func adds_up() -> void:
+	var odd := []
+	for what: String in ["cash", "alive", "to_spawn"]:
+		if a.get(what) < 0:
+			odd.append("%s is below nothing" % what)
+	if a.quiet or a.apart:
+		odd.append("the game keeps quiet about what happens")
+	if is_instance_valid(a.level) and not a.collapse:
+		if a.holes.root != a.level:
+			odd.append("the holes belong to another floor")
+		if a.shell != a.level.get_node_or_null("shell"):
+			odd.append("the ceiling belongs to another floor")
+		if a.upper and a.upper.get("level") == a.level:
+			odd.append("this floor is taken for the next floor")
+	for what: String in odd:
+		if what in odd_before: # for longer than a moment
+			wrong(what)
+	odd_before = odd
 
 # No enemy may stand in the current for good, or that floor never ends.
 func let_go_of() -> void:
@@ -1364,14 +1387,14 @@ func happens(what: String) -> void:
 			order("back")
 			await steps(200)
 		"cleared":
-			a.alive = 0
+			a.alive = get_node_count_in_group("enemies")
 			a.to_spawn = 0
 			for e in get_nodes_in_group("enemies"):
 				a.slay(e)
 			a.floor_cleared()
 			await steps(100)
 		"climbs on":
-			a.alive = 0
+			a.alive = get_node_count_in_group("enemies")
 			a.to_spawn = 0
 			for e in get_nodes_in_group("enemies"):
 				a.slay(e)

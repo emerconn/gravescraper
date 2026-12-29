@@ -21,6 +21,7 @@ const FIRST := 100 # bytes in the first message of a line
 const RATE := 40 # messages a second from one player
 const KNOCKS := 8 # strangers at once: more, and the stranger who has waited longest goes
 const KNOCK := 5 # seconds a stranger has to say the first message, and a refused friend to read why
+const QUIET := 3000 # milliseconds without a word from a player, who says something every two seconds at least
 const GOODBYE := 300 # milliseconds for the friends to hear that the host leaves,
 const LEAVES := 1 # which the room says while hanging up
 const SHUTS := 20000 # milliseconds without a friend, and the way of that friend is over
@@ -206,6 +207,8 @@ func greet(g: Guest, first: PackedByteArray) -> void:
 			news.append(["old", says[2]])
 		return refuse(g, {old = Version.text()})
 	if taken.size() >= MOST:
+		if players().any(func(p: Guest) -> bool: return Time.get_ticks_msec() - p.heard > QUIET): # maybe this friend's own game, which crashed. Without an answer the friend rings again until the place is free
+			return g.close()
 		return refuse(g, {full = true})
 	if ghost:
 		ghost.id = -1

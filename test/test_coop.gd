@@ -240,9 +240,16 @@ func in_order(order: Array) -> void:
 func enter_room(bare := true) -> void:
 	a = await new_game(bare)
 	current_scene = a
-	await until(func() -> bool: return a.coop.net.is_in(), 20)
+	var why := [""] # the player goes on alone, when the room lets nobody in
+	var alone := func() -> bool:
+		if not a.coop:
+			why[0] = a.hud.joins()
+		elif a.coop.net.refused:
+			why[0] = a.coop.net.refused
+		return a.coop == null
+	await until(func() -> bool: return alone.call() or a.coop.net.is_in(), 20)
 	FileAccess.open(notes + "/%d.in" % who, FileAccess.WRITE).close()
-	check(await until(func() -> bool: return a.coop.mates.size() >= 1 and a.wave > 0 and not a.coop.waiting, 25), "is in the room, sees others, and the game has begun")
+	check(await until(func() -> bool: return alone.call() or a.coop.mates.size() >= 1 and a.wave > 0 and not a.coop.waiting, 25) and a.coop != null, "is in the room, sees others, and the game has begun %s" % why[0])
 
 # No enemy is there and no enemy comes, for everybody. First all clocks stand: a zombie that comes on the machine of ONE after TWO has looked is still on
 # the way to TWO, and TWO took that dying zombie for the zombie of the test (suite `over`, in three runs of eight on GitHub).
@@ -424,7 +431,12 @@ func hosts() -> void:
 		one.speak(PackedByteArray())
 		await lines_until(others, func() -> bool: return false, 2)
 		check(one.runs_room() == host and one.here.get(host) == 1, "and a player who asks 300 times at once doesn't break the host's own line")
-		for n: Coop.Net in others:
+		var dead: Coop.Net = others[1] # that friend's game has crashed, and the friend starts the game again and joins at once, while the room still keeps the old place
+		check(await lines_until(others, func() -> bool: return others.all(func(n: Coop.Net) -> bool: return n.is_in() and n.here.size() == 4), 5), "the room is full again")
+		await lines_until([one], func() -> bool: return false, 1.3)
+		var back := extra()
+		check(await lines_until([one, back], func() -> bool: return back.is_in() or back.refused != "", 7) and back.is_in(), "a friend whose game crashed in a full room comes in again, and never reads that the room is full %s" % back.refused)
+		for n: Coop.Net in [one, back, dead]:
 			n.line.close()
 	await all_at("too many")
 	check(await until(func() -> bool: return a.coop.net.here.size() == 2, 5), "and then there are two again")
@@ -4436,16 +4448,18 @@ func storm() -> void:
 	await same_world("a floor full of holes")
 	if who == 2: # the line of THREE breaks for a while, and the game goes on alone meanwhile
 		goes()
-		await wait(1.0)
-		a.free()
+		a.free() # at once, or the old game rings again
 		a = null
+		await wait(1.0)
 		Coop.Net.join(code)
 		await enter_room(false)
 		a.player.god = true
 	else:
 		await wait(0.5)
 		await wild(4)
-	check(await until(func() -> bool: return a.coop.mates.size() == 2 and not a.coop.waiting, 25), "all three are there again")
+	if not a.coop:
+		return
+	check(await until(func() -> bool: return a.coop.mates.size() == many - 1 and not a.coop.waiting, 25), "all are there again")
 	await same_world("after THREE came back")
 	if who == 0: # the leader
 		a.to_spawn = 0

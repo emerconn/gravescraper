@@ -31,6 +31,7 @@ One player's game is the server, and friends connect to that computer over UDP. 
 - **The host's own game** joins the room like a friend's game, over 127.0.0.1. So for the rest of the code nobody is special, and the host leads only because the host is there first (`runs_room`).
 - **The code** is `grave-` and 31 letters (`writes` in `net.gd`): the host's address at home, the host's address on the internet, both with the port, the secret, and a letter that shows a typo or a missing piece.
 - **Finding the host** (`looks_for_host`): the friend's game rings at the address at home and at the address on the internet at the same time, and after `SOON` seconds asks the meeting point as well. The first line that opens gets the first message, and when the host doesn't answer there, the next line does. After `SEARCH` seconds the player reads why nobody was found: `far`, or `blocked` when the host has written back but no way opened.
+- **A full room keeps silent** while one of the players has said nothing for `QUIET` milliseconds (`greet`): a friend whose game crashed otherwise reads that the room is full, because of the friend's own old place.
 - **A line that breaks** (`hang_on`) is tried again at once on the same way (`found`), and through the meeting point after `SOON` seconds.
 - **Only the same version plays together** (`greet`, `Version.text()`): host and friend both read the two versions on the display. Between two releases the commit is part of the version, so two builds of `main` don't play together either.
 
