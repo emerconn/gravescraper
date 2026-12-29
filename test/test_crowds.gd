@@ -6,7 +6,7 @@ extends "res://test/test_fps.gd"
 # "alone" sends the enemies one after the other, so what a crowd does and what the way does can be told apart. "maps" draws each place where an enemy stood.
 
 const FLOORS := ["967332:9", "861501:3", "1:7"] # where the user saw enemies struggle. On 967332:3 brutes walked off the walkways
-const STEPS := ["1:3-4", "2:7", "967332:9"] # floors where every single step is checked: a rig, rooms with doors, a crane's floor with a post right beside a chain, and the floor with the narrow strip
+const STEPS := ["13:3", "1:4", "2:7", "967332:9"] # floors where every single step is checked: a rig with a ramp that ends over a shaft, rooms with doors, a crane's floor with a post right beside a chain, and the floor with the narrow strip
 const MANY := 20 # like CROWD in arena.gd
 const LONGEST := 25.0 # seconds that everybody gets, and more for a long way (LAZY)
 const LAZY := 0.45 # share of the speed that a crawler makes
@@ -36,10 +36,15 @@ func _initialize() -> void:
 	var todo := floors_in(given if given else FLOORS)
 	if not given:
 		var walls := []
+		var drops := []
 		for at: Array in floors_in(STEPS):
 			await comes_to(at[0], at[1])
+			if a.rig and drops.size() < 4:
+				drops.append_array(await jumps())
 			walls.append_array(blocked().map(func(what: String) -> String: return "%d:%d %s" % [at[0], at[1], what]))
 		check(walls.is_empty(), "no step of the way leads into anything solid %s" % [walls.slice(0, 6)])
+		var hangs := drops.filter(func(w: Dictionary) -> bool: return w.how != "came" or w.still > STANDS * 2)
+		check(drops.size() > 0 and hangs.is_empty(), "a crawler gets down over the side of a walkway without turning back (%d crawlers) %s" % [drops.size(), hangs.slice(0, 2)])
 	for at: Array in todo:
 		await floor_of(at[0], at[1])
 	if "steps" in args:
@@ -159,6 +164,22 @@ func blocked() -> Array:
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	var up := Vector3.UP * (ground() + 1.0)
 	var bad := []
+	if a.rig: # on the walkways and ramps, too. An invisible fence stood across the upper end of some ramps, and nobody came up there, not even the player
+		var nav: AStar3D = a.rig.nav
+		body.shape.height = 1.1 # over the bend where a ramp meets a walkway
+		body.shape.radius = 0.36 # the parapet's fence takes some of a walkway beside the parapet
+		for id: int in nav.get_point_ids():
+			for to: int in nav.get_point_connections(id):
+				var from_at := nav.get_point_position(id)
+				var way := nav.get_point_position(to) - from_at
+				if absf(way.y) > 1.1 or absf(from_at.y) < 0.1 and absf(way.y) < 0.1 or id in a.rig.crates.values() or id > to and nav.are_points_connected(to, id, false): # a drop, a step on the floor (below), or done already
+					continue
+				body.transform.origin = from_at + Vector3.UP * (ground() + 1.3)
+				body.motion = way
+				if space.cast_motion(body)[0] < 1:
+					bad.append("%s up to %s" % [from_at, from_at + way])
+		body.shape.height = 1.7
+		body.shape.radius = 0.42
 	for c: Vector2i in a.map:
 		for way: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
 			if not is_free(c) or not is_free(c + way) or not is_free(c + Vector2i(way.x, 0)) or not is_free(c + Vector2i(0, way.y)) or a.map[c] == "D" or a.map[c + way] == "D" or c in a.dear or c + way in a.dear:
@@ -171,6 +192,22 @@ func blocked() -> Array:
 					var hits := space.intersect_ray(PhysicsRayQueryParameters3D.create(body.transform.origin, body.transform.origin + body.motion, body.collision_mask))
 					bad.append("%s to %s%s" % [steps[i], steps[i + 1], " into %s" % hits.collider.name if hits else ""])
 	return bad
+
+# One crawler after the other on a walkway, with the player on the floor beyond a side without a railing.
+func jumps() -> Array:
+	var walked := []
+	for d: Vector3i in a.rig.rig.decks:
+		for way: Vector2i in a.Floors.WAYS:
+			var land := Vector3i(d.x + way.x, 0, d.z + way.y)
+			if walked.size() >= 4 or d.y < 1 or land not in a.rig.ids or land + Vector3i.UP in a.rig.rig.decks or not a.rig.nav.are_points_connected(a.rig.ids[d], a.rig.ids[land], false):
+				continue
+			var up := Vector3.UP * (ground() + 0.05)
+			var far: Vector2i = beside(Vector2i(d.x, d.z), Vector2i(land.x, land.z), 14)[-1]
+			var from: Vector3 = a.cell_center(d.x, d.z) + up + Vector3.UP * 3
+			var goal: Vector3 = a.cell_center(far.x, far.y) + up
+			if a.path(from, goal).slice(1, 2) == [Vector2i(land.x, land.z)]:
+				walked.append_array(await walks(goal, [from], ["crawler"]))
+	return walked
 
 func is_free(c: Vector2i) -> bool:
 	return a.map.get(c, " ") not in "#c /" and not a.grid.is_point_solid(c)
@@ -258,7 +295,7 @@ func sends(goal: Vector3) -> Array:
 		from.append(edge[0] if edge else from.pick_random() + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)))
 	return await walks(goal, from)
 
-func walks(goal: Vector3, from: Array) -> Array:
+func walks(goal: Vector3, from: Array, kinds := KINDS) -> Array:
 	clear(a)
 	a.alive = 100
 	p.set_physics_process(false)
@@ -272,7 +309,7 @@ func walks(goal: Vector3, from: Array) -> Array:
 			if alone and k != lot:
 				continue
 			var at: Vector3 = from[k]
-			var kind: String = KINDS[k % KINDS.size()]
+			var kind: String = kinds[k % kinds.size()]
 			var way := way_from(at, goal, kind == "brute")
 			if way == INF or way < 4:
 				continue

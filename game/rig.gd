@@ -289,6 +289,9 @@ func point_at(p: Vector3) -> int:
 		best = crates[at]
 	if best < 0 and ways_out.get(at) in ids:
 		return ids[ways_out[at]]
+	var below: int = ids.get(Vector3i(at.x, 0, at.y), -1) if best < 0 and absf(local.y - HIGH) < 1 else -1
+	if below >= 0 and not nav.is_point_disabled(below): # half over the side of a walkway, on the way down. Else a crawler turned back there, and began again, for ever
+		return below
 	return best if best >= 0 else nav.get_closest_point(local)
 
 func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
@@ -310,12 +313,12 @@ func keeps_on(e: CharacterBody3D, want: Vector3) -> Vector3:
 	var level := roundi(high / HIGH)
 	if level == 0 or absf(high - level * HIGH) > 0.5 or arena.collapse:
 		return want
+	var at := Vector2i(floori(e.position.x / Arena.CELL), floori(e.position.z / Arena.CELL))
+	if Vector3i(at.x, level, at.y) not in rig.decks:
+		return tips_over(e, want, at, level)
 	var x := fposmod(e.position.x, Arena.CELL)
 	var z := fposmod(e.position.z, Arena.CELL)
 	if minf(minf(x, z), Arena.CELL - maxf(x, z)) >= KEEPS: # in the middle, as nearly always
-		return want
-	var at := Vector2i(floori(e.position.x / Arena.CELL), floori(e.position.z / Arena.CELL))
-	if Vector3i(at.x, level, at.y) not in rig.decks:
 		return want
 	for i in 2:
 		for way: int in [-1, 1]:
@@ -326,6 +329,18 @@ func keeps_on(e: CharacterBody3D, want: Vector3) -> Vector3:
 			beside[i] += way
 			if Vector3i(beside.x, level, beside.y) not in rig.decks and not (e.route.size() > 1 and e.route[1] == beside):
 				want[i * 2] = way * minf(want[i * 2] * way, -room * 4)
+	return want
+
+# Half over the side means all the way over. A crawler is long, and lies on the walkway with the middle over the side already: when the way went on under the walkway, the
+# crawler turned back there and began again, for ever.
+func tips_over(e: CharacterBody3D, want: Vector3, at: Vector2i, level: int) -> Vector3:
+	if at in slopes or Vector3i(at.x, 0, at.y) not in ids:
+		return want
+	var off: Vector3 = e.position - arena.cell_center(at.x, at.y)
+	for way in Floors.WAYS:
+		var to := Vector3(way.x, 0, way.y)
+		if Vector3i(at.x + way.x, level, at.y + way.y) in rig.decks and off.dot(to) > 0.1:
+			want -= to * maxf(want.dot(to) + 1.5, 0)
 	return want
 
 # Whether there's the same floor underfoot all the way on a straight line.
