@@ -174,8 +174,8 @@ static func build() -> Dictionary:
 	add.call("minigun", "clamp", "muzzle", "BARREL CLAMPS", "long bursts spread 50% less", 1300, ring(Vector3(0, -0.01, -0.6), 0.156, 0.03, STEEL, "barrels") + ring(Vector3(0, -0.01, -0.42), 0.156, 0.026, STEEL, "barrels") + ring(Vector3(0, -0.01, -0.6), 0.162, 0.012, BRASS, "barrels"), {times = {bloom = 0.5}})
 	var heavy := []
 	for at: Vector2 in [Vector2(0.05, -0.01), Vector2(-0.05, -0.01), Vector2(0.025, 0.033), Vector2(-0.025, 0.033), Vector2(0.025, -0.053), Vector2(-0.025, -0.053)]:
-		heavy.append(box(Vector3(0.036, 0.036, 0.2), Vector3(at.x, at.y, -0.57), DARK, "barrels"))
-		heavy.append(box(Vector3(0.04, 0.04, 0.02), Vector3(at.x, at.y, -0.66), STEEL, "barrels"))
+		heavy.append(box(Vector3(0.036, 0.036, 0.206), Vector3(at.x, at.y, -0.459), DARK, "barrels")) # between the gun's two bands, which went through the thick barrels (the user)
+		heavy.append(box(Vector3(0.04, 0.04, 0.07), Vector3(at.x, at.y, -0.633), STEEL, "barrels")) # and before the band in front
 	add.call("minigun", "heavy", "muzzle", "HEAVY BARRELS", "20% more damage", 1800, heavy, {times = {damage = 1.2}, longer = 0.03})
 	add.call("minigun", "motor", "body", "BIG MOTOR", "fires 15% faster", 2000, ring(Vector3(0, 0.095, 0.1), 0.08, 0.11, COPPER) + ring(Vector3(0, 0.095, 0.16), 0.086, 0.016, STEEL) + ring(Vector3(0, 0.095, 0.04), 0.086, 0.016, STEEL), {times = {delay = 0.85}})
 	add.call("minigun", "crate", "mag", "AMMO CRATE", "50% more rounds, but reloads 20% slower", 1500, more_mag("minigun", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})

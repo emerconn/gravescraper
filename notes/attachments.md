@@ -53,6 +53,8 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 - **Nothing stands before the sights** (the user could see nothing past the air tank): a check in the suite `fits` holds every part of every gun against the line the player looks along.
 - **The barrel's shadow in the flashlight's beam is a picture** (`shadow` in `torch.gd`, on the lamp as `light_projector`), worked out from the boxes of the gun once for each set of parts. The twins that throw the player's shadow follow on a beat (`shade.gd`), so the barrel's shadow hopped while the player aimed (the user). The twins have a separate render layer (`MINE`, `FRIENDS`), which the carrier's own lamp leaves out (`shadow_caster_mask`).
 
+- **No band of the gun goes across through a part** (the user, about the minigun's heavy barrels): a part around the barrels lies between the bands. A check in the suite `fits` looks at every part.
+
 ## The bench
 
 - **How the player works** (`bench.gd`): F puts the gun down on the bench, F on a part on the board puts the part on or takes the part off, and Space (or S, C, V) takes the gun back. Gunsmith and workbench are one stand (the user).
