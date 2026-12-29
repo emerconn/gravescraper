@@ -84,6 +84,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `tower` | `test_tower.gd` | A phone plays against the player |
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything. Work on other threads. No enemy stays where nobody finds the enemy |
 | `trials` | `test_trials.gd` | Every line of the things to try starts, and what the line is about is there ([trials](trials.md)) |
+| `report` | `test_report.gd` | The report a friend saves ([report](report.md)) |
 | `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` has found so far |
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |

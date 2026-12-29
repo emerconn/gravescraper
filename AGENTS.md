@@ -166,9 +166,10 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 **Display and friends**
 - **display**: tags, letters. `hud` `signs` `eyes` `sight` `chest` `letters`
-- **grave**: menu, console, photos. `grave` `album` `console` `version`
+- **grave**: menu, photos. `grave` `album` `console` `version`
 - **arrival**: start. `arrival` `copter`
-- **trials**: things to try, the user's verdicts. `trials` `trial_page`
+- **trials**: things to try. `trials` `trial_page`
+- **report**: `report` `diary`
 - **together**: what friends must see. `coop` `mate`
 - **host**: joining. `net` `host` `door`
 - **meeting**: `meet` `wire`

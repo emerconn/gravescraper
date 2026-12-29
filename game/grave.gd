@@ -8,6 +8,7 @@ const Arena := preload("res://game/arena.gd")
 const Letters := preload("res://game/letters.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Strewn := preload("res://game/strewn.gd")
+const Report := preload("res://game/report.gd")
 const DEEP := 1.5 # from the bottom to the edge
 const OUTLINE := [Vector2(-1.32, -1.9), Vector2(1.32, -1.9), Vector2(2.05, -0.3), Vector2(1.4, 1.3), Vector2(-1.4, 1.3), Vector2(-2.05, -0.3)] # like a coffin, seen from above. Your feet are at -z
 const EYE := Vector3(0, 0.42, 0.55)
@@ -41,6 +42,8 @@ var rising := -1.0 # seconds into getting out, below 0 when you aren't
 var clock := 0.0
 var no_code := -INF # when the player pressed JOIN A FRIEND without a code
 var no_network := -INF # and INVITE THE TOWER where no phone could get in
+var reported := -INF # and SAVE A REPORT,
+var report_state := "" # and what became of the report: writes, saved or failed
 var look := Vector2.ZERO # where the mouse is, -1 to 1
 var pointer := Vector2.INF # and on the screen
 var shock := 0.0
@@ -344,6 +347,7 @@ func write_walls() -> void:
 	button(-0.36, 1.23, join_says, func() -> void: no_code = -INF if arena.coop or arena.join() else clock, 0.05, 0.13)
 	button(-0.36, 1.065, tower_says, press_tower, 0.06, 0.2)
 	button(-0.36, 0.39, new_code_says, new_code, 0.05, 0.14) # nothing lower than this is ever in view
+	button(-0.36, 0.39, report_says, save_report, 0.05, 0.14) # in the same place, while there is no code to throw away
 	button(-0.36, 0.87, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
 		func() -> void: hud.output.button_pressed = not hud.output.button_pressed, 0.058)
 	put(2, Vector2(-0.36, 0.805), written("BEST WITH HEADPHONES", 0.036, DIM))
@@ -523,6 +527,27 @@ func new_code() -> void:
 	arena.Haunt.of(arena).throw_out()
 	shows_code = false
 	press_tower()
+
+# One file for a friend to send when something went wrong (report.gd). After a crash the button says so.
+func report_says() -> String:
+	if new_code_says():
+		return ""
+	if report_state == "writes":
+		return "WRITING THE REPORT"
+	if clock - reported < 15:
+		return "SAVED. SEND THE FILE" if report_state == "saved" else "NO FOLDER TAKES THE FILE"
+	return "PROBLEM? SAVE A REPORT" if not Report.Diary.crashed else "CRASHED? SAVE A REPORT" # one line, because nothing lower is ever in view
+
+func save_report() -> void:
+	if report_says() == "" or report_state == "writes":
+		return
+	report_state = "writes"
+	for i in 3: # until the player has seen the button say so
+		await get_tree().process_frame
+	report_state = "saved" if Report.make(arena) else "failed"
+	reported = clock
+	if report_state == "saved":
+		Report.Diary.crashed = ""
 
 func press_tower() -> void:
 	var h = arena.haunt

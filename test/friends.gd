@@ -39,6 +39,8 @@ func say(what: String) -> void:
 
 func play() -> void:
 	var wrong: String = await hosts() if who == "host" else await joins()
+	if not wrong:
+		wrong = reports()
 	say(wrong if wrong else "FINE")
 	if who == "host" and not wrong: # the host goes last
 		await sees(func(a) -> bool: return a.coop.mates.is_empty(), 90)
@@ -47,6 +49,29 @@ func play() -> void:
 		get_tree().quit(1)
 	else:
 		game().quit()
+
+# The report for the maker of the game (report.gd), on every system: the report gets written, and has neither the code nor a name inside.
+func reports() -> String:
+	if not ResourceLoader.exists("res://game/report.gd"): # an older game
+		return ""
+	var report: GDScript = load("res://game/report.gd")
+	report.folder = OS.get_user_data_dir()
+	report.logs = "user://logs"
+	var file: String = report.make(game())
+	var zip := ZIPReader.new()
+	if not file or zip.open(file) != OK:
+		return "no report could be saved"
+	var size := FileAccess.get_size(file)
+	var many := zip.get_files().size()
+	for one in zip.get_files():
+		var text := zip.read_file(one).get_string_from_utf8()
+		for secret: String in [game().coop.net.invites(), game().coop.net.code] + report.names():
+			if secret and RegEx.create_from_string("(?i)(?<![a-z0-9])\\Q%s\\E(?![a-z0-9])" % secret).search(text) and not one.begins_with("diary/"):
+				return "a secret stands in %s of the report" % one
+	zip.close()
+	DirAccess.remove_absolute(file)
+	say("saved a report with %d files, %d bytes" % [many, size])
+	return ""
 
 # The game of now: joining builds another one.
 func game() -> Node3D:

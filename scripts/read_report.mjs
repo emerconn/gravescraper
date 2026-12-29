@@ -1,0 +1,118 @@
+// One page out of the report that a friend has sent (game/report.gd): what crashed, the errors, the slow places, the computer, and how the last games went.
+//   node scripts/read_report.mjs "Gravescraper report 2026-12-28 22.41.07.zip"       or the folder, when the browser has unpacked the zip
+//   node scripts/read_report.mjs <file> logs                                          every log and every crash in full
+// The file comes from another computer, so everything in the file is only text to print, without the signs that steer a terminal.
+import {readFileSync, readdirSync, statSync} from 'node:fs';
+import {join} from 'node:path';
+import {inflateRawSync} from 'node:zlib';
+
+const [from, all] = process.argv.slice(2);
+if (!from) { console.log('node scripts/read_report.mjs <the report> [logs]'); process.exit(1); }
+const files = statSync(from).isDirectory() ? unpacked(from) : unzip(readFileSync(from));
+const clean = text => String(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
+const title = text => console.log(`\n${text}\n${'-'.repeat(text.length)}`), line = text => console.log(clean(text));
+const about = JSON.parse(files['report.json'] ?? '{}');
+const starts = Object.keys(files).filter(f => f.startsWith('diary/')).sort().map(f => ({file: f.slice(6), lines: files[f].split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } })}));
+const logs = Object.keys(files).filter(f => f.startsWith('logs/')), crashes = Object.keys(files).filter(f => f.startsWith('crashes/'));
+const minutes = secs => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
+
+function unpacked(folder) {
+	return Object.fromEntries(readdirSync(folder, {recursive: true, withFileTypes: true}).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).map(f => [f.slice(join(folder).replace(/[\\/]$/, '').length + 1).replaceAll('\\', '/'), readFileSync(f, 'utf8')]));
+}
+
+// The list at the end of a zip says where each file begins.
+function unzip(data) {
+	const files = {};
+	let at = data.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
+	if (at < 0) throw Error('this is no zip');
+	const many = data.readUInt16LE(at + 10);
+	at = data.readUInt32LE(at + 16);
+	for (let i = 0; i < many; i++) {
+		const packed = data.readUInt16LE(at + 10), size = data.readUInt32LE(at + 20), name = data.readUInt16LE(at + 28), start = data.readUInt32LE(at + 42);
+		const body = start + 30 + data.readUInt16LE(start + 26) + data.readUInt16LE(start + 28), bytes = data.subarray(body, body + size);
+		const called = data.toString('utf8', at + 46, at + 46 + name);
+		if (!called.endsWith('/')) files[called] = (packed ? inflateRawSync(bytes, {maxOutputLength: 5e7}) : bytes).toString('utf8');
+		at += 46 + name + data.readUInt16LE(at + 30) + data.readUInt16LE(at + 32);
+	}
+	return files;
+}
+
+// How one start of the game went, in one line for each thing that happened.
+function story(lines, last = Infinity) {
+	return lines.filter(l => l.what !== 'frames').slice(-last).map(l => {
+		const {t, what, ...rest} = l;
+		return `  ${minutes(t).padStart(6)}  ${what.padEnd(8)} ${Object.entries(rest).filter(([, v]) => v !== '' && v !== false && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v).replaceAll('"', '') : v}`).join(', ')}`;
+	});
+}
+
+// The commands that lead to the same place in the same tower.
+function way(seed, at, spot) {
+	const floor = at.replace('floor ', '');
+	return `--seed=${seed} "--cmd=god;fps;floor ${floor};calm;go ${spot.slice(0, 3).join(' ')}"`;
+}
+
+const {system = {}, graphics = {}, window: view = {}, screens = [], now = {}} = about;
+line(`Gravescraper ${about.version}, report of ${about.made}, ${starts.length} starts of the game`);
+
+title('CRASHED');
+const running = starts.find(s => s.file === about.diary), broken = starts.filter(s => s !== running && s.lines.at(-1)?.what !== 'quit'); // the game that wrote the report still ran
+if (!broken.length && !crashes.length) line('No start of the game ended without a goodbye, and the system knows of no crash.');
+for (const s of broken) {
+	line(`${s.file.slice(0, 19)}, version ${s.lines[0]?.version}: the game stopped after ${minutes(s.lines.at(-1)?.t ?? 0)} without a goodbye. The last lines:`);
+	story(s.lines, 8).forEach(line);
+}
+for (const c of crashes) {
+	line(`What the system says (${c.slice(8)}):`);
+	files[c].split('\n').slice(0, 45).forEach(l => line('  ' + l.slice(0, 200)));
+}
+
+title('ERRORS');
+const errors = new Map(); // each error once, with how often and in which log
+for (const f of logs) {
+	const text = files[f].split('\n');
+	text.forEach((l, i) => {
+		if (!/^\s*(SCRIPT |USER |SHADER )?(ERROR|WARNING)|program crashed/i.test(l)) return;
+		const what = l + (/^\s+at:/.test(text[i + 1] ?? '') ? '\n' + text[i + 1] : ''), one = errors.get(what) ?? {many: 0, logs: new Set()};
+		one.many++;
+		errors.set(what, {...one, logs: one.logs.add(f.slice(5))});
+	});
+}
+if (!errors.size) line(`None in ${logs.length} logs.`);
+[...errors].sort((a, b) => b[1].many - a[1].many).slice(0, 25).forEach(([what, e]) => { line(`${e.many === 1 ? 'Once' : e.many + ' times'}, in ${[...e.logs].slice(0, 2).join(' and ')}:`); what.split('\n').forEach(l => line('  ' + l.slice(0, 300))); });
+
+title('SLOW PLACES');
+const spans = [];
+for (const s of starts) {
+	let seed = 0;
+	for (const l of s.lines) if (l.what === 'run') seed = l.seed; else if (l.what === 'frames') spans.push({...l, seed});
+}
+const played = spans.filter(s => s.at !== 'grave' && s.seed), secs = played.reduce((n, s) => n + s.secs, 0);
+if (!played.length) line('No frames were counted on a floor.');
+else {
+	line(`On floors: ${Math.round(played.reduce((n, s) => n + s.fps * s.secs, 0) / secs)} frames a second in ${minutes(secs)}, ${(100 * played.reduce((n, s) => n + s.late, 0) / played.reduce((n, s) => n + s.fps * s.secs, 0)).toFixed(1)}% came late.`);
+	const tell = s => `  ${String(s.fps).padStart(4)} frames a second, slowest frame ${s.slow} ms, chip ${s.chip}, drawing ${s.draw}, longest scripts ${s.scripts} and step ${s.steps} ms, ${s.lines} lines, ${s.enemies} enemies, ${s.things} draws\n        ${way(s.seed, s.at, s.spot)}`.split('\n').forEach(line);
+	line('The fewest frames in ten seconds:');
+	[...played].sort((a, b) => a.fps - b.fps).slice(0, 5).forEach(tell);
+	line('The slowest single frames:');
+	[...played].sort((a, b) => b.slow - a.slow).slice(0, 5).forEach(tell);
+	const floors = Map.groupBy(played, s => s.at);
+	line('Floor by floor:');
+	for (const [at, some] of floors) line(`  ${at.padEnd(9)} ${Math.round(some.reduce((n, s) => n + s.fps * s.secs, 0) / some.reduce((n, s) => n + s.secs, 0))} frames a second in ${minutes(some.reduce((n, s) => n + s.secs, 0))}, slowest ${Math.max(...some.map(s => s.slow))} ms, ${Math.min(...some.map(s => s.lines))} lines or more`);
+}
+
+title('COMPUTER');
+line(`${system.name} ${system.version} (${system.kind}), app for ${system.built_for}`);
+line(`${system.processor}, ${system.cores} cores, ${system.memory} of memory, ${system.free} free`);
+line(`${graphics.chip} (${graphics.maker}, ${graphics.kind}), ${graphics.way}, driver ${graphics.driver || 'not said'}`);
+for (const s of screens) line(`Screen ${s.size}, ${s.pictures} pictures a second, scale ${s.scale}${s.main ? ', with the game' : ''}`);
+line(`Window ${view.size}${view.full ? ', full screen' : ''}, ${view.rhythm ? 'in the rhythm of the screen' : 'without the rhythm of the screen'}, 3D view with ${view.lines} lines`);
+line(`Settings: ${Object.entries(about.settings ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+line(`When the report was made: ${minutes(now.seconds ?? 0)} after the start, tower ${now.tower}, floor ${now.floor}, ${now.friends} friends`);
+
+title('THE LAST GAMES');
+for (const s of starts) {
+	line(`${s.file.slice(0, 19)}, version ${s.lines[0]?.version}${broken.includes(s) ? ', CRASHED' : s === running ? ', wrote this report' : ''}`);
+	story(s.lines, all ? Infinity : 30).forEach(line);
+}
+for (const f of all ? [...logs, ...crashes] : []) { title(f); files[f].split('\n').forEach(line); }
+if (!all) console.log(`\nEvery log and crash in full: node scripts/read_report.mjs "${clean(from)}" logs`);

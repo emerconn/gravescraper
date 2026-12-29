@@ -47,13 +47,15 @@ ride                the iron coffin comes down, and the player climbs in
 sound <name>        plays a sound
 fps                 how many frames a second (again to turn off)
 pause               down into your grave, as Esc does
+report              saves a file with what happened lately, for the maker of the game. In your grave there is a button for that
+crash               the game crashes on purpose, to see what the next start and the report say
 try [words]         starts the thing to try with the given words in the title. Without words: the list of all things to try
 wait <seconds>      between two commands on one line: floor 2;wait 3;go door
 address <1.2.3.4>    where friends find you on the internet, when you have opened a port for the game yourself. 1.2.3.4:5678 for another port than the game's
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "ramp", "walkway", "grave", "edge", "narrow"] # and everything else that `go` finds
 
@@ -240,6 +242,8 @@ func run(line: String) -> String:
 		"calm": return do_calm()
 		"fps": return do_fps()
 		"pause": return do_pause()
+		"report": return do_report()
+		"crash": OS.crash("The player asked for a crash in the console")
 		"try": return do_try(line.get_slice(" ", 1) if arg else "")
 		"thrown": return do_thrown(number)
 		"die": return do_die()
@@ -646,6 +650,10 @@ func do_calm() -> String:
 func do_fps() -> String:
 	arena.hud.fps.visible = not arena.hud.fps.visible
 	return "The frames are at the top" if arena.hud.fps.visible else "Off"
+
+func do_report() -> String:
+	var file: String = arena.hud.Grave.Report.make(arena)
+	return "Saved as " + file if file else "No folder takes the report"
 
 func do_pause() -> String:
 	arena.playing = false

@@ -81,6 +81,7 @@ const Feud := preload("res://game/feud.gd")
 const Wounds := preload("res://game/wounds.gd")
 const Deaths := preload("res://game/deaths.gd")
 const Trials := preload("res://game/trials.gd")
+const Diary := preload("res://game/diary.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
 const ROWS := 16
@@ -318,6 +319,7 @@ func _ready() -> void:
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	add_child(Warmup.new(self))
+	add_child(Diary.new(self))
 	var first := not Net.begun # what the command line says about friends counts once, not after every death
 	Net.begun = true
 	if first and Net.reads(option("join")):
@@ -637,6 +639,7 @@ func quit() -> void:
 		await get_tree().process_frame
 	while Sfx.started and (Sfx.all.is_empty() or Sfx.pending > 0):
 		await get_tree().process_frame
+	Diary.ends()
 	get_tree().quit()
 
 func _process(delta: float) -> void:
