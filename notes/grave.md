@@ -22,10 +22,11 @@ The menu, the pause and the player's death are one place: the player's open grav
 ## The grave
 
 - **The place:** a block of `city.gd` without towers (`GRAVE`), from where the player always sees the moon. The grave has a separate camera (`eye`), and the menu runs while the game is stopped.
-- **Getting in and out** (`lie` in `hud.gd`): a helicopter's rope the first time in a sitting ([arrival](arrival.md)), a flight up along the tower after that (`climb`), at once when the game was paused (`shut`), and a fall all the way back down when the player dies (`drop`).
+- **Getting in and out** (`lie` in `hud.gd`): a helicopter's rope ([arrival](arrival.md)), a flight up along the tower when no helicopter can come (`climb`), at once when the game was paused (`shut`), and a fall all the way back down when the player dies (`drop`).
 - **With friends** the grave is one of four, and a click rings the player's bell instead of starting ([lobby](lobby.md)).
 - **What the player can use** is in `spots`, on one of the `walls`, and found with the mouse by calculation (`on_wall`). A click anywhere else starts the game, but not a near miss on the left or the right wall.
 - **The walls have pages** ([settings](settings.md)): `write_walls` writes the first page, which is full, and `pages.gd` everything else. A new setting goes on another page. THINGS TO TRY ([trials](trials.md)) stands under the keys, and the report ([report](report.md)) and NEW CODE share the last place on the right wall.
+- **Text in the menu is never covered, ever** (the user, after a dead head hung before PLAY and photographs over the tabs). Dead bodies move away until every letter is free (`keeps_off` in `strewn.gd`), photographs hang below the tabs (`pin` in `album.gd`), and earth lies behind the highest line. The suite `signs` looks at letters in the menu, the pause, after a death with 24 bodies, and on every page.
 - **Nothing stands before a letter** (issue 53): `WRITTEN` says where each wall has writing. `earth` leaves out every root, tuft and clod that the player would see there (`hides_words`), and no pale stone or bone lies behind the letters. The two zombies who lean far in kneel and wear no rags or hair, or legs and rags hang before the letters. Knobs lie flat on the wall. A button's text stays on one line (`WIDE`: a long text gets smaller letters), or the red lines above and below run through the letters. The suite `signs` (`clear_letters`) looks along the player's eyes at every letter.
 - **The oldest settings** are the sliders and buttons in `hud.gd`, which the player never sees, and all others are in `settings.gd`.
 - **A dead player gets the mouse as soon as the player has hit the bottom** (`is_ready`), and can use everything there (the user, 2026-12-27). A click during the fall still starts the next climb at once.
@@ -56,7 +57,7 @@ The menu, the pause and the player's death are one place: the player's open grav
 
 ## The version
 
-- **The version is always on the display** (`version` in `hud.gd`), light gray, small, at the bottom in the middle (the user, 2026-12-27).
+- **Tower and version are always on the display**, as one line (`version` in `hud.gd`; the user), light gray, small, at the bottom in the middle (the user, 2026-12-27).
 - **What the version says** (`version.gd`): `config/version` in `project.godot`, and between two releases the short name of the commit, which `scripts/build.sh` writes into the app. Only the same version plays together ([host](host.md)).
 - **`film.mjs` hides the version**, or no two versions would take the same picture.
 

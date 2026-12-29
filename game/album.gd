@@ -241,12 +241,15 @@ static func sheet(picture: Texture2D, number: int) -> MeshInstance3D:
 # The prints, for the wall at the player's feet, over the list of keys, which a dead player doesn't need.
 func pin(grave: Node3D) -> void:
 	var each := minf(0.6, 2.3 / photos.size())
+	var wide := minf(each * 1.17, 0.6)
+	var top: float = grave.Pages.TABS - 0.1 - PAPER.y * wide / 2 # under the tabs, or the prints hide the tabs (the user: nothing may ever hide text in the menu)
+	var steps := clampf(top - PAPER.y * wide / 2 - 0.32, 0.0, 0.15) # and nothing lower than that is ever in view
 	for i in photos.size():
 		var p := photos[i]
 		if p.picture is DrawableTexture2D:
 			p.picture.generate_mipmaps()
-		p.wide = minf(each * 1.17, 0.6)
-		p.at = Vector2((i - (photos.size() - 1) / 2.0) * each, 0.66 + (0.075 if i % 2 else -0.075))
+		p.wide = wide
+		p.at = Vector2((i - (photos.size() - 1) / 2.0) * each, top if i % 2 else top - steps)
 		p.tilt = randf_range(0.03, 0.09) * (1 if i % 2 else -1)
 		p.on = Node3D.new()
 		p.paper = Arena.matte(Color("d9d2be")).duplicate()

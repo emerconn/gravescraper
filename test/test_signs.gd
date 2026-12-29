@@ -410,6 +410,8 @@ func clear_letters(a, p) -> void:
 	var were: Array = sliders.map(func(s: Dictionary) -> float: return s.slider.value)
 	check(g.leaners.slice(0, 2).all(func(w: Dictionary) -> bool: return not w.zombie.rags), "the zombies who lean far in have nothing that hangs down")
 	var earth: Array = g.earth().map(func(b: Array) -> Array: return ["earth", b[0].affine_inverse(), AABB(-b[1] / 2, b[1])])
+	a.wave = 3
+	a.debt.owe(24, 2, false) # dead bodies in every place around the grave
 	for how: String in ["menu", "pause", "death"] + g.pages.names.slice(1): # and every other page
 		if how in g.pages.names:
 			g.open("pause")
@@ -432,10 +434,12 @@ func clear_letters(a, p) -> void:
 			for s: Dictionary in sliders:
 				for part: MeshInstance3D in s.grip.find_children("*", "MeshInstance3D", true, false):
 					before.append(["knob " + s.knob, part.global_transform.affine_inverse() * g.global_transform, part.get_aabb()])
-			for w: Dictionary in g.leaners:
-				for i: int in w.zombie.pieces.size():
-					var part: MeshInstance3D = w.zombie.pieces[i].mesh
-					before.append(["%s %d" % [w.zombie.kind, i], part.global_transform.affine_inverse() * g.global_transform, part.get_aabb()])
+			for who: Array in g.leaners.map(func(w: Dictionary) -> Array: return ["", w.zombie]) + g.strewn.there.values().map(func(t: Array) -> Array: return ["dead ", t[1]]):
+				if not who[1].is_visible_in_tree():
+					continue
+				for i: int in who[1].pieces.size():
+					var part: MeshInstance3D = who[1].pieces[i].mesh
+					before.append(["%s%s %d" % [who[0], who[1].kind, i], part.global_transform.affine_inverse() * g.global_transform, part.get_aabb()])
 			for l: Node3D in g.writing:
 				if not (l is Label3D and l.is_visible_in_tree() and l.text):
 					continue
@@ -447,6 +451,20 @@ func clear_letters(a, p) -> void:
 							var what := "%s before %s" % [b[0], l.text]
 							hidden[what] = hidden.get(what, 0) + 1
 		check(hidden.is_empty(), "nothing stands before the letters in the grave (%s) %s" % [how, hidden])
+		if how == "death":
+			check(g.strewn.there.size() > 15 and g.strewn.there.values().all(func(t: Array) -> bool: return t[1].visible), "and the dead bodies around the grave are all still there (%d)" % g.strewn.there.size())
+		# And behind each letter there is earth, never the sky (the user, about MOUSE)
+		var bare := {}
+		for l: Node3D in g.writing:
+			if not (l is Label3D and l.is_visible_in_tree() and l.text) or absf((g.walls[1].affine_inverse() * l.position).z) < 0.2:
+				continue
+			var size: Vector2 = l.font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.width if l.autowrap_mode else -1.0, l.font_size) * l.pixel_size * Vector2(1, 0.7)
+			for n in 15:
+				var at: Vector3 = l.transform * Vector3((n % 5 / 4.0 - 0.5) * size.x, (n / 5 / 2.0 - 0.5) * size.y, 0.0)
+				var on: Vector3 = at + (at - g.eye.position).normalized() * 1.2
+				if not earth.any(func(b: Array) -> bool: return b[2].intersects_segment(b[1] * at, b[1] * on) != null):
+					bare[l.text] = bare.get(l.text, 0) + 1
+		check(bare.is_empty(), "there is earth behind every letter on both sides (%s) %s" % [how, bare])
 		if how in g.pages.names:
 			continue
 		var button: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.has("size"))[0]
@@ -508,6 +526,8 @@ func photographs(a, p) -> void:
 	g.t = g.FALLS[1]
 	for i in 420:
 		await process_frame
+	var tabs: Array = g.spots.filter(func(t: Dictionary) -> bool: return t.has("tab"))
+	check(tabs.size() > 3 and album.photos.all(func(m: Dictionary) -> bool: return tabs.all(func(t: Dictionary) -> bool: return m.spot.area.grow(0.02).end.y < t.area.position.y + 0.02)), "no photograph hides a tab (%s)" % [album.photos.map(func(m: Dictionary) -> float: return snappedf(m.spot.area.end.y, 0.01))])
 	check(album.photos.all(func(m: Dictionary) -> bool: return m.on.visible and "spot" in m) and not g.legend.any(func(n: Node3D) -> bool: return n.visible), "all pictures hang in the grave, and the list of keys makes room")
 	var picture := Image.create_empty(64, 40, false, Image.FORMAT_RGBA8)
 	picture.fill(Color.RED)
@@ -547,7 +567,7 @@ func the_version(a, p) -> void:
 	await on(a, p, 1)
 	var v: Label = a.hud.version
 	var size: Vector2 = a.hud.slate.size
-	check(v.text == a.hud.Version.text() and v.text.split(".").size() == 3 and v.is_visible_in_tree(), "the screen says which version this is (%s)" % v.text)
+	check(v.text == "TOWER %d   %s" % [a.tower_seed, a.hud.Version.text()] and v.text.split(".").size() == 3 and v.is_visible_in_tree(), "the screen says which tower and which version this is (%s)" % v.text)
 	check(absf(v.get_global_rect().get_center().x - size.x / 2) < 2 and v.get_global_rect().end.y <= size.y and v.get_global_rect().position.y > size.y - 30 and v.mouse_filter == Control.MOUSE_FILTER_IGNORE, "at the bottom in the middle %s" % v.get_global_rect())
 	ProjectSettings.set_setting("application/config/commit", "abc1234")
 	check(a.hud.Version.text() == v.text + "+abc1234", "and between two releases which commit (%s)" % a.hud.Version.text())

@@ -210,6 +210,11 @@ func earth() -> Array:
 			for n in 2:
 				var tuft := Vector3(a.x, DEEP + 0.07, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.05, 0.3)
 				d.add(Vector3(0.022, rng.randf_range(0.12, 0.34), 0.022), tuft, d.paint(["26331c", "1c2816", "384422"][rng.randi() % 3]), Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5)))
+		if wall in [0, 2]: # the earth that was dug out lies along the sides, so there is earth behind the highest line, too: MOUSE stood before the sky (the user)
+			for i in many + 1:
+				for j in 2:
+					var heaped := Vector3(a.x, 0, a.y) + along * (i + rng.randf_range(-0.2, 0.2)) / many + out * (0.24 + 0.1 * j + rng.randf_range(0.0, 0.05)) + Vector3.UP * (DEEP + 0.04 + 0.12 * j)
+					d.add(Vector3(size * rng.randf_range(1.2, 1.7), 0.17, 0.34), heaped, d.paint(soil[rng.randi() % soil.size()]), turn + Vector3(0, rng.randf_range(-0.1, 0.1), rng.randf_range(-0.08, 0.08)))
 		for i in 6: # roots
 			var at := Vector3(a.x, 0, a.y) + along * (rng.randf_range(0.03, 0.97) if k != 0 else 0.5 + (0.5 - rng.randf_range(0, 0.09)) * (i % 2 * 2 - 1)) + Vector3.UP * rng.randf_range(1.38, 1.5) + out * 0.02
 			for j in 4 if k == 0 else 2:
@@ -217,15 +222,15 @@ func earth() -> Array:
 				at += Vector3(rng.randf_range(-0.05, 0.05), -0.1, 0) - out * 0.012
 	return d.boxes.filter(func(b: Array) -> bool: return not hides_words(b[0], b[1]))
 
-# Whether a root, a tuft of grass or a clod stands out of a wall and, for the player's eyes, before what's written there.
-func hides_words(at: Transform3D, size: Vector3) -> bool:
+# Whether a root, a tuft of grass or a clod stands out of a wall and, for the player's eyes, before what's written there. room: how much further around the writing must be free.
+func hides_words(at: Transform3D, size: Vector3, room := 0.0) -> bool:
 	for side in walls.size():
 		var in_wall := walls[side].affine_inverse()
 		var from_eye := in_wall * EYE
 		for k in 8:
 			var corner := in_wall * (at * ((Vector3(k & 1, k >> 1 & 1, k >> 2) - Vector3.ONE / 2) * size))
 			var seen := from_eye + (corner - from_eye) * from_eye.z / (from_eye.z - corner.z) if corner.z < from_eye.z else Vector3.INF
-			if corner.z > 0.001 and WRITTEN[side].has_point(Vector2(seen.x, seen.y)):
+			if corner.z > 0.001 and WRITTEN[side].grow(room).has_point(Vector2(seen.x, seen.y)):
 				return true
 	return false
 

@@ -272,7 +272,22 @@ func put(e: Node3D, o: Array) -> void:
 		eye.hide()
 	for again in 6: # `lies_` bends every joint only part of the way each time
 		call("lies_" + place[2], e, hash(o[1].tag))
+	keeps_off(e)
 	bleed(e, place)
+
+# No dead body hides a word in the menu, ever (the user: a head hung before PLAY). A body with a part before the writing is moved away from the grave until every letter is free.
+func keeps_off(e: Node3D) -> void:
+	for again in 24:
+		var hides := false
+		for piece: Dictionary in e.pieces:
+			if piece.has("gone") or not piece.mesh.mesh:
+				continue
+			var box: AABB = piece.mesh.get_aabb()
+			hides = hides or grave.hides_words(grave.global_transform.affine_inverse() * piece.mesh.global_transform * Transform3D(Basis(), box.get_center()), box.size, 0.08)
+		if not hides:
+			return
+		e.position += (e.position * Vector3(1, 0, 1)).normalized() * 0.12
+	e.hide()
 
 # Folded over something narrow, belly down: a fence, a branch, a stone.
 func lies_over(e: Node3D, odd: int) -> void:
