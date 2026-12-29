@@ -26,6 +26,7 @@ When the player leaves a floor, the tower notes what the player did to the floor
 - **What is in the note** (`leave`): crates, holes, burnt and torn cells, panes, doors and ceiling, the crane's railings, the medkit, the worst of the blood (`BLOOD`), up to 14 dead (`DEAD`) and 14 limbs (`LIMBS`), and the coffins the player turned down. Some 5 kB, packed on another thread, for the last 40 floors (`MOST`), because the player runs back down through all 40.
 - **The dead** lie part by part exactly where each part lay (`pack_body`, `lay_body`), without what the player took. Bodies that lie alone come first (`spread`), so the floor isn't one heap in a corner. Only the `KINDS` stay: the others burst, fly away or turn to stone.
 - **When a floor is left**: `memory.leave` runs in `enter_next`, `come_to`, `go_to_floor` and `go_back`, once per visit (`noted` in the floor's metadata).
+- **Bodies go with the floor below the player** (`clear_away` in `mason.gd`): a body at rest hung in the air there for some seconds without a floor, and a player who fell back down found each body twice, one in the other.
 - **A friend who joins** in the dark gets the note from the friends (`goes_dark` in `arena.gd`).
 
 ## Building a floor again

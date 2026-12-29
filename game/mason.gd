@@ -92,15 +92,15 @@ func clear_away(thing: Node3D) -> void:
 		return
 	if arena.level and thing != arena.level and thing.position.y < arena.level.position.y - 1:
 		arena.city.raise_to(arena.level.position.y, Arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1), 99))
+		for e: Arena.Enemy in get_tree().get_nodes_in_group("bodies"): # a body that lies still would hang in the air there, and lie there twice when the player falls back down
+			if e.parts and absf(e.parts[0].position.y - thing.position.y - 1) < 2 and e.parts[0].linear_velocity.length() < 0.5:
+				clear_body(e)
 	var s := site_of(thing)
 	if s:
 		sites.erase(s)
 		for e: Variant in s.dead:
-			if is_instance_valid(e) and e.health <= 0: # who's up again is a zombie like any other, and counts as one
-				e.hide()
-				e.remove_from_group("bodies")
-				e.process_mode = PROCESS_MODE_DISABLED # or the body goes on moving while half of the body is gone
-				rubble.append(e)
+			if is_instance_valid(e) and e.health <= 0 and e not in rubble: # who's up again is a zombie like any other, and counts as one
+				clear_body(e)
 		s.dead.clear()
 	thing.hide()
 	for group: String in ["shops", "pickups", "last_lamps"]: # or the shops and pickups would still be in reach
@@ -109,6 +109,12 @@ func clear_away(thing: Node3D) -> void:
 				n.remove_from_group(group)
 	thing.process_mode = PROCESS_MODE_DISABLED # which takes the floor's bodies out of physics too
 	rubble.append(thing)
+
+func clear_body(e: Arena.Enemy) -> void:
+	e.hide()
+	e.remove_from_group("bodies")
+	e.process_mode = PROCESS_MODE_DISABLED # or the body goes on moving while half of the body is gone
+	rubble.append(e)
 
 func _process(delta: float) -> void:
 	var from := Time.get_ticks_usec()

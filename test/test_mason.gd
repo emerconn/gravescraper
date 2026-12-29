@@ -257,6 +257,8 @@ func past(a, p) -> void:
 					check(e.pieces[i].cells == of[2][i], "with the same hole in the piece")
 	check(far < 0.02 and turned < 0.05, "exactly as the bodies lay (%.3f m and %.2f off at most)" % [far, turned])
 	check(get_nodes_in_group("bodies").all(func(e) -> bool: return e not in site.dead) and get_nodes_in_group("enemies").size() == 6, "but nobody up here has anything to do with the bodies")
+	var twice: Array = get_nodes_in_group("bodies").filter(func(e) -> bool: return e.position.y < a.floor_y(3) - 2)
+	check(twice.is_empty(), "and none of the bodies lies there twice (%d)" % twice.size())
 	check(site.coffins.size() == left and left == 2 and site.coffins.all(func(c): return not c.is_in_group("shops")), "the coffins the player didn't take stand there, and the player can't have the coffins now (%d)" % site.coffins.size())
 	check(not get_nodes_in_group("pickups").any(func(k): return site.root.is_ancestor_of(k)) and not get_nodes_in_group("shops").any(func(k): return site.root.is_ancestor_of(k)), "no medkit, because the player took the medkit, and nothing for sale")
 	var burning: int = shell.lamps.filter(func(l: Dictionary) -> bool: return l.light.light_energy > 0).size()
@@ -279,7 +281,7 @@ func past(a, p) -> void:
 	var from: Vector3 = one.parts[0].position
 	one.shove(Vector3.UP * 5)
 	await frames(10)
-	check(one.parts[0].position.distance_to(from) > 0.1, "the player can throw the bodies about (%.2f m)" % one.parts[0].position.distance_to(from))
+	check(one.parts[0].position.distance_to(from) > 0.4, "the player can throw the bodies about (%.2f m)" % one.parts[0].position.distance_to(from))
 	await frames(16 * 60)
 	check(site.dead.all(func(e): return is_instance_valid(e) and e.is_in_group("bodies")), "and the bodies don't rot away")
 	# The dead hear the player.
