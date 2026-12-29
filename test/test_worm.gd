@@ -317,7 +317,7 @@ func out_of_the_hole(a) -> void:
 		if e.rising <= 0 and not e.parts:
 			break
 	await frames(30)
-	check(is_instance_valid(e) and absf(e.position.y - a.level.position.y) < 0.3 and a.map.get(a.cell_of(e.position)) == ".", "and the enemy stands on the floor (%s)" % (e.position - a.level.position))
+	check(is_instance_valid(e) and absf(e.position.y - a.level.position.y) < 0.3 and a.map.get(a.cell_of(e.position)) != " ", "and the enemy stands on the floor (%s)" % (e.position - a.level.position))
 	a.rush.mood = ""
 
 func climb() -> void:

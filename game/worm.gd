@@ -858,12 +858,17 @@ func hear(who: int, v: Array) -> void:
 				bursts(clampf(v[2], starts, ends + 20))
 	arena.quiet = false
 
-# For a friend who joins in the middle: how often the worm still comes, and the health. The tunnels are in the list of everything that is broken.
+# For a friend who joins in the middle: how often the worm still comes, the health, and where a column leads up. The holes are in the list of everything that is broken.
 func state() -> Array:
-	return [left, health]
+	return [left, health, climb if climb.is_finite() else Vector3.ZERO]
 
 func hear_state(v: Variant) -> void:
-	if v is Array and v.size() == 2 and v[0] is int and v[1] is int and v[0] > 0:
+	if not v is Array or not Arena.Coop.fits(v, [TYPE_INT, TYPE_INT, TYPE_VECTOR3]):
+		return
+	if v[2] != Vector3.ZERO:
+		climb = v[2].snappedf(Arena.CELL) * FLAT
+		made[arena.wave] = made.get(arena.wave, [1, 1])
+	if v[0] > 0:
 		awakes(v[1])
 		left = clampi(v[0], 0, 4)
 

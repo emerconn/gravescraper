@@ -122,6 +122,10 @@ static func column(arena: Node3D, middle: Vector3, door: float) -> Node3D:
 	arena.level.add_child(root)
 	hangs(root, "stones", Vector3.ZERO, Arena.Gore.alone(walls.bind(Wreck.rubble_look(arena), hash(Vector2i(middle.x, middle.z)), Arena.FLOOR_H, door)))
 	solid(root, Arena.FLOOR_H - Arena.SLAB_H, door)
+	if arena.shell: # or the ceiling would close the column
+		arena.quiet = true # every machine does the same
+		arena.shell.open_roof(middle + Vector3.UP * (arena.level.position.y + Arena.WALL_H), 0.8)
+		arena.quiet = false
 	var glow := OmniLight3D.new() # so that the player sees the way in
 	glow.light_color = Color("ff6a48")
 	glow.light_energy = 1.7
@@ -236,11 +240,13 @@ static func walls(stone: Color, dice: int, deep := DEEP, door := INF) -> Array:
 			if down > deep - HIGH + 0.25 * sin(k * 5.0) and absf(angle_difference(atan2(out.x, out.z), door if door != INF else 0.0)) < 0.62 and door != INF:
 				continue
 			var color := Color(EARTH[rng.randi() % 4]) if down > 0.5 else stone * 0.7
-			if rng.randf() < 0.34 or ridge:
+			if rng.randf() < (0.34 if door == INF else 0.62) or ridge:
 				color = Color(SLIME[rng.randi() % 4])
 			var size := Vector3(rng.randf_range(0.72, 0.95), ROW * rng.randf_range(1.0, 1.35), rng.randf_range(0.3, 0.55))
 			all.append([Transform3D(Basis(Vector3.UP, atan2(out.x, out.z) + rng.randf_range(-0.12, 0.12)), bend(down) + out * (WIDE + 0.14 - ridge) + Vector3.DOWN * (down + rng.randf_range(-0.06, 0.06))), size,
 				quantised(color * dark)])
+			if door != INF and rng.randf() < 0.22: # a column is chewed rubble, and lumps stick out all over
+				all.append([Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * 3), bend(down) + out * (WIDE + rng.randf_range(0.3, 0.5)) + Vector3.DOWN * down), Vector3(rng.randf_range(0.2, 0.6), rng.randf_range(0.15, 0.4), rng.randf_range(0.2, 0.5)), quantised(stone * rng.randf_range(0.5, 0.9)) if rng.randf() < 0.6 else Color(SLIME[rng.randi() % 4])])
 		if row % 5 == 2 and door == INF: # a rib or a bent bar that sticks out of the wall
 			var a := rng.randf() * TAU
 			var out := Vector3(cos(a), 0, sin(a))
