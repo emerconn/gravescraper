@@ -597,7 +597,7 @@ func dashes() -> void:
 	m.ram(Vector2(0, -1))
 	await frames(60)
 	check(before and a.map[c] == "." and p.position.x > wall.x + 0.8 and p.suit == m, "one dash, and the coffin is through the wall (from %.1f to %.1f, the wall at %.1f)" % [wall.x - 3.2, p.position.x, wall.x])
-	# The edge of the tower holds
+	# And out over the edge of the tower (test_overboard.gd)
 	var edge: Array = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "." and a.map.get(at + Vector2i.LEFT, " ") == " " and [1, 2].all(func(k: int) -> bool: return a.map.get(at + Vector2i.RIGHT * k) == "."))
 	if edge:
 		var at: Vector3 = a.cell_center(edge[0].x, edge[0].y)
@@ -606,7 +606,7 @@ func dashes() -> void:
 		await frames(int(m.RAM.again * 60) + 20)
 		m.ram(Vector2(0, -1))
 		await frames(60)
-		check(p.position.x > at.x - 1.2 and p.position.y > a.level.global_position.y - 0.5, "and at the edge of the tower the coffin stays up there (%.1f of %.1f)" % [p.position.x, at.x])
+		check(m.over.falls() and a.is_roof(p.position), "and at the edge of the tower the dash carries the coffin out (%s)" % m.over.how)
 	a.queue_free()
 	await frames(3)
 

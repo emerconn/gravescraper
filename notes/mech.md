@@ -4,6 +4,7 @@ paths:
   - "game/mech_look.gd"
   - "game/vise.gd"
   - "game/pane.gd"
+  - "game/overboard.gd"
 ---
 
 # The iron coffin: a walking machine around the player
@@ -18,6 +19,7 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 | `game/mech_look.gd` | What the iron coffin is made of, inside and out, painted block by block. |
 | `game/vise.gd` | What the iron coffin's claw does to an enemy in the claw: lifted before the glass, crushed notch by notch, or a brute's arm or head. |
 | `game/pane.gd` | The iron coffin's glass: how thick the glass is, scratches, dust, rain, breath, cracks, blood that runs down, and what the glass reflects. |
+| `game/overboard.gd` | How the iron coffin goes over the edge of the tower: teetering, falling, the door that the player kicks open, and the street. |
 
 ## The player inside
 
@@ -35,9 +37,25 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 - **Made of chunks with a painter each** (`chunks` in `mech_look.gd`), welded into one mesh a part on other threads.
 - **Feet stay on the spot** (`walk`), and `stomp` crushes.
 - **Coming down**: `lands_at` picks where, and `comes_down` brings the coffin there. The player can't call the coffin once the floor is cleared, because the next floor is over the player's head (`keys` in `kit.gd`).
-- **One dash goes through a wall** (`bursts`; the user): the wall or doorway ahead comes down like after an explosion, and the coffin always comes out on the other side. Windows and the walls that carry stairs and stands stay. The suite `dashes` checks.
+- **One dash goes through a wall** (`bursts`; the user): the wall or doorway ahead comes down like after an explosion, and the coffin always comes out on the other side. The walls that carry stairs and stands stay. The suite `dashes` checks.
 - **Nothing passes through the coffin**: `bulk.gd` says what the coffin runs into, `tramples`, `clang` and `bowls_over` what that does, and `jars` is how a blow feels in there (away from the enemy, and how hard).
 - **Friends** get each part as something in the air (`mech_` in `AIR` in `mate.gd`), and the coffin falls apart there when the coffin is gone.
+
+## Over the edge (`overboard.gd`)
+
+- **The user, 2026-12-29:** "the mech should be able to fall off the side of the tower": walk off where the parapet is missing, jump off, and get pushed off. "the only way to live is if the player has the zipline hook", otherwise "a massive thud that sounds like a true metal mech hitting the ground from a tower".
+- **Where** (`ahead`, `is_open`): `find` in `edge.gd` finds the edge, and the coffin only walks off where no parapet, kerb or railing stands on the whole width of the coffin. The invisible fence stops the coffin everywhere else, and `fence(false)` takes the fence out of the coffin's way only while the coffin goes over.
+- **Jets** go over the parapet above 1.2 m. **A dash** breaks the parapet (`breaks`, `Wreck.gap`): a player who looks out there flies on, and a dash sideways or backwards in a fight stops with one foot over the edge.
+- **Blows** (`shoved`): a brute's blow counts at an open edge, a boss breaks the parapet too, a KABOOM and big explosions throw the coffin out. A single walker never moves the coffin, but four enemies behind the coffin push (`crowd`), and never against a player who walks back in.
+- **Teetering** (`teeter`): 0.95 seconds. Walking back in saves the player, and the tag names the key.
+- **The player's place waits at the edge** (`me.position`), as in `edge.gd`, and only the eyes fall (`poses`). `worn()` is false in the fall, so nothing at the levers does anything. Ask `over.falls()`.
+- **The fall is a curve by the clock** (`deep_at`, `out_at`), so the fall always ends: 3.9 to 4.8 seconds, 0.9 more with a hook. The view turns as far as the view movement slider says (`seen`).
+- **With the hook** (`kicks`, `comes_out`): F kicks the door open, and from there the fall is the usual one in `last.gd` (`cast_off`: no window, no glove) with the hook's own rule. The rope is as much longer as the coffin had fallen (`spare` in `hook.gd`), so the hook's moment comes two times at least, however late the player kicks (`hook_moments` in the suite).
+- **In the street** (`strikes`, `lies`): white, black, the crushed cabin on one side, quiet, then the grave. With god mode, and with friends, the player comes to by the stairs (`wakes`), with friends with no health left.
+- **Down a shaft** (`shaft`) the coffin falls by physics and the player keeps the levers: onto a walkway, or through the ceiling of the floor below (`drops_in`).
+- **Another floor or the way down** in the middle of a fall ends the fall at once (`stops`).
+- **Friends** see the parts fall like everything in the air, hear `gap` for the parapet, and see and hear the street.
+- **To try:** `ride`, then `edge` (the parapet goes) or `fall`. The suite `overboard` checks every way over.
 
 ## The claw
 

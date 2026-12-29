@@ -813,7 +813,7 @@ func open(state: String) -> void:
 		from = arena.player.camera.global_position
 		from_turn = arena.player.camera.global_basis.get_rotation_quaternion()
 		plunged = arena.player.edge.how == "falls" and arena.player.last.how == "falls"
-		if arena.player.last.buried: # and the player never left the grave
+		if arena.player.last.buried: # and the player never left the grave, or died in the iron coffin down in the street
 			t = FALLS[1]
 		if plunged: # the player is falling already, and the fall goes on without a cut
 			t = FALLS[0]

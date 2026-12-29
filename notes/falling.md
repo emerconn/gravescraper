@@ -22,6 +22,7 @@ To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at 
 ## The rules here
 
 - **Thrown off is the end** (`doomed`; the user, 2026-12-27: game over, "no grabbing onto the ledge again, no sliding down the wall to a lower level"). A player who is alone goes from the zombies' hands straight into the fall, without a window below, for 3 seconds, and into the player's own grave. The hook and the gravity gun save nobody. A boss who hits a downed player over the edge does the same. **Anything new that saves a falling player has to ask `last.doomed`.**
+- **Out of the iron coffin** (`cast_off`; the user, 2026-12-29) there is no window either, but the hook saves the player ([mech](mech.md)).
 - **What isn't the end:** a grave that the zombies dig, the shaft of a rig, and every fall that the player got into while standing. With friends in the game the player's hand still catches the edge, because a friend can come.
 - **The distance left is the clock, and the player sees the distance:** never add a bar or seconds.
 - **The start of the fall** (`LOST`): the player is thrown clear of the wall and can do nothing at first, and that has to stay so. When the player could hold on at once there was no fall.

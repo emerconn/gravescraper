@@ -17,6 +17,7 @@ const WAY := 2 # where this floor wants you to go
 const NICE := 3 # nice to know, when nothing else is going on
 const TAGS := {
 	held = NOW, # by whatever has you
+	coffin = NOW, # the iron coffin goes over the edge
 	risk = NOW, # with your next shot you'd go over the edge
 	holding = HAND, # what you have in your left hand
 	take = HAND, # what F would take hold of
@@ -152,7 +153,7 @@ func step(delta: float) -> void:
 
 # How much an arrow has to matter to be there. -1: none may be.
 func arrow_most() -> int:
-	if has_you() or loud() or me.last.how or me.ledge.out_there() or arena.debt.phase or arena.lights_out:
+	if has_you() or loud() or me.last.how or me.suit and me.suit.over.falls() or me.ledge.out_there() or arena.debt.phase or arena.lights_out:
 		return -1
 	return NOW if pressed > 0 else WAY if is_busy() or me.suit else NICE
 
@@ -180,7 +181,7 @@ func loud() -> String:
 
 # The first entry in `all` that has something to say: [which, what the entry said].
 func first(all: Dictionary, prefix: String, most: int, delta := 0.0) -> Array:
-	if prefix == "tag_" and loud() or prefix == "tag_" and me.suit:
+	if prefix == "tag_" and (loud() or me.suit and not me.suit.over.says()):
 		return []
 	for sign_name: String in all:
 		if all[sign_name] > most:
@@ -248,6 +249,7 @@ func forget(what: String) -> void:
 
 # --- The tags ---
 
+func tag_coffin() -> Array: return line(me.suit.over.says()) if me.suit else []
 func tag_held() -> Array: return me.holds.said(true)
 func tag_holding() -> Array: return me.holds.said(false)
 func tag_belt() -> Array: return line(me.axe.waits()) if me.axe else []

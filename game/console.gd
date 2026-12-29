@@ -755,6 +755,11 @@ func do_die() -> String:
 # Past the player's own floors.
 func do_fall() -> String:
 	var p = arena.player
+	if p.suit:
+		if not p.suit.over.to_edge():
+			return "Not now"
+		p.suit.over.goes(p.edge.nearest()[1], -p.basis.z * 2.4)
+		return "Down goes the coffin"
 	if p.edge.how != "hangs" and not p.suit:
 		run("edge")
 	if p.suit or not p.edge.how:
@@ -766,6 +771,8 @@ func do_fall() -> String:
 # Over the edge, wherever the edge is.
 func do_edge(arg: String) -> String:
 	var p = arena.player
+	if p.suit:
+		return "The parapet is gone. Walk on" if p.suit.over.to_edge() else "Not now"
 	var there: Array = p.edge.nearest(int(arg))
 	if not there or p.edge.how:
 		return "Not now"

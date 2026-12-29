@@ -65,6 +65,7 @@ var t := 0.0
 var tough := false # with a DEAD MAN'S GRIP. The grip goes with the player's other sodas, but not before the dragging is over
 var astray := 0.0 # seconds on your back with nobody there
 var doomed := false # thrown off by the enemies that dragged the player
+var cast_off := false # out of the iron coffin that fell off the tower: only the hook saves the player (overboard.gd)
 var fallen := 0 # how often in this run, until a boss is dead
 var on_floor := 0
 var on_this := 0 # and on this floor
@@ -125,7 +126,7 @@ var light: OmniLight3D
 var tomb: Node3D # the grave the zombies have opened for the player
 var around := {} # which zombies stand at the edge of the grave, and where
 var pit: Node3D # and what the grave is like inside
-var buried := false # the bottom of the grave held, and the player is in the grave down there (grave.gd)
+var buried := false # the bottom of the grave held, or the player died in the iron coffin down in the street: the eyes open in the grave down there (grave.gd)
 var sunk := 0.0 # metres under the edge you hang in what's left of a window cleaner's cradle, if you have friends
 var sinks_at := 0.0 # how fast
 var t_up := 0.0
@@ -254,7 +255,7 @@ func is_hole(at: Vector3, out: Vector3) -> bool:
 	return range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") != " ")
 
 func no_window() -> bool:
-	return doomed or adrift() or arena.wave < 2 or fallen >= PRICE.size()
+	return doomed or cast_off or adrift() or arena.wave < 2 or fallen >= PRICE.size()
 
 # Whether the crane has the floor: then no floor below takes a player who falls, and only the hook saves the player (the user). A player who fell and climbed back up found a floor
 # without enemies.
@@ -495,6 +496,7 @@ func let_go() -> void:
 
 # The hook has the player (hook.gd): the wall that flew by and everything else about the fall is gone, and the player is still on this floor.
 func hauled_out() -> void:
+	cast_off = false
 	clears_up()
 	enters = {}
 	grinding = 0.0
@@ -504,6 +506,7 @@ func hauled_out() -> void:
 func stops() -> void:
 	opens = -1.0
 	doomed = false
+	cast_off = false
 	enters = {}
 	if how == "falls" and me.edge.how:
 		me.edge.ends()
@@ -1120,12 +1123,13 @@ func falls_from(e: RefCounted) -> bool:
 	enters = {}
 	turns_down = false
 	prepare()
-	through = is_hole(start, off) or e.chosen
-	if is_instance_valid(wall):
-		wall.queue_free()
-	wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
-	wall.visible = not adrift() or arena.crane.mood == "rests" # beside the tower there's only air
-	arena.game.add_child(wall)
+	through = not cast_off and (is_hole(start, off) or e.chosen)
+	if not cast_off or not is_instance_valid(wall): # the wall that flew past the coffin flies on past the player
+		if is_instance_valid(wall):
+			wall.queue_free()
+		wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
+		wall.visible = not adrift() or arena.crane.mood == "rests" # beside the tower there's only air
+		arena.game.add_child(wall)
 	front = wall.front
 	if through: # there's a hole in the middle of the floor, and the player lands on the next floor
 		wall.set_process(false)
@@ -1780,6 +1784,9 @@ func stop_wind() -> void:
 func hits() -> void:
 	stop_wind()
 	me.limbs.lets_go()
+	if cast_off and me.god:
+		me.edge.wakes(me.health)
+		return
 	opens = -1.0
 	if together: # a friend may still hit a window
 		if not missed.has(arena.coop.net.me):

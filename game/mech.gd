@@ -13,6 +13,7 @@ const Look := preload("res://game/mech_look.gd")
 const Dart := preload("res://game/dart.gd")
 const Vise := preload("res://game/vise.gd")
 const Pane := preload("res://game/pane.gd")
+const Overboard := preload("res://game/overboard.gd")
 const LASTS := 40.0 # seconds of fuel, which only burns while there's an enemy to fight
 const HULL := 700.0
 const TOUGHER := 20.0 # and as much more on each floor
@@ -59,7 +60,7 @@ var arena: Node3D
 var me: CharacterBody3D
 var velocity := Vector3.ZERO # of the flare
 var slid := Vector3.ZERO # how fast the coffin scrapes down a floor that leans, with no player inside
-var mood := "called" # comes, open, boards, worn, critical, leaves, bomb
+var mood := "called" # comes, open, boards, worn, critical, leaves, bomb, and falls or fall (with and without the player, overboard.gd)
 var t := 0.0 # seconds in that
 var left := LASTS
 var since := 0.0
@@ -148,11 +149,14 @@ var swings := Vector2.ZERO
 var swing_speed := Vector2.ZERO
 var flame: Node3D
 var pane: Pane # the glass, and everything on the glass
+var over := Overboard.new(self) # the edge of the tower, and the way down
 
 func _ready() -> void:
 	add_to_group("drones")
 	name = "mech"
 	me = arena.player
+	over.me = me
+	over.arena = arena
 	whole = HULL + TOUGHER * arena.wave
 	hull = whole
 	var stick := Node3D.new()
@@ -255,10 +259,14 @@ func _physics_process(delta: float) -> void:
 		"comes": come(delta)
 		"open": stand_open(delta)
 		"bomb": tick(delta)
+		"fall": over.tumbles(delta)
 
 func _process(_delta: float) -> void:
 	if me.suit != self and mood != "called":
 		var between := Engine.get_physics_interpolation_fraction()
+		if mood == "fall":
+			over.shows_coffin(between)
+			return
 		pose(place_was.lerp(position, between), between, Transform3D(Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, -0.85), place_was.lerp(position, between) + Vector3.UP * (HIP - lerpf(sink_was, sink, between)) + Basis(Vector3.UP, facing) * EYES))
 
 # A place for the coffin: open floor near there that the player can walk to, with room around the coffin, and not where a zombie might climb out of a grave.
@@ -464,7 +472,7 @@ func stand_open(delta: float) -> void:
 func scrapes(delta: float) -> void:
 	var down: Vector3 = arena.lean.pull * smoothstep(11, 18, arena.lean.far)
 	slid = (slid + down * 0.8 * delta).limit_length(7.0) if down else slid.move_toward(Vector3.ZERO, 14 * delta)
-	if slid.length() < 0.05:
+	if slid.length() < 0.05 or slid.length() > 0.4 and over.shoved(slid):
 		return
 	var from_here := position + Vector3.UP * 0.7
 	var hit: Dictionary = arena.ray(from_here, from_here + slid.normalized() * (WIDE + slid.length() * delta), Arena.WORLD | Arena.FENCE)
@@ -608,6 +616,8 @@ func boarding(_delta: float) -> void:
 
 # F, whenever the player wants. The coffin kneels down and waits.
 func leave() -> void:
+	if over.how:
+		return
 	let_go(false)
 	out_at = way_out()
 	from = Transform3D(Basis(), me.position)
@@ -654,6 +664,7 @@ func leaving(_delta: float) -> void:
 
 # You're on your own feet again.
 func get_off() -> void:
+	over.lets_off()
 	for e: Variant in climbers:
 		if is_instance_valid(e) and e.body:
 			e.body.position = Vector3.ZERO
@@ -703,6 +714,9 @@ func show_inside(on: bool) -> void:
 # Instead of what player.gd does in a step.
 func drive(delta: float) -> void:
 	t += delta
+	if over.falls():
+		over.drive(delta)
+		return
 	place_was = position
 	sink_was = sink
 	lean_was = lean.at
@@ -716,7 +730,7 @@ func drive(delta: float) -> void:
 		"boards": boarding(delta)
 		"leaves": leaving(delta)
 		_: pilot(delta)
-	if me.suit != self:
+	if me.suit != self or over.falls():
 		return
 	if mood != "boards":
 		position = me.position if mood != "leaves" else from.origin
@@ -735,9 +749,12 @@ func drive(delta: float) -> void:
 		me.neck.step(Vector3.ZERO, delta)
 	move_arms(delta)
 	move_cabin(delta)
+	shows()
+
+func shows() -> void:
 	me.shown_was = me.shown
 	me.shown = [me.position, me.head.position, me.head.rotation, me.gun.transform]
-	me.shake = move_toward(me.shake, 0, delta * 3.5)
+	me.shake = move_toward(me.shake, 0, 3.5 / 60)
 	var much: float = me.shake * me.shake * 0.05 * arena.hud.movement.value * me.Settings.now.shaking
 	me.camera.h_offset = randf_range(-1, 1) * much
 	me.camera.v_offset = randf_range(-1, 1) * much
@@ -751,7 +768,7 @@ func pilot(delta: float) -> void:
 	if fighting and mood == "worn":
 		left -= delta
 	if not deaf:
-		if Input.is_action_just_pressed("use") and mood == "worn" and me.is_on_floor():
+		if Input.is_action_just_pressed("use") and mood == "worn" and me.is_on_floor() and not over.how:
 			leave()
 			return
 		if Input.is_action_just_pressed("dodge"):
@@ -787,6 +804,9 @@ func pilot(delta: float) -> void:
 			jet()
 	if ramming > 0:
 		flat = run_down(delta)
+	flat = over.watch(flat, delta)
+	if over.falls() or me.suit != self:
+		return
 	fell = minf(fell, up)
 	me.velocity = Vector3(flat.x, up - 18 * delta, flat.z)
 	me.sprinting = ramming > 0 # so friends had better step aside
@@ -904,7 +924,9 @@ func run_down(delta: float) -> Vector3:
 			return ram_way * 1.6
 		arena.later.push_front([e.get_instance_id(), "launch", [ram_way + (e.position - me.position).normalized() * 0.5, 21.0]])
 	bursts()
-	if me.is_on_wall() and me.get_wall_normal().dot(ram_way) < -0.6: # that was a wall that stays: the edge of the tower, or beside the stairs
+	if over.how or over.dashes(ram_way):
+		return Vector3.ZERO
+	if me.is_on_wall() and me.get_wall_normal().dot(ram_way) < -0.6: # that was a wall that stays, beside the stairs
 		ramming = 0
 		me.shake = maxf(me.shake, 1.2)
 		cab.speed.z -= 2.0
@@ -914,8 +936,8 @@ func run_down(delta: float) -> Vector3:
 		return Vector3.ZERO
 	return ram_way * lerpf(SPEED, RAM.speed, smoothstep(0, 0.3, ramming / RAM.time))
 
-# One dash goes through a wall or a doorway (the user), and the coffin always comes out on the other side. Windows stay, or a dash would end in the street, and so do the walls that carry
-# the stairs and the stands. Friends hear of the hole from `falls`.
+# One dash goes through a wall or a doorway (the user), and the coffin always comes out on the other side. The walls that carry the stairs and the stands stay. The edge
+# of the tower: `dashes` in overboard.gd. Friends hear of the hole from `falls`.
 func bursts() -> void:
 	var broke := false
 	for side: float in [-0.75, 0.0, 0.75]:
@@ -1158,8 +1180,8 @@ func move_head(delta: float, before: Vector3) -> void:
 	me.body.step(Vector3.ZERO, delta)
 	var much: float = arena.hud.movement.value
 	me.swayed = me.body.at
-	me.head.position = Vector3(0, HIP + EYES.y - sink, EYES.z) + (me.body.at + Vector3(0, sin(me.breath) * 0.004, 0)) * much
-	me.head.rotation = me.neck.at * much
+	me.head.position = Vector3(0, HIP + EYES.y - sink, EYES.z) + (me.body.at + Vector3(0, sin(me.breath) * 0.004, 0) + over.leans_out()) * much
+	me.head.rotation = (me.neck.at + over.leans(me.basis)) * much
 	me.velocity_was = me.velocity
 	me.pace = clampf(me.velocity.length() / SPEED, 0, 1)
 
@@ -1453,6 +1475,7 @@ func hit(damage: int, at: Vector3) -> void:
 	lean.speed += Vector3(-side.z, 0, side.x) * 0.8 * hard
 	if damage > 30: # a boss, or worse
 		me.velocity -= me.basis * side * 5
+		over.shoved(-(me.basis * side), arena.near(at, 3.0).any(func(e: Node3D) -> bool: return e.boss or e.giant))
 	var spot: Vector3 = me.position + me.basis * side * 0.85 + Vector3.UP * (randf_range(1.2, 2.3) if side.z > -0.5 else randf_range(1.0, 1.6))
 	var sparks = arena.burst(spot, Color("ffc060"), 16, 0.028)
 	sparks.direction = me.basis * side
@@ -1537,6 +1560,8 @@ func splat(e: Node3D) -> void:
 # The wave of a KABOOM. from: which way the wave comes from.
 func rocked(way: Vector3) -> void:
 	me.shake = 2.0
+	if over.falls():
+		return
 	dark = 0.9
 	var side: Vector3 = me.basis.inverse() * way
 	me.body.speed -= side * 1.6
@@ -1550,10 +1575,12 @@ func rocked(way: Vector3) -> void:
 		for k in 2:
 			if cracked < 4:
 				crack()
+		over.shoved(-way, true, true)
 
-func swept(_way: Vector3) -> void: # the coffin weighs four tons. If the player is inside, `rocked` does the work
+func swept(way: Vector3) -> void: # the coffin weighs four tons. If the player is inside, `rocked` does the work
 	if mood == "open":
 		lean.speed += Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+		over.shoved(way, true, true)
 
 func complain(delta: float) -> void:
 	if mood == "worn" and left <= 0:
@@ -1666,7 +1693,7 @@ func move_arms(delta: float) -> void:
 	lag.step(Vector3.ZERO, delta, 1.0 + 0.5 * float(flash > 0)) # the coffin digs in to fire
 	gun_push.step(Vector3.ZERO, delta)
 	ram_push.step(Vector3.ZERO, delta)
-	lean.step(Vector3.ZERO, delta)
+	lean.step(over.leans(me.basis), delta)
 	var eye: Vector3 = me.position + Vector3.UP * (HIP + EYES.y - 0.5)
 	var ahead: Vector3 = -me.camera.global_basis.z
 	var wall: Dictionary = arena.ray(eye, eye + ahead * 1.75, Arena.WORLD) if worn() else {}
@@ -1829,9 +1856,14 @@ func show_at(base: Vector3, between: float) -> void:
 		else:
 			me.rotation.y = from_yaw
 			me.camera.rotation.x = lerpf(from_pitch, 0, smoothstep(0, LEAVE.steps, now))
+	if over.falls():
+		over.poses(between)
 	var eyes: Transform3D = me.camera.global_transform.orthonormalized()
 	var stands := position if mood != "worn" and mood != "critical" else base
-	pose(stands, between, eyes if worn() else Transform3D(Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, -0.85), stands + Vector3.UP * (HIP - sink) + Basis(Vector3.UP, facing) * EYES))
+	if over.falls():
+		over.shows_coffin(between)
+	else:
+		pose(stands, between, eyes if worn() else Transform3D(Basis(Vector3.UP, facing) * Basis(Vector3.RIGHT, -0.85), stands + Vector3.UP * (HIP - sink) + Basis(Vector3.UP, facing) * EYES))
 	cabin.transform = cab_was.interpolate_with(cab_now, between)
 	show_gauges()
 	# The player's own hands, on the coffin's levers. The player's arms hang from the player's shoulders as always (limbs.gd).
@@ -1850,6 +1882,8 @@ func show_at(base: Vector3, between: float) -> void:
 			h.position.y -= 0.6 * smoothstep(0.0, 0.3, t)
 		h.position += me.limbs.short_of(side, h.transform * h.get_child(0).get_meta("wrist"))
 	me.limbs.show_arms()
+	if over.falls():
+		over.shows_cabin(get_process_delta_time())
 	headlamp.light_energy = 0.0 if not worn() or dark > 0 else 2.4
 	if worn():
 		var from_here: Vector3 = eyes.origin

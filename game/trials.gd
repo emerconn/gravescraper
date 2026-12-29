@@ -12,6 +12,8 @@ const ALL := [
 	[0, "TODAY", "The gun on the bench", "god;money 90000;floor 2;give rifle;clear;wait 4;go gunsmith", 0, "Put on parts one after the other. The gun lies still, goes through no wood and hides no price. Names and prices are there all at once."],
 	[0, "TODAY", "The flashlight and the barrel", "god;floor 2;calm;give rifle;give torch", 0, "Aim left and right along a wall. The barrel's shadow is soft and stands still in the beam."],
 	[0, "TODAY", "The axe on the floor", "god;floor 2;give rifle;carry axe", 0, "Knock the executioner down with V or a blast, and pull the axe out with F while the executioner lies there or gets up."],
+	[0, "TODAY", "The coffin off the tower", "floor 4;calm;ride;wait 6;edge", 0, "Walk on where the parapet is gone. First the coffin teeters: S saves you. Then the fall, and the street. Heavy enough, and does the end feel like tons of steel?"],
+	[0, "TODAY", "Out of the falling coffin", "give hook;floor 4;calm;ride;wait 6;edge", 0, "Walk off the tower with the hook. F kicks the door open, and F when the claw glints brings you back up. Is there enough time?"],
 	[0, "TODAY", "The coffin through a wall", "god;floor 2;calm;give mech", 0, "Get into the iron coffin and dash with C at a wall. One dash, and the coffin is on the other side."],
 	[0, "TODAY", "Aiming with the bow", "god;ammo;floor 2;give bow;give laser;spawn walker 4", 0, "Draw with everything on the bow. The bow no longer hides the target, and the red dot lies on the crosshair."],
 	[0, "TODAY", "Sights without anything in the way", "god;ammo;floor 2;give nail_gun;spawn walker 4", 0, "The air tank sits behind the nail gun now. Look through the sights with every part of every gun."],

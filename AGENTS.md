@@ -140,7 +140,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **attachments**: `fits` `sets` `extras` `torch` `bench` `rack` `smith` `ice` `lob`
 - **shops**: money, coffins. `shop` `yard` `perks` `soda` `target` `gunrack`
 - **pockets**: drones, Judgement, Apache. `kit` `quad` `dart` `pit` `judge` `gunship` `flare`
-- **mech**: `mech` `mech_look` `vise` `pane`
+- **mech**: `mech` `mech_look` `vise` `pane` `overboard`
 
 **Floors**
 - **floors**: the loop, building, `arena`. `arena` `mason` `builder` `ways`

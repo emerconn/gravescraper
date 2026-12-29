@@ -139,6 +139,7 @@ var under := "" # "deck": a walkway, "floor": the next floor down, through a sha
 var under_at := Vector3.INF # the place on the edge that `under` was asked for
 var chosen := false # the player let go on purpose
 var lands := false # and is on the way down
+var falls_long: float = TIMES.falls # seconds of the short fall, with friends
 var higher := 0.0 # metres that the player flies higher over the edge than after a swing, on the rope of the hook (hook.gd)
 var falls_for := 0.0 # seconds since then
 var levels := 0.0 # seconds in which your eyes come up again after that
@@ -402,6 +403,8 @@ func offers() -> String:
 
 # A blow hits the player near an edge: a blast, the wind of a KABOOM, a friend. Returns whether the blow takes the player over the edge.
 func shoved(way: Vector3, what := "blow", near := 1.5) -> bool:
+	if me.suit and what == "blow":
+		return me.suit.over.shoved(way, true)
 	if how or me.suit or me.down or me.arena.over or steady > 0:
 		return false
 	var e := find(me.position, way, near)
@@ -1104,6 +1107,8 @@ func lets_go() -> void:
 	pitch_left = clampf(1.15 - me.camera.rotation.x, -0.2, 2.0)
 	yaw_left = 0.0
 	turned = 0.0
+	falls_long = TIMES.falls
+	me.hook.spare = 0.0
 	me.hook.begins()
 	crumbs(top(s), 30, off, 2.5)
 	arena.play("glove_off", null, 1.15)
@@ -1113,6 +1118,23 @@ func lets_go() -> void:
 	if not friends() and me.health <= FELL and not me.god and not arena.collapse: # what becomes of you there is up to the tower (collapse.gd)
 		me.health = 0
 		me.done_for(inside(s)) # and you fall on, all the way (grave.gd)
+
+# Out of the iron coffin, which falls past that edge (overboard.gd): the player falls on alone, from there and that fast. Only the hook saves the player now.
+func comes_out(e: Dictionary, here: Vector3, fast: Vector3) -> void:
+	goes(e, "coffin")
+	var long: bool = me.last.falls_from(self)
+	how = "falls"
+	t = 0.0
+	eyes = here
+	eyes_was = here
+	from = here
+	pitch_left = clampf(0.5 - me.camera.rotation.x, -1.0, 1.0)
+	yaw_left = 0.0
+	turned = 0.0
+	falls_long = TIMES.falls + 1.6 # time for two chances, with friends too
+	if long:
+		me.last.speed = fast
+	me.hook.begins()
 
 func friends() -> bool:
 	return arena.coop != null and not arena.coop.net.others().is_empty()
@@ -1125,17 +1147,23 @@ func fall(delta: float) -> void:
 		return
 	me.safe = maxf(me.safe, 0.5)
 	var gone := smoothstep(0, 1.4, t)
-	eyes = from + off * (0.9 * gone + 1.1 * t) + Vector3.DOWN * minf(8.5 * t * t, 29)
+	eyes = from + off * (0.9 * gone + 1.1 * t) + Vector3.DOWN * (minf(8.5 * t * t, 29) + 18 * maxf(t - TIMES.falls, 0))
 	roll = 0.4 * gone * spins
 	struggles = 1.0
 	if t > 0.5 and t - delta <= 0.5: # the hand gets smaller, and then the player turns over and sees the street coming
 		yaw_left = angle_difference(me.rotation.y, atan2(-off.x, -off.z)) + spins * 0.4
 		pitch_left = -1.12 - me.camera.rotation.x
 		turned = 0.0
-	me.fall.lids = 1 - smoothstep(TIMES.falls - 0.35, TIMES.falls - 0.08, t) if not arena.over else 1.0
-	if t < TIMES.falls or arena.over:
+	me.fall.lids = 1 - smoothstep(falls_long - 0.35, falls_long - 0.08, t) if not arena.over else 1.0
+	if t < falls_long or arena.over:
 		return
-	var left: int = me.health if me.god else me.health - FELL
+	wakes(me.health if me.god else 0 if me.last.cast_off else me.health - FELL)
+
+# The fall is over, and the player comes to by the stairs.
+func wakes(left: int) -> void:
+	if me.last.how == "falls":
+		me.last.hauled_out()
+	me.last.cast_off = false
 	ends()
 	me.position = arena.by_stairs(0, 1.5) + Vector3.UP * (arena.level.position.y + 0.05)
 	me.fall.comes_to()

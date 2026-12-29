@@ -953,6 +953,7 @@ func hear(from: int, what: String, v: Array) -> void:
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.rig and arena.rig.derrick:
 				arena.rig.derrick.blows(true)
 		"pit": hear_pit(v)
+		"gap": hear_gap(v)
 		"shell": hear_shell(v)
 		"plunge": hear_plunge(v)
 		"smash": hear_smash(v)
@@ -1234,6 +1235,11 @@ func hear_pit(v: Array) -> void:
 		hole.position = v[0] # first, because the pit opens at once
 		hole.rotation.y = v[1]
 		arena.game.add_child(hole)
+
+# A friend's iron coffin has gone through the parapet there.
+func hear_gap(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT]) and v[0] == arena.wave and v[2] > 0.5 and v[2] < 6:
+		arena.only_here(arena.Holes.Wreck.gap.bind(arena, v[1], v[2]))
 
 func hear_shell(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]): # not one that you've left

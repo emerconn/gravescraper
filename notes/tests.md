@@ -66,7 +66,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_fps.gd` | What the KABOOM does to everyone. The skyscraper that falls |
 | `bot` | `test_fps.gd` | A bot clears and climbs three floors |
-| `ledge`, `ledge2`, `hook` | `test_edge.gd`, `test_hook.gd` | Going over the edge and hanging there. The zipline hook |
+| `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Hanging from the edge. The hook. The coffin falls off |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
 | `hand`, `hand2`, `arm`, `staff`, `ride` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
@@ -84,7 +84,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
 | `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Known floors |
 | `tower` | `test_tower.gd` | A phone plays against the player |
-| `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar in the air. Work on other threads. No enemy stays where nobody finds the enemy |
+| `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar. Work on other threads. No enemy gets lost |
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts and is there, a third in each ([trials](trials.md)) |
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Every setting and menu page |
 | `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` has found so far |

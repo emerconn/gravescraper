@@ -34,6 +34,7 @@ var has := false # whether the player has a hook. One, never two
 var mood := ""
 var t := 0.0
 var helped := false # whether the hook still counts in this fall
+var spare := 0.0 # metres of rope more, when the fall began further down (overboard.gd)
 var left := 0.0 # seconds until the moment
 var up := 0.0 # how far up the fist is, 0-1
 var loose := 1.0 # how much the launcher sways, 0-1
@@ -114,8 +115,8 @@ func hand_free() -> bool:
 # Seconds until the rope is too short, or the fall is over.
 func time_left() -> float:
 	if me.last.how != "falls": # the short fall, with friends
-		return me.edge.TIMES.falls - 0.55 - me.edge.t
-	var rope_left: float = (ROPE - (me.edge.top(me.edge.s).y - me.edge.eyes.y)) / maxf(-me.last.speed.y, 1.0)
+		return me.edge.falls_long - 0.55 - me.edge.t
+	var rope_left: float = (ROPE + spare - (me.edge.top(me.edge.s).y - me.edge.eyes.y)) / maxf(-me.last.speed.y, 1.0)
 	return minf(rope_left, me.last.UNSEEN - me.last.t) if me.last.no_window() else rope_left
 
 # Whether F would get the player back up now.
@@ -284,6 +285,7 @@ func arrives() -> void:
 	me.limbs.lets_go()
 	if me.last.how == "falls":
 		me.last.hauled_out()
+	me.last.cast_off = false
 	e.how = "hangs"
 	e.t = 1.0
 	e.roll = 0.0

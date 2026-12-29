@@ -907,6 +907,42 @@ func flown() -> void:
 	check(p.gun.visible and not p.weapon().has("away") and p.is_on_floor() and b.global_position.distance_to(p.position) < 3 and b.guns[0].visible, "both stand on the roof with a pistol (%s and %s, around %s)" % [p.position, b.global_position, s.spot])
 	check(await until(func() -> bool: return a.wave == 1, 20), "then the first floor begins")
 	check(await until(func() -> bool: return a.arrival == null, 30), "and the helicopter is gone")
+	await off_the_tower(p, b)
+
+# The iron coffin of ONE goes through the parapet and off the tower. TWO sees the gap and the coffin all the way down, and ONE is down until TWO helps.
+func off_the_tower(p, b) -> void:
+	await all_at("before the coffin")
+	a.timer = 1e9
+	for e in get_nodes_in_group("enemies"):
+		if a.coop.mine(e):
+			e.hurt(1000000)
+	p.god = who == 1
+	var hull := func() -> float: # how deep the coffin is, as TWO sees the coffin
+		for d: Array in b.drones.values():
+			if d[1] == "mech_hull":
+				return d[0].global_position.y
+		return INF
+	if who == 0:
+		var suit = p.kit.Mech.new()
+		suit.arena = a
+		a.game.add_child(suit)
+		p.kit.flying.append(suit)
+		suit.comes_down(suit.lands_at(p.position))
+		await until(func() -> bool: return suit.mood == "open", 15)
+		suit.board()
+		check(await until(suit.worn, 20), "ONE is in the coffin")
+		check(suit.over.to_edge(), "at the edge, with the parapet gone")
+		await wait(1.0)
+		suit.over.goes(p.edge.nearest()[1], -p.basis.z * 2.4)
+		var number: int = suit.get_instance_id()
+		check(await until(func() -> bool: return not is_instance_id_valid(number), 25), "the coffin falls into the street")
+		check(p.suit == null and p.down and p.health == 0 and not a.over and a.is_roof(p.position), "and ONE is down by the stairs, and not dead (%s, %d)" % [p.down, p.health])
+	else:
+		check(await until(func() -> bool: return hull.call() < INF, 30), "TWO sees the coffin")
+		check(await until(func() -> bool: return a.level.has_meta("wrecks") and a.level.get_meta("wrecks").any(func(w: Array) -> bool: return w[0] == "gap"), 40), "the gap in the parapet is there for TWO as well")
+		check(await until(func() -> bool: return hull.call() < a.level.position.y - 30, 20), "the coffin falls past the tower for TWO as well (%.0f m)" % hull.call())
+		check(await until(func() -> bool: return b.down, 25), "and TWO sees that ONE is down")
+	await all_at("after the coffin")
 
 func climb() -> void:
 	await in_order([0, 1])

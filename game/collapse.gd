@@ -168,7 +168,9 @@ func start(from: Node3D = null) -> void:
 	for s in get_tree().get_nodes_in_group("shops"):
 		s.remove_from_group("shops")
 	arena.shop = null
-	if arena.player.suit: # you don't run in that
+	if arena.player.suit: # the player doesn't run in the coffin, nor fall in the coffin any longer
+		arena.player.suit.over.stops()
+	if arena.player.suit:
 		arena.player.suit.leave()
 	over = arena.next # the crown of the tower is the first to come
 	arena.next = null

@@ -40,7 +40,7 @@ static func hurts(arena: Node3D, from: Vector3) -> void:
 # The player is down, or dead.
 static func falls(arena: Node3D) -> void:
 	var p = arena.player
-	var how := BURIED if arena.collapse and arena.collapse.how == "buried" else EDGE if p.edge.how == "falls" or p.last.how == "falls" else hit_by
+	var how := BURIED if arena.collapse and arena.collapse.how == "buried" else EDGE if p.edge.how == "falls" or p.last.how == "falls" or p.suit and p.suit.over.falls() else hit_by
 	death = maxi(death, how if not arena.collapse or arena.collapse.how != "out" else 0)
 
 static func ends(arena: Node3D) -> void:
