@@ -19,6 +19,7 @@ var arena: Node3D
 var on := -1 # which rope
 var zombie: Node3D
 var since := 0.0
+var shine := OmniLight3D.new() # on the zombie, from the side of the player's eyes, or the zombie is a dark thing before a dark street
 var hits := 0
 var jerk := 0.0
 var falls := false
@@ -33,6 +34,11 @@ func _init(of: Node3D) -> void:
 	top_level = true
 
 func _ready() -> void:
+	shine.light_color = Color("ffd9ae")
+	shine.omni_range = 3.2
+	shine.light_energy = 0.0
+	shine.add_to_group("bare")
+	add_child(shine)
 	var lobby: Node3D = arrival.lobby_of()
 	for id: int in lobby.pretends if lobby else []:
 		var one := Sitter.new(id, false)
@@ -161,6 +167,10 @@ func _process(delta: float) -> void:
 			one.step(delta)
 	if zombie and on >= 0:
 		hangs(u, delta)
+		shine.light_energy = 1.5 * smoothstep(0, CLIMBS, since)
+		shine.global_position = middle() + (arrival.me.camera.global_position - middle()).limit_length(0.9)
+	else:
+		shine.light_energy = 0.0
 
 # Both hands around the ankle, the legs in the wind, and the mouth at the boot.
 func hangs(u: float, delta: float) -> void:
