@@ -21,6 +21,7 @@ Everything mirrored is really there (the user, 2026-12-27: the reflection "isnt 
 - **Everything beyond the edge of the view** (`beyond`: the towers with the real windows, the steel overhead, the walls): six pictures from where the player is, one side in each frame, `SIDE` dots wide. New pictures come when the player has walked `WALKED` metres and every `EVERY` seconds, so lamps that go out and a burning city show up.
 - **Enemies and what the player holds are left out of the six pictures** (`cull_mask`), or both would stand still in every puddle.
 - **The engine's camera numbers are turned already** (`get_cam_projection`): upside down, and the depth goes from 1 to 0. With the numbers from the handbook every distance came out as 0, and no puddle mirrored anything, and only a look at the picture showed that.
+- **Whatever else works on the finished picture** goes through `works` in `mirror.gd`: the photographs, and last the limit for flashes ([settings](settings.md)). The engine has one list for all.
 
 ## Where the world mirrors (paint.gd)
 

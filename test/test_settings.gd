@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters", "wide_view"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters", "wide_view"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -64,6 +64,12 @@ func every_page() -> void:
 	for name: String in g.pages.names:
 		g.pages.opens(name)
 		g.react(0.016)
+		var bare := 0 # red lines without words, while the page turns over
+		for k in 30:
+			g.pages.step(0.016)
+			g.react(0.016)
+			bare += g.spots.filter(func(s: Dictionary) -> bool: return s.has("line") and s.line.visible and not s.name.text).size()
+		check(bare == 0, "no line without words on %s while the page turns over (%d)" % [name, bare])
 		for k in 100:
 			g.pages.step(0.016)
 		var there: Array = g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.name.text)
@@ -140,6 +146,69 @@ func changed_keys() -> void:
 	check(Keys.usual, "keys that make no sense are the keys of the first day")
 	a.free()
 
+# Every action on a mouse button, the wheel, an arrow, Shift, Ctrl, Tab, Enter and the number pad: the engine hears the new key, and the plate and the name of the action have room beside each other.
+func every_key() -> void:
+	var a: Node3D = await new_game()
+	a.hud.lie_down()
+	var g = a.hud.grave
+	g.open("pause")
+	g.pages.opens("CONTROLS")
+	g.react(0.016)
+	var deaf := []
+	var wide := []
+	for code: int in [-MOUSE_BUTTON_MIDDLE, -MOUSE_BUTTON_XBUTTON2, -MOUSE_BUTTON_WHEEL_DOWN, KEY_UP, KEY_RIGHT, KEY_CTRL, KEY_TAB, KEY_ENTER, KEY_KP_7, KEY_KP_ENTER, KEY_PAGEDOWN, KEY_T, KEY_COMMA, KEY_F5]:
+		for what: String in Keys.START:
+			var spot: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.has("plate") and s.text.call() == Keys.WHAT[what])[0]
+			spot.use.call()
+			g._input(key(code))
+			g.react(0.016)
+			Keys.bind_all()
+			if not InputMap.event_is_action(key(code), what) or Keys.now[what] != Keys.codes(what, code) or not spot.on.text:
+				deaf.append([what, Keys.names[what]])
+			var ends: float = (g.walls[1].affine_inverse() * spot.name.position).x + width_of(spot.name)
+			if ends > spot.at.x + 0.59:
+				wide.append([what, Keys.names[what], snappedf(ends - spot.at.x, 0.01)])
+	check(deaf.is_empty(), "every action takes every key %s" % [deaf])
+	check(wide.is_empty(), "and every key has room on the wall %s" % [wide])
+	check(Keys.clash().size() == Keys.START.size(), "everything on one key is red, and the player is locked out")
+	g._input(key(KEY_ESCAPE))
+	g.react(0.016)
+	var back: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.name.text == "START VALUES")[0]
+	back.use.call()
+	check(Keys.usual and Keys.clash().is_empty(), "and START VALUES lets the player out again")
+	Keys.change("swap", -MOUSE_BUTTON_WHEEL_UP)
+	Keys.change("melee", KEY_F)
+	Keys.change("use", KEY_V)
+	Keys.bind_all()
+	check(InputMap.event_is_action(key(-MOUSE_BUTTON_WHEEL_UP), "swap") and InputMap.event_is_action(key(-MOUSE_BUTTON_WHEEL_DOWN), "swap") and Keys.names.swap == "WHEEL", "the wheel turns both ways for the other gun")
+	check(Keys.clash().is_empty() and Keys.says("[F] Take the axe, or keep V down") == "[V] Take the axe, or keep F down", "two keys that changed places")
+	Keys.load_all()
+	check(Keys.now.swap.size() == 2 and Keys.now.use == [KEY_V], "also in the next game")
+	Keys.start_again()
+	g.pages.opens("MENU")
+	g.shut()
+	a.free()
+
+func width_of(text: Label3D) -> float:
+	return text.font.get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, text.font_size).x * text.pixel_size
+
+# A French and a German keyboard, which nobody here has: every key says what stands on the key there, in letters that the game has.
+func other_keyboards() -> void:
+	var a: Node3D = await new_game()
+	Keys.stands_in = {KEY_Q: KEY_A, KEY_W: KEY_Z, KEY_A: KEY_Q, KEY_Z: KEY_W, KEY_SEMICOLON: KEY_M, KEY_M: KEY_COMMA, KEY_2: 0xC9}
+	Keys.learn_names()
+	check(not Keys.usual and Keys.cap("WASD") == "ZQSD" and Keys.says("[A / D] Move your hand") == "[Q / D] Move your hand" and Keys.cap("Q E") == "A E" and Keys.cap("1 2") == "1 2", "a French keyboard (%s, %s, %s)" % [Keys.cap("WASD"), Keys.cap("Q E"), Keys.cap("1 2")])
+	Keys.bind_all()
+	check(InputMap.event_is_action(key(KEY_W), "forward"), "and the keys stay where the keys were")
+	Keys.stands_in = {KEY_Y: KEY_Z, KEY_Z: KEY_Y, KEY_SEMICOLON: 0xD6, KEY_APOSTROPHE: 0xC4, KEY_BRACKETLEFT: 0xDC, KEY_MINUS: 0xDF}
+	Keys.learn_names()
+	check(Keys.usual, "a German keyboard has the keys of the first day in the same places")
+	var said := [KEY_Y, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BRACKETLEFT, KEY_MINUS].map(Keys.called)
+	check(said == ["Z", "OE", "AE", "UE", "SS"], "and the letters that only Germans have can be read %s" % [said])
+	Keys.stands_in = {}
+	Keys.learn_names()
+	a.free()
+
 # No text of the game names a wrong key: with all keys changed, no text that is drawn has a key of the first day in the text any more.
 func texts_with_keys() -> void:
 	var a: Node3D = await new_game()
@@ -210,7 +279,7 @@ func packages() -> void:
 	for name: String in Settings.PACKAGES:
 		a.hud.settings.take_package(name)
 		await frames(3)
-		check(Settings.package() == name and lamp.shadow_enabled == (name != "LOW") and a.air.glow_enabled == (name != "LOW") and a.city.rain.amount == Settings.DROPS[Settings.now.rain], "%s sets everything at once" % name)
+		check(a.Mirror.Glare.calm.enabled == Settings.now.soft and Settings.package() == name and lamp.shadow_enabled == (name != "LOW") and a.air.glow_enabled == (name != "LOW") and a.city.rain.amount == Settings.DROPS[Settings.now.rain], "%s sets everything at once" % name)
 	a.hud.settings.change("rain", 0)
 	check(Settings.package() == "", "a mixture has no name")
 	a.hud.settings.take_package("BEST")

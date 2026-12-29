@@ -5,6 +5,7 @@ extends SubViewport
 # stone, and took a fifth of the graphics chip's time.
 
 const Arena := preload("res://game/arena.gd")
+const Glare := preload("res://game/glare.gd")
 const EVERY := 3.0 # seconds between two pictures of all around, because lamps go out and towers burn,
 const WALKED := 4.0 # or metres, because walls and walkways are near. Each picture costs six frames a little time
 const LOW := 0.35 # metres over the floor
@@ -114,7 +115,14 @@ func _init(from: Node3D) -> void:
 	eye.fov = 90
 	eye.cull_mask = 1 # no enemy and nothing in the player's hands, or both would stand still in every puddle
 	add_child(eye)
-	sees.compositor_effects = [seen]
+	works([])
+
+# What happens to every finished picture: the mirrors take a copy, a photograph too, and the limit for flashes comes last (glare.gd).
+func works(more: Array) -> void:
+	var all: Array[CompositorEffect] = [seen]
+	all.append_array(more)
+	all.append(Glare.calm)
+	sees.compositor_effects = all
 
 # Without the picture of what the player sees, whatever shines only mirrors the light all around, and the shader has less to do.
 func shows(on: bool) -> void:

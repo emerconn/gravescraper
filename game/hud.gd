@@ -994,14 +994,16 @@ func paint_trial() -> void:
 	var of: Array = Trials.ALL[Trials.now]
 	var at := Vector2(24, 82)
 	var lines := folded(Keys.says(of[5]), 14, 236)
-	var area := Rect2(at - Vector2(8, 20), Vector2(256, 32 + lines.size() * 17 + 28))
+	var asks: bool = trials.has_key()
+	var area := Rect2(at - Vector2(8, 20), Vector2(256, 32 + lines.size() * 17 + 28 * int(asks)))
 	strip(area, Color(INK, 0.6))
 	text(at, of[2], fitting(of[2], 236, [20, 17, 14]), AMBER, -1, plain, 0)
 	for line in lines:
 		at.y += 17
 		text(at + Vector2(0, 3), line, 14, BONE, -1, plain, 0)
 	at.y += 12
-	text(at + Vector2(key(at, "T", 14) + 8, 17), "good or bad?", 14, DIM_BONE, -1, plain, 0)
+	if asks:
+		text(at + Vector2(key(at, "T", 14) + 8, 17), "good or bad?", 14, DIM_BONE, -1, plain, 0)
 	signs.takes("trial", area)
 
 # What the player has just made, by the crosshair, all in one number that grows until the player stops for a second.

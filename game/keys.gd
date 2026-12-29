@@ -14,14 +14,16 @@ const WHAT := {forward = "forwards", left = "left", back = "back", right = "righ
 	slot1 = "gun 1", slot2 = "gun 2", kit1 = "pocket 1", kit2 = "pocket 2"}
 const FIRST_DAY := {"W": "forward", "A": "left", "S": "back", "D": "right", "SHIFT": "sprint", "SPACE": "jump", "C": "dodge", "V": "melee", "F": "use", "R": "reload", "CLICK": "shoot", "RIGHT": "aim",
 	"Q": "lean_left", "E": "lean_right", "G": "gadget", "1": "slot1", "2": "slot2", "3": "kit1", "4": "kit2"} # what a text calls a key
-const MOUSE := {-MOUSE_BUTTON_LEFT: "CLICK", -MOUSE_BUTTON_RIGHT: "RIGHT", -MOUSE_BUTTON_MIDDLE: "MIDDLE", -MOUSE_BUTTON_WHEEL_UP: "WHEEL", -MOUSE_BUTTON_WHEEL_DOWN: "WHEEL", -MOUSE_BUTTON_XBUTTON1: "MOUSE 4", -MOUSE_BUTTON_XBUTTON2: "MOUSE 5"}
+const MOUSE := {-MOUSE_BUTTON_LEFT: "CLICK", -MOUSE_BUTTON_RIGHT: "RIGHT", -MOUSE_BUTTON_MIDDLE: "MIDDLE", -MOUSE_BUTTON_WHEEL_UP: "WHEEL UP", -MOUSE_BUTTON_WHEEL_DOWN: "WHEEL DOWN", -MOUSE_BUTTON_XBUTTON1: "MOUSE 4", -MOUSE_BUTTON_XBUTTON2: "MOUSE 5"}
 const SHORT := {KEY_SPACE: "SPACE", KEY_SHIFT: "SHIFT", KEY_CTRL: "CTRL", KEY_ALT: "ALT", KEY_META: "CMD", KEY_CAPSLOCK: "CAPS", KEY_ENTER: "ENTER", KEY_KP_ENTER: "ENTER 2", KEY_BACKSPACE: "BACK", KEY_DELETE: "DEL", KEY_INSERT: "INS",
 	KEY_UP: "UP KEY", KEY_DOWN: "DOWN KEY", KEY_LEFT: "LEFT KEY", KEY_RIGHT: "RIGHT KEY", KEY_PAGEUP: "PG UP", KEY_PAGEDOWN: "PG DOWN"} # short enough for a plate of bone
+const ABROAD := {"Ä": "AE", "Ö": "OE", "Ü": "UE", "ß": "SS", "ẞ": "SS", "É": "E'", "È": "E'", "À": "A'", "Ç": "C'", "Ù": "U'", "Ñ": "N'", "Ò": "O'", "Ì": "I'", "Å": "AA", "Ø": "OE", "Æ": "AE", "Ő": "OE", "Ű": "UE", "Ş": "S'", "Ğ": "G'", "İ": "I'", "Ł": "L'", "Ż": "Z'"} # keys of other keyboards, in letters that the game has (letters.gd)
 const NEVER := [KEY_ESCAPE, KEY_QUOTELEFT, KEY_F11, KEY_F12, -MOUSE_BUTTON_WHEEL_LEFT, -MOUSE_BUTTON_WHEEL_RIGHT] # the menu, the console, and what the system wants
 const PART := "keys" # of the file
 
 static var now := {} # which keys do each action
 static var names := {} # and what the first of the keys is called
+static var stands_in := {} # tests pretend another keyboard: which letter is on which place
 static var usual := true # all keys are as on the first day, and are called the same
 static var said := {} # texts that have been put into the player's keys
 static var reads: RegEx # finds the keys in a text
@@ -32,14 +34,18 @@ static func _static_init() -> void:
 static func load_all() -> void:
 	for action: String in START:
 		var code: Variant = Settings.read(PART, action, 0)
-		now[action] = [code] if code != 0 and fits(code) else START[action].duplicate()
+		now[action] = codes(action, code) if code != 0 and fits(code) else START[action].duplicate()
 	learn_names()
 
 static func fits(code: int) -> bool:
 	return code not in NEVER and (code in MOUSE or code > 0 and OS.get_keycode_string(code) != "")
 
+# The wheel turns both ways for the other gun, whichever way the player turned the wheel when choosing.
+static func codes(action: String, code: int) -> Array:
+	return START.swap.duplicate() if action == "swap" and code in START.swap else [code]
+
 static func change(action: String, code: int) -> void:
-	now[action] = [code]
+	now[action] = codes(action, code)
 	Settings.write(PART, action, code)
 	learn_names()
 
@@ -56,7 +62,7 @@ static func learn_names() -> void:
 	names.clear()
 	said.clear()
 	for action: String in now:
-		names[action] = called(now[action][0])
+		names[action] = called(now[action][0]) if now[action] != START.swap else "WHEEL"
 	usual = FIRST_DAY.keys().all(func(token: String) -> bool: return names[FIRST_DAY[token]] == token)
 
 # What stands on that key of the player's keyboard, in letters that the game has (letters.gd).
@@ -67,7 +73,9 @@ static func called(code: int) -> String:
 		return SHORT[code]
 	if code >= KEY_0 and code <= KEY_9: # a French keyboard has & there, and everybody still says 1
 		return char(code)
-	var there := DisplayServer.keyboard_get_label_from_physical(code) if DisplayServer.get_name() != "headless" else code
+	var there: int = stands_in.get(code, code) if DisplayServer.get_name() == "headless" else DisplayServer.keyboard_get_label_from_physical(code)
+	if there > 127 and there < KEY_SPECIAL and char(there).to_upper() in ABROAD:
+		return ABROAD[char(there).to_upper()]
 	var name := OS.get_keycode_string(there if there > 32 and there < 127 or there & KEY_SPECIAL else code)
 	return {Comma = ",", Period = ".", Slash = "/", BackSlash = "\\", Semicolon = ";", Apostrophe = "'", BracketLeft = "[", BracketRight = "]", Minus = "-", Equal = "=", Plus = "+"}.get(name, name).to_upper()
 

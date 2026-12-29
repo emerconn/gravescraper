@@ -364,7 +364,7 @@ func write_walls() -> void:
 	button(-0.36, 0.67, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055, 0.14)
 	button(-0.36, 0.53, func() -> String: return "FULL SCREEN: " + ("ON" if hud.is_full() else "OFF"), func() -> void: hud.settings.change("full", 0 if hud.is_full() else 1), 0.055, 0.14)
 	if hud.trials: # where the photographs hang after a death
-		button(0.7, 0.41, func() -> String: return "THINGS TO TRY" if how not in ["death", "out"] else "", func() -> void: hud.trials.opens(), 0.066, 0.17, 1)
+		button(0.7, 0.41, func() -> String: return "THINGS TO TRY" if how not in ["death", "out"] else "", func() -> void: hud.trials.opens(-1 if hud.trials.has_key() else hud.Trials.now), 0.066, 0.17, 1)
 	pages.writes = ""
 	button(0.34, 0.39, func() -> String: return "QUIT", func() -> void: arena.quit(), 0.055, 0.14, 0)
 	pages.hang_tabs()
@@ -419,9 +419,13 @@ func cell(x: float, y: float, plate: Callable, what: Callable, use: Callable, sm
 	spots.append({wall = 1, area = Rect2(x - 0.02, y - 0.055 * small, 0.57, 0.11 * small), use = use, text = what, name = name, plate = plate, on = on, bone = bone, at = Vector2(x, y), warm = 0.0, page = pages.writes})
 	return spots[-1]
 
-# The plate is as wide as the text on the plate.
+# The plate is as wide as the text on the plate. room: how wide plate and name may be together, so a long text gets smaller letters (WHEEL DOWN on the page CONTROLS).
 func fit_plate(s: Dictionary) -> void:
-	var wide := maxf(Letters.signs.get_string_size(s.on.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * s.on.pixel_size + 0.05, 0.1)
+	var long := Letters.signs.get_string_size(s.on.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
+	if s.has("room") and s.on.text:
+		var name_long: float = Letters.signs.get_string_size(s.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * s.name.pixel_size
+		s.on.pixel_size = minf(s.name.pixel_size * 1.04, (s.room - name_long - 0.08) / long)
+	var wide := maxf(long * s.on.pixel_size + 0.05, 0.1)
 	s.bone.scale.x = wide
 	for part: Array in [[s.bone, wide / 2, 0.0], [s.on, wide / 2, 0.02], [s.name, wide + 0.03, 0.015]]:
 		part[0].position = walls[1] * Vector3(s.at.x + part[1], s.at.y, part[2])
@@ -1270,6 +1274,10 @@ func react(delta: float) -> void:
 			else:
 				s.line.scale.x = 0.55 + 0.45 * s.warm
 				s.line.visible = s.name.text != ""
+				if s.line.visible: # while a page turns over, pages.gd says what is there
+					s.line.remove_meta("bare")
+				else:
+					s.line.set_meta("bare", true)
 			continue
 		if held == s:
 			var share := clampf((there[0].x - s.x) / s.long, 0, 1)
@@ -1299,7 +1307,8 @@ func react(delta: float) -> void:
 	var goes_on: bool = arena.coop and not get_tree().paused # for the others
 	var left: int = arena.collapse.still_in_there() if arena.collapse and how in ["death", "out"] else -1
 	say("%s IS STILL IN THERE" % arena.coop.name_of(left) if left >= 0 else "CLIMB OUT" if how not in ["death", "out"] else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
-	under.text = ("click to climb. clear each floor, don't look down" if hud.Trials.now < 0 else "click to climb. T: good or bad?") if how == "menu" else "" if left >= 0 else "click to try again. T: good or bad?" if how in ["death", "out"] and hud.Trials.now >= 0 else "click" if how == "death" else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
+	var asks: bool = hud.Trials.now >= 0 and hud.trials and hud.trials.has_key() # T for the thing the player tries
+	under.text = ("click to climb. clear each floor, don't look down" if not asks else "click to climb. T: good or bad?") if how == "menu" else "" if left >= 0 else "click to try again. T: good or bad?" if how in ["death", "out"] and asks else "click" if how == "death" else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
 	if left < 0:
 		says_friends()
 	if pages.waits_for: # the line under CLIMB OUT says what the thing under the player's mouse does: a click there doesn't climb

@@ -4,6 +4,7 @@ paths:
   - "game/pages.gd"
   - "game/keys.gd"
   - "game/mixer.gd"
+  - "game/glare.gd"
   - "test/test_settings.gd"
 ---
 
@@ -19,6 +20,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 | `game/pages.gd` | The pages of the menu: the tabs, what's written on each page, and how the walls turn over. |
 | `game/keys.gd` | Which key does what, and how every text in the game names the player's own key. |
 | `game/mixer.gd` | How loud guns, enemies and surroundings are, through buses of the engine. |
+| `game/glare.gd` | Soft flashes: a limit on the finished picture, so that no place of the screen gets bright fast. |
 
 ## Add something
 
@@ -37,7 +39,8 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 
 - **`keys.gd` is the only place that knows the keys.** Scripts ask the engine for actions (`use`, `melee`), and a changed key only changes the engine's list (`bind_all`).
 - **Every text names the keys of the first day**, as before: `[F] Take the axe`, `Keep V down`, `right click`. Code that draws a text asks `Keys.says(text)`, and `hud.key` asks `Keys.cap("F")`. So nobody has to know about changed keys when writing a text, and `TEACHES` in `signs.gd` still finds the text. Translate only where the text is drawn, never twice, or two swapped keys turn back.
-- **A key goes by the place and is called by the letter there**: W is Z on a French keyboard (`called`), without the player changing anything. Numbers stay numbers.
+- **A key goes by the place and is called by the letter there**: W is Z on a French keyboard (`called`), without the player changing anything. Numbers stay numbers. Ö is OE and É is E' (`ABROAD`), because the game's letters have no others. Tests pretend a keyboard with `stands_in`.
+- **The wheel turns both ways for `swap`** (`codes`), and is WHEEL UP or WHEEL DOWN for any other action.
 - **Two actions on one key are red**, and both stay: the player decides. Esc and `` ` `` can't be given away (`NEVER`).
 - **Press once instead of holding** (aim, sprint): the key goes to an action `aim key`, and `presses` presses and lets go of `aim`.
 
@@ -57,7 +60,8 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 - **The packages** LOW to BEST (`PACKAGES`) only set the other options, so a mixture is called MY OWN.
 - **Never an option for smooth edges** (`msaa_3d`): no gain here, and a change makes the engine compile every shader again.
 - **Never an option for how many bodies stay:** necromancers raise the bodies, so the number belongs to the rules. BLOOD AND DUST only changes how many blocks a burst has (`some`).
-- **Flashes** (`flashes`): whatever flares up multiplies the light by that number. Lightning has one stroke then, and never the stark picture.
+- **Soft flashes** (`glare.gd`): no place of the screen gets brighter faster than about three times a second, whatever flashes, so a new light needs nothing. Before that limit only the lamps were weaker (`flashes`), and explosions, generators and the climber still made 6 to 9 flashes a second (counted in rows of frames, 80 by 45 places, a flash is a tenth of white up and down). Now 3 at most. What still changes comes from the view: SHAKING.
+- **The limit sees the picture before the exposure and the film**, so nothing may brighten the picture there while `soft` is on (`apply` in `city.gd`, `shine` in `bolt.gd`).
 - **Colours** (`tell`): friends, prices and the arrow to a friend. Acid stays green, because acid glows and blood is dark.
 - **The field of view** (`fov` in `player.gd`): the gun is made as much bigger or smaller as the view (`zoom`), so gun, hands and sights look the same from 60 to 110 degrees. When `zoom` once counted from the player's own view, the arms covered the sights at 110. While aiming the view is that of the sight, whatever the player has set.
 

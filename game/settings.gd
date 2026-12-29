@@ -31,7 +31,7 @@ const ALL := {
 	enemies = ["sound", 1.0, Vector3(0, 1, 0.05)],
 	around = ["sound", 1.0, Vector3(0, 1, 0.05)],
 	hush = ["sound", true, [true, false]], # quiet while the player is in another app
-	screen = ["video", 0, [0, 1, 2, 3, 4, 5, 6, 7]], # the first is 0
+	screen = ["video", -1, [-1, 0, 1, 2, 3, 4, 5, 6, 7]], # the first is 0, and -1 is wherever the system opens the game
 	size = ["video", 0, [0, 1, 2, 3, 4, 5, 6]], # of the window, one of SIZES
 }
 const SIZES := [Vector2i(1440, 900), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440)]
@@ -127,7 +127,7 @@ static func tell(color: String) -> String:
 	return TELLS[now.colours].get(color, color)
 
 func _ready() -> void:
-	for what: String in ["letters", "fog", "mirrors", "rain", "glow"]:
+	for what: String in ["letters", "fog", "mirrors", "rain", "glow", "soft"]:
 		if now[what] != ALL[what][1]:
 			does(what)
 	for what: String in Mixer.GROUPS:
@@ -136,7 +136,7 @@ func _ready() -> void:
 		return
 	for what: String in ["rhythm", "limit"]:
 		does(what)
-	if now.full != mode() or now.full == 0 and now.size > 0 or now.screen != arena.get_window().current_screen and now.screen > 0:
+	if now.full != mode() or now.full == 0 and now.size > 0 or goes_to() != arena.get_window().current_screen:
 		does("full")
 
 func change(what: String, to: Variant) -> void:
@@ -166,7 +166,7 @@ func slider(what: String) -> HSlider:
 # The next thing on the list, for a button.
 func turn(what: String) -> void:
 	var may: Array = choices(what)
-	change(what, may[(may.find(now[what]) + 1) % may.size()])
+	change(what, may[(may.find(now[what] if what != "screen" else arena.get_window().current_screen) + 1) % may.size()])
 
 # What makes sense on this computer.
 func choices(what: String) -> Array:
@@ -195,6 +195,7 @@ func does(what: String) -> void:
 			RenderingServer.environment_set_volumetric_fog_volume_size(64 if now.fog == 2 else 40, 64 if now.fog == 2 else 40)
 		"mirrors": arena.mirror.shows(now.mirrors > 0)
 		"rain": arena.city.rain.amount = DROPS[now.rain]
+		"soft": arena.Mirror.Glare.calm.enabled = now.soft
 		"glow": arena.air.glow_enabled = now.glow > 0
 		"letters":
 			arena.get_window().content_scale_factor = now.letters
@@ -207,9 +208,13 @@ func does(what: String) -> void:
 func mode() -> int:
 	return {Window.MODE_FULLSCREEN: 1, Window.MODE_EXCLUSIVE_FULLSCREEN: 2}.get(arena.get_window().mode, 0)
 
+# The screen the player has chosen, or the screen the game is on when that one is gone.
+func goes_to() -> int:
+	return now.screen if now.screen in range(DisplayServer.get_screen_count()) else arena.get_window().current_screen
+
 func fits_screen() -> void:
 	var window := arena.get_window()
-	var on: int = mini(now.screen, DisplayServer.get_screen_count() - 1)
+	var on := goes_to()
 	if window.current_screen != on: # a window that fills one screen can't move to another
 		window.mode = Window.MODE_WINDOWED
 		window.current_screen = on

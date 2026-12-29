@@ -134,7 +134,7 @@ func step(delta: float) -> void:
 		if n.has_meta("moves"): # grave.gd turns the knob of a slider in every frame
 			n.visible = s >= 1
 			continue
-		n.visible = s > 0
+		n.visible = s > 0 and not n.has_meta("bare")
 		n.basis = (n.get_meta("flat") * Basis(Vector3.RIGHT, -PI / 2 * pow(1 - s, 2))).scaled_local(n.scale)
 		if was <= from and turned > from and randf() < 0.4:
 			grave.crumble(1, 0.5)
@@ -189,7 +189,7 @@ func write_graphics() -> void:
 	choice(1, "limit", "FRAME LIMIT", func(n: int) -> String: return str(n) if n else "NONE", "Fewer frames keep the computer cool and quiet")
 	choice(2, "gives", "LESS SHARP WHEN SLOW", ON, "On: the game takes away lines for a moment when frames come late")
 	choice(3, "full", "SCREEN", ["WINDOW", "BORDERLESS", "FULL"], "Borderless: other apps come up fast. Full: only the game")
-	button(4, func() -> String: return "ON SCREEN %d OF %d" % [mini(Settings.now.screen + 1, DisplayServer.get_screen_count()), DisplayServer.get_screen_count()] if DisplayServer.get_screen_count() > 1 else "", func() -> void: settings.turn("screen"))
+	button(4, func() -> String: return "ON SCREEN %d OF %d" % [grave.get_window().current_screen + 1, DisplayServer.get_screen_count()] if DisplayServer.get_screen_count() > 1 else "", func() -> void: settings.turn("screen"))
 	button(5, func() -> String: return "WINDOW: %d X %d" % [settings.SIZES[Settings.now.size].x, settings.SIZES[Settings.now.size].y] if Settings.now.full == 0 else "", func() -> void: settings.turn("size"))
 	var six := [["shadows", "SHADOWS", "Of the lamps. The moon always throws shadows"], ["fog", "FOG", "The haze between the player and the city"], ["mirrors", "MIRRORS", "Puddles and steel show lamps and enemies, or only the light around"],
 		["rain", "RAIN", "How many drops fall"], ["glow", "GLOW", "The halo of lamps and eyes"], ["mess", "BLOOD AND DUST", "How many blocks fly and stay"]]
@@ -218,6 +218,7 @@ func write_controls() -> void:
 		line += 1 if i % 4 == 0 else 0
 		var of: String = all[i]
 		var spot: Dictionary = grave.cell(-1.16 + i % 4 * 0.59, 0.805 - i / 4 * 0.088, func() -> String: return Keys.names[of] if waits_for != of else "?" if fmod(grave.clock, 0.5) < 0.3 else " ", func() -> String: return Keys.WHAT[of], func() -> void: waits_for = of if waits_for != of else "", 0.82)
+		spot.room = 0.57
 		spot.red = func() -> bool: return waits_for == of or of in clash
 		says("Click to change the key. Red: two actions share a key", spot)
 

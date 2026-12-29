@@ -29,7 +29,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var typing := entry != null and is_instance_valid(entry) and entry.has_focus()
 	if not visible:
-		if event.keycode != KEY_T or not arena.loaded or Keys.now.values().any(func(codes: Array) -> bool: return KEY_T in codes): # the player has given T away
+		if event.keycode != KEY_T or not arena.loaded or not has_key() or arena.hud.grave.pages.waits_for:
 			return
 		opens(Trials.now)
 	elif event.keycode == KEY_ESCAPE:
@@ -43,6 +43,10 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+# Whether T still opens the page. The player may have given T to an action, and THINGS TO TRY in the grave opens the page as well.
+static func has_key() -> bool:
+	return not Keys.now.values().any(func(codes: Array) -> bool: return KEY_T in codes)
 
 # i: the card of that thing, or -1 for the list.
 func opens(i := -1) -> void:
