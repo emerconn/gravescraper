@@ -307,8 +307,14 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 func keeps_on(e: CharacterBody3D, want: Vector3) -> Vector3:
 	var high := e.position.y - global_position.y
 	var level := roundi(high / HIGH)
+	if level == 0 or absf(high - level * HIGH) > 0.5:
+		return want
+	var x := fposmod(e.position.x, Arena.CELL)
+	var z := fposmod(e.position.z, Arena.CELL)
+	if minf(minf(x, z), Arena.CELL - maxf(x, z)) >= KEEPS: # in the middle, as nearly always
+		return want
 	var at := Vector2i(floori(e.position.x / Arena.CELL), floori(e.position.z / Arena.CELL))
-	if level == 0 or absf(high - level * HIGH) > 0.5 or Vector3i(at.x, level, at.y) not in rig.decks:
+	if Vector3i(at.x, level, at.y) not in rig.decks:
 		return want
 	for i in 2:
 		for way: int in [-1, 1]:
