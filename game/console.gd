@@ -416,6 +416,13 @@ func do_bridge() -> String:
 		return "The bridge is down already"
 	if bridge.t < 0:
 		bridge.begins()
+		for far: float in [11, 9, 7, 5]: # in front of the tower, and looking up
+			var at: Vector3 = bridge.middle() - bridge.out * far
+			if arena.map.get(arena.cell_of(at), " ") == "." and not arena.grid.is_point_solid(arena.cell_of(at)):
+				arena.player.position = at + Vector3.UP * 0.05
+				arena.player.rotation.y = atan2(-bridge.out.x, -bridge.out.z)
+				arena.player.camera.rotation.x = 0.25
+				break
 		return "Floor %d. The tower next door falls in %d seconds" % [n, int(bridge.SLAMS)]
 	bridge.gives()
 	return "Get off the bridge"

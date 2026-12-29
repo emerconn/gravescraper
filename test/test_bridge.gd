@@ -24,6 +24,7 @@ func up_to(a, tower: int) -> Node3D:
 	a.tower_seed = tower
 	a.city.move_to_friends()
 	a.go_to_floor(a.Goals.Bridge.floor_of(tower))
+	a.rare.clear() # a flock of crows at the start keeps the tower standing until the crows are dead
 	await frames(3)
 	a.player.god = true
 	return a.goal.bridge
