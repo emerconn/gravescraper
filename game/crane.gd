@@ -1138,6 +1138,15 @@ func shove_along(l: Dictionary, delta: float) -> void:
 		arena.play("splinter", at, 0.7)
 		body.queue_free()
 
+# A sliding pile weighs half a ton, and presses zombies right through the invisible fence at the edge. Without the player's doing no zombie goes over.
+func keeps_in(e: Node3D) -> void:
+	var floor_at: Vector3 = get_parent().position
+	var inside := deck.grow(-0.35)
+	var at := Vector2(e.position.x - floor_at.x, e.position.z - floor_at.z)
+	if not inside.has_point(at) and absf(e.position.y - floor_at.y) < 0.6:
+		at = at.clamp(inside.position, inside.end - Vector2.ONE * 0.01)
+		e.position = Vector3(at.x + floor_at.x, floor_at.y + 0.02, at.y + floor_at.z)
+
 # --- How the zombies get to the player ---
 
 # Out here no zombie comes up out of the earth. Zombies that were on the crane come down the chains, hand over hand, and the crane drops a zombie on the player

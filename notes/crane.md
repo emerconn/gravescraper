@@ -21,7 +21,7 @@ How the floor leans, who slides and how the player holds on is in [lean](lean.md
 
 ## The rules here
 
-- **Nobody goes over the edge without the player**, or the floor empties without a fight: only while a corner is down (`falling`) the edge lets people out (`pours_out` in `lean.gd`), and only then anybody slides limp.
+- **Nobody goes over the edge without the player**, or the floor empties without a fight: only while a corner is down (`falling`) the edge lets people out (`pours_out` in `lean.gd`), and only then anybody slides limp. Sliding piles press zombies through the invisible fence, so `keeps_in` puts such a zombie back on the deck (2026-12-29, one fight in some 60).
 - **No stray shot may wear down a chain**: only what the player aims (`chain` in `hits_wall` in `arena.gd`), never a shot of a drone or the Apache.
 - **Ask `arena.is_cleared()`** whether the fight is over, not `arena.next`: `next` is still null until the floor is home.
 - **A post on the corner between four cells is in the way of a diagonal step**, and enemies stood head-on against such a post for ever. So `path` in `arena.gd` goes round every corner in `corners`, past the side without fire and without the block of a chain. A new thin thing on a corner needs a line there.

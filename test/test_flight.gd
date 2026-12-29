@@ -7,7 +7,7 @@ func _initialize() -> void:
 	a.timer = INF
 	clear(a)
 	var began := Time.get_ticks_msec()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["kicking", "onto_enemies", "off_the_side", "hanging_there", "being_thrown", "over_edge", "in_the_middle", "with_captive", "sawed", "up_there", "fair", "seen", "with_boots", "anywhere", "killed"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["kicking", "onto_enemies", "off_the_side", "hanging_there", "being_thrown", "over_edge", "in_the_middle", "with_captive", "sawed", "up_there", "fair", "seen", "with_boots", "onto_a_wall", "anywhere", "killed"]:
 		await call(part, a, a.player)
 		print("TIME ", part, " ", (Time.get_ticks_msec() - began) / 1000)
 	a.free()
@@ -696,6 +696,45 @@ func with_boots(a, p) -> void:
 	check(brute.kneeling < 0.1 and brute.wild < 0.1, "and gets up again")
 	clear(a)
 
+# On top of a railing, a wall or a pile nobody can stay. The player slips off and never hangs in the air there: on the railing of a shaft the player once flew against the
+# same railing for ever.
+func onto_a_wall(a, p) -> void:
+	var wrong := []
+	var tops := {rail = 0, shaft = 0, wall = 0}
+	for n: int in [4, 8, 14]:
+		a.go_to_floor(n)
+		await frames(4)
+		clear(a)
+		var spots := []
+		for c: Vector2i in a.map:
+			if a.map[c] in "#c":
+				spots.append(["wall", a.cell_center(c.x, c.y)])
+			elif a.map[c] == ".":
+				for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					if a.rig and a.map.get(c + way, " ") == " ":
+						for far: float in [0.96, 1.2, 1.42]: # and just beyond the rim, over the shaft
+							for along: float in [-0.7, 0.0, 0.7]:
+								spots.append(["rail" if far < 1 else "shaft", a.cell_center(c.x, c.y) + Vector3(way.x, 0, way.y) * far + Vector3(way.y, 0, way.x) * along])
+		var had := {rail = 0, shaft = 0, wall = 0}
+		for s: Array in spots:
+			var foot: Vector3 = s[1] + Vector3.UP * a.floor_y(n)
+			var top: Dictionary = a.ray(foot + Vector3.UP * 4, foot, a.SOLID)
+			if not top or top.position.y < foot.y + 0.8 or top.position.y > foot.y + 3.5 or had[s[0]] > 7:
+				continue
+			had[s[0]] += 1
+			tops[s[0]] += 1
+			you(a, p, top.position + Vector3.UP * 2.0)
+			p.flight.lifted(-1, p.position + Vector3.UP)
+			await frames(2)
+			p.position = top.position + Vector3.UP * 2.0
+			p.flight.thrown([top.position + Vector3.UP * 0.6], true, p.position + Vector3.UP)
+			var went := await flown(p, 7.0)
+			if p.flight.how:
+				wrong.append([n, s[0], p.flight.how, p.position - foot, p.velocity, went[2]])
+				p.flight.ends()
+			p.edge.ends()
+	check(tops.rail > 5 and tops.wall > 9 and wrong.is_empty(), "thrown onto the top of a railing, a wall or a pile you slip off, and never hang in the air there (%s) %s" % [tops, wrong.slice(0, 6)])
+
 # From everywhere, in every direction, by yourself and by a friend. You're always somewhere you can be.
 func anywhere(a, p) -> void:
 	var said := {}
@@ -749,7 +788,7 @@ func anywhere(a, p) -> void:
 			var high: float = p.position.y - a.floor_y(n)
 			var ok: bool = ends != "?" and not inside and p.collision_mask == p.MEETS and (a.rig and [Vector3.ZERO, Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.4), Vector3(0, 0, -0.4)].any(func(o: Vector3) -> bool: return a.rig.holds(p.position + o)) or a.map[cell] not in " #" and high > -0.2 and high < 1.8)
 			if not ok and not (ends != "feet" and high > -0.2 and high < 1.8): # hanging there you have no body up here
-				wrong.append("floor %d (%s), %s from %s: %s at %s (%s), %.1f m high%s %s %.1f s" % [n, kind, how, from, ends, p.position, a.map[cell], high, ", inside something" if inside else "", [p.flight.how, p.fall.how, p.velocity], went[2]])
+				wrong.append("floor %d (%s), %s from %s: %s at %s (%s), %.1f m high%s %s %.1f s" % [n, kind, how, from, ends, p.position, a.map[cell], high, ", inside something" if inside else "", [p.flight.how, p.fall.how, p.velocity, a.next, a.ray(p.position + Vector3.UP * 0.3, p.position + Vector3.DOWN * 0.4, a.SOLID).get("collider")], went[2]])
 	check(wrong.is_empty(), "from everywhere and in every direction you end up on your feet, hanging or falling %s %s" % [said, wrong.size()])
 	for w: String in wrong.slice(0, 12):
 		print("  FAIL ", w)

@@ -236,6 +236,8 @@ func pours_out() -> bool:
 func carries(e: Node3D, delta: float) -> bool:
 	if e.boss or e.rising > 0 or e.kind in ["crow", "leech", "floater"] or e.kind == "gargoyle" and e.mood != "ground":
 		return false
+	if arena.crane and e.collision_mask & Arena.FENCE and not pours_out():
+		arena.crane.keeps_in(e)
 	if e.frozen > 0:
 		if far > BODIES: # like a curling stone
 			e.slide(way)

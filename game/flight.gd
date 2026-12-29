@@ -577,6 +577,8 @@ func crash(at: Vector3, normal: Vector3) -> void:
 			goes_on(way * FLAT * 5)
 		elif stands_well():
 			lands()
+		else: # the boots slip (`stands_well`), or the player would fly against the same railing for ever
+			goes_on(me.velocity)
 		return
 	me.body.speed += me.basis.inverse() * way * 3.0
 	me.neck.speed += Vector3(-2.6, 0, randf_range(-1.5, 1.5))

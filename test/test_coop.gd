@@ -3253,8 +3253,8 @@ func heirs() -> void:
 	await wait(1.5)
 	var halves := {} # by number, because a half that sinks into the grave is out here and in the grave for a moment
 	for x in r.strays:
-		if x.gait == "trunk":
-			halves[x.id] = x.mood
+		if x.id & 63 == 0: # a chest, whether the arm is still on the chest or not
+			halves[x.id] = [x.gait, x.mood]
 	for grave_part: Dictionary in r.inside:
 		if grave_part.id > 0 and grave_part.id & 63 == 0:
 			halves[grave_part.id] = "in the grave"
