@@ -7377,8 +7377,13 @@ func railings() -> void:
 		said.held = held.size()
 		said.over = (p.position - rail).dot(out) > 0.3
 		return said
-	await before.call([a.Guns.make("rifle")])
+	p.position = a.stairs_foot() # where the first thing to try puts the player (trials.gd)
+	a.hud.console.run("go railing")
+	await frames(30)
 	var said: Dictionary = await over.call()
+	check(said.how == "vault", "`go railing` puts the player where Space is enough %s" % [said])
+	await before.call([a.Guns.make("rifle")])
+	said = await over.call()
 	check(said.how == "vault" and said.over and said.held > 12 and said.slides < 0.05, "the left glove takes the railing, and stays on one place %s" % [said])
 	check(said.low > 0.05 and said.near > 0.4, "both boots go over the railing, and not past the player's eyes %s" % [said])
 	check(p.hands[0].get_node("left").visible and not p.limbs.palm.visible and p.one.much == 0, "and then the hand is back on the gun")

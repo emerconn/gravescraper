@@ -530,7 +530,7 @@ func places(what: String) -> Array:
 					var foot: Vector3 = top + way * (arena.Rig.LONG + 0.5) * arena.CELL + Vector3.DOWN * arena.Rig.HIGH
 					for side: Vector3 in [way.cross(Vector3.UP), Vector3.UP.cross(way)] if what == "railing" else []: # beside the low end, where the player gets over (hurdle.gd)
 						if arena.map.get(arena.cell_of(foot - way * 2.0 + side * 2.0), " ") == ".":
-							all.append([foot - way * 1.6 + side * 0.96, side, 1.1, 0.8])
+							all.append([foot - way * 0.7 + side * 0.96, side, 0.7, 1.2])
 					if what != "railing":
 						all.append([foot, way, 3.0] if what == "ramp" else [top, way, 0.0])
 		"grave":
