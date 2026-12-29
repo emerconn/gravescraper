@@ -163,7 +163,8 @@ func floors() -> void:
 		plan.fill(k)
 		net.tell("floor", [plan])
 		await until(func() -> bool: return net.said.is_empty(), 5)
-	check(await until(func() -> bool: return net.line.waits < 10000, 20) and net.lost < 0, "%d whole floors went out over a line with 300 ms and 6%% loss" % FLOORS)
+	var from := Time.get_ticks_msec()
+	check(await until(func() -> bool: return net.lost >= 0 or not net.line.on_way.any(func(m: Vector2i) -> bool: return m.y > 10000), 20) and net.lost < 0, "%d whole floors go out over a line with 300 ms and 6%% loss (%.1f s, and the line %s)" % [FLOORS, (Time.get_ticks_msec() - from) / 1000.0, "held" if net.lost < 0 else "broke"])
 
 # --- The servers ---
 
@@ -195,7 +196,7 @@ func serves() -> void:
 				for p in posts:
 					if p.get_requested_url().ends_with("/host/" + room) and p.get_ready_state() == WebSocketPeer.STATE_OPEN:
 						p.send(PackedByteArray([i]) + letter)
-			elif letter[0] < posts.size():
+			elif letter[0] < posts.size() and posts[letter[0]].get_ready_state() == WebSocketPeer.STATE_OPEN:
 				posts[letter[0]].send(letter.slice(1))
 	if Time.get_ticks_msec() > 58000 or FileAccess.file_exists(code + ".done"):
 		quit()
