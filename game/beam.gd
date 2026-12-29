@@ -59,8 +59,8 @@ void fragment() {
 		sum += max(round_, 0.0) * dust / (wide * wide + 0.12) * smoothstep(reach, reach * 0.35, down);
 	}
 	// Dust throws light forward: the light is far brighter when the lamp points at the player.
-	float forward = way.z > 0.0 ? 1.0 + 5.0 * pow(way.z, 6.0) : 1.0;
-	ALBEDO = to_light(color) * min(sum * step_ * 0.4 * strong * forward, 1.4);
+	float forward = way.z > 0.0 ? 1.0 + 3.0 * pow(way.z, 6.0) : 1.0;
+	ALBEDO = to_light(color) * min(sum * step_ * 0.4 * strong * forward, 0.8);
 }
 """
 static var code: Shader
