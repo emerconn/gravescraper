@@ -96,7 +96,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 **Enemies**
 - **zombies**: walking, losing the player, dying, getting up. `enemy` `deaths` `getup`
 - **wounds**: lost parts, blades, blood, organs. `wounds` `blades` `gore` `gush` `innards`
-- **thrown**: ragdolls and throws. `ragdoll`
+- **thrown**: ragdolls, throws. `ragdoll`
 - **bodies**: looks. `bodies` `faces` `tint`
 - **dodge**: dodged blows, bodies in the way. `sidestep` `headlong` `bulk`
 - **brute**: `brute`
@@ -106,10 +106,10 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **crows**: `crow` `flock`
 - **rituals**: summoners, necromancers, friendly zombies. `rites` `revival` `feud`
 - **strays**: shot-off limbs crawl. `rest`
-- **heap**: what climbs out of the grave. `heap`
+- **heap**: out of the grave. `heap`
 - **carriers**: warhead, belts. `carrier` `gear` `warhead` `belts`
 - **axe**: the axe, the weapon in a boss. `axe` `prize`
-- **bosses**: `boss` `ram` `hurler` `climber` `wheel` `giants` `scars` `wreck` `redrain`
+- **bosses**: `boss` `ram` `hurler` `climber` `antenna` `wheel` `giants` `scars` `wreck` `redrain`
 
 **Fights**
 - **fights**: tides, the last enemy, how hard. `rush` `stage` `danger` `astray`

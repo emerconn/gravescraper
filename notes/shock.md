@@ -30,6 +30,8 @@ Try the current out with `shock` in the console. `goals.gd` calls `arena.shock.d
 - **An enemy with a separate `step`** (a crow, a parasite, the heap, a gargoyle that isn't on the floor) is in `outside` and `from_outside`. A new kind with a separate `step` needs a line there.
 - **With friends** each machine only holds up the enemies that the machine moves (`mine`) and tells the other machines (`SHOCKED` in `coop.gd`), or a friend would see an enemy shaking behind a wall that the enemy never got around on the player's machine.
 
+- **Lightning on the floor** (`strikes_down`, for `antenna.gd`) is a field without a hum that holds only who stands there. An arc alone (`strand`) shows the node for as long as the arc lives (`arcs`).
+
 ## What enemies do in the current
 
 - **A brute** fights the current on both feet and then goes down on one knee (`strains`).

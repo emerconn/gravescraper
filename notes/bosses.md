@@ -4,11 +4,13 @@ paths:
   - "game/ram.gd"
   - "game/hurler.gd"
   - "game/climber.gd"
+  - "game/antenna.gd"
   - "game/wheel.gd"
   - "game/giants.gd"
   - "game/scars.gd"
   - "game/wreck.gd"
   - "game/redrain.gd"
+  - "test/duels.gd"
 ---
 
 # The four bosses
@@ -23,11 +25,13 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 | `game/ram.gd` | The boss of floor 5: a church bell on the head, a gravestone on the arm, crosses in the back. The ram charges. |
 | `game/hurler.gd` | The boss with four arms: a zombie in each, thrown at the player one after another, a hook on a chain, and in the end all six limbs on the floor. |
 | `game/climber.gd` | The Climber: a giant that hangs on the outside of the tower, with both hands and the head over the edge. |
+| `game/antenna.gd` | The antenna in the Climber's head, the marks on the floor, and the lightning that strikes the marks. |
 | `game/wheel.gd` | The boss that flies: a ring of people round an eye, with wings made of arms, that rolls over the roof and ends as a snake. |
 | `game/giants.gd` | What the bosses look like: the bosses' blocks, and what the bosses wear. |
 | `game/scars.gd` | What shots do to a boss: skin, flesh, bone, and what comes off at each change of phase. |
 | `game/wreck.gd` | What bosses do to the roof: cracks, pits, pieces torn out of the parapet and the floor. |
 | `game/redrain.gd` | The fountain out of a dead boss, and the blood that rains. |
+| `test/duels.gd` | How long a bot needs for each boss with what a player usually has there. For setting `Boss.health`. |
 
 ## The rules here
 
@@ -70,6 +74,17 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 - **`position`** is only the part that is nearest to the player, for whatever aims at a `position`. `nearest_to` answers for blasts and blades.
 - **Hands** (`perches`, `worn`, `HOLDS`): `perches` are the places on the edge the Climber can hang from. What a hand takes adds up in `worn` until the hand lets go.
 - **A fall costs a third once and not twice** (`fell_in`): the phase in which the Climber began to fall.
+
+## Lightning out of the antenna (issue #73)
+
+- **The antenna comes with the first fall**, at two thirds of the health, so the player sees the antenna before the lightning begins at half (`BELOW` in `antenna.gd`). The first lightning comes as soon as the Climber is down to half, later about every other time (`often` in `STORM`), never twice in a row (`last_act`).
+- **How the attack goes** (`storm` in `climber.gd`): the current fills the antenna, marks light up, `WARNS` seconds later all marks are struck at once. Each step is a `does`, so friends see the same marks.
+- **Always fair** (`plan`): the first mark lies where the player stands, and a lane as wide as `LANE` on the longest free way stays without marks. With no way out there are no marks at all. `helpless` (`boss.gd`) says when the player can't walk away: no lightning begins then, and no lightning hurts.
+- **What ends the lightning early** (`fizzles` in `begin`): a hand that lets go, a fall, ice, another machine taking over.
+- **The antenna's health** (`LASTS`) is a share of the Climber's, so the antenna's health grows with the floor. The Climber feels only `FELT` of such shots. Before `ROUNDS` rounds of lightning the antenna bends but never breaks. After that the Climber `reels` and feels more for `REELS` seconds.
+- **The antenna is a piece without blocks** (`ANTENNA`): `struck` asks `meets`, and `pieces` says `gone`, so all code that looks for flesh leaves the antenna alone.
+- **Under a ceiling or a walkway** (`way_to`) the lightning goes into the steel from above and comes out over the mark.
+- **A friend's hits on hands and antenna** go to the machine that moves the Climber as `worn`. `hear_deed` (`coop.gd`) lets only `worn` through on that machine. Before 2026-12-28 no such hit ever counted.
 
 ## The wheel
 

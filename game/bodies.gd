@@ -53,6 +53,11 @@ static var props := {}
 # What some kinds wear, made once. Boxes: [colour or material, size, middle, turn]. All that has only a colour is one thing to draw, and
 # has threads or cracks like the bodies.
 static func prop(name: String, boxes: Array) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = prop_mesh(name, boxes)
+	return m
+
+static func prop_mesh(name: String, boxes: Array) -> Mesh:
 	if name not in props:
 		var root := Node3D.new()
 		var made := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
@@ -73,9 +78,7 @@ static func prop(name: String, boxes: Array) -> MeshInstance3D:
 			props[name].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
 			props[name].surface_set_material(props[name].get_surface_count() - 1, Arena.flesh)
 		root.free()
-	var m := MeshInstance3D.new()
-	m.mesh = props[name]
-	return m
+	return props[name]
 
 static func add_box(to: Array, at: Transform3D, size: Vector3, color: Color) -> void:
 	for side: Vector3i in Gore.SIDES:

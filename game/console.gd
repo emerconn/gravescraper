@@ -37,6 +37,7 @@ tide                a crowd of enemies comes now, from one side. Or: feint, runn
 throw               hangs you on a friend's gravity gun, though nobody's there. Once more and you fly where you look
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
+bolt climber        the Climber, down to half of the health, and drawing lightning. Again: the next lightning at once
 topple              the skyscraper beside the tower falls past the floor, once in a run
 burn                sets fire to what the player looks at, or to whatever burns near there
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
@@ -137,7 +138,7 @@ func names(command: String) -> Array:
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
 		"go": return SPOTS + PLACES.keys()
-		"bolt": return ["near", "sky", "glow"]
+		"bolt": return ["near", "sky", "glow", "climber"]
 		"sky": return arena.City.WEATHER.keys() + ["star"]
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
 		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle"]
@@ -518,6 +519,12 @@ func do_bolt(arg: String) -> String:
 		"near":
 			var rod: Variant = arena.city.bolt.rod()
 			arena.city.bolt.home(rod if rod != null else before_you() + Vector3.UP * 0.1)
+		"climber":
+			var all := get_tree().get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.kind == "climber")
+			if not all:
+				arena.spawn_enemy("climber")
+				all = [arena.boss]
+			all[0].draws_lightning()
 		_: arena.city.lightning()
 	return "Lightning strikes"
 

@@ -115,6 +115,15 @@ func _ready() -> void:
 	ring.arena = arena
 	ring.process_mode = PROCESS_MODE_DISABLED
 	all.add_child(ring)
+	var marks := Arena.Climber.Antenna.Marks.new() # where lightning is going to strike
+	marks.arena = arena
+	marks.process_mode = PROCESS_MODE_DISABLED
+	all.add_child(marks)
+	marks.add(Vector3.ZERO)
+	for how: Array in Arena.Climber.Antenna.HEAT: # and what draws the lightning, from cold to full
+		all.add_child(Arena.mesh_box(Vector3.ONE, Arena.glow(Color(how[0]), how[1])))
+	for n in 4:
+		all.add_child(Bodies.prop("antenna%d" % n, Arena.Climber.Antenna.blocks(n, false)))
 	Heap.make_thread()
 	for seam: Mesh in Heap.stitches.values().slice(0, 2):
 		var thread := MeshInstance3D.new()

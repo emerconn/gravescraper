@@ -105,6 +105,12 @@ func dim_lamps(secs: float) -> void:
 			fades.tween_interval(secs)
 			fades.tween_property(l, "light_energy", full, 0.5)
 
+# Whether something has the player, or the player can't move for another reason. Then no boss begins anything that the player has to walk away from.
+func helpless() -> bool:
+	var p = arena.player
+	return p.fall.helpless() or p.down or p.edge.how != "" or p.last.how != "" or p.dragged != Vector3.ZERO \
+			or p.suit == null and p.holds.now().any(func(held: String) -> bool: return p.holds.ALL[held].rank >= p.holds.STRONG)
+
 # A boss's blow meets the player, if the player hasn't dodged the blow. flat: the blow knocks the player over.
 func strikes(hurts: int, from: Vector3, way: Vector3, flat := false) -> bool:
 	var p = arena.player

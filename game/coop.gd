@@ -1405,8 +1405,12 @@ func hear_slam(v: Array) -> void:
 
 # What a boss does to all of you.
 func hear_deed(v: Array) -> void:
-	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT]) and roll.has(v[0]) and not mine(roll[v[0]]):
+	if not fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT]) or not roll.has(v[0]):
+		return
+	if not mine(roll[v[0]]):
 		roll[v[0]].happen(v[1], v[2], v[3], v[4])
+	elif v[1] == "worn": # a friend has hurt one of the Climber's hands, or the antenna, and only this machine counts
+		roll[v[0]].deed(v[1], v[2], v[3], v[4])
 
 func hear_chip(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle" and roll[v[0]].crust > 0:

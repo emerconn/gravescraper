@@ -4,13 +4,15 @@ extends "res://game/enemy.gd"
 # the parapet and throws the lumps, and lifts zombies up by the handful.
 # Whatever a hand does, the hand can be hurt, and once the hand has had enough the hand lets go: then the whole climber dangles from the other hand for a
 # while. Get the other hand too and the climber falls. The first two times the climber catches hold further down, which costs the climber a third of the health, and
-# climbs back up with what the city left in the climber's body. The third time the climber falls to the street. The climber's head hurts too, and ends in the same way.
+# climbs back up with what the city left in the climber's body: an antenna in the head, which draws lightning below half of the health (antenna.gd), and then
+# girders in the chest. The third time the climber falls to the street. The climber's head hurts too, and ends in the same way.
 # The climber is far too big for enemy.gd: the climber's parts hang on nothing but `place`, which works all parts out from where the body, the head
 # and the two hands are. Friends are told only the same places (tell_pose). `position` is where the part is that the player would aim at.
 
 const Wreck := Boss.Wreck
 const Giants := Bodies.Giants
 const Mate := preload("res://game/mate.gd")
+const Antenna := preload("res://game/antenna.gd")
 const S := Giants.SCALE
 const CHEST := 0 # the climber's pieces. Other scripts expect the chest at 0 and the head at 1
 const HEAD := 1
@@ -20,6 +22,7 @@ const FORE := 5
 const UPPER := 7
 const LEGS := 9 # hips, thighs, shins
 const DIGITS := 14 # for each hand five of two pieces, the thumb last
+const ANTENNA := 34 # a piece without blocks: what a shot at the antenna hits
 const LONG := [4.6, 5.0] # metres: upper arm, forearm
 const HANG := {out = 3.4, down = -2.2, over = -1.2, up = 2.1} # where the climber's chest is from the edge, hanging and leaning in as far as the climber gets
 const GRIP := 3.5 # how far each hand is from the climber's middle
@@ -33,6 +36,8 @@ const SWEEP := {drags = 0.75, fast = 11.0, far = 8.0, hurts = 24, high = 0.8}
 const GRAB := {follows = 1.15, snaps = 0.16, wide = 1.8, holds = 2.7, bites = 42, free = 0.02}
 const TOSS := {tears = 0.7, lifts = 1.5, over = 2.7, hurts = 24}
 const FEED := {down = 0.7, up = 1.5, opens = 2.1, over = 2.7}
+const STORM := {marks = 0.65, strikes = 0.65 + Antenna.WARNS, over = 2.7, often = 0.5} # seconds, and how often the climber wants lightning
+const REELS := 2.6 # seconds after the antenna has come off
 const PATIENCE := 9.0 # seconds before the climber goes round to another side
 const ACROSS := 25.0 # metres to the next tower, about
 const CATCHES := 42.0 # metres the climber falls before the climber catches hold
@@ -71,7 +76,7 @@ var jaw := 0.0 # how far the climber's mouth is open, 0-1
 var to_jaw := 0.0
 var perches: Array = [] # [on the edge of the floor, which way is out]
 var perch: Array = []
-var act := "comes" # hangs, slap, sweep, grab, toss, feed, leaves, travels, rises, dangles, falls, dies
+var act := "comes" # hangs, slap, sweep, grab, toss, feed, storm, reels, leaves, travels, rises, dangles, falls, dies
 var t := 0.0
 var rest := 1.0
 var here_for := 0.0
@@ -89,8 +94,10 @@ var falling := Vector3.ZERO
 var touched_part := -1 # what this shot hit
 var shapes: Array = [] # what shots meet first: [body, piece, where the body's middle is]
 var neck: MeshInstance3D
-var stuck_arrows: Array[MeshInstance3D] = []
 var gone_eye := -1
+var antenna: Antenna
+var rears := 0.0 # how far the head is thrown back, 0-1
+var last_act := "" # so that no lightning follows lightning
 var clock_of := randf() * 9
 
 func _ready() -> void:
@@ -130,7 +137,7 @@ func _ready() -> void:
 # --- What the climber is made of ---
 
 func build() -> void:
-	pieces.resize(DIGITS + 20)
+	pieces.resize(ANTENNA + 1)
 	piece(CHEST, "chest", Vector3.ZERO)
 	piece(HEAD, "head", Vector3.ZERO)
 	piece(JAW, "jaw", Vector3(0, -0.12, -0.36))
@@ -149,6 +156,9 @@ func build() -> void:
 	var shine := Arena.glow(Color("ffa628"), 3.5)
 	for side: float in [-1, 1]: # small, and far back in there
 		eyes.append(detail(pieces[HEAD].mesh, Vector3(0.075, 0.06, 0.05), shine, Vector3(side * 0.17, 0.05, -0.285)))
+	antenna = Antenna.new(self)
+	pieces[HEAD].mesh.add_child(antenna)
+	pieces[ANTENNA] = {gone = true, left = 0.0, node = antenna, mesh = antenna.look, size = Antenna.BOX, dims = Vector3i.ONE} # gone for all who look for flesh
 	neck = MeshInstance3D.new()
 	neck.mesh = Giants.titan("upper0").mesh
 	neck.material_override = skin
@@ -273,7 +283,7 @@ func move_all(delta: float) -> void:
 	var look := (eye - head_at).normalized()
 	var turned := clampf(ahead.signed_angle_to(Vector3(look.x, 0, look.z).normalized(), Vector3.UP), -1.0, 1.0)
 	var down := clampf(asin(clampf(look.y, -1, 1)), -0.8, 0.5)
-	var b := Basis.looking_at(ahead) * Basis(Vector3.UP, turned) * Basis(Vector3.RIGHT, down + to_jaw * 0.18) * Basis(Vector3.BACK, sin(clock_of * 0.8) * 0.08 + head_speed.dot(right()) * -0.03)
+	var b := Basis.looking_at(ahead) * Basis(Vector3.UP, turned) * Basis(Vector3.RIGHT, down + to_jaw * 0.18 + rears * 0.45) * Basis(Vector3.BACK, sin(clock_of * 0.8) * 0.08 + head_speed.dot(right()) * -0.03)
 	head_turn = head_turn.slerp(b.get_rotation_quaternion(), 1 - exp(-delta * 4.5))
 	jaw = lerpf(jaw, to_jaw + 0.06 * sin(clock_of * 1.7), 1 - exp(-delta * 7))
 	place()
@@ -335,6 +345,7 @@ func place() -> void:
 	for s: Array in shapes:
 		var on: Node3D = pieces[s[1]].node
 		s[0].global_transform = Transform3D(on.transform.basis.orthonormalized(), on.transform * s[2])
+	antenna.follows()
 
 # --- What friends are told ---
 
@@ -345,7 +356,7 @@ func tell_pose(to: PackedByteArray, at: int) -> void:
 	Mate.put_place(to, at + 12, head_at - low)
 	Mate.put_turn(to, at + 18, head_turn)
 	to[at + 24] = clampi(roundi(jaw * 200), 0, 255)
-	to[at + 25] = int(falling != Vector3.ZERO)
+	to[at + 25] = int(falling != Vector3.ZERO) | antenna.stage << 1
 	for k in 2:
 		var i := at + 26 + k * 13
 		Mate.put_place(to, i, hands[k].at - low)
@@ -354,14 +365,14 @@ func tell_pose(to: PackedByteArray, at: int) -> void:
 
 func pose_of(from: PackedByteArray, at: int) -> Array:
 	var low := Vector3.UP * ground
-	var all := [Mate.place(from, at) + low, Mate.turn_of(from, at + 6), Mate.place(from, at + 12) + low, Mate.turn_of(from, at + 18), from[at + 24] / 200.0, from[at + 25]]
+	var all := [Mate.place(from, at) + low, Mate.turn_of(from, at + 6), Mate.place(from, at + 12) + low, Mate.turn_of(from, at + 18), from[at + 24] / 200.0, from[at + 25] & 1]
 	for k in 2:
 		var i := at + 26 + k * 13
 		all.append_array([Mate.place(from, i) + low, Mate.turn_of(from, i + 6), from[i + 12] / 120.0])
-	return all
+	return all + [from[at + 25] >> 1]
 
 func pose_now() -> Array:
-	return [trunk_at, trunk_turn, head_at, head_turn, jaw, 0, hands[0].at, hands[0].turn, hands[0].curl, hands[1].at, hands[1].turn, hands[1].curl]
+	return [trunk_at, trunk_turn, head_at, head_turn, jaw, 0, hands[0].at, hands[0].turn, hands[0].curl, hands[1].at, hands[1].turn, hands[1].curl, antenna.stage]
 
 func show_pose(a: Array, b: Array, much: float) -> void:
 	var delta := get_process_delta_time()
@@ -375,6 +386,7 @@ func show_pose(a: Array, b: Array, much: float) -> void:
 	head_turn = a[3].slerp(b[3], much)
 	jaw = lerpf(a[4], b[4], much)
 	falling = Vector3.DOWN if b[5] else Vector3.ZERO
+	antenna.set_stage(b[12]) # for a friend who comes later
 	for k in 2:
 		hands[k].at = a[6 + k * 3].lerp(b[6 + k * 3], much)
 		hands[k].turn = a[7 + k * 3].slerp(b[7 + k * 3], much)
@@ -417,6 +429,8 @@ func parts_there() -> Array:
 
 func nearest_part(to: Vector3) -> Array:
 	var all := parts_there()
+	if antenna.works():
+		all.append([ANTENNA, antenna.global_position + antenna.global_basis.y * 0.5])
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[1].distance_squared_to(to) < b[1].distance_squared_to(to))
 	return all[0]
 
@@ -427,8 +441,11 @@ func nearest_to(from: Vector3) -> Vector3:
 # --- Every step ---
 
 func begin(what: String, from := 0.0) -> void:
+	if antenna.loaded and lives_here(): # whatever has come between, the lightning is over
+		does("fizzles", antenna.tip())
 	act = what
 	t = from
+	rears = 0.0
 	drop_shade()
 
 func now(before: float, when: float) -> bool:
@@ -440,6 +457,8 @@ func _physics_process(delta: float) -> void:
 		frozen -= delta
 		if frozen <= 0:
 			tint()
+		if antenna.loaded:
+			begin("hangs")
 		return
 	slow = maxf(slow - delta, 0)
 	var pace := delta * (0.6 if slow > 0 else 1.0)
@@ -456,6 +475,8 @@ func _physics_process(delta: float) -> void:
 		"grab": grab_you(before)
 		"toss": toss_lumps(before)
 		"feed": feed(before)
+		"storm": storm(before)
+		"reels": reels(before)
 		"leaves": leaves(before)
 		"travels": travels(before)
 		"rises": rises(before)
@@ -550,9 +571,26 @@ func hangs(delta: float) -> void:
 		begin("leaves")
 		return
 	k_now = int(aside_of(me) > 0) if randf() < 0.8 else randi() % 2
-	var what := choose(me)
+	var what := "storm" if wants_storm() else choose(me)
+	last_act = what
 	again = chief.phase if what == "slap" else 0
 	begin(what)
+
+# The first time as soon as the climber is down to half, so the player learns what the antenna is for. From anywhere on the edge, and wherever the player is.
+func wants_storm() -> bool:
+	return antenna.works() and health < max_health * Antenna.BELOW and last_act != "storm" and head_at.distance_to(arena.player.position) < Antenna.FAR and not chief.helpless() and (antenna.rounds == 0 or randf() < STORM.often)
+
+# For the console: with the antenna in the head already, and lightning next.
+func draws_lightning() -> void:
+	if act == "comes":
+		hide_below()
+		begin("rises")
+	health = mini(health, int(max_health * Antenna.BELOW) - 1)
+	chief.age = 0.0 # without the fall
+	rest = 0.0
+	last_act = ""
+	if act == "hangs":
+		begin("storm")
 
 func choose(me: Vector3) -> String:
 	if not can_reach(me):
@@ -790,6 +828,47 @@ func feed(before: float) -> void:
 	if t > FEED.over:
 		done()
 
+# Up on both hands, the head thrown back, and the antenna fills with current. Then the marks light up, and a second later the lightning comes down on all of
+# the marks (antenna.gd).
+func storm(before: float) -> void:
+	for k in 2:
+		hold_on(k)
+	var u := smoothstep(0, STORM.marks, t) if t < STORM.strikes else 0.0
+	hold_body(0.12 * u, clampf(aside_of(arena.player.position) * 0.12, -1.2, 1.2))
+	trunk_to += Vector3.UP * 1.0 * u
+	head_to += Vector3.UP * 1.3 * u + out() * 0.9 * u
+	trunk_to += Vector3(randfn(0, 0.05), randfn(0, 0.05), randfn(0, 0.05)) * u
+	rears = u
+	to_jaw = 0.35 + 0.65 * u
+	if now(before, 0.02):
+		does("loads", antenna.tip(), Vector3.ZERO, STORM.strikes)
+		arena.play_for_all("abyss", head_at, 1.15, 3)
+	if now(before, STORM.marks):
+		var all: Array = antenna.plan(Antenna.MARKS[chief.phase]) if not chief.helpless() else []
+		if not all:
+			done()
+			return
+		for at: Vector3 in all:
+			does("marks", at)
+	if now(before, STORM.strikes):
+		does("strikes", antenna.tip())
+		antenna.rounds += 1
+		head_speed += -out() * 13 + Vector3.DOWN * 5
+	if t > STORM.over:
+		done()
+
+# The antenna has just been torn out of the skull. The climber holds on, and feels every shot.
+func reels(_before: float) -> void:
+	for k in 2:
+		hold_on(k)
+	var fades := exp(-t * 0.8)
+	hold_body(0.1, sin(t * 5) * 1.6 * fades)
+	head_to += right() * sin(t * 7) * 1.8 * fades + Vector3.UP * sin(t * 11) * 0.5 * fades
+	to_jaw = 0.6 + 0.4 * sin(t * 13)
+	if t > REELS:
+		chief.open = 1.0
+		done()
+
 func drop_handful() -> void:
 	for e in handful:
 		if is_instance_valid(e) and e.parts:
@@ -965,9 +1044,10 @@ func lands_down_there() -> void:
 func changes(phase: int, fresh: bool) -> void:
 	for n in 2: # fingers the climber has left somewhere
 		lose_finger((phase + n) % 2, [1, 3, 0, 2][(phase * 2 + n) % 4], fresh)
-	var left_in := Bodies.prop("girders" if phase == 1 else "spike", Giants.girders() if phase == 1 else Giants.spike())
-	pieces[CHEST if phase == 1 else HEAD].mesh.add_child(left_in)
-	stuck_arrows.append(left_in)
+	if phase == 1:
+		antenna.grows()
+	else:
+		pieces[CHEST].mesh.add_child(Bodies.prop("girders", Giants.girders()))
 	if gone_eye < 0:
 		gone_eye = 1
 		eyes[1].hide()
@@ -1005,7 +1085,7 @@ func hand_of_part(i: int) -> int:
 		return 0
 	if i in [PALM + 1, FORE + 1]:
 		return 1
-	return (i - DIGITS) / 10 if i >= DIGITS else -1
+	return (i - DIGITS) / 10 if i >= DIGITS and i < ANTENNA else -1
 
 func is_arm(i: int) -> bool:
 	return hand_of_part(i) >= 0
@@ -1022,6 +1102,10 @@ func knock(i: int, _at: Vector3, power: int) -> void: # the climber's head goes 
 
 func wound(i: int, at: Vector3, power: int) -> void:
 	touched_part = i
+	if i == ANTENNA:
+		show_wound(i, at, power, Vector3.INF)
+		if arena.coop and not arena.quiet:
+			arena.coop.wounded(self, i, at, power)
 	if pieces[i].has("gone"):
 		return
 	if i >= DIGITS and pieces[i].get("left", 1.0) < 0.45 and health > 0:
@@ -1035,6 +1119,8 @@ func hurt(amount: int, head := false) -> void:
 	touched_part = -1
 	if act in ["travels", "falls"] and amount < Boss.FINAL and not chief.sure:
 		amount = maxi(amount / 4, 1)
+	if part == ANTENNA and antenna.works() and amount < Boss.FINAL and not chief.sure:
+		amount = antenna.takes(amount)
 	super(amount, head)
 	var k := hand_of_part(part)
 	if k >= 0 and health > 0 and lives_here():
@@ -1100,6 +1186,9 @@ func nail(_dir: Vector3, fuse: float, power: int) -> void:
 		create_tween().tween_callback(func() -> void: arena.blast(middle(), fuse, power)).set_delay(1.0)
 
 func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
+	if i == ANTENNA:
+		antenna.rings(antenna.global_transform * at)
+		return
 	if i >= pieces.size() or pieces[i].has("gone"):
 		return
 	hit_from = from
@@ -1115,7 +1204,11 @@ func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	hit_from = null
 
 func struck(from: Vector3, dir: Vector3) -> Dictionary:
-	return super(from, dir)
+	var found := super(from, dir)
+	var at: Variant = antenna.meets(from, dir)
+	if at != null and (not found or from.distance_to(antenna.global_transform * at) < from.distance_to(found.position)):
+		return {piece = ANTENNA, on_piece = at, position = antenna.global_transform * at}
+	return found
 
 func die() -> void:
 	if act == "dies":
@@ -1129,6 +1222,7 @@ func die() -> void:
 	died = Engine.get_physics_frames()
 	for s: Array in shapes:
 		s[0].collision_layer = 0
+	antenna.solid.collision_layer = 0
 	position = spot(3.5, 0, 0) # the climber's drops lie on the roof
 	arena.play("falls", head_at)
 	Wounds.maims(self, HEAD, 3, false, 9)
@@ -1156,6 +1250,17 @@ func _exit_tree() -> void:
 	let_go()
 	drop_shade()
 
+# The antenna is off (antenna.gd).
+func tears_out() -> void:
+	if health <= 0 or act in ["falls", "dies", "dangles"]:
+		return
+	if has_you:
+		let_go()
+	drop_handful()
+	begin("reels")
+	chief.open = 1.35
+	does("howls", head_at, -out(), 0.5)
+
 # --- What every player sees and feels of the climber ---
 
 func show_shade(at: Vector3, takes: float) -> void:
@@ -1170,8 +1275,14 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 	var me = arena.player
 	match what:
 		"worn": # a friend has hurt one of the climber's hands
-			if lives_here():
-				wear_out(int(much), much - int(much))
+			if lives_here() and int(much) == 2:
+				antenna.wears(much - 2)
+			elif lives_here():
+				wear_out(clampi(int(much), 0, 1), much - int(much))
+		"loads", "marks", "strikes", "fizzles", "bends", "snaps":
+			antenna.deed(what, at, much)
+			if what == "snaps" and lives_here() and health > 0 and act in ["hangs", "slap", "sweep", "toss", "feed", "storm", "grab"]:
+				tears_out.call_deferred()
 		"step": # on the wall down there
 			chief.quake(at, 0.45 + much * 0.5)
 			arena.play("below", at, 0.83 + much * 0.1, much * 3)

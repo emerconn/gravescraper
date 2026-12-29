@@ -282,7 +282,7 @@ static func hook() -> Array:
 
 # Everything the bosses wear, so nothing has to be put together in the middle of a fight.
 static func wear() -> Dictionary:
-	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), spike = spike(), heart = heart(), nerve = nerve()}
+	return {bell = bell(), bell0 = bell(0), bell1 = bell(1), crosses = crosses(), shackles = shackles(), apron = apron(), hooks = hooks(), hook = hook(), girders = girders(), heart = heart(), nerve = nerve()}
 
 # What a ram's eye hangs on, down from the socket.
 static func nerve() -> Array:
@@ -466,7 +466,7 @@ static func titan_block(p: Vector3, _c: Vector3i, rng: RandomNumberGenerator, pa
 			return Color("26231e") if rng.randf() < 0.8 else Color("1c1a16")
 	return null
 
-# What the city leaves in the climber when the climber falls: girders after the first time, a mast with the light still on after the second.
+# What the city leaves in the climber when the climber falls for the second time. The first time the city leaves the antenna (antenna.gd).
 static func girders() -> Array:
 	var all := []
 	for s: Array in [[Vector3(0.5, 0.45, 0.1), Vector3(0.7, 0.3, -0.5), 1.5], [Vector3(-0.35, 0.2, -0.1), Vector3(-0.5, 0.2, 0.8), 1.3], [Vector3(0.15, -0.2, 0.0), Vector3(1.2, 0.5, 0.2), 1.1]]:
@@ -474,14 +474,6 @@ static func girders() -> Array:
 		for y: float in [-0.045, 0.045]:
 			all.append(["5a2c1c", Vector3(0.1, 0.016, s[2]), s[0] + turn * Vector3(0, y, 0), turn.get_euler()])
 		all.append(["46220f", Vector3(0.018, 0.08, s[2]), s[0], turn.get_euler()])
-	return all
-
-static func spike() -> Array:
-	var turn := Basis.from_euler(Vector3(1.15, 0.5, 0))
-	var all := [["4a4e52", Vector3(0.05, 0.05, 1.7), Vector3(0.12, 0.2, 0.0), turn.get_euler()]]
-	for k in 5:
-		all.append(["4a4e52", Vector3(0.2 - k * 0.02, 0.018, 0.018), Vector3(0.12, 0.2, 0) + turn * Vector3(0, 0, -0.4 - k * 0.1), turn.get_euler() + Vector3(0, 0, k * 0.6)])
-	all.append([Arena.glow(Color("ff1408"), 4), Vector3(0.09, 0.09, 0.09), Vector3(0.12, 0.2, 0) + turn * Vector3(0, 0, -0.88)])
 	return all
 
 # --- The wheel: people who hold on to each other, round an eye ---

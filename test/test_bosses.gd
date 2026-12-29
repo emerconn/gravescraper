@@ -679,6 +679,8 @@ func climber(a, p) -> void:
 	check(await until(func() -> bool: return a.next != null, 9), "and the next floor comes")
 	check(await until(func() -> bool: return not instance_from_id(id), 9), "the climber falls all the way to the street")
 
+	await lightning_from(a, p)
+
 	# Everything the player has works on the climber
 	await on_floor(a, 15)
 	var useless := []
@@ -741,6 +743,113 @@ func climber(a, p) -> void:
 	b.hurt(Boss.FINAL)
 	check(b.health <= 0 and b.act == "dies", "and the console can end the climber")
 	await frames(400)
+
+# A climber who hangs there with the antenna in the head, and does nothing unprompted.
+func with_antenna(a, p, deep := 7.0, aside := 0.0):
+	var b = await hangs(a, p, deep, aside)
+	b.chief.age = 0.0 # without the fall
+	b.health = int(b.max_health * 0.45)
+	await frames(3)
+	b.act = "hangs"
+	return b
+
+# Lightning out of the antenna (antenna.gd).
+func lightning_from(a, p) -> void:
+	await on_floor(a, 15)
+	var b = await hangs(a, p)
+	check(not b.antenna.works() and not b.wants_storm(), "the climber comes without an antenna, and without lightning")
+	b = await with_antenna(a, p)
+	check(b.antenna.works() and b.antenna.solid.collision_layer != 0 and b.wants_storm(), "below half of the health the climber wants lightning")
+	b.last_act = "storm"
+	check(not range(40).any(func(_k: int) -> bool: return b.wants_storm()), "but never twice in a row")
+	b.last_act = ""
+	p.fall.knocked(Vector3.BACK)
+	check(b.chief.helpless() and not b.wants_storm(), "and not while the player lies on the floor")
+	# The marks are fair wherever the player stands
+	var spots: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] in ".SH")
+	var few := []
+	var shut := []
+	p.fall.how = ""
+	for tries in 60:
+		var c: Vector2i = spots.pick_random()
+		p.position = a.cell_center(c.x, c.y) + Vector3(randf_range(-0.6, 0.6), a.floor_y(15) + 0.02, randf_range(-0.6, 0.6))
+		var all: Array = b.antenna.plan(7)
+		if all.size() < 4:
+			few.append([c, all.size()])
+		if all and not range(32).any(func(k: int) -> bool: # a place in 0.6 seconds' walk that no lightning reaches, with nothing in between
+				var to: Vector3 = p.position + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 32) * 2.2
+				return a.is_roof(to) and a.ray(p.position + Vector3.UP * 0.6, to + Vector3.UP * 0.6, a.WORLD).is_empty() and all.all(func(at: Vector3) -> bool: return Vector2(at.x - to.x, at.z - to.z).length() > b.Antenna.WIDE + 0.4)):
+			shut.append([c, all])
+	check(few.size() < 12, "nearly everywhere on the floor there is room for the marks %s" % [few.slice(0, 6)])
+	check(shut.is_empty(), "and always a way out of the marks %s" % [shut.slice(0, 2)])
+	# What the lightning does
+	for moves in [false, true]:
+		b = await with_antenna(a, p, 7.0, 1.0)
+		var in_mark = null
+		b.begin("storm")
+		check(await until(func() -> bool: return is_instance_valid(b.antenna.marks) and b.antenna.marks.at.size() >= 5, 2), "marks light up on the floor (%d)" % (b.antenna.marks.at.size() if is_instance_valid(b.antenna.marks) else 0))
+		var all: Array = b.antenna.marks.at.duplicate()
+		check(all[0].distance_to(p.position) < 1.0 and all.all(func(at: Vector3) -> bool: return at.distance_to(p.position) < 5.0), "the first where the player stands, and the rest around the player")
+		if moves:
+			in_mark = dummy(a, all[2])
+			for k in 64:
+				var to: Vector3 = p.position + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 64) * 2.2
+				if all.all(func(at: Vector3) -> bool: return Vector2(at.x - to.x, at.z - to.z).length() > b.Antenna.WIDE + 0.4):
+					p.position = to
+					break
+		var steps := 0
+		while b.antenna.loaded and steps < 200:
+			steps += 1
+			await physics_frame
+		await frames(2)
+		check(steps > 55 and steps < 80, "the player has about a second (%.2f s)" % (steps / 60.0))
+		check(b.antenna.rounds == 1 and not is_instance_valid(b.antenna.marks), "then the lightning strikes all marks at once")
+		if moves:
+			check(p.health == 1000, "a player who walked out of the marks feels nothing")
+			check(in_mark.volts != null and in_mark.volts.is_in(), "and an enemy in a mark is shocked")
+		else:
+			check(p.health == 1000 - b.Antenna.HURTS and a.shock.tingles > 0, "a player who stays gets hurt (%d)" % p.health)
+		check(await until(func() -> bool: return b.act == "hangs", 3), "and the climber goes on")
+	check(await until(func() -> bool: return a.shock.fields.is_empty() and a.shock.arcs <= 0 and not a.shock.visible, 9), "and then nothing of the current is left")
+	# Under steel the lightning comes out of the steel
+	b = await with_antenna(a, p)
+	var low: Vector3 = p.position + Vector3.UP * 0.02
+	check(b.antenna.way_to(low)[0][1] == b.antenna.way_to(low)[1][0], "in the open the lightning comes down in one piece")
+	a.box(a.level, low - a.level.position + Vector3.UP * 3.0, Vector3(3, 0.2, 3), a.slate, a.GRATE)
+	await frames(2)
+	var legs: Array = b.antenna.way_to(low)
+	check(legs[0][1].y > low.y + 3.1 and legs[1][0].y < low.y + 3.0, "under a walkway the lightning goes into the steel and comes out below %s" % [legs])
+	a.level.get_node("solid%d" % a.GRATE).queue_free()
+	# Whatever takes the climber's hand off the edge ends the lightning
+	b = await with_antenna(a, p)
+	b.begin("storm")
+	await until(func() -> bool: return is_instance_valid(b.antenna.marks), 2)
+	b.lets_go(1)
+	await frames(100)
+	check(p.health == 1000 and not b.antenna.loaded and b.antenna.rounds == 0 and not is_instance_valid(b.antenna.marks), "a climber who loses hold loses the lightning, too")
+	# Shooting the antenna off
+	b = await with_antenna(a, p)
+	var middle: Vector3 = b.antenna.global_transform * Vector3(0, 0.6, 0)
+	var from: Vector3 = p.camera.global_position
+	var met: Dictionary = b.struck(from, (middle - from).normalized())
+	check(met.get("piece") == b.ANTENNA, "the player can hit the antenna %s" % [met])
+	var hits := func(much: float) -> void:
+		b.chief.lately = 0.0
+		b.wound(b.ANTENNA, Vector3.UP * 0.5, 20)
+		b.hurt(int(b.max_health * much))
+	var had: int = b.health
+	hits.call(0.04)
+	check(b.antenna.stage == 1 and had - b.health < b.max_health * 0.015, "the antenna bends, and the climber feels only some of the shot (%d of %d)" % [had - b.health, b.max_health])
+	for k in 6:
+		hits.call(0.03)
+		await frames(2)
+	check(b.antenna.stage == 2 and b.antenna.works(), "however much the player shoots, the antenna lasts for %d rounds" % b.Antenna.ROUNDS)
+	b.antenna.rounds = b.Antenna.ROUNDS
+	hits.call(0.05)
+	await frames(3)
+	check(b.antenna.stage == 3 and not b.wants_storm() and b.act == "reels" and b.chief.open > 1, "then the antenna comes off, and the climber reels (%s)" % b.act)
+	check(await until(func() -> bool: return b.act == "hangs", 4) and b.chief.open == 1.0 and not b.antenna.works(), "and there is no more lightning")
+	check(b.struck(from, (middle - from).normalized()).get("piece") != b.ANTENNA, "shots go through where the antenna was")
 
 # --- The wheel ---
 

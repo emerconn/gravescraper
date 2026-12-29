@@ -76,6 +76,9 @@ class Field:
 	var tried := 0 # how many enemies in a row the current didn't get to
 	var who: Array[Held] = []
 	var next := 0 # which enemy is looked at next, in case the enemy has come near meanwhile
+	var high := 1.42 # metres from the source down to the floor
+	var burns := HURTS # share of an enemy's health
+	var mute := false # no hum: where lightning has struck (antenna.gd)
 
 var arena: Node3D
 var clock := 0.0 # what each arc goes by
@@ -91,6 +94,7 @@ var bright := 0.0 # how much of the last one is left
 var hums := 0.0
 var tingles := 0.0 # you, for so many seconds
 var twitching := 0
+var arcs := 0.0 # seconds until the last arc is gone
 
 func _ready() -> void:
 	name = "shock"
@@ -158,6 +162,22 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 		arena.city.bolt.glow(0.9, at)
 		arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.4 - off / 12, 0.3, 1))
 
+# Lightning has struck the floor there: every enemy in the mark is held, and the current goes no further.
+func strikes_down(at: Vector3, reach: float, lasts: float, burns: float) -> void:
+	var f := Field.new()
+	f.high = 0.5
+	f.at = at + Vector3.UP * f.high
+	f.lasts = lasts
+	f.reach = reach
+	f.jumps = 0.0
+	f.burns = burns
+	f.mute = true
+	f.t = 0.0
+	f.left = arena.near(at, reach + 1.5).filter(func(e: Node3D) -> bool: return arena.is_ours(e) and can(e))
+	fields.append(f)
+	show()
+	spreads(f)
+
 # From each enemy to the nearest: first the enemies next to the source, and from there on, so the current runs through a crowd like a net. A few in every step,
 # because each jump asks what's in between, and a few a step is as fast as the player can see the current go.
 func spreads(f: Field) -> void:
@@ -192,6 +212,7 @@ func gets_at(f: Field, e: Node3D) -> bool:
 	var h := Held.new(self, f.at, e, from)
 	h.waits = maxf((from.waits if from else 0.0) + way * NEAR_TO - f.t, 0.001)
 	h.long = maxf(f.lasts - f.t, 0.7) + randf_range(-0.1, 0.45)
+	h.share = f.burns
 	f.who.append(h)
 	held[e.get_instance_id()] = h
 	return true
@@ -235,21 +256,22 @@ static func chest_of(e: Node3D) -> Vector3:
 # --- Every step ---
 
 func _physics_process(delta: float) -> void:
-	if fields.is_empty() and held.is_empty():
+	if fields.is_empty() and held.is_empty() and arcs <= 0:
 		return
 	clock += delta
+	arcs -= delta
 	for f: Field in fields.duplicate():
 		f.t += delta
 		if f.t > f.lasts:
 			arena.hush(f.hum)
 			fields.erase(f)
-			if fields.is_empty():
+			if fields.is_empty() and not f.mute:
 				arena.play("cord_burn", f.at)
 				blows_out(f.at)
 			continue
 		if is_instance_valid(f.hum):
 			f.hum.pitch_scale = 0.48 + 0.52 * smoothstep(0.0, 0.63, f.lasts - f.t)
-		elif f.lasts - f.t > 0.63:
+		elif not f.mute and f.lasts - f.t > 0.63:
 			f.hum = arena.sounds.play_on("cord_hum", f.at, 1.0, 0.0, self)
 		if f.left:
 			spreads(f)
@@ -285,8 +307,9 @@ func _physics_process(delta: float) -> void:
 	if fields.is_empty() and held.is_empty():
 		glare.hide()
 		roams.hide()
-		hide()
-		wipe()
+		if arcs <= 0:
+			hide()
+			wipe()
 
 func _process(_delta: float) -> void:
 	if visible:
@@ -295,11 +318,11 @@ func _process(_delta: float) -> void:
 # What crawls over the engine, and from the engine into the floor.
 func source(f: Field, _delta: float) -> void:
 	if randf() < 0.45:
-		var from := f.at + Vector3(randfn(0, 0.35), randf_range(-0.9, 0.1), randfn(0, 0.35))
+		var from := f.at + Vector3(randfn(0, 0.35), randf_range(-0.63 * f.high, 0.1), randfn(0, 0.35))
 		var out := Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized() * randf_range(0.5, 1.7)
-		strand(from, Vector3(f.at.x + out.x, f.at.y - 1.42, f.at.z + out.z), 5, 0.035, 0.12, 0.8, 0.09)
+		strand(from, Vector3(f.at.x + out.x, f.at.y - f.high, f.at.z + out.z), 5, 0.035, 0.12, 0.8, 0.09)
 	if randf() < 0.2:
-		arena.only_here(sparks.bind(f.at + Vector3(randfn(0, 0.3), randf_range(-0.7, 0.1), randfn(0, 0.3)), 7))
+		arena.only_here(sparks.bind(f.at + Vector3(randfn(0, 0.3), randf_range(-0.5 * f.high, 0.1), randfn(0, 0.3)), 7))
 
 # The dead aren't done, as always.
 func twitch() -> void:
@@ -364,8 +387,11 @@ func lights(delta: float) -> void:
 # --- What the current looks like ---
 
 # Crooked, and never the same way twice. The strand goes away alone after so many seconds. nearer: metres in front of the strand's place, or the strand would
-# be inside the enemy that the strand crawls over.
-func strand(from: Vector3, to: Vector3, many: int, wide: float, strays: float, hot := 1.0, lives := 0.1, nearer := 0.0) -> void:
+# be inside the enemy that the strand crawls over. fat: how many times as wide as an arc usually gets.
+func strand(from: Vector3, to: Vector3, many: int, wide: float, strays: float, hot := 1.0, lives := 0.1, nearer := 0.0, fat := 1.0) -> void:
+	if arcs <= 0 and not visible:
+		show()
+	arcs = maxf(arcs, lives)
 	var how := Color(hot, 0, nearer, clock + lives)
 	var eye: Vector3 = arena.player.camera.global_position
 	var at := from
@@ -374,7 +400,7 @@ func strand(from: Vector3, to: Vector3, many: int, wide: float, strays: float, h
 		if i < many - 1:
 			next = from.lerp(to, (i + 1.0) / many) + Vector3(randfn(0, strays), randfn(0, strays), randfn(0, strays))
 		var off := minf(eye.distance_to(at), eye.distance_to(next))
-		Bolt.put(multimesh, SKELETONS * SPINES + block, at, next, clampf(wide * randf_range(0.65, 1.35), off * THIN[0], off * THIN[1]), how, i * 0.7)
+		Bolt.put(multimesh, SKELETONS * SPINES + block, at, next, clampf(wide * randf_range(0.65, 1.35), off * THIN[0], off * THIN[1] * fat), how, i * 0.7)
 		block = (block + 1) % ARCS
 		at = next
 
@@ -466,6 +492,7 @@ class Held:
 	var next_smoke := randf_range(0.8, 1.6)
 	var bursts := INF # when one of the enemy's eyes bursts
 	var hurts := randf_range(0.7, 1.3) # when the current hurts the enemy
+	var share := HURTS # and how much of the enemy's health that costs
 	var shot := -9 # the last step in which the player hit the enemy
 	var heavy := false # too much to bend: the brute fights the current standing, until one knee gives way,
 	var knee := randf_range(0.7, 1.6) # after so many seconds
@@ -819,7 +846,7 @@ class Held:
 
 	# What the current does to the enemy, once. An enemy that dies of the current was nearly dead, but no player gets money.
 	func burns() -> void:
-		var much := maxi(int(who.max_health * HURTS), 1)
+		var much := maxi(int(who.max_health * share), 1)
 		if who.health > much or who.giant:
 			if not who.giant:
 				who.health -= much
