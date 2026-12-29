@@ -190,6 +190,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 	var d := Dressing.new(look, hash([arena.tower_seed, floor_number, "dressing"]))
 	var hangs := Flutter.Hangs.new(hash([arena.tower_seed, floor_number, "hangs"]), look)
 	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {})
+	var decks: Dictionary = Rig.of(arena.tower_seed, floor_number).get("decks", {})
 	for at: Vector3 in root.get_meta("posts", []):
 		hangs.post(at)
 	if root.has_node("crane"):
@@ -246,6 +247,9 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 						return plan[at + way] != "#" and taken.get(at + way) != -way) # nothing behind a shop
 					d.wall(middle, sides)
 					walls[at] = d.boxes.slice(before)
+					for i in 4: # no banner through a walkway along the wall (the user)
+						var beside: Vector2i = at + [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN][i]
+						sides[i] = sides[i] and Vector3i(beside.x, 1, beside.y) not in decks
 					hangs.wall(middle, sides) # only where nothing glows (faces)
 				elif plan[at] == "c":
 					var first := d.boxes.size()

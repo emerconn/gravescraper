@@ -76,6 +76,53 @@ func headroom() -> void:
 	check(bad.is_empty(), "nothing on any floor reaches the floor above (%d floors, %s)" % [many, plans])
 	a.free()
 
+# The derrick and the drill have a shaft alone: no walkway, no ramp and no platform there, below the floor or above. The player walked through the drill on a ramp. And no cloth
+# hangs through a walkway: a banner came down through the grating beside a wall (both the user, 2026-12-29).
+func shaft() -> void:
+	var a: Node3D = await new_game()
+	var inside := []
+	var through := []
+	var many := 0
+	var built := 0
+	var walkways := 0
+	for tower in range(1, 400):
+		for n: int in [3, 11, 16]:
+			a.Floors.picked.clear()
+			var rig: Dictionary = a.Rig.of(tower, n)
+			if not rig:
+				continue
+			many += 1
+			walkways += int(rig.decks.keys().any(func(d: Vector3i) -> bool: return d.y == 1)) # and there are still walkways to go up to
+			if rig.kind in a.Rig.DERRICKS and rig.holes:
+				var hole: Rect2i = rig.holes[0]
+				for d: Vector3i in rig.decks:
+					if hole.has_point(Vector2i(d.x, d.z)):
+						inside.append([tower, n, d])
+				for r: Dictionary in rig.ramps:
+					if range(0, a.Rig.LONG + 2).any(func(k: int) -> bool: return hole.has_point(r.top + r.way * k)):
+						inside.append([tower, n, r])
+			if built < 14 and tower > 20:
+				built += 1
+				a.tower_seed = tower
+				var site = a.mason.ask(n)
+				site.finish()
+				for m: Node3D in site.root.find_children("*", "MultiMeshInstance3D", true, false):
+					if not m.has_meta("on") or site.root.get_node("rig").is_ancestor_of(m): # the walkways' own rags hang on the railings
+						continue
+					for cell: Vector2i in m.get_meta("on"):
+						for one: Array in m.get_meta("on")[cell]:
+							var nail: Transform3D = one[1]
+							var top: float = nail.origin.y - one[3].r
+							if top > a.Rig.HIGH - 0.1 and top - nail.basis.get_scale().y < a.Rig.HIGH + 1.0 or top > a.Rig.HIGH and top - nail.basis.get_scale().y < a.Rig.HIGH:
+								if Vector3i(floori(nail.origin.x / a.CELL), 1, floori(nail.origin.z / a.CELL)) in rig.decks:
+									through.append([tower, n, nail.origin])
+				site.root.free()
+				await process_frame
+	check(many > 60 and inside.is_empty(), "no walkway and no ramp goes through a derrick, on %d floors %s" % [many, inside.slice(0, 3)])
+	check(walkways == many, "and every rig still has walkways (%d of %d)" % [walkways, many])
+	check(built > 10 and through.is_empty(), "no banner hangs through a walkway, on %d floors: %d %s" % [built, through.size(), through.slice(0, 3)])
+	a.free()
+
 # A floor with a derrick, and nobody on the floor who isn't needed here.
 func up_to(a, tower: int, n: int) -> void:
 	a.Floors.picked.clear()

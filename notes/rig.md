@@ -43,6 +43,9 @@ paths:
 
 ## The derrick (derrick.gd)
 
+- **The derrick has a shaft alone** (`own` in `lay`; the user, 2026-12-29: "the pipe of the oil rig is going right through the stairs ... should have no walkways or anything i can walk through"): no walkway, ramp or platform below or above, only the drill, and the frame under the floor that the derrick stands on. Other shafts keep walkways. The suite `shaft` looks at 400 towers.
+- **No banner hangs where a walkway runs along the wall** (`dress` in `builder.gd`; the user).
+
 - **The next floor never comes down through the derrick** (the user, 2026-12-29: "the oil rig phases through the next floor"). `floor_cleared` in `arena.gd` asks `is_down` first. If the derrick still stands, the derrick falls quickly (`blows(true)`), and then calls `floor_cleared` again.
 - **Nothing of any floor may reach the next floor**, 5.5 m up. The suite `headroom` measures every box and every solid thing of 120 floors of all plans. On 2026-12-29 only the crane (which flies away first) and the derrick were too high.
 - **The fall is worked out before the fall** (`fold`, on another thread, 15 ms): corners of the storeys as points, beams that bend, get shorter for good and break. `show_fall` only plays the pictures, so the fall costs next to nothing and is the same for every friend.

@@ -87,6 +87,8 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 	var ramps := []
 	var gates := {} # where a ramp leaves the floor, so there's no railing: [cell, way]
 	var used := {} # cells of ramps
+	# The derrick has a shaft alone. The drill turned in the middle of a ramp down there, and the player walked through the drill and the legs (the user)
+	var own := holes[0] if holes and kind in DERRICKS else Rect2i()
 	# Platforms, and a walkway from each to the nearest.
 	var nodes: Array[Vector2i] = []
 	for tries in 400:
@@ -96,7 +98,7 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 		var free := nodes.all(func(o: Vector2i) -> bool: return (o - at).length() >= 5.5)
 		for x in 3:
 			for y in 3:
-				free = free and not Floors.kept_clear(at + Vector2i(x - 1, y - 1), n)
+				free = free and not Floors.kept_clear(at + Vector2i(x - 1, y - 1), n) and not own.has_point(at + Vector2i(x - 1, y - 1))
 		if free:
 			nodes.append(at)
 			for x in 3:
@@ -106,7 +108,7 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 		var near := nodes.slice(0, i)
 		near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - nodes[i]).length_squared() < (b - nodes[i]).length_squared())
 		for to: Vector2i in near.slice(0, 2 if i % 2 else 1): # and some to the next one too, so there are ways round
-			for at in walk(nodes[i], to, inside, n):
+			for at in walk(nodes[i], to, inside, n, own):
 				decks[Vector3i(at.x, 1, at.y)] = true
 	for d: Vector3i in decks: # nothing under the walkway that reaches up there
 		if map[Vector2i(d.x, d.z)] == "#":
@@ -149,6 +151,8 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 	decks = reached
 	# In each shaft one walkway around the edge, and one across where each ramp ends.
 	for hole in holes:
+		if hole == own:
+			continue
 		for x in range(hole.position.x, hole.end.x):
 			for y in range(hole.position.y, hole.end.y):
 				if x in [hole.position.x, hole.end.x - 1] or y in [hole.position.y, hole.end.y - 1]:
@@ -178,8 +182,8 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 				decks.erase(Vector3i(c.x, -1, c.y))
 	return {decks = decks, ramps = ramps, gates = gates, holes = holes, nodes = nodes, kind = kind}
 
-# The cells from here to there, never over the stairs or where the shops come up.
-static func walk(from: Vector2i, to: Vector2i, inside: Rect2i, n: int) -> Array[Vector2i]:
+# The cells from here to there, never over the stairs, where the shops come up, or through the derrick.
+static func walk(from: Vector2i, to: Vector2i, inside: Rect2i, n: int, derricks: Rect2i) -> Array[Vector2i]:
 	var back := {to: to}
 	var queue: Array[Vector2i] = [to]
 	var i := 0
@@ -193,7 +197,7 @@ static func walk(from: Vector2i, to: Vector2i, inside: Rect2i, n: int) -> Array[
 				at = back[at]
 			return all
 		for way in Floors.WAYS:
-			if at + way not in back and inside.has_point(at + way) and not Floors.kept_clear(at + way, n):
+			if at + way not in back and inside.has_point(at + way) and not Floors.kept_clear(at + way, n) and not derricks.has_point(at + way):
 				back[at + way] = at
 				queue.append(at + way)
 	return []
@@ -455,7 +459,7 @@ func build(top: Node3D, b: Arena.Mason.Site) -> void:
 	for node: Vector2i in rig.nodes:
 		if Vector3i(node.x, 1, node.y) in rig.decks:
 			legs(node)
-	for hole: Rect2i in rig.holes:
+	for hole: Rect2i in rig.holes.slice(1 if rig.kind in DERRICKS else 0):
 		hangers(hole)
 	if rig.holes and rig.kind in DERRICKS:
 		await add_derrick(rig.holes[0], b)

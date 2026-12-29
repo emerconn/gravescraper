@@ -105,6 +105,10 @@ func setup(from: Node3D, floor_number: int, hole: Rect2i) -> void:
 		boxes.append(rod(corner(0, i), corner(1, i), THICK.leg, rig.paint.paint(RED, 0.3)))
 		boxes.append(rod(corner(0, i), corner(1, (i + 1) % 4), THICK.across, rig.paint.paint(THIN, 0.3)))
 		boxes.append(rod(corner(1, i), corner(1, (i + 1) % 4), THICK.ring, rig.paint.paint(THIN, 0.3)))
+		boxes.append(rod(corner(0, i), corner(0, (i + 1) % 4), THICK.leg, rig.paint.paint("3c4146", 0.4))) # the frame the derrick stands on, which hangs under the floor
+		var hung := corner(0, i) + (corner(0, i) - c).sign() * Vector3(0.36, 0, 0.36)
+		boxes.append(rod(hung, hung + Vector3.UP * (DEEP - 0.1), 0.2, rig.paint.paint("4a5056", 0.4)))
+		boxes.append(rod(corner(0, i), hung, 0.3, rig.paint.paint("3c4146", 0.4)))
 	Arena.batch(foot, boxes)
 	for i in 4:
 		gauges.append(gauge())
