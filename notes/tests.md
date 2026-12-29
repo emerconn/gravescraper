@@ -90,7 +90,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar. Work on other threads. No enemy gets lost |
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts ([trials](trials.md)) |
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
-| `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` found |
+| `chaos`, `seams`, `snarl` | `test_chaos.gd` | A bot and the console do everything. `snarl`: ropes |
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |

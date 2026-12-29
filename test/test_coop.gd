@@ -4993,6 +4993,54 @@ func comes_for_both(which: String) -> void:
 	await all_at("the way of the %s worm" % which)
 	check(FileAccess.get_file_as_string(notes + "/0.way " + which) == FileAccess.get_file_as_string(notes + "/1.way " + which), "the same way, and the same walls to eat")
 
+# HANGMAN'S ROPE among three (ropes.gd): ONE and TWO each tie two enemies together, and THREE comes later and sees both ropes. Then both enemies of ONE are gone in the
+# same step, and TWO leaves with a rope still tied.
+func roped() -> void:
+	var pair := []
+	if who == 2:
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/0.tied") and FileAccess.file_exists(notes + "/1.tied"), 60)
+		await enter_room()
+	else:
+		await in_order([0, 1])
+		await enter_room()
+		a.player.god = true
+		a.timer = INF
+		await all_at("both", 2)
+		a.player.position = Vector3(8 + who * 12, 0, 24)
+		for k in 2:
+			var one := put("walker", Vector3(6 + who * 12 + k * 4, 0, 14), who)
+			one.max_health = 9000
+			one.health = 9000
+			pair.append(one)
+		await wait(0.5)
+		var rope = a.ropes.strings([pair[0], 0], [pair[1], 0], 2.3)
+		check(rope.tied >= 0 and not rope.going, "a rope between two enemies")
+		FileAccess.open(notes + "/%d.tied" % who, FileAccess.WRITE).close()
+	a.player.god = true
+	a.timer = INF
+	var others := func(from: int) -> Array: return a.ropes.all.filter(func(r) -> bool: return r.from_friend and not r.going and is_instance_valid(r.by) and r.by == a.coop.mates.get(from))
+	var sees := func(from: int) -> bool: return who == from or others.call(from).any(func(r) -> bool: return r.enemy(0) != null and r.enemy(1) != null)
+	check(await until(func() -> bool: return a.coop.mates.size() == 2, 25), "three play")
+	check(await until(sees.bind(0), 12), "the rope of ONE is there")
+	check(await until(sees.bind(1), 12), "and the rope of TWO")
+	await all_at("two ropes")
+	if who == 0:
+		for one in pair:
+			one.free()
+		check(await until(func() -> bool: return a.ropes.all.all(func(r) -> bool: return r.from_friend), 9), "both enemies are gone at once, and the rope falls")
+	else:
+		check(await until(func() -> bool: return others.call(0).is_empty(), 9), "both enemies of ONE are gone at once, and the rope with the enemies")
+	await all_at("one rope")
+	if who == 1:
+		goes()
+		await wait(0.5)
+		a.free()
+		a = null
+		return
+	check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "TWO leaves")
+	check(await until(func() -> bool: return a.ropes.all.is_empty() and not a.ropes.lines.visible, 9), "and the rope of TWO doesn't hang there for ever (%d)" % a.ropes.all.size())
+	await all_at("no rope", 1)
+
 # --- Everybody does everything new at the same time (the night to 2026-12-29) ---
 
 # Three players (or four, with many=4 in coop.sh) over a line that is slow, stops and loses packets: all of the players break walls, doorways and windows here and upstairs, change the parts on the

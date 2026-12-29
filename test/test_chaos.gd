@@ -869,6 +869,7 @@ func back_to_normal(also := false) -> void:
 		wrong("your gun is out of place", "%s %s" % [id, p.gun.position])
 	if id not in ["scythe", "gravity"] and not (id == "bow" and p.one.alone()): # then you stab with an arrow
 		p.loadout.fill(p.weapon())
+		a.ropes.drops() # with one end in an enemy a long press pulls the enemy (ropes.gd)
 		var fired := false
 		for tries in 12:
 			var had: int = p.weapon().ammo

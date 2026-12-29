@@ -5,7 +5,7 @@ extends "res://test/test_fps.gd"
 const RopeOf := preload("res://game/rope.gd")
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["two_enemies", "anywhere", "survivors", "to_a_wall", "tripwire", "pulled_over", "whole_chain", "by_hand", "crate_on_rope", "brutes", "hanged", "lifelines", "with_fits", "torn_off", "cut_up", "warhead", "cost", "bosses_too", "trouble", "in_free_fall", "ends_well"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["two_enemies", "anywhere", "survivors", "to_a_wall", "tripwire", "pulled_over", "whole_chain", "by_hand", "crate_on_rope", "brutes", "hanged", "lifelines", "with_fits", "torn_off", "cut_up", "warhead", "cost", "bosses_too", "trouble", "in_free_fall", "left_over", "on_the_crane", "ends_well"]:
 		var a: Node3D = await new_game(true)
 		a.timer = INF
 		a.to_spawn = 0
@@ -712,6 +712,120 @@ func in_free_fall(a, p) -> void:
 		if a.freefall.how == "":
 			break
 	check(a.freefall.how == "" and not p.edge.how, "and the fall ends as ever")
+
+# What stays behind when something else has the player.
+func left_over(a, p) -> void:
+	var one = dummy(a, p.position + Vector3(0, 0, -11))
+	await frames(2)
+	await taps(p, chest(one))
+	await frames(15)
+	Input.action_press("shoot")
+	await frames(30)
+	check(a.ropes.is_hauling(), "the player pulls")
+	p.fall.knocked(Vector3.RIGHT)
+	await frames(8)
+	check(not a.ropes.is_hauling(), "and pulls no longer once a blast has thrown the player down, with the trigger still held")
+	Input.action_release("shoot")
+	await frames(60 * 6)
+	a.ropes.drops()
+	# The first end is in the floor: a long press shoots the second end at once
+	stand_at(a, p, Vector3(18, 0, 20))
+	p.weapon().ammo = 2
+	await frames(30)
+	await taps(p, p.position + Vector3(0, 0.0, -4))
+	await frames(20)
+	check(a.ropes.held != null and a.ropes.held.ends[0].kind == "fixed", "one end is in the floor (%s)" % who_is(a.ropes.held, 0))
+	aim(p, p.position + Vector3(2, 0.0, -5))
+	Input.action_press("shoot")
+	await frames(30)
+	Input.action_release("shoot")
+	check(a.ropes.held == null and a.ropes.all and a.ropes.all[-1].tied > 0, "a long press shoots the second end, because nobody can pull a wall")
+	a.ropes.all.clear()
+	# A parasite is too small for a rope
+	clear(a)
+	a.alive = 50
+	var small = dummy(a, p.position + Vector3(0, 0, -5), "leech")
+	await frames(2)
+	var rope: RopeOf = a.ropes.add(p.weapon().stats)
+	check(not a.ropes.bites(rope, 0, {collider = small, position = small.position}, Vector3.FORWARD) and rope.ends[0].kind != "enemy", "no rope holds a parasite")
+	a.ropes.all.clear()
+	# A friend's rope had the player, and then the game put the player on another floor
+	a.go_to_floor(3)
+	a.timer = INF
+	await frames(10)
+	clear(a)
+	a.alive = 50
+	a.ropes.line.mood = "hangs"
+	a.ropes.line.by_friend = true
+	var there: Array = p.edge.nearest()
+	p.position = there[0]
+	p.edge.goes(there[1], "blow")
+	await frames(50)
+	p.edge.scene = -1.0
+	p.edge.grip = 0.0
+	var held := false
+	var falls := 0
+	for k in 60 * 3:
+		await physics_frame
+		falls += int(p.edge.how == "falls")
+		held = held or falls > 2 and a.ropes.line.mood != ""
+	check(p.edge.how == "falls" and not held, "no rope of an earlier fall holds the player (%s)" % p.edge.how)
+	p.last.stops()
+
+# The floor hangs from the crane: an enemy tied to a chain of the crane, and the player falls with a rope in the gun.
+func on_the_crane(a, p) -> void:
+	a.go_to_floor(7)
+	a.to_spawn = 0
+	a.timer = INF
+	a.alive = 1000
+	a.crane.mood = "goes"
+	a.crane.t = 9.6
+	await frames(30)
+	var c = a.crane
+	var up: float = a.floor_y(7)
+	check(c.is_out() and p.last.adrift(), "the floor hangs beside the tower")
+	p.position = c.middle + a.level.position + Vector3.UP * 0.1
+	var k: int = range(4).filter(func(i: int) -> bool: return c.chains[i].yours)[0]
+	var ring: Vector3 = a.level.position + c.chains[k].at + c.chains[k].line.normalized() * 2.0
+	var from: Vector3 = p.position + Vector3.UP * 1.6
+	var hit: Dictionary = a.ray(from, from + (ring - from) * 1.2, a.AIR)
+	check(not hit.is_empty(), "a ray meets the chain of the crane")
+	var one = dummy(a, p.position.lerp(Vector3(ring.x, up, ring.z), 0.6))
+	one.position.y = up
+	one.ground = up
+	await frames(3)
+	if hit:
+		var rope = a.ropes.strings([one, 0], hit, 0.0)
+		await frames(120)
+		check(not is_instance_valid(one) or rope.going or rope.at[0].distance_to(rope.at[-1]) < 6, "the knot pulls the enemy to the chain (%.1f m)" % rope.at[0].distance_to(rope.at[-1]))
+		c.strain(k, 9.0, ring)
+		await frames(60 * 8)
+		check(c.chains[k].state != "holds" and rope.at[0].is_finite(), "the chain gives, with an enemy on the chain (%s)" % c.chains[k].state)
+	await frames(60 * 8) # the winch heaves the corner up again
+	a.ropes.all.clear()
+	clear(a)
+	a.alive = 1000
+	var there: Array = p.edge.nearest()
+	p.position = there[0]
+	p.weapon().ammo = 2
+	await taps(p, there[0] - there[1].off * 3 + Vector3.UP * 0.02)
+	await frames(20)
+	check(a.ropes.held != null and a.ropes.held.ends[0].kind == "fixed", "one end is in the floor of the crane (%s)" % who_is(a.ropes.held, 0))
+	p.edge.goes(there[1], "blow")
+	await frames(50)
+	p.edge.scene = -1.0
+	p.edge.grip = 0.0
+	for i in 200:
+		await physics_frame
+		if a.ropes.line.mood == "hangs":
+			break
+	await frames(10)
+	await tap_key("jump")
+	for i in 60 * 8:
+		await physics_frame
+		if p.edge.how == "" and p.flight.how == "" and p.is_on_floor():
+			break
+	check(p.edge.how == "" and a.wave == 7 and a.crane == c and a.is_roof(p.position) and absf(p.position.y - up) < 1.5, "and the rope brings the player back up onto the floor of the crane (%s, %s)" % [p.edge.how, p.position])
 
 func ends_well(a, p) -> void:
 	for k in 8:

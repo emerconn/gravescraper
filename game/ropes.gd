@@ -24,7 +24,9 @@ var line: Lifeline # the rope that holds the player who fell
 var gun := {} # and the gun that holds the rope
 var held_down := 0.0 # seconds that the trigger is down
 var fresh := false # the trigger is still down from the first shot
-var hauling := false
+var hauled := -9 # the last step in which the player pulled
+var friends := 0 # how many friends know the player's ropes
+var tells := INF # and seconds until a new friend hears about the ropes
 var next_id := 1
 var lines := MultiMeshInstance3D.new()
 var hooks := MultiMeshInstance3D.new()
@@ -134,8 +136,12 @@ func muzzle(rope: Rope) -> Vector3:
 		return rope.by.muzzle.global_position if is_instance_valid(rope.by) else rope.at[-1]
 	return arena.player.flash_mesh.global_position
 
+# Not a switch: while the player hangs at the edge or lies on the floor nobody looks at the trigger, and the rope would pull on for good.
+func is_hauling() -> bool:
+	return Engine.get_physics_frames() - hauled < 2
+
 func hauls(rope: Rope) -> bool:
-	return rope == held and hauling
+	return rope == held and is_hauling()
 
 # One pull of the trigger (shots.gd): the first end, or the second.
 func shoots(s: Dictionary) -> void:
@@ -183,8 +189,8 @@ func prompt() -> String:
 func waits(delta: float) -> bool:
 	var down := Input.is_action_pressed("shoot")
 	var ready: bool = held.ends[0].kind not in ["flies", "loose"] and not held.going
-	hauling = down and ready and (fresh or held_down > TAP) and held.ends[0].moves()
-	if hauling:
+	if down and ready and (fresh or held_down > TAP) and held.ends[0].moves():
+		hauled = Engine.get_physics_frames()
 		ticks -= delta
 		if ticks <= 0:
 			ticks = 0.13
@@ -195,7 +201,7 @@ func waits(delta: float) -> bool:
 		return false
 	if down:
 		held_down += delta
-		return false
+		return ready and not fresh and not held.ends[0].moves() # a wall can't be pulled, so the second end flies at once
 	var tapped := held_down > 0 and held_down <= TAP and not fresh and ready
 	held_down = 0.0
 	fresh = false
@@ -206,7 +212,6 @@ func drops() -> void:
 	if held:
 		var rope := held
 		held = null
-		hauling = false
 		rope.lets_go(1)
 		rope.ends_soon(2.5)
 		sound("payout", null, 0.7, -4)
@@ -215,7 +220,7 @@ func drops() -> void:
 func moves_gun(model: Node3D, t: float, delta: float) -> void:
 	model.get_node("hook").visible = t >= 0 or arena.player.weapon().ammo > 0 and arena.player.recoil[0] < 0.3
 	var out: bool = held != null and held.ends[0].kind == "flies" or all.any(func(r: Rope) -> bool: return not r.from_friend and r.ends[1].kind == "flies")
-	spun += delta * (-26.0 if out else 9.0 if hauling else 0.0)
+	spun += delta * (-26.0 if out else 9.0 if is_hauling() else 0.0)
 	if t < 0:
 		model.get_node("mag").rotation.x = spun
 		if model.has_node("wheel"):
@@ -289,7 +294,7 @@ func bites(rope: Rope, i: int, hit: Dictionary, dir: Vector3) -> bool:
 		return true
 	if not who is Arena.Enemy:
 		return false
-	if who.kind == "crow" or who.pieces.is_empty():
+	if who.pieces.size() < 2: # crows and parasites: nothing a rope could hold
 		who.hurt(rope.stats.damage)
 		return false
 	if hit.has("head"): # `trace` says that only about the living, and the dead feel nothing
@@ -329,8 +334,8 @@ func sticks(rope: Rope, i: int, found: Dictionary, dir: Vector3) -> void:
 		e.crate = cell
 	sound("shaft", found.end, 0.7, 3)
 	crumbs(found.end, 10)
-	if arena.crane:
-		arena.crane.shot(found.what, found.end, rope.stats.damage)
+	arena.worm.shot(found.what, found.end, rope.stats.damage, dir)
+	arena.wears_down(found.what, found.end, rope.stats.damage)
 	settles(rope)
 
 func on_thing(rope: Rope, i: int, what: RigidBody3D, where: Vector3, dir: Vector3) -> void:
@@ -394,12 +399,13 @@ func _physics_process(delta: float) -> void:
 		sinking.clear()
 	if heaved:
 		heave_on(delta)
+	if arena.coop:
+		meets_friends(delta)
 	if all.is_empty():
 		return
 	if held and held.going: # the first end has come loose
 		held = null
-		hauling = false
-	elif held and (not in_hand() or arena.player.down or arena.over):
+	elif held and (not in_hand() or arena.player.down or arena.player.suit or arena.over):
 		drops()
 	var seen := false
 	for rope: Rope in all.duplicate():
@@ -409,7 +415,7 @@ func _physics_process(delta: float) -> void:
 			all.erase(rope)
 			seen = true
 			continue
-		if arena.freefall.how == "falls" and not rope.from_friend: # nothing holds a rope in the air (freefall.gd)
+		if (arena.freefall.how == "falls" or arena.collapse) and not rope.from_friend: # nothing holds a rope in the air (freefall.gd), or while the tower comes down
 			rope.snaps()
 		for i in 2:
 			if rope.ends[i].kind == "flies":
@@ -540,7 +546,7 @@ func yanks() -> bool:
 		any = true
 		rope.calm = 0
 		var ball: Rope.End = rope.ends[0] if rope.ends[0].kind == "thing" else rope.ends[1]
-		if ball.kind == "thing" and rope.hung: # a wrecking ball
+		if ball.kind == "thing" and rope.hung and rope.is_there(ball): # a wrecking ball
 			ball.who.sleeping = false
 			ball.who.linear_velocity = arena.player.aim_way() * Vector3(13, 0, 13) + Vector3.UP * 2
 			continue
@@ -612,6 +618,8 @@ func told(rope: Rope) -> void:
 
 func about(rope: Rope) -> Array:
 	return [rope.floor_no, rope.id, rope.level, rope.stats.has("fuse"), rope.long, rope.winds, rope.going, rope.ends.map(func(e: Rope.End) -> Array:
+		if e.kind in ["enemy", "thing", "friend"] and not (is_instance_valid(e.who) and (e.kind == "friend" or rope.is_there(e))): # both enemies are gone in the same step, and the rope has only looked at one end yet
+			return ["loose", e.spot]
 		match e.kind:
 			"enemy": return ["enemy", e.who.tag, e.piece, e.at, e.way]
 			"thing": return ["thing", e.who.get_meta("place", Vector2i(-1, -1)), e.who.id if e.who.has_meta("warhead") else -1, e.at, e.way]
@@ -620,6 +628,18 @@ func about(rope: Rope) -> Array:
 			"loose": return ["loose", e.spot]
 			"friend": return ["friend", arena.coop.mates.find_key(e.who)]
 		return ["fixed", e.spot, e.way])]
+
+# A new friend came in, and hears about this player's ropes too, once the floor stands there for the friend.
+func meets_friends(delta: float) -> void:
+	if arena.coop.mates.size() > friends:
+		tells = 3.0
+	friends = arena.coop.mates.size()
+	tells -= delta
+	if tells <= 0:
+		tells = INF
+		for rope: Rope in all:
+			if not rope.going:
+				told(rope)
 
 func state() -> Array:
 	return all.filter(func(r: Rope) -> bool: return not r.from_friend and not r.going).map(about)

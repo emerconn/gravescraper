@@ -86,7 +86,7 @@ func update_gun(delta: float) -> void:
 			me.click = 0
 		elif me.smith.jar > 0:
 			shoot(g)
-	elif arena.ropes.held: # one end is out there, and the other end still in the gun
+	elif arena.ropes.held and not (me.holds.has("throat") and me.holds.on.throat.ready()): # one end is out there, and the other end still in the gun
 		me.click = 0
 		if arena.ropes.waits(delta) and me.cooldown <= 0:
 			shoot(g)
@@ -148,7 +148,7 @@ func shoot(g: Dictionary) -> void:
 		me.fire.go(arena)
 		Fire.smokes(arena, g.id, g.level, Color(g.stats.glow), me.flash_mesh.global_position, me.aim_way())
 	var arrows := maxi(volley(), 1)
-	if not flinging and not me.endless and not arena.ropes.held: # both ends of a rope are one shot
+	if not flinging and not me.endless and not (arena.ropes.held and not close_shot): # both ends of a rope are one shot
 		g.ammo -= arrows
 		if g.ammo == 0: # nothing left: the slide stays open
 			me.get_tree().create_timer(0.09, false).timeout.connect(arena.play.bind("lock", null, 1.0 if g.id == "pistol" else 0.8))

@@ -15,6 +15,7 @@ var by_friend := false # a friend has shot the rope, and pulls
 var t := 0.0
 var speed := Vector3.ZERO
 var low := 0.0 # how far under the edge the player hangs
+var stepped := -9 # the last step of the game that this script saw. After a gap the player is somewhere else altogether
 
 func _init(from: Node3D) -> void:
 	arena = from
@@ -33,6 +34,8 @@ func saved() -> void:
 	if arena.over or arena.collapse or me.last.doomed or me.edge.how not in ["hangs", "falls"]:
 		return
 	by_friend = true
+	mood = ""
+	stepped = Engine.get_physics_frames()
 	me.shake = maxf(me.shake, 0.8)
 	arena.hud.announce("A FRIEND'S ROPE\nHold on")
 	if me.edge.how == "hangs":
@@ -44,8 +47,13 @@ func says() -> String:
 
 # Sixty times a second while the player falls (edge.gd). True if the rope holds the player now.
 func step(delta: float) -> bool:
-	if not could():
+	if Engine.get_physics_frames() - stepped > 2:
 		mood = ""
+		by_friend = false
+	stepped = Engine.get_physics_frames()
+	if not could():
+		if mood: # the stone with the hook broke, or the player let go
+			slips()
 		by_friend = false
 		return false
 	var me = arena.player
@@ -91,13 +99,10 @@ func step(delta: float) -> bool:
 				e.wants_up = 0.0
 				turn_to("climbs")
 			elif t > HOLDS:
-				mood = ""
 				var rope: RefCounted = arena.ropes.held
 				arena.ropes.held = null
 				rope.snaps()
-				e.t = 0.0
-				e.from = e.eyes
-				me.limbs.hold_on(e.glove, "open") # and the hand gropes about, as in any fall
+				slips()
 				return false
 		"climbs":
 			var pull := sin(PI * fposmod(t / HAND, 1.0))
@@ -113,6 +118,15 @@ func step(delta: float) -> bool:
 				arena.ropes.drops()
 				me.hook.arrives()
 	return true
+
+# The rope holds the player no longer, and the fall goes on from right here.
+func slips() -> void:
+	mood = ""
+	var e: RefCounted = arena.player.edge
+	if e.how == "falls":
+		e.t = 0.0
+		e.from = e.eyes
+		arena.player.limbs.hold_on(e.glove, "open") # and the hand gropes about, as in any fall
 
 # The player's left fist on the rope, over the gun. In a climb the fist goes up the rope, and the rope comes down with the fist.
 func on_rope() -> Transform3D:

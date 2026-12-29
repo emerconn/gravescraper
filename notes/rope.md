@@ -5,6 +5,7 @@ paths:
   - "game/ballast.gd"
   - "game/lifeline.gd"
   - "test/test_rope.gd"
+  - "test/test_snarl.gd"
 ---
 
 # HANGMAN'S ROPE: a gun that ties two things together
@@ -21,15 +22,18 @@ To try: `give hangman`, or `rope edge`, `rope wall`, `rope crowd` and `rope hang
 | `game/rope.gd` | One rope: two ends, the knot that winds, the pull, the edge, the noose, the tripwire, and how the rope hangs. |
 | `game/ballast.gd` | A crate that a rope has torn out of the crate's place. |
 | `game/lifeline.gd` | The player falls with the rope still in the gun, hangs on the rope, and climbs up. |
-| `test/test_rope.gd` | The suite `rope`. |
+| `test/test_rope.gd`, `test/test_snarl.gd` | The suite `rope`, and `snarl`: a bot that ties everything together in the middle of everything else. `-- snarl 7 3` plays seed 7 for three minutes. |
 
 The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the two special attachments are `gallows` and `fuse` in `fits.gd`.
 
 ## The trigger (`ropes.gd`)
 
-- **One round is one rope with both ends.** The first shot sticks one end. Then a tap (`TAP`) shoots the second end, and holding the trigger pulls the enemy to the player (`hauls`). R lets go of the rope.
+- **One round is one rope with both ends.** The first shot sticks one end. Then a tap (`TAP`) shoots the second end, and holding the trigger pulls the enemy to the player (`hauls`). With the first end in a wall there is nothing to pull, so the second end flies as soon as the trigger is down: before, a long press did nothing at all, and the gun seemed broken. R lets go of the rope.
 - **While one end is in the gun** (`held`) the gun doesn't reload, and changing the gun drops the rope.
 - **The first step of a harpoon asks how far the gun is**, so `shoots` works out both ends first. Without that the gun was at 0, 0, 0, and no harpoon got further than one step from floor 5 on.
+- **Pulling is no switch** (`hauled`, `is_hauling`): only the step in which `waits` looks at the trigger counts. As a switch the rope pulled on for good when a blast threw the player down with the trigger held.
+- **Crows and parasites** (one body part) take the harpoon like a bullet. A parasite never goes limp, so a rope on a parasite would have tried again in every step.
+- **An enemy who hangs on the outside of the wall** (`clinging`, `debt.gd`) lets go and falls when a rope pulls, because `debt.gd` counts that enemy.
 - **What an end sticks in** (`bites`, `sticks`, `on_thing`): a body part, a wall, a crate, or anything loose (a warhead). `End.kind` is gun, flies, enemy, thing, fixed or loose. When a body part comes off or a wall breaks, the end is loose (`lets_go`, `looks_after`).
 
 ## The pull (`rope.gd`)
@@ -63,17 +67,21 @@ The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the
 ## The player on the rope (`lifeline.gd`)
 
 - **The rope holds a player who falls** when the first end is stuck in a wall or the floor and the other end is still in the gun: a jerk, then Space climbs hand over hand. Each rope does that once, and gives way after `HOLDS` seconds.
+- **The rope counts on the crane's floor too:** no floor lies below there, but the rope is tied to the floor that hangs from the crane.
+- **After a gap of two steps the old fall is forgotten** (`stepped`): the console or a new floor can take the player away in the middle, and the next fall would have hung on a rope that is long gone. Whenever the rope lets go, `slips` starts the fall again from right there.
 - **F belongs to the zipline hook alone** ([edge](edge.md)). The last metres over the edge are the hook's (`arrives` in `hook.gd`). `last.doomed` counts here too.
 
 ## With friends
 
 - **The machine of the player who shot the rope pulls**, and takes over every enemy on the rope (`ties`, `has_hold`). The message `noose` tells the friends about each end that gets hold of something or comes loose, and each friend's machine works out how the rope hangs.
 - **A friend who hangs outside or falls takes a rope that flies past** (`saves_friend`, `CATCH`): the message `noose` with `save` goes to the friend, and the friend comes up without a key (`saved` in `lifeline.gd`).
+- **`about` looks at both ends once more:** when both enemies are gone in the same step, the rope has only noticed one end, and the message asked a freed enemy for a number.
+- **A friend who comes later** hears about all ropes: the leader's with the state of the floor, everybody else's three seconds later (`meets_friends`). When a friend leaves, the friend's ropes fall on every screen.
 - **A crate on a rope** moves on the machine of the rope, and the friends are told ten times a second where the crate is (`follows` in `ballast.gd`).
 
 ## What the ropes cost
 
-- **One multimesh for all ropes and one for the hooks.** Ropes sleep when nothing moves (`calm`). Six ropes that pull twelve enemies together cost 0.3 ms a step on average and 1.7 ms at most in the debug engine (`cost` in the suite, 2026-12-29).
+- **One multimesh for all ropes and one for the hooks.** `trips` first asks how far away an enemy is. Ropes sleep when nothing moves (`calm`). Six ropes that pull twelve enemies together cost 0.3 ms a step on average and 1.7 ms at most in the debug engine (`cost` in the suite, 2026-12-29).
 
 ## Sound
 

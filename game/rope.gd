@@ -122,12 +122,14 @@ func weight(i: int) -> float:
 	var e := ends[i]
 	if e.crate.x >= 0:
 		return HEAVY.crate
+	if e.kind in ["enemy", "thing"] and not is_there(e): # G is pressed before the ropes look at the ends again
+		return 0.0
 	match e.kind:
 		"enemy":
 			if e.who.boss or e.who.giant:
 				return INF
 			return HEAVY.brute if e.who.kind == "brute" else HEAVY.crawler if e.who.crawling else 1.0
-		"thing": return e.who.get_meta("weighs", 1.0) if is_there(e) else 0.0
+		"thing": return e.who.get_meta("weighs", 1.0)
 		"loose", "flies": return 0.0
 	return INF
 
@@ -180,6 +182,8 @@ func step(delta: float) -> void:
 	ends_later -= delta
 	if ends_later <= 0 and not going:
 		snaps()
+	if from_friend and not going and not is_instance_valid(by): # the friend is gone, and nobody would ever say that the rope is
+		ends_soon(2.5)
 	var a := spot(0)
 	var b := spot(1)
 	seen = false
@@ -318,6 +322,9 @@ func tugs(i: int, to: Vector3, speed: float, other: float, delta: float) -> bool
 # An enemy on both feet: held back by the leash, or taken off the feet.
 func stands(i: int, dir: Vector3, speed: float, other: float, delta: float) -> void:
 	var who: Node3D = ends[i].who
+	if who.clinging: # hangs on the outside of the wall (debt.gd), and counts there
+		arena.debt.hit(who, 1, false, dir * 6)
+		return
 	var flat := Vector3(dir.x, 0, dir.z)
 	if who.kind == "brute" and who.health > 0:
 		if winds and speed > 6 and ropes.first(who, 1.2):
@@ -500,8 +507,10 @@ func trips() -> void:
 	if going or tied < 0.15 or at[0].distance_squared_to(at[-1]) < 1.5:
 		return
 	var points := [at[0], at[-1]] if bend == Vector3.INF and tight > 0 else [at[0], at[4], at[8], at[-1]]
+	var middle := (at[0] + at[-1]) / 2
+	var far := at[0].distance_to(at[-1]) / 2 + 3
 	for who: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
-		if spared.get(who, 0.0) > age or who.rising > 0 or who.health <= 0 or who.giant or holds(who):
+		if who.position.distance_to(middle) > far or spared.get(who, 0.0) > age or who.rising > 0 or who.health <= 0 or who.giant or holds(who):
 			continue
 		var line: Array = Chain.spine(who)
 		for k in points.size() - 1:
