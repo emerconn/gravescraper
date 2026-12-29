@@ -1100,7 +1100,7 @@ func bare_game() -> void:
 	smith = null
 	you_there()
 	a.cash = 5000
-	p.guns.assign([a.Guns.make(["pistol", "smg", "sawed_off", "rifle", "bow", "minigun", "revolver", "crossbow"][r.randi() % 8], r.randi() % 3), a.Guns.make("pistol")])
+	p.guns.assign([a.Guns.make(["pistol", "smg", "sawed_off", "rifle", "bow", "minigun", "revolver", "crossbow", "hangman"][r.randi() % 9], r.randi() % 3), a.Guns.make("pistol")])
 	p.loadout.equip(0)
 	off = a.alive - get_node_count_in_group("enemies")
 	await steps(50)

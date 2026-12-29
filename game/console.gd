@@ -45,6 +45,7 @@ bridge              the floor of this tower where the tower next door falls agai
 freefall            the floor breaks away, and the fight goes on in the air, once in a run
 burn                sets fire to what the player looks at, or to whatever burns near there
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
+rope [edge|wall|crowd|hang]   HANGMAN'S ROPE, already tied: enemies in a chain at the edge, to a wall, a tripwire, or a gallows
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 ride                the iron coffin comes down, and the player climbs in
 saddle              a brute kneels in front of the player, the back to the player. F climbs up
@@ -60,7 +61,7 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "freefall", "worm", "burn", "shock", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
 
@@ -242,6 +243,7 @@ func run(line: String) -> String:
 		"freefall": return "The floor breaks in some five seconds" if arena.freefall.goes() else "Not here, and not now. The player has to stand on a floor with no other floor overhead."
 		"bolt": return do_bolt(arg)
 		"shock": return do_shock(number)
+		"rope": return do_rope(arg)
 		"sky": return do_sky(arg)
 		"ride": return do_ride()
 		"saddle": return "A brute with the back to you. F climbs up" if arena.player.grabs.Ride.brings(arena.player) else "Not now"
@@ -622,6 +624,11 @@ func do_bolt(arg: String) -> String:
 			all[0].draws_lightning()
 		_: arena.city.lightning()
 	return "Lightning strikes"
+
+func do_rope(arg: String) -> String:
+	if arena.next or arena.over or arena.collapse:
+		return "Not now"
+	return arena.ropes.shows(arg)
 
 func do_shock(number: int) -> String:
 	var p = arena.player

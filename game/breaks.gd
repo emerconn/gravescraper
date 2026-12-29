@@ -17,6 +17,17 @@ func _init(from: Arena) -> void:
 	arena = from
 
 func break_crate(at: Vector2i, way: Vector3) -> void:
+	frees(at, way)
+	var middle := arena.cell_center(at.x, at.y)
+	var crates: Dictionary = arena.level.get_meta("crates", {}) # {} if the floor isn't dressed yet
+	crumble(crates.get(at, []), middle, way, arena.level.position.y, arena.blaze.dark(at))
+	crates[at] = []
+	middle.y += arena.level.position.y
+	arena.play("charred_wood" if at in arena.blaze.cells else "splinter", middle)
+	let_fall(AABB(middle - Vector3(Arena.CELL / 2, 0, Arena.CELL / 2), Vector3(Arena.CELL, Arena.CRATE_H, Arena.CELL)), way)
+
+# The way is open where the crate stood, for a crate that broke and for a crate that a rope took away (ballast.gd).
+func frees(at: Vector2i, way: Vector3) -> void:
 	arena.holes.clears(at, way if way else Vector3.UP)
 	arena.map[at] = "."
 	arena.grid.set_point_solid(at, false)
@@ -26,12 +37,6 @@ func break_crate(at: Vector2i, way: Vector3) -> void:
 	for shape: CollisionShape3D in arena.level.get_node("solid%d" % Arena.WORLD).get_children():
 		if shape.position.is_equal_approx(middle + Vector3.UP * Arena.CRATE_H / 2):
 			shape.disabled = true
-	var crates: Dictionary = arena.level.get_meta("crates", {}) # {} if the floor isn't dressed yet
-	crumble(crates.get(at, []), middle, way, arena.level.position.y, arena.blaze.dark(at))
-	crates[at] = []
-	middle.y += arena.level.position.y
-	arena.play("charred_wood" if at in arena.blaze.cells else "splinter", middle)
-	let_fall(AABB(middle - Vector3(Arena.CELL / 2, 0, Arena.CELL / 2), Vector3(Arena.CELL, Arena.CRATE_H, Arena.CELL)), way)
 
 # The given boxes (from Dressing) stop being drawn in place and fly apart. ground: how high the floor under the boxes is.
 func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float, dark := 1.0) -> void: # dark: less than 1 for what has burnt

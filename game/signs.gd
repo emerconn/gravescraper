@@ -21,6 +21,7 @@ const TAGS := {
 	risk = NOW, # with your next shot you'd go over the edge
 	holding = HAND, # what you have in your left hand
 	take = HAND, # what F would take hold of
+	rope = HAND, # one end is out there, and the other still in the gun
 	shove = HAND, # an enemy stands with the back to an edge
 	door = HAND, # the tower holds the door shut
 	throat = HAND,
@@ -67,6 +68,7 @@ const TEACHES := {
 	"Look over the edge: something hangs there": [4, 6.0],
 	"Shoot this chain, and the corner drops": [4, 6.0],
 	"Stamp on the limb": [4, 2.5],
+	"Click: shoot the other end. Hold: pull": [6, 4.0],
 	"Kick the limb away": [4, 2.5],
 	"Kick yourself off": [4, 3.0],
 	"Throw your friend": [5, 3.0],
@@ -265,6 +267,7 @@ func tag_worm() -> Array: return line(arena.worm.prompt())
 func tag_chain() -> Array: return line(arena.crane.prompt()) if arena.crane else []
 func tag_climbers() -> Array: return line(arena.debt.prompt()) if not has_you() else []
 func tag_boot() -> Array: return line(arena.rest.prompt())
+func tag_rope() -> Array: return line(arena.ropes.prompt())
 func tag_bell() -> Array: return line(arena.rush.bell.prompt(), arena.rush.bell.details()) if arena.rush.bell else []
 
 func line(text: String, under: Array = []) -> Array:

@@ -265,6 +265,7 @@ func step(delta: float) -> void:
 	lag.step(Vector3(me.wrist.at.x, me.wrist.at.y, me.wrist.at.z) * 0.9 + Vector3(me.velocity.y * -0.01, 0, 0), delta)
 	var lands: float = SWINGS[which].lands
 	if swing >= lands and swing - delta < lands and out():
+		arena.ropes.slashed(me.camera.global_position, -me.camera.global_basis.z, REACH)
 		strike()
 
 # The axe doesn't want to come.

@@ -83,6 +83,7 @@ const Feud := preload("res://game/feud.gd")
 const Wounds := preload("res://game/wounds.gd")
 const Deaths := preload("res://game/deaths.gd")
 const Trials := preload("res://game/trials.gd")
+const Ropes := preload("res://game/ropes.gd")
 const Diary := preload("res://game/diary.gd")
 
 const COLS := 18 # that every floor has, around the stairs. Floors.area has the real size.
@@ -248,6 +249,7 @@ var clots := Clots.new() # and the blocks of blood that land, stick and slide
 var gushes := "" # how blood leaves the enemy who is hit just now (gush.gd): whatever hits the enemy says so
 var brass := Brass.new() # empty shells
 var shock := Shock.new() # current that has hold of everybody
+var ropes := Ropes.new() # and what the player has tied together
 var blade := Vector3.ZERO # and which way the shot or blade went, if the shot or blade cuts
 var flock := Flock.new() # every crow
 var debt := Debt.new() # the enemies the player threw off, who climb back up
@@ -303,6 +305,8 @@ func _ready() -> void:
 	game.add_child(brass)
 	shock.arena = self
 	game.add_child(shock)
+	ropes.arena = self
+	game.add_child(ropes)
 	flock.arena = self
 	game.add_child(flock)
 	debt.arena = self

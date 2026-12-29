@@ -1140,7 +1140,7 @@ func friends() -> bool:
 	return arena.coop != null and not arena.coop.net.others().is_empty()
 
 func fall(delta: float) -> void:
-	if me.hook.step(delta):
+	if arena.ropes.line.step(delta) or me.hook.step(delta):
 		return
 	if me.last.how == "falls":
 		me.last.fall(delta)
@@ -1524,6 +1524,8 @@ func tears_off(leech: Node3D) -> void:
 
 # Only until the player has done the action a few times: down there the player needs to see. And never what the player can't do right now.
 func says() -> String:
+	if how == "falls" and arena.ropes.line.mood:
+		return arena.ropes.line.says()
 	if how == "falls" and me.hook.busy():
 		return me.hook.says()
 	if me.last.how == "falls":

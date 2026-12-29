@@ -13,7 +13,7 @@ const TROPHIES := 20 # at most
 const HEADSHOT := 2.0 # a pistol needs two, so you see the first one take a chunk
 const LIMB := 0.6 # arms and legs come off before the shots kill
 const OVERHEAT := 2.5
-const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35} # how hard each gun jumps
+const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35, hangman = 1.9} # how hard each gun jumps
 
 var me: Player
 var arena: Node3D:
@@ -61,7 +61,7 @@ func update_gun(delta: float) -> void:
 		me.axe.lends_a_hand()
 	elif alone and Input.is_action_just_pressed("reload") and not me.one.reloads(g) and s.mag:
 		me.one.fumbles()
-	if g.ammo < s.mag and g.reserve > 0 and (load or me.one.again > 0) and not me.sprinting and not me.smith.roped() and (not alone or me.one.reloads(g)):
+	if g.ammo < s.mag and g.reserve > 0 and (load or me.one.again > 0) and not me.sprinting and not me.smith.roped() and not arena.ropes.held and (not alone or me.one.reloads(g)):
 		me.reload_time = s.reload * (0.5 if "hands" in me.perks else 1.0) * me.smith.reloads(g) * (me.one.LONGER if alone else 1.0) * (1.5 if me.down else 1.0)
 		me.reloading = me.reload_time
 	elif me.one.arrow():
@@ -86,6 +86,10 @@ func update_gun(delta: float) -> void:
 			me.click = 0
 		elif me.smith.jar > 0:
 			shoot(g)
+	elif arena.ropes.held: # one end is out there, and the other end still in the gun
+		me.click = 0
+		if arena.ropes.waits(delta) and me.cooldown <= 0:
+			shoot(g)
 	elif me.smith.sickle: # the sickle isn't back yet
 		pass
 	elif me.cooldown <= 0 and me.dash < 0.3 and (me.click > 0 or trigger and (s.has("auto") or me.smith.fanning())):
@@ -107,7 +111,7 @@ func shoot(g: Dictionary) -> void:
 	var off: Dictionary = me.flight.off_what() if mode == "well" else {} # what you kick yourself off
 	var flinging: bool = mode == "well" and (not me.caught.is_empty() or me.smith.stone != null or me.flight.holding >= 0 or arena.rest.holds_some())
 	me.cooldown = s.delay * (lerpf(1.0, 0.4, minf(me.held_for / 2.5, 1)) if s.has("ramp") else 1.0) * (me.one.about().get("slow", 1.0) if me.one.alone() else 1.0) if not me.smith.fanning() else s.fan
-	var report: String = "gun_" + (g.fit if g.fit in ["slug", "pillow", "switch", "snow"] else "choke" if "sawed_off_choke" in g.get("extras", {}).values() else g.id)
+	var report: String = "gun_" + (g.fit if g.fit in ["slug", "pillow", "switch", "snow"] else "choke" if "sawed_off_choke" in g.get("extras", {}).values() else s.get("report", g.id))
 	if me.smith.fanning():
 		report = "gun_fan"
 	if flinging or off:
@@ -144,7 +148,7 @@ func shoot(g: Dictionary) -> void:
 		me.fire.go(arena)
 		Fire.smokes(arena, g.id, g.level, Color(g.stats.glow), me.flash_mesh.global_position, me.aim_way())
 	var arrows := maxi(volley(), 1)
-	if not flinging and not me.endless:
+	if not flinging and not me.endless and not arena.ropes.held: # both ends of a rope are one shot
 		g.ammo -= arrows
 		if g.ammo == 0: # nothing left: the slide stays open
 			me.get_tree().create_timer(0.09, false).timeout.connect(arena.play.bind("lock", null, 1.0 if g.id == "pistol" else 0.8))
@@ -166,6 +170,7 @@ func shoot(g: Dictionary) -> void:
 		"frost": beam(s)
 		"arc": lightning(s)
 		"arrow": loose(g)
+		"rope": arena.ropes.shoots(s)
 		"draw":
 			loose(g, maxf(me.draw, 0.2), arrows)
 			me.loosed = me.draw

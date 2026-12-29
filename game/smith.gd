@@ -192,6 +192,8 @@ func killed(e: Node3D) -> void:
 
 # What G does.
 func use(g: Dictionary) -> void:
+	if g.stats.has("wheel") and (arena.ropes.yanked > 0 or not arena.ropes.yanks()):
+		sound("deny")
 	if not g.stats.has("urn"):
 		return
 	if g.get("ash", 0) < g.stats.urn or lobbed < 0.5 or me.reloading > 0:
@@ -205,6 +207,8 @@ func gauge() -> Array:
 	var g: Dictionary = me.weapon()
 	if g.stats.has("urn"):
 		return ["URN", float(g.get("ash", 0)) / g.stats.urn, "G"]
+	if g.stats.has("wheel"):
+		return ["WHEEL", 1 - clampf(arena.ropes.yanked / arena.ropes.YANKS, 0, 1), "G"]
 	if g.stats.has("storms"):
 		return ["VANE", float(g.get("volts", 0)) / (g.stats.storms - 1), ""]
 	if g.stats.has("jar"):

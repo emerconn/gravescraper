@@ -2358,6 +2358,79 @@ func shows() -> void:
 		check(await until(func() -> bool: return get_nodes_in_group("chains").any(func(x) -> bool: return x.from_friend), 4), "TWO sees the chain")
 		check(await until(func() -> bool: return get_nodes_in_group("chains").is_empty(), 20), "and the chain goes")
 	await all_at("chain")
+	if who == 0: # HANGMAN'S ROPE between two enemies who hunt TWO
+		p.guns.assign([a.Guns.make("hangman")])
+		p.loadout.equip(0)
+		p.position = Vector3(10, 0, 20)
+		var pair: Array = [put("walker", Vector3(8, 0, 12), 1), put("walker", Vector3(13, 0, 12), 1)]
+		for walker in pair:
+			walker.health = 5000
+			walker.max_health = 5000
+		await all_at("two enemies")
+		await wait(0.4)
+		a.ropes.strings([pair[0], 0], [pair[1], 0], 0.0)
+		var near := func() -> bool: return pair.all(is_instance_valid) and pair[0].position.distance_to(pair[1].position) < 1.6
+		check(await until(near, 4), "ONE ties two enemies together, and the enemies fly at each other")
+		check(pair.all(func(x) -> bool: return a.coop.mine(x)), "the enemies on the rope belong to ONE")
+	else:
+		await all_at("two enemies")
+		check(await until(func() -> bool: return a.ropes.all.any(func(r) -> bool: return r.from_friend and r.ends.all(func(x) -> bool: return x.kind == "enemy")), 5), "TWO sees a rope with an enemy at each end")
+		var tied := func() -> bool: return a.ropes.all.any(func(r) -> bool: return r.enemy(0) != null and r.enemy(1) != null and r.enemy(0).position.distance_to(r.enemy(1).position) < 2.2)
+		check(await until(tied, 6), "and the same two enemies fly together for TWO")
+		check(a.ropes.lines.visible, "and the rope is drawn")
+	await all_at("tied")
+	if who == 0:
+		for r in a.ropes.all:
+			r.snaps()
+	else:
+		check(await until(func() -> bool: return a.ropes.all.is_empty(), 8), "the rope of ONE tears, and is gone for TWO")
+	await all_at("torn")
+	# A crate on the rope of ONE goes where the rope pulls, for TWO too
+	var stood := Vector2i(6, 6)
+	a.map[stood] = "c"
+	var crate_at: Vector3 = a.cell_center(stood.x, stood.y)
+	await all_at("a crate")
+	if who == 0:
+		var puller = put("brute", crate_at + Vector3(8, 0, 0), 0)
+		puller.speed = 0.0
+		await wait(0.4)
+		var line = a.ropes.strings([puller, 0], {collider = a.level, normal = Vector3.RIGHT, position = crate_at + Vector3(1, 0.7, 0)}, 0.0)
+		line.ends[1].crate = stood
+		line.winds = true
+	var far_off := func() -> bool: return get_nodes_in_group("ballast").any(func(x) -> bool: return x.global_position.distance_to(crate_at) > 2.0)
+	check(await until(far_off, 8) and a.map[stood] == ".", "%s sees the crate on the rope leave the crate's place" % ["ONE", "TWO"][who])
+	await wait(2.0) # until the crate lies still
+	var box: Array = get_nodes_in_group("ballast")
+	var lies: float = box[0].global_position.x if box else 0.0
+	check(await agree("box", [box.size(), roundi(lies / 3)]), "and the crate lies in the same place for both, or is broken for both (%d, %.1f)" % [box.size(), lies])
+	await all_at("crate")
+	# ONE hangs at the edge, and the rope of TWO brings ONE up
+	var edge_there: Array = p.edge.nearest()
+	if who == 0:
+		p.position = edge_there[0]
+		await wait(0.3)
+		p.edge.goes(edge_there[1], "blow")
+		check(await until(func() -> bool: return p.edge.hangs(), 5), "ONE hangs at the edge")
+		check(await until(func() -> bool: return p.edge.how == "" and p.flight.how == "" and p.is_on_floor(), 14), "and comes up without a key, on the rope of TWO")
+	else:
+		p.guns.assign([a.Guns.make("hangman")])
+		p.loadout.equip(0)
+		var friend = a.coop.mates.values()[0]
+		check(await until(func() -> bool: return friend.hanging, 8), "TWO knows that ONE hangs there")
+		p.position = friend.global_position + Vector3(0.6, 0.05, -2.2)
+		for k in 12: # the friend's hand is right behind the parapet
+			if not friend.hanging:
+				break
+			var to: Vector3 = friend.body.arms[1][1].global_position + Vector3.UP * 0.5 - p.camera.global_position
+			p.rotation.y = atan2(-to.x, -to.z) - p.drift.y
+			p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length()) - p.drift.x
+			await wait(0.2)
+			await press.call("shoot", 0.06)
+			await wait(0.4)
+			a.ropes.drops()
+			p.weapon().ammo = 2
+		check(await until(func() -> bool: return not friend.hanging, 6), "and ONE is up again")
+	await all_at("saved")
 	await wait(1)
 	check(a.coop.mates.size() == 1 and not a.over, "and both go on")
 

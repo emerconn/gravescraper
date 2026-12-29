@@ -23,6 +23,7 @@ const GUNS := {
 	nail_gun = {hangs = -0.2, at = Vector3(0.03, -0.02, 0.03), roll = -0.2, stiff = 90, damp = 3.4, up = 3.0, side = 0.9, back = 0.7, wild = 0.01},
 	minigun = {hangs = -0.66, at = Vector3(0.04, 0.02, 0.06), roll = -0.22, stiff = 13, damp = 10, up = 0.62, pull = -0.02, side = 0.7, back = 0.16, wild = 0.02, weaves = 0.05},
 	crossbow = {hangs = -0.14, at = Vector3(0.04, -0.03, 0.05), roll = -0.35, stiff = 46, damp = 8, up = 4.6, pull = -1.5, side = 1.0, twist = -3.0, back = 1.0},
+	hangman = {hangs = -0.18, at = Vector3(0.04, -0.03, 0.05), roll = -0.3, stiff = 34, damp = 7, up = 5.2, pull = -2.0, side = 1.2, twist = -2.0, back = 1.4, slow = 1.2},
 	tesla = {hangs = -0.3, at = Vector3(0.03, 0.0, 0.04), roll = -0.2, stiff = 17, damp = 5.4, up = 3.4, pull = -4.6, side = 1.0, twist = 2.0, back = 1.6, push = 1.2, slow = 1.3},
 	gravity = {hangs = -0.24, at = Vector3(0.03, 0.0, 0.04), roll = -0.2, stiff = 20, damp = 6, up = 4.6, pull = -1.0, side = 1.6, twist = -3.0, back = 2.0, push = 2.4, slow = 1.3},
 	freeze = {hangs = -0.2, at = Vector3(0.03, 0.0, 0.04), roll = -0.2, stiff = 22, damp = 5, up = 0.42, side = 0.5, back = 0.05, weaves = 0.26},

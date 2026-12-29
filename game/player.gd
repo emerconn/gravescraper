@@ -850,6 +850,8 @@ func work_parts(delta: float, t: float) -> Array:
 				part.call("prong2").rotation.x = -wide
 			elif id == "freeze" and back > 0:
 				hands[i].position += Vector3(randfn(0, 0.0015), randfn(0, 0.0015), 0)
+		if id == "hangman":
+			arena.ropes.moves_gun(hands[i], t, delta)
 		if id == "scythe":
 			part.call("left").position.z = -0.12 - blows.swing_grip * 0.06
 	if t >= 0:

@@ -3,7 +3,7 @@ extends RefCounted
 # "pap" holds what the first Pack-a-Punch changes. The second Pack-a-Punch makes the change stronger, and "again" is what else the second changes.
 #
 # mode: bullet (default), arc (lightning that jumps), well (pulls zombies in, then flings the zombies),
-#       swing (melee), frost (freezes)
+#       swing (melee), frost (freezes), rope (ties two things together)
 # Specials for bullets: pellets, spread, choke (how much of the spread aiming takes away), bloom (how much more spread the gun gets while the player keeps firing; guns with bloom also kick harder from the hip), pierce (extra zombies per shot), knock (throws zombies back),
 #       shove (radius that gets knocked too), ricochet, blast (radius of explosive bullets), pop (radius of
 #       exploding heads), nail (slows, and pins to walls), fuse (nails explode), ramp (fires faster when held),
@@ -23,7 +23,7 @@ const MAX_LEVEL := 2
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
 const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 62.0, eye = 0.2}} # little, so you still see what comes from the sides
 # Before that, irons that suit the gun (add_irons). The rest have a post and a notch.
-const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", minigun = "web", tesla = "loop", gravity = "claws", freeze = "fangs"}
+const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", hangman = "ring", minigun = "web", tesla = "loop", gravity = "claws", freeze = "fangs"}
 const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
@@ -73,6 +73,12 @@ const ALL := {
 		muzzle = -0.4,
 		pap = {name = "LONG GOODBYE", what = "quick to draw, goes through six", damage = 650, draw = 0.45, pierce = 5, flies = 80.0, reserve = 48},
 		again = {what = "a chain that cuts, lean to tilt the chain", volley = 3, mag = 3, reserve = 96},
+	},
+	hangman = { # one shot is a rope with two ends (ropes.gd). slams: what the two ends do to each other. haul: how hard the knot pulls
+		weight = 6.5, name = "HANGMAN'S ROPE", what = "ties two enemies together, or one to a wall", floor = 4, price = 1600, mode = "rope", report = "crossbow", damage = 45, slams = 95, haul = 1.0, delay = 0.28, mag = 2, reserve = 20, reload = 2.6, glow = "e8b04a",
+		muzzle = -0.5,
+		pap = {name = "THE LONG DROP", what = "pulls harder, breaks more bones", damage = 90, slams = 220, haul = 1.35, mag = 4, reserve = 36},
+		again = {what = "barbed rope that cuts the crowd", slams = 520, haul = 1.6, barbs = true},
 	},
 	# Wonder weapons: mystery box only.
 	tesla = {

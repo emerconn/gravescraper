@@ -1086,7 +1086,7 @@ func paint_side() -> void:
 		var ready: bool = full[1] >= 0.999
 		var warm := 0.75 + 0.25 * sin(time * 7)
 		if ready and full[2]: # G does something now
-			at.y -= label(at, full[2], "FIRE THE " + full[0], Color("ff8a2a") * warm + Color(0.1, 0.05, 0, 1), 1, false)
+			at.y -= label(at, full[2], ("TURN THE " if full[0] == "WHEEL" else "FIRE THE ") + full[0], Color("ff8a2a") * warm + Color(0.1, 0.05, 0, 1), 1, false)
 		else:
 			var width := text(at - Vector2(0, 8), full[0] + (" READY" if ready else ""), 14, Color("ff8a2a") if ready else BONE, 1, plain, 5)
 			ink.draw_rect(Rect2(at.x - width - 92, at.y - 17, 82, 7), INK)

@@ -61,7 +61,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `rig`, `rig2`, `hoist` | `test_fps.gd` | Scaffolding, also that nothing flies through a walkway. The floor that hangs from the crane and leans |
 | `goals`, `wages` | `test_fps.gd` | The jobs on a floor, and the current. A job stops paying |
 | `edge`, `debt` | `test_fps.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
-| `guns`, `aims`, `fits`, `bow` | `test_fps.gd` | Every gun at every level. Blades, sights, where shots go, gravity gun. Attachments. The chain of the bow |
+| `guns`, `aims`, `fits`, `bow`, `rope` | `test_fps.gd`, `test_rope.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow |
 | `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_fps.gd` | The KABOOM. The skyscraper falls |
