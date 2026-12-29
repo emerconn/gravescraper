@@ -95,6 +95,7 @@ func _ready() -> void:
 	plans()
 	look = Copter.new()
 	add_child(look)
+	Guns.model("pistol", 0, false).free() # made once now, or the toss makes a frame late
 	rope = Arena.drawn(Arena.box_copies(STEPS), Arena.coat)
 	rope.top_level = true
 	rope.custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
@@ -231,11 +232,11 @@ func plans() -> void:
 func over_grave() -> Vector3:
 	return middle + Vector3(0, 0.95 + ROPE - Copter.HOOK.y, -City.GRAVE - 0.2)
 
-# From behind the tower to the grave, over the player's head and back.
+# Out from behind the tower, down across the tower's lit windows right before the player's eyes, over the player's head and back.
 func comes(flip: float, higher: float) -> Array[Array]:
 	var grave := middle + Vector3(0, 0, -City.GRAVE)
-	return [[0.0, there(-74, 150 + higher, 102, flip)], [1.3, there(-12, 146 + higher, 104, flip)], [2.3, there(36, 138 + higher, 90, flip)], [3.2, there(43, 120 + higher * 0.6, 48, flip)], [4.1, there(38, 94 + higher * 0.2, 0, flip)], [5.0, there(18, 54, -52, flip)],
-		[OVER, grave + Vector3(flip, 20, 0)], [6.3, grave + Vector3(-7 * flip, 18, -3)], [7.3, over_grave(), true]]
+	return [[0.0, there(-72, 150 + higher, 104, flip)], [1.1, there(-42, 140 + higher, 64, flip)], [2.0, there(-38, 118 + higher * 0.8, 14, flip)], [2.8, there(-22, 92 + higher * 0.4, -28, flip)], [3.5, there(8, 74, -44, flip)], [4.2, there(34, 58, -54, flip)],
+		[5.0, there(26, 36, -82, flip)], [OVER, grave + Vector3(flip, 20, 0)], [6.3, grave + Vector3(-7 * flip, 18, -3)], [7.3, over_grave(), true]]
 
 # Around the block beside the tower, then up along the tower and over the roof.
 func climbs(flip: float, higher: float) -> Array[Array]:
@@ -273,7 +274,7 @@ func clear(way: Array[Array]) -> float:
 			var far := Vector2(maxf(off.x, 0), maxf(off.z, 0)).length()
 			if off.y < 3:
 				least = minf(least, far - WIDE)
-			if hangs and off.y < 14.5:
+			if hangs and off.y < 18: # with some friends further down on the rope
 				least = minf(least, far - 5.5)
 	return least
 
@@ -406,6 +407,8 @@ func steer(delta: float) -> void:
 	look.turn_blades(delta)
 	transform = now
 	var to: Vector3 = grave_at() if t > OVER - 1.6 and t < LIFTS + 2 else at + speed.normalized() * 40 + Vector3.DOWN * 14
+	if t < OVER - 1.6 or t > LEAVES: # over the streets, from side to side
+		to = at + speed.normalized() * 26 + Vector3.DOWN * 34 + speed.normalized().cross(Vector3.UP) * 26 * sin(t * 2.6)
 	if t > ROOF - 1.5 and t < OFF + 0.6:
 		to = spot
 	look.beam.visible = t < OFF + 0.6 or t > LEAVES + 1.2
@@ -431,6 +434,9 @@ func lines_up() -> void:
 	if arena.coop:
 		order = [arena.coop.net.me] + arena.coop.mates.keys()
 		order.sort()
+	takes_turns()
+
+func takes_turns() -> void:
 	grabs.clear()
 	for i in order.size():
 		var when := LIFTS
@@ -439,7 +445,7 @@ func lines_up() -> void:
 		grabs.append(when - LIFTS + GRABS)
 
 func mine() -> int:
-	return maxi(order.find(arena.coop.net.me) if arena.coop else 0, 0)
+	return maxi(order.find(arena.coop.net.me if arena.coop else 0), 0)
 
 func hang(delta: float) -> void:
 	swing_was = swing
@@ -464,10 +470,14 @@ func down(u: float) -> Vector3:
 
 # Where on the rope that player's upper hand is.
 func hold(i: int, u: float) -> Vector3:
-	return hook(u) + down(u) * (ROPE + i * APART)
+	return hook(u) + down(u) * (ROPE + i * APART - reeled())
+
+# How much of the rope the helicopter has taken in again before the roof, so the lowest player hangs right over the roof, and not in the roof.
+func reeled() -> float:
+	return (maxi(order.size(), 1) - 1) * APART * smoothstep(ROOF - 5, ROOF - 2.2, t)
 
 func length() -> float:
-	return (ROPE + (maxi(order.size(), 1) - 1) * APART + TAIL) * minf(smoothstep(DROPS - 0.1, DROPS + 0.75, t), 1 - smoothstep(OFF + 0.4, OFF + 1.6, t))
+	return (ROPE + (maxi(order.size(), 1) - 1) * APART - reeled() + TAIL) * minf(smoothstep(DROPS - 0.1, DROPS + 0.75, t), 1 - smoothstep(OFF + 0.4, OFF + 1.6, t))
 
 func show_rope(u: float) -> void:
 	var long := length()
@@ -476,7 +486,7 @@ func show_rope(u: float) -> void:
 		return
 	var top := hook(u)
 	var way := down(u)
-	var taut := ROPE + (maxi(order.size(), 1) - 1) * APART if t > LIFTS else long
+	var taut := ROPE + (maxi(order.size(), 1) - 1) * APART - reeled() if t > LIFTS else long
 	var ground := grave_at().y - 0.44
 	var before := top
 	var points: Array[Vector3] = []
@@ -620,6 +630,7 @@ func frees_hands() -> void:
 func lets_go() -> void:
 	frees_hands()
 	stage = "waits"
+	pressed = true # a key that is still down doesn't skip the pistol
 	idle = 9.0
 	me.position = Vector3(clampf(me.position.x, spot.x - 1.2, spot.x + 1.2), me.position.y, clampf(me.position.z, spot.z - 1.2, spot.z + 1.2))
 	me.velocity = Vector3.DOWN * 0.5
@@ -663,7 +674,7 @@ func toss() -> void:
 		var who: int = order[i]
 		var since := t - THROWS - i * NEXT - LEAVES_HAND
 		var is_me: bool = i == mine()
-		if since < 0 or since > FLIES + 0.2 or is_me and stage != "waits" or not is_me and not arena.coop.mates.has(who):
+		if since < 0 or since > FLIES + 0.2 or is_me and stage != "waits" or not is_me and not (arena.coop and arena.coop.mates.has(who)):
 			if tossed.has(who):
 				tossed[who].node.queue_free()
 				tossed.erase(who)

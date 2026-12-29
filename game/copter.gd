@@ -11,6 +11,7 @@ const HOOK := Vector3(0, -1.3, -0.1) # where the rope hangs, under the belly
 const STANDS := Vector3(1.04, SILL, 0.05) # the soldier's boots, right on the edge
 const TALL := 1.2
 const BLADE := 5.6
+const LONG := 61.2 # metres, the shaft of light
 
 var rotor: Node3D
 var tail: Node3D
@@ -54,10 +55,10 @@ func _init() -> void:
 	cabin.light_color = Color("ff9a50")
 	cabin.light_energy = 3.2
 	add_child(cabin)
-	work.position = Vector3(2.5, 1.0, -0.7)
+	work.position = Vector3(3.3, 0.9, -0.5)
 	work.omni_range = 7
-	work.light_color = Color("ffe6c8")
-	work.light_energy = 5.0
+	work.light_color = Color("d4e2ff") # cold, so the soldier stands out from the orange cabin
+	work.light_energy = 6.0
 	add_child(work)
 	ray = shaft()
 	beam.add_child(ray)
@@ -82,8 +83,9 @@ func shine(seconds: float, eyes: Vector3) -> void:
 	# Inside the shaft of light there is no shaft to be seen, only a white screen.
 	var off := beam.global_transform.affine_inverse() * eyes
 	var within := Vector2(off.x, off.y).length() / (1.5 - minf(off.z, 0) * 0.1)
-	ray.material_override.albedo_color = Color("cfe6ff") * Color(1, 1, 1, smoothstep(0.95, 2.2, within) if off.z < 2 else 1.0)
-	ray.visible = within > 0.95 or off.z >= 2
+	var inside := off.z < 2 and off.z > -LONG - 4
+	ray.material_override.albedo_color = Color("cfe6ff") * Color(1, 1, 1, smoothstep(0.95, 2.2, within) if inside else 1.0)
+	ray.visible = within > 0.95 or not inside
 
 # --- The helicopter ---
 
@@ -206,7 +208,7 @@ static func shaft() -> MeshInstance3D:
 			var near := k * k * 1.7
 			var far := (k + 1) * (k + 1) * 1.7
 			var ring := func(turn: float, at: float) -> Vector3: return Vector3(cos(turn), sin(turn), 0) * (0.25 + at * 0.1) - Vector3(0, 0, at)
-			var bright := [Color(1, 1, 1, 0.34 * pow(1 - near / 61.2, 2)), Color(1, 1, 1, 0.34 * pow(1 - far / 61.2, 2))]
+			var bright := [Color(1, 1, 1, 0.4 * pow(1 - near / LONG, 2)), Color(1, 1, 1, 0.4 * pow(1 - far / LONG, 2))]
 			points.append_array([ring.call(a, near), ring.call(b, near), ring.call(b, far), ring.call(a, near), ring.call(b, far), ring.call(a, far)])
 			colors.append_array([bright[0], bright[0], bright[1], bright[0], bright[1], bright[1]])
 	var arrays := []

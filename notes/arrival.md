@@ -35,7 +35,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 - **The player on the rope** (`drive`, `show_at`): as in the iron coffin, `player.gd` hands everything over. The player turns around the rope, and the rope stays before the player. The rope feels less than half of the helicopter's turns (`SWAY`), or the player would fly into the walls.
 - **The player's arms are long only while the rope pulls** (`HANGS`), and then the rope is at the player's chest. With the hands over the head all the time the arms hid the city.
 - **The player's eyes go to what there is to see** while the mouse rests (`turns_eyes`). The mouse always wins.
-- **The grave without a menu** (`sets_stage` in `grave.gd`): no writing, the headstone sunk in, the zombies upright so the player sees the sky, until the zombies go for the player who gets away.
+- **The grave without a menu** (`sets_stage` in `grave.gd`): no writing, the headstone sunk in, the letters higher, and the zombies a step back, or nobody sees the helicopter come. The zombies go for the player as soon as the player gets away.
 - **Without a gun** the pistol is `away`, as in the Pack-a-Punch. The left hand catches, and `inspects` moves the gun while the player looks at the gun. Shooting, aiming or running ends that at once.
 - **Lamps grow with the distance** (`shine` in `copter.gd`), or nobody finds the helicopter between the lit windows. Inside the shaft of light there is none, or the whole screen is white.
 
@@ -46,6 +46,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 ## Friends
 
 - **The first player who climbs out** begins the scene for everybody (`arrive` in `coop.gd`), and every machine flies the same way. A friend who climbs out before the rope comes down hangs on the rope too, one below the other. A friend who comes later just appears.
+- **Before the roof the helicopter takes the rope in** (`reeled`), so the lowest player hangs over the roof. The second player's boots were in the floor before.
 - **Friends are moved to the rope** (`places`), because at that speed a friend is shown some metres behind.
 - **A player who skips** stands on the roof alone, and the first floor waits until nobody hangs on the rope any more.
 

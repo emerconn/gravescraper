@@ -255,7 +255,7 @@ func hang_title() -> void:
 		tilt.add_child(one)
 		for side: float in [-1.0, 1.0] if TITLE[i] not in "AVP" else [0.0]:
 			tilt.add_child(Arena.mesh_box(Vector3(0.022, 1.3, 0.022), rope, Vector3(side * wide * 0.3, -0.18, 0.03)))
-		letters.append({node = tilt, swing = randf_range(-0.05, 0.05), speed = 0.0, turn = 0.0, spin = 0.0, phase = randf() * TAU, x = x * 0.69, front = one.get_meta("front"), bad = i == 7})
+		letters.append({node = tilt, swing = randf_range(-0.05, 0.05), speed = 0.0, turn = 0.0, spin = 0.0, phase = randf() * TAU, x = x * 0.69, front = one.get_meta("front"), bad = i == 7, high = on.position.y})
 
 # Rounded at the top, block by block, with room for five lines.
 func build_stone() -> void:
@@ -702,6 +702,7 @@ func open(state: String) -> void:
 	stone.transform = Transform3D(Basis(), Vector3(0, DEEP, -2.35))
 	for l in letters:
 		l.node.get_parent().visible = state == "menu"
+		l.node.get_parent().position.y = l.high
 	for w in leaners:
 		w.near = 0.0
 	if state != "death":
@@ -774,8 +775,9 @@ func sets_stage() -> void:
 			n.hide()
 	if lid:
 		lid.hide()
-	for l in letters:
+	for l in letters: # out of the sky the helicopter comes from. The player passes the letters on the way up
 		l.node.get_parent().show()
+		l.node.get_parent().position.y = l.high + 2.5
 	for line in engraved:
 		line.hide()
 	stone.position.y = DEEP - 0.95 # sunk in, or the player wouldn't see who comes
@@ -1004,8 +1006,9 @@ func lean(w: Dictionary, quick: float) -> void:
 		return
 	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # the zombies come to see
 	var much: float = (w.lean + sin(clock * 0.5 + p) * 0.12 + sin(clock * 1.7 + p * 2) * 0.03 + w.near * 0.28 + (0.18 if how == "death" else 0.0)) * arrives
-	if staged: # the zombies let go of the edge and look up, until the player is on the way out
+	if staged: # the zombies step back and look up, until the player is on the way out
 		much *= 0.25 + 0.75 * w.near
+		home += home.normalized() * 1.1 * (1 - w.near)
 	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
 	e.position = home + Vector3.UP * (DEEP - 0.34 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
 	e.rotation.y = atan2(home.x - middle.x, home.z - middle.z)

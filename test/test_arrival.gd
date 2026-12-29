@@ -3,7 +3,7 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_arrival.gd -- arrives    With the name of a function after the suite, only that function.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "menu", "lets_go", "skips", "interrupted", "leaves_alone", "every_tower"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower"]:
 		await call(part)
 	await finish()
 
@@ -109,6 +109,26 @@ func skips() -> void:
 		await frames(100)
 		check(a.player.is_on_floor() and a.is_roof(a.player.position) and a.wave == 1, "%.0f s: the player stands on the roof and the floor begins (%s, floor %d)" % [when, a.player.position, a.wave])
 		a.free()
+
+# The lowest of four players hangs over the roof too, and not in the roof.
+func lowest() -> void:
+	var a: Node3D = await arrives(4)
+	var s = a.arrival
+	await until(a, s.DROPS + 0.2)
+	s.order = [7, 8, 9, 0]
+	s.takes_turns()
+	check(s.grabs[3] > s.grabs[0] + 0.8, "each player has the rope a little later than the player above %s" % [s.grabs])
+	await until(a, 17.0)
+	check(s.stage == "hangs" and s.now.origin.y - a.player.position.y > 17, "the lowest player hangs far down")
+	await until(a, s.ROOF + 0.2)
+	check(a.player.position.y > 0.8 and a.player.position.y < 2.5, "the helicopter takes the rope in before the roof (boots at %.1f m)" % a.player.position.y)
+	Input.action_press("jump")
+	await frames(70)
+	check(s.stage == "waits" and a.player.position.y > -0.1, "Space lets go, and a Space that stays down doesn't skip the pistol")
+	Input.action_release("jump")
+	await until(a, s.THROWS + s.NEXT * 3 + s.LEAVES_HAND + s.FLIES + 0.2)
+	check(a.player.gun.visible and s.stage == "looks" and a.is_roof(a.player.position) and a.player.is_on_floor(), "and the fourth pistol comes to the fourth player")
+	a.free()
 
 # Straight to another floor, from the middle of the scene.
 func interrupted() -> void:
