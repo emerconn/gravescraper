@@ -14,6 +14,7 @@ const IN_CELL := 95 # boxes that the chip looks at in one cell of 2 m
 const CELLS := 4 # walls and crates in one frame, whose looks are worked out for the chip
 const WORN := 24 # heads and chests that get bloody
 const NEAR := 14.0 # metres to an enemy who gets bloody
+const WHOLE := 0.86 # share of a head or a chest that has to be left for blood to lie on
 const LOOKS := 1.5 # seconds from one look at what the floor is made of to the next
 const KINDS := {Arena.WORLD: 0.0, Arena.GRATE: 1.0, Arena.RAILS: 2.0, Arena.ROOF: 0.0}
 const WORK := """#version 450
@@ -34,7 +35,7 @@ layout(set = 0, binding = 1, std430) restrict readonly buffer B {
 	vec4 many; // how many blocks spray, how many sprays, how many boxes
 	vec4 blast; // where, and how far the blast reaches. 0: no blast
 	vec4 sides[4]; // of what the player sees
-	Box worn[WORN]; // heads and chests of enemies. The kind is a number, new for every enemy. 0: nobody
+	Box worn[WORN]; // heads and chests of enemies. The kind is a number, new for every enemy. 0: nobody. Less than 0: the part is no longer whole and holds no blood
 	Spray sprays[SPRAYS];
 };
 layout(set = 0, binding = 2, std430) restrict readonly buffer C { Box boxes[]; };
@@ -161,7 +162,16 @@ void moves(uint i, inout Block o) {
 	float dt = eye.w, size = o.at.w, does = o.way.w;
 	if (does == RIDES) {
 		int k = int(o.how.z) % 32;
-		if (worn[k].middle.w != floor(o.how.z / 32.0)) { o.way.w = GONE; }
+		Box b = worn[k];
+		if (abs(b.middle.w) != floor(o.how.z / 32.0)) {
+			o.way.w = GONE;
+		} else if (b.middle.w < 0.0) { // that head or chest is cut or shot to pieces, and the blood falls off
+			mat3 turn = mat3(b.x.xyz, b.y.xyz, b.z.xyz);
+			o.at.xyz = b.middle.xyz + turn * o.at.xyz;
+			o.way = vec4(turn * o.way.xyz * (0.4 + 1.6 * dice.x) + (dice - 0.5) * 1.6, FLIES);
+			o.along = vec4(0.0);
+			o.how.y = now.x;
+		}
 		return;
 	}
 	float burst = 1.0 - distance(p, blast.xyz) / max(blast.w, 0.001);
@@ -248,6 +258,7 @@ void moves(uint i, inout Block o) {
 
 void shows(uint i, Block o) {
 	bool rides = o.way.w == RIDES;
+	if (rides && worn[int(o.how.z) % 32].middle.w < 0.5) { return; }
 	if (rides) {
 		Box b = worn[int(o.how.z) % 32];
 		mat3 turn = mat3(b.x.xyz, b.y.xyz, b.z.xyz);
@@ -589,16 +600,21 @@ func dresses() -> void:
 		numbers = numbers % 100000 + 1
 		worn[k] = [e, numbers]
 
+# Blood lies on the whole box of a head or a chest. Once the part has been cut, or a good piece of the part is gone, the blood would hang in the air in the shape of the body that was there
+# (the user, about a brute that the scythe had cut up).
+static func is_whole(part: Dictionary) -> bool:
+	return not part.has("gone") and not part.get("cuts") and part.get("left", 1.0) > WHOLE
+
 func bodies(here: Vector3) -> PackedFloat32Array:
 	var all := PackedFloat32Array()
 	for w: Variant in worn:
 		for i in 2:
 			var part: Variant = w[0].pieces[i] if w and is_instance_valid(w[0]) and w[0].pieces.size() > i else null
-			if not part or not is_instance_valid(part.mesh) or not part.mesh.is_visible_in_tree():
+			if not part or not is_instance_valid(part.mesh) or not part.mesh.is_inside_tree() or not part.has("gone") and not part.mesh.is_visible_in_tree():
 				all.resize(all.size() + 16)
 				continue
 			var t: Transform3D = part.mesh.global_transform
-			all.append_array([t.origin.x - here.x, t.origin.y - here.y, t.origin.z - here.z, w[1]])
+			all.append_array([t.origin.x - here.x, t.origin.y - here.y, t.origin.z - here.z, w[1] if is_whole(part) else -w[1]])
 			for k in 3:
 				var way := t.basis[k]
 				var long := maxf(way.length(), 0.001)
