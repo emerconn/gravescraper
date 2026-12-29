@@ -72,8 +72,11 @@ static func goes_on(g: Dictionary, part: String) -> bool:
 static func all_for(g: Dictionary) -> Array:
 	return (Guns.FITS.keys() + Extras.ALL.keys()).filter(func(part: String) -> bool: return goes_on(g, part))
 
-static func is_on(g: Dictionary, part: String) -> bool:
+static func worn(g: Dictionary, part: String) -> bool:
 	return g.get("fit", "") == part if special(part) else g.get("extras", {}).get(Extras.ALL[part].place, "") == part
+
+func is_on(part: String) -> bool:
+	return worn(me.weapon(), part)
 
 # The part is on the gun, or off the gun and back on the wall.
 func change(part: String, on: bool) -> void:
@@ -142,7 +145,7 @@ func says() -> String:
 	var one := about(part)
 	if not goes_on(me.weapon(), part):
 		return "The %s doesn't go on the %s" % [one.name, me.weapon().stats.name]
-	if is_on(me.weapon(), part):
+	if is_on(part):
 		return "[F] Take off: %s" % one.name
 	return "[F] Put on: %s%s" % [one.name, "" if part in me.bought else "  $%d" % one.price]
 
@@ -157,11 +160,13 @@ func hit() -> bool:
 
 # F
 func use() -> void:
-	if t < COMES or job or not shop.item or shop.to_rack: # the wall is still being filled, and the old part may have no place there yet
+	if t < COMES or job or not shop.item:
 		return
+	while shop.to_rack: # the old part needs a place on the wall, too
+		shop.hang(shop.to_rack.pop_front(), me.weapon().level)
 	var part: String = shop.item
 	var g: Dictionary = me.weapon()
-	var on := is_on(g, part)
+	var on := is_on(part)
 	if not goes_on(g, part):
 		refuses("The %s doesn't go on the %s" % [about(part).name, g.stats.name])
 		return

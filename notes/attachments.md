@@ -55,7 +55,7 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 - **The wall** (`build_bench`, `restock`, `hang`, `pick_part` in `shop.gd`) shows what goes on the gun in the player's hands: the two special attachments on top, the standard parts below. What is on the gun or in the player's hand leaves a painted shape on the boards, and what the player owns has a green tick instead of a price.
 - **Special attachments hang there alone, never on a gun** (the user, issue 54), as big as the standard parts. Without the gun many attachments are pieces that sit far apart, and lying loose in the air looked like nothing. So `lay` in `rack.gd` brings the pieces together, turns the broadest side to the player, puts each back on the boards and each piece on pegs. The pieces go back to the places on the gun while the hand brings the attachment.
 - **What says nothing without the gun gets more parts for the wall only** (`wall` in `fits.gd`): PYRE and CROW FEATHERS are an arrow, the GRAVE CHAIN has links.
-- **The blocks of a special attachment without the gun are cut again** (`ready_alone` in `guns.gd`), on the other thread, once the gunsmith needs the blocks. The wall waits, and F at the bench waits for the wall.
+- **The blocks of a special attachment without the gun are cut again** (`ready_alone` in `guns.gd`), on the other thread, once the gunsmith needs the blocks. The wall fills one attachment after the other, and F at the bench hangs up whatever is still missing: refusing F made the sound scene `bench` fail on a busy computer.
 - **A pair of pistols gets no foregrip** (`fits_on` in `extras.gd`): no hand is free, and the foregrip was sold but never seen.
 
 ## The scythe on a chain

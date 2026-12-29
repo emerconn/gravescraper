@@ -397,7 +397,7 @@ func pick_part(delta: float) -> void:
 	for r in racks:
 		var chosen: bool = bench != null and not bench.job and r.id == item
 		r.lamp.visible = chosen
-		r.gun.visible = not Bench.is_on(g, r.id) and not (bench and bench.has_in_hand(r.id))
+		r.gun.visible = not Bench.worn(g, r.id) and not (bench and bench.has_in_hand(r.id))
 		r.shape.visible = not r.gun.visible
 		r.tick.visible = r.id in arena.player.bought
 		r.price.visible = not r.tick.visible
