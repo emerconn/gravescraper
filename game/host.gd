@@ -23,7 +23,7 @@ const KNOCKS := 8 # strangers at once: more, and the stranger who has waited lon
 const KNOCK := 5 # seconds a stranger has to say the first message, and a refused friend to read why
 const GOODBYE := 300 # milliseconds for the friends to hear that the host leaves,
 const LEAVES := 1 # which the room says while hanging up
-const SHUTS := 10000 # milliseconds without a friend, and the way of that friend is over
+const SHUTS := 20000 # milliseconds without a friend, and the way of that friend is over
 
 static var us: RefCounted
 static var by_hand := "" # the address on the internet, when the player has opened a port without the game's help: "1.2.3.4" or "1.2.3.4:5678"
@@ -41,6 +41,7 @@ var came := 0 # players so far
 var joined := -INF # when a friend last came in
 var told := -INF # when the player last heard about a friend who can't come in
 var out := PackedStringArray() # addresses of players who sent nonsense, and stay out,
+var marks := {} # how the first messages began that the room has read: each counts only once (wire.gd)
 var known := {} # and the players who may come back all the same, because a home has one address for everybody there
 
 # Where lines come in.
@@ -152,6 +153,8 @@ func poll() -> void:
 				pass_on(g, message)
 			elif not g.refused:
 				greet(g, message)
+		if g.id >= 0 and g.is_silent() and desk: # maybe this home has another address now, and then the friend can only ask for the way at the meeting point
+			desk.post.renews()
 		if g.is_silent() or g.id < 0 and (g.wrong or Time.get_ticks_msec() - g.knocked > KNOCK * 1000):
 			g.close()
 		if g.is_over():
@@ -187,8 +190,9 @@ func players() -> Array[Guest]:
 # nobody reads any more that the versions are different.
 func greet(g: Guest, first: PackedByteArray) -> void:
 	var says := first.get_string_from_ascii().split("\n")
-	if says.size() != 3 or g.address in out and says[0] not in known:
+	if says.size() != 3 or g.mark in marks or g.address in out and says[0] not in known:
 		return g.close()
+	marks[g.mark] = true
 	var ghost: Guest = null # the room hasn't noticed yet that the player's line broke
 	var taken := {}
 	for p in players():

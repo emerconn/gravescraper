@@ -68,8 +68,8 @@ static func finish() -> void:
 static func ask(inside: int) -> void:
 	router.discover(PATIENCE)
 	if not router.get_device_count() or not router.get_gateway() or not router.get_gateway().is_valid_gateway():
+		why = "shared" if range(router.get_device_count()).any(func(i: int) -> bool: return router.get_device(i).igd_status == UPNPDevice.IGD_STATUS_DISCONNECTED) else "none" # so the engine calls a router with an address that several homes share
 		router = null
-		why = "none"
 		return
 	var said := UPNP.UPNP_RESULT_UNKNOWN_ERROR
 	for k in TRIES: # another computer at home may have that door already

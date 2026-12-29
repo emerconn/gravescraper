@@ -12,11 +12,16 @@ const LETTERS = 60; // from one line in a minute
 const GUESTS = 8; // at once: when one more comes, the guest who has been here longest goes
 const NOBODY = 4004, NONSENSE = 4002, TOO_MUCH = 4029, REPLACED = 4000; // why a line ends
 
+// The home behind an address: with IPv6 one home has more addresses than anybody can count.
+export function home(address) {
+	return address.includes(':') ? address.split('::')[0].split(':').slice(0, 4).join(':') : address;
+}
+
 export default {
 	async fetch(request, env) {
 		const [, who, room] = new URL(request.url).pathname.match(PATH) ?? [];
 		if (!room || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response(null, {status: 404});
-		if (!(await env.PACE.limit({key: request.headers.get('CF-Connecting-IP') ?? 'nobody'})).success) return new Response(null, {status: 429});
+		if (!(await env.PACE.limit({key: home(request.headers.get('CF-Connecting-IP') ?? 'nobody')})).success) return new Response(null, {status: 429});
 		return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(new Request('http://room/' + who, {headers: {Upgrade: 'websocket'}})); // without the address
 	},
 };

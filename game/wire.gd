@@ -18,7 +18,10 @@ class Seal:
 	var secret := ""
 	var room := "" # the name of the room at the meeting point, which tells nobody the secret
 	var key: PackedByteArray
-	var stamp: PackedByteArray
+	var stamp: PackedByteArray # for the first message of a line,
+	var line: PackedByteArray # for the stamps of all the other messages,
+	var letter: PackedByteArray # for what goes through the meeting point,
+	var knock: PackedByteArray # and for knocks (meet.gd), so that nothing recorded in one place is worth anything in another place
 	var aes := AESContext.new()
 	var hmac := HMACContext.new()
 	var crypto := Crypto.new()
@@ -35,6 +38,9 @@ class Seal:
 			k = digest(k, k)
 		key = digest(k, "key".to_ascii_buffer())
 		stamp = digest(k, "stamp".to_ascii_buffer())
+		line = digest(k, "line".to_ascii_buffer())
+		letter = digest(k, "letter".to_ascii_buffer())
+		knock = digest(k, "knock".to_ascii_buffer())
 		room = digest(k, "room".to_ascii_buffer()).slice(0, 16).hex_encode()
 
 	func digest(with: PackedByteArray, what: PackedByteArray) -> PackedByteArray:
@@ -42,7 +48,7 @@ class Seal:
 		hmac.update(what)
 		return hmac.finish()
 
-	func locks(clear: PackedByteArray) -> PackedByteArray:
+	func locks(clear: PackedByteArray, with: PackedByteArray) -> PackedByteArray:
 		var rest := PackedByteArray()
 		rest.resize(16 - clear.size() % 16)
 		rest.fill(rest.size())
@@ -50,11 +56,11 @@ class Seal:
 		aes.start(AESContext.MODE_CBC_ENCRYPT, key, out)
 		out.append_array(aes.update(clear + rest))
 		aes.finish()
-		return digest(stamp, out).slice(0, 16) + out
+		return digest(with, out).slice(0, 16) + out
 
-	# Empty when the message isn't from a player with the code.
-	func opens(locked: PackedByteArray) -> PackedByteArray:
-		if locked.size() < 48 or locked.size() % 16 or not crypto.constant_time_compare(digest(stamp, locked.slice(16)).slice(0, 16), locked.slice(0, 16)):
+	# Empty when the message isn't from a player with the code, or was locked for something else.
+	func opens(locked: PackedByteArray, with: PackedByteArray) -> PackedByteArray:
+		if locked.size() < 48 or locked.size() % 16 or not crypto.constant_time_compare(digest(with, locked.slice(16)).slice(0, 16), locked.slice(0, 16)):
 			return PackedByteArray()
 		aes.start(AESContext.MODE_CBC_DECRYPT, key, locked.slice(16, 32))
 		var clear := aes.update(locked.slice(32))
@@ -63,10 +69,15 @@ class Seal:
 
 # One end of a line. Nothing here ever waits. In front of each message stand two numbers: which message this is, with the end the message comes from in the highest
 # bit, and the last message that has arrived from the other end. So nobody can send an old message of the line again, and each end knows how much is still on the way.
+# The friend's first message begins with random bytes, and out of the bytes both ends make a stamp for this one line (`marks`). So a message of one line opens on no
+# other line, and the room lets nobody in with a first message that the room knows already (`greet` in host.gd). Without that, a stranger who had recorded a
+# friend's packets came in with the packets and threw the friend out (2026-12-29).
 class Line:
 	var socket: ENetConnection
 	var peer: ENetPacketPeer
 	var seal: Seal
+	var stamp: PackedByteArray # of this line, and before the first message of all lines
+	var mark := "" # the beginning of the first message
 	var room := false # the room's end, or a friend's
 	var alone := false # nobody else uses the socket, so this line has to look for messages
 	var address := ""
@@ -88,6 +99,7 @@ class Line:
 		socket = at
 		peer = to
 		seal = with
+		stamp = seal.stamp
 		if to:
 			address = to.get_remote_address()
 
@@ -95,6 +107,10 @@ class Line:
 		open = true
 		peer.set_timeout(DAY, DAY, DAY)
 		peer.throttle_configure(5000, 32, 0) # ENet would keep back what things look like when the line gets slower
+
+	func marks(first: PackedByteArray) -> void:
+		mark = first.slice(0, 32).hex_encode()
+		stamp = seal.digest(seal.line, first.slice(0, 32))
 
 	func is_open() -> bool:
 		return open and not over
@@ -125,7 +141,9 @@ class Line:
 		out.resize(8)
 		out.encode_u32(0, int(room) << 31 | sent)
 		out.encode_u32(4, took)
-		out = seal.locks(out + message)
+		out = seal.locks(out + message, stamp)
+		if not mark:
+			marks(out)
 		on_way.append(Vector2i(sent, out.size()))
 		waits += out.size()
 		peer.send(0, out, ENetPacketPeer.FLAG_RELIABLE if sure else ENetPacketPeer.FLAG_UNRELIABLE_FRAGMENT)
@@ -143,10 +161,12 @@ class Line:
 		looked = now
 		var beats := 0
 		for packet in came:
-			var clear := seal.opens(packet) if packet.size() <= most + MORE else PackedByteArray()
+			var clear := seal.opens(packet, stamp) if packet.size() <= most + MORE else PackedByteArray()
 			if clear.size() < 9 or clear.decode_u32(0) >> 31 == int(room) or clear.decode_u32(0) & 0x7fffffff <= took:
 				wrong = true
 				continue
+			if not mark:
+				marks(packet)
 			took = clear.decode_u32(0) & 0x7fffffff
 			while on_way and on_way[0].x <= clear.decode_u32(4):
 				waits -= on_way.pop_front().y

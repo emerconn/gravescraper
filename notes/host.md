@@ -41,11 +41,13 @@ One player's game is the server, and friends connect to that computer over UDP. 
 - **A yes from the player:** the Mac or Windows asks once whether the game may take connections. A new Mac also asks whether the game may look for devices at home.
 - **A port opened by hand** (UDP 27414, `PORT`; until 0.3.0 TCP): the player says the address with `address 1.2.3.4` in the console, or `--host --address=1.2.3.4`.
 - **What friends learn:** friends who get the code learn the host's address on the internet. The line is locked with the secret from the code.
-- **The door was tried against a real router program** (miniupnpd in a container, 2026-12-27): opening, a friend from outside, closing. A real router at home has not been tried yet.
+- **The door was tried** against a real router program (miniupnpd, TCP, 2026-12-27) and in the suite `routers` against a pretended router (UDP): the first door is taken, the next one opens, a friend comes in, the door shuts. A real router at home has not been tried yet.
+- **A router behind a provider's shared address** counts as not connected for the engine, so `ask` in `door.gd` looks at `igd_status`.
 
 ## The rules here
 
-- **Trust nobody before the secret** (49 bits): a message that isn't locked with the secret ends the stranger's line (`wrong`). `KNOCKS` strangers at a time, `KNOCK` seconds each, `FIRST` bytes, and no answer at all. The port may be open to the whole internet.
+- **Trust nobody before the secret** (49 bits): a message that isn't locked with the secret ends the stranger's line (`wrong`). `KNOCKS` strangers at a time, `KNOCK` seconds each, `FIRST` bytes, and no word from the game. Only ENet's own greeting tells a stranger that something listens there. The port may be open to the whole internet.
+- **A friend's letter may not name every address** (`is_place` in `meet.gd`), and the host tries only `TRIES` ways a minute: a changed game could else make the host send packets to anybody.
 - **After that `wrong` ends nothing:** anybody can send a broken packet in a player's name, so such a packet is only thrown away.
 - **A friend can still be a changed game:** messages have a longest length (`LONGEST`), a number for each second (`RATE`) and a longest queue (`JAMMED`).
 - **Nonsense throws the player out for good** (`throw_out`): the address stays out, except for players from the same home who were in the room before (`known`). The room passes every message on to everybody, so the host's game sees all the nonsense there is.

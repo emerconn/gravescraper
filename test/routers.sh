@@ -12,7 +12,7 @@ D
 	exec docker run --rm --init --privileged -e SCENES -v "$PWD":/game:ro --entrypoint sh godot-routers -c 'mkdir /tmp/g && cp -r game test project.godot /tmp/g && cd /tmp/g && test/routers.sh'
 fi
 godot=${GODOT:-godot}
-all="friendly strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting"
+all="friendly strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting upnp dead-meeting wifi new-address sleep slow"
 world=203.0.113.1
 
 net() { ip netns exec "$@"; }
@@ -43,7 +43,7 @@ player() {
 }
 
 scene() {
-	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in
+	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in then=
 	case $s in
 		strict-host) a=strict ;;
 		strict-guest) b=strict ;;
@@ -52,6 +52,12 @@ scene() {
 		one-home*) where=a at=10.1.0 ;;
 		open-port) a=strict b=strict outside=203.0.113.10 ;;
 		no-meeting) meet=off want=far ;;
+		upnp) a=strict b=strict outside=upnp ;;
+		dead-meeting) a=strict b=strict outside=203.0.113.10 meet=ws://203.0.113.99:8080 stun=203.0.113.99 ;; # nobody has that address
+		wifi) then=wifi ;;
+		new-address) then=moves ;;
+		sleep) then=sleeps ;;
+		slow) then=floors ;;
 	esac
 	ip netns add "$s-world"
 	ip link add hub netns "$s-world" type bridge
@@ -61,21 +67,48 @@ scene() {
 	player "$s" host a 10.1.0.2 10.1.0.1
 	player "$s" guest $where $at.3 $at.1
 	case $s in
-		open-port) # opened by hand, or by the router when asked
+		open-port | dead-meeting) # opened by hand, or by the router when asked
 			net "$s-a" iptables -t nat -A PREROUTING -i wan -p udp --dport 27414 -j DNAT --to 10.1.0.2
 			net "$s-a" iptables -A FORWARD -i wan -p udp -d 10.1.0.2 --dport 27414 -j ACCEPT ;;
 		one-home-firewall) # as Windows does until the player says yes
 			net "$s-host" sh -c "iptables -P INPUT DROP; iptables -A INPUT -i lo -j ACCEPT; iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT" ;;
 		six) six "$s" ;;
+		slow) for r in a b; do net "$s-$r" tc qdisc add dev wan root netem delay 150ms loss 3%; done ;;
+		wifi | new-address | sleep) changes "$s" "$dir" & ;;
 	esac
+	[ $s = upnp ] && net "$s-a" ip addr add 5.5.5.10/32 dev wan && net "$s-b" ip route add 5.5.5.10/32 via 203.0.113.10 && net "$s-a" timeout 60 "$godot" --headless --max-fps 60 --script test/routers.gd -- router "$dir" $outside $want > "$dir/router.txt" 2>&1 &
 	for who in world host guest; do
-		net "$s-$who" timeout 60 "$godot" --headless --max-fps 60 --script test/routers.gd -- $who "$dir" $outside $want "--meet=$meet" "--stun=$stun" > "$dir/$who.txt" 2>&1 &
+		net "$s-$who" timeout 60 "$godot" --headless --max-fps 60 --script test/routers.gd -- $who "$dir" $outside $want "--meet=$meet" "--stun=$stun" "--then=$then" > "$dir/$who.txt" 2>&1 &
 	done
 	wait
 	grep -hE "^(PASS|FAIL)" "$dir/host.txt" "$dir/guest.txt" | sed "s/^\(PASS\|FAIL\) /\1 $s: /"
-	grep -hE "ERROR|WARNING" -A3 "$dir"/*.txt | sed "s/^/  $s: /" | head -20
+	grep -hE "ERROR|WARNING" -A3 "$dir"/*.txt | grep -v "add port mapping" | sed "s/^/  $s: /" | head -20
 	[ "$(grep -hc "^PASS.*all well" "$dir/host.txt" "$dir/guest.txt" | tr '\n' ' ')" = "1 1 " ] || { echo "FAIL $s: a player never got through"; tail -n 5 "$dir"/*.txt; }
 	for n in world a b host guest; do ip netns del "$s-$n"; done
+}
+
+# What happens to a line while two players play. The guest says when (code.now), and hears when the change is over (code.after).
+changes() {
+	timeout 30 sh -c "until [ -e $2/code.now ]; do sleep 0.1; done" || return
+	case $1 in
+		wifi) # the guest's Wi-Fi is gone for 2 seconds, and later for 20
+			for long in 2 20; do
+				net "$1-b" iptables -I FORWARD -j DROP
+				sleep $long
+				net "$1-b" iptables -D FORWARD -j DROP
+				touch "$2/code.after$long"
+				sleep 4
+			done ;;
+		new-address) # the host's home gets another address on the internet
+			net "$1-a" sh -c "ip addr del 203.0.113.10/24 dev wan; ip addr add 203.0.113.11/24 dev wan"
+			touch "$2/code.after" ;;
+		sleep) # the host closes the laptop for a moment
+			host=$(ip netns pids "$1-host")
+			kill -STOP $host
+			sleep 8
+			kill -CONT $host
+			touch "$2/code.after" ;;
+	esac
 }
 
 # With IPv6 every computer has an address that the internet knows, and the routers only keep strangers out

@@ -313,6 +313,18 @@ func hosts() -> void:
 		mirror.say(hello)
 		check(await until(func() -> bool: return room.players().any(func(g: Host.Guest) -> bool: return g.me == "aaaaaaaaaa" and g.wrong), 2), "a message that comes a second time doesn't count")
 		mirror.close()
+		check(await until(func() -> bool: return room.players().size() == 2, 3), "the friend hangs up")
+		var first := PackedByteArray([1, 0, 0, 0, 0, 0, 0, 0]) + ("dddddddddd\n-1\n" + number).to_ascii_buffer()
+		first = room.seal.locks(first, room.seal.stamp) # as the stranger has recorded the message on the way
+		var real: Wire.Line = await knock(first)
+		var is_in := func() -> bool: return room.players().any(func(g: Host.Guest) -> bool: return g.me == "dddddddddd")
+		check(await until(is_in, 2), "a friend comes in")
+		var thief: Wire.Line = await knock(first)
+		check(await until(func() -> bool:
+			real.hears()
+			thief.hears()
+			return thief.is_over(), 2) and is_in.call() and real.is_open(), "a stranger who sends a friend's first message once more, on another line, stays outside, and the friend stays in")
+		real.close()
 		var raw := PacketPeerUDP.new() # and what comes in without ENet
 		raw.connect_to_host("127.0.0.1", port + 10000)
 		for long: int in [1, 2, 4, 8, 48, 500, 1400]:

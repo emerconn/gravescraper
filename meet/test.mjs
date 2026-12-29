@@ -2,6 +2,7 @@
 // meeting point on the internet, without the tests that would use up the minute.
 import {spawn} from 'node:child_process';
 import {connect} from 'node:net';
+import {readFileSync} from 'node:fs';
 
 const PORT = 20000 + process.pid % 10000;
 const online = process.env.MEET, at = online ?? `ws://127.0.0.1:${PORT}`;
@@ -24,6 +25,9 @@ async function line(who, where) {
 const status = path => fetch(at.replace('ws', 'http') + path).then(r => r.status);
 
 async function tests() {
+	// The limit counts homes. Nobody can send another address than the real one, so the test asks the function
+	const {home} = await import('data:text/javascript,' + encodeURIComponent(readFileSync(import.meta.dirname + '/worker.js', 'utf8').replace(/^import .*/m, 'class DurableObject {}')));
+	check(home('2001:db8:7:9::1') === home('2001:db8:7:9:a:b:c:d') && home('2001:db8:7:9::1') !== home('2001:db8:7:8::1') && home('192.0.2.7') === '192.0.2.7', 'all IPv6 addresses of one home count as one');
 	const here = room(), lonely = await line('guest', here);
 	check(await lonely.is(l => l.over === 4004), 'a guest without a host hears that nobody is there');
 	const host = await line('host', here), first = await line('guest', here), second = await line('guest', here);

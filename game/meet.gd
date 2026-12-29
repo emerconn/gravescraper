@@ -20,19 +20,20 @@ const PICKS_UP := 5000 # milliseconds for the meeting point to answer
 const MANY := 64 # ports behind a strict router: a Mac gives an app 256 open files, and the ports count,
 const GUESSES := 60 # and how many ports the other game tries with each knock: a hit after a second, nearly always
 const PLACES := 10 # addresses of one game at most
-const WAYS := 3 # friends at once who get a way opened by the host
+const WAYS := 3 # friends at once who get a way opened by the host,
+const TRIES := 12 # and tries in a minute. Guessing is a thousand packets a second, and a changed game with the code could name any address
+const SLEPT := 5000 # milliseconds without a look, and the line to the meeting point is dead
 const KNOCK: Array[int] = [0x0F, 0xFE] # how a knock begins. ENet takes that for the number of a line that doesn't exist, and does nothing
 
 # The line to the meeting point.
 class Post:
-	const NOBODY := 4004 # the host isn't there (worker.js)
 	static var at := said("meet", AT) if said("meet", AT) != "off" else ""
 	var path := ""
 	var ws: WebSocketPeer
+	var name := -1 # the lookup of the meeting point's name
 	var from := 0 # when this game rang
 	var next := 0 # when to try again,
-	var pause := 1000 # after a break that grows
-	var nobody := false
+	var pause := 1000 # after a break that grows, until a line has held for a minute
 	var failed := false
 
 	static func said(key: String, otherwise: String) -> String:
@@ -52,24 +53,45 @@ class Post:
 		var all: Array[PackedByteArray] = []
 		if not ws:
 			if Time.get_ticks_msec() >= next:
-				ws = WebSocketPeer.new()
-				ws.heartbeat_interval = 30 # or a router on the way forgets a line where nobody writes. The room keeps sleeping
-				ws.connect_to_url(at + path)
-				from = Time.get_ticks_msec()
+				looks_up()
 			return all
 		ws.poll()
 		while ws.get_available_packet_count() > 0:
 			all.append(ws.get_packet())
 		if is_open():
-			pause = 1000
+			pause = 1000 if Time.get_ticks_msec() - from > 60000 else pause
 			failed = false
 		elif ws.get_ready_state() == WebSocketPeer.STATE_CLOSED or ws.get_ready_state() == WebSocketPeer.STATE_CONNECTING and Time.get_ticks_msec() - from > PICKS_UP:
-			nobody = ws.get_close_code() == NOBODY
-			failed = true
-			next = Time.get_ticks_msec() + pause
-			pause = mini(pause * 2, 60000)
 			ws = null
+			fails()
 		return all
+
+	# The name first, and only then the line. A lookup that still waits when the game ends crashes the engine, and a WebSocketPeer that goes leaves the lookup
+	# waiting (Godot 4.8, 2026-12-29): without a name server the game crashed when the player quit.
+	func looks_up() -> void:
+		if name < 0:
+			name = IP.resolve_hostname_queue_item(at.get_slice("//", 1).get_slice(":", 0))
+			from = Time.get_ticks_msec()
+		var how := IP.get_resolve_item_status(name)
+		if how == IP.RESOLVER_STATUS_DONE:
+			forgets()
+			ws = WebSocketPeer.new()
+			ws.heartbeat_interval = 30 # or a router on the way forgets a line where nobody writes. The room keeps sleeping
+			ws.connect_to_url(at + path)
+			from = Time.get_ticks_msec()
+		elif how != IP.RESOLVER_STATUS_WAITING or Time.get_ticks_msec() - from > PICKS_UP:
+			forgets()
+			fails()
+
+	func forgets() -> void:
+		if name >= 0:
+			IP.erase_resolve_item(name)
+		name = -1
+
+	func fails() -> void:
+		failed = true
+		next = Time.get_ticks_msec() + pause
+		pause = mini(pause * 2, 60000)
 
 	func send(letter: PackedByteArray) -> void:
 		if is_open():
@@ -80,7 +102,13 @@ class Post:
 			ws.close()
 			ws.poll()
 		ws = null
+		forgets()
 		next = 1 << 60
+
+	# After a sleep, or when the home has another address, the line is dead, and this game would only notice after a minute.
+	func renews() -> void:
+		close()
+		next = 0
 
 # One try to open a way, from one end. Both games knock at all places where the other game may be, and say in each knock whether the other game's knocks arrive.
 # When a knock comes back that says yes, the friend's game takes that way, and says so until the host's game says so, too. Then both games know the same way.
@@ -176,7 +204,7 @@ class Way:
 		udp.put_packet(what)
 
 	func knock(says: int) -> PackedByteArray:
-		return PackedByteArray(KNOCK) + seal.locks(PackedByteArray([int(room), says]) + word.to_ascii_buffer())
+		return PackedByteArray(KNOCK) + seal.locks(PackedByteArray([int(room), says]) + word.to_ascii_buffer(), seal.knock)
 
 	func knocks() -> void:
 		if taken:
@@ -202,7 +230,7 @@ class Way:
 		if packet.size() >= 20 and packet[0] == 1 and packet[1] == 1:
 			learns(packet)
 		elif packet.size() > 2 and packet[0] == KNOCK[0] and packet[1] == KNOCK[1]:
-			var says := seal.opens(packet.slice(2))
+			var says := seal.opens(packet.slice(2), seal.knock)
 			if says.size() != 2 + word.length() or says[0] == int(room) or says.slice(2).get_string_from_ascii() != word:
 				return
 			heard[from] = true
@@ -242,20 +270,26 @@ class Way:
 	# What this game writes to the other game, for the meeting point to pass on.
 	func letter() -> PackedByteArray:
 		var lines := ["%d%s" % [int(room), word], str(int(strict))] + here.slice(0, PLACES).map(func(p: Array) -> String: return "%s %d" % p)
-		return seal.locks("\n".join(lines).to_ascii_buffer())
+		return seal.locks("\n".join(lines).to_ascii_buffer(), seal.letter)
 
 	# A letter from the other game: [the friend's name for the try, whether the router there is strict, the places], or [] if the letter makes no sense.
 	static func reads(letter: PackedByteArray, seal: Wire.Seal, from_room: bool) -> Array:
-		var lines := seal.opens(letter).get_string_from_ascii().split("\n")
+		var lines := seal.opens(letter, seal.letter).get_string_from_ascii().split("\n")
 		if lines.size() < 3 or lines.size() > 2 + PLACES or lines[0].length() != 17 or lines[0][0] != str(int(from_room)):
 			return []
 		var places: Array[Array] = []
 		for line in lines.slice(2):
 			var port := int(line.get_slice(" ", 1))
-			if not line.get_slice(" ", 0).is_valid_ip_address() or port < 1 or port > 65535:
+			if not is_place(line.get_slice(" ", 0)) or port < 1 or port > 65535:
 				return []
 			places.append([line.get_slice(" ", 0), port])
 		return [lines[0].substr(1), lines[1] == "1", places]
+
+	# Whether that can be another player's computer. A changed game could else make the host knock at this computer, or at everybody at home at once.
+	static func is_place(address: String) -> bool:
+		if not address.is_valid_ip_address():
+			return false
+		return address[0] in "23" if ":" in address else int(address.get_slice(".", 0)) in range(1, 224) and not address.begins_with("127.") and not address.ends_with(".255")
 
 # A friend who looks for the host.
 class Seeker:
@@ -313,6 +347,8 @@ class Desk:
 	var ways := {} # the friend's name for the try: [the way, the friend's number at the meeting point, whether the host has written back]
 	var failed := false # a friend's try,
 	var began := 0 # which began then
+	var tries: Array[int] = [] # when the tries of the last minute began
+	var looked := Time.get_ticks_msec() # when this game last looked for letters
 
 	func _init(with: Wire.Seal) -> void:
 		seal = with
@@ -325,11 +361,16 @@ class Desk:
 
 	# The ways that have just opened.
 	func poll() -> Array[Way]:
+		var now := Time.get_ticks_msec()
+		if now - looked > SLEPT:
+			post.renews()
+		looked = now
 		for letter in post.poll():
 			var says := Way.reads(letter.slice(1), seal, false)
 			if says and says[0] in ways:
 				ways[says[0]][2] = false # the answer got lost
-			elif says and ways.size() < WAYS:
+			elif says and ways.size() < WAYS and (tries.size() < TRIES or now - tries[-TRIES] > 60000):
+				tries.append(now)
 				ways[says[0]] = [Way.new(seal, true, says[0]), letter[0], false]
 				ways[says[0]][0].goes_to(says[2], says[1])
 		var all: Array[Way] = []

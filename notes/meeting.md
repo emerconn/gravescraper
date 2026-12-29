@@ -19,7 +19,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | `game/wire.gd` | The line between two games over UDP: the lock (`Seal`), and one end of a line (`Line`) on top of ENet. |
 | `meet/worker.js` | The meeting point, a Worker on Cloudflare's free plan: a room for each code, one line from the host that stays open, and guests who come for some seconds. |
 | `meet/test.mjs` | The tests, with the real Worker on this computer: `npm ci --prefix meet`, then `node meet/test.mjs`, 10 seconds. With `MEET=wss://…` against the internet. |
-| `test/routers.sh`, `test/routers.gd` | The suite `routers`: nine small internets out of Linux network namespaces, with real routers in between. |
+| `test/routers.sh`, `test/routers.gd` | The suite `routers`: fifteen small internets out of Linux network namespaces, with real routers in between, once with UPnP. |
 | `.github/workflows/meet.yml` | Tests the Worker and puts the Worker online after every change in `meet/` on `main`, and never from another computer. |
 
 ## Opening a way
@@ -41,14 +41,23 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | strict | strict | **never**, unless both homes have IPv6 (1.3 s) or the host has UPnP or an open port (0.2 s). The friend reads why after 20 s (`SEARCH` in `net.gd`), the host after one try (`LONG`) |
 | the same router | | at once by the address at home, and after 1 s when the host's firewall keeps strangers out |
 
-- **Only a relay would help two strict routers** (mostly phone networks and offices). The user wants a relay only if too many players can't connect.
+- **Only a relay would help two strict routers** (mostly phone networks and offices). The user wants a relay only if too many players can't connect. Guessing on both sides doesn't help: both ports have to be right at once, one chance in 4 billion for each pair of packets, so even 20,000 packets from each side bring in one pair in ten (worked out, 2026-12-29).
+
+## When the line breaks in the middle of the game (suite `routers`, 2026-12-29)
+
+- **2 seconds without Wi-Fi, or a host whose computer sleeps for 8:** the line holds.
+- **20 seconds without Wi-Fi:** the friend is back a second after the Wi-Fi. For that the friend's game waits `PATIENCE` (`net.gd`), and the host keeps the friend's own way open for `SHUTS` (`host.gd`).
+- **The host's home gets another address:** the friend is back after 12 seconds. The host's line to the meeting point is dead then, too, and the game would notice only after a minute. So the host rings there again (`renews`) as soon as a friend falls silent, and after a sleep.
+- **300 ms there and back and 6% loss:** the friend is in after 4 seconds, and whole floors arrive complete.
 
 ## The line (`wire.gd`)
 
+- **Every line has a separate stamp** (`marks`), made from the random beginning of the friend's first message, and the room takes each first message only once (`greet`). Before, a stranger without the code who had recorded a friend's packets sent the packets again, threw the friend out and sat in the friend's place (2026-12-29). Letters and knocks have separate stamps.
 - **ENet, and a lock of our own:** AES and HMAC with a key out of the code's secret, 8 µs a message. ENet's DTLS needs certificates, and nobody could check the certificates.
 - **`Seal` and the first message of a line may never change**, or two versions can't tell each other any more that the versions are different.
 - **What happened is sent again until the message arrives, how things look isn't** (`say`): the next look is on the way already.
 - **No word to a peer before the line is open** (`opens`): a `throttle_configure` before ENet is through with the greeting ends the line at once (2026-12-28).
+- **Look a name up before `WebSocketPeer` does** (`looks_up`): a lookup that still waits when the game ends crashes the engine, and a freed `WebSocketPeer` leaves the lookup waiting. Without a name server the game crashed when the player quit (2026-12-29).
 - **`set_timeout` with a day** in `opens`: ENet would end a line alone after a sleep of the computer.
 - **A taken port prints an `ERROR` in ENet**, so `door` tries the port with a plain socket first.
 - **Inner classes can't reach the static functions of the script around the classes** (Godot 4.8), so `at`, `stun`, `reads` and `serves` are in the classes.
@@ -57,7 +66,8 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 
 - **Free plan only** (the user pays nothing): a Durable Object of the SQLite class that stores nothing, and lines that sleep (`acceptWebSocket`). A host's open line costs nothing while nobody writes. Never add storage, alarms or `setInterval`.
 - **The meeting point can't read a letter and logs nothing** (`observability` is off). What the games write is sealed with the code, and the name of a room is a hash of the code, so the meeting point never learns the code.
-- **Limits:** 30 lines a minute from one address (`ratelimits`), 60 letters a minute on one line, 1,024 bytes in a letter, 8 guests at a time in one room. Then the line ends with a number that says why (`NOBODY` and the others in `worker.js`).
+- **What an evening costs:** one request when the host asks friends in, one for each friend who comes in by a way from inside, one after each long break: under 20 of the 100,000 a day. When the 100,000 are used up (a stranger can do that on purpose, because Cloudflare counts refused requests, too), the meeting point says 429 until midnight UTC, and friends come in only by UPnP, an open port or at home.
+- **Limits:** 30 lines a minute from one home (`ratelimits`, `home`: with IPv6 a home has more addresses than anybody can count), 60 letters a minute on one line, 1,024 bytes in a letter, 8 guests at a time in one room. Then the line ends with a number that says why (`NOBODY` and the others in `worker.js`).
 - **One other Worker lives in the same account:** never touch that Worker, and never run `wrangler` with the key anywhere but in the workflow.
 - **A line closed from another request still says that the line is open** on Cloudflare, though not in `wrangler dev`: letters went to the old host. So the room marks such a line (`gone`, `ends` in `worker.js`), and never asks only for `readyState` (2026-12-28).
 - **Every upload ends all open lines**, so hosts must come back alone.
