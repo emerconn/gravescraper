@@ -12,6 +12,7 @@ const Look := preload("res://game/crane_look.gd")
 const STEP := 1.0 / 60
 const FALL := 14.0 # m/s²
 const LEAST := 0.46 # metres between two points that aren't neighbours: a link is half a metre wide, and lies on the narrow side or stands
+const TORN := 1.5 # lengths of a link from one point to the next, at most: a link that gets stuck behind a crate gives way then, or the chain has a gap
 const BENDS := 0.72 # and between a point and the next but one: a chain bends round a corner, and never folds up
 const NEAR := 0.3 # and that much further away two points are kept in mind for the next steps
 const SEARCH := 5 # steps until all points are looked through for points that are near each other
@@ -298,7 +299,7 @@ func falls(c: Chain, fall: Vector3, lost: float, carried: Vector3, people: Packe
 		if solids:
 			held = beside(held)
 		elif held.y < ground + 4.0:
-			var on := lies(held, old, far - piece * 1.02, people)
+			var on := above + (lies(held, old, far - piece * 1.02, people) - above).limit_length(piece * TORN)
 			if on.y > held.y:
 				keeps = rubs
 			held = on

@@ -9898,8 +9898,10 @@ func weighed_down() -> void:
 		p.velocity = Vector3.ZERO
 		await physics_frame
 		steep = maxf(steep, a.lean.far)
-		out = maxf(out, wedged.position.distance_to(Vector3(35.5, a.level.position.y, 32.4)))
-		walked = maxf(walked, brute.position.distance_to(from))
+		if is_instance_valid(wedged): # now and then an enemy goes over the edge, and that is out of the corner, too
+			out = maxf(out, wedged.position.distance_to(Vector3(35.5, a.level.position.y, 32.4)))
+		if is_instance_valid(brute):
+			walked = maxf(walked, brute.position.distance_to(from))
 	check(steep > 13 and out > 3 and walked > 3, "on a floor that only leans, every enemy comes: out of the corner (%.1f m), and the brute too (%.1f m), at %.1f degrees" % [out, walked, steep])
 	a.free()
 

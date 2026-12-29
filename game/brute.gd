@@ -86,7 +86,9 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if reeling > 0 and push.length() > CRASH and is_on_wall(): # the brute was still going
 		var into := push
-		push = push.slide((get_wall_normal() * Vector3(1, 0, 1)).normalized())
+		var out := (get_wall_normal() * Vector3(1, 0, 1)).normalized()
+		if out:
+			push = push.slide(out)
 		charging = rage > 0 or headlong
 		bump(into)
 	if headlong:
@@ -190,8 +192,9 @@ func surge() -> float:
 
 # Into something solid.
 func bump(was: Vector3) -> void:
-	var out := get_wall_normal()
-	out = Vector3(out.x, 0, out.z).normalized()
+	var out := (get_wall_normal() * Vector3(1, 0, 1)).normalized()
+	if not out: # in the middle of something solid the engine names no way out
+		return
 	var hard := -was.dot(out)
 	var solid := position - out * 0.8
 	if breaks_through() and hard > 0.3 and crate_at(solid):

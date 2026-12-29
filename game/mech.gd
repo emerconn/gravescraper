@@ -480,7 +480,8 @@ func scrapes(delta: float) -> void:
 		if slid.length() > 2.5:
 			arena.play("steel_bump", position, clampf(1.18 - slid.length() * 0.04, 0.85, 1.1))
 			lean.speed += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * slid.length() * 0.4
-		slid = slid.slide(hit.normal * Vector3(1, 0, 1)) * 0.6
+		var out: Vector3 = (hit.normal * Vector3(1, 0, 1)).normalized()
+		slid = slid.slide(out) * 0.6 if out else Vector3.ZERO
 		return
 	position += slid * delta
 	for f in feet:
