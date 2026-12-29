@@ -40,6 +40,12 @@ func whole() -> void:
 	check(a.wave == 0, "the first floor waits")
 	await until(a, s.OFF + 1.4)
 	check(s.stage == "waits" and p.is_on_floor() and a.is_roof(p.position) and p.position.distance_to(s.spot) < 2.5, "after a while the player lets go without a key, and stands on the roof (%s from %s)" % [p.position, s.spot])
+	await until(a, s.SIDE + 0.2)
+	var top := 0.0 # of the helmet, from the floor of the cabin
+	for m: MeshInstance3D in s.look.head.find_children("*", "MeshInstance3D", true, false):
+		for k in 8:
+			top = maxf(top, (s.look.global_transform.affine_inverse() * m.global_transform * m.get_aabb().get_endpoint(k)).y)
+	check(top < 1.1, "the soldier's helmet stays under the roof of the cabin (%.2f m)" % top)
 	await until(a, s.THROWS + 0.7)
 	check(s.tossed.size() == 1, "a pistol is in the air")
 	await until(a, s.THROWS + s.LEAVES_HAND + s.FLIES + 0.1)
@@ -64,11 +70,17 @@ func menu() -> void:
 	a.hud.movement.set_value_no_signal(1.0) # other suites change the settings at the same time, and without view movement nobody flies
 	a.hud.lie_down()
 	a.need_mouse = true
-	a.loaded = true
+	a.loaded = false
 	a.Arrival.seen = false
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	a._unhandled_input(click)
+	check(not a.playing, "a click while the game still loads does nothing, or the player would miss the helicopter")
+	a.loaded = true
 	await frames(5)
 	check(a.hud.grave.how == "menu" and a.get_tree().paused and a.arrival == null and a.hud.grave.spots[0].name.text != "", "first there's the menu, with something to read")
-	a.playing = true
+	a._unhandled_input(click)
 	await frames(5)
 	check(a.arrival != null and a.arrival.stage == "lies" and p.camera.current and a.hud.grave.staged and a.hud.grave.visible, "CLIMB OUT, and the helicopter is on the way")
 	check(a.hud.grave.writing.all(func(n: Variant) -> bool: return not is_instance_valid(n) or not n.visible), "with nothing left to read on the walls")

@@ -9,7 +9,7 @@ const Gunship := preload("res://game/gunship.gd")
 const SILL := -1.0 # how high the floor of the cabin is
 const HOOK := Vector3(0, -1.3, -0.1) # where the rope hangs, under the belly
 const STANDS := Vector3(1.04, SILL, 0.05) # the soldier's boots, right on the edge
-const TALL := 1.2
+const TALL := 1.03 # with more the helmet is in the roof of the cabin
 const BLADE := 5.6
 const LONG := 61.2 # metres, the shaft of light
 
@@ -17,7 +17,7 @@ var rotor: Node3D
 var tail: Node3D
 var beam := SpotLight3D.new() # the searchlight under the nose
 var cabin := OmniLight3D.new()
-var work := OmniLight3D.new() # over the door, for the soldier and the side of the helicopter
+var work := OmniLight3D.new() # always on the side of the helicopter that the player sees, or the helicopter is only a white dot in front of the towers
 var lamp: MeshInstance3D # of the searchlight
 var ray: MeshInstance3D # what everybody sees of the searchlight from far away
 var soldier := Node3D.new()
@@ -55,10 +55,7 @@ func _init() -> void:
 	cabin.light_color = Color("ff9a50")
 	cabin.light_energy = 3.2
 	add_child(cabin)
-	work.position = Vector3(3.3, 0.9, -0.5)
-	work.omni_range = 7
 	work.light_color = Color("d4e2ff") # cold, so the soldier stands out from the orange cabin
-	work.light_energy = 6.0
 	add_child(work)
 	ray = shaft()
 	beam.add_child(ray)
@@ -77,9 +74,14 @@ func shine(seconds: float, eyes: Vector3) -> void:
 	for i in blinks.size():
 		blinks[i].visible = fmod(seconds + i * 0.27, 1.1) < 0.55
 		blinks[i].scale = Vector3.ONE * maxf(1, far * 0.035)
-	lamp.scale = Vector3.ONE * maxf(1, far * 0.045)
+	lamp.scale = Vector3.ONE * maxf(1, far * 0.032)
 	ray.scale = Vector3(maxf(1, far * 0.012), maxf(1, far * 0.012), 1)
 	lamp.visible = beam.visible
+	var way := (global_transform.affine_inverse() * eyes).normalized()
+	var away := smoothstep(9, 40, far)
+	work.position = way * lerpf(3.2, 9.0, away) + Vector3.UP * 0.9
+	work.omni_range = lerpf(7, 22, away)
+	work.light_energy = lerpf(6, 60, away)
 	# Inside the shaft of light there is no shaft to be seen, only a white screen.
 	var off := beam.global_transform.affine_inverse() * eyes
 	var within := Vector2(off.x, off.y).length() / (1.5 - minf(off.z, 0) * 0.1)
@@ -223,8 +225,8 @@ static func shaft() -> MeshInstance3D:
 
 # --- The soldier ---
 
-const CLOTH := "78805a"
-const VEST := "4a5238"
+const CLOTH := "a08e66" # sand, so the arms show before the dark vest and the green helicopter
+const VEST := "2a3024"
 const SKIN := "b98a6c"
 
 func dress_soldier() -> void:
@@ -243,8 +245,8 @@ func dress_soldier() -> void:
 	soldier.add_child(chest)
 	var trunk := Node3D.new()
 	for b: Array in [[Vector3(0.38, 0.2, 0.22), Vector3(0, 0.08, 0), CLOTH], [Vector3(0.44, 0.36, 0.28), Vector3(0, 0.32, 0), VEST], [Vector3(0.52, 0.12, 0.22), Vector3(0, 0.48, 0.01), CLOTH], [Vector3(0.16, 0.1, 0.16), Vector3(0, 0.56, 0), SKIN],
-			[Vector3(0.11, 0.14, 0.07), Vector3(-0.13, 0.22, -0.17), "4a5236"], [Vector3(0.11, 0.14, 0.07), Vector3(0, 0.22, -0.17), "434b31"], [Vector3(0.11, 0.14, 0.07), Vector3(0.13, 0.22, -0.17), "4a5236"],
-			[Vector3(0.07, 0.36, 0.03), Vector3(-0.15, 0.36, -0.145), "20211a"], [Vector3(0.07, 0.36, 0.03), Vector3(0.15, 0.36, -0.145), "20211a"], [Vector3(0.3, 0.4, 0.14), Vector3(0, 0.3, 0.2), "434b31"], [Vector3(0.05, 0.3, 0.05), Vector3(0.12, 0.6, 0.24), "20211a"]]:
+			[Vector3(0.11, 0.14, 0.07), Vector3(-0.13, 0.22, -0.17), "4a4a30"], [Vector3(0.11, 0.14, 0.07), Vector3(0, 0.22, -0.17), "3a3a26"], [Vector3(0.11, 0.14, 0.07), Vector3(0.13, 0.22, -0.17), "4a4a30"],
+			[Vector3(0.07, 0.36, 0.03), Vector3(-0.15, 0.36, -0.145), "20211a"], [Vector3(0.07, 0.36, 0.03), Vector3(0.15, 0.36, -0.145), "20211a"], [Vector3(0.3, 0.4, 0.14), Vector3(0, 0.3, 0.2), "3a3a26"], [Vector3(0.05, 0.3, 0.05), Vector3(0.12, 0.6, 0.24), "20211a"]]:
 		trunk.add_child(Arena.mesh_box(b[0], Arena.matte(Color(b[2])), b[1]))
 	chest.add_child(whole(trunk))
 	head.position.y = 0.74

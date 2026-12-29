@@ -506,6 +506,12 @@ func flown() -> void:
 	eyes.queue_free()
 	check(hands.size() > 100 and hands.min() > s.APART - 0.6 and hands.max() < s.APART + 0.6, "the friend hangs right over or under the player all the way (%d frames, from %.2f to %.2f m from hand to hand)" % [hands.size(), hands.min() if hands else 0.0, hands.max() if hands else 0.0])
 	check(a.wave == 0, "the first floor waits for everybody")
+	if who == 1: # one player lets go long before the other player
+		await until(func() -> bool: return s.t > s.ROOF, 10)
+		Input.action_press("use")
+		await wait(0.1)
+		Input.action_release("use")
+		check(s.stage == "waits" and s.t < s.OFF, "a player lets go, and the helicopter waits for the friend")
 	check(await until(func() -> bool: return s.t > s.LEAVES - 0.4, 40), "to the roof")
 	check(p.gun.visible and not p.weapon().has("away") and p.is_on_floor() and b.global_position.distance_to(p.position) < 6 and b.guns[0].visible, "both stand on the roof with a pistol (%s and %s)" % [p.position, b.global_position])
 	check(await until(func() -> bool: return a.wave == 1, 20), "then the first floor begins")

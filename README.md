@@ -26,6 +26,7 @@ A zombie shooter for Mac, Windows and Linux, for one to four players. Fight your
 ## The game
 
 **The climb**
+- The first run of the day begins in your own grave: a helicopter pulls you out on a rope and flies you up between the towers. Hold Space to skip the flight.
 - Every run is a new tower, made from a seed. The death screen shows the number, and `-- --seed=123456` climbs the same tower again.
 - Enemies come in tides. Or ring the bell yourself and have all enemies at once, for one more coffin.
 - A cleared floor brings three coffins by the stairs, each with an upgrade: one is free. Every fifth floor has a boss.

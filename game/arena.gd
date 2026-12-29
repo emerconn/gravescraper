@@ -625,7 +625,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.physical_keycode == KEY_QUOTELEFT:
 		hud.console.toggle()
-	elif event.keycode == KEY_ESCAPE and need_mouse and not over:
+	elif event.keycode == KEY_ESCAPE and need_mouse and loaded and not over:
 		playing = not playing
 		hud.console.hide()
 	else:
@@ -648,7 +648,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				coop.start_again()
 			else:
 				coop.net.tell("want_again")
-	elif need_mouse:
+	elif need_mouse and loaded: # a click while the first picture is still black took the player up before the helicopter could come
 		playing = true
 
 # Everything is built and drawn once again, for a second or so. Until then you see the last picture there was. The change waits for the end of the frame, because

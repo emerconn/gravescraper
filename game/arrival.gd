@@ -27,6 +27,7 @@ const NEXT := 0.5 # and the next player's pistol so much later
 const SALUTES := 30.7
 const LEAVES := 31.8 # the helicopter goes, and the first floor begins
 const GONE := 43.0
+const WHOOSHES := [1.0, 2.6, 3.9, 34.4, 36.4]
 
 const ROPE := 11.0 # metres from the helicopter to the first player's hands
 const APART := 2.2 # and from one player to the next
@@ -36,6 +37,9 @@ const SWAY := 0.42 # share of the helicopter's turns that the rope feels, or the
 const HANGS := [Vector3(0.04, -0.27, 0.33), Vector3(0.12, 0.1, 0.38)] # the player's eyes, seen from the upper hand on the rope: with long arms as the rope pulls, and then with the rope at the chest, or the player's own arms would hide the city
 const HIPS := Vector3(0, -0.68, 0.17)
 const FEET := 1.7 # metres over the roof that the player's boots hang
+const BESIDE := 3.75 # from where the player lands to the middle of the helicopter
+const EDGE := 2.0 # and to the edge of the roof
+const DOOR := 1.35 # how high over the roof the floor of the cabin is: the soldier stands a little over the player
 const WIDE := 6.2 # the helicopter with the rotor, from the middle
 const CELL := 18.0
 const HOLDS := 0.45 # seconds the key is held to skip the scene
@@ -251,7 +255,7 @@ func climbs(flip: float, higher: float) -> Array[Array]:
 func goes(aside: float, higher: float) -> Array[Array]:
 	var hover: Vector3 = keys[-1][1]
 	var by_edge := out.cross(Vector3.UP) * aside
-	var side := spot + out * 4.75 + Vector3.UP * (1.75 - Copter.SILL)
+	var side := spot + out * BESIDE + Vector3.UP * (DOOR - Copter.SILL)
 	var beside := func(away: float, across: float, up: float) -> Vector3:
 		return (middle + out * away + by_edge * across) * Vector3(1, 0, 1) + Vector3.UP * (side.y + up)
 	var far := (side - middle).dot(out)
@@ -309,7 +313,7 @@ static func slope(way: Array[Array], i: int) -> Vector3:
 	var b: Array = way[mini(i + 1, way.size() - 1)]
 	return (b[1] - a[1]) / (b[0] - a[0])
 
-# A place to land three metres from the edge, with room around the place and nothing but air behind the edge.
+# A place to land right behind the edge, with room around the place and nothing but air behind the edge.
 func finds_spot() -> void:
 	var map: Dictionary = arena.map
 	var ground: float = arena.floor_y(1)
@@ -420,9 +424,9 @@ func grave_at() -> Vector3:
 
 func pose_soldier() -> void:
 	var throws := -1.0
-	for i in maxi(order.size(), 1):
+	for i in order.size():
 		var since := t - THROWS - i * NEXT
-		if since > 0 and since < 0.95:
+		if since > 0 and since < 0.95 and (tossed.has(order[i]) or needs(i)):
 			throws = since / 0.95
 	look.pose(t, throws, smoothstep(SALUTES, SALUTES + 0.3, t) * (1 - smoothstep(LEAVES + 1.6, LEAVES + 2.0, t)), me.camera.global_position)
 
@@ -632,7 +636,7 @@ func lets_go() -> void:
 	stage = "waits"
 	pressed = true # a key that is still down doesn't skip the pistol
 	idle = 9.0
-	me.position = Vector3(clampf(me.position.x, spot.x - 1.2, spot.x + 1.2), me.position.y, clampf(me.position.z, spot.z - 1.2, spot.z + 1.2))
+	me.position = Vector3(clampf(me.position.x, spot.x - 0.9, spot.x + 0.9), me.position.y, clampf(me.position.z, spot.z - 0.9, spot.z + 0.9))
 	me.velocity = Vector3.DOWN * 0.5
 	me.head.position = Vector3(0, me.EYES, 0)
 	me.head.rotation = Vector3.ZERO
@@ -669,6 +673,13 @@ func places(mates: Dictionary) -> void:
 
 # --- The pistol ---
 
+# Whether that player stands on the roof without a pistol. A friend who has skipped the scene has the pistol already, and a friend in the menu catches nothing.
+func needs(i: int) -> bool:
+	if i == mine():
+		return stage == "waits"
+	var mate: Node3D = arena.coop.mates.get(order[i]) if arena.coop else null
+	return mate != null and not mate.away and mate.track and not mate.track[-1][3] & 1
+
 func toss() -> void:
 	for i in order.size():
 		var who: int = order[i]
@@ -680,6 +691,8 @@ func toss() -> void:
 				tossed.erase(who)
 			continue
 		if not tossed.has(who):
+			if since > 0.1 or not needs(i):
+				continue
 			var gun := Guns.model("pistol", 0, false)
 			gun.scale = Vector3.ONE * 0.8
 			gun.top_level = true
@@ -687,6 +700,8 @@ func toss() -> void:
 			tossed[who] = {node = gun, from = look.arms[0][2].global_position}
 			arena.play("cast", look.global_position, 1.1)
 		if is_me and since >= FLIES:
+			tossed[who].node.queue_free() # or the player sees two pistols for a moment
+			tossed.erase(who)
 			catches()
 
 # The pistol turns over in the air, and never misses: the pistol comes to wherever the player's hand is by then.
@@ -798,6 +813,10 @@ func sounds() -> void:
 	arena.sounds.engine(self, "rotor", 1.0 + clampf(toward * 0.004, -0.14, 0.14), linear_to_db(clampf(1 - smoothstep(GONE - 5, GONE, t), 0.02, 1)))
 	if stage == "":
 		return
+	for i in WHOOSHES.size(): # round a corner of a tower, from the side where the helicopter is
+		if once("whoosh%d" % i, WHOOSHES[i]):
+			var ears: Vector3 = me.camera.global_position
+			arena.play("updraft", ears + ears.direction_to(now.origin) * 9, 1.15 - 0.1 * (i % 3), 3 if i < 3 else 0)
 	if once("over", OVER - 0.7):
 		arena.play("updraft", now.origin, 0.9, 4)
 		me.shake = maxf(me.shake, 0.9)
