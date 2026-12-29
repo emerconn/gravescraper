@@ -57,7 +57,8 @@ vec3 mirrors_back(vec3 here, vec3 look, vec3 faces, vec3 smooth_, float rough, v
 	vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); // how much, by how rough and how flat the player looks, nearly as the engine reckons
 	vec2 much = vec2(-1.04, 1.04) * (min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y) + r.zw;
 	vec3 light = air; // whatever is dull mirrors only a grey of everything
-	if (rough < 0.7) {
+	float dull = calm > 0.5 ? 0.7 : 0.4; // dull walls, doors and ceilings flickered when the view moved, and no picture showed what the mirrors were good for there
+	if (rough < dull) {
 		float matt = smoothstep(0.2, 0.5, rough);
 		vec3 way = reflect(look, normalize(mix(faces, smooth_, max(matt * 0.85, 0.8 - 0.8 * calm))));
 		light = from_beyond(way);
@@ -70,7 +71,7 @@ vec3 mirrors_back(vec3 here, vec3 look, vec3 faces, vec3 smooth_, float rough, v
 			light *= 0.2;
 		}
 		vec4 saw = mirrored(here + faces * 0.01, way, uneven, calm, matt * 0.12);
-		light = mix(light * (1.0 - saw.a) + saw.rgb, air, smoothstep(0.6, 0.7, rough));
+		light = mix(light * (1.0 - saw.a) + saw.rgb, air, smoothstep(dull - 0.1, dull, rough));
 	}
 	return light * (shiny * much.x + clamp(50.0 * shiny.g, metal, 1.0) * much.y);
 }

@@ -24,10 +24,11 @@ Everything mirrored is really there (the user, 2026-12-27: the reflection "isnt 
 
 ## Where the world mirrors (paint.gd)
 
-- **Only what is smoother than 0.7** looks into the pictures. Whatever is duller gets a grey of the light around (`air`).
+- **Only what is smooth looks into the pictures** (`dull` in `seen.gdshaderinc`): floors smoother than 0.7, everything else smoother than 0.4. Whatever is duller gets a grey of the light around (`air`). Dull walls and ceilings used to look into the pictures too, and flickered when the view moved, while the pictures with and without looked the same (#56).
+- **On a floor the whole block mirrors one thing** (`off_middle`, `leans` in `paint.gd`): the look starts in the middle of the block, with the slope of the block. When each dot looked alone, blocks mirrored half a lamp with ragged edges, and on the edge between two blocks, where the slopes mix, ran rows of bright dots.
 - **Only what lies flat mirrors well**, so in a puddle and in deep blood the slopes of the stones go (`slope`). `mirrors` in `paint.gd` says where.
 - **Floors take finer steps** (`calm`), so that a small lamp far away glints on a wet floor, and show the slope of every block. On a wall or a ceiling the slopes count little, or the ceiling glitters.
-- **Matt steel mirrors softly** (`matt`): less slope, and an average of some dots. With hard dots the steel in the club sparkled.
+- **What is rather dull mirrors softly** (`matt`): less slope, and an average of some dots.
 - **More than water really would**: `SPECULAR` goes up where `mirrors` is 1, or nobody would see the picture on a dark floor.
 - **No shine of the lamp on top** (`light()` in `paint.gd`): the lamp is mirrored already, and with the engine's shine each lamp was a white ball on the floor.
 - **A white ball with a black dot in the middle** is one dot of the picture that is no number: the glow spreads the dot over everything around. In a shader that comes from `pow` of a number under 0 (`1.0 - dot(...)`, when rounding makes the `dot` a hair more than 1), from `normalize` of nothing, or from dividing by 0. So `clamp` first.

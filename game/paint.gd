@@ -134,7 +134,8 @@ void fragment() {
 	vec3 plain = NORMAL; // without the slopes of the blocks
 	vec3 paint = COLOR.rgb * albedo_color.rgb;
 	float rough = roughness, metal = metallic;
-	vec3 glint = vec3(0.0);
+	vec3 glint = vec3(0.0), leans = vec3(0.0);
+	vec2 off_middle = vec2(0.0); // from here to the middle of the block, in metres: on a floor the whole block mirrors one thing (mirror.gd)
 	mirrors = 0.0;
 	if (wide > 0.0) {
 		// Blocks with sharp edges, however near: the picture is only smoothed over the width of a pixel.
@@ -198,10 +199,17 @@ void fragment() {
 					mirrors = max(mirrors * (1.0 - there), there * (1.0 - old) * clamp(deep * 7.0, 0.0, 1.0));
 				}
 				SPECULAR = 0.5 + 0.5 * mirrors;
+				if (rough < 0.7) {
+					float whole = (1.0 - mirrors) * clamp(2.0 - max(pixel.x, pixel.y) * 2.0, 0.0, 1.0); // not in water, and not where a block is hardly bigger than a pixel
+					vec2 middle = floor(p) + 0.5;
+					off_middle = (middle / blocks - at) * whole;
+					leans = vec3((textureLod(relief, middle * one, 0.0).xy * 2.0 - 1.0 - slope) * whole, 0.0);
+				}
 			} else if (up < -0.5) { // in the shade of the box
 				paint *= 0.55;
 			}
 		}
+		leans = NORMAL + (right * (slope.x + leans.x) + under * (slope.y + leans.y)) * 1.2;
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier + glint;
@@ -342,6 +350,10 @@ void fragment() {
 	vec3 air = mix(air_light.rgb, around.rgb, around.a);
 	EMISSION = to_light(EMISSION) + ALBEDO * (1.0 - metal) * air;
 	if (CAMERA_VISIBLE_LAYERS != 1u) { // the picture for the puddles needs no puddles
+		if (up > 0.5 && wide > 0.0) {
+			here_.xz += off_middle;
+			faces = mat3(INV_VIEW_MATRIX) * normalize(leans);
+		}
 		EMISSION += mirrors_back(here_, normalize(here_ - CAMERA_POSITION_WORLD), faces, mat3(INV_VIEW_MATRIX) * plain, rough, mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, metal), metal, air, rnd(floor(at * 32.0)), up > 0.5 ? 1.0 : mirrors);
 	}
 }
