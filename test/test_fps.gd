@@ -9017,7 +9017,7 @@ func play(a, i: int) -> void:
 						a.in_the_way(stand.global_position + corner)
 		if on_stairs:
 			goal = foot + Vector3(0, 0, up * a.CELL * 8)
-		elif steps.has_point(here): # the stairs came down over the bot: out at the side first. The way to the foot begins outside, and the bot once walked against the low end of the ramp from below for ever
+		elif steps.has_point(here) and absf(p.position.z - foot.z) > 3 and p.position.y < a.floor_y(a.wave) + 0.4: # the stairs came down over the bot: out at the side first. The way to the foot begins outside, and the bot once walked against the low end of the ramp from below for ever
 			var out: int = steps.end.x if here.x * 2 >= steps.position.x + steps.end.x - 1 else steps.position.x - 1
 			if a.map.get(Vector2i(out, here.y), " ") != ".":
 				out = steps.end.x + steps.position.x - 1 - out
