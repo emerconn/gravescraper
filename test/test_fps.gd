@@ -3922,7 +3922,7 @@ func gargoyles() -> void:
 		p.loadout.equip(0)
 		p.god = true
 		var shots := 0
-		while is_instance_valid(g) and g.health > 0 and shots < 60:
+		while is_instance_valid(g) and g.health > 0 and shots < 150: # the nail gun and the minigun have small shots
 			await goes_after(a, p, g.parts[0].position if g.parts else g.chest()) # a shotgun throws the gargoyle 20 metres away, or behind a wall
 			if id == "scythe": # that takes one at your feet
 				g.be("ground")
@@ -3933,6 +3933,8 @@ func gargoyles() -> void:
 				aim(p, g.parts[0].position)
 			else:
 				aim(p, g.chest())
+			if id == "gravity" and p.caught: # onto the floor, as any player would. Out over the edge the gargoyle only flies back
+				aim(p, p.position - p.basis.z * 5)
 			p.draw = 1.0
 			p.shots.shoot(p.weapon())
 			p.loadout.fill(p.weapon())
