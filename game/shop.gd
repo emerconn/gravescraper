@@ -14,6 +14,7 @@ const Hole := preload("res://game/hole.gd")
 const Offer := preload("res://game/offer.gd")
 const Bench := preload("res://game/bench.gd")
 const Rack := preload("res://game/rack.gd")
+const GunRack := preload("res://game/gunrack.gd")
 const NEAR := 1.35 # metres from the front of the shop, for F to be about the shop at all (`before_you`)
 const ASIDE := 0.3 # and so far past the shop's sides the player may stand and look
 # Half as wide as each shop is, how far the shop's front is from the shop's middle, and how high the shop is.
@@ -52,6 +53,7 @@ var paid := false # the box is the player's until the player has got something o
 var dark: RefCounted # and what's in there then (dark.gd)
 var offered := false # the gun isn't on a board: a dead soldier holds the gun out to the player,
 var offer: Offer # and this is the dead soldier
+var gunrack: GunRack # that sells a gun
 var gifted := false # one usable is free after a blackout
 var walls := {} # the gunsmith's wall for each gun the player carries: {root, racks, to_come}
 var rag: Node3D # on the gunsmith's bench. Pale, until the rag has wiped a gun
@@ -171,17 +173,10 @@ func build() -> void:
 	if kind == "ammo":
 		build_ammo(color)
 		return
-	var low := kind == "ammo"
-	var tall := 1.1 if low else 2.4
-	var wide := 1.8
-	arena.box(self, Vector3(0, tall / 2, 0), Vector3(wide, tall, 0.5), arena.wood if low or kind == "gun" else arena.stone)
-	for x: float in [-0.5, 0.5]:
-		add_child(Arena.mesh_box(Vector3(0.05, tall, 0.54), Arena.glow(color), Vector3(x * (wide + 0.04), tall / 2, 0)))
-	add_child(Arena.mesh_box(Vector3(wide, 0.05, 0.54), Arena.glow(color), Vector3(0, tall, 0)))
-	label(Guns.ALL[item].name if kind == "gun" else TITLES[kind], color, Vector3(0, tall - 0.3, 0.28))
-	light(color, Vector3(0, 1.6, 1.2))
-	if kind == "gun":
-		show_gun(item)
+	gunrack = GunRack.new(self)
+	add_child(gunrack)
+	label(Guns.ALL[item].name, color, Vector3(0, 2.22, 0.18))
+	show_gun(item)
 
 # --- Ammo ---
 
@@ -825,16 +820,8 @@ func sink(delay := 0.0) -> void:
 	down.tween_property(self, "position:y", position.y - DEPTH, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	down.tween_callback(queue_free)
 
-func show_gun(id: String, level := 0) -> void:
-	if shown:
-		shown.queue_free()
-	shown = null
-	if id == "":
-		return
-	shown = Guns.displayed(id, level, 1.5) # fits between the lights
-	# In the middle of the wall, not hung by the grip, and just clear of the wall.
-	shown.position = Vector3(0, 1.35, 0.28 + shown.get_meta("thick") / 2) if kind == "gun" else Vector3(0, 1.5, 0)
-	add_child(shown)
+func show_gun(id: String) -> void:
+	shown = gunrack.holds(id)
 
 func _physics_process(delta: float) -> void:
 	if kind == "kit":

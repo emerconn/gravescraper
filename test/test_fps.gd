@@ -522,7 +522,7 @@ func throws(a, p) -> void:
 		for spot: Array in [["your own feet", Vector3(18, 0, 3.8)], ["the floor 6 m away", Vector3(17.5, 0, 9)], ["the far side", Vector3(12, 0, 26)]]:
 			var r := await hurl_at(a, p, many, level, spot[1], many == 3)
 			check(r.got == many and there.call(r), "%d thrown at %s land there %s, sunk %d" % [r.got, spot[0], r.off, r.sunk])
-	a.box(a.level, Vector3(18, 0.6, 14), Vector3(2, 1.2, 2), a.wood)
+	a.box(a.level, Vector3(18, 0.6, 14), Vector3(2, 1.2, 2), a.planks)
 	var crate: Array = a.level.get_node("solid1").get_children().slice(-1)
 	var r := await hurl_at(a, p, 3, 0, Vector3(18, 1.2, 13.7))
 	check(r.off.all(func(d: float) -> bool: return d >= 0 and d < 1.8), "three thrown at the top of a crate land there %s" % [r.off])
@@ -4693,22 +4693,64 @@ func guns() -> void:
 			check(dealt > 0 and p.weapon().stats.damage > before, "%s works and hits harder than before (%d)" % [p.weapon().stats.name, dealt])
 			before = p.weapon().stats.damage
 
-	# Guns hang in the middle of the wall.
+	# Guns hang in the middle of the rack, each in two cradles, and nothing hangs before a gun or behind a gun (gunrack.gd).
 	var wall = a.Shop.new()
 	wall.arena = a
 	wall.kind = "gun"
 	wall.item = "pistol"
 	a.level.add_child(wall)
+	var rack = wall.gunrack
 	var crooked := []
+	var loose := []
+	var hidden := []
 	for id: String in a.Guns.ALL:
 		wall.show_gun(id)
 		var span := AABB()
 		for m in wall.shown.find_children("*", "MeshInstance3D", true, false):
 			var part: AABB = wall.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
 			span = span.merge(part) if span else part
-		if absf(span.get_center().x) > 0.01 or span.size.x > 1.6 or span.position.z < 0.26 or span.end.z > 0.85 or span.size.y > 1.2:
+		if absf(span.get_center().x) > 0.01 or span.size.x > rack.LONG + 0.01 or absf(span.position.z - rack.FACE - rack.OFF) > 0.02 or span.end.z > 0.45 or not rack.BOARD.encloses(Rect2(span.position.x, span.position.y, span.size.x, span.size.y)):
 			crooked.append("%s %s" % [id, span])
-	check(crooked.is_empty(), "every gun hangs in the middle of the wall, and flat against the wall %s" % [crooked])
+		var parts: Array = rack.parts_of(id, wall.shown.transform * wall.shown.get_child(0).transform)
+		var rests: Array = rack.rests_of(id, parts)
+		if rests.size() != 2 or rests[1][0] - rests[0][0] < 0.25:
+			loose.append([id, rests])
+		for b: Array in rack.held.get_children().reduce(func(all: Array, m: Node) -> Array: return all + m.get_meta("boxes"), []):
+			var box: AABB = b[0] * AABB(-b[1] / 2, b[1])
+			if box.end.z > rack.FACE + 0.02 and parts.any(func(part: Array) -> bool: # many blocks of a gun are slanted, so look point by point
+				var room: Vector3 = part[1] / 2 - Vector3.ONE * 0.012 / part[0].basis.get_scale().x
+				return range(27).any(func(k: int) -> bool:
+					var at: Vector3 = part[0].affine_inverse() * (box.position + box.size * Vector3(k % 3, k / 3 % 3, k / 9) / 2)
+					return absf(at.x) < room.x and absf(at.y) < room.y and absf(at.z) < room.z)):
+				hidden.append([id, box])
+	check(crooked.is_empty(), "every gun hangs in the middle of the rack, and close to the board %s" % [crooked])
+	check(loose.is_empty(), "every gun lies in two cradles %s" % [loose])
+	check(hidden.is_empty(), "and nothing on the rack goes through the gun on sale %s" % [hidden.slice(0, 5)])
+	# A gun that the player carries is gone from the rack, and hangs there again as soon as the player has no such gun any more (the user).
+	wall.item = "smg"
+	wall.show_gun("smg")
+	p.guns.assign([a.Guns.make("pistol")])
+	p.loadout.equip(0)
+	await frames(2)
+	var price: String = rack.tag.text
+	check(wall.shown.visible and price == "$%d" % a.Guns.ALL.smg.price, "the rack shows the gun and the price (%s)" % price)
+	a.cash = 5000
+	wall.use()
+	await frames(2)
+	check(p.loadout.owned("smg") and not wall.shown.visible and rack.tag.text == "TAKEN" and rack.held.visible, "the gun that the player buys is gone from the rack, and the cradles stay")
+	p.loadout.equip(0)
+	await frames(2)
+	check(not wall.shown.visible, "also while the player holds the other gun")
+	p.guns[1] = a.Guns.make("smg", 2)
+	await frames(2)
+	check(not wall.shown.visible, "also once the gun is Pack-a-Punched")
+	p.loadout.equip(1)
+	p.loadout.take("rifle")
+	await frames(2)
+	check(not p.loadout.owned("smg") and wall.shown.visible and rack.tag.text == price, "swapped for another gun, and the gun hangs there again")
+	p.loadout.take("smg")
+	await frames(2)
+	check(not wall.shown.visible, "and is gone again when the player finds such a gun elsewhere")
 	wall.free()
 	a.free()
 

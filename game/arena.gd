@@ -210,7 +210,6 @@ var over_time := 0.0
 var stone: Paint = Paint.wall("rock", Color("3b4039"))
 var loose_stone: Paint = stone.loose() # for what flies or turns
 var brick := Paint.wall("brick", Color("4a443f"))
-var wood := Paint.wall("planks", Color("4d3521"))
 var dirt := Paint.thing("worn", Color("3a2818"))
 var mud := Paint.thing("worn", Color("261a10"))
 var planks := Paint.thing("timber", Color("3d2a1a"))

@@ -6,6 +6,7 @@ paths:
   - "game/soda.gd"
   - "game/target.gd"
   - "game/offer.gd"
+  - "game/gunrack.gd"
 ---
 
 # Money, stands, coffins and upgrades
@@ -22,6 +23,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 | `game/soda.gd` | The cans in the soda machine, and the player's hands drinking a can. |
 | `game/target.gd` | The target opposite the gunsmith: a coffin lid with a painted zombie, and a counter for the damage. |
 | `game/offer.gd` | A dead soldier on both knees who holds a gun out to the player, as long as the player has nothing but the pistol. |
+| `game/gunrack.gd` | The stand that sells a gun: a looted armoury's wall with a pegboard, the gun on sale in two cradles, and other guns and painted outlines around that gun. |
 
 ## The yard in front of the stairs
 
@@ -29,7 +31,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **Along the side of the stairs** stand gun, ammo, health and gunsmith.
 - **The two headstones for the next floor** stand right at the corners of the first step like gateposts (`before_stairs`; the user: close to the corner, but not on the corner), turned to the player who comes. Not behind the coffins: the headstones were hidden there.
 - **The place is kept free of walls** (`landing` and `lane` in `floors.gd`), with room behind the coffins and in front of the stands beside the stairs: the player must be able to step back and look at everything (the user).
-- **Every stand has a separate shape** (the user: patching up and digging again were the same stone wall), so nobody has to read what the stand is: a wall with a gun, a low crate, a morgue's medicine cabinet with a red cross.
+- **Every stand has a separate shape** (the user: patching up and digging again were the same stone wall), so nobody has to read what the stand is: a gun rack, a low crate, a morgue's medicine cabinet with a red cross.
 - **A stand only sells to a player right before the front** who looks at the stand (`before_you`, `NEAR`; the user). A new kind of stand needs a line in `FRONTS` ([left-hand](left-hand.md)).
 - **Solid is what the player sees** (`Arena.hard`; issue 60): blood hung across the open front of the Pack-a-Punch, because the machine was one solid box. The suite `stands` sprays every stand from four sides.
 - **During a floor** only the mystery box and an ammo crate are out, and Pack-a-Punch on the floor before a boss and on floors with the twist `brutes` (`has_press` in `floors.gd`).
@@ -59,6 +61,15 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 
 - **As long as the player has only the pistol** (`needed` in `offer.gd`) the gun isn't on a stand: a dead soldier comes up on the player's way to the stairs, under a lantern, and holds the gun out (`spot` finds the place). Why: a second gun decides whether a new player survives floors 3 and 4 (tried with bots).
 - **The gun stays a choice**, and the soldier pulls the gun back if the player can't pay (`refuses`).
+
+## The gun rack (gunrack.gd)
+
+- **The user, 2026-12-29**: the wall that sells a gun should look like a real, immersive gun rack in blocks. Before, the wall was one wooden box with glowing edges.
+- **What says "guns" from afar** is the pale tube in the cage over the beam and the pale board in the tube's light. The board is painted darker than the board looks: with `b3aa90` the board outshone the gun. A pale border round the gun on sale was worse: the bow of bone vanished, and thick guns had a ghost beside the gun.
+- **The gun on sale lies in two cradles** (`rests_of`): `undersides` measures how low the gun reaches in strips of 2 cm, and `rest` takes the most level place before and behind the middle. So a new gun needs no numbers. Only the bow is different: the bow hangs by the upper limb, and a peg holds the arrow.
+- **Everything around the gun depends on the gun** (`leftovers`): rusty guns and outlines come from the boxes in `armory.gd`, not from `forge.gd`, so all are in one batch and cost no time. What would touch the gun on sale isn't hung up (`hang`).
+- **A gun that the player carries is gone from the rack** (`shows`; the user), at any level and in either slot, also a gun in the Pack-a-Punch. The cradles and the outline stay, and the tag says TAKEN. The gun is back as soon as the player has no such gun. Only set when the answer changes ([light](light.md)).
+- **Layers of paint on the board** are a millimetre apart: dirt, outline, the board's paint inside the outline, holes, blood. A new layer needs a separate thickness, or the suite `flush` complains.
 
 ## Trying a gun
 
