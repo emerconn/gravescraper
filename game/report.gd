@@ -82,8 +82,8 @@ static func homeless(text: String) -> String:
 # What the engine and the system wrote, without names, addresses, links and codes.
 static func clean(text: String) -> String:
 	text = homeless(text)
-	for pair: Array in [["(?i)\\bgrave-\\w+", "CODE"], ["(?i)\\b(?:https?|wss?)://(?!godotengine\\.org|docs\\.godotengine\\.org)\\S+", "LINK"],
-			["(?<![\\d.])(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\d.]*\\d)(?::\\d+)?", "ADDRESS"], ["(?i)(?<![\\w:])(?:[0-9a-f]{1,4}:){3,7}(?::?[0-9a-f]{1,4}){0,6}(?![\\w:])", "ADDRESS"],
+	for pair: Array in [["(?i)\\b[a-z]:[\\\\/]+(?:[^\\\\/:*?\"<>|\\r\\n']+[\\\\/]+)*", ".../"], ["(?i)/(?:volumes|media|mnt|run/media|opt|srv)/(?:[^/:\"\\r\\n']+/)*", ".../"], ["(?i)\\bgrave-\\w+", "CODE"], ["(?i)\\b(?:https?|wss?)://(?!godotengine\\.org|docs\\.godotengine\\.org)\\S+", "LINK"],
+			["(?<![\\d.])(?<!version: )(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\d.]*\\d)(?::\\d+)?", "ADDRESS"], ["(?i)(?<![\\w:])(?:[0-9a-f]{1,4}:){3,7}(?::?[0-9a-f]{1,4}){0,6}(?![\\w:])", "ADDRESS"],
 			["(?i)(?<![\\w:])(?:[0-9a-f]{1,4}:){1,6}(?::[0-9a-f]{1,4}){1,6}(?![\\w:])", "ADDRESS"], ["[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+", "MAIL"]]:
 		text = RegEx.create_from_string(pair[0]).sub(text, pair[1], true)
 	for name in names():
@@ -114,7 +114,7 @@ static func crashes_here() -> Dictionary:
 		OS.execute("wevtutil", ["qe", "Application", "/q:*[System[(EventID=1000 or EventID=1002) and TimeCreated[timediff(@SystemTime) <= %d]]]" % (OLD * 1000), "/c:60", "/rd:true", "/f:text"], said)
 		var found := Array("".join(said).split("Event[")).filter(func(e: String) -> bool: return "gravescraper" in e.to_lower())
 		if found:
-			all["windows.txt"] = "\n".join(found.slice(0, CRASHES).map(only.bind(["date:", "faulting", "exception", "fault offset", "hang", "version", "program", "stopped"])))
+			all["windows.txt"] = "\n".join(found.slice(0, CRASHES).map(only.bind(["date:", "faulting application name", "faulting module name", "exception", "fault offset", "hang", "stopped"])))
 	elif OS.get_name() == "Linux" and FileAccess.file_exists("/usr/bin/coredumpctl"):
 		var said := []
 		OS.execute("/usr/bin/coredumpctl", ["info", "--no-pager", "-%d" % CRASHES, "--since=-14d", "COREDUMP_COMM=" + OS.get_executable_path().get_file().left(15)], said)
@@ -167,7 +167,7 @@ static func about(arena: Node3D) -> Dictionary:
 	return {
 		made = Time.get_datetime_string_from_system(false, true), version = Version.text(), engine = Engine.get_version_info().string, crashed = Diary.crashed, diary = Diary.name_of_file,
 		system = {name = OS.get_name(), kind = OS.get_distribution_name(), version = OS.get_version_alias(), processor = OS.get_processor_name(), cores = OS.get_processor_count(), built_for = Engine.get_architecture_name(),
-			memory = "%.1f GB" % (memory.get("physical", 0) / 1073741824.0), free = "%.1f GB" % (memory.get("available", 0) / 1073741824.0)},
+			memory = "%.1f GB" % (memory.get("physical", 0) / 1073741824.0), free_with_swap = "%.1f GB" % (memory.get("available", 0) / 1073741824.0)},
 		graphics = {chip = RenderingServer.get_video_adapter_name(), maker = RenderingServer.get_video_adapter_vendor(), way = "%s %s" % [RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version()],
 			driver = " ".join(driver), kind = ["other", "in the processor", "separate", "virtual", "none, the processor draws"][clampi(RenderingServer.get_video_adapter_type(), 0, 4)]},
 		screens = screens,

@@ -135,7 +135,7 @@ func spot() -> Array:
 # One line about the frames since the last such line.
 func sums_up() -> void:
 	var secs := (last - began) / 1e6
-	if frames > 30 and secs > 2:
+	if frames > 3 and secs > 2: # without a graphics chip there is one picture a second
 		var looks: float = maxf(most.get("looks", 0), 1)
 		var line := {at = place, secs = snappedf(secs, 0.1), fps = roundi(frames / secs), late = late, slow = snappedf(worst.slow, 0.1), spot = worst.spot, enemies = most.get("enemies", 0),
 			chip = snappedf(most.get("chip", 0.0) / looks, 0.1), draw = snappedf(most.get("draw", 0.0) / looks, 0.1), scripts = snappedf(most.get("scripts", 0.0), 0.1), steps = snappedf(most.get("steps", 0.0), 0.1),

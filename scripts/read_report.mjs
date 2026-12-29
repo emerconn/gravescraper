@@ -102,7 +102,7 @@ else {
 
 title('COMPUTER');
 line(`${system.name} ${system.version} (${system.kind}), app for ${system.built_for}`);
-line(`${system.processor}, ${system.cores} cores, ${system.memory} of memory, ${system.free} free`);
+line(`${system.processor}, ${system.cores} cores, ${system.memory} of memory, ${system.free_with_swap} free with the swap file`);
 line(`${graphics.chip} (${graphics.maker}, ${graphics.kind}), ${graphics.way}, driver ${graphics.driver || 'not said'}`);
 for (const s of screens) line(`Screen ${s.size}, ${s.pictures} pictures a second, scale ${s.scale}${s.main ? ', with the game' : ''}`);
 line(`Window ${view.size}${view.full ? ', full screen' : ''}, ${view.rhythm ? 'in the rhythm of the screen' : 'without the rhythm of the screen'}, 3D view with ${view.lines} lines`);

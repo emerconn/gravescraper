@@ -6,12 +6,13 @@ extends "res://test/test_fps.gd"
 const Report := preload("res://game/report.gd")
 const Diary := Report.Diary
 const AT := "user://of_the_suite"
-const SECRETS := ["friedolin", "Friedolin", "GRUFTI-PC", "192.168.7.31", "84.17.9.222", "fe80::1c2b:3aff:fe4d:5e6f", "2a02:908:1:2::17", "abcdefghjk", "some.one@example.com"]
+const SECRETS := ["friedolin", "Friedolin", "GRUFTI-PC", "192.168.7.31", "84.17.9.222", "fe80::1c2b:3aff:fe4d:5e6f", "2a02:908:1:2::17", "abcdefghjk", "some.one@example.com", "Oma", "Platte", "Spiele"]
 const NASTY := """Godot Engine v4.8.stable.official
 Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M4 Max (Apple9)
 ERROR: Can't open file '/Users/friedolin/Gravescraper.app/x.pck' for friedolin on GRUFTI-PC.
 ERROR: Can't open file 'C:\\Users\\Friedolin\\AppData\\Local\\x.pck', and C:/Users/friedolin/y, and /home/friedolin
 ERROR: no line to 192.168.7.31:27414 or 84.17.9.222, fe80::1c2b:3aff:fe4d:5e6f, 2a02:908:1:2::17
+ERROR: Can't load E:\\Omas Spiele\\bin\\d3d12.dll, 'E:/Omas Spiele/x.txt' or /Volumes/Omas Platte/lib.dylib, version: 0.3.0.0
 grave-abcdefghjkmnpqrstuvwxyz2345678 http://192.168.7.31:27415/abcdefghjk some.one@example.com
 SCRIPT ERROR: Invalid access to property 'health' on a null instance.
    at: hurt (res://game/player.gd:1057) at 22:41:07, driver 32.0.15.6094
@@ -95,7 +96,7 @@ func saves(a: Node3D) -> void:
 				said.append([secret, one])
 	check(said.is_empty(), "nothing in the report says who the friend is %s" % [said])
 	var text: String = all["logs/godot.log"]
-	check("Apple M4 Max" in text and "res://game/player.gd:1057" in text and "22:41:07" in text and "32.0.15.6094" in text and "x.pck" in text, "but all that helps is there: %s" % text.replace("SCRIPT ERROR", "").replace("ERROR", "").replace("\n", " | "))
+	check("Apple M4 Max" in text and "res://game/player.gd:1057" in text and "22:41:07" in text and "32.0.15.6094" in text and "/d3d12.dll" in text and "/lib.dylib" in text and "version: 0.3.0.0" in text and "x.pck" in text, "but all that helps is there: %s" % text.replace("SCRIPT ERROR", "").replace("ERROR", "").replace("\n", " | "))
 	check("EXC_BAD_ACCESS" in str(all.values()) and "Gravescraper + 1234 hurt" in str(all.values()), "also where the game crashed")
 	var about: Dictionary = JSON.parse_string(all["report.json"])
 	check(about.version and about.system.cores > 0 and about.crashed.begins_with("2026-12-06") and about.now.floor == 4, "and the computer, the version and the floor %s" % [about])
