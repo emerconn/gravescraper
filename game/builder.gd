@@ -327,6 +327,9 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 			if plan[at] == "." and [at, way] not in gates and plan[at + way] in "# " and not Floors.kept_clear(at, floor_number) and plan[at + way + side] in "# " and plan[at + way - side] in "# " \
 				and [at + side, at - side, at - way, at - way + side, at - way - side].all(func(c: Vector2i) -> bool: return plan[c] == "."):
 				spots.append([at, way])
+	if Arena.Goals.of(arena.tower_seed, floor_number) == "bridge": # nothing is for sale where the tower next door comes in
+		var gap: Array[Vector2i] = Arena.Goals.Bridge.cells_of(Arena.Goals.Bridge.find(plan), -3, 0)
+		spots = spots.filter(func(spot: Array) -> bool: return spot[0] not in gap)
 	for what: String in stock:
 		var best_spot := []
 		var most := -1.0

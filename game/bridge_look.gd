@@ -470,7 +470,7 @@ func shows() -> void:
 	var mat: ShaderMaterial = fallen.material_override
 	mat.set_shader_parameter("falls", rows)
 	var dark := lerpf(city.STREET + TALL, city.STREET, clampf((t - 0.8) / 4.6, 0, 1) ** 1.2)
-	mat.set_shader_parameter("doom", Vector4(dark, smoothstep(0, 0.3, t) * lerpf(1.0, 0.35, smoothstep(bridge.SLAMS, bridge.SLAMS + 4, t)), 0.75 * smoothstep(bridge.SLAMS - 1.2, bridge.SLAMS, t), home.y + CROWN))
+	mat.set_shader_parameter("doom", Vector4(dark, smoothstep(0, 0.3, t), 0.75 * smoothstep(bridge.SLAMS - 1.2, bridge.SLAMS, t), home.y + CROWN))
 	for swarm in swarms:
 		swarm.material_override.set_shader_parameter("since", t)
 

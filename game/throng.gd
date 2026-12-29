@@ -59,7 +59,7 @@ void vertex() {
 	float body_t = now * quick * 3.3 + r.y * 40.0, s = sin(body_t), tw = sin(now * (3.0 + 5.0 * w.y) + w.x * 40.0);
 	if (held > 0.5) { s = tw * 0.4; }
 	int part = int(UV.x + 0.5);
-	vec3 v = VERTEX, n = NORMAL;
+	vec3 v = VERTEX + NORMAL * UV.y * (0.014 + 0.05 * smoothstep(0.0, 12.0, down)), n = NORMAL; // eyes grow with the depth, so that a sea of eyes shows from the player's floor
 	float side = (part == 4 || part == 5 || part == 9 || part == 10) ? 1.0 : -1.0, a = s * side, bend = max(0.0, cos(body_t) * side);
 	mat3 turn;
 	if (part > 6) { // shins and forearms
@@ -67,7 +67,7 @@ void vertex() {
 		v = turn * v + AT[part]; n = turn * n;
 		part = part == 7 ? 2 : part == 8 ? 3 : part == 9 ? 4 : 5;
 	}
-	if (part == 1) { turn = rx(0.15 + 0.2 * tw * w.z) * rz(0.5 * (w.y - 0.5) + 0.12 * s) * ry((w.x - 0.5) * 0.9); v = turn * v + AT[1]; n = turn * n; part = 0; }
+	if (part == 1) { turn = rx(0.38 + 0.2 * tw * w.z) * rz(0.5 * (w.y - 0.5) + 0.12 * s) * ry((w.x - 0.5) * 0.9); v = turn * v + AT[1]; n = turn * n; part = 0; }
 	if (part == 3 || part == 5) { // most reach out for the player, some let the arms swing
 		float high = q.y > 0.35 ? 1.25 + 0.55 * w.z + 0.3 * tw + held * (0.6 + 0.5 * a) : 0.5 * a;
 		turn = rz(side * (0.12 + 0.3 * w.x)) * rx(high); v = turn * v + AT[part]; n = turn * n; part = 0; }
@@ -124,7 +124,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = to_light(dye);
 	ROUGHNESS = 0.95;
-	EMISSION = to_light(mix(dye * glow, vec3(1.0, 0.8, 0.22) * 2.6, eye));
+	EMISSION = to_light(mix(dye * glow, vec3(1.0, 0.72, 0.16) * 5.0, eye));
 }
 """
 

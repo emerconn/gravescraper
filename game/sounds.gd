@@ -241,10 +241,11 @@ func listen(delta: float) -> void:
 		rain.play()
 	var injury := maxf(clampf(1 - (arena.player.health - 10) / 35.0, 0, 1), arena.player.edge.worn())
 	var hurt := maxf(injury, arena.player.fall.stunned)
-	arena.cover = move_toward(arena.cover, float(arena.shell != null and arena.shell.is_covered(arena.player.position)), delta * 1.6)
+	var inside: bool = arena.shell != null and arena.shell.is_covered(arena.player.position) or arena.goal != null and arena.goal.bridge != null and arena.goal.bridge.holds(arena.player.position) # in a building, or in the offices of the fallen tower
+	arena.cover = move_toward(arena.cover, float(inside), delta * 1.6)
 	var site := Mason.site_of(arena.level)
 	arena.gloom = move_toward(arena.gloom, float(site != null and site.how.has("dark")), delta * 1.6)
-	arena.dry = move_toward(arena.dry, float(arena.shell != null and arena.shell.is_covered(arena.player.position) or arena.is_under_next(arena.player.position) or arena.rig != null and arena.rig.covers(arena.player.position)), delta * 1.6)
+	arena.dry = move_toward(arena.dry, float(inside or arena.is_under_next(arena.player.position) or arena.rig != null and arena.rig.covers(arena.player.position)), delta * 1.6)
 	var before := arena.danger.beat
 	arena.danger.listen(arena, delta, hurt)
 	if arena.danger.beat > before: # the player hears the beat, so the player sees the beat

@@ -6,7 +6,7 @@ extends "res://test/test_fps.gd"
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 1:
-		await call(args[1])
+		await callv(args[1], Array(args).slice(2).map(func(s: String) -> int: return int(s)))
 	elif args[0] == "bridge":
 		await places()
 		await job()
@@ -541,3 +541,54 @@ func p_walks(a, b, bad: Array, tower: int) -> void:
 		best = maxf(best, far)
 	if best < 6.5:
 		bad.append([tower, "stuck after %.1f m" % best])
+
+# A bot with the guns of floor 8 holds the bridge, dies like a player, and may be patched up now and then. Says how hard the 90 seconds are.
+# plain: the bot fights on the floor after the bridge instead, to compare.
+func holds_out(tower := 5, plain := 0) -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var b = await up_to(a, tower)
+	var n: int = a.wave
+	if plain:
+		n += 1 + int(n % 5 == 4)
+		a.go_to_floor(n)
+		await frames(3)
+		b = null
+	else:
+		p.position = b.middle() - b.out * 9 + Vector3.UP * 0.05
+	p.god = false
+	p.max_health = 150
+	p.health = 150
+	p.guns.assign([a.Guns.make("rifle", 1), a.Guns.make("sawed_off", 1)])
+	p.loadout.equip(0)
+	var hits := 0
+	var was := 150
+	var saved := 0
+	var all := {}
+	var began := 0
+	var most := 0
+	var i := 0
+	while i < 60 * 400 and not a.over and a.wave == n and not a.next:
+		await physics_frame
+		i += 1
+		began = i if b and b.t < 0 else began
+		most = maxi(most, a.alive)
+		hits += maxi(was - p.health, 0)
+		for e in root.get_tree().get_nodes_in_group("enemies"):
+			all[e.tag] = e.kind
+		if p.health < 45 and p.health > 0 and p.last.how == "":
+			saved += 1
+			p.health = 150
+		was = p.health
+		if i % 1200 == 0:
+			for g in p.guns:
+				p.loadout.fill(g)
+		play(a, i)
+	for key in ["forward", "shoot", "sprint", "left", "right", "jump", "use", "melee"]:
+		Input.action_release(key)
+	var kinds := {}
+	for k in all.values():
+		kinds[k] = kinds.get(k, 0) + 1
+	print("BOT tower %d floor %d %s: %d s, %d enemies %s, most %d at once, %d health lost, patched up %d times, over %s" % [tower, n, "plain" if plain else "bridge", (i - began) / 60, all.size(), kinds, most, hits, saved, a.over])
+	check(a.next != null or a.over, "the bot holds the bridge, or dies fighting (floor %d of %d, alive %d, %s)" % [a.wave, n, a.alive, a.rush.mood])
+	a.free()

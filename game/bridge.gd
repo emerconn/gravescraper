@@ -33,6 +33,8 @@ const HITS := [0.04, 0.34] # the share of a pipe that one hit takes, at least an
 const TOUGH := 520.0 # damage that a pipe takes
 const EVERY := 21.0 # seconds from one rush of the crowd to the next,
 const RUSHES := 8.0 # and how long a rush lasts
+const GAPS := [0.4, 0.3, 0.23, 0.18] # seconds from one enemy to the next in the first rush, the second, the third and the last
+const CALM := 0.7 # and between the rushes. With 0.9 and 0.4 a bot with a rifle held the bridge without a scratch, on two towers (2026-12-29)
 const WALLS := [[6.0, -4.0, 0.6], [13.0, -0.8, 4.0], [19.5, -4.0, 1.0]] # walls across the bridge: how deep in, and from where to where. Beside each wall is the way through, and behind each wall a pipe
 const ON := "=" # a cell of the bridge on the map: neither floor nor nothing
 
@@ -81,11 +83,11 @@ static func floor_of(tower: int) -> int:
 	return 0
 
 # The outermost side of the floor, or the tower would come down on another part of the floor. Four cells in a row, as near to the middle of the tower as possible.
-# taken: where something stands already. Only the place depends on what stands there, never the side: a friend who joins floors later knows only the map (`was_here`).
-static func find(plan: Dictionary, taken := {}) -> Dictionary:
+# Only the map counts: a friend who joins floors later knows only the map (`was_here`), and what is for sale keeps out of the way (`add_shops` in builder.gd).
+static func find(plan: Dictionary) -> Dictionary:
 	var best := {}
 	var least := INF
-	for way: Vector2i in [find(plan).way] if taken else SIDES:
+	for way in SIDES:
 		var along := Vector2i(absi(way.y), absi(way.x))
 		var rim := -999
 		for c: Vector2i in plan:
@@ -100,7 +102,6 @@ static func find(plan: Dictionary, taken := {}) -> Dictionary:
 					var at := c + along * i - way * deep
 					var what: String = plan.get(at, " ")
 					cost += INF if what not in (".c" if deep == 0 else ".cS#") or Floors.near_stairs(at) else {"." : 0.0, "#": 14.0}.get(what, 4.0)
-					cost += 60.0 if at in taken else 0.0
 			if cost < least:
 				least = cost
 				best = {way = way, cell = c, at = Vector3(c.x + (CELLS / 2.0 if along.x else float(way.x > 0)), 0, c.y + (CELLS / 2.0 if along.y else float(way.y > 0))) * Arena.CELL}
@@ -110,7 +111,7 @@ func setup(from: Node3D, plan: Dictionary, taken: Dictionary) -> void:
 	goal = from
 	arena = goal.arena
 	name = "bridge"
-	site = find(plan, taken)
+	site = find(plan)
 	out = Vector3(site.way.x, 0, site.way.y)
 	across = Vector3(absi(site.way.y), 0, absi(site.way.x))
 	for c in cells(-3, 0):
@@ -126,11 +127,14 @@ func setup(from: Node3D, plan: Dictionary, taken: Dictionary) -> void:
 
 # The cells in front of the gap (less than 0) or on the bridge, so many cells deep.
 func cells(from: int, to: int) -> Array[Vector2i]:
+	return cells_of(site, from, to)
+
+static func cells_of(gap: Dictionary, from: int, to: int) -> Array[Vector2i]:
 	var all: Array[Vector2i] = []
-	var along := Vector2i(absi(site.way.y), absi(site.way.x))
+	var along := Vector2i(absi(gap.way.y), absi(gap.way.x))
 	for deep in range(from, to):
 		for i in CELLS:
-			all.append(site.cell + along * i + site.way * (deep + 1))
+			all.append(gap.cell + along * i + gap.way * (deep + 1))
 	return all
 
 # --- The clock ---
@@ -159,7 +163,7 @@ func _physics_process(delta: float) -> void:
 			t = goal.shares[FALL] * SLAMS
 			if t >= SLAMS:
 				recalls()
-		elif leads() and not goal.done and clock > WAITS and arena.timer < arena.rush.STOPPED and arena.stage.free_for("bridge") and arena.alive <= 6 and not arena.is_awed():
+		elif leads() and not goal.done and clock > WAITS and arena.timer < arena.rush.STOPPED and arena.stage.free_for("bridge") and (arena.alive <= 6 or clock > 40) and not arena.is_awed():
 			begins()
 		return
 	var before := t
@@ -281,7 +285,7 @@ func plays(delta: float) -> void:
 		if leads():
 			s[HOLD] = minf(s[HOLD] + delta / HOLDS, 1)
 		if arena.timer < arena.rush.STOPPED:
-			arena.timer = maxf(arena.timer, 0.3) if t < SLAMS + COMES else minf(arena.timer, 0.4 if rushing() else 0.9)
+			arena.timer = maxf(arena.timer, 0.3) if t < SLAMS + COMES else minf(arena.timer, GAPS[mini(int((t - SLAMS - COMES) / EVERY), GAPS.size() - 1)] if rushing() else CALM)
 		if leads() and (s[HOLD] >= 1 or pipes() == PIPES) or not leads() and s[FLEE] > 0:
 			gives()
 		if leads() and rushing() and s[HOLD] > 0.2 and fmod(t - SLAMS - COMES, EVERY) < delta: # and with every rush but the first a brute
@@ -332,7 +336,7 @@ func rushing() -> bool:
 
 # How many real enemies may be about.
 func many() -> int:
-	return mini(5 + arena.wave / 4 + 6 * int(rushing()) + (3 if arena.coop else 0), Arena.CROWD - 2) if is_open() else 0
+	return mini(6 + arena.wave / 4 + 8 * int(rushing()) + (3 if arena.coop else 0), Arena.CROWD - 2) if is_open() else 0
 
 func deep_in(z: float, x := 0.0, high := 0.0) -> Vector3:
 	return place.global_transform * Vector3(x, high, z)

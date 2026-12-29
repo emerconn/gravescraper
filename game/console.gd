@@ -681,7 +681,7 @@ func do_ride() -> String:
 	return "The coffin is on the way down"
 
 func climbs_in(coffin: Variant) -> void:
-	while is_instance_valid(coffin) and coffin.mood == "comes":
+	while is_instance_valid(coffin) and (coffin.mood == "comes" or coffin.mood == "open" and not arena.player.holds.can_you(arena.player.Holds.USE)): # not with a drink in the hands
 		await get_tree().physics_frame
 	if is_instance_valid(coffin) and coffin.mood == "open" and not arena.player.suit and not arena.over:
 		coffin.board()
