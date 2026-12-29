@@ -23,6 +23,7 @@ To try: `saddle` in the console, then F.
 
 - **The brute is moved from the player's step** (`carries`, called in `player.gd` instead of `move_and_slide`): brute first, then the player's eyes. In two separate steps the eyes were always 13 cm behind at full speed. `step`, which `enemy.gd` calls through `clutch`, does nothing while the player is up.
 - **Between two steps** (`show_at`) brute and pieces are shown on the way from the last pose to this one, like the player's eyes. Without that the brute's head trembles before the player's eyes on a fast screen. `keeps_still` puts the true pose back before the next step.
+- **Whatever is a `clutch` needs** `step`, `let_go(false)` and `smarts`: `vents.gd` calls `smarts` when an enemy in a hold stands in the fire of a grate. The ride had none, and the first brute ridden over a glowing grate was a script error.
 - **`rider` in `brute.gd`** is asked how the brute holds hips, chest and arms (`bears`, `reaches`, `gallops`). A new pose belongs there, not into `walk`.
 - **Where the player sits** (`seat`): low behind the head at a run, up on the neck at full speed. Lower, the brute's back hid gun and hand in the pictures. Friends see the rider 25 cm further up, or only the head shows (`mate.gd`).
 - **The player has no body to bump with** while riding (`collision_mask` is 0, `let_go` sets the mask again). `sits` keeps the eyes out of walls and ceilings.

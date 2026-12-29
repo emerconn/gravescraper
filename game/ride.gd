@@ -237,6 +237,16 @@ func spurs() -> void:
 		arena.play_for_all("defiance", beast.position + Vector3.UP * 2, 1.25)
 		me.shake = maxf(me.shake, 0.6))
 
+# Fire under the brute's feet (vents.gd asks every `clutch`): the brute runs all the faster.
+func smarts() -> void:
+	spur = maxf(spur, 1.2)
+	beast.hurt(int(30 * beast.toughness(arena.wave)))
+
+# Acid meets the brute and not the player (orb.gd).
+func catches(damage: int, _from: Vector3) -> bool:
+	beast.hurt(damage * 3)
+	return true
+
 # Something stronger has the player, a friend took the brute, or the ride is over. dropped: false when the brute goes limp (ragdoll.gd), and the player goes down with a dead brute.
 func let_go(dropped := true) -> void:
 	if over:

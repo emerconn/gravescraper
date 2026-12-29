@@ -303,6 +303,18 @@ func in_the_middle() -> void:
 	check(not on(p) and b.clutch == null and p.collision_mask == p.MEETS, "a KABOOM throws the player off")
 	p.fall.how = ""
 	check(await stands(p), "and the player gets up")
+	# Whatever another script asks of an enemy in a hold (`clutch`)
+	b = await rides(a)
+	var before: int = b.health
+	b.clutch.smarts()
+	check(on(p) and b.health < before and p.holds.on.ride.spur > 0, "fire under the feet hurts the brute and drives the brute on")
+	var holds := []
+	for name: String in ["throat", "hauler", "tread", "ride"]: # what other scripts call on any `clutch`
+		var script: GDScript = load("res://game/%s.gd" % name)
+		var can: Array = script.get_script_method_list().map(func(m: Dictionary) -> String: return m.name)
+		if not ["step", "let_go", "smarts", "catches", "still"].all(func(m: String) -> bool: return m in can):
+			holds.append(name)
+	check(holds.is_empty(), "every hold on an enemy can do what other scripts ask %s" % [holds])
 	# Dying
 	p.god = false
 	b = await rides(a)
