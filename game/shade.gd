@@ -2,9 +2,12 @@ extends Node3D
 # The shadow of a body that stands there and never stands quite still: the player, a friend, the dead man who holds a gun out, and the enemies who hang into the hole of the stairs. When a thing that throws a shadow moves by a hair, every lamp
 # in reach draws all shadows around the lamp anew. So a player who only breathed made the lamps of a cleared floor draw 4,000 shadows in each frame instead of 800 (#58).
 # What is seen throws no shadow any more. Each piece has a twin that nobody sees and that throws the shadow, and the twins only follow once a piece has moved a centimetre or so,
-# all twins at once, and never more often than the game steps (enemies don't move more often either).
+# all twins at once, and never more often than the game steps (enemies don't move more often either). A small movement also waits for the next beat, the same beat for everything that sways
+# or creeps: three bodies that each moved the shadow at another moment kept the lamps as busy as before.
 
 const TURNS := 2.5 # times as far as a piece may move, the end of an axis one metre long may go
+const BEAT := 6 # steps: ten times a second
+const SOON := 4.0 # times as far as a piece may move, and the shadow doesn't wait for the beat: a player who walks
 const LOOKS := 15 # steps from one look for new pieces to the next: another gun, a hand that has come off
 
 var of: Node3D
@@ -18,6 +21,10 @@ func _init(from: Node3D, follows_after := 0.012) -> void:
 	far = follows_after
 	top_level = true
 	process_priority = 100 # once everything is where the player sees everything
+
+# Whatever creeps or sways, and makes lamps draw all shadows anew, moves the shadow or the lamp only now: the lantern, the lamps of a fire, what a fire eats.
+static func beats() -> bool:
+	return Engine.get_physics_frames() % BEAT == 0
 
 func gathers() -> void:
 	for p: Array in pairs.duplicate():
@@ -71,6 +78,7 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree(): # no shadow for now
 		return
 	var moved := false
+	var enough := far * (1.0 if beats() else SOON)
 	for p: Array in pairs:
 		if not is_instance_valid(p[0]):
 			p[1].hide()
@@ -83,7 +91,7 @@ func _process(_delta: float) -> void:
 		if seen and not moved:
 			var a: Transform3D = p[0].global_transform
 			var b: Transform3D = p[1].transform
-			moved = a.origin.distance_to(b.origin) > far or maxf(a.basis.x.distance_to(b.basis.x), a.basis.z.distance_to(b.basis.z)) > far * TURNS
+			moved = a.origin.distance_to(b.origin) > enough or maxf(a.basis.x.distance_to(b.basis.x), a.basis.z.distance_to(b.basis.z)) > enough * TURNS
 	if moved:
 		for p: Array in pairs:
 			if p[1].visible:

@@ -9,6 +9,7 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
+const Shade := preload("res://game/shade.gd")
 const LONG := 8.0 # seconds the bell swings,
 const EACH := 0.8 # and for each one who comes
 const MORE := 0.5 # times as many as were left come as well,
@@ -142,6 +143,7 @@ func build() -> void:
 	hard.add_child(shape)
 	bronze.add_child(hard)
 	add_child(lamp)
+	add_child(Shade.new(bronze, 0.02)) # the wind always moves the bell a little
 
 # Rings of blocks, wider and wider, with a lip.
 func cast(paint: RefCounted) -> void:

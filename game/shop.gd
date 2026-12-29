@@ -649,7 +649,7 @@ static func vivid(color: Color) -> Color:
 func light(color: Color, at: Vector3) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = color
-	lamp.omni_range = 5
+	lamp.omni_range = 4.5 # throws no shadow (shade in arena.gd). With shadows the lamps of the coffins round the foot of the stairs cost more than a fire of 22 cells (#58)
 	lamp.position = at
 	add_child(lamp)
 

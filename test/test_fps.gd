@@ -1591,6 +1591,31 @@ func flesh(a, p) -> void:
 			was = shade.pairs[0][1].transform
 		Input.action_release("forward")
 	check(moves[0] < 12 and moves[1] > 40, "the player's shadow keeps still while the player only breathes (%d of 60), and walks along (%d of 60)" % moves)
+	# Three things that sway, each at another moment, move the shadows at the same moment, so all lamps draw anew in one frame and rest in the frames between (#58).
+	var sways := [] # [what sways, the shadow]
+	for k in 3:
+		var thing := Node3D.new()
+		thing.add_child(a.mesh_box(Vector3.ONE * 0.3, a.slate))
+		a.add_child(thing)
+		thing.global_position = Vector3(14 + k, 1, 26)
+		sways.append([thing, p.Shade.new(thing, 0.02)])
+		a.add_child(sways[k][1])
+	await frames(20)
+	var twin := func(k: int) -> float: return sways[k][1].pairs[0][1].global_position.x
+	var stirs := 0
+	for i in 120:
+		var before := range(3).map(twin)
+		for k in 3:
+			sways[k][0].position.x = 14 + k + 0.06 * sin(i * 0.1 + k * 2)
+		await physics_frame
+		await process_frame
+		stirs += int(range(3).map(twin) != before)
+	check(stirs > 5 and stirs <= 21, "three things that sway move the shadows on the same beat (%d of 120 frames)" % stirs)
+	sways[0][0].position.x += 1
+	await frames(2)
+	check(absf(twin.call(0) - sways[0][0].position.x) < 0.01, "and a shadow follows at once when the thing jumps")
+	for one: Array in sways:
+		one[0].queue_free()
 	stand_at(a, p, Vector3(18, 0, 26))
 	await frames(40)
 	p.camera.rotation.x = -0.8

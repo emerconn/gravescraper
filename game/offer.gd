@@ -181,7 +181,7 @@ func _process(delta: float) -> void:
 		lantern.rotation = Vector3(0.1 * sin(t * 1.9), 0, 0.13 * sin(t * 1.5 + 1))
 	shade.visible = far < NEAR
 	var hangs := lantern.global_transform * HANGS
-	if hangs.distance_to(lamp.position) > 0.01: # a lamp that moves draws all shadows anew: a thousand in each frame, while the lantern swings by 4 cm in two seconds
+	if hangs.distance_to(lamp.position) > 0.01 and Shade.beats(): # a lamp that moves draws all shadows anew: a thousand in each frame, while the lantern swings by 4 cm in two seconds
 		lamp.position = hangs
 	if empty < 0 and far < 7 and is_visible_in_tree() and absf(p.position.y - global_position.y) < 2.5:
 		var chest := global_position + Vector3.UP

@@ -7,6 +7,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Laid := preload("res://game/laid.gd")
 const Wreck := preload("res://game/wreck.gd")
+const Shade := preload("res://game/shade.gd")
 const FUEL := { # what burns: [the lowest row of blocks that burns, seconds of fuel, how high the flames begin, how tall the flames are]
 	coffin = [2, 17.0, 1.1, 2.1], pallet = [0, 15.0, 1.1, 2.0], planter = [3, 9.0, 0.9, 1.6], desk = [0, 17.0, 0.9, 2.0], gurney = [3, 10.0, 0.9, 1.5],
 	pew = [0, 16.0, 1.0, 2.1], slot = [1, 14.0, 1.1, 1.8], hedge = [2, 15.0, 3.6, 2.4],
@@ -20,7 +21,8 @@ const GROWS := 1.3 # the fire is through the whole cell a little before the fuel
 const RAIN := 3.0 # seconds that a fire lives in the rain
 const PITS := 8 # cells of the floor that fall at most, burnt or blown up
 const HURTS := 5 # what the fire does to a player, twice a second
-const LAMPS := 4 # for all fires together
+const LAMPS := 3 # for all fires together
+const NEAR := 6.0 # metres: fires so close to each other share one lamp
 const LEAPS := 0.12 # metres a fire's lamp moves at once, which looks like a flame that flickers
 const SMOKES := 6 # columns of smoke (mist.gd)
 const EACH := 24 # blocks to a copy
@@ -107,7 +109,6 @@ var tick := 0.0
 var bite := 0.0
 var roar: AudioStreamPlayer3D
 var puffs := 0.0
-var shown := 0.0
 var dirty := false
 var flames := MultiMeshInstance3D.new()
 var look := ShaderMaterial.new()
@@ -296,10 +297,8 @@ func step(delta: float) -> void:
 		cells[cell].t += delta
 	turn += 1
 	burns(cells.keys()[turn % cells.size()])
-	shown += delta
-	if dirty and shown > 0.09:
+	if dirty and Shade.beats():
 		dirty = false
-		shown = 0.0
 		arena.holes.shows_soon()
 	tick -= delta
 	if tick <= 0:
@@ -544,7 +543,7 @@ func shine(delta: float) -> void:
 			smokes.append(Vector4(at.x, at.y, at.z, much))
 		var found := false
 		for g: Array in groups:
-			if g[0].distance_to(at) < 4.5:
+			if g[0].distance_to(at) < NEAR:
 				g[0] = g[0].lerp(at, much / (g[1] + much + 0.01))
 				g[1] += much
 				found = true
@@ -558,7 +557,7 @@ func shine(delta: float) -> void:
 		var l := OmniLight3D.new()
 		l.light_color = Color("ff7a26")
 		l.light_energy = 0
-		l.omni_range = 9.5
+		l.omni_range = 10.0
 		l.omni_attenuation = 1.1
 		l.position = groups[lamps.size()][0]
 		add_child(l)
@@ -567,10 +566,10 @@ func shine(delta: float) -> void:
 		var l := lamps[i]
 		var want := 0.0
 		if i < groups.size():
-			want = 4.2 * minf(sqrt(groups[i][1]), 1.7)
+			want = 4.2 * minf(sqrt(groups[i][1]), 2.1)
 			var at: Vector3 = groups[i][0] if l.light_energy < 0.1 else l.get_meta("at", l.position).lerp(groups[i][0], 1 - exp(-delta * 2.5))
 			l.set_meta("at", at)
-			if at.distance_to(l.position) > LEAPS: # a lamp that creeps along draws all shadows anew in every frame: four lamps, 5,000 shadows, for as long as anything burned (#58)
+			if at.distance_to(l.position) > LEAPS and Shade.beats(): # a lamp that creeps along draws all shadows anew in every frame: four lamps, 5,000 shadows, for as long as anything burned (#58)
 				l.position = at
 		var flicker := 1 + 0.16 * sin(clock * 11.3 + i * 2) + 0.12 * sin(clock * 23.7 + i * 5) + 0.07 * sin(clock * 47.1)
 		l.light_energy = lerpf(l.light_energy, want * flicker, 1 - exp(-delta * 14))

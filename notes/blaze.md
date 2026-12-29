@@ -33,7 +33,7 @@ Coffins, pews, desks, hedges, carpet and boards catch fire, glow in the seams, t
 ## Look
 
 - **Flames** are tongues of 24 blocks (`EACH`) in one MultiMesh that only the shader moves.
-- **Lamps and smoke**: all fires share four lamps (`LAMPS`), and `mist.gd` draws six columns of smoke (`SMOKES`) and the smoke under the ceiling. The lamps move in leaps of 12 cm (`LEAPS`), because a lamp that creeps draws all shadows anew in every frame ([light](light.md)).
+- **Lamps and smoke**: all fires share three lamps (`LAMPS`), one for all that burns within 6 m (`NEAR`), brighter the more there burns, and `mist.gd` draws six columns of smoke (`SMOKES`) and the smoke under the ceiling. The lamps move in leaps of 12 cm (`LEAPS`) and only on the beat of all shadows (`beats` in `shade.gd`), like the blocks that the fire eats, because a lamp that creeps draws all shadows anew in every frame ([light](light.md)).
 
 ## Tests
 
