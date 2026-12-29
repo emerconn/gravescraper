@@ -45,6 +45,7 @@ func _initialize() -> void:
 		["goals"]:
 			await goals()
 			await shocks()
+		["wages"]: await wages()
 		["edge"]:
 			await slips()
 			await near_misses()
@@ -7201,6 +7202,74 @@ func goals() -> void:
 				break
 		check(last >= 120, "%s: the strengthened zombie is the last one" % kind)
 		check(a.next != null and get_nodes_in_group("enemies").is_empty(), "%s: and when the last zombie is dead the stairs come" % kind)
+	a.free()
+
+# A floor with a job pays for as many enemies as the floor would have without the job, however long the player waits (issue 59).
+func wages() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	for kind: String in ["power", "drill", "marked"]:
+		var n := 0
+		for tower in range(1, 200):
+			for floor_number in range(4, 9):
+				if not n and a.Goals.of(tower * 31, floor_number) == kind:
+					a.tower_seed = tower * 31
+					n = floor_number
+		a.Floors.picked.clear()
+		p.perks.clear()
+		a.go_to_floor(n)
+		p.position = a.stairs_foot() - Vector3.UP * 1.5
+		var g = a.goal
+		var usual: int = a.usual(n)
+		var pays: int = g.purse
+		var kills := 0
+		var paid := 0
+		var after := 0 # kills since the last one that paid
+		var before: int = a.score
+		var died := {}
+		for k in 60 * 200:
+			await physics_frame
+			if k % 25 == 0:
+				for e in get_nodes_in_group("enemies"):
+					if e.tag not in died and e.tag not in g.marks and e.health > 0 and e.rising <= 0:
+						died[e.tag] = true
+						var had: int = a.score
+						a.slay(e)
+						kills += 1
+						paid += int(a.score > had)
+						after = after + 1 if a.score == had else 0
+						break
+			if after > 25:
+				break
+		check(not g.done and a.next == null and after > 25 and absi(pays - usual) <= 6 and absi(paid - pays) <= 2 and g.purse == 0, "%s: %d enemies die while the player waits, and %d of the enemies pay, as on a floor without a job (%d)" % [kind, kills, paid, usual])
+		var rich := [a.score, a.cash]
+		var host = dummy(a, p.position + Vector3(0, 0, 3), "host")
+		p.perks.append("evict")
+		host.hurt(9999, true)
+		var leech = a.hatch(dummy(a, p.position + Vector3(2, 0, 3), "host"))
+		a.slay(leech)
+		a.Deaths.goes_over(dummy(a, p.position + Vector3(-2, 0, 3)))
+		await frames(3)
+		check([a.score, a.cash] == rich and a.hud.dust_for < 1, "%s: nor does a head, a parasite or a shove over the edge, and the money turns to dust %s" % [kind, [a.score - rich[0], a.cash - rich[1]]])
+		for k in 60 * 20:
+			await physics_frame
+			if get_nodes_in_group("enemies").size() >= 2:
+				break
+		check(get_nodes_in_group("enemies").size() >= 2, "%s: and enemies still come for the player" % kind)
+		a.player.last.writes_down()
+		check(a.player.last.owed[n].goal[2] == 0, "%s: a fall and the way back up don't fill the purse" % kind)
+		a.player.last.owed.clear()
+		if kind == "marked":
+			for k in 60 * 60:
+				await physics_frame
+				if g.marks:
+					break
+			var marked = get_nodes_in_group("enemies").filter(func(e: Node3D) -> bool: return e.tag in g.marks)
+			var had: int = a.score
+			if marked:
+				a.slay(marked[0])
+			check(marked.size() == 1 and a.score > had, "the marked enemy always pays")
 	a.free()
 
 # A generator that catches holds up every enemy nearby (shock.gd), each enemy in a different way, and lets go of all the enemies again.

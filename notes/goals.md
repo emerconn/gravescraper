@@ -17,6 +17,9 @@ Three generators in the dark, a drill to hold, or three marked zombies to find. 
 
 - **Ask `goal` first** when code counts zombies to find out whether a floor is over: as long as the goal isn't done, `to_spawn` never runs out.
 - **The display always says what to do**: `line` and `share` for the text and the bar, `next_place` for the arrow, `prompt` for what the player does there. The user once stood by a generator without knowing what to do.
+- **A floor with a job pays for as many enemies as the floor would have without the job** (`purse`, `pays`, `counts`; issue 59), because enemies come until the job is done. Every death counts, on every machine alike, also a parasite's, and a fall and the way back up fill nothing up (`writes_down` in `last.gd`). The marked enemies always pay. Whatever pays for an enemy asks `pay` in `arena.gd`, never `earn`.
+- **The player sees that nothing more is to be had** without a text: the number of a kill slams in gray and falls apart into blocks (`crumbles` in `hud.gd`), and the player's money is gray. As many enemies come as before, and ammo still comes when the player runs dry (`helps` in `carrier.gd`), or the job could not be done.
+- **On dark floors** no such care is needed: the old generators only wake the dead who lie there, and the dead who lie there are counted.
 - **The player who leads keeps count** (`leads`, `people`, which also asks where friends stand) and tells the rest (`hear`, `about`, `catch_up`).
 
 ## Which floors

@@ -1442,7 +1442,7 @@ func hurt(amount: int, head := false) -> void:
 		upset.hit()
 	if health <= 0:
 		if head:
-			arena.earn(arena.per_head(50 if points else 0))
+			arena.pay(self, 50 if points else 0)
 			if not boss:
 				arena.player.shots.took_head(self)
 		arena.only_here(die) # friends see the zombie die on the friends' own machines

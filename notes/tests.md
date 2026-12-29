@@ -59,7 +59,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `rules` | `test_fps.gd` | The basic rules, and the edge |
 | `inside`, `high`, `floors` | `test_fps.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
 | `rig`, `rig2`, `hoist` | `test_fps.gd` | Scaffolding, also that nothing flies through a walkway. The floor that hangs from the crane and leans |
-| `goals` | `test_fps.gd` | The jobs on a floor, and the current |
+| `goals`, `wages` | `test_fps.gd` | The jobs on a floor, and the current. A floor with a job stops paying |
 | `edge`, `debt` | `test_fps.gd` | Dodging at the last moment, enemies over the edge. Enemies who climb back, and leaning out |
 | `guns`, `aims`, `fits`, `bow` | `test_fps.gd` | Every gun at every level. Blades, sights, where shots go, gravity gun. Attachments. The chain of the bow |
 | `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |

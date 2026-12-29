@@ -109,9 +109,10 @@ static func goes_over(e: Enemy) -> void:
 			if e.arena.crane:
 				e.arena.crane.goes_down()
 			if evicted:
-				if not hangs:
-					e.arena.hud.announce("EVICTED")
-				e.arena.earn(Enemy.EVICTION.pays, true)
+				if e.points and (not e.arena.goal or e.arena.goal.pays(e)): # what a coffin promised, but not for enemies who come without end
+					if not hangs:
+						e.arena.hud.announce("EVICTED")
+					e.arena.earn(Enemy.EVICTION.pays, true)
 				e.arena.player.mend(Enemy.EVICTION.heals)
 		e.arena.only_here(e.die)
 		if e.unpaid:

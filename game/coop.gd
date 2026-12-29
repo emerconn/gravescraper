@@ -1680,10 +1680,10 @@ func show_bits(from: PackedByteArray, ground: Vector3) -> void:
 
 # Everything friends have to know about a zombie to make the same zombie on the friends' machines.
 func about(e: Enemy) -> Array:
-	return [e.tag, e.kind, e.look if e.gear or e.look < Enemy.Bodies.LOOKS else e.look + BARE, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling and not e.stooped, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0]
+	return [e.tag, e.kind, e.look if e.gear or e.look < Enemy.Bodies.LOOKS else e.look + BARE, e.turns, e.whose, e.health, e.max_health, e.position, e.rotation.y, gone_of(e), e.crawling and not e.stooped, e.raised, e.ground, e.speed, e.crust if e.kind == "gargoyle" else e.host.tag if e.kind == "leech" and is_instance_valid(e.host) else 0, e.points > 0]
 
 func is_whole(v: Array) -> bool:
-	return fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]) \
+	return fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT, TYPE_BOOL]) \
 		and (Enemy.KINDS.has(v[1]) or Enemy.GIANTS.has(v[1]) or v[1] in ["crow", "leech"]) and v[4] in range(4)
 
 func raise(v: Array) -> void:
@@ -1707,6 +1707,8 @@ func raise(v: Array) -> void:
 	if e.raised and e.kind == "floater":
 		e.empty = true
 	e.speed = clampf(v[13], 0, 12)
+	if not v[15]: # an enemy that the mystery box woke pays no friend either
+		e.points = 0
 	for i in range(1, mini(e.pieces.size(), e.own)):
 		if v[9] >> i & 1:
 			e.vanish(e.pieces[i])
@@ -1898,10 +1900,10 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 	roll.erase(tag)
 	arena.alive = roll.size()
 	if how & KABOOM: # the KABOOM pays all players, no matter whose wave was first
-		arena.earn(arena.per_head(e.points))
+		arena.pay(e, e.points)
 	elif how & FELL and arena.crane and arena.crane.falling: # and so does a corner that drops: one of you was the bait and the other shot the chain
 		arena.crane.goes_down()
-		arena.earn(arena.per_head(e.points))
+		arena.pay(e, e.points)
 	arena.quiet = true
 	e.follows = true
 	if not mine(e):

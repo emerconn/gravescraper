@@ -23,6 +23,7 @@ const BONE := Color("e9e0c9")
 const DIM_BONE := Color("9c947f")
 const BLOOD := Color("b3130f")
 const AMBER := Color("ffb347")
+const ASH := Color("8f8d88")
 const INK := Color(0.035, 0.04, 0.04, 0.82)
 const REPAINT := 1.0 / 32
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in the sizes of this list, so warmup.gd can prepare the letters
@@ -81,6 +82,8 @@ var time := 0.0
 var floor_shown := 0
 var earned := 0 # money made just now, all together
 var earned_for := 9.0
+var dust := 0 # money that a kill would have been worth, on a floor that pays no more
+var dust_for := 9.0
 var made_was := 0
 var marker := 0.0
 var marker_head := false
@@ -280,7 +283,7 @@ func _process(delta: float) -> void:
 		slams(waiting.pop_front())
 	pulse = move_toward(pulse, 0, delta * 2.6)
 	marker = move_toward(marker, 0, delta * 6)
-	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "asked_for"]:
+	for t: String in ["beaten", "hurt_for", "killed_for", "floor_for", "earned_for", "dust_for", "asked_for"]:
 		set(t, get(t) + delta)
 
 # Makes every letter in every size used. Drawing letters without this function sends the whole sheet of letters to the graphics
@@ -603,6 +606,7 @@ func paint_glass() -> void:
 	if arena.player.fall.armed() and not bare:
 		paint_cross()
 	paint_earned()
+	paint_dust()
 	paint_banner()
 	if signs.goes: # after everything that the arrows must give way to
 		point_at("arrow", signs.goes[1], signs.goes[0], signs.goes[2])
@@ -967,7 +971,7 @@ func paint_money() -> void:
 	if arena.wave < 1:
 		return
 	var seen := see("cash", earned_for < 2.2 or arena.next != null or arena.shop != null, ago)
-	var wide := text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER, lerpf(0.92, 1.0, seen)))
+	var wide := text(Vector2(24, 52), "$" + thousands(arena.cash), 38, Color(AMBER if not arena.goal or arena.goal.purse > 0 or arena.next else ASH, lerpf(0.92, 1.0, seen))) # gray while the floor pays for no enemy
 	signs.takes("money", Rect2(20, 18, wide + 8, 40))
 
 # What the player tries right now (trials.gd), small under the money: the title, what to look for, and the key for the verdict.
@@ -998,6 +1002,27 @@ func paint_earned() -> void:
 	var wide := text(Vector2.ZERO, "+%d" % earned, size, Color(AMBER.lerp(Color("ff4a2c"), clampf(earned / 900.0, 0, 1)), 1 - gone))
 	signs.takes("earned", Rect2(ink.size / 2 + Vector2(60, 58 - size - gone * gone * 30), Vector2(wide + 8, size + 6)), true)
 	ink.draw_set_transform(Vector2.ZERO)
+
+# A kill on a floor with a job that has paid for all enemies: the number slams in as always, but gray, and falls apart into blocks.
+func crumbles(much: int) -> void:
+	dust = much
+	dust_for = 0.0
+
+func paint_dust() -> void:
+	if dust_for > 1.2 or earned_for < 1.5:
+		return
+	var from := ink.size / 2 + Vector2(64, 58)
+	var what := "+%d" % dust
+	var wide := heavy.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	if dust_for < 0.22:
+		text(from, what, 30, ASH)
+	var falls := maxf(dust_for - 0.12, 0.0)
+	for k in 46 if falls else 0:
+		var at := from + Vector2(hash(k * 7) % 100 / 100.0 * wide, -hash(k * 13) % 100 / 100.0 * 24)
+		var out := Vector2(hash(k * 31) % 100 - 50, -hash(k * 41) % 90) * 1.1
+		var big := 4.0 + hash(k * 3) % 7
+		ink.draw_rect(Rect2(at + out * falls + Vector2(0, 420 * falls * falls), Vector2.ONE * big), Color(ASH.darkened(hash(k * 5) % 50 / 100.0), 1 - clampf((dust_for - 0.6) / 0.6, 0, 1)))
+	signs.takes("earned", Rect2(from + Vector2(-4, -30), Vector2(wide + 8, 36)), true)
 
 static func thousands(n: int) -> String:
 	var s := str(n)

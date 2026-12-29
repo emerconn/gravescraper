@@ -54,6 +54,7 @@ var told := 0.0
 var next_kill := 0.0
 var close := false # a player is at a generator
 var bites := 0 # of the drill, that enemies have noticed
+var purse := 0 # how many more enemies this floor pays for: as many as would have come without a job (issue 59)
 var spared := false # one enemy is left on purpose, or has been sent
 
 # Which kind a floor has, or "".
@@ -278,8 +279,20 @@ func block() -> void:
 			arena.rig.close(at)
 
 func begin() -> void:
+	purse = arena.to_spawn + (arena.carriers.more() if arena.carriers.brings(number) == "bomb" else 0) - (MARKS if kind == "marked" else 0) # the marked enemies always pay
+	for rare: String in arena.rare: # which come in pairs and flocks
+		purse += arena.together(rare) - 1
 	if kind == "power" and arena.shell:
 		arena.shell.cut_power(true)
+
+# Enemies never stop coming until the job is done, and a player who waits must not get rich that way.
+func pays(e: Node3D) -> bool:
+	return purse > 0 or e.tag in marks
+
+# On every player's machine, also when a friend killed the enemy, so that all machines count the same.
+func counts(e: Node3D) -> void:
+	if e.points and e.tag not in marks:
+		purse = maxi(purse - 1, 0)
 
 func title() -> String:
 	return "%s\n%s" % [KINDS[kind].name, KINDS[kind].tell]
@@ -403,11 +416,12 @@ func hear(all: Array, dead: int) -> void:
 
 # For a player who comes in the middle of the goal: how far the goal is, and nothing of what the goal was like.
 func about() -> Array:
-	return [shares, gone, done, float(clock), float(ends)]
+	return [shares, gone, done, float(clock), float(ends), purse]
 
 func catch_up(v: Array) -> void:
-	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_INT, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT]):
+	if not arena.Coop.fits(v, [TYPE_ARRAY, TYPE_INT, TYPE_BOOL, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT]):
 		return
+	purse = clampi(v[5], 0, arena.Coop.MOST)
 	gone = clampi(v[1], 0, MARKS)
 	clock = v[3]
 	for i in mini(v[0].size(), shares.size()):

@@ -1399,6 +1399,13 @@ func earn(points: int, promised := false) -> void:
 	if Trials.now < 0: # what the console gave the player for a try is no record
 		best = maxi(best, score)
 
+# What an enemy pays, if this floor still pays for enemies (goals.gd). If not, the money turns to dust before the player's eyes.
+func pay(e: Enemy, points: int) -> void:
+	if not goal or goal.pays(e):
+		earn(per_head(points))
+	elif points and not quiet:
+		hud.crumbles(per_head(points))
+
 func enemy_died(e: Enemy) -> void:
 	alive -= 1
 	rest.died(e)
@@ -1415,7 +1422,9 @@ func enemy_died(e: Enemy) -> void:
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # bodies with parts are still flying
 		Deaths.rot_away(bodies[0])
-	earn(per_head(e.points))
+	pay(e, e.points)
+	if goal:
+		goal.counts(e)
 	carriers.died(e)
 	if e.boss:
 		var rain_ := RedRain.new()

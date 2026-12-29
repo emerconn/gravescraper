@@ -72,6 +72,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **What a kill pays** (`per_head` in `arena.gd`: use `per_head` for whatever is paid for a kill): on the first floors there are more enemies than there would be without tides, so each enemy pays less.
 - **From floor `RICH` on** each enemy pays less as the enemies become more, so a floor earns the player about one purchase, on 6 as on 16. Otherwise the player has far too much money up there.
 - **What a coffin has promised** (`EVICTION` in `enemy.gd`) is paid in full, once for each body, and not for the enemies who go when a corner of the crane's floor drops.
+- **A floor with a job stops paying** once as many enemies are dead as the floor would have had ([goals](goals.md)).
 - **An enemy that the mystery box wakes is worth nothing** (`worthless`).
 - **Clearing a floor** also gives back half of each gun's spare ammo.
 - **Pickups are kept rare on purpose**, because more made the game too easy: one medkit a floor, and what the carriers wear.

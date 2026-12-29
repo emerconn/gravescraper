@@ -1925,7 +1925,7 @@ func writes_down() -> void:
 		var chief: Variant = arena.boss
 		owed[n].boss = float(chief.health) / chief.max_health if is_instance_valid(chief) and chief.health > 0 else 1.0 if arena.boss_due else 0.0
 	if arena.goal and not arena.goal.done:
-		owed[n].goal = [Array(arena.goal.shares), arena.goal.gone]
+		owed[n].goal = [Array(arena.goal.shares), arena.goal.gone, arena.goal.purse]
 
 # Whether what that floor wanted from you still isn't done. (mason.gd)
 func unfinished(n: int) -> bool:
@@ -2110,6 +2110,7 @@ func hurts_boss(boss: CharacterBody3D) -> void:
 func goes_on() -> void:
 	if returns.has("goal") and me.arena.goal:
 		me.arena.goal.hear(returns.goal[0], returns.goal[1])
+		me.arena.goal.purse = returns.goal[2]
 		returns.erase("goal")
 
 # A boss is dead: the player has earned the reward.
