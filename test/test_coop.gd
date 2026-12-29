@@ -2547,7 +2547,7 @@ func raised() -> void:
 		check(r.bodies.size() + r.diggers.size() == 3 and r.tip.distance_to(a.coop.mates[0].global_position) < 3.5, "threads go from the staff of ONE to three places (%d bodies)" % r.bodies.size())
 	check(await until(func() -> bool: return allies.call().size() == 3 and allies.call().all(func(e) -> bool: return e.rising <= 0 or not a.coop.mine(e)), 12), "three friendly zombies are up (%d)" % allies.call().size())
 	check(await until(func() -> bool: return get_nodes_in_group("raisings").is_empty(), 4), "and the raising is over")
-	check(allies.call().all(func(e) -> bool: return e.whose == 0 and e.is_physics_processing() == (who == 0) and e.feud.friend and is_instance_valid(e.feud.lamp) and not e.is_in_group("enemies") and e.collision_layer == 0), "the friendly zombies of ONE, with green lamps on both machines, and nobody's enemies")
+	check(allies.call().all(func(e) -> bool: return e.whose == 0 and e.is_physics_processing() == (who == 0) and e.feud.friend and is_instance_valid(e.feud.lamp) and not e.is_in_group("enemies") and e.collision_layer == a.ENEMY), "the friendly zombies of ONE, with green lamps on both machines, and nobody's enemies")
 	await wait(2.0)
 	await all_at("up")
 	var seen := func() -> Dictionary:
@@ -2573,8 +2573,8 @@ func raised() -> void:
 	if who == 0:
 		for k in 4:
 			var e = put("walker", Vector3(15 + k * 2, 0, 11), 1)
-			e.max_health = 900
-			e.health = 900
+			e.max_health = 140
+			e.health = 140
 	await until(func() -> bool: return a.coop.roll.size() == 4, 5)
 	await all_at("the fight")
 	var fought := false
@@ -2590,6 +2590,14 @@ func raised() -> void:
 		allies.call()[0].sever(5, Vector3.UP * 2)
 		await wait(0.5)
 	await compare.call("a lost arm")
+	var life_was: float = allies.call()[0].feud.life if who == 0 and allies.call() else 0.0
+	await all_at("before the shot")
+	if who == 1 and allies.call():
+		a.coop.pals.values()[0].hurt(20)
+		await wait(0.5)
+	await all_at("after the shot")
+	if who == 0 and allies.call():
+		check(allies.call().any(func(e) -> bool: return e.feud.life < e.feud.LIFE - 5) and life_was > 0, "a friend's shot hurts a friendly zombie of ONE, on the machine of ONE (%s)" % [allies.call().map(func(e): return roundi(e.feud.life))])
 	var many_then: int = allies.call().size()
 	await all_at("before one falls")
 	if who == 0 and many_then:

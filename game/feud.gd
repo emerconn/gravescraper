@@ -428,6 +428,9 @@ func takes(much: float, where: int, way: Vector3) -> void:
 func shot(amount: int) -> void:
 	if e.rising > 0 or life <= 0:
 		return
+	if e.arena.coop and not e.arena.coop.mine(e): # the machine of the player who raised the friendly zombie keeps count
+		e.arena.coop.net.tell("pal_hit", [e.tag, amount])
+		return
 	life -= LIFE * 0.5 * amount / usual
 	e.jolt += Vector3(0.25, randf_range(-0.3, 0.3), 0)
 	if randf() < 0.4:

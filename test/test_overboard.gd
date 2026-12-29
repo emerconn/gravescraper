@@ -325,12 +325,12 @@ func down_the_shaft(a, p) -> void:
 		await physics_frame
 	whole_again(a, p, "down there")
 
-# The shafts of a rig have a railing: the coffin has to jump, and lands on a walkway or on the floor below.
+# The shaft with the drill has a railing: the coffin has to jump, and then falls down the whole tower. At any other shaft of a rig a walkway lies right below.
 func into_the_rig(a, p) -> void:
 	for n in range(2, 12):
 		a.go_to_floor(n)
 		await frames(3)
-		if a.rig and a.rig.rig.holes.any(func(h: Rect2i) -> bool: return not a.rig.is_well(h.position)):
+		if a.rig and a.rig.derrick:
 			break
 	a.timer = INF
 	a.to_spawn = 0
@@ -340,9 +340,9 @@ func into_the_rig(a, p) -> void:
 	var found := {}
 	for c: Vector2i in a.map:
 		for way: Vector2i in a.Floors.WAYS:
-			if not found and a.map[c] == "." and a.map.get(c + way, " ") == " " and p.edge.in_shaft(c + way) and a.map.get(c - way) == "." and a.map.get(c - way * 2) == ".":
+			if not found and a.map[c] == "." and a.rig.is_well(c + way) and a.map.get(c - way) == "." and a.map.get(c - way * 2) == ".":
 				found = p.edge.find(a.cell_center(c.x, c.y) + Vector3(way.x, 0, way.y) * 0.6 + Vector3.UP * a.level.position.y, Vector3(way.x, 0, way.y))
-	check(a.rig != null and not found.is_empty(), "floor %d is a rig with a shaft" % number)
+	check(a.rig != null and not found.is_empty(), "floor %d is a rig with a derrick" % number)
 	if not found:
 		return
 	put_at(p, m, found, 0.1)
@@ -357,15 +357,12 @@ func into_the_rig(a, p) -> void:
 		m.ram(Vector2(0, -1))
 	else:
 		holds("jump", true)
-	var secs := await until_how(m, "shaft", 2.0)
+	var secs := await until_how(m, "falls", 2.0)
 	holds("jump", false)
-	check(secs > 0, "%s the coffin goes over the railing (%.1f s)" % ["in a dash" if under else "on the jets", secs])
-	for k in 60 * 6:
-		await physics_frame
-		if p.is_on_floor() and m.over.how == "":
-			break
 	holds("forward", false)
-	check(p.suit == m and m.worn() and m.over.how == "" and p.is_on_floor() and p.position.y < a.floor_y(number) - 1 and p.collision_mask == p.MEETS and not a.over, "and stands further down with the player inside (floor %d, %.1f m under floor %d)" % [a.wave, a.floor_y(number) - p.position.y, number])
+	check(secs > 0 and not m.over.walled, "%s the coffin goes over the railing, and down past the drill (%.1f s)" % ["in a dash" if under else "on the jets", secs])
+	await frames(90)
+	check(a.wave == number and m.over.how == "falls", "and no floor stops the coffin")
 
 func off_the_crane(a, p) -> void:
 	check(a.crane != null, "floor 7 hangs from a crane")

@@ -1000,6 +1000,9 @@ func hear(from: int, what: String, v: Array) -> void:
 				hears_pal(from, v[0])
 		"pal_here": hear_pal_here(from, v)
 		"pal_falls": hear_pal_falls(from, v)
+		"pal_hit":
+			if fits(v, [TYPE_INT, TYPE_INT]) and is_instance_valid(pals.get(v[0])) and mine(pals[v[0]]):
+				pals[v[0]].feud.shot(clampi(v[1], 0, 100000))
 		"staff": hear_staff(v)
 		"lies": arena.Graft.lies_too(arena, v) # and this arm has just come off a zombie, or off the friend
 		"heard": hear_heard(v)
