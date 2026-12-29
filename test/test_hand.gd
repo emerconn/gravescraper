@@ -204,6 +204,9 @@ func pairs(a, p) -> void:
 		lifted = func() -> void: # as a friend's gravity gun has you
 			p.flight.kept_out = 0.0
 			p.flight.lifted(-1, p.position + Vector3.UP * 3),
+		airborne = func() -> void: # the floor broke, and the player falls with the floor (freefall.gd)
+			if p.holds.take("airborne", Holder.new()):
+				p.dragged = Vector3(0, 0.1, 2),
 		landed = func() -> void: p.fall.lands(1.0, Vector3.ZERO),
 		slope = func() -> void:
 			if p.holds.take("slope", Holder.new()):
@@ -259,7 +262,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "collar", "sleeve", "edge", "wrist", "slope", "ankle", "claw", "bench"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "collar", "sleeve", "edge", "wrist", "slope", "ankle", "claw", "bench", "airborne"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

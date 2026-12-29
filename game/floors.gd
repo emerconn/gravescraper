@@ -267,7 +267,7 @@ static func generate(tower: int, floor_number: int) -> Dictionary:
 	return made[key] if key in made else make(tower, floor_number)
 
 static func key_of(tower: int, floor_number: int) -> Vector3i:
-	return Vector3i(tower, floor_number, int(floor_number in picked))
+	return Vector3i(tower, floor_number, PLANS.keys().find(picked[floor_number].plan) + 1 if floor_number in picked else 0) # with the plan, because a floor that breaks away changes twice (freefall.gd)
 
 static func make(tower: int, floor_number: int) -> Dictionary:
 	finish()

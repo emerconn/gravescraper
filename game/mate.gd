@@ -140,7 +140,7 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
 	out[4] = floor_now & 255
 	out[12] = parts_as(g.id, g.get("extras", {}))
-	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.last.sinks_at > 0 else 0) << 1 | int(p.last.lead() != null) << 3
+	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 else 0) << 1 | int(p.last.lead() != null) << 3
 	var feet: Vector3 = p.global_position
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
 	var i := START

@@ -38,6 +38,7 @@ const ALL := {
 	claw = {rank = 6.8, needs = LEFT, leaves = LOOK | SHOOT}, # and you hold on to something
 	edge = {rank = 6.5, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # the player hangs from the edge by one hand (edge.gd). A parasite gets at the player's face all the same
 	lifted = {rank = 6.6, needs = LEGS, leaves = LOOK | SHOOT | HURT}, # off the ground: a friend's gravity gun has the player, or the player is flying (flight.gd). Being lifted gets the player out of nearly everything
+	airborne = {rank = 6.4, needs = LEGS, leaves = LOOK | SHOOT | HURT}, # the player falls with the floor and everybody on the floor (freefall.gd)
 	landed = {rank = 2.5, needs = LEGS, leaves = LOOK | SHOOT | HURT}, # and down again, on one knee (fall.gd)
 	fist = {rank = 5, needs = LEGS | FACE, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the climber's
 	rope = {rank = 4, needs = LEGS, leaves = DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the hurler's hook. A dodge gets the player off the hook

@@ -76,7 +76,7 @@ static func news(id: String) -> String:
 func keys() -> void:
 	for i in SLOTS:
 		if Input.is_action_just_pressed("kit%d" % (i + 1)) and have[i]:
-			if me.hands_full() or not me.holds.free_for("pocket"):
+			if me.hands_full() or not me.holds.free_for("pocket") or me.arena.freefall.how == "falls":
 				me.arena.play("deny")
 			elif have[i] == "mech" and me.arena.is_cleared():
 				me.arena.play("deny")

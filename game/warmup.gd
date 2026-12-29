@@ -208,6 +208,7 @@ func _ready() -> void:
 	all.add_child(Horde.sample())
 	all.add_child(Shell.Disco.sample())
 	all.add_child(Horde.sample(Throng.looking()))
+	all.add_child(Arena.FreeFall.Adrift.sample())
 	all.add_child(Arena.RedRain.sample())
 	for worn: bool in [false, true]: # what hangs in the wind
 		all.add_child(Flutter.sample(worn))

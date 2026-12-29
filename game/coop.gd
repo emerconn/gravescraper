@@ -983,6 +983,8 @@ func hear(from: int, what: String, v: Array) -> void:
 		"boom": hear_boom(v)
 		"kaboom": hear_kaboom(v)
 		"topple": hear_topple(v)
+		"freefall": hear_freefall(v)
+		"landed": hear_landed(v)
 		"detonates": hear_drone_bang(v)
 		"spit": hear_spit(v)
 		"graft": hear_graft(from, v)
@@ -1405,6 +1407,15 @@ func hear_kaboom(v: Array) -> void:
 func hear_topple(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_FLOAT]) and v[0] in range(1, 1000):
 		arena.city.topple.begin(v[0], clampf(v[1], 0, 99))
+
+# The floor breaks away under everybody.
+func hear_freefall(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT, TYPE_VECTOR3]) and v[0] == arena.wave and arena.freefall.how == "":
+		arena.freefall.begin(v[1], v[2])
+
+func hear_landed(v: Array) -> void:
+	if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.freefall.how == "" and arena.freefall.broke == v[0]:
+		arena.freefall.settles()
 
 # A friend's kamikaze drone went off (dart.gd).
 func hear_drone_bang(v: Array) -> void:
@@ -2037,7 +2048,7 @@ func is_offered(way: Dictionary) -> bool:
 	return not way or way == Floors.other_way(arena.tower_seed, arena.wave + 1)
 
 static func is_way(way: Dictionary) -> bool:
-	return not way or way.size() == 2 and Floors.NAMES.has(way.get("plan")) and Floors.TWISTS.has(way.get("twist"))
+	return not way or way.size() == 2 and Floors.NAMES.has(way.get("plan")) and (Floors.TWISTS.has(way.get("twist")) or way.get("twist") == "")
 
 # --- Coming in while others are playing ---
 
@@ -2047,7 +2058,7 @@ func state() -> Dictionary:
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else -1.0, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		rush = arena.rush.state(), above = arena.rush.above.state(),
-		wrecked = arena.holes.all_broken(), up_there = arena.up_there("holes", "all_broken") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
+		wrecked = arena.holes.all_broken(), up_there = arena.up_there("holes", "all_broken") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], broke = arena.freefall.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How a zombie comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
@@ -2112,6 +2123,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.blaze.was = s.burnt
 	if s.get("fell") is Array and fits(s.fell, [TYPE_INT, TYPE_FLOAT]) and s.fell[1] >= 0 and s.fell[0] in range(1, 1000):
 		arena.city.topple.begin(s.fell[0], clampf(s.fell[1], 0.1, 99))
+	if s.get("broke") is Array and fits(s.broke, [TYPE_BOOL, TYPE_STRING, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3, TYPE_INT, TYPE_VECTOR3]):
+		arena.freefall.joins(s.broke)
 	if s.get("street") is Array:
 		arena.city.street.again(s.street)
 	if s.get("rest") is Dictionary: # first, or the game wouldn't know what a zombie from the heap is made of

@@ -67,6 +67,7 @@ const Reflections := preload("res://game/reflections.gd")
 const Holes := preload("res://game/holes.gd")
 const Clings := preload("res://game/clings.gd")
 const Horde := preload("res://game/horde.gd")
+const FreeFall := preload("res://game/freefall.gd")
 const Album := preload("res://game/album.gd")
 const Arrival := preload("res://game/arrival.gd")
 const Epitaph := preload("res://game/epitaph.gd")
@@ -226,6 +227,7 @@ var holes := Holes.new(self) # what is gone from the walls
 var clings := Clings.new(self) # and what goes with the walls
 var blaze := Blaze.new() # and what burns
 var horde := Horde.new() # thousands of zombies on the outside of the tower
+var freefall := FreeFall.new(self) # the floor that breaks away once in a run
 var album := Album.new() # photographs of the best moments, for the player's grave
 var arrival: Arrival # the helicopter that brings the player to the roof, or null
 var wants_arrival := false # the player has asked for the helicopter in the console
@@ -286,6 +288,7 @@ func _ready() -> void:
 	game.add_child(blaze)
 	horde.arena = self
 	game.add_child(horde)
+	game.add_child(freefall)
 	sight.arena = self
 	game.add_child(sight)
 	game.add_child(bleeds)
@@ -826,7 +829,7 @@ func _physics_process(delta: float) -> void:
 			nearest = far
 			shop = s
 	player.grabs.step(delta)
-	if collapse: # nobody comes any more, and nothing is ever cleared
+	if collapse or freefall.how: # nobody comes any more, and nothing is ever cleared
 		return
 	recount(delta)
 	astray.step(delta)
@@ -933,7 +936,7 @@ func is_cleared() -> bool:
 	return collapse != null or (next != null or crane != null and crane.is_home()) and (not is_dark() or alive == 0 and not (vigil and vigil.busy()))
 
 func floor_cleared() -> void:
-	if next or collapse:
+	if next or collapse or freefall.how:
 		return
 	if crane and not crane.is_down(): # the crane floor has to be put back on the tower first, and then floor_cleared comes again
 		crane.home()
@@ -989,7 +992,7 @@ func floor_cleared() -> void:
 # After a KABOOM the next floor waits until the player is standing again and some seconds more, so the player can feel all of the KABOOM (the user). Also while
 # a warhead is still on the way.
 func is_awed() -> bool:
-	return awe > 0 or carriers.busy()
+	return awe > 0 or carriers.busy() or freefall.how != ""
 
 # How many are still to come, or to get up.
 func still_to_come() -> int:
@@ -1156,6 +1159,7 @@ func settle_in(floor_number: int) -> void:
 	holes.looks()
 	blaze.moves_in()
 	horde.ends()
+	freefall.moves_in()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")

@@ -3916,6 +3916,53 @@ func unfound() -> void:
 	await all_at("over")
 
 # The bell, rung by the player who didn't make the room, and the zombies over the stairs.
+# The floor breaks away under both players (freefall.gd): both fall together, see the same enemies, and land together.
+func plunge() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	var p = a.player
+	var f = a.freefall
+	a.timer = INF
+	p.god = true
+	if who == 0:
+		a.go_to_floor(13)
+	check(await until(func() -> bool: return a.wave == 13 and not a.next, 10), "both are on floor 13")
+	a.timer = INF
+	await empty_floor()
+	p.position = a.cell_center(9, 8) + Vector3(who * 3 - 1.5, a.floor_y(13) + 0.05, 0)
+	p.velocity = Vector3.ZERO
+	await wait(0.5)
+	if who == 0:
+		for n in 10:
+			put(["walker", "runner"][n % 2], a.cell_center(9, 8) + Vector3(n % 5 * 1.6 - 3.2, a.floor_y(13), -4.0 - n / 5 * 1.6), n % 2)
+		a.to_spawn = 8
+	check(await until(func() -> bool: return a.alive == 10, 8), "ten enemies are there (%d)" % a.alive)
+	await all_at("the crowd")
+	if who == 0:
+		check(f.goes(), "the floor cracks")
+	check(await until(func() -> bool: return f.how == "falls", 12), "the floor breaks for both")
+	await wait(2.5)
+	var m: Node3D = a.coop.mates.values()[0]
+	check(m.visible and m.aloft == 2 and m.position.distance_to(p.position) < 14 and m.position.y > a.floor_y(13) + 6, "the friend falls beside the player (%.1f m, %s and %s, %d)" % [m.position.distance_to(p.position), (p.position - f.middle).snappedf(0.1), (m.position - f.middle).snappedf(0.1), m.aloft])
+	var up: Array = a.coop.roll.values().filter(func(e: Node3D) -> bool: return e.position.y > a.floor_y(13) + 5)
+	check(up.size() >= 9, "and the enemies fall for both (%d of %d)" % [up.size(), a.coop.roll.size()])
+	check(await until(func() -> bool: return f.clinging().size() > 0, 12), "an enemy gets hold of each player")
+	check(await until(func() -> bool: return f.how == "", 24), "both land")
+	await all_at("landed")
+	await wait(3.0)
+	check(a.wave == 13 and p.is_on_floor() and a.is_roof(p.position) and absf(m.position.y - a.floor_y(13)) < 2.5, "and both stand on what is left of the floor")
+	check(a.to_spawn == 0 and str(a.map.keys().size()) == str(a.Floors.generate(a.tower_seed, 13).size()), "the same floor for both")
+	await same("after the fall")
+	a.timer = 0.0
+	for k in 15:
+		for tag: int in a.coop.roll.keys():
+			var e = a.coop.roll[tag]
+			if is_instance_valid(e) and a.coop.mine(e):
+				e.hurt(99999)
+		if await until(func() -> bool: return a.next != null, 2):
+			break
+	check(a.next != null, "with every enemy dead the next floor comes down for both (%d, %d, %s, %s, %.1f)" % [a.alive, a.to_spawn, a.freefall.how, a.rest.unfinished(), a.awe])
+
 func called() -> void:
 	await in_order([0, 1])
 	await enter_room(false)
@@ -4433,6 +4480,12 @@ func amid3() -> void:
 					a.holes.bullet(a.cell_center(walls[k * 4].x, walls[k * 4].y) + Vector3(0.9, a.level.global_position.y + 1.4 + i * 0.05, 0), 2.0, Vector3.LEFT)
 			await wait(0.8)
 			check(a.holes.fallen.size() >= 2, "doorways and windows are down (%d)" % a.holes.fallen.size())],
+		["the floor breaks", 12, func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			for k in 6:
+				put("walker", a.player.position + Vector3(k % 3 - 1, 0, 3 + k / 3), 0)
+			check(a.freefall.goes(), "the floor cracks")
+			check(await until(func() -> bool: return a.freefall.how == "falls", 12), "and ONE falls")],
 		["the Climber's lightning", 10, func() -> void:
 			a.boss_due = false
 			a.spawn_enemy("climber")
@@ -4522,6 +4575,9 @@ func friends_join(scenes: Array) -> void:
 			check(await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed") and a.up_due.is_empty() and a.upper.holes.was.is_empty(), 12), "the next floor is there")
 		if name == "the first breath": # the clock of the first breath has been stopped, so the lamps of ONE are all out by now, and the lamps of TWO still go out one after another
 			await until(func() -> bool: return a.rush.lamps.all(func(l: Dictionary) -> bool: return l.turns == INF), 6)
+		if name == "the floor breaks": # the friend came in the middle of the fall, and waits on the floor below
+			check(await until(func() -> bool: return a.freefall.how == "" and a.level.visible, 26), "everybody is on the same floor")
+			await wait(1.5)
 		await all_at("in " + name)
 		await wait(0.2)
 		var sees := {}

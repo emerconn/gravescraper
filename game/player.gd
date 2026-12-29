@@ -664,7 +664,7 @@ func take_aim(delta: float) -> void:
 		and (not one.alone() or one.about().has("sights") and not holds.has("throat") and not reach.clings())
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
 	var to: float = Guns.SIGHTS[optic()].fov if optic() else minf(66.0, fov - 10) # a pair of pistols only pulls in close
-	camera.fov = lerpf(fov + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value + ledge.wider(), to, smoothstep(0, 1, aim))
+	camera.fov = lerpf(fov + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value + ledge.wider() + arena.freefall.wider(), to, smoothstep(0, 1, aim))
 
 # Around a corner, but never into a wall.
 func lean_out(delta: float) -> void:
@@ -1104,7 +1104,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 
 # With no health left: friends can still help the player up. Alone the game is over.
 func done_for(from: Vector3) -> void:
-	if last.begins(from):
+	if arena.freefall.saves(from) or last.begins(from):
 		return
 	if arena.coop and arena.coop.net.others():
 		down = true

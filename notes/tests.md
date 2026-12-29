@@ -59,12 +59,13 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `rules` | `test_fps.gd` | The basic rules, and the edge |
 | `inside`, `high`, `floors` | `test_fps.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
 | `rig`, `rig2`, `hoist` | `test_fps.gd` | Scaffolding, also that nothing flies through a walkway. The floor that hangs from the crane and leans |
-| `goals`, `wages` | `test_fps.gd` | The jobs on a floor, and the current. A floor with a job stops paying |
+| `goals`, `wages` | `test_fps.gd` | The jobs on a floor, and the current. A job stops paying |
 | `edge`, `debt` | `test_fps.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
 | `guns`, `aims`, `fits`, `bow` | `test_fps.gd` | Every gun at every level. Blades, sights, where shots go, gravity gun. Attachments. The chain of the bow |
 | `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_fps.gd` | What the KABOOM does to everyone. The skyscraper that falls |
+| `freefall` to `freefall3` | `test_freefall.gd` | Free fall |
 | `bot` | `test_fps.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Hanging from the edge. The hook. The coffin falls off |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
@@ -87,19 +88,19 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar. Work on other threads. No enemy gets lost |
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts and is there, a third in each ([trials](trials.md)) |
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Every setting and menu page |
-| `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` has found so far |
+| `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` found |
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
 | `storm`, `amid3` | `test_coop.gd` | Three break everything at once over a bad line. A friend joins amid lightning and holes |
-| `hoisted`, `tides`, `called`, `bridges` | `test_coop.gd` | The crane, tides, bell and bridge, the same for all |
+| `hoisted`, `plunge`, `tides`, `called`, `bridges` | `test_coop.gd` | The crane, tides, bell and bridge, the same for all |
 | `grip`, `reach`, `raised`, `lifts`, `rides` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, or on a brute |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
 | `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `test_coop.gd` | Helicopter. The lobby |
-| `alone`, `hosts` | `test_coop.gd` | Separate games through a slow line see the same. Strangers, too many players, another version, nonsense, a host who leaves |
-| `routers` | `routers.sh`, `routers.gd` | Two games find each other through friendly and strict routers ([meeting](meeting.md)) |
+| `alone`, `hosts` | `test_coop.gd` | Games through a slow line see the same. Strangers, too many players, another version, nonsense, a host who leaves |
+| `routers` | `routers.sh`, `routers.gd` | Two games meet through friendly and strict routers ([meeting](meeting.md)) |
 
 ## Files
 

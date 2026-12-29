@@ -4,6 +4,7 @@ extends RefCounted
 # the other moments wait for the lull afterwards. Nobody tells this script anything: the script looks at what's there each time, so nobody can forget to give a
 # turn back. Whatever wants to begin something big asks `free_for` first, and tries again later.
 #   kaboom  until you're on your feet
+#   freefall  the floor breaks, and everybody falls
 #   owed    enemies the player threw off arrive (debt.gd). Until the first such enemy is over the edge nobody moves, not even a giant
 #   heap    the limbs have climbed out (rest.gd, heap.gd), or are on the way through the floor to the player
 #   last    the last enemy (rush.gd), until the enemy bursts
@@ -28,6 +29,8 @@ func now() -> String:
 		return ""
 	if arena.city.kaboom.since < arena.City.Kaboom.ARRIVES + arena.City.Kaboom.CROSSES + 1:
 		return "kaboom"
+	if arena.freefall.how:
+		return "freefall"
 	if arena.debt.phase:
 		return "owed"
 	if arena.rest.fights() or arena.rest.digs >= 0:
