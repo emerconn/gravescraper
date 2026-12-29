@@ -4,7 +4,7 @@ extends "res://test/test_fps.gd"
 
 const Ride := preload("res://game/ride.gd")
 const KEYS := ["forward", "back", "left", "right", "shoot", "jump", "dodge", "use", "melee"]
-const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "last_moment", "hook_saves", "dead_brute", "in_the_middle", "real_floors", "walkways", "storm", "costs"]
+const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "last_moment", "around_a_hole", "hook_saves", "dead_brute", "in_the_middle", "real_floors", "walkways", "storm", "costs"]
 
 func _initialize() -> void:
 	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else PARTS:
@@ -284,6 +284,30 @@ func last_moment() -> void:
 				break
 		check(ends != "" and lowest > -1.5, "%s in the last moment: %s, never lower than %.1f m" % [what, ends, lowest])
 		a.free()
+
+# A tunnel of the worm lies in the way: a hole in the middle of the floor is no edge of the tower, and the brute goes around.
+func around_a_hole() -> void:
+	var a: Node3D = await floor_with_an_edge(2)
+	var p = a.player
+	p.god = true
+	var room: Array = a.map.keys().filter(func(c: Vector2i) -> bool:
+		return range(-2, 3).all(func(x: int) -> bool: return range(-3, 7).all(func(y: int) -> bool: return a.map.get(c + Vector2i(x, y), " ") == ".")))
+	check(not room.is_empty(), "there is room for a tunnel")
+	var c: Vector2i = room[0]
+	a.Worm.Tunnel.mouth(a, a.cell_center(c.x, c.y) - Vector3(1, 0, 1))
+	var b = await before_a_brute(a, a.cell_center(c.x, c.y + 5) + Vector3(-1, a.floor_y(2) + 0.05, 0))
+	b.position = p.position - Vector3(0, 0, 0.8)
+	Ride.new(p, b)
+	p.holds.on.ride.next_fist = 99.0
+	Input.action_press("forward")
+	var near := 99.0
+	for i in 150:
+		await physics_frame
+		if on(p):
+			near = minf(near, p.holds.on.ride.ahead.far if p.holds.on.ride.ahead.what == "wall" else 99.0)
+	let_all_go()
+	check(near < 3.0 and p.edge.how == "" and p.last.how == "", "the brute runs up to a tunnel and never takes the player over the rim (%.1f m)" % near)
+	a.free()
 
 # Over the edge with the brute, and the zipline hook brings the player back up.
 func hook_saves() -> void:

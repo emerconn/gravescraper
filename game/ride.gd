@@ -531,7 +531,7 @@ func runs_on(delta: float) -> void:
 	veer_for = 0.0
 	steer = 0.0
 	if not rim:
-		rim = me.edge.find(beast.position, going, RIM)
+		rim = brink(RIM)
 	if rim:
 		sends_over(rim)
 		return
@@ -582,7 +582,7 @@ func runs(delta: float) -> void:
 	if over or how != "rides":
 		return
 	if ahead.what == "edge" and ahead.far < 3.5 and speed() > 2.5 and (mad or spur > 0 or absf(steer) > 0.3 or ahead.far < 1.0):
-		var e: Dictionary = me.edge.find(beast.position, going, RIM + speed() / 60)
+		var e := brink(RIM + speed() / 60)
 		if e:
 			tips_over(e)
 
@@ -690,9 +690,18 @@ func run_to(way: Vector3, most := SEES) -> Dictionary:
 		if no and Vector3i(cell.x, no, cell.y) not in arena.rig.rig.decks or not no and (what == "/" or what == "#" and not arena.holes.may_fall(cell)):
 			return {what = "wall", far = far}
 		if what == " " and not no:
-			return {what = "edge", far = far}
+			return {what = "wall" if in_hole(beast.position + way * far) else "edge", far = far}
 		far += 0.7
 	return {what = "free", far = most}
+
+# In a tunnel of the worm. The fence round the hole keeps the brute out, and a hole in the middle of the floor is no edge of the tower to go over.
+func in_hole(at: Vector3) -> bool:
+	return arena.Worm.Tunnel.mouths(arena).any(func(m: Vector3) -> bool: return maxf(absf(at.x - m.x), absf(at.z - m.z)) < Arena.CELL)
+
+# The edge of the tower right before the brute (edge.gd), or nothing.
+func brink(near: float) -> Dictionary:
+	var e: Dictionary = me.edge.find(beast.position, going, near)
+	return {} if e and in_hole(e.foot + e.off * 0.3) else e
 
 func looks_ahead() -> void:
 	ahead = run_to(going.normalized() if speed() > 1 else forward())
