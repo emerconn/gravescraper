@@ -246,7 +246,7 @@ func anything() -> void:
 	var a := await new_game()
 	var p = a.player
 	var f = a.freefall
-	for line: String in ["clear", "spawn brute", "spawn leech 2", "spawn crow 3", "horde", "last", "die", "throw", "saddle", "ride", "bolt near", "ring 5", "carry bomb", "back 3", "floor 4", "edge", "fall"]: # and "fall" may end in the player's grave
+	for line: String in ["clear", "spawn brute", "spawn leech 2", "spawn crow 3", "horde", "last", "die", "throw", "saddle", "ride", "bolt near", "ring 5", "carry bomb", "back 3", "floor 4", "worm", "edge", "fall"]: # and "fall" may end in the player's grave
 		a.stands_again()
 		p.god = true
 		if not await falls(a, 12, 6, 4, 1.5):
