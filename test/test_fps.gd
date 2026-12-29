@@ -10067,6 +10067,7 @@ func extras(a, p) -> void:
 			if absf(back - bench.BOARDS) > 0.03 and rack.id != bench.item or there.size.x > rack.wide + 0.03 or there.size.y > rack.high + 0.03 or maxf(there.size.x / rack.wide, there.size.y / rack.high) < 0.3:
 				hung.append([rack.id, back, there.size])
 	check(hung.is_empty(), "every attachment hangs on the wall alone, for every gun %s" % [hung])
+	check(bench.racks.all(func(rack): return rack.rests), "and what nobody touches hangs still, or every lamp nearby would draw all shadows in every frame")
 	# The floor goes while the hand still has a part, for example because a friend went up
 	p.guns.assign([a.Guns.make("rifle")])
 	p.loadout.equip(0)

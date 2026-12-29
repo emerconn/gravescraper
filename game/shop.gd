@@ -50,7 +50,7 @@ var dark: RefCounted # and what's in there then (dark.gd)
 var offered := false # the gun isn't on a board: a dead soldier holds the gun out to the player,
 var offer: Offer # and this is the dead soldier
 var gifted := false # one usable is free after a blackout
-var racks: Array[Dictionary] = [] # on the gunsmith's wall, for each attachment: {id, at, laid: how the attachment hangs (rack.gd), gun: what turns, part: the attachment in there, shape: on the boards behind, price, tick, lamp}
+var racks: Array[Dictionary] = [] # on the gunsmith's wall, for each attachment: {id, at, laid: how the attachment hangs (rack.gd), gun: what turns, part: the attachment in there, shape: on the boards behind, rests: whether the attachment hangs still, price, tick, lamp}
 var racked := [] # the gun that the racks are for
 var to_rack: Array[Dictionary] = [] # still to come, one after another
 var waits := false # the shop has stood here since the player left, on a floor the player has come back to: the player can't use the shop any more (memory.gd)
@@ -401,8 +401,15 @@ func pick_part(delta: float) -> void:
 		r.gun.visible = not Bench.worn(g, r.id) and not (bench and bench.has_in_hand(r.id))
 		r.tick.visible = r.id in arena.player.bought
 		r.price.visible = not r.tick.visible
-		r.gun.position.z = lerpf(r.gun.position.z, BOARDS + r.laid.size.z / 2 + (0.05 + r.laid.size.x / 2 if chosen else 0.0), 1 - exp(-delta * 12)) # off the pegs, with room to turn
+		if r.rests and not chosen: # setting the same place again counts as moving, and every lamp nearby would draw all shadows anew (Arena.shadeless)
+			continue
+		var back: float = BOARDS + r.laid.size.z / 2
+		r.gun.position.z = lerpf(r.gun.position.z, back + (0.05 + r.laid.size.x / 2 if chosen else 0.0), 1 - exp(-delta * 12)) # off the pegs, with room to turn
 		r.gun.rotation.y = r.gun.rotation.y + delta * 1.6 if chosen else lerp_angle(r.gun.rotation.y, 0.0, 1 - exp(-delta * 12))
+		r.rests = not chosen and absf(r.gun.position.z - back) < 0.001 and absf(angle_difference(r.gun.rotation.y, 0.0)) < 0.004
+		if r.rests:
+			r.gun.position.z = back
+			r.gun.rotation.y = 0.0
 
 # A thing for the pockets, as in a museum: a stepped plinth with a plaque, a rope behind the plinth, and the thing floating over the plinth in
 # the light that comes out of the stone. The player can walk all around the plinth.
@@ -590,6 +597,7 @@ func hang(r: Dictionary, level: int) -> void:
 	r.gun = Node3D.new()
 	r.gun.add_child(r.part)
 	r.gun.position = Vector3(r.at.x, r.at.y, BOARDS + r.laid.size.z / 2)
+	r.rests = true
 	r.shape = Rack.shape(r.id, r.laid)
 	r.shape.position = Vector3(r.at.x, r.at.y, BOARDS + 0.002)
 	var pegs := Node3D.new()
