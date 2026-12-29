@@ -816,9 +816,10 @@ func feed(before: float) -> void:
 		arena.play_for_all("scream", hands[k_now].at, 0.9, 4)
 	var palm := Transform3D(Basis(hands[k_now].turn), hands[k_now].at)
 	for i in handful.size():
-		var e := handful[i]
-		if not is_instance_valid(e) or e.health <= 0 or not e.parts:
+		var one: Variant = handful[i] # the enemy may be gone by now, and a typed name doesn't take what is gone
+		if not is_instance_valid(one) or one.health <= 0 or not one.parts:
 			continue
+		var e: Node3D = one
 		if t < FEED.opens:
 			var at := palm * (Vector3((i % 2 - 0.5) * 1.1, -0.9, -0.6 - i * 0.5))
 			e.held = 0.5
@@ -828,7 +829,7 @@ func feed(before: float) -> void:
 	if now(before, FEED.opens):
 		var all := handful.duplicate()
 		drop_handful()
-		for e: Node3D in all:
+		for e: Variant in all:
 			if is_instance_valid(e) and e.parts:
 				e.shove(-out() * randf_range(1, 5) + right() * randfn(0, 2))
 	if t > FEED.over:
@@ -875,7 +876,7 @@ func reels(_before: float) -> void:
 		done()
 
 func drop_handful() -> void:
-	for e in handful:
+	for e: Variant in handful:
 		if is_instance_valid(e) and e.parts:
 			e.held = 0
 			e.ground = ground # until now `ground` was how far down the zombie came from

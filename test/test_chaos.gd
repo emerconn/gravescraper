@@ -3,6 +3,7 @@ extends "res://test/test_fps.gd"
 # after each minute the bot has to be able to finish the floor, walk, look, shoot and climb on, with nothing left over from anything.
 #   -- chaos         two games of a minute, for scripts/test.sh
 #   -- chaos 7 5     seed 7, five minutes. After changing code that a lot of other code touches, run a few dozen such games, on GitHub
+#   -- pairs 7 1 bench dies   a single pair, with seed 7
 #   -- pairs 0 4     everything in holds.gd in the middle of everything else, the first of four parts. That takes hours
 #   -- seams         what this test has found so far, each fault alone. Every fault ended a run for good, or broke the code
 # Without a debugger Godot says nothing when code calls a function of what's already freed, Godot just crashes ("handle_crash", exit
@@ -43,7 +44,7 @@ func _initialize() -> void:
 		"chaos":
 			for which: int in SEEDS if args.size() < 3 else [int(args[1])]:
 				await chaos(which, 1 if args.size() < 3 else int(args[2]))
-		"pairs": await pairs(int(args[1]), int(args[2]))
+		"pairs": await pairs(int(args[1]), int(args[2]), args.slice(3))
 		"seams":
 			for what: String in SEAMS:
 				await call(what)
@@ -774,7 +775,7 @@ func free_again() -> bool:
 				await tap_key("melee", 50)
 			else:
 				tap_free()
-		if clock - from == 60 * 40:
+		if clock - from >= 60 * 40: # a tap takes some steps, so the clock may jump over any one step
 			wrong("the grip won't let go of the player: %s" % [p.holds.now() + [p.fall.how, p.edge.how, p.flight.how]])
 			let_all_go()
 			order("floor %d" % (a.wave + 1))
@@ -1015,7 +1016,7 @@ var smith: Node3D
 # Every one of holds.gd, each in a new game, and then everything that can come between: another one, or one of EVENTS.
 const EVENTS := ["dies", "falls dead", "floor", "back", "cleared", "climbs on", "kaboom", "pause", "slain", "tips", "crane", "throw", "edge", "quits", "rung", "game over", "lightning", "doorway", "nothing"]
 
-func pairs(part: int, parts: int) -> void:
+func pairs(part: int, parts: int, only := []) -> void:
 	who = part
 	pretends = true
 	seed(part)
@@ -1024,11 +1025,11 @@ func pairs(part: int, parts: int) -> void:
 	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench"]
 	for x: String in firsts:
 		for y: String in firsts + EVENTS:
-			if x != y:
+			if x != y and (not only or [x, y] == [only[0].replace("_", " "), only[1].replace("_", " ")]):
 				all.append([x, y])
 	var ran := 0
 	for i in all.size():
-		if i % parts != part:
+		if not only and i % parts != part:
 			continue
 		var x: String = all[i][0]
 		var y: String = all[i][1]
@@ -1038,7 +1039,7 @@ func pairs(part: int, parts: int) -> void:
 		await bare_game()
 		await into(x)
 		var had: Array = p.holds.now()
-		await steps([1, 8, 25, 50][i / parts % 4])
+		await steps([1, 8, 25, 50][(part if only else i / parts) % 4])
 		if y in EVENTS:
 			await happens(y)
 		else:
