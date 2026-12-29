@@ -6,11 +6,13 @@ const Arena := preload("res://game/arena.gd")
 const EAR := Vector3(-0.155, 0.045, 0.03) # on the head, as the middle of the head sees the ear
 const STRANDS := 7
 const PULLS := 0.13 # metres the fist pulls the ear out
+const FLAP := Vector3(0.034, 0.15, 0.1) # an ear, big enough to be an ear from the player's place, with the fist well out from the head
 
 var ride: RefCounted
 var me: CharacterBody3D
 var beast: CharacterBody3D
 var ear: MeshInstance3D # the flap between the head and the fist
+var other: MeshInstance3D # the ear that nobody pulls at
 var strands: Array[MeshInstance3D] = [] # what still holds the ear to the head
 var left := STRANDS
 var pull := Arena.Player.Spring.new(120, 9) # where the fist is, away from where the ear belongs, as the brute sees that place
@@ -21,8 +23,10 @@ func _init(from: RefCounted) -> void:
 	me = ride.me
 	beast = ride.beast
 	var skin: Color = Arena.Enemy.Bodies.Tint.of_thing(Color(Arena.Enemy.Bodies.SKINS.brute))
-	ear = Arena.mesh_box(Vector3(0.024, 0.11, 0.085), Arena.matte(skin.lightened(0.05)))
+	ear = Arena.mesh_box(FLAP, Arena.matte(skin.lerp(Color("b8564e"), 0.45)))
+	other = Arena.mesh_box(FLAP * beast.size, Arena.matte(skin.lerp(Color("b8564e"), 0.3)))
 	me.arena.game.add_child(ear)
+	me.arena.game.add_child(other)
 	for k in STRANDS:
 		var s := Arena.mesh_box(Vector3(0.011, 1.0, 0.011), Arena.matte(Color("8a1014") if k % 2 else Color("c23a34")))
 		strands.append(s)
@@ -31,7 +35,7 @@ func _init(from: RefCounted) -> void:
 func goes() -> void:
 	if ride.grip <= 0 and is_instance_valid(ear): # the ear came off, and flies with the player
 		me.arena.toss(ear, ride.going * 0.6 + Vector3.UP * 5 + me.basis.x * randf_range(-2, 2), "plop")
-	for m: Node3D in [ear] + strands:
+	for m: Node3D in [ear, other] + strands:
 		if is_instance_valid(m):
 			m.queue_free()
 	ride = null # or ride and saddle keep each other for ever
@@ -53,7 +57,7 @@ func fist() -> Transform3D:
 	return me.limbs.clenched(at, into)
 
 func grips() -> Vector3:
-	return root().origin + beast.global_basis * (Vector3(-0.05, 0.015, 0.045) + pull.at)
+	return root().origin + beast.global_basis * (Vector3(lerpf(-0.13, -0.08, beast.wild), 0.03, 0.05) + pull.at)
 
 func show_at(delta: float) -> void:
 	snapped += delta
@@ -68,7 +72,8 @@ func show_at(delta: float) -> void:
 	var long := maxf(start.distance_to(hand), 0.03)
 	var up: Vector3 = from.basis.y
 	ear.global_transform = Transform3D(basis_along(out, up), start + out * long * 0.5)
-	ear.scale = Vector3(1, 1, long / 0.085 * 1.25)
+	ear.scale = Vector3(1, 1, long / FLAP.z * 1.1)
+	other.global_transform = from * Transform3D(Basis(Vector3.UP, 0.75 + 0.25 * sin(ride.since * 5) * low), Vector3(-2 * EAR.x + 0.03, 0.02, 0.03) * beast.size)
 	for k in STRANDS:
 		var s := strands[k]
 		s.visible = k < left and torn > 0.004

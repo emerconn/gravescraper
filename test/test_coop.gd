@@ -4633,6 +4633,16 @@ func amid3() -> void:
 				put("walker", a.player.position + Vector3(k % 3 - 1, 0, 3 + k / 3), 0)
 			check(a.freefall.goes(), "the floor cracks")
 			check(await until(func() -> bool: return a.freefall.how == "falls", 12), "and ONE falls")],
+		["ONE on a brute", plain(6), func() -> void:
+			var me = a.player
+			var b = put("brute", me.position - me.basis.z * 1.5, 0)
+			b.health = 5000
+			b.max_health = 5000
+			b.rotation.y = me.rotation.y
+			me.grabs.Ride.new(me, b)
+			await wait(0.9)
+			check(me.holds.has("ride"), "ONE sits on the brute")
+			me.set_physics_process(false)], # and the brute stands still while both games are compared
 		["the Climber's lightning", 10, func() -> void:
 			a.boss_due = false
 			a.spawn_enemy("climber")
@@ -4742,6 +4752,10 @@ func friends_join(scenes: Array) -> void:
 		if name == "the floor breaks": # the friend came in the middle of the fall, and waits on the floor below
 			check(await until(func() -> bool: return a.freefall.how == "" and a.level.visible, 26), "everybody is on the same floor")
 			await wait(1.5)
+		if name == "ONE on a brute" and who == 1:
+			var b = of_kind("brute")[0]
+			var off: Vector3 = a.coop.mates.values()[0].parts[-1].global_position - b.position
+			check(b.ridden == 0 and off.y > 1.3 and Vector2(off.x, off.z).length() < 1.6, "a player who comes then sees the friend on the brute's back (%s)" % off)
 		await all_at("in " + name)
 		await wait(0.2)
 		var sees := {}
@@ -4760,6 +4774,7 @@ func friends_join(scenes: Array) -> void:
 					least = off
 			check(least.is_empty(), "%s: a player who comes then has all of the event%s" % [name, "".join(least)])
 			print("     ", str(sees).left(700))
+			a.player.set_physics_process(true)
 		if name == "the first breath": # which has never been wrong but on this floor
 			if who == 1:
 				a.rush.bell.struck(a.rush.bell.middle(), Vector3.RIGHT)

@@ -37,6 +37,7 @@ To try: `saddle` in the console, then F.
 
 ## The grip
 
+- **Both ears are bigger than a brute's** (`FLAP`), and the fist hauls the left ear a hand's breadth out from the head: before, the fist covered the ear, and the player saw a bald block.
 - **The ear is the grip** (`grip`, `tears`): seven strands, in the player's fist and on the display. No bar and no number.
 - **What costs grip** is in `COSTS`. Ducking under the arm gives some back, and the brute hits the brute's own skull.
 - **C is right from the moment the tag says so** (`FIST.tells`): the duck lasts as long as the arm still needs. Ducking early is too early.
@@ -44,8 +45,10 @@ To try: `saddle` in the console, then F.
 
 ## Off again
 
-- **SPACE** at any time. Near the edge the player jumps back onto the floor, and the brute runs on alone (`alone`, `runs_on`).
+- **SPACE** at any time. Near the edge, and always once the tag says so (`runs_out`), the player jumps back onto the floor, and the brute runs on alone (`alone`, `runs_on`). `over` is true by then, so `moves` must not stop there: for a day the brute ran on the spot, and only a jump in the very last moment sent the brute over.
 - **`tips`** is the last moment: the brute has broken the parapet and hangs over the edge for `TIPS` seconds. After that the player falls with the brute like after any fall (`goes_with`), and the zipline hook helps.
+- **While the brute hangs there the player sits out over the parapet.** Whatever ends the ride in that moment (ice, a shot, a brute that is gone, a KABOOM) ends with a hand on the stone, the fall, or a place on the floor (`falls_off`). Before, the player fell down through nothing, twelve metres deep. A dead brute takes the player along (`goes_with`).
+- **Nothing deferred may live in the ride:** a call put off with `call_deferred` doesn't keep a RefCounted alive, and the ride is freed as soon as the ride is over. So `falls_off` is static and gets everything with the call. The saddle lets go of the ride (`goes`), or both stay in memory for ever.
 - **A dead brute slides on** with the player on the back (`slides`). A brute blown to pieces doesn't, and the player jumps.
 - **Whatever is stronger in `holds.gd`** ends the ride: a parasite, a KABOOM, a friend's gravity gun, the last blow. So do ice, current, a lost leg, another floor, and a friend who takes the brute over.
 - **Nobody rides a brute that a friend rides** (`ridden`), and no brute lets anybody up again within `AGAIN` seconds.
@@ -53,4 +56,5 @@ To try: `saddle` in the console, then F.
 ## Friends
 
 - **Hardly anything is sent for the ride alone:** the brute belongs to the rider's machine, the pose goes over the line as for every enemy, and the friend's body copies the rider's body. Only the piece of parapet has a message (`ramming`).
-- **Who sits there** is the second byte of `shows` in `brute.gd` (`ridden`). With that number `mate.gd` puts the friend onto the brute (`mount`, `seat`): the poses of brute and friend arrive apart, and the friend sat in the air, 1.6 m behind the brute.
+- **Who sits there** is the second byte of `shows` in `brute.gd` (`ridden`). With that number `mate.gd` puts the friend onto the brute (`mount`, `seat`): the poses of brute and friend arrive apart, and the friend sat in the air, 1.6 m behind the brute. A rider who has jumped off doesn't count (`over`), or friends see the rider run over the edge with the brute.
+- **A friend who comes in the middle** of a ride sees the rider too, and the gap in the parapet: a line in `amid3` tests that.
