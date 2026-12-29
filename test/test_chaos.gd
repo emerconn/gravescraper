@@ -973,16 +973,17 @@ class Holder extends RefCounted:
 const FROM := Vector3(18, 0, 20)
 var box: Node3D
 var suit: Node3D
+var smith: Node3D
 
 # Every one of holds.gd, each in a new game, and then everything that can come between: another one, or one of EVENTS.
-const EVENTS := ["dies", "falls dead", "floor", "back", "cleared", "climbs on", "kaboom", "pause", "slain", "tips", "crane", "throw", "edge", "quits", "rung", "game over", "nothing"]
+const EVENTS := ["dies", "falls dead", "floor", "back", "cleared", "climbs on", "kaboom", "pause", "slain", "tips", "crane", "throw", "edge", "quits", "rung", "game over", "lightning", "doorway", "nothing"]
 
 func pairs(part: int, parts: int) -> void:
 	who = part
 	seed(part)
 	r.seed = part
 	var all := []
-	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors"]
+	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench"]
 	for x: String in firsts:
 		for y: String in firsts + EVENTS:
 			if x != y:
@@ -1057,6 +1058,7 @@ func bare_game() -> void:
 	a.alive = 50
 	box = null
 	suit = null
+	smith = null
 	you_there()
 	a.cash = 5000
 	p.guns.assign([a.Guns.make(["pistol", "smg", "sawed_off", "rifle", "bow", "minigun", "revolver", "crossbow"][r.randi() % 8], r.randi() % 3), a.Guns.make("pistol")])
@@ -1246,6 +1248,19 @@ func into(what: String) -> void:
 							p.reach.dark.breath = 0.2
 				Input.action_release("use")
 				await steps(10)
+		"bench": # the gun lies on the gunsmith's bench, and a part is on the way
+			if not is_instance_valid(smith) or smith.get_parent() != a.level:
+				smith = a.yard.stand("bench", "", a.level.to_local(ahead(1.55)), p.rotation.y, 0.0)
+				await steps(70)
+			if p.holds.can_you(p.Holds.USE) and a.shop == smith:
+				await tap_key("use")
+				await steps(45)
+				for k in 12:
+					if not p.holds.has("bench") or p.holds.on.bench.job:
+						break
+					turn_to(smith.to_global(Vector3(r.randf_range(-0.8, 0.8), r.randf_range(1.4, 2.3), 0)))
+					await steps(3)
+					await tap_key("use")
 		"axe":
 			var laid_axe = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO)
 			if p.holds.can_you(p.Holds.USE):
@@ -1371,6 +1386,18 @@ func happens(what: String) -> void:
 			await steps(60)
 			a.crane.gives(0)
 			await steps(200)
+		"lightning": # out of the Climber's antenna, into the floor under the player
+			order("bolt climber")
+			await steps(420)
+		"doorway": # and the walls around the player
+			order("floor 4")
+			a.timer = INF
+			a.to_spawn = 0
+			a.alive += 50
+			order("go door")
+			for k in 4:
+				a.explode(p.position + Vector3(r.randf_range(-2, 2), 1.5, r.randf_range(-2, 2)), 4)
+				await steps(12)
 		"throw": order("throw")
 		"edge": order("edge")
 		"rung":
