@@ -71,7 +71,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **`earn` in `arena.gd`** adds to both `cash` (spent) and `score` (kept). There are no bonuses, neither for a floor nor for throwing an enemy off, and no number on the display that says so (issue #38: the reward is what the player sees happen).
 - **What a kill pays** (`per_head` in `arena.gd`: use `per_head` for whatever is paid for a kill): on the first floors there are more enemies than there would be without tides, so each enemy pays less.
 - **From floor `RICH` on** each enemy pays less as the enemies become more, so a floor earns the player about one purchase, on 6 as on 16. Otherwise the player has far too much money up there.
-- **What a coffin has promised** (`EVICTION` in `enemy.gd`) is paid in full, once for each body, and not for the enemies who go when a corner of the crane's floor drops.
+- **What a coffin has promised** (`EVICTION` in `enemy.gd`) is paid in full, once for each body, not for enemies worth nothing, and not for the enemies who go when a corner of the crane's floor drops.
 - **A floor with a job stops paying** once as many enemies are dead as the floor would have had ([goals](goals.md)).
 - **An enemy that the mystery box wakes is worth nothing** (`worthless`).
 - **Clearing a floor** also gives back half of each gun's spare ammo.

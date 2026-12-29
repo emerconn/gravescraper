@@ -1049,13 +1049,13 @@ func reward() -> void:
 	var falls := func(back: bool) -> int:
 		a.cash = 0
 		var e = dummy(a, Vector3(18, 0, 7))
-		e.points = 0
+		e.points = 1 # which is rounded away here, so only the bonus counts. An enemy worth nothing gets no bonus either
 		e.came_back = back
 		e.launch(Vector3.BACK, 1)
 		for b in e.parts:
 			b.global_position.y -= 20
 		await frames(3)
-		return a.cash
+		return snappedi(a.cash, 10)
 	check(await falls.call(false) == 150 and await falls.call(true) == 0, "EVICTION BONUS pays once for each enemy, not again when the enemy has climbed back")
 	# The enemies the box wakes
 	a.wave = 6
