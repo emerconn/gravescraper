@@ -5,8 +5,8 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Horde := preload("res://game/horde.gd")
-const SETS := [ # [which of the horde's sets has the numbers of the bodies, how many of each kind, from how deep in the mass, to how deep]. The last set crawls down the front of the tower, head first
-	[1, 130, 0.0, 6.0], [2, 520, 4.0, 30.0], [0, 26, 0.0, 0.0]]
+const SETS := [ # [which of the horde's sets has the numbers of the bodies, how many of each kind, from how deep in the mass, to how deep].
+	[1, 130, 0.0, 6.0], [2, 520, 4.0, 30.0]]
 const HOLES := 6 # blasts and shots at the same time
 const LOOK := """
 shader_type spatial;
@@ -19,7 +19,6 @@ uniform vec2 deep = vec2(0.0, 20.0); // where this set of bodies runs, from the 
 uniform float back = 46.0; // the storey ends here
 uniform vec2 wide = vec2(3.7, 16.5); // half of the width at the wreckage, and further in
 uniform float press = 0.0; // how wild the mass is, 0-1
-uniform vec3 front_wall = vec3(0.0); // how high up on the front of the tower the bodies come out, how high the mouth is, and half of the width. 0: no wall
 uniform float gone = -1.0; // seconds since the bridge tore off
 uniform vec4 holes[6]; // where on the bridge (x, z), how far, seconds ago (less than 0 for none)
 varying vec3 dye;
@@ -71,12 +70,6 @@ void vertex() {
 	if (part == 3 || part == 5) { // most reach out for the player, some let the arms swing
 		float high = q.y > 0.35 ? 1.25 + 0.55 * w.z + 0.3 * tw + held * (0.6 + 0.5 * a) : 0.5 * a;
 		turn = rz(side * (0.12 + 0.3 * w.x)) * rx(high); v = turn * v + AT[part]; n = turn * n; part = 0; }
-	if (front_wall.x > 0.0 && part != 0 && part != 6) { // hand over hand
-		turn = part == 3 || part == 5 ? rz(side * mix(0.5, 0.15, 0.5 + 0.5 * a)) * rx(mix(1.9, 2.9, 0.5 + 0.5 * a)) : rz(side * 0.35) * rx(0.5 - 0.5 * a);
-		v = turn * VERTEX + AT[part]; n = turn * NORMAL;
-		if (UV.x > 6.5) { mat3 low = rx(part == 2 || part == 4 ? -0.9 - 0.5 * a : 0.5); v = turn * (low * VERTEX + AT[int(UV.x + 0.5)]) + AT[part]; n = turn * low * NORMAL; }
-		part = part == 2 || part == 4 ? 6 : 0;
-	}
 	if (part == 2 || part == 4) { turn = rx(0.62 * a + 0.1); v = turn * v + AT[part]; n = turn * n; part = 6; }
 	if (part == 0) { turn = rx(-0.25 - 0.2 * r.z) * rz(0.14 * s); v = turn * v + AT[0]; n = turn * n; }
 	v += AT[6] + vec3(0.0, 0.05 * abs(cos(body_t)), 0.0);
@@ -95,21 +88,6 @@ void vertex() {
 		at += up * (0.9 + 1.5 * w.x * falls - 4.9 * falls * falls) + level_in * (w.y - 0.6) * 5.0 * falls;
 		if (falls > 5.0) { size = 0.0; }
 	}
-	if (front_wall.x > 0.0) { // out of the windows, down the front, and into the mouth from above
-		float on = clamp(went * 1.12, 0.0, 1.0), high = mix(front_wall.y, front_wall.x * (0.45 + 0.55 * q.x), on);
-		float aside = (q.y * 2.0 - 1.0) * mix(wide.x * 0.95, front_wall.z, smoothstep(0.0, 0.75, on));
-		float in_ = smoothstep(0.07, 0.0, on);
-		mat3 down_ = mat3(world[0], -world[1], -world[2]) * rz((w.x - 0.5) * 0.9 + 0.16 * s) * rx(-0.12 + 1.2 * in_);
-		lies = down_;
-		v.y -= 0.7;
-		size = (0.94 + 0.2 * r.x) * step(went, 0.985) * step(0.004, went) * step(front, deep.y + 26.0);
-		at = (place * vec4(aside, high, -0.34 + 1.4 * in_ + 0.03 * s, 1.0)).xyz;
-		if (falls > 0.0) {
-			lies = lies * rx((w.x - 0.5) * 7.0 * falls) * ry((w.y - 0.5) * 7.0 * falls);
-			at += -level_in * falls * (0.8 + 2.0 * w.x) - up * 4.9 * falls * falls;
-			if (falls > 5.0) { size = 0.0; }
-		}
-	}
 	vec3 to = at + lies * (v * size);
 	VERTEX = (VIEW_MATRIX * vec4(to, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (lies * n));
@@ -119,7 +97,6 @@ void vertex() {
 	vec3 faces = lies * n; // fires burn behind the mass, and little light comes in from the player's floor
 	float flicker = 0.75 + 0.25 * sin(now * 9.0 + sin(now * 5.3) * 2.0);
 	glow = vec3(1.5, 0.55, 0.16) * flicker * (0.16 + pow(max(dot(faces, normalize(level_in + up * 0.7)), 0.0), 1.5)) * (0.5 + smoothstep(0.0, 9.0, down)) + vec3(0.42, 0.3, 0.2) * max(dot(faces, -level_in), 0.0);
-	if (front_wall.x > 0.0) { glow = vec3(0.4, 0.46, 0.55) * (0.45 + 0.55 * max(dot(faces, up), 0.0)) + vec3(0.7, 0.26, 0.08) * max(faces.y, 0.0) * flicker; }
 }
 void fragment() {
 	ALBEDO = to_light(dye);
@@ -152,8 +129,7 @@ func build() -> void:
 		return
 	for s: Array in SETS:
 		var mat := looking()
-		mat.set_shader_parameter("deep", Vector2(s[2], s[3]) if s[3] else Vector2(0, 18))
-		mat.set_shader_parameter("front_wall", Vector3(bridge.look.CROWN - 2, bridge.look.HIGH + 0.3, 14) if not s[3] else Vector3.ZERO)
+		mat.set_shader_parameter("deep", Vector2(s[2], s[3]))
 		look.append(mat)
 		for k in Horde.KINDS.size():
 			var copies := MultiMesh.new()
