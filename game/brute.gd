@@ -105,7 +105,7 @@ func set_layers() -> void:
 		collision_layer = Arena.DEAD if not parts else 0
 
 func shows() -> Array:
-	return [int(wild > 0.5), arena.coop.net.me + 1 if rider else 0]
+	return [int(wild > 0.5), arena.coop.net.me + 1 if rider and not rider.over else 0]
 
 func show_as(a: int, b: int, delta: float) -> void:
 	if kind == "brute":

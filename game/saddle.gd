@@ -34,6 +34,7 @@ func goes() -> void:
 	for m: Node3D in [ear] + strands:
 		if is_instance_valid(m):
 			m.queue_free()
+	ride = null # or ride and saddle keep each other for ever
 
 func head() -> Vector3:
 	return beast.pieces[1].mesh.global_position if is_instance_valid(beast) and beast.pieces.size() > 1 else me.camera.global_position

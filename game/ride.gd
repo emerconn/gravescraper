@@ -250,8 +250,10 @@ func catches(damage: int, _from: Vector3) -> bool:
 # Something stronger has the player, a friend took the brute, or the ride is over. dropped: false when the brute goes limp (ragdoll.gd), and the player goes down with a dead brute.
 func let_go(dropped := true) -> void:
 	if over:
+		if how == "alone": # the brute died on the way to the edge
+			frees()
 		return
-	if not dropped and how in ["climbs", "rides"] and is_instance_valid(beast) and beast.health <= 0:
+	if not dropped and how in ["climbs", "rides", "tips"] and is_instance_valid(beast) and beast.health <= 0:
 		frees()
 		how = "slides"
 		t = 0.0
@@ -265,6 +267,18 @@ func let_go(dropped := true) -> void:
 	saddle.goes()
 	if how != "alone":
 		frees()
+		falls_off.bind(me, level, place.origin - (rim.off * 0.4 if rim else Vector3.ZERO), not rim.is_empty()).call_deferred() # with everything the ride knows, because the ride may be freed by then
+
+# Something ended the ride while the player sat out over the parapet: the player goes past the edge with a hand for the stone, and never down through nothing.
+# inside: where the player stands on the floor instead. tipped: whether the brute already hung over the edge. Player and floor may be freed by then, so both are a Variant.
+static func falls_off(me: Variant, on: Variant, inside: Vector3, tipped: bool) -> void:
+	if not is_instance_valid(me) or not is_instance_valid(on) or not me.is_inside_tree() or me.arena.level != on or me.arena.over or me.suit or me.flight.how or me.edge.how or me.last.how:
+		return
+	var out: bool = not me.arena.is_roof(me.position)
+	if out and me.flight.begins("leaps"):
+		return
+	if out or tipped: # something stronger has the player, and keeps the player on the floor
+		me.position = inside + Vector3.UP * 0.05
 
 # The brute is only a brute again.
 func frees() -> void:
@@ -316,6 +330,9 @@ func carries(delta: float) -> void:
 	if how == "slides":
 		if t <= delta:
 			goes_down()
+			if rim: # dead in the last moment, half over the edge
+				goes_with()
+				return
 		slides(delta)
 		return
 	if beast.parts or beast.crawling or beast.toppling > 0 or beast.frozen > 0 or beast.volts or arena.lean.far > SLOPE or beast.position.y < level.position.y - 1.5 and not arena.rig: # nothing to ride any more
@@ -529,11 +546,14 @@ func runs_on(delta: float) -> void:
 func sends_over(e: Dictionary) -> void:
 	var b := beast
 	frees()
+	if not is_instance_valid(b):
+		return
 	arena.play_for_all("teeter", b.position + Vector3.UP * 2)
 	arena.play_for_all("roar", b.position + Vector3.UP * 2, 0.72)
-	b.over = e.off
-	b.teeter = 0.1
-	b.launch(e.off, 20)
+	if not b.parts:
+		b.over = e.off
+		b.teeter = 0.1
+		b.launch(e.off, 20)
 	b.shove(e.off * 6.5 + Vector3.UP * (3.0 if e.high < 0.6 else 5.5))
 
 # --- The run ---
@@ -580,7 +600,7 @@ func moves(fast: float, turns: float, delta: float) -> void:
 	going = forward() * move_toward(along, fast, PACE.gains * delta * (1.0 if along < fast else 1.6)) + aside.move_toward(Vector3.ZERO, TURNS.slides * delta)
 	going.y = 0
 	bursts()
-	if gone():
+	if gone() and how != "alone":
 		return
 	if arena.rig and absf(b.position.y - level.position.y) > 1:
 		going = arena.rig.keeps_on(b, going)
