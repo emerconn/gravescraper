@@ -812,6 +812,7 @@ func lightning_from(a, p) -> void:
 		else:
 			check(p.health == 1000 - b.Antenna.HURTS and a.shock.tingles > 0, "a player who stays gets hurt (%d)" % p.health)
 		check(await until(func() -> bool: return b.act == "hangs", 3), "and the climber goes on")
+	b.rest = INF # or the climber draws the next lightning before the current of this lightning is gone
 	check(await until(func() -> bool: return a.shock.fields.is_empty() and a.shock.arcs <= 0 and not a.shock.visible, 9), "and then nothing of the current is left")
 	# Under steel the lightning comes out of the steel
 	b = await with_antenna(a, p)
