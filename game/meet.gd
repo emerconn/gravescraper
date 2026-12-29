@@ -61,6 +61,10 @@ class Post:
 		ws.poll()
 		while ws.get_available_packet_count() > 0:
 			all.append(ws.get_packet())
+			if all[-1].size() == 1: # no host is there
+				close()
+				fails()
+				return []
 		if is_open():
 			greets()
 			pause = 1000 if Time.get_ticks_msec() - from > 60000 else pause

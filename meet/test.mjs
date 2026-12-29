@@ -32,7 +32,7 @@ async function tests() {
 	const {home} = await import('data:text/javascript,' + encodeURIComponent(readFileSync(import.meta.dirname + '/worker.js', 'utf8').replace(/^import .*/m, 'class DurableObject {}')));
 	check(home('2001:db8:7:9::1') === home('2001:db8:7:9:a:b:c:d') && home('2001:db8:7:9::1') !== home('2001:db8:7:8::1') && home('192.0.2.7') === '192.0.2.7', 'all IPv6 addresses of one home count as one');
 	const here = room(), lonely = await line('guest', here);
-	check(await lonely.is(l => l.over === 4004), 'a guest without a host hears that nobody is there');
+	check(await lonely.is(l => l.got[0] === '\0'), 'a guest without a host hears that nobody is there');
 	const host = await line('host', here), first = await line('guest', here), second = await line('guest', here);
 	first.says(null, 'hello');
 	check(await host.is(l => l.got[0] === '\x01hello'), 'the host gets the letter of the first guest, with the number of the guest');
@@ -60,7 +60,7 @@ async function tests() {
 	back.ws.close();
 	await pause(online ? 2000 : 200);
 	const late = await line('guest', here);
-	check(await late.is(l => l.over === 4004), 'when the host has left, nobody is there');
+	check(await late.is(l => l.got[0] === '\0'), 'when the host has left, nobody is there');
 	check(await status('/') === 404 && await status('/host/' + here) === 404 && await status('/host/../../etc') === 404, 'a web browser gets nothing');
 	if (!online) {
 		const full = room(), h = await line('host', full), guests = [];
@@ -71,7 +71,7 @@ async function tests() {
 		check(await guests[0].is(l => l.over === 4029) && guests.slice(1).every(g => !g.over), 'of nine guests at once the first has to go');
 		check(await h.is(l => l.got.includes('\x01hi 8')), 'and the last guest gets the free number');
 		const many = await Promise.all(Array.from({length: 40}, () => line('guest', room())));
-		check(many.some(l => l.over && l.over !== 4004), 'nobody may open lines without end');
+		check(many.some(l => l.over), 'nobody may open lines without end');
 	}
 	for (const l of lines) l.ws.close();
 	check(await other.is(() => lines.every(l => l.over)), 'every line ends with a goodbye');

@@ -10,7 +10,8 @@ const PATH = /^\/(host|guest)\/([0-9a-f]{32})$/;
 const LETTER = 1024; // bytes in a letter at most
 const LETTERS = 60; // from one line in a minute
 const GUESTS = 8; // at once: when one more comes, the guest who has been here longest goes
-const NOBODY = 4004, NONSENSE = 4002, TOO_MUCH = 4029, REPLACED = 4000; // why a line ends
+const NOBODY = new Uint8Array(1); // the answer to a guest without a host, who then hangs up. When the room hangs up first, Cloudflare counts the visit as an error
+const NONSENSE = 4002, TOO_MUCH = 4029, REPLACED = 4000; // why a line ends
 
 // The home behind an address: with IPv6 one home has more addresses than anybody can count.
 export function home(address) {
@@ -68,8 +69,8 @@ export class Room extends DurableObject {
 		from.serializeAttachment({...me, letters: ++me.letters});
 		if (me.letters > LETTERS) return this.ends(from, TOO_MUCH);
 		if (typeof letter === 'string' || letter.byteLength < 2 || letter.byteLength > LETTER) return this.ends(from, NONSENSE);
-		if (me.id && !this.host()) return this.ends(from, NOBODY); // not before the first letter: Cloudflare counts a line on which the game never wrote as an error
-		if (letter.byteLength === 2) return; // so each game says hello at once
+		if (me.id && !this.host()) return from.send(NOBODY);
+		if (letter.byteLength === 2) return; // hello: each game writes that at once, because Cloudflare counts a line on which the game never wrote as an error, too
 		const bytes = new Uint8Array(letter);
 		if (me.id) return this.host().send(new Uint8Array([me.id, ...bytes]));
 		this.lines('guest').find(g => g.id === bytes[0])?.line.send(bytes.slice(1));
