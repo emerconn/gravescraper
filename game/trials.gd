@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "Crush the can", "god;money 90000;floor 2;clear;wait 4;go soda", 0, "F at the soda machine. After the last gulp both gloves crush the can, and the left hand tosses the flat can. A shot or V cuts that short. Long enough, or too long?"],
 	[84, "TODAY", "The fallen skyscraper", "god;ammo;give rifle;give sawed 1;bridge", 2480, "Look at the tower next door. Hold the bridge for 90 seconds, or run in and shoot the three burning gas pipes. Then get out of there."],
 	[84, "TODAY", "Ride the brute", "god;ammo;give revolver;floor 1;calm;go 9 14 0;spawn walker 14;wait 3;saddle", 0, "F climbs up. A and D pull the ears, W runs, V hits the skull, C ducks the hand. Run over the crowd, through walls, and jump off with SPACE before the edge."],
 	[84, "TODAY", "The floor breaks away", "god;ammo;floor 13;give smg 1;spawn walker 7;spawn runner 3;wait 2;freefall", 0, "The floor cracks, and five seconds later everybody falls. WASD steers, V kicks a zombie off, F and SPACE use the slabs. Get something under your boots before the roof comes."],

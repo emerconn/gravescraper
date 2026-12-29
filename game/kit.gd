@@ -45,7 +45,7 @@ var arena: Node3D
 var have: Array[String] = ["", ""]
 var flying: Array[Node3D] = [] # what's out there, as many as you like
 var how := "" # what you're setting off, or "soda", and empty when your hands are free
-var soda := "" # which can the player is drinking, until the drink is down
+var soda := "" # which can the player is drinking
 var t := 0.0
 var pulls := INF # seconds the player's hand has been in the soda machine (soda.gd)
 var stood := Transform3D() # and where the can stood
@@ -134,7 +134,9 @@ func take_up(what: String, thing: Node3D) -> void:
 func cancel() -> void:
 	if how == "":
 		return
-	Soda.give(self)
+	if how == "soda":
+		Soda.give(self)
+		Soda.throws(self)
 	if how == "cord" and is_instance_valid(cord[0]):
 		var handle: Node3D = cord[0].rigs[cord[1]].get_node_or_null("handle")
 		if handle:

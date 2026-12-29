@@ -5433,8 +5433,19 @@ func gore() -> void:
 			check(p.kit.prop.global_position.distance_to(shelf) < 0.02 and not sodas.cans[0].visible and sodas.cans[1].visible, "the can the hand reaches for is the can on the shelf, and there is no second one (%.2f m off)" % p.kit.prop.global_position.distance_to(shelf))
 			await frames(30)
 			check(p.grabbing[1].global_position.distance_to(p.kit.prop.global_position) < 0.2 or p.grabbing[0].global_position.distance_to(p.kit.prop.global_position) < 0.2, "and a hand pulls the can out")
-			await frames(155)
+			while p.kit.t < 2.24: # the can has given way twice
+				await frames(1)
+			var can: MeshInstance3D = p.kit.prop
+			var ends: Vector3 = can.basis.orthonormalized() * Vector3(0, a.Shop.Soda.long(p.kit.t) / 2 + 0.017, 0)
+			check(can.mesh.get_aabb().size.y < 0.075 and p.grabbing.all(func(h): return h.get_node("busy").visible and minf(h.position.distance_to(can.position + ends), h.position.distance_to(can.position - ends)) < 0.02), "both palms press the can together from the two ends (%.0f mm long)" % (can.mesh.get_aabb().size.y * 1000))
+			await frames(56)
 			check(p.perks == ["skull"] and p.max_health == 175 and p.health == 175 and not p.hands_full() and p.grabbing.is_empty(), "three gulps later the soda works, and the player's hands are free")
+			var flat_cans := func() -> Array: return get_nodes_in_group("gibs").filter(func(b): return b is RigidBody3D and a.Shop.Soda.made.values().has(b.get_child(1).mesh))
+			await frames(120)
+			var litter: Array = flat_cans.call()
+			check(litter.size() == 1 and litter[0].position.y - p.position.y < 0.2 and litter[0].linear_velocity.length() < 1 and litter[0].get_child(1).mesh == a.Shop.Soda.look("skull", 3), "and the flat can lies on the floor %s" % [litter.map(func(b): return [b.position, b.linear_velocity.length()])])
+			await frames(60 * 9)
+			check(flat_cans.call().is_empty(), "until the can is cleared away like other litter")
 			sodas.use()
 			check(a.cash == 3500, "one of each is enough")
 			p.rotation.y = sodas.global_rotation.y - 0.4
@@ -5443,6 +5454,17 @@ func gore() -> void:
 			await frames(20)
 			p.kit.cancel()
 			check(p.perks == ["skull", "grip"] and a.cash == 500, "whatever stops you, you get what you paid for")
+			p.kit.drink("feet")
+			while p.kit.t < 2.05:
+				await frames(1)
+			p.loadout.fill(p.weapon())
+			var rounds: int = p.weapon().ammo
+			Input.action_press("shoot")
+			await frames(2)
+			check(p.kit.how == "" and "feet" in p.perks and flat_cans.call().size() == 1, "a shot cuts the toss short: the can flies as crushed as the can is by then, and the drink still counts")
+			await frames(45)
+			Input.action_release("shoot")
+			check(p.weapon().ammo < rounds, "and the shot comes as soon as the gun is up")
 			p.perks.clear()
 			p.max_health = 100
 			p.health = 100

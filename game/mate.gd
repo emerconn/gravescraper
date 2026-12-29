@@ -508,8 +508,8 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 		match which:
 			7: Kit.Quad.fold(prop, smoothstep(0.27, 0.37, into))
 			8: Kit.Dart.turn_prop(prop, 0.4 * float(into > 0.52))
-		if which >= LOOSE.size() and which < LOOSE.size() + Soda.sold().size() and into > Soda.CRUSHED:
-			prop.basis = prop.basis.scaled_local(Vector3(1.35, 0.5, 1.15))
+		if which >= LOOSE.size() and which < LOOSE.size() + Soda.sold().size():
+			prop.get_child(0).mesh = Soda.look(Soda.sold()[which - LOOSE.size()], Soda.given(into))
 
 # Which number in the list the thing out of the box has. Guns come last, each gun also as the gun is after the machine.
 static func out_of_the_box(loot: Dictionary) -> int:
@@ -575,10 +575,10 @@ func lets_fall(what: String, i: int, speed: Vector3) -> void:
 			Reach.to_pieces(arena, loose[slot], speed)
 	elif what.begins_with("can "):
 		if what.substr(4) in Soda.sold():
-			var can := Soda.can(what.substr(4))
+			var can := Soda.can(what.substr(4), clampi(i, 0, 3))
 			add_child(can)
 			can.global_position = parts[-1].global_position - global_basis.y * 0.2
-			arena.toss(can, speed, "can_drop")
+			Soda.flies(arena, can, speed)
 			can.free()
 	elif gun:
 		var part: Node3D = gun.get_node_or_null(what)

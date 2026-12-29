@@ -54,6 +54,9 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **Sodas are gone when the player dies** (`lose_sodas` in `player.gd`; the user), also if the player gets away or a friend gets the player up again. What the coffins gave stays.
 - **The player's hand takes the real can out of the machine** (the user: no copy). `use` hides the can on the shelf and gives the can's place to `kit.drink`, and `pull_out` in `soda.gd` lets the hand reach in, close round the can and pull the can out, before the drinking begins at `PULLED`.
 - **The can shrinks on the way**, because the cans on the shelf are four times as big as in the hand. A can once `taken` never comes back into that machine.
+- **Both gloves crush the empty can, then one hand tosses the can** (the user, 2026-12-29). The can lies across between two flat palms (`PRESSED`, the glove's shape `open`) and gives way three times (`BUCKLES`): each time another mesh of the same can, shorter and with more folds (`look`, `LONG`), and the palms go exactly where the ends go. All of that adds half a second to the drink.
+- **The flat can is litter like any other** (`flies`): the can spins, hops, clatters and lies there for `GIB_TIME` seconds. `cancel` in `kit.gd` throws the can too, so a can never vanishes out of the hand, and a shot, aiming, running or V after the last gulp only cancels.
+- **Friends** get `falls` with which can and how often the can has given way. Until 2026-12-29 friends never saw the can fly: `soda` in `kit.gd` was empty again after the last gulp, so nobody knew which can.
 
 ## The gun rack (gunrack.gd)
 

@@ -2338,13 +2338,15 @@ func shows() -> void:
 	await all_at("reload")
 	if who == 0:
 		p.kit.drink(a.Player.Kit.Soda.sold()[0])
-		await wait(2.6)
+		await wait(3.1)
 	else:
 		var m = a.coop.mates.values()[0]
 		check(await until(func() -> bool: return m.loose.keys().any(func(k: int) -> bool: return k >= m.LOOSE.size() and m.loose[k].visible), 5), "TWO sees the can that ONE drinks from")
 		await wait(0.4)
 		check(m.loose.has(2) and m.loose.has(3) and not m.guns[0].visible, "in both hands, with the gun put away")
 		check(await until(func() -> bool: return not m.loose.values().any(func(n) -> bool: return n.visible), 5), "until the can is empty")
+		var flat: Mesh = a.Player.Kit.Soda.look(a.Player.Kit.Soda.sold()[0], 3)
+		check(get_nodes_in_group("gibs").any(func(b) -> bool: return b is RigidBody3D and b.get_child_count() > 1 and b.get_child(1).mesh == flat), "and the crushed can flies out of the friend's hand")
 	await all_at("soda")
 
 	# What one player does to zombies, alive and dead, on the other player's screen
