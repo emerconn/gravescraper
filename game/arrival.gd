@@ -739,7 +739,7 @@ func places(mates: Dictionary) -> void:
 		if not hand or not hand.visible:
 			continue
 		var by := hold(i, Engine.get_physics_interpolation_fraction()) - hand.global_position
-		if by.length() > 25:
+		if by.length() > 90: # with a line that stops for a second the friend is 35 m behind, and hung there alone in the air
 			continue
 		mate.global_position += by
 		for part: Node3D in mate.parts + mate.guns + mate.loose.values():

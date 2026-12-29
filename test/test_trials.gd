@@ -5,7 +5,7 @@ extends "res://test/test_fps.gd"
 
 const Trials := preload("res://game/trials.gd")
 const REFUSES := ["No such", "Which", "What?", "Whose", "Who should", "Where to", "Drop what", "Not ", "There is no", "There are only", "That floor", "You haven't", "Only where", "Nothing", "This computer", "Spawn", "The enemies have heard the noise", "The horde is on the way", "No side", "No enem", "Only the player", "Clear the floor first", "Never before"] # how the console says no
-const FALLS := ["arrive", "edge", "fall", "die", "throw", "ring"] # after such a command the player stands nowhere
+const FALLS := ["lobby", "arrive", "edge", "fall", "die", "throw", "ring"] # after such a command the player stands nowhere
 
 func _initialize() -> void:
 	Trials.file = "user://trials_of_the_suite.cfg"
@@ -73,6 +73,8 @@ func begins(i: int) -> void:
 		missing.append("enemies")
 	if asked.has("ride") and not p.suit:
 		missing.append("the iron coffin")
+	if asked.has("lobby") and not (a.hud.grave and (a.hud.grave.lobby or a.arrival)):
+		missing.append("the lobby")
 	if asked.has("arrive") and not (a.arrival and a.arrival.carries()):
 		missing.append("the helicopter")
 	for line: String in of[3].split(";"): # every one: the second gun once took the place of the first

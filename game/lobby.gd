@@ -170,7 +170,7 @@ func friends() -> Array:
 # Whether this is the lobby right now: this player lies in the grave with friends, or waits for friends, and nobody climbs yet.
 func is_open() -> bool:
 	if pretends:
-		return grave.how in ["menu", "death", "out"] and arena.wave == 0 and wakes < 0
+		return grave.how in ["menu", "death", "out"] and (arena.wave == 0 or arena.over) and wakes < 0
 	return arena.coop != null and arena.coop.net.is_in() and not arena.coop.waiting and grave.landed and wakes < 0 and (grave.how == "menu" and not arena.arrival or grave.how in ["death", "out"] and grave.is_written()) and not climb_is_on()
 
 func climb_is_on() -> bool:
@@ -394,7 +394,7 @@ func show_friend(p: Plot, says: Dictionary, delta: float) -> void:
 	p.earth = says.earth
 	p.ready_now = says.ready
 	p.is_dark = says.get("silent", false)
-	p.carve([name_of(p.who)] + Epitaph.says(says.climb))
+	p.carve([name_of(p.who)] + Epitaph.says(says.climb) + ["CROWS %d" % says.tally if says.tally else ""])
 	if says.nr != b.get_meta("nr", 0):
 		b.set_meta("nr", says.nr)
 		if says.act != Sitter.IDLE:

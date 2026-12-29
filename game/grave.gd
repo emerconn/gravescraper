@@ -1130,7 +1130,12 @@ func lean(w: Dictionary, quick: float) -> void:
 		home += home.normalized() * 1.1 * (1 - w.near)
 	if lobby: # the zombies duck while the player stands up in the grave and looks at friends
 		arrives *= 1 - lobby.crowded_out()
-	e.visible = arrives > 0.02 or not lobby
+	if arrives <= 0.02 and e.visible and lobby:
+		e.hide()
+		w.ducks = true
+	elif arrives > 0.02 and w.get("ducks", false): # only a zombie that has ducked: strewn.gd hides others, to make room for bodies
+		e.show()
+		w.ducks = false
 	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
 	e.position = home + Vector3.UP * (DEEP - 0.34 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
 	e.rotation.y = atan2(home.x - middle.x, home.z - middle.z)
