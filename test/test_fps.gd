@@ -13,18 +13,10 @@ var failed := false
 # that check sounds make sounds. For the rest each sound is a second of nothing: the game plays, stops and counts the empty sound as ever.
 const HEARS := ["noises", "threads", "mech"]
 func _init() -> void:
-	process_frame.connect(lets_the_mixer_end)
 	var args := OS.get_cmdline_user_args()
 	if args and args[0] in HEARS or not get_script().resource_path.get_file().begins_with("test_"): # check_sounds.gd builds on this one, too
 		return
 	deaf()
-
-# When a sound moves, Godot 4.8 frees the sound's old volumes two frames later, and by then the mixer has to be done with the old volumes (`_mix_step`). In a test a frame takes a
-# millisecond, and on a busy machine the mixer rests for longer than that: one game in some hundred read what was no longer there, and crashed or damaged something else. Waiting here
-# until the mixer is between two rounds means that nobody can still have the old volumes.
-func lets_the_mixer_end() -> void:
-	AudioServer.lock()
-	AudioServer.unlock()
 
 func deaf() -> void:
 	var sfx = load("res://game/sfx.gd")

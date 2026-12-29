@@ -182,6 +182,10 @@ var city := City.new()
 var rush := Rush.new() # who comes when and from where
 var moon_way := Vector3.UP # towards the moon
 var heard := {} # sound: when the sound last started
+# When a sound moves, Godot 4.8 frees the sound's old volumes two frames later, and the mixer on the other thread may still be reading the old volumes (`_mix_step`): on a computer with all
+# cores busy the mixer may rest for that long, and then the game crashes. Once a frame the game waits until the mixer is between two rounds, so that nobody has old volumes any more. Not on the Mac:
+# the system there never lets the mixer rest, and the mixer would leave out a round instead of waiting.
+static var mixer_rests := OS.get_name() != "macOS"
 var lights_out := false # the tower swallowed the city, but you can still hear your attackers
 var wave := 0
 var score := 0 # only goes up
@@ -739,6 +743,9 @@ func quit() -> void:
 	get_tree().quit()
 
 func _process(delta: float) -> void:
+	if mixer_rests:
+		AudioServer.lock()
+		AudioServer.unlock()
 	Gore.deliver(1200)
 	Laid.goes_on()
 	lines.step()

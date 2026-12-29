@@ -35,7 +35,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **`SCRIPT ERROR` fails at once:** the tests go on after the error, but the real app may crash there.
 - **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker. The log also says after which check, and in which line (`GDScript backtrace`).
 - **Leak lines at the end:** a node was made and never added to the scene, or a test quit without freeing the game. `free` every such node.
-- **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) was Godot's mixer, reading volumes the engine had freed. `lets_the_mixer_end` in `test_fps.gd` waits for the mixer.
+- **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) was Godot's mixer, reading volumes the engine had freed. Since `mixer_rests` in `arena.gd` a real fault.
 
 ## Write a test
 
