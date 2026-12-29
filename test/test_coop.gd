@@ -1352,7 +1352,8 @@ func hoisted() -> void:
 		a.timer = 0
 		a.slay_all()
 	check(await until(func() -> bool: return c.mood in ["comes", "lands", "down"], 8), "when all the zombies are dead the crane brings the floor back for both")
-	check(await until(func() -> bool: return a.next != null and c.mood == "down", 16), "and the next floor comes for both")
+	check(await until(func() -> bool: return a.next != null and c.mood == "down", 26), "and the next floor comes for both")
+	check(a.mast.winch != null and a.mast.winch.is_clear(), "with the chains out of the way for both")
 	await wait(2)
 
 func leans(at: String) -> void:

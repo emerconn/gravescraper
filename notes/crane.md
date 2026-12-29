@@ -2,6 +2,7 @@
 paths:
   - "game/crane.gd"
   - "game/mast.gd"
+  - "game/winch.gd"
   - "game/crane_look.gd"
 ---
 
@@ -16,7 +17,8 @@ How the floor leans, who slides and how the player holds on is in [lean](lean.md
 | File | What the file does |
 |---|---|
 | `game/crane.gd` | The floor that hangs from a crane: what the floor weighs, the four chains, how zombies come down the chains, railings that break, what rolls and slides, being carried off and put back. |
-| `game/mast.gd` | The body of the crane, which stands in the city: the crane comes up on the floor before and goes down again on the floor after. |
+| `game/mast.gd` | The body of the crane, which stands in the city: where there is room for the crane, the arm, the cable and the drum, and on which floors the crane stands. |
+| `game/winch.gd` | What the crane does with the chains once the floor has landed: shackles burst, the winch pulls, the arm turns, and the load hangs still. |
 | `game/crane_look.gd` | What all of that is made of, box by box. |
 
 ## The rules here
@@ -53,12 +55,29 @@ How the floor leans, who slides and how the player holds on is in [lean](lean.md
 ## The way home
 
 - **Home takes a while** (`home`, `is_home`): `floor_cleared` calls `home` first, which waits for a corner that is down, and comes again once the floor has landed and the chains are out of the way. No chain goes any more then, and if the player dies nobody clears the floor.
-- **The chains go up like real chains** (`whip`; the user, 2026-12-27): once the floor is down, all four are loose ends, and while the hook rises the links stay where the links lie until the links above pull. So the lower end drags over the floor to the middle and swings away.
-- **Points of a loose end** are measured from the rigging, so `whip` takes off what the rigging has risen (`rose`).
+- **`touch_down` gives hook and chains to the winch** (`takes` in `mast.gd`), and `leave` only waits until `is_clear` says that the chains are beside the next floor, never longer than `leaves` seconds.
+
+## The crane takes the chains away (`winch.gd`)
+
+- **The user, 2026-12-29**: the chains just floated into the sky and disappeared. The floor's own script used to lift the hook 60 m, right through the arm that hung 13 m over the hook, with no cable left, and then hid everything.
+- **Nothing on the hook moves without the cable**: only the length of the cable and the turn of the arm are set, and hook, chains and lamp are worked out from there. When the crane comes for a floor, the hook also swings in with the arm and comes down on the cable (`came` in `crane.gd`).
+- **The scene**: shackles burst one after another (`OPENS`), the drum pulls (`winds`), the arm turns (`turns`), the next floor comes some 11 s after the blow, the drum lets the load down beside the tower (`DOWN`, or the next floor would hide the load from the player below), and some 23 s after the blow the load hangs still.
+- **What swings loses speed against the arm, not against the air** (`carried`): against the air a load that the arm carried at 8 m/s hung back as far as a load in a storm.
+- **How a chain moves** (`falls`): from the hook down, each piece is put back to the right distance from the piece above, once, and the piece above feels nine tenths of that. So chains never stretch, and four chains cost a tenth of what the old way (14 rounds over all pieces) did.
+- **At rest nothing runs** (`rests`): both `_process` and `_physics_process` are off, and `mast.gd` sets no place twice, because even the same place again makes every lamp in reach draw all shadows.
+- **The arm hangs as high as the chains are long** (`high`): some 20 m over the hook, or the ends of the chains would not come clear of the lamp posts.
+- **The load goes with the crane, and the crane belongs to no floor**: the crane stays on the floors after (`still_up`, `LASTS`) until a floor could come down on mast, arm or chains, a boss comes, or another crane is needed.
+- **A friend who comes late**, and a player from the console, get the load at rest (`put_at_rest`).
+
+## Where the crane stands (`plan` in `mast.gd`)
+
+- **Every floor reaches out to another side**, up to 48 m from the middle, and the mast at one fixed place went right through some floors. So the crane stands on the right or on the left, and the arm turns either way, wherever mast and chains are clear of the floors before and after, whichever of the two floors the player takes.
+- **Always on the side of the cemetery**: on the other side the floor would hang in a skyscraper.
+- **From floor 20 on floors are so big** that now and then there is no such place. Then the crane stands as clear as possible of the crane's floor, and goes down early.
 
 ## With friends
 
-- **The player who leads** says how the floor leans (`lean`) and when a chain goes (`chain_goes`). Each machine works out everything after that alone.
+- **The player who leads** says how the floor leans (`lean`) and when a chain goes (`chain_goes`). Each machine works out everything after that alone, also what the winch does, with the same dice.
 - **What slides hurts** only the zombies that hunt that machine's player, and only such zombies come down the chains.
 - **A drop is everybody's** (`FELL` in `coop.gd`, `SUMS`): one player is the bait and another shoots, so each player counts and is paid for all the zombies who went, a moment after the drop is over, when all the falls have been reported.
 

@@ -20,7 +20,6 @@ const Look := preload("res://game/crane_look.gd")
 const Mast := preload("res://game/mast.gd")
 const HOOK := Mast.HOOK # how high over the floor the hook hangs. The floor leans about this point
 const LIFTS := 8.0 # how far up the crane takes the floor
-const MAST := Mast.STANDS # from the middle of the tower
 const KG := {brute = 300, gargoyle = 250, crow = 3, leech = 6, floater = 25, host = 100}
 const PERSON := 80.0
 const YOU := 90.0
@@ -45,7 +44,7 @@ const BURSTS := 300.0 # kilos times metres a second that a railing takes
 const SHEET := 0.23 # how high each of the five strips of a tarpaulin is
 const LET_GO := 9 # piles of girders in one drop
 const LONG := 130.0 # how far the player sees enemies fall
-const TIMES := {waits = 3.6, up = 2.6, out = 8.5, back = 4.4, down = 1.2, slack = 1.1, leaves = 6.4}
+const TIMES := {waits = 3.6, up = 2.6, out = 8.5, back = 4.4, down = 1.2, leaves = 20.0} # leaves: at the very most
 const ROADS := {chain = 0.55, arm = 0.17} # how many come down a chain, and how many are dropped on you from the arm. The rest hung under the floor all along, and come up through the hatches
 const DOWN := {walker = 5.4, runner = 8.5, spitter = 5.4, host = 4.8} # metres a second, down a chain
 const FROM := 27.0 # how high over the floor a zombie is let go
@@ -87,8 +86,9 @@ var gone_down := 0 # who
 var tarps: Array[Dictionary] = []
 # What you see
 var out_there := Node3D.new() # what stands in the city: the top of the tower
-var mast: Node3D # and the crane
-var came := 0.0 # 0-1, how far the hook has come down, over the next floor
+var mast: Mast # and the crane
+var stands := Vector3.ZERO # where the crane stands, from the middle of the tower
+var came := 0.0 # 0-1, how far the hook has come over to the next floor and down
 var bed := Node3D.new()
 var rigging := Node3D.new() # what hangs: hook and chains
 var lamp := Node3D.new()
@@ -114,6 +114,7 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, look: Dictionary, 
 	var cells := Floors.area(arena.tower_seed, number).grow(-1)
 	deck = Rect2(cells.position * Arena.CELL, cells.size * Arena.CELL)
 	middle = Vector3(deck.get_center().x, 0, deck.get_center().y)
+	stands = Mast.plan(arena.tower_seed, number).at
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/crane" % [arena.tower_seed, number])
 	var first := rng.randi() % 2
@@ -171,7 +172,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 		var line := ring - foot
 		node.transform = Transform3D(Basis.looking_at(-line, Vector3.UP), foot)
 		rigging.add_child(node)
-		Look.draw(node, Look.chain(line.length(), yours))
+		Look.draw(node, Look.chain(line.length(), yours) + Look.shackle())
 		var heat: Arena.Paint
 		if yours: # the chain gets hotter with every hit
 			heat = Arena.glow(Look.HOT, 0.55).duplicate()
@@ -527,9 +528,9 @@ func creak(delta: float) -> void:
 
 # Where the crane has the floor, from where the floor belongs.
 func place_of(out_now: float, up_now: float) -> Vector3:
-	var from := Vector3(-MAST.x, 0, -MAST.z)
+	var from := Vector3(-stands.x, 0, -stands.z)
 	var angle := Vector2(from.x, from.z).angle_to(Vector2(from.x, -from.z))
-	return MAST + from.rotated(Vector3.UP, -angle * out_now) + Vector3.UP * LIFTS * up_now
+	return stands + from.rotated(Vector3.UP, -angle * out_now) + Vector3.UP * LIFTS * up_now
 
 func lift_off() -> void:
 	mood = "goes"
@@ -560,12 +561,21 @@ func touch_down() -> void:
 	arena.lean.to(Vector3.ZERO, 0, 260.0, 30.0) # whatever was left of the lean goes with the blow
 	for c in chains:
 		c.body.collision_layer = 0
-		if c.state != "gone":
-			c.state = "gone"
-			if not c.yours: # the plates fall off
-				var plates := Look.armour(6.5).slice(0, 12).map(func(b: Array) -> Array: return [c.node.transform * b[0], b[1], b[2]])
-				arena.only_here(arena.breaks.crumble.bind(plates, c.at + c.line.normalized() * 2, -c.way * 0.3, get_parent().position.y))
-			whips.append(loose_end(c, 0.0))
+		c.state = "gone"
+		c.jig = 1.0
+	if not is_instance_valid(mast):
+		mast = Mast.of(arena, number)
+		mast.up = 1.0
+		mast._process(0.0)
+	mast.way = atan2(mast.arm.position.x - middle.x, mast.arm.position.z - middle.z)
+	mast.aside = 0.0
+	mast.reach = Vector2(mast.arm.position.x - middle.x, mast.arm.position.z - middle.z).length()
+	mast.turns_to(mast.way)
+	mast.hangs_down(mast.arm.position.y - Arena.floor_y(number) - HOOK - Mast.BLOCK)
+	mast.takes(self) # hook and chains are the winch's from now on (winch.gd)
+	for n: Node3D in rigging.get_children() + [lamp, wire]: # and here only the chains stay that still hold
+		n.visible = chains.any(func(c: Dictionary) -> bool: return c.node == n) and n.visible
+	whips.clear()
 	var me: CharacterBody3D = arena.player
 	me.shake = 2.0
 	me.body.speed += Vector3(0, -3.0, 0)
@@ -590,31 +600,24 @@ func touch_down() -> void:
 			dust.damping = 4
 			dust.shrinks = true
 
-# The chains fall slack and are drawn up, and only then there's room for the next floor. Then the arm swings away.
+# A shackle has burst open, and the chain is the winch's (winch.gd).
+func lets_go_of(k: int) -> void:
+	var c := chains[k]
+	c.node.hide()
+	if not c.yours: # the plates fall off
+		var plates := Look.armour(6.5).slice(0, 12).map(func(b: Array) -> Array: return [c.node.transform * b[0], b[1], b[2]])
+		arena.only_here(arena.breaks.crumble.bind(plates, c.at + c.line.normalized() * 2, -c.way * 0.3, get_parent().position.y))
+
+# The winch and the arm take the chains away, and only then there's room for the next floor.
 func leave() -> void:
 	if mood == "down":
 		return
 	if t > 0.5 and not arena.lean.is_level():
 		arena.lean.reset()
-	var gone := clampf((t - TIMES.slack) / (TIMES.leaves - TIMES.slack), 0, 1)
-	rigging.position.y = pow(gone, 2.3) * 60 # slowly at first, so the player sees the chains drag
-	if t > TIMES.slack and gone < 1:
-		pulls(0.8, 14.0)
-		if t - get_physics_process_delta_time() <= TIMES.slack:
-			arena.play("chain_out", arena.player.position + Vector3.UP * 8, 0.8, 4)
-	if gone < 1:
+	if is_instance_valid(mast) and mast.winch and not mast.winch.is_clear() and t < TIMES.leaves:
 		return
-	hush_motor()
 	mood = "down"
 	t = 0
-	rigging.hide()
-	lamp.hide()
-	wire.hide()
-	for w in whips:
-		w.node.queue_free()
-	whips.clear()
-	if is_instance_valid(mast):
-		mast.hook = null
 	if arena.alive + arena.to_spawn <= 0 and not arena.over and (not arena.coop or arena.coop.leads()): # or the leading friend's machine will say so
 		arena.floor_cleared()
 
@@ -622,6 +625,8 @@ func leave() -> void:
 func down_now() -> void:
 	if mood not in ["lands", "down"]:
 		touch_down()
+	if is_instance_valid(mast) and mast.winch:
+		mast.winch.hurries()
 	t = TIMES.leaves
 	leave()
 
@@ -1387,21 +1392,30 @@ func _process(delta: float) -> void:
 func place(delta: float) -> void:
 	var on_crane: bool = arena.level == get_parent()
 	out_there.global_transform = arena.lean.laid if on_crane else Transform3D()
-	if mood != "down" and (on_crane or arena.next == get_parent()):
+	if keeps() and (on_crane or arena.next == get_parent() and get_parent().position.y < Arena.floor_y(number) + 0.01):
 		if not is_instance_valid(mast):
 			mast = Mast.of(arena, number)
-			if on_crane: # you were put here
-				mast.up = 1.0
-				mast.aside = 0.0
-		came = move_toward(came, 1.0, delta / 4.0) if not on_crane else 1.0 # the hook comes down to the floor once the hook is over the player
-		if keeps():
-			rigging.position.y = 70 * pow(1 - came, 2)
-		mast.hook = hook_at(on_crane) if came > 0.05 else null
+		mast.lets_go()
+		if on_crane:
+			came = 1.0
+			mast.up = 1.0 # you may have been put here
+			mast.before = null
+			mast.aside = 0.0
+			mast.hook = hook_at()
+			rigging.position = Vector3.ZERO
+		else: # the arm turns over the floor and lets the hook down. The hook never moves without the cable
+			came = move_toward(came, 1.0, delta / 6.0 * float(mast.up >= 1))
+			mast.hook = middle + Vector3.UP * (Arena.floor_y(number) + HOOK + (mast.high - Mast.IDLE - Mast.BLOCK) * (1 - smoothstep(0.62, 1.0, came)))
+			rigging.position = mast.ring() - middle - Vector3.UP * (Arena.floor_y(number) + HOOK) if came < 1 else Vector3.ZERO
 	rigging.visible = mood != "down" and came > 0
+	if keeps():
+		lamp.visible = came > 0
+		wire.visible = came > 0
 	bed.visible = up > 0.08
-	swing_lamp(delta)
+	if keeps():
+		swing_lamp(delta)
 	for c in chains:
-		if c.state == "gone":
+		if c.state == "gone" and (keeps() or not c.node.visible):
 			continue
 		var shakes: float = c.jig
 		if shakes > 0 or arena.lean.far > 3:
@@ -1416,19 +1430,16 @@ func place(delta: float) -> void:
 		if s.node.is_inside_tree(): # the tarpaulin comes into the world bit by bit
 			flap(s, delta)
 
-# Where the hook hangs, in the city.
-func hook_at(on_crane: bool) -> Vector3:
-	var gone := Vector3.ZERO
-	if on_crane and keeps():
-		gone = arena.lean.gone_was.lerp(arena.lean.gone, Engine.get_physics_interpolation_fraction()) * arena.lean.shows
-	return Vector3.UP * Arena.floor_y(number) + middle + gone + Vector3.UP * (HOOK + get_parent().position.y - Arena.floor_y(number) + rigging.position.y)
+# Where the hook hangs, in the city, while the player is on this floor.
+func hook_at() -> Vector3:
+	return middle + arena.lean.gone_was.lerp(arena.lean.gone, Engine.get_physics_interpolation_fraction()) * arena.lean.shows + Vector3.UP * (HOOK + get_parent().position.y)
 
 # The lamp hangs straight down, whatever the floor does, and swings slowly.
 func swing_lamp(delta: float) -> void:
 	var down: Vector3 = arena.lean.down if arena.level == get_parent() else Vector3.DOWN
 	hang_speed += ((down - hangs) * 1.5 - hang_speed * 0.22) * delta
 	hangs = (hangs + hang_speed * delta).normalized()
-	var from := middle + Vector3.UP * (HOOK + rigging.position.y - 0.3)
+	var from := middle + rigging.position + Vector3.UP * (HOOK - 0.3)
 	var long := HOOK - 6.2
 	lamp.position = from + hangs * long
 	var tilt := Basis(Quaternion(Vector3.DOWN, hangs))
@@ -1455,7 +1466,7 @@ func flap(s: Dictionary, delta: float) -> void:
 
 const BEADS := 20
 
-func loose_end(c: Dictionary, kicks := 0.18) -> Dictionary:
+func loose_end(c: Dictionary) -> Dictionary:
 	c.node.hide()
 	if c.yours: # the chain cools down
 		c.heat.emission = Look.HOT
@@ -1466,7 +1477,7 @@ func loose_end(c: Dictionary, kicks := 0.18) -> Dictionary:
 	for i in BEADS:
 		var p: Vector3 = ring - c.line * i / (BEADS - 1.0) * 0.92
 		points.append(p)
-		before.append(p - (c.line.normalized() * kicks + Vector3(randfn(0, 0.05), 0.03, randfn(0, 0.05))) * (i / float(BEADS)))
+		before.append(p - (c.line.normalized() * 0.18 + Vector3(randfn(0, 0.05), 0.03, randfn(0, 0.05))) * (i / float(BEADS)))
 	var node := Node3D.new()
 	rigging.add_child(node)
 	var links := []
@@ -1476,35 +1487,28 @@ func loose_end(c: Dictionary, kicks := 0.18) -> Dictionary:
 	Look.draw(node, links)
 	for m in node.get_children():
 		m.material_override = c.heat if c.yours else Look.paint("6f767a", 0.8)
-	return {node = node, mesh = node.get_child(0).multimesh, points = points, before = before, long = c.line.length() * 0.92 / (BEADS - 1.0), links = n, age = 0.0, due = 0.0, risen = rigging.position.y, shapes = Look.link(Transform3D(), true)}
+	return {k = chains.find(c), node = node, mesh = node.get_child(0).multimesh, points = points, before = before, long = c.line.length() * 0.92 / (BEADS - 1.0), links = n, age = 0.0, due = 0.0, shapes = Look.link(Transform3D(), true)}
 
-# The end of the chain flies up, comes back and goes on swinging from the hook.
+# The end of the chain flies up, comes back and goes on swinging from the hook, for the rest of the fight.
 func whip(w: Dictionary, delta: float) -> void:
 	w.age += delta
 	w.due += delta
-	var leaves := mood == "lands"
-	if w.due < (0.0 if w.age < 3 or leaves else 0.03) or w.age > 14 and arena.lean.speed.length() < 0.01 and not leaves: # so many links take a while, and the chain is calmer by then
+	if w.due < (0.0 if w.age < 3 else 0.03) or w.age > 14 and arena.lean.speed.length() < 0.01: # so many links take a while, and the chain is calmer by then
 		return
 	delta = minf(w.due, 0.03)
 	w.due = 0.0
 	if delta <= 0:
 		return
 	var fall: Vector3 = arena.lean.down * 14 * delta * delta
-	var rose: float = rigging.position.y - w.risen # the hook goes up, and the links stay behind until the chain pulls
-	w.risen = rigging.position.y
-	for i in range(1, BEADS) if rose else []:
-		w.points[i].y -= rose
-		w.before[i].y -= rose
 	for i in range(1, BEADS):
 		var now: Vector3 = w.points[i]
 		w.points[i] += (now - w.before[i]) * (1 - 0.6 * delta) + fall
 		w.before[i] = now
-	var ground := -rigging.position.y + 0.08
-	for again in 6 if not leaves else 14:
+	for again in 6:
 		w.points[0] = middle + Vector3.UP * HOOK
 		for i in range(1, BEADS):
-			if w.points[i].y < ground and deck.has_point(Vector2(w.points[i].x, w.points[i].z)):
-				w.points[i].y = ground
+			if w.points[i].y < 0.08 and deck.has_point(Vector2(w.points[i].x, w.points[i].z)):
+				w.points[i].y = 0.08
 				w.before[i] = w.before[i].lerp(w.points[i], 0.3) # the chain drags
 		for i in range(1, BEADS):
 			var off: Vector3 = w.points[i] - w.points[i - 1]

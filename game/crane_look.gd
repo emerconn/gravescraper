@@ -7,11 +7,13 @@ const YELLOW := "c9971a"
 const RUST := "6a3a20"
 const DARK := "24262a"
 static var panes: ArrayMesh # the glass of a floodlight
+static var links := {} # one link in one piece, for a chain that moves (winch.gd)
 const HOT := Color("ff7414") # the chains that are yours
 const LINK := 0.52 # from one link of a chain to the next
 const JIB := 58.0 # how long the arm is
 const BACK := 17.0
 const TOWER := 9.0 # how high the crane's peak is over the arm
+const DRUM := 0.52 # half as thick as the drum of the winch
 
 static func paint(color: String, shine := 0.0) -> Material:
 	return Arena.Dressing.new({}, 0).paint(color, shine)
@@ -85,6 +87,8 @@ static func arm(reach: float) -> Array:
 	box(all, Vector3(0, -0.55, 0), Vector3(4.2, 0.9, 4.2), dark) # what the arm turns on
 	box(all, Vector3(0, -0.15, -reach), Vector3(2.6, 0.5, 2.0), dark) # and what runs along the arm, with the winch
 	box(all, Vector3(-0.8, 0.5, -reach), Vector3(0.8, 0.9, 1.4), paint("944220", 0.3))
+	for x: float in [-1.02, 1.02]: # what the drum hangs in
+		box(all, Vector3(x, -0.75, -reach), Vector3(0.2, 1.3, 0.7), paint("944220", 0.3))
 	# Where the crane driver sits.
 	var cab := Vector3(-2.4, -1.5, -2.2)
 	box(all, cab + Vector3(0, -1.25, 0), Vector3(2.1, 0.2, 2.6), dark)
@@ -103,6 +107,16 @@ static func arm(reach: float) -> Array:
 		for x: float in [-0.7, 0.7]:
 			box(all, Vector3(x, -0.35, z), Vector3(0.8, 0.35, 0.7), dark)
 			box(all, Vector3(x, -0.55, z), Vector3(0.66, 0.08, 0.56), Arena.glow(Color("fff0c8"), 4.0))
+	return all
+
+# The drum under the winch, which turns as the cable goes up or down. Striped, so the player sees the drum turn. Along x, seen from the middle of the drum.
+static func drum() -> Array:
+	var all := []
+	for k in 4:
+		box(all, Vector3.ZERO, Vector3(1.5, DRUM * 2, DRUM * 0.8), paint([DARK, "3a3e42"][k % 2], 0.6), Vector3(k * PI / 4, 0, 0))
+	for x: float in [-0.8, 0.8]:
+		for k in 2:
+			box(all, Vector3(x, 0, 0), Vector3(0.12, DRUM * 2.9, DRUM * 1.1), paint(YELLOW if k else "e8e4d8", 0.3), Vector3(k * PI / 2, 0, 0))
 	return all
 
 # Where the red lights go, on the arm.
@@ -141,6 +155,27 @@ static func link(at: Transform3D, yours: bool, i := 0) -> Array:
 		all.append([at * Transform3D(Basis(), Vector3(x, 0, 0)), Vector3(thick, thick, LINK * 1.3), look])
 	for z: float in [-0.5, 0.5]:
 		all.append([at * Transform3D(Basis(), Vector3(0, 0, z * LINK * 1.15)), Vector3(0.34 + thick, thick, thick), look])
+	return all
+
+# The same four boxes as one mesh, so a chain that moves needs only one place for each link.
+static func link_mesh(yours: bool) -> ArrayMesh:
+	if yours not in links:
+		var parts := SurfaceTool.new()
+		for b: Array in link(Transform3D(), yours):
+			parts.append_from(Arena.box_mesh(b[1]), 0, b[0])
+		links[yours] = parts.commit()
+	return links[yours]
+
+# What holds a chain to the corner: a bow with a bolt through, as long as an arm. The chain runs along z, and the shackle sits at 0.
+static func shackle() -> Array:
+	var all := []
+	var rust := paint("a8481f", 0.4)
+	for x: float in [-0.27, 0.27]:
+		box(all, Vector3(x, 0, 0.1), Vector3(0.17, 0.3, 0.75), rust)
+	box(all, Vector3(0, 0, 0.5), Vector3(0.71, 0.3, 0.2), rust)
+	box(all, Vector3(0, 0, -0.18), Vector3(0.95, 0.17, 0.17), paint("c8ccc4", 0.8))
+	for x: float in [-0.46, 0.46]:
+		box(all, Vector3(x, 0, -0.18), Vector3(0.14, 0.3, 0.3), paint(YELLOW, 0.3))
 	return all
 
 # Steel plates bolted round the lowest part of the two that must hold.

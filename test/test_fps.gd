@@ -8445,6 +8445,7 @@ func hoist_maps() -> void:
 				if a.Crane.Look.frame(Rect2(cells.position * a.CELL, cells.size * a.CELL), hole).any(func(b: Array) -> bool: return Rect2(b[0].origin.x - b[1].x / 2, b[0].origin.z - b[1].z / 2, b[1].x, b[1].z).intersects(hole)):
 					wrong.append("%d:%d" % [tower, n])
 	check(wrong.is_empty(), "no beam under the crane's floor crosses the hole of the stairs %s" % [wrong.slice(0, 4)])
+	crane_has_room(a)
 	a.free()
 
 # The way up has to be free, from the first step to the head room over the last step: the girders under the crane's floor went right through the stairs (2026-12-29).
@@ -8660,13 +8661,13 @@ func hanging() -> void:
 	await frames(30)
 	check(c.mood == "comes" and a.next == null, "when everybody's dead the crane brings the floor back, before the stairs come")
 	var level_at := -1.0
-	for i in 60 * 14:
+	for i in 60 * 24:
 		await physics_frame
 		if c.mood == "lands" and c.t > 0.6 and level_at < 0:
 			level_at = a.lean.far + a.lean.gone.length()
 		if a.next:
 			break
-	check(level_at == 0 and a.next != null and c.mood == "down", "the floor lands at the old place and level, the chains go up, and then the next floor comes")
+	check(level_at == 0 and a.next != null and c.mood == "down", "the floor lands at the old place and level, the crane takes the chains away, and then the next floor comes")
 	a.free()
 
 func cut_loose() -> void:
@@ -9020,34 +9021,14 @@ func and_home() -> void:
 	var box: Array = get_nodes_in_group("shops").filter(func(s): return s.kind == "box")
 	check(box.all(func(s): return s.blocked() != ""), "so the mystery box stays shut")
 	var jumped := 0.0
-	var drags := 0 # steps in which the lower end of a chain lies on the floor while the hook is on the way up
-	var moved := 0.0
-	var ends := {}
-	var stretched := 1.0
-	for i in 60 * 20:
+	for i in 60 * 8:
 		await physics_frame
 		jumped = maxf(jumped, rad_to_deg(a.lean.tip.distance_to(a.lean.tip_was)))
-		var up: float = c.rigging.position.y
-		if up > 1 and c.whips:
-			for k in c.whips.size():
-				var w: Dictionary = c.whips[k]
-				var low: Vector3 = w.points[-1] + Vector3.UP * up
-				drags += int(low.y < 0.5)
-				if low.y < 0.5 and ends.has(k):
-					moved = maxf(moved, Vector2(low.x - ends[k].x, low.z - ends[k].z).length())
-				elif low.y < 0.5:
-					ends[k] = low
-				for n in range(1, w.points.size()):
-					stretched = maxf(stretched, w.points[n].distance_to(w.points[n - 1]) / w.long)
-		if a.next:
+		if c.mood == "lands":
 			break
-	check(ends.size() == 4 and drags > 60 and moved > 1.0 and stretched < 1.6, "all four chains drag over the floor while the hook goes up (%d chains, %d steps, %.1f m, links at most %.2f times as long)" % [ends.size(), drags, moved, stretched])
-	check(a.next != null and jumped < 3, "the floor lands, and nothing jumps")
-	check(is_instance_valid(a.mast) and a.mast.number == 7 and a.mast.hook == null, "the crane is still standing there")
-	a.wave = 8
-	a.Mast.looks_ahead(a)
-	await frames(60 * 14)
-	check(a.mast == null, "until the player has left, and the crane goes down again")
+	check(c.mood == "lands" and jumped < 3 and c.whips.is_empty() and a.mast.winch != null, "the floor lands, nothing jumps, and the winch has the chains")
+	await winched_away(a)
+	check(await gone_with_the_crane(a), "and the crane goes down again with everything on the hook, once a floor needs the room")
 	a.free()
 	# A chain that groans as the last one dies, and you dying on the way home
 	a = await new_game()
@@ -9072,7 +9053,109 @@ func and_home() -> void:
 	a.go_to_floor(6)
 	await frames(30)
 	check(is_instance_valid(a.mast) and a.mast.number == 7, "the crane waits beside the tower one floor before")
+	a.to_spawn = 0
+	a.goal = null
+	a.slay_all()
+	await frames(60 * 8) # until the crane is up
+	if not a.next:
+		a.floor_cleared()
+	await frames(60 * 3)
+	c = a.next.get_node("crane")
+	var off := 0.0
+	var seen := 0
+	for i in 60 * 7:
+		await physics_frame
+		if c.rigging.visible:
+			seen += 1
+			off = maxf(off, (c.rigging.global_position + c.middle + Vector3.UP * c.HOOK).distance_to(a.mast.ring()))
+	check(seen > 60 and off < 0.4 and c.rigging.position == Vector3.ZERO and a.mast.aside == 0, "and the hook comes over to the next floor on the cable of the crane (%d steps, %.2f m off)" % [seen, off])
 	a.free()
+
+# What the crane does with the chains, from the blow with which the floor lands (winch.gd). One chain broke in the fight.
+func winched_away(a) -> void:
+	var m = a.mast
+	var w = m.winch
+	var p = a.player
+	var loose := 0.0 # metres between the end of the cable and the block
+	var over := 0.0 # how much higher than allowed the hook was, seen from the arm
+	var fastest := 0.0 # metres that a piece of a chain moved in one step
+	var stretched := 1.0
+	var drags := 0
+	var nearest := INF # to the player, who stands in the middle of the floor
+	var inside := 0 # steps in which something of the load was in the next floor or over the stairs
+	var opened := []
+	var cleared_at := 0.0
+	stand_at(a, p, a.crane.middle + a.level.position + Vector3(3, 0, 2))
+	var foot: Vector3 = p.position
+	for i in 60 * 45:
+		if cleared_at == 0 or w.t < cleared_at + 2:
+			await physics_frame
+		else: # the rest of the game needn't wait along
+			w.step()
+		if w.still:
+			break
+		var top: Vector3 = m.arm.transform * Vector3(0, 0, -m.reach)
+		w.show_at(1.0)
+		loose = maxf(loose, (m.arm.transform * m.cable.transform * Vector3.DOWN).distance_to(w.carrier.transform * Vector3(0, m.BLOCK, 0)))
+		over = maxf(over, w.hook.y - (top.y - 4.0))
+		opened.append(w.chains.filter(func(x): return x.free).size())
+		var area := Rect2(a.Floors.area(a.tower_seed, 8).grow(-1))
+		for x in w.chains:
+			drags += int(x.free and x.at[-1].y < w.ground + 0.3)
+			for k in x.at.size():
+				var at: Vector3 = x.at[k]
+				fastest = maxf(fastest, at.distance_to(x.was[k]))
+				if k > 0 and x.free:
+					stretched = maxf(stretched, at.distance_to(x.at[k - 1]) / x.piece)
+				if at.y < foot.y + 1.8 and x.free and w.t > x.opens + 0.3:
+					nearest = minf(nearest, Vector2(at.x - p.position.x, at.z - p.position.z).length())
+				if a.next and area.has_point(Vector2(at.x, at.z) / a.CELL):
+					inside += 1
+		if a.next and cleared_at == 0:
+			cleared_at = w.t
+	check(opened[0] == 1 and opened.has(2) and opened.has(3) and opened[-1] == 4, "the shackles burst open one after the other")
+	check(loose < 0.02 and over <= 0, "the hook always hangs on the cable, and well under the arm (%.3f m apart, %.1f m)" % [loose, -over])
+	check(fastest < 0.52 and stretched < 1.4, "no piece of a chain jumps further than a link in a step (%.2f m), and none is torn long (%.2f)" % [fastest, stretched])
+	check(drags > 60 and nearest > 0.5, "the ends drag over the floor (%d steps), and round the player (%.1f m)" % [drags, nearest])
+	check(cleared_at > 0 and cleared_at < 14 and inside == 0, "the next floor comes once there's room (%.1f s), and no chain is ever in the next floor (%d)" % [cleared_at, inside])
+	check(w.still and not w.is_physics_processing() and not w.is_processing(), "after %.0f seconds nothing is worked out any more" % w.t)
+	var places := func() -> Array:
+		return w.chains.map(func(x): return x.mesh.multimesh.get_instance_transform(9)) + [m.global_transform, m.arm.global_transform, m.cable.global_transform, m.drum.global_transform, w.carrier.global_transform, w.lamp.global_transform]
+	var were: Array = places.call()
+	await frames(90)
+	check(places.call() == were and w.is_visible_in_tree(), "and the load hangs there and doesn't move by a hair")
+	var beside: float = m.gap(m.ground(a.tower_seed, 8), w.hook - a.city.middle)
+	check(beside > 6 and beside < 40, "beside the tower, where the player sees the load (%.0f m)" % beside)
+
+func gone_with_the_crane(a) -> bool:
+	var m = a.mast
+	var w = m.winch
+	var lasts: int = range(8, 11).filter(func(n): return a.Mast.still_up(a.tower_seed, n) == 7).size()
+	for n in range(8, 8 + lasts):
+		a.wave = n
+		a.Mast.looks_ahead(a)
+		await frames(20)
+		check(a.mast == m and not m.goes and w.visible, "on floor %d the crane and the chains are still there" % n)
+	a.wave = 8 + lasts
+	a.Mast.looks_ahead(a)
+	await frames(60 * 9)
+	return not is_instance_valid(m) and not is_instance_valid(w)
+
+# Which side the crane stands on. Every floor reaches out to another side, and the mast went right through some floors (2026-12-29).
+func crane_has_room(a) -> void:
+	var Mast = a.Mast
+	var F = a.Floors
+	var bad := []
+	var seen := 0
+	for tower in range(1, 60):
+		for n in range(7, 20):
+			if F.plan_of(tower, n) == "crane":
+				seen += 1
+				var p: Dictionary = Mast.plan(tower, n)
+				var load_at: Vector3 = p.at + (-p.at).rotated(Vector3.UP, p.turn)
+				if Mast.gap(Mast.ground(tower, n), p.at) < 2 or Mast.grounds(tower, n + 1).any(func(r): return Mast.gap(r, p.at) < 2 or Mast.gap(r, load_at) < 7):
+					bad.append([tower, n])
+	check(bad.size() * 25 < seen, "mast and chains are clear of the floors around, whichever floor the player takes (%d of %d are not) %s" % [bad.size(), seen, bad.slice(0, 4)])
 
 # The dead keep the floor leaning, without a corner that goes down. An enemy wedged between the railing and the block of a chain stayed there for good, and a brute held on to the
 # floor for as long, so the fight never ended (one run in thirty, 2026-12-29).

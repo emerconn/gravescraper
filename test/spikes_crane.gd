@@ -47,6 +47,8 @@ await get_tree().create_timer(1.0).timeout
 alive = 0
 floor_cleared()
 await watch.call("back to the tower", 5.3)
-await watch.call("the blow, and the chains fall", 1.2)
-await watch.call("the chains are drawn up", 2.4)
+await watch.call("the blow, and the shackles burst", 1.3)
+await watch.call("the winch pulls up the chains", 4.5)
+await watch.call("the arm turns", 5.0)
 await watch.call("the next floor", 3.0)
+await watch.call("the chains swing to rest", 6.0)
