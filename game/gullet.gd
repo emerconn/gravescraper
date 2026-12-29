@@ -19,6 +19,7 @@ var me: CharacterBody3D
 var how := ""
 var t := 0.0
 var from := Vector3.ZERO # the middle of the tunnel, or where the worm took the player
+var under := Vector3.INF # which hole decides where the hole in the floor below is: with friends the hole of the player who leads
 var level: Node3D
 var needs := 1.0
 var cut := 0.0
@@ -157,7 +158,7 @@ func slides() -> void:
 	me.last.drops_in(here, -me.basis.z)
 	me.edge.chosen = false
 	me.fall.lids = 1.0
-	Tunnel.goes_on(arena, here)
+	Tunnel.goes_on(arena, under if under.is_finite() else here)
 
 # Hand over hand up the column, jerk after jerk, and out of the hole in the next floor.
 func climbs() -> void:
@@ -274,6 +275,7 @@ func digested() -> void:
 	if me.god:
 		spat(place_to_land(), "")
 		return
+	arena.Epitaph.death = arena.Epitaph.EATEN
 	var alone: bool = not arena.coop or not arena.coop.net.others()
 	if alone:
 		ends(true)

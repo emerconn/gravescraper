@@ -26,6 +26,7 @@ const EATS := 2.0 # metres around the mouth
 const HEALTH := 2300 # on floor 1, and more with the enemies (toughness), but at most four times as much, because guns stop getting better
 const PLATE := 0.12 # share of a shot that goes through a plate
 const LIES := 9.0 # seconds that a dead worm lies there
+const GRIP := 2.6 # seconds that an iron coffin holds the worm in one pass
 const STOMACH := 5 # enemies who come out of the worm again
 
 var arena: Node3D
@@ -44,6 +45,7 @@ var s := 0.0 # how far along the way the mouth is,
 var starts := 0.0 # from here
 var ends := 0.0 # to here
 var from := Vector3.ZERO # where the worm comes out, on the floor
+var by := Vector3.ZERO # through here
 var to := Vector3.ZERO # and dives in again
 var outside := false # over the parapet, and not out of the floor
 var over := Vector3.ZERO # which way is out there
@@ -55,6 +57,8 @@ var shaken := 0.0 # where the ceiling came down last
 var cracked := 0 # how many steps of the line on the floor are there
 var spares := 0.0 # seconds in which the worm does nothing to the player, who has just come out of the worm
 var gripped := 0.0 # seconds that the iron coffin still holds the worm
+var grips := false # and whether the coffin does now
+var held := 0.0 # seconds that a friend's iron coffin holds the worm, at most
 var parted := 0.0 # when the halves of a dead worm came apart
 var hides: Array[StaticBody3D] = [] # what shots meet
 var gullet: Gullet # a player on the way through a tunnel, or in the throat of the worm
@@ -78,7 +82,7 @@ func ground() -> float:
 
 # --- Which floors, and when ---
 
-# Which floor of each six has the worm, the same for all friends. Never with another big thing: a boss, a crane, a rig or a job.
+# Which floor of each six has the worm, the same for all friends. Never with another big thing: a boss, a crane, a rig, a slab that hangs over the floor (slab.gd) or a job.
 static func is_due(tower: int, n: int) -> bool:
 	if n < FROM:
 		return false
@@ -94,10 +98,10 @@ static func is_due(tower: int, n: int) -> bool:
 
 # Whether a tunnel may lead up to that floor.
 static func may_lead_to(tower: int, n: int) -> bool:
-	return n % Arena.BOSS_EVERY != 0 and Arena.Floors.shell(tower, n) != "rig" and not Arena.Floors.hoisted(tower, n)
+	return n % Arena.BOSS_EVERY != 0 and Arena.Floors.shell(tower, n) != "rig" and not Arena.Floors.hoisted(tower, n) and not Arena.Floors.slabbed(tower, n)
 
 static func may_have(tower: int, n: int) -> bool:
-	return n % Arena.BOSS_EVERY != 0 and Arena.Floors.shell(tower, n) != "rig" and not Arena.Floors.hoisted(tower, n) and Arena.Goals.of(tower, n) == "" and not Arena.Floors.slabbed(tower, n) and not Arena.Floors.falls(tower, n) and Arena.Floors.twist_of(n) not in ["blackout", "crowd"]
+	return may_lead_to(tower, n) and Arena.Goals.of(tower, n) == "" and not Arena.Floors.falls(tower, n) and Arena.Floors.twist_of(n) not in ["blackout", "crowd"]
 
 # A floor begins (`given` in arena.gd).
 func begin() -> void:
@@ -135,8 +139,7 @@ func stops() -> void:
 	for b in hides:
 		b.queue_free()
 	hides.clear()
-	climb = Vector3.INF
-	climb_of = null
+	looks_anew()
 	inside.clear()
 	if arena.is_inside_tree() and arena.level and arena.level.has_meta("mouths"):
 		Tunnel.deepens(arena)
@@ -201,13 +204,8 @@ func _physics_process(delta: float) -> void:
 func leads_up() -> void:
 	if arena.next == climb_of:
 		return
-	if column and climb_of: # the player has chosen the other floor, and the hole flew off with the first one
-		if is_instance_valid(column):
-			column.queue_free()
-		column = null
-		climb = Vector3.INF
-		climb_of = null
-		looked_up = 0
+	if climb_of: # the player has chosen the other floor, and the hole flew off with the first one
+		looks_anew()
 	if not (made.has(arena.wave) or made.has(arena.wave - 1)) or arena.is_dark() or not arena.is_up():
 		return
 	if arena.rig or not may_lead_to(arena.tower_seed, arena.wave + 1) or arena.upper.get("rig"):
@@ -237,6 +235,14 @@ func leads_up() -> void:
 		Wreck.dust(arena, climb + Vector3.UP * (ground() + 0.5), 2.0))
 	sounds("floor_rips", climb, 0.7, 6)
 	arena.player.shake = maxf(arena.player.shake, 0.9)
+
+func looks_anew() -> void:
+	if is_instance_valid(column):
+		column.queue_free()
+	column = null
+	climb = Vector3.INF
+	climb_of = null
+	looked_up = 0
 
 # What the player can do with a tunnel close by (signs.gd).
 func prompt() -> String:
@@ -360,9 +366,10 @@ func route(a: Vector3, by: Vector3, b: Vector3, out: Vector3) -> PackedVector3Ar
 	return all
 
 # Everything for one pass, on every machine.
-func goes(a: Vector3, by: Vector3, b: Vector3, out: Vector3) -> void:
-	way = Look.Way.new(route(a, by, b, out))
+func goes(a: Vector3, past: Vector3, b: Vector3, out: Vector3) -> void:
+	way = Look.Way.new(route(a, past, b, out))
 	from = a
+	by = past
 	to = b
 	over = out
 	outside = out != Vector3.ZERO
@@ -373,7 +380,9 @@ func goes(a: Vector3, by: Vector3, b: Vector3, out: Vector3) -> void:
 	s = starts
 	cracked = 0
 	shaken = 0.0
-	gripped = 2.6
+	gripped = GRIP
+	grips = false
+	held = 0.0
 	meal.clear()
 	arches.clear()
 	left -= 1
@@ -417,15 +426,28 @@ func sounds(what: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 
 func moves(delta: float) -> void:
 	t += delta
+	grows_hides()
 	if mood == "signs":
 		signs()
-		grows_hides()
 		if t >= SIGNS:
 			mood = "goes"
 			body.show()
 			breaks_out()
 		return
-	if gripped > 0 and holds_worm(delta): # the iron coffin stands in the way
+	if arena.coop and dealt and Engine.get_physics_frames() % 12 == 0:
+		arena.coop.net.tell("worm", ["hurt", arena.wave, dealt])
+		dealt = 0
+	if health <= 0 and leads() and is_out():
+		if arena.coop:
+			arena.coop.net.tell("worm", ["dies", arena.wave, s])
+		bursts(s)
+		return
+	var holds := gripped > 0 and holds_worm(delta) # the iron coffin stands in the way
+	if holds != grips and arena.coop:
+		arena.coop.net.tell("worm", ["held", arena.wave, s, holds])
+	grips = holds
+	held -= delta
+	if holds or held > 0:
 		body.place(way, s, clock, 0.25)
 		return
 	s += FAST * delta
@@ -435,14 +457,7 @@ func moves(delta: float) -> void:
 	meets_player()
 	carries_hides()
 	body.place(way, s, clock)
-	if arena.coop and dealt and Engine.get_physics_frames() % 12 == 0:
-		arena.coop.net.tell("worm", ["hurt", arena.wave, dealt])
-		dealt = 0
-	if health <= 0 and leads() and is_out():
-		if arena.coop:
-			arena.coop.net.tell("worm", ["dies", arena.wave, s])
-		bursts(s)
-	elif s - Look.LONG > ends: # and the worm is gone, until the next time
+	if s - Look.LONG > ends: # and the worm is gone, until the next time
 		ends_pass()
 
 func ends_pass() -> void:
@@ -457,7 +472,7 @@ func ends_pass() -> void:
 
 # Whether enough of the worm is over the floor for a death that everybody sees.
 func is_out() -> bool:
-	return s > starts + 14 and s < ends + 8
+	return s > starts + 14 and s < ends + 14
 
 # A ball for each metre and a half of the worm, for the shots. One in each step while the signs run.
 func grows_hides() -> void:
@@ -576,15 +591,17 @@ func eats() -> void:
 				g.remove_from_group("gibs")
 				g.queue_free()
 
-# An enemy goes down the throat. Big enemies are only thrown aside.
+# An enemy goes down the throat, also a brute. Giants, bosses and enemies who carry something are only thrown aside.
 func swallows(e: Arena.Enemy, mouth: Vector3, ahead: Vector3) -> void:
 	if e.health <= 0 or e.is_queued_for_deletion() or arena.player.holds.keeps(e):
 		return
-	if e.boss or e.giant or e.brings or e.kind == "brute":
+	if e.boss or e.giant or e.brings:
 		arena.hurl(e, (ahead + ahead.cross(Vector3.UP) * (1 if randf() < 0.5 else -1)).normalized(), 24, 60)
 		return
-	arena.spray(e.position + Vector3.UP * 1.1, -ahead + Vector3.UP * 0.6, 2.2)
-	sounds("swallow_pit", mouth, 0.8, 4)
+	var big: bool = e.kind == "brute"
+	for k in 4 if big else 1:
+		arena.spray(e.position + Vector3.UP * (1.1 + k * 0.4), (-ahead + Vector3.UP * 0.6).rotated(Vector3.UP, (k + 1) / 2 * (0.7 if k & 1 else -0.7)), 3.0 if big else 2.2)
+	sounds("swallow_pit", mouth, 0.55 if big else 0.8, 8 if big else 4)
 	eaten += 1
 	purse += arena.per_head(e.points)
 	e.points = 0 # the worm has the money now
@@ -625,7 +642,10 @@ func meets_player() -> void:
 		if near > 2.15 or at.y < ground() - 1.0 or absf(me.position.y + 1 - at.y) > 2.6:
 			continue
 		var out := side / near if near > 0.05 else body.parts[i].basis.x
-		me.position += out * minf(2.15 - near, 0.3)
+		if (not me.suit or me.safe <= 0) and me.edge.shoved(out): # over the parapet
+			sounds("belly_slap", at, 0.6, 4)
+			return
+		me.move_and_collide(out * minf(2.15 - near, 0.3)) # never into a wall
 		me.velocity += out * 5.0 - body.parts[i].basis.z * 2.5
 		me.shake = maxf(me.shake, 1.2)
 		if me.safe <= 0:
@@ -639,7 +659,7 @@ func holds_worm(delta: float) -> bool:
 	var me: Node3D = arena.player
 	var here := way.at(s)
 	var off: Vector3 = (me.position + Vector3.UP * 1.4 - here.origin)
-	if not me.suit or off.length() > 3.0 or off.dot(-here.basis.z) < 0.2 or arena.coop:
+	if not me.suit or off.length() > 3.0 or off.dot(-here.basis.z) < 0.2:
 		return false
 	gripped -= delta
 	me.velocity = -here.basis.z * FLAT * 1.5
@@ -792,6 +812,7 @@ func spills(at: Vector3) -> void:
 	if arena.quiet or not leads():
 		return
 	arena.carriers.lays("heap", Transform3D(Basis(), at * FLAT + Vector3.UP * (ground() + 1.0)), Vector3.UP * 3)
+	arena.carriers.lays("axe", Transform3D(Basis(), at * FLAT + Vector3.UP * (ground() + 1.6)), Vector3(randf_range(-2, 2), 6, randf_range(-2, 2))) # one of the eaten had an axe
 	arena.earn(500 + purse, true)
 	var free: Array = Arena.Floors.WAYS.map(func(w: Vector2i) -> Vector3: return at + Vector3(w.x, 0, w.y) * 1.6).filter(func(p: Vector3) -> bool: return arena.map.get(arena.cell_of(p), " ") in ".S")
 	for k in mini(eaten, STOMACH) if free and not arena.next else 0:
@@ -818,11 +839,13 @@ func all_in() -> void:
 	if not arena.memory.note(arena.wave - 1): # nobody knows any more what the floor below looks like
 		return
 	var note: PackedByteArray = arena.memory.notes[arena.wave - 1]
-	arena.coop.net.tell("worm", ["down", arena.wave, note])
-	all_down(note)
+	arena.coop.net.tell("worm", ["down", arena.wave, note, gullet.from])
+	all_down(note, gullet.from)
 
-func all_down(note: PackedByteArray) -> void:
+# at: the hole of the player who leads. The hole in the floor below is near that hole, for all friends the same.
+func all_down(note: PackedByteArray, at: Vector3) -> void:
 	if gullet and gullet.waits:
+		gullet.under = at
 		arena.memory.notes[arena.wave - 1] = note
 		arena.player.last.site = null
 		gullet.lets_slide()
@@ -838,16 +861,22 @@ func hear(who: int, v: Array) -> void:
 				inside[who] = v[2]
 				all_in.call_deferred()
 		"down":
-			if fits.call(v.slice(2), [TYPE_PACKED_BYTE_ARRAY]) and v[2].size() < 30000:
-				all_down.call_deferred(v[2])
+			if fits.call(v.slice(2), [TYPE_PACKED_BYTE_ARRAY, TYPE_VECTOR3]) and v[2].size() < 30000:
+				all_down.call_deferred(v[2], v[3])
 		"up":
 			if fits.call(v.slice(2), [TYPE_VECTOR3]):
+				if climb_of != arena.next: # the friends chose the other floor a moment ago
+					looks_anew()
 				climb = v[2].snappedf(Arena.CELL) * FLAT
 		"comes":
 			if fits.call(v.slice(2), [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3]) and v[2].distance_to(v[3]) > 3 and v[3].distance_to(v[4]) > 3 and mood != "dying":
 				if not full or full == 1:
 					awakes(0)
 				goes(v[2], v[3], v[4], v[5])
+		"held": # by a friend's iron coffin
+			if fits.call(v.slice(2), [TYPE_FLOAT, TYPE_BOOL]) and mood == "goes":
+				s = clampf(v[2], starts, ends + Look.LONG)
+				held = GRIP if v[3] else 0.0
 		"hurt":
 			if fits.call(v.slice(2), [TYPE_INT]):
 				health -= clampi(v[2], 0, full)
@@ -858,19 +887,32 @@ func hear(who: int, v: Array) -> void:
 				bursts(clampf(v[2], starts, ends + 20))
 	arena.quiet = false
 
-# For a friend who joins in the middle: how often the worm still comes, the health, and where a column leads up. The holes are in the list of everything that is broken.
+# For a friend who joins in the middle: how often the worm still comes, the health, where a column leads up, and the pass that goes on now: the way, and how far the
+# worm is (below zero: seconds of the signs that are left), where the ceiling came down last, and which walls are still to be eaten. The holes are in the
+# list of everything that is broken.
 func state() -> Array:
-	return [left, health, climb if climb.is_finite() else Vector3.ZERO]
+	return [left, health, climb if climb.is_finite() else Vector3.ZERO, [from, by, to, over, s if mood == "goes" else t - SIGNS, shaken, meal, arches] if mood in ["signs", "goes"] else []]
 
 func hear_state(v: Variant) -> void:
-	if not v is Array or not Arena.Coop.fits(v, [TYPE_INT, TYPE_INT, TYPE_VECTOR3]):
+	if not v is Array or not Arena.Coop.fits(v, [TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_ARRAY]):
 		return
 	if v[2] != Vector3.ZERO:
 		climb = v[2].snappedf(Arena.CELL) * FLAT
 		made[arena.wave] = made.get(arena.wave, [1, 1])
-	if v[0] > 0:
+	if v[0] > 0 or v[3]:
 		awakes(v[1])
-		left = clampi(v[0], 0, 4)
+	var fits: Callable = Arena.Coop.fits
+	if fits.call(v[3], [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_ARRAY, TYPE_ARRAY]) and v[3][0].distance_to(v[3][1]) > 3 and v[3][1].distance_to(v[3][2]) > 3 and mood == "":
+		goes(v[3][0], v[3][1], v[3][2], v[3][3])
+		t = clampf(SIGNS + v[3][4], 0, SIGNS)
+		if v[3][4] > 0: # the worm is out already
+			mood = "goes"
+			s = clampf(v[3][4], starts, ends + Look.LONG)
+			body.show()
+		shaken = v[3][5]
+		meal.assign(v[3][6].filter(func(m: Variant) -> bool: return m is Array and fits.call(m, [TYPE_FLOAT, TYPE_VECTOR2I, TYPE_FLOAT])).slice(0, 300))
+		arches.assign(v[3][7].filter(func(g: Variant) -> bool: return g is Array and fits.call(g, [TYPE_FLOAT, TYPE_VECTOR3, TYPE_VECTOR3])).slice(0, 9))
+	left = clampi(v[0], 0, 4)
 
 # --- The console ---
 
@@ -883,7 +925,7 @@ func next_one() -> int:
 
 # The worm comes now, on whatever floor.
 func calls() -> String:
-	if arena.wave < 1 or arena.next or arena.crane or arena.slab or arena.rig or mood:
+	if arena.wave < 2 or arena.next or arena.crane or arena.slab or arena.rig or mood:
 		return "Not here, and not now"
 	if full == 1 or left <= 0:
 		awakes(0)

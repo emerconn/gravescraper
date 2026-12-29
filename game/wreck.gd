@@ -18,6 +18,7 @@ static func again(arena: Node3D, all: Array) -> void:
 				"gap": gap(arena, w[1], w[2], false)
 				"pit": pit(arena, w[1], w[2])
 				"worm": arena.Worm.Tunnel.mouth(arena, w[1])
+				"arch": arena.Worm.Tunnel.arch(arena, w[1], w[2])
 				"hole":
 					var lump := hole(arena, w[1])
 					if lump:

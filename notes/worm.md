@@ -5,6 +5,7 @@ paths:
   - "game/tunnel.gd"
   - "game/gullet.gd"
   - "test/test_worm.gd"
+  - "test/test_worm2.gd"
 ---
 
 # The worm eats through the tower and leaves tunnels
@@ -29,7 +30,7 @@ Idea 9 of issue 84 (the user, 2026-12-29): "A worm as thick as a tunnel eats thr
 
 ## When
 
-- **Which floors** (`is_due`): one in each six floors from floor 9 on, by the tower's seed, never with a boss, a rig, a crane or a job.
+- **Which floors** (`is_due`): one in each six floors from floor 9 on, by the tower's seed, never with a boss, a rig, a crane, a slab overhead or a job.
 - **Which moment** (`wants`): in the middle of a tide that is all here, so that the worm eats a crowd, or in a lull. `stage.gd` knows the moment as `worm`.
 - **How often**: two to four times. `made` remembers passes and health for a player who falls down and comes back.
 
@@ -46,16 +47,24 @@ Idea 9 of issue 84 (the user, 2026-12-29): "A worm as thick as a tunnel eats thr
 - **A hole** (`mouth`) takes four cells out of the slab (`Wreck.cut`) and is written into `Wreck.list` like a boss's damage. So remembered floors and friends who come late have the hole, too. The tower of the city gets a shaft there (`stands_up` in `city.gd`), or the player would look onto the roof of the tower.
 - **A fence keeps enemies out**, and a player on foot is an exception from the fence (`lets_in`). For the iron coffin a hole is a shaft (`falls_down_shaft` in `overboard.gd`): the coffin teeters, and falls through to the floor below. On the way down through the tower the fence holds the player, too.
 - **Enemies climb out** of the holes with every tide: in the open the edges of a hole are edges like any other, inside `rims` adds the edges. `is_rim` says that no parapet stands there.
-- **Several floors**: the floor that a tunnel leads down to has a hole as well (`goes_on`), and the floor above the worm's floor has a way up again (`leads_up`). `is_due` takes floors first that a tunnel can lead up from: not under a rig, a crane or a boss.
+- **Several floors**: the floor that a tunnel leads down to has a hole as well (`goes_on`), and the floor above the worm's floor has a way up again (`leads_up`). `is_due` takes floors first that a tunnel can lead up from: not under a rig, a crane, a slab or a boss.
 - **Down**: the player slides (`slides`) and arrives with `drops_in` of `last.gd`, awake and nearly unhurt. That is not one of the falls that cost health.
 - **Friends go down together** (`waits`, `steps_in`, `all_in`): each player hangs in the mouth of the tunnel, 3.6 m down, or a friend who jumps in would be pushed aside (`elbow` in `coop.gd`). When all are in, the player who leads sends the note of the floor below, and `together` in `last.gd` brings everybody to the same floor. `fellows` has to be set, or the game was over at once. After 14 seconds, or with Space, the player climbs out.
-- **Up**: on the cleared floor a column stands under a hole in the next floor (`column`). When the player chooses the other floor, the hole flies off, and the column is built again.
+- **With friends the hole of the player who leads decides** where the hole in the floor below is (`under` in `gullet.gd`). Two friends in two holes once made two different holes below.
+- **Never on floor 1**: no floor is below, and a player who jumped into a hole there broke the game (`calls`).
+- **Up**: on the cleared floor a column stands under a hole in the next floor (`column`). When the player chooses the other floor, the hole flies off, and the column is built again (`looks_anew`). On each floor the search for a place begins anew: the search once went on where the search on the floor before had ended, and three of five floors had no column.
 - **The hole of the floor overhead has no tube** until the player is there (`is_here`, `deepens`), or the tube would hang through the player's floor.
 
 ## The player and the worm
 
 - **Swallowed**: 5 seconds in the throat, which hangs 5 m under the floor, away from every hole (`apart`). Beside a hole the shots met the wall of the tube. The sea of clouds around floor 12 goes right through there, so `clouds.gd` hides the sea while the player is in a tunnel or in the throat. Shots count, and so do five blows with V, also without bullets. The player comes out of the side of the worm, and the worm leaves the player alone for a moment (`spares`), or the same worm swallowed the player again at once. Too late means the end for a player alone. Friends find the player on the floor with no health.
-- **The flank** throws the player aside, also over the parapet.
-- **The iron coffin** holds the worm by the mouth for a moment, and the mouth is soft.
+- **The flank** throws the player aside, near the edge also over the parapet (`shoved` in `edge.gd`), and never into a wall (`move_and_collide`).
+- **Who is eaten**: every enemy, also a brute. Bosses, giants and enemies who carry something are thrown aside.
+- **The iron coffin** holds the worm by the mouth for a moment (`GRIP`, `held` for friends), and the mouth is soft.
 - **Soft skin** (`is_soft`): between the plates every shot counts, on a plate an eighth. The mouth counts double. A warhead down the throat kills the worm.
-- **The death** (`bursts`, `spills`): blood rains like after a boss, and out come bullets, the money of the eaten, and up to five eaten enemies.
+- **The death** (`bursts`, `spills`): blood rains like after a boss, and out come bullets, the money of the eaten, an executioner's axe, and up to five eaten enemies.
+- **A friend who joins while the worm is on the way** is told the way and how far the worm is (`state`, `hear_state`), and sees the rest of the pass. Before, the friend had no hole and whole walls where the others had none. The suite is `amid4`.
+
+## Tests
+
+- **`mistakes`** (`test_worm2.gd`): on five towers the player dies beside the worm, falls off, uses the zipline hook, jumps floors with the console from the throat and from the tunnel, meets a KABOOM and the bell in the throat, and so on. Afterwards the count, the place of the player and the end of the floor have to be right. **`robot`**: a bot climbs three towers while the worm comes again and again.

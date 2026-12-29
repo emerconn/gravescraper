@@ -4742,6 +4742,11 @@ func amid3() -> void:
 			var part: String = a.Guns.Extras.Sets.of("rifle")[0]
 			a.player.loadout.add_extra(part)
 			await wait(0.5)],
+	])
+
+# And the worm.
+func amid4() -> void:
+	await friends_join([
 		["the tunnels of the worm", with_room(6), func() -> void:
 			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
 			a.worm.calls()
@@ -4750,15 +4755,22 @@ func amid3() -> void:
 			if a.player.edge.how:
 				a.player.edge.ends()
 			check(a.Worm.Tunnel.mouths(a).size() > 0, "the worm has left holes")],
+		["the worm on the way", with_room(6), func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			for tries in 4: # until the worm has found a way
+				if a.worm.mood == "":
+					a.worm.calls()
+					await until(func() -> bool: return a.worm.mood == "signs" or not a.worm.asked, 9)
+			check(await until(func() -> bool: return a.worm.mood == "goes", 9), "the worm comes")],
 	])
 
-# An ordinary floor, from this one on.
 # The first floor from there on that a worm could have.
 func with_room(n: int) -> int:
 	while not load("res://game/worm.gd").may_have(1, n):
 		n += 1
 	return n
 
+# An ordinary floor, from this one on.
 func plain(n: int) -> int:
 	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) == "crane" or load("res://game/floors.gd").slabbed(1, n):
 		n += 1
@@ -4823,6 +4835,10 @@ func friends_join(scenes: Array) -> void:
 			var b = of_kind("brute")[0]
 			var off: Vector3 = a.coop.mates.values()[0].parts[-1].global_position - b.position
 			check(b.ridden == 0 and off.y > 1.3 and Vector2(off.x, off.z).length() < 1.6, "a player who comes then sees the friend on the brute's back (%s)" % off)
+		if name == "the worm on the way": # the friend sees the rest of the pass, and the same walls and the same floor are gone in the end
+			check(who == 0 or a.worm.way != null, "TWO sees the worm on the way ('%s', %.1f of %.1f m)" % [a.worm.mood, a.worm.s, a.worm.ends])
+			check(await until(func() -> bool: return a.worm.mood == "", 26), "until the worm is gone")
+			await wait(1.5)
 		await all_at("in " + name)
 		await wait(0.2)
 		var sees := {}
@@ -4912,6 +4928,7 @@ func whole_game() -> Dictionary:
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
 		over = [R.above.waiting(), R.above.many], steps = R.above.stepped.duplicate(), night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
 		derrick = [a.rig.derrick.is_down(), a.level.get_meta("wrecks", []).size()] if a.rig and a.rig.derrick else [],
+		worm = [a.Worm.Tunnel.mouths(a), a.level.get_meta("wrecks", []).filter(func(w: Array) -> bool: return w[0] == "arch").size(), a.worm.left],
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		slab = [a.slab.mood, a.slab.gone, a.slab.chains.map(func(x: Dictionary) -> bool: return x.left > 0)] if a.slab else [],
@@ -4962,6 +4979,10 @@ func eaten() -> void:
 	check(await until(func() -> bool: return a.worm.health < a.worm.full * 0.7, 3), "both know how badly the worm is hurt (%d of %d)" % [a.worm.health, a.worm.full])
 	await comes_for_both("third")
 	await until(func() -> bool: return a.worm.mood == "goes" and a.worm.is_out(), 15)
+	if who == 0: # as if an iron coffin held the worm
+		a.coop.net.tell("worm", ["held", a.wave, a.worm.s, true])
+		a.worm.held = a.worm.GRIP
+	check(await until(func() -> bool: return a.worm.held > 0, 3), "the worm stands still for both")
 	if who == 1:
 		a.worm.hurts(a.worm.full)
 	check(await until(func() -> bool: return a.worm.mood == "dying", 6), "the worm dies for both")
