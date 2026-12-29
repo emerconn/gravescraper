@@ -685,7 +685,9 @@ func build_coffin() -> void:
 		for side: float in [-1, 1]:
 			shell.append([Vector3(side * (wide / 2 - 0.035), y + high / 2, 0.01), Vector3(0.07, high, 0.44), "7a5c36"])
 		cover.append([Vector3(0.49, y + high / 2, 0), Vector3(wide + 0.04, high, 0.07), "7a5c36"])
-		add_child(Arena.mesh_box(Vector3(wide - 0.14, high - 0.02, 0.02), Arena.glow(color.darkened([0.62, 0.7][int(y * 10) % 2]), 0.55), Vector3(0, y + high / 2, -0.165)))
+		var panel := Arena.mesh_box(Vector3(wide - 0.14, high - 0.02, 0.02), Arena.glow(color.darkened([0.62, 0.7][int(y * 10) % 2]), 0.55), Vector3(0, y + high / 2, -0.165))
+		panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # flat against the back wall, where nobody sees the shadow, and half of all the pieces that the lamps on a cleared floor had to draw
+		add_child(panel)
 		if y > 0:
 			through.append([Transform3D(Basis(), Vector3(0, y, -0.247)), Vector3(minf(wide, was) - 0.12, 0.026, 0.012), shines])
 		was = wide
@@ -701,6 +703,7 @@ func build_coffin() -> void:
 	show_boxes(cover, lid)
 	seeps = Node3D.new()
 	Arena.batch(seeps, through)
+	Arena.shadeless(seeps)
 	add_child(seeps)
 	shown = Node3D.new()
 	shown.position = Vector3(0, 1.28, 0.1)
