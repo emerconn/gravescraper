@@ -4,6 +4,7 @@ extends RefCounted
 # What a limp enemy does in every step is `tumble` in enemy.gd.
 # Every function takes the enemy. Call the enemy's own function where enemy.gd has one of the same name (wounds.gd says why).
 
+const Shade := preload("res://game/shade.gd")
 const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const GetUp := preload("res://game/getup.gd")
@@ -196,6 +197,21 @@ static func head_for(e: Enemy, points: Array) -> void:
 		e.toss_time += from.distance_to(at) / FLUNG
 		from = at
 
+# One dead body in three never quite comes to rest: the pieces tremble by a hair on ten joints, and each body wakes the bodies beside. Nobody sees that, but all lamps around drew all shadows anew
+# in every frame, for as long as the dead lay there (#58). So the shadow of such a body follows only on the beat (shade.gd). Whatever throws the body gives the body a shadow as before.
+static func lies_calm(e: Enemy) -> void:
+	var lies: bool = e.held <= 0 and e.toss_time <= 0 and not e.goals and e.parts[0].linear_velocity.length() < 0.5
+	if lies and not e.twins and e.parts.any(func(b: RigidBody3D) -> bool: return not b.sleeping and not b.freeze):
+		e.twins = Shade.new(e, 0.02)
+		e.add_child(e.twins)
+	elif not lies:
+		stirs(e)
+
+static func stirs(e: Enemy) -> void:
+	if e.twins:
+		e.twins.ends()
+		e.twins = null
+
 static func end_flight(e: Enemy) -> void:
 	if e.goals:
 		e.goals = []
@@ -350,6 +366,7 @@ static func grab(e: Enemy, at: Vector3) -> void:
 
 # The opposite of limp: the parts stop being physical objects, wherever the parts are.
 static func gather(e: Enemy) -> void:
+	stirs(e)
 	e.velocity = e.parts[0].linear_velocity
 	for i: int in [Enemy.HIPS] + range(e.pieces.size()): # what others hang from comes first
 		var piece := e.pieces[i]

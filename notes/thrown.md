@@ -23,6 +23,7 @@ What a limp enemy does in every step is `tumble` in `enemy.gd`. Getting up is in
 ## Going limp
 
 - **Ragdoll** (`limp`): held, thrown and dead zombies are ragdolls. Each body part is a separate `RigidBody3D`, marked with a `zombie` meta, and `position` follows the torso. `stand` puts the parts back together (`gather`). Physics is Jolt.
+- **The dead never quite lie still**: of 14 bodies five trembled by a hair for as long as the bodies lay there, and all lamps around drew all shadows anew in every frame (#58). `sleeping = true` doesn't hold, because each body wakes the bodies beside. So such a body gets shadow twins (`lies_calm`, `twins`, [light](light.md)), and loses the twins once thrown or raised (`stirs`).
 - **Layers**: a limp zombie ignores `FENCE`, so the zombie can leave the roof. Only torsos bump into each other, which is enough and much cheaper.
 
 ## Two ways to throw

@@ -1050,10 +1050,22 @@ func rites(a, p) -> void:
 	check(fallen[1].crawling and fallen[1].pieces[2].has("gone") and not fallen[0].crawling, "without a leg the raised dead crawl")
 	await frames(60)
 	check(fallen[0].parts.is_empty() and fallen[0].is_in_group("enemies") and absf(fallen[0].position.y) < 0.3, "and the raised zombie is on both feet")
+	check(fallen[0].twins == null and fallen[0].pieces[0].mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "with a shadow that follows every step again")
 	var was: int = a.score
 	fallen[0].hurt(1000)
 	await frames(100)
 	check(a.score - was <= 10 and not fallen[0].can_rise(), "raised zombies pay next to nothing, and only get up once")
+	var lies = fallen[0]
+	var limp = load("res://game/ragdoll.gd")
+	for b: RigidBody3D in lies.parts: # a dead body that trembles by a hair, and never sleeps
+		b.linear_velocity = Vector3.ZERO
+		b.sleeping = false
+	limp.lies_calm(lies)
+	await frames(2)
+	check(lies.twins != null and lies.twins.pairs.size() > 5, "a dead body that trembles no longer keeps the lamps busy: twins throw the shadow")
+	lies.parts[0].linear_velocity = Vector3.UP * 5
+	limp.lies_calm(lies)
+	check(lies.twins == null and lies.pieces[0].mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "and once thrown, the body has a shadow that follows every step again")
 	n.free()
 	# The necromancer and the summoner keep away while there is something to do, but not if the player comes close.
 	for kind: String in ["necromancer", "summoner"]:

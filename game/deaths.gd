@@ -214,6 +214,7 @@ static func meets_wall(e: Enemy, way: Vector3) -> void:
 
 # The dead sink into the floor.
 static func rot_away(e: Enemy) -> void:
+	Ragdoll.stirs(e)
 	e.arena.memory.bury(e)
 	e.remove_from_group("bodies")
 	e.set_physics_process(false)

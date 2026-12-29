@@ -263,6 +263,7 @@ var rising := RISE
 var unseen := 0.0
 var nearest_way := 999 # how many cells the zombie still had to go at best since the zombie last saw the player
 var passes := -1.0 # seconds that nothing solid holds the zombie's parts, and after that until all the parts are out of the wall or floor
+var twins: Node3D # the shadow of a dead body that lies there and trembles (Ragdoll.lies_calm)
 var limp_for := 0.0 # seconds, alive and with nothing that has hold of the zombie
 var ground := 0.0
 var vaults := Vector3.ZERO # the zombie doesn't come out of a grave but climbs over an edge: which way is out
@@ -1703,6 +1704,8 @@ func tumble(delta: float) -> void:
 			arena.stains.drip(torso.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)), 0.5)
 		if left <= 0:
 			Deaths.rot_away(self)
+		elif (Engine.get_physics_frames() + tag) % 15 == 0:
+			Ragdoll.lies_calm(self)
 	if held > 0:
 		held -= delta
 		orbit = orbit.rotated(orbit_axis, orbit_speed * delta)
