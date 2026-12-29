@@ -8516,7 +8516,12 @@ func machines_at_chains(a) -> void:
 	var left: float = chain.left
 	a.hits_wall(shot, 60, Vector3.FORWARD)
 	check(chain.left == left, "a drone's stray shot leaves the chain alone")
+	var mood: String = c.mood
 	a.hits_wall(shot, 60, Vector3.FORWARD, true)
+	check(chain.left == left or mood == "hangs", "but no hit counts before the floor hangs in place (%s)" % mood)
+	c.mood = "hangs"
+	a.hits_wall(shot, 60, Vector3.FORWARD, true)
+	c.mood = mood
 	check(chain.left < left, "the coffin's cannon wears the chain down (%.2f)" % chain.left)
 	chain.left = left
 

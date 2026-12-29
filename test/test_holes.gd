@@ -101,7 +101,7 @@ func holes() -> void:
 	var highest: float = h.shapes[box].map(func(s: CollisionShape3D) -> float: return s.position.y + s.shape.size.y / 2).max()
 	check(absf(highest - a.CRATE_H) < 0.01, "and the crate stays as high as the crate was (%.2f m)" % highest)
 	for k in 7:
-		h.hits(there + Vector3(0.75 - k * 0.25, 0, 0), 0.6, Vector3.LEFT)
+		h.hits(there + Vector3(0.75 - k * 0.25, 0, 0), 0.66, Vector3.LEFT) # with 0.6 exactly as much went as a crate can lose (FALLS), and only a rounding error broke the crate
 	await frames(6)
 	check(a.map[box] == "." and not h.shapes.has(box), "enough shots, and the crate falls apart")
 	# A crate with a hole that slides away takes everything solid along
