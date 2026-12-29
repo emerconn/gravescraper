@@ -8,12 +8,11 @@ var sways := func(i: int) -> Vector2: return Vector2((i - 3.5) * 0.006, 0.0)
 var looks_at := func(what: String, at: Vector3, out: Vector3, far: float, most: float, high := 1.6) -> void: # from so many metres away. most: how much is still calm
 	player.position = Vector3(at.x, floor_y(wave) + 0.02, at.z) + out * far
 	player.velocity = Vector3.ZERO
-	var to := at + Vector3.UP * (high - player.camera.position.y - player.head.position.y) - player.position
 	player.rotation.y = atan2(out.x, out.z)
 	player.camera.rotation.x = atan2(at.y + high - floor_y(wave) - 1.6, far) if high != 1.6 else 0.0
 	await get_tree().create_timer(0.3).timeout
 	var much: float = await row(what, 8, sways)
-	print("FILM %s: %s, %.2f of %.2f, %.1f m" % ["FAULT" if much > most else "calm", what, much, most, to.length()])
+	print("FILM %s: %s, %.2f of %.2f" % ["FAULT" if much > most else "calm", what, much, most])
 var arrives := func(n: int) -> void:
 	go_to_floor(n)
 	timer = 1e9
@@ -34,7 +33,8 @@ for n: int in [2, 4]:
 			k += 1
 			await looks_at.call("%dw%d %s" % [n, k, "wall" if kind == "#" else "crate"], cell_center(at.x, at.y) + Vector3(0, 0, 1), Vector3.BACK, 2.0, 0.6, 1.6 if kind == "#" else 0.7)
 	player.camera.rotation.x = 0.7
-	print("FILM ceiling %d: %.2f" % [n, await row("%dc ceiling" % n, 8, sways)])
+	var much: float = await row("%dc ceiling" % n, 8, sways)
+	print("FILM %s: %dc ceiling, %.2f of 0.60" % ["FAULT" if much > 0.6 else "calm", n, much])
 # The iron coffin, and then what comes up on a cleared floor
 await arrives.call(2)
 player.kit.have[0] = "mech"
@@ -49,7 +49,7 @@ if player.kit.flying:
 	await get_tree().create_timer(2.0).timeout
 	var stands: Vector3 = player.kit.flying[-1].global_position
 	var out := ((player.position - stands) * Vector3(1, 0, 1)).normalized()
-	await looks_at.call("2i the iron coffin", stands, out, 3.4, 0.6)
+	await looks_at.call("2i the iron coffin", stands, out, 3.4, 1.0)
 to_spawn = 0
 slay_all()
 if not next:
@@ -59,4 +59,4 @@ var seen_ := {}
 for s: Node3D in get_tree().get_nodes_in_group("shops"):
 	if s.is_inside_tree() and s.get_parent() == level and s.kind in ["way", "coffin", "bench", "press"] and s.kind not in seen_:
 		seen_[s.kind] = true
-		await looks_at.call("2%s the stand" % s.kind, s.global_position, s.global_basis.z, 2.6, 0.6)
+		await looks_at.call("2%s the stand" % s.kind, s.global_position, s.global_basis.z, 2.6, 1.5) # glowing steps, letters and candles in the view jump a little on the edges

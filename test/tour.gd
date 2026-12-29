@@ -112,6 +112,8 @@ for go: Array in goes:
 		player.rotation.y = worst[5]
 		await wait.call(0.4)
 		await shot("%d-%d worst view, %s" % [go[0], go[1], worst[4]])
+if rhythm and all.any(func(a: Array) -> bool: return a[0] > wants * 1.05):
+	print("FILM THE NUMBERS DON'T COUNT: the window lost the screen's rhythm, so run the tour again")
 all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[6] < b[6])
 var faults := all.filter(func(a: Array) -> bool: return a[0] < wants * 0.97 or a[6] < lines.MOST)
 print("FILM TOUR %d views, %d under %d or with fewer lines" % [all.size(), faults.size(), wants])
