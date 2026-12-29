@@ -8,6 +8,7 @@ const PORT = 20000 + process.pid % 10000;
 const online = process.env.MEET, at = online ?? `ws://127.0.0.1:${PORT}`;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 let run, wrong = 0;
+const lines = [];
 const check = (ok, what) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`); wrong += !ok; };
 const room = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -20,6 +21,7 @@ async function line(who, where) {
 	await new Promise(done => { ws.addEventListener('open', done); ws.addEventListener('close', done); ws.addEventListener('error', done); });
 	if (ws.readyState === WebSocket.OPEN) ws.send(new Uint8Array(2)); // hello, as the game does
 	l.is = async (what, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end && !what(l);) await pause(10); return what(l); };
+	lines.push(l);
 	l.says = (id, text) => ws.send(Buffer.concat([Buffer.from(id === null ? [] : [id]), Buffer.from(text)]));
 	return l;
 }
@@ -70,9 +72,9 @@ async function tests() {
 		check(await h.is(l => l.got.includes('\x01hi 8')), 'and the last guest gets the free number');
 		const many = await Promise.all(Array.from({length: 40}, () => line('guest', room())));
 		check(many.some(l => l.over && l.over !== 4004), 'nobody may open lines without end');
-		h.ws.close();
 	}
-	for (const l of [other]) l.ws.close();
+	for (const l of lines) l.ws.close();
+	check(await other.is(() => lines.every(l => l.over)), 'every line ends with a goodbye');
 }
 
 if (!online) {

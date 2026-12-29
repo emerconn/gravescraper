@@ -32,9 +32,6 @@ export class Room extends DurableObject {
 		if (request.url.endsWith('/host')) {
 			for (const old of this.ctx.getWebSockets()) this.ends(old, REPLACED); // the host's line broke, and the host is back
 			this.enters(here, 'host', {id: 0, came: now, from: now, letters: 0});
-		} else if (!this.host()) {
-			here.accept();
-			here.close(NOBODY);
 		} else {
 			const all = this.lines('guest').sort((a, b) => a.came - b.came);
 			for (const {line} of all.splice(0, Math.max(all.length + 1 - GUESTS, 0))) this.ends(line, TOO_MUCH);
@@ -71,9 +68,10 @@ export class Room extends DurableObject {
 		from.serializeAttachment({...me, letters: ++me.letters});
 		if (me.letters > LETTERS) return this.ends(from, TOO_MUCH);
 		if (typeof letter === 'string' || letter.byteLength < 2 || letter.byteLength > LETTER) return this.ends(from, NONSENSE);
-		if (letter.byteLength === 2) return; // hello: each game writes that at once, because Cloudflare counts a line on which the game never wrote as an error
+		if (me.id && !this.host()) return this.ends(from, NOBODY); // not before the first letter: Cloudflare counts a line on which the game never wrote as an error
+		if (letter.byteLength === 2) return; // so each game says hello at once
 		const bytes = new Uint8Array(letter);
-		if (me.id) return this.host() ? this.host().send(new Uint8Array([me.id, ...bytes])) : this.ends(from, NOBODY);
+		if (me.id) return this.host().send(new Uint8Array([me.id, ...bytes]));
 		this.lines('guest').find(g => g.id === bytes[0])?.line.send(bytes.slice(1));
 	}
 
