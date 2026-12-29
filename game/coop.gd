@@ -947,6 +947,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"pull": hear_pull(v)
 		"catches": hear_catches(v)
 		"goal": hear_goal(v)
+		"pipe": hear_pipe(v)
 		"marked": hear_marked(v)
 		"rig_falls": # on a floor that is over without the job (derrick.gd)
 			if fits(v, [TYPE_INT]) and v[0] == arena.wave and arena.rig and arena.rig.derrick:
@@ -1208,6 +1209,13 @@ func hear_catches(v: Array) -> void:
 func hear_goal(v: Array) -> void:
 	if v.size() == 3 and v[0] is int and v[1] is Array and v[2] is int and arena.goal and arena.goal.number == v[0]:
 		arena.goal.hear(v[1], v[2])
+
+# A friend has hit a gas pipe on the bridge.
+func hear_pipe(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_INT, TYPE_FLOAT]) and arena.goal and arena.goal.number == v[0] and arena.goal.bridge and arena.goal.bridge.is_open():
+		arena.quiet = true
+		arena.goal.bridge.strain(v[1], clampf(v[2], 0, 1), arena.goal.bridge.look.pipe_at(clampi(v[1], 0, 2)))
+		arena.quiet = false
 
 func hear_marked(v: Array) -> void:
 	if fits(v, [TYPE_INT]) and arena.goal and arena.goal.kind == "marked" and arena.goal.marks.size() < 3:
@@ -2084,6 +2092,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 			if n is int and not arena.player.last.settled.has(n) and not (s.cleared and n == s.wave): # you haven't been paid for this one yet, or had your coffins
 				arena.player.last.settled[n] = 0
 	arena.city.move_to_friends()
+	arena.Goals.Bridge.was_here(arena, s.wave)
 	arena.wave = s.wave
 	hear_arrive([s.get("arrive")])
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)

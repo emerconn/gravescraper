@@ -377,8 +377,22 @@ func _exit_tree() -> void:
 func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false, wall := 1.0) -> void:
 	holes.bullet(shot.end + dir * 0.04, Holes.bite(damage) * wall, dir)
 	wears(shot, {damage = damage}, dir)
-	if crane and chain:
-		crane.shot(shot.what, shot.end, damage)
+	if chain:
+		wears_down(shot.what, shot.end, damage)
+
+# What the player aims or strikes has met something that wears down: a chain of the crane, a gas pipe on the bridge.
+func wears_down(what: Object, at: Vector3, damage: float) -> void:
+	if crane:
+		crane.shot(what, at, damage)
+	elif goal and goal.bridge:
+		goal.bridge.shot(what, at, damage)
+
+# The same for an explosion or a blow of so much of an explosion.
+func shakes(at: Vector3, reach: float, share := 1.0) -> void:
+	if crane:
+		crane.shock(at, reach, share)
+	elif goal and goal.bridge:
+		goal.bridge.shock(at, reach, share)
 
 # --- The floor over the player, while the player climbs (issue 57) ---
 
@@ -929,6 +943,9 @@ func floor_cleared() -> void:
 			goal.finish(true)
 		rig.derrick.clears = true
 		rig.derrick.blows(true)
+		return
+	if goal and goal.bridge and not goal.bridge.is_down(): # the same for the tower next door
+		goal.bridge.clears = true
 		return
 	if goal:
 		goal.finish(true)
@@ -1592,6 +1609,11 @@ func game_over() -> void:
 	play("all_down" if coop and player.down else "die")
 
 func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
+	if goal and goal.bridge and goal.bridge.is_open(): # the bridge isn't on the map of the way
+		if goal.bridge.holds(from) and goal.bridge.holds(to):
+			return []
+		from = goal.bridge.mouth(from)
+		to = goal.bridge.mouth(to)
 	if rig:
 		return rig.path(from, to, tall)
 	var way := grid.get_id_path(cell_of(from), cell_of(to), true)
@@ -1619,8 +1641,8 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 		haunt.blasted(at, reach)
 	debt.blast(at, reach)
 	carriers.blasted(at, reach, damage)
-	if crane and damage >= 50:
-		crane.shock(at, reach)
+	if damage >= 50:
+		shakes(at, reach)
 	if rush.bell and not rush.deafens and rush.bell.middle().distance_to(at) < reach and damage >= 50:
 		rush.bell.struck(rush.bell.middle(), rush.bell.middle() - at)
 	var hit := near(at + Vector3.DOWN * 0.9, reach)

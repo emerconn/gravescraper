@@ -25,7 +25,7 @@ The user (issue 44): "Make the tests loadable scenarios. Give me or put me whate
 
 ## Write a line
 
-- **Look at every new line in a picture** (`TRY=19,24 OUT=folder node test/film.mjs test/tries.gd`, counted from 0): the suite can't see that the player stares at a wall. A power cut turns every tide into an ordinary crowd, so a line about a tide needs a floor without a job (tower 1: 2, 3, 5, 9, 10, 13, 16, 17, 19).
+- **Look at every new line in a picture** (`TRY=19,24 OUT=folder node test/film.mjs test/tries.gd`, counted from 0): the suite can't see that the player stares at a wall. A power cut turns every tide into an ordinary crowd, so a line about a tide needs a floor without a job (tower 1: 2, 5, 10, 11, 13, 16).
 - **Two guns:** `give` twice in a row gives both guns, because the plain pistol goes first. Before that the second gun took the place of the first, and seven lines missed a gun.
 - **A line** says: issue, group, title (34 letters at most), commands, tower (0 is tower 1), and what to do and look for (200 letters at most). Numbers to judge go into the last part as a question.
 - **Order of the commands:** first what the player gets (`god`, `give`), then `floor`, then `calm`, `go` and `spawn`. `floor` starts the fight anew, so `calm` in front of `floor` does nothing. `sky` without `floor` in front does nothing either, because the floor's own weather comes back. After `clear` the stands need `wait 4` before `go gunsmith` finds the gunsmith.

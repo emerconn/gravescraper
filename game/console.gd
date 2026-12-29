@@ -41,6 +41,7 @@ ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
 bolt climber        the Climber, down to half of the health, and drawing lightning. Again: the next lightning at once
 topple              the skyscraper beside the tower falls past the floor, once in a run
+bridge              the floor of this tower where the tower next door falls against the player's floor, right before the fall. Once more: the bridge gives
 burn                sets fire to what the player looks at, or to whatever burns near there
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
@@ -58,7 +59,7 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
 
@@ -235,6 +236,7 @@ func run(line: String) -> String:
 		"tip": return do_tip(number)
 		"burn": return do_burn()
 		"topple": return "The skyscraper leans, and falls in some ten seconds" if arena.city.topple.goes() else "The skyscraper has fallen already."
+		"bridge": return do_bridge()
 		"bolt": return do_bolt(arg)
 		"shock": return do_shock(number)
 		"sky": return do_sky(arg)
@@ -400,6 +402,21 @@ func do_floor(number: int) -> String:
 		return "That floor has collapsed"
 	arena.go_to_floor(number)
 	return "Floor %d" % number
+
+func do_bridge() -> String:
+	var n: int = arena.Goals.Bridge.floor_of(arena.tower_seed)
+	if not n:
+		return "This tower has no floor for that"
+	if arena.wave != n:
+		arena.go_to_floor(n)
+	var bridge: Node3D = arena.goal.bridge if arena.goal else null
+	if not bridge or arena.next:
+		return "The bridge is down already"
+	if bridge.t < 0:
+		bridge.begins()
+		return "Floor %d. The tower next door falls in %d seconds" % [n, int(bridge.SLAMS)]
+	bridge.gives()
+	return "Get off the bridge"
 
 func do_rig(arg: String) -> String:
 	if arg:

@@ -183,7 +183,7 @@ func wants() -> bool:
 	if is_instance_valid(arena.mast) and arena.mast.number > arena.wave: # the crane has come for the next floor, and the tower would fall through the crane
 		return false
 	var rush: Node3D = arena.rush
-	if arena.shell or arena.crane or arena.is_dark() or arena.boss_due or is_instance_valid(arena.boss) or arena.timer > rush.STOPPED or arena.stage.now() != "":
+	if arena.shell or arena.crane or arena.goal and arena.goal.bridge or arena.is_dark() or arena.boss_due or is_instance_valid(arena.boss) or arena.timer > rush.STOPPED or arena.stage.now() != "":
 		return false
 	if arena.player.edge.how or arena.player.flight.how or arena.player.down or not arena.get_tree().get_nodes_in_group("drones").is_empty():
 		return false

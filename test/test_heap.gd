@@ -872,7 +872,8 @@ func behind_doors(a, p) -> void:
 	for many: int in [1, 5]:
 		a.rest.inside.clear()
 		clear(a)
-		a.go_to_floor(9)
+		a.tower_seed = 8
+		a.go_to_floor(8)
 		a.timer = INF
 		a.to_spawn = 0
 		await frames(3)

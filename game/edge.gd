@@ -182,7 +182,7 @@ func find(at: Vector3, way: Vector3, near := REACH) -> Dictionary:
 	var no := roundi((at.y - ground - 0.4) / Arena.Rig.HIGH) if arena.rig else 0
 	var y: float = ground + no * Arena.Rig.HIGH
 	var c := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
-	if flat == Vector3.ZERO or at.y - y > 1.9 or at.y - y < -0.3 or not stands(c, no) or arena.next and absf(me.climb) > 0.5:
+	if flat == Vector3.ZERO or at.y - y > 1.9 or at.y - y < -0.3 or not stands(c, no) or arena.map[c] == Arena.Goals.Bridge.ON or arena.next and absf(me.climb) > 0.5:
 		return {}
 	var best := {}
 	var most := 0.5

@@ -366,6 +366,8 @@ func bullets(s: Dictionary) -> void:
 			arena.horde.shot(me.camera.global_position, shot.end, shot.what if shot.wall else null)
 		if shot.wall and arena.horde.ramp and is_same(shot.what, arena.horde.ramp):
 			pass # bodies, and no stone
+		elif shot.wall and shot.what.has_meta("flesh"):
+			arena.goal.bridge.bleeds(shot.end, dir)
 		elif shot.wall:
 			var meets: Vector3 = arena.clings.surface(shot.end, dir)
 			arena.burst(meets, Color("ffc060"), 5)
@@ -376,8 +378,7 @@ func bullets(s: Dictionary) -> void:
 				shot.what.get_meta("lamp").goes_out()
 			else:
 				arena.wears(shot, s, dir)
-			if arena.crane:
-				arena.crane.shot(shot.what, shot.end, s.damage)
+			arena.wears_down(shot.what, shot.end, s.damage)
 			if i == 0 and not s.has("blast") and not shot.what.has_meta("target"):
 				me.get_tree().create_timer(0.04 if s.has("hushed") else 0.085, false).timeout.connect(arena.play.bind("impact", shot.end, 1.0, s.get("hushed", 0.0) * 0.5))
 		if s.has("blast"):
@@ -509,8 +510,8 @@ func lightning(s: Dictionary) -> void:
 		at = nearest(at.position, 7, done)
 	if done:
 		arena.hud.hit_marker(false)
-	if arena.crane and not done:
-		arena.crane.shot(shot.get("what"), shot.end, s.damage)
+	if not done:
+		arena.wears_down(shot.get("what"), shot.end, s.damage)
 	if shot.wall and not done: # lightning tears stone apart
 		arena.holes.shot(shot.end, minf(0.62 * pow(s.damage / 260.0, 0.3), 1.3), me.aim_way())
 		arena.wears(shot, s, me.aim_way())

@@ -109,8 +109,10 @@ static func turn_of(tower: int, floor_number: int) -> Array:
 			var turns: Array = courses[key]
 			turns[turns.find("open")] = turns[(HOIST - 1) % Arena.BOSS_EVERY]
 			turns[(HOIST - 1) % Arena.BOSS_EVERY] = "open"
+			turns[turns.rfind("inside")] = "open" # and one more floor in the open after the crane, where the tower next door falls (bridge.gd)
 	var shells: Array = courses[key]
-	return [shells[i], block * COURSE.count(shells[i]) + shells.slice(0, i).count(shells[i])]
+	var more: int = {open = 1, inside = -1}.get(shells[i], 0) * int(block > block_of(HOIST)) # what that block had more or less of
+	return [shells[i], block * COURSE.count(shells[i]) + more + shells.slice(0, i).count(shells[i])]
 
 # An item from the list, a different item each turn until all have been used, and never the same twice in a row.
 static func take_turns(list: Array, turn: int, key: String) -> Variant:

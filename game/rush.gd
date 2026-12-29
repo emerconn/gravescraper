@@ -499,6 +499,8 @@ func surge(many: int, after := 0.0) -> void:
 
 # How many a floor with a goal may have at once, when there's no tide. After one there's hardly anybody for a while.
 func stream() -> int:
+	if arena.goal and arena.goal.bridge and arena.goal.bridge.is_busy():
+		return arena.goal.bridge.many()
 	var dark_still: bool = arena.wave == 4 and arena.goal and arena.goal.kind == "power" # the first floor with that goal: more zombies with every lamp
 	return (2 if rests > 0 else 3 + arena.wave / 5 if not dark_still else 3 + arena.goal.running()) + (3 if arena.coop else 0)
 
@@ -678,6 +680,8 @@ func prove() -> void:
 
 # Where this zombie comes in: {} if the arena decides, as always. ours: whether the zombie hunts the player, and not a friend.
 func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
+	if arena.goal and arena.goal.bridge and arena.goal.bridge.is_open() and kind in PLAIN + ["brute"]:
+		return arena.goal.bridge.way_in()
 	if flavour == "horde" and mood == "tide" and arena.horde.is_up() and legs and ours and kind in ["walker", "runner", "spitter", "host"]:
 		return {at = arena.horde.crest(), edge = arena.horde.way_in()}
 	if ways.is_empty() or mood not in ["tide", "bell"] or kind not in PLAIN + ["brute", "floater"]:
@@ -733,6 +737,9 @@ func who() -> Dictionary:
 
 # The zombie rolls off a walkway, and gets up down here.
 func drop_in(e: Node3D, how: Dictionary) -> void:
+	if how.how == "bridge":
+		arena.goal.bridge.lets_out(e, how.at)
+		return
 	e.ground = arena.floor_y(arena.wave)
 	e.rising = 0.0
 	e.position = how.at - Vector3.UP * 0.9

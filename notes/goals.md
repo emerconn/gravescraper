@@ -6,7 +6,7 @@ paths:
 
 # Goals: floors that want something else than every enemy dead
 
-Three generators in the dark, a rig to blow up, a drill to hold, or three marked zombies to find. `arena.goal` is the goal of the player's floor, and null on most floors.
+Three generators in the dark, a rig to blow up, a drill to hold, three marked zombies to find, or [the bridge](bridge.md), once in a run. `arena.goal` is the goal of the player's floor, and null on most floors.
 
 ## Files
 

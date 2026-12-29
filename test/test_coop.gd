@@ -1059,6 +1059,54 @@ func rig_blows() -> void:
 	check(a.next != null and a.level.get_meta("wrecks", []).size() > 0, "and then the next floor comes for both, with a gap in the parapet for both (%d)" % a.level.get_meta("wrecks", []).size())
 	await all_at("the rig is gone")
 
+# The tower next door falls for both, both see the same bridge, each player bursts a pipe, and the bridge falls for both.
+func bridges() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	var n: int = a.Goals.Bridge.floor_of(a.tower_seed)
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.goal != null and a.goal.bridge != null, 10), "both are on the floor with the bridge")
+	var b = a.goal.bridge
+	a.timer = INF
+	await wait(1)
+	a.player.position = b.middle() - b.out * 7 + b.across * who + Vector3.UP * 0.05
+	await all_at("before the fall")
+	if who == 0:
+		b.begins()
+	check(await until(func() -> bool: return b.t > 0, 3), "the first crack, for both")
+	FileAccess.open(notes + "/%d.t" % who, FileAccess.WRITE).store_string("%f" % (Time.get_unix_time_from_system() - b.t))
+	check(await until(func() -> bool: return b.is_open(), 14), "and the tower lies against the floor for both")
+	var from_friend := float(FileAccess.get_file_as_string(notes + "/%d.t" % (1 - who)))
+	check(absf(from_friend - float(FileAccess.get_file_as_string(notes + "/%d.t" % who))) < 0.7, "at the same moment")
+	if who == 0:
+		a.timer = 0.5
+	check(await until(func() -> bool: return a.coop.roll.size() >= 5, 14), "enemies come over the bridge for both (%d)" % a.coop.roll.size())
+	a.timer = INF
+	await wait(1.5)
+	var tags: Array = a.coop.roll.keys()
+	tags.sort()
+	check(await agree("on the bridge", tags), "and both know the same enemies")
+	b.strain(who, 0.7, b.look.pipe_at(who))
+	b.strain(who, 0.7, b.look.pipe_at(who))
+	check(await until(func() -> bool: return b.pipes() == 2 and not b.look.pipes[1 - who].flame.visible, 5), "each player bursts a pipe, and both see both")
+	check(b.flees < 0, "two pipes are not enough")
+	if who == 1:
+		b.strain(2, 0.6, b.look.pipe_at(2))
+		b.strain(2, 0.6, b.look.pipe_at(2))
+	check(await until(func() -> bool: return b.flees >= 0, 5), "the third pipe, and the bridge gives for both")
+	check(await until(func() -> bool: return b.torn >= 0 and a.goal.done, 12), "and tears off for both")
+	for k in 80:
+		if a.next:
+			break
+		if who == 0:
+			a.slay_all()
+		await wait(0.5)
+	check(a.next != null and b.torn > 4, "and then the next floor comes for both")
+	await all_at("the bridge is gone")
+
 # The next floor breaks from the stairs, for both, and stays broken when both arrive.
 func breaks_upstairs() -> void:
 	if who == 0:
@@ -4360,6 +4408,16 @@ func amid3() -> void:
 			calm_down(b)
 			await wait(0.5)
 			check(b.antenna.rounds >= 1 and b.antenna.stage >= 1, "lightning has struck, and the antenna is bent (%d, %d)" % [b.antenna.rounds, b.antenna.stage])],
+		["the fallen skyscraper", with_goal("bridge"), func() -> void:
+			var b = a.goal.bridge
+			b.begins()
+			b.t = b.SLAMS - 0.1
+			await wait(1)
+			b.strain(0, 1.0, b.look.pipe_at(0))
+			await wait(0.5)
+			a.goal.shares[b.HOLD] = 0.5
+			b.process_mode = Node.PROCESS_MODE_DISABLED # or the clock runs on while both games are compared
+			check(b.is_open(), "the tower lies there")],
 		["half of the shops bought", plain(6), func() -> void:
 			a.to_spawn = 0
 			a.slay_all()

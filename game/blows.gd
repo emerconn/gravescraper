@@ -207,8 +207,7 @@ func blow_lands() -> void:
 		me.shake = maxf(me.shake, 0.55)
 		me.kick.speed += Vector3(-1.5, 0.6, 1.2)
 	found = arena.lean.kicks_off() or found
-	if arena.crane: # you can hammer at a chain too
-		arena.crane.shock(me.position - me.basis.z * 1.0 + Vector3.UP * 1.1, 1.0, 0.12 * tired)
+	arena.shakes(me.position - me.basis.z * 1.0 + Vector3.UP * 1.1, 1.0, 0.12 * tired) # you can hammer at a chain too
 	for e in in_front("bodies", MELEE.reach):
 		if e.rising <= 0:
 			e.limp()

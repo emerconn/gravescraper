@@ -125,8 +125,7 @@ func _physics_process(delta: float) -> void:
 		arena.play("shaft", found.end, 0.84 if bolt else 1.0, 2)
 		if not from_friend:
 			arena.burst(found.end, Color("c9b48a"), 6)
-			if arena.crane:
-				arena.crane.shot(found.what, found.end, stats.damage)
+			arena.wears_down(found.what, found.end, stats.damage)
 		stick({position = found.end, normal = found.normal}, dir)
 		return
 	if not chained() and not from_friend: # that glows enough, and starts right in front of your eyes

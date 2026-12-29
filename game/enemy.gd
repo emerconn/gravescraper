@@ -1316,6 +1316,10 @@ func errand(delta: float) -> Variant:
 		return arena.collapse.errand(self)
 	if burrow:
 		return burrow.leads(delta)
+	if arena.goal and arena.goal.bridge:
+		var past: Variant = arena.goal.bridge.leads_past(self)
+		if past != null:
+			return past
 	if called == Vector3.INF:
 		return null
 	var way := (called - position) * Vector3(1, 0, 1)

@@ -7388,12 +7388,12 @@ func goals() -> void:
 				wrong.append([tower * 31, n, kind])
 			could += int(n > 5 and n % 5 and not a.Floors.hoisted(tower * 31, n) and not derrick)
 			if kind:
-				share += int(n > 5 and not derrick)
-				in_a_row += int(n > 5 and not derrick and a.Goals.of(tower * 31, n - 1) != "")
+				share += int(n > 5 and not derrick and kind != "bridge")
+				in_a_row += int(n > 5 and not derrick and kind != "bridge" and a.Goals.of(tower * 31, n - 1) != "")
 				if not found.has(kind):
 					found[kind] = [tower * 31, n]
 	check(wrong.is_empty(), "every floor with a derrick has the job to blow up the rig, and no other floor has that job %s" % [wrong.slice(0, 4)])
-	check(found.size() == 4 and share > could * 0.2 and share < could * 0.4 and in_a_row == 0 and a.Goals.of(31, 4) == "power" and range(1, 3).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "about one floor in three wants something else, never two in a row %s (%d of %d)" % [found, share, could])
+	check(found.size() == 5 and share > could * 0.2 and share < could * 0.4 and in_a_row == 0 and a.Goals.of(31, 4) == "power" and range(1, 3).all(func(n: int) -> bool: return a.Goals.of(31, n) == "") and a.Goals.of(31, 5) == "", "about one floor in three wants something else, never two in a row %s (%d of %d)" % [found, share, could])
 	for kind: String in found:
 		a.tower_seed = found[kind][0]
 		var n: int = found[kind][1]
@@ -7464,6 +7464,14 @@ func goals() -> void:
 					for k in g.Valves.NOTCHES:
 						g.pull(i)
 					await frames(60 * 8 if i < 2 else 60 * 10)
+			"bridge": # by hand in test_bridge.gd
+				p.position = a.stairs_foot() - Vector3.UP * 1.5
+				g.bridge.begins()
+				g.bridge.t = g.bridge.SLAMS - 0.1
+				await frames(20)
+				for i in 9:
+					g.bridge.strain(i % 3, 0.34, g.bridge.look.pipe_at(i % 3))
+				await frames(60 * 14)
 			"drill":
 				p.position = a.stairs_foot() - Vector3.UP * 1.5
 				await frames(120)
@@ -8596,7 +8604,7 @@ func on_the_stairs(a, root: Node3D, n: int, low: float) -> Array:
 	var up: int = a.stairs_of(n).up
 	var hole: Rect2 = a.stairwell(n)
 	var room: Array[AABB] = []
-	for i in a.STEPS + 3: # three more on the floor up there
+	for i in a.STEPS + 2: # two more on the floor up there. Behind the two a wall may stand, with a pot of flowers before the wall
 		var z: float = (hole.position.y if up > 0 else hole.end.y) + up * i * hole.size.y / a.STEPS
 		var high: float = minf(i + 1, a.STEPS) * a.FLOOR_H / a.STEPS + 0.05
 		room.append(AABB(Vector3(hole.position.x + 0.15, low + high, minf(z, z + up * hole.size.y / a.STEPS)), Vector3(hole.size.x - 0.3, 2.0, hole.size.y / a.STEPS)))

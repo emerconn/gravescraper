@@ -290,7 +290,7 @@ static func looking() -> ShaderMaterial:
 	return mat
 
 # Drawn once while the game loads (warmup.gd): the same shader and a body with the same data for each corner, or the first horde stops the game all the same.
-static func sample() -> MultiMeshInstance3D:
+static func sample(look := looking()) -> MultiMeshInstance3D:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var order := PackedInt32Array()
@@ -310,7 +310,7 @@ static func sample() -> MultiMeshInstance3D:
 	copies.mesh = one
 	copies.instance_count = 1
 	copies.set_instance_transform(0, Transform3D.IDENTITY)
-	var out: MultiMeshInstance3D = Arena.drawn(copies, looking())
+	var out: MultiMeshInstance3D = Arena.drawn(copies, look)
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE)
 	return out

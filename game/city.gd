@@ -8,6 +8,7 @@ const Film := preload("res://game/film.gd")
 const Bolt := preload("res://game/bolt.gd")
 const Clouds := preload("res://game/clouds.gd")
 const Topple := preload("res://game/topple.gd")
+const Bridge := preload("res://game/bridge.gd")
 const Rain := preload("res://game/rain.gd")
 const STREET := -120.0 # how far down the street is from the first floor
 const BLOCK := 54.0 # from one street to the next
@@ -385,6 +386,7 @@ var beacons := MultiMeshInstance3D.new() # the lights on the tips of the towers
 var laid := 0 # the tower that the whole city was made for
 var topple := Topple.new() # the tower beside the player's tower that falls once
 var falls_one := 0 # which of `tops` that is
+var beside := {} # and on which side which of `tops` may fall against the player's floor (bridge.gd)
 
 func setup(from: Node3D, moon: Vector3) -> void:
 	arena = from
@@ -483,6 +485,9 @@ func skyline(rng: RandomNumberGenerator) -> void:
 			if x == 1 and z == -1:
 				falls_one = tops.size()
 				building(at, Topple.WIDE.x, Topple.WIDE.y, Topple.TALL, rng, Topple.KINDS[rng.randi() % Topple.KINDS.size()])
+			elif Vector2i(x, z) in Bridge.SIDES:
+				beside[Vector2i(x, z)] = tops.size()
+				Bridge.Look.raise(self, at, Vector2i(x, z), rng)
 			else:
 				fill_block(at, far, rng, 85.0 if x == 1 and z == 0 else INF) # that tower falls past there
 

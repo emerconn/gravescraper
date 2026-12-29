@@ -16,14 +16,16 @@ const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Rig := preload("res://game/rig.gd")
 const Valves := preload("res://game/valves.gd")
+const Bridge := preload("res://game/bridge.gd")
 const KINDS := {
 	power = {name = "POWER CUT", tell = "pull the cords of the three generators", shells = ["inside"]},
 	blowout = {name = "BLOW THE RIG", tell = "shut the three red valves", shells = []}, # never by chance
 	drill = {name = "HOLD THE DRILL", tell = "stay in the ring until the drill is through", shells = ["rig"]},
+	bridge = {name = "THE FALLEN SKYSCRAPER", tell = "something is wrong with the tower next door", shells = []}, # once in a run (bridge.gd)
 	marked = {name = "THE MARKED", tell = "only the three with the light count", shells = ["open", "inside", "rig"]},
 }
 const OFTEN := 0.42 # share of the later floors that have a goal, and never two in a row: about one in three. More, and there's hardly a floor left with a bell, a feint or enemies the player threw off
-const STEPS := {power = 2, drill = 3, marked = 3, blowout = 3} # tides
+const STEPS := {power = 2, drill = 3, marked = 3, blowout = 3, bridge = 1} # tides
 const PULLS := 6 # at the cord of a generator until the generator runs
 const LAST_PULLS := 3 # when you've come back in the dark, and that gives you so many seconds of light
 const LAST := 6.5
@@ -61,6 +63,7 @@ var close := false # a player is at a generator
 var bites := 0 # of the drill, that enemies have noticed
 var purse := 0 # how many more enemies this floor pays for: as many as would have come without a job (issue 59)
 var valves: Valves # on a floor with a derrick
+var bridge: Bridge # on the floor where the tower next door falls
 var spared := false # one enemy is left on purpose, or has been sent
 
 # Which kind a floor has, or "".
@@ -75,6 +78,10 @@ static func usual(tower: int, n: int) -> String:
 		return "blowout"
 	if n < 5:
 		return "power" if n == 4 else ""
+	if Bridge.is_due(tower, n):
+		return "bridge"
+	if n < 10 and Bridge.may_be(tower, n + 1): # the floor before that one has a bell
+		return ""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/goal" % [tower, n])
 	var good := KINDS.keys().filter(func(k: String) -> bool: return Floors.shell(tower, n) in KINDS[k].shells)
@@ -96,6 +103,10 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 		"blowout":
 			valves = Valves.new()
 			valves.setup(self, plan, taken, rng)
+		"bridge":
+			bridge = Bridge.new()
+			add_child(bridge)
+			bridge.setup(self, plan, taken)
 		"drill":
 			var rig: Dictionary = arena.Rig.of(arena.tower_seed, number)
 			var hole: Rect2i = rig.holes[0]
@@ -118,6 +129,8 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 			spots.append(arena.cell_center(best.x, best.y))
 			ring(spots[0])
 	shares.resize(MARKS + int(valves != null) if valves or not spots else spots.size()) # the last share of a blowout is the time until the derrick blows
+	if bridge:
+		shares.resize(Bridge.FLEE + 1)
 	shares.fill(0.0)
 	for each: Array in [rested, heard, turns]:
 		each.resize(shares.size())
@@ -315,10 +328,13 @@ func title() -> String:
 	return "%s\n%s" % [KINDS[kind].name, KINDS[kind].tell]
 
 func share() -> float:
+	if bridge:
+		return shares[Bridge.FLEE]
 	return shares.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / shares.size()
 
 func line() -> String:
 	match kind:
+		"bridge": return bridge.line()
 		"power": return "START THE GENERATORS  %d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size()
 		"drill": return "DRILLING. STAY IN THE RING" if close else "GET INTO THE RING"
 		"blowout": return "SHUT THE RED VALVES  %d OF 3 SHUT" % valves.shut() if valves.shut() < Valves.MANY else "GET AWAY FROM THE RIG  %d" % ceili((1 - shares[Valves.MANY]) * Valves.FLEES)
@@ -328,6 +344,8 @@ func line() -> String:
 func next_place() -> Variant:
 	if done or arena.wave != number:
 		return null
+	if bridge:
+		return bridge.next_place()
 	var all := []
 	match kind:
 		"power", "blowout":
@@ -386,7 +404,7 @@ func works(i: int) -> void:
 
 func show_line() -> void:
 	if arena.hud.has_method("goal"):
-		arena.hud.goal(line() if not done else "", share() if not valves else shares.slice(0, Valves.MANY).reduce(func(a: float, b: float) -> float: return a + b) / Valves.MANY if valves.shut() < Valves.MANY else 1 - shares[-1])
+		arena.hud.goal(line() if not done else "", bridge.share() if bridge else share() if not valves else shares.slice(0, Valves.MANY).reduce(func(a: float, b: float) -> float: return a + b) / Valves.MANY if valves.shut() < Valves.MANY else 1 - shares[-1])
 
 func leads() -> bool:
 	return not arena.coop or arena.coop.leads()
@@ -530,6 +548,9 @@ func play_blowout(delta: float) -> void:
 		shares[Valves.MANY] = minf(shares[Valves.MANY] + delta / Valves.FLEES, 1)
 	valves.step(delta)
 
+func play_bridge(_delta: float) -> void: # bridge.gd has a clock of the bridge's own, which goes on after the job
+	pass
+
 func play_drill(delta: float) -> void:
 	var here := to_global(spots[0])
 	var many := people().filter(func(p: Node3D) -> bool: return absf(p.global_position.y - here.y) < 1.5 and (p.global_position - here).length() < RING + 0.3).size()
@@ -662,8 +683,8 @@ func finish(quietly := false) -> void:
 		if kind == "power" and arena.shell:
 			arena.shell.cut_power(false)
 		return
-	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "THE DRILL STRUCK BLOOD", marked = "ALL OTHER ENEMIES FALL TOO", blowout = "BLOWOUT"}[kind], valves != null)
-	arena.play({power = "current", drill = "gusher", marked = "reckoning", blowout = "crown_break"}[kind])
+	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "THE DRILL STRUCK BLOOD", marked = "ALL OTHER ENEMIES FALL TOO", blowout = "BLOWOUT", bridge = "THE BRIDGE IS DOWN"}[kind], valves != null or bridge != null)
+	arena.play({power = "current", drill = "gusher", marked = "reckoning", blowout = "crown_break", bridge = "crown_break"}[kind])
 	if valves and arena.rig and arena.rig.derrick:
 		arena.rig.derrick.blows()
 	arena.player.shake = maxf(arena.player.shake, 1.0)
@@ -712,7 +733,7 @@ func finish_off(delta: float) -> void:
 
 # Whether the last enemy has been here, and the player has seen what there is to see, before the next floor comes down over the goal.
 func lets_go() -> bool:
-	return done and (spared or ends >= 9) and ends > (5.0 if kind == "drill" else 1.5) and (not valves or arena.rig == null or arena.rig.derrick.is_down())
+	return done and (spared or ends >= 9) and ends > (5.0 if kind == "drill" else 1.5) and (not valves or arena.rig == null or arena.rig.derrick.is_down()) and (not bridge or bridge.is_down())
 
 # How good one is to be the last: some way off, and in front of you. Less is better.
 func is_near(e: Node3D) -> float:

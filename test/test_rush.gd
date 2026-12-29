@@ -90,7 +90,7 @@ func tides() -> void:
 	var a: Node3D = await new_game()
 	var R = a.rush
 	a.player.god = true
-	for of: Array in [[1, 1], [1, 2], [2, 3], [1, 9], [3, 16]]:
+	for of: Array in [[1, 1], [1, 2], [2, 3], [2, 8], [1, 16]]:
 		a.tower_seed = of[0]
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
@@ -135,7 +135,7 @@ func tides() -> void:
 		if a.next:
 			break
 	check(a.next != null and not R.dark, "and the floor ends as always")
-	for of: Array in [["", 12, "drill"], ["", 8, "marked"]]:
+	for of: Array in [["", 12, "drill"], ["", 11, "marked"]]:
 		a.tower_seed = a_tower(a, of[2], of[1])
 		a.Floors.made.clear()
 		await begin(a, of[1])
@@ -272,7 +272,7 @@ func where_you_go() -> void:
 	var R = a.rush
 	var p = a.player
 	p.god = true
-	for of: Array in [[1, 1, 1], [1, 2, 1], [3, 16, 1], [2, 3, 1], [1, 9, -1], [2, 1, -1]]:
+	for of: Array in [[1, 1, 1], [1, 2, 1], [1, 16, 1], [2, 3, 1], [2, 8, -1], [2, 1, -1]]:
 		a.tower_seed = of[0]
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
@@ -369,9 +369,9 @@ func lies() -> void:
 	check(a.next != null and s.moods.count("feint") == 0, "only once a floor, and the floor ends")
 	# All of one kind
 	for flavour: String in ["runners", "crawlers", "brute"]:
-		a.tower_seed = 1
+		a.tower_seed = 2
 		a.Floors.made.clear()
-		await begin(a, 9)
+		await begin(a, 8)
 		a.rare.clear()
 		await comes_to(a, "lull")
 		a.slay_all()
@@ -1013,10 +1013,10 @@ func not_for_ever() -> void:
 	var a: Node3D = await new_game()
 	var R = a.rush
 	a.player.god = true
-	a.tower_seed = a_tower(a, "marked", 8)
+	a.tower_seed = a_tower(a, "marked", 11)
 	a.Floors.made.clear()
 	a.Floors.picked.clear()
-	await begin(a, 8)
+	await begin(a, 11)
 	a.rest.inside = a.rest.scraps(16)
 	a.rest.find_hole(a.player.position)
 	var giant = a.rest.rise()

@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[84, "TODAY", "The fallen skyscraper", "god;ammo;give rifle;give sawed 1;bridge", 2480, "Look at the tower next door. Hold the bridge for 90 seconds, or run in and shoot the three burning gas pipes. Then get out of there."],
 	[84, "TODAY", "Ride the brute", "god;ammo;give revolver;floor 9;calm;go middle;spawn walker 14;wait 3;saddle", 0, "F climbs up. A and D pull the ears, W runs, V hits the skull, C ducks the hand. Run over the crowd, through walls, and jump off with SPACE before the edge."],
 	[0, "TODAY", "Clean your gun", "god;money 90000;ammo;give rifle;floor 2;clear;wait 4;go gunsmith", 0, "F at the gunsmith, look down at the gun, and F again. The rag takes off scratches, and after a fight the blood. Does the gun look brand new?"],
 	[0, "TODAY", "The gun on the bench", "god;money 90000;floor 2;give rifle;clear;wait 4;go gunsmith", 0, "Put on parts one after the other. The gun lies still, goes through no wood and hides no price. Names and prices are there all at once."],
@@ -75,8 +76,8 @@ const ALL := [
 	[0, "LOOKS", "Brightness", "god;floor 6;calm;wait 2;pause", 0, "Pull at BRIGHTNESS. A lid with a face slides over you, and you should only just see the face. Which setting feels right?"],
 	[0, "LOOKS", "Up again after a KABOOM", "god;floor 2;calm;spawn walker 8;drop nuke", 0, "Set the warhead off and watch your left arm as you push yourself up. Does the arm look real, and is the rest after the KABOOM long enough?"],
 	[0, "FIGHTS", "A tide", "god;ammo;give rifle 1;floor 2;wait 4;tide", 0, "The quiet, the lamps that go out, then all enemies from the dark side. Does the quiet frighten you?"],
-	[0, "FIGHTS", "A false alarm", "god;ammo;give rifle 1;floor 9;go middle;wait 4;feint", 0, "The lamps come back and nobody is there. Seconds later the real tide comes."],
-	[0, "FIGHTS", "A brute with company", "god;ammo;give rifle 1;floor 9;go middle;wait 4;brute", 0, "A tide with a brute in the middle of the other enemies."],
+	[0, "FIGHTS", "A false alarm", "god;ammo;give rifle 1;floor 13;go middle;wait 4;feint", 0, "The lamps come back and nobody is there. Seconds later the real tide comes."],
+	[0, "FIGHTS", "A brute with company", "god;ammo;give rifle 1;floor 13;go middle;wait 4;brute", 0, "A tide with a brute in the middle of the other enemies."],
 	[0, "FIGHTS", "The last enemy", "god;ammo;floor 2;wait 4;last", 0, "The last enemy screams, grows and runs at you. Is that a good end for a floor?"],
 	[0, "FIGHTS", "Enemies over the stairs", "god;floor 2;clear;wait 4;go stairs;above", 0, "Listen, then look up through the hole. Steps, a hand, then a face. The enemies up there wait for you."],
 	[0, "FIGHTS", "Generators and the current", "god;floor 4;calm;go generator;shock", 0, "Every enemy near the generator shakes for four seconds and falls over like a board when you run into the enemy. Too strong?"],
@@ -86,7 +87,7 @@ const ALL := [
 	[0, "FIGHTS", "The rest of the dead", "god;ammo;give sawed;floor 2;calm;spawn heap 16", 0, "Shoot the heap in two from the side, and step aside when the feet drum. Scary enough?"],
 	[0, "FIGHTS", "Horde on the wall", "god;ammo;give minigun 2;floor 16;wait 4;horde", 0, "Look down over the edge. Thousands climb the outside of the tower."],
 	[0, "FIGHTS", "A sidestep", "god;floor 2;calm;spawn runner 2", 0, "Press C just before the arm of the runner comes down. The runner goes on without you."],
-	[0, "FIGHTS", "A tide of runners", "god;ammo;give smg 1;give sawed;floor 9;go middle;wait 4;runners", 0, "Only runners, and all at once. A good change from the other tides?"],
+	[0, "FIGHTS", "A tide of runners", "god;ammo;give smg 1;give sawed;floor 13;go middle;wait 4;runners", 0, "Only runners, and all at once. A good change from the other tides?"],
 	[0, "FIGHTS", "The bell", "ammo;give rifle 1;floor 1;wait 4;bell", 0, "Every enemy left comes at once, and 50% more. Kill all before the bell hangs still, and you may take one more coffin. Worth the risk?"],
 	[0, "FIGHTS", "A floor with a job", "god;ammo;give rifle 1;floor 4;go generator", 0, "Start the generators. Each generator calls a big tide. Generators, the ring, the marked enemies: which job is fun, which job is a chore?"],
 	[0, "FIGHTS", "Limbs crawl to a grave", "god;ammo;give sawed;floor 3;calm;go grave;spawn walker 10", 0, "Shoot off arms and legs. The limbs crawl to the darkest grave. Stamp on the limbs with V, at the grave too: a hand gives you something."],

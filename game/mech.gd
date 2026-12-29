@@ -1303,8 +1303,7 @@ func hits_home(holds: bool) -> void:
 	var cell: Vector2i = arena.cell_of(tip)
 	if arena.map.get(cell) == "c" and tip.y < ground() + 1.6:
 		arena.smash(cell, flat)
-	if arena.crane: # the fist can tear at a chain too
-		arena.crane.shock(eye + ahead * 1.8, 1.5, 0.35)
+	arena.shakes(eye + ahead * 1.8, 1.5, 0.35) # the fist can tear at a chain too
 	if not found:
 		var wall: Dictionary = arena.ray(eye + Vector3.DOWN * 0.5, eye + Vector3.DOWN * 0.5 + ahead * 2.6, Arena.WORLD)
 		if wall:

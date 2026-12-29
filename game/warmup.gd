@@ -29,6 +29,7 @@ const Carrier := preload("res://game/carrier.gd")
 const Collapse := preload("res://game/collapse.gd")
 const Holes := preload("res://game/holes.gd")
 const Horde := preload("res://game/horde.gd")
+const Throng := preload("res://game/throng.gd")
 const Wounds := preload("res://game/wounds.gd")
 
 var arena: Arena
@@ -206,6 +207,7 @@ func _ready() -> void:
 	all.add_child(Blaze.sample())
 	all.add_child(Horde.sample())
 	all.add_child(Shell.Disco.sample())
+	all.add_child(Horde.sample(Throng.looking()))
 	all.add_child(Arena.RedRain.sample())
 	for worn: bool in [false, true]: # what hangs in the wind
 		all.add_child(Flutter.sample(worn))

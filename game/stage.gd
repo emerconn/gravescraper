@@ -8,6 +8,7 @@ extends RefCounted
 #   heap    the limbs have climbed out (rest.gd, heap.gd), or are on the way through the floor to the player
 #   last    the last enemy (rush.gd), until the enemy bursts
 #   bell    the bell swings
+#   bridge  the tower next door falls, or lies against the floor (bridge.gd)
 #   corner  a corner of the floor that hangs from a crane is down
 #   limbs   every enemy is dead, and what's left of the dead is about to come up
 #   breath, feint, tide
@@ -36,6 +37,8 @@ func now() -> String:
 		return "last"
 	if rush.calls():
 		return "bell"
+	if arena.goal and arena.goal.bridge and arena.goal.bridge.is_busy():
+		return "bridge"
 	if arena.crane and arena.crane.falling:
 		return "corner"
 	if rush.mood in ["breath", "feint", "tide"]:
