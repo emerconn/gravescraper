@@ -763,12 +763,23 @@ func _notification(what: int) -> void:
 		quit()
 
 # The engine hangs when other threads still make sounds, up to three seconds after the start, or prepare shaders (`line_ends`). And a router that is slow to close the door gets two seconds.
+# The last step of the engine sometimes hangs for good, too: no window any more, and the Dock said "Running in Background" until the user forced the game to quit
+# (2026-12-29). So a Mac ends the process at once, because everything is saved by then. On other systems the engine keeps finished shaders only in that last step, and gets ten seconds.
 func quit() -> void:
 	if coop:
 		coop.end()
 	var from := Time.get_ticks_msec()
 	while not Net.Host.Door.shut() and Time.get_ticks_msec() - from < 2000:
 		await get_tree().process_frame
+	var me := OS.get_process_id()
+	if DisplayServer.get_name() != "headless":
+		if OS.get_name() == "macOS":
+			Diary.ends()
+			OS.kill(me)
+		elif OS.get_name() == "Windows":
+			OS.create_process("cmd.exe", ["/c", "ping -n 11 127.0.0.1 >nul & taskkill /f /fi \"PID eq %d\" /fi \"IMAGENAME eq Gravescraper*\"" % me])
+		else:
+			OS.create_process("sh", ["-c", "sleep 10; kill -9 %d" % me])
 	while Sfx.started and (Sfx.all.is_empty() or Sfx.pending > 0):
 		await get_tree().process_frame
 	await Gore.line_ends(get_tree())

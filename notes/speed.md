@@ -40,6 +40,7 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 - **On the main thread** do the same work through `Gore.alone`.
 - **The mixer reads what the engine has freed** when the mixer rests for two frames (Godot 4.8; 2026-12-29): with 16 games on four cores 36 of 96 crashed, and none of 96 with the wait of `mixer_rests` (`arena.gd`).
 - **Quitting freezes the game for good while work of low priority still waits in line** (Godot 4.8, #126038; 2026-12-29): shaders that are drawn for the first time, and the sounds. Two such pieces are enough on four processors. `line_ends` in `gore.gd` waits before `quit` (`arena.gd`), and so does `finish` of the tests. `add_task` without `true` is low priority.
+- **The last step of the engine can hang as well**, after the game has done everything right (the user, 2026-12-29; the diary said `quit`). So on a Mac `quit` ends the process at once, and elsewhere a second process ends the game after ten seconds.
 - **What a job shares with the main thread has a type everywhere** (`make` in `guns.gd`, `loose` in `gore.gd`): the list `BOTH` in `test_threads.gd` says which functions, and the suite `threads` reads each line.
 - **Two threads must never run the same new code at once,** or the engine crashes: Godot fills in how to add or compare things the first time a line runs. `TOGETHER` in `gore.gd`, empty now, is for work that has to run on several threads, and the comment there says the rules.
 
