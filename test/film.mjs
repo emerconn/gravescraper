@@ -63,6 +63,7 @@ if (!process.env.WORK) {
 rmSync(join(root, 'reference/film.png'), {force: true}); // or a failed run shows the last one
 const change = (file, how) => process.env.WORK || writeFileSync(join(work, file), how(readFileSync(join(work, file), 'utf8')));
 if (!process.env.ADAPTS && existsSync(join(work, 'game/lines.gd'))) change('game/lines.gd', s => s.replace('fixed := false', 'fixed := true')); // or two versions would not draw the same number of dots
+if (process.env.ADAPTS && existsSync(join(work, 'game/lines.gd'))) change('game/lines.gd', s => s.replace('arena.get_window().has_focus() and ', '')); // the app here never has the focus
 const scene = readFileSync(resolve(process.argv[2]), 'utf8').trimEnd().split('\n').map(l => '\t' + l).join('\n');
 const twice = /^[^#\n]*\b(still\b|moment\()/m.test(scene), only = (process.env.ONLY ?? '').split(',').filter(Boolean);
 const moments = [...scene.matchAll(/^\s*if moment\((\d+)/gm)].map(m => m[1]).filter(n => !only.length || only.includes(n));

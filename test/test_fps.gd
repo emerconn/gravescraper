@@ -34,6 +34,7 @@ func deaf() -> void:
 func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
 		["rules"]:
+			await away_from_the_game()
 			await rules()
 			await edges()
 		["high"]: await high_up()
@@ -157,6 +158,28 @@ func aim(p, at: Vector3) -> void:
 func stairs_foot(a, n: int) -> Vector3:
 	var st: Dictionary = a.stairs_of(n)
 	return a.cell_center(st.cells.position.x, st.cells.position.y - 1 if st.up > 0 else st.cells.end.y)
+
+# How many lines the 3D view is drawn with, when the player looks at another app and comes back.
+class Watched extends "res://game/lines.gd":
+	var seen := true
+	func is_seen() -> bool:
+		return seen
+
+func away_from_the_game() -> void:
+	await process_frame # there is no window before
+	var here := Node3D.new()
+	root.add_child(here)
+	var l := Watched.new(here)
+	l.takes = 12.0
+	l.learns(80.0, 120.0)
+	check(l.lines < l.MOST, "a slow graphics chip gets fewer lines (%d)" % l.lines)
+	l.seen = false
+	l.step()
+	l.lines = l.LEAST
+	l.seen = true
+	l.step()
+	check(l.lines == l.MOST and l.since > Time.get_ticks_usec(), "all lines are back at once when the player comes back to the game, and the next second doesn't count")
+	here.free()
 
 func rules() -> void:
 	var a: Node3D = await new_game()
