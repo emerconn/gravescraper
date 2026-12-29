@@ -130,6 +130,7 @@ func hunts() -> String:
 		prey = e if e.kind == PREY else prey
 	if not prey:
 		return "no enemy to shoot at"
+	await sees(func(_a) -> bool: return false, 2) # some enemies died after half a second, and a host whose computer stood still just then never saw the enemy
 	var shot := await sees(func(a) -> bool:
 		if not is_instance_valid(prey) or prey.health <= 0:
 			return true
