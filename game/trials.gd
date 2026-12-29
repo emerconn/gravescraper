@@ -13,7 +13,7 @@ const ALL := [
 	[81, "TONIGHT", "Soft flashes", "god;floor 1;calm;sky storm", 0, "Press Esc, open COMFORT and set FLASHES to SOFT. Shoot, wait for lightning, and type shock in the console. Fire and lightning only glow, and nothing blinks."],
 	[81, "TONIGHT", "Volumes for guns and enemies", "god;ammo;give smg;floor 2;spawn walker 6", 0, "Press Esc, open SOUND and pull GUNS or ENEMIES down. Only the group you pull gets quieter. Then go to another app: the game is quiet there."],
 	[51, "TONIGHT", "The start of the game", "arrive", 0, "Touch nothing first, then again with F to let go and Space held to skip. Is 30 seconds too long? Once in a sitting, or more often?"],
-	[82, "TONIGHT", "The lobby, pretended friends", "lobby 3", 0, "SPACE stands up, a click throws, the right button shovels earth, F rings your bell. Then the friends ring, and the helicopter comes. Funny, scary, beautiful? What is boring?"],
+	[82, "TONIGHT", "The lobby, pretended friends", "lobby 3", 0, "SPACE stands up, a click throws, the right button buries a friend until one hand waves, F rings your bell. Then the dead come up. Funny, scary, beautiful? What is boring?"],
 	[82, "TONIGHT", "A zombie on the slowest leg", "lobby 2", 0, "Ring with F. When the ropes come down, wait too long before F: the zombie takes your leg. Look down and click to throw bones at the zombie. Once more, and be fast."],
 	[82, "TONIGHT", "The lobby with a friend", "friend", 0, "PLAY WITH FRIENDS, send the code, and gather. Throw, bury the friend, choose a tower with R, ring the bells, climb, die, and ring again."],
 	[53, "TONIGHT", "The writing in the grave", "", 0, "Read PLAY WITH FRIENDS and JOIN WITH A COPIED CODE. No twig and no grass stands in front of a letter."],

@@ -36,7 +36,7 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 - **Space** stands up and lies down again. Standing, the mouse turns the head. Lying down, the mouse belongs to the writing on the walls, as always.
 - **F, or a click when lying down,** pulls the cord: the bell rings, and that means ready. Pulling again takes the word back.
 - **Left click** throws what the right hand holds, **right click** throws a spade full of earth, and every key and click digs a buried player out in eight strokes (`FREE`). Then no earth stays in that grave for `FRESH` seconds, so nobody can keep a friend buried.
-- **The leader** ([together](together.md)) presses R for another tower or for the tower of the last climb, or types a number, and holds F to begin without the friends who sleep, also when the leader's own bell rings already.
+- **The leader** ([together](together.md)) presses R for another tower or for the tower of the last climb, or types a number, and holds F to begin without the friends who sleep, also when the leader's own bell rings already. **A leader who sleeps holds up nobody:** a friend whose bell has been ringing for `PATIENCE` seconds holds F as well, and the leader's game begins for everybody (`hurry`).
 - **All bells ring for `RINGS` seconds,** then the leader says `go`: the dead wake up, and after `RISEN` seconds the helicopter comes ([arrival](arrival.md), any sooner and the player's eyes went up to the helicopter before one hand was out of the ground), or everybody flies up when the helicopter has been there in this sitting.
 - **The page FRIENDS** of the menu (`writes_page`, [settings](settings.md)) has the same for the mouse: the code, the tower, the start, who is ready, and the keys.
 - **After a climb** the same lobby is there again around the dead player's grave, and one pull each begins the next climb.
@@ -58,11 +58,12 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 - **The ground breaks open only when the player sees the ground** (`breaks_open`), so a friend who joins while the player lies there makes the same entrance a moment later.
 - **Another tower in the menu** builds the game anew for everybody (`goes_to` in `coop.gd`), and `keeps` and `recalls` put the player back as the player stood.
 - **Friends are bigger than in the fight** (`BIG`) and the friends' graves are narrower than the player's own (`NARROW`), or nobody could see what a friend does. The eyes stay in the right place, because a throw has to hit on both machines.
+- **How the player stood is kept only for another tower in the menu** (`keeps`), never for the climb: a player who died soon stood in the grave at once and never saw the headstone.
 - **A lobby belongs to one opening of the grave:** `open` in `grave.gd` ends the lobby, and the next frame begins another. The old lobby stayed after a climb, still awake, and no bell worked.
 - **The code on the player's headstone** shows only both ends (`room_says`): the whole code would tell everybody who sees the screen where the host lives.
 - **Friends' numbers for the headstones** are three numbers and never text, so nobody can write on a stone.
 
 ## Testing
 
-- **Suites:** `gathers` (ready, start, die, start again), `parts` (throwing, burying, leaving, coming late), `deserted` (the host leaves), `picks` (another tower, on a bad line), `restless` (four friends on a bad line do everything at the same moment, and the host leaves while the dead wake up; `ROUNDS=5` for more climbs), and `test/friends.mjs` goes through the lobby with real apps ([host](host.md)).
+- **Suites:** `gathers` (ready, start, die, start again), `parts` (throwing, burying, leaving, coming late), `deserted` (the host leaves), `picks` (another tower, on a bad line), `restless` (four friends on a bad line do everything at the same moment, and the host leaves while the dead wake up; `ROUNDS=5` for more climbs), `latecomer` (a friend comes while the helicopter flies, goes and comes again), and `test/friends.mjs` goes through the lobby with real apps ([host](host.md)).
 - **Pictures:** `lobby 3` in a scene for `film.mjs`, and `Lobby.seat` for the eyes of another player. Set `wave = 0` first, because the first floor may have begun, and give every wait an end.

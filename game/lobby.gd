@@ -26,6 +26,7 @@ const BLOCK := 22 # bytes about a player in every message
 const RINGS := 0.9 # seconds all bells ring before the climb begins
 const WAKES := 1.7 # and how long the dead have, when no helicopter comes
 const FORCES := 1.6 # seconds the leader holds the cord to begin without the others
+const PATIENCE := 20.0 # seconds a player's bell has to ring until that player can begin without the others too: the leader may be the one who sleeps
 const AGAIN := 0.3 # seconds after a pull until the player can take the word back
 const RISEN := 1.4 # seconds the player sees the dead come up before the helicopter takes the player's eyes along
 const TURNS := 0.0022 # of the view, as in player.gd
@@ -58,6 +59,7 @@ var yard: Churchyard
 var together := 0.0 # seconds since all bells ring
 var held := 0.0 # seconds the player has held the cord
 var holding := false
+var ready_for := {} # number: seconds that player's bell has been ringing. Runs back when the word is taken back, because holding the key takes the word back first
 var under := false # buried, until the player has dug the player out
 var fresh := 0.0 # seconds that no earth stays in the grave, after that
 var wakes := -1.0 # seconds since the dead woke up, or below 0
@@ -261,6 +263,9 @@ func hear(from: int, v: Array) -> void:
 		"go":
 			if from == arena.coop.net.runs_room() and arena.coop.fits(v[1], [TYPE_BOOL]):
 				goes(v[1][0])
+		"hurry": # a little sooner than on the friend's own machine, because of the line and the key that takes the word back
+			if leads() and is_open() and ready_for.get(from, 0.0) > PATIENCE - 6 and may_begin():
+				begins()
 		"toss":
 			if arena.coop.fits(v[1], [TYPE_INT, TYPE_VECTOR3, TYPE_VECTOR3]) and v[1][0] in range(3) and from in plots and v[1][1].length() < 5 and v[1][2].length() < 40:
 				pelt.flies(from, v[1][0], plots[from].transform * v[1][1], plots[from].transform.basis * v[1][2])
@@ -324,14 +329,25 @@ func step(delta: float) -> void:
 		wake(delta)
 		return
 	together = together + delta if open and is_ready and friends() and sleepers().is_empty() else 0.0
-	held = held + delta if open and holding and leads() and friends() else 0.0 # also when the player's own bell rings already: then the pull has taken the word back, and that doesn't matter any more
+	for id: int in plots:
+		ready_for[id] = clampf(ready_for.get(id, 0.0) + (delta if (is_ready if id == me else people.has(id) and people[id].ready) else -delta), 0, PATIENCE + 6) if open else 0.0
+	held = held + delta if open and holding and may_hurry() and friends() else 0.0 # also when the player's own bell rings already: then the pull has taken the word back, and that doesn't matter any more
 	if (together > RINGS or held > FORCES) and may_begin():
 		begins()
+	elif held > FORCES and not leads(): # the leader's game begins for everybody, also when the leader sleeps
+		held = 0.0
+		holding = false
+		tells("hurry")
+
+func may_hurry() -> bool:
+	return leads() or ready_for.get(me, 0.0) > PATIENCE
 
 # The leader doesn't wait any longer.
 func forces() -> void:
 	if company() and may_begin():
 		begins()
+	elif company() and not leads() and may_hurry():
+		tells("hurry")
 
 # After a climb some friends may still be falling, or running out of the tower.
 func may_begin() -> bool:
@@ -724,7 +740,7 @@ func words() -> Array:
 	var missing := sleepers().map(name_of)
 	if not is_ready:
 		return ["RING YOUR BELL", "click when you're ready. SPACE: stand up, %s here" % ("a friend is" if friends().size() == 1 else "your friends are")]
-	return ["WAITING FOR %s" % missing[0].trim_prefix("THE ") if missing else "THE DEAD WAKE UP", "%shold F: climb without waiting" % "SPACE: stand up. " if leads() else "SPACE: stand up"]
+	return ["WAITING FOR %s" % missing[0].trim_prefix("THE ") if missing else "THE DEAD WAKE UP", "%shold F: climb without waiting" % "SPACE: stand up. " if may_hurry() else "SPACE: stand up"]
 
 # Whether friends see this player in the cemetery, also while the dead wake up.
 func is_here() -> bool:
@@ -778,7 +794,7 @@ func writes_page() -> void:
 	pages.button(2, leader.call("ANOTHER TOWER"), func() -> void: sign_post.picks_any(), "A tower that nobody has climbed yet")
 	pages.button(3, func() -> String: return "THE LAST TOWER AGAIN" if leads() and is_open() and sign_post.last_tower() > 0 else "", func() -> void: sign_post.picks_last(), "The tower of the last climb")
 	pages.button(4, func() -> String: return "TOWER " + sign_post.typed + "_" if sign_post.typed else "TOWER %d" % sign_post.shows_number() if sign_post.shows_number() > 0 else "", Callable(), "Type digits for a certain tower" if leads() else "")
-	pages.button(5, func() -> String: return "CLIMB WITHOUT WAITING" if leads() and company() else "", func() -> void: forces(), "Friends who sleep are pulled out of the grave")
+	pages.button(5, func() -> String: return "CLIMB WITHOUT WAITING" if may_hurry() and company() else "", func() -> void: forces(), "Friends who sleep are pulled out of the grave")
 	for id in 4:
 		pages.cell(id % 2, id / 2, state_of.bind(id), name_of(id), Callable())
 	for i in 4:
@@ -835,11 +851,11 @@ func paint_keys() -> void:
 	hints.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	hud.ink = before
 
-# One bell for each player, in the colour of the player: the bells that ring are gold and swing. Who leads sees how to go without the others: hold the key.
+# One bell for each player, in the colour of the player: the bells that ring are gold and swing. Who leads, or has waited for long, sees how to go without the others: hold the key.
 func paint_bells(at: Vector2) -> void:
 	var all: Array = plots.keys()
 	all.sort()
-	var waits := is_ready and leads() and not sleepers().is_empty() or held > 0.1
+	var waits := is_ready and may_hurry() and not sleepers().is_empty() or held > 0.1
 	var x := at.x - all.size() * 25.0 + 25 - 55 * float(waits)
 	for id: int in all:
 		var rings: bool = is_ready if id == me else people.has(id) and people[id].ready

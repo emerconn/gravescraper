@@ -711,8 +711,19 @@ func picks() -> void:
 	check(await until(func() -> bool: return lobby().sign_post.big.text == "TOWER 77" and lobby().sign_post.small.text == lobby().sign_post.SAYS[1], 5), "both read that the same tower comes again (%s)" % lobby().sign_post.big.text)
 	await all_at("the same again")
 	first = a
-	lobby().pulls()
-	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene != first and current_scene.is_node_ready() and current_scene.coop, 25), "the next climb begins")
+	lobby().ready_for[1] = 0.0
+	if who == 1: # the leader sleeps
+		lobby().hear(0, ["hurry", []])
+		lobby().pulls()
+		await wait(1.5)
+		lobby().holding = true
+		await wait(2.5)
+		check(lobby().wakes < 0 and lobby().is_ready, "a friend who has only just rung has to wait for the leader")
+		lobby().ready_for[1] = lobby().PATIENCE + 6
+	else:
+		check(await until(sees_ready.bind(1), 8), "the bell of TWO rings")
+		lobby().ready_for[1] = lobby().PATIENCE + 6
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene != first and current_scene.is_node_ready() and current_scene.coop, 25), "but not for long: the next climb begins")
 	a = current_scene
 	check(a.tower_seed == 77 and a.playing, "up the same tower (%d)" % a.tower_seed)
 	bad_line = false
