@@ -301,10 +301,8 @@ class Cookoff extends Node3D:
 		arena.play("belt_scorch", position)
 
 	func middle() -> Vector3:
-		if is_instance_valid(on):
-			var chest: Dictionary = on.pieces[0]
-			return chest.mesh.global_position
-		return position
+		var chest: Variant = on.pieces[0].get("mesh") if is_instance_valid(on) and on.pieces else null
+		return chest.global_position if is_instance_valid(chest) else position # the load may have blown the chest to pieces, and then the load goes off where the chest was
 
 	func _physics_process(delta: float) -> void:
 		t += delta
