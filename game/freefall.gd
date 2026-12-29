@@ -17,9 +17,10 @@ const Ragdoll := preload("res://game/ragdoll.gd")
 const FLAT := Vector3(1, 0, 1)
 const FROM := 11 # the first floor on which the floor may break, and up to so many floors later, by the tower's seed
 const LATER := 4
-const LEAST := 9 # enemies, or the air would be empty
-const NEAR := 5 # and so many of the enemies close to the player
-const CLOSE := 9.0
+const LEAST := [9, 6, 3] # enemies who are left, who are there, and who are close to the player. A bot that never misses met five enemies within nine metres on no floor, and the floor never broke
+const IN_THE_END := [6, 4, 1] # and in the last tide, or the moment never comes for a player who shoots well
+const CLOSE := 14.0
+const MORE := 8 # so many zombies further off at least come nearer during the fall
 const DROPS := 3.3 # seconds after the first crack the floor drops half a metre
 const BREAKS := 4.8 # and is gone
 const FALLS := 20.0 # seconds in the air
@@ -103,15 +104,16 @@ func due() -> int:
 
 # An ordinary floor in the open, with nothing else that is big. Most towers have no such floor before floor 20, so a little later a floor under a roof will do.
 func fits() -> bool:
-	return not done and how == "" and arena.wave >= due() + (3 if arena.shell else 0) and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.slab or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand() or is_instance_valid(arena.mast) and arena.mast.number > arena.wave) # nor beside a crane that waits for the next floor
+	return not done and how == "" and arena.wave >= due() + (3 if arena.shell else 0) and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.slab or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand() or is_instance_valid(arena.mast) and arena.mast.number > arena.wave or Arena.Worm.is_due(arena.tower_seed, arena.wave)) # nor beside a crane that waits for the next floor
 
 func wants() -> bool:
 	var rush: Node3D = arena.rush
 	if not fits() or not leads() or rush.mood != "tide" or arena.timer > rush.STOPPED or rush.tide * 2 < rush.tides or arena.horde.is_there() or arena.stage.now() != "tide" or not is_ready():
 		return false
-	if not arena.get_tree().get_nodes_in_group("drones").is_empty() or arena.city.topple.t >= 0 and arena.city.topple.t < 40:
+	if arena.get_tree().get_nodes_in_group("drones").any(func(d: Node) -> bool: return not (d is Arena.Player.Kit.Mech and d.mood == "open")) or arena.city.topple.t >= 0 and arena.city.topple.t < 40:
 		return false
-	return holds_up() and arena.alive + arena.to_spawn >= LEAST and arena.near(me.position, CLOSE).size() >= NEAR
+	var least: Array = LEAST if rush.tide < rush.tides else IN_THE_END
+	return holds_up() and arena.alive + arena.to_spawn >= least[0] and arena.alive >= least[1] and arena.near(me.position, CLOSE).size() >= least[2]
 
 # Whether the player is in no other trouble that has to end first.
 func holds_up() -> bool:
@@ -212,11 +214,11 @@ func crack(at: Vector3, seed_of: int, reach: float, look: Material = Arena.matte
 
 func _physics_process(delta: float) -> void:
 	if how == "":
-		if fits() and arena.rush.tide > 0 and Engine.get_physics_frames() % 30 == 0: # long before, so that nothing has to hurry
-			prepare()
+		if Engine.get_physics_frames() % 15 == 0 and arena.rush.tide > 0 and fits():
+			prepare() # long before, so that nothing has to hurry
 			Adrift.prepare()
-		if Engine.get_physics_frames() % 15 == 0 and wants():
-			goes()
+			if wants():
+				goes()
 		return
 	t += delta
 	if how == "cracks":
@@ -330,6 +332,8 @@ func breaks() -> void:
 	places.clear()
 	limp_for.clear()
 	heavy.clear()
+	if leads():
+		arena.to_spawn = maxi(arena.to_spawn, MORE)
 	var under_roof: bool = arena.shell != null
 	while not gutted.builds(): # all there long ago, but for the console
 		pass

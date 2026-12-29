@@ -29,8 +29,8 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 
 ## When
 
-- **`fits`**: from floor 11 to 14 on, by the tower's seed (`due`), on the first open floor without a job, a boss, a crane or a rig, and three floors later on a floor under a roof, too. Only 4 in 10 towers have such an open floor before floor 19.
-- **`wants`**: in the second half of the tides, with at least `LEAST` enemies left and `NEAR` of the enemies close to the player. Never while the player hangs, sits in the iron coffin, lies on the floor or has a parasite on the face (`holds_up`).
+- **`fits`**: from floor 11 to 14 on, by the tower's seed (`due`), on the first open floor without a job, a boss, a crane, a rig, a worm or a hanging floor, and three floors later on a floor under a roof, too. Only 4 in 10 towers have such an open floor before floor 19.
+- **`wants`**: in the second half of the tides, with enough enemies (`LEAST`, and fewer in the last tide, `IN_THE_END`). At first five enemies had to be within nine metres, and for a bot that never misses the floor broke on none of three towers. `freefall5` guards that. Few enemies are no harm: during the fall at least `MORE` zombies further off come nearer. Never while the player hangs, sits in the iron coffin, lies on the floor or has a parasite on the face (`holds_up`).
 - **The fire far below shines through the cracks** (`embers`) from the drop until the floor breaks, and lights the enemies from underneath.
 - **When the floor breaks and `holds_up` says no**, the black cracks stay and the floor holds, and the moment comes with a later tide.
 - **The other floor and the walls of the tower are made ready early** (`prepare` from the first tide on, `builds` one wall a step while the floor cracks), so the breaking costs no late frame.
@@ -66,6 +66,6 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 
 ## Tests
 
-- **`freefall4`** is a player who does nothing sensible: six towers, any key, and anything the console has, at any moment. Afterwards nothing of the fall may be left, and the next floor has to come. `-- freefall4 7 3` is one of the games. **`freefall5`** is a bot that waits for the moment and climbs on. **`plunge2`** (`test_coop.gd`): a friend in the iron coffin when the floor breaks, and a leader who leaves in the air.
+- **`freefall4`** is a player who does nothing sensible: some towers, any key, and anything the console has, at any moment. Afterwards nothing of the fall may be left, and the next floor has to come. `-- freefall4 7 3` is one of the games. **`freefall5`** is a bot that waits for the moment and climbs on. **`plunge2`** (`test_coop.gd`): a friend in the iron coffin when the floor breaks, and a leader who leaves in the air.
 - **`freefall`** goes through the whole moment and prints the script time of a step (0.7 to 0.9 ms). **`freefall2`** has what can come between: hanging, no health, blasts, a KABOOM, the console, a landing with little health. **`freefall3`** starts anything the console can start in the middle of the fall. **`plunge`** (`test_coop.gd`) is the fall with a friend, and `amid3` has a friend who joins in the air.
 - **For pictures** set `freefall.t` and `freefall.adrift.t` forward by the same amount, instead of waiting for twenty seconds.

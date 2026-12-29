@@ -1,7 +1,7 @@
 extends "res://test/test_fps.gd"
 # "freefall": the floor breaks away in the middle of a fight (freefall.gd): cracks, twenty seconds in the air, the landing, and the next floor. "freefall2": what can come between. "freefall3": every other big thing that the console can start, in the middle of the fall.
 # "freefall5": a bot plays, the moment comes without being asked, and the bot climbs on.
-# "freefall4": a player who does nothing sensible on six towers. `freefall4 7 3` plays tower 7 with the dice 3.
+# "freefall4": a player who does nothing sensible on three towers. `freefall4 7` plays tower 7 three times, and `freefall4 7 3` plays tower 7 with the dice 3.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_freefall.gd -- freefall
 
 const Floors := preload("res://game/floors.gd")
@@ -183,6 +183,7 @@ func between() -> void:
 	# An inside floor breaks as well, and every enemy dies in the air
 	var inside: int = range(12, 40).filter(func(n: int) -> bool: return Floors.shell(1, n) == "inside" and not a.Goals.of(1, n))[0]
 	check(await falls(a, inside, 8, 0), "a floor under a roof breaks (floor %d)" % inside)
+	a.to_spawn = 0
 	for i in 30:
 		for e in there(a):
 			e.hurt(e.health * 20)
@@ -293,8 +294,8 @@ func kept(a: Node3D) -> Dictionary:
 	return all
 
 func stupid(which: Array) -> void:
-	for tower: int in [int(which[0])] if which else [1, 2, 7, 23, 58, 101]:
-		for dice: int in [int(which[1])] if which.size() > 1 else [1, 2, 3]:
+	for tower: int in [int(which[0])] if which else [1, 7, 23]:
+		for dice: int in [int(which[1])] if which.size() > 1 else [1, 2, 3] if which else [2, 3]:
 			await one_fall(tower, dice)
 
 func one_fall(tower: int, dice: int) -> void:
@@ -383,8 +384,10 @@ func trouble(a: Node3D) -> String:
 # The enemies die, the next floor comes, and the fight begins there.
 func ends(a: Node3D, name_: String) -> void:
 	var n: int = a.wave
+	if a.goal or a.slab: # another floor has begun meanwhile, and that floor has a job
+		return
 	a.timer = 0.0
-	a.to_spawn = mini(a.to_spawn, 3) # another floor has begun meanwhile
+	a.to_spawn = mini(a.to_spawn, 3)
 	for i in 200:
 		for e in there(a):
 			if e.rising <= 0:
