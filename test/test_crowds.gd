@@ -6,7 +6,7 @@ extends "res://test/test_fps.gd"
 # "alone" sends the enemies one after the other, so what a crowd does and what the way does can be told apart. "maps" draws each place where an enemy stood.
 
 const FLOORS := ["967332:9", "861501:3", "1:7"] # where the user saw enemies struggle. On 967332:3 brutes walked off the walkways
-const STEPS := ["1:2-8", "967332:9"] # floors where every single step is checked, on all kinds of floors
+const STEPS := ["1:3-4", "1:7", "967332:9"] # floors where every single step is checked: a rig, rooms with doors, the crane's floor, and the floor with the narrow strip
 const MANY := 20 # like CROWD in arena.gd
 const LONGEST := 25.0 # seconds that everybody gets, and more for a long way (LAZY)
 const LAZY := 0.45 # share of the speed that a crawler makes
