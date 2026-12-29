@@ -6,9 +6,9 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
-	[0, "TODAY", "Clean your gun", "god;money 90000;ammo;give rifle;floor 2;spawn walker 8;clear;wait 4;go gunsmith", 0, "F at the gunsmith, look down at the gun, and F again. The rag takes off blood and scratches. Does the gun look brand new?"],
+	[0, "TODAY", "Clean your gun", "god;money 90000;ammo;give rifle;floor 2;clear;wait 4;go gunsmith", 0, "F at the gunsmith, look down at the gun, and F again. The rag takes off scratches, and after a fight the blood. Does the gun look brand new?"],
 	[0, "TODAY", "The gun on the bench", "god;money 90000;floor 2;give rifle;clear;wait 4;go gunsmith", 0, "Put on parts one after the other. The gun lies still, goes through no wood and hides no price. Names and prices are there all at once."],
-	[0, "TODAY", "The flashlight and the barrel", "god;floor 2;calm;give rifle;give flashlight", 0, "Aim left and right along a wall. The barrel's shadow is soft and stands still in the beam."],
+	[0, "TODAY", "The flashlight and the barrel", "god;floor 2;calm;give rifle;give torch", 0, "Aim left and right along a wall. The barrel's shadow is soft and stands still in the beam."],
 	[0, "TODAY", "The axe on the floor", "god;floor 2;give rifle;carry axe", 0, "Knock the executioner down with V or a blast, and pull the axe out with F while the executioner lies there or gets up."],
 	[0, "TODAY", "The coffin through a wall", "god;floor 2;calm;give mech", 0, "Get into the iron coffin and dash with C at a wall. One dash, and the coffin is on the other side."],
 	[0, "TODAY", "Aiming with the bow", "god;ammo;floor 2;give bow;give laser;spawn walker 4", 0, "Draw with everything on the bow. The bow no longer hides the target, and the red dot lies on the crosshair."],

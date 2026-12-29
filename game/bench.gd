@@ -36,7 +36,7 @@ var over := false
 var t := 0.0
 var gun: Node3D # on the bench
 var id := "" # which gun that is. With another gun in the hands (the console can do that) there is nothing to work on
-var props := Node3D.new() # what the gun lies on
+var props: Node3D # what the gun lies on
 var wiping := -1.0 # seconds since the hand went for the rag
 var shines: OmniLight3D # runs along the clean gun
 static var beds := {} # gun and level: how the gun lies on the bench
@@ -64,6 +64,7 @@ func _init(at: Node3D) -> void:
 		h.position = Vector3(side * 0.3, -0.7, -0.35)
 		me.camera.add_child(h)
 		me.grabbing.append(h)
+	props = Node3D.new()
 	shop.add_child(props)
 	lay_down()
 	prop_up()

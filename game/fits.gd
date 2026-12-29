@@ -26,7 +26,7 @@ const ALL := {
 	fanning = {gun = "revolver", takes = ["grip"], name = "FANNING SPUR", tag = "FANNING", what = "fans the hammer from the hip", price = 1100,
 		sets = {fan = 0.14, spread = 0.075, choke = 1.0},
 		parts = [
-			["s", Vector3(0.052, 0.014, 0.034), Vector3(0, 0.076, 0.07), "hammer"], ["s", Vector3(0.052, 0.022, 0.012), Vector3(0, 0.084, 0.083), "hammer"], ["g", Vector3(0.054, 0.005, 0.01), Vector3(0, 0.0845, 0.068), "hammer"], # wide enough for a glove
+			["s", Vector3(0.052, 0.014, 0.034), Vector3(0, 0.072, 0.07), "hammer"], ["s", Vector3(0.015, 0.024, 0.012), Vector3(-0.0215, 0.084, 0.083), "hammer"], ["s", Vector3(0.015, 0.024, 0.0125), Vector3(0.0215, 0.084, 0.083), "hammer"], ["g", Vector3(0.054, 0.005, 0.01), Vector3(0, 0.0795, 0.068), "hammer"], # wide enough for a glove, with a gap in the middle to aim through
 			["c", Vector3(0.026, 0.03, 0.03), Vector3(0, -0.082, 0.004)], ["c", Vector3(0.05, 0.016, 0.07), Vector3(0, -0.066, 0.05), "", Vector3(-0.35, 0, 0)], ["c", Vector3(0.0525, 0.018, 0.072), Vector3(0, -0.1, 0.095), "", Vector3(-0.35, 0, 0)], # the trigger, tied back with a strip of cloth
 			["c", Vector3(0.006, 0.07, 0.02), Vector3(-0.03, -0.135, 0.075), "", Vector3(0.2, 0, -0.25)]]},
 	cursed = {gun = "revolver", takes = ["muzzle"], name = "DEVIL'S CHAMBER", tag = "CURSED", what = "one round hits six times as hard", price = 1600,
@@ -82,7 +82,7 @@ const ALL := {
 	dynamite = {gun = "crossbow", takes = ["load", "quiver"], name = "DYNAMITE", tag = "DYNAMITE", what = "bolts that blow up on a short fuse", price = 1800,
 		times = {reserve = 1.5}, sets = {tnt = 4.4},
 		parts = [
-			["x", Vector3(0.034, 0.034, 0.13), Vector3(-0.026, 0.05, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0.026, 0.05, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0, 0.082, -0.4), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.06, -0.37), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.06, -0.43), "mag"], ["c", Vector3(0.006, 0.006, 0.07), Vector3(0, 0.094, -0.31), "mag", Vector3(0.5, 0, 0)], ["!ffb040", Vector3(0.012, 0.012, 0.012), Vector3(0, 0.112, -0.278), "mag"],
+			["x", Vector3(0.034, 0.034, 0.13), Vector3(-0.026, 0.044, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0.026, 0.044, -0.4), "mag"], ["x", Vector3(0.034, 0.034, 0.13), Vector3(0, 0.012, -0.4), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.028, -0.37), "mag"], ["k", Vector3(0.09, 0.074, 0.014), Vector3(0, 0.028, -0.43), "mag"], ["c", Vector3(0.006, 0.006, 0.07), Vector3(-0.034, 0.072, -0.31), "mag", Vector3(0.5, 0, 0)], ["!ffb040", Vector3(0.012, 0.012, 0.012), Vector3(-0.034, 0.09, -0.278), "mag"],
 			["k", Vector3(0.012, 0.07, 0.13), Vector3(-0.036, -0.02, 0.17)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.13)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.17)], ["x", Vector3(0.026, 0.1, 0.026), Vector3(-0.054, -0.01, 0.21)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.13), "", Vector3(0, 0, 0.3)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.17), "", Vector3(0, 0, -0.2)], ["c", Vector3(0.005, 0.03, 0.005), Vector3(-0.054, 0.055, 0.21), "", Vector3(0, 0, 0.2)]]},
 	winch = {gun = "crossbow", takes = ["side"], name = "HEARSE WINCH", tag = "WINCH", what = "hold on: the winch reels enemies in, or you", price = 2200,
 		sets = {winch = true}, pivots = {reel = Vector3(-0.066, 0.004, -0.13)},
