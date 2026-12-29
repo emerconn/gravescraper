@@ -23,6 +23,8 @@ A zombie shooter for Mac, Windows and Linux, for one to four players. Fight your
 | G | Some attachments |
 | Esc | Menu |
 
+Every key and mouse button can be changed on the page CONTROLS of the menu, and every text in the game then names your key. The keys go by the place on the keyboard, so a French or German keyboard works without changes. GRAPHICS goes from LOW, for weak computers, to BEST. COMFORT has the field of view, soft flashes and colours for colour-blind players, and SOUND a volume for guns, enemies and surroundings.
+
 ## The game
 
 **The climb**

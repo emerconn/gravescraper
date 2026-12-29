@@ -512,7 +512,7 @@ func board() -> void:
 	me.dodged = 9.0 # or what asks for that would never hit you again
 	me.caught = []
 	me.velocity = Vector3.ZERO
-	me.camera.fov = me.FOV
+	me.camera.fov = me.fov
 	me.camera.rotation.z = 0
 	me.gun.hide()
 	me.flash_mesh.hide()
@@ -732,7 +732,7 @@ func drive(delta: float) -> void:
 	me.shown_was = me.shown
 	me.shown = [me.position, me.head.position, me.head.rotation, me.gun.transform]
 	me.shake = move_toward(me.shake, 0, delta * 3.5)
-	var much: float = me.shake * me.shake * 0.05 * arena.hud.movement.value
+	var much: float = me.shake * me.shake * 0.05 * arena.hud.movement.value * me.Settings.now.shaking
 	me.camera.h_offset = randf_range(-1, 1) * much
 	me.camera.v_offset = randf_range(-1, 1) * much
 

@@ -10,11 +10,45 @@ const ALL := {
 	limit = ["video", 0, [0, 60, 120, 144, 165, 240]], # frames a second, 0 for no limit
 	lines = ["video", 1200.0, Vector3(540, 2160, 60)], # how many lines the 3D view is drawn with
 	gives = ["video", true, [true, false]], # whether the game may take fewer lines when frames come late (lines.gd)
+	shadows = ["video", 2, [2, 1, 0]], # of the lamps. The moon always throws shadows, because the shadows show where the KABOOM can't reach
+	fog = ["video", 2, [2, 1, 0]], # how fine the haze is, 0 for none
+	mirrors = ["video", 2, [2, 0]], # whether puddles and steel show what the player sees, or only the light all around
+	rain = ["video", 2, [2, 1, 0]], # how many drops
+	glow = ["video", 2, [2, 0]], # the halo of lamps and eyes
+	mess = ["video", 2, [2, 1, 0]], # how many blocks blood, dust and sparks have
 	full = ["video", 1, [0, 1, 2]], # a window, the whole screen, or the whole screen for the game alone
+	aim_speed = ["mouse", 1.0, Vector3(0.2, 2.0, 0.1)], # of the mouse while the player aims, times the usual speed
+	flipped = ["mouse", false, [false, true]], # whether the mouse forwards looks down
+	once_aim = ["keys", false, [false, true]], # press once to aim and once more to stop, instead of holding the key down
+	once_sprint = ["keys", false, [false, true]],
+	fov = ["view", 80.0, Vector3(60, 110, 1)], # how much the player sees at once, in degrees from the lower edge of the screen to the upper edge
+	shaking = ["view", 1.0, Vector3(0, 1, 0.1)], # how much of every shake reaches the view. VIEW MOVEMENT counts as well
+	soft = ["view", false, [false, true]], # no glaring flashes (`flashes`)
+	colours = ["view", 0, [0, 1, 2]], # who can't tell red from green, or blue from yellow, gets other colours for marks and friends (`tell`)
+	letters = ["view", 1.0, Vector3(0.8, 1.3, 0.05)], # how big the display is, letters and all
+	cross = ["view", 0, [0, 1, 2, 3]], # lines, a dot, big and bright, nothing
+	guns = ["sound", 1.0, Vector3(0, 1, 0.05)], # how loud (mixer.gd)
+	enemies = ["sound", 1.0, Vector3(0, 1, 0.05)],
+	around = ["sound", 1.0, Vector3(0, 1, 0.05)],
+	hush = ["sound", true, [true, false]], # quiet while the player is in another app
 	screen = ["video", 0, [0, 1, 2, 3, 4, 5, 6, 7]], # the first is 0
 	size = ["video", 0, [0, 1, 2, 3, 4, 5, 6]], # of the window, one of SIZES
 }
 const SIZES := [Vector2i(1440, 900), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440)]
+
+const PACKAGES := { # one button for everything (`package`)
+	LOW = {lines = 720.0, shadows = 0, fog = 0, mirrors = 0, rain = 0, glow = 0, mess = 0},
+	MEDIUM = {lines = 900.0, shadows = 1, fog = 1, mirrors = 0, rain = 1, glow = 2, mess = 1},
+	HIGH = {lines = 1080.0, shadows = 1, fog = 2, mirrors = 2, rain = 2, glow = 2, mess = 2},
+	BEST = {lines = 1200.0, shadows = 2, fog = 2, mirrors = 2, rain = 2, glow = 2, mess = 2},
+}
+const MESS := [0.35, 0.65, 1.0] # how many of the blocks are left
+const DROPS := [2500, 5000, 9000]
+const SOFT := 0.3 # how much of a flash is left for a player who can't stand flashes
+const TELLS := [{}, {"ffb040": "ffe14a", "5dc8ff": "3f9bff", "ff5a4a": "ff7a1c", "7dff8a": "f4f4ff", "ff5a3a": "ff9a1c", "a3130c": "8a4a00", "2f5a1c": "1c4a8a"},
+	{"ffb040": "f4f4ff", "5dc8ff": "2fe0d0", "7dff8a": "ff9ad8", "2f5a1c": "0c5a5a"}] # for each of the `colours`: which colour stands for which. Blood stays blood
+
+const Mixer := preload("res://game/mixer.gd")
 
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
@@ -56,7 +90,48 @@ static func fits(what: String, to: Variant) -> Variant:
 		return clampf(snappedf(to, may.z), may.x, may.y)
 	return to if to in may else ALL[what][1]
 
+# Which package the player's settings are, or "" for a mixture of the player's own.
+static func package() -> String:
+	for name: String in PACKAGES:
+		if PACKAGES[name].keys().all(func(what: String) -> bool: return now[what] == PACKAGES[name][what]):
+			return name
+	return ""
+
+func take_package(name: String) -> void:
+	for what: String in PACKAGES[name]:
+		change(what, PACKAGES[name][what])
+
+# The packages as something to pull at: LOW at the left, BEST at the right.
+func packages() -> HSlider:
+	if not sliders.has("package"):
+		var s := HSlider.new()
+		s.max_value = PACKAGES.size() - 1
+		s.step = 1
+		s.value = maxi(PACKAGES.keys().find(package()), 0)
+		s.value_changed.connect(func(v: float) -> void: take_package(PACKAGES.keys()[int(v)]))
+		s.hide()
+		add_child(s)
+		sliders.package = s
+	return sliders.package
+
+# How many blocks of a burst or a spray there are.
+static func some(many: int) -> int:
+	return many if now.mess == 2 else maxi(roundi(many * MESS[now.mess]), 1)
+
+# How much of a flash the player sees.
+static func flashes() -> float:
+	return SOFT if now.soft else 1.0
+
+# The colour of a mark or a friend, as the player can tell the colour from others.
+static func tell(color: String) -> String:
+	return TELLS[now.colours].get(color, color)
+
 func _ready() -> void:
+	for what: String in ["letters", "fog", "mirrors", "rain", "glow"]:
+		if now[what] != ALL[what][1]:
+			does(what)
+	for what: String in Mixer.GROUPS:
+		does(what)
 	if not arena.need_mouse: # a test, or a picture: the window stays as the window is
 		return
 	for what: String in ["rhythm", "limit"]:
@@ -69,6 +144,8 @@ func change(what: String, to: Variant) -> void:
 	write(ALL[what][0], what, now[what])
 	if what in sliders:
 		sliders[what].set_value_no_signal(now[what])
+	if "package" in sliders and package():
+		sliders.package.set_value_no_signal(PACKAGES.keys().find(package()))
 	does(what)
 
 # A setting on a scale as something to pull at.
@@ -110,6 +187,21 @@ func does(what: String) -> void:
 		"limit": Engine.max_fps = now.limit
 		"lines", "gives": arena.lines.starts_over()
 		"full", "screen", "size": fits_screen()
+		"shadows":
+			for lamp: Variant in arena.bounce.lights:
+				arena.shade(lamp)
+		"fog":
+			arena.air.volumetric_fog_enabled = now.fog > 0
+			RenderingServer.environment_set_volumetric_fog_volume_size(64 if now.fog == 2 else 40, 64 if now.fog == 2 else 40)
+		"mirrors": arena.mirror.shows(now.mirrors > 0)
+		"rain": arena.city.rain.amount = DROPS[now.rain]
+		"glow": arena.air.glow_enabled = now.glow > 0
+		"letters":
+			arena.get_window().content_scale_factor = now.letters
+			if arena.hud.is_node_ready():
+				arena.hud.fit_sheet()
+		"guns", "enemies", "around": Mixer.sets(what, now[what])
+		"hush": arena.hud.is_loud()
 
 # How much of the screen the game has right now, as `full` counts.
 func mode() -> int:

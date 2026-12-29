@@ -19,21 +19,24 @@ const Trials := preload("res://game/trials.gd")
 const TrialPage := preload("res://game/trial_page.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
 const Settings := preload("res://game/settings.gd")
+const Keys := preload("res://game/keys.gd")
 const BONE := Color("e9e0c9")
 const DIM_BONE := Color("9c947f")
 const BLOOD := Color("b3130f")
 const AMBER := Color("ffb347")
 const ASH := Color("8f8d88")
+const GLARING := Color("40ffe0") # a crosshair that nothing in the game looks like
 const INK := Color(0.035, 0.04, 0.04, 0.82)
 const REPAINT := 1.0 / 32
 const SIZES := [14, 17, 20, 24, 30, 38, 48, 64, 84] # text only comes in the sizes of this list, so warmup.gd can prepare the letters
-const KEYS := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "pockets"], ["F", "buy"]]
+const LEGEND := [["WASD", "move"], ["SHIFT", "sprint"], ["CLICK", "shoot"], ["RIGHT", "aim"], ["R", "reload"], ["SPACE", "jump"], ["C", "dodge"], ["V", "hit"], ["Q E", "lean"], ["1 2", "guns"], ["3 4", "pockets"], ["F", "buy"]]
 const PAPER := Color("d6c79c")
 const WRITING := Color("2b1c12") # on paper
 const FOLDS := 480.0 # no line on a paper tag is wider than this number, or there'd be no room for the tag beside the heart and the gun
 const LOOK_DOWN := 30 # the most heads of zombies left that the player sees
 const READS := {starts = 1.8, letter = 0.08, least = 3.0, most = 6.0, title = 4.6, hurry = 0.7} # seconds an announcement stays: depends on how much there is to read, with zombies after the player. title: a floor or a boss. hurry: the share of the seconds when another announcement waits
 const FALLS := 0.35 # and until the next announcement takes the place
+const HUSHED := 0.35 # of the volume, while the player is in another app
 const LESSON := 1.5 # what teaches you something waits so long after that
 
 var heavy := Letters.heavy
@@ -49,6 +52,7 @@ var eyes := Eyes.new()
 var chest := Chest.new()
 var cans := {} # soda: seconds since the player drank the can, or below 0 since the player lost the can
 var grave: Grave # the menu
+var elsewhere := false # the player is in another app
 var bare := false # inside something with gauges, like the iron coffin: no health, no ammo, no crosshair
 var pulse := 0.0: # 1 at every heartbeat
 	set(to):
@@ -205,6 +209,8 @@ func light_rests(at: float) -> void:
 
 func remember() -> void:
 	Settings.load_all()
+	Keys.load_all()
+	Keys.bind_all()
 	settings = Settings.new(arena)
 	add_child(settings)
 	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0], [brightness, "video", "brightness", 0.0, 1.0]]:
@@ -216,9 +222,8 @@ func remember() -> void:
 		slider.value_changed.connect(func(v: float) -> void:
 			config.set_value(of[1], of[2], v)
 			config.save(Settings.path))
-	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because ears work that way
-	loud.call(volume.value)
-	volume.value_changed.connect(loud)
+	is_loud()
+	volume.value_changed.connect(func(_v: float) -> void: is_loud())
 	var light := func(v: float) -> void: arena.air.tonemap_agx_contrast = arena.city.Film.contrast(v)
 	light.call(brightness.value)
 	arena.city.film.sees(arena.air.tonemap_agx_contrast)
@@ -261,6 +266,17 @@ func remember() -> void:
 		if arena.best > Settings.read("score", "best", 0) and not Trials.helps():
 			config.set_value("score", "best", arena.best)
 			config.save(Settings.path)
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		elsewhere = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		Keys.learn_names() # the player may come back with another keyboard
+		is_loud()
+
+# How loud everything is, and much quieter while the player is in another app.
+func is_loud() -> void:
+	var v: float = volume.value * (HUSHED if elsewhere and Settings.now.hush else 1.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because ears work that way
 
 # A tag tells you about something the first few times, and then you know.
 func learnt(what: String) -> int:
@@ -579,9 +595,9 @@ func paper(area: Rect2, color := PAPER, seed := 0) -> void:
 		ink.draw_circle(at, 4 + hash(k + seed) % 6, Color(color.darkened(0.5), 0.16))
 
 func key_width(what: String, size: int) -> float:
-	return maxf(plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14, size + 10)
+	return maxf(plain.get_string_size(Keys.cap(what), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14, size + 10)
 
-# A key, knocked out of bone. Returns the key's width.
+# A key, knocked out of bone: the player's own key for what the game calls F, SPACE and so on (keys.gd). Returns the key's width.
 func key(at: Vector2, what: String, size := 17) -> float:
 	var width := key_width(what, size)
 	var high := size + 9.0
@@ -591,7 +607,7 @@ func key(at: Vector2, what: String, size := 17) -> float:
 	ink.draw_colored_polygon(shape.call(1.5, 2.5), Color("1a0f0c"))
 	ink.draw_colored_polygon(shape.call(0.0, 2.0), Color("8a1712"))
 	ink.draw_colored_polygon(shape.call(0.0, 0.0), Color("dcd0b2"))
-	text(at + Vector2(width / 2, high - 6), what, size, WRITING, 0, plain, 0)
+	text(at + Vector2(width / 2, high - 6), Keys.cap(what), size, WRITING, 0, plain, 0)
 	return width
 
 # Nothing to read while the helicopter brings the player to the roof.
@@ -611,7 +627,7 @@ func paint_glass() -> void:
 	if signs.goes: # after everything that the arrows must give way to
 		point_at("arrow", signs.goes[1], signs.goes[0], signs.goes[2])
 	if is_instance_valid(signs.friend):
-		point_at("friend", signs.friend.global_position + Vector3.UP, "%s IS DOWN" % signs.friend.look().name, Color("ff5a3a"))
+		point_at("friend", signs.friend.global_position + Vector3.UP, "%s IS DOWN" % signs.friend.look().name, Color(Settings.tell("ff5a3a")))
 
 func paint() -> void:
 	if not arena or arena.over:
@@ -980,7 +996,7 @@ func paint_trial() -> void:
 		return
 	var of: Array = Trials.ALL[Trials.now]
 	var at := Vector2(24, 82)
-	var lines := folded(of[5], 14, 236)
+	var lines := folded(Keys.says(of[5]), 14, 236)
 	var area := Rect2(at - Vector2(8, 20), Vector2(256, 32 + lines.size() * 17 + 28))
 	strip(area, Color(INK, 0.6))
 	text(at, of[2], fitting(of[2], 236, [20, 17, 14]), AMBER, -1, plain, 0)
@@ -1128,10 +1144,16 @@ func paint_cross() -> void:
 	var shown: float = (1 - clampf(p.aim * 2, 0, 1) if p.optic() else 1.0) * (1 - p.dash)
 	gap += p.dash * 22
 	gap *= 1 - p.aim * 0.4
-	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		ink.draw_line(at + way * (gap - 1), at + way * (gap + 9), Color(0, 0, 0, 0.55 * shown), 2.6)
-		ink.draw_line(at + way * gap, at + way * (gap + 8), Color(BONE, shown), 1.2)
-	ink.draw_circle(at, 1.1, Color(BONE, shown))
+	var big: bool = Settings.now.cross == 2
+	if Settings.now.cross in [0, 2]:
+		for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			ink.draw_line(at + way * (gap - 1), at + way * (gap + (9 if not big else 17)), Color(0, 0, 0, (0.55 if not big else 0.9) * shown), 2.6 if not big else 6.5)
+			ink.draw_line(at + way * gap, at + way * (gap + (8 if not big else 16)), Color(BONE if not big else GLARING, shown), 1.2 if not big else 3.4)
+	if Settings.now.cross == 1:
+		ink.draw_circle(at, 4.0, Color(0, 0, 0, 0.7 * shown))
+		ink.draw_circle(at, 2.6, Color(BONE, shown))
+	elif Settings.now.cross < 3:
+		ink.draw_circle(at, 1.1 if not big else 2.4, Color(BONE if not big else GLARING, shown))
 	paint_marker(at)
 	var empty: bool = s.mag and p.weapon().ammo == 0 and p.reloading <= 0 and s.get("mode") != "swing" and not s.has("heat") and not p.weapon().has("away")
 	if empty: # right where you look
@@ -1217,7 +1239,7 @@ func paint_stab() -> void:
 	var s = arena.player.stab
 	signs.takes("tag", Rect2(at.x - 142, at.y - 48, 284, 86))
 	strip(Rect2(at.x - 142, at.y - 48, 284, 86), Color(0.25, 0.01, 0.0, 0.9) if now else INK, 14)
-	key(at + Vector2(-116, -31 + (5 if now else 0)), "F", 38)
+	key(at + Vector2(38 + 10 - key_width("F", 38) - 116, -31 + (5 if now else 0)), "F", 38)
 	if not now:
 		ink.draw_rect(Rect2(at.x - 120, at.y - 36, 58, 60), Color(0, 0, 0, 0.62))
 		ink.draw_arc(at + Vector2(-92, -8), lerpf(96, 34, clampf(s.t / s.opens, 0, 1)), 0, TAU, 40, Color(BONE, 0.7), 5) # closes in on the key
@@ -1228,14 +1250,14 @@ func paint_leech(says: String, grip: float, or_else := "") -> void:
 	var down := fmod(time, 0.24) < 0.12
 	var at := Vector2(ink.size.x / 2 + randf_range(-3, 3) * (0.3 + grip), ink.size.y * 0.78 + randf_range(-2, 2) * grip)
 	signs.takes("tag", Rect2(at.x - 180, at.y - 46, 370, 132 if or_else else 104))
-	key(at + Vector2(-176, -32 + (6 if down else 0)), "F", 38)
+	key(at + Vector2(38 + 10 - key_width("F", 38) - 176, -32 + (6 if down else 0)), "F", 38) # a long name grows to the left
 	text(at + Vector2(-112, 14), says, 64, BONE if down else Color("ff4a34"), -1)
 	for k in 26: # the parasite comes off tooth by tooth
 		var there := k < grip * 26
 		var x := at.x - 172 + k * 13.6
 		ink.draw_colored_polygon(PackedVector2Array([Vector2(x, at.y + 30), Vector2(x + 11, at.y + 30), Vector2(x + 5 + hash(k) % 3, at.y + (52 if there else 44) + hash(k * 3) % 5)]), Color("ff4a30") if there else Color(BONE, 0.4))
 	if or_else:
-		text(at + Vector2(0, 80), or_else, 24, BONE, 0, plain, 5)
+		text(at + Vector2(0, 80), Keys.says(or_else), 24, BONE, 0, plain, 5)
 
 func paint_prompt() -> void:
 	match signs.loud():
@@ -1258,8 +1280,8 @@ func paint_prompt() -> void:
 	var stands: bool = signs.kind != "take" or arena.player.grabs.what != "shop" or not arena.shop # nothing you'd pay for
 	var usable := what.begins_with("[")
 	var button := what.get_slice("]", 0).substr(1) if usable else ""
-	what = what.substr(button.length() + 3) if usable else what
-	var first := 44 + key_width(button, 20) - key_width("F", 20) if usable else 0.0
+	what = Keys.says(what.substr(button.length() + 3) if usable else what)
+	var first := 44 + key_width(button, 20) - 30 if usable else 0.0
 	var cost := ""
 	if "  $" in what: # on a separate corner
 		cost = "$" + thousands(int(what.get_slice("  $", 1)))
@@ -1270,7 +1292,7 @@ func paint_prompt() -> void:
 	var width: float = said.map(func(line: String) -> float: return plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x).max() + first
 	var more := []
 	for line: String in signs.lines:
-		more.append_array(folded(line, 17, FOLDS))
+		more.append_array(folded(Keys.says(line), 17, FOLDS))
 	var wide := width + price
 	for line: String in more:
 		wide = maxf(wide, plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
@@ -1291,9 +1313,9 @@ func paint_prompt() -> void:
 	for i in said.size():
 		text(Vector2(x + first, i * (size + 3)), said[i], size, WRITING, -1, plain, 0)
 	if cost:
-		text(Vector2(x + width + 14, 3), cost, 30, Color("a3130c") if poor else Color("2f5a1c"), -1, heavy, 0)
+		text(Vector2(x + width + 14, 3), cost, 30, Color(Settings.tell("a3130c" if poor else "2f5a1c")), -1, heavy, 0)
 		if poor:
-			ink.draw_line(Vector2(x + width + 8, 0), Vector2(x + width + price, -18), Color("a3130c"), 4)
+			ink.draw_line(Vector2(x + width + 8, 0), Vector2(x + width + price, -18), Color(Settings.tell("a3130c")), 4)
 	for i in more.size():
 		text(Vector2(0, taller + 25 + i * 22), more[i], 17, Color("8a1c10") if i == 0 and more.size() > 1 else Color(WRITING, 0.86), 0, plain, 0)
 	ink.draw_set_transform(Vector2.ZERO)
@@ -1305,7 +1327,7 @@ func paint_friends() -> void:
 	var big := fitting(said[0], ink.size.x - 80, [48, 38, 30, 24], heavy)
 	if arena.player.down:
 		at += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (1 + pulse * 3)
-	var wide := maxf(text(at, said[0], big, Color("ff4a34") if arena.player.down else BONE, 0), text(at + Vector2(0, 27), said[1], 17, BONE, 0, plain, 5))
+	var wide := maxf(text(at, said[0], big, Color("ff4a34") if arena.player.down else BONE, 0), text(at + Vector2(0, 27), Keys.says(said[1]), 17, BONE, 0, plain, 5))
 	signs.takes("tag", Rect2(at.x - wide / 2 - 4, at.y - big, wide + 8, big + 34 + 26 * float(said[2] >= 0)))
 	if said[2] >= 0:
 		for k in 30: # scratches, one after the other
@@ -1317,7 +1339,7 @@ func paint_friends() -> void:
 func paint_banner() -> void:
 	if banner_time > banner_stays + 0.95 or banner == "":
 		return
-	var lines := banner.split("\n")
+	var lines := Keys.says(banner).split("\n")
 	var size := fitting(lines[0], ink.size.x - 120, [84, 64, 48, 38, 30] if banner.begins_with("FLOOR") else [64, 48, 38, 30], heavy)
 	var wide := heavy.get_string_size(lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var each := minf(0.028, 0.35 / lines[0].length())

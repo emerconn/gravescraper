@@ -381,8 +381,8 @@ func lights(delta: float) -> void:
 		var all := held.values()
 		roams.position = (all.pick_random().at + Vector3(randfn(0, 0.3), randf_range(-0.7, 0.9), randfn(0, 0.3))) if all else f.at + Vector3(randfn(0, 2), 0, randfn(0, 2))
 	var fades := smoothstep(0, 0.35, f.lasts - f.t)
-	glare.light_energy = (6.5 + 5.0 * bright * bright + randf_range(-0.4, 0.4)) * fades
-	roams.light_energy = (6.5 + 2.5 * bright + randf_range(-0.4, 0.4)) * fades
+	glare.light_energy = (6.5 + 5.0 * bright * bright + randf_range(-0.4, 0.4)) * fades * arena.hud.Settings.flashes()
+	roams.light_energy = (6.5 + 2.5 * bright + randf_range(-0.4, 0.4)) * fades * arena.hud.Settings.flashes()
 
 # --- What the current looks like ---
 

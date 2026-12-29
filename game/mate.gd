@@ -3,6 +3,7 @@ extends Node3D
 # nothing alone: `snap` takes down where every part of the player's own body is right now, and `take` and `run` put a friend's parts there.
 # So whatever a player does shows on the friend's body, and the code needn't know what the player does: running, aiming, drinking, lying down.
 
+const Settings := preload("res://game/settings.gd")
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Guns := preload("res://game/guns.gd")
@@ -116,7 +117,8 @@ static func nodes_of(of: Limbs) -> Array[Node3D]:
 	return all
 
 func look() -> Dictionary:
-	return LOOKS[who]
+	var mine: Dictionary = LOOKS[who]
+	return mine if Settings.tell(mine.color) == mine.color else mine.merged({color = Settings.tell(mine.color)}, true)
 
 func stands() -> bool:
 	return not down and not away

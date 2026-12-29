@@ -6,6 +6,7 @@ extends MultiMeshInstance3D
 
 const Arena := preload("res://game/arena.gd")
 const Bits := preload("res://game/bits.gd")
+const Settings := preload("res://game/settings.gd")
 const MOST := 262144 # blocks. The newest take the places of the oldest
 const SPRAYS := 32 # in one frame. More wait for the next frame
 const BOXES := 4096 # that a floor is made of
@@ -481,7 +482,7 @@ func moves_in() -> void:
 
 # Blood sprays. way: which way and how fast. wide: how far the blood spreads, in radians, and flat: how little of that goes up and down from `across`.
 func pour(at: Vector3, way: Vector3, many: int, wide: float, size := 0.045, across := Vector3.ZERO, flat := 1.0) -> void:
-	waiting.append([at, way, across if across else way.cross(Vector3.UP) + Vector3.RIGHT * 0.01, flat, wide, size, many])
+	waiting.append([at, way, across if across else way.cross(Vector3.UP) + Vector3.RIGHT * 0.01, flat, wide, size, Settings.some(many)])
 
 # Something solid has gone or moved, so the blood that lies there falls at once, and not only at the next look. A look costs 1 to 2 ms, so ten a second at most.
 func soon() -> void:

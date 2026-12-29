@@ -49,15 +49,14 @@ const EYES := 1.6
 const GUN_POS := Vector3(0.2, -0.17, -0.42)
 const HURT_DELAY := 0.35 # so a crowd can't kill you instantly
 const CLICK := 0.2 # a click this early still counts
-const FOV := 80.0
 const LAGS := {least = 0.16, most = 0.3, end = 0.1} # the share of a turn that your view is behind, with a pistol and with a minigun, and how far at most, in radians
 const LEAN := Vector3(0.46, -0.09, -0.24) # how far the head goes sideways and down, and how much the head tilts
 const TILT := 1.05 # and how much further the player tilts a bow with a chain between the arrows
 const AIM_TIME := 0.24 # seconds to bring the sights up
 const DRAW := 0.5 # seconds to bring a weapon up
 
-const KEYS := {forward = KEY_W, back = KEY_S, left = KEY_A, right = KEY_D, jump = KEY_SPACE, reload = KEY_R, dodge = KEY_C, melee = KEY_V,
-	sprint = KEY_SHIFT, use = KEY_F, lean_left = KEY_Q, lean_right = KEY_E, slot1 = KEY_1, slot2 = KEY_2, kit1 = KEY_3, kit2 = KEY_4, gadget = KEY_G}
+const Keys := preload("res://game/keys.gd")
+const Settings := preload("res://game/settings.gd")
 
 var arena: Node3D
 var max_health := BASE_HEALTH
@@ -108,6 +107,8 @@ var dash := 0.0 # 0 gun ready, 1 swinging along as you run
 var god := false # console cheats
 var endless := false
 var camera := Camera3D.new()
+var fov: float: # how much the player sees while nothing else changes the view
+	get: return Settings.now.fov
 var head := Node3D.new() # sways and dips; the camera on the head only turns where the player points the camera
 var neck := Spring.new(170, 17) # tilt of the head
 var body := Spring.new(210, 19) # and where the head is
@@ -191,17 +192,7 @@ class Spring:
 		return at
 
 func _init() -> void:
-	bind_all()
-
-func bind_all() -> void:
-	for a in KEYS:
-		var e := InputEventKey.new()
-		e.physical_keycode = KEYS[a]
-		bind(a, e)
-	for a: Array in [["shoot", MOUSE_BUTTON_LEFT], ["aim", MOUSE_BUTTON_RIGHT], ["swap", MOUSE_BUTTON_WHEEL_UP], ["swap", MOUSE_BUTTON_WHEEL_DOWN], ["gadget", MOUSE_BUTTON_MIDDLE]]:
-		var e := InputEventMouseButton.new()
-		e.button_index = a[1]
-		bind(a[0], e)
+	Keys.bind_all()
 
 # While the player is in the menu or the console, and the game goes on, none of the player's keys do anything in the game.
 func listen(on: bool) -> void:
@@ -210,17 +201,9 @@ func listen(on: bool) -> void:
 	deaf = not on
 	draw = 0 # or the arrow would fly off as soon as the player is back
 	if on:
-		bind_all()
-		return
-	for a: String in KEYS.keys() + ["shoot", "aim", "swap"]:
-		Input.action_release(a)
-		InputMap.action_erase_events(a)
-
-func bind(action: String, event: InputEvent) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action)
-	if not InputMap.action_has_event(action, event): # already there after a restart
-		InputMap.action_add_event(action, event)
+		Keys.bind_all()
+	else:
+		Keys.unbind()
 
 func _ready() -> void:
 	process_priority = -1 # before what's drawn on the screen, which follows the sights
@@ -234,7 +217,7 @@ func _ready() -> void:
 	add_child(shape)
 	head.position.y = EYES
 	add_child(head)
-	camera.fov = FOV
+	camera.fov = fov
 	camera.near = 0.03
 	camera.cull_mask &= ~(1 << Kit.Mech.SEEN_BY_OTHERS)
 	head.add_child(camera)
@@ -266,9 +249,15 @@ func _ready() -> void:
 	add_child(limbs)
 	loadout.draw_gun()
 
+func _input(event: InputEvent) -> void:
+	if not deaf:
+		Keys.presses(event)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and arena.playing and not arena.over and holds.can_you(Holds.LOOK):
-		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() # slower the further you zoom
+		var turn: Vector2 = event.screen_relative * SENSITIVITY * arena.hud.sensitivity.value * zoom() * lerpf(1, Settings.now.aim_speed, aim) # slower the further you zoom
+		if Settings.now.flipped:
+			turn.y *= -1
 		turn = smith.ties(turn)
 		turned += turn
 		edge.nudged += turn.length()
@@ -400,7 +389,7 @@ func _physics_process(delta: float) -> void:
 	flash_mesh.visible = flash_time > 0
 	fire.position = flash_mesh.position
 	shake = move_toward(shake, 0, delta * 3.5)
-	var much: float = shake * shake * 0.07 * arena.hud.movement.value
+	var much: float = shake * shake * 0.07 * arena.hud.movement.value * Settings.now.shaking
 	camera.h_offset = randf_range(-1, 1) * much
 	camera.v_offset = randf_range(-1, 1) * much
 
@@ -606,6 +595,8 @@ func scuff(way: Vector3, many: int) -> void:
 func sprint(delta: float, move: Vector2) -> void:
 	var wants := Input.is_action_pressed("sprint") and move.y < -0.4 and not winded and holds.pace() == 1 and swing <= 0 and dodging <= 0 and ledge.over <= 0 \
 		and not Input.is_action_pressed("shoot") and not Input.is_action_pressed("aim") and not Input.is_action_just_pressed("reload")
+	if not wants and Settings.now.once_sprint and (move.y > -0.4 or winded or Input.is_action_pressed("shoot") or Input.is_action_pressed("aim")): # a player who pressed once to run has to press again
+		Input.action_release("sprint")
 	if wants and reloading > 0 and heat < 1 and Input.is_action_just_pressed("sprint"): # run now, reload later
 		reloading = 0
 	var was := sprinting
@@ -660,15 +651,15 @@ func optic() -> String:
 
 # How much smaller the view is than from the hip.
 func zoom() -> float:
-	return tan(deg_to_rad(camera.fov) / 2) / tan(deg_to_rad(FOV) / 2)
+	return tan(deg_to_rad(camera.fov) / 2) / tan(deg_to_rad(fov) / 2)
 
 func take_aim(delta: float) -> void:
 	var mode: String = weapon().stats.get("mode", "")
 	var wants: bool = Input.is_action_pressed("aim") and not arena.over and reloading <= 0 and drawn > DRAW * 0.7 and swing < 0.3 and mode != "swing" and not hands_full() and not weapon().has("away") and fall.armed() \
 		and (not one.alone() or one.about().has("sights") and not holds.has("throat") and not reach.clings())
 	aim = move_toward(aim, float(wants), delta / AIM_TIME)
-	var to: float = Guns.SIGHTS[optic()].fov if optic() else 66.0 # a pair of pistols only pulls in close
-	camera.fov = lerpf(FOV + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value + ledge.wider(), to, smoothstep(0, 1, aim))
+	var to: float = Guns.SIGHTS[optic()].fov if optic() else minf(66.0, fov - 10) # a pair of pistols only pulls in close
+	camera.fov = lerpf(fov + smoothstep(0, 1, dash) * 8 * arena.hud.movement.value + ledge.wider(), to, smoothstep(0, 1, aim))
 
 # Around a corner, but never into a wall.
 func lean_out(delta: float) -> void:

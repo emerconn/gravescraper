@@ -534,10 +534,10 @@ func drive(delta: float) -> void:
 	me.fall.lids = move_toward(me.fall.lids, 1.0, delta / 0.7)
 	turns_eyes(delta)
 	me.shake = move_toward(me.shake, 0, delta * 3.5)
-	var much: float = (me.shake * me.shake * 0.07 + 0.0016 * smoothstep(20, 5, now.origin.distance_to(eyes))) * arena.hud.movement.value
+	var much: float = (me.shake * me.shake * 0.07 + 0.0016 * smoothstep(20, 5, now.origin.distance_to(eyes))) * arena.hud.movement.value * me.Settings.now.shaking
 	me.camera.h_offset = randf_range(-1, 1) * much
 	me.camera.v_offset = randf_range(-1, 1) * much
-	me.camera.fov = lerpf(me.camera.fov, me.FOV + 6 * smoothstep(10, 30, speed.length()) * float(stage == "hangs"), 1 - exp(-delta * 1.5))
+	me.camera.fov = lerpf(me.camera.fov, me.fov + 6 * smoothstep(10, 30, speed.length()) * float(stage == "hangs"), 1 - exp(-delta * 1.5))
 	var starts: float = grabs[mine()] if order else GRABS
 	for i in 2:
 		var before: float = hands_in[i]

@@ -336,8 +336,6 @@ func write_walls() -> void:
 	say("CLIMB OUT")
 	under = written("", 0.056, CLAY)
 	put(1, Vector2(0, 1.035), under)
-	pages.about = written("", 0.045, DIM)
-	put(1, Vector2(0, 0.41), pages.about)
 	pages.writes = Pages.FIRST
 	# On your left, four things to pull along a groove.
 	slider(0.34, 1.32, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
@@ -346,9 +344,9 @@ func write_walls() -> void:
 	slider(0.34, 0.79, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
 	hint = written("", 0.05, DIM)
 	put(1, Vector2(0 if not hud.trials else -0.5, 0.41), hint)
-	for i in hud.KEYS.size(): # three rows of four
-		var k: Array = hud.KEYS[i]
-		cell(-1.14 + i % 4 * 0.6, 0.775 - i / 4 * 0.12, func() -> String: return k[0], func() -> String: return k[1], Callable())
+	for i in hud.LEGEND.size(): # three rows of four
+		var k: Array = hud.LEGEND[i]
+		cell(-1.14 + i % 4 * 0.6, 0.775 - i / 4 * 0.12, func() -> String: return hud.Keys.cap(k[0]), func() -> String: return k[1], Callable())
 	legend = writing.slice(writing.find(hint))
 	# On your right, what you can press.
 	button(-0.36, 1.38, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.066, 0.17)
@@ -404,16 +402,16 @@ func button(x: float, y: float, what: Callable, use: Callable, size: float, tall
 	return spots[-1]
 
 # At the player's feet: a plate of bone with what's set, and the name of the setting behind the plate. x: the left end. Without `use` there's nothing to click on.
-func cell(x: float, y: float, plate: Callable, what: Callable, use: Callable) -> Dictionary:
-	var bone := Arena.mesh_box(Vector3(1, 0.092, 0.03), Arena.glow(Color("c9bd9a"), 0.25))
+func cell(x: float, y: float, plate: Callable, what: Callable, use: Callable, small := 1.0) -> Dictionary:
+	var bone := Arena.mesh_box(Vector3(1, 0.092 * small, 0.03), Arena.glow(Color("c9bd9a"), 0.25))
 	bone.material_override = bone.material_override.duplicate()
 	put(1, Vector2(x, y), bone, 0.0)
-	var on := written("", 0.05, INK)
+	var on := written("", 0.05 * small, INK)
 	put(1, Vector2(x, y), on, 0.02)
-	var name := written("", 0.048, CLAY)
+	var name := written("", 0.048 * small, CLAY)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	put(1, Vector2(x, y), name)
-	spots.append({wall = 1, area = Rect2(x - 0.02, y - 0.055, 0.6, 0.11), use = use, text = what, name = name, plate = plate, on = on, bone = bone, at = Vector2(x, y), warm = 0.0, page = pages.writes})
+	spots.append({wall = 1, area = Rect2(x - 0.02, y - 0.055 * small, 0.57, 0.11 * small), use = use, text = what, name = name, plate = plate, on = on, bone = bone, at = Vector2(x, y), warm = 0.0, page = pages.writes})
 	return spots[-1]
 
 # The plate is as wide as the text on the plate.
@@ -453,11 +451,35 @@ func make_knob(kind: String) -> Node3D:
 			var flame := Arena.mesh_box(Vector3(0.036, 0.055, 0.036), Arena.glow(Color("ffa030"), 2.6), Vector3(0, 0.04, 0))
 			flame.name = "flame"
 			on.add_child(flame)
+		"crosshair":
+			on.add_child(Arena.mesh_box(Vector3(0.12, 0.12, 0.03), Arena.matte(Color("2a2422"))))
+			for k in 4:
+				on.add_child(Arena.mesh_box(Vector3(0.014, 0.04, 0.012) if k < 2 else Vector3(0.04, 0.014, 0.012), Arena.glow(Color("ff5a3a"), 1.2), Vector3(0, 0.036 * (k * 2 - 1), 0.02) if k < 2 else Vector3(0.036 * (k * 2 - 5), 0, 0.02)))
+		"shell":
+			on.add_child(Arena.mesh_box(Vector3(0.06, 0.1, 0.06), Arena.matte(Color("c9973a")), Vector3(0, -0.02, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.07, 0.018, 0.07), Arena.matte(Color("8a6420")), Vector3(0, -0.075, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.045, 0.045, 0.045), Arena.matte(Color("8a4a2a")), Vector3(0, 0.05, 0)))
+		"bell":
+			on.add_child(Arena.mesh_box(Vector3(0.06, 0.04, 0.06), Arena.matte(Color("a8823a")), Vector3(0, 0.045, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.09, 0.06, 0.08), Arena.matte(Color("b8913f")), Vector3(0, 0, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.12, 0.022, 0.1), Arena.matte(Color("8a6a2c")), Vector3(0, -0.04, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.026, 0.03, 0.026), Arena.matte(Color("3a2c14")), Vector3(0, -0.065, 0)))
+		"letter":
+			on.add_child(Arena.mesh_box(Vector3(0.12, 0.13, 0.04), Arena.matte(Color("d9cba0"))))
+			for bar: Array in [[Vector3(0.018, 0.09, 0.01), Vector3(-0.026, 0, 0.024), 0.3], [Vector3(0.018, 0.09, 0.01), Vector3(0.026, 0, 0.024), -0.3], [Vector3(0.05, 0.016, 0.01), Vector3(0, -0.015, 0.024), 0.0]]:
+				var cut := Arena.mesh_box(bar[0], Arena.matte(Color("7a100c")), bar[1])
+				cut.rotation.z = -bar[2]
+				on.add_child(cut)
+		"stone":
+			on.add_child(Arena.mesh_box(Vector3(0.12, 0.1, 0.05), Arena.matte(Color("8f9a93")), Vector3(0, -0.01, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.08, 0.035, 0.05), Arena.matte(Color("a3ada7")), Vector3(0, 0.055, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.016, 0.06, 0.008), Arena.matte(Color("241a14")), Vector3(0, 0.005, 0.028)))
+			on.add_child(Arena.mesh_box(Vector3(0.05, 0.016, 0.008), Arena.matte(Color("241a14")), Vector3(0, 0.015, 0.028)))
 		"knife":
-			on.add_child(Arena.mesh_box(Vector3(0.045, 0.09, 0.05), Arena.matte(Color("5a3420")), Vector3(0, 0.065, 0)))
-			on.add_child(Arena.mesh_box(Vector3(0.09, 0.02, 0.06), Arena.matte(Color("8a8f92")), Vector3(0, 0.015, 0)))
-			on.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.016), Arena.matte(Color("d3d8d8")), Vector3(0, -0.03, 0)))
-			on.add_child(Arena.mesh_box(Vector3(0.03, 0.035, 0.014), Arena.matte(Color("eef0ee")), Vector3(-0.01, -0.08, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.045, 0.07, 0.05), Arena.matte(Color("5a3420")), Vector3(0, 0.07, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.09, 0.02, 0.06), Arena.matte(Color("8a8f92")), Vector3(0, 0.028, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.05, 0.05, 0.016), Arena.matte(Color("d3d8d8")), Vector3(0, -0.006, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.03, 0.025, 0.014), Arena.matte(Color("eef0ee")), Vector3(-0.01, -0.043, 0)))
 	on.scale = Vector3.ONE * 0.85
 	return on
 
@@ -973,8 +995,9 @@ func face(quick: float) -> void:
 	var narrow := clampf(1.7 / (size.x / size.y), 1, 1.5) # on a tall window you see the walls as well
 	eye.fov = clampf(FOV * narrow, FOV, 100)
 	var breath := sin(clock * 1.3)
-	eye.position = EYE + Vector3(look.x * 0.07, breath * 0.008 + shock * shock * 0.32, 0)
-	eye.rotation = Vector3(UP - look.y * 0.07 + breath * 0.004 + shock * sin(clock * 60) * 0.03, -look.x * 0.13, sin(clock * 0.37) * 0.008 + shock * sin(clock * 47) * 0.04)
+	var shakes: float = shock * hud.Settings.now.shaking
+	eye.position = EYE + Vector3(look.x * 0.07, breath * 0.008 + shakes * shakes * 0.32, 0)
+	eye.rotation = Vector3(UP - look.y * 0.07 + breath * 0.004 + shakes * sin(clock * 60) * 0.03, -look.x * 0.13, sin(clock * 0.37) * 0.008 + shakes * sin(clock * 47) * 0.04)
 	var reach := eye.position + (eye.basis * Vector3(look.x * 0.95, -look.y * 0.7, -1)).normalized() * 1.75
 	reach = reach.lerp(eye.position + Vector3(look.x * 0.5, 0.35, -0.35), lies_over) # and the lamp is between the player and the stone when the stone bends down
 	lamp.position = lamp.position.lerp(Vector3(clampf(reach.x, -1.25, 1.25), clampf(reach.y + 0.2, 0.55, 1.9), clampf(reach.z, -1.45, 0)), quick)
@@ -1003,7 +1026,7 @@ func rise(delta: float) -> void:
 	if there.length() > 1:
 		turn = turn.slerp(Basis.looking_at(there, Vector3.UP if absf(there.normalized().y) < 0.97 else -to.basis.z).get_rotation_quaternion(), smoothstep(0.36, 0.62, s))
 	eye.global_transform = Transform3D(Basis(turn.slerp(to.basis.get_rotation_quaternion(), smoothstep(0.72, 0.97, s))), at)
-	eye.fov = lerpf(FOV, arena.player.FOV, s) + sin(up * PI) * 22 * hud.movement.value
+	eye.fov = lerpf(FOV, arena.player.fov, s) + sin(up * PI) * 22 * hud.movement.value
 
 # You go over the edge backwards and fall all the way down, with your eyes on where you were.
 func drop() -> void:
@@ -1194,6 +1217,9 @@ func react(delta: float) -> void:
 				if s.on.text != s.plate.call():
 					s.on.text = s.plate.call()
 					fit_plate(s)
+				var red: bool = s.has("red") and s.red.call()
+				s.bone.material_override.albedo_color = WET if red else Color("c9bd9a")
+				s.bone.material_override.emission = WET if red else Color("c9bd9a")
 				s.bone.material_override.emission_energy_multiplier = 0.25 + 0.5 * s.warm
 			elif s.has("tab"):
 				s.line.scale.x = s.long / 0.86
@@ -1215,11 +1241,12 @@ func react(delta: float) -> void:
 		match s.knob:
 			"eye": turn = Vector3(look.y * 0.5, look.x * 0.7 + 0.5, 0) * (1.0 + s.warm * 0.3)
 			"coffin": turn = Vector3(0, 0, sin(clock * 3.1) * 0.35 * share)
+			"crosshair", "shell", "letter", "stone": turn = Vector3(0, 0.4, 0)
+			"bell": turn = Vector3(0, 0.3, sin(clock * 5) * 0.4 * share)
 			"knife": turn = Vector3(0, 0.3, (1 - share) * 0.7 + s.warm * sin(clock * 16) * 0.05)
 			"candle": s.grip.get_node("flame").scale = Vector3(1, 1, 1) * (0.35 + share * (0.95 + 0.12 * sin(clock * 23) * sin(clock * 9.1)))
 			"skull": s.grip.get_node("jaw").position.y = -0.043 - 0.018 * share - 0.014 * share * absf(sin(clock * 9))
 		s.grip.basis = walls[0].basis * Basis.from_euler(turn).scaled(Vector3.ONE * (0.85 + s.warm * 0.2))
-	pages.about.text = over.get("about", "") if pages.page != Pages.FIRST else ""
 	pages.step(delta)
 	close_lid(over.get("knob", "") == "candle", delta)
 	# And the way out.
@@ -1231,12 +1258,20 @@ func react(delta: float) -> void:
 	var left: int = arena.collapse.still_in_there() if arena.collapse and how in ["death", "out"] else -1
 	say("%s IS STILL IN THERE" % arena.coop.name_of(left) if left >= 0 else "CLIMB OUT" if how not in ["death", "out"] else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
 	under.text = ("click to climb. clear each floor, don't look down" if hud.Trials.now < 0 else "click to climb. T: good or bad?") if how == "menu" else "" if left >= 0 else "click to try again. T: good or bad?" if how in ["death", "out"] and hud.Trials.now >= 0 else "click" if how == "death" else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
+	if pages.waits_for: # the line under CLIMB OUT says what the thing under the player's mouse does: a click there doesn't climb
+		under.text = "Press the new key. Esc keeps the old key"
+	elif over.get("about", ""):
+		under.text = over.about
+	under.pixel_size = minf(0.056, 0.056 * 2.45 / maxf(Letters.signs.get_string_size(under.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * 0.056 / (48 * 0.714), 0.1)) / (48 * 0.714)
 	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "tower %d" % arena.tower_seed
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse: # not where the mouse is by now: on a slow computer the mouse has moved on
 		pointer = event.position
 	if how == "":
+		return
+	if pages.hears(event): # the player's new key for something
+		get_viewport().set_input_as_handled()
 		return
 	if not is_written():
 		if event is InputEventMouseMotion and t > OUT.sooner and event.relative.length() > 3 or event is InputEventMouseButton and event.pressed and t > OUT.click:

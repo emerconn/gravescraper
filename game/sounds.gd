@@ -8,6 +8,7 @@ const Enemy := preload("res://game/enemy.gd")
 const City := preload("res://game/city.gd")
 const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
+const Mixer := preload("res://game/mixer.gd")
 
 var arena: Arena
 var ambience := AudioStreamPlayer.new() # the wind
@@ -81,6 +82,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	out.bus = "Behind" if rear else Sfx.bus(sound)
 	if arena.gloom > 0.5 and out.bus == "Rooftop":
 		out.bus = "World" # the city has gone silent, even the echoes
+	out.bus = Mixer.through(out.bus, sound)
 	out.add_to_group(playing)
 	out.add_to_group("playing")
 	if small_sound:
@@ -159,7 +161,7 @@ func outside_shot(report: String, at: Vector3, pitch: float, gain: float, who: i
 		shot.attenuation_filter_cutoff_hz = lerpf(6800, 1550, far)
 		shot.attenuation_filter_db = -21
 		if report != "gun_pillow":
-			shot.bus = "Across" if far > 0.15 else "Rooftop"
+			shot.bus = Mixer.through("Across" if far > 0.15 else "Rooftop", report)
 
 func hear_breath(e: Enemy, distance: float) -> void:
 	if breath > 0 or not arena.out_of_view(e.position):
@@ -187,11 +189,11 @@ func listen(delta: float) -> void:
 	if not ambience.playing and "wind" in Sfx.all:
 		ambience.stream = Sfx.all.wind[0]
 		ambience.volume_db = Sfx.LEVELS.wind
-		ambience.bus = "World"
+		ambience.bus = Mixer.through("World", "wind")
 		ambience.play()
 	if not rain.playing and "rain" in Sfx.all:
 		rain.stream = Sfx.all.rain[0]
-		rain.bus = "World"
+		rain.bus = Mixer.through("World", "rain")
 		rain.volume_db = -60
 		rain.play()
 	var injury := maxf(clampf(1 - (arena.player.health - 10) / 35.0, 0, 1), arena.player.edge.worn())

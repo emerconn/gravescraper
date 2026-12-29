@@ -427,7 +427,7 @@ func _physics_process(delta: float) -> void:
 	if next_arc <= 0: # where the light comes from jumps about, but the light never goes dark in between: more than three flashes a second make some people ill
 		next_arc = lerpf(0.09, 0.035, heat)
 		lamp.show()
-		lamp.light_energy = 11.0 * heat
+		lamp.light_energy = 11.0 * heat * arena.hud.Settings.flashes()
 		lamp.position = along(mini(stage, 2), randf_range(0.5, 1.0)) * Vector3(randfn(0, 0.12), 0, randfn(0, 0.12))
 		crawls()
 	if is_instance_valid(hum) and "pitch_scale" in hum:
@@ -535,7 +535,7 @@ class Marks extends Node3D:
 	func show_at() -> void:
 		var there := smoothstep(0.0, 0.14, t) * (1 - smoothstep(0.0, FADES, goes))
 		var u := clampf(t / WARNS, 0, 1)
-		lamp.light_energy = (1.5 + 4.0 * u) * there
+		lamp.light_energy = (1.5 + 4.0 * u) * there * arena.hud.Settings.flashes()
 		var full := int(u * bits.size() + 0.5)
 		for n in at.size():
 			var b := Basis(Vector3.UP, turned[n])

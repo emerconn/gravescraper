@@ -116,6 +116,12 @@ func _init(from: Node3D) -> void:
 	add_child(eye)
 	sees.compositor_effects = [seen]
 
+# Without the picture of what the player sees, whatever shines only mirrors the light all around, and the shader has less to do.
+func shows(on: bool) -> void:
+	seen.enabled = on
+	if not on:
+		RenderingServer.global_shader_parameter_set("seen_from", Projection(Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO)) # every look into the picture ends at once
+
 func _enter_tree() -> void:
 	RenderingServer.scenario_set_compositor(find_world_3d().scenario, sees.get_rid()) # whichever camera the player sees with: a player who falls to death sees with the camera of the grave
 

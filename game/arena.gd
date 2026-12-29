@@ -586,7 +586,10 @@ func shade(lamp: Variant) -> void:
 	lamp.distance_fade_begin = 13.0 if window else 20.0 if small else 45.0
 	lamp.distance_fade_shadow = 7.0 if window else 4.0 if small else 11.0 # thirty small lights with shadows took half of the chip's time in the cleared club, and nobody saw the shadows that far off (#58)
 	lamp.distance_fade_length = 2.0 if small and not window else 5.0
-	lamp.shadow_enabled = (lamp.omni_range if lamp is OmniLight3D else lamp.spot_range) > 4.5
+	var shadows: int = lines.Settings.now.shadows
+	if shadows == 1:
+		lamp.distance_fade_shadow *= 0.6
+	lamp.shadow_enabled = shadows > 0 and (lamp.omni_range if lamp is OmniLight3D else lamp.spot_range) > 4.5
 
 func build_lighting() -> void:
 	var env := Environment.new()

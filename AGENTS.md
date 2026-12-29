@@ -135,7 +135,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **guns**: `guns` `shots` `armory` `forge` `fire` `grime` `brass` `lens` `press`
 - **bow**: `arrow` `stake` `chain`
 - **attachments**: `fits` `sets` `extras` `bench` `rack` `smith` `ice` `lob`
-- **shops**: money, coffins, upgrades. `shop` `yard` `perks` `soda` `target` `offer`
+- **shops**: money, coffins. `shop` `yard` `perks` `soda` `target` `offer`
 - **pockets**: drones, Judgement, Apache. `kit` `quad` `dart` `pit` `judge` `gunship` `flare`
 - **mech**: iron coffin. `mech` `mech_look` `vise` `pane`
 
@@ -168,7 +168,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 **Display and friends**
 - **display**: tags, letters. `hud` `signs` `eyes` `sight` `chest` `letters`
 - **grave**: menu, photos. `grave` `album` `console` `version`
-- **settings**: menu pages. `settings` `pages`
+- **settings**: menu pages. `settings` `pages` `keys` `mixer`
 - **arrival**: start. `arrival` `copter`
 - **trials**: things to try. `trials` `trial_page`
 - **report**: `report` `diary`

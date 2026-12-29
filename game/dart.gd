@@ -270,12 +270,12 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.position = at + Vector3.UP * 2.5
 	light.light_color = Color("ff8a38")
-	light.light_energy = 26
+	light.light_energy = 26 * in_arena.hud.Settings.flashes()
 	light.omni_range = 40
 	light.add_to_group("flashes")
 	in_arena.game.add_child(light)
 	var dim := light.create_tween()
-	dim.tween_property(light, "light_energy", 7.0, 0.35)
+	dim.tween_property(light, "light_energy", 7.0 * in_arena.hud.Settings.flashes(), 0.35)
 	dim.tween_property(light, "light_energy", 0.0, 2.2)
 	dim.tween_callback(light.queue_free)
 	var done := [0]

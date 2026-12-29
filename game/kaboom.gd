@@ -372,6 +372,7 @@ func step(delta: float) -> void:
 		power = 0
 	glare = smoothstep(0, SWELL, since) * minf(exp((FADES - since) * 2.1), 1) if since < 6 else 0.0
 	glare = maxf(glare, 0.9 * exp((met - since) * 9)) if since >= met and since < met + 1.5 else glare # and once more as the wave hits the player
+	glare *= arena.hud.Settings.flashes()
 	fire = maxf(smoothstep(SETS_OFF, ARRIVES, since), had) * (1 - smoothstep(11, OVER, since))
 	var past := -due(arena.player.position)
 	if before < 0.14 and since >= 0.14:

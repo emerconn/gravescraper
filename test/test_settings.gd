@@ -3,12 +3,14 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_settings.gd -- settings    With the name of a function at the end, only the named function.
 
 const Settings := preload("res://game/settings.gd")
+const Keys := preload("res://game/keys.gd")
+const Mixer := preload("res://game/mixer.gd")
 
 func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "texts_with_keys", "once_not_held", "packages", "quiet_groups"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -35,7 +37,8 @@ func every_value() -> void:
 				lost[what] = [chosen[what], Settings.now[what]]
 	check(lost.is_empty(), "every setting takes every value, and is the same in the next game %s" % lost)
 	a.hud.settings.start_values(Settings.ALL.keys())
-	check(Settings.ALL.keys().all(func(what: String) -> bool: return Settings.now[what] == Settings.ALL[what][1]), "and back to the start values")
+	var others := Settings.ALL.keys().filter(func(what: String) -> bool: return Settings.now[what] != Settings.ALL[what][1] and not (Settings.now[what] is float and is_equal_approx(Settings.now[what], Settings.ALL[what][1])))
+	check(others.is_empty(), "and back to the start values %s" % [others.map(func(what: String) -> Array: return [what, Settings.now[what]])])
 	a.free()
 
 # A file of an older version, a file that a player has written by hand, and rubbish.
@@ -82,4 +85,152 @@ func every_page() -> void:
 	g.pages.opens("MENU")
 	g.open("menu")
 	g.shut()
+	a.free()
+
+func key(code: int, down := true) -> InputEvent:
+	var e: InputEvent = InputEventKey.new() if code > 0 else InputEventMouseButton.new()
+	if code > 0:
+		e.physical_keycode = code
+		e.keycode = code
+	else:
+		e.button_index = -code
+	e.pressed = down
+	return e
+
+# The player clicks on a line of the page CONTROLS and presses another key: the new key works, the old key doesn't, and two actions on one key are red.
+func changed_keys() -> void:
+	var a: Node3D = await new_game()
+	a.hud.lie_down()
+	var g = a.hud.grave
+	g.open("pause")
+	g.pages.opens("CONTROLS")
+	g.react(0.016)
+	var line := func(what: String) -> Dictionary: return g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.has("plate") and s.name.text == Keys.WHAT[what])[0]
+	check(Keys.START.keys().all(func(what: String) -> bool: return line.call(what).on.text == Keys.names[what]), "every key is on the page")
+	check(Keys.clash().is_empty(), "no two actions share a key on the first day %s" % [Keys.clash()])
+	line.call("use").use.call()
+	g._input(key(KEY_E))
+	g.react(0.016)
+	check(Keys.now.use == [KEY_E] and line.call("use").on.text == "E" and line.call("use").red.call() and line.call("lean_right").red.call(), "the new key is on the wall, and red, because the key does something else as well")
+	line.call("lean_right").use.call()
+	g._input(key(KEY_ESCAPE))
+	check(Keys.now.lean_right == [KEY_E] and g.pages.waits_for == "", "Esc keeps the old key")
+	line.call("lean_right").use.call()
+	g._input(key(-MOUSE_BUTTON_XBUTTON1))
+	check(Keys.now.lean_right == [-MOUSE_BUTTON_XBUTTON1] and Keys.clash().is_empty(), "a mouse button works as well, and nothing is red any more")
+	g.pages.opens("MENU")
+	g.shut()
+	a.player.listen(false)
+	a.player.listen(true)
+	check(InputMap.event_is_action(key(KEY_E), "use") and not InputMap.event_is_action(key(KEY_F), "use") and InputMap.event_is_action(key(-MOUSE_BUTTON_XBUTTON1), "lean_right"), "the engine knows the new keys, and forgets the old keys")
+	Input.parse_input_event(key(KEY_E))
+	await physics_frame
+	check(Input.is_action_pressed("use"), "and the new key does what the old key did")
+	Input.parse_input_event(key(KEY_E, false))
+	a.free()
+	a = await new_game()
+	check(Keys.now.use == [KEY_E] and Keys.cap("F") == "E" and InputMap.event_is_action(key(KEY_E), "use"), "in the next game as well")
+	Keys.start_again()
+	Keys.bind_all()
+	check(Keys.usual and InputMap.event_is_action(key(KEY_F), "use") and Keys.START.keys().all(func(what: String) -> bool: return Keys.now[what] == Keys.START[what]), "and back to the start")
+	Settings.file.set_value("keys", "use", "rubbish")
+	Settings.file.set_value("keys", "jump", KEY_ESCAPE)
+	Settings.file.save(Settings.path)
+	Keys.load_all()
+	check(Keys.usual, "keys that make no sense are the keys of the first day")
+	a.free()
+
+# No text of the game names a wrong key: with all keys changed, no text that is drawn has a key of the first day in the text any more.
+func texts_with_keys() -> void:
+	var a: Node3D = await new_game()
+	for what: String in Keys.names:
+		Keys.names[what] = "<%s>" % what
+	Keys.usual = false
+	Keys.said.clear()
+	check(Keys.says("[F] Take the axe") == "[<use>] Take the axe" and Keys.says("[V] Keep V down: into your belt") == "[<melee>] Keep <melee> down: into your belt" and Keys.says("[A / D] Move your hand") == "[<left> / <right>] Move your hand", "keys in brackets and in the text")
+	check(Keys.says("Right click throws the scythe") == "<aim> throws the scythe" and Keys.says("press 3 to use") == "press <kit1> to use" and Keys.says("Use one with 3 or 4") == "Use one with <kit1> or <kit2>" and Keys.cap("WASD") == "<forward> <left> <back> <right>", "the mouse, the numbers and WASD")
+	check(Keys.says("A FRIEND HAS THE 9 LIVES, AND I'M PLAN $4") == "A FRIEND HAS THE 9 LIVES, AND I'M PLAN $4", "and no other word changes")
+	var strings := RegEx.create_from_string("\"((?:[^\"\\\\\\n]|\\\\.)*)\"")
+	var left := RegEx.create_from_string("\\[(?:[A-Z0-9]|SPACE|SHIFT|CLICK|RIGHT)(?: / [A-Z])?\\] |\\b(?:[Hh]old|[Pp]ress|[Kk]eep|[Hh]ammer) [B-HJ-Z0-9]\\b(?!\\.)|\\bwith [B-HJ-Z]\\b|\\bwith [1-4] or|\\b(?:SPACE|SHIFT)\\b")
+	var wrong := []
+	var many := 0
+	for file: String in DirAccess.get_files_at("res://game"):
+		if not file.ends_with(".gd") or file in ["sfx.gd", "foley.gd", "shapes.gd", "keys.gd"]:
+			continue
+		for line: String in FileAccess.get_file_as_string("res://game/" + file).split("\n"):
+			if line.strip_edges().begins_with("#"):
+				continue
+			for m in strings.search_all(line):
+				var text := m.get_string(1)
+				if " " in text and Keys.put(text) != text:
+					many += 1
+				if " " in text and left.search(Keys.put(text)):
+					wrong.append([file, text])
+	check(wrong.is_empty() and many > 100, "every text of the game names the player's own key (%d texts) %s" % [many, wrong])
+	Keys.learn_names()
+	a.free()
+
+# Press once to aim and once more to stop. A player who runs like that stops running when the player stops, shoots or aims.
+func once_not_held() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.timer = INF
+	p.god = true
+	for what: String in ["once_aim", "once_sprint"]:
+		a.hud.settings.change(what, true)
+	Keys.bind_all()
+	var tap := func(code: int) -> void:
+		p._input(key(code))
+		await frames(4)
+	await tap.call(-MOUSE_BUTTON_RIGHT)
+	await frames(30)
+	check(p.aim == 1, "one press, and the player aims (%.2f)" % p.aim)
+	await tap.call(-MOUSE_BUTTON_RIGHT)
+	await frames(30)
+	check(p.aim == 0, "one more, and the player doesn't")
+	Input.action_press("forward")
+	await tap.call(KEY_SHIFT)
+	check(p.sprinting, "one press, and the player runs")
+	Input.action_release("forward")
+	await frames(10)
+	Input.action_press("forward")
+	await frames(10)
+	check(not p.sprinting and not Input.is_action_pressed("sprint"), "but no longer once the player has stopped")
+	Input.action_release("forward")
+	for what: String in ["once_aim", "once_sprint"]:
+		a.hud.settings.change(what, false)
+	Keys.bind_all()
+	check(InputMap.event_is_action(key(-MOUSE_BUTTON_RIGHT), "aim"), "and holding the key works again")
+	a.free()
+
+func packages() -> void:
+	var a: Node3D = await new_game()
+	check(Settings.package() == "BEST", "the game starts with the best picture (%s)" % Settings.package())
+	var lamp: Light3D = a.bounce.lights.filter(func(l: Variant) -> bool: return is_instance_valid(l) and l.shadow_enabled)[0]
+	for name: String in Settings.PACKAGES:
+		a.hud.settings.take_package(name)
+		await frames(3)
+		check(Settings.package() == name and lamp.shadow_enabled == (name != "LOW") and a.air.glow_enabled == (name != "LOW") and a.city.rain.amount == Settings.DROPS[Settings.now.rain], "%s sets everything at once" % name)
+	a.hud.settings.change("rain", 0)
+	check(Settings.package() == "", "a mixture has no name")
+	a.hud.settings.take_package("BEST")
+	a.free()
+
+# Guns, enemies and surroundings have a volume each, and a sound that belongs to no group goes the old way.
+func quiet_groups() -> void:
+	var a: Node3D = await new_game()
+	for of: String in Mixer.GROUPS:
+		a.hud.settings.change(of, 0.5)
+	check(Mixer.group("gun_rifle") == "guns" and Mixer.group("groan") == "enemies" and Mixer.group("wind") == "around" and Mixer.group("heart") == "", "each sound has a group")
+	var bus: String = Mixer.through("World", "groan")
+	check(bus == "World enemies" and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus)) + 12) < 0.1 and AudioServer.get_bus_send(AudioServer.get_bus_index(bus)) == "World", "half the way up is quieter, on the way to the old bus (%s)" % bus)
+	check(Mixer.through("World", "heart") == "World" and Mixer.through("Master", "groan") == "Master", "everything else goes the old way")
+	for of: String in Mixer.GROUPS:
+		a.hud.settings.change(of, 1.0)
+	a.hud.elsewhere = true
+	a.hud.is_loud()
+	var hushed := AudioServer.get_bus_volume_db(0)
+	a.hud.elsewhere = false
+	a.hud.is_loud()
+	check(hushed < AudioServer.get_bus_volume_db(0) - 12, "and the game is quiet while the player is in another app (%.0f)" % hushed)
 	a.free()

@@ -6,6 +6,7 @@ extends MultiMeshInstance3D
 # what `burns` goes from white to black, and `smoke` is a second mesh that you can see through.
 
 const EACH := 24 # blocks in one instance
+const Settings := preload("res://game/settings.gd")
 const MOST := 512 # instances
 const PUFF := 8 # and in one instance of smoke, because a thread of smoke is many times a single puff
 const PUFFS := 448 # instances of smoke
@@ -342,7 +343,7 @@ static func settle(b: Burst) -> void:
 
 func throw(b: Burst) -> void:
 	settle(b)
-	var left := b.amount
+	var left := Settings.some(b.amount)
 	var way := b.direction.normalized() * maxf(b.fastest, 0.001)
 	var paint := b.color # the colour as on the screen: the shader turns the colour into light
 	paint.a = b.shine

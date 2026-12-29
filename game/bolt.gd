@@ -5,6 +5,7 @@ extends MultiMeshInstance3D
 # city.gd says when. Never more than three flashes a second, no matter how many are asked for, and no flash all white for longer than
 # HOLDS: more than that makes some people ill.
 
+const Settings := preload("res://game/settings.gd")
 const BOXES := 260 # one bolt with everything that grows on the bolt
 const HOLDS := 0.05 # seconds at full brightness
 const POWER := 7.0 # of the moon while the moon is a bolt
@@ -259,7 +260,7 @@ func begin(much: float) -> void:
 	strokes.clear()
 	pulses = pulses.filter(func(when: float) -> bool: return clock - when < 1.0)
 	var when := 0.0
-	for k in mini(randi_range(2, 3), 3 - pulses.size()):
+	for k in mini(randi_range(2, 3) if not Settings.now.soft else 1, 3 - pulses.size()): # one calm stroke for a player who can't stand flashes
 		strokes.append([when, much * (1.0 if k == 0 else randf_range(0.55, 1.0)), randf_range(13, 22)])
 		pulses.append(clock + when)
 		when += randf_range(0.11, 0.3)
@@ -599,6 +600,7 @@ func step(delta: float) -> void:
 		if ago >= 0:
 			var fades: float = maxf(ago - HOLDS, 0) * s[2]
 			level = maxf(level, s[1] * (0.68 * exp(-fades) + 0.32 * exp(-fades * 0.3)))
+	level *= Settings.flashes()
 	if level < 0.02:
 		level = 0.0
 	if was > 0 and level == 0 and t > 0:
@@ -640,7 +642,7 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 		env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(PALE * 0.5, pale * 0.35)
 		moon.light_energy *= 1 + 0.7 * pale
 		return
-	if hits and shown > 0 and t >= 0 and t < HOLDS: # right here, everything is white
+	if hits and shown > 0 and t >= 0 and t < HOLDS and not Settings.now.soft: # right here, everything is white
 		env.ambient_light_energy = 3.5
 		env.adjustment_contrast = 1.0
 		env.adjustment_saturation = 1.0
@@ -656,7 +658,7 @@ func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bo
 	env.ambient_light_energy = lerpf(env.ambient_light_energy * (1 - 0.45 * after * shown * seen), 0.1 if not inside else 0.3, instead)
 	env.ambient_light_color = env.ambient_light_color.lerp(PALE, instead)
 	env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(PALE * 0.55, now * seen * 0.6)
-	if now * seen > STARK: # the stark film has all the contrast there is. More contrast here would turn dark brown into red first
+	if now * seen > STARK and not Settings.now.soft: # the stark film has all the contrast there is. More contrast here would turn dark brown into red first
 		env.adjustment_contrast = 1.0
 		env.adjustment_saturation = 1.0 # sounds.gd (drain) sets both again sixty times a second
 		env.adjustment_color_correction = city.film.stock[city.Film.STARK]

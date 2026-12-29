@@ -9,6 +9,7 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Letters := preload("res://game/letters.gd")
 const Settings := preload("res://game/settings.gd")
+const Keys := preload("res://game/keys.gd")
 const FIRST := "MENU"
 const TABS := 0.905 # metres from the bottom of the grave
 const LEFT := [1.32, 1.055, 0.79, 0.52] # the four grooves, as on the first page
@@ -20,18 +21,19 @@ const ENDS := 1.5 # when all lines have turned over
 var grave: Node3D
 var hud: CanvasLayer
 var page := FIRST # which one is open
-var names: Array[String] = [FIRST, "GRAPHICS"]
+var names: Array[String] = [FIRST, "GRAPHICS", "CONTROLS", "COMFORT", "SOUND"]
 var writers := {} # of each page: what writes the page
 var writes := "" # the page that is being written, "" for what is on every page
 var done := {FIRST: true} # which pages have been written
 var turned := 9.0 # seconds since the player opened the page
 var line := 0 # how many lines have been written: the lines of a page turn over one after the other
-var about: Label3D # what the thing under the player's mouse does, on every page but the first
+var waits_for := "" # the action that gets the next key the player presses
+var clash: Array = [] # actions that share a key
 
 func _init(on: Node3D) -> void:
 	grave = on
 	hud = on.hud
-	writers = {GRAPHICS = write_graphics}
+	writers = {GRAPHICS = write_graphics, CONTROLS = write_controls, COMFORT = write_comfort, SOUND = write_sound}
 
 func add(name: String, writer: Callable) -> void:
 	if name not in names:
@@ -77,6 +79,7 @@ func opens(name: String) -> void:
 		return
 	page = name
 	turned = 0.0
+	waits_for = ""
 	if not done.get(name):
 		done[name] = true
 		writes = name
@@ -92,9 +95,18 @@ func opens(name: String) -> void:
 func shuts() -> void:
 	page = FIRST
 	turned = 9.0
+	waits_for = ""
 
 # In every frame, after grave.gd has put everything in place: the lines of a new page turn over one after the other, like slabs of earth.
 func step(delta: float) -> void:
+	if page == "COMFORT":
+		for n: Variant in grave.writing:
+			if is_instance_valid(n) and n.has_meta("tells"):
+				n.modulate = Color(Settings.tell(n.get_meta("tells")))
+			elif is_instance_valid(n) and n.has_meta("samples"):
+				for bar: Node3D in n.get_children():
+					var of: int = bar.get_meta("cross")
+					bar.visible = of == Settings.now.cross or of == -1 and Settings.now.cross < 3
 	var was := turned
 	turned += delta
 	if was > ENDS:
@@ -115,7 +127,7 @@ func step(delta: float) -> void:
 
 # --- What a page is written with ---
 
-# Under the player's mouse: what the line does, at the player's feet.
+# What the line does, for the player whose mouse is on the line. The text stands under CLIMB OUT.
 func says(what: String, spot: Dictionary) -> void:
 	spot.about = what
 
@@ -155,12 +167,104 @@ const ON := {true: "ON", false: "OFF"}
 
 func write_graphics() -> void:
 	var settings = hud.settings
-	slider(0, settings.slider("lines"), "SHARPNESS", func(v: float) -> String: return "%d" % minf(v, maxf(grave.get_window().size.y, 540)), "knife", "How many lines the picture has. Fewer are faster, and the letters stay sharp")
+	slider(0, settings.packages(), "ALL", func(_v: float) -> String: return Settings.package() if Settings.package() else "MY OWN", "stone", "Everything on this page at once. LOW is for weak computers")
+	slider(1, settings.slider("lines"), "SHARPNESS", func(v: float) -> String: return "%d" % minf(v, maxf(grave.get_window().size.y, 540)), "knife", "How many lines the picture has. Fewer are much faster, and the letters stay sharp")
 	slider(2, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
 	choice(0, "rhythm", "VSYNC", ON, "Off: more frames, and the picture may tear")
-	choice(1, "limit", "FRAME LIMIT", func(n: int) -> String: return str(n) if n else "NONE", "A cooler and quieter computer")
+	choice(1, "limit", "FRAME LIMIT", func(n: int) -> String: return str(n) if n else "NONE", "Fewer frames keep the computer cool and quiet")
 	choice(2, "gives", "LESS SHARP WHEN SLOW", ON, "On: the game takes away lines for a moment when frames come late")
 	choice(3, "full", "SCREEN", ["WINDOW", "BORDERLESS", "FULL"], "Borderless: other apps come up fast. Full: only the game")
 	button(4, func() -> String: return "ON SCREEN %d OF %d" % [mini(Settings.now.screen + 1, DisplayServer.get_screen_count()), DisplayServer.get_screen_count()] if DisplayServer.get_screen_count() > 1 else "", func() -> void: settings.turn("screen"))
 	button(5, func() -> String: return "WINDOW: %d X %d" % [settings.SIZES[Settings.now.size].x, settings.SIZES[Settings.now.size].y] if Settings.now.full == 0 else "", func() -> void: settings.turn("size"))
-	start_values(["lines", "rhythm", "limit", "gives"], [[hud.brightness, 0.5]])
+	var six := [["shadows", "SHADOWS", "Of the lamps. The moon always throws shadows"], ["fog", "FOG", "The haze between the player and the city"], ["mirrors", "MIRRORS", "Puddles and steel show lamps and enemies, or only the light around"],
+		["rain", "RAIN", "How many drops fall"], ["glow", "GLOW", "The halo of lamps and eyes"], ["mess", "BLOOD AND DUST", "How many blocks fly and stay"]]
+	for i in six.size():
+		var of: Array = six[i]
+		var words: Array = ["NONE", "LOW", "HIGH"] if of[0] in ["shadows", "fog"] else ["OFF", "", "ON"] if of[0] in ["mirrors", "glow"] else ["LOW", "MEDIUM", "HIGH"]
+		cell(i % 3, i / 3, func() -> String: return words[Settings.now[of[0]]], of[1], func() -> void: settings.turn(of[0]), of[2])
+	start_values(["lines", "rhythm", "limit", "gives", "shadows", "fog", "mirrors", "rain", "glow", "mess"], [[hud.brightness, 0.5]])
+
+# The keys, four beside each other and five rows, and what the mouse does.
+func write_controls() -> void:
+	slider(0, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
+	slider(1, hud.settings.slider("aim_speed"), "WHILE AIMING", func(v: float) -> String: return "%d%%" % roundi(v * 100), "crosshair", "Of the usual speed")
+	choice(0, "flipped", "MOUSE UPSIDE DOWN", ON, "On: the mouse forwards looks down")
+	choice(1, "once_aim", "AIM", {false: "HOLD THE KEY", true: "PRESS ONCE"}, "Press once to aim, and once more to stop")
+	choice(2, "once_sprint", "SPRINT", {false: "HOLD THE KEY", true: "PRESS ONCE"}, "Press once to run, until the player stops, shoots or is out of breath")
+	button(6, func() -> String: return "START VALUES", func() -> void:
+		hud.settings.start_values(["aim_speed", "flipped", "once_aim", "once_sprint"])
+		hud.sensitivity.value = 1.0
+		Keys.start_again()
+		clash = Keys.clash()
+		grave.crumble(20, 1.0), "Every key and everything on this page as on the first day")
+	clash = Keys.clash()
+	var all: Array = Keys.WHAT.keys()
+	for i in all.size():
+		line += 1 if i % 4 == 0 else 0
+		var of: String = all[i]
+		var spot: Dictionary = grave.cell(-1.16 + i % 4 * 0.59, 0.805 - i / 4 * 0.088, func() -> String: return Keys.names[of] if waits_for != of else "?" if fmod(grave.clock, 0.5) < 0.3 else " ", func() -> String: return Keys.WHAT[of], func() -> void: waits_for = of if waits_for != of else "", 0.82)
+		spot.red = func() -> bool: return waits_for == of or of in clash
+		says("Click to change the key. Red: two actions share a key", spot)
+
+func write_comfort() -> void:
+	var settings = hud.settings
+	var share := func(v: float) -> String: return "%d%%" % roundi(v * 100)
+	slider(0, settings.slider("fov"), "VIEW", func(v: float) -> String: return "%d" % v, "eye", "How much of the world is in view at once, in degrees")
+	slider(1, hud.movement, "VIEW MOVEMENT", share, "coffin", "How much steps, falls and blows move the view")
+	slider(2, settings.slider("shaking"), "SHAKING", share, "skull", "How much explosions and heavy steps shake the view")
+	slider(3, settings.slider("letters"), "TEXT SIZE", share, "letter", "Everything on the display, letters and all")
+	choice(0, "soft", "FLASHES", {false: "FULL", true: "SOFT"}, "Soft: no glare from lightning, shots and explosions")
+	choice(1, "colours", "COLOURS", ["USUAL", "RED AND GREEN", "BLUE AND YELLOW"], "For eyes that mix up the two colours: friends and marks look different")
+	choice(2, "cross", "CROSSHAIR", ["LINES", "A DOT", "BIG", "NONE"])
+	start_values(["fov", "shaking", "letters", "soft", "colours", "cross"], [[hud.movement, 1.0]])
+	sample()
+
+# How a friend, a mark and the crosshair look now, at the player's feet.
+func sample() -> void:
+	line += 1
+	var looks: Array = hud.arena.Coop.Mate.LOOKS
+	for i in looks.size():
+		var name: Label3D = grave.written(looks[i].name, 0.05, Color.WHITE)
+		grave.put(1, Vector2(-0.84 + i * 0.56, 0.72), name)
+		name.set_meta("tells", looks[i].color)
+	var cross := Node3D.new()
+	for part: Array in [["lines", 0.05, 0.012, 0.035], ["big", 0.08, 0.026, 0.06]]:
+		for k in 4:
+			var way := Vector3([1, -1, 0, 0][k], [0, 0, 1, -1][k], 0)
+			var bar := Arena.mesh_box(Vector3(part[3], part[2], 0.004) if k < 2 else Vector3(part[2], part[3], 0.004), Arena.glow(hud.BONE if part[0] == "lines" else hud.GLARING, 0.9), way * part[1])
+			bar.set_meta("cross", ["lines", "", "big"].find(part[0]))
+			cross.add_child(bar)
+	var dot := Arena.mesh_box(Vector3(0.022, 0.022, 0.005), Arena.glow(hud.BONE, 0.9))
+	dot.set_meta("cross", -1)
+	cross.add_child(dot)
+	grave.put(1, Vector2(0, 0.56), cross)
+	cross.set_meta("samples", true)
+
+func write_sound() -> void:
+	var share := func(v: float) -> String: return "%d%%" % roundi(v * 100)
+	slider(0, hud.settings.slider("guns"), "GUNS", share, "shell", "Shots, reloading and explosions")
+	slider(1, hud.settings.slider("enemies"), "ENEMIES", share, "skull", "Voices and steps of the dead. The voices say where the dead are")
+	slider(2, hud.settings.slider("around"), "SURROUNDINGS", share, "bell", "Wind, rain, thunder, bells and the tower")
+	slider(3, hud.volume, "VOLUME", share, "skull", "Everything together")
+	choice(0, "hush", "IN THE BACKGROUND", {true: "QUIET", false: "AS LOUD"}, "How loud the game is while another app is in front")
+	button(3, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS", func() -> void: hud.output.button_pressed = not hud.output.button_pressed, "Best with headphones")
+	start_values(["guns", "enemies", "around", "hush"], [[hud.volume, 1.0]])
+
+# While the player chooses a new key, the next key or mouse button goes here. Returns whether the event was for that.
+func hears(event: InputEvent) -> bool:
+	if not waits_for:
+		return false
+	var code := Keys.pressed(event)
+	if code == 0:
+		return event is InputEventMouseButton # the button goes up again
+	if code != KEY_ESCAPE and not Keys.fits(code):
+		return true
+	if code != KEY_ESCAPE:
+		Keys.change(waits_for, code)
+		if not hud.arena.player.deaf:
+			Keys.bind_all()
+		clash = Keys.clash()
+		grave.noise("carve", 0.87, -7)
+		grave.crumble(8, 0.6)
+	waits_for = ""
+	return true

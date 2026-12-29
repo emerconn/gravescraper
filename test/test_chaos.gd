@@ -575,7 +575,7 @@ func back_to_normal(also := false) -> void:
 		wrong("your head is tilted", "%s head %s camera %s" % [p.camera.global_basis.get_euler(), p.head.rotation, p.camera.rotation])
 	if not p.camera.current:
 		wrong("you don't see through your own eyes", str(root.get_camera_3d()))
-	if absf(p.camera.fov - p.FOV) > 6:
+	if absf(p.camera.fov - p.fov) > 6:
 		wrong("your view is stretched", "%.1f" % p.camera.fov)
 	var yaw: float = p.rotation.y
 	look(200)

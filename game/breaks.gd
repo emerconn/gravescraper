@@ -165,7 +165,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 		var light := OmniLight3D.new()
 		light.position = at + Vector3.UP * 0.4
 		light.light_color = Color("ff9a40")
-		light.light_energy = 9
+		light.light_energy = 9 * arena.hud.Settings.flashes()
 		light.omni_range = reach * 3.5
 		light.add_to_group("flashes")
 		arena.game.add_child(light)

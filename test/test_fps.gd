@@ -4687,7 +4687,7 @@ func aims() -> void:
 				check((Vector2(lit.x, -lit.y) - p.aim_spot()).length() < 0.001, "and what glows in the glass is where shots go")
 			Input.action_release("aim")
 			await frames(20)
-			check(p.aim == 0 and absf(p.camera.fov - p.FOV) < 0.01, "and lowers the gun")
+			check(p.aim == 0 and absf(p.camera.fov - p.fov) < 0.01, "and lowers the gun")
 
 	# The dot moves with the gun, and shots follow the dot.
 	p.guns.assign([a.Guns.make("smg", 1)])

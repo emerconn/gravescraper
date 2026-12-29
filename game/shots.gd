@@ -133,7 +133,7 @@ func shoot(g: Dictionary) -> void:
 	me.flash_time = 0.04 if not s.has("flies") else 0.0
 	var dark := maxf(arena.gloom, arena.rush.dusk * 0.75)
 	me.flash.omni_range = 7 + 11 * dark # where there's no other light you see by your shots
-	me.flash.light_energy = (0.7 + 0.45 * Fire.ALL.get(g.id, {light = 0.6}).light) * (1 + 3.5 * dark)
+	me.flash.light_energy = (0.7 + 0.45 * Fire.ALL.get(g.id, {light = 0.6}).light) * (1 + 3.5 * dark) * me.Settings.flashes()
 	me.flash.light_specular = 0.5 - 0.42 * dark
 	me.flash_mesh.position.x = me.hands[me.hand].position.x
 	if s.has("shells"): # the empty one flies out, and hits the floor
