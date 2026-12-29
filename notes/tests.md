@@ -47,6 +47,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **Ask `is_instance_valid` first** about every enemy that may be gone: calling a freed object kills even the debug engine.
 - **Shooting at a zombie on the wall while the player leans out:** `aim` turns the player to the wall and takes the player back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there, so kill a zombie far from the hanging zombies.
 - **Go after the enemy** (`goes_after`): a shotgun throws a gargoyle 20 metres away or behind a wall, and from there not one of 60 shots kills. The test missed the kill in every fourth try.
+- **Every loop that waits needs an end**, also in a test: `while` with a condition that never comes true looks like a hang of the game, and the suite says nothing about the reason.
 - **Measure free room with the body** (`test_move`), not with rays: rays look over a ledge as high as a hand, and the bot walked against the ledge.
 - **In `carry`** a horizontal scythe cut can take just the legs: check that the crawler still has the warhead before the kill. Clear loose arms before checking F and V on the dropped shell, because a club in reach takes F.
 

@@ -850,11 +850,15 @@ func charges(a, p) -> void:
 # How far off a zombie's planted feet are from where the feet landed: usually, and nearly always.
 func footing(b, n: int) -> Array:
 	var all := []
-	while n > 0:
+	var quick := 0 # in one step of a hundred the foot catches (`stumble_on`), and then the feet slide for some quick steps on purpose
+	for i in n * 3:
 		await physics_frame
-		if b.trip > -0.5: # in one step of a hundred the foot catches, and then the enemy slides for some quick steps on purpose (`stumble_on`)
+		quick = 30 if b.trip > 0 else quick - 1
+		if quick > 0:
 			continue
 		n -= 1
+		if n < 0:
+			break
 		for k in 2:
 			if b.aloft[k]:
 				continue
