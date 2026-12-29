@@ -198,11 +198,18 @@ func trouble() -> void:
 	var dead = put_dead(a, b.deep_in(8, 1, 0.5))
 	await frames(150)
 	var lay: float = dead.parts[0].position.y if is_instance_valid(dead) and dead.parts else INF
-	var there := root.get_tree().get_nodes_in_group("enemies").filter(func(e): return b.is_on_bridge(e.position))
+	for i in 60 * 20:
+		if root.get_tree().get_nodes_in_group("enemies").any(func(e): return e.health > 0 and b.is_on_bridge(e.position) and b.seen(e.position).z > 8):
+			break
+		for e in root.get_tree().get_nodes_in_group("enemies") if i % 90 == 0 else []: # who stands about on the floor keeps new enemies away
+			if e.health > 0 and not b.is_on_bridge(e.position):
+				a.slay(e)
+		await physics_frame
+	var there := root.get_tree().get_nodes_in_group("enemies").filter(func(e): return b.is_on_bridge(e.position) and b.seen(e.position).z > 2.5) # not an enemy who gets off in the last moment
 	b.gives()
 	b.flees = b.FLEES - 0.1
 	await frames(20)
-	check(b.torn >= 0 and there.size() > 0 and there.all(func(e): return not is_instance_valid(e) or e.parts or e.health <= 0 or e.position.y < b.global_position.y), "%d enemies on the bridge lose the hold" % there.size())
+	check(b.torn >= 0 and there.size() > 0 and there.all(func(e): return not is_instance_valid(e) or e.parts or e.health <= 0 or e.position.y < b.global_position.y), "%d enemies on the bridge lose the hold %s" % [there.size(), there.filter(func(e): return is_instance_valid(e) and not e.parts and e.health > 0).map(func(e): return [e.kind, e.position.y - b.global_position.y, e.rising, e.crawling, e.getting_up])])
 	await frames(60)
 	check(not is_instance_valid(dead) or dead.parts.is_empty() or dead.parts[0].position.y < lay - 3, "and the dead fall along")
 	check(range(a.area.position.x, a.area.end.x).all(func(x: int) -> bool: return range(a.area.position.y, a.area.end.y).all(func(y: int) -> bool: return a.map.has(Vector2i(x, y)) and a.map[Vector2i(x, y)] != b.ON)), "the map is whole again")
