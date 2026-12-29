@@ -3827,8 +3827,16 @@ func gargoyles() -> void:
 	a.timer = INF
 	a.carriers.came = true
 	await frames(5)
+	var home: Vector3 = p.position
+	var climbs_up := func() -> void: # the dive throws the player over the edge, and a player who hangs there only hits the wall
+		if p.edge.how or p.flight.how:
+			p.edge.ends()
+			p.flight.ends()
+			p.position = home
+			p.velocity = Vector3.ZERO
 	var fresh := func(sits := true) -> Node3D:
 		clear(a)
+		climbs_up.call()
 		for thing in get_nodes_in_group("bodies") + get_nodes_in_group("gibs"):
 			thing.free()
 		a.alive = 1 # or the floor would be over
@@ -3923,6 +3931,7 @@ func gargoyles() -> void:
 		p.god = true
 		var shots := 0
 		while is_instance_valid(g) and g.health > 0 and shots < 150: # the nail gun and the minigun have small shots
+			climbs_up.call()
 			await goes_after(a, p, g.parts[0].position if g.parts else g.chest()) # a shotgun throws the gargoyle 20 metres away, or behind a wall
 			if id == "scythe": # that takes one at your feet
 				g.be("ground")
