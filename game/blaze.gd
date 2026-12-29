@@ -21,6 +21,7 @@ const RAIN := 3.0 # seconds that a fire lives in the rain
 const PITS := 8 # cells of the floor that fall at most, burnt or blown up
 const HURTS := 5 # what the fire does to a player, twice a second
 const LAMPS := 4 # for all fires together
+const LEAPS := 0.12 # metres a fire's lamp moves at once, which looks like a flame that flickers
 const SMOKES := 6 # columns of smoke (mist.gd)
 const EACH := 24 # blocks to a copy
 const TONGUES := 36 # copies to a cell, for a hedge. Everything lower has fewer
@@ -567,7 +568,10 @@ func shine(delta: float) -> void:
 		var want := 0.0
 		if i < groups.size():
 			want = 4.2 * minf(sqrt(groups[i][1]), 1.7)
-			l.position = groups[i][0] if l.light_energy < 0.1 else l.position.lerp(groups[i][0], 1 - exp(-delta * 2.5))
+			var at: Vector3 = groups[i][0] if l.light_energy < 0.1 else l.get_meta("at", l.position).lerp(groups[i][0], 1 - exp(-delta * 2.5))
+			l.set_meta("at", at)
+			if at.distance_to(l.position) > LEAPS: # a lamp that creeps along draws all shadows anew in every frame: four lamps, 5,000 shadows, for as long as anything burned (#58)
+				l.position = at
 		var flicker := 1 + 0.16 * sin(clock * 11.3 + i * 2) + 0.12 * sin(clock * 23.7 + i * 5) + 0.07 * sin(clock * 47.1)
 		l.light_energy = lerpf(l.light_energy, want * flicker, 1 - exp(-delta * 14))
 	if not groups and lamps.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.03):
