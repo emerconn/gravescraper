@@ -106,7 +106,7 @@ for go: Array in goes:
 	var worst: Array = all.slice(first_of).reduce(func(a: Array, b: Array) -> Array: return a if a[0] < b[0] or a[0] == b[0] and a[6] < b[6] else b)
 	var mine := all.slice(first_of)
 	print("FILM %d:%d %s, %d views: worst %d FPS, middle %d FPS, chip up to %.1f ms, %d views under %d, %d with fewer lines" % [go[0], go[1], worst[3], mine.size(), worst[0], mine.map(func(a: Array) -> float: return a[0]).reduce(func(s: float, x: float) -> float: return s + x, 0.0) / mine.size(),
-			mine.map(func(a: Array) -> float: return a[7]).max(), mine.filter(func(a: Array) -> bool: return a[0] < wants * 0.97).size(), wants, mine.filter(func(a: Array) -> bool: return a[6] < lines.MOST).size()])
+			mine.map(func(a: Array) -> float: return a[7]).max(), mine.filter(func(a: Array) -> bool: return a[0] < wants * 0.97).size(), wants, mine.filter(func(a: Array) -> bool: return a[6] < lines.most()).size()])
 	if OS.get_environment("LOOKS"):
 		player.position = worst[9]
 		player.rotation.y = worst[5]
@@ -115,7 +115,7 @@ for go: Array in goes:
 if rhythm and all.any(func(a: Array) -> bool: return a[0] > wants * 1.05):
 	print("FILM THE NUMBERS DON'T COUNT: the window lost the screen's rhythm, so run the tour again")
 all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[6] < b[6])
-var faults := all.filter(func(a: Array) -> bool: return a[0] < wants * 0.97 or a[6] < lines.MOST)
+var faults := all.filter(func(a: Array) -> bool: return a[0] < wants * 0.97 or a[6] < lines.most())
 print("FILM TOUR %d views, %d under %d or with fewer lines" % [all.size(), faults.size(), wants])
 for a: Array in faults.slice(0, 25):
 	print("FILM   %d FPS, %d lines, chip %.1f ms, %d shadows: --seed=%d, floor %d (%s), %s, at %s, turned %d" % [a[0], a[6], a[7], a[8], a[1], a[2], a[3], a[4], a[9].snappedf(0.1), wrapf(rad_to_deg(a[5]), -180, 180)])

@@ -177,13 +177,13 @@ func away_from_the_game() -> void:
 	var l := Watched.new(here)
 	l.takes = 12.0
 	l.learns(80.0, 120.0)
-	check(l.lines < l.MOST, "a slow graphics chip gets fewer lines (%d)" % l.lines)
+	check(l.lines < l.most(), "a slow graphics chip gets fewer lines (%d)" % l.lines)
 	l.seen = false
 	l.step()
-	l.lines = l.LEAST
+	l.lines = l.most() * l.LEAST
 	l.seen = true
 	l.step()
-	check(l.lines == l.MOST and l.since > Time.get_ticks_usec(), "all lines are back at once when the player comes back to the game, and the next second doesn't count")
+	check(l.lines == l.most() and l.since > Time.get_ticks_usec(), "all lines are back at once when the player comes back to the game, and the next second doesn't count")
 	here.free()
 
 func rules() -> void:

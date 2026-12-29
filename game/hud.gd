@@ -18,7 +18,7 @@ const Signs := preload("res://game/signs.gd")
 const Trials := preload("res://game/trials.gd")
 const TrialPage := preload("res://game/trial_page.gd")
 const BESIDE := 240.0 # how wide the text beside the menu may be; the tests check that everything fits
-const SETTINGS := "user://settings.cfg"
+const Settings := preload("res://game/settings.gd")
 const BONE := Color("e9e0c9")
 const DIM_BONE := Color("9c947f")
 const BLOOD := Color("b3130f")
@@ -105,7 +105,8 @@ var told := "" # why the player plays alone again, for the player in the grave,
 var told_for := 0.0 # and for how many seconds
 var console := Console.new()
 var trials: TrialPage # the things to try, or null in an app from a store
-static var config := ConfigFile.new() # all the settings
+static var config := Settings.file
+var settings: Settings # everything the player can set but the four sliders below
 var keep_best: Callable # saves the best result
 var outs := [] # the floors you've rung the bell on and got out from (collapse.gd), over all your games
 var keep_out: Callable
@@ -203,18 +204,18 @@ func light_rests(at: float) -> void:
 		arena.city.film.sees(arena.air.tonemap_agx_contrast)
 
 func remember() -> void:
-	config.load(SETTINGS) # missing on the first run, which leaves the default
-	if config.has_section_key("video", "full") and config.get_value("video", "full") != is_full():
-		fills_screen(not is_full())
+	Settings.load_all()
+	settings = Settings.new(arena)
+	add_child(settings)
 	for of: Array in [[sensitivity, "mouse", "sensitivity", 0.1, 3.0], [movement, "view", "movement", 0.0, 1.0], [volume, "sound", "volume", 0.0, 1.0], [brightness, "video", "brightness", 0.0, 1.0]]:
 		var slider: HSlider = of[0]
 		slider.min_value = of[3]
 		slider.max_value = of[4]
 		slider.step = 0.1 if slider not in [volume, brightness] else 0.05
-		slider.value = config.get_value(of[1], of[2], 1.0 if slider != brightness else 0.5)
+		slider.value = Settings.read(of[1], of[2], 1.0 if slider != brightness else 0.5)
 		slider.value_changed.connect(func(v: float) -> void:
 			config.set_value(of[1], of[2], v)
-			config.save(SETTINGS))
+			config.save(Settings.path))
 	var loud := func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v * v, 0.00001))) # squared, because ears work that way
 	loud.call(volume.value)
 	volume.value_changed.connect(loud)
@@ -224,42 +225,42 @@ func remember() -> void:
 	brightness.value_changed.connect(light)
 	brightness.value_changed.connect(func(v: float) -> void: get_tree().create_timer(0.4).timeout.connect(light_rests.bind(v)))
 	output.toggle_mode = true
-	output.button_pressed = config.get_value("sound", "headphones", false)
+	output.button_pressed = Settings.read("sound", "headphones", false)
 	arena.Sfx.output(output.button_pressed)
 	output.toggled.connect(func(phones: bool) -> void:
 		arena.Sfx.output(phones)
 		config.set_value("sound", "headphones", phones)
-		config.save(SETTINGS))
+		config.save(Settings.path))
 	show_fps.toggle_mode = true
-	fps.visible = config.get_value("video", "fps", false)
+	fps.visible = Settings.read("video", "fps", false)
 	show_fps.button_pressed = fps.visible
 	show_fps.toggled.connect(func(on: bool) -> void:
 		fps.visible = on
 		config.set_value("video", "fps", on)
-		config.save(SETTINGS))
+		config.save(Settings.path))
 	invite.pressed.connect(func() -> void: arena.invite())
 	for c: Control in [sensitivity, movement, volume, brightness, show_fps, output, invite]:
 		c.hide()
 		add_child(c)
-	arena.best = maxi(arena.best, config.get_value("score", "best", 0))
+	arena.best = maxi(arena.best, Settings.read("score", "best", 0))
 	for what: String in config.get_section_keys("learnt") if config.has_section("learnt") else PackedStringArray():
-		known[what] = config.get_value("learnt", what)
+		known[what] = Settings.read("learnt", what, 0)
 	learn = func(what: String) -> void:
 		known[what] = learnt(what) + 1
 		if known[what] < 12 and DisplayServer.get_name() != "headless": # by then you do. And the tests all share one file
 			config.set_value("learnt", what, known[what])
-			config.save(SETTINGS)
-	outs = Array(config.get_value("score", "outs", [])).filter(func(n: Variant) -> bool: return n is int and n > 0)
+			config.save(Settings.path)
+	outs = Settings.read("score", "outs", []).filter(func(n: Variant) -> bool: return n is int and n > 0)
 	keep_out = func(from: int) -> void: # a stone for each time you got out of there
 		outs.append(from)
 		if Trials.helps(): # the console brought the player there
 			return
 		config.set_value("score", "outs", outs)
-		config.save(SETTINGS)
+		config.save(Settings.path)
 	keep_best = func() -> void:
-		if arena.best > config.get_value("score", "best", 0) and not Trials.helps():
+		if arena.best > Settings.read("score", "best", 0) and not Trials.helps():
 			config.set_value("score", "best", arena.best)
-			config.save(SETTINGS)
+			config.save(Settings.path)
 
 # A tag tells you about something the first few times, and then you know.
 func learnt(what: String) -> int:
@@ -433,10 +434,7 @@ func goal(what: String, share := 0.0) -> void:
 
 # Who's in the room with you, on the button that brings in more.
 func is_full() -> bool:
-	return get_window().mode == Window.MODE_FULLSCREEN
-
-func fills_screen(on: bool) -> void:
-	get_window().mode = Window.MODE_FULLSCREEN if on else Window.MODE_WINDOWED
+	return settings.mode() > 0
 
 func friends() -> String:
 	if not arena.coop:

@@ -370,8 +370,15 @@ func clear_letters(a, p) -> void:
 	var were: Array = sliders.map(func(s: Dictionary) -> float: return s.slider.value)
 	check(g.leaners.slice(0, 2).all(func(w: Dictionary) -> bool: return not w.zombie.rags), "the zombies who lean far in have nothing that hangs down")
 	var earth: Array = g.earth().map(func(b: Array) -> Array: return ["earth", b[0].affine_inverse(), AABB(-b[1] / 2, b[1])])
-	for how: String in ["menu", "pause", "death"]:
-		g.open(how)
+	for how: String in ["menu", "pause", "death"] + g.pages.names.slice(1): # and every other page
+		if how in g.pages.names:
+			g.open("pause")
+			g.pages.opens(how)
+			for k in 100:
+				g.pages.step(0.016)
+			sliders = g.spots.filter(func(s: Dictionary) -> bool: return s.has("slider") and s.page in ["", how])
+		else:
+			g.open(how)
 		var hidden := {}
 		for k in 40:
 			g.pointer = Vector2(a.get_window().size) * Vector2(0.5 + 0.48 * sin(k), 0.5 + 0.48 * cos(k * 0.7))
@@ -400,6 +407,8 @@ func clear_letters(a, p) -> void:
 							var what := "%s before %s" % [b[0], l.text]
 							hidden[what] = hidden.get(what, 0) + 1
 		check(hidden.is_empty(), "nothing stands before the letters in the grave (%s) %s" % [how, hidden])
+		if how in g.pages.names:
+			continue
 		var button: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.has("size"))[0]
 		var usual: Callable = button.text
 		button.text = func() -> String: return "THE PLAYER WITH A LONG NAME (YOU), AND TWO MORE FRIENDS"
@@ -407,6 +416,7 @@ func clear_letters(a, p) -> void:
 		var long: Array = g.spots.filter(func(s: Dictionary) -> bool: return s.has("size") and (s.name.autowrap_mode or s.name.font.get_string_size(s.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.name.font_size).x * s.name.pixel_size > g.WIDE + 0.001))
 		check(long.is_empty() and button.name.text.begins_with("THE PLAYER"), "each button's text fits on one line, or the red lines run through the letters (%s) %s" % [how, long.map(func(s: Dictionary) -> String: return s.name.text)])
 		button.text = usual
+	sliders = g.spots.filter(func(s: Dictionary) -> bool: return s.has("slider") and s.page == "MENU")
 	for k in sliders.size():
 		sliders[k].slider.value = were[k]
 	a.playing = true

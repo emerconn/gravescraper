@@ -146,10 +146,10 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **rig**: walkways. `rig` `vents`
 - **holes**: walls that break. `holes` `breaks` `clings` `burrow`
 - **blaze**: fire. `blaze`
-- **memory**: floors that come back, the dark. `memory` `vigil`
+- **memory**: floors that come back. `memory` `vigil`
 - **lean**: `lean`
 - **crane**: `crane` `mast` `crane_look`
-- **waydown**: the boss's bell, the tower falls. `toll` `collapse` `havoc` `ruins` `wayout`
+- **waydown**: the tower falls. `toll` `collapse` `havoc` `ruins` `wayout`
 
 **Looks**
 - **surfaces**: the one shader. `paint` `laid` `boxes` `light.gdshaderinc`
@@ -162,12 +162,13 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **outside**: city, sky, street. `city` `clouds` `street`
 - **lightning**: `bolt`
 - **kaboom**: `kaboom` `burnt`
-- **topple**: the falling skyscraper. `topple`
+- **topple**: `topple`
 - **speed**: before you add an effect or a shader. `bits` `lines` `warmup`
 
 **Display and friends**
 - **display**: tags, letters. `hud` `signs` `eyes` `sight` `chest` `letters`
 - **grave**: menu, photos. `grave` `album` `console` `version`
+- **settings**: menu pages. `settings` `pages`
 - **arrival**: start. `arrival` `copter`
 - **trials**: things to try. `trials` `trial_page`
 - **report**: `report` `diary`

@@ -9,6 +9,7 @@ const Letters := preload("res://game/letters.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Strewn := preload("res://game/strewn.gd")
 const Report := preload("res://game/report.gd")
+const Pages := preload("res://game/pages.gd")
 const DEEP := 1.5 # from the bottom to the edge
 const OUTLINE := [Vector2(-1.32, -1.9), Vector2(1.32, -1.9), Vector2(2.05, -0.3), Vector2(1.4, 1.3), Vector2(-1.4, 1.3), Vector2(-2.05, -0.3)] # like a coffin, seen from above. Your feet are at -z
 const EYE := Vector3(0, 0.42, 0.55)
@@ -65,7 +66,8 @@ var walls: Array[Transform3D] = [] # left, foot and right: where on the wall, up
 var landed := false
 var stone_down := 0.0
 var waits := false # the grave lies there while the player comes down the front of the tower (wayout.gd)
-var writing: Array[Node3D] = [] # everything written on the walls
+var pages: Pages # which page of the menu is on the walls
+var writing: Array[Node3D] = [] # everything written on the walls, on all pages
 var legend: Array[Node3D] = [] # the keys and the tower's number, where the photographs come to hang (album.gd)
 var strewn: Strewn # the enemies the player threw off, who lie around the grave
 var from := Vector3.ZERO # where you died
@@ -127,6 +129,7 @@ func _ready() -> void:
 			e.rags.free()
 			e.rags = null
 		leaners.append({zombie = e, at = Vector3(of[1].x, DEEP, of[1].y), lean = of[2], phase = randf() * 20, near = 0.0, grab = 0.0})
+	pages = Pages.new(self)
 	write_walls()
 	remember()
 	crumbs.multimesh = MultiMesh.new()
@@ -317,32 +320,36 @@ func written(what: String, size: float, color: Color, font: Font = Letters.signs
 func put(side: int, at: Vector2, node: Node3D, out := 0.015) -> void:
 	add_child(node)
 	node.transform = walls[side] * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, out))
-	node.visible = is_written()
+	node.set_meta("flat", walls[side].basis)
+	pages.owns(node)
+	node.visible = is_written() and pages.shows(node)
 	writing.append(node)
 
+# Shows what's on the open page, and nothing else.
+func reveal() -> void:
+	writing = writing.filter(func(n: Variant) -> bool: return is_instance_valid(n))
+	for n in writing:
+		n.visible = is_written() and pages.shows(n)
+
+# What's on every page, and the first page. The other pages are in pages.gd.
 func write_walls() -> void:
 	say("CLIMB OUT")
 	under = written("", 0.056, CLAY)
-	put(1, Vector2(0, 1.03), under)
-	hint = written("", 0.05, DIM)
-	put(1, Vector2(0 if not hud.trials else -0.5, 0.42), hint)
-	for i in hud.KEYS.size(): # three rows of four
-		var k: Array = hud.KEYS[i]
-		var at := Vector2(-1.0 + i % 4 * 0.6, 0.88 - i / 4 * 0.145)
-		var name := written(k[0], 0.052, INK)
-		var wide := maxf(Letters.signs.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * name.pixel_size + 0.05, 0.1)
-		at.x -= 0.14
-		put(1, at + Vector2(wide / 2, 0), Arena.mesh_box(Vector3(wide, 0.1, 0.03), Arena.glow(Color("c9bd9a"), 0.25)), 0.0)
-		put(1, at + Vector2(wide / 2, 0), name, 0.02)
-		var what := written(k[1], 0.05, CLAY)
-		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		put(1, at + Vector2(wide + 0.03, 0), what)
-	legend = writing.slice(writing.find(hint))
+	put(1, Vector2(0, 1.035), under)
+	pages.about = written("", 0.045, DIM)
+	put(1, Vector2(0, 0.41), pages.about)
+	pages.writes = Pages.FIRST
 	# On your left, four things to pull along a groove.
 	slider(0.34, 1.32, hud.sensitivity, "MOUSE", func(v: float) -> String: return "%.1f" % v, "eye")
 	slider(0.34, 1.055, hud.movement, "VIEW MOVEMENT", func(v: float) -> String: return "%d%%" % roundi(v * 100), "coffin")
 	slider(0.34, 0.52, hud.volume, "VOLUME", func(v: float) -> String: return "%d%%" % roundi(v * 100), "skull")
 	slider(0.34, 0.79, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
+	hint = written("", 0.05, DIM)
+	put(1, Vector2(0 if not hud.trials else -0.5, 0.41), hint)
+	for i in hud.KEYS.size(): # three rows of four
+		var k: Array = hud.KEYS[i]
+		cell(-1.14 + i % 4 * 0.6, 0.775 - i / 4 * 0.12, func() -> String: return k[0], func() -> String: return k[1], Callable())
+	legend = writing.slice(writing.find(hint))
 	# On your right, what you can press.
 	button(-0.36, 1.38, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.066, 0.17)
 	button(-0.36, 1.23, join_says, func() -> void: no_code = -INF if arena.coop or arena.join() else clock, 0.05, 0.13)
@@ -353,13 +360,12 @@ func write_walls() -> void:
 		func() -> void: hud.output.button_pressed = not hud.output.button_pressed, 0.058)
 	put(2, Vector2(-0.36, 0.805), written("BEST WITH HEADPHONES", 0.036, DIM))
 	button(-0.36, 0.67, func() -> String: return "FPS COUNTER: " + ("ON" if hud.fps.visible else "OFF"), func() -> void: hud.show_fps.button_pressed = not hud.show_fps.button_pressed, 0.055, 0.14)
-	button(-0.36, 0.53, func() -> String: return "FULL SCREEN: " + ("ON" if hud.is_full() else "OFF"), func() -> void:
-		hud.fills_screen(not hud.is_full())
-		hud.config.set_value("video", "full", hud.is_full())
-		hud.config.save(hud.SETTINGS), 0.055, 0.14)
+	button(-0.36, 0.53, func() -> String: return "FULL SCREEN: " + ("ON" if hud.is_full() else "OFF"), func() -> void: hud.settings.change("full", 0 if hud.is_full() else 1), 0.055, 0.14)
 	if hud.trials: # where the photographs hang after a death
-		button(0.7, 0.42, func() -> String: return "THINGS TO TRY" if how not in ["death", "out"] else "", func() -> void: hud.trials.opens(), 0.066, 0.17, 1)
+		button(0.7, 0.41, func() -> String: return "THINGS TO TRY" if how not in ["death", "out"] else "", func() -> void: hud.trials.opens(), 0.066, 0.17, 1)
+	pages.writes = ""
 	button(0.34, 0.39, func() -> String: return "QUIT", func() -> void: arena.quit(), 0.055, 0.14, 0)
+	pages.hang_tabs()
 
 # CLIMB OUT, or whatever gets you out of here.
 func say(what: String) -> void:
@@ -374,7 +380,7 @@ func say(what: String) -> void:
 	put(1, Vector2(-wide * size / 2, 1.14), go, 0.0)
 	go.scale = Vector3(size, size, 1)
 
-func slider(x: float, y: float, on: Range, title: String, value: Callable, knob: String) -> void:
+func slider(x: float, y: float, on: Range, title: String, value: Callable, knob: String) -> Dictionary:
 	var long := 0.84
 	var name := written("", 0.06, CLAY)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -384,14 +390,38 @@ func slider(x: float, y: float, on: Range, title: String, value: Callable, knob:
 	put(0, Vector2(x, y), full, 0.008)
 	var grip := make_knob(knob)
 	put(0, Vector2(x, y), grip, 0.03)
-	spots.append({wall = 0, area = Rect2(x - long / 2 - 0.1, y - 0.12, long + 0.2, 0.3), x = x - long / 2, long = long, y = y, slider = on, name = name, title = title, value = value, full = full, grip = grip, knob = knob, warm = 0.0})
+	for n: Node3D in [full, grip]:
+		n.set_meta("moves", true)
+	spots.append({wall = 0, area = Rect2(x - long / 2 - 0.1, y - 0.12, long + 0.2, 0.3), x = x - long / 2, long = long, y = y, slider = on, name = name, title = title, value = value, full = full, grip = grip, knob = knob, warm = 0.0, page = pages.writes})
+	return spots[-1]
 
-func button(x: float, y: float, what: Callable, use: Callable, size: float, tall := 0.25, wall := 2) -> void:
+func button(x: float, y: float, what: Callable, use: Callable, size: float, tall := 0.25, wall := 2) -> Dictionary:
 	var name := written("", size, CLAY)
 	put(wall, Vector2(x, y), name, 0.05) # clear of what sticks out of the wall
 	var line := Arena.mesh_box(Vector3(0.86, 0.018, 0.01), Arena.glow(Color("b0140c"), 0.6))
 	put(wall, Vector2(x, y - tall / 2 + 0.005), line, 0.005)
-	spots.append({wall = wall, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, size = name.pixel_size, warm = 0.0})
+	spots.append({wall = wall, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, size = name.pixel_size, warm = 0.0, page = pages.writes})
+	return spots[-1]
+
+# At the player's feet: a plate of bone with what's set, and the name of the setting behind the plate. x: the left end. Without `use` there's nothing to click on.
+func cell(x: float, y: float, plate: Callable, what: Callable, use: Callable) -> Dictionary:
+	var bone := Arena.mesh_box(Vector3(1, 0.092, 0.03), Arena.glow(Color("c9bd9a"), 0.25))
+	bone.material_override = bone.material_override.duplicate()
+	put(1, Vector2(x, y), bone, 0.0)
+	var on := written("", 0.05, INK)
+	put(1, Vector2(x, y), on, 0.02)
+	var name := written("", 0.048, CLAY)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	put(1, Vector2(x, y), name)
+	spots.append({wall = 1, area = Rect2(x - 0.02, y - 0.055, 0.6, 0.11), use = use, text = what, name = name, plate = plate, on = on, bone = bone, at = Vector2(x, y), warm = 0.0, page = pages.writes})
+	return spots[-1]
+
+# The plate is as wide as the text on the plate.
+func fit_plate(s: Dictionary) -> void:
+	var wide := maxf(Letters.signs.get_string_size(s.on.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * s.on.pixel_size + 0.05, 0.1)
+	s.bone.scale.x = wide
+	for part: Array in [[s.bone, wide / 2, 0.0], [s.on, wide / 2, 0.02], [s.name, wide + 0.03, 0.015]]:
+		part[0].position = walls[1] * Vector3(s.at.x + part[1], s.at.y, part[2])
 
 # What you pull: an eye that looks where you look, a coffin that rocks, a skull that screams, a candle that burns higher.
 func make_knob(kind: String) -> Node3D:
@@ -423,6 +453,11 @@ func make_knob(kind: String) -> Node3D:
 			var flame := Arena.mesh_box(Vector3(0.036, 0.055, 0.036), Arena.glow(Color("ffa030"), 2.6), Vector3(0, 0.04, 0))
 			flame.name = "flame"
 			on.add_child(flame)
+		"knife":
+			on.add_child(Arena.mesh_box(Vector3(0.045, 0.09, 0.05), Arena.matte(Color("5a3420")), Vector3(0, 0.065, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.09, 0.02, 0.06), Arena.matte(Color("8a8f92")), Vector3(0, 0.015, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.05, 0.07, 0.016), Arena.matte(Color("d3d8d8")), Vector3(0, -0.03, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.03, 0.035, 0.014), Arena.matte(Color("eef0ee")), Vector3(-0.01, -0.08, 0)))
 	on.scale = Vector3.ONE * 0.85
 	return on
 
@@ -697,9 +732,7 @@ func come_to_light(delta: float) -> void:
 
 func write() -> void:
 	shown = true
-	writing = writing.filter(func(n: Variant) -> bool: return is_instance_valid(n))
-	for n in writing:
-		n.show()
+	reveal()
 	noise("carve", 0.9, -9)
 	crumble(20, 0.8)
 
@@ -713,9 +746,8 @@ func open(state: String) -> void:
 	rising = -1.0
 	waits = false
 	shown = false
-	writing = writing.filter(func(n: Variant) -> bool: return is_instance_valid(n))
-	for n in writing:
-		n.visible = is_written()
+	pages.shuts()
+	reveal()
 	landed = state != "death"
 	visible = true
 	held = {}
@@ -1143,12 +1175,14 @@ func react(delta: float) -> void:
 		return
 	var there := [on_wall(0), on_wall(1), on_wall(2)]
 	for s in spots:
-		if landed and (held == s or not held and s.area.has_point(there[s.wall]) and s.name.text): # one that says nothing isn't there
+		if landed and pages.has(s) and (held == s or not held and s.area.has_point(there[s.wall]) and s.name.text and (s.has("slider") or s.use.is_valid())): # one that says nothing isn't there
 			over = s
 	if over and over != before:
 		noise("etch", 0.94, -11)
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over else Input.CURSOR_ARROW)
 	for s in spots:
+		if not pages.has(s):
+			continue
 		s.warm = move_toward(s.warm, float(s == over), delta * 7)
 		s.name.modulate = s.get("ink", CLAY).lerp(WET, s.warm)
 		if s.has("use"):
@@ -1156,8 +1190,18 @@ func react(delta: float) -> void:
 			if says != s.name.text and s.has("size"): # not a photograph (album.gd). On one line however long the text is, or the red lines above and below run through the letters
 				s.name.pixel_size = minf(s.size, WIDE / maxf(s.name.font.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, s.name.font_size).x, 1))
 			s.name.text = says
-			s.line.scale.x = 0.55 + 0.45 * s.warm
-			s.line.visible = s.name.text != ""
+			if s.has("plate"):
+				if s.on.text != s.plate.call():
+					s.on.text = s.plate.call()
+					fit_plate(s)
+				s.bone.material_override.emission_energy_multiplier = 0.25 + 0.5 * s.warm
+			elif s.has("tab"):
+				s.line.scale.x = s.long / 0.86
+				s.line.visible = pages.page == s.tab
+				s.name.modulate = s.name.modulate if pages.page != s.tab else WET
+			else:
+				s.line.scale.x = 0.55 + 0.45 * s.warm
+				s.line.visible = s.name.text != ""
 			continue
 		if held == s:
 			var share := clampf((there[0].x - s.x) / s.long, 0, 1)
@@ -1171,9 +1215,12 @@ func react(delta: float) -> void:
 		match s.knob:
 			"eye": turn = Vector3(look.y * 0.5, look.x * 0.7 + 0.5, 0) * (1.0 + s.warm * 0.3)
 			"coffin": turn = Vector3(0, 0, sin(clock * 3.1) * 0.35 * share)
+			"knife": turn = Vector3(0, 0.3, (1 - share) * 0.7 + s.warm * sin(clock * 16) * 0.05)
 			"candle": s.grip.get_node("flame").scale = Vector3(1, 1, 1) * (0.35 + share * (0.95 + 0.12 * sin(clock * 23) * sin(clock * 9.1)))
 			"skull": s.grip.get_node("jaw").position.y = -0.043 - 0.018 * share - 0.014 * share * absf(sin(clock * 9))
 		s.grip.basis = walls[0].basis * Basis.from_euler(turn).scaled(Vector3.ONE * (0.85 + s.warm * 0.2))
+	pages.about.text = over.get("about", "") if pages.page != Pages.FIRST else ""
+	pages.step(delta)
 	close_lid(over.get("knob", "") == "candle", delta)
 	# And the way out.
 	var wants: bool = not over and landed

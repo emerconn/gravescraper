@@ -35,12 +35,12 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **`SCRIPT ERROR` fails at once:** the tests go on after the error, but the real app may crash there.
 - **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker. The log also says after which check, and in which line (`GDScript backtrace`).
 - **Leak lines at the end:** a node was made and never added to the scene, or a test quit without freeing the game. `free` every such node.
-- **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) is Godot's mixer, not the test: the mixer reads where a sound goes while the target is being freed. Twice in 2,000 minutes, so run the suite again.
+- **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) is Godot's mixer, not the test: the mixer reads where a sound goes while the target is being freed. So run the suite again.
 
 ## Write a test
 
 - **A new suite needs two places:** the function in a test script, and `<script>:<suite>` on one line of `test/suites.txt`, the list that `scripts/test.sh` and GitHub both read. Add a row to the table below.
-- **No suite takes longer than about a minute** (`TOOK`), because everybody waits for the longest one. The 16 machines are full (four cores each, `test/suites.txt`), so a run only gets faster when suites get cheaper (measured 2026-12-28). Cut a long suite in pieces, each with a separate game (`on_the_range`).
+- **No suite takes longer than about a minute** (`TOOK`), because everybody waits for the longest one. The 16 machines are full (four cores each, `test/suites.txt`), so a run only gets faster when suites get cheaper. Cut a long suite in pieces, each with a separate game (`on_the_range`).
 - **Suites are deaf** (`_init` in `test_fps.gd`): every sound is a second of silence, which the game plays, stops and counts as ever, because making sounds was two thirds of the cost. `HEARS` lists the suites with real sounds, and a script that isn't called `test_…gd` always has real sounds.
 - **On a busy machine the game is slower than the clock**, because a frame counts for 133 ms at most. So bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames, and look for the body you mean instead of counting bodies.
 - **Other threads do nothing in suites** except in `threads`, because suites count frames.
@@ -84,7 +84,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `tower` | `test_tower.gd` | A phone plays against the player |
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything. Work on other threads. No enemy stays where nobody finds the enemy |
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts and is there, a third in each ([trials](trials.md)) |
-| `report` | `test_report.gd` | The report a friend saves ([report](report.md)) |
+| `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Every setting and menu page |
 | `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` has found so far |
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |

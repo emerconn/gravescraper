@@ -279,9 +279,9 @@ func hangs(grave: Node3D, delta: float) -> void:
 		var s: float = clampf((hung - COMES[grave.how] - i * COMES.every) / COMES.falls, 0, 1)
 		if s <= 0:
 			continue
-		p.on.show()
+		p.on.visible = grave.pages.page == grave.Pages.FIRST
 		if s == 1 and "spot" not in p:
-			p.spot = {wall = 1, area = Rect2(p.at - PAPER * p.wide / 2, PAPER * p.wide), use = keep.bind(p), text = says.bind(p), name = p.name, line = p.under, ink = grave.INK, warm = 0.0}
+			p.spot = {wall = 1, area = Rect2(p.at - PAPER * p.wide / 2, PAPER * p.wide), use = keep.bind(p), text = says.bind(p), name = p.name, line = p.under, ink = grave.INK, warm = 0.0, page = grave.Pages.FIRST}
 			grave.spots.append(p.spot)
 			grave.noise("soil", 1.35, -6)
 			grave.crumble(7, 0.5)
@@ -297,7 +297,7 @@ func hangs(grave: Node3D, delta: float) -> void:
 		p.on.get_child(1).material_override.set_shader_parameter("near", p.warm)
 		p.paper.emission_energy_multiplier = p.warm * 0.95
 	for n: Node3D in grave.legend:
-		n.visible = not photos[0].on.visible
+		n.visible = hung <= COMES[grave.how] and grave.pages.shows(n)
 
 # The player wants that picture. The picture is read back here, and becomes a file on another thread.
 func keep(p: Dictionary) -> void:
