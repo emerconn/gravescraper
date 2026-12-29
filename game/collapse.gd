@@ -329,7 +329,8 @@ func think_out(n: int) -> void:
 						continue
 					if kind == "drop":
 						if ways.all(func(w: Dictionary) -> bool: return (w.cells.get_center() - r.get_center()).length() > 4):
-							found.append([absf(far[c] - 8) + (0 if size == Vector2i(2, 2) else 5) + rng.randf() * 2, {kind = kind, cells = r, way = Vector2i.ZERO, lands = r.position}])
+							var beside_deck := Arena.cells_of(r.grow(1)).any(func(o: Vector2i) -> bool: return decks[1].has(Vector3i(o.x, 1, o.y))) # the player would slide onto the walkway, and stand behind the railing
+							found.append([absf(far[c] - 8) + (0 if size == Vector2i(2, 2) else 5) + (12 if beside_deck else 0) + rng.randf() * 2, {kind = kind, cells = r, way = Vector2i.ZERO, lands = r.position}])
 						break
 					for side: int in [-1, 1]: # in at one end, out at the other
 						var way := Vector2i(0, side) if size.y > size.x else Vector2i(side, 0)
