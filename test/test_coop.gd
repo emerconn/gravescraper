@@ -140,6 +140,19 @@ func check_pure() -> void:
 		most = maxf(most, to.distance_to(at))
 		at = to
 	check(most < 0.5 and absf(at.x - 16.5) < 0.2, "a runner that is behind hurries, and isn't suddenly there (%.2f m in one frame, and %.1f of 16.5 m in the end)" % [most, at.x])
+	at = Vector3.ZERO # and one whose messages of a whole second got lost, as over Wi-Fi: the runner has run 9 metres on
+	most = 0.0
+	known = []
+	for i in 150:
+		var clock := i / 60.0
+		if fmod(clock, 0.05) < 1 / 60.0 and (clock < 0.7 or clock > 1.8):
+			known.append([clock + 0.1, Vector3((clock + 0.1) * 8, 0, 0)])
+		if known:
+			var to := Coop.Mate.catch_up(at, Coop.Mate.between(known, clock), 1 / 60.0)
+			most = maxf(most, to.distance_to(at))
+			at = to
+	check(most < 1.5 and absf(at.x - 149 / 60.0 * 8) < 0.4, "nor when the messages of a second are lost (%.2f m in one frame, and %.1f of %.1f m in the end)" % [most, at.x, 149 / 60.0 * 8])
+	check(Coop.Mate.catch_up(Vector3.ZERO, [[0.0, Vector3.ZERO], [0.05, Vector3(9, 0, 0)], 0.1], 1 / 60.0).x == 9, "but a friend who is put somewhere else is there at once")
 	check(not Coop.is_state({}) and not Coop.is_way({plan = "yard"}) and Coop.is_way({}), "nonsense is thrown away")
 
 # --- The game ---

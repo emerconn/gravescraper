@@ -674,16 +674,19 @@ static func between(track: Array, at: float) -> Array:
 		return [track[0], track[0], 0.0]
 	return [track[0], track[1], clampf(inverse_lerp(track[0][0], track[1][0], at), 0, 1)]
 
+const FASTEST := 9.0 # metres a second that anybody runs. A friend who was faster while the line stood still has been put somewhere else
+
 # Where the friend is on that way, coming from where the player saw the friend last. When the line has stopped for a moment friends are far behind, and
 # hurry there instead of being there at once. now: what `between` says.
 static func catch_up(last: Vector3, now: Array, delta: float) -> Vector3:
 	var step: float = now[0][1].distance_to(now[1][1])
-	if step > 3: # put somewhere else
+	var secs := maxf(now[1][0] - now[0][0], 0.01)
+	if step > maxf(3, secs * FASTEST): # put somewhere else
 		return now[1][1]
 	var to: Vector3 = now[0][1].lerp(now[1][1], now[2])
 	var off := last.distance_to(to)
-	var most := 0.1 + 1.5 * step * delta / maxf(now[1][0] - now[0][0], 0.01) # as fast as the friend really goes, and a little faster
-	return to if off < most or off > 6 else last.move_toward(to, maxf(most, off * minf(delta * 8, 1)))
+	var most := 0.1 + 1.5 * step * delta / secs # as fast as the friend really goes, and a little faster
+	return to if off < most or off > 14 else last.move_toward(to, maxf(most, off * minf(delta * 8, 1)))
 
 # Which attachment that is.
 # The standard parts on a gun (sets.gd) as one number, and back: a bit for each part that the gun can have.
