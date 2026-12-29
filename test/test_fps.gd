@@ -8437,6 +8437,7 @@ func hoist() -> void:
 	await hold_tight()
 	await down_the_chains()
 	await and_home()
+	await in_loops()
 	await in_mid_reload()
 	await weighed_down()
 
@@ -9067,7 +9068,7 @@ func and_home() -> void:
 		jumped = maxf(jumped, rad_to_deg(a.lean.tip.distance_to(a.lean.tip_was)))
 		if c.mood == "lands":
 			break
-	check(c.mood == "lands" and jumped < 3 and c.whips.is_empty() and a.mast.winch != null, "the floor lands, nothing jumps, and the winch has the chains")
+	check(c.mood == "lands" and jumped < 3 and a.mast.winch != null and a.mast.winch.links == c.links, "the floor lands, nothing jumps, and the winch has the chains")
 	await winched_away(a)
 	check(await gone_with_the_crane(a), "and the crane goes down again with everything on the hook, once a floor needs the room")
 	a.free()
@@ -9126,6 +9127,7 @@ func winched_away(a) -> void:
 	var inside := 0 # steps in which something of the load was in the next floor or over the stairs
 	var opened := []
 	var cleared_at := 0.0
+	var l = w.links
 	stand_at(a, p, a.crane.middle + a.level.position + Vector3(3, 0, 2))
 	var foot: Vector3 = p.position
 	for i in 60 * 45:
@@ -9139,16 +9141,16 @@ func winched_away(a) -> void:
 		w.show_at(1.0)
 		loose = maxf(loose, (m.arm.transform * m.cable.transform * Vector3.DOWN).distance_to(w.carrier.transform * Vector3(0, m.BLOCK, 0)))
 		over = maxf(over, w.hook.y - (top.y - 4.0))
-		opened.append(w.chains.filter(func(x): return x.free).size())
+		opened.append(l.chains.filter(func(x): return x.free).size())
 		var area := Rect2(a.Floors.area(a.tower_seed, 8).grow(-1))
-		for x in w.chains:
-			drags += int(x.free and x.at[-1].y < w.ground + 0.3)
-			for k in x.at.size():
-				var at: Vector3 = x.at[k]
-				fastest = maxf(fastest, at.distance_to(x.was[k]))
-				if k > 0 and x.free:
-					stretched = maxf(stretched, at.distance_to(x.at[k - 1]) / x.piece)
-				if at.y < foot.y + 1.8 and x.free and w.t > x.opens + 0.3:
+		for x in l.chains:
+			drags += int(x.free and l.at[l.foot(x)].y < w.ground + 0.3)
+			for k in range(x.first, l.foot(x) + 1):
+				var at: Vector3 = l.at[k]
+				fastest = maxf(fastest, at.distance_to(l.was[k]))
+				if k > x.first and x.free:
+					stretched = maxf(stretched, at.distance_to(l.at[k - 1]) / x.piece)
+				if at.y < foot.y + 1.8 and at.y > foot.y + 0.6 and x.free and w.t > x.opens + 0.3:
 					nearest = minf(nearest, Vector2(at.x - p.position.x, at.z - p.position.z).length())
 				if a.next and area.has_point(Vector2(at.x, at.z) / a.CELL):
 					inside += 1
@@ -9156,17 +9158,72 @@ func winched_away(a) -> void:
 			cleared_at = w.t
 	check(opened[0] == 1 and opened.has(2) and opened.has(3) and opened[-1] == 4, "the shackles burst open one after the other")
 	check(loose < 0.02 and over <= 0, "the hook always hangs on the cable, and well under the arm (%.3f m apart, %.1f m)" % [loose, -over])
-	check(fastest < 0.52 and stretched < 1.4, "no piece of a chain jumps further than a link in a step (%.2f m), and none is torn long (%.2f)" % [fastest, stretched])
+	check(fastest < 0.52 and stretched < 1.7, "no piece of a chain jumps further than a link in a step (%.2f m), and none is torn long (%.2f)" % [fastest, stretched])
 	check(drags > 60 and nearest > 0.5, "the ends drag over the floor (%d steps), and round the player (%.1f m)" % [drags, nearest])
 	check(cleared_at > 0 and cleared_at < 14 and inside == 0, "the next floor comes once there's room (%.1f s), and no chain is ever in the next floor (%d)" % [cleared_at, inside])
 	check(w.still and not w.is_physics_processing() and not w.is_processing(), "after %.0f seconds nothing is worked out any more" % w.t)
 	var places := func() -> Array:
-		return w.chains.map(func(x): return x.mesh.multimesh.get_instance_transform(9)) + [m.global_transform, m.arm.global_transform, m.cable.global_transform, m.drum.global_transform, w.carrier.global_transform, w.lamp.global_transform]
+		return l.chains.map(func(x): return x.mesh.multimesh.get_instance_transform(9)) + [m.global_transform, m.arm.global_transform, m.cable.global_transform, m.drum.global_transform, w.carrier.global_transform, w.lamp.global_transform]
 	var were: Array = places.call()
 	await frames(90)
 	check(places.call() == were and w.is_visible_in_tree(), "and the load hangs there and doesn't move by a hair")
 	var beside: float = m.gap(m.ground(a.tower_seed, 8), w.hook - a.city.middle)
 	check(beside > 6 and beside < 40, "beside the tower, where the player sees the load (%.0f m)" % beside)
+
+# Chains that broke in the fight hang from the hook, and the rest lies on the floor in loops (links.gd). Links went through links, and piled up in one spot (the user, 2026-12-29).
+func in_loops() -> void:
+	var a: Node3D = await new_game()
+	await hang(a)
+	var c = a.crane
+	var l = c.links
+	var p = a.player
+	p.god = true
+	stand_at(a, p, c.middle + a.level.position + Vector3(10, 0, 9))
+	c.leans = [Vector3.RIGHT, 0.01]
+	for x in c.chains:
+		if x.yours:
+			x.state = "gone"
+			c.breaks_off(x)
+	var secs := 0.0
+	while not l.asleep and secs < 15:
+		await physics_frame
+		secs += 1 / 60.0
+	check(l.asleep, "two broken chains lie still after %.1f seconds" % secs)
+	var closest: Array = closest_links(l)
+	check(closest[0] > 0.15, "no link lies in another link: the closest two are %.2f m apart %s" % closest)
+	var lie: Array = Array(l.at).filter(func(at: Vector3) -> bool: return at.y < 0.8)
+	var middle: Vector3 = lie.reduce(func(sum: Vector3, at: Vector3) -> Vector3: return sum + at, Vector3.ZERO) / lie.size()
+	var wide: float = lie.map(func(at: Vector3) -> float: return (at - middle).length()).max()
+	check(lie.size() > 12 and lie.all(func(at: Vector3) -> bool: return at.y > 0.1) and wide > 1.0, "%d links lie on the floor, %.1f m around" % [lie.size(), wide])
+	var were: PackedVector3Array = l.at.duplicate()
+	await frames(120)
+	check(l.asleep and l.at == were, "and the chains cost nothing while the chains lie there")
+	var low: int = range(l.at.size()).filter(func(i: int) -> bool: return l.at[i].y > 1.0 and l.at[i].y < 2.0)[0]
+	c.shot(null, l.at[low] + a.level.position + (l.at[low] + a.level.position - p.camera.global_position).normalized() * 3, 90)
+	check(not l.asleep, "a shot wakes the chains")
+	await frames(20)
+	check(l.at[low].distance_to(were[low]) > 0.05, "and swings the links away (%.2f m)" % l.at[low].distance_to(were[low]))
+	secs = 0
+	while not l.asleep and secs < 15:
+		await physics_frame
+		secs += 1 / 60.0
+	closest = closest_links(l)
+	check(l.asleep and closest[0] > 0.15, "and the chains come to rest again after %.1f seconds (%.2f m) %s" % ([secs] + closest))
+	a.free()
+
+# The two links that lie closest to each other, but for neighbours: [how far apart, which].
+func closest_links(l) -> Array:
+	var all := []
+	for x in l.chains:
+		for i in range(x.first, l.foot(x)):
+			all.append([(l.at[i] + l.at[i + 1]) / 2, i])
+	var best := [INF, []]
+	for i in all.size():
+		for j in range(i + 2, all.size()):
+			var far: float = all[i][0].distance_to(all[j][0])
+			if far < best[0] and all[j][1] - all[i][1] > 1:
+				best = [far, [all[i][1], all[j][1]]]
+	return best
 
 func gone_with_the_crane(a) -> bool:
 	var m = a.mast

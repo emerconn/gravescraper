@@ -17,6 +17,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Look := preload("res://game/crane_look.gd")
+const Links := preload("res://game/links.gd")
 const Mast := preload("res://game/mast.gd")
 const HOOK := Mast.HOOK # how high over the floor the hook hangs. The floor leans about this point
 const LIFTS := 8.0 # how far up the crane takes the floor
@@ -96,12 +97,13 @@ var wire: MeshInstance3D
 var light := OmniLight3D.new()
 var hangs := Vector3.DOWN # the lamp, and how the lamp swings
 var hang_speed := Vector3.ZERO
-var whips: Array[Dictionary] = [] # what's left of a chain, on the hook
+var links := Links.new() # what's left of a chain, on the hook
 
 func _init() -> void: # all the nodes hang together from the start, or some nodes would be left over when a floor is thrown away half built
 	out_there.top_level = true
 	for n: Node3D in [rigging, out_there, lamp]:
 		add_child(n)
+	rigging.add_child(links)
 	bed.hide()
 	out_there.add_child(bed)
 	lamp.add_child(light)
@@ -356,6 +358,8 @@ func put_up() -> void:
 	light.light_energy = 3.2
 	light.omni_range = 15.0
 	light.position.y = -0.6
+	links.knows(self, 0.0)
+	links.ring = middle + Vector3.UP * HOOK
 
 func _ready() -> void:
 	place(0.0)
@@ -489,6 +493,7 @@ func _physics_process(delta: float) -> void:
 			weigh()
 		balance()
 		lurch(delta)
+	swings()
 	creak(delta)
 	roll(delta)
 	press(delta)
@@ -575,7 +580,6 @@ func touch_down() -> void:
 	mast.takes(self) # hook and chains are the winch's from now on (winch.gd)
 	for n: Node3D in rigging.get_children() + [lamp, wire]: # and here only the chains stay that still hold
 		n.visible = chains.any(func(c: Dictionary) -> bool: return c.node == n) and n.visible
-	whips.clear()
 	var me: CharacterBody3D = arena.player
 	me.shake = 2.0
 	me.body.speed += Vector3(0, -3.0, 0)
@@ -685,11 +689,14 @@ func balance() -> void:
 
 # A shot has met something. what: the body the shot hit.
 func shot(what: Object, at: Vector3, damage: float) -> void:
+	rattles(at, damage)
 	if is_instance_valid(what) and what.has_meta("chain"):
 		strain(what.get_meta("chain"), clampf(damage / 260.0, HITS[0], HITS[1]), at)
 
 # An explosion, or a blow.
 func shock(at: Vector3, reach: float, share := 1.0) -> void:
+	if keeps() and links.has_loose():
+		links.shock(at - get_parent().position, reach * 1.6, 12.0 * clampf(share, 0.3, 1.0))
 	for k in chains.size():
 		var c := chains[k]
 		var from: Vector3 = get_parent().position + c.at
@@ -775,7 +782,7 @@ func snap(k: int) -> void:
 	me.neck.speed += Vector3(-1.6, 0, 2.0 * signf(c.way.dot(me.basis.x)))
 	me.arms.speed += Vector3(0, 2.0, 0.6)
 	me.wrist.speed += Vector3(3, randf_range(-2, 2), randf_range(-2, 2))
-	whips.append(loose_end(c))
+	breaks_off(c)
 	var dies := light.create_tween() # the lamp goes out, and comes back
 	for bright: float in [0.0, 2.2, 0.0, 0.4, 0.0, 3.2]:
 		dies.tween_property(light, "light_energy", bright, 0.03).set_delay(randf_range(0.04, 0.22))
@@ -1373,7 +1380,7 @@ func catch_up(v: Array) -> void:
 		if left < 0:
 			chains[k].state = "gone"
 			chains[k].body.collision_layer = 0
-			whips.append(loose_end(chains[k]))
+			breaks_off(chains[k])
 	if v[3] in range(4) and chains[v[3]].state == "gone":
 		falling = {k = v[3], t = v[4], ends = HANGS, tears = []}
 	crooked = v[5].limit_length(CROOKED * 2)
@@ -1424,8 +1431,8 @@ func place(delta: float) -> void:
 		if c.yours:
 			c.heat.emission_energy_multiplier = 0.5 + (1 - c.left) * 0.45 + shakes * 0.3
 			c.heat.emission = Look.HOT.lerp(Color("ff9a30"), clampf((1 - c.left) * 0.7, 0, 1))
-	for w in whips:
-		whip(w, delta)
+	if keeps() and not links.asleep and links.has_loose():
+		links.show_at(Engine.get_physics_interpolation_fraction())
 	for s in tarps:
 		if s.node.is_inside_tree(): # the tarpaulin comes into the world bit by bit
 			flap(s, delta)
@@ -1462,70 +1469,34 @@ func flap(s: Dictionary, delta: float) -> void:
 		s.mesh.set_instance_transform(row, Transform3D(Basis(Vector3.RIGHT, -s.bend[row]).scaled_local(Vector3(3.7, SHEET + 0.02, 0.05 + row % 2 * 0.006)), middle_of))
 		at += strip * SHEET
 
-# --- The end of a chain that has snapped ---
+# --- The end of a chain that has snapped (links.gd) ---
 
-const BEADS := 20
-
-func loose_end(c: Dictionary) -> Dictionary:
+# The end of the chain flies up, comes back, and lies on the floor in loops for the rest of the fight.
+func breaks_off(c: Dictionary) -> void:
 	c.node.hide()
-	if c.yours: # the chain cools down
-		c.heat.emission = Look.HOT
-		c.heat.emission_energy_multiplier = 0.4
-	var ring := middle + Vector3.UP * HOOK
-	var points: Array[Vector3] = []
-	var before: Array[Vector3] = []
-	for i in BEADS:
-		var p: Vector3 = ring - c.line * i / (BEADS - 1.0) * 0.92
-		points.append(p)
-		before.append(p - (c.line.normalized() * 0.18 + Vector3(randfn(0, 0.05), 0.03, randfn(0, 0.05))) * (i / float(BEADS)))
-	var node := Node3D.new()
-	rigging.add_child(node)
-	var links := []
-	var n := int(c.line.length() * 0.92 / Look.LINK)
-	for i in n:
-		links.append_array(Look.link(Transform3D(), true, 0))
-	Look.draw(node, links)
-	for m in node.get_children():
-		m.material_override = c.heat if c.yours else Look.paint("6f767a", 0.8)
-	return {k = chains.find(c), node = node, mesh = node.get_child(0).multimesh, points = points, before = before, long = c.line.length() * 0.92 / (BEADS - 1.0), links = n, age = 0.0, due = 0.0, shapes = Look.link(Transform3D(), true)}
+	var loose := links.add(chains.find(c), c.yours, c.line, false)
+	for i in loose.links + 1:
+		links.speed[loose.first + i] = (c.line.normalized() * 11 + Vector3(randfn(0, 3), randfn(0, 1), randfn(0, 3))) * pow(float(i) / loose.links, 1.5)
 
-# The end of the chain flies up, comes back and goes on swinging from the hook, for the rest of the fight.
-func whip(w: Dictionary, delta: float) -> void:
-	w.age += delta
-	w.due += delta
-	if w.due < (0.0 if w.age < 3 else 0.03) or w.age > 14 and arena.lean.speed.length() < 0.01: # so many links take a while, and the chain is calmer by then
+func swings() -> void:
+	if not links.has_loose():
 		return
-	delta = minf(w.due, 0.03)
-	w.due = 0.0
-	if delta <= 0:
+	var down: Vector3 = arena.lean.down
+	var floor_at: Vector3 = get_parent().position
+	if links.asleep:
+		if down.angle_to(links.slept) < Links.TILT and (Engine.get_physics_frames() % 10 or not links.is_met(arena.player.position - floor_at)):
+			return
+		links.wakes()
+	if arena.lean.speed.length() > 0.05: # the floor pulls the chains along
+		links.alone = minf(links.alone, 1.0)
+	links.step(down * Links.FALL, 0.5, Vector3.ZERO, Basis.IDENTITY, floor_at)
+	if links.still > Links.RESTS:
+		links.sleeps(down)
+
+# A shot of the player goes past or into a chain that hangs there loose.
+func rattles(to: Vector3, damage: float) -> void:
+	if not keeps() or not links.has_loose():
 		return
-	var fall: Vector3 = arena.lean.down * 14 * delta * delta
-	for i in range(1, BEADS):
-		var now: Vector3 = w.points[i]
-		w.points[i] += (now - w.before[i]) * (1 - 0.6 * delta) + fall
-		w.before[i] = now
-	for again in 6:
-		w.points[0] = middle + Vector3.UP * HOOK
-		for i in range(1, BEADS):
-			if w.points[i].y < 0.08 and deck.has_point(Vector2(w.points[i].x, w.points[i].z)):
-				w.points[i].y = 0.08
-				w.before[i] = w.before[i].lerp(w.points[i], 0.3) # the chain drags
-		for i in range(1, BEADS):
-			var off: Vector3 = w.points[i] - w.points[i - 1]
-			var by: Vector3 = off.normalized() * (off.length() - w.long)
-			if i > 1:
-				w.points[i - 1] += by * 0.5
-				w.points[i] -= by * 0.5
-			else:
-				w.points[i] -= by
-	for i: int in w.links:
-		var along: float = (i + 0.5) / w.links * (BEADS - 1)
-		var k := mini(int(along), BEADS - 2)
-		var a: Vector3 = w.points[k]
-		var b: Vector3 = w.points[k + 1]
-		var way := (b - a).normalized()
-		var turned := Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.97 else Vector3.RIGHT) * Basis(Vector3.BACK, PI / 2 * (i % 2))
-		var at := Transform3D(turned, a.lerp(b, along - k))
-		for n in 4:
-			var shape: Array = w.shapes[n]
-			w.mesh.set_instance_transform(i * 4 + n, at * shape[0].scaled_local(shape[1]))
+	var floor_at: Vector3 = get_parent().position
+	if links.hit(arena.player.camera.global_position - floor_at, to - floor_at, clampf(damage / 12.0, 3, 12)):
+		arena.play("ding", to, randf_range(0.7, 1.0), -4)

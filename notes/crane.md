@@ -3,6 +3,7 @@ paths:
   - "game/crane.gd"
   - "game/mast.gd"
   - "game/winch.gd"
+  - "game/links.gd"
   - "game/crane_look.gd"
 ---
 
@@ -19,6 +20,7 @@ How the floor leans, who slides and how the player holds on is in [lean](lean.md
 | `game/crane.gd` | The floor that hangs from a crane: what the floor weighs, the four chains, how zombies come down the chains, railings that break, what rolls and slides, being carried off and put back. |
 | `game/mast.gd` | The body of the crane, which stands in the city: where there is room for the crane, the arm, the cable and the drum, and on which floors the crane stands. |
 | `game/winch.gd` | What the crane does with the chains once the floor has landed: shackles burst, the winch pulls, the arm turns, and the load hangs still. |
+| `game/links.gd` | Loose chains: how the links fall, lie on the floor in loops, push each other apart, and sleep. For the fight (`crane.gd`) and for the winch. |
 | `game/crane_look.gd` | What all of that is made of, box by box. |
 
 ## The rules here
@@ -63,11 +65,19 @@ How the floor leans, who slides and how the player holds on is in [lean](lean.md
 - **Nothing on the hook moves without the cable**: only the length of the cable and the turn of the arm are set, and hook, chains and lamp are worked out from there. When the crane comes for a floor, the hook also swings in with the arm and comes down on the cable (`came` in `crane.gd`).
 - **The scene**: shackles burst one after another (`OPENS`), the drum pulls (`winds`), the arm turns (`turns`), the next floor comes some 11 s after the blow, the drum lets the load down beside the tower (`DOWN`, or the next floor would hide the load from the player below), and some 23 s after the blow the load hangs still.
 - **What swings loses speed against the arm, not against the air** (`carried`): against the air a load that the arm carried at 8 m/s hung back as far as a load in a storm.
-- **How a chain moves** (`falls`): from the hook down, each piece is put back to the right distance from the piece above, once, and the piece above feels nine tenths of that. So chains never stretch, and four chains cost a tenth of what the old way (14 rounds over all pieces) did.
 - **At rest nothing runs** (`rests`): both `_process` and `_physics_process` are off, and `mast.gd` sets no place twice, because even the same place again makes every lamp in reach draw all shadows.
 - **The arm hangs as high as the chains are long** (`high`): some 20 m over the hook, or the ends of the chains would not come clear of the lamp posts.
 - **The load goes with the crane, and the crane belongs to no floor**: the crane stays on the floors after (`still_up`, `LASTS`) until a floor could come down on mast, arm or chains, a boss comes, or another crane is needed.
 - **A friend who comes late**, and a player from the console, get the load at rest (`put_at_rest`).
+
+## Loose chains (`links.gd`)
+
+- **How a chain moves** (`falls`): from the hook down, each point between two links is put back to the right distance from the point above, once, and the point above feels nine tenths of that. So chains never stretch.
+- **Links never lie in links** (`pushes_apart`; the user, 2026-12-29): two points that aren't neighbours push each other apart up to `LEAST`, on the same chain and between chains, so a chain piles up in loops. Both broken chains hung from the very same point before, and looked like one. Each chain now hangs from a separate corner of the hook's ring.
+- **Pairs are looked for every fifth step** (`looks_for_near`): all points are sorted along one slanted line, and each point only looks at the next few.
+- **What two broken chains cost** (2026-12-29): 0.06 ms a step and 0.02 ms a frame while awake, nothing while asleep.
+- **Always asleep after some nine seconds** (`TIRES`): a chain that hangs over the edge of a crate slips back and up again for good, so after seven seconds each point may only move less and less.
+- **What wakes the chains**: a shot past or into a chain (`rattles`), a blast or a blow (`shock`), a player who walks into a chain, and the floor leaning more than `TILT` away. Not the wind that rocks the floor all the time.
 
 ## Where the crane stands (`plan` in `mast.gd`)
 

@@ -6,15 +6,15 @@ extends Node3D
 #   the arm turns and carries the load away from the tower, and the load lags behind and swings out
 #   beside the tower the drum lets the load down a little, so a player on the crane's floor sees the ends hang there as well
 #   the load swings to rest, and from then on nothing is worked out any more. The load only hangs there, until the crane goes
-# Everything is measured in the city's metres, like the crane, sixty times a second, and shown in between.
+# Everything is measured in the city's metres, like the crane, sixty times a second, and shown in between. How chains move is in links.gd.
 
 const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Look := preload("res://game/crane_look.gd")
+const Links := preload("res://game/links.gd")
 const Mast := preload("res://game/mast.gd")
-const STEP := 1.0 / 60
-const PIECES := 26 # straight pieces of a chain
-const FALL := 14.0 # m/s²
+const STEP := Links.STEP
+const FALL := Links.FALL
 const OPENS := [0.2, 0.5, 0.72, 1.05] # seconds until each shackle bursts open
 const WINDS := 1.3 # and until the drum turns
 const HAULS := [0.7, 4.4, 2.4] # metres a second: while the chains are slack, later, and down again
@@ -27,22 +27,6 @@ const HEAVY := 1.6 # what the chains weigh, in blocks
 const CALM := 0.08 # metres a second
 const PATIENCE := 16.0 # seconds after the turn, at most
 
-class Chain:
-	var k := 0
-	var yours := false
-	var at := PackedVector3Array() # where the pieces meet, from the hook down
-	var was := PackedVector3Array() # a step ago
-	var speed := PackedVector3Array()
-	var piece := 1.0 # metres
-	var links := 0
-	var side := Vector3.RIGHT # across the chain, so the links never turn over
-	var out := Vector3.ZERO # which corner of the ring
-	var opens := 0.0
-	var free := false
-	var spread := 0.0 # 0-1, from the middle of the ring to the ring's corner
-	var mesh: MultiMeshInstance3D
-	var shackle: Node3D # or null, if the chain broke in the fight
-
 var arena: Node3D
 var mast: Mast
 var floor_of: Variant # the crane's floor, as long as the floor is there
@@ -51,7 +35,7 @@ var t := 0.0
 var still := false # nothing moves any more, and nothing is worked out
 var cleared := false # the chains are clear of where the next floor comes down
 var silent := false # hurrying after friends who are further on
-var chains: Array[Chain] = []
+var links: Links # the chains
 var hook := Vector3.ZERO # the ring
 var hook_was := Vector3.ZERO
 var hook_speed := Vector3.ZERO
@@ -66,9 +50,6 @@ var bob := Vector3.ZERO # the lamp
 var bob_was := Vector3.ZERO
 var bob_speed := Vector3.ZERO
 var ground := 0.0 # how high the crane's floor is
-var deck := Rect2()
-var posts := PackedVector3Array() # what stands on that floor, and in y how high
-var high := {} # cell: how high the crate or the wall there is
 var next := Rect2() # the floor that comes down there
 var carrier := Node3D.new() # the block
 var lamp := Node3D.new()
@@ -104,11 +85,13 @@ func setup(crane: Node3D) -> void:
 	if crane:
 		takes_over(crane)
 	else:
+		links = Links.new()
+		links.arena = arena
+		add_child(links)
 		put_at_rest()
 	hook_was = hook
 	bob_was = bob
-	for c in chains:
-		c.was = c.at.duplicate()
+	links.was = links.at.duplicate()
 	show_at(1.0)
 	if not crane:
 		rests()
@@ -116,15 +99,6 @@ func setup(crane: Node3D) -> void:
 # --- What the winch gets from the crane's floor ---
 
 func takes_over(crane: Node3D) -> void:
-	deck = crane.deck
-	for at: Vector3 in crane.posts:
-		posts.append(Vector3(at.x, ground + 3.8, at.z))
-	for s: Dictionary in crane.tarps: # a sheet between two posts
-		for k in 5:
-			posts.append(s.node.transform * Vector3(k - 2, 0, 0) * Vector3(1, 0, 1) + Vector3.UP * (ground + 3.5))
-	for cell: Vector2i in arena.map:
-		if arena.map[cell] in ["c", "#"]:
-			high[cell] = Arena.CRATE_H if arena.map[cell] == "c" else Arena.WALL_H
 	var opens := OPENS.duplicate()
 	for i in range(3, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -137,55 +111,13 @@ func takes_over(crane: Node3D) -> void:
 			var there := n.transform.translated(-crane.middle - Vector3.UP * Mast.HOOK)
 			n.reparent(carrier, false)
 			n.transform = there
-	var up := Vector3.UP * ground
+	links = crane.links # with what broke in the fight
+	links.reparent(self, false)
+	links.moves(Vector3.UP * ground)
+	links.ring = hook
 	for k in 4:
-		var held: Dictionary = crane.chains[k]
-		var broken: Array = crane.whips.filter(func(w: Dictionary) -> bool: return w.k == k)
-		var c := add_chain(k, held.yours, held.line, broken.is_empty())
-		if broken:
-			c.free = true
-			var points: Array = broken[0].points
-			c.piece = broken[0].long * (points.size() - 1) / PIECES
-			for i in PIECES + 1:
-				var u := i * (points.size() - 1.0) / PIECES
-				var j := mini(int(u), points.size() - 2)
-				c.at[i] = points[j].lerp(points[j + 1], u - j) + up
-		else:
-			c.opens = opens[k]
-			for i in PIECES + 1:
-				c.at[i] = hook - held.line * i / PIECES
-
-# line: from the foot of the chain to the ring.
-func add_chain(k: int, yours: bool, line: Vector3, whole: bool) -> Chain:
-	var c := Chain.new()
-	c.k = k
-	c.yours = yours
-	c.piece = line.length() / PIECES
-	c.links = int(line.length() * (1.0 if whole else 0.92) / Look.LINK)
-	c.out = -(line * Vector3(1, 0, 1)).normalized()
-	c.side = c.out.cross(Vector3.UP)
-	c.at.resize(PIECES + 1)
-	c.speed.resize(PIECES + 1)
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true # like every other block, or the engine would compile one more shader in the middle of the scene
-	copies.mesh = Look.link_mesh(yours)
-	copies.instance_count = c.links
-	for i in c.links:
-		copies.set_instance_color(i, Color.WHITE)
-	c.mesh = MultiMeshInstance3D.new()
-	c.mesh.multimesh = copies
-	c.mesh.material_override = Arena.glow(Look.HOT, 0.4) if yours else Look.paint("6f767a", 0.8)
-	c.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	c.mesh.visible = not whole or not floor_of
-	add_child(c.mesh)
-	if whole:
-		c.shackle = Node3D.new()
-		Look.draw(c.shackle, Look.shackle())
-		c.shackle.visible = c.mesh.visible
-		add_child(c.shackle)
-	chains.append(c)
-	return c
+		if not links.chains.any(func(c: Links.Chain) -> bool: return c.k == k):
+			links.add(k, crane.chains[k].yours, crane.chains[k].line, true).opens = opens[k]
 
 # As the load hangs at the end, for a player who hasn't seen how the load came there.
 func put_at_rest() -> void:
@@ -202,19 +134,16 @@ func put_at_rest() -> void:
 	light.omni_range = 9.0
 	for k in 4:
 		var way := Vector3([-1, 1, 1, -1][k], 0, [-1, -1, 1, 1][k])
-		var c := add_chain(k, k % 2 == first, Vector3.UP * (Mast.HOOK - FOOT) - way * Vector3(half.x, 0, half.y), true)
-		c.free = true
-		c.spread = 1.0
-		for i in PIECES + 1:
-			c.at[i] = corner_of(c, Basis(Vector3.UP, angle)) + Vector3.DOWN * c.piece * i
+		links.ring = hook
+		var c := links.add(k, k % 2 == first, Vector3.UP * (Mast.HOOK - FOOT) - way * Vector3(half.x, 0, half.y), true)
+		links.lets_go(c)
+		for i in c.links + 1:
+			links.at[c.first + i] = hook + Basis(Vector3.UP, angle) * c.out * Links.WIDE + Vector3.DOWN * c.piece * i
 	cleared = true
 
 # Where the cable comes from the arm, when the arm has turned that far.
 func trolley(turned: float) -> Vector3:
 	return mast.arm.position + Vector3(0, 0, -mast.reach).rotated(Vector3.UP, from_way + turned)
-
-func corner_of(c: Chain, block: Basis) -> Vector3:
-	return hook + block * c.out * 0.92 * c.spread
 
 # How the block hangs: along the cable, and turned with the arm.
 func tilt(from: Vector3, ring: Vector3, turned: float) -> Basis:
@@ -244,7 +173,7 @@ func step() -> void:
 	hook_was = hook
 	angle_was = angle
 	bob_was = bob
-	for c in chains:
+	for c in links.chains:
 		if not c.free and t >= c.opens:
 			bursts_open(c)
 	winds()
@@ -255,41 +184,47 @@ func step() -> void:
 	var from := trolley(angle)
 	var carried := (from - trolley(angle_was)) / STEP # what swings loses speed, and what the arm carries along doesn't
 	var pull := Vector3.ZERO # the chains drag the block along
-	for c in chains:
-		if c.free and c.at[0].distance_to(c.at[1]) > c.piece * 0.97:
-			pull += c.at[0].direction_to(c.at[1]) / chains.size()
+	for c in links.chains:
+		var a := links.at[c.first]
+		var b := links.at[c.first + 2]
+		if c.free and a.distance_to(b) > c.piece * 1.9:
+			pull += a.direction_to(b) / links.chains.size()
 	var to := hook + (hook_speed.lerp(carried, loss * STEP) + (Vector3.DOWN * FALL + pull * FALL * HEAVY + wind) * STEP) * STEP
 	hook = from + from.direction_to(to) * long
 	hook_speed = (hook - hook_was) / STEP
 	var block := tilt(from, hook, angle)
-	var people := PackedVector3Array()
-	for who: Node3D in [arena.player] + (arena.coop.mates.values() if arena.coop else []):
-		people.append(who.global_position)
 	if steps % 30 == 1: # the player may still choose another
 		next = Rect2(Floors.area(arena.tower_seed, mast.number + 1).grow(-1))
 		next = Rect2(next.position * Arena.CELL, next.size * Arena.CELL)
-	for c in chains:
-		c.was = c.at.duplicate()
-		if c.free:
-			c.spread = minf(c.spread + STEP * 1.6, 1.0)
-			falls(c, block, loss, carried, wind, people)
+	links.ring_was = links.ring
+	links.ring = hook
+	links.turn_was = angle_was
+	links.turn = angle
+	links.alone = 0.0 # nothing gets tired up here
+	links.solids.assign([next, links.deck] if cleared else [])
+	links.step(Vector3.DOWN * FALL + wind, loss, carried, block)
+	for c in links.chains if not cleared else []:
+		var end := links.foot(c)
+		if c.free and links.at[end].y < ground + 0.3 and links.speed[end].length() > 1.2:
+			drags(c, links.at[end], links.speed[end])
 	to = bob + (bob_speed.lerp(carried, loss * STEP) + (Vector3.DOWN * FALL + wind) * STEP) * STEP
 	bob = hook + hook.direction_to(to) * LAMP
 	bob_speed = (bob - bob_was) / STEP
-	keeps_apart()
+	keeps_off_lamp()
 	if not cleared and turning > 0 and next.has_area():
-		cleared = [next.grow(1.5), deck.grow(1.0)].all(func(room: Rect2) -> bool:
-			return chains.all(func(c: Chain) -> bool: return not room.has_point(Vector2(c.at[-1].x, c.at[-1].z)) and not room.has_point(Vector2(c.at[0].x, c.at[0].z))))
+		cleared = [next.grow(1.5), links.deck.grow(1.0)].all(func(room: Rect2) -> bool:
+			return links.chains.all(func(c: Links.Chain) -> bool: return [c.first, links.foot(c)].all(func(i: int) -> bool: return not room.has_point(Vector2(links.at[i].x, links.at[i].z)))))
 	if over > 3 and (over > PATIENCE or long == Mast.SHORT + Mast.BLOCK + DOWN and calm()):
 		cleared = true
 		rests()
 
 func calm() -> bool:
-	return hook_speed.length() < CALM and bob_speed.length() < CALM and chains.all(func(c: Chain) -> bool: return c.at[-1].distance_to(c.was[-1]) < CALM * STEP and c.at[PIECES / 2].distance_to(c.was[PIECES / 2]) < CALM * STEP)
+	return hook_speed.length() < CALM and bob_speed.length() < CALM and range(links.at.size()).all(func(i: int) -> bool: return links.at[i].distance_to(links.was[i]) < CALM * STEP)
 
 # From here on the load is only a thing that hangs there: no lamp has to draw a shadow again, and no script runs.
 func rests() -> void:
 	still = true
+	links.sleeps(Vector3.DOWN)
 	arena.hush(get_node_or_null("motor_winch"))
 	show_at(1.0)
 	set_physics_process(false)
@@ -337,86 +272,13 @@ func turns() -> void:
 		sound("brake_seats", 0.7, 4)
 		sound("strain", 0.7, 2)
 
-# One chain, from the hook down: each piece hangs on the piece above, and what a piece loses that way the piece above feels.
-func falls(c: Chain, block: Basis, loss: float, carried: Vector3, wind: Vector3, people: PackedVector3Array) -> void:
-	var at := c.at
-	var was := c.was
-	var v := c.speed
-	at[0] = corner_of(c, block)
-	var lost := loss * STEP
-	var fall := (Vector3.DOWN * FALL + wind) * STEP * STEP
-	for i in range(1, PIECES + 1):
-		var to := was[i] + v[i].lerp(carried, lost) * STEP + fall
-		var off := to - at[i - 1]
-		var far := off.length()
-		var held := to
-		if far > c.piece:
-			held = at[i - 1] + off * (c.piece / far)
-		elif far < c.piece * 0.6 and far > 0.01:
-			held = at[i - 1] + off * (c.piece * 0.6 / far)
-		if i > 1:
-			v[i - 1] = (v[i - 1] - (held - to) * 0.9 / STEP).limit_length(24)
-		var lies := false
-		if held.y < ground + 4.0 and not cleared:
-			var on := lands_on(held, was[i], people)
-			lies = on.y > held.y
-			held = on
-		if cleared: # brushes along the edge of a floor, never through the floor
-			for solid: Rect2 in [next, deck]:
-				if solid.has_point(Vector2(held.x, held.z)):
-					held = held.move_toward(beside(held, solid), 0.12)
-		at[i] = held
-		v[i] = (held - was[i]) / STEP
-		if lies:
-			v[i] *= 1 - 3.5 * STEP
-			if i == PIECES and v[i].length() > 1.2:
-				drags(c, held, v[i])
-
-func beside(at: Vector3, solid: Rect2) -> Vector3:
-	var ways := [at.x - solid.position.x, solid.end.x - at.x, at.z - solid.position.y, solid.end.y - at.z]
-	var k: int = ways.find(ways.min())
-	return at + [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][k] * (ways[k] + 0.5)
-
-# On the floor, on a crate, past the posts, and round everybody who stands there.
-func lands_on(at: Vector3, was: Vector3, people: PackedVector3Array) -> Vector3:
-	for p in posts:
-		if at.y < p.y:
-			at = goes_round(at, p, 0.45)
-	for p in people:
-		if absf(at.y - p.y - 0.9) < 1.3:
-			at = goes_round(at, p, 0.95)
-	if not deck.has_point(Vector2(at.x, at.z)):
-		return at
-	var on: float = ground + 0.1 + high.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), 0.0)
-	if at.y < on:
-		at.y = minf(on, maxf(was.y + 0.14, ground + 0.1)) # up the side of a crate, and not all at once
-	return at
-
-func goes_round(at: Vector3, what: Vector3, wide: float) -> Vector3:
-	var off := Vector2(at.x - what.x, at.z - what.z)
-	var far := off.length()
-	if far < wide:
-		off = off / far * wide if far > 0.01 else Vector2(wide, 0)
-		return Vector3(what.x + off.x, at.y, what.z + off.y)
-	return at
-
-# Steel against steel: chains never hang inside each other, or in the lamp.
-func keeps_apart() -> void:
-	for a in chains.size():
-		var one := chains[a].at
-		for b in range(a + 1, chains.size()):
-			var other := chains[b].at
-			for i in range(2, PIECES + 1):
-				var off := other[i] - one[i]
-				if off.length_squared() < 0.25:
-					var push := off.normalized() * (0.5 - off.length()) * 0.5 if off else Vector3(0.05, 0, 0)
-					one[i] -= push
-					other[i] += push
-					if off.length_squared() < 0.1 and randf() < 0.02:
-						sound("knuckle", randf_range(0.7, 1.0), -4, one[i])
-		for i in range(2, PIECES + 1):
-			if absf(one[i].y - bob.y - 0.2) < 0.9:
-				one[i] = one[i].lerp(goes_round(one[i], bob, 0.95), 0.3)
+# The lamp hangs between the chains, and no chain hangs in the lamp.
+func keeps_off_lamp() -> void:
+	for c in links.chains:
+		if c.free:
+			for i in range(c.first + int(LAMP / c.piece) - 4, c.first + int(LAMP / c.piece) + 4):
+				if absf(links.at[i].y - bob.y - 0.2) < 0.9:
+					links.at[i] = links.at[i].lerp(links.goes_round(links.at[i], bob, 0.95), 0.3)
 
 # --- What the player sees and hears ---
 
@@ -436,43 +298,18 @@ func show_at(f: float) -> void:
 	var leans := Basis(Quaternion(Vector3.DOWN, ring.direction_to(low)))
 	lamp.transform = Transform3D(leans * Basis(Vector3.UP, turned + smoothstep(0, 5, t) * PI / 4), low) # a corner between two chains each
 	wire.transform = Transform3D(leans * Basis.from_scale(Vector3(1, ring.distance_to(low) - 0.7, 1)), ring.lerp(low, 0.48))
-	for c in chains:
-		if c.free:
-			lay_out(c, f, turned)
-
-func lay_out(c: Chain, f: float, turned: float) -> void:
-	var copies := c.mesh.multimesh
-	var side := c.side.rotated(Vector3.UP, turned)
-	var a := c.was[0].lerp(c.at[0], f)
-	var each := float(PIECES) / c.links
-	var n := 0
-	var way := Vector3.DOWN
-	var x := side
-	for i in PIECES:
-		var b := c.was[i + 1].lerp(c.at[i + 1], f)
-		way = a.direction_to(b)
-		x = (side - way * side.dot(way)).normalized()
-		var y := way.cross(x)
-		var links := [Basis(x, y, way), Basis(y, -x, way)]
-		while n < c.links and (n + 0.5) * each < i + 1:
-			copies.set_instance_transform(n, Transform3D(links[n % 2], a.lerp(b, (n + 0.5) * each - i)))
-			n += 1
-		a = b
-	if c.shackle:
-		c.shackle.transform = Transform3D(Basis(x, x.cross(way), -way), a)
+	links.show_at(f)
 
 # A shackle under two hundred tons, and the load is gone from one moment to the next.
-func bursts_open(c: Chain) -> void:
-	c.free = true
-	c.mesh.show()
-	c.shackle.show()
-	for i in PIECES + 1:
-		var u := pow(float(i) / PIECES, 2)
-		c.speed[i] = (-c.out * rng.randf_range(2.5, 4.5) + Vector3.UP * rng.randf_range(3, 5) + c.side * rng.randf_range(-1.5, 1.5)) * u
+func bursts_open(c: Links.Chain) -> void:
+	links.lets_go(c)
+	for i in c.links + 1:
+		var u := pow(float(i) / c.links, 2)
+		links.speed[c.first + i] = (-c.out * rng.randf_range(2.5, 4.5) + Vector3.UP * rng.randf_range(3, 5) + c.side * rng.randf_range(-1.5, 1.5)) * u
 	hook_speed -= c.out * 0.5
 	if is_instance_valid(floor_of):
 		floor_of.lets_go_of(c.k)
-	var foot := c.at[PIECES]
+	var foot := links.at[links.foot(c)]
 	sound("shackle_burst", rng.randf_range(0.8, 0.95), 0, foot)
 	sound("chain_out", rng.randf_range(0.6, 0.8), 2, foot)
 	if silent:
@@ -497,7 +334,7 @@ func dust(at: Vector3, many: int, big: float) -> void:
 	cloud.shrinks = true
 
 # The end of a chain scrapes over the floor.
-func drags(c: Chain, at: Vector3, v: Vector3) -> void:
+func drags(c: Links.Chain, at: Vector3, v: Vector3) -> void:
 	var now := Engine.get_physics_frames() + c.k * 7
 	if silent:
 		return
