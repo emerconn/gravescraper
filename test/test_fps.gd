@@ -5546,7 +5546,7 @@ func wares() -> void:
 	p.rotation.y = PI
 	await frames(60)
 	var on_top := func() -> Array: return smith.racks.map(func(r): return r.id).filter(func(id): return id in a.Guns.FITS)
-	check(on_top.call().size() == 2 and smith.racks.size() == 2 + a.Guns.Extras.Sets.of("sawed_off").size() and smith.racks.all(func(r): return smith.Bench.goes_on("sawed_off", r.id)), "the gunsmith has two special attachments and the parts for your gun, and nothing for other guns %s" % [smith.racks.map(func(r): return r.id)])
+	check(on_top.call().size() == 2 and smith.racks.size() == 2 + a.Guns.Extras.Sets.of("sawed_off").size() and smith.racks.all(func(r): return smith.Bench.goes_on(p.weapon(), r.id)), "the gunsmith has two special attachments and the parts for your gun, and nothing for other guns %s" % [smith.racks.map(func(r): return r.id)])
 	smith.use()
 	await frames(40)
 	var offered := []
