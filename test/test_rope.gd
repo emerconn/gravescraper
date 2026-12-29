@@ -5,7 +5,7 @@ extends "res://test/test_fps.gd"
 const RopeOf := preload("res://game/rope.gd")
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["two_enemies", "anywhere", "survivors", "to_a_wall", "tripwire", "pulled_over", "whole_chain", "by_hand", "crate_on_rope", "brutes", "hanged", "lifelines", "with_fits", "torn_off", "cut_up", "warhead", "cost", "bosses_too", "trouble", "in_free_fall", "left_over", "on_the_crane", "ends_well"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["two_enemies", "anywhere", "survivors", "to_a_wall", "tripwire", "pulled_over", "whole_chain", "kicked", "by_hand", "crate_on_rope", "brutes", "hanged", "lifelines", "with_fits", "torn_off", "cut_up", "warhead", "cost", "bosses_too", "trouble", "in_free_fall", "left_over", "on_the_crane", "ends_well"]:
 		var a: Node3D = await new_game(true)
 		a.timer = INF
 		a.to_spawn = 0
@@ -254,6 +254,39 @@ func whole_chain(a, p) -> void:
 			if when[i] == 0 and (not is_instance_valid(all[i]) or all[i].position.y < -2.5):
 				when[i] = k / 60.0
 	check(when.all(func(t: float) -> bool: return t > 0), "four enemies go over, one after another (%s)" % [when])
+
+# The thing to try "A chain of enemies over the edge", as the player does that: `rope edge`, and V until the first enemy is gone.
+func kicked(a, p) -> void:
+	var over := []
+	for n: int in [1, 4]:
+		a.go_to_floor(n)
+		a.timer = INF
+		a.to_spawn = 0
+		await frames(20)
+		clear(a)
+		a.alive = 50
+		var said: String = a.hud.console.run("rope edge")
+		var row := get_nodes_in_group("enemies")
+		if row.size() < 4:
+			check(false, "floor %d has no edge for a row (%s)" % [n, said])
+			continue
+		var out: Vector3 = (row[0].position - row[1].position).normalized()
+		var gone := {}
+		for k in 60 * 14:
+			await physics_frame
+			for i in 4:
+				if not is_instance_valid(row[i]) or row[i].position.y < a.floor_y(n) - 2:
+					gone[i] = true
+			if k % 50 == 0 and is_instance_valid(row[0]) and not row[0].parts:
+				p.position = row[0].position * Vector3(1, 0, 1) + Vector3.UP * a.floor_y(n) - out * 1.2 + out.cross(Vector3.UP) * 0.6
+				aim(p, row[0].position + Vector3.UP * 1.1)
+				Input.action_press("melee")
+			elif k % 50 == 3:
+				Input.action_release("melee")
+			if gone.size() == 4:
+				break
+		over.append(gone.size())
+	check(over.size() == 2 and over.max() == 4 and over.min() >= 2, "a kick or two, and the whole row goes over the edge (%s of 4)" % [over])
 
 func by_hand(a, p) -> void:
 	var one = dummy(a, p.position + Vector3(0, 0, -11))

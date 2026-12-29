@@ -48,6 +48,7 @@ The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the
 ## Over the edge
 
 - **The rope runs over the parapet** (`find_bend`). The parapet stands outside the last cell of the floor, so the corner of the rope is 0.72 m past the floor.
+- **`rope edge` only takes an edge where a push works** (`free_edge` asks `look_at_edge` in `brink.gd`), and the row there has five times the health: beside a post V never sends an enemy over, and two blows killed the first two enemies at the rim, so nobody went over and the rope lay there.
 - **Whatever hangs outside is five times as heavy** (`sinks`, `SINKS`), and so is every enemy that is on the way there (`sinking`). Without that three standing enemies held a fourth who hung outside for good.
 - **Up the parapet and over** (`heaves`): 1.7 m before the edge the enemy is carried over the stone with nothing solid in the way. Pulled straight at the stone, the enemy got stuck with one half on each side.
 - **An enemy who is over the parapet falls down along the wall:** the rope only stops the flight outwards. Before, the rope pulled the enemy back in, and a kick was worth nothing.

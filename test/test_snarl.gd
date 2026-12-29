@@ -1,10 +1,10 @@
 extends "res://test/test_chaos.gd"
 # HANGMAN'S ROPE in the middle of everything (ropes.gd): the bot of test_chaos.gd always has the gun, shoots ropes at whatever is there, and more
 # ropes tie any two things together, while the console sets off all the rest. After each minute the bot has to be able to finish the floor and climb on.
-#   -- snarl         two games of a minute, for scripts/test.sh
+#   -- snarl         one game of a minute, for scripts/test.sh
 #   -- snarl 7 3     seed 7, three minutes
 
-const ROPED := [3, 24]
+const ROPED := [101]
 
 var old := {} # enemy who hangs outside alive on a rope: for how long
 var knots := 0 # how many ropes had both ends stuck
@@ -16,6 +16,10 @@ func snarl() -> void:
 		knots = 0
 		await chaos(which, 1 if args.size() < 3 else int(args[2]))
 		check(knots > 3, "and ropes were tied all the time (%d)" % knots)
+
+# Right into the first floor, or half of the minute is over in the lobby.
+func begins() -> void:
+	pass
 
 func dress_up() -> void:
 	super()

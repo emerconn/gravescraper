@@ -798,8 +798,10 @@ func shows(what: String) -> String:
 			var side := out.cross(Vector3.UP)
 			var row := []
 			for k in 4:
-				row.append(walker(place[0] + out * 0.4 - out * k * 1.9))
-				row[k].speed = 0.0 if k else row[k].speed
+				row.append(walker(place[0] + out * 0.8 - out * k * 1.9))
+				row[k].speed = 0.0
+				row[k].max_health *= 5 # one blow with V hits two of the row, and dead at the rim nobody goes over
+				row[k].health = row[k].max_health
 			for k in 3:
 				strings([row[k], 0], [row[k + 1], 0], 2.4)
 			me.position = place[0] - out * 2.2 + side * 3.4
@@ -853,7 +855,7 @@ func free_edge() -> Array:
 				continue
 			var here: Vector3 = arena.cell_center(at.x, at.y) + ground
 			var out := Vector3(way.x, 0, way.y)
-			if arena.player.edge.find(here + out * 0.6, out) and (not best or here.distance_to(arena.player.position) < best[0].distance_to(arena.player.position)):
+			if arena.player.edge.find(here + out * 0.6, out) and Arena.Enemy.Brink.look_at_edge(arena, here + out * Arena.CELL / 2, out, 0) and (not best or here.distance_to(arena.player.position) < best[0].distance_to(arena.player.position)):
 				best = [here, out]
 	return best
 
