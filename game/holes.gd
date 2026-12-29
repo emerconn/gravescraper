@@ -25,6 +25,7 @@ var pits := 5 # cells of the floor that explosions tear out at most, on one floo
 var gone := {} # cell: a byte for each block, 1 for gone
 var slot := {} # cell: which place in the picture
 var lumps := {} # cell: how many blocks of each lump are left, 0 to 8
+var bits := {} # cell: which blocks of each lump are left, a bit for each block (`bit_of`), so that `drops` sees whether two lumps really touch
 var shapes := {} # cell: what the cell is made of for everything solid
 var unsettled := {} # cells that were hit: {cell: which way the hit went}
 var bodies := {} # cell: the body that has the cell's shapes. Any change in the body of the whole floor makes physics put the floor together again, which takes milliseconds
@@ -41,7 +42,8 @@ var airy := {} # cell of a frame: 2 for each block where nothing ever was
 var full_of := {} # and how many blocks of each lump there were
 var feet := {} # cell of a frame: whether a post or a column stands there
 var stirred := {} # cells that only lost hold, and nothing hit the cell
-var firm := {} # cell: which lumps held on to something at the last look
+var full_bits := {} # and the same bits of whole cells: of each frame, and of all walls and crates by the height
+var firm := {} # cell: which blocks at the four sides of the cell held on to something at the last look (`rims`)
 var fallen := {} # frames that came down
 var late := false # there's something new to show at the end of this frame
 var owed := 0.0 # what bullets have left over of a block. A small bullet takes a block only now and then
@@ -63,6 +65,8 @@ func moves_in() -> void:
 	drawn.clear()
 	insides.clear()
 	lumps.clear()
+	bits.clear()
+	full_bits.clear()
 	shapes.clear()
 	unsettled.clear()
 	tunnels.clear()
@@ -260,6 +264,7 @@ func breaks_out(cell: Vector2i, i: int) -> void:
 
 func takes(cell: Vector2i, i: int) -> void:
 	gone[cell][i] = 1
+	bits[cell][i >> 1 & 3 | i >> 4 << 2 & 28 | i >> 8 << 5] &= ~(1 << bit_of(i))
 	blocks.set_pixelv(dot(cell, i), Color.WHITE)
 	var corner := Vector3(i % N.x, i / N.x % N.y, i / (N.x * N.y))
 	if cell not in reach or not reach[cell].has_point(corner + Vector3.ONE / 2):
@@ -290,6 +295,7 @@ func opens(cell: Vector2i) -> bool:
 		return false
 	gone[cell] = air(cell).duplicate()
 	lumps[cell] = whole(cell).duplicate()
+	bits[cell] = whole_bits(cell).duplicate()
 	slot[cell] = slot.size()
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(slot[cell] + 2, 0, 0))
 	uncut[cell] = boxes_of(cell).duplicate()
@@ -422,20 +428,55 @@ func whole(cell: Vector2i) -> PackedByteArray:
 		wholes[high] = all
 	return wholes[high]
 
-# For each lump: the lumps beside, and which sides of the cell the lump is at (1 left, 2 right, 4 up on the map, 8 down on the map, 16 on the floor).
-static var beside: Array[PackedInt32Array] = []
+# Which bit of a lump a block is: 1 for left or right, 2 for low or high, 4 for the front or the back half.
+static func bit_of(i: int) -> int:
+	return i & 1 | i >> 3 << 1 & 2 | i >> 7 << 2 & 4
+
+# The bits of all lumps of a whole wall, a whole crate or a whole frame.
+func whole_bits(cell: Vector2i) -> PackedByteArray:
+	var key: Variant = cell if is_frame(cell) else top(cell)
+	if key not in full_bits:
+		var all := PackedByteArray()
+		all.resize(ROUGH.x * ROUGH.y * ROUGH.z)
+		var none := air(cell)
+		for i in none.size():
+			if not none[i] and (i >> 3 & 15) * SIZE < top(cell):
+				all[lump_of(Vector3i(i & 7, i >> 3 & 15, i >> 7))] |= 1 << bit_of(i)
+		full_bits[key] = all
+	return full_bits[key]
+
+# For each lump: the lumps beside in six ways (left, right, up, down, forward, back, or -1), and which sides of the cell the lump is at (1 left, 2 right, 4 up on the map, 8 down on the map, 16 on the floor).
+static var beside := PackedInt32Array()
 static var sides := PackedInt32Array()
+static var edges: Array[PackedInt32Array] = [[], [], [], []] # which lumps are at each of the four sides
+static var across: Array[PackedByteArray] = [] # for each of the six ways and each set of blocks in a lump: which blocks of the lump beside touch the set
+static var next_to := PackedByteArray() # for each set of blocks in a lump: which blocks of the same lump touch the set
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN] # in this order
 const ACROSS_TO := [3, -3, 96, -96] # from a lump at that side to the lump beside, in the next cell
+const OUT := [0, 1, 4, 5] # which of the six ways leads out of the cell at that side
+const LOW := 51 # the four lower blocks of a lump
 static func learns() -> void:
 	for i in ROUGH.x * ROUGH.y * ROUGH.z:
 		var at := Vector3i(i % ROUGH.x, i / ROUGH.x % ROUGH.y, i / (ROUGH.x * ROUGH.y))
-		var all := PackedInt32Array()
 		for to: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]:
-			if at + to == (at + to).clamp(Vector3i.ZERO, ROUGH - Vector3i.ONE):
-				all.append(index(at + to))
-		beside.append(all)
+			beside.append(index(at + to) if at + to == (at + to).clamp(Vector3i.ZERO, ROUGH - Vector3i.ONE) else -1)
 		sides.append(int(at.x == 0) | int(at.x == ROUGH.x - 1) << 1 | int(at.z == 0) << 2 | int(at.z == ROUGH.z - 1) << 3 | int(at.y == 0) << 4)
+		for k in 4:
+			if sides[i] >> k & 1:
+				edges[k].append(i)
+	for way in 6: # 85: the left blocks, 170: the right, 204: the high, 51: the low, 15: the front, 240: the back
+		across.append(PackedByteArray(range(256).map(func(b: int) -> int: return [(b & 85) << 1, (b & 170) >> 1, (b & 204) >> 2, (b & 51) << 2, (b & 15) << 4, (b & 240) >> 4][way])))
+	for b in 256:
+		next_to.append(across.reduce(func(all: int, to: PackedByteArray) -> int: return all | to[b], 0))
+
+# From some blocks of a lump (`on`) to all blocks of the lump that hang together with the first blocks.
+static func grows(on: int, there: int) -> int:
+	while true:
+		var more := on | next_to[on] & there
+		if more == on:
+			break
+		on = more
+	return on
 
 static func lump_of(block: Vector3i) -> int:
 	return (block.x >> 1) + ROUGH.x * ((block.y >> 1) + ROUGH.y * (block.z >> 1))
@@ -497,12 +538,12 @@ func share(cell: Vector2i, from: int, to: int) -> float:
 
 # A lintel over a door lies on both walls. Held by one wall alone the lintel would stick out into the air.
 func rests_on_both(cell: Vector2i) -> bool:
-	var left: PackedByteArray = lumps[cell]
+	var there: PackedByteArray = bits[cell]
 	var on := 0
 	for k in 4:
 		var by := leans(cell, SIDES[k], "D")
-		for i in range(24, 64) if by else []:
-			if i & 31 >= 24 and sides[i] >> k & 1 and left[i] and by[0][i + ACROSS_TO[k]]:
+		for i in range(24, 128) if by else []:
+			if i & 31 >= 24 and sides[i] >> k & 1 and across[OUT[k]][there[i]] & by[i + ACROSS_TO[k]]:
 				on += 1
 				break
 	return on > 1
@@ -527,72 +568,84 @@ func bores(cell: Vector2i) -> void:
 					tunnels[cell] = [axis, across, up]
 					return
 
-# Lumps that hold on to nothing. A wall stands on the floor, and any lump holds on to the lumps beside, above and below, also in the walls next to the cell. True if any lump fell.
+# Whatever holds on to nothing falls, block by block: a wall stands on the floor, and any block holds on to the blocks that the block touches, also in the walls next to the cell. True if any fell.
 # In a frame nothing hangs: a doorway holds on to the walls on both sides (`rests_on_both`), and a window's posts stand on the parapet and carry the lintel. A piece of lintel without a post
 # holds on to the pieces beside. So a lintel falls when nothing is left underneath (issue 61).
 func drops(cell: Vector2i, way: Vector3) -> bool:
-	if beside.is_empty():
+	if across.is_empty():
 		learns()
 	var left: PackedByteArray = lumps[cell]
 	var full_ := whole(cell)
+	var there: PackedByteArray = bits[cell].duplicate()
 	var what := kind(cell)
-	var door := what == "D"
-	var window := what == "W"
+	var frame := what in ["D", "W"]
 	var by := []
 	for to in SIDES:
 		by.append(leans(cell, to, what))
-	var holds := PackedByteArray()
-	holds.resize(left.size())
+	var holds := PackedByteArray() # which blocks of each lump hold on to something
+	holds.resize(there.size())
 	var queue := PackedInt32Array()
-	for i in left.size():
-		if left[i] * 4 <= full_[i] or not full_[i]:
+	for i in there.size():
+		if left[i] * 4 <= full_[i]: # too little to stay
+			there[i] = 0
 			continue
 		var side := sides[i]
-		var held := side & 16 and not door or window and is_foot(full_, i)
-		if not held and side & 15:
+		var on := there[i] & LOW if side & 16 and what != "D" or what == "W" and is_foot(full_, i) else 0
+		if side & 15:
 			for k in 4:
 				if side >> k & 1 and by[k]:
-					var other: int = i + ACROSS_TO[k]
-					if by[k][0][other] * 4 > by[k][1][other]:
-						held = true
-						break
-		if held:
-			holds[i] = 1
+					on |= across[OUT[k] ^ 1][by[k][i + ACROSS_TO[k]]] & there[i]
+		if on:
+			holds[i] = grows(on, there[i])
 			queue.append(i)
 	while queue:
 		var at := queue[-1]
 		queue.resize(queue.size() - 1)
-		for next in beside[at]:
-			if not holds[next] and left[next] * 4 > full_[next] and not ((door or window) and next == at - ROUGH.x):
-				holds[next] = 1
+		for k in 6:
+			var next := beside[at * 6 + k]
+			if next < 0 or holds[next] == there[next] or frame and k == 3:
+				continue
+			var more := across[k][holds[at]] & there[next] & ~holds[next]
+			if more:
+				holds[next] = grows(holds[next] | more, there[next])
 				queue.append(next)
 	var fell := 0
-	for i in left.size():
-		if holds[i] or not left[i]:
+	for i in holds.size():
+		var off: int = bits[cell][i] & ~holds[i]
+		if not off:
 			continue
 		var at := Vector3i(i % ROUGH.x, i / ROUGH.x % ROUGH.y, i / (ROUGH.x * ROUGH.y))
-		lumps[cell][i] = 0
 		for k in 8:
-			var block := at * 2 + Vector3i(k & 1, k >> 1 & 1, k >> 2)
-			var b := block.x + N.x * (block.y + N.y * block.z)
-			if not gone[cell][b]:
-				takes(cell, b)
+			if off >> k & 1:
+				var block := at * 2 + Vector3i(k & 1, k >> 1 & 1, k >> 2)
+				breaks_out(cell, block.x + N.x * (block.y + N.y * block.z))
 		if fell < 5:
-			lump(cell, (Vector3(at) + Vector3.ONE / 2) * 0.5, 0.42, way)
+			lump(cell, (Vector3(at) + Vector3.ONE / 2) * 0.5, 0.42 if not holds[i] else 0.24, way)
 		fell += 1
-	if holds != firm.get(cell, PackedByteArray()):
-		if cell in firm or holds.count(1) < full_.size() - full_.count(0):
-			stirs(cell, way)
-		firm[cell] = holds
+	stirs(cell, way, rims(holds))
 	return fell > 0
 
-# What held on to that cell has to be looked at again.
-func stirs(cell: Vector2i, way: Vector3) -> void:
-	for to in SIDES:
-		if cell + to in lumps and kind(cell + to) == "#" or is_frame(cell + to):
-			if cell + to not in unsettled:
-				unsettled[cell + to] = way
-				stirred[cell + to] = true
+# The blocks at each of the four sides of the cell.
+static func rims(there: PackedByteArray) -> Array[PackedByteArray]:
+	var all: Array[PackedByteArray] = []
+	for k in 4:
+		var rim := PackedByteArray()
+		for i in edges[k]:
+			rim.append(across[OUT[k]][there[i]])
+		all.append(rim)
+	return all
+
+# What held on to that cell has to be looked at again, where the side of the cell has changed.
+func stirs(cell: Vector2i, way: Vector3, rim: Array[PackedByteArray] = []) -> void:
+	for k in 4:
+		var to := SIDES[k]
+		if (cell + to in lumps and kind(cell + to) == "#" or is_frame(cell + to)) and cell + to not in unsettled:
+			if rim and rim[k] == (firm[cell][k] if cell in firm else rims(whole_bits(cell))[k]):
+				continue
+			unsettled[cell + to] = way
+			stirred[cell + to] = true
+	if rim:
+		firm[cell] = rim
 
 # Where a window's post begins, on the parapet.
 static func is_foot(full_: PackedByteArray, i: int) -> bool:
@@ -604,13 +657,13 @@ func has_foot(cell: Vector2i) -> bool:
 		feet[cell] = range(full_.size()).any(func(i: int) -> bool: return full_[i] > 0 and (is_foot(full_, i) or i / ROUGH.x % ROUGH.y == 0))
 	return feet[cell]
 
-# What the cell can hold on to there: [the lumps of the cell beside, and how many blocks each lump had], or nothing.
-func leans(cell: Vector2i, to: Vector2i, what: String) -> Array:
+# What the cell can hold on to there: the bits of the cell beside, or nothing.
+func leans(cell: Vector2i, to: Vector2i, what: String) -> PackedByteArray:
 	var other := cell + to
 	var there := kind(other)
 	if there == "#" or there == "W" and what == "W" and not has_foot(cell) and has_foot(other):
-		return [lumps.get(other, whole(other)), whole(other)]
-	return []
+		return bits.get(other, whole_bits(other))
+	return PackedByteArray()
 
 static func index(at: Vector3i) -> int:
 	return at.x + ROUGH.x * (at.y + ROUGH.y * at.z)

@@ -330,6 +330,11 @@ func doorways() -> void:
 		var at: Vector2i = all[dice.randi() % all.size()]
 		h.hits(a.cell_center(at.x, at.y) + Vector3(dice.randf_range(-1, 1), up + dice.randf_range(1.4, 3.6), dice.randf_range(-1, 1)), 1.3, Vector3.RIGHT)
 		await frames(3)
+	for at: Vector2i in a.map.keys(): # and many walls and crates with ragged holes
+		if a.map[at] in "#c" and dice.randf() < 0.4:
+			for k in 3:
+				h.hits(a.cell_center(at.x, at.y) + Vector3(dice.randf_range(-1.1, 1.1), up + dice.randf_range(0.2, 3.9), dice.randf_range(-1.1, 1.1)), dice.randf_range(0.3, 0.9), Vector3.RIGHT)
+			await frames(1)
 	await frames(60)
 	check(h.frames().size() < now.size() * 0.75, "most frames can be blown away (%d of %d stand)" % [h.frames().size(), now.size()])
 	await stands_on_something(a, "after seventy explosions")
@@ -348,14 +353,40 @@ func way_through(a, middle: Vector3, out: Vector3) -> bool:
 			var hit: Dictionary = a.ray(middle + out * 1.4 + side * u + Vector3.UP * y, middle - out * 1.4 + side * u + Vector3.UP * y, a.WORLD)
 			return not hit or hit.collider.has_meta("door") or hit.collider is RigidBody3D))
 
-# No lump of any frame hangs in the air: each goes down to the parapet, or on to a wall, or to a piece of lintel with a post.
+# No block of a wall, a crate or a frame hangs in the air: from each block a way of blocks that touch goes down to the floor or the parapet, or on to a whole wall.
 func stands_on_something(a, when: String) -> void:
 	var h = a.holes
-	var loose := []
-	for c: Vector2i in h.frames():
-		if c in h.lumps and h.drops(c, Vector3.UP):
-			loose.append(c)
-	check(loose.is_empty(), "nothing hangs in the air %s (%s)" % [when, loose])
+	for k in 400: # one cell in each step
+		if h.unsettled.is_empty():
+			break
+		await physics_frame
+	var left := {}
+	for c: Vector2i in h.gone:
+		for i in 1024 if h.kind(c) else 0:
+			if not h.gone[c][i] and (i >> 3 & 15) * h.SIZE < h.top(c):
+				left[Vector3i(c.x * 8 + (i & 7), i >> 3 & 15, c.y * 8 + (i >> 7))] = 0
+	var queue := []
+	for b: Vector3i in left:
+		var c := Vector2i(floori(b.x / 8.0), floori(b.z / 8.0))
+		var holds: bool = b.y == 0 or b.y == 4 and h.kind(c) == "W"
+		for way: Vector2i in a.Floors.WAYS:
+			var o := Vector2i(floori((b.x + way.x) / 8.0), floori((b.z + way.y) / 8.0))
+			holds = holds or o != c and h.kind(o) != "" and o not in h.gone and b.y * h.SIZE < h.top(o) and not h.air(o)[posmod(b.x + way.x, 8) + 8 * (b.y + 16 * posmod(b.z + way.y, 8))]
+		if holds:
+			left[b] = 1
+			queue.append(b)
+	while queue:
+		var b: Vector3i = queue.pop_back()
+		for way: Vector3i in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]:
+			if left.get(b + way, 1) == 0:
+				left[b + way] = 1
+				queue.append(b + way)
+	var loose := {}
+	for b: Vector3i in left:
+		if not left[b]:
+			var c := Vector2i(floori(b.x / 8.0), floori(b.z / 8.0))
+			loose[c] = loose.get(c, 0) + 1
+	check(loose.is_empty(), "no block hangs in the air %s, of %d in %d cells with holes (%s)" % [when, left.size(), h.gone.size(), loose])
 
 # --- The next floor, from the stairs ---
 
@@ -432,6 +463,28 @@ func upstairs() -> void:
 	a.blast(a.cell_center(wall.x, wall.y) + Vector3(0, y + 0.9, 0), 4.0, 100)
 	await frames(20)
 	check(site.map[wall] == "." and a.map.get(wall) == a.Floors.generate(a.tower_seed, 3).get(wall), "an explosion brings a wall down up there, and the map of this floor stays")
+	# What hangs on a wall falls with the wall, and the lamps there go out
+	var hung := {} # wall: how many things
+	for m: MultiMeshInstance3D in a.up_there("clings", "hung"):
+		for at: Vector2i in m.get_meta("on"):
+			if at in falling and at != wall:
+				hung[at] = hung.get(at, 0) + m.get_meta("on")[at].filter(func(b: Array) -> bool: return b[3].a < 0).size() # less than 0: against a wall
+	var shines: Dictionary = up.get_meta("clings", {})
+	for at: Vector2i in falling:
+		if at != wall and shines.get(Vector3i(at.x, 0, at.y), []):
+			hung[at] = hung.get(at, 0) + 1000
+	var both: Array = hung.keys()
+	both.sort_custom(func(b: Vector2i, d_: Vector2i) -> bool: return hung[b] > hung[d_])
+	both = both.filter(func(at: Vector2i) -> bool: return hung[at] < 1000).slice(0, 2) + both.slice(0, 1)
+	var heaps: int = get_nodes_in_group("heaps").size()
+	for at: Vector2i in both:
+		a.explode(a.cell_center(at.x, at.y) + Vector3(0, y + 0.9, 0), 4.0)
+		await frames(12)
+	await frames(90)
+	check(both.size() == 3 and both.all(func(at: Vector2i) -> bool: return site.map[at] == "."), "three more walls fall up there, with things on the walls %s" % [both.map(func(at: Vector2i) -> int: return hung[at])])
+	check(both.all(func(at: Vector2i) -> bool: return shines.get(Vector3i(at.x, 0, at.y), []).is_empty() and a.up_there("clings", "hung").all(func(m: MultiMeshInstance3D) -> bool: return m.get_meta("on").get(at, []).all(func(b: Array) -> bool: return b[3].a >= 0))), "no rag, no chain and no lamp hangs on where the walls were")
+	var lies: Array = get_nodes_in_group("heaps").filter(func(m: Node3D) -> bool: return up.is_ancestor_of(m))
+	check(lies.size() > heaps and lies.all(func(m: MultiMeshInstance3D) -> bool: return m.position.y < -0.3 and m.get_instance_shader_parameter("going").x > 0.99), "and the rags lie on the floor up there (%d)" % lies.size())
 	# A door, a crate and the ceiling
 	var door: Vector2i = s.doors.keys().filter(func(at: Vector2i) -> bool: return not s.doors[at].broken)[0]
 	var d: Dictionary = s.doors[door]
@@ -468,6 +521,7 @@ func upstairs() -> void:
 	a.holes.hits(a.cell_center(c.x, c.y) + Vector3.UP * (y + 2.0) , 1.0, Vector3.RIGHT)
 	check(a.holes.gone.values().reduce(func(all: int, one: PackedByteArray) -> int: return all + one.count(1), 0) > before, "and more breaks where the player broke something before")
 	await stands_on_something(a, "after the climb")
+	check(lies.all(func(m: Variant) -> bool: return is_instance_valid(m) and a.level.is_ancestor_of(m)), "and the rags still lie there")
 	# The floor after that is whole
 	a.to_spawn = 0
 	clear(a)

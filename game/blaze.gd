@@ -384,6 +384,7 @@ func ends(cell: Vector2i, wet := false) -> void:
 	if arena.map.get(cell) in ["c", "#"] and f.order:
 		chars(cell, f, black[cell][0] * GROWS, true)
 		arena.holes.shows_soon()
+		arena.holes.unsettled[cell] = Vector3.ZERO # what the fire has left may hang from nothing
 	if wet:
 		if Time.get_ticks_msec() - arena.heard.get("wet_ash", -1500) > 900:
 			arena.play("wet_ash", at + Vector3.UP)
