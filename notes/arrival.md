@@ -2,6 +2,7 @@
 paths:
   - "game/arrival.gd"
   - "game/copter.gd"
+  - "game/clinger.gd"
   - "test/test_arrival.gd"
 ---
 
@@ -17,7 +18,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 |---|---|
 | `game/arrival.gd` | The scene: when what happens, the way of the helicopter, the rope, the player on the rope, the toss, the pistol in the player's hands, friends on the rope, the wind of the rotor. |
 | `game/copter.gd` | What the helicopter and the soldier look like, and how the soldier's joints move. |
-| `test/test_arrival.gd` | The suite `arrives`. The suite `flown` in `test/test_coop.gd` has two players on one rope. |
+| `test/test_arrival.gd` | The suite `arrives`. The suite `flown` in `test/test_coop.gd` has two players on two ropes. |
 
 ## When the scene comes
 
@@ -48,9 +49,11 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 
 ## Friends
 
-- **The first player who climbs out** begins the scene for everybody (`arrive` in `coop.gd`), and every machine flies the same way. A friend who climbs out before the rope comes down hangs on the rope too, one below the other. A friend who comes later just appears.
-- **Before the roof the helicopter takes the rope in** (`reeled`), so the lowest player hangs over the roof. The second player's boots were in the floor before.
+- **Friends gather in the cemetery first** ([lobby](lobby.md)), and the scene begins for everybody when all bells ring (`arrive` in `coop.gd`). Every machine flies the same way. The helicopter stands over the middle of all graves (`between_graves`), which each machine sees from the player's own grave.
+- **One rope for each player** (`HOOKS`, `LOWER`), out of each player's own grave (`rests`), so the players hang side by side and see each other. One below the other nobody saw anybody.
+- **The slowest player** gets a zombie on the leg (`clinger.gd`): F takes the rope as soon as the rope is there, every machine tells when (`rope`), and the leader says who was last (`leg`). A click on the rope throws a bone (`bone`).
 - **Friends are moved to the rope** (`places`), because at that speed a friend is shown some metres behind.
+- **All land at the same place** only because `finds_spot` begins in the middle of the floor with friends. From the player's own first place two machines chose two places. Each player has a place beside the others (`lands_at`): two players at the same place pushed each other 5 m apart in the air (2026-12-29).
 - **A player who skips** stands on the roof alone, and the first floor waits until nobody hangs on the rope any more.
 
 ## Sound

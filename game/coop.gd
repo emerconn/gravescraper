@@ -95,6 +95,7 @@ var seen := 0 # how many of the friends' bursts the player has seen, for the tes
 var shown: Array = [] # what flies about here, and the marks left behind, since the last message (arena.burst, spray, mark)
 var cuts: Array[Array] = [] # who was cut in half in this step
 var wounds := PackedByteArray() # holes the player has made in zombies since the last message
+var graves := {} # number: how a friend looks in the lobby (lobby.gd), while the friend is there
 var due: Array[Array] = [] # what friends did that is to be seen in a moment: [when, whose, what, values]. A mate is shown a little late, and so is what the mate did
 
 func _init(from: Node3D, line: Net) -> void:
@@ -274,7 +275,7 @@ func run(delta: float, in_menu: bool) -> void:
 	if waiting:
 		wait(delta)
 	elif net.is_due():
-		net.pace = 0.2 if busy and not roll.values().any(mine) else Net.PACE
+		net.pace = 0.2 if busy and not roll.values().any(mine) and not in_lobby() else Net.PACE
 		if streaks:
 			net.tell("shot", streaks)
 			streaks = []
@@ -401,6 +402,7 @@ func drop_mate(id: int) -> void:
 		mates[id].queue_free()
 		mates.erase(id)
 		wears.erase(id)
+	graves.erase(id)
 
 # There's nobody else here, so every zombie is yours.
 func meet_all() -> void:
@@ -701,6 +703,9 @@ func looks() -> PackedByteArray:
 	out.encode_u16(out.size() - 2, hands.size())
 	out.append_array(hands)
 	out.append_array(Mate.snap_drones(arena.player, arena.wave))
+	var waits := arena.hud.grave.lobby.block() as PackedByteArray if in_lobby() else PackedByteArray()
+	out.append(waits.size())
+	out.append_array(waits)
 	var at := out.size()
 	var own := roll.values().filter(mine) + pals_of(net.me)
 	out.resize(at + own.size() * BYTES)
@@ -741,7 +746,7 @@ func pack(out: PackedByteArray, at: int, e: Enemy) -> void:
 		Mate.put_turn(out, at + 22 + i * 6, way.get_rotation_quaternion())
 
 # How long the part about the player is: how the player looks, the player's gun and hands, and what the player has in the air. -1 if a piece is missing.
-static func after_mate(b: PackedByteArray) -> int:
+func after_mate(b: PackedByteArray) -> int:
 	var at := 4 + Mate.BYTES
 	if b.size() < at + 3:
 		return -1
@@ -749,6 +754,9 @@ static func after_mate(b: PackedByteArray) -> int:
 	if b.size() <= at:
 		return -1
 	at += 1 + b[at] * Mate.DRONE
+	if b.size() <= at or b[at] not in [0, arena.hud.Grave.Lobby.BLOCK]:
+		return -1
+	at += 1 + b[at]
 	return at if at <= b.size() else -1
 
 func take_looks(from: int, b: PackedByteArray) -> void:
@@ -768,7 +776,12 @@ func take_looks(from: int, b: PackedByteArray) -> void:
 	var m: Mate = mates[from]
 	if not m.take(b.slice(4, 4 + Mate.BYTES), at, arena.wave, b.slice(hands, drones)):
 		return
-	m.take_drones(b.slice(drones, zombies_at), at)
+	var waits := drones + 1 + b[drones] * Mate.DRONE
+	m.take_drones(b.slice(drones, waits), at)
+	if b[waits]:
+		graves[from] = b.slice(waits + 1, zombies_at)
+	else:
+		graves.erase(from)
 	for i in range(zombies_at, b.size(), BYTES):
 		var pal: Variant = pals.get(b.decode_u32(i))
 		var e: Enemy = pal if is_instance_valid(pal) else roll.get(b.decode_u32(i))
@@ -901,6 +914,12 @@ func hear(from: int, what: String, v: Array) -> void:
 		"yours": hear_yours(v)
 		"wave": hear_wave(v)
 		"arrive": hear_arrive(v)
+		"rope", "leg", "bone":
+			if arena.arrival:
+				arena.arrival.hear(from, what, v)
+		"lobby":
+			if in_lobby():
+				arena.hud.grave.lobby.hear(from, v)
 		"clear": hear_clear(v)
 		"enter": hear_enter(v)
 		"want_way": hear_want_way(v)
@@ -1039,6 +1058,11 @@ func hear_died(v: Array) -> void:
 func hear_yours(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT]) and roll.has(v[0]):
 		claim(roll[v[0]], v[2], v[1])
+
+# Whether this player is where friends gather before the climb and after the climb (lobby.gd), and the friends should see the player there.
+func in_lobby() -> bool:
+	var grave: Variant = arena.hud.grave if arena.hud else null
+	return grave != null and grave.lobby != null and grave.lobby.is_here()
 
 # A friend has left the menu, and the helicopter is on the way for everybody (arrival.gd).
 func hear_arrive(v: Array) -> void:
@@ -1963,7 +1987,11 @@ func enter(n: int) -> void:
 	risable.clear()
 
 func start_again() -> void:
-	var tower := randi_range(1, 999999)
+	var grave: Variant = arena.hud.grave
+	goes_to(grave.lobby.sign_post.next if grave and grave.lobby and grave.lobby.sign_post.next > 0 else randi_range(1, 999999))
+
+# Everybody goes to that tower, at the same time.
+func goes_to(tower: int) -> void:
 	net.tell("again", [tower, net.again + 1])
 	net.speak(PackedByteArray())
 	begin_again(tower, net.again + 1)
@@ -1972,6 +2000,8 @@ func begin_again(tower: int, again: int) -> void:
 	net.tower = tower
 	net.again = again
 	net.said.clear()
+	if in_lobby(): # and the friends stand in the graves as before
+		arena.hud.grave.lobby.keeps()
 	finished = true
 	arena.start_over.call_deferred() # not in the middle of a frame
 

@@ -42,6 +42,21 @@ func add(name: String, writer: Callable) -> void:
 	done.erase(name)
 	hang_tabs()
 
+# The page is gone, with everything that was written on the page.
+func drop(name: String) -> void:
+	if name not in names:
+		return
+	names.erase(name)
+	for n: Variant in grave.writing.duplicate():
+		if is_instance_valid(n) and n.get_meta("page", "") == name:
+			grave.writing.erase(n)
+			n.queue_free()
+	grave.spots.assign(grave.spots.filter(func(s: Dictionary) -> bool: return s.get("page", "") != name))
+	hang_tabs()
+	if page == name:
+		shuts()
+		grave.reveal()
+
 # The tabs, side by side with the same gaps whatever the names.
 func hang_tabs() -> void:
 	var size := 0.052

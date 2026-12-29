@@ -105,9 +105,11 @@ func hosts() -> String:
 		say("CODE grave-" + Net.writes("192.0.2.1:9", "", Net.Host.us.secret))
 	else:
 		say("CODE " + game().coop.net.invites())
+	var guests := maxi(int(option("guests")), 1)
+	if not await gathers(guests):
+		return "no climb began out of the lobby"
 	enters()
 	way = "forward"
-	var guests := maxi(int(option("guests")), 1)
 	var hunters := int(option("hunters")) if option("hunters") else guests
 	var came := {many = 0, here = []} # a guest who comes late may get the number of a guest who has gone
 	var prey := {} # the enemies that the guests have made, and whether each is dead
@@ -138,6 +140,8 @@ func joins() -> String:
 	if not await sees(func(a) -> bool: return a.get_instance_id() != alone and a.coop and a.coop.net.is_in() and not a.coop.waiting and a.coop.mates.size() > 0, 240):
 		return "not in the room: " + (game().coop.net.refused if game() and game().coop else "no room")
 	say("is in the room" + (", through the routers" if game().coop.net.found else ""))
+	if not await gathers(1):
+		return "no climb began out of the lobby"
 	enters()
 	var host: Node3D = game().coop.mates.get(game().coop.net.runs_room())
 	if not host:
@@ -177,6 +181,27 @@ func hunts() -> String:
 		return "the enemy never died"
 	say("shot the enemy")
 	return ""
+
+# Everybody lies in the cemetery (lobby.gd), and a click beside all buttons rings the bell. When all bells ring, everybody climbs.
+func gathers(friends: int) -> bool:
+	if not game().hud.grave or "lobby" not in game().hud.grave: # an older game
+		return true
+	var lobby := func(a) -> Node3D: return a.hud.grave.lobby if a.hud.grave else null
+	if not await sees(func(a) -> bool: return lobby.call(a) != null and lobby.call(a).is_open() and lobby.call(a).friends().size() >= friends or climbs(a), 390):
+		return false
+	say("lies in the cemetery with %d friends" % lobby.call(game()).friends().size() if lobby.call(game()) else "comes when the climb has begun")
+	var next_click := [0]
+	return await sees(func(a) -> bool:
+		var there: Node3D = lobby.call(a)
+		var waits: bool = there != null and there.is_open()
+		if not a.playing and Time.get_ticks_msec() > next_click[0] and (not waits or not there.is_ready and there.due < 0):
+			next_click[0] = Time.get_ticks_msec() + 4000
+			var size: Vector2 = a.get_viewport().get_visible_rect().size
+			click(size * Vector2(0.5, 0.06))
+		return a.playing, 390)
+
+func climbs(a: Node3D) -> bool:
+	return a.wave > 0 or a.coop.mates.values().any(func(m: Node3D) -> bool: return not m.away)
 
 # Out of the grave, without the mouse: on one computer only one of the apps can have the mouse.
 func enters() -> void:

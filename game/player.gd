@@ -1064,6 +1064,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	safe = HURT_DELAY
 	shots.trophies = 0
 	health = maxi(health - damage, 0)
+	arena.Epitaph.hurts(arena, from)
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))
 	shake = maxf(shake, 0.75 + damage * 0.015)
@@ -1096,6 +1097,7 @@ func done_for(from: Vector3) -> void:
 		return
 	if arena.coop and arena.coop.net.others():
 		down = true
+		arena.Epitaph.falls(arena)
 		lose_sodas()
 		fall.knock_down(position - from)
 		arena.play("down")

@@ -11,6 +11,7 @@ const Armory := preload("res://game/armory.gd")
 const Copter := preload("res://game/copter.gd")
 const City := preload("res://game/city.gd")
 const Guns := preload("res://game/guns.gd")
+const Clinger := preload("res://game/clinger.gd")
 
 # Seconds of the scene
 const OVER := 5.7 # the helicopter is right above the grave
@@ -30,8 +31,12 @@ const GONE := 43.0
 const WHOOSHES := [1.0, 2.6, 3.9, 34.4, 36.4]
 
 const ROPE := 11.0 # metres from the helicopter to the first player's hands
-const APART := 2.2 # and from one player to the next
-const TAIL := 2.6 # that hang down under the last player
+const TAIL := 2.6 # that hang down under each player
+const HOOKS := [[Vector3.ZERO], [Vector3(-0.95, 0, 0), Vector3(0.95, 0, 0)], [Vector3(-0.95, 0, 0.5), Vector3(0.95, 0, 0.5), Vector3(0, 0, -1.1)], [Vector3(-0.95, 0, -0.95), Vector3(0.95, 0, -0.95), Vector3(-0.95, 0, 0.95), Vector3(0.95, 0, 0.95)]] # where the ropes of one to four players hang, from the middle of the belly
+const LOWER := [0.0, 0.75, 0.35, 1.1] # metres that the players hang under each other, so everybody sees the others' faces
+const STOOD := 1.45 # the ropes are so much shorter for friends, who stand up in the graves (lobby.gd)
+const RUSH := 0.35 # seconds the ropes wait for the slowest of several players,
+const LATE := 0.6 # and how much later the slowest player is pulled out
 const STEPS := 40 # pieces of the rope
 const SWAY := 0.42 # share of the helicopter's turns that the rope feels, or the player would fly into the buildings
 const HANGS := [Vector3(0.04, -0.27, 0.33), Vector3(0.12, 0.1, 0.38)] # the player's eyes, seen from the upper hand on the rope: with long arms as the rope pulls, and then with the rope at the chest, or the player's own arms would hide the city
@@ -69,7 +74,11 @@ var now := Transform3D()
 var swing := Vector2.ZERO # how far the rope hangs out to the side, x and z
 var swings := Vector2.ZERO
 var swing_was := Vector2.ZERO
-var rope: MultiMeshInstance3D
+var ropes: Array[MultiMeshInstance3D] = [] # one for each player
+var rests: Array[Vector3] = [] # where each rope ends in the grave of that player. Empty without the lobby
+var grabbed := {} # who has taken the rope, and when
+var slowest := -1 # who gets a zombie on the leg (clinger.gd)
+var clinger: Clinger
 var order: Array = [] # who hangs on the rope, from the top
 var grabs: Array[float] = [] # and when each player has the rope
 var lies := Transform3D() # the player's eyes in the grave
@@ -100,13 +109,6 @@ func _ready() -> void:
 	look = Copter.new()
 	add_child(look)
 	Guns.model("pistol", 0, false).free() # made once now, or the toss makes a frame late
-	rope = Arena.drawn(Arena.box_copies(STEPS), Arena.coat)
-	rope.top_level = true
-	rope.custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
-	rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in STEPS:
-		rope.multimesh.set_instance_color(i, Color("d9c084") if i % 4 else Color("6b2a1c"))
-	add_child(rope)
 	hint = Control.new()
 	hint.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -137,11 +139,11 @@ func joins() -> bool:
 	stage = "lies"
 	var grave: Node3D = arena.hud.grave
 	grave.sets_stage()
-	lies = grave.global_transform * Transform3D(Basis.from_euler(Vector3(grave.UP, 0, 0)), grave.EYE)
+	lies = grave.global_transform * (Transform3D(Basis.from_euler(Vector3(grave.UP, 0, 0)), grave.EYE) if not grave.lobby else grave.lobby.body.eyes()) # friends stand already
 	me.weapon().away = true
 	me.loadout.equip(me.slot)
 	me.rotation.y = lies.basis.get_euler().y
-	me.camera.rotation = Vector3(grave.UP, 0, 0)
+	me.camera.rotation = Vector3(lies.basis.get_euler().x, 0, 0)
 	me.camera.position = Vector3.ZERO
 	me.camera.current = true
 	me.camera.fov = grave.FOV
@@ -196,7 +198,7 @@ func skip() -> void:
 		return
 	if carries():
 		frees_hands()
-		me.position = spot + Vector3.UP * 0.05
+		me.position = lands_at(mine()) + Vector3.UP * 0.05
 		me.velocity = Vector3.ZERO
 		me.rotation.y = atan2(-out.x, -out.z)
 		me.camera.rotation = Vector3(0.1, 0, 0)
@@ -234,7 +236,7 @@ func plans() -> void:
 	near.clear()
 
 func over_grave() -> Vector3:
-	return middle + Vector3(0, 0.95 + ROPE - Copter.HOOK.y, -City.GRAVE - 0.2)
+	return middle + Vector3(0, 0.95 + ROPE - Copter.HOOK.y, -City.GRAVE - 0.2) + between_graves()
 
 # Out from behind the tower, down across the tower's lit windows right before the player's eyes, over the player's head and back.
 func comes(flip: float, higher: float) -> Array[Array]:
@@ -317,7 +319,8 @@ static func slope(way: Array[Array], i: int) -> Vector3:
 func finds_spot() -> void:
 	var map: Dictionary = arena.map
 	var ground: float = arena.floor_y(1)
-	spot = me.position
+	var from: Vector3 = me.position if not arena.coop else Vector3(arena.COLS, 0, arena.ROWS) * arena.CELL / 2 # friends begin beside each other, and must come down at the same place
+	spot = from
 	var best := -INF
 	for at: Vector2i in map:
 		if map[at] != ".":
@@ -336,7 +339,7 @@ func finds_spot() -> void:
 			var lands: Vector3 = arena.cell_center(at.x - d.x, at.y - d.y) * Vector3(1, 0, 1) + Vector3.UP * ground
 			if absf(arena.builder.post_by(lands + away * 3 + Vector3.UP, away)) < 2.5: # a lamp post would stand before the open door
 				good -= 4
-			good -= (lands - me.position).length() * 0.02
+			good -= (lands - from).length() * 0.02
 			if good > best:
 				best = good
 				spot = lands
@@ -357,6 +360,11 @@ func _physics_process(delta: float) -> void:
 	hang(delta)
 	winds(delta)
 	toss()
+	if order.size() > 1:
+		if ["use", "shoot"].any(func(key: String) -> bool: return Input.is_action_just_pressed(key)):
+			grabs_rope()
+		if t > LIFTS and slowest < 0 and (not arena.coop or arena.coop.leads()):
+			picks_slowest()
 	match stage:
 		"hangs":
 			if t > ROOF - 0.4 and (t > OFF or ["use", "jump", "dodge", "shoot"].any(func(key: String) -> bool: return Input.is_action_just_pressed(key))):
@@ -432,21 +440,66 @@ func pose_soldier() -> void:
 
 # --- The rope ---
 
-# The players hang one below the other, in the order the room gave everybody a number, and each player leaves the grave when the player's part of the rope does.
+# Each player has a rope, in the order the room gave everybody a number.
 func lines_up() -> void:
 	order = [0]
 	if arena.coop:
 		order = [arena.coop.net.me] + arena.coop.mates.keys()
-		order.sort()
+	var lobby := lobby_of()
+	if lobby:
+		order.append_array(lobby.pretends)
+	order.sort()
+	for i in order.size():
+		ropes.append(new_rope())
+		if lobby and lobby.plots.has(order[i]): # friends stand, and a player who sleeps is pulled off the bottom of the grave
+			var one: Node3D = lobby.plots[order[i]]
+			rests.append(one.global_transform * Vector3(0.05, 2.4 if one.body.up > 0.5 else 0.95, -0.35))
+	if rests.size() != order.size():
+		rests.clear()
+	if order.size() > 1:
+		clinger = Clinger.new(self)
+		add_child(clinger)
 	takes_turns()
+
+func new_rope() -> MultiMeshInstance3D:
+	var rope := Arena.drawn(Arena.box_copies(STEPS), Arena.coat)
+	rope.top_level = true
+	rope.custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
+	rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in STEPS:
+		rope.multimesh.set_instance_color(i, Color("d9c084") if i % 4 else Color("6b2a1c"))
+	add_child(rope)
+	return rope
+
+func lobby_of() -> Node3D:
+	return arena.hud.grave.lobby if arena.hud.grave else null
+
+# The middle of all friends' graves, seen from the player's own grave. The helicopter stands over that place.
+func between_graves() -> Vector3:
+	var lobby := lobby_of()
+	var sum := Vector3.ZERO
+	for one: Node3D in lobby.plots.values() if lobby else []:
+		sum += (one.global_position - lobby.global_position) / lobby.plots.size()
+	return sum
 
 func takes_turns() -> void:
 	grabs.clear()
 	for i in order.size():
-		var when := LIFTS
-		while i and when < ROOF and along(keys, when).y < along(keys, LIFTS).y + i * APART:
-			when += 0.05
-		grabs.append(when - LIFTS + GRABS)
+		grabs.append(GRABS + RUSH * float(order.size() > 1) + LATE * float(order[i] == slowest and order.size() > 1))
+
+# Several players: who takes the rope last? Every machine tells when the player there has taken the rope, and the leader says who was the slowest.
+func grabs_rope() -> void:
+	if order.size() > 1 and stage == "lies" and t > DROPS + 0.6 and not grabbed.has(order[mine()]):
+		grabbed[order[mine()]] = t
+		arena.play("glove", null, 1.0, 4)
+		if arena.coop:
+			arena.coop.net.tell("rope", [t])
+
+func says_slowest(id: int) -> void:
+	if slowest < 0 and id in order:
+		slowest = id
+		takes_turns()
+		clinger.climbs_on(order.find(id))
 
 func mine() -> int:
 	return maxi(order.find(arena.coop.net.me if arena.coop else 0), 0)
@@ -465,8 +518,8 @@ func hang(delta: float) -> void:
 	if carries() and order and stage == "lies" and t > grabs[mine()] + LIFTS - GRABS:
 		stage = "hangs"
 
-func hook(u: float) -> Vector3:
-	return was.interpolate_with(now, u) * Copter.HOOK
+func hook(i: int, u: float) -> Vector3:
+	return was.interpolate_with(now, u) * (Copter.HOOK + HOOKS[clampi(order.size() - 1, 0, 3)][mini(i, 3)])
 
 func down(u: float) -> Vector3:
 	var s := swing_was.lerp(swing, u)
@@ -474,41 +527,61 @@ func down(u: float) -> Vector3:
 
 # Where on the rope that player's upper hand is.
 func hold(i: int, u: float) -> Vector3:
-	return hook(u) + down(u) * (ROPE + i * APART - reeled())
+	return hanging(i, u) if not rests else rests[i].lerp(hanging(i, u), pull(i))
 
-# How much of the rope the helicopter has taken in again before the roof, so the lowest player hangs right over the roof, and not in the roof.
-func reeled() -> float:
-	return (maxi(order.size(), 1) - 1) * APART * smoothstep(ROOF - 5, ROOF - 2.2, t)
+# The same once the helicopter has pulled the player up. Before the roof all ropes get equally long, so everybody hangs right over the roof, and nobody in the roof.
+func hanging(i: int, u: float) -> Vector3:
+	var long: float = ROPE + (LOWER[mini(i, 3)] if order.size() > 1 else 0.0) - (STOOD if rests else 0.0)
+	var at := hook(i, u) + down(u) * lerpf(long, ROPE, smoothstep(ROOF - 5, ROOF - 2.2, t))
+	if order.size() > 1: # over the player's own place: two players who came down at the same place pushed each other 5 m apart
+		var over := lands_at(i)
+		at = at.lerp(Vector3(over.x, at.y, over.z), smoothstep(ROOF - 3, ROOF - 0.3, t))
+	return at
 
-func length() -> float:
-	return (ROPE + (maxi(order.size(), 1) - 1) * APART - reeled() + TAIL) * minf(smoothstep(DROPS - 0.1, DROPS + 0.75, t), 1 - smoothstep(OFF + 0.4, OFF + 1.6, t))
+# Where that player comes down: beside each other along the edge, and the fourth player behind the others.
+func lands_at(i: int) -> Vector3:
+	var along_edge := out.cross(Vector3.UP)
+	match order.size():
+		0, 1: return spot
+		2: return spot + along_edge * (i * 1.9 - 0.95)
+	return spot + along_edge * (i - 1) * 1.8 if i < 3 else spot - out * 1.8
 
-func show_rope(u: float) -> void:
-	var long := length()
+# How far the rope has pulled that player out of the grave, 0-1.
+func pull(i: int) -> float:
+	var pulls := grabs[i] + LIFTS - GRABS
+	return smoothstep(pulls - 0.1, pulls + 0.75, t)
+
+func show_rope(i: int, u: float) -> void:
+	var rope := ropes[i]
+	var top := hook(i, u)
+	var hand := hold(i, u)
+	var taut := top.distance_to(hand)
+	var long := (taut + TAIL) * minf(smoothstep(DROPS - 0.1, DROPS + 0.75, t), 1 - smoothstep(OFF + 0.4, OFF + 1.6, t))
 	rope.visible = long > 0.2
 	if not rope.visible:
 		return
-	var top := hook(u)
-	var way := down(u)
-	var taut := ROPE + (maxi(order.size(), 1) - 1) * APART - reeled() if t > LIFTS else long
+	var way := (hand - top).normalized()
+	if t < LIFTS and not rests:
+		taut = long
 	var ground := grave_at().y - 0.44
 	var before := top
 	var points: Array[Vector3] = []
-	for i in STEPS + 1:
-		var far := long * i / STEPS
-		var at := top + way * far
+	for k in STEPS + 1:
+		var far := long * k / STEPS
+		var at := top + way * far if far <= taut or not rests else hand + Vector3.DOWN * (far - taut)
 		var loose := maxf(far - taut, 0) # under the last player the rope whips about
-		at += (Vector3(sin(t * 7 - loose * 2.2), 0, cos(t * 5.3 - loose * 2.6)) * 0.16 * loose - speed * 0.012 * loose * loose) if t > LIFTS else Vector3(sin(t * 6 + far * 0.7), 0, cos(t * 5 + far * 0.8)) * 0.05 * sin(PI * i / STEPS)
+		at += (Vector3(sin(t * 7 - loose * 2.2), 0, cos(t * 5.3 - loose * 2.6)) * 0.16 * loose - speed * 0.012 * loose * loose) if t > LIFTS else Vector3(sin(t * 6 + far * 0.7), 0, cos(t * 5 + far * 0.8)) * 0.05 * sin(PI * k / STEPS)
 		if at.y < ground and t < LIFTS + 2: # what's too long lies in coils in the grave
 			var coil := ground - at.y
-			at = Vector3(top.x + sin(coil * 4.1) * 0.24 - 0.05, ground + coil * 0.03, top.z + 0.25 + cos(coil * 4.1) * 0.24)
+			var foot := top if not rests else rests[i]
+			at = Vector3(foot.x + sin(coil * 4.1) * 0.24 - 0.05, ground + coil * 0.03, foot.z + 0.25 + cos(coil * 4.1) * 0.24)
 		points.append(at)
-	for i in STEPS:
-		before = points[i]
-		var piece := points[i + 1] - before
+	for k in STEPS:
+		before = points[k]
+		var piece := points[k + 1] - before
 		var far := maxf(piece.length(), 0.01)
 		var turn := Basis(Quaternion(Vector3.UP, piece / far)) if piece.normalized().y > -0.999 else Basis(Vector3.RIGHT, PI)
-		rope.multimesh.set_instance_transform(i, Transform3D(turn.scaled_local(Vector3(0.028, far * 1.08, 0.028)), before + piece / 2))
+		rope.multimesh.set_instance_transform(k, Transform3D(turn.scaled_local(Vector3(0.028, far * 1.08, 0.028)), before + piece / 2))
 
 # --- The player on the rope ---
 
@@ -521,7 +594,7 @@ func sees_from(u: float) -> Vector3:
 	if not order:
 		return lies.origin
 	var pulls: float = grabs[i] + LIFTS - GRABS
-	var hangs := hold(i, u) + Basis(up.cross(back), up, back) * HANGS[0].lerp(HANGS[1], smoothstep(pulls + 1.3, pulls + 2.7, t))
+	var hangs := hanging(i, u) + Basis(up.cross(back), up, back) * HANGS[0].lerp(HANGS[1], smoothstep(pulls + 1.3, pulls + 2.7, t))
 	return lies.origin.lerp(hangs, smoothstep(pulls - 0.1, pulls + 0.75, t))
 
 # Sixty times a second, instead of everything else the player does.
@@ -538,7 +611,7 @@ func drive(delta: float) -> void:
 	me.camera.h_offset = randf_range(-1, 1) * much
 	me.camera.v_offset = randf_range(-1, 1) * much
 	me.camera.fov = lerpf(me.camera.fov, me.fov + 6 * smoothstep(10, 30, speed.length()) * float(stage == "hangs"), 1 - exp(-delta * 1.5))
-	var starts: float = grabs[mine()] if order else GRABS
+	var starts: float = GRABS if order.size() < 2 else grabbed[order[mine()]] + 0.35 if grabbed.has(order[mine()]) else grabs[mine()] + 0.5 # the rope takes a sleeper along
 	for i in 2:
 		var before: float = hands_in[i]
 		hands_in[i] = clampf((t - starts + 0.6 - i * 0.35) / 0.5, 0, 1)
@@ -636,7 +709,9 @@ func lets_go() -> void:
 	stage = "waits"
 	pressed = true # a key that is still down doesn't skip the pistol
 	idle = 9.0
-	me.position = Vector3(clampf(me.position.x, spot.x - 0.9, spot.x + 0.9), me.position.y, clampf(me.position.z, spot.z - 0.9, spot.z + 0.9))
+	var here := lands_at(mine())
+	var free := 0.9 if order.size() < 2 else 0.5
+	me.position = Vector3(clampf(me.position.x, here.x - free, here.x + free), me.position.y, clampf(me.position.z, here.z - free, here.z + free))
 	me.velocity = Vector3.DOWN * 0.5
 	me.head.position = Vector3(0, me.EYES, 0)
 	me.head.rotation = Vector3.ZERO
@@ -670,6 +745,38 @@ func places(mates: Dictionary) -> void:
 		for part: Node3D in mate.parts + mate.guns + mate.loose.values():
 			if part.is_inside_tree() and not mate.is_ancestor_of(part) or part.top_level or part.get_parent() == mate.body:
 				part.global_position += by
+
+# What friends do on the ropes. The values come from the friends' computers.
+func hear(from: int, what: String, v: Array) -> void:
+	if not clinger or from not in order:
+		return
+	match what:
+		"rope":
+			if arena.coop.fits(v, [TYPE_FLOAT]):
+				grabbed[from] = clampf(v[0], DROPS, GONE)
+		"leg":
+			if arena.coop.fits(v, [TYPE_INT]) and from == arena.coop.net.runs_room():
+				says_slowest(v[0])
+		"bone":
+			if arena.coop.fits(v, [TYPE_BOOL]):
+				clinger.friend_throws(from, v[0])
+
+# A player who has said nothing yet was slower than everybody else.
+func picks_slowest() -> void:
+	var lobby := lobby_of()
+	for id: int in lobby.pretends if lobby else []:
+		grabbed[id] = DROPS + 0.8 + 0.25 * (id % 3)
+	var last: int = order[0]
+	for id: int in order:
+		if grabbed.get(id, GONE) >= grabbed.get(last, GONE):
+			last = id
+	if arena.coop:
+		arena.coop.net.tell("leg", [last])
+	says_slowest(last)
+
+# Whether the rope has pulled that friend out of the friend's grave (lobby.gd).
+func has_lifted(id: int) -> bool:
+	return t > grabs[order.find(id)] + LIFTS - GRABS if id in order else t > LIFTS + 1.2
 
 # --- The pistol ---
 
@@ -821,7 +928,7 @@ func sounds() -> void:
 		arena.play("updraft", now.origin, 0.9, 4)
 		me.shake = maxf(me.shake, 0.9)
 	if once("rope", DROPS):
-		arena.play("payout", hook(1.0), 1.1, 3)
+		arena.play("payout", now * Copter.HOOK, 1.1, 3)
 	if once("lands", DROPS + 0.7):
 		arena.play("rope_slam", grave_at(), 1.2, -3)
 	if stage in ["lies", "hangs"] and order and once("yank", grabs[mine()] + LIFTS - GRABS):
@@ -843,7 +950,8 @@ func _process(_delta: float) -> void:
 	var u := Engine.get_physics_interpolation_fraction()
 	transform = was.interpolate_with(now, u)
 	look.shine(t, me.camera.global_position)
-	show_rope(u)
+	for i in ropes.size():
+		show_rope(i, u)
 	show_pistols(u)
 	hint.queue_redraw()
 
@@ -866,6 +974,10 @@ func paint() -> void:
 			hint.draw_colored_polygon(PackedVector2Array([Vector2(wide + 14 + k * 17, 3), Vector2(wide + 31 + k * 17, 14), Vector2(wide + 14 + k * 17, 25)]), Color("dcd0b2"))
 		hint.draw_rect(Rect2(0, 36, wide + 48, 5), Color(0, 0, 0, 0.5))
 		hint.draw_rect(Rect2(0, 36, (wide + 48) * clampf(held / HOLDS, 0, 1), 5), Color("c4201a"))
+	elif stage == "lies" and order.size() > 1 and t > DROPS + 0.5 and not grabbed.has(order[mine()]): # quick, or the zombie has the player's leg
+		hint.modulate.a = 1.0 if fmod(t, 0.24) < 0.17 else 0.35
+		hint.draw_set_transform(Vector2(size.x / 2 - 24, size.y * 0.6), 0, Vector2.ONE)
+		hud.key(Vector2.ZERO, "F", 38)
 	elif stage == "hangs" and t > ROOF - 0.4:
 		hint.modulate.a = 1.0
 		hint.draw_set_transform(Vector2(size.x / 2 - 14, size.y * 0.66), 0, Vector2.ONE)

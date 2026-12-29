@@ -448,7 +448,6 @@ func goal(what: String, share := 0.0) -> void:
 	goal_text = what
 	goal_share = clampf(share, 0, 1)
 
-# Who's in the room with you, on the button that brings in more.
 func is_full() -> bool:
 	return settings.mode() > 0
 
@@ -462,9 +461,7 @@ func friends() -> String:
 		return "ASKING THE ROUTER"
 	if not c.net.is_in():
 		return "LOOKING FOR THE HOST"
-	if not c.net.others():
-		return "COPY THE CODE AGAIN"
-	return "%s (YOU), %s" % [c.name_of(c.net.me), ", ".join(c.net.others().map(c.name_of))]
+	return "COPY THE CODE AGAIN" # who is here stands on the headstones (lobby.gd)
 
 # Under that button: a friend's code, or why the last code didn't work, or why only friends at home can join.
 func joins() -> String:

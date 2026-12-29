@@ -136,11 +136,16 @@ func lowest() -> void:
 	var s = a.arrival
 	await until(a, s.DROPS + 0.2)
 	s.order = [7, 8, 9, 0]
+	while s.ropes.size() < 4:
+		s.ropes.append(s.new_rope())
+	s.clinger = s.Clinger.new(s)
+	s.add_child(s.clinger)
 	s.takes_turns()
-	check(s.grabs[3] > s.grabs[0] + 0.8, "each player has the rope a little later than the player above %s" % [s.grabs])
 	await until(a, 17.0)
-	check(s.stage == "hangs" and s.now.origin.y - a.player.position.y > 17, "the lowest player hangs far down")
+	check(s.stage == "hangs" and s.now.origin.y - a.player.position.y > 12.5, "the lowest player hangs far down (%.1f m)" % (s.now.origin.y - a.player.position.y))
+	check(s.slowest == 0 and s.clinger.zombie != null, "a player who never took the rope has a zombie on the leg (%d)" % s.slowest)
 	await until(a, s.ROOF + 0.2)
+	check(s.clinger.falls or s.clinger.zombie == null, "and the edge of the roof takes the zombie")
 	check(a.player.position.y > 0.8 and a.player.position.y < 2.5, "the helicopter takes the rope in before the roof (boots at %.1f m)" % a.player.position.y)
 	Input.action_press("jump")
 	await frames(70)

@@ -10,6 +10,7 @@ const Sfx := preload("res://game/sfx.gd")
 const Strewn := preload("res://game/strewn.gd")
 const Report := preload("res://game/report.gd")
 const Pages := preload("res://game/pages.gd")
+const Lobby := preload("res://game/lobby.gd")
 const DEEP := 1.5 # from the bottom to the edge
 const OUTLINE := [Vector2(-1.32, -1.9), Vector2(1.32, -1.9), Vector2(2.05, -0.3), Vector2(1.4, 1.3), Vector2(-1.4, 1.3), Vector2(-2.05, -0.3)] # like a coffin, seen from above. Your feet are at -z
 const EYE := Vector3(0, 0.42, 0.55)
@@ -87,6 +88,8 @@ var lid: Node3D # over the player, while the player sets the brightness
 var lidded := 0.0 # how far the lid is shut
 var lid_walker: Node3D # the walker who lies under the lid with the player
 var leans_in := 0.0
+var around := Node3D.new() # the ground and what stands on the ground, which makes room for the friends' graves
+var lobby: Lobby # where friends gather, once the player plays with friends
 var staged := false # a run begins, and the grave is only what the player sees around the player (arrival.gd)
 
 func _init(where: Node3D, on: CanvasLayer) -> void:
@@ -102,6 +105,7 @@ func _ready() -> void:
 		var b: Vector2 = OUTLINE[(k + 1) % 6]
 		var along := Vector3(b.x - a.x, 0, b.y - a.y).normalized()
 		walls.append(Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), Vector3((a.x + b.x) / 2, 0, (a.y + b.y) / 2)))
+	add_child(around)
 	dig()
 	plant()
 	strewn = Strewn.new(self)
@@ -170,7 +174,7 @@ func dig() -> void:
 		else:
 			d.add(Vector3(0.8, tall * 0.8, 0.18), at + Vector3.UP * tall * 0.4, paint, lean)
 			d.add(Vector3(0.6, tall * 0.16, 0.18), at + Vector3.UP * tall * 0.88, paint, lean)
-	Arena.batch(self, d.boxes)
+	Arena.batch(around, d.boxes)
 
 # The walls, with all that sticks out of the walls, but never before or behind what is written there.
 func earth() -> Array:
@@ -232,7 +236,7 @@ func plant() -> void:
 	var d: RefCounted = arena.Dressing.new({}, 6)
 	for at: Vector3 in [Vector3(-7.5, DEEP, -9), Vector3(9.5, DEEP, -12), Vector3(-15, DEEP, -17), Vector3(6.5, DEEP, 4)]:
 		limb(d, rng, at, Vector3(rng.randf_range(-0.15, 0.15), 1, rng.randf_range(-0.1, 0.1)), rng.randf_range(1.5, 2.1), 0.34, 5)
-	Arena.batch(self, d.boxes)
+	Arena.batch(around, d.boxes)
 
 func limb(d: RefCounted, rng: RandomNumberGenerator, at: Vector3, way: Vector3, long: float, thick: float, left: int) -> void:
 	way = way.normalized()
@@ -532,8 +536,12 @@ func carve() -> void:
 	match how:
 		"menu":
 			engrave("HERE LIES", 1.17, 0.13)
-			engrave("YOU", 0.79, 0.33, red)
-			if arena.haunt and arena.haunt.here:
+			var room: Array = lobby.room_says() if lobby else []
+			engrave("YOU", 0.79 if not room else 0.86, 0.33 if not room else 0.26, red)
+			if room: # the player plays with friends
+				engrave(room[0], 0.6, 0.095 if room[0].length() < 16 else 0.075)
+				engrave(room[1], 0.44, 0.075)
+			elif arena.haunt and arena.haunt.here:
 				engrave("%s IS THE TOWER" % arena.haunt.called(), 0.45, 0.085 if arena.haunt.called().length() < 7 else 0.06, red)
 			elif arena.best > 0:
 				engrave("BEST %s" % hud.thousands(arena.best), 0.45, 0.1)
@@ -767,6 +775,7 @@ func open(state: String) -> void:
 	t = 0.0
 	rising = -1.0
 	waits = false
+	end_lobby() # another one begins as soon as the player lies there
 	shown = false
 	pages.shuts()
 	reveal()
@@ -873,6 +882,8 @@ func plays(delta: float) -> void:
 	for w in leaners:
 		lean(w, 1 - exp(-delta * 9))
 	strewn.run(delta)
+	if lobby:
+		lobby.step(delta)
 	lamp.light_energy = lerpf(lamp.light_energy, 2.0 + sin(clock * 13) * 0.08, 0.2)
 	if randf() < delta * 9 * wash:
 		crumble(4, 0.7)
@@ -880,6 +891,7 @@ func plays(delta: float) -> void:
 	if not arena.arrival or not arena.arrival.carries() or eye.position.length() > arena.arrival.NEARBY:
 		staged = false
 		hide()
+		end_lobby() # everybody is on the way up
 
 # A player who doesn't want the view to move without the mouse isn't flown anywhere either.
 func still() -> bool:
@@ -895,6 +907,20 @@ func is_in() -> bool:
 	return eye.current and landed and rising < 0 and how in ["menu", "pause", "death"]
 
 var looked := 0.0 # seconds until the grave looks for new lamps up there
+
+func new_lobby() -> void:
+	end_lobby()
+	lobby = Lobby.new(self)
+	add_child(lobby)
+
+# The menu is only the player's own grave again.
+func end_lobby() -> void:
+	if lobby:
+		lobby.shows_circle(false)
+		pages.drop(Lobby.PAGE)
+		lobby.free()
+		lobby = null
+		stone.position.y = DEEP
 
 # In every frame that you see from here.
 func clear_eyes(delta: float) -> void:
@@ -953,12 +979,18 @@ func _process(delta: float) -> void:
 	if how != "":
 		react(delta)
 		lean_stone(delta)
+	if not lobby and arena.coop and arena.coop.net.is_in() and (how == "menu" or how in ["death", "out"] and is_ready()):
+		new_lobby()
 	if how == "death":
 		tell(delta)
 	elif how == "out":
 		come_to_light(delta)
 	if how in ["death", "out"]:
 		arena.album.hangs(self, delta)
+	if lobby: # after everything else has said where the headstone is
+		lobby.step(delta)
+		if not arena.coop and lobby.is_over():
+			end_lobby()
 	hear(delta)
 	arena.air.ambient_light_energy = GLOOM # city.gd puts the light back
 	clear_eyes(delta)
@@ -1002,6 +1034,8 @@ func face(quick: float) -> void:
 	reach = reach.lerp(eye.position + Vector3(look.x * 0.5, 0.35, -0.35), lies_over) # and the lamp is between the player and the stone when the stone bends down
 	lamp.position = lamp.position.lerp(Vector3(clampf(reach.x, -1.25, 1.25), clampf(reach.y + 0.2, 0.55, 1.9), clampf(reach.z, -1.45, 0)), quick)
 	lamp.light_energy = lerpf(lamp.light_energy, 2.0 + sin(clock * 13) * 0.08 + sin(clock * 7.1) * 0.12, 0.2)
+	if lobby and lobby.body.up > 0:
+		lobby.looks_out()
 
 func rise(delta: float) -> void:
 	rising += delta
@@ -1009,6 +1043,7 @@ func rise(delta: float) -> void:
 	if s >= 1:
 		rising = -1
 		hide()
+		end_lobby()
 		give_back()
 		return
 	var to: Transform3D = arena.player.camera.global_transform
@@ -1088,6 +1123,9 @@ func lean(w: Dictionary, quick: float) -> void:
 	if staged: # the zombies step back and look up, until the player is on the way out
 		much *= 0.25 + 0.75 * w.near
 		home += home.normalized() * 1.1 * (1 - w.near)
+	if lobby: # the zombies duck while the player stands up in the grave and looks at friends
+		arrives *= 1 - lobby.crowded_out()
+	e.visible = arrives > 0.02 or not lobby
 	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
 	e.position = home + Vector3.UP * (DEEP - 0.34 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
 	e.rotation.y = atan2(home.x - middle.x, home.z - middle.z)
@@ -1156,7 +1194,7 @@ func remember() -> void:
 			var cut := written(line[0], line[2], Color("6e0c08"), Letters.heavy)
 			cut.position = Vector3(0, line[1], 0.135)
 			on.add_child(cut)
-		add_child(on)
+		around.add_child(on)
 
 # --- Earth ---
 
@@ -1195,6 +1233,9 @@ func react(delta: float) -> void:
 	var before := over
 	over = {}
 	if not is_written() or hud.asks():
+		return
+	if lobby and lobby.wants_up:
+		says_friends()
 		return
 	var there := [on_wall(0), on_wall(1), on_wall(2)]
 	for s in spots:
@@ -1258,12 +1299,21 @@ func react(delta: float) -> void:
 	var left: int = arena.collapse.still_in_there() if arena.collapse and how in ["death", "out"] else -1
 	say("%s IS STILL IN THERE" % arena.coop.name_of(left) if left >= 0 else "CLIMB OUT" if how not in ["death", "out"] else "CLIMB AGAIN" if not together else "ALL CLIMB AGAIN")
 	under.text = ("click to climb. clear each floor, don't look down" if hud.Trials.now < 0 else "click to climb. T: good or bad?") if how == "menu" else "" if left >= 0 else "click to try again. T: good or bad?" if how in ["death", "out"] and hud.Trials.now >= 0 else "click" if how == "death" else "click. there's another one" if how == "out" else "nobody hunts you in here. click or press Esc" if goes_on else "click or press Esc"
+	if left < 0:
+		says_friends()
 	if pages.waits_for: # the line under CLIMB OUT says what the thing under the player's mouse does: a click there doesn't climb
 		under.text = "Press the new key. Esc keeps the old key"
 	elif over.get("about", ""):
 		under.text = over.about
 	under.pixel_size = minf(0.056, 0.056 * 2.45 / maxf(Letters.signs.get_string_size(under.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * 0.056 / (48 * 0.714), 0.1)) / (48 * 0.714)
 	hint.text = "after each floor, take an upgrade from a coffin" if how == "menu" else "tower %d" % arena.tower_seed
+
+# With friends the big word is about the bells.
+func says_friends() -> void:
+	var words: Array = lobby.words() if lobby and lobby.is_open() else []
+	if words:
+		say(words[0])
+		under.text = hud.Keys.says(words[1])
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse: # not where the mouse is by now: on a slow computer the mouse has moved on
@@ -1278,6 +1328,9 @@ func _input(event: InputEvent) -> void:
 			write()
 		if event is InputEventMouseButton:
 			get_viewport().set_input_as_handled()
+		return
+	if lobby and not hud.console.visible and not hud.asks() and not pages.waits_for and lobby.takes(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion and held:
 		react(0)
@@ -1296,7 +1349,10 @@ func _input(event: InputEvent) -> void:
 			held = over
 			react(0)
 	var near := func(side: int) -> bool: return absf(on_wall(side).x) < 1.2 and on_wall(side).y < DEEP + 0.2
-	if over or landed and (near.call(0) or near.call(2)): # a near miss shouldn't start the game
+	if not over and lobby and lobby.company() and not near.call(0) and not near.call(2):
+		lobby.pulls()
+		get_viewport().set_input_as_handled()
+	elif over or landed and (near.call(0) or near.call(2)): # a near miss shouldn't start the game
 		get_viewport().set_input_as_handled()
 
 # --- Dead ---

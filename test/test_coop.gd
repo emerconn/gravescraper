@@ -495,7 +495,151 @@ class Afterwards extends Node: # after everything else in a frame
 	func _process(_delta: float) -> void:
 		what.call()
 
-# Two players leave the grave on one rope (arrival.gd).
+# --- The cemetery where friends gather (lobby.gd) ---
+
+# A game with the real menu, as the player finds the menu after the start.
+func enter_menu() -> void:
+	a = await new_game()
+	current_scene = a
+	a.hud.movement.set_value_no_signal(1.0) # without view movement nobody flies
+	a.need_mouse = true
+	a.playing = false
+	a.loaded = true
+	a.hud.lie_down()
+	check(await until(func() -> bool: return a.coop.net.is_in() and not a.coop.waiting, 20), "is in the room")
+	FileAccess.open(notes + "/%d.in" % who, FileAccess.WRITE).close()
+
+func lobby() -> Node3D:
+	return a.hud.grave.lobby if a and a.hud.grave else null
+
+func sees_ready(id: int, on := true) -> bool:
+	return lobby() != null and lobby().people.has(id) and lobby().people[id].ready == on
+
+# Three friends gather, ring, take a word back, climb together, die, and climb again with one pull.
+func gathers() -> void:
+	await in_order([0, 1, 2])
+	await enter_menu()
+	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 2, 15), "everybody lies in the cemetery, and sees two friends")
+	check(await until(func() -> bool: return lobby().plots.size() == 3 and not paused, 3), "with a grave for each player, and the world goes on")
+	await all_at("the graves")
+	await wait(3.5)
+	check(a.wave == 0 and lobby().is_open(), "no fight begins while friends wait")
+	lobby().stands(true)
+	check(await until(func() -> bool: return lobby().people.values().all(func(p: Dictionary) -> bool: return p.up > 0.9), 6), "all stand up, and everybody sees that")
+	check(await until(func() -> bool: return lobby().plots.values().all(func(p: Node3D) -> bool: return p.visible and p.body.visible), 4), "with a body in every grave")
+	await all_at("standing")
+	if who == 1:
+		lobby().pulls()
+	check(await until(func() -> bool: return lobby().is_ready if who == 1 else sees_ready(1), 5), "the bell of TWO rings")
+	await all_at("one bell")
+	check(lobby().wakes < 0, "one bell isn't enough")
+	if who == 1:
+		await wait(1.0)
+		lobby().pulls()
+	check(await until(func() -> bool: return not lobby().is_ready if who == 1 else sees_ready(1, false), 6), "TWO takes the word back")
+	await all_at("no bell")
+	await wait(1.0 + who * 0.4)
+	lobby().pulls()
+	check(await until(func() -> bool: return lobby() == null or lobby().wakes >= 0, 8), "all bells ring, and the dead wake up")
+	check(await until(func() -> bool: return a.wave == 1, 15), "all climb, and the first floor begins")
+	check(a.playing and a.coop.mates.size() == 2 and await until(func() -> bool: return a.coop.mates.values().all(func(m: Node3D) -> bool: return not m.away), 5), "everybody is up there")
+	await all_at("the first floor")
+	if who == 0: # and all die
+		a.coop.net.tell("over", [a.wave])
+		a.game_over()
+	check(await until(func() -> bool: return a.over and lobby() != null and lobby().friends().size() == 2, 12), "after the climb everybody lies in the same cemetery again")
+	var before: int = a.tower_seed
+	await all_at("dead")
+	lobby().pulls()
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene != a and current_scene.is_node_ready() and current_scene.coop and not current_scene.coop.waiting, 20), "one pull each, and the next climb begins")
+	a = current_scene
+	check(a.playing and a.tower_seed != before and a.hud.grave.how == "", "at once, up another tower")
+	FileAccess.open(notes + "/%d.tower" % who, FileAccess.WRITE).store_string(str(a.tower_seed))
+	await all_at("the next tower")
+	check(FileAccess.get_file_as_string(notes + "/0.tower") == str(a.tower_seed), "and the same for all")
+
+# What friends do to each other in the cemetery, a friend who leaves, a friend who comes when the climb has begun, and a host who leaves.
+func parts() -> void:
+	if who == 2: # comes late
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/0.at.the climb"), 80)
+		await enter_menu()
+		check(await until(func() -> bool: return a.wave == 1, 10), "a late friend finds the climb that has begun")
+		check(await until(func() -> bool: return a.hud.grave.how == "pause", 4) and (lobby() == null or not lobby().is_open()), "and lies in the grave without a lobby")
+		a.playing = true
+		check(await until(func() -> bool: return a.hud.grave.how == "", 3), "one click, and the friend is up there")
+		await wait(1.0)
+		return
+	await in_order([0, 1])
+	await enter_menu()
+	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 1, 15), "both lie in the cemetery")
+	lobby().stands(true)
+	check(await until(func() -> bool: return lobby().people.values().all(func(f: Dictionary) -> bool: return f.up > 0.9) and lobby().plots[1 - who].opened > 2, 8), "both stand")
+	await all_at("both stand", 2)
+	var friend: Node3D = lobby().plots[1 - who]
+	if who == 0: # throws a bone at the friend's head
+		var to: Vector3 = friend.where() * friend.body.eyes().origin - lobby().body.eyes().origin
+		lobby().body.yaw = atan2(-to.x, -to.z)
+		lobby().body.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		lobby().body.holds = 0
+		lobby().does(lobby().Sitter.THROWS)
+		check(await until(func() -> bool: return not lobby().people[1].hat, 5), "the bone of ONE takes the cap off TWO")
+	else:
+		check(await until(func() -> bool: return not lobby().body.hat, 8), "TWO loses the cap")
+		check(await until(func() -> bool: return lobby().body.hat, 8), "and finds the cap again")
+	await all_at("the cap", 2)
+	if who == 0:
+		for i in 12:
+			lobby().does(lobby().Sitter.SHOVELS)
+			await wait(1.05)
+			if lobby().people[1].earth > 0.9:
+				break
+		check(lobby().people[1].earth > 0.9, "ONE buries TWO (%.2f)" % lobby().people[1].earth)
+	else:
+		check(await until(func() -> bool: return lobby().is_buried(), 15), "TWO is buried (%.2f)" % lobby().plots[1].earth)
+	await all_at("buried", 2)
+	if who == 1:
+		for i in 14:
+			lobby().digs()
+			await wait(0.05)
+		check(not lobby().is_buried() and lobby().plots[1].earth < 0.1, "and digs out again")
+	check(await until(func() -> bool: return (lobby().plots[1].earth if who == 1 else lobby().people[1].earth) < 0.1, 4), "which both see")
+	await all_at("dug out", 2)
+	if who == 1: # goes home
+		goes()
+		return
+	check(await until(func() -> bool: return lobby().friends().is_empty() and lobby().plots.size() == 1, 12), "TWO leaves, and the grave falls in")
+	check(lobby().is_open() and a.wave == 0, "ONE waits for friends again")
+	lobby().stands(false)
+	await wait(1.0)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = a.get_viewport().get_visible_rect().size * Vector2(0.5, 0.05)
+	root.push_input(click, true)
+	check(await until(func() -> bool: return a.playing, 2), "alone one click begins the climb, as ever")
+	check(await until(func() -> bool: return a.wave == 1, 15), "and the first floor begins")
+	await wait(1.0)
+	FileAccess.open(notes + "/0.at.the climb", FileAccess.WRITE).close()
+	check(await until(func() -> bool: return a.coop.mates.size() == 1 and not a.coop.mates.values()[0].away, 40), "the late friend comes up")
+
+# The host leaves the cemetery, and the friends read why.
+func deserted() -> void:
+	await in_order([0, 1])
+	await enter_menu()
+	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 1, 15), "both lie in the cemetery")
+	lobby().stands(true)
+	await all_at("both stand")
+	await wait(1.5)
+	if who == 0:
+		a.coop.end()
+		check(await until(func() -> bool: return lobby() == null, 8), "the host is alone in the grave again")
+		return
+	check(await until(func() -> bool: return a.coop == null, 5) and a.hud.joins() == "THE HOST HAS LEFT", "the friend reads why the friend is alone (%s)" % a.hud.joins())
+	check(await until(func() -> bool: return lobby() == null and a.hud.grave.how == "menu" and a.get_tree().paused, 8), "and lies in the menu as before")
+	a.playing = true
+	check(await until(func() -> bool: return a.wave == 1, 15), "one click, and the climb begins alone")
+
+# Two players leave the graves, each on a rope of the helicopter (arrival.gd).
 func flown() -> void:
 	await in_order([0, 1])
 	a = await new_game()
@@ -527,7 +671,7 @@ func flown() -> void:
 	a.add_child(eyes)
 	await until(func() -> bool: return s.t > s.ROOF - 1, 40)
 	eyes.queue_free()
-	check(hands.size() > 100 and hands.min() > s.APART - 0.6 and hands.max() < s.APART + 0.6, "the friend hangs right over or under the player all the way (%d frames, from %.2f to %.2f m from hand to hand)" % [hands.size(), hands.min() if hands else 0.0, hands.max() if hands else 0.0])
+	check(hands.size() > 100 and hands.min() > 1.3 and hands.max() < 2.7, "the friend hangs right beside the player all the way (%d frames, from %.2f to %.2f m from hand to hand)" % [hands.size(), hands.min() if hands else 0.0, hands.max() if hands else 0.0])
 	check(a.wave == 0, "the first floor waits for everybody")
 	if who == 1: # one player lets go long before the other player
 		await until(func() -> bool: return s.t > s.ROOF, 10)
@@ -536,7 +680,7 @@ func flown() -> void:
 		Input.action_release("use")
 		check(s.stage == "waits" and s.t < s.OFF, "a player lets go, and the helicopter waits for the friend")
 	check(await until(func() -> bool: return s.t > s.LEAVES - 0.4, 40), "to the roof")
-	check(p.gun.visible and not p.weapon().has("away") and p.is_on_floor() and b.global_position.distance_to(p.position) < 6 and b.guns[0].visible, "both stand on the roof with a pistol (%s and %s)" % [p.position, b.global_position])
+	check(p.gun.visible and not p.weapon().has("away") and p.is_on_floor() and b.global_position.distance_to(p.position) < 3 and b.guns[0].visible, "both stand on the roof with a pistol (%s and %s, around %s)" % [p.position, b.global_position, s.spot])
 	check(await until(func() -> bool: return a.wave == 1, 20), "then the first floor begins")
 	check(await until(func() -> bool: return a.arrival == null, 30), "and the helicopter is gone")
 

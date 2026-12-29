@@ -748,14 +748,15 @@ func hold(what: String) -> void:
 
 # --- What the friend's body is made of ---
 
-func painted(name: String) -> ArrayMesh:
+# from, to: only the rows of blocks from there to there, counted from the bottom, because a cap can fly off (sitter.gd).
+func painted(name: String, from := 0, to := 99) -> ArrayMesh:
 	var d: Vector3i = BLOCKS[name]
 	var piece := {size = Limbs.SHADE[name], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([name, who])
 	for i in d.x * d.y * d.z:
 		var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
-		var color: Variant = call("paint_" + name, c, d)
+		var color: Variant = call("paint_" + name, c, d) if c.y >= from and c.y <= to else null
 		piece.solid.append(int(color != null))
 		piece.paint.append(color * Color(Color.WHITE * rng.randf_range(0.84, 1.12), 1) if color != null else Color.BLACK)
 	return Gore.mesh_of(Gore.arrays(Gore.snapshot(piece, piece.solid)))

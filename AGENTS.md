@@ -56,9 +56,9 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | Build the Mac app, 8 seconds | `scripts/build.sh` |
 | Does every script parse? | `docker run --rm -v "$PWD":/game godot-arm --check-only --script game/arena.gd`, never `--quit-after` |
 | Up to six suites, 10 to 60 seconds | `SUITES="guns aims fits" scripts/test.sh 2>&1 \| grep -E "^FAIL\|ONCE\|TOOK\|ERROR\|PASSED"` |
-| Everything, 3 minutes on GitHub | commit, then `scripts/try.sh`, or `scripts/try.sh edge carry` for some suites ([tests](notes/tests.md)) |
+| Everything, 3 minutes on GitHub | commit, then `scripts/try.sh`, or `scripts/try.sh edge carry` for some suites |
 | What is broken on `main`? | `node scripts/report.mjs` |
-| See the change | `node test/film.mjs scene.gd`, then look at `reference/film.png` ([measuring](notes/measuring.md)) |
+| See the change | `node test/film.mjs scene.gd`, then look at `reference/film.png` |
 | Frame rate before and after | `test/moments.gd` with `AT=<commit>` ([measuring](notes/measuring.md)) |
 | Try something in the game | the console, `help` lists everything: `-- "--cmd=god;floor 3;give grav 2"` |
 
@@ -173,14 +173,15 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **trials**: things to try. `trials` `trial_page`
 - **report**: `report` `diary`
 - **together**: what friends must see. `coop` `mate`
+- **lobby**: `lobby` `plot` `sitter` `pelt` `tower_sign` `epitaph` `wakers` `clinger`
 - **host**: joining. `net` `host` `door`
 - **meeting**: `meet` `wire`
 - **tower**: a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`
 
 **Tools**
-- **tests**: suites, new tests
-- **measuring**: pictures, frame rates
-- **sound-tests**: Codex
+- **tests**: suites
+- **measuring**: pictures, speed
+- **sound-tests**
 - **hosting**: the builds
 - **releases**:
 - **stores**:

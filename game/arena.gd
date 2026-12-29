@@ -70,6 +70,7 @@ const Clings := preload("res://game/clings.gd")
 const Horde := preload("res://game/horde.gd")
 const Album := preload("res://game/album.gd")
 const Arrival := preload("res://game/arrival.gd")
+const Epitaph := preload("res://game/epitaph.gd")
 const Warmup := preload("res://game/warmup.gd")
 const Sounds := preload("res://game/sounds.gd")
 const Builder := preload("res://game/builder.gd")
@@ -253,6 +254,7 @@ static var goes_on := false # the next game starts at once, without the menu
 func _ready() -> void:
 	Warmup.hides(self)
 	Sfx.start()
+	Epitaph.begins()
 	process_mode = PROCESS_MODE_ALWAYS
 	playing = goes_on # after dying and starting again
 	goes_on = false
@@ -742,7 +744,9 @@ func _process(delta: float) -> void:
 	if yard.market:
 		yard.set_up_stand()
 	var paused := need_mouse and not playing
+	var gathers: bool = hud.grave != null and hud.grave.lobby != null and hud.grave.lobby.is_here() # the world goes on for friends who wait for each other
 	var free := paused or hud.asks() or over and hud.grave != null and hud.grave.is_ready() # a dead player can use everything in the grave, too
+	free = free and not (gathers and hud.grave.lobby.looks_about() and not hud.asks() and not hud.console.visible)
 	if need_mouse and has_mouse() == free:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if free else Input.MOUSE_MODE_CAPTURED
 	var busy: bool = paused or hud.console.visible or hud.asks()
@@ -751,7 +755,7 @@ func _process(delta: float) -> void:
 	if haunt:
 		haunt.run(delta)
 	player.listen(not busy)
-	get_tree().paused = busy if not coop else busy and coop.alone() or coop.frozen() # nobody stops the game for the others
+	get_tree().paused = not gathers if busy and (not coop or coop.alone()) else coop != null and coop.frozen() # nobody stops the game for the others
 	lean.show(delta)
 	hud.refresh(self, paused)
 	if over: # what being badly hurt did to your eyes and ears is over too, or you'd see your grave like that (the user)
@@ -813,6 +817,8 @@ func _physics_process(delta: float) -> void:
 			enter_next()
 		return
 	if arrival and arrival.holds(): # the players are still on the way up
+		return
+	if hud.grave and hud.grave.lobby and hud.grave.lobby.is_here(): # or gather in the cemetery
 		return
 	if coop and not coop.leads():
 		return
@@ -1527,6 +1533,7 @@ func enemy_died(e: Enemy) -> void:
 		if not city.kaboom.sweeping() and Time.get_ticks_msec() - heard.get("knell", -1000) > 100:
 			play("knell", null, 0.73 if e.boss else 1.0)
 		player.smith.killed(e)
+		Epitaph.kills(self, e)
 	var bodies := get_tree().get_nodes_in_group("bodies")
 	if bodies.size() > (BODIES if not crane or not crane.keeps() else BODIES * 3 / 2) and bodies[0].parts and not city.kaboom.sweeping(): # bodies with parts are still flying
 		Deaths.rot_away(bodies[0])
@@ -1563,6 +1570,7 @@ func kaboom(from: Variant = null) -> void:
 
 func game_over() -> void:
 	over = true
+	Epitaph.ends(self)
 	bounce.all_shine() # the player's eyes fly through the building
 	album.ends()
 	Sfx.vacuum()
