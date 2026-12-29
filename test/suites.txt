@@ -16,5 +16,5 @@ Friends in tides and bells: coop:tides coop:called coop:bells rush:bell coop:ban
 Friends see the same: coop:storm coop:shows coop:walls coop:chiefs coop:haunted coop:leftovers coop:unfound
 Friends go down: coop:down coop:heirs coop:fallen coop:owed coop:hangs
 Friends join late: coop:join coop:gathers coop:parts coop:deserted coop:picks coop:flown coop:late coop:amid coop:amid2 coop:amid3 coop:alone coop:hosts check:routers
-Friends fight together: coop:climb coop:fight coop:kinds coop:wings coop:faces coop:restless
+Friends fight together: coop:climb coop:fight coop:kinds coop:wings coop:faces coop:restless coop:latecomer
 Friends grab and throw: coop:grip coop:reach coop:lifts coop:over coop:brings coop:raised

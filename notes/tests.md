@@ -35,7 +35,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **`SCRIPT ERROR` fails at once:** the tests go on after the error, but the real app may crash there.
 - **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker. The log also says after which check, and in which line (`GDScript backtrace`).
 - **Leak lines at the end:** a node was made and never added to the scene, or a test quit without freeing the game. `free` every such node.
-- **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) is Godot's mixer, not the test: the mixer reads where a sound goes while the target is being freed. Run the suite again.
+- **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) is Godot's mixer, not the test: the mixer reads where a sound goes while the target is being freed. Run again.
 
 ## Write a test
 
@@ -95,7 +95,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
-| `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless` | `test_coop.gd` | Helicopter. The lobby |
+| `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `test_coop.gd` | Helicopter. The lobby |
 | `alone`, `hosts` | `test_coop.gd` | Separate games through a slow line see the same. Strangers, too many players, another version, nonsense, a host who leaves |
 | `routers` | `routers.sh`, `routers.gd` | Two games find each other through friendly and strict routers ([meeting](meeting.md)) |
 

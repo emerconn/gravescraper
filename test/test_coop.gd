@@ -799,6 +799,42 @@ func restless() -> void:
 	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene.is_node_ready() and current_scene.playing and current_scene.wave == 1, 25), "one click, and each climbs alone")
 	a = current_scene
 
+# A friend who comes while the helicopter is on the way for the others, goes, and comes again.
+func latecomer() -> void:
+	delay = 0.15
+	bad_line = true
+	if who == 2:
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/0.wakes"), 60)
+		for again in 2:
+			await enter_menu()
+			check(await until(func() -> bool: return lobby() == null or not lobby().is_open(), 6), "no bell to ring for a friend who comes that late (%d)" % again)
+			a.playing = true
+			check(await until(func() -> bool: return a.hud.grave == null or a.hud.grave.how == "", 6), "one click, and the friend leaves the grave (%d, %s)" % [again, a.arrival.stage if a.arrival else "no helicopter"])
+			check(await until(func() -> bool: return a.wave == 1 and a.coop.mates.size() == 2 and not a.player.dragged and absf(a.player.position.y - a.floor_y(1)) < 1.5 and a.player.camera.is_current(), 40), "and stands on the roof with both friends (%d)" % again)
+			await wait(1.0)
+			FileAccess.open(notes + "/2.came%d" % again, FileAccess.WRITE).close()
+			if again == 0:
+				goes()
+				await wait(1.0)
+				a.free()
+				a = null
+				await process_frame
+				Coop.Net.join(code)
+		return
+	await in_order([0, 1])
+	await enter_menu()
+	a.Arrival.seen = false
+	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 1, 15), "both lie in the cemetery")
+	lobby().stands(true)
+	await all_at("both stand", 2)
+	lobby().pulls()
+	check(await until(func() -> bool: return lobby() == null or lobby().wakes >= 0, 8), "both bells ring")
+	FileAccess.open(notes + "/%d.wakes" % who, FileAccess.WRITE).close()
+	check(await until(func() -> bool: return a.wave == 1, 45), "the helicopter brings both up")
+	check(await until(func() -> bool: return FileAccess.file_exists(notes + "/2.came0"), 40), "the late friend comes")
+	check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "goes")
+	check(await until(func() -> bool: return FileAccess.file_exists(notes + "/2.came1") and a.arrival == null, 60), "and comes again, and no second helicopter comes")
+
 # The host leaves the cemetery, and the friends read why.
 func deserted() -> void:
 	await in_order([0, 1])
