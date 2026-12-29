@@ -7,6 +7,13 @@ extends RefCounted
 
 const ALL := [
 	[0, "TODAY", "Crush the can", "god;money 90000;floor 2;clear;wait 4;go soda", 0, "F at the soda machine. After the last gulp both gloves crush the can, and the left hand tosses the flat can. A shot or V cuts that short. Long enough, or too long?"],
+	[0, "TODAY", "The helicopter flies for real", "arrive", 93745, "Touch nothing. The letters fall behind the stone, the helicopter circles the tower and leans into every turn, and the soldier looks at you. Does the light look real?"],
+	[0, "TODAY", "Blood in the mist", "god;ammo;give pistol 2;floor 4;spawn walker 9", 93745, "Kill near and far. Far blood fades into the mist like the walls, and blood in a shadow is dark. Is the blood part of the world now?"],
+	[0, "TODAY", "Blood on the Gravekeeper", "god;ammo;give pistol 2;floor 5", 93745, "Shoot the boss all over, also when the boss is dead. No blood in the air around the boss."],
+	[0, "TODAY", "Hands over the wall", "god;ammo;give rifle 1;floor 2;wait 3;tide", 0, "Look at the parapet when everything goes quiet. The arms come up over the wall, slam down and haul. Do the arms look like real arms?"],
+	[0, "TODAY", "Let go over the drill", "floor 3;calm;wait 1;go valve", 5, "Jump over the edge of the shaft with the drill, hang there, and press C. The shaft has no bottom. Frightening enough?"],
+	[0, "TODAY", "The chains of the crane", "god;ammo;give rifle 2;floor 7", 93745, "On the way out all chains are gray. Two chains turn orange when hits begin to count. Look up all the time: no cloud ever hides the chains."],
+	[0, "TODAY", "Friends from the staff", "god;ammo;give pistol 1;floor 3;calm;arm necromancer;spawn walker 9", 0, "V lifts the staff. The three friends are weaker now. Shoot one of the three: wounds and blood, and twice as many shots as for an enemy. Too weak?"],
 	[84, "TODAY", "The fallen skyscraper", "god;ammo;give rifle;give sawed 1;bridge", 2480, "Look at the tower next door. Hold the bridge for 90 seconds, or run in and shoot the three burning gas pipes. Then get out of there."],
 	[84, "TODAY", "Ride the brute", "god;ammo;give revolver;floor 1;calm;go 9 14 0;spawn walker 14;wait 3;saddle", 0, "F climbs up. A and D pull the ears, W runs, V hits the skull, C ducks the hand. Run over the crowd, through walls, and jump off with SPACE before the edge."],
 	[84, "TODAY", "The floor breaks away", "god;ammo;floor 13;give smg 1;spawn walker 7;spawn runner 3;wait 2;freefall", 0, "The floor cracks, and five seconds later everybody falls. WASD steers, V kicks a zombie off, F and SPACE use the slabs. Get something under your boots before the roof comes."],
