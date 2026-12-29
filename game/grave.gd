@@ -952,6 +952,9 @@ func clear_eyes(delta: float) -> void:
 		arena.city.apply() # which doesn't run while the game stands still
 	if within:
 		arena.air.ambient_light_energy = GLOOM
+		var film: ImageTexture3D = arena.city.film.stock[arena.city.Film.YOURS] # comes from another thread, sometimes after the player has lain down, and new with every other brightness
+		if arena.air.adjustment_color_correction != film:
+			arena.air.adjustment_color_correction = film
 		for what: String in ["saturation", "contrast", "brightness"]:
 			arena.air.set("adjustment_" + what, 1.0)
 

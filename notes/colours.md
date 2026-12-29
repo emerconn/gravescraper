@@ -21,6 +21,7 @@ After the renderer's own film look (AgX) a table for each theme decides what bec
 - **The two colours of a theme** are `lamp` and `shade` in `floors.gd`. `apply` in `city.gd` tones the air, the moon and the haze with `shade`, which does most of the work.
 - **From floor to floor** (`turn_to` in `film.gd`, `look_about` in `city.gd`): one table slides to the next while the player climbs the stairs. Only the stairs count (`goes_up` in `arena.gd`), never the height: a walkway of a rig is as high as the middle of the stairs, and the whole picture would get the colours of the next floor.
 - **Without a theme** (`YOURS`): the player's grave, and the morning after the way down.
+- **The menu asks for the grave's table in every frame** (`clear_eyes` in `grave.gd`), because `apply` in `city.gd` doesn't run there and tables come from another thread. When the user switched to another app while the game loaded, the menu kept the empty first table of two steps: everything dark was black, and everything bright burnt out (2026-12-29). Loading waits for the grave's table, too (`warmup.gd`).
 - **Lightning** has a separate table (`STARK`, [lightning](lightning.md)).
 - **Always on**: glow, adjustments and a table, or everything compiles again. Exposure stays 1 (but for the flash of a KABOOM), because materials that read the screen would get the exposure twice.
 

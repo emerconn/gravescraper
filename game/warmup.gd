@@ -285,6 +285,12 @@ func _ready() -> void:
 	letters.queue_free()
 	if arena.hud.grave:
 		arena.hud.grave.lamp.show()
+	for i in 300: # the grave's colours come from another thread, and with the empty table everything dark is black and everything bright burns out
+		if arena.city.Film.YOURS in arena.city.film.tables:
+			break
+		await get_tree().process_frame
+		if not is_inside_tree(): # the next game has begun already
+			return
 	arena.loaded = true
 	if arena.climbs_again: # the player has clicked CLIMB AGAIN, and lies there still
 		arena.climbs_again = false

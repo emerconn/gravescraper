@@ -102,6 +102,13 @@ func every_page() -> void:
 	a.hud.lie_down()
 	var g = a.hud.grave
 	g.open("pause")
+	# The grave's colours come from another thread, and came too late when the player switched to another app while the game loaded: everything dark was black (the user, 2026-12-29)
+	var film = a.city.film
+	var late := ImageTexture3D.new()
+	late.create(Image.FORMAT_RGBAH, film.N, film.N, film.N, false, film.tables[film.YOURS][0])
+	film.stock[film.YOURS] = late
+	g.clear_eyes(0.016)
+	check(g.is_in() and a.air.adjustment_color_correction == late, "the menu takes the grave's colours as soon as the colours are ready %s" % [[g.is_in(), g.how]])
 	await frames(4)
 	g.react(0.016)
 	check(g.pages.page == "MENU" and g.spots.any(func(s: Dictionary) -> bool: return g.pages.has(s) and s.name.text == "QUIT"), "the menu opens on the first page")
