@@ -295,9 +295,9 @@ func coffins() -> void:
 		b.tears()
 		await frames(90)
 		if inside:
-			check(p.suit == c and absf(p.position.y - b.global_position.y) < 1.5 and not b.is_on_bridge(c.position), "and stands on the floor when the bridge is gone, coffin and all (%s)" % b.seen(p.position))
-			c.go_off()
-			await frames(200)
+			check(p.suit == c and c.over.falls(), "and falls with the bridge, coffin and all")
+			c.over.stops()
+			await frames(30)
 		else:
 			await frames(120)
 			check(not is_instance_valid(c) or c.position.y < b.global_position.y - 1, "an empty coffin falls along")

@@ -303,7 +303,7 @@ func plays(delta: float) -> void:
 	hears()
 	keeps_out(delta)
 	var me: CharacterBody3D = arena.player
-	if me.edge.how == "" and is_on_bridge(me.position) and seen(me.position).y < -1.5: # through a hole in the floor
+	if me.edge.how == "" and not me.suit and is_on_bridge(me.position) and seen(me.position).y < -1.5: # through a hole in the floor
 		drops(me)
 	if arena.city.kaboom.sweeping():
 		if flees < 0:
@@ -480,7 +480,7 @@ func tears() -> void:
 				e.shove(Vector3.DOWN * 3 + out * randf_range(0, 2))
 	for coffin in arena.get_tree().get_nodes_in_group("drones"): # an iron coffin without the player
 		if coffin is Arena.Player.Kit.Mech and coffin.mood == "open" and is_on_bridge(coffin.position):
-			coffin.create_tween().tween_property(coffin, "position:y", coffin.position.y - 60, 3.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			coffin.over.goes(rim(coffin.position), Vector3.DOWN * 2)
 	look.tears()
 	arena.play("floor_rips", middle(), 0.5, 7)
 	arena.play("slab_slam", middle() + out * 4, 0.5, 7)
@@ -495,20 +495,24 @@ func is_on_bridge(at: Vector3) -> bool:
 	var p := seen(at)
 	return p.z > 0.4 and p.z < LONG + 4 and absf(p.x) < HALF + 1 and p.y > -4 and p.y < 6
 
-# The player falls with the bridge, out there where nothing is to hold on to. The rest is an ordinary fall (last.gd), and the zipline hook helps.
+# The edge of the floor nearest to that place on the bridge, as `find` in edge.gd says what an edge is like.
+func rim(at: Vector3) -> Dictionary:
+	var foot := middle() + across * clampf((at - middle()).dot(across), -HALF + 0.6, HALF - 0.6)
+	return {foot = foot, high = 0.0, deep = 0.0, pane = -1, off = out, side = site.way, no = 0, cell = arena.cell_of(foot - out)}
+
+# The player falls with the bridge, out there where nothing is to hold on to. The rest is an ordinary fall (last.gd, and overboard.gd in the iron coffin), and the zipline hook helps.
 func drops(me: CharacterBody3D) -> void:
-	if me.suit or me.down: # four tons of coffin, or a player on the back, slide down onto the floor with the last jolt
-		me.position = middle() - out * 2.2 + across * clampf((me.position - middle()).dot(across), -HALF + 1, HALF - 1) + Vector3.UP * 0.05
-		if me.suit:
-			me.suit.position = me.position
-			me.suit.stand_feet(me.position)
+	var e := rim(me.position)
+	if me.suit:
+		me.suit.over.goes(e, Vector3.DOWN * 2)
 		return
-	var foot := middle() + across * clampf((me.position - middle()).dot(across), -HALF + 0.6, HALF - 0.6)
-	me.position.y = foot.y + 0.02
-	if me.edge.goes({foot = foot, high = 0.0, deep = 0.0, pane = -1, off = out, side = site.way, no = 0, cell = arena.cell_of(foot - out)}, "bridge"):
+	me.position.y = e.foot.y + 0.02
+	if me.down: # a player on the back slides down onto the floor with the last jolt
+		me.position = e.foot - out * 2.2 + Vector3.UP * 0.05
+	elif me.edge.goes(e, "bridge"):
 		me.edge.lets_go()
 	else: # both hands are busy
-		me.position = foot - out * 1.5
+		me.position = e.foot - out * 1.5
 
 # --- What the player is told ---
 

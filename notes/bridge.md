@@ -52,7 +52,7 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 
 ## The end
 
-- **`gives`** begins the last seven seconds: after 90 seconds, three pipes, or the wave of a KABOOM. **`tears`** takes away solid bodies and cells, puts a fence across the gap, throws down everybody on the bridge and ends the job.
+- **`gives`** begins the last seven seconds: after 90 seconds, three pipes, or the wave of a KABOOM. **`tears`** takes away solid bodies and cells, puts a fence across the gap, throws down everybody on the bridge and ends the job. An iron coffin on the bridge falls as over any edge (`over.goes` in `overboard.gd`), with and without the player.
 - **The next floor waits** until the tower is down (`is_down`), also after `clear` in the console (`clears`).
 - **Only the stump stays** in the city for the rest of the run, also for a friend who joins later (`was_here`). When the player leaves the floor in the middle, the tower stands again until the player is back.
 - **What the bridge costs** (2026-12-29): 0.06 ms of script a step during the fall, up to 0.17 ms in the fight, without the enemies. Frame rates are not measured yet.
