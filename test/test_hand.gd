@@ -212,6 +212,7 @@ func pairs(a, p) -> void:
 			if p.holds.take("slope", Holder.new()):
 				p.dragged = Vector3(0, -3, 2),
 		ankle = func() -> void: p.holds.take("ankle", Holder.new()),
+		gullet = func() -> void: p.holds.take("gullet", Holder.new()),
 		claw = func() -> void: p.holds.take("claw", Holder.new()),
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
@@ -262,7 +263,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "collar", "sleeve", "edge", "wrist", "slope", "ankle", "claw", "bench", "airborne"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "collar", "sleeve", "edge", "wrist", "slope", "ankle", "claw", "gullet", "bench", "airborne"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

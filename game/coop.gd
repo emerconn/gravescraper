@@ -962,6 +962,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"heat": hear_heat(v)
 		"blaze": hear_blaze(v)
 		"fell", "torn": hear_fell(what, v)
+		"worm": arena.worm.hear(from, v)
 		"lean", "chain", "chain_goes", "rail", "loosens", "crane_home": hear_crane(what, v)
 		"hangs": hear_hangs(from, v)
 		"wrist": hear_wrist(from, v)
@@ -2057,7 +2058,7 @@ func state() -> Dictionary:
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else -1.0, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
-		rush = arena.rush.state(), above = arena.rush.above.state(),
+		worm = arena.worm.state(), rush = arena.rush.state(), above = arena.rush.above.state(),
 		wrecked = arena.holes.all_broken(), up_there = arena.up_there("holes", "all_broken") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], broke = arena.freefall.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How a zombie comes in, where, and which way is out (rush.gd).
@@ -2185,6 +2186,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.city.bolt.smashed_before(s.smashed)
 	if s.get("rush") is Dictionary:
 		arena.rush.hear_state(s.rush)
+		arena.worm.hear_state(s.get("worm"))
 	var then := kept.filter(func(k: Array) -> bool: return k[0] != from) # what the friend said before the state is in the state
 	kept = []
 	for k: Array in then:

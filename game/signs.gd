@@ -29,6 +29,7 @@ const TAGS := {
 	belt = NICE, # your axe is in there
 	arm = NICE, # a brute's arm, that the player could put on. Not in a fight: the player can't shoot meanwhile, and any blow stops the putting on
 	chain = NICE, # of the crane
+	worm = NICE, # a tunnel of the worm, down or up
 	climbers = NICE, # an enemy hangs on the wall under the player
 	bell = NICE,
 	kick = NICE, # the gravity gun
@@ -59,6 +60,8 @@ const TEACHES := {
 	"Beat enemies with this arm": [8, 4.0],
 	"Shove the enemy over the edge": [5, 2.5],
 	"One more push": [4, 2.5],
+	"Jump in, and slide down to the floor below": [3, 3.5],
+	"Go in, and climb up to the next floor": [3, 3.5],
 	"RUN AT THE DOOR, OR SHOOT THE HAND": [4, 5.0],
 	"Over the edge, and hang there by one hand": [4, 4.0],
 	"Look over the edge: something hangs there": [4, 6.0],
@@ -258,6 +261,7 @@ func tag_over() -> Array: return line(me.edge.offers())
 func tag_kick() -> Array: return line(me.flight.tag())
 func tag_shove() -> Array: return line(arena.Enemy.Brink.prompt(me))
 func tag_door() -> Array: return line(arena.haunt.prompt()) if arena.haunt else []
+func tag_worm() -> Array: return line(arena.worm.prompt())
 func tag_chain() -> Array: return line(arena.crane.prompt()) if arena.crane else []
 func tag_climbers() -> Array: return line(arena.debt.prompt()) if not has_you() else []
 func tag_boot() -> Array: return line(arena.rest.prompt())

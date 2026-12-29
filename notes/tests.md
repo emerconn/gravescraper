@@ -64,8 +64,9 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `guns`, `aims`, `fits`, `bow` | `test_fps.gd` | Every gun at every level. Blades, sights, where shots go, gravity gun. Attachments. The chain of the bow |
 | `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
-| `kaboom`, `topple` | `test_fps.gd` | What the KABOOM does to everyone. The skyscraper that falls |
+| `kaboom`, `topple` | `test_fps.gd` | The KABOOM. The skyscraper falls |
 | `freefall` to `freefall3` | `test_freefall.gd` | Free fall |
+| `worm`, `throat`, `burst`, `meal` | `test_worm.gd` | The worm |
 | `bot` | `test_fps.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Hanging from the edge. The hook. The coffin falls off |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
@@ -76,7 +77,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun. The heap finds the player on real floors |
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |
-| `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter that a run begins with |
+| `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2` | `test_bridge.gd` | The fallen skyscraper |
@@ -86,15 +87,15 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Known floors |
 | `tower` | `test_tower.gd` | A phone plays against the player |
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar. Work on other threads. No enemy gets lost |
-| `trials` to `trials3` | `test_trials.gd` | Every thing to try starts and is there, a third in each ([trials](trials.md)) |
-| `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Every setting and menu page |
+| `trials` to `trials3` | `test_trials.gd` | Every thing to try starts ([trials](trials.md)) |
+| `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
 | `chaos`, `seams` | `test_chaos.gd` | A bot and the console do everything at once. What `chaos` found |
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
 | `storm`, `amid3` | `test_coop.gd` | Three break everything at once over a bad line. A friend joins amid lightning and holes |
 | `hoisted`, `plunge`, `tides`, `called`, `bridges` | `test_coop.gd` | The crane, tides, bell and bridge, the same for all |
-| `grip`, `reach`, `raised`, `lifts`, `rides` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, or on a brute |
+| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |

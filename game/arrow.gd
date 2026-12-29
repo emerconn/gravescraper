@@ -123,6 +123,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if found.wall:
 		arena.play("shaft", found.end, 0.84 if bolt else 1.0, 2)
+		if not from_friend and arena.worm.shot(found.what, found.end, stats.damage, dir): # the arrow is eaten
+			queue_free()
+			return
 		if not from_friend:
 			arena.burst(found.end, Color("c9b48a"), 6)
 			arena.wears_down(found.what, found.end, stats.damage)

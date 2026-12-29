@@ -7,6 +7,7 @@ const Enemy := preload("res://game/enemy.gd")
 const Hud := preload("res://game/hud.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
+const Worm := preload("res://game/worm.gd")
 const Shop := preload("res://game/shop.gd")
 const Perks := preload("res://game/perks.gd")
 const Guns := preload("res://game/guns.gd")
@@ -251,6 +252,7 @@ var blade := Vector3.ZERO # and which way the shot or blade went, if the shot or
 var flock := Flock.new() # every crow
 var debt := Debt.new() # the enemies the player threw off, who climb back up
 var stage := Stage.new(self) # which part of a fight comes next
+var worm := Worm.new() # which eats through the floors (worm.gd)
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
 static var goes_on := false # the next game starts at once, without the menu,
@@ -305,6 +307,8 @@ func _ready() -> void:
 	game.add_child(flock)
 	debt.arena = self
 	game.add_child(debt)
+	worm.arena = self
+	game.add_child(worm)
 	carriers.arena = self
 	game.add_child(carriers)
 	rush.arena = self
@@ -378,6 +382,8 @@ func _exit_tree() -> void:
 # A shot of a machine ends in a wall: the shot does what a shot from the player's hands does. chain: whether the shot may also wear down a chain of the crane.
 # Only what the player aims may do that, or a stray shot of a drone drops a corner of the floor. wall: how much harder than a gun's bullet the shot is on walls.
 func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false, wall := 1.0) -> void:
+	if worm.shot(shot.what, shot.end, damage, dir):
+		return
 	holes.bullet(shot.end + dir * 0.04, Holes.bite(damage) * wall, dir)
 	wears(shot, {damage = damage}, dir)
 	if chain:
@@ -929,6 +935,7 @@ func given() -> void:
 		crane.begin()
 	Mast.looks_ahead(self)
 	debt.begin()
+	worm.begin()
 
 # Whether the fight is over. On the floor that hangs from a crane the fight is over a while before there's another floor over the player, and on a floor the player fell
 # to, the stairs may be there while the enemies aren't done with the player yet (last.gd).
@@ -1160,6 +1167,7 @@ func settle_in(floor_number: int) -> void:
 	blaze.moves_in()
 	horde.ends()
 	freefall.moves_in()
+	worm.stops()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")
@@ -1440,6 +1448,8 @@ func spawn_enemy(kind := "") -> void:
 		e.ground = edge[0].y
 		e.lands_at = edge[0]
 		e.vaults = edge[1]
+		if Worm.Tunnel.is_rim(self, edge[0], edge[1]): # out of a tunnel of the worm, where no parapet stands
+			e.lip = 0.05
 		if out_there and e.vaults.dot(player.ledge.where().out) > 0.5:
 			debt.starts_below(e)
 	if how:
@@ -1645,6 +1655,7 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 		haunt.blasted(at, reach)
 	debt.blast(at, reach)
 	carriers.blasted(at, reach, damage)
+	worm.blasted(at, reach, damage)
 	if damage >= 50:
 		shakes(at, reach)
 	if rush.bell and not rush.deafens and rush.bell.middle().distance_to(at) < reach and damage >= 50:

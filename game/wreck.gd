@@ -17,6 +17,7 @@ static func again(arena: Node3D, all: Array) -> void:
 			match w[0]:
 				"gap": gap(arena, w[1], w[2], false)
 				"pit": pit(arena, w[1], w[2])
+				"worm": arena.Worm.Tunnel.mouth(arena, w[1])
 				"hole":
 					var lump := hole(arena, w[1])
 					if lump:
@@ -55,11 +56,8 @@ static func can_tear(arena: Node3D, c: Vector2i) -> bool:
 	return arena.player.position.distance_to(at) > 3.0 and (not arena.coop or arena.coop.mates.values().all(func(m: Node3D) -> bool: return m.global_position.distance_to(at) > 3.0)) \
 		and arena.get_tree().get_nodes_in_group("shops").all(func(s: Node3D) -> bool: return s.global_position.distance_to(at) > 3.0)
 
-# Tears a cell out of the floor, and returns the lump. What's left is a hole the player can see down, and throw enemies into.
-static func hole(arena: Node3D, at: Vector3) -> Node3D:
-	var c: Vector2i = arena.cell_of(at)
-	if arena.map.get(c) != ".":
-		return null
+# Takes a cell out of the slab, and lays the rest of the slab anew around the cell. Returns what the floor there is made of, or null if there is no slab.
+static func cut(arena: Node3D, c: Vector2i) -> Material:
 	var middle: Vector3 = arena.cell_center(c.x, c.y)
 	for shape: CollisionShape3D in shapes(arena):
 		var size: Vector3 = shape.shape.size
@@ -74,7 +72,6 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 				break
 		if not look:
 			return null
-		list(arena).append(["hole", at, 1.0])
 		shape.disabled = true
 		var whole := Rect2(shape.position.x - size.x / 2, shape.position.z - size.z / 2, size.x, size.z)
 		var out := Rect2(middle.x - Arena.CELL / 2, middle.z - Arena.CELL / 2, Arena.CELL, Arena.CELL)
@@ -84,6 +81,16 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 				arena.builder.slab(patches(arena), r, look)
 		arena.map[c] = " "
 		arena.grid.set_point_solid(c)
+		return look
+	return null
+
+# Tears a cell out of the floor, and returns the lump. What's left is a hole the player can see down, and throw enemies into.
+static func hole(arena: Node3D, at: Vector3) -> Node3D:
+	var c: Vector2i = arena.cell_of(at)
+	var look: Material = cut(arena, c) if arena.map.get(c) == "." else null
+	if look:
+		var middle: Vector3 = arena.cell_center(c.x, c.y)
+		list(arena).append(["hole", at, 1.0])
 		arena.box(patches(arena), middle + Vector3.UP * Arena.FLOOR_H / 2, Vector3(Arena.CELL, Arena.FLOOR_H, Arena.CELL), null, Arena.FENCE)
 		var stone := rubble_look(arena)
 		var all := [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
@@ -226,6 +233,9 @@ static func clear_away(arena: Node3D, at: Vector3, reach: float, axis: int) -> v
 			var off: Vector3 = n.position - at
 			if absf(off[axis]) < reach and absf(off[2 - axis]) < 1.1 and off.y < 3:
 				n.queue_free()
+				if n is OmniLight3D: # and no tide puts that lamp out any more
+					arena.rush.lamps = arena.rush.lamps.filter(func(l: Dictionary) -> bool: return not is_same(l.get("light"), n))
+					arena.rush.held.erase(n)
 
 static func dust(arena: Node3D, at: Vector3, much: float) -> void:
 	var stone := rubble_look(arena)

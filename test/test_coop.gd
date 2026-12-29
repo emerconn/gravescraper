@@ -4518,9 +4518,23 @@ func amid3() -> void:
 			var part: String = a.Guns.Extras.Sets.of("rifle")[0]
 			a.player.loadout.add_extra(part)
 			await wait(0.5)],
+		["the tunnels of the worm", with_room(6), func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			a.worm.calls()
+			await until(func() -> bool: return a.worm.mood == "goes", 15)
+			await until(func() -> bool: return a.worm.mood == "", 25)
+			if a.player.edge.how:
+				a.player.edge.ends()
+			check(a.Worm.Tunnel.mouths(a).size() > 0, "the worm has left holes")],
 	])
 
 # An ordinary floor, from this one on.
+# The first floor from there on that a worm could have.
+func with_room(n: int) -> int:
+	while not load("res://game/worm.gd").may_have(1, n):
+		n += 1
+	return n
+
 func plain(n: int) -> int:
 	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) == "crane":
 		n += 1
@@ -4650,7 +4664,7 @@ func whole_game() -> Dictionary:
 	var c = a.coop
 	var tags: Array = c.roll.keys()
 	tags.sort()
-	var broken: Array = a.holes.gone.keys()
+	var broken: Array = a.holes.gone.keys().filter(func(c: Vector2i) -> bool: return a.holes.kind(c) != "") # of a wall that is down only one player knows which blocks went first
 	broken.sort()
 	var burnt: Array = a.blaze.black.keys()
 	burnt.sort()
@@ -4672,6 +4686,79 @@ func whole_game() -> Dictionary:
 		wrecked = broken_on(a.holes, a.map, a.shell).slice(1), antennas = tags.filter(func(t: int) -> bool: return c.roll[t].kind == "climber").map(func(t: int) -> Array: return [c.roll[t].antenna.stage, c.roll[t].antenna.rounds]),
 		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.yard.picks if a.next else 0,
 	}
+
+# --- The worm (worm.gd) ---
+
+# Both see the same worm eat the same walls. TWO is swallowed and beats a way out, both hurt the worm, and the worm bursts for both.
+func eaten() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.player.god = true
+	var n := with_room(6)
+	await all_go_to(n - 1) # so that both know the floor below
+	await wait(0.5)
+	await all_go_to(n)
+	a.timer = INF
+	await wait(1.0)
+	await empty_floor()
+	await comes_for_both("first")
+	check(await until(func() -> bool: return a.worm.mood == "", 25), "the worm has gone")
+	check(a.Worm.Tunnel.mouths(a).size() > 0, "and left %d holes" % a.Worm.Tunnel.mouths(a).size())
+	if a.player.edge.how:
+		a.player.edge.ends()
+	await same_world("after the worm")
+	await comes_for_both("second")
+	if who == 1:
+		await until(func() -> bool: return a.worm.mood == "goes", 9)
+		for i in 400:
+			if a.worm.gullet or a.worm.mood != "goes":
+				break
+			var at: Vector3 = a.worm.way.at(a.worm.s + 1.2).origin
+			if at.y > a.level.position.y:
+				a.player.edge.ends()
+				a.player.position = Vector3(at.x, a.level.position.y + 0.05, at.z)
+				a.player.velocity = Vector3.ZERO
+			await frames(1)
+		check(a.worm.gullet != null, "TWO is swallowed")
+		for k in 7:
+			a.player.holds.hit()
+			await wait(0.2)
+		check(await until(func() -> bool: return a.worm.gullet == null and a.player.is_on_floor() and a.player.position.y > a.level.position.y - 0.1, 5), "and beats a way out")
+	check(await until(func() -> bool: return a.worm.mood == "", 25), "the worm has gone again")
+	await all_at("the worm has gone again")
+	check(await until(func() -> bool: return a.worm.health < a.worm.full * 0.7, 3), "both know how badly the worm is hurt (%d of %d)" % [a.worm.health, a.worm.full])
+	await comes_for_both("third")
+	await until(func() -> bool: return a.worm.mood == "goes" and a.worm.is_out(), 15)
+	if who == 1:
+		a.worm.hurts(a.worm.full)
+	check(await until(func() -> bool: return a.worm.mood == "dying", 6), "the worm dies for both")
+	check(await until(func() -> bool: return a.carriers.loose.values().any(func(l: Variant) -> bool: return is_instance_valid(l) and l.get("swallowed") == true), 6), "and what was in the worm lies there for both")
+	check(await until(func() -> bool: return a.worm.mood == "" and a.worm.body == null, 25), "until the worm is gone")
+	await all_at("the end of the worm")
+	# Down a tunnel: the first player hangs there and waits for the friend.
+	var hole: Vector3 = a.Worm.Tunnel.mouths(a)[0]
+	if a.player.edge.how:
+		a.player.edge.ends()
+	if who == 1:
+		check(await until(func() -> bool: return a.worm.inside.get(a.coop.net.here.keys().filter(func(id: int) -> bool: return id != a.coop.net.me)[0], false), 9), "TWO knows that ONE hangs in the tunnel")
+		await wait(1.5) # until ONE hangs deep enough
+		check(a.wave == n, "and ONE waits")
+	a.player.position = hole + Vector3(0.3 * who, 0.2, 0) + Vector3.UP * a.level.position.y
+	a.player.velocity = Vector3.ZERO
+	check(await until(func() -> bool: return a.wave == n - 1, 12), "both slide down to the floor below ")
+	check(await until(func() -> bool: return a.player.is_on_floor() and not a.player.holds.has("gullet"), 5), "and stand there")
+	await all_at("down the tunnel")
+	await wait(1.0)
+	a.free()
+
+func comes_for_both(which: String) -> void:
+	await all_at(which + " worm")
+	if who == 0:
+		a.worm.calls()
+	check(await until(func() -> bool: return a.worm.mood == "signs", 12), "the %s worm comes for both" % which)
+	FileAccess.open(notes + "/%d.way %s" % [who, which], FileAccess.WRITE).store_string(str([a.worm.from, a.worm.to, a.worm.over, a.worm.meal]))
+	await all_at("the way of the %s worm" % which)
+	check(FileAccess.get_file_as_string(notes + "/0.way " + which) == FileAccess.get_file_as_string(notes + "/1.way " + which), "the same way, and the same walls to eat")
 
 # --- Everybody does everything new at the same time (the night to 2026-12-29) ---
 

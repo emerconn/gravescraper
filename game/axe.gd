@@ -450,6 +450,8 @@ func chop(way: Vector3, nobody: bool) -> bool:
 
 # Off stone, right up into your elbow.
 func rings(hit: Dictionary) -> void:
+	if arena.worm.shot(hit.collider, hit.position, 260, -me.camera.global_basis.z):
+		return
 	arena.wears_down(hit.collider, hit.position, 80)
 	arena.play("axe_stone", hit.position, 1.16 - bites * 0.021, 3)
 	var sparks = arena.burst(hit.position + hit.normal * 0.05, Color("ffd890"), 34, 0.045)

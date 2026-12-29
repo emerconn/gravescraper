@@ -206,7 +206,7 @@ func blow_lands() -> void:
 		arena.play("pistol_whip" if me.weapon().id in WHIPS else "buttstroke")
 		me.shake = maxf(me.shake, 0.55)
 		me.kick.speed += Vector3(-1.5, 0.6, 1.2)
-	found = arena.lean.kicks_off() or found
+	found = arena.lean.kicks_off() or arena.worm.beaten(MELEE.reach, MELEE.damage * sqrt(arena.Enemy.toughness(arena.wave)) * tired) or found
 	arena.shakes(me.position - me.basis.z * 1.0 + Vector3.UP * 1.1, 1.0, 0.12 * tired) # you can hammer at a chain too
 	for e in in_front("bodies", MELEE.reach):
 		if e.rising <= 0:
@@ -290,6 +290,7 @@ func reap(s: Dictionary, cut: int) -> void:
 	var way := me.camera.global_basis * sweep(cut)
 	var normal := (me.camera.global_basis * sweep(cut).cross(Vector3.FORWARD)).normalized()
 	arena.rush.swung(s.reach)
+	arena.worm.beaten(s.reach + 0.6, s.damage)
 	var targets := in_front("enemies", s.reach) + in_front("bodies", s.reach)
 	targets.sort_custom(func(a, b) -> bool: return a.position.dot(way) < b.position.dot(way))
 	for b: RigidBody3D in in_front("gibs", s.reach): # before there are new gibs

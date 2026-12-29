@@ -12,6 +12,7 @@ const SIZE := 0.25 # metres to a block
 const SLOTS := 254 # broken cells that the chip can look up at the same time
 const ROUGH := Vector3i(4, 8, 4) # the same cell in lumps of 8 blocks, half a metre each, for everything solid
 const FALLS := 0.45 # of the lower two metres gone, and the whole cell comes down. A crate breaks when so much of the crate is gone
+const WORM := {wide = 1.62, middle = 1.6} # how far from the middle of the way the worm reaches, and how high over the floor the round part begins
 const ACROSS := 16 # cells next to each other in the picture of the blocks, each 64 dots wide and 16 high
 
 var blocks := Image.create_empty(ACROSS * 64, 256, false, Image.FORMAT_RG8) # red: gone. green: burnt (blaze.gd), up to a half while the block glows, and more than a half once the block is cold
@@ -45,6 +46,7 @@ var stirred := {} # cells that only lost hold, and nothing hit the cell
 var full_bits := {} # and the same bits of whole cells: of each frame, and of all walls and crates by the height
 var firm := {} # cell: which blocks at the four sides of the cell held on to something at the last look (`rims`)
 var fallen := {} # frames that came down
+var through := {} # cells of wall that the worm has gone through (worm.gd): everybody walks there, and what is left of the wall stays over the way
 var late := false # there's something new to show at the end of this frame
 var owed := 0.0 # what bullets have left over of a block. A small bullet takes a block only now and then
 var dusty := 0 # bullets that raised dust in this step, and
@@ -79,6 +81,7 @@ func moves_in() -> void:
 	feet.clear()
 	stirred.clear()
 	fallen.clear()
+	through.clear()
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
 	was = Arena.Memory.unpack(site.note.get("holes", PackedByteArray())) if site else {}
@@ -120,7 +123,7 @@ func shows() -> void:
 
 # What breaks there: "#" is a wall, "c" a crate, "D" a doorway, "W" a piece of the window frames, which stand outside of the map, and "" nothing.
 func kind(cell: Vector2i) -> String:
-	var what: String = arena.map.get(cell, " ")
+	var what: String = arena.map.get(cell, " ") if cell not in through else "#"
 	return what if what in ["#", "c"] else "" if cell not in frames() else "D" if what == "D" else "W"
 
 func is_frame(cell: Vector2i) -> bool:
@@ -273,7 +276,7 @@ func takes(cell: Vector2i, i: int) -> void:
 		wider[cell] = true
 
 func boxes_of(cell: Vector2i) -> Array:
-	return arena.level.get_meta({"#": "walls", "c": "crates"}.get(arena.map.get(cell), "frames"), {}).get(cell, [])
+	return arena.level.get_meta({"#": "walls", "c": "crates"}.get(arena.map.get(cell) if cell not in through else "#", "frames"), {}).get(cell, [])
 
 # Whether the block of that cell nearest to this place is gone.
 func is_gone(cell: Vector2i, at: Vector3) -> bool:
@@ -516,7 +519,12 @@ func step() -> void:
 		for i in range(index(Vector3i(0, 0, z)), index(Vector3i(0, 4, z))): # the lower two metres
 			low += left[i]
 			most += full_[i]
-	if low < most * (1 - FALLS) and arena.map[cell] == "c":
+	if cell in through: # only beside a wall that stands on the floor, or two pieces overhead would hold each other in the air
+		if left.count(0) > left.size() * 0.9 or not SIDES.any(func(to: Vector2i) -> bool: return kind(cell + to) == "#" and cell + to not in through):
+			falls(cell, way)
+		else:
+			solid(cell)
+	elif low < most * (1 - FALLS) and arena.map[cell] == "c":
 		arena.smash(cell, way)
 	elif low < most * (1 - FALLS) and may_fall(cell):
 		falls(cell, way)
@@ -661,7 +669,7 @@ func has_foot(cell: Vector2i) -> bool:
 func leans(cell: Vector2i, to: Vector2i, what: String) -> PackedByteArray:
 	var other := cell + to
 	var there := kind(other)
-	if there == "#" or there == "W" and what == "W" and not has_foot(cell) and has_foot(other):
+	if there == "#" and other not in through or there == "W" and what == "W" and not has_foot(cell) and has_foot(other):
 		return bits.get(other, whole_bits(other))
 	return PackedByteArray()
 
@@ -765,6 +773,41 @@ func parts(cell: Vector2i) -> void:
 				stands(from + Vector2i(x, z), [one])
 		return
 
+# --- The worm goes through (worm.gd) ---
+
+# Takes everything out of a wall within the worm's reach: straight sides, and round overhead. spots: places on the way of the worm. walks: whether the way for everybody leads through the cell.
+func pierces(cell: Vector2i, spots: Array[Vector3], way: Vector3, walks: bool) -> void:
+	if cell not in gone and not opens(cell):
+		return
+	var took := 0
+	for k in N.x * N.z:
+		var x := k % N.x
+		var z := k / N.x
+		var at := Vector2(cell.x * Arena.CELL + (x + 0.5) * SIZE, cell.y * Arena.CELL + (z + 0.5) * SIZE)
+		var far := INF
+		for p in spots:
+			far = minf(far, at.distance_squared_to(Vector2(p.x, p.z)))
+		for y in N.y:
+			var high := maxf((y + 0.5) * SIZE - WORM.middle, 0)
+			var reach := WORM.wide + 0.32 * rough(cell, Vector3i(x, y, z))
+			if far + high * high > reach * reach:
+				break
+			var i := x + N.x * (y + N.y * z)
+			if not gone[cell][i]:
+				breaks_out(cell, i)
+				took += 1
+	if walks:
+		walks_through(cell)
+	if took:
+		unsettled[cell] = way
+		stirred.erase(cell)
+		shows_soon()
+
+func walks_through(cell: Vector2i) -> void:
+	through[cell] = true
+	arena.map[cell] = "."
+	arena.grid.set_point_solid(cell, false)
+
 # --- A wall comes down ---
 
 # Not beside the stairs and not behind a shop: nobody may be cut off, and nothing may hang in the air. A frame may always fall: no way depends on a frame.
@@ -789,6 +832,7 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		if arena.rig:
 			arena.rig.open(cell)
 	tunnels.erase(cell)
+	through.erase(cell)
 	clears(cell, way)
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
 	var ground: float = arena.level.global_position.y
@@ -977,10 +1021,10 @@ func breaks_again(all: Variant) -> void:
 
 # Everything that is gone, small enough to send and to keep.
 func about() -> PackedByteArray:
-	var all := {fell = fallen.keys(), gone = {}}
+	var all := {fell = fallen.keys(), gone = {}, through = through.keys()}
 	var whole: Dictionary = Arena.Floors.generate(arena.tower_seed, maxi(arena.wave, 1))
 	for cell: Vector2i in whole:
-		if whole[cell] == "#" and arena.map.get(cell) != "#":
+		if whole[cell] == "#" and arena.map.get(cell) != "#" and cell not in through:
 			all.fell.append(cell)
 	for cell: Vector2i in gone:
 		if kind(cell):
@@ -1001,6 +1045,9 @@ func recalls(all: Dictionary) -> void:
 	for cell: Variant in all.fell:
 		if cell is Vector2i:
 			falls_too(cell, Vector3.ZERO)
+	for cell: Variant in all.get("through") if all.get("through") is Array else []:
+		if cell is Vector2i and arena.map.get(cell) == "#":
+			walks_through(cell)
 	for cell: Variant in all.gone:
 		var bits: Variant = all.gone[cell]
 		if not cell is Vector2i or not kind(cell) or not bits is PackedByteArray or bits.size() != N.x * N.y * N.z / 8 or cell not in gone and not opens(cell):

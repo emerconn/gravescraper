@@ -12,12 +12,13 @@ extends RefCounted
 #   bridge  the tower next door falls, or lies against the floor (bridge.gd)
 #   corner  a corner of the floor that hangs from a crane is down
 #   limbs   every enemy is dead, and what's left of the dead is about to come up
+#   worm    the worm is on the way through the floor (worm.gd). The worm also comes in the middle of a tide that is all here
 #   breath, feint, tide
 #   ride    the player sits on a brute (ride.gd). A tide goes on meanwhile, but nothing new begins
 # Only the bell doesn't ask. A player who rings the bell wants everything at once.
 
 const Arena := preload("res://game/arena.gd")
-const FOLLOWS := {limbs = ["heap"], feint = ["tide"], breath = ["tide", "feint"]} # what belongs to the moment, and needn't wait
+const FOLLOWS := {limbs = ["heap"], feint = ["tide"], tide = ["worm"], breath = ["tide", "feint"]} # what belongs to the moment, and needn't wait
 
 var arena: Node3D
 
@@ -44,6 +45,8 @@ func now() -> String:
 		return "bridge"
 	if arena.crane and arena.crane.falling:
 		return "corner"
+	if arena.worm.comes():
+		return "worm"
 	if rush.mood in ["breath", "feint", "tide"]:
 		return rush.mood
 	if arena.player.holds.has("ride"):

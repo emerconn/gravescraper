@@ -18,6 +18,7 @@ const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const Bell := preload("res://game/bell.gd")
 const Above := preload("res://game/above.gd")
+const Tunnel := preload("res://game/tunnel.gd")
 const BREATH := 3.0 # seconds
 const QUICK := 2.3 # one on a floor with a goal
 const BREATHS := [2.2, 5.0] # higher up the player never knows how long the breath is
@@ -391,7 +392,7 @@ func horde_comes(all: Array[Dictionary]) -> bool:
 	var most := -INF
 	var view: Vector3 = (-arena.player.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
 	for w in all:
-		if w.how != "edge" or w.at.y < arena.floor_y(arena.wave) - 1:
+		if w.how != "edge" or w.at.y < arena.floor_y(arena.wave) - 1 or Tunnel.is_rim(arena, w.at, w.out):
 			continue
 		var wall: Dictionary = arena.horde.wall_at(arena.cell_of(w.at), Vector2i(roundi(w.out.x), roundi(w.out.z)))
 		var to: Vector3 = (w.at - from) * Vector3(1, 0, 1)
@@ -537,6 +538,10 @@ func gather(reach := FAR) -> Array[Dictionary]:
 				var far := nearest(at, all)
 				if far > NEAR and far < 16:
 					found.append({how = "roof", at = at, cell = c})
+		for w: Dictionary in Tunnel.rims(arena): # up out of the tunnels of the worm. In the open the loop below finds the tunnels like any other edge
+			var far := nearest(w.at, all)
+			if far > NEAR and far < reach:
+				found.append(w)
 		return found
 	var decks: Dictionary = arena.rig.rig.decks if arena.rig else {}
 	for at: Vector2i in arena.map:
@@ -878,7 +883,7 @@ func reach_up(stirs: Array) -> void:
 			var way := Vector3.UP # from the elbow to the hand
 			match spots[k][0]:
 				"edge":
-					at += out * 0.56 + side_of * (n - 0.5) * randf_range(0.55, 0.85) + Vector3.UP * (Arena.PARAPET_H + 0.07)
+					at += out * 0.56 + side_of * (n - 0.5) * randf_range(0.55, 0.85) + Vector3.UP * ((Arena.PARAPET_H if not Tunnel.is_rim(arena, at, out) else 0.0) + 0.07)
 					way = (-out - Vector3.UP * randf_range(0.05, 0.4)).normalized()
 				"window":
 					at += out * 1.72 + side_of * ((n - 0.5) * 0.9 + randfn(0, 0.12)) + Vector3.UP * randf_range(1.75, 2.5)

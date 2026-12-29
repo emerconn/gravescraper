@@ -28,6 +28,7 @@ const HURT := 64 # and others can still hurt you
 # away: the player's gun is put away for the hold.
 const ALL := {
 	suit = {rank = 9, needs = ALL_OF_YOU, leaves = LOOK, away = true}, # the iron coffin (mech.gd)
+	gullet = {rank = 8.5, needs = ALL_OF_YOU, leaves = LOOK | SHOOT}, # in a tunnel of the worm, or in the throat of the worm (gullet.gd)
 	floored = {rank = 8, needs = ALL_OF_YOU, leaves = LOOK}, # on your back, after a KABOOM or with no health left (fall.gd). You can shoot once you've found your gun
 	staggered = {rank = 8, needs = ALL_OF_YOU, leaves = LOOK}, # brought to your knees by one
 	face = {rank = 7, needs = LEFT | RIGHT | FACE, leaves = MOVE | JUMP | LOOK, pace = 0.55, away = true}, # a parasite (leech.gd)
@@ -156,7 +157,7 @@ func drop(what: String) -> void:
 		"face": me.leech.slip()
 		"knife": me.stab.lose()
 		"pocket", "soda", "cord": me.kit.cancel()
-		"knocked", "landed": me.fall.how = ""
+		"knocked", "landed", "floored", "staggered": me.fall.how = ""
 		_:
 			if on.has(what):
 				var who: Variant = on[what]

@@ -368,6 +368,8 @@ func bullets(s: Dictionary) -> void:
 			pass # bodies, and no stone
 		elif shot.wall and shot.what.has_meta("flesh"):
 			arena.goal.bridge.bleeds(shot.end, dir)
+		elif shot.wall and arena.worm.shot(shot.what, shot.end, s.damage * Guns.at_range(s, me.camera.global_position.distance_to(shot.end)), dir):
+			pass # flesh, and no stone
 		elif shot.wall:
 			var meets: Vector3 = arena.clings.surface(shot.end, dir)
 			arena.burst(meets, Color("ffc060"), 5)
@@ -510,6 +512,8 @@ func lightning(s: Dictionary) -> void:
 		at = nearest(at.position, 7, done)
 	if done:
 		arena.hud.hit_marker(false)
+	if shot.wall and not done and arena.worm.shot(shot.what, shot.end, s.damage, me.aim_way()):
+		return
 	if not done:
 		arena.wears_down(shot.get("what"), shot.end, s.damage)
 	if shot.wall and not done: # lightning tears stone apart
@@ -533,6 +537,8 @@ func beam(s: Dictionary) -> void:
 		hit.collider.chill(s.chill, s.damage, s.shatter)
 	trail(shot.end, Color(s.glow), 0.04)
 	arena.burst(shot.end, Color(s.glow), 4)
+	if shot.wall:
+		arena.worm.shot(shot.what, shot.end, maxf(s.damage, 6), me.aim_way())
 	if s.has("glazes") and shot.wall and shot.normal.y > 0.7:
 		me.smith.glaze(shot.end, s.glazes)
 

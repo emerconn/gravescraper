@@ -192,6 +192,7 @@ func _ready() -> void:
 		smoke.local_coords = true # or the particles don't get tiny with all the rest: an orange box stood before the headstone (the user, twice)
 		all.add_child(smoke)
 		smoke.emitting = true
+	all.add_child(arena.worm.Look.sample()) # copies of a wet part of a body
 	for m in Collapse.samples():
 		all.add_child(m)
 	for look: Material in [Vents.heat(), Player.Kit.Pit.abyss(), arena.builder.ground_of(1), Arena.Builder.rock_of(Floors.theme(arena.tower_seed, 1)), arena.moonlit, Guns.Lens.look("acog", true), City.Kaboom.bent("air"), City.Kaboom.bent("daze"), City.Kaboom.bent("wash")]:

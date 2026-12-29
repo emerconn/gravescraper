@@ -365,6 +365,8 @@ var shade := Color.WHITE # what isn't lit goes towards that
 var airy := 1.0 # and how much light the theme has without lamps
 var towers := MultiMeshInstance3D.new()
 var shaft := MultiMeshInstance3D.new() # our own
+var stands_under := [] # what the tower under the player's floor covers, and up to which floor the tower reaches
+var stands_at := 0.0
 var sky := MeshInstance3D.new()
 var air := MeshInstance3D.new() # the front of a KABOOM's wave
 var wash := MeshInstance3D.new() # the wave, on the player's roof
@@ -602,20 +604,26 @@ func building(at: Vector3, wide: float, deep: float, tall: float, rng: RandomNum
 # Our own tower reaches up to just under the floor the player is on. A ledge runs around the tower under every row
 # of windows (3.6 m, like style 0 in TOWERS): a zombie that climbs the tower needs something to hold on to (debt.gd).
 func raise_to(y: float, plan: Array) -> void:
-	var top: float = y - arena.SLAB_H - 0.02
+	stands_under = plan
+	stands_at = y
+	stands_up()
+	arena.bleeds.moves_in(y, plan)
+	clouds.stands_on(plan)
+	if street.spots:
+		street.make_way(plan)
+
+# The tower under the floor, without the tunnels that the worm has eaten into the tower (tunnel.gd).
+func stands_up() -> void:
+	var top: float = stands_at - arena.SLAB_H - 0.02
 	var all := []
 	var wall := Color(0.37, 0.05, 0.24, 9999)
-	for r: Rect2 in plan:
+	for r: Rect2 in arena.Worm.Tunnel.around(arena, stands_at, stands_under):
 		var at := Vector3(r.get_center().x, 0, r.get_center().y)
 		all.append([Vector3(r.size.x, top - STREET, r.size.y), at + Vector3.UP * (top + STREET) / 2, 0.0, wall])
 		for i in LEDGES:
 			var high := STREET + (floorf((top - STREET) / ROW) - i) * ROW
 			all.append([Vector3(r.size.x + LEDGE * 2, 0.3, r.size.y + LEDGE * 2), at + Vector3.UP * high, 0.0, Color(0.37, 0.05, 0, 9999)])
 	shaft.multimesh = boxes(all, BoxMesh.new())
-	arena.bleeds.moves_in(y, plan)
-	clouds.stands_on(plan)
-	if street.spots:
-		street.make_way(plan)
 
 # The floor the player is on leans, or a crane has carried the floor off. The floor never moves, so the whole city goes the other way.
 func tilt(to: Transform3D) -> void:

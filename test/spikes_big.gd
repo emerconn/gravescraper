@@ -56,6 +56,11 @@ print("FILM ", rush.cheat("horde"))
 if horde.place:
 	face.call(level.to_global(cell_center(horde.place.cell.x, horde.place.cell.y)))
 await watch.call("the horde comes", 14.0)
+go_to_floor(worm.next_one())
+timer = 1e9
+await get_tree().create_timer(3.0).timeout
+print("FILM ", worm.calls())
+await watch.call("the worm comes", 13.0)
 player.god = false
 player.health = 0
 game_over()

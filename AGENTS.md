@@ -152,6 +152,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **memory**: floors that come back. `memory` `vigil`
 - **lean**: `lean`
 - **crane**: `crane` `mast` `winch` `links` `crane_look`
+- **worm**: the worm, tunnels. `worm` `worm_look` `tunnel` `gullet`
 - **waydown**: the tower falls. `toll` `collapse` `havoc` `ruins` `wayout`
 
 **Looks**
