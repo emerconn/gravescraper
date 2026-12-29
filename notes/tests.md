@@ -99,8 +99,8 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
 | `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `test_coop.gd` | Helicopter. The lobby |
-| `alone`, `hosts` | `test_coop.gd` | Games through a slow line see the same. Strangers, too many players, another version, nonsense, a host who leaves |
-| `routers` | `routers.sh`, `routers.gd` | Two games meet through friendly and strict routers ([meeting](meeting.md)) |
+| `alone`, `hosts` | `test_coop.gd` | Games through a slow line see the same. Strangers, too many players, another version, a host who leaves |
+| `routers` | `routers.sh`, `routers.gd` | Two games meet through routers ([meeting](meeting.md)) |
 
 ## Files
 

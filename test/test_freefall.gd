@@ -67,11 +67,14 @@ func freefall() -> void:
 	f.shoved = Vector3.ZERO
 	p.rotation.y = 0
 	p.camera.rotation.x = 0
-	var was: Vector3 = p.position
-	Input.action_press("right")
-	await frames(40)
-	Input.action_release("right")
-	check(p.position.x - was.x > 0.8, "the player steers through the air (%.1f m)" % (p.position.x - was.x))
+	var far := 0.0
+	for key: String in ["right", "left", "back", "forward"]: # a wall that falls along may stand in one way
+		var was: Vector3 = p.position
+		Input.action_press(key)
+		await frames(40)
+		Input.action_release(key)
+		far = maxf(far, p.position.distance_to(was))
+	check(far > 1.0, "the player steers through the air (%.1f m)" % far)
 	var worst := 0
 	var sum := 0
 	var held := false
@@ -243,7 +246,7 @@ func anything() -> void:
 	var a := await new_game()
 	var p = a.player
 	var f = a.freefall
-	for line: String in ["clear", "spawn brute", "spawn leech 2", "spawn crow 3", "horde", "last", "die", "saddle", "ride", "bolt near", "ring 5", "carry bomb", "back 3", "floor 4", "edge", "fall"]: # and "fall" may end in the player's grave
+	for line: String in ["clear", "spawn brute", "spawn leech 2", "spawn crow 3", "horde", "last", "die", "throw", "saddle", "ride", "bolt near", "ring 5", "carry bomb", "back 3", "floor 4", "edge", "fall"]: # and "fall" may end in the player's grave
 		a.stands_again()
 		p.god = true
 		if not await falls(a, 12, 6, 4, 1.5):

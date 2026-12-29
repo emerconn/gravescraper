@@ -101,7 +101,7 @@ func due() -> int:
 
 # An ordinary floor in the open, with nothing else that is big. Most towers have no such floor before floor 20, so a little later a floor under a roof will do.
 func fits() -> bool:
-	return not done and how == "" and arena.wave >= due() + (3 if arena.shell else 0) and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand())
+	return not done and how == "" and arena.wave >= due() + (3 if arena.shell else 0) and arena.wave % Arena.BOSS_EVERY != 0 and not (arena.rig or arena.crane or arena.goal or arena.next or arena.over or arena.collapse or arena.is_dark() or arena.press_stand() or is_instance_valid(arena.mast) and arena.mast.number > arena.wave) # nor beside a crane that waits for the next floor
 
 func wants() -> bool:
 	var rush: Node3D = arena.rush
