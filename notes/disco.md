@@ -18,6 +18,8 @@ The user, 2026-12-29: "the disco ball on the ceiling on the neon floor should be
 ## The light
 
 - **The lamp in the ball never moves**, so no shadow is drawn anew while the ball turns ([light](light.md)). The lamp is an ordinary `OmniLight3D` with shadows, weak for every shader but `paint.gd`. There `light()` knows the ball by `SPECULAR_AMOUNT` (`light_specular` 8, 9 or 10, which no other lamp has) and works out the squares (`thrown`). A turning lamp with a picture (`light_projector`) would draw all shadows in reach in every frame, and the squares would be as blurred as the picture.
+- **Enemies throw no shadow in that light** (`shadow_caster_mask`): each enemy who moved made the chip draw all six sides anew, 1,600 draw calls instead of 320.
+- **What the ball costs** (2026-12-29, at 1728x1080x2, tower 349161, floor 6 with six walkers): the chip 5.4 ms instead of 4.5, 179 frames a second instead of 217. Nothing on floors without a ball.
 - **The squares are true:** the shader looks for the tile that faces half way between lamp and spot, as a real mirror throws light. So squares of the three colours cross each other, move twice as fast as the ball, grow with the distance, and stop with the ball. Tiles that have fallen off throw no light.
 - **The same numbers in two files:** `RINGS`, `ROUND`, `LAMPS` and the number of a tile (`id`) stand in both files. Where the numbers differ, rays end beside the squares.
 - **No variable in `disco.gdshaderinc` may have the name of a uniform or varying in `paint.gd`**: the uniform wins without a word. With a variable `wide` every square was 1,024 metres wide, and the whole room was pink.

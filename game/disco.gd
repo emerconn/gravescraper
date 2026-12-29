@@ -281,6 +281,7 @@ func hang(cell: Vector2i) -> void:
 	light.omni_attenuation = 0.25
 	light.light_specular = 8.0 + balls.size() # by this number the shader knows a mirror ball, and which of the balls
 	light.light_volumetric_fog_energy = 0.0 # the haze would know nothing of the squares
+	light.shadow_caster_mask = 0xFFFFFFFF & ~Arena.SEEN # only what stands still. With enemies all six sides were drawn anew in every frame: 1,600 draw calls instead of 320
 	light.visible = false
 	root.add_child(light)
 	cells[cell] = true
