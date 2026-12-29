@@ -214,7 +214,7 @@ func heap(a, p) -> void:
 			var i := 0
 			while is_instance_valid(e) and e.health > 0 and i < 60 * 30:
 				p.velocity = Vector3.ZERO
-				if e.position.distance_to(p.position) < 2.4:
+				if e.position.distance_to(p.position) < 2.4 and id != "scythe": # with a blade the player has to stay near, and lost half of the time on the way back
 					p.position = Vector3(18, 0, 20) if e.position.distance_to(Vector3(18, 0, 20)) > 5 else Vector3(10, 0, 28)
 				aim(p, e.links[0].at if e.links else e.position)
 				var rests: bool = p.draw >= 1 or e.frozen > 0 and i % 20 < 10 or not a.Guns.ALL[id].has("auto") and a.Guns.ALL[id].get("mode", "") != "draw" and i % 3 == 2

@@ -1556,7 +1556,7 @@ func kinds() -> void:
 	await all_at("and dead")
 	if who == 0:
 		put("summoner", Vector3(14, 0, 24), 1)
-	check(await until(func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1), 12), "the summoner's ritual shows")
+	check(await until(func() -> bool: return a.coop.roll.values().any(func(e) -> bool: return e.kind == "summoner" and e.casting > 1), 30), "the summoner's ritual shows") # the ram is in the same room, and a blow of the ram stops the ritual
 	await wait(1)
 	check(a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size() >= 7, "and drives all the zombies mad (%d)" % a.coop.roll.values().filter(func(e) -> bool: return e.frenzy > 0).size())
 	await all_at("mad")
@@ -4447,10 +4447,10 @@ func broken_on(holes, map: Dictionary, shell) -> Array:
 	cells.sort()
 	return [cells.map(func(c: Vector2i) -> Array: return [c, hash(holes.gone[c])]), map.values().count("c"), map.values().count("#"), map.values().count("D"), holes.fallen.size(), shell.broken() if shell else []]
 
-# Steps over the player's head go on while both games are written down, and the clock of a friend who has just come is up to a second behind: two steps.
+# Steps over the player's head go on while both games are written down, and the clock of a friend who has just come begins once the friend's floor is built: up to three seconds behind.
 func is_same_there(key: String, mine: Variant, from_friend: Variant) -> bool:
 	if key == "steps":
-		return mine.size() == from_friend.size() and range(mine.size()).all(func(k: int) -> bool: return absi(mine[k] - from_friend[k]) <= 2)
+		return mine.size() == from_friend.size() and range(mine.size()).all(func(k: int) -> bool: return absi(mine[k] - from_friend[k]) <= 6)
 	return str(mine) == str(from_friend)
 
 func whole_game() -> Dictionary:

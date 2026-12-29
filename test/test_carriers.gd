@@ -504,7 +504,7 @@ func cooked(a, p) -> void:
 			break
 		await physics_frame
 	var pile = get_first_node_in_group("piles")
-	check((not is_instance_valid(e) or e.health <= 0) and pile and pile.share == 0.5, "the belts kill the carrier, and half of the ammo is left")
+	check((not is_instance_valid(e) or e.health <= 0) and pile and pile.share == 0.5, "the belts kill the carrier, and half of the ammo is left (%s, %s)" % [e.health if is_instance_valid(e) else "gone", pile.share if pile else "no ammo"])
 	if not pile:
 		return
 	await frames(60)
