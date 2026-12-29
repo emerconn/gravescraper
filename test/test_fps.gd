@@ -3822,7 +3822,8 @@ func goes_after(a, p, to: Vector3) -> void:
 func gargoyles() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
-	a.go_to_floor(12)
+	a.go_to_floor(range(12, 40).filter(func(n: int) -> bool: # under the sky, as in the game: the freeze ray breaks no ceiling, and never got at a gargoyle above a ceiling
+		return n % 5 and a.Floors.shell(1, n) == "open" and a.Floors.plan_of(1, n) != "crane" and a.Floors.generate(1, n).values().count("#") > 20)[0])
 	a.timer = INF
 	a.carriers.came = true
 	await frames(5)
@@ -3921,7 +3922,7 @@ func gargoyles() -> void:
 		p.loadout.equip(0)
 		p.god = true
 		var shots := 0
-		while is_instance_valid(g) and g.health > 0 and shots < 150: # the freeze ray needs 48 small shots for the stone alone
+		while is_instance_valid(g) and g.health > 0 and shots < 60:
 			await goes_after(a, p, g.parts[0].position if g.parts else g.chest()) # a shotgun throws the gargoyle 20 metres away, or behind a wall
 			if id == "scythe": # that takes one at your feet
 				g.be("ground")
