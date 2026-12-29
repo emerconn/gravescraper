@@ -1764,6 +1764,7 @@ func raise(v: Array) -> void:
 	if wears in range(Arena.Carrier.ALL.size()) and Arena.Carrier.WHO[Arena.Carrier.ALL[wears]].kind == v[1]:
 		e.look = wears + Enemy.Bodies.LOOKS
 		e.brings = v[2] < BARE
+		arena.carriers.came = arena.carriers.came or Arena.Carrier.ALL[wears] == arena.carriers.brings(arena.wave) # in case this player has to go on with the wave, or a second carrier would come
 	else:
 		e.look = clampi(v[2], 0, Enemy.Bodies.LOOKS - 1)
 	e.position = Vector3(v[7].x, v[12], v[7].z)
