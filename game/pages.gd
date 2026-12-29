@@ -229,7 +229,7 @@ func write_comfort() -> void:
 	slider(1, hud.movement, "VIEW MOVEMENT", share, "coffin", "How much steps, falls and blows move the view")
 	slider(2, settings.slider("shaking"), "SHAKING", share, "skull", "How much explosions and heavy steps shake the view")
 	slider(3, settings.slider("letters"), "TEXT SIZE", share, "letter", "Everything on the display, letters and all")
-	choice(0, "soft", "FLASHES", {false: "FULL", true: "SOFT"}, "Soft: no glare from lightning, shots and explosions")
+	choice(0, "soft", "FLASHES", {false: "FULL", true: "SOFT"}, "Soft: nothing glares, and nothing flashes more than three times a second")
 	choice(1, "colours", "COLOURS", ["USUAL", "RED AND GREEN", "BLUE AND YELLOW"], "For eyes that mix up the two colours: friends and marks look different")
 	choice(2, "cross", "CROSSHAIR", ["LINES", "A DOT", "BIG", "NONE"])
 	start_values(["fov", "shaking", "letters", "soft", "colours", "cross"], [[hud.movement, 1.0]])

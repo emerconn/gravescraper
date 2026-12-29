@@ -512,7 +512,7 @@ func board() -> void:
 	me.dodged = 9.0 # or what asks for that would never hit you again
 	me.caught = []
 	me.velocity = Vector3.ZERO
-	me.camera.fov = me.fov
+	me.camera.fov = me.USUAL # whatever the player has set: the glass and the gauges are made for that view. At 110 the glass was a small hole, and at 60 the gauges were cut off
 	me.camera.rotation.z = 0
 	me.gun.hide()
 	me.flash_mesh.hide()

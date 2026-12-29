@@ -46,7 +46,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 
 ## Sound
 
-- **Each group has a bus in front of every bus of `sfx.gd`** ("World guns" leads to "World"), so the echo and the muffling stay. A new sound belongs into a list in `GROUPS`, or only VOLUME counts.
+- **Each group has a bus in front of every bus of `sfx.gd`** ("World guns" leads to "World"), so the echo and the muffling stay. A new sound belongs into a list in `GROUPS`, or only VOLUME counts. The lists were sorted by the scripts that play each sound (2026-12-29). The player's own body, hits and the menu are in no group on purpose.
 
 ## The settings
 
@@ -63,7 +63,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 - **Soft flashes** (`glare.gd`): no place of the screen gets brighter faster than about three times a second, whatever flashes, so a new light needs nothing. Before that limit only the lamps were weaker (`flashes`), and explosions, generators and the climber still made 6 to 9 flashes a second (counted in rows of frames, 80 by 45 places, a flash is a tenth of white up and down). Now 3 at most. What still changes comes from the view: SHAKING.
 - **The limit sees the picture before the exposure and the film**, so nothing may brighten the picture there while `soft` is on (`apply` in `city.gd`, `shine` in `bolt.gd`).
 - **Colours** (`tell`): friends, prices and the arrow to a friend. Acid stays green, because acid glows and blood is dark.
-- **The field of view** (`fov` in `player.gd`): the gun is made as much bigger or smaller as the view (`zoom`), so gun, hands and sights look the same from 60 to 110 degrees. When `zoom` once counted from the player's own view, the arms covered the sights at 110. While aiming the view is that of the sight, whatever the player has set.
+- **The field of view** (`fov` in `player.gd`): the gun is made as much bigger or smaller as the view (`zoom`), so gun, hands and sights look the same from 60 to 110 degrees. When `zoom` once counted from the player's own view, the arms covered the sights at 110. While aiming the view is that of the sight, whatever the player has set. In the iron coffin the view is always 80 (`USUAL`), because glass and gauges are made for that.
 
 ## Frame rates (2026-12-29, the user's Mac, 1728x1080x2, no VSYNC, each option between two measurements of BEST)
 

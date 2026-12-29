@@ -10,7 +10,7 @@ const ALL := [
 	[81, "TONIGHT", "Graphics from LOW to BEST", "god;fps on;floor 2;calm", 861501, "Press Esc, open GRAPHICS and pull ALL to the left. The counter shows many more frames. Is LOW still good to look at? Then back to BEST."],
 	[81, "TONIGHT", "Your own keys", "god;floor 2;calm;drop axe", 0, "Press Esc, open CONTROLS, click HIT and press another key. The new key hits, and the paper tag names the new key. START VALUES brings all keys back."],
 	[81, "TONIGHT", "A wider view", "god;ammo;give rifle;floor 2;calm;spawn walker 4", 0, "Press Esc, open COMFORT and pull VIEW to 60, then to 110. Do gun, hands and sights look right at both ends? Which number do you like best?"],
-	[81, "TONIGHT", "Soft flashes", "god;floor 1;calm;sky storm", 0, "Press Esc, open COMFORT and set FLASHES to SOFT. Lightning only glows, and shots don't glare."],
+	[81, "TONIGHT", "Soft flashes", "god;floor 1;calm;sky storm", 0, "Press Esc, open COMFORT and set FLASHES to SOFT. Shoot, wait for lightning, and type shock in the console. Fire and lightning only glow, and nothing blinks."],
 	[81, "TONIGHT", "Volumes for guns and enemies", "god;ammo;give smg;floor 2;spawn walker 6", 0, "Press Esc, open SOUND and pull GUNS or ENEMIES down. Only the group you pull gets quieter. Then go to another app: the game is quiet there."],
 	[51, "TONIGHT", "The start of the game", "arrive", 0, "Touch nothing first, then again with F to let go and Space held to skip. Is 30 seconds too long? Once in a sitting, or more often?"],
 	[82, "TONIGHT", "The lobby, pretended friends", "lobby 3", 0, "SPACE stands up, a click throws, the right button shovels earth, F rings your bell. Then the friends ring, and the helicopter comes. Funny, scary, beautiful? What is boring?"],

@@ -197,6 +197,9 @@ func does(what: String) -> void:
 		"rain": arena.city.rain.amount = DROPS[now.rain]
 		"soft": arena.Mirror.Glare.calm.enabled = now.soft
 		"glow": arena.air.glow_enabled = now.glow > 0
+		"colours":
+			for friend: Node3D in arena.coop.mates.values() if arena.coop else []: # the names over the friends' heads. A friend's clothes keep the colour until the next game
+				friend.sign.modulate = Color(friend.look().color)
 		"letters":
 			arena.get_window().content_scale_factor = now.letters
 			if arena.hud.is_node_ready():
@@ -221,6 +224,11 @@ func fits_screen() -> void:
 	var wants: int = [Window.MODE_WINDOWED, Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN][now.full]
 	if window.mode != wants:
 		window.mode = wants
-	if now.full == 0 and choices("size").has(now.size):
+		get_tree().create_timer(1.5).timeout.connect(fits_window) # a Mac takes a second to leave the full screen, and gives the window a height of the Mac's own
+	fits_window()
+
+func fits_window() -> void:
+	var window := arena.get_window()
+	if now.full == 0 and window.mode == Window.MODE_WINDOWED and choices("size").has(now.size) and window.size != SIZES[now.size]:
 		window.size = SIZES[now.size]
 		window.move_to_center()

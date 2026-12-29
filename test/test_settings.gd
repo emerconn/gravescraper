@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters", "wide_view"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters", "wide_view"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -40,6 +40,50 @@ func every_value() -> void:
 	var others := Settings.ALL.keys().filter(func(what: String) -> bool: return Settings.now[what] != Settings.ALL[what][1] and not (Settings.now[what] is float and is_equal_approx(Settings.now[what], Settings.ALL[what][1])))
 	check(others.is_empty(), "and back to the start values %s" % [others.map(func(what: String) -> Array: return [what, Settings.now[what]])])
 	a.free()
+
+# The player changes everything while something happens: down the sights, over the edge, in the iron coffin, in a KABOOM. Nothing breaks, and the view is the player's own view again.
+func in_the_middle() -> void:
+	for where: String in ["sights", "edge", "coffin", "kaboom"]:
+		var a: Node3D = await new_game()
+		var p = a.player
+		a.go_to_floor(1)
+		a.timer = INF
+		a.to_spawn = 9
+		p.god = true
+		p.guns.assign([a.Guns.make("rifle", 2)])
+		p.loadout.equip(0)
+		await frames(20)
+		match where:
+			"sights": Input.action_press("aim")
+			"edge": a.hud.console.run("edge")
+			"kaboom": a.kaboom()
+			"coffin":
+				a.hud.console.run("ride")
+				for i in 40:
+					await frames(30)
+					if p.suit and p.suit.mood == "worn":
+						break
+		await frames(40)
+		var there: bool = {sights = p.aim > 0.9, edge = p.edge.how != "", coffin = p.suit != null, kaboom = a.city.kaboom.since < 20}[where]
+		for k in 5:
+			for what: String in Settings.ALL:
+				var all := values(what)
+				a.hud.settings.change(what, all[k % all.size()])
+				await frames(1)
+			if where == "coffin" and p.suit:
+				there = there and p.camera.fov == 80 # the glass is made for that
+		a.hud.settings.start_values(Settings.ALL.keys())
+		Input.action_release("aim")
+		await frames(60)
+		check(there and is_finite(p.camera.fov) and (where not in ["sights", "coffin"] or absf(p.camera.fov - 80) < 1), "every setting changes in the middle of the action: %s (view %.0f)" % [where, p.camera.fov])
+		a.free()
+	Settings.path = "user://no/such/folder/settings.cfg" # a folder nobody may write to
+	var b: Node3D = await new_game()
+	b.hud.settings.change("lines", 720.0)
+	check(Settings.now.lines == 720.0 and b.lines.most() == 720.0, "a player who may not write a file still plays with the new settings")
+	b.free()
+	Settings.path = "user://settings_of_the_suite.cfg"
+	Settings.load_all()
 
 # A file of an older version, a file that a player has written by hand, and rubbish.
 func broken_files() -> void:

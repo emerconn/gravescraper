@@ -198,7 +198,7 @@ func carve(says: Array) -> void:
 			l.outline_size = 0
 			var size := 0.25 if i == 0 else 0.135
 			l.pixel_size = minf(size / (96 * 0.714), 1.5 / maxf(Letters.heavy.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x, 1))
-			l.modulate = Color(0.86, 0.9, 0.86) if shade else Color(look().color).darkened(0.62) if i == 0 else Color("120f0d")
+			l.modulate = Color(0.86, 0.9, 0.86) if shade else Color(Sitter.Mate.Settings.tell(look().color)).darkened(0.62) if i == 0 else Color("120f0d")
 			l.shaded = false
 			l.render_priority = int(not shade)
 			l.position = Vector3(0.006, -0.008, 0.143) if shade else Vector3(0, 0, 0.147)
