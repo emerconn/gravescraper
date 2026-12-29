@@ -759,7 +759,7 @@ func gaits(a, p) -> void:
 	for what: Array in [["walker", 1.9], ["runner", 4.2], ["boss", 1.7]]:
 		stand_at(a, p, Vector3(18, 0, 3))
 		p.god = true
-		var e = dummy(a, Vector3(18, 0, 12), what[0])
+		var e = dummy(a, Vector3(18, 0, 12 if what[0] != "runner" else 25), what[0]) # a runner needs a long way, or one quick step counts for five in a hundred
 		e.speed = what[1]
 		e.attack = INF
 		e.charge = INF
@@ -768,7 +768,7 @@ func gaits(a, p) -> void:
 		e.pacing_left = INF
 		e.rotation.y = 0
 		await frames(40)
-		var feet: Array = await footing(e, 70 if what[0] == "runner" else 120)
+		var feet: Array = await footing(e, 200 if what[0] == "runner" else 120)
 		check(feet[0] < 0.05 and feet[1] < (0.25 if what[0] == "runner" else 0.13), "the feet of a %s stay where the zombie puts each foot (usually within %.0f mm, 95%% within %.0f)" % [what[0], feet[0] * 1000, feet[1] * 1000])
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.god = true
