@@ -242,9 +242,9 @@ void fragment() {
 		float lick = (noise(vec2(lump.x * 0.4, lump.y * 0.3 - TIME * 3.0)) + 0.4 * hash(lump + floor(TIME * 7.0))) * (abs(at.y - doom.w) < long * 0.5 ? doom.z : rips) - joint / 13.0 - sooted;
 		color = lick > 0.62 ? vec3(3.0, 1.9, 0.6) : lick > 0.42 ? vec3(2.2, 0.85, 0.1) : lick > 0.3 ? vec3(0.95, 0.24, 0.03) : color + vec3(0.6, 0.23, 0.04) * max(lick + 0.35, 0.0);
 	}
-	color *= 1.0 - sooted * 0.75 * smoothstep(-16.0, -1.0, at.y - doom.w); // black from the fire, more and more towards the break
+	color *= 1.0 - sooted * 0.6 * smoothstep(-12.0, 0.0, at.y - doom.w); // black from the fire, more and more towards the break
 	if (look.z < -2.5) { // smoke, lit from below, and stones
-		color = look.z > -3.5 ? vec3(0.055, 0.05, 0.05) * (0.8 + 0.4 * hash(floor(at.xz / 0.8) + floor(at.y / 0.8))) + vec3(0.32, 0.1, 0.02) * max(-faces.y, 0.0) : vec3(0.13, 0.12, 0.11) * face;
+		color = look.z > -3.5 ? (vec3(0.06, 0.056, 0.058) * (1.0 + 0.7 * faces.y) + vec3(0.13, 0.038, 0.008) * max(-faces.y, 0.0)) * (0.6 + 0.8 * hash(floor(at.xz / 0.4) + floor(at.y / 0.4) * 1.7)) : vec3(0.13, 0.12, 0.11) * face * (0.7 + 0.6 * hash(floor(at.xz / 0.3) + floor(at.y / 0.3)));
 	} else if (look.z < -1.5) { // flames, in blocks that jump
 		vec2 q = floor(vec2(at.x + at.z * 0.8, at.y) / 0.45);
 		float lick = noise(vec2(q.x * 0.55, q.y * 0.32 - TIME * 3.2)) + 0.35 * hash(q + floor(TIME * 8.0));

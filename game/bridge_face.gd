@@ -30,6 +30,7 @@ var lower := Node3D.new() # and what is under the bridge: at the end both fall a
 var piles := [{}, {}] # of both: kind: [[where, size, colour], ...]
 var coats := [] # the smooth wall before the front, in pieces: [box as in `far`, when the piece goes]
 var far := [] # boxes for the city's shader: [where in the upright city, size, which part, what]
+var stub := [] # the torn end of the stump, as `stump` gives the boxes
 var painted: MultiMesh # and all of the boxes as one thing
 var dice := RandomNumberGenerator.new()
 var aside := 0.0 # where the middle of the tower is
@@ -66,7 +67,9 @@ func _ready() -> void:
 		heights.append([])
 		for j in CELLS:
 			var n := 2.3 + 1.6 * sin(i * 1.05 + high) + 1.3 * cos(j * 0.9 + turn) + dice.randf_range(-0.9, 0.9) + (1.6 if j == 0 and i in [0, CELLS - 1] else 0.0)
-			heights[i].append(clampi(roundi(n), 1 if j == 0 else 0, 5))
+			if j > 1: # behind the front the tower ends far more wildly: from the grave, a hundred metres below, a difference of two storeys looks like a straight cut
+				n = 3.4 + 3.2 * sin(i * 1.7 + j * 0.6 + high) + 2.6 * cos(j * 1.6 + turn) + dice.randf_range(-1.2, 1.2)
+			heights[i].append(clampi(roundi(n), 1 if j == 0 else 0, 5 if j < 2 else 9))
 	plan()
 
 # Materials of the offices, only with the colour in each box, and rooms that glow a little, because a lamp for each room would cost too much.
@@ -128,8 +131,10 @@ func plan() -> void:
 			number += 1
 	todo.append(cracks)
 	todo.append(hangs)
-	todo.append(crown)
+	for i in CELLS:
+		todo.append(crown.bind(i))
 	todo.append(under)
+	todo.append(ends)
 	todo.append(parts)
 	todo.append(stands)
 	todo.reverse()
@@ -374,6 +379,7 @@ func breaks(put: Callable, wall: Transform3D, a: Vector2, glass: Vector2, y: flo
 	var paints := [tone.call("615f59"), tone.call("6b685f"), tone.call("4a5057")] # pillar, edge of the floor, cladding: each whole piece has one colour, or the wall looks tiled
 	for i in across:
 		var x := a.x + (i + 0.5) * wide
+		var stands_on := Vector3(-1, 0, 0) # the last piece still in place in this column: which kind, how high the piece reaches, and how tall the piece is
 		var ends := y + 1.5 + 1.1 * sin(x * 1.7 + y) + some(-0.6, 0.7) if torn else INF # so high the wall still stands here
 		if torn and (i == 0 or maybe(0.12)):
 			ends = y + some(2.2, 4.4) # a pillar stands longest
@@ -392,9 +398,14 @@ func breaks(put: Callable, wall: Transform3D, a: Vector2, glass: Vector2, y: flo
 					put.call(GLASS, at + Vector3(some(-0.1, 0.1), some(-0.1, 0), 0), Vector3(some(0.12, 0.3), some(0.2, 0.5), 0.02), Color("3d5563"), Vector3(0, 0, some(-0.6, 0.6)))
 				continue
 			var loose := clampf(1 - left / 0.9, 0, 1)
-			if loose == 0: # still in place
-				var out := -0.22 if pillar else -0.26 if floor_ else -0.06
-				put.call(STONE, Vector3(at.x, at.y, out + 0.25), Vector3(wide + 0.004, high + 0.004, 0.5), paints[0 if pillar else 1 if floor_ else 2])
+			if loose == 0: # still in place, and one piece with whatever is in place right below
+				var which := 0 if pillar else 1 if floor_ else 2
+				var tall := high
+				if stands_on.x == which and is_equal_approx(stands_on.y, at.y - high / 2) and (at.y < -0.4) == (at.y - high < -0.4): # never from under the bridge up: both parts fall alone
+					tall += stands_on.z
+					piles[int(at.y < -0.4)][STONE].pop_back()
+				stands_on = Vector3(which, at.y + high / 2, tall)
+				put.call(STONE, Vector3(at.x, at.y + high / 2 - tall / 2, [-0.22, -0.26, -0.06][which] + 0.25), Vector3(wide + 0.004, tall + 0.004, 0.5), paints[which])
 				continue
 			put.call(STONE, at + Vector3(some(-0.12, 0.12) * loose, some(-0.1, 0.1) * loose, some(-0.22, 0.12) * loose), Vector3(wide * some(0.95, 1.04 + 0.35 * loose), high * some(0.98, 1.05 + 0.3 * loose), (0.62 if pillar or floor_ else 0.3) + some(0, 0.35) * loose),
 					tone.call(["6b685f", "57544d", "615f59", "474d54"][(k + i * 3) % 4] if not in_window else "57544d"), Vector3(some(-0.35, 0.35), some(-0.4, 0.4), some(-0.35, 0.35)) * loose)
@@ -492,10 +503,10 @@ func between(part: String, x: Vector2, y: Vector2, z: Vector2, what := 0.0) -> v
 	box(part, Transform3D(Basis(), Vector3(x.x + x.y, y.x + y.y, z.x + z.y) / 2), Vector3(x.y - x.x, y.y - y.x, z.y - z.x), what)
 
 # What is left over BREAK once the top has come off.
-func crown() -> void:
-	dice.seed = hash([look.arena.tower_seed, "crown"])
-	ruin(func(at: Transform3D, size: Vector3, what: float) -> void: box("crown", at, size, what), Vector2(from, 0), Vector2(look.WIDE, look.DEEP), top(), 1, heights, dice, true)
-	for k in 14: # and what hangs from the top while the top falls
+func crown(i: int) -> void:
+	dice.seed = hash([look.arena.tower_seed, "crown", i])
+	ruin(func(at: Transform3D, size: Vector3, what: float) -> void: box("crown", at, size, what), Vector2(from, 0), Vector2(look.WIDE, look.DEEP), top(), 1, heights, dice, true, [i])
+	for k in 2: # and what hangs from the top while the top falls
 		box("top", Transform3D(Basis.from_euler(Vector3(some(-0.5, 0.5), some(0, 6), some(-0.5, 0.5))), Vector3(some(from + 2, to - 2), top() - some(0, 2), some(2, look.DEEP - 2))), Vector3(some(1, 4), some(2, 6), some(0.5, 3)), BARE)
 
 # Under the bridge: the lower end of the part that leans.
@@ -522,11 +533,11 @@ static func blazes(emit: Callable, at: Vector3, size: Vector3, rng: RandomNumber
 
 # The storeys of a break: solid at first, then slabs, pillars and bits of wall, a lift shaft that stands alone, bent steel, fires, smoke. up: 1 or -1, which way the break looks.
 # emit(where, size, what) gets each box. In front: the front is made of blocks (`bay`), so nothing of the city's stands there.
-static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: int, left: Array, rng: RandomNumberGenerator, front := false) -> void:
+static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: int, left: Array, rng: RandomNumberGenerator, front := false, rows := range(CELLS)) -> void:
 	var piece := wide / CELLS
 	var some := func(low: float, high: float) -> float: return rng.randf_range(low, high)
 	var slab := func(at: Vector3, size: Vector3, turn: Vector3, what: float) -> void: emit.call(Transform3D(Basis.from_euler(turn), at), size, what)
-	for i in CELLS:
+	for i: int in rows:
 		for j in CELLS:
 			var n: int = left[i][j]
 			var x := Vector2(corner.x + i * piece.x, corner.x + (i + 1) * piece.x)
@@ -536,7 +547,7 @@ static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: i
 				x += Vector2(ROOM * float(i == 0), -ROOM * float(i == CELLS - 1)) / 2
 			var middle := Vector3((x.x + x.y) / 2, 0, (z.x + z.y) / 2)
 			var size := Vector3(x.y - x.x, 0, z.y - z.x)
-			var solid := maxi(n - 2, 0)
+			var solid := maxi(n - 3 if up > 0 else n - 2, 0)
 			if solid:
 				slab.call(middle + Vector3.UP * (y + up * solid * ROW / 2), size + Vector3.UP * solid * ROW, Vector3.ZERO, 0.0)
 			for s in range(solid, n + 1):
@@ -549,6 +560,8 @@ static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: i
 					var side: float = [-1, 1][rng.randi() % 2]
 					slab.call(middle + Vector3(side * size.x * 0.6, floor_ - some.call(0.6, 1.6), some.call(-1, 1)), Vector3(some.call(1.5, 3), 0.35, some.call(1.5, 3.5)), Vector3(some.call(-0.3, 0.3), 0, -side * some.call(0.6, 1.4)), BARE)
 				if last:
+					if up > 0 and rng.randf() < 0.24: # and flames over everything
+						blazes(emit, middle + Vector3.UP * floor_, Vector3(4.2, some.call(4.0, 7.5), 3.0), rng)
 					if rng.randf() < 0.6: # a pillar with nothing on top
 						var high: float = some.call(1.2, 6.5)
 						slab.call(Vector3(x.x + 0.5, floor_ + up * high / 2, z.x + 0.5), Vector3(0.8, high, 0.8), Vector3(some.call(-0.12, 0.12), 0, some.call(-0.12, 0.12)), BARE)
@@ -561,6 +574,9 @@ static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: i
 				# The outer wall, as far as the wall still stands. Between the pieces inside there is a wall only now and then
 				for w: Array in [[i == 0, Vector3(x.x + 0.15, 0, middle.z), Vector3(0.3, 0, size.z)], [i == CELLS - 1, Vector3(x.y - 0.15, 0, middle.z), Vector3(0.3, 0, size.z)], [j == 0 and not front, Vector3(middle.x, 0, z.x + 0.15), Vector3(size.x, 0, 0.3)], [j == CELLS - 1, Vector3(middle.x, 0, z.y - 0.15), Vector3(size.x, 0, 0.3)]]:
 					if w[0]:
+						if up > 0 and s >= n - 3 and rng.randf() < 0.4: # flames out of the windows
+							var out: Vector3 = (w[1] - Vector3(corner.x + wide.x / 2, 0, corner.y + wide.y / 2)) * Vector3(signf(1 - w[2].x), 0, signf(1 - w[2].z)).max(Vector3.ZERO)
+							blazes(emit, w[1] + out.normalized() * 0.5 + Vector3.UP * (floor_ + 1.4), Vector3(1.8, some.call(2.2, 4.5), 1.8), rng)
 						for half: float in [-0.25, 0.25]:
 							var high: float = ROW if s < n - 1 and rng.randf() < 0.85 else some.call(0.3, 1.0) * ROW
 							slab.call(w[1] + Vector3(w[2].x * half if w[2].x > 0.4 else 0.0, floor_ + up * high / 2, w[2].z * half if w[2].z > 0.4 else 0.0), Vector3(w[2].x / (2 if w[2].x > 0.4 else 1), high, w[2].z / (2 if w[2].z > 0.4 else 1)), Vector3.ZERO, 0.0)
@@ -569,7 +585,7 @@ static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: i
 				if up > 0 and rng.randf() < (0.32 if s >= n - 2 else 0.1): # a storey burns
 					var high: float = some.call(1.2, 3.0)
 					blazes(emit, middle + Vector3(some.call(-1, 1), floor_ + 0.2, some.call(-1, 1) - (1.0 if front and j == 0 else 0.0)), Vector3(some.call(2.5, 4.5), high * 1.5, some.call(1.5, 3.0)), rng)
-	if up < 0:
+	if up < 0 or CELLS - 1 not in rows:
 		return
 	for k in 2: # lift shafts: four walls that stand alone, broken at the top
 		var at := Vector3(corner.x + wide.x * [0.36, 0.62][k], y, corner.y + wide.y * [0.5, 0.58][k])
@@ -579,10 +595,11 @@ static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: i
 			for part in 2:
 				var tall: float = high * (some.call(0.65, 1.0) if part else 1.0)
 				slab.call(at + off_ + off_.cross(Vector3.UP) * (part - 0.5) + Vector3.UP * tall / 2, (off_.cross(Vector3.UP).abs() + off_.abs() * 0.18 + Vector3.UP * tall) * Vector3(1, 1, 1), Vector3.ZERO, BARE)
-	for k in 22:
-		slab.call(Vector3(corner.x + wide.x * some.call(0.1, 0.9), y + some.call(1, 9), corner.y + wide.y * some.call(0.1, 0.95)), Vector3.ONE * some.call(1.6, 4.5), Vector3.ZERO, SMOKE)
+	for k in 90: # small, or the smoke is a crate that glows from below
+		var plume := Vector2([0.12, 0.45, 0.8][k % 3], [0.7, 0.35, 0.85][k % 3])
+		slab.call(Vector3(corner.x + wide.x * (plume.x + some.call(-0.08, 0.08)), y + some.call(6, 16), corner.y + wide.y * (plume.y + some.call(-0.08, 0.08))), Vector3(some.call(0.9, 1.9), some.call(0.7, 1.3), some.call(0.9, 1.9)), Vector3.ZERO, SMOKE)
 	for k in 9:
-		slab.call(Vector3(corner.x + wide.x * some.call(-0.02, 1.02), y + some.call(2, 9), corner.y + wide.y * [some.call(-0.03, 0.0), some.call(1.0, 1.03)][k % 2]), Vector3(some.call(0.6, 2.2), some.call(0.3, 0.9), some.call(0.6, 2.0)), Vector3.ZERO, DROPS)
+		slab.call(Vector3(corner.x + wide.x * [-0.03, 1.03][k % 2], y + some.call(2, 9), corner.y + wide.y * some.call(0.3, 1.0)), Vector3(some.call(0.4, 1.4), some.call(0.3, 0.8), some.call(0.4, 1.4)), Vector3.ZERO, DROPS) # never before the front: the crown leans out over the player's floor
 
 # What stays of the tower for the rest of the run, over the painted stump: [where, size, what] of each box. y: where the stump ends.
 static func stump(of: Node3D, which: Dictionary, y: float) -> Array:
@@ -597,6 +614,22 @@ static func stump(of: Node3D, which: Dictionary, y: float) -> Array:
 	var all := []
 	ruin(func(at: Transform3D, size: Vector3, what: float) -> void: all.append([at, size, what]), Vector2(b[1].x - b[0].x / 2, b[1].z - b[0].z / 2), Vector2(b[0].x, b[0].z), y, 1, left, rng)
 	return all
+
+# The torn end of the stump, twice: here for the fall, and for the rest of the run in the city, where nobody sees that end before the tower lies in the street.
+func ends() -> void:
+	stub = stump(look.city, look.tower, look.home.y - look.CUT)
+	if look.tower.has("ruin"):
+		return
+	var rest := MultiMeshInstance3D.new()
+	rest.multimesh = canvas(stub.size())
+	rest.material_override = look.city.towers.material_override
+	rest.hide()
+	look.city.add(rest)
+	look.tower.ruin = rest
+	for begins in range(0, stub.size(), 250):
+		todo.append(func() -> void:
+			for i in range(begins, mini(begins + 250, stub.size())):
+				paint(rest.multimesh, i, stub[i][0], stub[i][1], stub[i][2], look.tower.look))
 
 # One box for the city's shader, with the number of the part that the box belongs to (0: the box stands still).
 static func paint(on: MultiMesh, i: int, at: Transform3D, size: Vector3, what: float, look_: Color, part := 0) -> void:
@@ -647,7 +680,7 @@ func parts() -> void:
 	for c in coats:
 		c.append(far.size())
 		between("front", Vector2(c[0].position.x, c[0].end.x), Vector2(c[0].position.y, c[0].end.y), Vector2(c[0].position.z, c[0].end.z))
-	for b: Array in stump(look.city, look.tower, look.home.y - look.CUT):
+	for b: Array in stub:
 		far.append([b[0], b[1], "ruin", b[2]])
 	painted = canvas(far.size())
 	for begins in range(0, far.size(), 250):

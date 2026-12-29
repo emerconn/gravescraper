@@ -377,6 +377,8 @@ static func stands(of: Node3D, which: Dictionary, there: bool, low := INF) -> vo
 		for i in all.size():
 			Face.paint(which.ruin.multimesh, i, all[i][0], all[i][1], all[i][2], which.look)
 		of.add(which.ruin)
+	if which.has("ruin"):
+		which.ruin.visible = low < INF
 
 # Where the edge of the bridge is in the upright tower.
 func finds() -> void:

@@ -49,8 +49,10 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 - **How broken a window is** (`harm`) goes by how far the opening (`off`) and the crown are. In a storey that is torn (`breaks`) the wall is made of single blocks that end where the hole or the sky begins.
 - **No lamp for a room**: walls that glow a little (`stock`), and one tube in three flickers. Two lamps in all: the fire at the crown, and what shines out of the opening.
 - **The breaks** (`ruin`) are boxes of the city's shader, the same function for the crown, the lower end and the stump: slabs, pillars, bits of wall, a lift shaft, bent steel. Each box says in place of the lit windows (`look.z`) what the box is: `BARE`, `FIRE`, `SMOKE` or `DROPS`. Smoke and falling stones move by the shader's own clock, so both go on while the player looks up from the grave.
+- **From the grave** the player looks up from a hundred metres below: a difference of two storeys looks like a straight cut there. So behind the front the tower ends up to nine storeys higher or lower (`heights`), and the flames stand out of the outer windows.
+- **Nothing falls before the front** (`DROPS`): the crown leans four metres out over the player's floor, and the stones would fall through the floor.
 - **The stump** gets the torn end for the rest of the run from the dice of the tower (`stump`), so every friend sees the same stump.
-- **What the front costs**: some 9,200 boxes in 22 draws, 2,800 boxes more for the city's shader in one draw, built in some 35 steps of 1 to 2.6 ms. Frame rates are not measured yet (2026-12-29).
+- **What the front costs**: some 9,100 boxes in 22 draws, 3,600 boxes more for the city's shader in two draws, built in some 35 steps of 1 to 2 ms. Frame rates are not measured yet (2026-12-29).
 
 ## The bridge as a place
 

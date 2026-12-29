@@ -91,7 +91,7 @@ void fragment() {
 		if (grain < gone) { discard; }
 		color *= 0.78 + 0.44 * grain;
 	}
-	if (kind == 1) { color = mix(vec3(0.33, 0.31, 0.29), vec3(0.5, 0.4, 0.31), dice.x) * light; }
+	if (kind == 1) { color = mix(vec3(0.33, 0.31, 0.29), vec3(0.5, 0.4, 0.31), dice.x) * light * (0.7 + 0.6 * hash(floor(spot.xz / 0.22) + floor(spot.y / 0.22) * 1.7 + dice)); }
 	else if (kind == 2) { color = vec3(0.72, 0.69, 0.6) * (0.35 + 0.65 * abs(faces.y)); }
 	else if (kind == 3) { color = mix(vec3(2.6, 1.5, 0.4), vec3(1.5, 0.5, 0.06), high_up); }
 	color += color * (vec3(1.4, 0.55, 0.15) * fire + PALE * flash);
