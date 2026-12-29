@@ -1059,13 +1059,15 @@ func prizes(a, p) -> void:
 	var b = chief(a, mid, "hurler")
 	a.carriers.arm(b)
 	var prize = a.carriers.prize
-	p.guns[0].reserve = 0
-	p.guns[0].ammo = 0
 	a.slay(b)
 	await frames(110)
 	check(is_instance_valid(prize) and prize.lying, "kill the boss before that and you still get the prize")
 	var heap = get_first_node_in_group("piles")
 	check(heap and heap.swallowed and heap.share == 1.0, "and everything the boss had swallowed falls out of the boss")
+	if not heap:
+		return
+	p.guns[0].reserve = 0 # only now: a piece once flew all the way to the player, and an empty gun takes the whole load at once
+	p.guns[0].ammo = 0
 	p.position = heap.things[0].position * Vector3(1, 0, 1) + Vector3.UP * a.floor_y(5)
 	await frames(4)
 	check(p.loadout.is_full(p.guns[0]), "with ammo for all your guns")
