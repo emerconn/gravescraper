@@ -29,6 +29,8 @@ func _init(from: RefCounted) -> void:
 		me.arena.game.add_child(s)
 
 func goes() -> void:
+	if ride.grip <= 0 and is_instance_valid(ear): # the ear came off, and flies with the player
+		me.arena.toss(ear, ride.going * 0.6 + Vector3.UP * 5 + me.basis.x * randf_range(-2, 2), "plop")
 	for m: Node3D in [ear] + strands:
 		if is_instance_valid(m):
 			m.queue_free()
@@ -55,7 +57,8 @@ func grips() -> Vector3:
 func show_at(delta: float) -> void:
 	snapped += delta
 	var worn: float = 1 - clampf(ride.grip, 0, 1)
-	pull.step(Vector3(ride.steer * 0.09 - PULLS * 0.45 * worn, 0.02 * worn, 0.05 - ride.steer * 0.05 + PULLS * 0.5 * worn), minf(delta, 0.05))
+	var low: float = beast.wild # at full speed the player hauls the ear up, where the player sees the fist
+	pull.step(Vector3(ride.steer * 0.09 - PULLS * 0.45 * worn, 0.02 * worn + 0.16 * low, 0.05 - ride.steer * 0.05 + PULLS * 0.5 * worn + 0.05 * low), minf(delta, 0.05))
 	var from := root()
 	var hand := grips()
 	var torn := smoothstep(0.35, 1.0, worn) * 0.075 # the ear comes away from the head

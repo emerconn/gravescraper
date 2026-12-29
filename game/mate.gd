@@ -321,7 +321,7 @@ func run(delta: float) -> void:
 	var was := global_position
 	global_position = catch_up(was if visible and not aloft and not hanging else Vector3.INF, now, delta)
 	if is_instance_valid(mount) and mount.ridden >= 0 and mount.parts.is_empty(): # the brute's pose and the friend's come over the line apart, and the friend would sit in the air behind the brute
-		global_position = arena.player.grabs.Ride.seat(mount) - Vector3.UP * arena.player.EYES
+		global_position = arena.player.grabs.Ride.seat(mount) - Vector3.UP * (arena.player.EYES - 0.25) # a little further up than the friend's own eyes are, or only the head would show
 	else:
 		mount = null
 	show()

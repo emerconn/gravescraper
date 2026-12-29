@@ -835,7 +835,7 @@ func slides(delta: float) -> void:
 
 # Behind the brute's neck, where the player sees over the head and the arm reaches the ear. A friend's eyes are there, too (mate.gd).
 static func seat(on: Node3D, duck := 0.0) -> Vector3:
-	return on.pieces[0].node.global_transform * Vector3(0, 0.6, 0) + Vector3.UP * (0.46 - 0.3 * duck) + on.basis.z * (0.46 + 0.04 * duck)
+	return on.pieces[0].node.global_transform * Vector3(0, 0.6, 0) + Vector3.UP * (lerpf(0.46, 0.62, on.wild) - 0.3 * duck) + on.basis.z * lerpf(0.46, 0.3, on.wild) # up on the neck at full speed, or the brute's back hides the gun
 
 func sits(delta: float) -> void:
 	var into := beast.global_transform.affine_inverse()
