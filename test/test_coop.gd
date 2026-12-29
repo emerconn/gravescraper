@@ -1139,6 +1139,8 @@ func chiefs() -> void:
 		await all_at(kind + " changed")
 		b.charge = 9e9
 		calm_down(b)
+		if kind == "climber":
+			await antennas(b)
 		p.fall.how = ""
 		p.god = false
 		p.safe = -1.0
@@ -1171,6 +1173,26 @@ func chiefs() -> void:
 		for e in get_nodes_in_group("bodies"):
 			e.queue_free()
 		await wait(0.5)
+
+# ONE shoots at the antenna of TWO's Climber, and both see the marks of the lightning.
+func antennas(b) -> void:
+	await until(func() -> bool: return b.act == "hangs" or not b.lives_here(), 8)
+	check(b.antenna.works(), "the Climber has an antenna on both sides")
+	await all_at("antenna")
+	if who == 0:
+		b.chief.lately = 0.0
+		b.wound(b.ANTENNA, Vector3.UP * 0.4, 20)
+		b.hurt(int(b.max_health * 0.045))
+	check(await until(func() -> bool: return b.antenna.stage == 1, 4), "ONE bends the antenna, and both see that (%d)" % b.antenna.stage)
+	await all_at("bent")
+	a.player.fall.how = ""
+	if who == 1:
+		b.begin("storm")
+	check(await until(func() -> bool: return is_instance_valid(b.antenna.marks) and b.antenna.marks.at.size() >= 5, 4), "both see the marks on the floor")
+	check(await until(func() -> bool: return not b.antenna.loaded and not is_instance_valid(b.antenna.marks), 4) and b.antenna.heat > 0.3, "and the lightning")
+	await wait(1.5)
+	calm_down(b)
+	await all_at("lightning")
 
 # A boss that does nothing but what the test says.
 func calm_down(b) -> void:

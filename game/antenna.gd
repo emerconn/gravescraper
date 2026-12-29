@@ -3,7 +3,7 @@ extends Node3D
 # the Climber draws lightning with the antenna: the antenna fills with current, marks of blocks light up on the floor around the player, and a second later
 # the lightning comes out of the antenna into every mark at once.
 # Always fair: there is a lane without marks (`plan`), the marks stay where the marks are, and a helpless player is spared (`helpless` in boss.gd).
-# The antenna can be shot off, and then the lightning is over. The antenna has health of its own, and lasts for ROUNDS at least.
+# The antenna can be shot off, and then the lightning is over. The antenna has separate health, and lasts for ROUNDS at least.
 # Hangs on the mesh of the Climber's head, so everything here is in the small units of giants.gd. climber.gd says when (`storm`), and each machine
 # shows all of this alone (`deed`).
 
