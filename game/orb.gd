@@ -39,6 +39,7 @@ func _ready() -> void:
 		add_child(b)
 	drips.mesh = Arena.box_mesh(Vector3.ONE * 0.055)
 	drips.material_override = acid
+	drips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drips.amount = 14
 	drips.lifetime = 0.7
 	drips.local_coords = false

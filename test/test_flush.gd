@@ -69,6 +69,8 @@ func looks_at(tower: int, n: int, theme: String) -> void:
 	if not a.next:
 		a.floor_cleared()
 	await frames(400)
+	var sprays := a.find_children("*", "CPUParticles3D", true, false).filter(func(m: CPUParticles3D) -> bool: return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	check(sprays.is_empty(), "%s: no steam and no sparks throw a shadow, or the lamps around never rest (%s)" % [theme, sprays.map(whose)])
 	var found := takes_stock()
 	var many: int = found.values().reduce(func(sum: int, f: Array) -> int: return sum + f[0], 0)
 	check(many == 0, "%s (tower %d, floor %d): %d pairs of faces in the same place" % [theme, tower, n, many])
@@ -84,7 +86,9 @@ func takes_stock() -> Dictionary:
 		if not part:
 			continue
 		for m: GeometryInstance3D in part.find_children("*", "GeometryInstance3D", true, false):
-			if not m.is_visible_in_tree() or m.material_override is StandardMaterial3D or whose(m) == "crane.gd": # chains move, and nobody noted where to
+			if not m.is_visible_in_tree() or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: # the bell's shadow (shade.gd) stands where the bell stands, and nobody sees the shadow's own boxes
+				continue
+			if m.material_override is StandardMaterial3D or whose(m) == "crane.gd": # chains move, and nobody noted where to
 				continue
 			if m is MultiMeshInstance3D and m.multimesh and m.multimesh.has_meta("noted"):
 				var all: Dictionary = m.multimesh.get_meta("noted")

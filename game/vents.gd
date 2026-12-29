@@ -272,6 +272,7 @@ func light_up(at: Vector3) -> Dictionary:
 	sparks.position = parts.fire.position
 	sparks.mesh = Arena.box_mesh(Vector3.ONE * 0.05)
 	sparks.material_override = Arena.glow(Color("ffc060"))
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # or four lamps draw all shadows anew in every frame, also while no spark flies (#58)
 	sparks.amount = 30
 	sparks.lifetime = 1.1
 	sparks.direction = Vector3.UP
