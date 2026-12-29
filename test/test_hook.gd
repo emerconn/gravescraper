@@ -166,6 +166,7 @@ func glove_after(a, p) -> void:
 		await physics_frame
 	Input.action_release("use")
 	Input.action_release("forward")
+	await until(func() -> bool: return a.wave == 3 or a.over, 6.0) # boots first through the glass, and only then the player is on the floor below
 	check(a.wave == 3 and not a.over and p.hook.has, "and F brakes into a window, with the hook still there (floor %d)" % a.wave)
 
 # Beside the tower, where the crane carries the floor, there's no wall and no floor below: the end, unless the hook saves the player (the user).
