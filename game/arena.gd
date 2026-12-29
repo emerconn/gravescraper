@@ -1132,6 +1132,16 @@ func enter_next() -> void:
 			next.show()
 		site.rests = true
 		site.come()
+	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"): # what lay on the steps came up with the steps, and a brute's arm lay on a floor where nobody had died yet (the user)
+		if not g.freeze:
+			g.remove_from_group("gibs")
+			g.remove_from_group("arms")
+			g.collision_layer = 0
+			g.collision_mask = 0
+			g.sleeping = false
+			get_tree().create_timer(3.0, false).timeout.connect(func() -> void:
+				if is_instance_valid(g):
+					g.queue_free())
 	seal_hole()
 	stains.clean_up(floor_y(wave + 1) - 0.1)
 	brass.only(floor_y(wave + 1) - 0.1, floor_y(wave + 1) + 5.4)
