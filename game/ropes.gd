@@ -30,6 +30,7 @@ var tells := INF # and seconds until a new friend hears about the ropes
 var next_id := 1
 var lines := MultiMeshInstance3D.new()
 var hooks := MultiMeshInstance3D.new()
+var loops := MultiMeshInstance3D.new() # the rope round a neck, a chest or a leg
 var turns := {} # enemy: when a rope may do something small to the enemy again
 var sinking := {} # enemy: until when the enemy is on the way over the edge
 var heaved := {} # enemy: [the edge, which way is out, seconds], while the rope heaves the enemy over
@@ -42,7 +43,7 @@ var drawn := 0 # how many copies the last picture used
 
 func _ready() -> void:
 	line = Lifeline.new(arena)
-	for one: Array in [[lines, strand(), COPIES], [hooks, harpoon(), HOOKS]]:
+	for one: Array in [[lines, strand(), COPIES], [hooks, harpoon(), HOOKS], [loops, loop(), HOOKS]]:
 		one[0].multimesh = copies_of(one[1], one[2], one[0] == lines)
 		one[0].multimesh.visible_instance_count = 0
 		one[0].custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
@@ -101,6 +102,39 @@ static func harpoon() -> Mesh:
 	root.free()
 	return mesh
 
+# The rope twice round something, one metre wide and as thick as rope once `noose` has made the loop as wide as the body part. At z = 0.5 the hangman's knot.
+static func loop() -> Mesh:
+	var root := Node3D.new()
+	for k in 32:
+		var side := k % 16 / 4
+		var along := (k % 4 + 0.5) / 4 - 0.5
+		var one := Arena.mesh_box(Vector3(0.27, 0.05, 0.15), Arena.matte(HEMP[(k + k / 16) % 2]), Basis(Vector3.UP, side * PI / 2) * Vector3(along, 0, 0.5) + Vector3.UP * (k / 16 * 0.056 - 0.028))
+		one.rotation.y = side * PI / 2
+		root.add_child(one)
+	for k in 5:
+		var coil := Arena.mesh_box(Vector3(0.3, 0.034, 0.3), Arena.matte(HEMP[k % 2]), Vector3(0, 0.02 + k * 0.036, 0.62))
+		coil.rotation.y = k * 0.35
+		root.add_child(coil)
+	var mesh := Arena.merge(root).mesh
+	root.free()
+	return mesh
+
+# Where the loop sits: round the neck, or round the chest or a limb, right where the harpoon went in, with the knot on the side that the rope leaves.
+func noose(rope: Rope, i: int) -> Transform3D:
+	var e: Rope.End = rope.ends[i]
+	var piece: Dictionary = e.who.pieces[e.piece]
+	var mesh: Node3D = piece.mesh
+	var box: AABB = Arena.Gore.bounds(piece)
+	var at := box.get_center()
+	var wide := Vector2(box.size.x, box.size.z) + Vector2.ONE * 0.05
+	if e.piece == 1:
+		at.y = box.position.y
+		wide *= 0.86
+	else:
+		at.y = clampf(e.at.y, box.position.y + 0.08, maxf(box.end.y - 0.08, box.position.y + 0.08))
+	var to := e.at if e.piece == 1 else mesh.global_basis.inverse() * (rope.at[1] - rope.at[0] if i == 0 else rope.at[-2] - rope.at[-1])
+	return mesh.global_transform * Transform3D(Basis.from_scale(Vector3(wide.x, 1, wide.y)) * Basis(Vector3.UP, roundf(atan2(to.x, to.z) / (PI / 2)) * PI / 2), at)
+
 func sound(what: String, at: Variant = null, pitch := 1.0, louder := 0.0) -> void:
 	arena.player.smith.sound(what, at, pitch, louder)
 
@@ -135,6 +169,12 @@ func muzzle(rope: Rope) -> Vector3:
 	if rope.from_friend:
 		return rope.by.muzzle.global_position if is_instance_valid(rope.by) else rope.at[-1]
 	return arena.player.flash_mesh.global_position
+
+# A rope in the head ends in the hangman's knot under one ear, so the rope goes up beside the head, and not through the skull.
+func under_the_ear(e: Rope.End) -> void:
+	if e.piece == 1:
+		var box: AABB = Arena.Gore.bounds(e.who.pieces[1])
+		e.at = Vector3(box.size.x * (0.56 if e.at.x > 0 else -0.56), box.position.y + 0.06, 0)
 
 # Not a switch: while the player hangs at the edge or lies on the floor nobody looks at the trigger, and the rope would pull on for good.
 func is_hauling() -> bool:
@@ -312,6 +352,7 @@ func bites(rope: Rope, i: int, hit: Dictionary, dir: Vector3) -> bool:
 	e.piece = part
 	e.at = mesh.global_transform.affine_inverse() * (middle + (hit.position + dir * 0.12 - middle).limit_length(0.22 * who.size))
 	e.way = mesh.global_basis.inverse() * dir
+	under_the_ear(e)
 	arena.hud.hit_marker(hit.get("head", false))
 	arena.play_for_all("pierce", hit.position, 0.8, 2)
 	settles(rope)
@@ -573,6 +614,7 @@ func yanks() -> bool:
 func draws() -> void:
 	var n := 0
 	var h := 0
+	var l := 0
 	var copies := lines.multimesh
 	for rope: Rope in all:
 		var colour := Color.WHITE
@@ -596,6 +638,9 @@ func draws() -> void:
 			if e.kind == "gun" or h >= HOOKS or rope.going and e.kind == "loose" and rope.calm > 30:
 				continue
 			var way := e.way
+			if e.kind == "enemy" and rope.is_there(e):
+				loops.multimesh.set_instance_transform(l, noose(rope, i))
+				l += 1
 			if e.kind in ["enemy", "thing"] and rope.is_there(e):
 				way = (e.who if e.kind == "thing" else rope.mesh_of(e)).global_basis * e.way
 			if way.length_squared() < 1e-6:
@@ -605,8 +650,10 @@ func draws() -> void:
 			h += 1
 	copies.visible_instance_count = n
 	hooks.multimesh.visible_instance_count = h
+	loops.multimesh.visible_instance_count = l
 	lines.visible = n > 0
 	hooks.visible = h > 0
+	loops.visible = l > 0
 	drawn = n
 
 # --- With friends ---
@@ -820,6 +867,7 @@ func strings(one: Variant, two: Variant, long: float) -> Rope:
 			e.kind = "enemy"
 			e.who = to[0]
 			e.piece = to[1]
+			under_the_ear(e)
 		else:
 			e.kind = "fixed"
 			e.who = to.collider

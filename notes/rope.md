@@ -79,9 +79,13 @@ The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the
 - **A friend who comes later** hears about all ropes: the leader's with the state of the floor, everybody else's three seconds later (`meets_friends`). When a friend leaves, the friend's ropes fall on every screen.
 - **A crate on a rope** moves on the machine of the rope, and the friends are told ten times a second where the crate is (`follows` in `ballast.gd`).
 
+## What the rope looks like
+
+- **The rope goes round the body part** (`noose`, `loop`): twice, right where the harpoon went in, with the hangman's knot on the side that the rope leaves. A rope in the head ends at the neck, in the knot under one ear (`under_the_ear`), so everybody sees a noose, and the rope goes up beside the head instead of through the skull. Before, a rope just ended in an enemy, and looked like an arrow with a tail.
+
 ## What the ropes cost
 
-- **One multimesh for all ropes and one for the hooks.** `trips` first asks how far away an enemy is. Ropes sleep when nothing moves (`calm`). Six ropes that pull twelve enemies together cost 0.3 ms a step on average and 1.7 ms at most in the debug engine (`cost` in the suite, 2026-12-29).
+- **One multimesh for all ropes, one for the hooks and one for the loops.** `trips` first asks how far away an enemy is. Ropes sleep when nothing moves (`calm`). Six ropes that pull twelve enemies together cost 0.3 ms a step on average and 1.7 ms at most in the debug engine (`cost` in the suite, 2026-12-29).
 
 ## Sound
 
