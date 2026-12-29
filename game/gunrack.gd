@@ -241,8 +241,9 @@ func lamp() -> void:
 		for z: float in [-0.056, 0.056]:
 			steel(Vector3(x, 2.436, 0.4 + z), Vector3(0.009, 0.07, 0.009), STEEL)
 	var color := Color(shop.COLORS.gun)
-	shop.add_child(Arena.mesh_box(Vector3(1.28, 0.034, 0.05), Arena.glow(color, 3), Vector3(0, 2.445, 0.4)))
+	shop.add_child(Arena.mesh_box(Vector3(1.28, 0.05, 0.07), Arena.glow(color, 4), Vector3(0, 2.443, 0.4)))
 	shop.light(color.lerp(Color("ffe2b0"), 0.2), Vector3(0, 2.0, 0.95))
+	shop.get_child(-1).light_energy = 1.7 # brighter than the other stands: the wood is dark, and from ten metres the rack was only a shadow beside the medicine cabinet
 
 # Hangs from the beam on a string, high enough that the tag never hides the gun.
 func toe_tag() -> void:
