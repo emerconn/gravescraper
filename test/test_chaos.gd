@@ -1022,7 +1022,7 @@ func pairs(part: int, parts: int, only := []) -> void:
 	seed(part)
 	r.seed = part
 	var all := []
-	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench"]
+	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench", "coffin", "door"]
 	for x: String in firsts:
 		for y: String in firsts + EVENTS:
 			if x != y and (not only or [x, y] == [only[0].replace("_", " "), only[1].replace("_", " ")]):
@@ -1304,6 +1304,15 @@ func into(what: String) -> void:
 			var laid_axe = a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO)
 			if p.holds.can_you(p.Holds.USE):
 				laid_axe.taken(true)
+		"coffin", "door": # the iron coffin falls off the tower, and with the hook the player kicks the door open
+			await into("suit")
+			await until_so(func() -> bool: return not is_instance_valid(a) or a.over or not p.suit or p.suit.worn(), 4)
+			if p.suit and p.suit.worn() and p.suit.over.to_edge():
+				p.hook.has = what == "door"
+				p.suit.over.goes(p.edge.nearest()[1], -p.basis.z * 2.4)
+				await steps(50)
+				if what == "door":
+					await tap_key("use", 3)
 		"edge", "over", "falls":
 			var there: Array = p.edge.nearest()
 			if there and not p.suit:
