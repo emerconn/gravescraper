@@ -39,6 +39,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 ## Boxes and blocks
 
 - **A gun is boxes in named groups** (`MODELS` in `armory.gd`). `parts` says where the gun is, and `top_at`, the hands and the attachments go by the boxes, not by the small blocks.
+- **Every gun is one piece** (`hangs_alone` in the suite `guns`): each box touches the rest, and a leaning grip needs a flat box where the grip meets the body, or a triangle of air shows between grip and frame. The user saw such triangles on the revolver and the shotgun, and nine more guns had slits or boxes in the air.
 - **Small blocks** (`Forge.build`; the user asked for blocks as small as the blocks of the faces): each box is cut into blocks of 6 mm on a grid per box, painted with the material of the box (`STUFF`, and how in `dab`), with edges worn bare in long strokes, corners knocked off and dirt where two parts meet.
 - **Details are typed, not modelled**: the sixth entry of a box is little pictures, one letter a block, for vents, screws, serrations, numbers and engravings. The top of `forge.gd` has all letters. `-` is only cut once the gun is Pack-a-Punched and has the light at the bottom, `=` only at level II.
 - **One mesh and one draw for everything that moves together**, all in one material (`Armory.paint()`, `forged` in `paint.gd`): the colours are in the mesh, and UV says how metallic and rough each block is, or below 0 how much the block glows.

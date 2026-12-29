@@ -4549,6 +4549,39 @@ func on_the_range() -> Node3D:
 	await frames(3)
 	return a
 
+# The blocks of a gun that touch nothing which hangs together with the rest, and grips with a slit at the top.
+func hangs_alone(parts: Array) -> Array:
+	var boxes := parts.map(func(part: Array) -> Array: return [Transform3D(Basis.from_euler(part[4] if part.size() > 4 and part[4] else Vector3.ZERO), part[2]), part[1] / 2, part[0]])
+	var inside := func(point: Vector3, box: Array, near: float) -> bool:
+		var at: Vector3 = (box[0].affine_inverse() * point).abs() - box[1]
+		return maxf(at.x, maxf(at.y, at.z)) < near
+	var meets := func(one: Array, other: Array) -> bool:
+		for pair: Array in [[one, other], [other, one]]:
+			for x in 5:
+				for y in 7:
+					for z in 13:
+						if inside.call(pair[0][0] * (pair[0][1] * Vector3(x / 2.0 - 1, y / 3.0 - 1, z / 6.0 - 1)), pair[1], 0.002):
+							return true
+		return false
+	var held := [0]
+	for i: int in held:
+		for k in boxes.size():
+			if k not in held and meets.call(boxes[i], boxes[k]):
+				held.append(k)
+	var alone := []
+	for k in boxes.size():
+		if k not in held:
+			alone.append([k, parts[k][0], parts[k][2]])
+	for k in boxes.size():
+		var half: Vector3 = boxes[k][1]
+		var turned: float = parts[k][4].x if parts[k].size() > 4 and parts[k][4] else 0.0
+		if half.y > 0.06 and half.z > 0.028 and half.y > half.z and turned < -0.1 and (parts[k].size() < 4 or not parts[k][3]):
+			for z: float in [-0.9, 0.0, 0.9]:
+				var top: Vector3 = boxes[k][0] * (half * Vector3(0, 1, z)) + Vector3.UP * 0.003
+				if not range(boxes.size()).any(func(o: int) -> bool: return o != k and inside.call(top, boxes[o], 0.001)):
+					alone.append(["slit over the grip", k, top])
+	return alone
+
 func guns() -> void:
 	var a: Node3D = await on_the_range()
 	var p = a.player
@@ -4569,6 +4602,13 @@ func guns() -> void:
 		if bad:
 			flicker[id] = bad
 	check(flicker.is_empty(), "no gun has flickering surfaces %s" % flicker)
+	# Once the revolver and the shotgun had a hole between frame and grip, and nine other guns had blocks that hung in the air (the user)
+	var loose := {}
+	for id: String in a.Guns.ALL:
+		var alone := hangs_alone(a.Guns.Armory.MODELS[id].parts.filter(func(part: Array) -> bool: return part.size() < 4 or part[3] != "core")) # the core floats between the claws
+		if alone:
+			loose[id] = alone
+	check(loose.is_empty(), "every gun is one piece, and every grip meets the gun %s" % loose)
 
 	var fires := {}
 	var plain := []
@@ -7095,8 +7135,8 @@ func rigs() -> void:
 	a.city.look_about()
 	check(a.city.place.of[1] == 4 and a.goes_up(), "and halfway up the stairs the colours of the next floor")
 	p.position = at.call(over) + Vector3(3, 0, 0)
-	a.mirror.step(0.1)
-	check(((a.mirror.eye.position - p.position) * Vector3(1, 0, 1)).length() < 0.1 and absf(a.mirror.eye.position.y - ground - a.mirror.LOW) < 0.1 and a.mirror.eye.cull_mask & a.SEEN == 0, "what the puddles mirror is seen from where the player is, close to the floor, and without enemies")
+	a.reflections.step(0.1)
+	check(((a.reflections.eye.position - p.position) * Vector3(1, 0, 1)).length() < 0.1 and absf(a.reflections.eye.position.y - ground - a.reflections.LOW) < 0.1 and a.reflections.eye.cull_mask & a.SEEN == 0, "what the puddles reflect is seen from where the player is, close to the floor, and without enemies")
 	a.free()
 
 # Nothing that flies goes through a walkway, a ramp or a railing. (Tower 905298, floor 16: the user stood in the drill's ring, and

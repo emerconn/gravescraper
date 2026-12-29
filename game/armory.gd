@@ -21,6 +21,7 @@ const MODELS := {
 	pistol = {
 		hands = ["fist", "support", "cup"], pivots = {hammer = Vector3(0, 0.015, 0.085)}, grip = Vector3(0, -0.105, 0.045), fore = Vector3(-0.004, -0.13, 0.035),
 		parts = [
+			["s", Vector3(0.03, 0.026, 0.022), Vector3(0, 0.004, 0.083)], # what the hammer turns in
 			["d", Vector3(0.054, 0.046, 0.35), Vector3(0, 0.024, -0.1), "slide", Vector3.ZERO, [["x", 28, 1, "#.#.#.#.#/#.#.#.#.#/#.#.#.#.#"], ["t", 2, 19, "####/####/####/####/####/####/####"], ["r", 19, 0, "#######/#######"], ["x", 3, 1, ".-./---/.-.", 4, 4], ["t", 1, 28, "k..k", 9, Vector2i(0, 1)], ["f", 1, 0, "kkkk"], ["b", 1, 1, "S..S"]]],
 			["s", Vector3(0.036, 0.024, 0.062), Vector3(0.007, 0.03, -0.07), "slide", Vector3.ZERO, [["t", 1, 1, "##/.."]]], # the chamber, down in there
 			["s", Vector3(0.03, 0.03, 0.06), Vector3(0, 0.02, -0.26), "slide", Vector3.ZERO, ["round", ["f", 1, 1, "@"]]],
@@ -29,7 +30,7 @@ const MODELS := {
 			["k", Vector3(0.032, 0.02, 0.1), Vector3(0, -0.044, -0.18), "", Vector3.ZERO, [["x", 1, 1, "#", 5, 2]]],
 			["d", Vector3(0.014, 0.009, 0.084), Vector3(0, -0.082, -0.042)], ["d", Vector3(0.014, 0.048, 0.009), Vector3(0, -0.058, -0.085)], ["d", Vector3(0.014, 0.012, 0.012), Vector3(0, -0.076, -0.078)],
 			["b", Vector3(0.012, 0.018, 0.012), Vector3(0, -0.045, -0.032)], ["b", Vector3(0.012, 0.018, 0.009), Vector3(0, -0.061, -0.039)],
-			["s", Vector3(0.036, 0.012, 0.036), Vector3(0, -0.012, 0.074)], # over the player's hand, so the slide doesn't bite the hand
+			["s", Vector3(0.036, 0.02, 0.036), Vector3(0, -0.016, 0.074)], # over the player's hand, so the slide doesn't bite the hand
 			["k", Vector3(0.044, 0.155, 0.078), Vector3(0, -0.105, 0.042), "", Vector3(-0.2, 0, 0), [["b", 1, 3, "+++", 6, Vector2i(0, 2)], ["f", 1, 3, "+++", 6, Vector2i(0, 2)]]],
 			["w", Vector3(0.056, 0.128, 0.064), Vector3(0, -0.1, 0.042), "", Vector3(-0.2, 0, 0), [["x", 1, 3, "..B../..B../BBBBB/..B../..B../..B../..B.."], ["x", MID, 1, "S"], ["x", MID, -2, "S"]]],
 			["s", Vector3(0.014, 0.034, 0.016), Vector3(0, 0.03, 0.088), "hammer"], ["s", Vector3(0.014, 0.012, 0.016), Vector3(0, 0.05, 0.097), "hammer"],
@@ -44,6 +45,7 @@ const MODELS := {
 	sawed_off = {
 		pivots = {barrels = Vector3(0, -0.03, -0.02), mag = Vector3(0, -0.03, -0.02), hammer = Vector3(0, 0.02, 0.04)}, grip = Vector3(0, -0.085, 0.1), fore = Vector3(0, -0.055, -0.24),
 		parts = [
+			["s", Vector3(0.068, 0.05, 0.096), Vector3(0, 0.014, 0.118), "", Vector3.ZERO, [["r", 3, 1, "D"], ["l", 3, 1, "D"]]], ["w", Vector3(0.058, 0.03, 0.09), Vector3(0, -0.024, 0.106), "", Vector3(-0.2, 0, 0), ["round"]], ["s", Vector3(0.072, 0.032, 0.07), Vector3(0, -0.021, -0.036)], # the tang, from the frame to the stock, and the flat the barrels lie on
 			["d", Vector3(0.05, 0.05, 0.46), Vector3(-0.0265, 0.022, -0.27), "barrels", Vector3.ZERO, ["round", ["f", 1, 1, ".@./@@@/.@."], ["l", 8, 2, "--.-.--.", 5, 7], ["t", 2, 8, "-/./-/-", 6, Vector2i(0, 7)]]],
 			["d", Vector3(0.05, 0.05, 0.46), Vector3(0.0265, 0.022, -0.27), "barrels", Vector3.ZERO, ["round", ["f", 1, 1, ".@./@@@/.@."], ["r", 8, 2, "--.-.--.", 5, 7], ["t", 2, 8, "-/./-/-", 6, Vector2i(0, 7)]]],
 			["s", Vector3(0.014, 0.014, 0.44), Vector3(0, 0.049, -0.27), "barrels"],
@@ -53,7 +55,7 @@ const MODELS := {
 			["g", Vector3(0.114, 0.012, 0.016), Vector3(0, 0.022, -0.39), "barrels"],
 			["r", Vector3(0.036, 0.036, 0.05), Vector3(-0.0265, 0.022, -0.045), "mag", Vector3.ZERO, ["round"]], ["r", Vector3(0.036, 0.036, 0.05), Vector3(0.0265, 0.022, -0.045), "mag", Vector3.ZERO, ["round"]],
 			["b", Vector3(0.042, 0.042, 0.014), Vector3(-0.0265, 0.022, -0.02), "mag", Vector3.ZERO, ["round", ["b", 1, 1, ".s/s."]]], ["b", Vector3(0.042, 0.042, 0.014), Vector3(0.0265, 0.022, -0.02), "mag", Vector3.ZERO, ["round", ["b", 1, 1, ".s/s."]]],
-			["s", Vector3(0.1, 0.085, 0.09), Vector3(0, 0.002, 0.036), "", Vector3.ZERO, [["x", 3, 1, ".BBB./BB#BB/B###B/BB#BB/BB#BB/.B#B./.BBB."], ["x", 1, 1, "D"], ["x", 1, 7, "D"], ["x", 9, 7, "D"], ["t", 1, 1, "#..-..-..#/.#.------.#/#..-..-..#"], ["b", 1, 3, "#.......#/.#.....#./#.......#"]]], # a coffin on each side
+			["s", Vector3(0.1, 0.085, 0.096), Vector3(0, 0.002, 0.033), "", Vector3.ZERO, [["x", 3, 1, ".BBB./BB#BB/B###B/BB#BB/BB#BB/.B#B./.BBB."], ["x", 1, 1, "D"], ["x", 1, 7, "D"], ["x", 9, 7, "D"], ["t", 1, 1, "#..-..-..#/.#.------.#/#..-..-..#"], ["b", 1, 3, "#.......#/.#.....#./#.......#"]]], # a coffin on each side
 			["s", Vector3(0.016, 0.036, 0.018), Vector3(-0.024, 0.055, 0.07), "hammer"], ["s", Vector3(0.016, 0.036, 0.018), Vector3(0.024, 0.055, 0.07), "hammer"], ["s", Vector3(0.018, 0.012, 0.02), Vector3(-0.024, 0.074, 0.084), "hammer"], ["s", Vector3(0.018, 0.012, 0.02), Vector3(0.024, 0.074, 0.084), "hammer"],
 			["b", Vector3(0.016, 0.01, 0.06), Vector3(0, 0.048, 0.066)], ["b", Vector3(0.026, 0.01, 0.018), Vector3(0, 0.05, 0.098)], # the lever that opens the gun
 			["w", Vector3(0.06, 0.08, 0.13), Vector3(0, -0.03, 0.13), "", Vector3(-0.5, 0, 0), ["round", ["x", 2, 5, "S"]]], ["w", Vector3(0.056, 0.12, 0.07), Vector3(0, -0.1, 0.16), "", Vector3(-0.4, 0, 0), [["x", 1, 6, ".OOOO./OOOOOO/O##O##/OOOOOO/.OOOO./.O.O.O"], ["b", 1, 4, "#.#.#/.#.#./#.#.#/.#.#./#.#.#"]]], # a skull on the grip
@@ -70,6 +72,7 @@ const MODELS := {
 	smg = {
 		grip = Vector3(0, -0.1, 0.075), fore = Vector3(0, -0.05, -0.24),
 		parts = [
+			["k", Vector3(0.047, 0.02, 0.066), Vector3(0, -0.04, 0.0635)], ["b", Vector3(0.022, 0.006, 0.012), Vector3(-0.038, -0.0165, 0.03)], # the grip meets the body, and the ring the charm hangs on
 			["d", Vector3(0.062, 0.072, 0.34), Vector3(0, 0, -0.05), "", Vector3.ZERO, [["l", 14, 1, "###############"], ["r", 14, 1, "@@@@@@/@@@@@@/bbbb.."], ["x", 1, 2, ">o713"], ["x", 26, 4, ".-.-.-.-./-.-.-.-.-/.-.-.-.-."], ["x", 34, 1, "S"], ["x", 34, 6, "S"], ["b", 0, 0, "......./.SSSSS./.S###S./.S#d#S./.S###S./.SSSSS."]]],
 			["k", Vector3(0.046, 0.03, 0.3), Vector3(0, 0.044, -0.05), "", Vector3.ZERO, [["t", 0, 1, "#####", 15, Vector2i(0, 2)]]],
 			["w", Vector3(0.056, 0.05, 0.16), Vector3(0, -0.012, -0.29), "", Vector3.ZERO, [["x", 2, 1, "##.##.##.##.##/##.##.##.##.##"], ["u", 1, 2, "#.../..#.", 3, Vector2i(0, 4)]]], ["b", Vector3(0.062, 0.056, 0.012), Vector3(0, -0.012, -0.225)], ["b", Vector3(0.062, 0.056, 0.012), Vector3(0, -0.012, -0.355)],
@@ -117,6 +120,7 @@ const MODELS := {
 		pivots = {mag = Vector3(0, -0.05, -0.115)}, grip = Vector3(0, -0.115, 0.11), fore = Vector3(0, -0.05, -0.29),
 		swap = {from = 0.1, out = 0.335, home = 0.53, by = Vector3(0, -0.13, 0.012)},
 		parts = [
+			["k", Vector3(0.047, 0.022, 0.068), Vector3(0, -0.055, 0.096)], ["s", Vector3(0.04, 0.05, 0.05), Vector3(0, 0.004, 0.14)], ["d", Vector3(0.0135, 0.052, 0.009), Vector3(0, -0.0705, -0.006)], # the grip meets the body, the tube to the stock, and the front of the trigger guard
 			["d", Vector3(0.062, 0.05, 0.3), Vector3(0, 0.018, -0.02)], ["s", Vector3(0.056, 0.046, 0.255), Vector3(0, -0.028, 0.0)], ["k", Vector3(0.034, 0.012, 0.42), Vector3(0, 0.048, -0.09)],
 			["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, 0.09)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, 0.05)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, 0.01)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.03)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.07)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.11)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.15)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.19)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.23)], ["s", Vector3(0.04, 0.008, 0.012), Vector3(0, 0.057, -0.27)],
 			# a girder for a handguard
@@ -138,6 +142,7 @@ const MODELS := {
 	nail_gun = {
 		pivots = {drum = Vector3(0, -0.105, -0.15)}, grip = Vector3(0, -0.11, 0.1), fore = Vector3(0, -0.03, -0.32),
 		parts = [
+			["k", Vector3(0.049, 0.018, 0.07), Vector3(0, -0.042, 0.094)], ["d", Vector3(0.0135, 0.062, 0.009), Vector3(0, -0.0655, -0.011)], # the grip meets the body, and the front of the trigger guard
 			["y", Vector3(0.088, 0.1, 0.26), Vector3(0, 0.012, -0.03)], ["k", Vector3(0.074, 0.02, 0.22), Vector3(0, 0.066, -0.03)], ["d", Vector3(0.076, 0.086, 0.05), Vector3(0, 0.01, -0.18)], ["y", Vector3(0.07, 0.076, 0.04), Vector3(0, 0.01, 0.115)],
 			["k", Vector3(0.0895, 0.106, 0.016), Vector3(0, 0.012, 0.03), "", Vector3(0.6, 0, 0)], ["k", Vector3(0.0895, 0.106, 0.016), Vector3(0, 0.012, -0.02), "", Vector3(0.6, 0, 0)], ["k", Vector3(0.0895, 0.106, 0.016), Vector3(0, 0.012, -0.07), "", Vector3(0.6, 0, 0)],
 			["s", Vector3(0.034, 0.056, 0.17), Vector3(0, 0.0, -0.28)], ["d", Vector3(0.044, 0.024, 0.13), Vector3(0, -0.02, -0.27)], ["s", Vector3(0.016, 0.016, 0.07), Vector3(0, 0.01, -0.39)], ["r", Vector3(0.026, 0.03, 0.02), Vector3(0, 0.005, -0.37)],
@@ -157,7 +162,7 @@ const MODELS := {
 			["s", Vector3(0.026, 0.026, 0.62), Vector3(0.05, -0.01, -0.33), "barrels"], ["s", Vector3(0.026, 0.026, 0.62), Vector3(-0.05, -0.01, -0.33), "barrels"], ["s", Vector3(0.026, 0.026, 0.62), Vector3(0.025, 0.033, -0.33), "barrels"], ["s", Vector3(0.026, 0.026, 0.62), Vector3(-0.025, 0.033, -0.33), "barrels"], ["s", Vector3(0.026, 0.026, 0.62), Vector3(0.025, -0.053, -0.33), "barrels"], ["s", Vector3(0.026, 0.026, 0.62), Vector3(-0.025, -0.053, -0.33), "barrels"],
 			["k", Vector3(0.14, 0.08, 0.024), Vector3(0, -0.01, -0.12), "barrels"], ["k", Vector3(0.08, 0.14, 0.023), Vector3(0, -0.01, -0.12), "barrels"], ["d", Vector3(0.14, 0.08, 0.024), Vector3(0, -0.01, -0.34), "barrels"], ["d", Vector3(0.08, 0.14, 0.023), Vector3(0, -0.01, -0.34), "barrels"], ["b", Vector3(0.145, 0.084, 0.03), Vector3(0, -0.01, -0.58), "barrels"], ["b", Vector3(0.084, 0.145, 0.029), Vector3(0, -0.01, -0.58), "barrels"], ["d", Vector3(0.03, 0.03, 0.6), Vector3(0, -0.01, -0.31), "barrels"],
 			["s", Vector3(0.018, 0.06, 0.018), Vector3(-0.02, 0.09, 0.07)], ["s", Vector3(0.018, 0.06, 0.018), Vector3(-0.02, 0.09, -0.02)], ["w", Vector3(0.03, 0.03, 0.14), Vector3(-0.02, 0.125, 0.025)],
-			["k", Vector3(0.046, 0.14, 0.064), Vector3(0, -0.14, 0.175), "", Vector3(-0.2, 0, 0)], ["r", Vector3(0.012, 0.036, 0.014), Vector3(0, -0.11, 0.12)],
+			["k", Vector3(0.046, 0.14, 0.064), Vector3(0, -0.14, 0.175), "", Vector3(-0.2, 0, 0)], ["r", Vector3(0.012, 0.042, 0.014), Vector3(0, -0.107, 0.12)], ["s", Vector3(0.05, 0.02, 0.1), Vector3(0.092, -0.052, 0.07)],
 			["t", Vector3(0.12, 0.15, 0.19), Vector3(0.17, -0.09, 0.07), "mag"], ["d", Vector3(0.126, 0.02, 0.196), Vector3(0.17, -0.02, 0.07), "mag"], ["o", Vector3(0.05, 0.05, 0.02), Vector3(0.17, -0.09, -0.032), "mag"], ["k", Vector3(0.044, 0.012, 0.012), Vector3(0.17, -0.083, -0.04), "mag"],
 			["b", Vector3(0.03, 0.016, 0.06), Vector3(0.082, 0.012, 0.07), "belt"], ["b", Vector3(0.026, 0.016, 0.056), Vector3(0.108, 0.018, 0.07), "belt", Vector3(0, 0, -0.2)], ["b", Vector3(0.026, 0.016, 0.056), Vector3(0.134, 0.01, 0.07), "belt", Vector3(0, 0, -0.5)],
 			["g", Vector3(0.158, 0.012, 0.012), Vector3(0, 0.02, 0.0)], ["g", Vector3(0.158, 0.012, 0.012), Vector3(0, 0.02, 0.14)]],
@@ -173,6 +178,7 @@ const MODELS := {
 		pivots = {limb0 = Vector3(-0.03, 0.0, -0.44), limb1 = Vector3(0.03, 0.0, -0.44)}, grip = Vector3(0, -0.12, 0.1), fore = Vector3(0, -0.075, -0.24),
 		string = {tips = [Vector3(-0.3, 0.012, -0.335), Vector3(0.3, 0.012, -0.335)], rest = Vector3(0, 0.03, -0.32), back = Vector3(0, 0.03, -0.07), bend = Vector3(0, 0.3, 0), limbs = [-1, 1]},
 		parts = [
+			["k", Vector3(0.045, 0.028, 0.066), Vector3(0, -0.055, 0.083)], ["d", Vector3(0.0115, 0.056, 0.009), Vector3(0, -0.0625, -0.021)], # the grip meets the stock, and the front of the trigger guard
 			["w", Vector3(0.056, 0.05, 0.5), Vector3(0, -0.008, -0.2)], ["w", Vector3(0.05, 0.05, 0.22), Vector3(0, -0.02, 0.15)], ["w", Vector3(0.046, 0.13, 0.12), Vector3(0, -0.05, 0.28)], ["k", Vector3(0.052, 0.15, 0.02), Vector3(0, -0.052, 0.348)], ["b", Vector3(0.05, 0.02, 0.1), Vector3(0, -0.125, 0.28)],
 			["s", Vector3(0.012, 0.01, 0.39), Vector3(-0.014, 0.021, -0.25)], ["s", Vector3(0.012, 0.01, 0.39), Vector3(0.014, 0.021, -0.25)], ["d", Vector3(0.062, 0.06, 0.07), Vector3(0, 0.0, -0.045)], ["b", Vector3(0.026, 0.024, 0.024), Vector3(0, 0.034, -0.052)],
 			["b", Vector3(0.06, 0.054, 0.016), Vector3(0, -0.008, -0.16)], ["b", Vector3(0.06, 0.054, 0.016), Vector3(0, -0.008, -0.33)], ["d", Vector3(0.1, 0.056, 0.05), Vector3(0, -0.004, -0.455)],
@@ -209,6 +215,7 @@ const MODELS := {
 	tesla = {
 		pivots = {orb = Vector3(0, 0, -0.5)}, grip = Vector3(0, -0.12, 0.13), fore = Vector3(0, -0.045, -0.12),
 		parts = [
+			["k", Vector3(0.049, 0.024, 0.07), Vector3(0, -0.06, 0.12)], ["d", Vector3(0.0135, 0.05, 0.009), Vector3(0, -0.0755, 0.029)], # the grip meets the body, and the front of the trigger guard
 			["w", Vector3(0.08, 0.09, 0.28), Vector3(0, -0.01, 0.05)], ["b", Vector3(0.086, 0.096, 0.016), Vector3(0, -0.01, -0.07)], ["b", Vector3(0.086, 0.096, 0.016), Vector3(0, -0.01, 0.17)], ["k", Vector3(0.05, 0.016, 0.24), Vector3(0, 0.042, 0.05)], ["b", Vector3(0.084, 0.04, 0.05), Vector3(0, -0.01, 0.09)],
 			["d", Vector3(0.034, 0.034, 0.44), Vector3(0, 0, -0.28)], ["u", Vector3(0.1, 0.05, 0.022), Vector3(0, 0, -0.16)], ["u", Vector3(0.05, 0.1, 0.021), Vector3(0, 0, -0.16)], ["u", Vector3(0.09, 0.046, 0.022), Vector3(0, 0, -0.22)], ["u", Vector3(0.046, 0.09, 0.021), Vector3(0, 0, -0.22)], ["u", Vector3(0.08, 0.042, 0.022), Vector3(0, 0, -0.28)], ["u", Vector3(0.042, 0.08, 0.021), Vector3(0, 0, -0.28)], ["u", Vector3(0.07, 0.038, 0.022), Vector3(0, 0, -0.34)], ["u", Vector3(0.038, 0.07, 0.021), Vector3(0, 0, -0.34)],
 			["g", Vector3(0.06, 0.06, 0.012), Vector3(0, 0, -0.19)], ["g", Vector3(0.054, 0.054, 0.012), Vector3(0, 0, -0.25)], ["g", Vector3(0.048, 0.048, 0.012), Vector3(0, 0, -0.31)], ["g", Vector3(0.05, 0.05, 0.05), Vector3(0, 0, -0.5), "orb", Vector3(0.6, 0.78, 0)], ["b", Vector3(0.012, 0.06, 0.05), Vector3(0.034, 0, -0.47)], ["b", Vector3(0.012, 0.06, 0.05), Vector3(-0.034, 0, -0.47)], ["b", Vector3(0.08, 0.07, 0.014), Vector3(0, 0, -0.44)],
@@ -224,12 +231,13 @@ const MODELS := {
 	gravity = {
 		pivots = {core = Vector3(0, 0, -0.22), prong0 = Vector3(-0.06, 0.035, -0.08), prong1 = Vector3(0.06, 0.035, -0.08), prong2 = Vector3(0, -0.065, -0.08)}, grip = Vector3(0, -0.13, 0.13), fore = Vector3(0, -0.075, -0.02),
 		parts = [
+			["k", Vector3(0.049, 0.03, 0.07), Vector3(0, -0.068, 0.12)], ["d", Vector3(0.0135, 0.056, 0.009), Vector3(0, -0.0825, 0.029)], ["s", Vector3(0.166, 0.036, 0.03), Vector3(0, 0.054, -0.086)], ["s", Vector3(0.044, 0.05, 0.026), Vector3(0, -0.078, -0.083)], # the grip meets the body, the front of the trigger guard, and what the claws hang on
 			["t", Vector3(0.12, 0.12, 0.24), Vector3(0, 0, 0.05)], ["d", Vector3(0.126, 0.06, 0.05), Vector3(0, 0, 0.12)], ["d", Vector3(0.06, 0.126, 0.05), Vector3(0, 0, 0.12)], ["s", Vector3(0.13, 0.08, 0.024), Vector3(0, 0, -0.07)], ["s", Vector3(0.08, 0.13, 0.023), Vector3(0, 0, -0.07)], ["g", Vector3(0.123, 0.01, 0.13), Vector3(0, 0.03, 0.02)], ["g", Vector3(0.123, 0.01, 0.13), Vector3(0, -0.03, 0.02)], ["o", Vector3(0.05, 0.02, 0.05), Vector3(0, 0.066, 0.02)],
 			["d", Vector3(0.028, 0.03, 0.17), Vector3(-0.09, 0.05, -0.17), "prong0", Vector3(-0.1, 0.25, 0)], ["o", Vector3(0.022, 0.024, 0.13), Vector3(-0.09, 0.05, -0.31), "prong0", Vector3(0.1, -0.3, 0)], ["o", Vector3(0.014, 0.016, 0.07), Vector3(-0.062, 0.04, -0.4), "prong0", Vector3(0.2, -0.5, 0)],
 			["d", Vector3(0.028, 0.03, 0.17), Vector3(0.09, 0.05, -0.17), "prong1", Vector3(-0.1, -0.25, 0)], ["o", Vector3(0.022, 0.024, 0.13), Vector3(0.09, 0.05, -0.31), "prong1", Vector3(0.1, 0.3, 0)], ["o", Vector3(0.014, 0.016, 0.07), Vector3(0.062, 0.04, -0.4), "prong1", Vector3(0.2, 0.5, 0)],
-			["d", Vector3(0.03, 0.028, 0.17), Vector3(0, -0.1, -0.17), "prong2", Vector3(0.25, 0, 0)], ["o", Vector3(0.024, 0.022, 0.13), Vector3(0, -0.1, -0.31), "prong2", Vector3(-0.3, 0, 0)], ["o", Vector3(0.016, 0.014, 0.07), Vector3(0, -0.07, -0.4), "prong2", Vector3(-0.5, 0, 0)],
+			["d", Vector3(0.03, 0.028, 0.17), Vector3(0, -0.1, -0.17), "prong2", Vector3(-0.25, 0, 0)], ["o", Vector3(0.024, 0.022, 0.13), Vector3(0, -0.1, -0.31), "prong2", Vector3(0.3, 0, 0)], ["o", Vector3(0.016, 0.014, 0.07), Vector3(0, -0.07, -0.4), "prong2", Vector3(0.5, 0, 0)],
 			["g", Vector3(0.07, 0.07, 0.07), Vector3(0, 0, -0.22), "core", Vector3(0.6, 0.78, 0)], ["k", Vector3(0.045, 0.1, 0.02), Vector3(0, 0, -0.22), "core", Vector3(0, 0, 0.4)],
-			["k", Vector3(0.046, 0.14, 0.064), Vector3(0, -0.135, 0.135), "", Vector3(-0.25, 0, 0)], ["c", Vector3(0.05, 0.06, 0.068), Vector3(0, -0.135, 0.137), "", Vector3(-0.25, 0, 0)], ["d", Vector3(0.014, 0.008, 0.08), Vector3(0, -0.105, 0.07)], ["b", Vector3(0.009, 0.034, 0.009), Vector3(0, -0.08, 0.075)]],
+			["k", Vector3(0.046, 0.14, 0.064), Vector3(0, -0.135, 0.135), "", Vector3(-0.25, 0, 0)], ["c", Vector3(0.05, 0.06, 0.068), Vector3(0, -0.135, 0.137), "", Vector3(-0.25, 0, 0)], ["d", Vector3(0.014, 0.008, 0.08), Vector3(0, -0.105, 0.07)], ["b", Vector3(0.009, 0.04, 0.009), Vector3(0, -0.077, 0.075)]],
 		reload = { # the claws open, the hand feeds the claws something, and the claws close
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.15, Vector3(-0.07, 0.03, 0.0), Vector3(0.35, 0.4, 0.1)], [0.45, Vector3(-0.07, 0.02, 0.01), Vector3(0.3, 0.45, 0.15)], [0.58, Vector3(-0.06, 0.03, 0.05), Vector3(0.4, 0.4, 0.05)], [0.66, Vector3(-0.05, 0.0, -0.02), Vector3(0.1, 0.3, 0.2)], [0.72, Vector3(-0.04, 0.03, 0.02), Vector3(0.25, 0.2, -0.05)], [1, Vector3.ZERO, Vector3.ZERO]],
 			prong0 = [[0, Vector3.ZERO, Vector3.ZERO], [0.18, Vector3.ZERO, Vector3(0.3, 0.6, 0)], [0.56, Vector3.ZERO, Vector3(0.35, 0.65, 0)], [0.64, Vector3.ZERO, Vector3(-0.08, -0.12, 0)], [0.72, Vector3.ZERO, Vector3.ZERO]],
@@ -253,12 +261,13 @@ const MODELS := {
 	freeze = {
 		pivots = {mag = Vector3(0, -0.085, -0.12)}, grip = Vector3(0, -0.12, 0.12), fore = Vector3(0, -0.06, -0.3),
 		parts = [
+			["k", Vector3(0.049, 0.026, 0.07), Vector3(0, -0.053, 0.112)], ["d", Vector3(0.0135, 0.058, 0.009), Vector3(0, -0.0685, 0.019)], # the grip meets the body, and the front of the trigger guard
 			["d", Vector3(0.08, 0.09, 0.26), Vector3(0, 0, 0.03)], ["s", Vector3(0.086, 0.03, 0.2), Vector3(0, 0.02, 0.03)], ["k", Vector3(0.05, 0.016, 0.24), Vector3(0, 0.05, 0.03)], ["d", Vector3(0.05, 0.05, 0.22), Vector3(0, 0.005, -0.2)],
 			["s", Vector3(0.066, 0.036, 0.016), Vector3(0, 0.005, -0.16)], ["s", Vector3(0.066, 0.036, 0.016), Vector3(0, 0.005, -0.2)], ["s", Vector3(0.066, 0.036, 0.016), Vector3(0, 0.005, -0.24)], ["k", Vector3(0.076, 0.06, 0.05), Vector3(0, 0.005, -0.33)], ["d", Vector3(0.092, 0.076, 0.04), Vector3(0, 0.005, -0.37)], ["g", Vector3(0.07, 0.054, 0.03), Vector3(0, 0.005, -0.382)],
 			["e", Vector3(0.05, 0.02, 0.03), Vector3(0.014, 0.046, -0.36)], ["e", Vector3(0.03, 0.03, 0.03), Vector3(-0.036, 0.034, -0.342)], ["e", Vector3(0.012, 0.05, 0.012), Vector3(0.03, -0.05, -0.37)], ["e", Vector3(0.012, 0.034, 0.012), Vector3(-0.01, -0.043, -0.375)], ["e", Vector3(0.012, 0.044, 0.012), Vector3(-0.034, -0.046, -0.365)],
 			["s", Vector3(0.08, 0.05, 0.2), Vector3(0, -0.085, -0.12), "mag"], ["s", Vector3(0.05, 0.08, 0.199), Vector3(0, -0.085, -0.12), "mag"], ["g", Vector3(0.083, 0.02, 0.13), Vector3(0, -0.085, -0.12), "mag"], ["b", Vector3(0.06, 0.06, 0.024), Vector3(0, -0.085, -0.228), "mag"], ["r", Vector3(0.05, 0.016, 0.016), Vector3(0, -0.085, -0.247), "mag"], ["e", Vector3(0.056, 0.014, 0.1), Vector3(0, -0.123, -0.12), "mag"],
 			["u", Vector3(0.014, 0.05, 0.014), Vector3(0.036, -0.05, -0.0)], ["u", Vector3(0.014, 0.014, 0.12), Vector3(0.046, -0.03, -0.05)],
-			["k", Vector3(0.046, 0.14, 0.064), Vector3(0, -0.12, 0.125), "", Vector3(-0.2, 0, 0)], ["c", Vector3(0.05, 0.05, 0.068), Vector3(0, -0.13, 0.127), "", Vector3(-0.2, 0, 0)], ["d", Vector3(0.014, 0.008, 0.08), Vector3(0, -0.092, 0.06)], ["b", Vector3(0.009, 0.034, 0.009), Vector3(0, -0.065, 0.065)]],
+			["k", Vector3(0.046, 0.14, 0.064), Vector3(0, -0.12, 0.125), "", Vector3(-0.2, 0, 0)], ["c", Vector3(0.05, 0.05, 0.068), Vector3(0, -0.13, 0.127), "", Vector3(-0.2, 0, 0)], ["d", Vector3(0.014, 0.008, 0.08), Vector3(0, -0.092, 0.06)], ["b", Vector3(0.009, 0.04, 0.009), Vector3(0, -0.062, 0.065)]],
 		reload = { # unscrews the bottle, steam and all, screws in the next
 			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.05, 0.05, 0.05), Vector3(0.3, 0.3, -0.6)], [0.3, Vector3(-0.05, 0.05, 0.05), Vector3(0.4, 0.3, -0.7)], [0.5, Vector3(-0.05, 0.03, 0.05), Vector3(0.3, 0.3, -0.6)], [0.75, Vector3(-0.05, 0.05, 0.04), Vector3(0.35, 0.3, -0.5)], [0.85, Vector3(0.0, 0.05, 0.02), Vector3(0.35, 0.0, 0.15)], [1, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3.ZERO, Vector3.ZERO], [0.26, Vector3(0, 0, -0.07), Vector3(0, 0, 4.7)], [0.27, Vector3(-0.1, -0.6, -0.1), Vector3.ZERO], [0.44, Vector3(-0.03, -0.12, -0.14), Vector3(0, 0, -4.7)], [0.54, Vector3(0, 0, -0.07), Vector3(0, 0, -4.7)], [0.74, Vector3.ZERO, Vector3.ZERO]],
