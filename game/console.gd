@@ -21,7 +21,7 @@ spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
 go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, ramp, walkway, grave, edge
-                    or narrow passage. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
+                    or narrow passage, or in the middle of the floor. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
@@ -57,7 +57,7 @@ Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "ramp", "walkway", "grave", "edge", "narrow"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "ramp", "walkway", "grave", "edge", "narrow", "middle"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -404,7 +404,7 @@ func do_go(words: Array) -> String:
 		stands(there + up, there + up + Vector3.BACK.rotated(Vector3.UP, way) * -3 + Vector3.UP * 1.6)
 		return "You stand there"
 	var known := names("go").filter(func(place: String) -> bool: return words and place.begins_with(words[0]))
-	var what: String = known[0] if known else ""
+	var what: String = "" if not known else words[0] if words[0] in known else known[0] # `gun` is also the beginning of gunsmith
 	if not what:
 		return "Where to? " + ", ".join(names("go"))
 	var all: Array = places(PLACES.get(what, what)) # [the place, the way out of the place towards the player, how far off the player stands]
@@ -467,6 +467,18 @@ func places(what: String) -> Array:
 		"grave":
 			for s: Vector3 in arena.spawns:
 				all.append([s, inside.call(s, Vector3.RIGHT if arena.map.get(arena.cell_of(s) + Vector2i(signi(int(centre.x - s.x)), 0), " ") == "." else Vector3.BACK), 3.6, 0.2])
+		"middle": # where the player sees furthest
+			var most := 0
+			for at: Vector2i in arena.map:
+				if arena.map[at] != "." or at.distance_to(arena.area.get_center()) > 5:
+					continue
+				for way: Vector2i in arena.Floors.WAYS:
+					var far := 0
+					while arena.map.get(at + way * (far + 1), " ") == ".":
+						far += 1
+					if far > most:
+						most = far
+						all = [[arena.cell_center(at.x, at.y) + up, Vector3(way.x, 0, way.y), 0.0]]
 		"edge":
 			var edge: Array = arena.player.edge.nearest()
 			if edge:

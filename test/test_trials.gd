@@ -47,7 +47,7 @@ func begins(i: int) -> void:
 	var no := []
 	var asked := {}
 	a.hud.console.answered.connect(func(line: String, said: String) -> void:
-		if REFUSES.any(func(start: String) -> bool: return said.begins_with(start)):
+		if REFUSES.any(func(start: String) -> bool: return said.begins_with(start)) or said.begins_with("In front of the ") and not said.ends_with(" " + line.get_slice(" ", 1)):
 			no.append("%s: %s" % [line, said.left(60)]))
 	for line: String in of[3].split(";"):
 		asked[line.get_slice(" ", 0)] = line

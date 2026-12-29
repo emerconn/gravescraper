@@ -29,7 +29,7 @@ The user (issue 44): "Make the tests loadable scenarios. Give me or put me whate
 - **Two guns:** `give` twice in a row gives both guns, because the plain pistol goes first. Before that the second gun took the place of the first, and seven lines missed a gun.
 - **A line** says: issue, group, title (34 letters at most), commands, tower (0 is tower 1), and what to do and look for (200 letters at most). Numbers to judge go into the last part as a question.
 - **Order of the commands:** first what the player gets (`god`, `give`), then `floor`, then `calm`, `go` and `spawn`. `floor` starts the fight anew, so `calm` in front of `floor` does nothing. After `clear` the stands need `wait 4` before `go gunsmith` finds the gunsmith.
-- **`go`** (`do_go` in `console.gd`) puts the player in front of the nearest door, window, wall, stand and so on. `go 9 14 90` is a place on the map, and a new kind of place is a branch in `places`.
+- **`go`** (`do_go` in `console.gd`) puts the player in front of the nearest door, window, wall, stand and so on. `go middle` stands where the player sees furthest, for floors on which the player otherwise begins in front of a wall. `go 9 14 90` is a place on the map, and a new kind of place is a branch in `places`.
 - **`fps on`**, not `fps`: the player may have the counter on already.
 - **`""`** starts in the menu, and **`"friend"`** starts nothing: the page only takes the verdict.
 - **The suites `trials`, `trials2` and `trials3`** start a third of the lines each, a second and more for each line, and fail when the console says no (`REFUSES`), or what the line is about isn't there. `-- trials coffin` starts only lines with that word in the title.
