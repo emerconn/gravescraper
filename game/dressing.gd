@@ -231,6 +231,16 @@ func glass(color: String, thick: float) -> Material:
 
 # --- Walls ---
 
+# A dead arm that hangs over the sill of an open grave: a torn sleeve, a forearm with a wound, a hand, and what has run down the wall. One green block there looked like a mossy stick, because green
+# paint is leaves (the user: "what is this green thing?").
+func hanging_arm(face: Vector3, way: Vector3, turned: bool) -> void:
+	var lean := way * some(-0.12, 0.12)
+	for b: Array in [[0.16, 0.15, 0.3, 0.13, 1.08, "3a4048"], [0.17, 0.17, 0.15, 0.25, 1.02, "30353c"], [0.13, 0.2, 0.13, 0.255, 0.86, "8e957c"], [0.118, 0.19, 0.118, 0.255, 0.68, "7f8870"], [0.126, 0.07, 0.126, 0.256, 0.76, "5e1410"],
+			[0.14, 0.13, 0.08, 0.25, 0.53, "979c84"], [0.144, 0.08, 0.076, 0.24, 0.44, "6c7059"]]: # width, height, depth, how far out, how high
+		add(flat(b[0], b[1], b[2], turned), face + way * b[3] + Vector3.UP * b[4], paint(b[5], 0.0, "worn"), lean)
+	for k in 3:
+		add(flat(0.04 + 0.012 * k, some(0.2, 0.5), 0.012 + 0.003 * k, turned), face + way * 0.012 + Vector3.UP * some(0.55, 0.72) + aside(-0.09 + k * 0.08, turned), paint("3c0705", 0.0, "worn"))
+
 func wall_crypt(at: Vector3, sides: Array) -> void:
 	add(Vector3(2, H - 0.3, 2), at + Vector3.UP * (H - 0.3) / 2, built("4d5049", "ashlar"))
 	add(Vector3(2.16, 0.16, 2.16), at + Vector3.UP * (H - 0.22), paint("666a60"))
@@ -245,7 +255,11 @@ func wall_crypt(at: Vector3, sides: Array) -> void:
 						add(flat(0.3, 0.07, 0.03, turned), face + way * 0.05 + Vector3.UP * (0.92 + row * 0.95) + aside(k, turned), paint("a88642", 0.8))
 			2: # one is open
 				add(flat(1.0, 1.0, 0.04, turned), face + way * 0.005 + Vector3.UP * 1.5, lit("050303", 0.0))
-				add(flat(0.16, 0.5, 0.12, turned), face + way * 0.06 + Vector3.UP * 1.3 + aside(0.1, turned), paint("6f8a58"), Vector3(0.3, 0, 0.3))
+				for side: float in [-0.55, 0.55]:
+					add(flat(0.1, 1.2, 0.1, turned), face + way * 0.04 + Vector3.UP * 1.5 + aside(side, turned), paint("666a60"))
+				add(flat(1.24, 0.11, 0.11, turned), face + way * 0.045 + Vector3.UP * 2.08, paint("5d6058"))
+				add(flat(1.24, 0.11, 0.16, turned), face + way * 0.06 + Vector3.UP * 0.95, paint("5d6058"))
+				hanging_arm(face + aside(some(-0.26, 0.26), turned), way, turned)
 			3: # ivy
 				for k in 9:
 					add(Vector3.ONE * some(0.14, 0.34), face + aside(some(-0.9, 0.9), turned) + Vector3.UP * (H - 0.4 - k * some(0.15, 0.38)), paint(["2f4424", "3b5230"][k % 2]), Vector3(some(-1, 1), some(-1, 1), 0))
