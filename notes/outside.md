@@ -28,7 +28,7 @@ Neighbours: [lightning](lightning.md), [the KABOOM](kaboom.md), [the skyscraper 
 - **The city's look** (`city.gd`): New York or Dubai, tall, detailed, far down. Towers are boxes in one multimesh: `building` has the shapes, the shader `TOWERS` paints the windows.
 - **Weather** (`WEATHER` in `city.gd`): the kinds of weather. `Floors.weather` picks a kind for a floor, `turn_to` takes the kind as `want`, and `now` slides towards `want`. Read `now`, never `WEATHER`. In the console: `sky <kind>`.
 - **The player's own tower** (`shaft`, `raise_to` in `city.gd`) grows as the player climbs.
-- **Rain and roofs** (`shelter`, `hang_over` in `city.gd`): where a ceiling or the next floor keeps the rain off. Not the `shelter` in `ways.gd`, which is about the wind of a KABOOM.
+- **Rain and roofs**: [rain](rain.md). Not the `shelter` in `ways.gd`, which is about the wind of a KABOOM.
 - **Friends on another tower** (`move_to_friends` in `city.gd`): a player who joins gets the city and the street of the friends' tower.
 
 ## Rooms behind the windows

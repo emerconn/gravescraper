@@ -7,7 +7,7 @@ paths:
 
 # The air: wind, what hangs in the wind, mist and fog
 
-There is one wind for rain, rags, chains and mist, and one fog for near and far that takes the light of every lamp. The rest of `city.gd` is in [outside](outside.md).
+There is one wind for rain, rags, chains and mist, and one fog for near and far that takes the light of every lamp. The rest of `city.gd` is in [outside](outside.md), and how drops fall and land in [rain](rain.md).
 
 ## Files
 

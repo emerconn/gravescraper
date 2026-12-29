@@ -4230,18 +4230,21 @@ func two_ways(a, p) -> void:
 	a.floor_cleared()
 	await frames(150)
 	# The floor over the player's head keeps the rain off, except through the gaps in the floor and the hole over the stairs
-	var rains: ShaderMaterial = a.city.drops.material_override
-	var over: Image = rains.get_shader_parameter("over").get_image()
 	var above: Dictionary = a.Floors.generate(a.tower_seed, 4)
 	var hole: Rect2i = a.stairs_of(3).cells
 	var leaks := []
 	for x in range(-32, 32):
 		for y in range(-32, 32):
 			var c := Vector2i(x, y)
-			var solid: bool = above.get(c, " ") != " " and not hole.has_point(c)
-			if (over.get_pixelv(c + Vector2i.ONE * 32).r > 0.5) != solid or a.is_under_next(a.cell_center(x, y) + Vector3.UP * (a.floor_y(3) + 1)) != solid:
+			if a.is_under_next(a.cell_center(x, y) + Vector3.UP * (a.floor_y(3) + 1)) != (above.get(c, " ") != " " and not hole.has_point(c)):
 				leaks.append(c)
-	check(leaks.is_empty() and absf(rains.get_shader_parameter("above") - a.floor_y(4)) < 0.5, "no rain comes through the floor over the player's head %s" % [leaks.slice(0, 4)])
+	var rain: GPUParticles3D = a.city.rain
+	var sky: Dictionary = a.city.want
+	a.city.want = a.city.WEATHER.storm
+	a.city.now.rain = 1.0
+	await frames(6)
+	check(leaks.is_empty() and rain.visible and rain.field.global_position.y + rain.FIELD.y / 2 > a.floor_y(4) + 4.3, "the rain sees the floor over the player's head as a roof %s" % [leaks.slice(0, 4)])
+	a.city.want = sky
 	check(not a.is_under_next(a.cell_center(5, 12) + Vector3.UP * (a.floor_y(4) + 1)), "but rain falls on top of the floor")
 	p.position = a.by_stairs(0, 4.0) + Vector3.UP * (a.floor_y(3) + 0.05)
 	await frames(60)

@@ -127,6 +127,7 @@ func moment(n: int, measured := false) -> bool:
 func shot(what: String) -> void:
 	if ${twice} and not still:
 		return
+	freezes(true)
 	get_tree().paused = true
 	set_process(false)
 	Engine.time_scale = 1e-6
@@ -145,12 +146,25 @@ func shot(what: String) -> void:
 	Engine.time_scale = 1.0
 	set_process(true)
 	get_tree().paused = false
+	freezes(false)
+
+# The rain goes on in a pause, and the graphics chip starts all drops anew in a frame of no length. So the rain stands still for a picture, after the rain has fallen for a while.
+func freezes(on: bool) -> void:
+	var rain: Variant = city.get("rain") # older versions have none
+	if not rain:
+		return
+	if on and still and rain.visible: # nothing has been drawn yet, so no drop has moved
+		for i in 90:
+			RenderingServer.force_draw(false, 1.0 / 60)
+		clock += 1.5
+	rain.speed_scale = float(not on)
 
 # Frames in a row, and how much the picture flickers: how far each spot is from the middle of the same spot in the frame before and the frame after, in 255 steps of grey.
 # The eyes only turn, so every spot of a frame can be found in the frames beside.
 func row(what: String, frames: int, looks: Callable) -> float:
 	if ${twice} and not still:
 		return 0.0
+	freezes(true)
 	get_tree().paused = true
 	set_process(false)
 	Engine.time_scale = 1e-6
@@ -226,6 +240,7 @@ func row(what: String, frames: int, looks: Callable) -> float:
 	Engine.time_scale = 1.0
 	set_process(true)
 	get_tree().paused = false
+	freezes(false)
 	return all / many
 
 # Whatever a scene has done before, from here on the scene goes the same way: the shaders' clock is put forward to a separate minute for each n

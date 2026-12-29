@@ -972,7 +972,6 @@ func is_under_next(p: Vector3) -> bool:
 func lower_next() -> void:
 	var site := mason.above(Floors.picked.get(wave + 1, {}))
 	next = site.root
-	city.hang_over(Floors.generate(tower_seed, wave + 1), Floors.covered(tower_seed, wave + 1), stairs_of(wave).cells)
 	next.position.y = floor_y(wave + 1) + 30
 	next.hide()
 	site.rests = false
@@ -1084,7 +1083,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	site.come()
 	return was
 
-# Which building the player is in, and what the rain needs to know about the building. `wave` may still be the floor below: the wave only begins after this.
+# Which building the player is in. `wave` may still be the floor below: the wave only begins after this.
 func settle_in(floor_number: int) -> void:
 	if arrival:
 		arrival.ends()
@@ -1133,7 +1132,6 @@ func settle_in(floor_number: int) -> void:
 	for wants: Goals in [goal, relic]:
 		if wants:
 			wants.block()
-	city.shelter(shell)
 
 # An obstacle stands on this floor that isn't on the map, so everybody who walks has to go round the obstacle.
 func in_the_way(at: Vector3) -> void:

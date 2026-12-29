@@ -11,6 +11,7 @@ const W := 260
 const H := 122
 const TALL := Vector2(-0.3, 0.305) # how far down and up the window goes
 enum {BLOOD, SLIME, CRACK, WATER} # what each of the four bytes of a cell is
+const RUNS_OFF := 90 # and how much water loses. A drop is gone after three seconds, and in the middle after one, because the player has to see every enemy in time
 const DRIES := 7 # how much of 255 blood loses each time the blood's row comes round, about once a second. Fresh blood loses more, and in the middle twice as much,
 const CLEAR := Vector2i(62, 34) # which is this many blocks to each side, because the player has to see through there
 const MOST_RUNS := 46
@@ -102,11 +103,11 @@ void fragment() {
 	float cut = was.g * (0.05 + 0.1 * lit + outside * 1.6 + fire * 1.9);
 	over(all, vec3(0.75, 0.85, 0.82) * 0.6 + light * 1.4, min(cut, 0.85));
 
-	// Rain, on the outside: every drop is a small lens, dark at the top and bright below.
+	// Rain, on the outside: every drop is a small lens, dark at the top and bright below, and the drop lets the player see through.
 	if (is.a > 0.02) {
 		float above = texture(now, UV - vec2(0.0, px.y)).a, below = texture(now, UV + vec2(0.0, px.y)).a;
 		vec3 drop = above < 0.02 ? vec3(0.03, 0.05, 0.07) : below < 0.02 ? vec3(0.7, 0.8, 0.88) : vec3(0.3, 0.38, 0.45);
-		over(all, drop * (0.6 + 0.4 * n) + light * 0.7, min(is.a * 1.8, above < 0.02 || below < 0.02 ? 0.72 : 0.38));
+		over(all, drop * (0.6 + 0.4 * n) + light * 0.7, min(is.a * 1.2, above < 0.02 || below < 0.02 ? 0.42 : 0.18));
 	}
 	// Cracks run through the whole glass. The glass that broke away beside the cracks is white.
 	if (is.b > 0.02) {
@@ -129,9 +130,9 @@ void fragment() {
 	}
 
 	// On the inside: breath, in blocks that come and go.
-	float mist = breath * smoothstep(0.34, 0.0, length((p - vec2(0.0, -0.13)) * vec2(0.85, 1.35)));
-	mist *= 0.55 + 0.75 * n4;
-	over(all, vec3(0.5, 0.56, 0.58) * (0.16 + 0.5 * lit) + light * 0.5, floor(clamp(mist, 0.0, 0.75) * 9.0) / 9.0);
+	float mist = breath * smoothstep(0.34, 0.0, length((p - vec2(0.0, -0.2)) * vec2(0.85, 1.35)));
+	mist *= (0.55 + 0.75 * n4) * smoothstep(0.02, -0.12, p.y); // never as high as the player aims
+	over(all, vec3(0.5, 0.56, 0.58) * (0.16 + 0.5 * lit) + light * 0.5, floor(clamp(mist, 0.0, 0.6) * 9.0) / 9.0);
 	// And what the glass reflects, the clearer the darker the outside is. The candle:
 	float mirrors = (0.55 + 0.45 * dark) * lit;
 	vec2 q = p - sway;
@@ -450,7 +451,7 @@ func dries() -> void:
 				off *= 2
 			cells[i] = maxi(cells[i] - off, 0)
 			cells[i + 1] = maxi(cells[i + 1] - off, 0)
-			cells[i + 3] = maxi(cells[i + 3] - 26, 0)
+			cells[i + 3] = maxi(cells[i + 3] - RUNS_OFF * (3 if middle and absi(x - W / 2) < CLEAR.x else 1), 0)
 			left = true
 		elif cells[i + 2]:
 			left = true
@@ -479,18 +480,18 @@ func rains(delta: float) -> void:
 	if arena.city.now.rain * (1 - arena.dry) < 0.05:
 		return
 	for k in 2:
-		if randf() > delta * 40 * arena.city.now.rain:
+		if randf() > delta * 22 * arena.city.now.rain:
 			continue
 		var c := Vector2(randf_range(10, W - 10), randf_range(2, H - 12))
-		var big := 3 if randf() < 0.3 else 2
+		if randf() < 0.7 and absf(c.x - W / 2) < CLEAR.x and absf(c.y - H / 2) < CLEAR.y:
+			continue
+		var big := 2 if randf() < 0.45 else 1
 		for y in big + 1:
 			for x in big:
-				if x in [0, big - 1] and y in [0, big] and big > 2:
-					continue
 				put(int(c.x) + x, int(c.y) + y, WATER, 255)
-		if randf() < 0.3: # the drop was one too many, and runs down
+		if randf() < 0.45: # the drop was one too many, and runs down
 			run(c, randf_range(20, 90), WATER)
-			runs[-1][2] = randf_range(24, 60)
+			runs[-1][2] = randf_range(60, 130)
 
 # --- Every frame ---
 

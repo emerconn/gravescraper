@@ -437,6 +437,7 @@ func build(top: Node3D, b: Arena.Mason.Site) -> void:
 		for r: Rect2i in Arena.pieces(here, "=", 99):
 			var size := Vector2(r.size) * Arena.CELL
 			arena.box(root, Vector3((r.position.x + r.size.x / 2.0) * Arena.CELL, level * HIGH - THICK / 2, (r.position.y + r.size.y / 2.0) * Arena.CELL), Vector3(size.x, THICK, size.y), null, Arena.GRATE)
+		root.add_child(arena.city.Rain.roof(here.keys(), level * HIGH - 0.02))
 		rails.clear()
 		for at: Vector2i in here:
 			if b.tired(): await b.go

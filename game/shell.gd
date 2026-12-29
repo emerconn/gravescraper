@@ -14,7 +14,6 @@ const HOLDS := 1.3 # how much a door stands: a walker's strength for so many sec
 const WARNS := 1.25 # seconds of dust before a zombie comes through the ceiling
 const LIT := 3.1 # how bright a lamp is
 const FLIES := 3.2 # seconds the roof is in the air when a KABOOM tears the roof off
-const REACH := 32 # cells from the middle to the edge of the map of what's covered
 const GLASS := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
@@ -52,9 +51,7 @@ var loose := Vector2i.MAX # the panel that a zombie is about to come through
 var loosens := 0.0 # and seconds until the panel is ready
 var torn := [] # panels in the air: [where, speed, spin, how long]
 var flying: MultiMeshInstance3D
-var map := Image.create_empty(REACH * 2, REACH * 2, false, Image.FORMAT_R8)
-var shade: ImageTexture # the same as a picture, so the rain knows
-var due := false # the picture has to be sent again
+var dry: MultiMeshInstance3D # what keeps the rain off, a plate for each cell with a ceiling
 
 static func glass_look() -> ShaderMaterial:
 	if not glass:
@@ -80,8 +77,8 @@ func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site)
 		shape.position = arena.cell_center(at.x, at.y) + Vector3.UP * (Arena.WALL_H + THICK / 2)
 		roof.add_child(shape)
 		shapes[at] = shape
-		shade_at(at, true)
-	shade = ImageTexture.create_from_image(map)
+	dry = arena.city.Rain.roof(shapes.keys(), Arena.WALL_H + THICK / 2)
+	add_child(dry)
 	for at: Vector2i in plan:
 		if plan[at] == "D":
 			if b.tired(): await b.go
@@ -91,11 +88,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(sheets) and not sheets.get_parent(): # the shell never got the windows
 		sheets.free()
 
-func shade_at(at: Vector2i, on: bool) -> void:
-	var spot := at + Vector2i.ONE * REACH
-	if Rect2i(Vector2i.ZERO, map.get_size()).has_point(spot):
-		map.set_pixelv(spot, Color.WHITE if on else Color.BLACK)
-		due = true
+# The rain comes in there from now on.
+func leaks(at: Vector2i) -> void:
+	dry.multimesh.set_instance_transform(shapes.keys().find(at), Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 func is_covered(p: Vector3) -> bool:
 	return Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL)) in covered
@@ -306,7 +301,7 @@ func drop(cell: Vector2i, way: Vector3, told := true) -> void:
 func take_off(cell: Vector2i) -> Array:
 	covered.erase(cell)
 	shapes[cell].disabled = true
-	shade_at(cell, false)
+	leaks(cell)
 	if arena.level == get_parent():
 		arena.clings.goes_out(Vector3i(cell.x, arena.Clings.OVER, cell.y))
 		arena.clings.roof_due = true
@@ -861,7 +856,7 @@ func as_left(all: Array) -> void:
 			continue
 		covered.erase(c)
 		shapes[c].disabled = true
-		shade_at(c, false)
+		leaks(c)
 		for lamp: Dictionary in lamps:
 			if lamp.cell == c:
 				lamp.mood = "dead"
@@ -928,8 +923,5 @@ func _physics_process(delta: float) -> void:
 				arena.play("plaster", from, 1.43, -6)
 
 func _process(delta: float) -> void:
-	if due:
-		due = false
-		shade.update(map)
 	burn(delta)
 	carry(delta)

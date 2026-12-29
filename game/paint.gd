@@ -44,6 +44,7 @@ uniform vec4 pale = vec4(1.0); // this body's own skin,
 uniform vec4 dyed = vec4(1.0); // and cloth
 global uniform vec4 heart_at; // where the player's heart beats, and how dark everything has gone (sight.gd)
 global uniform vec4 heart_rings; // how far the last two beats have run out, and how strong each ring is
+global uniform vec4 rain; // how much falls now, a clock in seconds, and how wet everything under the sky is (rain.gd)
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
 varying flat vec2 half_face; // and how far that goes
@@ -61,6 +62,22 @@ float rnd(vec2 c) {
 	h *= 2246822519u;
 	h ^= h >> 13u;
 	return float(h & 65535u) / 65535.0;
+}
+
+// Rings in a puddle, made of blocks: a drop hits, and a ring runs out, with a smaller ring behind. c: which block. Which way the water leans there, and how strong the ring is.
+vec3 rings(vec2 c) {
+	vec3 all = vec3(0.0);
+	for (int i = 0; i < 3; i++) {
+		vec2 g = c + float(i) * vec2(9.0, 15.0), cell = floor(g / 24.0); // one drop at a time in each cell of 75 cm, and three such nets over each other
+		float mine = rnd(cell + float(i) * 57.0), clock = rain.y * (1.2 + 0.5 * mine) + mine * 9.0, k = fract(clock), n = mod(floor(clock), 997.0);
+		float a = rnd(cell * 7.0 + vec2(n * 3.0, n)), b = fract(a * 57.0);
+		vec2 off = mod(g, 24.0) - 9.0 - floor(6.0 * vec2(a, b));
+		float far = length(off), out_ = k * 9.5;
+		float ring = (step(abs(far - out_), 0.75) + 0.6 * step(abs(far - out_ + 3.0), 0.6) * step(3.0, out_)) * (1.0 - k) + step(far, 1.0) * step(k, 0.12) * 2.0;
+		ring *= step(fract(a * 131.0), rain.x + 0.25);
+		all += vec3(off / max(far, 0.5), 1.0) * ring;
+	}
+	return all;
 }
 
 //HOLES
@@ -137,6 +154,13 @@ void fragment() {
 	vec3 glint = vec3(0.0), leans = vec3(0.0);
 	vec2 off_middle = vec2(0.0); // from here to the middle of the block, in metres: on a floor the whole block mirrors one thing (mirror.gd)
 	mirrors = 0.0;
+	float soaked = 0.0, falls = 0.0; // by the rain, and how much rain falls there now
+	if (rain.z > 0.0 && flesh < 0.5) {
+		vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		falls = mix(1.0, texture(bounced, (lies.xz + (mat3(INV_VIEW_MATRIX) * NORMAL).xz * 0.6 + 32.0) / 128.0).a, step(abs(lies.y - bounce_at.y - 2.0), 3.0)); // only where the sky can be seen
+		soaked = rain.z * smoothstep(0.4, 0.75, falls);
+		falls = rain.x * smoothstep(0.8, 0.95, falls);
+	}
 	if (wide > 0.0) {
 		// Blocks with sharp edges, however near: the picture is only smoothed over the width of a pixel.
 		vec2 p = at * blocks, along = dFdx(p), down = dFdy(p), one = vec2(1.0 / wide), pixel = max(sqrt(along * along + down * down), vec2(0.0001));
@@ -164,6 +188,14 @@ void fragment() {
 				rough = mix(rough, 1.0, dirt);
 				metal *= 1.0 - dirt;
 			}
+			paint *= 1.0 - 0.3 * soaked;
+			rough *= 1.0 - 0.5 * soaked;
+			if (soaked > 0.2 && still > 0.5 && abs(up) < 0.5) { // water runs down the walls, in threads of blocks
+				float thread = rnd(vec2(floor(p.x), 7.0)), down_ = fract(floor(p.y) / 96.0 - rain.y * (0.25 + 0.5 * thread) + thread * 31.0);
+				float runs = step(0.62, thread) * step(0.8, down_) * soaked;
+				rough = mix(rough, 0.12, runs);
+				paint = mix(paint, paint * 0.55 + vec3(0.09, 0.115, 0.13) * smoothstep(0.95, 1.0, down_), runs);
+			}
 		} else {
 			paint *= skin.rgb;
 			rough = skin.a;
@@ -176,12 +208,18 @@ void fragment() {
 				paint = mix(paint, vec3(0.06, 0.052, 0.042), dirt);
 				rough = mix(rough, 1.0, dirt);
 				metal *= 1.0 - dirt;
-				float pool = wet * clamp((near.b - 0.12 - high * 0.42) * 24.0, 0.0, 1.0); // water stands in what lies low
-				paint *= 1.0 - wet * 0.15 - pool * 0.3;
-				rough = mix(rough * (1.0 - wet * 0.45), 0.08, pool);
+				float wet_ = max(wet, soaked);
+				float pool = wet_ * clamp((near.b - 0.12 - high * 0.42) * 24.0, 0.0, 1.0); // water stands in what lies low
+				paint *= 1.0 - wet_ * 0.15 - pool * 0.3;
+				rough = mix(rough * (1.0 - wet_ * 0.45), 0.08, pool);
 				metal *= 1.0 - pool;
 				slope *= 1.0 - pool;
 				mirrors = pool;
+				if (pool * falls > 0.02) {
+					vec3 ring = rings(floor(p)) * pool * clamp(1.6 - max(pixel.x, pixel.y), 0.0, 1.0); // too small to see far away
+					slope += ring.xy * 0.3;
+					paint += vec3(0.16, 0.19, 0.21) * ring.z;
+				}
 				if (bled > 0.5) { // the seams fill first, then the hollows, and in a pool the stones are gone
 					float small = clamp(max(pixel.x, pixel.y) * 1.2 - 0.4, 0.0, 1.0); // blocks smaller than a pixel
 					vec2 mine = floor(p) + 0.5;

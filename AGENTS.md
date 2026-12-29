@@ -157,7 +157,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **light**: before you add a light. `bounce` `around.gdshaderinc` `light.gdshaderinc` `dressing`
 - **mirrors**: `mirror` `seen.gdshaderinc`
 - **colours**: how colours come out. `film`
-- **wind**: wind, mist, rags. `flutter` `mist` `city`
+- **rain**: `rain`
+- **wind**: `flutter` `mist` `city`
 - **outside**: city, sky, street. `city` `clouds` `street`
 - **lightning**: `bolt`
 - **kaboom**: `kaboom` `burnt`

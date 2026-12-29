@@ -8,11 +8,11 @@ const Film := preload("res://game/film.gd")
 const Bolt := preload("res://game/bolt.gd")
 const Clouds := preload("res://game/clouds.gd")
 const Topple := preload("res://game/topple.gd")
+const Rain := preload("res://game/rain.gd")
 const STREET := -120.0 # how far down the street is from the first floor
 const BLOCK := 54.0 # from one street to the next
 const ROOM := 22.0 # how much further away everything is, so our tower can be wide
 const GRAVE := 98.0 # how far from the tower the player's grave is: a cemetery takes up the block in front of the tower (grave.gd)
-const RAIN := 3000 # drops around you
 const ROW := 3.6 # from one row of our own tower's windows to the next
 const LEDGE := 0.14 # how far the one under each sticks out
 const LEDGES := 30 # so many ledges from the top; further down nobody can tell
@@ -327,59 +327,6 @@ void fragment() {
 	ALBEDO = to_light(ALBEDO);
 }
 """
-const DROPS := """
-shader_type spatial;
-#include "res://game/light.gdshaderinc"
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
-uniform float amount = 0.0;
-uniform float flash = 0.0; // lightning shows every drop
-uniform float snow = 0.0;
-uniform float ember = 0.0;
-uniform float ash = 0.0; // share of the drops that are burning ash
-uniform float wind = 0.3;
-uniform vec3 gust; // metres a second
-uniform vec3 blown; // how far the gust has carried the drops
-uniform float ceiling = -1e6; // how high the ceiling is, over the cells that are white here
-uniform sampler2D covered : filter_nearest;
-uniform float above = -1e6; // the same for the floor that hangs over the player: how high that floor's ground is
-uniform sampler2D over : filter_nearest; // red where that floor has any ground, green where that floor has a ceiling
-uniform mat4 outside = mat4(1.0); // rain falls straight down out there, however the player's floor leans (lean.gd)
-uniform mat4 inside = mat4(1.0);
-varying float seen;
-varying flat float hot; // 1 for embers, 0.5 for ash
-void vertex() {
-	vec3 room = vec3(26.0, 18.0, 26.0);
-	vec3 seed = INSTANCE_CUSTOM.xyz;
-	hot = INSTANCE_CUSTOM.w > 1.0 - ash ? (seed.x > 0.55 ? 1.0 : 0.5) : ember;
-	bool falls = hot > 0.0 && ember < 0.5; // ash comes down, embers from a boiler rise
-	float slow = max(snow, step(0.1, hot));
-	vec3 fall = mix(vec3(wind * 5.0, -19.0 - seed.x * 5.0, wind * 2.5), vec3(wind * 2.6, mix(-1.5, 1.1, falls ? 0.0 : ember) * (0.7 + seed.z * 0.6), wind), slow);
-	vec3 p = seed * room + fall * TIME;
-	p += slow * vec3(sin(TIME * 1.3 + seed.x * 40.0), 0.0, cos(TIME * 1.1 + seed.z * 40.0)) * 0.45;
-	p += blown;
-	p = mod(p - (inside * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz + room * 0.5, room) - room * 0.5;
-	seen = (falls ? 1.0 : step(INSTANCE_CUSTOM.w, amount)) * smoothstep(13.0, 8.0, length(p)) * smoothstep(0.4 + slow * 1.4, 1.4 + slow * 1.8, length(p));
-	p = mat3(outside) * p;
-	vec3 spot = CAMERA_POSITION_WORLD + p;
-	if (spot.y < ceiling) { seen *= 1.0 - step(0.5, texelFetch(covered, clamp(ivec2(floor(spot.xz / 2.0)) + 32, ivec2(0), ivec2(63)), 0).r); }
-	if (spot.y < above + 4.5) {
-		vec2 roof = texelFetch(over, clamp(ivec2(floor(spot.xz / 2.0)) + 32, ivec2(0), ivec2(63)), 0).rg;
-		if (roof.g > 0.5 || roof.r > 0.5 && spot.y < above) { seen = 0.0; }
-	}
-	vec3 along = mat3(outside) * normalize(fall + gust);
-	vec3 across = normalize(cross(along, normalize(p)));
-	float wide = mix(0.013, 0.05 + seed.y * 0.05, slow), tall = mix(0.8, wide, slow);
-	if (slow > 0.5) { along = normalize(cross(across, normalize(p))); }
-	vec3 v = CAMERA_POSITION_WORLD + p + (across * VERTEX.x * wide + along * VERTEX.y * tall) * step(0.001, seen);
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(v, 1.0);
-}
-void fragment() {
-	ALBEDO = mix(mix(vec3(0.55, 0.66, 0.72), vec3(0.85, 0.9, 0.95), snow), hot > 0.7 ? vec3(2.6, 0.8, 0.2) : vec3(0.05, 0.045, 0.045), step(0.1, hot));
-	ALBEDO *= 1.0 + 2.5 * flash;
-	ALPHA = seen * mix(0.4 + 0.45 * flash, 0.95, max(snow, step(0.1, hot)));
-	ALBEDO = to_light(ALBEDO);
-}
-"""
 const BEACONS := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
@@ -421,14 +368,13 @@ var sky := MeshInstance3D.new()
 var air := MeshInstance3D.new() # the front of a KABOOM's wave
 var wash := MeshInstance3D.new() # the wave, on the player's roof
 var daze := MeshInstance3D.new() # and what the wave does to the player's eyes
-var drops := MultiMeshInstance3D.new()
+var rain := Rain.new() # and snow, ash and embers
 var list := [] # every box: [size, middle, turn, look]
 var tips := [] # where the red lights go
 var tops: Array[Dictionary] = [] # every tower: where the tower stands, how wide half of the tower is, and what lightning would hit
 var middle := Vector3.ZERO # of our tower
 var kaboom := Kaboom.new()
 var moon_home := Basis() # how the moon shines
-var blown := Vector3.ZERO
 var outside := Transform3D() # where the whole city is while the floor leans, as the player sees the city from there (lean.gd)
 var inks: Array[ShaderMaterial] = [] # of everything the KABOOM paints on
 var painted := {} # what the inks were told last
@@ -472,13 +418,8 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	sky.material_override = shaded(SKY, {moon = moon})
 	sky.material_override.render_priority = -128 # behind everything, or the sky paints over signs in the air
 	add(sky)
-	var streaks := []
-	for i in RAIN:
-		streaks.append([Vector3.ONE, Vector3.ZERO, 0.0, Color(randf(), randf(), randf(), randf())])
-	var quad := QuadMesh.new()
-	drops.multimesh = boxes(streaks, quad)
-	drops.material_override = shaded(DROPS, {})
-	add(drops)
+	rain.setup(from)
+	add_child(rain)
 	inks = [shaft.material_override, towers.material_override, beacons.material_override, ground.material_override, sky.material_override, clouds.material_override, Kaboom.bent("air"), Kaboom.bent("wash")]
 	add_child(bolt)
 	bolt.setup(self) # needs everything added above
@@ -673,7 +614,7 @@ func raise_to(y: float, plan: Array) -> void:
 # The floor the player is on leans, or a crane has carried the floor off. The floor never moves, so the whole city goes the other way.
 func tilt(to: Transform3D) -> void:
 	outside = to
-	for ink: ShaderMaterial in inks + [drops.material_override]:
+	for ink: ShaderMaterial in inks:
 		var here := to if arena.crane or ink != inks[0] else Transform3D() # our own tower leans along with the player, unless a crane has taken the floor off the tower
 		ink.set_shader_parameter("outside", Projection(here))
 		ink.set_shader_parameter("inside", Projection(here.affine_inverse()))
@@ -702,7 +643,6 @@ func _process(delta: float) -> void:
 	airy = lerpf(airy, place.airy, 1 - exp(-delta * 1.1))
 	film.turn_to(place.name, delta)
 	arena.only_here(kaboom.step.bind(delta))
-	blown += gust() * delta
 	if now.storm > 0.12 and kaboom.fire < 0.3 and not (arena.collapse and arena.collapse.wayout): # one light at a time, and none in the morning
 		strike -= delta
 		if strike <= 0:
@@ -748,21 +688,6 @@ func _physics_process(delta: float) -> void:
 # Into one of the towers, or down on your own roof if you say where. (bolt.gd)
 func lightning(at: Variant = null) -> void:
 	bolt.strike(at)
-
-# Rain stays out of a building, except where the building's ceiling is gone.
-func shelter(shell: Node3D) -> void:
-	drops.material_override.set_shader_parameter("ceiling", shell.top() if shell else -1e6)
-	if shell:
-		drops.material_override.set_shader_parameter("covered", shell.shade)
-
-# The next floor is a roof as well, except where that floor has gaps, and over the stairs.
-func hang_over(plan: Dictionary, covered: Dictionary, hole: Rect2i) -> void:
-	var image := Image.create_empty(64, 64, false, Image.FORMAT_RG8)
-	for at: Vector2i in plan:
-		var spot := at + Vector2i.ONE * 32
-		if plan[at] != " " and not hole.has_point(at) and Rect2i(0, 0, 64, 64).has_point(spot):
-			image.set_pixelv(spot, Color(1, float(at in covered), 0))
-	drops.material_override.set_shader_parameter("over", ImageTexture.create_from_image(image))
 
 func gust() -> Vector3:
 	return kaboom.way * (-34 * kaboom.murk + 13 * kaboom.returns()) + (arena.arrival.gust() if arena.arrival else Vector3.ZERO) if not is_below() else Vector3.ZERO
@@ -852,17 +777,5 @@ func apply() -> void:
 	s.set_shader_parameter("gloom", gloom)
 	s.set_shader_parameter("wind", now.wind)
 	s.set_shader_parameter("flight", flight)
-	var falling := maxf(now.rain, now.snow * 0.8)
-	var hot := 0.35 if want == WEATHER.ember else 0.0
 	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, since) * fire * lerpf(0.3, 1, smoothstep(22, 13, since))
-	drops.visible = falling > 0.02 or hot > 0 or ash > 0.01 or not arena.loaded # behind the menu, or the first drop takes 50 ms
-	var d: ShaderMaterial = drops.material_override
-	d.set_shader_parameter("amount", maxf(falling, hot))
-	d.set_shader_parameter("flash", lit)
-	d.set_shader_parameter("snow", float(now.snow > now.rain))
-	d.set_shader_parameter("above", arena.next.position.y if arena.next else -1e6)
-	d.set_shader_parameter("ember", float(hot > 0 and falling < 0.1))
-	d.set_shader_parameter("ash", ash)
-	d.set_shader_parameter("wind", now.wind * (1 - arena.rush.hush * up)) # the wind drops before the enemies come
-	d.set_shader_parameter("gust", gust())
-	d.set_shader_parameter("blown", blown)
+	rain.step(get_process_delta_time(), now, now.wind * (1 - arena.rush.hush * up), gust(), ash, want == WEATHER.ember) # the wind drops before the enemies come
