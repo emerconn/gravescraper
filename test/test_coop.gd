@@ -930,14 +930,16 @@ func climb() -> void:
 	check(absf(p.position.y - 2 * a.FLOOR_H) < 0.3, "everybody is upstairs (%.1f m)" % p.position.y)
 	await same("the third floor")
 
-# Notes who's suddenly somewhere else on the screen: friends, and zombies that hunt friends. A friend or zombie that is behind hurries at up to 48
-# metres a second (`catch_up` in mate.gd), and with the machine busy a frame may take a quarter second.
+# Notes who's suddenly somewhere else on the screen: friends, and zombies that hunt friends. A friend or zombie that is behind goes eight times the missing way in a
+# second, and up to 14 metres may be missing (`catch_up` in mate.gd). Everybody has moved for as long as the frame before this frame took, and frames are uneven on a busy machine.
+const HURRIES := 14.0 * 8
 func watch_zombies(jumps: Array) -> void:
 	var was := {}
-	var at := Time.get_ticks_usec()
+	var took := 0.0
 	while is_instance_valid(a) and a.coop and not a.over and a.wave < 3:
-		var most := 0.4 + 48 * (Time.get_ticks_usec() - at) / 1e6
-		at = Time.get_ticks_usec()
+		var most := 0.4 + HURRIES * took
+		var moved := took
+		took = a.get_process_delta_time()
 		var places := {}
 		for e in a.coop.roll.values():
 			if not a.coop.mine(e) and e.health > 0 and e.rising <= 0 and not e.parts:
@@ -947,7 +949,7 @@ func watch_zombies(jumps: Array) -> void:
 				places[-1 - id] = a.coop.mates[id].position
 		for n: int in places:
 			if was.has(n) and places[n].distance_to(was[n]) > most:
-				jumps.append("%s %.1f m in %d ms" % ["a friend" if n < 0 else a.coop.roll[n].kind, places[n].distance_to(was[n]), (most - 0.4) / 0.048])
+				jumps.append("%s %.1f m in %d ms" % ["a friend" if n < 0 else a.coop.roll[n].kind, places[n].distance_to(was[n]), moved * 1000])
 		was = places
 		await process_frame
 
@@ -4632,14 +4634,15 @@ func same_world(at: String) -> void:
 func watch_all(jumps: Array) -> void:
 	var was := {}
 	var level := ""
-	var at := Time.get_ticks_usec()
+	var took := 0.0
 	while a == null or is_instance_valid(a):
 		await process_frame
 		if not is_instance_valid(a) or not a.coop or a.coop.waiting:
 			was.clear()
 			continue
-		var most := 0.4 + 48 * (Time.get_ticks_usec() - at) / 1e6
-		at = Time.get_ticks_usec()
+		var most := 0.4 + HURRIES * took
+		var moved := took
+		took = a.get_process_delta_time()
 		var places := {}
 		for e: Variant in a.coop.roll.values():
 			if is_instance_valid(e) and not a.coop.mine(e) and e.health > 0 and e.rising <= 0 and not e.parts:
@@ -4650,6 +4653,6 @@ func watch_all(jumps: Array) -> void:
 		if level == str(a.level.get_instance_id()):
 			for n: int in places:
 				if was.has(n) and places[n].distance_to(was[n]) > most:
-					jumps.append(["a friend" if n < 0 else a.coop.roll[n].kind, snappedf(places[n].distance_to(was[n]), 0.1), roundi((most - 0.4) / 0.048)])
+					jumps.append(["a friend" if n < 0 else a.coop.roll[n].kind, snappedf(places[n].distance_to(was[n]), 0.1), roundi(moved * 1000)])
 		level = str(a.level.get_instance_id())
 		was = places
