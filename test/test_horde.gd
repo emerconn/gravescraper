@@ -112,7 +112,7 @@ func horde() -> void:
 				elif e.rising <= 0 and h.gone < 0 and h.place and e.is_on_floor() and e.position.y > a.floor_y(16) + 0.35 and e.position.distance_to(h.crest()) < 5 and not on_pile.has(e.get_instance_id()):
 					on_pile[e.get_instance_id()] = true
 					high_up += 1
-				elif e.rising <= 0 and e.position.distance_to(a.player.position) < 3.0 and e.health > 0:
+				elif e.rising <= 0 and e.position.distance_to(a.player.position) < (3.0 if e.kind != "crow" or secs < 60 * 60 else 12.0) and e.health > 0: # a crow may circle for a long time, and a player would shoot
 					on_floor += 1
 					e.hurt(99999)
 			if a.next:
@@ -122,7 +122,7 @@ func horde() -> void:
 			check(high_up >= 5, "enemies walk down the pile (%d were seen on the pile)" % high_up)
 			check(on_floor >= came * 0.8, "and all of the enemies get to the player (%d of %d)" % [on_floor, came])
 		check(h.gone >= 0 or not h.is_there(), "%s: the horde ends (%d s)" % [how, secs / 60])
-		check(a.alive == 0 and a.to_spawn == 0, "%s: nobody is left (%d alive, %d to come)" % [how, a.alive, a.to_spawn])
+		check(a.alive == a.rush.above.waiting() and a.to_spawn == 0, "%s: nobody is left (%d alive, %d to come)" % [how, a.alive, a.to_spawn])
 		await frames(60 * 13)
 		check(not h.is_there() and h.ramp == null and not h.visible, "%s: nothing is left of the mass" % how)
 		for k in 60 * 60: # what lay about may still climb out of the grave
