@@ -187,10 +187,10 @@ func leaves_alone() -> void:
 	next.goes_on = true
 	root.add_child(next)
 	await frames(3)
-	check(next.again and not next.playing and next.arrival == null, "after a death the player lies in the grave until the next game has loaded")
+	check(next.climbs_again and not next.playing and next.arrival == null, "after a death the player lies in the grave until the next game has loaded")
 	next.hud.movement.set_value_no_signal(1.0)
 	next.loaded = true
-	next.again = false
+	next.climbs_again = false
 	next.playing = true
 	await frames(5)
 	check(next.arrival != null and next.arrival.stage == "lies" and next.hud.grave.staged, "and then the helicopter comes again")

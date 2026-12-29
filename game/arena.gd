@@ -254,15 +254,15 @@ var stage := Stage.new(self) # which part of a fight comes next
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
 static var goes_on := false # the next game starts at once, without the menu,
-var again := false # and as soon as this game has loaded, so that the helicopter comes
+var climbs_again := false # and as soon as this game has loaded, so that the helicopter comes
 
 func _ready() -> void:
 	Warmup.hides(self)
 	Sfx.start()
 	Epitaph.begins()
 	process_mode = PROCESS_MODE_ALWAYS
-	again = goes_on and need_mouse and not Net.us and Trials.now < 0 and not Arrival.off and not option("cmd") and not option("seed")
-	playing = goes_on and not again # after dying and starting again
+	climbs_again = goes_on and need_mouse and not Net.us and Trials.now < 0 and not Arrival.off and not option("cmd") and not option("seed")
+	playing = goes_on and not climbs_again # after dying and starting again
 	goes_on = false
 	if Net.us and Net.us.tower: # everybody started again
 		tower_seed = Net.us.tower

@@ -22,7 +22,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 
 ## When the scene comes
 
-- **Always** (the user: "helicopter should always get the player"; the scene was once in a sitting before): after a death the last picture stays until the next game has loaded (`again` in `arena.gd`), and then the helicopter comes. Space held skips the scene. With friends who start again together the players still fly up at once.
+- **Always** (the user: "helicopter should always get the player"; the scene was once in a sitting before): after a death the last picture stays until the next game has loaded (`climbs_again` in `arena.gd`), and then the helicopter comes. Space held skips the scene. With friends who start again together the players still fly up at once.
 - **Never with a seed, `--cmd` or View movement at 0**, and never in tests or films (`arrives` in `arena.gd`). `arrive` in the console asks for the scene anyway.
 - **A click does nothing while the game still loads** (`_unhandled_input` in `arena.gd`): the first start of a version takes half a minute, and an impatient click took the player up without the helicopter.
 - **Holding Space for half a second skips the scene** (`skip`) from anywhere: the player stands on the roof with the pistol, and the helicopter leaves. Pictures say so, not words.

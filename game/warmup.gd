@@ -286,8 +286,8 @@ func _ready() -> void:
 	if arena.hud.grave:
 		arena.hud.grave.lamp.show()
 	arena.loaded = true
-	if arena.again: # the player has clicked CLIMB AGAIN, and lies there still
-		arena.again = false
+	if arena.climbs_again: # the player has clicked CLIMB AGAIN, and lies there still
+		arena.climbs_again = false
 		arena.playing = true
 	for i in 2: # without all that
 		await get_tree().process_frame
