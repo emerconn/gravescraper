@@ -81,7 +81,9 @@ func begins(i: int) -> void:
 		if stuck or absf(p.position.y - a.floor_y(maxi(a.wave, 1))) > 3.4 or not a.over and a.map.get(a.cell_of(p.position), " ") == " ":
 			missing.append("room for the player at %s %s" % [p.position, a.cell_of(p.position)])
 	var there: Dictionary = a.hud.signs.all()
-	if not there.has("trial"):
+	if a.hud.is_quiet(): # nothing to read while the helicopter flies
+		pass
+	elif not there.has("trial"):
 		missing.append("the strip that says what to look for")
 	else:
 		for what: String in there: # an announcement goes away soon
