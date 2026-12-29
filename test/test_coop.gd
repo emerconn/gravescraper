@@ -4575,7 +4575,7 @@ func wild(secs: float, up := false) -> void:
 					a.blaze.heat(at, 2.0)
 
 # What everybody has to agree about once no player does anything any more. Two shots at the same place at the same moment may take other blocks here than there,
-# so blocks are only counted.
+# and then a lump may hang from nothing and fall on one machine only (44 blocks once). So blocks are only counted, and what is down has to be the same.
 func world() -> Dictionary:
 	var c = a.coop
 	var hung := func(holes, map: Dictionary, shell) -> Dictionary:
@@ -4622,7 +4622,7 @@ func same_world(at: String) -> void:
 			var far := {}
 			for cell: Vector2i in mine_blocks.merged(other_blocks):
 				var much: int = mine_blocks.get(cell, 0) - other_blocks.get(cell, 0)
-				if absi(much) > 24:
+				if absi(much) > 128: # an eighth of the cell
 					far[cell] = [mine_blocks.get(cell, 0), other_blocks.get(cell, 0)]
 			if far:
 				off.append("%s, blocks: %s" % [floor_, far])

@@ -85,6 +85,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 
 ## Friends and memory
 
+- **Shots at one place at the same moment** arrive in another order on every machine, so a lump may fall on one machine and hold on another (`picks` takes the nearest blocks that are left). A cell that falls is told (`fell`), so the map stays the same for all.
 - Messages `hole`, `fell` and `torn` (`coop.gd`). `about` packs all holes for the floor's note, and `recalls` brings the holes back. `all_broken` and `breaks_again` do the same for everything that breaks: for a friend who comes later, and for the next floor.
 
 ## Enemies come through (burrow.gd)
