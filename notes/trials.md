@@ -35,7 +35,7 @@ The user (issue 44): "Make the tests loadable scenarios. Give me or put me whate
 - **Dying** starts the same thing again. X on the card ends the trying and leads back to the menu.
 - **No records:** while the player tries something, `best` stays as `best` was.
 - **With friends** nothing starts, because everybody would have to start again.
-- **`film.mjs`** films a try: call `hud.trials.starts(5)` and `return`, and the scene runs a second time in the new game with `Trials.now` at 5.
+- **`film.mjs`** films a try: call `hud.trials.starts(5)` and `return`, and the scene runs a second time in the new game with `Trials.now` at 5. Never click there with `mouse(x, y, true)`: `mouse` goes on in the game that the click has just taken away, and the app crashes. Send the click with `Input.parse_input_event` and `return`.
 
 ## Who sees the page
 
