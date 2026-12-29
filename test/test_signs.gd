@@ -10,7 +10,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "photographs", "the_version", "dead_with_a_mouse"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "clear_letters", "photographs", "the_version", "dead_with_a_mouse"]:
 		clear(a)
 		await call(part, a, a.player)
 	if is_instance_valid(a):
@@ -314,6 +314,54 @@ func from_your_grave(a, p) -> void:
 	p.fall.daze = 0.0
 	p.fall.lids = 1.0
 	await pause.call(false)
+
+# Nothing stands before the letters on the walls of the grave, neither a root nor the hand of a zombie, wherever the player looks.
+func clear_letters(a, p) -> void:
+	await on(a, p, 1)
+	a.hud.lie_down()
+	var g = a.hud.grave
+	a.need_mouse = true
+	a.playing = false
+	await frames(4)
+	var sliders: Array = g.spots.filter(func(s: Dictionary) -> bool: return s.has("slider"))
+	var were: Array = sliders.map(func(s: Dictionary) -> float: return s.slider.value)
+	check(g.leaners.slice(0, 2).all(func(w: Dictionary) -> bool: return not w.zombie.rags), "the zombies who lean far in have nothing that hangs down")
+	var earth: Array = g.earth().map(func(b: Array) -> Array: return ["earth", b[0].affine_inverse(), AABB(-b[1] / 2, b[1])])
+	for how: String in ["menu", "pause", "death"]:
+		g.open(how)
+		var hidden := {}
+		for k in 40:
+			g.pointer = Vector2(a.get_window().size) * Vector2(0.5 + 0.48 * sin(k), 0.5 + 0.48 * cos(k * 0.7))
+			g.landed = true
+			g.t += 0.5
+			g.clock += 0.4
+			for s: Dictionary in sliders:
+				s.slider.value = lerpf(s.slider.min_value, s.slider.max_value, k % 20 / 19.0)
+			await frames(3)
+			var before := earth.duplicate() if k % 20 == 0 else []
+			for s: Dictionary in sliders:
+				for part: MeshInstance3D in s.grip.find_children("*", "MeshInstance3D", true, false):
+					before.append(["knob " + s.knob, part.global_transform.affine_inverse() * g.global_transform, part.get_aabb()])
+			for w: Dictionary in g.leaners:
+				for i: int in w.zombie.pieces.size():
+					var part: MeshInstance3D = w.zombie.pieces[i].mesh
+					before.append(["%s %d" % [w.zombie.kind, i], part.global_transform.affine_inverse() * g.global_transform, part.get_aabb()])
+			for l: Node3D in g.writing:
+				if not (l is Label3D and l.is_visible_in_tree() and l.text):
+					continue
+				var size: Vector2 = l.font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.width if l.autowrap_mode else -1.0, l.font_size) * l.pixel_size * Vector2(1, 0.6)
+				for n in 15:
+					var at := Vector3((n % 5 / 4.0 - (0.0 if l.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT else 0.5)) * size.x, (n / 5 / 2.0 - 0.5) * size.y, 0.004)
+					for b: Array in before:
+						if b[2].intersects_segment(b[1] * g.eye.position, b[1] * (l.transform * at)):
+							var what := "%s before %s" % [b[0], l.text]
+							hidden[what] = hidden.get(what, 0) + 1
+		check(hidden.is_empty(), "nothing stands before the letters in the grave (%s) %s" % [how, hidden])
+	for k in sliders.size():
+		sliders[k].slider.value = were[k]
+	a.playing = true
+	a.need_mouse = false
+	await frames(4)
 
 # The best moments hang in the grave at the end (album.gd). Without a click there is no file, and here the file goes into a folder of the test.
 func photographs(a, p) -> void:

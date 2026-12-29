@@ -19,6 +19,7 @@ const CLAY := Color("e6d3a8") # fresh scratches
 const DIM := Color("a5977a")
 const WET := Color("d8100c")
 const INK := Color("2b1c12") # on something pale
+const WRITTEN := [Rect2(-0.25, 0.26, 1.2, 1.3), Rect2(-1.2, 0.34, 2.4, 1.12), Rect2(-1.0, 0.26, 1.35, 1.3)] # where there's writing on the left wall, at the player's feet and on the right wall, in metres from the middle of the wall and from the bottom
 const RISES := 1.9 # seconds from lying there to standing on the roof
 const ABOVE := 11.0 # metres over your head, where you come over the edge
 const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
@@ -117,6 +118,9 @@ func _ready() -> void:
 		e.remove_from_group("enemies")
 		e.hull.disabled = true
 		e.rising = 0.0
+		if of[2] > 0.5 and e.rags: # hair and rags would hang down before what's written on the walls
+			e.rags.free()
+			e.rags = null
 		leaners.append({zombie = e, at = Vector3(of[1].x, DEEP, of[1].y), lean = of[2], phase = randf() * 20, near = 0.0, grab = 0.0})
 	write_walls()
 	remember()
@@ -134,41 +138,12 @@ func _ready() -> void:
 # --- What the grave is made of ---
 
 func dig() -> void:
+	Arena.batch(self, earth())
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 13
+	rng.seed = 14
 	var d: RefCounted = arena.Dressing.new({}, 5)
 	d.stuff = "worn"
 	d.edge = 0.012
-	var soil := ["241a12", "2c2016", "33251a", "1e1610", "3a2a1c"]
-	var clay := ["4a3322", "553b26", "3f2c1d"]
-	var size := 0.15
-	for k: int in [4, 5, 0, 1, 2]:
-		var a: Vector2 = OUTLINE[k]
-		var b: Vector2 = OUTLINE[(k + 1) % 6]
-		var along := Vector3(b.x - a.x, 0, b.y - a.y)
-		var way := along.normalized()
-		var out := -way.cross(Vector3.UP) # away from you
-		var turn := Vector3(0, atan2(-way.z, way.x), 0)
-		var many := ceili(along.length() / size)
-		for i in many + 1:
-			for j in 11:
-				var back := rng.randf_range(0.0, 0.07) if rng.randf() < 0.9 else 0.13 # no block sticks out, or the block would hide what's written there
-				var at := Vector3(a.x, 0, a.y) + along * (i + rng.randf_range(-0.2, 0.2)) / many + out * (0.16 + back) + Vector3.UP * (j + 0.5 + rng.randf_range(-0.15, 0.15)) * DEEP / 11
-				var kind: Array = clay if j in [2, 3, 6, 7] and rng.randf() < 0.55 else soil
-				d.add(Vector3(size * rng.randf_range(0.9, 1.5), DEEP / 11 * rng.randf_range(0.95, 1.5), 0.32), at, d.paint(kind[rng.randi() % kind.size()] if rng.randf() < 0.95 else "5a5850"), turn + Vector3(0, 0, rng.randf_range(-0.12, 0.12)))
-				if back > 0.1 and rng.randf() < 0.25: # a bone of another dead body
-					d.add(Vector3(0.05, 0.05, rng.randf_range(0.2, 0.3)), at - out * 0.12, d.paint("cabd98"), turn + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6), 0))
-			if rng.randf() < 0.75: # clods and grass on the edge
-				var top := Vector3(a.x, DEEP, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.02, 0.35)
-				d.add(Vector3(rng.randf_range(0.08, 0.22), rng.randf_range(0.05, 0.16), 0.16), top, d.paint(soil[rng.randi() % 5]), Vector3(rng.randf(), rng.randf(), rng.randf()))
-			for n in 2:
-				var tuft := Vector3(a.x, DEEP + 0.07, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.05, 0.3)
-				d.add(Vector3(0.022, rng.randf_range(0.12, 0.34), 0.022), tuft, d.paint(["26331c", "1c2816", "384422"][rng.randi() % 3]), Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5)))
-		for i in 6: # roots
-			var at := Vector3(a.x, 0, a.y) + along * (rng.randf_range(0.03, 0.97) if k != 0 else 0.5 + (0.5 - rng.randf_range(0, 0.09)) * (i % 2 * 2 - 1)) + Vector3.UP * rng.randf_range(1.38, 1.5) + out * 0.02
-			for j in 4 if k == 0 else 2:
-				d.add(Vector3(0.035 - j * 0.007, 0.13, 0.035 - j * 0.007), at, d.paint("6a5236"), Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.7, 0.7)))
-				at += Vector3(rng.randf_range(-0.05, 0.05), -0.1, 0) - out * 0.012
 	d.add(Vector3(5, 0.2, 5), Vector3(0, -0.12, 0), d.paint("1c140e"))
 	# The ground around the grave, and the other dead who lie here.
 	for part: Array in [[Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, -14.2)], [Vector3(60, 0.4, 24), Vector3(0, DEEP - 0.22, 13.6)], [Vector3(27, 0.4, 5), Vector3(-15.6, DEEP - 0.22, -0.2)], [Vector3(27, 0.4, 5), Vector3(15.6, DEEP - 0.22, -0.2)]]:
@@ -188,6 +163,59 @@ func dig() -> void:
 			d.add(Vector3(0.8, tall * 0.8, 0.18), at + Vector3.UP * tall * 0.4, paint, lean)
 			d.add(Vector3(0.6, tall * 0.16, 0.18), at + Vector3.UP * tall * 0.88, paint, lean)
 	Arena.batch(self, d.boxes)
+
+# The walls, with all that sticks out of the walls, but never before or behind what is written there.
+func earth() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	var d: RefCounted = arena.Dressing.new({}, 5)
+	d.stuff = "worn"
+	d.edge = 0.012
+	var soil := ["241a12", "2c2016", "33251a", "1e1610", "3a2a1c"]
+	var clay := ["4a3322", "553b26", "3f2c1d"]
+	var size := 0.15
+	for k: int in [4, 5, 0, 1, 2]:
+		var wall: int = [5, 0, 1].find(k)
+		var a: Vector2 = OUTLINE[k]
+		var b: Vector2 = OUTLINE[(k + 1) % 6]
+		var along := Vector3(b.x - a.x, 0, b.y - a.y)
+		var way := along.normalized()
+		var out := -way.cross(Vector3.UP) # away from you
+		var turn := Vector3(0, atan2(-way.z, way.x), 0)
+		var many := ceili(along.length() / size)
+		for i in many + 1:
+			for j in 11:
+				var back := rng.randf_range(0.0, 0.07) if rng.randf() < 0.9 else 0.13 # no block sticks out, or the block would hide what's written there
+				var at := Vector3(a.x, 0, a.y) + along * (i + rng.randf_range(-0.2, 0.2)) / many + out * (0.16 + back) + Vector3.UP * (j + 0.5 + rng.randf_range(-0.15, 0.15)) * DEEP / 11
+				var kind: Array = clay if j in [2, 3, 6, 7] and rng.randf() < 0.55 else soil
+				var bare: bool = wall < 0 or not WRITTEN[wall].grow(0.1).has_point(Vector2(along.length() * (float(i) / many - 0.5), at.y)) # behind the writing there's only dark earth, or pale letters lie on a pale stone or a bone
+				d.add(Vector3(size * rng.randf_range(0.9, 1.5), DEEP / 11 * rng.randf_range(0.95, 1.5), 0.32), at, d.paint(kind[rng.randi() % kind.size()] if rng.randf() < 0.95 or not bare else "5a5850"), turn + Vector3(0, 0, rng.randf_range(-0.12, 0.12)))
+				if back > 0.1 and bare and rng.randf() < 0.25: # a bone of another dead body
+					d.add(Vector3(0.05, 0.05, rng.randf_range(0.2, 0.3)), at - out * 0.12, d.paint("cabd98"), turn + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6), 0))
+			if rng.randf() < 0.75: # clods and grass on the edge
+				var top := Vector3(a.x, DEEP, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.02, 0.35)
+				d.add(Vector3(rng.randf_range(0.08, 0.22), rng.randf_range(0.05, 0.16), 0.16), top, d.paint(soil[rng.randi() % 5]), Vector3(rng.randf(), rng.randf(), rng.randf()))
+			for n in 2:
+				var tuft := Vector3(a.x, DEEP + 0.07, a.y) + along * (i + rng.randf()) / many + out * rng.randf_range(0.05, 0.3)
+				d.add(Vector3(0.022, rng.randf_range(0.12, 0.34), 0.022), tuft, d.paint(["26331c", "1c2816", "384422"][rng.randi() % 3]), Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5)))
+		for i in 6: # roots
+			var at := Vector3(a.x, 0, a.y) + along * (rng.randf_range(0.03, 0.97) if k != 0 else 0.5 + (0.5 - rng.randf_range(0, 0.09)) * (i % 2 * 2 - 1)) + Vector3.UP * rng.randf_range(1.38, 1.5) + out * 0.02
+			for j in 4 if k == 0 else 2:
+				d.add(Vector3(0.035 - j * 0.007, 0.13, 0.035 - j * 0.007), at, d.paint("6a5236"), Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.7, 0.7)))
+				at += Vector3(rng.randf_range(-0.05, 0.05), -0.1, 0) - out * 0.012
+	return d.boxes.filter(func(b: Array) -> bool: return not hides_words(b[0], b[1]))
+
+# Whether a root, a tuft of grass or a clod stands out of a wall and, for the player's eyes, before what's written there.
+func hides_words(at: Transform3D, size: Vector3) -> bool:
+	for side in walls.size():
+		var in_wall := walls[side].affine_inverse()
+		var from_eye := in_wall * EYE
+		for k in 8:
+			var corner := in_wall * (at * ((Vector3(k & 1, k >> 1 & 1, k >> 2) - Vector3.ONE / 2) * size))
+			var seen := from_eye + (corner - from_eye) * from_eye.z / (from_eye.z - corner.z) if corner.z < from_eye.z else Vector3.INF
+			if corner.z > 0.001 and WRITTEN[side].has_point(Vector2(seen.x, seen.y)):
+				return true
+	return false
 
 # Dead trees, black against the city.
 func plant() -> void:
@@ -342,12 +370,12 @@ func slider(x: float, y: float, on: Range, title: String, value: Callable, knob:
 	var long := 0.84
 	var name := written("", 0.06, CLAY)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	put(0, Vector2(x - long / 2, y + 0.14), name)
+	put(0, Vector2(x - long / 2, y + 0.146), name)
 	put(0, Vector2(x, y), Arena.mesh_box(Vector3(long + 0.06, 0.05, 0.02), Arena.matte(Color("0a0605"))), 0.0)
 	var full := Arena.mesh_box(Vector3.ONE, Arena.glow(Color("b0140c"), 0.6))
 	put(0, Vector2(x, y), full, 0.008)
 	var grip := make_knob(knob)
-	put(0, Vector2(x, y), grip, 0.05)
+	put(0, Vector2(x, y), grip, 0.03)
 	spots.append({wall = 0, area = Rect2(x - long / 2 - 0.1, y - 0.12, long + 0.2, 0.3), x = x - long / 2, long = long, y = y, slider = on, name = name, title = title, value = value, full = full, grip = grip, knob = knob, warm = 0.0})
 
 func button(x: float, y: float, what: Callable, use: Callable, size: float, tall := 0.25, wall := 2) -> void:
@@ -384,7 +412,7 @@ func make_knob(kind: String) -> Node3D:
 			jaw.name = "jaw"
 			on.add_child(jaw)
 		"candle":
-			on.add_child(Arena.mesh_box(Vector3(0.075, 0.11, 0.075), Arena.matte(Color("d8cfb4")), Vector3(0, -0.045, 0)))
+			on.add_child(Arena.mesh_box(Vector3(0.075, 0.08, 0.075), Arena.matte(Color("d8cfb4")), Vector3(0, -0.03, 0)))
 			on.add_child(Arena.mesh_box(Vector3(0.03, 0.05, 0.02), Arena.matte(Color("e8e0c8")), Vector3(0.02, -0.02, 0.04)))
 			var flame := Arena.mesh_box(Vector3(0.036, 0.055, 0.036), Arena.glow(Color("ffa030"), 2.6), Vector3(0, 0.04, 0))
 			flame.name = "flame"
@@ -944,11 +972,12 @@ func lean(w: Dictionary, quick: float) -> void:
 		var side := k * 2 - 1.0
 		var grabs := clampf(maxf(sin(clock * (0.6 + k * 0.17) + p * 1.7 + k * 2.4) * 1.4, w.near), 0, 1) * arrives # down at you, or holding on to the edge
 		var shoulder: Vector3 = to_body * e.pieces[3 + k * 2].node.global_position
-		var paws := Vector3(home.x * 0.5 + sin(clock * 1.9 + p + k * 2) * 0.22, 0.75 + sin(clock * 2.7 + p * 2 + k) * 0.16, home.z * 0.62 + 0.3 + side * 0.16) # at the air over you
+		var paws := Vector3(home.x * 0.5 + sin(clock * 1.9 + p + k * 2) * 0.22, (0.75 if w.lean < 0.5 else 1.35) + sin(clock * 2.7 + p * 2 + k) * 0.16, home.z * 0.62 + 0.3 + side * 0.16) # at the air over you, but not before what's written on the walls
 		var way: Vector3 = to_body * (global_transform * paws) - shoulder
 		var edge: Vector3 = to_body * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)
 		var to: Vector3 = edge.lerp(shoulder + way.normalized() * minf(way.length(), 0.67), grabs)
 		e.reach(3 + k * 2, to, Vector3(side, 0.4, 0.5), quick)
+		e.reach(2 + k * 2, Vector3(side * 0.13, 0.4, 0.42), Vector3(0, -0.6, -1), quick) # the shins lie on the grass behind the zombie: legs that hung into the grave hid what's written there
 
 # A zombie who came down with the tower lies about, half over the edge.
 func lies(w: Dictionary) -> void:
@@ -962,6 +991,8 @@ func lies(w: Dictionary) -> void:
 	for k in 2:
 		e.turn(3 + k * 2, -2.7 + sin(w.phase * 5 + k) * 0.4, 0, (k * 2 - 1) * 0.3, 1)
 		e.turn(4 + k * 2, -0.2, 0, 0, 1)
+		e.turn(2 + k * 2, 0.2 + sin(w.phase * 2 + k) * 0.3, 0, (k * 2 - 1) * 0.2, 1)
+		e.turn(7 + k * 2, -0.3, 0, 0, 1)
 	e.glare(Color("15100c"))
 
 # A stone for each time the player got out, the higher the player had rung the bell the taller (collapse.gd). The stones stand between the player and the tower.
@@ -999,7 +1030,7 @@ func crumble(many: int, hard: float) -> void:
 	for i in many:
 		if falling.size() >= CRUMBS:
 			return
-		var a := randf() * TAU
+		var a := randf() * TAU if hard > 0.4 else randf_range(0.2, PI - 0.2) # the few that always fall come down beside the player, not before what's written on the walls
 		falling.append({at = Vector3(cos(a) * 1.5, DEEP + randf_range(0, 0.5 + hard), -0.6 + sin(a) * 1.5), speed = Vector3(-cos(a), randf_range(-0.5, 0.6), -sin(a)) * randf_range(0.2, 1.4) * hard, size = randf_range(0.015, 0.06) * (1 + hard * 0.5), turn = Vector3(randf(), randf(), randf()) * 6, spin = Vector3(randfn(0, 5), randfn(0, 5), randfn(0, 5)), color = Color(["241a12", "3a2a1c", "553b26", "1e1610"].pick_random())})
 
 func fall(delta: float) -> void:
@@ -1053,7 +1084,7 @@ func react(delta: float) -> void:
 		s.name.text = "%s %s" % [s.title, s.value.call(s.slider.value)]
 		s.full.scale = Vector3(maxf(share * s.long, 0.001), 0.032, 0.012)
 		s.full.position = walls[0] * Vector3(s.x + share * s.long / 2, s.y, 0.012)
-		s.grip.position = walls[0] * Vector3(s.x + share * s.long, s.y, 0.06)
+		s.grip.position = walls[0] * Vector3(s.x + share * s.long, s.y - 0.01, 0.03) # any further out or up, and the player sees the knob before the line over the groove
 		var turn := Vector3.ZERO
 		match s.knob:
 			"eye": turn = Vector3(look.y * 0.5, look.x * 0.7 + 0.5, 0) * (1.0 + s.warm * 0.3)
