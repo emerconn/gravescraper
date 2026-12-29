@@ -4,7 +4,7 @@ extends "res://test/test_fps.gd"
 
 const Ride := preload("res://game/ride.gd")
 const KEYS := ["forward", "back", "left", "right", "shoot", "jump", "dodge", "use", "melee"]
-const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "dead_brute", "in_the_middle", "real_floors", "costs"]
+const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "dead_brute", "in_the_middle", "real_floors", "storm", "costs"]
 
 func _initialize() -> void:
 	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else PARTS:
@@ -365,6 +365,77 @@ func real_floors() -> void:
 				break
 		check(ends, "floor %d: and the player is off" % n)
 		a.free()
+
+# Many rides with random keys, and something random in the middle of each ride. Afterwards nobody holds anybody, and the player is somewhere the game knows.
+func storm() -> void:
+	var said := OS.get_environment("SEED")
+	seed(int(said) if said else randi())
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.go_to_floor([1, 2, 3, 4, 6, 9].pick_random())
+	await frames(40)
+	var bad := []
+	var how := {}
+	for i in int(OS.get_environment("RIDES")) if OS.get_environment("RIDES") else 6:
+		p.god = randf() < 0.6
+		if not p.god:
+			p.health = 100
+		a.timer = INF
+		let_all_go()
+		for k in 900: # until the player is on both feet again
+			await physics_frame
+			if not a.over and not p.holds.now() and p.is_on_floor() and p.last.how == "" and p.edge.how == "" and a.next == null and not a.collapse:
+				break
+		if a.over or a.next or a.collapse or p.holds.now():
+			a.free()
+			a = await new_game()
+			p = a.player
+			a.go_to_floor([1, 2, 3, 4, 6, 9].pick_random())
+			await frames(40)
+			continue
+		a.to_spawn = 5
+		if not Ride.brings(p):
+			continue
+		await frames(3)
+		await tap("use")
+		if not on(p):
+			continue
+		var r = p.holds.on.ride
+		var b = r.beast
+		var what: String = ["nothing", "nothing", "edge", "tide", "bell", "nuke", "die", "freeze", "kill", "floor", "bomb", "leg", "topple", "throw", "parasite", "crush", "clear"].pick_random()
+		var when := randi_range(10, 300)
+		how[what] = how.get(what, 0) + 1
+		for k in 1600:
+			if k % 12 == 0:
+				let_all_go()
+				Input.action_press(["forward", "forward", "left", "right", "back", "dodge", "melee", "shoot", "jump" if randf() < 0.25 else "shoot"].pick_random())
+			if k == when and is_instance_valid(b):
+				match what:
+					"edge": r.goes_mad()
+					"tide", "bell", "nuke", "die", "topple", "throw", "clear": a.hud.console.run({nuke = "drop nuke"}.get(what, what))
+					"freeze": b.chill(2.0, 0, 5)
+					"kill": b.hurt(b.max_health * 3, true)
+					"floor": a.go_to_floor(a.wave + 1)
+					"bomb": a.explode(b.position, 4) if a.has_method("explode") else a.blast(b.position, 4.0, 300)
+					"leg": b.sever(2, Vector3.UP)
+					"parasite":
+						a.spawn_enemy("host")
+					"crush": b.queue_free()
+			await physics_frame
+			if not on(p):
+				break
+		let_all_go()
+		if on(p):
+			bad.append("%s: a ride without an end" % what)
+		if is_instance_valid(b) and r.how != "alone" and (b.rider != null or b.clutch == r):
+			bad.append("%s: the brute still has a rider" % what)
+		if not on(p) and p.collision_mask == 0 and p.edge.how == "" and p.last.how == "" and not a.over:
+			bad.append("%s: the player falls through everything" % what)
+		await frames(120)
+		if is_instance_valid(b) and b.clutch == r:
+			bad.append("%s: the brute runs on for ever" % what)
+	check(bad.is_empty(), "whatever happens in the middle of a ride, the ride ends well %s %s" % [bad, how])
+	a.free()
 
 # How long the scripts of the ride take, in a crowd.
 func costs() -> void:
