@@ -3,7 +3,7 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_arrival.gd -- arrives    With the name of a function after the suite, only that function.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower", "flies_well"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower", "apart", "flies_well"]:
 		await call(part)
 	await finish()
 
@@ -257,6 +257,34 @@ func every_tower() -> void:
 		s.look.free()
 		s.free()
 	check(bad.is_empty(), "the helicopter flies through no wall, %d wrong %s" % [bad.size(), bad.slice(0, 6)])
+	a.free()
+
+# Friends hang and land beside each other, and nobody swings through a friend on the way: with two players the hands once came to 0.9 m (2026-12-29).
+func apart() -> void:
+	var a: Node3D = await new_game()
+	for many in [2, 3, 4]:
+		var nearest := [99.0, 0, 0.0]
+		var lands := 99.0
+		for tower in [93745] + range(1, 25):
+			var s = scene_of(a, tower)
+			s.order = range(many)
+			s.takes_turns()
+			var t: float = s.LIFTS + 1.0
+			while t < s.OFF:
+				s.t = t
+				s.now = s.pilot.stands(t, t, 1.0)
+				s.was = s.now
+				for i in many:
+					for j in i:
+						var far: float = s.hold(i, 1.0).distance_to(s.hold(j, 1.0))
+						if far < nearest[0]:
+							nearest = [far, tower, t]
+				t += 0.1
+			for i in many:
+				for j in i:
+					lands = minf(lands, s.lands_at(i).distance_to(s.lands_at(j)))
+			s.free()
+		check(nearest[0] > 1.5 and lands > 1.6, "%d players never come near each other on the ropes (%.2f m in tower %d at %.1f s), and land %.2f m apart" % ([many] + nearest + [lands]))
 	a.free()
 
 # Like a real helicopter: no push harder than a pilot could take, no jerk, no spinning on the spot (the user: "very jerky, needs to move like a real chopper does").

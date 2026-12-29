@@ -56,7 +56,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 ## Friends
 
 - **Friends gather in the cemetery first** ([lobby](lobby.md)), and the scene begins for everybody when all bells ring (`arrive` in `coop.gd`). Every machine flies the same way. The helicopter stands over the middle of all graves (`between_graves`), which each machine sees from the player's own grave.
-- **One rope for each player** (`HOOKS`, `LOWER`), out of each player's own grave (`rests`), so the players hang side by side and see each other. One below the other nobody saw anybody.
+- **One rope for each player** (`HOOKS`, `LOWER`), out of each player's own grave (`rests`), so the players hang side by side and see each other. One below the other nobody saw anybody. The hooks go along the belly in the order of the landing places (`lands_at`): with the hooks across the belly the players swung through each other over the roof, 0.9 m apart (2026-12-29; `apart` in the suite).
 - **The slowest player** gets a zombie on the leg (`clinger.gd`): F takes the rope as soon as the rope is there, every machine tells when (`rope`), and the leader says who was last (`leg`). A click on the rope throws a bone (`bone`).
 - **Friends are moved to the rope** (`places`), because at that speed a friend is shown some metres behind.
 - **All land at the same place** only because `finds_spot` begins in the middle of the floor with friends. From the player's own first place two machines chose two places. Each player has a place beside the others (`lands_at`): two players at the same place pushed each other 5 m apart in the air (2026-12-29).
