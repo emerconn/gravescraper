@@ -146,7 +146,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 **Floors**
 - **floors**: the loop, building, `arena`. `arena` `mason` `builder` `ways`
 - **plans**: maps, themes. `floors` `dressing`
-- **inside**: ceilings, windows, doors. `shell`
+- **inside**: ceilings, windows, doors. `shell` `threshold`
 - **rig**: walkways. `rig` `vents` `derrick`
 - **holes**: walls that break. `holes` `breaks` `clings` `burrow`
 - **blaze**: `blaze`

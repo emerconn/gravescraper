@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/shell.gd"
+  - "game/threshold.gd"
 ---
 
 # Inside: ceilings, windows and doors
@@ -12,6 +13,7 @@ paths:
 | File | What the file does |
 |---|---|
 | `game/shell.gd` | Ceiling panels, windows, doors, lamps, and which enemies come through windows and ceiling. |
+| `game/threshold.gd` | The player at a shut door (`player.threshold`): the glove or the shoulder on the wood. |
 
 ## Ceiling
 
@@ -29,13 +31,27 @@ paths:
 
 ## Doors
 
-- **Doors** (`D` in the map, `hang_doors` in `floors.gd`, `work_door`): the player just walks through. A sprinting player slams the door into the enemy that stands behind the door (`open_door`).
+- **Doors** (`D` in the map, `hang_doors` in `floors.gd`, `work_door`): the player just walks through, no key. A sprinting player slams the door into the enemy that stands behind the door (`open_door`).
 - **An open door stays open** (the user). A shut door is always solid.
 - **Zombies don't know how to open a door**: zombies whose way leads through hammer until the door breaks (`hammer`, `HOLDS`). Enemies who slam, bosses and thrown bodies go straight through.
 - **Broken doors fly in five pieces per leaf** (`broken_leaves`), and `tip_over` lays every piece down. Not in whole halves: the halves jammed upright in the frame and looked like a shut door that the player could walk through.
 - **The tower can hold a door shut** (`slam`, `shoulder`; [tower](tower.md)). A walking player is shoved back, a running player breaks the door, the second time at the latest.
 - **Friends**: the game that opens or breaks a door, a pane or a panel tells the other games (message `shell`, `hear`), and each game works out alone how the door swings.
 - **Light**: a door that opens or breaks sets `bounce.due` to 0, so the lamps behind the door light the room from the first gap on.
+
+## The player's hand on a door (`threshold.gd`)
+
+- **The user** (2026-12-29): a player who walks opens the door with the left hand, a player who runs hits the door like a shoulder check, "real and immersive".
+- **The door waits for the hand, never the player for the door** (`meets`): `work_door` asks in every step. The arm comes up `RISES` seconds before the door, and the leaf moves in the step in which the glove is on the wood. A player who would touch the leaf first (`BODY`) opens the door anyway.
+- **Only a player on the way through** opens a door. Before, walking past a door opened the door too.
+- **The glove stays on the wood** (`glove`, a place for `hold_on` in `limbs.gd`): the place is on the leaf, asked before every frame, and moves along the leaf only when the arm is too short. The leaf turns as fast as the glove pushes (`push`, the last value of `open_door`), and only then the spring takes over.
+- **The reach is measured with the eyes as last drawn**, a step behind the player. With the arm at full length the glove was 8 cm off the wood as the door began to move, so the arm has to have 3 cm to spare (`too_far`).
+- **The shoulder** (`much`, `leads`, `JUTS`): only moves the root of the left arm ahead, and the elbow follows through `fold`. So the shoulder works with every gun and with whatever the left hand holds. A left hand with nothing to do is a fist before the chest (`fist`), or a running player never sees the arm that hits the door. `cape` hides where the arm begins.
+- **A minigun hardly moves** in the blow (`heft`): the barrels once filled the whole view.
+- **When the shoulder goes first although the player walks** (`hand_free`): a pair, a bow, a minigun, a scythe, reloading, aiming, shooting, and everything in `holds.gd` that has the left hand. Backwards and sideways the player's back opens the door.
+- **Thrown, dragged or in the iron coffin** (`walks`) the player goes through as before, without hands.
+- **Friends** see arms and gun anyway. `push` and `open` are heard as late as the friend's body is shown (`hear_later` in `coop.gd`), or the door would open before the friend's hand is there.
+- **To look at every step:** the scene of the suite `inside` (`through_doors` in `test_fps.gd`) measures after everything is drawn (`Late`). A number read right after `physics_frame` is one step old.
 
 ## Who comes in
 
@@ -48,4 +64,4 @@ paths:
 
 ## Sound
 
-- A shoulder hits the door latch first (`open_door`). Both leaves hit the stops at the limit of the swing (`work_door`), louder with speed. Listen with `--fight=door_walk,door_run,door_charge,axe_door`.
+- A glove on the door is `glove`, a shoulder is `barge` (borrowed). A shoulder hits the door latch first (`open_door`). Both leaves hit the stops at the limit of the swing (`work_door`), louder with speed. Listen with `--fight=door_walk,door_run,door_charge,axe_door`.

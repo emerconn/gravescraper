@@ -955,7 +955,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"noose": arena.ropes.hear(from, v)
 		"pit": hear_pit(v)
 		"gap": hear_gap(v)
-		"shell": hear_shell(v)
+		"shell": hear_later(from, what, v) if mates.has(from) and ("push" in v or "open" in v) else hear_shell(v) # a door opens as the friend's hand gets there
 		"plunge": hear_plunge(v)
 		"smash": hear_smash(v)
 		"ramming": hear_ramming(v)
@@ -1549,6 +1549,7 @@ func hear_again(v: Array) -> void:
 func reveal(from: int, what: String, v: Array) -> void:
 	arena.quiet = true
 	match what:
+		"shell": hear_shell(v)
 		"shot": # what arena.tracer needs, for each streak
 			for s: Variant in v.slice(0, 40):
 				if s is Array and fits(s, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_COLOR, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):

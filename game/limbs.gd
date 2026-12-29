@@ -696,7 +696,7 @@ func socket(side: float, wrist: Vector3) -> Vector3:
 	root += to.normalized() * clampf(to.length() - ARM * EASY, 0, GIVES)
 	root = Vector3(root.x, minf(root.y, -0.2), maxf(root.z, -0.05))
 	root = root.lerp(LEANS_ON * Vector3(side, 1, 1), props(side))
-	return root if side > 0 else me.reach.root(root) # but with the player's arm in the mystery box the shoulder is in front of the eyes, and `cape` hides where the arm begins
+	return root if side > 0 else me.threshold.leads(me.reach.root(root)) # but with the player's arm in the mystery box the shoulder is in front of the eyes, and `cape` hides where the arm begins
 
 # How much of your weight is on that arm, with the hand flat on the floor (fall.gd).
 func props(side: float) -> float:
@@ -746,7 +746,7 @@ func show_arms() -> void:
 		var at := grip.global_transform
 		var wrist: Vector3 = at * grip.get_meta("wrist")
 		var way: Vector3 = (at.basis * grip.get_meta("way")).normalized()
-		var arm := fold(side, wrist, way, palm.basis.y.normalized() if hand == palm and on == "wall" else eyes.basis.x * side * 3 * props(side)) # the elbow points outwards when the player pushes up from the floor
+		var arm := fold(side, wrist, way, palm.basis.y.normalized() if hand == palm and on == "wall" else eyes.basis * (Vector3(side * 3 * props(side), 0, 0) + me.threshold.JUTS * me.threshold.lead() * i)) # the elbow points outwards when the player pushes up from the floor, and ahead into a door
 		var taut: float = arm[2]
 		arms[i][0].transform = along(arm[0], arm[1], eyes.basis.y, UPPER * taut)
 		arms[i][1].transform = along(arm[1], wrist, at.basis.y, FORE * taut)
@@ -754,7 +754,7 @@ func show_arms() -> void:
 			n.scale.z = taut
 		if i:
 			var seen := eyes.affine_inverse() * arm[0] as Vector3
-			cape.visible = me.reach.much > 0 and seen.z < 0.04
+			cape.visible = (me.reach.much > 0 or me.threshold.lead() > 0) and seen.z < 0.04
 			if cape.visible:
 				var collar := eyes * Vector3(seen.x * 0.5 - 0.1, -0.5, maxf(seen.z, -0.4) + 0.36)
 				var long: float = collar.distance_to(arm[0])

@@ -15,6 +15,7 @@ const Kit := preload("res://game/kit.gd")
 const Smith := preload("res://game/smith.gd")
 const Fall := preload("res://game/fall.gd")
 const Holds := preload("res://game/holds.gd")
+const Threshold := preload("res://game/threshold.gd")
 const Onehand := preload("res://game/onehand.gd")
 const Grabs := preload("res://game/grabs.gd")
 const Ledge := preload("res://game/ledge.gd")
@@ -165,6 +166,7 @@ var extras := Guns.Extras.new(self) # standard attachments on the gun in the pla
 var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
 var last := Last.new(self) # how you die: dragged, over the edge, falling
 var bulk := Bulk.new(self) # nobody walks through anybody
+var threshold := Threshold.new(self) # your hand or your shoulder on a shut door
 var down := false # with no health left, on your back
 var deaf := false # in the menu, while the game goes on for the others
 var stab := Stab.new(self) # what sits on your face, and then at the end of your arm
@@ -377,6 +379,7 @@ func _physics_process(delta: float) -> void:
 		velocity *= 1 - 0.35 * minf(hard, 1)
 	jolt()
 	wade()
+	threshold.step(delta, basis * Vector3(move.x, 0, move.y) * speed)
 	one.step(delta)
 	if axe:
 		axe.step(delta)
@@ -794,6 +797,7 @@ func move_weapon(delta: float) -> void:
 		hip = Transform3D(hip.basis * Basis.from_euler(turn * away), hip.origin + by * away)
 	if blow < blows.BLOW_TIME:
 		hip = blows.strike(hip)
+	hip = threshold.tucks(hip)
 	hip = graft.gun_at(hip)
 	if holds.has("throat"):
 		hip = holds.on.throat.under_chin(hip)

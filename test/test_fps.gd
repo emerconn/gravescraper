@@ -40,6 +40,7 @@ func _initialize() -> void:
 		["high"]: await high_up()
 		["inside"]:
 			await indoors()
+			await through_doors()
 			await gets_up()
 		["rig"]: await rigs()
 		["rig2"]: await under_walkways()
@@ -6775,6 +6776,110 @@ func church_windows(a) -> void:
 		if lead < many * 0.18 or lead > many * 0.6 or colours.size() < 6:
 			bad.append([k, lead, many, colours.size()])
 	check(bad.is_empty() and seen.size() == Stained.PICTURES.size() and seen.size() >= 8, "every church window is a picture of coloured glass and lead, each another one %s" % [bad])
+
+# The hand or the shoulder is on a door before the door moves, whatever the player has in hand (threshold.gd).
+class Late extends Node: # comes after all that is drawn, so the glove is where the player sees the glove
+	signal drawn
+	func _process(_delta: float) -> void:
+		drawn.emit()
+
+func through_doors() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	a.go_to_floor(2)
+	a.timer = INF
+	a.alive = 100
+	await frames(90)
+	var late := Late.new()
+	late.process_priority = 1000
+	a.add_child(late)
+	var doors: Array = a.shell.doors.values()
+	# From three metres before the door to a metre behind the door. Says when the door began to move, how near the glove and the elbow were, and how long all that took.
+	var goes := func(d: Dictionary, gun: String, keys: Array, before := Callable(), turned := 0.0) -> Dictionary:
+		p.guns.assign([a.Guns.make(gun)] if gun != "pair" else [a.Guns.make("pistol", 1)])
+		p.loadout.equip(0)
+		p.position = d.node.global_position - d.along * 3.0 + Vector3.UP * 0.05
+		p.rotation.y = atan2(-d.along.x, -d.along.z) + turned
+		p.camera.rotation = Vector3.ZERO
+		p.velocity = Vector3.ZERO
+		p.stamina = 1.0
+		await frames(50)
+		if before:
+			await before.call()
+		var t = p.threshold
+		var said := {how = "", glove = 9.0, elbow = 9.0, steps = 0, on_wood = 0, off_wood = 0, slowest = 99.0, early = false, place = Callable(), back = 0}
+		for key: String in keys:
+			Input.action_press(key)
+		for i in 200:
+			await physics_frame
+			await late.drawn
+			var far: float = (p.position - d.node.global_position).dot(d.along)
+			said.steps += int(far > -2.0)
+			var glove: float = (p.limbs.palm.global_position - t.glove().origin).length()
+			if t.how and is_same(t.d, d) and not t.met:
+				said.early = said.early or not d.shut or absf(d.angle) > 0.01
+			if t.met and is_same(t.d, d) and not said.how:
+				said.how = t.how
+				said.glove = glove if p.limbs.palm.visible else 9.0
+				said.elbow = absf((p.limbs.arms[1][0].global_transform * Vector3(0, 0, 0.165) - d.node.global_position).dot(d.along))
+				said.out = p.limbs.out
+				said.place = p.limbs.place
+			if said.how and t.how == "hand":
+				said.on_wood += int(glove < 0.02)
+				said.off_wood += int(glove >= 0.02)
+			if said.how:
+				said.slowest = minf(said.slowest, p.velocity.dot(d.along))
+			if far > 1.0:
+				break
+		for key: String in keys:
+			Input.action_release(key)
+		for i in 60:
+			await physics_frame
+			said.back += int(p.limbs.palm.visible)
+		said.open = not d.shut and absf(d.angle) > 1.5
+		return said
+	var d: Dictionary = doors[0]
+	var first: Dictionary = await goes.call(d, "pistol", ["forward"])
+	check(first.how == "hand" and first.open and not first.early, "walking, the player's hand opens a door, and the door waits for the hand %s" % first)
+	check(first.glove < 0.03 and first.out >= 1, "the glove is on the wood as the door begins to move (%.3f m)" % first.glove)
+	check(first.on_wood > 7 and first.off_wood < 3, "and the glove stays on the wood while the door swings away (%d steps, %d off the wood)" % [first.on_wood, first.off_wood])
+	check(first.back < 30 and not p.limbs.palm.visible and p.hands[0].get_node("left").visible, "then the hand is back on the gun (%d steps)" % first.back)
+	var again: Dictionary = await goes.call(d, "pistol", ["forward"])
+	check(again.how == "" and again.steps >= first.steps - 6, "an open door needs no hand, and the way through a shut door takes no longer (%d and %d steps)" % [first.steps, again.steps])
+	var runs: Dictionary = await goes.call(doors[1], "pistol", ["forward", "sprint"])
+	check(runs.how == "shoulder" and runs.open and not runs.early and runs.elbow < 0.25 and runs.back < 30 and p.hands[0].get_node("left").visible, "running, the player's shoulder is at the door as the door flies open (%.2f m) %s" % [runs.elbow, runs])
+	check(runs.slowest > p.SPEED * 0.9, "and the player keeps most of the speed (%.1f m/s)" % runs.slowest)
+	var long: Dictionary = await goes.call(doors[2], "rifle", ["forward"])
+	check(long.how == "hand" and long.glove < 0.03 and long.back < 30 and p.weapon().id == "rifle", "the right hand holds a rifle alone for that moment")
+	# With no hand free the shoulder goes first, and the left hand keeps what the left hand holds
+	var n := 3
+	for what: String in ["pair", "bow", "minigun", "reload", "aim", "axe", "graft"]:
+		var gun: String = what if what in ["pair", "bow", "minigun"] else "pistol"
+		var place := [Callable()]
+		var got: Dictionary = await goes.call(doors[n], gun, ["forward", "aim"] if what == "aim" else ["forward"], func() -> void:
+			match what:
+				"reload":
+					p.weapon().ammo = 3
+					p.reload_time = 2.5
+					p.reloading = 2.5
+				"axe":
+					a.carriers.lays("axe", Transform3D(Basis(), p.position), Vector3.ZERO).taken(true)
+					await frames(60)
+				"graft":
+					p.graft.puts_on_at_once("brute")
+					await frames(20)
+			place[0] = p.limbs.place)
+		check(got.how == "shoulder" and got.open and got.elbow < (0.35 if what != "aim" else 0.5) and got.place == place[0], "with %s in the way the shoulder opens the door, and no hand lets go %s" % [what, got])
+		if what == "axe":
+			check(p.axe != null and p.holds.has("axe"), "the axe is still in the player's hand")
+			p.holds.drop("axe")
+			p.axe.gone()
+		n += 1
+	p.graft.gone()
+	var backwards: Dictionary = await goes.call(doors[n], "pistol", ["back"], Callable(), PI)
+	check(backwards.how == "back" and backwards.open and backwards.glove > 8, "backwards the player's back opens the door %s" % backwards)
+	a.free()
 
 func indoors() -> void:
 	var church: Node3D = await new_game()

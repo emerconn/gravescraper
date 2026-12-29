@@ -640,6 +640,16 @@ func in_the_open() -> void:
 
 # --- Inside ---
 
+# Whether the door throws a player back who walks at the door.
+func walks_at(d: Dictionary) -> bool:
+	var back := false
+	Input.action_press("forward")
+	for i in 30:
+		await physics_frame
+		back = back or p.velocity.dot(d.along) > 1
+	Input.action_release("forward")
+	return back
+
 func inside() -> void:
 	a.go_to_floor(2)
 	a.timer = INF
@@ -670,16 +680,13 @@ func inside() -> void:
 	one.queue_free()
 	stand_at(a, p, here + d.along * 1.0)
 	p.rotation.y = atan2(d.along.x, d.along.z)
-	p.velocity = -d.along * 4
-	await frames(2)
-	check(d.shut and p.velocity.dot(d.along) > 1, "the player can't push the door open: the door shoves the player back")
+	check(d.shut and await walks_at(d), "the player can't push the door open: the door shoves the player back")
 	check("RUN" in h.prompt(), "and the player is told to run at the door")
 	stand_at(a, p, here + d.along * 5) # out of the way
 	await secs(Haunt.LASTS.door)
 	stand_at(a, p, here + d.along * 1.0)
-	p.velocity = -d.along * 4
-	await frames(3)
-	check(not d.shut, "but only for a few seconds")
+	p.rotation.y = atan2(d.along.x, d.along.z)
+	check(not await walks_at(d) and not d.shut, "but only for a few seconds")
 	# Run at the door
 	d.goal = 0.0
 	d.angle = 0.0

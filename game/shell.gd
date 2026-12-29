@@ -453,7 +453,7 @@ func hang(at: Vector2i) -> void:
 		leaf.scale.x = -side
 		node.add_child(leaf)
 		both.append(leaf)
-	doors[at] = {node = node, shape = shape, leaves = both, along = along, angle = 0.0, speed = 0.0, strain = 0.0, shut = true, broken = false, knock = 0.0, goal = 0.0}
+	doors[at] = {node = node, shape = shape, leaves = both, along = along, angle = 0.0, speed = 0.0, push = 0.0, strain = 0.0, held = 0.0, shut = true, broken = false, knock = 0.0, goal = 0.0}
 
 # Half a door, seen from the hinge, in the colours of the place.
 static func leaf_of(of: Dictionary) -> ArrayMesh:
@@ -576,31 +576,24 @@ func tip_over(planks: Array[RigidBody3D], way: Vector3) -> void:
 			var end := b.basis.y if absf(b.basis.y.y) > absf(b.basis.x.y) else b.basis.x
 			b.apply_impulse((way * 2.4 + Vector3(randfn(0, 1), 0.6, randfn(0, 1))) * b.mass, end * signf(end.y) * 0.45)
 
-# The player pushes a door open, and then the door stays open. Zombies don't know how: zombies hammer on the door until the door gives. The machine of the player who opens or breaks a door tells
+# The player pushes a door open (threshold.gd), and then the door stays open. Zombies don't know how: zombies hammer on the door until the door gives. The machine of the player who opens or breaks a door tells
 # the other machines, and each machine works out alone how the door swings.
 func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	var here: Vector3 = d.node.global_position
-	var held: float = d.get("held", 0.0)
+	var held: float = d.held
 	d.held = maxf(held - delta, 0)
-	if d.shut:
-		var off: Vector3 = arena.player.global_position - here
-		var far := off.dot(d.along)
-		var fast := Vector2(arena.player.velocity.x, arena.player.velocity.z).length()
-		var at_door: bool = absf(off.y) < 2.5 and absf(far) < 1.15 and (off - d.along * far).length() < 1.5
-		if at_door and held > 0:
-			shoulder(at, d, far)
-		elif at_door and fast > 0.7:
-			open_door(at, d.along * (-1.0 if far > 0 else 1.0), fast)
-		else:
-			hammer(at, d, delta)
-			if d.broken:
-				return
+	if d.shut and not arena.player.threshold.meets(self, at, d, delta):
+		hammer(at, d, delta)
+		if d.broken:
+			return
 	if d.shut and absf(d.angle) < 0.01 and absf(d.speed) < 0.08:
 		d.angle = 0.0
 		return
 	if absf(d.goal - d.angle) < 0.002 and absf(d.speed) < 0.01: # the door stands open
 		return
-	d.speed += ((d.goal - d.angle) * 70 - d.speed * (9 if d.goal else 6)) * delta
+	d.push -= delta
+	if d.push <= 0: # and while a glove pushes, the door goes no faster than the glove
+		d.speed += ((d.goal - d.angle) * 70 - d.speed * (9 if d.goal else 6)) * delta
 	var was: float = d.angle
 	d.angle += d.speed * delta
 	if held > 0 and was * d.angle < 0: # slammed: the door stops dead
@@ -615,15 +608,17 @@ func work_door(at: Vector2i, d: Dictionary, delta: float) -> void:
 	for i in 2:
 		d.leaves[i].rotation.y = d.angle * (i * 2 - 1) # away from the player or zombie who pushes
 
-func open_door(at: Vector2i, way: Vector3, fast: float, told := true) -> void:
+# glove: how many metres from the hinge the player's glove pushes, or 0 when something flings the door open.
+func open_door(at: Vector2i, way: Vector3, fast: float, told := true, glove := 0.0) -> void:
 	var d: Dictionary = doors[at]
 	if d.broken or not d.shut:
 		return
 	if arena.coop and told and not arena.quiet:
-		arena.coop.net.tell("shell", [number, "open", at, way])
+		arena.coop.net.tell("shell", [number, "push" if glove else "open", at, way])
 	var here: Vector3 = d.node.global_position
 	d.goal = signf(way.dot(d.along)) * 1.75
-	d.speed = d.goal * (3 + fast * 1.3)
+	d.speed = d.goal * (3 + fast * 1.3) if not glove else signf(d.goal) * fast / glove * 0.9 # the player comes a little after the door, and the elbow bends
+	d.push = clampf(1.0 / fast, 0.12, 0.35) if glove else 0.0
 	d.shut = false
 	arena.bounce.due = 0.0 # the lamps behind the door light the room from the first gap on
 	d.shape.set_deferred("disabled", true)
@@ -862,9 +857,9 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 		"door":
 			if which in doors:
 				break_door(which, way, false)
-		"open":
+		"open", "push":
 			if which in doors and absf(way.dot(doors[which].along)) > 0.5:
-				open_door(which, way, 3.0, false)
+				open_door(which, way, 4.0, false, 0.8 * float(what == "push"))
 
 # What's broken or open, for a friend who joins later.
 func broken() -> Array:
