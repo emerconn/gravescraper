@@ -16,6 +16,9 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args and args[0] in HEARS or not get_script().resource_path.get_file().begins_with("test_"): # check_sounds.gd builds on this one, too
 		return
+	deaf()
+
+func deaf() -> void:
 	var sfx = load("res://game/sfx.gd")
 	var nothing := AudioStreamWAV.new()
 	nothing.format = AudioStreamWAV.FORMAT_16_BITS

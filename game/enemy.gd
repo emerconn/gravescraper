@@ -297,7 +297,7 @@ func _ready() -> void:
 	boss = kind in BOSSES
 	if boss:
 		chief = Boss.new(self)
-		max_health = Boss.health(maxi(arena.wave, 1))
+		max_health = Boss.health(maxi(arena.wave, 1), kind)
 		if arena.coop: # as many more as come with a coop game
 			max_health = arena.coop.more(max_health)
 	health = max_health

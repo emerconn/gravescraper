@@ -852,7 +852,6 @@ func storm(before: float) -> void:
 			does("marks", at)
 	if now(before, STORM.strikes):
 		does("strikes", antenna.tip())
-		antenna.rounds += 1
 		head_speed += -out() * 13 + Vector3.DOWN * 5
 	if t > STORM.over:
 		done()

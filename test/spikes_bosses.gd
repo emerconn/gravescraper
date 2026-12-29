@@ -81,6 +81,14 @@ for what: String in ["slap", "sweep", "grab", "toss", "feed"]:
 titan.wear_out(0, 0.2)
 titan.wear_out(1, 0.2)
 await watch.call("the climber falls, and comes again", 9.0)
+titan.rest = INF
+titan.here_for = -INF
+player.position = titan.spot(7.0, 0.0, 0.05)
+titan.begin("storm")
+await watch.call("lightning out of the antenna", 4.0)
+titan.antenna.rounds = 2
+titan.antenna.wears(1.0)
+await watch.call("the antenna comes off", 3.0)
 titan.hurt(2000000)
 await watch.call("and falls to the street", 6.0)
 await crowd.call(4)

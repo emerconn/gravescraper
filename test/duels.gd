@@ -10,9 +10,12 @@ const SLOWEST := 60 * 420 # steps
 
 # By floor: [gun, Pack-a-Punch level, attachment, upgrades]. A floor earns about one purchase (earn in arena.gd): 6,000 up to floor 5, 18,000 up to floor 10, 30,000 up to floor 15.
 const HAS := {
-	usual = {5: ["smg", 0, "tape", []], 10: ["rifle", 1, "bayonet", ["hands"]], 15: ["rifle", 2, "bayonet", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep"]]},
-	strong = {5: ["smg", 1, "", ["deep"]], 10: ["rifle", 2, "bayonet", ["hands", "deep"]], 15: ["minigun", 2, "harness", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep", "trophies"]]},
+	usual = {5: ["smg", 0, "tape", []], 10: ["rifle", 1, "bayonet", ["hands"]], 15: ["rifle", 2, "bayonet", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep"]], 25: ["minigun", 2, "harness", ["hands", "deep"]]},
+	strong = {5: ["smg", 1, "", ["deep"]], 10: ["rifle", 2, "bayonet", ["hands", "deep"]], 15: ["minigun", 2, "harness", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep", "trophies"]], 25: ["minigun", 2, "harness", ["hands", "deep", "trophies"]]},
 }
+
+func _init() -> void:
+	deaf()
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -134,7 +137,8 @@ func _initialize() -> void:
 	print("DUEL floor %d %s %s: %.0f s (%s), health %d, hit %d times for %d" % [n, args[1], args[2], fight / 60.0, " ".join(phases.map(func(s: int) -> String: return "%.0f" % (s / 60.0))), a.boss.max_health if is_instance_valid(a.boss) else 0, blows, lost])
 	for key: String in ["forward", "back", "left", "right", "shoot"]:
 		Input.action_release(key)
-	quit()
+	a.free()
+	await finish()
 
 func press(key: String, on: bool) -> void:
 	if on:

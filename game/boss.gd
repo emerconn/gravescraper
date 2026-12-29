@@ -1,7 +1,7 @@
 extends RefCounted
 # What all bosses share. Each boss has a `Boss` object as `chief` (enemy.gd).
 # Who comes: the one that charges on floor 5, so people learn what a boss is. From floor 10 on the tower decides, and nobody comes
-# twice until every boss has been. How strong the bosses are goes by the floor, not by which boss comes.
+# twice until every boss has been. How strong the bosses are goes by the floor, and only for the hurler also by the kind of boss (EASY).
 # Each boss has three phases, a third of the health each. No hit goes further than the end of a phase, so the player always sees all three phases,
 # and while the boss changes (`turning`) the boss hardly feels anything. What hurts the boss faster than `THICK` a second counts for less, or a gun
 # Pack-a-Punched twice would kill the boss before the boss has done anything.
@@ -11,6 +11,8 @@ const Arena := preload("res://game/arena.gd")
 const Wreck := preload("res://game/wreck.gd")
 const KINDS := ["boss", "hurler", "climber", "wheel"]
 const NAMES := {boss = "THE GRAVEKEEPER", hurler = "THE BUTCHER", climber = "THE CLIMBER", wheel = "THE CHOIR"}
+const STRONG := [3800, 13000, 16000, 18000, 13000] # health on floors 5, 10, 15, 20 and from 25 on
+const EASY := {hurler = 1.3} # always in the open and always near, so nearly every shot hits: without more health the fight would be over in two thirds of the time
 const THICK := 0.05 # share of the boss's health
 const CHANGES := 2.8 # seconds
 const FINAL := 1000000 # nothing in the game hurts this much. The console uses this number, and the number always ends the boss
@@ -41,8 +43,11 @@ static func who(tower: int, floor_number: int) -> String:
 		round_of += 1
 	return all[maxi(n, 0)]
 
-static func health(floor_number: int) -> int:
-	return int(lerpf(3800, 10000, clampf((floor_number - 5) / 5.0, 0, 1)) * Arena.Enemy.toughness(floor_number))
+# Up to floor 20 a player's guns get better faster than the enemies get tougher (`toughness`), so bosses need more than that. Then no gun gets better, and
+# `toughness` alone would make the fights longer and longer. How long each fight takes: test/duels.gd.
+static func health(floor_number: int, kind := "") -> int:
+	var at := clampf(floor_number / 5.0 - 1, 0, STRONG.size() - 1.001)
+	return int(lerpf(STRONG[int(at)], STRONG[int(at) + 1], at - int(at)) * Arena.Enemy.toughness(floor_number) * EASY.get(kind, 1.0))
 
 # Where the boss comes up: somewhere open in front of the player, not too near.
 static func spot(arena_of: Node3D, near_to: Vector3, ahead: Vector3) -> Vector3:

@@ -211,6 +211,7 @@ func set_stage(to: int) -> void:
 	if to <= stage or to > 3:
 		return
 	stage = to
+	left = minf(left, [1.0, 0.67, 0.34, 0.0][to])
 	dress()
 	if stage > 2:
 		solid.collision_layer = 0
@@ -243,10 +244,14 @@ func plan(many: int) -> Array[Vector3]:
 
 # The floor there, as high as the player stands, with room for a whole mark. Null: a wall, or nothing.
 func floor_at(at: Vector3, high: float) -> Variant:
+	var other: bool = arena.rig != null and absf(high - climber.ground) > 0.7 # on a walkway the map says nothing about what is under the player's feet
 	for k in 5:
 		var by := at + (Vector3.ZERO if k == 0 else Vector3.FORWARD.rotated(Vector3.UP, k * PI / 2) * WIDE * 0.8)
 		by.y = high
-		if not arena.is_roof(by) or arena.map.get(Vector2i(floori(by.x / Arena.CELL), floori(by.z / Arena.CELL))) == "#":
+		if other:
+			if arena.ray(by + Vector3.UP * 0.9, by + Vector3.DOWN * 0.9, Arena.SOLID).is_empty():
+				return null
+		elif not arena.is_roof(by) or arena.map.get(Vector2i(floori(by.x / Arena.CELL), floori(by.z / Arena.CELL))) == "#":
 			return null
 	var hit: Dictionary = arena.ray(Vector3(at.x, high + 0.9, at.z), Vector3(at.x, high - 1.6, at.z), Arena.SOLID)
 	return hit.position if hit and hit.normal.y > 0.7 else null
@@ -350,17 +355,19 @@ func way_to(at: Vector3) -> Array:
 # All marks at once.
 func strikes() -> void:
 	ends()
+	rounds += 1 # on every machine, because another machine may have to move the Climber from now on
 	heat = 1.0
 	var from := tip()
 	var all: Array[Vector3] = []
+	var me: CharacterBody3D = arena.player
+	var in_mark := false
 	if is_instance_valid(marks):
 		all = marks.at.duplicate()
+		in_mark = marks.holds(me.position)
 		marks.queue_free()
 	arena.city.bolt.strike(from) # out of the clouds into the antenna, and the picture is black, white and red for a moment
 	arena.play("roof_bolt", from, 0.8, 4)
 	climber.chief.quake(from, 1.2)
-	var me: CharacterBody3D = arena.player
-	var met := false
 	for at in all:
 		var hurried := randf_range(0.2, 0.36)
 		for leg: Array in way_to(at):
@@ -372,11 +379,10 @@ func strikes() -> void:
 		arena.shock.sparks(at + Vector3.UP * 0.1, 26, 0.07, 13.0)
 		arena.bits.flare(at + Vector3.UP * 0.4, LIGHT, 2.4, 3.0, 0.45)
 		arena.shock.strikes_down(at, WIDE + 0.55, SHOCKS, BURNS)
-		var off := me.position - at
-		if not met and Vector2(off.x, off.z).length() < WIDE + 0.1 and off.y > -0.8 and off.y < 1.6 and not climber.chief.helpless():
-			met = climber.chief.strikes(HURTS, at, (off * Vector3(1, 0, 1)).normalized() * 6 + Vector3.UP * 4.5)
-	if met: # and some of the current stays in the player's arms
-		arena.shock.tingles = 1.6
+	if in_mark and not climber.chief.helpless():
+		all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(me.position) < b.distance_squared_to(me.position))
+		if climber.chief.strikes(HURTS, all[0], ((me.position - all[0]) * Vector3(1, 0, 1)).normalized() * 6 + Vector3.UP * 4.5): # and some of the current stays in the player's arms
+			arena.shock.tingles = 1.6
 	if all:
 		arena.play("cord_fault", all[0], 0.85, 5)
 	landing = all
@@ -505,6 +511,10 @@ class Marks extends Node3D:
 		lamp.position = at.reduce(func(sum: Vector3, p: Vector3) -> Vector3: return sum + p, Vector3.ZERO) / at.size() + Vector3.UP * 1.3
 		show_at()
 
+	# Whether the player there stands in a mark.
+	func holds(p: Vector3) -> bool:
+		return at.any(func(place: Vector3) -> bool: return Vector2(p.x - place.x, p.z - place.z).length() < WIDE + 0.1 and p.y - place.y > -0.8 and p.y - place.y < 1.6)
+
 	func fades() -> void:
 		goes = maxf(goes, 0.0)
 
@@ -515,6 +525,8 @@ class Marks extends Node3D:
 		if goes > FADES or t > WARNS + 4.0: # whatever has become of the Climber
 			queue_free()
 			return
+		if goes < 0 and holds(arena.player.position): # the current is in the player's hands already, so a player who looks elsewhere knows, too
+			arena.shock.tingles = maxf(arena.shock.tingles, 0.4)
 		show_at()
 
 	func show_at() -> void:
@@ -529,7 +541,7 @@ class Marks extends Node3D:
 				var rises := k % 2
 				var a := k * TAU / RIM + t * 0.7 * rises
 				var hops := absf(sin(t * (7 + k % 3) + k * 2.1 + n))
-				var up := 0.07 + (0.12 + 0.75 * u * u) * hops * rises * (1.0 if goes < 0 else 0.0)
+				var up := 0.07 + (0.12 + 1.4 * u * u) * hops * rises * (1.0 if goes < 0 else 0.0)
 				var turn := Basis.from_euler(Vector3(t * (k % 3 - 1), a, t) * u * 2 * rises)
 				rims.multimesh.set_instance_transform(n * RIM + k, Transform3D((Basis(Vector3.UP, -a) * turn).scaled_local((Vector3.ONE * (0.09 + 0.025 * (k % 3)) if rises else Vector3(0.1, 0.12, 0.17)) * there), at[n] + Vector3(cos(a) * WIDE, up, sin(a) * WIDE)))
 			for k in bits.size():

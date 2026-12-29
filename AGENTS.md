@@ -95,7 +95,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 **Enemies**
 - **zombies**: walking, losing the player, dying, getting up. `enemy` `deaths` `getup`
-- **wounds**: lost parts, blades, blood, organs. `wounds` `blades` `gore` `gush` `innards`
+- **wounds**: lost parts, blood, organs. `wounds` `blades` `gore` `gush` `innards`
 - **thrown**: ragdolls, throws. `ragdoll`
 - **bodies**: looks. `bodies` `faces` `tint`
 - **dodge**: dodged blows, crowds. `sidestep` `headlong` `bulk`
@@ -104,12 +104,13 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **kinds**: bloated, gargoyles, spitters. `floater` `downpour` `gargoyle` `orb`
 - **parasite**: `leech` `stab` `maw`
 - **crows**: `crow` `flock`
-- **rituals**: summoners, necromancers, friendly zombies. `rites` `revival` `feud`
+- **rituals**: summoners, friendly zombies. `rites` `revival` `feud`
 - **strays**: loose limbs crawl. `rest`
 - **heap**: out of the grave. `heap`
 - **carriers**: warhead, belts. `carrier` `gear` `warhead` `belts`
 - **axe**: the axe, the weapon in a boss. `axe` `prize`
-- **bosses**: `boss` `ram` `hurler` `climber` `antenna` `wheel` `giants` `scars` `wreck` `redrain`
+- **bosses**: `boss` `ram` `hurler` `wheel` `giants` `scars` `wreck` `redrain`
+- **climber**: `climber` `antenna`
 
 **Fights**
 - **fights**: tides, the last enemy, how hard. `rush` `stage` `danger` `astray`
@@ -122,7 +123,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **edge**: hanging from the edge. `edge` `wrist` `hook`
 - **tread**: enemies at the edge. `tread`
 - **brink**: pushing over, leaning out. `brink` `ledge` `peer`
-- **debt**: enemies climb back up. `debt` `strewn`
+- **debt**: enemies climb back. `debt` `strewn`
 - **falling**: dragged, falling, dying. `last` `hauler` `facade`
 - **flight**: thrown through the air. `flight` `fall`
 - **left-hand**: holds, F, one-handed guns. `holds` `grabs` `onehand`

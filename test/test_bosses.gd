@@ -1096,7 +1096,7 @@ func wheel(a, p) -> void:
 			p.velocity = Vector3.ZERO
 			if round_of in [6, 11]:
 				b.chief.lately = 0.0
-				b.hurt(b.max_health * 5)
+				b.hurt(b.max_health) # five times as much would be more than Boss.FINAL on floor 45
 			for i in 60 * 6:
 				var before: int = p.health
 				await physics_frame
