@@ -253,14 +253,16 @@ var debt := Debt.new() # the enemies the player threw off, who climb back up
 var stage := Stage.new(self) # which part of a fight comes next
 var astray := Astray.new(self) # and the last enemies, if the player can't find the last enemies
 var need_mouse := true # the test turns this off
-static var goes_on := false # the next game starts at once, without the menu
+static var goes_on := false # the next game starts at once, without the menu,
+var again := false # and as soon as this game has loaded, so that the helicopter comes
 
 func _ready() -> void:
 	Warmup.hides(self)
 	Sfx.start()
 	Epitaph.begins()
 	process_mode = PROCESS_MODE_ALWAYS
-	playing = goes_on # after dying and starting again
+	again = goes_on and need_mouse and not Net.us and Trials.now < 0 and not Arrival.off and not option("cmd") and not option("seed")
+	playing = goes_on and not again # after dying and starting again
 	goes_on = false
 	if Net.us and Net.us.tower: # everybody started again
 		tower_seed = Net.us.tower
@@ -851,12 +853,12 @@ func _physics_process(delta: float) -> void:
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss dies slowly
 			floor_cleared() # the last one died in this very step
 
-# Whether the player leaves the grave on the rope of a helicopter: once in a sitting, and never when the command line has asked for something else. A friend
+# Whether the player leaves the grave on the rope of a helicopter: always (the user), but not when the command line has asked for something else. A friend
 # who comes while the others are on the way already just appears on the roof. told: how far the scene is on a friend's machine.
 func arrives(told := -1.0) -> bool:
 	if arrival:
 		return arrival.stage != "" or arrival.t < Arrival.DROPS
-	if told < 0 and not wants_arrival and (wave > 0 or Arrival.seen or not loaded or collapse or hud.grave and hud.grave.still() or option("cmd") or option("seed") or coop and coop.waiting):
+	if told < 0 and not wants_arrival and (wave > 0 or Arrival.off or not loaded or collapse or hud.grave and hud.grave.still() or option("cmd") or option("seed") or coop and coop.waiting):
 		return false
 	wants_arrival = false
 	arrival = Arrival.new(self)

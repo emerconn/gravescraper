@@ -55,7 +55,7 @@ const TURNS := [[0.0, Vector3(-0.1, 0.0, -0.5), Vector3(0.5, 0.9, 1.2)], [0.22, 
 	[1.35, Vector3(0.09, -0.08, -0.36), Vector3(0.3, -0.95, -0.35)], [1.75, Vector3(0.08, -0.075, -0.36), Vector3(0.22, -1.1, -0.5)], [2.1, Vector3(0.12, -0.13, -0.38), Vector3(0.35, 0.25, 0.25)], [2.5, Vector3(0.2, -0.17, -0.42), Vector3.ZERO]]
 const RACKS := 2.0
 
-static var seen := false # once in a sitting is enough: after a death the player flies up at once, as ever
+static var off := false # the tests switch the helicopter off. A player is always fetched, also after a death (the user)
 
 var arena: Node3D
 var me: CharacterBody3D
@@ -135,7 +135,6 @@ func joins() -> bool:
 		return true
 	if t > DROPS:
 		return false
-	seen = true
 	arena.hud.lie_down() # without the menu there's no grave yet
 	stage = "lies"
 	var grave: Node3D = arena.hud.grave

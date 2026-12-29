@@ -736,7 +736,7 @@ func restless() -> void:
 	bad_line = true
 	await in_order([0, 1, 2, 3])
 	await enter_menu()
-	a.Arrival.seen = false # this time the helicopter comes
+	a.Arrival.off = false # this time the helicopter comes
 	var here := func(most: int) -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == most
 	check(await until(here.bind(3), 25), "four lie in the cemetery")
 	lobby().stands(true)
@@ -834,7 +834,7 @@ func latecomer() -> void:
 		return
 	await in_order([0, 1])
 	await enter_menu()
-	a.Arrival.seen = false
+	a.Arrival.off = false
 	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 1, 15), "both lie in the cemetery")
 	lobby().stands(true)
 	await all_at("both stand", 2)

@@ -8,7 +8,7 @@ paths:
 
 # How a run begins: the helicopter, the rope and the soldier
 
-The first climb of a sitting is a scene (issue 51, the user's idea): a helicopter lets a rope down into the grave, flies the player around a skyscraper and up to the roof, a soldier tosses the starting pistol and salutes, and the helicopter weaves away. The most important thing to keep: half a minute at most, and nothing of the scene is left afterwards.
+Every climb begins with a scene (issue 51, the user's idea): a helicopter lets a rope down into the grave, flies the player around a skyscraper and up to the roof, a soldier tosses the starting pistol and salutes, and the helicopter weaves away. The most important thing to keep: half a minute at most, and nothing of the scene is left afterwards.
 
 To try: `arrive` in the console, also as `"--cmd=arrive"`.
 
@@ -22,7 +22,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 
 ## When the scene comes
 
-- **Once in a sitting** (`seen`): after a death the player flies up at once in two seconds, as ever. Nobody wants to watch the same scene ten times.
+- **Always** (the user: "helicopter should always get the player"; the scene was once in a sitting before): after a death the last picture stays until the next game has loaded (`again` in `arena.gd`), and then the helicopter comes. Space held skips the scene. With friends who start again together the players still fly up at once.
 - **Never with a seed, `--cmd` or View movement at 0**, and never in tests or films (`arrives` in `arena.gd`). `arrive` in the console asks for the scene anyway.
 - **A click does nothing while the game still loads** (`_unhandled_input` in `arena.gd`): the first start of a version takes half a minute, and an impatient click took the player up without the helicopter.
 - **Holding Space for half a second skips the scene** (`skip`) from anywhere: the player stands on the roof with the pistol, and the helicopter leaves. Pictures say so, not words.

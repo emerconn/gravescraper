@@ -354,7 +354,7 @@ func may_begin() -> bool:
 	return leads() and (not arena.over or arena.over_time > 3.5 and (not arena.collapse or arena.collapse.settled()))
 
 func begins() -> void:
-	var by_air: bool = not arena.over and not arena.Arrival.seen and arena.loaded and not grave.still() and not arena.option("cmd") and not arena.option("seed") or not pretends.is_empty()
+	var by_air: bool = not arena.over and not arena.Arrival.off and arena.loaded and not grave.still() and not arena.option("cmd") and not arena.option("seed") or not pretends.is_empty()
 	tells("go", [by_air])
 	goes(by_air)
 

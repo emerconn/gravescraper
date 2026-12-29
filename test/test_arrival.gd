@@ -78,7 +78,7 @@ func menu() -> void:
 	a.hud.lie_down()
 	a.need_mouse = true
 	a.loaded = false
-	a.Arrival.seen = false
+	a.Arrival.off = false
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
@@ -165,14 +165,14 @@ func interrupted() -> void:
 		check(a.arrival == null and a.wave == 3 and a.player.gun.visible and a.player.grabbing.is_empty() and absf(a.player.position.y - a.floor_y(3)) < 1 and not a.hud.is_quiet(), "%.0f s: another floor ends the scene (%s)" % [when, a.player.position])
 		a.free()
 
-# Tests, seeds and the command line begin without the helicopter, and so does every climb after the first.
+# Tests, seeds and the command line begin without the helicopter.
 func leaves_alone() -> void:
 	var a: Node3D = await new_game()
 	a.hud.movement.set_value_no_signal(1.0)
 	a.loaded = true
-	a.Arrival.seen = true
-	check(not a.arrives() and a.arrival == null, "only the first climb of a sitting")
-	a.Arrival.seen = false
+	a.Arrival.off = true
+	check(not a.arrives() and a.arrival == null, "never when a test has switched the helicopter off")
+	a.Arrival.off = false
 	a.wave = 1
 	check(not a.arrives() and a.arrival == null, "never in the middle of a run")
 	a.wave = 0
@@ -180,8 +180,21 @@ func leaves_alone() -> void:
 	a.hud.movement.set_value_no_signal(0.0)
 	check(not a.arrives() and a.arrival == null, "never with View movement at 0")
 	a.hud.movement.set_value_no_signal(1.0)
-	check(a.arrives() and a.arrival != null, "and the first time by air")
+	check(a.arrives() and a.arrival != null, "and otherwise always by air")
 	a.free()
+	# Dead, and CLIMB AGAIN: the new game loads, and then the helicopter comes once more (the user)
+	var next: Node3D = load("res://game/arena.tscn").instantiate()
+	next.goes_on = true
+	root.add_child(next)
+	await frames(3)
+	check(next.again and not next.playing and next.arrival == null, "after a death the player lies in the grave until the next game has loaded")
+	next.hud.movement.set_value_no_signal(1.0)
+	next.loaded = true
+	next.again = false
+	next.playing = true
+	await frames(5)
+	check(next.arrival != null and next.arrival.stage == "lies" and next.hud.grave.staged, "and then the helicopter comes again")
+	next.free()
 
 # The way is free, whatever the city looks like.
 func every_tower() -> void:
