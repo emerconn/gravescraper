@@ -87,9 +87,14 @@ func _initialize() -> void:
 			clear(a)
 			await attachments(a, a.player)
 			var had: int = a.player.bought.size()
+			a.Guns.made.erase(["pyre alone", 2])
+			a.Guns.ready_alone("pyre", 2) # and the game starts over before the other thread is done
 			a.free()
 			a = await new_game(true)
 			check(had > 20 and a.player.bought.is_empty(), "a new run starts without any attachments (%d before)" % had)
+			a.Guns.ready_alone("pyre", 2)
+			await frames(10)
+			check(a.Guns.ready_alone("pyre", 2), "and the wall gets everything that wasn't finished when the last run ended")
 			a.free()
 		["kaboom"]:
 			var a: Node3D = await new_game(true)
@@ -5616,7 +5621,7 @@ func wares() -> void:
 	var offered := []
 	for want: String in ["slug", "dragon"]:
 		var r: Dictionary = smith.racks.filter(func(rack): return rack.id == want)[0]
-		aim(p, smith.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+		aim(p, smith.to_global(Vector3(r.at.x, r.at.y, smith.BOARDS + 0.05)))
 		await frames(4)
 		offered.append(smith.item)
 	check(offered == ["slug", "dragon"], "you look at what you want %s" % [offered])
@@ -9940,7 +9945,7 @@ func extras(a, p) -> void:
 	check(work and is_instance_valid(work.gun) and p.hands_full() and work.marks.size() == 5, "the gun lies on the bench, and five places glow")
 	var pick := func(part: String) -> void:
 		var r: Dictionary = bench.racks.filter(func(rack): return rack.id == part)[0]
-		aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+		aim(p, bench.to_global(Vector3(r.at.x, r.at.y, bench.BOARDS + 0.05)))
 		await frames(4)
 		if bench.item != part:
 			wrong.append([part, bench.item])
@@ -9960,7 +9965,7 @@ func extras(a, p) -> void:
 	await pick.call("rifle_long")
 	var pulls := []
 	var r: Dictionary = bench.racks.filter(func(rack): return rack.id == "rifle_comp")[0]
-	aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+	aim(p, bench.to_global(Vector3(r.at.x, r.at.y, bench.BOARDS + 0.05)))
 	await frames(4)
 	work.use()
 	for i in 150: # what the hand has, and what is on the gun meanwhile
@@ -9973,7 +9978,7 @@ func extras(a, p) -> void:
 	a.cash = 10000
 	pulls.clear() # the other special attachment goes where the muzzle brake is
 	r = bench.racks.filter(func(rack): return rack.id == "bayonet")[0]
-	aim(p, bench.to_global(Vector3(r.at.x, r.at.y - 0.08, 0.42)))
+	aim(p, bench.to_global(Vector3(r.at.x, r.at.y, bench.BOARDS + 0.05)))
 	await frames(4)
 	work.use()
 	for i in 210:
@@ -9982,8 +9987,7 @@ func extras(a, p) -> void:
 		await physics_frame
 	check(pulls == [["urn", true], ["rifle_comp", true], ["bayonet", false]] and p.weapon().fit == "bayonet" and not p.weapon().extras.has("muzzle") and p.weapon().extras.size() == 4, "a special attachment comes on once the other special attachment and the part in that place are off %s" % [pulls])
 	var hangs := func(part: String) -> bool:
-		var one: Dictionary = bench.racks.filter(func(rack): return rack.id == part)[0]
-		return one.gun.visible and not one.shape.visible
+		return bench.racks.filter(func(rack): return rack.id == part)[0].gun.visible
 	check(not hangs.call("bayonet") and not hangs.call("rifle_laser") and hangs.call("urn") and hangs.call("rifle_comp"), "a special attachment on the gun leaves the wall like every other part, and what came off hangs there again")
 	a.cash = 10
 	await pick.call("urn")
@@ -10063,4 +10067,18 @@ func extras(a, p) -> void:
 			if absf(back - bench.BOARDS) > 0.03 and rack.id != bench.item or there.size.x > rack.wide + 0.03 or there.size.y > rack.high + 0.03 or maxf(there.size.x / rack.wide, there.size.y / rack.high) < 0.3:
 				hung.append([rack.id, back, there.size])
 	check(hung.is_empty(), "every attachment hangs on the wall alone, for every gun %s" % [hung])
+	# The floor goes while the hand still has a part, for example because a friend went up
+	p.guns.assign([a.Guns.make("rifle")])
+	p.loadout.equip(0)
+	await frames(50)
+	bench.use()
+	await frames(40)
+	r = bench.racks.filter(func(rack): return rack.id == "rifle_laser")[0]
+	aim(p, bench.to_global(Vector3(r.at.x, r.at.y, bench.BOARDS + 0.05)))
+	await frames(4)
+	p.holds.on.bench.use()
+	await frames(30)
+	var busy: bool = p.holds.has("bench") and not p.holds.on.bench.job.is_empty()
 	bench.free()
+	await frames(5)
+	check(busy and not p.holds.has("bench") and p.weapon().extras == {rail = "rifle_laser"} and p.gun.is_visible_in_tree(), "without the bench the player has the gun again, with the part on the way on the gun %s" % [p.weapon().extras])

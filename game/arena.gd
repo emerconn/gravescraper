@@ -362,6 +362,7 @@ func _exit_tree() -> void:
 	for gun: Node3D in Guns.built.values(): # the built guns are in no scene, so nothing else would free the guns
 		gun.free()
 	Guns.built.clear()
+	Guns.coming.clear() # what the other thread hasn't finished never comes any more
 
 # A shot of a machine ends in a wall: the shot does what a shot from the player's hands does. chain: whether the shot may also wear down a chain of the crane.
 # Only what the player aims may do that, or a stray shot of a drone drops a corner of the floor. wall: how much harder than a gun's bullet the shot is on walls.

@@ -90,7 +90,8 @@ func change(part: String, on: bool) -> void:
 	else:
 		parts.erase(Extras.ALL[part].place)
 	me.loadout.refit(fit, parts)
-	lay_down()
+	if still(): # the bench may be gone with the floor
+		lay_down()
 
 # --- The gun on the bench ---
 
@@ -232,7 +233,8 @@ func ends() -> void:
 	if job: # the hand lets go of the part, and the part is where the part was going
 		if not job.off:
 			change(job.part, true)
-		job.node.queue_free()
+		if is_instance_valid(job.node):
+			job.node.queue_free()
 		job = {}
 	goes = ""
 	me.holds.end("bench")

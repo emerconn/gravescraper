@@ -384,7 +384,7 @@ func build_bench(color: Color) -> void:
 # Which part the player looks at, and what hangs there: an attachment on the gun or in the player's hand leaves only a painted shape, and what the
 # player has paid for has a tick instead of a price.
 func pick_part(delta: float) -> void:
-	var look := looked_at()
+	var look := looked_at(BOARDS + 0.05)
 	var best := INF
 	for r in racks:
 		var off := (r.at - Vector2(0, 0.08) - look) as Vector2
@@ -399,7 +399,6 @@ func pick_part(delta: float) -> void:
 		var chosen: bool = bench != null and not bench.job and r.id == item
 		r.lamp.visible = chosen
 		r.gun.visible = not Bench.worn(g, r.id) and not (bench and bench.has_in_hand(r.id))
-		r.shape.visible = not r.gun.visible
 		r.tick.visible = r.id in arena.player.bought
 		r.price.visible = not r.tick.visible
 		r.gun.position.z = lerpf(r.gun.position.z, BOARDS + r.laid.size.z / 2 + (0.05 + r.laid.size.x / 2 if chosen else 0.0), 1 - exp(-delta * 12)) # off the pegs, with room to turn
@@ -548,12 +547,12 @@ func build_way() -> void:
 func choose() -> void:
 	item = Soda.sold()[clampi(floori(looked_at().x / (Soda.WIDE + 0.03) + 2), 0, 3)]
 
-# Where on the shop the player is looking: how far to the side of the shop's middle, and how high.
-func looked_at() -> Vector2:
+# Where on the shop the player is looking: how far to the side of the shop's middle, and how high. deep: how far in front of the shop's middle the things hang.
+func looked_at(deep := 0.42) -> Vector2:
 	var eyes: Camera3D = arena.player.camera
 	var from := to_local(eyes.global_position)
 	var way := global_basis.inverse() * -eyes.global_basis.z
-	return Vector2(from.x, from.y) + (Vector2(way.x, way.y) / way.z * (0.42 - from.z) if way.z < -0.2 else Vector2.ZERO)
+	return Vector2(from.x, from.y) + (Vector2(way.x, way.y) / way.z * (deep - from.z) if way.z < -0.2 else Vector2.ZERO)
 
 # --- The gunsmith ---
 
@@ -606,7 +605,7 @@ func hang(r: Dictionary, level: int) -> void:
 	r.tick = Node3D.new()
 	r.tick.position = Vector3(r.at.x, r.at.y - (0.305 if Bench.special(r.id) else 0.285), -0.135)
 	Arena.batch(r.tick, TICK.map(func(at: Vector2) -> Array: return [Transform3D(Basis(), Vector3(at.x, at.y, 0) * 0.013), Vector3.ONE * 0.0135, Arena.glow(Color("3fc86a"), 0.9)]))
-	r.lamp = Arena.mesh_box(Vector3(r.wide, 0.016, 0.02), Arena.glow(Color(COLORS.bench), 3), Vector3(r.at.x, r.at.y - (0.345 if Bench.special(r.id) else 0.325), -0.13))
+	r.lamp = Arena.mesh_box(Vector3(r.wide, 0.012, 0.012), Arena.glow(Color(COLORS.bench), 1.1), Vector3(r.at.x, r.at.y - (0.352 if Bench.special(r.id) else 0.33), -0.137))
 	for node: Node3D in [r.gun, r.shape, pegs, r.tick, r.lamp]:
 		add_child(node)
 	r.nodes = [r.gun, r.shape, pegs, name_tag, r.price, r.tick, r.lamp]

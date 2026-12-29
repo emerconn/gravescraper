@@ -2425,6 +2425,19 @@ func reach() -> void:
 	await empty_floor()
 	var p = a.player
 	p.god = true
+	# At the gunsmith's, the wall of each player is about that player's gun, and about what that player has paid for
+	var smith: Node3D = a.yard.stand("bench", "", Vector3(18, 0, 12), 0.0, 0.0)
+	p.guns.assign([a.Guns.make("rifle", 0, ["bayonet", ""][who])])
+	p.loadout.equip(0)
+	check(await until(func() -> bool: return smith.racks.size() == 10 and a.coop.mates.values()[0].held.contains("rifle"), 8), "both have a rifle, and a wall full of parts")
+	await all_at("at the wall")
+	await wait(0.4)
+	var spike: Dictionary = smith.racks.filter(func(r: Dictionary) -> bool: return r.id == "bayonet")[0]
+	check([spike.gun.visible, spike.price.visible, spike.tick.visible] == [[false, false, true], [true, true, false]][who], "what ONE has bought is gone from the wall of ONE, and still hangs on the wall of TWO, with a price")
+	await all_at("seen the wall")
+	smith.free()
+	p.guns.assign([a.Guns.make("pistol")])
+	p.loadout.equip(0)
 	var box: Node3D = a.yard.stand("box", "", Vector3(18, 0, 12), 0.0, 0.0)
 	p.position = Vector3(18.1, 0, 13.5 + who * 6)
 	p.rotation.y = 0

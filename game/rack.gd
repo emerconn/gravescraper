@@ -14,6 +14,7 @@ const DEEP := 0.19 # how far the attachment may stand out from the boards
 const UPRIGHT := ["bell", "censer", "scythe_torch"] # what hangs from something, and never lies on one side
 const PEG := "4a5258"
 const PAINT := "a8926a" # the shape that stays on the boards while the attachment is away
+const LINE := 0.014 # and how much bigger than the attachment the shape is
 const EDGES := [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] # of a box, between the corners that get_endpoint counts
 
 static var known := {} # attachment: the pieces, as lists of blocks
@@ -175,7 +176,7 @@ static func lowest(piece: Array, on: Transform3D, x: float) -> float:
 				least = minf(least, minf(a.y, c.y) if absf(a.x - c.x) < 0.0001 else lerpf(a.y, c.y, (x - a.x) / (c.x - a.x)))
 	return least if least < INF else 0.0
 
-# The attachment's shape, painted flat on the boards, from the blocks alone.
+# The attachment's shape, painted flat on the boards, from the blocks alone. A little bigger than the attachment, so a dark attachment has a pale line round the attachment.
 static func shape(part: String, laid: Dictionary) -> Node3D:
 	var flat := Node3D.new()
 	flat.scale = Vector3(1, 1, 0.01)
@@ -185,7 +186,7 @@ static func shape(part: String, laid: Dictionary) -> Node3D:
 	flat.add_child(inside)
 	var all := []
 	for i in laid.moves.size():
-		all.append_array(pieces(part)[i].map(func(b: Array) -> Array: return [Transform3D(Basis(), laid.moves[i]) * b[0], b[1], Arena.matte(Color(PAINT))]))
+		all.append_array(pieces(part)[i].map(func(b: Array) -> Array: return [Transform3D(Basis(), laid.moves[i]) * b[0], b[1] + Vector3.ONE * LINE / laid.big, Arena.matte(Color(PAINT))]))
 	Arena.batch(inside, all)
 	for drawn: GeometryInstance3D in inside.get_children():
 		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
