@@ -61,6 +61,7 @@ func whole() -> void:
 func menu() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
+	a.hud.movement.set_value_no_signal(1.0) # other suites change the settings at the same time, and without view movement nobody flies
 	a.hud.lie_down()
 	a.need_mouse = true
 	a.loaded = true
@@ -143,6 +144,7 @@ func interrupted() -> void:
 # Tests, seeds and the command line begin without the helicopter, and so does every climb after the first.
 func leaves_alone() -> void:
 	var a: Node3D = await new_game()
+	a.hud.movement.set_value_no_signal(1.0)
 	a.loaded = true
 	a.Arrival.seen = true
 	check(not a.arrives() and a.arrival == null, "only the first climb of a sitting")
@@ -150,6 +152,10 @@ func leaves_alone() -> void:
 	a.wave = 1
 	check(not a.arrives() and a.arrival == null, "never in the middle of a run")
 	a.wave = 0
+	a.hud.lie_down()
+	a.hud.movement.set_value_no_signal(0.0)
+	check(not a.arrives() and a.arrival == null, "never with View movement at 0")
+	a.hud.movement.set_value_no_signal(1.0)
 	check(a.arrives() and a.arrival != null, "and the first time by air")
 	a.free()
 
