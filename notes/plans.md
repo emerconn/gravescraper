@@ -35,6 +35,7 @@ paths:
 - **A new theme** is a line in `THEMES` with the theme's shell, a line in `OF` (`laid.gd`: floor and parapet), and in `dressing.gd` clutter, a landmark and, for inside, a ceiling. `paint` and `built` choose the materials.
 - **A new kind of wall** (`wall` in `THEMES`) needs `wall_<name>` in `dressing.gd` and a line in `HANGS` (`flutter.gd`, or the game stops with an error). Inside also a door in `leaf_parts` (`shell.gd`) and the air in `AIRS` (`mist.gd`). A new kind of crate needs `crate_<name>`. What should burn needs a line in `FUEL` (`blaze.gd`).
 - **Scenery is only for show** and stays inside the cells of the wall or crate. The mason makes the collision. `dress` (`builder.gd`) works a few cells each frame, because clearing a floor must not stutter.
+- **Every box touches a box that something holds**, from the floor, the wall or the ceiling on, and a pane holds nothing: random places left leaves in the air under the greenhouse's panes (the user). `dangles` hangs a cable, chain or root from the ceiling, `grows` lets leaves grow out of leaves, and `hangs_together` (suite `clings`) looks at every kind of wall, ceiling, crate, landmark and clutter.
 - **Something that glows** gets a small light with `shines` ([light](light.md)). `faces` notes on which sides something glows, and no cloth hangs there.
 
 ## Two ways up

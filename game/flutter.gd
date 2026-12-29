@@ -291,7 +291,7 @@ class Hangs:
 		for i in across:
 			var lasts := rows - dice.randi() % 4
 			for k in lasts:
-				if k > 1 and dice.randf() < 0.06:
+				if i % 2 and k > 1 and k < rows - 4 and dice.randf() < 0.12: # between two whole strips, or the piece below a hole hangs from nothing
 					continue
 				block(nail + Vector3.UP.cross(out) * (i + 0.5 - across / 2.0) * step, out, Vector3(step * 0.97, step, 0.014), k * step, Color(Color(pick(colors)) * some(0.86, 1.05), PLASTIC), 0.62, number, rows * step * (-1.0 if against else 1.0))
 
@@ -301,6 +301,10 @@ class Hangs:
 		var many := ceili(long / 0.12)
 		for k in many:
 			block(nail, out, Vector3(0.085, 0.12, 0.012), k * 0.12, Color(Color(TAPE[k % 2]), PLASTIC), 1.35, number, many * 0.12 * (-1.0 if against else 1.0))
+
+	# What holds all that on a wall: an iron peg from the wall to the nail, because the nail is 14 cm in front of the wall. The peg falls with the rest.
+	func peg(nail: Vector3, out: Vector3) -> void:
+		block(nail - out * 0.12, out, Vector3(0.035, 0.035, 0.3), -0.02, Color(Color("4a4642"), IRON), 0.0, 0.0, -1.0)
 
 	# A wall, as in dressing.gd. at: the middle of the cell, sides: which of left, right, back and front are open.
 	func wall(at: Vector3, sides: Array) -> void:
@@ -314,11 +318,15 @@ class Hangs:
 			match kind[0]:
 				"rags":
 					for k in dice.randi_range(3, 5):
-						strip(top + aside * some(-0.8, 0.8) + Vector3.DOWN * some(0, 0.5), out, some(0.1, 0.24), some(0.6, 1.7), kind[1])
+						var nail := top + aside * some(-0.8, 0.8) + Vector3.DOWN * some(0, 0.5)
+						peg(nail, out)
+						strip(nail, out, some(0.1, 0.24), some(0.6, 1.7), kind[1])
 				"banner":
 					var wide := some(0.6, 0.9)
 					var long := some(1.6, 2.5)
 					block(top, out, Vector3(wide + 0.24, 0.06, 0.06), -0.03, Color(Color("4a3a28"), CLOTH), 0.0, 0.0, -1.0)
+					for side: float in [-0.5, 0.5]:
+						peg(top + aside * side * wide, out)
 					var number := dice.randf()
 					for column in 5: # with a pale stripe, and torn at the end
 						var step := 0.16
@@ -326,13 +334,20 @@ class Hangs:
 						for k in many:
 							block(top + aside * (column - 2) * wide / 5, out, Vector3(wide / 5, step, 0.02), k * step, Color(Color("b09a5a") if column in [0, 4] and k % 5 else Color(pick(kind[1])) * some(0.85, 1.1), CLOTH), 0.55, number, -long)
 				"sheet":
-					sheet(top + Vector3.UP * 0.1, out, some(1.2, 1.9), some(1.8, 2.8), kind[1])
+					var wide := some(1.2, 1.8)
+					sheet(top + Vector3.UP * 0.1, out, wide, some(1.8, 2.8), kind[1])
+					for k in 3:
+						peg(top + Vector3.UP * 0.08 + aside * (k - 1) * (wide / 2 - 0.1), out)
 				"tape":
 					for k in dice.randi_range(1, 3):
-						tape(top + aside * some(-0.8, 0.8) + Vector3.DOWN * some(0.2, 1.6), out, some(0.8, 2.0))
+						var nail := top + aside * some(-0.8, 0.8) + Vector3.DOWN * some(0.2, 1.6)
+						peg(nail, out)
+						tape(nail, out, some(0.8, 2.0))
 				"chains":
 					for k in dice.randi_range(1, 3):
-						chain(top + aside * some(-0.8, 0.8), out, some(0.9, 2.4))
+						var nail := top + aside * some(-0.8, 0.8)
+						peg(nail, out)
+						chain(nail, out, some(0.9, 2.4))
 
 	# A cell out in the open, wherever the floor ends beside that cell. gates: where a ramp goes down instead.
 	func edges(cell: Vector2i, at: Vector3, plan: Dictionary, gates: Dictionary) -> void:
@@ -363,7 +378,7 @@ class Hangs:
 			return
 		var aside := Vector3.UP.cross(way)
 		for k in dice.randi_range(1, 4):
-			var nail := at + aside * some(-0.9, 0.9) + (way * 1.3 + Vector3.UP * 1.12 if railing else way * 0.97 + Vector3.UP * (Arena.PARAPET_H - 0.01))
+			var nail := at + aside * some(-0.9, 0.9) + (way * 1.3 + Vector3.UP * 1.12 if railing else way * 0.985 + Vector3.UP * (Arena.PARAPET_H - 0.01))
 			if theme.wall in ["container", "tank"] and dice.randf() < 0.6:
 				tape(nail, -way, some(0.5, 0.9), not railing)
 			else:
@@ -384,11 +399,11 @@ class Hangs:
 			else:
 				tape(nail + Vector3.UP * 1.04, out, some(0.7, 1.3), false)
 
-	# Heavy chains in the tower over a shaft. wide: how far the tower's legs stand from the middle.
-	func lattice(middle: Vector3, wide: Vector2) -> void:
-		for k in 6:
-			var out := Vector3.BACK.rotated(Vector3.UP, k * TAU / 6 + 0.4)
-			chain(middle + out * minf(wide.x, wide.y) * 0.55 + Vector3.UP * some(9.0, 12.5), out, some(3.0, 5.5), false, 3.0)
+	# Heavy chains in the tower over a shaft, from a beam of the tower: `from` and `to` are the ends of the beam.
+	func lattice(from: Vector3, to: Vector3) -> void:
+		var out := Vector3.UP.cross(to - from).normalized()
+		for k in 2:
+			chain(from.lerp(to, some(0.12, 0.42) + k * 0.46), out, some(4.0, 7.5), false, 3.0)
 
 	# Round a lamp post: a long torn strip that shows the wind from afar.
 	func post(at: Vector3) -> void:

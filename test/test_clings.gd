@@ -5,18 +5,103 @@ extends "res://test/test_fps.gd"
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
 const Wreck := preload("res://game/wreck.gd")
+const Flutter := preload("res://game/flutter.gd")
+const Dressing := preload("res://game/dressing.gd")
+const GAP := 0.03 # metres between two boxes that still look joined
 const NEAR := 0.075 # metres from what the player sees to where blood may lie
 
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.player.god = true
-	if "stands" in OS.get_cmdline_user_args():
+	if "together" in OS.get_cmdline_user_args(): # only that, in some seconds
+		hangs_together()
+	elif "stands" in OS.get_cmdline_user_args():
 		await stands(a)
 	else:
+		hangs_together()
 		await many_shells(a)
 		await clings(a)
 	a.queue_free()
 	await finish()
+
+# Every single box of the scenery hangs from something: from box to box there is a way to the floor, to the wall or to the ceiling. Leaves hung in the air under
+# the panes of the greenhouse, and cables, chains and roots a hand below the ceiling, before anything broke (the user, 2026-12-29).
+func hangs_together() -> void:
+	var kinds := {}
+	for look: Dictionary in Floors.THEMES:
+		for part: String in ["ceiling", "wall", "landmark", "clutter"]:
+			kinds[part + " " + look.wall] = [part, look]
+		kinds["crate " + look.crate] = ["crate", look]
+	for name: String in kinds:
+		var part: String = kinds[name][0]
+		var d := Dressing.new(kinds[name][1], 7)
+		var many := 0
+		var loose := []
+		for k in 150:
+			d.boxes = []
+			match part:
+				"ceiling": d.ceiling(Vector3.ZERO, Vector2i(k % 12, k / 5), true)
+				"wall": d.wall(Vector3.ZERO, [true, true, true, true])
+				_: d.call(part, Vector3.ZERO)
+			many += d.boxes.size()
+			for b: Array in alone(d.boxes, part == "ceiling"):
+				loose.append("%s at %s" % [b[1].snappedf(0.01), b[0].origin.snappedf(0.01)])
+		check(loose.is_empty(), "%s: %d of %d boxes hang in the air %s" % [name, loose.size(), many, loose.slice(0, 5)])
+	for name: String in kinds: # and what hangs in the wind on a wall, down from the nail as without wind
+		if kinds[name][0] != "wall":
+			continue
+		var d := Dressing.new(kinds[name][1], 7)
+		var hangs := Flutter.Hangs.new(7, kinds[name][1])
+		var many := 0
+		var loose := []
+		for k in 150:
+			d.boxes = []
+			hangs.all = []
+			var sides := [true, true, true, true]
+			d.wall(Vector3.ZERO, sides)
+			hangs.wall(Vector3.ZERO, sides)
+			many += hangs.all.size()
+			for b: Array in hangs.all:
+				var size: Vector3 = b[0].basis.get_scale()
+				d.boxes.append([Transform3D(b[0].basis.orthonormalized(), b[0].origin + Vector3.DOWN * (b[2].r + size.y / 2)), size, b])
+			for b: Array in alone(d.boxes, false):
+				loose.append("%s at %s" % [b[1].snappedf(0.01), b[0].origin.snappedf(0.01)])
+		check(many > 200 and loose.is_empty(), "on a %s: %d of %d blocks that hang in the wind hang from nothing %s" % [name, loose.size(), many, loose.slice(0, 5)])
+
+# The boxes that nothing holds. A pane holds nothing: the player looks through the pane.
+func alone(all: Array, from_above: bool) -> Array:
+	var left := all.filter(func(b: Array) -> bool: return not (b[2] is BaseMaterial3D and b[2].transparency == BaseMaterial3D.TRANSPARENCY_ALPHA))
+	var ends := func(b: Array) -> bool:
+		var reach: float = (b[0].basis.x * b[1].x).abs().y / 2 + (b[0].basis.y * b[1].y).abs().y / 2 + (b[0].basis.z * b[1].z).abs().y / 2
+		return b[0].origin.y + reach > Dressing.H + 0.1 if from_above else b[0].origin.y - reach < GAP
+	var next := left.filter(ends)
+	left = left.filter(func(b: Array) -> bool: return not ends.call(b))
+	while next and left:
+		var at: Array = next.pop_back()
+		var held := left.filter(func(b: Array) -> bool: return touch(at, b))
+		left = left.filter(func(b: Array) -> bool: return b not in held)
+		next.append_array(held)
+	return left
+
+# Whether two boxes touch, however the boxes are turned: no line keeps the two apart.
+func touch(a: Array, b: Array) -> bool:
+	var off: Vector3 = b[0].origin - a[0].origin
+	if off.length() > (a[1].length() + b[1].length()) / 2 + GAP:
+		return false
+	var lines := [a[0].basis.x, a[0].basis.y, a[0].basis.z, b[0].basis.x, b[0].basis.y, b[0].basis.z]
+	for i in 9:
+		lines.append(lines[i / 3].cross(lines[3 + i % 3]))
+	for line: Vector3 in lines:
+		if line.length() < 0.001:
+			continue
+		var way := line.normalized()
+		var reach := 0.0
+		for box: Array in [a, b]:
+			for k in 3:
+				reach += absf(box[0].basis[k].dot(way)) * box[1][k] / 2
+		if absf(off.dot(way)) > reach + GAP:
+			return false
+	return true
 
 # The first small floor of each theme that has walls enough: [tower, floor].
 func themed() -> Dictionary:

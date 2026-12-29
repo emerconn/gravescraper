@@ -159,12 +159,14 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 							var hangs := rng.randf() < 0.05
 							add(Vector3(0.96, 0.04, 0.96), under + Vector3(x, -0.03 if not hangs else -0.24, z), paint(["b9bcb4", "adb0a8", "9c9a88"][rng.randi() % 3]), Vector3(0, 0, 0.5 if hangs else 0.0))
 						elif rng.randf() < 0.5: # a cable
-							add(Vector3(0.03, some(0.3, 1.0), 0.03), under + Vector3(x, -0.3, z), paint("16181c"), Vector3(some(-0.2, 0.2), 0, some(-0.2, 0.2)))
+							dangles(under + Vector3(x, 0, z), 0.03, some(0.3, 0.8), paint("16181c"), 0.2)
 		"tile":
 			plate.call("87938f")
 			if open and cell.y % 3 == 0:
 				add(Vector3(2, 0.16, 0.16), under + Vector3(0, -0.18, -0.4), paint("6f7b77", 0.7))
 				add(Vector3(2, 0.1, 0.1), under + Vector3(0, -0.14, -0.1), paint("8a3a2a", 0.4))
+				add(Vector3(0.06, 0.29, 0.2), under + Vector3(0.5, -0.135, -0.4), paint("30363a", 0.8)) # what holds the pipes
+				add(Vector3(0.05, 0.22, 0.14), under + Vector3(-0.3, -0.1, -0.1), paint("30363a", 0.8))
 			if open and rng.randf() < 0.12: # the pipe drips
 				add(Vector3(some(0.4, 1.1), 0.012, some(0.4, 1.1)), under + Vector3(some(-0.4, 0.4), -0.008, some(-0.4, 0.4)), paint("4a5648"), Vector3(0, some(0, 3), 0))
 		"tank":
@@ -172,9 +174,11 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 			if open and cell.x % 3 == 0:
 				add(Vector3(0.3, 0.3, 2), under + Vector3(0, -0.15, 0), paint("4a3a2c", 0.5))
 			if open and cell.y % 4 < 2:
-				add(Vector3(2, 0.26, 0.26), under + Vector3(0, -0.42, some(-0.02, 0.02) + 0.5 * (cell.y % 2)), paint(["7a5530", "5a5a56"][cell.y % 2], 0.7))
+				var z := some(-0.02, 0.02) + 0.5 * (cell.y % 2)
+				add(Vector3(2, 0.26, 0.26), under + Vector3(0, -0.42, z), paint(["7a5530", "5a5a56"][cell.y % 2], 0.7))
+				add(Vector3(0.05, 0.36, 0.05), under + Vector3(0.6, -0.15, z), paint("2c2622", 0.6)) # and hangs from a rod
 			if open and rng.randf() < 0.1:
-				add(Vector3(0.05, some(0.4, 1.3), 0.05), under + Vector3(some(-0.7, 0.7), -0.4, some(-0.7, 0.7)), paint("7d8488", 0.8))
+				dangles(under + Vector3(some(-0.7, 0.7), 0, some(-0.7, 0.7)), 0.05, some(0.4, 1.1), paint("7d8488", 0.8), 0.0)
 		"arch": # ribs
 			plate.call("3c3733")
 			if open:
@@ -199,20 +203,37 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 			plate.call("34312a")
 			if open:
 				for k in 3:
-					add(Vector3(some(0.5, 1.0), some(0.1, 0.28), some(0.5, 1.0)), under + Vector3(some(-0.5, 0.5), -0.04, some(-0.5, 0.5)), paint(["45423a", "3a372f", "504c42"][k]), Vector3(0, some(-0.1, 0.1), 0))
+					add(Vector3(some(0.5, 1.0), 0.1 + rng.randi() % 9 * 0.02 + k * 0.006, some(0.5, 1.0)), under + Vector3(some(-0.5, 0.5), -0.04, some(-0.5, 0.5)), paint(["45423a", "3a372f", "504c42"][k]), Vector3(0, some(-0.1, 0.1), 0))
 				if rng.randf() < 0.2:
 					for k in 3:
-						add(Vector3(0.04, some(0.3, 1.1), 0.04), under + Vector3(some(-0.6, 0.6), -0.4, some(-0.6, 0.6)), paint("3b2a1a"), Vector3(some(-0.3, 0.3), 0, some(-0.3, 0.3)))
+						dangles(under + Vector3(some(-0.6, 0.6), 0, some(-0.6, 0.6)), 0.04, some(0.3, 0.9), paint("3b2a1a"), 0.3)
 		"hedge": # panes in a white frame, with the sky behind the panes, and what has grown up to the panes
 			add(Vector3(2, 0.05, 2), up, glass("a8d8c0", 0.16))
 			for k: float in [-1, 1]: # never into the next cell's frame, or the two frames flicker
 				add(Vector3(0.08, 0.22, 2), up + Vector3(k * 0.96, 0, 0), paint("d4dacc"))
 				add(Vector3(2, 0.21, 0.08), up + Vector3(0, 0, k * 0.96), paint("d4dacc"))
-			if rng.randf() < 0.3:
-				for k in 5:
-					add(Vector3.ONE * some(0.14, 0.3), under + Vector3(some(-0.8, 0.8), -k * some(0.05, 0.25), some(-0.8, 0.8)), paint(["2b4a26", "35592c", "1f3a1c"][k % 3]), Vector3(some(-1, 1), some(-1, 1), 0))
+			if open and rng.randf() < 0.45: # ivy along the frame, and a strand that hangs down from the ivy. Never from a pane: leaves under glass float (the user)
+				var turned := rng.randf() < 0.5
+				var side := 0.96 if rng.randf() < 0.5 else -0.96
+				var from := some(-0.5, 0.5)
+				for way: Vector3 in [aside(1, turned), aside(-1, turned), Vector3.DOWN]:
+					grows(under + Vector3.UP * 0.03 + aside(from, turned) + aside(side, not turned), way, rng.randi_range(2, 4))
 		_:
 			plate.call("33363a", 0.5)
+
+# A cable, a chain or a root from there down, and never beside the ceiling. slants: how far to each side at most.
+func dangles(from: Vector3, thick: float, long: float, mat: Material, slants: float) -> void:
+	var turn := Vector3(some(-slants, slants), 0, some(-slants, slants))
+	add(Vector3(thick, long, thick), from + Basis.from_euler(turn) * Vector3.DOWN * (long / 2 - 0.03), mat, turn)
+
+# Clumps of leaves from there on, each stuck in the clump before.
+func grows(from: Vector3, way: Vector3, many: int) -> void:
+	var before := 0.0
+	for k in many:
+		var big := some(0.14, 0.3)
+		from += (way + Vector3(some(-0.3, 0.3), some(-0.3, 0.1), some(-0.3, 0.3))).normalized() * (before + big) * 0.42
+		add(Vector3.ONE * big, from, paint(["2b4a26", "35592c", "1f3a1c"][k % 3]), Vector3(some(-1, 1), some(-1, 1), 0))
+		before = big
 
 static var panes := {}
 func glass(color: String, thick: float) -> Material:
@@ -237,7 +258,7 @@ func hanging_arm(face: Vector3, way: Vector3, turned: bool) -> void:
 	var lean := way * some(-0.12, 0.12)
 	for b: Array in [[0.16, 0.15, 0.3, 0.13, 1.08, "3a4048"], [0.17, 0.17, 0.15, 0.25, 1.02, "30353c"], [0.13, 0.2, 0.13, 0.255, 0.86, "8e957c"], [0.118, 0.19, 0.118, 0.255, 0.68, "7f8870"], [0.126, 0.07, 0.126, 0.256, 0.76, "5e1410"],
 			[0.14, 0.13, 0.08, 0.25, 0.53, "979c84"], [0.144, 0.08, 0.076, 0.24, 0.44, "6c7059"]]: # width, height, depth, how far out, how high
-		add(flat(b[0], b[1], b[2], turned), face + way * b[3] + Vector3.UP * b[4], paint(b[5], 0.0, "worn"), lean)
+		add(flat(b[0], b[1], b[2], turned), face + way * b[3] + Vector3.UP * 1.08 + Basis.from_euler(lean) * Vector3.UP * (b[4] - 1.08), paint(b[5], 0.0, "worn"), lean) # the arm leans in one piece, or at some angles two sides lie in one place and flicker
 	for k in 3:
 		add(flat(0.04 + 0.012 * k, some(0.2, 0.5), 0.012 + 0.003 * k, turned), face + way * 0.012 + Vector3.UP * some(0.55, 0.72) + aside(-0.09 + k * 0.08, turned), paint("3c0705", 0.0, "worn"))
 
@@ -300,7 +321,9 @@ func wall_hedge(at: Vector3, sides: Array) -> void:
 		for k in 11:
 			add(Vector3.ONE * some(0.22, 0.5), face + aside(some(-0.85, 0.85), turned) - _way * 0.08 + Vector3.UP * some(0.6, H - 0.4), paint(["2b4a26", "35592c", "1f3a1c"][k % 3]), Vector3(some(-1, 1), some(-1, 1), some(-1, 1)))
 		for k in rng.randi() % 5: # roses
-			add(Vector3.ONE * 0.13, face + _way * 0.14 + aside(some(-0.8, 0.8), turned) + Vector3.UP * some(0.8, 3), paint(["8a1424", "b8b0a0"][rng.randi() % 2]), Vector3(0.6, 0.6, 0))
+			var there := face + aside(some(-0.8, 0.8), turned) + Vector3.UP * some(0.8, 3)
+			add(Vector3.ONE * 0.24, there, paint("2b4a26"), Vector3(some(-1, 1), some(-1, 1), 0)) # the leaf that holds the rose
+			add(Vector3.ONE * 0.13, there + _way * 0.14, paint(["8a1424", "b8b0a0"][rng.randi() % 2]), Vector3(0.6, 0.6, 0))
 	faces(at, sides, each)
 
 
@@ -369,21 +392,22 @@ func wall_tank(at: Vector3, sides: Array) -> void:
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
 		var first := rng.randi() % 3
 		for k in rng.randi_range(1, 3): # pipes, each in a separate third of the wall: two pipes in one place flickered
-			var x := (first + k) % 3 * 0.55 - 0.55 + some(-0.15, 0.15)
+			var x := (first + k) % 3 * 0.55 - 0.55 + rng.randi_range(-15, 15) * 0.01
 			add(flat(0.16, H, 0.16, turned), face + aside(x, turned) + Vector3.UP * H / 2, paint(["8a5a2a", "5a5a5a", "5c4020"][k % 3], 0.7))
 			for y: float in [0.8, 2.1, 3.3]:
 				add(flat(0.22, 0.12, 0.22, turned), face + aside(x, turned) + Vector3.UP * y, paint("2c2622", 0.6))
 		match rng.randi() % 4:
 			0: # the fire
-				add(flat(1.0, 0.8, 0.08, turned), face + Vector3.UP * 0.8, paint("1c1815", 0.5))
+				add(flat(0.99, 0.8, 0.17, turned), face - way * 0.045 + Vector3.UP * 0.8, paint("1c1815", 0.5))
 				for k in 4:
 					add(flat(0.12, 0.5, 0.03, turned), face + way * 0.05 + Vector3.UP * 0.8 + aside(-0.33 + k * 0.22, turned), lit("ff7a20", 3.2))
 			1: # a valve
+				add(flat(0.07, 0.07, 0.24, turned), face + Vector3.UP * 1.5, paint("2c2622", 0.6)) # the axle
 				add(flat(0.5, 0.09, 0.06, turned), face + way * 0.12 + Vector3.UP * 1.5, paint("a8781c"))
 				add(flat(0.09, 0.5, 0.06, turned), face + way * 0.12 + Vector3.UP * 1.5, paint("a8781c"))
 			2: # dials
-				for k: float in [-0.35, 0.05]:
-					add(flat(0.3, 0.3, 0.08, turned), face + Vector3.UP * 2.0 + aside(k, turned), paint("2c2622", 0.6))
+				for k: float in [-0.355, 0.045]: # half a centimetre beside every pipe, or two sides flicker
+					add(flat(0.3, 0.3, 0.15, turned), face - way * 0.035 + Vector3.UP * 2.0 + aside(k, turned), paint("2c2622", 0.6))
 					add(flat(0.22, 0.22, 0.03, turned), face + way * 0.045 + Vector3.UP * 2.0 + aside(k, turned), lit("ffb060", 0.8))
 	faces(at, sides, each)
 
@@ -463,6 +487,8 @@ func crate_coffin(at: Vector3) -> void:
 		add(Vector3(0.36, 0.03, 0.08), at + Vector3(k, 1.2, -0.05), paint("a88642", 0.8))
 
 func crate_pallet(at: Vector3) -> void:
+	for z: float in [-0.8, 0, 0.8]:
+		add(Vector3(1.86, 0.11, 0.14), at + Vector3(0, 0.055, z), paint("5a4024"))
 	for k in 5:
 		add(Vector3(0.3, 0.1, 1.9), at + Vector3(-0.8 + k * 0.4, 0.15, 0), paint("6a4c2c"))
 	for row in 3:
@@ -488,10 +514,12 @@ func crate_girders(at: Vector3) -> void:
 func crate_planter(at: Vector3) -> void:
 	add(Vector3(2, 0.7, 2), at + Vector3.UP * 0.35, paint("7a7c70"))
 	add(Vector3(1.7, 0.1, 1.7), at + Vector3.UP * 0.7, paint("2c1f14"))
-	for k in 12:
-		add(Vector3.ONE * some(0.25, 0.5), at + Vector3(some(-0.65, 0.65), some(0.8, 1.0), some(-0.65, 0.65)), paint(["2b4a26", "35592c", "56562a"][k % 3]), Vector3(some(-1, 1), some(-1, 1), 0))
-	for k in 5:
-		add(Vector3.ONE * 0.14, at + Vector3(some(-0.7, 0.7), some(1.05, 1.2), some(-0.7, 0.7)), paint(["8a1424", "c8b040", "b8b0c0"][k % 3]), Vector3(0.5, 0.5, 0))
+	for k in 12: # leaves stand in the earth, and a flower on a leaf
+		var big := some(0.25, 0.5)
+		var there := at + Vector3(some(-0.65, 0.65), 0.75 + big * some(0.3, 0.48), some(-0.65, 0.65))
+		add(Vector3.ONE * big, there, paint(["2b4a26", "35592c", "56562a"][k % 3]), Vector3(some(-1, 1), some(-1, 1), 0))
+		if k < 5:
+			add(Vector3.ONE * 0.14, there + Vector3.UP * (big / 2 + 0.05), paint(["8a1424", "c8b040", "b8b0c0"][k % 3]), Vector3(0.5, 0.5, 0))
 
 func crate_desk(at: Vector3) -> void:
 	add(Vector3(2, 0.09, 2), at + Vector3.UP * 0.78, paint("7a6248"))
@@ -502,14 +530,14 @@ func crate_desk(at: Vector3) -> void:
 		add(Vector3(0.62, 0.34, 0.07), at + Vector3(k, 1.05, 0), lit("3a78b8", 1.2) if rng.randf() < 0.4 else paint("0c1216", 0.9), turn)
 		add(Vector3(0.5, 0.04, 0.2), at + Vector3(k, 0.85, 0.5 * signf(k)), paint("b0aea4"))
 	for k in 6:
-		add(Vector3(0.3, 0.015, 0.4), at + Vector3(some(-0.8, 0.8), 0.835 + k * 0.006, some(-0.8, 0.8)), paint("c8c4b4"), Vector3(0, some(0, 3), 0))
+		add(Vector3(0.3, 0.015, 0.4), at + Vector3(some(-0.8, 0.8), 0.835 + k * 0.004, some(-0.8, 0.8)), paint("c8c4b4"), Vector3(0, some(0, 3), 0))
 
 func crate_gurney(at: Vector3) -> void:
 	for x: float in [-0.55, 0.55]:
 		add(Vector3(0.84, 0.08, 1.9), at + Vector3(x, 0.72, 0), paint("9aa4a8", 0.9))
 		for z: float in [-0.8, 0.8]:
 			for k: float in [-0.34, 0.34]:
-				add(Vector3(0.05, 0.66, 0.05), at + Vector3(x + k, 0.36, z), paint("6f787c", 0.9))
+				add(Vector3(0.05, 0.68, 0.05), at + Vector3(x + k, 0.35, z), paint("6f787c", 0.9))
 		add(Vector3(0.78, 0.12, 1.84), at + Vector3(x, 0.82, 0), paint("b8beb8"))
 		if rng.randf() < 0.75: # a body under a sheet
 			add(Vector3(0.52, 0.22, 1.2), at + Vector3(x, 0.98, 0.2), paint("ccd2cc"))
@@ -568,13 +596,13 @@ func clutter(at: Vector3) -> void:
 				add(Vector3(0.15, 0.08, 0.15), spot + Vector3.UP * 0.36, paint("d8d4c4"), turn)
 			else:
 				for k in 4:
-					add(Vector3(0.14, 0.04, some(0.8, 1.5)), spot + Vector3(some(-0.3, 0.3), 0.02 + k * 0.03, 0), paint("7a5a34"), Vector3(0, some(-0.5, 0.5) + turn.y, 0))
+					add(Vector3(0.14, 0.04, some(0.8, 1.5)), spot + Vector3(some(-0.07, 0.07), 0.02 + k * 0.03, 0), paint("7a5a34"), Vector3(0, some(-0.5, 0.5) + turn.y, 0))
 		"hedge":
 			for k in 8:
 				add(Vector3(0.09, 0.015, 0.09), spot + Vector3(some(-0.7, 0.7), 0.012 + k * 0.001, some(-0.7, 0.7)), paint(["8a1424", "4a5a2a", "b8b0a0"][k % 3]), Vector3(0, some(0, 3), 0))
 		"office":
 			for k in 7:
-				add(Vector3(0.21, 0.01, 0.3), spot + Vector3(some(-0.7, 0.7), 0.012 + k * 0.004, some(-0.7, 0.7)), paint("c8c4b4"), Vector3(0, some(0, 3), 0))
+				add(Vector3(0.21, 0.01, 0.3), spot + Vector3(some(-0.7, 0.7), 0.012 + k * 0.003, some(-0.7, 0.7)), paint("c8c4b4"), Vector3(0, some(0, 3), 0))
 		"tile":
 			add(Vector3(0.34, 0.015, 0.34), at + Vector3.UP * 0.01, paint("20282a", 0.9))
 			for k in 4:
@@ -612,9 +640,10 @@ func landmark(at: Vector3) -> void:
 	match look.wall:
 		"crypt": # a dead tree
 			add(Vector3(0.3, 2.6, 0.3), at + Vector3.UP * 1.3, paint("2a2018"), Vector3(0.06, 0, 0.05))
-			for k in 9:
-				var up := some(1.5, 2.9)
-				add(Vector3(0.1, some(0.8, 1.7), 0.1), at + Vector3(some(-0.4, 0.4), up + 0.4, some(-0.4, 0.4)), paint("2a2018"), Vector3(some(-0.9, 0.9), some(0, 3), some(-0.9, 0.9)))
+			for k in 9: # each branch begins in the trunk
+				var long := some(0.8, 1.7)
+				var turn := Vector3(some(-0.9, 0.9), some(0, 3), some(-0.9, 0.9))
+				add(Vector3(0.1, long, 0.1), at + Vector3.UP * 1.3 + Basis.from_euler(Vector3(0.06, 0, 0.05)) * Vector3.UP * some(0.1, 1.25) + Basis.from_euler(turn) * Vector3.UP * (long / 2 - 0.05), paint("2a2018"), turn)
 		"container": # a floodlight
 			add(Vector3(0.1, 3.8, 0.1), at + Vector3.UP * 1.9, paint("9a9a90", 0.8))
 			for k: float in [-0.35, 0.35]:
@@ -623,9 +652,10 @@ func landmark(at: Vector3) -> void:
 			shines(at + Vector3(0, 3.7, 0.5), "fff4d8", 3.0, 9.0)
 		"hedge": # an urn on a pillar
 			add(Vector3(0.6, 1.4, 0.6), at + Vector3.UP * 0.7, paint("8a8a7e"))
-			add(Vector3(0.7, 0.5, 0.7), at + Vector3.UP * 1.7, paint("9a9a8e"))
+			add(Vector3(0.7, 0.58, 0.7), at + Vector3.UP * 1.67, paint("9a9a8e"))
 			for k in 7:
-				add(Vector3.ONE * some(0.25, 0.4), at + Vector3(some(-0.3, 0.3), some(1.95, 2.3), some(-0.3, 0.3)), paint("35592c"), Vector3(some(-1, 1), some(-1, 1), 0))
+				var big := some(0.25, 0.4)
+				add(Vector3.ONE * big, at + Vector3(some(-0.3, 0.3), 1.96 + big * some(0.1, 0.45), some(-0.3, 0.3)), paint("35592c"), Vector3(some(-1, 1), some(-1, 1), 0))
 		"office": # a water cooler
 			add(Vector3(0.4, 1.0, 0.4), at + Vector3.UP * 0.5, paint("b8b8b0"))
 			add(Vector3(0.32, 0.5, 0.32), at + Vector3.UP * 1.25, lit("4a90b8", 0.8))
@@ -647,7 +677,7 @@ func landmark(at: Vector3) -> void:
 				add(Vector3(0.035, 0.08, 0.035), at + Vector3(-0.4 + k * 0.2, 1.82, 0), lit("ffb040", 3.2))
 			shines(at + Vector3.UP * 2.1, "ffa038", 2.0, 5.0)
 		"neon": # a palm made of tubes
-			add(Vector3(0.09, 2.4, 0.09), at + Vector3.UP * 1.2, lit("ffd02a", 2.4), Vector3(0, 0, 0.08))
+			add(Vector3(0.09, 2.72, 0.09), at + Vector3.UP * 1.36, lit("ffd02a", 2.4), Vector3(0, 0, 0.08))
 			shines(at + Vector3.UP * 2.0, "2affa0", 2.0, 5.0)
 			for k in 6:
 				add(Vector3(0.9, 0.06, 0.06), at + Vector3(-0.1 + cos(TAU * k / 6) * 0.4, 2.5, sin(TAU * k / 6) * 0.4), lit("2affa0", 2.6), Vector3(0, -TAU * k / 6, -0.4))
