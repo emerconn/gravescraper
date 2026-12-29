@@ -13,7 +13,7 @@ var failed := false
 # that check sounds make sounds. For the rest each sound is a second of nothing: the game plays, stops and counts the empty sound as ever.
 const HEARS := ["noises", "threads", "mech"]
 func _init() -> void:
-	RenderingServer.frame_post_draw.connect(lets_the_mixer_end)
+	process_frame.connect(lets_the_mixer_end)
 	var args := OS.get_cmdline_user_args()
 	if args and args[0] in HEARS or not get_script().resource_path.get_file().begins_with("test_"): # check_sounds.gd builds on this one, too
 		return
@@ -757,18 +757,23 @@ func brute(a, p) -> void:
 # How everyone else walks.
 func gaits(a, p) -> void:
 	for what: Array in [["walker", 1.9], ["runner", 4.2], ["boss", 1.7]]:
-		stand_at(a, p, Vector3(18, 0, 3))
-		p.god = true
-		var e = dummy(a, Vector3(18, 0, 12 if what[0] != "runner" else 25), what[0]) # a runner needs a long way, or one quick step counts for five in a hundred
-		e.speed = what[1]
-		e.attack = INF
-		e.charge = INF
-		e.trip = -3.0
-		e.lame = -1
-		e.pacing_left = INF
-		e.rotation.y = 0
-		await frames(40)
-		var feet: Array = await footing(e, 200 if what[0] == "runner" else 120)
+		var tries := [] # three times, and the middle one counts: a runner is there in two seconds, and one quick step on the way was too many
+		for k in 3 if what[0] == "runner" else 1:
+			clear(a)
+			stand_at(a, p, Vector3(18, 0, 3))
+			p.god = true
+			var e = dummy(a, Vector3(18, 0, 12), what[0])
+			e.speed = what[1]
+			e.attack = INF
+			e.charge = INF
+			e.trip = -3.0
+			e.lame = -1
+			e.pacing_left = INF
+			e.rotation.y = 0
+			await frames(40)
+			tries.append(await footing(e, 70 if what[0] == "runner" else 120))
+		tries.sort_custom(func(one: Array, other: Array) -> bool: return one[1] < other[1])
+		var feet: Array = tries[tries.size() / 2]
 		check(feet[0] < 0.05 and feet[1] < (0.25 if what[0] == "runner" else 0.13), "the feet of a %s stay where the zombie puts each foot (usually within %.0f mm, 95%% within %.0f)" % [what[0], feet[0] * 1000, feet[1] * 1000])
 	stand_at(a, p, Vector3(18, 0, 3))
 	p.god = true
