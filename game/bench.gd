@@ -183,7 +183,6 @@ static func bed(gun_id: String, level: int) -> Dictionary:
 func prop_up() -> void:
 	var here := bed(id, me.weapon().level)
 	var boxes := []
-	var under := corners(blocks(id))
 	for share: float in [0.24, 0.74]:
 		var z: float = here.bare.position.z + here.bare.size.z * share
 		var mid: Vector3 = here.at * Vector3(here.bare.get_center().x, 0, z)

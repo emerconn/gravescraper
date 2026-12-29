@@ -283,7 +283,7 @@ func keeps_off(e: Node3D) -> void:
 			if piece.has("gone") or not piece.mesh.mesh:
 				continue
 			var box: AABB = piece.mesh.get_aabb()
-			hides = hides or grave.hides_words(grave.global_transform.affine_inverse() * piece.mesh.global_transform * Transform3D(Basis(), box.get_center()), box.size, 0.08)
+			hides = hides or grave.hides_words(grave.global_transform.affine_inverse() * piece.mesh.global_transform * Transform3D(Basis(), box.get_center()), box.size, 0.24) # the eyes move with the mouse
 		if not hides:
 			return
 		e.position += (e.position * Vector3(1, 0, 1)).normalized() * 0.12

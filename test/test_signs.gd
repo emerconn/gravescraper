@@ -570,7 +570,7 @@ func the_version(a, p) -> void:
 	check(v.text == "TOWER %d   %s" % [a.tower_seed, a.hud.Version.text()] and v.text.split(".").size() == 3 and v.is_visible_in_tree(), "the screen says which tower and which version this is (%s)" % v.text)
 	check(absf(v.get_global_rect().get_center().x - size.x / 2) < 2 and v.get_global_rect().end.y <= size.y and v.get_global_rect().position.y > size.y - 30 and v.mouse_filter == Control.MOUSE_FILTER_IGNORE, "at the bottom in the middle %s" % v.get_global_rect())
 	ProjectSettings.set_setting("application/config/commit", "abc1234")
-	check(a.hud.Version.text() == v.text + "+abc1234", "and between two releases which commit (%s)" % a.hud.Version.text())
+	check(v.text.ends_with(a.hud.Version.text().trim_suffix("+abc1234")) and a.hud.Version.text().ends_with("+abc1234"), "and between two releases which commit (%s)" % a.hud.Version.text())
 	ProjectSettings.set_setting("application/config/commit", null)
 
 # A dead player falls into the grave, gets the mouse there and can use everything on the walls. And CLIMB AGAIN is a new climb at once, not the menu.
