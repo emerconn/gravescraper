@@ -2198,8 +2198,9 @@ func shows() -> void:
 		e.health = 10
 		e.told = 10
 		for k in 8:
-			if is_instance_valid(e): # the zombie moves on, or lies somewhere else by now
-				p.position = Vector3(e.position.x, p.position.y, e.position.z + 1.5)
+			if not is_instance_valid(e):
+				break
+			p.position = Vector3(e.position.x, p.position.y, e.position.z + 1.5) # the zombie moves on, or lies somewhere else by now
 			if e.health > 0 or e.pieces.size() <= 11:
 				aim(p, e.pieces[0].mesh.global_position) # or the blade goes over the zombie
 				p.blows.reap(p.weapon().stats, 0)
@@ -4479,13 +4480,13 @@ func whole_game() -> Dictionary:
 
 # --- Everybody does everything new at the same time (the night to 2026-12-29) ---
 
-# Three players over a line that is slow, stops and loses packets: all of the players break walls, doorways and windows here and upstairs, change the parts on the
+# Three players (or four, with many=4 in coop.sh) over a line that is slow, stops and loses packets: all of the players break walls, doorways and windows here and upstairs, change the parts on the
 # guns, burn things and meet lightning, one player leaves in the middle and comes back, and in the end everybody has the same world.
 func storm() -> void:
 	delay = 0.15
 	loses = 0.03
 	bad_line = true
-	await in_order([0, 1, 2])
+	await in_order(range(many))
 	await enter_room(false)
 	a.player.god = true
 	var jumps := []
@@ -4516,7 +4517,7 @@ func storm() -> void:
 	check(await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed"), 20), "the next floor hangs over everybody")
 	await wild(5, true)
 	await same_world("holes in the next floor")
-	a.player.position = a.by_stairs((who - 1) * 0.8, 1.7) + Vector3.UP * (a.next.global_position.y + 0.1)
+	a.player.position = a.by_stairs((who - 1) * 0.6, 1.7) + Vector3.UP * (a.next.global_position.y + 0.1)
 	check(await until(func() -> bool: return a.wave == 5, 25), "everybody arrives")
 	a.timer = INF
 	await wait(1.0)
