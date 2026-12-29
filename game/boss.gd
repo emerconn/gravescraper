@@ -13,7 +13,7 @@ const KINDS := ["boss", "hurler", "climber", "wheel"]
 const NAMES := {boss = "THE GRAVEKEEPER", hurler = "THE BUTCHER", climber = "THE CLIMBER", wheel = "THE CHOIR"}
 const STRONG := [3800, 12500, 18500, 18000, 13000] # health on floors 5, 10, 15, 20 and from 25 on
 const EASY := {hurler = 1.3} # always in the open and always near, so nearly every shot hits: without more health the fight would be over in two thirds of the time
-const THICK := 0.05 # share of the boss's health
+const THICK := [0.05, 0.02] # share of the boss's health, on floor 5 and from floor 10 on
 const CHANGES := 2.8 # seconds
 const FINAL := 1000000 # nothing in the game hurts this much. The console uses this number, and the number always ends the boss
 
@@ -67,7 +67,7 @@ static func spot(arena_of: Node3D, near_to: Vector3, ahead: Vector3) -> Vector3:
 # Sixty times a second, for a puppet too.
 func step(delta: float) -> void:
 	age += delta
-	lately = maxf(lately - THICK * delta, 0)
+	lately = maxf(lately - thick() * delta, 0)
 	turning = maxf(turning - delta, 0)
 	if me.health <= 0:
 		return
@@ -78,10 +78,14 @@ func step(delta: float) -> void:
 			turning = CHANGES
 		arena.only_here(me.changes.bind(phase, age < 0.5))
 
+# A minigun out of the Pack-a-Punch was done with every boss from floor 10 on in a minute, however much health the boss had.
+func thick() -> float:
+	return THICK[0] if arena.wave < 10 else THICK[1]
+
 func takes(amount: int) -> int:
 	if sure or amount >= FINAL:
 		return maxi(amount, me.health if amount >= FINAL else 0)
-	var hurts := amount * open * (0.25 if turning > 0 else 1.0) * (1.0 if lately < THICK else 0.5 if lately < THICK * 2 else 0.25)
+	var hurts := amount * open * (0.25 if turning > 0 else 1.0) * (1.0 if lately < thick() else 0.5 if lately < thick() * 2 else 0.25)
 	lately += hurts / me.max_health
 	if phase < 2:
 		hurts = minf(hurts, me.health - me.max_health * (2 - phase) / 3)

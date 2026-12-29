@@ -1,7 +1,7 @@
 extends "res://test/test_fps.gd"
 # How long a fight with a boss takes for a player who aims about as well as a person, with what a player usually has on that floor. No suite, but
 # the numbers behind Boss.health (notes/bosses.md).
-#   docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/duels.gd -- <floor> <boss> <usual or strong> <dice>
+#   docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/duels.gd -- <floor> <boss> <usual, mini or strong> <dice>
 # The floor is a real one, with the boss and all the zombies who come along. The bot walks, reloads, misses and shoots zombies who get close first.
 
 const Boss := preload("res://game/boss.gd")
@@ -11,6 +11,7 @@ const SLOWEST := 60 * 420 # steps
 # By floor: [gun, Pack-a-Punch level, attachment, upgrades]. A floor earns about one purchase (earn in arena.gd): 6,000 up to floor 5, 18,000 up to floor 10, 30,000 up to floor 15.
 const HAS := {
 	usual = {5: ["smg", 0, "tape", []], 10: ["rifle", 1, "bayonet", ["hands"]], 15: ["rifle", 2, "bayonet", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep"]], 25: ["minigun", 2, "harness", ["hands", "deep"]]},
+	mini = {5: ["smg", 1, "", ["deep"]], 10: ["minigun", 1, "", ["hands"]], 15: ["minigun", 2, "", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep"]]}, # the gun that every bot of whole runs bought
 	strong = {5: ["smg", 1, "", ["deep"]], 10: ["rifle", 2, "bayonet", ["hands", "deep"]], 15: ["minigun", 2, "harness", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep", "trophies"]], 25: ["minigun", 2, "harness", ["hands", "deep", "trophies"]]},
 }
 
