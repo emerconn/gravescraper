@@ -171,7 +171,7 @@ func turn(what: String) -> void:
 # What makes sense on this computer.
 func choices(what: String) -> Array:
 	match what:
-		"screen": return range(mini(DisplayServer.get_screen_count(), 8))
+		"screen": return range(clampi(DisplayServer.get_screen_count(), 1, 8)) # `turn` divides by how many there are
 		"size":
 			var room := DisplayServer.screen_get_usable_rect(arena.get_window().current_screen).size
 			return range(SIZES.size()).filter(func(i: int) -> bool: return i == 0 or SIZES[i].x <= room.x and SIZES[i].y <= room.y)

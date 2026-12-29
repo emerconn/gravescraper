@@ -356,7 +356,7 @@ func tell_pose(to: PackedByteArray, at: int) -> void:
 	Mate.put_place(to, at + 12, head_at - low)
 	Mate.put_turn(to, at + 18, head_turn)
 	to[at + 24] = clampi(roundi(jaw * 200), 0, 255)
-	to[at + 25] = int(falling != Vector3.ZERO) | antenna.stage << 1
+	to[at + 25] = int(falling != Vector3.ZERO) | antenna.stage << 1 | mini(antenna.rounds, 31) << 3
 	for k in 2:
 		var i := at + 26 + k * 13
 		Mate.put_place(to, i, hands[k].at - low)
@@ -369,10 +369,10 @@ func pose_of(from: PackedByteArray, at: int) -> Array:
 	for k in 2:
 		var i := at + 26 + k * 13
 		all.append_array([Mate.place(from, i) + low, Mate.turn_of(from, i + 6), from[i + 12] / 120.0])
-	return all + [from[at + 25] >> 1]
+	return all + [from[at + 25] >> 1 & 3, from[at + 25] >> 3]
 
 func pose_now() -> Array:
-	return [trunk_at, trunk_turn, head_at, head_turn, jaw, 0, hands[0].at, hands[0].turn, hands[0].curl, hands[1].at, hands[1].turn, hands[1].curl, antenna.stage]
+	return [trunk_at, trunk_turn, head_at, head_turn, jaw, 0, hands[0].at, hands[0].turn, hands[0].curl, hands[1].at, hands[1].turn, hands[1].curl, antenna.stage, antenna.rounds]
 
 func show_pose(a: Array, b: Array, much: float) -> void:
 	var delta := get_process_delta_time()
@@ -386,7 +386,8 @@ func show_pose(a: Array, b: Array, much: float) -> void:
 	head_turn = a[3].slerp(b[3], much)
 	jaw = lerpf(a[4], b[4], much)
 	falling = Vector3.DOWN if b[5] else Vector3.ZERO
-	antenna.set_stage(b[12]) # for a friend who comes later
+	antenna.set_stage(b[12]) # for a friend who comes later,
+	antenna.rounds = maxi(antenna.rounds, b[13]) # and may have to move the Climber from then on
 	for k in 2:
 		hands[k].at = a[6 + k * 3].lerp(b[6 + k * 3], much)
 		hands[k].turn = a[7 + k * 3].slerp(b[7 + k * 3], much)

@@ -18,7 +18,8 @@ var code := "" # the host's, with the address of the slow line
 var slow: UDPServer
 var lines: Array = [] # the slow lines: [the end at the game, the end at the room, what's on the way to the game: [when, bytes], until when nothing comes, when the game last said anything]
 var now := 0.0
-var bad_line := false # what comes from the room stops for a moment now and then, and then all the messages come at once. And one packet in fifty gets lost
+var bad_line := false # what comes from the room stops for a moment now and then, and then all the messages come at once. And some packets get lost,
+var loses := 0.02 # which share of all packets
 var a: Node3D
 
 func _initialize() -> void:
@@ -75,12 +76,12 @@ func _process(delta: float) -> bool:
 			l[3] = now + randf_range(0.1, 0.4)
 		while l[2] and l[2][0][0] <= now and now >= l[3]:
 			var packet: PackedByteArray = l[2].pop_front()[1]
-			if not bad_line or randf() > 0.02:
+			if not bad_line or randf() > loses:
 				game.put_packet(packet)
 		while game.get_available_packet_count() > 0:
 			l[4] = now
 			var packet := game.get_packet()
-			if not bad_line or randf() > 0.02:
+			if not bad_line or randf() > loses:
 				room.put_packet(packet)
 		if now - l[4] > 15: # a game says something twice a second
 			game.close()
@@ -4130,6 +4131,45 @@ func amid2() -> void:
 			check(broken_upstairs()[0].size() > 0, "the next floor has holes")]
 	])
 
+# What came in the night to 2026-12-29, for a friend who comes in the middle of the event.
+func amid3() -> void:
+	await friends_join([
+		["doorways and windows down", 4, func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			var frames: Array = a.holes.frames().keys()
+			frames.sort()
+			for cell: Vector2i in [frames[0], frames[-1]]:
+				a.holes.falls(cell, Vector3.LEFT)
+			var walls: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.holes.may_fall(c))
+			for k in 5:
+				for i in 12:
+					a.holes.bullet(a.cell_center(walls[k * 4].x, walls[k * 4].y) + Vector3(0.9, a.level.global_position.y + 1.4 + i * 0.05, 0), 2.0, Vector3.LEFT)
+			await wait(0.8)
+			check(a.holes.fallen.size() >= 2, "doorways and windows are down (%d)" % a.holes.fallen.size())],
+		["the Climber's lightning", 10, func() -> void:
+			a.boss_due = false
+			a.spawn_enemy("climber")
+			var b = a.boss
+			await until(func() -> bool: return b.act == "hangs", 12)
+			b.draws_lightning()
+			await until(func() -> bool: return b.antenna.rounds >= 1 and not b.antenna.loaded, 12)
+			b.antenna.wears(0.5 * b.antenna.LASTS)
+			calm_down(b)
+			await wait(0.5)
+			check(b.antenna.rounds >= 1 and b.antenna.stage >= 1, "lightning has struck, and the antenna is bent (%d, %d)" % [b.antenna.rounds, b.antenna.stage])],
+		["half of the shops bought", plain(6), func() -> void:
+			a.to_spawn = 0
+			a.slay_all()
+			await wait(0.3)
+			a.floor_cleared()
+			await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed") and a.yard.coffins.size() > 0, 15)
+			a.cash = 90000
+			a.player.loadout.take("rifle")
+			var part: String = a.Guns.Extras.Sets.of("rifle")[0]
+			a.player.loadout.add_extra(part)
+			await wait(0.5)],
+	])
+
 # An ordinary floor, from this one on.
 func plain(n: int) -> int:
 	while a_goal(n) or n % 5 == 0 or load("res://game/floors.gd").plan_of(1, n) == "crane":
@@ -4264,5 +4304,179 @@ func whole_game() -> Dictionary:
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
+		wrecked = broken_on(a.holes, a.map, a.shell).slice(1), antennas = tags.filter(func(t: int) -> bool: return c.roll[t].kind == "climber").map(func(t: int) -> Array: return [c.roll[t].antenna.stage, c.roll[t].antenna.rounds]),
 		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.yard.picks if a.next else 0,
 	}
+
+# --- Everybody does everything new at the same time (the night to 2026-12-29) ---
+
+# Three players over a line that is slow, stops and loses packets: all of the players break walls, doorways and windows here and upstairs, change the parts on the
+# guns, burn things and meet lightning, one player leaves in the middle and comes back, and in the end everybody has the same world.
+func storm() -> void:
+	delay = 0.15
+	loses = 0.03
+	bad_line = true
+	await in_order([0, 1, 2])
+	await enter_room(false)
+	a.player.god = true
+	var jumps := []
+	watch_all(jumps)
+	await all_go_to(4)
+	await wild(9)
+	await same_world("a floor full of holes")
+	if who == 2: # the line of THREE breaks for a while, and the game goes on alone meanwhile
+		goes()
+		await wait(1.0)
+		a.free()
+		a = null
+		Coop.Net.join(code)
+		await enter_room(false)
+		a.player.god = true
+	else:
+		await wait(0.5)
+		await wild(4)
+	check(await until(func() -> bool: return a.coop.mates.size() == 2 and not a.coop.waiting, 25), "all three are there again")
+	await same_world("after THREE came back")
+	if who == 0: # the leader
+		a.to_spawn = 0
+		a.slay_all()
+		await wait(0.3)
+		a.floor_cleared()
+	check(await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed"), 20), "the next floor hangs over everybody")
+	await wild(5, true)
+	await same_world("holes in the next floor")
+	a.player.position = a.by_stairs((who - 1) * 0.8, 1.7) + Vector3.UP * (a.next.global_position.y + 0.1)
+	check(await until(func() -> bool: return a.wave == 5, 25), "everybody arrives")
+	a.timer = INF
+	await wait(1.0)
+	await same_world("upstairs")
+	print("     jumps: %d, the longest %.1f m, %s" % [jumps.size(), jumps.map(func(j: Array) -> float: return j[1]).max() if jumps else 0.0, jumps.slice(0, 6)])
+	bad_line = false
+	await all_at("the end")
+
+func all_go_to(n: int) -> void:
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.level.has_meta("dressed"), 20), "everybody is on floor %d" % n)
+	a.to_spawn = 30
+	await all_at("floor %d" % n)
+
+# So many seconds of breaking and changing, a deed ten times a second. up: on the next floor, from the stairs.
+func wild(secs: float, up := false) -> void:
+	var p = a.player
+	var end := Time.get_ticks_msec() + secs * 1000
+	while Time.get_ticks_msec() < end:
+		await wait(0.1)
+		var map: Dictionary = a.upper.map if up else a.map
+		var shell = a.upper.shell if up else a.shell
+		var ground: float = a.next.global_position.y if up else a.level.global_position.y
+		var walls: Array = map.keys().filter(func(c: Vector2i) -> bool: return map[c] in ["#", "c", "D"])
+		walls.sort()
+		var cell: Vector2i = walls[randi() % mini(walls.size(), 14)] # everybody at the same few walls
+		var at: Vector3 = a.cell_center(cell.x, cell.y) + Vector3(randf_range(-1, 1), ground + randf_range(0.2, 3.8), randf_range(-1, 1))
+		var way := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+		match randi() % 10:
+			0: a.explode(at, randf_range(2, 4))
+			1: a.holes.shot(at, randf_range(0.3, 1.2), way)
+			2, 3, 4, 5:
+				for k in 5:
+					a.holes.bullet(at + Vector3(randfn(0, 0.2), randfn(0, 0.2), randfn(0, 0.2)), randf_range(0.5, 2.5), way)
+			6: a.pierce(at - way * 4, at + way * 4)
+			7:
+				var id: String = p.weapon().id
+				var parts: Array = a.Guns.Extras.Sets.of(id)
+				if parts and randf() < 0.7:
+					p.loadout.add_extra(parts.pick_random())
+				else:
+					p.loadout.take(["rifle", "smg", "sawed_off", "minigun"].pick_random(), randi() % 3)
+			8:
+				if shell and shell.doors:
+					var door: Vector2i = shell.doors.keys().pick_random()
+					if up:
+						a.up_there("shell", "break_door", [door, way])
+					else:
+						shell.break_door(door, way)
+			9:
+				if not up:
+					a.blaze.heat(at, 2.0)
+
+# What everybody has to agree about once no player does anything any more. Two shots at the same place at the same moment may take other blocks here than there,
+# so blocks are only counted.
+func world() -> Dictionary:
+	var c = a.coop
+	var hung := func(holes, map: Dictionary, shell) -> Dictionary:
+		var fallen: Array = holes.fallen.keys()
+		fallen.sort()
+		var blocks := {}
+		for cell: Vector2i in holes.gone:
+			blocks[cell] = holes.gone[cell].count(1)
+		return {walls = map.values().count("#"), crates = map.values().count("c"), doorways = map.values().count("D"), fallen = fallen, broken = shell.broken() if shell else [], blocks = blocks}
+	var guns := {} # as the player holds the gun, and as each friend sees the gun
+	var g: Dictionary = a.player.weapon()
+	guns[c.net.me] = [g.id, g.level, c.Mate.parts_as(g.id, g.get("extras", {}))]
+	for id: int in c.mates:
+		var held: PackedStringArray = c.mates[id].held.split(" ")
+		guns[id] = [held[0], int(held[1]), int(held[3])] if held.size() > 3 else []
+	return {here = hung.call(a.holes, a.map, a.shell), up = hung.call(a.upper.holes, a.upper.map, a.upper.shell) if a.next and a.is_up() else {}, guns = guns, wave = a.wave, next = a.next != null, alive = a.alive,
+		weather = a.city.want.hash(), burnt = a.blaze.black.size()}
+
+func same_world(at: String) -> void:
+	a.timer = INF
+	await all_at("quiet, " + at)
+	await wait(2.5) # what burns goes on burning, and the last messages come
+	await same(at)
+	await until(func() -> bool: return a.up_due.is_empty() and a.holes.was.is_empty(), 5)
+	var mine := world()
+	FileAccess.open(notes + "/%d.world %s" % [who, at], FileAccess.WRITE).store_string(var_to_str(mine))
+	await all_at("saw " + at)
+	await wait(0.2)
+	for i in many:
+		if i == who:
+			continue
+		var other: Dictionary = str_to_var(FileAccess.get_file_as_string(notes + "/%d.world %s" % [i, at]))
+		var off := []
+		for key: String in mine:
+			if key not in ["here", "up"] and str(mine[key]) != str(other[key]) and not (key == "guns" and range(many).all(func(k: int) -> bool: return mine.guns.get(k) == other.guns.get(k))):
+				off.append("%s: %s and %s" % [key, str(mine[key]).left(300), str(other[key]).left(300)])
+		for floor_: String in ["here", "up"]:
+			for key: String in mine[floor_]:
+				if key != "blocks" and str(mine[floor_][key]) != str(other[floor_].get(key)):
+					off.append("%s, %s: %s and %s" % [floor_, key, str(mine[floor_][key]).left(300), str(other[floor_].get(key)).left(300)])
+			var mine_blocks: Dictionary = mine[floor_].get("blocks", {})
+			var other_blocks: Dictionary = other[floor_].get("blocks", {})
+			var far := {}
+			for cell: Vector2i in mine_blocks.merged(other_blocks):
+				var much: int = mine_blocks.get(cell, 0) - other_blocks.get(cell, 0)
+				if absi(much) > 24:
+					far[cell] = [mine_blocks.get(cell, 0), other_blocks.get(cell, 0)]
+			if far:
+				off.append("%s, blocks: %s" % [floor_, far])
+			print("     %s: %d cells with holes %s, blocks apart in %d cells" % [at, mine_blocks.size(), floor_, mine_blocks.merged(other_blocks).keys().filter(func(cell: Vector2i) -> bool: return mine_blocks.get(cell, 0) != other_blocks.get(cell, 0)).size()])
+		check(off.is_empty(), "%s: the same world as %s%s" % [at, ["ONE", "TWO", "THREE", "FOUR"][i], "".join(off.map(func(line: String) -> String: return "\n     " + line))])
+	await all_at("compared " + at)
+
+# Notes how far friends and the zombies of friends jump in one frame, all the time.
+func watch_all(jumps: Array) -> void:
+	var was := {}
+	var level := ""
+	var at := Time.get_ticks_usec()
+	while a == null or is_instance_valid(a):
+		await process_frame
+		if not is_instance_valid(a) or not a.coop or a.coop.waiting:
+			was.clear()
+			continue
+		var most := 0.4 + 48 * (Time.get_ticks_usec() - at) / 1e6
+		at = Time.get_ticks_usec()
+		var places := {}
+		for e: Variant in a.coop.roll.values():
+			if is_instance_valid(e) and not a.coop.mine(e) and e.health > 0 and e.rising <= 0 and not e.parts:
+				places[e.tag] = e.position
+		for id: int in a.coop.mates:
+			if a.coop.mates[id].visible:
+				places[-1 - id] = a.coop.mates[id].position
+		if level == str(a.level.get_instance_id()):
+			for n: int in places:
+				if was.has(n) and places[n].distance_to(was[n]) > most:
+					jumps.append(["a friend" if n < 0 else a.coop.roll[n].kind, snappedf(places[n].distance_to(was[n]), 0.1), roundi((most - 0.4) / 0.048)])
+		level = str(a.level.get_instance_id())
+		was = places

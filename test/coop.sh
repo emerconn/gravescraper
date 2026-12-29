@@ -1,7 +1,7 @@
 #!/bin/sh
-# One part of test_coop.gd, with several games at once: climb, fight, join, down, kinds, wings, faces, bang, chiefs, shows, walls, haunted, grip, owed, reach, brings, over, flown, hoisted, leftovers, heirs, fallen, hangs, tides, called, bells, gathers, parts, deserted, picks, late, amid, amid2, unfound, raised, hosts or alone. scripts/test.sh runs this in the container.
+# One part of test_coop.gd, with several games at once: climb, fight, join, down, kinds, wings, faces, bang, chiefs, shows, walls, haunted, grip, owed, reach, brings, over, flown, hoisted, leftovers, heirs, fallen, hangs, tides, called, bells, storm, gathers, parts, deserted, picks, late, amid, amid2, amid3, unfound, raised, hosts or alone. scripts/test.sh runs this in the container.
 part=$1
-case $part in fight | gathers | parts) many=3 ;; alone) many=1 ;; *) many=2 ;; esac
+case $part in fight | gathers | parts | storm) many=3 ;; alone) many=1 ;; *) many=2 ;; esac
 port=$((20000 + $$ % 10000))
 dir=$(mktemp -d)
 i=0

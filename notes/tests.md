@@ -89,6 +89,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
+| `storm`, `amid3` | `test_coop.gd` | Three break, burn and change everything at once over a bad line, and have the same world afterwards. A friend joins with doorways down, in the Climber's lightning, and between the shops |
 | `hoisted`, `tides`, `called` | `test_coop.gd` | The crane, tides and the bell, the same for all |
 | `grip`, `reach`, `raised`, `lifts` | `test_coop.gd` | A zombie in a fist, an arm in the box, the staff, a friend in the gravity gun |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |

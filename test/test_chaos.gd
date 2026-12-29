@@ -684,6 +684,8 @@ func comes_down() -> void:
 
 # Every enemy there is killed, one after another, as the player would.
 func finishes() -> bool:
+	if a.timer > 1e6: # the console's `calm`
+		a.timer = 1.0
 	a.to_spawn = 0
 	a.boss_due = false
 	if a.goal and not a.goal.done:
