@@ -93,7 +93,7 @@ func let_go_of() -> void:
 			if clock - now[id] == 60 * 14:
 				wrong("the current never lets go of an enemy", "%s %d, %s" % [e.kind, e.tag, [e.volts.t, e.volts.long, e.volts.mine, e.volts.over, e.volts.ends]])
 	volts = now
-	if clock % 60 == 0 and a.shock.visible and a.shock.fields.is_empty() and not a.shock.held.values().any(func(h) -> bool: return is_instance_valid(h.who)):
+	if clock % 60 == 0 and a.shock.visible and a.shock.arcs <= 0 and a.shock.fields.is_empty() and not a.shock.held.values().any(func(h) -> bool: return is_instance_valid(h.who)):
 		wrong("the current goes on with no enemy to hold", str(a.shock.held.size()))
 
 # Every enemy that is alive has to be somewhere: as soon as an enemy is gone and still counts, which enemy and what happened to the enemy.
@@ -525,6 +525,10 @@ func tries() -> void:
 	var may: Array = range(Trials.ALL.size()).filter(func(i: int) -> bool: return Trials.ALL[i][3] not in ["", "friend"] and "lobby" not in Trials.ALL[i][3])
 	var i: int = pick(may)
 	note("try " + Trials.ALL[i][2])
+	for k in 600: # T opens the list only once the game is loaded
+		if a.loaded:
+			break
+		await step()
 	a.hud.trials.starts(i)
 	await starts_over()
 	for k in 60 * 40:

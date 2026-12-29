@@ -515,7 +515,7 @@ func do_arrive() -> String:
 		arena.wave = 0
 		arena.to_spawn = 0
 		arena.timer = 2.0
-		arena.player.guns = [Guns.make("pistol")]
+		arena.player.guns.assign([Guns.make("pistol")])
 		arena.player.loadout.equip(0)
 	arena.arrives()
 	arena.arrival.joins()
