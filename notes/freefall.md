@@ -46,6 +46,8 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 - **A friend who joins** (`about`, `joins`): during the cracks the friend falls along. Later the friend waits on the floor on which everybody lands, with the same wreckage.
 - **With friends everybody falls** (`lets_go_of_all`): a friend who hangs from the edge or sits in the iron coffin when the floor breaks falls as well. A player alone doesn't: then the floor holds.
 - **Nobody dies in the air** (`saves`): without health the player is limp for a moment, with a little health left.
+- **Everything the player rides** stays put (`step` in `adrift.gd` pushes big things away from the player's eyes, but never the slab under the boots: once a slab carried the player 11 m to the side within half a second).
+- **With friends** all fall down the hole of the leader (`shared`), and a friend from the other end of the floor is pulled in while the dust hides the floor.
 
 ## The landing
 
@@ -62,4 +64,5 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 
 ## Tests
 
-- **`freefall`** goes through the whole moment and prints the script time of a step, **`freefall2`** has what can come between: hanging, no health, blasts, a KABOOM, the console, a landing with little health.
+- **`freefall`** goes through the whole moment and prints the script time of a step (0.7 to 0.9 ms). **`freefall2`** has what can come between: hanging, no health, blasts, a KABOOM, the console, a landing with little health. **`freefall3`** starts anything the console can start in the middle of the fall. **`plunge`** (`test_coop.gd`) is the fall with a friend, and `amid3` has a friend who joins in the air.
+- **For pictures** set `freefall.t` and `freefall.adrift.t` forward by the same amount, instead of waiting for twenty seconds.
