@@ -3248,8 +3248,14 @@ func heirs() -> void:
 	await wait(1)
 	check(await until(func() -> bool: return get_nodes_in_group("bodies").is_empty(), 4), "no body lies there any more, for either (%d)" % get_nodes_in_group("bodies").size())
 	await wait(1.5)
-	var trunks: Array = r.strays.filter(func(x) -> bool: return x.gait == "trunk") # some may be in the grave by now
-	check(trunks.size() <= 4 and trunks.size() + r.inside.filter(func(grave_part: Dictionary) -> bool: return grave_part.id > 0 and grave_part.id & 63 == 0).size() == 4, "and there are four halves, not more (%d crawl)" % trunks.size())
+	var halves := {} # by number, because a half that sinks into the grave is out here and in the grave for a moment
+	for x in r.strays:
+		if x.gait == "trunk":
+			halves[x.id] = x.mood
+	for grave_part: Dictionary in r.inside:
+		if grave_part.id > 0 and grave_part.id & 63 == 0:
+			halves[grave_part.id] = "in the grave"
+	check(halves.size() == 4, "and there are four halves, not more (%s, all that crawls: %s)" % [halves, r.strays.map(func(x) -> Array: return [x.gait, x.mood, x.id & 63, x.id >> 6])])
 	await all_at("halves")
 	# ONE goes
 	if who == 0:
