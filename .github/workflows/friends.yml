@@ -1,6 +1,6 @@
 name: Friends on all systems
 
-# Mac, Windows and Linux host and join each other over Tailscale, all nine pairs (test/friends.mjs, notes/host.md): once the user takes the release pull request
+# Mac, Windows and Linux host and join each other through the real meeting point, all nine pairs (test/friends.mjs, notes/host.md): once the user takes the release pull request
 # out of draft, and by hand (gh workflow run friends.yml).
 # Not a part of "Check the game", because a release waits for that workflow, and GitHub has too few Macs: a job for a Mac may wait for 15 minutes and is then
 # cancelled (2026-12-28). A cancelled run says nothing about the game.
@@ -42,15 +42,12 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # The three machines find each other over Tailscale. Every machine hosts once, and all three join.
+  # The three machines find each other through the real meeting point, as players at home do. Every machine hosts once, and all three join.
   friends:
     name: "Friends: ${{ matrix.me }}"
     needs: players
     runs-on: ${{ matrix.on }}
     timeout-minutes: 45
-    permissions:
-      contents: read
-      id-token: write # Tailscale lets the machine in because GitHub says which repo the machine works for, so there's no key
     strategy:
       fail-fast: false
       matrix:
@@ -68,24 +65,10 @@ jobs:
       - name: Two games on this machine find each other only through the real meeting point (notes/meeting.md)
         env: {MEET: 1}
         run: node test/friends.mjs play ${{ matrix.me }} ${{ matrix.me }}
-      - name: Get a line to the other machines
-        id: line
-        continue-on-error: true # no line says nothing about the game
-        uses: tailscale/github-action@v4.4.0
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TS_AUDIENCE }}
-          tags: tag:ci
-          hostname: friends-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.me }}
-          log-mode: quiet
+      - name: What kind of router is this machine behind?
+        run: node test/friends.mjs router
       - name: Every machine hosts once, and all three join
-        if: steps.line.outcome == 'success'
-        env:
-          FRIENDS: friends-${{ github.run_id }}-${{ github.run_attempt }}
         run: node test/friends.mjs everywhere ${{ matrix.me }}
-      - name: Say that nothing was tested
-        if: steps.line.outcome != 'success'
-        run: echo "::warning title=Not tested::NO LINE, because Tailscale didn't let this machine in. That says nothing about the game."
 
   result:
     name: Result

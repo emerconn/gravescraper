@@ -5,10 +5,14 @@
 //                                                         but WINDOW="guest 1" gives that guest a window. On Windows the Linux app runs in WSL.
 //                                                         With MEET=1 the guests come through the real meeting point on the internet, and never otherwise
 //   node test/friends.mjs everywhere <Linux, Mac or Windows>   on three computers at once, each with this command: every computer hosts once, and all
-//                                                         three join, so all nine pairs. The computers find each other over Tailscale (friends.yml), or at the
-//                                                         addresses in PEERS: PEERS="Linux=127.0.0.1:9001 Mac=127.0.0.1:9002 Windows=127.0.0.1:9003"
+//                                                         three join, so all nine pairs. The computers find each other through the real meeting point, as
+//                                                         players at home do (friends.yml), or at the addresses in PEERS:
+//                                                         PEERS="Linux=127.0.0.1:9001 Mac=127.0.0.1:9002 Windows=127.0.0.1:9003"
+//   node test/friends.mjs router                          whether the router here is strict, so that a pair behind two strict routers can't meet
 // Every app has to say FINE, end with 0 and print no ERROR.
 import {spawn, spawnSync} from 'node:child_process';
+import {createHash, randomBytes} from 'node:crypto';
+import {createSocket} from 'node:dgram';
 import {chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
@@ -21,7 +25,8 @@ let crash = false; // or an error: that never counts as chance
 if (what === 'build') build(rest.length ? rest : ['Mac', 'Windows', 'Linux']);
 else if (what === 'play') process.exit(await play(rest) || !crash && (console.log('ONCE, so the same again: zombies are random'), await play(rest)) ? 0 : 1);
 else if (what === 'everywhere') process.exit(await everywhere(...rest) ? 0 : 1);
-else throw Error('build, play or everywhere: see the top of test/friends.mjs');
+else if (what === 'router') await router();
+else throw Error('build, play, everywhere or router: see the top of test/friends.mjs');
 
 function build(systems) {
 	const work = join(root, 'build/friends-work');
@@ -46,6 +51,8 @@ function build(systems) {
 		cpSync(join(work, 'build', f), join(apps, f), {recursive: true});
 	}
 	rmSync(work, {recursive: true, force: true});
+	const at = readFileSync(join(root, 'game/meet.gd'), 'utf8').match(/const AT := "(.*?)"/)[1];
+	writeFileSync(join(apps, 'meet.json'), JSON.stringify({at, secret: randomBytes(16).toString('hex')})); // for `everywhere`: nobody else can work out the names of the rooms
 	console.log('built: ' + readdirSync(apps).join(', '));
 }
 
@@ -116,18 +123,35 @@ async function play([host, ...guests]) {
 
 // Three computers, three rounds. Each computer tells the others over a small web page how far along the computer is: {round, codes, done}.
 async function everywhere(me) {
-	const all = ['Linux', 'Mac', 'Windows'], PORT = 27500, mine = {round: -1, codes: [], done: [], over: false};
+	const all = ['Linux', 'Mac', 'Windows'], mine = {round: -1, codes: [], done: [], over: false};
 	const peers = process.env.PEERS && Object.fromEntries(process.env.PEERS.split(' ').map(p => p.split('=')));
-	createServer((_, answer) => answer.end(JSON.stringify(mine))).listen(peers ? +peers[me].split(':')[1] : PORT);
-	const address = who => { // where the other computer is, or nothing yet
-		if (peers) return peers[who];
-		const net = JSON.parse(spawnSync('tailscale', ['status', '--json'], {encoding: 'utf8'}).stdout || '{}'), name = `${process.env.FRIENDS}-${who}`.toLowerCase();
-		const found = [net.Self, ...Object.values(net.Peer ?? {})].find(p => p?.HostName.toLowerCase() === name);
-		return found?.TailscaleIPs?.[0] && `${found.TailscaleIPs[0]}:${PORT}`;
-	};
-	const ask = async who => { try { return await (await fetch('http://' + address(who), {signal: AbortSignal.timeout(5000)})).json(); } catch { return null; } };
-	const wait = async (who, is, secs) => { // or nothing, when the other computer didn't get that far
-		for (const end = Date.now() + secs * 1000; Date.now() < end; await pause(500)) { const said = await ask(who); if (said && is(said)) return said; }
+	let ask;
+	if (peers) {
+		createServer((_, answer) => answer.end(JSON.stringify(mine))).listen(+peers[me].split(':')[1]);
+		ask = async who => { try { return await (await fetch('http://' + peers[who], {signal: AbortSignal.timeout(5000)})).json(); } catch { return null; } };
+	} else { // each computer keeps a room at the meeting point, where the other two ask
+		process.env.MEET = '1'; // the games come through the meeting point, too
+		const {at, secret} = JSON.parse(readFileSync(join(apps, 'meet.json'), 'utf8'));
+		const line = (as, who) => { const ws = new WebSocket(`${at}/${as}/${createHash('sha256').update(secret + who).digest('hex').slice(0, 32)}`); ws.binaryType = 'arraybuffer'; return ws; };
+		const answers = () => {
+			const ws = line('host', me);
+			ws.onopen = () => ws.send(new Uint8Array(2));
+			ws.onmessage = m => ws.send(Buffer.concat([Buffer.from(m.data, 0, 1), Buffer.from(JSON.stringify(mine))]));
+			ws.onclose = () => setTimeout(answers, 3000);
+		};
+		answers();
+		const lines = {};
+		ask = who => new Promise(done => {
+			const ws = lines[who] = lines[who]?.readyState <= 1 ? lines[who] : line('guest', who);
+			ws.onmessage = m => { if (m.data.byteLength > 1) return done(JSON.parse(Buffer.from(m.data).toString())); ws.close(); done(null); }; // one zero: the other computer isn't there yet
+			ws.onclose = () => done(null);
+			const asks = () => ws.send(Buffer.from('ask'));
+			if (ws.readyState === 1) asks(); else ws.onopen = asks;
+			setTimeout(() => done(null), 5000);
+		});
+	}
+	const wait = async (who, is, secs) => { // or nothing, when the other computer didn't get that far. A line may carry 60 letters a minute, and the answers to two computers go over one line
+		for (const end = Date.now() + secs * 1000; Date.now() < end; await pause(peers ? 500 : 4000)) { const said = await ask(who); if (said && is(said)) return said; }
 		return null;
 	};
 	const no_line = who => { console.log(`::warning title=Not tested::NO LINE from ${me} to ${who}. That says nothing about the game.`); return true; };
@@ -139,7 +163,7 @@ async function everywhere(me) {
 		for (const o of others) if (!await wait(o, said => said.round >= round, 600)) return no_line(o);
 		let room = null;
 		if (host === me) {
-			room = start('host', me, ['--friends=host', '--guests=3', '--reach=' + address(me).split(':')[0]]);
+			room = start('host', me, ['--friends=host', '--guests=3', ...peers ? ['--reach=' + peers[me].split(':')[0]] : []]);
 			for (const end = Date.now() + 300000; !code(room) && room.code === null && Date.now() < end;) await pause(200);
 			mine.codes[round] = code(room) ?? 'none';
 		}
@@ -165,4 +189,18 @@ async function everywhere(me) {
 	for (const o of others) await wait(o, said => said.over, 60);
 	await pause(3000); // the others may still be asking whether this computer is through
 	return says.every(s => s.startsWith('PASS'));
+}
+
+// A strict router gives each target another port. Then nobody can know the port beforehand, and two such routers never let two games meet (notes/meeting.md).
+async function router() {
+	const socket = createSocket('udp4'), seen = new Set();
+	socket.on('message', said => {
+		for (let i = 20; i < said.length; i += 4 + said.readUInt16BE(i + 2)) if (said.readUInt16BE(i) === 0x20) seen.add(said.readUInt16BE(i + 6) ^ 0x2112);
+	});
+	for (let i = 0; i < 4; i++) for (const port of [3478, 53]) {
+		socket.send(Buffer.concat([Buffer.from([0, 1, 0, 0, 0x21, 0x12, 0xa4, 0x42]), randomBytes(12)]), port, 'stun.cloudflare.com');
+		await pause(300);
+	}
+	console.log(`The router here is ${seen.size > 1 ? 'STRICT' : seen.size ? 'friendly' : 'silent: no answer'} (${seen.size} ports seen)`);
+	socket.close();
 }
