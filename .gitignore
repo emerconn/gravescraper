@@ -5,3 +5,5 @@ reference/
 .claude/worktrees/
 .worktrees/
 store/steam/
+node_modules/
+.wrangler/

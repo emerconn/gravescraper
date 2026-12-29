@@ -167,8 +167,9 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **display**: tags, letters. `hud` `signs` `eyes` `sight` `chest` `letters`
 - **grave**: menu, console, photographs. `grave` `album` `console` `version`
 - **together**: what friends must see. `coop` `mate`
-- **host**: joining, the router. `net` `host` `door`
-- **tower**: a friend with a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`
+- **host**: joining. `net` `host` `door`
+- **meeting**: `meet`
+- **tower**: a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`
 
 **Tools**
 - **tests**: suites, new tests
