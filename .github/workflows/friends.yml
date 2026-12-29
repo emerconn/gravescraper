@@ -65,6 +65,9 @@ jobs:
       - name: Open the firewall of Windows, or nobody gets in
         if: matrix.me == 'Windows'
         run: netsh advfirewall set allprofiles state off
+      - name: Two games on this machine find each other only through the real meeting point (notes/meeting.md)
+        env: {MEET: 1}
+        run: node test/friends.mjs play ${{ matrix.me }} ${{ matrix.me }}
       - name: Get a line to the other machines
         id: line
         continue-on-error: true # no line says nothing about the game
