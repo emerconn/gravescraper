@@ -102,6 +102,7 @@ const MODELS := {
 			["b", Vector3(0.018, 0.018, 0.1), Vector3(0.03, -0.002, -0.045), "mag"], ["b", Vector3(0.018, 0.018, 0.1), Vector3(-0.03, -0.002, -0.045), "mag"], ["b", Vector3(0.018, 0.018, 0.1), Vector3(0.015, 0.024, -0.045), "mag"], ["b", Vector3(0.018, 0.018, 0.1), Vector3(-0.015, 0.024, -0.045), "mag"], ["b", Vector3(0.018, 0.018, 0.1), Vector3(0.015, -0.028, -0.045), "mag"], ["b", Vector3(0.018, 0.018, 0.1), Vector3(-0.015, -0.028, -0.045), "mag"],
 			["g", Vector3(0.0945, 0.012, 0.018), Vector3(0, -0.002, -0.07), "drum"], ["g", Vector3(0.012, 0.0945, 0.018), Vector3(0, -0.002, -0.07), "drum"],
 			["s", Vector3(0.016, 0.04, 0.02), Vector3(0, 0.05, 0.06), "hammer"],
+			["s", Vector3(0.0425, 0.056, 0.054), Vector3(0, -0.015, 0.07)], ["s", Vector3(0.041, 0.036, 0.034), Vector3(0, 0.014, 0.058), "", Vector3(0.6, 0, 0)], # the frame goes on to the grip: a triangle was missing there (the user)
 			["o", Vector3(0.046, 0.15, 0.062), Vector3(0, -0.1, 0.095), "", Vector3(-0.35, 0, 0)], ["w", Vector3(0.05, 0.06, 0.066), Vector3(0, -0.13, 0.106), "", Vector3(-0.35, 0, 0)], ["b", Vector3(0.054, 0.014, 0.074), Vector3(0, -0.174, 0.122), "", Vector3(-0.35, 0, 0)],
 			["d", Vector3(0.014, 0.008, 0.08), Vector3(0, -0.105, 0.0)], ["d", Vector3(0.014, 0.04, 0.008), Vector3(0, -0.086, -0.036)], ["b", Vector3(0.009, 0.034, 0.009), Vector3(0, -0.078, 0.006)]],
 		reload = { # the drum swings out, empties pour down, six at once go in, and the drum is spun before the drum is snapped shut
