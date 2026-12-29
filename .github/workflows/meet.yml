@@ -42,5 +42,5 @@ jobs:
         env:
           MEET: wss://${{ steps.online.outputs.address }}
         run: |
-          sleep 10 # a new version needs some seconds to be everywhere
-          node test.mjs
+          sleep 10 # a new version needs some seconds to be everywhere, and now and then half a minute (2026-12-29)
+          node test.mjs || { sleep 40; node test.mjs; }
