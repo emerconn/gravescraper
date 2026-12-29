@@ -23,7 +23,8 @@ uniform vec3 moon = vec3(0.3, 0.6, 0.7);
 uniform float shines = 1.0; // how much of the moon is left
 uniform vec3 lamp = vec3(1.0, 0.7, 0.4); // of the player's floor
 uniform float wind = 0.3;
-uniform vec3 crane = vec3(0.0); // x and z of a floor that hangs from a crane under the clouds, and how far the hole over the floor has opened
+uniform vec4 crane = vec4(0.0); // x and z of the tower, and x and z of the floor that a crane has carried off from there: no cloud on the whole way
+uniform float opens = 0.0; // and how far that hole has opened
 varying vec3 at;
 varying flat vec3 self; // which column, and how far down the column goes
 """ + Kaboom.NOISE + Kaboom.LOOK + """
@@ -34,7 +35,9 @@ void vertex() {
 	float n = noise((p + drift) * 0.013) * 0.55 + noise((p - drift * 0.5) * 0.034 + 7.0) * 0.3 + noise((p + drift * 1.4) * 0.09 + 3.0) * 0.15;
 	float top = sea + (n - 0.5) * 18.0 + (hash(p) - 0.5) * 1.6;
 	float full = clamp((n - gaps) / 0.14, 0.0, 1.0);
-	full *= 1.0 - crane.z * smoothstep(135.0, 85.0, length(p - crane.xy) + (n - 0.5) * 90.0); // or nobody sees the crane (the user)
+	vec2 way = crane.zw - crane.xy, off = p - crane.xy;
+	off -= way * clamp(dot(off, way) / max(dot(way, way), 0.01), 0.0, 1.0);
+	full *= 1.0 - opens * smoothstep(130.0, 95.0, length(off) + (n - 0.5) * 60.0); // or nobody sees the crane, and the chains up to the crane (the user, twice)
 	float bottom = sea - 4.0 - hash(p + 5.0) * 2.5 * full;
 	top = mix(bottom + 0.5, max(top, bottom + 1.0), full);
 	// Around the player's floor the sea lies lower, so nobody ever fights in a cloud. A floor far below has the whole sea overhead, and floor 10 only a gap.
@@ -127,9 +130,12 @@ func step(delta: float, lamp: Color, shines: float) -> void:
 	s.set_shader_parameter("stands", stands)
 	torn = move_toward(torn, float(arena.goal != null and arena.goal.bridge != null and arena.goal.bridge.t >= 0), delta * 0.3)
 	s.set_shader_parameter("gaps", maxf(lerpf(GAPS, 0.0, clampf(stands / 54, 0, 1)), maxf(city.topple.opens, smoothstep(0, 1, torn)) * 0.95)) # a falling tower tears the sea open
-	opens = move_toward(opens, float((arena.crane != null or arena.slab != null or arena.next != null and arena.Floors.plan_of(arena.tower_seed, arena.wave + 1) == "crane") and stands < LEVEL), delta * 0.5)
-	var middle_of: Vector3 = arena.crane.middle if arena.crane else arena.slab.middle if arena.slab else arena.player.position
-	s.set_shader_parameter("crane", Vector3(middle_of.x, middle_of.z, opens))
+	opens = move_toward(opens, float(arena.crane != null or stands < LEVEL and (arena.slab != null or arena.next != null and arena.Floors.plan_of(arena.tower_seed, arena.wave + 1) == "crane")), delta * 0.5)
+	# The floor never moves: when the crane carries the floor off, the city goes the other way, clouds and all. So where the floor is over the city says `outside`. Before, the hole stayed over
+	# the tower, and the chains went up into closed clouds.
+	var here: Vector3 = city.outside.affine_inverse() * (arena.crane.middle if arena.crane else arena.slab.middle if arena.slab else arena.player.position)
+	s.set_shader_parameter("crane", Vector4(city.middle.x, city.middle.z, here.x, here.z))
+	s.set_shader_parameter("opens", opens)
 	s.set_shader_parameter("lamp", Vector3(lamp.r, lamp.g, lamp.b))
 	s.set_shader_parameter("shines", shines)
 	s.set_shader_parameter("wind", city.now.wind)

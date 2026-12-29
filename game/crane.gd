@@ -52,6 +52,7 @@ const FROM := 27.0 # how high over the floor a zombie is let go
 
 var arena: Node3D
 var number := 0
+var awake := 0.0 # 0-1: the two chains that the player can break glow
 var mood := "rests" # goes, hangs, comes, lands, down
 var t := 0.0
 var clock := 0.0
@@ -179,7 +180,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 		if yours: # the chain gets hotter with every hit
 			heat = Arena.glow(Look.HOT, 0.55).duplicate()
 			for m in node.get_children():
-				m.material_override = heat
+				m.material_override = Look.paint("6f767a", 0.8) # plain steel until a hit counts (`awake`)
 		else:
 			Look.draw(node, Look.armour(6.5))
 		var body := StaticBody3D.new() # what a shot meets
@@ -197,8 +198,9 @@ func put_chains(first: int, look: Dictionary) -> void:
 		get_parent().add_child(board)
 		chains.append({at = foot, way = way, yours = yours, left = 1.0, state = "holds", t = 0.0, node = node, body = body, heat = heat, line = line, jig = 0.0})
 		var glows := OmniLight3D.new()
+		chains[-1].shine = glows
 		glows.position = corner - way * 1.6 + Vector3.UP * 2.0
-		glows.light_color = Color("ff8a30") if yours else Color(look.lamp)
+		glows.light_color = Color(look.lamp)
 		glows.light_energy = 2.2 if yours else 1.6
 		glows.omni_range = 8.0
 		get_parent().add_child(glows)
@@ -1414,6 +1416,7 @@ func place(delta: float) -> void:
 	bed.visible = up > 0.08
 	if keeps():
 		swing_lamp(delta)
+	awake = move_toward(awake, float(mood == "hangs" and not is_home()), delta / 0.9) # orange says: shoot here. So the two chains only light up once a hit counts (the user)
 	for c in chains:
 		if c.state == "gone" and (keeps() or not c.node.visible):
 			continue
@@ -1422,7 +1425,13 @@ func place(delta: float) -> void:
 			var much := 0.004 + 0.012 * shakes
 			c.node.rotation = Basis.looking_at(-c.line, Vector3.UP).get_euler() + Vector3(sin(Time.get_ticks_msec() * 0.031) * much, sin(Time.get_ticks_msec() * 0.027 + 1) * much, 0)
 		if c.yours:
-			c.heat.emission_energy_multiplier = 0.5 + (1 - c.left) * 0.45 + shakes * 0.3
+			if (awake > 0) != c.get("hot", false):
+				c.hot = awake > 0
+				for m in c.node.get_children():
+					if m is GeometryInstance3D:
+						m.material_override = c.heat if c.hot else Look.paint("6f767a", 0.8)
+			c.shine.light_color = Color(arena.Floors.theme(arena.tower_seed, number).lamp).lerp(Color("ff8a30"), awake)
+			c.heat.emission_energy_multiplier = (0.5 + (1 - c.left) * 0.45 + shakes * 0.3) * awake + 2.2 * sin(PI * awake)
 			c.heat.emission = Look.HOT.lerp(Color("ff9a30"), clampf((1 - c.left) * 0.7, 0, 1))
 	if keeps() and not links.asleep and links.has_loose():
 		links.show_at(Engine.get_physics_interpolation_fraction())

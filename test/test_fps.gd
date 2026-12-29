@@ -2371,13 +2371,13 @@ func drones() -> void:
 			var long := func() -> float:
 				for i in 60:
 					h.light_up(lit)
-				return h.beam.get_aabb().size.z
+				return h.spot.position.distance_to(h.cone.global_position)
 			var free_way: float = long.call()
 			var up: Vector3 = h.cone.global_position - lit
 			a.box(what_stands(a), lit + up * 0.4, Vector3(6, 6, 6), null) # wherever the Apache is
 			await frames(2)
 			var blocked: float = long.call()
-			check(blocked < free_way * 0.85 and h.spot.position.distance_to(h.cone.global_position) < up.length() * 0.8, "the Apache's searchlight ends at a wall (%.0f m, and %.0f without a wall)" % [blocked, free_way])
+			check(blocked < free_way * 0.85 and blocked < up.length() * 0.8 and (-h.cone.global_basis.z).normalized().dot(-up.normalized()) > 0.99, "the Apache's searchlight ends at a wall (%.0f m, and %.0f without a wall)" % [blocked, free_way])
 			what_stands(a).free()
 			await frames(2)
 		var dead_now: int = prey.filter(func(e): return not is_instance_valid(e) or e.health <= 0).size()
@@ -8549,6 +8549,7 @@ func machines_at_chains(a) -> void:
 	var mood: String = c.mood
 	a.hits_wall(shot, 60, Vector3.FORWARD, true)
 	check(chain.left == left or mood == "hangs", "but no hit counts before the floor hangs in place (%s)" % mood)
+	check(mood == "hangs" or c.awake < 1, "and until then the chain is no brighter than plain steel (%.2f)" % c.awake)
 	c.mood = "hangs"
 	a.hits_wall(shot, 60, Vector3.FORWARD, true)
 	c.mood = mood
