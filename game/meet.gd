@@ -22,14 +22,17 @@ const GUESSES := 60 # and how many ports the other game tries with each knock: a
 const PLACES := 10 # addresses of one game at most
 const WAYS := 3 # friends at once who get a way opened by the host,
 const TRIES := 12 # and tries in a minute. Guessing is a thousand packets a second, and a changed game with the code could name any address
+const GOODBYE := 1000 # milliseconds for the meeting point to say goodbye, which takes a twentieth of that
 const SLEPT := 5000 # milliseconds without a look, and the line to the meeting point is dead
 const KNOCK: Array[int] = [0x0F, 0xFE] # how a knock begins. ENet takes that for the number of a line that doesn't exist, and does nothing
 
 # The line to the meeting point.
 class Post:
 	static var at := said("meet", AT) if said("meet", AT) != "off" else ""
+	static var leaving: Array[Array] = [] # lines that wait for the meeting point's goodbye: [line, since when]
 	var path := ""
 	var ws: WebSocketPeer
+	var greeted := false
 	var name := -1 # the lookup of the meeting point's name
 	var from := 0 # when this game rang
 	var next := 0 # when to try again,
@@ -59,6 +62,7 @@ class Post:
 		while ws.get_available_packet_count() > 0:
 			all.append(ws.get_packet())
 		if is_open():
+			greets()
 			pause = 1000 if Time.get_ticks_msec() - from > 60000 else pause
 			failed = false
 		elif ws.get_ready_state() == WebSocketPeer.STATE_CLOSED or ws.get_ready_state() == WebSocketPeer.STATE_CONNECTING and Time.get_ticks_msec() - from > PICKS_UP:
@@ -76,6 +80,7 @@ class Post:
 		if how == IP.RESOLVER_STATUS_DONE:
 			forgets()
 			ws = WebSocketPeer.new()
+			greeted = false
 			ws.heartbeat_interval = 30 # or a router on the way forgets a line where nobody writes. The room keeps sleeping
 			ws.connect_to_url(at + path)
 			from = Time.get_ticks_msec()
@@ -97,13 +102,29 @@ class Post:
 		if is_open():
 			ws.send(letter)
 
+	# A letter that the meeting point throws away. Cloudflare counts a line on which the game never wrote as broken, however the line ends.
+	func greets() -> void:
+		if not greeted:
+			ws.send(PackedByteArray([0, 0]))
+		greeted = true
+
 	func close() -> void:
 		if ws:
+			if is_open():
+				greets()
 			ws.close()
 			ws.poll()
+			leaving.append([ws, Time.get_ticks_msec()])
 		ws = null
 		forgets()
 		next = 1 << 60
+
+	# Whether the meeting point has said goodbye on every line that this game has closed. A game that hangs up without waiting is one more error in Cloudflare's charts.
+	static func is_gone() -> bool:
+		for one in leaving:
+			one[0].poll()
+		leaving.assign(leaving.filter(func(one: Array) -> bool: return one[0].get_ready_state() != WebSocketPeer.STATE_CLOSED and Time.get_ticks_msec() - one[1] < GOODBYE))
+		return leaving.is_empty()
 
 	# After a sleep, or when the home has another address, the line is dead, and this game would only notice after a minute.
 	func renews() -> void:

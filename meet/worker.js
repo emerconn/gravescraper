@@ -71,6 +71,7 @@ export class Room extends DurableObject {
 		from.serializeAttachment({...me, letters: ++me.letters});
 		if (me.letters > LETTERS) return this.ends(from, TOO_MUCH);
 		if (typeof letter === 'string' || letter.byteLength < 2 || letter.byteLength > LETTER) return this.ends(from, NONSENSE);
+		if (letter.byteLength === 2) return; // hello: each game writes that at once, because Cloudflare counts a line on which the game never wrote as an error
 		const bytes = new Uint8Array(letter);
 		if (me.id) return this.host() ? this.host().send(new Uint8Array([me.id, ...bytes])) : this.ends(from, NOBODY);
 		this.lines('guest').find(g => g.id === bytes[0])?.line.send(bytes.slice(1));

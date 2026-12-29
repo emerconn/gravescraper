@@ -18,6 +18,7 @@ async function line(who, where) {
 	ws.onmessage = m => l.got.push(Buffer.from(m.data).toString());
 	ws.onclose = e => { l.over = e.code; };
 	await new Promise(done => { ws.addEventListener('open', done); ws.addEventListener('close', done); ws.addEventListener('error', done); });
+	if (ws.readyState === WebSocket.OPEN) ws.send(new Uint8Array(2)); // hello, as the game does
 	l.is = async (what, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end && !what(l);) await pause(10); return what(l); };
 	l.says = (id, text) => ws.send(Buffer.concat([Buffer.from(id === null ? [] : [id]), Buffer.from(text)]));
 	return l;

@@ -769,7 +769,7 @@ func quit() -> void:
 	if coop:
 		coop.end()
 	var from := Time.get_ticks_msec()
-	while not Net.Host.Door.shut() and Time.get_ticks_msec() - from < 2000:
+	while (not Net.Meet.Post.is_gone() or not Net.Host.Door.shut()) and Time.get_ticks_msec() - from < 2000:
 		await get_tree().process_frame
 	var me := OS.get_process_id()
 	if DisplayServer.get_name() != "headless":
@@ -793,6 +793,7 @@ func _process(delta: float) -> void:
 	Gore.deliver(1200)
 	Laid.goes_on()
 	lines.step()
+	Net.Meet.Post.is_gone()
 	if yard.market:
 		yard.set_up_stand()
 	var paused := need_mouse and not playing

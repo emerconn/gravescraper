@@ -191,6 +191,8 @@ func serves() -> void:
 		posts[i].poll()
 		while posts[i].get_available_packet_count() > 0:
 			var letter := posts[i].get_packet()
+			if letter.size() == 2: # hello
+				continue
 			var room := posts[i].get_requested_url().right(32)
 			if "/guest/" in posts[i].get_requested_url():
 				for p in posts:
