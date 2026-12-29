@@ -18,7 +18,7 @@ A zombie shooter for Mac, Windows and Linux, for one to four players. Fight your
 | Q, E | Lean around a corner, or out over the edge |
 | Left click, right click, R | Shoot (hold to draw a bow), aim, reload |
 | V | Hit with your gun. Kick or stamp on what crawls |
-| F | Buy, take, grab a zombie by the throat, rip off what sits on your face. Hold F to put away what's in your left hand |
+| F | Buy, take, grab a zombie by the throat, rip off what sits on your face, shoot the zipline hook in a fall. Hold F to put away what's in your left hand |
 | 1, 2 | Your guns |
 | 3, 4 | What's in your pockets: drones, an Apache, a walking iron coffin |
 | G | Some attachments |

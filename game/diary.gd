@@ -178,8 +178,8 @@ func look() -> void:
 	var guns := []
 	for g: Dictionary in p.guns:
 		guns.append(" ".join([g.id, g.level, g.get("fit", "")]).strip_edges())
-	if says("guns", guns + p.kit.have):
-		writes("guns", {guns = guns, pockets = p.kit.have.filter(func(k: String) -> bool: return k != "")})
+	if says("guns", guns + p.kit.have + [p.hook.has]):
+		writes("guns", {guns = guns, pockets = p.kit.have.filter(func(k: String) -> bool: return k != ""), hook = p.hook.has})
 	var trouble: String = "down" if p.down else p.last.how if p.last.how else p.edge.how if p.edge.how else "the iron coffin" if p.suit else "the way down" if arena.collapse else "the dark" if arena.vigil else ""
 	if says("trouble", trouble):
 		writes("now", {how = trouble, spot = spot()})

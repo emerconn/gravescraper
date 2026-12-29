@@ -752,7 +752,7 @@ func give() -> void:
 			if got.id:
 				me.kit.add(got.id)
 				arena.play("case_latch")
-				arena.hud.announce(Kit.ALL[got.id].name)
+				arena.hud.announce(Kit.news(got.id))
 			else:
 				me.max_health = maxi(me.max_health, mini(me.max_health + BANDAGE, me.BASE_HEALTH + MOST))
 				me.health = me.max_health

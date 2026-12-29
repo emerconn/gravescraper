@@ -922,8 +922,8 @@ func blocked() -> String:
 			if not Bench.all_for(held):
 				return "No part here goes on your %s" % held.stats.name
 		"kit":
-			if p.kit.full():
-				return "You can't carry more. Use one with 3 or 4"
+			if p.kit.full(item):
+				return "You have the hook" if item == "hook" else "You can't carry more. Use one with 3 or 4"
 		"gun":
 			if p.loadout.owned(item):
 				return "You have the %s" % p.loadout.owned(item).stats.name
@@ -966,7 +966,7 @@ func details() -> Array[String]:
 	if kind == "bench" and not blocked():
 		return ["put the gun down, and fit the parts by hand"]
 	if kind == "kit" and not blocked():
-		return [Kit.ALL[item].what, "press %s to use" % ("3" if p_has_room(0) else "4")]
+		return [Kit.ALL[item].what, Kit.ALL[item].get("news", "press %s to use" % ("3" if p_has_room(0) else "4"))]
 	return []
 
 func p_has_room(i: int) -> bool:
@@ -1044,4 +1044,4 @@ func use() -> void:
 			gifted = true
 			p.kit.add(item)
 			arena.play("case_latch")
-			arena.hud.announce(Kit.ALL[item].name)
+			arena.hud.announce(Kit.news(item))

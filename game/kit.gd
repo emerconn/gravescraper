@@ -18,7 +18,7 @@ const SLOTS := 2
 const ALL := {
 	drone = {name = "GUN DRONE", what = "flies around you, shoots enemies", price = 1500, color = "7adfff", go = 0.86, over = 1.2},
 	kamikaze = {name = "KAMIKAZE DRONE", what = "dives into the thickest crowd", price = 2000, color = "ff7a4a", go = 0.84, over = 1.2},
-	hook = {name = "ZIPLINE HOOK", what = "thrown off the tower, get back up", price = 2000, color = "ffd36b", go = 0.0, over = 0.0}, # only in a fall (hook.gd)
+	hook = {name = "ZIPLINE HOOK", what = "thrown off the tower, get back up", price = 2000, color = "ffd36b", news = "tap F in a fall, when the claw glints"}, # never in a pocket: the hook has a separate place (hook.gd)
 	pit = {name = "BOTTOMLESS GRAVE", what = "drags in every enemy around", price = 2500, color = "b06bff", go = 0.84, over = 1.2},
 	judge = {name = "JUDGEMENT", what = "fire from the sky, where you look", price = 4000, color = "fff0b0", go = 0.86, over = 1.3},
 	apache = {name = "APACHE", what = "circles the tower, shreds enemies", price = 6000, color = "ff4a3a", go = 0.92, over = 1.25},
@@ -59,21 +59,24 @@ var flung := 0.0 # seconds since that generator threw the player's hand off the 
 func _init(player: CharacterBody3D) -> void:
 	me = player
 
-# Room for one more?
-func full() -> bool:
-	return "" not in have
+# No room for that thing? The hook takes no pocket.
+func full(id := "") -> bool:
+	return me.hook.has if id == "hook" else "" not in have
 
 func add(id: String) -> void:
-	have[have.find("") if "" in have else 0] = id
+	if id == "hook":
+		me.hook.has = true
+	else:
+		have[have.find("") if "" in have else 0] = id
+
+# What the player reads about a thing the player just got.
+static func news(id: String) -> String:
+	return ALL[id].name + ("\n" + ALL[id].news if ALL[id].has("news") else "")
 
 func keys() -> void:
 	for i in SLOTS:
 		if Input.is_action_just_pressed("kit%d" % (i + 1)) and have[i]:
-			if have[i] == "hook": # hook.gd asks for the key while the player falls
-				if me.edge.how != "falls":
-					me.arena.play("deny")
-					me.arena.hud.announce("NOT YET\nthe hook is for when you fall off the tower", true)
-			elif me.hands_full() or not me.holds.free_for("pocket"):
+			if me.hands_full() or not me.holds.free_for("pocket"):
 				me.arena.play("deny")
 			elif have[i] == "mech" and me.arena.is_cleared():
 				me.arena.play("deny")

@@ -106,7 +106,7 @@ const ALL := [
 	[0, "YOUR HANDS", "Attachments for other guns", "god;money 90000;give sawed;give minigun;floor 2;clear;wait 4;go gunsmith", 0, "Look at the parts for both guns, 1 and 2 change guns. Which parts make no sense, and are the prices right?"],
 	[0, "THE EDGE", "Hanging from the edge", "health 200;floor 2;calm;spawn walker 5;wait 3;edge", 0, "Shoot up, move with A and D, pull at a boot with F, and swing up with Space. Fair, or too much at once?"],
 	[0, "THE EDGE", "The hand catches the ledge", "god;floor 4;calm;edge", 0, "Take your hands off the keys. Your hand grabs the stone, and you look down past your boots. Too long, too short?"],
-	[0, "THE EDGE", "The zipline hook", "god;floor 4;calm;give hook;edge;wait 2;fall", 0, "Press 3 while you fall. The rope yanks you up and over the edge. High enough?"],
+	[0, "THE EDGE", "The zipline hook", "god;floor 4;calm;give hook;edge;wait 2;fall", 0, "The hook comes up into your fist. Tap F once at the moment the claw glints and clicks. Is half a second fair? Then try too early and too late."],
 	[0, "THE EDGE", "Enemies climb back up", "god;ammo;floor 13;calm;thrown 20;go edge", 0, "Walk into the parapet and keep W down. A column of enemies climbs up at you."],
 	[0, "THE EDGE", "Dragged away", "floor 3;calm;spawn walker 3;wait 3;die", 0, "Shoot the enemy that has your leg, kick with V, hold on with F. Do you always know what to do?"],
 	[0, "THE EDGE", "The long fall", "floor 6;calm;wait 1;edge;fall", 0, "W to the wall, hold F to brake, and in through a window. The floor below is dark."],

@@ -85,7 +85,7 @@ func dragged(a, p) -> void:
 	var t0: float = last.t
 	check(await until(func() -> bool: return p.edge.how != "", 16), "to the edge")
 	check(not p.down and p.edge.why == "heaved" and p.edge.how == "falls" and last.doomed and last.site == null, "and over the edge, with no hand on the stone and no floor below (%s)" % p.edge.how)
-	p.kit.have[0] = "hook"
+	p.hook.has = true
 	var saved := false
 	Input.action_press("forward") # to the wall, a hand on the wall, up, and whatever else has ever saved a player
 	Input.action_press("use")

@@ -1101,6 +1101,7 @@ func lets_go() -> void:
 	pitch_left = clampf(1.15 - me.camera.rotation.x, -0.2, 2.0)
 	yaw_left = 0.0
 	turned = 0.0
+	me.hook.begins()
 	crumbs(top(s), 30, off, 2.5)
 	arena.play("glove_off", null, 1.15)
 	arena.play_for_all("air_lost", eyes)
@@ -1492,7 +1493,7 @@ func tears_off(leech: Node3D) -> void:
 
 # Only until the player has done the action a few times: down there the player needs to see. And never what the player can't do right now.
 func says() -> String:
-	if how == "falls" and (me.hook.mood or me.hook.says()):
+	if how == "falls" and me.hook.busy():
 		return me.hook.says()
 	if me.last.how == "falls":
 		return me.last.says()

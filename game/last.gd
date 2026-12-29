@@ -48,6 +48,7 @@ const HAULS := 1.1 # metres a second one friend pulls the player up
 const SWEEPS := 1.7 # seconds to the edge when all players are down, however far the edge is, so that all players fall at the same time
 const BESIDE := 1.9 # metres between two of you then: near enough to see each other's face, and not inside each other
 const THROWN := 5.8 # metres a second away from the wall, when your hand comes off
+const UNSEEN := 3.2 # seconds of a fall in which no window comes
 const LOST := 1.25 # seconds before the player can do anything about the fall
 const BRAKES := 20.0 # how hard your glove does, in m/s²
 const GLOVE := 2.4 # seconds until there's nothing left of yours
@@ -1214,7 +1215,7 @@ func fall(delta: float) -> void:
 		flat += off * 1.6
 		clung = false
 	touching = gap < TOUCH + 0.35 and not clung and t > slammed
-	var drags_hand: bool = touching and me.hook.mood == "" and t > LOST and Input.is_action_pressed("use")
+	var drags_hand: bool = touching and not me.hook.busy() and t > LOST and Input.is_action_pressed("use")
 	var near: Dictionary = wall.next_window(s, e.eyes.y - 0.45)
 	if not is_instance_valid(slipstream):
 		slipstream = arena.sounds.play_on("fall_wind")
@@ -1253,7 +1254,7 @@ func fall(delta: float) -> void:
 			if absf(w.s - s) < 1.0 and absf(e.eyes.y - 0.45 - w.y) < 1.0:
 				goes_in(w)
 				return
-	if fell() > wall.lowest() or no_window() and t > 3.2 or e.eyes.y < arena.City.STREET + 26:
+	if me.hook.mood != "flies" and (fell() > wall.lowest() or no_window() and t > UNSEEN or e.eyes.y < arena.City.STREET + 26):
 		hits()
 
 # The friend who falls nearest to you, or null.

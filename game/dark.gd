@@ -195,8 +195,8 @@ static func worth(id: String, level: int) -> float:
 
 # What's in the rag: "" for a bandage.
 func pocket() -> String:
-	var open: Array = Kit.UNLOCKS.keys().filter(func(n: int) -> bool: return n < arena.wave)
-	return Kit.UNLOCKS[open.pick_random()] if open and not arena.player.kit.full() else ""
+	var open: Array = Kit.UNLOCKS.keys().filter(func(n: int) -> bool: return n < arena.wave and not arena.player.kit.full(Kit.UNLOCKS[n]))
+	return Kit.UNLOCKS[open.pick_random()] if open else ""
 
 # The light the find gives, or black.
 static func glow(prize: Dictionary) -> Color:

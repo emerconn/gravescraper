@@ -81,7 +81,7 @@ func begins(i: int) -> void:
 		if not line.begins_with("give "):
 			continue
 		var said: String = line.get_slice(" ", 1)
-		if not (p.guns.map(func(g: Dictionary) -> String: return g.id + g.get("fit", "") + g.stats.name.to_lower()) + p.kit.have).any(func(s: String) -> bool: return said in s) and not p.guns.any(func(g: Dictionary) -> bool: return g.get("extras", {}).values().any(func(e: Variant) -> bool: return said in str(e))):
+		if not (p.guns.map(func(g: Dictionary) -> String: return g.id + g.get("fit", "") + g.stats.name.to_lower()) + p.kit.have + (["hook"] if p.hook.has else [])).any(func(s: String) -> bool: return said in s) and not p.guns.any(func(g: Dictionary) -> bool: return g.get("extras", {}).values().any(func(e: Variant) -> bool: return said in str(e))):
 			missing.append(said)
 	if not FALLS.any(func(what: String) -> bool: return what in asked) and not p.suit:
 		var stuck: bool = p.test_move(p.global_transform.translated(Vector3.UP * 0.1), Vector3.UP * 0.01)

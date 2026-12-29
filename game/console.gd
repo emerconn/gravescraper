@@ -284,6 +284,8 @@ func do_give(arg: String, number: int) -> String:
 	var thing := find(arg, Shop.Kit.ALL)
 	if thing and not find(arg, Guns.ALL):
 		p.kit.add(thing)
+		if thing == "hook":
+			return "%s: %s" % [Shop.Kit.ALL.hook.name, Shop.Kit.ALL.hook.news]
 		return "%s, on %s" % [Shop.Kit.ALL[thing].name, " and ".join(range(2).filter(func(i: int) -> bool: return p.kit.have[i] != "").map(func(i: int) -> String: return str(i + 3)))]
 	var fit := find(arg, Guns.FITS)
 	if fit and not find(arg, Guns.ALL):

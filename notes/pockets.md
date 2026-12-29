@@ -13,6 +13,8 @@ paths:
 
 Usables are things the player sets off that then fight for the player (issue #31). Usables get the player out of trouble and never play the game for the player. The iron coffin has a separate note ([mech](mech.md)), and the zipline hook (`hook.gd`) is in [edge](edge.md).
 
+- **The zipline hook is never in a pocket** (the user, 2026-12-29), but still a line in `ALL` and `UNLOCKS`, so the stand, the mystery box and `give` know the hook. `add` and `full` in `kit.gd` send the hook to `me.hook.has`, and `news` says what the player reads about a thing the player just got.
+
 ## Files
 
 | File | What the file does |

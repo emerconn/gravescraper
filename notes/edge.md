@@ -9,7 +9,7 @@ paths:
 
 The player only goes over the edge on purpose or when something big hits the player, always catches the edge, and always sees the catch. Enemies at the hanging player: [tread](tread.md). Leaning out, and pushing enemies over: [brink](brink.md). What comes after the hand slips: [falling](falling.md).
 
-To try: `edge` in the console (`edge 1`: from the upper walkway of a rig, `edge -1`: from the lower walkway), `give hook`, then `fall`.
+To try: `edge` in the console (`edge 1`: from the upper walkway of a rig, `edge -1`: from the lower walkway). For the hook `give hook`, `edge`, then `fall`.
 
 ## Files
 
@@ -17,7 +17,7 @@ To try: `edge` in the console (`edge 1`: from the upper walkway of a rig, `edge 
 |---|---|
 | `game/edge.gd` | The player goes over the edge of the tower and hangs there by one hand: what takes the player over, the catch, the grip, going along, climbing up, swinging up, letting go, falling. |
 | `game/wrist.gd` | The player's hand round the wrist of a friend who hangs there. |
-| `game/hook.gd` | The zipline hook: when the hook works, the shot, the rope that yanks the player up, and what the launcher and the claw look like. |
+| `game/hook.gd` | The zipline hook: the right moment for F, the shot, the rope that yanks the player up, and what the launcher and the claw look like. |
 
 ## The rules here
 
@@ -70,11 +70,16 @@ To try: `edge` in the console (`edge 1`: from the upper walkway of a rig, `edge 
 
 ## The zipline hook (`hook.gd`, issue 42)
 
-- **What the hook is:** an item for a pocket (3 or 4), sold after floor 6 (`UNLOCKS` in `kit.gd`), used up by one shot. The user wants falling and coming in through a window of a lower floor exactly as before, so nothing changes without a hook.
-- **When the hook works** (`can`): while the player falls, but not in the first moment (`WAITS`), not further down than `ROPE`, not with an enemy who clings to the player, not down a shaft, not when all friends fall together, and never when the zombies threw the player off (`last.doomed`).
+- **A place just for the hook** (`has`; the user, 2026-12-29: "the zipline should not consume a 3 or 4 spot"): never in a pocket, and one hook at most. Sold after floor 6 (`UNLOCKS` in `kit.gd`), and `kit.add("hook")` and `kit.full("hook")` know the separate place.
+- **Without a hook nothing changes:** the user wants falling and coming in through a window of a lower floor exactly as before.
+- **One tap of F at the right moment** (`aims`, `OPENS`, `LASTS`; the user's idea, the feeling is from `stab.gd`): the launcher comes up into the left fist and sways in the wind. One to 1.6 seconds into the fall the launcher comes to rest on the ledge for half a second: the claw spreads, glints and clicks, and only then the tag says F.
+- **Too early** (`too_early`, `scrapes`, `AGAIN`): the claw scrapes off the wall with sparks, the player reels the rope in (`REELS`), and the moment comes once more, 0.4 seconds long. Twice too early, or too late, and the launcher goes down (`misses`). The player keeps the hook until the right shot.
+- **F does one thing at a time** (`busy`, `at_wall`): at the wall F is the glove's until the moment has come, and the launcher goes down while the glove is on the wall. During the moment, and while the claw is out, F and the left hand are the hook's (`drags_hand` in `last.gd`).
+- **When the hook can't help** (`helps`): down a shaft, when all friends fall together, while the tower comes down, and when the zombies threw the player off (`last.doomed`). While an enemy clings to the player the launcher stays down, and comes up once the enemy is off (`hand_free`).
+- **Never a moment that comes too late** (`time_left`, `plans`): in a fall that is soon over (the short fall with friends, a fall with no window left) the moment comes sooner, and none comes once the ledge is further than `ROPE`. The last fall doesn't end while the claw flies.
 - **What the hook does** (`fires`, `step`, `arrives`): the claw bites the ledge the player fell from, the rope stops the fall and yanks the player up along the wall. From the edge on the way is `goes_over_enemies`, only `higher`.
 - **Order of calls:** `fall` in `edge.gd` asks the hook before `last.gd`, so the hook also works in the short fall with friends.
-- **On the roof** the key only says what the hook is for (`keys` in `kit.gd`).
+- **On the display** (`paint_side` in `hud.gd`) a smaller tag with F, a little above the pockets, dim until the player falls.
 
 ## Sound
 

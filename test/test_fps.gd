@@ -4411,8 +4411,9 @@ func two_ways(a, p) -> void:
 				a.cash = 0
 				var free: int = stands.kit.price()
 				stands.kit.use()
-				check(lamps == 0 and free == 0 and "" in p.kit.have and p.kit.have != ["", ""] and stands.kit.price() > 0, "BLACKOUT: no lamps, and one thing for your pockets is free")
+				check(lamps == 0 and free == 0 and (p.hook.has if stands.kit.item == "hook" else "" in p.kit.have and p.kit.have != ["", ""]) and stands.kit.price() > 0, "BLACKOUT: no lamps, and the thing on the plinth is free")
 				p.kit.have.assign(["", ""])
+				p.hook.has = false
 			"infested":
 				stands.soda.item = "skull"
 				check(kinds.get("host", 0) > 14 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])

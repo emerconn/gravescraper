@@ -595,16 +595,16 @@ func key_width(what: String, size: int) -> float:
 	return maxf(plain.get_string_size(Keys.cap(what), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 14, size + 10)
 
 # A key, knocked out of bone: the player's own key for what the game calls F, SPACE and so on (keys.gd). Returns the key's width.
-func key(at: Vector2, what: String, size := 17) -> float:
+func key(at: Vector2, what: String, size := 17, seen := 1.0) -> float:
 	var width := key_width(what, size)
 	var high := size + 9.0
 	var off := hash(what) % 3 - 1.0
 	var shape := func(grow: float, down: float) -> PackedVector2Array:
 		return PackedVector2Array([at + Vector2(1 - grow, off - grow + down), at + Vector2(width + grow, -grow + down), at + Vector2(width - 1 + grow, high + off + grow + down), at + Vector2(-grow, high - 1 + grow + down)])
-	ink.draw_colored_polygon(shape.call(1.5, 2.5), Color("1a0f0c"))
-	ink.draw_colored_polygon(shape.call(0.0, 2.0), Color("8a1712"))
-	ink.draw_colored_polygon(shape.call(0.0, 0.0), Color("dcd0b2"))
-	text(at + Vector2(width / 2, high - 6), Keys.cap(what), size, WRITING, 0, plain, 0)
+	ink.draw_colored_polygon(shape.call(1.5, 2.5), Color(Color("1a0f0c"), seen * seen))
+	ink.draw_colored_polygon(shape.call(0.0, 2.0), Color(Color("8a1712"), seen * seen))
+	ink.draw_colored_polygon(shape.call(0.0, 0.0), Color(Color("dcd0b2"), seen))
+	text(at + Vector2(width / 2, high - 6), Keys.cap(what), size, Color(WRITING, seen), 0, plain, 0)
 	return width
 
 # Nothing to read while the helicopter brings the player to the roof.
@@ -1072,6 +1072,8 @@ func paint_side() -> void:
 	if seen > 0:
 		for row: Array in carried():
 			at.y -= label(at, row[0], row[1], row[2], seen, low and row[3])
+		if p.hook.has: # a smaller tag a little apart, not a pocket: F, and only in a fall (hook.gd)
+			at.y -= 6 + label(at - Vector2(0, 6), "F", Shop.Kit.ALL.hook.name, Color(Shop.Kit.ALL.hook.color), seen * (1.0 if p.edge.how == "falls" else 0.5), p.hook.can(), 14)
 	at.x = ink.size.x - 16
 	if seen > 0 and at.y < under:
 		signs.takes("side", Rect2(at.x - 200, at.y, 216, under - at.y))
@@ -1111,13 +1113,13 @@ func paint_levers() -> void:
 		text(at + Vector2(-8, -16) + Vector2(randf_range(-2, 2), randf_range(-2, 2)), "THE COFFIN IS GOING UP", 48, AMBER if fmod(time, 0.24) < 0.12 else Color("ff2a1c"), 1)
 
 # A small tag with a key on the paper, whose right lower corner is there. Returns the tag's height.
-func label(at: Vector2, which: String, what: String, color: Color, seen: float, urgent: bool) -> float:
-	var wide := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + key_width(which, 14) + 30
+func label(at: Vector2, which: String, what: String, color: Color, seen: float, urgent: bool, size := 17) -> float:
+	var wide := plain.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + key_width(which, 14) + 30
 	var shakes := sin(time * 31) * 2.5 if urgent else 0.0
 	ink.draw_set_transform(at + Vector2(shakes, 0), sin(time * 1.3 + at.y) * 0.012 - 0.02)
 	paper(Rect2(-wide, -29, wide, 28), Color(PAPER.lerp(color, 0.16) if not urgent else Color("e0523a"), seen), hash(what))
-	key(Vector2(-wide + 9, -26), which, 14)
-	text(Vector2(-14, -9), what, 17, Color(WRITING, seen), 1, plain, 0)
+	key(Vector2(-wide + 9, -26), which, 14, seen)
+	text(Vector2(-14, -9), what, size, Color(WRITING, seen), 1, plain, 0)
 	ink.draw_set_transform(Vector2.ZERO)
 	return 35.0
 

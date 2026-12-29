@@ -53,7 +53,7 @@ To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at 
 - **How the fall works** (`falls_from`, called by `lets_go` in `edge.gd`): `edge.how` stays "falls", so the player's eyes, arms and legs still hang from `edge.eyes`, and `me.position` waits on the roof.
 - **A zombie that stood over the player** comes along and clings to the player (`bring_along`). As long as the zombie clings the player's hand can't reach the wall: V, or go into the wall with the zombie (`scrapes_off`).
 - **The wall** (`facade.gd`, `STOREYS`, `DARK`) is built two storeys a frame: the first storeys dark, then windows with rooms that glow without lamps, because a lamp in each would be far too many. The wall follows the plan of the floor the player fell from, like the tower.
-- **Getting in** (`brakes`, `SLOW`, `comes_in`): W goes to the wall, holding F drags the player's glove down the wall. Slow enough beside a window and the player is in, boots first, and the player's eyes shut before the player is really somewhere else.
+- **Getting in** (`brakes`, `SLOW`, `comes_in`): W goes to the wall, holding F drags the player's glove down the wall (with a zipline hook F is the hook's for the half second in which the claw glints, see [edge](edge.md)). Slow enough beside a window and the player is in, boots first, and the player's eyes shut before the player is really somewhere else.
 - **Do nothing,** and the fall goes on without a cut into the player's grave (`plunged` in `grave.gd`).
 - **A hole in the middle of a floor** (`is_hole`) has no wall: the player lands on the floor below.
 
