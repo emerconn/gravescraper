@@ -4,7 +4,7 @@ extends "res://test/test_fps.gd"
 
 const Ride := preload("res://game/ride.gd")
 const KEYS := ["forward", "back", "left", "right", "shoot", "jump", "dodge", "use", "melee"]
-const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "dead_brute", "in_the_middle", "real_floors", "storm", "costs"]
+const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "dead_brute", "in_the_middle", "real_floors", "walkways", "storm", "costs"]
 
 func _initialize() -> void:
 	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else PARTS:
@@ -364,6 +364,38 @@ func real_floors() -> void:
 				ends = true
 				break
 		check(ends, "floor %d: and the player is off" % n)
+		a.free()
+
+# Up on the walkways of a rig, and down below: the brute runs along the steel, and the ride ends there as well.
+func walkways() -> void:
+	for level: int in [1, -1]:
+		var a: Node3D = await new_game()
+		var p = a.player
+		a.go_to_floor(3)
+		await frames(40)
+		a.timer = INF
+		p.god = true
+		clear(a)
+		a.alive = 50
+		var decks: Array = a.rig.rig.decks.keys().filter(func(c: Vector3i) -> bool: return c.y == level)
+		var c: Vector3i = decks[decks.size() / 2]
+		p.position = a.cell_center(c.x, c.z) + Vector3.UP * (a.floor_y(3) + level * a.Rig.HIGH + 0.1)
+		await frames(20)
+		var b = dummy(a, p.position, "brute")
+		Ride.new(p, b)
+		var steps := 0
+		var far := 0.0
+		var was: Vector3 = b.position
+		var lowest := 99.0
+		while on(p) and steps < 60 * 50:
+			await physics_frame
+			steps += 1
+			if on(p) and is_instance_valid(b):
+				far += b.position.distance_to(was)
+				was = b.position
+				lowest = minf(lowest, b.position.y - a.floor_y(3))
+		check(not on(p) and steps > 60, "level %d: the ride ends after %d s and %d m, never lower than %.1f m" % [level, steps / 60, far, lowest])
+		check(await stands(p, 900) or p.edge.how != "" or p.last.how != "", "level %d: and the player is off" % level)
 		a.free()
 
 # Many rides with random keys, and something random in the middle of each ride. Afterwards nobody holds anybody, and the player is somewhere the game knows.

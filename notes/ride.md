@@ -30,7 +30,7 @@ To try: `saddle` in the console, then F.
 
 - **Walls and doorways break** (`bursts`) as for the iron coffin, a whole cell at a time, and cost the brute health and the player grip. Walls that carry the stairs or the stands stay (`may_fall`), and there the brute turns.
 - **The fence stays** in the brute's way: only `tips_over` takes a brute over the edge, so no brute ever falls by accident with the player.
-- **A brute in the brute's right mind turns before the edge** (`WARY`), unless the player drives the brute on or pulls there. After `LASTS` seconds the brute has had enough (`goes_mad`), runs for the nearest edge, and listens to the ears no more than a little.
+- **A brute in the brute's right mind turns before the edge** (`WARY`), unless the player drives the brute on or pulls there. After `LASTS` seconds the brute has had enough (`goes_mad`), runs for the nearest edge, and listens to the ears no more than a little. After `RAVES` more seconds the player flies in any case: on a walkway no edge is in reach, and a player with `god` rode there for ever.
 - **Enemies in the way die** (`tramples`), one a step, because a body that goes limp is a lot of work. The bodies fly to the side: straight ahead the player rode blind in a cloud of blood.
 
 ## The grip

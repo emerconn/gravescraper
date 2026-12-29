@@ -19,6 +19,7 @@ const CLIMBS := 0.62 # seconds until the player sits
 const PACE := {slow = 3.6, runs = 5.4, fast = 8.4, gains = 6.5} # metres a second, and how many more each second
 const TURNS := {most = 1.7, tight = 2.3, gains = 5.5, slides = 13.0} # radians a second, and that many more each second: 300 kilos turn late. slides: how hard the feet push the brute into the new direction
 const LASTS := 21.0 # seconds until the brute has had enough, and runs for the edge
+const RAVES := 9.0 # and seconds after that until the player flies in any case: up on a walkway there is no edge to run at
 const HOLDS := 24.0 # seconds the ear lasts when nothing pulls at the ear
 const COSTS := {fast = 0.028, scrape = 0.09, buck = 0.055, wall = 0.05, bump = 0.09, fist = 0.3, mad = 0.03} # of the grip. fast, scrape and mad: for each second
 const DUCKED := 0.13 # of the grip back: the fist went over the player's head, and the brute hit the brute's own skull
@@ -320,7 +321,8 @@ func carries(delta: float) -> void:
 		hangs_over(delta)
 	else:
 		listens(delta)
-		runs(delta)
+		if not over:
+			runs(delta)
 	if over:
 		return
 	beast.kick = going * 1.15 + Vector3.UP * 0.6 # should a shot kill the brute now, the brute goes down the way the brute was running
@@ -364,6 +366,9 @@ func listens(delta: float) -> void:
 		return
 	if not mad and t > LASTS:
 		goes_mad()
+	elif t > LASTS + RAVES:
+		thrown()
+		return
 	loses(costs * delta)
 
 # The ear tears. The last strand, and the player flies.
