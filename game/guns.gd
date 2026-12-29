@@ -8,7 +8,7 @@ extends RefCounted
 #       shove (radius that gets knocked too), ricochet, blast (radius of explosive bullets), pop (radius of
 #       exploding heads), nail (slows, and pins to walls), fuse (nails explode), ramp (fires faster when held),
 #       fade (full damage up to here, from here on only this share of the damage), heat (per shot, instead of reloading), walk and run (speed while shooting and always),
-#       heavy (one slug pushes like a whole load), volley (this many arrows at once, each arrow uses ammo, with a chain between the outer arrows: chain.gd)
+#       wall (how much harder on walls than the bullet's damage says: holes.gd), heavy (one slug pushes like a whole load), volley (this many arrows at once, each arrow uses ammo, with a chain between the outer arrows: chain.gd)
 # weight: in kilos. How far the gun lags and swings in the player's hands, and how long the player takes to get going with the gun.
 
 const Arena := preload("res://game/arena.gd")
@@ -29,10 +29,10 @@ const ALL := {
 	pistol = {
 		shells = true, weight = 1.0, name = "PISTOL", floor = 0, price = 200, damage = 35, delay = 0.2, mag = 8, reserve = 96, reload = 1.4, glow = "38d6ff",
 		muzzle = -0.36,
-		pap = {name = "LAST RITES", what = "a pair, and bullets explode", damage = 70, delay = 0.14, mag = 20, reserve = 200, blast = 2.2, dual = true, weight = 2.2},
+		pap = {name = "LAST RITES", what = "a pair, and bullets explode", damage = 70, delay = 0.14, mag = 20, reserve = 200, blast = 2.2, wall = 1.4, dual = true, weight = 2.2},
 	},
 	sawed_off = {
-		weight = 2.6, name = "SAWED-OFF", what = "strong up close, weak far away", floor = 2, price = 500, damage = 26, pellets = 10, spread = 0.11, choke = 0.3, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, fade = [5.0, 16.0, 0.08], glow = "ff9a40",
+		weight = 2.6, name = "SAWED-OFF", what = "strong up close, weak far away", floor = 2, price = 500, damage = 26, pellets = 10, spread = 0.11, choke = 0.3, delay = 0.45, mag = 2, reserve = 48, reload = 2.2, knock = 15.0, wall = 3.4, fade = [5.0, 16.0, 0.08], glow = "ff9a40",
 		muzzle = -0.5,
 		pap = {name = "EVICTION NOTICE", what = "throws nearby enemies too", damage = 54, pellets = 14, mag = 4, reserve = 80, knock = 24.0, shove = 4.0},
 	},

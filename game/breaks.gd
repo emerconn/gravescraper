@@ -9,6 +9,8 @@ const Bits := preload("res://game/bits.gd")
 const Rites := preload("res://game/rites.gd")
 const Chain := preload("res://game/chain.gd")
 
+const BULLETS := ["meat", "masonry", "airburst"] # explosions of single bullets, by the sounds of the explosions. A bullet takes a few blocks out of a wall (`bullet` in holes.gd), and no more than that
+
 var arena: Arena
 
 func _init(from: Arena) -> void:
@@ -102,7 +104,8 @@ func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.positi
 
 # Fireball, flash, sparks, smoke, a scorch mark and a shake.
 func show_blast(at: Vector3, reach: float, sound: String) -> void:
-	arena.holes.hits(at, reach * 0.45)
+	if sound not in BULLETS:
+		arena.holes.hits(at, reach * 0.45)
 	arena.holes.tears(at, reach)
 	arena.blaze.heat(at, reach * 0.9, 0.45 if reach > 3 else 0.12)
 	arena.horde.blast(at, reach)

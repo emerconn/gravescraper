@@ -1,12 +1,13 @@
 extends "res://test/test_fps.gd"
 # "holes": walls that break block by block (holes.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_holes.gd -- holes
+# "-- table" is no suite: how much every gun takes out of a wall, for each shot and until the wall comes down. Look at the table after changing a gun.
 
 const Floors := preload("res://game/floors.gd")
 const Wreck := preload("res://game/wreck.gd")
 
 func _initialize() -> void:
-	await holes()
+	await call("table" if "table" in OS.get_cmdline_user_args() else "holes")
 	finish()
 
 # Not every floor has walls that stand free, or crates: the first tower that has both.
@@ -132,6 +133,10 @@ func holes() -> void:
 		h.was = a.Memory.unpack(kept)
 		await frames(5)
 		check(a.map[stands[1]] == "." and h.gone.get(stands[0], PackedByteArray()) == had, "and the same holes come back, on another machine or when the player comes back")
+	# Small bullets need long, a shotgun up close doesn't
+	for how: Array in [["pistol", 0, 120, 400], ["pistol", 1, 60, 200], ["pistol", 2, 45, 150], ["sawed_off", 0, 4, 16], ["tesla", 1, 2, 14]]:
+		var many: Array = await shoots_down(a, a.Guns.make(how[0], how[1]), 400)
+		check(many[1] >= how[2] and many[1] <= how[3], "a wall stands %d shots of %s %d (%d to %d)" % [many[1], how[0], how[1], how[2], how[3]])
 	await crawls(a)
 	# A big blast tears a cell out of the floor, but only where everybody still gets past
 	var opened := 0
@@ -225,3 +230,102 @@ func comes(a, kind: String, at: Vector3):
 	var e = dummy(a, at, kind)
 	e.speed = e.KINDS[kind].speed
 	return e
+
+# --- How long a wall stands ---
+
+# A wall with open floor on the left and on the right, whole again, and the player three metres in front of the wall.
+func fresh_wall(a) -> Vector2i:
+	a.go_to_floor(1)
+	await frames(30)
+	while not a.level.has_meta("dressed"):
+		await frames(1)
+	clear(a)
+	a.timer = INF
+	var h = a.holes
+	var cells: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and h.may_fall(c) and [1, 2].all(func(k: int) -> bool: return a.map.get(c + Vector2i.LEFT * k) in [".", "S"]))
+	var c: Vector2i = cells[0]
+	a.player.position = a.cell_center(c.x, c.y) + Vector3(-4, a.level.global_position.y, 0)
+	a.player.velocity = Vector3.ZERO
+	return c
+
+# Shoots at what is left of the lower two metres until the wall comes down, like a player who wants to get through. Returns [blocks for each of the first five shots, shots until the wall is down].
+func shoots_down(a, g: Dictionary, most := 700) -> Array:
+	var c: Vector2i = await fresh_wall(a)
+	var p = a.player
+	var h = a.holes
+	p.guns.assign([g])
+	p.loadout.equip(0)
+	await frames(3)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 3
+	var stand: Vector3 = p.position
+	var corner: Vector3 = Vector3(c.x, 0, c.y) * a.CELL + Vector3.UP * a.level.global_position.y
+	var first := 0
+	var shots := 0
+	var missed := 0
+	while a.map[c] == "#" and shots < most:
+		var left := []
+		for k in 64:
+			var lump := Vector3i(k & 3, k >> 2 & 3, k >> 4)
+			if h.lumps.get(c, h.whole(c))[h.index(lump)] > 3: # what a bullet meets
+				left.append(corner + (Vector3(lump) + Vector3.ONE / 2) * 0.5)
+		p.position = stand # a big gun pushes the player back
+		p.velocity = Vector3.ZERO
+		p.drift = Vector3.ZERO
+		p.aim = 0.0 # from the hip: with the sights up a shot goes where the gun still points after the last kick, and guns that kick hard miss the wall
+		for k in 30: # a lump that a bullet reaches from here
+			if not left:
+				break
+			var at: Vector3 = left.pop_at(dice.randi() % left.size())
+			var hit: Dictionary = a.ray(p.camera.global_position, at, a.WORLD)
+			if hit and a.cell_of(hit.position + (at - hit.position).normalized() * 0.04) == c:
+				aim(p, at)
+				break
+		p.camera.force_update_transform()
+		var ends: Dictionary = p.shots.trace(p.aim_way(), 0)
+		if a.cell_of(ends.end + p.aim_way() * 0.04) != c:
+			missed += 1
+		g.ammo = maxi(g.stats.mag, 1) - shots % maxi(g.stats.mag, 1)
+		p.cooldown = 0
+		p.shots.shoot(g)
+		shots += 1
+		if shots == 5:
+			await frames(1)
+			first = h.gone[c].count(1) if c in h.gone else 0
+		await frames(3 if g.stats.get("mode", "bullet") == "bullet" and not g.stats.has("nail") else 25)
+	if missed > shots / 10:
+		print("     %d of %d shots didn't go into the wall" % [missed, shots])
+	return [first / 5.0 if shots >= 5 else -1.0, shots if a.map[c] != "#" else -1]
+
+func table() -> void:
+	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.tower_seed = tower()
+	root.add_child(a)
+	while not a.loaded:
+		await process_frame
+	a.player.god = true
+	a.need_mouse = false
+	var only: PackedStringArray = OS.get_cmdline_user_args().slice(1)
+	print("ROW | gun | damage | blocks a shot | blocks a second | shots until the wall is down | seconds, with reloading | rounds the gun has")
+	for id: String in a.Guns.ALL:
+		if only and id not in only:
+			continue
+		for fit: String in [""] + ["switch", "slug", "dragon", "cursed", "fanning", "pillow", "dynamite", "jar", "stone"].filter(func(f: String) -> bool: return a.Guns.FITS[f].gun == id):
+			for level in 3 if not fit else 2:
+				var g: Dictionary = a.Guns.make(id, level, fit)
+				var s: Dictionary = g.stats
+				var many: Array = await shoots_down(a, g, 700 if s.get("mode", "bullet") == "bullet" else 40)
+				var delay: float = s.get("fan", s.delay) * (0.5 if s.has("ramp") else 1.0)
+				var secs: float = many[1] * delay + ceili(float(many[1]) / maxi(s.mag, 1) - 1) * s.reload
+				print("ROW | %s%s %d | %d%s%s | %s | %s | %s | %s | %d" % [id, " " + fit if fit else "", level, s.damage, " x %d" % s.pellets if s.has("pellets") else "", ", blast %.1f" % s.blast if s.has("blast") else "",
+					"%.1f" % many[0] if many[0] >= 0 else "-", "%.0f" % (many[0] / delay) if many[0] >= 0 else "-", many[1] if many[1] > 0 else "stands", "%.1f" % secs if many[1] > 0 else "-", s.mag + s.reserve])
+	for blast: Array in [["blast 1.2", 1.2], ["blast 2.5", 2.5], ["grenade, 3.5", 3.5], ["dynamite 4.4", 4.4], ["blast 6", 6.0]]:
+		var c: Vector2i = await fresh_wall(a)
+		var many := 0
+		while a.map[c] == "#" and many < 60:
+			a.explode(a.cell_center(c.x, c.y) + Vector3(-1.05, a.level.global_position.y + 0.9, [0.0, 0.6, -0.6][many % 3]), blast[1])
+			many += 1
+			await frames(6)
+		print("ROW | %s | | | | %s" % [blast[0], many if a.map[c] != "#" else "stands"])
+	a.queue_free()
+	await frames(3)

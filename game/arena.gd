@@ -346,9 +346,9 @@ func _exit_tree() -> void:
 	Guns.built.clear()
 
 # A shot of a machine ends in a wall: the shot does what a shot from the player's hands does. chain: whether the shot may also wear down a chain of the crane.
-# Only what the player aims may do that, or a stray shot of a drone drops a corner of the floor.
-func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false) -> void:
-	holes.shot(shot.end + dir * 0.04, clampf(sqrt(damage) * 0.03, 0.15, 0.55), dir)
+# Only what the player aims may do that, or a stray shot of a drone drops a corner of the floor. wall: how much harder than a gun's bullet the shot is on walls.
+func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false, wall := 1.0) -> void:
+	holes.bullet(shot.end + dir * 0.04, Holes.bite(damage) * wall, dir)
 	if shell:
 		shell.shot(shot, {damage = damage}, dir)
 	if crane and chain:

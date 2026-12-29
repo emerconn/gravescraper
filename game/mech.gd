@@ -1181,7 +1181,7 @@ func fire() -> void:
 	blaze.go()
 	Fire.smokes(arena, "minigun", 0, Color.WHITE, tip, dir)
 	if shot.wall:
-		arena.hits_wall(shot, hurts, dir, true)
+		arena.hits_wall(shot, hurts, dir, true, 2.0)
 		arena.burst(shot.end, Color("ffc060"), 7)
 		var chips = arena.burst(shot.end, Color("4a453e"), 5, 0.07)
 		chips.direction = shot.normal

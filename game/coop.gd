@@ -1204,8 +1204,11 @@ func hear_smash(v: Array) -> void:
 
 # A friend's shot met a wall.
 func hear_hole(v: Array) -> void:
-	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3]) and v[0] == arena.wave:
-		arena.holes.hits(v[1], clampf(v[2], 0, 1), v[3].limit_length(1))
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3, TYPE_INT]) and v[0] == arena.wave:
+		if v[4] > 0:
+			arena.holes.picks(v[1], mini(v[4], 60), v[3].limit_length(1))
+		else:
+			arena.holes.hits(v[1], clampf(v[2], 0, 1.4), v[3].limit_length(1))
 
 # A friend's fire touches something.
 func hear_heat(v: Array) -> void:

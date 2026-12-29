@@ -891,6 +891,7 @@ func fly_stones(delta: float) -> void:
 func break_stone(hit: Dictionary, way: Vector3, hurts: int) -> void:
 	var at: Vector3 = hit.position + hit.normal * 0.3
 	arena.blast(at, 3.6, hurts / 2, false)
+	arena.holes.shot(hit.position, 1.0, way)
 	sound("granite", at)
 	arena.mark(hit.position + hit.normal * 0.02, hit.normal, 1.5, Arena.SOOT, 1)
 	rubble(arena, at, way.bounce(hit.normal))

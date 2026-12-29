@@ -22,11 +22,14 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **Smaller holes never change a path**, so no enemy gets stuck: enemies walk by the map, but see and strike through holes. The map only changes when a whole cell falls.
 - **Never use `TIME` in the two shaders for holes**, and draw as little as possible with a shader that writes `DEPTH`. The reasons are in [speed](speed.md). `with_holes` (`paint.gd`) replaces every `TIME` with `now`, which only moves while something burns.
 - **After a change to the blocks call `shows_soon`**, and `shows` for a cell that falls: the pictures go to the graphics chip once per step, and lamps draw shadows again only when something has moved.
-- **Tell friends**: a shot goes through `shot`, which tells the friends. `hits` only does the work, for what each game works out alone.
+- **Tell friends**: a bullet goes through `bullet`, a fist or a body through `shot`, and both tell the friends. `hits` and `picks` only do the work, for what each game works out alone.
 
 ## Blocks
 
 - **A cell of wall** is 8 x 16 x 8 blocks of a quarter of a metre (`N`, `SIZE`). `hits(where, how far, which way)` takes blocks out. `gone` has a byte for each block, and nothing is kept for a cell nobody has hit.
+- **A bullet takes a counted number of blocks** (`bite`, `bullet`, `picks`), the blocks nearest to the hit: one for a pistol, more with the root of the damage. `wall` in `guns.gd` makes a gun harder on walls. What is left over of a block counts for the next bullet (`owed`), and every bullet raises chips and dust. Never go by a radius: bullets that met a lump without a front half took nothing, and 700 shots of a sawed-off left the wall standing.
+- **A bullet that explodes takes no more than a bullet** (`BULLETS` in `breaks.gd`). Before, the explosion of each bullet of the packed pistol tore out a metre, and a wall fell after three shots (issue 62).
+- **How long does a wall stand?** `test_holes.gd -- table pistol smg` prints that for each gun and level. Aim: a packed pistol 100 shots, a sawed-off up close 9, a grenade 1.
 - **The picture of the blocks** (`blocks`, `plan`): red for gone, green for burnt. There is room for `SLOTS` broken cells on a floor; a wall beyond that doesn't lose blocks.
 
 ## Look

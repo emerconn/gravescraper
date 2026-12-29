@@ -37,6 +37,9 @@ var wider := {} # cells where that box has grown since the last `shows`
 var drawn := {} # material: {copies, look, all: [transform, colour, cell]}. And under null what the player sees in all the holes
 var insides := {} # cell: which places the cell has under null
 var late := false # there's something new to show at the end of this frame
+var owed := 0.0 # what bullets have left over of a block. A small bullet takes a block only now and then
+var dusty := 0 # bullets that raised dust in this step, and
+var dusty_at := 0 # which step that is
 var holder: Node3D
 
 func _init(from: Node3D) -> void:
@@ -112,6 +115,61 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 		shows_soon()
 	return out
 
+# A bullet takes the blocks nearest to the place that the bullet hit, so many and no more. A bullet that meets a lump without a front half still finds a block that way.
+func picks(at: Vector3, most: int, way := Vector3.ZERO) -> int:
+	if not is_instance_valid(arena.level):
+		return 0
+	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
+	var cells: Array[Vector2i] = []
+	var found := PackedVector2Array() # how far, and which block
+	for far: float in [0.32, 0.65]: # mostly there are enough blocks close by
+		cells.clear()
+		found.clear()
+		var low: Vector2i = arena.cell_of(here - Vector3(far, 0, far))
+		var high: Vector2i = arena.cell_of(here + Vector3(far, 0, far))
+		for x in range(low.x, high.x + 1):
+			for z in range(low.y, high.y + 1):
+				if arena.map.get(Vector2i(x, z)) in ["#", "c"]:
+					cells.append(Vector2i(x, z))
+					lists(cells, here, far, found)
+		if found.size() >= most:
+			break
+	found.sort()
+	var out := 0
+	for k in mini(most, found.size()):
+		var i := int(found[k].y)
+		var cell := cells[i >> 10]
+		if cell not in gone and not opens(cell):
+			continue
+		breaks_out(cell, i & 1023)
+		unsettled[cell] = way
+		out += 1
+	if out:
+		shows_soon()
+	return out
+
+# The blocks of the last cell that are still there and near enough.
+func lists(cells: Array[Vector2i], here: Vector3, far: float, found: PackedVector2Array) -> void:
+	var cell := cells[-1]
+	var corner: Vector3 = Vector3(cell.x, 0, cell.y) * Arena.CELL
+	var from := Vector3i(((here - corner - Vector3.ONE * far) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+	var to := Vector3i(((here - corner + Vector3.ONE * far) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+	var high := top(cell)
+	var been: PackedByteArray = gone.get(cell, PackedByteArray())
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			for z in range(from.z, to.z + 1):
+				var i := x + N.x * (y + N.y * z)
+				if y * SIZE >= high or been and been[i]:
+					continue
+				var off := (corner + (Vector3(x, y, z) + Vector3.ONE / 2) * SIZE).distance_to(here)
+				if off < far + SIZE / 2:
+					found.append(Vector2(off * (0.8 + 0.4 * rough(cell, Vector3i(x, y, z))), (cells.size() - 1 << 10) + i))
+
+# Between 0 and 1, the same for a block on every machine, so that no hole is round.
+static func rough(cell: Vector2i, block: Vector3i) -> float:
+	return float(hash(block + Vector3i(cell.x, 0, cell.y) * 16) & 255) / 255.0
+
 func carves(cell: Vector2i, here: Vector3, big: float) -> int:
 	var corner: Vector3 = Vector3(cell.x, 0, cell.y) * Arena.CELL
 	var from := Vector3i(((here - corner - Vector3.ONE * big * 1.2) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
@@ -122,8 +180,7 @@ func carves(cell: Vector2i, here: Vector3, big: float) -> int:
 			for z in range(from.z, to.z + 1):
 				var block := Vector3i(x, y, z)
 				var far := (corner + (Vector3(block) + Vector3.ONE / 2) * SIZE).distance_to(here)
-				var rough := float(hash(block + Vector3i(cell.x, 0, cell.y) * 16) & 255) / 255.0
-				if far > big * (0.75 + 0.45 * rough) and far > SIZE * 0.72:
+				if far > big * (0.75 + 0.45 * rough(cell, block)) and far > SIZE * 0.72:
 					continue
 				if y * SIZE >= top(cell):
 					continue
@@ -132,10 +189,13 @@ func carves(cell: Vector2i, here: Vector3, big: float) -> int:
 					if not opens(cell):
 						return 0
 				if not gone[cell][i]:
-					takes(cell, i)
-					lumps[cell][lump_of(block)] -= 1
+					breaks_out(cell, i)
 					out += 1
 	return out
+
+func breaks_out(cell: Vector2i, i: int) -> void:
+	takes(cell, i)
+	lumps[cell][lump_of(Vector3i(i % N.x, i / N.x % N.y, i / (N.x * N.y)))] -= 1
 
 func takes(cell: Vector2i, i: int) -> void:
 	gone[cell][i] = 1
@@ -558,11 +618,57 @@ func lump(cell: Vector2i, at: Vector3, big: float, way: Vector3) -> void:
 
 # --- Friends, and floors the player comes back to ---
 
-# A shot meets a wall or a crate.
+# Something heavy meets a wall or a crate: a fist, a body, a slug of lightning. big: how far the hole reaches.
 func shot(at: Vector3, big: float, way: Vector3) -> void:
 	arena.blaze.knocks(at)
 	if hits(at, big, way) and arena.coop and not arena.quiet:
-		arena.coop.net.tell("hole", [arena.wave, at, big, way])
+		arena.coop.net.tell("hole", [arena.wave, at, big, way, 0])
+
+# How many blocks a bullet takes out of a wall that hurts an enemy so much. A pistol's bullet takes one, and a wall comes down after some 230 blocks.
+static func bite(damage: float) -> float:
+	return sqrt(damage / 35.0)
+
+# A bullet meets a wall or a crate, and takes so many blocks. Every bullet raises dust and chips, also a bullet that leaves all blocks in place.
+func bullet(at: Vector3, much: float, way: Vector3) -> void:
+	arena.blaze.knocks(at)
+	var cell: Vector2i = arena.cell_of(at)
+	if arena.map.get(cell) not in ["#", "c"]:
+		return
+	owed += much
+	var most := int(owed)
+	owed -= most
+	var out := picks(at, most, way) if most else 0
+	if out and arena.coop and not arena.quiet:
+		arena.coop.net.tell("hole", [arena.wave, at, 0.0, way, most])
+	chips(cell, at, way, out)
+
+# What flies out of the wall where a bullet hits.
+func chips(cell: Vector2i, at: Vector3, way: Vector3, out: int) -> void:
+	var now := Engine.get_physics_frames()
+	dusty = dusty + 1 if dusty_at == now else 1
+	dusty_at = now
+	if dusty > 4: # a shotgun has up to fourteen pellets
+		return
+	var boxes := boxes_of(cell)
+	var color: Color = (Arena.ink(boxes[0][2])[1] if boxes else Color("4d5049")) * arena.blaze.dark(cell)
+	for big: bool in [false, true]:
+		var bits: Arena.Bits.Burst = arena.burst(at - way * 0.12, (color * randf_range(0.7, 1.1)).clamp(), 3 + mini(out, 5) * 2 if big else 9, randf_range(0.09, 0.15) if big else 0.045)
+		bits.shine = 0.0
+		bits.direction = -way + Vector3.UP * 0.5
+		bits.spread = 48
+		bits.slowest = 0.8
+		bits.fastest = 5.5 if big else 7.5
+		bits.life = 1.2
+		bits.smallest = 0.4
+	var dust: Arena.Bits.Burst = arena.burst(at - way * 0.2, Color("8a8278").lerp(color, 0.4), 3 if out else 2, 0.26)
+	dust.smoke = true
+	dust.life = 0.9
+	dust.direction = -way
+	dust.spread = 40
+	dust.slowest = 0.4
+	dust.fastest = 2.6
+	dust.damping = 3.0
+	dust.gravity = 0.3
 
 # An explosion on the floor tears a cell of the floor out, if nobody needs that cell (wreck.gd).
 func tears(at: Vector3, reach: float) -> void:

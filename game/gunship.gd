@@ -314,7 +314,7 @@ func shoot(delta: float, good: bool) -> void:
 		p.shots.deal(hit, {damage = hurts}, dir, hurts)
 	arena.tracer(from, shot.end, Color("ffb050"), 0.07, 0.05)
 	if shot.wall:
-		arena.hits_wall(shot, 60, dir)
+		arena.hits_wall(shot, 60, dir, false, 2.0)
 		var dirt = arena.burst(shot.end, Color("6a665e"), 9, 0.1)
 		dirt.direction = shot.normal
 		dirt.spread = 35

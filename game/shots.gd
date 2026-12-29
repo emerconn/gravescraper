@@ -371,8 +371,7 @@ func bullets(s: Dictionary) -> void:
 		elif shot.wall:
 			arena.burst(shot.end, Color("ffc060"), 5)
 			me.one.chews(shot.end, shot.normal)
-			if not s.has("blast"):
-				arena.holes.shot(shot.end + dir * 0.04, clampf(sqrt(s.damage) * 0.03, 0.15, 0.55), dir)
+			arena.holes.bullet(shot.end + dir * 0.04, arena.Holes.bite(s.damage * Guns.at_range(s, me.camera.global_position.distance_to(shot.end))) * s.get("wall", 1.0), dir)
 			me.reach.shot_at(shot.end)
 			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
 				shot.what.get_meta("lamp").goes_out()
@@ -513,6 +512,10 @@ func lightning(s: Dictionary) -> void:
 		arena.hud.hit_marker(false)
 	if arena.crane and not done:
 		arena.crane.shot(shot.get("what"), shot.end, s.damage)
+	if shot.wall and not done: # lightning tears stone apart
+		arena.holes.shot(shot.end, minf(0.62 * pow(s.damage / 260.0, 0.3), 1.3), me.aim_way())
+		if arena.shell:
+			arena.shell.shot(shot, s, me.aim_way())
 	if s.has("sky"):
 		me.smith.strike_down(done[0].position if done else shot.end, s)
 	for e in arena.near(shot.end, 5, "bodies"): # the dead twitch
