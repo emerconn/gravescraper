@@ -17,6 +17,7 @@ const PANES := 0.06 # of a church window's light comes through the window's pict
 const SHOT := 6.0 # times the light of a shot, or nobody would notice the light: a shot lasts three steps
 const GIVES := 0.2 # how much of the light the floor and the walls give back
 const GLASS := 0.25 # how much of the sky comes in through the windows
+const LOOKS_UP := 13.0 # metres from the middle of the stairs: from there on the player looks up through the hole
 const CORNERS: Array[Vector2] = [Vector2.ZERO, Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 const PLANNED := """
 uniform sampler2D plan : filter_nearest; // red: a wall. green: something overhead. blue: a floor
@@ -125,6 +126,7 @@ var there := 0.0 # how much the picture counts: comes up slowly when the player 
 var walls := PackedInt64Array() # the cells that nobody sees through: a number for each row, a bit for each cell
 var looks := {} # cell: the cells that can be seen from there, laid out like the walls
 var eyed := [] # the cells around the player's eyes at the last look
+var overhead := [] # what the lamps upstairs were last set for
 var asked := false # another thread is working out more looks
 
 func _init(from: Node3D) -> void:
@@ -153,6 +155,9 @@ func moves_in(floor_number: int) -> void:
 	there = 0.0
 	due = 0.0
 	planned = null
+	overhead.clear()
+	eyed.clear()
+	all_shine() # the lamps upstairs were off until now
 	looks.clear()
 	walls = PackedInt64Array() # a new list, never the old list emptied: another thread may still be reading the old list (looks_from)
 	walls.resize(CELLS)
@@ -267,6 +272,23 @@ func hides(ground: float) -> void:
 				for i in some.size():
 					looks[some[i]] = all[i])
 
+# The floor that hangs over the player: the slab lies between that floor's lamps and everything the player sees, and still each lamp cost as much as a lamp down here (#58: a sixth of a
+# cleared floor). Only near the stairs the player looks up through the hole, and on the way up at everything.
+func hides_upstairs(ground: float) -> void:
+	var eyes: Camera3D = arena.get_viewport().get_camera_3d()
+	if not is_instance_valid(arena.next) or not eyes:
+		return
+	var hole := arena.by_stairs(0, -6) as Vector3
+	var climbs := eyes.global_position.y > ground + 2.4 or eyes.global_position.y < ground # or falls past the floor, and sees the lamps at the edge
+	var near := Vector2(eyes.global_position.x - hole.x, eyes.global_position.z - hole.z).length() < LOOKS_UP
+	var now := [climbs, near, lights.size(), arena.next.get_instance_id()]
+	if now == overhead:
+		return
+	overhead = now
+	for l: Variant in lights:
+		if is_instance_valid(l) and l.get_parent() == arena.next:
+			l.layers = int(climbs or near and Vector2(l.global_position.x - hole.x, l.global_position.z - hole.z).length() < (l.omni_range if l is OmniLight3D else l.spot_range))
+
 func meets(a: PackedInt64Array, b: PackedInt64Array, at: Vector2i, reach: float) -> bool:
 	var far := ceili(reach / Arena.CELL)
 	for y in range(maxi(at.y - far, 0), mini(at.y + far + 1, CELLS)):
@@ -327,6 +349,7 @@ func step(delta: float) -> void:
 		lights = lights.filter(is_instance_valid)
 		draws_plan()
 	hides(arena.floor_y(maxi(arena.wave, 1)))
+	hides_upstairs(arena.floor_y(maxi(arena.wave, 1)))
 	shines()
 	lit.blit_rect_multi(part, [picture], [spare], Color.WHITE, 0, fall)
 	picture.blit_rect_multi(part, [lit], [spare], Color.WHITE, 0, gather)

@@ -85,9 +85,17 @@ static func mesh_box(size: Vector3, mat: Material, at := Vector3.ZERO) -> MeshIn
 	m.mesh = box_mesh(size)
 	m.material_override = mat
 	m.position = at
-	if mat is Paint and mat.emission_energy_multiplier > 1.0 and mat.emission != Color.BLACK: # or a lamp would stand in the lamp's own light
+	if is_glowing(mat):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
+
+static func is_glowing(mat: Material) -> bool: # and throws no shadow, or a lamp would stand in the lamp's own light
+	return mat is Paint and mat.emission_energy_multiplier > 1.0 and mat.emission != Color.BLACK
+
+# For what turns or floats all the time, and whose shadow nobody would miss: in each frame in which something moves, every lamp in reach draws all shadows anew (#58).
+static func shadeless(root: Node) -> void:
+	for m: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # Something solid. No material makes the box invisible.
 static func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer := WORLD) -> void:
@@ -185,6 +193,8 @@ static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
 	var instances := MultiMeshInstance3D.new()
 	instances.multimesh = copies
 	instances.material_override = mat
+	if is_glowing(mat):
+		instances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return instances
 
 # A shared material that takes the colour from each copy, and the colour that makes the shared material look like the given material.

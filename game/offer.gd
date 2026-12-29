@@ -14,6 +14,7 @@ const LONG := 1.12 # metres the offered gun is, a little more than the real leng
 const HOLDS := Vector3(0, 1.62, -0.3) # where, with the gun's side in front of the dead man
 const GIVES := 1.3 # seconds the dead man's hands stay up once the hands are empty
 const AWAY := 3.4 # metres from the player when the dead man comes up, at least
+const NEAR := 8.0 # metres from which on the dead man throws a shadow and the lantern swings: both make every lamp around draw all shadows anew
 const BESIDE := 1.7 # and from the way the player goes, so that the dead man isn't in the way
 
 var arena: Node3D
@@ -24,11 +25,13 @@ var head := {}
 var arms: Array = [] # Rest.Limb, left and right
 var lantern := Node3D.new() # over the dead man's head, on a separate gallows
 var lamp := OmniLight3D.new()
+var ground := Node3D.new() # the gallows, the earth and the candles, which stay as the dead man turns. The stand adds the ground (shop.gd)
 var t := 0.0
 var lifts := 0.0 # how far the dead man holds the gun out, 0 to 1
 var bows := 1.0 # how far the dead man's head hangs
 var rattle := 0.0
 var shrinks := 0.0 # seconds the dead man holds the gun back
+var shades := true
 var empty := -1.0 # seconds since the player took the gun
 var tips: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
@@ -94,11 +97,13 @@ func _init(from: Node3D, item: String) -> void:
 		arms.append(Rest.Limb.new([piece(look, "arm%d" % side), piece(look, "hand%d" % side)]))
 	gun = Guns.displayed(item, 0, LONG)
 	add_child(gun)
+	Arena.shadeless(gun)
 	tag = Node3D.new() # what the dead man wants for the gun
 	tag.add_child(Arena.mesh_box(Vector3(0.012, 0.16, 0.012), Arena.matte(Color("8a7a58")), Vector3(0, 0.17, 0)))
 	tag.add_child(Arena.mesh_box(Vector3(0.44, 0.2, 0.014), Arena.matte(Color("e2d6b0"))))
 	tag.add_child(Arena.mesh_box(Vector3(0.05, 0.05, 0.02), Arena.matte(Color("5a4a30")), Vector3(0, 0.07, 0)))
 	add_child(tag)
+	Arena.shadeless(tag)
 	for side: float in [1, -1]: # the player may come from behind the dead man
 		var price := Label3D.new()
 		price.text = "$%d" % Guns.ALL[item].price
@@ -119,10 +124,10 @@ func _init(from: Node3D, item: String) -> void:
 		lantern.add_child(Arena.mesh_box(b[0], Arena.matte(Color(b[2])), b[1]))
 	lantern.add_child(Arena.mesh_box(Vector3(0.17, 0.23, 0.17), Arena.glow(Color("ffc870"), 3.0), Vector3(0, -0.42, 0)))
 	add_child(lantern)
+	Arena.shadeless(lantern)
+	var still := []
 	var beam := func(from_here: Vector3, to_there: Vector3, thick: float) -> void:
-		var plank := Arena.mesh_box(Vector3(thick, thick, from_here.distance_to(to_there)), Arena.matte(Color("4a3524")), (from_here + to_there) / 2)
-		plank.basis = Basis.looking_at(to_there - from_here, Vector3.UP if absf((to_there - from_here).normalized().y) < 0.95 else Vector3.RIGHT)
-		add_child(plank)
+		still.append([Transform3D(Basis.looking_at(to_there - from_here, Vector3.UP if absf((to_there - from_here).normalized().y) < 0.95 else Vector3.RIGHT), (from_here + to_there) / 2), Vector3(thick, thick, from_here.distance_to(to_there)), Arena.matte(Color("4a3524"))])
 	beam.call(Vector3(0.85, 0, 0.5), Vector3(0.8, 2.98, 0.42), 0.13)
 	beam.call(Vector3(0.98, 2.92, 0.62), Vector3(-0.08, 2.9, -0.58), 0.1)
 	beam.call(Vector3(0.81, 2.35, 0.43), Vector3(0.42, 2.9, -0.02), 0.07)
@@ -131,15 +136,15 @@ func _init(from: Node3D, item: String) -> void:
 	for k in 22: # the ground the dead man came up through
 		var a := k * 2.399
 		var far := rng.randf_range(0.5, 0.85)
-		var clod := Arena.mesh_box(Vector3.ONE * rng.randf_range(0.1, 0.24), Arena.matte(Color(["3a2818", "261a10", "4a3420"][k % 3])), Vector3(cos(a) * far, 0.03, sin(a) * far + 0.1))
-		clod.rotation = Vector3(rng.randf(), rng.randf() * TAU, rng.randf())
-		add_child(clod)
+		var big := Vector3.ONE * rng.randf_range(0.1, 0.24)
+		still.append([Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())), Vector3(cos(a) * far, 0.03, sin(a) * far + 0.1)), big, Arena.matte(Color(["3a2818", "261a10", "4a3420"][k % 3]))])
 	for k in 6: # and the candles that burn around the dead man
 		var a := PI + (k - 2.5) * 0.42
 		var at := Vector3(sin(a) * 0.92, 0, cos(a) * 0.92)
 		var high := rng.randf_range(0.1, 0.26)
-		add_child(Arena.mesh_box(Vector3(0.075, high, 0.075), Arena.matte(Color("d8ccb0")), at + Vector3.UP * high / 2))
-		add_child(Arena.mesh_box(Vector3(0.04, 0.08, 0.04), Arena.glow(Color("ffb040"), 2.2), at + Vector3.UP * (high + 0.05)))
+		still.append([Transform3D(Basis(), at + Vector3.UP * high / 2), Vector3(0.075, high, 0.075), Arena.matte(Color("d8ccb0"))])
+		still.append([Transform3D(Basis(), at + Vector3.UP * (high + 0.05)), Vector3(0.04, 0.08, 0.04), Arena.glow(Color("ffb040"), 2.2)])
+	Arena.batch(ground, still)
 
 func piece(look: int, part: String) -> Dictionary:
 	var bone: Dictionary = Rest.scrap("walker", look, part)
@@ -154,6 +159,7 @@ func faces(at: Vector3) -> void:
 	var to: Vector3 = (at - global_position) * FLAT
 	if to.length() > 0.1:
 		global_rotation.y = atan2(-to.x, -to.z)
+		ground.rotation = rotation
 
 func _process(delta: float) -> void:
 	t += delta
@@ -168,7 +174,12 @@ func _process(delta: float) -> void:
 	lifts = lerpf(lifts, (1.0 if far < 6 else 0.55 + 0.2 * sin(t * 1.7)) * (1 - held_back), 1 - exp(-delta * 4))
 	bows = lerpf(bows, 0.1 if far < 7 and empty < 0 else 1.0, 1 - exp(-delta * 2.5))
 	lamp.light_energy = lerpf(lamp.light_energy, (5.0 if empty < 0 else 0.0) * (0.94 + 0.06 * sin(t * 23) * sin(t * 7)), 1 - exp(-delta * 3))
-	lantern.rotation = Vector3(0.1 * sin(t * 1.9), 0, 0.13 * sin(t * 1.5 + 1))
+	if far < NEAR:
+		lantern.rotation = Vector3(0.1 * sin(t * 1.9), 0, 0.13 * sin(t * 1.5 + 1))
+	if (far < NEAR) != shades:
+		shades = far < NEAR
+		for bone: Dictionary in body.map(func(b: Array) -> Dictionary: return b[0]) + [head] + arms[0].bones + arms[1].bones:
+			bone.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shades else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if empty < 0 and far < 7 and is_visible_in_tree() and absf(p.position.y - global_position.y) < 2.5:
 		var chest := global_position + Vector3.UP
 		var cycle := t * 2.1 + PI * 0.5

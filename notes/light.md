@@ -35,14 +35,16 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 - **What shines from the player's own eyes or gun** is in the group `bare` and throws no shadow: the player would never see the shadow (the user: no shadows from the player's own muzzle flash). A light with a separate `light_cull_mask` (`sheen`) throws none either.
 - **What glows never throws a shadow** (`mesh_box` in `boxes.gd`), or a lamp would stand in the lamp's own light.
 - **What shadows cost**: 1 to 1.5 ms of the chip and 0.5 ms of the main thread in a crowd. The engine draws a lamp's shadows again whenever anything moves within the lamp's reach, and each piece of a body is a separate draw, so the number of lamps near a crowd decides.
-- **All shadows share one picture** of 2,048 dots (`atlas_size` in `project.godot`): 4,096 costs more and looks the same.
+- **All shadows share one picture** with a fixed number of places (`atlas_size`, `atlas_quadrant_..._subdiv` in `project.godot`). When more lamps want a place than there are, the lamps push each other out in every frame and draw all shadows anew, even when nothing moves: 13,000 draws instead of 600 in the cleared club (#58). So the picture has 4,096 dots and 160 places. With the engine's 88 places a cleared floor had too few.
+- **Whatever moves all the time and throws a shadow** makes every lamp in reach draw all shadows in every frame. So what only floats, turns or glows throws none (`shadeless` in `boxes.gd`, and `drawn` for what glows), and what stands still never hangs on something that turns (the ground around the kneeling dead man in `offer.gd`). Setting the same place again counts as moving.
+- **To count**: `RenderingServer.viewport_get_render_info(view, VIEWPORT_RENDER_INFO_TYPE_SHADOW, ...DRAW_CALLS_IN_FRAME)`. Some hundred is quiet, thousands mean that something keeps the lamps busy.
 - **Tried, and too ugly**: shadows in two halves instead of six sides (`SHADOW_DUAL_PARABOLOID`) save 0.4 ms, but bend the edges of walls, and light leaks into black corners. Shadows that end at 8 m instead of 11 m save only 0.1 to 0.2 ms.
 
 ## What glows in the scenery
 
 - **Torches, candles, neon, grates, the dance floor** light the room (`shines` in `dressing.gd`). Of the same colour there is only one light within a few metres, because each light costs wherever the light reaches: 136 window lights took 3.7 ms, 32 take 1.
 - **The group `candles`** holds all small lights: `rush.gd` lets every small light go down with the lamps, `clings.gd` takes the light away with the wall or the ceiling, and there are none on a floor the player comes back to in the dark.
-- **Small lights fade out** from 20 m on (church windows from 13 m on), and the shadows of small lights from 7 m on (`shade` in `arena.gd`).
+- **Small lights fade out** from 20 m on (church windows from 13 m on), and the shadows of small lights from 4 m on (church windows from 7 m on, `shade` in `arena.gd`). Two small lights of different colours stand at least `APART` from each other. Both together gave the cleared club 30 to 50 more frames a second, and the pictures look the same.
 - **A church window** is a spotlight whose picture is the window's own panes (`picture`), so blocks of colour lie on the floor and slide over every zombie that walks through. There are eight kinds of windows (`stained`).
 
 ## Lamps that light nothing in sight (`hides` in bounce.gd)
@@ -50,6 +52,7 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 - **Indoors such a lamp isn't drawn**: in a church more than half of the lamps, which saves 0.7 ms of the chip and 0.8 ms of a frame in a fight. In the open nothing is saved, because nearly every lamp lights something in sight.
 - **How**: another thread works out for each cell with a lamp, and for the cells around the player's eyes, which cells can be seen from there (`looks_from`). A lamp is drawn if one cell is in both. In doubt a lamp is drawn: outdoors, above and below the floor, and once the roof is gone.
 - **When walls and doors change** (`due`): every 0.3 s, and at once when a door opens or a wall falls, or the player would look through the open door into a room without light. A wall counts as open once eight blocks of the wall are gone, so in a long fight that breaks half the building the gain gets small.
+- **The lamps upstairs** (`hides_upstairs`): the floor that hangs over the player lies between the lamps up there and everything the player sees, so the lamps up there are only drawn around the hole while the player is near the stairs (`LOOKS_UP`), and all of the lamps on the way up.
 - **After a death every lamp is drawn** (`all_shine`), because the player's eyes fly through the building.
 - **`hides` uses `layers`**, never `visible`, because light that bounces must still count lamps out of sight.
 - **Light without a shadow goes through walls** (candles, small lights far away) and counts wherever the light reaches. Without that rule light on a floor and a ceiling went missing around corners.

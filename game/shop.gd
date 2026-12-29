@@ -150,6 +150,7 @@ func build() -> void:
 	if offered:
 		offer = Offer.new(arena, item)
 		add_child(offer)
+		add_child(offer.ground)
 		Arena.hard(offer, [[Vector3(0, 0.8, 0), Vector3(0.44, 0.5, 0.26)], [Vector3(0, 1.22, -0.12), Vector3(0.26, 0.3, 0.26)], [Vector3(0, 0.34, 0), Vector3(0.44, 0.44, 0.24)], [Vector3(-0.17, 0.1, 0.05), Vector3(0.16, 0.2, 0.32)], [Vector3(0.17, 0.1, 0.05), Vector3(0.16, 0.2, 0.32)]])
 		return
 	if kind == "redeal":
@@ -448,6 +449,7 @@ func build_plinth(color: Color) -> void:
 	thing.position = -size.get_center()
 	thing.name = "thing"
 	tilt.add_child(thing)
+	Arena.shadeless(shown)
 
 func build_press(color: Color) -> void:
 	var solid := [[Vector3(0, 0.25, 0), Vector3(1.96, 0.5, 0.78)], [Vector3(0, 2.16, 0), Vector3(1.96, 0.42, 0.78)], [Vector3(0, 1.22, -0.29), Vector3(1.4, 1.5, 0.12)], [Vector3(0, 2.46, -0.04), Vector3(1.0, 0.22, 0.5)], [Vector3(0, 2.63, -0.04), Vector3(0.72, 0.14, 0.46)],
@@ -492,6 +494,7 @@ func build_machine(color: Color) -> void:
 		var one := Soda.can(sold[k])
 		one.position = Vector3(x, 1.42, 0.14)
 		one.scale = Vector3.ONE * 4.4
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # set in place anew in every step (Arena.shadeless says why)
 		cans.append(one)
 		add_child(one)
 		var name_tag := label(perk.name, Color(perk.color), Vector3(x, 2.02, 0.43), true)
@@ -703,6 +706,7 @@ func build_coffin() -> void:
 		second.scale = Vector3.ONE * 0.75
 		shown.get_child(0).position.y = 0.2
 		shown.get_child(0).scale = Vector3.ONE * 0.75
+	Arena.shadeless(shown)
 	light(color, Vector3(0, 1.4, 0.9))
 	var name_of := label(PERKS[item].name, vivid(color), Vector3(0, 2.36, 0.12)) # no wider than the coffin is, or the name would lie on the next coffin's name
 	name_of.pixel_size = minf(0.0062, 1.24 / (name_of.text.length() * 23.0))
