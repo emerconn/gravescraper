@@ -706,6 +706,87 @@ func picks() -> void:
 	bad_line = false
 	await all_at("the end")
 
+# Four friends on a line that is slow, stops and loses packets, who do everything at the same moment: ring, take the word back, die, and leave in the middle.
+# ROUNDS says how often all die and gather again.
+func restless() -> void:
+	delay = 0.15
+	bad_line = true
+	await in_order([0, 1, 2, 3])
+	await enter_menu()
+	a.Arrival.seen = false # this time the helicopter comes
+	var here := func(most: int) -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == most
+	check(await until(here.bind(3), 25), "four lie in the cemetery")
+	lobby().stands(true)
+	await all_at("four")
+	lobby().pulls() # all at once, and THREE takes the word back when the last bell has only just rung
+	if who == 2:
+		check(await until(func() -> bool: return lobby().is_ready and sees_ready(0) and sees_ready(1) and sees_ready(3), 5), "all four bells ring, also when the players are only just standing up")
+		await until(func() -> bool: return lobby().body.t > lobby().AGAIN, 1)
+		if lobby().wakes < 0:
+			lobby().pulls()
+	await wait(3.0)
+	FileAccess.open(notes + "/%d.woke" % who, FileAccess.WRITE).store_string(str(lobby() == null or lobby().wakes >= 0 or a.arrival != null))
+	await all_at("the last moment")
+	var woke: Array = range(4).map(func(i: int) -> String: return FileAccess.get_file_as_string(notes + "/%d.woke" % i))
+	check(woke.count(woke[0]) == 4, "taking a word back at the last moment counts for everybody or for nobody (%s)" % [woke])
+	if woke[0] == "false":
+		if who == 2:
+			lobby().pulls()
+		check(await until(func() -> bool: return lobby() == null or lobby().wakes >= 0, 8), "and then the dead wake up all the same (%s)" % [lobby().people.values().map(func(f: Dictionary) -> bool: return f.ready) + [lobby().is_ready] if lobby() else []])
+	check(await until(func() -> bool: return a.arrival != null and a.arrival.t > 11, 20), "the helicopter comes for all")
+	check(a.arrival.order.size() == 4 and a.arrival.stage == "hangs", "with four ropes (%s, %s)" % [a.arrival.order, a.arrival.stage])
+	await all_at("on the ropes")
+	if who == 3: # falls off the line
+		goes()
+		return
+	await wait(1.0)
+	a.arrival.skip()
+	check(await until(func() -> bool: return a.wave == 1, 20), "one friend is gone, and the first floor begins for the others")
+	check(await until(func() -> bool: return a.coop.mates.size() == 2, 25), "who see each other")
+	for k in int(OS.get_environment("ROUNDS")) if OS.get_environment("ROUNDS") else 1:
+		check(await until(func() -> bool: return a.wave == 1, 20), "the first floor (%d)" % k)
+		await all_at("up %d" % k, 3)
+		if who == k % 3:
+			a.coop.net.tell("over", [a.wave])
+			a.game_over()
+		check(await until(func() -> bool: return a.over and here.call(2), 20), "all die, and lie in the cemetery again (%d)" % k)
+		await all_at("dead %d" % k, 3)
+		if who == 0: # pulls twice, so the word goes there and back
+			lobby().pulls()
+			await wait(1.0)
+			lobby().pulls()
+			await wait(1.0)
+		lobby().pulls()
+		var before := a
+		check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene != before and current_scene.is_node_ready() and current_scene.coop and not current_scene.coop.waiting, 25), "and climb again (%d)" % k)
+		a = current_scene
+		check(a.playing and await until(func() -> bool: return a.coop.mates.size() == 2 and a.coop.mates.values().all(func(m: Node3D) -> bool: return not m.away), 15), "together (%d)" % k)
+	check(await until(func() -> bool: return a.wave == 1, 20), "the first floor once more")
+	await all_at("the last climb", 3)
+	if who == 0:
+		a.coop.net.tell("over", [a.wave])
+		a.game_over()
+	check(await until(func() -> bool: return a.over and here.call(2), 20), "all die once more")
+	await all_at("the end", 3)
+	lobby().pulls()
+	if who == 0: # the host goes while the dead wake up
+		check(await until(func() -> bool: return lobby() == null or lobby().wakes >= 0, 10), "all bells ring")
+		a.coop.end()
+		check(await until(func() -> bool: return lobby() == null, 8), "the host is alone, and all other graves fall in")
+		return
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene.is_node_ready() and current_scene.coop == null, 20), "the host is gone")
+	await wait(3.0)
+	a = current_scene
+	check(a.hud.grave == null or a.hud.grave.lobby == null or not a.hud.grave.lobby.is_here(), "and nobody waits for the host's bell")
+	if a.over or a.need_mouse and not a.playing: # not on the way up already
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = a.get_viewport().get_visible_rect().size * Vector2(0.5, 0.05)
+		root.push_input(click, true)
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene.is_node_ready() and current_scene.playing and current_scene.wave == 1, 25), "one click, and each climbs alone")
+	a = current_scene
+
 # The host leaves the cemetery, and the friends read why.
 func deserted() -> void:
 	await in_order([0, 1])

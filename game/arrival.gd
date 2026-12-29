@@ -20,6 +20,7 @@ const GRABS := 8.0 # the first player has the rope
 const LIFTS := 8.5 # and the rope pulls
 const ROOF := 23.4 # the helicopter stands still over the roof
 const OFF := 26.0 # a player who still hangs there lets go
+const LOOKS_AFTER := 14.2 # until then friends look after each other on the ropes
 const SIDE := 27.7 # the helicopter shows the open door
 const THROWS := 28.2 # the soldier begins to toss the first pistol
 const LEAVES_HAND := 0.45 # and that long after, the pistol flies
@@ -684,6 +685,9 @@ func turns_eyes(delta: float) -> void:
 			to = now.origin
 			to.y = minf(to.y, eyes.y + (to - eyes).length() * 0.75)
 			fast = 2.2
+	elif order.size() > 1 and t > LIFTS + 1.6 and t < LOOKS_AFTER: # after the friends, and after the zombie on the leg: the player's own leg or a friend's
+		to = clinger.ankle(1.0) + Vector3.UP * (0.4 if slowest == order[mine()] else 1.1) if slowest >= 0 else hold((mine() + 1) % order.size(), 1.0) + Vector3.DOWN * 0.6
+		fast = 2.6
 	elif t < LIFTS + 2.6:
 		to = eyes + Vector3(0, 1.0, 9)
 	elif t < 18.5: # past the walls, with the street far below
@@ -697,7 +701,7 @@ func turns_eyes(delta: float) -> void:
 	var off: Vector3 = to - me.camera.global_position
 	var much := 1 - exp(-delta * fast * smoothstep(1.2, 2.0, idle))
 	me.rotation.y = lerp_angle(me.rotation.y, atan2(-off.x, -off.z), much)
-	me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(atan2(off.y, Vector2(off.x, off.z).length()), -0.9, 0.9), much)
+	me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(atan2(off.y, Vector2(off.x, off.z).length()), -0.9 if t > LOOKS_AFTER or stage != "hangs" else -1.25, 0.9), much)
 
 func frees_hands() -> void:
 	for h in me.grabbing:

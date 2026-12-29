@@ -54,6 +54,10 @@ func lies_down(i: int) -> void:
 func wake() -> void:
 	t = 0.0
 
+# Where the dead have come out of the ground by now.
+func standing() -> Array:
+	return dead.filter(func(d: Dictionary) -> bool: return d.up > 0.05).map(func(d: Dictionary) -> Vector3: return lobby.to_global(d.at))
+
 func rises(d: Dictionary, delta: float) -> void:
 	var since: float = t - d.due
 	if since < 0:

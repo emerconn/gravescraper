@@ -17,6 +17,7 @@ const Epitaph := preload("res://game/epitaph.gd")
 const Pelt := preload("res://game/pelt.gd")
 const Wakers := preload("res://game/wakers.gd")
 const TowerSign := preload("res://game/tower_sign.gd")
+const Churchyard := preload("res://game/churchyard.gd")
 const DEEP := Plot.DEEP
 const ORDER := [1, 0, 2, 3] # which player lies where in the half circle, so the host has a friend on each side
 const ROUND := 4.7 # metres from the middle of the circle to the middle of each grave,
@@ -24,11 +25,17 @@ const STEP := 0.91 # and from one grave to the next
 const BLOCK := 22 # bytes about a player in every message
 const RINGS := 0.9 # seconds all bells ring before the climb begins
 const WAKES := 1.7 # and how long the dead have, when no helicopter comes
-const FORCES := 1.8 # seconds the leader holds the cord to begin without the others
+const FORCES := 1.6 # seconds the leader holds the cord to begin without the others
+const AGAIN := 0.3 # seconds after a pull until the player can take the word back
+const RISEN := 1.4 # seconds the player sees the dead come up before the helicopter takes the player's eyes along
 const TURNS := 0.0022 # of the view, as in player.gd
+const SEES := 52.0 # degrees from top to bottom that the player sees standing: fewer than in the fight, so the friends are nearer
 const CLODS := 0.56 # metres, the blocks of the ground
 const WIDE := 13.0 # metres, how far the ground of blocks reaches to each side from the middle of the circle
 const PAGE := "FRIENDS" # of the menu (pages.gd)
+const FILLED := 0.9 # how full the grave is when the player is buried,
+const FREE := 0.35 # and when the player has dug the player out: eight strokes
+const FRESH := 5.0
 const FLIES := 1.4 # seconds a block of the ground is in the air
 
 var grave: Node3D
@@ -47,9 +54,12 @@ var due := -1 # what the player does as soon as the player stands
 var ground := {} # which grave: the blocks of the ground that lie over the grave
 var shards: Array[Dictionary] = [] # blocks of the ground in the air
 var scene := Node3D.new() # what stands around the circle
+var yard: Churchyard
 var together := 0.0 # seconds since all bells ring
 var held := 0.0 # seconds the player has held the cord
 var holding := false
+var under := false # buried, until the player has dug the player out
+var fresh := 0.0 # seconds that no earth stays in the grave, after that
 var wakes := -1.0 # seconds since the dead woke up, or below 0
 var flies := false # and whether the helicopter comes
 var dead: Wakers # who wakes up when all bells ring
@@ -57,8 +67,10 @@ var sign_post: TowerSign # which tower comes next
 var cover: Array[Node3D] = [] # earth before the player's eyes, from the bottom up
 var pelt: Pelt # what flies from grave to grave
 var hints := Control.new() # the keys, drawn while the player stands
+var hints_at := Vector2.ZERO # where the picture beside a key is drawn right now
 var room := "" # what the player's own headstone says about the room
 var clock := 0.0
+var stood := false # whether the player stands, and the writing on the walls is gone
 var shown := false # the circle, instead of the fence and the hearse around the menu's grave
 
 func _init(on: Node3D) -> void:
@@ -69,7 +81,8 @@ func _init(on: Node3D) -> void:
 func _ready() -> void:
 	me = arena.coop.net.me if arena.coop and arena.coop.net.me >= 0 else seat
 	lay_ground()
-	plant()
+	yard = Churchyard.new(self)
+	scene.add_child(yard)
 	add_child(scene)
 	scene.hide()
 	var own := Plot.new(self, me, true)
@@ -135,31 +148,6 @@ func lay_ground() -> void:
 	Arena.batch(scene, d.boxes)
 	for o: Array in over:
 		ground.get_or_add(o[0], []).append(o[1])
-
-# Old crosses, stones and dead trees around the circle, and a cross in the middle.
-func plant() -> void:
-	var d := Dressing.new({}, 72)
-	d.stuff = "worn"
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 33
-	for i in 46:
-		var a := rng.randf() * TAU
-		var far := rng.randf_range(10.6, 24.0)
-		var at := Vector3(sin(a) * far, DEEP, cos(a) * far - ROUND)
-		if absf(at.x) > 28 or at.z > 23 or at.z < -24:
-			continue
-		var paint := d.paint(["4f5652", "3f4643", "5a615c"][rng.randi() % 3])
-		var tall := rng.randf_range(0.8, 1.9)
-		var lean := Vector3(rng.randfn(0, 0.1), rng.randfn(a, 0.4), rng.randfn(0, 0.12))
-		if i % 3 == 0:
-			d.add(Vector3(0.2, tall * 1.3, 0.18), at + Vector3.UP * tall * 0.6, paint, lean)
-			d.add(Vector3(0.85, 0.2, 0.18), at + Basis.from_euler(lean) * Vector3.UP * tall * 0.95, paint, lean)
-		else:
-			d.add(Vector3(0.85, tall * 0.8, 0.2), at + Vector3.UP * tall * 0.38, paint, lean)
-			d.add(Vector3(0.62, tall * 0.18, 0.2), at + Basis.from_euler(lean) * Vector3.UP * tall * 0.86, paint, lean)
-	for at: Vector3 in [Vector3(-11.5, DEEP, -13.5), Vector3(12.5, DEEP, -14), Vector3(-13, DEEP, 1.5), Vector3(10.5, DEEP, 5)]:
-		grave.limb(d, rng, at, Vector3(rng.randf_range(-0.15, 0.15), 1, rng.randf_range(-0.1, 0.1)), rng.randf_range(1.7, 2.3), 0.38, 5)
-	Arena.batch(scene, d.boxes)
 
 # --- Who is here ---
 
@@ -253,12 +241,13 @@ func block() -> PackedByteArray:
 	out[15] = TowerSign.choice
 	out.encode_u32(16, sign_post.tower())
 	out[20] = mini(pelt.tally, 255)
+	out[21] = mini(pelt.heads, 255)
 	return out
 
 # The other way round, and never a value that makes no sense, because the bytes come from another player's computer.
 static func read(b: PackedByteArray) -> Dictionary:
 	return {ready = bool(b[0] & 1), hat = bool(b[0] & 2), act = b[1] % Sitter.LASTS.size(), nr = b[2], up = b[3] / 255.0, yaw = b.decode_s16(4) / 10000.0, pitch = clampf(b.decode_s16(6) / 10000.0, -1.5, 1.5),
-		earth = b[8] / 255.0, holds = b[9] % 3, climb = [mini(b.decode_u16(10), Epitaph.MOST.floor), mini(b.decode_u16(12), Epitaph.MOST.far), mini(b[14], Epitaph.DEATHS.size() - 1)], tower = [b[15] % 3, b.decode_u32(16) % 1000000], tally = b[20]}
+		earth = b[8] / 255.0, holds = b[9] % 3, climb = [mini(b.decode_u16(10), Epitaph.MOST.floor), mini(b.decode_u16(12), Epitaph.MOST.far), mini(b[14], Epitaph.DEATHS.size() - 1)], tower = [b[15] % 3, b.decode_u32(16) % 1000000], tally = b[20], heads = b[21]}
 
 # What happens once. For friends only, and only while friends are there.
 func tells(what: String, values := []) -> void:
@@ -289,8 +278,11 @@ func hear(from: int, v: Array) -> void:
 
 func step(delta: float) -> void:
 	clock += delta
+	fresh -= delta
 	meets()
 	var open := is_open()
+	if not open or hud.console.visible or hud.asks(): # a key that comes up now, nobody tells the lobby
+		holding = false
 	if not open and wakes < 0:
 		wants_up = false
 		is_ready = false
@@ -313,6 +305,8 @@ func step(delta: float) -> void:
 	works()
 	sign_post.step(delta)
 	dead.step(delta)
+	yard.step(delta, smoothstep(0.14, 0.8, body.up) * (1 - 0.6 * smoothstep(0.0, 0.7, wakes)), # the dead tear the mist apart, or nobody would see the dead
+		 arena.arrival.washes() if arena.arrival else 0.0)
 	tells_room()
 	hints.queue_redraw()
 	for i in cover.size():
@@ -322,11 +316,15 @@ func step(delta: float) -> void:
 		if arena.arrival and arena.arrival.has_lifted(id):
 			plots[id].body.hide()
 	shows_circle(body.up > 0.14)
+	if stood != (body.up > 0.45):
+		stood = body.up > 0.45
+		if not grave.staged:
+			grave.reveal()
 	if wakes >= 0:
 		wake(delta)
 		return
 	together = together + delta if open and is_ready and friends() and sleepers().is_empty() else 0.0
-	held = held + delta if open and holding and is_ready and leads() and friends() else 0.0
+	held = held + delta if open and holding and leads() and friends() else 0.0 # also when the player's own bell rings already: then the pull has taken the word back, and that doesn't matter any more
 	if (together > RINGS or held > FORCES) and may_begin():
 		begins()
 
@@ -347,7 +345,7 @@ func begins() -> void:
 # --- Pretended friends, for a player who wants to see the lobby alone (console.gd) ---
 
 static func nobody() -> Dictionary:
-	return {ready = false, hat = true, act = Sitter.IDLE, nr = 0, up = 1.0, yaw = 0.0, pitch = 0.0, earth = 0.0, holds = 0, climb = [randi_range(1, 24), randi_range(60, 620), randi_range(1, Epitaph.DEATHS.size() - 1)], tower = [0, 0], tally = 0}
+	return {ready = false, hat = true, act = Sitter.IDLE, nr = 0, up = 1.0, yaw = 0.0, pitch = 0.0, earth = 0.0, holds = 0, climb = [randi_range(1, 24), randi_range(60, 620), randi_range(1, Epitaph.DEATHS.size() - 1)], tower = [0, 0], tally = 0, heads = 0}
 
 func pretend(many: int) -> void:
 	pretends.assign(range(4).filter(func(id: int) -> bool: return id != me).slice(0, clampi(many, 1, 3)))
@@ -366,6 +364,11 @@ func plays_friends(delta: float) -> void:
 		if p.get("hatless", 0.0) > 0:
 			p.hatless -= delta
 		p.hat = p.get("hatless", 0.0) <= 0
+		p.fresh = p.get("fresh", 0.0) - delta
+		p.lies = p.get("lies", 0.0) + delta if p.earth > FILLED else 0.0
+		if p.lies > 3.0: # the friend waves for help, and then gives up waiting
+			p.earth = 0.0
+			p.fresh = FRESH
 		p.earth = maxf(p.earth - delta * 0.02, 0)
 		p.yaw = lerp_angle(p.yaw, atan2(-to.x, -to.z) + sin(clock * 0.7 + id) * 0.15, 1 - exp(-delta * 4))
 		p.pitch = sin(clock * 0.5 + id * 2) * 0.08
@@ -391,10 +394,13 @@ func show_friend(p: Plot, says: Dictionary, delta: float) -> void:
 	b.up = move_toward(b.up, says.up, delta * 3)
 	b.hat = says.hat
 	b.holds = says.holds
+	if says.earth < p.earth - 0.25 and p.earth > 0.3: # the friend breaks out of the earth
+		throws_dirt(p.global_position + Vector3.UP * DEEP, 50, 6.5)
+		noise("unearth", p.global_position + Vector3.UP * DEEP, 1.15)
 	p.earth = says.earth
 	p.ready_now = says.ready
 	p.is_dark = says.get("silent", false)
-	p.carve([name_of(p.who)] + Epitaph.says(says.climb) + ["CROWS %d" % says.tally if says.tally else ""])
+	p.carve([name_of(p.who)] + Epitaph.says(says.climb) + ["  ".join(["CROWS %d" % says.tally if says.tally else "", "HEADS %d" % says.heads if says.heads else ""].filter(func(line: String) -> bool: return line != ""))])
 	if says.nr != b.get_meta("nr", 0):
 		b.set_meta("nr", says.nr)
 		if says.act != Sitter.IDLE:
@@ -444,6 +450,7 @@ func breaks_open(id: int) -> void:
 		thumps(p.global_position + Vector3.UP * DEEP, 1.4)
 		noise("unearth", p.global_position)
 		throws_dirt(p.global_position + Vector3.UP * DEEP, 26, 5.0)
+		yard.sweep(p.global_position + Vector3.UP * DEEP, 4.5)
 
 # A grave that nobody lies in any more fills with earth: the blocks are back, a little lower than before.
 func closes(id: int) -> void:
@@ -481,11 +488,13 @@ func takes(event: InputEvent) -> bool:
 		return true
 	if event is InputEventKey and event.echo or not (event is InputEventKey or event is InputEventMouseButton):
 		return false
+	if wants_up and is_buried() and not is_key(event, "use") and not (event is InputEventKey and event.keycode == KEY_ESCAPE): # a buried player hammers on whatever there is
+		if event.pressed:
+			digs()
+		return true
 	if wants_up and is_key(event, "shoot") or wants_up and is_key(event, "aim"):
 		if event.pressed and body.up > 0.7:
-			if is_buried():
-				digs()
-			elif body.act == Sitter.IDLE:
+			if body.act == Sitter.IDLE:
 				does(Sitter.THROWS if is_key(event, "shoot") else Sitter.SHOVELS)
 		return true
 	if is_key(event, "use"):
@@ -521,14 +530,14 @@ func stands(on: bool) -> void:
 		body.pitch = -0.04
 		if people.size() == 1:
 			var off := placed(people.keys()[0]).origin
-			body.yaw = atan2(-off.x, -off.z) * 0.8
+			body.yaw = atan2(-off.x, -off.z) * 0.92
 
 # The cord of the bell: READY, or not any more. A player who lies down stands up first.
 func pulls() -> void:
-	if not wants_up:
+	if body.up <= 0.8: # also a player who is only just standing up: that press was lost, and the friends waited for a bell that the player thought had rung
 		stands(true)
 		due = Sitter.PULLS
-	elif body.up > 0.8 and body.act != Sitter.PULLS:
+	elif body.act != Sitter.PULLS or body.t > AGAIN:
 		does(Sitter.PULLS)
 
 func does(what: int) -> void:
@@ -546,11 +555,17 @@ func works() -> void:
 		if b.act == Sitter.THROWS and b.t >= Sitter.LETS_GO and not done:
 			b.set_meta("done", true)
 			pelt.throws(id)
+		elif b.act == Sitter.SHOVELS and b.t >= Sitter.BITES and not b.get_meta("bitten", false):
+			b.set_meta("bitten", true)
+			var before: Vector3 = plots[id].where() * (b.eyes() * Vector3(-0.05, -0.45, -1.1))
+			noise("dig", to_global(before), randf_range(0.8, 0.95), -2.0)
+			throws_dirt(to_global(Vector3(before.x, DEEP + 0.05, before.z)), 10, 2.6)
 		elif b.act == Sitter.SHOVELS and b.t >= Sitter.FLINGS and not done:
 			b.set_meta("done", true)
 			pelt.flings(id)
 		elif b.act not in [Sitter.THROWS, Sitter.SHOVELS]:
 			b.set_meta("done", false)
+			b.set_meta("bitten", false)
 
 # --- When the game builds another tower ---
 
@@ -558,7 +573,10 @@ static var kept := {} # how the player stood, for the lobby in the next game
 var recalled := false # and whether the player stood here before
 
 func keeps() -> void:
-	kept = {when = Time.get_ticks_msec(), up = wants_up, yaw = body.yaw, pitch = body.pitch, hat = body.hat, earth = plots[me].earth, tally = pelt.tally}
+	if wakes >= 0: # the climb begins: a player who dies soon lies in the grave, and doesn't stand there at once
+		kept = {}
+		return
+	kept = {when = Time.get_ticks_msec(), up = wants_up, yaw = body.yaw, pitch = body.pitch, hat = body.hat, earth = plots[me].earth, tally = pelt.tally, heads = pelt.heads}
 
 func recalls() -> void:
 	if not kept or Time.get_ticks_msec() - kept.when > 20000:
@@ -570,6 +588,8 @@ func recalls() -> void:
 	body.pitch = kept.pitch
 	plots[me].earth = kept.earth
 	pelt.tally = kept.tally
+	pelt.heads = kept.heads
+	kept = {}
 
 # --- Buried by friends ---
 
@@ -593,14 +613,18 @@ func _exit_tree() -> void: # what hangs before the player's eyes isn't under thi
 			b.queue_free()
 
 func is_buried() -> bool:
-	return plots[me].earth > 0.9
+	under = plots[me].earth > (FREE if under else FILLED)
+	return under
 
 # Earth has come down in that grave: this player's own, or a pretended friend's.
 func fills(id: int, much: float) -> void:
 	if wakes >= 0:
 		return
 	if id != me:
-		people[id].earth = minf(people[id].earth + much, 1)
+		if people[id].get("fresh", 0.0) <= 0:
+			people[id].earth = minf(people[id].earth + much, 1)
+		return
+	if fresh > 0:
 		return
 	var before := is_buried()
 	plots[me].earth = minf(plots[me].earth + much, 1)
@@ -615,7 +639,11 @@ func digs() -> void:
 	plots[me].earth = maxf(plots[me].earth - 0.09, 0)
 	noise("dig", body.global_position + Vector3.UP * 2, randf_range(0.9, 1.2))
 	throws_dirt(to_global(Vector3(randfn(0, 0.4), DEEP + 0.5, randfn(0, 0.4))), 10, 3.5)
-	if not is_buried():
+	if not is_buried(): # the rest of the earth flies out with the player, and nobody can bury the player again at once
+		plots[me].earth = 0.0
+		fresh = FRESH
+		grave.shock = 0.8
+		throws_dirt(to_global(Vector3(0, DEEP + 0.3, 0)), 50, 6.5)
 		noise("air_back", body.global_position + Vector3.UP * 2)
 
 # --- The climb begins ---
@@ -626,6 +654,7 @@ func goes(by_air: bool) -> void:
 		return
 	wakes = 0.0
 	flies = by_air
+	arena.wants_arrival = by_air # also for a player who clicks before the helicopter comes
 	for id: int in plots: # nobody stays buried
 		if plots[id].earth > 0.05:
 			throws_dirt(plots[id].global_position + Vector3.UP * DEEP, 40, 6.0)
@@ -633,9 +662,6 @@ func goes(by_air: bool) -> void:
 	arena.play("tide_in")
 	dead.wake()
 	noise("awaken", global_position + Vector3(0, DEEP, -ROUND), 0.8)
-	if by_air:
-		arena.wants_arrival = true
-		leaves()
 
 # A player who looks at another app stays in the grave, and comes up with one click later.
 func leaves() -> void:
@@ -653,6 +679,10 @@ func wake(delta: float) -> void:
 			plots[id].rings(randf_range(0.6, 1.2))
 	if before < WAKES and wakes >= WAKES and not flies:
 		leaves()
+	if before < RISEN and wakes >= RISEN and flies:
+		leaves()
+	if wakes > 10: # a player who comes back from another app much later finds the friends up there, and no helicopter
+		arena.wants_arrival = false
 	if wakes < 6 and randf() < delta * 9:
 		var a := randf() * TAU
 		throws_dirt(to_global(Vector3(sin(a) * randf_range(2, 11), DEEP, cos(a) * randf_range(2, 11) - ROUND)), 9, 4.0)
@@ -715,7 +745,7 @@ func looks_out() -> void:
 	see.origin.y += shock * shock * 0.12
 	see.basis = see.basis * Basis.from_euler(Vector3(sin(clock * 60), 0, sin(clock * 47)) * 0.03 * shock)
 	grave.eye.transform = grave.eye.transform.interpolate_with(see, s) if body.up < 1 else see
-	grave.eye.fov = lerpf(grave.eye.fov, 56.0, s)
+	grave.eye.fov = lerpf(grave.eye.fov, SEES, s)
 	grave.lamp.position = grave.lamp.position.lerp(Vector3(0.2, DEEP + 2.0, 0.9), s) # behind the player, or the bone in the hand is all the player sees
 	grave.lamp.light_energy *= 1 - 0.4 * s
 
@@ -776,26 +806,64 @@ func paint_keys() -> void:
 	var ink := Color("e9e0c9")
 	for part: Rect2 in [Rect2(-9, -1, 6, 2), Rect2(3, -1, 6, 2), Rect2(-1, -9, 2, 6), Rect2(-1, 3, 2, 6)]:
 		hints.draw_rect(Rect2(middle + part.position, part.size), Color(ink, 0.8))
+	if pelt.marks > 0: # the throw has hit
+		hints.draw_set_transform(middle, PI / 4, Vector2.ONE * (1 + pelt.marks * 3))
+		for part: Rect2 in [Rect2(-18, -2, 11, 4), Rect2(7, -2, 11, 4), Rect2(-2, -18, 4, 11), Rect2(-2, 7, 4, 11)]:
+			hints.draw_rect(part, Color("e0301c"))
+		hints.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	var before: Control = hud.ink
 	hud.ink = hints
+	if under: # only one thing matters now: out, stroke by stroke
+		hints.draw_set_transform(middle + Vector2(-58, 60 + 10 * absf(sin(clock * 12))), 0, Vector2.ONE)
+		hud.key(Vector2.ZERO, "CLICK", 34)
+		hints.draw_set_transform(middle + Vector2(0, 30), PI, Vector2.ONE * 1.8)
+		paint_down(ink)
+		hints.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		hud.ink = before
+		return
 	hints.draw_rect(Rect2(middle.x - 230, hints.size.y - 72, 470, 46), Color(0.02, 0.015, 0.01, 0.55))
+	paint_bells(Vector2(middle.x, hints.size.y - 104))
 	var x := middle.x - 210
 	var y := hints.size.y - 62
-	for of: Array in [["F", paint_bell], ["CLICK", paint_bone], ["RIGHT", paint_spade], ["SPACE", paint_down]]:
+	for of: Array in [["F", paint_bell.bind(sin(clock * 9) * 0.35 * float(not is_ready))], ["CLICK", paint_bone], ["RIGHT", paint_spade], ["SPACE", paint_down]]:
 		hints.draw_set_transform(Vector2(x, y), 0, Vector2.ONE)
 		var wide: float = hud.key(Vector2.ZERO, of[0], 17)
-		hints.draw_set_transform(Vector2(x + wide + 20, y + 12), 0, Vector2.ONE)
+		hints_at = Vector2(x + wide + 20, y + 12)
+		hints.draw_set_transform(hints_at, 0, Vector2.ONE)
 		of[1].call(ink)
 		x += wide + 58
-	if held > 0.25: # the leader is about to begin without the friends who sleep
-		hints.draw_set_transform(Vector2(middle.x - 60, y - 24), 0, Vector2.ONE)
-		hints.draw_rect(Rect2(0, 0, 120, 7), Color(0, 0, 0, 0.5))
-		hints.draw_rect(Rect2(0, 0, 120 * clampf(held / FORCES, 0, 1), 7), Color("c4201a"))
 	hints.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	hud.ink = before
 
-func paint_bell(ink: Color) -> void:
+# One bell for each player, in the colour of the player: the bells that ring are gold and swing. Who leads sees how to go without the others: hold the key.
+func paint_bells(at: Vector2) -> void:
+	var all: Array = plots.keys()
+	all.sort()
+	var waits := is_ready and leads() and not sleepers().is_empty() or held > 0.1
+	var x := at.x - all.size() * 25.0 + 25 - 55 * float(waits)
+	for id: int in all:
+		var rings: bool = is_ready if id == me else people.has(id) and people[id].ready
+		var color := Color(Sitter.Mate.LOOKS[id & 3].color)
+		hints.draw_set_transform(Vector2(x, at.y), sin(clock * 11 + id) * 0.4 if rings else 0.0, Vector2.ONE * (1.25 if rings else 1.0))
+		draw_bell(Color("ffc24a") if rings else Color(color, 0.55))
+		hints.draw_set_transform(Vector2(x, at.y), 0, Vector2.ONE)
+		hints.draw_rect(Rect2(-12, 19, 24, 4), color)
+		x += 50
+	if waits:
+		hints.draw_set_transform(Vector2(x + 6, at.y - 12), 0, Vector2.ONE)
+		var wide: float = hud.key(Vector2.ZERO, "F", 17)
+		var share := held / FORCES if held > 0.1 else fmod(clock, FORCES + 0.5) / FORCES * 0.35
+		hints.draw_rect(Rect2(wide + 8, 8, 60, 9), Color(0, 0, 0, 0.6))
+		hints.draw_rect(Rect2(wide + 8, 8, 60 * clampf(share, 0, 1), 9), Color("c4201a"))
+		hints.draw_set_transform(Vector2(x + wide + 90, at.y), PI, Vector2.ONE)
+		paint_down(Color("e9e0c9"))
+
+func paint_bell(ink: Color, swings := 0.0) -> void:
 	var on := Color("ffc24a") if is_ready else ink
+	hints.draw_set_transform(hints_at, swings, Vector2.ONE)
+	draw_bell(on)
+
+func draw_bell(on: Color) -> void:
 	for k in 4:
 		hints.draw_rect(Rect2(-3 - k * 2.2, -11 + k * 5, 6 + k * 4.4, 5), on)
 	hints.draw_rect(Rect2(-2, 10, 4, 4), on)

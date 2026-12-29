@@ -18,9 +18,9 @@ const STONE := Vector3(0, DEEP, 1.95) # behind the head, so friends read the sto
 const HIGH := 2.3 # the headstone,
 const WIDE := 1.7
 const HOOK := Vector3(-0.42, DEEP + 1.72, -0.32) # where the bell hangs, over the grave
-const OWN_HOOK := Vector3(-0.95, DEEP + 2.05, -1.3) # the player's own bell, further from the eyes, or the glowing bell is all the player sees
+const OWN_HOOK := Vector3(-0.92, DEEP + 1.42, -1.6) # the player's own bell: up on the left, where the player who looks at the middle of the circle sees the bell ring, and not before any friend's face
 const FOOT := Vector3(-1.75, DEEP, -0.75) # and where the iron rod stands in the ground
-const FULL := 0.62 # metres over the edge that the earth reaches when the player is buried: only the cap sticks out
+const FULL := 0.55 # metres over the edge that the earth reaches when the player is buried: only the cap and one hand stick out
 const GOLD := Color("ffc24a")
 
 var lobby: Node3D
@@ -145,10 +145,10 @@ func hang_bell() -> void:
 		bell.add_child(Arena.mesh_box(Vector3(wide, 0.062, wide), shine, Vector3(0, -0.06 - k * 0.058, 0)))
 	tongue = Arena.mesh_box(Vector3(0.05, 0.1, 0.05), iron, Vector3(0, -0.36, 0))
 	bell.add_child(tongue)
-	cord.mesh = Arena.box_mesh(Vector3(0.018, 1, 0.018))
+	cord.mesh = Arena.box_mesh(Vector3(0.018, 1, 0.018) if not mine else Vector3(0.011, 1, 0.011)) # right before the eyes a cord looks like a pole
 	cord.material_override = Arena.matte(Color("a8925e"))
 	add_child(cord)
-	handle = Arena.mesh_box(Vector3(0.15, 0.045, 0.045), Arena.matte(Color("7a4a24")))
+	handle = Arena.mesh_box(Vector3(0.15, 0.045, 0.045) * (1.0 if not mine else 0.7), Arena.matte(Color("7a4a24")))
 	add_child(handle)
 	var hung := corner + Vector3(0.0, -0.12, 0.16)
 	for b: Array in [[Vector3(0.2, 0.03, 0.2), 0.15], [Vector3(0.2, 0.03, 0.2), -0.15]]:
@@ -160,10 +160,11 @@ func hang_bell() -> void:
 	lantern.position = Vector3(-0.6 * side, DEEP + 0.95, -1.0) # nearer to the player's face than the lamp, or friends stand there in the dark
 	lantern.light_color = Color("ff9c48")
 	lantern.omni_range = 6.5
+	lantern.light_volumetric_fog_energy = 0.45 # a ringing bell made a yellow wall of the mist
 	lantern.add_to_group("bare")
 	add_child(lantern)
 
-# Loose earth with an uneven top, which rises as friends shovel.
+# Loose earth like a hill, which rises as friends shovel. The blocks are so tall that nobody ever sees under the hill.
 func heap() -> void:
 	var d := Dressing.new({}, 90 + who)
 	d.stuff = "worn"
@@ -172,8 +173,9 @@ func heap() -> void:
 		for z in range(-7, 5):
 			var at := Vector2(x, z) * 0.3
 			if Geometry2D.is_point_in_polygon(at, outline):
-				var high := 0.3 * exp(-(at - Vector2(0, 0.1)).length_squared() * 0.7)
-				d.add(Vector3(0.33, 0.5, 0.33), Vector3(at.x, high - 0.25 + d.some(-0.07, 0.07), at.y), d.paint(["33251a", "2c2016", "3f2d1d", "4a3322"][d.rng.randi() % 4]), Vector3(d.some(-0.15, 0.15), d.some(-0.3, 0.3), d.some(-0.15, 0.15)))
+				var out := minf(Vector2(at.x / 1.25, (at.y - 0.1) / 1.7).length(), 1)
+				var high := 0.28 - (FULL + 0.2) * out * out
+				d.add(Vector3(0.33, 1.4, 0.33), Vector3(at.x, high - 0.7 + d.some(-0.06, 0.06), at.y), d.paint(["33251a", "2c2016", "3f2d1d", "4a3322"][d.rng.randi() % 4]), Vector3(d.some(-0.15, 0.15), d.some(-0.3, 0.3), d.some(-0.15, 0.15)))
 	Arena.batch(mound, d.boxes)
 	mound.hide()
 	add_child(mound)
@@ -217,7 +219,7 @@ func rings(hard := 1.0) -> void:
 
 func step(delta: float) -> void:
 	clock += delta
-	if opened < 99:
+	if opened < 99 or leaves >= 0: # also the grave of a friend who was here before the game built another tower: that grave never fell in, and the host waited beside an empty grave
 		opens(delta)
 	body.step(delta)
 	var strokes_now := 0 if body.act != body.PULLS else 1 if body.t < 0.55 else 2 if body.t > 0.3 else 0
@@ -228,8 +230,8 @@ func step(delta: float) -> void:
 	swing = clampf(swing + swinging * delta, -1.25, 1.25)
 	bell.rotation = Vector3(swing * 0.35, 0, swing)
 	tongue.position.x = clampf(-swinging * 0.03, -0.1, 0.1)
-	glow = move_toward(glow, 0.32 if ready_now else 0.0, delta * 0.8)
-	shine.emission_energy_multiplier = glow * (2.4 if not mine else 1.0)
+	glow = move_toward(glow, 0.5 if ready_now else 0.0, delta * 0.8)
+	shine.emission_energy_multiplier = glow * (2.4 if not mine else 1.6)
 	var from := bell.position + Vector3(sin(swing) * 0.1, -0.02, 0)
 	var to := body.transform * body.cord()
 	cord.transform = Transform3D(Basis(Quaternion(Vector3.UP, (from - to).normalized())).scaled_local(Vector3(1, from.distance_to(to), 1)), (from + to) / 2)
@@ -240,7 +242,8 @@ func step(delta: float) -> void:
 	flame.visible = not is_dark
 	if is_dark:
 		lantern.light_energy = 0.0
-	heaped = move_toward(heaped, earth, delta * 0.9)
+	heaped = move_toward(heaped, earth, delta * (0.9 if earth > heaped else 3.0))
+	body.buried = heaped
 	mound.visible = heaped > 0.01
 	mound.position.y = heaped * (DEEP + FULL)
 	if mine: # up to the chin, and the rest is right before the eyes (`covers_eyes` in lobby.gd)

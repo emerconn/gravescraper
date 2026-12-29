@@ -35,7 +35,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
   3. `git push origin HEAD:main`, as a separate command. If GitHub refuses, another agent was faster: begin again at 1. Never force a push.
   4. **Never sit and wait for the runs** (three minutes): look later, and mend at once what is red.
   5. When the job is over, leave and remove the worktree and the branch, then `git pull --ff-only` and `scripts/build.sh` in the main checkout: the user plays `build/Gravescraper.app` from there. `build.sh` refuses while the game is running: build later, and never close the user's game.
-- **Close an issue as soon as the work on the issue is done.**
+- **Close an issue as soon as the work is done.**
 - **Codex makes the sounds, Claude Code everything else.** Claude Code can't hear: when a feature borrows a sound or changes an action, comment on [the Codex sound log](https://github.com/emerconn/gravescraper/issues/40) with the file, the action, the temporary cue and how to trigger the sound. Complaints go there too. Leave the issue body, `sfx.gd`, `foley.gd`, `shapes.gd` and the sound tests to Codex. Codex touches the rest of the game only where a sound is played.
 - **For Codex:** read [SOUND.md](SOUND.md) and #40 first, work in `.worktrees/sound-design`, and keep that worktree and the recordings. Each step rereads the whole conversation and uses up the limit: wait as long as the tool allows, and read only the parts you need. `.codex/rules/` lets the commands named here out of the sandbox, but only when run plainly in the worktree, without redirects, variables and wildcards.
 
@@ -174,7 +174,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **trials**: things to try. `trials` `trial_page`
 - **report**: `report` `diary`
 - **together**: what friends must see. `coop` `mate`
-- **lobby**: `lobby` `plot` `sitter` `pelt` `tower_sign` `epitaph` `wakers` `clinger`
+- **lobby**: `lobby` `plot` `sitter` `pelt` `tower_sign` `epitaph` `wakers` `clinger` `churchyard`
 - **host**: joining. `net` `host` `door`
 - **meeting**: `meet` `wire`
 - **tower**: a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`

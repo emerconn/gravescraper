@@ -326,14 +326,18 @@ func put(side: int, at: Vector2, node: Node3D, out := 0.015) -> void:
 	node.transform = walls[side] * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, out))
 	node.set_meta("flat", walls[side].basis)
 	pages.owns(node)
-	node.visible = is_written() and pages.shows(node)
+	node.visible = is_read(node)
 	writing.append(node)
 
 # Shows what's on the open page, and nothing else.
 func reveal() -> void:
 	writing = writing.filter(func(n: Variant) -> bool: return is_instance_valid(n))
 	for n in writing:
-		n.visible = is_written() and pages.shows(n)
+		n.visible = is_read(n)
+
+# A player who stands with friends sees the friends, and not the menu's letters under the player's hands.
+func is_read(node: Node3D) -> bool:
+	return is_written() and pages.shows(node) and not (lobby and lobby.stood)
 
 # What's on every page, and the first page. The other pages are in pages.gd.
 func write_walls() -> void:
@@ -1213,7 +1217,8 @@ func crumble(many: int, hard: float) -> void:
 		if falling.size() >= CRUMBS:
 			return
 		var a := randf() * TAU if hard > 0.4 else randf_range(0.2, PI - 0.2) # the few that always fall come down beside the player, not before what's written on the walls
-		falling.append({at = Vector3(cos(a) * 1.5, DEEP + randf_range(0, 0.5 + hard), -0.6 + sin(a) * 1.5), speed = Vector3(-cos(a), randf_range(-0.5, 0.6), -sin(a)) * randf_range(0.2, 1.4) * hard, size = randf_range(0.015, 0.06) * (1 + hard * 0.5), turn = Vector3(randf(), randf(), randf()) * 6, spin = Vector3(randfn(0, 5), randfn(0, 5), randfn(0, 5)), color = Color(["241a12", "3a2a1c", "553b26", "1e1610"].pick_random())})
+		var high := randf_range(0, 0.5 + hard) if not lobby or lobby.body.up < 0.3 else randf_range(-0.5, 0.0) # or the earth would fall right before the eyes of a player who stands there, black against the sky
+		falling.append({at = Vector3(cos(a) * 1.5, DEEP + high, -0.6 + sin(a) * 1.5), speed = Vector3(-cos(a), randf_range(-0.5, 0.6), -sin(a)) * randf_range(0.2, 1.4) * hard, size = randf_range(0.015, 0.06) * (1 + hard * 0.5), turn = Vector3(randf(), randf(), randf()) * 6, spin = Vector3(randfn(0, 5), randfn(0, 5), randfn(0, 5)), color = Color(["241a12", "3a2a1c", "553b26", "1e1610"].pick_random())})
 
 func fall(delta: float) -> void:
 	for c in falling:

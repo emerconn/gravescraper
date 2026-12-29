@@ -5,6 +5,7 @@ paths:
   - "game/sitter.gd"
   - "game/pelt.gd"
   - "game/tower_sign.gd"
+  - "game/churchyard.gd"
   - "game/epitaph.gd"
   - "game/wakers.gd"
   - "game/clinger.gd"
@@ -25,6 +26,7 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 | `game/sitter.gd` | The body of a player in the grave, and the player's own arms: standing up, throwing, digging, pulling the cord. |
 | `game/pelt.gd` | Bones, skulls and clods that fly from grave to grave, the spade, caps that fly off, the crows. |
 | `game/tower_sign.gd` | The sign in the middle: which tower comes next. |
+| `game/churchyard.gd` | What stands and drifts around the circle: stones, trees, red candles, the fence, the mist. |
 | `game/wakers.gd` | The dead who come out of the ground when all bells ring. |
 | `game/clinger.gd` | On the ropes: the zombie on the leg of the slowest player, and bones thrown at that zombie. |
 | `game/epitaph.gd` | The highest floor, the best shot and the stupidest death of the last climb, for the headstones. |
@@ -33,9 +35,9 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 
 - **Space** stands up and lies down again. Standing, the mouse turns the head. Lying down, the mouse belongs to the writing on the walls, as always.
 - **F, or a click when lying down,** pulls the cord: the bell rings, and that means ready. Pulling again takes the word back.
-- **Left click** throws what the right hand holds, **right click** throws a spade full of earth, and every key and click digs a buried player out.
-- **The leader** ([together](together.md)) presses R for another tower or for the tower of the last climb, or types a number, and holds F to begin without the friends who sleep.
-- **All bells ring for `RINGS` seconds,** then the leader says `go`: the dead wake up, and the helicopter comes ([arrival](arrival.md)), or everybody flies up when the helicopter has been there in this sitting.
+- **Left click** throws what the right hand holds, **right click** throws a spade full of earth, and every key and click digs a buried player out in eight strokes (`FREE`). Then no earth stays in that grave for `FRESH` seconds, so nobody can keep a friend buried.
+- **The leader** ([together](together.md)) presses R for another tower or for the tower of the last climb, or types a number, and holds F to begin without the friends who sleep, also when the leader's own bell rings already.
+- **All bells ring for `RINGS` seconds,** then the leader says `go`: the dead wake up, and after `RISEN` seconds the helicopter comes ([arrival](arrival.md), any sooner and the player's eyes went up to the helicopter before one hand was out of the ground), or everybody flies up when the helicopter has been there in this sitting.
 - **The page FRIENDS** of the menu (`writes_page`, [settings](settings.md)) has the same for the mouse: the code, the tower, the start, who is ready, and the keys.
 - **After a climb** the same lobby is there again around the dead player's grave, and one pull each begins the next climb.
 - **A friend who comes in the middle of a climb** never sees the lobby (`climb_is_on`).
@@ -49,6 +51,10 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 - **Who was hit** says the machine of the player who threw. **How much earth lies in a grave** says the machine of the player in that grave.
 - **The game isn't stopped in the lobby** (`gathers` in `arena.gd`), so rain, city and dirt move, and `_physics_process` in `arena.gd` begins no wave. So everything that runs in the game now also runs for minutes at floor 0: the mason looked for the other way up from there, divided by zero, and ended every app on Windows and Linux (2026-12-29).
 - **The fence, the tree and the hearse** ([debt](debt.md)) stand where the friends' graves are, so `shows_circle` swaps the scenery when the player's head comes over the edge.
+- **Who stands sees no writing** (`stood`): the menu's letters stood under the player's hands and behind the keys, and earth that falls into the grave begins under the player's eyes (`crumble` in `grave.gd`), or black squares hung before the sky.
+- **The bells in the row over the keys** (`paint_bells`) are the players in the players' colours: a bell that rings is gold and swings. So everybody sees who is missing.
+- **The mist** (`churchyard.gd`) has the shader of `mist.gd`, only shows while the player stands, and gives way around players, the dead, graves that break open and the helicopter.
+- **A buried friend** is a hill with a cap on top and one waving hand. The blocks of the hill are 1.4 m tall: with lower blocks the hill hung in the air, and the friend's legs showed below.
 - **The ground breaks open only when the player sees the ground** (`breaks_open`), so a friend who joins while the player lies there makes the same entrance a moment later.
 - **Another tower in the menu** builds the game anew for everybody (`goes_to` in `coop.gd`), and `keeps` and `recalls` put the player back as the player stood.
 - **Friends are bigger than in the fight** (`BIG`) and the friends' graves are narrower than the player's own (`NARROW`), or nobody could see what a friend does. The eyes stay in the right place, because a throw has to hit on both machines.
@@ -58,5 +64,5 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 
 ## Testing
 
-- **Suites:** `gathers` (ready, start, die, start again), `parts` (throwing, burying, leaving, coming late), `deserted` (the host leaves), `picks` (another tower, on a bad line), and `test/friends.mjs` goes through the lobby with real apps ([host](host.md)).
+- **Suites:** `gathers` (ready, start, die, start again), `parts` (throwing, burying, leaving, coming late), `deserted` (the host leaves), `picks` (another tower, on a bad line), `restless` (four friends on a bad line do everything at the same moment, and the host leaves while the dead wake up; `ROUNDS=5` for more climbs), and `test/friends.mjs` goes through the lobby with real apps ([host](host.md)).
 - **Pictures:** `lobby 3` in a scene for `film.mjs`, and `Lobby.seat` for the eyes of another player. Set `wave = 0` first, because the first floor may have begun, and give every wait an end.

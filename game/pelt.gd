@@ -20,6 +20,8 @@ const THROWN := 0.05
 const HEAD := 0.3 # metres, how near counts
 const CHEST := 0.36
 const LIES := 60 # things on the ground, at most
+const MARKS := 0.22 # seconds
+const MUD := 120 # and blocks of earth on the player's eyes
 const HATLESS := 5.0 # seconds until a player has found the cap again
 const AWAY := 9.0 # seconds until a crow is back
 const PERCHES := [Vector3(0.45, 2.22, 0.0), Vector3(2.6, 1.6, -4.4), Vector3(-1.6, 1.45, -4.2), Vector3(-5.4, 1.7, -2.4)] # where crows sit, the same place for everybody (`common` in lobby.gd), and up from the ground. The first is the sign in the middle, the others are crosses
@@ -33,7 +35,9 @@ var lying: Array[Node3D] = []
 var crows: Array[Dictionary] = []
 var mud: Array[Dictionary] = [] # earth on the player's eyes
 var hatless := 0.0
-var tally := 0 # crows this player has hit
+var tally := 0 # crows this player has hit,
+var heads := 0 # and heads of friends
+var marks := 0.0 # seconds the player still sees that the throw has hit
 
 func _init(of: Node3D) -> void:
 	lobby = of
@@ -158,7 +162,7 @@ func throws(by: int) -> void:
 	var from: Vector3 = p.where() * p.body.hands[0].position
 	var to := aims_at() if by == lobby.me else target_of(by)
 	var speed := speed_to(from, to)
-	flies(by, p.body.holds, from, speed)
+	flies(by, p.body.holds, from + speed * (0.05 if by == lobby.me else 0.0), speed) # right before the eyes a skull would be all the player sees
 	var home: Transform3D = p.transform.affine_inverse()
 	lobby.tells("toss", [p.body.holds, home * from, home.basis * speed])
 	if by == lobby.me:
@@ -206,6 +210,7 @@ func flies(by: int, kind: int, from: Vector3, speed: Vector3, load := false) -> 
 # --- Every frame ---
 
 func step(delta: float) -> void:
+	marks -= delta
 	for f in flights.duplicate():
 		f.t += delta
 		var before: Vector3 = f.at
@@ -218,7 +223,8 @@ func step(delta: float) -> void:
 		moves(c, delta)
 	for m in mud.duplicate(): # earth slides down the player's face, block by block
 		m.t += delta
-		m.node.position.y -= delta * (0.02 + m.t * 0.05) * m.heavy
+		m.node.position.y -= delta * (0.01 + m.t * 0.03) * m.heavy
+		m.node.scale.y = 1 + m.t * m.heavy * 1.4 # and leaves a trace
 		if m.t > m.lasts:
 			m.node.queue_free()
 			mud.erase(m)
@@ -248,7 +254,11 @@ func meets(f: Dictionary, before: Vector3) -> bool:
 			lobby.tells("crow", [spot[3]])
 			crow_falls(spot[3], way)
 			tally += int(f.by == lobby.me)
+			marks = MARKS if f.by == lobby.me else marks
 		elif decides:
+			if f.by == lobby.me and not f.load:
+				marks = MARKS
+				heads += int(spot[2] == "head")
 			var on: Transform3D = lobby.plots[spot[3]].transform.affine_inverse()
 			if not f.load or randf() < 0.4: # one clod of a whole load is enough to shake a head
 				lobby.tells("struck", [spot[3], on.basis * way, f.kind, spot[2] == "head", f.load])
@@ -325,8 +335,8 @@ func struck(id: int, way: Vector3, kind: int, head: bool, load: bool) -> void:
 	if id == lobby.me:
 		lobby.grave.shock = maxf(lobby.grave.shock, 0.5 if not load else 0.2)
 		if kind == CLOD and head:
-			for i in 3 if load else 9:
-				smears()
+			for i in 1 if load else 3:
+				smears(10 if load else 26)
 
 # The cap flies off, and the player finds the cap again after a while.
 func loses_hat(p: Plot, way: Vector3) -> void:
@@ -339,13 +349,17 @@ func loses_hat(p: Plot, way: Vector3) -> void:
 	elif p.who in lobby.pretends:
 		lobby.people[p.who].hatless = HATLESS
 
-# A block of wet earth on the player's eyes, which slides down.
-func smears() -> void:
-	var size := randf_range(0.008, 0.03)
-	var m := Arena.mesh_box(Vector3(size * randf_range(0.8, 1.6), size, 0.004), Arena.matte(Color(["2c2016", "3a2a1c", "4a3322"].pick_random())), Vector3(randf_range(-0.12, 0.12), randf_range(-0.05, 0.08), -0.12 - randf() * 0.01))
-	m.rotation.z = randf() * 3
-	lobby.grave.eye.add_child(m)
-	mud.append({node = m, t = 0.0, lasts = randf_range(1.6, 3.4), heavy = randf_range(0.6, 1.6)})
+# Wet earth hits the player's eyes: many small blocks around one place, which run down the player's face.
+func smears(many: int) -> void:
+	var middle := Vector2(randf_range(-0.09, 0.09), randf_range(-0.02, 0.045))
+	for i in many:
+		if mud.size() > MUD:
+			return
+		var off := Vector2(randfn(0, 1), randfn(0, 1)) * 0.013
+		var size := lerpf(0.011, 0.003, minf(off.length() / 0.025, 1)) * randf_range(0.7, 1.3)
+		var m := Arena.mesh_box(Vector3(size * randf_range(0.8, 1.5), size, 0.003), Arena.glow(Color(["1d150e", "2a1e14", "35261a", "120d09"].pick_random()), 0.0), Vector3(middle.x + off.x, middle.y + off.y, -0.12 - randf() * 0.004))
+		lobby.grave.eye.add_child(m)
+		mud.append({node = m, t = 0.0, lasts = randf_range(1.2, 2.8), heavy = randf_range(0.3, 1.8), tall = size})
 
 # --- Crows ---
 
