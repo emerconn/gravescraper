@@ -11,7 +11,7 @@ const Arena := preload("res://game/arena.gd")
 const Wreck := preload("res://game/wreck.gd")
 const KINDS := ["boss", "hurler", "climber", "wheel"]
 const NAMES := {boss = "THE GRAVEKEEPER", hurler = "THE BUTCHER", climber = "THE CLIMBER", wheel = "THE CHOIR"}
-const STRONG := [3800, 13000, 16000, 18000, 13000] # health on floors 5, 10, 15, 20 and from 25 on
+const STRONG := [3800, 12500, 18500, 18000, 13000] # health on floors 5, 10, 15, 20 and from 25 on
 const EASY := {hurler = 1.3} # always in the open and always near, so nearly every shot hits: without more health the fight would be over in two thirds of the time
 const THICK := 0.05 # share of the boss's health
 const CHANGES := 2.8 # seconds
