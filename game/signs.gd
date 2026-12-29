@@ -289,12 +289,7 @@ func at_least(tag: Array) -> Array:
 
 # The same for what lies on a floor. Whatever lies on the floor below is of no use any more once the player goes up the stairs (issue 72), nor is what lies on the floor above for a player who fell.
 func lies(tag: Array) -> Array:
-	return at_least(tag) if absf(tag[1].y - me.position.y) < arena.FLOOR_H * 0.8 and not goes_up() else []
-
-# Whether the player is on the stairs to the next floor, or up there already with the hole still open.
-func goes_up() -> bool:
-	var up: float = me.position.y - arena.floor_y(maxi(arena.wave, 1))
-	return arena.next != null and (up > arena.FLOOR_H - 1 or up > 1.0 and arena.stairwell(arena.wave).grow(0.5).has_point(Vector2(me.position.x, me.position.z)))
+	return at_least(tag) if absf(tag[1].y - me.position.y) < arena.FLOOR_H * 0.8 and not arena.goes_up(1.0, 0.5) else []
 
 func machine() -> Node3D:
 	return arena.press_stand()
