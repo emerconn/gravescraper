@@ -5073,6 +5073,8 @@ func gore() -> void:
 		check(here.filter(func(s): return s.kind == "way").all(func(s): return absf(s.position.x - foot.x) < 3.2 and (s.position - foot).dot(out) < 1.2), "and the headstones for the next floor stand right at the corners of the first step")
 		var dummy_lid: Node3D = a.level.get_node_or_null("target")
 		check(dummy_lid != null and dummy_lid.position.distance_to(stands.bench.position if stands.bench is Node3D else stands.bench[0].position) < 9.2 and here.all(func(s): return s.position.distance_to(dummy_lid.position) > 2), "a target stands opposite the gunsmith")
+		var leafy: Array = (here + ([dummy_lid] if dummy_lid else [])).filter(func(s: Node) -> bool: return s.find_children("*", "MultiMeshInstance3D", true, false).any(func(m: Node) -> bool: return m.material_override.get("kind") == "leaves"))
+		check(leafy.is_empty(), "green paint on a stand or on the target is paint and not leaves, which have dark gaps %s" % [leafy.map(func(s: Node) -> String: return s.get("kind") if "kind" in s else String(s.name))])
 		if dummy_lid:
 			await frames(180)
 			p.guns.assign([a.Guns.make("rifle")])

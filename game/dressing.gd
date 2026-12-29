@@ -29,6 +29,10 @@ func paint(color: String, shine := 0.0, what := stuff) -> Material:
 		made[key] = Arena.Paint.thing(what if what else Arena.Paint.guess(hue, shine), hue * 1.15, shine * 0.7, 0.95 - shine * 0.55, {edge = edge, stands = 0.0 if look.is_empty() else 1.0})
 	return made[key]
 
+# The same for what has been made and painted: green is only a colour there. As leaves the green zombie on the target had dark gaps in the face.
+func coated(color: String) -> Material:
+	return paint(color, 0.0, "worn" if Arena.Paint.guess(Color(color), 0.0) == "leaves" else "")
+
 # The body of a wall. The stones are where the stones are in the world, so the stones go on from one cell to the next.
 func built(color: String, what: String, shine := 0.0) -> Material:
 	var key := [color, shine, what]

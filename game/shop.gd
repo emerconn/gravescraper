@@ -213,7 +213,7 @@ func build_ammo(color: Color) -> void:
 		var at := Vector3(rng.randf_range(-0.85, 0.85), 0.014, rng.randf_range(0.36, 0.62)) if low else Vector3(rng.randf_range(-0.75, 0.05), 0.836, rng.randf_range(-0.2, 0.15))
 		standing(links, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, PI / 2), at), 1.35)
 	for k in 7: # and shells for the sawed-off
-		var lies := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(0.3 + rng.randf_range(-0.2, 0.5), 0.02, rng.randf_range(0.36, 0.64)))
+		var lies := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(0.3 + rng.randf_range(-0.2, 0.5), 0.0235 + k * 0.0004, rng.randf_range(0.36, 0.64)))
 		links.append([lies, Vector3(0.036, 0.036, 0.08), Arena.matte(Color("a3201a"))])
 		links.append([lies * Transform3D(Basis(), Vector3(0, 0, 0.045)), Vector3(0.039, 0.039, 0.022), metal("c89a3c")])
 	Arena.batch(self, links)
@@ -408,7 +408,7 @@ func pick_part(delta: float) -> void:
 func build_plinth(color: Color) -> void:
 	color = Color(Kit.ALL[item].color)
 	arena.box(self, Vector3(0, 0.33, 0), Vector3(1.16, 0.66, 1.16), null)
-	var parts := [[Vector3(0, 0.05, 0), Vector3(1.7, 0.1, 1.7), "3b413e"], [Vector3(0, 0.14, 0), Vector3(1.42, 0.1, 1.42), "4b5350"], [Vector3(0, 0.38, 0), Vector3(1.08, 0.42, 1.08), "2a2f2d"], [Vector3(0, 0.62, 0), Vector3(1.22, 0.08, 1.22), "565d58"], [Vector3(0, 0.215, 0), Vector3(-1.1, 0.05, 1.14), "b8892f"], [Vector3(0, 0.565, 0), Vector3(-1.1, 0.03, 1.14), "b8892f"]]
+	var parts := [[Vector3(0, 0.05, 0), Vector3(1.7, 0.1, 1.7), "3b413e"], [Vector3(0, 0.14, 0), Vector3(1.42, 0.1, 1.42), "4b5350"], [Vector3(0, 0.38, 0), Vector3(1.08, 0.42, 1.08), "2a2f2d"], [Vector3(0, 0.62, 0), Vector3(1.22, 0.08, 1.22), "565d58"], [Vector3(0, 0.215, 0), Vector3(1.14, 0.05, 1.14), "b8892f"], [Vector3(0, 0.565, 0), Vector3(1.14, 0.03, 1.14), "b8892f"]]
 	for x: float in [-0.88, 0.88]: # brass posts
 		for z: float in [-0.88, 0.5]:
 			parts.append_array([[Vector3(x, 0.02, z), Vector3(0.24, 0.05, 0.24), "8a6420"], [Vector3(x, 0.46, z), Vector3(0.055, 0.88, 0.055), "b8892f"], [Vector3(x, 0.93, z), Vector3(0.12, 0.1, 0.12), "d8a848"]])
@@ -515,16 +515,16 @@ func build_way() -> void:
 	var cell := minf(1.24 / ends.size.x, 1.2 / ends.size.y)
 	var turned := -1.0 if arena.stairs_of(arena.wave).up > 0 else 1.0
 	var steps: Rect2i = arena.stairs_of(number).cells
-	for layer: Array in [[".cPSHD", 0.03, "6c7871"], ["#", 0.07, "dfe4da"], ["c", 0.05, "c08038"]]:
+	for layer: Array in [[".cPSHD", 0.03, "6c7871", 0.0], ["#", 0.07, "dfe4da", 0.004], ["c", 0.05, "c08038", 0.002]]:
 		for r: Rect2i in Arena.pieces(plan, layer[0], 99):
 			var mid := (Vector2(r.position) + Vector2(r.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned
-			parts.append([Vector3(mid.x, 1.0 - mid.y, 0.13 + layer[1] / 2), Vector3(r.size.x * cell, r.size.y * cell, layer[1]), layer[2]])
+			parts.append([Vector3(mid.x, 1.0 - mid.y, 0.13 + layer[1] / 2), Vector3(r.size.x * cell + layer[3], r.size.y * cell + layer[3], layer[1]), layer[2]])
 	show_boxes(parts, self)
 	var up := (Vector2(steps.position) + Vector2(steps.size) / 2 - Vector2(ends.position) - Vector2(ends.size) / 2) * cell * turned # the floor's stairs
 	add_child(Arena.mesh_box(Vector3(steps.size.x * cell, steps.size.y * cell, 0.05), Arena.glow(Color("ffb040"), 1.5), Vector3(up.x, 1.0 - up.y, 0.16)))
 	var color := Color(twist.get("color", "e8e0c8"))
 	for side: float in [-1, 1]: # which one is over you now
-		var edge := Arena.mesh_box(Vector3(0.05, 1.9, 0.3), Arena.glow(color), Vector3(side * 0.77, 0.95, 0))
+		var edge := Arena.mesh_box(Vector3(0.05, 1.912, 0.3), Arena.glow(color), Vector3(side * 0.77, 0.956, 0))
 		lamps.append(edge)
 		add_child(edge)
 	label(Floors.NAMES[Floors.plan_of(arena.tower_seed, number) if not offers else offers.plan], Color("e8e0c8"), Vector3(0, 1.78, 0.15), true).pixel_size = 0.0036
@@ -638,7 +638,7 @@ func light(color: Color, at: Vector3) -> void:
 func show_boxes(parts: Array, on: Node3D) -> void:
 	var paint := Dressing.new({}, 0)
 	for p: Array in parts:
-		paint.add(p[1], p[0], paint.paint(p[2]), Vector3(0, 0, p[3] if p.size() > 3 else 0.0))
+		paint.add(p[1], p[0], paint.coated(p[2]), Vector3(0, 0, p[3] if p.size() > 3 else 0.0))
 	Arena.batch(on, paint.boxes)
 
 # Standing up, open, lit from inside, with a sign of the upgrade's build floating in the coffin.

@@ -425,7 +425,7 @@ func build_stairs() -> void:
 	for i in Arena.STEPS:
 		var top := (i + 0.5) * Arena.FLOOR_H / Arena.STEPS
 		var step := Arena.mesh_box(Vector3(area.size.x, Arena.STEP_H, run), arena.stone, Vector3(area.get_center().x, top - Arena.STEP_H / 2, foot + up * (i + 0.5) * run))
-		step.add_child(Arena.mesh_box(Vector3(area.size.x, 0.05, 0.06), arena.amber, Vector3(0, Arena.STEP_H / 2, -up * run / 2)))
+		step.add_child(Arena.mesh_box(Vector3(area.size.x + 0.006, 0.05, 0.06), arena.amber, Vector3(0, Arena.STEP_H / 2, -up * run / 2)))
 		step.visible = false
 		arena.level.add_child(step)
 		arena.steps.append(step)

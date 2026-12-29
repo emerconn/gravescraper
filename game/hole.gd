@@ -244,7 +244,7 @@ func build_rags(rng: RandomNumberGenerator) -> void:
 		var a := lerpf(0.25, PI - 0.25, i / 7.0) + rng.randf_range(-0.08, 0.08)
 		var long := rng.randf_range(0.07, 0.1) if i in [0, 7] else rng.randf_range(0.04, 0.085)
 		var root := Node3D.new()
-		root.position = RIM + Vector3(cos(a) * WIDE * 0.98, sin(a) * HIGH * 0.93, -0.006)
+		root.position = RIM + Vector3(cos(a) * WIDE * 0.98, sin(a) * HIGH * 0.93, -0.006 - i % 3 * 0.0013) # no two in the same place, or the two would flicker
 		root.rotation.z = -cos(a) * 0.25
 		look.add_child(root)
 		var parts: Array[Node3D] = []
@@ -252,7 +252,7 @@ func build_rags(rng: RandomNumberGenerator) -> void:
 		for k in 3:
 			var one := Node3D.new()
 			one.position.y = -long if k else 0.0
-			var m := Arena.mesh_box(Vector3(0.05 - k * 0.011, long + 0.006, 0.007), Arena.matte(Color(["4e1620", "42121a", "6e6252"][(i + k / 2) % 3]).darkened(k * 0.12)), Vector3(0, -long / 2, 0))
+			var m := Arena.mesh_box(Vector3(0.05 - k * 0.011, long + 0.006, 0.007 - k * 0.0007), Arena.matte(Color(["4e1620", "42121a", "6e6252"][(i + k / 2) % 3]).darkened(k * 0.12)), Vector3(0, -long / 2, 0))
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			one.add_child(m)
 			on.add_child(one)

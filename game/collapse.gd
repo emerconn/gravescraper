@@ -501,7 +501,7 @@ func hang_stairs(root: Node3D, n: int) -> void:
 		var tilt := Basis.from_euler(Vector3(rng.randfn(0, 0.05), rng.randfn(0, 0.05), rng.randfn(0, 0.09)))
 		var at := Vector3(area.get_center().x, high - Arena.STEP_H / 2, foot + up * (i + 0.5) * run)
 		all.append([Transform3D(tilt, at), Vector3(area.size.x, Arena.STEP_H, run), arena.stone])
-		all.append([Transform3D(tilt, at + Vector3.UP * Arena.STEP_H / 2), Vector3(area.size.x, 0.05, 0.06), arena.amber])
+		all.append([Transform3D(tilt, at + Vector3.UP * Arena.STEP_H / 2), Vector3(area.size.x + 0.006, 0.05, 0.06), arena.amber])
 	Arena.batch(root, all)
 	var points := PackedVector3Array()
 	for x: float in [area.position.x, area.end.x]:

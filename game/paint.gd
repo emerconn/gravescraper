@@ -114,7 +114,7 @@ void vertex() {
 			right = under;
 			under = was;
 		}
-		vec2 other = fract(half_face * vec2(37.7, 91.3) + up * 0.37 + float(which & 1023) * vec2(0.618, 0.755)); // no two the same
+		vec2 other = fract(floor(half_face * 2000.0 + 0.5) * vec2(0.01885, 0.04565) + NORMAL.y * 0.37 + float(which & 1023) * vec2(0.618, 0.755)); // no two the same, and the same however the thing is turned: with `up` the pattern jumped whenever something rocked
 		if (flesh < 0.5) {
 			at = in_face + half_face + floor(other * wide) / blocks; // the first block begins at the box's corner
 		}

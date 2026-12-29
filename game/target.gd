@@ -3,6 +3,7 @@ extends Node3D
 # keeps the holes. A counter over the lid adds up what the player's shots did, until the player holds fire. Rounds that hit the target cost nothing.
 
 const Arena := preload("res://game/arena.gd")
+const Dressing := preload("res://game/dressing.gd")
 const FAR := [7.4, 6.6, 8.2, 5.8, 9.0, 5.0] # metres from the bench, the best first
 const HOLDS := 1.3 # seconds without a hit, and the next hit counts from nothing again
 const SHOWS := 5.0 # and so long the number stays
@@ -56,7 +57,7 @@ func _ready() -> void:
 	# The zombie, painted on by hand: sickly green, a red heart, and rings to aim at
 	for b: Array in [[0, 1.68, 0.26, 0.28, "a3bd6a"], [0, 1.2, 0.4, 0.58, "6f8a52"], [-0.28, 1.28, 0.1, 0.46, "a3bd6a"], [0.28, 1.28, 0.1, 0.46, "a3bd6a"], [-0.11, 0.62, 0.14, 0.54, "5a6a48"], [0.11, 0.62, 0.14, 0.54, "5a6a48"]]:
 		parts.append([Vector3(b[0], b[1], 0.028), Vector3(b[2], b[3], 0.008), b[4]])
-	for b: Array in [[-0.06, 1.72, 0.055, 0.055, "1a0c08"], [0.06, 1.72, 0.055, 0.055, "1a0c08"], [0, 1.6, 0.15, 0.035, "1a0c08"], [-0.05, 1.6, 0.022, 0.035, "d8cfae"], [0.03, 1.6, 0.022, 0.035, "d8cfae"], [0.07, 1.27, 0.09, 0.09, "!ff2a1a"]]:
+	for b: Array in [[-0.06, 1.72, 0.055, 0.055, "1a0c08"], [0.06, 1.72, 0.055, 0.055, "1a0c08"], [0, 1.6, 0.15, 0.035, "1a0c08"], [-0.05, 1.603, 0.022, 0.024, "d8cfae"], [0.03, 1.597, 0.022, 0.024, "d8cfae"], [0.07, 1.27, 0.09, 0.09, "!ff2a1a"]]:
 		parts.append([Vector3(b[0], b[1], 0.035), Vector3(b[2], b[3], 0.008), b[4]])
 	for ring: Array in [[Vector2(0.07, 1.27), 0.17], [Vector2(0, 1.68), 0.36]]: # around the heart and around the head
 		for k in 4:
@@ -96,7 +97,8 @@ func _ready() -> void:
 	up.tween_property(self, "position:y", to, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 static func draw(root: Node3D, parts: Array) -> void:
-	Arena.batch(root, parts.map(func(b: Array) -> Array: return [Transform3D(Basis.IDENTITY, b[0]), b[1], Arena.glow(Color(b[2].substr(1)), 0.9) if b[2].begins_with("!") else Arena.matte(Color(b[2]))]))
+	var paint := Dressing.new({}, 0)
+	Arena.batch(root, parts.map(func(b: Array) -> Array: return [Transform3D(Basis.IDENTITY, b[0]), b[1], Arena.glow(Color(b[2].substr(1)), 0.9) if b[2].begins_with("!") else paint.coated(b[2])]))
 
 # A shot, an arrow or a ray hits the lid there (trace in shots.gd).
 func struck(at: Vector3, way: Vector3) -> void:

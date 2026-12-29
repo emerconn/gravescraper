@@ -62,6 +62,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 ## Trying a gun
 
 - **The target opposite the gunsmith** (`stands` in `target.gd`; issue 43: "the player tries the gun on a target"): a coffin lid with a painted zombie, some seven metres in front of the bench, wherever there's room and a clear line. `trace` in `shots.gd` tells the target about every hit (`struck`).
+- **Green paint is no leaves** (`coated` in `dressing.gd`; issue 70): `guess` takes green for leaves, which have dark gaps, and the painted zombie lost half of the face. Stands and the target ask `coated`.
 - **Trying costs nothing**: each round comes back to the player's reserve. The counter adds up the damage of a burst, and a hit on the head counts twice.
 
 ## Money

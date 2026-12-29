@@ -43,6 +43,7 @@ Everything solid is made of one shader (`paint.gd`), and floors and walls are la
 - **The first block begins at the corner of each box**, and the edges are worn and round, because the shader knows how far away the edges are: from the corners of a box that is alone or among copies, and from UV, UV2 and the tangent for a box inside a merged mesh (`merge` writes the distance there).
 - **Many small blocks that are one thing** (the headstone in the player's grave) need `edge = 0`, or the thing looks like a tiled bathroom.
 - **The pattern lies where the world is**, so floors made of many slabs don't show the slabs' edges. On something that flies or turns the pattern would crawl, so use `loose()`.
+- **Where a thing's pattern begins** (`other` in `vertex`) may only depend on the thing: the size, the side and the number of the copy, never on how the thing is turned in the world. With the world's `up` the pattern jumped in every frame while the shooting target rocked (issue 70).
 - **Sharp blocks without flicker**: the pictures are read smoothly but only over the width of one pixel, with `textureGrad`, and further off the graphics chip's own smaller copies take over. Better than any `floor()` in the shader, and three reads are cheaper than one random number.
 
 ## Nothing may flicker while the view moves
