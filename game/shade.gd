@@ -15,9 +15,11 @@ var pairs := [] # [what is seen, the twin, how the thing threw a shadow before, 
 var due := 0
 var step_was := -1
 var far := 0.0 # metres a piece may move until the shadow follows
+var own := 0 # the twins' own render layer, so a flashlight can leave the twins out (torch.gd)
 
-func _init(from: Node3D, follows_after := 0.012) -> void:
+func _init(from: Node3D, follows_after := 0.012, layer := 0) -> void:
 	of = from
+	own = layer
 	far = follows_after
 	top_level = true
 	process_priority = 100 # once everything is where the player sees everything
@@ -46,7 +48,7 @@ func gathers() -> void:
 		else:
 			twin.multimesh = m.multimesh
 		twin.material_override = m.material_override
-		twin.layers = m.layers
+		twin.layers = own if own else m.layers
 		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		twin.visible = m.is_visible_in_tree()
 		twin.transform = m.global_transform

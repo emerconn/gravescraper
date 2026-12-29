@@ -106,7 +106,7 @@ func _init(number: int) -> void:
 	sign.fixed_size = true
 	sign.pixel_size = 0.0009
 	add_child(sign)
-	add_child(Shade.new(self))
+	add_child(Shade.new(self, 0.012, Guns.Extras.Torch.FRIENDS))
 	hide() # until the friend's place is known
 
 static func nodes_of(of: Limbs) -> Array[Node3D]:
@@ -745,7 +745,7 @@ func hold(what: String) -> void:
 		Guns.Extras.put_on(one, id, parts) # the same parts in the same order, because `snap_hands` counts the parts of the gun
 		var torch: String = Guns.Extras.lit(parts, "torch")
 		if torch and i == 0:
-			one.get_node(torch).get_meta("shines").add_child(Guns.Extras.light(torch))
+			one.get_node(torch).get_meta("shines").add_child(Guns.Extras.Torch.light(torch, id, fit, parts, Guns.Extras.Torch.FRIENDS))
 		guns[i].add_child(one)
 		for part: Node3D in one.get_children():
 			rests[i].append([part, part.transform, part.visible, false])

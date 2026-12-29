@@ -268,6 +268,7 @@ func _ready() -> void:
 	var torch := SpotLight3D.new() # the flashlight on a gun is the only spotlight there is. The first one stopped the game for up to a second, when the player bought the flashlight
 	torch.spot_range = 90
 	torch.spot_angle = 80
+	torch.light_projector = ImageTexture.create_from_image(Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)) # as the flashlight carries the barrel's shadow (torch.gd)
 	get_viewport().get_camera_3d().add_child(torch)
 	for lamps_on: bool in [false, true]:
 		for l: Variant in lights:

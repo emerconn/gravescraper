@@ -3,6 +3,7 @@ paths:
   - "game/fits.gd"
   - "game/sets.gd"
   - "game/extras.gd"
+  - "game/torch.gd"
   - "game/bench.gd"
   - "game/rack.gd"
   - "game/smith.gd"
@@ -20,7 +21,8 @@ Every weapon has parts of that weapon only (`sets.gd`) and exactly two special a
 |---|---|
 | `game/fits.gd` | Table of the special attachments, two for each weapon: price, what the attachment changes, looks. Add special attachments here. |
 | `game/sets.gd` | The standard attachments of every weapon: name, price, place, what the part changes, and the blocks. |
-| `game/extras.gd` | Putting standard attachments on a weapon, what the parts do to the numbers, the flashlight's light and the laser's beam. |
+| `game/extras.gd` | Putting standard attachments on a weapon, what the parts do to the numbers, and the laser's beam. |
+| `game/torch.gd` | The flashlight's light, and the shadow of the gun's own barrel in that light. |
 | `game/bench.gd` | Working on a gun by hand at the workbench: the gun on the bench, taking a part from the board, putting the part on and taking the part off. |
 | `game/rack.gd` | How an attachment hangs on the gunsmith's wall without the gun: the pieces, which side shows, the pegs, the painted shape, and the pieces in the player's hand. |
 | `game/smith.gd` | What special attachments do while the player plays (`me.smith`), and how attachments move: fire, current, ropes, ice, smoke. |
@@ -46,6 +48,9 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 - **Put a special attachment on the left side**: from the hip the player looks at a gun from above and behind on the left, so what hangs under the barrel is never seen.
 - **G (or the middle mouse button)** is there for attachments that need a key (`use` in `smith.gd`). `gauge` is the bar beside the gun's name.
 - **Whatever makes a gun again** (`Guns.make`) has to pass on the special attachment (`fit`) and the parts (`extras`, by place), or the gun loses both.
+
+- **Nothing stands before the sights** (the user could see nothing past the air tank): a check in the suite `fits` holds every part of every gun against the line the player looks along.
+- **The barrel's shadow in the flashlight's beam is a picture** (`shadow` in `torch.gd`, on the lamp as `light_projector`), worked out from the boxes of the gun once for each set of parts. The twins that throw the player's shadow follow on a beat (`shade.gd`), so the barrel's shadow hopped while the player aimed (the user). The twins have a separate render layer (`MINE`, `FRIENDS`), which the carrier's own lamp leaves out (`shadow_caster_mask`).
 
 ## The bench
 

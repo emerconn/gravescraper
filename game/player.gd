@@ -249,7 +249,7 @@ func _ready() -> void:
 	camera.add_child(arc)
 	limbs = Limbs.new(self)
 	add_child(limbs)
-	add_child(Shade.new(self))
+	add_child(Shade.new(self, 0.012, Guns.Extras.Torch.MINE))
 	loadout.draw_gun()
 
 func _input(event: InputEvent) -> void:

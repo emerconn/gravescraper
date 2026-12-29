@@ -8,6 +8,7 @@ const Guns := preload("res://game/guns.gd")
 const Fits := preload("res://game/fits.gd")
 const Armory := preload("res://game/armory.gd")
 const Sets := preload("res://game/sets.gd")
+const Torch := preload("res://game/torch.gd")
 
 static var ALL: Dictionary = Sets.ALL
 
@@ -113,26 +114,6 @@ static func lit(parts: Dictionary, kind: String) -> String:
 			return part
 	return ""
 
-# What the flashlight throws, on the player's gun and on a friend's (mate.gd). A lantern shines all around.
-static func light(part: String) -> Light3D:
-	if ALL[part].gun == "scythe":
-		var all_round := OmniLight3D.new()
-		all_round.light_color = Color("ffd8a0")
-		all_round.light_energy = 3.2
-		all_round.omni_range = 15.0
-		all_round.omni_attenuation = 0.9
-		all_round.light_specular = 0.4
-		return all_round
-	var from := SpotLight3D.new()
-	from.light_color = Color("fff0d2")
-	from.light_energy = 7.0
-	from.spot_range = 30.0
-	from.spot_angle = 25.0
-	from.spot_attenuation = 0.7
-	from.spot_angle_attenuation = 0.8
-	from.light_specular = 0.4
-	return from
-
 # The gun in the player's hands is a new model. Puts the parts on, and lights the lamp.
 func wear() -> void:
 	for old: Node in [lamp, beam, dot]:
@@ -150,7 +131,7 @@ func wear() -> void:
 		put_on(gun, g.id, parts)
 	var torch := lit(parts, "torch")
 	if torch:
-		lamp = light(torch)
+		lamp = Torch.light(torch, g.id, g.get("fit", ""), parts)
 		me.hands[0].get_node(torch).get_meta("shines").add_child(lamp)
 	var red_dot := lit(parts, "laser")
 	if red_dot:
