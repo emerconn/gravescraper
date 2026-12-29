@@ -78,16 +78,10 @@ var steered := false
 # --- Getting on ---
 
 # Whether this is a brute that anybody could ride, wherever the player is.
-static func can(e: Variant, me: CharacterBody3D) -> bool:
+static func can(e: Variant) -> bool:
 	return is_instance_valid(e) and e.kind == "brute" and not e.boss and e.health > 0 and e.rising <= 0 and e.parts.is_empty() and not e.crawling and not e.clutch and not e.upset and not e.stake and not e.volts \
 		and not e.lurks and not e.goes_down and not e.feud and e.frozen <= 0 and e.held <= 0 and e.pinned <= 0 and e.toppling <= 0 and e.dying <= 0 and e.teeter <= 0 and e.seized < 0 and e.swallows <= 0 and e.below <= 0 \
-		and not e.pieces[1].has("gone") and Time.get_ticks_msec() > e.shook + AGAIN * 1000 and not taken(e, me)
-
-# A friend sits there already.
-static func taken(e: Node3D, me: CharacterBody3D) -> bool:
-	return me.arena.coop != null and me.arena.coop.mates.values().any(func(m: Node3D) -> bool:
-		var off: Vector3 = m.global_position - e.position
-		return m.visible and off.y > 0.6 and off.y < 2.6 and (off * FLAT).length() < 1.3)
+		and not e.pieces[1].has("gone") and Time.get_ticks_msec() > e.shook + AGAIN * 1000 and e.ridden < 0 # nor one with a friend up there
 
 static func may(me: CharacterBody3D) -> bool:
 	var arena: Node3D = me.arena
@@ -108,7 +102,7 @@ static func finds(me: CharacterBody3D) -> Variant:
 		var behind: float = -to.normalized().dot(e.basis.z) if far > 0.1 else 1.0
 		var dazed: bool = e.reeling > 0 or e.winded > 0 or e.kneeling > 0.3 or e.getting_up > 0
 		if up < -0.9 or up > 2.8 or far > (NEAR.dazed if dazed and behind < NEAR.back else NEAR.behind) or behind < NEAR.back and not dazed and up < 1.0 \
-				or far > 0.5 and to.normalized().dot(-me.basis.z) < 0.55 or far >= least or not can(e, me) or not me.grabs.in_reach(e, 3.0):
+				or far > 0.5 and to.normalized().dot(-me.basis.z) < 0.55 or far >= least or not can(e) or not me.grabs.in_reach(e, 3.0):
 			continue
 		least = far
 		best = e
@@ -122,7 +116,7 @@ static func falls_on(me: CharacterBody3D) -> bool:
 		if e.kind != "brute":
 			continue
 		var off: Vector3 = me.position - e.position
-		if off.y > 0.75 and off.y < 2.9 and (off * FLAT).length() < NEAR.drop and (off.y > 1.7 or (off * FLAT).normalized().dot(e.basis.z) > -0.1) and can(e, me):
+		if off.y > 0.75 and off.y < 2.9 and (off * FLAT).length() < NEAR.drop and (off.y > 1.7 or (off * FLAT).normalized().dot(e.basis.z) > -0.1) and can(e):
 			new(me, e)
 			return true
 	return false
@@ -827,16 +821,14 @@ func slides(delta: float) -> void:
 
 # --- Where the player is ---
 
-# Behind the brute's neck. The nearer the brute is to the floor, the further up the player sits, to see over the head.
-func seat() -> Vector3:
-	var neck: Vector3 = beast.pieces[0].node.global_transform * Vector3(0, 0.6, 0)
-	var low: float = beast.wild
-	var duck := smoothstep(0, 0.1, ducked) * (1 - smoothstep(DUCKS.lasts - 0.14, DUCKS.lasts, ducked))
-	return neck + Vector3.UP * (lerpf(0.46, 0.47, low) - 0.3 * duck) + beast.basis.z * (lerpf(0.46, 0.44, low) + 0.04 * duck)
+# Behind the brute's neck, where the player sees over the head and the arm reaches the ear. A friend's eyes are there, too (mate.gd).
+static func seat(on: Node3D, duck := 0.0) -> Vector3:
+	return on.pieces[0].node.global_transform * Vector3(0, 0.6, 0) + Vector3.UP * (0.46 - 0.3 * duck) + on.basis.z * (0.46 + 0.04 * duck)
 
 func sits(delta: float) -> void:
 	var into := beast.global_transform.affine_inverse()
-	var to: Vector3 = into * seat()
+	var duck := smoothstep(0, 0.1, ducked) * (1 - smoothstep(DUCKS.lasts - 0.14, DUCKS.lasts, ducked))
+	var to: Vector3 = into * seat(beast, duck)
 	if how == "climbs":
 		var u := smoothstep(0, 1, t / CLIMBS)
 		var up: Vector3 = (into * from).lerp(to, u) + Vector3.UP * sin(u * PI) * 0.25 + Vector3.RIGHT * sin(u * PI * 2) * 0.07 # hand over hand

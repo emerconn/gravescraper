@@ -92,7 +92,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
 | `storm`, `amid3` | `test_coop.gd` | Three break everything at once over a bad line. A friend joins amid lightning and holes |
 | `hoisted`, `tides`, `called` | `test_coop.gd` | The crane, tides and the bell, the same for all |
-| `grip`, `reach`, `raised`, `lifts` | `test_coop.gd` | A zombie in a fist, an arm in the box, the staff, a friend in the gravity gun |
+| `grip`, `reach`, `raised`, `lifts`, `rides` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, or on a brute |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |

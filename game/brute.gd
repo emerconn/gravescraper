@@ -48,6 +48,7 @@ var landing: MeshInstance3D
 var ending := -1.0 # seconds since the boss died
 var headlong := false # the player slipped past the fist at the last moment, so the brute goes after the fist at full weight (sidestep.gd)
 var rider: RefCounted # ride.gd, while a player sits on the brute's back
+var ridden := -1 # the friend who sits there, by number
 var shook := -99999 # when the brute last lost a rider, in thousandths of a second
 var outline := AnimatableBody3D.new() # what shots meet first, because the brute leans and swings far out of the hull
 
@@ -104,9 +105,13 @@ func set_layers() -> void:
 		collision_layer = Arena.DEAD if not parts else 0
 
 func shows() -> Array:
-	return [int(wild > 0.5), 0]
+	return [int(wild > 0.5), arena.coop.net.me + 1 if rider else 0]
 
-func show_as(a: int, _b: int, delta: float) -> void:
+func show_as(a: int, b: int, delta: float) -> void:
+	if kind == "brute":
+		ridden = b - 1
+		if arena.coop.mates.has(ridden):
+			arena.coop.mates[ridden].mount = self
 	if chief:
 		chief.step(delta)
 	wild = a
@@ -733,6 +738,7 @@ func calm() -> bool:
 
 func taken_over() -> void:
 	act = "walk"
+	ridden = -1
 	if boss:
 		collision_mask = Arena.WORLD | Arena.FENCE
 		chief.open = 1.0

@@ -60,6 +60,7 @@ var hauled := false # an enemy has the friend by the leg (last.gd)
 var away := false # in the menu
 var up := false # at the top of the stairs
 var reaches := false # with an arm in the mystery box
+var mount: Node3D # the brute the friend sits on (ride.gd)
 var hanging := false # from the edge, by one hand (edge.gd)
 var aloft := 0 # off the ground (flight.gd): 1 a gravity gun has the friend, 2 through the air
 var sign := Label3D.new()
@@ -319,13 +320,17 @@ func run(delta: float) -> void:
 	var t: float = now[2]
 	var was := global_position
 	global_position = catch_up(was if visible and not aloft and not hanging else Vector3.INF, now, delta)
+	if is_instance_valid(mount) and mount.ridden >= 0 and mount.parts.is_empty(): # the brute's pose and the friend's come over the line apart, and the friend would sit in the air behind the brute
+		global_position = arena.player.grabs.Ride.seat(mount) - Vector3.UP * arena.player.EYES
+	else:
+		mount = null
 	show()
 	body.visible = not b[3] & 64 # inside the iron coffin
 	if aloft == 2 and arena.player.last.together and arena.player.last.how == "falls": # at that speed even a tenth of a second is a storey, so the player would never see the friend's face. A friend who holds on to the wall still stays behind
 		var off: float = global_position.y + b[2][PARTS - 1].origin.y - arena.player.edge.eyes.y
 		global_position.y -= off * 0.75 if absf(off) < 3 else 2.25 * signf(off)
 	var moved := Vector2(was.x - global_position.x, was.z - global_position.z).length()
-	if not away and not down and moved < 0.7:
+	if not away and not down and moved < 0.7 and not mount:
 		travelled += moved
 		if travelled > 1.95:
 			travelled -= 1.95

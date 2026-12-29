@@ -46,8 +46,9 @@ To try: `saddle` in the console, then F.
 - **`tips`** is the last moment: the brute has broken the parapet and hangs over the edge for `TIPS` seconds. After that the player falls with the brute like after any fall (`goes_with`), and the zipline hook helps.
 - **A dead brute slides on** with the player on the back (`slides`). A brute blown to pieces doesn't, and the player jumps.
 - **Whatever is stronger in `holds.gd`** ends the ride: a parasite, a KABOOM, a friend's gravity gun, the last blow. So do ice, current, a lost leg, another floor, and a friend who takes the brute over.
-- **Nobody rides a brute that a friend rides** (`taken`), and no brute lets anybody up again within `AGAIN` seconds.
+- **Nobody rides a brute that a friend rides** (`ridden`), and no brute lets anybody up again within `AGAIN` seconds.
 
 ## Friends
 
-- **Nothing is sent for the ride alone:** the brute belongs to the rider's machine, the pose goes over the line as for every enemy, and the friend's body copies the rider's body. Only the piece of parapet has a message (`ramming`).
+- **Hardly anything is sent for the ride alone:** the brute belongs to the rider's machine, the pose goes over the line as for every enemy, and the friend's body copies the rider's body. Only the piece of parapet has a message (`ramming`).
+- **Who sits there** is the second byte of `shows` in `brute.gd` (`ridden`). With that number `mate.gd` puts the friend onto the brute (`mount`, `seat`): the poses of brute and friend arrive apart, and the friend sat in the air, 1.6 m behind the brute.

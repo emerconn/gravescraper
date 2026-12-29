@@ -4699,3 +4699,58 @@ func watch_all(jumps: Array) -> void:
 					jumps.append(["a friend" if n < 0 else a.coop.roll[n].kind, snappedf(places[n].distance_to(was[n]), 0.1), roundi(moved * 1000)])
 		level = str(a.level.get_instance_id())
 		was = places
+
+# ONE rides a brute that hunts TWO (ride.gd), and TWO sees the rider on the brute's back, enemies who fly, and the hole in the parapet.
+func rides() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	await empty_floor()
+	var p = a.player
+	p.god = true
+	var Ride = p.grabs.Ride
+	var at := Vector3(18, 0, 22)
+	p.position = at if who == 0 else at + Vector3(9, 0, -8)
+	p.rotation.y = 0.0
+	await wait(1.0)
+	await all_at("ready to ride")
+	if who == 0:
+		var b: Node3D = put("brute", at + Vector3(0, 0, -1.6), 1)
+		b.health = 5000
+		b.max_health = 5000
+		b.speed = 0.0
+		b.attack = 999.0
+		for k in 4:
+			put("walker", at + Vector3((k % 2) * 0.8 - 0.4, 0, -8.0 - k), 0).speed = 0.0
+	check(await until(func() -> bool: return a.coop.roll.size() == 5, 6), "everybody knows the enemies")
+	var brute: Node3D = of_kind("brute")[0]
+	await all_at("the brute is there")
+	if who == 0:
+		Ride.new(p, brute)
+		check(p.holds.has("ride") and a.coop.mine(brute), "sits on the brute, and the brute belongs to the rider")
+	else:
+		var mate = a.coop.mates.values()[0]
+		var up := func() -> bool: # head over the brute's shoulders, and right behind the neck
+			var off: Vector3 = mate.parts[-1].global_position - brute.position
+			return off.y > 1.3 and (off * Vector3(1, 0, 1)).length() < 1.6
+		check(await until(up, 6), "sees the friend on the brute's back")
+		check(not Ride.can(brute), "and can't climb up as well")
+		check(await until(func() -> bool: return brute.velocity.length() > 0 or brute.position.distance_to(at) > 5, 6), "sees the brute run")
+		var far := 0.0
+		for i in 40:
+			await physics_frame
+			if brute.ridden >= 0:
+				far = maxf(far, ((mate.parts[-1].global_position - brute.position) * Vector3(1, 0, 1)).length())
+		check(far < 1.3, "with the friend always on the back (%.2f m at most)" % far)
+	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e: Node3D) -> bool: return e.kind == "walker").size() <= 2, 10), "enemies die under the feet")
+	await all_at("run over")
+	if who == 0 and p.holds.has("ride"):
+		p.holds.on.ride.jumps()
+		check(not p.holds.has("ride") and brute.clutch == null, "jumps off")
+	await wait(3.0)
+	await same("the brute without the rider")
+	# The parapet
+	var there: Array = p.edge.nearest()
+	if who == 0:
+		Ride.tears_out(a, there[1].foot + there[1].off * 0.2)
+	check(await until(func() -> bool: return a.Enemy.Boss.Wreck.list(a).size() == 1, 6), "the piece of parapet is gone for everybody")
+	await all_at("the end")

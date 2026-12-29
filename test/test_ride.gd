@@ -196,7 +196,7 @@ func off_again() -> void:
 	await tap("jump")
 	check(not on(p) and b.clutch == null and b.rider == null, "SPACE jumps off")
 	check(await stands(p), "and the player lands on both feet")
-	check(not Ride.can(b, p), "the brute lets nobody up again at once")
+	check(not Ride.can(b), "the brute lets nobody up again at once")
 	p.god = false
 	b = await rides(a)
 	p.holds.on.ride.loses(1.1)
