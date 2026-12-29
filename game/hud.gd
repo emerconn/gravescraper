@@ -165,7 +165,7 @@ func _ready() -> void:
 	fps.add_theme_color_override("font_outline_color", INK)
 	fps.modulate = DIM_BONE
 	fps.offset_top = 3
-	version.text = Version.text()
+	version.text = "TOWER %d   %s" % [arena.tower_seed, Version.text()] # one line in the middle (the user: both numbers for every screenshot of a bug)
 	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	version.add_theme_font_override("font", plain)
