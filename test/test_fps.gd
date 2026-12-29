@@ -121,6 +121,7 @@ func finish() -> void:
 	for i in 200 if sfx.bands_ready else 0: # and the last variants
 		OS.delay_msec(5)
 		await process_frame
+	await load("res://game/gore.gd").line_ends(self)
 	quit(1 if failed else 0)
 
 func check(ok: bool, what: String) -> void:

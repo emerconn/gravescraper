@@ -5,11 +5,33 @@ extends "res://test/test_fps.gd"
 const Gore := preload("res://game/gore.gd")
 
 func _initialize() -> void:
+	if "quits" in OS.get_cmdline_user_args():
+		await quits()
+		return
 	await in_line()
 	await written_so()
 	together()
 	await crowd()
+	await gets_out()
 	await finish()
+
+# The player quits while work of low priority still waits in line, as shaders do that the graphics chip needs for the first time. Godot 4.8 then freezes for good (#126038),
+# and so did the game. A separate game quits, because a test can't quit and go on.
+func gets_out() -> void:
+	var game := OS.create_process(OS.get_executable_path(), ["--headless", "--script", "res://test/test_threads.gd", "--", "quits"])
+	var from := Time.get_ticks_msec()
+	while OS.is_process_running(game) and Time.get_ticks_msec() - from < 60000:
+		await process_frame
+	check(not OS.is_process_running(game), "the player can always quit, whatever still waits on other threads (%.1f s)" % ((Time.get_ticks_msec() - from) / 1000.0))
+	if OS.is_process_running(game):
+		OS.kill(game)
+
+func quits() -> void:
+	deaf()
+	var a := await new_game(true)
+	for i in 64:
+		WorkerThreadPool.add_task(OS.delay_msec.bind(20 + i * 2))
+	a.quit()
 
 # What `later` is given is done one job after another, and `alone` waits for the thread that is at work.
 func in_line() -> void:

@@ -4152,7 +4152,7 @@ func amid2() -> void:
 				a.goal.runs(i)
 			a.goal.finish()
 			await wait(0.7)
-			a.goal.next_kill = 4.0],
+			a.goal.next_kill = INF], # the friend needs more than four seconds to come, and then one enemy died after another while both games were compared
 		["the drill", with_goal("drill"), func() -> void:
 			a.goal.shares[0] = 0.5
 			await wait(0.5)],
@@ -4306,6 +4306,8 @@ func friends_join(scenes: Array) -> void:
 				a.timer = INF
 			await wait(0.6)
 			await s[2].call()
+			if a.next:
+				FileAccess.open(notes + "/stairs " + name, FileAccess.WRITE).close()
 			FileAccess.open(notes + "/ready " + name, FileAccess.WRITE).close()
 		else:
 			check(await until(func() -> bool: return FileAccess.file_exists(notes + "/ready " + name), 60), "%s: time to join" % name)
@@ -4318,7 +4320,7 @@ func friends_join(scenes: Array) -> void:
 		if who == 0:
 			a.timer = maxf(a.timer, 9.0)
 		await wait(0.9)
-		if a.next: # still on the way down for the friend
+		if a.next or FileAccess.file_exists(notes + "/stairs " + name): # still on the way down for the friend, or not even begun
 			check(await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed") and a.up_due.is_empty() and a.upper.holes.was.is_empty(), 12), "the next floor is there")
 		if name == "the first breath": # the clock of the first breath has been stopped, so the lamps of ONE are all out by now, and the lamps of TWO still go out one after another
 			await until(func() -> bool: return a.rush.lamps.all(func(l: Dictionary) -> bool: return l.turns == INF), 6)
@@ -4335,7 +4337,7 @@ func friends_join(scenes: Array) -> void:
 			for k in 3:
 				var mine: Dictionary = str_to_var(FileAccess.get_file_as_string(notes + "/0.%s %d" % [name, k]))
 				var from_friend: Dictionary = str_to_var(FileAccess.get_file_as_string(notes + "/1.%s %d" % [name, k]))
-				var off := mine.keys().filter(func(key: String) -> bool: return str(mine[key]) != str(from_friend[key])).map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, str(mine[key]).left(300), str(from_friend[key]).left(300)])
+				var off := mine.keys().filter(func(key: String) -> bool: return not is_same_there(key, mine[key], from_friend[key])).map(func(key: String) -> String: return "\n     %s: %s and %s" % [key, str(mine[key]).left(300), str(from_friend[key]).left(300)])
 				if k == 0 or off.size() < least.size():
 					least = off
 			check(least.is_empty(), "%s: a player who comes then has all of the event%s" % [name, "".join(least)])
@@ -4383,6 +4385,12 @@ func broken_on(holes, map: Dictionary, shell) -> Array:
 	cells.sort()
 	return [cells.map(func(c: Vector2i) -> Array: return [c, hash(holes.gone[c])]), map.values().count("c"), map.values().count("#"), map.values().count("D"), holes.fallen.size(), shell.broken() if shell else []]
 
+# Steps over the player's head go on while both games are written down, and the clock of a friend who has just come is up to a second behind: two steps.
+func is_same_there(key: String, mine: Variant, from_friend: Variant) -> bool:
+	if key == "steps":
+		return mine.size() == from_friend.size() and range(mine.size()).all(func(k: int) -> bool: return absi(mine[k] - from_friend[k]) <= 2)
+	return str(mine) == str(from_friend)
+
 func whole_game() -> Dictionary:
 	var R = a.rush
 	var c = a.coop
@@ -4402,7 +4410,7 @@ func whole_game() -> Dictionary:
 		rags = a.clings.hung().reduce(func(sum: int, m: Node) -> int: return m.get_meta("on").values().reduce(func(n: int, all: Array) -> int: return n + all.size(), sum), 0), # what still hangs on the walls
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
-		over = [R.above.waiting(), R.above.many, R.above.stepped], night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
+		over = [R.above.waiting(), R.above.many], steps = R.above.stepped.duplicate(), night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],

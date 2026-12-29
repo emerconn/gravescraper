@@ -725,7 +725,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit()
 
-# The engine hangs when other threads still make sounds, up to three seconds after the start. And a router that is slow to close the door gets two seconds.
+# The engine hangs when other threads still make sounds, up to three seconds after the start, or prepare shaders (`line_ends`). And a router that is slow to close the door gets two seconds.
 func quit() -> void:
 	if coop:
 		coop.end()
@@ -734,6 +734,7 @@ func quit() -> void:
 		await get_tree().process_frame
 	while Sfx.started and (Sfx.all.is_empty() or Sfx.pending > 0):
 		await get_tree().process_frame
+	await Gore.line_ends(get_tree())
 	Diary.ends()
 	get_tree().quit()
 

@@ -155,6 +155,15 @@ static func finish() -> void:
 		wait_for(job)
 	jobs.clear()
 
+# Before the game quits. Work of low priority that still waits in line then freezes Godot 4.8 for good (#126038): the shaders that the graphics chip needs for the first
+# time, and the sounds. On four processors two pieces of work in line are enough. The line goes in order, so once this last piece is done, nothing before the last piece waits any more.
+static func line_ends(tree: SceneTree) -> void:
+	RenderingServer.render_loop_enabled = false # or the next picture needs new shaders
+	var last := WorkerThreadPool.add_task(func() -> void: pass)
+	while not WorkerThreadPool.is_task_completed(last):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(last)
+
 static func mesh_of(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	if arrays:
