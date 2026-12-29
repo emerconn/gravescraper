@@ -216,11 +216,11 @@ const HANGS := {
 	crypt = [["banner", ["3a2a4a", "2c2038"]], ["rags", ["a89c7c", "8c8266", "746a52"]], ["chains", []]],
 	container = [["sheet", ["93a3a6", "a8b4b4", "7e8e92"]], ["tape", []], ["chains", []], ["rags", ["8a9a9c", "6c7c80"]]],
 	hedge = [["rags", ["8a8468", "6e6a52", "9a9274"]], ["banner", ["2f4a3a", "3c5a48"]]],
-	office = [["sheet", ["8e9aa2", "a2acb2"]], ["tape", []]],
+	office = [["sheet", ["8e9aa2", "a2acb2"]], ["rags", ["a2a698", "8c9084", "b4b6a6"]]],
 	tile = [["sheet", ["9ab0a8", "aabeb6", "88a098"]], ["rags", ["a8aea6", "8e968e"]]],
 	tank = [["chains", []], ["rags", ["94805e", "766448"]], ["chains", []]],
 	arch = [["banner", ["4a2468", "5a3078"]], ["chains", []]],
-	neon = [["tape", []], ["chains", []]],
+	neon = [["rags", ["c45ab8", "7a56d8", "3aa8c0"]], ["banner", ["4a1c5c", "3a1448"]], ["chains", []]], # streamers from the last night. Tape only where somebody builds (the user, about the club)
 }
 const TAPE := ["d8a818", "17171a"]
 const SHROUD := ["8a7c60", "6c604a", "9c8e70"]
