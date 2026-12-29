@@ -35,6 +35,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - A cleared floor brings three coffins by the stairs, each with an upgrade: one is free. Every fifth floor has a boss.
 - Floor 7 hangs from a crane on four chains, and leans to where the weight is. Two of the chains are yours to shoot.
 - Over some floors from floor 8 on the next floor hangs on four chains. Shoot three of the glowing locks and run into the light: the whole floor comes down and crushes everything else.
+- Once in a run, on a floor from 11 to 18, the floor breaks away in the middle of the fight, and the fight goes on in the air. WASD steers, V kicks a zombie off, F pulls you to a slab. Have something under your boots when the roof comes.
 - A dead boss leaves a bell. Hit the bell twice and the tower comes down, with you running ahead of the collapse, down to your own grave. That is the way to win.
 
 **The fight**
