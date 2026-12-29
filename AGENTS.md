@@ -20,7 +20,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **No backwards compatibility.** Break shared seeds, saves and old layouts freely.
 - **Effects are intense, dramatic and varied:** big gore, big explosions. Subtle reads as missing.
 - **Pace is deliberate, not run and gun:** tense, a little like real life, never hyperrealistic. The player walks at 5 m/s, walkers shuffle at under 2, runners nearly keep up, acid is slow enough to dodge, and reloading, aiming and swapping cost time. Keep the ratios when changing a speed.
-- **The player's hands have no fingers and no thumbs:** plain blocks for gloves, on every gun, wall, railing and parasite. The user has said so twice, so never try fingers again.
+- **The player's hands have no fingers and no thumbs:** plain blocks for gloves, everywhere. The user has said so twice, so never try fingers again.
 - **You only ever see the player's arms and hands, never where an arm ends.** The shoulders hang just behind the eyes, whichever way the player looks (`socket` in `limbs.gd`).
 - **One bug report usually means a whole class of bug:** check every gun, every zombie, every surface.
 
@@ -153,7 +153,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **waydown**: the tower falls. `toll` `collapse` `havoc` `ruins` `wayout`
 
 **Looks**
-- **surfaces**: `paint` `laid` `boxes` `light.gdshaderinc`
+- **surfaces**: `paint` `laid` `boxes`
 - **stains**: blood that stays. `pools` `clots` `bleeds` `stains`
 - **light**: lamps. `bounce` `shade` `around.gdshaderinc` `light.gdshaderinc` `dressing`
 - **reflections**: `reflections` `seen.gdshaderinc`

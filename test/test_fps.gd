@@ -4603,12 +4603,12 @@ func guns() -> void:
 			flicker[id] = bad
 	check(flicker.is_empty(), "no gun has flickering surfaces %s" % flicker)
 	# Once the revolver and the shotgun had a hole between frame and grip, and nine other guns had blocks that hung in the air (the user)
-	var loose := {}
+	var gaps := {}
 	for id: String in a.Guns.ALL:
 		var alone := hangs_alone(a.Guns.Armory.MODELS[id].parts.filter(func(part: Array) -> bool: return part.size() < 4 or part[3] != "core")) # the core floats between the claws
 		if alone:
-			loose[id] = alone
-	check(loose.is_empty(), "every gun is one piece, and every grip meets the gun %s" % loose)
+			gaps[id] = alone
+	check(gaps.is_empty(), "every gun is one piece, and every grip meets the gun %s" % gaps)
 
 	var fires := {}
 	var plain := []
