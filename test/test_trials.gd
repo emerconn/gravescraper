@@ -130,6 +130,12 @@ func page() -> void:
 	check(Trials.mark_of(0) == "bad" and Trials.next_after(-1) == 1 and Trials.next_after(Trials.ALL.size() - 1) == 1, "a verdict is kept, and the next thing is one without a verdict")
 	Trials.marks = null
 	check(Trials.words_of(0) == "the rope is too short" and "the rope is too short" in FileAccess.get_file_as_string(Trials.file), "and stands in a file that Claude Code can read")
-	page.closes()
-	await frames(2)
+	check(a.Net.host(), "a friend can come while the player tries something")
+	a.coop = a.Coop.new(a, a.Net.us)
+	Trials.now = 0
+	page.does("stop")
+	await frames(3)
+	check(Trials.now == -1 and not page.visible and is_instance_valid(a) and a.is_inside_tree() and a.coop != null, "and then X ends the try, but not the game")
+	var net = a.Net
 	a.free()
+	net.leave()
