@@ -4,6 +4,7 @@ extends RefCounted
 # Nothing in the file says who the friend is: `clean` takes names, folders, addresses and codes out of whatever the game didn't write into the diary.
 # scripts/read_report.mjs turns the file into one page.
 
+const Settings := preload("res://game/settings.gd")
 const Diary := preload("res://game/diary.gd")
 const Version := preload("res://game/version.gd")
 const LOGS := 5
@@ -203,6 +204,8 @@ static func about(arena: Node3D) -> Dictionary:
 			for key: String in config.get_section_keys(part): # numbers and yes or no. A text could be anything
 				if typeof(config.get_value(part, key)) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT]:
 					settings[part + " " + key] = config.get_value(part, key)
+	for what: String in Settings.now: # also what the player has never changed
+		settings[Settings.ALL[what][0] + " " + what] = Settings.now[what]
 	return {
 		made = Time.get_datetime_string_from_system(false, true), version = Version.text(), engine = Engine.get_version_info().string, crashed = Diary.crashed, diary = Diary.name_of_file,
 		system = {name = OS.get_name(), kind = OS.get_distribution_name(), version = OS.get_version_alias(), processor = OS.get_processor_name(), cores = OS.get_processor_count(), built_for = Engine.get_architecture_name(),

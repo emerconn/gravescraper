@@ -5,6 +5,7 @@ extends Control
 const Trials := preload("res://game/trials.gd")
 const Letters := preload("res://game/letters.gd")
 const Version := preload("res://game/version.gd")
+const Keys := preload("res://game/keys.gd")
 const BONE := Color("e9e0c9")
 const DIM := Color("9c947f")
 const AMBER := Color("ffb347")
@@ -28,7 +29,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var typing := entry != null and is_instance_valid(entry) and entry.has_focus()
 	if not visible:
-		if event.keycode != KEY_T or not arena.loaded:
+		if event.keycode != KEY_T or not arena.loaded or Keys.now.values().any(func(codes: Array) -> bool: return KEY_T in codes): # the player has given T away
 			return
 		opens(Trials.now)
 	elif event.keycode == KEY_ESCAPE:
@@ -175,7 +176,7 @@ func build_card() -> void:
 	rows.custom_minimum_size.x = 720
 	card.add_child(rows)
 	rows.add_child(text(of[2], 30, AMBER, Letters.heavy))
-	var look := text(of[5], 20)
+	var look := text(Keys.says(of[5]), 20)
 	look.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(look)
 	entry = LineEdit.new()
@@ -273,8 +274,8 @@ func row(i: int) -> Control:
 	lines.add_theme_constant_override("separation", 2)
 	on.add_child(lines)
 	lines.add_child(text(of[2] + ("   with a friend" if of[3] == "friend" else ""), 20, AMBER if verdict == "" else DIM))
-	for what: String in [of[5]] + ([Trials.words_of(i)] if Trials.words_of(i) else []):
-		var l := text(what, 17, (BONE if verdict == "" else DIM) if what == of[5] else Trials.MARKS.bad)
+	for what: String in [Keys.says(of[5])] + ([Trials.words_of(i)] if Trials.words_of(i) else []):
+		var l := text(what, 17, (BONE if verdict == "" else DIM) if what == Keys.says(of[5]) else Trials.MARKS.bad)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lines.add_child(l)
 	return on

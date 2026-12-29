@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "texts_with_keys", "once_not_held", "packages", "quiet_groups"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "broken_files", "every_page", "changed_keys", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -233,4 +233,44 @@ func quiet_groups() -> void:
 	a.hud.elsewhere = false
 	a.hud.is_loud()
 	check(hushed < AudioServer.get_bus_volume_db(0) - 12, "and the game is quiet while the player is in another app (%.0f)" % hushed)
+	a.free()
+
+# With the biggest and the smallest letters nothing on the display lies on anything else, and nothing is off the screen.
+func big_letters() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	a.go_to_floor(1)
+	a.timer = INF
+	a.to_spawn = 0
+	a.alive = 20
+	a.hud.known = {}
+	p.god = true
+	p.health = 40
+	a.cash = 99999
+	p.guns.assign([a.Guns.make("sawed_off", 1), a.Guns.make("pistol")])
+	p.loadout.equip(0)
+	p.kit.have.assign(["drone", "drone"])
+	for big: float in [Settings.ALL.letters[2].x, Settings.ALL.letters[2].y]:
+		a.hud.settings.change("letters", big)
+		var bad := {}
+		var seen := 0
+		for k in 12:
+			a.hud.signs.rests.clear()
+			a.hud.signs.read.clear()
+			if k % 4 == 0:
+				a.hud.announce("SOMETHING HAPPENED\nand here is what happened", true)
+				p.graft.out_of_nothing(a, "brute", p.position + Vector3(2.6, 0.6, 1.2).rotated(Vector3.UP, k))
+			p.rotation.y = k * 0.93
+			await frames(20)
+			var all: Dictionary = a.hud.signs.all()
+			seen += int("tag" in all)
+			for one: String in all:
+				if not Rect2(Vector2.ZERO, a.hud.slate.size).grow(2).encloses(all[one]) and one in ["tag", "arrow", "gun", "health"]:
+					bad[one + " off the screen"] = all[one]
+				if one in ["tag", "arrow"]:
+					for other: String in all:
+						if other != one and all[one].intersects(all[other]) and other != "watchers":
+							bad["%s on %s" % [one, other]] = [all[one], all[other]]
+		check(bad.is_empty() and seen > 0, "letters of %d%%: nothing lies on anything (%s, %d tags) %s" % [roundi(big * 100), a.hud.slate.size, seen, bad])
+	a.hud.settings.change("letters", 1.0)
 	a.free()
