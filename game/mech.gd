@@ -100,6 +100,7 @@ var held_was := [Transform3D(), Transform3D()]
 var cab_now := Transform3D()
 var cab_was := Transform3D()
 var close := 0.0 # a wall ahead pushes the arms back
+var through := 0 # walls that this dash has broken
 var spin := 0.0
 var spun := 0.0
 var heat := 0.0
@@ -859,6 +860,7 @@ func ram(move: Vector2) -> void:
 		move = Vector2(0, -1)
 	ram_way = me.basis * Vector3(move.x, 0, move.y).normalized()
 	ramming = RAM.time
+	through = 0
 	rammed = 0
 	ran_over.clear()
 	left -= RAM.cost
@@ -898,7 +900,8 @@ func run_down(delta: float) -> Vector3:
 			ramming = 0
 			return ram_way * 1.6
 		arena.later.push_front([e.get_instance_id(), "launch", [ram_way + (e.position - me.position).normalized() * 0.5, 21.0]])
-	if me.is_on_wall() and me.get_wall_normal().dot(ram_way) < -0.6: # that was a wall
+	bursts()
+	if me.is_on_wall() and me.get_wall_normal().dot(ram_way) < -0.6: # that was a wall that stays: the edge of the tower, or beside the stairs
 		ramming = 0
 		me.shake = maxf(me.shake, 1.2)
 		cab.speed.z -= 2.0
@@ -907,6 +910,27 @@ func run_down(delta: float) -> Vector3:
 		arena.play("gravel", me.position + ram_way)
 		return Vector3.ZERO
 	return ram_way * lerpf(SPEED, RAM.speed, smoothstep(0, 0.3, ramming / RAM.time))
+
+# One dash goes through a wall or a doorway (the user), and the coffin always comes out on the other side. Windows stay, or a dash would end in the street, and so do the walls that carry
+# the stairs and the stands. Friends hear of the hole from `falls`.
+func bursts() -> void:
+	var broke := false
+	for side: float in [-0.75, 0.0, 0.75]:
+		var at: Vector3 = me.position + ram_way * (WIDE + 0.5) + ram_way.cross(Vector3.UP) * side * WIDE
+		var cell: Vector2i = arena.holes.cell_at(at)
+		if arena.holes.kind(cell) in ["#", "D"] and arena.holes.may_fall(cell) and absf(me.position.y - ground()) < 1.0:
+			arena.holes.falls(cell, ram_way + Vector3.UP * 0.15)
+			broke = true
+	if not broke:
+		return
+	if through < 2:
+		ramming = maxf(ramming, 0.2)
+	through += 1
+	me.shake = maxf(me.shake, 1.3)
+	cab.speed.z -= 1.4
+	me.neck.speed.x -= 0.8
+	arena.play_for_all("iron_wall", me.position + ram_way)
+	arena.play("gravel", me.position + ram_way)
 
 # Whether the front of the coffin reaches the enemy.
 func in_reach(e: Node3D) -> bool:

@@ -3,13 +3,14 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_holes.gd -- holes
 # "doorways": doorways and window frames break like walls, and a lintel with nothing left underneath falls.
 # "upstairs": the next floor breaks from the stairs, and stays broken when the player arrives.
+# "dashes": the iron coffin goes through a wall in one dash.
 # "-- table" is no suite: how much every gun takes out of a wall, for each shot and until the wall comes down. Look at the table after changing a gun.
 
 const Floors := preload("res://game/floors.gd")
 const Wreck := preload("res://game/wreck.gd")
 
 func _initialize() -> void:
-	await call(["holes", "table", "doorways", "upstairs"].filter(func(what: String) -> bool: return what in OS.get_cmdline_user_args())[0])
+	await call(["holes", "table", "doorways", "upstairs", "dashes"].filter(func(what: String) -> bool: return what in OS.get_cmdline_user_args())[0])
 	finish()
 
 # Not every floor has walls that stand free, or crates: the first tower that has both.
@@ -562,6 +563,50 @@ func upstairs() -> void:
 	a.floor_cleared()
 	await frames(260)
 	check(a.is_up() and a.wave == 4 and a.upper.map[wall] == "." and a.upper.holes.gone.size() >= had - 1, "and the wall on floor 5 is still down when the player comes back (%d of %d cells with holes)" % [a.upper.holes.gone.size(), had])
+	a.queue_free()
+	await frames(3)
+
+# One dash of the iron coffin goes through a wall (the user), and through the wall of a doorway, but never out of the tower.
+func dashes() -> void:
+	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.tower_seed = tower()
+	root.add_child(a)
+	while not a.loaded:
+		await process_frame
+	a.need_mouse = false
+	a.timer = INF
+	var c: Vector2i = await fresh_wall(a)
+	var p = a.player
+	p.god = true
+	var m = p.Kit.Mech.new()
+	m.arena = a
+	a.game.add_child(m)
+	m.comes_down(m.lands_at(p.position + Vector3(-1, 0, 0)))
+	p.kit.flying.append(m)
+	while m.mood != "open":
+		await physics_frame
+	await frames(30)
+	m.board()
+	while not m.worn():
+		await physics_frame
+	var wall: Vector3 = a.cell_center(c.x, c.y)
+	p.position = Vector3(wall.x - 3.2, p.position.y, wall.z)
+	p.rotation.y = -PI / 2
+	await frames(20)
+	var before: bool = a.map[c] == "#"
+	m.ram(Vector2(0, -1))
+	await frames(60)
+	check(before and a.map[c] == "." and p.position.x > wall.x + 0.8 and p.suit == m, "one dash, and the coffin is through the wall (from %.1f to %.1f, the wall at %.1f)" % [wall.x - 3.2, p.position.x, wall.x])
+	# The edge of the tower holds
+	var edge: Array = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "." and a.map.get(at + Vector2i.LEFT, " ") == " " and [1, 2].all(func(k: int) -> bool: return a.map.get(at + Vector2i.RIGHT * k) == "."))
+	if edge:
+		var at: Vector3 = a.cell_center(edge[0].x, edge[0].y)
+		p.position = Vector3(at.x + 2.5, p.position.y, at.z)
+		p.rotation.y = PI / 2
+		await frames(int(m.RAM.again * 60) + 20)
+		m.ram(Vector2(0, -1))
+		await frames(60)
+		check(p.position.x > at.x - 1.2 and p.position.y > a.level.global_position.y - 0.5, "and at the edge of the tower the coffin stays up there (%.1f of %.1f)" % [p.position.x, at.x])
 	a.queue_free()
 	await frames(3)
 

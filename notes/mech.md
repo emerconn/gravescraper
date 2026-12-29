@@ -35,6 +35,7 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 - **Made of chunks with a painter each** (`chunks` in `mech_look.gd`), welded into one mesh a part on other threads.
 - **Feet stay on the spot** (`walk`), and `stomp` crushes.
 - **Coming down**: `lands_at` picks where, and `comes_down` brings the coffin there. The player can't call the coffin once the floor is cleared, because the next floor is over the player's head (`keys` in `kit.gd`).
+- **One dash goes through a wall** (`bursts`; the user): the wall or doorway ahead comes down like after an explosion, and the coffin always comes out on the other side. Windows and the walls that carry stairs and stands stay. The suite `dashes` checks.
 - **Nothing passes through the coffin**: `bulk.gd` says what the coffin runs into, `tramples`, `clang` and `bowls_over` what that does, and `jars` is how a blow feels in there (away from the enemy, and how hard).
 - **Friends** get each part as something in the air (`mech_` in `AIR` in `mate.gd`), and the coffin falls apart there when the coffin is gone.
 
