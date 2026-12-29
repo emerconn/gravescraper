@@ -73,6 +73,7 @@ void fragment() {
 
 var city: Node3D
 var opens := 0.0 # how far the hole around a crane has opened
+var torn := 0.0 # and how far the tower that falls against the player's floor has torn the sea open (bridge.gd)
 var stands := 0.0 # how high the player's floor is, sliding from one floor to the next
 
 func setup(from: Node3D, moon: Vector3) -> void:
@@ -124,7 +125,8 @@ func step(delta: float, lamp: Color, shines: float) -> void:
 	visible = not city.is_below() and not (arena.collapse and arena.collapse.wayout) or not arena.loaded # the player's grave has a clear sky, and the sea is drawn once behind the menu
 	var s: ShaderMaterial = material_override
 	s.set_shader_parameter("stands", stands)
-	s.set_shader_parameter("gaps", maxf(lerpf(GAPS, 0.0, clampf(stands / 54, 0, 1)), city.topple.opens * 0.95)) # a falling tower tears the sea open
+	torn = move_toward(torn, float(arena.goal != null and arena.goal.bridge != null and arena.goal.bridge.t >= 0), delta * 0.3)
+	s.set_shader_parameter("gaps", maxf(lerpf(GAPS, 0.0, clampf(stands / 54, 0, 1)), maxf(city.topple.opens, smoothstep(0, 1, torn)) * 0.95)) # a falling tower tears the sea open
 	opens = move_toward(opens, float((arena.crane != null or arena.next != null and arena.Floors.plan_of(arena.tower_seed, arena.wave + 1) == "crane") and stands < LEVEL), delta * 0.5)
 	var middle_of: Vector3 = arena.crane.middle if arena.crane else arena.player.position
 	s.set_shader_parameter("crane", Vector3(middle_of.x, middle_of.z, opens))

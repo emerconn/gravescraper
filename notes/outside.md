@@ -56,7 +56,7 @@ Neighbours: [lightning](lightning.md), [the KABOOM](kaboom.md), [the skyscraper 
 - **Gaps** (`gaps` in `clouds.gd`): on floor 1 there are only single clouds between the towers, so the moon, the stars and the tops of the towers stay in sight. The gaps close as the player climbs to floor 10.
 - **The bowl around the player's floor** (`stands`, `under` in `clouds.gd`): the sea lies lower there, so no cloud ever stands on the floor and no fight goes blind. On floor 10 the bowl is only a gap overhead, a few metres wider than the floor.
 - **Haze in the clouds** (`within`, `depth` in `clouds.gd`): thicker, paler haze on floors 10 to 12, never thicker than on a floor with mist, and half as much in rooms. The haze goes through `now` of the city, because `mist.gd` reads `now.fog` for the moon.
-- **Holes in the sea**: around a crane (`crane`, `opens` in `clouds.gd`), or nobody on floor 7 sees the crane, and while the skyscraper falls (`opens` in `topple.gd`).
+- **Holes in the sea**: around a crane (`crane`, `opens` in `clouds.gd`), or nobody on floor 7 sees the crane, and while one of the two skyscrapers falls (`opens` in `topple.gd`, `torn` in `clouds.gd`).
 - **No sea** from the player's grave, down the front of the tower and in the morning after.
 
 ## The street

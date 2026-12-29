@@ -32,6 +32,7 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 
 - **Everything is worked out from the clock** (`t`, `fell`, `pose`), so every friend sees the same fall. `home` is the place of the edge while the tower stands, and in the end `home` lies on the edge of the player's floor, always with the same slope (`LEAN`), however far away the tower stands.
 - **The tower is drawn by the city's own shader**, with a copy of the material (`begins`): the copy has separate numbers for `falls` and `doom`, so the other skyscraper isn't disturbed, and no new shader has to be compiled. The parts are the stump, the part under the bridge, the storey of the bridge with everything above, the front of that storey (gone with the slam), and the top.
+- **The sea of clouds tears open** (`torn` in `clouds.gd`) from the first crack until the player leaves the floor: on floors 8 and 9 the clouds hang right overhead and hid the tower.
 - **The top goes down behind the tower**, or the top would hang over the floor when the next floor comes.
 - **The offices** are built one thing in each step before the first crack (`prepare`), hidden and not solid until the slam.
 

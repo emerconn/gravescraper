@@ -113,7 +113,7 @@ func job() -> void:
 	await until.call(func() -> bool: return b.torn >= 0, 9, "gives")
 	await frames(3)
 	check(g.done and p.edge.how == "falls", "the bridge tears off with the player on the bridge, and the player falls (%s)" % p.edge.how)
-	check(not a.map.has(b.cells(0, 1)[0]) and b.gate != null, "and the fence is back")
+	check(a.map.get(b.cells(0, 1)[0], " ") == " " and b.gate != null, "and the fence is back")
 	p.last.stops()
 	p.edge.ends()
 	p.position = b.middle() - b.out * 6 + Vector3.UP * 0.05
@@ -197,7 +197,7 @@ func trouble() -> void:
 	# Everybody on the bridge falls along, the dead too
 	var dead = put_dead(a, b.deep_in(8, 1, 0.5))
 	await frames(150)
-	var lay: float = dead.parts[0].position.y
+	var lay: float = dead.parts[0].position.y if is_instance_valid(dead) and dead.parts else INF
 	var there := root.get_tree().get_nodes_in_group("enemies").filter(func(e): return b.is_on_bridge(e.position))
 	b.gives()
 	b.flees = b.FLEES - 0.1
@@ -205,6 +205,7 @@ func trouble() -> void:
 	check(b.torn >= 0 and there.size() > 0 and there.all(func(e): return not is_instance_valid(e) or e.parts or e.health <= 0 or e.position.y < b.global_position.y), "%d enemies on the bridge lose the hold" % there.size())
 	await frames(60)
 	check(not is_instance_valid(dead) or dead.parts.is_empty() or dead.parts[0].position.y < lay - 3, "and the dead fall along")
+	check(range(a.area.position.x, a.area.end.x).all(func(x: int) -> bool: return range(a.area.position.y, a.area.end.y).all(func(y: int) -> bool: return a.map.has(Vector2i(x, y)) and a.map[Vector2i(x, y)] != b.ON)), "the map is whole again")
 	var ended := false
 	for i in 60 * 40:
 		await physics_frame
