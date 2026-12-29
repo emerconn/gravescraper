@@ -253,7 +253,7 @@ func pose() -> Array:
 	if is_head(): # the head is as wide as all that
 		at += Vector3(-0.05, -0.08, -0.08) * (1 - smoothstep(0, 0.15, slapped) * smoothstep(0.5, 0.34, slapped))
 	at += me.arms.at + me.shove.at * 0.4 + Vector3(-me.wrist.at.y, me.wrist.at.x, 0) * 0.35 # the limb goes along with the player's steps, as the player's gun does
-	return [at, SLAP[i - 1][2].lerp(SLAP[i][2], u).normalized()]
+	return [me.fall.wards(at), SLAP[i - 1][2].lerp(SLAP[i][2], u).normalized()]
 
 func fist() -> Transform3D:
 	var eyes: Transform3D = me.camera.global_transform

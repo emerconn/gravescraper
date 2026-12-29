@@ -130,7 +130,7 @@ func shoot(g: Dictionary) -> void:
 		return
 	if arena.toll and is_instance_valid(arena.toll): # a dead boss's bell rings, whatever hits the bell
 		arena.toll.shot_at(me, me.aim_way(), s.get("flies", 0.0))
-	me.hand = (me.hand + 1) % me.hands.size() if me.one.pair() else 0 # left, right, left
+	me.hand = (me.hand + 1) % me.hands.size() if me.one.pair() and me.fall.raised <= 0 else 0 # left, right, left. Only the right one while the left arm is up against the light
 	me.recoil[me.hand] = 1.0
 	jump_back(g.id)
 	me.flight.recoils(g.id)

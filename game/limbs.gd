@@ -795,7 +795,7 @@ const OVER := {by = Vector3(-0.07, 0.2, 0.03), cants = 0.3} # where the gun goes
 # the gun has to go, with the elbow out, and lowers the gun again when the way is free (the user: never shoot through the arm). The gun keeps pointing where the gun points.
 func clears(delta: float) -> void:
 	var to := 0.0
-	if on != "" and me.gun.visible and me.reloading <= 0 and me.blow > me.blows.BLOW_TIME and me.weapon().stats.get("mode") != "swing" and me.graft.braced <= 0 and not me.hands_full():
+	if on != "" and me.gun.visible and me.reloading <= 0 and me.blow > me.blows.BLOW_TIME and me.weapon().stats.get("mode") != "swing" and me.graft.braced <= 0 and me.fall.raised <= 0 and not me.hands_full():
 		var arm := left_arm()
 		var most := -1.0
 		for k in 11:

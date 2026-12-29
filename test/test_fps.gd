@@ -3726,6 +3726,68 @@ func thrown_down() -> void:
 			await frames(5)
 			check(jerks < 0.0006 and still > 0.0005 and p.fall.held.origin.distance_to(spot) > 0.008, "the hand sways with the player's breath (%.1f mm) and trails when the player turns (%.0f mm), and never shakes (%.2f mm)" % [still * 1000, p.fall.held.origin.distance_to(spot) * 1000, jerks * 1000])
 	check(held_up[0] == 0 and held_up[1] > 0.3 and held_up[1] < 0.8 and held_up[2] == 1 and held_up[3] == 1, "your hand comes up against the light, late and slowly %s" % [held_up])
+	# And whatever the left hand has got: an arm comes up all the same, with what is in the fist
+	for what: String in ["two pistols", "axe", "club", "post", "reload"]:
+		k.since = 999.0
+		await frames(100)
+		stand_at(a, p, at)
+		p.guns.assign([a.Guns.make("pistol", int(what == "two pistols"))])
+		p.loadout.equip(0)
+		await frames(40)
+		var post: Vector3 = p.position + p.basis * Vector3(-0.35, 1.1, -0.45)
+		match what:
+			"axe": a.carriers.lays("axe", Transform3D(Basis(), p.position + Vector3(0, 1, -1)), Vector3.ZERO).taken(true)
+			"club": load("res://game/club.gd").new(p, "arm0", 0, p.global_transform)
+			"post":
+				p.holds.take("rail", RefCounted.new())
+				p.holds.on.rail = p # stays as long as the player
+				p.limbs.hold_on(func() -> Transform3D: return p.limbs.clenched(post, -p.basis.z))
+		await frames(80)
+		a.power_up("nuke")
+		k.point(north)
+		k.since = 0.5
+		var most := 0.0
+		for i in 130:
+			if what == "reload" and i == 5:
+				p.guns[0].ammo = 2
+				p.reload_time = 5.0
+				p.reloading = 5.0
+			most = maxf(most, p.fall.raised)
+			await physics_frame
+		p._process(0.0) # the left pistol is only put in place when a frame is drawn
+		var gun: Node3D = p.hands[int(what == "two pistols")]
+		var fist: Node3D = p.limbs.palm if what in ["axe", "club"] else gun.get_node("right")
+		var seen: Vector3 = p.camera.to_local(fist.global_position)
+		var up: float = -gun.global_basis.z.normalized().y
+		var muzzle: Vector3 = p.camera.to_local(gun.to_global(Vector3(0, 0, p.weapon().stats.muzzle)))
+		if what == "reload":
+			check(p.fall.by == "gun" and absf(p.fall.raised - 0.4) < 0.01 and p.reloading > 0, "reload: the hands go on with the reload, nearer to the eyes (%.2f)" % p.fall.raised)
+		else:
+			check(p.fall.raised == 1 and p.fall.by == {"two pistols": "left", "axe": "fist", "club": "fist", "post": "gun"}[what] and absf(seen.x) < 0.3 and seen.y > -0.12 and seen.z < -0.2 and seen.z > -0.5, "%s: an arm comes up against the light (%s, %s)" % [what, p.fall.by, seen])
+		if what in ["two pistols", "post"]:
+			check(up > 0.75 and muzzle.y > 0.15 and muzzle.length() > 0.25, "%s: and the muzzle points up and away, past the player's eyes %s" % [what, muzzle])
+		if what == "two pistols":
+			Input.action_press("shoot")
+			await frames(4)
+			Input.action_release("shoot")
+			check(p.hand == 0 and p.fall.raised == 1 and (p.gun.global_basis * Vector3.FORWARD).normalized().dot(-p.camera.global_basis.z) > 0.9, "the right pistol shoots meanwhile")
+		if what == "post":
+			check(p.limbs.palm.global_position.distance_to(post) < 0.15, "the left hand stays on the post")
+			Input.action_press("shoot")
+			await frames(20)
+			Input.action_release("shoot")
+			check(p.fall.raised < 0.1, "and the right hand has the gun down again to shoot")
+			p.limbs.lets_go()
+			p.holds.end("rail")
+		p.holds.drop("club")
+		if p.axe:
+			p.holds.drop("axe")
+			p.axe.gone()
+		p.reloading = 0.0
+	stand_at(a, p, at)
+	k.since = 999.0
+	p.guns.assign([a.Guns.make("pistol")])
+	p.loadout.equip(0)
 	while k.since < k.LEAVES or p.fall.how:
 		await physics_frame
 	await frames(60)

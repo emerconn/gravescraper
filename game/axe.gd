@@ -559,8 +559,8 @@ func pose() -> Transform3D:
 	var rest := Transform3D(turned(REST[1], REST[2]), REST[0] + bob)
 	if me.dash > 0:
 		rest = rest.interpolate_with(Transform3D(turned(Vector3(-0.35, 0.2, 0.9), Vector3(-0.3, -1, 0)), Vector3(-0.4, -0.42, -0.36) + bob * 2), smoothstep(0, 1, me.dash) * 0.8)
-	rest.origin += me.arms.at * 1.2
-	rest.basis = Basis.from_euler(lag.at) * rest.basis
+	rest.origin = me.fall.wards(rest.origin + me.arms.at * 1.2)
+	rest.basis = Basis.from_euler(lag.at) * rest.basis.slerp(turned(Vector3(0.4, 0.95, -0.1), REST[2]), me.fall.warding()) # upright against the light, or the haft would end right before the player's eyes
 	if swing >= AGAIN + 0.1:
 		return rest
 	var keys: Array = SWINGS[which].keys

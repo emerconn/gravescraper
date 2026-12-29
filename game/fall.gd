@@ -95,6 +95,8 @@ var slides := Vector3.ZERO # with the roof
 var steady := 0.0 # seconds until a friend can knock you over again
 var hand: Node3D # the player's free hand while the hand isn't on the gun: null when the hand is
 var raised := 0.0 # how far the hand has come from the gun, 0-1
+var by := "" # what comes up against the light (comes_up)
+var pistol := Transform3D() # where the left pistol of a pair would be
 var shields := Vector3(0, 0.05, -0.34) # where the hand is against the light, as the player's eyes see the hand
 var held := Transform3D() # where the hand goes, against the light or on the floor, and where the hand was a step ago
 var held_was := Transform3D()
@@ -476,12 +478,36 @@ func pose(delta: float) -> void:
 	var held_as: Transform3D = me.gun.transform
 	me.gun.transform = Transform3D(lift.basis * held_as.basis, held_as.origin + lift.origin) # the gun turns in the player's hand
 	hold_up(delta)
+	if by == "gun" and raised > 0:
+		me.gun.transform = me.gun.transform.interpolate_with(in_fist(me.hands[0], held), smoothstep(0, 1, raised))
 
 # --- Your free hand ---
 
+# What the player puts between the eyes and the light of a KABOOM: the free hand, the left hand with the pistol of a pair ("left"), the left fist with whatever the
+# fist has got ("fist"), or the right arm with the gun, while the left hand holds on to something or both hands reload ("gun"). The brute's arm comes up in graft.gd.
+func comes_up() -> String:
+	if me.graft.worn() or me.hands.size() > 1 and me.reloading > 0:
+		return ""
+	if me.hands.size() > 1 and me.one.away <= 0:
+		return "left"
+	if ["club", "staff", "axe"].any(me.holds.has):
+		return "fist"
+	return "gun" if me.holds.one_hand() or me.reloading > 0 else "hand"
+
+# A gun whose grip is in that fist, both as the player's eyes see the places.
+func in_fist(gun: Node3D, fist: Transform3D) -> Transform3D:
+	return Transform3D(fist.basis.scaled_local(Vector3.ONE * 0.65), fist.origin - fist.basis * gun.get_node("right").position * 0.65)
+
+# Where the left fist goes with the axe, the staff or a zombie's arm. usual: where the fist would be without a KABOOM.
+func wards(usual: Vector3) -> Vector3:
+	return usual.lerp(held_was.origin.lerp(held.origin, Engine.get_physics_interpolation_fraction()), warding())
+
+func warding() -> float:
+	return smoothstep(0, 1, raised) if by == "fist" else 0.0
+
 # The hand comes up against the light, slowly, once the player has understood what the light is, and stays there until the wave is over. The hand goes along
 # with how the player breathes and walks and turns, as the gun does, and never shakes. After the player has been thrown down the hand only ever goes to
-# the floor, to push you up.
+# the floor, to push you up. A fist that has something comes up with that thing, the back of the fist to the eyes and the muzzle up and away.
 func hold_up(delta: float) -> void:
 	var bomb = arena.city.kaboom
 	var wave: float = -bomb.due(me.position) # seconds since the wave was here
@@ -490,9 +516,15 @@ func hold_up(delta: float) -> void:
 		to = 1.0
 	elif how in ["", "stand"] and bomb.since > SHIELDS.from and wave < (1.1 if how == "stand" else 0.0):
 		to = 1.0
-	var busy: bool = me.hands.size() > 1 or me.reloading > 0 or me.draw > 0 or me.blow <= me.blows.BLOW_TIME or arena.over or me.hands_full() or me.holds.one_hand()
+	var fresh := raised <= 0
+	var wants := comes_up()
+	if fresh:
+		by = wants
+	var busy: bool = wants != by or wants == "" or planted != null and by != "hand" or by == "gun" and (me.held_for > 0 or me.aim > 0) or me.draw > 0 or me.blow <= me.blows.BLOW_TIME or arena.over or me.hands_full()
 	if busy:
 		to = 0.0
+	elif to and me.reloading > 0: # both hands go on with the reload, nearer to the eyes
+		to = 0.4
 	raised = move_toward(raised, to, delta * (1 / SHIELDS.takes if to and planted == null else 14.0 if how == "lands" and to else 5.0 if busy or planted != null or how in ["down", "stagger", "knocked", "lands"] else 0.8))
 	if raised <= 0:
 		if hand:
@@ -503,13 +535,14 @@ func hold_up(delta: float) -> void:
 				on_gun.show()
 		stoops = 0.0
 		return
-	var fresh := hand == null
-	if fresh:
+	if by == "left":
+		pistol = me.hands[1].transform
+	elif by == "hand" and not hand:
 		hand = Node3D.new()
 		Armory.shape(hand, "open" if how != "lands" else "fist", side())
 		me.limbs.add_child(hand)
 	held_was = held
-	var s := side()
+	var s := side() if by != "gun" else 1
 	if planted != null and not fresh: # when the roof slides the player along, the hand slides, too, or the arm would be pulled straight
 		planted += (me.position - leant_at) * Vector3(1, 0, 1)
 	leant_at = me.position
@@ -530,12 +563,18 @@ func hold_up(delta: float) -> void:
 			+ Vector3(-bends.y, bends.x, 0) * 0.4 + Vector3(-me.torso.at.y * 0.16, me.torso.at.x * 0.12, 0) + follows * 1.4
 		var turns: Vector3 = bends + Vector3(sin(breath * 0.8) * 0.03, sin(breath * 0.37) * 0.04, cos(me.bob) * 0.035 * me.pace)
 		held = me.limbs.facing_point(shields + goes, Vector3(0, 0.1, -1).normalized(), Vector3(-s * 0.42, 1, 0.12).normalized())
+		if by != "hand":
+			var up := Vector3(-s * 0.3, 0.95, -0.25).normalized()
+			var x := (Vector3.BACK * s).slide(up).normalized()
+			held.basis = Basis(x, (-up).cross(x), -up)
 		held.basis = Basis.from_euler(turns) * held.basis
 	if fresh:
 		held_was = held
 
 # For every frame in between, before the player's arms are drawn (limbs.gd). The hand leaves the gun and comes back to the gun.
 func show_hand(between: float) -> void:
+	if by == "left" and raised > 0 and me.hands.size() > 1:
+		me.hands[1].transform = pistol.interpolate_with(me.gun.transform.affine_inverse() * in_fist(me.hands[1], held_was.interpolate_with(held, between)), smoothstep(0, 1, raised))
 	if not hand:
 		return
 	var on_gun: Node3D = me.hands[0].get_node_or_null("right" if side() > 0 else "left")
