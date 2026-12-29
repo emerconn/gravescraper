@@ -15,6 +15,7 @@ const LONG := 1.12 # metres the offered gun is, a little more than the real leng
 const HOLDS := Vector3(0, 1.62, -0.3) # where, with the gun's side in front of the dead man
 const GIVES := 1.3 # seconds the dead man's hands stay up once the hands are empty
 const AWAY := 3.4 # metres from the player when the dead man comes up, at least
+const HANGS := Vector3(0, -0.3, -0.45) # where the light is in the lantern
 const NEAR := 8.0 # metres from which on the dead man throws a shadow and the lantern swings: both make every lamp around draw all shadows anew
 const BESIDE := 1.7 # and from the way the player goes, so that the dead man isn't in the way
 
@@ -32,7 +33,7 @@ var lifts := 0.0 # how far the dead man holds the gun out, 0 to 1
 var bows := 1.0 # how far the dead man's head hangs
 var rattle := 0.0
 var shrinks := 0.0 # seconds the dead man holds the gun back
-var shade := Shade.new(self)
+var shade := Shade.new(self, 0.03)
 var empty := -1.0 # seconds since the player took the gun
 var tips: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
@@ -118,9 +119,9 @@ func _init(from: Node3D, item: String) -> void:
 	lamp.light_color = Color("ffe2b0")
 	lamp.omni_range = 8.5
 	lamp.light_energy = 0.0
-	lamp.position = Vector3(0, -0.3, -0.45)
+	lamp.top_level = true # the light follows the swinging lantern in steps of a centimetre (_process)
 	lantern.position = Vector3(0, 2.86, -0.5)
-	lantern.add_child(lamp)
+	add_child(lamp)
 	for b: Array in [[Vector3(0.02, 0.3, 0.02), Vector3(0, -0.12, 0), "1c1a18"], [Vector3(0.26, 0.05, 0.26), Vector3(0, -0.28, 0), "2a2622"], [Vector3(0.26, 0.05, 0.26), Vector3(0, -0.56, 0), "2a2622"]]:
 		lantern.add_child(Arena.mesh_box(b[0], Arena.matte(Color(b[2])), b[1]))
 	lantern.add_child(Arena.mesh_box(Vector3(0.17, 0.23, 0.17), Arena.glow(Color("ffc870"), 3.0), Vector3(0, -0.42, 0)))
@@ -179,6 +180,9 @@ func _process(delta: float) -> void:
 	if far < NEAR:
 		lantern.rotation = Vector3(0.1 * sin(t * 1.9), 0, 0.13 * sin(t * 1.5 + 1))
 	shade.visible = far < NEAR
+	var hangs := lantern.global_transform * HANGS
+	if hangs.distance_to(lamp.position) > 0.01: # a lamp that moves draws all shadows anew: a thousand in each frame, while the lantern swings by 4 cm in two seconds
+		lamp.position = hangs
 	if empty < 0 and far < 7 and is_visible_in_tree() and absf(p.position.y - global_position.y) < 2.5:
 		var chest := global_position + Vector3.UP
 		var cycle := t * 2.1 + PI * 0.5
