@@ -68,7 +68,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `bot` | `test_fps.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook` | `test_edge.gd`, `test_hook.gd` | Going over the edge and hanging there. The zipline hook |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
-| `hand`, `hand2`, `arm`, `staff`, `ride` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd` | Every pair of holds, one-handed guns, throats. A brute's arm, back |
+| `hand`, `hand2`, `arm`, `staff`, `ride` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
 | `crowds` | `test_crowds.gd` | A crowd walks from the graves to a far player, on the floor, walkways and past the Pack-a-Punch, and everybody arrives. `-- crowds narrow 1:2-9` measures every narrow passage on floors 2 to 9 of tower 1 |
 | `bulk` | `test_bulk.gd` | No body walks through another, and nobody is shut in |

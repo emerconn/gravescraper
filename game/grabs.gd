@@ -255,7 +255,7 @@ func says_staff(_b: Node3D) -> String: return "[F] Take the staff, hand and all"
 func take_staff(b: Node3D) -> void: Staff.takes(me, b)
 
 func find_ride() -> Variant: return Ride.finds(me)
-func says_ride(_e: Node3D) -> String: return "[F] Climb onto the brute's back"
+func says_ride(_e: Node3D) -> String: return "[F] Climb onto the brute's back" if arena.hud.learnt("ride") < 6 else ""
 func take_ride(e: Node3D) -> void: Ride.new(me, e)
 
 func find_arm() -> Variant:

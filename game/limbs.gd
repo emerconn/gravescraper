@@ -820,6 +820,8 @@ func show_at(base: Vector3, t: float) -> void:
 		middle = me.edge.helping.hips()
 	elif me.flight.how:
 		middle = me.flight.hips(base)
+	elif me.holds.has("ride"):
+		middle = me.holds.on.ride.hips(base)
 	elif me.arena.arrival and me.arena.arrival.carries():
 		middle = me.arena.arrival.hips()
 	var on_back: bool = me.last.lies()

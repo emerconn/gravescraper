@@ -73,6 +73,7 @@ var place_was := Transform3D()
 var place := Transform3D()
 var tilted := 0.0 # how the brute usually holds the head
 var run_over := 0 # how many enemies
+var steered := false
 
 # --- Getting on ---
 
@@ -343,8 +344,9 @@ func forward() -> Vector3:
 func listens(delta: float) -> void:
 	var keys := Input.get_vector("left", "right", "forward", "back") if how == "rides" and not arena.over else Vector2.ZERO
 	steer = move_toward(steer, keys.x, delta * 6)
-	if absf(keys.x) > 0.5 and since > 2:
-		arena.hud.learn.call("rode") if t - delta < 2.0 and t >= 2.0 else null
+	if absf(keys.x) > 0.5 and not steered:
+		steered = true
+		arena.hud.learn.call("rode")
 	if keys.y < -0.4:
 		spur = maxf(spur, 0.1)
 	elif keys.y > 0.4:
@@ -917,7 +919,11 @@ func reaches(k: int, into: Transform3D) -> bool:
 
 # --- What the player sees of the ride ---
 
-# The boots hold on to the ribs (limbs.gd).
+# The player lies half on the brute's back, and friends see that (limbs.gd).
+func hips(base: Vector3) -> Vector3:
+	return base + Vector3.UP * (me.head.position.y - 0.56) + (beast.basis.z if is_instance_valid(beast) else me.basis.z) * 0.3
+
+# The boots hold on to the ribs.
 func boots(feet: Array[Dictionary]) -> void:
 	saddle.boots(feet)
 
