@@ -4329,6 +4329,7 @@ func two_ways(a, p) -> void:
 	var sky: Dictionary = a.city.want
 	a.city.want = a.city.WEATHER.storm
 	a.city.now.rain = 1.0
+	a.city.pours = 1.0
 	await frames(6)
 	check(leaks.is_empty() and rain.visible and rain.field.global_position.y + rain.FIELD.y / 2 > a.floor_y(4) + 4.3, "the rain sees the floor over the player's head as a roof %s" % [leaks.slice(0, 4)])
 	a.city.want = sky
