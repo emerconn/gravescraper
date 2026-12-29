@@ -52,7 +52,7 @@ Up to four players in one tower, each in a separate game that shows the same fig
 - **A kind that isn't made of the usual pieces** needs a separate pose: a parasite sends where each link is (`pack_links`, `links_of` in `leech.gd`), so the parasite shows on a face, in a hand and on the floor alike. Giants use `tell_pose` and `pose_of`.
 - **Only the dead can be cut in half** (`cuts`): a death is told in the next `step`, and the cut goes out after the death. When a message left in between, the cut came before the death, and the zombie stayed whole on friends' machines for good.
 - **Zombies hunt a friend who has only just joined**, and the friend's game has hardly any sounds for some seconds (20 on a busy machine). So `play` (`sounds.gd`) tells the other machines what a zombie does before `play` asks whether the sound is made here.
-- **After a stall friends and zombies hurry to the right place** (`catch_up` in `mate.gd`). A line that stops for a tenth of a second put friends and zombies 1 to 3 m further in one frame, some 30 times a minute. When the messages of a second are lost, a runner is 7 m further: only more than `FASTEST` counts as put somewhere else.
+- **After a stall friends and zombies hurry to the right place** (`catch_up` in `mate.gd`). A line that stops for a tenth of a second put friends and zombies 1 to 3 m further in one frame, some 30 times a minute. When the messages of a second are lost, a runner is 7 m further: only more than `FASTEST` counts as put somewhere else. With such a stall every four seconds friends jumped more than 2 m some 30 times a minute in 0.3.0, and now twice.
 
 ## Friends' bodies
 

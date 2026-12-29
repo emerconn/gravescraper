@@ -447,6 +447,8 @@ func stand_open(delta: float) -> void:
 		body.collision_layer = 0
 	elif off > 1.05: # not while the player stands in the coffin
 		body.collision_layer = SUIT
+	elif off < 0.8: # an explosion or a leaning floor has pushed the player into the coffin: in a corner the player couldn't move any more
+		body.collision_layer = 0
 	body.rotation.y = facing
 	if randf() < delta * 5:
 		var wisp = arena.burst(position + Vector3.UP * 2.3 + Basis(Vector3.UP, facing) * Vector3(randfn(0, 0.2), 0, 0.6), Color("4a4642"), 2, 0.12)

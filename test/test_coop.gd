@@ -4228,6 +4228,11 @@ func amid2() -> void:
 # What came in the night to 2026-12-29, for a friend who comes in the middle of the event.
 func amid3() -> void:
 	await friends_join([
+		["the helicopter", 0, func() -> void:
+			a.timer = 2.0
+			a.wants_arrival = true
+			check(a.arrives() and a.arrival.joins(), "ONE climbs out")
+			await until(func() -> bool: return a.arrival.t > a.Arrival.LIFTS + 4, 20)],
 		["doorways and windows down", 4, func() -> void:
 			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
 			var frames: Array = a.holes.frames().keys()
@@ -4286,16 +4291,19 @@ func friends_join(scenes: Array) -> void:
 			if not a:
 				a = await new_game(false)
 				current_scene = a
+				if s[1] == 0: # the first floor hasn't begun yet
+					a.timer = INF
 				await until(func() -> bool: return a.coop.leads(), 20)
 				a.player.god = true
 			check(await until(func() -> bool: return a.coop.mates.is_empty(), 30), "%s: ONE is alone" % name)
 			if name == "a blackout":
 				a.Floors.picked[2] = {plan = "yard" if a.Floors.NAMES.has("yard") else a.Floors.NAMES.keys()[1], twist = "blackout"}
-			if name != "the first tide":
+			if name not in ["the first tide", "the helicopter"]:
 				a.go_to_floor(s[1])
 			a.rare.clear()
 			await until(func() -> bool: return a.wave == s[1], 9)
-			a.timer = INF
+			if s[1] > 0:
+				a.timer = INF
 			await wait(0.6)
 			await s[2].call()
 			FileAccess.open(notes + "/ready " + name, FileAccess.WRITE).close()
