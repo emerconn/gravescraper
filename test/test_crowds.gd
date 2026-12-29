@@ -5,7 +5,8 @@ extends "res://test/test_fps.gd"
 # "narrow" sends a crowd through every passage that is one cell wide instead, from one side to the player on the other side.
 # "alone" sends the enemies one after the other, so what a crowd does and what the way does can be told apart. "maps" draws each place where an enemy stood.
 
-const FLOORS := ["967332:9", "861501:3"] # where the user saw enemies struggle. On 967332:3 brutes walked off the walkways
+const FLOORS := ["967332:9", "861501:3", "1:7"] # where the user saw enemies struggle. On 967332:3 brutes walked off the walkways
+const STEPS := ["1:2-8", "967332:9"] # floors where every single step is checked, on all kinds of floors
 const MANY := 20 # like CROWD in arena.gd
 const LONGEST := 25.0 # seconds that everybody gets, and more for a long way (LAZY)
 const LAZY := 0.45 # share of the speed that a crawler makes
@@ -31,13 +32,20 @@ func _initialize() -> void:
 	a = await new_game()
 	p = a.player
 	p.god = true
-	var todo := []
-	for arg: String in args.filter(func(s: String) -> bool: return ":" in s) if args.any(func(s: String) -> bool: return ":" in s) else FLOORS:
-		var ends: PackedStringArray = arg.get_slice(":", 1).split("-")
-		for n in range(int(ends[0]), int(ends[-1]) + 1):
-			todo.append([int(arg.get_slice(":", 0)), n])
+	var given := args.filter(func(s: String) -> bool: return ":" in s)
+	var todo := floors_in(given if given else FLOORS)
+	if not given:
+		var walls := []
+		for at: Array in floors_in(STEPS):
+			await comes_to(at[0], at[1])
+			walls.append_array(blocked().map(func(what: String) -> String: return "%d:%d %s" % [at[0], at[1], what]))
+		check(walls.is_empty(), "no step of the way leads into anything solid %s" % [walls.slice(0, 6)])
 	for at: Array in todo:
 		await floor_of(at[0], at[1])
+	if "steps" in args:
+		a.free()
+		await finish()
+		return
 	summary()
 	var never := all.filter(func(w: Dictionary) -> bool: return w.how in ["never", "went under"])
 	check(all.size() > 0 and never.is_empty(), "everybody who walks to the player arrives (%d walked) %s" % [all.size(), never.slice(0, 4)])
@@ -46,7 +54,16 @@ func _initialize() -> void:
 	a.free()
 	await finish()
 
-func floor_of(tower: int, n: int) -> void:
+# ["1:2-8"]: [[1, 2], [1, 3] ...]
+func floors_in(list: Array) -> Array:
+	var found := []
+	for one: String in list:
+		var ends: PackedStringArray = one.get_slice(":", 1).split("-")
+		for n in range(int(ends[0]), int(ends[-1]) + 1):
+			found.append([int(one.get_slice(":", 0)), n])
+	return found
+
+func comes_to(tower: int, n: int) -> void:
 	a.tower_seed = tower
 	a.Floors.picked.clear()
 	seed(hash([tower, n]))
@@ -56,6 +73,16 @@ func floor_of(tower: int, n: int) -> void:
 	a.alive = 100
 	a.boss_due = false
 	await frames(3)
+	if a.crane: # while a corner of the floor goes down enemies hold on and wait, and that is no jam
+		a.crane.process_mode = Node.PROCESS_MODE_DISABLED
+		a.lean.reset()
+
+func floor_of(tower: int, n: int) -> void:
+	await comes_to(tower, n)
+	if "steps" in OS.get_cmdline_user_args():
+		var walls := blocked()
+		print("STEPS %d:%d %s: %d steps lead into something solid %s" % [tower, n, a.Floors.plan_of(tower, n), walls.size(), walls.slice(0, 6)])
+		return
 	var began := Time.get_ticks_msec()
 	var here := []
 	for goal: Vector3 in far_ends() if not narrow else []:
@@ -74,9 +101,10 @@ func floor_of(tower: int, n: int) -> void:
 func ground() -> float:
 	return a.floor_y(a.wave)
 
-# Metres from here to there on foot.
-func way_from(from: Vector3, to: Vector3) -> float:
+# Metres from here to there on foot. tall: big enemies go round where a ramp hangs too low.
+func way_from(from: Vector3, to: Vector3, tall := false) -> float:
 	if a.rig:
+		a.rig.path(from, to, tall) # sets what the low places cost
 		var points: PackedVector3Array = a.rig.nav.get_point_path(a.rig.point_at(from), a.rig.point_at(to))
 		if not points:
 			return INF
@@ -120,6 +148,29 @@ func far_ends() -> Array:
 	if not a.rig:
 		found.append(most.call([found[0]], cells))
 	return found.filter(func(v: Vector3) -> bool: return v != Vector3.INF)
+
+# Every step from one cell to the next, as the way for enemies takes the step: which steps lead a body into something solid. Doors break.
+func blocked() -> Array:
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.shape = CapsuleShape3D.new()
+	body.shape.radius = 0.42
+	body.shape.height = 1.7
+	body.collision_mask = a.SOLID | a.FENCE
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var up := Vector3.UP * (ground() + 1.0)
+	var bad := []
+	for c: Vector2i in a.map:
+		for way: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+			if not is_free(c) or not is_free(c + way) or not is_free(c + Vector2i(way.x, 0)) or not is_free(c + Vector2i(0, way.y)) or a.map[c] == "D" or a.map[c + way] == "D" or c in a.dear or c + way in a.dear:
+				continue
+			var steps: Array = a.path(a.cell_center(c.x, c.y) + up, a.cell_center(c.x + way.x, c.y + way.y) + up)
+			for i in steps.size() - 1:
+				body.transform.origin = a.cell_center(steps[i].x, steps[i].y) + up
+				body.motion = a.cell_center(steps[i + 1].x, steps[i + 1].y) + up - body.transform.origin
+				if space.cast_motion(body)[0] < 1 or space.intersect_shape(body, 1):
+					var hits := space.intersect_ray(PhysicsRayQueryParameters3D.create(body.transform.origin, body.transform.origin + body.motion, body.collision_mask))
+					bad.append("%s to %s%s" % [steps[i], steps[i + 1], " into %s" % hits.collider.name if hits else ""])
+	return bad
 
 func is_free(c: Vector2i) -> bool:
 	return a.map.get(c, " ") not in "#c /" and not a.grid.is_point_solid(c)
@@ -221,10 +272,10 @@ func walks(goal: Vector3, from: Array) -> Array:
 			if alone and k != lot:
 				continue
 			var at: Vector3 = from[k]
-			var way := way_from(at, goal)
+			var kind: String = KINDS[k % KINDS.size()]
+			var way := way_from(at, goal, kind == "brute")
 			if way == INF or way < 4:
 				continue
-			var kind: String = KINDS[k % KINDS.size()]
 			var e = puts(at, kind)
 			on.append({e = e, kind = kind, way = way, left = way, secs = 0.0, since = 0.0, still = 0.0, where = at, how = "", speed = e.speed, from = at})
 		var secs := 0.0
@@ -273,7 +324,7 @@ func looks(w: Dictionary, goal: Vector3, secs: float) -> void:
 	if e.parts or e.upset or e.getting_up > 0: # knocked over in the crowd, which is no jam
 		w.since += 0.25
 		return
-	var left := way_from(w.at, goal)
+	var left := way_from(w.at, goal, w.kind == "brute")
 	if left < w.left - 0.5:
 		w.left = left
 		w.since = secs

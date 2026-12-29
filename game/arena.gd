@@ -1037,6 +1037,8 @@ func settle_in(floor_number: int) -> void:
 	for stand: Shop in get_tree().get_nodes_in_group("shops"):
 		if stand.get_parent() == level and stand.kind in ["box", "ammo", "pap"]:
 			half_full(stand.position)
+	for chain: Dictionary in crane.chains if crane else []: # and what each chain is fixed to
+		half_full(chain.at)
 	for wants: Goals in [goal, relic]:
 		if wants:
 			wants.block()
@@ -1461,7 +1463,14 @@ func game_over() -> void:
 	play("all_down" if coop and player.down else "die")
 
 func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
-	return grid.get_id_path(cell_of(from), cell_of(to), true) if not rig else rig.path(from, to, tall)
+	if rig:
+		return rig.path(from, to, tall)
+	var way := grid.get_id_path(cell_of(from), cell_of(to), true)
+	if crane: # a post stands on a corner between four cells, right in the middle of a diagonal step
+		for i in range(way.size() - 1, 0, -1):
+			if way[i - 1].x != way[i].x and way[i - 1].y != way[i].y and way[i - 1].max(way[i]) in crane.corners:
+				way.insert(i, Vector2i(way[i - 1].x, way[i].y))
+	return way
 
 func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask, skip))

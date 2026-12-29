@@ -131,7 +131,7 @@ func find_way(target: Vector3) -> void:
 
 func is_open(target: Vector3) -> bool:
 	var aside := (target - position).cross(Vector3.UP).normalized() * 0.5
-	for side: float in [-1, 1]:
+	for side: float in [-1, 0, 1]: # a post fits between two rays
 		var from := position + aside * side + Vector3.UP * 0.7
 		var to := target + aside * side + Vector3.UP * 0.7
 		if arena.rig and not arena.rig.is_even(position + aside * side, target + aside * side): # the rays go over a shaft, and off a walkway

@@ -76,6 +76,7 @@ var chains: Array[Dictionary] = []
 var falling := {} # a corner is down: {k, t}
 var rails: Array[Dictionary] = []
 var posts: Array[Vector3] = [] # where your hand goes on each
+var corners := {} # the corners between cells where a post stands. The corner (7, 10) is where the cell (7, 10) begins
 var loose: Array[Dictionary] = [] # girders on the way down: {body, boxes, met, still}
 var pipes: Array[RigidBody3D] = [] # and drums, cones, buckets: whatever nobody tied down
 var scrap: Array[RigidBody3D] = [] # railing on the way to the street
@@ -200,7 +201,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 		get_parent().add_child(glows)
 	Arena.batch(get_parent(), all)
 
-# Posts between the cells, so the posts are in nobody's way, and every second post is a lamp. Tarpaulins hang between two posts.
+# Posts on the corners between four cells: no straight step leads there, and the way goes round for a diagonal step (`corners`, `path` in arena.gd). And every second post is a lamp. Tarpaulins hang between two posts.
 func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, taken: Dictionary) -> void:
 	var all := []
 	var spots: Array[Vector2i] = []
@@ -249,6 +250,8 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 		var c: Vector2i = tries[rng.randi() % tries.size()]
 		if spots.size() < 17 and (spots + between).all(func(s: Vector2i) -> bool: return (s - c).length_squared() >= 9.5):
 			spots.append(c)
+	for c: Vector2i in spots + between:
+		corners[c] = true
 	var lit: Array[OmniLight3D] = []
 	var dark: Array[MeshInstance3D] = []
 	for i in spots.size():
