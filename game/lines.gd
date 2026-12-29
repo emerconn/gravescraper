@@ -5,6 +5,7 @@ extends RefCounted
 
 const MOST := 1200.0
 const LEAST := 720.0
+const KEEPS := 120.0 # frames a second that the view gives lines away for. On a faster screen more frames are a gift, never paid for with a blurred picture
 const LOOKS := 40 # frames from one look to the next
 const BUSY := 0.8 # the chip is the reason if the chip draws for this share of the time that a frame has. On a quiet screen the chip works slowly to save power, so that alone says nothing
 
@@ -34,7 +35,7 @@ func step() -> void:
 		return
 	var now := Time.get_ticks_usec()
 	var came := frames * 1e6 / (now - since) # a second
-	var wants := maxf(DisplayServer.screen_get_refresh_rate(), 60.0)
+	var wants := clampf(DisplayServer.screen_get_refresh_rate(), 60.0, KEEPS)
 	frames = 0
 	since = now
 	if came < wants * 0.96 and came > 15 and takes > 1000 / wants * BUSY and lines > LEAST: # slower than 15 is the game loading
