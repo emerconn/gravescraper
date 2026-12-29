@@ -64,7 +64,7 @@ bool is_gone(Box b, vec3 p) { // a hole in the wall (block_at in paint.gd)
 	int id = int(b.middle.w) - 8;
 	ivec2 cell = ivec2(id & 63, id >> 6);
 	int s = int(texelFetch(slots, cell, 0).r * 255.0 + 0.5) - 2;
-	if (s < 0) { return false; }
+	if (s < 0) { return s == -2; } // the whole wall is gone
 	vec2 corner = (vec2(cell) + 64.0 * round((b.middle.xz * 0.5 - 0.5 - vec2(cell)) / 64.0)) * 2.0;
 	ivec3 k = ivec3(clamp((p - vec3(corner.x, 0.0, corner.y)) * 4.0, vec3(0.0), vec3(7.99, 15.99, 7.99)));
 	return texelFetch(gone, ivec2((s & 15) * 64 + k.x + 8 * k.z, (s >> 4) * 16 + k.y), 0).r > 0.5;

@@ -96,6 +96,13 @@ func shown(from: Vector3, to: Vector3) -> Dictionary:
 		hit = arena.ray(out, to, Arena.WORLD | Arena.ROOF)
 	return hit
 
+# A bullet that ends at the front of a crate, and most of a pew is air: where the player sees the bullet hit.
+func surface(at: Vector3, way: Vector3) -> Vector3:
+	if arena.map.get(cell_near(at + way * 0.02)) != "c":
+		return at
+	var seen := shown(at - way * 0.05, at + way * 2.2)
+	return seen.position if seen else at
+
 # The steps of the stairs, on the floor of the stairs.
 func steps(ramp: Node3D) -> Array:
 	return ramp.get_meta("steps").filter(is_instance_valid).map(func(m: MeshInstance3D) -> Array: return [m.transform.affine_inverse(), m.mesh.size / 2, m.transform])
@@ -160,7 +167,6 @@ static func note(root: Node3D, key: Vector3i, at: Vector3, light: Light3D, parts
 func lets_go(cell: Vector2i, way: Vector3, all := true) -> void:
 	if all:
 		skins.erase(cell)
-		arena.clots.due = 0.0
 		roof_due = arena.map.get(cell) != "c"
 	var gone := func(at: Vector3) -> bool: return all or arena.holes.is_gone(cell, at + arena.level.global_position)
 	for m: MultiMeshInstance3D in hung():

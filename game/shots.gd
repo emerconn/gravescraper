@@ -369,9 +369,10 @@ func bullets(s: Dictionary) -> void:
 		if shot.wall and arena.horde.ramp and is_same(shot.what, arena.horde.ramp):
 			pass # bodies, and no stone
 		elif shot.wall:
-			arena.burst(shot.end, Color("ffc060"), 5)
+			var meets: Vector3 = arena.clings.surface(shot.end, dir)
+			arena.burst(meets, Color("ffc060"), 5)
 			me.one.chews(shot.end, shot.normal)
-			arena.holes.bullet(shot.end + dir * 0.04, arena.Holes.bite(s.damage * Guns.at_range(s, me.camera.global_position.distance_to(shot.end))) * s.get("wall", 1.0), dir)
+			arena.holes.bullet(meets + dir * 0.04, arena.Holes.bite(s.damage * Guns.at_range(s, me.camera.global_position.distance_to(shot.end))) * s.get("wall", 1.0), dir)
 			me.reach.shot_at(shot.end)
 			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
 				shot.what.get_meta("lamp").goes_out()

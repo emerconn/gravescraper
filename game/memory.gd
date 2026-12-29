@@ -407,6 +407,9 @@ func light_up(site: Node) -> void:
 		worst = dead[0]
 	var inside: Node3D = site.root.get_node_or_null("shell")
 	var spots: Array = site.lamps.duplicate() if not inside else inside.lamps.filter(func(l: Dictionary) -> bool: return l.cell in inside.covered).map(func(l: Dictionary) -> Vector3: return l.light.position)
+	for cell: Vector2i in unpack(site.note.get("holes", PackedByteArray())).get("fell", []): # and a lamp whose wall fell is gone
+		var fell: Vector3 = arena.cell_center(cell.x, cell.y)
+		spots = spots.filter(func(at: Vector3) -> bool: return Vector2(at.x - fell.x, at.z - fell.z).length() > 1.75)
 	if spots:
 		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(worst) < b.distance_squared_to(worst))
 		var lamp := LastLamp.new()

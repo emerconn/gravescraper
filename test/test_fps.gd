@@ -816,7 +816,9 @@ func charges(a, p) -> void:
 	cell = a.map.find_key("c")
 	var low: float = a.level.position.y
 	var top: Vector3 = a.cell_center(cell.x, cell.y) + Vector3.UP * (low + a.CRATE_H)
-	var mark := func(size: float, off: Vector3) -> float: return a.stains.fit(Transform3D(Basis.from_scale(Vector3(size, 1, size)), top + off))
+	var stone: Vector2i = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.map.get(c + Vector2i.RIGHT) == ".")[0]
+	var flat: Vector3 = a.cell_center(stone.x, stone.y) + Vector3.UP * (low + a.WALL_H)
+	var mark := func(size: float, off: Vector3) -> float: return a.stains.fit(Transform3D(Basis.from_scale(Vector3(size, 1, size)), flat + off))
 	check(mark.call(1.5, Vector3.ZERO) == 1 and mark.call(1.5, Vector3(0.6, 0, 0)) < 0.7 and mark.call(1.5, Vector3(0.6, 0, 0)) > 0.2 and mark.call(1.5, Vector3.UP) == 0, "blood and soot never stick out into the air past an edge")
 	var lump = a.gib_body(a.mesh_box(Vector3.ONE * 0.2, a.bone), Transform3D(Basis(), top + Vector3.UP * 0.11), AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2), Vector3.ZERO, a.bone)
 	lump.angular_velocity = Vector3.ZERO
@@ -4801,7 +4803,7 @@ func gore() -> void:
 	a.splat(there, Vector3.UP, 0.8, Color("5d8a1a"), 1.0)
 	a.splat(there + Vector3.UP, Vector3.RIGHT, 0.4)
 	a.splat(there + Vector3.UP, Vector3.UP, 0.4)
-	check(pools.fell.size() == had[0] + 1 and a.stains.splat_count == had[1] + 4, "soot, acid and blood on walls and crates are stains as before")
+	check(pools.fell.size() == had[0] + 1 and a.stains.splat_count == had[1] + 2, "soot and acid on the floor are stains as before, and in the air there is no blood (%d and %d)" % [pools.fell.size() - had[0], a.stains.splat_count - had[1]])
 	for k in 12:
 		a.splat(there + Vector3(randfn(0, 0.4), 0, randfn(0, 0.4)), Vector3.UP, 0.8)
 	stand_at(a, p, there + Vector3(0, 0.05, 1.5))

@@ -134,6 +134,57 @@ func clings(a) -> void:
 		left = range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] != Vector2i.MAX and a.map.get(a.stains.cells[i], " ") not in "#c")
 		check(left.is_empty(), "no blood where a crate was (%d)" % left.size())
 	check(fell.values().max() > 3, "rags, chains and tape lie on the floor %s" % fell)
+	await stuck(a, floors.values()[0])
+
+# What sticks in a wall loses the hold when the blocks go: an arrow, and a zombie nailed there, alive or dead.
+func stuck(a, where: Array) -> void:
+	await goes_to(a, where[0], where[1])
+	var p = a.player
+	var up: Vector3 = a.level.global_position
+	var walls: Array = a.map.keys().filter(func(at: Vector2i) -> bool: return a.map[at] == "#" and a.holes.may_fall(at) and [1, 2].all(func(k: int) -> bool: return a.map.get(at + Vector2i.LEFT * k, " ") in ".S"))
+	check(walls.size() > 0, "a wall with room in front")
+	var middle: Vector3 = a.cell_center(walls[0].x, walls[0].y) + up
+	p.position = middle + Vector3(-3.4, 0, 0)
+	var arrow = p.shots.Arrow.new()
+	arrow.arena = a
+	arrow.gun = {id = "bow"}
+	arrow.stats = a.Guns.make("bow").stats
+	a.game.add_child(arrow)
+	arrow.stick({position = middle + Vector3(-1, 2.6, 0.5)}, Vector3.RIGHT)
+	var pinned := []
+	for k in 2:
+		var e = dummy(a, middle + Vector3(-1.7, 0, -0.4))
+		await frames(2)
+		var bolt = p.shots.Arrow.new()
+		bolt.arena = a
+		bolt.gun = {id = "crossbow"}
+		bolt.stats = a.Guns.make("crossbow").stats
+		bolt.bolt = true
+		a.game.add_child(bolt)
+		bolt.Stake.new(bolt, e, bolt.Stake.behind(a, {collider = e}, Vector3.RIGHT), Vector3.RIGHT)
+		await frames(20)
+		check(e.stake != null, "a zombie is nailed to the wall")
+		if k:
+			e.health = 10
+			e.hurt(20)
+			await frames(6)
+			check(e.pieces[0].part.freeze, "and stays there dead")
+		pinned.append(e)
+		for i in 5:
+			a.holes.hits(middle + Vector3(-0.85, 0.9 + i * 0.4, -0.4 + 0.1 * i), 0.5, Vector3.RIGHT)
+		await frames(8)
+		if k:
+			check(not e.pieces[0].part.freeze, "until the wall behind the zombie goes")
+		else:
+			check(e.stake == null, "until the wall behind the zombie goes")
+			a.holes.hits(middle + Vector3(-0.9, 2.6, 0.5), 0.6, Vector3.RIGHT)
+			await frames(60)
+			check(is_instance_valid(arrow) and arrow.global_position.y < up.y + 0.3, "and an arrow falls (%.1f m up)" % (arrow.global_position.y - up.y if is_instance_valid(arrow) else INF))
+			clear(a)
+			a.holes.moves_in() # the wall is whole again
+			walls = [walls[-1]]
+			middle = a.cell_center(walls[0].x, walls[0].y) + up
+	clear(a)
 
 # --- Blood lies on what the player sees ---
 
