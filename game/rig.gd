@@ -561,7 +561,7 @@ func ramp(root: Node3D, r: Dictionary) -> void:
 			pile(Transform3D(basis_of, middle + Vector3.UP * b[0]), b[1], paint.paint(b[2], 0.4))
 		for k in 5:
 			var at := top + way * (k + 0.5) * long / 5 + Vector3.DOWN * (k + 0.5) * HIGH / 5 + side * s * 0.96
-			add(Vector3(0.05, 1.05, 0.05), at + Vector3.UP * 0.52, "4a5056")
+			add(Vector3(0.044, 1.05, 0.044), at + Vector3.UP * 0.52, "4a5056") # thinner than the rails, or both flicker
 		for k in LONG: # so nobody walks off the side of the ramp
 			var at := top + way * (k + 0.5) * Arena.CELL + Vector3.DOWN * (k + 0.5) * HIGH / LONG + side * s * 1.0
 			var tall := 2.2 if r.level > 0 else 4.4 if k > 0 else 3.8 # never up through a walkway

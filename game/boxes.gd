@@ -187,7 +187,9 @@ static func hair(b: Array, i: int) -> float:
 	var size: Vector3 = b[1]
 	var cell := Vector3i((b[0].origin / 2).floor())
 	var turn := (cell.x & 1) + 2 * (cell.z & 1) + 4 * (i & 3)
-	return minf(0.00005 * (10 - log(size.x * size.y * size.z + 1e-9) / log(2)) + 0.00004 * turn, minf(size.x, minf(size.y, size.z)) * 0.1)
+	var out := 0.00005 * (10 - log(size.x * size.y * size.z + 1e-9) / log(2)) + 0.00004 * turn
+	var most := minf(size.x, minf(size.y, size.z)) * 0.1 # a thin box grows less, but never by the same as the next thin box: teeth and mouth of the painted zombie flickered
+	return out if out < most else most + (out - most) * 0.3
 
 static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
 	var instances := MultiMeshInstance3D.new()

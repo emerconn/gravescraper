@@ -57,8 +57,8 @@ func _ready() -> void:
 	# The zombie, painted on by hand: sickly green, a red heart, and rings to aim at
 	for b: Array in [[0, 1.68, 0.26, 0.28, "a3bd6a"], [0, 1.2, 0.4, 0.58, "6f8a52"], [-0.28, 1.28, 0.1, 0.46, "a3bd6a"], [0.28, 1.28, 0.1, 0.46, "a3bd6a"], [-0.11, 0.62, 0.14, 0.54, "5a6a48"], [0.11, 0.62, 0.14, 0.54, "5a6a48"]]:
 		parts.append([Vector3(b[0], b[1], 0.028), Vector3(b[2], b[3], 0.008), b[4]])
-	for b: Array in [[-0.06, 1.72, 0.055, 0.055, "1a0c08"], [0.06, 1.72, 0.055, 0.055, "1a0c08"], [0, 1.6, 0.15, 0.035, "1a0c08"], [-0.05, 1.603, 0.022, 0.024, "d8cfae"], [0.03, 1.597, 0.022, 0.024, "d8cfae"], [0.07, 1.27, 0.09, 0.09, "!ff2a1a"]]:
-		parts.append([Vector3(b[0], b[1], 0.035), Vector3(b[2], b[3], 0.008), b[4]])
+	for b: Array in [[-0.06, 1.72, 0.055, 0.055, "1a0c08"], [0.06, 1.72, 0.055, 0.055, "1a0c08"], [0, 1.6, 0.15, 0.035, "1a0c08"], [-0.05, 1.603, 0.022, 0.024, "d8cfae", 0.002], [0.03, 1.597, 0.022, 0.024, "d8cfae", 0.002], [0.07, 1.27, 0.09, 0.09, "!ff2a1a"]]:
+		parts.append([Vector3(b[0], b[1], 0.035 + (b[5] if b.size() > 5 else 0.0)), Vector3(b[2], b[3], 0.008), b[4]]) # the teeth stand out of the mouth, or teeth and mouth flicker
 	for ring: Array in [[Vector2(0.07, 1.27), 0.17], [Vector2(0, 1.68), 0.36]]: # around the heart and around the head
 		for k in 4:
 			var out: Vector2 = Vector2.from_angle(k * PI / 2) * ring[1] / 2

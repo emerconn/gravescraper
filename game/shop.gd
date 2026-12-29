@@ -249,7 +249,7 @@ func crate(at: Vector3, size: Vector3, turn: float, says_front: String, rng: Ran
 		parts.append([Vector3(0, size.y * 0.35, 0), Vector3(size.x - 0.05, 0.04, size.z - 0.05), "3a2d1c"])
 	else:
 		for k in 4:
-			parts.append([Vector3(0, size.y - 0.01, (k - 1.5) * size.z / 4), Vector3(size.x, 0.026, size.z / 4 - 0.008), woods[rng.randi() % 4]])
+			parts.append([Vector3(0, size.y - 0.01, (k - 1.5) * size.z / 4), Vector3(size.x - 0.004, 0.026, size.z / 4 - 0.008), woods[rng.randi() % 4]])
 	for x: float in [-1.0, 1.0]:
 		parts.append([Vector3(x * size.x * 0.32, size.y / 2, size.z / 2 + 0.008), Vector3(0.06, size.y, 0.022), "4c4a2a"]) # battens
 		parts.append([Vector3(x * size.x * 0.32, size.y - 0.03, size.z / 2 + 0.024), Vector3(0.05, 0.05, 0.014), "23262a"]) # and clasps
@@ -486,7 +486,7 @@ func build_machine(color: Color) -> void:
 		[Vector3(0, 2.56, -0.03), Vector3(2.0, 0.13, 0.74), "1a463d"], [Vector3(0, 2.67, -0.05), Vector3(1.5, 0.11, 0.66), "163b34"], # rounded like a gravestone
 		[Vector3(0, 0.5, 0.41), Vector3(0.9, 0.26, 0.06), "0c0a0a"], [Vector3(0, 0.66, 0.44), Vector3(0.98, 0.05, 0.1), "8a8e92"], [Vector3(0, 0.35, 0.44), Vector3(0.98, 0.05, 0.12), "8a8e92"],
 		[Vector3(0.6, 0.6, 0.425), Vector3(0.34, 0.12, 0.02), "a8482c"], [Vector3(-0.86, 0.42, 0.425), Vector3(0.22, 0.3, 0.02), "5a3020"], [Vector3(-0.7, 0.32, 0.425), Vector3(0.16, 0.14, 0.02), "4a2a1c"], [Vector3(0.98, 0.36, 0.425), Vector3(0.2, 0.2, 0.02), "5a3020"], # rust
-		[Vector3(0, 0.86, 0.1), Vector3(2.2, 0.05, 0.62), "8a8e92"]]
+		[Vector3(0, 0.86, 0.1), Vector3(2.2, 0.05, 0.612), "8a8e92"]] # the shelf ends behind the front of the posts
 	for k in 5: # what holds the glass
 		parts.append([Vector3((k - 2) * (Soda.WIDE + 0.03), 1.4, 0.36), Vector3(0.07, 1.1, 0.1) if k % 4 else Vector3(0.18, 1.1, 0.12), "1f5248"])
 		solid.append(parts[-1].slice(0, 2))
@@ -601,7 +601,7 @@ func hang(r: Dictionary, level: int) -> void:
 	r.gun.position = Vector3(r.at.x, r.at.y, BOARDS + r.laid.size.z / 2)
 	r.rests = true
 	r.shape = Rack.shape(r.id, r.laid)
-	r.shape.position = Vector3(r.at.x, r.at.y, BOARDS + 0.002)
+	r.shape.position = Vector3(r.at.x, r.at.y, BOARDS + 0.0023)
 	var pegs := Node3D.new()
 	pegs.position = r.gun.position
 	show_boxes(Rack.pegs(r.id, r.laid), pegs)

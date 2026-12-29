@@ -119,7 +119,7 @@ func build() -> void:
 	for x: float in [-0.66, 0.62]:
 		d.add(Vector3(0.34, LOW, 0.46), Vector3(x, LOW / 2, 0.02), d.paint("5a5f58"))
 		d.add(Vector3(0.4, 0.07, 0.52), Vector3(x, LOW - 0.035, 0.02), d.paint("6b726a"))
-	d.add(Vector3(1.0, LOW, 0.3), Vector3(0, LOW / 2, -0.08), d.paint("0d0a08"))
+	d.add(Vector3(1.0, LOW - 0.01, 0.3), Vector3(0, LOW / 2, -0.08), d.paint("0d0a08")) # lower than the blocks, or both flicker
 	for i in 34:
 		var x: float = some.call(-1.12, 1.12)
 		var out: float = some.call(0.0, 1.0)
@@ -178,7 +178,7 @@ func build() -> void:
 	for i in 9: # and what has run out of the hole
 		var off: float = some.call(-0.15, 0.16)
 		var long: float = some.call(0.05, 0.2)
-		d.add(Vector3(some.call(0.014, 0.04), long, 0.008), Vector3(RIM.x + off, RIM.y - HIGH * sqrt(1 - pow(off / 0.19, 2)) - long / 2 + 0.03, RIM.z + 0.003), d.paint(["3a0806", "4a0c08", "2a0605"][i % 3]))
+		d.add(Vector3(some.call(0.014, 0.04), long, 0.008), Vector3(RIM.x + off, RIM.y - HIGH * sqrt(1 - pow(off / 0.19, 2)) - long / 2 + 0.03, RIM.z + 0.003 + i * 0.0005), d.paint(["3a0806", "4a0c08", "2a0605"][i % 3]))
 	var lit := Node3D.new() # right behind the boards, and at the back of the hole
 	x = -0.98
 	for k in ROWS.size():

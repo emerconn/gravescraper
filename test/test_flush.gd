@@ -3,7 +3,7 @@ extends SceneTree
 # Looks at every box of a floor in each theme, once the floor is cleared. scripts/test.sh runs all themes as the suite `flush`, and one theme goes like this:
 # docker run --rm -v "$PWD":/game godot-arm --headless --fixed-fps 60 --script test/test_flush.gd -- flush "THE BOILERS"
 const NEAR := 0.00002 # metres between two faces that the chip can't tell apart
-const LEAST := 0.008 # square metres. Less than that nobody sees,
+const LEAST := 0.0004 # square metres, less than a tooth of the painted zombie on the target. Less than that nobody sees,
 const ALIKE := 0.02 # nor that much, when both faces have the same colour and only the blocks lie differently
 const THIN := 0.004 # metres. And no strip as thin as that, where two slabs of a floor meet
 const NOTED := """	if not copies.has_meta("noted"):
@@ -156,7 +156,7 @@ func meet() -> Dictionary:
 					if area < (ALIKE if alike(f.look, g.look) else LEAST) or area * 2 < THIN * round_ or id in seen or is_inside(at + f.n * 0.004):
 						continue
 					seen[id] = true
-					var said: Array = found.get_or_add("%s and %s" % [called(f), called(g)] + ("" if area < 0.02 else ", at %s in %s" % [at.snappedf(0.1), whose(f.whose)]), [0, 0.0])
+					var said: Array = found.get_or_add("%s and %s" % [called(f), called(g)] + (", in %s" % whose(f.whose)) + ("" if area < 0.02 else ", at %s" % at.snappedf(0.1)), [0, 0.0])
 					said[0] += 1
 					said[1] += area
 	return found
