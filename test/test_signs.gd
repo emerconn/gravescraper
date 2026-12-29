@@ -2,6 +2,9 @@ extends "res://test/test_edge.gd"
 # What's written on your view (signs.gd): one tag, one arrow, never on each other or on anything else, and each lesson only a few times.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_signs.gd -- signs    With the name of a function at the end, only the named function.
 
+const Staff := preload("res://game/staff.gd")
+const Prize := preload("res://game/prize.gd")
+
 # An enemy has the player, and the tag says so.
 class Has extends RefCounted:
 	func let_go() -> void: pass
@@ -10,7 +13,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "clear_letters", "photographs", "the_version", "dead_with_a_mouse"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["left_below", "everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "clear_letters", "photographs", "the_version", "dead_with_a_mouse"]:
 		clear(a)
 		await call(part, a, a.player)
 	if is_instance_valid(a):
@@ -265,6 +268,46 @@ func tag_waits(a, p) -> void:
 	hud.teach("a thing", "THIS IS A THING", func() -> bool: return true)
 	check(hud.lessons.is_empty() and hud.banner == "THIS IS A THING", "once, and what isn't true any more is left out")
 	a.rush.mood = ""
+
+# What lies on the floor below has no arrow any more as soon as the player goes up, and none after a fall to the floor below or on the way back.
+func left_below(a, p) -> void:
+	for of: Array in [["staff", 3], ["limb", 6], ["prize", 5], ["stairs", 8]]:
+		var what: String = of[0]
+		await on(a, p, of[1])
+		a.goal = null
+		a.rush.mood = ""
+		a.floor_cleared()
+		await frames(200)
+		a.yard.coffins.clear() # the player has taken one
+		var ground: Vector3 = Vector3.UP * a.floor_y(of[1])
+		var there: Vector3 = a.by_stairs(0, 7.0) + ground + Vector3.UP * 0.5
+		match what:
+			"staff": Staff.out_of_nothing(a, there)
+			"limb": p.graft.out_of_nothing(a, "brute", there)
+			"prize":
+				a.carriers.prize = Prize.new()
+				a.carriers.prize.arena = a
+				a.carriers.prize.weapon = "scythe"
+				a.carriers.prize.id = 7
+				a.game.add_child(a.carriers.prize)
+				a.carriers.prize.lies(there)
+		var signs = a.hud.signs
+		var says := func() -> bool: return signs.call("arrow_" + what) != [] # whichever arrow comes first
+		var seen := []
+		for at: Vector3 in [a.by_stairs(0, 12.0) + ground + Vector3.UP * 0.1, a.by_stairs(0, -4.0) + ground + Vector3.UP * 2.3, a.by_stairs(0, -9.0) + ground + Vector3.UP * 4.9, a.by_stairs(0, -11.5) + ground + Vector3.UP * (a.FLOOR_H + 0.1), there + Vector3.DOWN * a.FLOOR_H]:
+			for k in 12:
+				p.position = at
+				p.velocity = Vector3.ZERO
+				await physics_frame
+			p.position = at
+			seen.append(says.call())
+		check(seen == [true, false, false, false, false], "%s: an arrow on the floor, and none on the stairs, up there or one floor down %s" % [what, seen])
+		p.position = a.by_stairs(0, -13.5) + ground + Vector3.UP * (a.FLOOR_H + 0.1)
+		check(await until(func() -> bool: return a.wave == of[1] + 1, 3), "the next floor begins")
+		a.timer = INF
+		a.to_spawn = 0
+		await frames(3)
+		check(not says.call() and get_nodes_in_group("staffs").is_empty() and a.carriers.prize == null, "%s: and nothing on the next floor" % what)
 
 # In the menu your eyes are clear and the light is always the same, whatever happens up there.
 func from_your_grave(a, p) -> void:

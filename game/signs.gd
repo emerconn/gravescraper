@@ -287,6 +287,15 @@ func pointed(to: Variant, color: Color) -> Array:
 func at_least(tag: Array) -> Array:
 	return tag if tag[1].distance_to(me.position) >= tag[3] else []
 
+# The same for what lies on a floor. Whatever lies on the floor below is of no use any more once the player goes up the stairs (issue 72), nor is what lies on the floor above for a player who fell.
+func lies(tag: Array) -> Array:
+	return at_least(tag) if absf(tag[1].y - me.position.y) < arena.FLOOR_H * 0.8 and not goes_up() else []
+
+# Whether the player is on the stairs to the next floor, or up there already with the hole still open.
+func goes_up() -> bool:
+	var up: float = me.position.y - arena.floor_y(maxi(arena.wave, 1))
+	return arena.next != null and (up > arena.FLOOR_H - 1 or up > 1.0 and arena.stairwell(arena.wave).grow(0.5).has_point(Vector2(me.position.x, me.position.z)))
+
 func machine() -> Node3D:
 	return arena.press_stand()
 
@@ -303,18 +312,18 @@ func purple(m: Node3D) -> Color:
 
 func arrow_prize() -> Array:
 	var prize: Variant = arena.carriers.prize
-	return at_least([arena.Guns.ALL[prize.weapon].name, prize.global_position + Vector3.UP * 1.7, prize.color.lerp(Color.WHITE, 0.3), 4.0]) if is_instance_valid(prize) and prize.lying else []
+	return lies([arena.Guns.ALL[prize.weapon].name, prize.global_position + Vector3.UP * 1.7, prize.color.lerp(Color.WHITE, 0.3), 4.0]) if is_instance_valid(prize) and prize.lying else []
 
 func arrow_stairs() -> Array: # closer than that the arrow would cover the stairs' signs
-	return at_least(["STAIRS", arena.stairs_foot(), hud.AMBER, 16.0 if arena.yard.coffins else 4.0]) if arena.next else []
+	return lies(["STAIRS", arena.stairs_foot(), hud.AMBER, 16.0 if arena.yard.coffins else 4.0]) if arena.next else []
 
 func arrow_limb() -> Array: # no player knows that a hand can go in, until the player has tried
 	var limb: Variant = me.graft.points_out()
-	return at_least(["SHOVE YOUR HAND IN", limb.global_position + Vector3.UP * 0.5, hud.BONE, 2.3]) if limb else []
+	return lies(["SHOVE YOUR HAND IN", limb.global_position + Vector3.UP * 0.5, hud.BONE, 2.3]) if limb else []
 
 func arrow_staff() -> Array: # until the player has had one
 	var one: Node3D = me.grabs.closest(me.grabs.Staff.lying(me), 25.0, -1.0) if hud.learnt("staff") < 1 else null
-	return at_least(["TAKE THE STAFF", one.global_position + Vector3.UP * 0.7, Color("8aff7a"), 2.3]) if one else []
+	return lies(["TAKE THE STAFF", one.global_position + Vector3.UP * 0.7, Color("8aff7a"), 2.3]) if one else []
 
 func arrow_gather() -> Array:
 	return pointed(arena.rest.next_place(), Color("8aff7a")) if not arena.collapse else []

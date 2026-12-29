@@ -123,7 +123,7 @@ class Lying extends RigidBody3D:
 				landed = true
 		look.bright = clampf((LASTS - t) / FADES, 0, 1)
 		var low: float = position.y - arena.floor_y(maxi(arena.wave, 1))
-		if t > LASTS or low < -12 or arena.wave != wave and low < -2: # the staff fell off the tower, or the staff's floor is gone
+		if t > LASTS or low < -12 or arena.wave != wave and absf(low) > 2: # the staff fell off the tower, or the player is on another floor by now
 			queue_free()
 
 static func lies(where: Node3D, number: int, at: Transform3D, speed: Vector3, whose := 0) -> Lying:
