@@ -25,7 +25,7 @@ const RANGE := {
 	half_drop = 11.0, half_chest = 11.0,
 	rain_body = 10.0,
 	brass_sway = 12.0, helmet_out = 15.0, helmet_stone = 12.0, brass_pile = 12.0, belt_scorch = 15.0,
-	round_pops = 12.0, case_bursts = 12.0,
+	round_pops = 6.0, case_bursts = 9.0, belt_crack = 10.0, belt_pass = 4.0, belt_strike = 10.0,
 	warhead_motor = 33.0, shell_whistle = 13.0, motor_split = 21.0, street_column = 34.0, floor_column = 30.0,
 	floor_kick = 12.0,
 	shackle_drops = 14.0, bomb_returns = 15.0, casing_hiss = 8.0, fuse_flare = 17.0, convict_panic = 20.0,
@@ -193,8 +193,8 @@ const LEVELS := {
 	rib_snap = -5.0, heart_spray = -5.0, open_pulse = -2.0, emptied_lung = -6.0, uncoil = -3.0,
 	half_drop = 2.0, half_chest = 2.0,
 	rain_body = 1.0,
-	brass_sway = -1.0, helmet_out = 3.0, helmet_stone = 1.0, brass_pile = 1.0, belt_scorch = 1.0, round_pops = -4.0,
-	case_bursts = -1.0, belt_haul = 3.0, short_belt = 3.0, brass_feeds = 0.0,
+	brass_sway = -1.0, helmet_out = 3.0, helmet_stone = 1.0, brass_pile = 1.0, belt_scorch = 1.0, round_pops = 0.0,
+	case_bursts = 4.0, belt_crack = 5.0, belt_pass = 7.0, belt_strike = 4.0, belt_haul = 3.0, short_belt = 3.0, brass_feeds = 0.0,
 	warhead_motor = 6.0, shell_whistle = 2.0, motor_split = 4.0, street_column = 8.0, floor_column = 4.0,
 	floor_kick = 4.0, plume_bass = 2.0,
 	shackle_drops = 1.0, bomb_returns = 3.0, casing_hiss = -9.0, fuse_flare = 2.0, convict_panic = 3.0,
@@ -456,7 +456,7 @@ const MOST := {
 	rib_snap = 1, heart_spray = 1, open_pulse = 2, emptied_lung = 2, uncoil = 2,
 	half_drop = 3, half_chest = 3,
 	rain_body = 3,
-	brass_sway = 3, helmet_out = 2, helmet_stone = 2, brass_pile = 4, belt_scorch = 2, round_pops = 4, case_bursts = 4,
+	brass_sway = 3, helmet_out = 2, helmet_stone = 2, brass_pile = 4, belt_scorch = 2, round_pops = 3, case_bursts = 3, belt_crack = 4, belt_pass = 2, belt_strike = 3,
 	belt_haul = 2, short_belt = 2, brass_feeds = 3,
 	warhead_motor = 1, shell_whistle = 1, motor_split = 2, street_column = 2, floor_column = 2, floor_kick = 2,
 	plume_bass = 2,
@@ -1429,7 +1429,7 @@ static func bus(sound: String) -> String:
 		return "Contact"
 	if sound in ["ringing", "heart", "flinch", "sleeve", "forewarning", "vacancy"]: # inside your ears, still clear while the roof sounds muffled
 		return "Master"
-	return "Rooftop" if sound in REPORT or sound in ["boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch", "core_burst", "iron_land", "gatling", "lightning", "coffin_bell", "damned", "discharge"] else "World"
+	return "Rooftop" if sound in REPORT or sound in ["round_pops", "case_bursts", "boom", "gun_tesla", "roar", "gun_slug", "gun_fan", "gun_choke", "gun_switch", "meat", "masonry", "airburst", "repulse", "bell", "toll", "fury", "fault", "broken_bell", "abyss", "falls", "street", "wail", "choir", "silenced", "rocket", "detonate", "cannon", "launch", "core_burst", "iron_land", "gatling", "lightning", "coffin_bell", "damned", "discharge"] else "World"
 
 # 0 is clear, 1 is nearly passed out.
 static func muffle(amount: float) -> void:

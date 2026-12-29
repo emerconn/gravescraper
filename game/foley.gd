@@ -3260,10 +3260,29 @@ static func soldier_belts(r: Dictionary) -> void:
 		ring(0.069, 0.28, 0.68, 1520), ticks(0.154, 0.19, 0.69, 3300, 6)]), 0.61)
 	r.belt_scorch = take("ignite", mix([sweep(0, 0.396, 1.17, 480, 5440, 0.18), ticks(0.014, 0.312, 0.86, 3060, 13),
 		blow(0, 0.162, 0.82, 1770, 99)]), 0.64)
-	r.round_pops = take("snap", mix([blow(0, 0.036, 1.24, 6900, 218), ring(0.005, 0.125, 0.85, 2610),
-		sweep(0.004, 0.085, 0.73, 7210, 2160, 0.06)]), 0.31)
-	r.case_bursts = take("crack", mix([blow(0, 0.117, 1.2, 4430, 109), ticks(0.01, 0.123, 0.88, 3900, 6),
-		blow(0.022, 0.046, 1.07, 5780, 184), ring(0.043, 0.242, 0.79, 1760)]), 0.55)
+	# A short report for each flash, a rifle crack downrange and a longer tear for near misses.
+	r.round_pops = []
+	r.case_bursts = []
+	r.belt_crack = []
+	r.belt_pass = []
+	r.belt_strike = []
+	for i in 3:
+		r.round_pops.append(take("gun_smg", mix([blow(0, 0.058, 1.42, 6300, 83 + 18 * i),
+			sweep(0.002, 0.087, 1.15, 2630, 490, 0.031)]), 1.65, i))
+		r.case_bursts.append(take("gun_revolver", mix([blow(0, 0.123, 1.51, 8100, 69 + 8 * i),
+			sweep(0.002, 0.145, 1.65, 3500, 270, 0.027), blow(0.009, 0.15, 0.95, 1240, 58)]), 1.85, i))
+		var crack := take("gun_rifle", mix([blow(0, 0.041, 1.1, 14200, 172 + 27 * i),
+			sweep(0.003, 0.103, 1.25, 6500, 610, 0.015), blow(0.009, 0.101, 0.84, 3170, 96)]), 1.85, i)
+		crack.delay = 0.004 + i * 0.005
+		r.belt_crack.append(crack)
+		r.belt_pass.append(take("gun_rifle", mix([blow(0, 0.019, 1.31, 14700, 324),
+			sweep(0.001, 0.148, 1.19, 13700, 740, 0.031),
+			{t = [[0.003, 0.111, 0.98, 4350 + i * 675, 550, 0.007, 23],
+				[0.004, 0.077, 0.36, 5920 + i * 830, 750, 0.009, 36]]}]), 1.21, i))
+		var strike := take("impact", mix([blow(0, 0.067, 1.05, 9600, 192),
+			blow(0.007, 0.07, 0.93, 3110, 156), ticks(0.003, 0.095, 0.79, 2680 + i * 530, 6)]), 1.38, i)
+		strike.delay = 0.015 + i * 0.006
+		r.belt_strike.append(strike)
 	r.belt_haul = take("hoist", mix([sweep(0, 0.43, 1.2, 781, 4090, 0.66), ticks(0.044, 0.28, 0.87, 1730, 12),
 		blow(0.331, 0.21, 1.1, 2080, 81)]), 0.53)
 	r.short_belt = take("mag_in", mix([ticks(0, 0.13, 0.77, 2430, 6), blow(0.142, 0.177, 1.16, 3690, 126),

@@ -354,7 +354,7 @@ class Cookoff extends Node3D:
 				smoke.shrinks = true
 			if hit:
 				arena.burst(to, Color("ffc060"), 4))
-		arena.play("round_pops" if rng.randi() % 3 else "case_bursts", from, rng.randf_range(0.78, 1.52))
+		arena.sounds.cartridge(from, to, hit and hit.collider.collision_layer & Arena.WORLD, rng.randi() % 3 == 0, rng.randf_range(0.86, 1.13))
 		if not hit:
 			return
 		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider

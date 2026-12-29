@@ -10,6 +10,10 @@ const Coop := preload("res://game/coop.gd")
 const Mason := preload("res://game/mason.gd")
 const Mixer := preload("res://game/mixer.gd")
 
+# At the height of a cookoff two flashes can come less than 30 ms apart.
+const TRACERS := ["belt_crack", "belt_pass", "belt_strike"]
+const CARTRIDGES := ["round_pops", "case_bursts"] + TRACERS
+
 var arena: Arena
 var ambience := AudioStreamPlayer.new() # the wind
 var rain := AudioStreamPlayer.new()
@@ -39,7 +43,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		rear = local.z > absf(local.x) * 0.5
 		playing += "_back" if rear else "_left" if local.x < 0 else "_right"
 		louder += 4.5 * (1 - smoothstep(1.5, 7.0, local.length()))
-	elif now - arena.heard.get(key, -99) < 30:
+	elif now - arena.heard.get(key, -99) < 30 and sound not in CARTRIDGES:
 		return null
 	elif approach and now - arena.heard.get("rasp", -2000) < 1500:
 		louder -= 2
@@ -90,7 +94,7 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 	(source if source else arena.game).add_child(out)
 	if at != null:
 		out.global_position = at
-		if approach:
+		if approach or sound in TRACERS:
 			out.panning_strength = 1.7
 		out.unit_size = Sfx.RANGE.get(sound, 3.5)
 		out.max_db = out.volume_db
@@ -150,6 +154,23 @@ func hush(playing) -> void:
 	var fade: Tween = playing.create_tween()
 	fade.tween_property(playing, "volume_db", -50.0, 0.06)
 	fade.tween_callback(playing.queue_free)
+
+# Each machine already sees the tracer. Keep the blast at the flash. Hear the crack
+# along the flight, right by the listener for a close pass, never beyond a hit.
+func cartridge(from: Vector3, to: Vector3, stone: bool, heavy: bool, pitch: float) -> void:
+	var punch := (1.0 - pitch) * 28.0 # deeper shots hit harder
+	play("case_bursts" if heavy else "round_pops", from, pitch, punch)
+	var ear := arena.player.camera.global_position
+	var by := Geometry3D.get_closest_point_to_segment(ear, from, to)
+	if by.distance_to(ear) < 2.5 and by.distance_to(from) > 0.65:
+		var rush := play("belt_pass", by, pitch)
+		if rush and by != to:
+			rush.create_tween().tween_property(rush, "global_position", by.move_toward(to, 5.0), 0.095)
+	elif from.distance_to(to) > 1.5:
+		var toward := from.direction_to(to).dot(from.direction_to(ear))
+		play("belt_crack", from.move_toward(to, 8.0), pitch, punch + 4.0 * toward - (0.0 if heavy else 3.0))
+	if stone:
+		play("belt_strike", to, pitch)
 
 # Give each shooter's bursts a limit of the shooter's own. Two friends with the same
 # gun can fire on the same frame and each friend still hears the friend's own shots.

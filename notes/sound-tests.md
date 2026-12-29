@@ -36,6 +36,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `--fight=leech,face_slip` checks the leap, seal, bite and a single feeding loop. The loop must last across bites and stop when the player pulls the parasite off or loses the hold.
 - `--fight=box_sleeve,fourth,full_hand,sleeve` checks the arm climbing your sleeve out of the box, the fourth escape with each hand state, then the enemy hanging from your sleeve at the edge.
 - `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
+- `--fight=ammo_cross,ammo_half,ammo_floor,ammo_full` checks left and right passes, walls, a stopped round, the soldier and the dropped belts. Compare `--fight=roof,ammo_roof` for a fight with belts going off to the left, right and behind at 13, 22 and 37 seconds.
 - `--fight=shock` records a generator catching seven zombies, through the release.
 - `--fight=bomb_boot,blade_bomb,blade_load` plays the dropped warhead. The suite `carry` checks both sound calls and both distances.
 

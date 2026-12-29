@@ -201,7 +201,7 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 		tape.set_recording_active(false)
 		if captured:
 			var recording := tape.get_recording()
-			if only in ["roof", "roof_pillow"]: # the headless mixer runs a little behind the physics clock
+			if only in ["roof", "roof_pillow", "ammo_roof"]: # the headless mixer runs a little behind the physics clock
 				assert(recording.get_length() >= 60)
 				recording.data = recording.data.slice(0, recording.mix_rate * 60 * 4) # stereo, 16-bit
 			save_wave(recording, "fight_%s%s" % [only, "_phones" if phones else ""])
@@ -848,7 +848,7 @@ func encounter(a, which: String) -> bool:
 			assert("ankle_lock" in a.heard and "body_drag" in a.heard, str(a.heard.keys()))
 			if which == "pull_free":
 				assert(not p.down and "air_back" in a.heard and "rush_out" in a.heard, str(a.heard.keys()))
-		"roof", "roof_pillow":
+		"roof", "roof_pillow", "ammo_roof":
 			var quiet := which == "roof_pillow"
 			# A minute on floor four. Stage the entrances in the open stairwell, let the zombies hunt and fight.
 			seed(4)
@@ -883,6 +883,9 @@ func encounter(a, which: String) -> bool:
 					a.alive += 1
 					if second == entrances[0]:
 						e.unearth()
+				if which == "ammo_roof" and frame in [13 * 60, 22 * 60, 37 * 60]:
+					var at: Vector3 = p.position + p.basis * Vector3(-3 if second == 13 else 2, 0.6, 4 if second == 37 else -3)
+					a.carriers.lays("ammo", Transform3D(Basis(), at), Vector3.ZERO).burns()
 				if frame == 42 * 60: # a fresh injury. A good run may never have needed the heart.
 					p.health = mini(30, p.health)
 				if frame == 5 * 60:
@@ -911,6 +914,8 @@ func encounter(a, which: String) -> bool:
 					p.rotation.y = atan2(-to.x, -to.z)
 					p.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 					p.click = 0.08
+			if which == "ammo_roof":
+				assert("belt_crack" in a.heard)
 			assert(bells and (bells.min() < a.Sfx.LEVELS.knell) == quiet, str(bells))
 			assert(cleared and "rasp" in a.heard and ("gun_pillow" if quiet else "gun_revolver") in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
 			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
@@ -1281,8 +1286,41 @@ func encounter(a, which: String) -> bool:
 			bomb.fuse = 2.0
 			await frames(83)
 			assert("fuse_burn" in a.heard)
+		"ammo_cross":
+			stand_at(a, p, Vector3(18, 0, 16))
+			p.rotation.y = 0
+			await frames(20)
+			var ear: Vector3 = p.camera.global_position
+			var flash := ear + Vector3.FORWARD * 6
+			for side: float in [-1, 1]:
+				var by := ear + Vector3.RIGHT * side
+				var end := by + (by - flash)
+				a.sounds.cartridge(flash, end, false, false, 1.0)
+				var rush = get_first_node_in_group("playing_belt_pass")
+				assert(rush and rush.global_position.distance_to(by) < 0.2 and rush.panning_strength > 1)
+				assert(not get_first_node_in_group("playing_belt_strike"))
+				await frames(32)
+				var wall := ear + Vector3.RIGHT * side * 7
+				a.sounds.cartridge(flash, wall, true, true, 1.0)
+				var strike = get_first_node_in_group("playing_belt_strike")
+				assert(strike and strike.global_position.is_equal_approx(wall))
+				var crack = get_first_node_in_group("playing_belt_crack")
+				assert(crack and crack.global_position.is_equal_approx(flash.move_toward(wall, 8)))
+				await frames(38)
+			a.sounds.cartridge(flash, flash + Vector3.RIGHT * 0.5, false, false, 1.0)
+			assert(not get_first_node_in_group("playing_belt_crack"))
+			assert(not get_first_node_in_group("playing_belt_pass"))
+			assert(not get_first_node_in_group("playing_belt_strike"))
+			assert(get_first_node_in_group("playing_round_pops").global_position.is_equal_approx(flash))
+			# Two neighbouring flashes can fall inside the usual 30 ms limit.
+			a.sounds.cartridge(flash, flash + Vector3.LEFT * 0.5, false, false, 1.0)
+			assert(get_node_count_in_group("playing_round_pops") == 2)
+			for cue in ["round_pops", "case_bursts", "belt_crack", "belt_pass", "belt_strike"]:
+				assert(a.sounds.Mixer.group(cue) == "guns")
+			await frames(34)
 		"ammo_full", "ammo_half", "ammo_floor":
 			stand_at(a, p, Vector3(18, 0, 16))
+			p.rotation.y = 0
 			a.alive = 100
 			p.loadout.fill(p.weapon()) # wait until every belt has landed before walking over
 			if which == "ammo_floor":
@@ -1306,7 +1344,17 @@ func encounter(a, which: String) -> bool:
 					soldier.hurt(soldier.health, true)
 				else:
 					soldier.wound(11, Vector3(0, 0, -0.2), 35)
-			await frames(98 if which == "ammo_full" else 218)
+			if which == "ammo_full":
+				await frames(98)
+			else:
+				var reduction := 0.0
+				for frame in 126:
+					await physics_frame
+					var peak := maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0))
+					reduction += maxf(peak + 0.5, 0) / 126
+				print("SOUND %s, estimated reduction %.2f dB" % [which, reduction])
+				assert("belt_crack" in a.heard)
+				await frames(92)
 			var pile = get_first_node_in_group("piles")
 			assert(pile and not pile.taken, str(a.heard.keys()))
 			p.weapon().ammo = 1
