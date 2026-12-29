@@ -23,16 +23,20 @@ var wants := minf(DisplayServer.screen_get_refresh_rate(), 120.0) if rhythm else
 var view := get_viewport().get_viewport_rid()
 RenderingServer.viewport_set_measure_render_time(view, true)
 var all := [] # [frames a second, tower, floor, theme, place, way, lines, chip, draws]
+var covered := 0 # views in which another window lay over this one
 var note := func(place: String, turned: float) -> void: # what the player gets while looking there
 	await wait.call(0.12)
 	var began := Time.get_ticks_usec()
-	var frames := 0
+	var drawn := Engine.get_frames_drawn() # the engine draws nothing for a window that another window covers, and then the loop runs twice as fast
+	var turns := 0
 	var chip := 0.0
 	while Time.get_ticks_usec() - began < 450_000:
 		await get_tree().process_frame
-		frames += 1
+		turns += 1
 		chip += RenderingServer.viewport_get_measured_render_time_gpu(view)
-	all.append([frames * 1e6 / (Time.get_ticks_usec() - began), tower_seed, wave, Floors.theme(tower_seed, wave).name, place, turned, lines.lines, chip / frames,
+	var frames := Engine.get_frames_drawn() - drawn
+	covered += int(turns > frames + 5)
+	all.append([frames * 1e6 / (Time.get_ticks_usec() - began), tower_seed, wave, Floors.theme(tower_seed, wave).name, place, turned, lines.lines, chip / turns,
 			RenderingServer.viewport_get_render_info(view, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), player.position])
 var looks_round := func(place: String, first := 0.0) -> void:
 	for k in 4:
@@ -112,8 +116,8 @@ for go: Array in goes:
 		player.rotation.y = worst[5]
 		await wait.call(0.4)
 		await shot("%d-%d worst view, %s" % [go[0], go[1], worst[4]])
-if rhythm and all.any(func(a: Array) -> bool: return a[0] > wants * 1.05):
-	print("FILM THE NUMBERS DON'T COUNT: the window lost the screen's rhythm, so run the tour again")
+if covered or rhythm and all.any(func(a: Array) -> bool: return a[0] > wants * 1.05):
+	print("FILM THE NUMBERS DON'T COUNT: another window covered this window in %d views, so run the tour again" % covered)
 all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[6] < b[6])
 var faults := all.filter(func(a: Array) -> bool: return a[0] < wants * 0.97 or a[6] < lines.most())
 print("FILM TOUR %d views, %d under %d or with fewer lines" % [all.size(), faults.size(), wants])
