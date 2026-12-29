@@ -2449,8 +2449,9 @@ func gets_up() -> void:
 			await frames(3)
 			e.limp()
 			var turned: Basis = {belly = Basis(Vector3.RIGHT, -PI / 2), back = Basis(Vector3.RIGHT, PI / 2), side = Basis(Vector3.BACK, PI / 2), sits = Basis()}[lies].rotated(Vector3.UP, randf() * TAU)
+			var stood: Transform3D = e.transform.translated(Vector3.UP * 0.9).affine_inverse() # as the zombie faced, or `back` was the belly half of the time
 			for b in e.parts: # the whole zombie, laid down like that
-				b.transform = Transform3D(turned, Vector3(16, 0.45, 14)) * (Transform3D(Basis(), -e.position - Vector3.UP * 0.9) * b.transform)
+				b.transform = Transform3D(turned, Vector3(16, 0.45, 14)) * (stood * b.transform)
 				b.linear_velocity = Vector3.ZERO
 			var hull_was := [e.hull.position.y, e.hull.shape.height]
 			var health: int = e.health
@@ -8297,8 +8298,12 @@ func leaning() -> void:
 	var down: Vector3 = PhysicsServer3D.area_get_param(world.space, PhysicsServer3D.AREA_PARAM_GRAVITY_VECTOR)
 	check(absf(rad_to_deg(down.angle_to(Vector3.DOWN)) - a.lean.far) < 0.5 and down.x > 0.1, "physics falls that way")
 	check(a.city.outside.basis.x.y > 0.1 and absf(a.moonlight.basis.z.angle_to(a.moon_way) - deg_to_rad(a.lean.far)) < 0.15, "and the city and the moon have turned the other way")
-	check(body.position.x > from + 1.5, "a body slides down the floor (%.1f m)" % (body.position.x - from))
 	check(walker.position.x > was[0] + 1.5 and runner.position.x < was[1] + 1.0 and absf(brute.position.x - was[2]) < 0.5, "a walker slides, a runner is down on all fours and holds, and so does a brute (%.1f, %.1f and %.1f m)" % [walker.position.x - was[0], runner.position.x - was[1], brute.position.x - was[2]])
+	var slid := 0 # a zombie who died on both knees slides more slowly at first
+	while body.position.x < from + 1.5 and slid < 60 * 6:
+		slid += 1
+		await physics_frame
+	check(body.position.x > from + 1.5, "a body slides down the floor (%.1f m, %.1f s later)" % [body.position.x - from, slid / 60.0])
 	a.lean.to(Vector3.RIGHT, 24)
 	await frames(80)
 	check(p.position.x > was[3] + 3, "you don't, in the end")

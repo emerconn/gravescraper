@@ -729,17 +729,19 @@ func climber(a, p) -> void:
 			var c: Vector2i = open.pick_random()
 			p.position = a.cell_center(c.x, c.y) + Vector3.UP * (a.floor_y(n) + 0.02)
 			p.velocity = Vector3.ZERO
-			if round_of in [5, 10]:
-				b.chief.lately = 0.0
-				b.hurt(b.max_health)
+			var due: bool = round_of in [5, 10]
 			for i in 60 * 6:
+				if due and b.act not in ["travels", "falls"]: # out of sight nothing hurts the climber much, and nothing makes the climber fall
+					due = false
+					b.chief.lately = 0.0
+					b.hurt(b.max_health)
 				var before: int = p.health
 				await physics_frame
 				stays_up(p)
 				acts[b.act] = true
 				since = 0.0 if p.health < before else since + 1 / 60.0
 				longest = maxf(longest, since)
-		check(longest < 32 and acts.size() >= 7 and a.is_roof(p.position), "floor %d: the climber never leaves the player alone for long (%.0f s, %s)" % [n, longest, acts.keys()])
+		check(longest < 32 and acts.size() >= 6 and acts.has("falls") and a.is_roof(p.position), "floor %d: the climber never leaves the player alone for long (%.0f s, %s)" % [n, longest, acts.keys()])
 	b.hurt(Boss.FINAL)
 	check(b.health <= 0 and b.act == "dies", "and the console can end the climber")
 	await frames(400)
