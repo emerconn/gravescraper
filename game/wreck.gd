@@ -192,6 +192,11 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		Arena.batch(arena.level, teeth)
 		var out := Vector3.ZERO
 		out[2 - axis] = signf(shape.position[2 - axis] - arena.city.middle[2 - axis])
+		for u in range(floori(ends[1] * 2), ceili(ends[2] * 2) + 1) if flies else []: # the window over that piece stood on the piece
+			var spot := shape.position
+			spot[axis] += clampf(u / 2.0, ends[1] + 0.1, ends[2] - 0.1)
+			if arena.holes.kind(arena.holes.cell_at(spot)) == "W":
+				arena.holes.falls(arena.holes.cell_at(spot), out)
 		var broken: Vector3 = shape.position
 		broken[axis] += (ends[1] + ends[2]) / 2
 		clear_away(arena, broken, (ends[2] - ends[1]) / 2 + 0.3, axis)

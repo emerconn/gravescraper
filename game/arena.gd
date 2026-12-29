@@ -155,6 +155,8 @@ var cover := 0.0 # 1 when there's a ceiling over you
 var gloom := 0.0 # 1 on a floor the player has come back to, with the floor's lamps out
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
+var upper := {} # what stands in for this floor while something breaks up there (up_there), or nothing
+var up_due: Array[Callable] = [] # what friends broke up there before that floor was in place here
 var leaving: Node3D # the floor the player has just come up from, until the stairs have closed behind the player
 var sealing: Tween # and how the stairs rise
 var relic: Goals # what this floor once wanted from the player, if the player has come back to this floor
@@ -365,10 +367,85 @@ func _exit_tree() -> void:
 # Only what the player aims may do that, or a stray shot of a drone drops a corner of the floor. wall: how much harder than a gun's bullet the shot is on walls.
 func hits_wall(shot: Dictionary, damage: float, dir: Vector3, chain := false, wall := 1.0) -> void:
 	holes.bullet(shot.end + dir * 0.04, Holes.bite(damage) * wall, dir)
-	if shell:
-		shell.shot(shot, {damage = damage}, dir)
+	wears(shot, {damage = damage}, dir)
 	if crane and chain:
 		crane.shot(shot.what, shot.end, damage)
+
+# --- The floor over the player, while the player climbs (issue 57) ---
+
+# Whether the next floor is in place over the player, so that things may break up there.
+func is_up() -> bool:
+	var site := Mason.site_of(next)
+	if not site or not site.solid or not site.rests:
+		return false
+	if upper.get("level") != next:
+		var around := AStarGrid2D.new()
+		around.region = Floors.area(tower_seed, wave + 1)
+		around.update()
+		upper = {level = next, map = site.map, grid = around, area = around.region, wave = wave + 1, shell = next.get_node_or_null("shell"), rig = next.get_node_or_null("rig"), crane = next.get_node_or_null("crane"), goal = null,
+			holes = Holes.new(self), clings = Clings.new(self)}
+		up_there("holes", "moves_in")
+	return true
+
+func upstairs(at: Vector3) -> bool:
+	return next != null and at.y > next.global_position.y - SLAB_H and is_up()
+
+# Everything that breaks knows only the floor that the player is on. So for one call the next floor takes the place of this floor. Nothing in that call may wait for anything.
+# part: a variable of this script, or "" for this script. Ask is_up() first.
+func up_there(part: String, what: String, args := []) -> Variant:
+	var here := {next = next}
+	for key: String in upper:
+		here[key] = get(key)
+		set(key, upper[key])
+	next = null
+	var on: Object = get(part) if part else self
+	var out: Variant = on.callv(what, args) if on else null
+	for key: String in here:
+		set(key, here[key])
+	return out
+
+# The same for what a friend broke on floor n: on this floor, on the next one, or on the next one as soon as that floor is in place.
+func on_floor(n: int, part: String, what: String, args: Array) -> void:
+	if n == wave:
+		if not part or get(part):
+			(get(part) if part else self).callv(what, args)
+	elif next and n == wave + 1:
+		if is_up():
+			up_there(part, what, args)
+		else:
+			up_due.append(on_floor.bind(n, part, what, args))
+
+func step_walls() -> void:
+	if up_due and is_up():
+		var all := up_due.duplicate()
+		up_due.clear()
+		quiet = true
+		for did: Callable in all:
+			did.call()
+		quiet = false
+	holes.step()
+	clings.step()
+
+# Something flies from here to there, and the glass in between breaks.
+func pierce(from: Vector3, to: Vector3) -> void:
+	if shell:
+		shell.pierce(from, to)
+	if next and maxf(from.y, to.y) > next.global_position.y and is_up():
+		up_there("shell", "pierce", [from, to])
+
+# The same for the ceiling.
+func burst_through(from: Vector3, to: Vector3) -> void:
+	if shell:
+		shell.burst_through(from, to)
+	if next and maxf(from.y, to.y) > next.global_position.y and is_up():
+		up_there("shell", "burst_through", [from, to])
+
+# What a shot does to a ceiling or a door where the shot ended.
+func wears(shot: Dictionary, s: Dictionary, dir: Vector3) -> void:
+	if upstairs(shot.end):
+		up_there("shell", "shot", [shot, s, dir])
+	elif shell:
+		shell.shot(shot, s, dir)
 
 # --- Level ---
 
@@ -676,8 +753,9 @@ func _physics_process(delta: float) -> void:
 	pools.step(delta)
 	bounce.step(delta)
 	mirror.step(delta)
-	holes.step()
-	clings.step()
+	step_walls()
+	if next and is_up():
+		up_there("", "step_walls")
 	blaze.step(delta)
 	if coop:
 		coop.step(delta)
@@ -1010,8 +1088,16 @@ func settle_in(floor_number: int) -> void:
 		arrival.ends()
 	pools.moves_in()
 	bounce.moves_in(floor_number)
-	holes.moves_in()
-	clings.moves_in()
+	var known: bool = upper.get("level") == level # the player has seen the floor from the stairs, and may have broken things there
+	if known:
+		holes = upper.holes
+		clings = upper.clings
+	else:
+		holes.moves_in()
+		clings.moves_in()
+	upper = {}
+	up_due.clear()
+	holes.looks()
 	blaze.moves_in()
 	horde.ends()
 	clots.moves_in()
@@ -1026,7 +1112,7 @@ func settle_in(floor_number: int) -> void:
 		rig.let_down()
 	level.remove_meta("noted")
 	var site := Mason.site_of(level)
-	if site and site.note: # what was broken when you left
+	if site and (site.note or known): # what was broken when you left, or broke while you climbed
 		for at: Vector2i in site.map:
 			if site.map[at] != map[at]:
 				map[at] = site.map[at]
@@ -1483,8 +1569,11 @@ func near(at: Vector3, reach: float, group := "enemies") -> Array:
 
 # Only hurts zombies.
 func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") -> void:
-	if shell and damage >= 50:
-		shell.shock(at, reach)
+	if damage >= 50:
+		if shell and not upstairs(at):
+			shell.shock(at, reach)
+		if next and is_up():
+			up_there("shell", "shock", [at, reach])
 	if haunt:
 		haunt.blasted(at, reach)
 	debt.blast(at, reach)

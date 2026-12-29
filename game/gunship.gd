@@ -499,9 +499,8 @@ class Rocket extends Node3D:
 			arena.rush.deafened(arena.blast.bind(at + Vector3.UP * 0.4, 4.0, int(ROCKET * arena.Enemy.toughness(arena.wave)), true, "rocket"))
 			queue_free()
 			return
-		if arena.shell:
-			arena.shell.burst_through(position, position + next)
-			arena.shell.pierce(position, position + next)
+		arena.burst_through(position, position + next)
+		arena.pierce(position, position + next)
 		position += next
 
 # --- What the Apache looks like ---

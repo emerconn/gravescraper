@@ -6,6 +6,7 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Wreck := preload("res://game/wreck.gd")
+const Shell := preload("res://game/shell.gd")
 const N := Vector3i(8, 16, 8) # blocks to a cell
 const SIZE := 0.25 # metres to a block
 const SLOTS := 254 # broken cells that the chip can look up at the same time
@@ -13,12 +14,13 @@ const ROUGH := Vector3i(4, 8, 4) # the same cell in lumps of 8 blocks, half a me
 const FALLS := 0.45 # of the lower two metres gone, and the whole cell comes down. A crate breaks when so much of the crate is gone
 const ACROSS := 16 # cells next to each other in the picture of the blocks, each 64 dots wide and 16 high
 
-static var blocks := Image.create_empty(ACROSS * 64, 256, false, Image.FORMAT_RG8) # red: gone. green: burnt (blaze.gd), up to a half while the block glows, and more than a half once the block is cold
-static var plan := Image.create_empty(64, 64, false, Image.FORMAT_R8) # for each cell 0 for nothing, 1 for a whole wall, and from 2 on where the cell's blocks are in the other picture
-static var blocks_shown: ImageTexture
-static var plan_shown: ImageTexture
+var blocks := Image.create_empty(ACROSS * 64, 256, false, Image.FORMAT_RG8) # red: gone. green: burnt (blaze.gd), up to a half while the block glows, and more than a half once the block is cold
+var plan := Image.create_empty(64, 64, false, Image.FORMAT_R8) # for each cell 0 for nothing, 1 for a whole wall, and from 2 on where the cell's blocks are in the other picture
+var blocks_shown: ImageTexture
+var plan_shown: ImageTexture
 
 var arena: Node3D
+var root: Node3D # the floor that all of this belongs to. The floor the player climbs to has a separate one of this script (up_there in arena.gd)
 var pits := 5 # cells of the floor that explosions tear out at most, on one floor
 var gone := {} # cell: a byte for each block, 1 for gone
 var slot := {} # cell: which place in the picture
@@ -35,6 +37,10 @@ var reach := {} # cell: the box around all the blocks that are gone, in blocks
 var wider := {} # cells where that box has grown since the last `shows`
 var drawn := {} # material: {copies, look, all: [transform, colour, cell]}. And under null what the player sees in all the holes
 var insides := {} # cell: which places the cell has under null
+var airy := {} # cell of a frame: 2 for each block where nothing ever was
+var full_of := {} # and how many blocks of each lump there were
+var firm := {} # cell: which lumps held on to something at the last look
+var fallen := {} # frames that came down
 var late := false # there's something new to show at the end of this frame
 var owed := 0.0 # what bullets have left over of a block. A small bullet takes a block only now and then
 var dusty := 0 # bullets that raised dust in this step, and
@@ -46,6 +52,7 @@ func _init(from: Node3D) -> void:
 
 # The player is on another floor.
 func moves_in() -> void:
+	root = arena.level
 	gone.clear()
 	slot.clear()
 	uncut.clear()
@@ -60,6 +67,10 @@ func moves_in() -> void:
 	taken.clear()
 	bodies.clear()
 	stood.clear()
+	airy.clear()
+	full_of.clear()
+	firm.clear()
+	fallen.clear()
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
 	was = Arena.Memory.unpack(site.note.get("holes", PackedByteArray())) if site else {}
@@ -68,11 +79,16 @@ func moves_in() -> void:
 	for at: Vector2i in arena.map:
 		if arena.map[at] in ["#", "c"]:
 			plan.set_pixel(posmod(at.x, 64), posmod(at.y, 64), Color8(1, 0, 0))
+	for at: Vector2i in frames():
+		plan.set_pixel(posmod(at.x, 64), posmod(at.y, 64), Color8(1, 0, 0))
 	if not blocks_shown:
 		blocks_shown = ImageTexture.create_from_image(blocks)
 		plan_shown = ImageTexture.create_from_image(plan)
-	arena.stains.looks(blocks_shown, plan_shown, arena.level.global_position.y)
 	shows()
+
+# Blood knows the holes of one floor only: of the floor that the player is on.
+func looks() -> void:
+	arena.stains.looks(blocks_shown, plan_shown, root.global_position.y)
 
 # A sawed-off hits ten times in one step, and the pictures go to the graphics chip only once.
 func shows_soon() -> void:
@@ -82,7 +98,7 @@ func shows_soon() -> void:
 
 func shows() -> void:
 	late = false
-	if not is_instance_valid(arena.level):
+	if not is_instance_valid(root):
 		return
 	for cell: Vector2i in wider:
 		cuts(cell)
@@ -92,20 +108,57 @@ func shows() -> void:
 	for mat: Arena.Paint in drawn: # lamps draw shadows again only when something has moved, and light falls through the new hole
 		puts(mat, 0)
 
+# --- What there is ---
+
+# What breaks there: "#" is a wall, "c" a crate, "D" a doorway, "W" a piece of the window frames, which stand outside of the map, and "" nothing.
+func kind(cell: Vector2i) -> String:
+	var what: String = arena.map.get(cell, " ")
+	return what if what in ["#", "c"] else "" if cell not in frames() else "D" if what == "D" else "W"
+
+func is_frame(cell: Vector2i) -> bool:
+	return kind(cell) in ["D", "W"]
+
+func frames() -> Dictionary: # shell.gd
+	return arena.level.get_meta("frames", {})
+
+static func cell_at(here: Vector3) -> Vector2i: # also outside of the map
+	return Vector2i(floori(here.x / Arena.CELL), floori(here.z / Arena.CELL))
+
+# The blocks that aren't there although nobody took the blocks: most of a frame's cell is air.
+func air(cell: Vector2i) -> PackedByteArray:
+	if cell in airy:
+		return airy[cell]
+	var all := PackedByteArray()
+	all.resize(N.x * N.y * N.z)
+	if is_frame(cell):
+		all.fill(2)
+		var corner := Vector3(cell.x, 0, cell.y) * Arena.CELL - Vector3.ONE * 0.03
+		for b: Array in boxes_of(cell):
+			var from := Vector3i(((b[0].origin - b[1] / 2 - corner) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+			var to := Vector3i(((b[0].origin + b[1] / 2 - corner - Vector3.ONE * 0.06) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+			for x in range(from.x, to.x + 1):
+				for y in range(from.y, to.y + 1):
+					for z in range(from.z, to.z + 1):
+						all[x + N.x * (y + N.y * z)] = 0
+	airy[cell] = all
+	return all
+
 # --- What a hit does ---
 
 # at: in the world. big: how far the hole reaches, in metres. The same hit takes the same blocks out on every machine.
 func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
+	if arena.upstairs(at): # the next floor, from the stairs
+		return arena.up_there("holes", "hits", [at, big, way])
 	if not is_instance_valid(arena.level):
 		return 0
 	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
-	var low: Vector2i = arena.cell_of(here - Vector3(big, 0, big))
-	var high: Vector2i = arena.cell_of(here + Vector3(big, 0, big))
+	var low := cell_at(here - Vector3(big, 0, big))
+	var high := cell_at(here + Vector3(big, 0, big))
 	var out := 0
 	for x in range(low.x, high.x + 1):
 		for z in range(low.y, high.y + 1):
 			var cell := Vector2i(x, z)
-			if arena.map.get(cell) in ["#", "c"]:
+			if kind(cell):
 				var took := carves(cell, here, big)
 				out += took
 				if took: # an explosion throws every wall away from the middle of the explosion
@@ -116,6 +169,8 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 
 # A bullet takes the blocks nearest to the place that the bullet hit, so many and no more. A bullet that meets a lump without a front half still finds a block that way.
 func picks(at: Vector3, most: int, way := Vector3.ZERO) -> int:
+	if arena.upstairs(at): # the next floor, from the stairs
+		return arena.up_there("holes", "picks", [at, most, way])
 	if not is_instance_valid(arena.level):
 		return 0
 	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
@@ -124,11 +179,11 @@ func picks(at: Vector3, most: int, way := Vector3.ZERO) -> int:
 	for far: float in [0.32, 0.65]: # mostly there are enough blocks close by
 		cells.clear()
 		found.clear()
-		var low: Vector2i = arena.cell_of(here - Vector3(far, 0, far))
-		var high: Vector2i = arena.cell_of(here + Vector3(far, 0, far))
+		var low := cell_at(here - Vector3(far, 0, far))
+		var high := cell_at(here + Vector3(far, 0, far))
 		for x in range(low.x, high.x + 1):
 			for z in range(low.y, high.y + 1):
-				if arena.map.get(Vector2i(x, z)) in ["#", "c"]:
+				if kind(Vector2i(x, z)):
 					cells.append(Vector2i(x, z))
 					lists(cells, here, far, found)
 		if found.size() >= most:
@@ -154,12 +209,12 @@ func lists(cells: Array[Vector2i], here: Vector3, far: float, found: PackedVecto
 	var from := Vector3i(((here - corner - Vector3.ONE * far) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
 	var to := Vector3i(((here - corner + Vector3.ONE * far) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
 	var high := top(cell)
-	var been: PackedByteArray = gone.get(cell, PackedByteArray())
+	var been: PackedByteArray = gone.get(cell, air(cell))
 	for x in range(from.x, to.x + 1):
 		for y in range(from.y, to.y + 1):
 			for z in range(from.z, to.z + 1):
 				var i := x + N.x * (y + N.y * z)
-				if y * SIZE >= high or been and been[i]:
+				if y * SIZE >= high or been[i]:
 					continue
 				var off := (corner + (Vector3(x, y, z) + Vector3.ONE / 2) * SIZE).distance_to(here)
 				if off < far + SIZE / 2:
@@ -173,6 +228,7 @@ func carves(cell: Vector2i, here: Vector3, big: float) -> int:
 	var corner: Vector3 = Vector3(cell.x, 0, cell.y) * Arena.CELL
 	var from := Vector3i(((here - corner - Vector3.ONE * big * 1.2) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
 	var to := Vector3i(((here - corner + Vector3.ONE * big * 1.2) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+	var been: PackedByteArray = gone.get(cell, air(cell))
 	var out := 0
 	for x in range(from.x, to.x + 1):
 		for y in range(from.y, to.y + 1):
@@ -184,12 +240,12 @@ func carves(cell: Vector2i, here: Vector3, big: float) -> int:
 				if y * SIZE >= top(cell):
 					continue
 				var i := x + N.x * (y + N.y * z)
-				if cell not in gone:
-					if not opens(cell):
-						return 0
-				if not gone[cell][i]:
-					breaks_out(cell, i)
-					out += 1
+				if been[i]:
+					continue
+				if cell not in gone and not opens(cell):
+					return 0
+				breaks_out(cell, i)
+				out += 1
 	return out
 
 func breaks_out(cell: Vector2i, i: int) -> void:
@@ -206,25 +262,27 @@ func takes(cell: Vector2i, i: int) -> void:
 		wider[cell] = true
 
 func boxes_of(cell: Vector2i) -> Array:
-	return arena.level.get_meta("walls" if arena.map[cell] == "#" else "crates", {}).get(cell, [])
+	return arena.level.get_meta({"#": "walls", "c": "crates"}.get(arena.map.get(cell), "frames"), {}).get(cell, [])
 
 # Whether the block of that cell nearest to this place is gone.
 func is_gone(cell: Vector2i, at: Vector3) -> bool:
 	if cell not in gone:
 		return false
-	var block := Vector3i(((at - Vector3(cell.x * Arena.CELL, arena.level.global_position.y, cell.y * Arena.CELL)) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
-	return gone[cell][block.x + N.x * (block.y + N.y * block.z)] == 1
+	return gone[cell][number_of(cell, at - Vector3.UP * arena.level.global_position.y)] == 1
+
+# Which of the cell's blocks is nearest to there, over the floor.
+static func number_of(cell: Vector2i, here: Vector3) -> int:
+	var block := Vector3i(((here - Vector3(cell.x, 0, cell.y) * Arena.CELL) / SIZE).floor()).clamp(Vector3i.ZERO, N - Vector3i.ONE)
+	return block.x + N.x * (block.y + N.y * block.z)
 
 func top(cell: Vector2i) -> float:
-	return Arena.WALL_H if arena.map[cell] == "#" else Arena.CRATE_H
+	return Arena.CRATE_H if arena.map.get(cell) == "c" else Arena.WALL_H
 
 # The first hit.
 func opens(cell: Vector2i) -> bool:
 	if slot.size() >= SLOTS or not arena.level.has_meta("walls"):
 		return false
-	var all := PackedByteArray()
-	all.resize(N.x * N.y * N.z)
-	gone[cell] = all
+	gone[cell] = air(cell).duplicate()
 	lumps[cell] = whole(cell).duplicate()
 	slot[cell] = slot.size()
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(slot[cell] + 2, 0, 0))
@@ -264,7 +322,7 @@ func hold() -> Node3D:
 	if not holder:
 		holder = Node3D.new()
 		holder.name = "holed"
-		arena.level.add_child(holder)
+		root.add_child(holder)
 	return holder
 
 func draws(mat: Arena.Paint, box: Array) -> void:
@@ -279,7 +337,7 @@ func draws(mat: Arena.Paint, box: Array) -> void:
 		var look := mat.holed() if mat else Arena.Paint.hollow()
 		look.set_shader_parameter("gone", blocks_shown)
 		look.set_shader_parameter("slots", plan_shown)
-		look.set_shader_parameter("ground", arena.level.global_position.y)
+		look.set_shader_parameter("ground", root.global_position.y)
 		drawn[mat] = {copies = copies, look = look, all = []}
 		hold().add_child(Arena.drawn(copies, look))
 	var d: Dictionary = drawn[mat]
@@ -338,6 +396,16 @@ func in_lump(cell: Vector2i, i: int) -> int:
 # All lumps of a whole wall or a whole crate.
 static var wholes := {}
 func whole(cell: Vector2i) -> PackedByteArray:
+	if cell in full_of:
+		return full_of[cell]
+	if is_frame(cell):
+		var some := PackedByteArray()
+		some.resize(ROUGH.x * ROUGH.y * ROUGH.z)
+		var none := air(cell)
+		for i in none.size():
+			some[lump_of(Vector3i(i % N.x, i / N.x % N.y, i / (N.x * N.y)))] += int(none[i] == 0)
+		full_of[cell] = some
+		return some
 	var high := top(cell)
 	if high not in wholes:
 		var all := PackedByteArray()
@@ -350,6 +418,8 @@ func whole(cell: Vector2i) -> PackedByteArray:
 # For each lump: the lumps beside, and which sides of the cell the lump is at (1 left, 2 right, 4 up on the map, 8 down on the map, 16 on the floor).
 static var beside: Array[PackedInt32Array] = []
 static var sides := PackedInt32Array()
+const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN] # in this order
+const ACROSS_TO := [3, -3, 96, -96] # from a lump at that side to the lump beside, in the next cell
 static func learns() -> void:
 	for i in ROUGH.x * ROUGH.y * ROUGH.z:
 		var at := Vector3i(i % ROUGH.x, i / ROUGH.x % ROUGH.y, i / (ROUGH.x * ROUGH.y))
@@ -373,11 +443,21 @@ func step() -> void:
 	var cell: Vector2i = unsettled.keys()[0]
 	var way: Vector3 = unsettled[cell] if unsettled[cell] else Vector3.UP * 0.2 # fire pushes nowhere, and no way at all means long ago
 	unsettled.erase(cell)
-	if arena.map.get(cell) not in ["#", "c"]:
+	var what := kind(cell)
+	if not what or cell not in lumps and not opens(cell):
 		return
-	if drops(cell, way):
+	var fell := drops(cell, way)
+	if fell:
 		shows()
 	arena.clings.lets_go(cell, way, false)
+	if what in ["D", "W"]:
+		if what == "D" and share(cell, 0, 24) < 0.7: # the door hangs on the posts
+			arena.shell.break_door(cell, way, false)
+		if share(cell, 24 if what == "D" else 0, 32) > 1 - FALLS and (what == "W" or rests_on_both(cell)):
+			solid(cell)
+		else:
+			falls(cell, way)
+		return
 	var low := 0
 	var most := 0
 	var left: PackedByteArray = lumps[cell]
@@ -393,6 +473,24 @@ func step() -> void:
 	else:
 		solid(cell)
 		bores(cell)
+
+# How much of a frame is left, from one lump to another: in a doorway the lintel begins at lump 24, and the thin posts are below.
+func share(cell: Vector2i, from: int, to: int) -> float:
+	var left := 0
+	var most := 0
+	for i in 64:
+		if i & 31 >= from and i & 31 < to:
+			left += lumps[cell][i]
+			most += whole(cell)[i]
+	return left / maxf(most, 1)
+
+# A lintel over a door lies on both walls. Held by one wall alone the lintel would stick out into the air.
+func rests_on_both(cell: Vector2i) -> bool:
+	var sides_ := 0
+	for k in 4:
+		var by := leans(cell, SIDES[k], "D")
+		sides_ += int(by and range(64).any(func(i: int) -> bool: return i & 31 >= 24 and sides[i] >> k & 1 and lumps[cell][i] and by[0][i + ACROSS_TO[k]]))
+	return sides_ > 1
 
 # Is there a way through for an enemy on both hands (burrow.gd)?
 func bores(cell: Vector2i) -> void:
@@ -414,24 +512,36 @@ func bores(cell: Vector2i) -> void:
 					tunnels[cell] = [axis, across, up]
 					return
 
-# Lumps that are cut off from the floor and from the walls beside the cell. True if there were any.
+# Lumps that hold on to nothing. A wall stands on the floor, and any lump holds on to the lumps beside, above and below, also in the walls next to the cell. True if any lump fell.
+# In a frame nothing hangs: a doorway holds on to the walls on both sides (`rests_on_both`), and a window's posts stand on the parapet and carry the lintel. A piece of lintel without a post
+# holds on to the pieces beside. So a lintel falls when nothing is left underneath (issue 61).
 func drops(cell: Vector2i, way: Vector3) -> bool:
 	if beside.is_empty():
 		learns()
 	var left: PackedByteArray = lumps[cell]
-	var held := 16 | int(leans(cell + Vector2i.LEFT)) | int(leans(cell + Vector2i.RIGHT)) << 1 | int(leans(cell + Vector2i.UP)) << 2 | int(leans(cell + Vector2i.DOWN)) << 3
+	var full_ := whole(cell)
+	var what := kind(cell)
+	var frame := what in ["D", "W"]
+	var by := SIDES.map(func(to: Vector2i) -> Array: return leans(cell, to, what))
 	var holds := PackedByteArray()
 	holds.resize(left.size())
 	var queue := PackedInt32Array()
 	for i in left.size():
-		if left[i] > 2 and sides[i] & held:
+		if left[i] * 4 <= full_[i] or not full_[i]:
+			continue
+		var held := sides[i] & 16 > 0 and what != "D" or what == "W" and is_foot(full_, i)
+		for k in 4:
+			if not held and sides[i] >> k & 1 and by[k]:
+				var other: int = i + ACROSS_TO[k]
+				held = by[k][0][other] * 4 > by[k][1][other]
+		if held:
 			holds[i] = 1
 			queue.append(i)
 	while queue:
 		var at := queue[-1]
 		queue.resize(queue.size() - 1)
 		for next in beside[at]:
-			if not holds[next] and left[next] > 2:
+			if not holds[next] and left[next] * 4 > full_[next] and not (frame and next == at - ROUGH.x):
 				holds[next] = 1
 				queue.append(next)
 	var fell := 0
@@ -442,15 +552,39 @@ func drops(cell: Vector2i, way: Vector3) -> bool:
 		lumps[cell][i] = 0
 		for k in 8:
 			var block := at * 2 + Vector3i(k & 1, k >> 1 & 1, k >> 2)
-			takes(cell, block.x + N.x * (block.y + N.y * block.z))
+			var b := block.x + N.x * (block.y + N.y * block.z)
+			if not gone[cell][b]:
+				takes(cell, b)
 		if fell < 5:
 			lump(cell, (Vector3(at) + Vector3.ONE / 2) * 0.5, 0.42, way)
 		fell += 1
+	if holds != firm.get(cell, PackedByteArray()):
+		if cell in firm or holds.count(1) < full_.size() - full_.count(0):
+			stirs(cell, way)
+		firm[cell] = holds
 	return fell > 0
 
-# A wall that something can hang on.
-func leans(cell: Vector2i) -> bool:
-	return arena.map.get(cell) == "#" and (cell not in lumps or lumps[cell].count(0) < 60)
+# What held on to that cell has to be looked at again.
+func stirs(cell: Vector2i, way: Vector3) -> void:
+	for to in SIDES:
+		if cell + to in lumps and kind(cell + to) == "#" or is_frame(cell + to):
+			unsettled.get_or_add(cell + to, way)
+
+# Where a window's post begins, on the parapet.
+static func is_foot(full_: PackedByteArray, i: int) -> bool:
+	return i / ROUGH.x % ROUGH.y == 2 and full_[i] > 0 and not full_[i - ROUGH.x]
+
+func has_foot(cell: Vector2i) -> bool:
+	var full_ := whole(cell)
+	return range(full_.size()).any(func(i: int) -> bool: return full_[i] > 0 and (is_foot(full_, i) or i / ROUGH.x % ROUGH.y == 0))
+
+# What the cell can hold on to there: [the lumps of the cell beside, and how many blocks each lump had], or nothing.
+func leans(cell: Vector2i, to: Vector2i, what: String) -> Array:
+	var other := cell + to
+	var there := kind(other)
+	if there == "#" or there == "W" and what == "W" and not has_foot(cell) and has_foot(other):
+		return [lumps.get(other, whole(other)), whole(other)]
+	return []
 
 static func index(at: Vector3i) -> int:
 	return at.x + ROUGH.x * (at.y + ROUGH.y * at.z)
@@ -460,9 +594,10 @@ func solid(cell: Vector2i) -> void:
 	var there := PackedByteArray()
 	var left: PackedByteArray = lumps[cell]
 	var most := whole(cell)
+	var frame := is_frame(cell)
 	there.resize(left.size())
 	for i in there.size():
-		there[i] = int(left[i] * 2 >= maxi(most[i], 1))
+		there[i] = int(left[i] * 2 >= maxi(most[i], 1) or frame and left[i] * 4 > most[i]) # a post is thin, so a lump of a post is solid as long as the lump holds anything up (`drops`)
 	if cell in stood and stood[cell] == there or cell not in stood and there.count(1) == most.size() - most.count(0): # most shots take some blocks, but not half a lump
 		return
 	stood[cell] = there.duplicate()
@@ -479,11 +614,19 @@ func solid(cell: Vector2i) -> void:
 						big[axis] += 1
 				for k in big.x * big.y * big.z:
 					there[index(Vector3i(x, y, z) + Vector3i(k % big.x, k / big.x % big.y, k / (big.x * big.y)))] = 0
-				var shape := CollisionShape3D.new()
-				shape.shape = BoxShape3D.new()
-				shape.shape.size = Vector3(big.x * 0.5, minf(big.y * 0.5, top(cell) - y * 0.5), big.z * 0.5)
-				shape.position = Vector3(cell.x, 0, cell.y) * Arena.CELL + Vector3(x, y, z) * 0.5 + shape.shape.size / 2
-				out.append(shape)
+				var room := AABB(Vector3(cell.x, 0, cell.y) * Arena.CELL + Vector3(x, y, z) * 0.5, Vector3(big.x * 0.5, minf(big.y * 0.5, top(cell) - y * 0.5), big.z * 0.5))
+				if frame: # a post is thinner than a lump
+					room.size.y += Shell.THICK * float(y + big.y == ROUGH.y) # and a lintel ends a little over the cell
+					for b: Array in boxes_of(cell).filter(Shell.is_thick):
+						out.append(room.intersection(AABB(b[0].origin - b[1] / 2, b[1])))
+				else:
+					out.append(room)
+	out = out.filter(func(room: AABB) -> bool: return room.size[room.size.min_axis_index()] > 0.02).map(func(room: AABB) -> CollisionShape3D:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = room.size
+		shape.position = room.get_center()
+		return shape)
 	stands(cell, out)
 
 func stands(cell: Vector2i, all: Array) -> void:
@@ -493,7 +636,7 @@ func stands(cell: Vector2i, all: Array) -> void:
 	body.collision_layer = Arena.WORLD
 	for s: CollisionShape3D in all:
 		body.add_child(s)
-	hold().add_child(body)
+	(hold() if not is_frame(cell) else arena.level).add_child(body) # flying blood knows the blocks of walls and crates, and of anything else only what is solid (clots.gd)
 	bodies[cell] = body
 	shapes[cell] = all
 
@@ -519,6 +662,9 @@ static func is_wall(s: CollisionShape3D) -> bool:
 func parts(cell: Vector2i) -> void:
 	if cell in bodies:
 		return
+	if is_frame(cell):
+		bodies[cell] = arena.level.get_meta("frame_bodies")[cell]
+		return
 	var high := Arena.CRATE_H if arena.map[cell] == "c" else Arena.WALL_H
 	for s: CollisionShape3D in arena.level.get_node("solid%d" % Arena.WORLD).get_children():
 		if s.disabled or not s.shape is BoxShape3D or not is_equal_approx(s.shape.size.y, high) or not is_equal_approx(s.position.y, high / 2):
@@ -539,33 +685,48 @@ func parts(cell: Vector2i) -> void:
 
 # --- A wall comes down ---
 
-# Not beside the stairs and not behind a shop: nobody may be cut off, and nothing may hang in the air.
+# Not beside the stairs and not behind a shop: nobody may be cut off, and nothing may hang in the air. A frame may always fall: no way depends on a frame.
 func may_fall(cell: Vector2i) -> bool:
-	return not Arena.Floors.near_stairs(cell) and not Arena.Floors.WAYS.any(func(way: Vector2i) -> bool: return cell + way in arena.level.get_meta("taken", {}))
+	return is_frame(cell) or not Arena.Floors.near_stairs(cell) and not Arena.Floors.WAYS.any(func(way: Vector2i) -> bool: return cell + way in arena.level.get_meta("taken", {}))
+
+# A friend says so, unless the same hits have done the same here already.
+func falls_too(cell: Vector2i, way: Vector3) -> void:
+	if kind(cell) not in ["", "c"]:
+		falls(cell, way)
 
 func falls(cell: Vector2i, way: Vector3) -> void:
 	if arena.coop and not arena.quiet:
 		arena.coop.net.tell("fell", [arena.wave, cell, way])
 	var boxes := boxes_of(cell)
-	arena.map[cell] = "."
-	arena.grid.set_point_solid(cell, false)
-	if arena.rig:
-		arena.rig.open(cell)
+	var what := kind(cell)
 	if cell not in slot: # the wall came down in one go
-		arena.map[cell] = "#"
 		opens(cell)
+	if what != "W":
 		arena.map[cell] = "."
+		arena.grid.set_point_solid(cell, false)
+		if arena.rig:
+			arena.rig.open(cell)
 	tunnels.erase(cell)
 	clears(cell, way)
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
 	var ground: float = arena.level.global_position.y
 	boxes.map(hides)
-	arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
+	if what != "#":
+		frames().erase(cell)
+		fallen[cell] = true
+		arena.shell.loses(cell, way)
+	if what != "W": # there's no floor under a window
+		arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
 	if not way: # the wall came down long ago
 		return
+	var around := AABB(middle + Vector3(-1, 0, -1), Vector3(2, Arena.WALL_H, 2))
+	if what != "#":
+		around = boxes.map(func(b: Array) -> AABB: return AABB(b[0].origin - b[1] / 2, b[1])).reduce(func(all: AABB, b: AABB) -> AABB: return all.merge(b))
+		boxes = chunks(boxes)
 	arena.breaks.crumble(boxes, middle + Vector3.UP, way, ground, arena.blaze.dark(cell))
 	arena.play("splinter", middle + Vector3.UP * (ground + 1))
-	arena.breaks.let_fall(AABB(middle + Vector3(-1, ground, -1), Vector3(2, Arena.WALL_H, 2)), way)
+	around.position.y += ground
+	arena.breaks.let_fall(around, way)
 	for k in 3:
 		var dust = arena.burst(middle + Vector3.UP * (ground + 0.6 + k), Color("6a645a"), 16, 0.5)
 		dust.smoke = true
@@ -573,15 +734,27 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		dust.slowest = 0.5
 		dust.fastest = 3.5
 		dust.damping = 2.5
-	for to: Vector2i in Arena.Floors.WAYS: # what hung on this cell may fall as well
-		if cell + to in lumps and arena.map.get(cell + to) == "#":
-			unsettled[cell + to] = way
+	stirs(cell, way) # what hung on this cell may fall as well
+
+# A lintel breaks in the middle, and a post too.
+static func chunks(boxes: Array) -> Array:
+	var out := []
+	for b: Array in boxes:
+		var long: int = b[1].max_axis_index()
+		var many := maxi(roundi(b[1][long] / 0.7), 1)
+		for k in many:
+			var part := [b[0], b[1], b[2]]
+			part[1][long] /= many
+			part[0] = b[0].translated(Vector3.ZERO)
+			part[0].origin[long] += (k + 0.5 - many / 2.0) * part[1][long]
+			out.append(part)
+	return out
 
 # Nothing is left of that cell.
 func clears(cell: Vector2i, way := Vector3.UP) -> void:
 	arena.clings.lets_go(cell, way)
 	arena.bounce.due = 0.0 # the lamps behind light the room at once
-	if arena.map[cell] != "c":
+	if arena.map.get(cell) != "c":
 		parts(cell)
 	if cell in bodies:
 		bodies[cell].queue_free()
@@ -613,6 +786,9 @@ func lump(cell: Vector2i, at: Vector3, big: float, way: Vector3) -> void:
 
 # Something heavy meets a wall or a crate: a fist, a body, a slug of lightning. big: how far the hole reaches.
 func shot(at: Vector3, big: float, way: Vector3) -> void:
+	if arena.upstairs(at): # the next floor, from the stairs
+		arena.up_there("holes", "shot", [at, big, way])
+		return
 	arena.blaze.knocks(at)
 	if hits(at, big, way) and arena.coop and not arena.quiet:
 		arena.coop.net.tell("hole", [arena.wave, at, big, way, 0])
@@ -623,9 +799,13 @@ static func bite(damage: float) -> float:
 
 # A bullet meets a wall or a crate, and takes so many blocks. Every bullet raises dust and chips, also a bullet that leaves all blocks in place.
 func bullet(at: Vector3, much: float, way: Vector3) -> void:
+	if arena.upstairs(at): # the next floor, from the stairs
+		arena.up_there("holes", "bullet", [at, much, way])
+		return
 	arena.blaze.knocks(at)
-	var cell: Vector2i = arena.cell_of(at)
-	if arena.map.get(cell) not in ["#", "c"]:
+	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
+	var cell := cell_at(here)
+	if not kind(cell) or is_frame(cell) and air(cell)[number_of(cell, here)]: # the leaf of the door, or the parapet
 		return
 	owed += much
 	var most := int(owed)
@@ -665,6 +845,9 @@ func chips(cell: Vector2i, at: Vector3, way: Vector3, out: int) -> void:
 
 # An explosion on the floor tears a cell of the floor out, if nobody needs that cell (wreck.gd).
 func tears(at: Vector3, reach: float) -> void:
+	if arena.upstairs(at): # the next floor, from the stairs
+		arena.up_there("holes", "tears", [at, reach])
+		return
 	if reach < 3.5 or arena.quiet or arena.boss_due or arena.crane or at.y - arena.level.global_position.y > 1.6 or arena.is_dark():
 		return
 	var cell: Vector2i = arena.cell_of(at)
@@ -674,6 +857,9 @@ func tears(at: Vector3, reach: float) -> void:
 			arena.coop.net.tell("torn", [arena.wave, at])
 
 func pit(at: Vector3) -> void:
+	if arena.upstairs(at): # the next floor, from the stairs
+		arena.up_there("holes", "pit", [at])
+		return
 	var stone: Node3D = Wreck.hole(arena, at)
 	if stone:
 		var down: Tween = stone.create_tween()
@@ -684,17 +870,17 @@ func pit(at: Vector3) -> void:
 
 # Everything that is gone, small enough to send and to keep.
 func about() -> PackedByteArray:
-	var all := {fell = [], gone = {}}
+	var all := {fell = fallen.keys(), gone = {}}
 	var whole: Dictionary = Arena.Floors.generate(arena.tower_seed, maxi(arena.wave, 1))
 	for cell: Vector2i in whole:
 		if whole[cell] == "#" and arena.map.get(cell) != "#":
 			all.fell.append(cell)
 	for cell: Vector2i in gone:
-		if arena.map.get(cell) in ["#", "c"]:
+		if kind(cell):
 			var bits := PackedByteArray()
 			bits.resize(gone[cell].size() / 8)
 			for i in gone[cell].size():
-				if gone[cell][i]:
+				if gone[cell][i] == 1:
 					bits[i >> 3] |= 1 << (i & 7)
 			all.gone[cell] = bits
 	return Arena.Memory.pack(all) if all.fell or all.gone else PackedByteArray()
@@ -706,11 +892,11 @@ func recalls(all: Dictionary) -> void:
 	var quiet: bool = arena.quiet
 	arena.quiet = true
 	for cell: Variant in all.fell:
-		if cell is Vector2i and arena.map.get(cell) == "#":
-			falls(cell, Vector3.ZERO)
+		if cell is Vector2i:
+			falls_too(cell, Vector3.ZERO)
 	for cell: Variant in all.gone:
 		var bits: Variant = all.gone[cell]
-		if not cell is Vector2i or arena.map.get(cell) not in ["#", "c"] or not bits is PackedByteArray or bits.size() != N.x * N.y * N.z / 8 or cell not in gone and not opens(cell):
+		if not cell is Vector2i or not kind(cell) or not bits is PackedByteArray or bits.size() != N.x * N.y * N.z / 8 or cell not in gone and not opens(cell):
 			continue
 		for i in N.x * N.y * N.z:
 			if bits[i >> 3] >> (i & 7) & 1 and not gone[cell][i]:

@@ -121,7 +121,7 @@ func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, 
 		if lamps.any(func(l: Vector3) -> bool: return l.distance_to(at) < 9):
 			continue
 		if inside:
-			Arena.box(root, at + Vector3.UP * (Arena.WALL_H + Shell.THICK - 0.5) / 2, Vector3(1.2, Arena.WALL_H + Shell.THICK + 0.5, 1.2), rock)
+			inside.frame(at + Vector3.UP * (Arena.WALL_H + Shell.THICK - 0.5) / 2, Vector3(1.2, Arena.WALL_H + Shell.THICK + 0.5, 1.2), rock)
 			continue
 		Arena.box(root, at + Vector3.UP * 1.0, Vector3(1.2, 3.0, 1.2), rock)
 		var shine := Arena.mesh_box(Vector3(0.4, 0.5, 0.4), Arena.glow(Color(look.lamp), 2.6) if not arena.unlit else arena.slate, at + Vector3.UP * 2.75)

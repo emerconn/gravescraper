@@ -188,8 +188,9 @@ func gap(cell: Vector2i, at: Vector3) -> float:
 	return Vector3(maxf(absf(off.x) - 1, 0), maxf(maxf(-off.y, off.y - high), 0), maxf(absf(off.z) - 1, 0)).length()
 
 # Something hot is there: an explosion, a burning enemy, a burning arrow. odds: how likely each thing nearby is to catch.
+# Nothing burns on the next floor before the player is there.
 func heat(at: Vector3, reach: float, odds := 1.0) -> void:
-	if arena.over or arena.quiet or not is_instance_valid(arena.level) or not arena.level.has_meta("dressed") or cells.size() >= MOST:
+	if arena.over or arena.quiet or not is_instance_valid(arena.level) or arena.upper.get("level") == arena.level or not arena.level.has_meta("dressed") or cells.size() >= MOST:
 		return
 	var low: Vector2i = arena.cell_of(at - Vector3(reach, 0, reach))
 	var high: Vector2i = arena.cell_of(at + Vector3(reach, 0, reach))

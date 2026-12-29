@@ -40,13 +40,13 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **`holed`** draws the outside of the box without the blocks that are gone.
 - **`hollow`** draws what the player sees in the hole, and only where the hole is (`hollow` in `holes.gd`). The shader follows the line of sight into the box from block to block until one stands there, moves the point there (`DEPTH`, `LIGHT_VERTEX`), and draws nothing where the line comes out on the other side. So light and shadows go through holes too.
 - **Why twice**: a shader that writes `DEPTH` is worked out in full for every wall behind a wall, with all lamps, while leaving points out (`discard`) costs next to nothing.
-- **The parapet, windows, doors and railings** don't break this way yet.
+- **The parapet and railings** don't break this way yet.
 
 ## Solid
 
 - **Bullets and bodies** meet lumps of half a metre (`lumps`, `solid`), one cell in each step.
 - **Each damaged cell has a separate body** (`stands`, `parts`), because any change in the body of the whole floor makes physics put the whole floor together again. No new body when no lump changed (`stood`), or every shot costs a frame.
-- **`drops`** lets lumps fall that no longer hang on the floor or on a wall beside.
+- **`drops`** lets lumps fall that no longer hang on the floor or on the very lump beside, also in the next cell. When a cell loses hold, `stirs` has the cells beside looked at again.
 
 ## Coming down
 
@@ -55,6 +55,23 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **Floors** (`tears`, `pit`): an explosion of more than 3.5 m on the ground tears a cell out with `Wreck.hole`, five at most on a floor (`pits`), and only where the eight cells around are open floor and no player or shop is near (`can_tear` in `wreck.gd`). Never on a dark floor, on the crane or before the boss is there.
 - **What lay on a crate or stuck in a crate** comes down with `let_fall` (`breaks.gd`): stains go, bodies and arrows fall, and nailed zombies come loose unless another wall holds the nail.
 - **An explosion** (`show_blast`) only shows. Everything that should notice an explosion on every machine has a line there: holes, fire, horde, mist, wind, photographs, blood.
+
+## Doorways and windows (issue 61)
+
+- **A frame is made of cells like a wall** (`frames` and `put_frames` in `shell.gd`). `kind` says what a cell is: `#` wall, `c` crate, `D` doorway, `W` window frame. Window frames stand outside of the map, so ask `kind` and `cell_at`, never `arena.map` and `arena.cell_of`, which pulls every place back into the map.
+- **Most of such a cell is air** (`air`): `gone` has a 2 there, and 1 only for what was taken.
+- **In a frame nothing hangs**: a doorway holds on to the walls on both sides and falls with the first of the two, a window's posts stand on the parapet and carry the lintel, and a piece of lintel without a post holds on to the pieces beside. With the rule for walls a lintel stayed in the air over nothing.
+- **What goes along** (`loses` in `shell.gd`): the leaves of the door, and the glass beside. The door also bursts when a third of the posts is gone.
+- **Sizes end at whole blocks** (`HEAD`, `DOOR`), or a strip as thin as paper stays in the air. The thin trim of a door is never solid, or the way through gets narrower.
+- **A frame may always fall**: no way depends on a frame, and the fence outside of the windows stays.
+
+## The next floor, from the stairs (issue 57)
+
+- **Everything that breaks knows only the player's floor** (`arena.level`, `map`, `shell`, `holes`, `clings`). So for one call the next floor takes the place of this floor: `up_there` in `arena.gd`. Nothing in such a call may wait for anything, and what runs later (`shows`) goes by the `root` of the holes.
+- **Each floor has separate holes** (`upper` in `arena.gd`), and `settle_in` hands the holes over when the player arrives.
+- **Who decides**: `hits`, `picks`, `bullet`, `shot`, `tears` and `pit` ask `upstairs(where)`. For glass, ceilings and doors call `arena.pierce`, `arena.burst_through` and `arena.wears`, never `arena.shell` alone, because the shell is null in the open while the next floor may have windows.
+- **Friends**: messages carry the number of the floor, and `on_floor` keeps what a friend broke until the next floor is in place here, too.
+- **Fire** waits until the player is there (`heat` in `blaze.gd`).
 
 ## What goes with a wall (clings.gd; issues 60, 63 and 64)
 

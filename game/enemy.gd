@@ -1682,10 +1682,10 @@ func tumble(delta: float) -> void:
 		Ragdoll.recovers_fully(self)
 		goes_under(arena.ways.way_back())
 		return
-	if arena.shell and torso.linear_velocity.length() > 4:
-		arena.shell.pierce(torso.position, torso.position + torso.linear_velocity * delta * 3)
+	if (arena.shell or arena.next) and torso.linear_velocity.length() > 4:
+		arena.pierce(torso.position, torso.position + torso.linear_velocity * delta * 3)
 		if goals: # thrown over the walls
-			arena.shell.burst_through(torso.position, torso.position + torso.linear_velocity * delta)
+			arena.burst_through(torso.position, torso.position + torso.linear_velocity * delta)
 	bowls -= delta
 	if held <= 0 and torso.linear_velocity.length() > 6 and (ram or bowls > 0 or thrown and arena.has("dominoes")):
 		Ragdoll.run_over(self, position, 1.5 if ram else 1.9, torso.linear_velocity.normalized())

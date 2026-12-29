@@ -1,13 +1,15 @@
 extends "res://test/test_fps.gd"
 # "holes": walls that break block by block (holes.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_holes.gd -- holes
+# "doorways": doorways and window frames break like walls, and a lintel with nothing left underneath falls.
+# "upstairs": the next floor breaks from the stairs, and stays broken when the player arrives.
 # "-- table" is no suite: how much every gun takes out of a wall, for each shot and until the wall comes down. Look at the table after changing a gun.
 
 const Floors := preload("res://game/floors.gd")
 const Wreck := preload("res://game/wreck.gd")
 
 func _initialize() -> void:
-	await call("table" if "table" in OS.get_cmdline_user_args() else "holes")
+	await call(["holes", "table", "doorways", "upstairs"].filter(func(what: String) -> bool: return what in OS.get_cmdline_user_args())[0])
 	finish()
 
 # Not every floor has walls that stand free, or crates: the first tower that has both.
@@ -230,6 +232,253 @@ func comes(a, kind: String, at: Vector3):
 	var e = dummy(a, at, kind)
 	e.speed = e.KINDS[kind].speed
 	return e
+
+# --- Doorways and windows ---
+
+func doorways() -> void:
+	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.tower_seed = 861501
+	root.add_child(a)
+	while not a.loaded:
+		await process_frame
+	a.player.god = true
+	a.need_mouse = false
+	a.timer = INF
+	a.go_to_floor(4)
+	await frames(240)
+	clear(a)
+	var h = a.holes
+	var up: float = a.level.global_position.y
+	var W: int = a.WORLD
+	var kinds: Array = h.frames().keys().map(h.kind)
+	check(kinds.count("D") == a.shell.doors.size() and kinds.count("W") > 20 and a.shell.doors.size() >= 3, "the floor has door frames and window frames (%d and %d)" % [kinds.count("D"), kinds.count("W")])
+	# Bullets chip the lintel, and nothing else happens
+	var doors: Array = a.shell.doors.keys().filter(func(c: Vector2i) -> bool: return [1, -1].all(func(k: int) -> bool: return h.may_fall(beside(a, c, k))))
+	var c: Vector2i = doors[0]
+	var d: Dictionary = a.shell.doors[c]
+	var middle: Vector3 = a.cell_center(c.x, c.y) + Vector3.UP * up
+	var out: Vector3 = d.along
+	var hit: Dictionary = a.ray(middle + out * 1.8 + Vector3.UP * 3.4, middle + Vector3.UP * 3.4, W)
+	check(hit and absf((hit.position - middle).dot(out) - 0.5) < 0.05, "a whole lintel stops a shot")
+	for k in 4:
+		h.bullet(hit.position - out * 0.04, 1.0, -out)
+	await frames(4)
+	check(c in h.gone and h.gone[c].count(1) == 4 and h.kind(c) == "D" and not d.broken, "bullets take blocks out of the lintel, and the door stands (%d)" % (h.gone[c].count(1) if c in h.gone else 0))
+	var chipped: int = h.gone[c].count(1)
+	h.bullet(middle + Vector3.UP * 1.2 + out * 0.02, 5.0, -out)
+	check(h.gone[c].count(1) == chipped, "a shot at the leaf of the door takes nothing out of the frame")
+	var post_at: Vector3 = middle + out.cross(Vector3.UP) * 0.95
+	for k in 6:
+		h.bullet(post_at + Vector3.UP * (0.6 + k * 0.4) + out * 0.5, 1.0, -out)
+	await frames(8)
+	check(h.gone[c].count(1) > chipped + 3 and not d.broken, "some bullets in a post leave the door in the frame (%d)" % (h.gone[c].count(1) - chipped))
+	check(way_through(a, middle, out), "and the way through is as wide as before")
+	# One wall beside falls, and the lintel has nothing to lie on any more
+	h.falls(beside(a, c, 1), out)
+	await frames(8)
+	check(d.broken and h.kind(c) == "" and a.map[c] == "." and a.map[beside(a, c, -1)] == "#", "when a wall beside falls the doorway falls, with the door")
+	check(a.ray(middle + out * 1.8 + Vector3.UP * 3.4, middle - out * 1.8 + Vector3.UP * 3.4, W).is_empty(), "and nothing stays in the air")
+	check(way_through(a, middle, out) and not a.grid.is_point_solid(c), "and the way is open")
+	# A lintel shot to pieces
+	c = doors[1]
+	middle = a.cell_center(c.x, c.y) + Vector3.UP * up
+	d = a.shell.doors[c]
+	a.explode(middle + Vector3.UP * 3.4, 3.0)
+	await frames(8)
+	check(h.kind(c) == "" and d.broken and a.map[c] == ".", "an explosion under the lintel takes the whole doorway")
+	# A window: the post goes, the lintel over the post goes, the glass goes, and the pieces of lintel further on stay
+	var panes: Array = a.shell.panes.filter(func(p: Dictionary) -> bool: return not p.broken and p.wide > 2.5)
+	var p: Dictionary = panes[panes.size() / 2]
+	var side: Vector3 = p.out.cross(Vector3.UP)
+	var post: Vector3 = p.at + side * (p.wide / 2 + 0.2) + Vector3.UP * up
+	var cells: Array = [-0.1, 0.1].map(func(k: float) -> Vector2i: return h.cell_at(post + side * k))
+	hit = a.ray(post - p.out * 1.5, post + p.out, W)
+	check(hit and absf((hit.position - post).dot(p.out) + 0.25) < 0.03, "a post stops a shot at the front (%s)" % [hit.get("position", post) - post])
+	h.bullet(hit.position + p.out * 0.04, 1.0, p.out)
+	await frames(4)
+	check(cells.all(func(at: Vector2i) -> bool: return h.kind(at) == "W") and not p.broken, "one bullet leaves the window standing")
+	var many := 1
+	while h.kind(cells[0]) == "W" and many < 60:
+		hit = a.ray(post - p.out * 1.5 + side * (many % 2 * 0.2 - 0.1) + Vector3.UP * (many % 4 * 0.12), post + p.out + side * (many % 2 * 0.2 - 0.1) + Vector3.UP * (many % 4 * 0.12), W)
+		if hit:
+			h.bullet(hit.position + p.out * 0.04, 1.0, p.out)
+		many += 1
+		await frames(2)
+	await frames(10)
+	check(h.kind(cells[0]) == "" and many >= 5 and p.broken, "some %d shots bring a post down, with the lintel over the post and the glass (%s)" % [many, [h.kind(cells[0]), p.broken, p.wide, cells, h.cell_at(p.at)]])
+	check(a.ray(post - p.out * 1.5 + Vector3.UP * 1.4, post + p.out * 2 + Vector3.UP * 1.4, W).is_empty() or h.kind(cells[1]) == "W", "and nothing solid stays there")
+	await stands_on_something(a, "after the post")
+	# The floor remembers, and friends who come later see the same
+	var kept: PackedByteArray = h.about()
+	var there: Array = h.frames().keys()
+	a.go_to_floor(4)
+	await frames(240)
+	h.was = a.Memory.unpack(kept)
+	await frames(6)
+	var now: Array = h.frames().keys()
+	check(there.size() == now.size() and there.all(func(at: Vector2i) -> bool: return at in now) and h.kind(c) == "" and a.map[c] == ".", "the same frames are gone on another machine, or when the player comes back (%d and %d)" % [there.size(), now.size()])
+	# Bosses tear pieces out of the parapet, and a window may not stay in the air over such a piece
+	p = a.shell.panes.filter(func(q: Dictionary) -> bool: return not q.broken and q.wide > 2.5)[0]
+	Wreck.gap(a, p.at + Vector3.UP * (up - p.at.y + 0.6), 3.0)
+	await frames(8)
+	check(p.broken and h.kind(h.cell_at(p.at)) == "", "a window falls with the parapet")
+	# Explosions all around
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	for k in 70:
+		var all: Array = h.frames().keys()
+		var at: Vector2i = all[dice.randi() % all.size()]
+		h.hits(a.cell_center(at.x, at.y) + Vector3(dice.randf_range(-1, 1), up + dice.randf_range(1.4, 3.6), dice.randf_range(-1, 1)), 1.3, Vector3.RIGHT)
+		await frames(3)
+	await frames(60)
+	check(h.frames().size() < now.size() * 0.75, "most frames can be blown away (%d of %d stand)" % [h.frames().size(), now.size()])
+	await stands_on_something(a, "after seventy explosions")
+	a.queue_free()
+	await frames(3)
+
+func beside(a, c: Vector2i, k: int) -> Vector2i:
+	var side: Vector3 = a.shell.doors[c].along.cross(Vector3.UP)
+	return c + Vector2i(roundi(side.x), roundi(side.z)) * k
+
+# Whether an enemy fits through the doorway: open once the leaves are gone, and as wide as the cell.
+func way_through(a, middle: Vector3, out: Vector3) -> bool:
+	var side := out.cross(Vector3.UP)
+	return [-0.85, 0.0, 0.85].all(func(u: float) -> bool:
+		return [0.3, 1.4, 2.6].all(func(y: float) -> bool:
+			var hit: Dictionary = a.ray(middle + out * 1.4 + side * u + Vector3.UP * y, middle - out * 1.4 + side * u + Vector3.UP * y, a.WORLD)
+			return not hit or hit.collider.has_meta("door") or hit.collider is RigidBody3D))
+
+# No lump of any frame hangs in the air: each goes down to the parapet, or on to a wall, or to a piece of lintel with a post.
+func stands_on_something(a, when: String) -> void:
+	var h = a.holes
+	var loose := []
+	for c: Vector2i in h.frames():
+		if c in h.lumps and h.drops(c, Vector3.UP):
+			loose.append(c)
+	check(loose.is_empty(), "nothing hangs in the air %s (%s)" % [when, loose])
+
+# --- The next floor, from the stairs ---
+
+func upstairs() -> void:
+	var a: Node3D = load("res://game/arena.tscn").instantiate()
+	a.tower_seed = 861501
+	root.add_child(a)
+	while not a.loaded:
+		await process_frame
+	var p = a.player
+	p.god = true
+	a.need_mouse = false
+	a.wave = 3
+	a.go_to_floor(3)
+	a.timer = INF
+	a.to_spawn = 0
+	await frames(30)
+	clear(a)
+	a.alive = 0
+	a.floor_cleared()
+	await frames(200) # the floor has come down and is dressed
+	var up: Node3D = a.next
+	var site: Node = a.Mason.site_of(up)
+	check(site.rests and up.has_meta("dressed") and a.is_up(), "floor 4 hangs over the player")
+	var h = a.holes
+	var there = a.upper.holes
+	var s = a.upper.shell
+	var y: float = up.global_position.y
+	p.guns.assign([a.Guns.make("rifle")])
+	p.loadout.equip(0)
+	await frames(3)
+	# Near the top of the stairs, with the eyes over the next floor
+	var well: Rect2 = a.stairwell(3)
+	var stand := Vector3(well.get_center().x, y - 0.4, well.get_center().y)
+	var shoots := func(at: Vector3, most: int, done: Callable) -> int:
+		for k in most:
+			p.position = stand
+			p.velocity = Vector3.ZERO
+			p.drift = Vector3.ZERO
+			p.aim = 0.0
+			aim(p, at + Vector3(randf_range(-0.1, 0.1), randf_range(-0.1, 0.1), randf_range(-0.1, 0.1)))
+			p.camera.force_update_transform()
+			p.weapon().ammo = 20
+			p.cooldown = 0
+			p.shots.shoot(p.weapon())
+			await frames(2)
+			if done.call():
+				return k + 1
+		return 0
+	var eye: Vector3 = stand + Vector3.UP * (p.camera.global_position.y - p.position.y)
+	var sees := func(at: Vector3, near: float) -> bool: # nothing in the way
+		var hit: Dictionary = a.ray(eye, at, a.WORLD)
+		return not hit or hit.position.distance_to(at) < near
+	# Any glass that the player sees
+	var panes: Array = s.panes.filter(func(q: Dictionary) -> bool: return not q.broken and sees.call(q.at + Vector3.UP * y, 0.1))
+	print("     the player sees %d of %d windows from the stairs" % [panes.size(), s.panes.size()])
+	if not panes: # doors and walls hide the windows
+		panes = [s.panes[0]]
+		eye = panes[0].at + Vector3.UP * y - panes[0].out * 3
+		a.pierce(eye, panes[0].at + Vector3.UP * y + panes[0].out)
+	else:
+		await shoots.call(panes[0].at + Vector3.UP * y, 6, func() -> bool: return panes[0].broken)
+	check(panes[0].broken, "a window of the next floor breaks from the stairs")
+	# A wall loses blocks, and falls
+	eye = stand + Vector3.UP * 1.6
+	var walls: Array = site.map.keys().filter(func(c: Vector2i) -> bool: return site.map[c] == "#" and sees.call(a.cell_center(c.x, c.y) + Vector3.UP * (y + 1.4), 1.45))
+	check(walls.size() > 2, "the player sees walls up there (%d)" % walls.size())
+	var c: Vector2i = walls[0]
+	await shoots.call(a.cell_center(c.x, c.y) + Vector3.UP * (y + 1.4), 12, func() -> bool: return there.gone.get(c, PackedByteArray()).count(1) > 6)
+	check(there.gone.get(c, PackedByteArray()).count(1) > 6 and h.gone.is_empty(), "bullets take blocks out of a wall up there, and out of no wall down here (%d)" % there.gone.get(c, PackedByteArray()).count(1))
+	var falling: Array = site.map.keys().filter(func(at: Vector2i) -> bool: return site.map[at] == "#" and at != c and a.up_there("holes", "may_fall", [at]))
+	var wall: Vector2i = falling[0]
+	a.explode(a.cell_center(wall.x, wall.y) + Vector3(0, y + 0.9, 0), 4.0)
+	a.blast(a.cell_center(wall.x, wall.y) + Vector3(0, y + 0.9, 0), 4.0, 100)
+	await frames(20)
+	check(site.map[wall] == "." and a.map.get(wall) == a.Floors.generate(a.tower_seed, 3).get(wall), "an explosion brings a wall down up there, and the map of this floor stays")
+	# A door, a crate and the ceiling
+	var door: Vector2i = s.doors.keys().filter(func(at: Vector2i) -> bool: return not s.doors[at].broken)[0]
+	var d: Dictionary = s.doors[door]
+	var from: Vector3 = d.node.global_position + Vector3.UP * 1.4 + d.along * 1.5
+	var hit: Dictionary = a.ray(from, from - d.along * 3, a.WORLD)
+	for k in 12:
+		a.hits_wall({end = hit.position, what = hit.collider, wall = true}, 60.0, -d.along)
+	check(d.broken, "shots break a door up there")
+	var crates: Array = site.map.keys().filter(func(at: Vector2i) -> bool: return site.map[at] == "c")
+	if crates:
+		for k in 9:
+			h.shot(a.cell_center(crates[0].x, crates[0].y) + Vector3(0.9 - k * 0.22, y + 0.6, 0), 0.7, Vector3.LEFT)
+			await frames(2)
+		await frames(6)
+	check(crates.is_empty() or site.map[crates[0]] == ".", "a crate falls apart up there (%d crates)" % crates.size())
+	var panel: Vector2i = s.covered.keys()[s.covered.size() / 2]
+	for k in 5:
+		a.wears({end = a.cell_center(panel.x, panel.y) + Vector3.UP * (y + a.WALL_H), what = s.roof}, {damage = 60}, Vector3.UP)
+	check(panel not in s.covered, "a panel of the ceiling comes down up there")
+	check(a.level != up and a.holes == h and a.wave == 3 and a.next == up and a.shell == a.level.get_node_or_null("shell"), "and the player is still on this floor")
+	await frames(30)
+	# The player arrives
+	var gone: PackedByteArray = there.gone[c].duplicate()
+	var many: int = there.gone.size()
+	p.position = a.by_stairs(0, 0) + Vector3.UP * (y + 0.1)
+	a.enter_next()
+	a.timer = INF
+	await frames(30)
+	clear(a)
+	check(a.holes == there and a.holes.gone.get(c) == gone and a.holes.gone.size() == many and a.upper.is_empty(), "the holes are still there when the player arrives (%d cells)" % many)
+	check(a.map[wall] == "." and not a.grid.is_point_solid(wall) and a.map[c] == "#", "the wall that fell stays down, and the way is open")
+	check((crates.is_empty() or a.map[crates[0]] == "." and not a.grid.is_point_solid(crates[0])) and d.broken and panes[0].broken and panel not in a.shell.covered, "so do the crate, the door, the window and the ceiling")
+	var before: int = a.holes.gone.values().reduce(func(all: int, one: PackedByteArray) -> int: return all + one.count(1), 0)
+	a.holes.hits(a.cell_center(c.x, c.y) + Vector3.UP * (y + 2.0) , 1.0, Vector3.RIGHT)
+	check(a.holes.gone.values().reduce(func(all: int, one: PackedByteArray) -> int: return all + one.count(1), 0) > before, "and more breaks where the player broke something before")
+	await stands_on_something(a, "after the climb")
+	# The floor after that is whole
+	a.to_spawn = 0
+	clear(a)
+	a.alive = 0
+	if a.goal:
+		a.goal.finish(true)
+	a.floor_cleared()
+	await frames(200)
+	check(a.next and a.is_up() and a.upper.holes != a.holes and a.upper.holes.gone.is_empty(), "and the floor after that has no holes")
+	a.queue_free()
+	await frames(3)
 
 # --- How long a wall stands ---
 

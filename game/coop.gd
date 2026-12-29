@@ -1199,9 +1199,12 @@ func hear_pit(v: Array) -> void:
 		arena.game.add_child(hole)
 
 func hear_shell(v: Array) -> void:
-	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]) and arena.shell and arena.shell.number == v[0]: # not one that you've left
+	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]): # not one that you've left
 		arena.quiet = true
-		arena.shell.hear(v[1], v[2], v[3].limit_length(1))
+		if arena.shell and arena.shell.number == v[0]:
+			arena.shell.hear(v[1], v[2], v[3].limit_length(1))
+		elif v[0] > arena.wave:
+			arena.on_floor(v[0], "shell", "hear", [v[1], v[2], v[3].limit_length(1)])
 		arena.quiet = false
 
 # Over the edge, and the place where the zombie comes down.
@@ -1210,18 +1213,18 @@ func hear_plunge(v: Array) -> void:
 		arena.city.street.drops(anyone(v[0]), v[1], v[2].limit_length(60), {i = v[3], at = v[4], secs = clampf(v[5], 0.1, 20)}, v[6])
 
 func hear_smash(v: Array) -> void:
-	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave: # not one on a floor that you've left
+	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]): # `on_floor` leaves out what broke on a floor that you've left
 		arena.quiet = true
-		arena.smash(v[1], v[2])
+		arena.on_floor(v[0], "", "smash", [v[1], v[2]])
 		arena.quiet = false
 
 # A friend's shot met a wall.
 func hear_hole(v: Array) -> void:
-	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3, TYPE_INT]) and v[0] == arena.wave:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3, TYPE_INT]):
 		if v[4] > 0:
-			arena.holes.picks(v[1], mini(v[4], 60), v[3].limit_length(1))
+			arena.on_floor(v[0], "holes", "picks", [v[1], mini(v[4], 60), v[3].limit_length(1)])
 		else:
-			arena.holes.hits(v[1], clampf(v[2], 0, 1.4), v[3].limit_length(1))
+			arena.on_floor(v[0], "holes", "hits", [v[1], clampf(v[2], 0, 1.4), v[3].limit_length(1)])
 
 # A friend's fire touches something.
 func hear_heat(v: Array) -> void:
@@ -1236,11 +1239,29 @@ func hear_blaze(v: Array) -> void:
 # A cell of a wall came down, or of the floor.
 func hear_fell(what: String, v: Array) -> void:
 	arena.quiet = true
-	if what == "fell" and fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]) and v[0] == arena.wave and arena.map.get(v[1]) == "#":
-		arena.holes.falls(v[1], v[2].limit_length(1))
-	elif what == "torn" and fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == arena.wave:
-		arena.holes.pit(v[1])
+	if what == "fell" and fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]):
+		arena.on_floor(v[0], "holes", "falls_too", [v[1], v[2].limit_length(1)])
+	elif what == "torn" and fits(v, [TYPE_INT, TYPE_VECTOR3]):
+		arena.on_floor(v[0], "holes", "pit", [v[1]])
 	arena.quiet = false
+
+# Everything that is broken on a floor, for a friend who comes later: [crates, holes, glass and doors]
+func wrecked() -> Array:
+	var whole := Floors.generate(arena.tower_seed, maxi(arena.wave, 1))
+	return [whole.keys().filter(func(at: Vector2i) -> bool: return whole[at] == "c" and arena.map.get(at) == "."), arena.holes.about(), arena.shell.broken() if arena.shell else []]
+
+func hear_wrecked(all: Variant) -> void:
+	if not all is Array or all.size() != 3 or not all[0] is Array or not all[1] is PackedByteArray or not all[2] is Array:
+		return
+	for at: Variant in all[0]:
+		if at is Vector2i:
+			arena.smash(at, Vector3.UP)
+	if all[1].size() in range(1, 60000):
+		arena.holes.was = arena.Memory.unpack(all[1]) # as soon as the floor is dressed
+	if arena.shell and all[2].size() == 5 and all[2].all(func(w: Variant) -> bool: return w is Array):
+		arena.quiet = true
+		arena.shell.catch_up(all[2])
+		arena.quiet = false
 
 func hear_crane(what: String, v: Array) -> void:
 	if v and v[0] is int and arena.crane and arena.crane.number == v[0]:
@@ -1983,17 +2004,12 @@ static func is_way(way: Dictionary) -> bool:
 # --- Coming in while others are playing ---
 
 func state() -> Dictionary:
-	var broken := []
-	var whole := Floors.generate(arena.tower_seed, maxi(arena.wave, 1))
-	for at: Vector2i in whole:
-		if whole[at] == "c" and arena.map.get(at) == ".":
-			broken.append(at)
 	var drops: Array = arena.carriers.list()
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
 		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else -1.0, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		rush = arena.rush.state(), above = arena.rush.above.state(),
-		broken = broken, smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), holes = arena.holes.about(), burnt = arena.blaze.about(), wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
+		wrecked = wrecked(), up_there = arena.up_there("coop", "wrecked") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), wrecks = Wreck.list(arena).slice(0, 60), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
 # How a zombie comes in, where, and which way is out (rush.gd).
 static func are_places(v: Variant) -> bool:
@@ -2001,7 +2017,7 @@ static func are_places(v: Variant) -> bool:
 
 static func is_state(s: Dictionary) -> bool:
 	return s.get("again") is int and s.get("tower") is int and s.get("wave") is int and s.get("picked") is Dictionary and s.get("to_spawn") is int and s.get("cleared") is bool and s.get("over") is bool \
-		and s.get("broken") is Array and s.get("drops") is Array and s.get("enemy_list") is Array and s.get("dead") is Array and s.get("score") is int and s.wave in range(0, 1000) and s.enemy_list.size() < 100 \
+		and s.get("wrecked") is Array and s.get("drops") is Array and s.get("enemy_list") is Array and s.get("dead") is Array and s.get("score") is int and s.wave in range(0, 1000) and s.enemy_list.size() < 100 \
 		and s.picked.keys().all(func(n: Variant) -> bool: return n is int and s.picked[n] is Dictionary and is_way(s.picked[n]))
 
 func hear_state(from: int, s: Dictionary, forced: bool) -> void:
@@ -2052,20 +2068,11 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.carriers.came = s.brought
 	arena.debt.recall(s.get("owed"))
 	arena.debt.joins(s.get("night"))
-	for at: Variant in s.broken:
-		if at is Vector2i:
-			arena.smash(at, Vector3.UP)
-	if s.get("holes") is PackedByteArray and s.holes.size() < 60000:
-		arena.holes.was = arena.Memory.unpack(s.holes) # as soon as the floor is dressed
+	hear_wrecked(s.wrecked)
 	if s.get("burnt") is Array:
 		arena.blaze.was = s.burnt
 	if s.get("wrecks") is Array and not Wreck.list(arena):
 		Wreck.again(arena, s.wrecks)
-	var walls: Variant = s.get("shell")
-	if arena.shell and walls is Array and walls.size() == 5 and walls.all(func(w: Variant) -> bool: return w is Array):
-		arena.quiet = true
-		arena.shell.catch_up(walls)
-		arena.quiet = false
 	if s.get("fell") is Array and fits(s.fell, [TYPE_INT, TYPE_FLOAT]) and s.fell[1] >= 0 and s.fell[0] in range(1, 1000):
 		arena.city.topple.begin(s.fell[0], clampf(s.fell[1], 0.1, 99))
 	if s.get("street") is Array:
@@ -2118,6 +2125,8 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 			arena.crane.down_now()
 		arena.floor_cleared()
 		arena.quiet = false
+	if arena.next and s.get("up_there"):
+		arena.on_floor(arena.wave + 1, "coop", "hear_wrecked", [s.up_there])
 	if arena.next and s.get("above") is Array:
 		arena.rush.above.joins(s.above)
 	if s.get("smashed") is Array:

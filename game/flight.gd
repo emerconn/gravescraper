@@ -488,8 +488,7 @@ func after(delta: float) -> void:
 		return
 	var speed := me.velocity
 	var to := middle()
-	if arena.shell:
-		arena.shell.pierce(to - speed * delta * 2, to + speed * delta * 3)
+	arena.pierce(to - speed * delta * 2, to + speed * delta * 3)
 	if how != "lifted" and speed.length() > 6:
 		rams()
 	if how == "":

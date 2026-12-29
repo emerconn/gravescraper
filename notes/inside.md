@@ -23,7 +23,9 @@ paths:
 
 ## Windows
 
-- **Windows are a list, not physics** (`panes`): whatever moves fast calls `pierce(from, to)` for the way travelled. `pierce` is how the player throws zombies off the tower, so any new flying thing should call `pierce`, and `burst_through` for the ceiling.
+- **Windows are a list, not physics** (`panes`): whatever moves fast calls `pierce(from, to)` for the way travelled. `pierce` is how the player throws zombies off the tower, so any new flying thing should call `arena.pierce`, and `arena.burst_through` for the ceiling: both also know the floor over the stairs.
+
+- **Frames of windows and doors** break block by block, and take glass and door along ([holes](holes.md)).
 
 ## Doors
 

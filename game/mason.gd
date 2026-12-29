@@ -336,6 +336,8 @@ class Site extends Node:
 		var posts: Array[Vector3] = []
 		if not hoisted:
 			posts = await arena.builder.add_edges(root, plan, look, inside, frame, self)
+		if inside:
+			await inside.put_frames(root, self)
 		if frame:
 			await frame.build(root, self)
 		# dress() makes the bare boxes look like something.

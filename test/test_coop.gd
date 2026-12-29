@@ -628,6 +628,44 @@ func walls() -> void:
 	check(await until(func() -> bool: return a.coop.roll.values().all(func(e) -> bool: return e.volts == null) and a.shock.held.is_empty() and not a.shock.visible, 12), "and the current lets go of the zombies")
 	await wait(2)
 
+	await breaks_upstairs()
+
+# The next floor breaks from the stairs, for both, and stays broken when both arrive.
+func breaks_upstairs() -> void:
+	if who == 0:
+		a.go_to_floor(3)
+	check(await until(func() -> bool: return a.wave == 3, 10), "both are on floor 3")
+	a.timer = INF
+	a.to_spawn = 0
+	await wait(1)
+	if who == 0:
+		a.slay_all()
+		await wait(0.3)
+		a.floor_cleared()
+	check(await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed"), 15), "the next floor hangs over both")
+	await all_at("under the next floor")
+	var up: Dictionary = a.upper
+	break_upstairs(who)
+	check(await until(func() -> bool: return up.shell.broken()[0].size() >= 2 and up.shell.broken()[2].size() >= 2 and up.holes.gone.size() >= 2, 6), "what each player breaks up there breaks for both %s" % [up.shell.broken()])
+	await wait(0.6)
+	var y: float = a.next.global_position.y
+	await compares("upstairs", broken_upstairs())
+	await all_at("broken upstairs")
+	a.player.position = a.by_stairs(who * 0.8, 1.7) + Vector3.UP * (y + 0.1)
+	check(await until(func() -> bool: return a.wave == 4, 20), "both arrive")
+	a.timer = INF
+	await wait(0.6)
+	check(a.holes == up.holes and a.holes.gone.size() >= 2, "and the holes are still there")
+	await compares("arrived", broken_on(a.holes, a.map, a.shell))
+	await all_at("arrived upstairs")
+
+# Both have written down the same.
+func compares(at: String, mine: Array) -> void:
+	FileAccess.open(notes + "/%d.saw %s" % [who, at], FileAccess.WRITE).store_string(str(mine))
+	await all_at("saw " + at)
+	var other := FileAccess.get_file_as_string(notes + "/%d.saw %s" % [1 - who, at])
+	check(other == str(mine), "%s: both see the same%s" % [at, "" if other == str(mine) else "\n     %s\n     %s" % [str(mine).left(400), other.left(400)]])
+
 # A friend with a phone is the tower, in the game of ONE: what the tower does happens to both players.
 func haunted() -> void:
 	await in_order([0, 1])
@@ -3815,6 +3853,15 @@ func amid2() -> void:
 			a.rest.find_hole(a.player.position)
 			check(a.rest.hole.is_finite(), "a grave opens for the limbs")
 			await wait(1)],
+		["holes in the next floor", 3, func() -> void:
+			a.to_spawn = 0
+			a.slay_all()
+			await wait(0.3)
+			a.floor_cleared()
+			await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed"), 12)
+			break_upstairs(0)
+			await wait(0.4)
+			check(broken_upstairs()[0].size() > 0, "the next floor has holes")]
 	])
 
 # An ordinary floor, from this one on.
@@ -3863,6 +3910,8 @@ func friends_join(scenes: Array) -> void:
 		if who == 0:
 			a.timer = maxf(a.timer, 9.0)
 		await wait(0.9)
+		if name == "holes in the next floor":
+			check(await until(func() -> bool: return a.next and a.is_up() and a.next.has_meta("dressed") and a.up_due.is_empty() and a.upper.holes.was.is_empty(), 12), "the next floor is there")
 		if name == "the first breath": # the clock of the first breath has been stopped, so the lamps of ONE are all out by now, and the lamps of TWO still go out one after another
 			await until(func() -> bool: return a.rush.lamps.all(func(l: Dictionary) -> bool: return l.turns == INF), 6)
 		await all_at("in " + name)
@@ -3901,6 +3950,31 @@ func friends_join(scenes: Array) -> void:
 			Coop.Net.leave()
 			await wait(0.3)
 
+# One wall with holes, one wall down, a window, a door, a panel and a crate of the next floor, and with another number others.
+func break_upstairs(k: int) -> void:
+	var up: Dictionary = a.upper
+	var y: float = a.next.global_position.y
+	var walls: Array = up.map.keys().filter(func(c: Vector2i) -> bool: return up.map[c] == "#" and a.up_there("holes", "may_fall", [c]))
+	a.holes.shot(a.cell_center(walls[k].x, walls[k].y) + Vector3(1, y + 1.2, 0), 0.6, Vector3.LEFT)
+	a.up_there("holes", "falls", [walls[-1 - k], Vector3.LEFT])
+	var crates: Array = up.map.keys().filter(func(c: Vector2i) -> bool: return up.map[c] == "c")
+	if crates.size() > k:
+		a.up_there("", "smash", [crates[k], Vector3.LEFT])
+	if up.shell:
+		up.shell.break_pane(3 + k, up.shell.panes[3 + k].out)
+		var door: Vector2i = up.shell.doors.keys()[k]
+		up.shell.break_door(door, up.shell.doors[door].along)
+		a.up_there("shell", "drop", [up.shell.covered.keys().filter(func(c: Vector2i) -> bool: return up.map[c] == ".")[7 + k * 9], Vector3.UP])
+
+func broken_upstairs() -> Array:
+	return broken_on(a.upper.holes, a.upper.map, a.upper.shell)
+
+# [cells with holes and which blocks are gone, crates and walls that are left, frames that are left, glass and doors]
+func broken_on(holes, map: Dictionary, shell) -> Array:
+	var cells: Array = holes.gone.keys()
+	cells.sort()
+	return [cells.map(func(c: Vector2i) -> Array: return [c, hash(holes.gone[c])]), map.values().count("c"), map.values().count("#"), map.values().count("D"), holes.fallen.size(), shell.broken() if shell else []]
+
 func whole_game() -> Dictionary:
 	var R = a.rush
 	var c = a.coop
@@ -3913,7 +3987,7 @@ func whole_game() -> Dictionary:
 	var pals: Array = c.pals.keys()
 	pals.sort()
 	return {
-		pals = pals.map(func(t: int) -> Array: return [t, c.pals[t].kind, c.pals[t].whose, c.gone_of(c.pals[t]), c.pals[t].is_in_group("enemies"), c.pals[t].is_in_group("allies"), c.pals[t].feud.friend]), hung = a.level.get_children().filter(func(l: Node) -> bool: return l is OmniLight3D and l.has_meta("shine")).size(),
+		up_there = broken_upstairs() if a.next and a.is_up() else [], pals = pals.map(func(t: int) -> Array: return [t, c.pals[t].kind, c.pals[t].whose, c.gone_of(c.pals[t]), c.pals[t].is_in_group("enemies"), c.pals[t].is_in_group("allies"), c.pals[t].feud.friend]), hung = a.level.get_children().filter(func(l: Node) -> bool: return l is OmniLight3D and l.has_meta("shine")).size(),
 		horde = [a.horde.place.cell, a.horde.place.out, a.horde.gone >= 0] if a.horde.is_there() else [],
 		burnt = burnt.map(func(c: Vector2i) -> Array: return [c, c in a.blaze.cells]),
 		holes = broken.filter(func(c: Vector2i) -> bool: return c not in burnt).map(func(c: Vector2i) -> Array: return [c, a.map[c], hash(a.holes.gone[c])]), walls = a.map.values().count("#"),

@@ -4,6 +4,7 @@ extends RefCounted
 # invisible front of a solid box (`shown`; issue 60). holes.gd and breaks.gd say what breaks. Each friend's game works all of this out alone.
 
 const Arena := preload("res://game/arena.gd")
+const Shell := preload("res://game/shell.gd")
 const WIDE := 0.3 # metres both ways: what is smaller takes no blood, and the blood lands behind
 const HEAPS := 30 # that lie there at most, of what hung on walls
 const OVER := 1 # the key of a cell's ceiling
@@ -38,7 +39,7 @@ func unheld() -> Array[Vector2i]:
 	var held := {}
 	var next: Array[Vector2i] = []
 	for cell: Vector2i in covered:
-		if arena.map.get(cell, " ") in ["#", "D"] or Arena.Floors.WAYS.any(func(way: Vector2i) -> bool: return arena.map.get(cell + way, " ") == " " and arena.shell.plan.get(cell + way, " ") == " "):
+		if arena.map.get(cell, " ") in ["#", "D"] or Arena.Floors.WAYS.any(func(way: Vector2i) -> bool: return arena.holes.kind(cell + way) == "W"):
 			held[cell] = true
 			next.append(cell)
 	while next:
@@ -69,7 +70,8 @@ func skin(cell: Vector2i) -> Array:
 func cell_of(at: Vector3) -> Vector2i:
 	var here: Vector3 = at - arena.level.global_position
 	var cell := Vector2i(floori(here.x / Arena.CELL), floori(here.z / Arena.CELL))
-	return cell if here.y > -0.05 and here.y < Arena.WALL_H + 0.05 and arena.map.get(cell, " ") in ["#", "c"] and arena.level.has_meta("dressed") else Vector2i.MAX
+	var from: float = {"D": Shell.DOOR.y, "W": Shell.SILL, "": INF}.get(arena.holes.kind(cell), -0.05) # under a lintel is the leaf of the door, and under a window the parapet
+	return cell if here.y > from and here.y < Arena.WALL_H + 0.05 and arena.level.has_meta("dressed") else Vector2i.MAX
 
 # Like arena.ray, but where the player sees something: a pew is some planks and a lot of air, though solid from end to end, and a wall has holes.
 func shown(from: Vector3, to: Vector3) -> Dictionary:
@@ -98,6 +100,8 @@ func shown(from: Vector3, to: Vector3) -> Dictionary:
 
 # A bullet that ends at the front of a crate, and most of a pew is air: where the player sees the bullet hit.
 func surface(at: Vector3, way: Vector3) -> Vector3:
+	if arena.upstairs(at):
+		return arena.up_there("clings", "surface", [at, way])
 	if arena.map.get(cell_near(at + way * 0.02)) != "c":
 		return at
 	var seen := shown(at - way * 0.05, at + way * 2.2)

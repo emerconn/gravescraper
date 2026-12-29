@@ -203,8 +203,7 @@ func trace(dir: Vector3, pierce: int, from := me.camera.global_position, reach :
 	while true:
 		var hit: Dictionary = arena.ray(from, from + dir * reach, Arena.WORLD | Arena.ENEMY | Arena.DEAD | Arena.ROOF, skip)
 		if not hit:
-			if arena.shell:
-				arena.shell.pierce(from, found.end)
+			arena.pierce(from, found.end)
 			return found
 		skip.append(hit.rid)
 		var who = hit.collider.get_meta("zombie") if hit.collider.has_meta("zombie") else hit.collider
@@ -232,8 +231,7 @@ func trace(dir: Vector3, pierce: int, from := me.camera.global_position, reach :
 				hit.collider.get_meta("bell").struck(hit.position, dir)
 			if hit.collider.has_meta("target"): # opposite the gunsmith
 				hit.collider.get_meta("target").struck(hit.position, dir)
-			if arena.shell:
-				arena.shell.pierce(from, found.end)
+			arena.pierce(from, found.end)
 			return found
 		hit.collider = who
 		if found.hits.any(func(h: Dictionary) -> bool: return h.collider == who): # another part of a ragdoll
@@ -376,8 +374,8 @@ func bullets(s: Dictionary) -> void:
 			me.reach.shot_at(shot.end)
 			if shot.what.has_meta("lamp"): # the last one there was (memory.gd)
 				shot.what.get_meta("lamp").goes_out()
-			elif arena.shell:
-				arena.shell.shot(shot, s, dir)
+			else:
+				arena.wears(shot, s, dir)
 			if arena.crane:
 				arena.crane.shot(shot.what, shot.end, s.damage)
 			if i == 0 and not s.has("blast") and not shot.what.has_meta("target"):
@@ -515,8 +513,7 @@ func lightning(s: Dictionary) -> void:
 		arena.crane.shot(shot.get("what"), shot.end, s.damage)
 	if shot.wall and not done: # lightning tears stone apart
 		arena.holes.shot(shot.end, minf(0.62 * pow(s.damage / 260.0, 0.3), 1.3), me.aim_way())
-		if arena.shell:
-			arena.shell.shot(shot, s, me.aim_way())
+		arena.wears(shot, s, me.aim_way())
 	if s.has("sky"):
 		me.smith.strike_down(done[0].position if done else shot.end, s)
 	for e in arena.near(shot.end, 5, "bodies"): # the dead twitch

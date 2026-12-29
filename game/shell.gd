@@ -7,9 +7,9 @@ const Arena := preload("res://game/arena.gd")
 const Floors := preload("res://game/floors.gd")
 const THICK := 0.25 # of the ceiling, which lies on the walls
 const SILL := Arena.PARAPET_H
-const HEAD := 3.45 # the top of the windows
+const HEAD := 3.5 # the top of the windows. Windows and doors end at whole blocks (holes.gd), or a strip as thin as paper would stay in the air
 const BAY := 4.0 # about how wide each is
-const DOOR := Vector3(1.9, 2.95, 0.12) # high enough for the iron coffin
+const DOOR := Vector3(1.9, 3.0, 0.12) # high enough for the iron coffin
 const HOLDS := 1.3 # how much a door stands: a walker's strength for so many seconds
 const WARNS := 1.25 # seconds of dust before a zombie comes through the ceiling
 const LIT := 3.1 # how bright a lamp is
@@ -46,6 +46,7 @@ var roof := StaticBody3D.new()
 var panes: Array[Dictionary] = [] # {at: the middle, out: which way is outside, wide, broken, i: which copy, bars: the pane's boxes}
 var sheets := MultiMeshInstance3D.new()
 var doors := {} # cell: {node, body, leaves, along: which way the door leads, angle, speed, strain, shut, goal, broken}
+var frames := {} # cell: the boxes of the door frame or the window frame there, because a frame breaks cell by cell (holes.gd)
 var lamps := [] # {light, on, off, cell, mood, t}
 var loose := Vector2i.MAX # the panel that a zombie is about to come through
 var loosens := 0.0 # and seconds until the panel is ready
@@ -112,12 +113,13 @@ func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNu
 	var bays := maxi(roundi(long / BAY), 1)
 	var wide := long / bays
 	var high := Arena.WALL_H + THICK
+	c -= Vector2(out) * (Arena.PARAPET_W - 0.5) / 2 # flush with the inside of the parapet, so that a frame is two whole blocks deep
 	var spot := func(along: float, y: float) -> Vector3: return Vector3(c.x + (along if axis == 0 else 0.0), y, c.y + (along if axis == 1 else 0.0))
 	var size := func(along: float, y: float, across: float) -> Vector3: return Vector3(along, y, across) if axis == 0 else Vector3(across, y, along)
-	arena.box(root, spot.call(0.0, (HEAD + high) / 2), size.call(long, high - HEAD, 0.5), rock)
+	frame(spot.call(0.0, (HEAD + high) / 2), size.call(long, high - HEAD, 0.5), rock)
 	for i in bays + 1:
 		var along := clampf(i * wide - long / 2, 0.2 - long / 2, long / 2 - 0.2)
-		arena.box(root, spot.call(along, (SILL + HEAD) / 2), size.call(0.4, HEAD - SILL, 0.5), rock)
+		frame(spot.call(along, (SILL + HEAD) / 2), size.call(0.4, HEAD - SILL, 0.5), rock)
 	for i in bays:
 		if b.tired(): await b.go
 		var middle: Vector3 = spot.call((i + 0.5) * wide - long / 2, (SILL + HEAD) / 2)
@@ -131,6 +133,50 @@ func add_windows(root: Node3D, r: Rect2, axis: int, out: Vector2i, rng: RandomNu
 			bars.append([Transform3D(Basis(), middle + Vector3.UP * 0.45), size.call(wide - 0.4, 0.07, 0.09), arena.slate])
 		Arena.batch(root, bars)
 		panes.append({at = middle, out = Vector3(out.x, 0, out.y), wide = wide - 0.4, broken = false, bars = bars, color = tint(rng)})
+
+# A box of a frame, cut where a cell ends.
+func frame(middle: Vector3, size: Vector3, mat: Material) -> void:
+	var from := middle - size / 2
+	var to := middle + size / 2
+	for x in range(floori(from.x / Arena.CELL + 0.01), ceili(to.x / Arena.CELL - 0.01)):
+		for z in range(floori(from.z / Arena.CELL + 0.01), ceili(to.z / Arena.CELL - 0.01)):
+			var low := from.max(Vector3(x * Arena.CELL, from.y, z * Arena.CELL))
+			var high := to.min(Vector3((x + 1) * Arena.CELL, to.y, (z + 1) * Arena.CELL))
+			frames.get_or_add(Vector2i(x, z), []).append([Transform3D(Basis(), (low + high) / 2), high - low, mat])
+
+# All frames at once. Each cell has a separate body, because the first hit gives the cell other shapes.
+func put_frames(root: Node3D, b: Arena.Mason.Site) -> void:
+	var all := []
+	var bodies := {}
+	for cell: Vector2i in frames:
+		if b.tired(): await b.go
+		all.append_array(frames[cell])
+		bodies[cell] = Arena.hard(root, frames[cell].filter(is_thick).map(func(f: Array) -> Array: return [f[0].origin, f[1]]))
+	root.set_meta("frames", frames)
+	root.set_meta("frame_bodies", bodies)
+	await arena.builder.batch_slowly(root, all, b)
+
+# The trim of a door is only for show, or the way through the door would be narrower.
+static func is_thick(box: Array) -> bool:
+	return box[1][box[1].min_axis_index()] > 0.18
+
+# The frame in that cell came down (holes.gd). The door goes along, and so do the panes beside and the splinters that hung from above.
+func loses(cell: Vector2i, way: Vector3) -> void:
+	if cell in doors and way:
+		break_door(cell, way, false)
+	for p in panes:
+		var side: Vector3 = p.out.cross(Vector3.UP) * (p.wide / 2 + 0.1) # as far as the posts on both sides
+		if not [-1, 0, 1].any(func(k: int) -> bool: return cell_at(p.at + side * k) == cell):
+			continue
+		if not p.broken and way:
+			break_pane(p.i, way, false)
+		for k in range(p.i * 7 + 1, p.i * 7 + 7):
+			var at := sheets.multimesh.get_instance_transform(k)
+			if at.origin.y > p.at.y and cell_at(at.origin) == cell:
+				sheets.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), p.at))
+
+static func cell_at(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
 
 func tint(rng: RandomNumberGenerator) -> Color:
 	if look.wall == "arch": # stained
@@ -358,18 +404,9 @@ func hang(at: Vector2i) -> void:
 	node.rotation.y = 0.0 if along == Vector3.BACK else PI / 2
 	add_child(node)
 	var top_at := (DOOR.y + Arena.WALL_H) / 2
-	var frame := StaticBody3D.new()
-	frame.collision_layer = Arena.WORLD
-	node.add_child(frame)
-	var above := CollisionShape3D.new()
-	above.shape = BoxShape3D.new()
-	above.shape.size = Vector3(2, Arena.WALL_H - DOOR.y, 1.0)
-	above.position.y = top_at
-	frame.add_child(above)
-	var trim := []
+	frames[at] = []
 	for b: Array in [[Vector3(2, Arena.WALL_H - DOOR.y, 1.0), Vector3(0, top_at, 0), "stone", 0.0], [Vector3(2, 0.14, 1.16), Vector3(0, DOOR.y + 0.07, 0), "stone", 0.35], [Vector3(0.123, DOOR.y, 1.163), Vector3(-0.9765, DOOR.y / 2, 0), "stone", 0.35], [Vector3(0.123, DOOR.y, 1.163), Vector3(0.9765, DOOR.y / 2, 0), "stone", 0.35]]: # an odd width: a pipe on the wall beside ends 0.92 from the middle
-		trim.append([Transform3D(Basis(), b[1]), b[0], Arena.matte(Color(look[b[2]]).darkened(b[3]))])
-	Arena.batch(node, trim)
+		frames[at].append([Transform3D(Basis(), node.position + node.basis * b[1]), (node.basis * b[0]).abs(), Arena.matte(Color(look[b[2]]).darkened(b[3]))])
 	var body := StaticBody3D.new()
 	body.collision_layer = Arena.WORLD
 	body.set_meta("door", at)
