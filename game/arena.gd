@@ -98,6 +98,7 @@ const SLAB_H := 0.5
 const STEPS := 20
 const STEP_H := 0.12
 const BUILD_TIME := 1.4 # for the next floor to drop in
+const DEAR := 8.0 # see half_full
 const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
 const BOSS_EVERY := 5 # floors. Pack-a-Punch is on the one before.
@@ -134,6 +135,7 @@ var apart := false # what shows now is also worked out by every friend's game, s
 var player: Player
 var hud: Hud
 var grid := AStarGrid2D.new()
+var dear := {} # cells that are half full, and how many times as long as an empty cell the way there seems
 var spawns: Array[Vector3] = []
 var map := {} # the floor being fought on (floors.gd)
 var area := Rect2i(0, 0, COLS, ROWS) # and which cells the floor covers
@@ -400,6 +402,8 @@ func use_map(floor_number: int) -> void:
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	grid.fill_solid_region(grid.region, false)
+	grid.fill_weight_scale_region(grid.region, 1)
+	dear.clear()
 	spawns.clear()
 	for at: Vector2i in map:
 		if map[at] in "#c /":
@@ -1008,6 +1012,9 @@ func settle_in(floor_number: int) -> void:
 		for c: Variant in site.coffins:
 			if is_instance_valid(c):
 				in_the_way(c.position)
+	for stand: Shop in get_tree().get_nodes_in_group("shops"):
+		if stand.get_parent() == level and stand.kind in ["box", "ammo", "pap"]:
+			half_full(stand.position)
 	for wants: Goals in [goal, relic]:
 		if wants:
 			wants.block()
@@ -1018,6 +1025,15 @@ func in_the_way(at: Vector3) -> void:
 	grid.set_point_solid(cell_of(at))
 	if rig:
 		rig.close(cell_of(at))
+
+# A stand against a wall leaves half of the cell free, but the way leads through the middle of the cell, into the front of the stand. So the way goes past the
+# cell if there's room, and through the cell if there's none: a shut cell might cut the floor in two.
+func half_full(at: Vector3) -> void:
+	var cell := cell_of(at)
+	dear[cell] = DEAR
+	grid.set_point_weight_scale(cell, DEAR)
+	if rig:
+		rig.weigh(cell, DEAR)
 
 # The stairs rise together to become the floor: the top step locks in first, the bottom one last.
 func seal_hole() -> void:

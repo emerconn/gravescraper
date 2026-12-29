@@ -2,6 +2,7 @@ extends "res://test/test_fps.gd"
 # "crowds": a crowd from every grave and from the parapets goes to a player who stands still on the far side of the floor, or up on a walkway. How long each
 # enemy needs for the way, and who doesn't come any nearer for a while, and where. More floors than the suite has:
 # docker run --rm -v "$PWD":/game godot-arm --headless --fixed-fps 60 --script test/test_crowds.gd -- crowds 967332:9 861501:3 1:2-30
+# "narrow" sends a crowd through every passage that is one cell wide instead, from one side to the player on the other side.
 # "alone" sends the enemies one after the other, so what a crowd does and what the way does can be told apart. "maps" draws each place where an enemy stood.
 
 const FLOORS := ["967332:9", "861501:3"] # where the user saw enemies struggle. On 967332:3 brutes walked off the walkways
@@ -15,6 +16,7 @@ var a: Node3D
 var p
 var maps := false
 var alone := false
+var narrow := false
 var trace := "" # a kind: says every second what enemies of the kind who stand still want and touch
 var all := [] # everybody who has walked: {kind, way, secs, still, where, how}
 
@@ -22,6 +24,7 @@ func _initialize() -> void:
 	var args := Array(OS.get_cmdline_user_args()).slice(1)
 	maps = "maps" in args
 	alone = "alone" in args
+	narrow = "narrow" in args
 	for arg: String in args:
 		if arg.begins_with("trace="):
 			trace = arg.get_slice("=", 1)
@@ -55,8 +58,12 @@ func floor_of(tower: int, n: int) -> void:
 	await frames(3)
 	var began := Time.get_ticks_msec()
 	var here := []
-	for goal: Vector3 in far_ends():
+	for goal: Vector3 in far_ends() if not narrow else []:
 		here.append_array(await sends(goal))
+	if a.press_stand():
+		here.append_array(await passes_by(a.press_stand()))
+	for gap: Array in passages() if narrow else []:
+		here.append_array(await squeezes(gap))
 	var bad := here.filter(func(w: Dictionary) -> bool: return w.how in ["never", "went under"] or w.still > STANDS)
 	var lost := here.filter(func(w: Dictionary) -> bool: return w.how in ["fell", "died"])
 	print("FLOOR %d:%d %s: %d walked, %d stood still for more than %.0f s or never came, %d fell or died, slowest %.2f m/s of the way, %d s" % [tower, n, a.Floors.plan_of(tower, n), here.size(), bad.size(), STANDS, lost.size(),
@@ -114,6 +121,66 @@ func far_ends() -> Array:
 		found.append(most.call([found[0]], cells))
 	return found.filter(func(v: Vector3) -> bool: return v != Vector3.INF)
 
+func is_free(c: Vector2i) -> bool:
+	return a.map.get(c, " ") not in "#c /" and not a.grid.is_point_solid(c)
+
+# Every passage one cell wide: [cell, which way the passage leads]. Of cells in a row only the first counts.
+func passages() -> Array:
+	var found := []
+	for c: Vector2i in a.map:
+		for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var side := Vector2i(way.y, way.x)
+			var tight := func(at: Vector2i) -> bool: return is_free(at) and not is_free(at + side) and not is_free(at - side)
+			if tight.call(c) and is_free(c + way) and is_free(c - way) and not tight.call(c - way):
+				found.append([c, way])
+	return found
+
+# The cells on one side of a passage, the nearest first, without going through the passage.
+func beside(gap: Vector2i, first: Vector2i, many: int) -> Array:
+	var been := {gap: true, first: true}
+	var queue: Array = [first]
+	var i := 0
+	while i < queue.size() and queue.size() < many:
+		for way: Vector2i in a.Floors.WAYS:
+			var to: Vector2i = queue[i] + way
+			if to not in been and is_free(to):
+				been[to] = true
+				queue.append(to)
+		i += 1
+	return queue
+
+func squeezes(gap: Array) -> Array:
+	var at := func(c: Vector2i) -> Vector3: return a.cell_center(c.x, c.y) + Vector3.UP * (ground() + 0.05)
+	var there := beside(gap[0], gap[0] + gap[1], 26)
+	var goal: Vector3 = at.call(there[-1])
+	var from := []
+	for c: Vector2i in beside(gap[0], gap[0] - gap[1], 16).slice(2):
+		if gap[0] in a.path(at.call(c), goal): # else there's a shorter way round
+			from.append(at.call(c))
+	if from.size() < 6 or there.size() < 12:
+		return []
+	var walked := await walks(goal, from)
+	var worst: Dictionary = walked.reduce(func(b: Dictionary, w: Dictionary) -> Dictionary: return w if w.still > b.still else b) if walked else {}
+	if worst:
+		print("PASSAGE %s %s: %d walked, the last after %.0f s, longest stood %.1f s (%s, %s), map %s" % [gap[0], "across" if gap[1].x else "down", walked.size(), walked.map(func(w: Dictionary) -> float: return w.secs).max(), worst.still, worst.kind, worst.how, a.map[gap[0]]])
+	return walked
+
+# Along the wall that the Pack-a-Punch stands against, from one side of the machine to the player on the other side. The machine is solid, takes most of the
+# cell and isn't on the map: in a strip two cells wide everybody ran into the front of the machine.
+func passes_by(shop: Node3D) -> Array:
+	var c: Vector2i = a.cell_of(shop.position)
+	var along := Vector2i(1, 0) if absf(shop.basis.z.z) > 0.5 else Vector2i(0, 1)
+	var at := func(to: Vector2i) -> Vector3: return a.cell_center(to.x, to.y) + Vector3.UP * (ground() + 0.05)
+	var ends := [1, -1].map(func(k: int) -> int: return range(1, 7).filter(func(n: int) -> bool: return range(1, n + 1).all(func(i: int) -> bool: return is_free(c + along * k * i))).size() * k)
+	if absi(ends[0]) < 2 or absi(ends[1]) < 2:
+		return []
+	var from := []
+	for k in 10:
+		from.append(at.call(c + along * int(ends[0])) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)))
+	var walked := await walks(at.call(c + along * int(ends[1])), from)
+	print("PACK-A-PUNCH at %s: %d walked past, the last after %.1f s, longest stood %.1f s" % [c, walked.size(), walked.map(func(w: Dictionary) -> float: return w.secs).max(), walked.map(func(w: Dictionary) -> float: return w.still).max()])
+	return walked
+
 func puts(at: Vector3, kind: String) -> Node3D:
 	var e = a.make_enemy(kind if kind != "crawler" else "walker")
 	e.position = at
@@ -138,16 +205,24 @@ func sends(goal: Vector3) -> Array:
 	while from.size() < MANY:
 		var edge: Variant = a.ways.way_over(a.spawns.pick_random()) if from.size() % 2 or not from else null
 		from.append(edge[0] if edge else from.pick_random() + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)))
+	return await walks(goal, from)
+
+func walks(goal: Vector3, from: Array) -> Array:
+	clear(a)
+	a.alive = 100
+	p.set_physics_process(false)
+	p.velocity = Vector3.ZERO
+	p.position = goal
 	var walk := []
-	var lots := 1 if not alone else MANY
+	var lots := 1 if not alone else from.size()
 	for lot in lots:
 		var on := []
-		for k in MANY:
+		for k in mini(from.size(), MANY):
 			if alone and k != lot:
 				continue
 			var at: Vector3 = from[k]
 			var way := way_from(at, goal)
-			if way == INF or way < 6:
+			if way == INF or way < 4:
 				continue
 			var kind: String = KINDS[k % KINDS.size()]
 			var e = puts(at, kind)
@@ -194,6 +269,9 @@ func looks(w: Dictionary, goal: Vector3, secs: float) -> void:
 	if absf(to.y) < 1.7 and Vector2(to.x, to.z).length() < 2.3:
 		w.how = "came"
 		w.e.free()
+		return
+	if e.parts or e.upset or e.getting_up > 0: # knocked over in the crowd, which is no jam
+		w.since += 0.25
 		return
 	var left := way_from(w.at, goal)
 	if left < w.left - 0.5:

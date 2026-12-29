@@ -577,7 +577,7 @@ func shine(delta: float) -> void:
 func weigh() -> void:
 	for cell: Vector2i in weighed:
 		if arena.grid.is_in_boundsv(cell):
-			arena.grid.set_point_weight_scale(cell, 1)
+			arena.grid.set_point_weight_scale(cell, arena.dear.get(cell, 1.0))
 	weighed.clear()
 	for cell: Vector2i in cells:
 		if is_low(cell):
@@ -588,7 +588,7 @@ func weigh() -> void:
 					weighed[cell + Vector2i(x, z)] = maxf(weighed.get(cell + Vector2i(x, z), 1.0), 2.2)
 	for cell: Vector2i in weighed:
 		if arena.grid.is_in_boundsv(cell):
-			arena.grid.set_point_weight_scale(cell, weighed[cell])
+			arena.grid.set_point_weight_scale(cell, maxf(weighed[cell], arena.dear.get(cell, 1.0)))
 
 # --- Friends, and floors the player comes back to ---
 

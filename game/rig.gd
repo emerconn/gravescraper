@@ -255,6 +255,11 @@ func close(at: Vector2i) -> void:
 	if Vector3i(at.x, 0, at.y) in ids:
 		nav.set_point_disabled(ids[Vector3i(at.x, 0, at.y)])
 
+# Half of the cell is full (half_full in arena.gd).
+func weigh(at: Vector2i, much: float) -> void:
+	if Vector3i(at.x, 0, at.y) in ids:
+		nav.set_point_weight_scale(ids[Vector3i(at.x, 0, at.y)], much)
+
 # A crate broke.
 func open(at: Vector2i) -> void:
 	var spot := Vector3i(at.x, 0, at.y)

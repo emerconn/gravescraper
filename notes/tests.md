@@ -69,7 +69,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
 | `hand`, `hand2`, `arm`, `staff` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd` | Every pair of holds, one-handed guns, throats. A brute's arm. The necromancer's staff |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
-| `crowds` | `test_crowds.gd` | A crowd walks from the graves to a player far away, on the floor and on walkways, and everybody arrives |
+| `crowds` | `test_crowds.gd` | A crowd walks from the graves to a player far away, on the floor, on walkways and past the Pack-a-Punch, and everybody arrives. `-- crowds narrow 1:2-9` measures every narrow passage on floors 2 to 9 of tower 1 |
 | `bulk` | `test_bulk.gd` | No body walks through another, and nobody is shut in |
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun. The heap finds the player on real floors |
