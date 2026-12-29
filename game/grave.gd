@@ -534,7 +534,7 @@ func report_says() -> String:
 	if report_state == "writes":
 		return "WRITING THE REPORT"
 	if clock - reported < 15:
-		return "SAVED. SEND THE FILE" if report_state == "saved" else "NO FOLDER TAKES THE FILE"
+		return "SEND THE FILE IN " + Report.saved.get_base_dir().get_file().to_upper() if report_state == "saved" else "NO FOLDER TAKES THE FILE"
 	return "PROBLEM? SAVE A REPORT" if not Report.Diary.crashed else "CRASHED? SAVE A REPORT" # one line, because nothing lower is ever in view
 
 func save_report() -> void:

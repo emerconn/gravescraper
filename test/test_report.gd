@@ -33,6 +33,13 @@ const LINUX := """           PID: 4711 (Gravescraper.x8)
                 #0  0x0000000001c2d3e4 n/a (Gravescraper.x86_64 + 0x182d3e4)
 """
 
+const WINDOWS := """<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Application Error'/><EventID>1000</EventID><TimeCreated SystemTime='2026-12-28T21:41:07.1234567Z'/><Computer>GRUFTI-PC</Computer></System><EventData><Data Name='AppName'>Gravescraper.exe</Data><Data Name='AppVersion'>0.3.0.0</Data><Data Name='AppTimeStamp'>6b1a82c5</Data><Data Name='ModuleName'>nvwgf2umx.dll</Data><Data Name='ModuleVersion'>32.0.15.6094</Data><Data Name='ModuleTimeStamp'>6b1a82c5</Data><Data Name='ExceptionCode'>c0000005</Data><Data Name='FaultingOffset'>00000000028cb05e</Data><Data Name='ProcessId'>0x1f</Data><Data Name='ProcessCreationTime'>0x1</Data><Data Name='AppPath'>C:\\Users\\Friedolin\\Gravescraper.exe</Data></EventData></Event>
+<Event><System><EventID Qualifiers='0'>1002</EventID><TimeCreated SystemTime='2026-12-28T20:00:01.0Z'/></System><EventData><Data>Gravescraper.exe</Data><Data>0.3.0.0</Data><Data>1a4</Data></EventData></Event>
+<Event><System><EventID>1000</EventID><TimeCreated SystemTime='2026-12-28T19:00:01.0Z'/></System><EventData><Data>Kontoauszug.exe</Data><Data>1</Data><Data>C:\\Gravescraper</Data></EventData></Event>"""
+
+const ODD := [["al", "/Users/al", "Als-Mac"], ["user", "C:\\Users\\user", "PLAYER"], ["Max Mustermann", "C:\\Users\\Max Mustermann", "DESKTOP-A1B2C3"], ["Jörg Müller", "C:\\Users\\Jörg Müller", "JÖRG-PC"], ["jörg", "/var/home/jörg", "jörgs-kiste"],
+	["O'Brien", "C:\\Users\\O'Brien", "obrien"], ["error", "/home/error", "bolt"], ["a", "/home/a", "x"], ["a+b(c)", "C:\\Users\\a+b(c)", "PC$1"], ["Tim", "C:\\Users\\timsc", "TIMS-PC"]] # the player, the folder, the computer
+
 func _initialize() -> void:
 	for part: String in ["diary", "logs", "crashes", "out"]:
 		DirAccess.make_dir_recursive_absolute(AT.path_join(part))
@@ -47,11 +54,48 @@ func _initialize() -> void:
 	put("logs/godot.log", NASTY)
 	put("crashes/Gravescraper-2026-12-28-224107.ips", CRASH)
 	for i in 6:
-		put("diary/2026-12-0%d 10.00.00 1.jsonl" % (i + 1), '{"t":1,"what":"start"}\n{"t":9,"what":"floor","floor":4}\n' + ('{"t":10,"what":"quit"}\n' if i < 5 else ""))
+		put("diary/2026-12-0%d 10.00.00 99999999.jsonl" % (i + 1), '{"t":1,"what":"start"}\n{"t":9,"what":"floor","floor":4}\n' + ('{"t":10,"what":"quit"}\n' if i < 5 else ""))
 	var linux := Report.only(LINUX, Report.LINUX)
 	check("SEGV" in linux and "0x182d3e4" in linux and "friedolin" not in linux and "GRUFTI" not in linux and "1000" not in linux, "of a crash on Linux only the signal and the places stay: %s" % linux.replace("\n", " | "))
+	var windows := Report.windows_crashes(WINDOWS)
+	check("crashed at 2026-12-28T21:41:07" in windows and "exception c0000005 in nvwgf2umx.dll (version: 32.0.15.6094) + 00000000028cb05e" in Report.clean(windows) and "hung at 2026-12-28T20:00:01" in windows and not "Friedolin" in windows and not "Konto" in windows, "and on Windows, whatever language Windows speaks: %s" % windows)
+	odd_names()
+	log_of_an_evening()
 	await plays()
 	await finish()
+
+# Names that are short, have spaces or are words of the engine: no name stays, and the errors can still be read.
+func odd_names() -> void:
+	var kept := {}
+	for what: String in ["USER", "USERNAME", "HOME", "USERPROFILE", "COMPUTERNAME"]:
+		kept[what] = OS.get_environment(what)
+		OS.set_environment(what, "")
+	for one: Array in ODD:
+		var windows: bool = ":" in one[1]
+		OS.set_environment("USERNAME" if windows else "USER", one[0])
+		OS.set_environment("USERPROFILE" if windows else "HOME", one[1])
+		OS.set_environment("COMPUTERNAME", one[2])
+		var text := Report.clean("SCRIPT ERROR: Can't open '%s/x.pck' or %s for (%s) on %s, %s2/y.\n   at: hurt (res://game/player.gd:7), strike (res://game/bolt.gd:3) in all signals" % [one[1], one[1].to_upper(), one[0], one[2], one[1]])
+		var told := RegEx.create_from_string("(?i)(?<![\\p{L}\\d])(?<!game/)(?:\\Q%s\\E|\\Q%s\\E)(?![\\p{L}\\d])" % [one[0], one[2]]).search(text.replace("SCRIPT ERROR", ""))
+		check((not told or one[0] in ["user", "a", "error"]) and one[1].get_file().to_lower() + "2" not in text.to_lower() and "SCRIPT ERROR: Can't open '~/x.pck' or ~ for" in text and "player.gd:7), strike (res://game/bolt.gd:3) in all signals" in text, "%s on %s: %s" % [one[0], one[2], text.replace("SCRIPT ERROR", "").replace("\n", " | ")])
+		for what: String in ["USER", "USERNAME", "HOME", "USERPROFILE"]:
+			OS.set_environment(what, "")
+	for what: String in kept:
+		OS.set_environment(what, kept[what])
+
+# An error in each frame of a long evening: 50 megabytes.
+func log_of_an_evening() -> void:
+	var file := FileAccess.open(AT + "/evening.log", FileAccess.WRITE)
+	file.store_string("the first line\n")
+	var many := "ä: the same thing went wrong again, for the sixtieth time in this second\n".repeat(14000)
+	for i in 50:
+		file.store_string(many)
+	file.store_string("the last line\n")
+	file.close()
+	var from := Time.get_ticks_msec()
+	var text := Report.ends_of(AT + "/evening.log")
+	check(text.begins_with("the first line\n") and text.ends_with("the last line\n") and text.length() < Report.HEAD + Report.TAIL + 100 and "letters left out" in text and Time.get_ticks_msec() - from < 500, "of a long log the beginning and the end stay: %d letters after %d ms" % [text.length(), Time.get_ticks_msec() - from])
+	DirAccess.remove_absolute(AT + "/evening.log")
 
 func put(at: String, text: String) -> void:
 	FileAccess.open(AT.path_join(at), FileAccess.WRITE).store_string(text)
@@ -67,11 +111,17 @@ func plays() -> void:
 	a.player.god = true
 	diary.begins()
 	check(Diary.all().size() == Diary.KEPT, "the diaries of %d starts are kept" % Diary.KEPT)
-	check(Diary.crashed == "", "a game that was running a moment ago may still be running")
+	check(Diary.crashed.begins_with("2026-12-06"), "the last game never said goodbye, so that game crashed %s" % Diary.crashed)
+	Diary.crashed = ""
+	var other := "2026-12-07 10.00.00 %d.jsonl" % OS.get_process_id()
+	put("diary/" + other, '{"t":1,"what":"start"}\n')
+	await diary.looks_back(other)
+	check(Diary.crashed == "", "but a second game that is still running has not crashed")
+	DirAccess.remove_absolute(Diary.folder.path_join(other))
+	Diary.crashed = "2026-12-06 10.00.00 99999999.jsonl"
 	a.hud.console.run("floor 3")
 	a.hud.console.run("give rifle 1")
-	await frames(int((Diary.STILL + 2) * 60))
-	check(Diary.crashed.begins_with("2026-12-06"), "the last game never said goodbye, so that game crashed %s" % Diary.crashed)
+	await frames(120)
 	var from := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - from < 4000: # frames are counted in real time
 		await frames(10)
@@ -101,7 +151,7 @@ func saves(a: Node3D) -> void:
 	for one in zip.get_files():
 		all[one] = zip.read_file(one).get_string_from_utf8()
 	zip.close()
-	check(all.keys().any(func(f: String) -> bool: return f.begins_with("diary/")) and all.has("logs/godot.log") and all.has("report.json") and all.has("crashes/Gravescraper-2026-12-28-224107.txt"), "with diaries, logs, crashes and the computer %s" % [all.keys()])
+	check(all.keys().any(func(f: String) -> bool: return f.begins_with("diary/")) and all.has("logs/godot.log") and all.has("report.json") and all.has("crashes/mac 1.txt"), "with diaries, logs, crashes and the computer %s" % [all.keys()])
 	var said := []
 	for secret: String in SECRETS + ["SECRETKEY", OS.get_environment("HOME") + "/", "501"]:
 		for one: String in all:

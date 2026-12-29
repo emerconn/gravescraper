@@ -24,5 +24,5 @@ $game.Kill()
 if (-not $report) { Get-Content log2.txt; "::error title=Windows app::No report in Downloads"; exit 1 }
 $page = node scripts/read_report.mjs $report[0].FullName logs
 $page
-foreach ($wanted in 'without a goodbye', 'Faulting', 'cores') { if (-not ($page -match $wanted)) { "::error title=Windows app::The report says nothing about: $wanted"; exit 1 } }
+foreach ($wanted in 'without a goodbye', 'the game crashed at', 'exception', 'cores') { if (-not ($page -match $wanted)) { "::error title=Windows app::The report says nothing about: $wanted"; exit 1 } }
 if ($page -match [regex]::Escape($env:USERNAME) -or $page -match [regex]::Escape($env:COMPUTERNAME)) { "::error title=Windows app::The name of the user or of the computer is in the report"; exit 1 }

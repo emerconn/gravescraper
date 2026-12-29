@@ -14,6 +14,8 @@ const title = text => console.log(`\n${text}\n${'-'.repeat(text.length)}`), line
 const about = JSON.parse(files['report.json'] ?? '{}');
 const starts = Object.keys(files).filter(f => f.startsWith('diary/')).sort().map(f => ({file: f.slice(6), lines: files[f].split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } })}));
 const logs = Object.keys(files).filter(f => f.startsWith('logs/')), crashes = Object.keys(files).filter(f => f.startsWith('crashes/'));
+const log_of = s => files[logs.find(f => files[f].includes('Diary ' + s.file)) ?? '']; // the engine's log of a start begins with the name of the diary (diary.gd)
+const start_of = log => files[log].match(/^Diary (\S+ \S+)/m)?.[1];
 const minutes = secs => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
 
 function unpacked(folder) {
@@ -48,7 +50,7 @@ function story(lines, last = Infinity) {
 // The commands that lead to the same place in the same tower.
 function way(seed, at, spot) {
 	const floor = at.replace('floor ', '');
-	return `--seed=${seed} "--cmd=god;fps;floor ${floor};calm;go ${spot.slice(0, 3).join(' ')}"`;
+	return `-- --seed=${seed} "--cmd=god;fps;floor ${floor};calm;go ${spot.slice(0, 3).join(' ')}"`;
 }
 
 const {system = {}, graphics = {}, window: view = {}, screens = [], now = {}} = about;
@@ -60,10 +62,16 @@ if (!broken.length && !crashes.length) line('No start of the game ended without 
 for (const s of broken) {
 	line(`${s.file.slice(0, 19)}, version ${s.lines[0]?.version}: the game stopped after ${minutes(s.lines.at(-1)?.t ?? 0)} without a goodbye. The last lines:`);
 	story(s.lines, 8).forEach(line);
+	const l = s.lines.findLast(l => l.what === 'frames');
+	if (l) line(`  The last count of frames, at ${minutes(l.t)}: ${l.fps} a second, slowest ${l.slow} ms, ${l.enemies} enemies, ${l.memory} MB of memory free, ${l.chip_memory} MB used on the graphics chip`);
+	const said = (log_of(s) ?? '').split('\n').filter(l => l.trim()).slice(-6);
+	if (said.length) line('  The last lines of the log:');
+	said.forEach(l => line('    ' + l.slice(0, 200)));
 }
+if (broken.length && !crashes.length) line('The system has no crash report of the game. So the game may have frozen and been closed by force, the computer may have gone off, or the system wrote no report.');
 for (const c of crashes) {
 	line(`What the system says (${c.slice(8)}):`);
-	files[c].split('\n').slice(0, 45).forEach(l => line('  ' + l.slice(0, 200)));
+	files[c].split('\n').slice(0, 60).forEach(l => line('  ' + l.slice(0, 200)));
 }
 
 title('ERRORS');
@@ -72,29 +80,34 @@ for (const f of logs) {
 	const text = files[f].split('\n');
 	text.forEach((l, i) => {
 		if (!/^\s*(SCRIPT |USER |SHADER )?(ERROR|WARNING)|program crashed/i.test(l)) return;
-		const what = l + (/^\s+at:/.test(text[i + 1] ?? '') ? '\n' + text[i + 1] : ''), one = errors.get(what) ?? {many: 0, logs: new Set()};
+		let more = i + 1;
+		while (more < i + 9 && /^\s+(at:|GDScript backtrace|\[\d)/.test(text[more] ?? '')) more++; // where in the engine, and then where in the game
+		const what = text.slice(i, more).join('\n'), one = errors.get(what) ?? {many: 0, logs: new Set()};
 		one.many++;
-		errors.set(what, {...one, logs: one.logs.add(f.slice(5))});
+		errors.set(what, {...one, logs: one.logs.add(start_of(f) ? 'the start of ' + start_of(f) : f.slice(5))});
 	});
 }
 if (!errors.size) line(`None in ${logs.length} logs.`);
+else if (![...errors.keys()].some(what => /GDScript backtrace/.test(what))) line('The app only knows the lines of the engine. The debug engine names the lines of the scripts: docker run --rm -v "$PWD":/game godot-arm -- --seed=... "--cmd=god;floor 3", with a tower and a floor from THE LAST GAMES.');
 [...errors].sort((a, b) => b[1].many - a[1].many).slice(0, 25).forEach(([what, e]) => { line(`${e.many === 1 ? 'Once' : e.many + ' times'}, in ${[...e.logs].slice(0, 2).join(' and ')}:`); what.split('\n').forEach(l => line('  ' + l.slice(0, 300))); });
 
 title('SLOW PLACES');
 const spans = [];
 for (const s of starts) {
 	let seed = 0;
-	for (const l of s.lines) if (l.what === 'run') seed = l.seed; else if (l.what === 'frames') spans.push({...l, seed});
+	for (const l of s.lines) if (l.what === 'run') seed = l.seed; else if (l.what === 'frames') spans.push({...l, seed, start: s.file.slice(11, 19)});
 }
 const played = spans.filter(s => s.at !== 'grave' && s.seed), secs = played.reduce((n, s) => n + s.secs, 0);
 if (!played.length) line('No frames were counted on a floor.');
 else {
 	line(`On floors: ${Math.round(played.reduce((n, s) => n + s.fps * s.secs, 0) / secs)} frames a second in ${minutes(secs)}, ${(100 * played.reduce((n, s) => n + s.late, 0) / played.reduce((n, s) => n + s.fps * s.secs, 0)).toFixed(1)}% came late.`);
-	const tell = s => `  ${String(s.fps).padStart(4)} frames a second, slowest frame ${s.slow} ms, chip ${s.chip}, drawing ${s.draw}, longest scripts ${s.scripts} and step ${s.steps} ms, ${s.lines} lines, ${s.enemies} enemies, ${s.things} draws\n        ${way(s.seed, s.at, s.spot)}`.split('\n').forEach(line);
+	const tell = s => `  ${String(s.fps).padStart(4)} frames a second on ${s.at}, ${minutes(s.t)} after the start of ${s.start}, slowest frame ${s.slow} ms, chip ${s.chip}, drawing ${s.draw}, longest scripts ${s.scripts} and step ${s.steps} ms, ${s.lines} lines, ${s.enemies} enemies, ${s.things} draws\n        ${way(s.seed, s.at, s.spot)}`.split('\n').forEach(line);
+	line('Behind each place are the words that lead there: build/Gravescraper.app/Contents/MacOS/Gravescraper -- --seed=...');
 	line('The fewest frames in ten seconds:');
-	[...played].sort((a, b) => a.fps - b.fps).slice(0, 5).forEach(tell);
-	line('The slowest single frames:');
-	[...played].sort((a, b) => b.slow - a.slow).slice(0, 5).forEach(tell);
+	const few = [...played].sort((a, b) => a.fps - b.fps).slice(0, 5);
+	few.forEach(tell);
+	if (played.length > few.length) line('The slowest single frames of all the others:');
+	[...played].sort((a, b) => b.slow - a.slow).filter(s => !few.includes(s)).slice(0, 5).forEach(tell);
 	const floors = Map.groupBy(played, s => s.at);
 	line('Floor by floor:');
 	for (const [at, some] of floors) line(`  ${at.padEnd(9)} ${Math.round(some.reduce((n, s) => n + s.fps * s.secs, 0) / some.reduce((n, s) => n + s.secs, 0))} frames a second in ${minutes(some.reduce((n, s) => n + s.secs, 0))}, slowest ${Math.max(...some.map(s => s.slow))} ms, ${Math.min(...some.map(s => s.lines))} lines or more`);

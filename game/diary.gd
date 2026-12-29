@@ -9,7 +9,7 @@ const Version := preload("res://game/version.gd")
 const KEPT := 5 # starts of the app
 const LONG := 10.0 # seconds that one line about the frames is about
 const LOOKS := 0.5 # seconds from one look at the run to the next
-const STILL := 12.0 # seconds without a new line, and the game that wrote the file isn't running any more
+const DYING := 5.0 # seconds: a game that crashes is still there while the system writes down why
 const FIRST := 1.5 # seconds of a floor and of a new game that say nothing about the frames, because so much is being built
 
 static var folder := "user://diary"
@@ -52,6 +52,7 @@ func begins() -> void:
 	if not file:
 		set_process(false)
 		return
+	print("Diary ", name_of_file) # so the engine's log says which start the log belongs to
 	writes("start", {version = Version.text(), when = Time.get_datetime_string_from_system(false, true)})
 	for one in old.slice(0, maxi(old.size() - KEPT + 1, 0)):
 		DirAccess.remove_absolute(folder.path_join(one))
@@ -64,16 +65,21 @@ static func all() -> Array:
 	found.sort()
 	return found
 
-# Whether the last game crashed. Two games on one computer write two files, so a file that still grows belongs to a game that is running.
+# Whether the last game crashed. Two games on one computer write two files, and the other game may still be running.
 func looks_back(one: String) -> void:
 	var path := folder.path_join(one)
-	if ended(path):
-		return
-	var size := FileAccess.get_size(path)
-	if Time.get_unix_time_from_system() - FileAccess.get_modified_time(path) < STILL:
-		await get_tree().create_timer(STILL).timeout
-	if FileAccess.get_size(path) == size:
+	if not ended(path) and runs_still(one):
+		await get_tree().create_timer(DYING).timeout
+	if not ended(path) and not runs_still(one):
 		crashed = one
+
+# Whether the game that writes this file is running: the number of the program is in the file's name. A tenth of a second, and only after a start without a goodbye.
+static func runs_still(one: String) -> bool:
+	var number := one.get_basename().get_slice(" ", 2)
+	var said := []
+	var ask: Array = {Windows = ["tasklist", "/nh", "/fi", "PID eq " + number], Linux = ["cat", "/proc/%s/comm" % number]}.get(OS.get_name(), ["ps", "-p", number, "-o", "comm="])
+	OS.execute(ask[0], ask.slice(1), said)
+	return OS.get_executable_path().get_file().left(15) in "".join(said) # Linux knows only 15 letters of a program's name
 
 static func ended(path: String) -> bool:
 	var text := FileAccess.get_file_as_string(path).strip_edges()

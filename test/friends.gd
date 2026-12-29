@@ -63,11 +63,15 @@ func reports() -> String:
 		return "no report could be saved"
 	var size := FileAccess.get_size(file)
 	var many := zip.get_files().size()
+	var addresses := Array(IP.get_local_addresses()).filter(func(a: String) -> bool: return a not in ["127.0.0.1", "0:0:0:0:0:0:0:1", "::1"]) + [Net.Host.Door.outside.get_slice(":", 0)]
 	for one in zip.get_files():
 		var text := zip.read_file(one).get_string_from_utf8()
 		for secret: String in [game().coop.net.invites(), game().coop.net.code] + report.names():
-			if secret and RegEx.create_from_string("(?i)(?<![a-z0-9])\\Q%s\\E(?![a-z0-9])" % secret).search(text) and not one.begins_with("diary/"):
+			if secret and RegEx.create_from_string("(?i)(?<![a-z0-9])\\Q%s\\E(?![a-z0-9])" % secret).search(text) and not (one.begins_with("diary/") and secret in report.names()): # GitHub's user is called runner, like an enemy
 				return "a secret stands in %s of the report" % one
+		for address: String in addresses:
+			if address and address in text:
+				return "an address stands in %s of the report" % one
 	zip.close()
 	DirAccess.remove_absolute(file)
 	say("saved a report with %d files, %d bytes" % [many, size])
