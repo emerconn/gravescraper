@@ -94,6 +94,9 @@ func does(what: String) -> void:
 		"list": opens()
 		"stop":
 			Trials.now = -1
+			if arena.coop: # friends came while the player tried something, and play on
+				closes()
+				return
 			arena.playing = false
 			arena.start_over()
 
