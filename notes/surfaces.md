@@ -49,7 +49,7 @@ Everything solid is made of one shader (`paint.gd`), and floors and walls are la
 ## Nothing may flicker while the view moves
 
 - **Two faces in exactly the same place flicker**: the chip shows now one face and now the other. Every theme had 200 to 6,500 such pairs (pipes, door frames, trims; the user, #56). So `hair` in `boxes.gd` draws each box of a batch 0.1 to 1.5 mm too big, small boxes more than big boxes, and the suite `flush` looks for pairs. A pair in `flush` means that something is drawn twice or that a mesh doesn't go through `batch`.
-- **`INSTANCE_ID` is only true for copies**: for a single thing the number is the engine's turn of drawing, so equal boxes swapped patterns when something came into view. `which` in `paint.gd` is 0 for a single thing. So single things of the same size look the same: use a batch when the things should differ.
+- **`INSTANCE_ID` is only true for copies**: for a single thing the number is the engine's turn of drawing, so equal boxes swapped patterns when something came into view. `which` in `paint.gd` is 0 for a single thing. The shader knows a copy by the corners of the metre-wide box: for a copy the engine's `NODE_POSITION_WORLD` is the place of the copy, and with that question every copy had the same pattern, and the headstone in the grave was striped. So single things of the same size look the same: use a batch when the things should differ.
 - **To see flicker**: `await row("name", 8, looks)` in a scene for `film.mjs` ([measuring](measuring.md)).
 
 ## Drawn together

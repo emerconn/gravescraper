@@ -69,7 +69,7 @@ void vertex() {
 	vec3 big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	mat3 turn = mat3(MODEL_MATRIX[0].xyz / big.x, MODEL_MATRIX[1].xyz / big.y, MODEL_MATRIX[2].xyz / big.z);
 	vec3 p = VERTEX * big, world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, n = NORMAL;
-	int which = distance(MODEL_MATRIX[3].xyz, NODE_POSITION_WORLD) < 0.0001 ? 0 : INSTANCE_ID; // only a copy keeps the same number. For a single thing the number is the turn in which the engine draws the thing, and changes as soon as something else comes into view
+	int which = all(lessThan(abs(abs(VERTEX) - 0.5), vec3(0.0001))) ? INSTANCE_ID : 0; // only a copy keeps the same number, and every copy is a copy of the box that is a metre wide (the place of the node is no help: for a copy the engine gives the place of the copy). For a single thing the number is the turn in which the engine draws the thing, and changes as soon as something else comes into view
 	if (flesh > 0.5) { // however big the body is or swells, and not the same on every one of many small blocks
 		p = big.x > 0.3 ? VERTEX : p + 0.37 * (big.yzx + big.zxy) + 0.137 * float(which % 512);
 	}
