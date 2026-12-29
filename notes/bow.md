@@ -20,6 +20,7 @@ Arrows and bolts fly, drop and stick, unlike bullets. A crossbow bolt pins a liv
 ## Arrows
 
 - **Arrows fly** (`flies` in `guns.gd` is the speed) and go through `trace` and `arrow_hits` in `shots.gd`. An arrow makes a small hole and never bursts a zombie, or the arrow would have nothing to stick in.
+- **No arrow is ever gone for good** (`stays_in` in `arrow.gd`): an arrow that meets only the room around the body, or a part that comes off, stays in the nearest part, and flies on when nothing of the enemy is left. Such arrows vanished once, one bolt in thirty.
 - **Drawing the bow** (`loosed` in `player.gd`): the bow comes up first, then the string comes back to the player's cheek. `loosed` is how far the bow was drawn when the player let go: the string hand flies open from there, back over the player's shoulder for the next arrow.
 - **The string** (`string`, `pull` in `armory.gd`): `string` says where a string runs, and `pull` bends the limbs.
 

@@ -85,8 +85,7 @@ func _physics_process(delta: float) -> void:
 			if not from_friend:
 				arena.player.shots.maul([hit], stats, dir)
 			# A body lying against something stops the arrow. A body that is only in the way doesn't.
-			if hit.has("piece") and arena.ray(hit.position, hit.position + dir * 0.9, Arena.WORLD):
-				stick(hit, dir)
+			if hit.has("piece") and arena.ray(hit.position, hit.position + dir * 0.9, Arena.WORLD) and stays_in(hit, dir):
 				return
 	for hit: Dictionary in found.hits:
 		if hit.collider in done:
@@ -99,8 +98,7 @@ func _physics_process(delta: float) -> void:
 				return
 			if hit.collider.kind == "crow":
 				continue
-			if pierce <= 0:
-				stick(hit, dir)
+			if pierce <= 0 and stays_in(hit, dir):
 				return
 			pierce -= 1
 			continue
@@ -114,8 +112,7 @@ func _physics_process(delta: float) -> void:
 			return
 		if hit.collider.kind == "crow": # a crow is too small to stop an arrow
 			continue
-		if pierce <= 0:
-			stick(hit, dir)
+		if pierce <= 0 and stays_in(hit, dir):
 			return
 		pierce -= 1
 	if found.wall and chained() and chain.glances(self, found, dir):
@@ -143,6 +140,24 @@ func settled() -> void:
 	if stats.has("tnt") and not from_friend:
 		arena.player.smith.lay(self, stats)
 
+# The arrow stays in the part that was hit. If the arrow met only the room around the body, or the part has come off, the arrow stays in the nearest part.
+# When nothing of the enemy is left the arrow flies on, so the player finds the arrow further back. Such arrows were gone for good once.
+func stays_in(hit: Dictionary, dir: Vector3) -> bool:
+	var e = hit.collider
+	if e.is_queued_for_deletion():
+		return false
+	if not hit.has("piece") or e.pieces[hit.piece].has("gone"):
+		var inside: Vector3 = hit.position + dir * DEEP
+		var there: Array = range(e.pieces.size()).filter(func(i: int) -> bool: return not e.pieces[i].has("gone"))
+		if not there:
+			return false
+		var far := func(i: int) -> float: return e.pieces[i].mesh.global_position.distance_squared_to(inside)
+		hit.piece = there.reduce(func(best: int, i: int) -> int: return i if far.call(i) < far.call(best) else best)
+		var middle: Vector3 = e.pieces[hit.piece].mesh.global_position
+		hit.position = middle + (inside - middle).limit_length(0.1 * e.size) - dir * DEEP
+	stick(hit, dir)
+	return true
+
 func stick(hit: Dictionary, dir: Vector3) -> void:
 	stuck = true
 	settled()
@@ -158,10 +173,7 @@ func stick(hit: Dictionary, dir: Vector3) -> void:
 		reparent.call_deferred(arena.level)
 		return
 	stuck_in = hit.collider
-	if not hit.has("piece") or stuck_in.is_queued_for_deletion() or stuck_in.pieces[hit.piece].has("gone"): # nothing left to stick in
-		queue_free()
-	else: # and the arrow goes where the body part goes
-		reparent.call_deferred(stuck_in.pieces[hit.piece].mesh)
+	reparent.call_deferred(stuck_in.pieces[hit.piece].mesh) # and the arrow goes where the body part goes
 
 func chained() -> bool:
 	return is_instance_valid(chain) and chain.broken < 0

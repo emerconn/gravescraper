@@ -219,6 +219,21 @@ func enter_room(bare := true) -> void:
 	FileAccess.open(notes + "/%d.in" % who, FileAccess.WRITE).close()
 	check(await until(func() -> bool: return a.coop.mates.size() >= 1 and a.wave > 0 and not a.coop.waiting, 25), "is in the room, sees others, and the game has begun")
 
+# No enemy is there and no enemy comes, for everybody. First all clocks stand: a zombie that comes on the machine of ONE after TWO has looked is still on
+# the way to TWO, and TWO took that dying zombie for the zombie of the test (suite `over`, in three runs of eight on GitHub).
+func empty_floor() -> void:
+	a.timer = INF
+	a.to_spawn = 5 # or the floor would be over
+	await all_at("the clocks stand")
+	await wait(0.5)
+	for tag: int in a.coop.roll.keys():
+		var e = a.coop.roll[tag]
+		a.coop.dead[tag] = true
+		a.coop.roll.erase(tag)
+		e.remove_from_group("enemies")
+		e.free()
+	a.alive = 0
+
 class Ears extends Logger: # what the engine complains about
 	var heard: Array[String] = []
 
@@ -1026,10 +1041,7 @@ func runs_into_one() -> void:
 func kinds() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	for e in a.coop.roll.values(): # one was quicker
-		e.hurt(9999)
-	a.to_spawn = 5 # so the floor doesn't end
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	p.position = Vector3(10 + who * 14, 0, 16)
@@ -1158,10 +1170,7 @@ func kinds() -> void:
 func chiefs() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	for e in a.coop.roll.values():
-		e.hurt(9999)
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	await all_at("begin")
@@ -1404,8 +1413,7 @@ func wings() -> void:
 func faces() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.position = Vector3(12 + who * 6, 0, 16)
 	aim(p, Vector3(15, 1.6, 8) if who else Vector3(18, 1.6, 16))
@@ -1486,8 +1494,7 @@ func faces() -> void:
 func bang() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.position = Vector3(10 + who * 14, 0, 16)
 	p.god = true # the boss would get the players first
@@ -1520,8 +1527,7 @@ func bang() -> void:
 func shows() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	p.position = Vector3(10 + who * 14, 0, 16)
@@ -1795,8 +1801,7 @@ func shows() -> void:
 func raised() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	if "drop_due" in a:
@@ -1896,10 +1901,7 @@ func raised() -> void:
 func grip() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	for e in a.coop.roll.values():
-		e.hurt(9999)
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	if "drop_due" in a: # a KABOOM right where a zombie died would have everybody lying on the floor later
@@ -2114,10 +2116,7 @@ func hammer(tap: Callable) -> void:
 func hangs() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	for e in a.coop.roll.values():
-		e.hurt(9999)
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	p.position = Vector3(18, 0, 20 + who)
@@ -2371,10 +2370,7 @@ func hangs() -> void:
 func reach() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	for e in a.coop.roll.values():
-		e.hurt(9999)
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	var box: Node3D = a.yard.stand("box", "", Vector3(18, 0, 12), 0.0, 0.0)
@@ -2459,10 +2455,7 @@ func reach() -> void:
 func over() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	a.to_spawn = 5
-	for e in a.coop.roll.values(): # one was quicker
-		e.hurt(9999)
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	p.position = Vector3(16 + who * 4, 0, 14)
@@ -2561,10 +2554,7 @@ func over() -> void:
 func brings() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	for e in a.coop.roll.values():
-		e.hurt(9999)
-	a.to_spawn = 5
+	await empty_floor()
 	a.carriers.came = true
 	var p = a.player
 	p.god = true
@@ -2894,10 +2884,7 @@ func down() -> void:
 	await enter_room()
 	var p = a.player
 	var c = a.coop
-	a.timer = INF
-	for e in c.roll.values(): # one was quicker, and would join in
-		e.hurt(9999)
-	a.to_spawn = 5
+	await empty_floor()
 	p.position = Vector3(12 + who * 8, 0, 14)
 	await wait(0.5)
 	a.to_spawn = 0 # with no zombie left who could drag the player off (the part "hangs" tests that)
@@ -3018,11 +3005,8 @@ func down() -> void:
 func leftovers() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
+	await empty_floor()
 	a.rush.mood = "calm" # the mood stays calm without a clock, and nothing climbs out in the middle of a tide
-	a.to_spawn = 5 # first, or the floor would be over
-	for e in a.coop.roll.values():
-		e.hurt(9999)
 	a.wave = 3
 	var p = a.player
 	p.god = true
@@ -3414,10 +3398,7 @@ func called() -> void:
 func lifts() -> void:
 	await in_order([0, 1])
 	await enter_room()
-	a.timer = INF
-	for e in a.coop.roll.values():
-		e.hurt(9999)
-	a.to_spawn = 5
+	await empty_floor()
 	var p = a.player
 	p.god = true
 	p.max_health = 100

@@ -850,8 +850,11 @@ func charges(a, p) -> void:
 # How far off a zombie's planted feet are from where the feet landed: usually, and nearly always.
 func footing(b, n: int) -> Array:
 	var all := []
-	for i in n:
+	while n > 0:
 		await physics_frame
+		if b.trip > -0.5: # in one step of a hundred the foot catches, and then the enemy slides for some quick steps on purpose (`stumble_on`)
+			continue
+		n -= 1
 		for k in 2:
 			if b.aloft[k]:
 				continue
@@ -1049,6 +1052,30 @@ func arrows(a, p) -> void:
 		p.position = Vector3(bolt.global_position.x, 0, bolt.global_position.z)
 	await frames(30)
 	check(p.weapon().reserve + p.weapon().ammo > spare and stuck.call().is_empty(), "then you can %s" % [stuck.call().map(func(n): return [n.global_position, p.position, n.stuck_in == e, e.health])])
+	# Past the arm, where only the room around the body is: there a bolt was gone for good
+	var lost := []
+	for k in 4:
+		stand_at(a, p, Vector3(18, 0, 3))
+		for bolt in stuck.call():
+			bolt.free()
+		e = dummy(a, Vector3(18, 0, 7))
+		await frames(20)
+		var eye: Vector3 = p.camera.global_position
+		var gap: Vector3 = e.position + Vector3.UP * 1.1
+		for n in 50:
+			var at: Vector3 = e.position + Vector3((k % 2 * 2 - 1) * (0.1 + n * 0.01), 0.6 + k * 0.25, 0)
+			if a.ray(eye, eye + (at - eye) * 1.5, a.ENEMY) and e.struck(eye, (at - eye).normalized()).is_empty():
+				gap = at
+				break
+		aim(p, gap)
+		p.weapon().ammo = 1
+		p.reloading = 0
+		p.cooldown = 0
+		await click()
+		await frames(6)
+		if e.health < 100000 and not (stuck.call().size() == 1 and stuck.call()[0].stuck_in == e):
+			lost.append([gap - e.position, 100000 - e.health])
+	check(lost.is_empty(), "a bolt that only just gets the zombie stays in the zombie, too %s" % [lost])
 	stand_at(a, p, Vector3(18, 0, 3))
 	for times in 2: # through none, then a wall
 		p.weapon().ammo = 1
