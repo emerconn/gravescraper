@@ -1043,7 +1043,12 @@ func below_hand() -> String:
 		return under
 	under_at = top(s)
 	under = ""
-	if arena.collapse or arena.crane or arena.over or not in_shaft(cell_at(s) + side):
+	if arena.collapse or arena.crane or arena.over:
+		return under
+	if arena.rig and arena.rig.is_well(cell_at(s) + side): # the drill goes down through the whole tower
+		under = "" if arena.coop else "well"
+		return under
+	if not in_shaft(cell_at(s) + side):
 		return under
 	if arena.ray(top(s) + off * 0.6, top(s) + off * 0.6 + Vector3.DOWN * (Arena.Rig.HIGH * 2 + 1), Arena.SOLID):
 		under = "deck"
@@ -1053,6 +1058,8 @@ func below_hand() -> String:
 
 # Whether that empty cell is a hole with floor all around, and not the air beside the tower.
 func in_shaft(from_cell: Vector2i) -> bool:
+	if arena.rig and arena.rig.is_well(from_cell):
+		return false
 	var seen := {from_cell: true}
 	var next: Array[Vector2i] = [from_cell]
 	while next:
@@ -1075,7 +1082,7 @@ func drops() -> void:
 		return
 	crumbs(top(s), 14, off, 2.0)
 	arena.play("palm_free")
-	if below_hand() == "floor":
+	if below_hand() in ["floor", "well"]:
 		arena.play("shaft_draft")
 		chosen = true
 		me.last.falls_from(self)
@@ -1562,7 +1569,7 @@ func untold(what: String) -> bool:
 
 # The same way out for the paper tag.
 func down_there() -> String:
-	return {deck = "[C] Let go: a walkway is under you", floor = "[C] Let go: the next floor is under you"}.get(below_hand(), "")
+	return {deck = "[C] Let go: a walkway is under you", floor = "[C] Let go: the next floor is under you", well = "[C] Let go: the shaft has no bottom"}.get(below_hand(), "")
 
 func more() -> Array:
 	if below_hand() != "" and says() != down_there():

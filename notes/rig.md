@@ -44,6 +44,8 @@ paths:
 ## The derrick (derrick.gd)
 
 - **The derrick has a shaft alone** (`own` in `lay`; the user, 2026-12-29: "the pipe of the oil rig is going right through the stairs ... should have no walkways or anything i can walk through"): no walkway, ramp or platform below or above, only the drill, and the frame under the floor that the derrick stands on. Other shafts keep walkways. The suite `shaft` looks at 400 towers.
+- **The shaft of the derrick is a well through the whole tower** (`is_well`): nothing below catches a player ([edge](edge.md)). `RINGS` of steel with red lamps hang in the well, and the drill goes down further than a falling player sees.
+- **Nothing tall stands under or beside a walkway** (`is_under`, asked by `dress` in `builder.gd`): a floodlight stood up through the grating (the user, 2026-12-29).
 - **No banner hangs where a walkway runs along the wall** (`dress` in `builder.gd`; the user).
 
 - **The next floor never comes down through the derrick** (the user, 2026-12-29: "the oil rig phases through the next floor"). `floor_cleared` in `arena.gd` asks `is_down` first. If the derrick still stands, the derrick falls quickly (`blows(true)`), and then calls `floor_cleared` again.

@@ -82,12 +82,13 @@ func shaft() -> void:
 	var a: Node3D = await new_game()
 	var inside := []
 	var through := []
+	var poles := []
 	var shut := []
 	var many := 0
 	var built := 0
 	var walkways := 0
-	for tower in range(1, 400):
-		for n: int in [3, 11, 16]:
+	for tower in [93745] + range(1, 400):
+		for n: int in [3, 11, 16] if tower < 9999 else [6]:
 			a.Floors.picked.clear()
 			var rig: Dictionary = a.Rig.of(tower, n)
 			if not rig:
@@ -105,7 +106,7 @@ func shaft() -> void:
 				for r: Dictionary in rig.ramps:
 					if range(0, a.Rig.LONG + 2).any(func(k: int) -> bool: return hole.has_point(r.top + r.way * k)):
 						inside.append([tower, n, r])
-			if built < 14 and tower > 20:
+			if built < 15 and tower > 20:
 				built += 1
 				a.tower_seed = tower
 				var site = a.mason.ask(n)
@@ -115,8 +116,13 @@ func shaft() -> void:
 						var nail: Vector3 = one[1].origin # the walkways' own rags hang on the railings, a metre higher, or below the grating
 						if nail.y > a.Rig.HIGH and nail.y < a.Rig.HIGH + 0.95 and Vector3i(floori(nail.x / a.CELL), 1, floori(nail.z / a.CELL)) in rig.decks:
 							through.append([tower, n, nail])
+				for m: Node3D in site.root.find_children("*", "MultiMeshInstance3D", true, false):
+					for b: Array in m.get_meta("boxes", []): # a floodlight stood up through a walkway (the user, tower 93745, floor 6)
+						if absf(b[1].y - 3.8) < 0.01 and b[1].x < 0.12 and range(9).any(func(i: int) -> bool: return Vector3i(floori(b[0].origin.x / a.CELL) + i % 3 - 1, 1, floori(b[0].origin.z / a.CELL) + i / 3 - 1) in rig.decks):
+							poles.append([tower, n, b[0].origin])
 				site.root.free()
 				await process_frame
+	check(poles.is_empty(), "no floodlight stands up through a walkway (%d) %s" % [poles.size(), poles.slice(0, 3)])
 	check(many > 60 and inside.is_empty(), "no walkway and no ramp goes through a derrick, on %d floors %s" % [many, inside.slice(0, 3)])
 	check(shut.is_empty(), "nothing shuts the way out from under a ramp %s" % [shut.slice(0, 3)])
 	check(walkways == many, "and every rig still has walkways (%d of %d)" % [walkways, many])

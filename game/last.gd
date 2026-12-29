@@ -55,6 +55,7 @@ const GLOVE := 2.4 # seconds until there's nothing left of yours
 const INTO := {glass = 0.15, black = 0.4, over = 0.66} # seconds from there: the player's boots meet the pane, the player's head the floor, and the picture is gone
 const DARKNESS := 15.0 # seconds down there until the stairs come down, or until half of the enemies are dead again
 const FASTEST := 33.0 # you fall
+const PIPE := 0.95 # metres from the middle of the shaft of an oil rig: the drill, and a player's shoulder
 const SLOW := 9.5 # and no faster than this into a window
 const TOUCH := 0.62 # metres from the wall to your eyes
 
@@ -120,6 +121,7 @@ var passed := -1
 var air_in := 0.0
 var turns_down := false
 var through := false # there's a floor right under the player: the hole was in the middle
+var well := false # down the shaft of a derrick, which has no floor below
 var wall: Facade
 var front := 0.0 # how far out the wall is, right beside the player
 var light: OmniLight3D
@@ -241,7 +243,7 @@ func drop_stubs() -> void:
 # The floor below is built before the player gets there: already while the zombies drag the player to a grave or a shaft, or else as soon as the player falls.
 func prepare() -> void:
 	arena = me.arena
-	if arena.wave < 2 or no_window() and not me.edge.chosen or friends() and not together or is_instance_valid(site) and site.number == arena.wave - 1:
+	if arena.wave < 2 or no_window() and (well or not me.edge.chosen) or friends() and not together or is_instance_valid(site) and site.number == arena.wave - 1:
 		return
 	site = arena.mason.ask(arena.wave - 1, {remembered = true, dark = true, ready = true}) # the floor below isn't there before the player can't see the floor below any more
 
@@ -252,10 +254,14 @@ func places(soon: float) -> void:
 
 # Whether the gap is only a hole in the middle, with the rest of the floor on the other side. at: the edge of the hole.
 func is_hole(at: Vector3, out: Vector3) -> bool:
-	return range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") not in [" ", Arena.Goals.Bridge.ON])
+	return not is_well(at + out * 0.3) and range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") not in [" ", Arena.Goals.Bridge.ON])
 
 func no_window() -> bool:
-	return doomed or cast_off or adrift() or arena.wave < 2 or fallen >= PRICE.size()
+	return doomed or cast_off or well or adrift() or arena.wave < 2 or fallen >= PRICE.size()
+
+# The shaft of an oil rig's derrick goes through the whole tower, so there's no floor below either. The user let go there, landed on the next floor, and that made no sense: the pipe goes straight down.
+func is_well(at: Vector3) -> bool:
+	return me.arena.rig != null and me.arena.rig.is_well(me.arena.cell_of(at))
 
 # Whether the crane has the floor: then no floor below takes a player who falls, and only the hook saves the player (the user). A player who fell and climbed back up found a floor
 # without enemies.
@@ -507,6 +513,7 @@ func stops() -> void:
 	opens = -1.0
 	doomed = false
 	cast_off = false
+	well = false
 	enters = {}
 	if how == "falls" and me.edge.how:
 		me.edge.ends()
@@ -1122,13 +1129,14 @@ func falls_from(e: RefCounted) -> bool:
 	passed = -1
 	enters = {}
 	turns_down = false
+	well = is_well(start + off * 0.6)
 	prepare()
-	through = not cast_off and (is_hole(start, off) or e.chosen)
+	through = not cast_off and not well and (is_hole(start, off) or e.chosen)
 	if not cast_off or not is_instance_valid(wall): # the wall that flew past the coffin flies on past the player
 		if is_instance_valid(wall):
 			wall.queue_free()
 		wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
-		wall.visible = not adrift() or arena.crane.mood == "rests" # beside the tower there's only air
+		wall.visible = not well and (not adrift() or arena.crane.mood == "rests") # beside the tower there's only air, and down the shaft the shaft's own walls
 		arena.game.add_child(wall)
 	front = wall.front
 	if through: # there's a hole in the middle of the floor, and the player lands on the next floor
@@ -1144,7 +1152,7 @@ func falls_from(e: RefCounted) -> bool:
 	light.light_color = Color("ffa050")
 	light.light_energy = 0.0
 	light.light_specular = 0.2
-	wall.add_child(light)
+	(arena.game if well else wall).add_child(light) # nobody sees the wall down the well, and nobody would see the light either
 	bring_along(e)
 	return true
 
@@ -1214,6 +1222,8 @@ func fall(delta: float) -> void:
 		e.eyes -= off * (gap - near_to) * minf(delta * 9, 1)
 	if e.eyes.y > wall.top + Arena.FLOOR_H / 2 + 0.3 or not wall.visible: # there's no wall yet, or none at all
 		gap = 9.0
+	if well:
+		flat = tumbles(flat, down)
 	if gap < near_to:
 		e.eyes += off * (near_to - gap) * minf(delta * 14, 1)
 		if flat.dot(off) < 0:
@@ -1276,6 +1286,28 @@ func beside_you() -> Node3D:
 		if m.visible and m.aloft == 2 and m.parts[-1].global_position.distance_to(me.edge.eyes) < (9.0 if not best else best.parts[-1].global_position.distance_to(me.edge.eyes)):
 			best = m
 	return best
+
+# Down the shaft: the pipe in the middle and the steel rings on the walls throw the player about, and nothing there can be held on to.
+func tumbles(flat: Vector3, down: float) -> Vector3:
+	var e: RefCounted = me.edge
+	var derrick: Node3D = arena.rig.derrick
+	var from: Vector3 = (e.eyes - derrick.to_global(derrick.c)) * FLAT
+	var room := Vector3(derrick.wide.x, 0, derrick.wide.y) - Vector3(0.55, 0, 0.55)
+	var out := Vector3.ZERO
+	if from.length() < PIPE:
+		out = from.normalized() if from.length() > 0.05 else -off
+	elif absf(from.x) > room.x or absf(from.z) > room.z:
+		out = Vector3(-signf(from.x), 0, 0) if absf(from.x) > room.x else Vector3(0, 0, -signf(from.z))
+	if out and flat.dot(out) < 0:
+		var at: Vector3 = e.eyes - out * 0.4 + Vector3.DOWN * 0.5
+		flat = (flat - out * flat.dot(out)) * 0.6 + out * randf_range(2.6, 4.2)
+		e.spins = signf(randf() - 0.5) * 1.5
+		me.neck.speed += Vector3(randf_range(-2, 2), randf_range(-2, 2), 3.0 * e.spins) * arena.hud.movement.value
+		me.shake = maxf(me.shake, 1.6)
+		arena.play("hull_hit", at, randf_range(0.7, 0.85), 4)
+		arena.play("spine_wall", null, randf_range(0.9, 1.1))
+		arena.spray(at, out * 1.5 + Vector3.UP * (3 + down * 0.4), 1.4)
+	return flat
 
 # A friend is there to look at, and not to be inside of.
 func keeps_clear(delta: float) -> void:
@@ -1389,6 +1421,10 @@ func rushes(delta: float, down: float, near: Dictionary) -> void:
 	light.global_position = e.eyes + off * 1.1 + Vector3.UP * (fposmod(at + 0.5, 1.0) - 0.5) * Arena.FLOOR_H
 	light.light_energy = 1.9 * float(at > Facade.DARK - 0.6 and at < Facade.STOREYS and not no_window())
 	light.light_color = Color("ffa050")
+	if well: # one red lamp after another
+		light.global_position = e.eyes + off * 0.6 + Vector3.UP * (fposmod(at, 1.0) - 0.5) * Arena.FLOOR_H
+		light.light_color = Color("ff4a2a")
+		light.light_energy = 6.0 + 5.0 * absf(sin(at * PI)) # brightest beside a lamp
 	if grinding > 0.5: # the sparks are bright enough to see by
 		light.global_position = scrape_at() + off * 0.35
 		light.light_color = Color("ffb060")
@@ -1815,6 +1851,8 @@ func clears_up() -> void:
 		partner = null
 	if is_instance_valid(wall) and not arena.over:
 		wall.queue_free()
+	if well and is_instance_valid(light):
+		light.queue_free()
 	drop_stubs()
 
 # --- One floor down ---

@@ -383,6 +383,15 @@ func covers(p: Vector3) -> bool:
 	var y := p.y - global_position.y
 	return y < HIGH and Vector3i(at.x, 1, at.y) in rig.decks or slopes.get(at, []).any(func(s: Array) -> bool: return s[1] > y)
 
+# Whether that cell is the shaft of the derrick, which the drill goes down through the whole tower. Nothing catches a player there (the user).
+func is_well(at: Vector2i) -> bool:
+	return rig.kind in DERRICKS and rig.holes and rig.holes[0].has_point(at)
+
+# Whether a walkway or a ramp hangs over that cell or right beside. What is taller than a walkway hangs high (a floodlight, a chimney) can't stand there.
+static func is_under(of: Dictionary, at: Vector2i) -> bool:
+	return of.get("decks", {}).keys().any(func(d: Vector3i) -> bool: return d.y > 0 and absi(d.x - at.x) < 2 and absi(d.z - at.y) < 2) \
+		or of.get("ramps", []).any(func(r: Dictionary) -> bool: return r.level == 1 and range(4).any(func(k: int) -> bool: return maxi(absi(r.top.x + r.way.x * k - at.x), absi(r.top.y + r.way.y * k - at.y)) < 2))
+
 # How something without a physics body moves on: along a walkway or a railing, and never through the steel. room: how near the flyer gets.
 func glances(from: Vector3, velocity: Vector3, delta: float, room := 0.0) -> Vector3:
 	for k in 3:
@@ -621,7 +630,7 @@ func add_derrick(hole: Rect2i, b: Arena.Mason.Site) -> void:
 	add_child(drill)
 	drills.append(drill)
 	var iron := []
-	for k in 22:
+	for k in 46: # further down than a falling player gets to see (last.gd)
 		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4)), Vector3(0.46, 2.4, 0.46), paint.paint("6a7078", 0.9)])
 		iron.append([Transform3D(Basis(Vector3.UP, k * 0.5), Vector3.UP * (tall - 4 - k * 2.4 - 1.2)), Vector3(0.8, 0.34, 0.8), paint.paint("3c4146", 0.9)])
 		iron.append([Transform3D(Basis(Vector3.UP, k * 0.9), Vector3.UP * (tall - 4 - k * 2.4 - 0.4)), Vector3(1.6, 0.14, 0.32), paint.paint("8a9096", 0.9)])

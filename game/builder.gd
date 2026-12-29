@@ -192,7 +192,8 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 		d.bare = inside.disco.cells
 	var hangs := Flutter.Hangs.new(hash([arena.tower_seed, floor_number, "hangs"]), look)
 	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {})
-	var decks: Dictionary = Rig.of(arena.tower_seed, floor_number).get("decks", {})
+	var rig := Rig.of(arena.tower_seed, floor_number)
+	var decks: Dictionary = rig.get("decks", {})
 	for at: Vector3 in root.get_meta("posts", []):
 		hangs.post(at)
 	if root.has_node("crane"):
@@ -267,7 +268,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					crates[at] = d.boxes.slice(first)
 				elif Floors.kept_clear(at, floor_number) or at in taken:
 					continue
-				elif sideways and marks < 12 and d.rng.randf() < 0.16:
+				elif sideways and marks < 12 and d.rng.randf() < 0.16 and not Rig.is_under(rig, at): # no floodlight up through a walkway (the user)
 					marks += 1
 					d.landmark(middle + Vector3(sideways[0].x * 0.75, 0, 0))
 				elif d.rng.randf() < 0.3:

@@ -992,7 +992,7 @@ func everywhere(before, _p) -> void:
 
 # Inside the tower the player lets go of a ledge with C: onto a walkway below, or down the shaft to the next floor. Never on the outside.
 func letting_go(a, p) -> void:
-	var seen := {deck = 0, floor = 0, "" = 0}
+	var seen := {deck = 0, floor = 0, well = 0, "" = 0}
 	var wrong := []
 	var tested := {}
 	for n: int in [3, 7, 11, 13]:
@@ -1031,7 +1031,7 @@ func letting_go(a, p) -> void:
 						clear(a)
 						await frames(4)
 	p.edge.ends()
-	check(wrong.is_empty() and seen.floor > 5 and seen[""] > 5, "C is offered over every shaft and never over the street %s %s" % [seen, wrong.slice(0, 4)])
+	check(wrong.is_empty() and seen.floor + seen.well > 5 and seen[""] > 5, "C is offered over every shaft and never over the street %s %s" % [seen, wrong.slice(0, 4)])
 
 func drops_from(a, p, n: int, what: String) -> void:
 	p.health = 100
@@ -1046,6 +1046,18 @@ func drops_from(a, p, n: int, what: String) -> void:
 	Input.action_release("dodge")
 	if what == "":
 		check(p.edge.hangs() and "Let go" not in tag, "floor %d: over the street C does nothing, and no tag says so (%s)" % [n, tag])
+		return
+	if what == "well": # the drill goes down through the whole tower, and so does the player (the user)
+		check("no bottom" in tag and p.edge.how == "falls" and p.last.well and not p.last.through and p.last.no_window(), "floor %d: C over the drill is the last fall (%s)" % [n, tag])
+		var from: float = p.edge.eyes.y
+		var out_of := 0.0
+		for i in 60 * 2:
+			await physics_frame
+			var off: Vector3 = (p.edge.eyes - a.rig.derrick.to_global(a.rig.derrick.c)).abs()
+			out_of = maxf(out_of, maxf(off.x - a.rig.derrick.wide.x, off.z - a.rig.derrick.wide.y))
+		check(from - p.edge.eyes.y > 20 and out_of < 0.4 and a.wave == n and p.edge.how == "falls", "%.0f m down in two seconds, inside the walls of the shaft (%.1f m)" % [from - p.edge.eyes.y, out_of])
+		p.last.stops()
+		await frames(10)
 		return
 	for i in 60 * 5:
 		await physics_frame

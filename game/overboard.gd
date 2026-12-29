@@ -325,7 +325,7 @@ func goes(e: Dictionary, by: Vector3) -> void:
 	var below: Vector3 = arena.lean.out_of(start)
 	below.y = arena.City.STREET
 	hooked = me.suit == m and me.hook.has
-	walled = not me.last.adrift()
+	walled = not me.last.adrift() and not me.last.is_well(e.foot + off * 0.5) # down the well of a derrick the shaft has walls
 	if walled:
 		wall = Facade.new(arena, start, e.foot, off, Vector3.UP.cross(off), true, me.last.fallen)
 		arena.game.add_child(wall)

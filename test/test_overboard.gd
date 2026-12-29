@@ -330,7 +330,7 @@ func into_the_rig(a, p) -> void:
 	for n in range(2, 12):
 		a.go_to_floor(n)
 		await frames(3)
-		if a.rig:
+		if a.rig and a.rig.rig.holes.any(func(h: Rect2i) -> bool: return not a.rig.is_well(h.position)):
 			break
 	a.timer = INF
 	a.to_spawn = 0

@@ -60,6 +60,7 @@ To try: `edge` in the console (`edge 1`: from the upper walkway of a rig, `edge 
 - **A walkway below** catches the player without damage.
 - **No walkway below** (`drops_in` in `last.gd`): the player falls down the shaft, breaks through the ceiling of the next floor and lands on one knee, `DROP` health poorer, awake and armed, with the sodas kept. That fall doesn't count towards the falls that end a run, and the view stays where the player looks.
 - **With friends only a walkway counts,** because a floor changes for everybody together.
+- **Over the drill of an oil rig C is the last fall** (`well` in `last.gd`; the user, 2026-12-29: the pipe goes straight down through the building, so landing on the next floor made no sense). The tag says that the shaft has no bottom. The pipe and the rings throw the player about (`tumbles`), and only the zipline hook helps.
 - **While the tower comes down** (`collapse.gd`) C lets go of any edge, because falling is a way down too.
 
 ## A friend's hand (`wrist.gd`)

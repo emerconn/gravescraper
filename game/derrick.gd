@@ -25,6 +25,7 @@ const KICK := 2.0 # when the last blast throws the derrick over
 const DRAGS := 1.5 # seconds later the wreck begins to slide over the edge,
 const OUT_BY := 6.4 # and by then everything should be past the edge
 const MOST := 12.0
+const RINGS := 14 # storeys of the well under the derrick that have steel and a lamp
 const HURRY := {from = 1.1, pace = 1.7} # how the derrick falls when nobody has blown up the derrick
 const DOWN := -6.5 # metres under the floor: lower than that nothing is in the way of the next floor
 const THICK := {leg = 0.46, across = 0.2, ring = 0.26} # any thinner, and nobody sees the derrick fold against the dark city
@@ -110,6 +111,14 @@ func setup(from: Node3D, floor_number: int, hole: Rect2i) -> void:
 		var hung := corner(0, i) + (corner(0, i) - c).sign() * Vector3(0.36, 0, 0.36)
 		boxes.append(rod(hung, hung + Vector3.UP * (DEEP - 0.1), 0.2, rig.paint.paint("4a5056", 0.4)))
 		boxes.append(rod(corner(0, i), hung, 0.3, rig.paint.paint("3c4146", 0.4)))
+	for k in RINGS: # steel around the walls of the well, storey under storey, with a red lamp on every ring: a falling player sees how fast
+		var deep := Vector3.DOWN * (DEEP + 3.0 + k * Arena.FLOOR_H)
+		var at := range(4).map(func(i: int) -> Vector3: return c + deep + Vector3([-1, 1, 1, -1][i] * (wide.x + 0.2), 0, [-1, -1, 1, 1][i] * (wide.y + 0.2)))
+		for i in 4:
+			boxes.append(rod(at[i], at[(i + 1) % 4], 0.34, rig.paint.paint("3c4146", 0.4)))
+		boxes.append(rod(at[k % 4], at[k % 4].lerp(c + deep, 0.24), 0.2, rig.paint.paint("6a3a22", 0.3)))
+		var lit: Vector3 = at[(k + 1) % 4].lerp(at[(k + 2) % 4], 0.5) + Vector3.DOWN * 0.3
+		boxes.append([Transform3D(Basis(), lit.lerp(c + deep, 0.06)), Vector3(0.36, 0.3, 0.36), Arena.glow(Color("ff2a14"), 3.0)])
 	Arena.batch(foot, boxes)
 	for i in 4:
 		gauges.append(gauge())
