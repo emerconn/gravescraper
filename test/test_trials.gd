@@ -78,6 +78,13 @@ func begins(i: int) -> void:
 		var stuck: bool = p.test_move(p.global_transform.translated(Vector3.UP * 0.1), Vector3.UP * 0.01)
 		if stuck or absf(p.position.y - a.floor_y(maxi(a.wave, 1))) > 3.4 or not a.over and a.map.get(a.cell_of(p.position), " ") == " ":
 			missing.append("room for the player at %s %s" % [p.position, a.cell_of(p.position)])
+	var there: Dictionary = a.hud.signs.all()
+	if not there.has("trial"):
+		missing.append("the strip that says what to look for")
+	else:
+		for what: String in there: # an announcement goes away soon
+			if what not in ["trial", "banner"] and there[what].intersects(there.trial):
+				missing.append("room for the strip beside: %s" % what)
 	check(missing.is_empty(), "%s: and what the line is about is there %s (%d of %d ms)" % [of[2], missing, built, Time.get_ticks_msec() - from])
 	a.free()
 	await process_frame

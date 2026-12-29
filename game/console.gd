@@ -787,7 +787,8 @@ class Seer extends Control:
 			at.y = clampf(at.y, big + 4, size.y - 6)
 			draw_string_outline(font, at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 6, Color.BLACK)
 			draw_string(font, at, what, HORIZONTAL_ALIGNMENT_LEFT, -1, big, color)
-		say.call(Vector2(size.x * 0.02, size.y * 0.2), waits_for(), Color("ffe0a0"))
+		var strip: Rect2 = arena.hud.signs.there.get("trial", Rect2()) # what the player tries (hud.gd)
+		say.call(Vector2(size.x * 0.02, maxf(size.y * 0.2, strip.end.y + big + 6)), waits_for(), Color("ffe0a0"))
 		for e: Node3D in everybody():
 			var high: float = (0.6 if e.get("crawling") or e.get("parts") else 1.9) * (e.size if e.get("size") is float else 1.0)
 			var feet: Vector3 = e.global_position
