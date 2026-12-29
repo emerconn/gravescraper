@@ -3909,6 +3909,7 @@ func whole_game() -> Dictionary:
 		horde = [a.horde.place.cell, a.horde.place.out, a.horde.gone >= 0] if a.horde.is_there() else [],
 		burnt = burnt.map(func(c: Vector2i) -> Array: return [c, c in a.blaze.cells]),
 		holes = broken.filter(func(c: Vector2i) -> bool: return c not in burnt).map(func(c: Vector2i) -> Array: return [c, a.map[c], hash(a.holes.gone[c])]), walls = a.map.values().count("#"),
+		rags = a.clings.hung().reduce(func(sum: int, m: Node) -> int: return m.get_meta("on").values().reduce(func(n: int, all: Array) -> int: return n + all.size(), sum), 0), # what still hangs on the walls
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
 		over = [R.above.waiting(), R.above.many, R.above.stepped], night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],

@@ -265,8 +265,8 @@ func loosens(cell: Vector2i, way: Vector3, gone: Callable) -> void:
 			who.pieces[0].part.freeze = false
 			who.pieces[0].part.apply_central_impulse((way + Vector3.UP) * who.pieces[0].part.mass)
 	var middle: Vector3 = arena.cell_center(cell.x, cell.y) + up
-	for b: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs") + arena.get_tree().get_nodes_in_group("bodies").reduce(func(all: Array, e: Node) -> Array: return all + e.parts, []):
-		if b.sleeping and absf(b.position.x - middle.x) < 1.6 and absf(b.position.z - middle.z) < 1.6: # whatever lies still doesn't notice that something is gone
+	for b: Variant in arena.get_tree().get_nodes_in_group("gibs") + arena.get_tree().get_nodes_in_group("bodies").reduce(func(all: Array, e: Node) -> Array: return all + e.parts, []):
+		if is_instance_valid(b) and b.sleeping and absf(b.position.x - middle.x) < 1.6 and absf(b.position.z - middle.z) < 1.6: # whatever lies still doesn't notice that something is gone
 			b.sleeping = false
 
 func cell_near(at: Vector3) -> Vector2i:

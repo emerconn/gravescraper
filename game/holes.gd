@@ -591,6 +591,7 @@ func clears(cell: Vector2i, way := Vector3.UP) -> void:
 	unsettled.erase(cell)
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(0, 0, 0))
 	if cell not in slot:
+		shows_soon() # the blood on a crate falls at once
 		return
 	shows()
 	for mat: Arena.Paint in drawn:
