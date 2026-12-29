@@ -758,6 +758,7 @@ func open_up(n: int) -> void:
 					var c: Vector2i = w.cells.position + Vector2i(x, y)
 					arena.map[c] = " "
 					arena.grid.set_point_solid(c)
+					arena.clings.floor_goes(c)
 			arena.play("floor_rips", middle, randf_range(0.82, 1.08))
 			glows(root, w, n)
 			for k in 5:
@@ -1004,6 +1005,7 @@ func strip(above: Node3D, n: int) -> void:
 			await get_tree().process_frame
 		if is_instance_valid(rest[i]):
 			rest[i].hide()
+	arena.stains.clean_up(-INF, Arena.floor_y(n + 1) - 0.1)
 
 # The player's feet find something. A long way down the landing hurts.
 func land() -> void:

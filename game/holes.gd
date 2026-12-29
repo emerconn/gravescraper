@@ -666,6 +666,8 @@ func stands(cell: Vector2i, all: Array) -> void:
 	(hold() if not is_frame(cell) else arena.level).add_child(body) # flying blood knows the blocks of walls and crates, and of anything else only what is solid (clots.gd)
 	bodies[cell] = body
 	shapes[cell] = all
+	if is_frame(cell):
+		arena.clots.soon()
 
 # Whether the next layer along that axis is there as well.
 static func full(there: PackedByteArray, at: Vector3i, big: Vector3i, axis: int) -> bool:
@@ -743,7 +745,9 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 		fallen[cell] = true
 		arena.shell.loses(cell, way)
 	if what != "W": # there's no floor under a window
-		arena.batch(arena.level, Arena.Memory.rubble(boxes, middle, 12))
+		var lies: Array = Arena.Memory.rubble(boxes, middle, 12)
+		arena.batch(arena.level, lies)
+		arena.level.get_meta("litter", {}).get_or_add(cell, []).append_array(lies)
 	if not way: # the wall came down long ago
 		return
 	var around := AABB(middle + Vector3(-1, 0, -1), Vector3(2, Arena.WALL_H, 2))
@@ -784,6 +788,7 @@ func clears(cell: Vector2i, way := Vector3.UP) -> void:
 	if arena.map.get(cell) != "c":
 		parts(cell)
 	if cell in bodies:
+		bodies[cell].collision_layer = 0 # at once, or blood that lands in this step still finds a wall
 		bodies[cell].queue_free()
 	bodies.erase(cell)
 	shapes.erase(cell)

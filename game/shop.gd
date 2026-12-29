@@ -124,6 +124,8 @@ func burst_open() -> void:
 	lid.hide()
 	shut.queue_free()
 	boards.hide()
+	arena.stains.sheds(global_transform * AABB(Vector3(-0.55, 0, 0.17), Vector3(1.1, 2.2, 0.3)), out)
+	arena.clots.soon()
 
 func build() -> void:
 	if kind == "coffin":
@@ -756,12 +758,16 @@ func hand_back() -> void:
 
 func sink(delay := 0.0) -> void:
 	remove_from_group("shops")
-	arena.stains.wipe(global_transform * AABB(Vector3(-1.1, 0, -0.36), Vector3(2.2, 2.9, 0.8)))
 	var down := create_tween()
 	if lid:
 		down.tween_property(lid, "position:y", 0.0, 0.25).set_delay(delay)
 		down.tween_callback(func() -> void: arena.play("coffin_shut", global_position, randf_range(0.86, 1.09)))
-	down.tween_callback(func() -> void: arena.only_here(arena.dig.bind(global_position + Vector3.UP * 0.1, 0.5)))
+	down.tween_callback(func() -> void:
+		for body: StaticBody3D in find_children("*", "StaticBody3D", true, false): # the blood on the stand drops in the same moment, and doesn't keep the stand's shape in the air
+			body.collision_layer = 0
+		arena.stains.sheds(global_transform * AABB(Vector3(-1.2, 0, -0.45), Vector3(2.4, 2.9, 0.95)), Vector3.ZERO)
+		arena.clots.soon()
+		arena.only_here(arena.dig.bind(global_position + Vector3.UP * 0.1, 0.5)))
 	down.tween_property(self, "position:y", position.y - DEPTH, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	down.tween_callback(queue_free)
 

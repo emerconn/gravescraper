@@ -80,7 +80,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **Something new on a wall** that isn't one of the wall's boxes (`walls` of the floor) needs a line with `Clings.note` in `builder.gd`, or hangs in the air one day. A light made with `shines` gets the line alone.
 - **No way at all means long ago**: with `Vector3.ZERO` nothing flies and nothing falls. An explosion once gave no way, so walls that blew up went without a sound and left all blood in the air. `hits` gives every wall a way out from the explosion.
 - **How far out**: nails sit 14 cm in front of the wall, saints and sinks stand out 25 cm. A test with 12 cm found no rag, no tape and no chain, ever. So everything on a wall knows the wall's cell, and nobody measures.
-- **A piece of the floor** (`floor_goes`) takes litter, light, blood and bodies along, and a piece of parapet whatever is tied there (`unties`).
+- **A piece of the floor** (`floor_goes`) takes litter, rubble, fallen rags, light, blood and bodies along (`litter` of the floor: whatever lies on a cell for good needs an entry there), and a piece of parapet whatever is tied there (`unties`).
 
 ## Friends and memory
 

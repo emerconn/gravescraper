@@ -66,27 +66,34 @@ func skin(cell: Vector2i) -> Array:
 				skins[cell].append([b[0].affine_inverse(), size / 2, b[0]])
 	return skins[cell]
 
-# Which wall or crate that is, or nowhere.
+# Which wall, crate or frame that is, or nowhere.
 func cell_of(at: Vector3) -> Vector2i:
 	var here: Vector3 = at - arena.level.global_position
 	var cell := Vector2i(floori(here.x / Arena.CELL), floori(here.z / Arena.CELL))
-	var from: float = {"D": Shell.DOOR.y, "W": Shell.SILL, "": INF}.get(arena.holes.kind(cell), -0.05) # under a lintel is the leaf of the door, and under a window the parapet
-	return cell if here.y > from and here.y < Arena.WALL_H + 0.05 and arena.level.has_meta("dressed") else Vector2i.MAX
+	var kind: String = arena.holes.kind(cell)
+	var from: float = {"D": Shell.DOOR.y, "W": Shell.SILL, "": INF}.get(kind, -0.05) # under a lintel is the leaf of the door, and under a window the parapet
+	if kind == "W" and here.y <= from and here.y > -0.05 and arena.holes.boxes_of(cell).any(func(b: Array) -> bool: return AABB(b[0].origin - b[1] / 2, b[1]).grow(0.05).has_point(here)): # but the post in a corner stands on the floor
+		return cell
+	return cell if here.y > from and here.y < Arena.WALL_H + 0.05 else Vector2i.MAX
 
 # Like arena.ray, but where the player sees something: a pew is some planks and a lot of air, though solid from end to end, and a wall has holes.
 func shown(from: Vector3, to: Vector3) -> Dictionary:
+	if arena.upstairs(to): # the next floor, from the stairs
+		return arena.up_there("clings", "shown", [from, to])
 	var hit: Dictionary = arena.ray(from, to, Arena.WORLD | Arena.ROOF)
 	for tries in 3:
 		if not hit:
-			break
+			return hit
 		var way := (to - from).normalized()
 		var begins: Vector3 = hit.position - way * minf(0.25, from.distance_to(hit.position)) # some of the boxes stand out of what is solid
 		if hit.collider.has_meta("steps"): # a smooth ramp, and the player sees steps
-			var on_step := on_boxes(steps(hit.collider), begins, to + way * 0.3)
-			return on_step if on_step else hit
+			return on_boxes(steps(hit.collider), begins, to + way * 0.3)
 		var cell := cell_of(hit.position - hit.normal * 0.02)
 		if cell == Vector2i.MAX:
-			break
+			return hit
+		if not arena.level.has_meta("dressed"): # nobody knows yet what the wall will look like, but the wall can break all the same
+			hit.cell = cell
+			return hit
 		var seen := on_skin(cell, begins, to)
 		if seen:
 			return seen
@@ -96,13 +103,13 @@ func shown(from: Vector3, to: Vector3) -> Dictionary:
 			if (to - out).dot(way) <= 0:
 				return {}
 		hit = arena.ray(out, to, Arena.WORLD | Arena.ROOF)
-	return hit
+	return {} # through three gaps, and not to the invisible front of what comes next
 
 # A bullet that ends at the front of a crate, and most of a pew is air: where the player sees the bullet hit.
 func surface(at: Vector3, way: Vector3) -> Vector3:
 	if arena.upstairs(at):
 		return arena.up_there("clings", "surface", [at, way])
-	if arena.map.get(cell_near(at + way * 0.02)) != "c":
+	if arena.map.get(cell_near(at + way * 0.02)) != "c" or not arena.level.has_meta("dressed"):
 		return at
 	var seen := shown(at - way * 0.05, at + way * 2.2)
 	return seen.position if seen else at
@@ -176,6 +183,8 @@ func lets_go(cell: Vector2i, way: Vector3, all := true) -> void:
 	for m: MultiMeshInstance3D in hung():
 		unhook(m, cell, func(b: Array) -> bool: return b[3].a < 0 and gone.call(b[1].origin), way) # less than 0: against a wall, and not on a walkway over the wall
 	goes_out(Vector3i(cell.x, 0, cell.y), way, gone)
+	if not all:
+		arena.stains.strips(cell)
 	if way:
 		loosens(cell, way, gone)
 
@@ -286,4 +295,11 @@ func floor_goes(cell: Vector2i) -> void:
 	if cell in litter:
 		arena.breaks.crumble(litter[cell], middle, Vector3.ZERO, arena.level.global_position.y)
 		litter.erase(cell)
+	for m: MultiMeshInstance3D in arena.get_tree().get_nodes_in_group("heaps"): # rags and chains that lie there from a wall
+		var box: AABB = m.custom_aabb
+		if arena.level.is_ancestor_of(m) and cell_near(box.get_center()) == cell:
+			m.remove_from_group("heaps")
+			var down := m.create_tween()
+			down.tween_property(m, "position:y", m.position.y - 40, 2.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			down.tween_callback(m.queue_free)
 	arena.breaks.let_fall(AABB(middle + arena.level.global_position - Vector3(1, Arena.SLAB_H, 1), Vector3(2, Arena.SLAB_H + 0.3, 2)), Vector3.ZERO, true, arena.level.global_position.y - Arena.FLOOR_H)

@@ -224,6 +224,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 						d.boxes.resize(above)
 						if b.note and plan[at] in ".S":
 							d.boxes.append_array(Memory.rubble(was, middle, 5))
+							litter.get_or_add(at, []).append_array(d.boxes.slice(above))
 							above = d.boxes.size()
 					inside.get_or_add_panels(root, at).append_array(d.boxes.slice(above))
 				if not inside and plan[at] in ".SP":
@@ -254,6 +255,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 						d.boxes.resize(first)
 						if b.note:
 							d.boxes.append_array(Memory.rubble(was, middle, 9))
+							litter[at] = d.boxes.slice(first)
 							crates[at] = []
 							continue
 					crates[at] = d.boxes.slice(first)
@@ -269,9 +271,10 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 						d.boxes.resize(bare)
 						d.lights = d.lights.filter(func(l: Array) -> bool: return l[6] != d.on)
 						d.grates.erase(middle)
-					litter[at] = d.boxes.slice(bare)
+					litter.get_or_add(at, []).append_array(d.boxes.slice(bare))
 				elif d.rng.randf() < 0.06: # old blood
 					d.add(Vector3(d.some(0.5, 1.6), 0.02, d.some(0.5, 1.6)), middle, arena.blood)
+					litter.get_or_add(at, []).append(d.boxes[-1])
 		if b.how.has("dark"):
 			Memory.put_out(d.boxes)
 		await batch_slowly(root, d.boxes, b)

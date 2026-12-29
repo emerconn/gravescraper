@@ -157,6 +157,97 @@ func clings(a) -> void:
 	check(torn > 2, "on %d floors a piece of the floor went" % torn)
 	check(fell.values().max() > 3, "rags, chains and tape lie on the floor %s" % fell)
 	await stuck(a, floors.values()[0])
+	await rubble(a, floors.values()[0])
+	await corner(a)
+	await next_floor(a)
+
+# The blood stains on that wall that the player sees.
+func on_wall(a, c: Vector2i) -> Array:
+	return range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] == c and a.stains.is_here(a.stains.marks[i].origin))
+
+# Where a wall fell, and then the floor under the rubble goes as well.
+func rubble(a, where: Array) -> void:
+	await goes_to(a, where[0], where[1])
+	a.player.position = a.cell_center(0, 0) + Vector3.UP * 60
+	var up: Vector3 = a.level.global_position
+	var round_ := func(c: Vector2i) -> bool: return range(9).all(func(k: int) -> bool: return k == 4 or a.map.get(c + Vector2i(k % 3 - 1, k / 3 - 1), " ") in ".#")
+	var walls: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.holes.may_fall(c) and not Floors.kept_clear(c, a.wave) and round_.call(c))
+	check(walls.size() > 0, "a wall in the open")
+	var c: Vector2i = walls[0]
+	for k in 9:
+		var beside := c + Vector2i(k % 3 - 1, k / 3 - 1)
+		if a.map[beside] == "#":
+			a.holes.falls(beside, Vector3.RIGHT)
+	var middle: Vector3 = a.cell_center(c.x, c.y)
+	a.flutter.falls([[Transform3D(Basis.from_scale(Vector3(0.1, 0.1, 0.02)), middle + Vector3.UP * 2), Color.WHITE, Color(0, 0.5, 0, -1)]]) # a rag
+	await frames(90)
+	var lies: Array = a.level.get_meta("litter").get(c, []).duplicate()
+	var rags: int = get_nodes_in_group("heaps").filter(func(m: Node3D) -> bool: return a.clings.cell_near(m.custom_aabb.get_center()) == c).size()
+	check(lies.size() > 3 and rags > 0, "%d stones and %d rags lie where the wall stood" % [lies.size(), rags])
+	a.holes.pit(middle + up + Vector3.UP * 0.3)
+	await frames(2)
+	var left: int = get_nodes_in_group("heaps").filter(func(m: Node3D) -> bool: return a.clings.cell_near(m.custom_aabb.get_center()) == c).size()
+	check(a.map[c] == " " and lies.all(func(b: Array) -> bool: return b[1] == Vector3.ZERO) and left == 0, "and all of that goes with the floor (%d rags are left)" % left)
+
+# The post in the corner of the windows stands on the floor, so blood low down knows the post as well.
+func corner(a) -> void:
+	await goes_to(a, 861501, 4)
+	var up: Vector3 = a.level.global_position
+	var posts: Array = a.holes.frames().keys().filter(func(c: Vector2i) -> bool: return a.holes.kind(c) == "W" and a.holes.boxes_of(c).any(func(b: Array) -> bool: return b[0].origin.y - b[1].y / 2 < 0 and minf(b[1].x, b[1].z) > 0.5))
+	check(posts.size() > 0, "there are %d posts in the corners" % posts.size())
+	var seen := 0
+	for c: Vector2i in posts:
+		var box: Array = a.holes.boxes_of(c).filter(func(b: Array) -> bool: return b[0].origin.y - b[1].y / 2 < 0)[0]
+		for way: Vector2i in Floors.WAYS:
+			var out := Vector3(way.x, 0, way.y)
+			var at: Vector3 = up + box[0].origin * Vector3(1, 0, 1) + Vector3.UP * 0.7
+			var hit: Dictionary = a.clings.shown(at + out * 1.2, at)
+			seen += int(hit.get("cell") == c)
+	check(seen > 0, "and blood below the windows knows the post (%d sides)" % seen)
+	var frames_: Array = a.holes.frames().keys().filter(func(c: Vector2i) -> bool: return a.holes.kind(c) == "W" and c not in posts)
+	var at: Vector3 = a.cell_center(frames_[0].x, frames_[0].y) + up + Vector3.UP * 0.6
+	check(a.clings.cell_of(at) == Vector2i.MAX, "but the parapet under a window is no window")
+
+# From the stairs: blood on the next floor knows the wall up there, and goes with the blocks. The same place one floor down keeps the blood.
+func next_floor(a) -> void:
+	await goes_to(a, 861501, 3)
+	var low: Vector3 = a.level.global_position
+	a.to_spawn = 0
+	a.alive = 0
+	a.floor_cleared()
+	await frames(200)
+	check(a.next.has_meta("dressed") and a.is_up(), "the next floor hangs over the player")
+	var high: Vector3 = a.next.global_position
+	var there: Dictionary = a.upper.map
+	var both: Array = there.keys().filter(func(c: Vector2i) -> bool: return there[c] == "#" and a.upper.holes.may_fall(c) and a.up_there("holes", "may_fall", [c]))
+	var c := Vector2i.MAX
+	var out := Vector3.ZERO
+	for at: Vector2i in both:
+		for way: Vector2i in Floors.WAYS:
+			if there.get(at + way, " ") in ".S" and a.map.get(at, " ") == "#" and a.map.get(at + way, " ") in ".SP" and c == Vector2i.MAX:
+				c = at
+				out = Vector3(way.x, 0, way.y)
+	if c == Vector2i.MAX: # no wall stands over a wall
+		for at: Vector2i in both:
+			for way: Vector2i in Floors.WAYS:
+				if there.get(at + way, " ") in ".S":
+					c = at
+					out = Vector3(way.x, 0, way.y)
+	var middle: Vector3 = a.cell_center(c.x, c.y)
+	for y: float in [1.0, 1.5, 2.0, 2.5]:
+		a.splat(middle + high + out + Vector3.UP * y, out, 0.3)
+		if a.map.get(c) == "#":
+			a.splat(middle + low + out + Vector3.UP * y, out, 0.3)
+	var here: int = on_wall(a, c).size()
+	var up_there: Callable = func() -> int: return range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] == c and a.stains.marks[i].origin.y > high.y).size()
+	check(up_there.call() == 4, "blood on the next floor knows the wall up there (%d of 4, and %d on this floor)" % [up_there.call(), here])
+	a.holes.shot(middle + high + out * 0.97 + Vector3.UP * 1.25, 0.6, -out)
+	await frames(4)
+	var left: int = up_there.call()
+	check(left < 4, "and goes with the blocks (%d of 4 are left)" % left)
+	a.up_there("holes", "falls", [c, -out])
+	await frames(2)
+	check(up_there.call() == 0 and on_wall(a, c).size() == here, "or with the whole wall, and the blood one floor down stays (%d)" % here)
 
 # What sticks in a wall loses the hold when the blocks go: an arrow, and a zombie nailed there, alive or dead.
 func stuck(a, where: Array) -> void:

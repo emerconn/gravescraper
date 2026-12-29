@@ -389,7 +389,7 @@ func is_up() -> bool:
 	return true
 
 func upstairs(at: Vector3) -> bool:
-	return next != null and at.y > next.global_position.y - SLAB_H and is_up()
+	return next != null and next.is_inside_tree() and at.y > next.global_position.y - SLAB_H and is_up()
 
 # Everything that breaks knows only the floor that the player is on. So for one call the next floor takes the place of this floor. Nothing in that call may wait for anything.
 # part: a variable of this script, or "" for this script. Ask is_up() first.
@@ -431,14 +431,14 @@ func step_walls() -> void:
 func pierce(from: Vector3, to: Vector3) -> void:
 	if shell:
 		shell.pierce(from, to)
-	if next and maxf(from.y, to.y) > next.global_position.y and is_up():
+	if next and next.is_inside_tree() and maxf(from.y, to.y) > next.global_position.y and is_up():
 		up_there("shell", "pierce", [from, to])
 
 # The same for the ceiling.
 func burst_through(from: Vector3, to: Vector3) -> void:
 	if shell:
 		shell.burst_through(from, to)
-	if next and maxf(from.y, to.y) > next.global_position.y and is_up():
+	if next and next.is_inside_tree() and maxf(from.y, to.y) > next.global_position.y and is_up():
 		up_there("shell", "burst_through", [from, to])
 
 # What a shot does to a ceiling or a door where the shot ended.
@@ -1050,7 +1050,8 @@ func enter_next() -> void:
 		site.rests = true
 		site.come()
 	seal_hole()
-	stains.clean_up()
+	stains.clean_up(floor_y(wave + 1) - 0.1)
+	brass.only(floor_y(wave + 1) - 0.1, floor_y(wave + 1) + 5.4)
 	carriers.leave()
 	level = next
 	next = null

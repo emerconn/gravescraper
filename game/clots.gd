@@ -78,6 +78,8 @@ bool is_solid(vec3 p) {
 	}
 	return false;
 }
+// Whether something still holds a drop that hangs there: a ceiling, a railing, or the wall over the edge that the drop has come down to.
+bool is_held(vec3 p, vec3 n) { return is_solid(p - n * 0.03) || is_solid(p - n * 0.03 - down.xyz * 0.12); }
 // Where on the way the block goes into the box, 2 for nowhere.
 float enters(Box b, vec3 p, vec3 go, out vec3 normal) {
 	vec3 o = inside_of(b, p - b.middle.xyz), d = inside_of(b, go) + 1e-6, half_ = vec3(b.x.w, b.y.w, b.z.w), s = sign(d);
@@ -215,10 +217,10 @@ void moves(uint i, inout Block o) {
 			o.way.w = LIES;
 		} else if (!is_solid(p - o.way.xyz * 0.03)) { // the edge
 			o.way.w = HANGS;
-			o.how.z = now.x + 0.3 + 3.0 * dice.z;
+			o.how.z = is_held(p, o.way.xyz) ? now.x + 0.3 + 3.0 * dice.z : now.x; // or the wall has gone, and the blood falls at once
 		}
 	} else if (does == HANGS) {
-		if (now.x > o.how.z) {
+		if (now.x > o.how.z || (i + uint(now.w)) % 8u == 0u && !is_held(p, o.way.xyz)) {
 			o.at.xyz += down.xyz * 0.02;
 			o.way = vec4(o.way.xyz * 0.15, FLIES);
 			o.along.w = 0.0;
@@ -229,9 +231,12 @@ void moves(uint i, inout Block o) {
 		o.along.w = 0.0;
 		o.how.z = now.x + 0.6 + dice.x;
 	} else if ((i + uint(now.w)) % 16u == 0u) {
+		float up_to = fract(now.w * 0.618034); // somewhere on the trace
 		if (!is_solid(p - o.way.xyz * 0.03)) { // what the block lay on has gone
 			o.way = vec4(0.0, 0.0, 0.0, FLIES);
 			o.along.w = 0.0;
+		} else if (o.along.w > 0.08 && !is_solid(p + o.along.xyz * o.along.w * up_to - o.way.xyz * 0.03)) { // a long trace over a hole ends below the hole
+			o.along.w *= up_to;
 		} else if (o.way.y > 0.9 && abs(p.y) < 0.06) { // a deep fresh pool takes the block
 			vec4 blood = texelFetch(pool, ivec2((p.xz + 32.0) * 8.0), 0);
 			if (blood.r > 0.8 && blood.g > 0.3) { o.at.w *= 0.9; }
@@ -477,6 +482,10 @@ func moves_in() -> void:
 # Blood sprays. way: which way and how fast. wide: how far the blood spreads, in radians, and flat: how little of that goes up and down from `across`.
 func pour(at: Vector3, way: Vector3, many: int, wide: float, size := 0.045, across := Vector3.ZERO, flat := 1.0) -> void:
 	waiting.append([at, way, across if across else way.cross(Vector3.UP) + Vector3.RIGHT * 0.01, flat, wide, size, many])
+
+# Something solid has gone or moved, so the blood that lies there falls at once, and not only at the next look. A look costs 1 to 2 ms, so ten a second at most.
+func soon() -> void:
+	due = minf(due, 0.1)
 
 # What the floor is made of. The chip hears of the floor only when something has changed: a crate broke, a door opened. A wall or a crate is what the player sees of the wall and the crate
 # (clings.gd), and not the solid box: the solid box of a pew is mostly air. Holes need no message: the chip has the picture of the holes.

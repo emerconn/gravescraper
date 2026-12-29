@@ -72,6 +72,7 @@ func crumble(boxes: Array, middle: Vector3, way: Vector3, ground: float, dark :=
 # ways: where another wall can still hold up a zombie who's nailed there, and skip: what doesn't count, because the wall or crate is going.
 func let_fall(crate: AABB, way: Vector3, bodies := true, down_to := crate.position.y, ways: Array = Floors.WAYS, skip := []) -> void:
 	arena.stains.sheds(crate, way)
+	arena.clots.soon()
 	arena.brass.drops(crate)
 	var past: Array[RID] = []
 	past.assign(skip)

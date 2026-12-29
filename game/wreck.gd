@@ -203,6 +203,7 @@ static func gap(arena: Node3D, at: Vector3, wide: float, flies := true) -> bool:
 		var reach := Vector3.ONE * 1.0
 		reach[axis] = (ends[2] - ends[1]) / 2 + 0.1
 		reach.y = 2.4
+		arena.clots.soon()
 		if arena.level.has_meta("dressed"):
 			arena.clings.unties(AABB(broken - reach, reach * 2), out if flies else Vector3.ZERO)
 		if flies:

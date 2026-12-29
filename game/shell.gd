@@ -413,7 +413,7 @@ func hang(at: Vector2i) -> void:
 	node.add_child(body)
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(2, DOOR.y, 0.2)
+	shape.shape.size = Vector3(2, DOOR.y, 0.15) # no thicker than the leaf looks, or blood hangs before the door
 	shape.position.y = DOOR.y / 2
 	body.add_child(shape)
 	var both: Array[MeshInstance3D] = []
