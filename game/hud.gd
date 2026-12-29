@@ -442,14 +442,14 @@ func friends() -> String:
 	if not arena.coop:
 		return "PLAY WITH FRIENDS"
 	if invited > 0:
-		return "CODE COPIED. SEND THE CODE TO A FRIEND"
+		return "COPIED. SEND THE CODE"
 	var c = arena.coop
 	if c.Net.Host.us and c.Net.Host.us.asks:
-		return "ASKING THE ROUTER TO LET FRIENDS IN"
+		return "ASKING THE ROUTER"
 	if not c.net.is_in():
 		return "LOOKING FOR THE HOST"
 	if not c.net.others():
-		return "NOBODY HERE YET. COPY THE CODE AGAIN"
+		return "COPY THE CODE AGAIN"
 	return "%s (YOU), %s" % [c.name_of(c.net.me), ", ".join(c.net.others().map(c.name_of))]
 
 # Under that button: a friend's code, or why the last code didn't work, or why only friends at home can join.

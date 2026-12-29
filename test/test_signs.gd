@@ -400,10 +400,13 @@ func clear_letters(a, p) -> void:
 							var what := "%s before %s" % [b[0], l.text]
 							hidden[what] = hidden.get(what, 0) + 1
 		check(hidden.is_empty(), "nothing stands before the letters in the grave (%s) %s" % [how, hidden])
-		g.no_network = g.clock
+		var button: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return s.has("size"))[0]
+		var usual: Callable = button.text
+		button.text = func() -> String: return "THE PLAYER WITH A LONG NAME (YOU), AND TWO MORE FRIENDS"
 		await frames(2)
-		var long: Array = g.spots.filter(func(s: Dictionary) -> bool: return s.has("use") and s.name.font.get_string_size(s.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.name.font_size).x > s.name.width)
-		check(long.is_empty(), "each button's text fits on one line, or the red lines run through the letters (%s) %s" % [how, long.map(func(s: Dictionary) -> String: return s.name.text)])
+		var long: Array = g.spots.filter(func(s: Dictionary) -> bool: return s.has("size") and (s.name.autowrap_mode or s.name.font.get_string_size(s.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.name.font_size).x * s.name.pixel_size > g.WIDE + 0.001))
+		check(long.is_empty() and button.name.text.begins_with("THE PLAYER"), "each button's text fits on one line, or the red lines run through the letters (%s) %s" % [how, long.map(func(s: Dictionary) -> String: return s.name.text)])
+		button.text = usual
 	for k in sliders.size():
 		sliders[k].slider.value = were[k]
 	a.playing = true

@@ -21,6 +21,7 @@ const DIM := Color("a5977a")
 const WET := Color("d8100c")
 const INK := Color("2b1c12") # on something pale
 const WRITTEN := [Rect2(-0.25, 0.26, 1.2, 1.3), Rect2(-1.2, 0.34, 2.4, 1.12), Rect2(-1.0, 0.26, 1.35, 1.3)] # where there's writing on the left wall, at the player's feet and on the right wall, in metres from the middle of the wall and from the bottom
+const WIDE := 0.95 # metres, the longest text on a button
 const RISES := 1.9 # seconds from lying there to standing on the roof
 const ABOVE := 11.0 # metres over your head, where you come over the edge
 const FALLS := [1.0, 2.05] # after you died: when you go over the edge, and when you hit the bottom
@@ -387,12 +388,10 @@ func slider(x: float, y: float, on: Range, title: String, value: Callable, knob:
 
 func button(x: float, y: float, what: Callable, use: Callable, size: float, tall := 0.25, wall := 2) -> void:
 	var name := written("", size, CLAY)
-	name.width = 0.95 / name.pixel_size
-	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	put(wall, Vector2(x, y), name, 0.05) # clear of what sticks out of the wall
 	var line := Arena.mesh_box(Vector3(0.86, 0.018, 0.01), Arena.glow(Color("b0140c"), 0.6))
 	put(wall, Vector2(x, y - tall / 2 + 0.005), line, 0.005)
-	spots.append({wall = wall, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, warm = 0.0})
+	spots.append({wall = wall, area = Rect2(x - 0.5, y - tall / 2, 1.0, tall), use = use, text = what, name = name, line = line, size = name.pixel_size, warm = 0.0})
 
 # What you pull: an eye that looks where you look, a coffin that rocks, a skull that screams, a candle that burns higher.
 func make_knob(kind: String) -> Node3D:
@@ -510,8 +509,8 @@ func tower_says() -> String:
 	if h and h.here:
 		return "THROW %s OUT OF THE TOWER" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
 	if clock - no_network < 4:
-		return "NO NETWORK HERE, NO PHONE"
-	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "LINK COPIED. HIDE THE CODE" if shows_code else "SHOW THE CODE AGAIN" # each fits on one line, or the red lines above and below run through the letters
+		return "NO NETWORK HERE"
+	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "LINK COPIED. HIDE THE CODE" if shows_code else "SHOW THE CODE AGAIN"
 
 # With a friend's code, which the player has copied from a message.
 func join_says() -> String:
@@ -1153,7 +1152,10 @@ func react(delta: float) -> void:
 		s.warm = move_toward(s.warm, float(s == over), delta * 7)
 		s.name.modulate = s.get("ink", CLAY).lerp(WET, s.warm)
 		if s.has("use"):
-			s.name.text = s.text.call()
+			var says: String = s.text.call()
+			if says != s.name.text and s.has("size"): # not a photograph (album.gd). On one line however long the text is, or the red lines above and below run through the letters
+				s.name.pixel_size = minf(s.size, WIDE / maxf(s.name.font.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, s.name.font_size).x, 1))
+			s.name.text = says
 			s.line.scale.x = 0.55 + 0.45 * s.warm
 			s.line.visible = s.name.text != ""
 			continue
