@@ -6273,9 +6273,14 @@ func current_and_saws(a, p) -> void:
 	p.camera.rotation.x = 1.4 # so no bullet hits the zombies
 	Input.action_press("shoot")
 	await frames(80)
-	Input.action_release("shoot")
 	check(close_one.health < 100000 - 300 and further.health == 100000, "saw blades tear up who's close (%d)" % (100000 - close_one.health))
-	check(range(2, 6).any(func(i): return close_one.pieces[i].has("gone")), "and take limbs off")
+	var cut := func() -> bool: return range(2, 6).any(func(i: int) -> bool: return close_one.pieces[i].has("gone"))
+	for i in 60 * 3: # the blades pick the part by chance
+		if cut.call():
+			break
+		await physics_frame
+	Input.action_release("shoot")
+	check(cut.call(), "and take limbs off")
 	await with(a, p, "harness")
 	check(p.weapon().stats.walk > 0.8 and p.heft < 0.8, "the harness carries the minigun for you")
 

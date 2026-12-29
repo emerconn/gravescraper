@@ -100,6 +100,7 @@ func blaze() -> void:
 	clear(a)
 	a.player.god = false
 	a.player.health = 100
+	a.player.edge.ends() # a coffin that blew up may have thrown the player over the edge, and a player who hangs there doesn't burn
 	a.player.position = beside
 	for k in 240:
 		a.player.position = beside
