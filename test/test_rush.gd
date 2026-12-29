@@ -95,6 +95,7 @@ func tides() -> void:
 		a.Floors.made.clear()
 		a.Floors.picked.clear()
 		await begin(a, of[1])
+		a.freefall.done = true # the floor stays whole, or the last tide never comes
 		var n: int = a.wave
 		var many: int = a.to_spawn + a.alive
 		check(many >= maxi(4 + n * 3, 13 + n), "floor %d of tower %d has as many as ever (%d)" % [n, of[0], many])
