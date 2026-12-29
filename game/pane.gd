@@ -469,7 +469,7 @@ func hush() -> void:
 
 func rains(delta: float) -> void:
 	var arena: Node3D = m.arena
-	var wet: float = arena.city.now.rain * (1 - arena.dry)
+	var wet: float = arena.city.pours * (1 - arena.dry)
 	if m.worn() and wet >= 0.05:
 		if not is_instance_valid(drops):
 			drops = arena.sounds.play_on("pane_rain", null, 1.0, 0.0, self)
@@ -478,10 +478,10 @@ func rains(delta: float) -> void:
 	elif is_instance_valid(drops):
 		arena.hush(drops)
 		drops = null
-	if arena.city.now.rain * (1 - arena.dry) < 0.05:
+	if arena.city.pours * (1 - arena.dry) < 0.05:
 		return
 	for k in 2:
-		if randf() > delta * 22 * arena.city.now.rain:
+		if randf() > delta * 22 * arena.city.pours:
 			continue
 		var c := Vector2(randf_range(10, W - 10), randf_range(2, H - 12))
 		if randf() < 0.7 and absf(c.x - W / 2) < CLEAR.x and absf(c.y - H / 2) < CLEAR.y:

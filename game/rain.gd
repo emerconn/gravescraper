@@ -161,18 +161,30 @@ void vertex() {
 		}
 	} else if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && t > 0.0)) { // the hit: blocks fly up and out, and one stands in the middle
 		vec3 up = normalize(MODEL_MATRIX[1].xyz), x = normalize(cross(up, abs(up.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0))), z = cross(x, up);
-		float whole = t / (kind > 3.5 ? 0.2 : 0.4), around_ = 6.283 * (mine + k / 6.0 + 0.1 * dice(mine, k));
-		if (n == 0) {
-			float high = 0.12 * big * sin(min(whole * 1.6, 1.0) * 3.14);
-			size = mix(vec3(0.02, high, 0.02), vec3(0.09, 0.008, 0.09), step(whole, 0.14)) * big;
-			at += up * size.y * 0.5;
+		// No two hits alike (the user: with six blocks in an even star after every drop the rain looked "way too perfect"). What the hit is: a tick, an uneven crown, a column with a bead, or now and then a fat one
+		float what = dice(mine, 51.0), much = mix(0.5, 1.5, pow(dice(mine, 52.0), 1.7)) * (what > 0.94 ? 1.7 : 1.0), lasts = mix(0.45, 1.0, dice(mine, 53.0));
+		float whole = min(t / ((kind > 3.5 ? 0.2 : 0.4) * lasts), 1.0), luck = dice(mine, k + 17.0);
+		float around_ = 6.283 * (mine * 7.0 + luck + 0.35 * k), spin = 6.283 * dice(mine, k + 29.0);
+		vec3 blown = vec3(MODEL_MATRIX[0].x, 0.0, MODEL_MATRIX[0].z) * 0.09; // the wind pushes the splash over
+		big *= much;
+		turn = mat3(vec3(cos(spin), 0.0, -sin(spin)), vec3(0.0, 1.0, 0.0), vec3(sin(spin), 0.0, cos(spin)));
+		if (n == 0) { // a flat patch of water, and out of the patch a column
+			float tall = what < 0.4 ? 0.25 : what > 0.72 && what < 0.94 ? 1.9 : 0.6 + 0.6 * luck;
+			float high = 0.12 * tall * big * sin(min(whole * 1.5, 1.0) * 3.14);
+			size = mix(vec3(0.012 + 0.014 * luck, high, 0.012 + 0.014 * luck), vec3(0.05 + 0.08 * luck, 0.008, 0.05 + 0.08 * dice(mine, 61.0)), step(whole, 0.14)) * vec3(big, 1.0, big);
+			at += up * size.y * 0.5 + blown * t * 0.5;
+		} else if (what > 0.72 && what < 0.94 && n == 1) { // the bead that tears off the column
+			at += up * (0.12 * 1.9 * big * min(whole * 1.7, 1.0) + 0.03) + blown * t - vec3(0.0, 2.2 * t * t, 0.0);
+			size = vec3(0.022, 0.03, 0.022) * big;
 		} else {
-			float quick = (0.5 + 0.9 * dice(mine, k + 7.0)) * big;
-			at += (x * cos(around_) + z * sin(around_)) * (0.015 + quick * t) + up * (1.2 + 1.3 * dice(mine, k + 3.0)) * big * t - vec3(0.0, 4.9 * t * t, 0.0);
-			size = vec3((0.01 + 0.015 * dice(mine, k + 5.0)) * big + 0.5 * dot_) * step(-0.004, dot(at - MODEL_MATRIX[3].xyz, up));
+			float there_ = step(what < 0.4 ? 0.62 : what > 0.72 && what < 0.94 ? 0.7 : 0.14, luck); // a tick has two or three blocks, a crown up to six
+			float quick = (0.25 + 1.3 * dice(mine, k + 7.0)) * big, rises = (0.6 + 2.1 * dice(mine, k + 3.0) * (what < 0.4 ? 0.5 : 1.0)) * sqrt(big);
+			at += (x * cos(around_) + z * sin(around_)) * (0.012 + quick * t) + blown * t + up * rises * t - vec3(0.0, 4.9 * t * t, 0.0);
+			float thick = (0.006 + 0.02 * pow(dice(mine, k + 5.0), 2.0)) * big + 0.45 * dot_;
+			size = vec3(thick, thick * (1.0 + 1.6 * dice(mine, k + 41.0)), thick) * there_ * step(-0.004, dot(at - MODEL_MATRIX[3].xyz, up));
 		}
 		size *= (1.0 - whole * whole) * (1.0 - smoothstep(15.0, 20.0, far));
-		paint = vec4(0.56, 0.7, 0.8, 0.55);
+		paint = vec4(vec3(0.56, 0.7, 0.8) * (0.85 + 0.3 * luck), 0.4 + 0.3 * dice(mine, k + 71.0));
 	} else if (kind > 4.5) { // a drip: one fat drop with a small drop behind
 		if (n < 2) {
 			size = vec3(0.022, 0.034, 0.022) * big * (n == 0 ? 1.0 : 0.6) + 0.3 * dot_;
@@ -282,7 +294,7 @@ static func roof(cells: Array, high: float) -> MultiMeshInstance3D:
 # The weather, in every frame of the game: what falls, which way, and how much. ash: how much of what falls is ash, hot: embers rise from the boilers.
 func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float, hot: bool) -> void:
 	var much := maxf(maxf(now.rain, now.snow * 0.8), 0.35 if hot else 0.0)
-	var pours: float = now.rain * float(not arena.next or not arena.next.visible) # the next floor is a roof
+	var pours: float = arena.city.pours * float(not arena.next or not arena.next.visible) # the next floor is a roof
 	clock = fmod(clock + delta, 3600.0)
 	wet = move_toward(wet, minf(now.rain * 1.7, 1), delta * (0.4 if now.rain > 0.1 else 0.03))
 	roofed = move_toward(roofed, 1, delta * 0.4) if arena.next and arena.next.visible else 0.0 # what stands down here dries, and upstairs everything is wet from the first moment on
@@ -304,7 +316,7 @@ func _process(delta: float) -> void:
 	falls.set_shader_parameter("eye", eye)
 	falls.set_shader_parameter("ahead", (-eyes.global_basis.z * Vector3(1, 0, 1)).normalized())
 	var gun: Node3D = arena.player.gun
-	var held: float = arena.city.now.rain * (1 - arena.dry) * float(gun.is_visible_in_tree() and not arena.player.suit)
+	var held: float = arena.city.pours * (1 - arena.dry) * float(gun.is_visible_in_tree() and not arena.player.suit)
 	falls.set_shader_parameter("gun", Vector4(gun.global_position.x, gun.global_position.y + 0.03, gun.global_position.z, held))
 	falls.set_shader_parameter("muzzle", arena.player.flash_mesh.global_position + Vector3.UP * 0.015)
 	drop.set_shader_parameter("clear", 1.8 if arena.city.is_below() else 1.1 if arena.player.suit else 0.6) # nothing falls before the letters of the menu, or inside the iron coffin
@@ -313,7 +325,7 @@ func _process(delta: float) -> void:
 		return
 	due = FRESH if get_tree().get_first_node_in_group("enemies") else FRESH * 3
 	looked -= due
-	if looked <= 0 and arena.city.now.rain > 0.1:
+	if looked <= 0 and arena.city.pours > 0.1:
 		looked = 1.0
 		drips(eye)
 	field.global_position = eye

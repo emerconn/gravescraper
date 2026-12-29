@@ -54,7 +54,7 @@ func step(delta: float) -> void:
 	hot = maxf(hot - delta * COOLS * (1 + rain), me.fire.warm ** 2)
 	wears(delta * hot * SCRATCHES.shot * 10)
 	old = minf(old + delta / DRIES, 1)
-	var pours: float = arena.city.now.rain * (1 - arena.dry)
+	var pours: float = arena.city.pours * (1 - arena.dry)
 	rain = move_toward(rain, minf(pours * 1.4, 1), delta / SOAKS if pours > rain else delta * 0.12)
 	blood = maxf(blood - delta * lerpf(WEARS, WASHES, rain), 0)
 	var bench: RefCounted = me.holds.on.get("bench")

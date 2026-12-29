@@ -208,7 +208,7 @@ func listen(delta: float) -> void:
 		arena.hud.pulse = 1
 	var returning := arena.city.kaboom.returns()
 	var hush_db := 0.0 if arena.city.kaboom.since < City.Kaboom.LEAVES else arena.danger.hush_db * (1 - returning) + arena.rush.hush * 26
-	rain.volume_db = linear_to_db(maxf(arena.city.now.rain, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(arena.cover * 9, arena.dry * 5)
+	rain.volume_db = linear_to_db(maxf(arena.city.pours, 0.001)) + Sfx.LEVELS.rain - hush_db - maxf(arena.cover * 9, arena.dry * 5)
 	rain.volume_db -= 26 * arena.debt.still
 	ambience.volume_db = Sfx.LEVELS.wind - 45 * arena.debt.still + 6 * arena.player.ledge.over + arena.city.now.wind * 5 - hush_db - arena.cover * 7 + (-2 if Sfx.headphones else 1)
 	if arena.city.kaboom.since < City.Kaboom.LEAVES:
@@ -236,7 +236,7 @@ func listen(delta: float) -> void:
 		if not arena.lights_out and arena.gloom == 0 and arena.danger.level < 0.58 and arena.danger.quiet <= 0 and arena.rush.hush <= 0 and arena.city.kaboom.since > City.Kaboom.LEAVES:
 			var where := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(6, 10)
 			var voices := ["far", "lonely", "knocking" if arena.shell else "iron_wind"]
-			if arena.city.now.rain > 0.21:
+			if arena.city.pours > 0.21:
 				voices.append("rainpipe")
 			play(voices.pick_random(), arena.player.position + where + Vector3.DOWN * 3, randf_range(0.79, 1.14))
 	arena.faint = move_toward(arena.faint, hurt, delta * 1.5)

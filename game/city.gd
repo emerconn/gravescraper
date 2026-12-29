@@ -369,6 +369,7 @@ var air := MeshInstance3D.new() # the front of a KABOOM's wave
 var wash := MeshInstance3D.new() # the wave, on the player's roof
 var daze := MeshInstance3D.new() # and what the wave does to the player's eyes
 var rain := Rain.new() # and snow, ash and embers
+var pours := 0.0 # how much rain falls right now, 0-1: none while the ash of a KABOOM falls. For everything that falling rain does (now.rain is the weather)
 var list := [] # every box: [size, middle, turn, look]
 var tips := [] # where the red lights go
 var tops: Array[Dictionary] = [] # every tower: where the tower stands, how wide half of the tower is, and what lightning would hit
@@ -779,4 +780,5 @@ func apply() -> void:
 	s.set_shader_parameter("wind", now.wind)
 	s.set_shader_parameter("flight", flight)
 	var ash := smoothstep(kaboom.ARRIVES, kaboom.ARRIVES + 2, since) * fire * lerpf(0.3, 1, smoothstep(22, 13, since))
+	pours = now.rain * (1 - smoothstep(0.0, 0.6, ash)) # drops, rings, splashes on the gun and the sound stop together, and come back together (the user: the rings went on without any rain)
 	rain.step(get_process_delta_time(), now, now.wind * (1 - arena.rush.hush * up), gust(), ash, want == WEATHER.ember) # the wind drops before the enemies come

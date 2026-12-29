@@ -305,7 +305,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 
 # Every frame: the friend's clock goes on, a little faster or slower if the clock is off.
 func run(delta: float) -> void:
-	body.dries(delta, arena.city.now.rain * (1 - arena.dry) if arena else 0.0)
+	body.dries(delta, arena.city.pours * (1 - arena.dry) if arena else 0.0)
 	newest += delta
 	var want := newest - BEHIND
 	clock = want if absf(want - clock) > 0.4 else clock + delta * (1 + clampf((want - clock) * 3, -0.25, 0.25))
