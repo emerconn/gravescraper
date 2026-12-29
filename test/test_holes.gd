@@ -534,6 +534,34 @@ func upstairs() -> void:
 	a.floor_cleared()
 	await frames(200)
 	check(a.next and a.is_up() and a.upper.holes != a.holes and a.upper.holes.gone.is_empty(), "and the floor after that has no holes")
+	# The player shoots at the floor after that, falls down a floor and comes back
+	y = a.next.global_position.y
+	var next_map: Dictionary = a.upper.map
+	falling = next_map.keys().filter(func(at: Vector2i) -> bool: return next_map[at] == "#" and a.up_there("holes", "may_fall", [at]))
+	wall = falling[0]
+	a.explode(a.cell_center(wall.x, wall.y) + Vector3(0, y + 0.9, 0), 4.0)
+	await frames(30)
+	var had: int = a.upper.holes.gone.size()
+	check(next_map[wall] == ".", "a wall falls on floor 5")
+	var old: Array = [a.next]
+	var dark: Node = a.mason.ask(3, {remembered = true, dark = true})
+	old.append(a.come_to(dark))
+	a.next = null
+	for floor_of: Node3D in old:
+		a.mason.clear_away(floor_of)
+	await frames(60)
+	check(a.wave == 3 and a.upper.is_empty(), "the player is a floor down")
+	a.go_to_floor(4)
+	a.timer = INF
+	a.to_spawn = 0
+	await frames(30)
+	clear(a)
+	a.alive = 0
+	if a.goal:
+		a.goal.finish(true)
+	a.floor_cleared()
+	await frames(260)
+	check(a.is_up() and a.wave == 4 and a.upper.map[wall] == "." and a.upper.holes.gone.size() >= had - 1, "and the wall on floor 5 is still down when the player comes back (%d of %d cells with holes)" % [a.upper.holes.gone.size(), had])
 	a.queue_free()
 	await frames(3)
 

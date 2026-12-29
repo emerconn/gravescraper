@@ -953,6 +953,28 @@ func pit(at: Vector3) -> void:
 		down.tween_callback(stone.queue_free)
 		arena.play("splinter", at)
 
+# Everything that is broken on the floor: [crates, holes, glass and doors, what was torn out of the floor and the parapet]. For a friend who comes later, and for the next floor
+# when the player falls down before the player has been up there (`keeps_upper` in arena.gd).
+func all_broken() -> Array:
+	var whole_: Dictionary = Arena.Floors.generate(arena.tower_seed, maxi(arena.wave, 1))
+	return [whole_.keys().filter(func(at: Vector2i) -> bool: return whole_[at] == "c" and arena.map.get(at) == "."), about(), arena.shell.broken() if arena.shell else [], Wreck.list(arena).slice(0, 60)]
+
+func breaks_again(all: Variant) -> void:
+	if not all is Array or all.size() != 4 or not all[0] is Array or not all[1] is PackedByteArray or not all[2] is Array or not all[3] is Array:
+		return
+	var quiet: bool = arena.quiet
+	arena.quiet = true
+	for at: Variant in all[0]:
+		if at is Vector2i:
+			arena.smash(at, Vector3.UP)
+	if all[1].size() in range(1, 60000):
+		was = Arena.Memory.unpack(all[1]) # as soon as the floor is dressed
+	if arena.shell and all[2].size() == 5 and all[2].all(func(w: Variant) -> bool: return w is Array):
+		arena.shell.catch_up(all[2])
+	if not Wreck.list(arena):
+		Wreck.again(arena, all[3])
+	arena.quiet = quiet
+
 # Everything that is gone, small enough to send and to keep.
 func about() -> PackedByteArray:
 	var all := {fell = fallen.keys(), gone = {}}

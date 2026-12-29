@@ -156,6 +156,8 @@ var gloom := 0.0 # 1 on a floor the player has come back to, with the floor's la
 var dry := 0.0 # and 1 when nothing falls on you, also because the next floor hangs over you
 var next: Node3D # the floor above, only once this one is cleared
 var upper := {} # what stands in for this floor while something breaks up there (up_there), or nothing
+var upper_is := "" # which floor that is
+var broken_up := {} # the same key: what is broken on a next floor that the player went away from (keeps_upper)
 var up_due: Array[Callable] = [] # what friends broke up there before that floor was in place here
 var leaving: Node3D # the floor the player has just come up from, until the stairs have closed behind the player
 var sealing: Tween # and how the stairs rise
@@ -380,13 +382,23 @@ func is_up() -> bool:
 	if not site or not site.solid or not site.rests:
 		return false
 	if upper.get("level") != next:
+		keeps_upper()
+		upper_is = "%d %s" % [wave + 1, Floors.twist_of(wave + 1)]
 		var around := AStarGrid2D.new()
 		around.region = Floors.area(tower_seed, wave + 1)
 		around.update()
 		upper = {level = next, map = site.map, grid = around, area = around.region, wave = wave + 1, shell = next.get_node_or_null("shell"), rig = next.get_node_or_null("rig"), crane = next.get_node_or_null("crane"), goal = null,
 			holes = Holes.new(self), clings = Clings.new(self)}
 		up_there("holes", "moves_in")
+		if upper_is in broken_up:
+			up_there("holes", "breaks_again", [broken_up[upper_is]])
 	return true
+
+# The player falls down, or takes the other floor, without having been on the next floor. What the player broke up there from the stairs is still broken when that floor comes back.
+func keeps_upper() -> void:
+	if upper and is_instance_valid(upper.level):
+		broken_up[upper_is] = up_there("holes", "all_broken")
+	upper = {}
 
 func upstairs(at: Vector3) -> bool:
 	return next != null and next.is_inside_tree() and at.y > next.global_position.y - SLAB_H and is_up()
@@ -1093,10 +1105,12 @@ func settle_in(floor_number: int) -> void:
 	if known:
 		holes = upper.holes
 		clings = upper.clings
+		broken_up.erase(upper_is) # from here on the floor's note has everything (memory.gd)
+		upper = {}
 	else:
+		keeps_upper()
 		holes.moves_in()
 		clings.moves_in()
-	upper = {}
 	up_due.clear()
 	holes.looks()
 	blaze.moves_in()
