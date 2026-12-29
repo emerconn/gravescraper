@@ -29,7 +29,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var typing := entry != null and is_instance_valid(entry) and entry.has_focus()
 	if not visible:
-		if event.keycode != KEY_T or not arena.loaded or not has_key() or arena.hud.grave.pages.waits_for:
+		if event.keycode != KEY_T or not arena.loaded or not has_key() or arena.hud.grave and arena.hud.grave.pages.waits_for: # a test may have no grave
 			return
 		opens(Trials.now)
 	elif event.keycode == KEY_ESCAPE:
