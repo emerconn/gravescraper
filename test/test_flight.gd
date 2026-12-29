@@ -703,6 +703,8 @@ func onto_a_wall(a, p) -> void:
 	var tops := {rail = 0, shaft = 0, wall = 0}
 	for n: int in [4, 8, 14]:
 		a.go_to_floor(n)
+		a.timer = INF
+		a.to_spawn = 5
 		await frames(4)
 		clear(a)
 		var spots := []
@@ -746,6 +748,8 @@ func anywhere(a, p) -> void:
 	var floors := [1, 2, 3, 4, 6, 7, 8, 9, 11, 12]
 	for n: int in floors:
 		a.go_to_floor(n)
+		a.timer = INF # no zombies in the way
+		a.to_spawn = 5 # and the floor is never won, or the player lands on the next floor
 		await frames(4)
 		clear(a)
 		var kind := "rig" if a.rig else "hall" if a.shell else "roof"
