@@ -13,7 +13,7 @@ class Has extends RefCounted:
 func _initialize() -> void:
 	var a: Node3D = await new_game()
 	a.timer = INF
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["left_below", "beside_writing", "everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "clear_letters", "photographs", "the_version", "dead_with_a_mouse"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["blood_on_the_eyes", "left_below", "beside_writing", "everywhere_at_once", "hanging_enemies", "never_on_each_other", "what_matters_now", "own_lines_only", "a_few_times", "tag_waits", "from_your_grave", "clear_letters", "photographs", "the_version", "dead_with_a_mouse"]:
 		clear(a)
 		await call(part, a, a.player)
 	if is_instance_valid(a):
@@ -619,3 +619,105 @@ func dead_with_a_mouse(a, p) -> void:
 	await frames(5)
 	check(not is_instance_valid(a) and current_scene and current_scene.playing and not current_scene.over, "but CLIMB AGAIN does, at once and without the menu")
 	current_scene.free()
+
+
+# --- Blood on the player's eyes ---
+
+const Eyes := preload("res://game/eyes.gd")
+
+# The picture that eyes.gd paints, worked out here, because without a screen nobody paints.
+class Wet:
+	const HIGH: int = Eyes.HIGH
+	var wide := 0
+	var thick := PackedFloat32Array() # how thick the blood was at each dot when something landed there last
+	var when := PackedInt32Array() # and in which step
+	var now := 0
+
+	func _init(shape: float) -> void:
+		wide = roundi(HIGH * shape)
+		thick.resize(wide * HIGH)
+		when.resize(wide * HIGH)
+
+	func deep(x: int, y: int) -> float:
+		if x < 0 or y < 0 or x >= wide or y >= HIGH:
+			return 0.0
+		return maxf(thick[y * wide + x] - (now - when[y * wide + x]) / 255.0, 0.0)
+
+	# strong: how thick at so much of the way from the middle to the rim.
+	func dab(at: Vector2, big: float, strong: Callable) -> void:
+		for y in range(maxi(floori(at.y - big), 0), mini(ceili(at.y + big), HIGH)):
+			for x in range(maxi(floori(at.x - big), 0), mini(ceili(at.x + big), wide)):
+				var more: float = roundf(255 * strong.call(Vector2(x + 0.5, y + 0.5).distance_to(at) / big)) / 255
+				if more > 0:
+					thick[y * wide + x] = minf(deep(x, y) + more, 1.0)
+					when[y * wide + x] = now
+
+	# The blocks of blood that the player sees, as the shader picks the blocks.
+	func blocks(e: Eyes) -> Dictionary:
+		var all := {}
+		var size := HIGH / e.BLOCKS
+		for y in 100:
+			for x in int(wide / size):
+				var at := (Vector2(x, y) + Vector2(0.5, 0.5)) * size - Vector2(0.5, 0.5)
+				var from := Vector2i(at.floor())
+				var part := at - at.floor()
+				if lerpf(lerpf(deep(from.x, from.y), deep(from.x + 1, from.y), part.x), lerpf(deep(from.x, from.y + 1), deep(from.x + 1, from.y + 1), part.x), part.y) >= e.SEEN or e.runs.get_pixel(x, y).r - e.dried >= e.SEEN:
+					all[Vector2i(x, y)] = true
+		return all
+
+	# Straight bars, one block wide and four or more long, with nothing around: the player takes such a bar for a thing that floats out there.
+	func bars(e: Eyes) -> Array[Rect2i]:
+		var out: Array[Rect2i] = []
+		var left := blocks(e)
+		while left:
+			var next: Array[Vector2i] = [left.keys()[0]]
+			var all := Rect2i(next[0], Vector2i.ONE)
+			left.erase(next[0])
+			while next:
+				var at: Vector2i = next.pop_back()
+				all = all.merge(Rect2i(at, Vector2i.ONE))
+				for k in 9:
+					var beside := at + Vector2i(k % 3 - 1, k / 3 - 1)
+					if left.erase(beside):
+						next.append(beside)
+			if mini(all.size.x, all.size.y) == 1 and maxi(all.size.x, all.size.y) >= 4:
+				out.append(all)
+		return out
+
+# A red bar hung before the city and looked like a banner that nothing holds (the user, 2026-12-29): the run of a drop, whose splash had dried first.
+func blood_on_the_eyes(_a, _p) -> void:
+	seed(5)
+	var kinds := {
+		"a shot from the side" = func(e) -> void: e.splash(Vector2.RIGHT, 0.6),
+		"a blow from above" = func(e) -> void: e.splash(Vector2.UP, 1.0),
+		"an enemy who bleeds close by" = func(e) -> void: e.spatter(Vector2(randf(), randf()), 1.5),
+		"one splash" = func(e) -> void: e.land(Vector2(randf_range(0.1, 0.5), randf_range(0.1, 0.5)), randf_range(0.017, 0.04), randf_range(0.4, 1.0))}
+	for name: String in kinds:
+		var hung := 0.0 # seconds with a bar, in all runs together
+		var ran := 0.0
+		var worst := Rect2i()
+		for k in 8:
+			var e := Eyes.new()
+			root.add_child(e)
+			e.size = Vector2(1280, 800)
+			e.set_process(false)
+			e.fresh.clear()
+			kinds[name].call(e)
+			var wet := Wet.new(e.wide)
+			while wet.now < 600 and (wet.now < 10 or e.soaked > 0):
+				wet.now += 1
+				e.due = 0
+				e._process(e.DRY)
+				for d: Array in e.dabs():
+					wet.dab(d[0], d[1], func(q: float) -> float: return d[2] * (remap(q, 0, 0.55, 1, 0.62) if q < 0.55 else maxf(remap(q, 0.55, 1, 0.62, 0), 0)))
+				e.fresh.clear()
+				if wet.now % 8 == 0:
+					ran += 8 * e.DRY
+					var bars := wet.bars(e)
+					hung += 8 * e.DRY * float(not bars.is_empty())
+					for b in bars:
+						if b.get_area() > worst.get_area():
+							worst = b
+			e.free()
+		check(hung < ran * 0.02, "%s: for %.1f of %.0f seconds the blood on the player's eyes was a bar in the air %s" % [name, hung, ran, worst if hung else ""])
+	randomize()

@@ -60,6 +60,10 @@ The display happens to the player and isn't an interface (the user: "way more fu
 - **The ring of light:** every heartbeat sends out a ring of pale light, 13 m a second, that lights the floor, the walls and the enemies block by block and fades behind the front. The ring is in `paint.gd` (`heart_rings`), because on a black floor only light helps.
 - **Zombies who drag the player away** are always to be seen: then there's no dark. While the player is down the dark is weaker.
 
+## Blood on the player's eyes (`eyes.gd`)
+
+- **A run never outlives the splash above** (`run`, `lasts`): the splash dried first, and a red bar one block wide was left in front of the city. The user took the bar for a banner that nothing holds (2026-12-29). Now a run is a second picture (`runs`), a dot for each block that says when the block is dry, always before the splash and from the end up. `blood_on_the_eyes` (suite `signs`) looks for such bars.
+
 ## Letters
 
 - **Three fonts** (`letters.gd`): `heavy` for what's scratched, `plain` for what the player has to read, `signs` for every `Label3D`, without being asked. Never use another font.

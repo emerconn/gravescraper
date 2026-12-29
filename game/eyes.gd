@@ -3,13 +3,19 @@ extends Control
 # the player's heart; the dark that closes in when the player is dying; and the player's breath on the cold air. hud.gd says how bad the state is.
 # The blood is drawn into a small picture that is never wiped, only dried a little each time, so drops leave trails and flow
 # together. A shader then makes the blood wet. All of the blood stays away from the middle of the view.
+# What runs down is a second picture, a dot for each block: a run is always thinner than the splash above and dries first, from the end up. A run that outlived
+# the splash was a red bar that hung before the city, and the user took the bar for a banner that nothing holds (2026-12-29).
 
 const HIGH := 288 # lines of that picture
 const DRY := 1.0 / 32 # seconds from one drawing of the picture to the next
 const MOST := 70 # drops running at once
+const BLOCKS := 100.0 # of blood from the top of the view to the bottom
+const SEEN := 0.2 # thinner blood than that nobody sees
 const LOOK := """
 shader_type canvas_item;
 uniform sampler2D wet : filter_linear;
+uniform sampler2D runs : filter_nearest; // for each block, how much has to dry before the run there is gone
+uniform float dried; // how much has dried so far
 uniform sampler2D veins : filter_linear;
 uniform float hurt; // 0-1
 uniform float dread; // how far the veins come in, 0-1
@@ -21,13 +27,14 @@ uniform float puffed; // how far the breath has spread
 uniform vec2 side; // where the last hit came from
 uniform float aspect = 1.8;
 uniform float bloody; // whether there's any
-uniform float blocks = 100.0; // from top to bottom
+uniform float blocks; // from top to bottom
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+float thick_at(vec2 at) { return max(texture(wet, at).r, texelFetch(runs, clamp(ivec2(at * vec2(aspect, 1.0) * blocks), ivec2(0), textureSize(runs, 0) - 1), 0).r - dried); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	vec4 color = vec4(0.42, 0.0, 0.0, 0.0);
@@ -53,10 +60,10 @@ void fragment() {
 	if (bloody > 0.0) { // blood, wet and heavy
 		vec2 q = UV * vec2(aspect, 1.0) * blocks, back = 1.0 / (blocks * vec2(aspect, 1.0));
 		vec2 at = (floor(q) + 0.5) * back; // in blocks, like everything here
-		float deep = texture(wet, at).r;
+		float deep = thick_at(at);
 		if (deep >= 0.2) { // most of the view has none
-			float up = texture(wet, at - vec2(0.0, back.y)).r, left = texture(wet, at - vec2(back.x, 0.0)).r;
-			float down = texture(wet, at + vec2(0.0, back.y)).r, right = texture(wet, at + vec2(back.x, 0.0)).r;
+			float up = thick_at(at - vec2(0.0, back.y)), left = thick_at(at - vec2(back.x, 0.0));
+			float down = thick_at(at + vec2(0.0, back.y)), right = thick_at(at + vec2(back.x, 0.0));
 			float grain = hash(floor(q));
 			float full = clamp((deep - 0.2) / 0.7, 0.0, 1.0);
 			vec3 blood = mix(vec3(0.62, 0.018, 0.012), vec3(0.17, 0.0, 0.002), sqrt(full)) * (0.82 + 0.3 * grain);
@@ -91,6 +98,9 @@ var pen := Control.new()
 var tree := SubViewport.new() # the veins, drawn once
 var drops: Array[Dictionary] = []
 var fresh: Array[Array] = [] # what lands next time: [where, how big, how thick, stretched towards]
+var runs := Image.create_empty(1, 1, false, Image.FORMAT_RF)
+var runs_seen := ImageTexture.new()
+var dried := 1.0 # how much has dried so far, all in all. More than nothing, or empty blocks would count as wet
 var soaked := 0.0 # seconds until all of the blood is dry
 var due := 0.0
 var wiped := false # what was there goes all at once
@@ -118,6 +128,9 @@ func _ready() -> void:
 		blob = t
 	look.shader = Shader.new()
 	look.shader.code = LOOK
+	look.set_shader_parameter("blocks", BLOCKS)
+	runs_seen.set_image(runs)
+	look.set_shader_parameter("runs", runs_seen)
 	material = look
 	for v: SubViewport in [wet, tree]:
 		v.disable_3d = true
@@ -133,7 +146,7 @@ func _ready() -> void:
 	dryer.material.blend_mode = CanvasItemMaterial.BLEND_MODE_SUB
 	dryer.show_behind_parent = true
 	dryer.draw.connect(func() -> void:
-		var much := (10.0 if rinse else 1.0 if wash < 0.3 else 2.0) / 255 if not wiped else 1.0
+		var much := dries() if not wiped else 1.0
 		wiped = false
 		dryer.draw_rect(Rect2(Vector2.ZERO, wet.size), Color(much, much, much)))
 	pen.add_child(dryer)
@@ -146,6 +159,10 @@ func _ready() -> void:
 	resized.connect(fit)
 	fit()
 
+# How much of the blood dries from one drawing to the next.
+func dries() -> float:
+	return (10.0 if rinse else 1.0 if wash < 0.3 else 2.0) / 255
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
 
@@ -157,6 +174,7 @@ func fit() -> void:
 	if to == wet.size:
 		return
 	wet.size = to
+	runs = Image.create_empty(ceili(wide * BLOCKS), int(BLOCKS), false, Image.FORMAT_RF)
 	wipe()
 	tree.size = to * 2
 	tree.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -170,11 +188,13 @@ func show_state(hurt: float, dread: float) -> void:
 	visible = hurt > 0 or dread > 0.01 or hit > 0 or soaked > 0 or fog > 0.004
 	if not visible:
 		return
-	for of: Array in [["hurt", hurt], ["dread", dread], ["hit", hit], ["beat", beat], ["wave", wave], ["fog", fog], ["puffed", puffed], ["bloody", float(soaked > 0)]]:
+	for of: Array in [["hurt", hurt], ["dread", dread], ["hit", hit], ["beat", beat], ["wave", wave], ["fog", fog], ["puffed", puffed], ["bloody", float(soaked > 0)], ["dried", dried]]:
 		look.set_shader_parameter(of[0], of[1])
 
 func wipe() -> void:
 	drops.clear()
+	runs.fill(Color.BLACK)
+	runs_seen.set_image(runs)
 	fresh.assign([[Vector2(-3, -3), 0.01, 0.5, Vector2.ZERO]]) # beside the picture, or the first blood on the player's eyes waits for the shader
 	soaked = 0
 	hit = 0
@@ -217,10 +237,14 @@ func land(at: Vector2, big: float, thick: float, streak := Vector2.ZERO) -> void
 	if out.length() < 0.27:
 		at = middle + out.normalized() * randf_range(0.27, 0.36) * Vector2(1.25, 1)
 		big *= 0.6
-	fresh.append([at, big, thick, streak])
+	var drips := big > 0.016 and drops.size() < MOST and at.x > 0.03 and at.x < wide - 0.03 # the player has to see where a run comes from
+	if drips:
+		thick = maxf(thick, 0.9)
+	fresh.append([at, big, thick, streak.limit_length(big * 3)]) # a longer streak of a small drop is a bar
 	soaked = 9.0
-	if big > 0.016 and drops.size() < MOST:
-		drops.append({at = at, big = big * randf_range(0.35, 0.6), speed = 0.0, wait = randf_range(0.1, 1.3), left = big * randf_range(6, 16), sways = randf() * TAU})
+	if drips:
+		var far := big * randf_range(6, 16)
+		drops.append({at = at, big = big * randf_range(0.35, 0.6), speed = 0.0, wait = randf_range(0.05, 0.5), left = far, far = far, sways = randf() * TAU, thick = thick, gone = dried + thick})
 
 func _process(delta: float) -> void:
 	hit = move_toward(hit, 0, delta * 1.6)
@@ -237,6 +261,7 @@ func _process(delta: float) -> void:
 		land(Vector2(wide * (0.5 + out), randf_range(-0.02, 0.05 + 0.25 * maxf(absf(out) - 0.4, 0) * 10)), randf_range(0.012, 0.03), 0.7)
 	if soaked <= 0:
 		return
+	dried += dries()
 	soaked -= DRY * (10.0 if rinse else 1.0 if wash < 0.3 else 2.0)
 	if rinse:
 		drops.clear()
@@ -245,16 +270,29 @@ func _process(delta: float) -> void:
 		if d.wait > 0:
 			continue
 		if randf() < 0.035: # the drop catches on something, and lets go again
-			d.wait = randf_range(0.1, 0.7)
+			d.wait = randf_range(0.1, 0.4)
 			d.speed *= 0.3
 		d.speed = minf(d.speed + (0.5 + wash) * DRY, d.big * 26)
 		var by := Vector2(sin(d.at.y * 23 + d.sways) * 0.1 * d.speed, d.speed) * DRY
-		fresh.append([d.at, d.big, 0.34, by])
+		run(d, Vector2i((d.at * BLOCKS).floor()), Vector2i(((d.at + by) * BLOCKS).floor()))
 		d.at += by
 		d.left -= by.y
 		d.big = maxf(d.big - by.y * 0.012, 0.004)
-	drops = drops.filter(func(d: Dictionary) -> bool: return d.left > 0 and d.at.y < 1.1)
+	drops = drops.filter(func(d: Dictionary) -> bool: return d.left > 0 and d.at.y < 1.1 and lasts(d) - dried > SEEN)
+	runs_seen.update(runs)
 	dab()
+
+# What has to dry before the run is gone where the drop is now: less than for the splash, and less the further down.
+func lasts(d: Dictionary) -> float:
+	return d.gone - d.thick * lerpf(0.45, 0.3, d.left / d.far)
+
+func run(d: Dictionary, from: Vector2i, to: Vector2i) -> void:
+	var each_side := int(d.big * 90)
+	var all := Rect2i(Vector2i.ZERO, runs.get_size())
+	for y in range(from.y, to.y + 1):
+		for x in range(mini(from.x, to.x) - each_side, maxi(from.x, to.x) + each_side + 1):
+			if all.has_point(Vector2i(x, y)):
+				runs.set_pixel(x, y, Color(maxf(runs.get_pixel(x, y).r, lasts(d)), 0, 0))
 
 # Paints what has landed.
 func dab() -> void:
@@ -262,15 +300,20 @@ func dab() -> void:
 	wet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func paint() -> void:
+	for d in dabs():
+		pen.draw_texture_rect(blob, Rect2(d[0] - Vector2(d[1], d[1]), Vector2(d[1], d[1]) * 2), false, Color(d[2], d[2], d[2], 1))
+	fresh.clear()
+
+# What has landed since, dab by dab in dots of the picture: [where, how wide to each side, how thick].
+func dabs() -> Array[Array]:
+	var all: Array[Array] = []
 	for f in fresh:
-		var at: Vector2 = f[0] * HIGH
 		var big: float = f[1] * HIGH * 1.5
 		var steps := 1 + int(f[3].length() * HIGH / maxf(big * 0.45, 1))
 		for k in mini(steps, 14):
 			var t := float(k) / maxi(steps, 1)
-			var r := big * (1 - t * 0.6)
-			pen.draw_texture_rect(blob, Rect2(at + f[3] * HIGH * t - Vector2(r, r), Vector2(r, r) * 2), false, Color(f[2], f[2], f[2], 1))
-	fresh.clear()
+			all.append([(f[0] + f[3] * t) * HIGH, big * (1 - t * 0.6), f[2] * (1.0 if steps == 1 else 0.6 if k == 0 else 0.4 - 0.2 * t)]) # together no thicker than one drop, or a thin line down the middle dries last
+	return all
 
 # The veins come in from all sides and split, and split again. Green says how far along the vein a spot is from where the vein started.
 func grow(on: Control) -> void:
