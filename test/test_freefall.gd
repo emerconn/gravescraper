@@ -306,7 +306,7 @@ func one_fall(tower: int, dice: int) -> void:
 	var p = a.player
 	var f = a.freefall
 	a.tower_seed = tower
-	var floors: Array = range(f.due(), 45).filter(func(n: int) -> bool: return Floors.shell(tower, n) == ("open" if dice % 2 else "inside") and Floors.plan_of(tower, n) not in ["arena", "crane"] and n % 5 and not a.Goals.of(tower, n))
+	var floors: Array = range(f.due(), 45).filter(func(n: int) -> bool: return Floors.shell(tower, n) == ("open" if dice % 2 else "inside") and Floors.plan_of(tower, n) not in ["arena", "crane"] and n % 5 and not a.Goals.of(tower, n) and not Floors.slabbed(tower, n))
 	var n: int = floors[0] if floors else 12
 	var name_ := "tower %d, dice %d, floor %d" % [tower, dice, n]
 	await crowd(a, n, 10, 14)

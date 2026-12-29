@@ -34,7 +34,7 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 - **`wants`**: in the second half of the tides, with enough enemies (`LEAST`, and fewer in the last tide, `IN_THE_END`). At first five enemies had to be within nine metres, and for a bot that never misses the floor broke on none of three towers. `freefall5` guards that. Few enemies are no harm: during the fall at least `MORE` zombies further off come nearer. Never while the player hangs, sits in the iron coffin, lies on the floor or has a parasite on the face (`holds_up`).
 - **The fire far below shines through the cracks** (`embers`) from the drop until the floor breaks, and lights the enemies from underneath.
 - **When the floor breaks and `holds_up` says no**, the black cracks stay and the floor holds, and the moment comes with a later tide.
-- **The other floor and the walls of the tower are made ready early** (`prepare` from the first tide on, `builds` one wall a step while the floor cracks), so the breaking costs no late frame.
+- **The other floor and the walls of the tower are made ready early** (`prepare` from the first tide on, `builds` one wall a step while the floor cracks), so the breaking costs no late frame. Enemies begin to fall two each step (`keeps_all`), and are thrown down in the crater one after the other (`hurl`): ten enemies going limp at once took 20 ms.
 
 ## In the air
 

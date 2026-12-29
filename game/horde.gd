@@ -393,7 +393,7 @@ func begins(where: Dictionary, since := 0.0, left := 1.0) -> void:
 # Whether the next tide is the horde: the last tide of an open floor with nothing else going on.
 func is_due() -> bool:
 	return arena.wave >= FROM and arena.wave - last >= APART and is_ready() and not arena.shell and not arena.rig and not arena.crane and not arena.goal and arena.twist() == "" \
-		and arena.rush.tide == arena.rush.tides - 1 and randf() < 0.6
+		and arena.rush.tide == arena.rush.tides - 1 and not arena.freefall.fits() and randf() < 0.6 # nor where the floor may still break away
 
 # What a friend who joins has to know: [where, which way is out, for how long, how much the blasts have left].
 func about() -> Array:

@@ -15,8 +15,8 @@ const Adrift := preload("res://game/adrift.gd")
 const Faller := preload("res://game/faller.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
 const FLAT := Vector3(1, 0, 1)
-const LEAST := [9, 6, 3] # enemies who are left, who are there, and who are close to the player. A bot that never misses met five enemies within nine metres on no floor, and the floor never broke
-const IN_THE_END := [6, 4, 1] # and in the last tide, or the moment never comes for a player who shoots well
+const LEAST := [9, 5, 2] # enemies who are left, who are there, and who are close to the player. A bot that never misses met five enemies within nine metres on no floor, and the floor never broke
+const IN_THE_END := [4, 3, 1] # and in the last tide or right after the last tide, or the moment never comes for a player who shoots well
 const CLOSE := 14.0
 const MORE := 8 # so many zombies further off at least come nearer during the fall
 const DROPS := 3.3 # seconds after the first crack the floor drops half a metre
@@ -108,7 +108,7 @@ func fits() -> bool:
 
 func wants() -> bool:
 	var rush: Node3D = arena.rush
-	if not fits() or not leads() or rush.mood != "tide" or arena.timer > rush.STOPPED or rush.tide * 2 < rush.tides or arena.horde.is_there() or arena.stage.now() != "tide" or not is_ready():
+	if not fits() or not leads() or rush.mood not in ["tide", "end"] or arena.timer > rush.STOPPED or rush.tide * 2 < rush.tides or arena.horde.is_there() or arena.stage.now() not in ["tide", ""] or not is_ready():
 		return false
 	if arena.get_tree().get_nodes_in_group("drones").any(func(d: Node) -> bool: return not (d is Arena.Player.Kit.Mech and d.mood == "open")) or arena.city.topple.t >= 0 and arena.city.topple.t < 40:
 		return false
@@ -433,8 +433,12 @@ func lifts_all() -> void:
 				arena.to_spawn += 1
 			e.queue_free()
 			continue
-		e.unearth()
-		adopt(e, e.position + Vector3.UP * (to + 0.9), Vector3(randfn(0, 1.4), randf_range(-1.5, 2.5), randfn(0, 1.4)))
+		e.unearth() # and `keeps_all` lets one enemy after the other fall
+		e.position.y += to + 0.9
+		e.ground += to + 0.9
+		for b: Variant in e.parts:
+			if is_instance_valid(b):
+				floats(b, to)
 	for e: Node in arena.get_tree().get_nodes_in_group("bodies"):
 		for b: Variant in e.parts:
 			if is_instance_valid(b):
@@ -452,7 +456,10 @@ func floats(b: RigidBody3D, up: float) -> void:
 
 # From now on this enemy is in the air, whatever the enemy was doing.
 func adopt(e: CharacterBody3D, at: Vector3, fast: Vector3) -> void:
-	Ragdoll.recovers_fully(e)
+	if e.calm() and not e.crawling:
+		e.taken_over()
+	else: # which takes long
+		Ragdoll.recovers_fully(e)
 	limp_for.erase(e)
 	var room := Gutted.HALF - Vector2(1.2, 1.2)
 	at = middle + (at - middle).clamp(Vector3(-room.x, -14, -room.y), Vector3(room.x, 12, room.y))
@@ -654,6 +661,7 @@ func catches() -> void:
 func keeps_all(delta: float) -> void:
 	fallers = fallers.filter(func(f: Faller) -> bool: return is_instance_valid(f.e) and f.e.clutch == f)
 	var real := 0
+	var new := 0
 	for e: Node in arena.get_tree().get_nodes_in_group("enemies"):
 		if e.health <= 0 or e.is_queued_for_deletion():
 			continue
@@ -664,8 +672,9 @@ func keeps_all(delta: float) -> void:
 			limp_for[e] = limp_for.get(e, 0.0) + delta
 			if limp_for[e] > 1.4:
 				adopt(e, e.parts[0].global_position, e.parts[0].linear_velocity)
-		elif e.volts == null:
-			adopt(e, e.position + Vector3.UP * 0.7, Vector3.ZERO)
+		elif e.volts == null and new < 2: # two each step: ten at once cost the step in which the floor breaks 20 milliseconds
+			new += 1
+			adopt(e, e.position + Vector3.UP * 0.7, Vector3.ZERO if t > 1 else Vector3(randfn(0, 1.4), randf_range(-1.5, 2.5), randfn(0, 1.4)))
 	for g: Variant in arena.get_tree().get_nodes_in_group("bodies"): # what is dead goes up past the player and is gone
 		if g.parts and g.parts[0].global_position.y > middle.y + 22:
 			g.queue_free()
@@ -1024,18 +1033,18 @@ func brings_enemies(down: float) -> void:
 	for e: Node in arena.get_tree().get_nodes_in_group("enemies"):
 		if e.is_queued_for_deletion() or e.health <= 0 or not arena.is_ours(e):
 			continue
-		Ragdoll.recovers_fully(e)
+		if e.clutch and e.parts.is_empty():
+			e.clutch.let_go(false)
+		else:
+			Ragdoll.recovers_fully(e)
 		e.ground = spot.y
 		e.position = here[i % here.size()] + Vector3.UP * 1.1
 		i += 1
 		if e.kind in HUMAN:
 			if i > LEFT:
-				e.launch(Vector3.DOWN, 6.0)
-				e.hurt(e.health * 9)
-				continue
-			e.hurt(e.max_health * randi_range(1, 4) / 10)
-			if e.health > 0:
-				e.launch((e.position - spot).normalized() * 0.5 + Vector3.DOWN * 0.3, 5.0)
+				arena.hurl(e, Vector3.DOWN, 6.0, e.health * 9)
+			else:
+				arena.hurl(e, (e.position - spot).normalized() * 0.5 + Vector3.DOWN * 0.3, 5.0, e.max_health * randi_range(1, 4) / 10)
 	for e: Node in arena.get_tree().get_nodes_in_group("bodies"):
 		if e.parts and e.parts[0].global_position.y > spot.y + 6: # the dead rain down after the player
 			for b: Variant in e.parts:
