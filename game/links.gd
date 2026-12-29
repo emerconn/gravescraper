@@ -2,7 +2,7 @@ extends Node3D
 # Loose chains on the hook of a crane: a chain that broke in the fight (crane.gd), and all four once the floor has landed (winch.gd). A chain is a row of links, and where two links
 # meet there is a point. Every step works out the points of all chains here, sixty times a second:
 #   falls         from the hook down, each point is put back to the right distance from the point above, once, and the point above feels nine tenths of that. So no chain stretches
-#   lies          on the floor, on crates, against walls, round posts and people
+#   lies          on the floor, on crates and piles, against the sides of everything solid, round posts and people
 #   pushes_apart  no two links are ever in the same place, so on the floor a chain piles up in loops. Neighbours don't count
 #   sleeps        a chain that lies still is only a picture, and costs nothing until something pulls, hits or shoots the chain, or the floor leans another way
 # crane.gd and winch.gd say where the hook is, and which way is down.
@@ -18,7 +18,11 @@ const SEARCH := 5 # steps until all points are looked through for points that ar
 const ROUNDS := 3
 const WIDE := 0.92 # metres from the middle of the ring to the corner where a chain hangs
 const SHOVE := 0.03 # metres, the most that two points push each other apart in one round
-const LIES := 0.17 # how high over the floor the middle of a link lies
+const LIES := 0.23 # how high over the floor the middle of a link lies: every other link stands upright, half a metre high, and holds the flat links up
+const AWAY := 0.32 # metres from the middle of a link to the side of something solid: half a link, and a little because a link cuts across a corner
+const GRID := 0.2 # metres, how finely the chains know what stands on the floor
+const REACH := 14.0 # metres around the hook
+const LOOKS := 60 # steps until the chains look at the floor again while the chains move, because crates break and piles slide away
 const CALM := 0.0035 # metres a step
 const RESTS := 25 # steps as calm as that, and the chains sleep
 const TIRES := [2.5, 7.0] # seconds until a chain that nobody touches swings out, and until the chain hardly moves at all any more, or a pile would tremble for good
@@ -52,7 +56,9 @@ var slept := Vector3.DOWN # which way was down then
 var ground := 0.0
 var deck := Rect2()
 var posts := {} # what stands on that floor, by the metre: how high
-var high := {} # cell: how high the crate or the wall there is
+var high := PackedFloat32Array() # how high something solid stands in each square of GRID, from `corner` on
+var corner := Vector2.INF
+var looked := 0 # steps until the next look
 var solids: Array[Rect2] = [] # floors that the chains hang beside, once the chains are clear of the floors
 var ring := Vector3.ZERO # the hook
 var ring_was := Vector3.ZERO
@@ -73,12 +79,52 @@ func knows(crane: Node3D, from: float) -> void:
 			var p: Vector3 = s.node.transform * Vector3(k - 2, 0, 0)
 			posts[Vector2i(roundi(p.x), roundi(p.z))] = from + 3.5
 
-# Crates and walls break in the fight, so the chains look again whenever the chains wake.
-func looks_at_floor() -> void:
-	high.clear()
-	for cell: Vector2i in arena.map:
-		if arena.map[cell] in ["c", "#"]:
-			high[cell] = Arena.CRATE_H if arena.map[cell] == "c" else Arena.WALL_H
+# Everything solid around the hook, as the physics know the things: crates, piles, containers, stands. Each thing is wider by half a link, so the chains only have to ask about
+# points. A pile was once one block for each cell with no room around, and links lay a quarter of a metre deep in the girders (the user, 2026-12-29).
+# from: where the point 0 of all this is in the world.
+func looks_at_floor(from: Vector3) -> void:
+	var many := int(REACH * 2 / GRID)
+	looked = LOOKS
+	corner = Vector2(ring.x, ring.z) - Vector2.ONE * REACH
+	high.resize(many * many)
+	high.fill(0.0)
+	var asks := PhysicsShapeQueryParameters3D.new()
+	asks.shape = BoxShape3D.new()
+	asks.shape.size = Vector3(REACH * 2, 1.9, REACH * 2)
+	asks.transform.origin = from + Vector3(ring.x, ground + 1.02, ring.z)
+	asks.collision_mask = Arena.SOLID
+	for hit: Dictionary in arena.get_world_3d().direct_space_state.intersect_shape(asks, 512):
+		var on := hit.collider.shape_owner_get_owner(hit.collider.shape_find_owner(hit.shape)) as CollisionShape3D
+		if not on:
+			continue
+		var place := on.global_transform.translated(-from)
+		if place.basis.y.y < 0.95: # the chains that still hold
+			continue
+		var half: Vector3 = on.shape.size / 2 if on.shape is BoxShape3D else on.shape.get_debug_mesh().get_aabb().size / 2
+		var far := place.basis.x.abs() * half.x + place.basis.y.abs() * half.y + place.basis.z.abs() * half.z
+		var top := place.origin.y + far.y - ground
+		if top > 2.5 and maxf(far.x, far.z) < 0.35 and Vector2i(roundi(place.origin.x), roundi(place.origin.z)) in posts:
+			continue
+		var straight := absf(place.basis.x.x) > 0.999 or absf(place.basis.x.z) > 0.999
+		var back := place.affine_inverse()
+		var least := Vector2i(((Vector2(place.origin.x - far.x - AWAY, place.origin.z - far.z - AWAY) - corner) / GRID).floor()).maxi(0)
+		var most := Vector2i(((Vector2(place.origin.x + far.x + AWAY, place.origin.z + far.z + AWAY) - corner) / GRID).floor()).mini(many - 1)
+		for z in range(least.y, most.y + 1):
+			for x in range(least.x, most.x + 1):
+				var i := z * many + x
+				if high[i] < top:
+					if not straight:
+						var there := (back * Vector3(corner.x + (x + 0.5) * GRID, place.origin.y, corner.y + (z + 0.5) * GRID)).abs() - half
+						if there.x > AWAY or there.z > AWAY:
+							continue
+					high[i] = top
+
+# How high something solid stands there, over the floor.
+func stands(where: Vector3) -> float:
+	var many := int(REACH * 2 / GRID)
+	var x := floori((where.x - corner.x) / GRID)
+	var z := floori((where.z - corner.y) / GRID)
+	return high[z * many + x] if x >= 0 and z >= 0 and x < many and z < many else 0.0
 
 # line: from the foot of the chain to the ring. whole: with the shackle, or else the chain broke, and a piece is missing.
 func add(k: int, yours: bool, line: Vector3, whole: bool) -> Chain:
@@ -139,7 +185,7 @@ func is_met(who: Vector3) -> bool:
 
 func wakes() -> void:
 	if asleep or alone == 0:
-		looks_at_floor()
+		looked = 0
 	asleep = false
 	still = 0
 	alone = 0.0
@@ -197,6 +243,9 @@ func step(down: Vector3, lost: float, carried := Vector3.ZERO, block := Basis.ID
 		return
 	steps += 1
 	alone += STEP
+	looked -= 1
+	if looked < 0 or absf(ring.x - corner.x - REACH) > 5 or absf(ring.z - corner.y - REACH) > 5:
+		looks_at_floor(from)
 	was = at.duplicate()
 	var people := PackedVector3Array()
 	for who: Node3D in [arena.player] + (arena.coop.mates.values() if arena.coop else []) + arena.get_tree().get_nodes_in_group("enemies"):
@@ -249,7 +298,7 @@ func falls(c: Chain, fall: Vector3, lost: float, carried: Vector3, people: Packe
 		if solids:
 			held = beside(held)
 		elif held.y < ground + 4.0:
-			var on := lies(held, old, far > piece * 1.02, people)
+			var on := lies(held, old, far - piece * 1.02, people)
 			if on.y > held.y:
 				keeps = rubs
 			held = on
@@ -257,8 +306,8 @@ func falls(c: Chain, fall: Vector3, lost: float, carried: Vector3, people: Packe
 		speed[i] = (held - old) * (keeps / STEP)
 		above = held
 
-# On the floor, on a crate, against a wall, past the posts, and round everybody who stands there. pulled: the chain pulls the point along.
-func lies(to: Vector3, old: Vector3, pulled: bool, people: PackedVector3Array) -> Vector3:
+# On the floor, on a crate, against a wall, past the posts, and round everybody who stands there. pull: how many metres the chain above is ahead.
+func lies(to: Vector3, old: Vector3, pull: float, people: PackedVector3Array) -> Vector3:
 	var post := Vector2i(roundi(to.x), roundi(to.z))
 	if to.y < posts.get(post, -INF):
 		to = goes_round(to, Vector3(post.x, 0, post.y), 0.4)
@@ -267,16 +316,21 @@ func lies(to: Vector3, old: Vector3, pulled: bool, people: PackedVector3Array) -
 			to = goes_round(to, p, 0.75)
 	if not deck.has_point(Vector2(to.x, to.z)):
 		return to
-	var cell := Vector2i(floori(to.x / Arena.CELL), floori(to.z / Arena.CELL))
-	var on: float = ground + LIES + high.get(cell, 0.0)
-	if to.y < on:
-		if old.y > on - 0.3:
-			to.y = on
-		elif pulled:
-			to.y = maxf(old.y + 0.14, ground + LIES) # up the side of a crate, and not all at once
-		else: # leans against the side
-			to = Vector3(old.x, maxf(to.y, ground + LIES), old.z)
-	return to
+	var on := ground + LIES + stands(to)
+	if to.y >= on:
+		return to
+	if old.y > on - 0.3:
+		return Vector3(to.x, on, to.z)
+	if pull > 0: # up the side of a crate, the faster the harder the pull, and not all at once
+		return beside_things(Vector3(to.x, maxf(old.y + clampf(pull, 0.14, 0.3), ground + LIES), to.z), old)
+	return beside_things(Vector3(to.x, maxf(to.y, ground + LIES), to.z), old)
+
+# Something solid is in the way: along the side, or not at all.
+func beside_things(to: Vector3, old: Vector3) -> Vector3:
+	for there: Vector3 in [to, Vector3(to.x, to.y, old.z), Vector3(old.x, to.y, to.z)]:
+		if there.y >= ground + LIES + stands(there):
+			return there
+	return Vector3(old.x, to.y, old.z)
 
 func goes_round(to: Vector3, what: Vector3, wide: float) -> Vector3:
 	var off := Vector2(to.x - what.x, to.z - what.z)
@@ -327,15 +381,15 @@ func pushes_apart() -> void:
 		far = sqrt(far)
 		off = off / far if far > 0.001 else Vector3(0.6, 0.3 if i < j else -0.3, 0.74)
 		var push := off * minf((least - far) * 0.5, SHOVE)
-		at[i] = on_floor(at[i] - push)
-		at[j] = on_floor(at[j] + push)
+		at[i] = on_floor(at[i] - push, at[i])
+		at[j] = on_floor(at[j] + push, at[j])
 		var both := (speed[i] + speed[j]) * 0.5
 		speed[i] = speed[i].lerp(both, 0.25) - push * (0.35 / STEP) # links rub against each other, and don't bounce
 		speed[j] = speed[j].lerp(both, 0.25) + push * (0.35 / STEP)
 
-func on_floor(to: Vector3) -> Vector3:
-	if to.y < ground + LIES and to.y > ground - 0.5 and not solids and deck.has_point(Vector2(to.x, to.z)):
-		to.y = ground + LIES
+func on_floor(to: Vector3, old: Vector3) -> Vector3:
+	if to.y < ground + 4.0 and to.y > ground - 0.5 and not solids and deck.has_point(Vector2(to.x, to.z)):
+		return beside_things(Vector3(to.x, maxf(to.y, ground + LIES), to.z), old)
 	return to
 
 # --- What the player sees ---

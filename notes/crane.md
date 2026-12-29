@@ -73,6 +73,8 @@ How the floor leans, who slides and how the player holds on is in [lean](lean.md
 ## Loose chains (`links.gd`)
 
 - **How a chain moves** (`falls`): from the hook down, each point between two links is put back to the right distance from the point above, once, and the point above feels nine tenths of that. So chains never stretch.
+- **Links never lie in things** (`looks_at_floor`, `stands`; the user, 2026-12-29): the chains ask the physics what stands around the hook and keep a height for every 20 cm, each thing wider by half a link. A pile was once one block for each cell, and links lay a quarter of a metre deep in the girders. The chains look again every second while awake. `sinks_in` in the suite `hoist` measures how deep a link lies.
+- **Without a screen a multimesh forgets every place**: a test that asks `get_instance_transform` always hears the same, so work the links out from the points.
 - **Links never lie in links** (`pushes_apart`; the user, 2026-12-29): two points that aren't neighbours push each other apart up to `LEAST`, on the same chain and between chains, so a chain piles up in loops. Both broken chains hung from the very same point before, and looked like one. Each chain now hangs from a separate corner of the hook's ring.
 - **Pairs are looked for every fifth step** (`looks_for_near`): all points are sorted along one slanted line, and each point only looks at the next few.
 - **What two broken chains cost** (2026-12-29): 0.06 ms a step and 0.02 ms a frame while awake, nothing while asleep.

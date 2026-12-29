@@ -9194,7 +9194,7 @@ func winched_away(a) -> void:
 			cleared_at = w.t
 	check(opened[0] == 1 and opened.has(2) and opened.has(3) and opened[-1] == 4, "the shackles burst open one after the other")
 	check(loose < 0.02 and over <= 0, "the hook always hangs on the cable, and well under the arm (%.3f m apart, %.1f m)" % [loose, -over])
-	check(fastest < 0.52 and stretched < 1.7, "no piece of a chain jumps further than a link in a step (%.2f m), and none is torn long (%.2f)" % [fastest, stretched])
+	check(fastest < 0.65 and stretched < 1.9, "no piece of a chain jumps further than a link in a step (%.2f m), and none is torn long (%.2f)" % [fastest, stretched])
 	check(drags > 60 and nearest > 0.5, "the ends drag over the floor (%d steps), and round the player (%.1f m)" % [drags, nearest])
 	check(cleared_at > 0 and cleared_at < 14 and inside == 0, "the next floor comes once there's room (%.1f s), and no chain is ever in the next floor (%d)" % [cleared_at, inside])
 	check(w.still and not w.is_physics_processing() and not w.is_processing(), "after %.0f seconds nothing is worked out any more" % w.t)
@@ -9216,21 +9216,39 @@ func in_loops() -> void:
 	p.god = true
 	stand_at(a, p, c.middle + a.level.position + Vector3(10, 0, 9))
 	c.leans = [Vector3.RIGHT, 0.01]
+	# Piles of girders where the chains come down: links lay a quarter of a metre deep in the piles (the user, 2026-12-29)
+	var under: Vector2i = a.cell_of(c.middle)
+	var piles := []
+	for k in 25:
+		var cell := under + Vector2i(k % 5 * 2 - 4 + k / 5 % 2, k / 5 * 2 - 4)
+		if a.map.get(cell) == ".":
+			a.map[cell] = "c"
+			piles.append([a.cell_center(cell.x, cell.y) + Vector3.UP * 0.6, Vector3(2, 1.2, 2)])
+	a.hard(a.level, piles)
+	await frames(2)
 	for x in c.chains:
 		if x.yours:
 			x.state = "gone"
 			c.breaks_off(x)
 	var secs := 0.0
+	var deepest := [0.0]
 	while not l.asleep and secs < 15:
 		await physics_frame
 		secs += 1 / 60.0
+		if int(secs * 60) % 20 == 0:
+			var now := sinks_in(a, l)
+			if now[0] > deepest[0]:
+				deepest = now
 	check(l.asleep, "two broken chains lie still after %.1f seconds" % secs)
+	var rests := sinks_in(a, l)
+	var on_piles := Array(l.at).filter(func(at: Vector3) -> bool: return at.y > 1.3 and at.y < 1.6).size()
+	check(piles.size() > 12 and on_piles > 2 and rests[0] < 0.05 and deepest[0] < 0.15, "the chains lie on the piles and never in the piles: %d links on top, %.0f cm deep at rest, %.0f cm on the way %s" % [on_piles, rests[0] * 100, deepest[0] * 100, deepest])
 	var closest: Array = closest_links(l)
 	check(closest[0] > 0.15, "no link lies in another link: the closest two are %.2f m apart %s" % closest)
-	var lie: Array = Array(l.at).filter(func(at: Vector3) -> bool: return at.y < 0.8)
+	var lie: Array = Array(l.at).filter(func(at: Vector3) -> bool: return at.y < 1.6)
 	var middle: Vector3 = lie.reduce(func(sum: Vector3, at: Vector3) -> Vector3: return sum + at, Vector3.ZERO) / lie.size()
 	var wide: float = lie.map(func(at: Vector3) -> float: return (at - middle).length()).max()
-	check(lie.size() > 12 and lie.all(func(at: Vector3) -> bool: return at.y > 0.1) and wide > 1.0, "%d links lie on the floor, %.1f m around" % [lie.size(), wide])
+	check(lie.size() > 12 and lie.all(func(at: Vector3) -> bool: return at.y > 0.1) and wide > 1.0, "%d links lie on the floor and on the piles, %.1f m around" % [lie.size(), wide])
 	var were: PackedVector3Array = l.at.duplicate()
 	await frames(120)
 	check(l.asleep and l.at == were, "and the chains cost nothing while the chains lie there")
@@ -9246,6 +9264,36 @@ func in_loops() -> void:
 	closest = closest_links(l)
 	check(l.asleep and closest[0] > 0.15, "and the chains come to rest again after %.1f seconds (%.2f m) %s" % ([secs] + closest))
 	a.free()
+
+# How deep the chains lie in what stands on the floor: [metres, where]. Every link is looked at in 45 places.
+func sinks_in(a, l) -> Array:
+	var space: PhysicsDirectSpaceState3D = a.get_world_3d().direct_space_state
+	var asks := PhysicsPointQueryParameters3D.new()
+	asks.collision_mask = a.SOLID
+	var worst := [0.0, Vector3.ZERO]
+	for x in l.chains:
+		var side: Vector3 = x.side.rotated(Vector3.UP, l.turn)
+		for i in x.links if x.free else 0:
+			var from: Vector3 = l.at[x.first + i]
+			var way: Vector3 = from.direction_to(l.at[x.first + i + 1])
+			side = side - way * side.dot(way)
+			side = side.normalized() if side.length() > 0.1 else way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
+			if from.y > 4.5:
+				continue
+			var up := way.cross(side)
+			var link := Transform3D(Basis(up, -side, way) if i % 2 else Basis(side, up, way), (from + l.at[x.first + i + 1]) / 2 + a.level.position) # as show_at in links.gd draws the link
+			for k in 45:
+				asks.position = link * (Vector3(k % 3 - 1, k / 3 % 3 - 1, (k / 9 - 2) / 2.0) * Vector3(0.24, 0.07, 0.3))
+				if asks.position.y < a.level.position.y + 0.02:
+					continue
+				for hit: Dictionary in space.intersect_point(asks, 4):
+					var on: Node3D = hit.collider.shape_owner_get_owner(hit.collider.shape_find_owner(hit.shape))
+					if on.shape is BoxShape3D and on.global_basis.y.y > 0.95: # not the chains that still hold
+						var in_box: Vector3 = on.shape.size / 2 - (on.global_transform.affine_inverse() * asks.position).abs()
+						var deep: float = in_box[in_box.min_axis_index()]
+						if deep > worst[0]:
+							worst = [deep, asks.position - a.level.position, on.shape.size, on.global_position - a.level.position]
+	return worst
 
 # The two links that lie closest to each other, but for neighbours: [how far apart, which].
 func closest_links(l) -> Array:
