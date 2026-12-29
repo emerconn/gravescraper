@@ -63,7 +63,8 @@ var asked := false
 var stiff := false # past the edge the wreck keeps the same shape
 var gone := false # nothing is left but the stump
 var clears := false # the floor is over as soon as the derrick is down
-var gaps: Array[Vector3] = []
+var gaps := 0 # how many pieces of the edge are torn out already, of fall.tears
+var joined := -1.0 # how far the fall was when this player came: the pieces torn out before that are gone already (wreck.gd)
 var clock := 0.0
 
 # --- What the derrick looks like ---
@@ -241,7 +242,9 @@ func think() -> void:
 	var here: WeakRef = weakref(self)
 	Gore.later(fold.bind(points.duplicate(), beams.map(func(b: Array) -> Array: return b.slice(0, 5)), c, way, edge, over, hash([arena.tower_seed, number, "fall"])), func(answer: Dictionary) -> void:
 		if here.get_ref():
-			here.get_ref().fall = answer)
+			here.get_ref().fall = answer
+			while here.get_ref().gaps < answer.get("tears", []).size() and answer.tears[here.get_ref().gaps][0] * STEP <= here.get_ref().joined:
+				here.get_ref().gaps += 1)
 
 # The whole fall, from the first leg until every beam is far below the floor. Only numbers go in and come out, because another thread does the work.
 # Returns pictures: where every point is, STEP apart. breaks: for each beam that broke [picture, the beam's own two points from then on]. over: the seconds until nothing is on the tower any more.
@@ -258,6 +261,7 @@ static func fold(at: PackedVector3Array, bars: Array, from: Vector3, off: Vector
 			links.append([k * 4 + i, k * 4 + i + 2, at[k * 4 + i].distance_to(at[k * 4 + i + 2]), at[k * 4 + i].distance_to(at[k * 4 + i + 2]), 0.6, -1])
 	var legs := order(at, off)
 	var breaks := {}
+	var tears := [] # where the edge goes with the steel: [picture, place]. Not looked for while the derrick falls, or a friend who came in the middle had other holes in the edge
 	var pictures: Array[PackedVector3Array] = [at.duplicate()]
 	var time := 0.0
 	var parted := func(link: Array, kick: Vector3) -> void: # the beam flies on alone, with two new points
@@ -350,11 +354,14 @@ static func fold(at: PackedVector3Array, bars: Array, from: Vector3, off: Vector
 			speed[i] = v.limit_length(46)
 			there = there and at[i].y < DOWN
 			rear += int(along < rim)
+			var here := at[i]
+			if i >= 4 and time > KICK and tears.size() < 3 and here.y < 5 and absf(here.dot(off) - rim) < 1.4 and tears.all(func(g: Array) -> bool: return g[1].distance_to(here * Vector3(1, 0, 1)) > 5.5):
+				tears.append([pictures.size(), here * Vector3(1, 0, 1)])
 		if time < CUTS[0]:
 			there = false
 		pictures.append(at.duplicate())
 		if there or time >= MOST - STEP:
-			return {pictures = pictures, breaks = breaks, over = time, left = rear}
+			return {pictures = pictures, breaks = breaks, tears = tears, over = time, left = rear}
 	return {}
 
 # Which corner's leg goes first, second and so on: the legs on the side of the fall before the others.
@@ -409,6 +416,7 @@ func catch_up(since: float) -> void:
 	if since > 9:
 		is_over()
 	else:
+		joined = since
 		begins(since)
 
 # The friend who leads has seen the derrick go already.
@@ -545,19 +553,21 @@ func burns_along(picture: PackedVector3Array) -> void:
 
 # Steel on the way over the floor: whatever stands below dies, sparks fly, and the edge goes with the steel.
 func crushes(picture: PackedVector3Array) -> void:
+	while gaps < fall.tears.size() and t >= fall.tears[gaps][0] * STEP:
+		var torn: Vector3 = fall.tears[gaps][1]
+		gaps += 1
+		torn -= way * (torn.dot(way) - edge + 0.3)
+		var rim := to_global(torn)
+		rim.y = arena.level.position.y
+		Wreck.gap(arena, rim, 5.0)
+		blast(torn + Vector3.UP, 3.6, "")
+		arena.play("floor_rips", rim, 0.8, 5)
+		arena.play("slab_slam", rim, 0.7, 5)
+		shake(1.3)
 	var sparks := 0
 	for i in range(4, picture.size()):
 		var p := picture[i]
 		var along := p.dot(way)
-		if along > edge - 1.4 and along < edge + 1.4 and p.y < 5 and gaps.size() < 3 and gaps.all(func(g: Vector3) -> bool: return g.distance_to(p * Vector3(1, 0, 1)) > 5.5):
-			gaps.append(p * Vector3(1, 0, 1))
-			var rim := to_global(p - way * (along - edge + 0.3))
-			rim.y = arena.level.position.y
-			Wreck.gap(arena, rim, 5.0)
-			blast(p - way * (along - edge + 0.3) + Vector3.DOWN * (p.y - 1), 3.6, "")
-			arena.play("floor_rips", rim, 0.8, 5)
-			arena.play("slab_slam", rim, 0.7, 5)
-			shake(1.3)
 		if along > edge or p.y > 5.5:
 			continue
 		if sparks < 2 and randf() < 0.12:

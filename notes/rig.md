@@ -49,6 +49,7 @@ paths:
 - **The next floor never comes down through the derrick** (the user, 2026-12-29: "the oil rig phases through the next floor"). `floor_cleared` in `arena.gd` asks `is_down` first. If the derrick still stands, the derrick falls quickly (`blows(true)`), and then calls `floor_cleared` again.
 - **Nothing of any floor may reach the next floor**, 5.5 m up. The suite `headroom` measures every box and every solid thing of 120 floors of all plans. On 2026-12-29 only the crane (which flies away first) and the derrick were too high.
 - **The fall is worked out before the fall** (`fold`, on another thread, 15 ms): corners of the storeys as points, beams that bend, get shorter for good and break. `show_fall` only plays the pictures, so the fall costs next to nothing and is the same for every friend.
+- **Which pieces of the edge go along** (`tears`) is worked out with the fall, too. A friend who came in the middle once had other holes in the edge, and lamps in the air.
 - **Which way**: over the nearest edge (`think`). Whatever is not over the edge in time is pulled there, so nothing ever stays on the floor, and nothing has to be waited for.
 - **The wreck lies on top of walls and railings** (`over`), never in a wall.
 - **The player is hurt and thrown, but never dies of the derrick** (`throws`, `crushes`). Enemies under the steel die.
