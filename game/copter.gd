@@ -256,7 +256,7 @@ func dress_soldier() -> void:
 			[Vector3(0.05, 0.035, 0.02), Vector3(0.06, 0.035, -0.126), "14100e"], [Vector3(0.26, 0.05, 0.04), Vector3(0, 0.075, -0.12), "3a2a1a"]]:
 		face.add_child(Arena.mesh_box(b[0], Arena.matte(Color(b[2])), b[1]))
 	head.add_child(whole(face))
-	var helmet := Belts.trimming("helmet") # the same as on the dead soldier who holds out a gun on the first floor (offer.gd)
+	var helmet := Belts.trimming("helmet") # the same as on the dead soldier who carries belts (belts.gd)
 	helmet.scale = Vector3.ONE * 0.76
 	helmet.position.y = 0.02
 	head.add_child(helmet)

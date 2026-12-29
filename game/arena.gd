@@ -8,7 +8,6 @@ const Hud := preload("res://game/hud.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
-const Offer := Shop.Offer
 const Perks := preload("res://game/perks.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")

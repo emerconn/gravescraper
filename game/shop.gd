@@ -11,7 +11,6 @@ const Press := preload("res://game/press.gd")
 const Kit := preload("res://game/kit.gd")
 const Soda := preload("res://game/soda.gd")
 const Hole := preload("res://game/hole.gd")
-const Offer := preload("res://game/offer.gd")
 const Bench := preload("res://game/bench.gd")
 const Rack := preload("res://game/rack.gd")
 const GunRack := preload("res://game/gunrack.gd")
@@ -51,8 +50,6 @@ var taken: Array[String] = [] # sodas that the player has pulled out of this mac
 var hole: Hole # in the mystery box
 var paid := false # the box is the player's until the player has got something out of the box, or the box has got the player
 var dark: RefCounted # and what's in there then (dark.gd)
-var offered := false # the gun isn't on a board: a dead soldier holds the gun out to the player,
-var offer: Offer # and this is the dead soldier
 var gunrack: GunRack # that sells a gun
 var gifted := false # one usable is free after a blackout
 var walls := {} # the gunsmith's wall for each gun the player carries: {root, racks, to_come}
@@ -154,12 +151,6 @@ func build() -> void:
 		Arena.hard(self, Hole.solid())
 		hole = Hole.new(arena)
 		add_child(hole)
-		return
-	if offered:
-		offer = Offer.new(arena, item)
-		add_child(offer)
-		add_child(offer.ground)
-		Arena.hard(offer, [[Vector3(0, 0.8, 0), Vector3(0.44, 0.5, 0.26)], [Vector3(0, 1.22, -0.12), Vector3(0.26, 0.3, 0.26)], [Vector3(0, 0.34, 0), Vector3(0.44, 0.44, 0.24)], [Vector3(-0.17, 0.1, 0.05), Vector3(0.16, 0.2, 0.32)], [Vector3(0.17, 0.1, 0.05), Vector3(0.16, 0.2, 0.32)]])
 		return
 	if kind == "redeal":
 		build_shovel()
@@ -989,10 +980,6 @@ func before_you() -> float:
 	var eyes: Transform3D = p.camera.global_transform
 	if absf(at.y) > 1.6:
 		return INF
-	if offered: # the dead soldier turns to the player, wherever the player is
-		var off := Vector2(at.x, at.z)
-		var to: Vector3 = (global_position - p.global_position) * Vector3(1, 0, 1)
-		return off.length() - 0.4 if off.length() < NEAR + 0.55 and to.normalized().dot(-p.basis.z) > 0.8 else INF
 	var front: Array = FRONTS[kind]
 	var far: float = at.z - front[1]
 	var way: Vector3 = global_basis.inverse() * -eyes.basis.z
@@ -1006,8 +993,6 @@ func use() -> void:
 	var cost := price()
 	if blocked() or arena.cash < cost:
 		arena.play("lot", global_position, 1.4)
-		if offer:
-			offer.refuses()
 		return
 	if kind == "box": # that costs you nothing until your hand is in there
 		arena.player.reach.begin(self)
@@ -1048,9 +1033,6 @@ func use() -> void:
 		"gun":
 			p.loadout.take(item)
 			arena.play("buy_gun")
-			if offer:
-				offer.gives()
-				sink(Offer.GIVES)
 		"soda":
 			var k: int = Soda.sold().find(item)
 			taken.append(item)

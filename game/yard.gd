@@ -5,7 +5,6 @@ const Arena := preload("res://game/arena.gd")
 const Player := preload("res://game/player.gd")
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
-const Offer := Shop.Offer
 const Perks := preload("res://game/perks.gd")
 const Guns := preload("res://game/guns.gd")
 const Gore := preload("res://game/gore.gd")
@@ -43,12 +42,8 @@ func open_market(left := -1) -> void:
 		arena.mason.due = Mason.AHEAD
 		for i in 2:
 			market.append(["way", ["", "other"][i]] + before_stairs(2.8 * (i * 2 - 1), 0.7, 0.35 * (i * 2 - 1)) + [0.7 + i * 0.2])
-	if Offer.needed(arena.player): # the gun comes to the player instead
-		market.append(["gun", Guns.for_floor(arena.wave + 1, rng), Vector3.INF, 0.0, 0.9])
-		stands[0] = ""
 	for i in stands.size():
-		if stands[i]:
-			market.append([stands[i], Guns.for_floor(arena.wave + 1, rng) if stands[i] == "gun" else "", arena.by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(arena.by_stairs(1, 0).x - arena.by_stairs(0, 0).x), 1.0 + i * 0.15])
+		market.append([stands[i], Guns.for_floor(arena.wave + 1, rng) if stands[i] == "gun" else "", arena.by_stairs(2.3, -1.5 - i * 2.2), PI / 2 * signf(arena.by_stairs(1, 0).x - arena.by_stairs(0, 0).x), 1.0 + i * 0.15])
 	if picks:
 		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
 	market.append(["kit", Player.Kit.for_floor(arena.wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y - 0.5, 0.25) + [1.5])
@@ -76,15 +71,9 @@ func stand(kind: String, item: String, at: Vector3, turn: float, delay: float) -
 	new_shop.arena = arena
 	new_shop.kind = kind
 	new_shop.item = item
-	if not at.is_finite(): # the hand that holds a gun out to the player
-		new_shop.offered = true
-		at = Offer.spot(arena)
-		arena.grid.set_point_solid(arena.cell_of(at))
 	new_shop.position = at
 	new_shop.rotation.y = turn
 	arena.level.add_child(new_shop)
-	if new_shop.offer:
-		new_shop.offer.faces(arena.player.position)
 	new_shop.rise(delay)
 	return new_shop
 

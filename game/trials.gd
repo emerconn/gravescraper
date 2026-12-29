@@ -130,7 +130,7 @@ const ALL := [
 	[0, "FLOORS", "The Choir", "god;ammo;give rifle 2;give minigun 2;floor 15", 0, "Fight the boss, also once without god. Which of the four bosses is weakest?"],
 	[0, "FLOORS", "The weapon in a boss", "god;ammo;give rifle 2;floor 5", 0, "Look at the head of the boss: a weapon sticks in the head for the whole fight. Beat the boss and take the weapon with F."],
 	[0, "FLOORS", "The bell of a dead boss", "floor 5;clear;wait 5;go stairs", 0, "Hit the huge bell by the stairs twice with V. The tower comes down behind you, all the way to the street. Can you get out?"],
-	[0, "FLOORS", "The first gun", "money 1000;floor 1;clear;wait 5;go gun", 0, "A dead soldier kneels and holds a gun out to you. F takes the gun. Is the gun a good first choice, and the price fair?"],
+	[0, "FLOORS", "The first gun", "money 1000;floor 1;clear;wait 5;go gun", 0, "A gun rack stands beside the stairs. Buy the gun with F. Is the gun a good first choice, and the price fair?"],
 	[0, "FLOORS", "Crows and walkways", "god;ammo;give smg 1;floor 16;go generator", 905298, "Stand in the ring of the drill and watch the crows. No crow flies through steel, and a crow may land over your head and drop in."],
 	[0, "FLOORS", "A whole run", "", 0, "Climb out and play one run as far as you get. Too easy, too hard, and where? Do you have to choose what to buy, or are you just poor?"],
 	[0, "POCKETS", "The Apache", "god;give apache;floor 2;calm;spawn walker 10;spawn host 3", 0, "Press 3. The Apache shoots parasites first. Do too many parasites still get through?"],

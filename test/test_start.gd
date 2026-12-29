@@ -1,11 +1,11 @@
 extends "res://test/test_fps.gd"
-# The first floors, for a player who has never played: what comes when, the gun a dead hand holds out to the player, the first heap that climbs out
+# The first floors, for a player who has never played: what comes when, the first real gun on the rack, the first heap that climbs out
 # of a grave (rest.gd), and what you get when you tear yourself loose (last.gd).
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_start.gd -- starts
 
 func _initialize() -> void:
 	await order()
-	await offers()
+	await first_gun()
 	await first_heap()
 	await room()
 	await bullets()
@@ -73,8 +73,8 @@ func order() -> void:
 		pays.append(roundi(many * roundi(100 * minf((6.0 + n * 3) / (13 + n), 1) / 5) * 5 / 100.0))
 	check(pays[0] <= 9 and pays[1] <= 12 and pays[2] <= 15, "and more enemies hardly pay more than there used to be, with nothing for the floor alone %s" % [pays])
 
-# A dead seller holds a gun out to the player.
-func offers() -> void:
+# On the first floor, too, the first real gun hangs on the gun rack beside the stairs (the user).
+func first_gun() -> void:
 	var a: Node3D = await newcomer(7)
 	var p = a.player
 	p.god = true
@@ -82,59 +82,30 @@ func offers() -> void:
 	await frames(3)
 	clear(a)
 	a.timer = INF
-	var bad := []
-	var guns := func() -> Array: return get_nodes_in_group("shops").filter(func(s): return s.kind == "gun" and s.get_parent() == a.level and not s.is_queued_for_deletion())
-	var there: Array = a.map.keys().filter(func(c): return a.map[c] == ".").map(func(c): return a.cell_center(c.x, c.y))
-	p.position = there[there.size() - 5] + Vector3.UP * 0.05
-	a.cash = 400
 	a.to_spawn = 0
 	a.alive = 0
 	a.floor_cleared()
 	a.cash = 400
 	await frames(150)
-	check(guns.call().size() == 1 and guns.call()[0].offer != null, "after floor 1 there's one gun, and the dead seller holds the gun out to the player")
-	if guns.call().is_empty():
+	var stands: Array = get_nodes_in_group("shops").filter(func(s): return s.kind == "gun" and s.get_parent() == a.level and not s.is_queued_for_deletion())
+	check(stands.size() == 1 and stands[0].gunrack != null and p.guns.size() == 1, "after floor 1 there's one gun rack for a player who has only the pistol")
+	if stands.is_empty():
 		return
-	var seller = guns.call()[0]
-	var others: Array = get_nodes_in_group("shops").filter(func(s): return s != seller and s.get_parent() == a.level)
-	check(others.all(func(s): return ((s.position - seller.position) * Vector3(1, 0, 1)).length() > 2.4) and a.map[a.cell_of(seller.position)] == "." and not a.Floors.near_stairs(a.cell_of(seller.position)), "out of the way of everything else (%s)" % seller.position)
-	var sides: Array = [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD].filter(func(w: Vector3) -> bool: return a.map.get(a.cell_of(seller.position + w * 1.6), " ") == "." and a.map.get(a.cell_of(seller.position + w * 2.2), " ") == ".")
-	var side: Vector3 = sides[0]
-	p.position = seller.position + side * 1.6 + Vector3.UP * 0.05
-	p.rotation.y = atan2(side.x, side.z)
+	var rack = stands[0]
+	check(((rack.position - a.by_stairs(2.3, -1.5)) * Vector3(1, 0, 1)).length() < 0.1 and a.map[a.cell_of(rack.position)] == ".", "beside the stairs, where the rack stands on every floor (%s)" % rack.position)
+	check(rack.price() <= 500 and rack.item != "pistol" and rack.shown.visible, "a player who played badly can pay for the gun (%s, $%d)" % [rack.item, rack.price()])
+	p.position = rack.to_global(Vector3(0, 0, 1.0)) * Vector3(1, 0, 1) + Vector3.UP * 0.05
+	p.rotation.y = rack.rotation.y
+	p.head.rotation.x = 0
 	await frames(30)
-	check(a.shop == seller, "F is for the dead seller")
-	seller.use()
-	await frames(20)
-	check(p.guns.size() == 1 and seller.offer.shrinks > 0 and a.cash == 400, "too little money, and the dead seller pulls the gun back")
-	check(seller.price() <= 500, "a player who played badly can pay for the gun ($%d)" % seller.price())
+	check(a.shop == rack, "F is for the rack")
+	rack.use()
+	check(p.guns.size() == 1 and a.cash == 400, "too little money, and no gun")
 	a.cash = 500
-	var facing: Vector3 = -seller.offer.global_basis.z
-	p.position = seller.position + sides[1] * 1.6 + Vector3.UP * 0.05
-	await frames(120)
-	check((-seller.offer.global_basis.z).dot(sides[1]) > 0.9 and facing.dot(side) > 0.8, "the dead seller turns to the player wherever the player goes")
-	seller.use()
-	check(p.guns.size() == 2 and p.weapon().id == seller.item and a.cash == 0, "and the gun is the player's")
-	await frames(220)
-	check(guns.call().is_empty() and not is_instance_valid(seller), "the dead seller's hands are empty, and the seller goes back down")
-	check(not a.Offer.needed(p), "nobody holds one out to you again")
-	for k in 60: # wherever the fight ended, and in any tower
-		if k % 6 == 0:
-			a.tower_seed = 100 + k
-			a.Floors.made.clear()
-			a.go_to_floor(1 + k / 6 % 3)
-			a.timer = INF
-			await frames(2)
-			there = a.map.keys().filter(func(c): return a.map[c] == ".").map(func(c): return a.cell_center(c.x, c.y) + Vector3.UP * a.floor_y(a.wave))
-		p.position = there.pick_random()
-		a.yard.market.assign([["way", "", a.by_stairs(3.3, 1.3)], ["way", "", a.by_stairs(-3.3, 1.3)], ["redeal", "", a.by_stairs(5.8, 4.9)], ["kit", "", a.by_stairs(8.2, 4.9)], ["soda", "", a.by_stairs(10.9, 4.9)]])
-		for i in 3:
-			a.yard.market.append_array([["ammo", "", a.by_stairs(2.3, -3.7 - i * 2.2)], ["coffin", "", a.by_stairs((i - 1) * 2.6, 4.9)]])
-		var at: Vector3 = a.Offer.spot(a)
-		if a.map.get(a.cell_of(at), " ") != "." or a.yard.market.any(func(m): return ((m[2] - at) * Vector3(1, 0, 1)).length() < 2.5) or ((at - p.position) * Vector3(1, 0, 1)).length() < 3.3:
-			bad.append([a.tower_seed, a.wave, p.position, at])
-		a.yard.market.clear()
-	check(bad.is_empty(), "wherever the player is there's a place for the dead seller %s" % [bad.slice(0, 3)])
+	rack.use()
+	await frames(3)
+	check(p.guns.size() == 2 and p.weapon().id == rack.item and a.cash == 0, "and the gun is the player's")
+	check(is_instance_valid(rack) and not rack.shown.visible and "You have the" in rack.prompt(), "the rack stays, and the gun's place is empty (%s)" % rack.prompt())
 	a.free()
 
 # The heap climbs out when no other enemy is there, where the player sees the heap, and small.

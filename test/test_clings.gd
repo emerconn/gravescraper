@@ -454,12 +454,11 @@ func stands(a) -> void:
 	await goes_to(a, 1, 3) # with an ordinary floor above
 	var kinds := {gun = "smg", ammo = "", heal = "", bench = "", box = "", pap = "", soda = "", way = "", redeal = "", kit = "drone", coffin = Shop.PERKS.keys()[0]}
 	var clear_spot: Vector3 = a.level.global_position + Vector3(0, 60, 0) # up in the air, where nothing else is
-	for kind: String in kinds.keys() + ["offered", "shut"]:
+	for kind: String in kinds.keys() + ["shut"]:
 		var s := Shop.new()
 		s.arena = a
-		s.kind = {offered = "gun", shut = "coffin"}.get(kind, kind)
-		s.item = {offered = "smg", shut = kinds.coffin}.get(kind, kinds.get(kind, ""))
-		s.offered = kind == "offered"
+		s.kind = "coffin" if kind == "shut" else kind
+		s.item = kinds.get(kind, kinds.coffin)
 		s.waits = kind == "shut"
 		a.game.add_child(s)
 		s.global_position = clear_spot

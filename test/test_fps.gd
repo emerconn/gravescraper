@@ -5278,7 +5278,7 @@ func gore() -> void:
 		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("bench"), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
 		var foot: Vector3 = a.by_stairs(0, 0)
 		var out: Vector3 = a.by_stairs(0, 1) - foot
-		var here: Array = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level and not s.offer)
+		var here: Array = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level)
 		check(here.all(func(s): return absf(s.position.x - foot.x) > 1.8 or (s.position - foot).dot(out) < 0 or (s.position - foot).dot(out) > 3.5), "and nothing stands on the way to the steps")
 		check(here.filter(func(s): return s.kind in ["coffin", "kit", "soda", "redeal"]).all(func(s): return (s.position - foot).dot(out) > 3 and (s.position - foot).dot(out) < 6.5 and s.global_basis.z.dot(out) < -0.6), "coffins, shovel, pocket item and sodas stand in front of the stairs and face the steps (the user)")
 		check(here.filter(func(s): return s.kind == "way").all(func(s): return absf(s.position.x - foot.x) < 3.2 and (s.position - foot).dot(out) < 1.2), "and the headstones for the next floor stand right at the corners of the first step")

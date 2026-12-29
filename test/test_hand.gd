@@ -814,7 +814,7 @@ func right_before_wall(a, p) -> void:
 		a.alive = 50
 		a.cash = 0
 		for s in get_nodes_in_group("shops"):
-			if s.get_parent() != a.level or s.is_queued_for_deletion() or s.waits or s.offered:
+			if s.get_parent() != a.level or s.is_queued_for_deletion() or s.waits:
 				continue
 			tried[s.kind] = tried.get(s.kind, 0) + 1
 			var deep: float = s.FRONTS[s.kind][1]

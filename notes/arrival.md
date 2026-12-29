@@ -43,10 +43,6 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 - **A lamp that nobody sees shines on the helicopter from the player's side** (`work` in `copter.gd`), further away and stronger with the distance. Without the lamp the helicopter was a white dot like a street lamp until the helicopter was over the grave.
 - **To film the scene**, wait for a node with a late `process_priority` before each `shot`. After `process_frame` the player is half a metre ahead of the rope, and the hands float without arms.
 
-## The two soldiers
-
-- **The living soldier gives the pistol, a dead soldier the first real gun** (`offer.gd`, after floor 1; [shops](shops.md)). Both wear the same helmet, so the player knows whose dead man kneels there.
-
 ## Friends
 
 - **Friends gather in the cemetery first** ([lobby](lobby.md)), and the scene begins for everybody when all bells ring (`arrive` in `coop.gd`). Every machine flies the same way. The helicopter stands over the middle of all graves (`between_graves`), which each machine sees from the player's own grave.
