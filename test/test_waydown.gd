@@ -207,8 +207,8 @@ func treads(a, p) -> void:
 	var up: int = p.edge.above.size()
 	c.front = c.top - 4 + 0.99
 	for i in 60:
+		a.hud.slate.queue_redraw() # the engine paints the display in every frame, not only when the display is due
 		await process_frame
-		a.hud.paint()
 		p.edge.says()
 	check(up > 0 and p.edge.above.is_empty(), "the zombies that stood over the player are gone, and nothing looks at the zombies any more (%d, %d)" % [up, p.edge.above.size()])
 	up_again(a, p)
