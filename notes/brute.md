@@ -24,6 +24,10 @@ The brute must look like 300 kilos: slow to start, slow to stop, slow to turn. T
 - **The brute only turns so fast**, so when the player steps aside the brute runs into the wall (`bump`), hangs over an edge where any push sends the brute down (`teeter`), or goes after the brute's own fist (`stumble`).
 - **A dodge at the last moment** (`headlong`, `ploughs`): the brute goes after the fist at full weight, over every enemy who stands there ([dodge](dodge.md)).
 
+## With a player on the back, or by the leg
+
+- **`rider` and `lugs`** in `brute.gd` are asked how the brute holds hips, chest and arms (`bearing`, `uses_arm`, `on_knuckles`): `ride.gd` ([ride](ride.md)) and `brute_haul.gd` ([dragged](dragged.md)). A brute that drags the player walks on two feet, also in a rage.
+
 ## Shots and pushes
 
 - **Body shots** (`BRUTE.tough` in `enemy.gd`): the brute feels little of a body shot, and only the strongest guns can throw the brute. The brute's blows push the player away.

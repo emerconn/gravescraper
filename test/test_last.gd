@@ -4,7 +4,7 @@ extends "res://test/test_edge.gd"
 
 const HALVES := { # the suite was the longest of all, so there are two
 	false: ["dragged", "hauler_hand", "getting_off", "from_the_floor", "falling", "both_of_you", "one_floor_down", "floor_you_left", "no_more_windows", "your_grave"],
-	true: ["a_boss", "in_the_way", "on_a_rig", "every_floor"]}
+	true: ["a_boss", "brute_drags", "off_the_brute", "brute_throws", "brute_in_the_way", "brute_on_floors", "in_the_way", "on_a_rig", "every_floor"]}
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
@@ -626,4 +626,290 @@ func every_floor(a, p) -> void:
 		check(a.is_roof(p.position) and a.map.get(a.cell_of(p.position), " ") in ".S", "onto floor")
 		await frames(120)
 		check(p.position.y - a.floor_y(n - 1) > -0.3 and p.position.y - a.floor_y(n - 1) < 3.3, "and not through the floor (%.2f)" % (p.position.y - a.floor_y(n - 1)))
+	again = a
+
+# --- A brute has the player (brute_haul.gd) ---
+
+const BruteHaul := preload("res://game/brute_haul.gd")
+
+func a_brute(a, p, far := 6.0, health := 100000):
+	var e = dummy(a, p.position - p.basis.z * far, "brute")
+	e.health = health
+	e.max_health = health
+	e.speed = 1.4
+	return e
+
+# How far the player slides in a second, once the dragging is under way.
+func slides(p) -> float:
+	await frames(70)
+	var far := 0.0
+	var was: Vector3 = p.position
+	for i in 90:
+		await frames(1)
+		if p.last.how != "drags" or p.last.lead() == null:
+			return far / maxf(i / 60.0, 0.1)
+		far += ((p.position - was) * Vector3(1, 0, 1)).length()
+		was = p.position
+	return far / 1.5
+
+func brute_drags(a, p) -> void:
+	await ready(a, p, 2)
+	var last = p.last
+	last.in_a_grave = 0.0
+	some(a, p)
+	dies(a, p)
+	await until(func() -> bool: return last.lead() != null, 3)
+	var slow := await slides(p)
+	var walked: float = last.pace
+	last.stops()
+	await ready(a, p, 2)
+	some(a, p)
+	var e = a_brute(a, p, 9.0)
+	dies(a, p)
+	check(last.haulers.size() == 1 and last.haulers[0] is BruteHaul and last.goal.long >= BruteHaul.LEAST, "a brute 9 m away comes for the player, and the way is long enough (%.1f m)" % last.goal.long)
+	check(await until(func() -> bool: return last.brute() != null, 5), "through the crowd, to the player's boots (%.1f s)" % last.t)
+	check(last.lead() == null and last.brute().mood == "looms", "and stands over the player first")
+	check(await until(func() -> bool: return last.lead() != null, 3) and last.lead().e == e, "the brute has the player by the ankle (%.1f s)" % last.t)
+	var grip: float = last.t
+	var fast := await slides(p)
+	check(fast > slow * 1.6 and fast < slow * 4 and last.pace >= walked * 2, "and drags the player more than twice as fast as a zombie (%.1f and %.1f m a second, on the whole %.1f and %.1f)" % [fast, slow, last.pace, walked])
+	check(await until(func() -> bool: return last.how == "slung", 9), "to the edge")
+	check(last.t < 0.1 and Engine.get_physics_frames() > 0, "where the brute takes the player by the leg and swings")
+	# The fist on the boot, all the way
+	for faces: int in 2:
+		last.stops()
+		await ready(a, p, 2)
+		e = a_brute(a, p, 4.0)
+		e.tag = e.tag / 2 * 2 + faces
+		dies(a, p)
+		var off := []
+		var far := 0.0
+		var up := 0.0
+		var secs := 0
+		for i in 60 * 14:
+			await frames(1)
+			var h = last.brute()
+			if h and h.mood == "hauls":
+				secs += 1
+				if h.t > 0.5:
+					off.append((h.e.pieces[8 + 2 * h.arm].node.global_transform * Vector3(0, -0.36, 0)).distance_to(last.ankle(h.k)))
+					far = maxf(far, h.e.position.distance_to(p.position))
+					up = maxf(up, last.hips().y - p.position.y)
+			elif secs:
+				break
+		off.sort()
+		check(off.size() > 60 and off[off.size() / 2] < 0.2 and off[off.size() * 19 / 20] < 0.4, "the brute's fist is on the player's boot, with the %s arm (%.2f m from the boot, %.2f at most, in %d steps)" % [["left", "right"][faces], off[off.size() / 2] if off else INF, off[off.size() * 19 / 20] if off else INF, off.size()])
+		check(far < 2.3 and up > 0.24, "never without the player (%.1f m), and the player's hips leave the floor (%.2f m)" % [far, up])
+		check(secs > 60 * 3.5, "and the player has time (%.1f s from the grip to the edge)" % (secs / 60.0))
+	# Zombies have the player already
+	last.stops()
+	await ready(a, p, 2)
+	some(a, p, 3)
+	dies(a, p)
+	await until(func() -> bool: return last.lead() != null, 3)
+	var first = last.lead().e
+	var bare: bool = p.limbs.bare[0]
+	check(BruteHaul.brings(p), "a brute comes near")
+	e = get_nodes_in_group("enemies").filter(func(z) -> bool: return z.kind == "brute")[0]
+	check(await until(func() -> bool: return last.brute() != null, 8) and first.clutch == null and last.haulers.size() == 1 and p.limbs.bare[0] == bare, "a brute who comes later throws the zombie aside, and the player keeps the boot (%s, %s, %s, boot %s and %s, %.1f s)" % [last.how, last.haulers.map(func(h) -> Array: return [h.mood, h.e.kind]), first.clutch, bare, p.limbs.bare[0], last.t])
+	check(await until(func() -> bool: return last.lead() != null, 3) and last.lead().e == e and last.goal.long >= BruteHaul.LEAST, "and the way begins anew (%.1f m)" % last.goal.long)
+	last.stops()
+
+# How the player gets loose, and what the player has afterwards.
+func off_the_brute(a, p) -> void:
+	for what: String in ["arm", "shots", "head", "death", "leg", "ice", "boots", "launch"]:
+		await ready(a, p, 2)
+		p.fall.how = ""
+		var last = p.last
+		var others := some(a, p, 4)
+		var e = a_brute(a, p, 5.0, 756 if what in ["shots", "head"] else 100000)
+		dies(a, p)
+		await until(func() -> bool: return last.lead() != null, 6)
+		await frames(30)
+		var h = last.lead()
+		var shots := 0
+		match what:
+			"arm": e.sever(3 + 2 * h.arm, Vector3.ZERO)
+			"shots": # a pistol, at the arm that has the boot, as a player hits who lies on the floor
+				while last.lead() == h and shots < 40:
+					shots += 1
+					var to: Vector3 = e.pieces[[8, 3][int(shots % 4 == 0)] + 2 * h.arm].mesh.global_transform * Vector3(randf_range(-0.12, 0.12), randf_range(-0.16, 0.16), 0) - p.camera.global_position
+					for k in 3: # the head lies back on the floor, so the gun points higher than the camera is turned
+						var aims: Vector3 = p.aim_way()
+						p.rotation.y += angle_difference(atan2(-aims.x, -aims.z), atan2(-to.x, -to.z))
+						p.camera.rotation.x += atan2(to.y, Vector2(to.x, to.z).length()) - atan2(aims.y, Vector2(aims.x, aims.z).length())
+					p.weapon().ammo = 9
+					p.shots.shoot(p.weapon())
+					await frames(14)
+			"head":
+				while last.lead() == h and shots < 40:
+					shots += 1
+					e.hurt(50, true)
+					await frames(12)
+			"death": a.slay(e)
+			"leg": e.sever(2, Vector3.ZERO)
+			"ice": e.chill(5, 0, 0)
+			"boots":
+				while last.lead() == h and shots < 20:
+					shots += 1
+					await tap("melee")
+					await frames(36)
+			"launch": e.launch(Vector3.FORWARD, 25)
+		await frames(3)
+		check(last.lead() != h and not h.still() and e.lugs == null and last.how == "drags", "%s: the brute lets go (%d shots or kicks)" % [what, shots])
+		if what in ["arm", "shots"] and e.armless(3 + 2 * h.arm):
+			check(last.stub[h.k] != null and e.winded > 0, "the fist stays on the boot, and the brute goes down on a knee")
+			check(await until(func() -> bool: return last.how == "", 4) and not p.down and p.health > 20 and others.all(func(z) -> bool: return z.clutch == null), "nobody else dares, and the player is up (%.1f s)" % last.t)
+		if what == "shots":
+			check(shots > 2 and shots < 18, "a brute's arm takes more than a zombie's, and not too much (%d shots)" % shots)
+		check(not last.brute_near() or last.how == "", "and the same brute doesn't come for the leg again")
+		last.stops()
+		check(last.stub[0] == null and p.dragged == Vector3.ZERO and p.collision_mask == p.MEETS, "and nothing of the hand is left")
+
+class WithFriend extends "res://game/last.gd":
+	func friends() -> bool:
+		return true
+
+func brute_throws(a, p) -> void:
+	await ready(a, p, 2)
+	var last = p.last
+	last.in_a_grave = 0.0
+	for view: float in [1.0, 0.0]: # round and round, and over the shoulder
+		await ready(a, p, 1)
+		a.hud.movement.value = view
+		var e = a_brute(a, p, 4.0)
+		dies(a, p)
+		var ok: bool = await until(func() -> bool: return last.how == "slung", 16)
+		var h = last.brute()
+		check(ok and h != null, "the brute is at the edge")
+		var off: Vector3 = last.goal.e.off
+		var foot: Vector3 = last.goal.e.foot
+		check((h.whole != 0) == (view > 0.5), "%s (%.1f radians)" % ["round and round" if view else "over the shoulder", h.whole])
+		var high := 0.0
+		var hand := 0.0
+		var inside := 0
+		while last.how == "slung":
+			high = maxf(high, p.camera.global_position.y - a.floor_y(1))
+			if last.t > 0.3 and h.whole != 0:
+				hand = maxf(hand, (h.e.pieces[8 + 2 * h.arm].node.global_transform * Vector3(0, -0.36, 0)).distance_to(last.ankle(h.k)))
+			await frames(1)
+		check(high > 1.5 and high < 3.6, "the player flies high (%.1f m)" % high)
+		check(hand < 0.5, "with the fist on the boot (%.2f m)" % hand)
+		check(last.how == "falls" and last.doomed and p.edge.how == "falls" and last.speed.dot(off) > 9 and e.lugs == null, "and far out (%.1f m a second)" % last.speed.dot(off))
+		await frames(60)
+		check((p.edge.eyes - foot).dot(off) > 7, "further than any zombie throws (%.1f m from the edge after a second)" % (p.edge.eyes - foot).dot(off))
+		check(await until(func() -> bool: return a.over, 6) and a.wave == 1, "and that is the end")
+		a.free()
+		a = await new_game(true)
+		again = a
+		p = a.player
+		a.timer = INF
+		last = p.last
+		last.in_a_grave = 0.0
+	# With a friend the player's hand still catches the edge
+	await ready(a, p, 2)
+	p.last = WithFriend.new(p)
+	last = p.last
+	last.in_a_grave = 0.0
+	a_brute(a, p, 4.0)
+	dies(a, p)
+	await until(func() -> bool: return last.how in ["slung", ""], 30)
+	check(last.how == "slung", "a brute drags a player who has friends (%s)" % last.how)
+	check(await until(func() -> bool: return p.edge.how == "hangs", 5) and not last.doomed and not a.over and not p.down, "and with a friend in the game the player's hand catches the edge (%s)" % p.edge.how)
+	p.edge.ends()
+	p.last = a.Player.Last.new(p)
+	# A grave
+	await ready(a, p, 2)
+	last = p.last
+	last.in_a_grave = 1.0
+	a_brute(a, p, 4.0)
+	dies(a, p)
+	check(last.arena.shell == null or last.goal.what == "grave", "a brute drags the player to a grave too")
+	last.goal = last.digs(p.position, last.WAYS.brute)
+	check(not last.goal.is_empty(), "far enough away (%.1f m)" % last.goal.get("long", 0.0))
+	last.opens_grave()
+	check(await until(func() -> bool: return last.how == "slung", 16), "the brute stands before the grave")
+	check(await until(func() -> bool: return last.how == "sinks", 3) and last.lifted.y - a.floor_y(2) > 0.3, "and slams the player down into the grave")
+	check(await until(func() -> bool: return a.wave == 1, 5) and not a.over, "and the bottom of the grave gives way")
+	await frames(200)
+	last.stops()
+
+# Whatever ends the dragging, the player is on the floor or on the way down, and can move again.
+func brute_in_the_way(a, p) -> void:
+	for what: String in ["kaboom", "cleared", "floor", "freeze", "arm", "death", "gone", "over", "blast"]:
+		for when: String in ["drags", "slung"]:
+			await ready(a, p, 2)
+			p.last.in_a_grave = 0.0
+			some(a, p, 3)
+			var e = a_brute(a, p, 4.0)
+			dies(a, p)
+			await until(func() -> bool: return p.last.how == when and p.last.lead() != null, 16)
+			await frames(25)
+			var there: bool = p.last.how == when
+			match what:
+				"kaboom":
+					a.city.kaboom.start(p.position) if a.city.kaboom.has_method("start") else a.power_up("nuke")
+					await frames(200)
+				"cleared":
+					clear(a)
+					a.alive = 0
+					a.floor_cleared()
+				"floor": a.go_to_floor(3)
+				"freeze": e.chill(5, 0, 0)
+				"arm": e.sever(3 + 2 * p.last.lead().arm, Vector3.ZERO)
+				"death": a.slay(e)
+				"gone": e.free()
+				"over": a.game_over()
+				"blast": a.blast(p.position, 5, 100)
+			await until(func() -> bool: return a.over or p.last.how == "" and p.edge.how == "" and not p.down, 30)
+			await frames(20)
+			var said := "%s while a brute has the player (%s%s): %s, %s, floor %d%s" % [what, when, "" if there else ", but never got there", p.last.how, p.edge.how, a.wave, ", over" if a.over else ""]
+			check(there and p.position.is_finite() and p.camera.global_position.is_finite() and (a.over or p.last.how == "" and p.edge.how == "" and not p.down and p.collision_layer == a.PLAYER and p.collision_mask == p.MEETS and a.is_roof(p.position)), said)
+			p.last.reset()
+			if a.over:
+				a.free()
+				a = await new_game(true)
+				p = a.player
+				a.timer = INF
+			else:
+				clear(a)
+				a.city.kaboom.since = 999.0
+				p.fall.how = ""
+				p.last.how = ""
+				p.down = false
+	again = a
+
+# On every kind of floor: never through a wall, and always to the end. On a rig ordinary zombies drag the player.
+func brute_on_floors(a, p) -> void:
+	for n: int in [1, 2, 3, 4, 6, 7, 8, 9, 13]:
+		await ready(a, p, n)
+		if a.rig or a.crane:
+			some(a, p, 3)
+			a_brute(a, p, 6.0)
+			dies(a, p)
+			check(not p.last.haulers.any(func(h) -> bool: return h is BruteHaul) and p.last.how == "drags", "floor %d: there's steel over the player, and ordinary zombies drag the player" % n)
+			p.last.stops()
+			continue
+		some(a, p, 4)
+		a_brute(a, p, 5.0)
+		dies(a, p)
+		var last = p.last
+		var walls := 0
+		var got := [0.0, 0.0] # when the brute had the player, and when the swing began
+		var went: bool = await until(func() -> bool:
+			walls += int(last.lead() != null and a.map.get(a.cell_of(last.lead().e.position), " ") in "#c")
+			if not got[0] and last.brute() and last.lead():
+				got[0] = last.t
+			if not got[1] and last.how == "slung":
+				got[1] = 1.0
+			return last.how in ["hangs", "sinks", "falls"] or p.edge.how != "", 30)
+		check(went and got[0] > 0 and got[1] > 0, "floor %d, %s: the brute gets the player to the end (%s, %s, %.1f m, %s)" % [n, a.Floors.theme(a.tower_seed, n).name, last.how, last.goal.what, last.goal.long, got])
+		check(walls < 12, "never through a wall (%d steps)" % walls)
+		await until(func() -> bool: return a.over or a.wave != n, 9)
+		await frames(60)
+		if a.over:
+			a.free()
+			a = await new_game(true)
+			p = a.player
+			a.timer = INF
 	again = a

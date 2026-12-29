@@ -48,6 +48,7 @@ var landing: MeshInstance3D
 var ending := -1.0 # seconds since the boss died
 var headlong := false # the player slipped past the fist at the last moment, so the brute goes after the fist at full weight (sidestep.gd)
 var rider: RefCounted # ride.gd, while a player sits on the brute's back
+var lugs: RefCounted # brute_haul.gd, while the brute has the player by the leg
 var ridden := -1 # the friend who sits there, by number
 var shook := -99999 # when the brute last lost a rider, in thousandths of a second
 var outline := AnimatableBody3D.new() # what shots meet first, because the brute leans and swings far out of the hull
@@ -516,7 +517,7 @@ func strays(k: int) -> bool:
 	return spots[k].distance_to(position + basis.x * (k * 2 - 1) * 0.23 * size) > 0.34 * size
 
 func on_knuckles() -> bool:
-	return rage > TANTRUM if not rider else rider.gallops()
+	return rider.gallops() if rider else rage > TANTRUM and not lugs
 
 # As in enemy.gd, with far more weight in the walk.
 func walk() -> void:
@@ -608,12 +609,14 @@ func walk() -> void:
 
 # How a boss holds hips and chest, whatever the boss is doing.
 func bearing(seat: Vector3, lean: Vector3, _go: float) -> Array:
-	return [seat, lean] if not rider else rider.bears(seat, lean)
+	return rider.bears(seat, lean) if rider else lugs.bears(seat, lean) if lugs else [seat, lean]
 
 # And whether the boss has a use for this arm.
 func uses_arm(k: int, _chest: Quaternion, into: Transform3D) -> bool:
 	if rider:
 		return rider.reaches(k, into)
+	if lugs:
+		return lugs.reaches(k, into)
 	if seized < 0:
 		return false
 	var side := k * 2 - 1.0

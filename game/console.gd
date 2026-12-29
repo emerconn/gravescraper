@@ -32,7 +32,7 @@ calm                nobody comes on this floor unless you send for enemies (agai
 thrown [how many]   so many of the enemies you threw off climb back up
 see                 every enemy, through walls, and what the floor still waits for (again to turn off)
 clear               finishes this floor, so you can see the coffins
-die                 an enemy drags you away by the ankle
+die [brute]         an enemy drags you away by the ankle, or a brute does
 fall                your hand comes off the edge
 edge [1|-1]         throws you over the nearest edge, on a rig also of the walkways
 tide                a crowd of enemies comes now, from one side. Or: feint, runners, crawlers, brute, horde, bell, last, above (enemies over the stairs)
@@ -147,6 +147,7 @@ func names(command: String) -> Array:
 		"spawn": return Enemy.KINDS.keys() + Enemy.FLIERS.keys() + Enemy.GIANTS.keys()
 		"sound": return Sfx.all.keys()
 		"go": return SPOTS + PLACES.keys()
+		"die": return ["brute"]
 		"bolt": return ["near", "sky", "glow", "climber"]
 		"sky": return arena.City.WEATHER.keys() + ["star"]
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
@@ -260,7 +261,7 @@ func run(line: String) -> String:
 		"crash": OS.crash("The player asked for a crash in the console")
 		"try": return do_try(" ".join(words.slice(1)))
 		"thrown": return do_thrown(number)
-		"die": return do_die()
+		"die": return do_die(arg)
 		"fall": return do_fall()
 		"edge": return do_edge(arg)
 		"throw": return do_throw()
@@ -778,9 +779,9 @@ func do_thrown(number: int) -> String:
 	return "%d on the wall. Lean over the edge. The enemies arrive %s" % [arena.debt.climbing.size(), "once only a few are left here" if arena.debt.left == 0 else "in %d floors" % arena.debt.left]
 
 # As if the next blow had killed the player.
-func do_die() -> String:
+func do_die(arg: String) -> String:
 	var p = arena.player
-	if p.last.how or p.edge.how or p.down or p.suit:
+	if p.last.how or p.edge.how or p.down or p.suit or arg == "brute" and not p.last.BruteHaul.brings(p):
 		return "Not now"
 	var by: Array = arena.near(p.position, 12)
 	p.done_for(by[0].position if by else p.position - p.basis.z)

@@ -1,7 +1,6 @@
 ---
 paths:
   - "game/last.gd"
-  - "game/hauler.gd"
   - "game/facade.gd"
 ---
 
@@ -9,14 +8,13 @@ paths:
 
 Dying is one chain with one price, and in every part of the chain there's something the player can do. The zombies drag the player to an edge or a grave; a player who gets loose fights on, and a player who fell while standing can still get in through a window.
 
-To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at once, for the console and the tests. Hanging from the edge: [edge](edge.md). On the floor below: `vigil.gd` ([memory](memory.md)).
+To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at once, for the console and the tests. The dragging and how the player gets loose: [dragged](dragged.md). Hanging from the edge: [edge](edge.md). On the floor below: `vigil.gd` ([memory](memory.md)).
 
 ## Files
 
 | File | What the file does |
 |---|---|
 | `game/last.gd` | How the player dies, in one chain: dragged by the ankle, heaved over the edge or into a grave, the fall past the player's own floors, in through a window, and what the death costs. |
-| `game/hauler.gd` | A zombie that has the player by the ankle, or falls with the player. |
 | `game/facade.gd` | The wall the player falls along, with people at home behind the windows, and the hatch the player crawls out of. |
 
 ## The rules here
@@ -28,27 +26,6 @@ To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at 
 - **The start of the fall** (`LOST`): the player is thrown clear of the wall and can do nothing at first, and that has to stay so. When the player could hold on at once there was no fall.
 - **Nothing is done or paid twice** (`writes_down`, `owed`, `settled`): a new thing a floor can owe the player, or the player the floor, belongs in `owed` or `settled`.
 - **Whatever holds the player on the floor** is a line in `ON_YOUR_BACK` in `holds.gd`.
-
-## Dragged by the ankle
-
-- **How dying begins** (`done_for` in `player.gd`, `begins`): the player is put on the floor (`down`, also when the player is alone), and `choose` picks where the zombies take the player.
-- **Where to** (`choose`, `digs`, `NEAR`, `FAR`): an edge or a window at the right distance by the path. Inside, sometimes (`in_a_grave`), a grave the zombies dig for the player, and also wherever no edge is at the right distance. Nobody digs a grave on a rig or on a floor that hangs from a crane.
-- **On a rig's walkway** (`along_deck`) the zombies stay on that walkway: over the city, over the railing onto the floor below the walkway, or down the shaft.
-- **The first zombie takes time** (`looms`): the player's eyes open on the first zombie standing over the player, the zombie looks at the player's boot, and only then takes the boot. Don't make that quicker.
-- **The hand is on the boot all the way** (`TOWED`, `towed`, `lifts`): the player is on the end of the zombie's arm, a jerk with each step. A zombie that walks off with the player has only one arm behind the back, so the zombie stays nearer, turns that shoulder back and holds the boot higher. `hauler_hand` in `test_last.gd` measures the distance.
-- **Legs and speed** (`drags`, `jerky`): the player's legs point to the zombie that has the player and not to the zombie that comes next, and no zombie goes faster than the player slides.
-- **How many zombies** (`HANDS`, `stage`, `times`): the first time zombies come one at a time and three in all, then two at once, then three. `times` counts until a boss is dead.
-- **The other zombies** (`crowd`) walk beside the player and keep off.
-- **A boss doesn't drag** (`thrown_over`): the boss hits the player over the edge.
-
-## Getting loose
-
-- **What works on the floor:** shooting the zombie or the zombie's arm off, V in the zombie's face (a bruise, never a hole: `bruise` in [wounds](wounds.md)), F on whatever the player can reach (or the glove over the floor, `reaches`), and the player's pockets.
-- **Free** (`FREES`, `is_coming`, `gets_free`, `FREE_WITH`): when no zombie has the player's leg and no zombie is on the way to the leg for a moment, the player is up on one knee with some health, less each time.
-- **Room to breathe** (`gives_room`): a zombie that stood over the player is thrown over, a tide is broken and no new zombie comes for a few seconds. Without that the player was dragged off again at once.
-- **Off the crane's floor is the end** (`adrift`; the user, 2026-12-29: "theres no tower below me because the crane moved the floor", a "perma death"): from the start of that floor until the floor is back on the tower there's no wall, no window and no floor below. Before, the player slid down a wall of air into the floor below, climbed back up and met no enemies.
-- **Never a routine** (`on_this`, `ENOUGH`): after twice on the same floor the zombies make the dragging short, so that the chain goes on with the fall.
-- **The boot** (`loses_boot`, `PRINTS`): a zombie that the player gets off the leg keeps the boot, and the player leaves blood behind until a boss is dead (`pays_off`).
 
 ## The fall past the windows
 

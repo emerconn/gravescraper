@@ -130,10 +130,29 @@ func step(delta: float) -> void:
 	var lost: int = was - e.health
 	was = e.health
 	if lost > 0:
-		shaken(0.9 * lost / e.max_health)
+		shaken(feels() * lost / e.max_health)
 		if not still():
 			return
 	call(mood, delta)
+
+# What brutes do another way (brute_haul.gd): how much of a wound makes the hand open, how high the hand holds the boot, how near a wall may be, which point the player slides along behind, where the way ends, and how the dragging begins.
+func feels() -> float:
+	return 0.9
+
+func raises() -> float:
+	return lifts * UP
+
+func girth() -> float:
+	return 0.4
+
+func pivot() -> Vector3:
+	return e.position
+
+func stops() -> float:
+	return 0.5
+
+func starts() -> float:
+	return 1.0
 
 func lets_go_of_you() -> void:
 	if mood in ["dives", "clings", "spins"]:
@@ -183,9 +202,9 @@ func goes_to(to: Vector3, fastest: float, delta: float) -> float:
 	through -= delta
 	if e.velocity.length() > 0.05 and through <= 0: # along a wall, never into the wall
 		var chest: Vector3 = e.position + Vector3.UP * 0.7
-		var wall: Dictionary = arena.ray(chest, chest + e.velocity.normalized() * 0.4, Arena.WORLD)
+		var wall: Dictionary = arena.ray(chest, chest + e.velocity.normalized() * girth(), Arena.WORLD)
 		if wall and arena.shell: # a door flies open before the zombie
-			var door: Vector2i = arena.cell_of(chest + e.velocity.normalized() * 0.9)
+			var door: Vector2i = arena.cell_of(chest + e.velocity.normalized() * (girth() + 0.5))
 			if door in arena.shell.doors and arena.shell.doors[door].shut:
 				arena.shell.open_door(door, e.velocity.normalized(), 5.0)
 				wall = {}

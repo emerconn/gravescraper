@@ -360,7 +360,7 @@ func something() -> void:
 	elif k < 0.735: order("floor %d" % (pick([1, 2, 3, 4, 5, 6, 7, 7, 8, 10, 11, 14, 15, 19, 33]) if r.randf() < 0.6 else a.wave + 1))
 	elif k < 0.755: order(pick(["clear", "clear", "kill"]))
 	elif k < 0.76: order("ring %d" % r.randi_range(1, 12))
-	elif k < 0.785: order(pick(["die", "die", "die", "fall"]))
+	elif k < 0.785: order(pick(["die", "die", "die brute", "fall"]))
 	elif k < 0.81: order("box " + pick(a.Player.Reach.DARES + [""]))
 	elif k < 0.87: order("give " + pick(a.Guns.ALL.keys() + a.Guns.FITS.keys() + a.Shop.Kit.ALL.keys() + a.Shop.Kit.ALL.keys()))
 	elif k < 0.89: order("perk " + pick(a.Shop.PERKS.keys()))

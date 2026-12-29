@@ -127,7 +127,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **tread**: enemies at the edge. `tread`
 - **brink**: pushing over, leaning out. `brink` `ledge` `peer`
 - **debt**: enemies climb back. `debt` `strewn`
-- **falling**: dragged, falling, dying. `last` `hauler` `facade`
+- **falling**: falling, dying. `last` `facade`
+- **dragged**: by zombies, by brutes. `last` `hauler` `brute_haul`
 - **flight**: thrown through the air. `flight` `fall`
 - **left-hand**: holds, F, one-handed guns. `holds` `grabs` `onehand`
 - **throat**: throats, clubs. `throat` `club`

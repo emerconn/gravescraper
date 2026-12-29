@@ -2,6 +2,7 @@ extends RefCounted
 # How the player dies: one chain, as long as the tower is high, and the player can fight in every part of the chain.
 #   drags   the blow that should have killed the player puts the player on the floor, and a zombie takes the player by the ankle (hauler.gd) and drags the player
 #           to the edge, or to an open grave. The distance left is the player's time. Shoot the zombie, kick the zombie (V), hold on to something (F).
+#           A brute nearby takes the player from the zombies (brute_haul.gd): faster, harder, and at the end the brute throws the player (`slung`)
 #   heaves  over the edge, and that is the end (the user, 2026-12-27): no ledge, no window, no hook, only the fall into the grave (`doomed`). Only with friends in
 #           the game does the player's hand still catch the edge (edge.gd), because a friend can come
 #   falls   when the player went over the edge in any other way: past the player's own tower (facade.gd). Steer to the wall (WASD), drag a hand down the wall (F), and go in through a window
@@ -13,6 +14,7 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Hauler := preload("res://game/hauler.gd")
+const BruteHaul := preload("res://game/brute_haul.gd")
 const Memory := preload("res://game/memory.gd")
 const Facade := preload("res://game/facade.gd")
 const Wounds := preload("res://game/wounds.gd")
@@ -20,6 +22,8 @@ const FLAT := Vector3(1, 0, 1)
 const TAKES := {usual = 6.8, least = 0.85, most = 2.0} # seconds to where the zombies drag the player, and how slow and fast the zombies can be, in m/s
 const NEAR := 4.5 # metres the way should be at least
 const FAR := 17.0
+const WAYS := {usual = {near = NEAR, best = 8.5, far = FAR, grave = 8.0, digs = 12.0}, brute = {near = 7.5, best = 16.0, far = 27.0, grave = 13.0, digs = 19.0}} # metres to the edge and to a grave: a brute is more than twice as fast, so a brute has to go further, or the player has no time
+const BRUTE := {usual = 4.5, least = 2.2, most = 5.0, slides = 6.8, tows = 10.0, holds = 0.5, rakes = 0.8, again = 0.4} # as TAKES. slides: metres a second in the middle of a pull. holds: share of the time the player can hold on. again: seconds until the next brute is looked for
 const TOWED := 1.62 # metres from your hips to the one who has you
 const LEG := 0.77 # from your hips to your ankle
 const SHORTER := 0.55 # metres less of that along the floor for each metre the ankle is lifted
@@ -59,9 +63,11 @@ const PIPE := 0.95 # metres from the middle of the shaft of an oil rig: the dril
 const SLOW := 9.5 # and no faster than this into a window
 const TOUCH := 0.62 # metres from the wall to your eyes
 
+const SHOOT := ["Shoot the enemy off your leg", "Shoot the arm off the brute"]
+
 var me: CharacterBody3D
 var arena: Node3D
-var how := "" # drags, heaves, hangs, falls, sinks
+var how := "" # drags, heaves, slung, hangs, falls, sinks
 var t := 0.0
 var tough := false # with a DEAD MAN'S GRIP. The grip goes with the player's other sodas, but not before the dragging is over
 var astray := 0.0 # seconds on your back with nobody there
@@ -77,6 +83,10 @@ var way := Vector3.FORWARD # from your head to your boots
 var goal := {} # what: edge or grave, at, points: the way there, long, and the edge data
 var next_one := 0.0
 var came := 0 # how many have
+var bruted := false # a brute has had a go at the player: only one each time
+var brute_in := 0.0 # seconds until the player's surroundings are looked over for a brute again
+var sway := 0.0 # radians a second the player swings round the brute that drags the player
+var thud := 0.0 # seconds until a corner can hurt again
 var called := false # a zombie that wasn't there before
 var had_you := false # and whether one ever did
 var free_for := 0.0
@@ -151,7 +161,7 @@ func _init(player: CharacterBody3D) -> void:
 
 # On your back, with your boots in front of you.
 func lies() -> bool:
-	return how in ["drags", "heaves", "sinks", "swept"]
+	return how in ["drags", "heaves", "slung", "sinks", "swept"]
 
 func friends() -> bool:
 	return arena.coop != null and not arena.coop.net.others().is_empty()
@@ -187,7 +197,11 @@ func begins(from: Vector3) -> bool:
 	how = "drags"
 	arena.play("last_blow")
 	me.holds.take("ankle", self)
-	goal = nearest_edge(level_of(me.position)) if chiefs else choose(me.position)
+	var beast: CharacterBody3D = brute_near() if not chiefs else null
+	goal = far_goal() if beast else {}
+	if not goal: # or too near for a brute, and the player would have no time
+		beast = null
+		goal = nearest_edge(level_of(me.position)) if chiefs else choose(me.position)
 	if not goal:
 		goal = nearest_edge(level_of(me.position))
 	if not goal:
@@ -199,6 +213,9 @@ func begins(from: Vector3) -> bool:
 		return false
 	if goal.what != "edge":
 		prepare()
+	if beast:
+		haulers.append(BruteHaul.new(self, beast, 0))
+		bruted = true
 	sets_pace()
 	if chiefs and goal.what == "edge": # a boss doesn't bend down for the player
 		thrown_over()
@@ -207,13 +224,83 @@ func begins(from: Vector3) -> bool:
 	return true
 
 func sets_pace() -> void:
-	pace = clampf(goal.long / TAKES.usual, TAKES.least, TAKES.most) * (0.6 if friends() else 1.0) * (0.75 if tough else 1.0) * (1.0 if friends() else minf(1 + 0.6 * maxi(on_this - ENOUGH, 0), 2.2))
+	var takes: Dictionary = TAKES if not brute() else BRUTE
+	pace = clampf(goal.long / takes.usual, takes.least, takes.most) * (0.6 if friends() else 1.0) * (0.75 if tough else 1.0) * (1.0 if friends() else minf(1 + 0.6 * maxi(on_this - ENOUGH, 0), 2.2 if not brute() else 1.3))
+
+# The brute that has the player by the leg, or stands over the player.
+func brute() -> BruteHaul:
+	return haulers[0] as BruteHaul if haulers and haulers[0].mood != "comes" else null
+
+# A brute that could take the player: near enough, on the player's own floor, and with a way to the player. On a rig, and on a floor that hangs from the crane, there's steel in the way of
+# the swing and too little floor, so ordinary zombies drag the player there.
+func brute_near() -> CharacterBody3D:
+	if bruted or arena.rig or arena.crane or arena.collapse or arena.lean.far > 2 or absf(me.position.y - arena.level.position.y) > 0.6:
+		return null
+	var best: CharacterBody3D
+	var least: float = BruteHaul.SEES
+	for e: CharacterBody3D in arena.near(me.position, least):
+		var far: float = e.position.distance_to(me.position)
+		if far < least and BruteHaul.can(e) and absf(e.position.y - me.position.y) < 1.2 and (far < 3 or range(1, int(BruteHaul.COMES.walk / Arena.CELL)).has(arena.path(e.position, me.position).size())):
+			best = e
+			least = far
+	return best
+
+# A brute has come near while ordinary zombies drag the player. The way begins anew from here, because what is left of the way would be over in a moment.
+func brute_takes_over() -> void:
+	var beast := brute_near()
+	if not beast:
+		return
+	if route_to(me.position, goal.at, {}).long < BruteHaul.LEAST and not far_goal():
+		return
+	bruted = true
+	haulers.push_front(BruteHaul.new(self, beast, 0 if not haulers.any(func(h: Hauler) -> bool: return h.k == 0) else 1))
+
+# The zombies who had the player fly aside, and don't take the player's boot along.
+func throws_off(by: BruteHaul) -> void:
+	for h: Hauler in haulers.duplicate():
+		if h != by and h.still():
+			h.mood = "comes"
+			h.let_go()
+			h.e.launch((h.e.position - by.e.position) * FLAT + way * -0.5, 8)
+
+# The brute stands over the player.
+func clears(by: BruteHaul) -> void:
+	by.k = by.arm # the boot on the side of the brute's arm
+	came += 1
+	var left: float = route_to(me.position, goal.at, {}).long
+	var to := far_goal() if left < BruteHaul.LEAST else {}
+	if not to:
+		goal.long = left
+		sets_pace()
+		return
+	fills_in()
+	goal = to
+	if goal.what == "grave":
+		prepare()
+		opens_grave()
+	sets_pace()
+
+# Where a brute could drag the player from here, or nothing.
+func far_goal() -> Dictionary:
+	var to := choose(me.position, true)
+	return to if to and to.long >= BruteHaul.LEAST else {}
+
+# The brute's arm is off, and no enemy wants to be the next.
+func nobody_else() -> void:
+	came = maxi(came, 99)
+	for e in arena.near(me.position, ROOM.far):
+		if not e.boss and not e.giant and not e.clutch and e.rising <= 0 and not e.lurks:
+			e.stagger(((e.position - me.position) * FLAT).normalized(), 6.5)
 
 func reset() -> void:
 	t = 0.0
 	haulers.clear()
 	next_one = 0.0
 	came = 0
+	bruted = false
+	brute_in = 0.0
+	sway = 0.0
+	thud = 0.0
 	called = false
 	had_you = false
 	free_for = 0.0
@@ -269,7 +356,8 @@ func adrift() -> bool:
 	return me.arena.crane != null and me.arena.crane.mood not in ["lands", "down"]
 
 # Where the zombies take the player: the edge, if there's one at the right distance, or else an open grave.
-func choose(from: Vector3) -> Dictionary:
+func choose(from: Vector3, far_off := false) -> Dictionary:
+	var ways: Dictionary = WAYS.brute if far_off else WAYS.usual
 	if level_of(from):
 		return along_deck(from, level_of(from))
 	var spots := []
@@ -281,11 +369,11 @@ func choose(from: Vector3) -> Dictionary:
 				var out := Vector3(to.x, 0, to.y)
 				var at: Vector3 = arena.cell_center(c.x, c.y) + out * 0.5 + Vector3.UP * arena.level.position.y
 				var far := ((at - from) * FLAT).length()
-				if far > NEAR * 0.8 and far < FAR and not is_hole(at + out * 0.6, out): # the zombies want to see the player fall all the way
-					spots.append([absf(far - 8.5), at, out])
+				if far > ways.near * 0.8 and far < ways.far and not is_hole(at + out * 0.6, out): # the zombies want to see the player fall all the way
+					spots.append([absf(far - ways.best), at, out])
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	if arena.shell and randf() < in_a_grave:
-		var g := digs(from)
+		var g := digs(from, ways)
 		if g:
 			return g
 	var tries := 0
@@ -294,11 +382,11 @@ func choose(from: Vector3) -> Dictionary:
 		tries += 1
 		if e:
 			var g := route_to(from, e.foot - e.off * 0.75, {what = "edge", e = e})
-			if g.long >= NEAR and g.long < FAR * 1.3:
+			if g.long >= ways.near and g.long < ways.far * 1.3:
 				return g
 		if tries > 26:
 			break
-	return digs(from) if not arena.rig and not arena.crane else nearest_edge() # nobody digs a grave in steel, or in a floor that hangs from a crane
+	return digs(from, ways) if not arena.rig and not arena.crane else nearest_edge() # nobody digs a grave in steel, or in a floor that hangs from a crane
 
 # Which walkway of a rig the place is on: 1 above the floor, -1 below the floor, and 0 is the floor, as everywhere else.
 func level_of(at: Vector3) -> int:
@@ -344,20 +432,20 @@ func deck_ways(from: Vector3, no: int) -> Dictionary:
 	return seen
 
 # A grave that wasn't there before: yours.
-func digs(from: Vector3) -> Dictionary:
+func digs(from: Vector3, ways: Dictionary = WAYS.usual) -> Dictionary:
 	var free := []
 	for c: Vector2i in arena.map:
 		if arena.map[c] != "." or Arena.Floors.near_stairs(c) or arena.grid.is_point_solid(c):
 			continue
 		var at: Vector3 = arena.cell_center(c.x, c.y) + Vector3.UP * arena.level.position.y
 		var far := ((at - from) * FLAT).length()
-		if far > NEAR and far < 12:
+		if far > ways.near and far < ways.digs:
 			var tight: int = Arena.Floors.WAYS.filter(func(to: Vector2i) -> bool: return arena.map.get(c + to, " ") != ".").size()
-			free.append([absf(far - 8) + tight * 4 + 3 * int(Arena.Floors.kept_clear(c, arena.wave)), at])
+			free.append([absf(far - ways.grave) + tight * 4 + 3 * int(Arena.Floors.kept_clear(c, arena.wave)), at])
 	free.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for f: Array in free.slice(0, 5):
 		var g := route_to(from, f[1], {what = "grave"})
-		if g.long >= NEAR and g.long < FAR:
+		if g.long >= ways.near and g.long < ways.far:
 			return g
 	return {}
 
@@ -391,7 +479,7 @@ func nearest_edge(no := 0) -> Dictionary:
 
 func lead() -> Hauler:
 	for h in haulers:
-		if h.mood in ["hauls", "heaves"]:
+		if h.mood in ["hauls", "heaves", "slings"]:
 			return h
 	return null
 
@@ -399,8 +487,8 @@ func on_you() -> int:
 	return haulers.filter(func(h: Hauler) -> bool: return h.has_you()).size()
 
 # Which way the zombie goes from there.
-func way_on(from: Vector3) -> Vector3:
-	while goal.points.size() > 1 and ((goal.points[0] - from) * FLAT).length() < 0.6:
+func way_on(from: Vector3, near := 0.6) -> Vector3:
+	while goal.points.size() > 1 and ((goal.points[0] - from) * FLAT).length() < near:
 		goal.points.pop_front()
 	var to: Vector3 = (goal.points[0] - from) * FLAT
 	return to.normalized() if to.length() > 0.05 else way
@@ -412,7 +500,7 @@ func ground_at(at: Vector3) -> float:
 	return hit.position.y if hit else at.y
 
 func hips() -> Vector3:
-	return me.position + way * 0.1 + Vector3.UP * (0.16 + maxf(bumps.at.y, -0.03) - sunken() * 1.25)
+	return me.position + way * 0.1 + Vector3.UP * (0.16 + maxf(bumps.at.y, -0.03) - sunken() * 1.25 + lift_up() * float(how == "slung"))
 
 # How far down in your grave you lie.
 func sunken() -> float:
@@ -423,11 +511,11 @@ func ankle(i: int) -> Vector3:
 	var up := 0.0
 	for h in haulers:
 		if h.k == i:
-			up = maxf(up, h.lifts * Hauler.UP)
+			up = maxf(up, h.raises())
 	return me.position + way * (0.1 + LEG - SHORTER * up) + way.cross(Vector3.UP) * (0.12 - 0.24 * i) + Vector3.UP * (0.36 + 0.07 * pull + up + lift_up())
 
 func lift_up() -> float:
-	return 1.1 * smoothstep(0.1, 0.9, t / Hauler.HEAVES) if how == "heaves" else 0.0
+	return 1.1 * smoothstep(0.1, 0.9, t / Hauler.HEAVES) if how == "heaves" else brute().up if how == "slung" and brute() else 0.0
 
 # You lost a boot, and there's glass everywhere: every step with that foot leaves something behind.
 func bleeds_on() -> void:
@@ -480,6 +568,7 @@ func step(delta: float) -> void:
 	match how:
 		"drags": drags(delta)
 		"heaves": heaves()
+		"slung": slung(delta)
 		"sinks": sinks(delta)
 		"swept": sweeps(delta)
 		"hangs":
@@ -487,6 +576,10 @@ func step(delta: float) -> void:
 				gets_off()
 
 func ends() -> void:
+	if how == "slung":
+		me.collision_mask = me.MEETS
+		if brute():
+			brute().drops_you()
 	how = ""
 	for h: Hauler in haulers.duplicate():
 		h.let_go()
@@ -540,8 +633,12 @@ func drags(delta: float) -> void:
 			h.let_go()
 			haulers.erase(h)
 	next_one -= delta
+	brute_in -= delta
+	if brute_in <= 0 and not bruted:
+		brute_in = BRUTE.again
+		brute_takes_over()
 	var many := 1 if friends() else stage() + 1
-	if haulers.size() < many and next_one <= 0 and came < hands():
+	if not (haulers and haulers[0] is BruteHaul) and haulers.size() < many and next_one <= 0 and came < hands():
 		next_one = 0.15
 		var who := nearest_hand()
 		if who:
@@ -551,7 +648,7 @@ func drags(delta: float) -> void:
 	# The player's legs swing round to the zombie that has the legs, or comes for the legs.
 	var one := lead()
 	if haulers:
-		var to: Vector3 = (((one if one else haulers[0]).e.position - me.position) * FLAT).normalized()
+		var to: Vector3 = (((one if one else haulers[0]).pivot() - me.position) * FLAT).normalized()
 		if to:
 			var turn := clampf(way.signed_angle_to(to, Vector3.UP), -4.5 * delta, 4.5 * delta)
 			way = way.rotated(Vector3.UP, turn)
@@ -566,24 +663,30 @@ func drags(delta: float) -> void:
 		return
 	holds_on(delta)
 	var before := sin(beat)
-	beat += delta * (5.4 if one.e.kind != "runner" else 7.4)
+	var big := brute() != null
+	beat += delta * (5.4 if one.e.kind != "runner" and not big else 7.4)
 	pull = maxf(sin(beat), 0) ** 2
-	fast = jerky(pace * (1 + 0.1 * (on_you() - 1))) * (0.0 if held != null else GRIPS.slows if rakes > 0 else 1.0)
+	fast = jerky(pace * (1 + 0.1 * (on_you() - 1)), SLIDES if not big else BRUTE.slides) * (0.0 if held != null else (GRIPS.slows if not big else BRUTE.rakes) if rakes > 0 else 1.0) * one.starts()
 	if before <= 0 and sin(beat) > 0:
 		jerks()
 	# The player is on the end of the zombie's arm.
-	var want: Vector3 = one.e.position + ((me.position - one.e.position) * FLAT).normalized() * one.towed()
-	me.dragged = ((want - me.position) * FLAT / delta).limit_length(SLIDES) + Vector3.DOWN * 2.5
+	var behind: Vector3 = (me.position - one.pivot()) * FLAT
+	if big:
+		fast *= clampf(1.6 - (behind.length() - one.towed()) * 2.5, 0, 1) # something holds the player back, and the fist never leaves the boot
+		behind = behind.rotated(Vector3.UP, sway * delta)
+		hits_corners(delta)
+	var want: Vector3 = one.pivot() + behind.normalized() * one.towed()
+	me.dragged = ((want - me.position) * FLAT / delta).limit_length(SLIDES if not big else BRUTE.tows) + Vector3.DOWN * 2.5
 	if held != null:
 		me.dragged = Vector3.DOWN
 	bleeds()
-	if ((goal.at - one.e.position) * FLAT).length() < 0.5:
+	if ((goal.at - one.e.position) * FLAT).length() < one.stops():
 		arrives()
 
 # That fast in jerks. The faster the zombie is, the smaller the jerks are: the zombie was gone with the hand and without the player, metres ahead.
-func jerky(much: float) -> float:
-	much = minf(much, SLIDES)
-	var part := clampf((SLIDES / much - 1) / 0.75, 0, 2.8)
+func jerky(much: float, most := SLIDES) -> float:
+	much = minf(much, most)
+	var part := clampf((most / much - 1) / 0.75, 0, 2.8)
 	return much * (1 - part / 4 + part * pull)
 
 # No zombie has the player's leg, but a zombie is nearly there.
@@ -592,7 +695,51 @@ func is_coming() -> bool:
 		return true
 	return came < hands() and next_one > 0 and could_take(COMING) != null
 
+# The brute has turned that fast, in radians a second, and the player swings out on the end of the arm.
+func slews(turns: float, delta: float) -> void:
+	sway = clampf(sway * exp(-delta * 2.6) - turns * delta * 2.2, -2.4, 2.4)
+
+# A corner, a crate or a lamp post in the way of the player who slides along behind a brute.
+func hits_corners(delta: float) -> void:
+	thud -= delta
+	if thud > 0:
+		return
+	for i in me.get_slide_collision_count():
+		var hit := me.get_slide_collision(i)
+		var into: float = -me.dragged.dot(hit.get_normal())
+		if absf(hit.get_normal().y) > 0.5 or into < 1.6:
+			continue
+		thud = 0.4
+		sway = -sway * 0.6
+		var hard := clampf(into / 5, 0.4, 1.0)
+		var at := hit.get_position()
+		var dust = arena.burst(at + Vector3.UP * 0.2, Color("8d8578"), int(30 * hard), 0.07)
+		dust.shine = 0
+		dust.direction = hit.get_normal() + Vector3.UP * 0.6
+		dust.spread = 55
+		dust.fastest = 3.5
+		dust.life = 0.9
+		arena.play_for_all("backfall", at, randf_range(0.9, 1.15), 2)
+		me.shake = maxf(me.shake, 1.5 * hard)
+		me.neck.speed += Vector3(1.5, randf_range(-1, 1), signf(way.cross(Vector3.UP).dot(hit.get_normal())) * 3.5) * hard
+		me.body.speed += me.basis.inverse() * hit.get_normal() * 2.2 * hard
+		return
+
+# As `jerks`, by an arm as thick as the player: the player's hips leave the floor.
+func hauled_on() -> void:
+	arena.play_for_all("body_drag", me.position, randf_range(0.76, 0.88), 6 if held == null else -2)
+	bumps.speed.y += randf_range(2.4, 3.4) if held == null else 0.8
+	sway += randf_range(-1.3, 1.3)
+	me.neck.speed += Vector3(randf_range(1.0, 2.0), randf_range(-0.8, 0.8), randf_range(-1.8, 1.8))
+	me.arms.speed += Vector3(randf_range(-0.6, 0.6), 1.3, 0.8)
+	me.wrist.speed += Vector3(2.0, randf_range(-1.6, 1.6), randf_range(-2, 2))
+	me.shake = maxf(me.shake, 0.75)
+	me.scuff(way, 16)
+
 func jerks() -> void:
+	if brute():
+		hauled_on()
+		return
 	arena.play_for_all("body_drag", me.position, randf_range(0.88, 1.1), -8 if held != null else 0)
 	bumps.speed.y += randf_range(0.4, 0.9)
 	me.neck.speed += Vector3(randf_range(0.5, 1.1), randf_range(-0.4, 0.4), randf_range(-0.9, 0.9)) * (0.4 if held != null else 1.0)
@@ -613,8 +760,30 @@ func bleeds() -> void:
 		me.shake = maxf(me.shake, 0.6)
 		arena.play("over_bones", me.position, randf_range(0.8, 1.1))
 		under.collider.apply_central_impulse((way + Vector3.UP * 0.6) * under.collider.mass * 1.5)
+	if brute():
+		ploughs()
 	for i in 2:
+		if brute(): # as wide as the player, and smeared
+			for k in 2:
+				arena.mark(me.position - way * randf_range(-0.1, 0.35) + way.cross(Vector3.UP) * randf_range(-0.38, 0.38) + Vector3.UP * 0.02, Vector3.UP, randf_range(0.55, 1.05), Color("5c0505").darkened(randf() * 0.4), 0.55)
 		arena.mark(me.position - way * randf_range(0.0, 0.25) + way.cross(Vector3.UP) * randf_range(-0.16, 0.16) + Vector3.UP * 0.02, Vector3.UP, randf_range(0.4, 0.75), Color("6e0606").darkened(randf() * 0.3), 0.7)
+
+# Limbs, bodies and zombies who lie or stand where the player slides along behind a brute: all to the side.
+func ploughs() -> void:
+	var side := way.cross(Vector3.UP)
+	var loose: Array = arena.get_tree().get_nodes_in_group("gibs")
+	for e in arena.near(me.position, 2.5, "bodies"):
+		loose.append_array(e.parts)
+	for b: Variant in loose:
+		if not is_instance_valid(b) or not b is RigidBody3D or b.freeze:
+			continue
+		var off: Vector3 = (b.global_position - me.position) * FLAT
+		if off.length() < 1.0 and absf(b.global_position.y - me.position.y) < 1:
+			b.sleeping = false
+			b.apply_central_impulse((side * (signf(off.dot(side)) + 0.01) * 2.4 + way * 1.2 + Vector3.UP * 1.6) * b.mass)
+	for e in arena.near(me.position, 1.2):
+		if not e.boss and not e.giant and not e.clutch and e.rising <= 0 and e.reeling <= 0 and not e.parts and not e.slams:
+			e.stagger(side * (signf((e.position - me.position).dot(side)) + 0.01), 7)
 
 # --- The zombies that come for the player ---
 
@@ -676,14 +845,14 @@ func railing(no: int) -> Array:
 # The zombie has the player.
 func taken_by(h: Hauler) -> void:
 	grudge.append(h.e)
-	arena.play_for_all("ankle_lock", ankle(h.k), randf_range(0.94, 1.04))
-	me.shake = maxf(me.shake, 0.8)
+	arena.play_for_all("ankle_lock", ankle(h.k), randf_range(0.94, 1.04) * (1.0 if h != brute() else 0.7), 0.0 if h != brute() else 4.0)
+	me.shake = maxf(me.shake, 0.8 if h != brute() else 1.6)
 	me.neck.speed += Vector3(1.6, 0, 1.2 - 2.4 * h.k)
 	beat = 0.0
 	if lead() == h:
 		goes_round(h.e.position)
 	if not had_you: # the player looks at the zombie that has the boot. Once: after that the player decides where to look
-		look_to(way, -0.17)
+		look_to(way, -0.17 if h != brute() else 0.02)
 	had_you = true
 
 func look_to(to: Vector3, pitch: float) -> void:
@@ -697,6 +866,8 @@ func lost(h: Hauler) -> void:
 	if h not in haulers:
 		return
 	haulers.erase(h)
+	if how == "slung" and h is BruteHaul and h.mood == "slings" and not arena.over and me.down:
+		drops_from_swing(h)
 	next_one = NEXT[stage()]
 	free_for = 0.0
 	if how == "drags" and h.has_you() and not arena.over: # the player got the zombie off, and the zombie takes the boot along
@@ -713,6 +884,7 @@ func keeps_hand(h: Hauler) -> void:
 	stub[h.k] = MeshInstance3D.new()
 	stub[h.k].mesh = Arena.Bodies.model(h.e.kind, h.e.look, "hand%d" % i).mesh
 	stub[h.k].material_override = Arena.flesh
+	stub[h.k].scale = Vector3.ONE * h.e.size
 	me.limbs.add_child(stub[h.k])
 
 # The other zombies come along on both sides, and keep off: the player is already caught. For enemy.gd: which way the zombie goes.
@@ -722,7 +894,7 @@ func crowd(e: CharacterBody3D, flat: Vector3, dist: float) -> Vector3:
 		if e in around: # there's no time to walk round each other
 			e.position += rim * 0.09
 		return rim if rim.length() > 0.2 else Vector3.ZERO
-	if how not in ["drags", "heaves"]:
+	if how not in ["drags", "heaves", "slung"]:
 		return -flat * float(dist < e.KEEPS_OFF)
 	if not e.sees and e.route.size() > 2: # there's a wall between you
 		return arena.cell_center(e.route[1].x, e.route[1].y) - e.position
@@ -787,7 +959,7 @@ func reaches() -> void:
 	var found := find_hold()
 	if found:
 		held = found
-		held_for = GRIPS.holds[mini(grips, GRIPS.holds.size() - 1)] * (1.6 if tough else 1.0)
+		held_for = GRIPS.holds[mini(grips, GRIPS.holds.size() - 1)] * (1.6 if tough else 1.0) * (1.0 if not brute() else BRUTE.holds)
 		grips += 1
 		me.limbs.hold_on(glove, "fist")
 		arena.play("dig_glove")
@@ -889,6 +1061,13 @@ func gets_off() -> void:
 
 func arrives() -> void:
 	drops_hand()
+	if brute():
+		how = "slung"
+		t = 0.0
+		me.dragged = Vector3.ZERO
+		me.collision_mask = 0
+		brute().slings_you()
+		return
 	if goal.what == "grave":
 		sinks_in()
 		return
@@ -910,6 +1089,67 @@ func arrives() -> void:
 			h.turn_to("heaves")
 	look_to(way, 0.3)
 	arena.play("over_shoulder")
+
+# On the end of a brute's arm, round and round or over the shoulder (brute_haul.gd says where the player is), and away.
+func slung(delta: float) -> void:
+	me.dragged = Vector3.UP * 0.001
+	me.velocity = Vector3.ZERO
+	me.safe = 1.0
+	var h := brute()
+	if h and not h.still():
+		h.let_go()
+		haulers.erase(h)
+		if how == "slung":
+			drops_from_swing(h)
+	if how != "slung":
+		return
+	if not me.down: # the last enemy is dead
+		h.drops_you()
+		gets_off()
+		return
+	pull = move_toward(pull, 0, delta * 4)
+	if fmod(t, 0.42) < delta:
+		arena.play("whip", null, 0.6 + 0.25 * t, 3)
+		me.shake = maxf(me.shake, 0.5)
+	if h.whirls(delta):
+		thrown(h)
+
+# The fist opens. Out over the edge, much further than two zombies would heave the player, or down into the grave.
+func thrown(h: BruteHaul) -> void:
+	me.collision_mask = me.MEETS
+	arena.play_for_all("brute_over", h.e.position + Vector3.UP * 2, h.e.throat * 1.5)
+	me.shake = 2.0
+	if goal.what == "grave":
+		arena.play("skull_floor", null, 0.7, 3)
+		arena.dig(goal.at, 4.0)
+		var by := h.e
+		sinks_in()
+		around[by] = by.position * FLAT + Vector3.UP * by.position.y
+		return
+	var e: Dictionary = goal.e
+	var aside: Vector3 = Vector3.UP.cross(e.off) * signf(h.whole)
+	how = "heaves"
+	goes_over(me.camera.global_position)
+	if how == "falls":
+		speed = e.off * BruteHaul.HURLS.out + aside * BruteHaul.HURLS.aside + Vector3.UP * BruteHaul.HURLS.up
+		me.edge.yaw_left = angle_difference(me.rotation.y, atan2(e.off.x, e.off.z)) # the player sees the brute at the edge get small
+		me.edge.pitch_left = 0.1 - me.camera.rotation.x
+
+# The brute lost the player in the middle of the swing.
+func drops_from_swing(h: BruteHaul) -> void:
+	var high := h.up
+	h.drops_you()
+	me.collision_mask = me.MEETS
+	how = "drags"
+	t = 3.0
+	bumps.at.y = high
+	bumps.speed.y = 0.0
+	me.shake = 1.8
+	arena.play("backfall", null, 0.85, 4)
+	if goal.what != "grave":
+		var here := nearest_edge()
+		goal = here if here else goal
+	sets_pace()
 
 # Under the railing, and the player drops onto the floor below the railing. A zombie is there already.
 func rolls_you_off() -> void:
@@ -971,7 +1211,8 @@ func heaves() -> void:
 	if t >= Hauler.HEAVES:
 		goes_over()
 
-func goes_over() -> void:
+# from: where the player's eyes are, when the player already is on the way through the air.
+func goes_over(from := Vector3.INF) -> void:
 	var e: Dictionary = goal.e
 	for h: Hauler in haulers.duplicate():
 		h.let_go()
@@ -987,6 +1228,10 @@ func goes_over() -> void:
 	doomed = not friends()
 	if me.edge.goes(e, "heaved"):
 		how = "hangs"
+		if from != Vector3.INF:
+			me.edge.from = from
+			me.edge.eyes = from
+			me.edge.eyes_was = from
 		if doomed:
 			me.edge.how = "hangs"
 			me.edge.lets_go()
@@ -1023,14 +1268,18 @@ func pose() -> void:
 	var much: float = arena.hud.movement.value
 	var room := back
 	if room > 0.05:
-		var from := me.position + Vector3.UP * 0.4
+		var from := me.position + Vector3.UP * (0.4 + lift_up() * float(how == "slung"))
 		var behind: Dictionary = arena.ray(from, from - way * (room + 0.22), Arena.WORLD)
 		if behind:
 			room = maxf(from.distance_to(behind.position) - 0.22, 0.0)
 	me.head.position += me.basis.inverse() * (-way * room) + Vector3.UP * (0.15 * back / BACK + bumps.at.y * lerpf(0.3, 1, much)) # on one elbow, to see what has you
 	if how == "drags" and lead():
-		me.head.position += me.basis.inverse() * (way * 0.05 * pull * much)
-		me.head.rotation.z += 0.05 * sin(beat * 0.5) * much
+		var hard := 1.0 if not brute() else 2.2
+		me.head.position += me.basis.inverse() * (way * 0.05 * pull * much * hard)
+		me.head.rotation.z += (0.05 * sin(beat * 0.5) * hard - 0.06 * sway) * much
+	if how == "slung":
+		me.head.position.y += lift_up()
+		me.head.rotation.z -= 0.5 * signf(brute().whole if brute() else 0.0) * smoothstep(0, 0.6, t) * much
 	if how == "heaves":
 		var u := clampf(t / Hauler.HEAVES, 0, 1)
 		var e: Dictionary = goal.e
@@ -1076,7 +1325,7 @@ func legs(feet: Array[Dictionary], _delta: float) -> void:
 		f.tip = lerpf(f.tip, 1.05 if not h else 0.75, 0.3)
 		f.yaw = me.limbs.facing - one * 0.25
 		if stub[i]:
-			stub[i].global_transform = Transform3D(Basis(Vector3.RIGHT, 1.2).rotated(Vector3.UP, me.limbs.facing + 0.4 * one), f.at + Vector3.UP * 0.12)
+			stub[i].global_transform = Transform3D(Basis(Vector3.RIGHT, 1.2).rotated(Vector3.UP, me.limbs.facing + 0.4 * one).scaled_local(stub[i].scale), f.at + Vector3.UP * 0.12)
 
 # --- For holds.gd ---
 
@@ -1088,10 +1337,10 @@ func says() -> String:
 	if not lead():
 		return ""
 	if held != null:
-		return "Shoot the enemy off your leg" if me.weapon().ammo or me.weapon().stats.mag == 0 else "[V] Kick the enemy in the face"
+		return SHOOT[int(brute() != null)] if me.weapon().ammo or me.weapon().stats.mag == 0 else "[V] Kick the enemy in the face"
 	if find_hold():
 		return "[F] Hold on"
-	return "[V] Kick the enemy in the face" if not me.weapon().ammo and me.weapon().stats.mag else "Shoot the enemy off your leg"
+	return "[V] Kick the enemy in the face" if not me.weapon().ammo and me.weapon().stats.mag else SHOOT[int(brute() != null)]
 
 func more() -> Array:
 	return ["V  kick   F  hold on   R  reload, slowly"] if how == "drags" and lead() else []

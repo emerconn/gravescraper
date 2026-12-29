@@ -419,7 +419,7 @@ func in_the_middle() -> void:
 	p.health = 1
 	p.hurt(50, b.position)
 	await frames(5)
-	check(not on(p) and b.clutch == null and p.collision_mask != 0, "a player who dies lets go")
+	check(not on(p) and b.rider == null and (b.clutch == null or b.lugs == b.clutch) and p.collision_mask != 0, "a player who dies lets go, and the brute may drag the player away")
 	a.free()
 	# Another floor
 	a = await new_game()
