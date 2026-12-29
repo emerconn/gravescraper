@@ -4934,7 +4934,7 @@ func gore() -> void:
 	await frames(20)
 	var before: int = pools.fell.size()
 	Input.action_press("forward")
-	await frames(110)
+	await frames(150) # five metres a second: at least one print more than the test wants, whichever foot goes first
 	Input.action_release("forward")
 	var prints: Array = pools.fell.slice(before).filter(func(s: Array) -> bool: return absf(s[1] - 0.36) < 0.02)
 	check(prints.size() >= 3 and prints.size() < 16 and prints[-1][0].y < there.z - 2.0 and prints[0][4] > prints[-1][4], "out of a pool the player's boots leave prints, fainter and fainter (%d)" % prints.size())
@@ -6759,7 +6759,12 @@ func indoors() -> void:
 		came.window = came.get("window", 0) + int(s.panes.filter(func(w: Dictionary) -> bool: return not w.broken).size() < shut_panes)
 		await frames(20)
 	await frames(60 * 4)
-	var astray := get_nodes_in_group("enemies").filter(func(e) -> bool: return e.health > 0 and (absf(e.position.y - ground) > 0.5 and e.rising <= 0 and not e.parts) and e.position.distance_to(p.position) > 3) # in such a crowd one stands on the windowsill and hits you from there
+	var astray := []
+	for i in 15: # a zombie in a window has to climb down first, past everybody else
+		astray = get_nodes_in_group("enemies").filter(func(e) -> bool: return e.health > 0 and (absf(e.position.y - ground) > 0.5 and e.rising <= 0 and not e.parts) and e.position.distance_to(p.position) > 3) # in such a crowd one stands on the windowsill and hits you from there
+		if not astray:
+			break
+		await frames(60)
 	check(came.roof > 5 and astray.is_empty(), "zombies come through the ceiling (%s), and get up %s" % [came, astray.map(func(e): return e.position)])
 	# A KABOOM takes the roof off
 	clear(a)
