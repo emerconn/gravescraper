@@ -8874,6 +8874,7 @@ func hoist() -> void:
 	await leaning()
 	await hanging()
 	await cut_loose()
+	await over_the_arm()
 	await by_the_leg()
 	await wrong_side()
 	await hold_tight()
@@ -9234,6 +9235,68 @@ func cut_loose() -> void:
 	check(mine.state == "groans", "one explosion is enough")
 	await frames(60 * 15)
 	check(c.chains.filter(func(x): return x.state == "holds").size() == 2 and a.lean.far < 12, "and then the two armoured chains hold the floor")
+	a.free()
+
+# How near the gun with the first metre of the shot, and how near the line of sight, comes to the player's left arm, as the arm is drawn (`clears` in limbs.gd).
+func off_left_arm(p) -> Array:
+	var bones := []
+	for k in 2:
+		var piece: Node3D = p.limbs.arms[1][k]
+		var half: Vector3 = piece.global_basis.z.normalized() * [p.limbs.UPPER, p.limbs.FORE][k] * piece.scale.z / 2
+		bones.append([piece.global_position - half, piece.global_position + half])
+	bones.append([bones[1][1], p.limbs.palm.global_position])
+	var eyes: Vector3 = p.camera.global_position
+	var muzzle: Vector3 = p.flash_mesh.global_position
+	var near := func(from: Vector3, to: Vector3) -> float:
+		return bones.map(func(b): return Geometry3D.get_closest_points_between_segments(from, to, b[0], b[1])).map(func(q): return q[0].distance_to(q[1])).min()
+	return [minf(near.call(p.gun.global_position, muzzle), near.call(muzzle, muzzle + (eyes + p.aim_way() * 8 - muzzle).normalized())), near.call(eyes + p.aim_way() * 0.25, eyes + p.aim_way() * 1.3)]
+
+# The left hand holds a post and the player looks all round: neither the gun nor the shot nor the crosshair ever goes through the left arm.
+func over_the_arm() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	await hang(a)
+	var c = a.crane
+	var mine: Dictionary = c.chains.filter(func(x): return x.yours)[0]
+	var spots: Array = c.posts.filter(func(q): return absf((q - c.middle).dot(mine.way)) < 8)
+	var down := atan2(-mine.way.x, -mine.way.z)
+	p.position = a.level.position + spots[0] - Vector3.UP * 1.12 - mine.way * 0.6
+	p.rotation.y = down
+	c.gives(c.chains.find(mine))
+	await frames(5)
+	a.lean.take(a.lean.may_grab())
+	await frames(140)
+	c.set_physics_process(false) # the corner stays down
+	var tight := []
+	var lifted := 0.0
+	var jumps := 0.0
+	var back := []
+	for id: String in ["pistol", "revolver", "sawed_off"]:
+		p.guns.assign([a.Guns.make(id)])
+		p.loadout.equip(0)
+		await frames(60)
+		var hip: Vector3 = p.gun.position
+		for deg in range(0, 721, 20): # twice round, to the left, and no slower than a player turns
+			for i in 14:
+				a.lean.clutch = null
+				a.lean.far = 30.0
+				p.rotation.y = down + deg_to_rad(deg + 20 * smoothstep(0, 8, i))
+				var was: Vector3 = p.gun.position
+				await physics_frame
+				jumps = maxf(jumps, p.gun.position.distance_to(was))
+			await process_frame
+			var off := off_left_arm(p)
+			lifted = maxf(lifted, p.limbs.lifts)
+			if off.min() < 0.08 or a.lean.grip == null:
+				tight.append([id, deg, off])
+		for i in 60:
+			a.lean.far = 30.0
+			await physics_frame
+		back.append(p.limbs.lifts < 0.01 and p.gun.position.distance_to(hip) < 0.04)
+	check(tight.is_empty() and lifted > 0.1, "with the left hand on a post gun, shot and crosshair stay clear of the left arm, wherever the player looks, and the gun goes up over the arm (%.2f) %s" % [lifted, tight.slice(0, 5)])
+	check(jumps < 0.04, "the gun never jumps on the way there (%.0f mm in a step)" % (jumps * 1000))
+	check(back.all(func(b): return b), "and the gun is back at the hip when the arm is out of the way %s" % [back])
 	a.free()
 
 # While the player hangs there, a zombie sliding past may get hold of the player's leg.

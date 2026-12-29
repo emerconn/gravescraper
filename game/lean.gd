@@ -42,6 +42,9 @@ const MOVES := ["left", "right", "forward", "back"]
 const PULLS := 0.62 # seconds between the zombies' pulls at the player's boot. At the fifth pull the player's hand lets go
 const RUNS := 12 # stains that run down the floor at once
 
+const LOW := 0.24 # metres from the middle of the view: that far the player's fist keeps out of the way of what the player looks at
+const SLIDES := 0.6 # and slides no further than that
+var aside := Vector3.ZERO # how far the player's fist has slid from the handhold
 var arena: Node3D
 var tip := Vector3.ZERO # the way downhill, as long as the floor's lean in radians
 var speed := Vector3.ZERO
@@ -665,6 +668,7 @@ func takes(flat: Vector3, delta: float) -> Vector3:
 	hung = move_toward(hung, smoothstep(HANGS[0], HANGS[1], far) if grip != null else 0.0, delta * (3.2 if grip != null else 1.8))
 	if grip != null:
 		slid = 0
+		aside = aside.lerp(out_of_sight(), 1 - exp(-delta * 7))
 		var off: Vector3 = (hangs_at() - me.position) * Vector3(1, 0, 1)
 		return (off * 7).limit_length(5.0) + flat * 0.15 * (1 - hung)
 	var now := (flat + slips * delta).limit_length(FAST)
@@ -738,6 +742,7 @@ func take(at: Vector3) -> void:
 			stale[key] = true
 	var hard := clampf(skids / 6, 0.3, 1.3)
 	grip = at
+	aside = Vector3.ZERO
 	skids = 0
 	me.body.speed += me.basis.inverse() * way * 1.5 * hard + Vector3.DOWN * hard
 	me.neck.speed += Vector3(-0.8, 0, 1.4 * signf(way.dot(me.basis.x))) * hard
@@ -791,8 +796,21 @@ func says() -> String:
 # The player's fist round the handhold, with the arm stretched.
 func fist() -> Transform3D:
 	var from: Vector3 = arena.player.camera.global_transform * Vector3(-0.2, -0.2, 0.05)
-	var to: Vector3 = (grip - from).normalized()
-	return Transform3D(Basis.looking_at(to, Vector3.UP) * Basis(Vector3.BACK, 0.5), grip - to * 0.05)
+	var at: Vector3 = grip + aside
+	var to: Vector3 = (at - from).normalized()
+	return Transform3D(Basis.looking_at(to, Vector3.UP) * Basis(Vector3.BACK, 0.5), at - to * 0.05)
+
+# How far the player's fist has to slide to be out of the way of what the player looks at: down a post, or to the left along a railing.
+func out_of_sight() -> Vector3:
+	var eyes: Transform3D = arena.player.camera.global_transform
+	var there: Vector3 = eyes.affine_inverse() * grip
+	if not arena.crane or there.z > 0:
+		return Vector3.ZERO
+	var along: Vector3 = arena.crane.slides_along(grip)
+	if along.y:
+		return along * clampf(there.y + LOW, 0, SLIDES) * smoothstep(-0.42, -0.24, there.x) # to the right of there the arm lies across the view
+	var across := along.dot(eyes.basis.x) # 1 for a railing that runs from the left to the right
+	return along * -signf(across) * clampf((there.x + LOW) / maxf(absf(across), 0.4), 0, SLIDES) * smoothstep(0.36, 0.2, absf(there.y)) * smoothstep(0.05, 0.35, absf(across))
 
 # On top of how the player's head is held. The crosshair stays in place on the floor: only the roll changes, and how low the player hangs. With the
 # slope in front, the player looks down the slope a little, once, as the player's legs go.

@@ -1293,6 +1293,16 @@ func nearest_grip(from: Vector3, reach: float) -> Variant:
 			best = p
 	return best + get_parent().position if best != null else null
 
+# Which way a hand can slide from that handhold: down a post, or along a railing.
+func slides_along(at: Vector3) -> Vector3:
+	var here: Vector3 = at - get_parent().position
+	if posts.any(func(p: Vector3) -> bool: return p.distance_to(here) < 0.05):
+		return Vector3.DOWN
+	for r in rails:
+		if not r.gone and (here - r.at).length() < 1.6:
+			return r.along
+	return Vector3.DOWN
+
 # What the tag says when the player stands by one of the player's chains, and there's nothing for F (grabs.gd).
 func prompt() -> String:
 	if mood != "hangs" or falling or arena.hud.learnt("chain") > 2:

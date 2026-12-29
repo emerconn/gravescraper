@@ -21,7 +21,7 @@ spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
 rig                 the next floor of this tower with an oil derrick, and with the job to blow up the rig. go valve: to the nearest valve. rig blow: the derrick blows up now
-go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge
+go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge, post
                     or narrow passage, or in the middle of the floor. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
@@ -63,7 +63,7 @@ Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -574,6 +574,9 @@ func places(what: String) -> Array:
 				ways.sort_custom(func(m: Vector2i, n: Vector2i) -> bool: return steps.call(m) > steps.call(n))
 				if not b.falls:
 					all.append([ground.call(b.at), Vector3(ways[0].x, 0, ways[0].y), minf(steps.call(ways[0]) * 2.0, 5.0), 3.2])
+		"post": # to hold on to, on the floor that hangs from a crane
+			for at: Vector3 in arena.crane.posts if arena.crane else []:
+				all.append([ground.call(arena.level.position + at), Vector3.BACK, 0.7, 1.1])
 		"edge":
 			var edge: Array = arena.player.edge.nearest()
 			if edge:

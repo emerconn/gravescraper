@@ -49,5 +49,6 @@ In the console: `tip 14`, on any floor under the sky.
 - **When the hand takes hold**: F as soon as a chain groans (`may_grab`), and without F when the player would slide past something (`grab`).
 - **In the middle of a drop only jump lets go** (`is_dire`, `lets_go`): people run up to a post with W down and hammer at F, and the hand has to hold. Keys that were down already don't count (`stale`).
 - **Nothing that slides may tear the player off**, or holding on is no answer. Only a zombie who gets hold of the player's leg can (`clutch`), after five pulls, and a shot or V gets that zombie off.
+- **The fist keeps out of the way of what the player looks at** (`out_of_sight`, `LOW`; the user, 2026-12-29: a shot went through the left arm on the post while looking left). Hanging there the player's eyes are as high as the handhold, so the arm lay right on the crosshair: the fist slides down the post, or to the left along a railing. How the gun gets over the arm is in [player](player.md).
 - **Zombies hold on as well** (`clings`) and come up the slope at the player (`hauls`).
 - **Where the player hangs** (`hangs_at`) depends on where the player looks. Looking down the slope the player has one arm round the post, and sees that hand, both boots, all the zombies going past, and the street.

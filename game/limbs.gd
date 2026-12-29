@@ -81,6 +81,7 @@ var booted := 9.0 # seconds since the player's boot went into an enemy (throat.g
 var kicked := 9.0 # seconds since your right boot went for something on the floor (rest.gd)
 var stamps := false # on the limb, and not through the limb
 var only_boot := false # and the gun has nothing to do with the kick
+var lifts := 0.0 # how far the right hand has lifted the gun over the left arm, 0-1
 var glued := 0.0 # 1 while the player's fist goes exactly where the zombie's chest goes. A blow shakes the fist off for a moment
 
 func _init(player: CharacterBody3D) -> void:
@@ -746,7 +747,7 @@ func show_arms() -> void:
 		var at := grip.global_transform
 		var wrist: Vector3 = at * grip.get_meta("wrist")
 		var way: Vector3 = (at.basis * grip.get_meta("way")).normalized()
-		var arm := fold(side, wrist, way, palm.basis.y.normalized() if hand == palm and on == "wall" else eyes.basis * (Vector3(side * 3 * props(side), 0, 0) + me.threshold.JUTS * me.threshold.lead() * i)) # the elbow points outwards when the player pushes up from the floor, and ahead into a door
+		var arm := fold(side, wrist, way, palm.basis.y.normalized() if hand == palm and on == "wall" else eyes.basis * (Vector3(side * (3 * props(side) + lifts * (1 - i)), 0, 0) + me.threshold.JUTS * me.threshold.lead() * i)) # the elbow points outwards when the player pushes up from the floor or lifts the gun over the other arm, and ahead into a door
 		var taut: float = arm[2]
 		arms[i][0].transform = along(arm[0], arm[1], eyes.basis.y, UPPER * taut)
 		arms[i][1].transform = along(arm[1], wrist, at.basis.y, FORE * taut)
@@ -784,6 +785,51 @@ func along(from: Vector3, to: Vector3, up: Vector3, long: float) -> Transform3D:
 	var x := up.cross(way)
 	x = x.normalized() if x.length() > 0.05 else me.basis.x
 	return Transform3D(Basis(x, way.cross(x), way), from + way * long / 2)
+
+# --- The gun goes over the left arm ---
+
+const CLEAR := 0.115 # metres between the middle of the arm and the middle of the gun, and one metre of the way the shot goes
+const OVER := {by = Vector3(-0.07, 0.2, 0.03), cants = 0.3} # where the gun goes at most, and how far the gun tips to the left
+
+# The left hand holds a post, a railing, a rope or a zombie, and the left arm is before the muzzle: the right hand lifts the gun over the left arm, only as far as
+# the gun has to go, with the elbow out, and lowers the gun again when the way is free (the user: never shoot through the arm). The gun keeps pointing where the gun points.
+func clears(delta: float) -> void:
+	var to := 0.0
+	if on != "" and me.gun.visible and me.reloading <= 0 and me.blow > me.blows.BLOW_TIME and me.weapon().stats.get("mode") != "swing" and me.graft.braced <= 0 and not me.hands_full():
+		var arm := left_arm()
+		var most := -1.0
+		for k in 11:
+			var gap := off_arm(over_arm(k / 10.0), arm)
+			if gap > most:
+				most = gap
+				to = k / 10.0
+			if gap > CLEAR:
+				break
+	lifts = move_toward(lifts, lerpf(lifts, to, 1 - exp(-delta * (16 if to > lifts else 8))), delta * 5)
+	me.gun.transform = over_arm(lifts)
+
+func over_arm(much: float) -> Transform3D:
+	var hip: Transform3D = me.gun.transform
+	return Transform3D(hip.basis * Basis(Vector3.BACK, OVER.cants * much), hip.origin + OVER.by * much)
+
+# The left arm as the player's eyes see the arm: shoulder, elbow, wrist and the front of the glove.
+func left_arm() -> PackedVector3Array:
+	var at: Transform3D = place.call() if place.is_valid() else held
+	var grip := palm.get_child(int(grips if place.is_valid() else on == "zombie"))
+	var wrist: Vector3 = at * (grip.get_meta("wrist") * 0.9)
+	var bones := fold(-1, wrist, (at.basis * grip.get_meta("way")).normalized(), at.basis.y if on == "wall" else Vector3.ZERO)
+	return me.camera.global_transform.affine_inverse() * PackedVector3Array([bones[0], bones[1], wrist, at * Vector3(0, 0, -0.05)])
+
+# How near the gun, or the shot in the first metre, comes to that arm.
+func off_arm(gun: Transform3D, arm: PackedVector3Array) -> float:
+	var muzzle: Vector3 = gun * me.flash_mesh.position
+	var way: Vector3 = (me.camera.global_basis.inverse() * me.aim_way() * 8 - muzzle).normalized()
+	var least := INF
+	for line: Array in [[gun.origin, muzzle], [muzzle, muzzle + way]]:
+		for i in 3:
+			var near := Geometry3D.get_closest_points_between_segments(line[0], line[1], arm[i], arm[i + 1])
+			least = minf(least, near[0].distance_to(near[1]))
+	return least
 
 # --- Your shadow ---
 

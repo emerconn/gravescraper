@@ -398,6 +398,7 @@ func _physics_process(delta: float) -> void:
 	edge.pose()
 	flight.pose(delta)
 	hurdle.pose()
+	limbs.clears(delta)
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
 	limbs.step(delta)

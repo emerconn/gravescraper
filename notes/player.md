@@ -72,6 +72,9 @@ The user, beside a ramp of a rig: "i cant jump over the stairs when [the stairs 
 - **Hands of a gun model** (`shape` in `armory.gd`): a gun model only has hands (fist, cup, support, shaft, hook ...; a second hand for reloading). Each hand has a `wrist`, where the arm joins, and a `way` the forearm would like to come from, which decides where the elbow goes.
 - **An arm is as long as an arm** (the user hated how the arm stretched): a shoulder comes forward a little when the player reaches (`socket`), then the gun comes nearer (`keep_hold`), and the free hand only touches what the hand can reach (`too_far`).
 
+- **The gun goes over the left arm** (`clears`, `off_arm`, `OVER` in `limbs.gd`; the user, 2026-12-29: never shoot through the arm): whatever the left hand holds, each step measures how near the gun and the first metre of the shot come to the left arm, and the right hand lifts the gun just far enough, tipped to the left, with the elbow out. The gun only moves and tips, so the shot goes where the shot would have gone. `clears` is the last thing in a step that moves the gun: a new pose for the gun goes before `clears`.
+- **Which holds need that** (measured with a look all round): the post and the railing on the crane's floor, the ear of the brute, and the edge while the player looks along the wall. With a throat, a club, the staff, the axe or the brute's arm the left arm is never in the way.
+
 ## The free hand (`touch` in `limbs.gd`)
 
 - **Without a key** the hand lets go only of the guns in `LIGHT`, never of a gun that needs both hands (letting go of a two-handed gun takes F, see `holds.gd`): on a railing or a wall when nobody is shooting, or against a zombie nearly on the player.
