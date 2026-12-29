@@ -7,7 +7,7 @@ paths:
 
 # Playing together: what friends must see, and which machine moves what
 
-Up to four players in one tower, each in a separate game that shows the same fight. `arena.coop` is null when the player plays alone, and then nothing may cost anything. The top of `coop.gd` has the rules. How the games find each other, and what goes over the line, is in [host](host.md).
+Up to four players in one tower, each in a separate game that shows the same fight. `arena.coop` is null when the player plays alone, and then nothing may cost anything. The top of `coop.gd` has the rules. How the games find each other, and what goes over the line, is in [host](host.md) and [meeting](meeting.md).
 
 ## Files
 

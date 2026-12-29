@@ -2,7 +2,8 @@
 // which clicks the buttons in the grave and plays. The suites run the scripts in the debug engine on Linux, where a fault only prints a line that ends a release app.
 //   node test/friends.mjs build [Mac Windows Linux]       the apps with that script, in build/friends. AT=v0.2.0 takes the game from that commit
 //   node test/friends.mjs play Mac Mac                    the first app hosts, the second app joins, and up to two more, all on this computer. Without a window,
-//                                                         but WINDOW="guest 1" gives that guest a window. On Windows the Linux app runs in WSL
+//                                                         but WINDOW="guest 1" gives that guest a window. On Windows the Linux app runs in WSL.
+//                                                         With MEET=1 the guests come through the real meeting point on the internet, and never otherwise
 //   node test/friends.mjs everywhere <Linux, Mac or Windows>   on three computers at once, each with this command: every computer hosts once, and all
 //                                                         three join, so all nine pairs. The computers find each other over Tailscale (friends.yml), or at the
 //                                                         addresses in PEERS: PEERS="Linux=127.0.0.1:9001 Mac=127.0.0.1:9002 Windows=127.0.0.1:9003"
@@ -63,7 +64,7 @@ function start(name, system, args) {
 	const [command, ...more] = app(system);
 	const engine = process.env.WINDOW === name ? ['--windowed', '--resolution', '640x360'] : ['--headless', '--max-fps', '60']; // or the games without a window take the processor from the game that draws
 	const game = {name, said: '', code: null};
-	const run = spawn(command, [...more, ...engine, '--audio-driver', 'Dummy', '--', `--seed=${name === 'host' ? 2 : 1}`, ...args], {stdio: ['ignore', 'pipe', 'pipe']});
+	const run = spawn(command, [...more, ...engine, '--audio-driver', 'Dummy', '--', `--seed=${name === 'host' ? 2 : 1}`, ...process.env.MEET ? name === 'host' ? ['--far=1'] : [] : ['--meet=off'], ...args], {stdio: ['ignore', 'pipe', 'pipe']});
 	for (const from of [run.stdout, run.stderr]) from.on('data', text => {
 		game.said += text;
 		for (const line of String(text).split('\n')) if (/^FRIENDS|ERROR/.test(line)) console.log(`${name.padEnd(8)}| ${line.trim().replace(/grave-\w+/, 'grave-…')}`);

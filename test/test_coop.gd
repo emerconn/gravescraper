@@ -6,6 +6,7 @@ extends "res://test/test_fps.gd"
 const LATE := 0.07 # seconds a message needs from the room to a game
 const Coop := preload("res://game/coop.gd")
 const Host := preload("res://game/host.gd")
+const Wire := Host.Wire
 
 var port := 0
 var who := 0
@@ -13,10 +14,10 @@ var many := 0
 var part := ""
 var notes := "" # the folder where the processes tell each other how far along the test is
 var code := "" # the host's, with the address of the slow line
-var slow: TCPServer
-var lines: Array = [] # the slow lines: [the end at the game, the end at the room, what's on the way to the game: [when, bytes], until when nothing comes]
+var slow: UDPServer
+var lines: Array = [] # the slow lines: [the end at the game, the end at the room, what's on the way to the game: [when, bytes], until when nothing comes, when the game last said anything]
 var now := 0.0
-var bad_line := false # what comes from the room stops for a moment now and then, and then all the messages come at once
+var bad_line := false # what comes from the room stops for a moment now and then, and then all the messages come at once. And one packet in fifty gets lost
 var a: Node3D
 
 func _initialize() -> void:
@@ -26,9 +27,10 @@ func _initialize() -> void:
 	many = int(args[2])
 	part = args[3]
 	notes = args[4]
+	Host.Meet.Post.at = "" # no suite asks the internet for anything
 	if who == 0:
 		check(Host.open(Coop.Net.new_code(), port + 10000), "the first process hosts")
-		slow = TCPServer.new()
+		slow = UDPServer.new()
 		slow.listen(port)
 		var home := Host.Door.at_home() # so each process can also have a separate container (notes/together.md)
 		FileAccess.open(notes + "/code", FileAccess.WRITE).store_string("grave-" + Coop.Net.writes("%s:%d" % [home if home else "127.0.0.1", port], "", Host.us.secret))
@@ -58,28 +60,30 @@ func _process(delta: float) -> bool:
 	if not slow:
 		return false
 	now += delta
+	slow.poll()
 	while slow.is_connection_available():
-		var to_room := StreamPeerTCP.new()
+		var to_room := PacketPeerUDP.new()
 		to_room.connect_to_host("127.0.0.1", port + 10000)
-		lines.append([slow.take_connection(), to_room, [], 0.0])
+		lines.append([slow.take_connection(), to_room, [], 0.0, now])
 	for l: Array in lines.duplicate():
-		var game: StreamPeerTCP = l[0]
-		var room: StreamPeerTCP = l[1]
-		game.poll()
-		room.poll()
-		if room.get_status() == StreamPeerTCP.STATUS_CONNECTING:
-			continue
-		if room.get_status() == StreamPeerTCP.STATUS_CONNECTED and room.get_available_bytes():
-			l[2].append([now + LATE, room.get_partial_data(room.get_available_bytes())[1]])
+		var game: PacketPeerUDP = l[0]
+		var room: PacketPeerUDP = l[1]
+		while room.get_available_packet_count() > 0:
+			l[2].append([now + LATE, room.get_packet()])
 		if bad_line and now > l[3] + 1:
 			l[3] = now + randf_range(0.1, 0.4)
 		while l[2] and l[2][0][0] <= now and now >= l[3]:
-			game.put_data(l[2].pop_front()[1])
-		if game.get_status() == StreamPeerTCP.STATUS_CONNECTED and game.get_available_bytes():
-			room.put_data(game.get_partial_data(game.get_available_bytes())[1])
-		if game.get_status() != StreamPeerTCP.STATUS_CONNECTED or room.get_status() != StreamPeerTCP.STATUS_CONNECTED and not l[2]:
-			game.disconnect_from_host()
-			room.disconnect_from_host()
+			var packet: PackedByteArray = l[2].pop_front()[1]
+			if not bad_line or randf() > 0.02:
+				game.put_packet(packet)
+		while game.get_available_packet_count() > 0:
+			l[4] = now
+			var packet := game.get_packet()
+			if not bad_line or randf() > 0.02:
+				room.put_packet(packet)
+		if now - l[4] > 15: # a game says something twice a second
+			game.close()
+			room.close()
 			lines.erase(l)
 	return false
 
@@ -240,21 +244,17 @@ class Ears extends Logger: # what the engine complains about
 	func _log_error(_function: String, _file: String, _line: int, what: String, why: String, _editor: bool, _kind: int, _traces: Array[ScriptBacktrace]) -> void:
 		heard.append(why if why else what)
 
-# A line straight to the room, and what a stranger says there.
-func knock(bytes: PackedByteArray) -> StreamPeerTCP:
-	var tcp := StreamPeerTCP.new()
-	tcp.connect_to_host("127.0.0.1", port + 10000)
+# A line straight to the room, and what a stranger says there: locked with a secret, or just bytes.
+func knock(message: PackedByteArray, secret := "") -> Wire.Line:
+	var line := Wire.calls("127.0.0.1", port + 10000, Wire.Seal.of(secret if secret else "nobody"))
 	await until(func() -> bool:
-		tcp.poll()
-		return tcp.get_status() != StreamPeerTCP.STATUS_CONNECTING, 3)
-	if bytes:
-		tcp.put_data(bytes)
-	return tcp
-
-static func with_length(message: PackedByteArray) -> PackedByteArray:
-	var all := PackedByteArray([0, 0, 0, 0])
-	all.encode_u32(0, message.size())
-	return all + message
+		line.hears()
+		return line.is_open(), 3)
+	if secret:
+		line.say(message)
+	elif message:
+		line.peer.send(0, message, ENetPacketPeer.FLAG_RELIABLE)
+	return line
 
 # One more player, who is nothing but a line.
 func extra(there := code) -> Coop.Net:
@@ -292,50 +292,58 @@ func hosts() -> void:
 		var ears := Ears.new()
 		OS.add_logger(ears)
 		var room: Host = Host.us
-		var hello := "aaaaaaaaaabbbbbbbbbb\n-1\n" + number
-		var strangers := {
-			"with a wrong secret": with_length(hello.to_ascii_buffer()),
-			"with the beginning of the secret": with_length((room.secret.left(9) + "\n-1\n" + number).to_ascii_buffer()),
-			"with a web browser": "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUser-Agent: Mozilla/5.0\r\n\r\n".to_ascii_buffer(),
-			"with a request that ends a game with a WebSocketPeer": "GET /\r\nA:b\r\nB:c\r\nC:d\r\n\r\n".to_ascii_buffer(),
-			"with garbage": Crypto.new().generate_random_bytes(1000),
-			"with an empty message": PackedByteArray([0, 0, 0, 0]),
-			"with a length below 0": PackedByteArray([255, 255, 255, 255, 1, 2, 3]),
-			"with a first message that is too long": with_length((hello + "x".repeat(100)).to_ascii_buffer()),
+		var hello := ("aaaaaaaaaa\n-1\n" + number).to_ascii_buffer()
+		var strangers := { # what a stranger says, and the secret, or "" for bytes that aren't locked
+			"with a wrong secret": [hello, "aaaaaaaaaa"],
+			"with the beginning of the secret": [hello, room.secret.left(9)],
+			"with a web browser": ["GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUser-Agent: Mozilla/5.0\r\n\r\n".to_ascii_buffer(), ""],
+			"with garbage": [Crypto.new().generate_random_bytes(1000), ""],
+			"with one byte": [PackedByteArray([0]), ""],
+			"with a first message that makes no sense": ["aaaaaaaaaa".to_ascii_buffer(), room.secret],
+			"with a first message that is too long": [hello + Crypto.new().generate_random_bytes(200), room.secret],
 		}
 		for what: String in strangers:
-			var tcp: StreamPeerTCP = await knock(strangers[what])
-			var answers := [0]
+			var line: Wire.Line = await knock(strangers[what][0], strangers[what][1])
+			var answers: Array[PackedByteArray] = []
 			check(await until(func() -> bool:
-				tcp.poll()
-				answers[0] += tcp.get_available_bytes() if tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED else 0
-				return tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED, 1) and answers[0] == 0, "a stranger %s is sent away without a word" % what)
-		var slowly: StreamPeerTCP = await knock(PackedByteArray([90, 0, 0, 0, 65, 66]))
-		var alive: StreamPeerTCP = await knock(PackedByteArray())
+				answers.append_array(line.hears())
+				return line.is_over(), 1) and not answers and not line.wrong, "a stranger %s is sent away without a word" % what)
+		var mirror: Wire.Line = await knock(hello, room.secret) # a stranger in between, who sends the friend's words once more
+		mirror.sent -= 1
+		mirror.say(hello)
+		check(await until(func() -> bool: return room.players().any(func(g: Host.Guest) -> bool: return g.me == "aaaaaaaaaa" and g.wrong), 2), "a message that comes a second time doesn't count")
+		mirror.close()
+		var raw := PacketPeerUDP.new() # and what comes in without ENet
+		raw.connect_to_host("127.0.0.1", port + 10000)
+		for long: int in [1, 2, 4, 8, 48, 500, 1400]:
+			raw.put_packet(Crypto.new().generate_random_bytes(long))
+			raw.put_packet(PackedByteArray(Host.Meet.KNOCK) + Crypto.new().generate_random_bytes(long))
+		await wait(0.3)
+		check(raw.get_available_packet_count() == 0, "nobody answers a packet that no game sends")
+		var lazy: Wire.Line = await knock(PackedByteArray())
+		var alive: Wire.Line = await knock(PackedByteArray())
+		lazy.said = 1 << 60 # or a sign of life with the wrong lock gives the stranger away
+		alive.said = 1 << 60
 		var from := Time.get_ticks_msec()
 		check(await until(func() -> bool:
-			for tcp: StreamPeerTCP in [slowly, alive]:
-				tcp.poll()
-			if alive.get_status() == StreamPeerTCP.STATUS_CONNECTED:
-				alive.put_data(PackedByteArray([1, 0, 0, 0, 0])) # a sign of life
-			return slowly.get_status() != StreamPeerTCP.STATUS_CONNECTED and alive.get_status() != StreamPeerTCP.STATUS_CONNECTED, 8), "half a message doesn't stay for ever, nor a stranger who only says to be alive (%.1f s)" % ((Time.get_ticks_msec() - from) / 1000.0))
-		var crowd: Array[StreamPeerTCP] = []
+			alive.hears()
+			lazy.hears()
+			return alive.is_over() and lazy.is_over(), 8), "a stranger who says nothing doesn't stay for ever (%.1f s)" % ((Time.get_ticks_msec() - from) / 1000.0))
+		var crowd: Array[Wire.Line] = []
 		for k in 100:
-			var tcp := StreamPeerTCP.new()
-			tcp.connect_to_host("127.0.0.1", port + 10000)
-			crowd.append(tcp)
+			crowd.append(Wire.calls("127.0.0.1", port + 10000, room.seal))
 		var most := [0]
 		var ends := Time.get_ticks_msec() + 3000
 		await until(func() -> bool:
 			most[0] = maxi(most[0], room.lines.size())
-			for tcp in crowd:
-				tcp.poll()
+			for line in crowd:
+				line.hears()
 			return Time.get_ticks_msec() > ends, 9)
 		check(most[0] <= Host.MOST + 2 * Host.KNOCKS, "a hundred lines at once are a few at a time (%d)" % most[0])
-		var friend: StreamPeerTCP = await knock(with_length((room.secret + "cccccccccc\n-1\n" + number).to_ascii_buffer()))
+		var friend: Wire.Line = await knock(("cccccccccc\n-1\n" + number).to_ascii_buffer(), room.secret)
 		check(await until(func() -> bool: return room.players().size() == 3, 3), "a friend gets in between all the strangers")
 		var big := PackedByteArray()
-		big.resize(Host.LONGEST)
+		big.resize(Wire.LONGEST)
 		var g: Host.Guest = room.players()[-1]
 		from = Time.get_ticks_usec()
 		var sent := 0
@@ -344,9 +352,9 @@ func hosts() -> void:
 			sent += 1
 		check(not g.is_open(), "a friend who never reads is out after %d MB, and the host has waited %.0f ms" % [sent / 16, (Time.get_ticks_usec() - from) / 1000.0])
 		check(await until(func() -> bool: return room.lines.size() == 2 and a.coop.net.others().size() == 1, 8), "and in the end only the two players are left (%d lines)" % room.lines.size())
-		friend.disconnect_from_host()
-		for tcp in crowd:
-			tcp.disconnect_from_host()
+		friend.close()
+		for line in crowd:
+			line.close()
 		OS.remove_logger(ears)
 		check(ears.heard.is_empty(), "and the engine never complains %s" % [ears.heard.slice(0, 4)])
 	await all_at("strangers")
@@ -368,7 +376,7 @@ func hosts() -> void:
 		one.dial()
 		check(await lines_until(others, func() -> bool: return one.is_in() and one.here.size() == 4, 5) and one.me == place and others[1].here.size() == 4, "also when the room hasn't noticed yet")
 		old.close()
-		for k in Host.RATE * Host.SILENT + 20: # far too many messages at once
+		for k in Host.RATE * Wire.SILENT + 20: # far too many messages at once
 			others[1].line.say(PackedByteArray([255, 0, 0, 0, 0, 0]))
 		check(await lines_until(others, func() -> bool: return others[1].lost >= 0, 5), "a player who floods the room is out")
 		for k in 50:
@@ -385,7 +393,7 @@ func hosts() -> void:
 	await all_at("too many")
 	check(await until(func() -> bool: return a.coop.net.here.size() == 2, 5), "and then there are two again")
 	if who == 0: # as if this computer had slept
-		for line: Host.Line in Host.us.lines.filter(func(g: Host.Guest) -> bool: return g.me == a.coop.net.secret) + [a.coop.net.line]:
+		for line: Wire.Line in Host.us.lines.values().filter(func(g: Host.Guest) -> bool: return g.me == a.coop.net.secret) + [a.coop.net.line]:
 			line.heard -= 12000
 			line.looked -= 12000
 	await wait(1)
@@ -3913,7 +3921,7 @@ func whole_game() -> Dictionary:
 		wave = a.wave, alive = a.alive, to_spawn = a.to_spawn, who = tags.map(func(t: int) -> String: return c.roll[t].kind), last = is_instance_valid(R.last_one) and R.last_one.final, storms = tags.map(func(t: int) -> bool: return c.roll[t].storms),
 		bell = [R.bell.rung, R.bell.dumb, R.bell.left > 0, R.bell.is_visible_in_tree()] if R.bell else [], won = R.won, lamps = R.lamps.map(func(l: Dictionary) -> bool: return l.out), mood = R.mood, dark = R.dark, tides = [R.tides, R.tide],
 		over = [R.above.waiting(), R.above.many, R.above.stepped], night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
-		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.purse, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
+		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],
 		crane = [a.crane.mood, snappedf(a.crane.out, 0.34), a.crane.chains.map(func(x: Dictionary) -> String: return x.state), a.crane.falling.get("k", -1), a.crane.homeward] if a.crane else [],
 		twist = a.twist(), brought = a.carriers.came, boss = a.boss_due, grave = a.rest.hole.snappedf(0.1) if a.rest.hole.is_finite() else null, strays = a.rest.strays.filter(func(s) -> bool: return s.mood in ["crawls", "squeezes"]).size(), next = a.next != null, picks = a.yard.picks if a.next else 0,

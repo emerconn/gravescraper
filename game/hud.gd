@@ -460,7 +460,7 @@ func joins() -> String:
 # Why nobody gets in from the internet, and what helps. [] if friends can, or while the router is still being asked.
 func shut_out() -> Array:
 	var Host = arena.Net.Host
-	if not Host.us or Host.us.asks or Host.us.outside():
+	if not Host.us or Host.us.asks or Host.us.lets_in():
 		return []
 	return {none = ["No router answers", "Turn on UPnP"], off = ["The router says no", "Turn on UPnP"], shared = ["Your provider gives several homes one address", "Let a friend host"]}.get(Host.Door.why, [])
 

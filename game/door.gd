@@ -74,7 +74,7 @@ static func ask(inside: int) -> void:
 	var said := UPNP.UPNP_RESULT_UNKNOWN_ERROR
 	for k in TRIES: # another computer at home may have that door already
 		port = inside + k
-		said = router.add_port_mapping(port, inside, "Gravescraper", "TCP", 0) as UPNP.UPNPResult
+		said = router.add_port_mapping(port, inside, "Gravescraper", "UDP", 0) as UPNP.UPNPResult
 		if said not in [UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MAPPING, UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MECHANISM]:
 			break
 	if said != UPNP.UPNP_RESULT_SUCCESS:
@@ -97,6 +97,6 @@ static func shut() -> bool:
 		return true
 	thread = Thread.new()
 	thread.start(func() -> void:
-		router.delete_port_mapping(port, "TCP")
+		router.delete_port_mapping(port, "UDP")
 		router = null)
 	return false

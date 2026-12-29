@@ -1,0 +1,103 @@
+#!/bin/sh
+# Do two games find each other through real routers? Every scene below is a separate small internet, made of network namespaces: a server that tells a game the
+# game's address (STUN) and a meeting point, two routers made by Linux, and a player behind each. test/routers.gd plays the servers and the players.
+#   SUITES=routers scripts/test.sh, or test/routers.sh: all scenes at once, 30 seconds. SCENES="strict-host both-strict" test/routers.sh for some
+if [ "$(id -u)" != 0 ]; then # only root may make networks: in a container, or on GitHub with sudo
+	cd "$(dirname "$0")/.." || exit 1
+	[ "$GODOT" ] && exec sudo GODOT="$GODOT" SCENES="$SCENES" test/routers.sh
+	docker image inspect godot-routers > /dev/null 2>&1 || docker build -q -t godot-routers - <<'D' || exit 1
+FROM godot-arm
+RUN apt-get update && apt-get install -y --no-install-recommends iproute2 iptables && rm -rf /var/lib/apt/lists/*
+D
+	exec docker run --rm --init --privileged -e SCENES -v "$PWD":/game:ro --entrypoint sh godot-routers -c 'mkdir /tmp/g && cp -r game test project.godot /tmp/g && cd /tmp/g && test/routers.sh'
+fi
+godot=${GODOT:-godot}
+all="friendly strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting"
+world=203.0.113.1
+
+net() { ip netns exec "$@"; }
+
+# router <scene> <a or b> <address outside> <address inside> <friendly or strict>
+router() {
+	r=$1-$2
+	ip netns add "$r"
+	ip link add wan netns "$r" type veth peer name "$2" netns "$1-world"
+	net "$1-world" sh -c "ip link set dev $2 master hub up"
+	ip link add lan netns "$r" type bridge
+	net "$r" sh -c "ip link set lo up; ip link set wan up; ip link set lan up; ip addr add $3/24 dev wan; ip addr add $4/24 dev lan
+		echo 1 > /proc/sys/net/ipv4/ip_forward
+		iptables -P INPUT DROP; iptables -P FORWARD DROP; iptables -A INPUT -i lan -j ACCEPT
+		iptables -A FORWARD -i lan -j ACCEPT; iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+	# A friendly router keeps the port of the game for everybody. A strict router makes up another port for every address and port the game writes to
+	case $5 in strict) more=--random-fully ;; *) more= ;; esac
+	net "$r" iptables -t nat -A POSTROUTING -o wan -j MASQUERADE $more
+}
+
+# player <scene> <host or guest> <a or b, the router> <address> <address of the router>
+player() {
+	p=$1-$2
+	ip netns add "$p"
+	ip link add eth0 netns "$p" type veth peer name "$2" netns "$1-$3"
+	net "$1-$3" ip link set dev "$2" master lan up
+	net "$p" sh -c "ip link set lo up; ip link set eth0 up; ip addr add $4/24 dev eth0; ip route add default via $5"
+}
+
+scene() {
+	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in
+	case $s in
+		strict-host) a=strict ;;
+		strict-guest) b=strict ;;
+		both-strict) a=strict b=strict want=blocked ;;
+		six) a=strict b=strict stun=$world,2001:db8::1 ;;
+		one-home*) where=a at=10.1.0 ;;
+		open-port) a=strict b=strict outside=203.0.113.10 ;;
+		no-meeting) meet=off want=far ;;
+	esac
+	ip netns add "$s-world"
+	ip link add hub netns "$s-world" type bridge
+	net "$s-world" sh -c "ip link set lo up; ip link set hub up; ip addr add $world/24 dev hub"
+	router "$s" a 203.0.113.10 10.1.0.1 $a
+	router "$s" b 203.0.113.20 10.2.0.1 $b
+	player "$s" host a 10.1.0.2 10.1.0.1
+	player "$s" guest $where $at.3 $at.1
+	case $s in
+		open-port) # opened by hand, or by the router when asked
+			net "$s-a" iptables -t nat -A PREROUTING -i wan -p udp --dport 27414 -j DNAT --to 10.1.0.2
+			net "$s-a" iptables -A FORWARD -i wan -p udp -d 10.1.0.2 --dport 27414 -j ACCEPT ;;
+		one-home-firewall) # as Windows does until the player says yes
+			net "$s-host" sh -c "iptables -P INPUT DROP; iptables -A INPUT -i lo -j ACCEPT; iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT" ;;
+		six) six "$s" ;;
+	esac
+	for who in world host guest; do
+		net "$s-$who" timeout 60 "$godot" --headless --max-fps 60 --script test/routers.gd -- $who "$dir" $outside $want "--meet=$meet" "--stun=$stun" > "$dir/$who.txt" 2>&1 &
+	done
+	wait
+	grep -hE "^(PASS|FAIL)" "$dir/host.txt" "$dir/guest.txt" | sed "s/^\(PASS\|FAIL\) /\1 $s: /"
+	grep -hE "ERROR|WARNING" -A3 "$dir"/*.txt | sed "s/^/  $s: /" | head -20
+	[ "$(grep -hc "^PASS.*all well" "$dir/host.txt" "$dir/guest.txt" | tr '\n' ' ')" = "1 1 " ] || { echo "FAIL $s: a player never got through"; tail -n 5 "$dir"/*.txt; }
+	for n in world a b host guest; do ip netns del "$s-$n"; done
+}
+
+# With IPv6 every computer has an address that the internet knows, and the routers only keep strangers out
+six() {
+	net "$1-world" ip addr add 2001:db8::1/64 dev hub nodad
+	for r in "a 10 host" "b 20 guest"; do
+		set -- "$1" $r
+		net "$1-$2" sh -c "ip addr add 2001:db8::$3/64 dev wan nodad; ip addr add 2001:db8:$3::1/64 dev lan nodad; echo 1 > /proc/sys/net/ipv6/conf/all/forwarding
+			ip6tables -P FORWARD DROP; ip6tables -A FORWARD -i lan -j ACCEPT; ip6tables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+		net "$1-$4" sh -c "ip addr add 2001:db8:$3::2/64 dev eth0 nodad; ip -6 route add default via 2001:db8:$3::1"
+		net "$1-world" ip -6 route add "2001:db8:$3::/64" via "2001:db8::$3"
+	done
+	net "$1-a" ip -6 route add 2001:db8:20::/64 via 2001:db8::20
+	net "$1-b" ip -6 route add 2001:db8:10::/64 via 2001:db8::10
+}
+
+ulimit -n 256 # as many open files as a Mac gives an app
+out=$(mktemp)
+for s in ${SCENES:-$all}; do
+	scene "$s" > "$out.$s" 2>&1 &
+done
+wait
+for s in ${SCENES:-$all}; do cat "$out.$s"; done | tee "$out"
+grep -q "^FAIL" "$out" && { echo FAILED; exit 1; }
+echo "ALL PASSED"

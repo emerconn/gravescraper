@@ -1,10 +1,13 @@
 ---
 paths:
+  - "game/meet.gd"
+  - "game/wire.gd"
   - "meet/*"
+  - "test/routers.*"
   - ".github/workflows/meet.yml"
 ---
 
-# The meeting point: how two games behind two routers find each other
+# Through two routers: the meeting point, the way from inside, the locked line
 
 Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (the user, #68). So both games open the way from inside: each game sends towards the other, and each router then lets the answers in. For that each game has to know the other's address, and the meeting point passes the addresses on. The game never goes through the meeting point. The room, the code and the second way (UPnP) are in [host](host.md).
 
@@ -12,9 +15,43 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 
 | File | What the file does |
 |---|---|
+| `game/meet.gd` | Opening a way: the letters to the meeting point (`Post`), one try from one end (`Way`), the friend (`Seeker`) and the host (`Desk`). |
+| `game/wire.gd` | The line between two games over UDP: the lock (`Seal`), and one end of a line (`Line`) on top of ENet. |
 | `meet/worker.js` | The meeting point, a Worker on Cloudflare's free plan: a room for each code, one line from the host that stays open, and guests who come for some seconds. |
 | `meet/test.mjs` | The tests, with the real Worker on this computer: `npm ci --prefix meet`, then `node meet/test.mjs`, 10 seconds. With `MEET=wss://…` against the internet. |
+| `test/routers.sh`, `test/routers.gd` | The suite `routers`: nine small internets out of Linux network namespaces, with real routers in between. |
 | `.github/workflows/meet.yml` | Tests the Worker and puts the Worker online after every change in `meet/` on `main`, and never from another computer. |
+
+## Opening a way
+
+- **Step 1:** each game asks `stun.cloudflare.com` which address and port the internet sees (`learns`), from the same port that the game will use for the line.
+- **Step 2:** the friend writes the addresses (at home, on the internet, IPv6) to the host through the meeting point, and the host writes back (`letter`, `reads`).
+- **Step 3:** both games knock at all addresses of the other game at once. A knock says whether the other game's knocks arrive. The friend's game takes the first way that works both ways and says so (`TAKES`) until the host's game says so, too. Without that word each game could take another way, or a lost last knock left the friend knocking for ever.
+- **Step 4:** both games close the plain socket and open ENet on the same port. The host's game goes on saying `TAKES` until the friend's game rings (`keeps` in `host.gd`).
+- **A strict router gives every target another port**, so the port that STUN saw is worth nothing. A game notices that by asking STUN on two ports (3478 and 53). Then the strict side opens 64 ports and the other side guesses 60 ports with each knock (`MANY`, `GUESSES`): a hit after about a second.
+- **Never more ports:** macOS gives an app that a player starts only 256 open files, and with 256 ports the game couldn't open anything else.
+
+## Which routers work (suite `routers`, 2026-12-28)
+
+| Host's router | Friend's router | Comes in |
+|---|---|---|
+| friendly | friendly | after 1.2 s |
+| strict | friendly | after 1.7 to 3.9 s |
+| friendly | strict | after 1.6 to 2.7 s |
+| strict | strict | **never**, unless both homes have IPv6 (1.3 s) or the host has UPnP or an open port (0.2 s). The friend reads why after 20 s (`SEARCH` in `net.gd`), the host after one try (`LONG`) |
+| the same router | | at once by the address at home, and after 1 s when the host's firewall keeps strangers out |
+
+- **Only a relay would help two strict routers** (mostly phone networks and offices). The user wants a relay only if too many players can't connect.
+
+## The line (`wire.gd`)
+
+- **ENet, and a lock of our own:** AES and HMAC with a key out of the code's secret, 8 µs a message. ENet's DTLS needs certificates, and nobody could check the certificates.
+- **`Seal` and the first message of a line may never change**, or two versions can't tell each other any more that the versions are different.
+- **What happened is sent again until the message arrives, how things look isn't** (`say`): the next look is on the way already.
+- **No word to a peer before the line is open** (`opens`): a `throttle_configure` before ENet is through with the greeting ends the line at once (2026-12-28).
+- **`set_timeout` with a day** in `opens`: ENet would end a line alone after a sleep of the computer.
+- **A taken port prints an `ERROR` in ENet**, so `door` tries the port with a plain socket first.
+- **Inner classes can't reach the static functions of the script around the classes** (Godot 4.8), so `at`, `stun`, `reads` and `serves` are in the classes.
 
 ## The meeting point
 

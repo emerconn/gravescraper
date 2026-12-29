@@ -629,7 +629,7 @@ func do_address(arg: String) -> String:
 	Host.by_hand = arg
 	if Host.us:
 		arena.copy_code()
-	return "The code says %s now. There, the router has to lead friends to port %d of this computer%s" % [arg, Host.us.port if Host.us else Host.Door.PORT, ". The new code is copied" if Host.us else ""]
+	return "The code says %s now. There, the router has to lead friends to UDP port %d of this computer%s" % [arg, Host.us.port if Host.us else Host.Door.PORT, ". The new code is copied" if Host.us else ""]
 
 func do_kill() -> String:
 	arena.slay_all()

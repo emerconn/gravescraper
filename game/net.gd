@@ -8,12 +8,14 @@ extends RefCounted
 # now, where only the newest counts.
 
 const Host := preload("res://game/host.gd")
+const Wire := Host.Wire
+const Meet := Host.Meet
 const PACE := 1 / 20.0
 const SILENT := 3.0 # seconds without a word from a player, and that player's computer is asleep or the line is dead
 const PATIENCE := 6.0 # seconds you wait for a broken line before you go on alone
-const TRY := 3.0 # seconds for the host to answer at one address,
-const SEARCH := 20.0 # and at all addresses in turns
-const JAM := 16384 # bytes still waiting to go out: what things look like can wait then, what happened can't
+const TRY := 3.0 # seconds for the host to answer,
+const SOON := 0.7 # then the meeting point helps as well,
+const SEARCH := 20.0 # and seconds for all that together
 const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789" # none that look alike
 
 static var us: RefCounted
@@ -21,15 +23,17 @@ static var begun := false # a game has started since the app was opened
 
 var code := "" # the host's
 var ways: Array[String] = [] # the host's addresses: at home, and on the internet
-var way := -1 # the address tried last
+var tries: Array[Wire.Line] = [] # lines to all the addresses at once, until one of the lines is the host's
+var seeker: Meet.Seeker # looks for a way that both games open from inside,
+var found: Array = [] # and the way that opened last: [this computer's port, address, port]
 var secret := new_code() # lets you have your place back when your line breaks
-var line: Host.Line
-var greeted := false
+var line: Wire.Line
+var greeted := -1.0 # when this game said who the player is, on the clock of `dialled`
 var inbox: Array[PackedByteArray] = []
 var me := -1 # your number, 0 to 3
 var here := {} # number: since when. The player who has been here longest runs the waves
 var quiet := {} # number: seconds since that player last said anything
-var refused := "" # why the player goes on alone: "full", "old", "gone" (the host has left), "broke", or "far" (the host was at no address). The refusal stays
+var refused := "" # why the player goes on alone: "full", "old", "gone" (the host has left), "broke", "far" (the host was at no address), or "blocked" (the host is there, but no way opened). The refusal stays
 var host_has := "" # the host's version, when "old"
 var been := false # in the room before
 var sought := 0.0 # seconds until then
@@ -106,21 +110,63 @@ static func join(there: String) -> void:
 	us.dial()
 
 static func leave() -> void:
-	if us and us.line:
-		us.line.close()
+	if us:
+		us.hangs_up()
 	us = null
 	if Host.us:
 		Host.us.close()
 
+# Rings at all addresses at once, because nobody knows which address leads to the host from here.
 func dial() -> void:
 	dialled = 0
-	greeted = false
-	if not been:
-		way = (way + 1) % ways.size()
-	var tcp := StreamPeerTCP.new()
-	if tcp.connect_to_host(ways[way].get_slice(":", 0), int(ways[way].get_slice(":", 1))) != OK: # no network here, so there's no hurry
-		dialled = -TRY
-	line = Host.Line.new(tcp)
+	greeted = -1
+	for l in tries:
+		l.close()
+	tries.clear()
+	var seal := Wire.Seal.of(code.substr(20, 10))
+	if found and Wire.is_free(found[0]): # the way is still open when only the line broke
+		tries.append(Wire.calls(found[1], found[2], seal, found[0]))
+	for way in ways:
+		tries.append(Wire.calls(way.get_slice(":", 0), int(way.get_slice(":", 1)), seal))
+	line = tries[0]
+
+func hangs_up() -> void:
+	line.close()
+	keeps_only(line)
+
+func keeps_only(one: Wire.Line) -> void:
+	for l in tries:
+		if l != one:
+			l.close()
+	tries.clear()
+	if seeker:
+		seeker.close()
+	seeker = null
+
+# Until the host has let this player in. Who picks up first is probably the host, but the address at home may be another computer's here.
+func looks_for_host() -> void:
+	for l in tries:
+		if l != line:
+			l.hears()
+	if greeted >= 0 and (line.is_over() or dialled - greeted > TRY):
+		line.close()
+		tries.erase(line)
+		greeted = -1
+	if greeted < 0:
+		var up := tries.filter(func(l: Wire.Line) -> bool: return l.is_open())
+		if up:
+			line = up[0]
+			line.say(("%s\n%d\n%s" % [secret, me, Host.Version.text()]).to_ascii_buffer())
+			greeted = dialled
+		elif dialled > (1.0 if been else TRY):
+			dial()
+	if (lost if been else sought) > SOON and Meet.Post.at and not ways[0].begins_with("127."):
+		if not seeker:
+			seeker = Meet.Seeker.new(line.seal)
+		var way := seeker.poll()
+		if way:
+			found = way
+			tries.append(Wire.calls(way[1], way[2], line.seal, way[0]))
 
 func is_in() -> bool:
 	return me in here
@@ -152,7 +198,7 @@ func is_due() -> bool:
 func speak(looks: PackedByteArray) -> void:
 	paced = fmod(paced, pace)
 	var events := var_to_bytes(said) if said else PackedByteArray()
-	if line.waits.size() > JAM:
+	if line.waits > Wire.JAM:
 		if not said:
 			return
 		looks = PackedByteArray()
@@ -160,7 +206,7 @@ func speak(looks: PackedByteArray) -> void:
 	out.encode_u32(2, events.size())
 	out.append_array(events)
 	out.append_array(looks)
-	line.say(out)
+	line.say(out, not said.is_empty())
 	said = []
 
 # Collects what has arrived. Call `poll` every frame, also when the game is paused.
@@ -180,13 +226,17 @@ func poll(delta: float) -> void:
 	if refused:
 		return
 	inbox.append_array(line.hears())
-	if line.is_open() and not greeted:
-		greeted = true
-		line.tcp.set_no_delay(true)
-		line.say(("%s%s\n%d\n%s" % [code.substr(20, 10), secret, me, Host.Version.text()]).to_ascii_buffer())
 	if lost > PATIENCE or sought > SEARCH:
-		refused = "broke" if been else "far"
-	elif not inbox and (line.is_over() or line.is_silent() or not is_in() and dialled > TRY): # or the host's last words are still in the inbox
+		refused = "broke" if been else "blocked" if seeker and seeker.answered else "far"
+		hangs_up()
+	elif inbox: # maybe the host's last words
+		return
+	elif line.is_over() and line.why == Host.LEAVES:
+		refused = "gone"
+		hangs_up()
+	elif not is_in():
+		looks_for_host()
+	elif line.is_over() or line.is_silent():
 		hang_on()
 
 # The next message: [the sender's number, how often the sender started again, what happened, how things look]. From -1: look at `news`.
@@ -209,29 +259,30 @@ func next() -> Array:
 static func is_event(event: Variant) -> bool:
 	return event is Array and event.size() == 2 and event[0] is String and event[1] is Array
 
+# The line broke, so this game looks for the host again.
 func hang_on() -> void:
-	if been and lost < 0:
-		lost = 0.0
-		company = here.size() > 1
-		here.clear()
-		said.clear()
-		news.append(["lost", me])
-	if dialled > 0.3 + maxf(lost, 0) / 3:
-		dial()
+	lost = 0.0
+	company = here.size() > 1
+	here.clear()
+	said.clear()
+	news.append(["lost", me])
+	line.close()
+	dial()
 
 # What the room says. Another person's computer may be the host's.
 func hear(message: Variant) -> void:
 	if not message is Dictionary:
 		return
 	var places := range(Host.MOST)
-	if message.has("full") or message.has("old") or message.has("gone"):
-		refused = "full" if message.has("full") else "old" if message.has("old") else "gone"
+	if message.has("full") or message.has("old"):
+		refused = "full" if message.has("full") else "old"
 		host_has = str(message.get("old")).left(40)
-		line.close()
+		hangs_up()
 	elif message.get("you") in places and message.get("here") is Dictionary:
 		me = message.you
 		been = true
 		lost = -1.0
+		keeps_only(line)
 		here.clear()
 		quiet.clear()
 		for id: Variant in message.here:

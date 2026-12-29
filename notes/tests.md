@@ -95,6 +95,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
 | `flown` | `test_coop.gd` | Two players on one rope under the helicopter |
 | `alone`, `hosts` | `test_coop.gd` | Separate games through a slow line see the same. Strangers, too many players, another version, nonsense, a host who leaves |
+| `routers` | `routers.sh`, `routers.gd` | Two games find each other through friendly and strict routers ([meeting](meeting.md)) |
 
 ## Files
 

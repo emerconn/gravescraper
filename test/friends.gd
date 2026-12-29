@@ -2,7 +2,8 @@ extends Node
 # Plays the real app like a player with a mouse and a keyboard, for test/friends.mjs, which builds a copy of the game with this script inside. One app hosts and
 # the other apps join, all with a click on the button in the grave: the crash of 0.2.0 was in what came right after that click, and only in a release app.
 #   Gravescraper -- --friends=host [--guests=3] [--hunters=2] [--reach=1.2.3.4]     presses PLAY WITH FRIENDS and prints the code, walks, and sees the
-#                                                        enemies of so many guests die. `reach`: an address the guests come in by
+#                                                        enemies of so many guests die. `reach`: an address the guests come in by. With --far=1 no address in
+#                                                        the code is right, so the guests can only come through the meeting point
 #   Gravescraper -- --friends=guest --code=grave-...     presses JOIN WITH A COPIED CODE, sees the host move, and shoots an enemy until the enemy is dead.
 #                                                        With --looks=1 the guest doesn't shoot: one picture a second is too little for aiming
 # Each line of the script begins with FRIENDS, and FINE means that all went well.
@@ -69,7 +70,12 @@ func hosts() -> String:
 		return "no button to host with"
 	if not await sees(func(a) -> bool: return a.coop and a.coop.net.is_in() and not Net.Host.us.asks, 30):
 		return "hosting never began"
-	say("CODE " + game().coop.net.invites())
+	if option("far"): # no address in the code leads here, so the guests have to come through the meeting point
+		if not await sees(func(_a) -> bool: return Net.Host.us.desk and Net.Host.us.desk.post.is_open(), 20):
+			return "the meeting point doesn't answer"
+		say("CODE grave-" + Net.writes("192.0.2.1:9", "", Net.Host.us.secret))
+	else:
+		say("CODE " + game().coop.net.invites())
 	enters()
 	way = "forward"
 	var guests := maxi(int(option("guests")), 1)
@@ -102,7 +108,7 @@ func joins() -> String:
 		return "no button to join with"
 	if not await sees(func(a) -> bool: return a.get_instance_id() != alone and a.coop and a.coop.net.is_in() and not a.coop.waiting and a.coop.mates.size() > 0, 240):
 		return "not in the room: " + (game().coop.net.refused if game() and game().coop else "no room")
-	say("is in the room")
+	say("is in the room" + (", through the routers" if game().coop.net.found else ""))
 	enters()
 	var host: Node3D = game().coop.mates.get(game().coop.net.runs_room())
 	if not host:

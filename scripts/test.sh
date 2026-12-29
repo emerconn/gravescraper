@@ -24,6 +24,7 @@ suite() {
 	case $from:$1 in
 	check:notes) node test/check_notes.mjs && node test/check_words.mjs ;;
 	check:unused) game 1024 test/unused.sh ;;
+	check:routers) test/routers.sh ;;
 	coop:*) game 8192 test/coop.sh "$1" ;; # friends play in real time, so friends go before the rest
 	*) game 1024 timeout $LONG "${GODOT:-godot}" --headless --fixed-fps 60 --script "test/test_$from.gd" -- "$1" ;;
 	esac

@@ -8,7 +8,7 @@ A zombie shooter for Mac, Windows and Linux, for one to four players. Fight your
 
 - **With a key:** [emerconn.itch.io/gravescraper](https://emerconn.itch.io/gravescraper). The page is only open to testers for now.
 - **The newest apps:** the newest green run of [Check the game](https://github.com/emerconn/gravescraper/actions/workflows/check.yml?query=branch%3Amain), at the bottom of the page (needs a GitHub account).
-- **With friends:** press Esc, then PLAY WITH FRIENDS, and send the code the game copies. A friend copies the message with the code and presses JOIN WITH A COPIED CODE. Your computer is the host, and there is no server. All players need the same version.
+- **With friends:** press Esc, then PLAY WITH FRIENDS, and send the code the game copies. A friend copies the message with the code and presses JOIN WITH A COPIED CODE. Your computer is the host, and the two games find the way through the routers alone: nobody has to set anything up. Only when both routers are strict (some phone networks and offices) nobody gets in, and the game says so. Then another friend should host, or the host turns on UPnP in the router. All players need the same version.
 
 | Key | What the key does |
 |---|---|

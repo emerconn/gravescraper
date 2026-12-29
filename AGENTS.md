@@ -171,7 +171,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **trials**: things to try, the user's verdicts. `trials` `trial_page`
 - **together**: what friends must see. `coop` `mate`
 - **host**: joining. `net` `host` `door`
-- **meeting**: `meet`
+- **meeting**: `meet` `wire`
 - **tower**: a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`
 
 **Tools**

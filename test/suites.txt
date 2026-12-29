@@ -15,6 +15,6 @@ The way down: waydown:down1 waydown:down2 waydown:down3 waydown:real waydown:tro
 Friends in tides and bells: coop:tides coop:called coop:bells rush:bell coop:bang coop:hoisted
 Friends see the same: coop:shows coop:walls coop:chiefs coop:haunted coop:leftovers coop:unfound
 Friends go down: coop:down coop:heirs coop:fallen coop:owed coop:hangs
-Friends join late: coop:join coop:flown coop:late coop:amid coop:amid2 coop:alone coop:hosts
+Friends join late: coop:join coop:flown coop:late coop:amid coop:amid2 coop:alone coop:hosts check:routers
 Friends fight together: coop:climb coop:fight coop:kinds coop:wings coop:faces
 Friends grab and throw: coop:grip coop:reach coop:lifts coop:over coop:brings coop:raised
