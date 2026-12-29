@@ -773,7 +773,7 @@ func move_weapon(delta: float) -> void:
 		hip = hip.interpolate_with(up, raised)
 		hip.origin.y -= sin(raised * PI) * 0.02
 	else:
-		hip.origin += Vector3(-0.06 if hands.size() == 1 else 0.0, 0.035, 0.05) * raised
+		hip.origin += Vector3((-0.06 if weapon().stats.get("mode") != "draw" else 0.028) if hands.size() == 1 else 0.0, 0.035, 0.05) * raised # past the left side of a bow, or the bow's limb hides whatever the player aims at (the user)
 	if dash > 0: # across your chest, muzzle up and away; a pair just hangs low
 		var away := smoothstep(0, 1, dash)
 		var turn := Vector3(0.3, 0.85, 0.5) if hands.size() == 1 else Vector3(-0.6, 0, 0)
