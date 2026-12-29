@@ -14,7 +14,11 @@ const token = process.env.GH_TOKEN || ask('gh', 'auth', 'token', '--user', owner
 if (token) process.env.GH_TOKEN = token;
 
 const gh = (...words) => new Promise((done, no) => execFile('gh', words, {maxBuffer: 1e9}, (e, out) => e ? no(e) : done(out)));
-const api = async path => JSON.parse(await gh('api', 'repos/{owner}/{repo}/actions/' + path));
+const api = async (path, left = 3) => { // GitHub doesn't know a new run for some seconds, and an error here would take away the branch of try.sh in the middle of the run
+	try { return JSON.parse(await gh('api', 'repos/{owner}/{repo}/actions/' + path)); } catch (e) { if (!left) throw e; }
+	await new Promise(r => setTimeout(r, 3000));
+	return api(path, left - 1);
+};
 const [which = 'main', word] = process.argv.slice(2), wait = word === 'wait';
 const id = which.match(/runs\/(\d+)|^(\d{6,})$/)?.slice(1).find(Boolean) ?? (await api(`workflows/check.yml/runs?per_page=1&branch=${encodeURIComponent(which)}`)).workflow_runs[0]?.id;
 if (!id) { console.log(`There is no run for ${which}.`); process.exit(1); }

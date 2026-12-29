@@ -232,6 +232,10 @@ func climbs(e: Node3D, go: Vector3) -> Vector3:
 func pours_out() -> bool:
 	return not arena.crane.falling.is_empty() and far > CRATES if arena.crane else far > BRUTES
 
+# Whether the floor leans because a corner goes down, and not only because of the weight of the dead: that may last until the end of the fight, and a brute that holds on all the while never comes.
+func drops() -> bool:
+	return not arena.crane or not arena.crane.falling.is_empty() or arena.crane.is_groaning()
+
 # In place of the zombie's own step: whether the zombie slides, or only holds on. Called for every zombie that isn't limp, dying or in a grave.
 func carries(e: Node3D, delta: float) -> bool:
 	if e.boss or e.rising > 0 or e.kind in ["crow", "leech", "floater"] or e.kind == "gargoyle" and e.mood != "ground":
@@ -244,7 +248,7 @@ func carries(e: Node3D, delta: float) -> bool:
 		return e.sliding != Vector3.ZERO
 	if not e.slipping:
 		if far < holds(e):
-			if e.slams and far > CRATES and e.is_on_floor() and e.position.distance_to(arena.player.position) > e.reach_out() + 0.4: # both fists in the floor, and the brute stays there. Not if the player is in reach
+			if e.slams and far > CRATES and drops() and e.is_on_floor() and e.position.distance_to(arena.player.position) > e.reach_out() + 0.4: # both fists in the floor, and the brute stays there. Not if the player is in reach
 				dig_in(e, delta)
 				return true
 			return false
@@ -319,6 +323,8 @@ func slip(e: Node3D, delta: float) -> void:
 					e.fours = true
 					recover(e)
 					return
+		var went: Vector3 = e.get_real_velocity() * Vector3(1, 0, 1) # wedged between two walls the zombie only pushes, and has come as far down as the zombie goes
+		s.v = s.v.limit_length(went.length() + 0.4)
 	if off and e.position.y < e.ground - 0.15 or s.falls and s.t > 0.35 and s.v.length() > 3 and e.is_on_floor():
 		if not e.has_meta("goes") and (off or limp_zombies() < 7):
 			e.set_meta("goes", true)

@@ -40,6 +40,7 @@ In the console: `tip 14`, on any floor under the sky.
 - **From which angle** (list at the top of `lean.gd`): `LOOSE`, `BODIES`, `WALKERS`, `CRATES`, `CRAWLERS`, `RUNNERS`, `BRUTES`. The floor gets slippery for what physics moves (`slick`).
 - **Zombies slide standing up** (`carries` takes over the zombie's step, `slip`) and go limp only at the edge, a few at once (`later`), because thirty sliding ragdolls are more than a frame.
 - **A zombie who has slid all the way down** comes back up on hands and feet (`fours`).
+- **Every enemy has to come again while the floor only leans** (`drops`): the dead may keep the floor leaning until the end of the fight. A brute holds on with both fists only while a corner goes down, and a zombie wedged between two walls has slid as far as possible, however hard the slope pulls (`slip`).
 - **Over the edge** (`pours_out`): only while a corner of the crane's floor is down, or on other floors past `BRUTES` degrees.
 
 ## Holding on

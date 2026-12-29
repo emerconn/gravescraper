@@ -8286,6 +8286,7 @@ func hoist() -> void:
 	await down_the_chains()
 	await and_home()
 	await in_mid_reload()
+	await weighed_down()
 
 # What a machine shoots at a chain (hits_wall in arena.gd): the iron coffin's cannon counts, a stray shot of a drone doesn't.
 func machines_at_chains(a) -> void:
@@ -8883,6 +8884,33 @@ func and_home() -> void:
 	a.go_to_floor(6)
 	await frames(30)
 	check(is_instance_valid(a.mast) and a.mast.number == 7, "the crane waits beside the tower one floor before")
+	a.free()
+
+# The dead keep the floor leaning, without a corner that goes down. An enemy wedged between the railing and the block of a chain stayed there for good, and a brute held on to the
+# floor for as long, so the fight never ended (one run in thirty, 2026-12-29).
+func weighed_down() -> void:
+	var a: Node3D = await new_game()
+	a.tower_seed = 31
+	var p = a.player
+	p.god = true
+	await hang(a)
+	a.crane.leans = [Vector3(1, 0, 1), 14.5]
+	var up: Vector3 = a.cell_center(4, 4) + Vector3.UP * (a.level.position.y + 0.05)
+	p.position = up
+	var wedged = zombie_at(a, "spitter", Vector3(35.5, 0, 32.4))
+	var brute = zombie_at(a, "brute", Vector3(29.0, 0, 28.0))
+	var from: Vector3 = brute.position
+	var steep := 0.0
+	var out := 0.0
+	var walked := 0.0
+	for i in 60 * 24:
+		p.position = up
+		p.velocity = Vector3.ZERO
+		await physics_frame
+		steep = maxf(steep, a.lean.far)
+		out = maxf(out, wedged.position.distance_to(Vector3(35.5, a.level.position.y, 32.4)))
+		walked = maxf(walked, brute.position.distance_to(from))
+	check(steep > 13 and out > 3 and walked > 3, "on a floor that only leans, every enemy comes: out of the corner (%.1f m), and the brute too (%.1f m), at %.1f degrees" % [out, walked, steep])
 	a.free()
 
 func in_mid_reload() -> void:
