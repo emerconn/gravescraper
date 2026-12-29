@@ -1909,7 +1909,7 @@ func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false, on_pur
 	opens = DARKNESS
 	many_below = 0
 	glimmers()
-	arena.get_tree().create_timer(0.9, false).timeout.connect(arena.hud.announce.bind("FLOOR %d\nTHEY REMEMBER YOU" % arena.wave))
+	arena.get_tree().create_timer(0.9, false).timeout.connect(arena.hud.announce.bind("FLOOR %d\nTHE DEAD REMEMBER YOU" % arena.wave))
 
 # How the floor above is, for when the player comes back.
 func writes_down() -> void:

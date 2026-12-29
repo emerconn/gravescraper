@@ -13,6 +13,7 @@ func _initialize() -> void:
 	if "stands" in OS.get_cmdline_user_args():
 		await stands(a)
 	else:
+		await many_shells(a)
 		await clings(a)
 	a.queue_free()
 	await finish()
@@ -163,6 +164,18 @@ func clings(a) -> void:
 	await comes_back(a)
 
 # The blood stains on that wall that the player sees.
+# After hundreds of shots the shells that drop take the places of shells that lie there, too (a script error in long runs, 2026-12-29).
+func many_shells(a) -> void:
+	var brass = a.brass
+	var at: Vector3 = a.player.position + Vector3.UP * 0.8
+	for i in brass.MOST + 40:
+		brass.out("smg", at, Vector3.RIGHT.rotated(Vector3.UP, i), Vector3.ZERO, false)
+	var before: int = brass.lie.size()
+	for i in 6:
+		brass.drops(AABB(at - Vector3(3, 2, 3), Vector3(6, 4, 6)))
+		await physics_frame
+	check(before > brass.MOST * 0.8 and brass.lie.size() > before * 0.9, "the floor under %d shells goes, and the shells drop (%d lie there again)" % [before, brass.lie.size()])
+
 func on_wall(a, c: Vector2i) -> Array:
 	return range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] == c and a.stains.is_here(a.stains.marks[i].origin))
 

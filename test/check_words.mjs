@@ -8,7 +8,7 @@ import {lstatSync, readFileSync} from 'node:fs';
 import {relative, resolve} from 'node:path';
 const words = 'it|its|it.s|it.d|it.ll|itself|they|them|their|theirs|they.re|they.ve|they.d|they.ll|themselves|he|him|his|himself|he.s|he.d|he.ll|she|her|hers|herself|she.s|those|these|whoever|whomever|whom|somebody|someone|somebody.s|someone.s|one.s|ones|that.s'.replaceAll('.', "'");
 const pronoun = RegExp(`(?<![\\w$.%{/\`-])(?:${words})(?![\\w\`(\\[=]|\\.[a-z_])`, 'gi');
-export const pronouns = text => text.replace(/`[^`]*`/g, '`x`').match(pronoun) ?? [];
+export const pronouns = text => text.replace(/`[^`]*`/g, '`x`').replace(/\\n/g, '\n').match(pronoun) ?? [];
 
 // Where a file has text for people: [from, to] of each comment, each sentence in quotes and each line of Markdown.
 export function texts(file, t) {

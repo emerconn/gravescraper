@@ -110,13 +110,16 @@ func out(id: String, at: Vector3, right: Vector3, speed := Vector3.ZERO, audible
 		get_tree().create_timer(lands, false).timeout.connect(clink.bind(cue, contact, arena.wave))
 	return lands if ground else -1.0
 
-# What the shells lie on goes, and the shells drop.
+# What the shells lie on goes, and the shells drop. Each shell keeps the shell's own place in the swarm: once a shell that dropped took the place of another shell
+# in the list, and the game broke on the shell that was gone.
 func drops(thing: AABB) -> void:
+	var next := swarm.next
 	for k: int in lie.keys():
-		if thing.grow(0.2).has_point(lie[k][0]):
-			swarm.mesh.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.DOWN * 1e4))
-			out(lie[k][1], lie[k][0] + Vector3.UP * 0.05, Vector3(randfn(0, 0.3), 0, randfn(0, 0.3)), Vector3.ZERO, false)
-			lie.erase(k)
+		var was: Array = lie[k]
+		if thing.grow(0.2).has_point(was[0]):
+			swarm.next = k
+			out(was[1], was[0] + Vector3.UP * 0.05, Vector3(randfn(0, 0.3), 0, randfn(0, 0.3)), Vector3.ZERO, false)
+	swarm.next = next
 
 func clink(cue: String, at: Vector3, floor_number: int) -> void:
 	if arena.wave != floor_number or arena.over or not is_inside_tree():
