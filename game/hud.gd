@@ -375,7 +375,7 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 	if not arena.loaded: # drawn once before anyone looks, or the first blood and the first heartbeat take a whole frame
 		eyes.show_state(0.01, 0.01)
 		eyes.dab() # and what dries the blood
-	var hidden: bool = bare or p.suit != null or paused or arena.over or away
+	var hidden: bool = bare or p.suit != null or paused or arena.over or away or is_quiet()
 	var heart := see("heart", not hidden and (share < 0.7 or hurt_for < 4 or dread > 0.3 or p.down), delta)
 	var ribs := see("ribs", not hidden and p.stamina < 0.98, delta)
 	chest.position = Vector2(104, ink.size.y - 92)
@@ -591,8 +591,12 @@ func key(at: Vector2, what: String, size := 17) -> float:
 	text(at + Vector2(width / 2, high - 6), what, size, WRITING, 0, plain, 0)
 	return width
 
+# Nothing to read while the helicopter brings the player to the roof.
+func is_quiet() -> bool:
+	return arena.arrival != null and arena.arrival.hides_display()
+
 func paint_glass() -> void:
-	if not arena or arena.over or paused or grave and grave.eye.current:
+	if not arena or arena.over or paused or grave and grave.eye.current or is_quiet():
 		return
 	ink = glass
 	signs.moving.clear()
@@ -613,7 +617,7 @@ func paint() -> void:
 	if paused:
 		if arena.wave > 0:
 			paint_build()
-	elif not grave or not grave.eye.current:
+	elif (not grave or not grave.eye.current) and not is_quiet():
 		if arena.player.suit:
 			paint_levers()
 		elif not bare:

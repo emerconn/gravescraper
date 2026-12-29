@@ -1,0 +1,846 @@
+extends Node3D
+# How a run begins (issue 51; the user's scene). The player lies in the grave. A helicopter comes flying between the buildings, roars over the grave and lets a
+# rope down. The player grabs the rope, is pulled out past the zombies at the edge, and hangs under the helicopter around a skyscraper and up the tower. Over
+# the roof the player lets go. The helicopter turns the open door to the player, a soldier tosses the starting pistol, the player catches and inspects
+# the pistol, the soldier salutes, and the helicopter weaves away between the buildings while the first floor begins.
+# The way is a list of places and times (`keys`), worked out from the city, so with friends every machine flies the same way and only has to know when the
+# scene began. The scene is a node that frees everything the scene needed: nothing is left once the helicopter is out of sight.
+
+const Arena := preload("res://game/arena.gd")
+const Armory := preload("res://game/armory.gd")
+const Copter := preload("res://game/copter.gd")
+const City := preload("res://game/city.gd")
+const Guns := preload("res://game/guns.gd")
+
+# Seconds of the scene
+const OVER := 5.7 # the helicopter is right above the grave
+const DROPS := 6.9 # the rope comes down
+const GRABS := 8.0 # the first player has the rope
+const LIFTS := 8.5 # and the rope pulls
+const ROOF := 23.4 # the helicopter stands still over the roof
+const OFF := 26.0 # a player who still hangs there lets go
+const SIDE := 27.7 # the helicopter shows the open door
+const THROWS := 28.2 # the soldier begins to toss the first pistol
+const LEAVES_HAND := 0.45 # and that long after, the pistol flies
+const FLIES := 0.62
+const NEXT := 0.5 # and the next player's pistol so much later
+const SALUTES := 30.7
+const LEAVES := 31.8 # the helicopter goes, and the first floor begins
+const GONE := 43.0
+
+const ROPE := 11.0 # metres from the helicopter to the first player's hands
+const APART := 2.2 # and from one player to the next
+const TAIL := 2.6 # that hang down under the last player
+const STEPS := 40 # pieces of the rope
+const SWAY := 0.42 # share of the helicopter's turns that the rope feels, or the player would fly into the buildings
+const HANGS := [Vector3(0.04, -0.27, 0.33), Vector3(0.12, 0.1, 0.38)] # the player's eyes, seen from the upper hand on the rope: with long arms as the rope pulls, and then with the rope at the chest, or the player's own arms would hide the city
+const HIPS := Vector3(0, -0.68, 0.17)
+const FEET := 1.7 # metres over the roof that the player's boots hang
+const WIDE := 6.2 # the helicopter with the rotor, from the middle
+const CELL := 18.0
+const HOLDS := 0.45 # seconds the key is held to skip the scene
+const NEARBY := 95.0 # metres from the grave: any further and nobody sees the grave any more
+# The pistol while the player turns the pistol over: [seconds, where the eyes see the pistol, how the pistol is turned]
+const TURNS := [[0.0, Vector3(-0.1, 0.0, -0.5), Vector3(0.5, 0.9, 1.2)], [0.22, Vector3(0.02, -0.14, -0.42), Vector3(0.3, 0.5, 0.5)], [0.5, Vector3(0.0, -0.075, -0.36), Vector3(0.12, 1.2, 0.12)], [0.95, Vector3(0.01, -0.07, -0.35), Vector3(0.2, 1.35, 0.2)],
+	[1.35, Vector3(0.09, -0.08, -0.36), Vector3(0.3, -0.95, -0.35)], [1.75, Vector3(0.08, -0.075, -0.36), Vector3(0.22, -1.1, -0.5)], [2.1, Vector3(0.12, -0.13, -0.38), Vector3(0.35, 0.25, 0.25)], [2.5, Vector3(0.2, -0.17, -0.42), Vector3.ZERO]]
+const RACKS := 2.0
+
+static var seen := false # once in a sitting is enough: after a death the player flies up at once, as ever
+
+var arena: Node3D
+var me: CharacterBody3D
+var t := 0.0
+var stage := "" # of the player at this machine. "": not in the scene. "lies": in the grave. "hangs": on the rope. "waits": on the roof, without a gun. "looks": at the pistol. "over"
+var keys: Array[Array] = [] # the way of the helicopter: [when, where, whether the helicopter stands still there]
+var near := {} # the buildings close to each cell, while the way is worked out
+var spot := Vector3.ZERO # where the player lands
+var out := Vector3.BACK # from there to the edge of the roof
+var middle := Vector3.ZERO # of the tower, on the street
+var look: Copter
+var lean := Vector3.ZERO
+var heading := PI
+var speed := Vector3.ZERO
+var was := Transform3D() # the helicopter a step ago
+var now := Transform3D()
+var swing := Vector2.ZERO # how far the rope hangs out to the side, x and z
+var swings := Vector2.ZERO
+var swing_was := Vector2.ZERO
+var rope: MultiMeshInstance3D
+var order: Array = [] # who hangs on the rope, from the top
+var grabs: Array[float] = [] # and when each player has the rope
+var lies := Transform3D() # the player's eyes in the grave
+var eyes := Vector3.ZERO
+var eyes_was := Vector3.ZERO
+var hands_in := [0.0, 0.0] # how far each hand has come up to the rope, right and left
+var idle := 9.0 # seconds since the player moved the mouse
+var held := 0.0 # and how long the player has held the key that skips the scene
+var pressed := true # the key was down before the scene began
+var tossed := {} # who: the pistol on the way to that player
+var caught := 9.0 # seconds since the player has the pistol
+var dust := 0.0
+var legs := [Vector3.ZERO, Vector3.ZERO]
+var hint: Control
+var said := {} # sounds that have been played
+
+func _init(from: Node3D) -> void:
+	arena = from
+	me = from.player
+	name = "arrival"
+	process_priority = -2 # before the player, who hangs on the helicopter
+	process_physics_priority = -2
+
+func _ready() -> void:
+	middle = arena.city.middle * Vector3(1, 0, 1) + Vector3.UP * City.STREET
+	finds_spot()
+	plans()
+	look = Copter.new()
+	add_child(look)
+	rope = Arena.drawn(Arena.box_copies(STEPS), Arena.coat)
+	rope.top_level = true
+	rope.custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
+	rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in STEPS:
+		rope.multimesh.set_instance_color(i, Color("d9c084") if i % 4 else Color("6b2a1c"))
+	add_child(rope)
+	hint = Control.new()
+	hint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.draw.connect(paint)
+	arena.hud.add_child(hint)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	steer(0.0)
+	was = now
+
+func _exit_tree() -> void:
+	if is_instance_valid(hint):
+		hint.queue_free()
+	if arena.arrival == self:
+		arena.arrival = null
+
+# --- Who is in the scene ---
+
+# The player leaves the menu. False if the scene is too far on already: then the player just appears on the roof (a friend who comes late).
+func joins() -> bool:
+	if stage: # back from the menu
+		if carries() and eyes.distance_to(grave_at()) < NEARBY:
+			arena.hud.grave.sets_stage()
+		return true
+	if t > DROPS:
+		return false
+	seen = true
+	arena.hud.lie_down() # without the menu there's no grave yet
+	stage = "lies"
+	var grave: Node3D = arena.hud.grave
+	grave.sets_stage()
+	lies = grave.global_transform * Transform3D(Basis.from_euler(Vector3(grave.UP, 0, 0)), grave.EYE)
+	me.weapon().away = true
+	me.loadout.equip(me.slot)
+	me.rotation.y = lies.basis.get_euler().y
+	me.camera.rotation = Vector3(grave.UP, 0, 0)
+	me.camera.position = Vector3.ZERO
+	me.camera.current = true
+	me.camera.fov = grave.FOV
+	me.fall.lids = 0.0 # the player blinks, because down in the menu the light is another
+	eyes = lies.origin
+	eyes_was = eyes
+	me.position = eyes - Vector3.UP * me.EYES
+	for side: int in [1, -1]:
+		var h := Node3D.new()
+		Armory.shape(h, "fist", side, Vector2(0.018, 0))
+		h.position = Vector3(side * 0.3, -0.8, -0.3)
+		me.camera.add_child(h)
+		me.grabbing.append(h)
+	Arena.show_in_the_dark(me.camera)
+	return true
+
+# Whether the scene moves the player at this machine.
+func carries() -> bool:
+	return stage in ["lies", "hangs"]
+
+func hides_display() -> bool:
+	return stage in ["lies", "hangs", "waits"]
+
+# Whether the first floor still has to wait.
+func holds() -> bool:
+	return t < LEAVES and (stage not in ["", "over"] or arena.coop and arena.coop.mates.values().any(rides))
+
+func alone() -> bool:
+	return not arena.coop or arena.coop.mates.is_empty()
+
+# Whether that friend hangs on the rope or lies in the grave, and doesn't stand on the roof yet. On the way up the friend passes the height of the roof as well.
+func rides(mate: Node3D) -> bool:
+	if mate.away or not mate.track:
+		return false
+	var off: Vector3 = mate.track[-1][1] - spot
+	return absf(off.y) > 0.6 or t > LIFTS and t < ROOF - 1 and Vector2(off.x, off.z).length() > 16
+
+# The player is on another floor all of a sudden (settle_in in arena.gd).
+func ends() -> void:
+	if carries():
+		frees_hands()
+		me.fall.lids = 1.0
+	if stage not in ["", "over"]:
+		arms()
+	stage = "over"
+	queue_free()
+	arena.arrival = null
+
+# Straight to the roof, with the pistol.
+func skip() -> void:
+	if stage in ["", "over"]:
+		return
+	if carries():
+		frees_hands()
+		me.position = spot + Vector3.UP * 0.05
+		me.velocity = Vector3.ZERO
+		me.rotation.y = atan2(-out.x, -out.z)
+		me.camera.rotation = Vector3(0.1, 0, 0)
+		me.fall.lids = 0.0
+	arms()
+	me.drawn = 0.0
+	caught = 9.0
+	stage = "over"
+	if alone(): # and the player still sees the helicopter leave
+		t = maxf(t, LEAVES)
+		steer(0.0)
+		was = now
+		arena.timer = minf(arena.timer, 1.5)
+
+# --- The way ---
+
+# Metres from the middle of the tower, and up from the street. flip: the same way on the other side.
+func there(x: float, y: float, z: float, flip: float) -> Vector3:
+	return middle + Vector3(x * flip, y, z)
+
+# In front of the tower lies the player's own block, wide open. Between any two blocks there is a street of 14 metres or more, and 37 around the tower (city.gd).
+func plans() -> void:
+	sorts_city()
+	for part: Callable in [comes, climbs, goes]:
+		var best := -INF
+		var ways: Array[Array] = []
+		for flip: float in [1.0, -1.0]:
+			for higher: float in [0.0, 12.0, 24.0, 36.0, 50.0]:
+				var one: Array[Array] = part.call(flip, higher)
+				var room := clear(one) - higher * 0.02
+				if room > best:
+					best = room
+					ways = one
+		keys.append_array(ways)
+	near.clear()
+
+func over_grave() -> Vector3:
+	return middle + Vector3(0, 0.95 + ROPE - Copter.HOOK.y, -City.GRAVE - 0.2)
+
+# From behind the tower to the grave, over the player's head and back.
+func comes(flip: float, higher: float) -> Array[Array]:
+	var grave := middle + Vector3(0, 0, -City.GRAVE)
+	return [[0.0, there(-74, 150 + higher, 102, flip)], [1.3, there(-12, 146 + higher, 104, flip)], [2.3, there(36, 138 + higher, 90, flip)], [3.2, there(43, 120 + higher * 0.6, 48, flip)], [4.1, there(38, 94 + higher * 0.2, 0, flip)], [5.0, there(18, 54, -52, flip)],
+		[OVER, grave + Vector3(flip, 20, 0)], [6.3, grave + Vector3(-7 * flip, 18, -3)], [7.3, over_grave(), true]]
+
+# Around the block beside the tower, then up along the tower and over the roof.
+func climbs(flip: float, higher: float) -> Array[Array]:
+	var over := over_grave()
+	var hover: Vector3 = spot + Vector3.UP * (FEET + me.EYES - HANGS[1].y + ROPE - Copter.HOOK.y) + out * HANGS[1].z + out.cross(Vector3.UP) * -HANGS[1].x
+	var last := there(8, 131 + higher * 0.3, 43, flip)
+	return [[LIFTS, over, true], [9.9, over + Vector3(-1 * flip, 7, 2)], [11.2, there(-10, 32 + higher * 0.5, -82, flip)], [12.5, there(-35, 43 + higher, -56, flip)], [13.7, there(-67, 54 + higher, -40, flip)], [14.7, there(-93, 65 + higher, -35, flip)],
+		[15.5, there(-103, 73 + higher, -17, flip)], [16.4, there(-103, 82 + higher, 12, flip)], [17.2, there(-95, 91 + higher, 34, flip)], [18.1, there(-66, 101 + higher * 0.8, 42, flip)], [19.2, there(-30, 116 + higher * 0.5, 44, flip)], [20.3, last],
+		[21.9, hover + (last - hover) * Vector3(1, 0, 1) * 0.35 + Vector3.UP * 5], [ROOF, hover, true]]
+
+# Behind the last street in sight.
+func goes(aside: float, higher: float) -> Array[Array]:
+	var hover: Vector3 = keys[-1][1]
+	var by_edge := out.cross(Vector3.UP) * aside
+	var side := spot + out * 4.75 + Vector3.UP * (1.75 - Copter.SILL)
+	var beside := func(away: float, across: float, up: float) -> Vector3:
+		return (middle + out * away + by_edge * across) * Vector3(1, 0, 1) + Vector3.UP * (side.y + up)
+	var far := (side - middle).dot(out)
+	var aside_by := (side - middle).dot(by_edge)
+	return [[OFF, hover, true], [26.9, side + Vector3.UP * 8 + out * 1.5], [SIDE, side, true], [LEAVES, side, true], [33.0, side + out * 9 + Vector3.UP * 5 + by_edge * 3], [34.2, beside.call(maxf(far + 24, 46), lerpf(aside_by, 38, 0.6), 13 + higher * 0.6)],
+		[35.6, beside.call(80, 38, 9 + higher)], [36.7, beside.call(102, 52, 6 + higher)], [37.9, beside.call(105, 88, 4 + higher)], [39.0, beside.call(128, 103, 3 + higher)], [40.6, beside.call(190, 103, 4 + higher)], [GONE, beside.call(300, 103, 8 + higher)]]
+
+# How much room the helicopter has on that way, and the players under the helicopter, at the narrowest place. Less than 0 in a wall.
+func clear(way: Array[Array]) -> float:
+	var least := 9.0
+	var from: float = way[0][0]
+	var until: float = way[-1][0]
+	for i in int((until - from) * 5) + 1:
+		var when := from + i * 0.2
+		var at := along(way, when)
+		var hangs := when > LIFTS + 1 and when < ROOF
+		for b: Array in near.get(Vector2i(floori(at.x / CELL), floori(at.z / CELL)), []):
+			var half: Vector3 = b[0] / 2
+			var off: Vector3 = (at - b[1]).rotated(Vector3.UP, -b[2]).abs() - half
+			var far := Vector2(maxf(off.x, 0), maxf(off.z, 0)).length()
+			if off.y < 3:
+				least = minf(least, far - WIDE)
+			if hangs and off.y < 14.5:
+				least = minf(least, far - 5.5)
+	return least
+
+# Which boxes of the city are close to each cell, high enough to be in the way.
+func sorts_city() -> void:
+	near.clear()
+	for b: Array in arena.city.list:
+		var at: Vector3 = b[1]
+		if (Vector2(at.x, at.z) - Vector2(middle.x, middle.z)).length() > 370 or at.y + b[0].y / 2 < City.STREET + 40:
+			continue
+		var reach: float = maxf(b[0].x, b[0].z) / 2 * (1.0 if b[2] == 0 else 1.2) + 14
+		for x in range(floori((at.x - reach) / CELL), floori((at.x + reach) / CELL) + 1):
+			for z in range(floori((at.z - reach) / CELL), floori((at.z + reach) / CELL) + 1):
+				near.get_or_add(Vector2i(x, z), []).append(b)
+
+# Where a way is at that moment: a smooth line through all the places.
+static func along(way: Array[Array], when: float) -> Vector3:
+	if when <= way[0][0]:
+		return way[0][1]
+	for i in range(1, way.size()):
+		if when <= way[i][0]:
+			var long: float = way[i][0] - way[i - 1][0]
+			var a: Vector3 = way[i - 1][1]
+			var b: Vector3 = way[i][1]
+			return a.bezier_interpolate(a + slope(way, i - 1) * long / 3, b - slope(way, i) * long / 3, b, (when - way[i - 1][0]) / long)
+	return way[-1][1]
+
+static func slope(way: Array[Array], i: int) -> Vector3:
+	if way[i].size() > 2:
+		return Vector3.ZERO
+	var a: Array = way[maxi(i - 1, 0)]
+	var b: Array = way[mini(i + 1, way.size() - 1)]
+	return (b[1] - a[1]) / (b[0] - a[0])
+
+# A place to land three metres from the edge, with room around the place and nothing but air behind the edge.
+func finds_spot() -> void:
+	var map: Dictionary = arena.map
+	var ground: float = arena.floor_y(1)
+	spot = me.position
+	var best := -INF
+	for at: Vector2i in map:
+		if map[at] != ".":
+			continue
+		for d: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			var aside := Vector2i(d.y, d.x)
+			if range(1, 6).any(func(k: int) -> bool: return range(-2, 3).any(func(j: int) -> bool: return map.get(at + d * k + aside * j, " ") != " ")):
+				continue
+			if [at - d, at - d * 2, at - d + aside, at - d - aside, at + aside, at - aside].any(func(c: Vector2i) -> bool: return map.get(c, " ") != "."):
+				continue
+			var good := 0.0
+			for x in range(-3, 4):
+				for y in range(-3, 4):
+					good += float(map.get(at - d + Vector2i(x, y), " ") == ".") * 0.2
+			var away := Vector3(d.x, 0, d.y)
+			var lands: Vector3 = arena.cell_center(at.x - d.x, at.y - d.y) * Vector3(1, 0, 1) + Vector3.UP * ground
+			if absf(arena.builder.post_by(lands + away * 3 + Vector3.UP, away)) < 2.5: # a lamp post would stand before the open door
+				good -= 4
+			good -= (lands - me.position).length() * 0.02
+			if good > best:
+				best = good
+				spot = lands
+				out = away
+
+# --- Every step ---
+
+func _physics_process(delta: float) -> void:
+	t += delta
+	caught += delta
+	if t > GONE:
+		queue_free()
+		return
+	steer(delta)
+	sounds()
+	if t >= DROPS and order.is_empty():
+		lines_up()
+	hang(delta)
+	winds(delta)
+	toss()
+	match stage:
+		"hangs":
+			if t > ROOF - 0.4 and (t > OFF or ["use", "jump", "dodge", "shoot"].any(func(key: String) -> bool: return Input.is_action_just_pressed(key))):
+				lets_go()
+		"waits":
+			turns_eyes(delta)
+			reaches()
+		"looks":
+			if caught > TURNS[-1][0]:
+				stage = "over"
+	if t > LEAVES and stage == "waits": # nobody goes without a pistol
+		arms()
+		stage = "over"
+	holds_key(delta)
+
+func once(what: String, when: float) -> bool:
+	if t < when or said.has(what):
+		return false
+	said[what] = true
+	return t < when + 0.5 # not after a skip
+
+func holds_key(delta: float) -> void:
+	var is_down := Input.is_action_pressed("jump") and stage not in ["", "over"]
+	pressed = pressed and is_down
+	held = held + delta if is_down and not pressed else 0.0
+	if held > HOLDS:
+		skip()
+
+# Where the helicopter is, and how the helicopter leans into each turn.
+func steer(delta: float) -> void:
+	was = now
+	var h := 0.12
+	var at := along(keys, t)
+	speed = (along(keys, t + h) - along(keys, t - h)) / (2 * h)
+	var push := (along(keys, t + h) + along(keys, t - h) - at * 2) / (h * h)
+	lean = lean.lerp(push.limit_length(17), 1 - exp(-delta * 5))
+	var flat := Vector2(speed.x, speed.z).length()
+	var want := heading
+	if t > OFF + 0.1 and t < LEAVES + 0.4: # the right side to the player
+		want = atan2(-out.z, out.x)
+	elif flat > 4:
+		want = atan2(-speed.x, -speed.z)
+	heading = lerp_angle(heading, want, 1 - exp(-delta * (3.4 if t < LEAVES else 2.2))) if delta > 0 else want
+	var up := (Vector3.UP * 11 + lean * Vector3(1, 0.2, 1)).normalized()
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
+	var x := ahead.cross(up).normalized()
+	var turn := Basis(x, up, x.cross(up)) * Basis(Vector3.RIGHT, -0.2 * smoothstep(5, 35, flat))
+	var floats := Vector3(sin(t * 1.3), sin(t * 1.9 + 1) * 0.7, sin(t * 1.1 + 2)) * 0.16
+	now = Transform3D(turn, at + floats * smoothstep(12, 2, flat))
+	if delta <= 0:
+		was = now
+	look.turn_blades(delta)
+	transform = now
+	var to: Vector3 = grave_at() if t > OVER - 1.6 and t < LIFTS + 2 else at + speed.normalized() * 40 + Vector3.DOWN * 14
+	if t > ROOF - 1.5 and t < OFF + 0.6:
+		to = spot
+	look.beam.visible = t < OFF + 0.6 or t > LEAVES + 1.2
+	look.beam.look_at(to, Vector3.UP if absf((to - look.beam.global_position).normalized().y) < 0.98 else Vector3.BACK)
+	pose_soldier()
+
+func grave_at() -> Vector3:
+	return middle + Vector3(0, 0.5, -City.GRAVE)
+
+func pose_soldier() -> void:
+	var throws := -1.0
+	for i in maxi(order.size(), 1):
+		var since := t - THROWS - i * NEXT
+		if since > 0 and since < 0.95:
+			throws = since / 0.95
+	look.pose(t, throws, smoothstep(SALUTES, SALUTES + 0.3, t) * (1 - smoothstep(LEAVES + 1.6, LEAVES + 2.0, t)), me.camera.global_position)
+
+# --- The rope ---
+
+# The players hang one below the other, in the order the room gave everybody a number, and each player leaves the grave when the player's part of the rope does.
+func lines_up() -> void:
+	order = [0]
+	if arena.coop:
+		order = [arena.coop.net.me] + arena.coop.mates.keys()
+		order.sort()
+	grabs.clear()
+	for i in order.size():
+		var when := LIFTS
+		while i and when < ROOF and along(keys, when).y < along(keys, LIFTS).y + i * APART:
+			when += 0.05
+		grabs.append(when - LIFTS + GRABS)
+
+func mine() -> int:
+	return maxi(order.find(arena.coop.net.me) if arena.coop else 0, 0)
+
+func hang(delta: float) -> void:
+	swing_was = swing
+	if t > LIFTS and t < OFF + 1.5:
+		var push := lean * SWAY + speed * 0.05
+		swings += (-swing * 11.0 - Vector2(push.x, push.z) - swings * lerpf(1.1, 4.0, smoothstep(ROOF - 2.5, ROOF - 0.5, t)) * ROPE) / ROPE * delta
+		swing = (swing + swings * delta).limit_length(0.62)
+	else:
+		swing *= exp(-delta * 3)
+	if stage == "":
+		return
+	eyes_was = eyes
+	if carries() and order and stage == "lies" and t > grabs[mine()] + LIFTS - GRABS:
+		stage = "hangs"
+
+func hook(u: float) -> Vector3:
+	return was.interpolate_with(now, u) * Copter.HOOK
+
+func down(u: float) -> Vector3:
+	var s := swing_was.lerp(swing, u)
+	return Vector3(s.x, -sqrt(1 - s.length_squared()), s.y)
+
+# Where on the rope that player's upper hand is.
+func hold(i: int, u: float) -> Vector3:
+	return hook(u) + down(u) * (ROPE + i * APART)
+
+func length() -> float:
+	return (ROPE + (maxi(order.size(), 1) - 1) * APART + TAIL) * minf(smoothstep(DROPS - 0.1, DROPS + 0.75, t), 1 - smoothstep(OFF + 0.4, OFF + 1.6, t))
+
+func show_rope(u: float) -> void:
+	var long := length()
+	rope.visible = long > 0.2
+	if not rope.visible:
+		return
+	var top := hook(u)
+	var way := down(u)
+	var taut := ROPE + (maxi(order.size(), 1) - 1) * APART if t > LIFTS else long
+	var ground := grave_at().y - 0.44
+	var before := top
+	var points: Array[Vector3] = []
+	for i in STEPS + 1:
+		var far := long * i / STEPS
+		var at := top + way * far
+		var loose := maxf(far - taut, 0) # under the last player the rope whips about
+		at += (Vector3(sin(t * 7 - loose * 2.2), 0, cos(t * 5.3 - loose * 2.6)) * 0.16 * loose - speed * 0.012 * loose * loose) if t > LIFTS else Vector3(sin(t * 6 + far * 0.7), 0, cos(t * 5 + far * 0.8)) * 0.05 * sin(PI * i / STEPS)
+		if at.y < ground and t < LIFTS + 2: # what's too long lies in coils in the grave
+			var coil := ground - at.y
+			at = Vector3(top.x + sin(coil * 4.1) * 0.24 - 0.05, ground + coil * 0.03, top.z + 0.25 + cos(coil * 4.1) * 0.24)
+		points.append(at)
+	for i in STEPS:
+		before = points[i]
+		var piece := points[i + 1] - before
+		var far := maxf(piece.length(), 0.01)
+		var turn := Basis(Quaternion(Vector3.UP, piece / far)) if piece.normalized().y > -0.999 else Basis(Vector3.RIGHT, PI)
+		rope.multimesh.set_instance_transform(i, Transform3D(turn.scaled_local(Vector3(0.028, far * 1.08, 0.028)), before + piece / 2))
+
+# --- The player on the rope ---
+
+# The player's eyes, wherever the player looks: the player turns around the rope, and the rope stays before the player.
+func sees_from(u: float) -> Vector3:
+	var i := mine()
+	var up := -down(u)
+	var back := me.basis.z
+	back = (back - up * back.dot(up)).normalized()
+	if not order:
+		return lies.origin
+	var pulls: float = grabs[i] + LIFTS - GRABS
+	var hangs := hold(i, u) + Basis(up.cross(back), up, back) * HANGS[0].lerp(HANGS[1], smoothstep(pulls + 1.3, pulls + 2.7, t))
+	return lies.origin.lerp(hangs, smoothstep(pulls - 0.1, pulls + 0.75, t))
+
+# Sixty times a second, instead of everything else the player does.
+func drive(delta: float) -> void:
+	eyes = sees_from(1.0)
+	me.velocity = Vector3.ZERO
+	me.velocity_was = Vector3.ZERO
+	me.position = eyes - Vector3.UP * me.EYES
+	me.in_air = 0.0
+	me.fall.lids = move_toward(me.fall.lids, 1.0, delta / 0.7)
+	turns_eyes(delta)
+	me.shake = move_toward(me.shake, 0, delta * 3.5)
+	var much: float = (me.shake * me.shake * 0.07 + 0.0016 * smoothstep(20, 5, now.origin.distance_to(eyes))) * arena.hud.movement.value
+	me.camera.h_offset = randf_range(-1, 1) * much
+	me.camera.v_offset = randf_range(-1, 1) * much
+	me.camera.fov = lerpf(me.camera.fov, me.FOV + 6 * smoothstep(10, 30, speed.length()) * float(stage == "hangs"), 1 - exp(-delta * 1.5))
+	var starts: float = grabs[mine()] if order else GRABS
+	for i in 2:
+		var before: float = hands_in[i]
+		hands_in[i] = clampf((t - starts + 0.6 - i * 0.35) / 0.5, 0, 1)
+		if before < 1 and hands_in[i] >= 1:
+			arena.play("glove", null, 0.9 + i * 0.12, 3)
+			me.neck.speed.x += 0.5
+	me.limbs.step(delta)
+	me.shown = [me.position, me.head.position, me.head.rotation, me.gun.transform]
+	me.shown_was = me.shown
+
+# Before each frame.
+func show_at(u: float, delta: float) -> void:
+	var movement: float = arena.hud.movement.value
+	me.carry.step(Vector3.ZERO, minf(delta, 0.05))
+	me.neck.step(Vector3.ZERO, minf(delta, 0.05))
+	var from := sees_from(u)
+	var s := swing_was.lerp(swing, u)
+	var side := me.basis.inverse() * Vector3(s.x, 0, s.y)
+	me.head.position = me.basis.inverse() * (from - me.position)
+	me.head.rotation = (Vector3(side.z * 0.12, 0, side.x * 0.35) * float(stage == "hangs") + me.carry.at + me.neck.at) * movement
+	var up := -down(u)
+	var eye: Transform3D = me.camera.global_transform
+	for i in 2:
+		var hand: Node3D = me.grabbing[i]
+		var side_way := 1.0 - i * 2
+		var on_rope := Transform3D(Basis(up.cross(me.basis.z).normalized(), up, me.basis.z).orthonormalized(), hold(mine(), u) + up * (0.02 - 0.17 * i))
+		var gripping := eye.affine_inverse() * on_rope
+		var rest := Transform3D(Basis.from_euler(Vector3(0.6, side_way * 0.3, 0)), Vector3(side_way * 0.26, -0.75, -0.3))
+		hand.transform = rest.interpolate_with(gripping, smoothstep(0, 1, hands_in[i]))
+	me.limbs.show_at(from - Vector3.UP * me.EYES, u)
+
+# Where the player's hips and boots hang (limbs.gd).
+func hips() -> Vector3:
+	return me.camera.global_position + Basis(Vector3.UP, me.limbs.facing) * HIPS
+
+func dangle(feet: Array[Dictionary], delta: float) -> void:
+	for n: Node3D in [me.limbs.hips] + me.limbs.legs[0] + me.limbs.legs[1]:
+		n.visible = stage == "hangs"
+	me.limbs.facing_was = me.limbs.facing
+	me.limbs.facing = lerp_angle(me.limbs.facing, me.rotation.y, 1 - exp(-delta * 6))
+	var turn := Basis(Vector3.UP, me.limbs.facing)
+	var push := -(lean * 0.012 + speed * 0.007).limit_length(0.34)
+	for i in 2:
+		var f := feet[i]
+		var one := 1.0 - i * 2
+		legs[i] = legs[i].lerp(push + Vector3(sin(t * 1.9 + i * 2.1), 0, cos(t * 1.6 + i * 1.7)) * 0.05, 1 - exp(-delta * (5 - i)))
+		f.was = f.at
+		f.at = eyes + turn * (HIPS + Vector3(one * 0.1, -0.82 + 0.04 * i, -0.1 + 0.16 * i)) + legs[i]
+		if (f.was - f.at).length() > 3:
+			f.was = f.at
+		f.down = false
+		f.t = 1.0
+		f.from = f.at - me.position
+		f.tip = -0.6 + sin(t * 2.3 + i) * 0.1
+		f.yaw = me.limbs.facing - one * 0.12
+
+# As long as the player doesn't move the mouse, the player's eyes go where there's most to see. The mouse always wins.
+func turns_eyes(delta: float) -> void:
+	idle = idle + delta if me.turned.length() < 0.002 else 0.0
+	if carries():
+		me.turned = Vector2.ZERO
+	var to: Vector3
+	var fast := 1.3
+	if stage == "waits":
+		to = now * Vector3(1.2, 0.4, 0)
+		fast = 3.0
+	elif stage == "lies":
+		to = grave_at() + Vector3(0, 6.5, 4.0) # up at the rope
+		if t < OVER - 0.4 and t > 0.8: # and first after the helicopter
+			to = now.origin
+			to.y = minf(to.y, eyes.y + (to - eyes).length() * 0.75)
+			fast = 2.2
+	elif t < LIFTS + 2.6:
+		to = eyes + Vector3(0, 1.0, 9)
+	elif t < 18.5: # past the walls, with the street far below
+		to = eyes + (speed * Vector3(1, 0, 1)).normalized() * 20 + Vector3.DOWN * 6
+	elif t < ROOF - 1.0: # the tower
+		to = Vector3(middle.x, spot.y - 6, middle.z)
+	else:
+		to = spot + out * 6 + Vector3.UP * 1.5
+	if idle < 1.2:
+		return
+	var off: Vector3 = to - me.camera.global_position
+	var much := 1 - exp(-delta * fast * smoothstep(1.2, 2.0, idle))
+	me.rotation.y = lerp_angle(me.rotation.y, atan2(-off.x, -off.z), much)
+	me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(atan2(off.y, Vector2(off.x, off.z).length()), -0.9, 0.9), much)
+
+func frees_hands() -> void:
+	for h in me.grabbing:
+		h.queue_free()
+	me.grabbing.clear()
+
+func lets_go() -> void:
+	frees_hands()
+	stage = "waits"
+	idle = 9.0
+	me.position = Vector3(clampf(me.position.x, spot.x - 1.2, spot.x + 1.2), me.position.y, clampf(me.position.z, spot.z - 1.2, spot.z + 1.2))
+	me.velocity = Vector3.DOWN * 0.5
+	me.head.position = Vector3(0, me.EYES, 0)
+	me.head.rotation = Vector3.ZERO
+	me.shown = [me.position, me.head.position, me.head.rotation, me.gun.transform]
+	me.shown_was = me.shown
+	for n: Node3D in [me.limbs.hips] + me.limbs.legs[0] + me.limbs.legs[1]:
+		n.visible = true
+	arena.play("palm_free")
+	if alone(): # nobody else hangs there, so the helicopter needn't wait
+		t = maxf(t, OFF)
+
+# --- Friends (after coop.gd has put each friend where the friend was a moment ago) ---
+
+# At this speed even a tenth of a second is some metres, so every friend is moved to the friend's place on the rope. In the grave nobody sees anybody.
+func places(mates: Dictionary) -> void:
+	for id: int in mates:
+		var mate: Node3D = mates[id]
+		var i := order.find(id)
+		if not mate.visible or not rides(mate) or t > OFF + 0.5:
+			continue
+		if i < 0 or t < grabs[i] + LIFTS - GRABS:
+			mate.hide()
+			continue
+		var hand: Node3D = mate.loose.get(mate.LOOSE.find("fist right"))
+		if not hand or not hand.visible:
+			continue
+		var by := hold(i, Engine.get_physics_interpolation_fraction()) - hand.global_position
+		if by.length() > 25:
+			continue
+		mate.global_position += by
+		for part: Node3D in mate.parts + mate.guns + mate.loose.values():
+			if part.is_inside_tree() and not mate.is_ancestor_of(part) or part.top_level or part.get_parent() == mate.body:
+				part.global_position += by
+
+# --- The pistol ---
+
+func toss() -> void:
+	for i in order.size():
+		var who: int = order[i]
+		var since := t - THROWS - i * NEXT - LEAVES_HAND
+		var is_me: bool = i == mine()
+		if since < 0 or since > FLIES + 0.2 or is_me and stage != "waits" or not is_me and not arena.coop.mates.has(who):
+			if tossed.has(who):
+				tossed[who].node.queue_free()
+				tossed.erase(who)
+			continue
+		if not tossed.has(who):
+			var gun := Guns.model("pistol", 0, false)
+			gun.scale = Vector3.ONE * 0.8
+			gun.top_level = true
+			add_child(gun)
+			tossed[who] = {node = gun, from = look.arms[0][2].global_position}
+			arena.play("cast", look.global_position, 1.1)
+		if is_me and since >= FLIES:
+			catches()
+
+# The pistol turns over in the air, and never misses: the pistol comes to wherever the player's hand is by then.
+func show_pistols(u: float) -> void:
+	for who: int in tossed:
+		var i := order.find(who)
+		var s := clampf((t - THROWS - i * NEXT - LEAVES_HAND - (1 - u) / 60.0) / FLIES, 0, 1)
+		var to: Vector3 = palm().origin if i == mine() else arena.coop.mates[who].global_position + Vector3.UP * 1.3 if arena.coop and arena.coop.mates.has(who) else spot
+		var from: Vector3 = tossed[who].from
+		tossed[who].node.global_transform = Transform3D(Basis(Vector3.UP, me.rotation.y + 1.2) * Basis(Vector3.RIGHT, 0.6 + s * TAU * 1.5) * Basis(Vector3.BACK, s * 2.0), from.lerp(to, s) + Vector3.UP * sin(s * PI) * 1.1).scaled_local(Vector3.ONE * 0.8)
+
+# The player's left hand goes up for the pistol.
+func reaches() -> void:
+	var starts := THROWS + mine() * NEXT + LEAVES_HAND - 0.15
+	if t > starts and me.limbs.place != palm:
+		me.limbs.hold_on(palm, "open")
+
+func palm() -> Transform3D:
+	var eye: Transform3D = me.camera.global_transform
+	return me.limbs.facing_point(eye * Vector3(-0.13, -0.03, -0.47), (eye.basis * Vector3(0.1, 0.35, -1)).normalized(), (eye.basis * Vector3(0.25, 1, 0.3)).normalized())
+
+func catches() -> void:
+	stage = "looks"
+	caught = 0.0
+	arms()
+	me.drawn = me.DRAW
+	me.neck.speed += Vector3(0.5, 0.3, 0.2)
+	me.body.speed.z += 0.5
+	me.shake = maxf(me.shake, 0.25)
+	arena.play("gun_lands", null, 1.05)
+	arena.play("glove", null, 1.1, 2)
+	if me.limbs.place == palm:
+		me.limbs.lets_go()
+
+func arms() -> void:
+	if me.weapon().erase("away"):
+		me.loadout.equip(me.slot)
+	if me.limbs.place == palm:
+		me.limbs.lets_go()
+
+# Both sides of the pistol, and the slide. hip: where the pistol would be. A player who wants to shoot, aim or run has the pistol ready at once.
+func inspects(hip: Transform3D) -> Transform3D:
+	if stage != "looks":
+		return hip
+	if ["shoot", "aim", "reload", "sprint", "melee"].any(Input.is_action_pressed):
+		caught = maxf(caught, TURNS[-1][0] - 0.15)
+	var before := caught - 1 / 60.0
+	if before < 0.5 and caught >= 0.5:
+		arena.play("gun_spin", null, 1.1, -4)
+	if before < RACKS and caught >= RACKS:
+		me.recoil[0] = 1.0
+		me.wrist.speed.x += 1.2
+		arena.play("rack")
+	var at := Armory.along(TURNS, caught)
+	return Transform3D(Basis.from_euler(at[1]), at[0] + me.arms.at * 0.5).interpolate_with(hip, smoothstep(TURNS[-2][0], TURNS[-1][0], caught))
+
+# --- What the rotor does ---
+
+# From where the wind comes and how strong the wind is (flutter.gd).
+func wind() -> Array:
+	return [now.origin, smoothstep(45, 14, now.origin.distance_to(me.camera.global_position))]
+
+# How hard the rotor blows into the grave, 0-1 (grave.gd).
+func washes() -> float:
+	return smoothstep(34, 13, now.origin.distance_to(grave_at()))
+
+# Whether the zombies at the grave go for the player: as soon as the player is on the way out.
+func tears_loose() -> float:
+	return smoothstep(GRABS - 0.2, LIFTS, t)
+
+# The rain is blown away from the helicopter too (city.gd).
+func gust() -> Vector3:
+	var off: Vector3 = me.camera.global_position - now.origin
+	return (off * Vector3(1, 0, 1)).limit_length(1) * 9 * wind()[1] + Vector3.DOWN * 5 * wind()[1]
+
+func winds(delta: float) -> void:
+	dust -= delta
+	if dust > 0:
+		return
+	dust = 0.06
+	var ground := grave_at().y + 1.05 if t < LIFTS + 4 else spot.y + 0.05
+	var high := now.origin.y - ground
+	if high < 0 or high > 24 or t > LEAVES + 1.5 or t > LIFTS + 4 and t < ROOF - 1:
+		return
+	var a := randf() * TAU
+	var way := Vector3(sin(a), 0, cos(a))
+	var at := now.origin * Vector3(1, 0, 1) + way * randf_range(2.5, 7) + Vector3.UP * (ground + 0.1)
+	if t > ROOF - 1:
+		if t > OFF:
+			at -= out * randf_range(3, 9)
+			way = (way - out * 1.4).normalized()
+		if not arena.is_roof(at):
+			return
+	arena.quiet = true # every friend's machine blows dust of the machine's own
+	for k in 2:
+		var grit = arena.burst(at, Color("6e675b") if k else Color("4a3a28"), 7 if k else 4, 0.12 if k else 0.07)
+		grit.direction = way + Vector3.UP * 0.22
+		grit.spread = 24
+		grit.slowest = 5
+		grit.fastest = 13
+		grit.damping = 4
+		grit.gravity = 0.8
+		grit.life = 1.0
+		grit.smallest = 0.3
+	arena.quiet = false
+
+func sounds() -> void:
+	var toward := speed.dot(now.origin.direction_to(me.camera.global_position))
+	arena.sounds.engine(self, "rotor", 1.0 + clampf(toward * 0.004, -0.14, 0.14), linear_to_db(clampf(1 - smoothstep(GONE - 5, GONE, t), 0.02, 1)))
+	if stage == "":
+		return
+	if once("over", OVER - 0.7):
+		arena.play("updraft", now.origin, 0.9, 4)
+		me.shake = maxf(me.shake, 0.9)
+	if once("rope", DROPS):
+		arena.play("payout", hook(1.0), 1.1, 3)
+	if once("lands", DROPS + 0.7):
+		arena.play("rope_slam", grave_at(), 1.2, -3)
+	if stage in ["lies", "hangs"] and order and once("yank", grabs[mine()] + LIFTS - GRABS):
+		arena.play("cord_snap", null, 0.85, 3)
+		arena.play("soil", null, 0.9)
+		me.shake = maxf(me.shake, 1.0)
+		me.neck.speed += Vector3(1.6, 0, 0.8)
+	for i in 4: # walls that rush past
+		if stage == "hangs" and once("past%d" % i, [13.6, 15.2, 16.6, 19.0][i]):
+			arena.play("window_skim", eyes + Vector3(speed.z, 0, -speed.x).normalized() * 4 * (1 if i % 2 else -1), 0.85 + i * 0.05, 2)
+	if once("salute", SALUTES):
+		arena.play("sleeve", look.soldier.global_position, 1.0, 4)
+	if once("leaves", LEAVES + 0.5):
+		arena.play("updraft", now.origin, 0.8, 2)
+
+# --- Every frame ---
+
+func _process(_delta: float) -> void:
+	var u := Engine.get_physics_interpolation_fraction()
+	transform = was.interpolate_with(now, u)
+	look.shine(t, me.camera.global_position)
+	show_rope(u)
+	show_pistols(u)
+	hint.queue_redraw()
+
+# No words: the key and two arrows for the end of the scene, and over the roof the key that opens the hands.
+func paint() -> void:
+	if arena.hud.paused or stage in ["", "over"] or me.camera.is_current() == false:
+		return
+	var hud = arena.hud
+	var before: Control = hud.ink # given back below: the display goes on after the scene is gone
+	hud.ink = hint
+	var size := hint.size
+	var shows := clampf(minf(t - 0.8, 5.5 - t), 0, 1) if held <= 0 else 1.0
+	if t > SIDE and held <= 0:
+		shows = 0.0
+	if shows > 0:
+		hint.draw_set_transform(Vector2(size.x - 190, size.y - 70), 0, Vector2.ONE)
+		hint.modulate.a = shows * 0.85
+		var wide: float = hud.key(Vector2.ZERO, "SPACE", 20)
+		for k in 2:
+			hint.draw_colored_polygon(PackedVector2Array([Vector2(wide + 14 + k * 17, 3), Vector2(wide + 31 + k * 17, 14), Vector2(wide + 14 + k * 17, 25)]), Color("dcd0b2"))
+		hint.draw_rect(Rect2(0, 36, wide + 48, 5), Color(0, 0, 0, 0.5))
+		hint.draw_rect(Rect2(0, 36, (wide + 48) * clampf(held / HOLDS, 0, 1), 5), Color("c4201a"))
+	elif stage == "hangs" and t > ROOF - 0.4:
+		hint.modulate.a = 1.0
+		hint.draw_set_transform(Vector2(size.x / 2 - 14, size.y * 0.66), 0, Vector2.ONE)
+		hud.key(Vector2.ZERO, "F", 24)
+		var down_by := 6 * sin(t * 6)
+		hint.draw_colored_polygon(PackedVector2Array([Vector2(1, 46 + down_by), Vector2(27, 46 + down_by), Vector2(14, 64 + down_by)]), Color("dcd0b2"))
+	hint.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	hud.ink = before

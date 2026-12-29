@@ -91,21 +91,21 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 ## The notes
 
-`notes/<name>.md`, what the note is about, and the scripts in `game/` (without `.gd`). All sound is in [SOUND.md](SOUND.md) (Codex): `sfx` `sounds` `foley` `shapes`.
+`notes/<name>.md`, the subject, the scripts in `game/` (without `.gd`). All sound is in [SOUND.md](SOUND.md) (Codex): `sfx` `sounds` `foley` `shapes`.
 
 **Enemies**
 - **zombies**: walking, losing the player, dying, getting up. `enemy` `deaths` `getup`
 - **wounds**: lost parts, blades, blood, organs. `wounds` `blades` `gore` `gush` `innards`
 - **thrown**: ragdolls, throws. `ragdoll`
 - **bodies**: looks. `bodies` `faces` `tint`
-- **dodge**: dodged blows, bodies in the way. `sidestep` `headlong` `bulk`
+- **dodge**: dodged blows, crowds. `sidestep` `headlong` `bulk`
 - **brute**: `brute`
 - **shock**: current holds up a crowd. `shock`
 - **kinds**: bloated, gargoyles, spitters. `floater` `downpour` `gargoyle` `orb`
 - **parasite**: `leech` `stab` `maw`
 - **crows**: `crow` `flock`
 - **rituals**: summoners, necromancers, friendly zombies. `rites` `revival` `feud`
-- **strays**: shot-off limbs crawl. `rest`
+- **strays**: loose limbs crawl. `rest`
 - **heap**: out of the grave. `heap`
 - **carriers**: warhead, belts. `carrier` `gear` `warhead` `belts`
 - **axe**: the axe, the weapon in a boss. `axe` `prize`
@@ -165,7 +165,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 **Display and friends**
 - **display**: tags, letters. `hud` `signs` `eyes` `sight` `chest` `letters`
-- **grave**: menu, console, photographs. `grave` `album` `console` `version`
+- **grave**: menu, console, photos. `grave` `album` `console` `version`
+- **arrival**: start. `arrival` `copter`
 - **trials**: things to try, the user's verdicts. `trials` `trial_page`
 - **together**: what friends must see. `coop` `mate`
 - **host**: joining. `net` `host` `door`

@@ -124,6 +124,7 @@ func frames(n: int) -> void:
 func new_game(bare := false) -> Node3D:
 	var a: Node3D = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
+	a.Arrival.seen = true # no helicopter, unless a test asks for the helicopter
 	a.tower_seed = 1
 	a.Gore.at_once = true
 	if bare:

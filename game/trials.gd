@@ -6,7 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
-	[51, "TONIGHT", "The start of the game", "", 0, "Click to climb out. A helicopter flies in between the towers, takes you up on a rope, and a soldier throws you the pistol."],
+	[51, "TONIGHT", "The start of the game", "arrive", 0, "Touch nothing first, then again with F to let go and Space held to skip. Is 30 seconds too long? Once in a sitting, or more often?"],
 	[53, "TONIGHT", "The writing in the grave", "", 0, "Read PLAY WITH FRIENDS and JOIN WITH A COPIED CODE. No twig and no grass stands in front of a letter."],
 	[54, "TONIGHT", "The gunsmith's wall", "god;money 90000;floor 2;give rifle;clear;wait 4;go gunsmith", 0, "The special attachments hang there alone, without the whole gun. Put one on the gun: the attachment leaves the wall."],
 	[67, "TONIGHT", "An attachment is bought once", "god;money 90000;floor 2;give rifle;clear;wait 4;go gunsmith", 0, "Buy a part, put another part in the same place, then take the first part again. The first part costs nothing any more, also on the next floor."],

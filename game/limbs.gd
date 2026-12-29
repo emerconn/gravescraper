@@ -266,6 +266,10 @@ func step(delta: float) -> void:
 		for n: Node3D in [hips] + legs[0] + legs[1]:
 			n.visible = not me.fall.legs_away()
 	touch(delta)
+	if me.arena.arrival and me.arena.arrival.carries():
+		me.arena.arrival.dangle(feet, delta)
+		bob_was = me.bob
+		return
 	if me.edge.how or me.edge.helping:
 		facing_was = facing
 		facing = lerp_angle(facing, me.rotation.y, 1 - exp(-delta * 7))
@@ -810,6 +814,8 @@ func show_at(base: Vector3, t: float) -> void:
 		middle = me.edge.helping.hips()
 	elif me.flight.how:
 		middle = me.flight.hips(base)
+	elif me.arena.arrival and me.arena.arrival.carries():
+		middle = me.arena.arrival.hips()
 	var on_back: bool = me.last.lies()
 	if on_back:
 		middle = base + me.last.hips() - me.position

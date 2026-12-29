@@ -74,7 +74,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
 | `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun. The heap finds the player on real floors |
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |
-| `starts` | `test_start.gd` | The first floors for a new player |
+| `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter that a run begins with |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `clings`, `stands` | `test_clings.gd` | Every wall in every theme breaks, and nothing hangs in the air. No blood in the air before stands, walls and crates |
 | `holes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls that break block by block. Fire that spreads. Thousands on the wall |
@@ -92,6 +92,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
+| `flown` | `test_coop.gd` | Two players on one rope under the helicopter |
 | `alone`, `hosts` | `test_coop.gd` | Separate games through a slow line see the same. Strangers, too many players, another version, nonsense, a host who leaves |
 
 ## Files

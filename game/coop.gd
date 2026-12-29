@@ -262,6 +262,8 @@ func run(delta: float, in_menu: bool) -> void:
 		mates[id].run(delta)
 		if net.silent(id):
 			mates[id].hide()
+	if arena.arrival:
+		arena.arrival.places(mates)
 	for e: Variant in roll.values() + pals.values():
 		if is_instance_valid(e) and not mine(e) and not e.parts and mates.has(e.whose):
 			show_puppet(e, mates[e.whose].clock, delta)
@@ -896,6 +898,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"died": hear_died(v)
 		"yours": hear_yours(v)
 		"wave": hear_wave(v)
+		"arrive": hear_arrive(v)
 		"clear": hear_clear(v)
 		"enter": hear_enter(v)
 		"want_way": hear_want_way(v)
@@ -1034,6 +1037,13 @@ func hear_died(v: Array) -> void:
 func hear_yours(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT]) and roll.has(v[0]):
 		claim(roll[v[0]], v[2], v[1])
+
+# A friend has left the menu, and the helicopter is on the way for everybody (arrival.gd).
+func hear_arrive(v: Array) -> void:
+	if fits(v, [TYPE_FLOAT]) and v[0] >= 0 and v[0] < arena.Arrival.GONE and arena.wave == 0 and not arena.arrival and not arena.over:
+		arena.quiet = true
+		arena.arrives(v[0])
+		arena.quiet = false
 
 func hear_wave(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT]):
@@ -1976,7 +1986,7 @@ func state() -> Dictionary:
 	var drops: Array = arena.carriers.list()
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
-		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
+		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else -1.0, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		rush = arena.rush.state(), above = arena.rush.above.state(),
 		broken = broken, smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), holes = arena.holes.about(), burnt = arena.blaze.about(), wrecks = Wreck.list(arena).slice(0, 60), shell = arena.shell.broken() if arena.shell else [], marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
@@ -2030,6 +2040,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 				arena.player.last.settled[n] = 0
 	arena.city.move_to_friends()
 	arena.wave = s.wave
+	hear_arrive([s.get("arrive")])
 	arena.to_spawn = clampi(s.to_spawn, 0, MOST)
 	if s.get("boss_due") is bool and s.get("brought") is bool: # in case this player has to go on with the wave
 		arena.boss_due = s.boss_due

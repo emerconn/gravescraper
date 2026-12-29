@@ -440,6 +440,54 @@ func hosts() -> void:
 		check(await lines_until([nobody], func() -> bool: return nobody.refused != "", Coop.Net.SEARCH + 4) and nobody.refused == "far" and nobody.lost < 0, "and a player who comes now finds no host after %.0f s" % nobody.sought)
 	await all_at("the end")
 
+class Afterwards extends Node: # after everything else in a frame
+	var what: Callable
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_delta: float) -> void:
+		what.call()
+
+# Two players leave the grave on one rope (arrival.gd).
+func flown() -> void:
+	await in_order([0, 1])
+	a = await new_game()
+	current_scene = a
+	a.timer = 1e9
+	await until(func() -> bool: return a.coop.net.is_in(), 20)
+	FileAccess.open(notes + "/%d.in" % who, FileAccess.WRITE).close()
+	check(await until(func() -> bool: return a.coop.mates.size() >= 1 and not a.coop.waiting, 25), "both are in the room")
+	var p = a.player
+	if who == 0:
+		await wait(1.0)
+		a.wants_arrival = true
+		check(a.arrives(), "the first player climbs out")
+	else:
+		check(await until(func() -> bool: return a.arrival != null, 15), "the helicopter comes for the friend as well")
+		await wait(1.5)
+	check(a.arrival.joins(), "and takes the player along")
+	a.timer = 2.0
+	var s = a.arrival
+	var b = a.coop.mates.values()[0]
+	check(await until(func() -> bool: return s.t > s.LIFTS + 3.0, 30), "the rope goes up")
+	check(s.order.size() == 2 and s.stage == "hangs", "both hang on the rope (%s, %s)" % [s.order, s.stage])
+	var eyes := Afterwards.new() # what is on the screen: by the next step the player has moved on already
+	var hands := [] # how far the friend's hand is from the player's hand
+	eyes.what = func() -> void:
+		var fist: Node3D = b.loose.get(b.LOOSE.find("fist right"))
+		if b.visible and fist and fist.visible and p.grabbing:
+			hands.append(fist.global_position.distance_to(p.grabbing[0].global_position))
+	a.add_child(eyes)
+	await until(func() -> bool: return s.t > s.ROOF - 1, 40)
+	eyes.queue_free()
+	check(hands.size() > 100 and hands.min() > s.APART - 0.6 and hands.max() < s.APART + 0.6, "the friend hangs right over or under the player all the way (%d frames, from %.2f to %.2f m from hand to hand)" % [hands.size(), hands.min() if hands else 0.0, hands.max() if hands else 0.0])
+	check(a.wave == 0, "the first floor waits for everybody")
+	check(await until(func() -> bool: return s.t > s.LEAVES - 0.4, 40), "to the roof")
+	check(p.gun.visible and not p.weapon().has("away") and p.is_on_floor() and b.global_position.distance_to(p.position) < 6 and b.guns[0].visible, "both stand on the roof with a pistol (%s and %s)" % [p.position, b.global_position])
+	check(await until(func() -> bool: return a.wave == 1, 20), "then the first floor begins")
+	check(await until(func() -> bool: return a.arrival == null, 30), "and the helicopter is gone")
+
 func climb() -> void:
 	await in_order([0, 1])
 	await enter_room(false)

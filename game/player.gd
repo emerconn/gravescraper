@@ -280,6 +280,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			carry.at[i] += left[i] * clampf(1 - carry.at[i] * signf(left[i]) / LAGS.end, 0, 1)
 
 func _physics_process(delta: float) -> void:
+	if arena.arrival and arena.arrival.carries(): # the player hangs under a helicopter
+		arena.arrival.drive(delta)
+		return
 	holds.step()
 	if suit: # the iron coffin moves the player
 		suit.drive(delta)
@@ -403,6 +406,9 @@ func _physics_process(delta: float) -> void:
 
 # The player moves 60 times a second, but screens are faster. In between, the player sees through eyes that are on the way from one step to the next.
 func _process(delta: float) -> void:
+	if arena.arrival and arena.arrival.carries():
+		arena.arrival.show_at(Engine.get_physics_interpolation_fraction(), delta)
+		return
 	if not shown_was:
 		return
 	carry.step(Vector3.ZERO, minf(delta, 0.05)) # with every frame, like the mouse
@@ -788,6 +794,8 @@ func move_weapon(delta: float) -> void:
 	if holds.has("throat"):
 		hip = holds.on.throat.under_chin(hip)
 	hip = reach.aims_into_box(hip)
+	if arena.arrival:
+		hip = arena.arrival.inspects(hip)
 	# Zooming in would make the gun bigger too; this cancels that.
 	var small := Vector3(zoom(), zoom(), 1)
 	gun.transform = Transform3D(Basis.from_scale(small) * hip.basis.scaled_local(Vector3.ONE * 0.65), hip.origin * small)

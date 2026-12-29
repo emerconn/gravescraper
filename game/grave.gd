@@ -81,6 +81,7 @@ var lid: Node3D # over the player, while the player sets the brightness
 var lidded := 0.0 # how far the lid is shut
 var lid_walker: Node3D # the walker who lies under the lid with the player
 var leans_in := 0.0
+var staged := false # a run begins, and the grave is only what the player sees around the player (arrival.gd)
 
 func _init(where: Node3D, on: CanvasLayer) -> void:
 	arena = where
@@ -744,8 +745,12 @@ func give_back() -> void:
 	p.body.speed.y -= 2.2 # you were just lying down
 	p.neck.speed.x += 1.4
 
-# Out of the hole and up along the tower.
+# Out of the hole. The first time in a sitting a helicopter fetches the player (arrival.gd), and after that the player flies up along the tower.
 func climb() -> void:
+	if arena.arrives():
+		shut()
+		arena.arrival.joins() # after the light of the grave is gone
+		return
 	if still():
 		shut()
 		return
@@ -757,6 +762,44 @@ func climb() -> void:
 	noise("soil", 0.92, -3)
 	noise("ascend", 1.0, -6)
 	crumble(30, 1.0)
+
+# The grave without a menu, for as long as anybody can see the grave from the helicopter's rope.
+func sets_stage() -> void:
+	staged = true
+	how = ""
+	rising = -1.0
+	show()
+	for n: Variant in writing:
+		if is_instance_valid(n):
+			n.hide()
+	if lid:
+		lid.hide()
+	for l in letters:
+		l.node.get_parent().show()
+	for line in engraved:
+		line.hide()
+	stone.position.y = DEEP - 0.95 # sunk in, or the player wouldn't see who comes
+	eye.cull_mask = 0xFFFFF
+
+func plays(delta: float) -> void:
+	clock += delta
+	t += delta
+	eye.global_transform = arena.player.camera.global_transform # the player looks through another camera now, but the zombies look at `eye`
+	var wash: float = arena.arrival.washes() if arena.arrival else 0.0
+	for l in letters:
+		l.speed += (sin(clock * 9 + l.phase) + sin(clock * 5.3 + l.phase * 2)) * 11 * wash * delta
+		l.spin += sin(clock * 7 + l.phase * 3) * 14 * wash * delta
+	swing(delta)
+	for w in leaners:
+		lean(w, 1 - exp(-delta * 9))
+	strewn.run(delta)
+	lamp.light_energy = lerpf(lamp.light_energy, 2.0 + sin(clock * 13) * 0.08, 0.2)
+	if randf() < delta * 9 * wash:
+		crumble(4, 0.7)
+	fall(delta)
+	if not arena.arrival or not arena.arrival.carries() or eye.position.length() > arena.arrival.NEARBY:
+		staged = false
+		hide()
 
 # A player who doesn't want the view to move without the mouse isn't flown anywhere either.
 func still() -> bool:
@@ -806,6 +849,9 @@ func noise(what: String, pitch := 1.0, louder := 0.0) -> void:
 func _process(delta: float) -> void:
 	if waits:
 		strewn.run(delta)
+	if staged:
+		plays(minf(delta, 0.05))
+		return
 	if how == "" and rising < 0:
 		return
 	delta = minf(delta, 0.05)
@@ -951,13 +997,15 @@ func lean(w: Dictionary, quick: float) -> void:
 	var p: float = w.phase
 	var home := (w.at as Vector3) * Vector3(1, 0, 1)
 	var seen := eye.position.direction_to(Vector3(home.x * 0.62, DEEP + 0.5, home.z * 0.8))
-	var gaze := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else 0.0 # the player looks at the zombie, and the zombie knows
+	var gaze := clampf((seen.dot((eye.basis * Vector3(look.x * 1.2, -look.y * 0.7, -1)).normalized()) - 0.93) / 0.05, 0, 1) if landed and how != "" else float(arena.arrival.tears_loose()) if staged and arena.arrival else 0.0 # the player looks at the zombie, and the zombie knows
 	w.near = lerpf(w.near, gaze, quick * 0.5)
 	if how == "out": # nobody wants anything from you any more
 		lies(w)
 		return
 	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # the zombies come to see
 	var much: float = (w.lean + sin(clock * 0.5 + p) * 0.12 + sin(clock * 1.7 + p * 2) * 0.03 + w.near * 0.28 + (0.18 if how == "death" else 0.0)) * arrives
+	if staged: # the zombies let go of the edge and look up, until the player is on the way out
+		much *= 0.25 + 0.75 * w.near
 	var middle := Vector3(0, 0, clampf(home.z, -1.3, 0.2))
 	e.position = home + Vector3.UP * (DEEP - 0.34 - (1 - arrives) * 0.9) + (home - middle).normalized() * (0.1 + (1 - arrives) * 0.5)
 	e.rotation.y = atan2(home.x - middle.x, home.z - middle.z)
@@ -975,6 +1023,8 @@ func lean(w: Dictionary, quick: float) -> void:
 		var grabs := clampf(maxf(sin(clock * (0.6 + k * 0.17) + p * 1.7 + k * 2.4) * 1.4, w.near), 0, 1) * arrives # down at you, or holding on to the edge
 		var shoulder: Vector3 = to_body * e.pieces[3 + k * 2].node.global_position
 		var paws := Vector3(home.x * 0.5 + sin(clock * 1.9 + p + k * 2) * 0.22, (0.75 if w.lean < 0.5 else 1.35) + sin(clock * 2.7 + p * 2 + k) * 0.16, home.z * 0.62 + 0.3 + side * 0.16) # at the air over you, but not before what's written on the walls
+		if staged and w.near > 0.5: # the player gets away
+			paws = paws.lerp(eye.position + Vector3(home.x * 0.1, -0.9, -0.2 + side * 0.15), w.near)
 		var way: Vector3 = to_body * (global_transform * paws) - shoulder
 		var edge: Vector3 = to_body * (global_transform * (home + Vector3.UP * (DEEP + 0.03) - (home - middle).normalized() * 0.3)) + Vector3(side * 0.3, 0, 0)
 		var to: Vector3 = edge.lerp(shoulder + way.normalized() * minf(way.length(), 0.67), grabs)

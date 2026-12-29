@@ -765,7 +765,7 @@ func hang_over(plan: Dictionary, covered: Dictionary, hole: Rect2i) -> void:
 	drops.material_override.set_shader_parameter("over", ImageTexture.create_from_image(image))
 
 func gust() -> Vector3:
-	return kaboom.way * (-34 * kaboom.murk + 13 * kaboom.returns()) if not is_below() else Vector3.ZERO
+	return kaboom.way * (-34 * kaboom.murk + 13 * kaboom.returns()) + (arena.arrival.gust() if arena.arrival else Vector3.ZERO) if not is_below() else Vector3.ZERO
 
 # Whether you look at all this from your grave, where the light is always the same and your eyes are always clear.
 func is_below() -> bool:

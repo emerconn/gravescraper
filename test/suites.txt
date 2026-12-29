@@ -2,7 +2,7 @@
 # A machine has four cores. All machines should take about as long, so keep the seconds of a machine together near 500 (node scripts/report.mjs says how long
 # each suite takes), and near 400 where friends play, because friends play in real time. The machines wait for Quick look, so nothing slow belongs there.
 Quick look: check:notes
-Basics and first floors: check:unused fps:rules signs:signs start:starts fps:bot fps:floors fps:high hand:hand2 waydown:ring heap:fights
+Basics and first floors: check:unused fps:rules signs:signs start:starts arrival:arrives fps:bot fps:floors fps:high hand:hand2 waydown:ring heap:fights
 Kinds of floors: fps:inside fps:rig fps:hoist mason:pieces mason:past mason:dark bulk:bulk holes:holes clings:clings clings:stands blaze:blaze flush:flush
 Tides, the bell and jobs: horde:horde rush:rush rush:lies rush:ends rush:turns fps:goals
 Guns and attachments: fps:guns fps:aims fps:gore fps:wares fps:fits fps:bow fps:kaboom fps:topple
@@ -15,6 +15,6 @@ The way down: waydown:down1 waydown:down2 waydown:down3 waydown:real waydown:tro
 Friends in tides and bells: coop:tides coop:called coop:bells rush:bell coop:bang coop:hoisted
 Friends see the same: coop:shows coop:walls coop:chiefs coop:haunted coop:leftovers coop:unfound
 Friends go down: coop:down coop:heirs coop:fallen coop:owed coop:hangs
-Friends join late: coop:join coop:late coop:amid coop:amid2 coop:alone coop:hosts
+Friends join late: coop:join coop:flown coop:late coop:amid coop:amid2 coop:alone coop:hosts
 Friends fight together: coop:climb coop:fight coop:kinds coop:wings coop:faces
 Friends grab and throw: coop:grip coop:reach coop:lifts coop:over coop:brings coop:raised

@@ -69,6 +69,7 @@ const Holes := preload("res://game/holes.gd")
 const Clings := preload("res://game/clings.gd")
 const Horde := preload("res://game/horde.gd")
 const Album := preload("res://game/album.gd")
+const Arrival := preload("res://game/arrival.gd")
 const Warmup := preload("res://game/warmup.gd")
 const Sounds := preload("res://game/sounds.gd")
 const Builder := preload("res://game/builder.gd")
@@ -218,6 +219,8 @@ var clings := Clings.new(self) # and what goes with the walls
 var blaze := Blaze.new() # and what burns
 var horde := Horde.new() # thousands of zombies on the outside of the tower
 var album := Album.new() # photographs of the best moments, for the player's grave
+var arrival: Arrival # the helicopter that brings the player to the roof, or null
+var wants_arrival := false # the player has asked for the helicopter in the console
 var playing := false # not paused
 var moonlight: DirectionalLight3D # and lightning. A second sun would mean compiling every shader again, in the middle of a fight
 var loaded := false # the first picture is there
@@ -681,7 +684,7 @@ func _physics_process(delta: float) -> void:
 			p.queue_free()
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
-	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged: # nobody should ever get there, but the fall would never end
+	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged and not (arrival and arrival.carries()): # nobody should ever get there, but the fall would never end
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
 		player.velocity = Vector3.ZERO
 		play("recovered")
@@ -712,6 +715,8 @@ func _physics_process(delta: float) -> void:
 		elif reached_next():
 			enter_next()
 		return
+	if arrival and arrival.holds(): # the players are still on the way up
+		return
 	if coop and not coop.leads():
 		return
 	if debt.comes(delta): # the turn of the enemies who climb back up
@@ -734,6 +739,21 @@ func _physics_process(delta: float) -> void:
 			start_wave() # only the first wave; the other waves start when the player reaches the next floor
 		elif not get_tree().get_node_count_in_group("bowing"): # a boss dies slowly
 			floor_cleared() # the last one died in this very step
+
+# Whether the player leaves the grave on the rope of a helicopter: once in a sitting, and never when the command line has asked for something else. A friend
+# who comes while the others are on the way already just appears on the roof. told: how far the scene is on a friend's machine.
+func arrives(told := -1.0) -> bool:
+	if arrival:
+		return arrival.stage != "" or arrival.t < Arrival.DROPS
+	if told < 0 and not wants_arrival and (wave > 0 or Arrival.seen or not loaded or collapse or hud.grave and hud.grave.still() or option("cmd") or option("seed") or coop and coop.waiting):
+		return false
+	wants_arrival = false
+	arrival = Arrival.new(self)
+	arrival.t = maxf(told, 0.0)
+	game.add_child(arrival)
+	if coop and not quiet:
+		coop.net.tell("arrive", [arrival.t])
+	return arrival.t < Arrival.DROPS
 
 # How many come on a floor. Fewer than that make no tides.
 static func usual(n: int) -> int:
@@ -983,6 +1003,8 @@ func come_to(site: Mason.Site) -> Node3D:
 
 # Which building the player is in, and what the rain needs to know about the building. `wave` may still be the floor below: the wave only begins after this.
 func settle_in(floor_number: int) -> void:
+	if arrival:
+		arrival.ends()
 	pools.moves_in()
 	bounce.moves_in(floor_number)
 	holes.moves_in()

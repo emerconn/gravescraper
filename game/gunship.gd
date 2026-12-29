@@ -652,10 +652,15 @@ static func make() -> void:
 		stick.add_child(Arena.mesh_box(b[0], b[1], b[2]))
 	made.flare = Arena.merge(stick).mesh
 	stick.free()
-	made.beam = StandardMaterial3D.new()
-	made.beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	made.beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	made.beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	made.beam.cull_mode = BaseMaterial3D.CULL_DISABLED
-	made.beam.vertex_color_use_as_albedo = true
-	made.beam.albedo_color = Color("cfe6ff")
+	made.beam = light_look()
+
+# What a searchlight looks like in the air, also the searchlight of the helicopter that a run begins with (copter.gd).
+static func light_look() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color("cfe6ff")
+	return m

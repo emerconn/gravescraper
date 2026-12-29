@@ -148,6 +148,8 @@ func rotors() -> Array:
 	for d in get_tree().get_nodes_in_group("drones"):
 		if d is Gunship:
 			all.append(d.wind())
+	if arena.arrival:
+		all.append(arena.arrival.wind())
 	if arena.coop:
 		for m in arena.coop.mates.values():
 			for d: Array in m.drones.values():

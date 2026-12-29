@@ -22,6 +22,7 @@ arm <whose>         an arm that came off, in front of you: arm brute, arm runner
 floor <number>      go straight to a floor. 7 hangs from a crane
 go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, ramp, walkway, grave, edge
                     or narrow passage. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
+arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
 raise               three friendly zombies, as with the necromancer's staff
@@ -52,7 +53,7 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "go", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "ramp", "walkway", "grave", "edge", "narrow"] # and everything else that `go` finds
 
@@ -223,6 +224,7 @@ func run(line: String) -> String:
 		"arm": return do_arm(arg)
 		"floor": return do_floor(number)
 		"go": return do_go(words.slice(1))
+		"arrive": return do_arrive()
 		"back": return do_back(number)
 		"tip": return do_tip(number)
 		"burn": return do_burn()
@@ -481,6 +483,22 @@ func places(what: String) -> Array:
 				if s.kind == what:
 					all.append([ground.call(s.global_position), s.global_basis.z, 2.0])
 	return all
+func do_arrive() -> String:
+	if arena.coop or arena.collapse or arena.arrival:
+		return "Not now" if not arena.coop else "Not with friends"
+	arena.wants_arrival = true
+	if arena.need_mouse and arena.wave == 0 and not arena.playing:
+		return "The helicopter comes when you climb out"
+	if arena.wave > 0:
+		arena.go_to_floor(1, false)
+		arena.wave = 0
+		arena.to_spawn = 0
+		arena.timer = 2.0
+		arena.player.guns = [Guns.make("pistol")]
+		arena.player.loadout.equip(0)
+	arena.arrives()
+	arena.arrival.joins()
+	return "The helicopter comes"
 
 func do_back(number: int) -> String:
 	var to: int = number if number > 0 else arena.wave - 1
