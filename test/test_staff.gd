@@ -5,7 +5,7 @@ extends "res://test/test_fps.gd"
 const Staff := preload("res://game/staff.gd")
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["falling", "carrying", "lifting", "whole_floor", "cleared", "another_floor", "below", "bombed", "dying"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["falling", "carrying", "lifting", "shot_at", "whole_floor", "cleared", "another_floor", "below", "bombed", "dying"]:
 		var a: Node3D = await new_game(true)
 		a.timer = INF
 		a.wave = 1
@@ -129,8 +129,8 @@ func lifting(a, p) -> void:
 		await given(a, p)
 		for k in 6:
 			var e = dummy(a, Vector3(10 + k * 2.6, 0, 6 + k % 3))
-			e.health = 180
-			e.max_health = 180
+			e.health = 80 # a walker of floor 1
+			e.max_health = 80
 			e.speed = 1.6
 		var before: int = a.alive
 		await tap("melee")
@@ -159,6 +159,30 @@ func lifting(a, p) -> void:
 	check(lying().is_empty() and not p.holds.has("staff"), "dropped in the middle the staff bursts")
 	await frames(140)
 	check(allies().size() == 3, "and three get up all the same (%d)" % allies().size())
+
+# The player's shots hurt a friendly zombie, half as much as an enemy (the user).
+func shot_at(a, p) -> void:
+	await three(a, p)
+	p.loadout.equip(0)
+	var e = allies()[0]
+	var foe = a.make_enemy(e.kind)
+	a.game.add_child(foe)
+	foe.position = p.position + Vector3(6, 0, 6)
+	await frames(3)
+	var hit := {collider = e, head = false, piece = 0, on_piece = Vector3(0, 0, -0.15), position = e.middle()}
+	var life: float = e.feud.life
+	p.shots.deal(hit, p.weapon().stats, Vector3.FORWARD, 20)
+	var lost: float = (life - e.feud.life) / e.feud.LIFE
+	check(absf(lost - 0.5 * 20 / foe.max_health) < 0.02 and e.health > 0, "a shot takes half as much from a friendly zombie as from an enemy (%.2f, %.2f)" % [lost, 20.0 / foe.max_health])
+	var seen: Dictionary = a.ray(e.middle() + Vector3(2, 0, 0), e.middle(), a.ENEMY)
+	check(seen and seen.collider == e, "and shots meet the friendly zombie")
+	var shots := 0
+	while is_instance_valid(e) and e in allies() and shots < 40:
+		shots += 1
+		p.shots.deal(hit, p.weapon().stats, Vector3.FORWARD, 20)
+		await frames(3)
+	check(shots > 2 and shots < 14, "%d more shots, and the friendly zombie falls apart" % shots)
+	check(a.alive >= 0 and allies().size() == 2, "the other two stay")
 
 # --- How the friendly zombies end ---
 

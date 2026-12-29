@@ -2,8 +2,8 @@ extends RefCounted
 # Zombies that fight zombies. A zombie that the player has raised with the necromancer's staff is a friendly zombie: the friendly zombie goes for the nearest enemy,
 # tears at the enemy as the zombie would have torn at the player, and comes along between fights. An enemy that meets a friendly zombie fights the friendly zombie instead of the player.
 # Both the friendly zombie and the enemy have a `feud` in enemy.gd, and `step` runs instead of the zombie's usual way of hunting.
-# A friendly zombie isn't in the group "enemies", isn't counted in `alive` and is on no layer, so nothing that asks for enemies finds the friendly zombie, no
-# shot meets the friendly zombie, and no floor waits for the friendly zombie. The friendly zombie is in the group "allies" and lasts until torn apart, on whatever floor (the user: the player has earned
+# A friendly zombie isn't in the group "enemies" and isn't counted in `alive`, so nothing that asks for enemies finds the friendly zombie, and no floor waits for the
+# friendly zombie. The player's shots and explosions do meet the friendly zombie, for half of the damage (`shot`). The friendly zombie is in the group "allies" and lasts until torn apart, on whatever floor (the user: the player has earned
 # the friendly zombie). With friends in the game the machine of the player who raised the friendly zombie moves the zombie, and the friends see a puppet (`pals`
 # in coop.gd). The friendly zombie climbs the stairs behind the player, the steps lift the friendly zombie up there when the steps close, and if the friendly zombie was too late for the steps, or the player got
 # to another floor in any other way, the friendly zombie digs a way out there.
@@ -17,10 +17,10 @@ const MANY := 3
 const SEES := 20.0 # metres from the player: no enemy further away than that is worth going for
 const NOTICES := 3.2 # so near an enemy turns on a friendly zombie
 const LOSES := 5.0 # and so far away the friendly zombie goes back to the player
-const LIFE := 420.0 # what one friendly zombie can take
-const HURTS := 60.0 # a friendly zombie's blow, times toughness
+const LIFE := 190.0 # what one friendly zombie can take
+const HURTS := 44.0 # a friendly zombie's blow, times toughness
 const TAKES := 34.0 # and what a blow costs the friendly zombie
-const EVERY := 1.05 # seconds between two blows
+const EVERY := 1.15 # seconds between two blows
 const FAST := 4.2 # metres a second. The friendly zombies have to get there before the enemy gets to the player
 const KEEPS := 3.4 # metres from the player, between fights
 const LEAVES := 1.6 # seconds the friendly zombies look at the player when the player's run is over
@@ -29,6 +29,7 @@ var e: Enemy
 var foe: Variant = null
 var friend := false
 var life := LIFE
+var usual := 100 # what an enemy of that kind can take on this floor
 var think := 0.0
 var bye := -1.0
 var wave := 0
@@ -179,13 +180,15 @@ static func befriend(who: Enemy) -> void:
 	who.remove_from_group("enemies")
 	who.add_to_group("allies")
 	who.raised = true # no necromancer raises the friendly zombie again
-	who.collision_layer = 0
+	who.collision_layer = Arena.ENEMY # the player's shots meet the friendly zombie like any other zombie (the user)
 	who.collision_mask = Arena.SOLID | Arena.FENCE
 	who.points = 0
+	var usual := int(Enemy.KINDS[who.kind].health * Enemy.toughness(maxi(arena.wave, 1))) if who.kind in Enemy.KINDS and Enemy.KINDS[who.kind].has("health") else maxi(who.max_health, 1)
 	who.max_health = 100
 	who.health = 100
 	who.told = 100 # no friend has to hear of that
 	who.feud = new(who, null, true)
+	who.feud.usual = usual
 	who.feud.place = who.get_tree().get_node_count_in_group("allies") * TAU / MANY
 	who.feud.marks()
 
@@ -420,6 +423,15 @@ func takes(much: float, where: int, way: Vector3) -> void:
 	e.hit_from = null
 	e.jolt += Vector3(0.3, randf_range(-0.3, 0.3), 0)
 	e.arena.play_for_all("friend_hurt", e.middle())
+
+# The player hits the friendly zombie: wounds as on any zombie (shots.gd), and half of the damage (the user), so twice as many shots as for an enemy.
+func shot(amount: int) -> void:
+	if e.rising > 0 or life <= 0:
+		return
+	life -= LIFE * 0.5 * amount / usual
+	e.jolt += Vector3(0.25, randf_range(-0.3, 0.3), 0)
+	if randf() < 0.4:
+		e.arena.play_for_all("friend_hurt", e.middle())
 
 # Whatever held the friendly zombie together lets go.
 func falls() -> void:

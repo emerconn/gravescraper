@@ -1403,7 +1403,8 @@ func nearest_to(_from: Vector3) -> Vector3:
 	return position
 
 func hurt(amount: int, head := false) -> void:
-	if feud and feud.friend: # only the zombie's opponent can hurt a friendly zombie, and feud.gd keeps count of the damage
+	if feud and feud.friend: # feud.gd keeps count of the damage
+		feud.shot(amount)
 		return
 	if clinging:
 		arena.debt.hit(self, amount, head)

@@ -33,6 +33,7 @@ Summoners and necromancers fight by ritual. The necromancer's staff in the playe
 Try friendly zombies out with `raise` in the console.
 
 - **Always exactly three** (`MANY`; the user wants that): three get up when the player lifts the necromancer's staff, bodies that lie near first, and the rest dig out of the ground.
+- **Friendly zombies are weaker than before, and the player can shoot friendly zombies** (the user, 2026-12-29: "too strong and too much health"): `LIFE`, `HURTS` and `EVERY` in `feud.gd`. Shots and explosions make wounds as on any zombie and take half as much (`shot`), measured by what an enemy of that kind can take on this floor.
 - **The fight** (`feud`): friendly zombies go for the nearest enemy, and an enemy that meets a friendly zombie fights the friendly zombie instead of the player (`angers`). Both have a `feud`, whose `step` runs instead of the usual way of hunting.
 - **Friendly zombies stay until enemies kill the friendly zombies** (the user: the player has earned the friendly zombies), also on the next floors.
 - **To the next floor**: a friendly zombie follows the player up the stairs (`comes_along`) and never stands in the way, and the closing steps lift a friendly zombie that still stands on the steps (`lifts`). A friendly zombie that came too late, fell, or whose player got to another floor in any other way digs out of the ground near the player (`digs_out`).

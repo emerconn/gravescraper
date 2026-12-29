@@ -1691,6 +1691,8 @@ func blast(at: Vector3, reach: float, damage: int, loud := true, sound := "") ->
 			e.blasted(at, damage)
 		else:
 			later.append([e.get_instance_id(), "blasted", [at, damage]])
+	for e: Enemy in near(at + Vector3.DOWN * 0.9, reach, "allies"): # the friendly zombies, too
+		e.hurt(damage)
 	rest.blasted(at, reach, damage)
 	for g: RigidBody3D in get_tree().get_nodes_in_group("gibs"):
 		if g.position.distance_to(at) < reach:
