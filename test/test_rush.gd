@@ -172,6 +172,27 @@ func tides() -> void:
 	a.timer = INF
 	await frames(60 * 12)
 	check(a.alive == 0 and R.mood == "calm" and not R.dark, "nothing happens while a test has stopped the clock")
+	# A hand that came out of a grave goes back into the earth, and is never just gone (the user)
+	var grave: Vector3 = a.spawns[0]
+	R.dark = true
+	R.breath = 1.0
+	R.breathing = 1.0
+	R.began = R.clock
+	R.spots.clear()
+	R.reach_up([["grave", grave, Vector3.RIGHT]])
+	var highest := -INF
+	var left_from := []
+	for i in 260:
+		var were: Array = R.hands.map(func(h: Dictionary) -> Array: return [h.claw, h.claw.global_position.y, h.there])
+		await physics_frame
+		if i == 60:
+			R.dark = false
+		for h: Dictionary in R.hands:
+			highest = maxf(highest, h.claw.global_position.y - grave.y)
+		for was: Array in were:
+			if was[2] and (not is_instance_valid(was[0]) or was[0].is_queued_for_deletion()):
+				left_from.append(was[1] - grave.y)
+	check(highest > 0.3 and not left_from.is_empty() and R.hands.is_empty() and left_from.all(func(y: float) -> bool: return y < -0.2), "a hand comes up %.2f m out of the grave, and goes back into the earth before the hand is gone %s" % [highest, left_from])
 	a.free()
 
 # A tower whose floor n wants that of you.

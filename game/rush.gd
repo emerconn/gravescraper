@@ -42,6 +42,7 @@ const TOO_LONG := 18.0 # seconds; if a few zombies of a tide are lost, the fight
 const ON_YOU := 9.0 # and when no zombie of the tide has been so near to any player
 const FOR := 4.0 # for so long
 const WILD := {scuttle = 6.4} # crawlers of a tide with only crawlers
+const GOES_BACK := 0.45 # seconds until a hand is back in the earth, or gone over the edge
 const STOPPED := 60.0 # an arena.timer longer than this means a test or the console has stopped the clock
 const REARS := 1.25 # seconds the last one screams
 const MAD := {speed = 3.6, crawl = 5.6, health = 1.6, size = 1.2} # and what the last zombie is like then
@@ -887,21 +888,30 @@ func reach_up(stirs: Array) -> void:
 			claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			claw.visible = false
 			add_child(claw)
-			hands.append({claw = claw, at = at, way = way, turn = randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z), up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15, goes = breath + 0.5 + k * 0.29, there = false})
+			hands.append({claw = claw, at = at, way = way, turn = randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z), left = -1.0, up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15, goes = breath + 0.5 + k * 0.29, there = false})
 
-func let_go() -> void:
+# Every hand goes back to where the hand came from: into the earth, over the edge, away from the glass. At once: the floor is gone.
+func let_go(at_once := false) -> void:
 	for h in hands:
-		h.claw.queue_free()
-	hands.clear()
+		if at_once or not h.there:
+			h.claw.queue_free()
+		elif h.left < 0:
+			h.left = clock
+	hands.assign(hands.filter(func(h: Dictionary) -> bool: return not h.claw.is_queued_for_deletion()))
 
-# Each hand slams down, feels about, and goes when the rest of the zombie comes.
+# Each hand slams down, feels about, and goes back when the rest of the zombie comes. Never just gone (the user).
 func grasp() -> void:
 	var on := clock - began
-	for h in hands: # bigger than real hands, because the floor is dark
-		if on < h.up:
+	for h: Dictionary in hands.duplicate(): # bigger than real hands, because the floor is dark
+		if h.left < 0 and h.there and (on > h.goes or not dark and mood != "feint"):
+			h.left = clock
+			arena.play("dig", h.at, randf_range(1.2, 1.5), -8)
+		if h.left < 0 and (on < h.up or not dark and mood != "feint"):
 			continue
-		if on > h.goes or not dark and mood != "feint":
-			h.claw.hide()
+		var back := clampf((clock - h.left) / GOES_BACK, 0, 1) if h.left >= 0 else 0.0
+		if back >= 1:
+			h.claw.queue_free()
+			hands.erase(h)
 			continue
 		if not h.there:
 			h.there = true
@@ -910,7 +920,7 @@ func grasp() -> void:
 		var up := minf((on - h.up) / 0.14, 1)
 		var claws := sin(clock * 7 + h.up * 40) * 0.12
 		var turned := Basis(Quaternion(Vector3.DOWN, h.way)) * Basis(Vector3.UP, h.turn if h.way.y > 0.9 else 0.0)
-		h.claw.global_transform = Transform3D(turned.rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up))).scaled_local(Vector3.ONE * 1.4)
+		h.claw.global_transform = Transform3D(turned.rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up) + 1.0 * back * back)).scaled_local(Vector3.ONE * 1.4)
 
 # The zombies come.
 func flood() -> void:
@@ -1006,7 +1016,7 @@ func fade(delta: float) -> void:
 	if dark or hands or dusk > 0 or hush > 0 or cuts > 0:
 		dark = false
 		breathing = 0.0
-		let_go()
+		let_go(true)
 		hush = move_toward(hush, 0, delta * 2)
 		cuts = move_toward(cuts, 0, delta)
 		dusk = move_toward(dusk, 0, delta * 1.4)
@@ -1109,7 +1119,7 @@ func relight() -> void:
 	dark = false
 	breathing = 0.0
 	spots = []
-	let_go()
+	let_go(true)
 	looks = 0.0
 	shaken = 0.0
 	lamps.clear()
@@ -1399,7 +1409,7 @@ func hear_state(s: Dictionary) -> void:
 		began = clock - (breath - breathing)
 		looks = breathing + 2.0
 		spots = []
-		let_go()
+		let_go(true)
 		reach_up(s.stirs)
 		eats_light()
 	elif s.dark:
