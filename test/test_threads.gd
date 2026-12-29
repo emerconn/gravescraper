@@ -67,11 +67,17 @@ func in_line() -> void:
 	Gore.finish()
 	check(came.size() == 320 and not Gore.jobs and not Gore.in_lane, "and what nobody wants any more is dropped")
 
+# What the jobs of `Gore.later` run on the other thread while the main thread may run the same: the jobs wait for each other, but the main thread calls the functions here without `alone`.
+# A function that a new job shares with the rest of the game belongs here.
+const BOTH := [["armory.gd", ["fit", "glove", "grips", "hand_of", "links"]], ["bodies.gd", ["at", "meat", "shape"]], ["extras.gd", ["alter", "beside", "in_one_hand"]], ["film.gd", ["bright", "even"]], ["fits.gd", ["alter"]],
+	["giants.gd", ["lump"]], ["gore.gd", ["around", "arrays", "cell_at", "extent", "loose", "measure", "snapshot"]], ["guns.gd", ["make", "sights_of"]], ["horde.gd", ["side_of"]], ["innards.gd", ["toned"]],
+	["tint.gd", ["bone", "dim", "flesh", "guess", "lump", "wet"]]]
+
 # What several threads run at once (the top of gore.gd says why): no operator may meet anything out of a Dictionary or an Array before
 # the value has a type, and no whole numbers may be divided. This test reads the scripts, so the test finds what a crash would only find now and then.
 func written_so() -> void:
 	for all: Array in [["gore.gd", Gore.TOGETHER + [&"work_off", &"alone"]], ["sfx.gd", ["render", "render_takes", "make_band"]], ["foley.gd", ["machine"]],
-			["floors.gd", ["kept_clear", "fill"]], ["door.gd", ["ask"]]]: # floors.gd draws on another thread too, and the listed functions are used here meanwhile. door.gd waits seconds for the router
+			["floors.gd", ["kept_clear", "fill", "shuffled"]], ["door.gd", ["ask"]]] + BOTH: # floors.gd draws on another thread too, and the listed functions are used here meanwhile. door.gd waits seconds for the router
 		var bad: Array = await undecided(all[0], all[1])
 		check(bad.is_empty(), "%s: Godot knows how to work out every line that threads share %s" % [all[0], bad])
 	var own := []

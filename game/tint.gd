@@ -45,8 +45,10 @@ static func lump(p: Vector3, salt: float) -> float:
 # Dead skin. p: where on that part, -1 to 1 each way.
 static func flesh(p: Vector3, s: Dictionary, salt := 0.0) -> Color:
 	var skin: Color = s.skin
-	var from: float = s.salt + salt
-	var sunk: float = p.dot(s.lay) + sin(p.x * 5 + from) * sin(p.y * 4.3 + from * 1.7) * 0.22
+	var from: float = s.salt
+	from += salt
+	var lay: Vector3 = s.lay
+	var sunk := p.dot(lay) + sin(p.x * 5 + from) * sin(p.y * 4.3 + from * 1.7) * 0.22
 	skin = skin.lerp(LIVOR, smoothstep(0.3, 0.7, sunk) * 0.68)
 	var l := lump(p * 1.55, from)
 	skin = skin.lerp(s.bruise, smoothstep(0.2, 0.55, l) * 0.62)

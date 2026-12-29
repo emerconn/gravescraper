@@ -36,14 +36,21 @@ static func beside(parts: Dictionary, special: String) -> Dictionary:
 static func alter(stats: Dictionary, parts: Dictionary) -> void:
 	for place: String in parts:
 		var part: Dictionary = ALL[parts[place]]
-		stats.muzzle -= part.get("longer", 0.0) # the fire comes out at the end of the part
+		var muzzle: float = stats.muzzle # with types, because the other thread makes guns as well
+		var longer: float = part.get("longer", 0.0)
+		stats.muzzle = muzzle - longer # the fire comes out at the end of the part
 		stats.merge(part.get("sets", {}), true)
 		var times: Dictionary = part.get("times", {})
 		for key: String in times:
+			var by: float = times[key]
+			var was: float = stats.get(key, 1.0)
 			if key == "kick":
-				stats.kick = stats.get("kick", 1.0) * times.kick
+				stats.kick = was * by
 			elif stats.get(key, 0) and not (key == "mag" and stats.has("heat")): # a gun that never runs out needs no more rounds
-				stats[key] = roundi(stats[key] * times[key]) if stats[key] is int else stats[key] * times[key]
+				if stats[key] is int:
+					stats[key] = roundi(was * by)
+				else:
+					stats[key] = was * by
 
 # --- What a part looks like ---
 

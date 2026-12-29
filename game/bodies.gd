@@ -249,7 +249,7 @@ static func at(c: Vector3i, d: Vector3i) -> Vector3:
 
 # Meat, where the skin is gone.
 static func meat(rng: RandomNumberGenerator) -> Color:
-	return Tint.wet(["430d0c", "5c1512", "2e0a09", "6b2419"][rng.randi() % 4])
+	return Tint.wet(["430d0c", "5c1512", "2e0a09", "6b2419"][rng.randi() & 3])
 
 # Cloth that has been in the ground: darker below, and stiff with blood in places.
 static func cloth(color: Color, p: Vector3, s: Dictionary, rng: RandomNumberGenerator) -> Color:

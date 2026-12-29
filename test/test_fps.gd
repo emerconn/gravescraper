@@ -13,10 +13,18 @@ var failed := false
 # that check sounds make sounds. For the rest each sound is a second of nothing: the game plays, stops and counts the empty sound as ever.
 const HEARS := ["noises", "threads", "mech"]
 func _init() -> void:
+	RenderingServer.frame_post_draw.connect(lets_the_mixer_end)
 	var args := OS.get_cmdline_user_args()
 	if args and args[0] in HEARS or not get_script().resource_path.get_file().begins_with("test_"): # check_sounds.gd builds on this one, too
 		return
 	deaf()
+
+# When a sound moves, Godot 4.8 frees the sound's old volumes two frames later, and by then the mixer has to be done with the old volumes (`_mix_step`). In a test a frame takes a
+# millisecond, and on a busy machine the mixer rests for longer than that: one game in some hundred read what was no longer there, and crashed or damaged something else. Waiting here
+# until the mixer is between two rounds means that nobody can still have the old volumes.
+func lets_the_mixer_end() -> void:
+	AudioServer.lock()
+	AudioServer.unlock()
 
 func deaf() -> void:
 	var sfx = load("res://game/sfx.gd")
@@ -8103,14 +8111,14 @@ func debts() -> void:
 	var went := 0.0
 	var top_speed := 0.0
 	p.position = hops.position + Vector3(0, 0, 6)
-	for k in 60 * 8:
+	for k in 60 * 24: # eight seconds once held one rush too many
 		p.position = hops.position + (p.position - hops.position).normalized().rotated(Vector3.UP, 0.01) * 6
 		p.velocity = Vector3.ZERO
 		await physics_frame
 		var fast: float = Vector2(hops.velocity.x, hops.velocity.z).length()
 		went += fast / 60
 		top_speed = maxf(top_speed, fast)
-	check(went / 8 < 4.9 and top_speed > 5.5, "a runner that came back comes in rushes, and the player can walk away from the runner (%.1f m/s, %.1f at most)" % [went / 8, top_speed])
+	check(went / 24 < 4.9 and top_speed > 5.5, "a runner that came back comes in rushes, and the player can walk away from the runner (%.1f m/s, %.1f at most)" % [went / 24, top_speed])
 	hops.free()
 
 	# Left alone in the middle of the hush

@@ -99,6 +99,15 @@ const ALL := {
 
 const FITS := Fits.ALL # what the gunsmith can put on guns
 
+# One number of a gun, that many times as big. Everything has a type, because the other thread makes guns as well (`Gore.later`). whole: a whole number stays whole.
+static func grows(stats: Dictionary, key: String, by: float, whole := true) -> void:
+	var was: float = stats[key]
+	var now := was * by
+	if whole and stats[key] is int:
+		stats[key] = int(now)
+	else:
+		stats[key] = now
+
 # A gun the player can hold. "stats" is what the gun can do at the gun's Pack-a-Punch level.
 static func make(id: String, level := 0, fit := "", extras := {}) -> Dictionary:
 	extras = Extras.beside(extras, fit)
@@ -107,19 +116,20 @@ static func make(id: String, level := 0, fit := "", extras := {}) -> Dictionary:
 		stats.merge(ALL[id].pap, true)
 		stats.glow = LEVEL_COLORS[level]
 	if level > 1:
-		stats.name += " II"
-		stats.damage *= 2
-		stats.reserve = int(stats.reserve * 1.5)
+		var plain: String = stats.name
+		stats.name = plain + " II"
+		grows(stats, "damage", 2.0)
+		grows(stats, "reserve", 1.5)
 		if stats.has("heat"):
-			stats.heat *= 0.6
+			grows(stats, "heat", 0.6, false)
 		else:
-			stats.mag = int(stats.mag * 1.5)
+			grows(stats, "mag", 1.5)
 		for key: String in ["blast", "shove", "pop", "fuse", "radius"]:
 			if stats.has(key):
-				stats[key] *= 1.3
+				grows(stats, key, 1.3, false)
 		for key: String in ["chain", "ricochet", "shatter"]:
 			if stats.has(key):
-				stats[key] *= 2
+				grows(stats, key, 2.0)
 		stats.merge(ALL[id].get("again", {}), true)
 	if fit:
 		Fits.alter(stats, fit)
@@ -325,20 +335,25 @@ static func at_range(stats: Dictionary, far: float) -> float:
 static func top_at(id: String, z: float) -> float:
 	var top := -1.0
 	for part: Array in Armory.MODELS[id].parts:
-		if (part.size() < 5 or part[4] == Vector3.ZERO) and absf(part[2].z - z) <= part[1].z / 2 + 0.01 and absf(part[2].x) < 0.05:
-			top = maxf(top, part[2].y + part[1].y / 2)
+		var size: Vector3 = part[1]
+		var at: Vector3 = part[2]
+		var turned: Vector3 = part[4] if part.size() > 4 else Vector3.ZERO
+		if turned == Vector3.ZERO and absf(at.z - z) <= size.z / 2 + 0.01 and absf(at.x) < 0.05:
+			top = maxf(top, at.y + size.y / 2)
 	return top
 
 # What the player aims with: the boxes the sights are made of, "sight": the point the player looks through, "optic": what kind the optic is, and the optic's glass if there is one.
 static func sights_of(id: String, level: int) -> Dictionary:
 	var stats: Dictionary = make(id, level).stats
-	if stats.get("mode") in ["swing", "draw"] or stats.has("dual"):
+	var mode: String = stats.get("mode", "")
+	if mode == "swing" or mode == "draw" or stats.has("dual"):
 		return {}
 	var kind: String = OPTICS.get(id, "iron") if level else "iron"
 	var made_of := []
 	var add := func(size: Vector3, at: Vector3, code: String, turn := 0.0) -> void:
 		made_of.append([code, size, at, "sights", Vector3(0, 0, turn)])
-	var front: float = stats.muzzle + (0.03 if id != "pistol" else 0.11)
+	var front: float = stats.muzzle
+	front += 0.03 if id != "pistol" else 0.11
 	var back := 0.02 if id != "gravity" else 0.13
 	while top_at(id, front) < -0.5: # some guns have nothing in the middle at the front, and the sight has to stand on something
 		front += 0.01
@@ -439,12 +454,15 @@ static func add_irons(add: Callable, kind: String, line: float, front: float, ba
 		"claws": # two at each end, and you aim between the tips
 			line += 0.04
 			for end: Array in [[front, foot, 0.013, 1.0], [back, deck, 0.021, 0.8]]:
+				var z: float = end[0]
+				var low: float = end[1]
+				var wide: float = end[2]
 				for side: float in [-1, 1]:
-					var high: float = line - end[1]
-					add.call(Vector3(0.01, high * 0.62, 0.016), Vector3(side * (end[2] + 0.012), end[1] + high * 0.3, end[0]), "o", side * -0.35)
-					add.call(Vector3(0.008, high * 0.5, 0.012), Vector3(side * (end[2] + 0.009), end[1] + high * 0.76, end[0]), "o", side * 0.45)
-					add.call(Vector3(0.007, 0.007, 0.012), Vector3(side * end[2], line, end[0]), lit)
-				add.call(Vector3(end[2] * 2 + 0.03, 0.008, 0.02), Vector3(0, end[1] + 0.002, end[0]), "d")
+					var high := line - low
+					add.call(Vector3(0.01, high * 0.62, 0.016), Vector3(side * (wide + 0.012), low + high * 0.3, z), "o", side * -0.35)
+					add.call(Vector3(0.008, high * 0.5, 0.012), Vector3(side * (wide + 0.009), low + high * 0.76, z), "o", side * 0.45)
+					add.call(Vector3(0.007, 0.007, 0.012), Vector3(side * wide, line, z), lit)
+				add.call(Vector3(wide * 2 + 0.03, 0.008, 0.02), Vector3(0, low + 0.002, z), "d")
 		"fangs": # a peak of ice seen through a gap
 			line += 0.024
 			for side: float in [-1, 1]:

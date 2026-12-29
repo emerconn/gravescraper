@@ -47,7 +47,7 @@ static func grid(d: Vector3i) -> Dictionary:
 	if d not in grids:
 		var g := {at = [] as Array[Vector3i], mid = PackedVector3Array(), near = PackedInt32Array(), core = PackedByteArray()}
 		for i in d.x * d.y * d.z:
-			var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
+			var c := Vector3i(posmod(i, d.x), posmod(int(float(i) / d.x), d.y), int(float(i) / (d.x * d.y)))
 			g.at.append(c)
 			g.mid.append((Vector3(c) + Vector3.ONE / 2) / Vector3(d) - Vector3.ONE / 2)
 			g.core.append(int(is_core(d, c)))
@@ -202,10 +202,11 @@ static func holds(piece: Dictionary, at: Vector3) -> bool:
 # Whether something is still held there: an eye lies in the socket, or hangs before the face, where there's no block.
 static func around(piece: Dictionary, cells: PackedByteArray, at: Vector3) -> bool:
 	var c := cell_at(piece, at)
+	var d: Vector3i = piece.dims
 	if not piece.has("eyes"):
 		return cells[index(piece.dims, c)]
 	for k in 5: # what's behind the eye
-		if c.z + k < piece.dims.z and cells[index(piece.dims, c + Vector3i(0, 0, k))]:
+		if c.z + k < d.z and cells[index(d, c + Vector3i(0, 0, k))]:
 			return true
 	return false
 
@@ -217,7 +218,9 @@ static func index(d: Vector3i, c: Vector3i) -> int:
 	return c.x + d.x * (c.y + d.y * c.z)
 
 static func cell_at(piece: Dictionary, at: Vector3) -> Vector3i:
-	return Vector3i(((at / piece.size + Vector3.ONE / 2) * Vector3(piece.dims)).floor()).clamp(Vector3i.ZERO, piece.dims - Vector3i.ONE)
+	var size: Vector3 = piece.size
+	var d: Vector3i = piece.dims
+	return Vector3i(((at / size + Vector3.ONE / 2) * Vector3(d)).floor()).clamp(Vector3i.ZERO, d - Vector3i.ONE)
 
 static func center(piece: Dictionary, c: Vector3i) -> Vector3:
 	return ((Vector3(c) + Vector3.ONE / 2) / Vector3(piece.dims) - Vector3.ONE / 2) * piece.size
@@ -335,7 +338,8 @@ static func is_cut(piece: Dictionary, at: Vector3) -> bool:
 
 static func measure(piece: Dictionary) -> void:
 	var count: int = piece.cells.count(1)
-	piece.left = float(count) / piece.full
+	var full: float = piece.full
+	piece.left = count / full
 	if count:
 		piece.box = extent(piece, piece.cells)
 
@@ -365,9 +369,10 @@ static func loose(piece: Dictionary) -> PackedByteArray:
 	var d: Vector3i = piece.dims
 	var core: PackedByteArray = grid(d).core
 	var cells: PackedByteArray = piece.cells
-	var middle: bool = piece.root == Vector3.ZERO
-	var axis: int = piece.root.abs().max_axis_index()
-	var end := d[axis] - 1 if piece.root[axis] > 0 else 0
+	var root: Vector3 = piece.root
+	var middle := root == Vector3.ZERO
+	var axis := root.abs().max_axis_index()
+	var end := d[axis] - 1 if root[axis] > 0 else 0
 	var firsts := PackedInt32Array() # where each run begins,
 	var lasts := PackedInt32Array() # and ends
 	var rows := PackedInt32Array() # the first run of each row, and the run after the row's last
@@ -377,7 +382,7 @@ static func loose(piece: Dictionary) -> PackedByteArray:
 	var row := 0
 	var i := cells.find(1)
 	while i >= 0:
-		var of := i / d.x
+		var of := int(float(i) / d.x) # never `/` or `%` between whole numbers here, see the top
 		while row < of:
 			row += 1
 			rows[row] = firsts.size()
@@ -388,11 +393,11 @@ static func loose(piece: Dictionary) -> PackedByteArray:
 			var k := core.find(1, i)
 			holds_on = k >= 0 and k <= to
 		elif axis == 1:
-			holds_on = of % d.y == end
+			holds_on = posmod(of, d.y) == end
 		elif axis == 2:
-			holds_on = of / d.y == end
+			holds_on = int(float(of) / d.y) == end
 		else:
-			holds_on = i % d.x <= end and to % d.x >= end
+			holds_on = posmod(i, d.x) <= end and posmod(to, d.x) >= end
 		if holds_on:
 			queue.append(firsts.size())
 		kept.append(int(holds_on))
@@ -411,8 +416,8 @@ static func loose(piece: Dictionary) -> PackedByteArray:
 		done += 1
 		var from := firsts[run]
 		var to := lasts[run]
-		var of := from / d.x
-		var y := of % d.y
+		var of := int(float(from) / d.x)
+		var y := posmod(of, d.y)
 		for side in 4:
 			if side == 0 and y == 0 or side == 1 and y == d.y - 1:
 				continue
@@ -527,7 +532,8 @@ static func arrays(piece: Dictionary) -> Array:
 		var m := Vector3(side) * half
 		outs.append(Vector3(side))
 		corners.append_array([m - u - v, m + u - v, m + u + v, m - u + v])
-	var bleeds: bool = piece.stuff < 1 or piece.stuff == JELLY
+	var stuff: int = piece.stuff
+	var bleeds := stuff < 1 or stuff == JELLY
 	var under: Dictionary = piece.under
 	var order := PackedInt32Array()
 	var at := cells.find(1)

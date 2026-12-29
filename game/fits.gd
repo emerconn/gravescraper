@@ -185,18 +185,27 @@ const ALL := {
 
 # What an attachment does to a gun's numbers.
 static func alter(stats: Dictionary, fit: String) -> void:
-	for key: String in ALL[fit].get("times", {}):
+	var times: Dictionary = ALL[fit].get("times", {})
+	for key: String in times:
 		if stats.get(key, 0):
-			stats[key] = int(stats[key] * ALL[fit].times[key]) if stats[key] is int else stats[key] * ALL[fit].times[key]
+			var by: float = times[key] # with types, because the other thread makes guns as well
+			var was: float = stats[key]
+			if stats[key] is int:
+				stats[key] = int(was * by)
+			else:
+				stats[key] = was * by
 	stats.merge(ALL[fit].get("sets", {}), true)
 	match fit:
 		"slug":
 			stats.what = ALL.slug.what
-			stats.damage = int(stats.damage * stats.pellets * 0.7)
+			var damage: float = stats.damage
+			var pellets: float = stats.pellets
+			stats.damage = int(damage * pellets * 0.7)
 			stats.erase("pellets")
 			stats.merge({spread = 0.012, choke = 0.65, pierce = 1, heavy = true, fade = [22.0, 50.0, 0.4]}, true)
 		"feathers": # so the arrow has a next head to turn to
-			stats.pierce = stats.get("pierce", 0) + 1
+			var pierce: int = stats.get("pierce", 0)
+			stats.pierce = pierce + 1
 		"dragon": # enemies stay on the feet, and come at the player burning
 			stats.erase("knock")
 			stats.erase("shove")

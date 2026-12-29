@@ -376,7 +376,7 @@ static func links() -> Array:
 	var all := []
 	for i in 9:
 		var u := (i + 0.5) / 9
-		var turn := Vector3(PI / 2 * (i % 2), 0, (u * 2 - 1) * 0.9)
+		var turn := Vector3(PI / 2 * (i & 1), 0, (u * 2 - 1) * 0.9)
 		var at := Vector3(u, -0.16 * (1 - pow(u * 2 - 1, 2)), 0)
 		for side: int in [-1, 1]:
 			all.append(["g", Vector3(0.24, 0.01, 0.01), at + Basis.from_euler(turn) * Vector3(0, side * 0.014, 0), "link", turn])

@@ -523,7 +523,7 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 			planks.append(arena.gib_body(m, from, size, push * randf_range(4, 10) + away + Vector3(randfn(0, 1), randf_range(0.5, 3), randfn(0, 1)), Arena.coat))
 		leaf.hide()
 	for k in 6: # harder each time: once in a while a piece wedged in the frame stood through three pushes
-		get_tree().create_timer(0.6 + k * 0.45, false).timeout.connect(tip_over.bind(planks, push * (1 + k * 0.25)))
+		get_tree().create_timer(0.6 + k * 0.3, false).timeout.connect(tip_over.bind(planks, push * (1 + k * 0.25)))
 	for k in 4:
 		var b = arena.burst(middle + Vector3.UP * (k - 1.5) * 0.6, Color("6a4a2c") if look.wall in ["crypt", "arch"] else Color(look.stone).lightened(0.2), 18, [0.05, 0.12][k % 2])
 		b.direction = push + Vector3.UP * 0.4
