@@ -22,6 +22,8 @@ Rain, snow, ash and embers. The user (2026-12-28) wants drops that hit the floor
 - **The picture is drawn every `FRESH` seconds**, because enemies walk. Rarer pictures bring nothing: once a second instead of ten times, at the stairs of a cleared floor, gave 136 frames a second instead of 135 (2026-12-29).
 - **Drops begin at heights spread over 8 m** (`high` in `FALLS`): from the same height all drops hit at the same time, and the rain beat like waves for a minute (hits between 113 and 3,123 within two seconds, now between 775 and 1,664). No single picture shows that. Count over some seconds. When the rain starts, the drops are spread over a whole round, the time of the splash too (`RESTART`), or the hits come in waves for some seconds after each change of floor.
 - **Gusts** (`gusts`): rain, snow and ash take the same gust front as the flags ([wind](wind.md)), worked out from the shared numbers `wind`, so the rain slants harder where the front has just hit. Each drop keeps the drop's own way in `TRANSFORM[0]`, and `DROP` lays the blocks along that way.
+- **Right before the eyes** (nearer than 3 m) falling drops get thin and pale, and from 1.4 m on there are none: a drop there was a bar as thick as a finger, right across the enemies. Splashes stay.
+- **Flakes are 4 to 8 cm big.** At half the size nobody noticed the snow. Ash and embers are smaller, because embers also float inside, before letters.
 - **What the rain costs** (2026-12-29, storm on an empty floor, all in one app): 0.45 ms of the chip, 0.2 for wet things and rings, 0.25 for the drops. A height picture is some 280 draws.
 - **Gaps and glass** (`roof`, the layer `ONLY_RAIN`): grating has gaps, and the picture leaves out everything see-through, so walkways and ceilings get plates that only the rain sees. When a panel of a ceiling goes, `leaks` in `shell.gd` takes the plate away. Everything new with gaps or of glass that should keep the rain off needs such plates.
 - **Not in the pictures for the puddles** ([mirrors](mirrors.md)): the rain is on the layer `SEEN`.
@@ -29,7 +31,7 @@ Rain, snow, ash and embers. The user (2026-12-28) wants drops that hit the floor
 ## Wet things (paint.gd)
 
 - **`rain`** (shared numbers): how much falls now, a clock, and how wet everything is. The clock is there because no shader with `discard` may ask for `TIME` ([light](light.md)).
-- **Only under the open sky**: `soaked` asks the picture of bounced light how much of the sky a place sees.
+- **Only under the open sky**: `soaked` asks the picture of bounced light how much of the sky a place sees. That picture knows ceilings and walkways, but not the next floor overhead. So `roofed` dries everything below that floor in two and a half seconds, or coffins and the Pack-a-Punch come up wet under a roof.
 - **Rings** are made of blocks of 3 cm, only in puddles, and lean the water, so the mirrored lamps break up. The rings don't belong to single drops, and nobody can tell. A ring has a little light of the ring's own (`glint`), as the drops have: without that light the rings were dark on dark, and nobody saw the rings.
 
 ## Pictures

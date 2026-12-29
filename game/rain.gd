@@ -154,10 +154,10 @@ void vertex() {
 		if (n < 3) {
 			vec3 y = normalize(MODEL_MATRIX[0].xyz), x = normalize(cross(y, vec3(0.3, 0.1, 1.0)));
 			turn = mat3(x, y, cross(x, y));
-			float wide = (n == 0 ? 0.017 : n == 1 ? 0.011 : 0.006) * big + 0.35 * dot_;
+			float near = smoothstep(1.4, 3.0, far), wide = ((n == 0 ? 0.017 : n == 1 ? 0.011 : 0.006) * big + 0.35 * dot_) * near; // right before the eyes a drop would be a bar that hides enemies
 			size = vec3(wide, n == 0 ? 0.1 : n == 1 ? 0.22 : 0.3, wide);
 			at -= y * (n == 0 ? 0.05 : n == 1 ? 0.21 : 0.47);
-			paint.a = (n == 0 ? 0.75 : n == 1 ? 0.5 : 0.3);
+			paint.a = (n == 0 ? 0.75 : n == 1 ? 0.5 : 0.3) * near;
 		}
 	} else if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && t > 0.0)) { // the hit: blocks fly up and out, and one stands in the middle
 		vec3 up = normalize(MODEL_MATRIX[1].xyz), x = normalize(cross(up, abs(up.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0))), z = cross(x, up);
@@ -180,8 +180,8 @@ void vertex() {
 			paint.a = 0.9;
 		}
 	} else if (n == 0 && kind < 3.5) { // flakes, ash and embers
-		size = vec3(kind < 1.5 ? 0.028 : 0.022) * big * (1.0 - max(t, 0.0) / 1.3) + 0.3 * dot_;
-		size *= 1.0 - smoothstep(10.0, 15.0, far);
+		size = vec3(kind < 1.5 ? 0.06 : 0.022) * big * (1.0 - max(t, 0.0) / 1.3) + 0.3 * dot_; // half as big, and nobody notices that snow falls
+		size *= (1.0 - smoothstep(10.0, 15.0, far)) * smoothstep(1.2, 2.6, far);
 		paint = kind < 1.5 ? vec4(0.85, 0.9, 0.95, 0.95) : vec4(0.05, 0.045, 0.045, 0.95);
 		if (kind > 2.5) {
 			paint.rgb = vec3(1.0, 0.31, 0.08);
@@ -220,6 +220,7 @@ var due := 0.0 # seconds until the next picture
 var looked := 0.0 # and until the next look for edges
 var clock := 0.0 # for the rings in the puddles (paint.gd), which must not ask for TIME
 var wet := 0.0 # how wet everything under the sky is
+var roofed := 0.0 # how dry everything on the player's floor is again, because the next floor hangs over the player
 
 func setup(from: Node3D) -> void:
 	arena = from
@@ -284,7 +285,8 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 	var pours: float = now.rain * float(not arena.next or not arena.next.visible) # the next floor is a roof
 	clock = fmod(clock + delta, 3600.0)
 	wet = move_toward(wet, minf(now.rain * 1.7, 1), delta * (0.4 if now.rain > 0.1 else 0.03))
-	RenderingServer.global_shader_parameter_set("rain", Vector4(pours, clock, wet, 0))
+	roofed = move_toward(roofed, 1, delta * 0.4) if arena.next and arena.next.visible else 0.0 # what stands down here dries, and upstairs everything is wet from the first moment on
+	RenderingServer.global_shader_parameter_set("rain", Vector4(pours, clock, wet, roofed))
 	visible = much > 0.02 or ash > 0.01 or not arena.loaded # behind the menu, or the first drop takes 50 ms
 	field.visible = visible
 	var down: Basis = arena.city.outside.basis # straight down out there, however the player's floor leans (lean.gd)

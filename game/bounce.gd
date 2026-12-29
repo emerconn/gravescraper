@@ -17,7 +17,7 @@ const PANES := 0.06 # of a church window's light comes through the window's pict
 const SHOT := 6.0 # times the light of a shot, or nobody would notice the light: a shot lasts three steps
 const GIVES := 0.2 # how much of the light the floor and the walls give back
 const GLASS := 0.25 # how much of the sky comes in through the windows
-const LOOKS_UP := 13.0 # metres from the middle of the stairs: from there on the player looks up through the hole
+const LOOKS_UP := 22.0 # metres from the eyes to a lamp beside the hole over the stairs: from there on the lamp fades. The hole can be seen from far away
 const CORNERS: Array[Vector2] = [Vector2.ZERO, Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 const PLANNED := """
 uniform sampler2D plan : filter_nearest; // red: a wall. green: something overhead. blue: a floor
@@ -209,6 +209,12 @@ func all_shine() -> void:
 	for l: Variant in lights:
 		if is_instance_valid(l):
 			l.layers = 1
+			as_before(l)
+
+# A lamp beside the hole over the stairs again fades as far away as all lamps do.
+func as_before(l: Light3D) -> void:
+	if l.distance_fade_begin == LOOKS_UP:
+		arena.shade(l)
 
 # --- Lamps that light nothing the player can see ---
 # The engine reckons with every lamp wherever the lamp reaches, also behind walls: in a church more than half of the lamps are in other rooms, and cost 0.8 ms of each frame. So indoors,
@@ -273,21 +279,25 @@ func hides(ground: float) -> void:
 					looks[some[i]] = all[i])
 
 # The floor that hangs over the player: the slab lies between that floor's lamps and everything the player sees, and still each lamp cost as much as a lamp down here (#58: a sixth of a
-# cleared floor). Only near the stairs the player looks up through the hole, and on the way up at everything.
+# cleared floor). Only the lamps beside the hole over the stairs light something that the player sees from down here, and on the way up all lamps do.
 func hides_upstairs(ground: float) -> void:
 	var eyes: Camera3D = arena.get_viewport().get_camera_3d()
 	if not is_instance_valid(arena.next) or not eyes:
 		return
 	var hole := arena.by_stairs(0, -6) as Vector3
 	var climbs := eyes.global_position.y > ground + 2.4 or eyes.global_position.y < ground # or falls past the floor, and sees the lamps at the edge
-	var near := Vector2(eyes.global_position.x - hole.x, eyes.global_position.z - hole.z).length() < LOOKS_UP
-	var now := [climbs, near, lights.size(), arena.next.get_instance_id()]
+	var now := [climbs, lights.size(), arena.next.get_instance_id()]
 	if now == overhead:
 		return
 	overhead = now
 	for l: Variant in lights:
 		if is_instance_valid(l) and l.get_parent() == arena.next:
-			l.layers = int(climbs or near and Vector2(l.global_position.x - hole.x, l.global_position.z - hole.z).length() < (l.omni_range if l is OmniLight3D else l.spot_range))
+			var beside: bool = Vector2(l.global_position.x - hole.x, l.global_position.z - hole.z).length() < (l.omni_range if l is OmniLight3D else l.spot_range) * (1.0 if l.is_in_group("candles") else 0.75) # at the end of the reach a big lamp lights next to nothing and costs as much as any other
+			l.layers = int(climbs or beside)
+			if climbs:
+				as_before(l)
+			elif beside: # fades softly with the distance. Switched on from 13 m on, the light popped on before the player's eyes
+				l.distance_fade_begin = minf(l.distance_fade_begin, LOOKS_UP)
 
 func meets(a: PackedInt64Array, b: PackedInt64Array, at: Vector2i, reach: float) -> bool:
 	var far := ceili(reach / Arena.CELL)

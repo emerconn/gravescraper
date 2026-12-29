@@ -68,10 +68,14 @@ const APART := 2.2 # metres between two small lights of different colours. Close
 
 # A small light for something that glows, unless there's one of that colour already nearby: each light costs wherever the light reaches.
 func shines(at: Vector3, color: String, power: float, reach: float, way := Vector3.ZERO, window := 0) -> void:
-	if lights.all(func(l: Array) -> bool:
-		var far: float = l[0].distance_to(at)
-		return far > (3.0 if way else reach * 0.8) if l[1] == color else way or l[4] or far > APART):
-		lights.append([at, color, power, reach, way, window, on])
+	if lights.any(func(l: Array) -> bool: return l[1] == color and l[0].distance_to(at) <= (3.0 if way else reach * 0.8)):
+		return
+	var others := lights.filter(func(l: Array) -> bool: return l[1] != color and not way and not l[4] and l[0].distance_to(at) <= APART)
+	if others and hash(Vector3i(at * 8)) % 2: # the place decides which colour shines. Once the first colour always did, and no orange tube in the club lit anything
+		return
+	for l: Array in others:
+		lights.erase(l)
+	lights.append([at, color, power, reach, way, window, on])
 
 # Rush.gd lets every such light go down with the lamps.
 static func light(l: Array) -> Light3D:

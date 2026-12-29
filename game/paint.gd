@@ -44,7 +44,7 @@ uniform vec4 pale = vec4(1.0); // this body's own skin,
 uniform vec4 dyed = vec4(1.0); // and cloth
 global uniform vec4 heart_at; // where the player's heart beats, and how dark everything has gone (sight.gd)
 global uniform vec4 heart_rings; // how far the last two beats have run out, and how strong each ring is
-global uniform vec4 rain; // how much falls now, a clock in seconds, and how wet everything under the sky is (rain.gd)
+global uniform vec4 rain; // how much falls now, a clock in seconds, how wet everything under the sky is, and how much of that has dried under the next floor (rain.gd)
 varying vec2 at;
 varying vec2 in_face; // from the middle of this side of the box, in metres
 varying flat vec2 half_face; // and how far that goes
@@ -158,7 +158,7 @@ void fragment() {
 	if (rain.z > 0.0 && flesh < 0.5 && forged < 0.5) {
 		vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		falls = mix(1.0, texture(bounced, (lies.xz + (mat3(INV_VIEW_MATRIX) * NORMAL).xz * 0.6 + 32.0) / 128.0).a, step(abs(lies.y - bounce_at.y - 2.0), 3.0)); // only where the sky can be seen
-		soaked = rain.z * smoothstep(0.4, 0.75, falls);
+		soaked = rain.z * smoothstep(0.4, 0.75, falls) * (1.0 - rain.w * step(lies.y, bounce_at.y + 5.95)); // the next floor is a roof (6 m up)
 		falls = rain.x * smoothstep(0.8, 0.95, falls);
 	}
 	if (wide > 0.0) {

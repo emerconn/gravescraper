@@ -4294,6 +4294,17 @@ func two_ways(a, p) -> void:
 	p.position = a.by_stairs(0, 4.0) + Vector3.UP * (a.floor_y(3) + 0.05)
 	await frames(60)
 	check(a.dry > 0.9, "and the rain doesn't wash the player or make the player slip there")
+	check(rain.wet > 0.2 and rain.roofed > 0.95, "and coffins and stands under that floor don't look rained on (%.2f, %.2f)" % [rain.wet, rain.roofed])
+	# The hole over the stairs is lit wherever the player looks from, and the light never pops on.
+	var beside := func() -> Array: return a.bounce.lights.filter(func(l: Variant) -> bool: return is_instance_valid(l) and l.get_parent() == a.next and l.layers == 1)
+	var lit := []
+	for far: float in [20.0, 12.0, 6.0, 1.0]:
+		p.position = a.by_stairs(0, far) + Vector3.UP * (a.floor_y(3) + 0.05)
+		p.velocity = Vector3.ZERO
+		await frames(3)
+		lit.append(beside.call().size())
+	var all_up: int = a.bounce.lights.filter(func(l: Variant) -> bool: return is_instance_valid(l) and l.get_parent() == a.next).size()
+	check(lit[0] > 0 and lit.min() == lit.max() and lit[0] < all_up and beside.call().all(func(l: Light3D) -> bool: return l.distance_fade_begin <= a.bounce.LOOKS_UP), "the same lamps upstairs light the hole from everywhere, and fade with the distance %s of %d" % [lit, all_up])
 	var both: Array = stones.call()
 	var plan: String = a.Floors.plan_of(a.tower_seed, 4)
 	check(both.size() == 2 and both[0].blocked() and not both[1].blocked() and both[1].offers.plan not in [plan, a.Floors.plan_of(a.tower_seed, 5)], "two gravestones to choose a floor from")
@@ -6605,6 +6616,15 @@ func indoors() -> void:
 		await physics_frame
 	var behind := func(l: Light3D) -> bool: return not a.ray(p.camera.global_position, l.global_position, a.WORLD).is_empty()
 	check(unseen.call().size() > 3 and unseen.call().all(behind), "lamps in other rooms aren't drawn (%d of %d), and lamps in sight are" % [unseen.call().size(), lamps.size()])
+	var hues := {} # two tubes of different colours close to each other, at a hundred places: the chip pays for one light, and each colour shines at some places
+	for i in 100:
+		var room := preload("res://game/dressing.gd").new(a.Floors.theme(a.tower_seed, 2), i)
+		room.shines(Vector3(i * 2.0, 1.9, i % 7), "2ae8ff", 2.0, 5.0)
+		room.shines(Vector3(i * 2.0 + 1.2, 1.9, i % 7), "ffd02a", 2.0, 5.0)
+		hues[room.lights[0][1]] = hues.get(room.lights[0][1], 0) + 1
+		if room.lights.size() != 1:
+			hues.both = 0
+	check(hues.size() == 2 and hues.values().min() > 25, "tubes of two colours take turns in lighting the room %s" % hues)
 	Input.action_press("forward")
 	await frames(60)
 	Input.action_release("forward")
