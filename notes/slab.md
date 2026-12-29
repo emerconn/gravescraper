@@ -36,8 +36,11 @@ On some open floors the next floor hangs over the fight from the beginning (`are
 - **Who lives:** everybody in the light (`in_light`), and the player also `GRACE` metres beside the light. The floor waits until the enemies in the light are dead.
 - **The crushed are counted and paid a few in each step** (`doomed`, `counts`), and never come apart as bodies: twenty bodies in one step took far too long.
 - **While the slab falls** nobody new comes, every enemy stands still and looks up (`stares`), and the floor can't be cleared (`lets_go`).
-- **Slow motion** (`SLOW`) only for a player alone, and never longer than `most` real milliseconds. `quickens` and `_exit_tree` give the time back.
-- **A player who falls past the windows** in that moment isn't crushed, and the hook brings the player onto the slab (`clears_below`). The same function brings an enemy that dug down in the hole back into the hole, and crushes whatever still climbs onto the old floor, or the floor would never end.
+- **Slow motion** (`SLOW`) only for a player alone, and never longer than `most` real milliseconds. `quickens` and `_exit_tree` give the time back, and so does the menu (`NOTIFICATION_PAUSED`), which was as slow as the fall.
+- **A player who falls past the windows** in that moment isn't crushed, and the hook brings the player onto the slab (`clears_below`). The same function brings an enemy that dug down in the hole back into the hole, and crushes whatever still climbs onto the old floor, or the floor would never end. The function also works once the floor is cleared: a player who was thrown over the edge climbed back onto the old floor, and was shut in under the slab for ever (2026-12-29).
+- **The player's gun in the Pack-a-Punch** comes back when the slab lands on the machine (`lands`). Before, the gun was gone for good.
+- **Ropes snap** at the blow, or a rope would tie the hole to the floor below.
+- **The blow knocks the letters down** (`bangs`): RUN TO THE LIGHT falls apart in the moment of the blow.
 - **Broken locks stay broken** when the player falls from the floor and comes back (`owed` in `last.gd`).
 - **After the blow** the coffins come up in the hole (`niche`), because the coffins are the player's pay for the floor. The other stands lie under the slab: that is the price of the slab.
 - **`sealed` in `arena.gd` clears the hole away** (group `under_floor`), as soon as the stairs have closed behind the player.
@@ -45,6 +48,7 @@ On some open floors the next floor hangs over the fight from the beginning (`are
 ## In peace
 
 - **`lower_next` asks the slab first** (`brings_next`): the same slab comes down slowly, the real floor takes the place of the concrete, the girders stay under the floor until the next floor begins, and the chains go up into the dark.
+- **The floor is over before the slab is built** (the first second, only by the console): the next floor comes as always, and the slab goes (`brings_next`). Before, the slab went on hanging over the next floor, and three locks would have dropped the slab on that floor.
 - **The player takes the other floor** (`choose_way`): the girders fly off with the floor (`lets_go_of_next`).
 
 ## With friends
@@ -53,6 +57,12 @@ On some open floors the next floor hangs over the fight from the beginning (`are
 - **A friend's enemy that looked crushed from here** and is still alive for the friend comes back (`finds_friends_enemies`).
 - **A crushed player** lies beside the hole on top of the slab, so a friend can help the player up.
 - **A friend who comes later** gets the slab as the slab is (`about`, `joins`).
+
+## Tests
+
+- **`odd` in `test_slab.gd`** (suites `slab4` to `slab6`): what a player can do wrong in the middle, each time on another tower and floor. `-- slab4 flown` runs one alone.
+- **`slab7`**: a bot fights under the slab, and drops the slab on the crowd on every other tower.
+- **`mad`**, by hand: `-- mad 3` runs 18 random fights with 33 kinds of trouble. The check of 2026-12-29 ran some 1,200 such fights and 90 bots.
 
 ## Sound
 

@@ -81,7 +81,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2`, `bridge3`, `crossing` | `test_bridge.gd` | The fallen skyscraper |
-| `slab`, `slab2`, `slab3` | `test_slab.gd` | The next floor crushes the crowd, or comes down in peace |
+| `slab` to `slab7` | `test_slab.gd` | The next floor crushes the crowd. Mistakes. A bot |
 | `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing, not even blood, hangs in the air. Mirror balls |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
@@ -95,7 +95,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
 | `storm`, `amid3`, `amid4` | `test_coop.gd` | Three break everything. A friend joins amid lightning or the worm |
-| `hoisted`, `plunge`, `plunge2`, `crushed`, `crushed2`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
+| `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
 | `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |

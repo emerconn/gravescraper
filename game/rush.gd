@@ -198,7 +198,7 @@ func settle() -> void:
 			lamps.append({at = arena.shell.to_global(l.at), inside = l, out = false, turns = INF, to = false})
 	else:
 		for l in arena.level.get_children():
-			if l is OmniLight3D and l.has_meta("shine"):
+			if l is OmniLight3D and l.has_meta("shine") and is_instance_valid(l.get_meta("shine")): # a KABOOM may have taken the lamp, before the slab came down (slab.gd)
 				lamps.append({at = l.global_position, light = l, full = l.light_energy, shine = l.get_meta("shine"), look = l.get_meta("shine").material_override, out = false, turns = INF, to = false})
 
 # --- Who may come, and when ---

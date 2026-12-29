@@ -40,6 +40,7 @@ throw               hangs you on a friend's gravity gun, though nobody's there. 
 ring [number]       the way down, from that floor. 5 if you don't say
 bolt [near|sky|glow] lightning: into a tower, down on your own roof, across the sky, or only behind the clouds
 bolt climber        the Climber, down to half of the health, and drawing lightning. Again: the next lightning at once
+slab [1 to 3]       the next floor hangs on chains over this floor, or over a floor further up. With a number: that many locks break, and the third drops the floor
 topple              the skyscraper beside the tower falls past the floor, once in a run
 bridge              the floor of this tower where the tower next door falls against the player's floor, right before the fall. Once more: the bridge gives
 freefall            the floor breaks away, and the fight goes on in the air, once in a run

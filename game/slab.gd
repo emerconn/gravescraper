@@ -102,6 +102,10 @@ func _exit_tree() -> void:
 	if slowed:
 		Engine.time_scale = 1.0
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and slowed: # or the menu would be as slow as the fall
+		quickens()
+
 var cells := {}
 var plan := {}
 var area := Rect2i()
@@ -263,9 +267,9 @@ func works(delta: float) -> void:
 					doomed.append(e)
 			if unsure and not doomed and t > RESTS + 1.5:
 				finds_friends_enemies()
-			if Engine.get_physics_frames() % 15 == 0 and not arena.next:
+			if Engine.get_physics_frames() % 15 == 0:
 				clears_below()
-				if t > 15 and not arena.get_tree().get_node_count_in_group("enemies") and not arena.player.last.how and (not arena.coop or arena.coop.leads()): # whatever the floor still waits for lies under the slab
+				if t > 15 and not arena.next and not arena.get_tree().get_node_count_in_group("enemies") and not arena.player.last.how and (not arena.coop or arena.coop.leads()): # whatever the floor still waits for lies under the slab
 					arena.awe = 0.0
 					arena.carriers.clear()
 					arena.rest.settle()
@@ -608,6 +612,8 @@ func blow() -> void:
 	arena.rest.settle()
 	arena.carriers.clear()
 	arena.horde.ends()
+	for rope: RefCounted in arena.ropes.all: # what a rope is tied to lies under the slab
+		rope.snaps()
 	for e: Node in arena.get_tree().get_nodes_in_group("bowing"):
 		e.queue_free()
 	for thing: Node in arena.get_tree().get_nodes_in_group("drones"): # the iron coffin that waited for the player is scrap now
@@ -644,6 +650,9 @@ func lands() -> void:
 		if lamp is OmniLight3D:
 			lamp.hide()
 	arena.level.hide()
+	var machine: Node = arena.press_stand()
+	if machine: # with the player's gun in the machine, the player has the gun back
+		machine.close_down()
 	for s: Node in arena.get_tree().get_nodes_in_group("shops") + arena.get_tree().get_nodes_in_group("pickups"):
 		if arena.level.is_ancestor_of(s):
 			s.remove_from_group("shops")
@@ -666,15 +675,18 @@ func lands() -> void:
 func clears_below() -> void:
 	var me: CharacterBody3D = arena.player
 	if not me.edge.how and not me.last.how and not in_light(me.position) and me.position.y < position.y + LIFT - 0.5 and me.position.y > position.y - 3:
-		var best := Vector3.INF
-		for at: Vector2i in plan:
+		var best := safe_place() if arena.next else Vector3.INF # the floor is cleared already: into the hole, where the coffins are
+		for at: Vector2i in plan if not arena.next else {}:
 			var spot: Vector3 = arena.cell_center(at.x, at.y) + Vector3.UP * (Arena.floor_y(number + 1) + 0.05)
 			if plan[at] == "." and spot.distance_to(me.position) < best.distance_to(me.position):
 				best = spot
 		rises(best)
-		me.position.y = best.y
+		if not arena.next:
+			me.position.y = best.y
 	for e: Node3D in arena.get_tree().get_nodes_in_group("enemies"):
-		if e in doomed or e.position.y > position.y + LIFT - 1 or e.goes_down or e.process_mode == PROCESS_MODE_DISABLED or not arena.is_ours(e):
+		if e in doomed or e.goes_down or e.process_mode == PROCESS_MODE_DISABLED or not arena.is_ours(e):
+			continue
+		if e.position.y > position.y + LIFT - 1 and (e.parts or in_light(e.position, 0.6) or e.position.y > position.y + Arena.FLOOR_H - 0.7): # in the hole, or on top. Anywhere else would be inside the slab
 			continue
 		if e in survivors:
 			e.unearth()
@@ -688,6 +700,7 @@ func clears_below() -> void:
 # What everybody sees and hears of the blow.
 func bangs() -> void:
 	var me: CharacterBody3D = arena.player
+	arena.hud.banner_stays = minf(arena.hud.banner_stays, arena.hud.banner_time) # the blow knocks the letters down
 	me.shake = maxf(me.shake, 3.0)
 	me.body.speed += Vector3.DOWN * 3.5
 	me.neck.speed += Vector3(-4, 0, randf_range(-4, 4))
@@ -731,18 +744,26 @@ func dust() -> void:
 		b.gravity = -0.7
 		b.smallest = 0.2
 		b.life = 3.6
-	for r: Rect2 in Arena.ground_plan(arena.tower_seed, number + 1, 99):
-		for i in 5:
-			var way: Vector2 = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].pick_random()
-			var at := r.get_center() + way * r.size / 2
-			var b = arena.burst(Vector3(at.x, ground + 0.5, at.y), Color("8a8071"), 40, 0.3)
-			b.direction = Vector3(way.x, 0.5, way.y)
-			b.spread = 60
-			b.fastest = 16
-			b.slowest = 4
-			b.damping = 2
-			b.gravity = -3
-			b.life = 2.6
+	var hole: Rect2i = Arena.stairs_of(number).cells
+	var brink := []
+	for at: Vector2i in cells:
+		for way: Vector2i in Floors.WAYS:
+			if not cells.has(at + way) and not hole.has_point(at + way):
+				brink.append([at, way])
+	brink.shuffle()
+	for i in mini(brink.size(), 42): # as high as a house, or the player in the hole sees nothing
+		var way: Vector2i = brink[i][1]
+		var at := (Vector2(brink[i][0]) + Vector2.ONE * 0.5 + Vector2(way) * 0.6) * Arena.CELL
+		var red := i % 3 == 0
+		var b = arena.burst(Vector3(at.x, ground + 0.5, at.y), Color("7a0808") if red else Color("8a8071").darkened(randf() * 0.4), 34, 0.16 if red else 0.36)
+		b.direction = Vector3(way.x * 0.45, 1.0, way.y * 0.45)
+		b.spread = 34
+		b.fastest = 17
+		b.slowest = 5
+		b.damping = 1.5
+		b.gravity = -9 if red else -4
+		b.smallest = 0.3
+		b.life = 3.0
 
 # The hands of the crushed stick out from under the girders, and jerk for a while. One hand in each step.
 func pokes_out(many: int) -> void:
@@ -880,7 +901,8 @@ func brings_next() -> bool:
 	if mood == "down":
 		arena.next = site.root
 		return true
-	if mood not in ["arrives", "hangs"] or tasks:
+	if mood not in ["arrives", "hangs"] or tasks: # the floor was over before the slab was built: the next floor comes as always, and no slab hangs over that floor
+		ends()
 		return false
 	from_high = high - sink
 	high = from_high
@@ -1002,6 +1024,7 @@ func ends() -> void:
 		add_to_group("under_floor")
 		set_physics_process(false)
 		set_process(false)
+		create_tween().tween_property(beam, "light_energy", 0.0, 0.7) # or the light would lie on the stone over the hole
 		return
 	if is_instance_valid(site) and site.root not in [arena.level, arena.next] and mood in ["falls", "down"]:
 		arena.mason.clear_away(site.root)

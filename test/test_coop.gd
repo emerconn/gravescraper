@@ -1544,6 +1544,93 @@ func crushed2() -> void:
 			await until(func() -> bool: return a.slab.is_down(), 8)
 			await wait(2)]])
 
+# A friend comes while the slab is still on the way, and in the middle of the fall.
+func crushed3() -> void:
+	await friends_join([
+		["the slab arrives", under_slab(), func() -> void:
+			while a.slab.tasks:
+				await physics_frame
+			var waits := func() -> void:
+				while a.slab and a.coop.mates.is_empty():
+					a.slab.t = 2.0
+					await physics_frame
+			waits.call()],
+		["the slab falls", under_slab(), func() -> void:
+			a.slab.cheat(0)
+			for i in 3:
+				put("walker", Vector3(a.slab.well.get_center().x + 6, a.floor_y(a.wave), a.slab.well.get_center().y - 2 + i * 2), 0).speed = 0.0
+			a.player.position = a.slab.safe_place()
+			a.slab.cheat(3)
+			var waits := func() -> void:
+				while a.slab and a.coop.mates.is_empty():
+					a.slab.t = minf(a.slab.t, 0.6)
+					await physics_frame
+			waits.call()]])
+
+# Nobody gets into the light: all players go down together, and the slab stays behind. The next time ONE leaves in the middle of the fall, and TWO finishes the floor alone.
+func crushed4() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	var n := under_slab()
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.slab != null and not a.slab.tasks, 20), "both are under the slab")
+	a.timer = INF
+	a.slab.cheat(0)
+	var light: Vector3 = a.slab.safe_place()
+	var free: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and not a.slab.in_light(a.cell_center(c.x, c.y), 2.0) and a.slab.in_light(a.cell_center(c.x, c.y), 9.0))
+	if who == 0:
+		for k in 4:
+			put("walker", a.cell_center(free[k * 5].x, free[k * 5].y) + Vector3.UP * a.floor_y(n), k % 2).speed = 0.0
+	await wait(1.0)
+	await all_at("the slab hangs")
+	a.player.god = true
+	a.player.position = light + Vector3(who - 0.5, 0, 0)
+	if who == 0:
+		a.slab.cheat(3)
+	check(await until(func() -> bool: return a.slab.is_falling(), 4), "the slab falls for both")
+	if who == 0: # the player who leads is gone
+		await wait(1.0)
+		a.free()
+		a = null
+		Coop.Net.leave()
+		return
+	check(await until(func() -> bool: return a.coop == null, 30), "ONE has left")
+	check(await until(func() -> bool: return a.slab and a.slab.is_down(), 6) and not a.over, "TWO stands in the hole, alone")
+	a.timer = 0.0
+	check(await until(func() -> bool: return a.next != null, 25), "the floor is cleared for the player who is left (%d alive, %d there, doomed %d, unsure %d)" % [a.alive, get_node_count_in_group("enemies"), a.slab.doomed.size(), a.slab.unsure.size()])
+	await wait(1.0)
+	a.player.position = Vector3(light.x, a.floor_y(n + 1) + 0.1, light.z - 8.0)
+	check(await until(func() -> bool: return a.wave == n + 1 and a.slab == null, 12), "and the next floor begins")
+	check(a.alive == get_node_count_in_group("enemies"), "with the right number of enemies (%d and %d)" % [a.alive, get_node_count_in_group("enemies")])
+
+# Nobody gets into the light: all players go down, and all fall together or lose together. No slab stays behind.
+func crushed5() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	var n := under_slab()
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.slab != null and not a.slab.tasks, 20), "both are under the slab")
+	a.timer = INF
+	a.slab.cheat(0)
+	await all_at("the slab hangs")
+	var far: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and not a.slab.in_light(a.cell_center(c.x, c.y), 5.0))
+	a.player.position = a.cell_center(far[who * 9].x, far[who * 9].y) + Vector3.UP * (a.floor_y(n) + 0.05)
+	a.player.god = false
+	a.player.health = 100
+	if who == 0:
+		put("walker", light_there() + Vector3(0, -1.2, 2), 0).speed = 0.0
+		a.slab.cheat(3)
+	check(await until(func() -> bool: return a.player.down or a.over, 9), "the slab crushes both")
+	check(await until(func() -> bool: return a.over or a.wave < n and a.player.last.how == "", 60), "and the climb is over, or goes on one floor further down (floor %d, over %s, last %s)" % [a.wave, a.over, a.player.last.how])
+	check(Engine.time_scale == 1.0 and (a.over or a.slab == null), "and no slab is left")
+
+func light_there() -> Vector3:
+	return a.slab.safe_place()
+
 func leans(at: String) -> void:
 	var f := FileAccess.open(notes + "/%d.lean %s" % [who, at], FileAccess.WRITE)
 	f.store_string(var_to_str({tip = a.lean.tip}))
