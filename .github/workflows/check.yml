@@ -97,7 +97,10 @@ jobs:
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1
-        with: {sparse-checkout: test}
+        with:
+          sparse-checkout: |
+            test
+            scripts
       - name: Get the Windows app
         uses: actions/download-artifact@v8.0.2
         with: {name: Gravescraper for Windows}

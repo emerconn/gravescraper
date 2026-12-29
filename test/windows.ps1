@@ -12,3 +12,17 @@ if ($game.HasExited) { "::error title=Windows app::The game crashed: $($game.Exi
 $game.Kill()
 $errors = Select-String log.txt -Pattern 'ERROR' | Select-Object -First 3
 if ($errors) { $errors | ForEach-Object { "::error title=Windows app::$($_.Line)" }; exit 1 }
+
+# A real crash, and then the report that a friend would send (game/report.gd): the crash is in the report, with what Windows knows, and the name of the user isn't.
+$crash = Start-Process ./Gravescraper.exe -PassThru -ArgumentList '--windowed --audio-driver Dummy -- --seed=1 "--cmd=floor 2;crash"'
+if (-not $crash.WaitForExit(90000)) { $crash.Kill(); "::error title=Windows app::The command crash didn't end the game"; exit 1 }
+Start-Sleep 5 # Windows writes the crash down a moment later
+$game = Start-Process ./Gravescraper.exe -PassThru -ArgumentList '--headless --audio-driver Dummy --log-file log2.txt -- "--cmd=wait 2;report"'
+foreach ($i in 1..60) { Start-Sleep 1; $report = Get-ChildItem "$HOME/Downloads/Gravescraper report*.zip" -ErrorAction SilentlyContinue; if ($report) { break } }
+Start-Sleep 2
+$game.Kill()
+if (-not $report) { Get-Content log2.txt; "::error title=Windows app::No report in Downloads"; exit 1 }
+$page = node scripts/read_report.mjs $report[0].FullName logs
+$page
+foreach ($wanted in 'without a goodbye', 'Faulting', 'cores') { if (-not ($page -match $wanted)) { "::error title=Windows app::The report says nothing about: $wanted"; exit 1 } }
+if ($page -match [regex]::Escape($env:USERNAME) -or $page -match [regex]::Escape($env:COMPUTERNAME)) { "::error title=Windows app::The name of the user or of the computer is in the report"; exit 1 }
