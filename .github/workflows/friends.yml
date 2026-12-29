@@ -56,7 +56,7 @@ jobs:
       matrix:
         include:
           - {me: Linux, on: ubuntu-24.04}
-          - {me: Mac, on: macos-15}
+          - {me: Mac, on: xcode-27} # the newest macOS there is (27). The name only says what else is on the machine
           - {me: Windows, on: windows-2025}
     steps:
       - name: Get the apps
