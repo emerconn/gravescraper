@@ -360,7 +360,7 @@ const LEVELS := {
 	flinch = -19.0, sleeve = -32.0, forewarning = -23.0, vacancy = -22.5, backdraft = 2.0, ragged = 0.0,
 	struggle_up = 2.0, collapse = 3.0, find_gun = 2.0, push_up = 0.0, cough = 5.0, cough_blood = 4.5,
 	blood_drop = -3.0, stand_up = 1.0, boot_catch = 1.0, aftershock = 5.0, slab = 6.0, duct = 4.0, rebar = 5.0,
-	flywheel = -17.5,
+	flywheel = -17.5, barrel_catch = 0.0, barrel_drive = 5.0, barrel_brake = -1.0,
 	drop_suit = 3.0, iron_land = 8.0, flatten = 3.0, hydraulic = 1.0, open_piston = 1.0, foothold = -1.0,
 	hatch_shut = 4.0, confined = -2.0, bolt_lock = 1.0, crank = 2.0, shutters = 1.0, online = 2.0,
 	release_seal = 1.0, jets = 3.0, jet_roar = 1.0, booster = 3.0, thrust = 0.0, bulldoze = 2.0, iron_wall = 5.0,
@@ -1272,6 +1272,8 @@ static func make_all() -> void:
 static func render(n: String, r: Dictionary) -> AudioStreamWAV:
 	if r.has("alarm_sweeps"):
 		return finish(Foley.car_alarm(r.alarm_sweeps, 22050), 22050, 0.9)
+	if r.has("barrels"):
+		return finish(Foley.barrels(22050), 22050, 0.94, true)
 	if r.has("airframe"):
 		var cry := Foley.airframe(22050)
 		wrap_audio(cry, 22050)

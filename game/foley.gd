@@ -1070,8 +1070,39 @@ static func summon(r: Dictionary) -> void:
 		t = [[0.1, 1.6, 0.18, 83, 52, 0.5, 0.4]], m = [[0.4, 1.1, 0.19, 431, 1.7]]}
 	r.pit_burst.body.echo = [[0.156, 0.32], [0.368, 0.14]]
 
+# Four complete turns at 34 radians a second. Six rollers strike the feed cam
+# per turn. The gears sing under load and the air pulses between the barrels.
+static func barrels(rate: int) -> PackedFloat32Array:
+	var count := roundi(rate * 4 * TAU / 34.0)
+	var out := PackedFloat32Array()
+	out.resize(count)
+	var air := 0.0
+	var low := 0.0
+	for i in count:
+		var shaft := 4 * TAU * i / count
+		var cam := shaft * 6
+		var phase := fmod(cam, TAU)
+		var pressure := 1 + 0.14 * cos(shaft) + 0.09 * sin(3 * shaft)
+		var hiss := randf_range(-1.0, 1.0)
+		air += 0.47 * (hiss - air)
+		low += 0.15 * (air - low)
+		var roller := exp(-phase * 1.8) * (1.87 * hiss + 0.83 * sin(phase * 74))
+		var link := fmod(phase + 4.2, TAU)
+		roller += exp(-link * 2.3) * (1.57 * air + 0.68 * sin(link * 41))
+		var knock := exp(-phase * 0.68) * sin(phase * 6.0)
+		var teeth := 0.27 * sin(42 * cam + 0.69 * sin(shaft) + 0.94 * sin(2 * cam))
+		teeth += 0.12 * sin(83 * cam + 0.86 * sin(3 * shaft)) + 0.15 * sin(23 * cam)
+		var drive := 0.33 * sin(5 * cam + 0.46 * sin(shaft)) + 0.16 * sin(11 * cam)
+		out[i] = tanh(pressure * (roller + knock + teeth + drive) + (air - low) * (0.82 + 0.55 * sin(cam)))
+	return out
+
 static func armor(r: Dictionary) -> void:
 	r.flywheel = {machine = [12, 66, 203, 0.66]}
+	r.barrel_catch = take("lock", mix([blow(0, 0.061, 1.24, 6820, 114),
+		blow(0.014, 0.058, 0.92, 2940, 79), ring(0.016, 0.044, 0.45, 1063)]), 1.07)
+	r.barrel_drive = {barrels = true}
+	r.barrel_brake = take("clack", mix([sweep(0, 0.067, 1.19, 4230, 1330, 0.18),
+		blow(0.028, 0.098, 1.18, 4270, 101), ring(0.036, 0.096, 0.53, 781)]), 1.03)
 	r.drop_suit = take("wind", mix([sweep(0, 0.95, 1.2, 530, 6810, 0.88), {t = [[0, 0.946, 0.57, 211, 629, 0.8, 0.65]]},
 		{t = [[0.056, 0.889, 0.72, 114, 46, 0.81, 0.44]]}]), 0.59)
 	r.iron_land = take("slam", mix([blow(0, 0.231, 1.55, 4390, 48), blow(0.036, 0.31, 1.2, 1620, 55),

@@ -140,6 +140,28 @@ func play_on(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node
 		speaker.get_meta("ends").kill()
 	return speaker
 
+# Keep a single motor turning through a short release. An empty suit can still
+# have some spin left on boarding, so only a trigger pull starts the motor.
+func barrels(gun: Node3D, motor: AudioStreamPlayer3D, spin: float, powered: bool) -> AudioStreamPlayer3D:
+	if not is_instance_valid(motor):
+		if not powered:
+			return null
+		motor = play_on("barrel_drive", gun.global_position, spin, 0, gun)
+		if not motor:
+			return null
+		play_for_all("barrel_catch", gun.global_position)
+	if spin <= 0:
+		hush(motor)
+		play_for_all("barrel_brake", gun.global_position)
+		return null
+	motor.pitch_scale = spin
+	# Let the motor cut through the first step, then give the shots room.
+	motor.volume_db = Sfx.LEVELS.barrel_drive - 9 * smoothstep(0.8, 1.0, spin)
+	if not powered:
+		motor.volume_db -= 1 + 7 * (1 - spin)
+	motor.max_db = motor.volume_db
+	return motor
+
 # One that friends hear as well, from the same place.
 func play_for_all(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> Node:
 	if arena.coop and not arena.quiet:

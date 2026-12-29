@@ -118,6 +118,7 @@ var ramming := 0.0
 var ram_way := Vector3.ZERO
 var rammed := 9.0
 var ran_over := []
+var barrel_motor: AudioStreamPlayer3D
 var grind: AudioStreamPlayer3D
 var contact_sound := 0.0
 var swayed := -9.0 # when a brute last had to step back from the coffin
@@ -197,6 +198,8 @@ func _ready() -> void:
 func turn_to(what: String) -> void:
 	if worn() and what not in ["worn", "critical"]:
 		arena.hush(get_node_or_null("motor_flywheel"))
+		arena.hush(barrel_motor)
+		barrel_motor = null
 		pane.hush()
 		arena.hush(grind)
 		grind = null
@@ -1169,6 +1172,7 @@ func cannon(delta: float, trigger: bool) -> void:
 	trigger = trigger and jammed <= 0
 	spin = move_toward(spin, float(trigger), delta * (4.5 if trigger else 1.1))
 	spun += spin * delta * 34
+	barrel_motor = arena.sounds.barrels(look.gun, barrel_motor, spin, trigger)
 	if trigger and spin > 0.8 and wait <= 0:
 		fire()
 	elif not trigger:

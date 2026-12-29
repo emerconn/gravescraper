@@ -6,7 +6,7 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["boom", "blast", "rocket", "detonate", "missile", "launch", "barrage", "cannon", "burst_fire", "airburst", "shrapnel", "gatling", "judgement", "inferno", "repulse", "shell", "brass", "casing", "nock", "draw", "snag", "click", "spin", "rack", "clack",
+	guns = ["boom", "blast", "rocket", "detonate", "missile", "launch", "barrage", "cannon", "burst_fire", "airburst", "shrapnel", "gatling", "barrel_catch", "barrel_drive", "barrel_brake", "judgement", "inferno", "repulse", "shell", "brass", "casing", "nock", "draw", "snag", "click", "spin", "rack", "clack",
 		"chain_snap", "kicking", "pull_free", "purge", "split_wood", "case_bursts", "belt_crack", "belt_pass", "belt_strike", "belt_scorch", "brass_pile", "round_pops", "snatch", "wire_cut", "flare_light", "fuse_pull", "ignition", "circuit", "spool", "deploy", "ripcord", "ice_fall", "skid", "glaze", "smoked", "brass_links", "blade_hit", "catch_chain", "monument_hit",
 		"fling_stone", "grind_bone", "shred", "saw_up", "wrench", "hauling", "fizzing", "wick", "impale", "pottery", "clay_launch", "urn_full", "ashes", "mains", "jar_full", "jar_step", "full_load", "install", "shaft_stick", "shaft_thrust", "cord_hand", "gun_up", "rail_tap", "thread_turn", "part_loose", "peg_free",
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",

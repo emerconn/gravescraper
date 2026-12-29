@@ -1653,7 +1653,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(5.2 if pit else 7.5).timeout
 			assert(get_node_count_in_group("playing_" + loop) == 0)
 			assert(("pit_burst" if pit else "extinct") in a.heard)
-		"mech", "pane", "vise", "ram_brute":
+		"mech", "spinup", "pane", "vise", "ram_brute":
 			p.kit.add("mech")
 			p.kit.begin(0)
 			await create_timer(3.6).timeout
@@ -1667,6 +1667,58 @@ func encounter(a, which: String) -> bool:
 				p.rotation.y = 0
 				p.camera.rotation.x = 0
 				await frames(15)
+			if which == "spinup":
+				await frames(54) # let both feet settle
+				assert(not get_first_node_in_group("playing_barrel_drive"))
+				Input.action_press("shoot")
+				await frames(4)
+				var motor = get_first_node_in_group("playing_barrel_drive")
+				assert(motor and motor.get_parent() == suit.look.gun and "barrel_catch" in a.heard)
+				assert(motor.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD)
+				for cue in ["barrel_drive", "barrel_catch", "barrel_brake"]:
+					assert(a.sounds.Mixer.group(cue) == "guns")
+				var low: float = motor.pitch_scale
+				await frames(4)
+				assert(motor.pitch_scale > low and is_equal_approx(motor.pitch_scale, suit.spin))
+				Input.action_release("shoot")
+				await frames(45)
+				assert("gatling" not in a.heard and "barrel_brake" in a.heard)
+				assert(not get_first_node_in_group("playing_barrel_drive"))
+				Input.action_press("shoot")
+				await frames(9)
+				motor = get_first_node_in_group("playing_barrel_drive")
+				var peak: float = motor.pitch_scale
+				var start: int = a.heard.barrel_catch
+				Input.action_release("shoot")
+				await frames(16)
+				assert(motor.pitch_scale > 0 and motor.pitch_scale < peak)
+				Input.action_press("shoot")
+				await frames(4)
+				assert(is_equal_approx(motor.pitch_scale, suit.spin) and a.heard.barrel_catch == start)
+				await frames(71)
+				assert("gatling" in a.heard and motor.pitch_scale == 1.0)
+				assert(get_nodes_in_group("playing_barrel_drive") == [motor])
+				Input.action_release("shoot")
+				await frames(68)
+				assert(not get_first_node_in_group("playing_barrel_drive"))
+				# Hold through a full burst, the vent and the automatic restart.
+				var target = dummy(a, p.position - p.basis.z * 7)
+				aim(p, target.position + Vector3.UP * 1.3)
+				Input.action_press("shoot")
+				for frame in 480:
+					await physics_frame
+					if suit.jammed > 0:
+						break
+				assert("vent_gun" in a.heard)
+				await frames(70)
+				assert(suit.jammed > 0 and suit.spin == 0 and not get_first_node_in_group("playing_barrel_drive"))
+				await frames(78)
+				assert(suit.spin == 1 and get_node_count_in_group("playing_barrel_drive") == 1)
+				Input.action_release("shoot")
+				suit.leave()
+				await frames(20)
+				assert(not get_first_node_in_group("playing_barrel_drive"))
+				return true
 			if which == "ram_brute":
 				var e = dummy(a, p.position - p.basis.z * 1.8, "brute")
 				e.health = 5000
@@ -1734,6 +1786,7 @@ func encounter(a, which: String) -> bool:
 			await create_timer(3.7).timeout
 			assert("ejector" in a.heard and "core_burst" in a.heard)
 			assert("flywheel" in a.heard and get_node_count_in_group("playing_flywheel") == 0)
+			assert("barrel_brake" in a.heard and not get_first_node_in_group("playing_barrel_drive"))
 		"ram":
 			var giant = put.call("boss", 1.5, 7)
 			giant.set_physics_process(false)
