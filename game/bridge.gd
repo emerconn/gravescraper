@@ -285,6 +285,9 @@ func plays(delta: float) -> void:
 			gives()
 		if leads() and rushing() and s[HOLD] > 0.2 and fmod(t - SLAMS - COMES, EVERY) < delta: # and with every rush but the first a brute
 			arena.rare.assign(["brute"])
+			if not arena.carriers.came: # what the floor has for the player comes over the bridge too
+				arena.carriers.asked = arena.carriers.brings(arena.wave)
+				arena.carriers.came = true
 	else:
 		arena.timer = maxf(arena.timer, 0.6)
 		var before := flees

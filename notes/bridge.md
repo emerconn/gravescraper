@@ -46,7 +46,7 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 ## The fight
 
 - **`shares` of the job** is all that friends have to know: how far the fall is, how long the bridge has held, each pipe, how far the end is. A player who comes later, or comes back after a fall, gets the bridge from the same numbers (`recalls`).
-- **Who comes** (`many`, `way_in`): real enemies climb over the wreckage out of the mass, more in rushes (`EVERY`, `RUSHES`), and with every rush but the first a brute. Nobody on wings.
+- **Who comes** (`many`, `way_in`): real enemies climb over the wreckage out of the mass, more in rushes (`EVERY`, `RUSHES`), and with every rush but the first a brute. With the second rush comes what the floor has for the player: a warhead, ammo or an axe (`brings` in `carrier.gd`). Nobody on wings.
 - **The mass** (`throng.gd`) costs the scripts ten numbers a step. Bodies that reach the front go down under the others and begin anew far behind. Shots and blasts leave a hole for two seconds. The invisible wall with the word `flesh` stops the shots.
 - **A pipe** has a body with the word `pipe`. Whatever the player aims or strikes asks `wears_down` and `shakes` in `arena.gd`, the same two that the crane's chains use.
 

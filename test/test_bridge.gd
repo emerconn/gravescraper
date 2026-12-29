@@ -15,6 +15,7 @@ func _initialize() -> void:
 		await trouble()
 		await trouble2()
 		await coffins()
+		await hooked()
 	await finish()
 
 # The floor with the bridge, right before the first crack.
@@ -237,6 +238,34 @@ func trouble() -> void:
 		if a.next:
 			break
 	check(a.next != null and b.torn > 4, "a floor that is over waits until the tower is down")
+	a.free()
+
+# With the zipline hook a player who fell through a hole in the bridge is back at once and the job goes on, and so is a player who fell with the bridge.
+func hooked() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	var b = await up_to(a, 9911)
+	b.begins()
+	b.t = b.SLAMS - 0.1
+	await frames(60)
+	for what: String in ["a hole", "the end"]:
+		p.hook.has = true
+		p.position = b.deep_in(10.5, 2.9, 0.2) if what == "a hole" else b.deep_in(15, 0.5, 0.1)
+		if what == "the end":
+			await frames(10)
+			b.tears()
+		var fell := false
+		for i in 60 * 12:
+			await physics_frame
+			fell = fell or p.edge.how == "falls"
+			if p.hook.can():
+				Input.action_press("use")
+				await physics_frame
+				Input.action_release("use")
+			if fell and p.edge.how == "" and p.flight.how == "" and p.is_on_floor() and p.position.y < b.global_position.y + 0.6:
+				break
+		check(fell and p.edge.how == "" and absf(p.position.y - b.global_position.y) < 0.6 and not p.hook.has, "%s: the hook brings the player back onto the floor (%s, %s)" % [what, p.edge.how, b.middle() - p.position])
+		check(b.is_open() == (what == "a hole") and a.level == b.goal.get_parent() and a.wave == b.goal.number, "%s: and the floor is as the player left the floor" % what)
 	a.free()
 
 # The iron coffin on the bridge at the end, with the player inside and without the player.

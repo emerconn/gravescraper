@@ -252,7 +252,7 @@ func places(soon: float) -> void:
 
 # Whether the gap is only a hole in the middle, with the rest of the floor on the other side. at: the edge of the hole.
 func is_hole(at: Vector3, out: Vector3) -> bool:
-	return range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") != " ")
+	return range(1, 6).any(func(k: int) -> bool: return arena.map.get(arena.cell_of(at + out * (k * 1.8)), " ") not in [" ", Arena.Goals.Bridge.ON])
 
 func no_window() -> bool:
 	return doomed or cast_off or adrift() or arena.wave < 2 or fallen >= PRICE.size()
