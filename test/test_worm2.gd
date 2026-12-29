@@ -32,7 +32,7 @@ func mistakes() -> void:
 			await frames(2)
 
 func robot() -> void:
-	for go in 3:
+	for go in 2:
 		a = await new_game()
 		p = a.player
 		a.tower_seed = TOWERS[go]

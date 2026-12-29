@@ -287,14 +287,18 @@ func loosens(cell: Vector2i, way: Vector3, gone: Callable) -> void:
 func cell_near(at: Vector3) -> Vector2i:
 	return Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
 
-# A piece of the floor has been torn out.
-func floor_goes(cell: Vector2i) -> void:
+# Whatever lies or stands on the floor there breaks: a dead tree, bones, a light in the floor. way: which way the pieces fly.
+func tramples(cell: Vector2i, way: Vector3) -> void:
 	goes_out(Vector3i(cell.x, UNDER, cell.y))
 	var litter: Dictionary = arena.level.get_meta("litter", {})
-	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
 	if cell in litter:
-		arena.breaks.crumble(litter[cell], middle, Vector3.ZERO, arena.level.global_position.y)
+		arena.breaks.crumble(litter[cell], arena.cell_center(cell.x, cell.y), way, arena.level.global_position.y)
 		litter.erase(cell)
+
+# A piece of the floor has been torn out.
+func floor_goes(cell: Vector2i) -> void:
+	tramples(cell, Vector3.ZERO)
+	var middle: Vector3 = arena.cell_center(cell.x, cell.y)
 	for m: MultiMeshInstance3D in arena.get_tree().get_nodes_in_group("heaps"): # rags and chains that lie there from a wall
 		var box: AABB = m.custom_aabb
 		if arena.level.is_ancestor_of(m) and cell_near(box.get_center()) == cell:

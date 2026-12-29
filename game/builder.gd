@@ -270,7 +270,9 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					continue
 				elif sideways and marks < 12 and d.rng.randf() < 0.16 and not Rig.is_under(rig, at): # no floodlight up through a walkway (the user)
 					marks += 1
+					var bare := d.boxes.size()
 					d.landmark(middle + Vector3(sideways[0].x * 0.75, 0, 0))
+					litter[at] = d.boxes.slice(bare)
 				elif d.rng.randf() < 0.3:
 					var bare := d.boxes.size()
 					d.clutter(middle)

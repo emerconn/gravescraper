@@ -50,6 +50,7 @@ var to := Vector3.ZERO # and dives in again
 var outside := false # over the parapet, and not out of the floor
 var over := Vector3.ZERO # which way is out there
 var meal: Array[Array] = [] # walls and crates on the way, in order: [how far along the way, which cell, how far from the middle of the way]
+var junk: Array[Array] = [] # the same for whatever stands or lies on the floor. Apart from the meal, because rubble lies elsewhere on every machine
 var arches: Array[Array] = [] # and where the worm goes through a wall: [how far, where, which way]
 var eaten := 0
 var purse := 0 # what the eaten enemies would have paid
@@ -384,6 +385,7 @@ func goes(a: Vector3, past: Vector3, b: Vector3, out: Vector3) -> void:
 	grips = false
 	held = 0.0
 	meal.clear()
+	junk.clear()
 	arches.clear()
 	left -= 1
 	made[arena.wave] = [made.get(arena.wave, [0])[0] + 1, health]
@@ -392,6 +394,7 @@ func goes(a: Vector3, past: Vector3, b: Vector3, out: Vector3) -> void:
 		arena.game.add_child(body)
 	body.hide()
 	var seen := {}
+	var litter: Dictionary = arena.level.get_meta("litter", {})
 	var was := false
 	var at := starts
 	while at < ends:
@@ -400,10 +403,12 @@ func goes(a: Vector3, past: Vector3, b: Vector3, out: Vector3) -> void:
 			var c := Holes.cell_at(here.origin)
 			for k in 25:
 				var next := c + Vector2i(k % 5 - 2, k / 5 - 2)
+				var far: float = ((arena.cell_center(next.x, next.y) - here.origin) * FLAT).length()
 				if arena.holes.kind(next) in ["#", "c", "D"]:
-					var far: float = ((arena.cell_center(next.x, next.y) - here.origin) * FLAT).length()
 					if far < 2.6 and (next not in seen or far < seen[next][2]):
 						seen[next] = [at if next not in seen else seen[next][0], next, far]
+				elif next in litter and far < 2.0 and not junk.any(func(m: Array) -> bool: return m[1] == next):
+					junk.append([at, next])
 			var stone: bool = arena.map.get(c, " ") == "#"
 			if stone and not was:
 				arches.append([at, (here.origin + here.basis * Vector3.FORWARD * 0.9) * FLAT, -here.basis.z * FLAT])
@@ -425,6 +430,8 @@ func sounds(what: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 # --- On the way ---
 
 func moves(delta: float) -> void:
+	if arena.holes.was: # a friend who has just come: first the walls that the worm has eaten so far, or the worm finds walls where the others have none
+		return
 	t += delta
 	grows_hides()
 	if mood == "signs":
@@ -554,6 +561,8 @@ func eats() -> void:
 			arena.holes.falls_too(m[1], ahead)
 		elif arena.holes.kind(m[1]) == "#": # the wall may have come down meanwhile
 			gnaws(m[1], m[2], ahead)
+	if junk and junk[0][0] < s + 1.0: # a dead tree, bones
+		arena.clings.tramples(junk.pop_front()[1], ahead)
 	if arena.shell and here.origin.y > ground() + 1.3 and s > shaken + 2.8: # the ceiling comes down behind the mouth, with the lamps
 		shaken = s
 		arena.shell.open_roof(here.origin * FLAT + Vector3.UP * (ground() + Arena.WALL_H), 0.25)
@@ -910,6 +919,7 @@ func hear_state(v: Variant) -> void:
 			s = clampf(v[3][4], starts, ends + Look.LONG)
 			body.show()
 		shaken = v[3][5]
+		junk.assign(junk.filter(func(m: Array) -> bool: return m[0] > s))
 		meal.assign(v[3][6].filter(func(m: Variant) -> bool: return m is Array and fits.call(m, [TYPE_FLOAT, TYPE_VECTOR2I, TYPE_FLOAT])).slice(0, 300))
 		arches.assign(v[3][7].filter(func(g: Variant) -> bool: return g is Array and fits.call(g, [TYPE_FLOAT, TYPE_VECTOR3, TYPE_VECTOR3])).slice(0, 9))
 	left = clampi(v[0], 0, 4)

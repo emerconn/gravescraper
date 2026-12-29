@@ -66,9 +66,9 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_fps.gd` | The KABOOM. The skyscraper falls |
 | `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
-| `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm.gd`, `test_worm2.gd` | The worm |
+| `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm*.gd` | Worm |
 | `bot` | `test_fps.gd` | A bot clears and climbs three floors |
-| `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | The edge. The hook. The coffin falls |
+| `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Edge. Hook. The coffin falls |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
 | `hand`, `hand2`, `arm`, `staff`, `ride` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
@@ -94,7 +94,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
-| `storm`, `amid3`, `amid4` | `test_coop.gd` | Three break everything over a bad line. A friend joins amid lightning or the worm |
+| `storm`, `amid3`, `amid4` | `test_coop.gd` | Three break everything. A friend joins amid lightning or the worm |
 | `hoisted`, `plunge`, `plunge2`, `crushed`, `crushed2`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
 | `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |

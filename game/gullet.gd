@@ -27,6 +27,7 @@ var over := false
 var waits := false # for friends
 var throat: Node3D
 var rings: Array[MeshInstance3D] = []
+var teeth: Array[MeshInstance3D] = [] # the wheels of the mouth, from behind
 var light: OmniLight3D
 var slit: MeshInstance3D # the way out, which gets wider
 var hangs_at := Vector3.ZERO # the throat
@@ -186,6 +187,15 @@ func builds() -> void:
 		m.position.z = (k - 4) * 0.52
 		rings.append(m)
 		throat.add_child(m)
+	for k in 5: # the mouth grinds on at one end, and at the other end the throat gets narrower towards the stomach
+		var m := MeshInstance3D.new()
+		m.mesh = worm.Look.wheel(k) if k < 3 else worm.Look.ring(k - 2)
+		m.material_override = skin
+		m.position.z = -2.05 + k * 0.2 if k < 3 else 1.75 + (k - 3) * 0.3
+		m.scale = Vector3.ONE * [1.0, 1.0, 1.0, 0.72, 0.46][k]
+		if k < 3:
+			teeth.append(m)
+		throat.add_child(m)
 	for end: int in [-1, 1]: # nobody looks out of the throat
 		throat.add_child(Arena.mesh_box(Vector3(3, 3, 0.1), Arena.matte(Color("120304")), Vector3(0, 0, end * 2.2)))
 	slit = Arena.mesh_box(Vector3(0.05, 1.0, 0.05), Arena.glow(Color("ffb070"), 3.0), Vector3(0, 0, 0))
@@ -235,6 +245,8 @@ func churns(delta: float) -> void:
 		var squeeze := tight * (0.98 - 0.13 * maxf(sin(t * 8.0 - k * 0.8), 0.0))
 		rings[k].scale = Vector3(squeeze, squeeze, 1)
 		rings[k].rotation.z = 0.4 * sin(t * 2.0 + k)
+	for k in 3:
+		teeth[k].rotation.z = t * [4.0, -5.5, 7.0][k]
 	light.light_energy = 1.3 + 0.7 * sin(t * 8.0) + 3.0 * cut / needs
 	me.shake = maxf(me.shake, 0.55)
 	me.neck.speed += Vector3(sin(t * 5.0), 0, cos(t * 4.0)) * 0.5

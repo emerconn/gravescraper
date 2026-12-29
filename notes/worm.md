@@ -40,6 +40,7 @@ Idea 9 of issue 84 (the user, 2026-12-29): "A worm as thick as a tunnel eats thr
 - **Holes** (`may_open`) take four cells of open floor, and everybody has to get around the hole close by (`goes_round`), so no hole cuts a floor in two. At most `MOUTHS` holes on a floor.
 - **The way leads past the player** (`tries`), further away the longer the search takes, and never through shops, medkits or walls that may not fall.
 - **A wall on the way** loses every block within the reach of the worm (`gnaws`, `pierces` in `holes.gd`): straight sides, round overhead. The rest of the wall stays up over the way, as long as the blocks hold on to the walls beside. A piece overhead only stays beside a wall that stands on the floor, or two pieces held each other in the air. `through` in `holes.gd` has the cells where everybody walks although a piece of wall is overhead: the map says `.` there, and `kind` says `#`.
+- **Dead trees, bones and lights in the floor** on the way break (`tramples` in `clings.gd`): the worm once went through a tree, and the tree stood there as before. A landmark is part of the `litter` of the cell for that.
 - **`arch`** puts rubble and slime on both sides of such a hole.
 
 ## Tunnels
@@ -67,4 +68,4 @@ Idea 9 of issue 84 (the user, 2026-12-29): "A worm as thick as a tunnel eats thr
 
 ## Tests
 
-- **`mistakes`** (`test_worm2.gd`): on five towers the player dies beside the worm, falls off, uses the zipline hook, jumps floors with the console from the throat and from the tunnel, meets a KABOOM and the bell in the throat, and so on. Afterwards the count, the place of the player and the end of the floor have to be right. **`robot`**: a bot climbs three towers while the worm comes again and again.
+- **`mistakes`** (`test_worm2.gd`): on five towers the player dies beside the worm, falls off, uses the zipline hook, jumps floors with the console from the throat and from the tunnel, meets a KABOOM and the bell in the throat, and so on. Afterwards the count, the place of the player and the end of the floor have to be right. **`robot`**: a bot climbs in two towers while the worm comes again and again.
