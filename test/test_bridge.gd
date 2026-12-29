@@ -193,12 +193,17 @@ func trouble() -> void:
 	check(b.is_open() and a.goal.shares[b.HOLD] >= held and absf(a.goal.shares[b.PIPE + 1] - 0.4) < 0.01 and b.body.collision_layer == a.WORLD, "back on the floor the bridge is there, as the player left the bridge (%.2f)" % a.goal.shares[b.HOLD])
 	await frames(60 * 9)
 	check(a.alive > 3, "and enemies come (%d)" % a.alive)
-	# Everybody on the bridge falls along
+	# Everybody on the bridge falls along, the dead too
+	var dead = put_dead(a, b.deep_in(8, 1, 0.5))
+	await frames(150)
+	var lay: float = dead.parts[0].position.y
 	var there := root.get_tree().get_nodes_in_group("enemies").filter(func(e): return b.is_on_bridge(e.position))
 	b.gives()
 	b.flees = b.FLEES - 0.1
 	await frames(20)
 	check(b.torn >= 0 and there.size() > 0 and there.all(func(e): return not is_instance_valid(e) or e.parts or e.health <= 0 or e.position.y < b.global_position.y), "%d enemies on the bridge lose the hold" % there.size())
+	await frames(60)
+	check(not is_instance_valid(dead) or dead.parts.is_empty() or dead.parts[0].position.y < lay - 3, "and the dead fall along")
 	var ended := false
 	for i in 60 * 40:
 		await physics_frame
@@ -224,6 +229,18 @@ func trouble() -> void:
 			break
 	check(a.next != null and b.torn > 4, "a floor that is over waits until the tower is down")
 	a.free()
+
+func put_dead(a, at: Vector3) -> Node3D:
+	var e = a.make_enemy("walker")
+	e.position = at
+	a.game.add_child(e)
+	a.alive += 1
+	e.rising = 0.0
+	e.position = at
+	e.ground = a.floor_y(a.wave)
+	a.slay(e)
+	e.limp()
+	return e
 
 func trouble2() -> void:
 	var a: Node3D = await new_game()

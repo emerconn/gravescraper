@@ -18,7 +18,7 @@ const HIDES := 1.7 # and how far from the middle the wall still hides a pipe
 const HOLES := [[1.7, 4.0, 9.2, 11.8], [-4.0, -1.7, 15.4, 17.8]] # in the floor: from x to x, from z to z
 const PIPES := [Vector3(-3.1, 0, 7.6), Vector3(3.1, 0, 14.6), Vector3(-3.1, 0, 21.0)]
 const FULL := {stump = 1, low = 2, top = 3, high = 4, front = 5} # which part of the tower moves how (`falls` in city.gd)
-const LUMPS := 170
+const LUMPS := 320 # only small lumps near the player: a big lump up close is a smooth box and no dust
 const BLOCKS := 150
 
 var bridge: Node3D
@@ -532,11 +532,11 @@ func slams() -> void:
 	var out: Vector3 = bridge.out
 	var at: Vector3 = bridge.middle()
 	var t: float = bridge.t
-	for i in 34:
+	for i in 110:
 		var u := some(-1, 1)
-		lump(0, at + bridge.across * u * 17 + out * some(0, 2) + Vector3.UP * some(-2, 9), some(2.5, 6), -out * some(3, 17) + bridge.across * u * some(2, 9) + Vector3.UP * some(1, 9), t + some(0, 0.35))
-	for i in 34:
-		lump(0, at + out * some(-2, 20) + bridge.across * some(-24, 24) + Vector3.UP * CROWN, some(6, 14), out * some(-4, 14) + bridge.across * some(-14, 14) + Vector3.UP * some(2, 22), t + some(0, 0.6))
+		lump(0, at + bridge.across * u * 17 + out * some(0, 2) + Vector3.UP * some(-2, 9), some(0.6, 2.2), -out * some(3, 17) + bridge.across * u * some(2, 9) + Vector3.UP * some(1, 9), t + some(0, 0.35))
+	for i in 40:
+		lump(0, at + out * some(4, 24) + bridge.across * some(-24, 24) + Vector3.UP * CROWN, some(3, 8), out * some(-4, 14) + bridge.across * some(-14, 14) + Vector3.UP * some(2, 22), t + some(0, 0.6))
 	for i in 50:
 		lump(1, at + bridge.across * some(-9, 9) + Vector3.UP * some(0, 14), some(0.4, 1.6), -out * some(1, 9) + bridge.across * some(-4, 4) + Vector3.UP * some(0, 8), t + some(0, 0.4))
 	bridge.mass.collision_layer = Arena.WORLD
@@ -631,8 +631,8 @@ func tears() -> void:
 	var out: Vector3 = bridge.out
 	var at: Vector3 = bridge.middle()
 	var t: float = bridge.t
-	for i in 44:
-		lump(0, at + bridge.across * some(-17, 17) + out * some(1, 5) + Vector3.UP * some(-8, 4), some(3, 8), out * some(-2, 9) + Vector3.UP * some(-2, 13), t + some(0, 1.4))
+	for i in 120:
+		lump(0, at + bridge.across * some(-17, 17) + out * some(1, 6) + Vector3.UP * some(-9, 4), some(0.7, 2.6), out * some(-2, 9) + Vector3.UP * some(-2, 13), t + some(0, 1.4))
 	for i in 60:
 		lump(1, at + bridge.across * some(-16, 16) + out * some(0, 8) + Vector3.UP * some(-2, 16), some(0.5, 2.8), out * some(0, 8) + Vector3.UP * some(-3, 6), t + some(0, 1.0))
 	for i in 70: # out of the street, when the tower lands

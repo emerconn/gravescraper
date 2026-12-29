@@ -453,6 +453,8 @@ func tears() -> void:
 	torn = 0.0
 	flees = FLEES
 	body.collision_layer = 0
+	var whole := place.global_transform * AABB(Vector3(-HALF - 0.5, -0.5, 1), Vector3(HALF * 2 + 1, 5.5, LONG))
+	arena.breaks.let_fall(whole, Vector3.ZERO, true, global_position.y - Arena.FLOOR_H) # the dead, blood and arrows, which would hang in the air
 	for c in cells(0, int(LONG / Arena.CELL)):
 		arena.map.erase(c)
 	gate = StaticBody3D.new()
