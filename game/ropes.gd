@@ -831,6 +831,10 @@ func shows(what: String) -> String:
 			var stands: Vector3 = best.position + (from - best.position).normalized() * 2.5
 			stands.y = me.position.y
 			strings([walker(stands), 1 if what == "hang" else 0], best, 0.0)
+			var back: Vector3 = ((from - best.position) * Vector3(1, 0, 1)).normalized()
+			me.rotation.y = atan2(back.x, back.z) # or the enemy hangs behind the player's back, or far off in the dark
+			if me.position.distance_to(stands) > 4.5:
+				me.position = stands + back * 4.5
 			return "Tied"
 	return "Which one? edge, wall, crowd or hang"
 

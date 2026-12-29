@@ -420,7 +420,25 @@ func do_floor(number: int) -> String:
 	if arena.collapse and arena.collapse.how != "run":
 		return "That floor has collapsed"
 	arena.go_to_floor(number)
+	faces_room()
 	return "Floor %d" % number
+
+# With the nose at a wall the player turns to where the most floor is.
+func faces_room() -> void:
+	var p = arena.player
+	var best := 0.0
+	var turn := 0.0
+	for k in 16:
+		var by := (k + 1) / 2 * TAU / 16 * (1 if k % 2 else -1)
+		var far := 0.0
+		while far < 14 and arena.map.get(arena.cell_of(p.position - p.basis.z.rotated(Vector3.UP, by) * far), " ") == ".":
+			far += 0.5
+		if k == 0 and far > 8:
+			return
+		if far > best:
+			best = far
+			turn = by
+	p.rotation.y += turn
 
 func do_bridge() -> String:
 	var n: int = arena.Goals.Bridge.floor_of(arena.tower_seed)
