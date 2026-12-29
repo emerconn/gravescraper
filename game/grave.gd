@@ -345,7 +345,7 @@ func write_walls() -> void:
 	# On your right, what you can press.
 	button(-0.36, 1.38, func() -> String: return hud.friends(), func() -> void: hud.invite.pressed.emit(), 0.066, 0.17)
 	button(-0.36, 1.23, join_says, func() -> void: no_code = -INF if arena.coop or arena.join() else clock, 0.05, 0.13)
-	button(-0.36, 1.065, tower_says, press_tower, 0.06, 0.2)
+	button(-0.36, 1.065, tower_says, press_tower, 0.058, 0.2)
 	button(-0.36, 0.39, new_code_says, new_code, 0.05, 0.14) # nothing lower than this is ever in view
 	button(-0.36, 0.39, report_says, save_report, 0.05, 0.14) # in the same place, while there is no code to throw away
 	button(-0.36, 0.87, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS",
@@ -508,10 +508,10 @@ func carve() -> void:
 func tower_says() -> String:
 	var h = arena.haunt
 	if h and h.here:
-		return "%s IS THE TOWER. THROW THE TOWER OUT" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
+		return "THROW %s OUT OF THE TOWER" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
 	if clock - no_network < 4:
-		return "NO NETWORK HERE, SO NO PHONE GETS IN"
-	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "THE LINK IS COPIED TOO. PUT THE STONE BACK" if shows_code else "NOBODY SCANNED THE CODE YET. SHOW THE CODE"
+		return "NO NETWORK HERE, NO PHONE"
+	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "LINK COPIED. HIDE THE CODE" if shows_code else "SHOW THE CODE AGAIN" # each fits on one line, or the red lines above and below run through the letters
 
 # With a friend's code, which the player has copied from a message.
 func join_says() -> String:

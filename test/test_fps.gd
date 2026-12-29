@@ -7250,8 +7250,14 @@ func wages() -> void:
 		var kills := 0
 		var paid := 0
 		var after := 0 # kills since the last one that paid
-		var before: int = a.score
 		var died := {}
+		var extra := [a.hatch(dummy(a, p.position + Vector3(2, 0, 3), "host")), dummy(a, p.position + Vector3(-2, 0, 3))] # a parasite and a raised zombie
+		extra[1].raised = true
+		var first: int = a.score
+		for e in extra:
+			died[e.tag] = true
+			a.slay(e)
+		check(a.score > first and g.purse == pays, "%s: a parasite and a raised zombie pay, and take the pay of no other enemy" % kind)
 		for k in 60 * 200:
 			await physics_frame
 			if k % 25 == 0:
@@ -7259,9 +7265,10 @@ func wages() -> void:
 					if e.tag not in died and e.tag not in g.marks and e.health > 0 and e.rising <= 0:
 						died[e.tag] = true
 						var had: int = a.score
+						var left: int = g.purse
 						a.slay(e)
 						kills += 1
-						paid += int(a.score > had)
+						paid += int(g.purse < left) # not what comes on top on any floor: a parasite and a raised zombie
 						after = after + 1 if a.score == had else 0
 						break
 			if after > 25:
@@ -7294,6 +7301,12 @@ func wages() -> void:
 			if marked:
 				a.slay(marked[0])
 			check(marked.size() == 1 and a.score > had, "the marked enemy always pays")
+			a.rest.level = a.level
+			a.rest.hole = p.position + Vector3(3, 0, 3)
+			var heap = a.rest.out_of_nothing(15, 4)
+			had = a.score
+			a.slay(heap)
+			check(a.score > had and g.purse == 0, "and so does the heap, which comes once on a floor")
 	a.free()
 
 # A generator that catches holds up every enemy nearby (shock.gd), each enemy in a different way, and lets go of all the enemies again.

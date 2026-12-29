@@ -285,13 +285,14 @@ func begin() -> void:
 	if kind == "power" and arena.shell:
 		arena.shell.cut_power(true)
 
-# Enemies never stop coming until the job is done, and a player who waits must not get rich that way.
+# Enemies never stop coming until the job is done, and a player who waits must not get rich that way. What climbs out of the grave comes only once on a floor, and pays on any floor.
 func pays(e: Node3D) -> bool:
-	return purse > 0 or e.tag in marks
+	return purse > 0 or e.tag in marks or e.kind == "heap"
 
-# On every player's machine, also when a friend killed the enemy, so that all machines count the same.
+# On every player's machine, also when a friend killed the enemy, so that all machines count the same. A parasite, a raised zombie and the heap are more than the enemies
+# a floor has, with a job or without, so none of the three takes the pay of another enemy.
 func counts(e: Node3D) -> void:
-	if e.points and e.tag not in marks:
+	if e.points and e.tag not in marks and e.kind not in ["leech", "heap"] and not e.raised:
 		purse = maxi(purse - 1, 0)
 
 func title() -> String:

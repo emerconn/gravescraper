@@ -1005,7 +1005,7 @@ func paint_earned() -> void:
 
 # A kill on a floor with a job that has paid for all enemies: the number slams in as always, but gray, and falls apart into blocks.
 func crumbles(much: int) -> void:
-	dust = much
+	dust = much + (dust if dust_for == 0 else 0) # the head and the rest of the enemy, in one step
 	dust_for = 0.0
 
 func paint_dust() -> void:
