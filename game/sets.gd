@@ -103,102 +103,102 @@ static func build() -> Dictionary:
 		all["%s_%s" % [gun, id]] = {gun = gun, place = place, name = name, what = what, price = price, boxes = boxes}.merged(more)
 	var lit := func(gun: String, place: String, at: Vector3, clamp: Vector3, group := "", tighter := {spread = 0.65}) -> void: # a flashlight or a laser
 		add.call(gun, "torch", place, "FLASHLIGHT", "lights up the dark where you point", 600, torch(at, clamp, group), {light = "torch", lens = at + Vector3(0, 0, -0.08)})
-		add.call(gun, "laser", place, "LASER", "a red dot where your shots go", 800, laser(at, clamp, group), {light = "laser", lens = at + Vector3(0, 0, -0.045), times = tighter})
+		add.call(gun, "laser", place, "LASER", "a red dot where your shots go" + {spread = ", 35% tighter spread", delay = ", fires 5% faster", draw = ", draws 5% faster"}.get(tighter.keys()[0] if tighter else "", ""), 800, laser(at, clamp, group), {light = "laser", lens = at + Vector3(0, 0, -0.045), times = tighter})
 
 	# The pistol has one rail, under the barrel: a light, a laser or a grip.
 	lit.call("pistol", "rail", Vector3(0, -0.076, -0.185), Vector3(0, 0.018, 0), "", {})
-	add.call("pistol", "foregrip", "rail", "FOREGRIP", "a handle for your left hand, a third less kick", 700, foregrip(Vector3(0, -0.062, -0.185)), {times = {kick = 0.65}, hold = Vector3(0, -0.117, -0.177)})
-	add.call("pistol", "comp", "muzzle", "COMPENSATOR", "the pistol kicks a quarter less", 700, brake(Vector3(0, 0.021, -0.288), 0.06, 0.046), {times = {kick = 0.75}, longer = 0.06})
-	add.call("pistol", "long", "muzzle", "LONG BARREL", "each shot hits a fifth harder", 1000, barrel(Vector3(0, 0.02, -0.285), 0.12, 0.03), {times = {damage = 1.2}, longer = 0.12})
-	add.call("pistol", "mag", "mag", "LONG MAGAZINE", "50% more rounds, but slower to reload", 900, more_mag("pistol", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
-	add.call("pistol", "quick", "mag", "PULL TAB", "reloading takes a third less time", 800, more_mag("pistol", PULL_TAB), {times = {reload = 0.67}})
-	add.call("pistol", "wrap", "grip", "LEATHER WRAP", "sits tight in your hand, a little less kick", 500, bands_round(Vector3(0, -0.1, 0.042), Vector3(0.056, 0.115, 0.066), -0.2, 5, LEATHER), {times = {kick = 0.85}})
+	add.call("pistol", "foregrip", "rail", "FOREGRIP", "a handle for your left hand, 35% less recoil", 700, foregrip(Vector3(0, -0.062, -0.185)), {times = {kick = 0.65}, hold = Vector3(0, -0.117, -0.177)})
+	add.call("pistol", "comp", "muzzle", "COMPENSATOR", "25% less recoil", 700, brake(Vector3(0, 0.021, -0.288), 0.06, 0.046), {times = {kick = 0.75}, longer = 0.06})
+	add.call("pistol", "long", "muzzle", "LONG BARREL", "20% more damage", 1000, barrel(Vector3(0, 0.02, -0.285), 0.12, 0.03), {times = {damage = 1.2}, longer = 0.12})
+	add.call("pistol", "mag", "mag", "LONG MAGAZINE", "50% more rounds, but reloads 20% slower", 900, more_mag("pistol", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
+	add.call("pistol", "quick", "mag", "PULL TAB", "reloads 33% faster", 800, more_mag("pistol", PULL_TAB), {times = {reload = 0.67}})
+	add.call("pistol", "wrap", "grip", "LEATHER WRAP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.042), Vector3(0.056, 0.115, 0.066), -0.2, 5, LEATHER), {times = {kick = 0.85}})
 
 	# Two barrels, so everything at the muzzle comes twice.
 	lit.call("sawed_off", "side", Vector3(-0.074, 0.02, -0.3), Vector3(0.016, 0, 0), "barrels", {spread = 0.85})
-	add.call("sawed_off", "choke", "muzzle", "CHOKE TUBES", "buckshot stays together for longer", 1200, ring(Vector3(-0.0265, 0.022, -0.53), 0.052, 0.07, STEEL, "barrels") + ring(Vector3(0.0265, 0.022, -0.53), 0.052, 0.07, STEEL, "barrels")
+	add.call("sawed_off", "choke", "muzzle", "CHOKE TUBES", "buckshot stays together, and hits further away", 1200, ring(Vector3(-0.0265, 0.022, -0.53), 0.052, 0.07, STEEL, "barrels") + ring(Vector3(0.0265, 0.022, -0.53), 0.052, 0.07, STEEL, "barrels")
 		+ ring(Vector3(-0.0265, 0.022, -0.505), 0.058, 0.016, BRASS, "barrels") + ring(Vector3(0.0265, 0.022, -0.505), 0.058, 0.016, BRASS, "barrels") + [box(Vector3(0.024, 0.024, 0.004), Vector3(-0.0265, 0.022, -0.566), HOLE, "barrels"), box(Vector3(0.024, 0.024, 0.004), Vector3(0.0265, 0.022, -0.566), HOLE, "barrels")],
 		{sets = {spread = 0.055, choke = 0.35, fade = [8.0, 24.0, 0.12]}, longer = 0.07})
-	add.call("sawed_off", "long", "muzzle", "LONG BARRELS", "not so sawed off: hits from further away", 1100, barrel(Vector3(-0.0265, 0.022, -0.495), 0.2, 0.05, "barrels") + barrel(Vector3(0.0265, 0.022, -0.495), 0.2, 0.05, "barrels")
+	add.call("sawed_off", "long", "muzzle", "LONG BARRELS", "hits further away, 15% tighter spread", 1100, barrel(Vector3(-0.0265, 0.022, -0.495), 0.2, 0.05, "barrels") + barrel(Vector3(0.0265, 0.022, -0.495), 0.2, 0.05, "barrels")
 		+ [box(Vector3(0.012, 0.012, 0.2), Vector3(0, 0.05, -0.595), STEEL, "barrels"), box(Vector3(0.112, 0.058, 0.02), Vector3(0, 0.022, -0.6), BRASS, "barrels")], {sets = {fade = [9.0, 26.0, 0.12]}, times = {spread = 0.85}, longer = 0.2})
 	var shells := [box(Vector3(0.008, 0.052, 0.088), Vector3(-0.055, 0.004, 0.036), LEATHER)]
 	for k in 4:
 		shells.append(box(Vector3(0.018, 0.044, 0.018), Vector3(-0.067, 0.008, 0.007 + k * 0.02), RED))
 		shells.append(box(Vector3(0.019, 0.014, 0.019), Vector3(-0.067, -0.02, 0.007 + k * 0.02), BRASS))
-	add.call("sawed_off", "shells", "shells", "SHELL HOLDER", "shells at hand, reload in two thirds of the time", 900, shells, {times = {reload = 0.67}})
-	add.call("sawed_off", "weight", "under", "LEAD WEIGHT", "holds the barrels down, a third less kick", 600, [box(Vector3(0.07, 0.03, 0.17), Vector3(0, -0.062, -0.4), "3a3f42", "barrels"), box(Vector3(0.118, 0.07, 0.012), Vector3(0, -0.005, -0.44), STEEL, "barrels"), box(Vector3(0.118, 0.07, 0.012), Vector3(0, -0.005, -0.36), STEEL, "barrels")], {times = {kick = 0.65}})
-	add.call("sawed_off", "wrap", "grip", "TAPED GRIP", "sits tight in your hand, a little less kick", 500, bands_round(Vector3(0, -0.1, 0.16), Vector3(0.056, 0.11, 0.07), -0.4, 5, "2a2c2e"), {times = {kick = 0.85}})
+	add.call("sawed_off", "shells", "shells", "SHELL HOLDER", "reloads 33% faster", 900, shells, {times = {reload = 0.67}})
+	add.call("sawed_off", "weight", "under", "LEAD WEIGHT", "35% less recoil", 600, [box(Vector3(0.07, 0.03, 0.17), Vector3(0, -0.062, -0.4), "3a3f42", "barrels"), box(Vector3(0.118, 0.07, 0.012), Vector3(0, -0.005, -0.44), STEEL, "barrels"), box(Vector3(0.118, 0.07, 0.012), Vector3(0, -0.005, -0.36), STEEL, "barrels")], {times = {kick = 0.65}})
+	add.call("sawed_off", "wrap", "grip", "TAPED GRIP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.16), Vector3(0.056, 0.11, 0.07), -0.4, 5, "2a2c2e"), {times = {kick = 0.85}})
 
 	lit.call("smg", "rail", Vector3(-0.047, 0.026, -0.3), Vector3(0.014, 0, 0))
-	add.call("smg", "foregrip", "grip", "FOREGRIP", "the gun kicks a third less", 700, foregrip(Vector3(0, -0.045, -0.31)), {times = {kick = 0.65}, hold = Vector3(0, -0.1, -0.302)})
-	add.call("smg", "comp", "muzzle", "COMPENSATOR", "bursts stay together", 800, brake(Vector3(0, 0.024, -0.445), 0.075, 0.042), {times = {spread = 0.6, kick = 0.85}, longer = 0.07})
-	add.call("smg", "long", "muzzle", "LONG BARREL", "each shot hits a fifth harder", 1200, barrel(Vector3(0, 0.024, -0.44), 0.16, 0.028), {times = {damage = 1.2}, longer = 0.15})
-	add.call("smg", "drum", "mag", "DRUM MAGAZINE", "twice as many rounds, but slower to reload", 1400, ring(Vector3(0, -0.21, -0.11), 0.2, 0.052, DARK, "mag") + ring(Vector3(0, -0.21, -0.11), 0.13, 0.06, STEEL, "mag") + ring(Vector3(0, -0.21, -0.11), 0.05, 0.068, BRASS, "mag"), {times = {mag = 2.0, reload = 1.3}})
-	add.call("smg", "quick", "mag", "PULL TAB", "reloading takes a third less time", 900, more_mag("smg", PULL_TAB), {times = {reload = 0.67}})
-	add.call("smg", "pad", "stock", "SHOULDER PAD", "steadier, also in long bursts", 600, [box(Vector3(0.1, 0.105, 0.022), Vector3(0, -0.02, 0.328), RUBBER), box(Vector3(0.106, 0.018, 0.03), Vector3(0, 0.008, 0.322), LEATHER), box(Vector3(0.106, 0.018, 0.03), Vector3(0, -0.048, 0.322), LEATHER)], {times = {spread = 0.75, kick = 0.85}})
+	add.call("smg", "foregrip", "grip", "FOREGRIP", "35% less recoil", 700, foregrip(Vector3(0, -0.045, -0.31)), {times = {kick = 0.65}, hold = Vector3(0, -0.1, -0.302)})
+	add.call("smg", "comp", "muzzle", "COMPENSATOR", "40% tighter spread, 15% less recoil", 800, brake(Vector3(0, 0.024, -0.445), 0.075, 0.042), {times = {spread = 0.6, kick = 0.85}, longer = 0.07})
+	add.call("smg", "long", "muzzle", "LONG BARREL", "20% more damage", 1200, barrel(Vector3(0, 0.024, -0.44), 0.16, 0.028), {times = {damage = 1.2}, longer = 0.15})
+	add.call("smg", "drum", "mag", "DRUM MAGAZINE", "100% more rounds, but reloads 30% slower", 1400, ring(Vector3(0, -0.21, -0.11), 0.2, 0.052, DARK, "mag") + ring(Vector3(0, -0.21, -0.11), 0.13, 0.06, STEEL, "mag") + ring(Vector3(0, -0.21, -0.11), 0.05, 0.068, BRASS, "mag"), {times = {mag = 2.0, reload = 1.3}})
+	add.call("smg", "quick", "mag", "PULL TAB", "reloads 33% faster", 900, more_mag("smg", PULL_TAB), {times = {reload = 0.67}})
+	add.call("smg", "pad", "stock", "SHOULDER PAD", "25% tighter spread, 15% less recoil", 600, [box(Vector3(0.1, 0.105, 0.022), Vector3(0, -0.02, 0.328), RUBBER), box(Vector3(0.106, 0.018, 0.03), Vector3(0, 0.008, 0.322), LEATHER), box(Vector3(0.106, 0.018, 0.03), Vector3(0, -0.048, 0.322), LEATHER)], {times = {spread = 0.75, kick = 0.85}})
 
 	lit.call("revolver", "rail", Vector3(0, -0.052, -0.31), Vector3(0, 0.018, 0), "", {})
-	add.call("revolver", "comp", "muzzle", "PORTED MUZZLE", "fire goes up, the barrel stays down", 900, brake(Vector3(0, 0.026, -0.478), 0.07, 0.056), {times = {kick = 0.7}, longer = 0.07})
-	add.call("revolver", "long", "muzzle", "LONG BARREL", "each shot hits a fifth harder", 1300, barrel(Vector3(0, 0.026, -0.475), 0.17, 0.042) + [box(Vector3(0.012, 0.014, 0.17), Vector3(0, 0.054, -0.56), STEEL), box(Vector3(0.008, 0.024, 0.012), Vector3(0, 0.068, -0.635), BRASS)], {times = {damage = 1.2}, longer = 0.17})
+	add.call("revolver", "comp", "muzzle", "PORTED MUZZLE", "30% less recoil", 900, brake(Vector3(0, 0.026, -0.478), 0.07, 0.056), {times = {kick = 0.7}, longer = 0.07})
+	add.call("revolver", "long", "muzzle", "LONG BARREL", "20% more damage", 1300, barrel(Vector3(0, 0.026, -0.475), 0.17, 0.042) + [box(Vector3(0.012, 0.014, 0.17), Vector3(0, 0.054, -0.56), STEEL), box(Vector3(0.008, 0.024, 0.012), Vector3(0, 0.068, -0.635), BRASS)], {times = {damage = 1.2}, longer = 0.17})
 	var loader := ring(Vector3(-0.044, 0.024, -0.2), 0.046, 0.012, STEEL) + [box(Vector3(0.012, 0.012, 0.03), Vector3(-0.044, 0.024, -0.178), RED), box(Vector3(0.05, 0.06, 0.012), Vector3(-0.01, 0.024, -0.2), LEATHER)]
 	for k in 6:
 		var off := Vector3(cos(k * TAU / 6), sin(k * TAU / 6), 0) * 0.016
 		loader.append(box(Vector3(0.011, 0.011, 0.034), Vector3(-0.044, 0.024, -0.222) + off, BRASS))
-	add.call("revolver", "loader", "loader", "SPEED LOADER", "six rounds at once, reload in no time", 1100, loader, {times = {reload = 0.55}})
-	add.call("revolver", "wrap", "grip", "LEATHER WRAP", "sits tight in your hand, a little less kick", 500, bands_round(Vector3(0, -0.1, 0.095), Vector3(0.05, 0.12, 0.066), -0.35, 5, LEATHER), {times = {kick = 0.85}})
+	add.call("revolver", "loader", "loader", "SPEED LOADER", "six rounds at once, reloads 45% faster", 1100, loader, {times = {reload = 0.55}})
+	add.call("revolver", "wrap", "grip", "LEATHER WRAP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.095), Vector3(0.05, 0.12, 0.066), -0.35, 5, LEATHER), {times = {kick = 0.85}})
 
 	lit.call("rifle", "rail", Vector3(0.048, 0.018, -0.31), Vector3(-0.012, 0, 0))
-	add.call("rifle", "foregrip", "grip", "FOREGRIP", "the rifle kicks a third less", 700, foregrip(Vector3(0, -0.028, -0.4)), {times = {kick = 0.65}, hold = Vector3(0, -0.083, -0.392)})
-	add.call("rifle", "comp", "muzzle", "MUZZLE BRAKE", "long bursts stay together", 900, brake(Vector3(0, 0.006, -0.588), 0.09, 0.044), {times = {spread = 0.6, kick = 0.8}, longer = 0.09})
-	add.call("rifle", "long", "muzzle", "LONG BARREL", "each shot hits a fifth harder", 1300, barrel(Vector3(0, 0.006, -0.585), 0.2, 0.03), {times = {damage = 1.2}, longer = 0.2})
-	add.call("rifle", "mag", "mag", "BIG MAGAZINE", "50% more rounds, but slower to reload", 1000, more_mag("rifle", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
-	add.call("rifle", "quick", "mag", "PULL TAB", "reloading takes a third less time", 900, more_mag("rifle", PULL_TAB), {times = {reload = 0.67}})
+	add.call("rifle", "foregrip", "grip", "FOREGRIP", "35% less recoil", 700, foregrip(Vector3(0, -0.028, -0.4)), {times = {kick = 0.65}, hold = Vector3(0, -0.083, -0.392)})
+	add.call("rifle", "comp", "muzzle", "MUZZLE BRAKE", "40% tighter spread, 20% less recoil", 900, brake(Vector3(0, 0.006, -0.588), 0.09, 0.044), {times = {spread = 0.6, kick = 0.8}, longer = 0.09})
+	add.call("rifle", "long", "muzzle", "LONG BARREL", "20% more damage", 1300, barrel(Vector3(0, 0.006, -0.585), 0.2, 0.03), {times = {damage = 1.2}, longer = 0.2})
+	add.call("rifle", "mag", "mag", "BIG MAGAZINE", "50% more rounds, but reloads 20% slower", 1000, more_mag("rifle", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
+	add.call("rifle", "quick", "mag", "PULL TAB", "reloads 33% faster", 900, more_mag("rifle", PULL_TAB), {times = {reload = 0.67}})
 	var cheek := [box(Vector3(0.056, 0.03, 0.12), Vector3(0, 0.036, 0.22), LEATHER)]
 	for k in 3:
 		cheek.append(box(Vector3(0.054, 0.09, 0.014), Vector3(0, -0.006, 0.175 + k * 0.045), "2a1b10"))
-	add.call("rifle", "cheek", "stock", "CHEEK REST", "steadier in your shoulder", 600, cheek, {times = {spread = 0.7, kick = 0.85}})
+	add.call("rifle", "cheek", "stock", "CHEEK REST", "30% tighter spread, 15% less recoil", 600, cheek, {times = {spread = 0.7, kick = 0.85}})
 
 	lit.call("nail_gun", "rail", Vector3(0.044, 0.004, -0.27), Vector3(-0.014, 0, 0), "", {delay = 0.95})
-	add.call("nail_gun", "long", "muzzle", "LONG NOSE", "nails go in a quarter deeper", 1200, barrel(Vector3(0, 0, -0.36), 0.14, 0.032), {times = {damage = 1.25}, longer = 0.14})
-	add.call("nail_gun", "foregrip", "grip", "SIDE HANDLE", "the nail gun kicks a third less", 600, foregrip(Vector3(0, -0.036, -0.3)), {times = {kick = 0.65}, hold = Vector3(0, -0.091, -0.292)})
+	add.call("nail_gun", "long", "muzzle", "LONG NOSE", "25% more damage", 1200, barrel(Vector3(0, 0, -0.36), 0.14, 0.032), {times = {damage = 1.25}, longer = 0.14})
+	add.call("nail_gun", "foregrip", "grip", "SIDE HANDLE", "35% less recoil", 600, foregrip(Vector3(0, -0.036, -0.3)), {times = {kick = 0.65}, hold = Vector3(0, -0.091, -0.292)})
 	var nails := []
 	for k in 4:
 		nails.append(box(Vector3(0.05, 0.21, 0.087), Vector3(0, -0.105, -0.15), DARK, "drum", Vector3(k * PI / 4, 0, 0)))
 		nails.append(box(Vector3(0.056, 0.05, 0.021), Vector3(0, -0.105, -0.15), BRASS, "drum", Vector3(k * PI / 4, 0, 0)))
-	add.call("nail_gun", "drum", "mag", "BIG NAIL DRUM", "50% more nails, but slower to reload", 1000, nails, {times = {mag = 1.5, reload = 1.2}})
-	add.call("nail_gun", "quick", "mag", "RED LATCH", "the drum comes off with a flick, reload faster", 900, [box(Vector3(0.012, 0.034, 0.07), Vector3(-0.045, -0.05, -0.15), RED), box(Vector3(0.02, 0.012, 0.03), Vector3(-0.05, -0.034, -0.12), STEEL), box(Vector3(0.012, 0.03, 0.02), Vector3(-0.045, -0.08, -0.15), RED)], {times = {reload = 0.67}})
-	add.call("nail_gun", "tank", "tank", "AIR TANK", "more pressure, fires faster", 1500, [box(Vector3(0.13, 0.05, 0.05), Vector3(0.006, 0.012, 0.166), RED), box(Vector3(0.13, 0.036, 0.058), Vector3(0.006, 0.012, 0.166), RED), box(Vector3(0.13, 0.058, 0.036), Vector3(0.006, 0.012, 0.166), RED), box(Vector3(0.012, 0.064, 0.064), Vector3(0.036, 0.012, 0.166), STEEL), box(Vector3(0.03, 0.03, 0.03), Vector3(-0.072, 0.012, 0.166), BRASS),
+	add.call("nail_gun", "drum", "mag", "BIG NAIL DRUM", "50% more nails, but reloads 20% slower", 1000, nails, {times = {mag = 1.5, reload = 1.2}})
+	add.call("nail_gun", "quick", "mag", "RED LATCH", "reloads 33% faster", 900, [box(Vector3(0.012, 0.034, 0.07), Vector3(-0.045, -0.05, -0.15), RED), box(Vector3(0.02, 0.012, 0.03), Vector3(-0.05, -0.034, -0.12), STEEL), box(Vector3(0.012, 0.03, 0.02), Vector3(-0.045, -0.08, -0.15), RED)], {times = {reload = 0.67}})
+	add.call("nail_gun", "tank", "tank", "AIR TANK", "fires 18% faster", 1500, [box(Vector3(0.13, 0.05, 0.05), Vector3(0.006, 0.012, 0.166), RED), box(Vector3(0.13, 0.036, 0.058), Vector3(0.006, 0.012, 0.166), RED), box(Vector3(0.13, 0.058, 0.036), Vector3(0.006, 0.012, 0.166), RED), box(Vector3(0.012, 0.064, 0.064), Vector3(0.036, 0.012, 0.166), STEEL), box(Vector3(0.03, 0.03, 0.03), Vector3(-0.072, 0.012, 0.166), BRASS),
 		box(Vector3(0.014, 0.014, 0.06), Vector3(-0.08, 0.012, 0.132), COPPER), box(Vector3(0.05, 0.014, 0.014), Vector3(-0.056, 0.012, 0.106), COPPER)], {times = {delay = 0.82}}) # across, behind the gun: on top the tank hid the sights (the user)
 
 	lit.call("minigun", "rail", Vector3(-0.1, 0.03, -0.01), Vector3(0.018, 0, 0), "", {spread = 0.75})
-	add.call("minigun", "clamp", "muzzle", "BARREL CLAMPS", "long bursts stay together", 1300, ring(Vector3(0, -0.01, -0.6), 0.156, 0.03, STEEL, "barrels") + ring(Vector3(0, -0.01, -0.42), 0.156, 0.026, STEEL, "barrels") + ring(Vector3(0, -0.01, -0.6), 0.162, 0.012, BRASS, "barrels"), {times = {bloom = 0.5}})
+	add.call("minigun", "clamp", "muzzle", "BARREL CLAMPS", "long bursts spread 50% less", 1300, ring(Vector3(0, -0.01, -0.6), 0.156, 0.03, STEEL, "barrels") + ring(Vector3(0, -0.01, -0.42), 0.156, 0.026, STEEL, "barrels") + ring(Vector3(0, -0.01, -0.6), 0.162, 0.012, BRASS, "barrels"), {times = {bloom = 0.5}})
 	var heavy := []
 	for at: Vector2 in [Vector2(0.05, -0.01), Vector2(-0.05, -0.01), Vector2(0.025, 0.033), Vector2(-0.025, 0.033), Vector2(0.025, -0.053), Vector2(-0.025, -0.053)]:
 		heavy.append(box(Vector3(0.036, 0.036, 0.2), Vector3(at.x, at.y, -0.57), DARK, "barrels"))
 		heavy.append(box(Vector3(0.04, 0.04, 0.02), Vector3(at.x, at.y, -0.66), STEEL, "barrels"))
-	add.call("minigun", "heavy", "muzzle", "HEAVY BARRELS", "each round hits a fifth harder", 1800, heavy, {times = {damage = 1.2}, longer = 0.03})
-	add.call("minigun", "motor", "body", "BIG MOTOR", "the barrels spin faster", 2000, ring(Vector3(0, 0.095, 0.1), 0.08, 0.11, COPPER) + ring(Vector3(0, 0.095, 0.16), 0.086, 0.016, STEEL) + ring(Vector3(0, 0.095, 0.04), 0.086, 0.016, STEEL), {times = {delay = 0.85}})
-	add.call("minigun", "crate", "mag", "AMMO CRATE", "50% more rounds, but slower to reload", 1500, more_mag("minigun", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
-	add.call("minigun", "quick", "mag", "QUICK LATCHES", "reloading takes a third less time", 1300, [box(Vector3(0.13, 0.02, 0.05), Vector3(0.17, -0.002, 0.07), RED, "mag"), box(Vector3(0.012, 0.06, 0.04), Vector3(0.238, -0.04, 0.02), RED, "mag"), box(Vector3(0.012, 0.06, 0.04), Vector3(0.238, -0.04, 0.12), RED, "mag"), box(Vector3(0.016, 0.014, 0.046), Vector3(0.24, -0.066, 0.02), STEEL, "mag"), box(Vector3(0.016, 0.014, 0.046), Vector3(0.24, -0.066, 0.12), STEEL, "mag")], {times = {reload = 0.67}})
-	add.call("minigun", "strap", "strap", "SHOULDER STRAP", "you walk faster while firing", 1200, [box(Vector3(0.012, 0.04, 0.24), Vector3(-0.084, -0.02, 0.09), LEATHER), box(Vector3(0.02, 0.05, 0.026), Vector3(-0.084, -0.02, -0.02), BRASS), box(Vector3(0.02, 0.05, 0.026), Vector3(-0.084, -0.02, 0.19), BRASS)], {times = {walk = 1.3}})
+	add.call("minigun", "heavy", "muzzle", "HEAVY BARRELS", "20% more damage", 1800, heavy, {times = {damage = 1.2}, longer = 0.03})
+	add.call("minigun", "motor", "body", "BIG MOTOR", "fires 15% faster", 2000, ring(Vector3(0, 0.095, 0.1), 0.08, 0.11, COPPER) + ring(Vector3(0, 0.095, 0.16), 0.086, 0.016, STEEL) + ring(Vector3(0, 0.095, 0.04), 0.086, 0.016, STEEL), {times = {delay = 0.85}})
+	add.call("minigun", "crate", "mag", "AMMO CRATE", "50% more rounds, but reloads 20% slower", 1500, more_mag("minigun", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
+	add.call("minigun", "quick", "mag", "QUICK LATCHES", "reloads 33% faster", 1300, [box(Vector3(0.13, 0.02, 0.05), Vector3(0.17, -0.002, 0.07), RED, "mag"), box(Vector3(0.012, 0.06, 0.04), Vector3(0.238, -0.04, 0.02), RED, "mag"), box(Vector3(0.012, 0.06, 0.04), Vector3(0.238, -0.04, 0.12), RED, "mag"), box(Vector3(0.016, 0.014, 0.046), Vector3(0.24, -0.066, 0.02), STEEL, "mag"), box(Vector3(0.016, 0.014, 0.046), Vector3(0.24, -0.066, 0.12), STEEL, "mag")], {times = {reload = 0.67}})
+	add.call("minigun", "strap", "strap", "SHOULDER STRAP", "walk 30% faster while firing", 1200, [box(Vector3(0.012, 0.04, 0.24), Vector3(-0.084, -0.02, 0.09), LEATHER), box(Vector3(0.02, 0.05, 0.026), Vector3(-0.084, -0.02, -0.02), BRASS), box(Vector3(0.02, 0.05, 0.026), Vector3(-0.084, -0.02, 0.19), BRASS)], {times = {walk = 1.3}})
 
 	lit.call("crossbow", "rail", Vector3(0.046, -0.008, -0.31), Vector3(-0.012, 0, 0), "", {})
-	add.call("crossbow", "limbs", "limbs", "STEEL LIMBS", "bolts fly faster and hit a fifth harder", 1500, [box(Vector3(0.16, 0.046, 0.012), Vector3(-0.1, 0.004, -0.456), BRIGHT, "limb0", Vector3(0, 0.22, 0)), box(Vector3(0.16, 0.046, 0.012), Vector3(0.1, 0.004, -0.456), BRIGHT, "limb1", Vector3(0, -0.22, 0)),
+	add.call("crossbow", "limbs", "limbs", "STEEL LIMBS", "bolts fly 20% faster, 20% more damage", 1500, [box(Vector3(0.16, 0.046, 0.012), Vector3(-0.1, 0.004, -0.456), BRIGHT, "limb0", Vector3(0, 0.22, 0)), box(Vector3(0.16, 0.046, 0.012), Vector3(0.1, 0.004, -0.456), BRIGHT, "limb1", Vector3(0, -0.22, 0)),
 		box(Vector3(0.024, 0.054, 0.034), Vector3(-0.06, 0.004, -0.444), DARK, "limb0", Vector3(0, 0.22, 0)), box(Vector3(0.024, 0.054, 0.034), Vector3(0.06, 0.004, -0.444), DARK, "limb1", Vector3(0, -0.22, 0))], {times = {damage = 1.2, flies = 1.2}})
-	add.call("crossbow", "crank", "side", "CRANK", "winds the string, reload in two thirds of the time", 1300, ring(Vector3(-0.046, -0.01, 0.0), 0.06, 0.022, STEEL).map(func(b: Array) -> Array: return box(Vector3(b[0].z, b[0].x, b[0].y), b[1], b[2], "", Vector3(b[4].z, 0, 0)))
+	add.call("crossbow", "crank", "side", "CRANK", "reloads 33% faster", 1300, ring(Vector3(-0.046, -0.01, 0.0), 0.06, 0.022, STEEL).map(func(b: Array) -> Array: return box(Vector3(b[0].z, b[0].x, b[0].y), b[1], b[2], "", Vector3(b[4].z, 0, 0)))
 		+ [box(Vector3(0.012, 0.014, 0.075), Vector3(-0.062, -0.01, 0.03), DARK), box(Vector3(0.04, 0.02, 0.02), Vector3(-0.08, -0.01, 0.064), LEATHER), box(Vector3(0.03, 0.02, 0.02), Vector3(-0.034, -0.01, 0.0), BRASS)], {times = {reload = 0.67}})
 	var bolts := [box(Vector3(0.03, 0.064, 0.02), Vector3(-0.036, -0.014, 0.12), LEATHER), box(Vector3(0.03, 0.064, 0.02), Vector3(-0.036, -0.014, 0.24), LEATHER)]
 	for k in 3:
 		bolts.append(box(Vector3(0.01, 0.01, 0.28), Vector3(-0.044, 0.008 - k * 0.02, 0.17), "6a4a2a"))
 		bolts.append(box(Vector3(0.014, 0.014, 0.03), Vector3(-0.044, 0.008 - k * 0.02, 0.02), BRIGHT))
 	add.call("crossbow", "quiver", "quiver", "BOLT QUIVER", "carry 50% more bolts", 900, bolts, {times = {reserve = 1.5}})
-	add.call("crossbow", "pad", "stock", "SHOULDER PAD", "kicks a third less", 500, [box(Vector3(0.062, 0.165, 0.02), Vector3(0, -0.052, 0.366), RUBBER), box(Vector3(0.056, 0.02, 0.03), Vector3(0, -0.06, 0.345), LEATHER)], {times = {kick = 0.65}})
+	add.call("crossbow", "pad", "stock", "SHOULDER PAD", "35% less recoil", 500, [box(Vector3(0.062, 0.165, 0.02), Vector3(0, -0.052, 0.366), RUBBER), box(Vector3(0.056, 0.02, 0.03), Vector3(0, -0.06, 0.345), LEATHER)], {times = {kick = 0.65}})
 
 	lit.call("bow", "rail", Vector3(0.036, -0.09, -0.42), Vector3(-0.012, 0, 0), "", {draw = 0.95})
-	add.call("bow", "limbs", "limbs", "HEAVY LIMBS", "arrows hit a fifth harder", 1700, [box(Vector3(0.028, 0.19, 0.014), Vector3(0, 0.2, -0.438), STEEL, "limb0", Vector3(-0.06, 0, 0)), box(Vector3(0.028, 0.19, 0.014), Vector3(0, -0.2, -0.438), STEEL, "limb1", Vector3(0.06, 0, 0)),
+	add.call("bow", "limbs", "limbs", "HEAVY LIMBS", "20% more damage", 1700, [box(Vector3(0.028, 0.19, 0.014), Vector3(0, 0.2, -0.438), STEEL, "limb0", Vector3(-0.06, 0, 0)), box(Vector3(0.028, 0.19, 0.014), Vector3(0, -0.2, -0.438), STEEL, "limb1", Vector3(0.06, 0, 0)),
 		box(Vector3(0.026, 0.17, 0.012), Vector3(0, 0.374, -0.399), STEEL, "limb0", Vector3(0.42, 0, 0)), box(Vector3(0.026, 0.17, 0.012), Vector3(0, -0.374, -0.399), STEEL, "limb1", Vector3(-0.42, 0, 0)), box(Vector3(0.04, 0.02, 0.044), Vector3(0, 0.12, -0.418), BRASS, "limb0"), box(Vector3(0.04, 0.02, 0.044), Vector3(0, -0.12, -0.418), BRASS, "limb1")], {times = {damage = 1.2}})
-	add.call("bow", "string", "string", "WAXED STRING", "draws a quarter faster", 1400, [box(Vector3(0.026, 0.05, 0.03), Vector3(0, 0.55, -0.285), "d8a848", "limb0", Vector3(0.8, 0, 0)), box(Vector3(0.026, 0.05, 0.03), Vector3(0, -0.55, -0.285), "d8a848", "limb1", Vector3(-0.8, 0, 0))], {times = {draw = 0.75}})
-	add.call("bow", "rod", "front", "STABILIZER", "you walk faster with the bow drawn", 1000, [box(Vector3(0.014, 0.014, 0.3), Vector3(0, -0.05, -0.57), DARK), box(Vector3(0.034, 0.034, 0.05), Vector3(0, -0.05, -0.74), STEEL), box(Vector3(0.026, 0.026, 0.03), Vector3(0, -0.05, -0.435), BRASS), box(Vector3(0.04, 0.04, 0.014), Vector3(0, -0.05, -0.71), RUBBER)], {times = {walk = 1.25}})
+	add.call("bow", "string", "string", "WAXED STRING", "draws 25% faster", 1400, [box(Vector3(0.026, 0.05, 0.03), Vector3(0, 0.55, -0.285), "d8a848", "limb0", Vector3(0.8, 0, 0)), box(Vector3(0.026, 0.05, 0.03), Vector3(0, -0.55, -0.285), "d8a848", "limb1", Vector3(-0.8, 0, 0))], {times = {draw = 0.75}})
+	add.call("bow", "rod", "front", "STABILIZER", "walk 25% faster with the bow drawn", 1000, [box(Vector3(0.014, 0.014, 0.3), Vector3(0, -0.05, -0.57), DARK), box(Vector3(0.034, 0.034, 0.05), Vector3(0, -0.05, -0.74), STEEL), box(Vector3(0.026, 0.026, 0.03), Vector3(0, -0.05, -0.435), BRASS), box(Vector3(0.04, 0.04, 0.014), Vector3(0, -0.05, -0.71), RUBBER)], {times = {walk = 1.25}})
 	var arrows := [box(Vector3(0.05, 0.02, 0.05), Vector3(0.044, 0.1, -0.385), LEATHER), box(Vector3(0.05, 0.02, 0.05), Vector3(0.044, -0.04, -0.385), LEATHER)]
 	for k in 4:
 		var at := Vector3(0.04 + 0.018 * (k % 2), 0.05, -0.394 + 0.018 * (k / 2))
@@ -211,32 +211,32 @@ static func build() -> Dictionary:
 	var coils := []
 	for z: float in [-0.23, -0.29, -0.35, -0.41]:
 		coils += ring(Vector3(0, 0, z), 0.09, 0.016, COPPER)
-	add.call("tesla", "coils", "coil", "MORE COPPER", "lightning jumps to more enemies", 1800, coils, {times = {chain = 1.5}})
-	add.call("tesla", "battery", "mag", "BIG BATTERY", "50% more charges, but slower to reload", 1500, [box(Vector3(0.05, 0.075, 0.15), Vector3(-0.076, -0.045, 0.03), DARK, "mag"), box(Vector3(0.054, 0.016, 0.154), Vector3(-0.076, -0.03, 0.03), BRASS, "mag"), box(Vector3(0.054, 0.012, 0.1), Vector3(-0.076, -0.06, 0.03), "!7ab8ff", "mag")], {times = {mag = 1.5, reload = 1.2}})
-	add.call("tesla", "quick", "mag", "RED CLIPS", "reloading takes a third less time", 1300, [box(Vector3(0.05, 0.05, 0.016), Vector3(-0.07, 0.012, -0.036), RED, "mag"), box(Vector3(0.05, 0.05, 0.016), Vector3(-0.07, 0.012, 0.096), RED, "mag"), box(Vector3(0.016, 0.02, 0.12), Vector3(-0.092, 0.03, 0.03), STEEL, "mag")], {times = {reload = 0.67}})
+	add.call("tesla", "coils", "coil", "MORE COPPER", "lightning jumps to 50% more enemies", 1800, coils, {times = {chain = 1.5}})
+	add.call("tesla", "battery", "mag", "BIG BATTERY", "50% more charges, but reloads 20% slower", 1500, [box(Vector3(0.05, 0.075, 0.15), Vector3(-0.076, -0.045, 0.03), DARK, "mag"), box(Vector3(0.054, 0.016, 0.154), Vector3(-0.076, -0.03, 0.03), BRASS, "mag"), box(Vector3(0.054, 0.012, 0.1), Vector3(-0.076, -0.06, 0.03), "!7ab8ff", "mag")], {times = {mag = 1.5, reload = 1.2}})
+	add.call("tesla", "quick", "mag", "RED CLIPS", "reloads 33% faster", 1300, [box(Vector3(0.05, 0.05, 0.016), Vector3(-0.07, 0.012, -0.036), RED, "mag"), box(Vector3(0.05, 0.05, 0.016), Vector3(-0.07, 0.012, 0.096), RED, "mag"), box(Vector3(0.016, 0.02, 0.12), Vector3(-0.092, 0.03, 0.03), STEEL, "mag")], {times = {reload = 0.67}})
 	var claws := []
 	for k in 4:
 		var turn := Basis(Vector3.BACK, PI / 4 + k * PI / 2)
 		claws.append(box(Vector3(0.012, 0.012, 0.12), turn * Vector3(0.05, 0, 0) + Vector3(0, 0, -0.52), COPPER, "", Vector3(0, 0, PI / 4 + k * PI / 2)))
 		claws.append(box(Vector3(0.03, 0.012, 0.012), turn * Vector3(0.04, 0, 0) + Vector3(0, 0, -0.575), COPPER, "", Vector3(0, 0, PI / 4 + k * PI / 2)))
-	add.call("tesla", "claws", "muzzle", "COPPER CLAWS", "each bolt hits a fifth harder", 1800, claws, {times = {damage = 1.2}})
-	add.call("tesla", "fan", "fan", "COOLING FINS", "ready again sooner", 1500, range(5).map(func(k: int) -> Array: return box(Vector3(0.1, 0.05, 0.008), Vector3(0, -0.075, -0.04 + k * 0.024), BRIGHT)) + [box(Vector3(0.05, 0.02, 0.12), Vector3(0, -0.062, 0.008), DARK)], {times = {delay = 0.8}})
+	add.call("tesla", "claws", "muzzle", "COPPER CLAWS", "20% more damage", 1800, claws, {times = {damage = 1.2}})
+	add.call("tesla", "fan", "fan", "COOLING FINS", "fires 20% faster", 1500, range(5).map(func(k: int) -> Array: return box(Vector3(0.1, 0.05, 0.008), Vector3(0, -0.075, -0.04 + k * 0.024), BRIGHT)) + [box(Vector3(0.05, 0.02, 0.12), Vector3(0, -0.062, 0.008), DARK)], {times = {delay = 0.8}})
 
 	lit.call("gravity", "rail", Vector3(0, 0.086, 0.0), Vector3(0, -0.016, 0), "", {delay = 0.9})
-	add.call("gravity", "prongs", "muzzle", "LONG PRONGS", "pulls from a quarter further away", 1800, [box(Vector3(0.034, 0.034, 0.12), Vector3(-0.07, 0.066, -0.3), STEEL, "prong0", Vector3(-0.1, 0.25, 0)), box(Vector3(0.034, 0.034, 0.12), Vector3(0.07, 0.066, -0.3), STEEL, "prong1", Vector3(-0.1, -0.25, 0)), box(Vector3(0.034, 0.034, 0.12), Vector3(0, -0.09, -0.3), STEEL, "prong2", Vector3(0.25, 0, 0)),
+	add.call("gravity", "prongs", "muzzle", "LONG PRONGS", "pulls in everything in a 25% wider circle", 1800, [box(Vector3(0.034, 0.034, 0.12), Vector3(-0.07, 0.066, -0.3), STEEL, "prong0", Vector3(-0.1, 0.25, 0)), box(Vector3(0.034, 0.034, 0.12), Vector3(0.07, 0.066, -0.3), STEEL, "prong1", Vector3(-0.1, -0.25, 0)), box(Vector3(0.034, 0.034, 0.12), Vector3(0, -0.09, -0.3), STEEL, "prong2", Vector3(0.25, 0, 0)),
 		box(Vector3(0.02, 0.02, 0.03), Vector3(-0.052, 0.074, -0.37), "!b06bff", "prong0"), box(Vector3(0.02, 0.02, 0.03), Vector3(0.052, 0.074, -0.37), "!b06bff", "prong1"), box(Vector3(0.02, 0.02, 0.03), Vector3(0, -0.068, -0.37), "!b06bff", "prong2")], {times = {radius = 1.25}})
-	add.call("gravity", "cell", "cell", "BIG CELL", "50% more charges, but slower to reload", 1500, [box(Vector3(0.09, 0.05, 0.12), Vector3(0, -0.085, 0.03), DARK), box(Vector3(0.094, 0.012, 0.1), Vector3(0, -0.08, 0.03), "!b06bff"), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, -0.02), STEEL), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, 0.08), STEEL)], {times = {mag = 1.5, reload = 1.2}})
-	add.call("gravity", "quick", "cell", "QUICK CELL", "reloading takes a third less time", 1300, [box(Vector3(0.07, 0.03, 0.08), Vector3(0, -0.075, 0.03), RED), box(Vector3(0.03, 0.03, 0.02), Vector3(0, -0.095, 0.06), STEEL), box(Vector3(0.074, 0.008, 0.06), Vector3(0, -0.07, 0.03), "!b06bff")], {times = {reload = 0.67}})
-	add.call("gravity", "lead", "body", "LEAD RINGS", "what you throw hits a third harder", 1700, ring(Vector3(0, 0, -0.03), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.156, 0.01, BRASS), {times = {damage = 1.3}})
+	add.call("gravity", "cell", "cell", "BIG CELL", "50% more charges, but reloads 20% slower", 1500, [box(Vector3(0.09, 0.05, 0.12), Vector3(0, -0.085, 0.03), DARK), box(Vector3(0.094, 0.012, 0.1), Vector3(0, -0.08, 0.03), "!b06bff"), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, -0.02), STEEL), box(Vector3(0.094, 0.054, 0.014), Vector3(0, -0.085, 0.08), STEEL)], {times = {mag = 1.5, reload = 1.2}})
+	add.call("gravity", "quick", "cell", "QUICK CELL", "reloads 33% faster", 1300, [box(Vector3(0.07, 0.03, 0.08), Vector3(0, -0.075, 0.03), RED), box(Vector3(0.03, 0.03, 0.02), Vector3(0, -0.095, 0.06), STEEL), box(Vector3(0.074, 0.008, 0.06), Vector3(0, -0.07, 0.03), "!b06bff")], {times = {reload = 0.67}})
+	add.call("gravity", "lead", "body", "LEAD RINGS", "what you throw does 30% more damage", 1700, ring(Vector3(0, 0, -0.03), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.156, 0.01, BRASS), {times = {damage = 1.3}})
 
 	add.call("scythe", "torch", "hook", "LANTERN", "lights up the dark ahead of the blade", 700, [box(Vector3(0.012, 0.05, 0.012), Vector3(0, -0.04, -0.78), DARK), box(Vector3(0.06, 0.012, 0.06), Vector3(0, -0.07, -0.78), DARK), box(Vector3(0.044, 0.06, 0.044), Vector3(0, -0.105, -0.78), "!ffd890"), box(Vector3(0.06, 0.014, 0.06), Vector3(0, -0.14, -0.78), DARK),
 		box(Vector3(0.008, 0.06, 0.008), Vector3(0.026, -0.105, -0.754), DARK), box(Vector3(0.008, 0.06, 0.008), Vector3(-0.026, -0.105, -0.754), DARK), box(Vector3(0.05, 0.05, 0.02), Vector3(0, 0, -0.78), BRASS)], {light = "torch", lens = Vector3(0, -0.105, -0.83)})
-	add.call("scythe", "edge", "blade", "WHETTED EDGE", "each cut hits a fifth harder", 1600, [box(Vector3(0.2, 0.01, 0.014), Vector3(-0.12, 0, -0.96), "e8f2f4"), box(Vector3(0.18, 0.01, 0.014), Vector3(-0.3, 0, -0.943), "e8f2f4"), box(Vector3(0.16, 0.01, 0.014), Vector3(-0.46, 0, -0.905), "e8f2f4")], {times = {damage = 1.2}})
-	add.call("scythe", "long", "blade", "LONG BLADE", "reaches a fifth further", 1800, [box(Vector3(0.16, 0.014, 0.07), Vector3(-0.6, 0, -0.915), DARK, "", Vector3(0, -0.3, 0)), box(Vector3(0.12, 0.012, 0.045), Vector3(-0.71, 0, -0.87), DARK, "", Vector3(0, -0.55, 0)), box(Vector3(0.05, 0.03, 0.1), Vector3(-0.51, 0, -0.95), BRASS)], {times = {reach = 1.2}})
+	add.call("scythe", "edge", "blade", "WHETTED EDGE", "20% more damage", 1600, [box(Vector3(0.2, 0.01, 0.014), Vector3(-0.12, 0, -0.96), "e8f2f4"), box(Vector3(0.18, 0.01, 0.014), Vector3(-0.3, 0, -0.943), "e8f2f4"), box(Vector3(0.16, 0.01, 0.014), Vector3(-0.46, 0, -0.905), "e8f2f4")], {times = {damage = 1.2}})
+	add.call("scythe", "long", "blade", "LONG BLADE", "reaches 20% further", 1800, [box(Vector3(0.16, 0.014, 0.07), Vector3(-0.6, 0, -0.915), DARK, "", Vector3(0, -0.3, 0)), box(Vector3(0.12, 0.012, 0.045), Vector3(-0.71, 0, -0.87), DARK, "", Vector3(0, -0.55, 0)), box(Vector3(0.05, 0.03, 0.1), Vector3(-0.51, 0, -0.95), BRASS)], {times = {reach = 1.2}})
 	var bones := []
 	for k in 5:
 		bones += ring(Vector3(0, 0, -0.32 - k * 0.045), 0.05, 0.016, BONE if k % 2 == 0 else DARK)
-	add.call("scythe", "shaft", "shaft", "BONE SHAFT", "lighter, and swings sooner", 1500, bones, {times = {delay = 0.85}})
+	add.call("scythe", "shaft", "shaft", "BONE SHAFT", "swings 15% faster", 1500, bones, {times = {delay = 0.85}})
 	add.call("scythe", "charm", "charm", "FINGER BONES", "heals 50% more", 1700, range(4).map(func(k: int) -> Array: return box(Vector3(0.014, 0.05 + 0.014 * (k % 2), 0.014), Vector3(0.026 - 0.018 * k, -0.05 - 0.006 * (k % 2), -0.62), BONE)) + [box(Vector3(0.046, 0.046, 0.02), Vector3(0, 0, -0.62), LEATHER)], {times = {heal = 1.5}})
 
 	lit.call("freeze", "rail", Vector3(0.05, 0.01, -0.24), Vector3(-0.014, 0, 0), "", {delay = 0.95})
@@ -244,10 +244,10 @@ static func build() -> Dictionary:
 	var tank := []
 	for k in 4:
 		tank.append(box(Vector3(0.08, 0.033, 0.2), Vector3(0, -0.16, -0.12), "4a6a7c", "mag", Vector3(0, 0, k * PI / 4)))
-	add.call("freeze", "tank", "mag", "SECOND TANK", "50% more in the tank, but slower to reload", 1500, tank + [box(Vector3(0.086, 0.036, 0.02), Vector3(0, -0.16, -0.04), STEEL, "mag"), box(Vector3(0.086, 0.036, 0.02), Vector3(0, -0.16, -0.2), STEEL, "mag"), box(Vector3(0.036, 0.086, 0.02), Vector3(0, -0.16, -0.2), STEEL, "mag"), box(Vector3(0.03, 0.03, 0.02), Vector3(0, -0.16, -0.226), "!a8f0ff", "mag")], {times = {mag = 1.5, reload = 1.2}})
-	add.call("freeze", "quick", "mag", "RED VALVE", "reloading takes a third less time", 1300, ring(Vector3(0, -0.09, 0.0), 0.06, 0.014, RED, "mag") + [box(Vector3(0.016, 0.016, 0.04), Vector3(0, -0.09, -0.01), STEEL, "mag")], {times = {reload = 0.67}})
+	add.call("freeze", "tank", "mag", "SECOND TANK", "50% more in the tank, but reloads 20% slower", 1500, tank + [box(Vector3(0.086, 0.036, 0.02), Vector3(0, -0.16, -0.04), STEEL, "mag"), box(Vector3(0.086, 0.036, 0.02), Vector3(0, -0.16, -0.2), STEEL, "mag"), box(Vector3(0.036, 0.086, 0.02), Vector3(0, -0.16, -0.2), STEEL, "mag"), box(Vector3(0.03, 0.03, 0.02), Vector3(0, -0.16, -0.226), "!a8f0ff", "mag")], {times = {mag = 1.5, reload = 1.2}})
+	add.call("freeze", "quick", "mag", "RED VALVE", "reloads 33% faster", 1300, ring(Vector3(0, -0.09, 0.0), 0.06, 0.014, RED, "mag") + [box(Vector3(0.016, 0.016, 0.04), Vector3(0, -0.09, -0.01), STEEL, "mag")], {times = {reload = 0.67}})
 	var cold := []
 	for z: float in [-0.14, -0.19, -0.24, -0.29]:
 		cold += ring(Vector3(0, 0.005, z), 0.078, 0.014, "!5cc8ff" if z < -0.2 else STEEL)
-	add.call("freeze", "coil", "coil", "COLD COIL", "enemies freeze a third sooner", 1700, cold, {times = {chill = 1.35}})
+	add.call("freeze", "coil", "coil", "COLD COIL", "freezes enemies 35% faster", 1700, cold, {times = {chill = 1.35}})
 	return all
