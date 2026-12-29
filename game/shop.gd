@@ -26,6 +26,9 @@ const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040
 const TITLES := {ammo = "AMMO", heal = "PATCH UP", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", bench = "GUNSMITH"}
 const RACK := 2.1 # how wide the gunsmith's wall is
 const BOARDS := -0.143 # and where the front of the boards is
+const RAG_LIES := Vector3(0.56, 0.955, 0.3)
+const UP := 0.06 # how much higher everything on the gunsmith's wall hangs than at first, so the gun on the bench hides nothing
+const GUN_BELOW := 1.0 # metres. A player who looks lower than that at the wall looks at the gun on the bench
 const TICK := [Vector2(-3, 0), Vector2(-2, -1), Vector2(-1, -2), Vector2(0, -1), Vector2(1, 0), Vector2(2, 1), Vector2(3, 2), Vector2(-3, 1), Vector2(-2, 0), Vector2(-1, -1), Vector2(0, 0), Vector2(1, 1), Vector2(2, 2), Vector2(3, 3)] # in blocks
 const FLOATS := 1.34 # how high above the plinth a thing for the pockets turns
 const DEPTH := 2.8 # how far under the floor the shops start
@@ -50,8 +53,9 @@ var dark: RefCounted # and what's in there then (dark.gd)
 var offered := false # the gun isn't on a board: a dead soldier holds the gun out to the player,
 var offer: Offer # and this is the dead soldier
 var gifted := false # one usable is free after a blackout
+var walls := {} # the gunsmith's wall for each gun the player carries: {root, racks, to_come}
+var rag: Node3D # on the gunsmith's bench. Pale, until the rag has wiped a gun
 var racks: Array[Dictionary] = [] # on the gunsmith's wall, for each attachment: {id, at, laid: how the attachment hangs (rack.gd), gun: what turns, part: the attachment in there, shape: on the boards behind, rests: whether the attachment hangs still, price, tick, lamp}
-var racked := [] # the gun that the racks are for
 var to_rack: Array[Dictionary] = [] # still to come, one after another
 var waits := false # the shop has stood here since the player left, on a floor the player has come back to: the player can't use the shop any more (memory.gd)
 var says: Label3D # what a coffin does, while the player looks at the coffin
@@ -370,15 +374,27 @@ func build_bench(color: Color) -> void:
 	for k in 5: # crates and tins under the bench
 		parts.append([Vector3(-0.75 + k * 0.38, 0.35, 0.02 + 0.06 * (k % 2)), Vector3(0.3, 0.2 + 0.05 * (k % 3), 0.32), ["3b4a3a", "5a2a1c", "44484c", "6e5a2e", "2f3a44"][k]])
 	parts.append([Vector3(0, 1.77, -0.2), Vector3(2.3, 1.72, 0.08), "2e2a24"])
-	parts.append([Vector3(0, 1.965, -0.14), Vector3(2.2, 0.018, 0.03), "8a6a2c"]) # over this line hangs what only the gun in the player's hands has
+	parts.append([Vector3(0, 1.965 + UP, -0.14), Vector3(2.2, 0.018, 0.03), "8a6a2c"]) # over this line hangs what only the gun in the player's hands has
 	for k in 8: # the board is planks, too
 		parts.append([Vector3(0, 0.99 + k * 0.21, -0.155), Vector3(2.22, 0.195, 0.02), ["453726", "3d3021", "4b3c29"][k % 3]])
 	parts.append_array([[Vector3(0.82, 1.0, 0.24), Vector3(0.2, 0.14, 0.1), "3c5a66"], [Vector3(0.82, 1.0, 0.38), Vector3(0.2, 0.14, 0.05), "3c5a66"], [Vector3(0.82, 0.98, 0.31), Vector3(0.05, 0.05, 0.3), "9aa4aa"], [Vector3(0.82, 0.98, 0.47), Vector3(0.24, 0.022, 0.022), "9aa4aa"]]) # the vice
-	parts.append_array([[Vector3(-0.72, 0.955, 0.2), Vector3(0.34, 0.03, 0.04), "7a5732", 0.0], [Vector3(-0.9, 0.96, 0.2), Vector3(0.07, 0.05, 0.12), "7d8488"], [Vector3(-0.3, 0.95, 0.3), Vector3(0.24, 0.02, 0.03), "9aa4aa"], [Vector3(0.2, 0.945, 0.28), Vector3(0.3, 0.012, 0.2), "8f1c10"]]) # a hammer, a file and a rag
+	parts.append_array([[Vector3(-1.02, 0.955, 0.17), Vector3(0.04, 0.03, 0.34), "7a5732"], [Vector3(-1.02, 0.96, -0.02), Vector3(0.12, 0.05, 0.07), "7d8488"], [Vector3(0.53, 0.95, 0.02), Vector3(0.03, 0.02, 0.24), "9aa4aa"]]) # a hammer and a file. The middle is free, because the player's gun lies there (bench.gd)
 	for k in 7:
-		parts.append([Vector3(-0.12 + k * 0.045, 0.95, 0.12 + 0.03 * (k % 3)), Vector3(0.016, 0.03, 0.016), "c89a3c"])
+		parts.append([Vector3(0.62 + 0.024 * (k % 3), 0.95, 0.0 + k * 0.021), Vector3(0.016, 0.03, 0.016), "c89a3c"])
 	parts.append_array([[Vector3(0, 2.68, 0.16), Vector3(0.05, 0.05, 0.75), "2b2f33"], [Vector3(0, 2.62, 0.46), Vector3(1.1, 0.05, 0.16), "2b2f33"]]) # an arm with the lamp
 	show_boxes(parts, self)
+	rag = Node3D.new()
+	rag.position = RAG_LIES
+	add_child(rag)
+	for n in 4: # the same rag, more and more bloody
+		var look := Node3D.new()
+		look.visible = n == 0
+		rag.add_child(look)
+		var folds := []
+		for k in 12:
+			var bloody: bool = (k * 7 + 3) % 12 < n * 3.4
+			folds.append([Vector3((k % 4 - 1.5) * 0.036, 0.004 * ((k * 5) % 3), (k / 4 - 1) * 0.038), Vector3(0.04, 0.018 + 0.008 * ((k * 5) % 3), 0.042), ["6e0c0a", "8a120e"][k % 2] if bloody else ["cfc6ae", "bdb399", "ddd5c0"][k % 3]])
+		show_boxes(folds, look)
 	add_child(Arena.mesh_box(Vector3(1.0, 0.02, 0.1), Arena.glow(color, 3), Vector3(0, 2.59, 0.46)))
 	label(TITLES.bench, color, Vector3(0, 2.84, 0.3))
 	light(color.lerp(Color("fff0d8"), 0.5), Vector3(0, 2.1, 0.8))
@@ -397,6 +413,8 @@ func pick_part(delta: float) -> void:
 	var bench: Variant = arena.player.holds.on.get("bench")
 	if bench and bench.shop != self:
 		bench = null
+	if bench and look.y < GUN_BELOW:
+		item = Bench.RAG
 	for r in racks:
 		var chosen: bool = bench != null and not bench.job and r.id == item
 		r.lamp.visible = chosen
@@ -565,35 +583,61 @@ func looked_at(deep := 0.42) -> Vector2:
 
 # --- The gunsmith ---
 
-# The attachments for the gun in the player's hands: the two special attachments on top, and the standard parts below in two rows, four at most in a row.
+# The attachments for each gun the player carries: the two special attachments on top, and the standard parts below in two rows, four at most in a row. Each gun has a separate wall,
+# and the player sees a wall only once the wall is full: names and prices came one after the other, and again after every change of the gun (the user).
 func restock() -> void:
-	var g: Dictionary = arena.player.weapon()
-	if [g.id, g.level] != racked:
-		racked = [g.id, g.level]
-		for r in racks:
-			for part: Node in r.nodes:
-				part.queue_free()
-		racks.clear()
-		to_rack.clear()
-		var all := Bench.all_for(g)
-		var special := all.filter(Bench.special)
-		var parts := all.filter(func(part: String) -> bool: return not Bench.special(part))
-		for k in special.size():
-			to_rack.append({id = special[k], wide = 0.8, high = 0.32, at = Vector2((k + 0.5 - special.size() / 2.0) * RACK / special.size(), 2.345)})
-			Guns.ready_alone(special[k], g.level)
-		for k in parts.size():
-			var row := int(k >= 4)
-			var many := mini(parts.size() - row * 4, 4)
-			to_rack.append({id = parts[k], wide = 0.42, high = 0.22, at = Vector2((k % 4 - (many - 1) / 2.0) * 0.52, 1.81 - row * 0.44)})
-	elif to_rack and Engine.get_physics_frames() % 3 == 0:
-		var r: Dictionary = to_rack.pop_front()
-		if Bench.special(r.id) and not Guns.ready_alone(r.id, g.level): # the other thread still cuts the blocks
-			to_rack.append(r)
-		else:
-			hang(r, g.level)
+	var now: Dictionary = arena.player.weapon()
+	var carried: Array = [now] + arena.player.guns
+	for key: Array in walls.keys():
+		if not carried.any(func(g: Dictionary) -> bool: return g.id == key[0] and g.level == key[1]):
+			walls[key].root.queue_free()
+			walls.erase(key)
+	for g: Dictionary in carried:
+		if [g.id, g.level] not in walls:
+			walls[[g.id, g.level]] = planned(g)
+	racks = walls[[now.id, now.level]].racks
+	to_rack = walls[[now.id, now.level]].to_come
+	if Engine.get_physics_frames() % 3 == 0:
+		for g: Dictionary in carried: # the gun in the player's hands first
+			var wall: Dictionary = walls[[g.id, g.level]]
+			if wall.to_come:
+				var r: Dictionary = wall.to_come.pop_front()
+				if Bench.special(r.id) and not Guns.ready_alone(r.id, g.level): # the other thread still cuts the blocks
+					wall.to_come.append(r)
+				else:
+					hang(r, g.level)
+				break
+	for key: Array in walls:
+		walls[key].root.visible = key == [now.id, now.level] and walls[key].to_come.is_empty()
+
+func planned(g: Dictionary) -> Dictionary:
+	var root := Node3D.new()
+	root.hide()
+	add_child(root)
+	var racks_: Array[Dictionary] = []
+	var to_come: Array[Dictionary] = []
+	var all := Bench.all_for(g)
+	var special := all.filter(Bench.special)
+	var parts := all.filter(func(part: String) -> bool: return not Bench.special(part))
+	for k in special.size():
+		to_come.append({id = special[k], wide = 0.8, high = 0.32, at = Vector2((k + 0.5 - special.size() / 2.0) * RACK / special.size(), 2.345 + UP)})
+		Guns.ready_alone(special[k], g.level)
+	for k in parts.size():
+		var row := int(k >= 4)
+		var many := mini(parts.size() - row * 4, 4)
+		to_come.append({id = parts[k], wide = 0.42, high = 0.22, at = Vector2((k % 4 - (many - 1) / 2.0) * 0.52, 1.81 + UP - row * 0.44)})
+	return {root = root, racks = racks_, to_come = to_come}
+
+# Whatever is still missing for the gun in the player's hands, at once.
+func fills() -> void:
+	restock()
+	while to_rack:
+		hang(to_rack.pop_front(), arena.player.weapon().level)
+	restock()
 
 func hang(r: Dictionary, level: int) -> void:
 	var one := Bench.about(r.id)
+	var wall: Dictionary = walls[[Bench.gun_of(r.id), level]]
 	r.laid = Rack.lay(r.id, r.wide, r.high)
 	r.part = Rack.put(Rack.loose(r.id, level), r.laid)
 	r.gun = Node3D.new()
@@ -617,9 +661,15 @@ func hang(r: Dictionary, level: int) -> void:
 	Arena.batch(r.tick, TICK.map(func(at: Vector2) -> Array: return [Transform3D(Basis(), Vector3(at.x, at.y, 0) * 0.013), Vector3.ONE * 0.0135, Arena.glow(Color("3fc86a"), 0.9)]))
 	r.lamp = Arena.mesh_box(Vector3(r.wide, 0.012, 0.012), Arena.glow(Color(COLORS.bench), 1.1), Vector3(r.at.x, r.at.y - (0.352 if Bench.special(r.id) else 0.33), -0.137))
 	for node: Node3D in [r.gun, r.shape, pegs, r.tick, r.lamp]:
-		add_child(node)
-	r.nodes = [r.gun, r.shape, pegs, name_tag, r.price, r.tick, r.lamp]
-	racks.append(r)
+		wall.root.add_child(node)
+	for text: Label3D in [name_tag, r.price]:
+		text.reparent(wall.root, false)
+	wall.racks.append(r)
+
+# The rag on the bench. bloody: how much of the blood the rag has taken, 0 to 1.
+func stain(bloody: float) -> void:
+	for n in 4:
+		rag.get_child(n).visible = n == clampi(ceili(bloody * 3), 0, 3)
 
 # The player left without the gun. The gun is the player's, so the gun comes along.
 func _exit_tree() -> void:

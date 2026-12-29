@@ -1,7 +1,7 @@
 extends RefCounted
 # The light of the flashlight on a gun (sets.gd), and the shadow that the gun's own barrel throws into that light. Lamp and barrel move together, so the shadow stands still in the
 # beam: a picture that the lamp carries (light_projector), worked out once for each gun with the gun's parts. The unseen twins that throw the player's shadow (shade.gd) follow a
-# beat behind, and the barrel's shadow hopped from side to side while the player aimed (the user). So a lamp leaves out the twins of whoever carries the lamp.
+# beat behind, and the barrel's shadow hopped from side to side while the player aimed (the user). So a lamp leaves out the twins of the player who carries the lamp.
 
 const Armory := preload("res://game/armory.gd")
 const Fits := preload("res://game/fits.gd")
@@ -38,10 +38,11 @@ static func light(torch: String, id: String, fit: String, parts: Dictionary, who
 		var key := [id, fit, parts.values()]
 		if key not in pictures:
 			pictures[key] = null
+			var waits: WeakRef = weakref(lamp) # the player may have another gun by then
 			Gore.later(shadow.bind(boxes(torch, id, fit, parts)), func(dots: PackedByteArray) -> void:
 				pictures[key] = ImageTexture.create_from_image(Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGBA8, dots))
-				if is_instance_valid(lamp):
-					lamp.light_projector = pictures[key])
+				if waits.get_ref():
+					waits.get_ref().light_projector = pictures[key])
 		lamp.light_projector = pictures[key]
 	lamp.light_specular = 0.4
 	lamp.shadow_caster_mask = 0xFFFFFFFF & ~whose

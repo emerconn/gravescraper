@@ -12,9 +12,16 @@ const Extras := preload("res://game/extras.gd")
 const Rack := preload("res://game/rack.gd")
 const COMES := 0.45 # seconds until the gun lies there
 const STANDS := 1.2 # metres from the bench's middle
-const LIES := Vector3(-0.12, 1.0, 0.34) # the gun's middle, as the bench sees the gun
+const LIES := Vector3(-0.12, 1.0, 0.27) # about the gun's middle, as the bench sees the gun
 const LONG := 0.95 # metres. Small guns lie there bigger than big guns do
-const TILT := -0.5 # towards the player
+const MOST := 1.9
+const LEAST := 0.6
+const TOP := 0.935 # how high the bench is
+const ROOM := [-0.09, 0.5] # from the boards to a hand's width over the front edge
+const PROPPED := 0.22 # how far the gun's far side is propped up towards the player
+const READS := Vector2(-0.12, 1.09) # where the lowest price hangs, and nothing on the bench may stand before the price
+const RAG := "rag" # what the player looks at when the player looks down at the gun
+const WIPES := {has = 0.35, stroke = 0.62, wipes = 0.72, left = [1.0, 0.55, 0.22, 0.05, 0.0], over = 0.5} # seconds until the hand has the rag, for one stroke, the share of the stroke on the gun, what each stroke leaves, and the shine at the end
 const TAKES := 0.32 # seconds until the hand has the part,
 const BRINGS := 0.66 # until the part is at the gun,
 const TURNS := 1.24 # and until the part is on
@@ -29,8 +36,10 @@ var over := false
 var t := 0.0
 var gun: Node3D # on the bench
 var id := "" # which gun that is. With another gun in the hands (the console can do that) there is nothing to work on
-var big := 1.0
-var middle := Vector3.ZERO # of the gun, as the gun sees that point
+var props := Node3D.new() # what the gun lies on
+var wiping := -1.0 # seconds since the hand went for the rag
+var shines: OmniLight3D # runs along the clean gun
+static var beds := {} # gun and level: how the gun lies on the bench
 var marks := {} # place: a light where a part could go
 var job := {} # the part on the way: {part, node, off, t}
 var goes := "" # the part that goes on the gun once everything in the part's place is off
@@ -55,7 +64,9 @@ func _init(at: Node3D) -> void:
 		h.position = Vector3(side * 0.3, -0.7, -0.35)
 		me.camera.add_child(h)
 		me.grabbing.append(h)
+	shop.add_child(props)
 	lay_down()
+	prop_up()
 	arena.hud.learn.call("bench")
 
 # --- Special attachments and standard parts, told apart here and nowhere else ---
@@ -66,6 +77,9 @@ static func special(part: String) -> bool:
 # Name, price and what the part does.
 static func about(part: String) -> Dictionary:
 	return Guns.FITS[part] if special(part) else Extras.ALL[part]
+
+static func gun_of(part: String) -> String:
+	return about(part).gun
 
 static func goes_on(g: Dictionary, part: String) -> bool:
 	return Guns.FITS[part].gun == g.id if special(part) else Extras.fits_on(g, part)
@@ -103,9 +117,6 @@ func lay_down() -> void:
 		gun.queue_free()
 	var g: Dictionary = me.weapon()
 	gun = Guns.model(g.id, g.level, false, g.get("fit", ""))
-	var size := Guns.extent(gun)
-	big = clampf(LONG / size.size.z, 0.8, 1.9)
-	middle = size.get_center()
 	marks.clear()
 	Extras.put_on(gun, g.id, g.get("extras", {}))
 	if gun.has_node("gore"): # as in smith.gd: a new spike is clean
@@ -118,13 +129,80 @@ func lay_down() -> void:
 		gun.add_child(mark)
 		marks[place] = mark
 	shop.add_child(gun)
-	place_gun()
+	gun.transform = bed(g.id, g.level).at
 
-func place_gun() -> void:
-	var look: float = angle_difference(shop.global_rotation.y, me.rotation.y)
-	var turned := Basis(Vector3.RIGHT, TILT) * Basis(Vector3.UP, PI / 2 + clampf(look, -0.5, 0.5) * 0.5)
-	gun.basis = turned.scaled_local(Vector3.ONE * big)
-	gun.position = LIES - gun.basis * middle
+# Every block of a gun: [where and how turned, half the size]. all: with every part and attachment there is for the gun.
+static func blocks(gun_id: String, all := false) -> Array:
+	var found: Array = Armory.MODELS[gun_id].parts.map(func(b: Array) -> Array: return [Transform3D(Basis.from_euler(b[4] if b.size() > 4 and b[4] else Vector3.ZERO), b[2]), b[1] / 2])
+	if all:
+		for part: String in Guns.FITS.keys().filter(func(p: String) -> bool: return Guns.FITS[p].gun == gun_id) + Extras.Sets.of(gun_id):
+			for b: Array in Rack.blocks(part):
+				found.append([b[0], b[1] / 2])
+	return found
+
+static func corners(of: Array) -> PackedVector3Array:
+	var all := PackedVector3Array()
+	for b: Array in of:
+		for i in 8:
+			all.append(b[0] * (b[1] * Vector3(1.0 if i & 1 else -1.0, 1.0 if i & 2 else -1.0, 1.0 if i & 4 else -1.0)))
+	return all
+
+# How the gun lies there: on the thin side, the far edge propped up a little. Worked out for the gun with every part there is, so the gun never moves when a part goes on or
+# comes off, no part goes through the bench, and the player reads every price over the gun (the user, for all three). {at: where the gun is, bare: the gun alone, as the gun sees the gun}
+static func bed(gun_id: String, level: int) -> Dictionary:
+	var key := [gun_id, level]
+	if key not in beds:
+		var alone := AABB(corners(blocks(gun_id))[0], Vector3.ZERO)
+		for p: Vector3 in corners(blocks(gun_id)):
+			alone = alone.expand(p)
+		var turn := Basis(Vector3.UP, PI / 2) # the muzzle to the left
+		turn = Basis(Vector3.RIGHT, PROPPED if alone.size.y < alone.size.x else PROPPED - PI / 2) * turn # a crossbow and a scythe lie on the belly, and everything else with the left side up
+		var all := corners(blocks(gun_id, true))
+		var room := AABB(turn * all[0], Vector3.ZERO)
+		for p: Vector3 in all:
+			room = room.expand(turn * p)
+		var big := minf(minf(LONG / alone.size.z, (ROOM[1] - ROOM[0]) / room.size.z), MOST)
+		var at := Transform3D()
+		while true:
+			var middle := turn * alone.get_center() * big
+			at = Transform3D(turn.scaled(Vector3.ONE * big), Vector3(LIES.x - middle.x, TOP + 0.004 - room.position.y * big, clampf(LIES.z - middle.z, ROOM[0] - room.position.z * big, ROOM[1] - room.end.z * big)))
+			var hides := false
+			for p: Vector3 in all:
+				if absf(p.x) > 0.25 and alone.size.x < alone.size.y: # the coffin lid on the nail gun is a shield, and stands up wherever the gun lies
+					continue
+				var here := at * p
+				hides = hides or here.y > lerpf(READS.y, Arena.Player.EYES, (here.z - READS.x) / (STANDS - READS.x))
+			if not hides or big <= LEAST:
+				break
+			big -= 0.05
+		beds[key] = {at = at, bare = alone}
+	return beds[key]
+
+# Two blocks of wood hold the gun up where the gun has room underneath.
+func prop_up() -> void:
+	var here := bed(id, me.weapon().level)
+	var boxes := []
+	var under := corners(blocks(id))
+	for share: float in [0.24, 0.74]:
+		var z: float = here.bare.position.z + here.bare.size.z * share
+		var mid: Vector3 = here.at * Vector3(here.bare.get_center().x, 0, z)
+		var low := INF
+		for b: Array in blocks(id): # the lowest point of whatever the gun has there
+			var own := corners([b])
+			var from := INF
+			var to := -INF
+			for p: Vector3 in own:
+				from = minf(from, p.z)
+				to = maxf(to, p.z)
+			if from <= z and to >= z:
+				for p: Vector3 in own:
+					var there: Vector3 = here.at * p
+					if absf(there.z - mid.z) < 0.07:
+						low = minf(low, there.y)
+		if low < 9.0 and low - TOP > 0.012:
+			boxes.append([Vector3(mid.x, (TOP + low) / 2, mid.z), Vector3(0.05, low - TOP, 0.1), "7a5a34"])
+	if boxes:
+		shop.show_boxes(boxes, props)
 
 # --- For holds.gd ---
 
@@ -138,11 +216,13 @@ func let_go() -> void:
 	ends()
 
 func says() -> String:
-	if t < COMES or job:
+	if t < COMES or job or wiping >= 0:
 		return ""
 	if denied > 0:
 		return why
 	var part: String = shop.item
+	if part == RAG:
+		return "[F] Clean your gun" if is_dirty() else "Your gun is spotless"
 	if not part:
 		return ""
 	var one := about(part)
@@ -153,9 +233,9 @@ func says() -> String:
 	return "[F] Put on: %s%s" % [one.name, "" if part in me.bought else "  $%d" % one.price]
 
 func more() -> Array:
-	if t < COMES or job or not shop.item:
+	if t < COMES or job or wiping >= 0 or not shop.item:
 		return []
-	return [about(shop.item).what, "[SPACE] Take your gun and go"]
+	return ["no blood, no scratch, like new" if shop.item == RAG else about(shop.item).what, "[SPACE] Take your gun and go"]
 
 func hit() -> bool:
 	leaves()
@@ -163,10 +243,14 @@ func hit() -> bool:
 
 # F
 func use() -> void:
-	if t < COMES or job or not shop.item:
+	if t < COMES or job or wiping >= 0 or not shop.item:
 		return
-	while shop.to_rack: # the old part needs a place on the wall, too
-		shop.hang(shop.to_rack.pop_front(), me.weapon().level)
+	if shop.item == RAG:
+		if is_dirty():
+			wiping = 0.0
+			arena.play("peg_free")
+		return
+	shop.fills() # the old part needs a place on the wall, too
 	var part: String = shop.item
 	var g: Dictionary = me.weapon()
 	var on := is_on(part)
@@ -224,6 +308,78 @@ func refuses(what: String) -> void:
 	denied = 1.6
 	arena.play("lot", shop.global_position, 1.4)
 
+# --- The rag ---
+
+func is_dirty() -> bool:
+	var g: Dictionary = me.weapon()
+	return me.grime.blood > 0.02 or g.get("clean", 0.0) < 0.97 or g.get("bloody", 0.0) > 0
+
+# Along the gun, 0 at the muzzle and 1 at the butt, on the side that is up. As the world sees the place.
+func along(share: float) -> Vector3:
+	var here := bed(id, me.weapon().level)
+	var bare: AABB = here.bare
+	var side := Vector3(0, bare.end.y * 0.4, 0) if bare.size.y < bare.size.x else Vector3(bare.position.x * 0.6, 0, 0)
+	return shop.global_transform * (here.at * (side + Vector3(0, 0, lerpf(bare.position.z, bare.end.z, share))))
+
+# Four strokes from the muzzle to the butt, and each takes off more. Then a light runs along the gun.
+func wipe(delta: float) -> void:
+	var before := wiping
+	wiping += delta
+	var strokes: int = WIPES.left.size() - 1
+	var g: Dictionary = me.weapon()
+	var u: float = (wiping - WIPES.has) / WIPES.stroke
+	var was: float = (before - WIPES.has) / WIPES.stroke
+	for k in strokes:
+		if was < k and u >= k:
+			arena.play("cloth_shift", null, 1.15 + 0.08 * k)
+		if was < k + WIPES.wipes and u >= k + WIPES.wipes: # that stroke is done
+			me.grime.blood *= WIPES.left[k + 1] / WIPES.left[k]
+			g.clean = maxf(g.get("clean", 0.0), 1 - WIPES.left[k + 1])
+	if u >= 0 and u < strokes:
+		var k := int(u)
+		var s: float = clampf((u - k) / WIPES.wipes, 0, 1)
+		var left: float = WIPES.left[k + 1] / WIPES.left[k]
+		me.grime.wiped = Vector3(along(s).distance_to(along(0)) if s < 1 else -1000.0, left, 1 - WIPES.left[k + 1])
+	elif u >= strokes and was < strokes:
+		me.grime.wiped = Vector3(-1000, 1, 0)
+		me.grime.blood = 0.0
+		g.clean = 1.0
+		g.bloody = 0.0
+		if gun.has_node("gore"):
+			gun.get_node("gore").hide()
+		arena.play("install", along(0.5), 1.5, -8)
+		shines = OmniLight3D.new()
+		shines.add_to_group("bare")
+		shines.light_color = Color("fff4e0")
+		shines.light_energy = 0.0
+		shines.light_specular = 3.0
+		shines.omni_range = 0.5
+		shop.add_child(shines)
+	if shines:
+		var s: float = clampf((u - strokes) * WIPES.stroke / WIPES.over, 0, 1)
+		shines.global_position = along(s) + Vector3.UP * 0.12
+		shines.light_energy = 2.4 * sin(s * PI)
+		if s >= 1:
+			shines.queue_free()
+			shines = null
+			wiping = -1.0
+
+# Where the rag is, in the hand or on the bench.
+func rag_at() -> Vector3:
+	var home: Vector3 = shop.to_global(shop.RAG_LIES)
+	var u: float = (wiping - WIPES.has) / WIPES.stroke
+	if wiping < 0:
+		return home
+	if u < 0:
+		return home.lerp(along(0) + Vector3.UP * 0.03, smoothstep(0.45, 1, wiping / WIPES.has))
+	if u >= WIPES.left.size() - 1:
+		return along(1).lerp(home, smoothstep(0, 0.6, (u - WIPES.left.size() + 1) * WIPES.stroke / WIPES.over))
+	var s: float = u - int(u)
+	if s < WIPES.wipes:
+		return along(s / WIPES.wipes) + Vector3.UP * 0.02
+	var back: float = (s - WIPES.wipes) / (1 - WIPES.wipes)
+	return along(1 - smoothstep(0, 1, back)) + Vector3.UP * (0.02 + 0.09 * sin(back * PI)) if int(u) < WIPES.left.size() - 2 else along(1) + Vector3.UP * 0.02
+
 func leaves() -> void:
 	if t >= COMES and not job:
 		me.holds.drop("bench")
@@ -239,9 +395,13 @@ func ends() -> void:
 			job.node.queue_free()
 		job = {}
 	goes = ""
+	me.grime.wiped = Vector3(-1000, 1, 0) # what the rag has wiped so far stays clean
 	me.holds.end("bench")
-	if is_instance_valid(gun):
-		gun.queue_free()
+	for thing: Variant in [gun, props, shines]:
+		if is_instance_valid(thing):
+			thing.queue_free()
+	if is_instance_valid(shop) and shop.rag:
+		shop.rag.position = shop.RAG_LIES
 	for h in me.grabbing:
 		h.queue_free()
 	me.grabbing.clear()
@@ -268,9 +428,13 @@ func show_at(_base: Vector3, delta: float) -> void:
 	elif not job and ["jump", "back", "dodge"].any(Input.is_action_just_pressed):
 		leaves()
 		return
-	place_gun()
+	if wiping >= 0:
+		wipe(delta)
+	if shop.rag:
+		shop.rag.global_position = rag_at()
+		shop.stain(clampf(1 - WIPES.left[clampi(int((wiping - WIPES.has) / WIPES.stroke), 0, 4)], 0, 1) if wiping >= 0 else 0.0)
 	for place: String in marks:
-		var wanted: bool = shop.item and not special(shop.item) and Extras.ALL[shop.item].place == place
+		var wanted: bool = shop.item in Extras.ALL and Extras.ALL[shop.item].place == place
 		marks[place].visible = not job or special(job.part) or Extras.ALL[job.part].place != place # no light where the hand is at work
 		marks[place].scale = Vector3.ONE * (1.0 + 0.35 * sin(t * 7)) * (1.7 if wanted else 0.8)
 	if job:
@@ -355,8 +519,10 @@ func hands_go(delta: float) -> void:
 	if me.grabbing.size() < 2:
 		return
 	var eyes: Transform3D = me.camera.global_transform.affine_inverse()
-	var hold: Vector3 = shop.global_transform * (LIES + Vector3(0.27, -0.05, 0.12))
-	var right: Vector3 = shop.global_transform * (LIES + Vector3(0.42, -0.06, 0.3))
+	var hold: Vector3 = along(1.0) + me.camera.global_basis * Vector3(0.05, -0.02, 0.05) # at the gun's butt
+	var right: Vector3 = shop.global_transform * Vector3(0.42, TOP + 0.05, 0.36)
+	if wiping >= 0:
+		right = rag_at() + Vector3.UP * 0.035
 	if job:
 		var u: float = job.t if not job.off else TURNS + TAKES - job.t
 		right = job.node.global_transform * job.middle if u > TAKES else on_board(job.part).gun.global_position

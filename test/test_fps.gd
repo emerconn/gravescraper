@@ -10229,15 +10229,93 @@ func extras(a, p) -> void:
 				hung.append([rack.id, back, there.size])
 	check(hung.is_empty(), "every attachment hangs on the wall alone, for every gun %s" % [hung])
 	check(bench.racks.all(func(rack): return rack.rests), "and what nobody touches hangs still, or every lamp nearby would draw all shadows in every frame")
+	# The gun on the bench lies still whatever goes on, touches nothing, and hides no price. For every gun (the user, about the pistol and the rifle)
+	var B = bench.Bench
+	var bad := []
+	for id: String in a.Guns.ALL:
+		var bare = a.Guns.make(id)
+		var there: Transform3D = B.bed(id, 0).at
+		for fit: String in [""] + a.Guns.FITS.keys().filter(func(f): return a.Guns.FITS[f].gun == id):
+			var parts := {}
+			for part: String in E.Sets.of(id):
+				if E.fits_on(bare, part) and not parts.has(E.ALL[part].place):
+					parts[E.ALL[part].place] = part
+			p.guns.assign([a.Guns.make(id, 0, fit, E.beside(parts, fit))])
+			p.loadout.equip(0)
+			var one = B.new(bench)
+			var takes: AABB = AABB(one.gun.transform * a.Guns.extent(one.gun).get_center(), Vector3.ZERO)
+			for m: GeometryInstance3D in one.gun.find_children("*", "GeometryInstance3D", true, false):
+				if m is MeshInstance3D and m.mesh is ArrayMesh and m.is_visible_in_tree():
+					for v: Vector3 in m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+						takes = takes.expand(bench.global_transform.affine_inverse() * (m.global_transform * v))
+			if not one.gun.transform.is_equal_approx(there) or takes.position.y < B.TOP - 0.006 or takes.end.y > 1.24 and fit != "lid" or takes.position.z < -0.13:
+				bad.append([id, fit, one.gun.transform.origin - there.origin, takes])
+			p.holds.drop("bench")
+			await frames(1)
+	check(bad.is_empty(), "every gun lies on the bench in one place, with any part, above the wood and below the prices %s" % [bad])
+	# Names and prices all come at once, for both guns
+	p.guns.assign([a.Guns.make("smg"), a.Guns.make("tesla")])
+	p.loadout.equip(0)
+	var seen := {}
+	for i in 90:
+		await physics_frame
+		seen[bench.find_children("*", "Label3D", true, false).filter(func(l): return l.is_visible_in_tree()).size()] = true
+	var after: int = bench.find_children("*", "Label3D", true, false).filter(func(l): return l.is_visible_in_tree()).size()
+	p.loadout.equip(1)
+	await frames(2)
+	var other: int = bench.find_children("*", "Label3D", true, false).filter(func(l): return l.is_visible_in_tree()).size()
+	check(seen.size() <= 3 and after > 8 and other > 8 and bench.racks.size() == 2 + E.Sets.of("tesla").size(), "the wall is empty or full, never half full, and the wall of the other gun is there at once (%s, %d, %d)" % [seen.keys(), after, other])
+	# The rag
+	p.guns.assign([a.Guns.make("rifle")])
+	p.loadout.equip(0)
+	await frames(60)
+	p.grime.blood = 0.8
+	bench.use()
+	await frames(40)
+	aim(p, bench.to_global(Vector3(-0.1, 0.8, bench.BOARDS)))
+	await frames(4)
+	var asked: String = p.holds.on.bench.says()
+	p.holds.on.bench.use()
+	await frames(90)
+	var half: float = p.grime.blood
+	await frames(150)
+	check(asked == "[F] Clean your gun" and half > 0.0 and half < 0.6 and p.grime.blood == 0 and p.weapon().clean == 1.0 and p.holds.on.bench.says() == "Your gun is spotless", "look at the gun, F, and the rag wipes the gun clean, stroke by stroke (%s, %.2f, %.2f, %s)" % [asked, half, p.grime.blood, p.holds.on.bench.says()])
+	p.holds.drop("bench")
+	await frames(5)
+	p.grime.splashed(p.camera.global_position - p.camera.global_basis.z, 1.0)
+	check(p.weapon().clean < 1 and p.grime.blood > 0, "and the next enemy makes the gun dirty again")
+	# The player sees past a drawn bow with everything on the bow, and the laser's dot lies on the crosshair while the bow hangs aslant (the user)
+	p.guns.assign([a.Guns.make("bow", 0, "feathers", {quiver = "bow_quiver", limbs = "bow_limbs", string = "bow_string", front = "bow_rod", rail = "bow_laser"})])
+	p.loadout.equip(0)
+	p.camera.rotation.x = 0.0
+	await frames(50)
+	var off_by: float = rad_to_deg((p.extras.dot.global_position - p.camera.global_position).angle_to(p.aim_way()))
+	Input.action_press("shoot")
+	Input.action_press("aim")
+	await frames(110)
+	var nearest := 99.0
+	var eyes: Transform3D = p.camera.global_transform.affine_inverse()
+	for m: MeshInstance3D in p.gun.find_children("*", "MeshInstance3D", true, false):
+		if m.is_visible_in_tree() and m.mesh is ArrayMesh:
+			for v: Vector3 in m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var to: Vector3 = eyes * (m.global_transform * v)
+				if to.z < -0.05:
+					nearest = minf(nearest, rad_to_deg(to.angle_to(eyes.basis * p.aim_way())))
+	check(off_by < 0.5 and p.draw >= 1 and p.aim >= 1 and nearest > 3.0, "the laser's dot lies on the crosshair of a bow at rest (%.2f degrees), and nothing of a drawn bow stands before the crosshair (%.1f degrees)" % [off_by, nearest])
+	Input.action_release("aim")
+	Input.action_release("shoot")
+	await frames(40)
 	# Nothing on a gun stands before the sights (the user, about the air tank)
 	var covers := []
 	for id: String in a.Guns.ALL:
 		for level in 3:
 			var line: Vector3 = a.Guns.sights_of(id, level).get("sight", Vector3.INF)
 			for part: String in a.Guns.FITS.keys().filter(func(f): return a.Guns.FITS[f].gun == id) + E.Sets.of(id):
-				for b: Array in bench.Bench.Rack.blocks(part):
+				var on_gun: Array = a.Guns.FITS[part].parts.filter(func(b): return b.size() < 4 or b[3] != "gore").map(func(b): return [Transform3D(Basis.from_euler(b[4] if b.size() > 4 else Vector3.ZERO), b[2]), b[1]]) if part in a.Guns.FITS \
+					else E.ALL[part].boxes.map(func(b): return [Transform3D(Basis.from_euler(b[4]), b[1]), b[0]])
+				for b: Array in on_gun:
 					var takes: AABB = b[0] * AABB(-b[1] / 2, b[1])
-					if takes.end.y > line.y + 0.002 and takes.position.x < 0.012 and takes.end.x > -0.012 and takes.end.z < 0.2 and [id, part] not in covers and not (b[2].size() > 3 and b[2][3] is String and b[2][3] == "gore"):
+					if takes.end.y > line.y + 0.002 and takes.position.y < line.y + 0.004 and takes.position.x < 0.012 and takes.end.x > -0.012 and [id, part] not in covers:
 						covers.append([id, part, takes.end.y, line.y])
 	check(covers.is_empty(), "no part of any gun stands before the sights %s" % [covers])
 	# The floor goes while the hand still has a part, for example because a friend went up

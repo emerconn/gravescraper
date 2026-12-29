@@ -6,6 +6,13 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "Clean your gun", "god;money 90000;ammo;give rifle;floor 2;spawn walker 8;clear;wait 4;go gunsmith", 0, "F at the gunsmith, look down at the gun, and F again. The rag takes off blood and scratches. Does the gun look brand new?"],
+	[0, "TODAY", "The gun on the bench", "god;money 90000;floor 2;give rifle;clear;wait 4;go gunsmith", 0, "Put on parts one after the other. The gun lies still, goes through no wood and hides no price. Names and prices are there all at once."],
+	[0, "TODAY", "The flashlight and the barrel", "god;floor 2;calm;give rifle;give flashlight", 0, "Aim left and right along a wall. The barrel's shadow is soft and stands still in the beam."],
+	[0, "TODAY", "The axe on the floor", "god;floor 2;give rifle;carry axe", 0, "Knock the executioner down with V or a blast, and pull the axe out with F while the executioner lies there or gets up."],
+	[0, "TODAY", "The coffin through a wall", "god;floor 2;calm;give mech", 0, "Get into the iron coffin and dash with C at a wall. One dash, and the coffin is on the other side."],
+	[0, "TODAY", "Aiming with the bow", "god;ammo;floor 2;give bow;give laser;spawn walker 4", 0, "Draw with everything on the bow. The bow no longer hides the target, and the red dot lies on the crosshair."],
+	[0, "TODAY", "Sights without anything in the way", "god;ammo;floor 2;give nail_gun;spawn walker 4", 0, "The air tank sits behind the nail gun now. Look through the sights with every part of every gun."],
 	[81, "TONIGHT", "The pages of the menu", "", 0, "Click GRAPHICS, CONTROLS, COMFORT and SOUND under CLIMB OUT. The walls turn over. Is every letter easy to read, and does the first page look as before?"],
 	[81, "TONIGHT", "Graphics from LOW to BEST", "god;fps on;floor 2;calm", 861501, "Press Esc, open GRAPHICS and pull ALL to the left. The counter shows many more frames. Is LOW still good to look at? Then back to BEST."],
 	[81, "TONIGHT", "Your own keys", "god;floor 2;calm;drop axe", 0, "Press Esc, open CONTROLS, click HIT and press another key. The new key hits, and the paper tag names the new key. START VALUES brings all keys back."],
@@ -77,7 +84,7 @@ const ALL := [
 	[0, "FIGHTS", "Horde on the wall", "god;ammo;give minigun 2;floor 16;wait 4;horde", 0, "Look down over the edge. Thousands climb the outside of the tower."],
 	[0, "FIGHTS", "A sidestep", "god;floor 2;calm;spawn runner 2", 0, "Press C just before the arm of the runner comes down. The runner goes on without you."],
 	[0, "FIGHTS", "A tide of runners", "god;ammo;give smg 1;give sawed;floor 9;go middle;wait 4;runners", 0, "Only runners, and all at once. A good change from the other tides?"],
-	[0, "FIGHTS", "The bell", "ammo;give rifle 1;floor 1;wait 4;bell", 0, "Every enemy left comes at once, and half as many again. Kill all before the bell hangs still, and you may take one more coffin. Worth the risk?"],
+	[0, "FIGHTS", "The bell", "ammo;give rifle 1;floor 1;wait 4;bell", 0, "Every enemy left comes at once, and 50% more. Kill all before the bell hangs still, and you may take one more coffin. Worth the risk?"],
 	[0, "FIGHTS", "A floor with a job", "god;ammo;give rifle 1;floor 4;go generator", 0, "Start the generators. Each generator calls a big tide. Generators, the ring, the marked enemies: which job is fun, which job is a chore?"],
 	[0, "FIGHTS", "Limbs crawl to a grave", "god;ammo;give sawed;floor 3;calm;go grave;spawn walker 10", 0, "Shoot off arms and legs. The limbs crawl to the darkest grave. Stamp on the limbs with V, at the grave too: a hand gives you something."],
 	[0, "FIGHTS", "Parasites", "ammo;floor 2;calm;spawn host 3", 0, "Shoot a host and let the parasite jump at your face. Press F fast, or stab the parasite. How often is too often?"],

@@ -158,8 +158,9 @@ func show() -> void:
 	var aims: Vector3 = me.aim_way()
 	var way := -laser.global_basis.z.normalized()
 	var off := rad_to_deg(way.angle_to(aims))
-	way = aims.lerp(way, smoothstep(0, 3, off)).normalized()
-	var eye: Vector3 = me.camera.global_position.lerp(from, smoothstep(2, 10, off))
+	var slack := 9.0 if me.weapon().stats.get("mode") == "draw" else 0.0 # a bow hangs aslant until the player draws, and the arrow still goes where the crosshair is (the user)
+	way = aims.lerp(way, smoothstep(slack, slack + 3, off)).normalized()
+	var eye: Vector3 = me.camera.global_position.lerp(from, smoothstep(slack + 2, slack + 10, off))
 	var hit: Dictionary = me.arena.ray(eye, eye + way * 60, Arena.WORLD | Arena.ENEMY)
 	var to: Vector3 = hit.position if hit else eye + way * 60
 	var far := from.distance_to(to)

@@ -56,7 +56,7 @@ static func build(parts: Array, pivots: Dictionary, glow: Color, level: int, cel
 		var n: String = p[3] if p.size() > 3 and p[3] else "body"
 		if n not in groups:
 			groups[n] = []
-			made[n] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]
+			made[n] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array()]
 		groups[n].append(i)
 	var stuffs := {}
 	for n: String in groups:
@@ -86,6 +86,7 @@ static func arrays(of: Array) -> Array:
 	all[Mesh.ARRAY_NORMAL] = of[1]
 	all[Mesh.ARRAY_COLOR] = of[2]
 	all[Mesh.ARRAY_TEX_UV] = of[3]
+	all[Mesh.ARRAY_TEX_UV2] = of[4]
 	all[Mesh.ARRAY_INDEX] = order.slice(0, many)
 	return all
 
@@ -161,6 +162,8 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 	paint.fill(Color(0, 0, 0, 0)) # not painted yet
 	var shine := PackedVector2Array()
 	shine.resize(many)
+	var fresh := PackedVector2Array() # how each block looked when the gun was new (`like_new`)
+	fresh.resize(many)
 	var streaks := PackedFloat32Array()
 	for k in 97:
 		streaks.append(rng.randf())
@@ -169,6 +172,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
+	var news := PackedVector2Array()
 	var back := turn.inverse()
 	for s in 6:
 		var side: Vector3i = SIDES[s]
@@ -232,7 +236,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 				if gone[here] or h == 2:
 					continue
 				if paint[here].a == 0:
-					dab(here, n, layer, long, look if here not in other else stuff_of(other[here], stuffs, glow, level), streaks, rng, paint, shine)
+					dab(here, n, layer, long, look if here not in other else stuff_of(other[here], stuffs, glow, level), streaks, rng, paint, shine, fresh)
 				var middle := Vector3((here % n.x + 0.5) * one.x, (here / n.x % n.y + 0.5) * one.y, (here / layer + 0.5) * one.z) - size / 2
 				var color := paint[here]
 				if h == 1 and shine[here].x >= 0:
@@ -247,6 +251,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 					normals.append(leans)
 					colors.append(color)
 					uvs.append(gloss)
+					news.append(fresh[here])
 	# Around whatever has been cut out
 	for here: int in holes:
 		var c := Vector3i(here % n.x, here / n.x % n.y, here / layer)
@@ -260,7 +265,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 			if gone[there]:
 				continue
 			if paint[there].a == 0:
-				dab(there, n, layer, long, look if there not in other else stuff_of(other[there], stuffs, glow, level), streaks, rng, paint, shine)
+				dab(there, n, layer, long, look if there not in other else stuff_of(other[there], stuffs, glow, level), streaks, rng, paint, shine, fresh)
 			var color := paint[there]
 			var gloss := shine[there]
 			var outside: bool = c.x == 0 and s == 0 or c.x == n.x - 1 and s == 1 or c.y == 0 and s == 2 or c.y == n.y - 1 and s == 3 or c.z == 0 and s == 4 or c.z == n.z - 1 and s == 5
@@ -286,6 +291,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 				normals.append(face)
 				colors.append(color)
 				uvs.append(gloss)
+				news.append(OLD) # what is cut out stays dark
 	# And what stands out
 	for o: Array in out:
 		var s: int = o[0]
@@ -293,7 +299,7 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 		if gone[here]:
 			continue
 		var part_look: Array = look if o[2] == "" else stuff_of(o[2], stuffs, glow, level)
-		dab(here, n, layer, long, part_look, streaks, rng, paint, shine)
+		dab(here, n, layer, long, part_look, streaks, rng, paint, shine, fresh)
 		var color := paint[here].lerp(part_look[1], 0.4) if part_look[7] == 0 else paint[here] # every hand goes over a block that stands out
 		var gloss := shine[here]
 		var face := Vector3(SIDES[s])
@@ -319,10 +325,12 @@ static func cut(to: Array, part: Array, others: Array, pivot: Vector3, stuffs: D
 				normals.append(side)
 				colors.append(color if t == s else color * 0.8)
 				uvs.append(gloss)
+				news.append(fresh[here])
 	to[0].append_array(Transform3D(turn, part[2] - pivot) * points)
 	to[1].append_array(Transform3D(turn, Vector3.ZERO) * normals if turn != Basis.IDENTITY else normals)
 	to[2].append_array(colors)
 	to[3].append_array(uvs)
+	to[4].append_array(news)
 
 static func stuff_of(code: String, stuffs: Dictionary, glow: Color, level: int) -> Array:
 	if code not in stuffs:
@@ -406,7 +414,7 @@ static func stamp(w: Array, n: Vector3i, level: int, gone: PackedByteArray, hole
 							holes.append(at)
 
 # Paints one block: the block's colour, and how metallic and rough the block is. Glowing blocks say how much, below 0.
-static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streaks: PackedFloat32Array, rng: RandomNumberGenerator, paint: PackedColorArray, shine: PackedVector2Array) -> void:
+static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streaks: PackedFloat32Array, rng: RandomNumberGenerator, paint: PackedColorArray, shine: PackedVector2Array, fresh: PackedVector2Array) -> void:
 	var x := at % n.x
 	var y := at / n.x % n.y
 	var z := at / layer
@@ -426,6 +434,7 @@ static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streak
 		"glow":
 			paint[at] = Color(color * (0.86 + 0.28 * fine), 1.0)
 			shine[at] = Vector2(-look[7], 1.0)
+			fresh[at] = OLD
 			return
 		"steel": # brushed one way, blue where the steel was hot, brown where hands have been
 			if worn:
@@ -522,3 +531,37 @@ static func dab(at: int, n: Vector3i, layer: int, long: int, look: Array, streak
 				color = look[2]
 	paint[at] = Color(color.r, color.g, color.b, 1.0)
 	shine[at] = Vector2(metal, rough)
+	fresh[at] = like_new(look, edges, streak, next, fine, (x + y + z) % 2 == 1)
+
+const OLD := Vector2(-1, -1) # a block that a rag can't make any newer
+
+# How the block looked before anybody fired the gun: even, dark and oiled, a bright line along every edge, and the pattern of the stuff without dirt and scratches. Colour and
+# roughness in two numbers below 0, because above 0 the mesh would say something else (UV2 in paint.gd): red and green, and blue and how rough.
+static func like_new(look: Array, edges: int, streak: float, next: float, fine: float, odd: bool) -> Vector2:
+	var color: Color = look[0]
+	var rough: float = look[4]
+	match look[5]:
+		"steel", "brass":
+			color = color * (0.98 + 0.05 * streak + 0.04 * fine)
+			rough *= 0.5
+		"rubber":
+			color = color * (1.05 if odd else 0.85)
+			rough *= 0.85
+		"wood":
+			color = color * (0.8 + 0.34 * streak + 0.14 * next)
+			rough *= 0.45
+		"cloth", "leather":
+			color = color * (1.1 if odd else 0.94)
+			rough *= 0.8
+		"paint":
+			color = color * (1.02 + 0.05 * fine)
+			rough *= 0.45
+		_:
+			color = color * (0.9 + 0.16 * next + 0.06 * fine)
+			rough *= 0.7
+	if edges > 1:
+		color = color.lerp(look[1], 0.34)
+	var red: float = roundf(clampf(color.r, 0.0, 1.0) * 255.0)
+	var green: float = roundf(clampf(color.g, 0.0, 1.0) * 255.0)
+	var blue: float = roundf(clampf(color.b, 0.0, 1.0) * 255.0)
+	return Vector2(-2.0 - red * 256.0 - green, -2.0 - blue * 256.0 - roundf(clampf(rough, 0.0, 1.0) * 255.0))

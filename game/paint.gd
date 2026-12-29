@@ -38,6 +38,8 @@ uniform float forged = 0.0; // 1: a gun in small blocks, and each block says wha
 uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in the player's hands, and how hot the muzzle is (grime.gd)
 uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
 uniform vec3 been = vec3(0.0, 1.0, 0.0); // blood on the gun, how dry the blood is, and rain
+uniform float clean = 0.0; // how much of the gun is like new, since a rag has wiped the gun (bench.gd)
+uniform vec4 wiped = vec4(-1000.0, 1.0, 0.0, 1.25); // the rag at work: how far back from the muzzle the rag has come, how much blood the rag leaves, how much is like new behind the rag. And how near the gun has to be to show all that
 uniform vec3 soiled = vec3(0.0); // blood on the player's clothes and boots, how dry the blood is, and a number that makes the stains of each piece different (limbs.gd)
 varying vec3 spot; // where on the gun or on the piece of clothing, in metres
 uniform vec4 pale = vec4(1.0); // this body's own skin,
@@ -143,6 +145,9 @@ void vertex() {
 	spot = VERTEX;
 	if (frost > 0.5 || forged > 0.5) {
 		in_face = UV;
+	}
+	if (forged > 0.5) {
+		half_face = UV2; // how the block looked when the gun was new (like_new in forge.gd)
 	}
 }
 
@@ -258,12 +263,20 @@ void fragment() {
 		metal = max(in_face.x, 0.0); // less than 0: how much the block glows
 		rough = in_face.y;
 		shine += paint * max(-in_face.x, 0.0);
-		float close = 1.0 - smoothstep(1.25, 1.55, length(VERTEX)); // what's in your hands, and not what hangs on a wall
+		float close = 1.0 - smoothstep(wiped.w, wiped.w + 0.3, length(VERTEX)); // what's in your hands, and not what hangs on a wall
 		if (close > 0.01) {
 			vec3 c = floor((spot - NORMAL * 0.0001) / 0.006); // a block of the gun
 			float a = rnd(c.xy + c.z * 17.0), b = rnd(c.yz * 3.0 + c.x * 29.0 + 5.0);
 			vec3 here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, off = here - muzzle.xyz;
 			float back = -dot(off, barrel), beside = length(off + barrel * back);
+			bool under_rag = back < wiped.x + (a - 0.5) * 0.07; // the rag has been there
+			float shiny = under_rag ? wiped.z : clean;
+			if (half_face.x < -1.5 && fract(a * 7.3 + b * 3.1) * 0.98 + 0.01 < shiny) { // like new, block by block. The wear comes back the same way
+				vec2 code = -half_face - 1.5;
+				vec3 first = vec3(floor(code.x / 256.0), mod(code.x, 256.0), floor(code.y / 256.0)) / 255.0;
+				paint = mix(paint, albedo_color.rgb * first * first, close);
+				rough = mix(rough, mod(code.y, 256.0) / 255.0, close);
+			}
 			if (been.z > 0.01) { // rain: darker, and drops that come and go
 				float drop = step(1.0 - 0.13 * been.z, rnd(c.xz + c.y * 13.0 + floor(TIME * 0.6 + a * 7.0) * 3.0));
 				paint *= 1.0 - 0.28 * been.z * close;
@@ -276,7 +289,7 @@ void fragment() {
 				}
 			}
 			float cloud = 0.5 + 0.5 * sin(c.x * 0.23 + sin(c.z * 0.15) * 2.2) * sin(c.y * 0.29 + c.z * 0.12 + 1.3);
-			if (cloud * 0.6 + a * 0.4 < been.x * close * (1.12 - 0.5 * smoothstep(0.0, 0.6, back))) { // blood, most of the blood in front
+			if (cloud * 0.6 + a * 0.4 < been.x * (under_rag ? wiped.y : 1.0) * close * (1.12 - 0.5 * smoothstep(0.0, 0.6, back))) { // blood, most of the blood in front
 				paint = mix(vec3(0.46, 0.004, 0.004), vec3(0.14, 0.022, 0.014), been.y) * (0.65 + 0.6 * b);
 				metal = 0.0;
 				rough = mix(0.14, 0.85, been.y);
