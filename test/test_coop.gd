@@ -4112,6 +4112,63 @@ func plunge() -> void:
 			break
 	check(a.next != null, "with every enemy dead the next floor comes down for both (%d, %d, %s, %s, %.1f)" % [a.alive, a.to_spawn, a.freefall.how, a.rest.unfinished(), a.awe])
 
+# TWO sits in the iron coffin when the floor breaks, and ONE leaves in the middle of the fall.
+func plunge2() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	var p = a.player
+	var f = a.freefall
+	a.timer = INF
+	p.god = true
+	if who == 0:
+		a.go_to_floor(13)
+	check(await until(func() -> bool: return a.wave == 13 and not a.next, 10), "both are on floor 13")
+	a.timer = INF
+	await empty_floor()
+	p.position = a.cell_center(9, 8) + Vector3(who * 6 - 3, a.floor_y(13) + 0.05, 0)
+	p.velocity = Vector3.ZERO
+	if who == 1:
+		var coffin = p.Kit.Mech.new()
+		coffin.arena = a
+		a.game.add_child(coffin)
+		p.kit.flying.append(coffin)
+		coffin.comes_down(coffin.lands_at(p.position + Vector3(0, 0, -3)))
+		check(await until(func() -> bool: return coffin.mood == "open", 9), "an iron coffin stands there")
+		coffin.board()
+		check(await until(func() -> bool: return p.suit != null and p.suit.worn(), 9), "TWO sits in the iron coffin (%s)" % coffin.mood)
+	await all_at("in the coffin")
+	if who == 0:
+		for n in 8:
+			put(["walker", "runner"][n % 2], a.cell_center(9, 8) + Vector3(n % 4 * 1.6 - 3.2, a.floor_y(13), -4.0 - n / 4 * 1.6), n % 2)
+		a.to_spawn = 9
+		check(f.goes(), "the floor cracks")
+	check(await until(func() -> bool: return f.how == "falls", 12), "the floor breaks for both")
+	await wait(1.5)
+	check(p.suit == null and p.holds.has("airborne") and p.position.y > a.floor_y(13) + 6, "and both fall, without the coffin (%s, %.1f m)" % [p.holds.now(), p.position.y - a.floor_y(13)])
+	await all_at("in the air")
+	if who == 0:
+		a.free()
+		a = null
+		goes()
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/done"), 60)
+		return
+	check(await until(func() -> bool: return a.coop == null or a.coop.leads(), 20), "TWO is alone now")
+	check(await until(func() -> bool: return f.how == "", 26), "and lands")
+	await wait(3.0)
+	var there := get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e.health > 0 and not e.is_queued_for_deletion())
+	check(a.to_spawn == 0 and a.alive == there.size() and p.is_on_floor() and a.is_roof(p.position), "every enemy counts (%d of %d, %d to come)" % [there.size(), a.alive, a.to_spawn])
+	var coffins := get_nodes_in_group("drones").filter(func(d: Node) -> bool: return d.has_method("board"))
+	check(coffins.size() == 1 and coffins[0].mood == "open" and a.map.get(a.cell_of(coffins[0].position)) == "." and absf(coffins[0].position.y - a.floor_y(13)) < 0.5, "the iron coffin stands in the crater (%s)" % [coffins.map(func(d: Node) -> String: return "%s %s" % [d.mood, d.position])])
+	a.timer = 0.0
+	for k in 20:
+		for e in get_nodes_in_group("enemies"):
+			if e.health > 0:
+				e.hurt(99999)
+		if await until(func() -> bool: return a.next != null, 1):
+			break
+	check(a.next != null, "and the next floor comes down (%d, %d, %s, %s)" % [a.alive, a.to_spawn, a.rush.mood, a.rest.unfinished()])
+	FileAccess.open(notes + "/done", FileAccess.WRITE).close()
+
 func called() -> void:
 	await in_order([0, 1])
 	await enter_room(false)

@@ -1,5 +1,7 @@
 extends "res://test/test_fps.gd"
 # "freefall": the floor breaks away in the middle of a fight (freefall.gd): cracks, twenty seconds in the air, the landing, and the next floor. "freefall2": what can come between. "freefall3": every other big thing that the console can start, in the middle of the fall.
+# "freefall5": a bot plays, the moment comes without being asked, and the bot climbs on.
+# "freefall4": a player who does nothing sensible on six towers. `freefall4 7 3` plays tower 7 with the dice 3.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_freefall.gd -- freefall
 
 const Floors := preload("res://game/floors.gd")
@@ -8,6 +10,8 @@ func _initialize() -> void:
 	match Array(OS.get_cmdline_user_args()):
 		["freefall2"]: await between()
 		["freefall3"]: await anything()
+		["freefall5", ..]: await played(Array(OS.get_cmdline_user_args()).slice(1))
+		["freefall4", ..]: await stupid(Array(OS.get_cmdline_user_args()).slice(1))
 		_: await freefall()
 	finish()
 
@@ -272,3 +276,202 @@ func anything() -> void:
 		p.kit.cancel()
 	a.queue_free()
 	await frames(5)
+
+# --- Nothing sensible ---
+
+const KEYS := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
+const ORDERS := ["kaboom", "bell", "tide", "last", "horde", "burn", "shock", "tip 25", "topple", "bolt near", "sky storm", "throw", "edge", "fall", "die", "spawn brute", "spawn leech 1", "spawn floater 2", "spawn host 2", "carry bomb", "carry axe", "drop nuke", "worm", "bridge", "raise",
+	"give drone", "give hook", "give mech", "give quad", "give graft", "give rope", "above", "feint", "clear", "kill", "crawlers", "runners", "saddle", "ride", "haunt fist", "hurt", "limp", "blast", "empty", "suit", "still", "floor", "back"]
+
+# What of the game's own nodes there is that belongs to no fight: each kind, and how many.
+func kept(a: Node3D) -> Dictionary:
+	var all := {}
+	for n in a.game.get_children():
+		if not n.is_queued_for_deletion() and not (n.is_in_group("enemies") or n.is_in_group("bodies") or n.is_in_group("gibs")):
+			var kind: String = n.get_script().resource_path.get_file() if n.get_script() else n.get_class()
+			all[kind] = all.get(kind, 0) + 1
+	return all
+
+func stupid(which: Array) -> void:
+	for tower: int in [int(which[0])] if which else [1, 2, 7, 23, 58, 101]:
+		for dice: int in [int(which[1])] if which.size() > 1 else [1, 2, 3]:
+			await one_fall(tower, dice)
+
+func one_fall(tower: int, dice: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([tower, dice])
+	seed(r.seed)
+	var a := await new_game()
+	var p = a.player
+	var f = a.freefall
+	a.tower_seed = tower
+	var floors: Array = range(f.due(), 45).filter(func(n: int) -> bool: return Floors.shell(tower, n) == ("open" if dice % 2 else "inside") and Floors.plan_of(tower, n) not in ["arena", "crane"] and n % 5 and not a.Goals.of(tower, n))
+	var n: int = floors[0] if floors else 12
+	var name_ := "tower %d, dice %d, floor %d" % [tower, dice, n]
+	await crowd(a, n, 10, 14)
+	p.guns.assign([a.Guns.make(a.Guns.ALL.keys()[r.randi() % a.Guns.ALL.size()], 0), a.Guns.make(a.Guns.ALL.keys()[r.randi() % a.Guns.ALL.size()], 1)])
+	p.loadout.equip(0)
+	p.god = dice == 3
+	var before := kept(a)
+	if not await until(func() -> bool: return f.goes(), 120):
+		check(false, "%s: the floor cracks" % name_)
+	var did: Array[String] = []
+	var orders := {} # when, and what
+	for k in r.randi_range(2, 4):
+		orders[r.randi_range(10, 1300)] = ORDERS[r.randi() % ORDERS.size()]
+	var down := {}
+	var steps := 0
+	var far := 0.0
+	while f.how and steps < 2400:
+		steps += 1
+		await physics_frame
+		if f.how == "falls":
+			var off: Vector3 = (p.position - f.middle).abs()
+			var out := maxf(off.x - f.Gutted.HALF.x, off.z - f.Gutted.HALF.y)
+			if out > 0.6 and far <= 0.6:
+				print("     outside after %.2f s: %s" % [f.t, trouble(a)])
+			far = maxf(far, out)
+		for key: String in down.keys():
+			if steps > down[key]:
+				Input.action_release(key)
+				down.erase(key)
+		if r.randf() < 0.12:
+			var key: String = KEYS[r.randi() % KEYS.size()]
+			Input.action_press(key)
+			down[key] = steps + r.randi_range(1, 60)
+		if r.randf() < 0.3:
+			p.rotation.y += r.randf_range(-0.5, 0.5)
+			p.camera.rotation.x = clampf(p.camera.rotation.x + r.randf_range(-0.4, 0.4), -1.5, 1.5)
+		if steps in orders:
+			did.append("%s at %s %.1f" % [orders[steps], f.how, f.t])
+			odd(a, orders[steps], r)
+	for key in down:
+		Input.action_release(key)
+	name_ += " (%s)" % ", ".join(did)
+	check(f.how == "", "%s: the fall ends after %d steps" % [name_, steps])
+	check(far <= 0.6, "%s: nobody leaves the shaft (%.1f)" % [name_, far])
+	if a.over or a.collapse:
+		print("     the player is dead: %s" % name_)
+		await over(a)
+		return
+	p.god = true
+	await until(func() -> bool: return stands(a), 1500)
+	check(a.over or a.collapse != null or stands(a), "%s: the player stands (%s)" % [name_, trouble(a)])
+	if a.over or a.collapse:
+		await over(a)
+		return
+	check(a.city.visible and a.level.visible and not is_instance_valid(f.air) and f.adrift == null and not is_instance_valid(f.wind) and not p.holds.has("airborne") and a.debt.process_mode == Node.PROCESS_MODE_INHERIT and a.rest.process_mode == Node.PROCESS_MODE_INHERIT, "%s: nothing of the fall is left" % name_)
+	var more := kept(a)
+	for kind: String in more:
+		if more[kind] > before.get(kind, 0) + 1:
+			print("     more of %s than before: %d, was %d" % [kind, more[kind], before.get(kind, 0)])
+	await ends(a, name_)
+	await over(a)
+
+func over(a: Node3D) -> void:
+	a.queue_free()
+	await frames(5)
+
+func stands(a: Node3D) -> bool:
+	var p = a.player
+	return p.is_on_floor() and not p.fall.helpless() and p.last.how == "" and p.edge.how == "" and p.flight.how == "" and absf(p.position.y - a.floor_y(a.wave)) < 4.5
+
+func trouble(a: Node3D) -> String:
+	var p = a.player
+	return "floor %d, %s from the middle, %.1f m over the floor, fall %s, last %s, edge %s, flight %s, holds %s, %d enemies, %d count, %d to come, mood %s, next %s, stage %s, awe %.1f" % [a.wave, ((p.position - a.cell_center(9, 8)) * Vector3(1, 0, 1)).snappedf(0.1), p.position.y - a.floor_y(a.wave), p.fall.how, p.last.how, p.edge.how, p.flight.how, p.holds.now(), there(a).size(), a.alive, a.to_spawn, a.rush.mood, a.next != null, a.stage.now(), a.awe]
+
+# The enemies die, the next floor comes, and the fight begins there.
+func ends(a: Node3D, name_: String) -> void:
+	var n: int = a.wave
+	a.timer = 0.0
+	a.to_spawn = mini(a.to_spawn, 3) # another floor has begun meanwhile
+	for i in 200:
+		for e in there(a):
+			if e.rising <= 0:
+				e.hurt(e.health * 20)
+		if a.player.edge.how or a.player.last.how: # another fall has begun meanwhile
+			a.player.edge.ends()
+			a.player.last.stops()
+		await frames(20)
+		if a.next or a.over:
+			break
+	check(a.next != null, "%s: the next floor comes (%s)" % [name_, trouble(a)])
+	if not a.next:
+		return
+	await frames(200)
+	a.enter_next()
+	a.player.position = a.cell_center(9, 8) + Vector3.UP * (a.floor_y(n + 1) + 0.3)
+	check(await until(func() -> bool: return a.wave == n + 1 and there(a).size() > 0, 1500), "%s: and the fight goes on there (%s)" % [name_, trouble(a)])
+
+func odd(a: Node3D, what: String, r: RandomNumberGenerator) -> void:
+	var p = a.player
+	match what:
+		"kaboom": a.kaboom()
+		"hurt", "limp":
+			for i in 2 if what == "hurt" else 1:
+				p.hurt(500, p.position + Vector3.BACK, true)
+		"blast": a.explode(p.position + Vector3(1.5, 0.5, 0), 4)
+		"empty":
+			for g in p.guns:
+				g.mag = 0
+				g.reserve = 0
+		"suit":
+			if not p.suit and p.holds.now().is_empty():
+				p.kit.add("mech")
+		"still":
+			for e in there(a):
+				e.hurt(e.health * 20)
+		"floor": a.go_to_floor(r.randi_range(2, 20))
+		"back": a.hud.console.run("back %d" % r.randi_range(2, 10))
+		_: a.hud.console.run(what)
+
+# --- A bot plays ---
+
+func played(which: Array) -> void:
+	for tower: int in [int(which[0])] if which else [3, 4, 6]:
+		seed(tower)
+		var a := await new_game()
+		var p = a.player
+		var f = a.freefall
+		a.tower_seed = tower
+		var n: int = f.due()
+		a.go_to_floor(n)
+		while not f.fits() and n < 40:
+			n += 1
+			a.go_to_floor(n)
+		p.guns.assign([a.Guns.make("smg", 2), a.Guns.make("rifle", 1)])
+		p.loadout.equip(0)
+		p.endless = true
+		var saved := 0
+		var air := {steps = 0, least = 999, kills = 0, held = 0}
+		var long := {} # how many milliseconds the steps took in which something changed
+		var how: String = f.how
+		var clock := Time.get_ticks_usec()
+		for i in 60 * 420:
+			await physics_frame
+			if f.how != how:
+				long["%s to %s" % [how, f.how]] = snappedf((Time.get_ticks_usec() - clock) / 1000.0, 0.1)
+				how = f.how
+			clock = Time.get_ticks_usec()
+			p.god = f.how == "" # a bot is no good at dodging
+			if p.health < 50 and p.god:
+				saved += 1
+				p.health = p.max_health
+			if f.how == "falls":
+				air.steps += 1
+				air.least = mini(air.least, p.health)
+				air.held += int(not f.clinging().is_empty())
+				if i % 25 == 0 and f.clinging():
+					p.blow = 9.0
+					f.hit()
+				if f.t > f.FALLS - 3 and i % 40 == 0 and not f.under():
+					f.use()
+			if a.over or a.wave > n:
+				break
+			play(a, i)
+		for key: String in ["shoot", "forward", "jump", "use", "melee"]:
+			Input.action_release(key)
+		check(f.done and air.steps > 1100, "tower %d: the floor %d breaks without being asked (%s, tide %d of %d)" % [tower, n, trouble(a), a.rush.tide, a.rush.tides])
+		check(a.wave == n + 1 and not a.over, "tower %d: and the bot climbs on (health in the air at least %d, %d steps in the hands of enemies, %d times saved, %s)" % [tower, air.least, air.held, saved, trouble(a)])
+		print("     milliseconds for the step: ", long)
+		await over(a)

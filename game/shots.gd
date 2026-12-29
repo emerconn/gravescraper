@@ -369,6 +369,8 @@ func bullets(s: Dictionary) -> void:
 				ricochet(e, s, color)
 		if arena.horde.is_there() and i < 5:
 			arena.horde.shot(me.camera.global_position, shot.end, shot.what if shot.wall else null)
+		if arena.freefall.adrift:
+			arena.freefall.shot_at(me.camera.global_position, shot.end)
 		if shot.wall and arena.horde.ramp and is_same(shot.what, arena.horde.ramp):
 			pass # bodies, and no stone
 		elif shot.wall and shot.what.has_meta("flesh"):

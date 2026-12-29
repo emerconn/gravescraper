@@ -34,7 +34,6 @@ const KICKS_OFF := 7.0 # metres a second, away from a slab or an enemy
 const PULLS := 4.2 # metres: F gets the player to a slab this near
 const WALL := 14 # health the player loses at the wall
 const REAL := 9 # so many real enemies at least are around the player, as long as more are to come
-const MOST := 14 # and no more than this
 const HUMAN := ["walker", "runner", "spitter"] # the other kinds don't swim: a zombie further off takes the place of each, and brutes come down with the wreck
 const LANDS := {soft = 0.08, body = 0.16, hard = 0.45} # of all health: with a slab or a coffin under the boots, with an enemy, with nothing
 const LEFT := 10 # enemies at most who live through the landing
@@ -78,6 +77,9 @@ var scraped := 9.0 # and since the player touched the wall
 var knocked := 0 # how often the player has had no health left up there
 var roof_said := false
 var cracks: MultiMeshInstance3D
+var embers: MultiMeshInstance3D # the fire far below, which shines through the cracks once the floor has dropped
+var under_light: OmniLight3D
+var struck := Vector3.ZERO # where the cracks begin
 var cracked := 0.0
 var wind: Node
 
@@ -137,12 +139,14 @@ func begin(number: int, leader_at: Vector3) -> void:
 	done = true
 	how = "cracks"
 	t = 0.0
+	embers = null
 	prepare()
 	Adrift.prepare()
 	gutted = Gutted.new(arena, Vector3.ZERO, dice)
 	gutted.hide()
 	arena.game.add_child(gutted)
-	cracks = crack(me.position * FLAT + Vector3.UP * (Arena.floor_y(arena.wave) + 0.015), dice, 11.0)
+	struck = me.position * FLAT + Vector3.UP * (Arena.floor_y(arena.wave) + 0.015)
+	cracks = crack(struck, dice, 11.0)
 	arena.play("strain")
 	arena.play("masonry", me.position + me.basis.x * 3, 0.7)
 
@@ -173,7 +177,7 @@ func prepare() -> void:
 	site = arena.mason.ask(arena.wave, {way = way, ready = true, high = 60.0})
 
 # Black lines that run out from a place, thinner and thinner, and fork.
-func crack(at: Vector3, seed_of: int, reach: float) -> MultiMeshInstance3D:
+func crack(at: Vector3, seed_of: int, reach: float, look: Material = Arena.matte(Color("050403")), wide := 1.0) -> MultiMeshInstance3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_of
 	var ends := []
@@ -187,12 +191,12 @@ func crack(at: Vector3, seed_of: int, reach: float) -> MultiMeshInstance3D:
 		var to: Vector3 = one[0] + Vector3(cos(turn), 0, sin(turn)) * long
 		if to.length() > reach or not arena.is_roof(at + to):
 			continue
-		all.append([Transform3D(Basis(Vector3.UP, -turn), at + (one[0] + to) / 2 + Vector3.UP * 0.0004 * (all.size() % 9)), Vector3(long + 0.05, 0.012, 0.16 * one[2] + 0.02), Arena.matte(Color("050403"))])
+		all.append([Transform3D(Basis(Vector3.UP, -turn), at + (one[0] + to) / 2 + Vector3.UP * 0.0004 * (all.size() % 9)), Vector3(long + 0.05, 0.012, (0.16 * one[2] + 0.02) * wide), look])
 		ends.append([to, lerp_angle(turn, one[1], 0.6), one[2] * 0.9])
 		if rng.randf() < 0.3:
 			ends.append([to, turn + rng.randf_range(0.6, 1.2) * (1 if rng.randf() < 0.5 else -1), one[2] * 0.7])
 	if all.is_empty():
-		all.append([Transform3D(Basis(), at), Vector3(0.3, 0.012, 0.1), Arena.matte(Color("050403"))])
+		all.append([Transform3D(Basis(), at), Vector3(0.3, 0.012, 0.1), look])
 	var root := Node3D.new()
 	Arena.batch(root, all)
 	var out: MultiMeshInstance3D = root.get_child(0)
@@ -240,11 +244,14 @@ func cracking(delta: float) -> void:
 	if t < 0.4 and t >= 0.4 - delta and is_instance_valid(site) and site.number == arena.wave:
 		site.place(DROPS)
 		site.root.hide()
-	if t >= DROPS and t - delta < DROPS:
+	if t >= DROPS and not is_instance_valid(embers):
 		drops()
 	gutted.builds()
 	if t >= DROPS and t < BREAKS: # nothing moves, and there is no sound
 		arena.rush.hush = 1.0
+		var spreads := smoothstep(DROPS, DROPS + 0.9, t)
+		embers.multimesh.visible_instance_count = ceili(embers.multimesh.instance_count * spreads)
+		under_light.light_energy = 7.0 * spreads
 		if not adrift:
 			lays_out()
 	if t >= BREAKS:
@@ -260,11 +267,14 @@ func lets_go_of_all() -> void:
 	me.last.stops()
 	if me.edge.how:
 		me.edge.ends()
-	if me.suit:
-		me.suit.get_off()
+	if me.suit: # the iron coffin falls as well, and stands open in the crater (`brings_enemies`)
+		var coffin: Node3D = me.suit
+		coffin.get_off()
+		coffin.lid = coffin.LID
+		coffin.turn_to("open")
 	if me.leech:
 		me.leech.slip()
-	me.flight.how = ""
+	me.flight.ends()
 	for held: String in me.holds.on.keys(): # a brute's back, a rope, a fist
 		if me.holds.ALL[held].needs & me.holds.LEGS:
 			me.holds.drop(held)
@@ -274,6 +284,14 @@ func drops() -> void:
 	arena.play("slab_warn")
 	arena.play("backfall", null, 0.55, 6)
 	arena.play("tower_chest", null, 0.7, 4)
+	embers = crack(struck + Vector3.UP * 0.008, dice, 11.0, Arena.glow(Color("ff5a14"), 5.0), 0.5)
+	under_light = OmniLight3D.new()
+	under_light.light_color = Color("ff6a1c")
+	under_light.light_energy = 0.0
+	under_light.omni_range = 11.0
+	under_light.add_to_group("bare")
+	embers.add_child(under_light)
+	under_light.position = struck + Vector3.UP * 0.5
 	me.shake = 2.0
 	me.body.speed.y -= 7.0
 	me.neck.speed += Vector3(-3.5, 0, 1.5)
@@ -302,6 +320,7 @@ func breaks() -> void:
 	how = "falls"
 	broke = arena.wave
 	t = 0.0
+	me.kit.cancel() # a drone half out of the pocket stays there
 	drift = Vector3.DOWN * 2.0
 	shoved = Vector3.ZERO
 	scraped = 9.0
@@ -653,6 +672,30 @@ func comes_near(at: Vector3) -> void:
 	if arena.is_ours(e):
 		adopt(e, e.position, Vector3.ZERO)
 
+# The zombies further off are only a picture, but a shot or a blast tears the zombies apart all the same.
+func shot_at(from: Vector3, to: Vector3) -> void:
+	for at in adrift.torn(from, to, 0.55):
+		tears(at, (to - from).normalized())
+		arena.hud.hit_marker(false)
+		arena.earn(arena.per_head(100))
+
+func blast(at: Vector3, reach: float) -> void:
+	if adrift:
+		for one in adrift.torn(at, at, reach + 0.5, false):
+			tears(one, (one - at).normalized())
+
+func tears(at: Vector3, way: Vector3) -> void:
+	if leads():
+		arena.to_spawn = maxi(arena.to_spawn - 1, 0)
+	arena.burst(at, Arena.BLOOD, 110, 0.1)
+	for look: String in ["4b5340", "7d2018", "39404a"]: # skin, flesh and cloth
+		var bits: Variant = arena.burst(at, Color(look), 16, 0.17)
+		bits.fastest = 7.0
+		bits.life = 1.6
+	arena.spray(at, way + Vector3.UP, 2.4)
+	arena.spray(at, Vector3.UP - way * 0.5, 1.6)
+	arena.play("headshot", at, randf_range(0.7, 0.9))
+
 # Something of the player that nobody holds yet: the nearer leg first.
 func finds_place(f: Faller) -> String:
 	var side := (me.basis.inverse() * (f.at - me.position)).x
@@ -942,7 +985,7 @@ func wreckage() -> void:
 	on.add_child(body)
 	Arena.batch(on, all + solids)
 
-# Everybody who lived comes through the roof with the player. down: how far that is.
+# Everybody who lived comes through the roof with the player, and so does an iron coffin. down: how far that is.
 func brings_enemies(down: float) -> void:
 	var here: Array[Vector3] = []
 	for c: Vector2i in arena.map:
@@ -954,6 +997,9 @@ func brings_enemies(down: float) -> void:
 	here.sort_custom(func(a: Vector3, b: Vector3) -> bool: return snappedf(a.distance_to(spot), 2.5) < snappedf(b.distance_to(spot), 2.5))
 	if here.is_empty():
 		here.append(spot)
+	for coffin: Node3D in arena.get_tree().get_nodes_in_group("drones"): # an iron coffin that stood on the broken floor
+		if coffin is Arena.Player.Kit.Mech and coffin.mood == "open":
+			coffin.position = here.pop_at(here.size() / 2) if here.size() > 1 else here[0]
 	if leads():
 		for kind in heavy:
 			var e: CharacterBody3D = arena.make_enemy(kind)
@@ -1000,11 +1046,12 @@ func stops() -> void:
 	var fell := how == "falls"
 	how = ""
 	t = 0.0
-	for thing: Variant in [gutted, adrift, air, cracks]:
+	for thing: Variant in [gutted, adrift, air, embers]: # the black cracks stay in a floor that holds
 		if is_instance_valid(thing):
 			thing.queue_free()
 	gutted = null
 	adrift = null
+	embers = null
 	arena.hush(wind)
 	places.clear()
 	if fell:

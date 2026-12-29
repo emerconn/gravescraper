@@ -123,6 +123,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	arena.holes.tears(at, reach)
 	arena.blaze.heat(at, reach * 0.9, 0.45 if reach > 3 else 0.12)
 	arena.horde.blast(at, reach)
+	arena.freefall.blast(at, reach)
 	arena.mist.sweep(at, reach * 1.3)
 	arena.flutter.blast(at, reach)
 	arena.album.bang(at, reach)

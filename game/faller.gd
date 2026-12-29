@@ -8,7 +8,6 @@ const HOLDS := 2 # kicks
 const BITES := 1.5 # seconds
 const HURTS := 0.55 # of what the enemy's blow does on a floor
 const TIRES := 1.6 # seconds an enemy only tumbles after a kick
-const PLACES := ["right", "left", "coat"] # where enemies hold the player: legs, and the chest
 
 var fall: Node3D # freefall.gd
 var place_ := "" # what the enemy holds

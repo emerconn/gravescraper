@@ -31,7 +31,8 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 
 - **`fits`**: from floor 11 to 14 on, by the tower's seed (`due`), on the first open floor without a job, a boss, a crane or a rig, and three floors later on a floor under a roof, too. Only 4 in 10 towers have such an open floor before floor 19.
 - **`wants`**: in the second half of the tides, with at least `LEAST` enemies left and `NEAR` of the enemies close to the player. Never while the player hangs, sits in the iron coffin, lies on the floor or has a parasite on the face (`holds_up`).
-- **When the floor breaks and `holds_up` says no**, the cracks stay and the floor holds, and the moment comes with a later tide.
+- **The fire far below shines through the cracks** (`embers`) from the drop until the floor breaks, and lights the enemies from underneath.
+- **When the floor breaks and `holds_up` says no**, the black cracks stay and the floor holds, and the moment comes with a later tide.
 - **The other floor and the walls of the tower are made ready early** (`prepare` from the first tide on, `builds` one wall a step while the floor cracks), so the breaking costs no late frame.
 
 ## In the air
@@ -42,9 +43,10 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 - **Slabs are solid** (`AnimatableBody3D`), and each slab's way is worked out from the clock and the dice, so friends see nearly the same.
 - **Enemies who swim are ordinary enemies** with a `clutch` ([falling](falling.md): the hauler). An enemy that a blast has thrown about is limp for a moment and is taken back (`keeps_all`, `adopt`). Brutes, crows and the like don't swim: brutes come down with the wreck, and a zombie further off takes the place of any other kind (a dead host would put a parasite on the player's face).
 - **The picture of a zombie further off** becomes a real enemy when there are few (`comes_near`): then `to_spawn` goes down and `alive` goes up, so the count always fits.
+- **A shot or a blast tears apart a zombie further off** (`shot_at`, `blast`, `torn` in `adrift.gd`), and the zombie counts as beaten. At first shots went through the pictures, and a player who shot at ten zombies in the air met nobody.
 - **Blood, limbs and bodies go up** (`weightless`): an area without gravity, and `upwards` of `bits.gd` turned over.
 - **A friend who joins** (`about`, `joins`): during the cracks the friend falls along. Later the friend waits on the floor on which everybody lands, with the same wreckage.
-- **With friends everybody falls** (`lets_go_of_all`): a friend who hangs from the edge or sits in the iron coffin when the floor breaks falls as well. A player alone doesn't: then the floor holds.
+- **With friends everybody falls** (`lets_go_of_all`): a friend who hangs from the edge or sits in the iron coffin when the floor breaks falls as well, and the coffin stands open in the crater (`brings_enemies`). A player alone doesn't: then the floor holds.
 - **Nobody dies in the air** (`saves`): without health the player is limp for a moment, with a little health left.
 - **Everything the player rides** stays put (`step` in `adrift.gd` pushes big things away from the player's eyes, but never the slab under the boots: once a slab carried the player 11 m to the side within half a second).
 - **With friends** all fall down the hole of the leader (`shared`), and a friend from the other end of the floor is pulled in while the dust hides the floor.
@@ -64,5 +66,6 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 
 ## Tests
 
+- **`freefall4`** is a player who does nothing sensible: six towers, any key, and anything the console has, at any moment. Afterwards nothing of the fall may be left, and the next floor has to come. `-- freefall4 7 3` is one of the games. **`freefall5`** is a bot that waits for the moment and climbs on. **`plunge2`** (`test_coop.gd`): a friend in the iron coffin when the floor breaks, and a leader who leaves in the air.
 - **`freefall`** goes through the whole moment and prints the script time of a step (0.7 to 0.9 ms). **`freefall2`** has what can come between: hanging, no health, blasts, a KABOOM, the console, a landing with little health. **`freefall3`** starts anything the console can start in the middle of the fall. **`plunge`** (`test_coop.gd`) is the fall with a friend, and `amid3` has a friend who joins in the air.
 - **For pictures** set `freefall.t` and `freefall.adrift.t` forward by the same amount, instead of waiting for twenty seconds.

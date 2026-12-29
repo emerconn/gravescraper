@@ -65,7 +65,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_fps.gd` | The KABOOM. The skyscraper falls |
-| `freefall` to `freefall3` | `test_freefall.gd` | Free fall |
+| `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
 | `worm`, `throat`, `burst`, `meal` | `test_worm.gd` | The worm |
 | `bot` | `test_fps.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Hanging from the edge. The hook. The coffin falls off |
@@ -95,7 +95,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
 | `storm`, `amid3` | `test_coop.gd` | Three break everything over a bad line. A friend joins amid lightning and holes |
-| `hoisted`, `plunge`, `crushed`, `crushed2`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
+| `hoisted`, `plunge`, `plunge2`, `crushed`, `crushed2`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
 | `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |

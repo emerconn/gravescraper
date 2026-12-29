@@ -405,3 +405,13 @@ func takes_one(near: Vector3) -> Vector3:
 	var at: Vector3 = crowd[best].at
 	crowd.remove_at(best)
 	return at
+
+# Where the zombies further off are who are in the way of a shot or a blast (freefall.gd). Each of the zombies is gone with that. first: only the zombie nearest to `from`.
+func torn(from: Vector3, to: Vector3, reach: float, first := true) -> Array[Vector3]:
+	var hit: Array = crowd.filter(func(z: Dictionary) -> bool: return Geometry3D.get_closest_point_to_segment(z.at + position, from, to).distance_to(z.at + position) < reach)
+	hit.sort_custom(func(y: Dictionary, z: Dictionary) -> bool: return (y.at + position).distance_squared_to(from) < (z.at + position).distance_squared_to(from))
+	var out: Array[Vector3] = []
+	for z: Dictionary in hit.slice(0, 1) if first else hit:
+		crowd.erase(z)
+		out.append(z.at + position)
+	return out
