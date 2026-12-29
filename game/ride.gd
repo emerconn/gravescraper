@@ -268,6 +268,7 @@ func frees() -> void:
 	beast.off = 0.0
 	beast.kick = Vector3.ZERO
 	beast.shook = Time.get_ticks_msec()
+	beast.usual_eyes()
 	beast.think = 0
 	beast.attack = maxf(beast.attack, 1.2)
 
@@ -321,14 +322,18 @@ func carries(delta: float) -> void:
 		hangs_over(delta)
 	else:
 		listens(delta)
-		if not over:
+		if not gone():
 			runs(delta)
-	if over:
+	if gone():
 		return
 	beast.kick = going * 1.15 + Vector3.UP * 0.6 # should a shot kill the brute now, the brute goes down the way the brute was running
 	beast.shamble(Vector2(beast.velocity.x, beast.velocity.z).length() * delta)
 	keeps_pose()
 	sits(delta)
+
+# In the middle of a step: the player is off, or the brute has just died under the player.
+func gone() -> bool:
+	return over or how == "slides"
 
 func speed() -> float:
 	return (going * FLAT).length()
@@ -541,7 +546,7 @@ func runs(delta: float) -> void:
 		fast = minf(fast, PACE.runs)
 	var turns: float = clampf(-steer * (1.0 if not mad else 0.4) + veer, -1, 1) * float(TURNS.tight if fast < PACE.runs else TURNS.most)
 	moves(fast, turns, delta)
-	if over:
+	if gone():
 		return
 	tramples()
 	if over or how != "rides":
@@ -565,6 +570,8 @@ func moves(fast: float, turns: float, delta: float) -> void:
 	going = forward() * move_toward(along, fast, PACE.gains * delta * (1.0 if along < fast else 1.6)) + aside.move_toward(Vector3.ZERO, TURNS.slides * delta)
 	going.y = 0
 	bursts()
+	if gone():
+		return
 	if arena.rig and absf(b.position.y - level.position.y) > 1:
 		going = arena.rig.keeps_on(b, going)
 	b.going = going
