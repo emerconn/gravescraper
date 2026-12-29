@@ -221,5 +221,8 @@ static func grade(r: float, g: float, b: float, lamp: Color, shade: Color, left:
 		var by := lerpf(m, smoothstep(0.0, 1.0, m), 0.3) / m
 		c = Color(c.r * by, c.g * by, c.b * by)
 	c.g = maxf(c.g, c.r * 0.42) # what's red without being blood is rust
+	# Blood behind haze: paler, but the haze takes as much from green as from blue, and rust and brick always have more green. So blood fades into the haze like everything else, and stays blood.
+	var dusty := smoothstep(0.2, 0.45, (r - maxf(g, b)) / maxf(r, 0.03)) * smoothstep(0.08, 0.2, r) * (1 - smoothstep(0.06, 0.16, (g - b) / maxf(r, 0.03)))
+	c = c.lerp(Color(r * 1.12, g * 0.85, b * 0.85), dusty)
 	c = c.lerp(Color(r * 1.35, g * 0.55, b * 0.6), red)
 	return Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1))

@@ -259,7 +259,7 @@ var middle := Vector3.INF
 var flares: Array[Array] = [] # shots and blasts that still light up what's near: [where, colour, how bright, how far, for how long, since when]
 
 func _ready() -> void:
-	solid = Swarm.new(self, "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled, fog_disabled;\n" + SHARED + LOOK, blocks(EACH), MOST)
+	solid = Swarm.new(self, "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled;\n" + SHARED + LOOK, blocks(EACH), MOST)
 	var haze := MultiMeshInstance3D.new()
 	smoke = Swarm.new(haze, "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled, vertex_lighting, depth_draw_never;\n#define SMOKE\n" + SHARED + LOOK, blocks(PUFF), PUFFS)
 	add_child(haze)

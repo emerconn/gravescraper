@@ -14,7 +14,7 @@ const LEAVES := {jet = 70, sheet = 130, arc = 130, spurt = 24} # blocks that go 
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
-render_mode skip_vertex_transform, shadows_disabled, fog_disabled; // with a golden haze before the blood the film takes blood for rust
+render_mode skip_vertex_transform, shadows_disabled;
 """ + Bits.SHARED + """
 varying vec3 paint;
 varying vec3 lit;

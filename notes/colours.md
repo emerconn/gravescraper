@@ -29,6 +29,7 @@ After the renderer's own film look (AgX) a table for each theme decides what bec
 
 - **Bright blood** (`spilled` in `film.gd`): next to a lamp or an explosion AgX makes blood orange and then pink. So `spilled` works out what a colour was before AgX, and what was red and nothing else is made red again.
 - **The slider for brightness** (`sees`): `spilled` depends on the slider, so the tables are worked out again once the slider comes to rest. Without that, blood is brown next to every explosion on the bright half of the slider.
+- **Blood behind haze** (`dusty` in `grade`): paler and still red. Haze takes as much from green as from blue, and rust and brick always have more green, so the two stay apart.
 - **Rust** (`grade`): what's nearly as red as blood (brick, rust, dark wood by lamplight) becomes rust.
 - **Never paint a floor, a wall, a machine or a lamp in a red without some yellow**: coffins of dark brown wood, the soda machine and the red lamp of the drill all came out as blood.
 - **Wood** is no darker than `6e502e`, or `50422a` where wood has to be dark: in a dim corner the table can't tell a dark brown from blood, because the table's first step of green is wider than what's left of the green.

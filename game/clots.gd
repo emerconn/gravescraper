@@ -14,7 +14,7 @@ const IN_CELL := 95 # boxes that the chip looks at in one cell of 2 m
 const CELLS := 4 # walls and crates in one frame, whose looks are worked out for the chip
 const WORN := 24 # heads and chests that get bloody
 const NEAR := 14.0 # metres to an enemy who gets bloody
-const WHOLE := 0.86 # share of a head or a chest that has to be left for blood to lie on
+const ROWS := 512 # rows of blocks that a head or a chest has at most, each up to 32 blocks long
 const LOOKS := 1.5 # seconds from one look at what the floor is made of to the next
 const KINDS := {Arena.WORLD: 0.0, Arena.GRATE: 1.0, Arena.RAILS: 2.0, Arena.ROOF: 0.0}
 const WORK := """#version 450
@@ -35,13 +35,14 @@ layout(set = 0, binding = 1, std430) restrict readonly buffer B {
 	vec4 many; // how many blocks spray, how many sprays, how many boxes
 	vec4 blast; // where, and how far the blast reaches. 0: no blast
 	vec4 sides[4]; // of what the player sees
-	Box worn[WORN]; // heads and chests of enemies. The kind is a number, new for every enemy. 0: nobody. Less than 0: the part is no longer whole and holds no blood
+	Box worn[WORN]; // heads and chests of enemies. The kind is a number, new for every enemy. 0: nobody. Less than 0: the part is off or cut, and holds no blood
 	Spray sprays[SPRAYS];
 };
 layout(set = 0, binding = 2, std430) restrict readonly buffer C { Box boxes[]; };
 layout(set = 0, binding = 3, std430) restrict buffer D { uint cells[]; }; // for every cell how many boxes there are, and which
 layout(set = 0, binding = 4, std430) restrict writeonly buffer E { vec4 seen[]; };
 layout(set = 0, binding = 5, std430) restrict buffer F { uint draws[]; };
+layout(set = 0, binding = 6, std430) restrict readonly buffer H { uint flesh[]; }; // for each head and chest how many blocks there are each way, and then a bit for each block that is there
 layout(set = 1, binding = 0) uniform sampler2D pool; // the blood on the floor (pools.gd)
 layout(set = 1, binding = 1) uniform sampler2D gone; // the blocks that are gone from walls and crates, and which cell has which place there (holes.gd)
 layout(set = 1, binding = 2) uniform sampler2D slots;
@@ -89,6 +90,32 @@ float enters(Box b, vec3 p, vec3 go, out vec3 normal) {
 	float t = max(into.x, max(into.y, into.z));
 	normal = -(t == into.x ? b.x.xyz * s.x : t == into.y ? b.y.xyz * s.y : b.z.xyz * s.z);
 	return t < 0.0 || t >= 1.0 || t > min(out_.x, min(out_.y, out_.z)) ? 2.0 : t;
+}
+// Whether a head or a chest has a block at that place (from the middle, along the sides of the box). A boss has more belly than chest, so the corners of the box are air.
+ivec3 blocks_of(int k) { uint d = flesh[k * (ROWS + 1)]; return ivec3(d & 255u, (d >> 8) & 255u, (d >> 16) & 255u); }
+bool is_flesh(int k, ivec3 c, ivec3 n) {
+	return all(greaterThanEqual(c, ivec3(0))) && all(lessThan(c, n)) && ((flesh[k * (ROWS + 1) + 1 + c.z * n.y + c.y] >> c.x) & 1u) == 1u;
+}
+// Where a drop that has come into the box lands: on the first block on the way. on: where the drop comes in, and then where the drop lies.
+bool lands(int k, vec3 go, inout vec3 on, inout vec3 normal) {
+	ivec3 n = blocks_of(k);
+	if (n.x == 0) { return false; }
+	vec3 half_ = vec3(worn[k].x.w, worn[k].y.w, worn[k].z.w), one = half_ * 2.0 / vec3(n), way = normalize(go) * min(one.x, min(one.y, one.z)) * 0.5, p = on + way * 0.02;
+	ivec3 was = ivec3(-9);
+	for (int i = 0; i < 90; i++, p += way) {
+		ivec3 c = ivec3(floor((p + half_) / one));
+		if (c == was) { continue; }
+		if (is_flesh(k, c, n)) {
+			vec3 crossed = was.x == -9 ? abs(normal) : abs(vec3(c - was)) * abs(way);
+			vec3 side = crossed.x >= crossed.y && crossed.x >= crossed.z ? vec3(1.0, 0.0, 0.0) : crossed.y >= crossed.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+			normal = -side * sign(way);
+			on = mix(p, (vec3(c) + 0.5) * one - half_ + normal * one * 0.5, side) - normal * 0.004;
+			return true;
+		}
+		if (i > 2 && (any(lessThan(c, ivec3(-1))) || any(greaterThan(c, n)))) { return false; }
+		was = c;
+	}
+	return false;
 }
 // What the block meets first.
 float meets(vec3 p, vec3 go, out vec3 normal, out int which) {
@@ -165,7 +192,7 @@ void moves(uint i, inout Block o) {
 		Box b = worn[k];
 		if (abs(b.middle.w) != floor(o.how.z / 32.0)) {
 			o.way.w = GONE;
-		} else if (b.middle.w < 0.0) { // that head or chest is cut or shot to pieces, and the blood falls off
+		} else if (b.middle.w < 0.0 || (i + uint(now.w)) % 8u == 0u && !is_flesh(k, ivec3(floor((o.at.xyz - o.way.xyz * 0.02) / vec3(b.x.w, b.y.w, b.z.w) * 0.5 * vec3(blocks_of(k)) + 0.5 * vec3(blocks_of(k)))), blocks_of(k))) { // what the blood lay on is cut off or shot away, and the blood falls
 			mat3 turn = mat3(b.x.xyz, b.y.xyz, b.z.xyz);
 			o.at.xyz = b.middle.xyz + turn * o.at.xyz;
 			o.way = vec4(turn * o.way.xyz * (0.4 + 1.6 * dice.x) + (dice - 0.5) * 1.6, FLIES);
@@ -209,10 +236,11 @@ void moves(uint i, inout Block o) {
 		if (o.at.y < -14.0) { o.way.w = GONE; }
 		for (int k = 0; k < WORN; k++) {
 			if (worn[k].middle.w > 0.5 && enters(worn[k], p, v * dt, n) < 1.0) {
-				vec3 on = inside_of(worn[k], p + v * dt * enters(worn[k], p, v * dt, n) - worn[k].middle.xyz);
-				o.at.xyz = on * 0.92;
-				o.along = vec4(normalize(inside_of(worn[k], cross(n, vec3(0.3, 0.2, 0.9)))), 0.0);
-				o.way = vec4(inside_of(worn[k], n), RIDES);
+				vec3 on = inside_of(worn[k], p + v * dt * enters(worn[k], p, v * dt, n) - worn[k].middle.xyz), out_ = inside_of(worn[k], n);
+				if (!lands(k, inside_of(worn[k], v), on, out_)) { continue; } // past the belly, through the air in the corner of the box
+				o.at.xyz = on;
+				o.along = vec4(normalize(cross(out_, vec3(0.3, 0.2, 0.9))), 0.0);
+				o.way = vec4(out_, RIDES);
 				o.how.y = now.x;
 				o.how.z = float(k) + 32.0 * worn[k].middle.w;
 				return;
@@ -331,7 +359,7 @@ const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
-render_mode skip_vertex_transform, shadows_disabled, cull_disabled, ambient_light_disabled;
+render_mode skip_vertex_transform, cull_disabled, ambient_light_disabled;
 global uniform vec4 air_light; // the air's own light, which the engine would add. But the engine would also look for what each dot reflects, and that was a quarter of what landed blood cost
 const float GREY = 0.006; // what even dry blood reflects: without that grey the film takes dried blood for fresh blood
 varying flat vec4 mine; // dice, how dry, how long the trace is, how big. Less than 0: the blood has taken over blocks of the floor or the wall
@@ -376,7 +404,6 @@ void fragment() {
 	vec4 around = from_all_sides((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL);
 	EMISSION += (ALBEDO + GREY) * mix(air_light.rgb, around.rgb, around.a);
 	ROUGHNESS = 1.0;
-	FOG = vec4(0.03, 0.012, 0.014, taken ? 0.6 * smoothstep(6.0, 26.0, length(VERTEX)) : 0.0); // instead of the real haze and mist: under blue mist the film takes blood for rust, and without any haze every flake far away is black on grey
 }
 """ + Bits.WET
 
@@ -394,7 +421,8 @@ var packed := {} # what the chip is told about each shape, wall and crate
 var skinned := false # every wall and crate is in there, as the player sees the wall and the crate
 var due := 0.0
 var blast := Vector4.ZERO # an explosion that throws the blood about: where, and how far the explosion reaches
-var worn := [] # [enemy, head or chest, half the size, number]
+var worn := [] # [enemy, number]
+var known := [] # for the head and the chest of each enemy in `worn`: what the chip has been told about the blocks
 var numbers := 0
 var asks := 0.0
 var sent := false # whether the chip knows the boxes
@@ -424,7 +452,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if parts:
 		RenderingServer.call_on_render_thread(func() -> void:
-			for id: String in ["line", "shader", "blocks", "frame", "boxes", "cells", "smooth", "dry"]: # the engine frees what hangs on the shader
+			for id: String in ["line", "shader", "blocks", "frame", "boxes", "cells", "flesh", "smooth", "dry"]: # the engine frees what hangs on the shader
 				chip.free_rid(parts[id])
 			parts = {})
 
@@ -453,7 +481,7 @@ static func corner() -> ArrayMesh:
 
 func sets_up() -> void:
 	var source := RDShaderSource.new()
-	source.source_compute = WORK.replace("SPRAYS", str(SPRAYS)).replace("MOST", str(MOST)).replace("WORN", str(WORN)).replace("IN_CELL", str(IN_CELL))
+	source.source_compute = WORK.replace("SPRAYS", str(SPRAYS)).replace("MOST", str(MOST)).replace("WORN", str(WORN)).replace("IN_CELL", str(IN_CELL)).replace("ROWS", str(ROWS))
 	var made := chip.shader_compile_spirv_from_source(source)
 	if made.compile_error_compute:
 		push_error("SHADER ERROR: " + made.compile_error_compute)
@@ -464,9 +492,10 @@ func sets_up() -> void:
 	parts.frame = chip.storage_buffer_create((9 + WORN * 4 + SPRAYS * 4) * 16)
 	parts.boxes = chip.storage_buffer_create(BOXES * 64)
 	parts.cells = chip.storage_buffer_create(64 * 64 * (IN_CELL + 1) * 4)
+	parts.flesh = chip.storage_buffer_create(WORN * (ROWS + 1) * 4)
 	parts.command = RenderingServer.multimesh_get_command_buffer_rd_rid(multimesh.get_rid())
 	var all: Array[RDUniform] = []
-	for id: RID in [parts.blocks, parts.frame, parts.boxes, parts.cells, RenderingServer.multimesh_get_buffer_rd_rid(multimesh.get_rid()), parts.command]:
+	for id: RID in [parts.blocks, parts.frame, parts.boxes, parts.cells, RenderingServer.multimesh_get_buffer_rd_rid(multimesh.get_rid()), parts.command, parts.flesh]:
 		var one := RDUniform.new()
 		one.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 		one.binding = all.size()
@@ -488,6 +517,7 @@ func moves_in() -> void:
 	packed.clear()
 	skinned = false
 	worn.clear()
+	known.clear()
 	due = 0.0
 	asks = 0.0
 
@@ -600,10 +630,35 @@ func dresses() -> void:
 		numbers = numbers % 100000 + 1
 		worn[k] = [e, numbers]
 
-# Blood lies on the whole box of a head or a chest. Once the part has been cut, or a good piece of the part is gone, the blood would hang in the air in the shape of the body that was there
-# (the user, about a brute that the scythe had cut up).
-static func is_whole(part: Dictionary) -> bool:
-	return not part.has("gone") and not part.get("cuts") and part.get("left", 1.0) > WHOLE
+# Blood lies on the blocks of a head or a chest. A cut goes right through blocks, so a cut part drops all blood, or the blood would hang in the air in the shape of the body that was
+# there (the user, about a brute that the scythe had cut up, and about the boss of floor 5: blood lay on the corners of the box around the chest, where the boss has no chest).
+static func holds(part: Dictionary) -> bool:
+	return not part.has("gone") and not part.get("cuts")
+
+# One head or chest whose blocks the chip doesn't know, or not any more: which of the 24, and the blocks. One in each frame.
+func tells_blocks() -> Array:
+	known.resize(WORN)
+	for k in worn.size() * 2:
+		var w: Variant = worn[k / 2]
+		var part: Variant = w[0].pieces[k % 2] if w and is_instance_valid(w[0]) and w[0].pieces.size() > k % 2 else null
+		if part and known[k] != [w[1], part.get("left", 1.0)]:
+			known[k] = [w[1], part.get("left", 1.0)]
+			return [k, rows(part)]
+	return []
+
+# How many blocks there are each way, and then for each row the blocks that are there, a bit for each.
+static func rows(part: Dictionary) -> PackedInt32Array:
+	var d: Vector3i = part.dims
+	var blocks: PackedByteArray = part.get("cells", part.solid)
+	if d.x > 32 or d.y * d.z > ROWS:
+		return PackedInt32Array([0])
+	var out := PackedInt32Array([d.x | d.y << 8 | d.z << 16])
+	for row in d.y * d.z:
+		var bits := 0
+		for x in d.x:
+			bits |= int(blocks[row * d.x + x] > 0) << x
+		out.append(bits)
+	return out
 
 func bodies(here: Vector3) -> PackedFloat32Array:
 	var all := PackedFloat32Array()
@@ -614,7 +669,7 @@ func bodies(here: Vector3) -> PackedFloat32Array:
 				all.resize(all.size() + 16)
 				continue
 			var t: Transform3D = part.mesh.global_transform
-			all.append_array([t.origin.x - here.x, t.origin.y - here.y, t.origin.z - here.z, w[1] if is_whole(part) else -w[1]])
+			all.append_array([t.origin.x - here.x, t.origin.y - here.y, t.origin.z - here.z, w[1] if holds(part) else -w[1]])
 			for k in 3:
 				var way := t.basis[k]
 				var long := maxf(way.length(), 0.001)
@@ -663,10 +718,13 @@ func _process(delta: float) -> void:
 	for side: Plane in eye.get_frustum().slice(2):
 		top.append_array([side.normal.x, side.normal.y, side.normal.z, side.d - side.normal.dot(here)])
 	top.append_array(bodies(here))
-	RenderingServer.call_on_render_thread(works.bind((top + head).to_byte_array(), many, used, PackedByteArray() if sent else boxes.to_byte_array(), [arena.pools.pictures[0].get_rid() if arena.pools.pictures else RID(), arena.holes.blocks_shown.get_rid(), arena.holes.plan_shown.get_rid()]))
+	RenderingServer.call_on_render_thread(works.bind((top + head).to_byte_array(), many, used, PackedByteArray() if sent else boxes.to_byte_array(), [arena.pools.pictures[0].get_rid() if arena.pools.pictures else RID(), arena.holes.blocks_shown.get_rid(), arena.holes.plan_shown.get_rid()], tells_blocks()))
 	sent = true
 
-func works(frame: PackedByteArray, many: int, all: int, made_of: PackedByteArray, pictures: Array) -> void:
+func works(frame: PackedByteArray, many: int, all: int, made_of: PackedByteArray, pictures: Array, body: Array) -> void:
+	if body:
+		var told_now: PackedByteArray = body[1].to_byte_array()
+		chip.buffer_update(parts.flesh, body[0] * (ROWS + 1) * 4, told_now.size(), told_now)
 	chip.buffer_update(parts.frame, 0, frame.size(), frame)
 	chip.buffer_clear(parts.command, 4, 4)
 	if made_of:
