@@ -879,16 +879,48 @@ func reach_up(stirs: Array) -> void:
 					if n and randf() < 0.5:
 						continue
 					at += Vector3((n - 0.5) * 0.5, 0.66, randfn(0, 0.2))
-					way = Vector3(randfn(0, 0.25), 1, randfn(0, 0.25)).normalized()
+					way = Vector3(clampf(randfn(0, 0.25), -0.4, 0.4), 1, clampf(randfn(0, 0.25), -0.4, 0.4)).normalized()
 				_:
 					continue
 			var claw := MeshInstance3D.new()
-			claw.mesh = arena.Bodies.model("walker", randi() % arena.Bodies.LOOKS, "hand%d" % n).mesh
+			var look: int = randi() % arena.Bodies.LOOKS
+			claw.mesh = arena.Bodies.model("walker", look, "hand%d" % n).mesh
 			claw.material_override = Arena.flesh
 			claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			claw.visible = false
+			var turn := randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z)
 			add_child(claw)
-			hands.append({claw = claw, at = at, way = way, turn = randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z), left = -1.0, up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15, goes = breath + 0.5 + k * 0.29, there = false})
+			claw.basis = faces(way, turn)
+			shoulders(claw, look, n, -way if spots[k][0] == "grave" else Vector3.DOWN + out * 0.2)
+			var clods: Array = earth(claw, at - way * 0.66 / way.y) if spots[k][0] == "grave" else []
+			hands.append({claw = claw, at = at, way = way, turn = turn, clods = clods, left = -1.0, up = breath * (0.28 + 0.5 * (k + n * 0.35) / spots.size()) if not first else on + 0.1 + (k - first + n * 0.4) * 0.15, goes = breath + 0.5 + k * 0.29, there = false})
+
+# How a forearm is turned, with the hand at the end of `way`.
+func faces(way: Vector3, turn: float) -> Basis:
+	return Basis(Quaternion(Vector3.DOWN, way)) * Basis(Vector3.UP, turn if way.y > 0.9 else 0.0)
+
+# The rest of the arm, from the elbow on: deep into the earth, or down outside. Nobody ever sees where an arm ends (the user saw a forearm that stood on the grave).
+func shoulders(claw: MeshInstance3D, look: int, n: int, down: Vector3) -> void:
+	down = claw.basis.inverse() * down.normalized()
+	var elbow := Vector3.UP * 0.2
+	for k in 2: # the upper arm twice, one after the other, because some graves are deep
+		var arm := MeshInstance3D.new()
+		arm.mesh = arena.Bodies.model("walker", look, "arm%d" % n).mesh
+		arm.material_override = Arena.flesh
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arm.transform = Transform3D(Basis(Quaternion(Vector3.UP, down)), elbow + down * (0.13 + k * 0.3))
+		claw.add_child(arm)
+
+# The earth that the arm pushes up, where the arm comes out of the ground.
+func earth(claw: MeshInstance3D, foot: Vector3) -> Array:
+	var clods := []
+	for k in 5:
+		var clod: MeshInstance3D = Arena.mesh_box(Vector3(randf_range(0.14, 0.26), randf_range(0.1, 0.2), randf_range(0.14, 0.26)), arena.dirt, foot + Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 5 + randf()) * 0.19)
+		clod.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
+		clod.top_level = true
+		claw.add_child(clod)
+		clods.append(clod)
+	return clods
 
 # Every hand goes back to where the hand came from: into the earth, over the edge, away from the glass. At once: the floor is gone.
 func let_go(at_once := false) -> void:
@@ -919,8 +951,9 @@ func grasp() -> void:
 			arena.play("rush_palm", h.at, randf_range(0.7, 0.95), -2)
 		var up := minf((on - h.up) / 0.14, 1)
 		var claws := sin(clock * 7 + h.up * 40) * 0.12
-		var turned := Basis(Quaternion(Vector3.DOWN, h.way)) * Basis(Vector3.UP, h.turn if h.way.y > 0.9 else 0.0)
-		h.claw.global_transform = Transform3D(turned.rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up) + 1.0 * back * back)).scaled_local(Vector3.ONE * 1.4)
+		for clod: MeshInstance3D in h.clods:
+			clod.position.y = h.at.y - 0.66 + lerpf(-0.25, 0.07, up * (1 - back))
+		h.claw.global_transform = Transform3D(faces(h.way, h.turn).rotated(Vector3(h.way.z, 0, -h.way.x + 0.001).normalized(), claws), h.at - h.way * (0.26 + 0.5 * (1 - up * up) + 1.0 * back * back)).scaled_local(Vector3.ONE * 1.4)
 
 # The zombies come.
 func flood() -> void:

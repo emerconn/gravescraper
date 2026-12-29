@@ -182,6 +182,14 @@ func tides() -> void:
 	R.reach_up([["grave", grave, Vector3.RIGHT]])
 	var highest := -INF
 	var left_from := []
+	# Nobody ever sees where an arm ends: the arm goes on into the earth, and over the parapet down the outside (the user saw a forearm that stood on the grave)
+	var ends := func(h: Dictionary) -> float:
+		var lowest := INF
+		for m: MeshInstance3D in [h.claw] + h.claw.find_children("*", "MeshInstance3D", false, false).filter(func(m: Node3D) -> bool: return not m.top_level):
+			var box: AABB = m.mesh.get_aabb()
+			lowest = minf(lowest, range(8).map(func(k: int) -> float: return (m.global_transform * box.get_endpoint(k)).y).min())
+		return lowest
+	var short := []
 	for i in 260:
 		var were: Array = R.hands.map(func(h: Dictionary) -> Array: return [h.claw, h.claw.global_position.y, h.there])
 		await physics_frame
@@ -189,9 +197,26 @@ func tides() -> void:
 			R.dark = false
 		for h: Dictionary in R.hands:
 			highest = maxf(highest, h.claw.global_position.y - grave.y)
+			if h.there and ends.call(h) > grave.y - 0.15:
+				short.append(ends.call(h) - grave.y)
 		for was: Array in were:
 			if was[2] and (not is_instance_valid(was[0]) or was[0].is_queued_for_deletion()):
 				left_from.append(was[1] - grave.y)
+	check(short.is_empty(), "every arm out of a grave goes on into the earth %s" % [short.slice(0, 3)])
+	R.dark = true
+	R.breath = 1.0
+	R.began = R.clock - 0.9
+	R.spots.clear()
+	R.reach_up([["edge", Vector3(10, grave.y, 0), Vector3.FORWARD], ["window", Vector3(14, grave.y, 0), Vector3.FORWARD]])
+	var outside := []
+	for h: Dictionary in R.hands:
+		h.up = 0.0
+	R.grasp()
+	for h: Dictionary in R.hands:
+		outside.append(ends.call(h) - grave.y)
+	check(outside.size() == 4 and outside.slice(0, 2).max() < a.PARAPET_H, "and an arm over the parapet goes on down the outside %s" % [outside])
+	R.let_go(true)
+	R.dark = false
 	check(highest > 0.3 and not left_from.is_empty() and R.hands.is_empty() and left_from.all(func(y: float) -> bool: return y < -0.2), "a hand comes up %.2f m out of the grave, and goes back into the earth before the hand is gone %s" % [highest, left_from])
 	a.free()
 
