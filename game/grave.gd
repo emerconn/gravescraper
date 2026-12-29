@@ -389,6 +389,7 @@ func slider(x: float, y: float, on: Range, title: String, value: Callable, knob:
 	put(0, Vector2(x - long / 2, y + 0.146), name)
 	put(0, Vector2(x, y), Arena.mesh_box(Vector3(long + 0.06, 0.05, 0.02), Arena.matte(Color("0a0605"))), 0.0)
 	var full := Arena.mesh_box(Vector3.ONE, Arena.glow(Color("b0140c"), 0.6))
+	full.scale = Vector3.ONE * 0.001 # until `react` knows how long the bar is: a player who stands in the lobby saw a red block as big as a crate
 	put(0, Vector2(x, y), full, 0.008)
 	var grip := make_knob(knob)
 	put(0, Vector2(x, y), grip, 0.03)

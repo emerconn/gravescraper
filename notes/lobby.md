@@ -47,7 +47,7 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 - **How a player looks is `BLOCK` bytes in every message** (`block`, `read`), between the drones and the zombies of `looks` in `coop.gd`: ready, act, eyes, earth, last climb, tower. A lost message does no harm, and a late friend needs nothing extra. Once-only things (`toss`, `load`, `struck`, `crow`, `go`) go with `tells`.
 - **The body is moved from numbers on every machine** (`sitter.gd`), not copied piece by piece as in `mate.gd`. So a slow line never makes a friend jump, and pretended friends need only the numbers.
 - **Who was hit** says the machine of the player who threw. **How much earth lies in a grave** says the machine of the player in that grave.
-- **The game isn't stopped in the lobby** (`gathers` in `arena.gd`), so rain, city and dirt move, and `_physics_process` in `arena.gd` begins no wave.
+- **The game isn't stopped in the lobby** (`gathers` in `arena.gd`), so rain, city and dirt move, and `_physics_process` in `arena.gd` begins no wave. So everything that runs in the game now also runs for minutes at floor 0: the mason looked for the other way up from there, divided by zero, and ended every app on Windows and Linux (2026-12-29).
 - **The fence, the tree and the hearse** ([debt](debt.md)) stand where the friends' graves are, so `shows_circle` swaps the scenery when the player's head comes over the edge.
 - **The ground breaks open only when the player sees the ground** (`breaks_open`), so a friend who joins while the player lies there makes the same entrance a moment later.
 - **Another tower in the menu** builds the game anew for everybody (`goes_to` in `coop.gd`), and `keeps` and `recalls` put the player back as the player stood.
@@ -58,5 +58,5 @@ To try alone: `lobby 3` in the console, in the menu, with three pretended friend
 
 ## Testing
 
-- **Suites:** `gathers` (ready, start, die, start again), `parts` (throwing, burying, leaving, coming late), `deserted` (the host leaves), and `test/friends.mjs` goes through the lobby with real apps ([host](host.md)).
+- **Suites:** `gathers` (ready, start, die, start again), `parts` (throwing, burying, leaving, coming late), `deserted` (the host leaves), `picks` (another tower, on a bad line), and `test/friends.mjs` goes through the lobby with real apps ([host](host.md)).
 - **Pictures:** `lobby 3` in a scene for `film.mjs`, and `Lobby.seat` for the eyes of another player. Set `wave = 0` first, because the first floor may have begun, and give every wait an end.

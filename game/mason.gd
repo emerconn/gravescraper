@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 	rests = RESTS
 	if other and Floors.as_if(arena.wave + 1, other, Floors.is_drawn.bind(arena.tower_seed, arena.wave + 1)):
 		other = {}
-	if not arena.over and not get_tree().paused:
+	if not arena.over and not get_tree().paused and arena.wave > 0: # before floor 1 there is nothing to choose yet, and `given` in arena.gd sets the clock again
 		due -= delta
 		if due <= 0:
 			due = INF

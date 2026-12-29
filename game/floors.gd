@@ -156,6 +156,8 @@ static func theme(tower: int, floor_number: int) -> Dictionary:
 
 # The other floor you could climb to instead: another plan than this one and the next, and a twist.
 static func other_way(tower: int, floor_number: int) -> Dictionary:
+	if floor_number < 2: # no twist is that early, and a number divided by nothing ends the app on Windows and Linux
+		return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/other way" % [tower, floor_number])
 	var was: Variant = picked.get(floor_number)

@@ -3,7 +3,8 @@ extends "res://test/test_fps.gd"
 # room through a slow line. Each process writes down what the player there sees, and the first process compares.
 # test/coop.sh starts the processes: scripts/test.sh, or SUITES=fight scripts/test.sh for one part
 
-const LATE := 0.07 # seconds a message needs from the room to a game
+const LATE := 0.07 # seconds a message needs from the room to a game,
+var delay := LATE # and in this suite
 const Coop := preload("res://game/coop.gd")
 const Host := preload("res://game/host.gd")
 const Wire := Host.Wire
@@ -69,7 +70,7 @@ func _process(delta: float) -> bool:
 		var game: PacketPeerUDP = l[0]
 		var room: PacketPeerUDP = l[1]
 		while room.get_available_packet_count() > 0:
-			l[2].append([now + LATE, room.get_packet()])
+			l[2].append([now + delay, room.get_packet()])
 		if bad_line and now > l[3] + 1:
 			l[3] = now + randf_range(0.1, 0.4)
 		while l[2] and l[2][0][0] <= now and now >= l[3]:
@@ -522,8 +523,8 @@ func gathers() -> void:
 	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 2, 15), "everybody lies in the cemetery, and sees two friends")
 	check(await until(func() -> bool: return lobby().plots.size() == 3 and not paused, 3), "with a grave for each player, and the world goes on")
 	await all_at("the graves")
-	await wait(3.5)
-	check(a.wave == 0 and lobby().is_open(), "no fight begins while friends wait")
+	await wait(a.Mason.AHEAD + 2.5) # long enough for the mason to look ahead: on floor 1 that ended every app on Windows and Linux
+	check(a.wave == 0 and lobby().is_open() and a.Floors.other_way(1, 1) == {}, "no fight begins while friends wait, and nobody plans a second floor 1")
 	lobby().stands(true)
 	check(await until(func() -> bool: return lobby().people.values().all(func(p: Dictionary) -> bool: return p.up > 0.9), 6), "all stand up, and everybody sees that")
 	check(await until(func() -> bool: return lobby().plots.values().all(func(p: Node3D) -> bool: return p.visible and p.body.visible), 4), "with a body in every grave")
@@ -621,6 +622,55 @@ func parts() -> void:
 	await wait(1.0)
 	FileAccess.open(notes + "/0.at.the climb", FileAccess.WRITE).close()
 	check(await until(func() -> bool: return a.coop.mates.size() == 1 and not a.coop.mates.values()[0].away, 40), "the late friend comes up")
+
+# The leader chooses the tower, over a line that is slow, stops now and then and loses packets.
+func picks() -> void:
+	delay = 0.15
+	bad_line = true
+	await in_order([0, 1])
+	await enter_menu()
+	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 1, 15), "both lie in the cemetery")
+	lobby().stands(true)
+	check(await until(func() -> bool: return lobby().people.values().all(func(f: Dictionary) -> bool: return f.up > 0.9), 8), "both stand")
+	await all_at("both stand")
+	await wait(1.0)
+	var first := a
+	if who == 0:
+		for digit in "77":
+			var key := InputEventKey.new()
+			key.pressed = true
+			key.unicode = digit.unicode_at(0)
+			key.physical_keycode = KEY_7
+			check(lobby().takes(key), "ONE types a 7")
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene != first and current_scene.is_node_ready() and current_scene.coop and not current_scene.coop.waiting, 25), "everybody goes to the tower that ONE has typed")
+	a = current_scene
+	check(a.tower_seed == 77 and not a.playing, "tower 77, and nobody climbs yet (%d)" % a.tower_seed)
+	a.loaded = true
+	a.hud.movement.set_value_no_signal(1.0)
+	check(await until(func() -> bool: return lobby() != null and lobby().is_open() and lobby().friends().size() == 1 and lobby().body.up > 0.9 and lobby().people.values()[0].up > 0.9, 12), "and both stand in the graves as before")
+	check(await until(func() -> bool: return lobby().sign_post.big.text == "TOWER 77" and lobby().sign_post.small.text == lobby().sign_post.SAYS[2], 5), "with the number on the sign (%s, %s)" % [lobby().sign_post.big.text, lobby().sign_post.small.text])
+	await all_at("the sign")
+	if who == 1:
+		check(not lobby().sign_post.takes(InputEventKey.new()), "only the leader chooses")
+	lobby().pulls()
+	check(await until(func() -> bool: return a.wave == 1, 20), "both ring, and climb")
+	await all_at("up")
+	if who == 0:
+		a.coop.net.tell("over", [a.wave])
+		a.game_over()
+	check(await until(func() -> bool: return a.over and lobby() != null and lobby().is_open() and lobby().friends().size() == 1, 15), "both die")
+	await all_at("dead")
+	if who == 0:
+		lobby().sign_post.picks_last()
+	check(await until(func() -> bool: return lobby().sign_post.big.text == "TOWER 77" and lobby().sign_post.small.text == lobby().sign_post.SAYS[1], 5), "both read that the same tower comes again (%s)" % lobby().sign_post.big.text)
+	await all_at("the same again")
+	first = a
+	lobby().pulls()
+	check(await until(func() -> bool: return is_instance_valid(current_scene) and current_scene != first and current_scene.is_node_ready() and current_scene.coop, 25), "the next climb begins")
+	a = current_scene
+	check(a.tower_seed == 77 and a.playing, "up the same tower (%d)" % a.tower_seed)
+	bad_line = false
+	await all_at("the end")
 
 # The host leaves the cemetery, and the friends read why.
 func deserted() -> void:

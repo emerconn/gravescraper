@@ -86,6 +86,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **`arena.later` runs calls a step or more late**, so in between, the game is in a state that never existed before. Everyone dead but the floor not yet cleared once started the next wave on the old floor. Check what else looks at the work you put off.
 - **Body parts can come off at any time:** in the air, half out of a grave, or on a boss. Code that touches `pieces`, `parts` or `limbs` has to cope with missing parts. A zombie must die, fall or crawl when the zombie loses the parts to stand on or live by.
 - **Two threads must never run the same line for the first time at once**, or Godot calls a null function and the game freezes for good: give work to `Gore.later`. Where several threads really have to do the same work (`TOGETHER`, the sounds), give every value a type before an operator meets the value and never divide whole numbers (`/`, `%`).
+- **`/` and `%` by zero with whole numbers** end the app on Windows and Linux. A Mac says 0.
 - **Quitting while other threads work** hangs the engine. The tests wait for the sounds first.
 - **Many scripts extend `enemy.gd`:** look for a new name in all of the scripts first. A clash only shows when the scripts are compiled.
 
@@ -137,7 +138,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **attachments**: `fits` `sets` `extras` `bench` `rack` `smith` `ice` `lob`
 - **shops**: money, coffins. `shop` `yard` `perks` `soda` `target` `offer`
 - **pockets**: drones, Judgement, Apache. `kit` `quad` `dart` `pit` `judge` `gunship` `flare`
-- **mech**: iron coffin. `mech` `mech_look` `vise` `pane`
+- **mech**: `mech` `mech_look` `vise` `pane`
 
 **Floors**
 - **floors**: the loop, building, `arena`. `arena` `mason` `builder` `ways`
@@ -145,28 +146,28 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **inside**: ceilings, windows, doors. `shell`
 - **rig**: walkways. `rig` `vents`
 - **holes**: walls that break. `holes` `breaks` `clings` `burrow`
-- **blaze**: fire. `blaze`
+- **blaze**: `blaze`
 - **memory**: floors that come back. `memory` `vigil`
 - **lean**: `lean`
 - **crane**: `crane` `mast` `crane_look`
 - **waydown**: the tower falls. `toll` `collapse` `havoc` `ruins` `wayout`
 
 **Looks**
-- **surfaces**: the one shader. `paint` `laid` `boxes` `light.gdshaderinc`
+- **surfaces**: `paint` `laid` `boxes` `light.gdshaderinc`
 - **stains**: blood that stays. `pools` `clots` `bleeds` `stains`
 - **light**: lamps. `bounce` `shade` `around.gdshaderinc` `light.gdshaderinc` `dressing`
 - **mirrors**: `mirror` `seen.gdshaderinc`
-- **colours**: how colours come out. `film`
+- **colours**: `film`
 - **rain**: `rain`
 - **wind**: `flutter` `mist` `city`
-- **outside**: city, sky, street. `city` `clouds` `street`
+- **outside**: `city` `clouds` `street`
 - **lightning**: `bolt`
 - **kaboom**: `kaboom` `burnt`
 - **topple**: `topple`
 - **speed**: before you add an effect or a shader. `bits` `lines` `warmup`
 
 **Display and friends**
-- **display**: tags, letters. `hud` `signs` `eyes` `sight` `chest` `letters`
+- **display**: `hud` `signs` `eyes` `sight` `chest` `letters`
 - **grave**: menu, photos. `grave` `album` `console` `version`
 - **settings**: menu pages. `settings` `pages` `keys` `mixer`
 - **arrival**: start. `arrival` `copter`
