@@ -3,7 +3,7 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_arrival.gd -- arrives    With the name of a function after the suite, only that function.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower", "flies_well"]:
 		await call(part)
 	await finish()
 
@@ -36,18 +36,28 @@ func whole() -> void:
 		jumps = maxf(jumps, before.distance_to(p.camera.global_position))
 		before = p.camera.global_position
 	check(least > 0, "the player's hands stay on the rope")
-	check(jumps < 1.1, "and the player never jumps from one place to another (%.2f m in a step)" % jumps)
+	check(jumps < 0.95, "and the player never jumps from one place to another (%.2f m in a step)" % jumps)
 	check(a.wave == 0, "the first floor waits")
 	await until(a, s.OFF + 1.4)
 	check(s.stage == "waits" and p.is_on_floor() and a.is_roof(p.position) and p.position.distance_to(s.spot) < 2.5, "after a while the player lets go without a key, and stands on the roof (%s from %s)" % [p.position, s.spot])
 	await until(a, s.SIDE + 0.2)
-	var near := 99.0 # the boxes of the helicopter that are lower than the parapet, from the outside of the parapet
 	var hull: MeshInstance3D = s.look.get_child(0)
+	var least_gap := 99.0 # from the lowest boxes of the helicopter to the parapet
+	var inside := 0
 	for v: Vector3 in hull.mesh.get_faces():
-		var off: Vector3 = hull.global_transform * v - s.spot
-		if off.y < a.PARAPET_H + 0.05:
-			near = minf(near, off.dot(s.out) - s.EDGE - a.PARAPET_W)
-	check(near > 0.0 and near < 0.8, "the helicopter stands right outside the parapet (%.2f m)" % near)
+		var at: Vector3 = hull.global_transform * v
+		if at.y < a.floor_y(1) + a.PARAPET_H + 0.05:
+			var gap := 0.0
+			while gap < 3 and a.map.get(a.cell_of(at - s.out * (gap + a.PARAPET_W)), " ") == " ":
+				gap += 0.05
+			least_gap = minf(least_gap, gap)
+			inside += int(gap < 0.05)
+	check(inside == 0 and least_gap < 1.0, "the helicopter stands right outside the parapet, and no box is in the stone (%.2f m, %d inside)" % [least_gap, inside])
+	var faces: Vector3 = -s.look.soldier.global_basis.z.normalized()
+	var to_you: Vector3 = ((p.position - s.look.soldier.global_position) * Vector3(1, 0, 1)).normalized()
+	check(faces.dot(to_you) > 0.8, "the soldier stands in the door on the player's side, and looks at the player (%.2f)" % faces.dot(to_you))
+	var grip: Vector3 = s.look.to_local(s.look.arms[1][2].global_position)
+	check(Vector2(grip.x - s.Copter.POLE.x, grip.z - s.Copter.POLE.z).length() < 0.12, "and the left hand holds the pole (%s)" % grip)
 	var top := 0.0 # of the helmet, from the floor of the cabin
 	for m: MeshInstance3D in s.look.head.find_children("*", "MeshInstance3D", true, false):
 		for k in 8:
@@ -58,7 +68,7 @@ func whole() -> void:
 	await until(a, s.THROWS + s.LEAVES_HAND + s.FLIES + 0.1)
 	check(s.stage == "looks" and p.gun.visible and not p.weapon().has("away") and s.tossed.is_empty(), "the player catches the pistol")
 	await until(a, s.LEAVES - 0.1)
-	check(a.wave == 0 and s.t < 35, "the scene is short (%.1f s)" % s.LEAVES)
+	check(a.wave == 0 and s.t < 36, "the scene is short (%.1f s)" % s.LEAVES)
 	await until(a, s.LEAVES + 4.0)
 	check(a.wave == 1 and s.stage == "over" and p.grabbing.is_empty() and not a.hud.is_quiet(), "then the first floor begins")
 	await until(a, 99.0)
@@ -91,7 +101,7 @@ func menu() -> void:
 	await frames(5)
 	check(a.arrival != null and a.arrival.stage == "lies" and p.camera.current and a.hud.grave.staged and a.hud.grave.visible, "CLIMB OUT, and the helicopter is on the way")
 	check(a.hud.grave.writing.all(func(n: Variant) -> bool: return not is_instance_valid(n) or not n.visible), "with nothing left to read on the walls")
-	for when: float in [3.0, 14.0]:
+	for when: float in [3.0, 19.0]:
 		await until(a, when)
 		a.playing = false
 		await frames(5)
@@ -118,7 +128,7 @@ func lets_go() -> void:
 	a.free()
 
 func skips() -> void:
-	for when: float in [1.0, 9.0, 15.0, 27.0]:
+	for when: float in [1.0, 10.0, 16.0, 30.0]:
 		var a: Node3D = await arrives(5)
 		var s = a.arrival
 		await until(a, when)
@@ -141,7 +151,7 @@ func lowest() -> void:
 	s.clinger = s.Clinger.new(s)
 	s.add_child(s.clinger)
 	s.takes_turns()
-	await until(a, 17.0)
+	await until(a, 18.5)
 	check(s.stage == "hangs" and s.now.origin.y - a.player.position.y > 12.5, "the lowest player hangs far down (%.1f m)" % (s.now.origin.y - a.player.position.y))
 	check(s.slowest == 0 and s.clinger.zombie != null, "a player who never took the rope has a zombie on the leg (%d)" % s.slowest)
 	await until(a, s.ROOF + 0.2)
@@ -157,7 +167,7 @@ func lowest() -> void:
 
 # Straight to another floor, from the middle of the scene.
 func interrupted() -> void:
-	for when: float in [3.0, 13.0, 28.0]:
+	for when: float in [3.0, 14.0, 31.0]:
 		var a: Node3D = await arrives(2)
 		await until(a, when)
 		a.hud.console.run("floor 3")
@@ -196,24 +206,81 @@ func leaves_alone() -> void:
 	check(next.arrival != null and next.arrival.stage == "lies" and next.hud.grave.staged, "and then the helicopter comes again")
 	next.free()
 
-# The way is free, whatever the city looks like.
+# Points on the outside of the helicopter: the cabin, the tail, the skids and the rotor.
+func outside(s) -> PackedVector3Array:
+	var all := PackedVector3Array()
+	for x: float in [-1.35, 1.35]:
+		all.append_array([Vector3(x, -2.1, -2.6), Vector3(x, -2.1, 2.0), Vector3(x, 1.9, -2.6), Vector3(x, 1.9, 2.4), Vector3(x * 0.3, -0.1, 8.9), Vector3(x * 0.3, 2.9, 8.9), Vector3(x * 0.6, -0.9, -3.8)])
+	for i in 12:
+		all.append(s.look.rotor.position + Vector3(cos(i * TAU / 12), 0, sin(i * TAU / 12)) * s.Copter.BLADE)
+	return all
+
+func scene_of(a, tower: int):
+	a.tower_seed = tower
+	a.Floors.made.clear()
+	a.Floors.picked.clear()
+	a.use_map(1)
+	a.city.lay_out()
+	var s = a.Arrival.new(a)
+	s.middle = a.city.middle * Vector3(1, 0, 1) + Vector3.UP * a.City.STREET
+	s.finds_spot()
+	s.plans()
+	return s
+
+# The way is free, whatever the city looks like: no part of the helicopter is ever in the player's tower (the user: "this helicopter should never clip through the tower")
+# or in a tower of the city, and the player on the rope neither.
 func every_tower() -> void:
 	var a: Node3D = await new_game()
 	var bad := []
-	for tower in range(1, 60):
-		a.tower_seed = tower
-		a.Floors.made.clear()
-		a.Floors.picked.clear()
-		a.use_map(1)
-		a.city.lay_out()
-		var s = a.Arrival.new(a)
-		s.middle = a.city.middle * Vector3(1, 0, 1) + Vector3.UP * a.City.STREET
-		s.finds_spot()
-		s.plans()
+	for tower in [93745] + range(1, 60):
+		var s = scene_of(a, tower)
+		s.look = s.Copter.new()
 		s.sorts_city()
-		var room: float = s.clear(s.keys)
-		if room < -0.5 or a.map.get(a.cell_of(s.spot), " ") != ".":
-			bad.append([tower, snappedf(room, 0.1), s.spot])
+		var all := outside(s)
+		var where := {}
+		var t := 0.0
+		while t < s.GONE:
+			var at: Transform3D = s.pilot.stands(t, t, 1.0)
+			var points := Array(all).map(func(p: Vector3) -> Vector3: return at * p)
+			if t > s.LIFTS + 1.5 and t < s.OFF:
+				points.append(at.origin + Vector3.DOWN * (lerpf(s.ROPE, s.TAKEN_IN, smoothstep(s.ROOF - 5, s.ROOF - 2.2, t)) + 2.6)) # the player's boots
+			for p: Vector3 in points:
+				if p.y < a.floor_y(1) + a.PARAPET_H and [Vector3.ZERO, Vector3(0.6, 0, 0), Vector3(-0.6, 0, 0), Vector3(0, 0, 0.6), Vector3(0, 0, -0.6)].any(func(o: Vector3) -> bool: return a.map.get(a.cell_of(p + o), " ") != " ") and (p.y < a.floor_y(1) + 0.1 or t > s.OFF):
+					where["tower"] = snappedf(t, 0.1)
+				for b: Array in s.near.get(Vector2i(floori(p.x / s.CELL), floori(p.z / s.CELL)), []):
+					var off: Vector3 = (p - b[1]).rotated(Vector3.UP, -b[2]).abs() - b[0] / 2
+					if off.x < 0 and off.y < 0 and off.z < 0:
+						where["city"] = snappedf(t, 0.1)
+			t += 0.1
+		if where or a.map.get(a.cell_of(s.spot), " ") != ".":
+			bad.append([tower, where, s.spot])
+		s.look.free()
 		s.free()
-	check(bad.is_empty(), "the helicopter flies through no wall %s" % [bad])
+	check(bad.is_empty(), "the helicopter flies through no wall, %d wrong %s" % [bad.size(), bad.slice(0, 6)])
+	a.free()
+
+# Like a real helicopter: no push harder than a pilot could take, no jerk, no spinning on the spot (the user: "very jerky, needs to move like a real chopper does").
+func flies_well() -> void:
+	var a: Node3D = await new_game()
+	var worst := [0.0, 0.0, 0.0, 0.0]
+	for tower: int in [93745, 1, 2, 3, 5, 8, 13, 21]:
+		var s = scene_of(a, tower)
+		var before := Vector3.ZERO
+		var was: Transform3D = s.pilot.stands(0.5, 0.5, 1.0)
+		var t := 0.5
+		while t < s.GONE - 1:
+			t += 1 / 60.0
+			var push: Vector3 = s.pilot.push(t)
+			var now: Transform3D = s.pilot.stands(t, t, 1.0)
+			worst[0] = maxf(worst[0], push.length())
+			worst[1] = maxf(worst[1], (push - before).length() * 60 if before else 0.0)
+			worst[2] = maxf(worst[2], (now.basis * was.basis.inverse()).get_rotation_quaternion().get_angle() * 60)
+			worst[3] = maxf(worst[3], now.basis.y.angle_to(Vector3.UP))
+			before = push
+			was = now
+		s.free()
+	check(worst[0] < 16, "no push over 16 m/s2 (%.1f)" % worst[0])
+	check(worst[1] < 45, "and no jerk (%.0f m/s3)" % worst[1])
+	check(worst[2] < 2.4, "the body turns slowly (%.1f radians a second)" % worst[2])
+	check(worst[3] > 0.35 and worst[3] < 1.05, "and leans hard into the turns (%.0f degrees)" % rad_to_deg(worst[3]))
 	a.free()

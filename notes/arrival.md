@@ -2,6 +2,8 @@
 paths:
   - "game/arrival.gd"
   - "game/copter.gd"
+  - "game/pilot.gd"
+  - "game/beam.gd"
   - "game/clinger.gd"
   - "test/test_arrival.gd"
 ---
@@ -18,6 +20,8 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 |---|---|
 | `game/arrival.gd` | The scene: when what happens, the way of the helicopter, the rope, the player on the rope, the toss, the pistol in the player's hands, friends on the rope, the wind of the rotor. |
 | `game/copter.gd` | What the helicopter and the soldier look like, and how the soldier's joints move. |
+| `game/pilot.gd` | How a helicopter flies: a smooth curve, the speed that a pilot could fly there, and the body that leans because of the forces. |
+| `game/beam.gd` | The light of a searchlight in the air, also for the Apache, and what a searchlight throws on a wall. |
 | `test/test_arrival.gd` | The suite `arrives`. The suite `flown` in `test/test_coop.gd` has two players on two ropes. |
 
 ## When the scene comes
@@ -31,15 +35,21 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 ## How the scene works
 
 - **All times** are at the top of `arrival.gd`, in seconds of the scene.
-- **The way** (`comes`, `climbs`, `goes`) is a list of places and times from the middle of the tower. `plans` tries each part on both sides and at five heights, and takes the way with the most room between the buildings (`clear`). `every_tower` in the suite checks 59 cities: the first way flew through a wall in three of the cities. Choosing takes 7 ms, because the buildings are sorted into cells.
-- **The streets:** 37 m around the tower, 14 m between other blocks, and the player's own block before the tower is open. The rotor needs 11 m.
+- **The way** (`comes`, `climbs`, `goes`) is a few places that `curve` in `pilot.gd` joins to one smooth line: down past the tower, over the grave, on around the tower and up, along the edge of the roof, and away. `best` tries five heights and three widths and takes the way with the most room between the buildings (`clear`).
+- **The helicopter never touches the tower** (the user, 2026-12-29: "should never clip through the tower"). The helicopter stood 1.2 m inside the parapet in every tower: `EDGE` said 1.8 m to the edge, and the edge was 3 m away. The check had asked the same number, so the check was green. `every_tower` now takes points on the outside of the helicopter and asks the map and the city.
+- **How the helicopter flies** (the user: "very jerky, needs to move like a real chopper does"): `times` gives every place of the line a speed (slower in a tight turn, `TURNS`; no faster change than `SPEEDS`), `softened` takes out every jerk, and `stands` leans the body by the push alone: nose down to go faster, nose up to stop. Never turn the body by hand. `flies_well` in the suite measures push, jerk and turning. When a part of the way gets longer, give that part more time, or the pilot has to dive.
+- **The soldier's door is on the right,** and the hold in `plans` points the nose so that the right side is on the side of the player. The other way round the player saw the soldier's back.
+- **The soldier's left hand holds a pole** (`POLE` in `copter.gd`) at the height of the chest. Up at the rail over the door the arm went through the helmet (the user).
+- **The streets:** 38 m around the tower on all sides, 14 m between other blocks, and the player's own block before the tower is open. The rotor needs 11 m.
 - **Where the player lands** (`finds_spot`): `EDGE` metres from an edge without a lamp post, so the helicopter can stand right outside the parapet (`BESIDE`, or the skids go through the stone), with the soldier's face and salute close enough to read. Floor 1 is always open.
 - **The player on the rope** (`drive`, `show_at`): as in the iron coffin, `player.gd` hands everything over. The player turns around the rope, and the rope stays before the player. The rope feels less than half of the helicopter's turns (`SWAY`), or the player would fly into the walls.
 - **The player's arms are long only while the rope pulls** (`HANGS`), and then the rope is at the player's chest. With the hands over the head all the time the arms hid the city.
 - **The player's eyes go to what there is to see** while the mouse rests (`turns_eyes`). The mouse always wins.
-- **The grave without a menu** (`sets_stage` in `grave.gd`): no writing, the headstone sunk in, the letters higher, and the zombies a step back, or nobody sees the helicopter come. The zombies go for the player as soon as the player gets away.
+- **The grave without a menu** (`sets_stage` in `grave.gd`): no writing, the headstone sunk in, the letters gone, and the zombies a step back, or nobody sees the helicopter come. The zombies go for the player as soon as the player gets away.
 - **Without a gun** the pistol is `away`, as in the Pack-a-Punch. The left hand catches, and `inspects` moves the gun while the player looks at the gun. Shooting, aiming or running ends that at once.
-- **Lamps grow with the distance** (`shine` in `copter.gd`), or nobody finds the helicopter between the lit windows. Inside the shaft of light there is none, or the whole screen is white.
+- **The lamps at the sides grow with the distance** (`shine` in `copter.gd`), or nobody finds the helicopter between the lit windows.
+- **The searchlight** (`beam.gd`; the user: the light "looks like a solid cone"): no cone with a skin, but dust that shines. The shader walks along the line of sight and adds up the light: soft edges, strongest at the lamp, stops at walls, and brighter when the lamp points at the player. The lamp throws a picture (`picture`) and is the one light of the scene with a shadow.
+- **The letters of the title fall** (`comes_down` in `grave.gd`; the user): each at a different moment, on one rope first, behind the headstone, ropes and all. Nothing of the title may be left in the sky when the player is pulled up.
 - **A lamp that nobody sees shines on the helicopter from the player's side** (`work` in `copter.gd`), further away and stronger with the distance. Without the lamp the helicopter was a white dot like a street lamp until the helicopter was over the grave.
 - **To film the scene**, wait for a node with a late `process_priority` before each `shot`. After `process_frame` the player is half a metre ahead of the rope, and the hands float without arms.
 

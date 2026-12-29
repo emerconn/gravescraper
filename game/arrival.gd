@@ -3,35 +3,38 @@ extends Node3D
 # rope down. The player grabs the rope, is pulled out past the zombies at the edge, and hangs under the helicopter around a skyscraper and up the tower. Over
 # the roof the player lets go. The helicopter turns the open door to the player, a soldier tosses the starting pistol, the player catches and inspects
 # the pistol, the soldier salutes, and the helicopter weaves away between the buildings while the first floor begins.
-# The way is a list of places and times (`keys`), worked out from the city, so with friends every machine flies the same way and only has to know when the
-# scene began. The scene is a node that frees everything the scene needed: nothing is left once the helicopter is out of sight.
+# The way is a few smooth curves (`plans`), worked out from the city and flown by pilot.gd, so with friends every machine flies the same way and only has to know
+# when the scene began. The scene is a node that frees everything the scene needed: nothing is left once the helicopter is out of sight.
 
 const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Copter := preload("res://game/copter.gd")
+const Pilot := preload("res://game/pilot.gd")
 const City := preload("res://game/city.gd")
 const Guns := preload("res://game/guns.gd")
 const Clinger := preload("res://game/clinger.gd")
 
 # Seconds of the scene
-const OVER := 5.7 # the helicopter is right above the grave
-const DROPS := 6.9 # the rope comes down
-const GRABS := 8.0 # the first player has the rope
-const LIFTS := 8.5 # and the rope pulls
-const ROOF := 23.4 # the helicopter stands still over the roof
-const OFF := 26.0 # a player who still hangs there lets go
-const LOOKS_AFTER := 14.2 # until then friends look after each other on the ropes
-const SIDE := 27.7 # the helicopter shows the open door
-const THROWS := 28.2 # the soldier begins to toss the first pistol
+const OVER := 7.0 # the helicopter is nearly over the grave
+const STOPS := 8.3 # and stands there
+const DROPS := 8.3 # the rope comes down
+const GRABS := 9.4 # the first player has the rope
+const LIFTS := 9.9 # and the rope pulls
+const ROOF := 25.8 # the helicopter stands still over the roof
+const OFF := 28.2 # a player who still hangs there lets go
+const LOOKS_AFTER := 15.6 # until then friends look after each other on the ropes
+const SIDE := 31.6 # the helicopter shows the open door
+const THROWS := 31.5 # the soldier begins to toss the first pistol
 const LEAVES_HAND := 0.45 # and that long after, the pistol flies
 const FLIES := 0.62
 const NEXT := 0.5 # and the next player's pistol so much later
-const SALUTES := 30.7
-const LEAVES := 31.8 # the helicopter goes, and the first floor begins
-const GONE := 43.0
-const WHOOSHES := [1.0, 2.6, 3.9, 34.4, 36.4]
+const SALUTES := 33.5
+const LEAVES := 34.6 # the helicopter goes, and the first floor begins
+const GONE := 47.4
+const WHOOSHES := [1.2, 3.0, 4.8, 37.0, 38.8]
 
 const ROPE := 11.0 # metres from the helicopter to the first player's hands
+const TAKEN_IN := 8.5 # and over the roof
 const TAIL := 2.6 # that hang down under each player
 const HOOKS := [[Vector3.ZERO], [Vector3(-0.95, 0, 0), Vector3(0.95, 0, 0)], [Vector3(-0.95, 0, 0.5), Vector3(0.95, 0, 0.5), Vector3(0, 0, -1.1)], [Vector3(-0.95, 0, -0.95), Vector3(0.95, 0, -0.95), Vector3(-0.95, 0, 0.95), Vector3(0.95, 0, 0.95)]] # where the ropes of one to four players hang, from the middle of the belly
 const LOWER := [0.0, 0.75, 0.35, 1.1] # metres that the players hang under each other, so everybody sees the others' faces
@@ -42,11 +45,13 @@ const STEPS := 40 # pieces of the rope
 const SWAY := 0.42 # share of the helicopter's turns that the rope feels, or the player would fly into the buildings
 const HANGS := [Vector3(0.04, -0.27, 0.33), Vector3(0.12, 0.1, 0.38)] # the player's eyes, seen from the upper hand on the rope: with long arms as the rope pulls, and then with the rope at the chest, or the player's own arms would hide the city
 const HIPS := Vector3(0, -0.68, 0.17)
+const FLAT := Vector3(1, 0, 1)
 const FEET := 1.7 # metres over the roof that the player's boots hang
 const EDGE := 1.8 # from where the player lands to the edge of the roof
-const BESIDE := EDGE + Arena.PARAPET_W + 1.6 # and to the middle of the helicopter, or the skids go through the parapet
+const BESIDE := EDGE + Arena.PARAPET_W + 1.95 # and to the middle of the helicopter, or the skids go through the parapet
 const DOOR := 1.35 # how high over the roof the floor of the cabin is: the soldier stands a little over the player
 const WIDE := 6.2 # the helicopter with the rotor, from the middle
+const RING := Vector2(38, 38) # how far from the middle of the tower the helicopter circles the tower: halfway to the towers next door
 const CELL := 18.0
 const HOLDS := 0.45 # seconds the key is held to skip the scene
 const NEARBY := 95.0 # metres from the grave: any further and nobody sees the grave any more
@@ -61,14 +66,17 @@ var arena: Node3D
 var me: CharacterBody3D
 var t := 0.0
 var stage := "" # of the player at this machine. "": not in the scene. "lies": in the grave. "hangs": on the rope. "waits": on the roof, without a gun. "looks": at the pistol. "over"
-var keys: Array[Array] = [] # the way of the helicopter: [when, where, whether the helicopter stands still there]
+var pilot := Pilot.new()
+var ways: Array[PackedVector3Array] = [] # the four parts of the way: to the grave, up to the roof, to the edge, and away
+var turns := 1.0 # 1: clockwise around the tower, so the soldier's door is on the side of the tower. -1: the other way
+var aloft := 0.0 # seconds in the air, which never jump
+var aim := Vector3.ZERO # where the searchlight points
 var near := {} # the buildings close to each cell, while the way is worked out
 var spot := Vector3.ZERO # where the player lands
 var out := Vector3.BACK # from there to the edge of the roof
 var middle := Vector3.ZERO # of the tower, on the street
 var look: Copter
 var lean := Vector3.ZERO
-var heading := PI
 var speed := Vector3.ZERO
 var was := Transform3D() # the helicopter a step ago
 var now := Transform3D()
@@ -215,70 +223,85 @@ func skip() -> void:
 
 # --- The way ---
 
-# Metres from the middle of the tower, and up from the street. flip: the same way on the other side.
-func there(x: float, y: float, z: float, flip: float) -> Vector3:
-	return middle + Vector3(x * flip, y, z)
-
-# In front of the tower lies the player's own block, wide open. Between any two blocks there is a street of 14 metres or more, and 37 around the tower (city.gd).
+# In front of the tower lies the player's own block, wide open. Between any two blocks there is a street of 14 metres or more, and 37 around the tower (city.gd), so
+# the helicopter can circle the tower without a tight turn: down on one side, over the grave, and up on the other side.
 func plans() -> void:
 	sorts_city()
-	for part: Callable in [comes, climbs, goes]:
-		var best := -INF
-		var ways: Array[Array] = []
-		for flip: float in [1.0, -1.0]:
-			for higher: float in [0.0, 12.0, 24.0, 36.0, 50.0]:
-				var one: Array[Array] = part.call(flip, higher)
-				var room := clear(one) - higher * 0.02
-				if room > best:
-					best = room
-					ways = one
-		keys.append_array(ways)
+	turns = -1.0 if out.x > 0.5 else 1.0 # the edge should come after more than half a circle, or the climb is too steep
+	ways.assign([best(comes), best(climbs), Pilot.curve([hover(), beside() + Vector3.UP * 7.5 + out * 1.2, beside() + Vector3.UP * 2.5 + out * 0.4, beside()], 3.0), best(goes)])
+	pilot.fly([[0.0, STOPS, ways[0], 34.0, 0.0], [LIFTS, ROOF - 0.2, ways[1], 0.0, 0.0], [OFF + 0.2, SIDE, ways[2], 0.0, 0.0], [LEAVES, GONE, ways[3], 0.0, Pilot.FASTEST]], [[ROOF - 0.9, LEAVES + 0.7, atan2(-out.cross(Vector3.UP).x, -out.cross(Vector3.UP).z)]], GONE) # the soldier's door is on the right. The other way round the soldier showed the player the back
 	near.clear()
+
+# The way with the most room, out of fifteen: lower or higher, nearer or further from the tower.
+func best(way: Callable) -> PackedVector3Array:
+	var most := -INF
+	var found := PackedVector3Array()
+	for higher: float in [0.0, 10.0, -10.0, 20.0, 34.0]:
+		for wider: float in [0.0, 5.0, -5.0]:
+			var one := Pilot.curve(way.call(higher, wider))
+			var room := minf(clear(one, way == climbs), 6.0) - absf(higher) * 0.03 - absf(wider) * 0.05
+			if room > most:
+				most = room
+				found = one
+	return found
 
 func over_grave() -> Vector3:
 	return middle + Vector3(0, 0.95 + ROPE - Copter.HOOK.y, -City.GRAVE - 0.2) + between_graves()
 
-# Out from behind the tower, down across the tower's lit windows right before the player's eyes, over the player's head and back.
-func comes(flip: float, higher: float) -> Array[Array]:
-	var grave := middle + Vector3(0, 0, -City.GRAVE)
-	return [[0.0, there(-72, 150 + higher, 104, flip)], [1.1, there(-42, 140 + higher, 64, flip)], [2.0, there(-38, 118 + higher * 0.8, 14, flip)], [2.8, there(-22, 92 + higher * 0.4, -28, flip)], [3.5, there(8, 74, -44, flip)], [4.2, there(34, 58, -54, flip)],
-		[5.0, there(26, 36, -82, flip)], [OVER, grave + Vector3(flip, 20, 0)], [6.3, grave + Vector3(-7 * flip, 18, -3)], [7.3, over_grave(), true]]
+# So high that a player on the rope can let go.
+func hover() -> Vector3:
+	return spot + Vector3.UP * (FEET + me.EYES - HANGS[1].y + TAKEN_IN - Copter.HOOK.y) + out * HANGS[1].z + out.cross(Vector3.UP) * -HANGS[1].x
 
-# Around the block beside the tower, then up along the tower and over the roof.
-func climbs(flip: float, higher: float) -> Array[Array]:
+# Right outside the parapet, with the soldier's door to the player.
+func beside() -> Vector3:
+	return spot + out * BESIDE + Vector3.UP * (DOOR - Copter.SILL)
+
+# A place on the circle around the tower. angle: in degrees from the side where the grave is, the way the helicopter goes round.
+func round_tower(angle: float, high: float, wider: float) -> Vector3:
+	var a := deg_to_rad(angle)
+	return middle + Vector3(sin(a) * turns * (RING.x + wider), high, -cos(a) * (RING.y + wider))
+
+# Out from behind the tower, down past the tower's lit windows before the player's eyes, and with the nose high to a stop over the grave.
+func comes(higher: float, wider: float) -> Array:
+	var x := -turns * (RING.x + wider)
 	var over := over_grave()
-	var hover: Vector3 = spot + Vector3.UP * (FEET + me.EYES - HANGS[1].y + ROPE - Copter.HOOK.y) + out * HANGS[1].z + out.cross(Vector3.UP) * -HANGS[1].x
-	var last := there(8, 131 + higher * 0.3, 43, flip)
-	return [[LIFTS, over, true], [9.9, over + Vector3(-1 * flip, 7, 2)], [11.2, there(-10, 32 + higher * 0.5, -82, flip)], [12.5, there(-35, 43 + higher, -56, flip)], [13.7, there(-67, 54 + higher, -40, flip)], [14.7, there(-93, 65 + higher, -35, flip)],
-		[15.5, there(-103, 73 + higher, -17, flip)], [16.4, there(-103, 82 + higher, 12, flip)], [17.2, there(-95, 91 + higher, 34, flip)], [18.1, there(-66, 101 + higher * 0.8, 42, flip)], [19.2, there(-30, 116 + higher * 0.5, 44, flip)], [20.3, last],
-		[21.9, hover + (last - hover) * Vector3(1, 0, 1) * 0.35 + Vector3.UP * 5], [ROOF, hover, true]]
+	return [middle + Vector3(x, 112 + higher * 0.6, 44), middle + Vector3(x, 101 + higher * 0.6, 12), middle + Vector3(x, 78 + higher * 0.5, -24), middle + Vector3(x * 0.8, 50 + higher * 0.3, -58),
+		over + Vector3(-turns * 15, 14, 9), over + Vector3(-turns * 4, 2.5, 1.5), over]
 
-# Behind the last street in sight.
-func goes(aside: float, higher: float) -> Array[Array]:
-	var hover: Vector3 = keys[-1][1]
-	var by_edge := out.cross(Vector3.UP) * aside
-	var side := spot + out * BESIDE + Vector3.UP * (DOOR - Copter.SILL)
-	var beside := func(away: float, across: float, up: float) -> Vector3:
-		return (middle + out * away + by_edge * across) * Vector3(1, 0, 1) + Vector3.UP * (side.y + up)
+# On around the tower, higher and higher, and along the edge of the roof to where the player lands.
+func climbs(higher: float, wider: float) -> Array:
+	var over := over_grave()
+	var ends := hover()
+	var last := rad_to_deg(atan2(out.x * turns, -out.z)) # where the edge is on the circle
+	last += 360.0 if last < 170 else 0.0
+	var way: Array = [over, over + Vector3(turns * 0.5, 6, 0.5), over + Vector3(turns * 10, 13, 4), middle + Vector3(turns * 30, 32 + higher * 0.4, -70)]
+	var from := 55.0
+	var many := maxi(roundi((last - 40 - from) / 28), 2)
+	for k in many + 1:
+		var u := k / float(many)
+		way.append(round_tower(lerpf(from, last - 40, u), lerpf(46, ends.y - middle.y + 1, u) + higher * sin(PI * u), wider))
+	var along_edge := out.cross(Vector3.UP) * turns # which way the helicopter comes along the edge
+	return way + [ends + out * 12 - along_edge * 17 + Vector3.UP * 4, ends + out * 4 - along_edge * 6 + Vector3.UP * 2.6, ends + Vector3.UP * 0.6, ends]
+
+# Off the wall to the side, along the edge, and between the towers into the distance.
+func goes(higher: float, wider: float) -> Array:
+	var side := beside()
+	var nose := out.cross(Vector3.UP)
 	var far := (side - middle).dot(out)
-	var aside_by := (side - middle).dot(by_edge)
-	return [[OFF, hover, true], [26.9, side + Vector3.UP * 8 + out * 1.5], [SIDE, side, true], [LEAVES, side, true], [33.0, side + out * 9 + Vector3.UP * 5 + by_edge * 3], [34.2, beside.call(maxf(far + 24, 46), lerpf(aside_by, 38, 0.6), 13 + higher * 0.6)],
-		[35.6, beside.call(80, 38, 9 + higher)], [36.7, beside.call(102, 52, 6 + higher)], [37.9, beside.call(105, 88, 4 + higher)], [39.0, beside.call(128, 103, 3 + higher)], [40.6, beside.call(190, 103, 4 + higher)], [GONE, beside.call(300, 103, 8 + higher)]]
+	var street := func(away: float, across: float, up: float) -> Vector3: return Vector3(middle.x, side.y, middle.z) + out * away + nose * across + Vector3.UP * up
+	return [side, side + Vector3.UP * 1.6 + out * 0.8, side + Vector3.UP * 4 + out * 5 + nose * 6, side + Vector3.UP * 7 + out * 15 + nose * 20, street.call(maxf(far + 30, 56), 35, 6 + higher * 0.5), street.call(98, 38 + wider, 1 + higher),
+		street.call(160, 45 - wider, 4 + higher), street.call(225, 33 + wider, 14 + higher), street.call(300, 38, 26 + higher)]
 
 # How much room the helicopter has on that way, and the players under the helicopter, at the narrowest place. Less than 0 in a wall.
-func clear(way: Array[Array]) -> float:
-	var least := 9.0
-	var from: float = way[0][0]
-	var until: float = way[-1][0]
-	for i in int((until - from) * 5) + 1:
-		var when := from + i * 0.2
-		var at := along(way, when)
-		var hangs := when > LIFTS + 1 and when < ROOF
+func clear(way: PackedVector3Array, hangs := false) -> float:
+	var least := 12.0
+	for i in range(0, way.size(), 3):
+		var at := way[i]
 		for b: Array in near.get(Vector2i(floori(at.x / CELL), floori(at.z / CELL)), []):
 			var half: Vector3 = b[0] / 2
 			var off: Vector3 = (at - b[1]).rotated(Vector3.UP, -b[2]).abs() - half
 			var far := Vector2(maxf(off.x, 0), maxf(off.z, 0)).length()
-			if off.y < 3:
+			if off.y < 3.5:
 				least = minf(least, far - WIDE)
 			if hangs and off.y < 18: # with some friends further down on the rope
 				least = minf(least, far - 5.5)
@@ -291,29 +314,10 @@ func sorts_city() -> void:
 		var at: Vector3 = b[1]
 		if (Vector2(at.x, at.z) - Vector2(middle.x, middle.z)).length() > 370 or at.y + b[0].y / 2 < City.STREET + 40:
 			continue
-		var reach: float = maxf(b[0].x, b[0].z) / 2 * (1.0 if b[2] == 0 else 1.2) + 14
+		var reach: float = maxf(b[0].x, b[0].z) / 2 * (1.0 if b[2] == 0 else 1.2) + 20
 		for x in range(floori((at.x - reach) / CELL), floori((at.x + reach) / CELL) + 1):
 			for z in range(floori((at.z - reach) / CELL), floori((at.z + reach) / CELL) + 1):
 				near.get_or_add(Vector2i(x, z), []).append(b)
-
-# Where a way is at that moment: a smooth line through all the places.
-static func along(way: Array[Array], when: float) -> Vector3:
-	if when <= way[0][0]:
-		return way[0][1]
-	for i in range(1, way.size()):
-		if when <= way[i][0]:
-			var long: float = way[i][0] - way[i - 1][0]
-			var a: Vector3 = way[i - 1][1]
-			var b: Vector3 = way[i][1]
-			return a.bezier_interpolate(a + slope(way, i - 1) * long / 3, b - slope(way, i) * long / 3, b, (when - way[i - 1][0]) / long)
-	return way[-1][1]
-
-static func slope(way: Array[Array], i: int) -> Vector3:
-	if way[i].size() > 2:
-		return Vector3.ZERO
-	var a: Array = way[maxi(i - 1, 0)]
-	var b: Array = way[mini(i + 1, way.size() - 1)]
-	return (b[1] - a[1]) / (b[0] - a[0])
 
 # A place to land right behind the edge, with room around the place and nothing but air behind the edge.
 func finds_spot() -> void:
@@ -336,8 +340,12 @@ func finds_spot() -> void:
 				for y in range(-3, 4):
 					good += float(map.get(at - d + Vector2i(x, y), " ") == ".") * 0.2
 			var away := Vector3(d.x, 0, d.y)
-			var lands: Vector3 = arena.cell_center(at.x - d.x, at.y - d.y) * Vector3(1, 0, 1) + Vector3.UP * ground
-			if absf(arena.builder.post_by(lands + away * 3 + Vector3.UP, away)) < 2.5: # a lamp post would stand before the open door
+			var lands: Vector3 = arena.cell_center(at.x, at.y) * Vector3(1, 0, 1) + away * (Arena.CELL / 2 - EDGE) + Vector3.UP * ground
+			if range(-6, 7).any(func(j: int) -> bool: return range(1, 4).any(func(k: int) -> bool: return map.get(at + d * k + aside * j, " ") != " ")): # the tail is nine metres long
+				good -= 30
+			if d == Vector2i.UP: # a whole circle around the tower, and that is fast
+				good -= 3
+			if absf(arena.builder.post_by(lands + away * (EDGE + 0.3) + Vector3.UP, away)) < 2.5: # a lamp post would stand before the open door
 				good -= 4
 			good -= (lands - from).length() * 0.02
 			if good > best:
@@ -393,38 +401,31 @@ func holds_key(delta: float) -> void:
 	if held > HOLDS:
 		skip()
 
-# Where the helicopter is, and how the helicopter leans into each turn.
+# Where the helicopter is, how the helicopter leans, and where the searchlight points.
 func steer(delta: float) -> void:
 	was = now
-	var h := 0.12
-	var at := along(keys, t)
-	speed = (along(keys, t + h) - along(keys, t - h)) / (2 * h)
-	var push := (along(keys, t + h) + along(keys, t - h) - at * 2) / (h * h)
-	lean = lean.lerp(push.limit_length(17), 1 - exp(-delta * 5))
+	aloft += delta
+	speed = pilot.speed(t)
+	lean = pilot.push(t)
 	var flat := Vector2(speed.x, speed.z).length()
-	var want := heading
-	if t > OFF + 0.1 and t < LEAVES + 0.4: # the right side to the player
-		want = atan2(-out.z, out.x)
-	elif flat > 4:
-		want = atan2(-speed.x, -speed.z)
-	heading = lerp_angle(heading, want, 1 - exp(-delta * (3.4 if t < LEAVES else 2.2))) if delta > 0 else want
-	var up := (Vector3.UP * 11 + lean * Vector3(1, 0.2, 1)).normalized()
-	var ahead := Vector3.FORWARD.rotated(Vector3.UP, heading)
-	var x := ahead.cross(up).normalized()
-	var turn := Basis(x, up, x.cross(up)) * Basis(Vector3.RIGHT, -0.2 * smoothstep(5, 35, flat))
-	var floats := Vector3(sin(t * 1.3), sin(t * 1.9 + 1) * 0.7, sin(t * 1.1 + 2)) * 0.16
-	now = Transform3D(turn, at + floats * smoothstep(12, 2, flat))
+	now = pilot.stands(t, aloft, lerpf(1.0, 0.35, smoothstep(OFF, SIDE, t) * (1 - smoothstep(LEAVES, LEAVES + 1, t))) * smoothstep(16, 4, flat))
 	if delta <= 0:
 		was = now
 	look.turn_blades(delta)
 	transform = now
-	var to: Vector3 = grave_at() if t > OVER - 1.6 and t < LIFTS + 2 else at + speed.normalized() * 40 + Vector3.DOWN * 14
-	if t < OVER - 1.6 or t > LEAVES: # over the streets, from side to side
-		to = at + speed.normalized() * 26 + Vector3.DOWN * 34 + speed.normalized().cross(Vector3.UP) * 26 * sin(t * 2.6)
-	if t > ROOF - 1.5 and t < OFF + 0.6:
+	var at := now.origin
+	var ahead := -now.basis.z * FLAT
+	var to: Vector3 = at + ahead * 30 + Vector3.DOWN * 34 + ahead.cross(Vector3.UP) * 11 * sin(t * 0.8) # over the streets, slowly from side to side
+	if t > OVER - 3.4 and t < LIFTS + 1.5:
+		to = grave_at()
+	elif t > ROOF - 3.0 and t < OFF + 2.0:
 		to = spot
-	look.beam.visible = t < OFF + 0.6 or t > LEAVES + 1.2
-	look.beam.look_at(to, Vector3.UP if absf((to - look.beam.global_position).normalized().y) < 0.98 else Vector3.BACK)
+	elif t > LIFTS and t < ROOF: # along the walls of the tower
+		to = at + ahead * 34 + Vector3.DOWN * 16 + (middle - at) * FLAT * 0.3
+	aim = aim.lerp(to, 1 - exp(-delta * 3.2)) if delta > 0 and aim else to # a place in the city: measured from the helicopter the light fell behind, and pointed past the grave
+	var ray: Vector3 = (aim - look.beam.global_position).normalized()
+	look.beam.look_at(look.beam.global_position + ray, Vector3.UP if absf(ray.y) < 0.98 else Vector3.BACK)
+	look.shines = move_toward(look.shines, float(t < OFF + 1.4 or t > LEAVES + 1.2), delta * 1.6)
 	pose_soldier()
 
 func grave_at() -> Vector3:
@@ -532,7 +533,7 @@ func hold(i: int, u: float) -> Vector3:
 # The same once the helicopter has pulled the player up. Before the roof all ropes get equally long, so everybody hangs right over the roof, and nobody in the roof.
 func hanging(i: int, u: float) -> Vector3:
 	var long: float = ROPE + (LOWER[mini(i, 3)] if order.size() > 1 else 0.0) - (STOOD if rests else 0.0)
-	var at := hook(i, u) + down(u) * lerpf(long, ROPE, smoothstep(ROOF - 5, ROOF - 2.2, t))
+	var at := hook(i, u) + down(u) * lerpf(long, TAKEN_IN, smoothstep(ROOF - 5, ROOF - 2.2, t))
 	if order.size() > 1: # over the player's own place: two players who came down at the same place pushed each other 5 m apart
 		var over := lands_at(i)
 		at = at.lerp(Vector3(over.x, at.y, over.z), smoothstep(ROOF - 3, ROOF - 0.3, t))
@@ -689,7 +690,7 @@ func turns_eyes(delta: float) -> void:
 		fast = 2.6
 	elif t < LIFTS + 2.6:
 		to = eyes + Vector3(0, 1.0, 9)
-	elif t < 18.5: # past the walls, with the street far below
+	elif t < ROOF - 5.0: # past the walls, with the street far below
 		to = eyes + (speed * Vector3(1, 0, 1)).normalized() * 20 + Vector3.DOWN * 6
 	elif t < ROOF - 1.0: # the tower
 		to = Vector3(middle.x, spot.y - 6, middle.z)
@@ -940,7 +941,7 @@ func sounds() -> void:
 		me.shake = maxf(me.shake, 1.0)
 		me.neck.speed += Vector3(1.6, 0, 0.8)
 	for i in 4: # walls that rush past
-		if stage == "hangs" and once("past%d" % i, [13.6, 15.2, 16.6, 19.0][i]):
+		if stage == "hangs" and once("past%d" % i, [14.0, 16.2, 18.4, 20.6][i]):
 			arena.play("window_skim", eyes + Vector3(speed.z, 0, -speed.x).normalized() * 4 * (1 if i % 2 else -1), 0.85 + i * 0.05, 2)
 	if once("salute", SALUTES):
 		arena.play("sleeve", look.soldier.global_position, 1.0, 4)

@@ -5,13 +5,15 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Belts := preload("res://game/belts.gd")
-const Gunship := preload("res://game/gunship.gd")
+const Beam := preload("res://game/beam.gd")
 const SILL := -1.0 # how high the floor of the cabin is
 const HOOK := Vector3(0, -1.3, -0.1) # where the rope hangs, under the belly
 const STANDS := Vector3(1.04, SILL, 0.05) # the soldier's boots, right on the edge
+const POLE := Vector3(1.13, 0, -0.56) # which the soldier's left hand holds on to
 const TALL := 1.03 # with more the helmet is in the roof of the cabin
 const BLADE := 5.6
-const LONG := 61.2 # metres, the shaft of light
+const LONG := 70.0 # metres, the shaft of light
+const OPENS := 9.0 # degrees from the middle of the light to the edge
 
 var rotor: Node3D
 var tail: Node3D
@@ -19,7 +21,10 @@ var beam := SpotLight3D.new() # the searchlight under the nose
 var cabin := OmniLight3D.new()
 var work := OmniLight3D.new() # always on the side of the helicopter that the player sees, or the helicopter is only a white dot in front of the towers
 var lamp: MeshInstance3D # of the searchlight
-var ray: MeshInstance3D # what everybody sees of the searchlight from far away
+var ray: Beam # what everybody sees of the searchlight in the air
+var glare := MeshInstance3D.new() # and of the lamp, when the lamp points at the player
+var shines := 1.0 # 0-1: how bright the searchlight is
+static var spot: ImageTexture # what the searchlight throws on a wall
 var soldier := Node3D.new()
 var chest := Node3D.new()
 var head := Node3D.new()
@@ -41,15 +46,41 @@ func _init() -> void:
 	lamp = Arena.mesh_box(Vector3(0.5, 0.36, 0.36), Arena.glow(Color("e8f4ff"), 9), Vector3(0, -1.24, -3.0))
 	add_child(lamp)
 	for light: Light3D in [beam, cabin, work]:
-		light.add_to_group("bare") # no shadows: the light is there for half a minute
+		light.add_to_group("bare") # arena.gd gives none of the three a shadow: the lights are there for less than a minute
+	if not spot:
+		spot = Beam.picture()
 	beam.position = Vector3(0, -1.25, -3.2)
-	beam.spot_range = 60
-	beam.spot_angle = 15
-	beam.spot_attenuation = 0.35
+	beam.spot_range = LONG
+	beam.spot_angle = OPENS
+	beam.spot_angle_attenuation = 0.5
+	beam.spot_attenuation = 0.4
 	beam.light_color = Color("d8ecff")
-	beam.light_energy = 14
-	beam.light_volumetric_fog_energy = 5
+	beam.light_volumetric_fog_energy = 1.0
+	beam.light_projector = spot
+	beam.shadow_enabled = true # the one light with a shadow here: everybody at the grave throws a long one
+	beam.shadow_bias = 0.06
 	add_child(beam)
+	var round_ := GradientTexture2D.new()
+	round_.gradient = Gradient.new()
+	round_.gradient.set_color(0, Color.WHITE)
+	round_.gradient.set_color(1, Color.BLACK)
+	round_.gradient.add_point(0.12, Color(0.55, 0.55, 0.55))
+	round_.gradient.add_point(0.45, Color(0.07, 0.07, 0.07))
+	round_.fill = GradientTexture2D.FILL_RADIAL
+	round_.fill_from = Vector2(0.5, 0.5)
+	round_.fill_to = Vector2(1.0, 0.5)
+	var bright := StandardMaterial3D.new()
+	bright.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bright.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bright.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bright.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	bright.billboard_keep_scale = true
+	bright.disable_fog = true
+	bright.albedo_texture = round_
+	glare.mesh = QuadMesh.new()
+	glare.material_override = bright
+	glare.position = Vector3(0, 0, -0.4)
+	beam.add_child(glare)
 	cabin.position = Vector3(0.2, 0.7, 0.0)
 	cabin.omni_range = 5.5
 	cabin.light_color = Color("ff9a50")
@@ -57,7 +88,7 @@ func _init() -> void:
 	add_child(cabin)
 	work.light_color = Color("d4e2ff") # cold, so the soldier stands out from the orange cabin
 	add_child(work)
-	ray = shaft()
+	ray = Beam.new(LONG, 0.24, OPENS)
 	beam.add_child(ray)
 	dress_soldier()
 	for m: Node in find_children("*", "GeometryInstance3D", true, false):
@@ -74,20 +105,19 @@ func shine(seconds: float, eyes: Vector3) -> void:
 	for i in blinks.size():
 		blinks[i].visible = fmod(seconds + i * 0.27, 1.1) < 0.55
 		blinks[i].scale = Vector3.ONE * maxf(1, far * 0.035)
-	lamp.scale = Vector3.ONE * maxf(1, far * 0.032)
-	ray.scale = Vector3(maxf(1, far * 0.012), maxf(1, far * 0.012), 1)
-	lamp.visible = beam.visible
+	lamp.scale = Vector3.ONE * maxf(1, far * 0.012)
+	lamp.visible = shines > 0.05
+	beam.visible = shines > 0.01
+	beam.light_energy = 24 * shines
+	ray.shines(shines * 0.9)
+	var at_you := maxf(-beam.global_basis.z.dot(beam.global_position.direction_to(eyes)), 0)
+	glare.scale = Vector3.ONE * far * (0.05 + 0.3 * pow(at_you, 8)) * shines
+	glare.material_override.albedo_color = Color("dcecff") * (0.35 + 1.2 * pow(at_you, 8)) * shines
 	var way := (global_transform.affine_inverse() * eyes).normalized()
 	var away := smoothstep(9, 40, far)
 	work.position = way * lerpf(3.2, 9.0, away) + Vector3.UP * 0.9
 	work.omni_range = lerpf(7, 22, away)
 	work.light_energy = lerpf(6, 60, away)
-	# Inside the shaft of light there is no shaft to be seen, only a white screen.
-	var off := beam.global_transform.affine_inverse() * eyes
-	var within := Vector2(off.x, off.y).length() / (1.5 - minf(off.z, 0) * 0.1)
-	var inside := off.z < 2 and off.z > -LONG - 4
-	ray.material_override.albedo_color = Color("cfe6ff") * Color(1, 1, 1, smoothstep(0.95, 2.2, within) if inside else 1.0)
-	ray.visible = within > 0.95 or not inside
 
 # --- The helicopter ---
 
@@ -137,6 +167,7 @@ static func hull() -> Node3D:
 	put.call(Vector3(0.6, 0.34, 0.4), Vector3(-0.6, SILL + 0.18, 0.6), Arena.matte(Color("5a5238")))
 	put.call(Vector3(0.5, 0.3, 0.42), Vector3(-0.75, SILL + 0.15, -0.6), Arena.matte(Color("4a4630")))
 	put.call(Vector3(0.1, 0.04, 1.8), Vector3(0.25, 1.05, -0.1), red)
+	put.call(Vector3(0.05, 2.1, 0.05), POLE + Vector3.UP * (SILL + 1.05), steel)
 	# The nose, with two pilots under glass.
 	put.call(Vector3(2.3, 1.0, 0.9), Vector3(0, -0.6, -2.1))
 	put.call(Vector3(2.0, 0.9, 0.7), Vector3(0, -0.65, -2.8))
@@ -198,30 +229,6 @@ static func back_blades() -> Node3D:
 	all.add_child(Arena.mesh_box(Vector3(0.05, 0.18, 2.3), Arena.matte(Color("34393a"))))
 	all.add_child(Arena.mesh_box(Vector3(0.14, 0.24, 0.24), Arena.matte(Color("7b8380"))))
 	return whole(all)
-
-# A shaft of light in steps, weaker the further from the lamp.
-static func shaft() -> MeshInstance3D:
-	var points := PackedVector3Array()
-	var colors := PackedColorArray()
-	for i in 8:
-		var a := i * TAU / 8
-		var b := (i + 1) * TAU / 8
-		for k in 6:
-			var near := k * k * 1.7
-			var far := (k + 1) * (k + 1) * 1.7
-			var ring := func(turn: float, at: float) -> Vector3: return Vector3(cos(turn), sin(turn), 0) * (0.25 + at * 0.1) - Vector3(0, 0, at)
-			var bright := [Color(1, 1, 1, 0.4 * pow(1 - near / LONG, 2)), Color(1, 1, 1, 0.4 * pow(1 - far / LONG, 2))]
-			points.append_array([ring.call(a, near), ring.call(b, near), ring.call(b, far), ring.call(a, near), ring.call(b, far), ring.call(a, far)])
-			colors.append_array([bright[0], bright[0], bright[1], bright[0], bright[1], bright[1]])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var m := MeshInstance3D.new()
-	m.mesh = ArrayMesh.new()
-	m.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	m.material_override = Gunship.light_look()
-	return m
 
 # --- The soldier ---
 
@@ -286,9 +293,16 @@ func pose(seconds: float, throws: float, salutes: float, eyes: Vector3) -> void:
 	chest.rotation = Vector3(0.1 - 0.12 * salutes, 0, sway)
 	var to := chest.global_transform.affine_inverse() * eyes - head.position
 	head.rotation = Vector3(clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.7, 0.4), clampf(atan2(-to.x, -to.z), -0.9, 0.9), 0)
-	# The left hand holds on to the rail over the door.
-	arms[1][0].rotation = Vector3(-2.75 + sway, 0, 0.45)
-	arms[1][1].rotation = Vector3(-0.35, 0, 0)
+	# The left hand holds on to the pole beside the soldier, at the height of the chest. Up at the rail over the door the arm went through the helmet (the user).
+	var way: Vector3 = chest.global_transform.affine_inverse() * (global_transform * (POLE + Vector3.UP * (SILL + 1.28))) - arms[1][0].position
+	var far := clampf(way.length(), 0.1, 0.62)
+	way = way.normalized()
+	var bend := Vector3(-0.2, -1, 0.5)
+	bend = (bend - way * bend.dot(way)).normalized()
+	var share := clampf((0.29 * 0.29 + far * far - 0.33 * 0.33) / (2 * 0.29 * far), -1, 1)
+	var first := way * share + bend * sqrt(1 - share * share)
+	arms[1][0].quaternion = Quaternion(Vector3.DOWN, first)
+	arms[1][1].quaternion = arms[1][0].quaternion.inverse() * Quaternion(Vector3.DOWN, (way * far - first * 0.29).normalized())
 	var rest := [Vector3(-0.35, 0, 0.12), Vector3(-0.7, 0, 0)]
 	if throws >= 0: # back, and underarm out of the door
 		var back := smoothstep(0, 0.4, throws) * (1 - smoothstep(0.4, 0.6, throws))
