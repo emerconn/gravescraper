@@ -12,6 +12,8 @@ const SEEDS := [11, 12, 13]
 const SEAMS := ["left_alive", "nobody_left", "raised_falling", "chant_cut_short", "ritual", "one_knee", "cut_soldier", "soldier_below", "summoner_below", "not_coming_down"]
 const HELD := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "lean_left", "lean_right"]
 const TAPS := ["dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
+const Trials := preload("res://game/trials.gd")
+const Settings := preload("res://game/settings.gd")
 const FINE := ["axe", "graft", "club", "staff", "haul", "throat"] # what may still have your hand afterwards
 
 var a: Node3D
@@ -35,6 +37,8 @@ var volts := {} # who's in the current of a generator, and since when
 
 func _initialize() -> void:
 	var args := Array(OS.get_cmdline_user_args())
+	Trials.file = "user://trials_of_chaos.cfg"
+	Settings.path = "user://settings_of_chaos.cfg" # other suites read the player's settings at the same time
 	match args[0]:
 		"chaos":
 			for which: int in SEEDS if args.size() < 3 else [int(args[1])]:
@@ -132,11 +136,13 @@ func steps(n: int) -> void:
 		await step()
 
 func separate_game() -> void:
+	Trials.now = -1
 	a = load("res://game/arena.tscn").instantiate()
 	a.need_mouse = false
 	a.tower_seed = r.randi_range(1, 99999)
 	a.Gore.at_once = r.randf() < 0.3
 	root.add_child(a)
+	current_scene = a # so the game can start over alone
 	a.playing = true # or your mouse doesn't turn you
 	await steps(4)
 	p = a.player
@@ -156,6 +162,7 @@ func chaos(which: int, minutes: int) -> void:
 	r.seed = which
 	seed(which)
 	await separate_game()
+	await begins()
 	dress_up()
 	var first: int = [1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 12, 13, 15, 17, 20, 25, 30, 42][r.randi() % 19]
 	order("floor %d" % first)
@@ -218,7 +225,7 @@ func mayhem(n: int) -> void:
 			something()
 		if clock >= until:
 			until = clock + r.randi_range(15, 120)
-			intent = pick(["fight", "fight", "fight", "fight", "wander", "wander", "edge", "box", "shop", "grab", "grab", "shove", "still", "spin", "stairs"])
+			intent = pick(["fight", "fight", "fight", "fight", "wander", "wander", "edge", "box", "shop", "grab", "grab", "shove", "still", "spin", "stairs", "holes"])
 		acts(i)
 
 func turn_to(at: Vector3) -> void:
@@ -278,6 +285,18 @@ func acts(i: int) -> void:
 				turn_to(e.position + Vector3.UP * 1.2)
 			if k < 0.08:
 				press(pick(["melee", "melee", "forward", "dodge"]), r.randi_range(2, 20))
+		"holes": # shoots at one place of a wall until the wall gives way
+			if i % 40 == 0:
+				p.rotation.y += r.randf_range(-0.5, 0.5)
+				p.camera.rotation.x = r.randf_range(-0.2, 0.9)
+			press("shoot", 3)
+		"bench": # looks along the board of the gunsmith and takes what the crosshair meets
+			if a.shop and a.shop.kind == "bench":
+				turn_to(a.shop.global_position + Vector3(r.randf_range(-0.8, 0.8), r.randf_range(0.9, 2.1), 0).rotated(Vector3.UP, a.shop.global_rotation.y))
+			if k < 0.08:
+				press("use", 2)
+			elif k < 0.085:
+				press(pick(["jump", "slot1", "slot2", "melee", "dodge"]), 2)
 		"spin":
 			p.rotation.y += r.randf_range(-0.2, 0.3)
 			p.camera.rotation.x = clampf(p.camera.rotation.x + r.randf_range(-0.2, 0.2), -1.5, 1.5)
@@ -292,7 +311,9 @@ func acts(i: int) -> void:
 # --- What's set off ---
 
 func something() -> void:
-	var F = a.Floors
+	if r.randf() < 0.3:
+		something_new()
+		return
 	var k := r.randf()
 	if k < 0.12: order(pick(["tide", "feint", "runners", "crawlers", "brute", "bell", "last", "above"]))
 	elif k < 0.2: order(pick(["carry bomb", "carry ammo", "carry axe", "drop nuke", "drop nuke", "drop ammo", "drop axe"]))
@@ -344,6 +365,187 @@ func something() -> void:
 	elif k < 0.97: order(pick(["health 100", "money", "pap", "ammo", "god"]))
 	else: order(pick(["edge", "drop nuke", "throw", "above"]))
 
+# --- What came to the game in the night to 2026-12-29 ---
+
+func something_new() -> void:
+	match pick(["breaks", "breaks", "breaks", "breaks", "breaks", "breaks", "lightning", "lightning", "weather", "weather", "setting", "setting", "setting", "part", "part", "part", "board", "arrive", "page", "report", "odds"]):
+		"breaks":
+			for n in r.randi_range(1, 4):
+				breaks()
+		"lightning": order(pick(["bolt climber", "bolt climber", "bolt near", "bolt sky", "bolt", "bolt glow"]))
+		"weather": order("sky " + pick(a.City.WEATHER.keys() + ["star"]))
+		"setting": sets()
+		"part": parts()
+		"board": # the gunsmith only stands there once the floor is cleared
+			if a.next:
+				order("go gunsmith")
+				intent = "bench"
+				until = clock + 400
+		"arrive":
+			if r.randf() < 0.35 and p.holds.now().is_empty():
+				order("arrive")
+				if a.arrival:
+					press(pick(["jump", "use", "back"]), r.randi_range(20, 60))
+		"page": opens_page()
+		"report":
+			if r.randf() < 0.3:
+				order("report")
+		"odds": order(pick(["see", "fps", "raise", "calm", "topple", "ride", "go grave", "go door", "go window", "go wall", "go edge", "go stairs", "go target", "go walkway", "go narrow"]))
+
+# A shot, a fist, a bullet storm or an explosion meets a wall, a crate, a doorway or a window, on this floor or on the next one.
+func breaks() -> void:
+	var up: bool = a.next != null and a.is_up() and r.randf() < 0.5
+	var map: Dictionary = a.upper.map if up else a.map
+	var shell: Node3D = a.upper.shell if up else a.shell
+	var ground: float = a.floor_y(maxi(a.wave, 1) + int(up))
+	var all: Array = map.keys().filter(func(c: Vector2i) -> bool: return map[c] in ["#", "c", "D"]).map(func(c: Vector2i) -> Vector3: return a.cell_center(c.x, c.y))
+	for pane: Dictionary in shell.panes if shell else []:
+		all.append(pane.at)
+	if not all:
+		return
+	var at := Vector3.INF
+	for k in 4: # one near the player rather than any
+		var one: Vector3 = pick(all)
+		if (one - p.position).length() < (at - p.position).length():
+			at = one
+	at = at * Vector3(1, 0, 1) + Vector3(r.randf_range(-1, 1), ground + r.randf_range(0.1, 4.2), r.randf_range(-1, 1))
+	var way := Vector3(r.randf_range(-1, 1), r.randf_range(-0.2, 0.2), r.randf_range(-1, 1)).normalized()
+	var how: String = pick(["boom", "shot", "bullets", "bullets", "pierce", "burns"])
+	note("%s at %s%s" % [how, (at - a.level.position).snapped(Vector3.ONE * 0.1), " upstairs" if up else ""])
+	match how:
+		"boom": a.explode(at, r.randf_range(1.5, 6))
+		"shot": a.holes.shot(at, r.randf_range(0.3, 1.4), way)
+		"bullets":
+			for k in 40:
+				a.holes.bullet(at + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(-0.8, 0.8), r.randf_range(-0.5, 0.5)), r.randf_range(0.2, 3), way)
+		"pierce":
+			a.pierce(at - way * 3, at + way * 3)
+			a.burst_through(at, at + Vector3.UP * 4)
+		"burns": a.blaze.heat(at, r.randf_range(0.5, 6))
+
+# The player changes a setting in the middle of everything.
+func sets() -> void:
+	var may: Array = Settings.ALL.keys().filter(func(s: String) -> bool: return s not in ["limit", "rhythm", "full", "screen", "size"]) # a limit makes the test slow
+	var what: String = pick(may)
+	if r.randf() < 0.2:
+		var name: String = pick(Settings.PACKAGES.keys())
+		note("all graphics " + name)
+		a.hud.settings.take_package(name)
+		return
+	var of: Variant = Settings.ALL[what][2]
+	var to: Variant = r.randf_range(of.x, of.y) if of is Vector3 else pick(of)
+	note("%s %s" % [what, to])
+	a.hud.settings.change(what, to)
+
+# Attachments on the gun in the player's hands, and off again.
+func parts() -> void:
+	var id: String = p.weapon().id
+	var some: Array = a.Guns.Extras.Sets.of(id).map(func(part: String) -> String: return part.trim_prefix(id + "_"))
+	some += a.Guns.FITS.keys().filter(func(fit: String) -> bool: return a.Guns.FITS[fit].gun == id)
+	if some and r.randf() < 0.75:
+		order("give " + pick(some))
+	elif not p.weapon().has("away"):
+		note("all parts off")
+		p.loadout.refit("", {})
+		p.loadout.equip(p.slot)
+
+# Into the grave, to another page of the menu, a setting there, and out again.
+func opens_page() -> void:
+	note("a page of the menu")
+	a.need_mouse = true
+	a.playing = false
+	create_timer(0.25).timeout.connect(func() -> void:
+		if is_instance_valid(a) and a.hud.grave and not a.playing:
+			a.hud.grave.pages.opens(pick(a.hud.grave.pages.names))
+			sets())
+	create_timer(r.randf_range(0.3, 1.6)).timeout.connect(func() -> void:
+		if is_instance_valid(a):
+			a.playing = true
+			a.need_mouse = false)
+
+# A run begins as the player's runs do: friends gather in the cemetery, the helicopter comes, or the player tries something new.
+func begins() -> void:
+	var how := r.randf()
+	if how < 0.15:
+		await gathers()
+	elif how < 0.3:
+		order("arrive")
+		await steps(r.randi_range(2, 60 * 34))
+	elif how < 0.4:
+		await tries()
+	else:
+		return
+	for i in 60 * 40: # the first floor begins at some time
+		if a.wave > 0 or a.over:
+			break
+		if i == 60 * 5 and a.arrival:
+			press("jump", 60)
+		await step()
+		for k: String in keys.keys():
+			if clock >= keys[k]:
+				Input.action_release(k)
+				keys.erase(k)
+	if a.wave == 0 and not a.over:
+		wrong("the run never begins", "arrival %s, playing %s, timer %.1f" % [[a.arrival.stage, a.arrival.t] if a.arrival else null, a.playing, a.timer])
+
+func gathers() -> void:
+	order("lobby %d" % r.randi_range(1, 3))
+	var lobby = a.hud.grave.lobby
+	for i in 60 * r.randi_range(1, 25):
+		await step()
+		if not is_instance_valid(lobby) or a.wave > 0 or a.arrival:
+			return
+		if i % 25 == 0:
+			var what: String = pick(["stands", "stands", "throws", "shovels", "digs", "pulls", "holds", "sets", "looks", "page"])
+			note(what)
+			match what:
+				"stands": lobby.stands(r.randf() < 0.8)
+				"throws", "shovels":
+					if lobby.body.up > 0.7 and lobby.body.act == lobby.Sitter.IDLE and not lobby.is_buried():
+						lobby.does(lobby.Sitter.THROWS if what == "throws" else lobby.Sitter.SHOVELS)
+				"digs":
+					if lobby.is_buried():
+						lobby.digs()
+				"pulls": lobby.pulls()
+				"holds": lobby.holding = r.randf() < 0.5
+				"sets": sets()
+				"looks": lobby.body.yaw = r.randf_range(-PI, PI)
+				"page": a.hud.grave.pages.opens(pick(a.hud.grave.pages.names))
+	for i in 60 * 40: # the player rings, and holds the cord until the climb begins
+		if not is_instance_valid(lobby) or a.wave > 0 or a.arrival or lobby.wakes >= 0:
+			return
+		if i % 60 == 0 and not lobby.is_ready:
+			lobby.pulls()
+		lobby.holding = true
+		await step()
+	wrong("the lobby never ends", "ready %s, together %.1f, held %.1f, friends %s" % [lobby.is_ready, lobby.together, lobby.held, lobby.sleepers()])
+
+# One of the things to try, in a whole new game, as the click on the list starts the thing.
+func tries() -> void:
+	var may: Array = range(Trials.ALL.size()).filter(func(i: int) -> bool: return Trials.ALL[i][3] not in ["", "friend"] and "lobby" not in Trials.ALL[i][3])
+	var i: int = pick(may)
+	note("try " + Trials.ALL[i][2])
+	a.hud.trials.starts(i)
+	await starts_over()
+	for k in 60 * 40:
+		if a.loaded and not a.hud.console.todo:
+			return
+		await step()
+	wrong("the thing to try never begins", Trials.ALL[i][2])
+
+# The game builds the next game alone, as after a death.
+func starts_over() -> void:
+	var was = a
+	for i in 60:
+		await physics_frame
+		if current_scene and current_scene != was:
+			break
+	a = current_scene
+	a.need_mouse = false
+	a.playing = true
+	p = a.player
+	await steps(4)
+
 # Into your grave for a moment, and out again.
 func pauses() -> void:
 	a.need_mouse = true
@@ -361,12 +563,20 @@ func dies() -> void:
 	await steps(r.randi_range(5, 300))
 	if not a.over:
 		wrong("dead and then not")
+	if r.randf() < 0.4: # one click, and the game builds another tower alone
+		a.start_over()
+		await starts_over()
+		left_behind("after starting over")
+		if Trials.now >= 0:
+			return
 	a.free()
 	await steps(2)
 	left_behind("after dying")
 	await separate_game()
+	await begins()
 	dress_up()
-	order("floor %d" % r.randi_range(1, 16))
+	if r.randf() < 0.8 or a.wave == 0 and not a.arrival:
+		order("floor %d" % r.randi_range(1, 16))
 	next_order = clock + 60
 
 func left_behind(when: String) -> void:
