@@ -1,4 +1,4 @@
-# A tour through whole floors as a player sees the floors: a fight at three places, then the cleared floor with the coffins, the stands and the stairs, and at every place a look all round.
+# A tour through whole floors as a player sees the floors: a fight at three places, then the cleared floor with the coffins, the stands and the stairs, and at every place a look all round and a few steps.
 # Names the places where the game doesn't reach what the screen can show, or draws the 3D view with fewer lines (game/lines.gd), with tower, floor, place and view.
 #   VSYNC=1 ADAPTS=1 SIZE=1728x1080x2 node test/film.mjs test/tour.gd                     one floor of each theme in tower 861501, four minutes
 #   TOUR=861501:2,861501:4 VSYNC=1 ADAPTS=1 ... node test/film.mjs test/tour.gd           only the floors named
@@ -43,6 +43,9 @@ var looks_round := func(place: String, first := 0.0) -> void:
 		player.rotation.y = first + k * PI / 2
 		player.camera.rotation.x = 0.0
 		await note.call(place, player.rotation.y)
+	Input.action_press("forward") # a player who walks moves the player's shadow, and every lamp in reach draws all shadows anew
+	await note.call(place + ", walking", player.rotation.y)
+	Input.action_release("forward")
 var stands := func(at: Vector3) -> void:
 	player.position = Vector3(at.x, floor_y(wave) + 0.02, at.z)
 	player.velocity = Vector3.ZERO
@@ -58,6 +61,10 @@ var fights := func() -> void: # five enemies always come, and the player shoots 
 		if step % 45 == 0:
 			player.weapon().ammo = 9
 			player.shots.shoot(player.weapon())
+		if step % 240 == 0: # blood and body parts all over the floor, as after a real fight
+			var ahead := player.position + player.basis * Vector3(0, 1, -4)
+			explode(ahead, 4)
+			blast(ahead, 4, 300)
 
 await wait.call(maxf(0.0, 18.0 - Time.get_ticks_msec() / 1000.0)) # macOS holds every new app back for a while (notes/measuring.md)
 for go: Array in goes:

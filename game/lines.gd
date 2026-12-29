@@ -9,6 +9,8 @@ const KEEPS := 120.0 # frames a second that the view gives lines away for. On a 
 const LOOKS := 40 # frames from one look to the next
 const SETTLES := 1.0 # seconds after the player has come back to the game that say nothing: the window is still on the way to the screen
 const BUSY := 0.8 # the chip is the reason if the chip draws for this share of the time that a frame has. On a quiet screen the chip works slowly to save power, so that alone says nothing
+const CLIMBS := 1.08 # times as many lines, one step on the way back up
+const SOON := 3 # looks without a fault, a second, until the next step up when the chip has time to spare
 
 var arena: Node3D
 var lines := most()
@@ -18,7 +20,7 @@ var frames := 0
 var since := 0 # when the first of the frames came, in microseconds
 var away := false # the player is in another app, or the game is covered
 var well := 0 # looks in a row without a fault
-var patience := 8 # and how many there have to be before there are more lines. More each time that was too early
+var patience := 8 # and how many there have to be before there are more lines, if the chip is nearly busy. More each time that was too early
 
 func _init(from: Node3D) -> void:
 	arena = from
@@ -74,7 +76,8 @@ func learns(came: float, wants: float) -> void:
 		well = 0
 	else:
 		well += 1
-		if well >= patience and lines < most():
-			lines = minf(lines * 1.04, most())
+		var spare := takes * pow(CLIMBS, 1.5) < 1000 / wants * BUSY # not everything that the chip does depends on the lines. Without this look the picture stayed blurred for two minutes after one heavy second (#55)
+		if well >= (maxi(patience / 8, SOON) if spare else patience) and lines < most():
+			lines = minf(lines * CLIMBS, most())
 			well = 0
 			fit()

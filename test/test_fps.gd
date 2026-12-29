@@ -178,6 +178,22 @@ func away_from_the_game() -> void:
 	l.takes = 12.0
 	l.learns(80.0, 120.0)
 	check(l.lines < l.most(), "a slow graphics chip gets fewer lines (%d)" % l.lines)
+	l.lines = l.most() * l.LEAST
+	l.patience = 16
+	l.takes = 4.5
+	var looks := 0 # three each second
+	while l.lines < l.most() and looks < 200:
+		l.learns(120.0, 120.0)
+		looks += 1
+	check(looks < 25, "all lines are back a few seconds after a heavy moment, when the chip has time to spare (%d looks)" % looks)
+	l.takes = 6.6
+	l.learns(100.0, 120.0)
+	l.takes = 6.7
+	l.learns(100.0, 120.0)
+	var fewer: float = l.lines
+	for i in 7:
+		l.learns(120.0, 120.0)
+	check(fewer < l.most() and l.lines == fewer, "a chip that is nearly busy waits before the next step up (%d lines)" % l.lines)
 	l.seen = false
 	l.step()
 	l.lines = l.most() * l.LEAST
