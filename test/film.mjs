@@ -347,13 +347,13 @@ const wrong = built && (built.stdout + built.stderr).match(/SCRIPT ERROR.*\n.*/g
 const children = [], shots = [], lock = join(shared, 'measuring'), draws = join(shared, 'drawing-' + process.pid);
 const free = () => { rmSync(draws, {force: true}); if (existsSync(lock) && +readFileSync(lock, 'utf8') === process.pid) rmSync(lock); };
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { end(); free(); process.exit(1); }); // or the app goes on without us
-// Waits until nobody measures, and for measuring also until nobody takes pictures.
+// Waits until nobody measures, and for measuring also until nobody takes pictures. Up to four agents take pictures at the same time.
 async function turn(measures) {
 	for (;; await sleep(500)) {
 		if (existsSync(lock) && !lives(readFileSync(lock, 'utf8'))) rmSync(lock, {force: true});
 		if (!measures) {
 			writeFileSync(draws, '');
-			if (!existsSync(lock)) return;
+			if (!existsSync(lock) && readdirSync(shared).filter(f => f.startsWith('drawing-') && lives(f.slice(8))).length <= 4) return;
 			rmSync(draws);
 			continue;
 		}
@@ -367,7 +367,7 @@ async function run() {
 	if (!hidden && !existsSync(app)) throw Error('no build: ' + (built.stdout + built.stderr).slice(-400));
 	if (process.env.BUILD) return;
 	if (!twice || process.env.PICTURES !== '0') {
-		await turn(!twice);
+		await turn(!twice && /^[^#\n]*\bmeasure\(/m.test(scene)); // a scene without a measurement disturbs nobody
 		const left = !twice ? [null] : moments.length ? [...moments] : [only];
 		await Promise.all((hidden ? [1, 2] : [1, 2, 3]).map(async () => {
 			while (left.length) {
