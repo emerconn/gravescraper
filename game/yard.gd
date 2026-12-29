@@ -53,7 +53,7 @@ func open_market(left := -1) -> void:
 		market.append(["redeal", ""] + beside_stairs(ALTAR.x + 2.35, ALTAR.y - 0.45, 0.3) + [1.4])
 	market.append(["kit", Player.Kit.for_floor(arena.wave, rng)] + beside_stairs(ALTAR.x + 4.4, ALTAR.y - 0.5, 0.25) + [1.5])
 	if arena.wave in Player.Kit.UNLOCKS:
-		arena.get_tree().create_timer(3.4, false).timeout.connect(says_new) # once the floor's own announcement has been read
+		arena.get_tree().create_timer(3.4, false).timeout.connect(says_new.bind(arena.wave)) # once the floor's own announcement has been read
 	market.append(["soda", ""] + beside_stairs(ALTAR.x + 6.8, ALTAR.y - 1.5, 0.6) + [1.65])
 	if arena.wave % Arena.BOSS_EVERY == 0:
 		Toll.hang(arena)
@@ -63,9 +63,9 @@ func open_market(left := -1) -> void:
 		set_up_stand()
 
 # No function without a name here: such a function would keep the yard, and the timer goes on when the game starts over.
-func says_new() -> void:
-	if arena.next:
-		arena.hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[arena.wave]].name, "the first one is free"])
+func says_new(from: int) -> void:
+	if arena.next and arena.wave == from: # the player may have fallen to another floor meanwhile
+		arena.hud.announce("NEW: %s\n%s" % [Player.Kit.ALL[Player.Kit.UNLOCKS[from]].name, "the first one is free"])
 
 # One stand each frame, because all stands at once are too much for one frame. The stands are still deep in the ground.
 func set_up_stand() -> void:

@@ -9057,7 +9057,8 @@ func play(a, i: int) -> void:
 		Input.action_release("shoot")
 		var foot := stairs_foot(a, a.wave)
 		var up: int = a.stairs_of(a.wave).up
-		a.grid.fill_solid_region(a.stairs_of(a.wave).cells) # go around the stairs, not under the stairs
+		for c: Vector2i in a.cells_of(a.stairs_of(a.wave).cells): # go around the stairs, not under the stairs. On a rig as well, where the bot once walked under the steps and out again for ever
+			a.in_the_way(a.cell_center(c.x, c.y))
 		var off := Vector2(p.position.x - foot.x, p.position.z - foot.z).length()
 		on_stairs = off < 0.6 or on_stairs and (off < 2.5 or p.position.y > a.floor_y(a.wave) + 0.4) # pushed off the steps, the bot walked to and fro under the steps for ever
 		var goal := foot
