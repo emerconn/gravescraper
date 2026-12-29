@@ -16,6 +16,7 @@ var arena: Node3D
 var about := -1 # the thing on the card, or -1 while the page shows the list
 var group := ""
 var entry: LineEdit # what is wrong, in a few words
+static var drafts := {} # and what the player has typed without a verdict, to look at the thing once more
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -98,6 +99,7 @@ func does(what: String) -> void:
 
 func judges(verdict: String) -> void:
 	Trials.judge(about, verdict, entry.text.strip_edges(), Version.text())
+	drafts.erase(about)
 	goes_on()
 
 func goes_on() -> void:
@@ -174,7 +176,7 @@ func build_card() -> void:
 	look.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(look)
 	entry = LineEdit.new()
-	entry.text = Trials.words_of(about)
+	entry.text = drafts.get(about, Trials.words_of(about))
 	entry.keep_editing_on_text_submit = true # or nothing can be typed any more after Enter without words
 	entry.placeholder_text = "What is wrong, in a few words"
 	entry.add_theme_font_override("font", Letters.plain)
@@ -184,6 +186,7 @@ func build_card() -> void:
 	entry.add_theme_color_override("caret_color", INK)
 	entry.add_theme_stylebox_override("normal", sheet(PAPER, 12, 7))
 	entry.add_theme_stylebox_override("focus", sheet(Color("f2e6c0"), 12, 7))
+	entry.text_changed.connect(func(words: String) -> void: drafts[about] = words)
 	entry.text_submitted.connect(func(_words: String) -> void: does("bad"))
 	rows.add_child(entry)
 	var verdicts := HBoxContainer.new()

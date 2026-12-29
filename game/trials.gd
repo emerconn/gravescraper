@@ -18,7 +18,7 @@ const ALL := [
 	[57, "TONIGHT", "The next floor breaks too", "god;ammo;give rifle 2;floor 1;clear;wait 6;go stairs", 861501, "Go up the stairs, but stay on the steps, and shoot at windows, walls and doors up there. Everything breaks, and is still broken when you arrive."],
 	[58, "TONIGHT", "Frames on a cleared floor", "god;fps on;floor 2;clear;wait 5;go stairs", 861501, "Look over the coffins, at the stairs, then stand at the foot of the stairs. The counter stays near 120."],
 	[58, "TONIGHT", "Frames in the cleared club", "god;fps on;floor 4;clear;wait 5;go coffin", 861501, "Look at the coffins, then down the long shiny floor. The counter stays near 120."],
-	[59, "TONIGHT", "No endless money", "god;ammo;give minigun 2;floor 4", 861501, "Start no generator and keep killing. After as many enemies as the floor usually has, a kill pays nothing."],
+	[59, "TONIGHT", "No endless money", "god;ammo;give minigun 2;floor 4", 861501, "Start no generator and keep killing. After as many enemies as the floor usually has, a kill pays nothing: the number turns gray and falls apart."],
 	[60, "TONIGHT", "Blood on the Pack-a-Punch", "god;ammo;give sawed;floor 4;calm;go press;spawn walker 6", 861501, "Shoot enemies in front of the machine. The blood lands in the opening or on the frame, never in the air."],
 	[61, "TONIGHT", "Doorways break", "god;ammo;give minigun 2;floor 4;calm;go door", 861501, "Shoot at the stone over the door, then shoot away the wall beside. The doorway breaks block by block, and falls with the wall, door and all."],
 	[61, "TONIGHT", "Window frames break", "god;ammo;give rifle;floor 4;calm;go window", 861501, "Shoot through a post between two windows. The post, the beam over the post and the glass fall, and the beam further on stays up."],
