@@ -193,11 +193,11 @@ func above() -> void:
 
 # Desks that slid down against the walls, chairs, cabinets.
 func rooms() -> void:
-	for at: Vector3 in [Vector3(-2.9, 0, 4.9), Vector3(-3.0, 0, 1.9), Vector3(2.7, 0, 12.2), Vector3(-3.0, 0, 10.0), Vector3(-2.6, 0, 18.5), Vector3(3.0, 0, 21.0 - 4.4)]:
+	for at: Vector3 in [Vector3(-2.9, 0, 4.9), Vector3(-3.0, 0, 1.9), Vector3(2.7, 0, 12.2), Vector3(-3.0, 0, 10.0), Vector3(-2.6, 0, 18.5)]:
 		desk(at, some(-0.5, 0.5))
 	for k in 6: # filing cabinets, some on the side
 		var lies := k % 2 == 0
-		var at := Vector3([3.55, -3.55][k / 3 % 2], 0.42 if lies else 0.78, [1.0, 8.6, 16.6, 2.6, 12.0, 23.4][k])
+		var at := Vector3([3.55, -3.55][k / 3 % 2], 0.42 if lies else 0.78, [22.0, 8.6, 16.6, 3.3, 12.0, 23.4][k]) # never where the enemies come out of a gap
 		solid(Vector3(0.62, 1.5, 0.6), at, d.paint("7c8078", 0.4), Vector3(PI / 2 if lies else 0.0, some(-0.2, 0.2), 0))
 		for row in 4 if not lies else 0:
 			add(Vector3(0.66, 0.3, 0.5), at + Vector3(0, -0.54 + row * 0.36, 0), d.paint("8f938a", 0.4))

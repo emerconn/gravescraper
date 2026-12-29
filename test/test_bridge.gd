@@ -14,6 +14,7 @@ func _initialize() -> void:
 	elif args[0] == "bridge2":
 		await trouble()
 		await trouble2()
+		await coffins()
 	await finish()
 
 # The floor with the bridge, right before the first crack.
@@ -228,6 +229,42 @@ func trouble() -> void:
 		if a.next:
 			break
 	check(a.next != null and b.torn > 4, "a floor that is over waits until the tower is down")
+	a.free()
+
+# The iron coffin on the bridge at the end, with the player inside and without the player.
+func coffins() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	for inside: bool in [true, false]:
+		var b = await up_to(a, 9911)
+		b.begins()
+		b.t = b.SLAMS - 0.1
+		await frames(60)
+		var c = p.Kit.Mech.new()
+		c.arena = a
+		a.game.add_child(c)
+		p.kit.flying.append(c)
+		p.position = b.deep_in(9, 0, 0.1)
+		c.comes_down(b.deep_in(8, 0, 0))
+		c.position = b.deep_in(8, 0, 0)
+		c.mood = "open"
+		await frames(10)
+		if inside:
+			c.board()
+			await frames(120)
+			check(p.suit == c and b.is_on_bridge(p.position), "the player stands on the bridge in the iron coffin")
+		else:
+			p.position = b.middle() - b.out * 6 + Vector3.UP * 0.05
+		b.tears()
+		await frames(90)
+		if inside:
+			check(p.suit == c and absf(p.position.y - b.global_position.y) < 1.5 and not b.is_on_bridge(c.position), "and stands on the floor when the bridge is gone, coffin and all (%s)" % b.seen(p.position))
+			c.go_off()
+			await frames(200)
+		else:
+			await frames(120)
+			check(not is_instance_valid(c) or c.position.y < b.global_position.y - 1, "an empty coffin falls along")
+		clear(a)
 	a.free()
 
 func put_dead(a, at: Vector3) -> Node3D:

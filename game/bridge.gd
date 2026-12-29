@@ -472,6 +472,9 @@ func tears() -> void:
 			if e.parts.is_empty() and not e.boss:
 				e.goes_limp()
 				e.shove(Vector3.DOWN * 3 + out * randf_range(0, 2))
+	for coffin in arena.get_tree().get_nodes_in_group("drones"): # an iron coffin without the player
+		if coffin is Arena.Player.Kit.Mech and coffin.mood == "open" and is_on_bridge(coffin.position):
+			coffin.create_tween().tween_property(coffin, "position:y", coffin.position.y - 60, 3.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	look.tears()
 	arena.play("floor_rips", middle(), 0.5, 7)
 	arena.play("slab_slam", middle() + out * 4, 0.5, 7)
@@ -488,8 +491,11 @@ func is_on_bridge(at: Vector3) -> bool:
 
 # The player falls with the bridge, out there where nothing is to hold on to. The rest is an ordinary fall (last.gd), and the zipline hook helps.
 func drops(me: CharacterBody3D) -> void:
-	if me.suit or me.down:
-		me.position = middle() - out * 2.0 + across * clampf((me.position - middle()).dot(across), -HALF, HALF) + Vector3.UP * 0.1
+	if me.suit or me.down: # four tons of coffin, or a player on the back, slide down onto the floor with the last jolt
+		me.position = middle() - out * 2.2 + across * clampf((me.position - middle()).dot(across), -HALF + 1, HALF - 1) + Vector3.UP * 0.05
+		if me.suit:
+			me.suit.position = me.position
+			me.suit.stand_feet(me.position)
 		return
 	var foot := middle() + across * clampf((me.position - middle()).dot(across), -HALF + 0.6, HALF - 0.6)
 	me.position.y = foot.y + 0.02
