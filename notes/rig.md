@@ -33,6 +33,9 @@ paths:
 - **`arena.path` still gives cells** on a rig, but goes by ramps and by gaps in the railings, where enemies drop down (`path` in `rig.gd`).
 - **Big enemies** (`tall`) are sent round where a ramp hangs too low over a walkway (`low`). The way there is only dear, never shut, because sometimes there is no other way.
 - **Something new that blocks or opens a cell** also calls `rig.close` or `rig.open`, as `in_the_way` and `break_crate` do.
+- **Nobody walks off a walkway** (`keeps_on`, asked by `drive`): the railings have gaps, and a crowd pushed enemies through the gaps, who then walked all the way round. Only an enemy whose way goes down there goes over the side, and an enemy who is shot, pushed or charges.
+- **A brute leaves the route only on even floor** (`is_even`, asked by `is_open` in `brute.gd`): rays from the floor up to a walkway pass over a shaft and meet nothing.
+- **On top of a crate** (`crates`): an enemy who has fallen there gets down on a side without a walkway overhead, or the head stays under the steel for good.
 - **For everybody that flies**: `covers` says whether there is steel over a place, `way_up` gives the way out from under the steel, `glances` slides along the steel.
 
 ## Glowing grates (vents.gd)

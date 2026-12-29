@@ -11,6 +11,7 @@ const HIGH := 3.0 # from one level to the next. Everybody but a boss fits under 
 const THICK := 0.12
 const LONG := 3 # cells a ramp takes
 const RAIL := 1.05
+const KEEPS := 0.55 # metres an enemy who walks up there keeps from a side without a railing
 const STEEL := ["4a5056", "3c4146", "565d64"]
 const YELLOW := "c8941c"
 const PLANS := { # platforms up there, shafts, and how big the shafts are
@@ -28,6 +29,7 @@ var nav := AStar3D.new()
 var ids := {} # Vector3i(x, level, y): the point at that place
 var low: Array[int] = [] # the points under the upper end of a ramp, where big enemies don't fit
 var slopes := {} # cell: the points of ramps there, as [point, height]
+var crates := {} # cell: the point on top of the crate there, for enemies who have fallen onto the crate
 var ways_out := {} # and from under the high end of a ramp, which has a fence on both sides: to there
 var boxes := []
 var lower := [] # the same, for what hangs below the floor
@@ -227,6 +229,15 @@ func setup(from: Node3D, floor_number: int, look: Dictionary, b: Arena.Mason.Sit
 		var beneath := Vector3i(r.top.x + r.way.x, -1, r.top.y + r.way.y)
 		if r.level == 0 and beneath in ids:
 			low.append(ids[beneath])
+	for at: Vector2i in plan: # nobody's way goes over a crate, but an enemy who has fallen onto a crate gets down where no walkway is in the way of the head
+		if plan[at] != "c":
+			continue
+		var down := Floors.WAYS.map(func(way: Vector2i) -> Vector3i: return Vector3i(at.x + way.x, 0, at.y + way.y)).filter(func(d: Vector3i) -> bool: return d in ids)
+		var free := down.filter(func(d: Vector3i) -> bool: return d + Vector3i.UP not in rig.decks)
+		crates[at] = nav.get_available_point_id()
+		nav.add_point(crates[at], arena.cell_center(at.x, at.y) + Vector3.UP * Arena.CRATE_H)
+		for d: Vector3i in free if free else down:
+			nav.connect_points(crates[at], ids[d], false)
 
 func add_point(at: Vector3i) -> void:
 	ids[at] = nav.get_available_point_id()
@@ -250,6 +261,9 @@ func open(at: Vector2i) -> void:
 	if spot not in ids:
 		add_point(spot)
 		join(spot)
+	if at in crates:
+		nav.remove_point(crates[at])
+		crates.erase(at)
 
 func point_at(p: Vector3) -> int:
 	var local := p - global_position
@@ -265,6 +279,9 @@ func point_at(p: Vector3) -> int:
 		if absf(local.y - s[1]) < least:
 			least = absf(local.y - s[1])
 			best = s[0]
+	if at in crates and absf(local.y - Arena.CRATE_H) < least:
+		least = absf(local.y - Arena.CRATE_H)
+		best = crates[at]
 	if best < 0 and ways_out.get(at) in ids:
 		return ids[ways_out[at]]
 	return best if best >= 0 else nav.get_closest_point(local)
@@ -279,6 +296,38 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	if all and all[0] != here: # under a ramp, where no way goes. An enemy there has to get out from under the ramp first, and not straight through the ramp
 		all.push_front(here)
 	return all
+
+# How an enemy who walks up there really goes: a crowd pushes, and a straight line cuts corners, but over a side without a railing only goes an enemy whose way leads down
+# there. Else enemies fell off the walkways again and again and had to walk all the way round. A shot, a blow or a charge still sends an enemy over the side.
+func keeps_on(e: CharacterBody3D, want: Vector3) -> Vector3:
+	var high := e.position.y - global_position.y
+	var level := roundi(high / HIGH)
+	var at := Vector2i(floori(e.position.x / Arena.CELL), floori(e.position.z / Arena.CELL))
+	if level == 0 or absf(high - level * HIGH) > 0.5 or Vector3i(at.x, level, at.y) not in rig.decks:
+		return want
+	for i in 2:
+		for way: int in [-1, 1]:
+			var room := KEEPS - ((at[i] + maxi(way, 0)) * Arena.CELL - e.position[i * 2]) * way
+			if room <= 0:
+				continue
+			var beside := at
+			beside[i] += way
+			if Vector3i(beside.x, level, beside.y) not in rig.decks and not (e.route.size() > 1 and e.route[1] == beside):
+				want[i * 2] = way * minf(want[i * 2] * way, -room * 4)
+	return want
+
+# Whether there's the same floor underfoot all the way on a straight line.
+func is_even(from: Vector3, to: Vector3) -> bool:
+	var level := roundi((from.y - global_position.y) / HIGH)
+	if level != roundi((to.y - global_position.y) / HIGH):
+		return false
+	var steps := ceili(from.distance_to(to) / 0.5) + 1
+	for k in steps + 1:
+		var p := from.lerp(to, float(k) / steps)
+		var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+		if Vector3i(at.x, level, at.y) not in ids and not (level == 0 and plan.get(at, " ") == "c"):
+			return false
+	return true
 
 # Whether there's a walkway here to stand on, no higher than this.
 func holds(p: Vector3) -> bool:

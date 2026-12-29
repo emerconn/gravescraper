@@ -134,6 +134,8 @@ func is_open(target: Vector3) -> bool:
 	for side: float in [-1, 1]:
 		var from := position + aside * side + Vector3.UP * 0.7
 		var to := target + aside * side + Vector3.UP * 0.7
+		if arena.rig and not arena.rig.is_even(position + aside * side, target + aside * side): # the rays go over a shaft, and off a walkway
+			return false
 		var hit: Dictionary = arena.ray(from, to, Arena.SOLID | Arena.FENCE)
 		for k in 6: # the brute may go through crates
 			if hit and breaks_through() and crate_at(hit.position - hit.normal * 0.1):
@@ -164,6 +166,8 @@ func drive(want: Vector3, delta: float) -> void:
 	if strike < wind_up + STRIKE:
 		want *= 0.1 if not charging else 1.0 # plants both feet, or runs into the blow
 	going = going.move_toward(want, (heavy("push") if want.length() > going.length() else heavy("brake")) * delta)
+	if arena.rig and not charging:
+		going = arena.rig.keeps_on(self, going)
 	var was := going
 	velocity = Vector3(0, velocity.y - 18 * delta, 0) + going * surge()
 	move_and_slide()

@@ -123,6 +123,8 @@ static func look_at_edge(a: Node3D, foot: Vector3, off: Vector3, level: int) -> 
 # What zombies do to one another: the player gets no money for that.
 static var enemy_pushes := false
 static func by_enemies(e: CharacterBody3D, way: Vector3, power: float) -> void:
+	if e.arena.rig and absf(e.position.y - e.arena.rig.global_position.y) > 1: # a walkway is so narrow that half of the crowd would go over the side
+		return
 	enemy_pushes = true
 	takes(e, way, power)
 	enemy_pushes = false

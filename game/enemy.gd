@@ -1141,6 +1141,8 @@ func face(way: Vector3, delta: float) -> void:
 
 func drive(want: Vector3, delta: float) -> void:
 	want = arena.lean.climbs(self, want)
+	if arena.rig:
+		want = arena.rig.keeps_on(self, want)
 	var grip := (30.0 if crawling else 13.0 if not hurries() else 22.0) * delta
 	velocity.x = move_toward(velocity.x, want.x, grip)
 	velocity.z = move_toward(velocity.z, want.z, grip)

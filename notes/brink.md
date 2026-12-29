@@ -33,6 +33,7 @@ The slow way to throw an enemy off the roof, close up, and how the player looks 
 - **On the player's arm** (`catches`, `on_your_arm`, `CATCHES`; `sleeve` in `holds.gd`): now and then, more often the higher the player is, the pushed zombie gets hold of the player's arm, pulls the player against the wall and hangs on the arm over the street, face to face, going up the arm hand over hand. Any shot, V, C or F and the zombie is gone. If the player does nothing the zombie is up and on the player.
 - **Nothing kills the zombie up there** (`spared`), so the zombie goes over alive, which matters for [debt](debt.md).
 - **What throws bodies** (`launch`, the gravity gun) knows nothing of `brink.gd`.
+- **A bump between enemies** (`by_enemies`) tips nobody off a walkway, which is so narrow that half of a crowd would fall.
 - **Pay** (`yours`, `unpaid`): only falls that the player had a hand in are paid.
 - **Brutes** (`shoulder` in `brute.gd`): a brute that merely walks pushes zombies along an edge and not over the edge, and only a brute in a rage or charging doesn't care. Else brutes clear the roof for the player while the player stands there.
 - **The fence** still holds the player, not the zombies.
