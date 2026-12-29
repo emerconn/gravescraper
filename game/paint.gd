@@ -67,9 +67,9 @@ float rnd(vec2 c) {
 // Rings in a puddle, made of blocks: a drop hits, and a ring runs out, with a smaller ring behind. c: which block. Which way the water leans there, and how strong the ring is.
 vec3 rings(vec2 c) {
 	vec3 all = vec3(0.0);
-	for (int i = 0; i < 3; i++) {
-		vec2 g = c + float(i) * vec2(9.0, 15.0), cell = floor(g / 24.0); // one drop at a time in each cell of 75 cm, and three such nets over each other
-		float mine = rnd(cell + float(i) * 57.0), clock = rain.y * (1.2 + 0.5 * mine) + mine * 9.0, k = fract(clock), n = mod(floor(clock), 997.0);
+	for (int i = 0; i < 2; i++) {
+		vec2 g = c + float(i) * vec2(9.0, 13.0), cell = floor(g / 24.0); // one drop at a time in each cell of 75 cm, and two such nets over each other
+		float mine = rnd(cell + float(i) * 57.0), clock = rain.y * (1.7 + 0.6 * mine) + mine * 9.0, k = fract(clock), n = mod(floor(clock), 997.0);
 		float a = rnd(cell * 7.0 + vec2(n * 3.0, n)), b = fract(a * 57.0);
 		vec2 off = mod(g, 24.0) - 9.0 - floor(6.0 * vec2(a, b));
 		float far = length(off), out_ = k * 9.5;
@@ -155,7 +155,7 @@ void fragment() {
 	vec2 off_middle = vec2(0.0); // from here to the middle of the block, in metres: on a floor the whole block mirrors one thing (mirror.gd)
 	mirrors = 0.0;
 	float soaked = 0.0, falls = 0.0; // by the rain, and how much rain falls there now
-	if (rain.z > 0.0 && flesh < 0.5) {
+	if (rain.z > 0.0 && flesh < 0.5 && forged < 0.5) {
 		vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		falls = mix(1.0, texture(bounced, (lies.xz + (mat3(INV_VIEW_MATRIX) * NORMAL).xz * 0.6 + 32.0) / 128.0).a, step(abs(lies.y - bounce_at.y - 2.0), 3.0)); // only where the sky can be seen
 		soaked = rain.z * smoothstep(0.4, 0.75, falls);
@@ -215,8 +215,9 @@ void fragment() {
 				metal *= 1.0 - pool;
 				slope *= 1.0 - pool;
 				mirrors = pool;
-				if (pool * falls > 0.02) {
-					vec3 ring = rings(floor(p)) * pool * clamp(1.6 - max(pixel.x, pixel.y), 0.0, 1.0); // too small to see far away
+				falls *= pool * clamp(1.6 - max(pixel.x, pixel.y), 0.0, 1.0); // too small to see far away
+				if (falls > 0.02) {
+					vec3 ring = rings(floor(p)) * falls;
 					slope += ring.xy * 0.3;
 					paint += vec3(0.16, 0.19, 0.21) * ring.z;
 				}

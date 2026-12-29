@@ -5,8 +5,8 @@ extends GPUParticles3D
 
 const MANY := 9000 # in a storm
 const BLOCKS := 7 # to a drop: three make the falling drop, and all of the blocks fly when the drop hits
-const FIELD := Vector3(36, 24, 36) # metres around the player that the picture shows
-const FRESH := 0.05 # seconds between two pictures, because enemies walk
+const FIELD := Vector3(32, 24, 32) # metres around the player that the picture shows
+const FRESH := 0.1 # seconds between two pictures, because enemies walk. A picture draws the whole floor once more, some 280 draws. With nobody there three times as long
 const ONLY_RAIN := 1 << 24 # the render layer that no camera sees, only the rain: grating, which has gaps, and glass roofs, which the picture leaves out
 
 const EDGES := 64 # near the player, that water drips from
@@ -26,7 +26,7 @@ uniform vec3 muzzle;
 uniform vec4 edges[EDGES]; // where water drips from: the middle of an edge 2 m long, and which way the edge runs (0 along x, 1 along z)
 uniform int dripping = 0; // how many of the edges are there
 const uint ON_GUN = 16u; // the first drops only ever hit the gun,
-const uint DRIPS = 440u; // and the next only drip from edges
+const uint DRIPS = 5u; // and the next only drip from edges, five from each
 const float HIGH = 10.0; // metres over the eyes where a drop begins
 const float LASTS = 0.4; // seconds a drop flies apart
 
@@ -49,65 +49,68 @@ void process() {
 		TRANSFORM = mat4(1.0);
 		TRANSFORM[3].xyz = mix(gun.xyz, muzzle, CUSTOM.z) + vec3(0.02 * fract(CUSTOM.z * 57.0) - 0.01, 0.0, 0.02 * fract(CUSTOM.z * 91.0) - 0.01); // the hits go with the gun
 	} else {
-	bool again = RESTART || CUSTOM.x < -1.5;
-	float kind = CUSTOM.y;
-	vec3 way = kind < 0.5 ? fall : kind > 4.5 ? VELOCITY : drifts;
-	if (!again && CUSTOM.x >= 0.0) {
-		CUSTOM.x += DELTA;
-		again = CUSTOM.x > (kind < 0.5 ? LASTS : 1.3);
-	} else if (!again) {
-		if (kind > 4.5 && USERDATA1.x > 0.0) { // the drop hangs and grows
-			USERDATA1.x -= DELTA;
-		} else if (COLLIDED && ember < 0.5) {
-			float under = abs(COLLISION_DEPTH) / max(abs(COLLISION_NORMAL.y), 0.02), falls_by = max(-way.y, 0.5); // metres below the surface there. The engine says both numbers with a minus: a floor faces down
-			if (under < falls_by * DELTA * 1.6 + 0.25) {
-				TRANSFORM[3].xyz -= way * under / falls_by;
-				TRANSFORM[1].xyz = abs(COLLISION_NORMAL.y) > 0.5 ? COLLISION_NORMAL * sign(COLLISION_NORMAL.y) : vec3(0.0, 1.0, 0.0);
-				CUSTOM.xy = vec2(0.0, kind > 4.5 ? 0.0 : kind);
-			} else if (TRANSFORM[3].y + under < eye.y + 0.7) { // against the side of an enemy, a crate or a parapet
-				TRANSFORM[3].xyz -= way * DELTA;
-				TRANSFORM[1].xyz = normalize(vec3(-way.x, 0.6, -way.z));
-				CUSTOM.x = 0.0;
-			} else { // the wind has blown the drop in under a roof
-				again = true;
-			}
-		} else {
-			VELOCITY.y -= 9.8 * DELTA; // only a drip gets faster
-			TRANSFORM[3].xyz += way * (0.9 + 0.25 * CUSTOM.z) * DELTA;
-			if (kind > 0.5 && kind < 4.5) {
-				TRANSFORM[3].xyz += vec3(cos(TIME * 1.3 + CUSTOM.z * 40.0), 0.0, -sin(TIME * 1.1 + CUSTOM.z * 71.0)) * 0.55 * DELTA;
-			}
-			vec3 off = TRANSFORM[3].xyz - eye;
-			again = off.y < -HIGH || off.y > HIGH + 1.0;
-			if (kind > 0.5 && kind < 4.5 && length(off.xz) > 15.0) { // the player walks, and flakes left behind come in again ahead
-				TRANSFORM[3].xz -= off.xz * 1.95;
+		bool again = RESTART || CUSTOM.x < -1.5;
+		float kind = CUSTOM.y;
+		vec3 way = kind < 0.5 ? fall : kind > 4.5 ? VELOCITY : drifts;
+		if (!again && CUSTOM.x >= 0.0) {
+			CUSTOM.x += DELTA;
+			again = CUSTOM.x > (kind < 0.5 ? LASTS : 1.3);
+		} else if (!again) {
+			if (kind > 4.5 && USERDATA1.x > 0.0) { // the drop hangs and grows
+				USERDATA1.x -= DELTA;
+			} else if (COLLIDED && ember < 0.5) {
+				float under = abs(COLLISION_DEPTH) / max(abs(COLLISION_NORMAL.y), 0.02), falls_by = max(-way.y, 0.5); // metres below the surface there. The engine says both numbers with a minus: a floor faces down
+				if (under < falls_by * DELTA * 1.6 + 0.25) {
+					TRANSFORM[3].xyz -= way * under / falls_by;
+					TRANSFORM[1].xyz = abs(COLLISION_NORMAL.y) > 0.5 ? COLLISION_NORMAL * sign(COLLISION_NORMAL.y) : vec3(0.0, 1.0, 0.0);
+					CUSTOM.xy = vec2(0.0, kind > 4.5 ? 0.0 : kind);
+				} else if (TRANSFORM[3].y + under < eye.y + 0.7) { // against the side of an enemy, a crate or a parapet
+					TRANSFORM[3].xyz -= way * DELTA;
+					TRANSFORM[1].xyz = normalize(vec3(-way.x, 0.6, -way.z));
+					CUSTOM.x = 0.0;
+				} else { // the wind has blown the drop in under a roof
+					again = true;
+				}
+			} else {
+				VELOCITY.y -= 9.8 * DELTA; // only a drip gets faster
+				TRANSFORM[3].xyz += way * (0.9 + 0.25 * CUSTOM.z) * DELTA;
+				if (kind > 0.5 && kind < 4.5) {
+					TRANSFORM[3].xyz += vec3(cos(TIME * 1.3 + CUSTOM.z * 40.0), 0.0, -sin(TIME * 1.1 + CUSTOM.z * 71.0)) * 0.55 * DELTA;
+				}
+				vec3 off = TRANSFORM[3].xyz - eye;
+				again = off.y < -HIGH;
+				if (off.y > HIGH + 1.0) { // the player falls faster than the rain
+					TRANSFORM[3].y -= 2.0 * HIGH;
+				}
+				if (kind > 0.5 && kind < 4.5 && length(off.xz) > 15.0) { // the player walks, and flakes left behind come in again ahead
+					TRANSFORM[3].xz -= off.xz * 1.95;
+				}
 			}
 		}
-	}
-	if (again) {
-		bool hot = mine > 1.0 - ash;
-		float slow = max(max(snow, ember), float(hot));
-		CUSTOM = vec4(-1.0, hot ? (dice(s) > 0.55 ? 3.0 : 2.0) : ember > 0.5 ? 3.0 : snow, dice(s), 0.7 + 0.6 * dice(s));
-		float turn = dice(s) * 6.283, out_ = far > 0.5 && slow < 0.5 ? 12.0 + 20.0 * dice(s) : 14.0 * pow(dice(s), 0.66);
-		vec3 at = vec3(cos(turn), 0.0, sin(turn)) * out_ + ahead * (slow > 0.5 ? 0.0 : 5.0);
-		way = slow > 0.5 ? drifts : fall;
-		float high = RESTART || ember > 0.5 ? dice(s) * 2.0 * HIGH - HIGH : HIGH + dice(s);
-		at += way * ((high + 1.7) / min(way.y, -0.5)) * step(slow, 0.5); // so the drop comes down there
-		at.y = high;
-		TRANSFORM = mat4(1.0);
-		TRANSFORM[3].xyz = eye + at;
-		if (!hot && mine > amount) {
-			CUSTOM.x = -2.0;
+		if (again) {
+			bool hot = mine > 1.0 - ash;
+			float slow = max(max(snow, ember), float(hot));
+			CUSTOM = vec4(-1.0, hot ? (dice(s) > 0.55 ? 3.0 : 2.0) : ember > 0.5 ? 3.0 : snow, dice(s), 0.7 + 0.6 * dice(s));
+			float turn = dice(s) * 6.283, out_ = far > 0.5 && slow < 0.5 ? 12.0 + 20.0 * dice(s) : 14.0 * pow(dice(s), 0.66);
+			vec3 at = vec3(cos(turn), 0.0, sin(turn)) * out_ + ahead * (slow > 0.5 ? 0.0 : 5.0);
+			way = slow > 0.5 ? drifts : fall;
+			float high = RESTART || ember > 0.5 ? dice(s) * 2.0 * HIGH - HIGH : HIGH + dice(s);
+			at += way * ((high + 1.7) / min(way.y, -0.5)) * step(slow, 0.5); // so the drop comes down there
+			at.y = high;
+			TRANSFORM = mat4(1.0);
+			TRANSFORM[3].xyz = eye + at;
+			if (!hot && mine > amount) {
+				CUSTOM.x = -2.0;
+			}
+			if (INDEX < ON_GUN + uint(dripping) * DRIPS && snow + ember + ash < 0.1 && amount > 0.1) {
+				vec4 edge = edges[(INDEX - ON_GUN) / DRIPS];
+				float along = dice(s) * 2.0 - 1.0;
+				CUSTOM = vec4(-1.0, 5.0, dice(s), 0.9 + 0.5 * dice(s));
+				TRANSFORM[3].xyz = edge.xyz + vec3(1.0 - edge.w, 0.0, edge.w) * floor(along * 16.0) / 16.0;
+				VELOCITY = vec3(0.0, -0.4, 0.0);
+				USERDATA1.x = 0.15 + 0.9 * dice(s);
+			}
 		}
-		if (INDEX < DRIPS) {
-			vec4 edge = edges[min(int(dice(s) * float(dripping)), EDGES - 1)];
-			float along = dice(s) * 2.0 - 1.0;
-			CUSTOM = vec4(dripping > 0 && snow + ember + ash < 0.1 && amount > 0.1 ? -1.0 : -2.0, 5.0, dice(s), 1.0 + 0.5 * dice(s));
-			TRANSFORM[3].xyz = edge.xyz + vec3(1.0 - edge.w, 0.0, edge.w) * floor(along * 16.0) / 16.0;
-			VELOCITY = vec3(0.0, -0.4, 0.0);
-			USERDATA1.x = 0.15 + 0.9 * dice(s);
-		}
-	}
 	}
 }
 """
@@ -184,8 +187,7 @@ void fragment() {
 	EMISSION = ALBEDO * (0.045 + glows);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	vec4 all = from_all_sides(there, vec3(0.0, 1.0, 0.0));
-	IRRADIANCE = all;
+	IRRADIANCE = from_all_sides(there, vec3(0.0, 1.0, 0.0));
 }
 // Water takes light from every side, and most of all shines before a lamp.
 void light() {
@@ -263,7 +265,7 @@ static func roof(cells: Array, high: float) -> MultiMeshInstance3D:
 	all.layers = ONLY_RAIN
 	return all
 
-# In every frame. much: 0 to 1, slow: snow, ash and embers don't fall like rain.
+# In every frame: what falls, which way, and how much. ash: how much of what falls is ash, hot: embers rise from the boilers.
 func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float, hot: bool) -> void:
 	var much := maxf(maxf(now.rain, now.snow * 0.8), 0.35 if hot else 0.0)
 	var pours: float = now.rain * float(not arena.next or not arena.next.visible) # the next floor is a roof
@@ -293,8 +295,8 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 	due -= delta
 	if due > 0:
 		return
-	due = FRESH
-	looked -= FRESH
+	due = FRESH if arena.get_tree().get_first_node_in_group("enemies") else FRESH * 3
+	looked -= due
 	if looked <= 0 and now.rain > 0.1:
 		looked = 1.0
 		drips(eye)
@@ -307,8 +309,8 @@ func drips(eye: Vector3) -> void:
 	var middle := Vector2i(floori(eye.x / Arena.CELL), floori(eye.z / Arena.CELL))
 	var decks: Dictionary = arena.rig.rig.decks if arena.rig else {}
 	var all := PackedVector4Array()
-	for x in range(-7, 8):
-		for y in range(-7, 8):
+	for x in range(-5, 6):
+		for y in range(-5, 6):
 			var at := middle + Vector2i(x, y)
 			for high: float in [Arena.WALL_H, Arena.Rig.HIGH]:
 				var there := func(c: Vector2i) -> bool: return arena.map.get(c) == "#" if high == Arena.WALL_H else Vector3i(c.x, 1, c.y) in decks

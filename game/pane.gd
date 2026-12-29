@@ -126,12 +126,13 @@ void fragment() {
 		if (thick > 0.45 && n > 0.965) {
 			wet += vec3(0.5) * (0.3 * lit + outside + fire); // a glint
 		}
-		over(all, wet, clamp(0.35 + thick * 1.1, 0.0, 0.95));
+		float aims = smoothstep(0.34, 0.14, length(p * vec2(0.62, 1.0))); // where the player aims, blood is only a red film
+		over(all, wet, clamp(0.35 + thick * 1.1, 0.0, 0.95) * (1.0 - 0.55 * aims));
 	}
 
 	// On the inside: breath, in blocks that come and go.
 	float mist = breath * smoothstep(0.34, 0.0, length((p - vec2(0.0, -0.2)) * vec2(0.85, 1.35)));
-	mist *= (0.55 + 0.75 * n4) * smoothstep(0.02, -0.12, p.y); // never as high as the player aims
+	mist *= (0.55 + 0.75 * n4) * smoothstep(-0.07, -0.17, p.y); // never as high as the player aims
 	over(all, vec3(0.5, 0.56, 0.58) * (0.16 + 0.5 * lit) + light * 0.5, floor(clamp(mist, 0.0, 0.6) * 9.0) / 9.0);
 	// And what the glass reflects, the clearer the darker the outside is. The candle:
 	float mirrors = (0.55 + 0.45 * dark) * lit;
