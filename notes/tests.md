@@ -33,7 +33,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 - **`ONCE, so X runs again`:** zombies are random, so only a second failure counts. Make the named test less strict, or fix what the test found.
 - **`SCRIPT ERROR` fails at once:** the tests go on after the error, but the real app may crash there.
-- **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker. Every second time or so the log also says in which line (`GDScript backtrace`).
+- **`FAIL X hangs`:** no end after 300 seconds on GitHub, 900 in Docker. The log also says after which check, and in which line (`GDScript backtrace`).
 - **Leak lines at the end:** a node was made and never added to the scene, or a test quit without freeing the game. `free` every such node.
 - **"The caller thread can't call `propagate_notification`" and signal 11** (`godot+0x3d49...`) is Godot's mixer, not the test: the mixer reads where a sound goes while the target is being freed. Twice in 2,000 minutes, so run the suite again.
 

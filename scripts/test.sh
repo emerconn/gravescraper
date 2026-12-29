@@ -19,7 +19,7 @@ game() {
 	[ "$GODOT" ] && { "$@"; return; }
 	docker run --rm --init --cpu-shares "$share" -v "$PWD":/game:ro --entrypoint sh godot-arm -c 'mkdir /tmp/g && cp -r game test project.godot export_presets.cfg /tmp/g && cd /tmp/g && exec "$@"' sh "$@"
 }
-# SEGV: a game that hangs then says in which line the game hangs, as in a crash.
+# SEGV: a game that hangs then says in which line the game hangs, as in a crash. Without --foreground the signal comes twice, and the second signal often ends the game before a word is said.
 suite() {
 	from=$(echo "$all" | sed -n "s/:$1\$//p")
 	case $from:$1 in
@@ -27,7 +27,7 @@ suite() {
 	check:unused) game 1024 test/unused.sh ;;
 	check:routers) test/routers.sh ;;
 	coop:*) game 8192 test/coop.sh "$1" ;; # friends play in real time, so friends go before the rest
-	*) game 1024 timeout -k 20 -s SEGV $LONG "${GODOT:-godot}" --headless --fixed-fps 60 --script "test/test_$from.gd" -- "$1" ;;
+	*) game 1024 timeout --foreground -k 20 -s SEGV $LONG "${GODOT:-godot}" --headless --fixed-fps 60 --script "test/test_$from.gd" -- "$1" ;;
 	esac
 	code=$?
 	case $code in 124 | 137) echo "FAIL $1 hangs: no end after $LONG seconds" ;; esac
@@ -41,7 +41,7 @@ run() {
 		said=$(suite "$1" 2>&1) && ok=0 || ok=1
 		case "$said" in *"SCRIPT ERROR"*) ok=1; break ;; esac # the tests go on after one, but the app may crash
 		[ $ok = 0 ] && break
-		[ $try = 1 ] && once=$(echo "$said" | awk -v s="$1" '/^FAIL /{sub(/^FAIL /, "ONCE, so " s " runs again: "); print; f=1; next} /^WRONG /{print} f && /^ /{print; next} /GDScript backtrace/{print; b=1; next} b && /\[[0-9]+\]/{print; next} {f=0; b=0}') # with the lines that say more: below, and what the chaos suite found
+		[ $try = 1 ] && once=$(echo "$said" | awk -v s="$1" '/^(PASS|SLOW) /{last=$0} /^FAIL .* hangs: /{$0=$0 ", after: " last} /^FAIL /{sub(/^FAIL /, "ONCE, so " s " runs again: "); print; f=1; next} /^WRONG /{print} f && /^ /{print; next} /GDScript backtrace/{print; b=1; next} b && /\[[0-9]+\]/{print; next} {f=0; b=0}') # with the lines that say more: below, and what the chaos suite found
 	done
 	took=$(($(date +%s) - from))
 	said=$(echo "$said" | awk '!/^SCRIPT ERROR|^ +at: / || !seen[$0]++') # each error once

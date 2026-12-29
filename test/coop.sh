@@ -6,11 +6,17 @@ port=$((20000 + $$ % 10000))
 dir=$(mktemp -d)
 i=0
 while [ $i -lt $many ]; do
-	timeout -k 20 -s SEGV 300 "${GODOT:-godot}" --headless --max-fps 60 --script test/test_coop.gd -- $port $i $many $part "$dir" > "$dir/out.$i" 2>&1 &
+	timeout --foreground -k 20 -s SEGV 300 "${GODOT:-godot}" --headless --max-fps 60 --script test/test_coop.gd -- $port $i $many $part "$dir" > "$dir/out.$i" 2>&1 &
 	pids="$pids $!"
 	i=$((i + 1))
 done
 status=0
-for p in $pids; do wait $p || status=1; done
+i=0
+for p in $pids; do
+	wait $p; code=$?
+	[ $code = 0 ] || status=1
+	case $code in 124 | 137) echo "FAIL player $((i + 1)) hangs: no end after 300 seconds" >> "$dir/out.$i" ;; esac
+	i=$((i + 1))
+done
 cat "$dir"/out.*
 exit $status
