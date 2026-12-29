@@ -3,6 +3,7 @@ extends RefCounted
 # Everything here is only for show and stays inside the cells of the wall or crate; collision is made in builder.gd.
 
 const Arena := preload("res://game/arena.gd")
+const Stained := preload("res://game/stained.gd")
 const H := 4.0 # walls
 const LOW := 1.2 # crates
 
@@ -58,9 +59,6 @@ func lit(color: String, power := 2.0) -> Material:
 
 # --- What glows lights the room ---
 
-const GLASS := ["d03a2a", "2a6ad0", "d0a02a", "2aa05a", "8a3ad0"]
-const WINDOWS := 8 # kinds of church windows
-static var pictures := {}
 var lights := [] # [where, colour, power, reach, which way or nowhere, which church window, on what]
 var on := Vector3i.ZERO # what is being made: a cell, and which part of the cell (clings.gd)
 
@@ -90,28 +88,11 @@ static func light(l: Array) -> Light3D:
 		out.spot_range = l[3]
 		out.spot_angle = 36
 		out.spot_attenuation = 0.5
-		out.light_projector = picture(l[5])
+		out.light_projector = Stained.pictures(l[5])[2]
 		out.light_volumetric_fog_energy = 0.1 # fog knows nothing of the picture, and would be white
 	else:
 		out.omni_range = l[3]
 	return out
-
-# The colours of a church window: five rows of three, from the bottom, and at the top only the middle one.
-static func stained(window: int) -> Array:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = window
-	return range(15).map(func(_k: int) -> String: return GLASS[dice.randi() % GLASS.size()])
-
-static func picture(window: int) -> Texture2D:
-	if window not in pictures:
-		var on := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
-		var colors := stained(window)
-		for k in 13:
-			var i := k if k < 12 else 13
-			on.fill_rect(Rect2i(18 + i % 3 * 32, 104 - i / 3 * 24, 28, 20), Color(colors[i]))
-		on.generate_mipmaps()
-		pictures[window] = ImageTexture.create_from_image(on)
-	return pictures[window]
 
 func add(size: Vector3, at: Vector3, mat: Material, turn := Vector3.ZERO) -> void:
 	boxes.append([Transform3D(Basis.from_euler(turn), at), size, mat])
@@ -412,6 +393,32 @@ func wall_tank(at: Vector3, sides: Array) -> void:
 	faces(at, sides, each)
 
 
+# A picture of glass and lead (stained.gd), deep in a stone frame with a pointed arch.
+func church_window(face: Vector3, way: Vector3, turned: bool, kind: int) -> void:
+	const BLOCK := 1 / 32.0
+	const FOOT := 1.1 # metres over the floor
+	const OUT := 18.8 # blocks from the middle to the outside of the frame
+	glows = true
+	shines(face + way * 0.15 + Vector3.UP * 3.3, "ffffff", 34.0, 6.5, way * 0.8 + Vector3.DOWN, kind)
+	var there := func(x: float, y: float, out: float) -> Vector3: return face + way * out + Vector3.UP * (FOOT + y * BLOCK) + aside(x * BLOCK, turned)
+	var glass := Stained.paint(kind)
+	if look:
+		candles[["ffffff", Stained.GLOWS, kind]] = glass
+	add(flat(Stained.WIDE * BLOCK, Stained.TALL * BLOCK, 0.03, turned), there.call(0, Stained.TALL / 2.0, -0.095), glass)
+	add(flat(1.34, 0.1, 0.24, turned), there.call(0, -1.6, -0.03), paint("7a7269"))
+	for side: float in [-1, 1]:
+		add(flat((OUT - 15) * BLOCK, Stained.SPRINGS * BLOCK, 0.16, turned), there.call(side * (OUT + 15) / 2, Stained.SPRINGS / 2.0, -0.03), paint("6a635e"))
+		for k in 7: # the arch, stone by stone, and the wall over the arch
+			var low: float = Stained.SPRINGS + k * (Stained.TALL - Stained.SPRINGS) / 7.0
+			var inner: float = Stained.half(low + 2.6)
+			var rim := minf(inner + 4.4, OUT)
+			var high: float = (Stained.TALL - Stained.SPRINGS) / 7.0 * BLOCK
+			add(flat((rim - inner) * BLOCK, high, 0.18, turned), there.call(side * (inner + rim) / 2, low + 1.857, -0.02), paint(["7a7269", "726a62"][k % 2]))
+			if OUT - rim > 0.2:
+				add(flat((OUT - rim) * BLOCK, high, 0.11, turned), there.call(side * (OUT + rim) / 2, low + 1.857, -0.055), paint("625b56"))
+	add(flat(OUT * 2 * BLOCK, 0.12, 0.13, turned), there.call(0, Stained.TALL + 1.92, -0.045), paint("6a635e"))
+	add(flat(0.2, 0.2, 0.22, turned), there.call(0, Stained.TALL + 0.5, -0.01), paint("7a7269"))
+
 func wall_arch(at: Vector3, sides: Array) -> void:
 	add(Vector3(1.8, H, 1.8), at + Vector3.UP * H / 2, built("554f4b", "ashlar"))
 	add(Vector3(2.0, 0.5, 2.0), at + Vector3.UP * 0.25, paint("6a635e"))
@@ -420,15 +427,7 @@ func wall_arch(at: Vector3, sides: Array) -> void:
 		for k: float in [-0.86, 0.86]: # buttresses
 			add(flat(0.24, H - 0.6, 0.2, turned), face - way * 0.02 + Vector3.UP * (H / 2 + 0.1) + aside(k, turned), paint("6a635e"))
 		if rng.randf() < 0.55: # stained glass
-			var window := rng.randi() % WINDOWS
-			var colors := stained(window)
-			shines(face + way * 0.15 + Vector3.UP * 3.3, "ffffff", 34.0, 6.5, way * 0.8 + Vector3.DOWN, window)
-			for row in 5:
-				for k in 3:
-					if row == 4 and k != 1:
-						continue
-					add(flat(0.28, 0.4, 0.04, turned), face - way * 0.1 + Vector3.UP * (1.25 + row * 0.44) + aside(-0.32 + k * 0.32, turned), lit(colors[row * 3 + k], 1.1))
-			add(flat(1.1, 0.1, 0.16, turned), face - way * 0.06 + Vector3.UP * 0.96, paint("6a635e"))
+			church_window(face, way, turned, rng.randi() % Stained.PICTURES.size())
 		elif rng.randf() < 0.6: # a saint without a head
 			add(flat(0.5, 0.5, 0.3, turned), face + Vector3.UP * 0.75, paint("6a635e"))
 			add(flat(0.36, 1.1, 0.24, turned), face + Vector3.UP * 1.55, paint("8a857c"))

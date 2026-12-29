@@ -34,6 +34,7 @@ uniform float wet = 0.0;
 uniform float flesh = 0.0; // 1: a body, and COLOR.a says which material the colour is of (tint.gd)
 uniform float like = 0.0; // or `like` says the material, for something made of one material only
 uniform float frost = 0.0; // 1: ice (ice.gd)
+uniform float glass = 0.0; // 1: a church window. The picture lies on the box once, and light comes through whatever isn't lead (stained.gd)
 uniform float forged = 0.0; // 1: a gun in small blocks, and each block says what the block is made of (forge.gd)
 uniform vec4 muzzle = vec4(0.0, -1000.0, 0.0, 0.0); // of the gun in the player's hands, and how hot the muzzle is (grime.gd)
 uniform vec3 barrel = vec3(0.0, 0.0, -1.0);
@@ -127,12 +128,12 @@ void vertex() {
 			right = vec3(1.0, 0.0, 0.0);
 			under = vec3(0.0, -1.0, 0.0);
 		}
-		half_face = UV2.x < 0.0 || edge == 0.0 ? vec2(100.0) : abs(in_face); // every corner is as far from the middle. Less than 0: the mesh is no box
+		half_face = UV2.x < 0.0 || edge == 0.0 && glass == 0.0 ? vec2(100.0) : abs(in_face); // every corner is as far from the middle. Less than 0: the mesh is no box
 	}
 	if (still < 0.5) {
 		if (flesh > 0.5) {
 			at = in_face;
-		} else if (half_face.y > half_face.x + 0.0001) { // along the box, as wood grows
+		} else if (half_face.y > half_face.x + 0.0001 && glass == 0.0) { // along the box, as wood grows
 			in_face = in_face.yx;
 			half_face = half_face.yx;
 			vec3 was = right;
@@ -141,7 +142,7 @@ void vertex() {
 		}
 		vec2 other = fract(floor(half_face * 2000.0 + 0.3719) * vec2(0.01885, 0.04565) + NORMAL.y * 0.37 + float(which & 1023) * vec2(0.618, 0.755)); // no two the same, and the same however the thing is turned: with `up` the pattern jumped whenever something rocked. And 0.3719, because with 0.5 a box of 110.5 mm lay right between two patterns, and the eyeball on the slider jumped from the one to the other while the eyeball turned
 		if (flesh < 0.5) {
-			at = in_face + half_face + floor(other * wide) / blocks; // the first block begins at the box's corner
+			at = in_face + half_face + floor(other * wide) / blocks * step(glass, 0.0); // the first block begins at the box's corner
 		}
 		right = turn * right;
 		under = turn * under;
@@ -264,6 +265,9 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (right * slope.x + under * slope.y) * 1.2);
 	}
 	vec3 shine = emission.rgb * emission_energy_multiplier + glint;
+	if (glass > 0.0) { // light from outside: clouds go by before the moon, and a bolt out there lights every pane
+		shine = paint * (emission_energy_multiplier * (0.84 + 0.16 * sin(rain.y * 0.5 + high_up) * sin(rain.y * 0.19 + 1.3)) + dot(air_light.rgb, vec3(1.2)));
+	}
 	if (forged > 0.5) {
 		paint *= COLOR.rgb; // written as the player sees the colour, or there would be only three kinds of black
 		metal = max(in_face.x, 0.0); // less than 0: how much the block glows

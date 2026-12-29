@@ -6729,7 +6729,34 @@ func high_up() -> void:
 	a.free()
 
 # Floors with a ceiling, windows and doors.
+# Every church window is a picture of many pieces with lead between the pieces, and no two are alike (the user, about twelve plain squares).
+func church_windows(a) -> void:
+	var Stained = a.Dressing.Stained
+	var bad := []
+	var seen := {}
+	for k: int in Stained.PICTURES.size():
+		var skin: Image = Stained.draw(k)[0]
+		var lead := 0
+		var many := 0
+		var colours := {}
+		for y in Stained.TALL:
+			for x in Stained.WIDE:
+				if absf(x - Stained.WIDE / 2.0 + 0.5) < Stained.half(Stained.TALL - y - 0.5):
+					var c := skin.get_pixel(x, y)
+					many += 1
+					if c.v < 0.09:
+						lead += 1
+					else:
+						colours[int(c.h * 12) * 10 + int(c.s * 3)] = true
+		seen[skin.get_data()] = true
+		if lead < many * 0.18 or lead > many * 0.6 or colours.size() < 6:
+			bad.append([k, lead, many, colours.size()])
+	check(bad.is_empty() and seen.size() == Stained.PICTURES.size() and seen.size() >= 8, "every church window is a picture of coloured glass and lead, each another one %s" % [bad])
+
 func indoors() -> void:
+	var church: Node3D = await new_game()
+	church_windows(church)
+	church.free()
 	var a: Node3D = await new_game()
 	var p = a.player
 	p.god = true

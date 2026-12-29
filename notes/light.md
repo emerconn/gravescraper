@@ -51,7 +51,7 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 - **Torches, candles, neon, grates, the dance floor** light the room (`shines` in `dressing.gd`). Of the same colour there is only one light within a few metres, because each light costs wherever the light reaches: 136 window lights took 3.7 ms, 32 take 1.
 - **The group `candles`** holds all small lights: `rush.gd` lets every small light go down with the lamps, `clings.gd` takes the light away with the wall or the ceiling, and there are none on a floor the player comes back to in the dark.
 - **Small lights fade out** from 20 m on (church windows from 13 m on), and the shadows of small lights from 4 m on (church windows from 7 m on, `shade` in `arena.gd`). Two small lights of different colours stand at least `APART` from each other. Both together gave the cleared club 30 to 50 more frames a second. When two colours meet, the place decides which colour shines (`shines`): while the first colour always won, no orange tube in the club lit the wall, the gun or the ceiling.
-- **A church window** is a spotlight whose picture is the window's own panes (`picture`), so blocks of colour lie on the floor and slide over every zombie that walks through. There are eight kinds of windows (`stained`).
+- **A church window** is a spotlight whose picture is the window's own glass and lead ([windows](windows.md)), so the picture lies on the floor and slides over every zombie that walks through.
 
 ## Lamps that light nothing in sight (`hides` in bounce.gd)
 

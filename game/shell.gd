@@ -18,19 +18,42 @@ const GLASS := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
 render_mode cull_disabled, shadows_disabled;
+uniform sampler2D pictures : filter_nearest; // the church windows beside each other, 32 blocks each (stained.gd)
+uniform float church = 0.0;
+varying vec2 on; // metres from the middle of the pane
+varying flat int pane;
+void vertex() {
+	on = VERTEX.xy * vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+	pane = INSTANCE_ID / 7;
+}
 void fragment() {
 	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
-	ALBEDO = COLOR.rgb * 0.5;
-	EMISSION = COLOR.rgb * (0.03 + edge * 0.12) + COLOR.rgb * step(0.5, COLOR.a) * 0.25;
+	vec3 glass = COLOR.rgb;
+	float thick = COLOR.a, glows = step(0.5, COLOR.a) * 0.25;
+	if (church > 0.5) { // narrow windows beside each other, each with a picture, and small dark panes over the arches
+		vec2 b = floor(on * 32.0) + vec2(512.0, 36.0);
+		float which = mod(floor(b.x / 32.0) * 5.0 + float(pane) * 3.0, 8.0);
+		vec2 c = vec2(mod(b.x, 32.0), 67.0 - b.y);
+		vec4 lies = texelFetch(pictures, ivec2(int(which) * 32 + int(c.x), clamp(int(c.y), 0, 63)), 0);
+		float wide = c.y > 25.0 ? 15.0 : sqrt(max(900.0 - (26.0 - c.y) * (26.0 - c.y), 0.0)) - 15.0;
+		bool inside = abs(c.x - 15.5) < wide && c.y >= 0.0 && c.y < 64.0;
+		float net = step(min(mod(b.x + b.y, 8.0), mod(b.x - b.y, 8.0)), 0.9);
+		glass = inside ? lies.rgb : mix(vec3(0.1, 0.13, 0.3), vec3(0.03), net);
+		bool lead = max(glass.r, max(glass.g, glass.b)) < 0.075;
+		thick = lead ? 0.97 : 0.74;
+		glows = lead ? 0.0 : 0.62;
+	}
+	ALBEDO = glass * 0.5;
+	EMISSION = glass * (0.03 + edge * 0.12) + glass * glows;
 	ROUGHNESS = 0.06;
 	METALLIC = 0.4;
-	ALPHA = min(COLOR.a + edge * 0.3, 0.85);
+	ALPHA = min(thick + edge * 0.3, church > 0.5 ? 0.97 : 0.85);
 	ALBEDO = to_light(ALBEDO);
 	EMISSION = to_light(EMISSION);
 }
 """
 
-static var glass: ShaderMaterial
+static var glass := {} # whether for a church: the look of all panes
 static var leaves := {} # theme: the mesh of half a door
 static var broken_leaves := {} # and what that breaks into
 
@@ -53,12 +76,16 @@ var torn := [] # panels in the air: [where, speed, spin, how long]
 var flying: MultiMeshInstance3D
 var dry: MultiMeshInstance3D # what keeps the rain off, a plate for each cell with a ceiling
 
-static func glass_look() -> ShaderMaterial:
-	if not glass:
-		glass = ShaderMaterial.new()
-		glass.shader = Shader.new()
-		glass.shader.code = GLASS
-	return glass
+static func glass_look(church := false) -> ShaderMaterial:
+	if church not in glass:
+		var m := ShaderMaterial.new()
+		m.shader = glass[not church].shader if glass else Shader.new()
+		m.shader.code = GLASS
+		glass[church] = m
+		if church:
+			m.set_shader_parameter("church", 1.0)
+			m.set_shader_parameter("pictures", Arena.Dressing.Stained.beside())
+	return glass[church]
 
 func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site) -> void:
 	arena = from
@@ -196,7 +223,7 @@ func glaze() -> void:
 			if k:
 				copies.set_instance_transform(i * 7 + k, Transform3D(Basis.from_scale(Vector3.ZERO), p.at))
 	sheets.multimesh = copies
-	sheets.material_override = glass_look()
+	sheets.material_override = glass_look(look.wall == "arch")
 	sheets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheets)
 
