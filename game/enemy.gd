@@ -1905,6 +1905,9 @@ func wound(i: int, at: Vector3, power: int) -> void:
 func scar(i: int, at: Vector3, power: int) -> int:
 	return Wounds.scar(self, i, at, power)
 
+func bruise(at: Vector3) -> void:
+	Wounds.bruise(self, at)
+
 func show_wound(i: int, at: Vector3, power: int, from: Vector3) -> void:
 	Wounds.show_wound(self, i, at, power, from)
 

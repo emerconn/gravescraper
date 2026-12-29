@@ -156,8 +156,7 @@ func shaken(much: float) -> void:
 # The player's boot, in the zombie's face.
 func kicked() -> void:
 	kicks += 1
-	e.wound(1 if not e.pieces[1].has("gone") else 0, Vector3(randf_range(-0.05, 0.05), 0, -0.1), 30)
-	arena.spray(e.mouth(), last.way, 0.6)
+	e.bruise(Vector3(randf_range(-0.07, 0.07), randf_range(-0.05, 0.05), -0.18))
 	e.hurt(maxi(int(8 * sqrt(e.toughness(arena.wave))), 1))
 	if still():
 		was = e.health

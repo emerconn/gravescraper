@@ -10,6 +10,8 @@ const Gore := preload("res://game/gore.gd")
 const Innards := preload("res://game/innards.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
 const Scars := preload("res://game/scars.gd")
+const Tint := preload("res://game/tint.gd")
+const DENT := Color(0.2, 0.06, 0.13) # what a boot leaves on a face
 
 # Each part but the torso has this chance to come off, whole or in bits.
 static func blow_apart(e: Enemy, chance: float) -> void:
@@ -137,6 +139,55 @@ static func wound(e: Enemy, i: int, at: Vector3, power: int) -> void:
 			e.arena.play("crack", e.position, randf_range(1.0, 1.4))
 		e.settle_in_turn.call_deferred(i)
 
+# The player's boot in the enemy's face. No block goes (the user, 2026-12-29: chunks came off the face, and "thats not realistic from kicking"): the head snaps back, the skin
+# goes dark where the boot met the face, blood runs from nose and mouth, and a tooth or two fly. Friends hear of the kick as of a wound with no power at all (`show_wound`).
+static func bruise(e: Enemy, at: Vector3) -> void:
+	if e.pieces.size() < 11 or e.pieces[1].has("gone"):
+		return
+	var piece := e.pieces[1]
+	if not piece.has("gear"):
+		Gore.split(piece)
+		var d: Vector3i = piece.dims
+		var cells: PackedByteArray = piece.cells
+		var paint: PackedColorArray = piece.paint.duplicate() # until now the paint belonged to every zombie with this face
+		var wide: float = piece.size.x * 0.34
+		var low := Gore.cell_at(piece, at - Vector3.ONE * wide)
+		var high := Gore.cell_at(piece, at + Vector3.ONE * wide)
+		for x in range(low.x, high.x + 1):
+			for y in range(0, high.y + 1):
+				for z in range(0, high.z + 1): # from the front
+					var i := Gore.index(d, Vector3i(x, y, z))
+					if not cells[i]:
+						continue
+					var mid := Gore.center(piece, Vector3i(x, y, z))
+					var far := mid.distance_to(at) / wide * randf_range(0.85, 1.15)
+					if absf(mid.x) < piece.size.x * 0.17 and mid.y < 0.03 and randf() < 0.55: # out of the nose, and over the mouth and the chin
+						paint[i] = Tint.dim(Gore.STAIN, randf_range(0.8, 1.5))
+					elif far < 0.5: # the dent
+						paint[i] = Tint.dim(Color(paint[i].lerp(DENT, 0.7), paint[i].a), 0.62)
+					elif far < 1:
+						paint[i] = Color(paint[i].lerp(DENT, 0.8 - 0.6 * far), paint[i].a)
+					break
+		piece.paint = paint
+		redraw(e, 1)
+	if e.arena.coop and not e.arena.quiet:
+		e.arena.coop.wounded(e, 1, at, 0)
+	e.knock(1, at, 55)
+	e.jolt = (e.jolt + Vector3(0.25, randf_range(-0.2, 0.2), randf_range(-0.2, 0.2))).limit_length(0.9)
+	var blood: Arena.Bits.Burst = e.arena.burst(e.mouth(), Color("6a0808"), 14, 0.022) # small drops, because the big drops of a wound look like pieces of the face
+	blood.direction = e.away() * 0.4 + Vector3.UP * 0.8
+	blood.spread = 60
+	blood.fastest = 3.4
+	blood.life = 0.7
+	var teeth: Arena.Bits.Burst = e.arena.burst(e.mouth(), Color("c2b48c"), 1 + randi() % 2, 0.024)
+	teeth.shine = 0
+	teeth.direction = e.away() * 0.4 + Vector3.UP
+	teeth.spread = 45
+	teeth.fastest = 3.2
+	teeth.life = 0.9
+	if randf() < 0.35: # the nose
+		e.arena.play("crack", e.position, randf_range(1.0, 1.4))
+
 static func lost_share(e: Enemy) -> float:
 	return 1 - clampf(float(e.health) / e.max_health, 0, 1)
 
@@ -188,6 +239,10 @@ static func show_wound(e: Enemy, i: int, at: Vector3, power: int, from: Vector3)
 	if piece.has("gear"):
 		return
 	e.hit_from = from
+	if power <= 0: # a boot in the face
+		e.bruise(at)
+		e.hit_from = null
+		return
 	if e.is_tough(i):
 		e.scar(i, at, power)
 	else:

@@ -853,8 +853,7 @@ func clings(delta: float) -> void:
 # The player's boot in the zombie's face.
 func kicked() -> void:
 	arena.play("boot_face", e.mouth())
-	if e.pieces.size() >= 11 and not e.pieces[1].has("gone"):
-		e.wound(1, Vector3(randf_range(-0.08, 0.08), 0.02, -0.16), 50)
+	e.bruise(Vector3(randf_range(-0.08, 0.08), 0.02, -0.18))
 	e.hurt(30)
 	if not still():
 		return

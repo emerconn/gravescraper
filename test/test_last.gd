@@ -186,10 +186,20 @@ func getting_off(a, p) -> void:
 			"ice": h.e.chill(5, 0, 0)
 			"leg": h.e.sever(2, Vector3.ZERO)
 			"boots":
+				var whole := face_blocks(h.e)
+				var paint: PackedColorArray = h.e.pieces[1].paint
 				for k in 4:
 					if last.lead() == h:
 						await tap("melee")
 						await frames(40)
+				check(face_blocks(h.e) == whole and h.e.pieces[1].paint != paint, "the player's boot bruises the face and takes no block out of the head (%d of %d)" % [face_blocks(h.e), whole])
+				var other = some(a, p, 1)[0]
+				whole = face_blocks(other)
+				a.lean.clutch = other
+				a.lean.kicks_off()
+				a.lean.clutch = null
+				await frames(10)
+				check(face_blocks(other) == whole, "nor does the boot on a floor that leans")
 			"launch": h.e.launch(Vector3.FORWARD, 12)
 		await frames(3)
 		check(last.lead() != h and not h.still(), "%s: the zombie lets go" % what)
@@ -199,6 +209,9 @@ func getting_off(a, p) -> void:
 		p.down = false
 		p.fall.how = ""
 		check(last.stub[0] == null and last.stub[1] == null and p.dragged == Vector3.ZERO, "and nothing of the hand is left")
+
+func face_blocks(e) -> int:
+	return -1 if e.pieces[1].has("gone") else e.pieces[1].get("cells", e.pieces[1].solid).count(1)
 
 # What you can do on your back.
 func from_the_floor(a, p) -> void:

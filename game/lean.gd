@@ -433,7 +433,7 @@ func kicks_off() -> bool:
 		return false
 	arena.play("boot_clear", clutch.position)
 	arena.hud.learn.call("leg")
-	clutch.wound(1, Vector3(0, 0.02, -0.15), 45)
+	clutch.bruise(Vector3(randf_range(-0.07, 0.07), 0.02, -0.18))
 	if is_instance_valid(clutch) and clutch.health > 0:
 		clutch.hurt(25)
 	arena.player.body.speed += Vector3(0, 0.8, 0) - arena.player.basis.inverse() * way

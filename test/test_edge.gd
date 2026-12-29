@@ -785,10 +785,12 @@ func on_your_leg(a, p) -> void:
 	check(await until(func() -> bool: p.edge.grip = 1.0; return all[0].rung > 1.9, 12), "the zombie climbs up the player's leg")
 	check(await until(func() -> bool: p.edge.grip = 1.0; return p.health < 100, 4), "and bites")
 	check(all[0].e.position.y < p.edge.eyes.y - 1.0 and all[1].e.position.y < all[0].e.position.y - 0.7, "the zombies hang under the player, one below the other")
+	var heads := all.map(func(w) -> Array: return [w.e, w.e.pieces[1].get("cells", w.e.pieces[1].solid).count(1)])
 	for k in 4:
 		await tap("melee")
 		await frames(40)
 	check(p.edge.below.is_empty() and p.edge.hangs(), "the player's boot in the zombie's face, and both zombies are gone")
+	check(heads.all(func(h: Array) -> bool: return not is_instance_valid(h[0]) or h[0].pieces[1].has("gone") or h[0].pieces[1].get("cells", h[0].pieces[1].solid).count(1) == h[1]), "and the boot took no block out of a head")
 	# Shot off
 	await hang_there(a, p)
 	var e = one(a, p, 0.3)

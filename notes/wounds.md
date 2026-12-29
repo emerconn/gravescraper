@@ -31,6 +31,7 @@ Shots take blocks out of a body, parts come off, and what is inside shows. The u
 - **Deadly headshots differ on purpose** (`ruin_head`): a hole, a slab off, the whole head off, or bursting (`pop`), more likely with more overkill.
 - **Blown apart** (`blow_apart`): `OVERKILL` times the full health within a quarter second blows the body apart.
 - **A part that is hit** (`knock`) goes with the shot and hangs in the joint (`loose`), and a leg that is hit gives way (`give`).
+- **A boot in the face takes no block out** (`bruise`; the user, 2026-12-29: chunks came off the face with every kick, "thats not realistic from kicking"): the head snaps back, a dent and a bruise are painted, blood runs from nose and mouth, and a tooth or two fly. Every kick calls `bruise` and never `wound`. The paint is copied first, because all zombies with the same face share the paint. A stamp on a loose head may still break the head.
 - **How big a hole is** (`hole_of`): a head has less flesh than the head seems to have, with an open mouth and sockets, so a head gets a smaller hole. Count again when heads are hollowed out further.
 
 ## The dead aren't done
