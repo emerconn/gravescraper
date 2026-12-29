@@ -6859,7 +6859,7 @@ func rigs() -> void:
 	check(a.city.place.of[1] == 4 and a.goes_up(), "and halfway up the stairs the colours of the next floor")
 	p.position = at.call(over) + Vector3(3, 0, 0)
 	a.mirror.step(0.1)
-	check(((a.mirror.position - p.position) * Vector3(1, 0, 1)).length() < 0.1 and absf(a.mirror.position.y - ground - a.mirror.LOW) < 0.1 and a.mirror.cull_mask & a.SEEN == 0, "what the puddles mirror is seen from where the player is, close to the floor, and without enemies")
+	check(((a.mirror.eye.position - p.position) * Vector3(1, 0, 1)).length() < 0.1 and absf(a.mirror.eye.position.y - ground - a.mirror.LOW) < 0.1 and a.mirror.eye.cull_mask & a.SEEN == 0, "what the puddles mirror is seen from where the player is, close to the floor, and without enemies")
 	a.free()
 
 # Nothing that flies goes through a walkway, a ramp or a railing. (Tower 905298, floor 16: the user stood in the drill's ring, and

@@ -197,6 +197,7 @@ func measure(what: String, secs: float) -> void:
 	var shaders: int = made.call()
 	RenderingServer.viewport_set_measure_render_time(view, true)
 	print("PASSES from here")
+	RenderingServer.render_loop_enabled = ${!!process.env.VSYNC} # drawn by hand and never shown: when a notification lies over the window, macOS holds every window at 120 frames a second
 	var d := 0.0
 	var by_hand := 0
 	while t < secs:
@@ -215,6 +216,7 @@ func measure(what: String, secs: float) -> void:
 		if Engine.get_physics_frames() != step:
 			steps.append(d)
 			physics += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+	RenderingServer.render_loop_enabled = true
 	all.sort()
 	steps.sort()
 	var middle: float = steps[steps.size() / 2] if steps else 0.0

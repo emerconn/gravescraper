@@ -9,7 +9,7 @@ paths:
 
 # Speed: how the game keeps 120 frames a second. Read this before you add an effect, a shader, or anything there are many of
 
-The user wants 120 frames a second always. How to measure is in [measuring](measuring.md).
+The user wants 120 frames a second always, and as many as possible on screens with 240 (2026-12-28), without losing any of the look. How to measure is in [measuring](measuring.md).
 
 ## New effects and materials
 
@@ -44,6 +44,8 @@ The user wants 120 frames a second always. How to measure is in [measuring](meas
 
 - **At most 1,200 lines** (`MOST`), also on a sharper screen. When the screen gets fewer frames than the screen can show and the graphics chip is the reason (`BUSY`), the view gets a few lines fewer, down to `LEAST`, and the lines come back once all is well. So weaker computers run the game without a second, simpler look.
 - **Count the frames that arrive, never the time of single frames:** with the screen's rhythm on, a frame with a physics step takes 12 ms and the next one 5, and the screen still gets all 120. The chip's time alone says nothing either: on a quiet screen the chip works slowly to save power.
+- **Never fewer lines for more than 120 frames** (`KEEPS`): on a screen with 240 the view would sink to 720 lines in every fight.
+- **Tried, and not worth the change** (2026-12-28): stretching 1,000 lines with FSR or Apple's own way saves 5 to 7%, because the stretching costs time as well.
 - **`fixed`** keeps 1,200 lines while measuring and taking pictures. `ADAPTS=1 node test/film.mjs` measures as a player plays.
 
 ## Bursts and blood (`bits.gd`)
@@ -55,6 +57,12 @@ The user wants 120 frames a second always. How to measure is in [measuring](meas
 - **Smoke has a separate mesh** with `PUFF` blocks to a place, because a thread of smoke is many times one block.
 - **Big blocks shrink right before the player's eyes,** or one block is all the player sees of an explosion.
 - **Blood and soot on surfaces** (`splat`) are flat, so `fit` makes big stains smaller until the stains stay on the surface underneath. Soot is the colour `SOOT`, which the shader (`MARKS`) crumbles into blocks: in plain black soot looked like boxes on the wall (the user).
+
+## What the chip works on (2026-12-28, open fight, of 4.4 ms)
+
+- **What is solid 1.7 ms, sorting the lamps into parts of the view 0.6, shadows 0.5, a first pass for depth 0.4, the display 0.4, the film's colours 0.35.** `PASSES=1 node test/film.mjs` says so for any scene.
+- **Guesses were wrong again and again**, so build the roughest version of an idea first and measure that. Without any gain: a shorter way through `light()` in `paint.gd` for lamps that don't reach the dot (kept, because other chips may gain), a shorter list for lamps (`max_clustered_elements`), no first pass (`depth_prepass`), 1 to 4% for a player who throws no shadow and for a smaller picture of the moon's shadow.
+- **Drawing shadows costs the main thread, not the chip**: 0.45 ms of each frame for some 1,100 draws in the open.
 
 ## Loading
 

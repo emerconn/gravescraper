@@ -28,6 +28,7 @@ window/stretch/aspect="expand"
 [physics]
 
 3d/physics_engine="Jolt Physics"
+common/physics_jitter_fix=0.0
 
 [rendering]
 
@@ -35,8 +36,6 @@ anti_aliasing/quality/msaa_3d=1
 renderer/rendering_method="forward_plus"
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/positional_shadow/atlas_size=2048
-reflections/reflection_atlas/reflection_size=256
-reflections/reflection_atlas/reflection_count=1
 rendering_device/vsync/frame_queue_size=3
 textures/decals/filter=0
 textures/light_projectors/filter=0
@@ -88,4 +87,20 @@ puffs={
 bounced={
 "type": "sampler2D",
 "value": ""
+}
+seen={
+"type": "sampler2D",
+"value": ""
+}
+beyond={
+"type": "sampler2D",
+"value": ""
+}
+air_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+seen_from={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }

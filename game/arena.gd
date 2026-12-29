@@ -487,9 +487,6 @@ func build_lighting() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8fa898")
 	env.ambient_light_energy = 0.6
-	env.ssr_enabled = true # wet stone, blood and polished floors mirror what the player sees
-	env.ssr_fade_in = 0.1
-	env.ssr_fade_out = 1.2
 	env.volumetric_fog_enabled = true # the haze here, and what lies on the floor in mist.gd
 	env.volumetric_fog_emission = Color("1a2a22")
 	env.volumetric_fog_density = 0.008

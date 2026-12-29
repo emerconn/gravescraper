@@ -45,7 +45,8 @@ vec3 flared(vec3 at, vec3 n, float around) { // around: how much of the light co
 const WET := """
 void light() {
 	float much = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b)) * ATTENUATION / PI, on = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
-	if (wet > 0.5) {
+	if (much <= 0.0) { // a lamp that doesn't reach here
+	} else if (wet > 0.5) {
 		on *= much;
 		DIFFUSE_LIGHT += vec3(on / (1.0 + on * 1.3));
 		SPECULAR_LIGHT += step(0.994, dot(NORMAL, normalize(LIGHT + VIEW))) * min(much, 1.0) * 0.4 * step(0.9, wet);

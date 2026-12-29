@@ -292,7 +292,7 @@ shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, shadows_disabled, cull_disabled, ambient_light_disabled;
-uniform vec3 air; // the air's own light, which the engine would add. But the engine would also look for what each dot mirrors, and that was a quarter of what landed blood cost
+global uniform vec4 air_light; // the air's own light, which the engine would add. But the engine would also look for what each dot mirrors, and that was a quarter of what landed blood cost
 const float GREY = 0.006; // what even dry blood mirrors: without that grey the film takes dried blood for fresh blood
 varying flat vec4 mine; // dice, how dry, how long the trace is, how big. Less than 0: the blood has taken over blocks of the floor or the wall
 varying flat float wide;
@@ -334,7 +334,7 @@ void fragment() {
 	ALBEDO = to_light(red);
 	EMISSION = to_light(red * (taken ? mix(0.3, 0.06, mine.y) : 0.3)); // blood is never lost in the dark, and in a golden haze blood without a little light of the blood's own is brown
 	vec4 around = from_all_sides((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(INV_VIEW_MATRIX) * NORMAL);
-	EMISSION += (ALBEDO + GREY) * mix(air, around.rgb, around.a);
+	EMISSION += (ALBEDO + GREY) * mix(air_light.rgb, around.rgb, around.a);
 	ROUGHNESS = 1.0;
 	FOG = vec4(0.03, 0.012, 0.014, taken ? 0.6 * smoothstep(6.0, 26.0, length(VERTEX)) : 0.0); // instead of the real haze and mist: under blue mist the film takes blood for rust, and without any haze every flake far away is black on grey
 }
@@ -568,8 +568,6 @@ func _process(delta: float) -> void:
 	var up: Variant = about.get_shader_parameter("upwards")
 	var down: Vector3 = -up if up else Vector3.DOWN
 	var glass: Variant = about.get_shader_parameter("glass")
-	var light: Color = arena.air.ambient_light_color.srgb_to_linear() * arena.air.ambient_light_energy
-	material_override.set_shader_parameter("air", Vector3(light.r, light.g, light.b))
 	var top := PackedFloat32Array([from.x, from.y, from.z, dt, clock, used, next, frames, down.x, down.y, down.z, glass if glass else 0.0, many, now.size(), boxes.size() / 16, 0, blast.x - here.x, blast.y - here.y, blast.z - here.z, blast.w])
 	blast = Vector4.ZERO
 	for side: Plane in eye.get_frustum().slice(2):

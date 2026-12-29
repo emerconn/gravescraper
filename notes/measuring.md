@@ -22,6 +22,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 | What does the player get? | `VSYNC=1 PICTURES=0 SIZE=1728x1080x2 node test/film.mjs scene.gd`, with a fight that goes on for a while. Only the frames a second count then |
 | Which big moment makes one frame slow? | `SIZE=1728x1080x2 node test/film.mjs test/spikes.gd`, `test/spikes_bosses.gd`, `test/spikes_big.gd`, `test/spikes_crane.gd` |
 | Which function takes the time? | `node test/stopwatch.mjs scene.gd`, in Docker without a window |
+| What does the chip do all the time? | `PASSES=1 PICTURES=0 SIZE=1728x1080x2 node test/film.mjs test/moments.gd`: shadows, solid things, fog, glow, display |
 | How long does the app load? | `LOAD=1 node test/film.mjs scene.gd`, 2.8 seconds with prepared shaders |
 
 - **Windows:** frame rates need a window, and a window needs the user's word. While the file `no-windows` is in the shared `.git` folder, the processor draws the pictures in Docker (Mesa's llvmpipe, `test/drawn.Dockerfile`): the same pictures, 30 to 60 seconds for a moment at `SIZE=800x500x1`, but no frame rates. GitHub's Macs can't draw the game at all.
@@ -33,6 +34,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 - **Both versions ran in the same hour, in turns:** the same version ran at 310 to 350 frames a second in the morning and at 225 in the evening. `BUILD=folder` and `WORK=folder` build two versions first, `RUNS=3` measures three times.
 - **The slow event is slow alone, too:** the long list of `spikes.gd` takes ten minutes and warms the Mac, so everything near the end looks slow (26 ms in the list, 6 ms alone). A single frame of 16 ms with a frame of 9 behind, at another place in each run, comes from macOS.
 - **The fight went on for a while:** once the four seconds of `moments.gd` looked fine while a long church fight fell from 120 to 89 frames.
+- **Nothing has to reach the screen:** `measure` draws by hand and never shows the picture. When a notification lies over the window, macOS holds every window at 120 frames a second, also in full screen.
 - **"busy" is under 100%.** Over 100% the numbers say more about other programs.
 
 ## Read the output
@@ -51,7 +53,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 ## After a change
 
 - **A new big moment** gets a line in `spikes.gd`, `spikes_bosses.gd` or `spikes_big.gd`. Run the scenes after changing effects.
-- **After changing effects or a fight,** compare before and after. Reference of 2026-12-28 at `SIZE=1728x1080x2`: 190 frames a second in an open fight without a limit, 168 in the church, and 116 to 120 with `VSYNC=1`.
+- **After changing effects or a fight,** compare before and after. Reference of 2026-12-28 at `SIZE=1728x1080x2`: 220 frames a second in an open fight without a limit, 188 in the church, and 116 to 120 with `VSYNC=1`.
 
 ## Files
 

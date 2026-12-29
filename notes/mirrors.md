@@ -1,6 +1,7 @@
 ---
 paths:
   - "game/mirror.gd"
+  - "game/seen.gdshaderinc"
 ---
 
 # Mirrors: puddles, fresh blood, wet steel and polished floors
@@ -11,25 +12,28 @@ Everything mirrored is really there (the user, 2026-12-27: the reflection "isnt 
 
 | File | What the file does |
 |---|---|
-| `game/mirror.gd` | The picture that puddles, blood and steel mirror, taken from where the player is. |
+| `game/mirror.gd` | The two pictures that puddles, blood and steel mirror, and the small camera that looks all around. |
+| `game/seen.gdshaderinc` | How a spot looks into the two pictures, and how much of the light the spot throws back. For every shader of something that shines. |
 
-## Two things together
+## Two pictures
 
-- **What the player sees at the same moment** (lamps, candles, zombies, eyes, muzzle flashes) comes from the engine's own mirrors (`ssr_enabled` in `arena.gd`), drawn at half size.
-- **Everything outside the picture** (the towers with the real windows, the steel overhead, the walls) comes from `mirror.gd`, one of the engine's reflection probes: a picture in all six directions from where the player is, 256 dots wide (`reflection_size` in `project.godot`), one direction in each frame.
-- **A new picture** comes when the player has walked 4 m (`WALKED`) and every 3 seconds (`EVERY`), so lamps that go out and a burning city show up. A probe that hasn't moved takes no new picture, so `step` moves the probe by a centimetre.
-- **Enemies and what the player holds are left out** (`cull_mask`), or both would stand still in every puddle. The gun's steel mirrors the same picture.
+- **What the player sees at the same moment** (`seen`: lamps, zombies, eyes, muzzle flashes): a copy of the last frame, 960 by 600 dots, with how far away each dot is. `mirrored` follows the line of sight through the copy, step by step.
+- **Everything beyond the edge of the view** (`beyond`: the towers with the real windows, the steel overhead, the walls): six pictures from where the player is, one side in each frame, `SIDE` dots wide. New pictures come when the player has walked `WALKED` metres and every `EVERY` seconds, so lamps that go out and a burning city show up.
+- **Enemies and what the player holds are left out of the six pictures** (`cull_mask`), or both would stand still in every puddle.
+- **The engine's camera numbers are turned already** (`get_cam_projection`): upside down, and the depth goes from 1 to 0. With the numbers from the handbook every distance came out as 0, and no puddle mirrored anything, and only a look at the picture showed that.
 
 ## Where the world mirrors (paint.gd)
 
+- **Only what is smoother than 0.7** looks into the pictures. Whatever is duller gets a grey of the light around (`air`).
 - **Only what lies flat mirrors well**, so in a puddle and in deep blood the slopes of the stones go (`slope`). `mirrors` in `paint.gd` says where.
+- **Floors take finer steps** (`calm`), so that a small lamp far away glints on a wet floor, and show the slope of every block. On a wall or a ceiling the slopes count little, or the ceiling glitters.
+- **Matt steel mirrors softly** (`matt`): less slope, and an average of some dots. With hard dots the steel in the club sparkled.
 - **More than water really would**: `SPECULAR` goes up where `mirrors` is 1, or nobody would see the picture on a dark floor.
 - **No shine of the lamp on top** (`light()` in `paint.gd`): the lamp is mirrored already, and with the engine's shine each lamp was a white ball on the floor.
 - **A white ball with a black dot in the middle** is one dot of the picture that is no number: the glow spreads the dot over everything around. In a shader that comes from `pow` of a number under 0 (`1.0 - dot(...)`, when rounding makes the `dot` a hair more than 1), from `normalize` of nothing, or from dividing by 0. So `clamp` first.
 
-## What mirroring costs (2026-12-28)
+## Why not the engine's own mirrors (2026-12-28)
 
-- **The engine's own mirrors** take 0.6 to 0.7 ms, and half as many steps (`ssr_max_steps`) save nothing.
-- **The picture from `mirror.gd`** costs 0.25 ms in the open and up to 0.5 in the church, all the time and not when a new picture is taken: every dot of the floor, the walls and the bodies asks for the picture, however rough the dot is. A probe without strength costs the same, and only what lies outside the probe's box asks for nothing.
-- **What mirrors nothing can leave all of that out**: with `ambient_light_disabled` the shader adds the light from all sides without the engine (`air` in `clots.gd`). That saved a quarter of what landed blood costs, 0.2 ms in a fight.
-- **The price of that**: in the shade of a bright room such blood is a little redder than before, because the old grey came from the whole room. The user wants blood to be the strongest red, so the change stayed. A little grey (`GREY`) stands for what even the roughest thing mirrors, or the film takes dried blood for fresh blood.
+- **The engine works for every dot**, also for dry stone. The engine's mirrors in the picture (`ssr_enabled`) took 0.7 ms, and the reflection probe 0.2 ms in the open and 0.4 in the church. Our own cost next to nothing where nothing shines: 6 to 15% more frames in the four fights of `moments.gd`, and lamps glint on wet floors.
+- **So `paint.gd` says `ambient_light_disabled`** and adds the light from all sides without the engine (`air_light`, set in `mirror.gd` in every frame). Landed blood (`clots.gd`) does the same.
+- **The price of that for blood**: in the shade of a bright room landed blood is a little redder than before, because the old grey came from the whole room. The user wants blood to be the strongest red, so the change stayed. A little grey (`GREY`) stands for what even the roughest thing mirrors, or the film takes dried blood for fresh blood.

@@ -11,7 +11,8 @@ const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
 #include "res://game/around.gdshaderinc"
-render_mode specular_occlusion_disabled;
+#include "res://game/seen.gdshaderinc"
+render_mode ambient_light_disabled; // the engine would look for what each dot mirrors, also on dry stone (mirror.gd)
 uniform vec4 albedo_color = vec4(1.0);
 uniform vec4 emission = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy_multiplier = 1.0;
@@ -129,6 +130,7 @@ void vertex() {
 
 void fragment() {
 	//HOLE_SEEN
+	vec3 plain = NORMAL; // without the slopes of the blocks
 	vec3 paint = COLOR.rgb * albedo_color.rgb;
 	float rough = roughness, metal = metallic;
 	vec3 glint = vec3(0.0);
@@ -334,21 +336,30 @@ void fragment() {
 	EMISSION = shine;
 	METALLIC = metal;
 	ROUGHNESS = rough;
-	IRRADIANCE = from_all_sides(here_, faces);
 	ALBEDO = to_light(ALBEDO);
-	EMISSION = to_light(EMISSION);
+	vec4 around = from_all_sides(here_, faces);
+	vec3 air = mix(air_light.rgb, around.rgb, around.a);
+	EMISSION = to_light(EMISSION) + ALBEDO * (1.0 - metal) * air;
+	if (CAMERA_VISIBLE_LAYERS != 1u) { // the picture for the puddles needs no puddles
+		EMISSION += mirrors_back(here_, normalize(here_ - CAMERA_POSITION_WORLD), faces, mat3(INV_VIEW_MATRIX) * plain, rough, mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, metal), metal, air, rnd(floor(at * 32.0)), up > 0.5 ? 1.0 : mirrors);
+	}
 }
 
 // The engine's own light (Burley and GGX) but for one thing: a puddle mirrors the lamp already (mirror.gd), and with the engine's shine on top each lamp was a white ball on the floor.
 void light() {
-	float to_lamp = clamp(dot(NORMAL, LIGHT), 0.0, 1.0), to_eye = clamp(dot(NORMAL, VIEW), 0.0001, 1.0); // a hair over 1, and pow() makes a dot that is no number: a white ball on the screen
-	vec3 half_way = normalize(LIGHT + VIEW + vec3(0.00001));
-	float turned = clamp(dot(LIGHT, half_way), 0.0, 1.0), even = clamp(dot(NORMAL, half_way), 0.0, 1.0), slant = 2.0 * turned * turned * ROUGHNESS - 0.5;
-	vec3 much = LIGHT_COLOR * ATTENUATION * to_lamp;
-	DIFFUSE_LIGHT += much / PI * (1.0 + slant * pow(1.0 - to_lamp, 5.0)) * (1.0 + slant * pow(1.0 - to_eye, 5.0));
-	float a = max(ROUGHNESS * ROUGHNESS, 0.001), fall = 1.0 + even * even * (a * a - 1.0), shine = a * a / (PI * fall * fall) * 0.5 / max(mix(2.0 * to_lamp * to_eye, to_lamp + to_eye, a), 0.0001);
-	vec3 back = mix(vec3(0.04 + 0.1 * frost), ALBEDO, METALLIC);
-	SPECULAR_LIGHT += much * SPECULAR_AMOUNT * shine * (back + (1.0 - back) * pow(1.0 - turned, 5.0)) * (1.0 - mirrors);
+	float to_lamp = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	if (ATTENUATION * to_lamp > 0.0) { // the engine asks for every lamp in this part of the screen, also for lamps that don't reach here or stand behind a wall. The engine's own light skips the lamps alone, a light() doesn't
+		float to_eye = clamp(dot(NORMAL, VIEW), 0.0001, 1.0); // a hair over 1, and a power makes a dot that is no number: a white ball on the screen
+		vec3 half_way = normalize(LIGHT + VIEW + vec3(0.00001));
+		float turned = clamp(dot(LIGHT, half_way), 0.0, 1.0), even = clamp(dot(NORMAL, half_way), 0.0, 1.0), slant = 2.0 * turned * turned * ROUGHNESS - 0.5;
+		vec3 rest = 1.0 - vec3(to_lamp, to_eye, turned), fifth = rest * rest;
+		fifth *= fifth * rest; // to the power of five
+		vec3 much = LIGHT_COLOR * ATTENUATION * to_lamp;
+		DIFFUSE_LIGHT += much / PI * (1.0 + slant * fifth.x) * (1.0 + slant * fifth.y);
+		float a = max(ROUGHNESS * ROUGHNESS, 0.001), fall = 1.0 + even * even * (a * a - 1.0), shine = a * a / (PI * fall * fall) * 0.5 / max(mix(2.0 * to_lamp * to_eye, to_lamp + to_eye, a), 0.0001);
+		vec3 back = mix(vec3(0.04 + 0.1 * frost), ALBEDO, METALLIC);
+		SPECULAR_LIGHT += much * SPECULAR_AMOUNT * shine * (back + (1.0 - back) * fifth.z) * (1.0 - mirrors);
+	}
 }
 """
 

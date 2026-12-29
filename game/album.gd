@@ -82,7 +82,7 @@ var coming := {} # the picture to be taken next: also when (`due`), where to loo
 var latest := {}
 var fell: Array[float] = [] # when the last enemies died
 var hung := 0.0 # seconds that the player has been lying among the pictures
-var lens := Compositor.new()
+var lens := Lens.new()
 var onto: DrawableTexture2D # the print the next frame goes on
 var blanks: Array[DrawableTexture2D] = []
 var spare := DrawableTexture2D.new() # painted along and never looked at (`spare` in pools.gd)
@@ -96,9 +96,7 @@ func _init() -> void:
 		toned.set_shader_parameter("back", Film.BACK_OUT.inverse())
 		printed = Shader.new()
 		printed.code = PRINT
-	var one := Lens.new()
-	one.to = develop
-	lens.compositor_effects = [one]
+	lens.to = develop
 	spare.setup(WIDE, HIGH, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color.BLACK)
 	for k in MOST + 1:
 		var blank := DrawableTexture2D.new()
@@ -203,12 +201,12 @@ func look(print_: DrawableTexture2D) -> void:
 	if not RenderingServer.get_rendering_device():
 		return
 	onto = print_
-	RenderingServer.scenario_set_compositor(arena.get_world_3d().scenario, lens.get_rid()) # whichever camera the player sees with by then: a player who falls to death sees with the camera of the grave
+	arena.mirror.sees.compositor_effects = [arena.Mirror.seen, lens]
 
 func develop(drawn: RID, size: Vector2) -> void:
 	if not onto or not is_inside_tree():
 		return
-	RenderingServer.scenario_set_compositor(arena.get_world_3d().scenario, RID())
+	arena.mirror.sees.compositor_effects = [arena.Mirror.seen]
 	var view := Texture2DRD.new()
 	view.texture_rd_rid = drawn
 	var shape := float(WIDE) / HIGH

@@ -25,7 +25,7 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 
 ## The rules here
 
-- **Every shader of whatever stands or lies on a floor** ends with `IRRADIANCE = from_all_sides(...)` (`around.gdshaderinc`). A shader without that line is too bright in every room: the stains on the walls and the landed blood were, and seemed to float.
+- **Every shader of whatever stands or lies on a floor** ends with `IRRADIANCE = from_all_sides(...)` (`around.gdshaderinc`). `paint.gd` and `clots.gd` add that light without the engine ([mirrors](mirrors.md)). A shader without that line is too bright in every room: the stains on the walls and the landed blood were, and seemed to float.
 - **No shader says both `TIME` and `discard`** in `fragment()`, or moves `VERTEX` by `TIME`: a lamp then draws all shadows again in every frame, even when nothing moves. One bullet hole in a wall did that to every lamp around (2026-12-28). Use a uniform that is only set while something moves (`now` in `paint.gd`), and tell the lamps when something has changed (`shows` in `holes.gd`).
 - **A new kind of light** (a first spotlight, say) is a new shader for everything the light touches: see [speed](speed.md).
 
@@ -67,6 +67,6 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 
 ## What the light costs
 
-- **In the church, the dearest place** (chip, at 1728x1080x2, 5.7 ms in all): lamps 1.1 ms, church windows 1.1, mirrors 0.7, shadows 1.0, fog 0.2, glow 0.2.
+- **In the church, the dearest place** (chip, at 1728x1080x2, 5.2 ms in all): lamps 1.1 ms, church windows 1.0, shadows 0.8, fog 0.2, glow 0.2.
 - **Edges**: without the smoother edges (`msaa_3d`) the chip needs 0.45 to 0.6 ms less, but the game is made of hard edges. SMAA in place of MSAA saves only 0.2 ms, too little to risk the look (nobody has compared the pictures).
 - **Glow and frames**: a smoother glow (`glow/upscale_mode`) costs 0.4 ms and looks the same. `frame_queue_size` 3 lets the chip and the scripts work at the same time.
