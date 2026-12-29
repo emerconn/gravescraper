@@ -144,7 +144,7 @@ func put_rails(cells: Rect2i) -> void:
 			for b: Array in Look.stub():
 				all.append([turned * Transform3D(Basis(), Vector3(-1, 0, 0)) * b[0], b[1], b[2]])
 		arena.box(root, edge + ahead * 0.3 + Vector3.UP * 3, Vector3(n * Arena.CELL + 1.2, 6, 0.6) if side % 2 == 0 else Vector3(0.6, 6, n * Arena.CELL + 1.2), null, Arena.FENCE)
-	all.append_array(Look.frame(deck))
+	all.append_array(Look.frame(deck, Arena.stairwell(number - 1)))
 	for k in 60: # a warning all along the edge
 		var side := k % 4
 		var ahead := Vector3.FORWARD.rotated(Vector3.UP, -side * PI / 2)

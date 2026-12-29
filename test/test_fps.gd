@@ -8271,6 +8271,7 @@ func hangings() -> void:
 	a.free()
 
 func floors() -> void:
+	await way_up()
 	var a: Node3D = await new_game()
 	var bad := []
 	var seen := {}
@@ -8394,7 +8395,84 @@ func hoist_maps() -> void:
 		if map.keys().any(func(c): return (map[c] == " ") == open.has_point(c)) or map.values().count("#") > 7:
 			wrong.append(tower)
 	check(wrong.is_empty(), "the crane floor is one deck without holes, and next to nothing blocks the player's view")
+	for tower in [99695] + range(1, 40):
+		for n in range(7, 30):
+			if F.plan_of(tower, n) == "crane":
+				var cells: Rect2i = F.area(tower, n).grow(-1)
+				var hole: Rect2 = a.stairwell(n - 1)
+				if a.Crane.Look.frame(Rect2(cells.position * a.CELL, cells.size * a.CELL), hole).any(func(b: Array) -> bool: return Rect2(b[0].origin.x - b[1].x / 2, b[0].origin.z - b[1].z / 2, b[1].x, b[1].z).intersects(hole)):
+					wrong.append("%d:%d" % [tower, n])
+	check(wrong.is_empty(), "no beam under the crane's floor crosses the hole of the stairs %s" % [wrong.slice(0, 4)])
 	a.free()
+
+# The way up has to be free, from the first step to the head room over the last step: the girders under the crane's floor went right through the stairs (2026-12-29).
+# Builds floors of many towers and looks at every box, once for the stairs that come up through the hole in that floor, and once for the stairs that lead up from there.
+func way_up() -> void:
+	var a: Node3D = await new_game()
+	var bad := {}
+	var many := 0
+	var plans := {}
+	for k in 24:
+		for n: int in [7, 2 + k]:
+			var tower: int = [99695, 1, 861501][k] if k < 3 else k * 2477
+			if n == 7 and k > 2:
+				continue
+			a.tower_seed = tower
+			a.Floors.picked.clear()
+			if k % 2 and n > 1 and not a.Floors.one_way(n):
+				a.Floors.picked[n] = a.Floors.other_way(tower, n)
+			var site = a.mason.ask(n)
+			site.finish(k % 5 == 0) # the scenery takes long, and stays away from the stairs anyway (kept_clear)
+			plans[a.Floors.plan_of(tower, n)] = true
+			many += 1
+			for of: Array in [[n - 1, -a.FLOOR_H], [n, 0.0]]:
+				for what: String in on_the_stairs(a, site.root, of[0], of[1]):
+					bad.get_or_add("%s, %s" % [a.Floors.plan_of(tower, n), what], []).append("%d:%d" % [tower, n])
+			site.root.free()
+			await process_frame
+	for what: String in bad:
+		print("WRONG in the way on the stairs: %s, on %s" % [what, bad[what].slice(0, 4)])
+	check(bad.is_empty() and plans.size() > 7, "nothing stands or hangs in the way on any stairs (%d floors, %d plans)" % [many, plans.size()])
+	a.free()
+
+# Every box and every solid thing of a floor that reaches into the room a player needs on the stairs up from floor n. low: how high floor n is, seen from the floor.
+func on_the_stairs(a, root: Node3D, n: int, low: float) -> Array:
+	var up: int = a.stairs_of(n).up
+	var hole: Rect2 = a.stairwell(n)
+	var room: Array[AABB] = []
+	for i in a.STEPS + 3: # three more on the floor up there
+		var z: float = (hole.position.y if up > 0 else hole.end.y) + up * i * hole.size.y / a.STEPS
+		var high: float = minf(i + 1, a.STEPS) * a.FLOOR_H / a.STEPS + 0.05
+		room.append(AABB(Vector3(hole.position.x + 0.15, low + high, minf(z, z + up * hole.size.y / a.STEPS)), Vector3(hole.size.x - 0.3, 2.0, hole.size.y / a.STEPS)))
+	var whole := AABB(room[0])
+	for r in room:
+		whole = whole.merge(r)
+	var found := {}
+	var looks := func(at: Transform3D, size: Vector3, what: Node) -> void:
+		var box := at * AABB(-size / 2, size)
+		if not box.intersects(whole):
+			return
+		var back := at.affine_inverse()
+		if room.any(func(r: AABB) -> bool: return box.intersects(r) and (back * r).intersects(AABB(-size / 2, size))):
+			var from: Node = what
+			while from != root and not from.get_script():
+				from = from.get_parent()
+			found["%s %s, %.1f m up" % ["solid" if what is CollisionShape3D else "box", from.get_script().resource_path.get_file() if from != root else "of the floor", box.get_center().y - low]] = true
+	for m: Node in root.find_children("*", "Node3D", true, false):
+		var at := Transform3D()
+		var from: Node = m
+		while from != root:
+			if from is Node3D:
+				at = from.transform * at
+			from = from.get_parent()
+		if m is MultiMeshInstance3D and m.has_meta("boxes"):
+			for b: Array in m.get_meta("boxes"):
+				looks.call(at * b[0].orthonormalized(), b[1] * b[0].basis.get_scale(), m)
+		elif m is MeshInstance3D and m.mesh is BoxMesh:
+			looks.call(at.orthonormalized(), m.mesh.size * at.basis.get_scale(), m)
+		elif m is CollisionShape3D and m.shape is BoxShape3D and not m.disabled and m.get_parent() is StaticBody3D and m.get_parent().collision_layer & (a.WORLD | a.GRATE):
+			looks.call(at.orthonormalized(), m.shape.size, m)
+	return found.keys()
 
 func hang(a, k := 0) -> void: # the crane floor is out there already
 	a.go_to_floor(7)

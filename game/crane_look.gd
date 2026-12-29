@@ -246,16 +246,27 @@ static func lamp() -> Array:
 		box(all, Vector3(0.5, -0.24, 0).rotated(Vector3.UP, k * PI / 2), Vector3(0.05, 0.4, 0.05), paint(DARK, 0.4))
 	return all
 
-# Steel beams under the floor, which the player sees at the edge and from the floor below.
-static func frame(deck: Rect2) -> Array:
+# Steel beams under the floor, which the player sees at the edge and from the floor below. hole: where the stairs come up, and no beam may cross the hole.
+static func frame(deck: Rect2, hole: Rect2) -> Array:
 	var all := []
 	var rust := paint(RUST, 0.3)
 	for x: float in [deck.position.x + 0.2, deck.end.x - 0.2]:
 		box(all, Vector3(x, -0.75, deck.get_center().y), Vector3(0.4, 0.55, deck.size.y), rust)
 	for z: float in [deck.position.y + 0.2, deck.end.y - 0.2]:
 		box(all, Vector3(deck.get_center().x, -0.75, z), Vector3(deck.size.x, 0.55, 0.4), rust)
+	var room := hole.grow(0.25)
+	var beside := [deck.position.x, deck.end.x] # the beams to the left and to the right of the hole
 	for k in 6:
-		box(all, Vector3(lerpf(deck.position.x, deck.end.x, (k + 1) / 7.0), -0.72, deck.get_center().y), Vector3(0.3, 0.45, deck.size.y - 0.1), rust)
+		var x := lerpf(deck.position.x, deck.end.x, (k + 1) / 7.0)
+		var ends := [deck.position.y + 0.05, deck.end.y - 0.05]
+		if x > room.position.x - 0.15 and x < room.end.x + 0.15:
+			ends = [ends[0], room.position.y, room.end.y, ends[1]]
+		else:
+			beside[int(x > room.end.x)] = maxf(beside[0], x) if x < room.end.x else minf(beside[1], x)
+		for i in range(0, ends.size(), 2):
+			box(all, Vector3(x, -0.72, (ends[i] + ends[i + 1]) / 2), Vector3(0.3, 0.45, ends[i + 1] - ends[i]), rust)
+	for z: float in [room.position.y - 0.15, room.end.y + 0.15]: # what the two halves of a beam that is cut hang on
+		box(all, Vector3((beside[0] + beside[1]) / 2, -0.7, z), Vector3(beside[1] - beside[0] - 0.3, 0.4, 0.3), rust)
 	return all
 
 # The top of the tower once the floor is off the tower: where the floor lay, what stuck in the floor, and lamps.
