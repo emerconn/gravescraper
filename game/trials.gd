@@ -7,7 +7,7 @@ extends RefCounted
 
 const ALL := [
 	[84, "TODAY", "The fallen skyscraper", "god;ammo;give rifle;give sawed 1;bridge", 2480, "Look at the tower next door. Hold the bridge for 90 seconds, or run in and shoot the three burning gas pipes. Then get out of there."],
-	[84, "TODAY", "Ride the brute", "god;ammo;give revolver;floor 9;calm;go middle;spawn walker 14;wait 3;saddle", 0, "F climbs up. A and D pull the ears, W runs, V hits the skull, C ducks the hand. Run over the crowd, through walls, and jump off with SPACE before the edge."],
+	[84, "TODAY", "Ride the brute", "god;ammo;give revolver;floor 1;calm;go 9 14 0;spawn walker 14;wait 3;saddle", 0, "F climbs up. A and D pull the ears, W runs, V hits the skull, C ducks the hand. Run over the crowd, through walls, and jump off with SPACE before the edge."],
 	[0, "TODAY", "Clean your gun", "god;money 90000;ammo;give rifle;floor 2;clear;wait 4;go gunsmith", 0, "F at the gunsmith, look down at the gun, and F again. The rag takes off scratches, and after a fight the blood. Does the gun look brand new?"],
 	[0, "TODAY", "The gun on the bench", "god;money 90000;floor 2;give rifle;clear;wait 4;go gunsmith", 0, "Put on parts one after the other. The gun lies still, goes through no wood and hides no price. Names and prices are there all at once."],
 	[0, "TODAY", "The flashlight and the barrel", "god;floor 2;calm;give rifle;give torch", 0, "Aim left and right along a wall. The barrel's shadow is soft and stands still in the beam."],

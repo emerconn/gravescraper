@@ -58,7 +58,7 @@ func show_at(delta: float) -> void:
 	snapped += delta
 	var worn: float = 1 - clampf(ride.grip, 0, 1)
 	var low: float = beast.wild # at full speed the player hauls the ear up, where the player sees the fist
-	pull.step(Vector3(ride.steer * 0.09 - PULLS * 0.45 * worn, 0.02 * worn + 0.16 * low, 0.05 - ride.steer * 0.05 + PULLS * 0.5 * worn + 0.05 * low), minf(delta, 0.05))
+	pull.step(Vector3(ride.steer * 0.09 - PULLS * 0.45 * worn, 0.02 * worn + 0.13 * low, 0.05 - ride.steer * 0.05 + PULLS * 0.5 * worn), minf(delta, 0.05))
 	var from := root()
 	var hand := grips()
 	var torn := smoothstep(0.35, 1.0, worn) * 0.075 # the ear comes away from the head
