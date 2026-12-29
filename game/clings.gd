@@ -167,12 +167,10 @@ static func note(root: Node3D, key: Vector3i, at: Vector3, light: Light3D, parts
 func lets_go(cell: Vector2i, way: Vector3, all := true) -> void:
 	if all:
 		skins.erase(cell)
-		roof_due = arena.map.get(cell) != "c"
+		roof_due = roof_due or arena.map.get(cell) != "c"
 	var gone := func(at: Vector3) -> bool: return all or arena.holes.is_gone(cell, at + arena.level.global_position)
 	for m: MultiMeshInstance3D in hung():
-		var on: Dictionary = m.get_meta("on")
-		if cell in on:
-			unhook(m, cell, on[cell].filter(func(b: Array) -> bool: return gone.call(b[1].origin)), way)
+		unhook(m, cell, func(b: Array) -> bool: return b[3].a < 0 and gone.call(b[1].origin), way) # less than 0: against a wall, and not on a walkway over the wall
 	goes_out(Vector3i(cell.x, 0, cell.y), way, gone)
 	if way:
 		loosens(cell, way, gone)
@@ -181,21 +179,25 @@ func hung() -> Array:
 	return arena.get_tree().get_nodes_in_group("hangs").filter(func(m: Node) -> bool: return arena.level.is_ancestor_of(m))
 
 # What hung there comes down in one piece: the rows swing out, fall and lie on the floor (`going` in flutter.gd).
-func unhook(m: MultiMeshInstance3D, cell: Vector2i, falls: Array, way: Vector3) -> void:
-	if not falls:
-		return
-	var on: Dictionary = m.get_meta("on")
-	on[cell] = on[cell].filter(func(b: Array) -> bool: return b not in falls)
-	for b: Array in falls:
-		m.multimesh.set_instance_transform(b[0], Transform3D(Basis.from_scale(Vector3.ZERO), b[1].origin))
-	if way:
-		arena.flutter.falls(falls.map(func(b: Array) -> Array: return b.slice(1)))
+func unhook(m: MultiMeshInstance3D, cell: Vector2i, loose: Callable, way: Vector3) -> void:
+	var stays := []
+	var falls := []
+	for b: Array in m.get_meta("on").get(cell, []):
+		if loose.call(b):
+			falls.append(b.slice(1))
+			m.multimesh.set_instance_transform(b[0], Transform3D(Basis.from_scale(Vector3.ZERO), b[1].origin))
+		else:
+			stays.append(b)
+	if falls:
+		m.get_meta("on")[cell] = stays
+		if way:
+			arena.flutter.falls(falls)
 
 # Whatever is tied to something else than a wall, a parapet for example. here: where, on the floor.
 func unties(here: AABB, way: Vector3) -> void:
 	for m: MultiMeshInstance3D in hung():
 		for cell: Vector2i in m.get_meta("on"):
-			unhook(m, cell, m.get_meta("on")[cell].filter(func(b: Array) -> bool: return here.has_point(b[1].origin)), way)
+			unhook(m, cell, func(b: Array) -> bool: return here.has_point(b[1].origin), way)
 
 # The lamps there, and the light of whatever glowed there.
 func goes_out(key: Vector3i, way := Vector3.ZERO, gone := Callable()) -> void:

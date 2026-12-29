@@ -4,6 +4,7 @@ extends "res://test/test_fps.gd"
 
 const Floors := preload("res://game/floors.gd")
 const Shop := preload("res://game/shop.gd")
+const Wreck := preload("res://game/wreck.gd")
 const NEAR := 0.075 # metres from what the player sees to where blood may lie
 
 func _initialize() -> void:
@@ -71,6 +72,7 @@ func clings(a) -> void:
 	var floors := themed()
 	check(floors.size() == Floors.THEMES.size() - 1, "a floor of every theme with walls (%d), and on the crane there are none" % floors.size())
 	var fell := {} # how much of what came down, in all themes together
+	var torn := 0
 	for theme: String in floors:
 		await goes_to(a, floors[theme][0], floors[theme][1])
 		var held := {}
@@ -115,6 +117,18 @@ func clings(a) -> void:
 		check(left.is_empty(), "and no blood (%d)" % left.size())
 		var lies: int = get_nodes_in_group("heaps").size()
 		fell[theme] = lies
+		# A piece of the floor, with whatever lies there
+		var litter: Dictionary = a.level.get_meta("litter")
+		var spots: Array = litter.keys().filter(func(c: Vector2i) -> bool: return litter[c] and Wreck.can_tear(a, c))
+		if spots:
+			var c: Vector2i = spots[0]
+			a.splat(a.cell_center(c.x, c.y) + up, Vector3.UP, 0.4, a.SOOT, 1.0)
+			var boxes: Array = litter[c]
+			a.holes.pit(a.cell_center(c.x, c.y) + up + Vector3.UP * 0.3)
+			await frames(2)
+			var lies_on: Array = range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.cell_of(a.stains.marks[i].origin) == c and a.stains.cells[i] == Vector2i.MAX)
+			check(a.map[c] == " " and boxes.all(func(b: Array) -> bool: return b[1] == Vector3.ZERO) and lies_on.is_empty(), "a piece of the floor takes the litter and the soot along (%d boxes)" % boxes.size())
+			torn += 1
 		# Crates and the ceiling
 		for c: Vector2i in a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c"):
 			a.splat(a.cell_center(c.x, c.y) + up + Vector3.UP * a.CRATE_H, Vector3.UP, 0.4)
@@ -126,6 +140,13 @@ func clings(a) -> void:
 				if not a.clings.roof_due and a.clings.falling.is_empty():
 					break
 			check(a.clings.unheld().is_empty(), "and no piece of ceiling (%d of %d panels are left)" % [a.shell.covered.size(), up_there])
+			var ring := range(9).filter(func(k: int) -> bool: return k != 4).map(func(k: int) -> Vector2i: return Vector2i(k % 3 - 1, k / 3 - 1))
+			var alone: Array = a.shell.covered.keys().filter(func(c: Vector2i) -> bool: return a.map.get(c, " ") in ".S" and ring.all(func(off: Vector2i) -> bool: return c + off in a.shell.covered and a.map.get(c + off, " ") in ".S"))
+			if alone: # one panel in the middle of a hole
+				for off: Vector2i in ring:
+					a.shell.drop(alone[0] + off, Vector3.UP)
+				await frames(40)
+				check(alone[0] not in a.shell.covered, "a panel with nothing around comes down after the others")
 			a.shell.open_roof(up + Vector3(10, a.WALL_H, 14), 30.0)
 			await frames(5)
 			var glow: Array = get_nodes_in_group("candles").filter(func(l: Light3D) -> bool: return a.level.is_ancestor_of(l) and l.position.y > 3.3 and not l.is_queued_for_deletion() and not holds(a, l))
@@ -133,6 +154,7 @@ func clings(a) -> void:
 		await frames(5)
 		left = range(mini(a.stains.splat_count, a.stains.SPLATS)).filter(func(i: int) -> bool: return a.stains.marks[i].basis.x.length() > 0.02 and a.stains.cells[i] != Vector2i.MAX and a.map.get(a.stains.cells[i], " ") not in "#c")
 		check(left.is_empty(), "no blood where a crate was (%d)" % left.size())
+	check(torn > 2, "on %d floors a piece of the floor went" % torn)
 	check(fell.values().max() > 3, "rags, chains and tape lie on the floor %s" % fell)
 	await stuck(a, floors.values()[0])
 
