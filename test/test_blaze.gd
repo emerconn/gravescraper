@@ -106,7 +106,7 @@ func blaze() -> void:
 		await physics_frame
 		if k > 90 and a.player.health < 100:
 			break
-	check(a.player.health < 100 and a.player.health > 60, "the fire hurts a player who stands there (%d left)" % a.player.health)
+	check(a.player.health < 100 and a.player.health > 60, "the fire hurts a player who stands there (%d left) %s" % [a.player.health, [c in b.cells, b.cells.get(c, {}).get("t"), a.player.safe, a.player.holds.now(), a.player.edge.how, a.player.last.how, a.player.fall.how, a.player.down, a.over]])
 	a.player.god = true
 	check(b.weighed.size() > 0 and b.weighed.keys().all(func(at: Vector2i) -> bool: return not a.grid.is_in_boundsv(at) or a.grid.get_point_weight_scale(at) > 1), "enemies would rather walk around the fire")
 	check(open.size() > 50 and open.all(gets), "but a fire shuts nobody in")

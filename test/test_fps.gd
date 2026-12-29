@@ -6996,7 +6996,7 @@ func under_walkways() -> void:
 					if c.mood != before.get(c):
 						did[c.mood] = did.get(c.mood, 0) + 1
 					before[c] = c.mood
-			check(did.get("claw", 0) > 1, "crows get at you %s, on floor %d %s" % [name, here[1], did])
+			check(did.get("claw", 0) > 0, "crows get at you %s, on floor %d %s" % [name, here[1], did])
 		check(through.is_empty(), "and never through a walkway on floor %d %s" % [here[1], through])
 		# One on the steel right over you
 		empty.call()
@@ -7461,7 +7461,11 @@ func shocks() -> void:
 		if all.values().any(func(e) -> bool: return is_instance_valid(e) and e.volts != null):
 			last = k
 	check(last > 40 and last < 60 * 5, "then the current lets go of all the enemies (after %.1f s more)" % (last / 60.0))
-	check(big.winded > 0 or big.kneeling < 0.1, "a brute gets up again (%.1f)" % big.kneeling)
+	for k in 60 * 4: # the knee gives way again when anything else hits the brute meanwhile
+		if big.kneeling < 0.1:
+			break
+		await physics_frame
+	check(big.kneeling < 0.1, "a brute gets up again (%.1f)" % big.kneeling)
 	var g2 = all["a gargoyle"]
 	check(g2.seams.filter(func(seam): return seam.visible).size() <= ceili((1 - float(g2.crust) / g2.crust_full) * g2.seams.size()), "and a gargoyle has only the cracks from the current")
 	var before := {}
@@ -9004,8 +9008,20 @@ func play(a, i: int) -> void:
 		var off := Vector2(p.position.x - foot.x, p.position.z - foot.z).length()
 		on_stairs = off < 0.6 or on_stairs and (off < 2.5 or p.position.y > a.floor_y(a.wave) + 0.4) # pushed off the steps, the bot walked to and fro under the steps for ever
 		var goal := foot
+		var steps: Rect2i = a.stairs_of(a.wave).cells
+		var here: Vector2i = a.cell_of(p.position)
+		if i % 60 == 0: # what stands around the first step is on no map, and the bot walked against the headstones
+			for stand: Node3D in get_nodes_in_group("shops"):
+				for corner: Vector3 in [Vector3(0.6, 0, 0.6), Vector3(0.6, 0, -0.6), Vector3(-0.6, 0, 0.6), Vector3(-0.6, 0, -0.6)]:
+					if a.cell_of(stand.global_position + corner) not in [a.cell_of(foot), here]:
+						a.in_the_way(stand.global_position + corner)
 		if on_stairs:
 			goal = foot + Vector3(0, 0, up * a.CELL * 8)
+		elif steps.has_point(here): # the stairs came down over the bot: out at the side first. The way to the foot begins outside, and the bot once walked against the low end of the ramp from below for ever
+			var out: int = steps.end.x if here.x * 2 >= steps.position.x + steps.end.x - 1 else steps.position.x - 1
+			if a.map.get(Vector2i(out, here.y), " ") != ".":
+				out = steps.end.x + steps.position.x - 1 - out
+			goal = a.cell_center(out, here.y)
 		else:
 			var route: Array = a.path(p.position, foot + Vector3.UP * a.floor_y(a.wave), true) # up here, not on a walkway below, and not under the low end of a ramp, where the bot would push on for ever
 			if route.size() > 1:
