@@ -1,0 +1,128 @@
+extends RefCounted
+# What the player sees of a ride (ride.gd): the brute's ear in the left fist, which stretches and tears strand by strand, the boots on the brute's ribs, and the same ear on the
+# display. Strands are the whole grip: there is no bar.
+
+const Arena := preload("res://game/arena.gd")
+const EAR := Vector3(-0.155, 0.045, 0.03) # on the head, as the middle of the head sees the ear
+const STRANDS := 7
+const PULLS := 0.13 # metres the fist pulls the ear out
+
+var ride: RefCounted
+var me: CharacterBody3D
+var beast: CharacterBody3D
+var ear: MeshInstance3D # the flap between the head and the fist
+var strands: Array[MeshInstance3D] = [] # what still holds the ear to the head
+var left := STRANDS
+var pull := Arena.Player.Spring.new(120, 9) # where the fist is, away from where the ear belongs, as the brute sees that place
+var snapped := 9.0 # seconds since a strand went
+
+func _init(from: RefCounted) -> void:
+	ride = from
+	me = ride.me
+	beast = ride.beast
+	var skin: Color = Arena.Enemy.Bodies.Tint.of_thing(Color(Arena.Enemy.Bodies.SKINS.brute))
+	ear = Arena.mesh_box(Vector3(0.024, 0.11, 0.085), Arena.matte(skin.lightened(0.05)))
+	me.arena.game.add_child(ear)
+	for k in STRANDS:
+		var s := Arena.mesh_box(Vector3(0.011, 1.0, 0.011), Arena.matte(Color("8a1014") if k % 2 else Color("c23a34")))
+		strands.append(s)
+		me.arena.game.add_child(s)
+
+func goes() -> void:
+	for m: Node3D in [ear] + strands:
+		if is_instance_valid(m):
+			m.queue_free()
+
+func head() -> Vector3:
+	return beast.pieces[1].mesh.global_position if is_instance_valid(beast) and beast.pieces.size() > 1 else me.camera.global_position
+
+# Where the ear grows.
+func root() -> Transform3D:
+	var skull: Transform3D = beast.pieces[1].mesh.global_transform.orthonormalized()
+	return Transform3D(skull.basis, skull * (EAR * beast.size))
+
+# The left glove round the ear. A pulls the ear out and back, D pushes the head over.
+func fist() -> Transform3D:
+	if not is_instance_valid(beast):
+		return me.limbs.held
+	var at := grips()
+	var into: Vector3 = (at - me.camera.global_position).normalized().lerp(-beast.global_basis.z, 0.4).normalized()
+	return me.limbs.clenched(at, into)
+
+func grips() -> Vector3:
+	return root().origin + beast.global_basis * (Vector3(-0.05, 0.015, 0.045) + pull.at)
+
+func show_at(delta: float) -> void:
+	snapped += delta
+	var worn: float = 1 - clampf(ride.grip, 0, 1)
+	pull.step(Vector3(ride.steer * 0.09 - PULLS * 0.45 * worn, 0.02 * worn, 0.05 - ride.steer * 0.05 + PULLS * 0.5 * worn), minf(delta, 0.05))
+	var from := root()
+	var hand := grips()
+	var torn := smoothstep(0.35, 1.0, worn) * 0.075 # the ear comes away from the head
+	var out := (hand - from.origin).normalized()
+	var start := from.origin + out * torn
+	var long := maxf(start.distance_to(hand), 0.03)
+	var up: Vector3 = from.basis.y
+	ear.global_transform = Transform3D(basis_along(out, up), start + out * long * 0.5)
+	ear.scale = Vector3(1, 1, long / 0.085 * 1.25)
+	for k in STRANDS:
+		var s := strands[k]
+		s.visible = k < left and torn > 0.004
+		if s.visible:
+			var spread: Vector3 = up * (k - STRANDS / 2.0 + 0.5) * 0.013 + from.basis.x * (0.006 if k % 2 else -0.006)
+			var a := from.origin - out * 0.02 + spread * 1.2
+			var b := start + spread
+			s.global_transform = Transform3D(basis_along(b - a, up) * Basis(Vector3.RIGHT, PI / 2), (a + b) / 2)
+			s.scale = Vector3(1, maxf(a.distance_to(b), 0.01), 1)
+
+static func basis_along(way: Vector3, up: Vector3) -> Basis:
+	way = way.normalized() if way.length() > 0.001 else Vector3.FORWARD
+	return Basis.looking_at(way, up if absf(way.dot(up)) < 0.97 else Vector3.RIGHT)
+
+# How much is left. Each strand that goes is a jerk, a sound and blood.
+func tears(grip: float) -> void:
+	var most := ceili(clampf(grip, 0, 1) * STRANDS)
+	if most < left:
+		snapped = 0.0
+		pull.speed += Vector3(-1.2, 0.5, 1.0)
+		me.arena.play("collar_torn", null, 1.5 - 0.08 * (STRANDS - left), -4)
+		me.arena.spray(root().origin, (me.camera.global_position - root().origin).normalized() * 0.3 + Vector3.UP * 0.5, 0.45)
+	left = most
+
+func boots(feet: Array[Dictionary]) -> void:
+	var chest: Transform3D = beast.pieces[0].node.global_transform if is_instance_valid(beast) and beast.parts.is_empty() else Transform3D(me.basis, me.position + Vector3.DOWN * 0.3)
+	for i in 2:
+		var side := 1.0 - i * 2
+		var f: Dictionary = feet[i]
+		f.was = f.at if f.at.distance_to(me.position) < 3 else chest * Vector3(side * 0.52, 0.16, 0.16)
+		f.at = chest * Vector3(side * 0.52, 0.16 + 0.05 * sin(ride.since * 7 + i * 2), 0.16)
+		f.down = false
+		f.t = 1.0
+		f.yaw = me.rotation.y - side * 0.5
+		f.tip = 0.25
+
+# The same ear on the display: a flap of flesh that hangs by the strands.
+func paint(hud: CanvasLayer) -> void:
+	if ride.how not in ["climbs", "rides"]:
+		return
+	var ink: CanvasItem = hud.ink
+	var shakes := exp(-snapped * 7) * 9.0
+	var at := Vector2(ink.size.x / 2 + randf_range(-shakes, shakes), ink.size.y - 74 + randf_range(-shakes, shakes))
+	var low: bool = left < 3
+	var flesh := Color("7a2a2c") if not low else Color("b01c18").lerp(Color("7a2a2c"), 0.5 + 0.5 * sin(hud.time * 14))
+	hud.signs.takes("ear", Rect2(at.x - 92, at.y - 46, 190, 92))
+	ink.draw_set_transform(at, 0.0, Vector2(1.3, 1.3))
+	at = Vector2.ZERO
+	ink.draw_colored_polygon(PackedVector2Array([at + Vector2(-70, -30), at + Vector2(-34, -26), at + Vector2(-26, -4), at + Vector2(-32, 26), at + Vector2(-68, 30)]), Color("3a1416"))
+	var gap := 26.0 + 16.0 * (1 - clampf(ride.grip, 0, 1))
+	for k in STRANDS:
+		var y := lerpf(-22, 22, k / (STRANDS - 1.0))
+		var from := at + Vector2(-30, y * 0.9)
+		if k < left:
+			ink.draw_line(from, at + Vector2(-30 + gap, y * 0.8), Color("e0584c") if k % 2 else Color("b8322c"), 3.5)
+		else:
+			ink.draw_line(from, from + Vector2(9, 5 + hash(k) % 5), Color("5a1414"), 3)
+	var x := at.x - 30 + gap
+	ink.draw_colored_polygon(PackedVector2Array([Vector2(x, at.y - 24), Vector2(x + 20, at.y - 34), Vector2(x + 42, at.y - 24), Vector2(x + 48, at.y - 2), Vector2(x + 34, at.y + 16), Vector2(x + 16, at.y + 32), Vector2(x, at.y + 22)]), flesh)
+	ink.draw_polyline(PackedVector2Array([Vector2(x + 8, at.y - 16), Vector2(x + 26, at.y - 22), Vector2(x + 34, at.y - 6), Vector2(x + 20, at.y + 8), Vector2(x + 12, at.y + 2)]), Color("3a1012"), 4)
+	ink.draw_set_transform(Vector2.ZERO)

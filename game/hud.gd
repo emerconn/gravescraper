@@ -652,6 +652,8 @@ func paint() -> void:
 			paint_goal()
 		if shows.get("heart", 0.0) > 0:
 			signs.takes("heart", Rect2(chest.position - Vector2(50, 62), Vector2(100, 124)))
+		if arena.player.holds.has("ride"):
+			arena.player.holds.on.ride.paint(self)
 		paint_prompt()
 
 # How much is left, scratched beside your heart. Not there while you're well.

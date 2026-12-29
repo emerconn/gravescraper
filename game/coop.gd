@@ -955,6 +955,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"shell": hear_shell(v)
 		"plunge": hear_plunge(v)
 		"smash": hear_smash(v)
+		"ramming": hear_ramming(v)
 		"hole": hear_hole(v)
 		"heat": hear_heat(v)
 		"blaze": hear_blaze(v)
@@ -1244,6 +1245,13 @@ func hear_smash(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]): # `on_floor` leaves out what broke on a floor that you've left
 		arena.quiet = true
 		arena.on_floor(v[0], "", "smash", [v[1], v[2]])
+		arena.quiet = false
+
+# A friend's brute went through the parapet (ride.gd).
+func hear_ramming(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == arena.wave:
+		arena.quiet = true
+		arena.player.grabs.Ride.tears_out(arena, v[1])
 		arena.quiet = false
 
 # A friend's shot met a wall.

@@ -47,6 +47,8 @@ var to_at := Vector3.ZERO
 var landing: MeshInstance3D
 var ending := -1.0 # seconds since the boss died
 var headlong := false # the player slipped past the fist at the last moment, so the brute goes after the fist at full weight (sidestep.gd)
+var rider: RefCounted # ride.gd, while a player sits on the brute's back
+var shook := -99999 # when the brute last lost a rider, in thousandths of a second
 var outline := AnimatableBody3D.new() # what shots meet first, because the brute leans and swings far out of the hull
 
 func _ready() -> void:
@@ -95,7 +97,7 @@ func set_layers() -> void:
 	var layer := Arena.ENEMY if there else 0
 	if outline.collision_layer != layer:
 		outline.collision_layer = layer
-	layer = 0 if wild > 0.5 else Arena.ENEMY
+	layer = 0 if wild > 0.5 or rider else Arena.ENEMY # and the rider shoots past the neck
 	if there and collision_layer != layer:
 		collision_layer = layer
 	if ending >= 0: # shots still tear at the dying boss, and go through
@@ -352,7 +354,7 @@ func buckles() -> void:
 		guard = 0
 
 func hurt(amount: int, head := false) -> void:
-	super(amount, head)
+	super(amount if not rider or not head else int(amount * rider.SKULL), head)
 	if head and health > 0 and kind == "brute" and rage <= 0 and guard < -GUARD.rest and not crawling:
 		guarding = 1 if armless(3) else randi() % 2 if not armless(5) else 0
 		guard = GUARD.time
@@ -509,7 +511,7 @@ func strays(k: int) -> bool:
 	return spots[k].distance_to(position + basis.x * (k * 2 - 1) * 0.23 * size) > 0.34 * size
 
 func on_knuckles() -> bool:
-	return rage > TANTRUM
+	return rage > TANTRUM if not rider else rider.gallops()
 
 # As in enemy.gd, with far more weight in the walk.
 func walk() -> void:
@@ -601,10 +603,12 @@ func walk() -> void:
 
 # How a boss holds hips and chest, whatever the boss is doing.
 func bearing(seat: Vector3, lean: Vector3, _go: float) -> Array:
-	return [seat, lean]
+	return [seat, lean] if not rider else rider.bears(seat, lean)
 
 # And whether the boss has a use for this arm.
 func uses_arm(k: int, _chest: Quaternion, into: Transform3D) -> bool:
+	if rider:
+		return rider.reaches(k, into)
 	if seized < 0:
 		return false
 	var side := k * 2 - 1.0
@@ -683,7 +687,7 @@ func foot_down(n: int) -> void:
 		return
 	if n % 2 == 0 or n < 2 and wild < 0.5: # on the knuckles two limbs come down almost at once
 		arena.play("knuckle" if n > 1 else "tread" if boss else "stomp", spots[n], 0.94 if boss else 1.0, minf(hard - 1, 0) * 8)
-	arena.player.shake = maxf(arena.player.shake, 0.72 * hard * clampf(1.15 - far / 12, 0, 1))
+	arena.player.shake = maxf(arena.player.shake, 0.72 * hard * clampf(1.15 - far / 12, 0, 1) * (1.0 if not rider else 0.45))
 	puff(spots[n], hard)
 	rattle(spots[n], 2.4, hard)
 

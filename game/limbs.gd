@@ -285,6 +285,12 @@ func step(delta: float) -> void:
 		bob_was = me.bob
 		me.last.legs(feet, delta)
 		return
+	if me.holds.has("ride"):
+		facing_was = facing
+		facing = me.rotation.y
+		bob_was = me.bob
+		me.holds.on.ride.boots(feet)
+		return
 	if me.flight.how:
 		facing_was = facing
 		facing = lerp_angle(facing, me.rotation.y, 1 - exp(-delta * 6))

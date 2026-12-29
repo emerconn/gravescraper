@@ -11,6 +11,7 @@ extends RefCounted
 #   corner  a corner of the floor that hangs from a crane is down
 #   limbs   every enemy is dead, and what's left of the dead is about to come up
 #   breath, feint, tide
+#   ride    the player sits on a brute (ride.gd). A tide goes on meanwhile, but nothing new begins
 # Only the bell doesn't ask. A player who rings the bell wants everything at once.
 
 const Arena := preload("res://game/arena.gd")
@@ -39,6 +40,8 @@ func now() -> String:
 		return "corner"
 	if rush.mood in ["breath", "feint", "tide"]:
 		return rush.mood
+	if arena.player.holds.has("ride"):
+		return "ride"
 	return "limbs" if arena.alive == 0 and arena.to_spawn == 0 and arena.rest.unfinished() else ""
 
 func free_for(what: String) -> bool:

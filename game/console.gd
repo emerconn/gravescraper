@@ -45,6 +45,7 @@ burn                sets fire to what the player looks at, or to whatever burns 
 shock [seconds]     what a generator does to every enemy near the generator when the generator starts. With no enemy here, some enemies come for the generator
 sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shooting star
 ride                the iron coffin comes down, and the player climbs in
+saddle              a brute kneels in front of the player, the back to the player. F climbs up
 sound <name>        plays a sound
 fps [on]            how many frames a second (again to turn off)
 pause               down into your grave, as Esc does
@@ -57,7 +58,7 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "topple", "burn", "shock", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "walkway", "grave", "edge", "narrow", "middle", "ball"] # and everything else that `go` finds
 
@@ -238,6 +239,7 @@ func run(line: String) -> String:
 		"shock": return do_shock(number)
 		"sky": return do_sky(arg)
 		"ride": return do_ride()
+		"saddle": return "A brute with the back to you. F climbs up" if arena.player.grabs.Ride.brings(arena.player) else "Not now"
 		"sound": return do_sound(arg)
 		"haunt": return do_haunt(arg)
 		"address": return do_address(arg)

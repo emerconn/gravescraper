@@ -354,6 +354,8 @@ func _physics_process(delta: float) -> void:
 	var falling := velocity.y
 	if edge.how:
 		edge.step(delta)
+	elif holds.has("ride"): # the brute moves the player
+		holds.on.ride.carries(delta)
 	else:
 		move_and_slide()
 		flight.after(delta)

@@ -16,6 +16,7 @@ const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Wrist := preload("res://game/wrist.gd")
 const Staff := preload("res://game/staff.gd")
+const Ride := preload("res://game/ride.gd")
 # The first entry there is what F takes. near: metres. ahead: how much in front of the player: 1 is exactly where the player looks, 0 beside the player. early: how
 # long before that a press of F still counts, in seconds.
 const ALL := {
@@ -29,6 +30,7 @@ const ALL := {
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
 	staff = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead necromancer's, with the necromancer's hand on the staff (staff.gd)
+	ride = {early = 0.4}, # a brute that shows the player the back (ride.gd)
 	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's arm that the player shot off, to put on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # an enemy's (throat.gd), and how near if there's a shut door between the player and the enemy, because the enemy can't come any nearer
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or the player would swap the best gun when the player only wanted the enemy off
@@ -54,6 +56,8 @@ func step(delta: float) -> void:
 	var now := Input.is_action_just_pressed("use")
 	what = ""
 	target = null
+	if Ride.falls_on(me):
+		return
 	if not me.holds.can_you(Holds.USE):
 		pressed = 9.0
 		if now:
@@ -249,6 +253,10 @@ func take_throat(e: Node3D) -> void:
 func find_staff() -> Variant: return Staff.finds(me, ALL.staff.near, ALL.staff.ahead)
 func says_staff(_b: Node3D) -> String: return "[F] Take the staff, hand and all"
 func take_staff(b: Node3D) -> void: Staff.takes(me, b)
+
+func find_ride() -> Variant: return Ride.finds(me)
+func says_ride(_e: Node3D) -> String: return "[F] Climb onto the brute's back"
+func take_ride(e: Node3D) -> void: Ride.new(me, e)
 
 func find_arm() -> Variant:
 	var b: Variant = me.graft.finds(ALL.arm.near, ALL.arm.ahead)

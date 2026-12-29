@@ -34,6 +34,7 @@ func _initialize() -> void:
 	await finish()
 
 func you(a, p, at := Vector3(18, 0, 20)) -> void:
+	p.holds.drop("ride")
 	p.holds.drop("throat")
 	p.holds.drop("club")
 	p.holds.drop("staff")
@@ -149,6 +150,11 @@ func pairs(a, p) -> void:
 		cord = func() -> void:
 			if p.holds.can_you(Holds.USE):
 				kit.pull_cord(engine, 0),
+		ride = func() -> void:
+			var e = dummy(a, p.position - p.basis.z * 1.5, "brute")
+			e.rotation.y = p.rotation.y
+			if p.holds.can_you(Holds.USE):
+				p.grabs.Ride.new(p, e),
 		throat = func() -> void:
 			var e = dummy(a, p.position - p.basis.z * 1.4)
 			if p.holds.can_you(Holds.USE):
@@ -207,7 +213,7 @@ func pairs(a, p) -> void:
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
-	var asks := ["suit", "soda", "cord", "throat", "club", "staff", "box", "bench", "axe", "stump"] # what you do yourself, with F
+	var asks := ["ride", "suit", "soda", "cord", "throat", "club", "staff", "box", "bench", "axe", "stump"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
