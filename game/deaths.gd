@@ -221,5 +221,6 @@ static func rot_away(e: Enemy) -> void:
 	for b in e.parts:
 		b.collision_layer = 0
 		b.freeze = true
+		Arena.shadeless(b) # or all lamps around draw all shadows anew for as long as the body sinks: 7,000 instead of 1,000 once a whole crowd sinks (#58)
 		sink.tween_property(b, "position:y", b.position.y - 0.8, 1.0)
 	sink.chain().tween_callback(e.queue_free)
