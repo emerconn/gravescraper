@@ -43,7 +43,7 @@ import {join, resolve} from 'node:path';
 import {sheet} from './sheet.mjs';
 
 const root = join(import.meta.dirname, '..'), builds = join(root, 'build'), mine = join(builds, 'film-' + process.pid), work = resolve(process.env.BUILD ?? process.env.WORK ?? mine);
-const [wide, high, sharp] = (process.env.SIZE ?? '1280x720x1').split('x').map(Number);
+const [wide, high, sharp = 1] = (process.env.SIZE ?? '1280x720x1').split('x').map(Number);
 const began = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
 const lives = pid => { try { return process.kill(+pid, 0); } catch { return false; } };
 const shared = resolve(root, spawnSync('git', ['rev-parse', '--git-common-dir'], {cwd: root, encoding: 'utf8'}).stdout.trim()); // the same for all worktrees
