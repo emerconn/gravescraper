@@ -4,7 +4,7 @@ extends "res://test/test_fps.gd"
 
 const Ride := preload("res://game/ride.gd")
 const KEYS := ["forward", "back", "left", "right", "shoot", "jump", "dodge", "use", "melee"]
-const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "dead_brute", "in_the_middle", "real_floors", "walkways", "storm", "costs"]
+const PARTS := ["gets_on", "ears", "crowd", "arm", "off_again", "at_the_edge", "last_moment", "hook_saves", "dead_brute", "in_the_middle", "real_floors", "walkways", "storm", "costs"]
 
 func _initialize() -> void:
 	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else PARTS:
@@ -220,25 +220,99 @@ func way_out(a) -> Array:
 					return [a.cell_center(c.x - w.x * 5, c.y - w.y * 5) + Vector3.UP * (ground + 0.05), out]
 	return []
 
-func at_the_edge() -> void:
-	for jumps: bool in [true, false]:
-		var a: Node3D = await new_game()
+func floor_with_an_edge(n: int) -> Node3D:
+	var a: Node3D = await new_game()
+	a.go_to_floor(n)
+	a.timer = INF
+	await frames(20)
+	clear(a)
+	a.alive = 50
+	return a
+
+# The brute runs at an edge, with the player on the back, who drives the brute on.
+func runs_at_the_edge(a):
+	var p = a.player
+	var there := way_out(a)
+	check(not there.is_empty(), "there is an edge to run at")
+	var b = await before_a_brute(a, there[0])
+	p.rotation.y = atan2(-there[1].x, -there[1].z)
+	b.rotation.y = p.rotation.y
+	b.position = p.position + there[1] * 0.8
+	Ride.new(p, b)
+	p.holds.on.ride.next_fist = 99.0
+	p.holds.on.ride.next_buck = 99.0
+	Input.action_press("forward")
+	return b
+
+# While the brute hangs over the edge the player sits out over the parapet. Whatever ends the ride then: a hand on the stone, the fall, or both feet on the roof, and never down through nothing.
+func last_moment() -> void:
+	for what: String in ["dies", "vanishes", "freezes", "blown", "wave", "leg", "drop", "over", "floor"]:
+		var a: Node3D = await floor_with_an_edge(2)
 		var p = a.player
-		a.go_to_floor(2 if jumps else 1)
-		a.timer = INF
-		await frames(20)
-		clear(a)
-		a.alive = 50
-		var there := way_out(a)
-		check(not there.is_empty(), "there is an edge to run at")
-		var b = await before_a_brute(a, there[0])
-		p.rotation.y = atan2(-there[1].x, -there[1].z)
-		b.rotation.y = p.rotation.y
-		b.position = p.position + there[1] * 0.8
-		Ride.new(p, b)
-		p.holds.on.ride.next_fist = 99.0
-		p.holds.on.ride.next_buck = 99.0
-		Input.action_press("forward")
+		p.god = what != "over"
+		var b = await runs_at_the_edge(a)
+		for i in 300:
+			await physics_frame
+			if on(p) and p.holds.on.ride.how == "tips" and p.holds.on.ride.t > 0.3:
+				break
+		let_all_go()
+		check(on(p) and p.holds.on.ride.how == "tips", "%s: the brute hangs over the edge" % what)
+		match what:
+			"dies":
+				b.health = 10
+				b.hurt(500, true)
+			"vanishes": b.queue_free()
+			"freezes": b.frozen = 3.0
+			"blown": a.blast(b.position, 4.0, 100000)
+			"wave": p.fall.hit("down", p.basis.z)
+			"leg": b.sever(2, Vector3.UP)
+			"drop": p.holds.drop("ride")
+			"over":
+				p.health = 1
+				p.hurt(50, b.position)
+			"floor": a.go_to_floor(3)
+		var lowest := 99.0
+		var ends := ""
+		for i in 700:
+			await physics_frame
+			lowest = minf(lowest, p.position.y - a.level.position.y)
+			if p.edge.how or p.last.how:
+				ends = "at the edge (%s%s)" % [p.edge.how, p.last.how]
+			elif i > 30 and not on(p) and p.is_on_floor() and p.flight.how == "" and not p.fall.helpless():
+				ends = "on both feet"
+			if ends:
+				break
+		check(ends != "" and lowest > -1.5, "%s in the last moment: %s, never lower than %.1f m" % [what, ends, lowest])
+		a.free()
+
+# Over the edge with the brute, and the zipline hook brings the player back up.
+func hook_saves() -> void:
+	var a: Node3D = await floor_with_an_edge(4)
+	var p = a.player
+	p.hook.has = true
+	await runs_at_the_edge(a)
+	for i in 300:
+		await physics_frame
+		if p.edge.how == "falls":
+			break
+	let_all_go()
+	check(p.edge.how == "falls", "the player falls with the brute")
+	for i in 300:
+		if p.hook.mood == "opens":
+			break
+		await physics_frame
+	await frames(12)
+	await tap("use")
+	check(p.hook.mood == "flies", "F shoots the hook")
+	check(await stands(p, 600) and a.is_roof(p.position) and absf(p.position.y - a.level.position.y) < 0.5, "and the player stands on the roof again")
+	a.free()
+
+func at_the_edge() -> void:
+	for when: String in ["early", "late", "never"]:
+		var jumps := when != "never"
+		var a: Node3D = await floor_with_an_edge(2 if jumps else 1)
+		var p = a.player
+		var b = await runs_at_the_edge(a)
 		var said := ""
 		for i in 240:
 			await physics_frame
@@ -246,15 +320,15 @@ func at_the_edge() -> void:
 				break
 			if "Jump" in p.holds.on.ride.says():
 				said = p.holds.on.ride.says()
-				if jumps and p.holds.on.ride.how == "tips":
+				if jumps and p.holds.on.ride.how == ("tips" if when == "late" else "rides"):
 					Input.action_press("jump")
 		let_all_go()
 		check(said != "", "the tag says when to jump")
 		if jumps:
-			check(await stands(p), "a jump in time ends on both feet")
+			check(await stands(p), "a jump in time (%s) ends on both feet" % when)
 			check(a.is_roof(p.position) and absf(p.position.y - a.floor_y(2)) < 0.5, "and on the roof")
 			await frames(150)
-			check(not is_instance_valid(b) or b.health <= 0 or b.position.y < a.floor_y(2) - 3, "and the brute goes over the side")
+			check(not is_instance_valid(b) or b.health <= 0 or b.position.y < a.floor_y(2) - 3, "and the brute runs on over the side")
 		else:
 			await frames(30)
 			check(p.edge.how == "falls" or p.last.how != "", "too late: the player goes over with the brute")

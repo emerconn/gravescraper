@@ -498,7 +498,7 @@ func jumps() -> void:
 	arena.play("push_off", null, 0.9)
 	me.body.speed += Vector3(0, -1.2, 0.8)
 	var to: Vector3 = (-me.camera.global_basis.z * FLAT).normalized() * 4.0 + going * 0.35
-	var at_edge: bool = how == "tips" or ahead.what == "edge" and ahead.far < 5.5
+	var at_edge: bool = how == "tips" or ahead.what == "edge" and ahead.far < 5.5 or runs_out() # as soon as the tag says so
 	if at_edge:
 		var out: Vector3 = rim.off if rim else going.normalized()
 		to = -out * 4.6 + forward().cross(Vector3.UP) * steer * 1.5
