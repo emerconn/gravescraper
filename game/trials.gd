@@ -127,6 +127,7 @@ const ALL := [
 	[0, "SOUND", "A dark floor", "god;floor 4;clear;wait 1;floor 5;back 4", 0, "Listen. The dead breathe before the dead get up, and something beats against a nailed coffin."],
 	[0, "SOUND", "Shots with a throat in your fist", "god;ammo;floor 2;calm;spawn walker 4", 0, "Take an enemy by the throat with F, shoot, and reload the pistol. You hear the grip, the slide over the teeth, and the shots."],
 	[68, "FRIENDS", "Play without UPnP", "friend", 0, "Host with UPnP turned off in the router, and let a friend join with the code. The friend gets in."],
+	[68, "FRIENDS", "The Wi-Fi goes away", "friend", 0, "A friend plays with you and turns the Wi-Fi off for 15 seconds. The friend is back in the same place soon after."],
 	[0, "FRIENDS", "A friend by the wrist", "friend", 0, "One of you goes over the edge, the other presses F there. Hammer F to pull."],
 	[0, "FRIENDS", "A friend joins in the middle", "friend", 0, "A friend joins during a tide, a bell or a power cut, and sees the same floor as you."],
 	[0, "FRIENDS", "A phone as the tower", "friend", 0, "Choose INVITE THE TOWER in the grave and scan the code. Does the phone show the floor, and does each trap work?"],
