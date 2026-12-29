@@ -53,10 +53,28 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 - **A setting never changes what friends see, or the rules.**
 - **Tests and `film.mjs` leave the window, VSYNC and the limit alone** (`need_mouse` is off). A test that changes settings first sets `Settings.path` to a file of the test.
 - **The lines of the view** (`lines`): the player says how many at most, and the game takes some away when frames come late, unless LESS SHARP WHEN SLOW is off ([speed](speed.md)).
-- **What each graphics option is worth** (2026-12-29, 1728x1080x2, frames a second in a fight and on a cleared floor): only the lines count much on the user's computer, 720 instead of 1,200 give a third to a half more. The other options are for weaker chips.
+- **What each graphics option is worth** is in the table below. Only the lines count much alone, and all options together twice as much as the lines.
 - **The packages** LOW to BEST (`PACKAGES`) only set the other options, so a mixture is called MY OWN.
 - **Never an option for smooth edges** (`msaa_3d`): no gain here, and a change makes the engine compile every shader again.
 - **Never an option for how many bodies stay:** necromancers raise the bodies, so the number belongs to the rules. BLOOD AND DUST only changes how many blocks a burst has (`some`).
 - **Flashes** (`flashes`): whatever flares up multiplies the light by that number. Lightning has one stroke then, and never the stark picture.
 - **Colours** (`tell`): friends, prices and the arrow to a friend. Acid stays green, because acid glows and blood is dark.
 - **The field of view** (`fov` in `player.gd`): the gun is made as much bigger or smaller as the view (`zoom`), so gun, hands and sights look the same from 60 to 110 degrees. When `zoom` once counted from the player's own view, the arms covered the sights at 110. While aiming the view is that of the sight, whatever the player has set.
+
+## Frame rates (2026-12-29, the user's Mac, 1728x1080x2, no VSYNC, each option between two measurements of BEST)
+
+| Option | Fight | Cleared floor | Rig in the rain |
+|---|---|---|---|
+| LOW | +106% | +113% | +119% |
+| MEDIUM | +39% | +38% | +56% |
+| HIGH | +11% | +10% | +31% |
+| SHARPNESS 720 / 900 | +40 / 23% | +45 / 26% | +42 / 27% |
+| SHADOWS none / low | +6 / 2% | +17 / 0% | +7 / 13% |
+| FOG none / low | +6 / -2% | +5 / 2% | +3 / -4% |
+| MIRRORS off | +5% | +7% | +20% |
+| GLOW off | +7% | +5% | +6% |
+| RAIN low / medium | +6 / 1%, and no rain fell | 0 / 0%, and no rain fell | 0 / 0% |
+| BLOOD AND DUST low | -1%, and +2% in a slaughter | 0% | -1% |
+
+- **In a fight up to 6% is noise**, as the RAIN shows where no rain fell. The cleared floor is calm, so the small numbers there count: FOG, MIRRORS and GLOW are worth 5 to 7% each. FOG on LOW, RAIN and BLOOD AND DUST gain nothing on this Mac. The three stay because the user asked for the three (issue 81) and weaker chips may gain, which nobody has measured.
+- **A fight fills up while the clock runs** (224 to 189 frames in one minute), so an option only counts against BEST right before and right after.
