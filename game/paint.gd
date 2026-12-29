@@ -66,18 +66,24 @@ float rnd(vec2 c) {
 	return float(h & 65535u) / 65535.0;
 }
 
-// Rings in a puddle, made of blocks: a drop hits, and a ring runs out, with a smaller ring behind. c: which block. Which way the water leans there, and how strong the ring is.
+// Rings in a puddle, made of blocks: a drop hits, and a ring runs out, sometimes with a smaller ring behind. c: which block. Which way the water leans there, and how strong the ring is.
+// No two rings are alike (the user: "way too perfect"): how far, how fast and how strong a ring runs, whether a second ring follows, which way the ring is drawn out, how crooked and how broken the ring is.
 vec3 rings(vec2 c) {
 	vec3 all = vec3(0.0);
 	for (int i = 0; i < 2; i++) {
 		vec2 g = c + float(i) * vec2(9.0, 13.0), cell = floor(g / 24.0); // one drop at a time in each cell of 75 cm, and two such nets over each other
-		float mine = rnd(cell + float(i) * 57.0), clock = rain.y * (1.7 + 0.6 * mine) + mine * 9.0, k = fract(clock), n = mod(floor(clock), 997.0);
+		float mine = rnd(cell + float(i) * 57.0), clock = rain.y * (1.1 + 1.5 * mine) + mine * 9.0, k = fract(clock), n = mod(floor(clock), 997.0);
 		float a = rnd(cell * 7.0 + vec2(n * 3.0, n)), b = fract(a * 57.0);
 		vec2 off = mod(g, 24.0) - 9.0 - floor(6.0 * vec2(a, b));
-		float far = length(off), out_ = k * 9.5;
-		float ring = (step(abs(far - out_), 0.75) + 0.6 * step(abs(far - out_ + 3.0), 0.6) * step(3.0, out_)) * (1.0 - k * k) + step(far, 1.0) * step(k, 0.12) * 2.0;
+		float d = fract(a * 223.0), e = fract(a * 397.0), wide_ = mix(2.6, 9.5, b * d + 0.25 * e), out_ = k * wide_;
+		vec2 long_ = vec2(cos(e * 6.283), sin(e * 6.283));
+		vec2 bent = off + long_ * dot(off, long_) * 0.5 * (d - 0.35);
+		float far = length(bent) + 0.9 * smoothstep(1.5, 6.0, out_) * sin(3.7 * dot(bent, vec2(long_.y, -long_.x)) / max(length(bent), 1.0) + d * 6.283);
+		float ring = (step(abs(far - out_), 0.4 + 0.4 * d) + 0.6 * step(abs(far - out_ + 2.0 + 1.6 * e), 0.6) * step(3.0, out_) * step(0.45, e)) * (1.0 - k * k) * (0.35 + 0.85 * fract(a * 611.0));
+		ring *= step(rnd(c + n * 13.0), 1.0 - (0.15 + 0.6 * e) * k); // the ring breaks up on the way out
+		ring += step(length(off), 1.0) * step(k, 0.12) * 1.8 * (0.4 + 0.8 * d);
 		ring *= step(fract(a * 131.0), rain.x + 0.25);
-		all += vec3(off / max(far, 0.5), 1.0) * ring;
+		all += vec3(off / max(length(off), 0.5), 1.0) * ring;
 	}
 	return all;
 }

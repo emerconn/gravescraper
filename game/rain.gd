@@ -162,25 +162,25 @@ void vertex() {
 	} else if (kind < 0.5 || (kind > 3.5 && kind < 4.5 && t > 0.0)) { // the hit: blocks fly up and out, and one stands in the middle
 		vec3 up = normalize(MODEL_MATRIX[1].xyz), x = normalize(cross(up, abs(up.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0))), z = cross(x, up);
 		// No two hits alike (the user: with six blocks in an even star after every drop the rain looked "way too perfect"). What the hit is: a tick, an uneven crown, a column with a bead, or now and then a fat one
-		float what = dice(mine, 51.0), much = mix(0.5, 1.5, pow(dice(mine, 52.0), 1.7)) * (what > 0.94 ? 1.7 : 1.0), lasts = mix(0.45, 1.0, dice(mine, 53.0));
+		float what = dice(mine, 51.0), much = mix(0.5, 1.5, pow(dice(mine, 52.0), 1.7)) * (what > 0.94 ? 1.35 : 1.0), lasts = mix(0.45, 1.0, dice(mine, 53.0));
 		float whole = min(t / ((kind > 3.5 ? 0.2 : 0.4) * lasts), 1.0), luck = dice(mine, k + 17.0);
 		float around_ = 6.283 * (mine * 7.0 + luck + 0.35 * k), spin = 6.283 * dice(mine, k + 29.0);
 		vec3 blown = vec3(MODEL_MATRIX[0].x, 0.0, MODEL_MATRIX[0].z) * 0.09; // the wind pushes the splash over
 		big *= much;
 		turn = mat3(vec3(cos(spin), 0.0, -sin(spin)), vec3(0.0, 1.0, 0.0), vec3(sin(spin), 0.0, cos(spin)));
 		if (n == 0) { // a flat patch of water, and out of the patch a column
-			float tall = what < 0.4 ? 0.25 : what > 0.72 && what < 0.94 ? 1.9 : 0.6 + 0.6 * luck;
+			float tall = what < 0.4 ? 0.2 : what > 0.72 && what < 0.94 ? 1.25 : 0.4 + 0.5 * luck;
 			float high = 0.12 * tall * big * sin(min(whole * 1.5, 1.0) * 3.14);
-			size = mix(vec3(0.012 + 0.014 * luck, high, 0.012 + 0.014 * luck), vec3(0.05 + 0.08 * luck, 0.008, 0.05 + 0.08 * dice(mine, 61.0)), step(whole, 0.14)) * vec3(big, 1.0, big);
+			size = mix(vec3(0.007 + 0.008 * luck, high, 0.007 + 0.008 * luck) * vec3(sqrt(big), 1.0, sqrt(big)), vec3((0.04 + 0.06 * luck) * big, 0.007, (0.04 + 0.06 * dice(mine, 61.0)) * big), step(whole, 0.14));
 			at += up * size.y * 0.5 + blown * t * 0.5;
 		} else if (what > 0.72 && what < 0.94 && n == 1) { // the bead that tears off the column
-			at += up * (0.12 * 1.9 * big * min(whole * 1.7, 1.0) + 0.03) + blown * t - vec3(0.0, 2.2 * t * t, 0.0);
-			size = vec3(0.022, 0.03, 0.022) * big;
+			at += up * (0.12 * 1.25 * big * min(whole * 1.7, 1.0) + 0.02) + blown * t - vec3(0.0, 2.2 * t * t, 0.0);
+			size = vec3(0.014, 0.02, 0.014) * sqrt(big);
 		} else {
 			float there_ = step(what < 0.4 ? 0.62 : what > 0.72 && what < 0.94 ? 0.7 : 0.14, luck); // a tick has two or three blocks, a crown up to six
 			float quick = (0.25 + 1.3 * dice(mine, k + 7.0)) * big, rises = (0.6 + 2.1 * dice(mine, k + 3.0) * (what < 0.4 ? 0.5 : 1.0)) * sqrt(big);
 			at += (x * cos(around_) + z * sin(around_)) * (0.012 + quick * t) + blown * t + up * rises * t - vec3(0.0, 4.9 * t * t, 0.0);
-			float thick = (0.006 + 0.02 * pow(dice(mine, k + 5.0), 2.0)) * big + 0.45 * dot_;
+			float thick = (0.005 + 0.014 * pow(dice(mine, k + 5.0), 2.0)) * sqrt(big) + 0.45 * dot_;
 			size = vec3(thick, thick * (1.0 + 1.6 * dice(mine, k + 41.0)), thick) * there_ * step(-0.004, dot(at - MODEL_MATRIX[3].xyz, up));
 		}
 		size *= (1.0 - whole * whole) * (1.0 - smoothstep(15.0, 20.0, far));
