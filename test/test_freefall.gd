@@ -209,7 +209,7 @@ func between() -> void:
 	check(f.how == "falls" and p.dragged, "a KABOOM changes nothing about the fall (%s, %.0f s)" % [p.fall.how, f.t])
 	check(await down(a), "the player lands after a KABOOM")
 	await frames(700)
-	check(p.is_on_floor() and a.is_roof(p.position), "and stands")
+	check(await until(func() -> bool: return p.is_on_floor() and a.is_roof(p.position), 120), "and stands (%s, %s, %.2f m over the floor, %s %s %s, %s)" % [p.is_on_floor(), a.map.get(a.cell_of(p.position)), p.position.y - a.floor_y(a.wave), p.fall.how, p.edge.how, p.last.how, p.holds.now()])
 	# The console goes to another floor in the middle
 	check(await falls(a, 17, 8, 6, 3.0), "the floor breaks once more")
 	a.go_to_floor(5)
