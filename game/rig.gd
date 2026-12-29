@@ -134,6 +134,8 @@ static func lay(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, n: 
 						if map.get(c + side, " ") in "#c":
 							map[c + side] = "."
 				map[foot] = "."
+				if map.get(top, " ") in "#c": # the way out from under the high end (ways_out). A crate there shut in a zombie for good
+					map[top] = "."
 				used[foot] = true
 				ramps.append({top = top, way = way, level = 1})
 				break

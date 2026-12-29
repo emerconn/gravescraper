@@ -82,6 +82,7 @@ func shaft() -> void:
 	var a: Node3D = await new_game()
 	var inside := []
 	var through := []
+	var shut := []
 	var many := 0
 	var built := 0
 	var walkways := 0
@@ -93,6 +94,9 @@ func shaft() -> void:
 				continue
 			many += 1
 			walkways += int(rig.decks.keys().any(func(d: Vector3i) -> bool: return d.y == 1)) # and there are still walkways to go up to
+			for r: Dictionary in rig.ramps:
+				if r.level == 1 and a.Floors.generate(tower, n)[r.top] in "#c":
+					shut.append([tower, n, r.top])
 			if rig.kind in a.Rig.DERRICKS and rig.holes:
 				var hole: Rect2i = rig.holes[0]
 				for d: Vector3i in rig.decks:
@@ -114,6 +118,7 @@ func shaft() -> void:
 				site.root.free()
 				await process_frame
 	check(many > 60 and inside.is_empty(), "no walkway and no ramp goes through a derrick, on %d floors %s" % [many, inside.slice(0, 3)])
+	check(shut.is_empty(), "nothing shuts the way out from under a ramp %s" % [shut.slice(0, 3)])
 	check(walkways == many, "and every rig still has walkways (%d of %d)" % [walkways, many])
 	check(built > 10 and through.is_empty(), "no banner hangs through a walkway, on %d floors: %d %s" % [built, through.size(), through.slice(0, 3)])
 	a.free()
