@@ -76,6 +76,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `starts` | `test_start.gd` | The first floors for a new player |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `holes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls that break block by block. Fire that spreads. Thousands on the wall |
+| `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
 | `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Through floors the player knows |
 | `tower` | `test_tower.gd` | A phone plays against the player |
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything. Work on other threads. No enemy stays where nobody finds the enemy |

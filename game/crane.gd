@@ -228,7 +228,7 @@ func put_posts(plan: Dictionary, rng: RandomNumberGenerator, look: Dictionary, t
 			Look.beam(all, from + Vector3.UP * 3.25, to + Vector3.UP * 3.25, 0.1, Look.paint("6f7579", 0.6))
 			var rows := []
 			for row in 5: # short enough to look under
-				rows.append([Transform3D(), Vector3(3.7, SHEET, 0.05), Look.paint(["2f5a7a", "2a5270", "346384"][row % 3])])
+				rows.append([Transform3D(Basis(), Vector3.DOWN * (row + 0.5) * SHEET), Vector3(3.7, SHEET, 0.05), Look.paint(["2f5a7a", "2a5270", "346384"][row % 3])])
 			var holder := Node3D.new()
 			holder.transform = Transform3D(Basis(Vector3.UP, 0.0 if along.x else PI / 2), (from + to) / 2 + Vector3.UP * 3.2)
 			Arena.batch(holder, rows)
@@ -1435,7 +1435,7 @@ func flap(s: Dictionary, delta: float) -> void:
 		s.bend[row] += s.speed[row] * delta
 		var strip := Vector3(0, -cos(s.bend[row]), sin(s.bend[row]))
 		var middle_of := at + strip * SHEET / 2
-		s.mesh.set_instance_transform(row, Transform3D(Basis(Vector3.RIGHT, -s.bend[row]).scaled_local(Vector3(3.7, SHEET + 0.02, 0.05)), middle_of))
+		s.mesh.set_instance_transform(row, Transform3D(Basis(Vector3.RIGHT, -s.bend[row]).scaled_local(Vector3(3.7, SHEET + 0.02, 0.05 + row % 2 * 0.006)), middle_of))
 		at += strip * SHEET
 
 # --- The end of a chain that has snapped ---

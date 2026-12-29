@@ -3,6 +3,8 @@
 //                                      full size and called what the picture's name begins with ("3 a fight" is 3.png), and all that was printed in numbers.txt
 // scene.gd is the inside of a function that runs in a copy of arena.gd, unpaused, with no zombies coming. In scene.gd:
 //   await shot("name")                 takes a picture with everything frozen
+//   await row("name", 8, looks)       takes 8 frames in a row while everything but the player's eyes stands still. looks.call(i) says how far the eyes have turned in frame i,
+//                                      sideways and up (a Vector2 in radians). Prints how much the picture flickers, once the turning is taken out
 //   await measure("what", 4.0)         prints the frame rate and more over 4 seconds. "late": how many frames took over 8.3 ms, too
 //                                      long for a 120 Hz screen. "step": how long the frames with a physics step take, half of all frames at 120.
 //                                      "scripts and physics": the longest step of each second, not a usual step.
@@ -30,6 +32,7 @@
 // VSYNC=1 lets the app keep the screen's rhythm, as a player plays: then a frame over 10 ms is a frame that the screen really missed. Without the rhythm long and short frames take turns, and many
 // more look late than a player would ever notice.
 // PASSES=1 also says what the chip did in each measurement, pass by pass (the engine's --gpu-profile): shadows, solid things, mirrors, fog, glow ...
+// SEED=861501 is another tower than tower 1.
 // PICTURES=0 only measures. Only one agent measures at a time, in all worktrees together, and nobody takes pictures meanwhile (`turn`).
 import {spawn, spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
@@ -137,6 +140,79 @@ func shot(what: String) -> void:
 	var file := told("out") + "/" + what.get_slice(" ", 0).validate_filename() + ".png"
 	picture.save_png(file)
 	print("SHOT %s|%d|%d|%s" % [file, picture.get_width(), picture.get_height(), what])
+	Engine.time_scale = 1.0
+	set_process(true)
+	get_tree().paused = false
+
+# Frames in a row, and how much the picture flickers: how far each spot is from the middle of the same spot in the frame before and the frame after, in 255 steps of grey.
+# The eyes only turn, so every spot of a frame can be found in the frames beside.
+func row(what: String, frames: int, looks: Callable) -> void:
+	if ${twice} and not still:
+		return
+	get_tree().paused = true
+	set_process(false)
+	Engine.time_scale = 1e-6
+	var eye: Camera3D = get_viewport().get_camera_3d()
+	var was := eye.global_basis
+	var hidden_: Array = [player.gun, hud].filter(func(n: Node) -> bool: return n.visible)
+	for n: Node in hidden_:
+		n.hide()
+	var taken: Array[PackedByteArray] = []
+	var turned: Array[Basis] = []
+	var pictures: Array[Image] = []
+	var size := Vector2i.ZERO
+	for i in frames + 30: # 30 for the fog to settle
+		var turn: Vector2 = looks.call(maxi(i - 30, 0))
+		eye.global_basis = Basis(Vector3.UP, turn.x) * was * Basis(Vector3.RIGHT, turn.y)
+		eye.force_update_transform()
+		await get_tree().process_frame
+		RenderingServer.force_draw(false, 1e-8)
+		if i < 30:
+			continue
+		var picture := get_viewport().get_texture().get_image()
+		if picture.get_format() > Image.FORMAT_RGBA8:
+			picture.linear_to_srgb()
+		picture.convert(Image.FORMAT_RGB8)
+		pictures.append(picture)
+		var small: Image = picture.duplicate()
+		small.shrink_x2()
+		small.convert(Image.FORMAT_L8)
+		size = small.get_size()
+		taken.append(small.get_data())
+		turned.append(eye.global_basis)
+	var high := tan(deg_to_rad(eye.fov) / 2)
+	var half := Vector2(high * size.x / size.y, high)
+	var all := 0.0
+	var many := 0
+	var seen_ := 0
+	var worst := 0.0
+	for i in range(1, frames - 1):
+		var here := 0.0
+		for y in range(size.y / 8, size.y * 7 / 8, 3):
+			for x in range(size.x / 8, size.x * 7 / 8, 3):
+				var way := turned[i] * Vector3((2.0 * (x + 0.5) / size.x - 1) * half.x, (1 - 2.0 * (y + 0.5) / size.y) * half.y, -1)
+				var off := float(taken[i][y * size.x + x])
+				for j: int in [i - 1, i + 1]:
+					var to := way * turned[j]
+					var px := (to.x / -to.z / half.x + 1) / 2 * size.x - 0.5
+					var py := (1 - to.y / -to.z / half.y) / 2 * size.y - 0.5
+					var ix := int(px)
+					var iy := int(py)
+					var k := iy * size.x + ix
+					off -= 0.5 * lerpf(lerpf(taken[j][k], taken[j][k + 1], px - ix), lerpf(taken[j][k + size.x], taken[j][k + size.x + 1], px - ix), py - iy)
+				here += absf(off)
+				many += 1
+				seen_ += int(absf(off) > 12)
+		all += here
+		worst = maxf(worst, here)
+	for k in range(maxi(frames / 2 - 2, 0), mini(frames / 2 + 2, frames)): # the middle
+		var file := told("out") + "/" + what.get_slice(" ", 0).validate_filename() + "-%d.png" % k
+		pictures[k].save_png(file)
+		print("SHOT %s|%d|%d|%s frame %d" % [file, pictures[k].get_width(), pictures[k].get_height(), what.get_slice(" ", 0) + "-%d " % k + what.get_slice(" ", 1), k])
+	print("FILM %s: flicker %.2f, worst frame %.2f, %.2f%% of the spots jump" % [what, all / many, worst * (frames - 2) / many, 100.0 * seen_ / many])
+	for n: Node in hidden_:
+		n.show()
+	eye.global_basis = was
 	Engine.time_scale = 1.0
 	set_process(true)
 	get_tree().paused = false
@@ -326,7 +402,7 @@ async function play(engine, game) {
 	const home = join(mine, 'home' + apps++), measured = [], from = Date.now();
 	mkdirSync(join(home, USER), {recursive: true});
 	if (existsSync(prepared)) cpSync(prepared, join(home, USER), {recursive: true});
-	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...process.env.PASSES ? ['--gpu-profile'] : [], ...engine, '--', '--seed=1', '--out=' + (hidden ? '/out' : mine), ...game];
+	const size = `${wide * sharp}x${high * sharp}`, words = ['--audio-driver', 'Dummy', ...process.env.VSYNC ? [] : ['--disable-vsync'], '--resolution', size, '--position', '0,0', ...process.env.PASSES ? ['--gpu-profile'] : [], ...engine, '--', '--seed=' + (process.env.SEED ?? 1), '--out=' + (hidden ? '/out' : mine), ...game];
 	const child = hidden ? drawn(size, words) : spawn(app, words, {env: {...process.env, HOME: home}, stdio: ['ignore', 'pipe', 'pipe']});
 	children.push(child);
 	let last = '', seconds = 0;

@@ -69,8 +69,9 @@ void vertex() {
 	vec3 big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	mat3 turn = mat3(MODEL_MATRIX[0].xyz / big.x, MODEL_MATRIX[1].xyz / big.y, MODEL_MATRIX[2].xyz / big.z);
 	vec3 p = VERTEX * big, world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, n = NORMAL;
+	int which = distance(MODEL_MATRIX[3].xyz, NODE_POSITION_WORLD) < 0.0001 ? 0 : INSTANCE_ID; // only a copy keeps the same number. For a single thing the number is the turn in which the engine draws the thing, and changes as soon as something else comes into view
 	if (flesh > 0.5) { // however big the body is or swells, and not the same on every one of many small blocks
-		p = big.x > 0.3 ? VERTEX : p + 0.37 * (big.yzx + big.zxy) + 0.137 * float(INSTANCE_ID % 512);
+		p = big.x > 0.3 ? VERTEX : p + 0.37 * (big.yzx + big.zxy) + 0.137 * float(which % 512);
 	}
 	high_up = world.y;
 	up = (turn * n).y;
@@ -113,7 +114,7 @@ void vertex() {
 			right = under;
 			under = was;
 		}
-		vec2 other = fract(half_face * vec2(37.7, 91.3) + up * 0.37 + float(INSTANCE_ID & 1023) * vec2(0.618, 0.755)); // no two the same
+		vec2 other = fract(half_face * vec2(37.7, 91.3) + up * 0.37 + float(which & 1023) * vec2(0.618, 0.755)); // no two the same
 		if (flesh < 0.5) {
 			at = in_face + half_face + floor(other * wide) / blocks; // the first block begins at the box's corner
 		}

@@ -151,9 +151,18 @@ static func box_copies(many: int) -> MultiMesh:
 	return copies
 
 static func put_box(copies: MultiMesh, i: int, b: Array) -> void:
-	copies.set_instance_transform(i, b[0].scaled_local(b[1]))
+	copies.set_instance_transform(i, b[0].scaled_local(b[1] + Vector3.ONE * 2 * hair(b, i)))
 	copies.set_instance_color(i, inks[b[2]][1])
 	b.append_array([copies, i])
+
+# How much further out than meant each side of a box is drawn. Where two faces lie in exactly the same place, the graphics chip shows now one face and now the other, and
+# pipes, trims and door frames flickered whenever the view moved (#56). So a small box is drawn further out than a big box, and the trim always wins over the wall.
+# Boxes of the same size take turns, and the same box in the next cell has another turn. A hair is 0.1 to 1.5 mm, and nobody sees that much.
+static func hair(b: Array, i: int) -> float:
+	var size: Vector3 = b[1]
+	var cell := Vector3i((b[0].origin / 2).floor())
+	var turn := (cell.x & 1) + 2 * (cell.z & 1) + 4 * (i & 3)
+	return minf(0.00005 * (10 - log(size.x * size.y * size.z + 1e-9) / log(2)) + 0.00004 * turn, minf(size.x, minf(size.y, size.z)) * 0.1)
 
 static func drawn(copies: MultiMesh, mat: Material) -> MultiMeshInstance3D:
 	var instances := MultiMeshInstance3D.new()

@@ -364,7 +364,7 @@ func hang(at: Vector2i) -> void:
 	above.position.y = top_at
 	frame.add_child(above)
 	var trim := []
-	for b: Array in [[Vector3(2, Arena.WALL_H - DOOR.y, 1.0), Vector3(0, top_at, 0), "stone", 0.0], [Vector3(2, 0.14, 1.16), Vector3(0, DOOR.y + 0.07, 0), "stone", 0.35], [Vector3(0.12, DOOR.y, 1.16), Vector3(-0.98, DOOR.y / 2, 0), "stone", 0.35], [Vector3(0.12, DOOR.y, 1.16), Vector3(0.98, DOOR.y / 2, 0), "stone", 0.35]]:
+	for b: Array in [[Vector3(2, Arena.WALL_H - DOOR.y, 1.0), Vector3(0, top_at, 0), "stone", 0.0], [Vector3(2, 0.14, 1.16), Vector3(0, DOOR.y + 0.07, 0), "stone", 0.35], [Vector3(0.123, DOOR.y, 1.163), Vector3(-0.9765, DOOR.y / 2, 0), "stone", 0.35], [Vector3(0.123, DOOR.y, 1.163), Vector3(0.9765, DOOR.y / 2, 0), "stone", 0.35]]: # an odd width: a pipe on the wall beside ends 0.92 from the middle
 		trim.append([Transform3D(Basis(), b[1]), b[0], Arena.matte(Color(look[b[2]]).darkened(b[3]))])
 	Arena.batch(node, trim)
 	var body := StaticBody3D.new()

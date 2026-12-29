@@ -255,7 +255,7 @@ static func frame(deck: Rect2) -> Array:
 	for z: float in [deck.position.y + 0.2, deck.end.y - 0.2]:
 		box(all, Vector3(deck.get_center().x, -0.75, z), Vector3(deck.size.x, 0.55, 0.4), rust)
 	for k in 6:
-		box(all, Vector3(lerpf(deck.position.x, deck.end.x, (k + 1) / 7.0), -0.72, deck.get_center().y), Vector3(0.3, 0.45, deck.size.y), rust)
+		box(all, Vector3(lerpf(deck.position.x, deck.end.x, (k + 1) / 7.0), -0.72, deck.get_center().y), Vector3(0.3, 0.45, deck.size.y - 0.1), rust)
 	return all
 
 # The top of the tower once the floor is off the tower: where the floor lay, what stuck in the floor, and lamps.

@@ -235,7 +235,7 @@ func generator(at: Vector3, turn: float) -> void:
 	wheel.position = Vector3(0.5, 0.56, 0)
 	machine.add_child(wheel)
 	for k in 4:
-		var spoke := Arena.mesh_box(Vector3(0.08, 0.86, 0.14), paint.paint("565d64", 0.8))
+		var spoke := Arena.mesh_box(Vector3(0.08 + k * 0.006, 0.86, 0.14), paint.paint("565d64", 0.8))
 		spoke.rotation.x = k * PI / 4
 		wheel.add_child(spoke)
 	var dial := Arena.mesh_box(Vector3(0.4, 0.05, 0.02), Arena.glow(Color("ff3a1a"), 2.4), Vector3(0, 0.62, 0.4))

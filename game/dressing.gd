@@ -192,9 +192,9 @@ func ceiling(at: Vector3, cell: Vector2i, open: bool) -> void:
 						add(Vector3(0.04, some(0.3, 1.1), 0.04), under + Vector3(some(-0.6, 0.6), -0.4, some(-0.6, 0.6)), paint("3b2a1a"), Vector3(some(-0.3, 0.3), 0, some(-0.3, 0.3)))
 		"hedge": # panes in a white frame, with the sky behind the panes, and what has grown up to the panes
 			add(Vector3(2, 0.05, 2), up, glass("a8d8c0", 0.16))
-			for k: float in [-1, 1]:
-				add(Vector3(0.09, 0.22, 2), up + Vector3(k * 0.96, 0, 0), paint("d4dacc"))
-				add(Vector3(2, 0.22, 0.09), up + Vector3(0, 0, k * 0.96), paint("d4dacc"))
+			for k: float in [-1, 1]: # never into the next cell's frame, or the two frames flicker
+				add(Vector3(0.08, 0.22, 2), up + Vector3(k * 0.96, 0, 0), paint("d4dacc"))
+				add(Vector3(2, 0.21, 0.08), up + Vector3(0, 0, k * 0.96), paint("d4dacc"))
 			if rng.randf() < 0.3:
 				for k in 5:
 					add(Vector3.ONE * some(0.14, 0.3), under + Vector3(some(-0.8, 0.8), -k * some(0.05, 0.25), some(-0.8, 0.8)), paint(["2b4a26", "35592c", "1f3a1c"][k % 3]), Vector3(some(-1, 1), some(-1, 1), 0))
@@ -297,7 +297,7 @@ func wall_office(at: Vector3, sides: Array) -> void:
 					add(flat(0.035, 0.16, 0.02, turned), face + way * 0.0 + Vector3.UP * (1.95 + 0.02 * (k % 3)) + aside(-0.4 + k * 0.05, turned), paint("6a0f0f"))
 			2: # notices
 				for k in 5:
-					add(flat(some(0.2, 0.34), some(0.25, 0.4), 0.015, turned), face - way * 0.04 + Vector3.UP * some(1.3, 2.5) + aside(some(-0.7, 0.7), turned), paint(["c8c4b4", "b8a858", "a8b8c0"][k % 3]), Vector3(some(-0.2, 0.2), 0, 0) if turned else Vector3(0, 0, some(-0.2, 0.2)))
+					add(flat(some(0.2, 0.34), some(0.25, 0.4), 0.015, turned), face - way * (0.04 - k * 0.002) + Vector3.UP * some(1.3, 2.5) + aside(some(-0.7, 0.7), turned), paint(["c8c4b4", "b8a858", "a8b8c0"][k % 3]), Vector3(some(-0.2, 0.2), 0, 0) if turned else Vector3(0, 0, some(-0.2, 0.2)))
 			3: # a strip light
 				add(flat(1.4, 0.1, 0.12, turned), face + way * 0.02 + Vector3.UP * 3.1, lit("d8ecff", 2.2))
 				shines(face + way * 0.5 + Vector3.UP * 3.0, "d8ecff", 1.2, 5.0)
@@ -340,8 +340,9 @@ func wall_tank(at: Vector3, sides: Array) -> void:
 	for y: float in [0.2, 1.4, 2.6, 3.8]:
 		add(Vector3(1.96, 0.16, 1.96), at + Vector3.UP * y, paint("6a4c2c", 0.6))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
-		for k in rng.randi_range(1, 3): # pipes
-			var x := some(-0.8, 0.8)
+		var first := rng.randi() % 3
+		for k in rng.randi_range(1, 3): # pipes, each in a separate third of the wall: two pipes in one place flickered
+			var x := (first + k) % 3 * 0.55 - 0.55 + some(-0.15, 0.15)
 			add(flat(0.16, H, 0.16, turned), face + aside(x, turned) + Vector3.UP * H / 2, paint(["8a5a2a", "5a5a5a", "5c4020"][k % 3], 0.7))
 			for y: float in [0.8, 2.1, 3.3]:
 				add(flat(0.22, 0.12, 0.22, turned), face + aside(x, turned) + Vector3.UP * y, paint("2c2622", 0.6))

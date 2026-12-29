@@ -18,6 +18,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 | Question | Command |
 |---|---|
 | How does the change look? | `node test/film.mjs scene.gd`, then read `reference/film.png`. A scene is a few lines: `put("walker", 0.0, 4.0)`, `await shot("name")` |
+| Does the picture flicker while the view moves? | `await row("name", 8, func(i: int) -> Vector2: return Vector2(i * 0.006, 0))` in a scene: frames in a row, and a number. Under 0.5 is calm, a door frame that flickered had 1.3 |
 | What changed in the picture, and in the frame rate? | `SIZE=1728x1080x2 OUT=/tmp/after node test/film.mjs test/moments.gd`, the same with `AT=<commit before> OUT=/tmp/before`, then `node test/compare.mjs /tmp/before /tmp/after sheet.png` |
 | What does the player get? | `VSYNC=1 PICTURES=0 SIZE=1728x1080x2 node test/film.mjs scene.gd`, with a fight that goes on for a while. Only the frames a second count then |
 | Which big moment makes one frame slow? | `SIZE=1728x1080x2 node test/film.mjs test/spikes.gd`, `test/spikes_bosses.gd`, `test/spikes_big.gd`, `test/spikes_crane.gd` |
