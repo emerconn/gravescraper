@@ -79,7 +79,7 @@ void process() {
 				}
 				vec3 off = TRANSFORM[3].xyz - eye;
 				again = off.y < -HIGH;
-				if (off.y > HIGH + 1.0) { // the player falls faster than the rain
+				if (off.y > HIGH + 9.0) { // the player falls faster than the rain
 					TRANSFORM[3].y -= 2.0 * HIGH;
 				}
 				if (kind > 0.5 && kind < 4.5 && length(off.xz) > 15.0) { // the player walks, and flakes left behind come in again ahead
@@ -94,7 +94,7 @@ void process() {
 			float turn = dice(s) * 6.283, out_ = far > 0.5 && slow < 0.5 ? 12.0 + 20.0 * dice(s) : 14.0 * pow(dice(s), 0.66);
 			vec3 at = vec3(cos(turn), 0.0, sin(turn)) * out_ + ahead * (slow > 0.5 ? 0.0 : 5.0);
 			way = slow > 0.5 ? drifts : fall;
-			float high = RESTART || ember > 0.5 ? dice(s) * 2.0 * HIGH - HIGH : HIGH + dice(s);
+			float high = ember > 0.5 ? dice(s) * 2.0 * HIGH - HIGH : RESTART ? dice(s) * (HIGH + 9.7) - 1.7 : HIGH + 8.0 * dice(s); // spread out, or all drops hit at the same time, and the rain beats like waves
 			at += way * ((high + 1.7) / min(way.y, -0.5)) * step(slow, 0.5); // so the drop comes down there
 			at.y = high;
 			TRANSFORM = mat4(1.0);
