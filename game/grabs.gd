@@ -134,10 +134,12 @@ func find_axe() -> Variant:
 	if me.axe or not me.holds.free_for("axe") and not me.holds.has("club") and not me.holds.has("staff") or not me.fall.armed():
 		return null
 	var there: Array = arena.get_tree().get_nodes_in_group("axes").filter(func(a: Node3D) -> bool: return a.stuck)
+	var skulls := {} # a head: whose. A zombie on the floor is long, so there the head counts and not the feet
 	for g in arena.carriers.worn:
-		if g.what == "axe" and g.still_worn() and g.e.health > 0 and g.e.rising <= 0 and not g.e.parts and g.e.frozen <= 0 and g.e.getting_up <= 0 and not g.e.clutch:
-			there.append(g.e)
-	return closest(there.filter(in_reach), ALL.axe.near, ALL.axe.ahead)
+		if g.what == "axe" and g.still_worn() and g.e.health > 0 and g.e.rising <= 0 and not g.e.clutch: # standing, lying, on the way up or frozen: the axe always comes out (the user)
+			skulls[g.e.pieces[1].node if g.e.parts or g.e.getting_up > 0 or g.e.crawling else g.e] = g.e
+	var best := closest((there + skulls.keys()).filter(in_reach), ALL.axe.near, ALL.axe.ahead)
+	return skulls.get(best, best)
 
 func says_axe(target: Node3D) -> String: return "[F] Pull the axe out of the skull" if target is Arena.Enemy else "[F] Take the axe"
 

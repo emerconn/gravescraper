@@ -19,7 +19,7 @@ To try: `carry axe` in the console.
 
 ## The axe (`axe.gd`, `me.axe`)
 
-- **Getting the axe** (`pull`, `PULL`): F pulls the axe out of the executioner, who dies of the pull. If two players pull at the same axe, the leading player's machine says who has the axe (`wants_skull` in `carrier.gd`).
+- **Getting the axe** (`pull`, `PULL`): F pulls the axe out of the executioner, who dies of the pull. **The axe always comes out** (`find_axe` in `grabs.gd`; the user), also while the executioner lies on the floor or gets up, and then the head has to be in reach and not the feet. If two players pull at the same axe, the leading player's machine says who has the axe (`wants_skull` in `carrier.gd`).
 - **No clock and no bar** (`LASTS`, `notch`, `breaks`): V swings the axe, and each living body takes a piece out of the blade until the blade breaks in the last body. The player sees how much is left.
 - **Chopping** (`chop`): the axe chops what's in the way, doors off the hinges, crates and windows for nothing, and stone costs a piece. The axe never goes through a wall (`reaches`).
 - **The lowest rank in `holds.gd` but the graft:** whatever else needs the player's left hand gets the hand, and the axe waits in the player's belt and comes back without a key. Reloading the gun in the right hand borrows the hand too (`lends_a_hand`).

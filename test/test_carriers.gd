@@ -565,6 +565,29 @@ func axes(a, p) -> void:
 	await frames(20)
 	check(e.health <= 0 and p.axe and p.axe.loose and p.holds.has("axe") and get_node_count_in_group("axes") == 0, "you rip the axe out, and that kills the carrier")
 	await frames(40)
+	# Also out of the head of an executioner who lies on the floor or gets up
+	for how: String in ["lies", "gets up"]:
+		fresh(a, p)
+		p.guns.assign([a.Guns.make("rifle")])
+		p.loadout.equip(0)
+		var low = carrier(a, Vector3(18, 0, 4.7), "axe")
+		await frames(4)
+		low.limp()
+		low.held = 0.0
+		for i in 400:
+			await physics_frame
+			if how == "lies" and i > 14 or low.getting_up > 0 and low.parts.is_empty():
+				break
+		var head: Vector3 = low.pieces[1].node.global_position
+		p.position = head * Vector3(1, 0, 1) + Vector3(0, 0, -1.3)
+		await frames(2)
+		aim(p, low.pieces[1].node.global_position)
+		await frames(2)
+		var state := [low.parts.size() > 0, low.getting_up > 0]
+		check(state[["lies", "gets up"].find(how)] and "skull" in p.grabs.tag(), "the executioner %s, and the tag still offers the axe (%s, %s)" % [how, p.grabs.tag(), state])
+		await press("use")
+		await frames(60)
+		check(low.health <= 0 and p.axe and p.axe.loose, "and F rips the axe out, too")
 	# V
 	for i in 5:
 		var d = dummy(a, p.position + Vector3([-1.6, -0.8, 0.0, 0.8, 1.6][i], 0, 2.1))

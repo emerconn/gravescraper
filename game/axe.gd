@@ -165,7 +165,7 @@ func pick_up(lying_axe: Node3D) -> bool:
 # --- For holds.gd ---
 
 func still() -> bool:
-	return not broken and (loose or is_instance_valid(from) and from.gear != null and from.health > 0 and from.position.distance_to(me.position) < PULL.far)
+	return not broken and (loose or is_instance_valid(from) and from.gear != null and from.health > 0 and minf(from.position.distance_to(me.position), from.pieces[1].node.global_position.distance_to(me.position)) < PULL.far)
 
 # Something stronger needs your hand.
 func let_go() -> void:
