@@ -1560,7 +1560,8 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	if crane: # a post stands on a corner between four cells, right in the middle of a diagonal step
 		for i in range(way.size() - 1, 0, -1):
 			if way[i - 1].x != way[i].x and way[i - 1].y != way[i].y and way[i - 1].max(way[i]) in crane.corners:
-				way.insert(i, Vector2i(way[i - 1].x, way[i].y))
+				var by: Array[Vector2i] = [Vector2i(way[i - 1].x, way[i].y), Vector2i(way[i].x, way[i - 1].y)] # past the side without fire, and without the block that holds a chain
+				way.insert(i, by[int(grid.get_point_weight_scale(by[1]) < grid.get_point_weight_scale(by[0]))])
 	return way
 
 func ray(from: Vector3, to: Vector3, mask: int, skip: Array[RID] = []) -> Dictionary:

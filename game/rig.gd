@@ -303,11 +303,12 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	return all
 
 # How an enemy who walks up there really goes: a crowd pushes, and a straight line cuts corners, but over a side without a railing only goes an enemy whose way leads down
-# there. Else enemies fell off the walkways again and again and had to walk all the way round. A shot, a blow or a charge still sends an enemy over the side.
+# there. Else enemies fell off the walkways again and again and had to walk all the way round. A shot, a blow or a charge still sends an enemy over the side, and while
+# the tower falls every enemy jumps.
 func keeps_on(e: CharacterBody3D, want: Vector3) -> Vector3:
 	var high := e.position.y - global_position.y
 	var level := roundi(high / HIGH)
-	if level == 0 or absf(high - level * HIGH) > 0.5:
+	if level == 0 or absf(high - level * HIGH) > 0.5 or arena.collapse:
 		return want
 	var x := fposmod(e.position.x, Arena.CELL)
 	var z := fposmod(e.position.z, Arena.CELL)
