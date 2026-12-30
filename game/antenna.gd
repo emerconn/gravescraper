@@ -73,10 +73,7 @@ func _ready() -> void:
 	solid.collision_mask = 0
 	solid.set_meta("zombie", climber)
 	solid.set_meta("outline", true)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = BOX * S
-	solid.add_child(shape)
+	solid.add_child(Arena.box_shape(BOX * S))
 	add_child(solid)
 	dress()
 	hide()

@@ -55,10 +55,7 @@ func _ready() -> void:
 	for i in boxes.size():
 		var box: AABB = boxes[i][0] * AABB(-boxes[i][1] / 2, boxes[i][1])
 		size = size.merge(box) if i else box
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = (size.size * 0.94).clamp(Vector3.ONE * 0.4, Vector3(1.9, 1.3, 1.9))
-	shape.position = size.get_center()
+	var shape := Arena.box_shape((size.size * 0.94).clamp(Vector3.ONE * 0.4, Vector3(1.9, 1.3, 1.9)), size.get_center())
 	add_child(shape)
 
 func _physics_process(delta: float) -> void:

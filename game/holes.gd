@@ -702,10 +702,7 @@ func solid(cell: Vector2i) -> void:
 				else:
 					out.append(room)
 	out = out.filter(func(room: AABB) -> bool: return room.size[room.size.min_axis_index()] > 0.02).map(func(room: AABB) -> CollisionShape3D:
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = room.size
-		shape.position = room.get_center()
+		var shape := Arena.box_shape(room.size, room.get_center())
 		return shape)
 	stands(cell, out)
 
@@ -757,10 +754,7 @@ func parts(cell: Vector2i) -> void:
 		s.disabled = true
 		for x in many.x:
 			for z in many.y:
-				var one := CollisionShape3D.new()
-				one.shape = BoxShape3D.new()
-				one.shape.size = Vector3(Arena.CELL, high, Arena.CELL)
-				one.position = Vector3((from.x + x + 0.5) * Arena.CELL, high / 2, (from.y + z + 0.5) * Arena.CELL)
+				var one := Arena.box_shape(Vector3(Arena.CELL, high, Arena.CELL), Vector3((from.x + x + 0.5) * Arena.CELL, high / 2, (from.y + z + 0.5) * Arena.CELL))
 				stands(from + Vector2i(x, z), [one])
 		return
 

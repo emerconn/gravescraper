@@ -108,10 +108,7 @@ class Lying extends RigidBody3D:
 		mass = 3
 		continuous_cd = true
 		for box: Array in [[Vector3(0.12, 0.12, 1.85), Vector3(0, -0.17, -0.35)], [Vector3(0.15, 0.36, 0.17), Vector3.ZERO]]:
-			var shape := CollisionShape3D.new()
-			shape.shape = BoxShape3D.new()
-			shape.shape.size = box[0]
-			shape.position = box[1]
+			var shape := Arena.box_shape(box[0], box[1])
 			add_child(shape)
 		add_to_group("staffs")
 	func _physics_process(delta: float) -> void:

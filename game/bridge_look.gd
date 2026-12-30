@@ -84,9 +84,7 @@ func add(size: Vector3, at: Vector3, mat: Material, turn := Vector3.ZERO) -> voi
 func solid(size: Vector3, at: Vector3, mat: Material = null, turn := Vector3.ZERO) -> void:
 	if mat:
 		add(size, at, mat, turn)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = size
+	var shape := Arena.box_shape(size)
 	shape.transform = Transform3D(Basis.from_euler(turn), at)
 	bridge.body.add_child(shape)
 
@@ -238,11 +236,7 @@ func wreckage() -> void:
 	var wall := StaticBody3D.new() # shots into the mass end in bodies
 	wall.collision_layer = 0
 	wall.set_meta("flesh", true)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(bridge.HALF * 2 + 1, HIGH, 0.6)
-	shape.position = Vector3(0, HIGH / 2, bridge.LONG + 0.4)
-	wall.add_child(shape)
+	wall.add_child(Arena.box_shape(Vector3(bridge.HALF * 2 + 1, HIGH, 0.6), Vector3(0, HIGH / 2, bridge.LONG + 0.4)))
 	bridge.place.add_child(wall)
 	bridge.mass = wall
 
@@ -302,10 +296,7 @@ func gas() -> void:
 		var hit := StaticBody3D.new()
 		hit.collision_layer = 0
 		hit.set_meta("pipe", k)
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(0.6, HIGH, 0.6) # a little wider than the pipe, so that shots count
-		shape.position = Vector3(0, HIGH / 2, 0)
+		var shape := Arena.box_shape(Vector3(0.6, HIGH, 0.6), Vector3(0, HIGH / 2, 0)) # a little wider than the pipe, so that shots count
 		hit.add_child(shape)
 		node.add_child(hit)
 		pipes.append({node = node, flame = flame, light = light(at + Vector3(out * 0.8, 1.6, 0), Color("ff8a30"), 4.4, 2.4), hit = hit, jig = 0.0})

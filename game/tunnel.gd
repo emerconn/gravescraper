@@ -183,9 +183,7 @@ static func mouth(arena: Node3D, at: Vector3) -> void:
 		arena.builder.slab(root, Rect2(side * 1.86 - (Vector2(0.14, 1.2) if side.x else Vector2(1.2, 0.14)), Vector2(0.28, 2.4) if side.x else Vector2(2.4, 0.28)), look)
 	var fence := StaticBody3D.new() # everybody but the player walks around the hole
 	fence.collision_layer = Arena.FENCE
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(3.0, Arena.FLOOR_H, 3.0)
+	var shape := Arena.box_shape(Vector3(3.0, Arena.FLOOR_H, 3.0))
 	shape.position.y = Arena.FLOOR_H / 2
 	fence.add_child(shape)
 	fence.add_to_group("worm_fences")

@@ -105,11 +105,7 @@ static func box(root: Node3D, at: Vector3, size: Vector3, mat: Material, layer :
 		body.name = "solid%d" % layer
 		body.collision_layer = layer
 		root.add_child(body)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = size
-	shape.position = at
-	body.add_child(shape)
+	body.add_child(box_shape(size, at))
 	if mat:
 		root.add_child(mesh_box(size, mat, at))
 
@@ -119,10 +115,7 @@ static func hard(on: Node3D, all: Array) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_layer = WORLD
 	for b: Array in all:
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = b[1]
-		shape.position = b[0]
+		var shape := box_shape(b[1], b[0])
 		if b.size() > 2:
 			shape.rotation.y = b[2]
 		body.add_child(shape)
@@ -310,3 +303,11 @@ static func lamp_of(color: Color, reach: float, bright := 1.0, at := Vector3.ZER
 	lamp.light_energy = bright
 	lamp.position = at
 	return lamp
+
+# A solid box for a body.
+static func box_shape(size: Vector3, at := Vector3.ZERO) -> CollisionShape3D:
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	shape.position = at
+	return shape

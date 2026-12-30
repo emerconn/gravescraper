@@ -156,10 +156,7 @@ func make(what: String, size: Vector3, tips: float) -> Thing:
 	s.node.sync_to_physics = false
 	s.node.collision_layer = Arena.WORLD
 	s.node.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = size * 2
-	s.node.add_child(shape)
+	s.node.add_child(Arena.box_shape(size * 2))
 	add_child(s.node)
 	things.append(s)
 	return s

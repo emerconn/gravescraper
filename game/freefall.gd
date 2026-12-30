@@ -404,10 +404,7 @@ func weightless() -> void:
 	air.gravity = 1.6
 	air.linear_damp_space_override = Area3D.SPACE_OVERRIDE_REPLACE
 	air.linear_damp = 0.35
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(Gutted.HALF.x * 2 + 8, 60, Gutted.HALF.y * 2 + 8)
-	air.add_child(shape)
+	air.add_child(Arena.box_shape(Vector3(Gutted.HALF.x * 2 + 8, 60, Gutted.HALF.y * 2 + 8)))
 	arena.game.add_child(air)
 	air.position = middle + Vector3.UP * 14
 	arena.bits.tell("upwards", Vector3.DOWN)
@@ -993,9 +990,7 @@ func wreckage() -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Arena.WORLD
 	for b: Array in solids:
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = b[1]
+		var shape := Arena.box_shape(b[1])
 		shape.transform = b[0]
 		body.add_child(shape)
 	on.add_child(body)

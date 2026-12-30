@@ -100,10 +100,7 @@ func _ready() -> void:
 		for k in 2:
 			parts.append([Vector3(ring[1] * 1.72, ring[2], ring[1] * 1.72) * BIG, Vector3(0, HIGH - 0.2 + (ring[0] - 0.56) * BIG, 0), k * PI / 4])
 	for part: Array in parts:
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = part[0]
-		shape.position = part[1]
+		var shape := Arena.box_shape(part[0], part[1])
 		shape.rotation.y = part[2]
 		body.add_child(shape)
 	add_child(body)

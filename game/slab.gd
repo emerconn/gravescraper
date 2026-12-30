@@ -166,21 +166,13 @@ func hangs_chains() -> void:
 		c.body.collision_layer = Arena.WORLD
 		c.body.set_meta("lock", k)
 		for part: Array in [[Vector3(0, 0.1, 0), Vector3(2.3, 2.7, 2.3)], [Vector3(0, 6, 0), Vector3(0.8, 10, 0.8)]]:
-			var shape := CollisionShape3D.new()
-			shape.shape = BoxShape3D.new()
-			shape.shape.size = part[1]
-			shape.position = part[0]
-			c.body.add_child(shape)
+			c.body.add_child(Arena.box_shape(part[1], part[0]))
 		add_child(c.body)
 	var stops := StaticBody3D.new() # shots end at the slab
 	stops.name = "stops"
 	stops.collision_layer = Arena.WORLD
 	for r: Rect2i in Arena.pieces(cells, ".o", 99):
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(r.size.x * Arena.CELL, 1.2, r.size.y * Arena.CELL)
-		shape.position = Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0) * Arena.CELL - middle + Vector3.DOWN * 0.9
-		stops.add_child(shape)
+		stops.add_child(Arena.box_shape(Vector3(r.size.x * Arena.CELL, 1.2, r.size.y * Arena.CELL), Vector3(r.position.x + r.size.x / 2.0, 0, r.position.y + r.size.y / 2.0) * Arena.CELL - middle + Vector3.DOWN * 0.9))
 	load.add_child(stops)
 	umbrella = arena.city.Rain.roof(cells.keys(), 13.0) # the rain looks no higher than that, and falls only through the hole and past the slab
 	add_child(umbrella)

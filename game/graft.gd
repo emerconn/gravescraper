@@ -223,9 +223,7 @@ class Loose extends Node:
 			rest = fore.transform
 			var lower: Dictionary = b.get_meta("arm").lower
 			hinge = Vector3(0, lower.size.y / 2, 0)
-			shape = CollisionShape3D.new() # or the arm would lie in the floor
-			shape.shape = BoxShape3D.new()
-			shape.shape.size = lower.size * m.scale * 0.8
+			shape = Arena.box_shape(lower.size * m.scale * 0.8) # or the arm would lie in the floor
 			b.add_child(shape)
 			shape.transform = m.transform.orthonormalized() * Transform3D(rest.basis.orthonormalized(), rest.origin * m.scale)
 		next -= delta

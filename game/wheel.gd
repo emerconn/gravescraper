@@ -159,10 +159,7 @@ func build() -> void:
 		b.collision_mask = 0
 		b.set_meta("zombie", self)
 		b.set_meta("outline", true)
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = s[1] * S
-		b.add_child(shape)
+		b.add_child(Arena.box_shape(s[1] * S))
 		add_child(b)
 		shapes.append([b, s[0]])
 

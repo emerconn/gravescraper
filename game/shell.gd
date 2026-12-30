@@ -100,10 +100,7 @@ func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site)
 	add_child(roof)
 	for at: Vector2i in covered:
 		if b.tired(): await b.go
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(Arena.CELL, THICK, Arena.CELL)
-		shape.position = arena.cell_center(at.x, at.y) + Vector3.UP * (Arena.WALL_H + THICK / 2)
+		var shape := Arena.box_shape(Vector3(Arena.CELL, THICK, Arena.CELL), arena.cell_center(at.x, at.y) + Vector3.UP * (Arena.WALL_H + THICK / 2))
 		roof.add_child(shape)
 		shapes[at] = shape
 	dry = arena.city.Rain.roof(shapes.keys(), Arena.WALL_H + THICK / 2)
@@ -430,9 +427,7 @@ func hang(at: Vector2i) -> void:
 	body.collision_layer = Arena.WORLD
 	body.set_meta("door", at)
 	node.add_child(body)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(2, DOOR.y, 0.15) # no thicker than the leaf looks, or blood hangs before the door
+	var shape := Arena.box_shape(Vector3(2, DOOR.y, 0.15)) # no thicker than the leaf looks, or blood hangs before the door
 	shape.position.y = DOOR.y / 2
 	body.add_child(shape)
 	var both: Array[MeshInstance3D] = []

@@ -1771,10 +1771,7 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 	var box: AABB = what.get_aabb()
 	var from := what.global_transform
 	var size := from.basis.get_scale()
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = (box.size * size).max(Vector3.ONE * 0.03)
-	b.add_child(shape)
+	b.add_child(box_shape((box.size * size).max(Vector3.ONE * 0.03)))
 	var m := MeshInstance3D.new()
 	m.mesh = what.mesh
 	m.material_override = what.material_override
@@ -1858,10 +1855,7 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, l
 	if not look:
 		b.set_meta("flesh", true)
 	b.continuous_cd = true
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = box.size * size
-	b.add_child(shape)
+	b.add_child(box_shape(box.size * size))
 	b.add_child(m)
 	b.transform = Transform3D(from.basis.orthonormalized(), from * box.get_center())
 	b.linear_velocity = speed

@@ -186,9 +186,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 		var body := StaticBody3D.new() # what a shot meets
 		body.collision_layer = Arena.WORLD
 		body.set_meta("chain", k)
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(0.7, 0.7, line.length() - 0.4)
+		var shape := Arena.box_shape(Vector3(0.7, 0.7, line.length() - 0.4))
 		shape.position.z = line.length() / 2 + 0.2
 		body.add_child(shape)
 		node.add_child(body)
@@ -1092,10 +1090,7 @@ func set_loose(best: Vector2i) -> void:
 	body.position = at + Vector3.UP * 0.63
 	body.physics_material_override = PhysicsMaterial.new()
 	body.physics_material_override.friction = 0.06
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(1.9, 1.16, 1.9)
-	body.add_child(shape)
+	body.add_child(Arena.box_shape(Vector3(1.9, 1.16, 1.9)))
 	Look.draw(body, boxes)
 	get_parent().add_child(body)
 	body.linear_velocity = arena.lean.way * 1.5

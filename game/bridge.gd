@@ -470,11 +470,7 @@ func tears() -> void:
 			arena.map.erase(c)
 	gate = StaticBody3D.new()
 	gate.collision_layer = Arena.FENCE
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = across * CELLS * Arena.CELL + out.abs() * Arena.PARAPET_W + Vector3.UP * Arena.FLOOR_H
-	shape.position = site.at + out * Arena.PARAPET_W / 2 + Vector3.UP * Arena.FLOOR_H / 2
-	gate.add_child(shape)
+	gate.add_child(Arena.box_shape(across * CELLS * Arena.CELL + out.abs() * Arena.PARAPET_W + Vector3.UP * Arena.FLOOR_H, site.at + out * Arena.PARAPET_W / 2 + Vector3.UP * Arena.FLOOR_H / 2))
 	add_child(gate)
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
 		if is_on_bridge(e.position) and arena.is_ours(e):

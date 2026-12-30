@@ -260,10 +260,7 @@ static func gun_flies(arena: Node3D, what: Node3D, speed: Vector3) -> void:
 	b.collision_mask = Arena.SOLID
 	b.mass = 4
 	b.continuous_cd = true
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(0.62, 0.14, 0.08)
-	b.add_child(shape)
+	b.add_child(Arena.box_shape(Vector3(0.62, 0.14, 0.08)))
 	b.transform = what.global_transform.orthonormalized()
 	var m: Node3D = what.get_child(0)
 	what.remove_child(m)

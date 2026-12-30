@@ -498,10 +498,7 @@ class LastLamp extends OmniLight3D:
 		var body := StaticBody3D.new() # shots find the body
 		body.collision_layer = Arena.ROOF
 		body.set_meta("lamp", self)
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = Vector3(0.6, 0.45, 0.6)
-		body.add_child(shape)
+		body.add_child(Arena.box_shape(Vector3(0.6, 0.45, 0.6)))
 		body.position = glass - position
 		add_child(body)
 

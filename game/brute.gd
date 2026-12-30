@@ -62,9 +62,7 @@ func _ready() -> void:
 	outline.collision_mask = 0
 	outline.set_meta("zombie", self)
 	outline.set_meta("outline", true)
-	var room := CollisionShape3D.new()
-	room.shape = BoxShape3D.new()
-	room.shape.size = Vector3(1.3, 1.95, 1.6) * size
+	var room := Arena.box_shape(Vector3(1.3, 1.95, 1.6) * size)
 	room.position.y = room.shape.size.y / 2
 	outline.add_child(room)
 	add_child(outline)

@@ -62,10 +62,7 @@ func _init(from: Node3D, look: Dictionary, whose := "", size := 1.0) -> void:
 		body.collision_layer = Arena.DEAD # shots notice the hand and go on, and nobody bumps into the hand
 		body.collision_mask = 0
 		body.set_meta("stone_hand", self)
-		var shape := CollisionShape3D.new()
-		shape.shape = BoxShape3D.new()
-		shape.shape.size = b[0] * size
-		body.add_child(shape)
+		body.add_child(Arena.box_shape(b[0] * size))
 		body.position = b[1]
 		body.scale = Vector3.ONE / size # a body can't be scaled
 		add_child(body)

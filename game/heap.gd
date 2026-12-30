@@ -333,10 +333,7 @@ func outline(size_of: Vector3) -> AnimatableBody3D:
 	b.collision_mask = 0
 	b.set_meta("zombie", self)
 	b.set_meta("outline", true)
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = size_of
-	b.add_child(shape)
+	b.add_child(Arena.box_shape(size_of))
 	add_child(b)
 	return b
 

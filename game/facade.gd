@@ -240,9 +240,7 @@ static func hatch(arena_of: Node3D, at: Vector3, into: Vector3) -> void:
 	Arena.batch(on, all)
 	var body := StaticBody3D.new()
 	body.collision_layer = Arena.WORLD
-	var shape := CollisionShape3D.new()
-	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(1.22, HIGH, 1.22)
+	var shape := Arena.box_shape(Vector3(1.22, HIGH, 1.22))
 	shape.position.y = HIGH / 2
 	body.add_child(shape)
 	on.add_child(body)
