@@ -533,6 +533,7 @@ func loses_boot(i: int) -> void:
 	arena.game.add_child(boot)
 	boot.global_transform = shin.global_transform
 	arena.toss(boot, way * randf_range(2.0, 3.4) + Vector3.UP * 2.6 + way.cross(Vector3.UP) * randf_range(-1, 1), "empty_boot")
+	boot.free() # a copy flies
 	me.limbs.bares(i)
 	steps_left = PRINTS
 	arena.play("boot_torn", null, randf_range(0.93, 1.08))
