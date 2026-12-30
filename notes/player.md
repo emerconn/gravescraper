@@ -19,7 +19,7 @@ Movement and view run on springs, so everything has weight. Most important: move
 | `game/loadout.gd` | The guns the player carries (`player.loadout`): taking, filling and swapping guns, parts on a gun, into the Pack-a-Punch and back, and the gun in the player's hands (`draw_gun`). `weapon()` in `player.gd` is the gun in the player's hands. |
 | `game/blows.gd` | Hitting by hand (`player.blows`): V, the blow with the gun, and the slashes of the scythe: what the blow hits, and how gun, hands and blade move. |
 | `game/limbs.gd` | The player's own body: arms with elbows, the legs under the player, the player's shadow, the blood on the player's clothes, and the left hand when the left hand lets go of the gun. |
-| `game/hurdle.gd` | Over a railing with a hand on the railing (`player.hurdle`): which railing, where the player lands, the way there, and what hand, boots and view do meanwhile. |
+| `game/hurdle.gd` | Over a railing or a crate with a hand on top (`player.hurdle`): which railing, where the player lands, the way there, and what hand, boots and view do meanwhile. |
 
 ## The rules here
 
@@ -44,14 +44,16 @@ Movement and view run on springs, so everything has weight. Most important: move
 - **V kept down** (`v`, `puts_away` in `blows.gd`) puts away what the player hits with ([left-hand](left-hand.md)).
 - **A blow knocks a zombie off balance** (`stagger` in `enemy.gd`) and spoils what the zombie was about to do.
 
-## Over a railing (`hurdle.gd`)
+## Over a railing, a crate, and through a window (`hurdle.gd`)
 
 The user, beside a ramp of a rig: "i cant jump over the stairs when [the stairs are] angled like this". To try: `go railing` in the console on a rig, or the first line of the things to try.
 
 - **Space before a railing** takes the player over: the sloping railings of ramps from both sides, the railings of walkways down to the floor, and the railing on the kerb of a shaft when a walkway hangs below. Also when Space came too early and the player is already in the jump. Only towards the railing, and only when the player looks over the railing.
 - **Why a jump never did that:** the fence of a ramp (`FENCE`) stands 1.7 m over the steps, and a jump lifts the boots 1.4 m. So on the way over the player has no body to bump into (`collision_mask`), and `let_go` gives the body back, whatever ends the vault.
 - **The railing is found with rays on the layer `RAILS`** (`finds`), and the slope comes from the top face of the railing. Railings on a kerb are only drawn, so the kerb says where such a railing is.
-- **As high as `TALL`**, measured from the floor the player jumped from. Higher up the ramp Space is only a jump.
+- **As high as `TALL`** (2.3 m; the user, 2026-12-30: "i should be able to vault up this right here"), measured from the floor the player jumped from: from a ramp up onto a walkway, too. Higher up Space is only a jump.
+- **Over anything solid with a flat top, on every floor** (`finds_block`, `plans_block`): only with a key towards the thing, so Space alone stays a jump. Out of a run right across what is up to `WIDE` deep, slowly (`SLOW`) up onto the top (`onto`), and through a church window without a stop. In a jump only over thin things, or nobody could jump onto a crate.
+- **One leg first** (`swings`, `LAG`; the user: both legs at once "is not realistic"): the right boot goes up and over while the left boot still pushes off.
 - **Room first** (`plans`): a place to stand behind the railing at most a storey below, and a free way for a body with the legs drawn up. Without room Space is the old jump. A railing with nothing but air behind stays with `vault` in `edge.gd`.
 - **`hurdle.vault` is asked before `edge.vault`:** beside the low end of a ramp in a shaft `edge.gd` finds an edge, and the player went over that edge through the railing.
 - **The hand stays on one place** (`grip`, `clenched` in `limbs.gd`). That only works while the player's eyes are no more than `EYES` over the railing: any higher, and the arm is too short.

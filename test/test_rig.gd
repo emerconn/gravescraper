@@ -308,7 +308,7 @@ func railings() -> void:
 						did[what] = did.get(what, Vector2i.ZERO) + Vector2i(int(how != ""), 1)
 						if p.edge.how and not how: # a jump over the parapet, as ever
 							p.edge.ends()
-						if how and (not over or not fits.call(p.position, a.AIR) or not p.is_on_floor() or high > 1 and far > 0) or p.collision_mask != p.MEETS or p.holds.now() or not a.is_roof(p.position) or p.edge.how:
+						if how and (not over or not fits.call(p.position, a.AIR) or not p.is_on_floor() or high > 2 and far > 0) or p.collision_mask != p.MEETS or p.holds.now() or not a.is_roof(p.position) or p.edge.how:
 							wrong.append([here, r, s, high, far, how, over, p.position - Vector3.UP * ground])
 							p.edge.ends()
 		# Off a walkway, a storey down
@@ -346,7 +346,7 @@ func railings() -> void:
 					p.edge.ends()
 		if a.rig.rig.holes.size() > int(a.rig.rig.kind in a.Rig.DERRICKS):
 			ways[-here[0]] = jumps
-	check(did.size() == 4 and did["from the floor low"].x > did["from the floor low"].y * 0.7 and did["from the ramp low"].x > did["from the ramp low"].y * 0.6 and did["from the ramp high"].x > 0 and did["from the floor high"].x == 0, "Space takes the player over the low part of a ramp's railing from both sides, off the high part only downwards %s" % [did])
+	check(did.size() == 4 and did["from the floor low"].x > did["from the floor low"].y * 0.7 and did["from the ramp low"].x > did["from the ramp low"].y * 0.6 and did["from the ramp high"].x > 0 and did["from the floor high"].x > 0, "Space takes the player over the low part of a ramp's railing from both sides, and from the floor as high as the arms reach %s" % [did])
 	check(wrong.is_empty(), "and never into steel, off the tower or halfway %s" % [wrong.slice(0, 4)])
 	check(ways.values().all(func(k: int) -> bool: return k > 0), "over the railing of a walkway the player gets down to the floor, and over a kerb onto the walkway below %s" % [ways])
 	# The hands, on one ramp with room on both sides
