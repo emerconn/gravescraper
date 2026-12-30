@@ -37,8 +37,7 @@ var rests := 0
 var seen := 0 # the last physics step
 var due := INF # seconds until the next floor is made ready, or, when the next floor is there, the floor the player could take instead
 var other := {} # the way to the floor the player could take instead, as long as that floor's map isn't there: the map gets carved in a gravestone
-var spent := 0 # microseconds the last frame took, and the longest that was
-var longest := 0
+var spent := 0 # microseconds the last frame took
 
 func _init(from: Node3D) -> void:
 	arena = from
@@ -148,7 +147,6 @@ func _process(delta: float) -> void:
 		rests -= 1
 		take_apart()
 	spent = Time.get_ticks_usec() - from
-	longest = maxi(longest, spent)
 
 # One node, from the bottom up, because freeing a node frees every node below.
 func take_apart() -> void:

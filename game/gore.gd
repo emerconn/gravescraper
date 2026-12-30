@@ -24,11 +24,9 @@ const STAIN := Color(0.27, 0.025, 0.035, Tint.WET) # what's left of the skin aro
 # there, and notes the answer in the script, in two steps. A thread that comes by in between calls a function that isn't there, and the
 # game freezes for good ("null function"). So `later` works through the given jobs one after another, on one other thread, and
 # a caller that does the same work here goes through `alone`.
-# Nobody has tried yet whether more threads would be faster. If something has to run on several threads at once after all, the function goes in
-# TOGETHER, and then all of the function must be typed, and nothing may divide whole numbers (`/`, `%`): Godot always looks up a division. A bit
-# or `posmod` does the same.
+# Nobody has tried yet whether more threads would be faster. What runs on several threads at once after all (the sounds) must be typed throughout, and nothing
+# there may divide whole numbers (`/`, `%`): Godot always looks up a division. A bit or `posmod` does the same.
 
-const TOGETHER := []
 const IN_LINE := -2
 
 static var jobs: Array[Array] = [] # [task, where the answer goes, what to do with the answer]
@@ -69,8 +67,6 @@ static func later(work: Callable, then: Callable) -> void:
 	var answer := []
 	if at_once:
 		jobs.append([-1, [alone(work)], then])
-	elif work.get_method() in TOGETHER:
-		jobs.append([WorkerThreadPool.add_task(func() -> void: answer.append(work.call()), true), answer, then])
 	else:
 		jobs.append([IN_LINE, answer, then])
 		gate.lock()

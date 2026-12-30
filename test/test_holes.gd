@@ -62,7 +62,7 @@ func holes() -> void:
 	h.stood.erase(c)
 	var began := Time.get_ticks_usec()
 	h.solid(c)
-	print("     new shapes for one cell: ", h.shapes[c].size(), " boxes in ", Time.get_ticks_usec() - began, " us")
+	print("     new shapes for one cell: ", h.bodies[c].get_child_count(), " boxes in ", Time.get_ticks_usec() - began, " us")
 	began = Time.get_ticks_usec()
 	h.drops(c, Vector3.RIGHT)
 	print("     what no longer hangs on anything: ", Time.get_ticks_usec() - began, " us")
@@ -97,13 +97,13 @@ func holes() -> void:
 	check(h.gone.has(box) and not h.bodies.has(box), "a scratch in a crate makes no new body")
 	h.hits(there + Vector3(0.9, 0, 0), 0.45, Vector3.LEFT)
 	await frames(4)
-	check(a.map[box] == "c" and h.shapes.has(box), "a shot takes blocks out of a crate")
-	var highest: float = h.shapes[box].map(func(s: CollisionShape3D) -> float: return s.position.y + s.shape.size.y / 2).max()
+	check(a.map[box] == "c" and h.bodies.has(box), "a shot takes blocks out of a crate")
+	var highest: float = h.bodies[box].get_children().map(func(s: CollisionShape3D) -> float: return s.position.y + s.shape.size.y / 2).max()
 	check(absf(highest - a.CRATE_H) < 0.01, "and the crate stays as high as the crate was (%.2f m)" % highest)
 	for k in 7:
 		h.hits(there + Vector3(0.75 - k * 0.25, 0, 0), 0.66, Vector3.LEFT) # with 0.6 exactly as much went as a crate can lose (FALLS), and only a rounding error broke the crate
 	await frames(6)
-	check(a.map[box] == "." and not h.shapes.has(box), "enough shots, and the crate falls apart")
+	check(a.map[box] == "." and not h.bodies.has(box), "enough shots, and the crate falls apart")
 	# A crate with a hole that slides away takes everything solid along
 	a.go_to_floor(7)
 	await frames(60)

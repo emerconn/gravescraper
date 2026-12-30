@@ -43,7 +43,7 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 - **The sounds have high priority, and two threads stay free** (`dispatch` in `sfx.gd`, 2026-12-29): low priority gets only a third of the threads. With 4 threads all sounds are there after 11 seconds instead of 21, with 8 after 6 instead of 11. Other games on the same computer get less meanwhile, so the suite `threads` waits for the sounds before a separate game quits.
 - **The last step of the engine can hang as well**, after the game has done everything right (the user, 2026-12-29; the diary said `quit`). So on a Mac `quit` ends the process at once, and elsewhere a second process ends the game after ten seconds.
 - **What a job shares with the main thread has a type everywhere** (`make` in `guns.gd`, `loose` in `gore.gd`): the list `BOTH` in `test_threads.gd` says which functions, and the suite `threads` reads each line.
-- **Two threads must never run the same new code at once,** or the engine crashes: Godot fills in how to add or compare things the first time a line runs. `TOGETHER` in `gore.gd`, empty now, is for work that has to run on several threads, and the comment there says the rules.
+- **Two threads must never run the same new code at once,** or the engine crashes: Godot fills in how to add or compare things the first time a line runs. Work that has to run on several threads follows the rules at the top of `gore.gd`.
 
 ## Lines of the 3D view (`lines.gd`)
 

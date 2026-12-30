@@ -27,7 +27,6 @@ var gone := {} # cell: a byte for each block, 1 for gone
 var slot := {} # cell: which place in the picture
 var lumps := {} # cell: how many blocks of each lump are left, 0 to 8
 var bits := {} # cell: which blocks of each lump are left, a bit for each block (`bit_of`), so that `drops` sees whether two lumps really touch
-var shapes := {} # cell: what the cell is made of for everything solid
 var unsettled := {} # cells that were hit: {cell: which way the hit went}
 var bodies := {} # cell: the body that has the cell's shapes. Any change in the body of the whole floor makes physics put the floor together again, which takes milliseconds
 var stood := {} # cell: which lumps the body is made of, so that no body is made again for nothing
@@ -69,7 +68,6 @@ func moves_in() -> void:
 	lumps.clear()
 	bits.clear()
 	full_bits.clear()
-	shapes.clear()
 	unsettled.clear()
 	tunnels.clear()
 	taken.clear()
@@ -726,7 +724,6 @@ func stands(cell: Vector2i, all: Array) -> void:
 		body.add_child(s)
 	(hold() if not is_frame(cell) else arena.level).add_child(body) # flying blood knows the blocks of walls and crates, and of anything else only what is solid (clots.gd)
 	bodies[cell] = body
-	shapes[cell] = all
 	if is_frame(cell):
 		arena.clots.soon()
 
@@ -888,7 +885,6 @@ func clears(cell: Vector2i, way := Vector3.UP) -> void:
 		bodies[cell].collision_layer = 0 # at once, or blood that lands in this step still finds a wall
 		bodies[cell].queue_free()
 	bodies.erase(cell)
-	shapes.erase(cell)
 	stood.erase(cell)
 	unsettled.erase(cell)
 	plan.set_pixel(posmod(cell.x, 64), posmod(cell.y, 64), Color8(0, 0, 0))

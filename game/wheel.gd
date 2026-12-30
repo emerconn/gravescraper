@@ -1032,10 +1032,6 @@ func knock(i: int, _at: Vector3, _power: int) -> void: # the eye squints, but ne
 	if i == EYE and lids > 0.6:
 		lids = maxf(lids - 0.12, 0.6)
 
-# A wing is hardly more than arms, so what a shot meets there has no separate blocks.
-func struck(from: Vector3, dir: Vector3) -> Dictionary:
-	return super(from, dir)
-
 func wound(i: int, on: Vector3, power: int) -> void:
 	touched_part = i
 	if pieces[i].has("gone"):

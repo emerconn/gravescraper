@@ -1658,7 +1658,7 @@ func enemy_died(e: Enemy) -> void:
 
 # --- What carriers carry (carrier.gd) ---
 
-# A power-up by name, for the tests and the console.
+# A power-up by name, for the tests.
 func power_up(kind: String) -> void:
 	match kind:
 		"ammo": player.guns.map(player.loadout.fill)
