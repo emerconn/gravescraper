@@ -40,12 +40,7 @@ varying float high_up;
 varying vec3 spot; // on the lump
 varying flat float gone; // how much of the lump has come apart into small blocks
 """ + "%s" + """
-mat3 turned(vec3 way, float a) {
-	float s = sin(a), c = cos(a), o = 1.0 - c;
-	return mat3(vec3(o * way.x * way.x + c, o * way.x * way.y + way.z * s, o * way.z * way.x - way.y * s),
-		vec3(o * way.x * way.y - way.z * s, o * way.y * way.y + c, o * way.y * way.z + way.x * s),
-		vec3(o * way.z * way.x + way.y * s, o * way.y * way.z - way.x * s, o * way.z * way.z + c));
-}
+#include "res://game/turns.gdshaderinc"
 void vertex() {
 	vec3 middle_of = MODEL_MATRIX[3].xyz, off = mat3(MODEL_MATRIX) * VERTEX, speed = INSTANCE_CUSTOM.xyz;
 	dice = vec2(hash(middle_of.xz + middle_of.y), hash(middle_of.zx * 1.7 + 3.0));

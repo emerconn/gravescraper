@@ -16,13 +16,8 @@ render_mode world_vertex_coords, specular_disabled;
 uniform float clock = 0.0;
 varying vec3 at; // where in the world, and which way the side looks, for the light from all sides
 varying vec3 faces;
-float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-mat3 turned(vec3 way, float a) {
-	float s = sin(a), c = cos(a), o = 1.0 - c;
-	return mat3(vec3(o * way.x * way.x + c, o * way.x * way.y + way.z * s, o * way.z * way.x - way.y * s),
-		vec3(o * way.x * way.y - way.z * s, o * way.y * way.y + c, o * way.y * way.z + way.x * s),
-		vec3(o * way.z * way.x + way.y * s, o * way.y * way.z - way.x * s, o * way.z * way.z + c));
-}
+#include "res://game/dice.gdshaderinc"
+#include "res://game/turns.gdshaderinc"
 """
 const SHARD := MOVED + """
 void vertex() { // the shard falls, turning, and lies there
@@ -89,7 +84,7 @@ uniform float sill = 0.6; // where in the shaft the floor is that the light come
 varying vec3 at;
 varying vec3 here; // the same place, in the box that the shaft fills
 varying flat vec3 eye;
-float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+#include "res://game/dice.gdshaderinc"
 void vertex() {
 	here = VERTEX;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

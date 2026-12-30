@@ -28,12 +28,7 @@ uniform vec2 side; // where the last hit came from
 uniform float aspect = 1.8;
 uniform float bloody; // whether there's any
 uniform float blocks; // from top to bottom
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+#include "res://game/dice.gdshaderinc"
 float thick_at(vec2 at) { return max(texture(wet, at).r, texelFetch(runs, clamp(ivec2(at * vec2(aspect, 1.0) * blocks), ivec2(0), textureSize(runs, 0) - 1), 0).r - dried); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;

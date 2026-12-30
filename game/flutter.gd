@@ -35,7 +35,7 @@ instance uniform vec3 dyed = vec3(1.0); // the zombie's own cloth
 instance uniform vec3 going = vec3(0.0); // how fast the zombie goes: rags trail behind. For what has come off a wall, x: how far down everything is, 0 to 1
 varying vec3 spot;
 
-float rnd(vec3 c) { return fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+#include "res://game/dice.gdshaderinc"
 vec3 push(vec4 from, float strong, vec3 at) {
 	vec3 off = at - from.xyz;
 	float far = length(off);

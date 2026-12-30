@@ -47,17 +47,8 @@ varying vec3 glow;
 const vec3 AT[11] = { vec3(0.0, 0.1, 0.0), vec3(0.0, 0.5, -0.03), vec3(-0.125, -0.05, 0.0), vec3(-0.37, 0.42, 0.0), vec3(0.125, -0.05, 0.0), vec3(0.37, 0.42, 0.0), vec3(0.0, 0.69, 0.0),
 	vec3(0.0, -0.32, 0.0), vec3(0.0, -0.31, 0.0), vec3(0.0, -0.32, 0.0), vec3(0.0, -0.31, 0.0) }; // the joints, each as seen from the joint before
 
-vec3 rnd(float n) {
-	uvec3 k = uvec3(uint(int(n)), uint(int(n)) * 747796405u + 2891336453u, uint(int(n)) ^ 277803737u);
-	k = k * 1664525u + 1013904223u;
-	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
-	k ^= k >> uvec3(16u);
-	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
-	return vec3(k & uvec3(65535u)) / 65535.0;
-}
-mat3 rx(float a) { float c = cos(a), s = sin(a); return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c, s), vec3(0.0, -s, c)); }
-mat3 ry(float a) { float c = cos(a), s = sin(a); return mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c)); }
-mat3 rz(float a) { float c = cos(a), s = sin(a); return mat3(vec3(c, s, 0.0), vec3(-s, c, 0.0), vec3(0.0, 0.0, 1.0)); }
+#include "res://game/dice.gdshaderinc"
+#include "res://game/turns.gdshaderinc"
 float thick(float u, float down) { // how far the mass stands off the wall: a mountain of bodies with the peak at the crest
 	float hill = (0.9 + down * 0.36) * pile - abs(u - crest) * 0.55;
 	return 0.42 + max(hill, 0.0);

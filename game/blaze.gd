@@ -38,14 +38,7 @@ varying vec3 fire;
 varying vec3 cube;
 varying float coal;
 varying float parts;
-vec3 rnd(float n) {
-	uvec3 k = uvec3(uint(int(n)), uint(int(n)) * 747796405u + 2891336453u, uint(int(n)) ^ 277803737u);
-	k = k * 1664525u + 1013904223u;
-	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
-	k ^= k >> uvec3(16u);
-	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
-	return vec3(k & uvec3(65535u)) / 65535.0;
-}
+#include "res://game/dice.gdshaderinc"
 void vertex() { // one copy is one tongue. The copy: how wide the cell is, how high the flames begin and how tall the flames are. INSTANCE_CUSTOM: when the fire began, when the fire ends, any number, 1 for plastic
 	float seed = INSTANCE_CUSTOM.z;
 	vec3 a = rnd(seed), b = rnd(seed + 7919.0 + UV.x * 17.0);

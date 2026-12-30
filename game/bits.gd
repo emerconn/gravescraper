@@ -20,14 +20,7 @@ uniform vec4 flares[4]; // where, and how bright the flare still is
 uniform vec4 flare_colors[4]; // and how quickly the dark begins around the flare
 uniform vec3 wind = vec3(0.16, 0.0, 0.07); // what smoke drifts with
 uniform float glass = 0.0; // metres from the eyes that nothing gets nearer than, because the player sits behind a pane (mech.gd)
-vec3 rnd(float n) { // three numbers from 0 to 1
-	uvec3 k = uvec3(uint(int(n)), uint(int(n)) * 747796405u + 2891336453u, uint(int(n)) ^ 277803737u);
-	k = k * 1664525u + 1013904223u;
-	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
-	k ^= k >> uvec3(16u);
-	k.x += k.y * k.z; k.y += k.z * k.x; k.z += k.x * k.y;
-	return vec3(k & uvec3(65535u)) / 65535.0;
-}
+#include "res://game/dice.gdshaderinc"
 vec3 flared(vec3 at, vec3 n, float around) { // around: how much of the light comes through from behind
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 4; i++) {

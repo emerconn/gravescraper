@@ -28,20 +28,14 @@ uniform vec4 fires[6]; // what burns (blaze.gd): where, and how strong: 0 for no
 uniform float murky = 0.0; // smoke that hangs under the ceiling
 uniform float swept = 0.0; // 1: the wave of a KABOOM has blown everything away
 
-float rnd(vec3 c) { return fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-float billow(vec3 p) {
-	vec3 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(rnd(i), rnd(i + vec3(1, 0, 0)), f.x), mix(rnd(i + vec3(0, 1, 0)), rnd(i + vec3(1, 1, 0)), f.x), f.y),
-		mix(mix(rnd(i + vec3(0, 0, 1)), rnd(i + vec3(1, 0, 1)), f.x), mix(rnd(i + vec3(0, 1, 1)), rnd(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
+#include "res://game/dice.gdshaderinc"
 void fog() {
 	vec3 p = WORLD_POSITION;
 	float high = p.y - ground;
 	vec2 out_there = max(edge.xy - p.xz, p.xz - edge.zw);
 	float past = max(out_there.x, out_there.y); // metres past the edge
 	high += max(past, 0.0) * 0.7; // the mist spills over the edge, and falls
-	float puffs = billow(p * vec3(0.42, 0.9, 0.42) + drift) * 0.65 + billow(p * vec3(1.1, 1.7, 1.1) + drift * 2.1) * 0.35;
+	float puffs = noise(p * vec3(0.42, 0.9, 0.42) + drift) * 0.65 + noise(p * vec3(1.1, 1.7, 1.1) + drift * 2.1) * 0.35;
 	float lies = smoothstep(knee * (0.35 + 1.5 * puffs), 0.0, high) * step(-6.0, high) * smoothstep(0.22, 0.75, puffs);
 	float much = 1.0;
 	for (int i = 0; i < 28; i++) {

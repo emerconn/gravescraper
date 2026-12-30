@@ -3,6 +3,8 @@ paths:
   - "game/bits.gd"
   - "game/lines.gd"
   - "game/warmup.gd"
+  - "game/dice.gdshaderinc"
+  - "game/turns.gdshaderinc"
   - "export_presets.cfg"
   - "project.godot"
 ---
@@ -18,6 +20,7 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 - **Anything made of many boxes goes through `batch`** in `boxes.gd`, which draws thousands at once.
 - **A new kind of light is a new shader for everything the light touches.** `warmup.gd` draws everything once under a `SpotLight3D` (flashlight, church window, helicopter, slab), with and without lamps. Do the same before adding another kind of light. Never add a second `DirectionalLight3D`: lightning and the KABOOM borrow the moon for that reason.
 - **A canvas shader and a fog shader need the code before a material gets the shader:** `shader.code = ...` first, then `material.shader = shader`. Otherwise everything stays white, or the fog is fifty times too thick, without a word.
+- **Dice, noise and turns for a shader** are in `dice.gdshaderinc` and `turns.gdshaderinc`: `#include` instead of one more copy. A material comes from `Arena.shaded(text, {values})`.
 - **`DEPTH` in a shader is dear:** the shader is worked out in full for everything that stands behind something. Draw only the few points that need `DEPTH` that way.
 - **Never `TIME` together with `discard`, or points moved by `TIME`:** [light](light.md) says why.
 - **What lies on the player's eyes** is drawn over all 7 million dots of the screen, not only the 2 million of the world, so that shader does no work for what isn't there.

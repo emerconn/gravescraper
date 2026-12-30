@@ -25,7 +25,7 @@ varying flat vec3 into; // the wall
 uniform sampler2D gone : filter_nearest; // what is gone from walls and crates (holes.gd)
 uniform sampler2D slots : filter_nearest;
 uniform float ground = -1e6; // how high the player's floor lies
-float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+#include "res://game/dice.gdshaderinc"
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	inside = VERTEX.xz;
