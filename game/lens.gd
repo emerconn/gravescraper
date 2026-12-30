@@ -24,7 +24,7 @@ float line(vec2 p, vec2 a, vec2 b) {
 	return length(p - a - (b - a) * clamp(dot(p - a, b - a) / dot(b - a, b - a), 0.0, 1.0));
 }
 void vertex() {
-	vec3 m = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz, r = (MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
+	vec3 m = NODE_POSITION_VIEW, r = (MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
 	middle = m.xy / max(-m.z, 0.001);
 	right = normalize(r.xy + vec2(0.0001, 0.0));
 	wide = length((MODELVIEW_MATRIX * vec4(VERTEX.x, 0.0, 0.0, 0.0)).xyz) / max(-m.z, 0.001);
