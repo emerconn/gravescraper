@@ -115,7 +115,7 @@ func points(holds: Array) -> void:
 				want = h[2]
 		if now == INF:
 			now = want
-		now += clampf(angle_difference(now, want), -PEDALS * STEP, PEDALS * STEP)
+		now = rotate_toward(now, want, PEDALS * STEP)
 		yaw.append(now)
 	var line := PackedVector3Array()
 	for y in yaw:
