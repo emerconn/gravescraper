@@ -43,6 +43,7 @@ A bolt near the player turns the picture black, white and blood red. A bolt out 
 
 - **No two bolts are alike** (shares at the top of `bolt.gd`): some fork and hit two towers (`FORKS`), some run across the whole sky and hit nothing (`crawl`), some stay behind the clouds (`glow`).
 - **A bolt on the player's own roof** (`HOME`, `home`, `burst`): four in ten, if a tall point is near (`rod`), three times as many as before (the user, 2026-12-30). One lamp in three bursts for good (`breaks_for_good`), or a storm would put out the floor, and all lamps go out for a moment (`dip`).
+- **A lamp that gets the current back stutters** (`wakes`; the user: "realistically and immersively"): weak strikes, dropouts that get rarer, too bright for an instant, and steady, each lamp in another way. Also after a tide (`burn` in `rush.gd`) and when a generator runs (`restore` in `shell.gd`). With soft flashes the lamps only get brighter.
 
 ## Sound
 

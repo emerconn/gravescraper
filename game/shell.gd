@@ -810,11 +810,13 @@ func restore(from: Vector3, all: Array, at_once := false) -> void:
 			get_tree().create_timer(0.2 + here.distance_to(from) * 0.07 if not at_once else 0.05, false).timeout.connect(func() -> void:
 				l.cut = false
 				if l.mood != "dead" and not l.get("doused", false):
+					if not at_once: # the lamp stutters first (burn)
+						l.wakes = 0.0
+						arena.play("breaker", here, randf_range(0.87, 1.14))
+						return
 					l.on.show()
 					l.off.hide()
-					l.light.light_energy = LIT
-					if not at_once:
-						arena.play("breaker", here, randf_range(0.87, 1.14)))
+					l.light.light_energy = LIT)
 
 # One goes out for a while, or flinches, and comes back (rush.gd).
 func douse(l: Dictionary, much: float) -> void:
@@ -828,8 +830,17 @@ func douse(l: Dictionary, much: float) -> void:
 func burn(delta: float) -> void:
 	for l: Dictionary in lamps:
 		if l.get("cut", false) or l.get("doused", false) or l.get("gripped", false): # the power, a tide, or the hand of the player who is the tower (haunt.gd)
+			l.erase("wakes")
 			continue
-		if l.mood == "candle":
+		if l.has("wakes"):
+			l.wakes += delta
+			var much: float = arena.City.Bolt.wakes(hash(l.cell), l.wakes)
+			l.on.visible = much > 0.35
+			l.off.visible = much <= 0.35
+			l.light.light_energy = LIT * much
+			if much == 1.0:
+				l.erase("wakes")
+		elif l.mood == "candle":
 			l.t += delta
 			l.light.light_energy = LIT * (0.9 + 0.1 * sin(l.t * 9) * sin(l.t * 5.3))
 		elif l.mood == "flickers":

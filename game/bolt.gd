@@ -25,6 +25,7 @@ const HIDDEN := 0.12 # share of the rest that stay behind the clouds,
 const CRAWLS := 0.16 # that run across the whole sky over you and hit nothing,
 const FORKS := 0.25 # and that hit two towers at once
 const RUNS := 0.42 # seconds until the bolt is all the way across
+const WAKES := 1.7 # seconds a lamp stutters until the lamp is steady again
 const SPITS := 5.0 # seconds that a burst lamp goes on spitting
 
 # What the bolt does to everything outside. Belongs into the shader code of everything outside (LOOK in kaboom.gd).
@@ -109,7 +110,7 @@ var clock := 0.0
 var way := Vector3.ZERO # towards the bolt's light, from the player's floor. Zero: the moon stays in place
 var foot := Vector3(0, 100, -600) # what the bolt stands on, in the city's own places
 var falls := 0.07 # seconds until the whole bolt is there
-var doused := [] # the lamps up here that have gone out for a moment: [light, what the player sees of the lamp, how the lamp looks, seconds]
+var doused := [] # the lamps up here that have gone out for a moment: [light, what the player sees of the lamp, how the lamp looks, seconds until the lamp is steady, how bright the lamp was, which stutter, and how long the stutter takes]
 var sheet := false # only a flash, somewhere behind the clouds
 var close := false # on your own roof
 var seen := 1.0 # how much of the bolt's light gets to where the player is: hardly any deep inside a building
@@ -385,24 +386,48 @@ func dip() -> void:
 	arena.play("lamp_sag")
 	for l in arena.level.get_children():
 		if l is OmniLight3D and l.has_meta("shine") and l.visible and is_instance_valid(l.get_meta("shine")) and not l.is_queued_for_deletion() and not arena.rush.held.has(l) and not (arena.haunt and arena.haunt.holds(l)):
-			var late := randf_range(0.5, 1.9)
+			var long := WAKES * randf_range(0.7, 1.35)
+			var late := randf_range(0.5, 1.9) + long
+			var dice := randi()
 			for shine: MeshInstance3D in [l.get_meta("shine")] + l.get_meta("and", []):
-				doused.append([l, shine, shine.material_override, late])
+				doused.append([l, shine, shine.material_override, late, l.light_energy, dice, long])
 				shine.material_override = arena.slate
 			l.hide()
 
+# How bright a lamp is so many seconds after the current is back (the user, 2026-12-30: "flicker ... realistically"): weak strikes first, then the lamp holds, with dropouts that get
+# rarer, then too bright for an instant, and steady. dice: each lamp stutters in another way. For a player who can't stand flashes the lamp only gets brighter.
+static func wakes(dice: int, since: float, long := WAKES) -> float:
+	var u := since / long
+	if u >= 1:
+		return 1.0
+	if u <= 0:
+		return 0.0
+	if Settings.now.soft:
+		return smoothstep(0, 1, u)
+	if u > 0.86:
+		return lerpf(1.3, 1.0, (u - 0.86) / 0.14)
+	var slot := int(since / 0.05)
+	if hash([dice, slot]) % 1000 / 1000.0 > lerpf(0.24, 0.95, pow(u / 0.86, 0.8)):
+		return 0.03 # the wire still glows
+	return lerpf(0.2, 0.95, u) * (0.7 + 0.5 * (hash([slot, dice]) % 100 / 100.0))
+
 func light_up(delta: float) -> void:
 	for o: Array in doused:
+		var before: float = o[3]
 		o[3] -= delta
 		if not is_instance_valid(o[0]) or not is_instance_valid(o[1]):
 			o[3] = -1.0
 			continue
-		var on: bool = o[3] <= 0 or o[3] < 0.3 and sin(o[3] * 90) > 0.2 # the lamp struggles
-		o[0].visible = on
+		var much := wakes(o[5], o[6] - o[3], o[6])
+		o[0].visible = much > 0.05
 		if not arena.rush.held.has(o[0]) and not (arena.haunt and arena.haunt.holds(o[0])):
-			if delta < 1 and o[3] < 0.3 and o[3] + delta >= 0.3 and o[1] == o[0].get_meta("shine"):
-				arena.play("lamp_return", o[1].global_position, randf_range(0.91, 1.1))
-			o[1].material_override = o[2] if on else arena.slate
+			o[0].light_energy = o[4] * much
+			o[1].material_override = o[2] if much > 0.35 else arena.slate
+			if delta < 1 and o[1] == o[0].get_meta("shine"):
+				if o[3] < o[6] and before >= o[6] and o[1].global_position.distance_to(arena.player.position) < 14: # the first weak strike
+					arena.play("lamp_return", o[1].global_position, randf_range(1.35, 1.6), -10)
+				if o[3] < o[6] * 0.14 and before >= o[6] * 0.14:
+					arena.play("lamp_return", o[1].global_position, randf_range(0.91, 1.1))
 	doused = doused.filter(func(o: Array) -> bool: return o[3] > 0)
 
 func spit(delta: float) -> void:

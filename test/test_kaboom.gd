@@ -75,6 +75,13 @@ func lightning(a, p) -> void:
 	await frames(60 * 3)
 	check(a.city.flight < 0, "and goes out")
 	await frames(120)
+	# A lamp that gets the current back: weak strikes, dropouts that get rarer, too bright for an instant, and steady
+	var glow := func(dice: int) -> Array: return range(102).map(func(i: int) -> float: return bolt.wakes(dice, i / 60.0))
+	for dice: int in [3, 77, 1234]:
+		var all: Array = glow.call(dice)
+		var gaps := func(from: int, to: int) -> int: return all.slice(from, to).filter(func(much: float) -> bool: return much < 0.1).size()
+		check(all.slice(0, 30).max() < 0.75 and gaps.call(0, 40) > gaps.call(48, 88) and gaps.call(0, 40) > 8 and all.max() > 1.1 and bolt.wakes(dice, 1.7) == 1.0, "a lamp stutters before the lamp is steady (dark for %d steps of 40, then %d)" % [gaps.call(0, 40), gaps.call(48, 88)])
+	check(glow.call(3) != glow.call(77), "and no two lamps in the same way")
 	# One hits a lamp, right here
 	var zombies := [dummy(a, p.position + Vector3(0, 0, -4)), dummy(a, p.position + Vector3(2, 0, -5), "runner")]
 	var lamps: Array = a.level.get_children().filter(func(n): return n is OmniLight3D and n.has_meta("shine"))

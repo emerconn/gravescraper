@@ -1216,8 +1216,10 @@ func burn() -> void:
 					arena.play("light_eaten" if not l.to else "light_finds", l.at, randf_range(0.8, 1.15), 2 if not l.to else -3)
 				if not l.to:
 					arena.only_here(arena.burst.bind(l.at, Color("ffd890"), 16))
-			if since < 0.4: # the lamp struggles
-				light(l, float(sin(since * 61 + l.at.x) > (0.1 if l.to else -0.2)))
+			if l.to and since < arena.city.Bolt.WAKES: # the lamp stutters
+				light(l, arena.city.Bolt.wakes(hash(l.at), since))
+			elif not l.to and since < 0.4: # and struggles on the way out
+				light(l, float(sin(since * 61 + l.at.x) > -0.2))
 			else:
 				l.out = not l.to
 				l.turns = INF
