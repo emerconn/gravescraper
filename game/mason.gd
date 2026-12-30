@@ -312,7 +312,7 @@ class Site extends Node:
 			for r: Rect2i in how.holes:
 				for at: Vector2i in Arena.cells_of(r):
 					torn[at] = "O"
-		# Leave a hole for the stairs coming up. In small slabs, because only a few lamps can light each.
+		# Leave a hole for the stairs coming up.
 		for r: Rect2i in Arena.pieces(torn, ".#cPSHD/", 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
 			arena.builder.slab(root, Rect2(r.position * Arena.CELL, r.size * Arena.CELL), ground)
 		if number > 1 and note and not how.has("open"): # the stairs you came up by are the floor by now

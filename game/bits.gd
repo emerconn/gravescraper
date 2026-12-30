@@ -12,8 +12,7 @@ const PUFF := 8 # and in one instance of smoke, because a thread of smoke is man
 const PUFFS := 448 # instances of smoke
 const BURNS := 32.0 # added to how many blocks an instance has
 const FLARES := 4
-# For everything here and in gush.gd: the time, which way is up, dice, and the light of the last shots and blasts, because the engine
-# only gives a mesh the eight lamps nearest to the mesh's middle.
+# For everything here and in gush.gd: the time, which way is up, dice, and the light of the last shots and blasts.
 const SHARED := """
 uniform float now;
 uniform vec3 upwards = vec3(0.0, 1.0, 0.0); // not where the floor leans (lean.gd)
@@ -271,7 +270,7 @@ func tell(what: String, value: Variant) -> void:
 	for s in swarms:
 		s.look.set_shader_parameter(what, value)
 
-# The engine lights a mesh by the eight lamps nearest to the middle of the mesh's box, so that middle has to be where the player is.
+# The engine only draws a swarm whose box is in view, so the box goes along with the player.
 func stay_near(at: Vector3) -> void:
 	if middle.distance_squared_to(at) < 9:
 		return

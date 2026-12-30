@@ -62,7 +62,7 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 - **What a block is made of shows without being told** (`settle` and the shader): red and green blocks are wet and stretch, small glowing blocks are streaks, grey that rises and `shrinks` is smoke, orange that rises and shrinks `burns` from white through orange to black (`coal`). The coldest colour of the fire has some yellow, or embers look like blood.
 - **Ribbons** behind blades, arrows and rockets are in [ribbons](ribbons.md).
 - **All bursts share `MOST` places,** and the blood of a crowd pushes out what's older. Anything that has to last while many die is fed bit by bit, like `blaze` in `dart.gd`.
-- **The boxes move along with the player** (`stay_near`), because the engine lights a mesh by the eight lamps nearest to the middle of the mesh's box.
+- **The boxes move along with the player** (`stay_near`), because the engine only draws a mesh whose box is in view.
 - **Smoke has a separate mesh** with `PUFF` blocks to a place, because a thread of smoke is many times one block.
 - **Big blocks shrink right before the player's eyes,** or one block is all the player sees of an explosion.
 - **Blood and soot on surfaces** (`splat`) are flat, so `fit` makes big stains smaller until the stains stay on the surface underneath. Soot is the colour `SOOT`, which the shader (`MARKS`) crumbles into blocks: in plain black soot looked like boxes on the wall (the user).
