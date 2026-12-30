@@ -9,7 +9,7 @@ for w in unused_variable unused_local_constant unused_private_class_variable unu
 done
 printf 'extends SceneTree\nfunc _initialize() -> void:\n\tfor f in DirAccess.get_files_at("res://game"):\n\t\tif f.ends_with(".gd"):\n\t\t\tload("res://game/" + f)\n\tquit()\n' > all.gd
 # a script with an error can hide the errors in the scripts that need that script, so run the suite again after mending
-found=$("${GODOT:-godot}" --headless --script all.gd 2>&1 | grep -A1 "Warning treated as error" | sed -n 's/.*Parse Error: \(.*\) (Warning.*/\1/p; s/.*res:\/\/\(.*\))/     \1/p')
+found=$("${GODOT:-godot}" --headless --script all.gd 2>&1 | grep -A1 "Parse Error" | sed -n 's/ (Warning treated as error.)//; s/.*Parse Error: //p; s/.*res:\/\/\(.*\))/     \1/p')
 cat game/*.gd test/*.gd | grep -oE '\w+' | sort | uniq -c | awk '$1 == 1 {print $2}' > names
 once=$(grep -HoE '^	*(static )?(const|var) \w+' game/*.gd | awk 'NR == FNR {one[$1] = 1; next} $NF in one {sub(/:.*/, "", $1); print $1 " never uses " $NF}' names -)
 # a name that stands twice in the same match: the second line never runs. Godot doesn't say so
