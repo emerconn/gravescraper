@@ -16,6 +16,7 @@ On open floors from floor 6 on the last tide may be the horde (issue 39). Thousa
 ## The fight
 
 - **When** (`is_due`): the last tide on an open floor without a goal, a twist, walls, a rig or a crane, from floor `FROM` on, at most every `APART` floors, and not always.
+- **Never behind the player** (`horde_comes` in `rush.gd`): a floor without a wide wall in sight gets a usual tide. Only the console command takes any side.
 - **The climb:** the first hands are on the parapet after `RISES` seconds. The bodies pile up at the `crest` and spill over the parapet.
 - **The enemies who come over the pile** are nearly twice as many as in a tide (`COMES`), but slower one after the other (`GAPS`), so that blowing up the pile early pays.
 - **The pile on the floor** has a solid ramp (`pave`), so enemies walk down and the player walks up. Shots into the pile or the mass bleed (`shot`), and a body lets go.

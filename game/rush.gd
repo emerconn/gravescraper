@@ -362,7 +362,7 @@ func breath_of() -> float:
 	return BREATH if arena.wave < 4 else randf_range(BREATHS[0], BREATHS[1])
 
 # Every zombie stops, and the floor gets dark on one side.
-func breathe_in(many: int, secs := BREATH) -> void:
+func breathe_in(many: int, secs := BREATH, anywhere := false) -> void:
 	if many <= 0:
 		mood = "end"
 		return
@@ -372,7 +372,7 @@ func breathe_in(many: int, secs := BREATH) -> void:
 	broken_at = maxi(many / 5, 1)
 	var all := gather()
 	pick_side(all, many)
-	if flavour == "horde" and not horde_comes(all):
+	if flavour == "horde" and not horde_comes(all, anywhere):
 		flavour = ""
 		breath = BREATH
 		secs = BREATH
@@ -390,8 +390,8 @@ func breathe_in(many: int, secs := BREATH) -> void:
 		arena.coop.net.tell("breath", [arena.wave, from, side, other_side, secs, flavour, stirs])
 	inhale(from, side, other_side, secs, flavour, stirs)
 
-# A side of the tower that the player can see, with enough wall for thousands. False if there is none.
-func horde_comes(all: Array[Dictionary]) -> bool:
+# A side of the tower that the player can see, with enough wall for thousands. False if there is none. anywhere: ordered in the console, behind the player too.
+func horde_comes(all: Array[Dictionary], anywhere := false) -> bool:
 	var best := {}
 	var most := -INF
 	var view: Vector3 = (-arena.player.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
@@ -400,6 +400,8 @@ func horde_comes(all: Array[Dictionary]) -> bool:
 			continue
 		var wall: Dictionary = arena.horde.wall_at(arena.cell_of(w.at), Vector2i(roundi(w.out.x), roundi(w.out.z)))
 		var to: Vector3 = (w.at - from) * Vector3(1, 0, 1)
+		if not anywhere and view.dot(to.normalized()) < -0.2: # the end of the fight has to be in sight
+			continue
 		var score := minf(minf(-wall.low, wall.high), 7) + 3 * view.dot(to.normalized()) - absf(to.length() - 13) * 0.3
 		var free := true # the pile lies on open floor
 		for k in 3:
@@ -1598,7 +1600,7 @@ func cheat(what: String) -> String:
 			arena.timer = 0.0
 			feint = false
 			flavour = "horde"
-			breathe_in(tide_size(), breath_of())
+			breathe_in(tide_size(), breath_of(), true)
 			return "Look over the edge" if arena.horde.is_there() else "No side of this floor is wide enough"
 		"tide", "feint", "runners", "crawlers", "brute":
 			if arena.goal:
