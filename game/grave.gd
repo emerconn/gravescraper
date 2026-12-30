@@ -31,6 +31,7 @@ const LEANERS := [["walker", Vector2(-1.66, -1.3), 0.7], ["host", Vector2(1.74, 
 const CRUMBS := 60
 const OUT := {stone = 8.3, line = 0.9, walls = 13.5, sooner = 10.8, click = 7.0} # seconds after the player got out: until the first line is on the headstone, and each line after the first; until there's anything on the walls, and how soon if the player moves the mouse, or clicks
 const GLOOM := 0.3 # how much light there is besides the moon and your lamp
+const INVITES_TOWER := false # the user, 2026-12-30: the phone as the tower stays out of the menu for now, or players who only want to climb with friends get confused. The console still has `haunt invite`
 const CODE := 1.16 # metres across, of the code a friend scans to become the tower (haunt.gd)
 const LAMPS := 1 << 10 # the layer all the lamps of the tower are on, so the player doesn't see the lamps from down here. Only 32 lights are ever drawn: there are more up there once a floor is cleared, and none was left for the grave
 const LEANS := 1.62 # how near the stone comes with the code, so a phone can read the code
@@ -578,6 +579,8 @@ func tower_says() -> String:
 	var h = arena.haunt
 	if h and h.here:
 		return "THROW %s OUT OF THE TOWER" % h.called() if h.leads() else "%s IS THE TOWER" % h.called()
+	if not INVITES_TOWER and not arena.Haunt.Phone.us:
+		return ""
 	if clock - no_network < 4:
 		return "NO NETWORK HERE"
 	return "INVITE THE TOWER" if not arena.Haunt.Phone.us else "LINK COPIED. HIDE THE CODE" if shows_code else "SHOW THE CODE AGAIN"

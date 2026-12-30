@@ -10,6 +10,8 @@ paths:
 
 # A friend with a phone is the tower
 
+**Out of the menu for now** (the user, 2026-12-30: the entry confuses players who only want to climb with friends, and nobody has tried the phone yet). `INVITES_TOWER` in `grave.gd` brings INVITE THE TOWER back; until then `haunt invite` in the console opens the line, and the grave has the code.
+
 INVITE THE TOWER in the player's grave bends the headstone down to the player with a code cut into the stone. The friend who scans the code gets `game/tower.html`: the player's floor from above, the player as a heart, and one finger. `arena.haunt` is null until the player invites a friend. The most important thing to keep: every attack warns the player, and has an answer.
 
 ## Files
@@ -50,6 +52,10 @@ INVITE THE TOWER in the player's grave bends the headstone down to the player wi
 - **Out in the open** there's nothing to come out of, so there the hand is a giant's hand with an arm that comes over the edge (`stretch` in `stone_hand.gd`), for the strings and for `slap`.
 - **On a floor that hangs from a crane** the tower isn't there at all: `ask` turns `rise` and `slap` into `claw`, and `grow` makes every hand a hand of steel, on a chain out of the dark above.
 - **The claw** lifts the player up by the collar until the player tears loose (C). A friend sees the claw on the player (`has_there`).
+
+## A new kind of enemy
+
+- `KINDS` in `haunt.gd` and in `tower.html` are the same list, and a kind the list lacks is drawn as a walker. The suite `tower` compares the lists. The list is full with sixteen: the next kind needs a fifth bit. The heap is drawn as a chain that follows the front (`the_back`).
 
 ## A new deed
 

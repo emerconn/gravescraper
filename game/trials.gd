@@ -199,7 +199,7 @@ const ALL := [
 	[68, "FRIENDS", "The Wi-Fi goes away", "friend", 0, "A friend plays with you and turns the Wi-Fi off for 15 seconds. The friend is back in the same place soon after."],
 	[0, "FRIENDS", "A friend by the wrist", "friend", 0, "One of you goes over the edge, the other presses F there. Hammer F to pull."],
 	[0, "FRIENDS", "A friend joins in the middle", "friend", 0, "A friend joins during a tide, a bell or a power cut, and sees the same floor as you."],
-	[0, "FRIENDS", "A phone as the tower", "friend", 0, "Choose INVITE THE TOWER in the grave and scan the code. Does the phone show the floor, and does each trap work?"],
+	[0, "FRIENDS", "A phone as the tower", "friend", 0, "Not in the menu for now: type haunt invite in the console, then choose SHOW THE CODE AGAIN in the grave and scan the code. Does the phone show the floor, and does each trap work?"],
 	[0, "FRIENDS", "Two dying friends", "friend", 0, "Let both players go down. Enemies drag you and the friend side by side, and the first player through a window takes the other player in."],
 	[0, "FRIENDS", "Out of the box by the collar", "friend", 0, "One player reaches into the box, the other player presses F from behind. The friend comes out with whatever was in the hand."],
 	[0, "FRIENDS", "Throw a friend", "friend", 0, "Point the gravity gun at a friend, click, and click again. The friend flies where you look, boots first through a crowd."],

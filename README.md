@@ -49,8 +49,6 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - About half of the enemies you throw off climb back up. Lean out and look down.
 - Without health, zombies drag you to the edge by your leg. Shoot the zombies before the throw, because then the game is over. After any other fall, get in through a window, one floor down, in the dark.
 
-**A friend can be the tower.** INVITE THE TOWER in your grave cuts a code into the headstone. A friend in your Wi-Fi scans the code with a phone and plays against you with one finger: puts out lamps, slams doors, and reaches over the edge with a hand as big as a truck.
-
 **Something went wrong?** PROBLEM? SAVE A REPORT in your grave puts one zip into your Downloads: errors, crashes, frame rates and what your computer is, without your name. The game sends nothing, so send the file yourself. `node scripts/read_report.mjs <file>` turns the file into one page.
 
 **Try things out:** press \` for a console (`help` lists everything, Tab completes), or start with commands: `-- "--cmd=god;give grav 2"`. THINGS TO TRY in the grave (key T) loads every new thing with one click; the apps in the stores don't have the list.
