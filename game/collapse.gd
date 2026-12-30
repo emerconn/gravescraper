@@ -988,7 +988,7 @@ func strip(above: Node3D, n: int) -> void:
 	for m in above.get_children() + (above.get_node("torn").get_children() if above.has_node("torn") else []):
 		if m is MeshInstance3D and m.mesh is BoxMesh and absf(m.mesh.size.y - Arena.SLAB_H) < 0.01:
 			if m.visible:
-				lids.append([goes_at(n, Vector2i(floori(m.position.x / Arena.CELL), floori(m.position.z / Arena.CELL))), m])
+				lids.append([goes_at(n, Arena.cell_at(m.position)), m])
 		elif m is Node3D and not m is StaticBody3D and m.name != "torn":
 			rest.append(m)
 	lids.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])

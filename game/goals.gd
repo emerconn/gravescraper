@@ -294,7 +294,7 @@ func ring(at: Vector3) -> void:
 # What stands there is in the way of walkers.
 func block() -> void:
 	for s in spots:
-		var at := Vector2i(floori(s.x / Arena.CELL), floori(s.z / Arena.CELL))
+		var at := Arena.cell_at(s)
 		if valves and s.y > 1: # up on a walkway, and the floor below is free
 			arena.rig.close(at, 1)
 			continue

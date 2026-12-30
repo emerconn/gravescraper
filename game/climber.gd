@@ -606,7 +606,7 @@ func choose(me: Vector3) -> String:
 func walled(at: Vector3) -> bool:
 	return range(8).any(func(n: int) -> bool:
 		var by := at + Vector3.FORWARD.rotated(Vector3.UP, n * TAU / 8) * 1.2
-		return arena.map.get(Vector2i(floori(by.x / Arena.CELL), floori(by.z / Arena.CELL)), " ") == "#")
+		return arena.map.get(Arena.cell_at(by), " ") == "#")
 
 func done() -> void:
 	begin("hangs")

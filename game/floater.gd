@@ -159,7 +159,7 @@ func look_around(to: Vector3) -> void:
 	var way := to.normalized()
 	for off: Vector3 in [Vector3.ZERO, way * 1.2, way * 2.6, way.cross(Vector3.UP) * 0.9, way.cross(Vector3.UP) * -0.9]:
 		var at := position + off
-		if arena.map.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), ".") == "#":
+		if arena.map.get(Arena.cell_at(at), ".") == "#":
 			high = HIGH
 	if not arena.rig:
 		return

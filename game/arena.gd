@@ -531,6 +531,10 @@ func goes_up(high := SLAB_H + 0.5, beside := 0.0) -> bool:
 func cell_center(x: int, y: int) -> Vector3:
 	return Vector3((x + 0.5) * CELL, 0, (y + 0.5) * CELL)
 
+# Also beyond the edge of the floor, unlike `cell_of`.
+static func cell_at(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+
 func cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / CELL), floori(p.z / CELL)).clamp(area.position, area.end - Vector2i.ONE)
 
@@ -552,7 +556,7 @@ func use_map(floor_number: int) -> void:
 			spawns.append(cell_center(at.x, at.y) + Vector3.UP * floor_y(floor_number))
 
 func is_roof(p: Vector3) -> bool:
-	return map.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), " ") != " " or rig != null and rig.holds(p)
+	return map.get(cell_at(p), " ") != " " or rig != null and rig.holds(p)
 
 # The cells that hold any of the characters in `what`, as a few rectangles that don't overlap.
 static func pieces(map: Dictionary, what: String, most: int, but := Rect2i()) -> Array[Rect2i]:
@@ -1070,7 +1074,7 @@ func press_stand() -> Shop:
 func is_under_next(p: Vector3) -> bool:
 	if not next or p.y > next.position.y:
 		return false
-	var at := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	var at := cell_at(p)
 	return Floors.generate(tower_seed, wave + 1).get(at, " ") != " " and not stairs_of(wave).cells.has_point(at)
 
 # The next floor comes down out of the sky.

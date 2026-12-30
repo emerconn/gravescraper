@@ -307,7 +307,7 @@ func meets(a: PackedInt64Array, b: PackedInt64Array, at: Vector2i, reach: float)
 	return false
 
 func spot_of(at: Vector3) -> Vector2i:
-	return Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)) + Vector2i.ONE * CELLS / 4
+	return Arena.cell_at(at) + Vector2i.ONE * CELLS / 4
 
 func is_free(at: Vector2i) -> bool:
 	return Rect2i(0, 0, CELLS, CELLS).has_point(at) and not walls[at.y] >> at.x & 1

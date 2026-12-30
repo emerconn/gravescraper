@@ -131,7 +131,7 @@ func frames() -> Dictionary: # shell.gd
 	return arena.level.get_meta("frames", {})
 
 static func cell_at(here: Vector3) -> Vector2i: # also outside of the map
-	return Vector2i(floori(here.x / Arena.CELL), floori(here.z / Arena.CELL))
+	return Arena.cell_at(here)
 
 # The blocks that aren't there although nobody took the blocks: most of a frame's cell is air.
 func air(cell: Vector2i) -> PackedByteArray:

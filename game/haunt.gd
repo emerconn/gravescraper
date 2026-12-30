@@ -378,7 +378,7 @@ func thing_at(at: Vector3, of: Array[Dictionary], shell: Node3D) -> Array:
 
 # From the last cell before the drop, or from past the edge, and inwards: a hand over the edge, and not a crack.
 static func from_edge(map: Dictionary, at: Vector3, to: Vector3) -> bool:
-	var c := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var c := Arena.cell_at(at)
 	var way := Vector2(to.x - at.x, to.z - at.z).normalized()
 	return map.get(c, " ") == " " or Floors.WAYS.any(func(w: Vector2i) -> bool: return map.get(c + w, " ") == " " and way.dot(-Vector2(w)) > 0.7)
 
@@ -388,7 +388,7 @@ static func from_edge(map: Dictionary, at: Vector3, to: Vector3) -> bool:
 func plan_ahead(how: int, at: Vector3, to: Vector3) -> void:
 	var v := view()
 	var what := ""
-	var cell := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var cell := Arena.cell_at(at)
 	at.y = 0
 	to.y = 0
 	match how:
@@ -594,7 +594,7 @@ func ask(what: String, at: Vector3, to := Vector3.ZERO, key := Vector2i.ZERO, fr
 
 # On the floor, or INF where there is none.
 func on_floor(at: Vector3) -> Vector3:
-	return at if arena.map.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), " ") in ".SPHDc" else Vector3.INF
+	return at if arena.map.get(Arena.cell_at(at), " ") in ".SPHDc" else Vector3.INF
 
 # As far as the floor goes on that way, without a wall between.
 func runs_to(from: Vector3, to: Vector3) -> Vector3:

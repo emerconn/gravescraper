@@ -89,7 +89,7 @@ func edge(i: int) -> Array:
 
 # Whether you can stand there on the next floor.
 func is_floor(at: Vector3) -> bool:
-	return Floors.generate(arena.tower_seed, arena.wave + 1).get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), " ") in ".SPHD"
+	return Floors.generate(arena.tower_seed, arena.wave + 1).get(Arena.cell_at(at), " ") in ".SPHD"
 
 # How many of the living zombies aren't on the player's floor.
 func waiting() -> int:

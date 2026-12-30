@@ -251,7 +251,7 @@ func floor_at(at: Vector3, high: float) -> Variant:
 		if other:
 			if arena.ray(by + Vector3.UP * 0.9, by + Vector3.DOWN * 0.9, Arena.SOLID).is_empty():
 				return null
-		elif not arena.is_roof(by) or arena.map.get(Vector2i(floori(by.x / Arena.CELL), floori(by.z / Arena.CELL))) == "#":
+		elif not arena.is_roof(by) or arena.map.get(Arena.cell_at(by)) == "#":
 			return null
 	var hit: Dictionary = arena.ray(Vector3(at.x, high + 0.9, at.z), Vector3(at.x, high - 1.6, at.z), Arena.SOLID)
 	return hit.position if hit and hit.normal.y > 0.7 else null

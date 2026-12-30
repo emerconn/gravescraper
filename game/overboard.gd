@@ -101,7 +101,7 @@ func ahead(way: Vector3, near := NEAR) -> Dictionary:
 	return me.edge.find(Vector3(here.x, stood + 0.05, here.z), flat, near)
 
 func cell(where: Vector3) -> Vector2i:
-	return Vector2i(floori(where.x / Arena.CELL), floori(where.z / Arena.CELL))
+	return Arena.cell_at(where)
 
 # Whether nothing stands there that would hold the coffin: no parapet, no kerb and no railing, on the coffin's whole width.
 func is_open(e: Dictionary) -> bool:

@@ -332,7 +332,7 @@ func _process(delta: float) -> void:
 # Water runs off the walls and the walkways near the player, along each edge that has no more wall or walkway behind.
 func drips(eye: Vector3) -> void:
 	var ground: float = arena.floor_y(maxi(arena.wave, 1))
-	var middle := Vector2i(floori(eye.x / Arena.CELL), floori(eye.z / Arena.CELL))
+	var middle := Arena.cell_at(eye)
 	var decks: Dictionary = arena.rig.rig.decks if arena.rig else {}
 	var all := PackedVector4Array()
 	for x in range(-5, 6):

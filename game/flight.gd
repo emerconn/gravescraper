@@ -878,7 +878,7 @@ func more() -> Array:
 # The nearest edge you could get a hand on from out there: {e, stand, gap}, or nothing.
 func rim(most: float) -> Dictionary:
 	var at := me.position
-	var from: Vector2i = Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var from: Vector2i = Arena.cell_at(at)
 	var n := ceili(most / Arena.CELL)
 	var all := []
 	for no: int in [0, 1, -1] if arena.rig else [0]:

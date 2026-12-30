@@ -638,7 +638,7 @@ func dives(before: float, delta: float) -> void:
 	var tip := at + way * (ROUND + 0.4)
 	for aside: float in [0.0, -3.0, 3.0]:
 		var p := tip + way.cross(Vector3.UP) * aside
-		if at.y < ground + 3.0 and arena.map.get(Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL)), " ") == "#": # a wall, and the wall is harder
+		if at.y < ground + 3.0 and arena.map.get(Arena.cell_at(p), " ") == "#": # a wall, and the wall is harder
 			does("crashes", p, -way, 1.0)
 			going = -way * 4
 			begin("coin", 0.8)
@@ -752,7 +752,7 @@ func rolls(before: float, delta: float) -> void:
 	if int(before * 9) != int(t * 9):
 		does("grinds", at, way)
 	var p := at + way * (ROUND * 0.8)
-	var cell := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	var cell := Arena.cell_at(p)
 	var there: String = arena.map.get(cell, " ")
 	if there == "#" or there == " ":
 		does("crashes", Vector3(p.x, ground + 1, p.z), -way, 0.6)
@@ -765,7 +765,7 @@ func rolls(before: float, delta: float) -> void:
 
 # Off whatever the wheel has run into.
 func way_back(cell: Vector2i) -> Vector3:
-	var flat := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var flat := Arena.cell_at(at)
 	var bounced := way
 	if cell.x != flat.x:
 		bounced.x = -bounced.x
@@ -919,7 +919,7 @@ func has_room(where: Vector3) -> bool:
 	for n in 16:
 		for far: float in [2.5, 5.0]:
 			var p := where + Vector3.FORWARD.rotated(Vector3.UP, n * TAU / 16) * far
-			if arena.map.get(Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL)), " ") == "#":
+			if arena.map.get(Arena.cell_at(p), " ") == "#":
 				return false
 	return true
 

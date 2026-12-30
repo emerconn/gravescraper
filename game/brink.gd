@@ -62,7 +62,7 @@ static func edge(e: CharacterBody3D, way: Vector3, near := NEAR, at := e.positio
 	var a: Node3D = e.arena
 	var flat := (way * Vector3(1, 0, 1)).normalized()
 	var ground: float = a.level.position.y
-	var c := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var c := Arena.cell_at(at)
 	var level := 0
 	if a.rig:
 		level = roundi((at.y - ground) / a.rig.HIGH)
@@ -87,7 +87,7 @@ static func edge(e: CharacterBody3D, way: Vector3, near := NEAR, at := e.positio
 static func ahead(e: CharacterBody3D, way: Vector3, far: float) -> Dictionary:
 	for k in int(far / 0.4):
 		var at: Vector3 = e.position + way * 0.4 * (k + 1)
-		if e.arena.map.get(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)), " ") == " ":
+		if e.arena.map.get(Arena.cell_at(at), " ") == " ":
 			return edge(e, way, 2.0, at - way * 0.4)
 	return {}
 

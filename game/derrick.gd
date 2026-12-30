@@ -350,7 +350,7 @@ static func fold(at: PackedVector3Array, bars: Array, from: Vector3, off: Vector
 		for i in range(4, at.size()):
 			var p := at[i]
 			var along := p.dot(off)
-			var cell := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+			var cell := Arena.cell_at(p)
 			var lies: float = over.get(cell, -99.0) + 0.2
 			var slides := false
 			if p.y < lies and p.y > lies - 5 and along < rim:

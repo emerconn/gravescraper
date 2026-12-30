@@ -69,7 +69,7 @@ func skin(cell: Vector2i) -> Array:
 # Which wall, crate or frame that is, or nowhere.
 func cell_of(at: Vector3) -> Vector2i:
 	var here: Vector3 = at - arena.level.global_position
-	var cell := Vector2i(floori(here.x / Arena.CELL), floori(here.z / Arena.CELL))
+	var cell := Arena.cell_at(here)
 	var kind: String = arena.holes.kind(cell)
 	var from: float = {"D": Shell.DOOR.y, "W": Shell.SILL, "": INF}.get(kind, -0.05) # under a lintel is the leaf of the door, and under a window the parapet
 	if kind == "W" and here.y <= from and here.y > -0.05 and arena.holes.boxes_of(cell).any(func(b: Array) -> bool: return AABB(b[0].origin - b[1] / 2, b[1]).grow(0.05).has_point(here)): # but the post in a corner stands on the floor
@@ -284,7 +284,7 @@ func loosens(cell: Vector2i, way: Vector3, gone: Callable) -> void:
 			b.sleeping = false
 
 func cell_near(at: Vector3) -> Vector2i:
-	return Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	return Arena.cell_at(at)
 
 # Whatever lies or stands on the floor there breaks: a dead tree, bones, a light in the floor. way: which way the pieces fly.
 func tramples(cell: Vector2i, way: Vector3) -> void:

@@ -119,7 +119,7 @@ func leaks(at: Vector2i) -> void:
 	dry.multimesh.set_instance_transform(shapes.keys().find(at), Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 func is_covered(p: Vector3) -> bool:
-	return Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL)) in covered
+	return Arena.cell_at(p) in covered
 
 func top() -> float:
 	return global_position.y + Arena.WALL_H
@@ -197,7 +197,7 @@ func loses(cell: Vector2i, way: Vector3) -> void:
 				sheets.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ZERO), p.at))
 
 static func cell_at(at: Vector3) -> Vector2i:
-	return Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	return Arena.cell_at(at)
 
 func tint(rng: RandomNumberGenerator) -> Color:
 	if look.wall == "arch": # stained

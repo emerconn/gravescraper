@@ -182,7 +182,7 @@ func find(at: Vector3, way: Vector3, near := REACH) -> Dictionary:
 	var ground: float = arena.level.position.y
 	var no := roundi((at.y - ground - 0.4) / Arena.Rig.HIGH) if arena.rig else 0
 	var y: float = ground + no * Arena.Rig.HIGH
-	var c := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var c := Arena.cell_at(at)
 	if flat == Vector3.ZERO or at.y - y > 1.9 or at.y - y < -0.3 or not stands(c, no) or arena.map[c] == Arena.Goals.Bridge.ON or arena.next and absf(me.climb) > 0.5:
 		return {}
 	var best := {}
@@ -257,7 +257,7 @@ func has_room(at: float) -> bool:
 
 func cell_at(at: float) -> Vector2i:
 	var p := foot + along * at - off * 0.3
-	return Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	return Arena.cell_at(p)
 
 # Where you can stand up again, near your hand: nothing in the way, not even a gravestone. INF if there's nowhere.
 func room(near := 1.0) -> Vector3:

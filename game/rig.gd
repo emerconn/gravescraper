@@ -283,7 +283,7 @@ func open(at: Vector2i) -> void:
 
 func point_at(p: Vector3) -> int:
 	var local := p - global_position
-	var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	var at := Arena.cell_at(p)
 	var best := -1
 	var least := 2.4
 	for level: int in [-1, 0, 1]:
@@ -310,7 +310,7 @@ func path(from: Vector3, to: Vector3, tall := false) -> Array[Vector2i]:
 	for id in low: # never shut, because sometimes there's no other way
 		nav.set_point_weight_scale(id, 60 if tall else 1)
 	for at in nav.get_point_path(point_at(from), point_at(to), true):
-		all.append(Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL)))
+		all.append(Arena.cell_at(at))
 	var here: Vector2i = arena.cell_of(from)
 	if all and all[0] != here: # under a ramp, where no way goes. An enemy there has to get out from under the ramp first, and not straight through the ramp
 		all.push_front(here)
@@ -324,7 +324,7 @@ func keeps_on(e: CharacterBody3D, want: Vector3) -> Vector3:
 	var level := roundi(high / HIGH)
 	if level == 0 or absf(high - level * HIGH) > 0.5 or arena.collapse:
 		return want
-	var at := Vector2i(floori(e.position.x / Arena.CELL), floori(e.position.z / Arena.CELL))
+	var at := Arena.cell_at(e.position)
 	if Vector3i(at.x, level, at.y) not in rig.decks:
 		return tips_over(e, want, at, level)
 	var x := fposmod(e.position.x, Arena.CELL)
@@ -362,14 +362,14 @@ func is_even(from: Vector3, to: Vector3) -> bool:
 	var steps := ceili(from.distance_to(to) / 0.5) + 1
 	for k in steps + 1:
 		var p := from.lerp(to, float(k) / steps)
-		var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+		var at := Arena.cell_at(p)
 		if Vector3i(at.x, level, at.y) not in ids and not (level == 0 and plan.get(at, " ") == "c"):
 			return false
 	return true
 
 # Whether there's a walkway here to stand on, no higher than this.
 func holds(p: Vector3) -> bool:
-	var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	var at := Arena.cell_at(p)
 	for level: int in [-1, 1]:
 		if Vector3i(at.x, level, at.y) in rig.decks and p.y - global_position.y > level * HIGH - 0.7:
 			return true
@@ -379,7 +379,7 @@ func holds(p: Vector3) -> bool:
 
 # Whether there's a walkway or a ramp over this point, and not only the sky.
 func covers(p: Vector3) -> bool:
-	var at := Vector2i(floori(p.x / Arena.CELL), floori(p.z / Arena.CELL))
+	var at := Arena.cell_at(p)
 	var y := p.y - global_position.y
 	return y < HIGH and Vector3i(at.x, 1, at.y) in rig.decks or slopes.get(at, []).any(func(s: Array) -> bool: return s[1] > y)
 
@@ -404,7 +404,7 @@ func glances(from: Vector3, velocity: Vector3, delta: float, room := 0.0) -> Vec
 # From here into the open sky: below the walkways to the nearest gap between the walkways, and up through the gap. fat: the flyer doesn't fit between
 # a crate and the steel.
 func way_up(from: Vector3, fat := false) -> Array[Vector3]:
-	var start := Vector2i(floori(from.x / Arena.CELL), floori(from.z / Arena.CELL))
+	var start := Arena.cell_at(from)
 	var over := global_position.y + HIGH + RAIL + 1.0
 	if not covers(from):
 		return [Vector3(from.x, over, from.z)]

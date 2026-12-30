@@ -1064,7 +1064,7 @@ func break_through(flat: Vector3) -> void:
 	var way := flat.normalized()
 	for side: float in [-0.55, 0.0, 0.55]:
 		var at: Vector3 = me.position + way * 1.2 + way.cross(Vector3.UP) * side
-		var cell := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+		var cell := Arena.cell_at(at)
 		if arena.map.get(cell) == "c" and absf(me.position.y - ground()) < 1.0:
 			arena.smash(cell, way)
 			me.velocity *= 0.75

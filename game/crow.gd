@@ -354,7 +354,7 @@ func lands_over_you() -> bool:
 # The nearest place on a walkway, inside the railing.
 func on_steel(at: Vector3, wide := 0.65) -> Vector3:
 	var best := Vector3.INF
-	var here := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+	var here := Arena.cell_at(at)
 	for x in range(-1, 2):
 		for y in range(-1, 2):
 			var cell := here + Vector2i(x, y)
@@ -436,7 +436,7 @@ func lands_on_steel(hard: float) -> void:
 # The edge of the walkway the crow can drop from: in front of the player, open down to the floor, and with a clear way to the player's eyes.
 func finds_brink() -> Array:
 	var me: Vector3 = arena.player.position
-	var here := Vector2i(floori(me.x / Arena.CELL), floori(me.z / Arena.CELL))
+	var here := Arena.cell_at(me)
 	var decks: Dictionary = arena.rig.rig.decks
 	var found := []
 	for x in range(-3, 4):
