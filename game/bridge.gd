@@ -382,7 +382,7 @@ func lets_out(e: Node3D, at: Vector3) -> void:
 	e.position = at
 	e.ground = arena.floor_y(arena.wave)
 	e.rising = 0.0
-	e.storms = e.kind not in ["summoner", "necromancer"]
+	e.storms = e.kind not in Arena.Enemy.ROBED
 	e.pacing = 1.45
 	e.zest = 1.3
 	e.pacing_left = INF

@@ -492,7 +492,7 @@ static func sample(on_zombie: bool) -> MultiMeshInstance3D:
 
 # --- What zombies wear ---
 
-const WEARS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"]
+const WEARS := Arena.Enemy.PEOPLE + ["brute"]
 static var worn := {} # the MultiMesh of each look, shared by every zombie of that look
 
 # One more draw for a zombie at most: rags on the chest, or hair on the head. Neither goes along with what is shot off, because both go when the piece goes.
@@ -516,7 +516,7 @@ static func dress(e: Node3D) -> void:
 
 static func rags(key: Array, size: Vector3) -> Array:
 	var h := Hangs.new(hash(key))
-	var robed: bool = key[1] in ["summoner", "necromancer"]
+	var robed: bool = key[1] in Arena.Enemy.ROBED
 	var shirts: Array = Arena.Bodies.SHIRTS[Arena.Bodies.guise(key[1], key[0])]
 	var shirt: Color = Color(shirts[key[0] % shirts.size()]).lerp(Color("2b2219"), 0.2)
 	var colors := [shirt.lightened(0.42), shirt.lightened(0.26), shirt.lightened(0.08)] # paler than the shirt, or nobody sees the rags

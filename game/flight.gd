@@ -647,7 +647,7 @@ func blow(e: Node3D, to: Vector3, hurts: int, bounces := true) -> void:
 		if e.kind == "brute" and how == "flies":
 			e.buckles()
 	else:
-		var bursts: bool = how == "flies" and met.size() <= BURSTS and e.kind in ["walker", "runner", "spitter", "host", "summoner", "necromancer"]
+		var bursts: bool = how == "flies" and met.size() <= BURSTS and e.kind in Arena.Enemy.PEOPLE
 		if bursts: # two boots at that speed
 			e.kick = to * 11 + Vector3.UP * 5 + e.random_direction() * 2
 			hurts = e.max_health * 2

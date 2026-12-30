@@ -50,7 +50,7 @@ const GOES_BACK := 0.45 # seconds until a hand is back in the earth, or gone ove
 const STOPPED := 60.0 # an arena.timer longer than this means a test or the console has stopped the clock
 const REARS := 1.25 # seconds the last one screams
 const MAD := {speed = 3.6, crawl = 5.6, health = 1.6, size = 1.2} # and what the last zombie is like then
-const PLAIN := ["walker", "runner", "spitter", "host", "summoner", "necromancer"] # who can do all of that
+const PLAIN := Arena.Enemy.PEOPLE # who can do all of that
 
 var arena: Node3D
 var bell: Bell # this floor's, or null
@@ -693,7 +693,7 @@ func prove() -> void:
 func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 	if arena.goal and arena.goal.bridge and arena.goal.bridge.is_open() and kind in PLAIN + ["brute"]:
 		return arena.goal.bridge.way_in()
-	if flavour == "horde" and mood == "tide" and arena.horde.is_up() and legs and ours and kind in ["walker", "runner", "spitter", "host"]:
+	if flavour == "horde" and mood == "tide" and arena.horde.is_up() and legs and ours and kind in Arena.Enemy.COMMON:
 		return {at = arena.horde.crest(), edge = arena.horde.way_in()}
 	if ways.is_empty() or mood not in ["tide", "bell"] or kind not in PLAIN + ["brute", "floater"]:
 		return {}
@@ -708,7 +708,7 @@ func way_for(kind: String, legs: bool, ours: bool) -> Dictionary:
 	for w in ways:
 		if not is_fair(w):
 			continue
-		if w.how == "grave" or (legs or w.how == "edge") and kind in ["walker", "runner", "spitter", "host"] and (w.how != "edge" or ours) and (w.how != "roof" or w.cell in arena.shell.covered):
+		if w.how == "grave" or (legs or w.how == "edge") and kind in Arena.Enemy.COMMON and (w.how != "edge" or ours) and (w.how != "roof" or w.cell in arena.shell.covered):
 			used += 1
 			w.used = used
 			var entry := {at = w.at + (Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)) if w.how == "grave" else Vector3.ZERO)}
@@ -768,7 +768,7 @@ func came(e: Node3D) -> void:
 		return
 	if mood in ["tide", "bell"] or dark:
 		e.haste = HASTE
-		e.storms = e.kind not in ["summoner", "necromancer"]
+		e.storms = e.kind not in Arena.Enemy.ROBED
 		e.pacing = 1.45
 		e.zest = 1.3
 		e.pacing_left = INF

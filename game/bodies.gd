@@ -10,7 +10,7 @@ const Faces := preload("res://game/faces.gd")
 const Tint := preload("res://game/tint.gd")
 const Innards := preload("res://game/innards.gd")
 const LOOKS := 4
-const TWO_FACED := ["walker", "runner", "spitter", "host"] # there are so many zombies of the four kinds that each body comes with two heads: "head" and "headb"
+const TWO_FACED := Arena.Enemy.COMMON # there are so many zombies of the four kinds that each body comes with two heads: "head" and "headb"
 const PARTS := ["chest", "head", "hips", "thigh0", "thigh1", "shin0", "shin1", "arm0", "arm1", "hand0", "hand1"]
 const SHAPES := { # size, and how many blocks
 	chest = [Vector3(0.6, 0.5, 0.34), Vector3i(8, 7, 5)],
@@ -173,7 +173,7 @@ static func sculpt(kind: String, look: int, part: String) -> Dictionary:
 		kind = kind, side = int(part.right(1)) if part.right(1).is_valid_int() else 0,
 		skin = Color(SKINS[kind]).lerp(Color(TONES[look % 4]), TURNS.get(kind, 0.0)), shirt = Color(SHIRTS[kind][look % SHIRTS[kind].size()]), trousers = Color(TROUSERS[rng.randi() % 4]),
 		hair = Color(HAIR[rng.randi() % 4]), ribs = rng.randi() % 3, sleeves = rng.randi_range(0, 4), cuff = [rng.randi_range(1, 5), rng.randi_range(1, 5)], bare = rng.randi() % 3, bones = rng.randi() % 4,
-		robed = kind in ["summoner", "necromancer"], stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0),
+		robed = kind in Arena.Enemy.ROBED, stain = Vector3(rng.randi_range(1, 6), rng.randi_range(1, 5), 0),
 		salt = rng.randf() * TAU, bruise = Tint.BRUISES[(look + rng.randi()) % 4], bib = rng.randf() < 0.7, rags = rng.randf_range(0.2, 0.5),
 		lay = Vector3(sin(side), rng.randf_range(-0.2, 0.2), cos(side)).lerp(Vector3.BACK, 0.35)} # which way was down while the body lay there
 	if style.robed:

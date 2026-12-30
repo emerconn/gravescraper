@@ -10,7 +10,7 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
-const KINDS := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"]
+const KINDS := Arena.Enemy.PEOPLE + ["floater"]
 const GARGOYLE := 31 # comes after all the KINDS
 const WORN := 3 # after so many slaps the limb is a bone, and one more slap breaks the bone
 const UPPER := 0.31 # metres, from the shoulder to the elbow

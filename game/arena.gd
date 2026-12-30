@@ -1496,14 +1496,14 @@ func spawn_enemy(kind := "") -> void:
 	var way := rush.way_for(kind, legs, not coop or prey == coop.net.me) # with a tide
 	e.position = (way.at if way else ways.pick_grave(near_to)) if kind not in Enemy.BOSSES else Boss.spot(self, near_to, -player.basis.z)
 	game.add_child(e)
-	var how: Variant = way.get("how") if way else shell.way_in(near_to) if shell and legs and wave > 0 and kind in ["walker", "runner", "spitter", "host"] else null # not by the grave
+	var how: Variant = way.get("how") if way else shell.way_in(near_to) if shell and legs and wave > 0 and kind in Enemy.COMMON else null # not by the grave
 	if not legs and not e.boss and kind not in RARE:
 		Wounds.start_legless(e)
 	if e == boss:
 		player.last.hurts_boss(e)
 	alive += 1
 	var out_there: bool = player.ledge.out_there() and prey == (coop.net.me if coop else 0)
-	var edge: Variant = way.get("edge") if way else ways.way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in ["walker", "runner", "spitter", "host"] and randf() < (0.6 if out_there else 0.28) else null
+	var edge: Variant = way.get("edge") if way else ways.way_over(near_to, player.ledge.where().out if out_there else Vector3.ZERO) if not shell and not crane and (not coop or prey == coop.net.me) and legs and (wave > 1 or out_there and wave) and kind in Enemy.COMMON and randf() < (0.6 if out_there else 0.28) else null
 	if edge and not way and out_there and player.edge.hangs() and player.edge.high > 1 and randf() < 0.5: # right under your boots
 		edge = player.edge.way_up()
 	if edge:

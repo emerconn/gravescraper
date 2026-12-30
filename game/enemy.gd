@@ -45,6 +45,9 @@ const KINDS := {
 	boss = {health = 0, speed = 1.7, points = 1500}, # Boss.health says how strong bosses are
 	hurler = {health = 0, speed = 1.7, points = 2500},
 }
+const COMMON := ["walker", "runner", "spitter", "host"] # who comes in crowds
+const ROBED := ["summoner", "necromancer"]
+const PEOPLE := COMMON + ROBED # everybody with two arms and two legs who isn't a brute
 const GIANTS := {climber = {points = 3000}, wheel = {points = 3000}, heap = {points = 300}} # nothing in this file moves the giants: climber.gd, wheel.gd, heap.gd
 const EVICTION := {pays = 150, heals = 15} # EVICTION BONUS, for each one you throw off the roof
 const FLIERS := {crow = {health = 5, speed = 7.5, points = 40}} # crow.gd
@@ -1202,7 +1205,7 @@ func jostle() -> void:
 func be_moody(delta: float, dist: float) -> void:
 	if harks > 0:
 		return
-	if boss or slams or kind in ["summoner", "necromancer"]:
+	if boss or slams or kind in ROBED:
 		zest = move_toward(zest, 1.0, delta * 3) # or the zombie would never walk again after listening to something
 		return
 	if came_back and kind == "runner": # a rush of two or three metres, and then the leg that the fall broke gives way
@@ -1596,7 +1599,7 @@ func is_lost(i: int) -> bool:
 
 # Once each, and only if there's enough left: shoot, blow or cut bodies up and the bodies stay down. Not on the way down to the street.
 func can_rise() -> bool:
-	return health <= 0 and not parts.is_empty() and not goes_down and not raised and not burst and pieces.size() == own and not boss and kind not in ["summoner", "necromancer"] \
+	return health <= 0 and not parts.is_empty() and not goes_down and not raised and not burst and pieces.size() == own and not boss and kind not in ROBED \
 		and is_in_group("bodies") and not is_lost(0) and not is_lost(HIPS)
 
 # What the hole shows.

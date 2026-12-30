@@ -60,7 +60,7 @@ const EXTRA := 2 # who may climb out on a floor that has nobody left to come, an
 const HURTS := ["rise", "steam", "roof", "sky", "slap", "claw"]
 const BOTH := 3 # of the HURTS at once
 const SHOW := 44 # zombies in one picture
-const PUPPETS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer"] # who can hang on strings
+const PUPPETS := Arena.Enemy.PEOPLE + ["brute"] # who can hang on strings
 const KINDS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer", "floater", "gargoyle", "boss", "hurler", "climber", "wheel", "crow", "leech"]
 # What has happened since the last picture: [which, where, how much]
 const HURT := 1
@@ -1130,7 +1130,7 @@ func caught_in(key: Vector2i, d: Dictionary, at: Vector3) -> void:
 		if absf(off.dot(d.along)) > 1.0 or e.rising > 0 or not arena.is_ours(e) or e.giant:
 			continue
 		var way: Vector3 = d.along * (signf(off.dot(d.along)) if absf(off.dot(d.along)) > 0.05 else 1.0)
-		if e.kind in ["walker", "runner", "spitter", "host"] and not e.parts:
+		if e.kind in Arena.Enemy.COMMON and not e.parts:
 			var i: int = [3, 5].pick_random()
 			if not e.pieces[i].has("gone"):
 				e.sever(i, way * 3 + Vector3.UP * 3)
@@ -1258,7 +1258,7 @@ func wakes(at: Vector3) -> void:
 func fetches(at: Vector3) -> void:
 	var best: Node3D = null
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.kind not in ["walker", "runner", "spitter", "host"] or not arena.is_ours(e) or e.rising > 0 or not e.calm() or e.health <= 0 or e.stake or e.frenzy > 0:
+		if e.kind not in Arena.Enemy.COMMON or not arena.is_ours(e) or e.rising > 0 or not e.calm() or e.health <= 0 or e.stake or e.frenzy > 0:
 			continue
 		var off: float = e.position.distance_to(arena.player.position)
 		if off < 11 or best and off < best.position.distance_to(arena.player.position):

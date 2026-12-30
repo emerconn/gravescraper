@@ -4,7 +4,7 @@ extends RefCounted
 # Inside the wall the enemy follows a line and nothing can hold the enemy up, so no floor ever waits for an enemy in a wall.
 
 const Arena := preload("res://game/arena.gd")
-const WHO := ["walker", "runner", "spitter", "host"]
+const WHO := Arena.Enemy.COMMON
 const NEAR := 7.0 # metres to a hole that an enemy thinks of
 const SAVES := 3 # cells of walking that the way through has to save
 const PATIENCE := 6.0 # seconds to get to the hole

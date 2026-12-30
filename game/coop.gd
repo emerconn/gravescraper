@@ -857,7 +857,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 		e.show_as(b[5], b[6], delta)
 		return
 	# Interpolate the zombies' footsteps locally, without sending more messages.
-	if e.kind in ["walker", "runner", "host", "spitter", "summoner", "necromancer"] and e.position.distance_squared_to(arena.player.position) < 100:
+	if e.kind in Enemy.PEOPLE and e.position.distance_squared_to(arena.player.position) < 100:
 		var moved := Vector2(e.position.x - last_spot.x, e.position.z - last_spot.z).length()
 		if moved < 0.32 and absf(e.position.y - last_spot.y) < 0.08 and e.rising <= 0 and not e.frozen:
 			e.puppet_stride += moved

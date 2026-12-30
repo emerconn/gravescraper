@@ -10,7 +10,7 @@ extends RefCounted
 
 const Arena := preload("res://game/arena.gd")
 const Ragdoll := preload("res://game/ragdoll.gd")
-const WHO := ["walker", "runner", "spitter", "host", "summoner", "necromancer", "floater"] # a brute has another way of falling off
+const WHO := Arena.Enemy.PEOPLE + ["floater"] # a brute has another way of falling off
 const NEAR := 1.4 # metres from the zombie to the edge
 const LAMP := 0.8 # metres the zombie keeps from a lamp on the parapet
 const HOP := 0.3 # seconds until the zombie's heels are on the parapet
