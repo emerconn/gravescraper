@@ -25,6 +25,7 @@ jobs:
   players:
     name: "Friends: apps with a player inside"
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
+    timeout-minutes: 10
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1

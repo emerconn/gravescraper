@@ -2,6 +2,7 @@
 	"$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
 	"bootstrap-sha": "a6f0f66c1d21511770b5ccfb3fe1c489a080b1f0",
 	"always-update": true,
+	"commit-search-depth": 5000,
 	"draft-pull-request": true,
 	"pull-request-title-pattern": "chore: release ${version}",
 	"pull-request-header": "The next version of the game. **Ready for review** starts all tests and builds. When everything is green, **Merge** puts the version on every store ([how a release goes](https://github.com/emerconn/gravescraper/blob/main/notes/releases.md)).\n",

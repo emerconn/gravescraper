@@ -34,6 +34,7 @@ jobs:
   start:
     name: Quick look
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
     outputs:
       machines: ${{ steps.suites.outputs.machines }}
     steps:
@@ -45,7 +46,7 @@ jobs:
           SUITES: ${{ inputs.suites }}
           TIMES: ${{ inputs.times }}
         run: node test/groups.mjs >> "$GITHUB_OUTPUT"
-      - name: Notes, pronouns and commit words
+      - name: Notes and pronouns
         run: SUITES=notes scripts/test.sh
 
   suites:
@@ -72,6 +73,7 @@ jobs:
     name: "Apps: Mac, Windows and Linux"
     if: ${{ !inputs.suites }}
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1
@@ -118,6 +120,7 @@ jobs:
     name: "Friends: apps with a player inside"
     if: ${{ !inputs.suites }}
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
       - name: Get the code
         uses: actions/checkout@v7.0.1

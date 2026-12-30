@@ -76,7 +76,7 @@ export function texts(file, t) {
 if (import.meta.filename === process.argv[1]) {
 	const root = resolve(import.meta.dirname, '..'), asked = process.argv.slice(2).map(f => relative(root, resolve(f)));
 	process.chdir(root);
-	const ignored = /\.(uid|tscn|import|png|jpg)$|assetsignore|_headers$|^test\/check_words\.mjs$|^CHANGELOG\.md$/; // the changelog is made of the commits
+	const ignored = /\.(tscn|import|png|jpg)$|assetsignore|_headers$|^test\/check_words\.mjs$|^CHANGELOG\.md$/; // the changelog is made of the commits
 	const files = asked.length ? asked : ['game', 'store', 'test', 'scripts', 'notes', '.github', '.codex', '.'].flatMap(d => list(d));
 	const alone = new Set(words.replaceAll("'", '_').split('|'));
 	let wrong = 0;
