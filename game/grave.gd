@@ -123,13 +123,7 @@ func _ready() -> void:
 	add_child(stone)
 	build_stone()
 	for of: Array in LEANERS:
-		var e: Node3D = arena.make_enemy(of[0])
-		e.process_mode = PROCESS_MODE_DISABLED
-		e.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(e)
-		e.remove_from_group("enemies")
-		e.hull.disabled = true
-		e.rising = 0.0
+		var e: Node3D = arena.make_puppet(of[0], self)
 		if of[2] > 0.5 and e.rags: # hair and rags would hang down before what's written on the walls
 			e.rags.free()
 			e.rags = null

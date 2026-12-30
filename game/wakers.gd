@@ -41,13 +41,7 @@ func lies_down(i: int) -> void:
 			free = free and not (absf(there.x) < 2.6 and there.z > -2.5 and there.z < 2.6)
 		if free and dead.all(func(d: Dictionary) -> bool: return d.at.distance_to(at) > 1.3):
 			break
-	var e: Node3D = arena.make_enemy(KINDS[i])
-	e.process_mode = PROCESS_MODE_DISABLED
-	e.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(e)
-	e.remove_from_group("enemies")
-	e.hull.disabled = true
-	e.rising = 0.0
+	var e: Node3D = arena.make_puppet(KINDS[i], self)
 	e.hide()
 	dead.append({zombie = e, at = at, due = 0.1 + i * 0.16 + rng.randf() * 0.2, up = 0.0, phase = rng.randf() * 20})
 

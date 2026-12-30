@@ -62,18 +62,7 @@ static func brings(me: CharacterBody3D) -> bool:
 			least = worse
 	if best == Vector3.INF:
 		return false
-	var before := me.get_tree().get_nodes_in_group("enemies")
-	arena.spawn_enemy("brute")
-	for e: Node3D in me.get_tree().get_nodes_in_group("enemies"):
-		if e not in before and e.kind == "brute":
-			if e.parts.is_empty():
-				e.unearth()
-			e.vaults = Vector3.ZERO
-			e.position = best
-			e.ground = best.y
-			e.rotation.y = atan2(best.x - me.position.x, best.z - me.position.z)
-			return true
-	return false
+	return arena.brings_brute(best, atan2(best.x - me.position.x, best.z - me.position.z)) != null
 
 func _init(of: RefCounted, who: CharacterBody3D, leg: int) -> void:
 	super(of, who, leg)

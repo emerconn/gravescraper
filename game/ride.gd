@@ -127,19 +127,10 @@ static func brings(me: CharacterBody3D) -> bool:
 	var arena: Node3D = me.arena
 	if not may(me) or arena.next or arena.wave < 1:
 		return false
-	var before := me.get_tree().get_nodes_in_group("enemies")
-	arena.spawn_enemy("brute")
-	for e: Node3D in me.get_tree().get_nodes_in_group("enemies"):
-		if e not in before and e.kind == "brute":
-			if e.parts.is_empty():
-				e.unearth()
-			e.vaults = Vector3.ZERO
-			e.position = me.position - me.basis.z * 1.7
-			e.ground = me.position.y
-			e.rotation.y = me.rotation.y
-			e.winded = 6.0
-			return true
-	return false
+	var e: Node3D = arena.brings_brute(me.position - me.basis.z * 1.7, me.rotation.y)
+	if e:
+		e.winded = 6.0
+	return e != null
 
 func _init(player: CharacterBody3D, e: CharacterBody3D) -> void:
 	me = player

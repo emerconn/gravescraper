@@ -1436,17 +1436,44 @@ func slay(e: Enemy) -> void:
 func together(kind: String) -> int:
 	return Crow.many(wave) if kind == "crow" else 2 if kind == "floater" else 1
 
+const MAKES := {leech = Leech, crow = Crow, floater = Floater, gargoyle = Gargoyle, summoner = Rites, necromancer = Rites, climber = Climber, wheel = Wheel, heap = Heap, hurler = Hurler, boss = Ram, brute = Brute} # everybody else is a plain Enemy
 func make_enemy(kind: String) -> Enemy:
-	var e: Enemy = Leech.new() if kind == "leech" else Crow.new() if kind == "crow" else Floater.new() if kind == "floater" else Gargoyle.new() if kind == "gargoyle" else Rites.new() if kind in Rites.RITES else Climber.new() if kind == "climber" else Wheel.new() if kind == "wheel" else Heap.new() if kind == "heap" else Hurler.new() if kind == "hurler" else Ram.new() if kind == "boss" else Brute.new() if kind == "brute" else Enemy.new()
+	var e: Enemy = MAKES.get(kind, Enemy).new()
 	e.arena = self
 	e.kind = kind
 	e.ready.connect(show_in_the_dark.bind(e))
+	return e
+
+# An enemy only to look at: nobody can hit the enemy, and the enemy doesn't move alone.
+func make_puppet(kind: String, on: Node3D) -> Enemy:
+	var e := make_enemy(kind)
+	e.process_mode = PROCESS_MODE_DISABLED
+	e.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
+	on.add_child(e)
+	e.remove_from_group("enemies")
+	e.hull.disabled = true
+	e.rising = 0.0
 	return e
 
 # Whatever node is given, `sheen` in player.gd falls on the node, and on nothing else.
 static func show_in_the_dark(model: Node) -> void:
 	for part: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
 		part.layers = part.layers & ~1 | SEEN # not the walls' layer, or what's burnt into the walls (burnt.gd) would lie on every enemy who walks by
+
+# For the console: a brute who is there at once, or null.
+func brings_brute(at: Vector3, facing: float) -> Enemy:
+	var before := get_tree().get_nodes_in_group("enemies")
+	spawn_enemy("brute")
+	for e: Enemy in get_tree().get_nodes_in_group("enemies"):
+		if e not in before and e.kind == "brute":
+			if e.parts.is_empty():
+				e.unearth()
+			e.vaults = Vector3.ZERO
+			e.position = at
+			e.ground = at.y
+			e.rotation.y = facing
+			return e
+	return null
 
 func spawn_enemy(kind := "") -> void:
 	var legs := kind != "" or randf() >= LEGLESS or wave < 2
