@@ -60,7 +60,7 @@ void vertex() {
 #ifdef STEAM
 	VERTEX *= 0.35 + 0.65 * u;
 #else
-	VERTEX *= smoothstep(-0.5, 0.25, u) * mix(1.0, 0.25, smoothstep(0.25, 1.0, u));
+	VERTEX *= smoothstep(-0.5, 0.25, u) * mix(1.0, 0.45, smoothstep(0.25, 0.9, u)) * smoothstep(1.0, 0.9, u);
 #endif
 }
 void fragment() {
@@ -70,11 +70,11 @@ void fragment() {
 	ALBEDO = to_light(COLOR.rgb * mix(vec3(1.0, 0.66, 0.4), vec3(0.92, 0.9, 0.88), smoothstep(0.0, 0.5, u)) * (0.85 + 0.15 * side));
 	ALPHA = clamp(COLOR.a * (0.75 + 0.5 * grain) * smoothstep(0.0, 0.2, u) * smoothstep(1.0, 0.3, u), 0.0, 1.0);
 #else
-	float heat = 0.95 - u * (0.55 + 0.5 * dice) + 0.13 * side, coal = 1.0 - smoothstep(0.05, 0.6, heat);
-	if (grain < coal * 1.3 - 0.45) { discard; }
+	float heat = 1.05 - u * (0.9 + 0.5 * dice) + 0.13 * side, coal = 1.0 - smoothstep(0.05, 0.6, heat);
+	if (grain < coal * 0.95 - 0.45) { discard; } // half of the soot stays to the end, or nobody sees anything black
 	vec3 fire = mix(vec3(0.66, 0.17, 0.012), vec3(1.0, 0.4, 0.025), smoothstep(0.3, 0.55, heat));
-	fire = mix(fire, vec3(1.0, 0.72, 0.24), smoothstep(0.6, 0.85, heat));
-	fire *= smoothstep(0.02, 0.32, heat) * mix(1.0, 1.7, smoothstep(0.8, 1.05, heat));
+	fire = mix(mix(fire, vec3(1.0, 0.72, 0.24), smoothstep(0.6, 0.85, heat)), vec3(1.0, 0.9, 0.62), smoothstep(0.85, 1.05, heat));
+	fire *= smoothstep(0.08, 0.42, heat) * mix(1.0, 1.7, smoothstep(0.8, 1.05, heat));
 	ALBEDO = to_light(fire * (1.0 - coal * 0.6 * fract(grain * 7.0)) + vec3(0.02, 0.017, 0.015));
 #endif
 }
