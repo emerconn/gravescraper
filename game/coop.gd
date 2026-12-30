@@ -154,6 +154,7 @@ func drop_pal(e: Enemy) -> void:
 		return
 	arena.quiet = true
 	e.set_physics_process(true)
+	e.glides()
 	e.feud.falls()
 	arena.quiet = false
 
@@ -603,6 +604,7 @@ func go_live(e: Enemy) -> void:
 	e.unheard = 0
 	e.track.clear()
 	e.set_physics_process(true)
+	e.glides()
 	e.velocity = Vector3.ZERO
 	e.spots.fill(Vector3.INF)
 	e.think = 0
@@ -631,6 +633,7 @@ func give_up(e: Enemy, to: int) -> void:
 	e.track.clear()
 	e.flags = RISING if buried else 0 # the player's machine may have to go on with the zombie
 	e.set_physics_process(false)
+	e.glides()
 	if e.clutch: # a friend pulled the zombie out of the player's hand
 		e.clutch.let_go(false)
 	if e.standing:
@@ -2018,6 +2021,7 @@ func gone(e: Enemy) -> void:
 		dead[e.tag] = true
 		if e.rising <= 0: # a friend's machine moved the zombie, but the body falls without help
 			e.set_physics_process(true)
+			e.glides()
 		fallen.append([e.tag, e, 8 if e.position.y < e.ground - Enemy.FALL else 1, e.kick])
 	roll.erase(e.tag)
 	arena.alive = roll.size()

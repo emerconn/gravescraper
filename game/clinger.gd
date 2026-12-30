@@ -54,6 +54,7 @@ func climbs_on(which: int) -> void:
 	on = which
 	zombie = arena.make_enemy("walker")
 	zombie.process_mode = PROCESS_MODE_DISABLED
+	zombie.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(zombie)
 	zombie.remove_from_group("enemies")
 	zombie.hull.disabled = true

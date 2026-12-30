@@ -729,6 +729,7 @@ class Hook extends Node3D:
 	var had := 0 # the hurler's health when the hook got the player
 
 	func _ready() -> void:
+		physics_interpolation_mode = Arena.GLIDES
 		iron = Bodies.prop("hook", Giants.hook())
 		iron.scale = Vector3.ONE * 1.5
 		add_child(iron)
@@ -835,6 +836,7 @@ class Hook extends Node3D:
 		var far := hand.distance_to(end)
 		var slack := 0.0 if mood in ["has", "whirls"] else minf(far * 0.06, 0.8)
 		var many := mini(int(far / 0.2) + 1, LINKS)
+		var had_ := maxi(links.multimesh.visible_instance_count, 0)
 		links.multimesh.visible_instance_count = many
 		var along := (end - hand).normalized()
 		var side := along.cross(Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT).normalized()
@@ -842,6 +844,8 @@ class Hook extends Node3D:
 			var u := (i + 0.5) / many
 			var at := hand.lerp(end, u) + Vector3.DOWN * slack * 4 * u * (1 - u)
 			links.multimesh.set_instance_transform(i, Transform3D(Basis(side, side.cross(-along), -along) * Basis(Vector3.BACK, PI / 2 * (i % 2)) * Basis.from_scale(Vector3(1, 1, maxf(far / many / 0.13, 1))), at))
+			if i >= had_: # a link that has just come out of the fist
+				links.multimesh.reset_instance_physics_interpolation(i)
 
 # --- Being hurt, and dying ---
 

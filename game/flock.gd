@@ -12,6 +12,7 @@ var middle := Vector3.ZERO # of the crows' circle. The circle follows the player
 var turn := 1.0 # which way round
 var gap := 2.0 # seconds until another may dive
 var parts := {}
+var drawn := {} # name of the part: for each copy, which crow the copy belongs to, and where the copy was a step ago
 
 func _ready() -> void:
 	process_physics_priority = 1 # after the crows have moved
@@ -30,6 +31,9 @@ func _ready() -> void:
 			birds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		birds.multimesh.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4) # on the copies, not on the node (notes/light.md)
 		birds.layers = ALOFT
+		birds.physics_interpolation_mode = Arena.GLIDES
+		drawn[name] = []
+		drawn[name].resize(MOST)
 		birds.hide()
 		add_child(birds)
 		parts[name] = birds
@@ -65,8 +69,13 @@ func draw(all: Array) -> void:
 		for name: String in c.placed:
 			var n: int = count.get(name, 0)
 			count[name] = n + 1
-			parts[name].multimesh.set_instance_transform(n, c.placed[name])
+			var at: Transform3D = c.placed[name]
+			parts[name].multimesh.set_instance_transform(n, at)
 			parts[name].multimesh.set_instance_color(n, Color(lit, lit, lit))
+			var was: Variant = drawn[name][n]
+			if was == null or was[0] != c.get_instance_id() or was[1].distance_to(at.origin) > 1: # another crow, or the crow came in anew
+				parts[name].multimesh.reset_instance_physics_interpolation(n)
+			drawn[name][n] = [c.get_instance_id(), at.origin]
 	for name: String in parts:
 		parts[name].multimesh.visible_instance_count = count.get(name, 0)
 		parts[name].visible = count.has(name)

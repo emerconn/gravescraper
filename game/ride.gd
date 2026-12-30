@@ -152,6 +152,7 @@ func _init(player: CharacterBody3D, e: CharacterBody3D) -> void:
 	if arena.coop and not arena.coop.mine(e):
 		arena.coop.take(e)
 	e.clutch = self
+	e.glides(false)
 	e.rider = self
 	e.rouse = null
 	e.getting_up = 0.0
@@ -289,6 +290,7 @@ func frees() -> void:
 		return
 	keeps_still()
 	beast.clutch = null
+	beast.glides()
 	beast.rider = null
 	beast.charging = false
 	beast.tilt = tilted

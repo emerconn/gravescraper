@@ -29,6 +29,7 @@ const Wheel := preload("res://game/wheel.gd")
 const Hurler := preload("res://game/hurler.gd")
 const Leech := preload("res://game/leech.gd")
 const Crow := preload("res://game/crow.gd")
+const Glide := preload("res://game/glide.gd")
 const Flock := preload("res://game/flock.gd")
 const Floater := preload("res://game/floater.gd")
 const Gargoyle := preload("res://game/gargoyle.gd")
@@ -127,6 +128,7 @@ const RARE := { # from this floor on there is one enemy of the kind, and one mor
 }
 const BLOOD := Color("a00a0a")
 const MOONLIGHT := 0.8 # dark enough that you go from lamp to lamp
+const GLIDES := PHYSICS_INTERPOLATION_MODE_ON # for `physics_interpolation_mode` of whatever moves in steps: the engine shows the thing on the way from one step to the next. All else in the game stays off (arena.tscn)
 const SEEN := 1 << 8 # the render layer of everybody who wants to kill you, and of what you hold (sheen in player.gd)
 const SOOT := Color(0.075, 0.065, 0.058, 0.5)
 
@@ -279,6 +281,7 @@ func _ready() -> void:
 	game.child_exiting_tree.connect(uncount)
 	get_tree().node_added.connect(stop_at_walls)
 	add_child(game)
+	game.add_child(Glide.new())
 	add_child(mason)
 	build_lighting()
 	player = Player.new()
@@ -1757,6 +1760,7 @@ func out_of_view(at: Vector3) -> bool:
 # clinks: when the part hits the floor.
 func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidBody3D:
 	var b := RigidBody3D.new()
+	b.physics_interpolation_mode = GLIDES
 	b.collision_layer = DEAD
 	b.collision_mask = SOLID
 	b.continuous_cd = true
@@ -1843,6 +1847,7 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, l
 	m.scale = size
 	m.position = -box.get_center() * size
 	var b := RigidBody3D.new()
+	b.physics_interpolation_mode = GLIDES
 	b.collision_layer = DEAD
 	b.collision_mask = SOLID
 	b.mass = 3

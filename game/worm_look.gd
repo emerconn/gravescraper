@@ -153,6 +153,7 @@ static func lump() -> Mesh:
 		return hide_of(p.x * 3, p.z, 0.0, 2.0, rng) if p.y > 0.35 else Color("5e1016") if rng.randf() < 0.7 else Color("8c2228"), {stuff = 0}).mesh
 
 func _init() -> void:
+	physics_interpolation_mode = Arena.GLIDES
 	skin = Arena.flesh.duplicate()
 	skin.emission = Color("ff3018")
 	skin.emission_energy_multiplier = 0.0
@@ -211,6 +212,7 @@ func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
 func place(way: Way, s: float, t: float, wild := 0.0, off: Array = [Vector3.ZERO, Vector3.ZERO]) -> void:
 	var used := [0, 0, 0, 0]
 	var bent := [0, 0]
+	var jumps: bool = parts[0].origin.distance_to(way.at(s - 0.75).origin) > 2 # a new pass
 	for i in RINGS:
 		var back := 0.75 + i * STEP
 		var here := way.at(s - back)
@@ -238,6 +240,10 @@ func place(way: Way, s: float, t: float, wild := 0.0, off: Array = [Vector3.ZERO
 	var front := way.at(s)
 	front.origin += off[0]
 	head.transform = front.scaled_local(Vector3.ONE * (1 + 0.05 * sin(t * 9.0)))
+	if jumps:
+		reset_physics_interpolation()
+		for all: MultiMeshInstance3D in rings + arms:
+			all.multimesh.reset_instances_physics_interpolation()
 	for k in wheels.size():
 		wheels[k].rotation.z = t * [5.5, -7.5, 10.0][k]
 	if flash > 0:

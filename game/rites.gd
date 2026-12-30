@@ -177,6 +177,9 @@ func cast(delta: float) -> void:
 		var a := casting * (1.6 + t) + k * TAU / 3
 		skulls[k].position = Vector3(cos(a) * 0.95, 1.5 + sin(casting * 2.2 + k * 2) * 0.22, sin(a) * 0.95)
 		skulls[k].rotation = Vector3(0, -a - PI / 2, 0)
+	if casting <= delta * 1.5: # the ring and the skulls begin where the ring and the skulls are now
+		for part: Node3D in [circle, beam] + skulls:
+			part.reset_physics_interpolation()
 	if kind == "summoner":
 		inspire(t)
 	else:

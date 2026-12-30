@@ -632,6 +632,7 @@ class Lying extends Node3D:
 	var t := 0.0
 
 	func _ready() -> void:
+		physics_interpolation_mode = Arena.GLIDES
 		add_to_group("axes")
 		var axe_look := Self.model(bites)
 		axe_look.name = "look"

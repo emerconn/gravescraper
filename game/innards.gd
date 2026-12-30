@@ -39,6 +39,7 @@ var sunk := {} # how empty each torn lung is
 var guts: MultiMeshInstance3D
 var tied := Vector3.ZERO # where the guts hang from
 var lip := Vector3.ZERO # and where the guts come out
+var laid := false # the guts hang where the guts belong
 var hangs_before := false # out of a hole, and so in front of the belly, not where a cut-off half was
 var links := PackedVector3Array()
 var before := PackedVector3Array() # where the links were a step ago
@@ -514,6 +515,10 @@ func swing(delta: float) -> void:
 		var x := along.cross(Vector3(0.3, 0.2, 0.93)).normalized()
 		var thick := 0.06 + 0.02 * (i & 1) + 0.012 * (i % 3)
 		guts.multimesh.set_instance_transform(i, Transform3D(Basis(x * thick, along.cross(x) * thick, along * LINK * 0.96), links[i] - from))
+	if not laid: # not on the way there from the middle of the world
+		laid = true
+		guts.reset_physics_interpolation()
+		guts.multimesh.reset_instances_physics_interpolation()
 	calm = calm + delta if moved < 0.000004 and e.health <= 0 else 0.0
 	if calm >= 1:
 		swinging -= 1

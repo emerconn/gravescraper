@@ -114,6 +114,7 @@ func _init(player: CharacterBody3D, e: CharacterBody3D) -> void:
 	if e.casting >= 0:
 		e.stop_casting()
 	e.clutch = self
+	e.glides(false)
 	e.collision_layer = Arena.PLAYER # so the player's own shots go past the zombie, and what's meant for the player meets the zombie
 	e.strike = 9.0
 	e.reeling = 0
@@ -172,6 +173,7 @@ func let_go(falls := true) -> void:
 	if not is_instance_valid(captive) or captive.clutch != self:
 		return
 	captive.clutch = null
+	captive.glides()
 	captive.body.transform = Transform3D(Basis.from_scale(Vector3.ONE * captive.size), Vector3.ZERO)
 	captive.collision_layer = Arena.ENEMY if captive.health > 0 else Arena.DEAD
 	captive.kept = 0

@@ -22,6 +22,7 @@ func _init(from: Node3D, follows_after := 0.012, layer := 0) -> void:
 	own = layer
 	far = follows_after
 	top_level = true
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = 100 # once everything is where the player sees everything
 
 # Whatever creeps or sways, and makes lamps draw all shadows anew, moves the shadow or the lamp only now: the lantern, the lamps of a fire, what a fire eats.

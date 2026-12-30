@@ -31,6 +31,7 @@ window/stretch/aspect="expand"
 
 3d/physics_engine="Jolt Physics"
 common/physics_jitter_fix=0.0
+common/physics_interpolation=true
 
 [rendering]
 

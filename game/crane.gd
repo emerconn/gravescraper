@@ -298,6 +298,7 @@ func put_pipes(plan: Dictionary, rng: RandomNumberGenerator, taken: Dictionary) 
 		for k in 3:
 			var long := rng.randf_range(2.2, 3.2)
 			var b := RigidBody3D.new()
+			b.physics_interpolation_mode = Arena.GLIDES
 			b.mass = 45
 			b.collision_layer = Arena.DEAD
 			b.collision_mask = Arena.SOLID | Arena.DEAD
@@ -326,6 +327,7 @@ func put_litter(plan: Dictionary, rng: RandomNumberGenerator, taken: Dictionary)
 		var c: Vector2i = free[rng.randi() % free.size()]
 		var size: Vector3 = Look.LITTER[kind].size
 		var b := RigidBody3D.new()
+		b.physics_interpolation_mode = Arena.GLIDES
 		b.mass = Look.LITTER[kind].kg
 		b.collision_layer = Arena.DEAD
 		b.collision_mask = Arena.SOLID | Arena.DEAD
@@ -950,6 +952,7 @@ func peel(which: Array) -> void:
 		out_of_hand(r)
 	var side: Dictionary = rails[which[0]]
 	var body := RigidBody3D.new() # one long piece, that bends out and goes
+	body.physics_interpolation_mode = Arena.GLIDES
 	body.mass = 60
 	body.collision_layer = 0
 	body.collision_mask = 0
@@ -1082,6 +1085,7 @@ func set_loose(best: Vector2i) -> void:
 	crates[best] = []
 	trim += (at - middle) * Vector3(1, 0, 1) * PILE # from now on the pile counts where the pile is
 	var body := RigidBody3D.new()
+	body.physics_interpolation_mode = Arena.GLIDES
 	body.mass = CRATE
 	body.collision_layer = Arena.WORLD
 	body.collision_mask = Arena.SOLID | Arena.BODY

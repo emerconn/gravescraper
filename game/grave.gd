@@ -125,6 +125,7 @@ func _ready() -> void:
 	for of: Array in LEANERS:
 		var e: Node3D = arena.make_enemy(of[0])
 		e.process_mode = PROCESS_MODE_DISABLED
+		e.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(e)
 		e.remove_from_group("enemies")
 		e.hull.disabled = true

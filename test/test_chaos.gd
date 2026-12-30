@@ -40,6 +40,7 @@ func _initialize() -> void:
 	var args := Array(OS.get_cmdline_user_args())
 	Trials.file = "user://trials_of_chaos.cfg"
 	Settings.path = "user://settings_of_chaos.cfg" # other suites read the player's settings at the same time
+	process_frame.connect(streaks)
 	match args[0]:
 		"chaos":
 			for which: int in SEEDS if args.size() < 3 else [int(args[1])]:
@@ -157,6 +158,15 @@ func census() -> void:
 			wrong("an enemy is there and doesn't count", "%d of %d | %s | %s" % [now.size(), a.alive, "  ##  ".join(gone), seen.values().slice(-5)])
 		off = much
 		off_for = 0
+
+# After a jump to another place no enemy is shown on the way there (notes/glide.md).
+func streaks() -> void:
+	if not is_instance_valid(a) or not a.is_inside_tree():
+		return
+	for e: Node3D in get_nodes_in_group("enemies") + a.debt.climbing.filter(func(c: Dictionary) -> bool: return is_instance_valid(c.body)).map(func(c: Dictionary) -> Node3D: return c.body):
+		var off: float = e.get_global_transform_interpolated().origin.distance_to(e.global_position)
+		if off > 1.2 and e.is_visible_in_tree():
+			wrong("an enemy is shown far from where the enemy is", "%s, %.1f m, rising %.1f, parts %d, steps %s" % [e.kind, off, e.rising, e.parts.size(), e.is_physics_processing()])
 
 func steps(n: int) -> void:
 	for i in n:

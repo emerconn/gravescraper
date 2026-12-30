@@ -202,6 +202,13 @@ func jump_back(id: String) -> void:
 func trail(to: Vector3, color: Color, width := 0.02, time := 0.05) -> void:
 	arena.tracer(me.flash_mesh.global_position, to, color, width, time, me.flash_mesh)
 
+# How far an enemy has gone on since the picture the player aims by: the engine shows enemies on the way from the last step to this step (notes/glide.md).
+# Only for what the player aims, not for a drone.
+func late(e: Variant, from: Vector3) -> Vector3:
+	if not e is Arena.Enemy or e.health <= 0 or e.physics_interpolation_mode != Arena.GLIDES or from != me.camera.global_position:
+		return Vector3.ZERO
+	return e.moved_by * (1 - me.seen)
+
 # Everything along a line of fire: zombies the shot goes through, then where the shot stops.
 func trace(dir: Vector3, pierce: int, from := me.camera.global_position, reach := 100.0, skip: Array[RID] = []) -> Dictionary:
 	var found := {hits = [], dead = [], end = from + dir * reach, wall = false}
@@ -220,11 +227,11 @@ func trace(dir: Vector3, pierce: int, from := me.camera.global_position, reach :
 			if who is Arena.Enemy:
 				for b in who.parts:
 					skip.append(b.get_rid())
-				hit.merge(who.struck(from, dir), true)
+				hit.merge(who.struck(from + late(who, from), dir), true)
 			found.dead.append(hit)
 			continue
 		if hit.collider.has_meta("outline"): # the outline is roomier than the body inside
-			var met: Dictionary = who.struck(from, dir)
+			var met: Dictionary = who.struck(from + late(who, from), dir)
 			if not met or arena.ray(from, met.position, Arena.WORLD):
 				continue
 		found.end = hit.position
@@ -241,7 +248,7 @@ func trace(dir: Vector3, pierce: int, from := me.camera.global_position, reach :
 		hit.collider = who
 		if found.hits.any(func(h: Dictionary) -> bool: return h.collider == who): # another part of a ragdoll
 			continue
-		hit.merge(hit.collider.struck(from, dir), true)
+		hit.merge(hit.collider.struck(from + late(who, from), dir), true)
 		hit.head = hit.piece == 1 if hit.has("piece") else hit.collider.is_head(hit.position)
 		found.hits.append(hit)
 		if found.hits.size() > pierce:

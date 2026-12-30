@@ -186,6 +186,7 @@ static func keep(m: MeshInstance3D) -> Mesh:
 
 func body(m: MeshInstance3D, from: Transform3D, speed: Vector3) -> RigidBody3D:
 	var b := RigidBody3D.new()
+	b.physics_interpolation_mode = Arena.GLIDES
 	b.top_level = true
 	b.collision_layer = 0
 	b.collision_mask = Arena.SOLID

@@ -473,7 +473,8 @@ func snap() -> void:
 				all[k].aside = to.x
 				all[k].down = to.y
 				if all[k].body:
-					hang(all[k], h))
+					hang(all[k], h)
+					all[k].body.reset_physics_interpolation())
 
 func each_group(what: Callable) -> void:
 	if homes.is_empty():
@@ -564,6 +565,7 @@ func climb(r: Dictionary, h: Dictionary, to: Vector2, delta: float, looks: bool)
 		met = true
 	if blind and r.sees >= 0.4 and r.down < 26: # the zombie has noticed the player
 		sound(arena.Sfx.Foley.CALLS.get(r.kind, "groan"), e.position, e.throat * randf_range(0.8, 0.95), 2)
+	var was := e.position
 	hang(r, h)
 	if e.hull.disabled:
 		e.clinging = true
@@ -584,6 +586,8 @@ func climb(r: Dictionary, h: Dictionary, to: Vector2, delta: float, looks: bool)
 		var grip: Vector3 = e.transform * Vector3(0.1, 0, -0.75)
 		var swung := Basis(h.out, sin(clock * 2.6 + r.stride) * 0.85 * r.swings)
 		e.transform = Transform3D(swung * e.basis, grip + swung * (e.position - grip))
+	if was.distance_to(e.position) > 1: # another wall, or nobody looked for a while
+		e.reset_physics_interpolation()
 	var far: float = e.position.distance_to(arena.player.camera.global_position)
 	var every := 2 if far < 7 else 4 if far < 18 else 8 # the zombies are slow, and each zombie is a lot of work
 	if (Engine.get_physics_frames() + hash(r.tag)) % every:
@@ -1082,6 +1086,7 @@ func take_place(r: Dictionary) -> void:
 	if not near:
 		e.blends = 0.0
 		e.transform = Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), at + Vector3.DOWN * e.DEPTH * e.size)
+		e.reset_physics_interpolation()
 	burst_pane(r)
 
 func burst_pane(r: Dictionary) -> void:

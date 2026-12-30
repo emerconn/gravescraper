@@ -162,6 +162,8 @@ var kick := Vector3.ZERO # which way an explosion throws the body
 var getting_up := 0.0
 var resting := 0.0
 var speed_before := Vector3.ZERO
+var stood := Vector3.INF # where the zombie was after the last step, and how far the zombie came in that step (glide.gd)
+var moved_by := Vector3.ZERO
 var left := BODY_TIME
 var keeps := false # the body has lain here for a long time (memory.gd), so the body stays
 var flinch := 0.0 # jerks back when hit
@@ -289,6 +291,13 @@ var swallows := 0.0 # and takes so many seconds to swallow everything
 var stride := randf() * TAU
 var groan := randf_range(0, 6)
 var throat := 1.0
+
+func _init() -> void:
+	physics_interpolation_mode = Arena.GLIDES
+
+# Whether the engine shows the zombie on the way from one step to the next (notes/glide.md). Not a zombie that something else moves in every frame: the player's fist, the saddle, a friend's machine.
+func glides(on := true) -> void:
+	physics_interpolation_mode = Arena.GLIDES if on and lives_here() else PHYSICS_INTERPOLATION_MODE_OFF
 
 func _ready() -> void:
 	add_to_group("enemies")

@@ -37,6 +37,7 @@ static func take(arena: Node3D, at: Vector2i) -> RigidBody3D:
 	return me
 
 func _ready() -> void:
+	physics_interpolation_mode = Arena.GLIDES
 	mass = 110
 	collision_layer = Arena.DEAD
 	collision_mask = Arena.SOLID

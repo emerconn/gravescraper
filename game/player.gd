@@ -138,6 +138,7 @@ var drift := Vector3.ZERO # where the gun points from the hip, away from where t
 var drift_was := Vector3.ZERO
 var shown := [] # where you, your head and your gun were and are, for the frames in between: [position, head, tilt, gun]
 var shown_was := []
+var seen := 1.0 # how far between the two steps the last picture was
 var drawn := 0.0 # seconds since this weapon came out
 var breath := 0.0
 var lean := 0.0 # -1 left, 1 right
@@ -417,6 +418,7 @@ func _process(delta: float) -> void:
 		return
 	carry.step(Vector3.ZERO, minf(delta, 0.05)) # with every frame, like the mouse
 	var t := Engine.get_physics_interpolation_fraction()
+	seen = t
 	var behind: Vector3 = (shown_was[0] - position) * (1 - t)
 	if behind.length() > 1: # you've been put somewhere else
 		behind = Vector3.ZERO

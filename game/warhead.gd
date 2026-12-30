@@ -187,6 +187,7 @@ static func model() -> Node3D:
 # --- Lying there ---
 
 func _ready() -> void:
+	physics_interpolation_mode = Arena.GLIDES
 	add_to_group("warheads")
 	set_meta("warhead", true)
 	top_level = true

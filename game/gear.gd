@@ -581,7 +581,8 @@ func light_fuse() -> void:
 # The chain hangs from under the bomb, and the end of the chain scrapes over the floor behind the convict.
 func drag_chain(delta: float) -> void:
 	var from: Vector3 = e.pieces[mine[0]].mesh.global_transform * Vector3(0.1, -0.5, 0.25)
-	if not trail or trail[0].distance_to(from) > 3:
+	var jumps := not trail or trail[0].distance_to(from) > 3
+	if jumps:
 		trail.clear()
 		for i in LINKS + 1:
 			trail.append(from + e.basis.z * LONG * i)
@@ -601,6 +602,8 @@ func drag_chain(delta: float) -> void:
 		var up := Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT
 		links.multimesh.set_instance_transform(i - 1, Transform3D(Basis.looking_at(along, up) * Basis(Vector3.BACK, PI / 2 * (i % 2)), (trail[i] + trail[i - 1]) / 2))
 	links.multimesh.visible_instance_count = LINKS
+	if jumps:
+		links.multimesh.reset_instances_physics_interpolation()
 	var fast := was.distance_to(trail[-1]) / maxf(delta, 0.001)
 	clinks -= delta
 	if fast > 1.2 and trail[-1].y < ground + 0.05 and e.rising <= 0:

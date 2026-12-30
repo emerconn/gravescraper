@@ -44,6 +44,7 @@ func lies_down(i: int) -> void:
 			break
 	var e: Node3D = arena.make_enemy(KINDS[i])
 	e.process_mode = PROCESS_MODE_DISABLED
+	e.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(e)
 	e.remove_from_group("enemies")
 	e.hull.disabled = true

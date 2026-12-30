@@ -16,11 +16,13 @@ var life := 7.0
 var flesh := false # torn off, not spat out
 var at_enemies := false # a player holds the spitter by the throat, so the orb is for the other enemies
 var ours := true # and the player here holds the spitter, so the orb hurts enemies here and nowhere else
+var turned := false # to the way the orb flies
 var missed := false # the player slipped past the orb, so the orb is for the enemy behind the player (sidestep.gd)
 var blobs: Array[MeshInstance3D] = []
 var drips := CPUParticles3D.new()
 
 func _ready() -> void:
+	physics_interpolation_mode = Arena.GLIDES
 	add_to_group("acid")
 	var acid := Arena.glow(ACID, 1.1)
 	var dark := Arena.glow(Color("4f8a12"), 0.7)
@@ -79,6 +81,9 @@ func _physics_process(delta: float) -> void:
 		rotation += Vector3(9, 4, 6) * delta
 		return
 	look_at(position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.98 else Vector3.RIGHT)
+	if not turned: # the string of acid doesn't swing round on the first step
+		turned = true
+		reset_physics_interpolation()
 	for k in blobs.size(): # the string of acid wobbles, and the tail whips about
 		var t := life * 13 - k * 1.1
 		blobs[k].scale = Vector3(1 + sin(t) * 0.22, 1 - sin(t) * 0.22, 1.15)

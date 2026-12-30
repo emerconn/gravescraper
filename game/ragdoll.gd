@@ -405,6 +405,7 @@ static func stand(e: Enemy, time := 0.0) -> void:
 	else:
 		e.rouse = GetUp.new(e, floor_hit.position)
 	gather(e) # after moving, so the parts stay where the parts lie
+	e.reset_physics_interpolation()
 	e.velocity = Vector3.ZERO
 	if time > 0:
 		e.standing = e.create_tween().set_parallel()
@@ -452,6 +453,7 @@ static func recovers_fully(e: Enemy) -> void:
 	e.volts = null
 	e.rouse = null
 	e.set_physics_process(true)
+	e.glides()
 	for what: String in ["frozen", "held", "toss_time", "impact", "hurled", "ram", "reeling", "pinned", "harks", "lost", "kept", "peeks", "below", "blends", "spared", "resting", "slow"]:
 		e.set(what, 0)
 	for what: String in ["thrown", "soft", "lurks", "dragged"]:

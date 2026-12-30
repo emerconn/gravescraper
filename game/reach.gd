@@ -256,6 +256,7 @@ func throw_find() -> void:
 
 static func gun_flies(arena: Node3D, what: Node3D, speed: Vector3) -> void:
 	var b := RigidBody3D.new()
+	b.physics_interpolation_mode = Arena.GLIDES
 	b.collision_layer = Arena.DEAD
 	b.collision_mask = Arena.SOLID
 	b.mass = 4

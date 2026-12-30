@@ -12,6 +12,7 @@ var lands: Callable # with where the lob is, and what's under the lob
 var life := 6.0
 
 func _ready() -> void:
+	physics_interpolation_mode = Arena.GLIDES
 	add_to_group("lobs")
 
 func _physics_process(delta: float) -> void:
