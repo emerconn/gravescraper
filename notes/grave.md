@@ -40,7 +40,8 @@ The menu, the pause and the player's death are one place: the player's open grav
 
 - **Two pictures of 12 by 12 blocks, given to the system** for the shapes arrow and pointing hand, so every script that asks for one of the two shapes gets the pictures, and the pointer is never late. Never a hand: hands have no fingers.
 - **The tip is the same block in both pictures** (`TIP`, `clicks_at`), so the pointer doesn't jump when the splinter turns into the dagger.
-- **How big:** a Mac takes one dot of the picture for one point and doubles the dots on a sharp screen. Windows and Linux take the picture dot for dot, so there a block grows with the enlarged desktop (`dots_for`), and again when the window goes to another screen.
+- **How big:** a Mac and Linux with Wayland take one dot of the picture for one point and enlarge the picture without being asked (`DOUBLES`). Windows and X11 take the picture dot for dot, so there a block grows with the enlarged desktop (`dots_for`).
+- **When the window goes to another screen** only a Mac and Wayland say so (`dpi_changed`). So the grave asks again whenever the mouse comes over something new (`react`).
 - **No test and no film shows the pointer,** because the system draws the pointer over the window. Only the pictures are checked (`pointers` in the suite `settings`).
 
 ## Brightness

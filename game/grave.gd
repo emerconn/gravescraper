@@ -1336,6 +1336,8 @@ func react(delta: float) -> void:
 			over = s
 	if over and over != before:
 		noise("etch", 0.94, -11)
+		if arena.need_mouse: # the window may be on another screen by now
+			arena.Pointer.wears()
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over else Input.CURSOR_ARROW)
 	for s in spots:
 		if not pages.has(s):

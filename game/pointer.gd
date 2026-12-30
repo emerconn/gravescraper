@@ -3,26 +3,26 @@ extends RefCounted
 # The system moves the pictures, so the pointer is never late. The scripts go on asking for the system's shapes (arrow and pointing hand) and get the pictures instead.
 
 const CELLS := 12 # blocks along each side of a picture,
-const BLOCK := 3 # and how many dots of the screen a block has, on a desktop that isn't enlarged. A Mac doubles the dots of a sharp screen without being asked
+const BLOCK := 3 # and how many dots of the screen a block has, on a desktop that isn't enlarged
+const DOUBLES := ["macOS", "Wayland"] # the displays that enlarge the picture without being asked. Windows and X11 show the picture dot for dot
 const TIP := 1 # the block that clicks, along both sides, with the dark rim around
 
 static var worn := 0 # dots to a block in the pictures that the system has now
 
-# From now on, also when the window goes to a screen with bigger or smaller dots.
+# From now on, also when the window goes to a screen with bigger or smaller dots. Windows and X11 never send the signal, so the grave asks again (`react`).
 static func goes_with(window: Window) -> void:
 	if not window.dpi_changed.is_connected(wears):
 		window.dpi_changed.connect(wears)
 	wears()
 
 static func wears() -> void:
-	var dots := dots_for(1.0 if OS.get_name() == "macOS" else DisplayServer.screen_get_scale(DisplayServer.window_get_current_screen()))
+	var dots := dots_for(1.0 if DisplayServer.get_name() in DOUBLES else DisplayServer.screen_get_scale(DisplayServer.window_get_current_screen()))
 	if dots == worn:
 		return
 	worn = dots
 	Input.set_custom_mouse_cursor(picture("splinter", dots), Input.CURSOR_ARROW, clicks_at(dots))
 	Input.set_custom_mouse_cursor(picture("dagger", dots), Input.CURSOR_POINTING_HAND, clicks_at(dots))
 
-# On Windows and Linux a picture is as big as the picture's dots, also on a desktop enlarged to 200%.
 static func dots_for(enlarged: float) -> int:
 	return clampi(roundi(BLOCK * enlarged), 2, 10) # a system may refuse more than 128 dots
 
