@@ -16,6 +16,8 @@ const REST := 300 # and for the slower answers, when the first is there
 const BEAT := 60 # milliseconds between two knocks
 const LATER := 500 # milliseconds until the guessing begins, because the simple ways are faster
 const LONG := 8000 # milliseconds until a try has failed
+const SILENCE := 1200 # milliseconds without any knock, and one of the two routers is strict without anybody knowing: first the friend's,
+const SWAPS := 4500 # and from then on the host's
 const PICKS_UP := 5000 # milliseconds for the meeting point to answer
 const MANY := 64 # ports behind a strict router: a Mac gives an app 256 open files, and the ports count,
 const GUESSES := 60 # and how many ports the other game tries with each knock: a hit after a second, nearly always
@@ -237,10 +239,16 @@ class Way:
 		for to in there:
 			sends(ports[0], to, knock(HEARS if to in heard else HERE))
 		var far := there.filter(func(p: Array) -> bool: return "." in p[0] and not Door.is_private(p[0]))
-		if not far or strict == there_strict or Time.get_ticks_msec() - began < LATER:
+		var since := Time.get_ticks_msec() - began
+		var opens_many := strict
+		if strict == there_strict:
+			if strict or heard or since < SILENCE:
+				return
+			opens_many = room == (since > SWAPS) # Some routers look friendly and give this one line another port: because the host's first knock was there before the friend's, or for every address
+		if not far or since < LATER:
 			return
 		var plain := knock(HERE)
-		if strict:
+		if opens_many:
 			while ports.size() < MANY:
 				ports.append(PacketPeerUDP.new())
 				ports[-1].bind(0)

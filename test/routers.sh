@@ -12,12 +12,12 @@ D
 	exec docker run --rm --init --privileged -e SCENES -v "$PWD":/game:ro --entrypoint sh godot-routers -c 'mkdir /tmp/g && cp -r game test project.godot /tmp/g && cd /tmp/g && test/routers.sh'
 fi
 godot=${GODOT:-godot}
-all="friendly strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting upnp dead-meeting wifi new-address sleep slow"
+all="friendly touchy-host touchy-guest both-touchy hidden-host hidden-guest strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting upnp dead-meeting wifi new-address sleep slow"
 world=203.0.113.1
 
 net() { ip netns exec "$@"; }
 
-# router <scene> <a or b> <address outside> <address inside> <friendly or strict>
+# router <scene> <a or b> <address outside> <address inside> <friendly, strict, hidden or touchy>
 router() {
 	r=$1-$2
 	ip netns add "$r"
@@ -29,8 +29,12 @@ router() {
 		iptables -P INPUT DROP; iptables -P FORWARD DROP; iptables -A INPUT -i lan -j ACCEPT
 		iptables -A FORWARD -i lan -j ACCEPT; iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
 	# A friendly router keeps the port of the game for everybody. A strict router makes up another port for every address and port the game writes to
-	case $5 in strict) more=--random-fully ;; *) more= ;; esac
+	# A hidden router is strict, but looks friendly to the server that tells a game the game's address. A touchy router remembers a stranger's packet, and gives the
+	# game another port when the game writes to that stranger: the Macs of GitHub are behind such a router now and then
+	case $5 in strict | hidden) more=--random-fully ;; *) more= ;; esac
+	[ "$5" != hidden ] || net "$r" iptables -t nat -A POSTROUTING -o wan -d $world -j MASQUERADE
 	net "$r" iptables -t nat -A POSTROUTING -o wan -j MASQUERADE $more
+	[ "$5" != touchy ] || net "$r" iptables -P INPUT ACCEPT
 }
 
 # player <scene> <host or guest> <a or b, the router> <address> <address of the router>
@@ -45,6 +49,11 @@ player() {
 scene() {
 	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in then=
 	case $s in
+		touchy-host) a=touchy ;;
+		touchy-guest) b=touchy ;;
+		both-touchy) a=touchy b=touchy want=blocked ;; # each knock spoils the other game's way
+		hidden-host) a=hidden ;;
+		hidden-guest) b=hidden ;;
 		strict-host) a=strict ;;
 		strict-guest) b=strict ;;
 		both-strict) a=strict b=strict want=blocked ;;
@@ -127,10 +136,11 @@ six() {
 
 ulimit -n 256 # as many open files as a Mac gives an app
 out=$(mktemp)
-for s in ${SCENES:-$all}; do
-	scene "$s" > "$out.$s" 2>&1 &
+for s in ${SCENES:-$all}; do # the engine asks for a router with doors only for some seconds, and beside all the others the answer now and then came too late
+	[ "$s" = upnp ] || scene "$s" > "$out.$s" 2>&1 &
 done
 wait
+for s in ${SCENES:-$all}; do [ "$s" != upnp ] || scene "$s" > "$out.$s" 2>&1; done
 for s in ${SCENES:-$all}; do cat "$out.$s"; done | tee "$out"
 grep -q "^FAIL" "$out" && { echo FAILED; exit 1; }
 echo "ALL PASSED"

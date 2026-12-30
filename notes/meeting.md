@@ -19,7 +19,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | `game/wire.gd` | The line between two games over UDP: the lock (`Seal`), and one end of a line (`Line`) on top of ENet. |
 | `meet/worker.js` | The meeting point, a Worker on Cloudflare's free plan: a room for each code, one line from the host that stays open, and guests who come for some seconds. |
 | `meet/test.mjs` | The tests, with the real Worker on this computer: `npm ci --prefix meet`, then `node meet/test.mjs`, 10 seconds. With `MEET=wss://…` against the internet. |
-| `test/routers.sh`, `test/routers.gd` | The suite `routers`: fifteen small internets out of Linux network namespaces, with real routers in between, once with UPnP. |
+| `test/routers.sh`, `test/routers.gd` | The suite `routers`: twenty small internets out of Linux network namespaces, with real routers in between, once with UPnP. |
 | `meet/domain.mjs` | Keeps the settings of the domain in line with the secret `DOMAIN_SETTINGS`, after each upload. |
 | `.github/workflows/meet.yml` | Tests the Worker and puts the Worker online after every change in `meet/` on `main`, and never from another computer. |
 
@@ -32,7 +32,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 - **A strict router gives every target another port**, so the port that STUN saw is worth nothing. A game notices that by asking STUN on two ports (3478 and 53). Then the strict side opens 64 ports and the other side guesses 60 ports with each knock (`MANY`, `GUESSES`): a hit after about a second.
 - **Never more ports:** macOS gives an app that a player starts only 256 open files, and with 256 ports the game couldn't open anything else.
 
-## Which routers work (suite `routers`, 2026-12-28)
+## Which routers work (suite `routers`, 2026-12-30)
 
 | Host's router | Friend's router | Comes in |
 |---|---|---|
@@ -40,8 +40,15 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | strict | friendly | after 1.7 to 3.9 s |
 | friendly | strict | after 1.6 to 2.7 s |
 | strict | strict | **never**, unless both homes have IPv6 (1.3 s) or the host has UPnP or an open port (0.2 s). The friend reads why after 20 s (`SEARCH` in `net.gd`), the host after one try (`LONG`) |
+| friendly | touchy | after 2 to 5 s, once after 11 |
+| touchy | friendly | after 0.9 s |
+| touchy | touchy | **never** |
+| looks friendly, but strict | friendly | after 5.5 to 7.8 s |
+| friendly | looks friendly, but strict | after 2.3 to 3.6 s |
 | the same router | | at once by the address at home, and after 1 s when the host's firewall keeps strangers out |
 
+- **A touchy router remembers a stranger's packet**, and when the friend's game then writes to that stranger, the router gives the game another port. The host always knocks first, so a host behind such a router was fine, and a friend never got in. Found on GitHub's Macs (2026-12-30), which are behind such a router in about every second run, and rebuilt with a Linux router that takes strangers' packets (`INPUT ACCEPT`).
+- **No knock for `SILENCE`, and the game treats one router as strict** (`knocks`): first the friend's router, after `SWAPS` the host's. So STUN's word that a router is friendly counts only for a second.
 - **Only a relay would help two strict routers** (mostly phone networks and offices). The user wants a relay only if too many players can't connect. Guessing on both sides doesn't help: both ports have to be right at once, one chance in 4 billion for each pair of packets, so even 20,000 packets from each side bring in one pair in ten (worked out, 2026-12-29).
 
 ## When the line breaks in the middle of the game (suite `routers`, 2026-12-29)
