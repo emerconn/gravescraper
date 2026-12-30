@@ -12,7 +12,7 @@ D
 	exec docker run --rm --init --privileged -e SCENES -v "$PWD":/game:ro --entrypoint sh godot-routers -c 'mkdir /tmp/g && cp -r game test project.godot /tmp/g && cd /tmp/g && test/routers.sh'
 fi
 godot=${GODOT:-godot}
-all="friendly touchy-host touchy-guest both-touchy hidden-host hidden-guest strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting upnp dead-meeting wifi new-address sleep slow"
+all="friendly touchy-host touchy-guest both-touchy slow-host hidden-host hidden-guest strict-host strict-guest both-strict six one-home one-home-firewall open-port no-meeting upnp dead-meeting wifi new-address sleep slow"
 world=203.0.113.1
 
 net() { ip netns exec "$@"; }
@@ -47,11 +47,12 @@ player() {
 }
 
 scene() {
-	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in then=
+	s=$1 dir=$(mktemp -d) a=friendly b=friendly where=b at=10.2.0 meet=ws://$world:8080 stun=$world outside=- want=in then= fps=60
 	case $s in
 		touchy-host) a=touchy ;;
 		touchy-guest) b=touchy ;;
 		both-touchy) a=touchy b=touchy want=blocked ;; # each knock spoils the other game's way
+		slow-host) b=touchy fps=4 ;; # a computer that draws four pictures a second still guesses fast enough
 		hidden-host) a=hidden ;;
 		hidden-guest) b=hidden ;;
 		strict-host) a=strict ;;
@@ -87,7 +88,8 @@ scene() {
 	esac
 	[ $s = upnp ] && net "$s-a" ip addr add 5.5.5.10/32 dev wan && net "$s-b" ip route add 5.5.5.10/32 via 203.0.113.10 && net "$s-a" timeout 60 "$godot" --headless --max-fps 60 --script test/routers.gd -- router "$dir" $outside $want > "$dir/router.txt" 2>&1 &
 	for who in world host guest; do
-		net "$s-$who" timeout 60 "$godot" --headless --max-fps 60 --script test/routers.gd -- $who "$dir" $outside $want "--meet=$meet" "--stun=$stun" "--then=$then" > "$dir/$who.txt" 2>&1 &
+		[ $who = host ] && f=$fps || f=60
+		net "$s-$who" timeout 60 "$godot" --headless --max-fps $f --script test/routers.gd -- $who "$dir" $outside $want "--meet=$meet" "--stun=$stun" "--then=$then" > "$dir/$who.txt" 2>&1 &
 	done
 	wait
 	grep -hE "^(PASS|FAIL)" "$dir/host.txt" "$dir/guest.txt" | sed "s/^\(PASS\|FAIL\) /\1 $s: /"

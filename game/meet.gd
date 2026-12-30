@@ -21,6 +21,7 @@ const SWAPS := 4500 # and from then on the host's
 const PICKS_UP := 5000 # milliseconds for the meeting point to answer
 const MANY := 64 # ports behind a strict router: a Mac gives an app 256 open files, and the ports count,
 const GUESSES := 60 # and how many ports the other game tries with each knock: a hit after a second, nearly always
+const BEHIND := 5 # beats at most that a slow computer makes up for with more guesses
 const PLACES := 10 # addresses of one game at most
 const WAYS := 3 # friends at once who get a way opened by the host,
 const TRIES := 12 # and tries in a minute. Guessing is a thousand packets a second, and a changed game with the code could name any address
@@ -223,8 +224,9 @@ class Way:
 				if open:
 					return
 		if there and now >= beat:
+			var beats := clampi((now - beat) / BEAT + 1, 1, BEHIND)
 			beat = now + BEAT
-			knocks()
+			knocks(beats)
 
 	static func sends(udp: PacketPeerUDP, to: Array, what: PackedByteArray) -> void:
 		udp.set_dest_address(to[0], to[1])
@@ -233,7 +235,7 @@ class Way:
 	func knock(says: int) -> PackedByteArray:
 		return PackedByteArray(KNOCK) + seal.locks(PackedByteArray([int(room), says]) + word.to_ascii_buffer(), seal.knock)
 
-	func knocks() -> void:
+	func knocks(beats: int) -> void:
 		if taken:
 			sends(taken[0], taken[1], knock(TAKES))
 		for to in there:
@@ -256,7 +258,7 @@ class Way:
 				sends(ports[i], far[0], plain)
 			turn = (turn + 1) % 4
 		else:
-			for i in GUESSES:
+			for i in GUESSES * beats:
 				sends(ports[0], [far[0][0], randi_range(1024, 65535)], plain)
 
 	func takes(udp: PacketPeerUDP, packet: PackedByteArray, from: Array) -> void:

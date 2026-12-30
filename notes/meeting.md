@@ -19,7 +19,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | `game/wire.gd` | The line between two games over UDP: the lock (`Seal`), and one end of a line (`Line`) on top of ENet. |
 | `meet/worker.js` | The meeting point, a Worker on Cloudflare's free plan: a room for each code, one line from the host that stays open, and guests who come for some seconds. |
 | `meet/test.mjs` | The tests, with the real Worker on this computer: `npm ci --prefix meet`, then `node meet/test.mjs`, 10 seconds. With `MEET=wss://…` against the internet. |
-| `test/routers.sh`, `test/routers.gd` | The suite `routers`: twenty small internets out of Linux network namespaces, with real routers in between, once with UPnP. |
+| `test/routers.sh`, `test/routers.gd` | The suite `routers`: twenty-one small internets out of Linux network namespaces, with real routers in between, once with UPnP. |
 | `meet/domain.mjs` | Keeps the settings of the domain in line with the secret `DOMAIN_SETTINGS`, after each upload. |
 | `.github/workflows/meet.yml` | Tests the Worker and puts the Worker online after every change in `meet/` on `main`, and never from another computer. |
 
@@ -48,7 +48,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | the same router | | at once by the address at home, and after 1 s when the host's firewall keeps strangers out |
 
 - **A touchy router remembers a stranger's packet**, and when the friend's game then writes to that stranger, the router gives the game another port. The host always knocks first, so a host behind such a router was fine, and a friend never got in. Found on GitHub's Macs (2026-12-30), which are behind such a router in about every second run, and rebuilt with a Linux router that takes strangers' packets (`INPUT ACCEPT`).
-- **No knock for `SILENCE`, and the game treats one router as strict** (`knocks`): first the friend's router, after `SWAPS` the host's. So STUN's word that a router is friendly counts only for a second.
+- **No knock for `SILENCE`, and the game treats one router as strict** (`knocks`): first the friend's router, after `SWAPS` the host's. So STUN's word that a router is friendly counts only for a second. A slow computer makes up for the time between two pictures with more guesses (`BEHIND`, scene `slow-host`): at four pictures a second one friend in four never got in.
 - **Only a relay would help two strict routers** (mostly phone networks and offices). The user wants a relay only if too many players can't connect. Guessing on both sides doesn't help: both ports have to be right at once, one chance in 4 billion for each pair of packets, so even 20,000 packets from each side bring in one pair in ten (worked out, 2026-12-29).
 
 ## When the line breaks in the middle of the game (suite `routers`, 2026-12-29)
