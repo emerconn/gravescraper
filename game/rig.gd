@@ -391,8 +391,9 @@ func is_well(at: Vector2i) -> bool:
 # Whether a walkway or a ramp hangs over that cell or right beside. What is taller than a walkway hangs high (a floodlight, a chimney) can't stand there.
 # Oil flies from there, lands as black stains, and gets on the player's eyes when the oil comes from right in front.
 static func oils(arena: Node3D, at: Vector3, dir: Vector3, power: float) -> void:
+	var close: bool = arena.player.camera.global_position.distance_to(at) < 2.4
 	for k in 3:
-		var some = arena.burst(at, Color(OIL[k]), int([9, 7, 3][k] * power), 0.13)
+		var some = arena.burst(at, Color(OIL[k]), int([9, 7, 3][k] * power), 0.13 if not close else 0.025) # or one block before the eyes hides everything
 		some.direction = dir
 		some.spread = 34
 		some.fastest = 4 + 3 * power
