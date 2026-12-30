@@ -72,6 +72,7 @@ var stood := Vector3.ZERO # and where the holder was
 var speed := 0.0
 var over := 0 # 1: the arrow is stuck in something, and the ribbon gets there in this frame
 var rest := 0.0 # seconds until there is nothing left to see
+var sways := false # only the sample behind the loading screen
 
 # Behind something that flies. more: what is different from KINDS.
 static func behind(thing: Node3D, where: Vector3, kind: String, more := {}) -> Trail3D:
@@ -116,6 +117,9 @@ func suits(s: Dictionary) -> void:
 	set_instance_shader_parameter("paint", Vector3(Color(s.paint).r, Color(s.paint).g, Color(s.paint).b))
 
 func _process(delta: float) -> void:
+	if sways:
+		position.x = 60.0 * (Engine.get_process_frames() % 2)
+		return
 	var goes := over < 2 and is_instance_valid(of) and of.is_visible_in_tree()
 	var to := (of.get_global_transform_interpolated() if not over and of.is_physics_interpolated() else of.global_transform) * at if goes else global_position # where the player sees the arrow (notes/glide.md), and at last where the arrow is stuck
 	if over == 1:
@@ -161,10 +165,12 @@ func swings(to: Vector3, delta: float) -> bool:
 func ends() -> void:
 	over = maxi(over, 1)
 
-# Drawn once behind the loading screen.
+# Drawn once behind the loading screen. The sample has to move: a ribbon that stands still has no mesh, and then four shaders were made when the player took the scythe.
 static func sample() -> Trail3D:
 	var t := new()
 	t.top_level = false
-	t.set_process(false)
+	t.sways = true
+	t.process_mode = PROCESS_MODE_ALWAYS
+	t.emitting = true
 	t.show()
 	return t

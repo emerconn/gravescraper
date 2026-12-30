@@ -22,4 +22,5 @@ The user picked the ribbons from what Godot 4.8 offers (issue 86). The most impo
 - **A ribbon is freed only when the thing is gone, or stuck,** never because the thing is out of sight: a friend whose line is quiet for 3 seconds is hidden, and the friend's drone too. The freed ribbon stopped `fly` in `mate.gd` with an error in every frame.
 - **The ribbon turns with the way the ribbon goes** (`_process`): the engine makes a ribbon thin that goes where the node's top is, and a drone straight above had a thread behind.
 - **A ribbon that stands still costs nothing,** a moving one a mesh of 31 kB each frame, however short the ribbon is (0.002 ms of the main thread, 0.06 ms to make a new one, measured in Docker). So nothing that comes by the dozen gets a ribbon: bullets keep the `tracer`.
+- **The sample behind the loading screen has to move** (`sways`): a ribbon that stands still has no mesh, so four shaders were made in the middle of the game when the player took the scythe (2026-12-30).
 - **Blocks vanish whole.** In the first version each block shrank, and the ribbon looked like a net.
