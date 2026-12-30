@@ -159,9 +159,7 @@ func build() -> void:
 	antenna = Antenna.new(self)
 	pieces[HEAD].mesh.add_child(antenna)
 	pieces[ANTENNA] = {gone = true, left = 0.0, node = antenna, mesh = antenna.look, size = Antenna.BOX, dims = Vector3i.ONE} # gone for all who look for flesh
-	neck = MeshInstance3D.new()
-	neck.mesh = Giants.titan("upper0").mesh
-	neck.material_override = skin
+	neck = Arena.shown(Giants.titan("upper0").mesh, skin)
 	body.add_child(neck)
 	for s: Array in [[CHEST, Vector3(1.55, 1.3, 0.95), Vector3.ZERO], [HEAD, Vector3(1.0, 1.25, 1.05), Vector3(0, -0.15, 0)], [PALM, Vector3(1.0, 0.7, 1.6), Vector3(0, -0.15, -0.38)], [PALM + 1, Vector3(1.0, 0.7, 1.6), Vector3(0, -0.15, -0.38)],
 			[FORE, Vector3(0.45, 0.45, 1.3), Vector3(0, 0, -0.65)], [FORE + 1, Vector3(0.45, 0.45, 1.3), Vector3(0, 0, -0.65)], [UPPER, Vector3(0.48, 0.48, 1.2), Vector3(0, 0, -0.6)], [UPPER + 1, Vector3(0.48, 0.48, 1.2), Vector3(0, 0, -0.6)]]:
@@ -181,10 +179,7 @@ func piece(i: int, name: String, offset: Vector3) -> void:
 	var made: Dictionary = Giants.titan(name).duplicate()
 	var joint := Node3D.new()
 	body.add_child(joint)
-	var m := MeshInstance3D.new()
-	m.mesh = made.mesh
-	m.material_override = skin
-	m.position = offset
+	var m := Arena.shown(made.mesh, skin, offset)
 	joint.add_child(m)
 	made.merge({node = joint, mesh = m, home = body, at = Vector3.ZERO, hinge = Vector3.ZERO, mass = 10.0, bend = 0.5}, true)
 	pieces[i] = made
@@ -1327,9 +1322,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 					e.stagger(way, 9)
 		"shades":
 			drop_shade()
-			shade = MeshInstance3D.new()
-			shade.mesh = Arena.box_mesh(Vector3(1, 0.02, 1))
-			shade.material_override = arena.pit
+			shade = Arena.shown(Arena.box_mesh(Vector3(1, 0.02, 1)), arena.pit)
 			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			shade.position = at + Vector3.UP * 0.04
 			shade.rotation.y = atan2(perch[1].x, perch[1].z)

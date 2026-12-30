@@ -683,9 +683,7 @@ func wade(speed: Vector3) -> void:
 static func samples() -> Array[Node3D]:
 	var all: Array[Node3D] = [Warhead.model(), Axe.model(), Axe.model(3)]
 	for made: Dictionary in [Belts.harness(), Belts.crate()]:
-		var m := MeshInstance3D.new()
-		m.mesh = made.mesh
-		m.material_override = Arena.coat
+		var m := Arena.shown(made.mesh, Arena.coat)
 		all.append(m)
 	for name: String in Belts.trimmings():
 		all.append(Belts.trimming(name))
@@ -698,8 +696,6 @@ static func samples() -> Array[Node3D]:
 	all.append(Bodies.prop("hoops", Gear.hoops()))
 	for part: String in Bodies.PARTS:
 		for guise in Bodies.GUISES:
-			var m := MeshInstance3D.new()
-			m.mesh = Bodies.model("walker", Bodies.LOOKS + Bodies.GUISES.find(guise), part).mesh
-			m.material_override = Arena.flesh
+			var m := Arena.shown(Bodies.model("walker", Bodies.LOOKS + Bodies.GUISES.find(guise), part).mesh, Arena.flesh)
 			all.append(m)
 	return all

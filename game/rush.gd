@@ -905,9 +905,7 @@ func reach_up(stirs: Array) -> void:
 			if spots[k][0] == "edge":
 				hands.append({claw = hooked(look, n), at = at, way = way, aside = side_of * (n * 2 - 1.0), deep = randf_range(0.28, 0.4) if (n + k) % 2 else randf_range(0.08, 0.2), slams = false, left = -1.0, up = up_at, goes = breath + 0.5 + k * 0.29, there = false})
 				continue
-			var claw := MeshInstance3D.new()
-			claw.mesh = arena.Bodies.model("walker", look, "hand%d" % n).mesh
-			claw.material_override = Arena.flesh
+			var claw := Arena.shown(arena.Bodies.model("walker", look, "hand%d" % n).mesh, Arena.flesh)
 			claw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			claw.visible = false
 			var turn := randf() * TAU if way.y > 0.9 else atan2(-out.x, -out.z)

@@ -262,9 +262,7 @@ static func glass() -> MeshInstance3D:
 		for x: float in [-0.35, 0.35]:
 			parts.append_from(Arena.box_mesh(Vector3(0.34, 0.22, 0.24)), 0, Transform3D(Basis(), Vector3(x, 0, 0)))
 		panes = parts.commit()
-	var window := MeshInstance3D.new()
-	window.mesh = panes
-	window.material_override = Arena.glow(Color("ffe2a8"), 3.2)
+	var window := Arena.shown(panes, Arena.glow(Color("ffe2a8"), 3.2))
 	window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return window
 

@@ -432,9 +432,7 @@ func hang(at: Vector2i) -> void:
 	body.add_child(shape)
 	var both: Array[MeshInstance3D] = []
 	for side: float in [-1.0, 1.0]:
-		var leaf := MeshInstance3D.new()
-		leaf.mesh = leaf_of(look)
-		leaf.material_override = Arena.coat
+		var leaf := Arena.shown(leaf_of(look), Arena.coat)
 		leaf.position.x = side * DOOR.x / 2
 		leaf.scale.x = -side
 		node.add_child(leaf)
@@ -904,9 +902,7 @@ func as_left(all: Array) -> void:
 				d.leaves[i].visible = k > 0
 				d.leaves[i].rotation.y = d.angle * (i * 2 - 1)
 			for bit: Mesh in broken_leaves[look.name] if k == 0 else []: # half of the door still lies there
-				var m := MeshInstance3D.new()
-				m.mesh = bit
-				m.material_override = Arena.coat
+				var m := Arena.shown(bit, Arena.coat)
 				m.basis = Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, PI / 2)
 				m.position = Vector3(randf_range(-1, 1), bit.get_aabb().size.z / 2 + 0.02, randf_range(0.6, 1.8)) - m.basis * bit.get_aabb().get_center()
 				d.node.add_child(m)

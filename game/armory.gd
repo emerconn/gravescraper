@@ -315,9 +315,7 @@ static func meshes(all: Dictionary) -> Dictionary:
 	return made
 
 static func shown(mesh: Mesh) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.material_override = paint()
+	var m := Arena.shown(mesh, paint())
 	return m
 
 # The whole gun. Children named after the groups move; "right" and "left" are hands. gun and more: the meshes of the gun's groups and of what's

@@ -76,9 +76,7 @@ static func length(i: int, k: int) -> float:
 func add_part(on: Node3D, what: String) -> void:
 	for lit in 2:
 		if made[what][lit]:
-			var m := MeshInstance3D.new()
-			m.mesh = made[what][lit]
-			m.material_override = stone if not lit else Arena.glow(VEINS, 1.7)
+			var m := Arena.shown(made[what][lit], stone if not lit else Arena.glow(VEINS, 1.7))
 			if lit:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			on.add_child(m)

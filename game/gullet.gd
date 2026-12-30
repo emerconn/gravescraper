@@ -181,16 +181,12 @@ func builds() -> void:
 	arena.game.add_child(throat)
 	var skin: Arena.Paint = worm.body.skin
 	for k in 9:
-		var m := MeshInstance3D.new()
-		m.mesh = worm.Look.ring(0)
-		m.material_override = skin
+		var m := Arena.shown(worm.Look.ring(0), skin)
 		m.position.z = (k - 4) * 0.52
 		rings.append(m)
 		throat.add_child(m)
 	for k in 5: # the mouth grinds on at one end, and at the other end the throat gets narrower towards the stomach
-		var m := MeshInstance3D.new()
-		m.mesh = worm.Look.wheel(k) if k < 3 else worm.Look.ring(k - 2)
-		m.material_override = skin
+		var m := Arena.shown(worm.Look.wheel(k) if k < 3 else worm.Look.ring(k - 2), skin)
 		m.position.z = -2.05 + k * 0.2 if k < 3 else 1.75 + (k - 3) * 0.3
 		m.scale = Vector3.ONE * [1.0, 1.0, 1.0, 0.72, 0.46][k]
 		if k < 3:

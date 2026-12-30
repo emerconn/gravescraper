@@ -52,9 +52,7 @@ func _ready() -> void:
 	var joint := Node3D.new()
 	joint.position = Vector3(0, -0.2, 0.3)
 	pieces[10].node.add_child(joint)
-	var m := MeshInstance3D.new()
-	m.mesh = pieces[STONE].mesh
-	m.material_override = skin
+	var m := Arena.shown(pieces[STONE].mesh, skin)
 	joint.add_child(m)
 	pieces[STONE].merge({node = joint, mesh = m, home = pieces[10].node, at = joint.position, hinge = Vector3(0, 0.3, 0), mass = 30.0, bend = 0.1, on = 10}, true)
 	pieces[10].mesh.add_child(Bodies.prop("shackles", Giants.shackles()))

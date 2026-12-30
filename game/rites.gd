@@ -59,9 +59,7 @@ func _ready() -> void:
 	lamp.omni_range = 9
 	lamp.position.y = 2.2
 	for k in 3:
-		var skull := MeshInstance3D.new()
-		skull.mesh = Bodies.model("walker", k, "head").mesh
-		skull.material_override = Arena.flesh
+		var skull := Arena.shown(Bodies.model("walker", k, "head").mesh, Arena.flesh)
 		skull.scale = Vector3.ONE * 0.5
 		skull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skulls.append(skull)

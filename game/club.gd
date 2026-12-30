@@ -109,9 +109,7 @@ static func dress(on: Node3D, name: String, number: int) -> Node3D:
 			elif g.core[i]:
 				cells[i] = 1
 		made[key] = Gore.mesh_of(Gore.arrays(Gore.snapshot(model, cells)))
-	var m := MeshInstance3D.new()
-	m.mesh = made[key]
-	m.material_override = Arena.flesh
+	var m := Arena.shown(made[key], Arena.flesh)
 	on.add_child(m)
 	if name == "head":
 		for at: Vector3 in Bodies.model(kind, who % Bodies.LOOKS if guise < 0 else 0, "head").eyes.slice(0, 2 if worn < 2 else 1):
@@ -160,9 +158,7 @@ func falls(speed: Vector3) -> void:
 	for n in upper.get_children().slice(1):
 		m.add_child(n.duplicate())
 	if fore:
-		var f := MeshInstance3D.new()
-		f.mesh = fore.get_child(0).mesh
-		f.material_override = arena.gib_look()
+		var f := Arena.shown(fore.get_child(0).mesh, arena.gib_look())
 		f.transform = upper.global_transform.affine_inverse() * fore.global_transform
 		m.add_child(f)
 		fore.queue_free()

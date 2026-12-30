@@ -163,14 +163,10 @@ func _init() -> void:
 	for look in 2:
 		arms.append(copies(Giants.limb_mesh(false, look), ARMS / 2))
 	add_child(head)
-	var rim := MeshInstance3D.new()
-	rim.mesh = lips()
-	rim.material_override = skin
+	var rim := Arena.shown(lips(), skin)
 	head.add_child(rim)
 	for k in TEETH.size():
-		var m := MeshInstance3D.new()
-		m.mesh = wheel(k)
-		m.material_override = skin
+		var m := Arena.shown(wheel(k), skin)
 		m.position.z = TEETH[k][3]
 		wheels.append(m)
 		head.add_child(m)

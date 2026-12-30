@@ -145,10 +145,7 @@ static func whole() -> Array:
 	var root := Node3D.new()
 	var parts := []
 	for of: String in ["box", "lid", "mouth"]:
-		var m := MeshInstance3D.new()
-		m.mesh = mesh(of)
-		m.material_override = Arena.coat if of != "mouth" else abyss()
-		m.position = {box = Vector3.ZERO, lid = Vector3(0.56, RIM, 0), mouth = Vector3(0, RIM - 0.13, 0)}[of]
+		var m := Arena.shown(mesh(of), Arena.coat if of != "mouth" else abyss(), {box = Vector3.ZERO, lid = Vector3(0.56, RIM, 0), mouth = Vector3(0, RIM - 0.13, 0)}[of])
 		if of == "mouth":
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)
@@ -176,9 +173,7 @@ func _ready() -> void:
 	var all := whole()
 	coffin = all[0]
 	lid = all[1]
-	seam = MeshInstance3D.new()
-	seam.mesh = mesh("mouth")
-	seam.material_override = Arena.glow(Color("c080ff"), 3)
+	seam = Arena.shown(mesh("mouth"), Arena.glow(Color("c080ff"), 3))
 	seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	seam.position.y = RIM + 0.012
 	seam.scale = Vector3(1.09, 1, 1.03)
@@ -401,9 +396,7 @@ func sink(e: Node3D) -> void:
 	for piece: Variant in e.pieces:
 		if piece is not Dictionary or piece.has("gone") or not is_instance_valid(piece.mesh) or piece.mesh is not MeshInstance3D or not piece.mesh.is_inside_tree() or not piece.mesh.is_visible_in_tree():
 			continue
-		var m := MeshInstance3D.new()
-		m.mesh = piece.mesh.mesh
-		m.material_override = piece.mesh.material_override
+		var m := Arena.shown(piece.mesh.mesh, piece.mesh.material_override)
 		husk.add_child(m)
 		m.global_transform = piece.mesh.global_transform
 	var axis := (middle - husk.global_position).cross(Vector3.UP)

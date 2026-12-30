@@ -129,9 +129,7 @@ func scatter(speed: Vector3) -> void:
 	if swallowed:
 		all = ["belt", "skull", "mag", "belt", "crate", "bone", "mag", "belt", "helmet", "belt", "mag", "bone", "skull", "mag"]
 	for i in all.size():
-		var m := MeshInstance3D.new()
-		m.mesh = thing(all[i])
-		m.material_override = Arena.coat if all[i] == "crate" else null
+		var m := Arena.shown(thing(all[i]), Arena.coat if all[i] == "crate" else null)
 		var turned := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)
 		var from := Transform3D(turned, position + Vector3(rng.randfn(0, 0.25), 0.7 + i * 0.12, rng.randfn(0, 0.25)))
 		var b := body(m, from, speed * 0.5 + Vector3(rng.randfn(0, 1.3), rng.randf_range(0.5, 2.6), rng.randfn(0, 1.3)) * (1.15 if swallowed else 1.0))
@@ -247,9 +245,7 @@ func take() -> void:
 	for i in things.size():
 		var m: MeshInstance3D = things[i].get_child(1)
 		var at := m.global_transform
-		var belt_part := MeshInstance3D.new()
-		belt_part.mesh = m.mesh
-		belt_part.material_override = m.material_override
+		var belt_part := Arena.shown(m.mesh, m.material_override)
 		p.camera.add_child(belt_part)
 		belt_part.global_transform = at
 		things[i].queue_free()

@@ -311,3 +311,10 @@ static func box_shape(size: Vector3, at := Vector3.ZERO) -> CollisionShape3D:
 	shape.shape.size = size
 	shape.position = at
 	return shape
+
+static func shown(mesh: Mesh, mat: Material, at := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = at
+	return m

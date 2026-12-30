@@ -1091,9 +1091,7 @@ func breaks(e: Variant) -> void:
 	if e is Node3D and is_instance_valid(e) and e.pieces.size() >= 11 and not e.giant:
 		var into: Dictionary = e.pieces[1] if not e.pieces[1].has("gone") else e.pieces[0]
 		if not into.has("gone"):
-			var stays := MeshInstance3D.new()
-			stays.mesh = arm.lower.mesh.mesh
-			stays.material_override = Arena.flesh
+			var stays := Arena.shown(arm.lower.mesh.mesh, Arena.flesh)
 			stays.scale = Vector3.ONE * arm.size * way_of(arm).big / e.size * 0.8
 			into.mesh.add_child(stays)
 			stays.position = Vector3(0.05, 0.03, -into.size.z / 2 - 0.12)

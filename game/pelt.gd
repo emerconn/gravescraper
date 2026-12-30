@@ -195,9 +195,7 @@ func target_of(by: int) -> Vector3:
 func flies(by: int, kind: int, from: Vector3, speed: Vector3, load := false) -> void:
 	var on: Node3D
 	if kind == CAP:
-		on = MeshInstance3D.new()
-		on.mesh = lobby.plots[by].body.cap_mesh()
-		on.material_override = Arena.cloth
+		on = Arena.shown(lobby.plots[by].body.cap_mesh(), Arena.cloth)
 	else:
 		on = thing(kind)
 	on.position = from

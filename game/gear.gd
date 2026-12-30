@@ -169,9 +169,7 @@ func add(made: Dictionary, on: int, at: Vector3, turn: Vector3, more := {}) -> v
 	var joint := Node3D.new()
 	joint.position = at
 	e.pieces[on].node.add_child(joint)
-	var m := MeshInstance3D.new()
-	m.mesh = piece.mesh
-	m.material_override = e.skin
+	var m := Arena.shown(piece.mesh, e.skin)
 	m.rotation = turn
 	joint.add_child(m)
 	piece.merge({node = joint, mesh = m, home = e.pieces[on].node, at = at, on = on, hinge = Vector3.ZERO, mass = 5.0, bend = 0.1, gear = true}, true)

@@ -271,9 +271,7 @@ func how_tough() -> float:
 
 func add(bone: Dictionary, on: int) -> int:
 	var p := bone.duplicate()
-	var m := MeshInstance3D.new()
-	m.mesh = bone.get("shape")
-	m.material_override = skin
+	var m := Arena.shown(bone.get("shape"), skin)
 	body.add_child(m)
 	p.merge({mesh = m, node = m, home = body, at = Vector3.ZERO, on = on, mass = 5.0, bend = 0.5}, true)
 	if on < 0:

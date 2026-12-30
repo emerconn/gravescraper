@@ -68,9 +68,7 @@ func _ready() -> void:
 	carry = 3
 	hull.shape.radius = 0.6
 	linen = Giants.sack().duplicate()
-	sack = MeshInstance3D.new()
-	sack.mesh = linen.mesh
-	sack.material_override = skin
+	sack = Arena.shown(linen.mesh, skin)
 	linen.mesh = sack
 	pieces[1].mesh.add_child(sack)
 	for e in eyes: # out through the holes

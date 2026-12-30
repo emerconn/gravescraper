@@ -30,9 +30,7 @@ static func slice(e: Enemy, plane: Plane, way: Vector3) -> void:
 		var joint := Node3D.new()
 		e.body.add_child(joint)
 		joint.global_transform = torso.node.global_transform
-		var m := MeshInstance3D.new()
-		m.mesh = torso.mesh.mesh # both halves look whole until the meshes of the halves are ready
-		m.material_override = e.skin
+		var m := Arena.shown(torso.mesh.mesh, e.skin) # both halves look whole until the meshes of the halves are ready
 		joint.add_child(m)
 		m.global_transform = torso.mesh.global_transform
 		under.merge({mesh = m, node = joint, home = e.body}, true)

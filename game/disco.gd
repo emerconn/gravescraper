@@ -105,9 +105,7 @@ static func sample() -> Node3D:
 	make()
 	var all := Node3D.new()
 	for mesh: Mesh in [whole, rays]:
-		var m := MeshInstance3D.new()
-		m.mesh = mesh
-		m.material_override = silver if mesh == whole else thin(0)
+		var m := Arena.shown(mesh, silver if mesh == whole else thin(0))
 		all.add_child(m)
 	return all
 
@@ -259,15 +257,11 @@ func hang(cell: Vector2i) -> void:
 		lenses.append(lens)
 	Arena.batch(root, parts)
 	shell.get_or_add_panels(root, cell).append_array(parts) # and all of that comes down with the piece of ceiling
-	var ball := MeshInstance3D.new()
-	ball.mesh = whole
-	ball.material_override = silver.duplicate()
+	var ball := Arena.shown(whole, silver.duplicate())
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # what turns all the time throws no shadow (notes/light.md)
 	ball.position = at
 	root.add_child(ball)
-	var air := MeshInstance3D.new()
-	air.mesh = rays
-	air.material_override = thin(balls.size())
+	var air := Arena.shown(rays, thin(balls.size()))
 	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	air.custom_aabb = AABB(-Vector3.ONE * 5.6, Vector3.ONE * 11.2)
 	air.position = at

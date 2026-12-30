@@ -865,9 +865,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 
 # The floor gets dark where the boss is going to come down.
 func mark_landing(at: Vector3, takes: float) -> void:
-	landing = MeshInstance3D.new()
-	landing.mesh = Arena.box_mesh(Vector3(1, 0.02, 1))
-	landing.material_override = arena.pit
+	landing = Arena.shown(Arena.box_mesh(Vector3(1, 0.02, 1)), arena.pit)
 	landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	landing.position = at + Vector3.UP * 0.03
 	landing.scale = Vector3(0.8, 1, 0.8)

@@ -174,10 +174,7 @@ func piece(i: int, made: Dictionary) -> void:
 	made = made.duplicate()
 	var joint := Node3D.new()
 	body.add_child(joint)
-	var m := MeshInstance3D.new()
-	m.mesh = made.mesh
-	m.material_override = skin
-	m.position = Vector3.ONE * 0.0008 * i # no two knots in one plane, or both flicker
+	var m := Arena.shown(made.mesh, skin, Vector3.ONE * 0.0008 * i) # no two knots in one plane, or both flicker
 	joint.add_child(m)
 	made.merge({node = joint, mesh = m, home = body, at = Vector3.ZERO, hinge = Vector3.ZERO, mass = 10.0, bend = 0.5}, true)
 	pieces[i] = made
@@ -1278,9 +1275,7 @@ func drop_shade() -> void:
 # Where something is going to come: dark on the floor, and growing.
 func darken(where: Vector3, wide: float, long: float, turned: float, takes: float) -> void:
 	drop_shade()
-	shade = MeshInstance3D.new()
-	shade.mesh = Arena.box_mesh(Vector3(1, 0.02, 1))
-	shade.material_override = arena.pit
+	shade = Arena.shown(Arena.box_mesh(Vector3(1, 0.02, 1)), arena.pit)
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shade.position = where + Vector3.UP * 0.035
 	shade.rotation.y = turned

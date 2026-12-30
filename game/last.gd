@@ -529,9 +529,7 @@ func loses_boot(i: int) -> void:
 	if me.limbs.bare[i] or stub[i]:
 		return
 	var shin: MeshInstance3D = me.limbs.legs[i][2]
-	var boot := MeshInstance3D.new()
-	boot.mesh = shin.mesh
-	boot.material_override = Arena.coat
+	var boot := Arena.shown(shin.mesh, Arena.coat)
 	arena.game.add_child(boot)
 	boot.global_transform = shin.global_transform
 	arena.toss(boot, way * randf_range(2.0, 3.4) + Vector3.UP * 2.6 + way.cross(Vector3.UP) * randf_range(-1, 1), "empty_boot")
@@ -880,9 +878,7 @@ func keeps_hand(h: Hauler) -> void:
 	if stub[h.k]:
 		return
 	var i := 0 if h.e.armless(3) else 1
-	stub[h.k] = MeshInstance3D.new()
-	stub[h.k].mesh = Arena.Bodies.model(h.e.kind, h.e.look, "hand%d" % i).mesh
-	stub[h.k].material_override = Arena.flesh
+	stub[h.k] = Arena.shown(Arena.Bodies.model(h.e.kind, h.e.look, "hand%d" % i).mesh, Arena.flesh)
 	stub[h.k].scale = Vector3.ONE * h.e.size
 	me.limbs.add_child(stub[h.k])
 

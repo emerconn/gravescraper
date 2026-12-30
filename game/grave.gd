@@ -520,9 +520,7 @@ func close_lid(shut: bool, delta: float) -> void:
 			lid.add_child(Arena.mesh_box(Vector3(0.035, 0.3, 0.09), Arena.matte(Color(["4a3322", "3a2a1c", "553b26"][k % 3])), Vector3(0.0, -0.93 + k * 0.31, -0.02)))
 		lid_walker = Node3D.new()
 		var part: Dictionary = arena.Bodies.model("walker", 1, "head")
-		var face := MeshInstance3D.new()
-		face.mesh = part.mesh
-		face.material_override = dark.call(0.2)
+		var face := Arena.shown(part.mesh, dark.call(0.2))
 		lid_walker.add_child(face)
 		for side: float in [-1.0, 1.0]:
 			lid_walker.add_child(Arena.mesh_box(Vector3(0.075, 0.05, 0.03), dark.call(0.17), Vector3(side * 0.088, 0.06, -0.197)))

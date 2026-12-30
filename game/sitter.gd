@@ -71,9 +71,7 @@ func _ready() -> void:
 		mate.sign.hide()
 		limbs = mate.body
 		limbs.shade.head.mesh = mate.painted("head", 0, 6)
-		cap = MeshInstance3D.new()
-		cap.mesh = mate.painted("head", 7, 8)
-		cap.material_override = Arena.cloth
+		cap = Arena.shown(mate.painted("head", 7, 8), Arena.cloth)
 		limbs.shade.head.add_child(cap)
 	limbs.top_level = false
 	limbs.transform = Transform3D.IDENTITY

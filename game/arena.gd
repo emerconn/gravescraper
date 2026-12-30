@@ -1772,9 +1772,7 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 	var from := what.global_transform
 	var size := from.basis.get_scale()
 	b.add_child(box_shape((box.size * size).max(Vector3.ONE * 0.03)))
-	var m := MeshInstance3D.new()
-	m.mesh = what.mesh
-	m.material_override = what.material_override
+	var m := shown(what.mesh, what.material_override)
 	m.scale = size
 	m.position = -box.get_center() * size
 	for more in what.get_children(): # what's fitted to the part
@@ -1808,9 +1806,7 @@ func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> R
 		if extra is MeshInstance3D and extra.visible and (cells == null or Gore.around(piece, cells, extra.position)) and not Gore.is_cut(piece, extra.position):
 			m.add_child(extra.duplicate())
 	for other: Dictionary in with:
-		var o := MeshInstance3D.new()
-		o.mesh = other.mesh.mesh
-		o.material_override = gib_look(other.mesh.material_override)
+		var o := shown(other.mesh.mesh, gib_look(other.mesh.material_override))
 		o.transform = from.affine_inverse() * other.mesh.global_transform
 		if other.get("stale", 0):
 			Gore.dress(o, other, other.cells)

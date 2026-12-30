@@ -59,9 +59,7 @@ class Look extends Node3D:
 		ring.position = TIP
 		add_child(ring)
 		for k in 2:
-			var skull := MeshInstance3D.new()
-			skull.mesh = Bodies.model("walker", k, "head").mesh
-			skull.material_override = Arena.flesh
+			var skull := Arena.shown(Bodies.model("walker", k, "head").mesh, Arena.flesh)
 			skull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			skull.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * 0.3), Vector3(0.24, 0, 0)).rotated(Vector3.BACK, k * PI)
 			ring.add_child(skull)

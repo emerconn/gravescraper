@@ -98,9 +98,7 @@ func _ready() -> void:
 	City.Kaboom.Burnt.shape(0) # the pictures of all burnt shapes: 5 ms, and not in the middle of a KABOOM
 	Gore.deliver(20000) # what other threads have made by now
 	for part: String in Bodies.Giants.TITAN: # the giants' parts are big, so getting the parts to the graphics chip takes a moment
-		var m := MeshInstance3D.new()
-		m.mesh = Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh
-		m.material_override = Arena.flesh
+		var m := Arena.shown(Bodies.Giants.titan(part if part in ["chest", "head", "jaw", "palm", "finger", "tip", "hips"] else part + "0").mesh, Arena.flesh)
 		all.add_child(m)
 	for part: Dictionary in Bodies.Giants.choir() + range(2).map(func(k: int) -> Dictionary: return {mesh = Bodies.Giants.lit_head(k), own = true}):
 		for many: bool in [false, true]: # the part alone, and a crowd of the same part
@@ -162,9 +160,7 @@ func _ready() -> void:
 	leech.position = Vector3.ZERO
 	for part: String in Bodies.PARTS: # what's under a gargoyle's stone
 		for look in Bodies.LOOKS:
-			var under := MeshInstance3D.new()
-			under.mesh = Bodies.model("gargoyle_raw", look, part).mesh
-			under.material_override = Arena.flesh
+			var under := Arena.shown(Bodies.model("gargoyle_raw", look, part).mesh, Arena.flesh)
 			all.add_child(under)
 	for raw: bool in [false, true]:
 		for side: float in [-1.0, 1.0]:

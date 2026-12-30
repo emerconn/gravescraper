@@ -530,9 +530,7 @@ func breaks(e: Node3D) -> void:
 	splinters.fastest = 7
 	splinters.life = 0.9
 	if is_instance_valid(e) and e.pieces.size() >= 11 and not e.giant and not e.pieces[0].has("gone"):
-		var stays := MeshInstance3D.new()
-		stays.mesh = worn(LASTS - 1)
-		stays.material_override = Arena.coat
+		var stays := Arena.shown(worn(LASTS - 1), Arena.coat)
 		e.pieces[0].mesh.add_child(stays)
 		stays.position = Vector3(0.05, 0.02, -0.2)
 		stays.rotation = Vector3(0.4, 0.6, 1.2)

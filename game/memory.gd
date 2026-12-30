@@ -684,10 +684,7 @@ func lay_body(body: PackedByteArray, here: Vector3) -> Enemy:
 				half.erase(key)
 			var joint := Node3D.new()
 			e.body.add_child(joint)
-			var m := MeshInstance3D.new()
-			m.mesh = whole.mesh.mesh
-			m.material_override = e.skin
-			m.position = whole.mesh.position
+			var m := Arena.shown(whole.mesh.mesh, e.skin, whole.mesh.position)
 			joint.add_child(m)
 			half.merge({mesh = m, node = joint, home = e.body}, true)
 			e.pieces.append(half)
