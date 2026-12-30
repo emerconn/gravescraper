@@ -28,6 +28,21 @@ Players only get the new version after three steps by hand, and no tool can take
 
 Do this right after the release, for all stores: only the same version plays together.
 
+## The pictures
+
+`node store/make.mjs epic` draws the pictures in this folder, in Epic's sizes (Storefront Media Guide, 2026-12-30).
+
+| Picture | Where in the portal | Needed? |
+|---|---|---|
+| `product_logo.png`, 960x540 | Epic Games Store, Store Settings, Product configuration, Product details | yes |
+| `offer_landscape.jpg`, 2560x1440 | Offers, the game, Images: general image, and the same as library image | yes |
+| `offer_portrait.jpg`, 1200x1600 | the same place | yes |
+| screenshots, 1920x1080, five or more, and a video at best | Pages, Product home, Media carousel | one at least |
+| `social.jpg`, 1200x1200 | Pages, Product home, Social preview | no |
+
+- **Offer pictures have to suit children of 7 to 10**, because everybody sees the pictures in the store: no blood, and only the picture and the name of the game. So the zombies there wear dark cloth instead of wounds, and the name has no blood.
+- **Everything on the page of the game has to suit children from 12 on** ("Teen"): text, screenshots, video. The screenshots for itch.io are far too bloody for that.
+
 ## The questions about the product
 
 | Question | Answer (2026-12-30) |

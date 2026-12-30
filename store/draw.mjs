@@ -125,7 +125,8 @@ const thicker = (shapes, r) => shapes.concat(shapes.flatMap(s => s.flatMap(([a, 
 
 let cuts;
 // The name of the game, this wide, on nothing. lines: how the name is broken. Bone, hacked with a knife (letters.gd), blood from the top down in blocks as on the icon, red and ink behind.
-export function logo(wide, lines = ['GRAVE', 'SCRaPeR'], glow = 1) {
+// blood: false leaves the blood out, for stores that show the name to children.
+export function logo(wide, lines = ['GRAVE', 'SCRaPeR'], glow = 1, blood = true) {
 	cuts ??= JSON.parse(spawnSync('docker', ['run', '--rm', '-v', `${join(import.meta.dirname, '..')}:/from:ro`, '--entrypoint', 'sh', 'godot-arm', '-c', 'mkdir /tmp/g && cp -r /from/game /from/project.godot /tmp/g && cp /from/store/letters.gd /tmp/g && cd /tmp/g && godot --headless --script letters.gd'], {encoding: 'utf8'}).stdout.match(/LETTERS (.*)/)[1]);
 	const rim = wide * 0.055, inside = wide - rim * 2, all = [];
 	let top = rim * 0.9;
@@ -147,7 +148,7 @@ export function logo(wide, lines = ['GRAVE', 'SCRaPeR'], glow = 1) {
 	paint(covers(moved, wide, high), rgb(BLOOD).map(v => v * 0.8));
 	for (const {shapes, top, size} of all) paint(covers(shapes, wide, high), (x, y) => {
 		const i = Math.floor(x / block), j = Math.floor(y / block), runs = (0.1 + 0.36 * rnd(Math.floor(i / 2), Math.round(size), 5) ** 2.2) * size / block;
-		return j - Math.floor((top + size * 0.02) / block) < runs ? rgb('#c4150f').map(v => v * (0.72 + 0.4 * rnd(i, j, 3))) : rgb(BONE).map(v => v * (0.9 + 0.12 * rnd(i, j)));
+		return blood && j - Math.floor((top + size * 0.02) / block) < runs ? rgb('#c4150f').map(v => v * (0.72 + 0.4 * rnd(i, j, 3))) : rgb(BONE).map(v => v * (0.9 + 0.12 * rnd(i, j)));
 	});
 	return out;
 }

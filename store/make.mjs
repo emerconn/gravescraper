@@ -1,18 +1,26 @@
 // Draws every picture that the stores want, from the logo, the block city and the key pictures in shared/source: node store/make.mjs         all stores
 //                                                                                                              node store/make.mjs itch    only one
 // The list below is the whole truth: for a new store add a line for each picture, with the store's size. How the source pictures are taken: notes/stores.md.
-import {existsSync, mkdirSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {mkdirSync, rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {NIGHT, cut, darken, each, empty, fill, lay, logo, read, rgb, rnd, write} from './draw.mjs';
 
 const here = import.meta.dirname, source = {}, logos = {};
 const key = name => source[name] ??= read(join(here, 'shared/source', name + '.png'));
-const named = (wide, lines) => logos[wide + String(lines)] ??= logo(Math.round(wide), lines);
+const named = (wide, lines, blood = true) => logos[wide + String(lines) + blood] ??= logo(Math.round(wide), lines, 1, blood);
 const ONE = ['GRAVESCRaPeR'], TWO = ['GRAVE', 'SCRaPeR'];
 
-// A key picture with the name of the game over the picture. at and zoom: which part of the picture. where: the middle of the name, 0 to 1. big: how wide the name is, as a share of the picture.
-function capsule(wide, high, {of = 'crowd', at = [0.5, 0.5], zoom = 1, lines = TWO, where = [0.5, 0.74], big = 0.8, dark = 0.5}) {
-	const p = fill(key(of), wide, high, at, zoom), name = named(wide * big, lines), tall = name.h / high;
+// A key picture without blood: red becomes dark cloth. Lamps, eyes and wood have more green than blue and stay.
+const soft = v => Math.min(Math.max(v, 0), 1);
+const dry = name => source[name + ' dry'] ??= each({...key(name), d: key(name).d.slice()}, (x, y, c) => {
+	const [r, g, b] = c, much = Math.max(g, b) / (r + 0.001), grey = 0.25 * r + 0.6 * g + 0.15 * b;
+	const red = Math.max(soft((0.62 - much) / 0.2), soft((0.76 - much) / 0.08) * soft((0.2 - (g - b) / (r + 0.001)) / 0.08));
+	for (const [k, tint] of [0.95, 1, 1.12].entries()) c[k] += (grey * tint - c[k]) * red;
+});
+// A key picture with the name of the game over the picture. at and zoom: which part of the picture. where: the middle of the name, 0 to 1. big: how wide the name is, as a share of the picture. blood: false for stores that show the picture to children.
+function capsule(wide, high, {of = 'crowd', at = [0.5, 0.5], zoom = 1, lines = TWO, where = [0.5, 0.74], big = 0.8, dark = 0.5, blood = true}) {
+	const p = fill(blood ? key(of) : dry(of), wide, high, at, zoom), name = named(wide * big, lines, blood), tall = name.h / high;
 	each(p, (x, y, c) => { for (let k = 0; k < 3; k++) c[k] = Math.min(c[k] * 1.12, 1); });
 	darken(p, (x, y) => Math.min(dark * Math.exp(-((Math.max(Math.abs(y - where[1]) - tall * 0.3, 0) / 0.12) ** 2)) + 0.5 * Math.max(Math.abs(x - 0.5) * 2 - 0.65, 0), 1));
 	return lay(p, name, Math.round(wide * where[0] - name.w / 2), Math.round(high * where[1] - name.h / 2));
@@ -50,6 +58,14 @@ const stores = {
 		},
 		'background.png': () => fades(city(1920, 1200, {block: 12, low: 0.74, bright: 0.72}), 0.62, 0.95),
 	},
+	// From Epic's Storefront Media Guide and Content Requirements (2026-12-30): the offer pictures have to suit children of 7 to 10, all others 12 and up. Only the picture and the
+	// name of the game may stand on an offer picture, the name in the middle.
+	epic: {
+		'product_logo.png': () => { const p = empty(960, 540), name = named(836, TWO, false); return lay(p, name, Math.round((960 - name.w) / 2), Math.round((540 - name.h) / 2)); },
+		'offer_landscape.jpg': () => capsule(2560, 1440, {where: [0.5, 0.68], big: 0.5, at: [0.5, 0.35], zoom: 1.06, blood: false}),
+		'offer_portrait.jpg': () => capsule(1200, 1600, {where: [0.5, 0.72], big: 0.86, at: [0.42, 0.5], zoom: 1.08, blood: false}),
+		'social.jpg': () => capsule(1200, 1200, {where: [0.5, 0.73], big: 0.84, at: [0.42, 0.5], zoom: 1.08, blood: false}),
+	},
 	// Ready for later, from Valve's page of 2026-12-27 (partner.steamgames.com/doc/store/assets/standard): only the name of the game may stand on a capsule, no blood on a capsule (PG-13).
 	steam: {
 		'header_capsule.png': () => capsule(920, 430, {where: [0.5, 0.67], big: 0.48, at: [0.22, 0.8], zoom: 1.2}),
@@ -69,7 +85,12 @@ for (const [store, all] of Object.entries(stores)) {
 	mkdirSync(join(here, store), {recursive: true});
 	for (const [name, draw] of Object.entries(all)) {
 		const p = draw(), seen = p.d.some((v, i) => i % 4 === 3 && v < 0.999);
-		write(join(here, store, name), p, !seen);
+		const file = join(here, store, name);
+		write(file.replace(/jpg$/, 'png'), p, !seen);
+		if (/jpg$/.test(file)) { // with the Mac's own program
+			spawnSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '92', file.replace(/jpg$/, 'png'), '--out', file]);
+			rmSync(file.replace(/jpg$/, 'png'));
+		}
 		console.log(`${store}/${name}  ${p.w}x${p.h}`);
 	}
 }
