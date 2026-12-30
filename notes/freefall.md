@@ -35,7 +35,7 @@ Idea 6 of issue #84. Cracks run across the floor in the middle of a fight, the f
 - **The fire far below shines through the cracks** (`embers`) from the drop until the floor breaks, and lights the enemies from underneath.
 - **When the floor breaks and `holds_up` says no**, the black cracks stay and the floor holds, and the moment comes with a later tide.
 - **The other floor and the walls of the tower are made ready early** (`prepare` from the first tide on, `builds` one wall a step while the floor cracks), so the breaking costs less. Enemies begin to fall two each step (`keeps_all`), and are thrown down in the crater one after the other (`hurl`).
-- **Two steps are still late:** the step in which the floor breaks takes some 14 ms and the step of the landing some 17 ms, without drawing (18 and 26 before the enemies took turns; measured in the debug engine). What is left is the change to the other floor (`come_to`) and `roomiest`.
+- **Two steps are still late:** the step in which the floor breaks takes some 5 ms in the finished app (8 before the search for the most open place counted cleverly, 14 in the debug engine) and the step of the landing some 17 ms, without drawing (18 and 26 before the enemies took turns; measured in the debug engine). What is left is the change to the other floor (`come_to`) and `roomiest`.
 
 ## In the air
 

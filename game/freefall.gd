@@ -464,13 +464,21 @@ func roomiest() -> Vector3:
 	var best := Vector2i.ZERO
 	var most := -INF
 	var foot: Vector3 = arena.stairs_foot()
+	var map: Dictionary = arena.map
+	var box: Rect2i = arena.area.grow(4)
+	var wide := box.size.x
+	var sums := PackedInt32Array() # free cells above and to the left of each cell, so that a square of cells is four numbers and not 49
+	sums.resize(box.get_area())
+	for y in range(1, box.size.y):
+		var row := 0
+		for x in range(1, wide):
+			row += int(map.get(box.position + Vector2i(x, y), " ") == ".")
+			sums[y * wide + x] = sums[(y - 1) * wide + x] + row
 	for c: Vector2i in arena.map:
 		if arena.map[c] != "." or arena.grid.is_point_solid(c) or arena.Floors.kept_clear(c, arena.wave):
 			continue
-		var free := 0
-		for x in range(-3, 4):
-			for y in range(-3, 4):
-				free += int(arena.map.get(c + Vector2i(x, y), " ") == ".")
+		var k := (c.y - box.position.y + 3) * wide + c.x - box.position.x + 3
+		var free := sums[k] - sums[k - 7] - sums[k - 7 * wide] + sums[k - 7 * wide - 7]
 		var here: Vector3 = arena.cell_center(c.x, c.y)
 		var much := free - (12.0 if ((here - foot) * FLAT).length() < 9 else 0.0) - 0.05 * ((here - middle) * FLAT).length()
 		if much > most:
