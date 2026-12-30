@@ -165,7 +165,7 @@ func note(at: String) -> void:
 	tags.sort()
 	f.store_string(var_to_str({wave = a.wave, tower = a.tower_seed, tags = tags, health = tags.map(func(t: int) -> int: return c.roll[t].health), whose = tags.map(func(t: int) -> int: return c.roll[t].whose),
 		kinds = tags.map(func(t: int) -> String: return c.roll[t].kind), gone = tags.map(func(t: int) -> int: return c.gone_of(c.roll[t])), flies = tags.map(func(t: int) -> bool: return not c.roll[t].parts.is_empty() or c.roll[t].flags & c.LIMP != 0), places = tags.map(func(t: int) -> Vector3: return chest_of(c.roll[t])),
-		picked = a.Floors.picked, next = a.next != null, mates = c.mates.size(), left = a.to_spawn, over = a.over}))
+		picked = a.Floors.picked, next = a.next != null, mates = c.mates.size(), left = -1 if a.goal else a.to_spawn, over = a.over}))
 	f.close()
 
 func noted(by: int, at: String) -> Dictionary:
@@ -1431,8 +1431,7 @@ func hoisted() -> void:
 	a.player.position = mid + mine.way.cross(Vector3.UP) * (who * 4 - 2)
 	if who == 0:
 		for n in 10:
-			var e := put(["walker", "runner"][n % 2], mid + mine.way * (6 + n / 5 * 2) + mine.way.cross(Vector3.UP) * (n % 5 * 2 - 4), n % 2)
-			e.speed = 0.0
+			var e := put(["walker", "runner"][n % 2], mid + mine.way * (6 + n / 5 * 2) + mine.way.cross(Vector3.UP) * (n % 5 * 2 - 4), n % 2, 0.0)
 	await wait(4)
 	await all_at("the floor leans")
 	var cash: int = a.cash
@@ -1538,8 +1537,7 @@ func crushed2() -> void:
 			await wait(0.5)],
 		["the slab lies there", under_slab(), func() -> void:
 			a.slab.cheat(0)
-			var e = put("walker", Vector3(a.slab.well.get_center().x, a.floor_y(a.wave), a.slab.well.get_center().y + 2), 0)
-			e.speed = 0.0
+			var e = put("walker", Vector3(a.slab.well.get_center().x, a.floor_y(a.wave), a.slab.well.get_center().y + 2), 0, 0.0)
 			a.slab.cheat(3)
 			await until(func() -> bool: return a.slab.is_down(), 8)
 			await wait(2)]])
@@ -1558,7 +1556,7 @@ func crushed3() -> void:
 		["the slab falls", under_slab(), func() -> void:
 			a.slab.cheat(0)
 			for i in 3:
-				put("walker", Vector3(a.slab.well.get_center().x + 6, a.floor_y(a.wave), a.slab.well.get_center().y - 2 + i * 2), 0).speed = 0.0
+				put("walker", Vector3(a.slab.well.get_center().x + 6, a.floor_y(a.wave), a.slab.well.get_center().y - 2 + i * 2), 0, 0.0)
 			a.player.position = a.slab.safe_place()
 			a.slab.cheat(3)
 			var waits := func() -> void:
@@ -1582,7 +1580,7 @@ func crushed4() -> void:
 	var free: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "." and not a.slab.in_light(a.cell_center(c.x, c.y), 2.0) and a.slab.in_light(a.cell_center(c.x, c.y), 9.0))
 	if who == 0:
 		for k in 4:
-			put("walker", a.cell_center(free[k * 5].x, free[k * 5].y) + Vector3.UP * a.floor_y(n), k % 2).speed = 0.0
+			put("walker", a.cell_center(free[k * 5].x, free[k * 5].y) + Vector3.UP * a.floor_y(n), k % 2, 0.0)
 	await wait(1.0)
 	await all_at("the slab hangs")
 	a.player.god = true
@@ -1622,7 +1620,7 @@ func crushed5() -> void:
 	a.player.god = false
 	a.player.health = 100
 	if who == 0:
-		put("walker", light_there() + Vector3(0, -1.2, 2), 0).speed = 0.0
+		put("walker", light_there() + Vector3(0, -1.2, 2), 0, 0.0)
 		a.slab.cheat(3)
 	check(await until(func() -> bool: return a.player.down or a.over, 9), "the slab crushes both")
 	check(await until(func() -> bool: return a.over or a.wave < n and a.player.last.how == "", 60), "and the climb is over, or goes on one floor further down (floor %d, over %s, last %s)" % [a.wave, a.over, a.player.last.how])
@@ -1719,12 +1717,14 @@ func fight() -> void:
 func chest_of(e) -> Vector3:
 	return e.pieces[0].node.global_position if e.pieces.size() > 10 else e.position
 
-func put(kind: String, at: Vector3, player_id: int) -> Node3D:
+func put(kind: String, at: Vector3, player_id: int, speed := -1.0) -> Node3D:
 	var e = a.make_enemy(kind)
 	e.position = at
 	a.game.add_child(e)
 	e.rising = 0.0
 	e.position = at
+	if speed >= 0.0: # before the friend hears of the enemy, or the enemy walks on the friend's machine
+		e.speed = speed
 	a.coop.born(e, player_id, a.to_spawn)
 	return e
 
@@ -1736,8 +1736,7 @@ func runs_into_one() -> void:
 	from.sort_custom(func(b: Vector2i, c: Vector2i) -> bool: return b.x < c.x)
 	var c: Vector2i = from[0] if who == 0 else from[-1]
 	await all_at("one in each way")
-	var one := put("walker", a.cell_center(c.x, c.y - 2) + Vector3.UP * a.floor_y(a.wave), 1 - who)
-	one.speed = 0.0
+	var one := put("walker", a.cell_center(c.x, c.y - 2) + Vector3.UP * a.floor_y(a.wave), 1 - who, 0.0)
 	await wait(0.2)
 	p.god = false # or the player would never be out of breath
 	p.velocity = Vector3.ZERO
@@ -2554,8 +2553,7 @@ func shows() -> void:
 	var crate_at: Vector3 = a.cell_center(stood.x, stood.y)
 	await all_at("a crate")
 	if who == 0:
-		var puller = put("brute", crate_at + Vector3(8, 0, 0), 0)
-		puller.speed = 0.0
+		var puller = put("brute", crate_at + Vector3(8, 0, 0), 0, 0.0)
 		await wait(0.4)
 		var line = a.ropes.strings([puller, 0], {collider = a.level, normal = Vector3.RIGHT, position = crate_at + Vector3(1, 0.7, 0)}, 0.0)
 		line.ends[1].crate = stood
@@ -2732,8 +2730,7 @@ func grip() -> void:
 	for round in 3:
 		var e = null
 		if who == 0: # a zombie belongs to the player that the zombie is after, but a player may still grab a friend's zombie
-			e = put("walker", p.position + Vector3(0, 0, -1.4), round % 2)
-			e.speed = 0
+			e = put("walker", p.position + Vector3(0, 0, -1.4), round % 2, 0.0)
 			e.health = 100000
 			e.max_health = 100000
 		check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's one zombie")
@@ -2822,8 +2819,7 @@ func grip() -> void:
 	# A brute's arm, that ONE shoots off and nails on
 	var lying := func() -> Array: return get_nodes_in_group("arms").filter(func(b: Node) -> bool: return b.get_meta("arm").kind == "brute" and not b.is_queued_for_deletion())
 	if who == 0:
-		var big = put("brute", p.position + Vector3(0, 0, -7.0), 0)
-		big.speed = 0
+		var big = put("brute", p.position + Vector3(0, 0, -7.0), 0, 0.0)
 	check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's a brute")
 	await all_at("a brute")
 	if who == 0:
@@ -2872,8 +2868,7 @@ func grip() -> void:
 			b.queue_free()
 		await all_at("nobody %d" % round)
 		if who == 0:
-			var e = put("runner", p.position + Vector3(0, 0, -7.0), 0)
-			e.speed = 0
+			var e = put("runner", p.position + Vector3(0, 0, -7.0), 0, 0.0)
 			e.health = 5000
 			e.max_health = 5000
 		await until(func() -> bool: return a.coop.roll.size() == 1, 5)
@@ -3293,8 +3288,7 @@ func over() -> void:
 	for k in 5: # whose zombie, and who sends the zombie over: 0 the same player, 1 a friend's push, 2 a friend's shot, 3 nobody, 4 the zombie is on the arm of ONE and TWO shoots the zombie off the arm
 		var whose := k % 2
 		if who == 0:
-			var e = put("walker", rims[k + 1], whose)
-			e.speed = 0
+			var e = put("walker", rims[k + 1], whose, 0.0)
 		await until(func() -> bool: return a.coop.roll.size() == 1, 5)
 		var e = a.coop.roll.values()[0]
 		e.speed = 0
@@ -3621,8 +3615,7 @@ func join() -> void:
 	await same("after a fight")
 	if who == 1: # the line breaks
 		a.coop.net.line.close()
-		await until(func() -> bool: return a.coop.net.lost >= 0, 5)
-		check(true, "the line broke")
+		check(await until(func() -> bool: return a.coop.net.lost >= 0, 5), "the line broke")
 		await wait(0.1)
 		check(paused, "and nothing moves until the line is back")
 		check(await until(func() -> bool: return a.coop.net.lost < 0 and not a.coop.waiting and not paused, 5), "the line comes back without help")
@@ -4027,8 +4020,7 @@ func tides() -> void:
 	await all_at("there")
 	for k in 2: # one zombie for each player
 		if who == 0:
-			var e = put("walker", p.position + Vector3(4, 0, 2 - k * 3), k)
-			e.speed = 0
+			var e = put("walker", p.position + Vector3(4, 0, 2 - k * 3), k, 0.0)
 	await wait(0.5)
 	if who == 0:
 		a.rare.clear()
@@ -4111,7 +4103,7 @@ func unfound() -> void:
 	var under: Vector3 = Vector3(18, ground - 2.6, 18)
 	if who == 0:
 		a.rush.mood = "end"
-		put("walker", under, 1).speed = 0
+		put("walker", under, 1, 0.0)
 	check(await until(func() -> bool: return c.roll.size() == 1 and c.roll.values()[0].whose == 1, 5), "one enemy is left, and that enemy hunts TWO")
 	var e = c.roll.values()[0]
 	var stays := func() -> void: # the machine that moves the enemy moves the enemy back there
@@ -4387,8 +4379,7 @@ func lifts() -> void:
 				for far: float in [6.5, 9.0]:
 					p.position = at + Vector3(0, 0.02, 6 - far)
 					for high: float in [1.55, 1.15, 0.75]:
-						var e: Node3D = put("walker", p.position + Vector3(0.05, 0, 3.4), 0)
-						e.speed = 0.0
+						var e: Node3D = put("walker", p.position + Vector3(0.05, 0, 3.4), 0, 0.0)
 						e.attack = 999.0
 						await look.call(e.position + Vector3.UP * high)
 						p.weapon().ammo = 4
@@ -4647,7 +4638,7 @@ func amid() -> void:
 			a.debt.owe(8)
 			a.debt.forecast()
 			a.to_spawn = 0
-			put("walker", a.player.position + Vector3(0, 0, 4), 0).speed = 0
+			put("walker", a.player.position + Vector3(0, 0, 4), 0, 0.0)
 			a.timer = 0.0
 			a.debt.left = 0
 			check(await until(func() -> bool: return a.debt.phase == "hush", 6), "the zombies are on the way")],
@@ -4926,6 +4917,9 @@ func friends_join(scenes: Array) -> void:
 			check(who == 0 or a.worm.way != null, "TWO sees the worm on the way ('%s', %.1f of %.1f m)" % [a.worm.mood, a.worm.s, a.worm.ends])
 			check(await until(func() -> bool: return a.worm.mood == "", 26), "until the worm is gone")
 			await wait(1.5)
+		check(await until(func() -> bool: return a.level.has_meta("dressed") or s[1] == 0, 12), "%s: the floor is dressed" % name)
+		if name == "a won bell": # the friend's bell begins to swing later
+			await until(func() -> bool: return a.rush.bell.left <= 0, 12)
 		await all_at("in " + name)
 		await wait(0.2)
 		var sees := {}
@@ -5201,7 +5195,8 @@ func all_go_to(n: int) -> void:
 	if who == 0:
 		a.go_to_floor(n)
 	check(await until(func() -> bool: return a.wave == n and a.level.has_meta("dressed"), 20), "everybody is on floor %d" % n)
-	a.to_spawn = 30
+	if not a.goal: # on a floor with a job the leader's game alone decides how many come (goals.gd), and tells nobody
+		a.to_spawn = 30
 	await all_at("floor %d" % n)
 
 # So many seconds of breaking and changing, a deed ten times a second. up: on the next floor, from the stairs.
@@ -5340,13 +5335,12 @@ func rides() -> void:
 	await wait(1.0)
 	await all_at("ready to ride")
 	if who == 0:
-		var b: Node3D = put("brute", at + Vector3(0, 0, -1.6), 1)
+		var b: Node3D = put("brute", at + Vector3(0, 0, -1.6), 1, 0.0)
 		b.health = 5000
 		b.max_health = 5000
-		b.speed = 0.0
 		b.attack = 999.0
 		for k in 4:
-			put("walker", at + Vector3((k % 2) * 0.8 - 0.4, 0, -8.0 - k), 0).speed = 0.0
+			put("walker", at + Vector3((k % 2) * 0.8 - 0.4, 0, -8.0 - k), 0, 0.0)
 	check(await until(func() -> bool: return a.coop.roll.size() == 5, 6), "everybody knows the enemies")
 	var brute: Node3D = of_kind("brute")[0]
 	await all_at("the brute is there")
@@ -5363,7 +5357,7 @@ func rides() -> void:
 		check(await until(func() -> bool: return brute.velocity.length() > 0 or brute.position.distance_to(at) > 5, 6), "sees the brute run")
 		var far := 0.0
 		for i in 40:
-			await physics_frame
+			await create_timer(0.0).timeout # after `run` in mate.gd has put the friend there, as the screen shows both
 			if brute.ridden >= 0:
 				far = maxf(far, ((mate.parts[-1].global_position - brute.position) * Vector3(1, 0, 1)).length())
 		check(far < 1.3, "with the friend always on the back (%.2f m at most)" % far)

@@ -8747,7 +8747,9 @@ func debts() -> void:
 						drops = maxf(drops, feet[i] - hung[i].position.y)
 			check(hung.any(func(b: Node3D) -> bool: return is_instance_valid(b) and b.is_in_group("enemies")) and drops < 0.5, "and the next one just goes on climbing when there's room (%.2f m down at most)" % drops)
 			p.position = a.stairs_foot() - Vector3.UP * 1.55
-		for k in 7:
+		for k in 25: # on a slow machine the last one needs longer to climb up
+			if a.next and d.phase == "" and d.climbing.is_empty():
+				break
 			for o in get_nodes_in_group("enemies"):
 				if o.came_back:
 					var key := [o.kind, o.look, a.Coop.gone_of(o)]

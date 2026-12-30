@@ -925,7 +925,6 @@ func which_target(a, p) -> void:
 	var bugs := get_nodes_in_group("enemies").filter(func(o: Node3D) -> bool: return o.kind == "leech")
 	check(bugs.size() == 1 and bugs[0].position.distance_to(p.position) > 2.5, "a host you kick away hatches over there")
 	# Or in the player's hand, once the host's chest is open
-	var gone_by := []
 	for quick: bool in [true, false]:
 		you(a, p)
 		p.bare = 99.0
