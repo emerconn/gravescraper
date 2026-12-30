@@ -205,6 +205,7 @@ const ALL := [
 	[0, "FRIENDS", "Throw a friend", "friend", 0, "Point the gravity gun at a friend, click, and click again. The friend flies where you look, boots first through a crowd."],
 ]
 
+const Settings := preload("res://game/settings.gd")
 const FILE := "user://trials.cfg" # the verdicts, for Claude Code to read (notes/trials.md)
 const MARKS := {good = Color("ffc84a"), bad = Color("e2452f"), skip = Color("6d8ea3")}
 
@@ -215,6 +216,7 @@ static var marks: ConfigFile
 static func all_marks() -> ConfigFile:
 	if not marks:
 		marks = ConfigFile.new()
+		Settings.mends(file)
 		marks.load(file) # missing before the first verdict
 	return marks
 
@@ -230,7 +232,7 @@ static func judge(i: int, verdict: String, words: String, version: String) -> vo
 	var about := {mark = verdict, words = words, issue = of[0], when = Time.get_datetime_string_from_system(false, true), version = version, commands = of[3], tower = tower(i)}
 	for key: String in about:
 		all_marks().set_value(of[2], key, about[key])
-	preload("res://game/settings.gd").saves(marks, file)
+	Settings.saves(marks, file)
 
 static func tower(i: int) -> int:
 	return ALL[i][4] if ALL[i][4] > 0 else 1

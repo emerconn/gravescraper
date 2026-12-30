@@ -178,12 +178,10 @@ func broken_files() -> void:
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
 
-# The game crashes while saving: what the disk holds at any moment of a save is what the next start finds, so another thread looks all the time. The diary is open for the whole
-# game, and has the right name from the start, also between two saves.
+# The game crashes while saving: what the disk holds at any moment of a save is what the next start finds, so another thread looks all the time.
 func never_half() -> void:
-	Settings.file.set_value("score", "best", 77)
 	Settings.file.set_value("learnt", "much", "x".repeat(200000)) # a long save, so that many looks fall into a save
-	Settings.write("zz", "end", 1)
+	Settings.write("score", "best", 77)
 	var all := FileAccess.get_file_as_string(Settings.path).length()
 	var looks := [0, 0, false]
 	var other := Thread.new()
@@ -196,13 +194,13 @@ func never_half() -> void:
 	looks[2] = true
 	other.wait_to_finish()
 	check(looks[0] > 50 and looks[1] == 0, "a crash while saving never leaves half a file (%d looks, %d times half a file or none)" % [looks[0], looks[1]])
-	var diary := FileAccess.open("user://open_all_the_time.jsonl", FileAccess.WRITE)
+	FileAccess.open(Settings.path + Settings.NEW, FileAccess.WRITE).store_string("[score]\n\nbest=5")
+	Settings.load_all()
+	check(Settings.read("score", "best", 0) >= 78, "half a second file from a crash counts for nothing (%d)" % Settings.read("score", "best", 0))
 	Settings.write("score", "best", 77)
-	diary.store_line("said")
-	diary.flush()
-	check(FileAccess.get_file_as_string("user://open_all_the_time.jsonl") == "said\n", "and a file that stays open has the right name all the while")
-	diary.close()
-	DirAccess.remove_absolute("user://open_all_the_time.jsonl")
+	DirAccess.rename_absolute(Settings.path, Settings.path + Settings.NEW)
+	Settings.load_all()
+	check(Settings.read("score", "best", 0) == 77 and FileAccess.file_exists(Settings.path) and not FileAccess.file_exists(Settings.path + Settings.NEW), "and after a crash on Windows between two names nothing is lost")
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
 

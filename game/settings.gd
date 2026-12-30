@@ -54,6 +54,7 @@ const TELLS := [{}, {"ffb040": "ffe14a", "5dc8ff": "3f9bff", "ff5a4a": "ff7a1c",
 const Mixer := preload("res://game/mixer.gd")
 
 const OLD := "godot/app_userdata/Gravescraper/settings.cfg" # where versions up to 0.3.0 kept the settings. A small g, or Linux finds nothing. Goes once the testers have a newer version
+const NEW := ".new" # behind the name of the second file (`saves`)
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
 static var now := {} # every setting right now
@@ -84,15 +85,20 @@ static func write(part: String, key: String, to: Variant) -> void:
 	file.set_value(part, key, to)
 	saves()
 
-# A crash in the middle of saving leaves the old file: the engine writes a second file, which gets the name once everything is in there. Only for this moment, because the diary
-# (diary.gd) keeps a file open for the whole game, and that file would have no name after a crash.
+# A crash in the middle of saving costs nothing: everything goes into a second file, and then the second file gets the name. The engine has a switch for that, too
+# (OS.set_use_file_access_save_and_swap), but on Windows a save then takes 4 ms and sometimes 50, in the middle of a fight, and a crash can still take the file.
 static func saves(of := file, at := path) -> void:
-	OS.set_use_file_access_save_and_swap(true)
-	of.save(at)
-	OS.set_use_file_access_save_and_swap(false)
+	if of.save(at + NEW) == OK:
+		DirAccess.rename_absolute(at + NEW, at)
+
+# Windows takes the old file away before the second file gets the name. After a crash in between only the second file is there, with everything inside.
+static func mends(at: String) -> void:
+	if not FileAccess.file_exists(at) and FileAccess.file_exists(at + NEW):
+		DirAccess.rename_absolute(at + NEW, at)
 
 static func load_all() -> void:
 	file.clear()
+	mends(path)
 	if not FileAccess.file_exists(path) and file.load(OS.get_data_dir().path_join(OLD)) == OK:
 		saves()
 	file.load(path) # missing on the first run, which leaves the start values
