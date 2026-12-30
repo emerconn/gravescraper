@@ -34,3 +34,4 @@ The user, 2026-12-29, about the first windows (twelve plain squares each): "just
 - **Glass stops nothing**: whatever flies through breaks the glass (`pierce`, `shock`, `break_saint`), the colours on the floor go out, and enemies may crawl through (`looks_through`, [holes](holes.md)). The player vaults through ([player](player.md)).
 - **Friends** hear of the glass as `shell` with `saint`, and the seventh list of `broken` has the broken windows.
 - **No shop stands before a window** (`add_shops` in `builder.gd`).
+- **The stone frame ends a little behind the edge of the opening** (`church_window` in `dressing.gd`): with both faces in one plane the edge flickers, and the suite `flush` finds that.

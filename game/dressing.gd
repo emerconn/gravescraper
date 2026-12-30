@@ -400,10 +400,10 @@ func church_window(face: Vector3, way: Vector3, turned: bool, kind: int) -> void
 	var there := func(x: float, y: float, out: float) -> Vector3: return face + way * out + Vector3.UP * (FOOT + y * BLOCK) + aside(x * BLOCK, turned)
 	add(flat(1.34, 0.1, 0.24, turned), there.call(0, -1.2, -0.03), paint("7a7269")) # a little over the wall below, or both tops flicker
 	for side: float in [-1, 1]:
-		add(flat((OUT - 16) * BLOCK, Stained.SPRINGS * BLOCK, 0.16, turned), there.call(side * (OUT + 16) / 2, Stained.SPRINGS / 2.0, -0.03), paint("6a635e"))
+		add(flat((OUT - 16.1) * BLOCK, Stained.SPRINGS * BLOCK, 0.16, turned), there.call(side * (OUT + 16.1) / 2, Stained.SPRINGS / 2.0, -0.03), paint("6a635e"))
 		for k in 7: # the arch, stone by stone, and the wall over the arch
 			var low: float = Stained.SPRINGS + k * (Stained.TALL - Stained.SPRINGS) / 7.0
-			var inner: float = Stained.half(low + 2.6) * 16 / 15 # the opening is a metre wide
+			var inner: float = Stained.half(low + 2.6) * 16 / 15 + 0.1 # the opening is a metre wide, and the frame stands back a little, or two faces lie in one plane and flicker
 			var rim := minf(inner + 4.4, OUT)
 			var high: float = (Stained.TALL - Stained.SPRINGS) / 7.0 * BLOCK
 			add(flat((rim - inner) * BLOCK, high, 0.18, turned), there.call(side * (inner + rim) / 2, low + 1.857, -0.02), paint(["7a7269", "726a62"][k % 2]))
