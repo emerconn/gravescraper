@@ -42,3 +42,8 @@ Three kinds that extend `enemy.gd` and have every body part. More kinds: [parasi
 
 - **Acid is slow enough to dodge** (`SPIT` in `orb.gd`). Now and then a spitter throws a lump of the spitter's own body instead (`THROWS`). A hit while the spitter gets ready spoils the shot (`spoil`).
 - **A dodged orb** (`missed`) is for the enemy behind the player ([dodge](dodge.md)). An orb from a spitter that a player holds by the throat is for the other enemies (`at_enemies`).
+
+## A new kind of enemy also needs
+
+- **A line in each table of this list:** `KINDS` in `enemy.gd` (health, speed, points) and the pitch of the voice there, `MAKES` and `RARE` in `arena.gd`, `BUILDS`, `SKINS`, `TURNS`, `SHIRTS` and `VARIES` in `bodies.gd`, the face in `faces.gd`, `TONES` in `innards.gd`, `BY` in `epitaph.gd`, `KG` in `crane.gd`, `LIVES` in `debt.gd`, `KINDS` in `haunt.gd` together with `tower.html`, `body_of` in `bulk.gd` and the outline in `shock.gd`. The voice belongs to Codex (`foley.gd`).
+- **Lists that ask who is a usual zombie** take `COMMON`, `ROBED` or `PEOPLE` in `enemy.gd`, never a list written out once more.
