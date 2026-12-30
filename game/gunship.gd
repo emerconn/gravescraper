@@ -12,6 +12,7 @@ const Beam := preload("res://game/beam.gd")
 const Fire := preload("res://game/fire.gd")
 const Dart := preload("res://game/dart.gd")
 const Quad := preload("res://game/quad.gd")
+const Trail := preload("res://game/trail.gd")
 const Flare := preload("res://game/flare.gd")
 const LASTS := 24.0 # seconds the Apache fights
 const WAITS := 25.0 # and hangs around when there's nobody to shoot. Neither runs while the stairs are open: nobody should have to hurry (the user)
@@ -345,9 +346,10 @@ func rockets(delta: float) -> void:
 			veer = 2.8
 		var r := Rocket.new()
 		r.arena = arena
-		r.mesh = made.rocket
+		r.add_child(rocket())
 		r.to = (goal.position if is_instance_valid(goal) else middle() + Vector3.UP * ground()) + Vector3(randfn(0, 0.9), 0.3, randfn(0, 0.9))
 		arena.game.add_child(r)
+		burns(r, arena)
 		r.position = look.global_transform * Vector3(1.7 * (1 if salvo % 2 else -1), -0.55, -1.2)
 		r.way = (-basis.z + Vector3.DOWN * 0.1).normalized()
 		velocity += basis.z * 0.5
@@ -441,18 +443,29 @@ func chopping(loud: float) -> void:
 	var speed := 1.0 + clampf(approaching * 0.004, -0.13, 0.12) - spin_out * 0.028
 	arena.sounds.engine(self, "rotor", speed, linear_to_db(clampf(loud, 0.05, 1)), at)
 
+# Fire behind a rocket, and smoke that is still there when the rocket has gone off. Also for a friend's rocket.
+static func burns(r: Node3D, in_arena: Node3D) -> void:
+	in_arena.game.add_child(Trail.behind(r, Vector3(0, 0, 0.6), "fire", {lasts = 0.16, wide = 0.7}))
+	in_arena.game.add_child(Trail.behind(r, Vector3(0, 0, 0.9), "smoke", {wide = 1.1}))
+
+static func rocket() -> Node3D:
+	if made.is_empty():
+		make()
+	var root := Node3D.new()
+	var m := MeshInstance3D.new()
+	m.mesh = made.rocket
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(m)
+	return root
+
 class Rocket extends Node3D:
 	var arena: Node3D
-	var mesh: Mesh
 	var way := Vector3.FORWARD
 	var to := Vector3.ZERO
 	var fast := 14.0
 	var since := 0.0
 	func _ready() -> void:
-		var m := MeshInstance3D.new()
-		m.mesh = mesh
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(m)
+		add_to_group("rockets") # friends hear about everything in here (`snap_drones` in mate.gd)
 	func _physics_process(delta: float) -> void:
 		since += delta
 		fast = minf(fast + 95 * delta, 62)

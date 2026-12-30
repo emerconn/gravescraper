@@ -62,12 +62,7 @@ void vertex() { // INSTANCE_CUSTOM: how hot the block is, which block, which par
 	bool inward = far < 0.0;
 	float grow = (inward ? 1.15 - age : mix(0.6, 1.12, 1.0 - (1.0 - age) * (1.0 - age))) * mix(0.72, 1.28, rnd(part + 11.0));
 	VERTEX *= mix(0.65, 1.35, rnd(id + 3.0)) * (1.0 - age * age * 0.75) * step(0.1, rnd(id + 40.0) + heat);
-	if (part > 299.5) { // the arc of a blade: each block shows as the blade goes by
-		float late = age - 0.17 - (part - 300.0) * 0.0043; // SLASH_TIMES in blows.gd, out of the time the arc lasts
-		VERTEX *= late < 0.0 ? 0.0 : max(1.0 - late * 2.0, 0.0) / (1.0 - age * age * 0.75);
-		heat -= late * 1.2;
-	}
-	if (part > 199.5 && part < 200.5) { // a picture: the picture leaves the barrel, grows, and burns apart block by block. far: which block of the picture this block is
+	if (part > 199.5) { // a picture: the picture leaves the barrel, grows, and burns apart block by block. far: which block of the picture this block is
 		vec2 cell = vec2(mod(far, 32.0), floor(far / 32.0)) - 12.0;
 		float gone = age * age * 1.1 + 0.02;
 		VERTEX *= step(gone, rnd(id + 60.0)) * (1.0 + age * 0.5);
@@ -119,42 +114,6 @@ static func at_end(barrel: Node3D, id: String, at: Vector3, big: float) -> Multi
 	f.position = at
 	barrel.add_child(f)
 	return f
-
-# A blade leaves an arc of light in the air: where the blade's edge goes, from one way the blade is held to the next.
-func sweeps(which: int, level: int, glow: Color, poses: Array, over: float) -> void:
-	var key := ["arc", which, level]
-	if key not in made:
-		made[key] = arc(poses, level, glow)
-	multimesh = made[key]
-	lasts = over
-	age = 0.0
-	set_instance_shader_parameter("shot", randf() * 40)
-	set_instance_shader_parameter("age", 0.0)
-	show()
-
-const ARC := [26, 4] # blocks along the arc, and across
-static func arc(poses: Array, level: int, glow: Color) -> MultiMesh:
-	var m := MultiMesh.new()
-	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.use_colors = true
-	m.use_custom_data = true
-	m.mesh = BoxMesh.new()
-	m.instance_count = ARC[0] * ARC[1]
-	for n: int in ARC[0]:
-		var u: float = n / (ARC[0] - 1.0)
-		var i := mini(int(u * (poses.size() - 1)), poses.size() - 2)
-		var pose: Transform3D = poses[i].interpolate_with(poses[i + 1], u * (poses.size() - 1) - i)
-		for k: int in ARC[1]:
-			var out: float = k / (ARC[1] - 1.0) # 1 at the tip
-			var at := pose * Vector3(lerpf(-0.12, -0.66, out), 0, lerpf(-0.95, -0.84, out * out))
-			var next: Transform3D = poses[i].interpolate_with(poses[i + 1], u * (poses.size() - 1) - i + 0.05)
-			var way := next * Vector3(lerpf(-0.12, -0.66, out), 0, lerpf(-0.95, -0.84, out * out)) - at
-			var j := n * ARC[1] + k
-			var thick := lerpf(0.01, 0.03, out) * (1.0 + 0.4 * level)
-			m.set_instance_transform(j, Transform3D(Basis.looking_at(way, pose.basis.z.normalized()) * Basis.from_scale(Vector3(thick, thick, maxf(way.length() * 1.6, 0.02))), at))
-			m.set_instance_color(j, glow.lerp(Color("a00a0a"), 0.5 * (1 - out)))
-			m.set_instance_custom_data(j, Color(lerpf(0.25, 0.62, out), j, 300 + u * 100, 0))
-	return m
 
 # Which gun the fire belongs to from now on.
 func suits(id: String, level: int, glow: Color) -> void:

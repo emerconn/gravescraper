@@ -21,6 +21,7 @@ const Staff := preload("res://game/staff.gd")
 const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Graft := preload("res://game/graft.gd")
+const Trail := preload("res://game/trail.gd")
 # How each player looks: by the number the room gave the player.
 const LOOKS := [
 	{name = "THE DIGGER", color = "ffb040", coat = "4a4431", hair = "3a2a1a", skin = "b98a6c"},
@@ -36,7 +37,7 @@ const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), hea
 const BEHIND := 0.1 # seconds: the player sees friends where the friends were that long ago, or there would be nothing to show when a message is late
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing a friend has in the air: what, which one, where, and how the thing is turned
-const AIR := ["drone", "kamikaze", "apache", "sickle", "stone", "urn", "rope", "mark",
+const AIR := ["drone", "kamikaze", "apache", "rocket", "sickle", "stone", "urn", "rope", "mark",
 	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit"] # what a thing in the air can be: from a friend's pockets (kit.gd), then from a friend's guns (smith.gd)
 
 var travelled := 0.0
@@ -375,6 +376,8 @@ static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
 			if d is Kit.Dart and is_instance_valid(d.mark): # where the kamikaze comes down
 				all.append(["mark", d.mark.get_instance_id(), d.mark.global_transform])
+	for r: Node3D in p.get_tree().get_nodes_in_group("rockets"):
+		all.append(["rocket", r.get_instance_id(), r.global_transform])
 	all = (all + p.smith.in_air()).slice(0, 60)
 	var out := PackedByteArray([all.size()])
 	out.resize(1 + all.size() * DRONE)
@@ -399,6 +402,11 @@ func take_drones(b: PackedByteArray, at: float) -> void:
 			machine.scale = Vector3.ONE * {drone = Kit.Quad.GROWS, kamikaze = Kit.Dart.GROWS, apache = Kit.Gunship.BIG}.get(kind, 1.0)
 			machine.hide()
 			add_child(machine)
+			if kind == "rocket":
+				Kit.Gunship.burns(machine, arena)
+			elif kind == "kamikaze":
+				machine.set_meta("ribbon", Kit.Dart.burning(machine))
+				arena.game.add_child(machine.get_meta("ribbon"))
 			drones[id] = [machine, kind, [], Vector3.FORWARD, 0.0]
 		drones[id][2].append([at, Transform3D(Basis(turn_of(b, i + 9)), place(b, i + 3) + Vector3.UP * Arena.floor_y(wave))])
 		# snap_drones puts the red mark immediately after the drone that the mark
@@ -490,7 +498,7 @@ func show_loose(was: Dictionary, now: Dictionary, t: float) -> void:
 	for which: int in now:
 		var b: Array = now[which]
 		if not loose.has(which):
-			loose[which] = loose_one(which) if which >= LOOSE.size() or not LOOSE[which].begins_with("graft ") else Graft.piece_of(arm, LOOSE[which].get_slice(" ", 1))
+			loose[which] = loose_one(which, self) if which >= LOOSE.size() or not LOOSE[which].begins_with("graft ") else Graft.piece_of(arm, LOOSE[which].get_slice(" ", 1))
 			loose[which].top_level = true
 			add_child(loose[which])
 		var a: Array = was.get(which, b)
@@ -518,7 +526,7 @@ static func out_of_the_box(loot: Dictionary) -> int:
 		"rag": return LOOSE.find("rag") if loot.id == "" else LOOSE.find(loot.id) if loot.id in LOOSE else LOOSE.find("flare")
 	return LOOSE.find(loot.what if loot.what != "arm" else "clings")
 
-static func loose_one(which: int) -> Node3D:
+static func loose_one(which: int, by: Node3D) -> Node3D:
 	var root := Node3D.new()
 	var gun := which - LOOSE.size() - Soda.sold().size()
 	if gun >= 0 or which < LOOSE.size() and LOOSE[which] in ["rounds", "rag", "hair", "clings"]:
@@ -533,6 +541,7 @@ static func loose_one(which: int) -> Node3D:
 	elif LOOSE[which] == "axe" if which < LOOSE.size() else false:
 		root.free()
 		root = Axe.model()
+		root.add_child(Trail.of_blade(root, Axe.EDGE, by))
 	elif LOOSE[which] == "staff" if which < LOOSE.size() else false:
 		root.free()
 		root = Staff.Look.new(0)
@@ -637,6 +646,7 @@ func fly(delta: float) -> void:
 						var mark: Array = drones.get(d[0].get_meta("siren_target", -1), [])
 						var diving: bool = not mark.is_empty() and mark[0].visible
 						d[4] = d[4] + delta if diving else 0.0
+						Kit.Dart.widens(d[0].get_meta("ribbon"), d[0].global_position.distance_to(arena.player.position), diving)
 						Kit.Dart.flyby(arena, d[0], speed, d[4] if diving else -1.0, mark[0].global_position if diving else Vector3.ZERO, -3)
 			tie(d)
 		var gun: Node3D = d[0].get_node_or_null("gun")
@@ -751,6 +761,8 @@ func hold(what: String) -> void:
 		var torch: String = Guns.Extras.lit(parts, "torch")
 		if torch and i == 0:
 			one.get_node(torch).get_meta("shines").add_child(Guns.Extras.Torch.light(torch, id, fit, parts, Guns.Extras.Torch.FRIENDS))
+		if stats.get("mode") == "swing": # before the gun, which is always the last
+			guns[i].add_child(Trail.of_blade(guns[i], Trail.SCYTHE, self, Callable(), {paint = stats.glow}))
 		guns[i].add_child(one)
 		for part: Node3D in one.get_children():
 			rests[i].append([part, part.transform, part.visible, false])

@@ -7,6 +7,8 @@ extends RefCounted
 
 const ALL := [
 	[86, "TODAY", "Sound in slow motion", "god;ammo;give rifle 2;slab 2", 0, "Shoot one more orange lock, run into the light and listen. In the last second everything goes slowly, all sound sinks into a deep growl, and jumps back with the blow. Deep enough, or too deep?"],
+	[86, "TODAY", "Ribbons behind blades", "god;ammo;give scythe;floor 2;calm;spawn walker 8;spawn runner 3", 0, "Swing the scythe through the crowd. A broken ribbon of blocks follows the blade, and is gone in a moment. The axe has the same. Strong enough in the dark? Ever in the way?"],
+	[86, "TODAY", "Ribbons behind what flies", "god;ammo;floor 1;give bow;give kamikaze;give apache;calm;spawn walker 14", 0, "Shoot arrows, throw the drone with 3 and look up, then call the Apache with 4. Arrows, rockets and the diving drone pull ribbons of steel, fire and smoke. Which one is too much, or too little?"],
 	[86, "TODAY", "The first seconds of the game", "", 0, "Your settings and your best result are as before. Click CLIMB OUT at once: wind, steps and shots are there from the first second. Is anything still silent?"],
 	[86, "TODAY", "The window on an enlarged desktop", "friend", 0, "On a Windows PC with the desktop at 150% or more: Esc, GRAPHICS, SCREEN on WINDOW. The first window is bigger than before, and the letters are as big as in other apps. Big enough?"],
 	[86, "TODAY", "The screen goes dark as usual", "friend", 0, "Leave the game open, go to another app and touch nothing. The screen goes dark after the time set in your system. While you play, the screen never goes dark. Right like that?"],

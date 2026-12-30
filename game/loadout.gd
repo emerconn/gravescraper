@@ -4,6 +4,7 @@ extends RefCounted
 const Player := preload("res://game/player.gd")
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
+const Trail := preload("res://game/trail.gd")
 const SLOTS := 2 # guns at most
 
 var me: Player
@@ -130,6 +131,8 @@ func draw_gun() -> void:
 			me.hands[i].get_node("left").hide()
 	me.extras.wear()
 	Arena.show_in_the_dark(me.gun)
+	if g.stats.get("mode") == "swing":
+		me.gun.add_child(Trail.of_blade(me.gun, Trail.SCYTHE, me.camera, me.blows.slashes, {paint = g.stats.glow}))
 	me.lens = me.hands[0].find_child("lens", true, false)
 	me.flash_mesh.position = Vector3(0, 0.02, g.stats.muzzle)
 	me.flash.light_color = Color(g.stats.glow).lerp(Color("ffc060"), 0.5)

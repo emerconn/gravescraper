@@ -2508,7 +2508,7 @@ func shows() -> void:
 		p.draw = 1.0
 		p.shots.shoot(p.weapon())
 	else:
-		check(await until(func() -> bool: return get_nodes_in_group("arrows").any(func(x) -> bool: return x.from_friend), 4), "TWO sees the arrow stick in the floor")
+		check(await until(func() -> bool: return get_nodes_in_group("arrows").any(func(x) -> bool: return x.from_friend and x.ribbon), 4), "TWO sees the arrow fly with a ribbon, and stick in the floor")
 	await all_at("arrow")
 	if who == 0:
 		p.guns.assign([a.Guns.make("bow", 2)])

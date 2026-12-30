@@ -349,6 +349,12 @@ func film() -> void:
 	if still: # only the pictures are drawn, so what a shader reads as TIME stays 0 until \`again\`
 		RenderingServer.render_loop_enabled = false
 		get_tree().process_frame.connect(func() -> void: Steady.now += 16667)
+		var pulls := GDScript.new() # ribbons (trail.gd) move on with every picture that is drawn, and here hardly any picture is
+		pulls.source_code = "extends Node\\nfunc _process(_delta: float) -> void:\\n\\tRenderingServer.frame_pre_draw.emit()"
+		pulls.reload()
+		var puller: Node = pulls.new()
+		puller.process_priority = 200
+		add_child(puller)
 	OS.low_processor_usage_mode_sleep_usec = 1 # or the engine waits after each frame while nobody can see the window
 	var tries: bool = ${existsSync(join(work, 'game/trials.gd')) ? 'Trials.now >= 0' : 'false'} # the commands of a thing to try set everything up
 	player.god = not tries and not need_mouse

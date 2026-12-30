@@ -254,6 +254,9 @@ func hold_scythe(delta: float) -> void:
 	me.gun.transform = Transform3D(pose.basis.scaled(Vector3.ONE * 0.65), pose.origin)
 	swing_grip = lerpf(swing_grip, 1.0 if slash < SLASH_TIMES[2] else 0.0, 0.25)
 
+func slashes() -> bool:
+	return slash < SLASH_TIMES[-1]
+
 # The next slash of the scythe. Which slash that is (combo), and the sound, come from shots.shoot.
 func begins_slash(g: Dictionary) -> void:
 	var s: Dictionary = g.stats
@@ -267,9 +270,6 @@ func begins_slash(g: Dictionary) -> void:
 		me.velocity -= me.basis.x * 1.8
 	me.get_tree().create_timer(CUT_TIME * (me.one.about().slow if me.one.alone() else 1.0), false).timeout.connect(reap.bind(s, combo))
 	me.smith.swung(s)
-	me.arc.sweeps(combo, g.level, Color(s.glow), SLASHES[combo].map(func(pose: Array) -> Transform3D:
-		var at := held(pose)
-		return Transform3D(at.basis.scaled(Vector3.ONE * 0.65), at.origin)), 0.4 * (me.one.about().slow if me.one.alone() else 1.0))
 	if arena.toll and is_instance_valid(arena.toll) and arena.toll.in_reach(me, s.reach):
 		arena.toll.struck(-me.basis.z)
 

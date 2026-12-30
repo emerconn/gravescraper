@@ -4,6 +4,7 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Stake := preload("res://game/stake.gd")
+const Trail := preload("res://game/trail.gd")
 const MOST := 40 # lying about at once
 const DEEP := 0.24 # how far the arrow goes in
 const DROP := 7.0
@@ -25,6 +26,7 @@ var look_again := 0.4
 var chain: Node3D # what the arrow pulls along, if anything (chain.gd)
 var by: Node3D # the friend who shot the arrow, and then the arrow does nothing to any enemy here
 var from_friend := false
+var ribbon: Trail3D
 
 static func looking(is_bolt: bool, tail: Color) -> Mesh:
 	var key := [is_bolt, tail]
@@ -131,13 +133,16 @@ func _physics_process(delta: float) -> void:
 			arena.wears_down(found.what, found.end, stats.damage)
 		stick({position = found.end, normal = found.normal}, dir)
 		return
-	if not chained() and not from_friend: # that glows enough, and starts right in front of your eyes
-		arena.tracer(position, position + dir * step, Color(stats.glow), 0.008, 0.09, null, 0.01)
+	if not ribbon and not chained(): # a chain glows enough
+		ribbon = Trail.behind(self, Vector3.ZERO, "fire", {wide = 0.2, lasts = 0.16}) if stats.has("burns") else Trail.behind(self, Vector3.ZERO, "steel", {wide = 0.075, across = 3.0, lasts = 0.16, paint = stats.glow})
+		arena.game.add_child(ribbon)
 	position += dir * step
 	look_at(position + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 
 # The arrow is stuck in something, and won't come out alone.
 func settled() -> void:
+	if ribbon:
+		ribbon.ends()
 	life = arena.player.smith.FUSE * 1.1 if stats.has("tnt") else 40.0
 	if stats.has("tnt") and not from_friend:
 		arena.player.smith.lay(self, stats)

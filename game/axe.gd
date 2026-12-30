@@ -10,9 +10,11 @@ const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Giants := preload("res://game/giants.gd")
 const Wounds := preload("res://game/wounds.gd")
+const Trail := preload("res://game/trail.gd")
 const LASTS := 14 # bodies
 const BLADE := [Vector3(0.066, 0.52, 0.4), Vector3i(2, 15, 12)]
 const HEAD_AT := Vector3(0, 0.62, -0.2) # the middle of the blade, from your fist
+const EDGE := Vector3(0, 0.64, -0.36) # where the blade's ribbon begins
 const REACH := 3.0
 const AGAIN := 0.6 # seconds between two swings
 const COST := 0.09
@@ -354,6 +356,9 @@ func hit() -> bool:
 	arena.play("axe_arc", null, [1.08, 1.0, 0.91][which])
 	return true
 
+func swings() -> bool:
+	return swing < AGAIN
+
 # The swing gets there: everybody in front of the player, in the order the blade meets the bodies.
 func strike() -> void:
 	var way: Vector3 = me.camera.global_basis * SWINGS[which].sweep.normalized()
@@ -581,6 +586,7 @@ func draw_at() -> void:
 	if not look:
 		look = model(bites)
 		look.top_level = true
+		look.add_child(Trail.of_blade(look, EDGE, me.camera, swings))
 		arena.game.add_child(look)
 	if not loose: # the axe is in the executioner's head, and the player's fist is on the haft
 		look.hide()

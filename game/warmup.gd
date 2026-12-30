@@ -209,6 +209,7 @@ func _ready() -> void:
 	all.add_child(Blaze.sample())
 	all.add_child(Horde.sample())
 	all.add_child(Shell.Disco.sample())
+	all.add_child(Player.Loadout.Trail.sample())
 	all.add_child(Horde.sample(Throng.looking()))
 	all.add_child(Arena.FreeFall.Adrift.sample())
 	all.add_child(Arena.RedRain.sample())

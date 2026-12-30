@@ -4700,7 +4700,8 @@ func guns() -> void:
 
 	var fires := {}
 	var plain := []
-	for id: String in a.Guns.ALL:
+	var shoots: Array = a.Guns.ALL.keys().filter(func(id: String) -> bool: return id != "scythe")
+	for id: String in shoots:
 		for level in 3:
 			clear(a)
 			p.guns.assign([a.Guns.make(id, level)])
@@ -4708,15 +4709,30 @@ func guns() -> void:
 			p.reloading = 0
 			var flew: int = a.brass.swarm.next
 			p.shots.shoot(p.weapon())
-			if not (p.arc if id == "scythe" else p.fire).visible:
+			if not p.fire.visible:
 				plain.append(id)
 			if p.weapon().stats.has("shells") and a.brass.swarm.next == flew:
 				plain.append(id + " has no shell")
-			fires[(p.arc if id == "scythe" else p.fire).multimesh] = true
+			fires[p.fire.multimesh] = true
 			await frames(12)
-	check(plain.is_empty() and fires.size() == a.Guns.ALL.size() * 3, "every gun has a muzzle fire of a different shape at every level (%d) %s" % [fires.size(), plain])
+	check(plain.is_empty() and fires.size() == shoots.size() * 3, "every gun has a muzzle fire of a different shape at every level (%d) %s" % [fires.size(), plain])
 	await frames(30)
-	check(not p.fire.visible and not p.arc.visible, "and the fire is gone in a moment")
+	check(not p.fire.visible, "and the fire is gone in a moment")
+	# A blade leaves a ribbon in the air (trail.gd)
+	p.guns.assign([a.Guns.make("scythe")])
+	p.loadout.equip(0)
+	await frames(60)
+	var ribbon: Trail3D = p.gun.find_children("*", "Trail3D", false, false)[0]
+	var ribbons := [0, 0] # frames with a ribbon while the player turns round, and in a slash
+	for i in 60:
+		p.rotation.y += 0.08
+		await process_frame
+		ribbons[0] += int(ribbon.visible)
+	p.shots.shoot(p.weapon())
+	for i in 60:
+		await process_frame
+		ribbons[1] += int(ribbon.visible)
+	check(ribbons[0] == 0 and ribbons[1] > 8 and not ribbon.visible, "the scythe leaves a ribbon in a slash, none while the player turns round, and the ribbon is gone in a moment %s" % [ribbons])
 	# A hot barrel goes on smoking, and then the barrel is cold
 	for of: Array in [["revolver", 1], ["smg", 12], ["tesla", 1]]:
 		p.guns.assign([a.Guns.make(of[0])])

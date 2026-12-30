@@ -5,6 +5,7 @@ extends Node3D
 # The drone's bang hurts more the higher the player is, like the zombies.
 
 const Arena := preload("res://game/arena.gd")
+const Trail := preload("res://game/trail.gd")
 const LASTS := 25.0 # seconds the drone waits up there for an enemy to come
 const GLIDES := 0.5 # seconds before the engine pulls
 const HIGH := 135.0 # higher than the tower. The drone overshoots, and more than 160 m can't be told to friends (`put_place` in mate.gd)
@@ -32,7 +33,7 @@ var out := Vector3.FORWARD
 var foe: Node3D # the middle of the crowd
 var mark: Node3D
 var bank := 0.0
-var trail := Vector3.INF # where the drone's light was
+var ribbon: Trail3D
 
 func _ready() -> void:
 	add_to_group("drones")
@@ -67,18 +68,20 @@ func _physics_process(delta: float) -> void:
 		var up := Vector3.UP if absf(ahead.y) < 0.97 else basis.y if absf(basis.y.dot(ahead)) < 0.95 else basis.z
 		basis = basis.slerp(Basis.looking_at(ahead, up) * Basis(Vector3.BACK, -bank), 0.35).orthonormalized()
 	blink(look, delta, mood == "dive")
-	draw_trail()
+	if mood != "glide":
+		if not ribbon:
+			ribbon = burning(self)
+			arena.game.add_child(ribbon)
+		widens(ribbon, position.distance_to(arena.player.position), mood == "dive")
 	noise()
 
-# A line of light behind the drone, because the drone is far away and small.
-func draw_trail() -> void:
-	if mood == "glide" or Engine.get_physics_frames() % 2 and mood != "dive":
-		return
-	var tail := position + basis.z * 1.1
-	if trail != Vector3.INF:
-		var far := minf(position.distance_to(arena.player.position), trail.distance_to(arena.player.position))
-		arena.tracer(trail, tail, Color("ff5a1c") if mood != "dive" else Color("ff2408"), far * (0.003 if mood != "dive" else 0.008), 0.6 if mood != "dive" else 0.3, null, 0.0)
-	trail = tail
+# A line of fire behind the drone, because the drone is far away and small. The further away, the wider, and widest on the way down.
+static func burning(drone: Node3D) -> Trail3D:
+	return Trail.behind(drone, Vector3(0, 0, 1.1), "fire", {across = 5.0, along = 1.6, lasts = 0.6})
+
+static func widens(line: Trail3D, far: float, dives: bool) -> void:
+	line.width = maxf(far * (0.014 if not dives else 0.035), 0.4)
+	line.lifetime = 0.6 if not dives else 0.35
 
 # A growl that gets smaller as the drone climbs. On the way down the drone howls, and the player hears nothing else.
 func noise() -> void:

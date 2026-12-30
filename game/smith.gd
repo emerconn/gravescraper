@@ -9,6 +9,7 @@ const Guns := preload("res://game/guns.gd")
 const Chain := preload("res://game/chain.gd")
 const Kit := preload("res://game/kit.gd")
 const Lob := preload("res://game/lob.gd")
+const Trail := preload("res://game/trail.gd")
 const Deaths := preload("res://game/deaths.gd")
 const HOT := 4.0 # seconds that cartridges out of the mystery box set an enemy on fire for
 const EARSHOT := 16.0 # metres you hear the bell from
@@ -1000,8 +1001,6 @@ func reel_in(delta: float) -> void:
 	sickle.transform = Transform3D(Basis(up, away.turn), away.at)
 	if int(away.turn / PI) != int((away.turn - delta * 21) / PI):
 		sound("blade_turn", away.at, 1.19 if away.back else 0.94, 3 if away.back else 0)
-	var tip: Vector3 = sickle.global_transform * Vector3(-0.5, 0, -0.2)
-	arena.tracer(tip, tip - sickle.global_basis * Vector3(0.1, 0, 0.8), Color(s.glow), 0.05, 0.1, null, 0.02)
 	for w: Node3D in me.get_tree().get_nodes_in_group("warheads"):
 		if w.position.distance_to(away.at) < THROW.wide:
 			me.blows.cuts_bomb(w)
@@ -1183,6 +1182,7 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 			var blade := Guns.model("scythe", level, false, fit)
 			blade.position = Vector3(0.22, 0, 0.72) # so the scythe turns around the end of the handle
 			root.add_child(blade)
+			root.add_child(Trail.behind(root, blade.position + Trail.SCYTHE, "steel", {wide = 0.24, lasts = 0.25, paint = Guns.make("scythe", level).stats.glow}))
 			var chain := MultiMeshInstance3D.new()
 			chain.name = "links"
 			chain.top_level = true
@@ -1197,6 +1197,9 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 		"urn":
 			for n: String in ["urn", "ash"]:
 				root.add_child(Armory.shown(Guns.meshes("urn", 0)[n]))
+		"rocket":
+			root.free()
+			return Kit.Gunship.rocket()
 		"mark":
 			var m := MeshInstance3D.new()
 			m.mesh = Kit.Dart.made.mark

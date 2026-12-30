@@ -150,7 +150,6 @@ var glimmer := OmniLight3D.new() # on a dark floor you still see what you're abo
 var flash_mesh := Node3D.new() # where the barrel ends, and the light of a shot
 var fire := Fire.new() # and what comes out of the barrel
 var grime: Grime # and what the gun has been through
-var arc := Fire.new() # what a blade leaves in the air
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
 var dragged := Vector3.ZERO # by the enemy that has the player's legs (holds.gd), and how fast
@@ -250,7 +249,6 @@ func _ready() -> void:
 	gun.add_child(fire)
 	grime = Grime.new(self)
 	camera.add_child(gun)
-	camera.add_child(arc)
 	limbs = Limbs.new(self)
 	add_child(limbs)
 	add_child(Shade.new(self, 0.012, Guns.Extras.Torch.MINE))
