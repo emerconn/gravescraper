@@ -95,6 +95,7 @@ if (import.meta.filename === process.argv[1]) {
 		}
 	}
 	if (!asked.length) {
+		for (const author of commits('%ae')) if (!author.endsWith('@users.noreply.github.com') && ++wrong) console.log('FAIL words: the author of a commit has a private address, and everybody can read the address. Set user.email as in the other commits, then git commit --amend --reset-author');
 		for (const commit of commits()) {
 			if (!/^(feat|fix|chore|docs|test|ci|refactor)!?: /.test(commit) && ++wrong) console.log(`FAIL words: a commit has to begin with feat:, fix:, chore:, docs:, test:, ci: or refactor: (notes/releases.md, git commit --amend): ${commit}`);
 			if (pronouns(commit).length && ++wrong) console.log(`FAIL words: a commit says "${pronouns(commit).join('", "')}", and players may read the line. Write the noun: ${commit}`);
@@ -103,9 +104,9 @@ if (import.meta.filename === process.argv[1]) {
 	console.log(wrong ? `FAIL words: ${wrong} texts and names with pronouns` : 'PASS words: no pronoun in any comment, note, text or name');
 	process.exit(wrong ? 1 : 0);
 }
-// The first lines of the commits that aren't on main yet. GitHub's machines get no history and don't know main, so nothing is checked there.
-function commits() {
-	try { return execFileSync('git', ['log', '--format=%s', 'origin/main..HEAD'], {encoding: 'utf8', stdio: 'pipe'}).split('\n').filter(Boolean); } catch { return []; }
+// The first lines, or the authors, of the commits that aren't on main yet. GitHub's machines get no history and don't know main, so nothing is checked there.
+function commits(what = '%s') {
+	try { return execFileSync('git', ['log', '--format=' + what, 'origin/main..HEAD'], {encoding: 'utf8', stdio: 'pipe'}).split('\n').filter(Boolean); } catch { return []; }
 }
 // Every file git knows or would take.
 function list(d) {
