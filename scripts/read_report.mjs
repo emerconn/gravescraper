@@ -1,13 +1,15 @@
 // One page out of the report that a friend has sent (game/report.gd): what crashed, the errors, the slow places, the computer, and how the last games went.
 //   node scripts/read_report.mjs "Gravescraper report 2026-12-28 22.41.07.zip"       or the folder, when the browser has unpacked the zip
 //   node scripts/read_report.mjs <file> logs                                          every log and every crash in full
+//   node scripts/read_report.mjs <file> names                                         with the functions of the engine behind the numbers in a crash (names.mjs)
 // The file comes from another computer, so everything in the file is only text to print, without the signs that steer a terminal.
 import {readFileSync, readdirSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {inflateRawSync} from 'node:zlib';
+import {names} from './names.mjs';
 
-const [from, all] = process.argv.slice(2);
-if (!from) { console.log('node scripts/read_report.mjs <the report> [logs]'); process.exit(1); }
+const [from, ...words] = process.argv.slice(2), all = words.includes('logs');
+if (!from) { console.log('node scripts/read_report.mjs <the report> [logs] [names]'); process.exit(1); }
 const files = statSync(from).isDirectory() ? unpacked(from) : unzip(readFileSync(from));
 const clean = text => String(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
 const title = text => console.log(`\n${text}\n${'-'.repeat(text.length)}`), line = text => console.log(clean(text));
@@ -70,10 +72,14 @@ for (const s of broken) {
 	said.forEach(l => line('    ' + l.slice(0, 200)));
 }
 if (broken.length && !crashes.length) line('The system has no crash report of the game. So the game may have frozen and been closed by force, the computer may have gone off, or the system wrote no report.');
+const place = l => l.match(/Gravescraper\S*.* \+ (?:0x)?([0-9a-f]{1,16})\b/i)?.[1]; // where in the program, on a Mac as a decimal number
 for (const c of crashes) {
+	const lines = files[c].split('\n').slice(0, 60), system = {m: 'Mac', w: 'Windows', l: 'Linux'}[c[8]], spot = l => place(l) && (system === 'Mac' ? (+place(l)).toString(16) : place(l));
+	const known = words.includes('names') && lines.some(spot) ? names(system, [...new Set(lines.map(spot).filter(Boolean))]) : {};
 	line(`What the system says (${c.slice(8)}):`);
-	files[c].split('\n').slice(0, 60).forEach(l => line('  ' + l.slice(0, 200)));
+	lines.forEach(l => { line('  ' + l.slice(0, 200)); if (known[spot(l)]) line('      ' + known[spot(l)].slice(0, 400)); });
 }
+if (crashes.length && !words.includes('names')) line('The functions of the engine behind the numbers: the same command with the word names behind the file.');
 
 title('ERRORS');
 const errors = new Map(); // each error once, with how often and in which log
