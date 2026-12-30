@@ -31,28 +31,50 @@ static var jobs: Array[Array] = [] # [where the answer goes, what to do with the
 static var line: Array[Array] = [] # what's done one after another: [work, where the answer goes]
 static var lane := -1 # the task that does the line
 static var in_lane := false
-static var gate := Mutex.new() # for `jobs`, `line` and `lane`, the answers, and `grids`
+static var gate := Mutex.new() # for `jobs`, `line` and `lane`, and the answers. Never for long work: the main thread asks in every frame
 static var turn := Mutex.new() # the thread that has this mutex is the only thread that works on something out of the line
 static var door := Mutex.new() # and the thread that has this mutex gets `turn` next
+static var sums := Mutex.new() # for `grids`: a big one takes 20 ms, and with `gate` the main thread waited that long for the answers of other jobs
 static var grids := {}
 
 # What never changes about a grid of blocks this big, worked out once: at (each block's place), mid (each block's middle, for a part
 # of size 1), near (the six blocks around each, in the order of SIDES, or -1) and core (1 where the bone is).
 static func grid(d: Vector3i) -> Dictionary:
-	gate.lock()
+	sums.lock()
 	if d not in grids:
 		var g := {at = [] as Array[Vector3i], mid = PackedVector3Array(), near = PackedInt32Array(), core = PackedByteArray()}
-		for i in d.x * d.y * d.z:
-			var c := Vector3i(posmod(i, d.x), posmod(int(float(i) / d.x), d.y), int(float(i) / (d.x * d.y)))
-			g.at.append(c)
-			g.mid.append((Vector3(c) + Vector3.ONE / 2) / Vector3(d) - Vector3.ONE / 2)
-			g.core.append(int(is_core(d, c)))
-			for side: Vector3i in SIDES:
-				var n := c + side
-				g.near.append(index(d, n) if n == n.clamp(Vector3i.ZERO, d - Vector3i.ONE) else -1)
+		var layer := d.x * d.y
+		var many := layer * d.z
+		var at: Array[Vector3i] = g.at
+		var mid := PackedVector3Array()
+		var near := PackedInt32Array()
+		var core := PackedByteArray()
+		at.resize(many)
+		mid.resize(many)
+		near.resize(many * 6)
+		core.resize(many)
+		var i := 0
+		for z in d.z:
+			for y in d.y:
+				for x in d.x:
+					var c := Vector3i(x, y, z)
+					at[i] = c
+					mid[i] = (Vector3(c) + Vector3.ONE / 2) / Vector3(d) - Vector3.ONE / 2
+					core[i] = int(is_core(d, c))
+					var k := i * 6
+					near[k] = i + 1 if x + 1 < d.x else -1
+					near[k + 1] = i - 1 if x > 0 else -1
+					near[k + 2] = i + d.x if y + 1 < d.y else -1
+					near[k + 3] = i - d.x if y > 0 else -1
+					near[k + 4] = i + layer if z + 1 < d.z else -1
+					near[k + 5] = i - layer if z > 0 else -1
+					i += 1
+		g.mid = mid
+		g.near = near
+		g.core = core
 		grids[d] = g
 	var known: Dictionary = grids[d]
-	gate.unlock()
+	sums.unlock()
 	return known
 
 # Everything a mesh is made from, copied, so the piece can go on changing.
