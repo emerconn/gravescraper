@@ -122,7 +122,7 @@ static func hears(script: String, line: int, said: String, kind: int) -> void:
 	var at := "%s:%d" % [script, line]
 	if [floor_now, at] not in heard and heard.size() < MOST:
 		heard[[floor_now, at]] = true
-		writes("warning" if kind == Logger.ERROR_TYPE_WARNING else "error", {floor = floor_now, said = said.left(300), at = at})
+		writes("warning" if kind == Logger.ERROR_TYPE_WARNING else "error", {floor = floor_now, said = said, at = at})
 	alone.unlock()
 
 # --- While the player plays ---

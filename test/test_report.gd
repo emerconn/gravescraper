@@ -130,7 +130,7 @@ func plays() -> void:
 	push_warning("only a warning")
 	a.hud.console.run("floor 4")
 	await frames(60)
-	push_error("the same again")
+	push_error("the same again%s, from: 192.168.7.31" % " and again".repeat(27)) # letter 300 is in the middle of the address
 	a.game_over()
 	await frames(60)
 	check(lines("run").size() == 1 and lines("run")[0].seed == 1, "a run is in the diary with the tower %s" % [lines("run")])
@@ -138,7 +138,7 @@ func plays() -> void:
 	check(lines("guns").any(func(l: Dictionary) -> bool: return "rifle 1" in l.guns), "and the guns %s" % [lines("guns")])
 	check(lines("dead").size() == 1, "and the death %s" % [lines("dead")])
 	var errors := lines("error")
-	check(errors.map(func(l: Dictionary) -> int: return int(l.floor)) == [3, 4] and errors[0].t > 1 and "x.pck" in errors[0].said and errors[1].said == "the same again" and ":" in errors[0].at and lines("warning").size() == 1, "and each error once on each floor, with the time %s" % [str(errors).replace("ERROR", "").replace("\n", " ")])
+	check(errors.map(func(l: Dictionary) -> int: return int(l.floor)) == [3, 4] and errors[0].t > 1 and "x.pck" in errors[0].said and errors[1].said.begins_with("the same again") and ":" in errors[0].at and lines("warning").size() == 1, "and each error once on each floor, with the time %s" % [str(errors).replace("ERROR", "").replace("\n", " ")])
 	var told := lines("frames").filter(func(l: Dictionary) -> bool: return l.at == "floor 3")
 	check(told.size() > 0 and told[0].slow > 0 and told[0].spot.size() == 5, "and the frames, with the place of the slowest frame %s" % [told])
 	saves(a)
@@ -171,7 +171,7 @@ func saves(a: Node3D) -> void:
 	var text: String = all["logs/godot.log"]
 	check("Apple M4 Max" in text and "res://game/player.gd:1057" in text and "22:41:07" in text and "32.0.15.6094" in text and "/d3d12.dll" in text and "/lib.dylib" in text and "version: 0.3.0.0" in text and "x.pck" in text, "but all that helps is there: %s" % text.replace("SCRIPT ERROR", "").replace("ERROR", "").replace("\n", " | "))
 	var errors := "".join(all.keys().filter(func(f: String) -> bool: return f.begins_with("diary/")).map(func(f: String) -> String: return all[f]))
-	check('"what":"error"' in errors and "x.pck" in errors and "NAME on NAME, ADDRESS, try" in errors, "an error in the diary says nothing about the friend either")
+	check('"what":"error"' in errors and "x.pck" in errors and "NAME on NAME, ADDRESS, try" in errors and "the same again" in errors and "192.1" not in errors, "an error in the diary says nothing about the friend either, however long the error is")
 	check("EXC_BAD_ACCESS" in str(all.values()) and "Gravescraper + 1234 hurt" in str(all.values()), "also where the game crashed")
 	var about: Dictionary = JSON.parse_string(all["report.json"])
 	check(about.sound.keys() == ["delay", "driver", "rate"] and about.sound.driver and about.sound.rate > 0 and about.system.model is String, "and the sound driver and the model of the computer, but not what the headphones are called: %s %s" % [about.sound, about.system.model])

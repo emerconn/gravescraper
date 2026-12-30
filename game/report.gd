@@ -110,14 +110,14 @@ static func clean(text: String, who := names()) -> String:
 		text = RegEx.create_from_string(r"(*UCP)(?i)(?<![\p{L}\d])(?<!res://game/)\Q%s\E(?![\p{L}\d])" % name).sub(text, "NAME", true)
 	return text
 
-# A line of a diary. The game says nothing private there, but what the engine said in an error can hold anything.
+# A line of a diary. The game says nothing private there, but what the engine said in an error can hold anything. Cut only once the text is clean: nobody would know half an address.
 static func only_error(line: String, who: Array) -> String:
 	if '"said":' not in line:
 		return line
 	var json := JSON.new()
 	if json.parse(line) != OK: # the game crashed in the middle of the line
 		return ""
-	json.data.said = clean(json.data.said, who)
+	json.data.said = clean(json.data.said, who).left(300)
 	return JSON.stringify(json.data, "", false)
 
 # What the player and the computer are called. A name that is a word of the engine, like "user", says nothing about anybody, and without the word no error could be read.
