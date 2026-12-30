@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[86, "TODAY", "The first seconds of the game", "", 0, "Your settings and your best result are as before. Click CLIMB OUT at once: wind, steps and shots are there from the first second. Is anything still silent?"],
 	[86, "TODAY", "No stripes in the dark", "god;floor 1;sky clear;calm;go 9 14 200", 0, "Look up at the moon and the sky around the moon, then into the haze between the towers. There used to be rings, one shade apart. Is the dark smooth now, and is black still black?"],
 	[0, "TODAY", "A brute drags you", "ammo;give revolver;give sawed;floor 2;calm;spawn walker 5;wait 4;die brute", 0, "The brute takes your ankle and runs. Shoot the arm off, or hold on with F. Once more, and do nothing: at the edge the brute swings you round. Fast and strong enough?"],
 	[0, "TODAY", "Walk through a door", "god;ammo;give rifle;floor 2;calm;go door", 861501, "Walk, don't run. The left glove goes flat onto the door, the door swings because the glove pushes, and then the hand is back on the gun. Real enough? Ever in the way?"],

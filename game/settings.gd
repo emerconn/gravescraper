@@ -50,6 +50,7 @@ const TELLS := [{}, {"ffb040": "ffe14a", "5dc8ff": "3f9bff", "ff5a4a": "ff7a1c",
 
 const Mixer := preload("res://game/mixer.gd")
 
+const OLD := "Godot/app_userdata/Gravescraper/settings.cfg" # where versions up to 0.3.0 kept the settings. Goes once the testers have a newer version
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
 static var now := {} # every setting right now
@@ -79,6 +80,8 @@ static func write(part: String, key: String, to: Variant) -> void:
 
 static func load_all() -> void:
 	file.clear()
+	if not FileAccess.file_exists(path) and file.load(OS.get_data_dir().path_join(OLD)) == OK:
+		file.save(path)
 	file.load(path) # missing on the first run, which leaves the start values
 	for what: String in ALL:
 		now[what] = fits(what, read(ALL[what][0], what, ALL[what][1]))

@@ -51,7 +51,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 ## The settings
 
 - **The four oldest settings** (mouse, view movement, volume, brightness) are still sliders in `hud.gd`, because forty places ask the sliders.
-- **The file** is `user://settings.cfg`, together with the best result and what the player has learnt. Whatever is broken, missing or of the wrong kind is the start value (`read`, `fits`): a text where a number belongs once stopped the start.
+- **The file** is `user://settings.cfg`, together with the best result and what the player has learnt. The user folder is called Gravescraper (`use_custom_user_dir`): `~/Library/Application Support/Gravescraper` on a Mac, `%APPDATA%\Gravescraper` on Windows, `~/.local/share/Gravescraper` on Linux. Up to 0.3.0 the engine's folder was used, and the settings move along once (`OLD`). Whatever is broken, missing or of the wrong kind is the start value (`read`, `fits`): a text where a number belongs once stopped the start.
 - **Only numbers and yes or no**, never a text: the report ([report](report.md)) copies the settings, and leaves out every text.
 - **A setting never changes what friends see, or the rules.**
 - **Tests and `film.mjs` leave the window, VSYNC and the limit alone** (`need_mouse` is off). A test that changes settings first sets `Settings.path` to a file of the test.

@@ -20,7 +20,7 @@ The user (issue 44): "Make the tests loadable scenarios. Give me or put me whate
 
 ## Read the verdicts
 
-- **The file** is `trials.cfg` in the user folder of the game, on the Mac `~/Library/Application Support/Godot/app_userdata/Gravescraper/trials.cfg`: a part for each title with `mark` (good, bad or skip), `words`, the issue, when, which version, and the commands.
+- **The file** is `trials.cfg` in the user folder of the game, on the Mac `~/Library/Application Support/Gravescraper/trials.cfg`: a part for each title with `mark` (good, bad or skip), `words`, the issue, when, which version, and the commands.
 - **After reading:** a line marked good goes out of the table. A line marked bad stays until the fault is mended. Then change the title a little, because the verdict belongs to the title, and the thing is open again.
 
 ## Write a line
