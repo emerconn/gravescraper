@@ -55,6 +55,12 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 - **30 frames a second at most** (`IDLE`, `rests` in `settings.gd`, asked in every frame of a real game) while the game waits. The game doesn't wait while a friend fights on (`alone` in `coop.gd`), or while a new game loads, because every frame does a part of that work. `lines.gd` leaves out the time without focus and the first second afterwards, so few frames never look like a slow computer.
 - **The screen may go dark** (`bright` in `settings.gd`) while the game waits and no friend is here. The engine keeps the screen on otherwise (`keep_screen_on`). Only the screen: a Mac stays awake as long as an app plays sound, and the game's mixer never stops.
 
+## The screen
+
+- **Every text is a share of the screen's height** (the display is 648 units high), so an enlarged desktop changes nothing in full screen.
+- **The start size of the window grows with the desktop** on Windows and Linux (`grows`): 1440 x 900 dots were half as big at 200%, letters and all. The other sizes are dot for dot what the player has chosen. On a sharp Mac the start window is just as small (720 x 450 points), and stays so until the user decides.
+- **The notch of a MacBook needs nothing:** the engine asks macOS for the system's own full screen, and that window begins below the notch (33 of 1,117 points, measured on 2026-12-29 at another app with the same full screen). Only a window without a frame over the whole screen would get under the notch, and then `DisplayServer.get_display_safe_area` says how far.
+
 ## The settings
 
 - **The four oldest settings** (mouse, view movement, volume, brightness) are still sliders in `hud.gd`, because forty places ask the sliders.

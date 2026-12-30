@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "big_letters", "wide_view"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -429,6 +429,19 @@ func other_apps() -> void:
 	a = await new_game()
 	check(a.hud.elsewhere, "the next game knows that the player is still in the other app")
 	looks(true)
+	a.free()
+
+# The start window on a desktop that the player has enlarged. The smallest text has 14 of the 648 units that the display is high.
+func windows() -> void:
+	for of: Array in [[1.0, Vector2i(1920, 1032), Vector2i(1440, 900)], [1.0, Vector2i(1280, 720), Vector2i(1440, 900)], [1.0, Vector2i(3840, 2112), Vector2i(1440, 900)], [2.0, Vector2i(3840, 2064), Vector2i(2880, 1800)],
+			[1.5, Vector2i(3840, 2088), Vector2i(2160, 1350)], [1.5, Vector2i(1920, 1008), Vector2i(1532, 957)], [1.25, Vector2i(2560, 1390), Vector2i(1800, 1125)], [1.0, Vector2i(), Vector2i(1440, 900)], [0.75, Vector2i(1920, 1032), Vector2i(1440, 900)]]:
+		var size := Settings.grows(of[0], of[1])
+		check(size == of[2] and (of[0] <= 1 or size.x < of[1].x and size.y < of[1].y), "a desktop at %d%% with room for %s has a window of %s, and the smallest letters are as high as %.1f dots at 100%%" % [of[0] * 100, of[1], size, 14 * size.y / 648.0 / of[0]])
+	var a: Node3D = await new_game()
+	for i in Settings.SIZES.size():
+		Settings.now.size = i
+		check(a.hud.settings.measures() == Settings.SIZES[i], "without an enlarged desktop size %d is %s, dot for dot" % [i, Settings.SIZES[i]])
+	Settings.now.size = 0
 	a.free()
 
 # With the biggest and the smallest letters nothing on the display lies on anything else, and nothing is off the screen.

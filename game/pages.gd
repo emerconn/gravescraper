@@ -190,7 +190,7 @@ func write_graphics() -> void:
 	choice(2, "gives", "LESS SHARP WHEN SLOW", ON, "On: the game takes away lines for a moment when frames come late")
 	choice(3, "full", "SCREEN", ["WINDOW", "BORDERLESS", "FULL"], "Borderless: other apps come up fast. Full: only the game")
 	button(4, func() -> String: return "ON SCREEN %d OF %d" % [grave.get_window().current_screen + 1, DisplayServer.get_screen_count()] if DisplayServer.get_screen_count() > 1 else "", func() -> void: settings.turn("screen"))
-	button(5, func() -> String: return "WINDOW: %d X %d" % [settings.SIZES[Settings.now.size].x, settings.SIZES[Settings.now.size].y] if Settings.now.full == 0 else "", func() -> void: settings.turn("size"))
+	button(5, func() -> String: return "WINDOW: %d X %d" % [settings.measures().x, settings.measures().y] if Settings.now.full == 0 else "", func() -> void: settings.turn("size"))
 	var six := [["shadows", "SHADOWS", "Of the lamps. The moon always throws shadows"], ["fog", "FOG", "The haze between the player and the city"], ["reflections", "REFLECTIONS", "Puddles and steel show lamps and enemies, or only the light around"],
 		["rain", "RAIN", "How many drops fall"], ["glow", "GLOW", "The halo of lamps and eyes"], ["mess", "BLOOD AND DUST", "How many blocks fly and stay"]]
 	for i in six.size():

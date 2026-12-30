@@ -7,6 +7,7 @@ extends RefCounted
 
 const ALL := [
 	[86, "TODAY", "The first seconds of the game", "", 0, "Your settings and your best result are as before. Click CLIMB OUT at once: wind, steps and shots are there from the first second. Is anything still silent?"],
+	[86, "TODAY", "The window on an enlarged desktop", "friend", 0, "On a Windows PC with the desktop at 150% or more: Esc, GRAPHICS, SCREEN on WINDOW. The first window is bigger than before, and the letters are as big as in other apps. Big enough?"],
 	[86, "TODAY", "The screen goes dark as usual", "friend", 0, "Leave the game open, go to another app and touch nothing. The screen goes dark after the time set in your system. While you play, the screen never goes dark. Right like that?"],
 	[86, "TODAY", "No stripes in the dark", "god;floor 1;sky clear;calm;go 9 14 200", 0, "Look up at the moon and the sky around the moon, then into the haze between the towers. There used to be rings, one shade apart. Is the dark smooth now, and is black still black?"],
 	[86, "TODAY", "The game behind another app", "god;fps on;floor 2;calm", 0, "Esc, GRAPHICS, and take a WINDOW instead of the full screen. Then click on another app: the counter drops to 30. Click on the game: all frames are back at once, and the picture is sharp."],

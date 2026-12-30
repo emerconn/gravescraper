@@ -250,6 +250,15 @@ func fits_screen() -> void:
 
 func fits_window() -> void:
 	var window := arena.get_window()
-	if now.full == 0 and window.mode == Window.MODE_WINDOWED and choices("size").has(now.size) and window.size != SIZES[now.size]:
-		window.size = SIZES[now.size]
+	if now.full == 0 and window.mode == Window.MODE_WINDOWED and choices("size").has(now.size) and window.size != measures():
+		window.size = measures()
 		window.move_to_center()
+
+# How many dots the window has. Every size but the first is what the player has chosen, dot for dot.
+func measures() -> Vector2i:
+	return SIZES[now.size] if now.size > 0 or OS.get_name() == "macOS" else grows(DisplayServer.screen_get_scale(), DisplayServer.screen_get_usable_rect().size)
+
+# The start size grows with the desktop, as far as the screen has room: on Windows and Linux 1440 x 900 dots are half as big on a desktop enlarged to 200%, and so was every letter.
+static func grows(scale: float, room: Vector2i) -> Vector2i:
+	var fits := Vector2(room) / Vector2(SIZES[0]) * 0.95 # the window has a title, too
+	return Vector2i(Vector2(SIZES[0]) * clampf(minf(fits.x, fits.y), 1.0, maxf(scale, 1.0)))
