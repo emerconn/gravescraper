@@ -622,7 +622,7 @@ func parts() -> void:
 		lobby().does(lobby().Sitter.THROWS)
 		check(await until(func() -> bool: return not lobby().people[1].hat, 5), "the bone of ONE takes the cap off TWO")
 	else:
-		var near := [99.0, 99.0] # how near the bone comes to the eyes of TWO, and how far the eyes of ONE look past TWO
+		var near := [99.0, 99.0] # how near the bone comes to the eyes of TWO, and how far the eyes of ONE look past TWO. The machine of ONE says when the cap goes, and on a fast line the bone here is still a metre away then
 		check(await until(func() -> bool:
 			var eyes: Vector3 = lobby().body.eyes().origin
 			for f: Dictionary in lobby().pelt.flights:
@@ -631,7 +631,7 @@ func parts() -> void:
 			var from: Transform3D = friend.where() * friend.body.eyes()
 			near[1] = minf(near[1], (-from.basis.z).angle_to(eyes - from.origin))
 			return not lobby().body.hat, 8), "TWO loses the cap")
-		check(near[0] < 0.9 and near[1] < 0.12, "the bone flies into the face of TWO, and ONE is seen to look at TWO (%.2f m, %.2f)" % near)
+		check(near[0] < 1.5 and near[1] < 0.12, "the bone flies into the face of TWO, and ONE is seen to look at TWO (%.2f m, %.2f)" % near)
 		check(await until(func() -> bool: return lobby().body.hat, 8), "and finds the cap again")
 	await all_at("the cap", 2)
 	if who == 0:
