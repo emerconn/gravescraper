@@ -74,7 +74,7 @@ func in_line() -> void:
 # A function that a new job shares with the rest of the game belongs here.
 const BOTH := [["armory.gd", ["fit", "glove", "grips", "hand_of", "links"]], ["bodies.gd", ["at", "meat", "shape"]], ["boxes.gd", ["seeded"]], ["extras.gd", ["alter", "beside", "in_one_hand"]], ["film.gd", ["bright", "even"]], ["fits.gd", ["alter"]],
 	["giants.gd", ["lump"]], ["gore.gd", ["around", "arrays", "cell_at", "extent", "loose", "measure", "snapshot"]], ["guns.gd", ["make", "sights_of"]], ["horde.gd", ["side_of"]], ["innards.gd", ["toned"]],
-	["tint.gd", ["bone", "dim", "flesh", "guess", "lump", "wet"]]]
+	["tint.gd", ["bone", "dim", "flesh", "guess", "lump", "wet"]], ["tunnel.gd", ["quantised"]]]
 
 # What several threads run at once (the top of gore.gd says why): no operator may meet anything out of a Dictionary or an Array before
 # the value has a type, and no whole numbers may be divided. This test reads the scripts, so the test finds what a crash would only find now and then.

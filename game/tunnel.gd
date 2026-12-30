@@ -192,7 +192,7 @@ static func mouth(arena: Node3D, at: Vector3) -> void:
 		arena.player.add_collision_exception_with(fence)
 	var stone := Wreck.rubble_look(arena)
 	var dice := hash(Vector2i(middle.x, middle.z))
-	hangs(root, "rim", Vector3.ZERO, Arena.Gore.alone(rim.bind(stone, dice)))
+	hangs(root, "rim", Vector3.ZERO, rim(stone, dice))
 	if not is_here(arena): # the floor over the player: the tube would hang down into the player's floor, so the tube waits (`deepens`)
 		return
 	if not arena.level.has_node(tube_of(middle)):
@@ -286,7 +286,7 @@ static func arch(arena: Node3D, at: Vector3, angle: float) -> void:
 	root.position = at * Vector3(1, 0, 1)
 	root.rotation.y = angle
 	arena.level.add_child(root)
-	hangs(root, "slime", Vector3.ZERO, Arena.Gore.alone(arched.bind(Wreck.rubble_look(arena), hash([snappedf(at.x, 0.5), snappedf(at.z, 0.5)]))))
+	hangs(root, "slime", Vector3.ZERO, arched(Wreck.rubble_look(arena), hash([snappedf(at.x, 0.5), snappedf(at.z, 0.5)])))
 
 static func arched(stone: Color, dice: int) -> Array:
 	var rng := Arena.seeded(dice)
