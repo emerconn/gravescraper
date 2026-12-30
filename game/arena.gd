@@ -109,7 +109,7 @@ const BUILD_TIME := 1.4 # for the next floor to drop in
 const DEAR := 8.0 # see half_full
 const SEAL_TIME := 1.8 # for the stairs to rise and close the hole behind you
 const HEAL := 35
-const BOSS_EVERY := 5 # floors. Pack-a-Punch is on the one before.
+const BOSS_EVERY := 5 # floors
 const CROWD := 20 # most zombies at once
 const RICH := 5 # the last floor on which you're paid in full (earn)
 const BODIES := 12 # most dead bodies lying around
@@ -953,7 +953,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) else Floors.theme(tower_seed, wave).name], true)
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else "PACK-A-PUNCH IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 

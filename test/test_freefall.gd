@@ -165,7 +165,7 @@ func between() -> void:
 	await until(func() -> bool: return f.how != "cracks", 400)
 	check(f.how == "" and not f.done and a.wave == 12 and a.level.visible, "the floor holds while the player hangs from the edge (%s)" % p.edge.how)
 	# The floor breaks without being asked, in the second half of the tides
-	await crowd(a, range(f.due() + 3, 40).filter(func(n: int) -> bool: return Floors.shell(1, n) == "inside" and not a.Goals.of(1, n) and not Floors.has_press(n) and n % 5)[0], 12, 12)
+	await crowd(a, range(f.due() + 3, 40).filter(func(n: int) -> bool: return Floors.shell(1, n) == "inside" and not a.Goals.of(1, n) and n % 5 not in [0, 4])[0], 12, 12)
 	await until(func() -> bool: return f.is_ready(), 600)
 	f.prepare()
 	a.rush.mood = "tide"

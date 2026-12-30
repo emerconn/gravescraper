@@ -87,9 +87,9 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 - **The grime costs no draw**: all of the grime is in the one material every gun and glove has (near a wall in a twin of the material, [near](near.md)). The grime only shows within 1.5 m of the player's eyes, or a gun on a wall would be bloody as well. Where a block is comes from `spot`, so a stain stays in place while the gun moves.
 - **Empty shells** (`brass.gd`) are worked out once as the shells fly out, and the shader does the rest, so hundreds may lie about (`MOST`). `lie` keeps where each shell lies, and the shells drop once more when a crate goes (`drops`), each in the shell's own place in the swarm.
 
-## Pack-a-Punch, on the floor before a boss
+## Pack-a-Punch, on every floor from 6 on
 
-- **When the machine is there** (`has_press` in `floors.gd`, also on floors with the twist `brutes`): only while the player fights. When every enemy is dead the machine goes (`close_down` in `shop.gd`), and the player gets the gun that was in the machine (the user). Leave the floor without the gun and the gun comes along.
+- **When the machine is there** (`has_press` in `floors.gd`: floor 4, and every floor from 6 on): only while the player fights. When every enemy is dead the machine goes (`close_down` in `shop.gd`), and the player gets the gun that was in the machine (the user). Leave the floor without the gun and the gun comes along.
 - **Twice** (`MAX_LEVEL` in `guns.gd`): guns can be Pack-a-Punched twice.
 - **The machine keeps the player's gun for 5 seconds** (`hand_over`, `take_back` in `loadout.gd`): the gun stays in `guns`, marked `away`, so anything new that uses `weapon()` must cope with an empty hand.
 - **With friends** there's one machine for all: `press` and `unpress` say whose gun is in the machine (`whose`), and nobody else can use the machine until the gun is out.

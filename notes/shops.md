@@ -32,7 +32,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **Every stand has a separate shape** (the user: patching up and digging again were the same stone wall), so nobody has to read what the stand is: a gun rack, a low crate, a morgue's medicine cabinet with a red cross.
 - **A stand only sells to a player right before the front** who looks at the stand (`before_you`, `NEAR`; the user). A new kind of stand needs a line in `FRONTS` ([left-hand](left-hand.md)).
 - **Solid is what the player sees** (`Arena.hard`; issue 60): blood hung across the open front of the Pack-a-Punch, because the machine was one solid box. The suite `stands` sprays every stand from four sides.
-- **During a floor** only the mystery box and an ammo crate are out, and Pack-a-Punch on the floor before a boss and on floors with the twist `brutes` (`has_press` in `floors.gd`).
+- **During a floor** only the mystery box and an ammo crate are out, and Pack-a-Punch on floor 4 and on every floor from 6 on (`has_press` in `floors.gd`; the user, 2026-12-30), at half the price with the twist `brutes`.
 
 ## Coffins
 

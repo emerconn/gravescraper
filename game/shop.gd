@@ -1,6 +1,6 @@
 extends Node3D
 # Things the player walks up to and uses. Coffins, each with an upgrade, and the stands beside the coffins come up by the stairs when a floor is
-# cleared. The mystery box and a crate of ammo are out on the floor while you fight, and Pack-a-Punch on the floor before a boss.
+# cleared. The mystery box and a crate of ammo are out on the floor while you fight, and Pack-a-Punch on the floor before the first boss and on every floor from 6 on.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
@@ -509,7 +509,6 @@ func build_machine(color: Color) -> void:
 		name_tag.pixel_size = 0.0018
 		var tag := label("$%d" % (perk.price / (2 if arena.twist() == "infested" else 1)), Color("fff4dc"), Vector3(x, 0.78, 0.43), true)
 		tag.pixel_size = 0.0026
-	label("LAST CALL", color, Vector3(0, 2.3, 0.43))
 	for y: float in [2.12, 2.48]:
 		add_child(Arena.mesh_box(Vector3(2.1, 0.025, 0.02), Arena.glow(color), Vector3(0, y, 0.425)))
 	light(color, Vector3(0, 1.6, 1.3))
@@ -858,7 +857,7 @@ func price() -> int:
 	match kind:
 		"coffin": return 0
 		"box": return 0 if paid else BOX_PRICE
-		"pap": return 0 if press.at >= 0 else PAP_PRICES[mini(arena.player.weapon().level, 1)]
+		"pap": return 0 if press.at >= 0 else PAP_PRICES[mini(arena.player.weapon().level, 1)] / (2 if arena.twist() == "brutes" else 1)
 		"ammo": return 200 + 50 * arena.wave
 		"heal": return 300 + 50 * arena.wave
 		"soda": return PERKS[item].price / (2 if arena.twist() == "infested" else 1)
