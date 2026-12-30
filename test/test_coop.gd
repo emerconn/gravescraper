@@ -3656,12 +3656,13 @@ func fallen() -> void:
 		Input.action_press("forward")
 		Input.action_press("use")
 		check(await until(func() -> bool: return a.wave == 3 or a.over, 9) and not a.over and a.is_dark(), "ONE falls, alone, and is one floor down")
+		FileAccess.open(notes + "/0.down", FileAccess.WRITE).close()
 		Input.action_release("forward")
 		Input.action_release("use")
 		p.god = true
 		check(await until(func() -> bool: return a.coop.mates.size() == 1, 25), "a friend comes")
 	else:
-		await wait(14)
+		await until(func() -> bool: return FileAccess.file_exists(notes + "/0.down"), 40) # never by the clock: on a busy machine ONE was still on the fourth floor after 14 seconds
 		await enter_room(false)
 		a.player.god = true
 	await all_at("in the dark")

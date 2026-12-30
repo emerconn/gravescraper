@@ -40,16 +40,16 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 ## Write a test
 
 - **A new suite needs two places:** the function in a test script, and `<script>:<suite>` on one line of `test/suites.txt`, the list that `scripts/test.sh` and GitHub both read. Add a row to the table below.
-- **No suite takes longer than about a minute** (`TOOK`), because everybody waits for the longest one. The 16 machines are full (four cores each, `test/suites.txt`), so a run only gets faster when suites get cheaper. Cut a long suite in pieces, each with a separate game (`on_the_range`).
+- **No suite takes longer than about a minute** (`TOOK`), because all wait for the longest. The 16 machines are full (four cores each, `test/suites.txt`), so only cheaper suites make a run faster. Cut a long suite in pieces, each with a separate game (`on_the_range`).
 - **Suites are deaf** (`_init` in `test_fps.gd`): every sound is a second of silence, which the game plays, stops and counts as ever, because making sounds was two thirds of the cost. `HEARS` lists the suites with real sounds, and a script that isn't called `test_…gd` always has real sounds.
-- **On a busy machine the game is slower than the clock**, because a frame counts for 67 ms at most. So bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames, and look for the body you mean instead of counting bodies.
+- **On a busy machine the game is slower than the clock**, because a frame counts for 67 ms at most, and bodies and fires last longer than a `wait` thinks. Wait by the clock, never by a number of frames, and look for the body you mean instead of counting bodies. A late friend waits for a file of the first player, never for seconds.
 - **Other threads do nothing in suites** except in `threads`, because suites count frames.
 - **Ask `is_instance_valid` first** about every enemy that may be gone: calling a freed object kills even the debug engine.
 - **Shooting at a zombie on the wall:** `aim` takes a player who leans out back in. Stand right over the zombie and look a little past straight down, as `debts` does. A body that goes over the edge takes along any zombie that hangs there.
 - **Go after the enemy** (`goes_after`): a shotgun throws a gargoyle 20 metres away or behind a wall, and from there not one of 60 shots kills.
 - **Every loop that waits needs an end**, or the test looks like a game that hangs.
-- **Measure free room with the body** (`test_move`), not with rays: rays look over a ledge as high as a hand, and the bot walked against the ledge.
-- **In `carry`** a horizontal scythe cut can take just the legs: check that the crawler still has the warhead before the kill. Clear loose arms before checking F and V on the dropped shell, because a club in reach takes F.
+- **Measure free room with the body** (`test_move`), not with rays: rays look over a low ledge, where the bot got stuck.
+- **In `carry`** a horizontal scythe cut can take just the legs: check that the crawler still has the warhead before the kill. Clear loose arms before checking F and V on the dropped shell: a club in reach takes F.
 
 ## Which suite checks what
 
