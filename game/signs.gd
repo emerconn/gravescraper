@@ -325,7 +325,7 @@ func arrow_gun() -> Array:
 
 func arrow_press() -> Array: # when the machine is any use to the player
 	var m := machine()
-	return [] if arena.goal and not arena.goal.done else at_least(["PACK-A-PUNCH", m.global_position + Vector3.UP * 2.6, purple(m), 7.0]) if m and m.press.at < 0 and arena.cash >= m.price() and not m.blocked() else []
+	return [] if arena.goal and not arena.goal.done else at_least(["BLACK FORGE", m.global_position + Vector3.UP * 2.6, purple(m), 7.0]) if m and m.press.at < 0 and arena.cash >= m.price() and not m.blocked() else []
 
 func purple(m: Node3D) -> Color:
 	return Color(m.COLORS.pap).lerp(Color.WHITE, 0.25)

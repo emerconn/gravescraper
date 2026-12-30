@@ -6,9 +6,9 @@ const Shop := preload("res://game/shop.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Sfx := preload("res://game/sfx.gd")
 const HELP := """god                 can't die (again to turn off)
-give <gun> [0-2]    takes the place of your first pistol, or else of the gun in your hands; number is Pack-a-Punch level
+give <gun> [0-2]    takes the place of your first pistol, or else of the gun in your hands; number is Black Forge level
 give drone          a gun drone for 3 or 4. Or: give kamikaze, give apache, give mech
-pap [0-2]           Pack-a-Punch the gun in your hands
+pap [0-2]           Black Forge the gun in your hands
 money [amount]      10000 if you don't say
 health [amount]     heals you, or adds this much, even past your most. health -90 leaves next to nothing
 ammo                endless ammo (again to turn off)

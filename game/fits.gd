@@ -1,5 +1,5 @@
 extends RefCounted
-# What the gunsmith can fit to a gun, one attachment at a time: exactly two for every weapon (the user), and everything else is a standard part (sets.gd). The attachment stays on through Pack-a-Punch. What each does while the player plays is in smith.gd.
+# What the gunsmith can fit to a gun, one attachment at a time: exactly two for every weapon (the user), and everything else is a standard part (sets.gd). The attachment stays on through Black Forge. What each does while the player plays is in smith.gd.
 #
 # takes: the places on the gun that the attachment takes up, so no standard part can be there (sets.gd). tag: beside the gun's name on the screen. times: numbers of the gun that the attachment multiplies. sets: what the attachment adds, or replaces.
 # parts and pivots: what the player sees of the attachment, as in armory.gd: [material, size, middle, group, turn]. "!ff2a1a" is a light of that colour.

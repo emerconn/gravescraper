@@ -338,7 +338,7 @@ var m := yard.stand("pap", "", from + Vector3(0, 0, -3), 0.0, 0.0)
 cash = 99999
 await get_tree().create_timer(1.2).timeout
 m.use()
-await watch.call("Pack-a-Punch", 5.4)
+await watch.call("Black Forge", 5.4)
 m.use()
 await watch.call("and taking the gun back", 0.5)
 var b := yard.stand("box", "", from + Vector3(0, 0, -1.4), 0.0, 0.0)

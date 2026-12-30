@@ -8,7 +8,7 @@ const Boss := preload("res://game/boss.gd")
 const WOBBLE := 0.035 # radians that the bot's aim is off, most of the time less
 const SLOWEST := 60 * 420 # steps
 
-# By floor: [gun, Pack-a-Punch level, attachment, upgrades]. A floor earns about one purchase (earn in arena.gd): 6,000 up to floor 5, 18,000 up to floor 10, 30,000 up to floor 15.
+# By floor: [gun, Black Forge level, attachment, upgrades]. A floor earns about one purchase (earn in arena.gd): 6,000 up to floor 5, 18,000 up to floor 10, 30,000 up to floor 15.
 const HAS := {
 	usual = {5: ["smg", 0, "tape", []], 10: ["rifle", 1, "bayonet", ["hands"]], 15: ["rifle", 2, "bayonet", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep"]], 25: ["minigun", 2, "harness", ["hands", "deep"]]},
 	mini = {5: ["smg", 1, "", ["deep"]], 10: ["minigun", 1, "", ["hands"]], 15: ["minigun", 2, "", ["hands", "deep"]], 20: ["minigun", 2, "harness", ["hands", "deep"]]}, # the gun that every bot of whole runs bought

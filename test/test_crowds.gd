@@ -255,7 +255,7 @@ func squeezes(gap: Array) -> Array:
 		print("PASSAGE %s %s: %d walked, the last after %.0f s, longest stood %.1f s (%s, %s), map %s" % [gap[0], "across" if gap[1].x else "down", walked.size(), walked.map(func(w: Dictionary) -> float: return w.secs).max(), worst.still, worst.kind, worst.how, a.map[gap[0]]])
 	return walked
 
-# Along the wall that the Pack-a-Punch stands against, from one side of the machine to the player on the other side. The machine is solid, takes most of the
+# Along the wall that the Black Forge stands against, from one side of the machine to the player on the other side. The machine is solid, takes most of the
 # cell and isn't on the map: in a strip two cells wide everybody ran into the front of the machine.
 func passes_by(shop: Node3D) -> Array:
 	var c: Vector2i = a.cell_of(shop.position)
@@ -268,7 +268,7 @@ func passes_by(shop: Node3D) -> Array:
 	for k in 10:
 		from.append(at.call(c + along * int(ends[0])) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)))
 	var walked := await walks(at.call(c + along * int(ends[1])), from)
-	print("PACK-A-PUNCH at %s: %d walked past, the last after %.1f s, longest stood %.1f s" % [c, walked.size(), walked.map(func(w: Dictionary) -> float: return w.secs).max(), walked.map(func(w: Dictionary) -> float: return w.still).max()])
+	print("BLACK FORGE at %s: %d walked past, the last after %.1f s, longest stood %.1f s" % [c, walked.size(), walked.map(func(w: Dictionary) -> float: return w.secs).max(), walked.map(func(w: Dictionary) -> float: return w.still).max()])
 	return walked
 
 func puts(at: Vector3, kind: String) -> Node3D:

@@ -123,7 +123,7 @@ func two_ways(a, p) -> void:
 			"infested":
 				stands.soda.item = "skull"
 				check(kinds.get("host", 0) > 14 and stands.soda.price() == 1250, "INFESTED: parasites in many, and sodas are cheap (%d of 80, $%d)" % [kinds.get("host", 0), stands.soda.price()])
-			"brutes": check(brutes >= 2 and pressed, "HEAVYWEIGHTS: brutes, and Pack-a-Punch")
+			"brutes": check(brutes >= 2 and pressed, "HEAVYWEIGHTS: brutes, and Black Forge")
 		if id != "crowd":
 			check(many == 22 and pays == 50, "%s: as many as ever, for the usual money" % id)
 	a.Floors.picked.clear()
@@ -134,7 +134,7 @@ func two_ways(a, p) -> void:
 	p.guns.assign([a.Guns.make("rifle"), a.Guns.make("pistol")])
 	p.loadout.equip(0)
 	var machine = a.press_stand()
-	check(machine and machine.global_position.distance_to(a.by_stairs(0, 0)) > 4 and not machine.blocked(), "on the floor before the boss, Pack-a-Punch is out there while you fight")
+	check(machine and machine.global_position.distance_to(a.by_stairs(0, 0)) > 4 and not machine.blocked(), "on the floor before the boss, Black Forge is out there while you fight")
 	machine.use()
 	await frames(30)
 	a.floor_cleared()
@@ -570,7 +570,7 @@ func wares() -> void:
 	p.guns[0].extras = {rail = "sawed_off_torch"}
 	p.loadout.hand_over()
 	p.loadout.take_back()
-	check(p.weapon().fit == "dragon" and p.weapon().level == 1 and p.weapon().stats.pellets == 14 and p.weapon().extras.size() == 1, "Pack-a-Punch leaves the attachment and the parts on")
+	check(p.weapon().fit == "dragon" and p.weapon().level == 1 and p.weapon().stats.pellets == 14 and p.weapon().extras.size() == 1, "Black Forge leaves the attachment and the parts on")
 	smith.free()
 
 	# The minigun runs away with you from the hip
@@ -610,7 +610,7 @@ func wares() -> void:
 			for fit in a.Guns.FITS:
 				if a.Guns.FITS[fit].gun == id:
 					say.append_array(a.Guns.about(id, level, fit))
-			check(level == 2 or a.Guns.upgrade(id, level)[1] != "", "Pack-a-Punch says what the upgrade does to %s %s" % [a.Guns.make(id, level).stats.name, a.Guns.upgrade(id, level) if level < 2 else ""])
+			check(level == 2 or a.Guns.upgrade(id, level)[1] != "", "Black Forge says what the upgrade does to %s %s" % [a.Guns.make(id, level).stats.name, a.Guns.upgrade(id, level) if level < 2 else ""])
 	for line in say:
 		if a.hud.plain.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > a.hud.BESIDE:
 			long.append(line)
@@ -746,7 +746,7 @@ func wares() -> void:
 	check(p.weapon().id == "gravity" and p.weapon().level == 2, "console gives a gun by part of the gun's name")
 	con.run("give smg")
 	con.run("pap")
-	check(p.weapon().level == 1, "console Pack-a-Punches")
+	check(p.weapon().level == 1, "console forges")
 	a.cash = 0
 	con.run("money 1234")
 	check(a.cash == 1234, "console gives money")

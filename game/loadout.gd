@@ -1,5 +1,5 @@
 extends RefCounted
-# The guns the player carries: taking, filling and swapping guns, putting parts on a gun, the way into the Pack-a-Punch and back, and the gun in the player's hands.
+# The guns the player carries: taking, filling and swapping guns, putting parts on a gun, the way into the Black Forge and back, and the gun in the player's hands.
 
 const Player := preload("res://game/player.gd")
 const Arena := preload("res://game/arena.gd")
@@ -66,7 +66,7 @@ func take(id: String, level := 0) -> void:
 	stock(me.weapon())
 	fill(me.weapon())
 
-# Into the Pack-a-Punch machine the gun goes. Until the player takes the gun back, that hand is empty.
+# Into the Black Forge machine the gun goes. Until the player takes the gun back, that hand is empty.
 func hand_over() -> void:
 	me.weapon().away = true
 	if me.guns.size() > 1:

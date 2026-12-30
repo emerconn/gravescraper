@@ -42,7 +42,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - Shots take off chunks, limbs and heads. Headshots pay more. Throw enemies off the roof, cut enemies up, freeze enemies solid.
 - From floor 3 on, a limb you shot off crawls to a grave. Stamp on the limb, or something made of all the limbs climbs out.
 - Some zombies wear what you want: a warhead that burns the city, belts of ammunition, an axe in the skull.
-- Kills earn money for guns, ammo, healing, attachments and two rounds of Pack-a-Punch. The mystery box is a coffin with a hole: put your arm in, and hold F to go deeper.
+- Kills earn money for guns, ammo, healing, attachments and two rounds of Black Forge. The mystery box is a coffin with a hole: put your arm in, and hold F to go deeper.
 
 **The edge**
 - A hard blow takes you over the edge, or Space against the parapet. You hang by one hand and shoot with the other: Space pulls you up, A and D move your hand away from boots, F pulls an enemy over by the ankle, V kicks an enemy off your leg. A friend takes your wrist with F.

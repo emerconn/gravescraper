@@ -68,7 +68,7 @@ const TWISTS := {
 	restless = {name = "THE RESTLESS", bad = "most enemies run", good = "take one more coffin", from = 2, color = "ff5a4a"},
 	blackout = {name = "BLACKOUT", bad = "no lamps, thick fog", good = "a free drone at the end", from = 2, color = "7adfff"},
 	infested = {name = "INFESTED", bad = "parasites in many", good = "sodas for half the price", from = 4, color = "a8e05a"},
-	brutes = {name = "HEAVYWEIGHTS", bad = "two more brutes", good = "Pack-a-Punch at half the price", from = 4, color = "c04dff"},
+	brutes = {name = "HEAVYWEIGHTS", bad = "two more brutes", good = "the Black Forge at half the price", from = 4, color = "c04dff"},
 }
 const PATCHES := [
 	[["....", ".cc.", "....", "...."], ["#...", "....", "....", "...#"], ["....", "..c.", ".c..", "...."], [".##.", ".#..", "....", "...."], ["....", "...#", "...#", "...."]],
@@ -230,7 +230,7 @@ static func slab_floor(tower: int) -> int:
 static func one_way(floor_number: int) -> bool:
 	return floor_number % Arena.BOSS_EVERY == 0 or floor_number == HOIST
 
-# Pack-a-Punch is out there while you fight: on the floor before the first boss, and after that boss on every floor (the user, 2026-12-30).
+# Black Forge is out there while you fight: on the floor before the first boss, and after that boss on every floor (the user, 2026-12-30).
 const PRESSES := 6 # from this floor on
 static func has_press(floor_number: int) -> bool:
 	return floor_number >= PRESSES or floor_number == Arena.BOSS_EVERY - 1 or twist_of(floor_number) == "brutes"

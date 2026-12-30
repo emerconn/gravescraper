@@ -640,7 +640,7 @@ func catches() -> void:
 		"ammo":
 			me.guns.map(me.loadout.fill)
 			arena.play("bandolier")
-			arena.hud.announce("AMMO")
+			arena.hud.announce("FRESH LEAD")
 		"money":
 			arena.earn(Adrift.PAYS, true)
 			arena.play("case_latch")

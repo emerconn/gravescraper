@@ -29,7 +29,7 @@ F with a zombie right in front of the player: the player holds the zombie as a s
 ## The shield
 
 - **What comes from ahead** (`catches`, `take_apart`): takes pieces off the zombie instead of hurting the player, and in the end the player holds an arm or a head (`all_thats_left`).
-- **Never call `hurt` for a blow the held zombie takes** (`smarts` only makes the zombie flinch), or Insta-Kill kills the zombie. A frozen zombie is the exception, and shatters.
+- **Never call `hurt` for a blow the held zombie takes** (`smarts` only makes the zombie flinch), or a hit that kills at once kills the zombie. A frozen zombie is the exception, and shatters.
 - **The player's own shots** (`shot_through`) go past the zombie's ear, but tear out whatever is in the way.
 - **Holding a zombie isn't safe**: only the front is covered (`COVERS`). The zombie's free hand gets through now and then (`CLAWS`): the player sees the hand go back, right where the player aims, and may shoot the hand off. A burning zombie burns the player (`BURNS`).
 - **A blow much harder than usual** (`HARD`, `ripped_away`), like a brute's, tears the zombie out of the player's hand.

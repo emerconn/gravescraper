@@ -137,7 +137,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **box**: mystery box. `reach` `dark` `hole`
 
 **Guns and shops**
-- **guns**: looks, reloads, shots, Pack-a-Punch. `guns` `shots` `armory` `forge` `fire` `grime` `brass` `lens` `press`
+- **guns**: looks, reloads, shots, Black Forge. `guns` `shots` `armory` `forge` `fire` `grime` `brass` `lens` `press`
 - **bow**: `arrow` `stake` `chain`
 - **rope**: enemies tied together. `ropes` `rope` `ballast` `lifeline`
 - **attachments**: `fits` `sets` `extras` `torch` `bench` `rack` `smith` `ice` `lob`

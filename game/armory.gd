@@ -5,7 +5,7 @@ extends RefCounted
 # pivots: what a group turns around. grip and fore: where the right and left hand hold the gun, and hands: how (see shape).
 # swap: for a gun whose new magazine is out before the old one is gone. from: in your hand. out: the old one leaves. home: the new one
 # is in. by: where the player holds the magazine.
-# second: more parts, only after the second Pack-a-Punch.
+# second: more parts, only after the second Black Forge.
 # reload: for each group, "gun" for the whole thing and "left" for that hand: [when 0-1, moved by, turned by] ...
 # events: [when, what, sound, pitch, louder by]: "drop" throws the old magazine away, "shells" throws out empties one by one, "seat" and "rack" jolt
 # your hands, "" is only a sound. Every sound belongs to something you see move at that moment.

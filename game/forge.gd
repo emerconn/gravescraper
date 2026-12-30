@@ -11,7 +11,7 @@ extends RefCounted
 # the left, v from the muzzle. "f" muzzle end and "b" the end towards you: u from the left, v from the top. Less than 0 counts from the
 # other end (-1 is the last block), and MID puts the picture in the middle. A letter:
 #   .  nothing     #  a block gone     @  two gone, deep and black     %  three
-#   -  cut in once the gun is Pack-a-Punched, with the gun's light at the bottom     =  the same, only at level II
+#   -  cut in once the gun is forged, with the gun's light at the bottom     =  the same, only at level II
 #   +  stands out, of the same stuff
 #   d s b ... another stuff (STUFF), level with the rest. D S B: the same, but the block stands out: a screw, a rivet
 # ">1847" as rows cuts the number in, three blocks wide each, readable from both sides, and ">o1847" writes the number in bone.

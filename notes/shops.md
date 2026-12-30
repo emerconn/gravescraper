@@ -16,7 +16,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 
 | File | What the file does |
 |---|---|
-| `game/shop.gd` | Everything the player walks up to and uses: coffins, the stands by the stairs, the soda machine, the mystery box, ammo, Pack-a-Punch, and the prices. |
+| `game/shop.gd` | Everything the player walks up to and uses: coffins, the stands by the stairs, the soda machine, the mystery box, ammo, Black Forge, and the prices. |
 | `game/yard.gd` | The yard in front of the stairs at the end of a floor (`arena.yard`): which stands come up and where, dealing coffins, and how many coffins the player may still take. |
 | `game/perks.gd` | Every upgrade a coffin can hold, which build the upgrade belongs to, and how coffins are dealt. Add upgrades here. |
 | `game/soda.gd` | The cans in the soda machine, and the player's hands drinking a can. |
@@ -31,8 +31,8 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **The place is kept free of walls** (`landing` and `lane` in `floors.gd`), with room behind the coffins and in front of the stands beside the stairs: the player must be able to step back and look at everything (the user).
 - **Every stand has a separate shape** (the user: patching up and digging again were the same stone wall), so nobody has to read what the stand is: a gun rack, a low crate, a morgue's medicine cabinet with a red cross.
 - **A stand only sells to a player right before the front** who looks at the stand (`before_you`, `NEAR`; the user). A new kind of stand needs a line in `FRONTS` ([left-hand](left-hand.md)).
-- **Solid is what the player sees** (`Arena.hard`; issue 60): blood hung across the open front of the Pack-a-Punch, because the machine was one solid box. The suite `stands` sprays every stand from four sides.
-- **During a floor** only the mystery box and an ammo crate are out, and Pack-a-Punch on floor 4 and on every floor from 6 on (`has_press` in `floors.gd`; the user, 2026-12-30), at half the price with the twist `brutes`.
+- **Solid is what the player sees** (`Arena.hard`; issue 60): blood hung across the open front of the Black Forge, because the machine was one solid box. The suite `stands` sprays every stand from four sides.
+- **During a floor** only the mystery box and an ammo crate are out, and Black Forge on floor 4 and on every floor from 6 on (`has_press` in `floors.gd`; the user, 2026-12-30), at half the price with the twist `brutes`.
 
 ## Coffins
 
@@ -65,7 +65,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **What says "guns" from afar** is the pale tube in the cage over the beam and the pale board in the tube's light. The board is painted darker than the board looks: with `b3aa90` the board outshone the gun. A pale border round the gun on sale was worse: the bow of bone vanished, and thick guns had a ghost beside the gun.
 - **The gun on sale lies in two cradles** (`rests_of`): `undersides` measures how low the gun reaches in strips of 2 cm, and `rest` takes the most level place before and behind the middle. So a new gun needs no numbers. Only the bow is different: the bow hangs by the upper limb, and a peg holds the arrow.
 - **Everything around the gun depends on the gun** (`leftovers`): rusty guns and outlines come from the boxes in `armory.gd`, not from `forge.gd`, so all are in one batch and cost no time. What would touch the gun on sale isn't hung up (`hang`).
-- **A gun that the player carries is gone from the rack** (`shows`; the user), at any level and in either slot, also a gun in the Pack-a-Punch. The cradles and the outline stay, and the tag says TAKEN. The gun is back as soon as the player has no such gun. Only set when the answer changes ([light](light.md)).
+- **A gun that the player carries is gone from the rack** (`shows`; the user), at any level and in either slot, also a gun in the Black Forge. The cradles and the outline stay, and the tag says TAKEN. The gun is back as soon as the player has no such gun. Only set when the answer changes ([light](light.md)).
 - **Layers of paint on the board** are a millimetre apart: dirt, outline, the board's paint inside the outline, holes, blood. A new layer needs a separate thickness, or the suite `flush` complains.
 
 ## Trying a gun

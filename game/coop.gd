@@ -1126,7 +1126,7 @@ func hear_want_more(v: Array) -> void:
 	if fits(v, [TYPE_INT]) and leads():
 		arena.wake(clampi(v[0], 0, 12))
 
-# The friend's gun goes into the Pack-a-Punch, and nobody else's until that gun is out again.
+# The friend's gun goes into the Black Forge, and nobody else's until that gun is out again.
 func hear_press(from: int, v: Array) -> void:
 	var machine = arena.press_stand()
 	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_INT]) and v[0] == arena.wave and machine and mates.has(from) and Arena.Guns.ALL.has(v[1]) and v[2] in range(Arena.Guns.MAX_LEVEL):
@@ -2174,7 +2174,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		for tag: Variant in s.marks.slice(0, 3):
 			if tag is int:
 				arena.goal.wear(tag)
-	var gun: Variant = s.get("press") # a friend's gun, in the Pack-a-Punch
+	var gun: Variant = s.get("press") # a friend's gun, in the Black Forge
 	var machine = arena.press_stand()
 	if machine and machine.press.at < 0 and gun is Array and fits(gun, [TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_FLOAT]) and gun[0] != net.me and gun[0] in range(4) and Arena.Guns.ALL.has(gun[1]) and gun[2] in range(Arena.Guns.MAX_LEVEL):
 		machine.press.take(gun[1], gun[2], machine.global_transform, gun[0])

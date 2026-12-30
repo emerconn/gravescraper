@@ -7,7 +7,7 @@ paths:
 
 # Bow and crossbow: arrows, bolts that pin, and the chain
 
-Arrows and bolts fly, drop and stick, unlike bullets. A crossbow bolt pins a living zombie to a wall. At the second Pack-a-Punch the bow shoots a chain between two arrows. The numbers of both weapons are in `guns.gd` ([guns](guns.md)).
+Arrows and bolts fly, drop and stick, unlike bullets. A crossbow bolt pins a living zombie to a wall. At the second Black Forge the bow shoots a chain between two arrows. The numbers of both weapons are in `guns.gd` ([guns](guns.md)).
 
 ## Files
 
@@ -15,7 +15,7 @@ Arrows and bolts fly, drop and stick, unlike bullets. A crossbow bolt pins a liv
 |---|---|
 | `game/arrow.gd` | Arrows and bolts: flying, dropping, sticking in things, being picked up again. |
 | `game/stake.gd` | A crossbow bolt that pins a living zombie to a wall: the slam, the struggle, breaking the bolt and getting off the bolt. |
-| `game/chain.gd` | The chain between two arrows of the bow at the second Pack-a-Punch: a rope that cuts, and hangs there as a trap. |
+| `game/chain.gd` | The chain between two arrows of the bow at the second Black Forge: a rope that cuts, and hangs there as a trap. |
 
 ## Arrows
 

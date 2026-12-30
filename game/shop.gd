@@ -1,6 +1,6 @@
 extends Node3D
 # Things the player walks up to and uses. Coffins, each with an upgrade, and the stands beside the coffins come up by the stairs when a floor is
-# cleared. The mystery box and a crate of ammo are out on the floor while you fight, and Pack-a-Punch on the floor before the first boss and on every floor from 6 on.
+# cleared. The mystery box and a crate of ammo are out on the floor while you fight, and Black Forge on the floor before the first boss and on every floor from 6 on.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
@@ -23,7 +23,7 @@ const PAP_PRICES := [5000, 10000]
 
 const PERKS := Perks.ALL
 const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", bench = "ffb46a"}
-const TITLES := {pap = "PACK-A-PUNCH", redeal = "DIG AGAIN"} # ammunition, bandages and the gunsmith need no name (the user, 2026-12-30)
+const TITLES := {pap = "BLACK FORGE", redeal = "DIG AGAIN"} # ammunition, bandages and the gunsmith need no name (the user, 2026-12-30)
 const RACK := 2.1 # how wide the gunsmith's wall is
 const BOARDS := -0.143 # and where the front of the boards is
 const RAG_LIES := Vector3(0.56, 0.955, 0.3)
@@ -42,7 +42,7 @@ var kind := "" # gun, ammo, heal, box, pap, redeal, kit, soda, way, bench or cof
 var item := "" # which gun, upgrade or thing for your pockets
 var shown: Node3D # the gun on display, or what floats in the coffin
 var lid: Node3D
-var press: Press # Pack-a-Punch
+var press: Press # Black Forge
 var offers := {} # the other floor, or nothing for the usual one
 var cans: Array[MeshInstance3D] = [] # in the soda machine, and the light behind each
 var lamps: Array[MeshInstance3D] = []
@@ -340,7 +340,6 @@ func build_cabinet(color: Color) -> void:
 	add_child(Arena.mesh_box(Vector3(0.64, 0.64, 0.08), Arena.matte(Color("c9c4b6")), Vector3(0, 2.48, 0.02)))
 	for size: Vector3 in [Vector3(0.17, 0.5, 0.05), Vector3(0.5, 0.17, 0.051)]:
 		add_child(Arena.mesh_box(size, Arena.glow(Color("e01208"), 1.5), Vector3(0, 2.48, 0.08)))
-	get_child(-1).outline_size = 0
 	light(color.lerp(Color("fff0e6"), 0.45), Vector3(0, 2.1, 1.2))
 
 # A bench of thick planks with a vice, a board for the tools over the bench, a work lamp, and the standard attachments (extras.gd) in two rows on the
@@ -774,7 +773,7 @@ func rise(delay: float) -> void:
 		up.tween_callback(func() -> void: arena.play("coffin_open", global_position, randf_range(0.83, 1.12)))
 		up.tween_property(lid, "position:y", -2.3, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN) # into the floor: an open lid hid the next coffin
 
-# Everybody's dead, and Pack-a-Punch goes. If the player's gun is in there, the player gets the gun back, finished.
+# Everybody's dead, and Black Forge goes. If the player's gun is in there, the player gets the gun back, finished.
 func close_down() -> void:
 	if press.at >= 0 and press.whose < 0:
 		hand_back()
@@ -929,7 +928,7 @@ func prompt() -> String:
 	match kind:
 		"coffin": what = "%s: %s" % [PERKS[item].name, PERKS[item].what]
 		"box": what = "Hold F to reach in"
-		"pap": what = "Take %s" % Guns.make(press.id, press.level + 1).stats.name if press.offering else "Pack-a-Punch your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
+		"pap": what = "Take %s" % Guns.make(press.id, press.level + 1).stats.name if press.offering else "Forge your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
 		"ammo": what = "Ammo for all your guns"
 		"heal": what = "Back to full health"
 		"redeal": what = "Three other coffins"

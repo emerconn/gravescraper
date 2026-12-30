@@ -46,7 +46,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 - **The player's arms are long only while the rope pulls** (`HANGS`), and then the rope is at the player's chest. With the hands over the head all the time the arms hid the city.
 - **The player's eyes go to what there is to see** while the mouse rests (`turns_eyes`). The mouse always wins.
 - **The grave without a menu** (`sets_stage` in `grave.gd`): no writing, the headstone sunk in, the letters gone, and the zombies a step back, or nobody sees the helicopter come. The zombies go for the player as soon as the player gets away.
-- **Without a gun** the pistol is `away`, as in the Pack-a-Punch. The left hand catches, and `inspects` moves the gun while the player looks at the gun. Shooting, aiming or running ends that at once.
+- **Without a gun** the pistol is `away`, as in the Black Forge. The left hand catches, and `inspects` moves the gun while the player looks at the gun. Shooting, aiming or running ends that at once.
 - **The lamps at the sides grow with the distance** (`shine` in `copter.gd`), or nobody finds the helicopter between the lit windows.
 - **The searchlight** (`beam.gd`; the user: the light "looks like a solid cone"): no cone with a skin, but dust that shines. The shader walks along the line of sight and adds up the light: soft edges, strongest at the lamp, stops at walls, and brighter when the lamp points at the player. The lamp throws a picture (`picture`) and is the one light of the scene with a shadow.
 - **The letters of the title fall** (`comes_down` in `grave.gd`; the user): each at a different moment, on one rope first, behind the headstone, ropes and all. Nothing of the title may be left in the sky when the player is pulled up.

@@ -1,6 +1,6 @@
 extends RefCounted
 # Every gun: the gun's numbers, what makes the gun special, the gun's looks and sound.
-# "pap" holds what the first Pack-a-Punch changes. The second Pack-a-Punch makes the change stronger, and "again" is what else the second changes.
+# "pap" holds what the first Black Forge changes. The second Black Forge makes the change stronger, and "again" is what else the second changes.
 #
 # mode: bullet (default), arc (lightning that jumps), well (pulls zombies in, then flings the zombies),
 #       swing (melee), frost (freezes), rope (ties two things together)
@@ -18,7 +18,7 @@ const Extras := preload("res://game/extras.gd")
 const Rack := preload("res://game/rack.gd")
 const Gore := preload("res://game/gore.gd")
 const MAX_LEVEL := 2
-# What the player looks through once a gun is Pack-a-Punched. fov: how far the optic zooms. eye: how close the player holds the optic.
+# What the player looks through once a gun is forged. fov: how far the optic zooms. eye: how close the player holds the optic.
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
 const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 62.0, eye = 0.2}} # little, so you still see what comes from the sides
 # Before that, irons that suit the gun (add_irons). The rest have a post and a notch.
@@ -113,7 +113,7 @@ static func grows(stats: Dictionary, key: String, by: float, whole := true) -> v
 	else:
 		stats[key] = now
 
-# A gun the player can hold. "stats" is what the gun can do at the gun's Pack-a-Punch level.
+# A gun the player can hold. "stats" is what the gun can do at the gun's Black Forge level.
 static func make(id: String, level := 0, fit := "", extras := {}) -> Dictionary:
 	extras = Extras.beside(extras, fit)
 	var stats: Dictionary = ALL[id].duplicate()
@@ -182,7 +182,7 @@ static func about(id: String, level: int, fit := "") -> Array[String]:
 	lines.append(", ".join(numbers))
 	return lines
 
-# What the next Pack-a-Punch does to the gun: the new name and what's special, then each number that changes.
+# What the next Black Forge does to the gun: the new name and what's special, then each number that changes.
 static func upgrade(id: String, level: int) -> Array[String]:
 	var now: Dictionary = make(id, level).stats
 	var then: Dictionary = make(id, level + 1).stats

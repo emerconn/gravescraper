@@ -237,7 +237,7 @@ func take() -> void:
 		p.suit.left = p.suit.LASTS
 	arena.play("belt_haul")
 	arena.play("full_load" if share == 1.0 else "short_belt")
-	arena.hud.announce("EVERY GUN IS FULL" if share == 1 else "HALF THE AMMO WAS LEFT")
+	arena.hud.announce("FRESH LEAD\n%s" % ("every gun is full" if share == 1 else "half of the ammunition was left"))
 	p.body.speed += Vector3(0, -1.0, -0.3)
 	p.arms.speed += Vector3(0, 0.9, 0.5)
 	var comes := create_tween().set_parallel()

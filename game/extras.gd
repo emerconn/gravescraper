@@ -1,7 +1,7 @@
 extends RefCounted
 # Standard attachments (issue 43) on the weapon in the player's hands: the parts, what the parts change, the light of the flashlight and the beam of the laser.
 # Which weapon has which parts, and what the parts look like, is in sets.gd. One part goes in each place, and a special attachment (fits.gd) takes a place,
-# too. The gunsmith by the stairs sells the parts for the weapon in the player's hands (shop.gd), and bench.gd puts the parts on. Parts stay on through Pack-a-Punch.
+# too. The gunsmith by the stairs sells the parts for the weapon in the player's hands (shop.gd), and bench.gd puts the parts on. Parts stay on through Black Forge.
 
 const Arena := preload("res://game/arena.gd")
 const Fits := preload("res://game/fits.gd")

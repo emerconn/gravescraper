@@ -657,7 +657,7 @@ func extras(a, p) -> void:
 	Input.action_release("sprint")
 	p.guns[0] = a.Guns.make(p.guns[0].id, 1, p.guns[0].fit, p.guns[0].extras)
 	p.loadout.equip(0)
-	check(p.weapon().stats.mag > a.Guns.make("rifle", 1).stats.mag, "the parts stay on through Pack-a-Punch")
+	check(p.weapon().stats.mag > a.Guns.make("rifle", 1).stats.mag, "the parts stay on through Black Forge")
 	p.loadout.add_extra("rifle_torch")
 	await frames(2)
 	check(is_instance_valid(p.extras.lamp) and not is_instance_valid(p.extras.dot), "a flashlight takes the place of the laser")

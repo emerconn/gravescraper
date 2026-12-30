@@ -441,7 +441,7 @@ func stuck(a, where: Array) -> void:
 			middle = a.cell_center(walls[0].x, walls[0].y) + up
 	clear(a)
 
-# Down there again: Pack-a-Punch and the steps are gone, and so is the blood that lay there. Blood on a wall and on the parapet is still there.
+# Down there again: Black Forge and the steps are gone, and so is the blood that lay there. Blood on a wall and on the parapet is still there.
 func comes_back(a) -> void:
 	await goes_to(a, 861501, 4)
 	var up: Vector3 = a.level.global_position
@@ -456,7 +456,7 @@ func comes_back(a) -> void:
 	var first: int = a.stains.splat_count
 	a.splat(press.global_position + out * 0.4 + Vector3.UP * 0.25, out, 0.4) # the machine's base
 	a.splat(step.global_position + Vector3.UP * a.STEP_H / 2, Vector3.UP, 0.4)
-	check(a.stains.splat_count == first + 2, "blood on the Pack-a-Punch and on a step (%d)" % (a.stains.splat_count - first))
+	check(a.stains.splat_count == first + 2, "blood on the Black Forge and on a step (%d)" % (a.stains.splat_count - first))
 	var wall: Vector2i = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.map.get(c + Vector2i.LEFT, " ") == ".")[0]
 	a.splat(a.cell_center(wall.x, wall.y) + up + Vector3(-1, 2, 0), Vector3.LEFT, 0.4)
 	var before: int = a.stains.splat_count - first

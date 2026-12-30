@@ -19,7 +19,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 
 | File | What the file does |
 |---|---|
-| `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Pack-a-Punch changes. Add guns here. Also iron sights and optics. |
+| `game/guns.gd` | Table of every gun: numbers, specials, looks, sound, Black Forge changes. Add guns here. Also iron sights and optics. |
 | `game/shots.gd` | What the trigger does and where a shot goes (`player.shots`): bullets, arrows, lightning, the beam and the gravity gun, everything along a line of fire (`trace`), and what a hit does (`deal`). |
 | `game/armory.gd` | What guns look like: parts, moving groups, hands, and each gun's own reload as keyframes. |
 | `game/forge.gd` | Builds guns out of small blocks: what each block is painted with, what's cut into a box and what stands out of a box. |
@@ -27,21 +27,21 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 | `game/grime.gd` | How hot, bloody and wet the gun in the player's hands is, for the gun's material. |
 | `game/brass.gd` | Empty shells that fly out, bounce and stay on the floor. |
 | `game/lens.gd` | The glass of optics: reticles, coating, and the scope's magnified picture, in one shader. |
-| `game/press.gd` | The Pack-a-Punch machine: the machine's looks and `TIME` seconds of work. Money and taking the gun back are in `shop.gd`. |
+| `game/press.gd` | The Black Forge machine: the machine's looks and `TIME` seconds of work. Money and taking the gun back are in `shop.gd`. |
 
 ## Add a gun
 
 - **The order**: the gun's boxes in `parts` in `armory.gd` first, look at the gun from the hip and from the side, then the letters (`forge.gd`), then `reload`, `grip` and `fore` in `armory.gd`, and the gun's line in `ALL` in `guns.gd`.
 - **A new gun also needs** a line in `GUNS` in `onehand.gd`, a fire in `ALL` in `fire.gd`, a separate shot sound in `sfx.gd` or `foley.gd` (Codex), exactly two special attachments (`fits.gd`) and standard parts (`sets.gd`).
 - **Spend the blocks where the player looks**: the gun's back, top and left side.
-- **What Pack-a-Punch changes** (`make` in `guns.gd`): `pap` is the first Pack-a-Punch, the second makes the numbers bigger, `again` in `guns.gd` is what only the second changes, and `second` in `armory.gd` the parts the second adds.
+- **What Black Forge changes** (`make` in `guns.gd`): `pap` is the first Black Forge, the second makes the numbers bigger, `again` in `guns.gd` is what only the second changes, and `second` in `armory.gd` the parts the second adds.
 
 ## Boxes and blocks
 
 - **A gun is boxes in named groups** (`MODELS` in `armory.gd`). `parts` says where the gun is, and `top_at`, the hands and the attachments go by the boxes, not by the small blocks.
 - **Every gun is one piece** (`hangs_alone` in the suite `guns`): each box touches the rest, and a leaning grip needs a flat box where the grip meets the body, or a triangle of air shows between grip and frame. The user saw such triangles on the revolver and the shotgun, and nine more guns had slits or boxes in the air.
 - **Small blocks** (`Forge.build`; the user asked for blocks as small as the blocks of the faces): each box is cut into blocks of 6 mm on a grid per box, painted with the material of the box (`STUFF`, and how in `dab`), with edges worn bare in long strokes, corners knocked off and dirt where two parts meet.
-- **Details are typed, not modelled**: the sixth entry of a box is little pictures, one letter a block, for vents, screws, serrations, numbers and engravings. The top of `forge.gd` has all letters. `-` is only cut once the gun is Pack-a-Punched and has the light at the bottom, `=` only at level II.
+- **Details are typed, not modelled**: the sixth entry of a box is little pictures, one letter a block, for vents, screws, serrations, numbers and engravings. The top of `forge.gd` has all letters. `-` is only cut once the gun is forged and has the light at the bottom, `=` only at level II.
 - **One mesh and one draw for everything that moves together**, all in one material (`Armory.paint()`, `forged` in `paint.gd`): the colours are in the mesh, and UV says how metallic and rough each block is, or below 0 how much the block glows.
 - **Cutting a gun takes longer than a frame**, so the cutting is done on the other thread, one gun after the other, once the menu is there (`make_ahead` in `guns.gd`). Whatever is needed sooner is made at once. The tests make only what the tests use.
 - **A special attachment on a moving part** hangs inside that part's mesh, so the attachment is thrown away with the part.
@@ -65,7 +65,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 ## Aiming
 
 - **Right click** (`move_weapon` in `player.gd`): brings the point to look through (`sight` on the model) to the middle of the view. The gun keeps moving with recoil, breath and steps, the reticle shows where the barrel points, and shots go there. **Never lock the reticle to the middle of the screen.**
-- **Iron sights** (`sights_of`, `add_irons` in `guns.gd`): most guns have a special kind (`IRONS`), and the sights must stand on the gun. Once Pack-a-Punched, the guns in `OPTICS` get an optic.
+- **Iron sights** (`sights_of`, `add_irons` in `guns.gd`): most guns have a special kind (`IRONS`), and the sights must stand on the gun. Once forged, the guns in `OPTICS` get an optic.
 - **The reticle glows inside the glass** (`lens.gd`), at about real size, never on the HUD: the user found a reticle on the HUD flat and too big.
 - **The scope magnifies only what's in the lens**, from a copy of the screen, so anything see-through is missing in the scope.
 - **Sights zoom only a little** (`SIGHTS`), because the user wants to see what comes from the sides. The gun is scaled to cancel the zoom.
@@ -87,10 +87,10 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 - **The grime costs no draw**: all of the grime is in the one material every gun and glove has (near a wall in a twin of the material, [near](near.md)). The grime only shows within 1.5 m of the player's eyes, or a gun on a wall would be bloody as well. Where a block is comes from `spot`, so a stain stays in place while the gun moves.
 - **Empty shells** (`brass.gd`) are worked out once as the shells fly out, and the shader does the rest, so hundreds may lie about (`MOST`). `lie` keeps where each shell lies, and the shells drop once more when a crate goes (`drops`), each in the shell's own place in the swarm.
 
-## Pack-a-Punch, on every floor from 6 on
+## Black Forge, on every floor from 6 on
 
 - **When the machine is there** (`has_press` in `floors.gd`: floor 4, and every floor from 6 on): only while the player fights. When every enemy is dead the machine goes (`close_down` in `shop.gd`), and the player gets the gun that was in the machine (the user). Leave the floor without the gun and the gun comes along.
-- **Twice** (`MAX_LEVEL` in `guns.gd`): guns can be Pack-a-Punched twice.
+- **Twice** (`MAX_LEVEL` in `guns.gd`): guns can be forged twice.
 - **The machine keeps the player's gun for 5 seconds** (`hand_over`, `take_back` in `loadout.gd`): the gun stays in `guns`, marked `away`, so anything new that uses `weapon()` must cope with an empty hand.
 - **With friends** there's one machine for all: `press` and `unpress` say whose gun is in the machine (`whose`), and nobody else can use the machine until the gun is out.
 - **What the player reads** about each gun and perk is `what` in `guns.gd` and `perks.gd`, at the stands and in the pause menu. A new gun or perk needs a `what`, short enough to fit beside the menu (tested).

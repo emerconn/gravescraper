@@ -26,7 +26,7 @@ The user (2026-12-27): the game goes to every popular PC store in the end, Steam
 - **Epic and friends:** Epic wants online play between all PC stores by default, by any method (Epic's page "Cross-Platform Multiplayer Guidelines", 2026-12-30). The code does that already. But every store needs the same way to invite: Steam invites on Steam and only codes on Epic would break the rule. Epic also wants a build four weeks before the launch, and achievements as soon as another store has five or more. Epic's pages need a browser, or the text out of the page's script.
 - **Epic's upload:** `store/epic/upload.sh` sends the Windows and the Mac app (Epic's store has no Linux) with Epic's BuildPatchTool, whose Linux version needs an Intel machine. The keys and the clicks after each upload are in `store/epic/settings.md`: an upload alone reaches no player.
 - **Before the game costs money**:
-  - Names from other games have to go: Pack-a-Punch, Insta-Kill, Max Ammo and others are known from Call of Duty's zombies. No store text and no store picture uses the names already.
+  - Names from other games are gone (the user, 2026-12-30): the machine that makes a gun better is the BLACK FORGE, and full ammunition is FRESH LEAD. A pickup that kills with one hit isn't in the game any more; the name would be ONE TOUCH. The code still says `pap` and `press`.
   - The apps have to be signed: Apple's certificate for the Mac, one for Windows. Until then the Mac calls a download damaged, and Windows warns.
   - Every store asks about AI. The honest answer: AI assistants wrote the code, and the code draws every picture and makes every sound.
 

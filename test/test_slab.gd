@@ -414,7 +414,7 @@ func settled_in(a, p, said: String) -> void:
 	check(a.alive == get_node_count_in_group("enemies") and under_.is_empty(), "%s: %d enemies are counted, %d are there, %s below the floor" % [said, a.alive, get_node_count_in_group("enemies"), under_.map(func(e) -> String: return "%s %s" % [e.kind, e.position])])
 	check(p.is_on_floor() and absf(p.position.y - a.floor_y(a.wave)) < 0.3 and not p.holds.now(), "%s: the player stands on floor %d with free hands (%.2f m, %s)" % [said, a.wave, p.position.y - a.floor_y(a.wave), p.holds.now()])
 
-# The player's gun is in the Pack-a-Punch when the slab lands on the machine.
+# The player's gun is in the Black Forge when the slab lands on the machine.
 func press(a, p, s, n: int) -> void:
 	var machine = a.yard.stand("pap", "", away(a, 5.0), 0.0, 0.0)
 	await frames(5)

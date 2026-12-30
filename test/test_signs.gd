@@ -182,7 +182,7 @@ func what_matters_now(a, p) -> void:
 	await frames(60)
 	check(arrow_there(a) and a.hud.signs.way == "goal", "the generators have an arrow")
 	a.cash = 99999
-	check(a.hud.signs.arrow_press() == [], "and Pack-a-Punch hasn't, before the lights are on")
+	check(a.hud.signs.arrow_press() == [], "and Black Forge hasn't, before the lights are on")
 	var e = dummy(a, p.position - p.basis.z * 2.5)
 	await frames(8)
 	check(not arrow_there(a), "none with an enemy in front of you")

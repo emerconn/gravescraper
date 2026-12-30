@@ -1,5 +1,5 @@
 extends Node3D
-# Pack-a-Punch: a press made of gravestones. The press takes the player's gun, hammers the gun faster and faster, and holds out what became of the gun.
+# Black Forge: a press made of gravestones. The press takes the player's gun, hammers the gun faster and faster, and holds out what became of the gun.
 # The money and the taking back are in shop.gd.
 
 const Arena := preload("res://game/arena.gd")

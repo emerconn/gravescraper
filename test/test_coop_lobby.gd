@@ -454,7 +454,7 @@ func join() -> void:
 	FileAccess.open(notes + "/%d.spots" % who, FileAccess.WRITE).store_string(str(hash(a.city.street.spots.map(func(s) -> Array: return [s.kind, s.at]))) + " %d" % hash(a.city.list))
 	await all_at("the street")
 	check(FileAccess.get_file_as_string(notes + "/0.spots") == FileAccess.get_file_as_string(notes + "/1.spots"), "in the same city, with the same cars at the foot of the tower")
-	# One Pack-a-Punch for both
+	# One Black Forge for both
 	var p = a.player
 	var machine = a.press_stand()
 	var money: int = a.cash

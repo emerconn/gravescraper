@@ -41,7 +41,7 @@ var arena: Node3D
 var ropes: Node3D # ropes.gd
 var stats: Dictionary
 var id := 0
-var level := 0 # how often the gun was Pack-a-Punched
+var level := 0 # how often the gun was forged
 var from_friend := false
 var by: Node3D # the friend whose rope this is (mate.gd)
 var floor_no := 0

@@ -33,7 +33,7 @@ Rain, snow, ash and embers. The user (2026-12-28) wants drops that hit the floor
 ## Wet things (paint.gd)
 
 - **`rain`** (shared numbers): how much falls now, a clock, and how wet everything is. The clock is there because no shader with `discard` may ask for `TIME` ([light](light.md)).
-- **Only under the open sky**: `soaked` asks the picture of bounced light how much of the sky a place sees. That picture knows ceilings and walkways, but not the next floor overhead. So `roofed` dries everything below that floor in two and a half seconds, or coffins and the Pack-a-Punch come up wet under a roof.
+- **Only under the open sky**: `soaked` asks the picture of bounced light how much of the sky a place sees. That picture knows ceilings and walkways, but not the next floor overhead. So `roofed` dries everything below that floor in two and a half seconds, or coffins and the Black Forge come up wet under a roof.
 - **Rings** (`rings` in `paint.gd`) all differ in size, speed, strength and shape, and break up on the way out, because perfect double circles looked made by a machine (the user). Rings are made of blocks of 3 cm, only in puddles, and lean the water, so the reflected lamps break up. The rings don't belong to single drops, and nobody can tell. A ring has a little light of the ring's own (`glint`), as the drops have: without that light the rings were dark on dark, and nobody saw the rings.
 
 ## Pictures

@@ -148,7 +148,7 @@ func throws(a, p) -> void:
 			closest = minf(closest, small.position.distance_to(Vector3(18, 0.1, 5)))
 		check(closest < 0.7 and 100000 - small.health >= 250, "a %s flies there too (%.1f m)" % [kind, closest])
 
-# Three arrows with a chain between the outer two: the bow's second Pack-a-Punch.
+# Three arrows with a chain between the outer two: the bow's second Black Forge.
 func long_goodbye(a, p) -> void:
 	var chains := func() -> Array: return get_nodes_in_group("chains").filter(func(c): return not c.is_queued_for_deletion())
 	var arrows_about := func() -> Array: return a.find_children("*", "Node3D", true, false).filter(func(n): return n.get_script() == p.shots.Arrow and not n.is_queued_for_deletion())
@@ -1067,7 +1067,7 @@ func guns() -> void:
 	check(not wall.shown.visible, "also while the player holds the other gun")
 	p.guns[1] = a.Guns.make("smg", 2)
 	await frames(2)
-	check(not wall.shown.visible, "also once the gun is Pack-a-Punched")
+	check(not wall.shown.visible, "also once the gun is forged")
 	p.loadout.equip(1)
 	p.loadout.take("rifle")
 	await frames(2)

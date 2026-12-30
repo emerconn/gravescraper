@@ -4,7 +4,7 @@ extends RefCounted
 # twice until every boss has been. How strong the bosses are goes by the floor, and only for the hurler also by the kind of boss (EASY).
 # Each boss has three phases, a third of the health each. No hit goes further than the end of a phase, so the player always sees all three phases,
 # and while the boss changes (`turning`) the boss hardly feels anything. What hurts the boss faster than `THICK` a second counts for less, or a gun
-# Pack-a-Punched twice would kill the boss before the boss has done anything.
+# forged twice would kill the boss before the boss has done anything.
 # What happens to everybody, and not only on the machine that moves the boss, goes through does() in enemy.gd: rings, boulders, the roof.
 
 const Arena := preload("res://game/arena.gd")
@@ -78,7 +78,7 @@ func step(delta: float) -> void:
 			turning = CHANGES
 		arena.only_here(me.changes.bind(phase, age < 0.5))
 
-# A minigun out of the Pack-a-Punch was done with every boss from floor 10 on in a minute, however much health the boss had.
+# A minigun out of the Black Forge was done with every boss from floor 10 on in a minute, however much health the boss had.
 func thick() -> float:
 	return THICK[0] if arena.wave < 10 else THICK[1]
 

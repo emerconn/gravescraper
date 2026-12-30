@@ -1236,7 +1236,7 @@ func gore() -> void:
 				clear_of = clear_of and spots.all(func(o): return o[0].distance_to(s.position) > (0.9 if together and o[1] else 1.7))
 				spots.append([s.position, together])
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
-		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("bench"), "floor %d offers three coffins%s" % [n, ", and Pack-a-Punch is out there before the boss" if n == 4 else ""])
+		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("bench"), "floor %d offers three coffins%s" % [n, ", and Black Forge is out there before the boss" if n == 4 else ""])
 		var foot: Vector3 = a.by_stairs(0, 0)
 		var out: Vector3 = a.by_stairs(0, 1) - foot
 		var here: Array = get_nodes_in_group("shops").filter(func(s): return s.get_parent() == a.level)
@@ -1295,7 +1295,7 @@ func gore() -> void:
 				check(p.weapon().level == i + 1 and p.weapon().ammo == p.weapon().stats.mag and not p.weapon().has("away"), "after 5 seconds the player takes the gun back, better")
 				check(a.hud.carried().map(func(c): return c[1]) == [p.guns[0].stats.name], "and the gun is on the display again")
 			machine.use()
-			check(p.weapon().level == 2 and machine.press.at < 0, "Pack-a-Punch works exactly twice")
+			check(p.weapon().level == 2 and machine.press.at < 0, "Black Forge works exactly twice")
 			p.guns.assign([a.Guns.make("rifle")])
 			p.loadout.equip(0)
 			machine.use()

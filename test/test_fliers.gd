@@ -406,7 +406,7 @@ func crows() -> void:
 	var hard := []
 	var slow := []
 	for id in a.Guns.ALL:
-		for i in 4: # near and overhead, then Pack-a-Punched once and twice
+		for i in 4: # near and overhead, then forged once and twice
 			var at := Vector3(18, 1.7, 6) if i == 0 else Vector3(18, 3.4, 4.6) if id == "scythe" else Vector3(18, 7, 8) # a blade has to reach the crow
 			stand_at(a, p, Vector3(18, 0, 3))
 			p.guns.assign([a.Guns.make(id, maxi(i - 1, 0))])
@@ -432,7 +432,7 @@ func crows() -> void:
 				hard.append([id, i, shots, a.alive])
 			elif shots > (2 if id in ["gravity", "freeze", "sawed_off"] else 1): # buckshot can go past the crow
 				slow.append([id, i, shots])
-	check(hard.is_empty(), "every gun kills a crow, near and overhead, Pack-a-Punched or not %s" % [hard])
+	check(hard.is_empty(), "every gun kills a crow, near and overhead, forged or not %s" % [hard])
 	check(slow.is_empty(), "with one shot %s" % [slow])
 	p.guns.assign([a.Guns.make("pistol")])
 	p.loadout.equip(0)

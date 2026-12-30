@@ -350,7 +350,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int, saints := {}) 
 		var new_shop := Shop.new()
 		new_shop.arena = arena
 		new_shop.kind = what
-		new_shop.position = arena.cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * (0.75 if what != "pap" else 0.61) # Pack-a-Punch is deeper
+		new_shop.position = arena.cell_center(best_spot[0].x, best_spot[0].y) + Vector3(way.x, 0, way.y) * (0.75 if what != "pap" else 0.61) # Black Forge is deeper
 		new_shop.rotation.y = atan2(-way.x, -way.y)
 		root.add_child(new_shop)
 	return taken
