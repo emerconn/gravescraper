@@ -61,7 +61,7 @@ const HURTS := ["rise", "steam", "roof", "sky", "slap", "claw"]
 const BOTH := 3 # of the HURTS at once
 const SHOW := 44 # zombies in one picture
 const PUPPETS := Arena.Enemy.PEOPLE + ["brute"] # who can hang on strings
-const KINDS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer", "floater", "gargoyle", "boss", "hurler", "climber", "wheel", "crow", "leech"]
+const KINDS := ["walker", "runner", "spitter", "host", "brute", "summoner", "necromancer", "floater", "gargoyle", "boss", "hurler", "climber", "wheel", "crow", "leech", "heap"] # the same list as in tower.html, and full: a kind has four bits
 # What has happened since the last picture: [which, where, how much]
 const HURT := 1
 const DIED := 2

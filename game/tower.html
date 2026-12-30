@@ -29,7 +29,7 @@ const HELLO = 1, TAP = 2, PRESS = 3, LINE = 4, HOLD = 5, DROP = 6, THERE = 7, LA
 const HURT = 1, DIED = 2, BEGAN = 3, SPOILED = 4, NO = 5, OPEN = 6, DONE = 7, FELL = 8, CLEARED = 9, ENDS = 10, JUMPED = 11, SET = 12;
 const DEEDS = ['lamp', 'door', 'rise', 'steam', 'roof', 'sky', 'hold', 'knock', 'slap', 'dark', 'claw'];
 const COSTS = {lamp: 1, door: 1, line: 2, slap: 3, press: 2, sky: 3, hold: 2, knock: 0, dark: 5};
-const KINDS = ['walker', 'runner', 'spitter', 'host', 'brute', 'summoner', 'necromancer', 'floater', 'gargoyle', 'boss', 'hurler', 'climber', 'wheel', 'crow', 'leech'];
+const KINDS = ['walker', 'runner', 'spitter', 'host', 'brute', 'summoner', 'necromancer', 'floater', 'gargoyle', 'boss', 'hurler', 'climber', 'wheel', 'crow', 'leech', 'heap'];
 const PUPPETS = ['walker', 'runner', 'spitter', 'host', 'brute', 'summoner', 'necromancer']; // who hangs on strings
 const NAMES = ['MOTHER', 'NANA', 'THE LANDLADY', 'OLD BONES', 'HUNGER', 'UNCLE', 'THE CELLAR', 'LITTLE SISTER'];
 const FULL = 5, LONGEST = 9, STRIKES = 4; // fingers full of blood, metres of a crack, and how far around a finger lightning looks
@@ -708,8 +708,8 @@ function backdrop() { // the tomb the whole page is scratched into, and far down
 	g.fillStyle = r; g.fillRect(0, 0, W, H);
 }
 function an_enemy(c) {
-	const {e, sx, sy} = c, big = {brute: 1.75, boss: 2.6, hurler: 2.6, climber: 3, wheel: 3, runner: .92, crow: .7, leech: .55, floater: 1.35, gargoyle: 1.3}[e.kind] ?? 1.05, m = max(s, 20) * .43 * big;
-	const skin = {runner: '#d8b89a', spitter: '#a8c47a', host: '#cfa8a0', brute: '#b9b096', summoner: '#c9a0dc', necromancer: '#9adcb0', floater: '#b8c48a', gargoyle: '#8a9294', crow: '#2a2c30', leech: '#c0584a', boss: '#d8c8a8', hurler: '#d8a898'}[e.kind] ?? '#cfd4bd';
+	const {e, sx, sy} = c, big = {brute: 1.75, boss: 2.6, hurler: 2.6, climber: 3, wheel: 3, runner: .92, crow: .7, leech: .55, floater: 1.35, gargoyle: 1.3, heap: 1.3}[e.kind] ?? 1.05, m = max(s, 20) * .43 * big;
+	const skin = {runner: '#d8b89a', spitter: '#a8c47a', host: '#cfa8a0', brute: '#b9b096', summoner: '#c9a0dc', necromancer: '#9adcb0', floater: '#b8c48a', gargoyle: '#8a9294', crow: '#2a2c30', leech: '#c0584a', boss: '#d8c8a8', hurler: '#d8a898', heap: '#c08d7c'}[e.kind] ?? '#cfd4bd';
 	const [du, dv] = plan.turned ? [cos(e.way), sin(-e.way) * -1] : [sin(e.way), -cos(e.way)];
 	e.step += (e.fast ?? 0) * .05 + .02;
 	ctx.save();
@@ -718,9 +718,10 @@ function an_enemy(c) {
 		chips_now(sx, sy);
 		ctx.globalAlpha = .75;
 	}
-	ctx.rotate(atan2(dv, du) + PI / 2);
 	const f = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x * m - w * m / 2, y * m - h * m / 2, w * m, h * m); };
 	const a = sin(e.step * 2.1), jerk = e.wild ? sin(now * 40 + e.born_at * 9) * .06 : 0;
+	if (e.kind === 'heap') the_back(e, du, dv, m, f, skin);
+	ctx.rotate(atan2(dv, du) + PI / 2);
 	if (e.kind === 'crow') {
 		const w = 1.1 + sin(now * 16 + e.born_at * 9) * .5;
 		for (const k of [-1, 1]) { f(k * w * .6, .1, w, .5, '#3a3d44'); f(k * w * 1.05, .3, w * .5, .3, '#24262b'); }
@@ -746,6 +747,26 @@ function an_enemy(c) {
 	}
 	ctx.restore();
 	c.turn = atan2(dv, du) + PI / 2;
+}
+// The heap is a chain of bodies that goes where the front went, half a metre from one to the next.
+function the_back(e, du, dv, m, f, skin) {
+	const been = e.been ??= [], far = () => been.length ? hypot(e.x - been[0][0], e.z - been[0][1]) : 9;
+	if (far() > 3) been.length = 0;
+	if (far() > .5) { been.unshift([e.x, e.z]); been.length = min(been.length, 7); }
+	const [hx, hy] = spot(e.x, e.z), u = min(far() / .5, 1), all = [[0, 0]];
+	for (let k = 1; k < 7; k++) {
+		const [x, y] = all[k - 1], to = been[k], from = been[k - 1];
+		if (to) { const [ax, ay] = spot(...to), [bx, by] = spot(...from); all.push([lerp(ax, bx, u) - hx, lerp(ay, by, u) - hy]); }
+		else all.push([x - du * s * .26, y - dv * s * .26]);
+	}
+	for (let k = 6; k; k--) {
+		const [x, y] = all[k], [ax, ay] = all[k - 1], wide = 1.45 - k * .1, step = sin(e.step * 2.1 - k * 1.1);
+		ctx.save(); ctx.translate(x, y); ctx.rotate(atan2(ay - y, ax - x) + PI / 2);
+		for (const i of [-1, 1]) { f(i * wide * .72, i * step * .3, .7, .26, shade_hex(skin, .5)); f(i * wide * 1.0, i * step * .5, .3, .4, shade_hex(skin, .9)); }
+		f(0, 0, wide, 1.0, shade_hex(skin, k % 2 ? .62 : .76)); f(0, .42, wide * .7, .18, '#7a1410');
+		if (k === 3 || k === 6) f(k === 3 ? .3 : 0, .1, .6, .56, shade_hex(skin, 1.05)); // heads where no head should be
+		ctx.restore();
+	}
 }
 const chips_now = (x, y) => { if (random() < .12) chips(x + some(-6, 6), y + some(-6, 6), 1, '#5a4028', 30, 4); };
 function eyes_of(c) { // over the dark, so the tower finds the zombies there

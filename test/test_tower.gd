@@ -330,6 +330,15 @@ func a_real_phone() -> void:
 	var got: PackedByteArray = await ask("GET / HTTP/1.1\r\nHost: x\r\n\r\n".to_ascii_buffer())
 	var text := got.get_string_from_utf8()
 	check(whole.size() > 50000 and text.begins_with("HTTP/1.1 200") and got.slice(-whole.size()) == whole, "the game hands out the whole page, %d bytes" % whole.size())
+	for list: String in ["KINDS", "PUPPETS", "DEEDS"]:
+		var there = str_to_var(RegEx.create_from_string("const %s = (\\[.*?\\]);" % list).search(whole.get_string_from_utf8()).get_string(1).replace("'", '"'))
+		var here := Array(Haunt[list]).duplicate() # or the list is read only
+		if list == "PUPPETS": # the only list without numbers
+			there.sort()
+			here.sort()
+		check(there == here, "%s is the same list in the game and on the page" % list)
+	var strangers: Array = (a.Enemy.KINDS.keys() + a.Enemy.GIANTS.keys() + a.MAKES.keys()).filter(func(kind: String) -> bool: return kind not in Haunt.KINDS)
+	check(not strangers and Haunt.KINDS.size() <= 16, "the phone knows every enemy, or an enemy is drawn as a walker (%s)" % [strangers])
 	check(FileAccess.get_file_as_string("res://export_presets.cfg").count('include_filter="game/tower.html"') == 3, "and the page goes into all three apps")
 	check(code_now not in text and "https:" not in text and "http:" not in text.get_slice("<html", 1), "and the page says neither the code nor any address on the internet")
 	check((await ask("GET /?from=a-friend HTTP/1.1\r\nHost: x\r\n\r\n".to_ascii_buffer())).slice(-whole.size()) == whole, "also when a messenger has put something behind the address")
