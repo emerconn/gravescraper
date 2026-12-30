@@ -1,9 +1,11 @@
 // Draws the game's icon: a headstone that is a skyscraper, in blocks, with two lit windows for eyes. node test/icon.mjs writes game/icon.png, 1024 dots, with the round
 // corners and the empty rim that a Mac wants. Godot makes the icons of the Mac and the Windows app from that picture. Change the picture here, never in the file.
+//   node test/icon.mjs <file> store     for a store: 512 dots, the whole square, and no blood
 import {writeFileSync} from 'node:fs';
 import {deflateSync, crc32} from 'node:zlib';
 
-const CELLS = 32, SIZE = 1024, RIM = 96, BLOCK = (SIZE - RIM * 2) / CELLS, ROUND = 188;
+const STORE = process.argv[3] === 'store';
+const CELLS = 32, SIZE = 1024, RIM = STORE ? 0 : 96, BLOCK = (SIZE - RIM * 2) / CELLS, ROUND = STORE ? 0 : 188;
 const rnd = (x, y, n = 0) => { let h = (x + 71) * 374761393 ^ (y + 37) * 668265263 ^ n * 1274126177; h = Math.imul(h ^ h >>> 13, 1103515245); return ((h ^ h >>> 16) >>> 0) / 2 ** 32; };
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 // How far the stone goes at the top: the first row of each column, from the left.
@@ -18,7 +20,7 @@ function cell(x, y) { // colour, and whether the block glows
 	if (stone) {
 		const eye = [[10, 9], [18, 9]].find(([a, b]) => x >= a && x < a + 4 && y >= b + (a < 15 ? (x > 11 ? 1 : 0) : (x < 20 ? 1 : 0)) && y < b + 4);
 		if (eye) return [mix(hex('#ffd23c'), hex('#fff6c4'), +(x > eye[0] && x < eye[0] + 3 && y > eye[1] + 1 && y < eye[1] + 3)), 1];
-		if (y < TOP[x] + (DRIPS[x] ?? 0)) return [mix(hex('#8e0408'), hex('#d80c12'), n * 0.6 + 0.4 * (y === TOP[x] + DRIPS[x] - 1)), 0];
+		if (!STORE && y < TOP[x] + (DRIPS[x] ?? 0)) return [mix(hex('#8e0408'), hex('#d80c12'), n * 0.6 + 0.4 * (y === TOP[x] + DRIPS[x] - 1)), 0];
 		if (TEETH.some(([a, b, tall]) => x === a && y >= b && y < b + tall)) return [hex('#ffb040'), 1];
 		for (let row = 21; row < 29; row += 4) for (const a of [10, 14, 18]) if (x >= a && x < a + 2 + (a === 14 ? 1 : 0) && y >= row && y < row + 2) return LIT.includes(`${row} ${a}`) || rnd(a, row) < 0.45 ? [hex('#ffa836'), 1] : [hex('#10181a'), 0];
 		return [mix(hex(side ? '#4d5352' : '#8f938c'), hex(side ? '#5f6664' : '#adb0a6'), n).map(v => v * (1 - 0.35 * (y / CELLS) ** 2)), 0];
@@ -59,4 +61,4 @@ function png(size) {
 	const head = Buffer.alloc(13); head.writeUInt32BE(size, 0); head.writeUInt32BE(size, 4); head.set([8, 6], 8);
 	return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), part('IHDR', head), part('IDAT', deflateSync(rows, {level: 9})), part('IEND', Buffer.alloc(0))]);
 }
-writeFileSync(process.argv[2] ?? 'game/icon.png', png(SIZE));
+writeFileSync(process.argv[2] ?? 'game/icon.png', png(STORE ? 512 : SIZE));

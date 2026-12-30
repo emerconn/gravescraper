@@ -35,6 +35,7 @@ Do this right after the release, for all stores: only the same version plays tog
 | Picture | Where in the portal | Needed? |
 |---|---|---|
 | `product_logo.png`, 960x540 | Epic Games Store, Store Settings, Product configuration, Product details | yes |
+| `product_icon.png`, 512x512 | Epic Games Store, Store Settings, Product configuration: Product icon | the form asks for the icon |
 | `offer_landscape.jpg`, 2560x1440 | Offers, the game, Images: general image, and the same as library image | yes |
 | `offer_portrait.jpg`, 1200x1600 | the same place | yes |
 | screenshots, 1920x1080, five or more, and a video at best | Pages, Product home, Media carousel | one at least |

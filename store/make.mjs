@@ -3,6 +3,7 @@
 // The list below is the whole truth: for a new store add a line for each picture, with the store's size. How the source pictures are taken: notes/stores.md.
 import {spawnSync} from 'node:child_process';
 import {mkdirSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {NIGHT, cut, darken, each, empty, fill, lay, logo, read, rgb, rnd, write} from './draw.mjs';
 
@@ -62,6 +63,7 @@ const stores = {
 	// name of the game may stand on an offer picture, the name in the middle.
 	epic: {
 		'product_logo.png': () => { const p = empty(960, 540), name = named(836, TWO, false); return lay(p, name, Math.round((960 - name.w) / 2), Math.round((540 - name.h) / 2)); },
+		'product_icon.png': () => { const file = join(tmpdir(), 'icon.png'); spawnSync('node', [join(here, '../test/icon.mjs'), file, 'store']); return read(file); },
 		'offer_landscape.jpg': () => capsule(2560, 1440, {where: [0.5, 0.68], big: 0.5, at: [0.5, 0.35], zoom: 1.06, blood: false}),
 		'offer_portrait.jpg': () => capsule(1200, 1600, {where: [0.5, 0.72], big: 0.86, at: [0.42, 0.5], zoom: 1.08, blood: false}),
 		'social.jpg': () => capsule(1200, 1200, {where: [0.5, 0.73], big: 0.84, at: [0.42, 0.5], zoom: 1.08, blood: false}),
