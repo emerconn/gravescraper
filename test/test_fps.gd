@@ -6199,6 +6199,8 @@ func wares() -> void:
 		check(con.cycle and con.cycle[0] == slip[1], "%s means %s %s" % [slip[0], slip[1], con.cycle])
 	con.suggest("fal")
 	check(con.cycle.slice(0, 2) == ["fall", "freefall"], "what begins like that still comes first %s" % [con.cycle])
+	con.suggest("cras")
+	check(con.cycle == ["crash"], "and nothing else is listed while a name has the letters %s" % [con.cycle])
 	con.suggest("zzz")
 	check(not con.hint.visible, "no suggestions for nonsense")
 	strip(a)

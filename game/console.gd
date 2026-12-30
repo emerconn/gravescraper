@@ -160,16 +160,16 @@ func names(command: String) -> Array:
 		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle"]
 	return []
 
-# Shows what the last word could be: first the names that begin like that, then the names with that somewhere inside, and last what the player may have meant.
+# Shows what the last word could be: first the names that begin like that, then the names with that somewhere inside, and if there are none, what the player may have meant.
 func suggest(line: String) -> void:
 	var words := line.to_lower().split(" ")
 	var typed := words[-1]
 	var pool: Array = COMMANDS if words.size() == 1 else names(words[0]) if words.size() == 2 else []
 	var found := pool.filter(func(n: String) -> bool: return n.begins_with(typed))
 	found += pool.filter(func(n: String) -> bool: return typed in n and n not in found)
-	if typed.length() > 2:
+	if not found and typed.length() > 2:
 		for near in fuzzy.search_all(typed, PackedStringArray(pool)):
-			if near.score > 0 and near.target not in found:
+			if near.score > 0:
 				found.append(near.target)
 	hint.text = "   ".join(found)
 	hint.visible = not found.is_empty()
@@ -1041,6 +1041,7 @@ class Solids extends Node3D:
 		while get_child_count() < all.size():
 			var fresh := MeshInstance3D.new()
 			fresh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			fresh.layers = Arena.SEEN # not in the pictures for the puddles (reflections.gd)
 			add_child(fresh)
 		for i in get_child_count():
 			var lines: MeshInstance3D = get_child(i)

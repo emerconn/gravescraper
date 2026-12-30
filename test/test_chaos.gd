@@ -417,7 +417,7 @@ func something_new() -> void:
 		"report":
 			if r.randf() < 0.3:
 				order("report")
-		"odds": order(pick(["see", "fps", "raise", "calm", "topple", "slab 1", "slab 3", "worm", "worm", "bridge", "ride", "saddle", "freefall", "go grave", "go door", "go window", "go wall", "go edge", "go stairs", "go target", "go walkway", "go narrow"]))
+		"odds": order(pick(["see", "boxes", "fps", "raise", "calm", "topple", "slab 1", "slab 3", "worm", "worm", "bridge", "ride", "saddle", "freefall", "go grave", "go door", "go window", "go wall", "go edge", "go stairs", "go target", "go walkway", "go narrow"]))
 
 # A shot, a fist, a bullet storm or an explosion meets a wall, a crate, a doorway or a window, on this floor or on the next one.
 func breaks() -> void:
