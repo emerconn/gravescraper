@@ -1,6 +1,6 @@
 extends Trail3D
 # The ribbon that something fast leaves in the air: a blade in a swing, an arrow, a rocket, a diving drone. The engine makes the ribbon (`Trail3D`),
-# and the shader breaks the ribbon into square blocks, which shrink and go out from the end and from the edges, so nothing about the ribbon is smooth. All ribbons share one
+# and the shader breaks the ribbon into square blocks, which go out one by one from the end and from the edges, so nothing about the ribbon is smooth. All ribbons share one
 # material. The ribbon goes after `of` alone, on every machine, so friends see the ribbon of whatever friends see.
 # A ribbon that nothing pulls along stands still, and the engine leaves the ribbon alone then. A ribbon that moves costs a small mesh for each frame.
 
@@ -117,7 +117,7 @@ func suits(s: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	var goes := over < 2 and is_instance_valid(of) and of.is_visible_in_tree()
-	var to := of.global_transform * at if goes else global_position
+	var to := (of.global_transform if over else of.get_global_transform_interpolated()) * at if goes else global_position # where the player sees the arrow (notes/glide.md), and at last where the arrow is stuck
 	if over == 1:
 		over = 2
 	if goes and holder:
@@ -138,7 +138,7 @@ func _process(delta: float) -> void:
 		rest -= delta
 		if rest < 0:
 			hide()
-			if not holder:
+			if not holder and (over or not is_instance_valid(of)): # a friend whose line is quiet is out of sight for a while, and the drone with the friend
 				queue_free()
 
 # Whether the blade is fast, for the holder: walking and turning round is no swing.

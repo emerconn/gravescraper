@@ -4733,6 +4733,34 @@ func guns() -> void:
 		await process_frame
 		ribbons[1] += int(ribbon.visible)
 	check(ribbons[0] == 0 and ribbons[1] > 8 and not ribbon.visible, "the scythe leaves a ribbon in a slash, none while the player turns round, and the ribbon is gone in a moment %s" % [ribbons])
+	# What flies has a ribbon too, and the ribbon goes to where the player sees the arrow, up to a step behind the true place (notes/glide.md)
+	p.guns.assign([a.Guns.make("bow")])
+	p.loadout.equip(0)
+	await frames(60)
+	p.shots.loose(p.weapon())
+	var off := [] # metres from the ribbon to the arrow as the player sees the arrow
+	for i in 12:
+		await process_frame
+		for t: Node in a.game.get_children():
+			if t is Trail3D and is_instance_valid(t.of) and not t.over:
+				t._process(1 / 60.0)
+				off.append(snappedf(t.global_position.distance_to(t.of.get_global_transform_interpolated() * t.at), 0.01))
+	check(off.size() > 2 and off.max() < 0.05, "an arrow pulls a ribbon that begins at the arrow the player sees %s" % [off])
+	# A friend whose line is quiet is out of sight, and so is the friend's drone, but only for a while
+	var drone := Node3D.new()
+	a.game.add_child(drone)
+	var line: Variant = load("res://game/trail.gd").behind(drone, Vector3.ZERO, "fire")
+	a.game.add_child(line)
+	var seen := []
+	for i in 90:
+		drone.position += Vector3(0.3, 0, 0)
+		drone.visible = i < 30 or i > 60
+		await process_frame
+		if i in [20, 58, 80]:
+			seen.append(is_instance_valid(line) and line.visible)
+	drone.queue_free()
+	await frames(40)
+	check(seen == [true, false, true] and not is_instance_valid(line), "a drone that was out of sight for a while has the ribbon again, and the ribbon goes with the drone %s" % [seen])
 	# A hot barrel goes on smoking, and then the barrel is cold
 	for of: Array in [["revolver", 1], ["smg", 12], ["tesla", 1]]:
 		p.guns.assign([a.Guns.make(of[0])])

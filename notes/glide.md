@@ -20,6 +20,7 @@ The game moves 60 times a second and the user's screen shows 120 frames. Without
 - **A jump to another place** needs `reset_physics_interpolation()`, or the thing flies through the whole room for one step. For enemies `glide.gd` does that after more than a metre in one step. A shorter jump (getting up in `ragdoll.gd`) and whatever isn't in the group `enemies` (the zombies on the outside wall in `debt.gd`) call the function by hand.
 - **What comes into the tree or gets another parent** is reset by the engine, but a thing with `top_level` that gets a place only in the next step flies in from the middle of the world: the guts did, 40 metres (`laid` in `innards.gd`).
 - **Copies** (`MultiMesh`) glide when the node says so. When a copy shows another crow in the next step (`flock.gd`), call `reset_instance_physics_interpolation`.
+- **What follows a gliding thing in every frame,** like the ribbon behind an arrow (`trail.gd`), asks `get_global_transform_interpolated()`, or runs ahead of the thing.
 - **`global_transform` is where the thing really is**, and the screen shows the thing up to one step behind. A shot looks for the body where the last picture showed the body (`late` in `shots.gd`). Never `get_position_delta()` for that: the function counts from the last `move_and_slide`, which the Climber and the Choir never call, and every shot missed.
 
 ## To check

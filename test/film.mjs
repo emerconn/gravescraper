@@ -130,6 +130,7 @@ func shot(what: String) -> void:
 	if ${twice} and not still:
 		return
 	freezes(true)
+	draws_up()
 	get_tree().paused = true
 	set_process(false)
 	Engine.time_scale = 1e-6
@@ -150,6 +151,13 @@ func shot(what: String) -> void:
 	get_tree().paused = false
 	freezes(false)
 
+# As soon as the game stands still, an arrow is drawn where the arrow really is, a step further on (notes/glide.md). The ribbon behind the arrow comes along.
+func draws_up() -> void:
+	for t: Variant in find_children("*", "Trail3D", true, false):
+		if t.emitting and not t.holder and is_instance_valid(t.of) and t.of.is_inside_tree():
+			t.global_position = t.of.global_transform * t.at
+	RenderingServer.frame_pre_draw.emit()
+
 # The rain goes on in a pause, and the graphics chip starts all drops anew in a frame of no length. So the rain stands still for a picture, after the rain has fallen for a while.
 func freezes(on: bool) -> void:
 	var rain: Variant = city.get("rain") # older versions have none
@@ -167,6 +175,7 @@ func row(what: String, frames: int, looks: Callable) -> float:
 	if ${twice} and not still:
 		return 0.0
 	freezes(true)
+	draws_up()
 	get_tree().paused = true
 	set_process(false)
 	Engine.time_scale = 1e-6
