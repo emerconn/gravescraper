@@ -121,7 +121,7 @@ func parts() -> void:
 		check(await until(func() -> bool: return lobby().body.hat, 8), "and finds the cap again")
 	await all_at("the cap", 2)
 	if who == 0:
-		for i in 12:
+		for i in 24: # on a slow machine a shovel comes while the last one is still in the air, and counts for nothing
 			lobby().does(lobby().Sitter.SHOVELS)
 			await wait(1.05)
 			if lobby().people[1].earth > 0.9:

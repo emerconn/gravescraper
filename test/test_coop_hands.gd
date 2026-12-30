@@ -1218,8 +1218,9 @@ func rides() -> void:
 	check(await until(func() -> bool: return a.coop.roll.values().filter(func(e: Node3D) -> bool: return e.kind == "walker").size() <= 2, 10), "enemies die under the feet")
 	await all_at("run over")
 	if who == 0 and p.holds.has("ride"):
-		p.holds.on.ride.jumps()
-		check(not p.holds.has("ride") and brute.clutch == null, "jumps off")
+		var ride = p.holds.on.ride
+		ride.jumps()
+		check(not p.holds.has("ride") and (brute.clutch == null or ride.how == "alone"), "jumps off") # right at the edge the brute runs on alone, over the edge
 	await wait(3.0)
 	await same("the brute without the rider")
 	# The parapet
