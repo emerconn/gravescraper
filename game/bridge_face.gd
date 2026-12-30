@@ -637,12 +637,7 @@ static func paint(on: MultiMesh, i: int, at: Transform3D, size: Vector3, what: f
 	on.set_instance_custom_data(i, Color(look_.r if what == 0 else fposmod(i * 0.618, 1.0), look_.g + part, look_.b if what == 0 else what, look_.a))
 
 static func canvas(many: int) -> MultiMesh:
-	var all := MultiMesh.new()
-	all.transform_format = MultiMesh.TRANSFORM_3D
-	all.use_custom_data = true
-	all.mesh = BoxMesh.new()
-	all.instance_count = many
-	return all
+	return Arena.many_of(BoxMesh.new(), many, "custom")
 
 # The tower as the city draws the tower, in parts that move. x: across, from the middle of the bridge.
 func parts() -> void:

@@ -231,10 +231,7 @@ func stretch(from: Vector3) -> void:
 	shoulder = from
 	for lit in 2:
 		var links := MultiMeshInstance3D.new()
-		links.multimesh = MultiMesh.new()
-		links.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		links.multimesh.mesh = made.link[lit]
-		links.multimesh.instance_count = LINKS
+		links.multimesh = Arena.many_of(made.link[lit], LINKS)
 		links.material_override = stone if not lit else Arena.glow(VEINS, 1.7)
 		links.top_level = true
 		if lit:

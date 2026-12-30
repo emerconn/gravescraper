@@ -304,11 +304,7 @@ static func sample(look := looking()) -> MultiMeshInstance3D:
 	all[Mesh.ARRAY_INDEX] = order
 	var one := ArrayMesh.new()
 	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_custom_data = true
-	copies.mesh = one
-	copies.instance_count = 1
+	var copies := Arena.many_of(one, 1, "custom")
 	copies.set_instance_transform(0, Transform3D.IDENTITY)
 	var out: MultiMeshInstance3D = Arena.drawn(copies, look)
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -327,11 +323,7 @@ func build() -> void:
 		mat.set_shader_parameter("heap", HEAP)
 		look.append(mat)
 		for k in KINDS.size():
-			var copies := MultiMesh.new()
-			copies.transform_format = MultiMesh.TRANSFORM_3D
-			copies.use_custom_data = true
-			copies.mesh = made[[k, s[0]]]
-			copies.instance_count = s[1]
+			var copies := Arena.many_of(made[[k, s[0]]], s[1], "custom")
 			copies.buffer = rows[sets.size()]
 			var m := MultiMeshInstance3D.new()
 			m.multimesh = copies

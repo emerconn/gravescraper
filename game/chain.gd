@@ -105,10 +105,7 @@ static func link(glow: Color) -> Mesh:
 	return links[glow]
 
 static func copies(many: int, glow: Color) -> MultiMesh:
-	var m := MultiMesh.new()
-	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.mesh = link(glow)
-	m.instance_count = many
+	var m := Arena.many_of(link(glow), many)
 	m.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip as soon as the links glide (notes/glide.md)
 	return m
 

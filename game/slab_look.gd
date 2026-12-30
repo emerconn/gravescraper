@@ -208,11 +208,7 @@ static func lock() -> Array:
 # A chain that runs up from 0, as copies of one link.
 static func chain(long: float) -> MultiMeshInstance3D:
 	var step := Crane.LINK * BIG
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true # like every other block, or the engine would compile one more shader
-	copies.mesh = Crane.link_mesh(true)
-	copies.instance_count = int(long / step)
+	var copies := Arena.many_of(Crane.link_mesh(true), int(long / step), "colors") # like every other block, or the engine would compile one more shader
 	for i in copies.instance_count:
 		copies.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 0.4 + PI / 2 * (i % 2)) * Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3.ONE * BIG), Vector3.UP * (i + 0.5) * step))
 		copies.set_instance_color(i, Color.WHITE)

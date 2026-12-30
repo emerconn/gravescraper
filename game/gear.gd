@@ -124,10 +124,7 @@ func _init(wearer: Node3D) -> void:
 			lamp = Warhead.lamp()
 			torso.add_child(lamp)
 			links = MultiMeshInstance3D.new()
-			links.multimesh = MultiMesh.new()
-			links.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			links.multimesh.mesh = link()
-			links.multimesh.instance_count = LINKS
+			links.multimesh = Arena.many_of(link(), LINKS)
 			links.multimesh.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip (notes/glide.md)
 			links.top_level = true
 			links.multimesh.visible_instance_count = 0

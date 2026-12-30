@@ -44,11 +44,7 @@ func _init(on: Node3D) -> void:
 
 func _ready() -> void:
 	build()
-	var pair := MultiMesh.new()
-	pair.transform_format = MultiMesh.TRANSFORM_3D
-	pair.mesh = Arena.box_mesh(Vector3.ONE)
-	pair.instance_count = arena.debt.MOST * 2
-	pair.visible_instance_count = 0
+	var pair := Arena.many_of(Arena.box_mesh(Vector3.ONE), arena.debt.MOST * 2, "", 0)
 	eyes.multimesh = pair
 	eyes.material_override = Arena.glow(arena.debt.GLARE, 3.0)
 	eyes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

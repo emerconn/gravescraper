@@ -141,11 +141,7 @@ func add(k: int, yours: bool, line: Vector3, whole: bool) -> Chain:
 		at.append(ring - line.normalized() * c.piece * i)
 		speed.append(Vector3.ZERO)
 	was = at.duplicate()
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true # like every other block, or the engine would compile one more shader in the middle of the scene
-	copies.mesh = Look.link_mesh(yours)
-	copies.instance_count = c.links
+	var copies := Arena.many_of(Look.link_mesh(yours), c.links, "colors") # like every other block, or the engine would compile one more shader in the middle of the scene
 	for i in c.links:
 		copies.set_instance_color(i, Color.WHITE)
 	c.mesh = MultiMeshInstance3D.new()

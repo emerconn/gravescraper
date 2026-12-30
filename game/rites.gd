@@ -49,11 +49,7 @@ func _ready() -> void:
 	circle = Bodies.prop("circle" + kind, ring())
 	beam = Arena.mesh_box(Vector3(0.12, 60, 0.12), glow_of, Vector3(0, 32, 0))
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	threads.multimesh = MultiMesh.new()
-	threads.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	threads.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	threads.multimesh.instance_count = 260
-	threads.multimesh.visible_instance_count = 0
+	threads.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), 260, "", 0)
 	threads.material_override = glow_of
 	threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	threads.custom_aabb = AABB(Vector3(-200, -200, -200), Vector3(400, 2000, 400))

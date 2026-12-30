@@ -1093,11 +1093,7 @@ func roots(d: Dictionary) -> MultiMeshInstance3D:
 					break
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[1].y > b[1].y)
 	var on := MultiMeshInstance3D.new()
-	on.multimesh = MultiMesh.new()
-	on.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	on.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	on.multimesh.instance_count = all.size()
-	on.multimesh.visible_instance_count = 0
+	on.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), all.size(), "", 0)
 	for i in all.size():
 		var at: Vector3 = all[i][1]
 		on.multimesh.set_instance_transform(i, Transform3D(Basis(across, Vector3.UP, d.along).scaled_local(all[i][0]), across * at.x + Vector3.UP * at.y + d.along * at.z))
@@ -1793,10 +1789,7 @@ func crooked(into: Array, from: Vector3, to: Vector3, wide: float) -> void:
 # Lines of light, all drawn as one mesh: a mesh for each line took too long when lightning strikes.
 func strokes(all: Array, time: float) -> void:
 	var bars := MultiMeshInstance3D.new()
-	bars.multimesh = MultiMesh.new()
-	bars.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	bars.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	bars.multimesh.instance_count = all.size()
+	bars.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), all.size())
 	for i in all.size():
 		var way: Vector3 = all[i][1] - all[i][0]
 		var side := way.cross(Vector3.UP if absf(way.normalized().y) < 0.98 else Vector3.RIGHT).normalized()
@@ -1920,10 +1913,7 @@ func steer(e: Node3D, to: Vector3, t: Dictionary) -> void:
 # Four strings, from the zombie's hands, head and back.
 func strings(e: Node3D) -> MultiMeshInstance3D:
 	var on := MultiMeshInstance3D.new()
-	on.multimesh = MultiMesh.new()
-	on.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	on.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	on.multimesh.instance_count = 4
+	on.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), 4)
 	on.material_override = Arena.glow(Color("ff3a20"), 1.6)
 	on.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
@@ -2036,11 +2026,7 @@ func do_knock(t: Dictionary, _delta: float) -> bool:
 # A bare foot, wet, and nobody above the foot. Footprints don't use the places blood has (`splat`), or drumming on a phone would wipe the floor.
 func footprint(at: Vector3, way: Vector3, left: bool) -> void:
 	if not prints:
-		prints = MultiMesh.new()
-		prints.transform_format = MultiMesh.TRANSFORM_3D
-		prints.mesh = Arena.box_mesh(Vector3.ONE)
-		prints.instance_count = PRINTS * 7
-		prints.visible_instance_count = 0
+		prints = Arena.many_of(Arena.box_mesh(Vector3.ONE), PRINTS * 7, "", 0)
 		var on := MultiMeshInstance3D.new()
 		on.name = "prints"
 		on.multimesh = prints

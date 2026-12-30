@@ -213,11 +213,7 @@ static func grinds(k: int, t: float) -> float:
 
 # Boxes that are drawn at once: [middle, size, colour, and which way the box is turned]
 static func blocks(all: Array) -> MultiMesh:
-	var m := MultiMesh.new()
-	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.use_colors = true
-	m.mesh = Arena.box_mesh(Vector3.ONE)
-	m.instance_count = all.size()
+	var m := Arena.many_of(Arena.box_mesh(Vector3.ONE), all.size(), "colors")
 	for i in all.size():
 		var turn: Basis = all[i][3] if all[i].size() > 3 else Basis.IDENTITY
 		m.set_instance_transform(i, Transform3D(turn * Basis.from_scale(all[i][1]), all[i][0]))
@@ -340,12 +336,7 @@ class Stains extends MultiMeshInstance3D:
 	const PARTS := 3 # blocks in each
 	var drops: Array[Array] = [] # [where, how big, age]
 	func _init() -> void:
-		multimesh = MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_colors = true
-		multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-		multimesh.instance_count = MOST * PARTS
-		multimesh.visible_instance_count = 0
+		multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), MOST * PARTS, "colors", 0)
 		material_override = Arena.coat
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		multimesh.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2)

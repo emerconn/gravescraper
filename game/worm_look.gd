@@ -191,18 +191,12 @@ func _init() -> void:
 
 # Drawn once while the game loads (warmup.gd).
 static func sample() -> MultiMeshInstance3D:
-	var all := MultiMesh.new()
-	all.transform_format = MultiMesh.TRANSFORM_3D
-	all.mesh = Giants.limb_mesh(false, 0)
-	all.instance_count = 1
+	var all := Arena.many_of(Giants.limb_mesh(false, 0), 1)
 	all.set_instance_transform(0, Transform3D())
 	return Arena.drawn(all, Arena.flesh)
 
 func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
-	var all := MultiMesh.new()
-	all.transform_format = MultiMesh.TRANSFORM_3D
-	all.mesh = mesh
-	all.instance_count = many
+	var all := Arena.many_of(mesh, many)
 	all.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip, and copies that nobody sees count for the box (notes/glide.md)
 	all.visible_instance_count = 0
 	var one := Arena.drawn(all, skin)

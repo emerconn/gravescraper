@@ -399,12 +399,7 @@ func begins() -> void:
 	stands(city, tower, false)
 	for k in 2:
 		var swarm := MultiMeshInstance3D.new()
-		swarm.multimesh = MultiMesh.new()
-		swarm.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		swarm.multimesh.use_custom_data = true
-		swarm.multimesh.mesh = Ruins.lump() if k == 0 else BoxMesh.new()
-		swarm.multimesh.instance_count = [LUMPS, BLOCKS][k]
-		swarm.multimesh.visible_instance_count = 0
+		swarm.multimesh = Arena.many_of(Ruins.lump() if k == 0 else BoxMesh.new(), [LUMPS, BLOCKS][k], "custom", 0)
 		swarm.material_override = city.topple.swarms[k].material_override.duplicate()
 		city.add(swarm)
 		city.inks.append(swarm.material_override)

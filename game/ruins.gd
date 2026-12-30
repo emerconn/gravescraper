@@ -140,14 +140,7 @@ static func look(which: String, values := {}) -> ShaderMaterial:
 	return m
 
 static func many(count: int, mesh: Mesh = null) -> MultiMesh:
-	var all := MultiMesh.new()
-	all.transform_format = MultiMesh.TRANSFORM_3D
-	all.use_colors = true
-	all.use_custom_data = true
-	all.mesh = mesh if mesh else Arena.box_mesh(Vector3.ONE)
-	all.instance_count = count
-	all.visible_instance_count = 0
-	return all
+	return Arena.many_of(mesh if mesh else Arena.box_mesh(Vector3.ONE), count, "colors custom", 0)
 
 # A lump of dust one metre across: small blocks in a heap of balls, and only the sides of the blocks the player can see.
 static func lump() -> ArrayMesh:

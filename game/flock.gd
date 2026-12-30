@@ -19,11 +19,7 @@ func _ready() -> void:
 	Crow.make_models()
 	for name: String in Crow.models:
 		var birds := MultiMeshInstance3D.new()
-		birds.multimesh = MultiMesh.new()
-		birds.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		birds.multimesh.use_colors = true
-		birds.multimesh.mesh = Crow.models[name].mesh
-		birds.multimesh.instance_count = MOST
+		birds.multimesh = Arena.many_of(Crow.models[name].mesh, MOST, "colors")
 		birds.multimesh.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip (notes/glide.md)
 		birds.multimesh.visible_instance_count = 0
 		if name not in ["eyes", "gut"]:

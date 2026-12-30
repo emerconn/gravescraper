@@ -496,11 +496,7 @@ class Marks extends Node3D:
 
 	static func copies(many: int) -> MultiMeshInstance3D:
 		var m := MultiMeshInstance3D.new()
-		m.multimesh = MultiMesh.new()
-		m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		m.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-		m.multimesh.instance_count = many
-		m.multimesh.visible_instance_count = 0
+		m.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), many, "", 0)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.custom_aabb = AABB(Vector3.ONE * -400, Vector3.ONE * 800)
 		return m

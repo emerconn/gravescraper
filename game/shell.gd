@@ -211,11 +211,7 @@ func tint(rng: RandomNumberGenerator) -> Color:
 
 # All the panes at once. Behind each pane are six splinters that stay in the frame when the pane breaks.
 func glaze() -> void:
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true
-	copies.mesh = Arena.box_mesh(Vector3.ONE)
-	copies.instance_count = panes.size() * 7
+	var copies := Arena.many_of(Arena.box_mesh(Vector3.ONE), panes.size() * 7, "colors")
 	for i in panes.size():
 		var p := panes[i]
 		p.i = i
@@ -386,12 +382,7 @@ func sweep(until: Callable, way: Vector3) -> void:
 			roof.collision_layer = 0
 		if not flying:
 			flying = MultiMeshInstance3D.new()
-			flying.multimesh = MultiMesh.new()
-			flying.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			flying.multimesh.use_colors = true
-			flying.multimesh.mesh = Arena.box_mesh(Vector3(1.9, THICK, 1.9))
-			flying.multimesh.instance_count = covered.size()
-			flying.multimesh.visible_instance_count = 0
+			flying.multimesh = Arena.many_of(Arena.box_mesh(Vector3(1.9, THICK, 1.9)), covered.size(), "colors", 0)
 			for i in covered.size():
 				flying.multimesh.set_instance_color(i, Color(look.stone).darkened(randf() * 0.5))
 			flying.material_override = Arena.ink(Arena.matte(Color.WHITE))[0] # a material that has been drawn before

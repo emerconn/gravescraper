@@ -290,11 +290,7 @@ static func prepare() -> void:
 			for i in 2:
 				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all[i])
 				mesh.surface_set_material(i, Arena.flesh if i == 0 else Arena.glow(Color("ffe2a0"), 5.0))
-			var copies := MultiMesh.new() # already here: making all six when the floor breaks cost a late frame
-			copies.transform_format = MultiMesh.TRANSFORM_3D
-			copies.mesh = mesh
-			copies.instance_count = FAR
-			copies.visible_instance_count = 0
+			var copies := Arena.many_of(mesh, FAR, "", 0) # already here: making all six when the floor breaks cost a late frame
 			made.append(copies))
 
 static func pose(who: Array, how: Array) -> Array:
@@ -356,10 +352,7 @@ static func sample() -> Node3D:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
 		mesh.surface_set_material(i, Arena.flesh if i == 0 else Arena.glow(Color("ffe2a0"), 5.0))
 	var one := MultiMeshInstance3D.new()
-	one.multimesh = MultiMesh.new()
-	one.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	one.multimesh.mesh = mesh
-	one.multimesh.instance_count = 1
+	one.multimesh = Arena.many_of(mesh, 1)
 	return one
 
 # many: how many are only a picture.

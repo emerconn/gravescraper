@@ -98,11 +98,7 @@ var arcs := 0.0 # seconds until the last arc is gone
 
 func _ready() -> void:
 	name = "shock"
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_custom_data = true
-	multimesh.mesh = BoxMesh.new()
-	multimesh.instance_count = SKELETONS * SPINES + ARCS
+	multimesh = Arena.many_of(BoxMesh.new(), SKELETONS * SPINES + ARCS, "custom")
 	var look := ShaderMaterial.new()
 	look.shader = arena.city.bolt.material_override.shader # the same as the lightning outside, or there is another shader to compile
 	for what: String in ["heat", "side", "grown", "rim"]:

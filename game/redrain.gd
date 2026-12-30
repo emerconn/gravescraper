@@ -46,11 +46,7 @@ static func make() -> void:
 	made.code = LOOK
 	ink = ShaderMaterial.new()
 	ink.shader = made
-	drops = MultiMesh.new()
-	drops.transform_format = MultiMesh.TRANSFORM_3D
-	drops.use_custom_data = true
-	drops.mesh = QuadMesh.new()
-	drops.instance_count = DROPS
+	drops = Arena.many_of(QuadMesh.new(), DROPS, "custom")
 	for i in DROPS:
 		drops.set_instance_transform(i, Transform3D())
 		drops.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf()))

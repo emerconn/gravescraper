@@ -735,11 +735,7 @@ class Hook extends Node3D:
 		iron = Bodies.prop("hook", Giants.hook())
 		iron.scale = Vector3.ONE * 1.5
 		add_child(iron)
-		links.multimesh = MultiMesh.new()
-		links.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		links.multimesh.use_colors = true
-		links.multimesh.mesh = Arena.box_mesh(Vector3(0.05, 0.09, 0.16))
-		links.multimesh.instance_count = LINKS
+		links.multimesh = Arena.many_of(Arena.box_mesh(Vector3(0.05, 0.09, 0.16)), LINKS, "colors")
 		for i in LINKS:
 			links.multimesh.set_instance_color(i, Color("5c6368") if i % 2 else Color("737b80"))
 		links.material_override = Arena.ink(Arena.matte(Color.WHITE))[0]

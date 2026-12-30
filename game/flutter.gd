@@ -464,13 +464,7 @@ func falls(blocks: Array) -> void:
 	down.tween_method(func(far: float) -> void: m.set_instance_shader_parameter("going", Vector3(far, 0, 0)), 0.01, 1.0, secs)
 
 static func room_for(blocks: int) -> MultiMesh:
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_colors = true
-	many.use_custom_data = true
-	many.mesh = Arena.box_mesh(Vector3.ONE)
-	many.instance_count = blocks
-	return many
+	return Arena.many_of(Arena.box_mesh(Vector3.ONE), blocks, "colors custom")
 
 static func put(many: MultiMesh, i: int, block: Array) -> void:
 	many.set_instance_transform(i, block[0])

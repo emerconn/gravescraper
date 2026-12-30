@@ -297,12 +297,7 @@ func haunt(site: Node) -> void:
 	if many:
 		var stains := MultiMeshInstance3D.new()
 		stains.name = "stains"
-		stains.multimesh = MultiMesh.new()
-		stains.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		stains.multimesh.use_colors = true
-		stains.multimesh.use_custom_data = true
-		stains.multimesh.mesh = arena.stains.splats.multimesh.mesh
-		stains.multimesh.instance_count = many
+		stains.multimesh = Arena.many_of(arena.stains.splats.multimesh.mesh, many, "colors custom")
 		stains.material_override = arena.stains.splats.material_override
 		stains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in many:
@@ -366,11 +361,7 @@ func box_up(site: Node) -> void:
 	if not spots:
 		return
 	var trail := MultiMeshInstance3D.new()
-	trail.multimesh = MultiMesh.new()
-	trail.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	trail.multimesh.use_colors = true
-	trail.multimesh.mesh = arena.stains.splats.multimesh.mesh
-	trail.multimesh.instance_count = spots.size() * 2
+	trail.multimesh = Arena.many_of(arena.stains.splats.multimesh.mesh, spots.size() * 2, "colors")
 	trail.material_override = arena.stains.splats.material_override
 	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in spots.size() * 2: # two streaks side by side, where the body's heels went
@@ -608,10 +599,7 @@ class Flies extends MultiMeshInstance3D:
 	var buzz: AudioStreamPlayer3D
 
 	func _ready() -> void:
-		multimesh = MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = Arena.box_mesh(Vector3.ONE * 0.022)
-		multimesh.instance_count = over.size() * EACH
+		multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE * 0.022), over.size() * EACH)
 		material_override = Arena.matte(Color("0a0a0c"))
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		custom_aabb = AABB(Vector3.ONE * -200, Vector3.ONE * 400)

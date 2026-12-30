@@ -187,10 +187,7 @@ func _ready() -> void:
 	add_child(coffin)
 	for color: String in ["d8581a", "5a18c8"]:
 		var ring := MultiMeshInstance3D.new()
-		ring.multimesh = MultiMesh.new()
-		ring.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		ring.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-		ring.multimesh.instance_count = BITS / 2
+		ring.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), BITS / 2)
 		ring.material_override = Arena.glow(Color(color), 1.1)
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.hide()

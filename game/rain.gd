@@ -281,10 +281,7 @@ static func roof(cells: Array, high: float) -> MultiMeshInstance3D:
 		plate = PlaneMesh.new()
 		plate.size = Vector2.ONE * Arena.CELL
 	var all := MultiMeshInstance3D.new()
-	all.multimesh = MultiMesh.new()
-	all.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	all.multimesh.mesh = plate
-	all.multimesh.instance_count = cells.size()
+	all.multimesh = Arena.many_of(plate, cells.size())
 	for i in cells.size():
 		all.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3((cells[i].x + 0.5) * Arena.CELL, high, (cells[i].y + 0.5) * Arena.CELL)))
 	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

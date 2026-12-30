@@ -149,11 +149,7 @@ class Ring extends Node3D:
 	func _ready() -> void:
 		var stone := Wreck.rubble_look(arena).lightened(0.12)
 		var ground := Color(arena.Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).ground).lightened(0.18)
-		lumps.multimesh = MultiMesh.new()
-		lumps.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		lumps.multimesh.use_colors = true
-		lumps.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-		lumps.multimesh.instance_count = LUMPS
+		lumps.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), LUMPS, "colors")
 		lumps.material_override = Arena.ink(Arena.matte(Color.WHITE))[0]
 		lumps.custom_aabb = AABB(Vector3(-reach, -2, -reach), Vector3(reach * 2, 5, reach * 2))
 		add_child(lumps)

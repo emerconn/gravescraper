@@ -80,10 +80,7 @@ class Raising extends Node3D:
 				if b and b.can_rise():
 					bodies[b] = Revival.new(b, s[1], s[2])
 			diggers = shown[1].map(func(at: Vector3) -> Array: return [null, at])
-		var m := MultiMesh.new()
-		m.transform_format = MultiMesh.TRANSFORM_3D
-		m.mesh = BoxMesh.new()
-		m.instance_count = MANY * BITS
+		var m := Arena.many_of(BoxMesh.new(), MANY * BITS)
 		threads.multimesh = m
 		threads.material_override = Arena.glow(COLOR, 3)
 		threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

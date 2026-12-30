@@ -168,12 +168,7 @@ static func by_ink(all: Array) -> Dictionary:
 	return kinds
 
 static func box_copies(many: int) -> MultiMesh:
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true
-	copies.mesh = box_mesh(Vector3.ONE)
-	copies.instance_count = many
-	return copies
+	return many_of(box_mesh(Vector3.ONE), many, "colors")
 
 static func put_box(copies: MultiMesh, i: int, b: Array) -> void:
 	copies.set_instance_transform(i, b[0].scaled_local(b[1] + Vector3.ONE * 2 * hair(b, i)))
@@ -296,3 +291,14 @@ static func merge(root: Node3D) -> MeshInstance3D:
 		whole.mesh.surface_set_material(whole.mesh.get_surface_count() - 1, mat)
 	root.add_child(whole)
 	return whole
+
+# Many copies of one mesh. each: what differs from copy to copy, "colors", "custom" or both. shown: how many are drawn at first, -1 for all.
+static func many_of(mesh: Mesh, many: int, each := "", shown := -1) -> MultiMesh:
+	var all := MultiMesh.new()
+	all.transform_format = MultiMesh.TRANSFORM_3D
+	all.use_colors = each.begins_with("colors")
+	all.use_custom_data = each.ends_with("custom")
+	all.mesh = mesh
+	all.instance_count = many
+	all.visible_instance_count = shown
+	return all

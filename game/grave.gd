@@ -137,12 +137,7 @@ func _ready() -> void:
 	pages = Pages.new(self)
 	write_walls()
 	remember()
-	crumbs.multimesh = MultiMesh.new()
-	crumbs.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	crumbs.multimesh.use_colors = true
-	crumbs.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	crumbs.multimesh.instance_count = CRUMBS
-	crumbs.multimesh.visible_instance_count = 0
+	crumbs.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), CRUMBS, "colors", 0)
 	crumbs.material_override = Arena.coat
 	crumbs.custom_aabb = AABB(Vector3.ONE * -4, Vector3.ONE * 10)
 	add_child(crumbs)
@@ -680,11 +675,7 @@ func cut_code(what: String) -> void:
 			if dark[y][x]:
 				pits.append(Transform3D(Basis.from_scale(Vector3(each * 1.02, each * 1.02, 0.02)), Vector3((x - middle) * each, (middle - y) * each, 0.012)))
 	pits.shuffle()
-	holes = MultiMesh.new()
-	holes.transform_format = MultiMesh.TRANSFORM_3D
-	holes.mesh = Arena.box_mesh(Vector3.ONE)
-	holes.instance_count = pits.size()
-	holes.visible_instance_count = 0
+	holes = Arena.many_of(Arena.box_mesh(Vector3.ONE), pits.size(), "", 0)
 	for i in pits.size():
 		holes.set_instance_transform(i, pits[i])
 	var cuts := MultiMeshInstance3D.new()

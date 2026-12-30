@@ -132,11 +132,7 @@ func build() -> void:
 		mat.set_shader_parameter("deep", Vector2(s[2], s[3]))
 		look.append(mat)
 		for k in Horde.KINDS.size():
-			var copies := MultiMesh.new()
-			copies.transform_format = MultiMesh.TRANSFORM_3D
-			copies.use_custom_data = true
-			copies.mesh = Horde.made[[k, Horde.SETS[s[0]][0]]]
-			copies.instance_count = Horde.SETS[s[0]][1]
+			var copies := Arena.many_of(Horde.made[[k, Horde.SETS[s[0]][0]]], Horde.SETS[s[0]][1], "custom")
 			copies.buffer = Horde.rows[s[0] * Horde.KINDS.size() + k]
 			copies.visible_instance_count = s[1]
 			var m := MultiMeshInstance3D.new()

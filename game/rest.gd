@@ -1352,11 +1352,7 @@ func open_up(at: Vector3) -> void:
 	earth.position = at
 	add_child(earth)
 	clods = MultiMeshInstance3D.new()
-	clods.multimesh = MultiMesh.new()
-	clods.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	clods.multimesh.use_colors = true
-	clods.multimesh.mesh = Arena.box_mesh(Vector3.ONE)
-	clods.multimesh.instance_count = 54
+	clods.multimesh = Arena.many_of(Arena.box_mesh(Vector3.ONE), 54, "colors")
 	clods.material_override = Arena.ink(arena.dirt)[0]
 	clod_at.clear()
 	for i in clods.multimesh.instance_count:

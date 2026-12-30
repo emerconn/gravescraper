@@ -117,12 +117,7 @@ var weighed := {} # cells that enemies would rather walk around
 
 func _ready() -> void:
 	name = "blaze"
-	flames.multimesh = MultiMesh.new()
-	flames.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	flames.multimesh.use_custom_data = true
-	flames.multimesh.mesh = Arena.Bits.blocks(EACH)
-	flames.multimesh.instance_count = MOST * TONGUES
-	flames.multimesh.visible_instance_count = 0
+	flames.multimesh = Arena.many_of(Arena.Bits.blocks(EACH), MOST * TONGUES, "custom", 0)
 	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flames.material_override = looking()
 	look = flames.material_override
@@ -137,11 +132,7 @@ static func looking() -> ShaderMaterial:
 
 # Drawn once while the game loads (warmup.gd).
 static func sample() -> MultiMeshInstance3D:
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_custom_data = true
-	copies.mesh = Arena.Bits.blocks(EACH)
-	copies.instance_count = 1
+	var copies := Arena.many_of(Arena.Bits.blocks(EACH), 1, "custom")
 	copies.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(0.02, 0.01, 0.02)), Vector3.ZERO))
 	copies.set_instance_custom_data(0, Color(-9, 99, 5, 0))
 	return Arena.drawn(copies, looking())

@@ -340,13 +340,7 @@ func hold() -> Node3D:
 
 func draws(mat: Arena.Paint, box: Array) -> void:
 	if mat not in drawn:
-		var copies := MultiMesh.new()
-		copies.transform_format = MultiMesh.TRANSFORM_3D
-		copies.use_colors = true
-		copies.use_custom_data = true
-		copies.mesh = Arena.box_mesh(Vector3.ONE)
-		copies.instance_count = 32
-		copies.visible_instance_count = 0
+		var copies := Arena.many_of(Arena.box_mesh(Vector3.ONE), 32, "colors custom", 0)
 		var look := mat.holed() if mat else Arena.Paint.hollow()
 		look.set_shader_parameter("gone", blocks_shown)
 		look.set_shader_parameter("slots", plan_shown)
@@ -1063,11 +1057,6 @@ func recalls(all: Dictionary) -> void:
 
 # Drawn once while the game loads (warmup.gd), or the first shot at a wall would wait for the shader.
 static func sample(mat: ShaderMaterial) -> MultiMeshInstance3D:
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true
-	copies.use_custom_data = true
-	copies.mesh = Arena.box_mesh(Vector3.ONE)
-	copies.instance_count = 1
+	var copies := Arena.many_of(Arena.box_mesh(Vector3.ONE), 1, "colors custom")
 	copies.set_instance_transform(0, Transform3D())
 	return Arena.drawn(copies, mat)

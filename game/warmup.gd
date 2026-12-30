@@ -106,10 +106,7 @@ func _ready() -> void:
 		for many: bool in [false, true]: # the part alone, and a crowd of the same part
 			var m: GeometryInstance3D = MultiMeshInstance3D.new() if many else MeshInstance3D.new()
 			if many:
-				m.multimesh = MultiMesh.new()
-				m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-				m.multimesh.mesh = part.mesh
-				m.multimesh.instance_count = 1
+				m.multimesh = Arena.many_of(part.mesh, 1)
 			else:
 				m.mesh = part.mesh
 			m.material_override = null if part.has("own") else Arena.flesh
