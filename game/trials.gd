@@ -7,6 +7,7 @@ extends RefCounted
 
 const ALL := [
 	[86, "TODAY", "Sound in slow motion", "god;ammo;give rifle 2;slab 2", 0, "Shoot one more orange lock, run into the light and listen. In the last second everything goes slowly, all sound sinks into a deep growl, and jumps back with the blow. Deep enough, or too deep?"],
+	[86, "TODAY", "Hard or soft dots", "god;ammo;give rifle;floor 2;calm;spawn walker 6", 0, "Type dots in the console, again and again: hard dots with crisp edges, or soft dots. Stand still, then walk and fight. Which do you want? UPSCALING in the menu, under GRAPHICS, does the same."],
 	[86, "TODAY", "Ribbons behind blades", "god;ammo;give scythe;floor 2;calm;spawn walker 8;spawn runner 3", 0, "Swing the scythe through the crowd. A broken ribbon of blocks follows the blade, and is gone in a moment. The axe has the same. Strong enough in the dark? Ever in the way?"],
 	[86, "TODAY", "Ribbons behind what flies", "god;ammo;floor 1;give bow;give kamikaze;give apache;calm;spawn walker 14", 0, "Shoot arrows, throw the drone with 3 and look up, then call the Apache with 4. Arrows, rockets and the diving drone pull ribbons of steel, fire and smoke. Which one is too much, or too little?"],
 	[86, "TODAY", "The first seconds of the game", "", 0, "Your settings and your best result are as before. Click CLIMB OUT at once: wind, steps and shots are there from the first second. Is anything still silent?"],

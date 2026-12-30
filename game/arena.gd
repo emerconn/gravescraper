@@ -337,8 +337,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.console.arena = self
 	add_child(hud)
-	get_window().size_changed.connect(lines.fit)
-	lines.fit()
+	get_window().size_changed.connect(lines.resized)
+	lines.resized()
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	add_child(Warmup.new(self))

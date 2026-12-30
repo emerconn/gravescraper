@@ -79,7 +79,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 - **Smoke of a shot** (`smokes`): out of the barrel and out of the gun's sides, no two shots alike, fast at first and soon stopped by the air, so the smoke fills the whole way instead of hanging in one place. `bits.flare` lights whatever blood and smoke is near, also from inside.
 - **Smoke of a hot barrel** (`warm`, `smoulder`): a thread of single small blocks, thicker the longer the player has shot, that curls as one because blocks that left at nearly the same time curl the same way.
 - **Smoke crumbles into smaller blocks** instead of fading, and is thin close to where the player aims (`seen` in `bits.gd`), or the smoke hides the enemies that come at the player.
-- **Everything else that shoots has a fire too** (`at_end`): the iron coffin, drones, the Apache, friends. A blade leaves a ribbon instead (`trail.gd`, [speed](speed.md)).
+- **Everything else that shoots has a fire too** (`at_end`): the iron coffin, drones, the Apache, friends. A blade leaves a ribbon instead ([ribbons](ribbons.md)).
 
 ## Wear, blood and shells
 

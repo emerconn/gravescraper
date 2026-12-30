@@ -2,6 +2,8 @@ extends RefCounted
 # How many lines the 3D view is drawn with, before the picture is stretched to the size of the window (the text stays sharp). Usually as many as the player has chosen (`most`). When the screen gets
 # fewer frames than the screen can show, and the graphics chip is the reason, there are a few lines fewer for a while: nobody sees 100 lines less in a crowded
 # fight, but everybody feels a game that jerks. Changing the lines costs nothing.
+# With UPSCALING on SHARP (`crisp`) the view has exactly half the lines of the window, if that is near what the player has chosen, and each dot becomes two by two dots of the
+# screen with hard edges, instead of being smeared a little (issue 86). At any other size hard dots would be of different widths, so then the picture is stretched softly.
 
 const Settings := preload("res://game/settings.gd")
 const LEAST := 0.6 # of the lines the player has chosen
@@ -12,8 +14,10 @@ const BUSY := 0.8 # the chip is the reason if the chip draws for this share of t
 const CLIMBS := 1.08 # times as many lines, one step on the way back up
 const SOON := 3 # looks without a fault, a second, until the next step up when the chip has time to spare
 
+const HALF := [0.7, 1.05] # half the window's lines may be so many times the lines the player has chosen, and hardly more, because more lines cost frames
+
 var arena: Node3D
-var lines := most()
+var lines := chosen()
 var fixed := false # for measuring and for pictures (film.mjs)
 var takes := 0.0 # milliseconds the chip needs, lately
 var frames := 0
@@ -25,8 +29,20 @@ var patience := 8 # and how many there have to be before there are more lines, i
 func _init(from: Node3D) -> void:
 	arena = from
 
-static func most() -> float:
+static func chosen() -> float:
 	return Settings.now.get("lines", Settings.ALL.lines[1])
+
+func most() -> float:
+	return near(chosen())
+
+# How many lines the view gets for a number that the player chooses.
+func near(wanted: float) -> float:
+	var half := arena.get_window().size.y / 2.0 if arena.is_inside_tree() else 0.0
+	return half if Settings.now.get("crisp", false) and half >= wanted * HALF[0] and half <= wanted * HALF[1] else wanted
+
+# Whether each dot of the view is exactly two by two dots of the screen right now.
+func is_hard() -> bool:
+	return Settings.now.get("crisp", false) and is_equal_approx(lines, arena.get_window().size.y / 2.0)
 
 # Whether the player sees the game. Few frames come while nobody does, whatever the graphics chip could do: after a look at another app the picture was blurred (#55).
 func is_seen() -> bool:
@@ -42,8 +58,16 @@ func starts_over() -> void:
 	since = Time.get_ticks_usec() + int(SETTLES * 1e6)
 	fit()
 
+# With a new size of the window half of the window is something else, so the view starts with all lines again.
+func resized() -> void:
+	if Settings.now.get("crisp", false):
+		lines = most()
+	fit()
+
 func fit() -> void:
-	arena.get_window().scaling_3d_scale = minf(1, lines / arena.get_window().size.y)
+	var view := arena.get_window()
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if is_hard() else Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = 0.5 if is_hard() else minf(1, lines / view.size.y)
 
 func step() -> void:
 	if fixed or not Settings.now.gives:

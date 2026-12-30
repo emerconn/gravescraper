@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view", "hard_dots"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -84,6 +84,36 @@ func in_the_middle() -> void:
 	b.free()
 	Settings.path = "user://settings_of_the_suite.cfg"
 	Settings.load_all()
+
+# UPSCALING: hard dots only where a dot of the view is exactly two by two dots of the screen, and soft dots as soon as a heavy fight takes lines away (lines.gd).
+func hard_dots() -> void:
+	var a: Node3D = await new_game()
+	var view := a.get_window()
+	var was := view.size
+	var is_hard := func() -> bool: return view.scaling_3d_mode == Viewport.SCALING_3D_MODE_NEAREST and view.scaling_3d_scale == 0.5
+	var is_soft := func(lines: float) -> bool: return view.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and absf(view.scaling_3d_scale - minf(lines / view.size.y, 1)) < 0.001
+	view.size = Vector2i(3456, 2234)
+	check(is_soft.call(1200), "on the first day the dots are soft (%s)" % view.scaling_3d_scale)
+	a.hud.settings.change("crisp", true)
+	check(is_hard.call() and a.lines.lines == 1117, "with UPSCALING on SHARP a big screen shows each dot two by two (%d lines)" % a.lines.lines)
+	a.lines.takes = 12.0
+	a.lines.learns(80, 120)
+	check(is_soft.call(a.lines.lines) and a.lines.lines < 1117, "when a heavy fight takes lines away the dots are soft (%d lines)" % a.lines.lines)
+	a.lines.takes = 2.0
+	for i in 30:
+		a.lines.learns(120, 120)
+	check(is_hard.call(), "and hard again once all lines are back (%d)" % a.lines.lines)
+	var others := []
+	for size: Vector2i in [Vector2i(1440, 900), Vector2i(2560, 1440), Vector2i(5120, 2880)]:
+		view.size = size
+		others.append([is_soft.call(1200), a.lines.lines])
+	check(others.all(func(o: Array) -> bool: return o[0]), "a screen whose half is far from SHARPNESS stays soft %s" % [others])
+	view.size = Vector2i(3840, 2160)
+	var big: bool = is_hard.call()
+	a.hud.settings.change("crisp", false)
+	check(big and is_soft.call(1200), "a 4K screen is hard too, until UPSCALING is on SMOOTH")
+	view.size = was
+	a.free()
 
 # A file of an older version, a file that a player has written by hand, and rubbish.
 func broken_files() -> void:

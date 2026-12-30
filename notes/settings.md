@@ -68,7 +68,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 - **Only numbers and yes or no**, never a text: the report ([report](report.md)) copies the settings, and leaves out every text.
 - **A setting never changes what friends see, or the rules.**
 - **Tests and `film.mjs` leave the window, VSYNC and the limit alone** (`need_mouse` is off). A test that changes settings first sets `Settings.path` to a file of the test.
-- **The lines of the view** (`lines`): the player says how many at most, and the game takes some away when frames come late, unless LESS SHARP WHEN SLOW is off ([speed](speed.md)).
+- **The lines of the view** (`lines`): the player says how many at most, and the game takes some away when frames come late, unless LESS SHARP WHEN SLOW is off ([speed](speed.md)). UPSCALING (`crisp`) belongs to the lines too: hard or soft dots, in no package.
 - **What each graphics option is worth** is in the table below. Only the lines count much alone, and all options together twice as much as the lines.
 - **The packages** LOW to BEST (`PACKAGES`) only set the other options, so a mixture is called MY OWN.
 - **Never an option for smooth edges** (`msaa_3d`): no gain here, and a change makes the engine compile every shader again.

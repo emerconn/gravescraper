@@ -1,7 +1,6 @@
 ---
 paths:
   - "game/bits.gd"
-  - "game/trail.gd"
   - "game/lines.gd"
   - "game/warmup.gd"
   - "export_presets.cfg"
@@ -54,26 +53,19 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 - **Back up within seconds** (`SOON`, `CLIMBS`) when the chip has time to spare: once each step up waited for up to 20 seconds, and the picture stayed at 736 lines for two minutes after one heavy second, although the game ran at 120 with a chip that was half busy.
 - **Never fewer lines for more than 120 frames** (`KEEPS`), or more than the limit the player has set: on a screen with 240 the view would sink to 720 lines in every fight.
 - **Tried, and not worth the change** (2026-12-28): stretching 1,000 lines with FSR or Apple's own way saves 5 to 7%, because the stretching costs time as well.
+- **Hard dots** (`crisp`, `is_hard`; UPSCALING on SHARP, `dots` in the console, issue 86): where half of the window's lines is 0.7 to 1.05 times SHARPNESS (1,117 on a 16-inch MacBook, 1,080 on 4K), the view gets exactly that half, and the engine makes each dot two by two dots without smearing. Never more lines than that, because more lines cost frames. As soon as the game takes lines away the picture is soft, and hard again once all lines are back. Off at first: slanting edges get steps, and only the user's eyes on a real screen can say which is better.
 - **`fixed`** keeps 1,200 lines while measuring and taking pictures. `ADAPTS=1 node test/film.mjs` measures as a player plays.
 
 ## Bursts and blood (`bits.gd`)
 
 - **`burst` and `spray` are all drawn in one go,** and bits touch nothing. Change what `burst` returns right away, because the burst is thrown at the end of the frame. Never give a hit a particle node: there are dozens at once.
 - **What a block is made of shows without being told** (`settle` and the shader): red and green blocks are wet and stretch, small glowing blocks are streaks, grey that rises and `shrinks` is smoke, orange that rises and shrinks `burns` from white through orange to black (`coal`). The coldest colour of the fire has some yellow, or embers look like blood.
+- **Ribbons** behind blades, arrows and rockets are in [ribbons](ribbons.md).
 - **All bursts share `MOST` places,** and the blood of a crowd pushes out what's older. Anything that has to last while many die is fed bit by bit, like `blaze` in `dart.gd`.
 - **The boxes move along with the player** (`stay_near`), because the engine lights a mesh by the eight lamps nearest to the middle of the mesh's box.
 - **Smoke has a separate mesh** with `PUFF` blocks to a place, because a thread of smoke is many times one block.
 - **Big blocks shrink right before the player's eyes,** or one block is all the player sees of an explosion.
 - **Blood and soot on surfaces** (`splat`) are flat, so `fit` makes big stains smaller until the stains stay on the surface underneath. Soot is the colour `SOOT`, which the shader (`MARKS`) crumbles into blocks: in plain black soot looked like boxes on the wall (the user).
-
-## Ribbons (`trail.gd`, issue 86)
-
-- **Behind blades in a swing, arrows, rockets and diving drones** (`Trail3D`, new in Godot 4.8): `Trail.behind` for what flies, `Trail.of_blade` for a blade, which notices by the blade's speed, as the holder sees the blade (`SWINGS`), that there is a swing. One shader for steel, fire and smoke, with the differences in `KINDS`.
-- **A ribbon goes after a node, so friends need no message:** `mate.gd` hangs the same ribbons on a friend's axe, scythe, arrow, drone and rocket. Before that the drone and the arrow sent a streak to every friend for each step.
-- **What flies gets the ribbon in `arena.game`,** never as a child, or the ribbon is gone with the rocket.
-- **The ribbon turns with the way the ribbon goes** (`_process`): the engine makes a ribbon thin that goes where the node's top is, and a drone straight above had a thread behind.
-- **A ribbon that stands still costs nothing,** a moving one a mesh of 31 kB each frame, however short the ribbon is (0.002 ms of the main thread, 0.06 ms to make a new one, measured in Docker). So nothing that comes by the dozen gets a ribbon: bullets keep the `tracer`.
-- **Blocks vanish whole.** In the first version each block shrank, and the ribbon looked like a net.
 
 ## What the chip works on (2026-12-28, open fight, of 4.4 ms)
 
@@ -95,5 +87,4 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 |---|---|
 | `game/lines.gd` | How many lines the 3D view is drawn with: fewer for a moment when frames come late. |
 | `game/bits.gd` | Blood, sparks, earth, fire and smoke: every burst in one mesh, moved by a shader. |
-| `game/trail.gd` | The ribbon of blocks behind a blade, an arrow, a rocket or a drone. |
 | `game/warmup.gd` | What happens before the first picture: the black cover with the game's name, and everything there is, drawn once behind the cover. |

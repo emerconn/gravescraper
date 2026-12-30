@@ -183,7 +183,7 @@ const ON := {true: "ON", false: "OFF"}
 func write_graphics() -> void:
 	var settings = hud.settings
 	slider(0, settings.packages(), "ALL", func(_v: float) -> String: return Settings.package() if Settings.package() else "MY OWN", "stone", "Everything on this page at once. LOW is for weak computers")
-	slider(1, settings.slider("lines"), "SHARPNESS", func(v: float) -> String: return "%d" % minf(v, maxf(grave.get_window().size.y, 540)), "knife", "How many lines the picture has. Fewer are much faster, and the letters stay sharp")
+	slider(1, settings.slider("lines"), "SHARPNESS", func(v: float) -> String: return "%d" % minf(hud.arena.lines.near(v), maxf(grave.get_window().size.y, 540)), "knife", "How many lines the picture has. Fewer are much faster, and the letters stay sharp")
 	slider(2, hud.brightness, "BRIGHTNESS", func(v: float) -> String: return "%d%%" % roundi(v * 100), "candle")
 	choice(0, "rhythm", "VSYNC", ON, "Off: more frames, and the picture may tear")
 	choice(1, "limit", "FRAME LIMIT", func(n: int) -> String: return str(n) if n else "NONE", "Fewer frames keep the computer cool and quiet")
@@ -197,7 +197,8 @@ func write_graphics() -> void:
 		var of: Array = six[i]
 		var words: Array = ["NONE", "LOW", "HIGH"] if of[0] in ["shadows", "fog"] else ["OFF", "", "ON"] if of[0] in ["reflections", "glow"] else ["LOW", "MEDIUM", "HIGH"]
 		cell(i % 3, i / 3, func() -> String: return words[Settings.now[of[0]]], of[1], func() -> void: settings.turn(of[0]), of[2])
-	start_values(["lines", "rhythm", "limit", "gives", "shadows", "fog", "reflections", "rain", "glow", "mess"], [[hud.brightness, 0.5]])
+	cell(0, 2, func() -> String: return "SHARP" if Settings.now.crisp else "SMOOTH", "UPSCALING", func() -> void: settings.turn("crisp"), "Sharp: hard dots, if the screen has about twice the lines of SHARPNESS")
+	start_values(["lines", "crisp", "rhythm", "limit", "gives", "shadows", "fog", "reflections", "rain", "glow", "mess"], [[hud.brightness, 0.5]])
 
 # The keys, four beside each other and five rows, and what the mouse does.
 func write_controls() -> void:

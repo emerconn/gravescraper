@@ -52,6 +52,7 @@ sky <weather>       clear, rain, storm, mist, snow, ember, or star for a shootin
 ride                the iron coffin comes down, and the player climbs in
 saddle              a brute kneels in front of the player, the back to the player. F climbs up
 sound <name>        plays a sound
+dots                hard or soft dots, where the screen has about twice the lines of the view: UPSCALING in the menu (again for the other kind)
 fps [on]            how many frames a second (again to turn off)
 pause               down into your grave, as Esc does
 lobby [1 to 3]      the cemetery where friends gather, with so many pretended friends. Only in the menu
@@ -63,7 +64,7 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "dots", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball"] # and everything else that `go` finds
 
@@ -264,6 +265,7 @@ func run(line: String) -> String:
 		"kill": return do_kill()
 		"calm": return do_calm()
 		"fps": return do_fps(arg)
+		"dots": return do_dots()
 		"pause": return do_pause()
 		"lobby": return do_lobby(number)
 		"report": return do_report()
@@ -779,6 +781,14 @@ func do_fps(arg: String) -> String:
 	arena.hud.fps.visible = arg == "on" or not arena.hud.fps.visible # the player may have the counter on already
 	arena.hud.show_fps.set_pressed_no_signal(arena.hud.fps.visible)
 	return "The frames are at the top" if arena.hud.fps.visible else "Off"
+
+func do_dots() -> String:
+	var settings = arena.hud.settings
+	settings.change("crisp", not settings.now.crisp)
+	var high: int = arena.get_window().size.y
+	if not settings.now.crisp:
+		return "Soft dots, %d lines on %d" % [mini(roundi(arena.lines.lines), high), high]
+	return "Hard dots, %d lines on %d, two by two" % [high / 2, high] if arena.lines.is_hard() else "No hard dots here: half of this window is %d lines, and SHARPNESS is %d" % [high / 2, settings.now.lines]
 
 func do_report() -> String:
 	var file: String = arena.hud.Grave.Report.make(arena)

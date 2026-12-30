@@ -9,6 +9,7 @@ const ALL := {
 	rhythm = ["video", true, [true, false]], # VSync: a picture only when the screen is ready for the picture
 	limit = ["video", 0, [0, 60, 120, 144, 165, 240]], # frames a second, 0 for no limit
 	lines = ["video", 1200.0, Vector3(540, 2160, 60)], # how many lines the 3D view is drawn with
+	crisp = ["video", false, [false, true]], # hard dots, where the view has exactly half the lines of the window (lines.gd)
 	gives = ["video", true, [true, false]], # whether the game may take fewer lines when frames come late (lines.gd)
 	shadows = ["video", 2, [2, 1, 0]], # of the lamps. The moon always throws shadows, because the shadows show where the KABOOM can't reach
 	fog = ["video", 2, [2, 1, 0]], # how fine the haze is, 0 for none
@@ -206,7 +207,7 @@ func does(what: String) -> void:
 	match what:
 		"rhythm": DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if now.rhythm else DisplayServer.VSYNC_DISABLED)
 		"limit": Engine.max_fps = now.limit
-		"lines", "gives": arena.lines.starts_over()
+		"lines", "gives", "crisp": arena.lines.starts_over()
 		"full", "screen", "size": fits_screen()
 		"shadows":
 			for lamp: Variant in arena.bounce.lights:

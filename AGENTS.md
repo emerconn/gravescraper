@@ -173,7 +173,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **kaboom**: `kaboom` `burnt`
 - **topple**: `topple`
 - **freefall**: `freefall` `gutted` `adrift` `faller`
-- **speed**: before you add an effect or a shader. `bits` `trail` `lines` `warmup`
+- **speed**: before you add an effect or a shader. `bits` `lines` `warmup`
+- **ribbons**: behind blades, arrows, rockets. `trail`
 
 **Display and friends**
 - **display**: `hud` `signs` `eyes` `sight` `chest` `letters`
