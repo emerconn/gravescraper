@@ -38,8 +38,14 @@ func unheld() -> Array[Vector2i]:
 	var covered: Dictionary = arena.shell.covered
 	var held := {}
 	var next: Array[Vector2i] = []
+	var frames: Dictionary = arena.holes.frames()
+	var windows := {} # beside a window
+	for cell: Vector2i in frames:
+		if arena.holes.kind(cell) == "W":
+			for way in Arena.Floors.WAYS:
+				windows[cell + way] = true
 	for cell: Vector2i in covered:
-		if arena.map.get(cell, " ") in ["#", "D"] or Arena.Floors.WAYS.any(func(way: Vector2i) -> bool: return arena.holes.kind(cell + way) == "W"):
+		if arena.map.get(cell, " ") in ["#", "D"] or cell in windows:
 			held[cell] = true
 			next.append(cell)
 	while next:
