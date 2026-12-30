@@ -32,6 +32,7 @@ const LAST := 6.5
 const SPARK := 1.42 # metres over the floor, where the current jumps out of a generator that catches (shock.gd)
 const WEAKER := 0.62 # the old generators have less left inside each time, or the player could hold all enemies up for ever
 const NEAR := 1.7 # metres
+const ASIDE := 70.0 # degrees to each side of the front, from where the player still reaches a wheel or a cord, and never from behind (the user, 2026-12-30)
 const CORD := Vector3(-0.1, 1.02, 0.4) # where the cord comes out
 const DRILLS := 42.0 # seconds in the ring
 const RING := 3.4
@@ -97,7 +98,9 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 			for at: Vector2i in places(plan, taken, rng, 3):
 				taken[at] = Vector2i.ZERO # nothing else goes there
 				spots.append(arena.cell_center(at.x, at.y))
-				generator(spots[-1], rng.randf() * TAU)
+				var ways := Floors.WAYS.filter(func(way: Vector2i) -> bool: return plan.get(at + way, " ") == "." and at + way not in taken) # the cord comes out where the player can stand
+				var way: Vector2i = ways[rng.randi() % ways.size()] if ways else Vector2i.DOWN
+				generator(spots[-1], atan2(way.x, way.y))
 		"blowout":
 			valves = Valves.new()
 			valves.setup(self, plan, taken, rng)
@@ -358,8 +361,6 @@ func next_place() -> Variant:
 		return null
 	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(arena.player.position) < b.distance_to(arena.player.position))
 	var what: String = {power = "GENERATOR", drill = "THE RING", marked = "MARKED", blowout = "VALVE"}[kind]
-	if valves and all[0].y > arena.player.position.y + 3.5:
-		what = "VALVE, UP THERE"
 	return [all[0], what, 3.4]
 
 # Which generator you're standing at, or -1.
@@ -368,9 +369,13 @@ func at_cord() -> int:
 		return -1
 	for i in spots.size():
 		var to: Vector3 = to_global(spots[i]) - arena.player.global_position
-		if shares[i] < 1 and to.length() < NEAR and (to * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.8:
+		if shares[i] < 1 and to.length() < NEAR and (to * Vector3(1, 0, 1)).normalized().dot(-arena.player.basis.z) > 0.8 and in_front(i):
 			return i
 	return -1
+
+func in_front(i: int) -> bool:
+	var off: Vector3 = rigs[i].to_local(arena.player.global_position) - (CORD if not valves else Valves.WHEEL)
+	return absf(atan2(off.x, off.z)) < deg_to_rad(ASIDE)
 
 func prompt() -> String:
 	return "" if at_cord() < 0 else "[F] TURN THE VALVE" if valves else "[F] PULL THE CORD"

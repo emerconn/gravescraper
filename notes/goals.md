@@ -47,6 +47,7 @@ Three generators in the dark, a rig to blow up, a drill to hold, three marked zo
 
 - **The user** (2026-12-29): "something fun and unique that makes sense with the oil rig, and then the oil rig explodes and crumples and falls off the tower".
 - **Three valves** (`places`): one up on a platform, one beside the shaft, one as far from both as the floor allows. `open_side` takes a cell only if the free cells around stay in one piece, so a valve never cuts a way off. The suite `valves` walks to every valve on 40 floors.
+- **Only from in front** (`in_front`, `ASIDE`; the user, 2026-12-30): 70 degrees to each side of the wheel, and the same for the cord of a generator, which comes out on a free side.
 - **F kept down turns the wheel** (`turns_wheel` in `kit.gd`), three seconds for each valve. A valve stays as far shut as the player left the valve, also after a fall (`writes_down` in `last.gd`).
 - **Each shut valve** (`shuts`) brings a tide, turns the drill faster, raises the needles on the derrick (`push` in `derrick.gd`) and bursts three pipes. A pipe hisses first, then throws a jet that throws over enemies and a careless player (`strikes`).
 - **The last share is time**: after the third valve `shares[3]` runs for nine seconds (`FLEES`), and only then the job is done and the derrick blows. So a friend who joins knows how much time is left without another message.

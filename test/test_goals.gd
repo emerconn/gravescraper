@@ -61,7 +61,8 @@ func goals() -> void:
 				check(g.spots.size() == 3 and g.spots.all(func(s): return a.path(a.stairs_foot(), g.to_global(s) + Vector3(0, 0.1, 0)).size() > 1), "three generators, and a way to each %s" % [g.spots])
 				for i in 3:
 					var there: Vector3 = g.to_global(g.spots[i])
-					var side: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD].filter(func(w): return a.map.get(a.cell_of(there + w * 1.6), " ") == ".")[0]
+					var side: Vector3 = g.rigs[i].global_basis.z
+					check(a.map.get(a.cell_of(there + side * 1.6), " ") == ".", "the cord comes out where the player can stand")
 					var beside := func() -> void:
 						p.velocity = Vector3.ZERO
 						p.position = there + side * 1.3 + Vector3.UP * 0.1

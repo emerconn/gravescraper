@@ -186,6 +186,12 @@ func valves() -> void:
 			await frames(12)
 			if g.at_cord() != i or g.prompt() != "[F] TURN THE VALVE" or absf(p.position.y - g.to_global(s).y) > 0.4:
 				tight.append([what, i, g.at_cord(), p.position - g.to_global(s)])
+			for turn: int in [-60, 60, -80, 80, 120, 180]: # in front and a little from the side, and never from behind
+				var off: Vector3 = Vector3(g.valves.WHEEL.x, 0.05, g.valves.WHEEL.z) + Vector3.BACK.rotated(Vector3.UP, deg_to_rad(turn)) * 0.9
+				p.global_position = g.rigs[i].to_global(off)
+				p.rotation.y = g.rigs[i].global_rotation.y + atan2(off.x, off.z)
+				if (g.at_cord() == i) != (absi(turn) < 70):
+					tight.append([what, i, "from %d degrees" % turn, g.at_cord()])
 		var graves: Array = a.spawns.filter(func(s: Vector3) -> bool: return a.path(s, a.stairs_foot() + Vector3.UP * a.floor_y(n)).size() < 2)
 		if graves:
 			bad.append([what, "a grave is cut off", graves.size()])
