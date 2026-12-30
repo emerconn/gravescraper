@@ -765,8 +765,7 @@ func breaks(at: Vector3, normal: Vector3, much: float, seed: int) -> void:
 	broken(at, normal, much, seed)
 
 func broken(at: Vector3, normal: Vector3, much: float, seed := randi()) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	var rng := Arena.seeded(seed)
 	var side := normal.cross(Vector3.RIGHT if absf(normal.x) < 0.9 else Vector3.UP).normalized()
 	var stone: Color = Color(Arena.Floors.theme(arena.tower_seed, maxi(arena.wave, 1)).ground)
 	var dark := Arena.matte(Color("17130f"))

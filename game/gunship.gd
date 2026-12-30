@@ -533,8 +533,7 @@ static func make() -> void:
 	var shine := Arena.matte(Color("4a6a78"))
 	var red := Arena.matte(Color("8e1a16"))
 	var bone := Arena.matte(Color("ded5bd"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 64
+	var rng := Arena.seeded(64)
 	var hull := Node3D.new()
 	var put := func(size: Vector3, at: Vector3, what: Variant = olive, turn := Vector3.ZERO) -> void:
 		var m := Arena.mesh_box(size, what[rng.randi() % what.size()] if what is Array else what, at)

@@ -175,8 +175,7 @@ func build() -> void:
 # open crate full of cartridges with a belt that runs out over the edge and down to the floor, steel cans, and loose rounds everywhere.
 func build_ammo(color: Color) -> void:
 	Arena.hard(self, [[Vector3(0, 0.05, 0), Vector3(1.86, 0.1, 0.66)], [Vector3(-0.45, 0.3, 0), Vector3(0.84, 0.4, 0.52), 0.03], [Vector3(0.46, 0.3, -0.01), Vector3(0.8, 0.4, 0.5), -0.05], [Vector3(-0.42, 0.66, -0.04), Vector3(0.74, 0.32, 0.44), 0.14], [Vector3(0.44, 0.65, -0.02), Vector3(0.72, 0.3, 0.44), -0.1]])
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
+	var rng := Arena.seeded(7)
 	var pallet := []
 	for k in 5:
 		pallet.append([Vector3(0, 0.085, -0.28 + k * 0.14), Vector3(1.86, 0.03, 0.11), ["6e5636", "5f4a2e", "7a6040"][k % 3]])

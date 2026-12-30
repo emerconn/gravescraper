@@ -63,8 +63,7 @@ static func hangs(tower: int, n: int) -> bool:
 # Hangs the bell up, where the player sees the bell when the player comes. Takes the bell's cell.
 static func hang(from: Node3D, root: Node3D, plan: Dictionary, n: int, taken: Dictionary) -> void:
 	var shell := Floors.shell(from.tower_seed, n)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/bell" % [from.tower_seed, n])
+	var rng := Arena.seeded(hash("%d/%d/bell" % [from.tower_seed, n]))
 	var frame := Arena.Rig.of(from.tower_seed, n)
 	var gates: Dictionary = frame.get("gates", {})
 	var decks: Dictionary = frame.get("decks", {})

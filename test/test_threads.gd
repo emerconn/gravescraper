@@ -72,7 +72,7 @@ func in_line() -> void:
 
 # What the jobs of `Gore.later` run on the other thread while the main thread may run the same: the jobs wait for each other, but the main thread calls the functions here without `alone`.
 # A function that a new job shares with the rest of the game belongs here.
-const BOTH := [["armory.gd", ["fit", "glove", "grips", "hand_of", "links"]], ["bodies.gd", ["at", "meat", "shape"]], ["extras.gd", ["alter", "beside", "in_one_hand"]], ["film.gd", ["bright", "even"]], ["fits.gd", ["alter"]],
+const BOTH := [["armory.gd", ["fit", "glove", "grips", "hand_of", "links"]], ["bodies.gd", ["at", "meat", "shape"]], ["boxes.gd", ["seeded"]], ["extras.gd", ["alter", "beside", "in_one_hand"]], ["film.gd", ["bright", "even"]], ["fits.gd", ["alter"]],
 	["giants.gd", ["lump"]], ["gore.gd", ["around", "arrays", "cell_at", "extent", "loose", "measure", "snapshot"]], ["guns.gd", ["make", "sights_of"]], ["horde.gd", ["side_of"]], ["innards.gd", ["toned"]],
 	["tint.gd", ["bone", "dim", "flesh", "guess", "lump", "wet"]]]
 

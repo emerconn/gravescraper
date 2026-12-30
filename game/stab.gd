@@ -492,8 +492,7 @@ static func blade() -> Node3D:
 	return root
 
 static func make() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
+	var rng := Arena.seeded(11)
 	var steel := [Arena.matte(Color("3a3f45")), Arena.matte(Color("2c3035")), Arena.matte(Color("4a4a46")), Arena.matte(Color("5a3a26"))] # rust in the last
 	var sharp := Arena.matte(Color("aab2b6"))
 	var cloth := [Arena.matte(Color("8a7a5c")), Arena.matte(Color("6e5f46")), Arena.matte(Color("5a1a16"))]

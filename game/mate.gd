@@ -774,8 +774,7 @@ func hold(what: String) -> void:
 func painted(name: String, from := 0, to := 99) -> ArrayMesh:
 	var d: Vector3i = BLOCKS[name]
 	var piece := {size = Limbs.SHADE[name], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([name, who])
+	var rng := Arena.seeded(hash([name, who]))
 	for i in d.x * d.y * d.z:
 		var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
 		var color: Variant = call("paint_" + name, c, d) if c.y >= from and c.y <= to else null

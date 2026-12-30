@@ -82,8 +82,7 @@ static func usual(tower: int, n: int) -> String:
 		return "bridge"
 	if n < 10 and Bridge.may_be(tower, n + 1): # the floor before that one has a bell
 		return ""
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/goal" % [tower, n])
+	var rng := Arena.seeded(hash("%d/%d/goal" % [tower, n]))
 	var good := KINDS.keys().filter(func(k: String) -> bool: return Floors.shell(tower, n) in KINDS[k].shells)
 	return good[rng.randi() % good.size()] if rng.randf() < OFTEN and (n - 1 < 5 or usual(tower, n - 1) == "") else ""
 
@@ -92,8 +91,7 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 	number = floor_number
 	name = "goal"
 	kind = of(arena.tower_seed, number)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/goal spots" % [arena.tower_seed, number])
+	var rng := Arena.seeded(hash("%d/%d/goal spots" % [arena.tower_seed, number]))
 	match kind:
 		"power":
 			for at: Vector2i in places(plan, taken, rng, 3):

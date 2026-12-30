@@ -85,8 +85,7 @@ func add_part(on: Node3D, what: String) -> void:
 static func make() -> void:
 	if made:
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
+	var rng := Arena.seeded(77)
 	var block := func(to: Array, size: Vector3, at: Vector3, dark := 1.0) -> void:
 		var shade := rng.randf_range(0.62, 1.0) * dark
 		var color := Color(shade, shade * rng.randf_range(0.94, 1.0), shade * rng.randf_range(0.86, 0.96))

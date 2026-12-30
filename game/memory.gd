@@ -263,8 +263,7 @@ func break_again(site: Node, inside: Node3D) -> void:
 
 # What lies about where a crate or a piece of the ceiling came down. from: the boxes the crate or ceiling was made of.
 static func rubble(from: Array, middle: Vector3, many: int) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(middle)
+	var rng := Arena.seeded(hash(middle))
 	var all := []
 	var big := from.filter(func(b: Array) -> bool: return not (b[2] is Arena.Paint and b[2].emission != Color.BLACK))
 	big.sort_custom(func(a: Array, b: Array) -> bool: return a[1].x * a[1].y * a[1].z > b[1].x * b[1].y * b[1].z)

@@ -459,8 +459,7 @@ func drip(delta: float) -> void:
 static func make_boils() -> Mesh:
 	var root := Node3D.new()
 	var lit := Arena.glow(Orb.ACID, 0.9)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
+	var rng := Arena.seeded(7)
 	for k in 13:
 		var a := k * 2.4
 		var y := lerpf(-0.85, 0.55, k / 12.0)

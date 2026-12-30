@@ -272,8 +272,7 @@ func think_out(n: int) -> void:
 		ways.append({kind = "stairs", cells = cells, enter = Vector2i(cells.position.x, cells.end.y if s.up > 0 else cells.position.y - 1), lands = Vector2i(cells.position.x, cells.position.y - 1 if s.up > 0 else cells.end.y), way = Vector2i(0, -s.up)})
 		for c: Vector2i in Arena.cells_of(cells):
 			blocked[c] = true
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash("%d/%d/ways down" % [arena.tower_seed, n])
+		var rng := Arena.seeded(hash("%d/%d/ways down" % [arena.tower_seed, n]))
 		var far := spread(here, arrivals, solid)
 		var decks: Array = [Rig.of(arena.tower_seed, n).get("decks", {}), Rig.of(arena.tower_seed, n - 1).get("decks", {})]
 		var keep := [cells.grow(1), Arena.stairs_of(n).cells.grow(1), Arena.stairs_of(n - 2).cells.grow(1) if n > 2 else Rect2i()]
@@ -493,8 +492,7 @@ func hang_stairs(root: Node3D, n: int) -> void:
 	var foot := area.position.y if up > 0 else area.end.y
 	var head := area.end.y if up > 0 else area.position.y
 	var run := area.size.y / Arena.STEPS
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([arena.tower_seed, n, "steps"])
+	var rng := Arena.seeded(hash([arena.tower_seed, n, "steps"]))
 	var all := []
 	for i in Arena.STEPS:
 		if i in [3, 11, 12]:
@@ -532,8 +530,7 @@ func lay_slab(root: Node3D, w: Dictionary, look: Material) -> void:
 	add_solid(root, points)
 	var stone: Color = Color(Floors.theme(arena.tower_seed, sites_number(root) + 1).stone)
 	var all := []
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([w.cells, "slab"])
+	var rng := Arena.seeded(hash([w.cells, "slab"]))
 	var pieces := 4
 	for k in pieces: # broken across, but the slab's iron still holds the slab together
 		var from := a.lerp(b, float(k) / pieces)
@@ -560,8 +557,7 @@ func sites_number(root: Node3D) -> int:
 
 # Where you come down: what broke out of the floor above lies there.
 func heap(root: Node3D, w: Dictionary) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([w.cells, "heap"])
+	var rng := Arena.seeded(hash([w.cells, "heap"]))
 	var middle := Vector3((w.cells.position.x + w.cells.size.x / 2.0) * Arena.CELL, 0, (w.cells.position.y + w.cells.size.y / 2.0) * Arena.CELL)
 	var stone: Color = Color(Floors.theme(arena.tower_seed, sites_number(root) + 1).stone)
 	var all := []
@@ -656,8 +652,7 @@ func glows(root: Node3D, w: Dictionary, n: int) -> void:
 
 # The edge of a hole is never straight: what's left of the slab sticks out over the hole, and so does the iron that held the slab together.
 func tatter(root: Node3D, cells: Rect2i, stone: Color) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([cells, "torn"])
+	var rng := Arena.seeded(hash([cells, "torn"]))
 	var r := Rect2(cells.position * Arena.CELL, cells.size * Arena.CELL)
 	var all := []
 	for side in 4:
@@ -713,8 +708,7 @@ func route(most := 12) -> Array[Vector2i]:
 # Enemies who wait for the player there, and enemies who only want to get out. k: the enemy's number.
 func post(n: int, k: int) -> void:
 	var p: Dictionary = plans[n]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([arena.tower_seed, n, k, "post"])
+	var rng := Arena.seeded(hash([arena.tower_seed, n, k, "post"]))
 	var flees := k >= 3
 	var spots: Array = p.dist.keys().filter(func(c: Vector2i) -> bool:
 		var near: int = p.arrivals.map(func(a: Vector2i) -> int: return absi(a.x - c.x) + absi(a.y - c.y)).min()

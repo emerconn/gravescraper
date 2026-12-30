@@ -43,8 +43,7 @@ func _ready() -> void:
 func plant() -> void:
 	var d := Dressing.new({}, 72)
 	d.stuff = "worn"
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 33
+	var rng := Arena.seeded(33)
 	var candles := 0
 	for i in 52:
 		var a := rng.randf() * TAU

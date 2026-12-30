@@ -595,8 +595,7 @@ static func ruin(emit: Callable, corner: Vector2, wide: Vector2, y: float, up: i
 
 # What stays of the tower for the rest of the run, over the painted stump: [where, size, what] of each box. y: where the stump ends.
 static func stump(of: Node3D, which: Dictionary, y: float) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([of.laid, "stump"])
+	var rng := Arena.seeded(hash([of.laid, "stump"]))
 	var b: Array = of.list[which.first]
 	var left := []
 	for i in CELLS:

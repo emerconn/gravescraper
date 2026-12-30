@@ -167,8 +167,7 @@ func _init(e: CharacterBody3D, found: Dictionary) -> void:
 	arena = e.arena
 	yours = not enemy_pushes
 	if arena.coop: # every player's game has the same dice, or taking the zombie over would throw the dice again
-		var dice := RandomNumberGenerator.new()
-		dice.seed = hash([e.tag, "edge"])
+		var dice := Arena.seeded(hash([e.tag, "edge"]))
 		time = dice.randf_range(HANGS[0], HANGS[1])
 		saves = dice.randf() < SAVES
 	out = found.out

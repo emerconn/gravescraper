@@ -55,8 +55,7 @@ func _ready() -> void:
 
 func build() -> void:
 	var d: RefCounted = arena.Dressing.new({}, 11)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31
+	var rng := Arena.seeded(31)
 	# An iron fence around the foot of the grave.
 	for i in 47:
 		var way := -92.0 + i * 4.0
@@ -336,8 +335,7 @@ func lies_rim(e: Node3D, odd: int) -> void:
 
 # What runs down from there.
 func bleed(e: Node3D, place: Array) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(place)
+	var rng := Arena.seeded(hash(place))
 	for k in 3:
 		var long := rng.randf_range(0.25, 0.8)
 		var at := Vector3(rng.randf_range(-0.25, 0.25), -long / 2 - 0.05, rng.randf_range(-0.06, 0.06))

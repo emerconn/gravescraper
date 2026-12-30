@@ -140,8 +140,7 @@ static func keep(name: String, m: Dictionary) -> void:
 
 # Goes through `later` or `alone`, like everything that paints.
 static func work_out(name: String, size: Vector3, d: Vector3i, painter: Callable, more: Dictionary) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(name)
+	var rng := Arena.seeded(hash(name))
 	var m := {size = size, dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
 	m.merge(more, true)
 	m.solid.resize(d.x * d.y * d.z)

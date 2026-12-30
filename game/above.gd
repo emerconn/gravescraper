@@ -52,8 +52,7 @@ func begin(so_many := -1, wait := BEGINS, surely := false) -> void:
 	arena = rush.arena
 	if not arena.next or (arena.wave + 1) % Arena.BOSS_EVERY == 0 or arena.is_dark():
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/above" % [arena.tower_seed, arena.wave])
+	var rng := Arena.seeded(hash("%d/%d/above" % [arena.tower_seed, arena.wave]))
 	var roll := rng.randf()
 	stay = roll < OFTEN or arena.wave == 2 or surely # the player should have seen the zombies wait once, early on
 	if arena.wave == 1 and not surely or not stay and roll > OFTEN + 0.25: # nothing at all, and after the first floor you have enough to look at

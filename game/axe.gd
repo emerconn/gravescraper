@@ -80,8 +80,7 @@ static func worn(bitten: int) -> Mesh:
 		piece.cells = whole.solid.duplicate()
 		piece.paint = whole.paint.duplicate()
 		var d: Vector3i = piece.dims
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 77
+		var rng := Arena.seeded(77)
 		for k in bitten:
 			var row := rng.randi_range(1, d.y - 2)
 			var first := 0

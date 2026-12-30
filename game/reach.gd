@@ -1025,8 +1025,7 @@ var raw: Node3D
 func bleeds() -> void:
 	if not raw:
 		raw = Node3D.new()
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 5
+		var rng := Arena.seeded(5)
 		for i in 15:
 			var side := Vector3([1, -1, 0, 0][i % 4], [0, 0, 1, -1][i % 4], 0)
 			var size := Vector3(rng.randf_range(0.02, 0.05), rng.randf_range(0.02, 0.05), rng.randf_range(0.02, 0.055))

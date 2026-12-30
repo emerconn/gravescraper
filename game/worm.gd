@@ -88,8 +88,7 @@ static func is_due(tower: int, n: int) -> bool:
 	if n < FROM:
 		return false
 	var first := (n - FROM) / EVERY * EVERY + FROM
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/worm" % [tower, first])
+	var rng := Arena.seeded(hash("%d/%d/worm" % [tower, first]))
 	var turn := rng.randi() % EVERY
 	for k in EVERY * 2: # first the floors under a floor that a tunnel can lead up to
 		var one := first + (turn + k) % EVERY

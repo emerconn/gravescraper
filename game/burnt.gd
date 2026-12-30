@@ -18,8 +18,7 @@ static var embers: Array[ImageTexture] = [] # what glows of each shape
 static func shape(which: int) -> ImageTexture:
 	if shapes.is_empty():
 		for k in SHAPES:
-			var dice := RandomNumberGenerator.new()
-			dice.seed = k + 7
+			var dice := Arena.seeded(k + 7)
 			var on := Image.create_empty(WIDE, HIGH, false, Image.FORMAT_RGBA8)
 			for x in WIDE:
 				for y in HIGH:

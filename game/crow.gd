@@ -765,8 +765,7 @@ static func make_models() -> void:
 
 # As in bodies.gd: a colour for every block, or null for none.
 static func sculpt(size: Vector3, d: Vector3i, painter: Callable) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(d)
+	var rng := Arena.seeded(hash(d))
 	var m := {size = size, dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
 	m.solid.resize(d.x * d.y * d.z)
 	m.paint.resize(m.solid.size())

@@ -95,8 +95,7 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 		arena.box(patches(arena), middle + Vector3.UP * Arena.FLOOR_H / 2, Vector3(Arena.CELL, Arena.FLOOR_H, Arena.CELL), null, Arena.FENCE)
 		var stone := rubble_look(arena)
 		var all := [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(c)
+		var rng := Arena.seeded(hash(c))
 		for k in 26: # the hole's broken edge, and what held the floor together
 			var side := k % 4
 			var along := rng.randf_range(-0.95, 0.95)
@@ -133,8 +132,7 @@ static func pit(arena: Node3D, at: Vector3, wide: float) -> void:
 	var root := Node3D.new()
 	root.position = at - arena.level.position
 	arena.level.add_child(root)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([snappedf(at.x, 0.5), snappedf(at.z, 0.5)])
+	var rng := Arena.seeded(hash([snappedf(at.x, 0.5), snappedf(at.z, 0.5)]))
 	var stone := rubble_look(arena)
 	var all := []
 	for k in 7: # an uneven black patch

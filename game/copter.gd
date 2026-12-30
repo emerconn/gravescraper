@@ -122,8 +122,7 @@ func shine(seconds: float, eyes: Vector3) -> void:
 # --- The helicopter ---
 
 static func hull() -> Node3D:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 51
+	var rng := Arena.seeded(51)
 	var olive := ["5a644a", "525c44", "646e53"].map(func(c: String) -> Material: return Arena.Paint.thing("steel", Color(c), 0.2, 0.75))
 	var dark := Arena.Paint.thing("steel", Color("2a2f33"), 0.2, 0.8)
 	var steel := Arena.Paint.thing("steel", Color("8b9390"), 0.3, 0.6)

@@ -94,8 +94,7 @@ func board() -> void:
 	for side: float in [-1.0, 1.0]: # angle iron round the board
 		steel(Vector3(side * (BOARD.size.x / 2 + 0.008), BOARD.get_center().y, FACE - 0.012), Vector3(0.03, BOARD.size.y + 0.046, 0.05), IRON)
 		steel(Vector3(0, BOARD.get_center().y + side * (BOARD.size.y / 2 + 0.008), FACE - 0.013), Vector3(BOARD.size.x - 0.016, 0.03, 0.05), IRON)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
+	var rng := Arena.seeded(11)
 	for x in int(BOARD.size.x / STEP) - 1: # holes for the pegs
 		for y in int(BOARD.size.y / STEP) - 1:
 			on_board(BOARD.position + Vector2(0.075 + x * STEP, 0.08 + y * STEP), Vector2(0.014, 0.014), HOLES, "2b271f")

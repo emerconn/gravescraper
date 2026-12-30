@@ -109,8 +109,7 @@ static func solid() -> Array:
 	return all
 
 func build() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("a hole")
+	var rng := Arena.seeded(hash("a hole"))
 	var d := Dressing.new({}, 1)
 	var pick := func() -> Material: return d.paint(WOOD[rng.randi() % WOOD.size()])
 	var some := func(low: float, high: float) -> float: return rng.randf_range(low, high)

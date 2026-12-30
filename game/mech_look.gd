@@ -272,8 +272,7 @@ static func weld(parts: Array, seed_of: int) -> Array:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var order := PackedInt32Array()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_of
+	var rng := Arena.seeded(seed_of)
 	for nr in parts.size():
 		var p: Array = parts[nr]
 		var painter: Callable = p[2]

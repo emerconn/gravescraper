@@ -179,8 +179,7 @@ func flings(by: int) -> void:
 	lobby.tells("load", [home * from, home.basis * speed, dice])
 
 func scatters(by: int, from: Vector3, speed: Vector3, dice: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
+	var rng := Arena.seeded(dice)
 	for i in LOAD:
 		flies(by, CLOD, from + Vector3(rng.randf_range(-0.15, 0.15), rng.randf_range(-0.1, 0.1), rng.randf_range(-0.15, 0.15)), speed * rng.randf_range(0.92, 1.08) + Vector3(rng.randfn(0, 0.5), rng.randfn(0, 0.4), rng.randfn(0, 0.5)), true)
 	lobby.noise("dig_out", lobby.to_global(from), 1.1, -3.0)

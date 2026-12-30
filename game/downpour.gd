@@ -108,8 +108,7 @@ func land() -> void:
 # An uneven puddle of flat blocks: bright in the middle, dark at the rim.
 static func pool_mesh(which: int) -> Mesh:
 	while pools.size() < 3:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = pools.size() + 3
+		var rng := Arena.seeded(pools.size() + 3)
 		var root := Node3D.new()
 		for k in 34:
 			var far := sqrt(rng.randf()) * WIDE * 0.82

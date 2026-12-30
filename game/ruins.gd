@@ -147,8 +147,7 @@ static func lump() -> ArrayMesh:
 	if ball:
 		return ball
 	const N := 8
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
+	var rng := Arena.seeded(5)
 	var full := {}
 	var balls := [[Vector3(-0.32, -0.25, 0.1), 0.62], [Vector3(0.38, -0.32, -0.2), 0.56], [Vector3(0.05, 0.3, 0.05), 0.6], [Vector3(-0.1, -0.2, -0.48), 0.45], [Vector3(0.3, -0.1, 0.48), 0.42]]
 	for i in N * N * N:

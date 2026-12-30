@@ -147,8 +147,7 @@ func _ready() -> void:
 
 func dig() -> void:
 	Arena.batch(self, earth())
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 14
+	var rng := Arena.seeded(14)
 	var d: RefCounted = arena.Dressing.new({}, 5)
 	d.stuff = "worn"
 	d.edge = 0.012
@@ -174,8 +173,7 @@ func dig() -> void:
 
 # The walls, with all that sticks out of the walls, but never before or behind what is written there.
 func earth() -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 13
+	var rng := Arena.seeded(13)
 	var d: RefCounted = arena.Dressing.new({}, 5)
 	d.stuff = "worn"
 	d.edge = 0.012
@@ -232,8 +230,7 @@ func hides_words(at: Transform3D, size: Vector3, room := 0.0) -> bool:
 
 # Dead trees, black against the city.
 func plant() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
+	var rng := Arena.seeded(21)
 	var d: RefCounted = arena.Dressing.new({}, 6)
 	for at: Vector3 in [Vector3(-7.5, DEEP, -9), Vector3(9.5, DEEP, -12), Vector3(-15, DEEP, -17), Vector3(6.5, DEEP, 4)]:
 		limb(d, rng, at, Vector3(rng.randf_range(-0.15, 0.15), 1, rng.randf_range(-0.1, 0.1)), rng.randf_range(1.5, 2.1), 0.34, 5)
@@ -285,8 +282,7 @@ func build_stone() -> void:
 	var d: RefCounted = arena.Dressing.new({}, 7)
 	d.stuff = "worn"
 	d.edge = 0.0
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
+	var rng := Arena.seeded(5)
 	var block := 0.1
 	for j in 17:
 		var y := (j + 0.5) * block - 0.1
@@ -1248,8 +1244,7 @@ func remember() -> void:
 	var all: Array = hud.outs.duplicate()
 	all.sort()
 	all.reverse()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31
+	var rng := Arena.seeded(31)
 	for i in mini(all.size(), 14):
 		var tall := minf(1.9 + all[i] * 0.11, 6.0)
 		var side := 1.0 if i % 2 else -1.0

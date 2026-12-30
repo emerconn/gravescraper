@@ -86,8 +86,7 @@ static func stretches(cells: Dictionary, line: int, along: bool, area: Rect2i) -
 # Everything under the concrete: girders both ways, a heavy frame around the hole, plates under the gaps, pipes, hooks and loose ends.
 static func below(cells: Dictionary, area: Rect2i, middle: Vector3, dice: int) -> Array:
 	var all := []
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
+	var rng := Arena.seeded(dice)
 	var high := DEEP - PLATE
 	for z in range(area.position.y, area.end.y):
 		var big := posmod(z, BAY) == 1
@@ -148,8 +147,7 @@ static func shaft(hole: Vector2) -> MeshInstance3D:
 	var colors := PackedColorArray()
 	var corners := [Vector3(-hole.x, 0, -hole.y) / 2, Vector3(hole.x, 0, -hole.y) / 2, Vector3(hole.x, 0, hole.y) / 2, Vector3(-hole.x, 0, hole.y) / 2]
 	var sheets := range(4).map(func(side: int) -> Array: return [corners[side], corners[(side + 1) % 4], 0.1, 0.0]) # from, to, how bright, and how far down
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
+	var rng := Arena.seeded(7)
 	for i in 16:
 		var from := Vector3(rng.randf_range(-0.46, 0.46) * hole.x, 0, rng.randf_range(-0.46, 0.46) * hole.y)
 		sheets.append([from, from + Vector3(rng.randf_range(0.15, 0.9), 0, 0).rotated(Vector3.UP, rng.randf() * TAU), rng.randf_range(0.08, 0.24), rng.randf_range(0.0, 0.45)])

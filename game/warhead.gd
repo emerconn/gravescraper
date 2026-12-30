@@ -119,8 +119,7 @@ static func lamp() -> Node3D:
 static func cracks() -> Node3D:
 	var root := Node3D.new()
 	root.name = "cracks"
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
+	var rng := Arena.seeded(5)
 	for k in 3:
 		var a := k * TAU / 3 + 0.4
 		var y := -0.42

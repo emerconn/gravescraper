@@ -167,8 +167,7 @@ static func keep(key: Array, m: Dictionary) -> void:
 	made[key] = m
 
 static func sculpt(kind: String, look: int, part: String) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([kind, look])
+	var rng := Arena.seeded(hash([kind, look]))
 	var side := rng.randf_range(-PI, PI)
 	var style := {
 		kind = kind, side = int(part.right(1)) if part.right(1).is_valid_int() else 0,

@@ -90,8 +90,7 @@ static func block_of(floor_number: int) -> int:
 
 # The same list in another order, always the same one for the same key.
 static func shuffled(list: Array, key: String) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key)
+	var rng := Arena.seeded(hash(key))
 	for i in range(list.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var kept: Variant = list[i]
@@ -170,8 +169,7 @@ static func theme(tower: int, floor_number: int) -> Dictionary:
 static func other_way(tower: int, floor_number: int) -> Dictionary:
 	if floor_number < 2: # no twist is that early, and a number divided by nothing ends the app on Windows and Linux
 		return {}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/other way" % [tower, floor_number])
+	var rng := Arena.seeded(hash("%d/%d/other way" % [tower, floor_number]))
 	var was: Variant = picked.get(floor_number)
 	picked.erase(floor_number)
 	var taken_plans := [plan_of(tower, floor_number), plan_of(tower, floor_number + 1), "arena"]
@@ -190,16 +188,14 @@ static func other_way(tower: int, floor_number: int) -> Dictionary:
 static func hoisted(tower: int, floor_number: int) -> bool:
 	if floor_number <= HOIST + Arena.BOSS_EVERY or floor_number % Arena.BOSS_EVERY == 0:
 		return floor_number == HOIST
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/hoist" % [tower, floor_number])
+	var rng := Arena.seeded(hash("%d/%d/hoist" % [tower, floor_number]))
 	return turn_of(tower, floor_number)[0] == "open" and rng.randf() < HOISTS
 
 # Whether the next floor hangs over this one on chains (slab.gd): only out in the open, never under a boss's floor, with the crane or on a rig.
 static func slabbed(tower: int, floor_number: int) -> bool:
 	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or falls(tower, floor_number) or shell(tower, floor_number) != "open" or "crane" in [plan_of(tower, floor_number), plan_of(tower, floor_number + 1)]:
 		return false
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/chains" % [tower, floor_number])
+	var rng := Arena.seeded(hash("%d/%d/chains" % [tower, floor_number]))
 	return has_slab(tower) if floor_number == SLAB else rng.randf() < SLABS
 
 # The floor that breaks away in the middle of the fight (freefall.gd): the first open floor from floor 11 to 14 on, or else the first floor under a roof. So that floor has no job, no worm and
@@ -282,8 +278,7 @@ static func weather(tower: int, floor_number: int) -> String:
 # Which cells a floor covers, with a ring of nothing around the floor. The stairs never move, but the floor reaches out from the stairs
 # in another direction each time.
 static func area(tower: int, floor_number: int) -> Rect2i:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/size" % [tower, floor_number])
+	var rng := Arena.seeded(hash("%d/%d/size" % [tower, floor_number]))
 	var plan := plan_of(tower, floor_number)
 	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(PLANS[plan].shell if plan != "crane" else plan, 1.0))
 	var shape: float = PLANS[plan].wide if rng.randf() < 0.6 else 1 / PLANS[plan].wide
@@ -359,8 +354,7 @@ static func finish() -> void:
 # On any thread, so the function may use nothing that changes: which cells there are and the plan come from the caller.
 # Returns the map, what a rig puts on the map, and which cells have a ceiling.
 static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d" % [tower, floor_number]) # nearby raw seeds give similar numbers
+	var rng := Arena.seeded(hash("%d/%d" % [tower, floor_number])) # nearby raw seeds give similar numbers
 	var laid := {}
 	var inside := all.grow(-1)
 	var map := {}
@@ -447,8 +441,7 @@ static func roof_of(tower: int, floor_number: int, map: Dictionary) -> Dictionar
 	for at: Vector2i in map:
 		if map[at] != " " and not stairs.has_point(at):
 			all[at] = true
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/holes" % [tower, floor_number])
+	var rng := Arena.seeded(hash("%d/%d/holes" % [tower, floor_number]))
 	var open := all.keys().filter(func(at: Vector2i) -> bool: return map[at] not in "#D")
 	for i in 3 + all.size() / 130:
 		var from: Vector2i = open[rng.randi() % open.size()]

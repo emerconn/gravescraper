@@ -118,8 +118,7 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, look: Dictionary, 
 	deck = Rect2(cells.position * Arena.CELL, cells.size * Arena.CELL)
 	middle = Vector3(deck.get_center().x, 0, deck.get_center().y)
 	stands = Mast.plan(arena.tower_seed, number).at
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/crane" % [arena.tower_seed, number])
+	var rng := Arena.seeded(hash("%d/%d/crane" % [arena.tower_seed, number]))
 	var first := rng.randi() % 2
 	for part: Callable in [put_rails.bind(cells), put_chains.bind(first, look), put_posts.bind(plan, rng, look, taken), put_pipes.bind(plan, rng, taken), put_litter.bind(plan, rng, taken), put_litter.bind(plan, rng, taken), put_litter.bind(plan, rng, taken), put_litter.bind(plan, rng, taken), put_up]:
 		if b and b.tired(): await b.go

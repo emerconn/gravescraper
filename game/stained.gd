@@ -91,8 +91,7 @@ static func paint(window: int) -> Arena.Paint:
 # Which piece of glass there is in each block, and which colour. Then lead between the pieces.
 static func draw(window: int) -> Array:
 	var of: Dictionary = PICTURES[window]
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash(["window", window])
+	var dice := Arena.seeded(hash(["window", window]))
 	var grid := 6.0 # blocks: about as big as a piece is
 	var seeds := {}
 	for x in range(-4, 5):

@@ -610,8 +610,7 @@ func recalls() -> void:
 # --- Buried by friends ---
 
 func covers_eyes() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
+	var rng := Arena.seeded(9)
 	for k in 90:
 		var up := k / 90.0
 		var size := rng.randf_range(0.03, 0.06)

@@ -37,8 +37,7 @@ func open_market(left := -1) -> void:
 	market.clear()
 	if arena.slab and arena.slab.is_down(): # the stands are under the slab, and there's only room for the coffins
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/market" % [arena.tower_seed, arena.wave])
+	var rng := Arena.seeded(hash("%d/%d/market" % [arena.tower_seed, arena.wave]))
 	var stands := ["gun", "ammo", "heal", "bench"]
 	if not Floors.one_way(arena.wave + 1) and not arena.memory.note(arena.wave + 1): # there's only one way to a boss, or back to a floor you've been on
 		arena.mason.due = Mason.AHEAD
@@ -88,8 +87,7 @@ func deal_coffins() -> void:
 		site.coffins.clear()
 	coffins.clear()
 	deals += 1
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/coffins %d" % [arena.tower_seed, arena.wave, deals])
+	var rng := Arena.seeded(hash("%d/%d/coffins %d" % [arena.tower_seed, arena.wave, deals]))
 	var dealt := Perks.deal(arena.player.perks, 3, rng)
 	for i in dealt.size():
 		var off := i - (dealt.size() - 1) / 2.0

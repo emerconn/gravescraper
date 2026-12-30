@@ -133,8 +133,7 @@ func build(i: int) -> void:
 				put(middle, Vector3(rng.randf_range(-0.1, 0.1), -0.8 + b * 0.75, 0.09), Vector3(1.7, 0.24, 0.06), arena.planks)
 	Arena.batch(self, boxes)
 	boxes = []
-	var dice := RandomNumberGenerator.new() # the blood of that floor
-	dice.seed = hash([arena.tower_seed, n - i])
+	var dice := Arena.seeded(hash([arena.tower_seed, n - i])) # the blood of that floor
 	for k in arena.bleeds.many(n - i):
 		var s := dice.randf_range(-SIDES, SIDES) * APART
 		if absf(stone_at(s) - front) < 6:

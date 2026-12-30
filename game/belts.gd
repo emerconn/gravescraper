@@ -122,8 +122,7 @@ func scatter(speed: Vector3) -> void:
 	glint.light_energy = 0.9
 	glint.position = Vector3.UP * 0.5
 	add_child(glint)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = id
+	var rng := Arena.seeded(id)
 	var all := ["crate"] if share == 1 and not swallowed else []
 	all += ["belt", "belt", "mag", "belt", "mag", "mag", "belt"].slice(0, 7 if share == 1 else 4)
 	if swallowed:

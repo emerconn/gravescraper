@@ -318,3 +318,9 @@ static func shown(mesh: Mesh, mat: Material, at := Vector3.ZERO) -> MeshInstance
 	m.material_override = mat
 	m.position = at
 	return m
+
+# Dice that always fall the same way.
+static func seeded(by: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = by
+	return rng

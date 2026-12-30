@@ -383,8 +383,7 @@ static func make() -> void:
 	var dark := Arena.matte(Color("2a2c2b"))
 	var red := Arena.matte(Color("a3221b"))
 	var steel := Arena.matte(Color("7d8584"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4
+	var rng := Arena.seeded(4)
 	var wing := Node3D.new()
 	const B := 0.05
 	for row in 12: # a triangle, a step wider each time

@@ -122,8 +122,7 @@ static func make_meshes() -> void:
 			keep("bare", bare)
 		if k == 0: # a round mouth: a ragged lip, a pit, and rings of crooked teeth going down the pit
 			var front := -LINK * 0.575
-			var rng := RandomNumberGenerator.new()
-			rng.seed = 5
+			var rng := Arena.seeded(5)
 			for i in 14:
 				var a := i * TAU / 14
 				var out := Vector3(cos(a) * 0.118, sin(a) * 0.09, 0)
@@ -163,8 +162,7 @@ static func make_meshes() -> void:
 # What the parasite is like inside: wet red blocks, uneven, with a gullet down the middle when seen from the front. Flat, facing z.
 static func raw(size: Vector2, gullet: bool) -> Node3D:
 	var root := Node3D.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
+	var rng := Arena.seeded(3)
 	const B := 0.026
 	for x in roundi(size.x / B):
 		for y in roundi(size.y / B):

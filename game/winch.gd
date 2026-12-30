@@ -122,8 +122,7 @@ func takes_over(crane: Node3D) -> void:
 # As the load hangs at the end, for a player who hasn't seen how the load came there.
 func put_at_rest() -> void:
 	var half := Vector2(Floors.area(arena.tower_seed, mast.number).grow(-1).size) * Arena.CELL / 2 - Vector2.ONE * 0.6
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash("%d/%d/crane" % [arena.tower_seed, mast.number])
+	var dice := Arena.seeded(hash("%d/%d/crane" % [arena.tower_seed, mast.number]))
 	var first := dice.randi() % 2 # as in setup of crane.gd
 	from_way = mast.way
 	angle = mast.turn

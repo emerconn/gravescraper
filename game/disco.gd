@@ -144,8 +144,7 @@ static func tiles(left: float, part := -1) -> ArrayMesh:
 	var faces := PackedVector3Array()
 	var paints := PackedColorArray()
 	var order := PackedInt32Array()
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 11
+	var dice := Arena.seeded(11)
 	var is_in := func(out: Vector3) -> bool: return part < 0 or part == int(out.x > 0) + 2 * int(out.y > 0) + 4 * int(out.z > 0)
 	each_tile(func(out: Vector3, half: Vector2, id: int) -> void:
 		var crooked := Vector2(dice.randfn(0, 0.035), dice.randfn(0, 0.035)) # glued on by hand

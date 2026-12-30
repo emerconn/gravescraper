@@ -172,16 +172,14 @@ func joins(v: Array) -> void:
 func prepare() -> void:
 	if is_instance_valid(site) and site.number == arena.wave:
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(["wreck", arena.tower_seed, arena.wave])
+	var rng := Arena.seeded(hash(["wreck", arena.tower_seed, arena.wave]))
 	var plans := PLANS.filter(func(p: String) -> bool: return p != Arena.Floors.plan_of(arena.tower_seed, arena.wave))
 	way = {plan = plans[rng.randi() % plans.size()], twist = ""}
 	site = arena.mason.ask(arena.wave, {way = way, ready = true, high = 60.0})
 
 # Black lines that run out from a place, thinner and thinner, and fork.
 func crack(at: Vector3, seed_of: int, reach: float, look: Material = Arena.matte(Color("050403")), wide := 1.0) -> MultiMeshInstance3D:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_of
+	var rng := Arena.seeded(seed_of)
 	var ends := []
 	for i in 8:
 		ends.append([Vector3.ZERO, i * TAU / 8 + rng.randf_range(-0.3, 0.3), 1.0])
@@ -643,8 +641,7 @@ func catches() -> void:
 			me.health = mini(me.health + Arena.HEAL, me.max_health)
 			arena.play("heal")
 		"coffin":
-			var rng := RandomNumberGenerator.new()
-			rng.seed = hash([dice, "coffin"])
+			var rng := Arena.seeded(hash([dice, "coffin"]))
 			var dealt: Array[String] = Arena.Perks.deal(me.perks, 1, rng)
 			if dealt:
 				me.add_perk(dealt[0])
@@ -943,8 +940,7 @@ func smashes_in() -> void:
 
 # Slabs, coffins and beams will lie around the crater. What is solid only stands where all eight cells around are free, so no way is ever shut.
 func wreckage() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
+	var rng := Arena.seeded(dice)
 	var raw := Arena.matte(Color("57524a"))
 	var steel := Arena.matte(Color("5a3826"))
 	var wood := Arena.matte(Color("6a4526"))

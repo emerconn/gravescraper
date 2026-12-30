@@ -53,8 +53,7 @@ static func rock_of(look: Dictionary) -> Material:
 # A parapet around the floor, a railing the player can see down through at gaps in the parapet, and a lamp on every corner that sticks out.
 # Returns where the lamps are.
 func add_edges(root: Node3D, plan: Dictionary, look: Dictionary, inside: Shell, frame: Rig, b: Mason.Site) -> Array[Vector3]:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([look.name, plan.size()])
+	var rng := Arena.seeded(hash([look.name, plan.size()]))
 	var rock := rock_of(look)
 	var corners := []
 	var rails := []
@@ -315,8 +314,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 	var taken := {}
 	if floor_number < 2:
 		return taken
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%d/%d/shops" % [arena.tower_seed, floor_number])
+	var rng := Arena.seeded(hash("%d/%d/shops" % [arena.tower_seed, floor_number]))
 	var stock := ["box", "ammo", "pap"] if Floors.has_press(floor_number) else ["box", "ammo"]
 	var spots := []
 	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {}) # where a ramp goes down
@@ -363,8 +361,7 @@ func add_pickup(root: Node3D, at: Vector3) -> void:
 # The floor can't really have a hole, but black among the clods looks like one.
 # Next to a wall or crate the grave lies along the wall or crate, and is smaller, so nothing pokes into a wall.
 func grave(at: Vector3, tight_x: bool, tight_z: bool, random_seed: int) -> Node3D:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = random_seed
+	var rng := Arena.seeded(random_seed)
 	var g := Node3D.new()
 	g.position = at
 	g.rotation.y = rng.randf() * TAU

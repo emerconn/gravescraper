@@ -221,8 +221,7 @@ static func blocks(all: Array) -> MultiMesh:
 	return m
 
 static func make_shapes() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 23
+	var rng := Arena.seeded(23)
 	var paint := func(color: String, dark := 1.0) -> Color: # uneven, like the zombies
 		var c := Color(color) * dark * rng.randf_range(0.8, 1.14)
 		return Color(c, Tint.guess(c)) # so the parasite's lips are wet

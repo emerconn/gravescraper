@@ -111,8 +111,7 @@ func _init(player: CharacterBody3D) -> void:
 func part(name: String, side: int) -> MeshInstance3D:
 	var d: Vector3i = SHAPES[name][1]
 	var piece := {size = SHAPES[name][0], dims = d, solid = PackedByteArray(), paint = PackedColorArray(), root = Vector3.ZERO}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([name, side])
+	var rng := Arena.seeded(hash([name, side]))
 	for i in d.x * d.y * d.z:
 		var c := Vector3i(i % d.x, i / d.x % d.y, i / (d.x * d.y))
 		var out := c.x if side else d.x - 1 - c.x # 0 on the outside of the leg

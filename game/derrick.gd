@@ -258,8 +258,7 @@ func think() -> void:
 # The whole fall, from the first leg until every beam is far below the floor. Only numbers go in and come out, because another thread does the work.
 # Returns pictures: where every point is, STEP apart. breaks: for each beam that broke [picture, the beam's own two points from then on]. over: the seconds until nothing is on the tower any more.
 static func fold(at: PackedVector3Array, bars: Array, from: Vector3, off: Vector3, rim: float, over: Dictionary, dice: int) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
+	var rng := Arena.seeded(dice)
 	var speed := PackedVector3Array()
 	speed.resize(at.size())
 	var links := [] # [from, to, how long now, how long at first, stiff, which beam, or -1 for what only keeps the storeys square]

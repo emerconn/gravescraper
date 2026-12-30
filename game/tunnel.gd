@@ -205,8 +205,7 @@ static func mouth(arena: Node3D, at: Vector3) -> void:
 
 # The rim of the hole: torn slab with bent steel. Boxes with colours, not materials, because `walls` runs on another thread. `hangs` puts the materials in.
 static func rim(stone: Color, dice: int) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
+	var rng := Arena.seeded(dice)
 	var all := []
 	for k in 34: # the rim: broken slab that leans outwards, wet from the worm
 		var a := (k + rng.randf_range(-0.4, 0.4)) * TAU / 34
@@ -220,8 +219,7 @@ static func rim(stone: Color, dice: int) -> Array:
 
 # And the tube underneath: earth and slime, darker and darker.
 static func walls(stone: Color, dice: int, deep := DEEP, door := INF) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
+	var rng := Arena.seeded(dice)
 	var all := []
 	var rows := int(deep / ROW)
 	for row in rows:
@@ -291,8 +289,7 @@ static func arch(arena: Node3D, at: Vector3, angle: float) -> void:
 	hangs(root, "slime", Vector3.ZERO, Arena.Gore.alone(arched.bind(Wreck.rubble_look(arena), hash([snappedf(at.x, 0.5), snappedf(at.z, 0.5)]))))
 
 static func arched(stone: Color, dice: int) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
+	var rng := Arena.seeded(dice)
 	var all := []
 	for k in 46: # rubble along both sides
 		var side := 1.0 if k & 1 else -1.0

@@ -170,8 +170,7 @@ func lies(where: float) -> Basis:
 
 # The front of the building, storey by storey, a few each frame.
 func build() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([arena.tower_seed, "front"])
+	var rng := Arena.seeded(hash([arena.tower_seed, "front"]))
 	var stone := Color(Arena.Floors.theme(arena.tower_seed, 1).stone).lerp(Color("4a4c4e"), 0.5)
 	var glass := Arena.matte(Color("1c2c36"))
 	var lit := Arena.glow(Color("c87a34"), 0.55)

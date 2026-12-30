@@ -693,8 +693,7 @@ func add_lamps(root: Node3D) -> void:
 	for at: Vector2i in covered:
 		if plan[at] in ".SHc" and not (disco and disco.is_near(at)):
 			spots.append(at)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([arena.tower_seed, number, "ceiling lamps"])
+	var rng := Arena.seeded(hash([arena.tower_seed, number, "ceiling lamps"]))
 	var hangs: bool = look.wall in ["crypt", "arch", "tank", "hedge"]
 	for at: Vector2i in Floors.shuffled(spots, "%d/%d/lamps" % [arena.tower_seed, number]):
 		var here: Vector3 = arena.cell_center(at.x, at.y)

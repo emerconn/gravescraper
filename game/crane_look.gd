@@ -304,8 +304,7 @@ static func frame(deck: Rect2, hole: Rect2) -> Array:
 static func bed(deck: Rect2, y: float) -> Array:
 	var all := []
 	var stone := paint("5c584c")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
+	var rng := Arena.seeded(5)
 	var middle := Vector3(deck.get_center().x, y, deck.get_center().y)
 	for k in 4: # the edge of the bed, broken here and there
 		var along := deck.size.x if k % 2 == 0 else deck.size.y
