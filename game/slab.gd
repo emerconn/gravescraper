@@ -27,7 +27,7 @@ const LEANS := 0.03 # and radians
 const SLIPS := 2.2
 const FALLS := 3.6
 const DROPS := 5.5 # metres the slab slips before the free fall
-const SLOW := {high = 5.0, pace = 0.2, most = 900} # a player alone sees the last metres slowly: from which height, how slowly, and how many real milliseconds at the very most
+const SLOW := {high = 5.0, pace = 0.2, most = 900, deep = 0.45, sinks = 0.3} # a player alone sees the last metres slowly: from which height, how slowly, and how many real milliseconds at the very most. How deep all sound sinks meanwhile (0.5 is an octave), and in how many real seconds
 const GRACE := 0.9 # metres beside the light where the player still gets in, by a hair
 const LOWERS := 3.2
 const CLIMB := 7 # steps out of the hole
@@ -67,6 +67,8 @@ var crushed := 0
 var beam := SpotLight3D.new()
 var shaft: MeshInstance3D # and what the light looks like in the air
 var slowed := 0 # since when the time goes slowly, in milliseconds, or 0
+var rushes := false # and the slow motion has lasted long enough
+var growl: Tween # how the sound sinks
 var dusts := 4.0
 var said := false
 var waits := false # the leader has cleared the floor already, and here the blow is only a moment old
@@ -100,7 +102,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if slowed:
-		Engine.time_scale = 1.0
+		quickens()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED and slowed: # or the menu would be as slow as the fall
@@ -307,6 +309,7 @@ func _process(_delta: float) -> void:
 	if tasks or not is_instance_valid(load) or load.get_parent() != self:
 		return
 	if slowed and Time.get_ticks_msec() - slowed > SLOW.most:
+		rushes = true # or the next step would slow the time down once more, and the sound would jump up and sink again right before the blow
 		quickens()
 	load.transform = was.interpolate_with(here, Engine.get_physics_interpolation_fraction())
 	shaft.visible = beam.light_energy > 1 and mood != "down"
@@ -512,18 +515,28 @@ func falls(delta: float) -> void:
 				c.lock.hide()
 		arena.play("front_tear", over_you(7), 0.55, 8)
 		arena.play("shackle_burst", over_you(9), 0.6, 6)
-	if high < SLOW.high and not slowed and not arena.coop and t < FALLS:
-		slowed = Time.get_ticks_msec()
-		Engine.time_scale = SLOW.pace
+	if high < SLOW.high and not slowed and not rushes and not arena.coop and t < FALLS:
+		slows()
 	if high < SLOW.high:
 		arena.album.sees("slab", 130, "THE NEXT FLOOR COMES DOWN")
 	flattens()
 	if t >= FALLS:
 		blow()
 
+# All sound sinks into a growl together with the world, but only by a good octave: as slow as the world, a sound would be more than two octaves deeper, and a laptop would play nothing at all.
+func slows() -> void:
+	slowed = Time.get_ticks_msec()
+	Engine.time_scale = SLOW.pace
+	growl = create_tween().set_ignore_time_scale()
+	growl.tween_property(AudioServer, "playback_speed_scale", SLOW.deep, SLOW.sinks)
+
+# The only way back, for the time and for the sound, whatever happens in between.
 func quickens() -> void:
+	if growl:
+		growl.kill()
 	slowed = 0
 	Engine.time_scale = 1.0
+	AudioServer.playback_speed_scale = 1.0
 
 func safe_place() -> Vector3:
 	return Vector3(well.get_center().x, position.y + 1.2, well.get_center().y)

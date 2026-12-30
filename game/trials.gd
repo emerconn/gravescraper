@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[86, "TODAY", "Sound in slow motion", "god;ammo;give rifle 2;slab 2", 0, "Shoot one more orange lock, run into the light and listen. In the last second everything goes slowly, all sound sinks into a deep growl, and jumps back with the blow. Deep enough, or too deep?"],
 	[86, "TODAY", "The first seconds of the game", "", 0, "Your settings and your best result are as before. Click CLIMB OUT at once: wind, steps and shots are there from the first second. Is anything still silent?"],
 	[86, "TODAY", "The window on an enlarged desktop", "friend", 0, "On a Windows PC with the desktop at 150% or more: Esc, GRAPHICS, SCREEN on WINDOW. The first window is bigger than before, and the letters are as big as in other apps. Big enough?"],
 	[86, "TODAY", "The screen goes dark as usual", "friend", 0, "Leave the game open, go to another app and touch nothing. The screen goes dark after the time set in your system. While you play, the screen never goes dark. Right like that?"],

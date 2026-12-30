@@ -899,6 +899,8 @@ func back_to_normal(also := false) -> void:
 		wrong("the city stands crooked", str(a.city.outside))
 	if Engine.time_scale != 1.0:
 		wrong("time runs at another speed", str(Engine.time_scale))
+	if AudioServer.playback_speed_scale != 1.0:
+		wrong("sound runs at another speed", str(AudioServer.playback_speed_scale))
 	if a.lights_out:
 		wrong("the tower still has your lights")
 	if a.city.dim < 0.95:

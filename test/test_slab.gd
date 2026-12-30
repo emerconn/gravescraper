@@ -9,6 +9,7 @@ func _initialize() -> void:
 func slab2() -> void:
 	await rests()
 	await kills()
+	await gives_back()
 	await suit()
 
 func slab3() -> void:
@@ -44,6 +45,10 @@ func away(a, least: float) -> Vector3:
 		if a.map[at] == "." and not a.slab.in_light(spot, least) and not a.path(spot, light(a)).is_empty():
 			return spot
 	return Vector3.ZERO
+
+# Whether time and sound run as always. Every way out of the slow motion has to give back both.
+func as_always() -> bool:
+	return Engine.time_scale == 1.0 and AudioServer.playback_speed_scale == 1.0
 
 # Until the slab has come down, and the time the longest step of slab.gd took.
 func falls(a) -> int:
@@ -100,7 +105,7 @@ func slab() -> void:
 	var most: int = await falls(a)
 	check(a.slab == s and s.mood == "down" and p.health > 0, "the player in the light lives")
 	check(absf(p.position.y - a.floor_y(9) + 1.7) < 0.2, "and stands in the hole, %.2f m under the next floor" % (a.floor_y(9) - p.position.y))
-	check(Engine.time_scale == 1.0, "the time runs as always")
+	check(as_always(), "the time runs as always")
 	await frames(60)
 	check(s.crushed == 9 and a.made > paid, "nine enemies are crushed and paid ($%d)" % (a.made - paid))
 	check(is_instance_valid(close) and close.health > 0 and a.alive == 1 and a.next == null, "the enemy in the light lives, and the floor waits for that enemy (%d alive)" % a.alive)
@@ -168,8 +173,30 @@ func kills() -> void:
 		await falls(a)
 		await frames(5)
 		check(a.over == (how == "far"), "%s from the light: the player is %s" % [how, "dead" if a.over else "alive"])
-		check(Engine.time_scale == 1.0, "and the time runs as always")
+		check(as_always(), "and the time runs as always")
 		a.free()
+
+# In the middle of the slow motion the player dies, goes to another floor, or the whole game is taken apart, as when the player starts again.
+func gives_back() -> void:
+	for how: String in ["dead", "another floor", "a new game"]:
+		var a: Node3D = await new_game()
+		await under(a)
+		a.player.god = true
+		a.player.position = light(a)
+		a.slab.cheat(3)
+		for i in 600:
+			await process_frame
+			if AudioServer.playback_speed_scale < 0.7:
+				break
+		var slow := Engine.time_scale < 1 and AudioServer.playback_speed_scale < 0.7
+		match how:
+			"dead": a.game_over()
+			"another floor": a.go_to_floor(3)
+			"a new game": a.free()
+		await frames(3)
+		check(slow and as_always(), "%s in the middle of the slow motion: time and sound run as always" % how)
+		if how != "a new game":
+			a.free()
 
 # What can come between: the player hangs over the edge, falls, or comes back with the hook, a warhead lies there, the floor is left in the middle.
 func rare() -> void:
@@ -192,7 +219,7 @@ func rare() -> void:
 	await frames(100)
 	a.go_to_floor(3)
 	await frames(60)
-	check(a.slab == null and a.wave == 3 and Engine.time_scale == 1.0 and a.game.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("slab")).is_empty(), "leaving the floor in the middle of the fall leaves nothing behind")
+	check(a.slab == null and a.wave == 3 and as_always() and a.game.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("slab")).is_empty(), "leaving the floor in the middle of the fall leaves nothing behind")
 	# The player is past the edge when the slab hits, and the hook brings the player back.
 	await under(a)
 	p.last.stops()
@@ -383,7 +410,7 @@ func goes_up(a, p, from: int, said: String) -> void:
 func settled_in(a, p, said: String) -> void:
 	var left: Array = a.game.get_children().filter(func(n: Node) -> bool: return n.get_script() == a.Slab or n.is_in_group("under_floor"))
 	var under_: Array = get_nodes_in_group("enemies").filter(func(e) -> bool: return e.position.y < a.floor_y(a.wave) - 1.5 and e.rising <= 0 and not e.climbs)
-	check(left.is_empty() and get_nodes_in_group("under_floor").is_empty() and Engine.time_scale == 1.0, "%s: nothing is left of the slab %s" % [said, left])
+	check(left.is_empty() and get_nodes_in_group("under_floor").is_empty() and as_always(), "%s: nothing is left of the slab %s" % [said, left])
 	check(a.alive == get_node_count_in_group("enemies") and under_.is_empty(), "%s: %d enemies are counted, %d are there, %s below the floor" % [said, a.alive, get_node_count_in_group("enemies"), under_.map(func(e) -> String: return "%s %s" % [e.kind, e.position])])
 	check(p.is_on_floor() and absf(p.position.y - a.floor_y(a.wave)) < 0.3 and not p.holds.now(), "%s: the player stands on floor %d with free hands (%.2f m, %s)" % [said, a.wave, p.position.y - a.floor_y(a.wave), p.holds.now()])
 
@@ -588,7 +615,7 @@ func dies(a, p, s, _n: int) -> void:
 	s.cheat(3)
 	await falls(a)
 	await frames(200)
-	check(a.over and Engine.time_scale == 1.0, "dies: the run is over, and the time runs as always")
+	check(a.over and as_always(), "dies: the run is over, and the time runs as always")
 	check(a.wave == s.number, "dies: nobody clears the floor for a dead player")
 
 # Grenades and a warhead in the hole, with enemies there.
@@ -651,7 +678,7 @@ func falls_down(a, p, s, n: int) -> void:
 		if a.over or a.wave < n and not p.last.how and p.is_on_floor():
 			break
 	print("     floor %d, over %s, %s" % [a.wave, a.over, p.last.how])
-	check(Engine.time_scale == 1.0 and (a.slab == null or a.over), "falls_down: no slab is left on the floor below")
+	check(as_always() and (a.slab == null or a.over), "falls_down: no slab is left on the floor below")
 
 # The menu in the middle of the slow motion: the menu is as fast as ever, and the fall goes on afterwards.
 func stops(a, p, s, n: int) -> void:
@@ -661,14 +688,26 @@ func stops(a, p, s, n: int) -> void:
 		await physics_frame
 		if s.slowed:
 			break
-	check(Engine.time_scale < 1, "stops: the last metres are slow")
+	for i in 30:
+		await process_frame
+	check(Engine.time_scale < 1 and absf(AudioServer.playback_speed_scale - s.SLOW.deep) < 0.01, "stops: the last metres are slow, and all sound has sunk (%.2f)" % AudioServer.playback_speed_scale)
 	a.hud.console.show()
 	await process_frame
 	await process_frame
 	await process_frame
-	check(paused and Engine.time_scale == 1.0, "stops: the menu is not")
+	check(paused and as_always(), "stops: the menu is not")
 	a.hud.console.hide()
-	await falls(a)
+	for i in 20:
+		await process_frame
+	check(s.slowed and AudioServer.playback_speed_scale < 1, "stops: after the menu the fall is as slow as before")
+	s.slowed -= s.SLOW.most + 1
+	await process_frame
+	await process_frame
+	var again := 0
+	while s.mood == "falls":
+		await process_frame
+		again += int(not as_always())
+	check(again == 0, "stops: once the slow motion has lasted long enough, time and sound run as always until the blow (%d frames)" % again)
 	await goes_up(a, p, n, "stops")
 
 # Ropes from the light to the floor under the slab, and from an enemy to the slab.
@@ -701,7 +740,7 @@ func in_suit(a, p, s, _n: int) -> void:
 	s.cheat(3)
 	await falls(a)
 	await frames(100)
-	check(a.over and Engine.time_scale == 1.0, "in_suit: the iron coffin saves nobody outside the light")
+	check(a.over and as_always(), "in_suit: the iron coffin saves nobody outside the light")
 
 # Everything that comes out of a pocket, right before the slab hits.
 func pockets(a, p, _s, n: int) -> void:
@@ -841,7 +880,7 @@ func mad() -> void:
 				p.position = a.by_stairs(0, -13.5) + Vector3.UP * (a.floor_y(from + 1) + 0.1)
 				p.velocity = Vector3.ZERO
 		print("MAD %d, floor %d, %s: floor %d after %d s%s%s, %d alive, %d to come, scale %.1f" % [k, n, odd, a.wave, secs, ", dead" if a.over else "", ", STUCK" if secs >= 90 else "", a.alive, a.to_spawn, Engine.time_scale])
-		check(secs < 90 and Engine.time_scale == 1.0, "MAD %d of tower %d, floor %d, %s: nothing hangs" % [k, a.tower_seed, n, odd])
+		check(secs < 90 and as_always(), "MAD %d of tower %d, floor %d, %s: nothing hangs" % [k, a.tower_seed, n, odd])
 		if not a.over:
 			await frames(60)
 			check(absi(a.alive - get_node_count_in_group("enemies")) < 2, "MAD %d, %s: the count is right (%d and %d)" % [k, odd, a.alive, get_node_count_in_group("enemies")])

@@ -1626,7 +1626,7 @@ func crushed5() -> void:
 		a.slab.cheat(3)
 	check(await until(func() -> bool: return a.player.down or a.over, 9), "the slab crushes both")
 	check(await until(func() -> bool: return a.over or a.wave < n and a.player.last.how == "", 60), "and the climb is over, or goes on one floor further down (floor %d, over %s, last %s)" % [a.wave, a.over, a.player.last.how])
-	check(Engine.time_scale == 1.0 and (a.over or a.slab == null), "and no slab is left")
+	check(Engine.time_scale == 1.0 and AudioServer.playback_speed_scale == 1.0 and (a.over or a.slab == null), "and no slab is left")
 
 func light_there() -> Vector3:
 	return a.slab.safe_place()
