@@ -790,6 +790,19 @@ func in_loops() -> void:
 		secs += 1 / 60.0
 	closest = closest_links(l)
 	check(l.asleep and closest[0] > 0.15, "and the chains come to rest again after %.1f seconds (%.2f m) %s" % ([secs] + closest))
+	# A post right where the chains hang: all links of a chain pass on one side, or the chain is threaded round the post and hangs there (the user, 2026-12-30)
+	var foot: Vector2i = Vector2i(roundi(l.at[low].x), roundi(l.at[low].z))
+	l.posts[foot] = l.ground + 3.8
+	l.asleep = false
+	l.alone = 0.0
+	await frames(90)
+	var split := 0
+	for x in l.chains:
+		var by: Array = range(x.first + 1, x.first + x.links + 1).map(func(i: int) -> Vector2: return Vector2(l.at[i].x - foot.x, l.at[i].z - foot.y) if l.at[i].y < l.ground + 3.6 and l.at[i].y > l.ground + 0.6 else Vector2.INF).filter(func(v: Vector2) -> bool: return v != Vector2.INF and v.length() < 0.55)
+		for i in by.size():
+			for j in i:
+				split += int(by[i].normalized().dot(by[j].normalized()) < -0.5)
+	check(split == 0, "a chain passes a post on one side (%d pairs of links on both)" % split)
 	a.free()
 
 # How deep the chains lie in what stands on the floor: [metres, where]. Every link is looked at in 45 places.

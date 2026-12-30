@@ -56,6 +56,8 @@ var alone := 0.0 # seconds since something touched the chains
 var slept := Vector3.DOWN # which way was down then
 var ground := 0.0
 var deck := Rect2()
+var sides := {} # [post, chain]: on which side of the post the whole chain passes, and the last step in which a link touched the post
+var falling: Chain # whose links are moving right now
 var posts := {} # what stands on that floor, by the metre: how high
 var high := PackedFloat32Array() # how high something solid stands in each square of GRID, from `corner` on
 var corner := Vector2.INF
@@ -277,6 +279,7 @@ func sleeps(down: Vector3) -> void:
 func falls(c: Chain, fall: Vector3, lost: float, carried: Vector3, people: PackedVector3Array, rubs: float) -> void:
 	var above := at[c.first]
 	var piece := c.piece
+	falling = c
 	for i in range(c.first + 1, c.first + c.links + 1):
 		var old := was[i]
 		var to := old + speed[i].lerp(carried, lost) * STEP + fall
@@ -305,7 +308,7 @@ func falls(c: Chain, fall: Vector3, lost: float, carried: Vector3, people: Packe
 func lies(to: Vector3, old: Vector3, pull: float, people: PackedVector3Array) -> Vector3:
 	var post := Vector2i(roundi(to.x), roundi(to.z))
 	if to.y < posts.get(post, -INF):
-		to = goes_round(to, Vector3(post.x, 0, post.y), 0.4)
+		to = passes(to, old, post)
 	for p in people:
 		if to.y > p.y + 0.55 and to.y < p.y + 2.0: # people step over a chain that lies there
 			to = goes_round(to, p, 0.75)
@@ -326,6 +329,24 @@ func beside_things(to: Vector3, old: Vector3) -> Vector3:
 		if there.y >= ground + LIES + stands(there):
 			return there
 	return Vector3(old.x, to.y, old.z)
+
+# All links of a chain pass a post on the same side: where the first link touched the post. When each link went round on the nearest side, one link went left and the next
+# right, and the chain was threaded round the post and hung there (the user, 2026-12-30: "sticks and hugs").
+func passes(to: Vector3, old: Vector3, post: Vector2i) -> Vector3:
+	const WIDE_POST := 0.4
+	var off := Vector2(to.x - post.x, to.z - post.y)
+	if off.length() >= WIDE_POST:
+		return to
+	var key := [post, falling]
+	if key not in sides or steps - sides[key][1] > 40:
+		var came := Vector2(old.x - post.x, old.z - post.y)
+		sides[key] = [came.normalized() if came.length() > 0.05 else Vector2.RIGHT, steps]
+	sides[key][1] = steps
+	var out: Vector2 = sides[key][0]
+	var by := off.dot(out.orthogonal())
+	var there := out.orthogonal() * by + out * sqrt(maxf(WIDE_POST * WIDE_POST - by * by, 0))
+	off += (there - off).limit_length(0.14) # a link that hung on the other side comes over within a few steps
+	return Vector3(post.x + off.x, to.y, post.y + off.y)
 
 func goes_round(to: Vector3, what: Vector3, wide: float) -> Vector3:
 	var off := Vector2(to.x - what.x, to.z - what.z)
