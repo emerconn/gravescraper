@@ -486,11 +486,12 @@ for k in 60:
 		break
 var heap = rest.rise()
 await watch.call("the rest of the dead climb out", 4.0)
-heap.wound(heap.links[2].i, Vector3.ZERO, 90)
-heap.hurt(ceili(heap.links[2].strength) + 1)
-await watch.call("and are cut in two", 0.8)
-heap.hurt(9999)
-await watch.call("and come apart", 2.0)
+if heap and heap.links.size() > 2: # with fewer than three remains nothing climbs out
+	heap.wound(heap.links[2].i, Vector3.ZERO, 90)
+	heap.hurt(ceili(heap.links[2].strength) + 1)
+	await watch.call("and are cut in two", 0.8)
+	heap.hurt(9999)
+	await watch.call("and come apart", 2.0)
 await crowd.call(0)
 debt.owe(24, 2, false) # zombies that the player threw off
 debt.owe(24)
