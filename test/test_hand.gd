@@ -897,7 +897,7 @@ func twins(all: Array) -> Array:
 			if m is MeshInstance3D and not looks:
 				looks = range(m.mesh.get_surface_count()).map(func(i: int) -> Material: return m.get_active_material(i))
 			for look: Material in looks:
-				many[0] += int("Z_CLIP_SCALE" in look.shader.code)
+				many[0] += int("Z_CLIP_SCALE" in look.shader.code if look is ShaderMaterial else look.use_z_clip_scale)
 				many[1] += 1
 	return many
 
@@ -973,6 +973,28 @@ func near_a_wall(a, p) -> void:
 	check(flew.size() > 0 and twins(flew.filter(func(b: Variant) -> bool: return is_instance_valid(b)))[0] == 0 and twins(p.hands)[0] > 0, "and the magazine that falls out of the gun is before the post only when the magazine really is (%d)" % flew.size())
 	things.free()
 	clear(a)
+	# Nothing that belongs on a gun or into the hands is forgotten, or the thing would vanish behind the gun
+	var all := {}
+	for fit: String in a.Guns.FITS:
+		all[fit] = a.Guns.model(a.Guns.FITS[fit].gun, 2, true, fit)
+	for id: String in a.Guns.ALL:
+		all[id + " with every part"] = a.Guns.model(id)
+		var parts := {}
+		for part: String in a.Guns.Extras.Sets.of(id):
+			parts[part] = part
+		a.Guns.Extras.put_on(all[id + " with every part"], id, parts)
+	for id: String in a.Player.Kit.ALL:
+		all[id] = a.Player.Kit.model(id)
+	for id: String in a.Player.Kit.Soda.sold():
+		all[id + " can"] = a.Player.Kit.Soda.can(id)
+	var forgotten := {}
+	for id: String in all:
+		a.Player.Near.puts_on([all[id]])
+		var many := twins([all[id]])
+		if many[0] != many[1] or not many[1]:
+			forgotten[id] = many
+		all[id].free()
+	check(forgotten.is_empty() and all.size() > 45, "every attachment, every part, every thing out of a pocket and every can has a twin (%d) %s" % [all.size(), forgotten])
 
 # --- What kind the held enemy is ---
 
