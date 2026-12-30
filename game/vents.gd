@@ -11,6 +11,7 @@ const WARNING := 1.1 # seconds the grate hisses and brightens first
 const BURNS := 1.3 # and seconds the grate burns
 const EVERY := [9.0, 26.0] # seconds between two blasts of the same grate
 const BITE := 12 # what the fire does to the player each time
+const BITES := 0.25 # seconds from one time to the next
 const HEAT := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
@@ -92,7 +93,6 @@ var fires := {} # grate: everything the player sees of the fire
 var steam: Array[GPUParticles3D] = []
 var shimmer: Array[MeshInstance3D] = []
 var think := 0.0
-var bite := 0.0
 
 func add(at: Vector3) -> void:
 	grates.append(at)
@@ -176,7 +176,6 @@ func _physics_process(delta: float) -> void:
 			if due[i] <= 0:
 				going[i] = 0.0
 				arena.play("hiss", global_position + grates[i])
-	bite -= delta
 
 # Moves the steam to the nearest grates.
 func look_around(me: Vector3) -> void:
@@ -220,8 +219,7 @@ func burn(i: int, delta: float, me: Vector3) -> void:
 		parts.lamp.light_energy = 6 + sin(t * 47) * 1.6 + sin(t * 31) * 1.2
 		if int(t * 7) != int(before * 7):
 			arena.only_here(sparks.bind(global_position + grates[i]))
-		if bite <= 0:
-			bite = 0.25
+		if before < WARNING or int((t - WARNING) / BITES) != int((before - WARNING) / BITES): # each fire by the fire's clock, or only one of two fires hurts
 			scorch(grates[i], me)
 		return
 	parts.fire.emitting = false

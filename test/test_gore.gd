@@ -1427,6 +1427,11 @@ func gore() -> void:
 	check(burned.health < 100000, "zombies burn too (%d)" % (100000 - burned.health))
 	await frames(130)
 	check(vents.going.is_empty() and vents.fires.is_empty(), "then the fire is over, and cleaned up")
+	var both := [dummy(a, Vector3(18, 0, 3)), dummy(a, Vector3(18, 0, 12))]
+	vents.due.assign([0.05, 0.05])
+	await frames(160)
+	var lost := both.map(func(e: Node3D) -> int: return 100000 - e.health)
+	check(lost.min() > 0 and lost.max() < lost.min() * 1.5, "two grates that burn at once both hurt (%s)" % [lost])
 	vents.free()
 
 	await parasite(a, p)
