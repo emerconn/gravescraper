@@ -798,7 +798,9 @@ func way_off() -> Vector3:
 	var least := 24.0
 	for k in 16:
 		var to := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16)
-		if arena.ray(position + Vector3.UP * 2.2, position + Vector3.UP * 2.2 + to * 26, Arena.WORLD):
+		if [0.0, -1.95].any(func(low: float) -> bool: # over the crates, and not through a church window, whose wall goes on below
+				var hit: Dictionary = arena.ray(position + Vector3.UP * (2.2 + low), position + Vector3.UP * (2.2 + low) + to * 26, Arena.WORLD)
+				return hit and (low == 0.0 or arena.map.get(arena.cell_of(hit.position + to * 0.2)) == "#")):
 			continue
 		var far := 0.0
 		while far < 26 and arena.is_roof(position + to * far):
