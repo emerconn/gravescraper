@@ -103,7 +103,7 @@ const CROSS := Vector2(54, 50) # around the crosshair
 const GAP := 6.0 # between two texts
 const WRITES := 11.0 # metres from which the player reads what is written on a stand
 const BEHIND := 190.0 # an arrow to something behind you stays that far away from the bottom
-const MOST_LIFT := 230.0 # and an arrow to something in view never goes further up than that
+const MOST_LIFT := 60.0 # and an arrow to something in view never goes further up than that, or waits. With 230 the arrow over a headline showed the stairs 14 m up in the air (the user, 2026-12-30)
 
 var hud: CanvasLayer
 var arena: Node3D

@@ -45,7 +45,7 @@ The display happens to the player and isn't an interface (the user: "way more fu
 - **What the player has in the left hand:** the tag says what V and F do until the player has really done that a few times (`says` in `axe.gd`, `graft.gd`, `club.gd`, `reach.gd`; the user didn't understand the axe, the arm, the club and the box). So there the numbers in `TEACHES` are high.
 - **Wording:** keep a tag to a few words, and name who the tag is about, an enemy, a friend, the dead, never a pronoun (the user).
 - **Nothing lies on top of anything:** whatever else is painted on the display says where the painting is (`signs.takes`), and the `signs` suite fails when something overlaps.
-- **An arrow points at the thing and at nothing else** (`point` in `signs.gd`; the user: "goes down further than where the thing is, moves around all over"). In view the tip is on the thing, the words stand over the arrow, and the arrow gives way only straight up, or waits. Out of view the arrow lies at the edge and turns towards the thing.
+- **An arrow points at the thing and at nothing else** (`point` in `signs.gd`; the user: "goes down further than where the thing is, moves around all over"). In view the tip is on the thing, the words stand over the arrow, and the arrow gives way only straight up and only a little (`MOST_LIFT`), or waits until the headline is gone. Out of view the arrow lies at the edge and turns towards the thing.
 - **Writing in the world counts too** (`reads_stands` in `signs.gd`): an arrow goes beside what a stand or headstone says, and an announcement hides the writing underneath. Every `label` of `shop.gd` is in the group `writing`.
 
 ## Announcements
