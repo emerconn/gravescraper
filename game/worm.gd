@@ -417,8 +417,6 @@ func goes(a: Vector3, past: Vector3, b: Vector3, out: Vector3) -> void:
 	arena.rush.listen_to(a + Vector3.UP * ground(), 2.6)
 	if made[arena.wave][0] == 1:
 		arena.hud.announce("THE FLOOR TREMBLES\nSomething eats through the tower")
-	sounds("from_below", a, 0.8, 4)
-	sounds("fault_run", by, 0.8, 4)
 
 func sounds(what: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 	arena.only_here(func() -> void: arena.sounds.play(what, at * FLAT + Vector3.UP * (ground() + 1.0), pitch * randf_range(0.93, 1.07), louder, null, "worm"))
@@ -464,6 +462,7 @@ func moves(delta: float) -> void:
 		ends_pass()
 
 func ends_pass() -> void:
+	arena.hush(body.get_node_or_null("motor_worm_maw"))
 	mood = ""
 	waits = randf_range(RESTS[0], RESTS[1])
 	made[arena.wave] = [made.get(arena.wave, [1])[0], maxi(health, 1)]
@@ -471,7 +470,7 @@ func ends_pass() -> void:
 	for b in hides:
 		b.collision_layer = 0
 	if left <= 0 and not gullet:
-		sounds("from_below", to, 0.6, 2)
+		sounds("worm_dive", to, 0.57, -5)
 
 # Whether enough of the worm is over the floor for a death that everybody sees.
 func is_out() -> bool:
@@ -494,6 +493,8 @@ func grows_hides() -> void:
 # The line on the floor: cracks, dust that jumps up, dust from the ceiling, and the floor trembles under the player's boots.
 func signs() -> void:
 	var u := t / (SIGNS * 0.85)
+	var under := way.at(lerpf(starts, ends, minf(u, 1))).origin * FLAT + Vector3.UP * (ground() - 2)
+	arena.sounds.engine(body, "worm_bore", 0.68 + 0.4 * u, -7 * (1 - u), under)
 	var step := starts + 4.0 + cracked * 1.3
 	while step < ends - 3.0 and step < lerpf(starts, ends, u):
 		cracked += 1
@@ -513,7 +514,7 @@ func signs() -> void:
 					down.fastest = 2.0
 					down.life = 1.3)
 			if cracked % 4 == 0:
-				sounds("fissure", at, 0.8, 3)
+				sounds("tooth_crack", at, 0.8)
 		step += 1.3
 	var far: float = (arena.player.position - from - Vector3.UP * ground()).length()
 	arena.player.rattle((0.25 + 0.5 * t / SIGNS) * clampf(1.5 - far / 26, 0.35, 1.0))
@@ -530,8 +531,8 @@ func breaks_out() -> void:
 	arena.only_here(func() -> void:
 		Wreck.dust(arena, at + Vector3.UP * 0.5, 2.6)
 		arena.dig(at, 4.0))
-	sounds("floor_rips" if not outside else "wall_peel", from, 0.75, 8)
-	sounds("heap_rush", from, 0.62, 8)
+	arena.hush(body.get_node_or_null("motor_worm_bore"))
+	sounds("worm_entry", from, 1.13 if outside else 0.92)
 	arena.player.rattle(2.0 * clampf(1.6 - arena.player.position.distance_to(at) / 20, 0.4, 1.0))
 # What shots meet goes along with the body.
 func carries_hides() -> void:
@@ -565,14 +566,16 @@ func eats() -> void:
 	while arches and arches[0][0] < s - 1.0:
 		var g: Array = arches.pop_front()
 		Tunnel.arch(arena, g[1], atan2(g[2].x, g[2].z))
-		sounds("wall_flat", g[1], 0.7, 6)
+		sounds("tooth_crack", g[1], 0.72, 5)
 	arena.quiet = false
 	if s < ends + 1.5 and s > ends - 2.0 and to not in Tunnel.mouths(arena) and here.origin.y < ground() + 1.4:
 		Tunnel.mouth(arena, to)
-		sounds("hole_swallows", to, 0.6, 8)
+		sounds("worm_dive", to)
 		arena.only_here(func() -> void: Wreck.dust(arena, to + Vector3.UP * (ground() + 0.3), 2.2))
 	if here.origin.y < ground() - 1.2:
+		arena.hush(body.get_node_or_null("motor_worm_maw"))
 		return
+	arena.sounds.engine(body, "worm_maw", 1.13 - 0.31 * smoothstep(starts, ends, s), -20.0 if gullet else 0.0, here.origin)
 	if Engine.get_physics_frames() % 4 == 0: # dust and blood trail behind the mouth
 		arena.only_here(func() -> void:
 			var dust: Arena.Bits.Burst = arena.burst(here.origin * FLAT + Vector3.UP * (ground() + 0.2), Color("5c554b"), 9, 0.3)
@@ -581,8 +584,6 @@ func eats() -> void:
 			dust.slowest = 0.8
 			dust.fastest = 4.0
 			dust.damping = 2.5)
-	if Engine.get_physics_frames() % 14 == 0:
-		sounds("grind_bone", here.origin, 0.6, 5)
 	for e: Arena.Enemy in arena.get_tree().get_nodes_in_group("enemies"):
 		if arena.is_ours(e) and ((e.position - here.origin - ahead * 0.7) * FLAT).length() < EATS and absf(e.position.y - ground()) < 3.0:
 			swallows(e, here.origin, ahead)
@@ -606,7 +607,7 @@ func swallows(e: Arena.Enemy, mouth: Vector3, ahead: Vector3) -> void:
 	var big: bool = e.kind == "brute"
 	for k in 4 if big else 1:
 		arena.spray(e.position + Vector3.UP * (1.1 + k * 0.4), (-ahead + Vector3.UP * 0.6).rotated(Vector3.UP, (k + 1) / 2 * (0.7 if k & 1 else -0.7)), 3.0 if big else 2.2)
-	sounds("swallow_pit", mouth, 0.55 if big else 0.8, 8 if big else 4)
+	sounds("worm_gulp", mouth, 0.68 if big else 1.0, 4 if big else 0)
 	eaten += 1
 	purse += arena.per_head(e.points)
 	e.points = 0 # the worm has the money now
@@ -637,7 +638,7 @@ func meets_player() -> void:
 	if here.origin.y > ground() - 1.5 and (off * FLAT).length() < 1.75 and absf(off.y) < 2.6 and off.dot(ahead) > -0.6 and not me.suit:
 		gullet = Gullet.new(self, "swallowed")
 		if arena.coop:
-			arena.coop.net.tell("noise", ["swallow_pit", 0.6, 4.0])
+			arena.coop.net.tell("noise", ["worm_gulp", 0.8, 3.0])
 		return
 	for i in range(0, Look.RINGS, 2):
 		var at: Vector3 = body.parts[i].origin
@@ -647,7 +648,7 @@ func meets_player() -> void:
 			continue
 		var out := side / near if near > 0.05 else body.parts[i].basis.x
 		if (not me.suit or me.safe <= 0) and me.edge.shoved(out): # over the parapet
-			sounds("belly_slap", at, 0.6, 4)
+			sounds("worm_flank", at, 0.76, 3)
 			return
 		me.move_and_collide(out * minf(2.15 - near, 0.3)) # never into a wall
 		me.velocity += out * 5.0 - body.parts[i].basis.z * 2.5
@@ -655,7 +656,7 @@ func meets_player() -> void:
 		if me.safe <= 0:
 			me.hurt(18, at)
 			me.safe = maxf(me.safe, 0.7)
-			sounds("belly_slap", at, 0.6, 4)
+			sounds("worm_flank", at, 0.76, 3)
 		return
 
 # The iron coffin holds the worm by the mouth, for a moment, and the mouth is soft.
@@ -670,7 +671,7 @@ func holds_worm(delta: float) -> bool:
 	me.rattle(0.9)
 	if Engine.get_physics_frames() % 20 == 0:
 		me.suit.hit(10, here.origin)
-		sounds("grind_bone", here.origin, 0.8, 5)
+		sounds("tooth_crack", here.origin, 0.9, 4)
 		arena.spray(here.origin, -here.basis.z + Vector3.UP * 0.4, 1.0)
 	if gripped <= 0:
 		me.suit.rocked(-here.basis.z * -1)
@@ -690,7 +691,7 @@ func gnaws(cell: Vector2i, far: float, ahead: Vector3) -> void:
 		chips.direction = ahead
 		chips.spread = 70
 		chips.fastest = 9.0
-		sounds("splinter", middle, 0.7, 4)
+		sounds("tooth_crack", middle, 1.05, 2)
 
 # --- What hurts the worm ---
 
@@ -710,10 +711,10 @@ func shot(what: Variant, at: Vector3, damage: float, dir: Vector3) -> bool:
 	if soft:
 		arena.spray(at, -dir + Vector3.UP * 0.3, clampf(0.8 + damage / 200.0, 0.8, 2.4))
 		body.flash = 1.0
-		sounds("belly_slap" if randf() < 0.5 else "dead_hit", at, 0.8)
+		sounds("worm_flank", at, 1.15)
 	else:
 		arena.burst(at, Color("ffc060"), 7)
-		sounds("granite", at, 1.1)
+		sounds("worm_plate", at)
 	arena.hud.hit_marker(mouth)
 	hurts(int(damage * (2.0 if mouth else 1.0 if soft else PLATE)))
 	return true
@@ -762,7 +763,9 @@ func bursts(at: float) -> void:
 		if absf(body.parts[i].origin.y - ground() - 1.6) < 1.2 and absf(i - 22.0) < absf(best - 22.0):
 			best = i
 	body.splits = best
-	sounds("heap_fury", body.parts[best].origin, 0.55, 9)
+	arena.hush(body.get_node_or_null("motor_worm_maw"))
+	arena.hush(body.get_node_or_null("motor_worm_bore"))
+	sounds("worm_rears", body.parts[best].origin)
 
 # First the worm rears and thrashes, then the worm comes apart in the middle, and both halves go on thrashing, slower and slower, until only skin is left.
 func dies(delta: float) -> void:
@@ -788,8 +791,7 @@ func dies(delta: float) -> void:
 
 # Everything that was in the worm comes out: blood for the whole floor, lumps of flesh, bullets, the money of the eaten, and some of the eaten get up again.
 func spills(at: Vector3) -> void:
-	sounds("butcher_end", at, 0.6, 10)
-	sounds("pit_burst", at, 0.7, 8)
+	sounds("worm_split", at)
 	arena.player.shake = 2.0
 	if gullet and gullet.how == "swallowed": # the player was in there
 		gullet.spat(at * FLAT, "OUT OF THE WORM")

@@ -69,3 +69,5 @@ Idea 9 of issue 84 (the user, 2026-12-29): "A worm as thick as a tunnel eats thr
 ## Tests
 
 - **`mistakes`** (`test_worm2.gd`): on five towers the player dies beside the worm, falls off, uses the zipline hook, jumps floors with the console from the throat and from the tunnel, meets a KABOOM and the bell in the throat, and so on. Afterwards the count, the place of the player and the end of the floor have to be right. **`robot`**: a bot climbs in two towers while the worm comes again and again.
+
+- `worm_bore` follows the cracks two metres below the player. `worm_maw` follows the mouth until the dive or death. The throat grinds only during the hold, with a double beat on each contraction.

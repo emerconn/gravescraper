@@ -25,6 +25,7 @@ var needs := 1.0
 var cut := 0.0
 var over := false
 var waits := false # for friends
+var grinding: Node
 var throat: Node3D
 var rings: Array[MeshInstance3D] = []
 var teeth: Array[MeshInstance3D] = [] # the wheels of the mouth, from behind
@@ -53,17 +54,17 @@ func _init(of: Node3D, what: String) -> void:
 		waits = has_friends()
 		if waits:
 			worm.steps_in(true)
-			arena.play("glove_grit", null, 0.8, 2)
+			arena.play("slime_grip")
 		else:
 			lets_slide()
 	elif how == "climbs":
 		from = worm.climb
-		arena.play("claw_stone", null, 0.8, 2)
+		arena.play("slime_grip", null, 0.74)
 	else:
 		needs = NEEDS * arena.Enemy.toughness(maxi(arena.wave, 1))
 		builds()
-		arena.play("swallow_pit", null, 0.55, 8)
-		arena.play("sealed_in", null, 0.8, 2)
+		arena.play("whole_gulp")
+		grinding = arena.sounds.play_on("throat_teeth")
 		me.shake = 2.0
 
 # Whether the player has gone into the column that leads up.
@@ -92,8 +93,7 @@ func lets_slide() -> void:
 	me.last.missed.clear()
 	me.last.prepare()
 	me.last.places(Tunnel.SLIDES)
-	arena.play("cheek_slide", null, 0.7, 4)
-	arena.play("fall_wind", null, 0.9)
+	arena.play("tunnel_slime")
 
 # --- holds.gd ---
 
@@ -106,7 +106,7 @@ func let_go() -> void:
 func hit() -> bool: # V
 	if how == "swallowed":
 		cuts(me.camera.global_position - me.camera.global_basis.z, needs / BLOWS)
-		arena.play("gut_punch", null, 0.8, 3)
+		arena.play("throat_fist")
 	return true
 
 func says() -> String:
@@ -167,7 +167,7 @@ func climbs() -> void:
 	me.position = from + Tunnel.bend(Arena.FLOOR_H - up) + Vector3.UP * (level.position.y + up)
 	me.neck.speed += Vector3(sin(t * 9.0) * 0.6, 0, cos(t * 4.5) * 0.8)
 	if Engine.get_physics_frames() % 21 == 0:
-		arena.play("glove_grit", null, 0.8, 2)
+		arena.play("slime_grip")
 		me.rattle(0.4)
 	if not arena.next or arena.next != worm.climb_of: # the player who leads has sent the next floor away
 		spat(from, "")
@@ -243,8 +243,9 @@ func churns(delta: float) -> void:
 	light.light_energy = 1.3 + 0.7 * sin(t * 8.0) + 3.0 * cut / needs
 	me.rattle(0.55)
 	me.neck.speed += Vector3(sin(t * 5.0), 0, cos(t * 4.0)) * 0.5
+	if fmod(t * 8, TAU) < delta * 8:
+		arena.play("inside_pulse", null, 0.84 + t * 0.05, t * 0.7)
 	if Engine.get_physics_frames() % 24 == 0:
-		arena.play("squeeze", null, 0.7, 2)
 		if not me.god:
 			me.health = maxi(me.health - 3, 1)
 		me.grime.splashed(me.camera.global_position, 1.0)
@@ -270,7 +271,7 @@ func cuts(at: Vector3, much: float) -> void:
 
 # The worm bursts open there, and the player is out on the floor again, all red.
 func bursts_out() -> void:
-	arena.play("pit_burst", null, 0.8, 8)
+	arena.play("cut_free")
 	worm.hurts(int(worm.full * 0.35))
 	me.grime.splashed(me.camera.global_position, 3.0)
 	spat(place_to_land(), "OUT OF THE WORM")
@@ -287,7 +288,7 @@ func digested() -> void:
 		me.position.y = level.position.y - LIES
 		me.down = false
 		me.health = 0
-		arena.play("grave_seal")
+		arena.play("whole_gulp", null, 0.62)
 		arena.game_over()
 		return
 	spat(place_to_land(), "")
@@ -329,6 +330,7 @@ func ends(mine: bool) -> void:
 	if over:
 		return
 	over = true
+	arena.hush(grinding)
 	me.holds.end("gullet")
 	me.dragged = Vector3.ZERO
 	me.collision_mask = me.MEETS

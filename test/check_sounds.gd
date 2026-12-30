@@ -1054,6 +1054,42 @@ func encounter(a, which: String) -> bool:
 			var first: int = a.heard.get("wall_tug", -1)
 			await frames(172)
 			assert(first >= 0 and a.heard.wall_tug > first)
+		"worm_pass", "worm_meal", "worm_spills":
+			seed(913)
+			a.tower_seed = 861501
+			a.hud.console.run("worm floor")
+			a.timer = INF
+			a.alive = 1000
+			var w = a.worm
+			if which != "worm_meal":
+				w.spares = 30
+			a.hud.console.run("worm")
+			for k in 870:
+				await physics_frame
+				if w.mood == "goes":
+					if which == "worm_spills" and w.is_out():
+						w.hurts(w.full * 2)
+					if which == "worm_meal" and not w.gullet:
+						var at: Vector3 = w.way.at(w.s + 1.2).origin
+						if at.y > a.level.position.y:
+							p.position = Vector3(at.x, a.level.position.y + 0.05, at.z)
+							p.velocity = Vector3.ZERO
+				if which == "worm_meal" and w.gullet and w.gullet.how == "swallowed":
+					break
+				if k > 60 and not w.mood and not w.asked:
+					break
+			assert("worm_bore" in a.heard and "worm_maw" in a.heard, str(a.heard.keys()))
+			if which == "worm_meal":
+				assert("whole_gulp" in a.heard)
+				await frames(98)
+				for k in 6:
+					p.holds.hit()
+					await frames(20)
+				assert("inside_pulse" in a.heard and "cut_free" in a.heard)
+			elif which == "worm_spills":
+				assert("worm_split_worm" in a.heard)
+			await frames(95)
+			assert(not w.body or not w.body.get_node_or_null("motor_worm_bore") and not w.body.get_node_or_null("motor_worm_maw"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
