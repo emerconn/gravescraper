@@ -57,7 +57,8 @@ const OLD := "godot/app_userdata/Gravescraper/settings.cfg" # where versions up 
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
 static var now := {} # every setting right now
-static var has_fast := OS.get_name() != "macOS" # on a Mac the engine makes no difference between FAST and ON
+static var has_fast := OS.get_name() != "macOS" # on a Mac the engine makes no difference between FAST and ON, and a few Linux computers have no FAST (`stays_fast`)
+static var shows := 0 # how many pictures a second the screen shows (`limits`), 0 before anybody has asked
 static var bright := true # the screen stays on although nobody touches the mouse, as project.godot says
 
 var arena: Node3D
@@ -201,12 +202,16 @@ func waits() -> bool:
 
 # Frames a second at most, 0 for no limit. With VSYNC on FAST nothing holds the graphics chip back, so without a limit of the player there is a limit all the same.
 static func limits() -> int:
-	var shows := roundi(DisplayServer.screen_get_refresh_rate()) # -1 when the system doesn't say
-	return now.limit if now.limit or now.rhythm != 2 else clampi(shows * 2, FASTEST[0], maxi(FASTEST[1], shows))
+	if now.limit or now.rhythm != 2:
+		return now.limit
+	if shows == 0 or Engine.get_process_frames() % 60 == 0: # not in every frame, because Windows and Linux take a while to answer
+		shows = roundi(DisplayServer.screen_get_refresh_rate()) # -1 when the system doesn't say
+	return clampi(shows * 2, FASTEST[0], maxi(FASTEST[1], shows))
 
-# Some systems have no FAST. There the engine goes back to ON with the next picture, and so does the menu. The file keeps FAST.
+# Some systems have no FAST. There the engine goes back to ON with the next picture, and from then on the menu offers only ON and OFF, as on a Mac. The file keeps FAST.
 func stays_fast() -> void:
 	if now.rhythm == 2 and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_ENABLED and DisplayServer.get_name() != "headless":
+		has_fast = false
 		now.rhythm = 1
 		does("limit")
 

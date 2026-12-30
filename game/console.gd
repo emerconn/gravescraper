@@ -793,7 +793,7 @@ func do_vsync(arg: String) -> String:
 	elif arg not in VSYNC:
 		return "Which one? " + ", ".join(VSYNC)
 	elif VSYNC.find(arg) not in settings.choices("rhythm"):
-		return "There is no fast on a Mac: on or off"
+		return "There is no fast on this computer: on or off"
 	else:
 		settings.change("rhythm", VSYNC.find(arg))
 	return "VSYNC is %s%s" % [VSYNC[settings.now.rhythm], ", at most %d frames a second" % settings.limits() if settings.limits() else ""]
