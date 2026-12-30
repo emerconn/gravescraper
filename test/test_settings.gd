@@ -370,7 +370,7 @@ func quiet_groups() -> void:
 func looks(at_the_game: bool) -> void:
 	root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN if at_the_game else NOTIFICATION_APPLICATION_FOCUS_OUT)
 
-# While the player is in another app: the icon asks for the player when a friend comes.
+# While the player is in another app: the icon asks for the player when a friend comes, and there are fewer frames as long as the game waits.
 func other_apps() -> void:
 	var a: Node3D = await new_game()
 	looks(false)
@@ -381,6 +381,40 @@ func other_apps() -> void:
 	check(not a.hud.calls(), "the icon stays quiet while the player is in the game")
 	looks(false)
 	check(a.hud.calls(), "and asks for a player who is in another app")
+	looks(true)
+	while not a.loaded:
+		await process_frame
+	for limit: int in [0, 144, 60]:
+		a.hud.settings.change("limit", limit)
+		a.playing = true
+		await process_frame
+		await process_frame
+		var plays := Engine.max_fps
+		looks(false)
+		await process_frame
+		await process_frame
+		var rests := Engine.max_fps
+		var stands := paused
+		looks(true)
+		await process_frame
+		check(plays == limit and rests == Settings.IDLE and stands and Engine.max_fps == limit, "limit %d: %d frames while the game waits behind another app, and the player's own limit is back in the next frame (%d)" % [limit, rests, Engine.max_fps])
+	a.hud.settings.change("limit", 0)
+	looks(false)
+	a.loaded = false
+	await process_frame
+	await process_frame
+	check(Engine.max_fps == 0, "a game that still loads gets every frame")
+	a.loaded = true
+	a.Net.host()
+	a.coop = a.Coop.new(a, a.Net.us)
+	await process_frame
+	await process_frame
+	check(a.coop != null and Engine.max_fps == Settings.IDLE, "a host who waits for the first friend has fewer frames")
+	a.coop.net.here[2] = 1
+	a.coop.net.quiet[2] = 0.0
+	check(not a.hud.settings.waits(), "but not once a friend is there who fights on")
+	a.coop.net.here.erase(2)
+	a.coop.end()
 	a.free()
 	a = await new_game()
 	check(a.hud.elsewhere, "the next game knows that the player is still in the other app")

@@ -52,6 +52,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 
 - **`hud.elsewhere`** knows, and is static: a friend can start the next game while the player is still in the other app. Headless the window always says "has the focus", so tests send the notification (`looks` in `test_settings.gd`).
 - **A friend has come in** (`calls` in `hud.gd`, from `came` in `coop.gd`): the icon jumps in the Dock, or the button lights up in the taskbar, until the player is back. Never in a test or a picture (`need_mouse`), or the icon would jump on the user's desktop.
+- **30 frames a second at most** (`IDLE`, `rests` in `settings.gd`, asked in every frame of a real game) while the game waits. The game doesn't wait while a friend fights on (`alone` in `coop.gd`), or while a new game loads, because every frame does a part of that work. `lines.gd` leaves out the time without focus and the first second afterwards, so few frames never look like a slow computer.
 
 ## The settings
 

@@ -44,6 +44,7 @@ const PACKAGES := { # one button for everything (`package`)
 }
 const MESS := [0.35, 0.65, 1.0] # how many of the blocks are left
 const DROPS := [2500, 5000, 9000]
+const IDLE := 30 # frames a second at most while the game waits behind another app
 const SOFT := 0.3 # how much of a flash is left for a player who can't stand flashes
 const TELLS := [{}, {"ffb040": "ffe14a", "5dc8ff": "3f9bff", "ff5a4a": "ff7a1c", "7dff8a": "f4f4ff", "ff5a3a": "ff9a1c", "a3130c": "8a4a00", "2f5a1c": "1c4a8a"},
 	{"ffb040": "f4f4ff", "5dc8ff": "2fe0d0", "7dff8a": "ff9ad8", "2f5a1c": "0c5a5a"}] # for each of the `colours`: which colour stands for which. Blood stays blood
@@ -179,6 +180,18 @@ func choices(what: String) -> Array:
 			var room := DisplayServer.screen_get_usable_rect(arena.get_window().current_screen).size
 			return range(SIZES.size()).filter(func(i: int) -> bool: return i == 0 or SIZES[i].x <= room.x and SIZES[i].y <= room.y)
 	return ALL[what][2]
+
+# Whether the game waits while the player is in another app: never while a new game loads, because every frame does a part of that work, and never while a friend fights on.
+func waits() -> bool:
+	return arena.hud.elsewhere and arena.loaded and (not arena.coop or arena.coop.alone())
+
+# In every frame of a real game: fewer frames while the game waits. The player's own limit is back in the first frame after the player has come back.
+func rests() -> void:
+	var most: int = now.limit
+	if waits():
+		most = mini(most, IDLE) if most else IDLE
+	if Engine.max_fps != most:
+		Engine.max_fps = most
 
 func start_values(of: Array) -> void:
 	for what: String in of:

@@ -809,6 +809,8 @@ func _process(delta: float) -> void:
 		haunt.run(delta)
 	player.listen(not busy)
 	get_tree().paused = not gathers if busy and (not coop or coop.alone()) else coop != null and coop.frozen() # nobody stops the game for the others
+	if need_mouse:
+		hud.settings.rests()
 	lean.show(delta)
 	hud.refresh(self, paused)
 	if over: # what being badly hurt did to your eyes and ears is over too, or you'd see your grave like that (the user)
