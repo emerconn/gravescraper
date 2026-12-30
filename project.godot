@@ -30,6 +30,7 @@ window/stretch/aspect="expand"
 [physics]
 
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/simulation/sleep_velocity_threshold=0.15
 common/physics_jitter_fix=0.0
 common/physics_interpolation=true
 
