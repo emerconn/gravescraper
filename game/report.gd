@@ -50,7 +50,7 @@ static func packs(path: String, arena: Node3D) -> bool:
 	var who := names()
 	var all := {"What is in here.txt": ABOUT, "report.json": JSON.stringify(about(arena), "\t")}
 	for one: String in Diary.all():
-		all["diary/" + one] = homeless(FileAccess.get_file_as_string(Diary.folder.path_join(one)))
+		all["diary/" + one] = homeless("\n".join(Array(FileAccess.get_file_as_string(Diary.folder.path_join(one)).split("\n")).map(only_error.bind(who))))
 	for one: String in newest(logs, LOGS):
 		all["logs/" + one] = clean(ends_of(logs.path_join(one)), who)
 	var crashes := crashes_here()
@@ -109,6 +109,16 @@ static func clean(text: String, who := names()) -> String:
 	for name: String in who:
 		text = RegEx.create_from_string("(*UCP)(?i)(?<![\\p{L}\\d])(?<!res://game/)\\Q%s\\E(?![\\p{L}\\d])" % name).sub(text, "NAME", true)
 	return text
+
+# A line of a diary. The game says nothing private there, but what the engine said in an error can hold anything.
+static func only_error(line: String, who: Array) -> String:
+	if '"said":' not in line:
+		return line
+	var json := JSON.new()
+	if json.parse(line) != OK: # the game crashed in the middle of the line
+		return ""
+	json.data.said = clean(json.data.said, who)
+	return JSON.stringify(json.data, "", false)
 
 # What the player and the computer are called. A name that is a word of the engine, like "user", says nothing about anybody, and without the word no error could be read.
 static func names() -> Array:

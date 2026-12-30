@@ -1,6 +1,6 @@
 extends Node
 # What happened in the last few starts of the game, for the report that a friend can save and send (report.gd): each run, floor and death, the guns, the friends,
-# and how many frames a second there were, with the place of the slowest frame. The game never sends anything.
+# how many frames a second there were, with the place of the slowest frame, and the engine's errors. The game never sends anything.
 # One file for each start of the app, one line for each thing that happened, and each line is on the disk at once, so a crash loses nothing. A file
 # without "quit" at the end belongs to a game that crashed.
 
@@ -11,12 +11,16 @@ const LONG := 10.0 # seconds that one line about the frames is about
 const LOOKS := 0.5 # seconds from one look at the run to the next
 const DYING := 5.0 # seconds: a game that crashes is still there while the system writes down why
 const FIRST := 1.5 # seconds of a floor and of a new game that say nothing about the frames, because so much is being built
+const MOST := 50 # errors in one start, or an error in every frame would fill the diary
 
 static var folder := "user://diary"
 static var file: FileAccess # of this start, or null while nothing is written (the tests)
 static var name_of_file := ""
 static var runs := 0
 static var crashed := "" # the file of the last start, if that game crashed
+static var alone := Mutex.new() # errors come from any thread, and only one thread at a time may write
+static var floor_now := 0 # for the errors, because another thread may ask the arena nothing
+static var heard := {} # which error came on which floor
 
 var arena: Node3D
 var since := 0.0 # seconds until the next look
@@ -54,6 +58,9 @@ func begins() -> void:
 		return
 	print("Diary ", name_of_file) # so the engine's log says which start the log belongs to
 	writes("start", {version = Version.text(), when = Time.get_datetime_string_from_system(false, true)})
+	var ears := Ears.new()
+	ears.hears = hears
+	OS.add_logger(ears) # for good, because another thread may be going through the engine's list of loggers
 	for one in old.slice(0, maxi(old.size() - KEPT + 1, 0)):
 		DirAccess.remove_absolute(folder.path_join(one))
 	if old:
@@ -87,17 +94,36 @@ static func ended(path: String) -> bool:
 
 # On the disk at once: `flush` hands the line to the system, which keeps the line when the game crashes.
 static func writes(what: String, about := {}) -> void:
-	if not file:
-		return
-	var line := {t = snappedf(Time.get_ticks_msec() / 1000.0, 0.1), what = what}
-	line.merge(about)
-	file.store_line(JSON.stringify(line, "", false))
-	file.flush()
+	alone.lock()
+	if file:
+		var line := {t = snappedf(Time.get_ticks_msec() / 1000.0, 0.1), what = what}
+		line.merge(about)
+		file.store_line(JSON.stringify(line, "", false))
+		file.flush()
+	alone.unlock()
 
 # The game is over because the player wants the game to be over. After the last thing that can go wrong while quitting (arena.gd).
 static func ends() -> void:
+	alone.lock() # or an error came behind the goodbye, and the game would seem to have crashed
 	writes("quit")
 	file = null
+	alone.unlock()
+
+# The engine's log has every error, but without the time and the floor. The log gets an error first, so nothing here can take the error away.
+class Ears extends Logger:
+	var hears: Callable
+
+	func _log_error(_function: String, script: String, line: int, what: String, why: String, _editor: bool, kind: int, _traces: Array[ScriptBacktrace]) -> void:
+		hears.call(script, line, why if why else what, kind)
+
+# From any thread, so nothing that Godot has to look up when the line first runs may stand before `lock` (gore.gd says why).
+static func hears(script: String, line: int, said: String, kind: int) -> void:
+	alone.lock()
+	var at := "%s:%d" % [script, line]
+	if [floor_now, at] not in heard and heard.size() < MOST:
+		heard[[floor_now, at]] = true
+		writes("warning" if kind == Logger.ERROR_TYPE_WARNING else "error", {floor = floor_now, said = said.left(300), at = at})
+	alone.unlock()
 
 # --- While the player plays ---
 
@@ -105,6 +131,7 @@ func _process(delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ms := (now - last) / 1000.0
 	last = now
+	floor_now = arena.wave
 	if not arena.loaded:
 		return
 	since -= delta

@@ -16,6 +16,7 @@ const starts = Object.keys(files).filter(f => f.startsWith('diary/')).sort().map
 const logs = Object.keys(files).filter(f => f.startsWith('logs/')), crashes = Object.keys(files).filter(f => f.startsWith('crashes/'));
 const log_of = s => files[logs.find(f => files[f].includes('Diary ' + s.file)) ?? '']; // the engine's log of a start begins with the name of the diary (diary.gd)
 const start_of = log => files[log].match(/^Diary (\S+ \S+)/m)?.[1];
+const heard = starts.flatMap(s => s.lines.filter(l => l.said).map(l => ({...l, start: s.file.slice(0, 19)}))); // the errors in the diaries, with the time and the floor (diary.gd)
 const minutes = secs => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
 
 function unpacked(folder) {
@@ -43,7 +44,7 @@ function unzip(data) {
 function story(lines, last = Infinity) {
 	return lines.filter(l => l.what !== 'frames').slice(-last).map(l => {
 		const {t, what, ...rest} = l;
-		return `  ${minutes(t).padStart(6)}  ${what.padEnd(8)} ${Object.entries(rest).filter(([, v]) => v !== '' && v !== false && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v).replaceAll('"', '') : v}`).join(', ')}`;
+		return `  ${minutes(t).padStart(6)}  ${what.padEnd(8)} ${Object.entries(rest).filter(([, v]) => v !== '' && v !== false && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v).replaceAll('"', '') : String(v).replaceAll('\n', ' ')}`).join(', ')}`;
 	});
 }
 
@@ -89,7 +90,12 @@ for (const f of logs) {
 }
 if (!errors.size) line(`None in ${logs.length} logs.`);
 else if (![...errors.keys()].some(what => /GDScript backtrace/.test(what))) line('The app only knows the lines of the engine. The debug engine names the lines of the scripts: docker run --rm -v "$PWD":/game godot-arm -- --seed=... "--cmd=god;floor 3", with a tower and a floor from THE LAST GAMES.');
-[...errors].sort((a, b) => b[1].many - a[1].many).slice(0, 25).forEach(([what, e]) => { line(`${e.many === 1 ? 'Once' : e.many + ' times'}, in ${[...e.logs].slice(0, 2).join(' and ')}:`); what.split('\n').forEach(l => line('  ' + l.slice(0, 300))); });
+for (const [what, e] of [...errors].sort((a, b) => b[1].many - a[1].many).slice(0, 25)) {
+	line(`${e.many === 1 ? 'Once' : e.many + ' times'}, in ${[...e.logs].slice(0, 2).join(' and ')}:`);
+	const when = heard.filter(h => what.includes(h.said.split('\n')[0]));
+	if (when.length) line(`  first ${when.slice(0, 4).map(h => `${minutes(h.t)} after the start of ${h.start} on floor ${h.floor}`).join(', ')}`);
+	what.split('\n').forEach(l => line('  ' + l.slice(0, 300)));
+}
 
 title('SLOW PLACES');
 const spans = [];
