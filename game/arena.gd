@@ -615,6 +615,8 @@ func dig(at: Vector3, power: float) -> void:
 	elif not (apart and rest and rest.digs >= 0): # One continuous sound follows the burrow.
 		play("dig", at, randf_range(0.85, 1.1))
 
+const CRISP := 0.5 # how wide the soft edge of a shadow is. The engine's usual 1 is a grey seam, and without any the dots of the shadow's picture stick out like teeth
+
 # Every lamp with some reach stops at walls and throws the shadow of whatever stands before the lamp. Not what shines from the player's own eyes or gun
 # (the group "bare"), where the player would never see the shadow. Far off the shadows fade away.
 func stop_at_walls(node: Node) -> void:
@@ -635,6 +637,7 @@ func shade(lamp: Variant) -> void:
 	var shadows: int = lines.Settings.now.shadows
 	if shadows == 1:
 		lamp.distance_fade_shadow *= 0.6
+	lamp.shadow_blur = CRISP
 	lamp.shadow_enabled = shadows > 0 and (lamp.omni_range if lamp is OmniLight3D else lamp.spot_range) > 4.5
 
 func build_lighting() -> void:
@@ -663,6 +666,7 @@ func build_lighting() -> void:
 	moonlight.light_color = Color("c4dccb")
 	moonlight.light_energy = MOONLIGHT
 	moonlight.shadow_enabled = true
+	moonlight.shadow_blur = CRISP
 	moonlight.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # one pass; the default is four
 	moonlight.directional_shadow_max_distance = 45
 	add_child(moonlight)
