@@ -60,7 +60,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 
 - **Every text is a share of the screen's height** (the display is 648 units high), so an enlarged desktop changes nothing in full screen.
 - **The start size of the window grows with the desktop** on Windows and Linux (`grows`): 1440 x 900 dots were half as big at 200%, letters and all. A tenth of the free height stays empty, because `move_to_center` leaves the title bar out, and with less the title bar was over the edge of the screen (150% on 1920 x 1080, where the window can hardly grow). The other sizes are dot for dot what the player has chosen. On a sharp Mac the start window is just as small (720 x 450 points), and stays so until the user decides.
-- **The notch of a MacBook needs nothing:** the engine asks macOS for the system's own full screen, and that window begins below the notch (33 of 1,117 points, measured on 2026-12-29 at another app with the same full screen). Only a window without a frame over the whole screen would get under the notch, and then `DisplayServer.get_display_safe_area` says how far.
+- **The notch of a MacBook needs nothing:** the engine asks macOS for the system's own full screen, and that window begins below the notch (33 of 1,117 points, measured on the game's own window on 2026-12-30). Only a window without a frame over the whole screen would get under the notch, and then `DisplayServer.get_display_safe_area` says how far.
 
 ## The settings
 
