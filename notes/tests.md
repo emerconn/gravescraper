@@ -23,9 +23,9 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 - **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. 
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script explain `--`.
-- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about five minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`.
-- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link. `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
-- **How rare is a failure?** `TIMES=10 scripts/try.sh hangs` runs the suite on ten machines.
+- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about five minutes. The command says at once what breaks, and shows the page of the run at the end.
+- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
+- **How rare is a failure?** `TIMES=10 scripts/try.sh hangs` runs the suite on ten machines, and `node scripts/report.mjs flaky` lists the weakest suites of 20 runs.
 - **At most five games at once** (`GAMES` in `scripts/test.sh`), for all agents together, because the user plays on this computer. The co-op suites run in real time and fail on a busy machine, so `test.sh` gives the co-op suites more of the processor (`--cpu-shares`).
 - **Never edit files while a suite runs:** a second try reads the files again.
 
@@ -111,7 +111,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | File | What the file does |
 |---|---|
 | `test/test_chaos.gd` | `-- chaos 7 5` plays seed 7 for five minutes, `-- pairs 0 4` puts everything in `holds.gd` in the middle of everything else. |
-| `test/check_notes.mjs` | Every script has a note, notes and lines are short, every suite has a group. With file names: which note to read. |
+| `test/check_notes.mjs` | Every script has a note, notes and lines are short, every suite has a group. With file names or words of the user: which note to read. |
 | `scripts/note_hint.mjs` | The hint for Claude Code after a command: which note belongs to the script. Started by `.claude/settings.json`, once in two hours for each note and helper. |
 | `test/check_words.mjs` | Nouns only: fails on every pronoun in a comment, note, test message or text of the game, and on a commit without a word like `feat:` ([releases](releases.md)). Fix the text, never the check. |
 | `test/unused.sh` | Nothing unneeded, no name twice in a `match`, no change that only hits a copy. |

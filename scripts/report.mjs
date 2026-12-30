@@ -4,6 +4,7 @@
 //   node scripts/report.mjs <branch, run or link>     another run, also while the run is still going
 //   node scripts/report.mjs <...> wait                says at once what breaks, and the whole page at the end
 //   node scripts/report.mjs <...> chaos               everything the suite said, wherever the suite failed, also by chance
+//   node scripts/report.mjs flaky 20                  which suites fail by chance: over the newest 20 runs on main, how often the first try failed, and at which check most
 // The job "Result" of the workflow puts the same page on the page of the run.
 import {execFile, spawnSync} from 'node:child_process';
 
@@ -19,8 +20,8 @@ const api = async (path, left = 3) => { // GitHub doesn't know a new run for som
 	await new Promise(r => setTimeout(r, 3000));
 	return api(path, left - 1);
 };
-const [which = 'main', word] = process.argv.slice(2), wait = word === 'wait';
-const id = which.match(/runs\/(\d+)|^(\d{6,})$/)?.slice(1).find(Boolean) ?? (await api(`workflows/check.yml/runs?per_page=1&branch=${encodeURIComponent(which)}`)).workflow_runs[0]?.id;
+const [which = 'main', word] = process.argv.slice(2), wait = word === 'wait', flaky = which === 'flaky';
+const id = flaky ? 'many' : which.match(/runs\/(\d+)|^(\d{6,})$/)?.slice(1).find(Boolean) ?? (await api(`workflows/check.yml/runs?per_page=1&branch=${encodeURIComponent(which)}`)).workflow_runs[0]?.id;
 if (!id) { console.log(`There is no run for ${which}.`); process.exit(1); }
 
 // What the log of one machine says: {suites: [{name, well, seconds, lines}], pairs: [{well, host, guest, why}], errors}
@@ -40,7 +41,7 @@ function read(log) {
 }
 
 const logs = new Map(), tries = new Map(); // GitHub hands out the log of a job some seconds after the result
-async function look() {
+async function look(id) {
 	const [run, first] = await Promise.all([api('runs/' + id), api(`runs/${id}/jobs?per_page=100`)]), jobs = first.jobs;
 	for (let n = 2; jobs.length < first.total_count && n < 9; n++) jobs.push(...(await api(`runs/${id}/jobs?per_page=100&page=${n}`)).jobs); // TIMES=8 of everything
 	const work = jobs.filter(j => j.name !== 'Result' && j.conclusion !== 'skipped'), ended = work.filter(j => j.conclusion);
@@ -95,8 +96,27 @@ function page({run, work, done, suites, pairs, broken, over}, files, link) {
 	return out.join('\n');
 }
 
-let now = await look();
-for (const told = new Set(); now.late || wait && !now.over; now = await look()) {
+if (flaky) {
+	const many = +word || 20, runs = (await api('workflows/check.yml/runs?branch=main&status=completed&per_page=100')).workflow_runs.filter(r => r.conclusion !== 'cancelled').slice(0, many);
+	const all = new Map(); // suite: {ran, why: {check: how often}}
+	for (const run of runs) {
+		for (const s of (await look(run.id)).suites) {
+			const of = all.get(s.name) ?? all.set(s.name, {ran: 0, bad: 0, why: {}}).get(s.name), first = s.lines.find(l => /^(ONCE|FAIL|SCRIPT ERROR)/.test(l));
+			of.ran++;
+			if (s.well && !first?.startsWith('ONCE')) continue;
+			const why = (first ?? 'no reason').replace(/^(ONCE, so \w+ runs again: |FAIL )/, '').replace(/-?\d[\d.]*/g, '#').slice(0, 120);
+			of.bad++;
+			of.why[why] = (of.why[why] ?? 0) + 1;
+		}
+		logs.clear();
+	}
+	const weak = [...all].filter(([, s]) => s.bad).sort((a, b) => b[1].bad / b[1].ran - a[1].bad / a[1].ran);
+	console.log(`# The first try failed, in ${runs.length} runs on main since ${runs.at(-1).created_at.slice(0, 16).replace('T', ' ')}\n`);
+	for (const [name, s] of weak) console.log(`- **${name}** ${s.bad} of ${s.ran}: ${Object.entries(s.why).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([why, n]) => `${why} (${n})`).join('; ')}`);
+	process.exit(0);
+}
+let now = await look(id);
+for (const told = new Set(); now.late || wait && !now.over; now = await look(id)) {
 	for (const b of now.broken) if (!told.has(b.what)) { told.add(b.what); console.log('BROKEN ' + list(b).slice(2)); }
 	await new Promise(r => setTimeout(r, now.late ? 2000 : 10000));
 }
