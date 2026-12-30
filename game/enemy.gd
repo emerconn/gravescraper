@@ -1117,7 +1117,7 @@ func attacks(delta: float, to: Vector3, dist: float, holding: bool, free: bool) 
 
 func find_way(target: Vector3) -> void:
 	route = arena.path(position, target if called == Vector3.INF else called, not crawling and size > 1.1)
-	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty()
+	sees = arena.ray(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4, Arena.WORLD).is_empty() and not (arena.shell and arena.shell.saints and arena.shell.hides(position + Vector3.UP * 1.5, target + Vector3.UP * 1.4))
 	if sees:
 		nearest_way = 999
 	elif route and route.size() < nearest_way: # a long way round isn't lost

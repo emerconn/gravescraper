@@ -692,6 +692,9 @@ func vaults() -> void:
 	p.loadout.equip(0)
 	await frames(60)
 	check(not one.broken and cell not in a.holes.tunnels, "the glass is whole, and nobody crawls through")
+	var looks: Node3D = dummy(a, pane + one.out * 3.0 + Vector3.DOWN * 2.0)
+	looks.find_way(p.position)
+	check(not looks.sees, "nor sees the player through the picture")
 	var lights: Array = one.lights.duplicate()
 	Input.action_press("shoot")
 	await frames(3)
@@ -699,6 +702,10 @@ func vaults() -> void:
 	await frames(10)
 	check(one.broken and lights.all(func(l: Variant) -> bool: return not is_instance_valid(l)) and a.holes.tunnels.get(cell, [0, 0, 9])[2] == 2, "a shot breaks the glass, the colours on the floor go out, and enemies may crawl through %s" % [a.holes.tunnels.get(cell)])
 	check(cell in a.shell.broken()[6], "and a friend who comes later hears of that")
+	looks.position = pane + one.out * 3.0 + Vector3.DOWN * 2.0
+	looks.find_way(p.position)
+	check(looks.sees, "now an enemy sees the player")
+	clear(a)
 	# Space, in all the ways
 	var goes := func(run: bool, secs: float) -> Dictionary:
 		var said := {how = "", onto = false, first = 0.0, both = 9.0}

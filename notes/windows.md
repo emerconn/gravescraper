@@ -30,6 +30,7 @@ The user, 2026-12-29, about the first windows (twelve plain squares each): "just
 ## Right through the wall
 
 - **The wall piece stays `#` in the map**, with an opening of four blocks (`has_window` in [holes](holes.md)): solid around the window (`SOLID_ROUND`), blocks that never were there in the opening (`air`). So nobody's way changes, and holes, falling walls and memory work as in every wall.
+- **No enemy sees through whole glass** (`hides`, asked by `find_way` in `enemy.gd`): the opening lets every ray through, so a new look at the player has to ask, too. Looks that decide whether the way is free stay below a metre, where the wall is.
 - **Glass stops nothing**: whatever flies through breaks the glass (`pierce`, `shock`, `break_saint`), the colours on the floor go out, and enemies may crawl through (`looks_through`, [holes](holes.md)). The player vaults through ([player](player.md)).
 - **Friends** hear of the glass as `shell` with `saint`, and the seventh list of `broken` has the broken windows.
 - **No shop stands before a window** (`add_shops` in `builder.gd`).

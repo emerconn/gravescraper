@@ -241,16 +241,7 @@ func pierce(from: Vector3, to: Vector3) -> bool:
 	if disco:
 		disco.pierced(a, b)
 	for cell: Vector2i in saints:
-		var s: Dictionary = saints[cell]
-		if s.broken:
-			continue
-		var pane: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0
-		var here: float = (a - pane).dot(s.out)
-		var there: float = (b - pane).dot(s.out)
-		if here * there > 0 or here == there:
-			continue
-		var at := a.lerp(b, here / (here - there)) - pane
-		if absf(at.y) < 1.05 and absf(at.dot(s.out.cross(Vector3.UP))) < 0.55:
+		if crosses(cell, a, b):
 			break_saint(cell, (b - a).normalized())
 	if arena.is_roof(to) and arena.is_roof(from):
 		return false
@@ -282,6 +273,25 @@ func break_pane(i: int, way: Vector3, told := true) -> void:
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "pane", Vector2i(i, 0), way])
 	arena.only_here(smash_pane.bind(p, way))
+
+# Whether whole church glass is between two places on this floor.
+func crosses(cell: Vector2i, a: Vector3, b: Vector3) -> bool:
+	var s: Dictionary = saints[cell]
+	if s.broken:
+		return false
+	var pane: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0
+	var here: float = (a - pane).dot(s.out)
+	var there: float = (b - pane).dot(s.out)
+	if here * there > 0 or here == there:
+		return false
+	var at := a.lerp(b, here / (here - there)) - pane
+	return absf(at.y) < 1.05 and absf(at.dot(s.out.cross(Vector3.UP))) < 0.55
+
+# Nobody sees through the pictures until the glass is broken.
+func hides(from: Vector3, to: Vector3) -> bool:
+	var a := to_local(from)
+	var b := to_local(to)
+	return saints.keys().any(func(cell: Vector2i) -> bool: return crosses(cell, a, b))
 
 # The picture in the middle of a church wall. From now on the player sees, shoots and climbs through there, and so do the enemies.
 func break_saint(cell: Vector2i, way: Vector3, told := true) -> void:
