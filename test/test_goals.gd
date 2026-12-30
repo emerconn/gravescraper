@@ -297,8 +297,9 @@ func shocks() -> void:
 		g.pull(gen)
 	p.god = false
 	p.health = p.max_health
-	p.position = engine + side * 1.3 + Vector3.UP * 0.1
-	p.rotation.y = atan2(side.x, side.z)
+	var front: Vector3 = g.rigs[gen].global_basis.z # where the cord comes out
+	p.position = engine + front * 1.3 + Vector3.UP * 0.1
+	p.rotation.y = atan2(front.x, front.z)
 	p.velocity = Vector3.ZERO
 	var cash: int = a.cash
 	var stone: int = all["a gargoyle"].crust

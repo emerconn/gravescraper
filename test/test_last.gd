@@ -140,7 +140,7 @@ func getting_off(a, p) -> void:
 	await frames(3)
 	check(last.how == "drags" and last.lead() == null and p.dragged == Vector3.ZERO and first.clutch == null, "kill the zombie and the zombie lets go")
 	check(last.stub[0] == null and p.limbs.bare[0] and last.steps_left > 0, "but the zombie takes the player's boot along")
-	var seen := a.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh == boot and not m.is_queued_for_deletion())
+	var seen: Array = a.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh == boot and not m.is_queued_for_deletion())
 	check(seen.size() == 1 and seen[0].get_parent() is RigidBody3D, "the boot flies, and no second boot hangs in the air (%s)" % [seen])
 	for i in 2:
 		check(await until(func() -> bool: return last.lead() != null, 4) and last.lead().e != first and p.down, "and another one takes you")
