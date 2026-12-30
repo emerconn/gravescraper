@@ -420,6 +420,7 @@ var shapes := [] # and which shapes and walls of the floor the boxes came from
 var packed := {} # what the chip is told about each shape, wall and crate
 var skinned := false # every wall and crate is in there, as the player sees the wall and the crate
 var due := 0.0
+var stood := {} # where each solid box was at the last look, and how big, if the box may move
 var blast := Vector4.ZERO # an explosion that throws the blood about: where, and how far the explosion reaches
 var worn := [] # [enemy, number]
 var known := [] # for the head and the chest of each enemy in `worn`: what the chip has been told about the blocks
@@ -513,6 +514,7 @@ func moves_in() -> void:
 	waiting.clear()
 	shapes.clear()
 	packed.clear()
+	stood.clear()
 	skinned = false
 	worn.clear()
 	known.clear()
@@ -541,10 +543,18 @@ func looks() -> void:
 	shapes = all + walls + stands
 	sent = false
 	boxes.clear()
+	var back: Transform3D = arena.level.global_transform.affine_inverse()
 	for s: CollisionShape3D in all:
-		var stays: bool = s.get_parent() == ground
-		if not stays or s not in packed:
+		if s.get_parent() == ground:
+			if s not in packed:
+				packed[s] = told(s)
+		elif s.shape is not BoxShape3D:
 			packed[s] = told(s)
+		else:
+			var now := [back * s.get_global_transform(), s.shape.size, s.get_parent().collision_layer]
+			if stood.get(s) != now:
+				stood[s] = now
+				packed[s] = told(s)
 		boxes.append_array(packed[s])
 	for cell: Vector2i in walls:
 		boxes.append_array(packed[cell])
