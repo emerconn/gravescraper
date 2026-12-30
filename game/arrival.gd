@@ -1,5 +1,5 @@
 extends Node3D
-# How a run begins (issue 51; the user's scene). The player lies in the grave. A helicopter comes flying between the buildings, roars over the grave and lets a
+# How a run begins (issue 51; the user's scene). The player lies in the grave. The letters of the title fall, and then a helicopter comes flying between the buildings, roars over the grave and lets a
 # rope down. The player grabs the rope, is pulled out past the zombies at the edge, and hangs under the helicopter around a skyscraper and up the tower. Over
 # the roof the player lets go. The helicopter turns the open door to the player, a soldier tosses the starting pistol, the player catches and inspects
 # the pistol, the soldier salutes, and the helicopter weaves away between the buildings while the first floor begins.
@@ -14,7 +14,8 @@ const City := preload("res://game/city.gd")
 const Guns := preload("res://game/guns.gd")
 const Clinger := preload("res://game/clinger.gd")
 
-# Seconds of the scene
+# Seconds of the scene. Below 0 the letters of the title fall, before the helicopter comes
+const LETTERS := 2.6
 const OVER := 7.0 # the helicopter is nearly over the grave
 const STOPS := 8.3 # and stands there
 const DROPS := 8.3 # the rope comes down
@@ -22,6 +23,7 @@ const GRABS := 9.4 # the first player has the rope
 const LIFTS := 9.9 # and the rope pulls
 const ROOF := 25.8 # the helicopter stands still over the roof
 const OFF := 28.2 # a player who still hangs there lets go
+const NOWHERE := -99.0 # there is no scene
 const LOOKS_AFTER := 15.6 # until then friends look after each other on the ropes
 const SIDE := 31.6 # the helicopter shows the open door
 const THROWS := 31.5 # the soldier begins to toss the first pistol
@@ -134,7 +136,8 @@ func _exit_tree() -> void:
 # --- Who is in the scene ---
 
 # The player leaves the menu. False if the scene is too far on already: then the player just appears on the roof (a friend who comes late).
-func joins() -> bool:
+# menu: the camera through which the player has seen the menu. The player goes on seeing exactly the same (the user, 2026-12-30: "the camera should not move").
+func joins(menu: Camera3D = null) -> bool:
 	if stage: # back from the menu
 		if carries() and eyes.distance_to(grave_at()) < NEARBY:
 			arena.hud.grave.sets_stage()
@@ -145,15 +148,18 @@ func joins() -> bool:
 	stage = "lies"
 	var grave: Node3D = arena.hud.grave
 	grave.sets_stage()
-	lies = grave.global_transform * (Transform3D(Basis.from_euler(Vector3(grave.UP, 0, 0)), grave.EYE) if not grave.lobby else grave.lobby.body.eyes()) # friends stand already
+	lies = menu.global_transform if menu else grave.global_transform * (Transform3D(Basis.from_euler(Vector3(grave.UP, 0, 0)), grave.EYE) if not grave.lobby else grave.lobby.body.eyes()) # friends stand already
 	me.weapon().away = true
 	me.loadout.equip(me.slot)
 	me.rotation.y = lies.basis.get_euler().y
-	me.camera.rotation = Vector3(lies.basis.get_euler().x, 0, 0)
+	me.camera.rotation = lies.basis.get_euler() * Vector3(1, 0, 1)
 	me.camera.position = Vector3.ZERO
 	me.camera.current = true
-	me.camera.fov = grave.FOV
-	me.fall.lids = 0.0 # the player blinks, because down in the menu the light is another
+	me.camera.fov = menu.fov if menu else grave.FOV
+	me.fall.lids = float(menu != null) # from a roof into the grave the player blinks
+	for spring in [me.neck, me.carry]: # no nod either
+		spring.at = Vector3.ZERO
+		spring.speed = Vector3.ZERO
 	eyes = lies.origin
 	me.position = eyes - Vector3.UP * me.EYES
 	Armory.fists(me)
@@ -163,6 +169,10 @@ func joins() -> bool:
 # Whether the scene moves the player at this machine.
 func carries() -> bool:
 	return stage in ["lies", "hangs"]
+
+# How far the mouse turns the view, 0-1: not before the letters are down.
+func lets_look() -> float:
+	return smoothstep(-0.5, 0.0, t)
 
 func hides_display() -> bool:
 	return stage in ["lies", "hangs", "waits"]
@@ -404,6 +414,7 @@ func steer(delta: float) -> void:
 	if delta <= 0:
 		was = now
 	look.turn_blades(delta)
+	look.visible = t > 0
 	transform = now
 	var at := now.origin
 	var ahead := -now.basis.z * FLAT
@@ -602,7 +613,9 @@ func drive(delta: float) -> void:
 	var much: float = (me.shake * me.shake * 0.07 + 0.0016 * smoothstep(20, 5, now.origin.distance_to(eyes))) * arena.hud.movement.value * me.Settings.now.shaking
 	me.camera.h_offset = randf_range(-1, 1) * much
 	me.camera.v_offset = randf_range(-1, 1) * much
-	me.camera.fov = lerpf(me.camera.fov, me.fov + 6 * smoothstep(10, 30, speed.length()) * float(stage == "hangs"), 1 - exp(-delta * 1.5))
+	if stage == "hangs": # in the grave the view stays as in the menu
+		me.camera.fov = lerpf(me.camera.fov, me.fov + 6 * smoothstep(10, 30, speed.length()), 1 - exp(-delta * 1.5))
+		me.camera.rotation.z *= exp(-delta * 1.5)
 	var starts: float = GRABS if order.size() < 2 else grabbed[order[mine()]] + 0.35 if grabbed.has(order[mine()]) else grabs[mine()] + 0.5 # the rope takes a sleeper along
 	for i in 2:
 		var before: float = hands_in[i]
@@ -660,22 +673,19 @@ func dangle(feet: Array[Dictionary], delta: float) -> void:
 		f.tip = -0.6 + sin(t * 2.3 + i) * 0.1
 		f.yaw = me.limbs.facing - one * 0.12
 
-# As long as the player doesn't move the mouse, the player's eyes go where there's most to see. The mouse always wins.
+# On the rope and on the roof the player's eyes go where there's most to see, as long as the player doesn't move the mouse. The mouse always wins, and in the grave only the
+# mouse moves the view.
 func turns_eyes(delta: float) -> void:
 	idle = idle + delta if me.turned.length() < 0.002 else 0.0
 	if carries():
 		me.turned = Vector2.ZERO
+	if stage == "lies":
+		return
 	var to: Vector3
 	var fast := 1.3
 	if stage == "waits":
 		to = now * Vector3(1.2, 0.4, 0)
 		fast = 3.0
-	elif stage == "lies":
-		to = grave_at() + Vector3(0, 6.5, 4.0) # up at the rope
-		if t < OVER - 0.4 and t > 0.8: # and first after the helicopter
-			to = now.origin
-			to.y = minf(to.y, eyes.y + (to - eyes).length() * 0.75)
-			fast = 2.2
 	elif order.size() > 1 and t > LIFTS + 1.6 and t < LOOKS_AFTER: # after the friends, and after the zombie on the leg: the player's own leg or a friend's
 		to = clinger.ankle(1.0) + Vector3.UP * (0.4 if slowest == order[mine()] else 1.1) if slowest >= 0 else hold((mine() + 1) % order.size(), 1.0) + Vector3.DOWN * 0.6
 		fast = 2.6
@@ -909,8 +919,10 @@ func winds(delta: float) -> void:
 	arena.quiet = false
 
 func sounds() -> void:
+	if t < 0: # only letters fall
+		return
 	var toward := speed.dot(now.origin.direction_to(me.camera.global_position))
-	arena.sounds.engine(self, "rotor", 1.0 + clampf(toward * 0.004, -0.14, 0.14), linear_to_db(clampf(1 - smoothstep(GONE - 5, GONE, t), 0.02, 1)))
+	arena.sounds.engine(self, "rotor", 1.0 + clampf(toward * 0.004, -0.14, 0.14), linear_to_db(clampf(smoothstep(0, 2, t) * (1 - smoothstep(GONE - 5, GONE, t)), 0.02, 1)))
 	if stage == "":
 		return
 	for i in WHOOSHES.size(): # round a corner of a tower, from the side where the helicopter is

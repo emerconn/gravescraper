@@ -919,14 +919,14 @@ func _physics_process(delta: float) -> void:
 
 # Whether the player leaves the grave on the rope of a helicopter: always (the user), but not when the command line has asked for something else. A friend
 # who comes while the others are on the way already just appears on the roof. told: how far the scene is on a friend's machine.
-func arrives(told := -1.0) -> bool:
+func arrives(told := Arrival.NOWHERE) -> bool:
 	if arrival:
 		return arrival.stage != "" or arrival.t < Arrival.DROPS
-	if told < 0 and not wants_arrival and (wave > 0 or Arrival.off or not loaded or collapse or hud.grave and hud.grave.still() or option("cmd") or option("seed") or coop and coop.waiting):
+	if told == Arrival.NOWHERE and not wants_arrival and (wave > 0 or Arrival.off or not loaded or collapse or hud.grave and hud.grave.still() or option("cmd") or option("seed") or coop and coop.waiting):
 		return false
 	wants_arrival = false
 	arrival = Arrival.new(self)
-	arrival.t = maxf(told, 0.0)
+	arrival.t = maxf(told, -Arrival.LETTERS)
 	game.add_child(arrival)
 	if coop and not quiet:
 		coop.net.tell("arrive", [arrival.t])

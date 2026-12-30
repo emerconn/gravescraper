@@ -759,7 +759,7 @@ func apply() -> void:
 	var soft: bool = arena.lines.Settings.now.soft # the limit for flashes works on the picture before the exposure and the film (glare.gd)
 	# Too much light for the player's eyes: who looks at the flash sees nothing but white, and who looks away a glaring roof with hard shadows.
 	env.tonemap_exposure = pow(2, glare * lerpf(1.6, 6.0, smoothstep(-0.3, 0.6, -arena.player.camera.global_basis.z.dot(kaboom.way))) * (1 - cover * 0.4)) if glare > 0 and not soft else 1.0
-	env.adjustment_color_correction = film.here if not below else film.stock[Film.YOURS]
+	env.adjustment_color_correction = film.here if not below and not (arena.arrival and arena.arrival.stage == "lies") else film.stock[Film.YOURS] # the menu's colours stay until the rope pulls, or the light jumps at the click
 	env.adjustment_brightness = lerpf(1, dim, up) * (1 + glare * 0.6 * float(not soft)) * (1 - 0.3 * arena.debt.still * up)
 	# There's only one light for all of the outside. The fire has the light first, low and long, and then the moon gets the light back.
 	var moon: DirectionalLight3D = arena.moonlight

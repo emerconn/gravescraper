@@ -92,6 +92,9 @@ var leans_in := 0.0
 var around := Node3D.new() # the ground and what stands on the ground, which makes room for the friends' graves
 var lobby: Lobby # where friends gather, once the player plays with friends
 var staged := false # a run begins, and the grave is only what the player sees around the player (arrival.gd)
+var parted := 0.0 # how far the grave has turned from a menu into that, 0-1: everything goes in plain view, so nothing goes at once
+var fades: Array[Node3D] = [] # what is still to read,
+var faded := 0 # and how much there was to read
 
 func _init(where: Node3D, on: CanvasLayer) -> void:
 	arena = where
@@ -847,7 +850,7 @@ func give_back() -> void:
 func climb() -> void:
 	if arena.arrives():
 		shut()
-		arena.arrival.joins() # after the light of the grave is gone
+		arena.arrival.joins(eye) # after the light of the grave is gone
 		return
 	if still():
 		shut()
@@ -867,19 +870,21 @@ func sets_stage() -> void:
 	how = ""
 	rising = -1.0
 	show()
-	for n: Variant in writing:
-		if is_instance_valid(n):
+	parted = 0.0
+	fades.assign((writing + engraved).filter(func(n: Variant) -> bool: return is_instance_valid(n) and n.is_visible_in_tree()))
+	fades.shuffle()
+	faded = fades.size()
+	for n: Variant in writing: # on the other pages
+		if is_instance_valid(n) and n not in fades:
 			n.hide()
+	noise("soil", 0.75, -6) # the headstone sinks in, or the player wouldn't see who comes
 	if lid:
 		lid.hide()
 	var late := range(letters.size()) # the letters come down behind the headstone, out of the sky the helicopter comes from, each at a different moment (the user)
 	late.shuffle()
 	for i in letters.size():
 		if letters[i].node.is_visible_in_tree():
-			letters[i].snaps = 0.25 + late[i] * 0.16 + randf() * 0.1
-	for line in engraved:
-		line.hide()
-	stone.position.y = DEEP - 0.95 # sunk in, or the player wouldn't see who comes
+			letters[i].snaps = 0.3 + late[i] * 0.09 + randf() * 0.06 # all of the letters lie before the helicopter comes (LETTERS)
 	eye.cull_mask = 0xFFFFF
 
 func plays(delta: float) -> void:
@@ -892,6 +897,15 @@ func plays(delta: float) -> void:
 		l.spin += sin(clock * 7 + l.phase * 3) * 14 * wash * delta
 		comes_down(l, delta)
 	swing(delta)
+	parted = move_toward(parted, 1, delta / 1.4)
+	arena.air.ambient_light_energy = lerpf(GLOOM, arena.air.ambient_light_energy, parted)
+	while fades and fades.size() > (1 - parted * 1.6) * faded: # one after the other goes out
+		var n: Variant = fades.pop_back()
+		if is_instance_valid(n):
+			n.hide()
+	stone.position.y = DEEP - 0.95 * smoothstep(0, 1, parted)
+	if parted < 1 and randf() < delta * 14:
+		crumble(3, 0.4)
 	for w in leaners:
 		lean(w, 1 - exp(-delta * 9))
 	strewn.run(delta)
@@ -1183,8 +1197,8 @@ func lean(w: Dictionary, quick: float) -> void:
 	var arrives := smoothstep(0.1, 0.8, t - FALLS[1] - p * 0.025) if how == "death" else smoothstep(-0.8, 0.5, t - p * 0.02) # the zombies come to see
 	var much: float = (w.lean + sin(clock * 0.5 + p) * 0.12 + sin(clock * 1.7 + p * 2) * 0.03 + w.near * 0.28 + (0.18 if how == "death" else 0.0)) * arrives
 	if staged: # the zombies step back and look up, until the player is on the way out
-		much *= 0.25 + 0.75 * w.near
-		home += home.normalized() * 1.1 * (1 - w.near)
+		much *= 1 - 0.75 * (1 - w.near) * smoothstep(0, 1, parted)
+		home += home.normalized() * 1.1 * (1 - w.near) * smoothstep(0, 1, parted)
 	if lobby: # the zombies duck while the player stands up in the grave and looks at friends
 		arrives *= 1 - lobby.crowded_out()
 	if arrives <= 0.02 and e.visible and lobby:

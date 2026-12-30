@@ -759,7 +759,7 @@ func amid3() -> void:
 			a.timer = 2.0
 			a.wants_arrival = true
 			check(a.arrives() and a.arrival.joins(), "ONE climbs out")
-			await until(func() -> bool: return a.arrival.t > a.Arrival.LIFTS + 4, 20)],
+			await until(func() -> bool: return a.arrival.t > a.Arrival.LIFTS + 4, 25)],
 		["doorways and windows down", 4, func() -> void:
 			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
 			var frames: Array = a.holes.frames().keys()

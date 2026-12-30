@@ -97,8 +97,30 @@ func menu() -> void:
 	a.loaded = true
 	await frames(5)
 	check(a.hud.grave.how == "menu" and a.get_tree().paused and a.arrival == null and a.hud.grave.spots[0].name.text != "", "first there's the menu, with something to read")
+	var grave = a.hud.grave
+	var was: Transform3D = grave.eye.global_transform
+	var wide: float = grave.eye.fov
+	var mouse := InputEventMouseMotion.new()
+	mouse.screen_relative = Vector2(300, 0)
 	a._unhandled_input(click)
 	await frames(5)
+	var moved := [0.0, 0.0] # metres, and radians
+	check(a.air.adjustment_color_correction == a.city.film.stock[a.city.Film.YOURS], "and the colours stay as in the menu")
+	var early := false # the helicopter shows before the letters are down
+	while a.arrival.t < 0.0:
+		if a.arrival.t < -0.7:
+			p._unhandled_input(mouse)
+		await physics_frame
+		await process_frame
+		moved = [maxf(moved[0], was.origin.distance_to(p.camera.global_position)), maxf(moved[1], was.basis.get_rotation_quaternion().angle_to(p.camera.global_basis.get_rotation_quaternion()))]
+		early = early or a.arrival.t < 0 and a.arrival.look.visible
+	check(moved[0] < 0.01 and moved[1] < 0.01 and is_equal_approx(p.camera.fov, wide) and p.fall.lids == 1, "the player clicks, and the view doesn't move while the letters fall (%.3f m, %.2f degrees)" % [moved[0], rad_to_deg(moved[1])])
+	check(not early and grave.letters.all(func(l: Dictionary) -> bool: return l.get("lies", false)), "first the letters come down, all of the letters, and then the helicopter comes")
+	await until(a, 2.0)
+	check(a.arrival.look.visible and was.basis.get_rotation_quaternion().angle_to(p.camera.global_basis.get_rotation_quaternion()) < 0.01, "nothing but the mouse turns the view in the grave")
+	var before: float = p.rotation.y
+	p._unhandled_input(mouse)
+	check(absf(angle_difference(before, p.rotation.y)) > 0.1, "and the mouse does, so the player can look for the helicopter")
 	check(a.arrival != null and a.arrival.stage == "lies" and p.camera.current and a.hud.grave.staged and a.hud.grave.visible, "CLIMB OUT, and the helicopter is on the way")
 	check(a.hud.grave.writing.all(func(n: Variant) -> bool: return not is_instance_valid(n) or not n.visible), "with nothing left to read on the walls")
 	for when: float in [3.0, 19.0]:

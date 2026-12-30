@@ -1086,7 +1086,7 @@ func in_lobby() -> bool:
 
 # A friend has left the menu, and the helicopter is on the way for everybody (arrival.gd).
 func hear_arrive(v: Array) -> void:
-	if fits(v, [TYPE_FLOAT]) and v[0] >= 0 and v[0] < arena.Arrival.GONE and arena.wave == 0 and not arena.arrival and not arena.over:
+	if fits(v, [TYPE_FLOAT]) and v[0] >= -arena.Arrival.LETTERS and v[0] < arena.Arrival.GONE and arena.wave == 0 and not arena.arrival and not arena.over:
 		arena.quiet = true
 		arena.arrives(v[0])
 		arena.quiet = false
@@ -2079,7 +2079,7 @@ func state() -> Dictionary:
 	var drops: Array = arena.carriers.list()
 	var machine = arena.press_stand()
 	return {press = [machine.press.whose if machine.press.whose >= 0 else net.me, machine.press.id, machine.press.level, machine.press.at] if machine and machine.press.at >= 0 else [],
-		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else -1.0, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
+		note = arena.memory.notes.get(arena.wave, PackedByteArray()) if arena.is_dark() else PackedByteArray(), settled = arena.player.last.settled.keys(), arrive = arena.arrival.t if arena.arrival else arena.Arrival.NOWHERE, again = net.again, tower = arena.tower_seed, wave = arena.wave, picked = Floors.picked.duplicate(true), to_spawn = arena.to_spawn, cleared = arena.next != null, over = arena.over or arena.collapse != null, # a friend who comes while the tower comes down waits for the next tower
 		worm = arena.worm.state(), rush = arena.rush.state(), ropes = arena.ropes.state(), above = arena.rush.above.state(),
 		wrecked = arena.holes.all_broken(), up_there = arena.up_there("holes", "all_broken") if arena.next and arena.is_up() else [], smashed = arena.city.bolt.smashed.duplicate(), pals = pals.values().filter(is_instance_valid).map(about), burnt = arena.blaze.about(), marks = arena.goal.marks.keys() if arena.goal else [], goal = arena.goal.about() if arena.goal else [], boss_due = arena.boss_due, rare = arena.rare.duplicate(), brought = arena.carriers.came, night = arena.debt.about(), fell = [arena.city.topple.fell_at, arena.city.topple.t], broke = arena.freefall.about(), street = arena.city.street.broken(), crane = arena.crane.about() if arena.crane else [], slab = arena.slab.about() if arena.slab and arena.slab.mood in arena.Slab.MOODS else [], drops = drops, owed = arena.debt.state(), rest = arena.rest.state(), enemy_list = roll.values().map(about), dead = dead.keys(), fates = arena.collapse.all_fates() if arena.collapse else {}, score = arena.score}
 
