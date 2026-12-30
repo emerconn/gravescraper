@@ -451,6 +451,7 @@ func floats(b: RigidBody3D, up: float) -> void:
 	b.freeze = false
 	b.sleeping = false
 	b.position.y += up + 0.4
+	b.reset_physics_interpolation()
 	b.linear_velocity = Vector3(randfn(0, 1), randf_range(0.2, 2.5), randfn(0, 1))
 	b.angular_velocity = Vector3(randfn(0, 2), randfn(0, 2), randfn(0, 2))
 
@@ -1050,6 +1051,7 @@ func brings_enemies(down: float) -> void:
 			for b: Variant in e.parts:
 				if is_instance_valid(b):
 					b.position.y += down + 1.5
+					b.reset_physics_interpolation()
 					b.linear_velocity = Vector3(0, -8, 0)
 	for g: Node in arena.get_tree().get_nodes_in_group("gibs"):
 		if g is RigidBody3D and g.global_position.y > spot.y + 6:

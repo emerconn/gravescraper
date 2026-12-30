@@ -155,6 +155,7 @@ func hauled(e: Enemy, to: Vector3, way: Vector3) -> void:
 	var turn := Transform3D(Basis(Vector3.UP, head.signed_angle_to(way, Vector3.UP) * 0.85 if head else 0.0), to) * Transform3D(Basis(), -torso)
 	for b: RigidBody3D in e.parts:
 		b.global_transform = turn * b.global_transform
+		b.reset_physics_interpolation()
 		b.linear_velocity = way * 0.6
 		b.angular_velocity = Vector3.ZERO
 		b.sleeping = false
@@ -300,6 +301,7 @@ func burst_out() -> void:
 	var turn := Transform3D(upright, here + out * 0.75 + Vector3.UP * 0.95) * Transform3D(Basis(), -e.parts[0].position)
 	for b: RigidBody3D in e.parts:
 		b.global_transform = turn * b.global_transform
+		b.reset_physics_interpolation()
 	e.show()
 	e.keeps = false # the zombie has been standing in the coffin all this time
 	e.glare(Color("4dff72"), 1.3)

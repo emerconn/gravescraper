@@ -1652,6 +1652,7 @@ func move_bodies(b: PackedByteArray) -> void:
 		if off.length() > 4: # a body that far away can only be put there
 			for p in e.parts:
 				p.position += off
+				p.reset_physics_interpolation()
 		for p in e.parts:
 			if not p.freeze:
 				p.sleeping = false

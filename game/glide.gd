@@ -10,7 +10,10 @@ func _init() -> void:
 func _physics_process(_delta: float) -> void:
 	for e: Node3D in get_tree().get_nodes_in_group("enemies"):
 		e.moved_by = e.position - e.stood
-		if e.moved_by.length_squared() > FAR * FAR:
+		var jumps: bool = e.moved_by.length_squared() > FAR * FAR
+		if jumps or e.jumped: # the pieces of the heap and of the bosses, which have places in the world, only follow a step later
 			e.reset_physics_interpolation()
+		if jumps:
 			e.moved_by = Vector3.ZERO
+		e.jumped = jumps
 		e.stood = e.position

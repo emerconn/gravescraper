@@ -164,6 +164,7 @@ var resting := 0.0
 var speed_before := Vector3.ZERO
 var stood := Vector3.INF # where the zombie was after the last step, and how far the zombie came in that step (glide.gd)
 var moved_by := Vector3.ZERO
+var jumped := false # was put somewhere else in that step
 var left := BODY_TIME
 var keeps := false # the body has lain here for a long time (memory.gd), so the body stays
 var flinch := 0.0 # jerks back when hit

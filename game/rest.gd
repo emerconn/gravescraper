@@ -1970,6 +1970,7 @@ func hear(from: int, v: Array) -> void:
 			if s and v[3] is Vector3 and v[3].length() < 60:
 				s.tumble()
 				s.b.position = s.b.position.lerp(v[2], 0.5) if s.b.position.distance_to(v[2]) < 3 else v[2]
+				s.b.reset_physics_interpolation()
 				s.b.linear_velocity = v[3]
 				s.b.angular_velocity = Vector3(randfn(0, 9), randfn(0, 9), randfn(0, 9))
 		"spent":

@@ -603,6 +603,7 @@ func blow() -> void:
 	for thing: Node3D in lie_there:
 		if in_light(thing.position) and absf(thing.position.y - position.y) < 3:
 			thing.position.y += LIFT
+			thing.reset_physics_interpolation()
 	for e: Node3D in arena.get_tree().get_nodes_in_group("allies"): # the player's friendly zombies are crushed like everybody, or stand in the light
 		if in_light(e.position):
 			e.position.y += LIFT
