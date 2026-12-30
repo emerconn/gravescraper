@@ -761,7 +761,7 @@ func pilot(delta: float) -> void:
 	rammed += delta
 	var deaf: bool = arena.over
 	var move := Input.get_vector("left", "right", "forward", "back") if not deaf else Vector2.ZERO
-	var fighting: bool = arena.alive > 0 and not arena.is_cleared() and not arena.over
+	var fighting: bool = arena.alive > 0 and not arena.over and (not arena.is_cleared() or heat > 0) # the stairs are open, and the player shoots at the enemies who wait up there
 	if fighting and mood == "worn":
 		left -= delta
 	if not deaf:

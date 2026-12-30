@@ -119,6 +119,10 @@ func drones() -> void:
 	a.alive = 0
 	await frames(60)
 	check(q.left == battery and q.position.distance_to(p.position + Vector3.UP * q.HIGH) < 6, "the drone stays with the player, and saves the battery while no enemy is there")
+	var waits = dummy(a, Vector3(18, 0, 16)) # upstairs, while the stairs are open
+	await frames(60)
+	check(q.left < battery - 0.5, "but the battery runs as soon as the drone shoots, whatever the floor is up to (%.1f s)" % (battery - q.left))
+	waits.free()
 	a.alive = 50 # or the floor would be over when the zombie dies
 	var e = dummy(a, Vector3(18, 0, 16))
 	e.max_health = 80

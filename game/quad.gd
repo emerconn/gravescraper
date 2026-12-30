@@ -6,7 +6,7 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Fire := preload("res://game/fire.gd")
-const LASTS := 30.0 # seconds of battery, which only runs while there's an enemy to shoot
+const LASTS := 30.0 # seconds of battery, which only runs while there's an enemy to shoot. The bar on the display is the battery, and not the shots
 const LOW := 5.0 # seconds before the end the drone starts to complain
 const CATCHES := 0.42 # seconds the drone falls first
 const HIGH := 3.1 # so the drone is in view when the drone is ahead of the player
@@ -75,7 +75,7 @@ func _physics_process(delta: float) -> void:
 		arena.play_for_all("spool", position, 0.94)
 		velocity.y *= 0.4
 	var fighting: bool = arena.alive > 0 and not arena.is_cleared() and not arena.over
-	if fighting:
+	if fighting or is_instance_valid(foe) and foe.health > 0: # also on the open stairs, as long as the drone shoots at the enemies who wait up there
 		left -= delta
 	if left <= 0 or arena.over:
 		crash(Vector3.ZERO)

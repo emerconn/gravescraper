@@ -32,7 +32,7 @@ Usables are things the player sets off that then fight for the player (issue #31
 - **Usables cost something**: usables are used up, take both hands for a second, and cost more than the kills pay.
 - **Whatever interrupts the player** (`cancel` in `kit.gd`), the player keeps the usable.
 - **As many in the air as the player likes** (the user asked), so the drones have to keep apart and not all go for the same zombie.
-- **While the stairs are open** the time of the drones stands still and nobody fires, so the player can shop as long as the player likes (the user).
+- **While the stairs are open** the time of the drones stands still, so the player can shop as long as the player likes (the user). But the gun drone shoots the enemies who wait at the hole of the stairs, and then the battery runs: the user (2026-12-30) saw a drone fire with a full bar, and took that for a bug.
 - **Upgrades work for usables**: shots go through `deal` in `shots.gd`, and damage grows with `sqrt(toughness)`.
 - **What's new after which floor** (`UNLOCKS` in `kit.gd`): wilder the higher the player gets (the user: "unlock cooler and cooler stuff"), and the first of each kind is free, so everybody tries the new kind. `for_floor` picks what the stand by the stairs has.
 - **The stand** is a museum plinth (`build_plinth` in `shop.gd`; the user), where any new usable floats and turns automatically, at the right size.
