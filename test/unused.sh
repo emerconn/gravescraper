@@ -1,9 +1,10 @@
 #!/bin/sh
 # Every name in the game is needed. Godot's own warnings about unused variables, parameters and signals and about lines that are never reached count as
-# errors here, and a constant or variable that is written down once and never named again fails too. An unused parameter that has to be there gets a _ in front.
+# errors here, and so do changes that only hit a copy (a small function that sets a variable of the function around). A constant or variable that is written down
+# once and never named again fails too. An unused parameter that has to be there gets a _ in front.
 dir=$(mktemp -d) && cp -r game test project.godot "$dir" && cd "$dir" || exit 1
 printf '\n[debug]\n\n' >> project.godot
-for w in unused_variable unused_local_constant unused_private_class_variable unused_parameter unused_signal unreachable_code unreachable_pattern standalone_expression; do
+for w in unused_variable unused_local_constant unused_private_class_variable unused_parameter unused_signal unreachable_code unreachable_pattern standalone_expression confusable_capture_reassignment confusable_temporary_modification; do
 	echo "gdscript/warnings/$w=2" >> project.godot
 done
 printf 'extends SceneTree\nfunc _initialize() -> void:\n\tfor f in DirAccess.get_files_at("res://game"):\n\t\tif f.ends_with(".gd"):\n\t\t\tload("res://game/" + f)\n\tquit()\n' > all.gd
