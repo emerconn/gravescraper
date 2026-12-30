@@ -6,7 +6,7 @@ extends Node
 
 # The name, then: the part of the file, the start value, and what the setting may be: a list, or a Vector3 (from, to, step) for a slider.
 const ALL := {
-	rhythm = ["video", true, [true, false]], # VSync: a picture only when the screen is ready for the picture
+	rhythm = ["video", 1, [1, 2, 0]], # VSYNC. 1: a picture only when the screen is ready for the picture. 2, FAST: the game draws on, and the screen takes the newest whole picture. 0: pictures may tear
 	limit = ["video", 0, [0, 60, 120, 144, 165, 240]], # frames a second, 0 for no limit
 	lines = ["video", 1200.0, Vector3(540, 2160, 60)], # how many lines the 3D view is drawn with
 	crisp = ["video", false, [false, true]], # hard dots, where the view has exactly half the lines of the window (lines.gd)
@@ -46,6 +46,7 @@ const PACKAGES := { # one button for everything (`package`)
 const MESS := [0.35, 0.65, 1.0] # how many of the blocks are left
 const DROPS := [2500, 5000, 9000]
 const IDLE := 30 # frames a second at most while the game waits behind another app
+const FASTEST := [120, 240] # frames a second with VSYNC on FAST and no limit of the player: twice what the screen shows, but between the two
 const SOFT := 0.3 # how much of a flash is left for a player who can't stand flashes
 const TELLS := [{}, {"ffb040": "ffe14a", "5dc8ff": "3f9bff", "ff5a4a": "ff7a1c", "7dff8a": "f4f4ff", "ff5a3a": "ff9a1c", "a3130c": "8a4a00", "2f5a1c": "1c4a8a"},
 	{"ffb040": "f4f4ff", "5dc8ff": "2fe0d0", "7dff8a": "ff9ad8", "2f5a1c": "0c5a5a"}] # for each of the `colours`: which colour stands for which. Blood stays blood
@@ -56,6 +57,7 @@ const OLD := "godot/app_userdata/Gravescraper/settings.cfg" # where versions up 
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
 static var now := {} # every setting right now
+static var has_fast := OS.get_name() != "macOS" # on a Mac the engine makes no difference between FAST and ON
 static var bright := true # the screen stays on although nobody touches the mouse, as project.godot says
 
 var arena: Node3D
@@ -101,6 +103,8 @@ static func fits(what: String, to: Variant) -> Variant:
 	var may: Variant = ALL[what][2]
 	if may is Vector3:
 		return clampf(snappedf(to, may.z), may.x, may.y)
+	if what == "rhythm" and to == 2 and not has_fast: # a file from another computer
+		return 1
 	return to if to in may else ALL[what][1]
 
 # Which package the player's settings are, or "" for a mixture of the player's own.
@@ -184,6 +188,7 @@ func turn(what: String) -> void:
 # What makes sense on this computer.
 func choices(what: String) -> Array:
 	match what:
+		"rhythm": return ALL.rhythm[2] if has_fast else [1, 0]
 		"screen": return range(clampi(DisplayServer.get_screen_count(), 1, 8)) # `turn` divides by how many there are
 		"size":
 			var room := DisplayServer.screen_get_usable_rect(arena.get_window().current_screen).size
@@ -194,9 +199,20 @@ func choices(what: String) -> Array:
 func waits() -> bool:
 	return arena.hud.elsewhere and arena.loaded and (not arena.coop or arena.coop.alone())
 
+# Frames a second at most, 0 for no limit. With VSYNC on FAST nothing holds the graphics chip back, so without a limit of the player there is a limit all the same.
+static func limits() -> int:
+	var shows := roundi(DisplayServer.screen_get_refresh_rate()) # -1 when the system doesn't say
+	return now.limit if now.limit or now.rhythm != 2 else clampi(shows * 2, FASTEST[0], maxi(FASTEST[1], shows))
+
+# Some systems have no FAST. There the engine goes back to ON with the next picture, and so does the menu. The file keeps FAST.
+func stays_fast() -> void:
+	if now.rhythm == 2 and DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_ENABLED and DisplayServer.get_name() != "headless":
+		now.rhythm = 1
+		does("limit")
+
 # In every frame of a real game: fewer frames while the game waits, and without friends the screen may go dark as usual. The player's own limit is back in the first frame after the player has come back.
 func rests() -> void:
-	var most: int = now.limit
+	var most := limits()
 	if waits():
 		most = mini(most, IDLE) if most else IDLE
 	if Engine.max_fps != most:
@@ -212,8 +228,11 @@ func start_values(of: Array) -> void:
 
 func does(what: String) -> void:
 	match what:
-		"rhythm": DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if now.rhythm else DisplayServer.VSYNC_DISABLED)
-		"limit": Engine.max_fps = now.limit
+		"rhythm":
+			DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED, DisplayServer.VSYNC_MAILBOX][now.rhythm])
+			Engine.max_fps = limits()
+			get_tree().create_timer(0.5).timeout.connect(stays_fast)
+		"limit": Engine.max_fps = limits()
 		"lines", "gives", "crisp": arena.lines.starts_over()
 		"full", "screen", "size": fits_screen()
 		"shadows":

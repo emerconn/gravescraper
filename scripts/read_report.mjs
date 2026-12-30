@@ -131,7 +131,7 @@ line(`${system.model ? `Model ${system.model}, ` : ''}${system.processor}, ${sys
 line(`${graphics.chip} (${graphics.maker}, ${graphics.kind}), ${graphics.way}, driver ${graphics.driver || 'not said'}`);
 if (sound.driver) line(`Sound through ${sound.driver}, ${sound.rate} a second, ${sound.delay} ms late`);
 for (const s of screens) line(`Screen ${s.size}, ${s.pictures} pictures a second, scale ${s.scale}${s.main ? ', with the game' : ''}`);
-line(`Window ${view.size}${view.full ? ', full screen' : ''}, ${view.rhythm ? 'in the rhythm of the screen' : 'without the rhythm of the screen'}, 3D view with ${view.lines} lines`);
+line(`Window ${view.size}${view.full ? ', full screen' : ''}, VSYNC ${{true: 'on', false: 'off'}[view.rhythm] ?? view.rhythm}${view.limit ? `, ${view.limit} frames a second at most` : ''}, 3D view with ${view.lines} lines`);
 line(`Settings: ${Object.entries(about.settings ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 line(`When the report was made: ${minutes(now.seconds ?? 0)} after the start, tower ${now.tower}, floor ${now.floor}, ${now.friends} friends`);
 

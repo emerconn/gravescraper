@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[86, "TODAY", "VSYNC FAST, not on a Mac", "god;ammo;fps on;vsync fast;give rifle;floor 2;calm;spawn walker 6", 0, "Only Windows and Linux. Turn the view fast and aim, then type vsync on in the console and do the same. With fast the view follows the mouse sooner, and no picture tears. Do you feel the difference?"],
 	[86, "TODAY", "Ropes and rockets glide", "god;ammo;floor 1;give hangman;give apache;calm;spawn runner 4;spawn walker 8", 0, "Tie a runner to a walker, then call the Apache with 3. The rope stays round the neck, and ropes, rockets and the Apache move as smoothly as the enemies. Does anything tremble, or fly in from nowhere?"],
 	[86, "TODAY", "Enemies glide", "god;ammo;give rifle 1;floor 2;calm;spawn runner 6;spawn walker 4", 861501, "Turn slowly while runners cross your view, then throw enemies about with V. Enemies and flying bodies move as smoothly as the view. Does anything streak or tremble? Do shots hit where you aim?"],
 	[86, "TODAY", "Sound in slow motion", "god;ammo;give rifle 2;slab 2", 0, "Shoot one more orange lock, run into the light and listen. In the last second everything goes slowly, all sound sinks into a deep growl, and jumps back with the blow. Deep enough, or too deep?"],

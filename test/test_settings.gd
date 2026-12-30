@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "never_half", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view", "hard_dots", "pointers"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "never_half", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view", "hard_dots", "vsync", "pointers"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -115,6 +115,38 @@ func hard_dots() -> void:
 	view.size = was
 	a.free()
 
+# VSYNC on FAST: not on a Mac, never without a limit, and a computer that shows fewer pictures than the game draws is no slow computer (lines.gd).
+func vsync() -> void:
+	var old := []
+	for text: String in ["true", "false", "2"]: # older versions only knew yes or no
+		FileAccess.open(Settings.path, FileAccess.WRITE).store_string("[video]\nrhythm=%s\n" % text)
+		Settings.load_all()
+		old.append(Settings.now.rhythm)
+	check(old == [1, 0, 2], "the file of an older version still counts %s" % [old])
+	Settings.has_fast = false
+	Settings.load_all()
+	var a: Node3D = await new_game()
+	check(Settings.now.rhythm == 1 and a.hud.settings.choices("rhythm") == [1, 0] and a.hud.console.run("vsync fast").begins_with("There is no"), "a Mac has no FAST, whatever the file of another computer says")
+	Settings.has_fast = true
+	var turns := []
+	for k in 3:
+		a.hud.settings.turn("rhythm")
+		turns.append(Settings.now.rhythm)
+	check(turns == [2, 0, 1], "ON, FAST, OFF and ON again %s" % [turns])
+	var said: String = a.hud.console.run("vsync fast")
+	var free := Engine.max_fps
+	a.hud.settings.change("limit", 144)
+	var own := Engine.max_fps
+	a.hud.settings.change("limit", 0)
+	a.hud.console.run("vsync on")
+	check(free >= Settings.FASTEST[0] and own == 144 and Engine.max_fps == 0 and str(free) in said, "FAST has a limit without being told (%d), and the player's own limit counts more (%d): %s" % [free, own, said])
+	a.lines.starts_over()
+	a.lines.takes = 13.0
+	for i in 5:
+		a.lines.learns(75, 60)
+	check(a.lines.lines == a.lines.most(), "75 frames a second for a screen that shows 60 cost no lines (%d)" % a.lines.lines)
+	a.free()
+
 # The mouse pointer (pointer.gd): the tip is where the pointer clicks, in both pictures, and both are the right size on every desktop.
 func pointers() -> void:
 	var Pointer := preload("res://game/pointer.gd")
@@ -140,7 +172,7 @@ func broken_files() -> void:
 	for text: String in ["[video]\nlines=\"many\"\nlimit=17\nfull=true\nrhythm=3\nbrightness=\"dark\"\n[mouse]\nsensitivity=[1, 2]\n[score]\nbest=\"all\"\nouts=7\n[learnt]\nx=\"y\"\n[sound]\nvolume=1\n", "[video\nlines=", "\u0000\u0001 nothing at all", ""]:
 		FileAccess.open(Settings.path, FileAccess.WRITE).store_string(text)
 		var a: Node3D = await new_game()
-		check(Settings.now.lines == 1200.0 and Settings.now.limit == 0 and Settings.now.rhythm == true and a.hud.sensitivity.value == 1.0 and a.hud.volume.value == 1.0 and a.hud.outs == [] and a.best is int, "a broken file is the start values (%s)" % text.left(12).c_escape())
+		check(Settings.now.lines == 1200.0 and Settings.now.limit == 0 and Settings.now.rhythm == 1 and a.hud.sensitivity.value == 1.0 and a.hud.volume.value == 1.0 and a.hud.outs == [] and a.best is int, "a broken file is the start values (%s)" % text.left(12).c_escape())
 		check(Settings.now.full == 1, "and full screen stays full screen")
 		a.free()
 	DirAccess.remove_absolute(Settings.path)

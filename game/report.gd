@@ -224,7 +224,7 @@ static func about(arena: Node3D, who: Array) -> Dictionary:
 			driver = " ".join(driver), kind = ["other", "in the processor", "separate", "virtual", "none, the processor draws"][clampi(RenderingServer.get_video_adapter_type(), 0, 4)]},
 		sound = {driver = AudioServer.get_driver_name(), rate = roundi(AudioServer.get_mix_rate()), delay = snappedf(AudioServer.get_output_latency() * 1000, 0.1)}, # never the name of the device: headphones are often called after the player
 		screens = screens,
-		window = {size = str(window.size), full = arena.hud.is_full(), rhythm = DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED, lines = roundi(arena.lines.lines)},
+		window = {size = str(window.size), full = arena.hud.is_full(), rhythm = {DisplayServer.VSYNC_DISABLED: "off", DisplayServer.VSYNC_ENABLED: "on", DisplayServer.VSYNC_MAILBOX: "fast"}.get(DisplayServer.window_get_vsync_mode(), "?"), limit = Engine.max_fps, lines = roundi(arena.lines.lines)},
 		settings = settings,
 		now = {seconds = roundi(Time.get_ticks_msec() / 1000.0), tower = arena.tower_seed, floor = arena.wave, over = arena.over, friends = arena.coop.net.others().size() if arena.coop else 0},
 	}

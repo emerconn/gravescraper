@@ -53,6 +53,7 @@ ride                the iron coffin comes down, and the player climbs in
 saddle              a brute kneels in front of the player, the back to the player. F climbs up
 sound <name>        plays a sound
 dots                hard or soft dots, where the screen has about twice the lines of the view: UPSCALING in the menu (again for the other kind)
+vsync [on|fast|off] VSYNC in the menu: the next kind if you don't say. A Mac has no fast
 fps [on]            how many frames a second (again to turn off)
 pause               down into your grave, as Esc does
 lobby [1 to 3]      the cemetery where friends gather, with so many pretended friends. Only in the menu
@@ -64,7 +65,8 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "dots", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball"] # and everything else that `go` finds
 
@@ -157,6 +159,7 @@ func names(command: String) -> Array:
 		"bolt": return ["near", "sky", "glow", "climber"]
 		"sky": return arena.City.WEATHER.keys() + ["star"]
 		"haunt": return ["invite", "off"] + arena.Haunt.DEEDS
+		"vsync": return VSYNC
 		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle"]
 	return []
 
@@ -266,6 +269,7 @@ func run(line: String) -> String:
 		"calm": return do_calm()
 		"fps": return do_fps(arg)
 		"dots": return do_dots()
+		"vsync": return do_vsync(arg)
 		"pause": return do_pause()
 		"lobby": return do_lobby(number)
 		"report": return do_report()
@@ -781,6 +785,18 @@ func do_fps(arg: String) -> String:
 	arena.hud.fps.visible = arg == "on" or not arena.hud.fps.visible # the player may have the counter on already
 	arena.hud.show_fps.set_pressed_no_signal(arena.hud.fps.visible)
 	return "The frames are at the top" if arena.hud.fps.visible else "Off"
+
+func do_vsync(arg: String) -> String:
+	var settings = arena.hud.settings
+	if not arg:
+		settings.turn("rhythm")
+	elif arg not in VSYNC:
+		return "Which one? " + ", ".join(VSYNC)
+	elif VSYNC.find(arg) not in settings.choices("rhythm"):
+		return "There is no fast on a Mac: on or off"
+	else:
+		settings.change("rhythm", VSYNC.find(arg))
+	return "VSYNC is %s%s" % [VSYNC[settings.now.rhythm], ", at most %d frames a second" % settings.limits() if settings.limits() else ""]
 
 func do_dots() -> String:
 	var settings = arena.hud.settings
