@@ -1,0 +1,40 @@
+# The game on the Epic Games Store: what goes where
+
+Everything on Epic's page is typed or uploaded by hand in the developer portal: <https://dev.epicgames.com/portal>. The builds come from every release (`notes/releases.md`) and from `scripts/upload.sh epic`.
+
+## The five keys for the upload
+
+All five are secrets of the repository (Settings, Secrets and variables, Actions), because everybody can read this repository.
+
+| Secret | Where in the portal |
+|---|---|
+| `EPIC_ORG_ID` | Organization in the menu on the left, tab Settings, General Settings: Organization ID |
+| `EPIC_PRODUCT_ID` | the product, Product Settings, tab SDK Download and Credentials, further down under EOS SDK Credentials: Product ID |
+| `EPIC_BPT_CLIENT_ID` | the product, Product Settings, tab BPT credentials: BPT Client ID. Not the clients under SDK Credentials: the upload refuses such a client |
+| `EPIC_BPT_CLIENT_SECRET` | the same tab: BPT Client Secret |
+| `EPIC_ARTIFACT_DEV_ID` | the product, Epic Games Store, Artifacts and Binaries, the name of the game, Edit Details: Artifact ID |
+
+`gh secret set EPIC_PRODUCT_ID --repo emerconn/gravescraper` asks for a value and shows no letter of the value.
+
+Epic makes the artifact together with the offer, so the offer has to be there first. Only an owner, an admin or a person with the role Store sees the keys.
+
+## After every upload
+
+Players only get the new version after three steps by hand, and no tool can take a step for the user:
+
+1. **Epic Games Store, Artifacts and Binaries**, the game: set the two new builds to active (`0.5.0-windows` and `0.5.0-mac`).
+2. At each build **Manage Platforms**: Windows for the one, Mac for the other. Then the kind of update: **Bugfix** goes out without a check by Epic. A **minor update** and a **major update** wait for Epic, and a major update needs a text about what is new.
+3. Publish.
+
+Do this right after the release, for all stores: only the same version plays together.
+
+## The questions about the product
+
+| Question | Answer (2026-12-30) |
+|---|---|
+| Short description, at most 280 characters | Gravescraper is a first-person zombie shooter made of hard little blocks, hard light and a great deal of blood. Start on a rooftop with a pistol. Climb through cathedrals, morgues, nightclubs and oil rigs, alone or with up to three friends. Every run is a new tower. |
+| Epic First Run | No |
+| Purchases inside the game | No, until the game sells something |
+| User-Generated Content | No: players make nothing that other players see |
+| Store page in other languages | No |
+| Online play between all PC stores | Yes, with the same code in every store |

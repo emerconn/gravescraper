@@ -42,17 +42,19 @@ jobs:
         run: |
           for n in $(gh pr list --head release-please--branches--main --json number,isDraft --jq "$READY"); do gh pr ready "$n" --undo || gh pr close "$n"; done
 
-  upload:
+  apps:
     needs: next
     if: ${{ !cancelled() && (inputs.tag || needs.next.outputs.tag) }}
-    name: Put the game on the stores
+    name: Build the game for the stores
     runs-on: ubuntu-24.04-arm # the Dockerfile installs arm64 Godot
     timeout-minutes: 60 # with the wait for the checks
-    concurrency: {group: release-upload} # one upload at a time. If more wait, only the newest stays, which is the right one
+    concurrency: {group: release-apps} # if more wait, only the newest stays, which is the right one
     permissions:
       actions: read
       contents: read
       pull-requests: read
+    outputs:
+      stores: ${{ steps.build.outputs.stores }}
     env:
       TAG: ${{ inputs.tag || needs.next.outputs.tag }}
     steps:
@@ -92,8 +94,48 @@ jobs:
             done
           done
           echo "::warning::No finished shaders, so the first start on Windows takes longer"
-      - name: Build the game and upload
+      - name: Build the game
+        id: build
         env:
           STORE: ${{ inputs.store || 'all' }}
+        run: |
+          SHADERS=build/shaders RELEASE=1 GODOT=~/godot scripts/upload.sh build
+          tar -cf apps.tar -C build apps # GitHub forgets which files are programs
+          [ "$STORE" != all ] || STORE=$(ls store/*/upload.sh | xargs -n 1 dirname | xargs -n 1 basename)
+          echo "stores=$(echo "$STORE" | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+      - name: Keep the apps for the stores
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Apps for the stores, path: apps.tar, retention-days: 30, if-no-files-found: error}
+
+  store: # each store alone, so a store that is down holds up no other store, and "Re-run failed jobs" sends the game only there
+    needs: [next, apps]
+    if: ${{ !cancelled() && needs.apps.result == 'success' }}
+    name: "Upload: ${{ matrix.store }}"
+    runs-on: ubuntu-24.04 # Epic's tool runs on no ARM machine
+    timeout-minutes: 30
+    concurrency: {group: "release-upload-${{ matrix.store }}"} # one upload at a time
+    strategy:
+      fail-fast: false
+      matrix:
+        store: ${{ fromJSON(needs.apps.outputs.stores) }}
+    env:
+      TAG: ${{ inputs.tag || needs.next.outputs.tag }}
+    steps:
+      - name: Get the code of the release
+        uses: actions/checkout@v7.0.1
+        with: {ref: "${{ env.TAG }}"}
+      - name: Get the apps
+        uses: actions/download-artifact@v8.0.2
+        with: {name: Apps for the stores}
+      - name: Upload
+        env: # a new store gets a line here
+          STORE: ${{ matrix.store }}
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: SHADERS=build/shaders RELEASE=1 GODOT=~/godot scripts/upload.sh "$STORE"
+          EPIC_ORG_ID: ${{ secrets.EPIC_ORG_ID }}
+          EPIC_PRODUCT_ID: ${{ secrets.EPIC_PRODUCT_ID }}
+          EPIC_ARTIFACT_DEV_ID: ${{ secrets.EPIC_ARTIFACT_DEV_ID }}
+          EPIC_BPT_CLIENT_ID: ${{ secrets.EPIC_BPT_CLIENT_ID }}
+          EPIC_BPT_CLIENT_SECRET: ${{ secrets.EPIC_BPT_CLIENT_SECRET }}
+        run: |
+          mkdir -p build && tar -xf apps.tar -C build
+          BUILT=1 RELEASE=1 scripts/upload.sh "$STORE"
