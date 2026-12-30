@@ -243,7 +243,7 @@ func aim(floor_number: int) -> void:
 # From a finished map a plan takes a millisecond or two, so the plans of this floor and the next floor are ready before the first crack.
 func plan_of(n: int) -> Array:
 	if n not in plans:
-		plans[n] = arena.ground_plan(arena.tower_seed, n, 99)
+		plans[n] = arena.ground_plan(arena.tower_seed, n)
 	return plans[n]
 
 # How far along the way of the fall a place is, and how far beside.
@@ -458,7 +458,7 @@ func step(delta: float, silent := false) -> void:
 		city.street.lies_on(foot, way, TALL * 0.75, WIDE.x * 0.55)
 		tower.foot.y = foot.y + 6
 	if not silent:
-		feels(before, delta)
+		feels(before)
 
 # The sea of clouds tears open, and on the floors below the sea stays open until the player leaves the floor, or the clouds would hide the gap.
 func tears(delta: float) -> void:
@@ -499,7 +499,7 @@ func crush() -> void:
 
 # --- Up here ---
 
-func feels(before: float, _delta: float) -> void:
+func feels(before: float) -> void:
 	var me: CharacterBody3D = arena.player
 	var there := (Vector3(tower.at.x, me.position.y, tower.at.z) - me.position).normalized()
 	var near: Vector3 = me.camera.global_position + there * 9

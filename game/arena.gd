@@ -579,8 +579,8 @@ static func cells_of(r: Rect2i) -> Array:
 	return range(r.get_area()).map(func(i: int) -> Vector2i: return r.position + Vector2i(i % r.size.x, i / r.size.x))
 
 # The bare floor, in metres.
-static func ground_plan(tower: int, floor_number: int, most: int, but := Rect2i()) -> Array:
-	return pieces(Floors.generate(tower, floor_number), ".#cPSHD/", most, but).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
+static func ground_plan(tower: int, floor_number: int) -> Array:
+	return pieces(Floors.generate(tower, floor_number), ".#cPSHD/", 99).map(func(r: Rect2i) -> Rect2: return Rect2(r.position * CELL, r.size * CELL))
 
 # The whole of a floor that the player can stand on, at once. During play, ask the mason instead: build_floor makes a frame late.
 func build_floor(floor_number: int) -> Node3D:
@@ -1194,7 +1194,7 @@ func come_to(site: Mason.Site) -> Node3D:
 	use_map(wave)
 	settle_in(wave)
 	rush.elsewhere()
-	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave, 99))
+	city.raise_to(floor_y(wave), ground_plan(tower_seed, wave))
 	city.turn_to(Floors.weather(tower_seed, wave) if not site.how.has("dark") else "mist")
 	carriers.clear()
 	carriers.came = carriers.came or site.how.has("dark") # nobody brings anything where you've been
@@ -1350,7 +1350,7 @@ func go_to_floor(floor_number: int, starts := true) -> void:
 		builder.slab(level, stairwell(floor_number - 1), builder.ground_of(floor_number))
 	use_map(floor_number)
 	settle_in(floor_number)
-	city.raise_to(floor_y(floor_number), ground_plan(tower_seed, floor_number, 99))
+	city.raise_to(floor_y(floor_number), ground_plan(tower_seed, floor_number))
 	var stairs: Rect2i = stairs_of(floor_number).cells
 	player.position = cell_center(stairs.position.x, stairs.position.y - 1) + Vector3.UP * floor_y(floor_number)
 	player.velocity = Vector3.ZERO

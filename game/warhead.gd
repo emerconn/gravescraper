@@ -226,7 +226,7 @@ func _physics_process(delta: float) -> void:
 			fly(delta)
 			return
 		"down":
-			fall(delta)
+			fall()
 			return
 	var every := 1.1 if fuse <= 0 else 0.12
 	shine(beacon, float(fposmod(t, every) < maxf(every * 0.15, 0.06)))
@@ -435,7 +435,7 @@ func fly(delta: float) -> void:
 	global_transform = Transform3D(Basis(x, nose, x.cross(nose)), was + ahead * fast * delta)
 	if arena.shell and was.y < arena.shell.top() and global_position.y >= arena.shell.top():
 		arena.only_here(arena.shell.open_roof.bind(global_position, 1.3, Vector3.UP + way))
-	drag(delta, ahead * fast)
+	drag(ahead * fast)
 	arena.only_here(exhaust.bind(was))
 	if t >= FLIES:
 		var where := way
@@ -443,7 +443,7 @@ func fly(delta: float) -> void:
 		arena.carriers.flash(where)
 
 # The carrier who is chained to the warhead comes along.
-func drag(_delta: float, speed: Vector3) -> void:
+func drag(speed: Vector3) -> void:
 	if not is_instance_valid(tow) or not tow.parts or not tow.died or Engine.get_physics_frames() - tow.died > 90:
 		return
 	var chest: RigidBody3D = tow.parts[0]
@@ -477,7 +477,7 @@ func exhaust(was: Vector3) -> void:
 	smoke.shrinks = true
 
 # Down between the towers, still blinking.
-func fall(_delta: float) -> void:
+func fall() -> void:
 	shine(beacon, float(fposmod(t, 0.3) < 0.15))
 	if t > FALLS and t > 0:
 		var at := global_position

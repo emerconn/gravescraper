@@ -4,7 +4,7 @@ extends Node3D
 # there and reach for the player, and one zombie reaches until an arm comes off. The zombies never come down: the player has to go up. Shoot
 # the zombies from below, throw something up, or come up shooting. As the player climbs the zombies scuttle back into the dark, so no zombie has the player by the throat
 # the moment the player is through, and once the player is up the zombies come. The waiting zombies are the first of the next floor, which has that many fewer.
-# Real zombies that `lurk` (enemy.gd): `hold` moves the zombies instead of the zombies' own step, on the machine of the player the zombies hunt.
+# Real zombies that lurk (`lurks` in enemy.gd): `hold` moves the zombies instead of the zombies' own step, on the machine of the player the zombies hunt.
 # The leader makes the zombies; every player hears the steps, because the seed says which zombie walks where.
 
 const Arena := preload("res://game/arena.gd")

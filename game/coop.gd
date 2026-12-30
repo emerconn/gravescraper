@@ -1344,7 +1344,7 @@ func hear_window(v: Array) -> void:
 # The friend has fallen, and hangs under the edge there.
 func hear_cradle(from: int, v: Array) -> void:
 	if fits(v, [TYPE_VECTOR3, TYPE_VECTOR3]):
-		arena.player.last.hang_cradle(v[0], v[1], from)
+		arena.player.last.hang_cradle(v[0], v[1])
 		arena.hud.announce("%s FELL\nHaul your friend up at the edge" % name_of(from))
 
 # A friend's gravity gun has another player, or lets go of the player (flight.gd).

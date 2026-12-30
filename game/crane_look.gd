@@ -179,16 +179,14 @@ static func shackle() -> Array:
 	return all
 
 # Steel plates bolted round the lowest part of the two that must hold.
-static func armour(long: float) -> Array:
+static func armour() -> Array:
 	var all := []
-	var i := 0
-	while i * 0.95 < long:
+	for i in 7:
 		var z := 0.5 + i * 0.95
 		box(all, Vector3(0, 0, z), Vector3(0.78, 0.78, 0.86), paint(["4c5358", "555c60", "434a4f"][i % 3], 0.6), Vector3(0, 0, 0.12 * (i % 2)))
 		box(all, Vector3(0, 0, z + 0.46), Vector3(0.88, 0.88, 0.12), paint("2c3033", 0.6), Vector3(0, 0, 0.12 * (i % 2)))
 		for k in 4:
 			box(all, Vector3(0.41, 0, 0).rotated(Vector3.BACK, k * PI / 2) + Vector3(0, 0, z), Vector3(0.09, 0.09, 0.09), paint("9aa2a6", 0.8))
-		i += 1
 	return all
 
 # What a chain is fastened to at a corner. in_way: towards the middle.

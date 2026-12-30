@@ -211,7 +211,7 @@ static func model(id: String, level := 0, hands := true, fit := "") -> Node3D:
 
 static func assemble(id: String, level: int, fit := "") -> Node3D:
 	var gun := meshes(id, level)
-	var root := Armory.model(id, level, gun, meshes(fit, level) if fit else {}, FITS[fit] if fit else {})
+	var root := Armory.model(id, gun, meshes(fit, level) if fit else {}, FITS[fit] if fit else {})
 	if "sights" in gun:
 		var about := sights_of(id, level)
 		var sights := Node3D.new()

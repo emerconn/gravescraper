@@ -91,7 +91,7 @@ func clear_away(thing: Node3D) -> void:
 	if not is_instance_valid(thing) or thing in rubble:
 		return
 	if arena.level and thing != arena.level and thing.position.y < arena.level.position.y - 1:
-		arena.city.raise_to(arena.level.position.y, Arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1), 99))
+		arena.city.raise_to(arena.level.position.y, Arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1)))
 		for e: Arena.Enemy in get_tree().get_nodes_in_group("bodies"): # a body that lies still would hang in the air there, and lie there twice when the player falls back down
 			if e.parts and absf(e.parts[0].position.y - thing.position.y - 1) < 2 and e.parts[0].linear_velocity.length() < 0.5:
 				clear_body(e)
@@ -276,12 +276,12 @@ class Site extends Node:
 			loose.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)
 			arena.game.add_child(root)
 			if arena.level and root.position.y < arena.level.position.y - 1: # the rest of the tower only reaches up to under this floor, or the tower would be inside the floor
-				arena.city.raise_to(root.position.y, Arena.ground_plan(tower, number, 99))
+				arena.city.raise_to(root.position.y, Arena.ground_plan(tower, number))
 				if Floors.is_inside(tower, number): # and what's between this floor's ceiling and the floor above, or the floor above hangs in the air
 					var gap := Arena.FLOOR_H - Arena.SLAB_H - Arena.WALL_H - Shell.THICK
 					var neck := Node3D.new()
 					neck.name = "neck"
-					Arena.batch(neck, Arena.ground_plan(tower, number, 99).map(func(r: Rect2) -> Array:
+					Arena.batch(neck, Arena.ground_plan(tower, number).map(func(r: Rect2) -> Array:
 						return [Transform3D(Basis(), Vector3(r.get_center().x, Arena.FLOOR_H - Arena.SLAB_H - gap / 2, r.get_center().y)), Vector3(r.size.x, gap, r.size.y), Arena.matte(Color(Floors.theme(tower, number).stone).darkened(0.6))]))
 					loose.append(neck)
 		while loose:
@@ -360,7 +360,7 @@ class Site extends Node:
 		if tired(): await go
 		if inside:
 			inside.glaze()
-			await inside.add_lamps(root, self)
+			await inside.add_lamps(root)
 			lamps.assign(inside.lamps.map(func(l: Dictionary) -> Vector3: return l.light.position))
 		elif not hoisted:
 			arena.builder.add_lamps(root, plan, look, posts, number)

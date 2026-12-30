@@ -38,7 +38,7 @@ func _init(from: Node3D, at: Vector3, foot: Vector3, out: Vector3, way: Vector3,
 	shut = nailed
 	turn = Basis(along, Vector3.UP, off)
 	rng.seed = hash([arena.tower_seed, arena.wave, times])
-	plan = Arena.ground_plan(arena.tower_seed, arena.wave, 99)
+	plan = Arena.ground_plan(arena.tower_seed, arena.wave)
 	edge = (foot - origin).dot(off)
 	front = wall_at(0.0)
 	if front < edge - 9.0: # there's nothing under this corner: the nearest part of the wall

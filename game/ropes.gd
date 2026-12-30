@@ -153,7 +153,7 @@ func first(who: Node3D, pause: float) -> bool:
 	return true
 
 # Eleven body parts turn into bodies when an enemy goes limp, so one enemy in each step.
-func may_fell(_who: Node3D) -> bool:
+func may_fell() -> bool:
 	if felled == Engine.get_physics_frames():
 		return false
 	felled = Engine.get_physics_frames()

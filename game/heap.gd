@@ -22,7 +22,7 @@ const COMES := {bursts = 0.95, up = 1.55, looks = 2.55, slams = 2.95} # seconds:
 const STRONG := {limb = 46, stub = 24, head = 60, front = 420, back = 190}
 const STANDS := 0.62 # how far the heap's front stands up as soon as the heap has the player in sight
 const NEAR := 9.5 # from this many metres on
-const RUSH := {paws = 0.8, lasts = 1.55, near = 3.4, far = 13.0, turns = 1.0, hurts = 24} # paws: seconds the heap's feet drum first. The drumming is the player's warning. turns: radians a second, so the heap can't follow a step aside
+const RUSH := {paws = 0.8, lasts = 1.55, near = 3.4, far = 13.0, turns = 1.0} # paws: seconds the heap's feet drum first. The drumming is the player's warning. turns: radians a second, so the heap can't follow a step aside
 const BREATH := 1.6 # seconds of rest the heap needs afterwards
 const OPEN := 1.5 # and so much more the heap feels then, or when the heap lies there
 const REARS := 0.68 # seconds the heap rears up before the heap comes down on the player. The rearing is the player's warning

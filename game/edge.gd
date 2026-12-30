@@ -349,9 +349,10 @@ func watch(delta: float) -> void:
 func yours() -> void:
 	left_at = me.velocity
 
-func meets(way: Vector3, what: String) -> bool:
+func meets(way: Vector3, what: String) -> void:
 	var e := find(me.position, way, REACH + way.length() / 60)
-	return not e.is_empty() and goes(e, what)
+	if e:
+		goes(e, what)
 
 # The player went for the edge without looking, and the stone is in the way. That close.
 func holds_you(e: Dictionary) -> void:

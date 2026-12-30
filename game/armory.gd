@@ -322,7 +322,7 @@ static func shown(mesh: Mesh) -> MeshInstance3D:
 
 # The whole gun. Children named after the groups move; "right" and "left" are hands. gun and more: the meshes of the gun's groups and of what's
 # fitted to the gun (guns.gd). fitted: the attachment, from fits.gd.
-static func model(id: String, _level: int, gun: Dictionary, more := {}, fitted := {}) -> Node3D:
+static func model(id: String, gun: Dictionary, more := {}, fitted := {}) -> Node3D:
 	var look: Dictionary = MODELS[id]
 	var root := Node3D.new()
 	var own_pivots: Dictionary = look.get("pivots", {})

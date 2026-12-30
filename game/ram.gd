@@ -195,7 +195,7 @@ func temper(delta: float) -> bool:
 		"ram": ram_on(delta, to)
 		"dazed": dazed(delta)
 		"quake": quake(before, delta)
-		"swipe": swipe(before, delta, to)
+		"swipe": swipe(before, delta)
 		"lob": lob(before, delta)
 		"leap": leap(before, delta)
 		"turn": change(before, delta)
@@ -314,7 +314,7 @@ func quake(before: float, delta: float) -> void:
 		done()
 
 # The stone all the way round, at any player who is too near.
-func swipe(before: float, delta: float, _to: Vector3) -> void:
+func swipe(before: float, delta: float) -> void:
 	if before < delta * 1.5:
 		does("swings", position, Vector3.ZERO, 0.6)
 	if t < SWIPE.back:

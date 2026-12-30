@@ -24,21 +24,12 @@ var on := func(n: int, floor_number: int, x: float, z: float, yaw: float, pitch:
 	player.rotation.y = deg_to_rad(yaw)
 	player.camera.rotation.x = deg_to_rad(pitch)
 	await wait.call(1.2)
-var come := func(all: Array) -> void: # [kind, how far to the right, and ahead]. The enemies really do come: put alone leaves the enemies standing there
-	for a: Array in all:
-		var e := put(a[0], a[1], a[2])
-		e.speed = Enemy.KINDS[a[0]].speed
-		e.attack = 0.6
 var fires := func(at: Vector3) -> void: # what you hold, at that place
 	var to: Vector3 = at - player.camera.global_position
 	player.rotation.y = atan2(-to.x, -to.z) - player.drift.y
 	player.camera.rotation.x = atan2(to.y, Vector2(to.x, to.z).length()) - player.drift.x
 	player.weapon().ammo = 9
 	player.shoot(player.weapon())
-var bang := func(right: float, ahead: float) -> void:
-	var at := player.position + player.basis * Vector3(right, 1, -ahead)
-	explode(at, 4)
-	blast(at, 4, 300)
 # A camera that isn't the player's, for a cover: where, and what the camera looks at, as metres to the player's right, up and ahead. The player, the hands and the display are gone.
 var films := func(from: Vector3, at: Vector3, wide: float) -> void:
 	var eye := Camera3D.new()

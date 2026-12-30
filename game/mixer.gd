@@ -63,12 +63,11 @@ static func through(base: String, sound: String) -> String:
 			return "Warnings"
 	return base + " " + of if of else base
 
-static func channel(name: String, send: String) -> int:
+static func channel(name: String, send: String) -> void:
 	Sfx.add_bus()
 	var index := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(index, name)
 	AudioServer.set_bus_send(index, send)
-	return index
 
 # Godot mixes from right to left. Both keys must have passed the volume
 # sliders in the current block. Neither the echo nor a motor keeps the crowd down.

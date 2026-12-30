@@ -407,7 +407,7 @@ func on_view(seen: Vector3) -> Vector2:
 	return middle + Vector2(seen.x, -seen.y) / maxf(-seen.z, 0.01) * middle.y / tan(deg_to_rad(me.camera.fov / 2))
 
 func cross() -> Rect2:
-	return Rect2(screen().get_center() - CROSS, CROSS * 2) if not hud.bare else Rect2()
+	return Rect2(screen().get_center() - CROSS, CROSS * 2)
 
 # The tag stands as low as possible and in the middle, and beside whatever is there. While the player hangs from an edge or lies on the floor the tag is on the right,
 # out of the way of the player's hand, a friend's face, and the enemy that has the player's boot. The tag stays in place as long as possible.

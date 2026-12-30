@@ -144,12 +144,12 @@ func sheet(color: Color, wide := 14.0, high := 10.0) -> StyleBoxFlat:
 	s.content_margin_bottom = high
 	return s
 
-func button(what: String, size: int, color: Color, use: Callable) -> Button:
+func button(what: String, color: Color, use: Callable) -> Button:
 	var b := Button.new()
 	b.text = what
 	b.focus_mode = FOCUS_NONE
 	b.add_theme_font_override("font", Letters.plain)
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", 20)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(state, INK if state == "font_color" else Color("8c0f0a"))
 	b.add_theme_stylebox_override("normal", sheet(color, 12, 6))
@@ -206,7 +206,7 @@ func build_card() -> void:
 			gap.size_flags_horizontal = SIZE_EXPAND_FILL
 			verdicts.add_child(gap)
 		elif b[2] != "stop" or Trials.now >= 0:
-			verdicts.add_child(button(b[0], 20, b[1], does.bind(b[2])))
+			verdicts.add_child(button(b[0], b[1], does.bind(b[2])))
 
 func build_list() -> void:
 	dark(0.93)
@@ -224,7 +224,7 @@ func build_list() -> void:
 		counted[Trials.mark_of(i)] += 1
 	for k: Array in [["%d OPEN" % counted[""], BONE], ["%d GOOD" % counted.good, Trials.MARKS.good], ["%d BAD" % counted.bad, Trials.MARKS.bad], ["%d SKIPPED" % counted.skip, Trials.MARKS.skip]]:
 		top.add_child(text(k[0] + "   ", 20, k[1]))
-	top.add_child(button("ESC  BACK", 20, PAPER, closes))
+	top.add_child(button("ESC  BACK", PAPER, closes))
 	var both := HBoxContainer.new()
 	both.size_flags_vertical = SIZE_EXPAND_FILL
 	both.add_theme_constant_override("separation", 22)
@@ -238,7 +238,7 @@ func build_list() -> void:
 		group = Trials.ALL[first][1]
 	for g in Trials.groups():
 		var open := range(Trials.ALL.size()).filter(func(i: int) -> bool: return Trials.ALL[i][1] == g and Trials.mark_of(i) == "").size()
-		var b := button("%s%s" % [g, "  %d" % open if open else ""], 20, PAPER if g == group else PAPER.darkened(0.45), func() -> void:
+		var b := button("%s%s" % [g, "  %d" % open if open else ""], PAPER if g == group else PAPER.darkened(0.45), func() -> void:
 			group = g
 			build())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

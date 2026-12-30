@@ -682,7 +682,7 @@ func lands() -> void:
 	for at: Vector2i in arena.map: # if the player ever comes back to this floor, the crates are broken
 		if arena.map[at] == "c":
 			arena.map[at] = "."
-	arena.city.raise_to(position.y + LIFT, Arena.ground_plan(arena.tower_seed, number + 1, 99))
+	arena.city.raise_to(position.y + LIFT, Arena.ground_plan(arena.tower_seed, number + 1))
 
 # Nobody stays under the slab. The player may come back with the hook, and stands on the slab then. An enemy that dug down in the hole comes up in the hole again, and whatever else
 # climbs onto the old floor is crushed.

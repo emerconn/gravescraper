@@ -22,8 +22,7 @@ class Thing:
 	var dice := 0.0
 	var off := Vector3.ZERO # what pushes have done
 	var speed := Vector3.ZERO
-	var turn := Basis() # how the thing lies
-	var tips := 0.1 # and how far the wind tips the thing
+	var tips := 0.1 # how far the wind tips the thing
 	var spins := 0.0
 	var since := 0.0 # when the thing comes past
 	var gone := false

@@ -344,7 +344,7 @@ func step(delta: float) -> void:
 		if captive.frozen <= 0:
 			captive.tint()
 	elif by_leg:
-		captive.balloon(delta, me.position.y)
+		captive.balloon(delta)
 	else:
 		pose(delta, moved.length())
 	if not over: # the zombie may have died in the pose

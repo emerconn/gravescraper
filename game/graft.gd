@@ -1623,14 +1623,14 @@ static func comes_off(b: RigidBody3D, e: Node3D, i: int, with: Array, speed: Vec
 		tells_lies(e.arena, b.get_meta("arm"), with[0].mesh.global_transform, speed)
 
 # An arm out of nothing, for the console and the tests: the arm comes down there as if the arm had just been shot off.
-static func out_of_nothing(where: Node3D, kind: String, at: Vector3, speed := Vector3.UP * 2) -> RigidBody3D:
+static func out_of_nothing(where: Node3D, kind: String, at: Vector3) -> RigidBody3D:
 	var limb := {kind = kind, who = 0, i = 3, size = 1.32 if kind == "brute" else 1.0, does = does_of(kind)}
 	var what := randi() % Bodies.LOOKS
 	for k in 2:
 		var piece := copy(Bodies.model(kind, what, ["arm0", "hand0"][k]))
 		piece.what = [kind, what, ["arm0", "hand0"][k]]
 		limb[["upper", "lower"][k]] = piece
-	var b := lay(where, limb, Transform3D(Basis.from_euler(Vector3(PI / 2, randf() * TAU, 0)).scaled_local(Vector3.ONE * limb.size), at), speed)
+	var b := lay(where, limb, Transform3D(Basis.from_euler(Vector3(PI / 2, randf() * TAU, 0)).scaled_local(Vector3.ONE * limb.size), at), Vector3.UP * 2)
 	lie_there(where, b, limb)
 	return b
 

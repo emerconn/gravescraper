@@ -554,7 +554,6 @@ const plays = () => plan && !trouble && !state.over && !state.next && !state.pau
 const above = () => plan && !trouble && !state.over && state.next && !state.paused && !state.menu; // the players shop, and this is the floor over the players' heads
 const enough = cost => { if (state.blood >= cost - .01 || above()) return true; refused = now; say('YOUR HAND IS EMPTY'); noise('no'); buzz(15); return false; };
 const floor_at = ([u, v]) => plan.at(floor(u), floor(v));
-const at_edge = ([u, v]) => { const a = floor(u), b = floor(v); return plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' '); };
 // From the edge and inwards, as in game/haunt.gd: a hand comes over the edge, instead of a crack.
 const from_edge = ([u, v], [x, y]) => { const a = floor(u), b = floor(v), l = hypot(x - u, y - v) || 1; return !plan.inside && !plan.rig && !plan.crane && (plan.at(a, b) === ' ' || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plan.at(a + i, b + j) === ' ' && -((x - u) * i + (y - v) * j) / l > .7)); };
 const is_open = ([u, v]) => !plan.inside || plan.open.has(floor(u) + ',' + floor(v));

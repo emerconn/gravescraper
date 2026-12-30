@@ -8,8 +8,6 @@ const Trail := preload("res://game/trail.gd")
 const SLOTS := 2 # guns at most
 
 var me: Player
-var arena: Node3D:
-	get: return me.arena
 
 func _init(player: Player) -> void:
 	me = player

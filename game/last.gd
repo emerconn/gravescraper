@@ -1813,7 +1813,7 @@ func catches_rope(e: RefCounted) -> bool:
 	e.hop = Vector2(e.s, e.s)
 	arena.play("slips", null, 1.5, -3)
 	arena.play_for_all("pain", e.eyes, 1.25, 4)
-	hang_cradle(e.top(e.s), e.off, arena.coop.net.me)
+	hang_cradle(e.top(e.s), e.off)
 	arena.coop.net.tell("cradle", [e.top(e.s), e.off])
 	return true
 
@@ -2013,12 +2013,11 @@ func pulled_in() -> void:
 	arrives_below(from, -off)
 
 # What's left of the cradle: a board on one rope, tipped over, and a bucket.
-func hang_cradle(top: Vector3, out: Vector3, whose: int) -> void:
+func hang_cradle(top: Vector3, out: Vector3) -> void:
 	var n := Node3D.new()
 	me.arena.game.add_child(n)
 	n.position = top + out * 0.62
 	n.basis = Basis(Vector3.UP.cross(out), Vector3.UP, out)
-	n.set_meta("whose", whose)
 	n.add_to_group("cradles")
 	var rope := Arena.matte(Color("c9b98a"))
 	var steel := Arena.matte(Color("7d8488"))
@@ -2054,7 +2053,7 @@ func beside() -> Vector3:
 	ahead = (ahead * FLAT).normalized() if absf(ahead.y) < 0.95 else -me.basis.z
 	return ahead * 0.72 + off * 0.42 + me.basis.x * 0.16 + Vector3.DOWN * 1.02
 
-func grabbed_by(_h: Hauler) -> void:
+func grabbed_by() -> void:
 	arena.play("coat_fists")
 	arena.play("face_in_wind", null, partner.e.throat)
 	me.shake = maxf(me.shake, 0.9)
@@ -2325,9 +2324,9 @@ func inside_near(from: Vector3, into: Vector3, anywhere := false) -> Vector3:
 	return best
 
 # Every enemy on the floor the player leaves. The enemies are taken apart a little each frame.
-static func sweep_away(from: Node3D, but: Array = []) -> void:
+static func sweep_away(from: Node3D) -> void:
 	for e in from.get_tree().get_nodes_in_group("enemies") + from.get_tree().get_nodes_in_group("bodies") + from.get_tree().get_nodes_in_group("bowing") + from.get_tree().get_nodes_in_group("gibs"):
-		if e in but or e.is_queued_for_deletion():
+		if e.is_queued_for_deletion():
 			continue
 		if e.has_method("stop_casting") and e.casting >= 0: # now, while the body the spell is working on is still in one piece
 			e.stop_casting()

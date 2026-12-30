@@ -39,7 +39,7 @@ const COSTS := {lamp = 1.0, door = 1.0, rise = 2.0, steam = 2.0, roof = 2.0, sky
 const WARNS := {lamp = 0.95, door = 0.95, roof = 1.6, sky = 2.2, hold = 0.5, steam = 1.3, slap = 1.75, dark = 1.4, claw = 1.6} # seconds. `rise` takes as long as the crack is
 const LASTS := {lamp = 10.0, door = 4.5, steam = 3.2, hold = 7.0, dark = 1.9}
 const WILD := 6.0 # seconds a zombie goes on after the tower let go
-const REACHES := {lamp = 2.4, door = 1.7, wall = 1.6, one = 1.8} # metres from a finger
+const REACHES := {lamp = 2.4, door = 1.7, wall = 1.6} # metres from a finger
 const LONGEST := 9.0 # metres of a crack
 const RUNS := 6.5 # and how fast the crack goes
 const GRABS := 1.05 # metres around the hand that gets you by the ankle
@@ -1787,11 +1787,11 @@ func nearer() -> void:
 		e.rotation.y = atan2(-off.x, -off.z)
 
 # A crooked line in so many pieces, for `strokes`: more and more so in the middle.
-func crooked(into: Array, from: Vector3, to: Vector3, wide: float, many := 3) -> void:
+func crooked(into: Array, from: Vector3, to: Vector3, wide: float) -> void:
 	var was := from
-	for i in many:
-		var next := from.lerp(to, (i + 1.0) / many)
-		if i < many - 1:
+	for i in 3:
+		var next := from.lerp(to, (i + 1) / 3.0)
+		if i < 2:
 			next += Vector3(randfn(0, 1), randfn(0, 0.6), randfn(0, 1)) * from.distance_to(to) * 0.13
 		into.append([was, next, wide])
 		was = next

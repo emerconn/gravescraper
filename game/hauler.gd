@@ -355,7 +355,7 @@ func dives(delta: float) -> void:
 		puts(3 + i * 2, last.eyes_at() + Vector3(0, -0.25, 0) + me.basis.x * (0.2 - 0.4 * i) * signf(-me.basis.z.dot(at)), Vector3(i * 2 - 1, 0.3, 0.5), 0.25)
 	if to.length() < 0.4 and t > 1.2:
 		turn_to("clings")
-		last.grabbed_by(self)
+		last.grabbed_by()
 
 # And the zombie has the player: arms round the player, face right before the player's.
 func clings(_delta: float) -> void:

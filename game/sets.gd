@@ -55,11 +55,11 @@ static func brake(at: Vector3, long: float, wide: float) -> Array:
 	return all
 
 # Bands of leather or tape round something slanted. size: of what is wrapped.
-static func bands_round(middle: Vector3, size: Vector3, slant: float, bands: int, colour: String) -> Array:
+static func bands_round(middle: Vector3, size: Vector3, slant: float, colour: String) -> Array:
 	var all := []
 	var turn := Basis(Vector3.RIGHT, slant)
-	for k in bands:
-		var high := size.y / bands
+	for k in 5:
+		var high := size.y / 5
 		all.append(box(Vector3(size.x + (0.006 if k % 2 else 0.002), high * 0.92, size.z + (0.006 if k % 2 else 0.002)), middle + turn * Vector3(0, size.y / 2 - high * (k + 0.5), 0), colour if k % 2 else Color(colour).darkened(0.25).to_html(false), "", Vector3(slant, 0, 0)))
 	return all
 
@@ -127,7 +127,7 @@ static func build() -> Dictionary:
 	add.call("pistol", "long", "muzzle", "LONG BARREL", "20% more damage", 1000, barrel(Vector3(0, 0.02, -0.285), 0.12, 0.03), {times = {damage = 1.2}, longer = 0.12})
 	add.call("pistol", "mag", "mag", "LONG MAGAZINE", "50% more rounds, but reloads 20% slower", 900, more_mag("pistol", LONG_MAG), {times = {mag = 1.5, reload = 1.2}})
 	add.call("pistol", "quick", "mag", "PULL TAB", "reloads 33% faster", 800, more_mag("pistol", PULL_TAB), {times = {reload = 0.67}})
-	add.call("pistol", "wrap", "grip", "LEATHER WRAP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.042), Vector3(0.056, 0.115, 0.066), -0.2, 5, LEATHER), {times = {kick = 0.85}})
+	add.call("pistol", "wrap", "grip", "LEATHER WRAP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.042), Vector3(0.056, 0.115, 0.066), -0.2, LEATHER), {times = {kick = 0.85}})
 
 	# Two barrels, so everything at the muzzle comes twice.
 	lit.call("sawed_off", "side", Vector3(-0.074, 0.02, -0.3), Vector3(0.016, 0, 0), "barrels", {spread = 0.85})
@@ -142,7 +142,7 @@ static func build() -> Dictionary:
 		shells.append(box(Vector3(0.019, 0.014, 0.019), Vector3(-0.067, -0.02, 0.007 + k * 0.02), BRASS))
 	add.call("sawed_off", "shells", "shells", "SHELL HOLDER", "reloads 33% faster", 900, shells, {times = {reload = 0.67}})
 	add.call("sawed_off", "weight", "under", "LEAD WEIGHT", "35% less recoil", 600, [box(Vector3(0.07, 0.03, 0.17), Vector3(0, -0.062, -0.4), "3a3f42", "barrels"), box(Vector3(0.118, 0.07, 0.012), Vector3(0, -0.005, -0.44), STEEL, "barrels"), box(Vector3(0.118, 0.07, 0.012), Vector3(0, -0.005, -0.36), STEEL, "barrels")], {times = {kick = 0.65}})
-	add.call("sawed_off", "wrap", "grip", "TAPED GRIP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.16), Vector3(0.056, 0.11, 0.07), -0.4, 5, "2a2c2e"), {times = {kick = 0.85}})
+	add.call("sawed_off", "wrap", "grip", "TAPED GRIP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.16), Vector3(0.056, 0.11, 0.07), -0.4, "2a2c2e"), {times = {kick = 0.85}})
 
 	lit.call("smg", "rail", Vector3(-0.047, 0.026, -0.3), Vector3(0.014, 0, 0))
 	add.call("smg", "foregrip", "grip", "FOREGRIP", "35% less recoil", 700, foregrip(Vector3(0, -0.045, -0.31)), {times = {kick = 0.65}, hold = Vector3(0, -0.1, -0.302)})
@@ -160,7 +160,7 @@ static func build() -> Dictionary:
 		var off := Vector3(cos(k * TAU / 6), sin(k * TAU / 6), 0) * 0.016
 		loader.append(box(Vector3(0.011, 0.011, 0.034), Vector3(-0.044, 0.024, -0.222) + off, BRASS))
 	add.call("revolver", "loader", "loader", "SPEED LOADER", "six rounds at once, reloads 45% faster", 1100, loader, {times = {reload = 0.55}})
-	add.call("revolver", "wrap", "grip", "LEATHER WRAP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.095), Vector3(0.05, 0.12, 0.066), -0.35, 5, LEATHER), {times = {kick = 0.85}})
+	add.call("revolver", "wrap", "grip", "LEATHER WRAP", "15% less recoil", 500, bands_round(Vector3(0, -0.1, 0.095), Vector3(0.05, 0.12, 0.066), -0.35, LEATHER), {times = {kick = 0.85}})
 
 	lit.call("rifle", "rail", Vector3(0.048, 0.018, -0.31), Vector3(-0.012, 0, 0))
 	add.call("rifle", "foregrip", "grip", "FOREGRIP", "35% less recoil", 700, foregrip(Vector3(0, -0.028, -0.365)), {times = {kick = 0.65}, hold = Vector3(0, -0.083, -0.357)})

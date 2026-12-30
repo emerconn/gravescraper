@@ -52,7 +52,6 @@ var chest := Chest.new()
 var cans := {} # soda: seconds since the player drank the can, or below 0 since the player lost the can
 var grave: Grave # the menu
 static var elsewhere := false # the player is in another app, also when a friend starts the next game meanwhile
-var bare := false # inside something with gauges, like the iron coffin: no health, no ammo, no crosshair
 var pulse := 0.0: # 1 at every heartbeat
 	set(to):
 		if to >= 1 and pulse < 0.7:
@@ -327,10 +326,10 @@ func make_letters() -> void:
 		var rid: RID = f.get_rids()[0]
 		writer.font_set_oversampling(rid, over)
 		for size: int in SIZES if f == heavy else SIZES.slice(0, 5):
-			for outline: int in outlines(f, size):
+			for outline: int in outlines(f):
 				writer.font_render_range(rid, Vector2i(roundi(size * over), roundi(outline * over)), 33, 126)
 
-func outlines(f: Font, _size: int) -> Array:
+func outlines(f: Font) -> Array:
 	return [0, 6] if f == heavy else [0, 5]
 
 # All letters, for warmup.gd. Everything else drawn on the screen as well.
@@ -350,7 +349,7 @@ func letters() -> Control:
 		all.draw_colored_polygon([Vector2.ZERO, Vector2(3, 0), Vector2(0, 3)], faint)
 		for f: Font in [heavy, plain]:
 			for size: int in SIZES if f == heavy else SIZES.slice(0, 5):
-				for outline: int in outlines(f, size):
+				for outline: int in outlines(f):
 					if outline:
 						all.draw_string_outline(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0, 0, 0, 0.01))
 				all.draw_string(f, Vector2(0, 90), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, 0.01)))
@@ -392,18 +391,18 @@ func refresh(from: Node3D, is_paused: bool) -> void:
 		if breathed > 3.0:
 			breathed = 0
 			eyes.breathe_out(arena.city.now.snow * (0.45 + 0.55 * p.strain))
-	var away := lie(delta)
+	var away := lie()
 	if arena.over and away: # down there you have to read your own headstone
 		bad = 0.0
 		dread = minf(dread, 0.15)
 	eyes.rinse = arena.over and away or p.last.how != "" and p.last.t > 1.0 # and while zombies drag the player, the player has to see the zombies
-	eyes.show_state(bad if not bare and not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not bare and not paused else 0.0)
+	eyes.show_state(bad if not paused else 0.0, clampf(dread * 0.6 - 0.12, 0, 0.45) if not paused else 0.0)
 	eyes.visible = eyes.visible and (not away or arena.over)
 	arrow.visible = not away
 	if not arena.loaded: # drawn once before anyone looks, or the first blood and the first heartbeat take a whole frame
 		eyes.show_state(0.01, 0.01)
 		eyes.dab() # and what dries the blood
-	var hidden: bool = bare or p.suit != null or paused or arena.over or away or is_quiet()
+	var hidden: bool = p.suit != null or paused or arena.over or away or is_quiet()
 	var heart := see("heart", not hidden and (share < 0.7 or hurt_for < 4 or dread > 0.3 or p.down), delta)
 	var ribs := see("ribs", not hidden and p.stamina < 0.98, delta)
 	chest.position = Vector2(104, ink.size.y - 92)
@@ -428,7 +427,7 @@ func asks() -> bool:
 	return trials != null and trials.visible
 
 # Puts you in your grave and gets you out again. Returns whether you're there now.
-func lie(_delta: float) -> bool:
+func lie() -> bool:
 	if arena.over and not grave and DisplayServer.get_name() != "headless":
 		lie_down()
 	if not grave:
@@ -622,7 +621,7 @@ func paint_glass() -> void:
 		return
 	ink = glass
 	signs.moving.clear()
-	if arena.player.fall.armed() and not bare:
+	if arena.player.fall.armed():
 		paint_cross()
 	paint_earned()
 	paint_dust()
@@ -644,7 +643,7 @@ func paint() -> void:
 	elif (not grave or not grave.eye.current) and not is_quiet():
 		if arena.player.suit:
 			paint_levers()
-		elif not bare:
+		else:
 			paint_health()
 			paint_sodas()
 			paint_ammo()

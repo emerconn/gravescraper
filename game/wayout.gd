@@ -87,7 +87,7 @@ var quiet := false
 var mask := 0 # what you run into, usually
 
 # Where the front opens on floor 1: a cell at the edge towards the cemetery, as near the edge's middle as there is.
-static func opening(_arena: Node3D, map: Dictionary) -> Dictionary:
+static func opening(map: Dictionary) -> Dictionary:
 	var best := Vector2i.ZERO
 	var least := INF
 	for c: Vector2i in map:

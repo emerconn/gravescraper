@@ -75,7 +75,7 @@ func shines(at: Vector3, color: String, power: float, reach: float, way := Vecto
 		lights.erase(l)
 	lights.append([at, color, power, reach, way, window, on])
 
-# Rush.gd lets every such light go down with the lamps.
+# rush.gd lets every such light go down with the lamps.
 static func light(l: Array) -> Light3D:
 	var out: Light3D = SpotLight3D.new() if l[4] else OmniLight3D.new()
 	out.position = l[0]

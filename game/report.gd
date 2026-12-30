@@ -24,7 +24,6 @@ Not inside: your name, the names of your folders, addresses, and codes for joini
 static var folder := "" # instead of Downloads
 static var logs := "user://logs"
 static var crash_folder := "" # instead of the system's
-static var shows := true # the file in Finder or Explorer
 static var saved := "" # where the last file is
 static var words: Array[RegEx] = [] # what may not be in the file
 
@@ -37,7 +36,7 @@ static func make(arena: Node3D) -> String:
 			continue
 		if packs(at.path_join(name), arena):
 			saved = ProjectSettings.globalize_path(at.path_join(name))
-			if shows and DisplayServer.get_name() != "headless":
+			if DisplayServer.get_name() != "headless":
 				OS.shell_show_in_file_manager(saved)
 			return saved
 		DirAccess.remove_absolute(at.path_join(name)) # half a file, when the disk is full

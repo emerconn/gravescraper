@@ -3636,7 +3636,7 @@ func topples() -> void:
 	while fall.t < 9:
 		await physics_frame
 	check(not is_instance_valid(old) and not is_instance_valid(a.mast), "an old crane has sunk away before the tower falls past the floor")
-	var plan: Array = a.ground_plan(a.tower_seed, n, 99)
+	var plan: Array = a.ground_plan(a.tower_seed, n)
 	var close := INF
 	var slowest := 0.0
 	var fell := 0.0
@@ -5161,12 +5161,12 @@ func gore() -> void:
 	var had: Array = [pools.fell.size(), a.stains.splat_count]
 	a.splat(there, Vector3.UP, 0.8)
 	check(pools.fell.size() == had[0] + 1 and a.stains.splat_count == had[1], "blood on the floor goes into the picture of the floor")
-	a.city.raise_to(a.floor_y(a.wave), a.ground_plan(a.tower_seed, a.wave, 99))
+	a.city.raise_to(a.floor_y(a.wave), a.ground_plan(a.tower_seed, a.wave))
 	var hangs: int = a.bleeds.hung.get(a.wave, 0)
 	for i in 30:
 		a.bleeds.takes(p.position, 1.0)
 	check(a.bleeds.hung.get(a.wave, 0) > hangs and a.bleeds.count > 0 and a.bleeds.hung[a.wave] <= a.bleeds.EACH, "and runs down the outside of the tower (%d streaks)" % a.bleeds.hung.get(a.wave, 0))
-	a.city.raise_to(a.floor_y(a.wave), a.ground_plan(a.tower_seed, a.wave, 99))
+	a.city.raise_to(a.floor_y(a.wave), a.ground_plan(a.tower_seed, a.wave))
 	check(a.bleeds.count >= a.bleeds.hung[a.wave] - 3, "where the streaks still hang when the player comes back (%d of %d)" % [a.bleeds.count, a.bleeds.hung[a.wave]])
 	var falls = a.RedRain.new() # a boss is dead
 	falls.arena = a
@@ -7229,7 +7229,7 @@ func indoors() -> void:
 		if not a.leaving:
 			break
 		await physics_frame
-	var shape: Array = a.ground_plan(a.tower_seed, 3, 99)
+	var shape: Array = a.ground_plan(a.tower_seed, 3)
 	check(a.bleeds.plan == shape and a.bleeds.count > 10, "and the blood of the floor below runs down the tower's wall as the tower is now, not through the air (%d streaks)" % a.bleeds.count)
 	a.free()
 

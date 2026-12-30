@@ -122,7 +122,7 @@ func _physics_process(delta: float) -> void:
 		hurt(health * 100 + 1)
 
 # On the player's arm, by a leg (throat.gd). The bloated strains upwards and turns, and fills up until the belly bursts.
-func balloon(delta: float, _floor_y: float) -> void:
+func balloon(delta: float) -> void:
 	stride += delta * (1.5 + fuse * 5)
 	flinch = move_toward(flinch, 0, 0.07)
 	jolt = jolt.lerp(Vector3.ZERO, 0.06)

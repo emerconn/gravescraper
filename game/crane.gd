@@ -182,7 +182,7 @@ func put_chains(first: int, look: Dictionary) -> void:
 			for m in node.get_children():
 				m.material_override = Look.paint("6f767a", 0.8) # plain steel until a hit counts (`awake`)
 		else:
-			Look.draw(node, Look.armour(6.5))
+			Look.draw(node, Look.armour())
 		var body := StaticBody3D.new() # what a shot meets
 		body.collision_layer = Arena.WORLD
 		body.set_meta("chain", k)
@@ -606,7 +606,7 @@ func lets_go_of(k: int) -> void:
 	var c := chains[k]
 	c.node.hide()
 	if not c.yours: # the plates fall off
-		var plates := Look.armour(6.5).slice(0, 12).map(func(b: Array) -> Array: return [c.node.transform * b[0], b[1], b[2]])
+		var plates := Look.armour().slice(0, 12).map(func(b: Array) -> Array: return [c.node.transform * b[0], b[1], b[2]])
 		arena.only_here(arena.breaks.crumble.bind(plates, c.at + c.line.normalized() * 2, -c.way * 0.3, get_parent().position.y))
 
 # The winch and the arm take the chains away, and only then there's room for the next floor.

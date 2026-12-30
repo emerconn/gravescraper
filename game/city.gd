@@ -443,7 +443,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	add(shaft)
 	clouds.setup(self, moon)
 	add(clouds)
-	raise_to(0, arena.ground_plan(arena.tower_seed, 1, 99))
+	raise_to(0, arena.ground_plan(arena.tower_seed, 1))
 	sky.mesh = SphereMesh.new()
 	sky.mesh.radius = 1400
 	sky.mesh.height = 2800
@@ -457,7 +457,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	bolt.setup(self) # needs everything added above
 	add_child(street)
 	street.setup(arena, self)
-	street.make_way(arena.ground_plan(arena.tower_seed, 1, 99))
+	street.make_way(arena.ground_plan(arena.tower_seed, 1))
 	add_child(topple)
 	topple.setup(self, moon)
 	kaboom.light.light_color = Color("ff8a30")
@@ -504,7 +504,7 @@ func move_to_friends() -> void:
 	lay_out()
 	street.lay_down(self)
 	topple.stands()
-	street.make_way(arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1), 99))
+	street.make_way(arena.ground_plan(arena.tower_seed, maxi(arena.wave, 1)))
 
 # Fills the list with every tower but ours.
 func skyline(rng: RandomNumberGenerator) -> void:

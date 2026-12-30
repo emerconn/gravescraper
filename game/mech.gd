@@ -256,7 +256,7 @@ func _physics_process(delta: float) -> void:
 				build_cabin()
 			if t > WAITS:
 				comes_down(lands_at(flare.position if is_instance_valid(flare) else me.position - me.basis.z * AHEAD))
-		"comes": come(delta)
+		"comes": come()
 		"open": stand_open(delta)
 		"bomb": tick(delta)
 		"fall": over.tumbles(delta)
@@ -331,7 +331,7 @@ func stand_feet(at: Vector3) -> void:
 func home(i: int) -> Vector3:
 	return Basis(Vector3.UP, facing) * Vector3(0.36 - i * 0.72, 0, 0.06)
 
-func come(_delta: float) -> void:
+func come() -> void:
 	if arena.shell and absf(position.y - arena.shell.top()) < 3: # through the ceiling
 		arena.shell.open_roof(goal, 1.7)
 	var u := t / COMES
@@ -553,7 +553,7 @@ func wear() -> void:
 	(me.get_child(0) as CollisionShape3D).shape.height = TALL - 0.1
 	(me.get_child(0) as CollisionShape3D).position.y = TALL / 2
 
-func boarding(_delta: float) -> void:
+func boarding() -> void:
 	me.safe = 1.0
 	me.velocity = Vector3.ZERO
 	var into := smoothstep(0, BOARD.turned, t)
@@ -649,7 +649,7 @@ func way_out() -> Vector3:
 			return at
 	return me.position
 
-func leaving(_delta: float) -> void:
+func leaving() -> void:
 	me.safe = 0.5
 	me.velocity = Vector3.ZERO
 	sink = KNEELS * smoothstep(0, 0.3, t)
@@ -731,8 +731,8 @@ func drive(delta: float) -> void:
 	me.smith.step(delta)
 	var before := me.velocity
 	match mood:
-		"boards": boarding(delta)
-		"leaves": leaving(delta)
+		"boards": boarding()
+		"leaves": leaving()
 		_: pilot(delta)
 	if me.suit != self or over.falls():
 		return

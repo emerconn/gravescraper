@@ -1,6 +1,6 @@
 extends RefCounted
 # The tunnels that the worm leaves: a round hole through the slab with a tube of torn stone and slime underneath (`mouth`), and the way down the tube for the player
-# (`Slide`). A mouth is written down like a boss's damage (Wreck.list), so friends who come later and remembered floors have the mouth too, and `mouths` of the floor
+# (gullet.gd). A mouth is written down like a boss's damage (Wreck.list), so friends who come later and remembered floors have the mouth too, and `mouths` of the floor
 # (metadata) says where each one is: the middle, on the corner between four cells.
 
 const Arena := preload("res://game/arena.gd")

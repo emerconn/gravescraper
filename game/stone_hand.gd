@@ -42,8 +42,8 @@ func _init(from: Node3D, look: Dictionary, whose := "", size := 1.0) -> void:
 	make()
 	stone = Arena.matte(Color(look.get("stone", "57534c")).lightened(0.34))
 	scale = Vector3.ONE * size
-	add_part(self, "arm", Vector3.ZERO)
-	add_part(self, "palm", Vector3.ZERO)
+	add_part(self, "arm")
+	add_part(self, "palm")
 	for i in 5:
 		var joints: Array[Node3D] = []
 		var on: Node3D = self
@@ -52,7 +52,7 @@ func _init(from: Node3D, look: Dictionary, whose := "", size := 1.0) -> void:
 			var joint := Node3D.new()
 			joint.position = at
 			on.add_child(joint)
-			add_part(joint, "bone%d%d" % [i, k], Vector3.ZERO)
+			add_part(joint, "bone%d%d" % [i, k])
 			joints.append(joint)
 			at = Vector3(0, length(i, k), 0)
 			on = joint
@@ -76,13 +76,12 @@ func _init(from: Node3D, look: Dictionary, whose := "", size := 1.0) -> void:
 static func length(i: int, k: int) -> float:
 	return FINGERS[i][1] * BONES[k] if i < 4 else [0.26, 0.22][k]
 
-func add_part(on: Node3D, what: String, at: Vector3) -> void:
+func add_part(on: Node3D, what: String) -> void:
 	for lit in 2:
 		if made[what][lit]:
 			var m := MeshInstance3D.new()
 			m.mesh = made[what][lit]
 			m.material_override = stone if not lit else Arena.glow(VEINS, 1.7)
-			m.position = at
 			if lit:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			on.add_child(m)

@@ -334,7 +334,7 @@ func stands(i: int, dir: Vector3, speed: float, other: float, delta: float) -> v
 		return
 	var sinking := sinks(1 - i) and tight > 0.3 # an enemy hangs out there: this enemy holds against the rope for a moment, and then goes too
 	if winds and speed > TOPPLES or speed > TOPPLES * 2.2 or dir.y > 0.75 and speed > 1.2 or sinking:
-		if ropes.may_fell(who):
+		if ropes.may_fell():
 			who.unearth()
 			who.limp()
 			who.resting = 0 # or the enemy would stand up again in the same step

@@ -282,7 +282,7 @@ func _physics_process(delta: float) -> void:
 				var e: Node3D = all[f.next % all.size()]
 				if arena.is_ours(e) and can(e) and e.position.distance_to(f.at) < FURTHEST:
 					gets_at(f, e)
-		source(f, delta)
+		source(f)
 	if fields and arena.coop:
 		friends()
 	for id: int in held.keys():
@@ -316,7 +316,7 @@ func _process(_delta: float) -> void:
 		material_override.set_shader_parameter("now", clock + Engine.get_physics_interpolation_fraction() / 60)
 
 # What crawls over the engine, and from the engine into the floor.
-func source(f: Field, _delta: float) -> void:
+func source(f: Field) -> void:
 	if randf() < 0.45:
 		var from := f.at + Vector3(randfn(0, 0.35), randf_range(-0.63 * f.high, 0.1), randfn(0, 0.35))
 		var out := Vector3(randfn(0, 1), 0, randfn(0, 1)).normalized() * randf_range(0.5, 1.7)
@@ -815,7 +815,7 @@ class Held:
 		if falls != Vector3.ZERO:
 			topples(delta)
 		elif t >= long:
-			gives_out(delta)
+			gives_out()
 		elif who.crawling:
 			writhes()
 		else:
@@ -1004,7 +1004,7 @@ class Held:
 
 	# --- The current lets go of the enemy ---
 
-	func gives_out(_delta: float) -> void:
+	func gives_out() -> void:
 		if ends == "":
 			choose()
 		var u := t - long

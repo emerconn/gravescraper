@@ -307,10 +307,10 @@ func build_stone() -> void:
 	Arena.batch(stone, d.boxes)
 
 # A line on the headstone, cut into the stone. y: from the foot of the stone.
-func engrave(what: String, y: float, size: float, color := Color("120f0d"), font: Font = Letters.heavy) -> Node3D:
+func engrave(what: String, y: float, size: float, color := Color("120f0d")) -> void:
 	var on := Node3D.new()
 	for shade: bool in [true, false]:
-		var line := written(what, size, Color(0.86, 0.9, 0.86) if shade else color, font)
+		var line := written(what, size, Color(0.86, 0.9, 0.86) if shade else color, Letters.heavy)
 		line.render_priority = int(not shade) # or the light edge covers the dark letters
 		if not shade: # a little fatter
 			line.outline_size = 6
@@ -320,7 +320,6 @@ func engrave(what: String, y: float, size: float, color := Color("120f0d"), font
 	on.position.y = y
 	stone.add_child(on)
 	engraved.append(on)
-	return on
 
 # size: how high the text's capitals are, in metres.
 func written(what: String, size: float, color: Color, font: Font = Letters.signs) -> Label3D:

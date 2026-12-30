@@ -700,7 +700,7 @@ func hammer(at: Vector2i, d: Dictionary, delta: float) -> void:
 
 # --- Lamps ---
 
-func add_lamps(root: Node3D, _b: Arena.Mason.Site) -> void:
+func add_lamps(root: Node3D) -> void:
 	if look.wall == "neon":
 		disco = Disco.new()
 		add_child(disco)

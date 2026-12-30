@@ -285,7 +285,7 @@ func think_out(n: int) -> void:
 		var lies := {}
 		for c: Vector2i in Arena.cells_of(Arena.stairs_of(n - 1).cells):
 			lies[c] = true
-		var on: Vector2i = Wayout.opening(arena, below).enter
+		var on: Vector2i = Wayout.opening(below).enter
 		if n > 2:
 			var next: Dictionary = Arena.stairs_of(n - 2)
 			on = Vector2i(next.cells.position.x, next.cells.end.y if next.up > 0 else next.cells.position.y - 1)
@@ -370,7 +370,7 @@ func think_out(n: int) -> void:
 					blocked = trial
 					break
 	else:
-		ways.append(Wayout.opening(arena, here))
+		ways.append(Wayout.opening(here))
 	var from: Array[Vector2i] = []
 	for w in ways:
 		from.append(w.enter)
@@ -830,7 +830,7 @@ func _physics_process(delta: float) -> void:
 		arrive()
 	land()
 	slide(delta)
-	falls_past(delta)
+	falls_past()
 	drown(delta)
 	threaten(delta)
 	havoc.step(delta)
@@ -951,7 +951,7 @@ func arrive() -> void:
 		arena.rig.under.hide()
 		arena.rig.under.process_mode = PROCESS_MODE_DISABLED
 	over = arena.come_to(site)
-	arena.city.raise_to(Arena.floor_y(maxi(ready_to, 1)), Arena.ground_plan(arena.tower_seed, maxi(ready_to, 1), 99))
+	arena.city.raise_to(Arena.floor_y(maxi(ready_to, 1)), Arena.ground_plan(arena.tower_seed, maxi(ready_to, 1)))
 	arena.city.turn_to(Floors.weather(arena.tower_seed, n)) # the player should see how the tower leans
 	sites.erase(n)
 	ahead = plans[n].dist.get(arena.cell_of(arena.player.position), USUAL)
@@ -1138,7 +1138,7 @@ func floors_you(way: Vector3) -> void:
 		fall.pace = maxf(fall.pace, 1.5)
 
 # Over the edge, and the player's hand let go. The tower is in pieces: the tower takes the player in again one floor further down, through what was a wall.
-func falls_past(_delta: float) -> void:
+func falls_past() -> void:
 	var me = arena.player
 	var edge = me.edge
 	if edge.how != "falls" or edge.t < 0.45:
