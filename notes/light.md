@@ -9,7 +9,7 @@ paths:
 
 # Light: lamps, shadows and bounce. Read this before you add a light
 
-Lamps light the room, stop at walls and throw the crowd's shadows, and corners stay dark. How colours come out is in [colours](colours.md), why every shader ends with `to_light` in [surfaces](surfaces.md), fog in [wind](wind.md), puddles in [reflections](reflections.md).
+How colours come out is in [colours](colours.md), why every shader ends with `to_light` in [surfaces](surfaces.md), fog in [wind](wind.md), puddles in [reflections](reflections.md).
 
 ## Files
 
@@ -81,4 +81,4 @@ Lamps light the room, stop at walls and throw the crowd's shadows, and corners s
 - **In the church, the dearest place** (chip, at 1728x1080x2, 5.2 ms in all): lamps 1.1 ms, church windows 1.0, shadows 0.8, fog 0.2, glow 0.2.
 - **Edges**: without the smoother edges (`msaa_3d`) the chip needs 0.45 to 0.6 ms less, but the game is made of hard edges. SMAA saves only 0.2 ms.
 - **Glow and frames**: a smoother glow (`glow/upscale_mode`) costs 0.4 ms and looks the same. `frame_queue_size` 3 lets the chip and the scripts work at the same time.
-- **Flat lamps (`AreaLight3D`) are too dear, so the game has none** (2026-12-30, #86): one more in view costs 0.6 to 1.3 ms of the chip without a shadow and 0.8 to 1.8 with (a round lamp 0.1 and 0.3), sixteen 6 to 13. With all windows of the church flat 200 frames fell to 92. Only one thing looked better: a pane reflects a tube as a tube. Walls and ceilings behind a flat lamp went dark, and no window lay on the church's floor.
+- **Flat lamps (`AreaLight3D`) are too dear, so the game has none** (2026-12-30, #86): the first in view costs 0.6 to 1.3 ms of the chip (a round lamp 0.1), with a shadow 0.8 to 1.8 (0.3), sixteen 6 to 13. Leaving out the lamp's haze saves nothing. With all church windows flat 200 frames fell to 94. Better: a pane reflects a tube as a tube, and the wet floor before a stand shines. Worse: everything behind the lamp goes dark (walls, ceilings, the gun in the stand), and the church has plain light, no picture on the floor.
