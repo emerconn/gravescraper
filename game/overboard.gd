@@ -238,7 +238,7 @@ func teeters(e: Dictionary, from: float) -> void:
 	t = 0.0
 	m.ramming = 0.0
 	fence(false)
-	arena.play_for_all("groan_steel", e.foot + Vector3.UP, 1.25, 4)
+	arena.play_for_all("ankle_steel", e.foot + Vector3.UP)
 	arena.play("heel_check", null, 0.7, 5)
 	me.rattle(0.7)
 	me.edge.crumbs(e.foot, 40, off, 2.4)
@@ -260,8 +260,8 @@ func teeter(flat: Vector3, delta: float) -> Vector3:
 		return flat
 	for at_tips: float in [0.35, 0.7]:
 		if before < at_tips and tips >= at_tips:
-			arena.play("groan_steel", null, 1.1 - at_tips * 0.4, 3)
-			arena.play("alarm", null, 1.2, -2)
+			arena.play("pin_shear", null, 1.1 - at_tips * 0.4)
+			arena.play("cab_warning")
 			me.neck.speed += Vector3(randfn(0, 0.5), 0, randfn(0, 0.5))
 	if Engine.get_physics_frames() % 5 == 0: # what stood under the foot goes down into the street
 		me.edge.crumbs(edge.foot + Vector3.UP.cross(off) * randf_range(-0.6, 0.6), 9, off, 1.6)
@@ -332,7 +332,7 @@ func goes(e: Dictionary, by: Vector3) -> void:
 	goal = arena.lean.seen(below) + off * (front + 5.0)
 	high = maxf(start.y - goal.y, 20.0)
 	secs = lerpf(LASTS[0], LASTS[1], clampf((high - 120) / 150, 0, 1)) + LONGER * float(hooked)
-	arena.play_for_all("groan_steel", start + Vector3.UP, 0.8, 6)
+	arena.play_for_all("ankle_steel", start + Vector3.UP, 0.7, 4)
 	arena.play_for_all("hull_slide", start, 0.8, 4)
 	me.edge.crumbs(e.foot, 60, off, 3.4)
 	if me.suit != m:
@@ -346,7 +346,7 @@ func goes(e: Dictionary, by: Vector3) -> void:
 	me.collision_layer = 0
 	me.collision_mask = 0
 	me.velocity = Vector3.ZERO
-	wind = arena.sounds.play_on("fall_wind")
+	wind = arena.sounds.play_on("slit_wind")
 	arena.play("drop_breath")
 	arena.play("cab_shake", null, 0.8, 4)
 	me.shake = 1.6
@@ -470,9 +470,8 @@ func scratches() -> void:
 		sparks.shine = 3
 		sparks.life = 0.8
 	me.edge.crumbs(there, 40, off, 5.0)
-	arena.play("iron_wall", there, 0.86 + scraped * 0.05, 5)
-	arena.play("hull_grind", there, 1.2, 4)
-	arena.play("gravel", there)
+	arena.play("iron_wall", there, 0.74 + scraped * 0.13, -3)
+	arena.play("hull_grind", there, 0.78 + scraped * 0.16)
 	if me.suit != m:
 		return
 	me.shake = 1.9
@@ -526,7 +525,7 @@ func cockpit(delta: float) -> void:
 	var much: float = arena.hud.movement.value
 	if is_instance_valid(wind):
 		wind.pitch_scale = 0.6 + 0.75 * fast
-		wind.volume_db = Arena.Sfx.LEVELS.fall_wind - 11 * (1 - smoothstep(0, 0.7, fast))
+		wind.volume_db = Arena.Sfx.LEVELS.slit_wind - 11 * (1 - smoothstep(0, 0.7, fast)) - 21 * smoothstep(0.94, 1, fast)
 	me.rattle(0.35 + 0.65 * fast * fast)
 	m.cab.speed += Vector3(randfn(0, 0.12), randfn(0, 0.12) + 0.05, randfn(0, 0.08)) * (0.5 + fast)
 	m.gun_push.speed += Vector3(randfn(0, 0.3), 0.28, randfn(0, 0.2)) # the arms float up
@@ -535,7 +534,7 @@ func cockpit(delta: float) -> void:
 	beeps -= delta
 	if beeps <= 0:
 		beeps = lerpf(0.42, 0.16, fast)
-		arena.play("alarm", null, 1.1 + 0.35 * fast, -3)
+		arena.play("cab_warning", null, 1.1 + 0.35 * fast, -2)
 	if randf() < delta * 5:
 		var spark = arena.burst(me.camera.global_transform * Vector3(randf_range(-0.4, 0.4), randf_range(-0.24, 0.24), -0.42), Color("ffd070"), 6, 0.006)
 		spark.fastest = 1.4
@@ -560,8 +559,7 @@ func kicks(delta: float) -> void:
 	var before := kicked
 	kicked += delta
 	if before < KICKS.bends and kicked >= KICKS.bends:
-		arena.play("hull_hit", null, 0.8, 4)
-		arena.play("lid_blow", null, 0.8, 5)
+		arena.play("door_boot")
 		m.cab.speed.z -= 2.2
 		m.cab_turn.speed.x += 2.0
 		me.shake = 1.5
@@ -584,8 +582,7 @@ func comes_out() -> void:
 	var sparks = arena.burst(eyes.origin + sees * 0.8, Color("ffd070"), 50, 0.04)
 	sparks.fastest = 12
 	sparks.shine = 3
-	arena.play_for_all("ejector", eyes.origin, 1.15)
-	arena.play("hatch_shut", null, 1.3, 6)
+	arena.play_for_all("door_bolts", eyes.origin)
 	arena.play("escape_air")
 	if absf(sees.y) < 0.98:
 		me.rotation.y = atan2(-sees.x, -sees.z)
@@ -630,10 +627,9 @@ func crashes(where: Vector3) -> void:
 			street.hits(s, false)
 	if me.suit == m:
 		return
-	for sound: Array in [["street_column", 0.8, 4.0], ["slab_slam", 0.5, 10.0], ["iron_land", 0.55, 10.0], ["car_caves", 0.8, 6.0]]:
-		street.heard(sound[0], where, sound[1], sound[2])
-		if arena.coop:
-			arena.coop.net.tell("heard", [sound[0], street.from_below(where), sound[1], sound[2] - 7])
+	street.heard("empty_hull", where, 0.92, 3.0)
+	if arena.coop:
+		arena.coop.net.tell("heard", ["empty_hull", street.from_below(where), 0.92, -4.0])
 
 # Four tons and the player meet the street.
 func strikes() -> void:
@@ -644,8 +640,8 @@ func strikes() -> void:
 	hushes()
 	crashes(goal)
 	Arena.rid(wall)
-	for sound: Array in [["iron_land", 0.55, 8.0], ["slab_slam", 0.6, 9.0], ["core_burst", 0.7, 3.0], ["street_column", 0.7, 5.0], ["car_caves", 0.75, 5.0], ["rumble", 0.6, 5.0], ["pane_split", 0.7, 4.0]]:
-		arena.play(sound[0], null, sound[1], sound[2])
+	arena.play("asphalt")
+	Arena.Sfx.stunned(arena.get_tree(), 0.295, 0.18)
 	me.shake = 3.2
 	me.body.speed += Vector3(0.5, -4.0, -1.5)
 	me.neck.speed += Vector3(-3.0, 1.0, 2.4)
@@ -683,7 +679,8 @@ func lies(delta: float) -> void:
 		return
 	var before := t
 	t += delta
-	for sound: Array in [[0.32, "gravel", 0.7, 2.0], [0.7, "groan_steel", 0.7, 2.0], [1.05, "glass_elbow", 0.8, 0.0], [1.35, "settling", 0.8, 2.0], [1.75, "groan_steel", 1.1, -2.0], [2.1, "clank" if "clank" in Arena.Sfx.all else "clack", 0.6, 2.0]]:
+	for sound: Array in [[0.32, "cab_grit", 0.7, 2.0], [0.7, "bent_hull", 0.72, 2.0], [1.05, "cab_grit", 1.2, 0.0],
+			[1.35, "loose_bolt", 0.76, 2.0], [1.75, "bent_hull", 1.3, -4.0], [2.1, "loose_bolt", 1.12, 0.0]]:
 		if before < sound[0] and t >= sound[0]:
 			arena.play(sound[1], null, sound[2], sound[3])
 			me.rattle(0.4)

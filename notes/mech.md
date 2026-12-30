@@ -44,6 +44,8 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 
 ## Over the edge (`overboard.gd`)
 
+- The driver hears the shell and the weight inside hit in `asphalt`, then a blackout before loose steel settles. Only an empty coffin sends `empty_hull` back up the tower.
+
 - **The user, 2026-12-29:** "the mech should be able to fall off the side of the tower": walk off where the parapet is missing, jump off, and get pushed off. "the only way to live is if the player has the zipline hook", otherwise "a massive thud that sounds like a true metal mech hitting the ground from a tower".
 - **Where** (`ahead`, `is_open`): `find` in `edge.gd` finds the edge, and the coffin only walks off where no parapet, kerb or railing stands on the whole width of the coffin. The invisible fence stops the coffin everywhere else, and `fence(false)` takes the fence out of the coffin's way only while the coffin goes over.
 - **Jets** go over the parapet above 1.2 m. **A dash** breaks the parapet (`breaks`, `Wreck.gap`): a player who looks out there flies on, and a dash sideways or backwards in a fight stops with one foot over the edge.

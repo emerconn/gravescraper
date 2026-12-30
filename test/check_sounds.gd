@@ -937,6 +937,41 @@ func encounter(a, which: String) -> bool:
 			assert(bells and (bells.min() < a.Sfx.LEVELS.knell) == quiet, str(bells))
 			assert(cleared and "rasp" in a.heard and ("gun_pillow" if quiet else "gun_revolver") in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
 			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
+		"iron_drop", "iron_escape", "iron_tip":
+			seed(812)
+			a.hud.console.run("floor 4")
+			a.timer = INF
+			a.alive = 100
+			a.hud.console.run("ride")
+			await frames(390)
+			assert(p.suit and p.suit.worn())
+			var coffin = p.suit
+			p.hook.has = which == "iron_escape"
+			if which == "iron_tip":
+				assert(coffin.over.to_edge())
+				coffin.over.teeters(p.edge.nearest()[1], 0.0)
+				await frames(65)
+			else:
+				a.hud.console.run("fall")
+			await frames(45)
+			assert(coffin.over.falls())
+			if which == "iron_escape":
+				Input.action_press("use")
+				await frames(2)
+				Input.action_release("use")
+				for k in 240:
+					await physics_frame
+					if p.hook.mood == "opens":
+						break
+				Input.action_press("use")
+				await frames(2)
+				Input.action_release("use")
+			await frames(490)
+			assert(not p.suit and not a.over)
+			if which == "iron_escape":
+				assert("door_boot" in a.heard and "door_bolts" in a.heard and "asphalt" not in a.heard)
+			else:
+				assert("asphalt" in a.heard and a.heard.loose_bolt - a.heard.asphalt > 1800)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
