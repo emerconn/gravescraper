@@ -217,7 +217,7 @@ func add(s: Dictionary, level := 0) -> Rope:
 	var there := all.filter(func(r: Rope) -> bool: return not r.going and not r.from_friend)
 	if there.size() >= MOST:
 		there[0].snaps()
-	var rope := Rope.new(self, s.merged({flies = Rope.HOOK.fast})) # like an arrow, a harpoon makes a small hole, or the harpoon would shoot off the very arm the harpoon sticks in
+	var rope := Rope.new(self, s.merged({flies = Rope.HOOK.fast, bores = 1})) # a harpoon makes an even smaller hole than an arrow, or the harpoon would shoot off the very arm the harpoon sticks in
 	rope.id = next_id
 	rope.level = level
 	next_id += 1

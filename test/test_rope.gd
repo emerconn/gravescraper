@@ -258,7 +258,11 @@ func whole_chain(a, p) -> void:
 # The thing to try "A chain of enemies over the edge", as the player does that: `rope edge`, and V until the first enemy is gone.
 func kicked(a, p) -> void:
 	var over := []
-	for n: int in [1, 4]:
+	for n: int in [1, 1, 4, 4]: # twice at most: now and then the first enemy of the row gets hold of the parapet and stands again
+		if over.size() > int(n == 4) and over[-1] >= 2:
+			continue
+		if over.size() > int(n == 4):
+			over.pop_back()
 		a.go_to_floor(n)
 		a.timer = INF
 		a.to_spawn = 0

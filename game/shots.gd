@@ -271,7 +271,7 @@ func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	if not head and e.clings_on(hurts):
 		return false
 	if hit.has("piece"):
-		e.wound(hit.piece, hit.on_piece, (hurts if not s.has("flies") else 10) * (2 if "saw" in me.perks and e.is_limb(hit.piece) else 1)) # an arrow makes a small hole, or the arrow would have nothing to stick in
+		e.wound(hit.piece, hit.on_piece, (hurts if not s.has("flies") else s.get("bores", 10)) * (2 if "saw" in me.perks and e.is_limb(hit.piece) else 1)) # an arrow makes a small hole, or the arrow would have nothing to stick in
 	e.hurt(int(hurts * (HEADSHOT if head else LIMB if hit.has("piece") and e.is_limb(hit.piece) and "saw" not in me.perks else 1.0)), head)
 	if head and was_alive and e.health <= 0 and "kin" in me.perks:
 		next_of_kin(e, s)

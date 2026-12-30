@@ -30,6 +30,7 @@ The gun's numbers are the line `hangman` in `guns.gd` ([guns](guns.md)), and the
 
 - **One round is one rope with both ends.** The first shot sticks one end. Then a tap (`TAP`) shoots the second end, and holding the trigger pulls the enemy to the player (`hauls`). With the first end in a wall there is nothing to pull, so the second end flies as soon as the trigger is down: before, a long press did nothing at all, and the gun seemed broken. R lets go of the rope.
 - **While one end is in the gun** (`held`) the gun doesn't reload, and changing the gun drops the rope.
+- **A harpoon makes the smallest hole of all** (`bores` in `ropes.gd`, `hole_of` in `wounds.gd`): with the hole of an arrow one harpoon in twenty shot off the very arm the harpoon stuck in, and the rope fell.
 - **The first step of a harpoon asks how far the gun is**, so `shoots` works out both ends first. Without that the gun was at 0, 0, 0, and no harpoon got further than one step from floor 5 on.
 - **Pulling is no switch** (`hauled`, `is_hauling`): only the step in which `waits` looks at the trigger counts. As a switch the rope pulled on for good when a blast threw the player down with the trigger held.
 - **Crows and parasites** (one body part) take the harpoon like a bullet. A parasite never goes limp, so a rope on a parasite would have tried again in every step.

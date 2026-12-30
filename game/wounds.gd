@@ -114,6 +114,8 @@ static func pop(e: Enemy, i: int) -> void:
 
 # How big a hole the shot makes. A head has less flesh than the head seems to have, with an open mouth and sockets.
 static func hole_of(e: Enemy, i: int, power: int) -> float:
+	if power < 3: # a harpoon (ropes.gd)
+		return 0.06
 	return clampf(0.14 + power * 0.0011, 0.15, 0.2 if i == 1 else 0.3) * (0.75 if e.is_limb(i) else 0.9 if i == 1 and not e.boss else 1.0) * (0.6 if e.boss else 0.8 if e.kind == "brute" else 1.0) \
 		* (0.72 if e.kind == "brute" and e.lugs and e.is_arm(i) else 1.0) # the arm that drags the player is as hard as wood, or two shots cut the arm in half
 
