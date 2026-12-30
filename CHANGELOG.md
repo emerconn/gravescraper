@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/emerconn/gravescraper/compare/v0.4.0...v0.4.1) (2026-12-30)
+
+
+### What is fixed
+
+* A friend also gets in when the host's computer is slow and a router gives the game another port ([3c47885](https://github.com/emerconn/gravescraper/commit/3c47885a0150bba5051c5b8b5eaa2942a78c0df6))
+* A friend gets in also when a router looks friendly and still gives the game another port, as in front of some Macs ([f228847](https://github.com/emerconn/gravescraper/commit/f2288472d2ecb2ceb7f77ebb42f853c37fc8a8f9))
+
 ## [0.4.0](https://github.com/emerconn/gravescraper/compare/v0.3.0...v0.4.0) (2026-12-30)
 
 
