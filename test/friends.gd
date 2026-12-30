@@ -159,7 +159,11 @@ func joins() -> String:
 	if not await gathers(func() -> int: return 1):
 		return "no climb began out of the lobby"
 	enters()
-	var host: Node3D = game().coop.mates.get(game().coop.net.runs_room())
+	var found := {host = null} # on a slow computer the host is silent for seconds now and then, and meanwhile another player leads
+	await sees(func(a) -> bool:
+		found.host = a.coop.mates.get(a.coop.net.runs_room()) if a.coop else null
+		return found.host != null, 60)
+	var host: Node3D = found.host
 	if not host:
 		return "the host isn't there"
 	var from := host.position
