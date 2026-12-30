@@ -1055,8 +1055,7 @@ func stops() -> void:
 	how = ""
 	t = 0.0
 	for thing: Variant in [gutted, adrift, air, embers]: # the black cracks stay in a floor that holds
-		if is_instance_valid(thing):
-			thing.queue_free()
+		Arena.rid(thing)
 	gutted = null
 	adrift = null
 	embers = null

@@ -303,8 +303,7 @@ func over() -> void:
 	got = {}
 	flees = false
 	bug = null
-	if is_instance_valid(prop):
-		prop.queue_free()
+	Arena.rid(prop)
 	prop = null
 	me.limbs.lets_go()
 	me.holds.end("box")
@@ -922,8 +921,7 @@ func tugged(delta: float) -> void:
 		me.velocity += shop.global_basis.z * 2.0
 	elif grip <= 0 or Input.is_action_just_pressed("back"):
 		hole.says("gulps")
-		if is_instance_valid(prop):
-			prop.queue_free()
+		Arena.rid(prop)
 		prop = null
 		got = {}
 		leave()

@@ -334,7 +334,6 @@ func ends(mine: bool) -> void:
 	me.collision_mask = me.MEETS
 	me.edge.chosen = false
 	me.fall.lids = 1.0
-	if is_instance_valid(throat):
-		throat.queue_free()
+	Arena.rid(throat)
 	if not mine and is_instance_valid(level) and arena.level == level and not arena.over and me.position.y < level.position.y:
 		spat(place_to_land() if how == "swallowed" else from, "")

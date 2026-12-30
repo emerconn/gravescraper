@@ -1377,8 +1377,7 @@ func falls_from(e: RefCounted) -> bool:
 	prepare()
 	through = not cast_off and not well and (is_hole(start, off) or e.chosen)
 	if not cast_off or not is_instance_valid(wall): # the wall that flew past the coffin flies on past the player
-		if is_instance_valid(wall):
-			wall.queue_free()
+		Arena.rid(wall)
 		wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
 		wall.visible = not well and (not adrift() or arena.crane.mood == "rests") # beside the tower there's only air, and down the shaft the shaft's own walls
 		arena.game.add_child(wall)
@@ -2528,7 +2527,6 @@ func sinks(delta: float) -> void:
 
 func fills_in() -> void:
 	for n in [pit, tomb]:
-		if is_instance_valid(n):
-			n.queue_free()
+		Arena.rid(n)
 	pit = null
 	tomb = null

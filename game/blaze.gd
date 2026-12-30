@@ -145,9 +145,7 @@ func moves_in() -> void:
 	black.clear()
 	weighed.clear()
 	flames.multimesh.visible_instance_count = 0
-	for l in lamps:
-		l.queue_free()
-	lamps.clear()
+	Arena.rid_all(lamps)
 	var site: Node = Arena.Mason.site_of(arena.level)
 	was = Arena.Memory.unpack(site.note.get("burnt", PackedByteArray())).get("all", []) if site else []
 
@@ -562,9 +560,7 @@ func shine(delta: float) -> void:
 		var flicker := 1 + 0.16 * sin(clock * 11.3 + i * 2) + 0.12 * sin(clock * 23.7 + i * 5) + 0.07 * sin(clock * 47.1)
 		l.light_energy = lerpf(l.light_energy, want * flicker, 1 - exp(-delta * 14))
 	if not groups and lamps.all(func(l: OmniLight3D) -> bool: return l.light_energy < 0.03):
-		for l in lamps:
-			l.queue_free()
-		lamps.clear()
+		Arena.rid_all(lamps)
 
 # Enemies walk around a fire if there is another way, and through the fire if there is none.
 func weigh() -> void:

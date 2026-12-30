@@ -621,8 +621,7 @@ func play_marked(_delta: float) -> void:
 	for tag: int in marks.keys():
 		var alive := arena.get_tree().get_nodes_in_group("enemies").any(func(e: Node3D) -> bool: return e.tag == tag)
 		if not alive:
-			if is_instance_valid(marks[tag]):
-				marks[tag].queue_free()
+			Arena.rid(marks[tag])
 			marks.erase(tag)
 			gone += 1
 			if gone <= MARKS:
@@ -665,8 +664,7 @@ func finish(quietly := false) -> void:
 		arena.coop.net.tell("goal", [number, shares, gone])
 	show_line()
 	for beacon: Node3D in marks.values():
-		if is_instance_valid(beacon):
-			beacon.queue_free()
+		Arena.rid(beacon)
 	marks.clear()
 	if arena.rig:
 		arena.rig.speed = 1.0

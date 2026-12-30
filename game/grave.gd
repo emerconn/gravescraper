@@ -542,9 +542,7 @@ func close_lid(shut: bool, delta: float) -> void:
 
 # What your stone says, for where you are.
 func carve() -> void:
-	for line in engraved:
-		line.queue_free()
-	engraved.clear()
+	Arena.rid_all(engraved)
 	var red := Color("8c0f0a")
 	match how:
 		"menu":

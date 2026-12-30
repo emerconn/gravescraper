@@ -136,9 +136,7 @@ func stops() -> void:
 	if body:
 		body.queue_free()
 		body = null
-	for b in hides:
-		b.queue_free()
-	hides.clear()
+	Arena.rid_all(hides)
 	looks_anew()
 	inside.clear()
 	if arena.is_inside_tree() and arena.level and arena.level.has_meta("mouths"):
@@ -237,8 +235,7 @@ func leads_up() -> void:
 	arena.player.shake = maxf(arena.player.shake, 0.9)
 
 func looks_anew() -> void:
-	if is_instance_valid(column):
-		column.queue_free()
+	Arena.rid(column)
 	column = null
 	climb = Vector3.INF
 	climb_of = null
@@ -615,8 +612,7 @@ func swallows(e: Arena.Enemy, mouth: Vector3, ahead: Vector3) -> void:
 	e.points = 0 # the worm has the money now
 	e.sliced = true
 	arena.slay(e)
-	if is_instance_valid(e):
-		e.queue_free()
+	Arena.rid(e)
 
 # The worm's sides throw everybody over who stands too near.
 func shoves() -> void:

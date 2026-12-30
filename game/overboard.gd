@@ -643,8 +643,7 @@ func strikes() -> void:
 	at_was = goal
 	hushes()
 	crashes(goal)
-	if is_instance_valid(wall):
-		wall.queue_free()
+	Arena.rid(wall)
 	for sound: Array in [["iron_land", 0.55, 8.0], ["slab_slam", 0.6, 9.0], ["core_burst", 0.7, 3.0], ["street_column", 0.7, 5.0], ["car_caves", 0.75, 5.0], ["rumble", 0.6, 5.0], ["pane_split", 0.7, 4.0]]:
 		arena.play(sound[0], null, sound[1], sound[2])
 	me.shake = 3.2

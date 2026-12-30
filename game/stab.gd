@@ -114,9 +114,7 @@ func struggle(delta: float) -> void:
 # The player's hands on the parasite, which is slippery.
 func hold_on(delta: float) -> void:
 	if not me.leech:
-		for h in me.grabbing: # the parasite died on the player
-			h.queue_free()
-		me.grabbing.clear()
+		Arena.rid_all(me.grabbing) # the parasite died on the player
 	for i: int in me.grabbing.size():
 		var side := 1.0 - i * 2
 		slid[i] = minf(slid[i] + delta * 1.7, 1) # the parasite is slippery
@@ -470,9 +468,7 @@ func bloody() -> void:
 
 func finish() -> void:
 	how = ""
-	for h in me.grabbing:
-		h.queue_free()
-	me.grabbing.clear()
+	Arena.rid_all(me.grabbing)
 	me.drawn = 0
 
 # --- What the knife is made of ---

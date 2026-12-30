@@ -488,8 +488,7 @@ func fizz(delta: float) -> void:
 		if c[2] <= 0:
 			charges.erase(c)
 			arena.blast(c[1], c[3].tnt, c[3].damage)
-			if is_instance_valid(c[0]):
-				c[0].queue_free()
+			Arena.rid(c[0])
 
 # --- Crow feathers ---
 
@@ -537,8 +536,7 @@ func cut() -> void:
 	line = null
 	hooked = null
 	haul = Vector3.ZERO
-	if is_instance_valid(rope):
-		rope.queue_free()
+	Arena.rid(rope)
 	rope = null
 
 # As long as the player holds the trigger: the enemy that hangs on the bolt comes to the player. If the bolt is in a wall, or in a boss that is too heavy, the player goes there.
@@ -1117,8 +1115,7 @@ func glaze(at: Vector3, secs: float, from_friend := false) -> void:
 	glazed.append([sheet, secs, 1.2, from_friend])
 	if glazed.size() > ICE.most:
 		var old: Variant = glazed.pop_front()[0]
-		if is_instance_valid(old):
-			old.queue_free()
+		Arena.rid(old)
 	sound("glaze", at)
 
 func melt(delta: float) -> void:

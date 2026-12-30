@@ -951,9 +951,7 @@ func has_arm() -> void:
 	next_mood = randf_range(4, 8)
 	mood = ""
 	wet = 6
-	for f in fingers:
-		f.queue_free()
-	fingers.clear()
+	Arena.rid_all(fingers)
 	me.holds.take("graft", self)
 	me.limbs.hold_on(palm, "fist")
 	arena.hud.learn.call("put on")

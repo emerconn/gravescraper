@@ -717,8 +717,7 @@ class Stray:
 		if not is_instance_valid(b) or mood == "borrowed":
 			return
 		be_flesh()
-		if is_instance_valid(thread):
-			thread.queue_free()
+		Arena.rid(thread)
 		b.apply_central_impulse(Vector3(randfn(0, 0.5), 1.2, randfn(0, 0.5)) * b.mass)
 		mood = "lies"
 		waits = INF
@@ -947,8 +946,7 @@ func keep(b: RigidBody3D, who: Node3D, i: int, pieces: Array, told_so := false) 
 	strays.append(s)
 	var waiting := strays.filter(func(o: Stray) -> bool: return o.mood == "lies" and not (is_instance_valid(o.b) and o.b.has_meta("worth")))
 	if waiting.size() > LYING: # the part's body may be gone already
-		if is_instance_valid(waiting[0].b):
-			waiting[0].b.queue_free()
+		Arena.rid(waiting[0].b)
 		strays.erase(waiting[0])
 
 # Shot down to a chest with no more than two arms or legs on the chest: such a wreck is as good as half of a body.
@@ -1020,8 +1018,7 @@ func _physics_process(delta: float) -> void:
 func settle() -> void:
 	level = arena.level
 	for s in strays:
-		if is_instance_valid(s.b):
-			s.b.queue_free()
+		Arena.rid(s.b)
 	strays.clear()
 	if risen or caved:
 		inside.clear()
@@ -1369,8 +1366,7 @@ func open_up(at: Vector3) -> void:
 	arena.hud.teach("grave", "NOTHING IS GONE\nstop the limbs before the limbs reach the grave", func() -> bool: return is_open() and hole.is_finite() and (arena.alive + arena.still_to_come() > 0 or unfinished())) # not in the step between the last enemy and the end of the floor
 
 func close_up() -> void:
-	if is_instance_valid(earth):
-		earth.queue_free()
+	Arena.rid(earth)
 	earth = null
 	gropes.clear()
 	stares.clear()

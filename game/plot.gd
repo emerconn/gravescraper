@@ -185,9 +185,7 @@ func carve(says: Array) -> void:
 	if says == carved:
 		return
 	carved = says
-	for l in lines:
-		l.queue_free()
-	lines.clear()
+	Arena.rid_all(lines)
 	for i in says.size():
 		if says[i] == "":
 			continue

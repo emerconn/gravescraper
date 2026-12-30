@@ -142,12 +142,9 @@ func cancel() -> void:
 		if handle:
 			handle.show()
 	how = ""
-	if is_instance_valid(prop):
-		prop.queue_free()
+	Arena.rid(prop)
 	prop = null
-	for h in me.grabbing:
-		h.queue_free()
-	me.grabbing.clear()
+	Arena.rid_all(me.grabbing)
 	me.drawn = 0
 
 func once(when: float) -> bool:

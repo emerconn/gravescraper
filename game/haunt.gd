@@ -867,8 +867,7 @@ func end(t: Dictionary) -> void:
 	for hand: StoneHand in hands_of(t):
 		hand.queue_free()
 	for on: Variant in [t.get("earth", {}).get("on"), t.get("light"), t.get("shade"), t.get("roots")] + t.get("jets", []):
-		if is_instance_valid(on):
-			on.queue_free()
+		Arena.rid(on)
 	lets_loose(t)
 	if t.has("lamp"):
 		relight(t.lamp)

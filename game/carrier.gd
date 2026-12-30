@@ -405,8 +405,7 @@ func clear() -> bool:
 	loose.clear()
 	cooking.clear()
 	skulls.clear()
-	if is_instance_valid(prize):
-		prize.queue_free()
+	Arena.rid(prize)
 	prize = null
 	return left
 
@@ -471,8 +470,7 @@ func arm(boss: Node3D, id := "") -> void:
 			return
 		id = Prize.SUITS[boss.kind] if Prize.SUITS[boss.kind] in pool and absi(hash("%d suits %d" % [arena.tower_seed, arena.wave])) % 2 else pool[0]
 		tell(["armed", boss.tag, id])
-	if is_instance_valid(prize):
-		prize.queue_free()
+	Arena.rid(prize)
 	prize = Prize.new()
 	prize.arena = arena
 	prize.weapon = id
@@ -480,8 +478,7 @@ func arm(boss: Node3D, id := "") -> void:
 
 # The gun the player gave up for the prize stands where the prize stood, and F swaps the guns back.
 func stands(id: int, at: Transform3D, gun: Dictionary, told := false) -> void:
-	if is_instance_valid(prize):
-		prize.queue_free()
+	Arena.rid(prize)
 	prize = Prize.new()
 	prize.arena = arena
 	prize.weapon = gun.id

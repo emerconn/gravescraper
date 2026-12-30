@@ -81,8 +81,7 @@ func taken_over() -> void:
 	super()
 	charge = 1.0
 	runs = 0
-	if is_instance_valid(rock):
-		rock.queue_free()
+	Arena.rid(rock)
 
 # --- How the ram comes ---
 
@@ -748,8 +747,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			rock.position = Vector3(0, -0.36, -0.05)
 			pieces[8].mesh.add_child(rock)
 		"throws":
-			if is_instance_valid(rock):
-				rock.queue_free()
+			Arena.rid(rock)
 			arena.play("quarry", at)
 			chief.boulder(at, Vector3(to.x, ground, to.z), LOB.hurts)
 		_:
@@ -779,8 +777,7 @@ func die() -> void:
 	if parts or rising > 0 or position.y < ground - 1 or ending >= 0:
 		super()
 		return
-	if is_instance_valid(rock):
-		rock.queue_free()
+	Arena.rid(rock)
 	bow_out()
 	drop_bell()
 	bare_heart()

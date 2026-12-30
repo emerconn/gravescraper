@@ -1266,8 +1266,7 @@ func show_shade(at: Vector3, takes: float) -> void:
 	does("shades", at, Vector3.ZERO, takes)
 
 func drop_shade() -> void:
-	if is_instance_valid(shade):
-		shade.queue_free()
+	Arena.rid(shade)
 	shade = null
 
 func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
@@ -1373,8 +1372,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 				rubble.add_child(Arena.mesh_box(Vector3(randf_range(0.16, 0.34), randf_range(0.14, 0.26), randf_range(0.2, 0.5)), Arena.matte((Wreck.rubble_look(arena) * randf_range(0.6, 1.0)).clamp()), Vector3(randfn(0, 0.14), -0.24, -0.15 + randfn(0, 0.14))))
 			pieces[PALM + k].mesh.add_child(rubble)
 		"throws":
-			if is_instance_valid(rubble):
-				rubble.queue_free()
+			Arena.rid(rubble)
 			arena.play("quarry", at, 0.78, 2)
 			var from := (at - way) * Vector3(1, 0, 1)
 			var aside := from.normalized().cross(Vector3.UP)

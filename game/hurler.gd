@@ -673,8 +673,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			arena.play("bull_snort", position + Vector3.UP * 3)
 		"whirls":
 			arena.play("whip_rage", position + Vector3.UP * 2)
-			if is_instance_valid(hook):
-				hook.queue_free()
+			Arena.rid(hook)
 			hook = Hook.new()
 			hook.arena = arena
 			hook.who = self

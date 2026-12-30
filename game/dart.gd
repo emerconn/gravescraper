@@ -332,8 +332,7 @@ func swept(_way: Vector3) -> void:
 	queue_free()
 
 func _exit_tree() -> void:
-	if is_instance_valid(mark):
-		mark.queue_free()
+	Arena.rid(mark)
 
 # --- What the drone looks like ---
 

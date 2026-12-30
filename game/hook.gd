@@ -315,8 +315,7 @@ func arrives() -> void:
 func gone() -> void:
 	mood = ""
 	for part: Variant in [launcher, claw, rope, glint]:
-		if is_instance_valid(part):
-			part.queue_free()
+		Arena.rid(part)
 	launcher = null
 	claw = null
 	rope = null

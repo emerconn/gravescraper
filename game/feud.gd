@@ -436,8 +436,7 @@ func falls() -> void:
 	bye = 0.0
 	if arena.coop:
 		arena.coop.unfriends(e)
-	if is_instance_valid(lamp):
-		lamp.queue_free()
+	Arena.rid(lamp)
 	e.remove_from_group("allies")
 	e.health = 0
 	e.skin.emission_energy_multiplier = 0.0

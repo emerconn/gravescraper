@@ -116,8 +116,7 @@ static func lit(parts: Dictionary, kind: String) -> String:
 # The gun in the player's hands is a new model. Puts the parts on, and lights the lamp.
 func wear() -> void:
 	for old: Node in [lamp, beam, dot]:
-		if is_instance_valid(old):
-			old.queue_free()
+		Arena.rid(old)
 	lamp = null
 	beam = null
 	dot = null

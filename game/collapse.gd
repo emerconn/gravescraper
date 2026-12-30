@@ -1362,5 +1362,4 @@ func _exit_tree() -> void:
 		arena.mason.clear_away(over)
 	for all: Array in posted.values():
 		for e: Variant in all:
-			if is_instance_valid(e):
-				e.queue_free()
+			Arena.rid(e)

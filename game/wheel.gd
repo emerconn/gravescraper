@@ -1174,8 +1174,7 @@ func die() -> void:
 	for s: Array in shapes:
 		s[0].collision_layer = 0
 	for s in stones:
-		if is_instance_valid(s):
-			s.queue_free()
+		Arena.rid(s)
 	goal = open_near(at.lerp(arena.player.position, 0.5))
 	position = goal
 	act = "circles"
@@ -1262,14 +1261,12 @@ func bursts() -> void:
 func _exit_tree() -> void:
 	drop_shade()
 	for s in stones:
-		if is_instance_valid(s):
-			s.queue_free()
+		Arena.rid(s)
 
 # --- What every player sees and feels of the wheel ---
 
 func drop_shade() -> void:
-	if is_instance_valid(shade):
-		shade.queue_free()
+	Arena.rid(shade)
 	shade = null
 
 # Where something is going to come: dark on the floor, and growing.

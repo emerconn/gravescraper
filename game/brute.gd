@@ -853,8 +853,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			puff(at, 2.2)
 			mark_landing(to, much)
 		"lands":
-			if is_instance_valid(landing):
-				landing.queue_free()
+			Arena.rid(landing)
 			chief.ring(at, much)
 			Boss.Wreck.pit(arena, at, 1.6)
 			var off: Vector3 = arena.player.position - at

@@ -127,8 +127,7 @@ func _ready() -> void:
 	was = now
 
 func _exit_tree() -> void:
-	if is_instance_valid(hint):
-		hint.queue_free()
+	Arena.rid(hint)
 	if arena.arrival == self:
 		arena.arrival = null
 
@@ -701,9 +700,7 @@ func turns_eyes(delta: float) -> void:
 	me.camera.rotation.x = lerpf(me.camera.rotation.x, clampf(atan2(off.y, Vector2(off.x, off.z).length()), -0.9 if t > LOOKS_AFTER or stage != "hangs" else -1.25, 0.9), much)
 
 func frees_hands() -> void:
-	for h in me.grabbing:
-		h.queue_free()
-	me.grabbing.clear()
+	Arena.rid_all(me.grabbing)
 
 func lets_go() -> void:
 	frees_hands()

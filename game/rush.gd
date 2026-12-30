@@ -1406,8 +1406,7 @@ func died(e: Node3D) -> void:
 	if not e.final:
 		return
 	e.final = false
-	if is_instance_valid(ember):
-		ember.queue_free()
+	Arena.rid(ember)
 	arena.player.shake = maxf(arena.player.shake, 0.7)
 	if not arena.quiet: # or the player who killed the zombie says how the body came apart
 		e.blow_apart.call_deferred(1.0)

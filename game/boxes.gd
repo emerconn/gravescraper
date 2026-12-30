@@ -324,3 +324,12 @@ static func seeded(by: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = by
 	return rng
+
+# Away with a node that may be gone already.
+static func rid(thing: Variant) -> void:
+	if is_instance_valid(thing):
+		thing.queue_free()
+
+static func rid_all(things: Array) -> void:
+	things.map(rid)
+	things.clear()

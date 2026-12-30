@@ -169,8 +169,7 @@ static func stop_casting(e: Enemy) -> void:
 		e.arena.hush(e.acid_breath)
 	e.casting = -1.0
 	e.pieces[0].mesh.scale = Vector3.ONE
-	if is_instance_valid(e.lump):
-		e.lump.queue_free()
+	Arena.rid(e.lump)
 	e.lump = null
 
 # The spitter leans back while the belly swells, then snaps forwards. Or the spitter reaches into the belly, winds up and throws.
@@ -209,8 +208,7 @@ static func spit(e: Enemy) -> void:
 	orb.arena = e.arena
 	orb.flesh = e.throwing >= 0
 	orb.position = e.lump.global_position if is_instance_valid(e.lump) else e.mouth()
-	if is_instance_valid(e.lump):
-		e.lump.queue_free()
+	Arena.rid(e.lump)
 	orb.aim(e.arena.player.position + Vector3.UP * 1.25, SPIT * (1.35 if orb.flesh else 1.0))
 	e.arena.game.add_child(orb)
 	if e.arena.coop:

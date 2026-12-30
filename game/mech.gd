@@ -594,9 +594,7 @@ func boarding() -> void:
 			me.shake = maxf(me.shake, 0.6)
 			look.eye.show()
 			levers.map(func(l: Node3D) -> void: l.show())
-			for h in me.grabbing: # whatever the hands still held, there are two levers
-				h.queue_free()
-			me.grabbing.clear()
+			Arena.rid_all(me.grabbing) # whatever the hands still held, there are two levers
 			for side: int in [1, -1]:
 				var h := Node3D.new()
 				Armory.shape(h, "fist", side, Vector2(0.018, 0))
@@ -678,9 +676,7 @@ func get_off() -> void:
 	me.girth = 0.0
 	show_inside(false)
 	me.camera.remove_child(cabin)
-	for h in me.grabbing:
-		h.queue_free()
-	me.grabbing.clear()
+	Arena.rid_all(me.grabbing)
 	var shape: CollisionShape3D = me.get_child(0)
 	shape.shape.radius = 0.4
 	shape.shape.height = 1.8
@@ -1683,8 +1679,7 @@ func go_off() -> void:
 	queue_free()
 
 func _exit_tree() -> void:
-	if is_instance_valid(mark):
-		mark.queue_free()
+	Arena.rid(mark)
 	if is_instance_valid(cabin) and not cabin.get_parent():
 		cabin.free()
 

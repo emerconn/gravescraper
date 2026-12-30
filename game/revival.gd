@@ -40,9 +40,7 @@ func _init(body: Node3D, at_base: Variant = null, turned := 0.0) -> void:
 		base = at_base
 		facing = turned
 	whirl = arena.play("spiral", base + Vector3.UP, 0.82)
-	for joint in e.joints:
-		joint.queue_free()
-	e.joints.clear()
+	Arena.rid_all(e.joints)
 	for i in e.pieces.size():
 		if e.pieces[i].has("part"):
 			from[i] = e.pieces[i].part.global_transform
@@ -178,9 +176,7 @@ func scraps(t: float) -> void:
 func clean() -> void:
 	arena.hush(whirl)
 	mark.queue_free()
-	for lump in lumps:
-		lump.queue_free()
-	lumps.clear()
+	Arena.rid_all(lumps)
 
 # Broken off: down all the parts come.
 func drop() -> void:

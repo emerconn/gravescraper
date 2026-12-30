@@ -621,11 +621,9 @@ func covers_eyes() -> void:
 		cover.append(b)
 
 func _exit_tree() -> void: # what hangs before the player's eyes isn't under this node
-	if is_instance_valid(hints):
-		hints.queue_free()
+	Arena.rid(hints)
 	for b: Variant in cover + pelt.mud.map(func(m: Dictionary) -> Node3D: return m.node):
-		if is_instance_valid(b):
-			b.queue_free()
+		Arena.rid(b)
 
 func is_buried() -> bool:
 	under = plots[me].earth > (FREE if under else FILLED)

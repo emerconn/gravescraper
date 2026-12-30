@@ -55,9 +55,7 @@ func _init(at: Node3D) -> void:
 		return
 	id = me.weapon().id
 	me.reloading = 0
-	for h in me.grabbing:
-		h.queue_free()
-	me.grabbing.clear()
+	Arena.rid_all(me.grabbing)
 	for side: int in [1, -1]:
 		var h := Node3D.new()
 		Armory.shape(h, "fist", side, Vector2(0.018, 0))
@@ -114,8 +112,7 @@ func change(part: String, on: bool) -> void:
 
 # The gun as the gun is now, with every part.
 func lay_down() -> void:
-	if is_instance_valid(gun):
-		gun.queue_free()
+	Arena.rid(gun)
 	var g: Dictionary = me.weapon()
 	gun = Guns.model(g.id, g.level, false, g.get("fit", ""))
 	marks.clear()
@@ -391,20 +388,16 @@ func ends() -> void:
 	if job: # the hand lets go of the part, and the part is where the part was going
 		if not job.off and goes_on(me.weapon(), job.part):
 			change(job.part, true)
-		if is_instance_valid(job.node):
-			job.node.queue_free()
+		Arena.rid(job.node)
 		job = {}
 	goes = ""
 	me.grime.wiped = Vector3(-1000, 1, 0) # what the rag has wiped so far stays clean
 	me.holds.end("bench")
 	for thing: Variant in [gun, props, shines]:
-		if is_instance_valid(thing):
-			thing.queue_free()
+		Arena.rid(thing)
 	if is_instance_valid(shop) and shop.rag:
 		shop.rag.position = shop.RAG_LIES
-	for h in me.grabbing:
-		h.queue_free()
-	me.grabbing.clear()
+	Arena.rid_all(me.grabbing)
 	me.loadout.equip(me.slot)
 	arena.play("gun_up")
 

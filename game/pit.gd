@@ -199,8 +199,7 @@ func _ready() -> void:
 		open()
 
 func _exit_tree() -> void:
-	if is_instance_valid(hum):
-		hum.queue_free()
+	Arena.rid(hum)
 
 func mouth() -> Vector3:
 	return position + Vector3.UP * RIM
@@ -384,8 +383,7 @@ func swallow(e: Node3D) -> void:
 	sink(e)
 	e.sliced = true # nothing of the enemy is left to burst
 	arena.slay(e) # also a parasite still coming out of a host, or the parasite would count as alive for ever
-	if is_instance_valid(e):
-		e.queue_free()
+	Arena.rid(e)
 
 # What the player sees of the enemy going down: a copy, because the enemy is dead already.
 func sink(e: Node3D) -> void:

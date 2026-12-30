@@ -229,8 +229,7 @@ func goes_out(key: Vector3i, way := Vector3.ZERO, gone := Callable()) -> void:
 		if light:
 			light.queue_free()
 		for m: Variant in l[2]:
-			if is_instance_valid(m):
-				m.queue_free()
+			Arena.rid(m)
 
 # The lamp comes off the wall, lights the room from below for a moment, and bursts.
 func lamp_falls(light: Light3D, parts: Array, way: Vector3) -> void:

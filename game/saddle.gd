@@ -36,8 +36,7 @@ func goes() -> void:
 	if ride.grip <= 0 and is_instance_valid(ear): # the ear came off, and flies with the player
 		me.arena.toss(ear, ride.going * 0.6 + Vector3.UP * 5 + me.basis.x * randf_range(-2, 2), "plop")
 	for m: Node3D in [ear, other] + strands:
-		if is_instance_valid(m):
-			m.queue_free()
+		Arena.rid(m)
 	ride = null # or ride and saddle keep each other for ever
 
 func head() -> Vector3:
