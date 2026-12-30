@@ -140,7 +140,7 @@ func _ready() -> void:
 	build()
 	for batch: Array in [[clouds, "cloud", DUSTS, Ruins.lump()], [slabs, "shard", ROCKS, null]]:
 		batch[0].multimesh = Ruins.many(batch[2], batch[3])
-		batch[0].material_override = Ruins.look(batch[1])
+		batch[0].material_override = Ruins.look(batch[1], {clock = 1.9}) # all pieces are there, and only `put` moves a piece
 		batch[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch[0].custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
 		add_child(batch[0])
@@ -287,7 +287,7 @@ func go() -> void:
 	for i in DUSTS:
 		puffs.append({off = randf_range(-26, 0), aside = randfn(0, 9), high = absf(randfn(0, 3.2)), size = randf_range(2.0, 5.5), spin = Vector3(randf(), randf(), randf()) * 6, color = Ruins.dust()})
 	for i in ROCKS:
-		rocks.append({s = randf_range(-30, 5), fast = randf_range(18, 34), aside = randfn(0, 8), high = randf() * 3, up = 0.0, size = Vector3(randf_range(0.4, 2.2), randf_range(0.3, 0.9), randf_range(0.4, 1.8)), spin = Vector3(randf(), randf(), randf()) * 6, color = Color("5c5a55").darkened(randf() * 0.5)})
+		rocks.append({s = randf_range(-30, 5), fast = randf_range(18, 34), aside = randfn(0, 8), high = randf() * 3, up = 0.0, size = Vector3(randf_range(0.4, 2.2), randf_range(0.3, 0.9), randf_range(0.4, 1.8)), spin = Vector3(randf(), randf(), randf()) * 6, color = Color("8c8982").darkened(randf() * 0.5)}) # lighter than the front, or nobody sees the stones coming
 	clouds.show()
 	slabs.show()
 	open_grave()
@@ -309,7 +309,6 @@ func open_grave() -> void:
 	shines.light_energy = 7.0
 	shines.omni_range = 17.0
 	add_child(shines)
-	run.ruins.lamps = [shines]
 
 # What stood behind the tower goes with the tower, or at least the top, so that there's a gap where the sun comes up. A few towers each frame, while
 # you're looking the other way.
@@ -435,7 +434,6 @@ func show_step(delta: float) -> void:
 	env.volumetric_fog_emission = Color("3a3a3c")
 	env.ambient_light_energy = 1.25
 	env.ambient_light_color = Color("a8b4bc")
-	light_windows()
 	var all := clouds.multimesh
 	all.visible_instance_count = DUSTS
 	for i in DUSTS:
@@ -477,18 +475,6 @@ func put(all: MultiMesh, i: int, where: Transform3D, color: Color) -> void:
 	all.set_instance_color(i, color)
 	all.set_instance_custom_data(i, Color(0, 0, 0, 0))
 
-func light_windows(below := 0.0) -> void:
-	for batch in [clouds, slabs]:
-		run.ruins.lit_by(batch.material_override)
-		batch.material_override.set_shader_parameter("clock", 1.9)
-		if below: # by the lamp in your grave
-			var lamps := PackedVector4Array()
-			lamps.resize(run.ruins.LAMPS)
-			lamps[0] = Vector4(grave.x, grave.y + 1.0, grave.z - 0.5, below)
-			batch.material_override.set_shader_parameter("lamps", lamps)
-	if not below: # the lamps only light stone, and the street is far off
-		slabs.material_override.set_shader_parameter("air", Vector3(0.45, 0.48, 0.5))
-
 # --- Out ---
 
 # In the player's grave. The whole tower is still on the way.
@@ -528,7 +514,6 @@ func home_at_last() -> void:
 func buries(delta: float) -> void:
 	if since > HUSH:
 		return
-	light_windows(lerpf(3.2, 1.0, since / HUSH))
 	clouds.show()
 	slabs.show()
 	for set: Array in [[clouds.multimesh, puffs], [slabs.multimesh, rocks]]:

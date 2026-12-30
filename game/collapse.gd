@@ -176,7 +176,7 @@ func start(from: Node3D = null) -> void:
 	arena.hud.announce("RUN\nWhere light comes up, jump in", true)
 	arena.play("crown_break", arena.player.position + Vector3.UP * 12 + way_down * 7)
 	arena.player.shake = maxf(arena.player.shake, 1.4)
-	ruins.new_floor(arena.level.position.y, [])
+	ruins.new_floor(arena.level.position.y)
 	fell = arena.player.position.y
 	if arena.player.position.y > arena.level.position.y + 4: # the player was up there already, when a friend rang the bell: that floor gives way first
 		arena.player.position = arena.by_stairs(0, 3.0) + Vector3.UP * (arena.level.position.y + 4.6)
@@ -646,9 +646,6 @@ func glows(root: Node3D, w: Dictionary, n: int) -> void:
 	glow.light_specular = 0.2
 	glow.omni_range = 8.0
 	root.add_child(glow)
-	root.set_meta("glows", root.get_meta("glows", []) + [glow])
-	if root == arena.level:
-		ruins.lamps.append(glow)
 	if w.kind == "out": # the night out there
 		glow.position = w.at + Vector3(0, 2.0, 1.0)
 		glow.light_color = Color("bcd6ff")
@@ -984,7 +981,7 @@ func arrive() -> void:
 	posted.erase(n)
 	ask(n - 2)
 	arena.play("above_gives", arena.player.position + Vector3.UP * 6, randf_range(0.83, 1.1))
-	ruins.new_floor(Arena.floor_y(n), site.root.get_meta("guides", []) + site.root.get_meta("glows", []))
+	ruins.new_floor(Arena.floor_y(n))
 	ruins.ring(arena.player.position * Vector3(1, 0, 1) + Vector3.UP * Arena.floor_y(n), 24, 4.0) # what comes through with you, along the floor: you want to see where to go
 	havoc.new_floor()
 	if arena.wave == 1 and wayout:

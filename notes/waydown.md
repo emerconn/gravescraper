@@ -51,7 +51,7 @@ In the console: `ring 5` starts the way down from floor 5, and never earns the p
 - **One number, `front`** (`come_on` in `collapse.gd`), in floors. `front` keeps `BEHIND` the player when the player plays alone, faster when the player is good, and goes by the clock with friends.
 - **A longer way across a floor gives more time** (`ahead`, `USUAL`, `LONGER`): some ways are 3 cells and some are 17, and with the same time for all a good run ends in the dust only because of the layout.
 - **In the dust** (`drown`, `DROWNS`): once the collapse has gone over the player, the player has a moment to get out.
-- **Dust and rubble** (`shard`, `cloud`, `grit` in `ruins.gd`) are copies moved by shaders, so a cell that goes costs next to nothing. The shaders work out the light on the copies (`lit_by`), because the engine lights one set of copies with only a few lamps.
+- **Dust and rubble** (`shard`, `cloud`, `grit` in `ruins.gd`) are copies moved by shaders, so a cell that goes costs next to nothing. The engine lights the copies like everything else, with shadows (since 2026-12-30; before that the shaders worked out the six nearest lamps). With 3,858 copies in sight the chip needs 4.2 ms, with the old light 4.0, and without any rubble 4.4, because the dust hides the floor behind.
 - **A slab that falls ahead of the player** (`threaten` in `collapse.gd`) trickles first.
 
 ## What goes wrong in front of the player

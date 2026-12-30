@@ -2,20 +2,20 @@ extends Node3D
 # What falls while the tower comes down (collapse.gd, wayout.gd), and the dust that comes with the rubble. All rubble is copies that a shader
 # moves, so a cell of a floor going costs next to nothing: slabs and lumps that fall and lie there (`shard`), a wall of dust made of
 # lumps of blocks, black at the bottom, that rolls after the player (`cloud`), and what the cloud throws ahead (`grit`).
-# One set of copies can only be lit by a few lamps, so the shaders work out alone what the lamps near the player, the moon and the air
-# do to the copies (`lit_by`). A shaft of light stands in everything that leads down (`shaft`).
+# Lamps, moon and air light the rubble like everything else. A shaft of light stands in everything that leads down (`shaft`).
 
 const Arena := preload("res://game/arena.gd")
 const SHARDS := 2400
 const CLOUDS := 360
 const GRITS := 1100
-const LAMPS := 6 # that light the copies, the nearest to the player
-const LIGHT := """
+const MOVED := """
+shader_type spatial;
+#include "res://game/light.gdshaderinc"
+#include "res://game/around.gdshaderinc"
+render_mode world_vertex_coords, specular_disabled;
 uniform float clock = 0.0;
-uniform vec4 lamps[6]; // where, and how bright
-uniform vec3 moon = vec3(0.3, 0.8, 0.5);
-uniform vec3 moonlight = vec3(0.0);
-uniform vec3 air = vec3(0.4);
+varying vec3 at; // where in the world, and which way the side looks, for the light from all sides
+varying vec3 faces;
 float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 mat3 turned(vec3 way, float a) {
 	float s = sin(a), c = cos(a), o = 1.0 - c;
@@ -23,23 +23,8 @@ mat3 turned(vec3 way, float a) {
 		vec3(o * way.x * way.y - way.z * s, o * way.y * way.y + c, o * way.y * way.z + way.x * s),
 		vec3(o * way.z * way.x + way.y * s, o * way.y * way.z - way.x * s, o * way.z * way.z + c));
 }
-vec3 light_on(vec3 at, vec3 n) {
-	vec3 sum = air * (0.62 + 0.38 * n.y) + moonlight * max(dot(n, moon), 0.0);
-	for (int i = 0; i < 6; i++) {
-		vec3 to = lamps[i].xyz - at;
-		float far = length(to), much = max(1.0 - far / 9.5, 0.0);
-		sum += vec3(1.0, 0.4, 0.15) * lamps[i].w * much * much * max(dot(n, to / max(far, 0.01)) * 0.75 + 0.25, 0.0);
-	}
-	return sum * 1.7;
-}
 """
-const SHARD := """
-shader_type spatial;
-#include "res://game/light.gdshaderinc"
-render_mode world_vertex_coords, unshaded, shadows_disabled;
-""" + LIGHT + """
-varying vec3 light;
-varying vec3 at;
+const SHARD := MOVED + """
 void vertex() { // the shard falls, turning, and lies there
 	float s = clock - INSTANCE_CUSTOM.x, seed = INSTANCE_CUSTOM.y * 6.28;
 	vec3 axis = normalize(vec3(sin(seed * 3.0), cos(seed * 5.0) * 0.6, cos(seed * 2.0)) + 0.01);
@@ -48,19 +33,15 @@ void vertex() { // the shard falls, turning, and lies there
 	mat3 turn = turned(axis, high * 0.34);
 	VERTEX = middle + turn * (VERTEX - middle) * step(0.0, s) + vec3(0.0, high, 0.0);
 	at = VERTEX;
-	light = light_on(at, turn * normalize(NORMAL));
+	NORMAL = faces = turn * normalize(NORMAL);
 }
 void fragment() {
 	float grain = rnd(floor(at / 0.12));
-	ALBEDO = COLOR.rgb * light * (0.75 + 0.5 * mix(grain, 0.5, clamp(length(fwidth(at)) * 5.0, 0.0, 1.0)));
-	ALBEDO = to_light(ALBEDO);
+	ALBEDO = to_light(min(COLOR.rgb * 1.5 * (0.75 + 0.5 * mix(grain, 0.5, clamp(length(fwidth(at)) * 5.0, 0.0, 1.0))), 1.0));
+	IRRADIANCE = from_all_sides(at, faces);
 }
 """
-const CLOUD := """
-shader_type spatial;
-#include "res://game/light.gdshaderinc"
-render_mode world_vertex_coords, unshaded, shadows_disabled;
-""" + LIGHT + """
+const CLOUD := MOVED + """
 void vertex() { // the cloud wells up, rolls over and over on the way to the player, and falls in
 	float s = clock - INSTANCE_CUSTOM.x, seed = INSTANCE_CUSTOM.y;
 	vec3 rolls = vec3(INSTANCE_CUSTOM.z, 0.0, INSTANCE_CUSTOM.w), middle = MODEL_MATRIX[3].xyz, off = VERTEX - middle;
@@ -69,18 +50,18 @@ void vertex() { // the cloud wells up, rolls over and over on the way to the pla
 	big *= 1.0 + 0.1 * sin(s * 5.0 + seed * 20.0);
 	off = turn * off * big;
 	VERTEX = middle + off + rolls * (1.0 - exp(-max(s, 0.0) * 1.25)) + vec3(0.0, 0.35 * s, 0.0);
-	vec3 n = turn * normalize(NORMAL);
+	at = VERTEX;
+	NORMAL = faces = turn * normalize(NORMAL);
 	float up = clamp(0.5 + off.y / max(length(MODEL_MATRIX[1].xyz) * big, 0.01), 0.0, 1.0); // black where the cloud touches the ground
-	COLOR.rgb *= light_on(VERTEX, n) * mix(0.4, 1.15, up);
+	COLOR.rgb *= mix(0.55, 1.6, up);
 }
-void fragment() { ALBEDO = COLOR.rgb; ALBEDO = to_light(ALBEDO); }
+void fragment() {
+	ALBEDO = to_light(min(COLOR.rgb, 1.0));
+	IRRADIANCE = from_all_sides(at, faces);
+}
 """
-const GRIT := """
-shader_type spatial;
-#include "res://game/light.gdshaderinc"
-render_mode world_vertex_coords, unshaded, shadows_disabled;
+const GRIT := MOVED + """
 uniform float ground = 0.0;
-""" + LIGHT + """
 void vertex() { // the grit is thrown, bounces off the floor once at most, and is gone
 	float s = clock - INSTANCE_CUSTOM.x, seed = INSTANCE_CUSTOM.y;
 	vec3 middle = MODEL_MATRIX[3].xyz, off = VERTEX - middle;
@@ -89,10 +70,13 @@ void vertex() { // the grit is thrown, bounces off the floor once at most, and i
 	middle += vec3(INSTANCE_CUSTOM.z, 0.0, INSTANCE_CUSTOM.w) * (1.0 - exp(-max(s, 0.0) * 1.9));
 	middle.y += (1.0 + 4.5 * seed) * s - 6.5 * s * s;
 	middle.y = max(middle.y, ground + 0.06);
-	VERTEX = middle + turn * off * here;
-	COLOR.rgb *= light_on(VERTEX, turn * normalize(NORMAL));
+	VERTEX = at = middle + turn * off * here;
+	NORMAL = faces = turn * normalize(NORMAL);
 }
-void fragment() { ALBEDO = COLOR.rgb; ALBEDO = to_light(ALBEDO); }
+void fragment() {
+	ALBEDO = to_light(min(COLOR.rgb * 1.4, 1.0));
+	IRRADIANCE = from_all_sides(at, faces);
+}
 """
 const SHAFT := """
 shader_type spatial;
@@ -143,7 +127,6 @@ var clock := 1.0
 var next_shard := 0
 var next_cloud := 0
 var next_grit := 0
-var lamps: Array = [] # of the floor you're on
 var shafts: Array[ShaderMaterial] = []
 
 static func look(which: String, values := {}) -> ShaderMaterial:
@@ -270,10 +253,9 @@ func ring(at: Vector3, many_of: int, far: float, size := 0.22) -> void:
 		grit(at + way * randf_range(0.1, 0.5) + Vector3.UP * 0.1, way * far * randf_range(0.4, 1.2), size * randf_range(0.4, 1.2))
 
 # A new floor: what lies on the last one is out of sight, and there's only so much.
-func new_floor(y: float, lights: Array) -> void:
+func new_floor(y: float) -> void:
 	next_shard = 0
 	shards.multimesh.visible_instance_count = 0
-	lamps = lights
 	grits.material_override.set_shader_parameter("ground", y)
 
 # Light that comes up out of a hole. at: the middle of the hole, on the floor, and how far down and up the light goes.
@@ -288,26 +270,9 @@ func shaft(on: Node3D, at: Vector3, size: Vector2, down: float, up: float, much 
 		shafts.pop_front()
 	return beam
 
-func lit_by(material: ShaderMaterial) -> void:
-	material.set_shader_parameter("clock", clock)
-	material.set_shader_parameter("lamps", near_you)
-	material.set_shader_parameter("moon", arena.moonlight.global_basis.z)
-	var c: Color = arena.moonlight.light_color * arena.moonlight.light_energy * (1.0 - 0.8 * arena.cover)
-	material.set_shader_parameter("moonlight", Vector3(c.r, c.g, c.b))
-	c = arena.air.ambient_light_color * arena.air.ambient_light_energy
-	material.set_shader_parameter("air", Vector3(c.r, c.g, c.b))
-
-var near_you := PackedVector4Array()
-
 func _process(delta: float) -> void:
 	clock += delta
-	if Engine.get_process_frames() % 8 == 0 or not near_you:
-		var here: Vector3 = arena.player.position
-		var all := lamps.filter(func(l: Variant) -> bool: return is_instance_valid(l) and l.is_inside_tree()).map(func(l: OmniLight3D) -> Vector4: return Vector4(l.global_position.x, l.global_position.y, l.global_position.z, l.light_energy * 0.5))
-		all.sort_custom(func(a: Vector4, b: Vector4) -> bool: return here.distance_squared_to(Vector3(a.x, a.y, a.z)) < here.distance_squared_to(Vector3(b.x, b.y, b.z)))
-		all.resize(LAMPS)
-		near_you = PackedVector4Array(all.map(func(l: Variant) -> Vector4: return l if l is Vector4 else Vector4.ZERO))
 	for swarm in [shards, clouds, grits]:
-		lit_by(swarm.material_override)
+		swarm.material_override.set_shader_parameter("clock", clock)
 	for m in shafts:
 		m.set_shader_parameter("clock", clock)
