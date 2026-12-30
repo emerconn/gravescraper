@@ -73,7 +73,10 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 
 ## Loading
 
-- **The first start of a new app takes half a minute,** a later start 2.5 seconds, because shaders are prepared once. Godot's own way to prepare shaders while building needs Apple's tools, so not in Docker.
+- **The first start of a new app takes half a minute,** a later start 2.5 seconds, because shaders are prepared once.
+- **The Windows app of a release has finished shaders inside** (`scripts/shaders/plugin.gd`, 2026-12-29): the app that starts in the check leaves the shaders behind (`test/windows.ps1`), and the release puts the shaders into `res://.godot/shader_cache`, where the engine looks second. The names come from the engine's version and the text of the shader, not from the chip. Without the files, or after a change, the app prepares the missing shaders as before. On GitHub's Windows (4 cores, no chip) the game was loaded 57 seconds after the first start instead of 70, as fast as after a later start. The app is 11 MB bigger, 8 MB of that in the download.
+- **Not on Linux and Mac:** Linux gained 6 of 83 seconds, and would need one more machine in every check. A Mac gained nothing until the scripts start (57 seconds both ways): the files hold only Metal's text, and Apple's own translation takes the time. GitHub's Macs crash while drawing the game.
+- **Godot's own shader baker** needs a real renderer while building, so not `--headless`, and never finds the shaders that are texts in our scripts.
 - **What keeps loading short:** letters are made before the letters are drawn (`make_letters`), zombies and sounds are made on other threads, and the first floor is dressed before anyone sees the floor.
 
 ## Files

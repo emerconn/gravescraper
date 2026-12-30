@@ -70,6 +70,7 @@ jobs:
           asked=$(gh pr list --state merged --head release-please--branches--main --limit 1 --json headRefOid --jq '.[].headRefOid')
           git fetch -q --depth=1 origin "$asked"
           if git diff --quiet "$asked" HEAD; then commits="$commits $asked"; fi # and the runs of the pull request count as well, if no other work came in between
+          echo "COMMITS=$commits" >> "$GITHUB_ENV"
           while true; do
             runs=$(for c in $commits; do gh run list --workflow check.yml --commit "$c" --json status,conclusion,displayTitle --jq '.[] | select(.displayTitle | startswith("Only ") | not) | if .status == "completed" then .conclusion else "running" end'; done) # "Only edge, 1 x" is no full check
             case "$runs" in
@@ -80,8 +81,19 @@ jobs:
           done
       - name: Get Godot
         uses: ./.github/actions/godot
+      - name: Get the shaders that the Windows app prepared in the check of this code
+        continue-on-error: true # without the shaders only the first start on Windows takes longer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for c in ${COMMITS:-$(git rev-parse HEAD)}; do
+            for run in $(gh run list --workflow check.yml --commit "$c" --status success --json databaseId --jq '.[].databaseId'); do
+              if gh run download "$run" --name "Shaders for Windows" --dir build/shaders; then exit 0; fi
+            done
+          done
+          echo "::warning::No finished shaders, so the first start on Windows takes longer"
       - name: Build the game and upload
         env:
           STORE: ${{ inputs.store || 'all' }}
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: RELEASE=1 GODOT=~/godot scripts/upload.sh "$STORE"
+        run: SHADERS=build/shaders RELEASE=1 GODOT=~/godot scripts/upload.sh "$STORE"

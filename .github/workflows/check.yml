@@ -110,6 +110,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with: {name: Windows screen, path: screen.png, retention-days: 7}
+      - name: Keep the shaders for the release
+        uses: actions/upload-artifact@v7.0.2
+        with: {name: Shaders for Windows, path: shaders, retention-days: 30}
 
   players:
     name: "Friends: apps with a player inside"
