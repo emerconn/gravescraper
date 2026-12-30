@@ -8,3 +8,5 @@ store/steam/
 node_modules/
 .wrangler/
 *.uid
+# Finder on a Mac writes this file into every folder
+.DS_Store
