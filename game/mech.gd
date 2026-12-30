@@ -593,6 +593,9 @@ func boarding(_delta: float) -> void:
 			me.shake = maxf(me.shake, 0.6)
 			look.eye.show()
 			levers.map(func(l: Node3D) -> void: l.show())
+			for h in me.grabbing: # whatever the hands still held, there are two levers
+				h.queue_free()
+			me.grabbing.clear()
 			for side: int in [1, -1]:
 				var h := Node3D.new()
 				Armory.shape(h, "fist", side, Vector2(0.018, 0))

@@ -25,6 +25,7 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 
 - **Who moves the player** (`drive`): `drive` runs instead of `_physics_process` in `player.gd`, and `show_at` draws the coffin for the frames in between.
 - **`hands_full` is true the whole time**, so no gun, shop, pocket or attachment does anything.
+- **There are two levers, so two hands**: `boarding` frees whatever the hands still held, or a third hand stops `show_at` with an error in every frame.
 - **What would hurt the player** goes to `hit` (the coffin's hull), a parasite `splat`s on the glass, a KABOOM is `rocked`, and nobody knocks the player over.
 - **Fuel** (`LASTS`) only burns while there's an enemy to fight.
 - **What the levers do** stays on the display as long as the player is inside (`paint_levers` in `hud.gd`; the user).
