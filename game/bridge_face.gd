@@ -28,6 +28,7 @@ var todo: Array[Callable] = [] # what is still to be built
 var upper := Node3D.new() # the front from the floor of the bridge up,
 var lower := Node3D.new() # and what is under the bridge: at the end both fall apart
 var piles := [{}, {}] # of both: kind: [[where, size, colour], ...]
+var next_glass := 0.0
 var coats := [] # the smooth wall before the front, in pieces: [box as in `far`, when the piece goes]
 var far := [] # boxes for the city's shader: [where in the upright city, size, which part, what]
 var stub := [] # the torn end of the stump, as `stump` gives the boxes
@@ -683,6 +684,9 @@ func bursts(t: float) -> void:
 		painted.set_instance_transform(c[2], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 		if t < c[1] + 0.2:
 			var middle: Vector3 = c[0].get_center()
+			if t >= next_glass:
+				next_glass = t + 0.36
+				look.arena.play("facade_glass", look.home + look.bridge.across * middle.x + Vector3.UP * middle.y, randf_range(0.72, 1.1))
 			look.lump(0, look.home + look.bridge.across * middle.x + Vector3.UP * middle.y + look.bridge.out * (middle.z - 1), some(1.2, 3), -look.bridge.out * some(2, 9), t)
 
 func moves(high: Transform3D, low: Transform3D) -> void:

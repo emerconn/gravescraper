@@ -20,6 +20,10 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	office_slam = 18.0, tower_fault = 19.0, frame_bend = 21.0, facade_glass = 36.0, office_rush = 16.0,
+	office_mass = 19.0, office_wave = 24.0, office_stamp = 15.0, office_hit = 12.0, pipe_tap = 12.0,
+	pipe_jet = 5.0, pipe_flash = 15.0, office_fire = 12.0, office_lock = 17.0, office_drop = 19.0,
+	tower_below = 21.0,
 	worm_bore = 13.0, worm_maw = 12.0, tooth_crack = 10.0, worm_entry = 23.0, worm_dive = 16.0,
 	worm_gulp = 11.0, worm_flank = 10.0, worm_plate = 10.0, worm_rears = 24.0, worm_split = 24.0,
 	arm_wind = 18.0, palm_stone = 17.0, finger_drag = 16.0, wall_tug = 19.0,
@@ -197,6 +201,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	office_slam = 10.0, under_footings = 4.0, tower_fault = 5.0, frame_bend = 5.0, facade_glass = -3.0,
+	office_rush = 6.0, office_mass = 2.0, office_wave = 5.0, office_stamp = 1.0, office_hit = 1.0,
+	pipe_tap = 3.0, pipe_jet = -4.0, pipe_flash = 4.0, office_fire = -3.0, office_lock = 6.0,
+	office_drop = 8.0, tower_below = 7.0,
 	worm_bore = 6.0, worm_maw = 6.0, tooth_crack = 1.0, worm_entry = 8.0, worm_dive = 6.0,
 	worm_gulp = 2.0, worm_flank = 3.0, worm_plate = 2.0, worm_rears = 7.0, worm_split = 12.0,
 	whole_gulp = 8.0, inside_pulse = 6.0, throat_teeth = -8.0, throat_fist = 4.0, cut_free = 8.0,
@@ -474,6 +482,9 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	office_slam = 1, tower_fault = 2, frame_bend = 2, facade_glass = 2, office_mass = 1,
+	office_wave = 2, office_stamp = 2, office_hit = 2, pipe_jet = 3, pipe_flash = 2,
+	office_fire = 1, office_lock = 2, office_drop = 1, tower_below = 1,
 	worm_bore = 1, worm_maw = 1, tooth_crack = 2, worm_gulp = 2, worm_flank = 2,
 	worm_plate = 2, worm_split = 1, whole_gulp = 1, inside_pulse = 1, throat_teeth = 1,
 	throat_fist = 2, cut_free = 1, tunnel_slime = 1, slime_grip = 2,
@@ -1072,6 +1083,7 @@ static func recipes() -> Dictionary:
 	Foley.storm_mast(r)
 	Foley.climbing_arm(r)
 	Foley.burrowing(r)
+	Foley.office_fall(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

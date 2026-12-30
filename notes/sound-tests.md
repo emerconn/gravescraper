@@ -42,6 +42,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
 - `--fight=cliff_hand` checks the downswing, slap, retreat and two pulls before the throw.
 - `--fight=worm_pass,worm_meal,worm_spills,room_worm` checks the moving mouth, swallowing and escape, death, the end of both loops and a tunnel slide.
+- `--fight=bridge_hit,bridge_fight` checks windows and impact, the crowd inside, a leaking pipe, the tear and the delayed street blow.
 - `--fight=mast,mast_off` records the Climber on floor 10, including a strike, a cancelled warning and shooting the mast off.
 - `--fight=zip_fire,zip_wait` checks an early tap, the missed window, a second glint and the shot through to the upward pull.
 - `--fight=iron_tip,iron_drop,iron_escape` checks the last loose bolt after the street impact and the separate door kick and release on escape.

@@ -79,3 +79,5 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 - **What lay on the bridge falls along** (`let_fall` in `breaks.gd`): the dead, arrows, and ammo, which has no layer and once hung in the air.
 - **Only the stump stays** in the city for the rest of the run, also for a friend who joins later (`was_here`), and for a player who fell with the bridge. When the player leaves the floor before the bridge tears off, the tower stands again until the player is back.
 - **What the bridge costs** (2026-12-29): 0.06 ms of script a step during the fall, up to 0.17 ms in the fight, without the enemies.
+
+- The crowd and pipe loops belong to the offices and stop on the tear. Street debris hits at 5.5 seconds. Waiting for `ends` made the crash two seconds late.

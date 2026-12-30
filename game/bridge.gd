@@ -181,6 +181,8 @@ func _physics_process(delta: float) -> void:
 		tears()
 	if torn >= 0:
 		torn += delta
+		if torn >= 5.5 and torn - delta < 5.5:
+			arena.play("tower_below", arena.player.camera.global_position + out * 6 + Vector3.DOWN * 5)
 		if clears and is_down():
 			clears = false
 			arena.floor_cleared()
@@ -220,9 +222,8 @@ func slams() -> void:
 	look.slams()
 	var me: CharacterBody3D = arena.player
 	var ground: float = global_position.y
-	arena.play("slab_slam", me.camera.global_position + out * 6, 0.42, 8)
-	arena.play("floor_rips", me.camera.global_position + out * 5, 0.6, 7)
-	arena.play("rumble", null, 0.55, 6)
+	arena.play("office_slam", me.camera.global_position + out * 6)
+	arena.play("under_footings")
 	me.rattle(2.2)
 	me.neck.speed += Vector3(-2.6, randf_range(-0.8, 0.8), 1.4) * arena.hud.movement.value
 	if me.edge.hangs() and me.edge.off.dot(out) > 0.9 and absf((me.edge.eyes - middle()).dot(across)) < Look.WIDE / 2: # right where the tower comes down: the slam throws the player back up onto the floor
@@ -300,7 +301,7 @@ func plays(delta: float) -> void:
 		s[FLEE] = clampf(flees / FLEES, 0.001, 0.98)
 		var left := ceili(FLEES - flees)
 		if left != ceili(FLEES - before) and left > 0:
-			arena.play("groan_steel" if left % 2 else "above_gives", deep_in(6.0), 0.6 + 0.05 * left, 5)
+			arena.play("office_lock", deep_in(6.0), 0.74 + 0.08 * left, 4 - left)
 			arena.player.rattle(1.0)
 		if flees >= FLEES:
 			tears()
@@ -320,12 +321,14 @@ func hears() -> void:
 	var into := t - SLAMS - 0.8
 	if into < 0:
 		return
+	var wave := minf(into / EVERY, 4)
+	var swell := smoothstep(RUSHES + 1, RUSHES - 1, fmod(into, EVERY))
+	arena.sounds.engine(self, "office_mass", 0.81 + 0.04 * wave + 0.09 * swell, -5 + wave + 6 * swell, deep_in(LONG * 0.84, 0, 1.5))
 	if fmod(into, EVERY) < 1.0 / 60:
-		arena.play("many_throats", deep_in(LONG * 0.6), 0.75, 7)
-		arena.play("rush_front", deep_in(LONG * 0.5), 0.9, 3)
+		arena.play("office_wave", deep_in(LONG * 0.6), 0.9 + 0.05 * wave, wave)
 		arena.player.rattle(0.6)
 	elif fmod(into, 2.9) < 1.0 / 60:
-		arena.play("many_boots" if randf() < 0.6 else "many_elbows", deep_in(randf_range(8, 20)), randf_range(0.65, 0.85), 3)
+		arena.play("office_stamp", deep_in(randf_range(8, 20)), randf_range(0.77, 1.16), wave)
 
 func pipes() -> int:
 	return goal.shares.slice(PIPE, PIPE + PIPES).filter(func(v: float) -> bool: return v >= 1).size()
@@ -398,7 +401,7 @@ func keeps_out(_delta: float) -> void:
 		me.velocity -= out * 7 + Vector3.DOWN * 1.5
 		me.edge.yours()
 		me.hurt(12, deep_in(LONG, 0, 1.2))
-		arena.play("many_elbows", me.position + out + Vector3.UP, randf_range(0.8, 1.1), 3)
+		arena.play("office_stamp", me.position + out + Vector3.UP, randf_range(0.8, 1.1), 3)
 
 # --- The pipes ---
 
@@ -410,7 +413,7 @@ func shot(what: Object, at: Vector3, damage: float) -> void:
 # A shot into the mass: blood, and one body goes down.
 func bleeds(at: Vector3, dir: Vector3) -> void:
 	arena.spray(at, (-dir + Vector3.UP * 0.5).normalized(), 1.7)
-	arena.play("chunk", at, randf_range(0.85, 1.1), -4)
+	arena.play("office_hit", at, randf_range(0.85, 1.1))
 	var p := seen(at)
 	look.throng.blast(p + Vector3.BACK * randf_range(0, 2), 0.7)
 
@@ -440,7 +443,7 @@ func bursts(k: int) -> void:
 	if not arena.quiet:
 		arena.blast(at, 4.2, 260, true, "")
 	arena.hud.announce("GAS PIPE %d OF %d" % [pipes(), PIPES] if pipes() < PIPES else "RUN! THE BRIDGE IS COMING DOWN", true)
-	arena.play("floor_rips", at, 0.8, 4)
+	arena.play("pipe_flash", at)
 	arena.player.rattle(1.4)
 
 # --- The end ---
@@ -452,7 +455,7 @@ func gives() -> void:
 	flees = goal.shares[FLEE] * FLEES # more than 0 on a friend's machine
 	goal.shares[FLEE] = maxf(goal.shares[FLEE], 0.001)
 	look.gives()
-	arena.play("crown_break", deep_in(5.0), 0.6, 7)
+	arena.play("frame_bend", deep_in(5.0), 0.69, 4)
 	arena.player.rattle(1.6)
 	if goal.shares[HOLD] >= 1:
 		arena.hud.announce("THE BRIDGE GIVES UNDER THE WEIGHT\nget off the bridge", true)
@@ -483,8 +486,11 @@ func tears() -> void:
 		if coffin is Arena.Player.Kit.Mech and coffin.mood == "open" and is_on_bridge(coffin.position):
 			coffin.over.goes(rim(coffin.position), Vector3.DOWN * 2)
 	look.tears()
-	arena.play("floor_rips", middle(), 0.5, 7)
-	arena.play("slab_slam", middle() + out * 4, 0.5, 7)
+	arena.hush(get_node_or_null("motor_office_mass"))
+	arena.hush(get_node_or_null("motor_office_fire"))
+	for pipe: Dictionary in look.pipes:
+		arena.hush(pipe.node.get_node_or_null("motor_pipe_jet"))
+	arena.play("office_drop", middle())
 	arena.player.rattle(2.0)
 	var me: CharacterBody3D = arena.player
 	if is_on_bridge(me.position) and me.edge.how == "":

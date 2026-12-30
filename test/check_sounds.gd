@@ -1090,6 +1090,30 @@ func encounter(a, which: String) -> bool:
 				assert("worm_split_worm" in a.heard)
 			await frames(95)
 			assert(not w.body or not w.body.get_node_or_null("motor_worm_bore") and not w.body.get_node_or_null("motor_worm_maw"))
+		"bridge_hit", "bridge_fight":
+			seed(71)
+			a.hud.console.run("bridge")
+			var span = a.goal.bridge
+			await frames(744)
+			assert("office_slam" in a.heard and "facade_glass" in a.heard and "office_mass" in a.heard, str(a.heard.keys()))
+			if which == "bridge_fight":
+				p.position = span.deep_in(5, 0, 0.3)
+				await frames(180)
+				span.strain(0, 0.25, span.look.pipe_at(0))
+				await frames(80)
+				span.strain(0, 0.53, span.look.pipe_at(0))
+				await frames(95)
+				span.strain(0, 0.25, span.look.pipe_at(0))
+				await frames(84)
+				assert("pipe_jet" in a.heard and "pipe_flash" in a.heard)
+				p.position = span.middle() - span.out * 5 + Vector3.UP * 0.15
+				a.hud.console.run("bridge")
+				await frames(843)
+				assert("office_drop" in a.heard and "tower_below" in a.heard, str(a.heard.keys()))
+				assert(a.heard.tower_below - a.heard.office_drop > 4700)
+				assert(not span.get_node_or_null("motor_office_mass"))
+			else:
+				await frames(94)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

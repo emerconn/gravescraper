@@ -459,6 +459,8 @@ func step(delta: float, before: float) -> void:
 		face.bursts(t)
 	if t < bridge.SLAMS:
 		cracks(before)
+	if bridge.is_open():
+		arena.sounds.engine(bridge, "office_fire", 1.0, 0, bridge.deep_in(24, 2, 1))
 	if t > bridge.SLAMS:
 		var wild := 1.0 if bridge.flees >= 0 else 0.0
 		lamp.rotation = Vector3(0.19 + sin(clock * 1.9) * (0.13 + 0.25 * wild), 0, sin(clock * 1.5 + 1) * (0.1 + 0.2 * wild))
@@ -466,6 +468,8 @@ func step(delta: float, before: float) -> void:
 		for k in pipes.size():
 			var p := pipes[k]
 			var share: float = bridge.goal.shares[bridge.PIPE + k]
+			if bridge.is_open() and share < 1:
+				arena.sounds.engine(p.node, "pipe_jet", 0.79 + 0.46 * share, -8 + 14 * share, pipe_at(k))
 			p.jig = maxf(p.jig - delta * 3, 0)
 			if share >= 1 and p.flame.visible:
 				bursts(k)
@@ -546,21 +550,21 @@ func cracks(before: float) -> void:
 	var near: Vector3 = me.camera.global_position + (home - me.position).normalized() * 9
 	var passes := func(at: float) -> bool: return before < at and t >= at
 	if passes.call(0.02):
-		arena.play("crown_break", near, 0.6, 5)
+		arena.play("tower_fault", near, 0.89)
 		me.rattle(0.9)
 		heeds(1.6)
 	for k in Topple.JETS.size():
 		if passes.call(Topple.JETS[k]):
-			arena.play(["groan_steel", "front_tear", "groan_steel", "above_gives"][k], near, [0.6, 0.7, 0.5, 0.6][k], 4)
+			arena.play("frame_bend" if k % 2 == 0 else "tower_fault", near, 1.21 - k * 0.12, k - 2)
 			me.rattle(0.5 + 0.1 * k)
 	if passes.call(bridge.BREAKS):
-		arena.play("crown_break", near, 0.72, 7)
+		arena.play("tower_fault", near, 0.66, 4)
 		me.rattle(1.3)
 		heeds(4.0)
 	if passes.call(bridge.SLAMS - 2.6):
-		arena.play("groan_steel", near, 0.42, 7)
+		arena.play("frame_bend", near, 0.52, 3)
 	if passes.call(bridge.SLAMS - 1.2):
-		arena.play("backdraft", near, 0.6, 6)
+		arena.play("office_rush", near)
 	if t > bridge.BREAKS:
 		me.rattle(0.25 + 0.9 * fell())
 
@@ -578,10 +582,11 @@ func sparks(k: int, at: Vector3) -> void:
 		var b = arena.burst(at, Color("ffc060"), 30, 0.045)
 		b.shine = 3.0
 		b.fastest = 10.0)
-	arena.play("ding", at, 0.75 + 0.4 * bridge.goal.shares[bridge.PIPE + k], 2)
+	arena.play("pipe_tap", at, 0.8 + 0.4 * bridge.goal.shares[bridge.PIPE + k])
 
 func bursts(k: int) -> void:
 	var p := pipes[k]
+	arena.hush(p.node.get_node_or_null("motor_pipe_jet"))
 	p.hit.collision_layer = 0
 	p.flame.hide()
 	var at := pipe_at(k)
@@ -622,6 +627,4 @@ func ends() -> void:
 	face.hide()
 	bridge.place.hide()
 	throng.hide()
-	arena.play("rumble", null, 0.5, 6)
-	arena.play("slab_slam", arena.player.camera.global_position + bridge.out * 6 + Vector3.DOWN * 5, 0.4, 6)
 	arena.player.rattle(1.5)
