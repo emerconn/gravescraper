@@ -28,7 +28,7 @@ A floor breathes: a few strays, a quiet with the lamps going out, a tide from th
 - **`tide`**: all enemies from the dark side, `FAST` seconds apart, the furthest first, so that the whole tide is on the player at once.
 - **`lull`**: `LULL` seconds, with one or two more enemies.
 - **How many tides** (`begin`): two below floor 4, three below floor 10, four above, and more when very many enemies are to come. Each tide is bigger than the tide before (`GAINS`).
-- **Lies from floor 4** (`plan`, `breath_of`): a breath lasts 2 to 5 seconds, and once a floor nothing follows (`feint`): the lamps come back, a zombie breathes out right behind the player, and seconds later all the lamps go at once.
+- **Lies from floor 4** (`plan`, `breath_of`): a breath lasts 2 to 5 seconds, and once a floor nothing follows (`feint`): the lamps come back, a zombie breathes out right behind the player, and seconds later all the lamps go at once. `LIES` is longer than the lamps stutter on the way back, or the lamps go out again before the light was steady, and nobody notices the lie.
 - **Alike tides from floor 6** (`flavour`, `who`): all runners, all crawlers, or a brute with company.
 - **Two sides from floor 10** (`pick_side`): the last tide may come from two sides.
 - **`stream`**: on a floor with a goal only a few enemies at a time (`stream()`), and `surge` brings a tide for something the player did, which fills the few up and doesn't come on top.
