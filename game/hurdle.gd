@@ -291,7 +291,10 @@ func pose() -> void:
 	var there: bool = u < leaves + 0.62 * (1 - leaves) and me.limbs.too_far(grip()) < 0.16
 	if there and not gripped:
 		gripped = true
-		arena.play("rail")
+		if wide == 0.0:
+			arena.play("rail")
+		else: # wood and stone: borrowed, until there is a separate sound
+			arena.play("hand_creep", null, 1.2)
 		if not fist:
 			me.limbs.hold_on(grip, "fist")
 	elif gripped and not there and u > over and me.limbs.place.is_valid():
