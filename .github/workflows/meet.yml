@@ -37,7 +37,7 @@ jobs:
       - name: Ask over the internet
         if: github.ref == 'refs/heads/main'
         env:
-          MEET: wss://gravescraper.emerconn.com
+          MEET: wss://gravescraper-meet.emerconn7.workers.dev # not gravescraper.emerconn.com yet: the domain's bot protection asks GitHub's machines to prove that a human is there (403)
         run: |
           sleep 10 # a new version needs some seconds to be everywhere, and now and then half a minute (2026-12-29)
           node test.mjs || { sleep 40; node test.mjs; }
