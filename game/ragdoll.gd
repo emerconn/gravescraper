@@ -197,8 +197,8 @@ static func head_for(e: Enemy, points: Array) -> void:
 		e.toss_time += from.distance_to(at) / FLUNG
 		from = at
 
-# One dead body in three never quite comes to rest: the pieces tremble by a hair on ten joints, and each body wakes the bodies beside. Nobody sees that, but all lamps around drew all shadows anew
-# in every frame, for as long as the dead lay there (#58). So the shadow of such a body follows only on the beat (shade.gd). Whatever throws the body gives the body a shadow as before.
+# Some of the dead come to rest late or never, above all in a heap: the pieces tremble by a hair on ten joints, and each body wakes the bodies beside. Nobody sees that, but all lamps around drew all
+# shadows anew in every frame, for as long as the dead lay there (#58). So the shadow of such a body follows only on the beat (shade.gd). Whatever throws the body gives the body a shadow as before.
 static func lies_calm(e: Enemy) -> void:
 	var lies: bool = e.held <= 0 and e.toss_time <= 0 and not e.goals and e.parts[0].linear_velocity.length() < 0.5
 	if lies and not e.twins and e.parts.any(func(b: RigidBody3D) -> bool: return not b.sleeping and not b.freeze):
