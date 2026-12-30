@@ -27,6 +27,11 @@ window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor]
+
+; or every export compiles all scripts once more, only to turn the one tiny scene into a binary file
+export/convert_text_resources_to_binary=false
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
