@@ -38,7 +38,15 @@ func whole() -> void:
 	check(least > 0, "the player's hands stay on the rope")
 	check(jumps < 0.95, "and the player never jumps from one place to another (%.2f m in a step)" % jumps)
 	check(a.wave == 0, "the first floor waits")
-	await until(a, s.OFF + 1.4)
+	var turned := [0.0, p.rotation.y, p.rotation.y] # in all, at the start, and a step ago
+	while s.t < s.SIDE + 0.2:
+		await physics_frame
+		turned[0] += absf(angle_difference(turned[2], p.rotation.y))
+		turned[2] = p.rotation.y
+	var short := absf(angle_difference(turned[1], turned[2]))
+	var door: Vector3 = (s.now * Vector3(1.2, 0.4, 0) - p.camera.global_position) * s.FLAT
+	check(turned[0] < short + 0.1, "from the rope to the open door the player turns the short way (%d degrees, the short way is %d)" % [rad_to_deg(turned[0]), rad_to_deg(short)])
+	check((-p.basis.z).angle_to(door) < 0.2, "and looks at the open door (%d degrees off)" % rad_to_deg((-p.basis.z).angle_to(door)))
 	check(s.stage == "waits" and p.is_on_floor() and a.is_roof(p.position) and p.position.distance_to(s.spot) < 2.5, "after a while the player lets go without a key, and stands on the roof (%s from %s)" % [p.position, s.spot])
 	await until(a, s.SIDE + 0.2)
 	var hull: MeshInstance3D = s.look.get_child(0)

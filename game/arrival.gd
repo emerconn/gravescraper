@@ -674,7 +674,8 @@ func dangle(feet: Array[Dictionary], delta: float) -> void:
 		f.yaw = me.limbs.facing - one * 0.12
 
 # On the rope and on the roof the player's eyes go where there's most to see, as long as the player doesn't move the mouse. The mouse always wins, and in the grave only the
-# mouse moves the view.
+# mouse moves the view. Before the roof and on the roof the eyes have one direction, out over the edge, where the helicopter will stand: when the eyes followed the helicopter,
+# which hung right over the player's head, the player turned by 392 degrees (the user: "a real player would turn left if that meant less degrees").
 func turns_eyes(delta: float) -> void:
 	idle = idle + delta if me.turned.length() < 0.002 else 0.0
 	if carries():
@@ -684,7 +685,7 @@ func turns_eyes(delta: float) -> void:
 	var to: Vector3
 	var fast := 1.3
 	if stage == "waits":
-		to = now * Vector3(1.2, 0.4, 0)
+		to = beside() * FLAT + Vector3.UP * (now * Vector3(1.2, 0.4, 0)).y
 		fast = 3.0
 	elif order.size() > 1 and t > LIFTS + 1.6 and t < LOOKS_AFTER: # after the friends, and after the zombie on the leg: the player's own leg or a friend's
 		to = clinger.ankle(1.0) + Vector3.UP * (0.4 if slowest == order[mine()] else 1.1) if slowest >= 0 else hold((mine() + 1) % order.size(), 1.0) + Vector3.DOWN * 0.6
@@ -693,8 +694,6 @@ func turns_eyes(delta: float) -> void:
 		to = eyes + Vector3(0, 1.0, 9)
 	elif t < ROOF - 5.0: # past the walls, with the street far below
 		to = eyes + (speed * Vector3(1, 0, 1)).normalized() * 20 + Vector3.DOWN * 6
-	elif t < ROOF - 1.0: # the tower
-		to = Vector3(middle.x, spot.y - 6, middle.z)
 	else:
 		to = spot + out * 6 + Vector3.UP * 1.5
 	if idle < 1.2:
