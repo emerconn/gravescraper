@@ -222,6 +222,22 @@ static func shown(piece: PackedInt32Array, ink: PackedInt32Array, painted: Packe
 			skin.set_pixel(x, row, Color(c.r, c.g, c.b, 0.55 if lead else 0.16))
 			form.set_pixel(x, row, Color(0.5 + lean.x, 0.5 + lean.y, 1.0 if lead else 0.3, 0.35 if lead else 0.0))
 			floor_.fill_rect(Rect2i(64 + (x - WIDE / 2) * 2, row * 2, 2, 2), c if not lead else Color.BLACK)
-	for one: Image in [skin, form, floor_]:
+	for one: Image in [skin, form]:
 		one.generate_mipmaps()
-	return [skin, form, floor_]
+	return [skin, form, blurred(floor_)]
+
+# The light on the floor. The moon behind clouds is no point, so the colours run into each other and the lead is gone, the more the further the light goes: the top of the
+# window lands furthest from the wall. A sharp picture on the floor looked like a cartoon (the user, 2026-12-30).
+static func blurred(sharp: Image) -> Image:
+	const STRIPS := 16
+	var out := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
+	for k in STRIPS:
+		var soft := sharp.duplicate() as Image
+		var size := int(lerpf(11, 30, float(k) / (STRIPS - 1)))
+		soft.generate_mipmaps()
+		soft.resize(size, size, Image.INTERPOLATE_TRILINEAR)
+		soft.resize(128, 128, Image.INTERPOLATE_CUBIC)
+		var high := 128 / STRIPS
+		out.blit_rect(soft, Rect2i(0, k * high, 128, high), Vector2i(0, k * high))
+	out.generate_mipmaps()
+	return out

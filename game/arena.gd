@@ -639,7 +639,7 @@ func shade(lamp: Variant) -> void:
 	var window: bool = small and lamp is SpotLight3D # the dearest, because each point asks for the picture
 	lamp.shadow_caster_mask &= ~Flock.ALOFT
 	lamp.distance_fade_enabled = true
-	lamp.distance_fade_begin = 13.0 if window else 20.0 if small else 45.0
+	lamp.distance_fade_begin = 20.0 if small and not window else 45.0 # colours on the floor of a church went out 13 m from the player, in plain view (the user, 2026-12-30)
 	lamp.distance_fade_shadow = 7.0 if window else 4.0 if small else 11.0 # thirty small lights with shadows took half of the chip's time in the cleared club, and nobody saw the shadows that far off (#58)
 	lamp.distance_fade_length = 2.0 if small and not window else 5.0
 	var shadows: int = lines.Settings.now.shadows
