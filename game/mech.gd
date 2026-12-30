@@ -595,11 +595,7 @@ func boarding() -> void:
 			look.eye.show()
 			levers.map(func(l: Node3D) -> void: l.show())
 			Arena.rid_all(me.grabbing) # whatever the hands still held, there are two levers
-			for side: int in [1, -1]:
-				var h := Node3D.new()
-				Armory.shape(h, "fist", side, Vector2(0.018, 0))
-				me.camera.add_child(h)
-				me.grabbing.append(h)
+			Armory.fists(me, Vector3.ZERO)
 		light_up(clampf((t - BOARD.starts) / 0.4, 0, 1) if fmod(t, 0.09) > 0.035 or t > BOARD.opens else 0.15)
 	if once(BOARD.opens):
 		arena.play("shutters")

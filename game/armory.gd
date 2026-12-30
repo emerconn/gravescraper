@@ -485,6 +485,15 @@ static func butt(id: String) -> Vector3:
 			end = Vector3(0, part[2].y, part[2].z + part[1].z / 2)
 	return end
 
+# Two fists before the player's eyes, for whatever takes both hands. The right one first.
+static func fists(me: CharacterBody3D, at := Vector3(0.3, -0.8, -0.3)) -> void:
+	for side: int in [1, -1]:
+		var h := Node3D.new()
+		shape(h, "fist", side, Vector2(0.018, 0))
+		h.position = at * Vector3(side, 1, 1)
+		me.camera.add_child(h)
+		me.grabbing.append(h)
+
 # Where a part is along the part's track: [moved by, turned by].
 static func along(track: Array, t: float) -> Array:
 	for i in range(1, track.size()):

@@ -56,12 +56,7 @@ func _init(at: Node3D) -> void:
 	id = me.weapon().id
 	me.reloading = 0
 	Arena.rid_all(me.grabbing)
-	for side: int in [1, -1]:
-		var h := Node3D.new()
-		Armory.shape(h, "fist", side, Vector2(0.018, 0))
-		h.position = Vector3(side * 0.3, -0.7, -0.35)
-		me.camera.add_child(h)
-		me.grabbing.append(h)
+	Armory.fists(me, Vector3(0.3, -0.7, -0.35))
 	props = Node3D.new()
 	shop.add_child(props)
 	lay_down()

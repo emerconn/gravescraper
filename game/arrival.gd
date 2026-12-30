@@ -156,12 +156,7 @@ func joins() -> bool:
 	me.fall.lids = 0.0 # the player blinks, because down in the menu the light is another
 	eyes = lies.origin
 	me.position = eyes - Vector3.UP * me.EYES
-	for side: int in [1, -1]:
-		var h := Node3D.new()
-		Armory.shape(h, "fist", side, Vector2(0.018, 0))
-		h.position = Vector3(side * 0.3, -0.8, -0.3)
-		me.camera.add_child(h)
-		me.grabbing.append(h)
+	Armory.fists(me)
 	Arena.show_in_the_dark(me.camera)
 	return true
 
