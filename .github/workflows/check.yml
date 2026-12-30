@@ -161,7 +161,7 @@ jobs:
           wsl -d linux chmod +x ./build/friends/Gravescraper.x86_64
       - name: Play together
         env:
-          WINDOW: ${{ github.event_name == 'pull_request' && 'guest 1' || '' }} # before a release the Windows guest has a window and the real clipboard, which takes two minutes more without a graphics chip
+          WINDOW: ${{ github.event_name == 'pull_request' && matrix.host == 'Windows' && 'guest 1' || '' }} # before a release one Windows guest has a window and the real clipboard, which takes two minutes more without a graphics chip. Not beside the Linux host, who stood still for minutes on slow machines (2026-12-30)
         run: node test/friends.mjs play ${{ matrix.host }} Windows Linux
 
   result:
