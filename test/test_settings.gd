@@ -394,9 +394,10 @@ func other_apps() -> void:
 		await process_frame
 		await process_frame
 		var rests := Engine.max_fps
-		var stands := paused
+		var stands := paused and not Settings.bright
 		looks(true)
 		await process_frame
+		check(Settings.bright, "the screen stays on while the player is in the game")
 		check(plays == limit and rests == Settings.IDLE and stands and Engine.max_fps == limit, "limit %d: %d frames while the game waits behind another app, and the player's own limit is back in the next frame (%d)" % [limit, rests, Engine.max_fps])
 	a.hud.settings.change("limit", 0)
 	looks(false)
@@ -413,7 +414,16 @@ func other_apps() -> void:
 	a.coop.net.here[2] = 1
 	a.coop.net.quiet[2] = 0.0
 	check(not a.hud.settings.waits(), "but not once a friend is there who fights on")
+	var friend = a.Coop.Mate.new(2)
+	a.coop.mates[2] = friend
+	friend.away = true
+	a.hud.settings.rests()
+	check(a.hud.settings.waits() and Settings.bright, "a friend in the menu lets the game wait, but the screen stays on for friends")
+	a.coop.mates.erase(2)
+	friend.free()
 	a.coop.net.here.erase(2)
+	a.hud.settings.rests()
+	check(not Settings.bright, "and may go dark once no friend is here")
 	a.coop.end()
 	a.free()
 	a = await new_game()

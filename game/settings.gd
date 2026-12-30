@@ -55,6 +55,7 @@ const OLD := "Godot/app_userdata/Gravescraper/settings.cfg" # where versions up 
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
 static var now := {} # every setting right now
+static var bright := true # the screen stays on although nobody touches the mouse, as project.godot says
 
 var arena: Node3D
 var sliders := {} # of each setting on a scale, for the walls of the grave
@@ -185,13 +186,17 @@ func choices(what: String) -> Array:
 func waits() -> bool:
 	return arena.hud.elsewhere and arena.loaded and (not arena.coop or arena.coop.alone())
 
-# In every frame of a real game: fewer frames while the game waits. The player's own limit is back in the first frame after the player has come back.
+# In every frame of a real game: fewer frames while the game waits, and without friends the screen may go dark as usual. The player's own limit is back in the first frame after the player has come back.
 func rests() -> void:
 	var most: int = now.limit
 	if waits():
 		most = mini(most, IDLE) if most else IDLE
 	if Engine.max_fps != most:
 		Engine.max_fps = most
+	var stays: bool = not waits() or arena.coop != null and not arena.coop.net.others().is_empty()
+	if bright != stays: # only then, because some systems never say whether the screen stays on
+		bright = stays
+		DisplayServer.screen_set_keep_on(stays)
 
 func start_values(of: Array) -> void:
 	for what: String in of:
