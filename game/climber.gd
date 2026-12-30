@@ -644,7 +644,6 @@ func slap(before: float) -> void:
 	hold_body(lean_for(deep_of(goal)), aside_of(goal) * 0.35)
 	if now(before, 0.15):
 		show_shade(goal, follows - 0.15)
-		arena.play("shade", hands[k_now].at)
 	if is_instance_valid(shade):
 		shade.position = Vector3(goal.x, ground + 0.04, goal.z)
 	var lands: float = follows + SLAP.falls
@@ -664,7 +663,7 @@ func slap(before: float) -> void:
 			from = h.at
 			trunk_speed += -out() * 7 + Vector3.DOWN * 5
 			head_speed += -out() * 6 + Vector3.DOWN * 4
-			arena.play("shade", h.at, 1.3, 3)
+			arena.play_for_all("arm_wind", h.at)
 		var was := h.at
 		var s := pow(u, 2.3)
 		h.at = arc(from, from.lerp(goal, 0.4) + Vector3.UP * 2.4 - out() * 1.8, goal + Vector3.UP * 0.42, s)
@@ -688,6 +687,8 @@ func slap(before: float) -> void:
 	var claws := smoothstep(0.25, 0.5, lain / lies) # the fingers dig in,
 	var drags := smoothstep(0.55, 1.0, lain / lies) # and the hand goes back over the stone
 	move_hand(k_now, goal + Vector3.UP * (0.4 + 0.12 * claws) + out() * 1.3 * drags, -out(), Vector3.DOWN, lerpf(-0.2, 0.42, claws), 85)
+	if now(before, lands + lies * 0.55):
+		arena.play_for_all("finger_drag", hands[k_now].at, 1.1 / lies)
 	if drags > 0 and drags < 1 and randf() < 0.35:
 		grit(hands[k_now].at - out() * 1.2, out())
 	if t > lands + lies:
@@ -809,6 +810,10 @@ func toss_lumps(before: float) -> void:
 	var wall := spot(-0.4, side * 6.2, 1.2)
 	var h := hands[k_now]
 	hold_body(0.25, side * 0.8)
+	if now(before, 0.26):
+		arena.play_for_all("wall_tug", wall)
+	if now(before, TOSS.tears - 0.18):
+		arena.play_for_all("wall_tug", wall, 0.79, 2)
 	if t < TOSS.tears: # the fist shuts, and the whole body pulls, twice, until the stone gives
 		var pull := pow(maxf(sin((t - 0.26) / (TOSS.tears - 0.26) * TAU), 0), 0.6) if t > 0.26 else 0.0
 		move_hand(k_now, wall + (Vector3.UP * 0.35 + out() * 0.55) * pull, -out(), Vector3.DOWN, 0.2 + 0.7 * smoothstep(0.1, 0.26, t), 120)
@@ -1401,7 +1406,7 @@ func deed(what: String, at: Vector3, way: Vector3, much: float) -> void:
 		"slaps":
 			drop_shade()
 			chief.quake(at, 2.0)
-			arena.play("squash", at, 0.81)
+			arena.play("palm_stone", at)
 			Wreck.dust(arena, at + Vector3.UP * 0.1, 2.2)
 			Wreck.cracks(arena, at + Vector3.UP * 0.01, 4.0, 13)
 			if much > 0:

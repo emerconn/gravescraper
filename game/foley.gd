@@ -3461,3 +3461,9 @@ static func storm_mast(r: Dictionary) -> void:
 	r.mast_kink = take("grind", mix([steel(0, 1.12, 692), sweep(0.01, 0.32, 1.31, 2851, 349), ring(0, 0.48, 0.94, 411)]), 0.39)
 	r.mast_lost = take("tear_free", mix([blow(0, 0.36, 1.71, 2800, 59), steel(0.021, 1.2, 421), ticks(0.014, 0.31, 1.04, 1730, 13),
 		ring(0.058, 0.81, 0.97, 644), sweep(0, 0.51, 1.07, 3210, 216)]), 0.55)
+
+static func climbing_arm(r: Dictionary) -> void:
+	r.arm_wind = take("swing", mix([sweep(0, 0.32, 1.61, 325, 3720, 0.79), sweep(0.039, 0.27, 1.17, 174, 651, 0.66), ticks(0.14, 0.16, 0.64, 1130, 8)]), 0.42)
+	r.palm_stone = take("palm", mix([blow(0, 0.42, 1.66, 5730, 64), blow(0.035, 0.33, 1.38, 1140, 49), ticks(0.019, 0.28, 1.06, 2907, 13), sweep(0.03, 0.34, 0.88, 1940, 316)]), 0.58)
+	r.finger_drag = take("debris", mix([sweep(0, 0.47, 1.1, 1990, 374), ticks(0, 0.43, 1.15, 1441, 18, 1), ticks(0.086, 0.36, 0.96, 2840, 15), blow(0, 0.23, 0.74, 1280, 74)]), 0.42)
+	r.wall_tug = take("spall", mix([blow(0, 0.18, 1.32, 1870, 97), ticks(0, 0.17, 1.16, 2699, 9), sweep(0, 0.21, 1.51, 242, 1018, 0.67)]), 0.42)

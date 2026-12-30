@@ -30,6 +30,7 @@ The user, 2026-12-30: "doesnt look realistic, at all". Before, the hand hovered 
 
 - **The order is always the same**: the body winds up, the body moves, the arm comes after, the wrist last, and then the weight lands and body and head feel the hit (`goes_along`, `trunk_speed`, `head_speed`).
 - **A blow goes along a curve** (`arc`) and is set directly, faster and faster (`pow`): a spring would be fastest in the middle. `h.speed` is kept, so the spring goes on from there.
+- The hand whistles on the downswing, strikes once and drags across stone for the last 45% of the rest. The two wall tugs sound before the stone comes out.
 - **On the floor** the hand jumps once, the fingers spread, claw, and the hand drags back over the stone (`grit`).
 - **The throw** (`TOSS`): two pulls at the wall, the stone comes loose with a jerk, low and far out, up behind the shoulder, over the head. The rocks leave the hand on the way (`lets_go`) and the arm swings through. Pieces of a broken rock fly on the way the rock flew (`Boulder` in `boss.gd`).
 - **When a blow lands never changes** (`follows`, `falls`, `lets_go`): the player reads the shadow and the arm. `whips` only says how much of that time is the blow.

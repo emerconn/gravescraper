@@ -1037,6 +1037,23 @@ func encounter(a, which: String) -> bool:
 				assert("mast_kink" in a.heard and "mast_lost" in a.heard)
 			assert(not mast.hum and not mast.warning)
 			await frames(110)
+		"cliff_hand":
+			var giant = put.call("climber", 0, 7)
+			giant.hide_below()
+			giant.begin("hangs")
+			giant.rest = INF
+			giant.here_for = -INF
+			p.position = giant.spot(5, 0, 0.02)
+			await frames(30)
+			giant.begin("slap")
+			await frames(165)
+			assert("arm_wind" in a.heard and "palm_stone" in a.heard and "finger_drag" in a.heard, str(a.heard.keys()))
+			assert(a.heard.arm_wind < a.heard.palm_stone and a.heard.palm_stone < a.heard.finger_drag)
+			giant.begin("toss")
+			await frames(24)
+			var first: int = a.heard.get("wall_tug", -1)
+			await frames(172)
+			assert(first >= 0 and a.heard.wall_tug > first)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

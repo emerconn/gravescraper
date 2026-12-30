@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	arm_wind = 18.0, palm_stone = 17.0, finger_drag = 16.0, wall_tug = 19.0,
 	mast_load = 23.0, mast_coil = 25.0, mast_spit = 16.0, ground_charge = 12.0, mast_strike = 26.0,
 	floor_arc = 12.0, short_out = 19.0, mast_ping = 17.0, mast_kink = 18.0, mast_lost = 18.0,
 	zip_bite = 24.0,
@@ -194,6 +195,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	arm_wind = 6.0, palm_stone = 8.0, finger_drag = 4.0, wall_tug = 5.0,
 	mast_load = 6.0, mast_coil = 3.0, mast_spit = -3.0, ground_charge = 6.0, mast_strike = 9.0,
 	floor_arc = 5.0, nerve_arc = 4.0, short_out = 3.0, mast_ping = 0.0, mast_kink = 5.0,
 	mast_lost = 8.0,
@@ -1059,6 +1061,7 @@ static func recipes() -> Dictionary:
 	Foley.four_tons(r)
 	Foley.zipline(r)
 	Foley.storm_mast(r)
+	Foley.climbing_arm(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
