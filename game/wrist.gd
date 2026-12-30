@@ -5,7 +5,6 @@ extends RefCounted
 # the player's hand open, a little at a time, which the friend feels, and the player sees the friend fall. The friend will ask about that for years. The friend who hangs
 # says where the hand is, and yours goes there.
 
-const Arena := preload("res://game/arena.gd")
 const FAR := 1.9 # metres from the player to where the friend went over
 const OPENS := 1.0 # seconds the player has to keep F down until the player's hand opens: nobody does that in a panic, but everybody hammers F
 const WARNS := 0.3 # and from when on the friend feels the hand open

@@ -5,7 +5,6 @@ extends Node3D
 # Every machine has a separate pile, and every player can take the pile once.
 
 const Arena := preload("res://game/arena.gd")
-const Gore := preload("res://game/gore.gd")
 const Bodies := preload("res://game/bodies.gd")
 const Giants := preload("res://game/giants.gd")
 const HARNESS := [Vector3(0.75, 0.62, 0.5), Vector3i(18, 15, 12)] # a shell of belts around the soldier's chest

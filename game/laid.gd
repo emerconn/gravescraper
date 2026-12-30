@@ -4,7 +4,6 @@ extends RefCounted
 # much in the pictures as anybody likes: large shapes first, then chips, then dirt. A block is 3 cm, a cell of the map 64 blocks, and the pictures
 # repeat, so whatever's in here has to fit into the pictures a whole number of times (wrap).
 
-const BLOCK := 0.03125 # metres
 const FLOORS := 1024 # blocks to a floor's picture, 32 m
 const WALLS := 512 # and to a wall's
 const THINGS := 256 # and to what single things are made of

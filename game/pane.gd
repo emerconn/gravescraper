@@ -9,7 +9,6 @@ const Gore := preload("res://game/gore.gd")
 const CELL := 0.005 # metres
 const W := 260
 const H := 122
-const TALL := Vector2(-0.3, 0.305) # how far down and up the window goes
 enum {BLOOD, SLIME, CRACK, WATER} # what each of the four bytes of a cell is
 const RUNS_OFF := 90 # and how much water loses. A drop is gone after three seconds, and in the middle after one, because the player has to see every enemy in time
 const DRIES := 7 # how much of 255 blood loses each time the blood's row comes round, about once a second. Fresh blood loses more, and in the middle twice as much,

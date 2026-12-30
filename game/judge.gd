@@ -20,7 +20,6 @@ var left := LASTS # seconds the pillar still burns, for the display
 var next := 0.0
 var marked := Vector3.INF
 var lamp := OmniLight3D.new()
-var burnt := 0
 
 # A pillar one metre wide at the middle: the pillar's light, and rings that race down the pillar.
 static func pillar() -> Node3D:
@@ -122,7 +121,6 @@ func burn() -> void:
 		arena.player.smith.light(e, 4.0, hurts / 3)
 		e.hurt(hurts)
 		if dead and is_instance_valid(e) and e.health <= 0 and not e.boss:
-			burnt += 1
 			arena.later.append([e.get_instance_id(), "blow_apart", [0.5]])
 	arena.rest.scorched(position, WIDE)
 	arena.smash(arena.cell_of(position), velocity.normalized() + Vector3.UP * 0.5)

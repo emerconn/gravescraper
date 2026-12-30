@@ -8,7 +8,6 @@ extends CanvasLayer
 const Console := preload("res://game/console.gd")
 const Shop := preload("res://game/shop.gd")
 const Guns := preload("res://game/guns.gd")
-const Floors := preload("res://game/floors.gd")
 const Letters := preload("res://game/letters.gd")
 const Version := preload("res://game/version.gd")
 const Eyes := preload("res://game/eyes.gd")

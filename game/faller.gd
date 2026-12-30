@@ -14,12 +14,10 @@ var place_ := "" # what the enemy holds
 var after := 1.0 # seconds until the enemy has found out where the player is
 var bites := 0.0
 var weaves := randf() * TAU
-var hunts: CharacterBody3D # the player at this machine
 
 func _init(of: RefCounted, who: CharacterBody3D, from: Vector3, by: Vector3) -> void:
 	super(of, who, 0)
 	fall = arena.freefall
-	hunts = me
 	faces = true
 	at = from
 	fast = by

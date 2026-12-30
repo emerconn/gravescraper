@@ -62,7 +62,6 @@ var corner := Vector2.INF
 var looked := 0 # steps until the next look
 var solids: Array[Rect2] = [] # floors that the chains hang beside, once the chains are clear of the floors
 var ring := Vector3.ZERO # the hook
-var ring_was := Vector3.ZERO
 var turn := 0.0 # how the arm has turned the hook
 var turn_was := 0.0
 
@@ -197,7 +196,6 @@ func moves(by: Vector3) -> void:
 		for i in all.size():
 			all[i] += by
 	ring += by
-	ring_was += by
 	ground += by.y
 	for p: Vector2i in posts:
 		posts[p] += by.y

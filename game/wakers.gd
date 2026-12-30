@@ -2,7 +2,6 @@ extends Node3D
 # The dead who wake up between the graves when all bells of the lobby ring (lobby.gd): first a fist out of the earth, then the arms, the head and the chest, and
 # all of the dead claw at the players. Nobody gets hurt, because the climb has begun. The zombies are only bodies that this script moves, as over the player's grave.
 
-const Arena := preload("res://game/arena.gd")
 const Plot := preload("res://game/plot.gd")
 const KINDS := ["walker", "runner", "host", "walker", "spitter", "runner", "walker", "host", "walker", "runner"]
 const DEEP := Plot.DEEP

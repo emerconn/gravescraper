@@ -15,7 +15,6 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Hauler := preload("res://game/hauler.gd")
 const BruteHaul := preload("res://game/brute_haul.gd")
-const Memory := preload("res://game/memory.gd")
 const Facade := preload("res://game/facade.gd")
 const Wounds := preload("res://game/wounds.gd")
 const FLAT := Vector3(1, 0, 1)

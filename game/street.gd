@@ -6,7 +6,6 @@ extends Node3D
 # are still wrecks, but silent. A zombie that hangs on a ledge instead, or climbs back up, belongs to debt.gd.
 # Two draw calls: everything solid is boxes in one multimesh, and light on the ground in another. The street is part of the city (city.gd).
 
-const Arena := preload("res://game/arena.gd")
 const Kaboom := preload("res://game/kaboom.gd")
 const ROADS := [41.0, 57.0] # metres from the middle of the tower: between the two numbers is a street (STREETS in city.gd)
 const ROW := 13.0 # from one row of parked cars to the next

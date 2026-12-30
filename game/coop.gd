@@ -51,7 +51,6 @@ const COME_BACK := 30.0 # seconds a player in the menu has to come and help, whe
 const LIMP := 1
 const FROZEN := 2
 const CRAWLS := 4
-const SMALL := 8
 const FRENZY := 16
 const RAGE := 32
 const RISING := 64

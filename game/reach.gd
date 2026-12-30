@@ -17,7 +17,6 @@ extends RefCounted
 # (`moves`, `tips`): with both eyes on the enemies who come, the player knows from the movement what is against the hand.
 
 const Arena := preload("res://game/arena.gd")
-const Armory := preload("res://game/armory.gd")
 const Guns := preload("res://game/guns.gd")
 const Kit := preload("res://game/kit.gd")
 const Bodies := preload("res://game/bodies.gd")

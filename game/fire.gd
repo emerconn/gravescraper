@@ -103,9 +103,6 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hide()
 
-static func has(id: String) -> bool:
-	return id in ALL
-
 # A fire for something else that shoots, at the end of the barrel.
 static func at_end(barrel: Node3D, id: String, at: Vector3, big: float) -> MultiMeshInstance3D:
 	var f = new()

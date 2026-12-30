@@ -8,7 +8,6 @@ extends RigidBody3D
 # Every machine has a separate copy of the warhead. The player who touched the warhead last tells the friends where the warhead goes, and the player who sets the warhead off says so.
 
 const Arena := preload("res://game/arena.gd")
-const Gore := preload("res://game/gore.gd")
 const Giants := preload("res://game/giants.gd")
 const Dart := preload("res://game/dart.gd")
 const SIZE := Vector3(0.62, 1.32, 0.62)

@@ -196,7 +196,6 @@ func step() -> void:
 	if steps % 30 == 1: # the player may still choose another
 		next = Rect2(Floors.area(arena.tower_seed, mast.number + 1).grow(-1))
 		next = Rect2(next.position * Arena.CELL, next.size * Arena.CELL)
-	links.ring_was = links.ring
 	links.ring = hook
 	links.turn_was = angle_was
 	links.turn = angle

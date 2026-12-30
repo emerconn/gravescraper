@@ -14,7 +14,6 @@ const EVERY := [1.5, 2.6] # seconds between two
 const FAR := 17.0 # metres off, at most
 const PULLS := 8.0 # m/s² down there
 const TOP := 13.0 # and no faster than this
-const TALL := 3.9 # of a wall
 
 var run: Node3D
 var arena: Node3D

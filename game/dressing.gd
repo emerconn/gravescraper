@@ -5,7 +5,6 @@ extends RefCounted
 const Arena := preload("res://game/arena.gd")
 const Stained := preload("res://game/stained.gd")
 const H := 4.0 # walls
-const LOW := 1.2 # crates
 
 var grates: Array[Vector3] = [] # glowing grates, which are more than decoration (vents.gd)
 var boxes := [] # what has been added: [where, size, material] of each, for Arena.batch
@@ -471,7 +470,7 @@ func wall_neon(at: Vector3, sides: Array) -> void:
 				add(flat(0.06, H - 0.6, 0.05, turned), face + Vector3.UP * H / 2 + aside(0.8, turned), lit("2ae8ff", 2.6))
 	faces(at, sides, each)
 
-# --- Crates: 2 m wide, LOW high ---
+# --- Crates: 2 m wide, 1.2 m high ---
 
 func crate_coffin(at: Vector3) -> void:
 	add(Vector3(2, 0.5, 2), at + Vector3.UP * 0.25, paint("4d5049"))

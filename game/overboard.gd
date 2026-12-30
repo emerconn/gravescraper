@@ -68,7 +68,6 @@ var wall: Facade
 var walled := false # beside the crane's floor there is no wall
 var front := 1.5 # metres from the start to the wall that flies past
 var wind: Node
-var rasp: Node
 var beeps := 0.0
 var loose: Array[Dictionary] = [] # what flies around in the cabin
 var glow: OmniLight3D

@@ -14,7 +14,6 @@ extends RefCounted
 # What's alive only takes the player's hand after holding a breath ("holds"), which the player can see and hear. Get out in time and the box snaps shut
 # behind the player, and the creature sleeps less deeply from then on. Three goes are brave. After the fourth the creature comes out (reach.gd).
 
-const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
 const Kit := preload("res://game/kit.gd")
 const BITES_FROM := 4 # the floor where you may have met a parasite

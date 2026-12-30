@@ -620,9 +620,6 @@ func step(delta: float) -> void:
 func is_near() -> bool:
 	return close and landed.is_finite() and landed.distance_to(arena.player.global_position) < NEAR
 
-func is_on() -> bool:
-	return way != Vector3.ZERO and (level > 0 or t < 0)
-
 # What city.gd has worked out for a night without the bolt, and what's left of that. shown: 0 in the player's grave.
 func shine(env: Environment, moon: DirectionalLight3D, shown: float, burning: bool) -> void:
 	var now := level * shown

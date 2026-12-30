@@ -128,7 +128,6 @@ var room_for := [false, false, false] # the floor goes on to the heap's left and
 var cranes := 0.0 # how far what stands up is turned towards you
 var guards := 0.0 # seconds the heap still holds the arms up as a guard
 var struck_you := false # in this run
-var drums := 0.0
 var gone_by := 0.0 # how fast the heap really goes
 var gone_from := Vector3.ZERO
 var last_spot := Vector3.ZERO

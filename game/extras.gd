@@ -4,7 +4,6 @@ extends RefCounted
 # too. The gunsmith by the stairs sells the parts for the weapon in the player's hands (shop.gd), and bench.gd puts the parts on. Parts stay on through Pack-a-Punch.
 
 const Arena := preload("res://game/arena.gd")
-const Guns := preload("res://game/guns.gd")
 const Fits := preload("res://game/fits.gd")
 const Armory := preload("res://game/armory.gd")
 const Sets := preload("res://game/sets.gd")

@@ -30,7 +30,6 @@ const GROUPS := {
 		"street_body", "street_glass", "long_drop", "link_tight", "brake_seats", "drum_slips", "winch_horn", "shackle_burst", "ceiling", "topple", "teeter", "masonry", "stonefall", "gale", "livewire", "gusher", "updraft", "plaster", "horn_dies", "hearse_roof", "tower_wakes", "earth_rattle", "slab_return", "aftershock", "deck"],
 }
 
-static var levels := {} # how loud each group is, 0 to 1
 static var group_of := {} # of each sound, looked up once
 
 static func group(sound: String) -> String:
@@ -97,7 +96,6 @@ static func duck(index: int, voices: bool) -> void:
 		AudioServer.add_bus_effect(index, effect)
 
 static func sets(of: String, level: float) -> void:
-	levels[of] = level
 	if AudioServer.get_bus_index("World") < 0:
 		return
 	if AudioServer.get_bus_index("World guns") < 0:

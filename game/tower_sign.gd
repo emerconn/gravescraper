@@ -6,7 +6,6 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Dressing := preload("res://game/dressing.gd")
 const Letters := preload("res://game/letters.gd")
-const Epitaph := preload("res://game/epitaph.gd")
 enum {NEW, SAME, TYPED}
 const SAYS := ["ANOTHER TOWER", "THE SAME TOWER AGAIN", "THE TOWER YOU CHOSE"]
 const DIGITS := 6

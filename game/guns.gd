@@ -11,7 +11,6 @@ extends RefCounted
 #       wall (how much harder on walls than the bullet's damage says: holes.gd), heavy (one slug pushes like a whole load), volley (this many arrows at once, each arrow uses ammo, with a chain between the outer arrows: chain.gd)
 # weight: in kilos. How far the gun lags and swings in the player's hands, and how long the player takes to get going with the gun.
 
-const Arena := preload("res://game/arena.gd")
 const Armory := preload("res://game/armory.gd")
 const Lens := preload("res://game/lens.gd")
 const Fits := preload("res://game/fits.gd")

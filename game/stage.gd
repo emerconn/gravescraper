@@ -18,7 +18,6 @@ extends RefCounted
 #   ride    the player sits on a brute (ride.gd). A tide goes on meanwhile, but nothing new begins
 # Only the bell doesn't ask. A player who rings the bell wants everything at once.
 
-const Arena := preload("res://game/arena.gd")
 const FOLLOWS := {limbs = ["heap"], feint = ["tide"], tide = ["worm"], breath = ["tide", "feint"]} # what belongs to the moment, and needn't wait
 
 var arena: Node3D

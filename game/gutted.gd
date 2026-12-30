@@ -32,7 +32,6 @@ var roof := Node3D.new()
 var boxes := []
 var builder: Facade # the facade furnishes the rooms
 var to_build := 0
-var went := 0.0 # metres the tower has gone up
 var ends := INF # and will have in the end
 var turn := Basis() # the side that is being built: along, up, out into the shaft
 var from := Vector3.ZERO
@@ -241,7 +240,6 @@ func roofs() -> void:
 
 # up: metres the tower has gone up by now. left: metres until the roof is under the player's boots.
 func shows(up: float, left: float) -> void:
-	went = up
 	var ground := -left
 	var span := STACK * PITCH
 	for i in STACK:

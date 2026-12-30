@@ -16,8 +16,6 @@ extends RefCounted
 #   d s b ... another stuff (STUFF), level with the rest. D S B: the same, but the block stands out: a screw, a rivet
 # ">1847" as rows cuts the number in, three blocks wide each, readable from both sides, and ">o1847" writes the number in bone.
 
-const Gore := preload("res://game/gore.gd")
-
 const CELL := 0.0092 # in the gun's own measure, and the gun is held at 0.65 of full size: 6 mm before the player's eyes
 const MID := 99
 const SIDES := [Vector3i(-1, 0, 0), Vector3i(1, 0, 0), Vector3i(0, -1, 0), Vector3i(0, 1, 0), Vector3i(0, 0, -1), Vector3i(0, 0, 1)]

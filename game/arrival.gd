@@ -92,7 +92,6 @@ var order: Array = [] # who hangs on the rope, from the top
 var grabs: Array[float] = [] # and when each player has the rope
 var lies := Transform3D() # the player's eyes in the grave
 var eyes := Vector3.ZERO
-var eyes_was := Vector3.ZERO
 var hands_in := [0.0, 0.0] # how far each hand has come up to the rope, right and left
 var idle := 9.0 # seconds since the player moved the mouse
 var held := 0.0 # and how long the player has held the key that skips the scene
@@ -157,7 +156,6 @@ func joins() -> bool:
 	me.camera.fov = grave.FOV
 	me.fall.lids = 0.0 # the player blinks, because down in the menu the light is another
 	eyes = lies.origin
-	eyes_was = eyes
 	me.position = eyes - Vector3.UP * me.EYES
 	for side: int in [1, -1]:
 		var h := Node3D.new()
@@ -515,7 +513,6 @@ func hang(delta: float) -> void:
 		swing *= exp(-delta * 3)
 	if stage == "":
 		return
-	eyes_was = eyes
 	if carries() and order and stage == "lies" and t > grabs[mine()] + LIFTS - GRABS:
 		stage = "hangs"
 

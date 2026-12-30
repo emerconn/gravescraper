@@ -6,7 +6,6 @@ extends Node
 
 const Arena := preload("res://game/arena.gd")
 const Film := preload("res://game/film.gd")
-const Letters := preload("res://game/letters.gd")
 const WIDE := 1280
 const HIGH := 800
 const MOST := 6 # pictures at the end. Each is 5 MB on the graphics chip

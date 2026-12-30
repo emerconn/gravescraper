@@ -6,7 +6,6 @@ extends Node3D
 
 const Arena := preload("res://game/arena.gd")
 const Letters := preload("res://game/letters.gd")
-const BLOCK := 0.1
 const FINGERS := [[-0.27, 0.27, 0.86], [-0.09, 0.31, 1.0], [0.09, 0.3, 0.96], [0.27, 0.23, 0.78]] # where each finger begins on the palm, how long the first bone is, and the whole finger
 const BONES := [1.0, 0.82, 0.66]
 const PALM := Vector3(0.72, 0.62, 0.24)

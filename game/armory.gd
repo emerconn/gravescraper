@@ -298,7 +298,6 @@ const MODELS := {
 }
 
 static var forged: Paint # what every gun and glove is made of (forge.gd)
-static var spent := {} # [gun, level]: the empties the gun throws out, each empty a mesh
 
 static func paint() -> Paint:
 	if not forged:
