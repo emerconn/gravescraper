@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view", "hard_dots", "pointers"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "never_half", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view", "hard_dots", "pointers"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -143,6 +143,34 @@ func broken_files() -> void:
 		check(Settings.now.lines == 1200.0 and Settings.now.limit == 0 and Settings.now.rhythm == true and a.hud.sensitivity.value == 1.0 and a.hud.volume.value == 1.0 and a.hud.outs == [] and a.best is int, "a broken file is the start values (%s)" % text.left(12).c_escape())
 		check(Settings.now.full == 1, "and full screen stays full screen")
 		a.free()
+	DirAccess.remove_absolute(Settings.path)
+	Settings.load_all()
+
+# The game crashes while saving: what the disk holds at any moment of a save is what the next start finds, so another thread looks all the time. The diary is open for the whole
+# game, and has the right name from the start, also between two saves.
+func never_half() -> void:
+	Settings.file.set_value("score", "best", 77)
+	Settings.file.set_value("learnt", "much", "x".repeat(200000)) # a long save, so that many looks fall into a save
+	Settings.write("zz", "end", 1)
+	var all := FileAccess.get_file_as_string(Settings.path).length()
+	var looks := [0, 0, false]
+	var other := Thread.new()
+	other.start(func() -> void:
+		while not looks[2]:
+			looks[0] += 1
+			looks[1] += int(FileAccess.get_file_as_string(Settings.path).length() != all))
+	for k in 300:
+		Settings.write("score", "best", 78 + k % 20)
+	looks[2] = true
+	other.wait_to_finish()
+	check(looks[0] > 50 and looks[1] == 0, "a crash while saving never leaves half a file (%d looks, %d times half a file or none)" % [looks[0], looks[1]])
+	var diary := FileAccess.open("user://open_all_the_time.jsonl", FileAccess.WRITE)
+	Settings.write("score", "best", 77)
+	diary.store_line("said")
+	diary.flush()
+	check(FileAccess.get_file_as_string("user://open_all_the_time.jsonl") == "said\n", "and a file that stays open has the right name all the while")
+	diary.close()
+	DirAccess.remove_absolute("user://open_all_the_time.jsonl")
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
 

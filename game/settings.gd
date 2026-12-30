@@ -79,12 +79,19 @@ static func read(part: String, key: String, start: Variant) -> Variant:
 
 static func write(part: String, key: String, to: Variant) -> void:
 	file.set_value(part, key, to)
-	file.save(path)
+	saves()
+
+# A crash in the middle of saving leaves the old file: the engine writes a second file, which gets the name once everything is in there. Only for this moment, because the diary
+# (diary.gd) keeps a file open for the whole game, and that file would have no name after a crash.
+static func saves(of := file, at := path) -> void:
+	OS.set_use_file_access_save_and_swap(true)
+	of.save(at)
+	OS.set_use_file_access_save_and_swap(false)
 
 static func load_all() -> void:
 	file.clear()
 	if not FileAccess.file_exists(path) and file.load(OS.get_data_dir().path_join(OLD)) == OK:
-		file.save(path)
+		saves()
 	file.load(path) # missing on the first run, which leaves the start values
 	for what: String in ALL:
 		now[what] = fits(what, read(ALL[what][0], what, ALL[what][1]))

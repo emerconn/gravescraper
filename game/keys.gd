@@ -54,7 +54,7 @@ static func start_again() -> void:
 		now[action] = START[action].duplicate()
 		if Settings.file.has_section_key(PART, action):
 			Settings.file.erase_section_key(PART, action)
-	Settings.file.save(Settings.path)
+	Settings.saves()
 	learn_names()
 
 # Again when the player comes back to the game: the player may have chosen another keyboard meanwhile.

@@ -221,7 +221,7 @@ func remember() -> void:
 		slider.value = Settings.read(of[1], of[2], 1.0 if slider != brightness else 0.5)
 		slider.value_changed.connect(func(v: float) -> void:
 			config.set_value(of[1], of[2], v)
-			config.save(Settings.path))
+			Settings.saves())
 	is_loud()
 	volume.value_changed.connect(func(_v: float) -> void: is_loud())
 	var light := func(v: float) -> void: arena.air.tonemap_agx_contrast = arena.city.Film.contrast(v)
@@ -235,14 +235,14 @@ func remember() -> void:
 	output.toggled.connect(func(phones: bool) -> void:
 		arena.Sfx.output(phones)
 		config.set_value("sound", "headphones", phones)
-		config.save(Settings.path))
+		Settings.saves())
 	show_fps.toggle_mode = true
 	fps.visible = Settings.read("video", "fps", false)
 	show_fps.button_pressed = fps.visible
 	show_fps.toggled.connect(func(on: bool) -> void:
 		fps.visible = on
 		config.set_value("video", "fps", on)
-		config.save(Settings.path))
+		Settings.saves())
 	invite.pressed.connect(func() -> void: arena.invite())
 	for c: Control in [sensitivity, movement, volume, brightness, show_fps, output, invite]:
 		c.hide()
@@ -254,18 +254,18 @@ func remember() -> void:
 		known[what] = learnt(what) + 1
 		if known[what] < 12 and DisplayServer.get_name() != "headless": # by then you do. And the tests all share one file
 			config.set_value("learnt", what, known[what])
-			config.save(Settings.path)
+			Settings.saves()
 	outs = Settings.read("score", "outs", []).filter(func(n: Variant) -> bool: return n is int and n > 0)
 	keep_out = func(from: int) -> void: # a stone for each time you got out of there
 		outs.append(from)
 		if Trials.helps(): # the console brought the player there
 			return
 		config.set_value("score", "outs", outs)
-		config.save(Settings.path)
+		Settings.saves()
 	keep_best = func() -> void:
 		if arena.best > Settings.read("score", "best", 0) and not Trials.helps():
 			config.set_value("score", "best", arena.best)
-			config.save(Settings.path)
+			Settings.saves()
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT]:

@@ -52,7 +52,7 @@ static func ends(arena: Node3D) -> void:
 		return
 	arena.hud.config.set_value("last", "climb", [floor_now, far, death])
 	arena.hud.config.set_value("last", "tower", arena.tower_seed)
-	arena.hud.config.save(arena.hud.Settings.path)
+	arena.hud.Settings.saves()
 
 # The three numbers of the last climb.
 static func last(arena: Node3D) -> Array:

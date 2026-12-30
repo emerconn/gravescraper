@@ -224,7 +224,7 @@ static func judge(i: int, verdict: String, words: String, version: String) -> vo
 	var about := {mark = verdict, words = words, issue = of[0], when = Time.get_datetime_string_from_system(false, true), version = version, commands = of[3], tower = tower(i)}
 	for key: String in about:
 		all_marks().set_value(of[2], key, about[key])
-	marks.save(file)
+	preload("res://game/settings.gd").saves(marks, file)
 
 static func tower(i: int) -> int:
 	return ALL[i][4] if ALL[i][4] > 0 else 1
