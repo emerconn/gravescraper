@@ -15,7 +15,7 @@ import {createHash, randomBytes} from 'node:crypto';
 import {createSocket} from 'node:dgram';
 import {chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
-import {homedir} from 'node:os';
+import {constants, homedir, setPriority} from 'node:os';
 import {join} from 'node:path';
 
 const root = join(import.meta.dirname, '..'), apps = join(root, 'build/friends');
@@ -74,6 +74,7 @@ function start(name, system, args, label = name) {
 	const engine = process.env.WINDOW === name ? ['--windowed', '--resolution', '640x360'] : ['--headless', '--max-fps', '60']; // or the games without a window take the processor from the game that draws
 	const game = {name: label, said: '', code: null};
 	const run = spawn(command, [...more, ...engine, '--audio-driver', 'Dummy', '--', `--seed=${name === 'host' ? 2 : 1}`, ...process.env.MEET ? name === 'host' ? ['--far=1'] : [] : ['--meet=off'], ...args], {stdio: ['ignore', 'pipe', 'pipe']});
+	if (process.env.WINDOW === name && run.pid) setPriority(run.pid, constants.priority.PRIORITY_LOW); // without a graphics chip that game takes every processor, and the host stood still for a minute (2026-12-30)
 	for (const from of [run.stdout, run.stderr]) from.on('data', text => {
 		game.said += text;
 		for (const line of String(text).split('\n')) if (/^FRIENDS|ERROR/.test(line)) console.log(`${label.padEnd(8)}| ${line.trim().replace(/grave-\w+/, 'grave-…')}`);
