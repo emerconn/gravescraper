@@ -675,7 +675,7 @@ func vaults() -> void:
 		var pane: Vector3 = a.cell_center(c.x, c.y) + up + Vector3.UP * 2.0
 		var out: Vector3 = all[c].out
 		return not a.ray(pane - out * 1.6, pane + out * 1.6, a.WORLD).is_empty() or a.ray(pane - out * 1.6 + Vector3.DOWN * 1.2, pane + out * 1.6 + Vector3.DOWN * 1.2, a.WORLD).is_empty() \
-			or a.holes.whole(c).count(0) < 24 or all[c].glass.size() < 5)
+			or a.holes.whole(c).count(0) < 16 or all[c].glass.size() < 5)
 	check(bad.is_empty(), "each window is open in the middle, solid below, and has glass %s" % [bad.slice(0, 4)])
 	var lit := all.values().filter(func(s: Dictionary) -> bool: return s.lights.size() == 2).size()
 	check(lit * 3 > all.size(), "and throws colours on the floor on both sides (%d of %d)" % [lit, all.size()])

@@ -398,7 +398,7 @@ func church_window(face: Vector3, way: Vector3, turned: bool, kind: int) -> void
 	glows = true
 	shines(face + way * 0.15 + Vector3.UP * 3.3, "ffffff", 34.0, 6.5, way * 0.8 + Vector3.DOWN, kind)
 	var there := func(x: float, y: float, out: float) -> Vector3: return face + way * out + Vector3.UP * (FOOT + y * BLOCK) + aside(x * BLOCK, turned)
-	add(flat(1.34, 0.1, 0.24, turned), there.call(0, -1.6, -0.03), paint("7a7269"))
+	add(flat(1.34, 0.1, 0.24, turned), there.call(0, -1.2, -0.03), paint("7a7269")) # a little over the wall below, or both tops flicker
 	for side: float in [-1, 1]:
 		add(flat((OUT - 15) * BLOCK, Stained.SPRINGS * BLOCK, 0.16, turned), there.call(side * (OUT + 15) / 2, Stained.SPRINGS / 2.0, -0.03), paint("6a635e"))
 		for k in 7: # the arch, stone by stone, and the wall over the arch

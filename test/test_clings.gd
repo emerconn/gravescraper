@@ -654,6 +654,6 @@ func balls(a) -> void:
 	var other: Dictionary = disco.balls[1]
 	a.shell.hear("ball", other.cell, way)
 	check(other.hits == 1 and not other.falls, "a friend's shot counts")
-	a.shell.catch_up([[], [], [], [], [], [other.cell]])
+	a.shell.catch_up([[], [], [], [], [], [other.cell], []])
 	await frames(2)
 	check(other.falls and other.ball == null and disco.fallen().size() == 2, "and a ball that fell before the player joined is gone")

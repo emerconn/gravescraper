@@ -757,7 +757,7 @@ static func is_wall(s: CollisionShape3D) -> bool:
 func parts(cell: Vector2i) -> void:
 	if cell in bodies:
 		return
-	if is_frame(cell) or has_window(cell):
+	if is_frame(cell) or cell in arena.level.get_meta("saints", {}): # also once the wall is gone from the map
 		bodies[cell] = arena.level.get_meta("frame_bodies")[cell]
 		return
 	var high := Arena.CRATE_H if arena.map[cell] == "c" else Arena.WALL_H
