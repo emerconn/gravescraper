@@ -52,7 +52,7 @@ var eyes := Eyes.new()
 var chest := Chest.new()
 var cans := {} # soda: seconds since the player drank the can, or below 0 since the player lost the can
 var grave: Grave # the menu
-var elsewhere := false # the player is in another app
+static var elsewhere := false # the player is in another app, also when a friend starts the next game meanwhile
 var bare := false # inside something with gauges, like the iron coffin: no health, no ammo, no crosshair
 var pulse := 0.0: # 1 at every heartbeat
 	set(to):
@@ -272,6 +272,13 @@ func _notification(what: int) -> void:
 		elsewhere = what == NOTIFICATION_APPLICATION_FOCUS_OUT
 		Keys.learn_names() # the player may come back with another keyboard
 		is_loud()
+
+# The game's icon jumps in the Dock, or the button lights up in the taskbar, until the player is back. Only while the player is in another app, and never for a test or a picture.
+func calls() -> bool:
+	if not elsewhere or not arena.need_mouse:
+		return false
+	get_window().request_attention()
+	return true
 
 # How loud everything is, and much quieter while the player is in another app.
 func is_loud() -> void:

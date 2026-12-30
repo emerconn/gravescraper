@@ -48,6 +48,11 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 
 - **Each group has a bus in front of every bus of `sfx.gd`** ("World guns" leads to "World"), so the echo and the muffling stay. A new sound belongs into a list in `GROUPS`, or only VOLUME counts. The lists were sorted by the scripts that play each sound (2026-12-29). The player's own body, hits and the menu are in no group on purpose.
 
+## While the player is in another app
+
+- **`hud.elsewhere`** knows, and is static: a friend can start the next game while the player is still in the other app. Headless the window always says "has the focus", so tests send the notification (`looks` in `test_settings.gd`).
+- **A friend has come in** (`calls` in `hud.gd`, from `came` in `coop.gd`): the icon jumps in the Dock, or the button lights up in the taskbar, until the player is back. Never in a test or a picture (`need_mouse`), or the icon would jump on the user's desktop.
+
 ## The settings
 
 - **The four oldest settings** (mouse, view movement, volume, brightness) are still sliders in `hud.gd`, because forty places ask the sliders.

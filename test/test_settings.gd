@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "big_letters", "wide_view"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "big_letters", "wide_view"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -364,6 +364,27 @@ func quiet_groups() -> void:
 	a.hud.elsewhere = false
 	a.hud.is_loud()
 	check(hushed < AudioServer.get_bus_volume_db(0) - 12, "and the game is quiet while the player is in another app (%.0f)" % hushed)
+	a.free()
+
+# The player goes to another app and comes back, as the engine says so.
+func looks(at_the_game: bool) -> void:
+	root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN if at_the_game else NOTIFICATION_APPLICATION_FOCUS_OUT)
+
+# While the player is in another app: the icon asks for the player when a friend comes.
+func other_apps() -> void:
+	var a: Node3D = await new_game()
+	looks(false)
+	check(a.hud.elsewhere and not a.hud.calls(), "a test never lets the icon jump")
+	looks(true)
+	a.need_mouse = true
+	a.playing = true
+	check(not a.hud.calls(), "the icon stays quiet while the player is in the game")
+	looks(false)
+	check(a.hud.calls(), "and asks for a player who is in another app")
+	a.free()
+	a = await new_game()
+	check(a.hud.elsewhere, "the next game knows that the player is still in the other app")
+	looks(true)
 	a.free()
 
 # With the biggest and the smallest letters nothing on the display lies on anything else, and nothing is off the screen.

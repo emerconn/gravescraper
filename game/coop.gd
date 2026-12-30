@@ -356,6 +356,7 @@ func note(n: Array) -> void:
 			arena.play("lost_line")
 		"came":
 			arena.play("comes_in")
+			arena.hud.calls()
 		"in":
 			if lost_line:
 				arena.play("back_in")
