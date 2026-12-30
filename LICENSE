@@ -1,0 +1,29 @@
+Copyright (c) 2026 Emerson Connelly. All rights reserved.
+
+This repository and everything in this repository (the source code, the design,
+the sounds, the texts, the images and the documentation of Gravescraper, "the
+Work") is proprietary.
+
+No license is granted. Without prior written permission from the copyright
+holder, no person and no organization may use, copy, modify, merge, publish,
+distribute, sublicense, sell, host or build the Work or any part of the Work,
+make derivative works from the Work, or use the Work to train or evaluate
+machine learning models.
+
+Access to this repository, by invitation or because the repository is visible to
+the public, gives no rights to the Work beyond the rights that the Terms of
+Service of GitHub require. A pull request, an issue or a comment gives the
+sender no rights to the Work.
+
+Released builds of the game: a player who has received a released build from the
+copyright holder or through an official store may install and play that build for
+personal, non-commercial use, and may record and share videos and pictures of
+the game. All other rights stay reserved. The terms of the store apply as well.
+
+Third-party software keeps the licenses of the respective owners and is not
+covered by this notice. The game is made with Godot Engine, which is available
+under the MIT license: https://godotengine.org/license
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+TO THE EXTENT PERMITTED BY LAW, THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE WORK OR THE USE OF THE WORK.

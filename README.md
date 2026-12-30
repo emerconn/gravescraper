@@ -71,3 +71,7 @@ node scripts/report.mjs                   # is anything broken on main?
 ## Work on the code
 
 Read [AGENTS.md](AGENTS.md) first, for people and AI helpers alike. Each part of the game has a short note in [notes/](notes/), and `node test/check_notes.mjs game/edge.gd` says which note belongs to a script. How the game should sound is in [SOUND.md](SOUND.md), and what is new in each version in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+Copyright (c) 2026 Emerson Connelly. All rights reserved. The code is not open source: nobody may use, copy or change the code without written permission ([LICENSE](LICENSE)).
