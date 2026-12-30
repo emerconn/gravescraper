@@ -1,5 +1,6 @@
 // The notes in notes/, which say how each part of the game works and why.
 //   node test/check_notes.mjs game/edge.gd game/hud.gd  which notes the named files belong to, and what each note is about: read the notes before you change a file
+//   node test/check_notes.mjs "tower sign" crow            which notes and scripts belong to the words of the user
 //   node test/check_notes.mjs                              whether everything is in order (the suite `notes`)
 // Claude Code loads a note automatically when Claude Code opens a file in the note's `paths`, through .claude/rules, which is a link to notes/.
 // Claude Code gets no note from sed, grep or cat.
@@ -23,8 +24,23 @@ const of = file => notes.filter(n => n.paths.some(p => matches(file, p)));
 const asked = process.argv.slice(2);
 if (asked.length) {
 	const about = new Map();
+	const list = readFileSync('AGENTS.md', 'utf8').split('\n').filter(l => /^- \*\*[a-z-]+\*\*:/.test(l));
 	for (const a of asked) {
 		const file = relative(root, resolve(process.env.INIT_CWD ?? root, a));
+		if (!existsSync(file) && !/[/.]/.test(a)) { // words of the user: whole words only, or "crow" finds every crowd
+			const word = RegExp('(?<![a-z])(?:' + a.toLowerCase().trim().split(/[\s,]+/).map(w => w.replace(/[^a-z0-9-]/g, '') + "(?:e?s|'s)?").join('|') + ')(?![a-z])', 'gi');
+			const words = a.trim().split(/[\s,]+/).length;
+			const hits = text => new Set([...text.matchAll(word)].map(m => m[0].toLowerCase().replace(/(e?s|'s)$/, ''))).size / words; // how many of the words are there
+			const best = notes.map(n => {
+				const rows = n.text.split('\n').filter(l => /^\| `[^|]+` \|/.test(l)).map(l => [hits(l), l.match(/`([^`]+)`/)[1]]).sort((x, y) => y[0] - x[0]);
+				const line = list.find(l => l.startsWith(`- **${n.file.slice(6, -3)}**:`)) ?? '';
+				const often = [...n.text.matchAll(word)].length;
+				return {n, row: rows[0]?.[0] ? rows[0][1] : '', often, score: 4 * hits(line) + 3 * hits(n.text.match(/^# .+/m)?.[0] ?? '') + 3 * (rows[0]?.[0] ?? 0) + 2 * hits(n.text) + Math.min(often, 40) / 20};
+			}).filter(b => b.often).sort((x, y) => y.score - x.score).slice(0, 5);
+			console.log(`"${a}":${best.length ? '' : ' in no note'}`);
+			for (const b of best) console.log(`  ${b.n.file}: ${b.n.text.match(/^# (.+)/m)?.[1]}${b.row ? ' -> ' + b.row : ''} (${b.often} times)`);
+			continue;
+		}
 		const found = of(file);
 		for (const n of found) about.set(n.file, `${n.text.match(/^# (.+)/m)?.[1]} (${Math.ceil(n.text.length / 1000)} kB)`);
 		console.log(`${file}: ${found.map(n => n.file).join(', ') || (/(sfx|sounds|foley|shapes)\.gd$/.test(file) ? 'SOUND.md' : 'no note')}`);

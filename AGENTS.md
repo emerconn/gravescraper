@@ -4,7 +4,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 ## In every job
 
-1. **Read the note before you change a script.** `node test/check_notes.mjs game/edge.gd game/hud.gd` names the notes. The notes say how a part works, why, what the user said, and what broke before. Claude Code gets a note without asking only when the Read tool opens the script: after `sed`, `grep` or `cat` a hint names the note (`scripts/note_hint.mjs`), and the note still has to be opened. Codex always has to open the note.
+1. **Read the note before you change a script.** `node test/check_notes.mjs game/edge.gd "tower sign"` names the notes, and for words of the user also the script. The notes say how a part works, why, what the user said, and what broke before. Claude Code gets a note without asking only when the Read tool opens the script: after `sed`, `grep` or `cat` a hint names the note (`scripts/note_hint.mjs`), and the note still has to be opened. Codex always has to open the note.
 2. **Write nouns, never pronouns** (next section).
 3. **Work in your own worktree, and land on `main` as soon as the change works** (below).
 4. **Write down what you learned in the note**, not here: one fact, one line, in plain words, and change what's no longer true. A new script needs a line in the `paths` and in the table of a note, and in the list at the end of this page. `SUITES=notes scripts/test.sh` checks notes, sizes and pronouns in a second.
