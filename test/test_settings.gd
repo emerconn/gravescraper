@@ -484,9 +484,10 @@ func other_apps() -> void:
 # The start window on a desktop that the player has enlarged. The smallest text has 14 of the 648 units that the display is high.
 func windows() -> void:
 	for of: Array in [[1.0, Vector2i(1920, 1032), Vector2i(1440, 900)], [1.0, Vector2i(1280, 720), Vector2i(1440, 900)], [1.0, Vector2i(3840, 2112), Vector2i(1440, 900)], [2.0, Vector2i(3840, 2064), Vector2i(2880, 1800)],
-			[1.5, Vector2i(3840, 2088), Vector2i(2160, 1350)], [1.5, Vector2i(1920, 1008), Vector2i(1532, 957)], [1.25, Vector2i(2560, 1390), Vector2i(1800, 1125)], [1.0, Vector2i(), Vector2i(1440, 900)], [0.75, Vector2i(1920, 1032), Vector2i(1440, 900)]]:
+			[1.5, Vector2i(3840, 2088), Vector2i(2160, 1350)], [1.5, Vector2i(1920, 1008), Vector2i(1451, 907)], [1.25, Vector2i(2560, 1390), Vector2i(1800, 1125)], [1.0, Vector2i(), Vector2i(1440, 900)], [0.75, Vector2i(1920, 1032), Vector2i(1440, 900)]]:
 		var size := Settings.grows(of[0], of[1])
-		check(size == of[2] and (of[0] <= 1 or size.x < of[1].x and size.y < of[1].y), "a desktop at %d%% with room for %s has a window of %s, and the smallest letters are as high as %.1f dots at 100%%" % [of[0] * 100, of[1], size, 14 * size.y / 648.0 / of[0]])
+		var over: float = (of[1].y - size.y) / 2.0 # where the title bar is, 31 dots high on Windows, times the scale
+		check(size == of[2] and (of[0] <= 1 or size.x < of[1].x and over > 31 * of[0]), "a desktop at %d%% with room for %s has a window of %s with %d dots over the window, and the smallest letters are as high as %.1f dots at 100%%" % [of[0] * 100, of[1], size, over, 14 * size.y / 648.0 / of[0]])
 	var a: Node3D = await new_game()
 	for i in Settings.SIZES.size():
 		Settings.now.size = i

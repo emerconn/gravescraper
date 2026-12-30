@@ -261,5 +261,5 @@ func measures() -> Vector2i:
 
 # The start size grows with the desktop, as far as the screen has room: on Windows and Linux 1440 x 900 dots are half as big on a desktop enlarged to 200%, and so was every letter.
 static func grows(scale: float, room: Vector2i) -> Vector2i:
-	var fits := Vector2(room) / Vector2(SIZES[0]) * 0.95 # the window has a title, too
+	var fits := Vector2(room) / Vector2(SIZES[0]) * 0.9 # the engine puts what is in the window in the middle of the room, and the title bar needs half of the rest
 	return Vector2i(Vector2(SIZES[0]) * clampf(minf(fits.x, fits.y), 1.0, maxf(scale, 1.0)))
