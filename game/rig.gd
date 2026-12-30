@@ -16,6 +16,7 @@ const RAIL := 1.05
 const KEEPS := 0.55 # metres an enemy who walks up there keeps from a side without a railing
 const STEEL := ["4a5056", "3c4146", "565d64"]
 const YELLOW := "c8941c"
+const OIL := ["1a130c", "0c0906", "4a3419"] # black, with a brown gleam. A rig spits oil, never blood (the user, 2026-12-30)
 const PLANS := { # platforms up there, shafts, and how big the shafts are
 	gantry = {nodes = 7, shafts = 2, from = 6, to = 8},
 	derrick = {nodes = 6, shafts = 1, from = 9, to = 11},
@@ -388,6 +389,20 @@ func is_well(at: Vector2i) -> bool:
 	return rig.kind in DERRICKS and rig.holes and rig.holes[0].has_point(at)
 
 # Whether a walkway or a ramp hangs over that cell or right beside. What is taller than a walkway hangs high (a floodlight, a chimney) can't stand there.
+# Oil flies from there, lands as black stains, and gets on the player's eyes when the oil comes from right in front.
+static func oils(arena: Node3D, at: Vector3, dir: Vector3, power: float) -> void:
+	for k in 3:
+		var some = arena.burst(at, Color(OIL[k]), int([9, 7, 3][k] * power), 0.13)
+		some.direction = dir
+		some.spread = 34
+		some.fastest = 4 + 3 * power
+		some.life = 1.1
+	for k in clampi(roundi(power * 2), 1, 5):
+		arena.stains.drops.append([at, (dir + Vector3(randfn(0, 0.3), randfn(0, 0.15), randfn(0, 0.3))).normalized() * 16, power, Engine.get_physics_frames() + 20 + randi() % 30, Color(OIL[1])])
+	var seen: Vector3 = arena.player.camera.to_local(at)
+	if seen.z < 0 and seen.z > -2.4 and not arena.player.suit:
+		arena.hud.eyes.spatter(Vector2(0.5, 0.5) + Vector2(seen.x * 0.4, -seen.y * 0.6) / -seen.z, power, true)
+
 static func is_under(of: Dictionary, at: Vector2i) -> bool:
 	return of.get("decks", {}).keys().any(func(d: Vector3i) -> bool: return d.y > 0 and absi(d.x - at.x) < 2 and absi(d.z - at.y) < 2) \
 		or of.get("ramps", []).any(func(r: Dictionary) -> bool: return r.level == 1 and range(4).any(func(k: int) -> bool: return maxi(absi(r.top.x + r.way.x * k - at.x), absi(r.top.y + r.way.y * k - at.y)) < 2))

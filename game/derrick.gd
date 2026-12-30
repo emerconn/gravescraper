@@ -615,14 +615,14 @@ func scraps(at: Vector3, many: int) -> void:
 		var ink: Material = rig.paint.paint([RED, THIN, "2a2e32"][k % 3], 0.3)
 		arena.gib_body(Arena.mesh_box(size, ink), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * 3), to_global(at) + Vector3(randfn(0, 0.6), randf() * 2, randfn(0, 0.6))), AABB(-size / 2, size), ((at - c) * Vector3(1, 0, 1)).normalized() * randf_range(-3, 9) + Vector3.UP * randf_range(5, 11), ink)
 
-# A column of blood out of the shaft, as high as a house, and the blood burns.
+# A column of oil out of the shaft, as high as a house, and the oil burns.
 func fountain() -> void:
 	var step := Engine.get_physics_frames()
 	var much := 1 - smoothstep(4.0, 8.5, t)
 	var head := to_global(c + Vector3.DOWN * 2)
 	if step % 2 == 0 and much > 0.02:
 		var high := step / 2 % 3
-		var jet = arena.burst(head + Vector3.UP * high * 5 * much, Color(["8a0a0a", "5a0606", "b01410"][high]), 24, 0.8)
+		var jet = arena.burst(head + Vector3.UP * high * 5 * much, Color(arena.Rig.OIL[high]), 24, 0.8)
 		jet.direction = Vector3.UP
 		jet.spread = 5 + high * 8
 		jet.slowest = 16 * much + 3
@@ -651,7 +651,7 @@ func fountain() -> void:
 		smoke.life = 2.6
 	if step % 5 == 0 and much > 0.1: # and all of that comes down again
 		var there := head + Vector3(randfn(0, 9), 13, randfn(0, 9))
-		arena.spray(there, Vector3.DOWN, 2.4)
+		arena.Rig.oils(arena, there, Vector3.DOWN, 2.4)
 		var drops_of_fire = arena.burst(there, Color("ff7a20"), 7, 0.24)
 		drops_of_fire.shine = 3.0
 		drops_of_fire.spread = 60
@@ -678,12 +678,12 @@ func embers() -> void:
 		fire.life = 0.8
 		fire.shrinks = true
 		if k % 7 == 0:
-			var blood = arena.burst(to_global(c + Vector3.DOWN * 2), Color("7a0808"), 16, 0.3)
-			blood.direction = Vector3.UP
-			blood.spread = 24
-			blood.slowest = 3
-			blood.fastest = 8.5
-			blood.life = 1.4
+			var oil = arena.burst(to_global(c + Vector3.DOWN * 2), Color(arena.Rig.OIL[0]), 16, 0.3)
+			oil.direction = Vector3.UP
+			oil.spread = 24
+			oil.slowest = 3
+			oil.fastest = 8.5
+			oil.life = 1.4
 
 # Four burnt legs, bent outwards, none higher than two metres.
 func leaves_stump() -> void:

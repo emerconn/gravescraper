@@ -79,7 +79,7 @@ var splat_count := 0
 var marks: Array[Transform3D] = [] # where each splat is, because the graphics chip doesn't tell,
 var bloody := PackedByteArray() # whether that is blood,
 var cells: Array[Vector2i] = [] # and on which wall or crate the splat is, if on any
-var drops: Array[Array] = [] # drops still in the air: [from, how far the drops go, power, the step in which the drops land]
+var drops: Array[Array] = [] # drops still in the air: [from, how far the drops go, power, the step in which the drops land, and the colour if the drops aren't blood]
 var landed := 0 # how many of the drops have landed already
 var ground := 0.0 # how high the floor lies whose holes the shader knows
 
@@ -213,7 +213,10 @@ func stain() -> void:
 		var s := drops[landed]
 		landed += 1
 		var hit := arena.ray(s[0], s[0] + s[1], Arena.WORLD | Arena.ROOF)
-		if hit:
+		if s.size() > 4: # oil (`oils` in rig.gd)
+			if hit:
+				arena.splat(hit.position, hit.normal, randf_range(0.3, 0.7) * (0.8 + s[2] * 0.4), s[4])
+		elif hit:
 			arena.splat(hit.position, hit.normal, randf_range(0.12, 0.3) * (0.8 + s[2] * 0.4))
 			blood_lands(hit.position, hit.normal, s[2])
 		else:

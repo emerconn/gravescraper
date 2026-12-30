@@ -1,7 +1,7 @@
 extends Node3D
 # The job on every floor with a derrick: BLOW THE RIG (goals.gd). The rig drills into the tower, and the tower bleeds. The player shuts three safety valves, one up on
 # the walkways, one beside the shaft and one far from there, and with every valve the rig gets angrier: the drill turns faster, the derrick trembles, the
-# needles on the derrick climb, and pipes burst and throw jets of hot blood. After the third valve there are some seconds to get away (`FLEES`), and then the derrick blows
+# needles on the derrick climb, and pipes burst and throw jets of hot oil. After the third valve there are some seconds to get away (`FLEES`), and then the derrick blows
 # (derrick.gd).
 # This node hangs on the goal. goals.gd keeps count of `shares`: how far each valve is shut, and the last share is the time until the derrick blows.
 
@@ -16,10 +16,10 @@ const RIM := 0.42
 const TURNS := 1.5
 const JETS := 3 # pipes that burst with each valve
 const HISS := 0.9 # seconds a pipe hisses,
-const SPOUTS := 1.5 # and throws blood,
+const SPOUTS := 1.5 # and throws oil,
 const REST := [1.6, 3.6] # and rests
 const REACH := 1.25
-const BURNS := 9 # what hot blood does to the player
+const BURNS := 9 # what hot oil does to the player
 
 static var wheel_look: Mesh
 
@@ -171,7 +171,7 @@ static func wheel_mesh() -> Mesh:
 	wheel.free()
 	return wheel_look
 
-# Pipes that will burst: a stub with a lid on the floor, where blood shoots up later.
+# Pipes that will burst: a stub with a lid on the floor, where oil shoots up later.
 func burst_pipes(i: int, plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, stubs: Array) -> void:
 	var here: Vector3 = goal.spots[i]
 	var far := {} # each free cell: how far from the valve, more or less
@@ -233,12 +233,12 @@ func step(delta: float) -> void:
 			arena.city.bolt.glow(0.25)
 	spouts(delta)
 
-# Blood and steam out of every joint.
+# Oil and steam out of every joint.
 func leaks(at: Vector3, much: float) -> void:
-	var out = arena.burst(at, Color("8a0a0a"), int(24 * much), 0.09)
+	var out = arena.burst(at, Color(arena.Rig.OIL[randi() % 3]), int(24 * much), 0.09)
 	out.spread = 100
 	out.fastest = 5
-	var steam = arena.burst(at, Color("c8b4ac"), int(20 * much), 0.12 + 0.12 * minf(much, 1.5))
+	var steam = arena.burst(at, Color("b4b6b2"), int(20 * much), 0.12 + 0.12 * minf(much, 1.5))
 	steam.smoke = true
 	steam.direction = Vector3.UP
 	steam.spread = 70
@@ -264,7 +264,7 @@ func shuts(i: int, long_since := false) -> void:
 		arena.play("groan_steel", goal.to_global(arena.rig.derrick.c), 0.45, 6)
 	arena.rush.surge(goal.many_come(), 0.6 if shut() == MANY else 1.6)
 
-# Every pipe that has burst hisses, throws blood and rests, over and over.
+# Every pipe that has burst hisses, throws oil and rests, over and over.
 func spouts(delta: float) -> void:
 	struck -= delta
 	for j in jets:
@@ -289,7 +289,7 @@ func spouts(delta: float) -> void:
 			j.rests = randf_range(REST[0], REST[1])
 
 func jet(at: Vector3, way: Vector3) -> void:
-	var out = arena.burst(at, Color(["9a0c0a", "c01810"][Engine.get_physics_frames() / 2 % 2]), 15, 0.34)
+	var out = arena.burst(at, Color(arena.Rig.OIL[Engine.get_physics_frames() / 2 % 3]), 15, 0.34)
 	out.direction = Vector3.UP + way * 0.16
 	out.spread = 7
 	out.slowest = 7
@@ -297,10 +297,10 @@ func jet(at: Vector3, way: Vector3) -> void:
 	out.life = 1.3
 	out.smallest = 0.4
 	if Engine.get_physics_frames() % 14 == 0:
-		arena.spray(at + Vector3.UP * 4, way * 0.6 + Vector3.DOWN, 1.4)
+		arena.Rig.oils(arena, at + Vector3.UP * 4, way * 0.6 + Vector3.DOWN, 1.4)
 		leaks(at, 0.3)
 
-# An enemy or a player who stands in the blood flies off the feet.
+# An enemy or a player who stands in the oil flies off the feet.
 func strikes(at: Vector3, way: Vector3) -> void:
 	for e in arena.get_tree().get_nodes_in_group("enemies"):
 		var to: Vector3 = (e.position - at) * Vector3(1, 0, 1)
@@ -315,4 +315,4 @@ func strikes(at: Vector3, way: Vector3) -> void:
 		struck = 1.5
 		me.hurt(BURNS, at)
 		me.fall.knocked(off.normalized() * 0.6 + way)
-		arena.only_here(arena.spray.bind(me.camera.global_position - me.camera.global_basis.z * 0.7, me.camera.global_basis.z, 1.6))
+		arena.only_here(arena.Rig.oils.bind(arena, me.camera.global_position - me.camera.global_basis.z * 0.7, me.camera.global_basis.z, 1.6))

@@ -6,7 +6,7 @@ extends Node3D
 #   power   a building without light. Start three generators: stand by each until the generator runs, and that part of the floor lights up
 #   blowout on every floor with a derrick. Shut three valves until the pressure tears the derrick off the tower (valves.gd, derrick.gd), because the next floor can only
 #           come down when the derrick is gone
-#   drill   on a rig without a derrick. A player has to stay in the ring until the drill is through, and then the drill strikes blood
+#   drill   on a rig without a derrick. A player has to stay in the ring until the drill is through, and then the drill strikes oil
 #   marked  three zombies wear a light the player can see from anywhere. Only the marked count, and the marked are worse than other zombies. Each comes in the
 #           middle of a tide, and the next marked zombie only once the last is dead
 # One goal node hangs on such a floor ("goal"), and arena.goal is the goal of the player's floor, or null. With friends, the player who leads keeps
@@ -574,7 +574,7 @@ func play_drill(delta: float) -> void:
 			var hole: Vector3 = drill_head()
 			arena.only_here(spit.bind(hole))
 
-# Every player's machine shows the smoke, the mud and the blood alone.
+# Every player's machine shows the smoke, the mud and the oil alone.
 func cough(at: Vector3) -> void:
 	var smoke = arena.burst(at, Color("2a2622"), 6, 0.2)
 	smoke.direction = Vector3.UP
@@ -583,16 +583,16 @@ func cough(at: Vector3) -> void:
 	smoke.life = 1.2
 
 func spit(at: Vector3) -> void:
-	var mud = arena.burst(at, Color("3a2418").lerp(Color("7a0c0c"), shares[0]), 12, 0.18)
+	var mud = arena.burst(at, Color("3a2418").lerp(Color(arena.Rig.OIL[0]), shares[0]), 12, 0.18)
 	mud.direction = Vector3.UP
 	mud.spread = 40
 	mud.slowest = 3
 	mud.fastest = 6 + 6 * shares[0]
 
 func gush(head: Vector3) -> void:
-	if Engine.get_physics_frames() % 2 == 0: # as high as the derrick, and the blood comes down again on everything
+	if Engine.get_physics_frames() % 2 == 0: # as high as the derrick, and the oil comes down again on everything
 		var high := randi() % 3
-		var jet = arena.burst(head + Vector3.UP * (1 + high * 6), Color(["8a0a0a", "5a0606", "b01410"][high]), 26, 0.6)
+		var jet = arena.burst(head + Vector3.UP * (1 + high * 6), Color(arena.Rig.OIL[high]), 26, 0.6)
 		jet.direction = Vector3.UP
 		jet.spread = 6 + high * 9
 		jet.slowest = 14
@@ -600,7 +600,7 @@ func gush(head: Vector3) -> void:
 		jet.life = 2.0
 		jet.smallest = 0.4
 	if Engine.get_physics_frames() % 3 == 0:
-		arena.spray(head + Vector3(randfn(0, 6), 12, randfn(0, 6)), Vector3.DOWN, 2.5)
+		arena.Rig.oils(arena, head + Vector3(randfn(0, 6), 12, randfn(0, 6)), Vector3.DOWN, 2.5)
 
 func drill_head() -> Vector3:
 	var hole: Rect2i = arena.rig.rig.holes[0]
@@ -678,7 +678,7 @@ func finish(quietly := false) -> void:
 		if kind == "power" and arena.shell:
 			arena.shell.cut_power(false)
 		return
-	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "THE DRILL STRUCK BLOOD", marked = "ALL OTHER ENEMIES FALL TOO", blowout = "BLOWOUT", bridge = "THE BRIDGE IS DOWN"}[kind], valves != null or bridge != null)
+	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "THE DRILL STRUCK OIL", marked = "ALL OTHER ENEMIES FALL TOO", blowout = "BLOWOUT", bridge = "THE BRIDGE IS DOWN"}[kind], valves != null or bridge != null)
 	arena.play({power = "current", drill = "gusher", marked = "reckoning", blowout = "crown_break", bridge = "crown_break"}[kind])
 	if valves and arena.rig and arena.rig.derrick:
 		arena.rig.derrick.blows()

@@ -69,6 +69,8 @@ void fragment() {
 			blood *= 1.0 - under * 0.6;
 			float slope = (down - up) + (right - left) * 0.5;
 			blood += vec3(1.0, 0.55, 0.45) * step(0.1, slope) * step(0.9, grain) * step(0.45, deep) * 0.55; // the blood shines
+			vec2 what = texture(wet, at).rg;
+			blood = mix(blood, vec3(dot(blood, vec3(0.1))) * vec3(0.9, 0.68, 0.45), step(what.g, what.r * 0.5) * step(0.2, what.r)); // oil
 			color = mix(color, vec4(blood, 1.0), 0.86 + 0.14 * full);
 			color.a = max(color.a, 0.86 + 0.14 * full);
 		}
@@ -92,7 +94,7 @@ var wet := SubViewport.new()
 var pen := Control.new()
 var tree := SubViewport.new() # the veins, drawn once
 var drops: Array[Dictionary] = []
-var fresh: Array[Array] = [] # what lands next time: [where, how big, how thick, stretched towards]
+var fresh: Array[Array] = [] # what lands next time: [where, how big, how thick, stretched towards, whether oil and not blood]
 var runs := Image.create_empty(1, 1, false, Image.FORMAT_RF)
 var runs_seen := ImageTexture.new()
 var dried := 1.0 # how much has dried so far, all in all. More than nothing, or empty blocks would count as wet
@@ -190,7 +192,7 @@ func wipe() -> void:
 	drops.clear()
 	runs.fill(Color.BLACK)
 	runs_seen.set_image(runs)
-	fresh.assign([[Vector2(-3, -3), 0.01, 0.5, Vector2.ZERO]]) # beside the picture, or the first blood on the player's eyes waits for the shader
+	fresh.assign([[Vector2(-3, -3), 0.01, 0.5, Vector2.ZERO, false]]) # beside the picture, or the first blood on the player's eyes waits for the shader
 	soaked = 0
 	hit = 0
 	wiped = true
@@ -220,22 +222,22 @@ func splash(way: Vector2, much: float) -> void:
 			land(there + flies.rotated(randfn(0, 0.3)) * randf_range(0.1, 0.34), big * randf_range(0.12, 0.3), 0.6, flies * randf_range(0.0, 0.03))
 
 # Something bled right in front of you.
-func spatter(at: Vector2, power: float) -> void:
+func spatter(at: Vector2, power: float, oil := false) -> void:
 	for i in int(clampf(power * 3, 1, 7)):
 		var way := Vector2.from_angle(randf() * TAU)
-		land(at * Vector2(wide, 1) + way * randf_range(0.03, 0.3), randf_range(0.006, 0.022) * minf(0.7 + power * 0.3, 1.4), randf_range(0.4, 0.9), way * randf_range(0, 0.05))
+		land(at * Vector2(wide, 1) + way * randf_range(0.03, 0.3), randf_range(0.006, 0.022) * minf(0.7 + power * 0.3, 1.4), randf_range(0.4, 0.9), way * randf_range(0, 0.05), oil)
 
 # at: 0 to `wide` across and 0 to 1 down. Never in the middle, or you couldn't see what's coming.
-func land(at: Vector2, big: float, thick: float, streak := Vector2.ZERO) -> void:
+func land(at: Vector2, big: float, thick: float, streak := Vector2.ZERO, oil := false) -> void:
 	var middle := Vector2(wide / 2, 0.47)
 	var out := (at - middle) / Vector2(1.25, 1)
 	if out.length() < 0.27:
 		at = middle + out.normalized() * randf_range(0.27, 0.36) * Vector2(1.25, 1)
 		big *= 0.6
-	var drips := big > 0.016 and drops.size() < MOST and at.x > 0.03 and at.x < wide - 0.03 # the player has to see where a run comes from
+	var drips := big > 0.016 and not oil and drops.size() < MOST and at.x > 0.03 and at.x < wide - 0.03 # the player has to see where a run comes from
 	if drips:
 		thick = maxf(thick, 0.9)
-	fresh.append([at, big, thick, streak.limit_length(big * 3)]) # a longer streak of a small drop is a bar
+	fresh.append([at, big, thick, streak.limit_length(big * 3), oil]) # a longer streak of a small drop is a bar
 	soaked = 9.0
 	if drips:
 		var far := big * randf_range(6, 16)
@@ -296,10 +298,10 @@ func dab() -> void:
 
 func paint() -> void:
 	for d in dabs():
-		pen.draw_texture_rect(blob, Rect2(d[0] - Vector2(d[1], d[1]), Vector2(d[1], d[1]) * 2), false, Color(d[2], d[2], d[2], 1))
+		pen.draw_texture_rect(blob, Rect2(d[0] - Vector2(d[1], d[1]), Vector2(d[1], d[1]) * 2), false, Color(d[2], 0.0 if d[3] else d[2], d[2], 1)) # green: the share that is blood
 	fresh.clear()
 
-# What has landed since, dab by dab in dots of the picture: [where, how wide to each side, how thick].
+# What has landed since, dab by dab in dots of the picture: [where, how wide to each side, how thick, whether oil].
 func dabs() -> Array[Array]:
 	var all: Array[Array] = []
 	for f in fresh:
@@ -307,7 +309,7 @@ func dabs() -> Array[Array]:
 		var steps := 1 + int(f[3].length() * HIGH / maxf(big * 0.45, 1))
 		for k in mini(steps, 14):
 			var t := float(k) / maxi(steps, 1)
-			all.append([(f[0] + f[3] * t) * HIGH, big * (1 - t * 0.6), f[2] * (1.0 if steps == 1 else 0.6 if k == 0 else 0.4 - 0.2 * t)]) # together no thicker than one drop, or a thin line down the middle dries last
+			all.append([(f[0] + f[3] * t) * HIGH, big * (1 - t * 0.6), f[2] * (1.0 if steps == 1 else 0.6 if k == 0 else 0.4 - 0.2 * t), f[4]]) # together no thicker than one drop, or a thin line down the middle dries last
 	return all
 
 # The veins come in from all sides and split, and split again. Green says how far along the vein a spot is from where the vein started.
