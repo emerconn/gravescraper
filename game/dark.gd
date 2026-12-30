@@ -42,11 +42,13 @@ var wakes := 0.0 # and how awake the creature has to be
 var breath := 0.0 # seconds left of holding the breath
 var holds_on := false # the console wants the player to keep the gun
 var heads := 0 # how often the player pulled out only a head
+var dice := RandomNumberGenerator.new() # for what the hand finds
 var snaps := 0 # and how often the box has snapped shut behind the player's hand
 const PATIENCE := 3 # so often, and the next time the creature doesn't stay in there
 
 func _init(from: Node3D) -> void:
 	arena = from
+	dice.seed = randi() # so two runs with the same seed find the same
 	if arena.wave >= BITES_FROM and randf() < 0.55:
 		lives = "wet"
 	wakes = nerve()
@@ -155,13 +157,7 @@ func find(deep: float) -> Dictionary:
 	for k: String in odds: # rarely the same one twice
 		if last == ("steel" if k in ["wonder", "packed"] else lives if k == "alive" else k):
 			odds[k] *= 0.45
-	var roll: float = randf() * odds.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)
-	var got := "rounds"
-	for k: String in odds:
-		roll -= odds[k]
-		if roll <= 0:
-			got = k
-			break
+	var got: String = odds.keys()[dice.rand_weighted(PackedFloat32Array(odds.values()))]
 	slid = 0
 	match got:
 		"steel", "wonder", "packed": return gun(got)
