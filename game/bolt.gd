@@ -129,7 +129,7 @@ func setup(from: Node3D) -> void:
 	multimesh.use_custom_data = true
 	multimesh.mesh = BoxMesh.new()
 	multimesh.instance_count = BOXES
-	material_override = city.shaded(LOOK, {})
+	material_override = city.arena.shaded(LOOK)
 	city.film.make(city.Film.STARK)
 	custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

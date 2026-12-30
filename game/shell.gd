@@ -80,9 +80,7 @@ var dry: MultiMeshInstance3D # what keeps the rain off, a plate for each cell wi
 
 static func glass_look(church := false) -> ShaderMaterial:
 	if church not in glass:
-		var m := ShaderMaterial.new()
-		m.shader = glass[not church].shader if glass else Shader.new()
-		m.shader.code = GLASS
+		var m := Arena.shaded(GLASS)
 		glass[church] = m
 		if church:
 			m.set_shader_parameter("church", 1.0)

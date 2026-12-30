@@ -428,17 +428,17 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	kaboom.arena = arena
 	moon_home = arena.moonlight.basis
 	lay_out()
-	towers.material_override = shaded(TOWERS, {moon = moon})
+	towers.material_override = arena.shaded(TOWERS, {moon = moon})
 	add(towers)
-	beacons.material_override = shaded(BEACONS, {})
+	beacons.material_override = arena.shaded(BEACONS)
 	add(beacons)
 	var ground := MeshInstance3D.new()
 	ground.mesh = PlaneMesh.new()
 	ground.mesh.size = Vector2.ONE * 1500
 	ground.position = middle + Vector3.UP * STREET
-	ground.material_override = shaded(STREETS, {block = BLOCK, room = ROOM}) # a block is centred on the tower
+	ground.material_override = arena.shaded(STREETS, {block = BLOCK, room = ROOM}) # a block is centred on the tower
 	add(ground)
-	shaft.material_override = shaded(TOWERS, {moon = moon}) # a separate mesh: when the floor leans, the tower under the floor leans along
+	shaft.material_override = arena.shaded(TOWERS, {moon = moon}) # a separate mesh: when the floor leans, the tower under the floor leans along
 	shaft.material_override.shader = towers.material_override.shader
 	add(shaft)
 	clouds.setup(self, moon)
@@ -447,7 +447,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 	sky.mesh = SphereMesh.new()
 	sky.mesh.radius = 1400
 	sky.mesh.height = 2800
-	sky.material_override = shaded(SKY, {moon = moon})
+	sky.material_override = arena.shaded(SKY, {moon = moon})
 	sky.material_override.render_priority = -128 # behind everything, or the sky paints over signs in the air
 	add(sky)
 	rain.setup(from)
@@ -527,14 +527,6 @@ func add(m: GeometryInstance3D) -> void:
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.custom_aabb = AABB(Vector3.ONE * -3000, Vector3.ONE * 6000)
 	add_child(m)
-
-static func shaded(code: String, values: Dictionary) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = Shader.new()
-	m.shader.code = code
-	for key: String in values:
-		m.set_shader_parameter(key, values[key])
-	return m
 
 static func boxes(from: Array, mesh: Mesh) -> MultiMesh:
 	var all := MultiMesh.new()

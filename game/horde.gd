@@ -279,15 +279,9 @@ static func row(first: int, many: int) -> PackedFloat32Array:
 static func is_ready() -> bool:
 	return not made.is_empty() and made.values().all(func(m: Variant) -> bool: return m != null) and rows.all(func(r: PackedFloat32Array) -> bool: return not r.is_empty())
 
-static var code: Shader
 
 static func looking() -> ShaderMaterial:
-	if not code:
-		code = Shader.new()
-		code.code = LOOK
-	var mat := ShaderMaterial.new()
-	mat.shader = code
-	return mat
+	return Arena.shaded(LOOK)
 
 # Drawn once while the game loads (warmup.gd): the same shader and a body with the same data for each corner, or the first horde stops the game all the same.
 static func sample(look := looking()) -> MultiMeshInstance3D:

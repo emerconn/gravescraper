@@ -105,7 +105,6 @@ void fragment() {
 }
 """
 
-static var code: Shader
 
 var bridge: Node3D
 var clock := 0.0
@@ -116,12 +115,7 @@ var blows := [] # [x, z, how far, seconds]
 var look: Array[ShaderMaterial] = []
 
 static func looking() -> ShaderMaterial:
-	if not code:
-		code = Shader.new()
-		code.code = LOOK
-	var mat := ShaderMaterial.new()
-	mat.shader = code
-	return mat
+	return Arena.shaded(LOOK)
 
 # The bodies are made on another thread, long before (`prepare` in horde.gd).
 func build() -> void:

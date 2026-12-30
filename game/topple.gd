@@ -135,7 +135,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 		swarm.multimesh.use_custom_data = true
 		swarm.multimesh.mesh = Ruins.lump() if k == 0 else BoxMesh.new()
 		swarm.multimesh.instance_count = [LUMPS, BLOCKS, PAPERS, FIRES][k]
-		swarm.material_override = city.shaded(LOOK % (city.Kaboom.NOISE + city.Kaboom.LOOK), {kind = k, moon = moon}) if k == 0 else swarms[0].material_override.duplicate()
+		swarm.material_override = city.arena.shaded(LOOK % (city.Kaboom.NOISE + city.Kaboom.LOOK), {kind = k, moon = moon}) if k == 0 else swarms[0].material_override.duplicate()
 		swarm.material_override.set_shader_parameter("kind", k)
 		city.add(swarm)
 		city.inks.append(swarm.material_override)

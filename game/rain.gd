@@ -225,8 +225,8 @@ static var plate: PlaneMesh
 
 var arena: Node3D
 var field := GPUParticlesCollisionHeightField3D.new()
-var falls := ShaderMaterial.new()
-var drop := ShaderMaterial.new()
+var falls: ShaderMaterial
+var drop: ShaderMaterial
 var due := 0.0 # seconds until the next picture
 var looked := 0.0 # and until the next look for edges
 var clock := 0.0 # for the rings in the puddles (paint.gd), which must not ask for TIME
@@ -235,10 +235,8 @@ var roofed := 0.0 # how dry everything on the player's floor is again, because t
 
 func setup(from: Node3D) -> void:
 	arena = from
-	falls.shader = Shader.new()
-	falls.shader.code = FALLS.replace("EDGES", str(EDGES)).replace("//GUSTS", GUSTS)
-	drop.shader = Shader.new()
-	drop.shader.code = DROP
+	falls = Arena.shaded(FALLS.replace("EDGES", str(EDGES)).replace("//GUSTS", GUSTS))
+	drop = Arena.shaded(DROP)
 	process_material = falls
 	draw_pass_1 = blocks()
 	material_override = drop

@@ -133,9 +133,7 @@ func _init(from: Node3D) -> void:
 	arena = from
 
 static func made(code: String) -> ShaderMaterial:
-	var out := ShaderMaterial.new()
-	out.shader = Shader.new()
-	out.shader.code = code.replace("//PLANNED", PLANNED)
+	var out := Arena.shaded(code.replace("//PLANNED", PLANNED))
 	return out
 
 static func empty() -> DrawableTexture2D:

@@ -90,7 +90,7 @@ func setup(from: Node3D, moon: Vector3) -> void:
 				if ring == 0 or maxf(absf(off.x), absf(off.y)) > ACROSS / 4.0: # the rings before fill the middle
 					columns.append([Vector3(wide, 1, wide), city.middle + Vector3(off.x * wide, LEVEL, off.y * wide), 0.0, Color()])
 	multimesh = city.boxes(columns, block())
-	material_override = city.shaded(LOOK, {moon = moon, sea = LEVEL})
+	material_override = city.arena.shaded(LOOK, {moon = moon, sea = LEVEL})
 
 # A box with 8 corners instead of 24: the shader works out which way a side looks.
 static func block() -> ArrayMesh:

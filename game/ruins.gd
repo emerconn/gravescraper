@@ -116,7 +116,6 @@ void fragment() { // how much of a round beam you look through, and how bright t
 }
 """
 
-static var shaders := {}
 static var ball: ArrayMesh
 
 var arena: Node3D
@@ -130,14 +129,7 @@ var next_grit := 0
 var shafts: Array[ShaderMaterial] = []
 
 static func look(which: String, values := {}) -> ShaderMaterial:
-	if which not in shaders:
-		shaders[which] = Shader.new()
-		shaders[which].code = {shard = SHARD, cloud = CLOUD, grit = GRIT, shaft = SHAFT}[which]
-	var m := ShaderMaterial.new()
-	m.shader = shaders[which]
-	for key: String in values:
-		m.set_shader_parameter(key, values[key])
-	return m
+	return Arena.shaded({shard = SHARD, cloud = CLOUD, grit = GRIT, shaft = SHAFT}[which], values)
 
 static func many(count: int, mesh: Mesh = null) -> MultiMesh:
 	return Arena.many_of(mesh if mesh else Arena.box_mesh(Vector3.ONE), count, "colors custom", 0)

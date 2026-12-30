@@ -124,11 +124,7 @@ func _ready() -> void:
 	add_child(flames)
 
 static func looking() -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	var made := Shader.new()
-	made.code = LOOK
-	mat.shader = made
-	return mat
+	return Arena.shaded(LOOK)
 
 # Drawn once while the game loads (warmup.gd).
 static func sample() -> MultiMeshInstance3D:

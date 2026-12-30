@@ -86,10 +86,7 @@ var number := 0 # the floor this is for
 func _ready() -> void:
 	name = "mist"
 	shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
-	var made := Shader.new()
-	made.code = LOOK # before the material gets the shader, or the engine takes a thick fog of the engine's own without a word
-	material = ShaderMaterial.new()
-	material.shader = made
+	material = Arena.shaded(LOOK)
 
 # A blast sweeps the mist away. big: metres.
 func sweep(at: Vector3, big: float) -> void:

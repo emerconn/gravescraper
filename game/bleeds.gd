@@ -48,10 +48,7 @@ var ours := true # the tower's own streaks, and not a copy for the wall the play
 
 func _init() -> void:
 	if not ink:
-		var made := Shader.new()
-		made.code = LOOK
-		ink = ShaderMaterial.new()
-		ink.shader = made
+		ink = Arena.shaded(LOOK)
 	material_override = ink
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -300, Vector3.ONE * 900)

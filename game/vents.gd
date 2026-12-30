@@ -116,17 +116,13 @@ func _ready() -> void:
 
 static func heat() -> ShaderMaterial:
 	if not heat_look:
-		heat_look = ShaderMaterial.new()
-		heat_look.shader = Shader.new()
-		heat_look.shader.code = HEAT
+		heat_look = Arena.shaded(HEAT)
 		heat_look.render_priority = -1 # the shimmer draws what's behind the shimmer again, which would wipe out steam drawn before
 	return heat_look
 
 static func look(steams: bool) -> ShaderMaterial:
 	if steams not in looks:
-		looks[steams] = ShaderMaterial.new()
-		looks[steams].shader = Shader.new()
-		looks[steams].shader.code = BLOCK if not steams else BLOCK.replace("shadows_disabled;", "shadows_disabled, depth_draw_never;\n#define STEAM")
+		looks[steams] = Arena.shaded(BLOCK if not steams else BLOCK.replace("shadows_disabled;", "shadows_disabled, depth_draw_never;\n#define STEAM"))
 	return looks[steams]
 
 # A jet of blocks that shoot up. All jets of one kind share one material, because a new material costs the main thread 4 ms.

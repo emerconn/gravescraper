@@ -40,7 +40,6 @@ void vertex() { on = pow(1.0 - fract(clock * 1.7 - INSTANCE_CUSTOM.x), 5.0); }
 void fragment() { ALBEDO = COLOR.rgb * (0.75 + 3.6 * on); ALBEDO = to_light(ALBEDO); }
 """
 
-static var lamp_shader: Shader
 
 var arena: Node3D
 var top := 1 # the floor the bell was rung on
@@ -100,12 +99,7 @@ func _ready() -> void:
 	add_child(veiled)
 
 static func lamps_look() -> ShaderMaterial:
-	if not lamp_shader:
-		lamp_shader = Shader.new()
-		lamp_shader.code = LAMPS
-	var m := ShaderMaterial.new()
-	m.shader = lamp_shader
-	return m
+	return Arena.shaded(LAMPS)
 
 # Of the floor below the player only sees what's under the holes, and drawing the rest of that floor as well took a third of a frame.
 func peep(root: Node3D, n: int) -> void:

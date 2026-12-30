@@ -333,3 +333,15 @@ static func rid(thing: Variant) -> void:
 static func rid_all(things: Array) -> void:
 	things.map(rid)
 	things.clear()
+
+# A material with one of the game's own shaders. The same text is always the same shader, so the engine prepares each text once.
+static var shaders := {}
+static func shaded(code: String, values := {}) -> ShaderMaterial:
+	if code not in shaders:
+		shaders[code] = Shader.new()
+		shaders[code].code = code # before a material gets the shader, or a canvas stays white and fog is fifty times too thick
+	var m := ShaderMaterial.new()
+	m.shader = shaders[code]
+	for key: String in values:
+		m.set_shader_parameter(key, values[key])
+	return m

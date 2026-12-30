@@ -51,7 +51,6 @@ void fragment() {
 }
 """
 
-static var sky_shader: Shader
 
 var run: Node3D # collapse.gd
 var arena: Node3D
@@ -107,11 +106,7 @@ static func opening(map: Dictionary) -> Dictionary:
 	return {kind = "out", cells = Rect2i(best, Vector2i.ONE), enter = best, lands = best, way = Vector2i.UP, at = Vector3((best.x + 0.5) * Arena.CELL, 0, best.y * Arena.CELL)}
 
 static func dawn_look() -> ShaderMaterial:
-	if not sky_shader:
-		sky_shader = Shader.new()
-		sky_shader.code = DAWN
-	var m := ShaderMaterial.new()
-	m.shader = sky_shader
+	var m := Arena.shaded(DAWN)
 	m.render_priority = -127
 	return m
 

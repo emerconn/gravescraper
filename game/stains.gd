@@ -97,9 +97,7 @@ func _init(from: Arena) -> void:
 	cells.resize(SPLATS)
 	m.visible_instance_count = 0
 	splats.multimesh = m
-	var look := ShaderMaterial.new()
-	look.shader = Shader.new()
-	look.shader.code = MARKS
+	var look := Arena.shaded(MARKS)
 	splats.material_override = look
 	splats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	splats.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)

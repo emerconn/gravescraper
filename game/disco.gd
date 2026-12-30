@@ -120,14 +120,9 @@ static func make() -> void:
 	for k in 8:
 		shards.append(tiles(0.8, k))
 	rays = ribbons()
-	haze = Shader.new()
-	haze.code = HAZE
 
 static func thin(which: int) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = haze
-	m.set_shader_parameter("which", float(which))
-	return m
+	return Arena.shaded(HAZE, {which = float(which)})
 
 # Calls back for each tile: which way the tile faces, half the tile's width and height, and the tile's number, as in the shader.
 static func each_tile(what: Callable) -> void:

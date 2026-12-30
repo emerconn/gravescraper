@@ -117,8 +117,8 @@ func setup(from: Node3D, city: Node3D) -> void:
 	add_child(air)
 	middle = city.middle
 	ground = city.STREET
-	boxes.material_override = city.shaded(BOXES, {})
-	lights.material_override = city.shaded(LIGHT, {})
+	boxes.material_override = city.arena.shaded(BOXES)
+	lights.material_override = city.arena.shaded(LIGHT)
 	lights.sorting_offset = -100
 	for mesh: MultiMeshInstance3D in [boxes, lights]:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

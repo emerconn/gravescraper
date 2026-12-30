@@ -115,12 +115,8 @@ static var looks: Array[ShaderMaterial] = []
 # What hangs on a floor, and what a zombie wears.
 static func look(worn := false) -> ShaderMaterial:
 	if not looks:
-		var shader := Shader.new()
-		shader.code = LOOK # before a material gets the shader
 		for k in 2:
-			looks.append(ShaderMaterial.new())
-			looks[k].shader = shader
-			looks[k].set_shader_parameter("worn", float(k))
+			looks.append(Arena.shaded(LOOK, {worn = float(k)}))
 	return looks[int(worn)]
 
 # --- The wind ---

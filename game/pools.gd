@@ -89,12 +89,8 @@ func moves_in() -> void:
 	if not ground:
 		return
 	if not drop:
-		drop = ShaderMaterial.new()
-		drop.shader = Shader.new()
-		drop.shader.code = DROP
-		run = ShaderMaterial.new()
-		run.shader = Shader.new()
-		run.shader.code = RUN
+		drop = Arena.shaded(DROP)
+		run = Arena.shaded(RUN)
 		blank = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
 		spare = DrawableTexture2D.new()
 		spare.setup(WIDE, WIDE, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color.BLACK)

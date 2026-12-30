@@ -89,9 +89,7 @@ var spare := DrawableTexture2D.new() # painted along and never looked at (`spare
 
 func _init() -> void:
 	if not toned:
-		toned = ShaderMaterial.new()
-		toned.shader = Shader.new()
-		toned.shader.code = TONED
+		toned = Arena.shaded(TONED)
 		toned.set_shader_parameter("into", Film.BACK_IN.inverse())
 		toned.set_shader_parameter("back", Film.BACK_OUT.inverse())
 		printed = Shader.new()

@@ -428,9 +428,7 @@ var asks := 0.0
 var sent := false # whether the chip knows the boxes
 
 func _init() -> void:
-	var look := ShaderMaterial.new()
-	look.shader = Shader.new()
-	look.shader.code = LOOK
+	var look := Arena.shaded(LOOK)
 	material_override = look
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -300, Vector3.ONE * 900)

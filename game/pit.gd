@@ -87,9 +87,7 @@ var left := HOLDS # seconds the coffin stays open, for the display
 
 static func abyss() -> ShaderMaterial:
 	if not abyss_look:
-		abyss_look = ShaderMaterial.new()
-		abyss_look.shader = Shader.new()
-		abyss_look.shader.code = ABYSS
+		abyss_look = Arena.shaded(ABYSS)
 	return abyss_look
 
 # Boxes: [size, middle, colour]. The lid's boxes lie as if the lid's hinge were at zero.

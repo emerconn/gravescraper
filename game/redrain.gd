@@ -42,10 +42,7 @@ var drip := 0.0
 static func make() -> void:
 	if ink:
 		return
-	var made := Shader.new()
-	made.code = LOOK
-	ink = ShaderMaterial.new()
-	ink.shader = made
+	ink = Arena.shaded(LOOK)
 	drops = Arena.many_of(QuadMesh.new(), DROPS, "custom")
 	for i in DROPS:
 		drops.set_instance_transform(i, Transform3D())
