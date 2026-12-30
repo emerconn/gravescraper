@@ -1229,7 +1229,7 @@ const OPENING := ["gun_pistol", "wind", "soil", "ascend", "etch", "carve", "lid"
 	"impact", "groan", "wave", "tread", "head", "casing", "rip", "kill", "rain", "nuke", "thunder"]
 
 static func dispatch(job: Callable, count: int) -> void:
-	workers = WorkerThreadPool.add_group_task(job, count)
+	workers = WorkerThreadPool.add_group_task(job, count, maxi(1, OS.get_processor_count() - 2), true) # low priority gets a third of the threads. Two stay free for floors, torn bodies and shaders
 
 # Makes every sound on other threads. The first sounds made are the sounds the player hears first.
 static func start() -> void:
