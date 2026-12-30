@@ -23,7 +23,7 @@ const PAP_PRICES := [5000, 10000]
 
 const PERKS := Perks.ALL
 const COLORS := {gun = "e8e0c8", ammo = "5dff8f", heal = "ff4a5a", box = "ffb040", pap = "c04dff", redeal = "ffd84a", kit = "7adfff", soda = "ff8a5a", way = "e8e0c8", bench = "ffb46a"}
-const TITLES := {ammo = "AMMO", heal = "PATCH UP", pap = "PACK-A-PUNCH", redeal = "DIG AGAIN", bench = "GUNSMITH"}
+const TITLES := {pap = "PACK-A-PUNCH", redeal = "DIG AGAIN"} # ammunition, bandages and the gunsmith need no name (the user, 2026-12-30)
 const RACK := 2.1 # how wide the gunsmith's wall is
 const BOARDS := -0.143 # and where the front of the boards is
 const RAG_LIES := Vector3(0.56, 0.955, 0.3)
@@ -211,7 +211,6 @@ func build_ammo(color: Color) -> void:
 		links.append([lies, Vector3(0.036, 0.036, 0.08), Arena.matte(Color("a3201a"))])
 		links.append([lies * Transform3D(Basis(), Vector3(0, 0, 0.045)), Vector3(0.039, 0.039, 0.022), metal("c89a3c")])
 	Arena.batch(self, links)
-	label(TITLES.ammo, color, Vector3(-0.42, 1.24, 0.12), true).pixel_size = 0.006
 	light(color.lerp(Color("ffe6b8"), 0.75), Vector3(0.1, 1.5, 0.9))
 	get_child(-1).omni_range = 3.6
 
@@ -341,7 +340,6 @@ func build_cabinet(color: Color) -> void:
 	add_child(Arena.mesh_box(Vector3(0.64, 0.64, 0.08), Arena.matte(Color("c9c4b6")), Vector3(0, 2.48, 0.02)))
 	for size: Vector3 in [Vector3(0.17, 0.5, 0.05), Vector3(0.5, 0.17, 0.051)]:
 		add_child(Arena.mesh_box(size, Arena.glow(Color("e01208"), 1.5), Vector3(0, 2.48, 0.08)))
-	label(TITLES.heal, Color("b01a16"), Vector3(0, 0.915, 0.3), true).pixel_size = 0.0034
 	get_child(-1).outline_size = 0
 	light(color.lerp(Color("fff0e6"), 0.45), Vector3(0, 2.1, 1.2))
 
@@ -381,7 +379,6 @@ func build_bench(color: Color) -> void:
 			folds.append([Vector3((k % 4 - 1.5) * 0.036, 0.004 * ((k * 5) % 3), (k / 4 - 1) * 0.038), Vector3(0.04, 0.018 + 0.008 * ((k * 5) % 3), 0.042), ["6e0c0a", "8a120e"][k % 2] if bloody else ["cfc6ae", "bdb399", "ddd5c0"][k % 3]])
 		show_boxes(folds, look)
 	add_child(Arena.mesh_box(Vector3(1.0, 0.02, 0.1), Arena.glow(color, 3), Vector3(0, 2.59, 0.46)))
-	label(TITLES.bench, color, Vector3(0, 2.84, 0.3))
 	light(color.lerp(Color("fff0d8"), 0.5), Vector3(0, 2.1, 0.8))
 
 # Which part the player looks at, and what hangs there: an attachment on the gun or in the player's hand leaves only a painted shape, and what the
