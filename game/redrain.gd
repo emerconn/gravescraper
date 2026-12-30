@@ -14,12 +14,16 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 uniform float now = 0.0;
 uniform float amount = 0.0;
+uniform vec4 roof = vec4(0.0); // the next floor, from above: from x and z, to x and z
+uniform float roof_at = 0.0; // and how high the floor hangs
 varying float dark;
 void vertex() {
 	vec3 room = vec3(24.0, 16.0, 24.0), seed = INSTANCE_CUSTOM.xyz;
 	vec3 fall = vec3(0.6, -13.0 - seed.x * 5.0, 0.4);
 	vec3 p = mod(seed * room + fall * now - CAMERA_POSITION_WORLD + room * 0.5, room) - room * 0.5;
 	float seen = step(INSTANCE_CUSTOM.w, amount) * step(length(p), 11.5) * step(0.9, length(p));
+	vec3 there = CAMERA_POSITION_WORLD + p;
+	seen *= 1.0 - step(there.y, roof_at) * step(roof.x, there.x) * step(roof.y, there.z) * step(there.x, roof.z) * step(there.z, roof.w); // no blood through a roof
 	vec3 along = normalize(fall), across = normalize(cross(along, p));
 	dark = 0.4 + 0.6 * fract(seed.x * 37.0);
 	vec3 v = CAMERA_POSITION_WORLD + p + (across * VERTEX.x * (0.022 + 0.045 * seed.y * seed.y) + along * VERTEX.y * (0.25 + 0.7 * seed.z)) * seen;
@@ -69,6 +73,16 @@ func amount() -> float:
 func _process(_delta: float) -> void:
 	ink.set_shader_parameter("now", t)
 	ink.set_shader_parameter("amount", amount() * (1 - arena.cover))
+	var lid := roof()
+	ink.set_shader_parameter("roof", Vector4(lid.position.x, lid.position.y, lid.end.x, lid.end.y))
+	ink.set_shader_parameter("roof_at", arena.next.global_position.y if lid else 0.0)
+
+# The next floor, as soon as the floor comes down: under there no blood falls (the user, 2026-12-30).
+func roof() -> Rect2:
+	if not is_instance_valid(arena.next) or not arena.next.visible:
+		return Rect2()
+	var cells: Rect2i = Arena.Floors.area(arena.tower_seed, arena.wave + 1).grow(-1)
+	return Rect2(cells.position * Arena.CELL, cells.size * Arena.CELL)
 
 func _physics_process(delta: float) -> void:
 	t += delta
@@ -80,10 +94,11 @@ func _physics_process(delta: float) -> void:
 		return
 	var hard := amount()
 	var you: Vector3 = arena.player.position
+	var lid := roof()
 	for k in int(hard * 13 + randf()):
 		var off := Vector2.from_angle(randf() * TAU) * 13 * sqrt(randf())
 		var at := Vector3(you.x + off.x, arena.level.global_position.y, you.z + off.y)
-		if arena.pools.is_floor(at, Vector3.UP) and not (arena.shell and arena.shell.is_covered(at)):
+		if arena.pools.is_floor(at, Vector3.UP) and not (arena.shell and arena.shell.is_covered(at)) and not lid.has_point(Vector2(at.x, at.z)):
 			arena.pools.paint(at, randf_range(0.14, 0.6), randf_range(0.7, 1.0), randf(), randf_range(0.4, 0.8))
 			arena.pools.quiet = 0.0
 			if k < 2:
@@ -92,7 +107,7 @@ func _physics_process(delta: float) -> void:
 				b.fastest = 2.6
 				b.life = 0.35
 	drip -= delta * hard * (1 - arena.cover)
-	if drip < 0:
+	if drip < 0 and not lid.has_point(Vector2(you.x, you.z)):
 		drip = randf_range(0.12, 0.4)
 		arena.player.limbs.splashed(arena.player.position + Vector3.UP, 0.5)
 		arena.hud.eyes.land(Vector2(randf() * arena.hud.eyes.wide, randf()), randf_range(0.006, 0.02), randf_range(0.5, 0.9))
