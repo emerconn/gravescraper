@@ -1238,7 +1238,11 @@ func gore() -> void:
 		check(clear_of, "floor %d: coffins and stands have room and leave the stairs free" % n)
 		var blood = a.RedRain.new() # a boss died just before the next floor came down
 		blood.arena = a
-		check(a.next.visible and blood.roof().has_point(Vector2(p.position.x, p.position.z)), "and no blood rains through the floor that hangs over the player")
+		var none: bool = not blood.roof().has_area() # no floor hangs there yet
+		a.next = Node3D.new()
+		check(none and blood.roof().has_point(Vector2(p.position.x, p.position.z)), "and no blood rains through the floor that hangs over the player")
+		a.next.free()
+		a.next = null
 		blood.free()
 		check(stands.coffin.size() == 3 and stands.has("gun") and stands.has("redeal") and stands.has("soda") and stands.has("pap") == (n == 4) and stands.has("bench"), "floor %d offers three coffins%s" % [n, ", and Black Forge is out there before the boss" if n == 4 else ""])
 		var foot: Vector3 = a.by_stairs(0, 0)

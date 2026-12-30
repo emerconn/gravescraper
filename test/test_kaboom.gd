@@ -87,6 +87,7 @@ func lightning(a, p) -> void:
 	var lamps: Array = a.level.get_children().filter(func(n): return n is OmniLight3D and n.has_meta("shine"))
 	lamps.sort_custom(func(x, y): return x.global_position.distance_to(p.position) < y.global_position.distance_to(p.position))
 	var top := func(lamp: OmniLight3D) -> Vector3: return lamp.get_meta("shine").global_position + Vector3.UP * 0.2
+	var floor_was: int = a.wave
 	while not bolt.breaks_for_good(top.call(lamps[0])): # another floor number is another throw of the dice
 		a.wave += 1
 	var l: OmniLight3D = lamps[0]
@@ -117,6 +118,7 @@ func lightning(a, p) -> void:
 	check(bolt.dark.is_empty(), "and hits nothing")
 	var rods := range(60).map(func(_i): return bolt.rod()).filter(func(r): return r != null)
 	check(rods.all(func(r): return r.distance_to(p.position) > bolt.REACH.x - 1), "never right on top of you (%d)" % rods.size())
+	a.wave = floor_was
 	await frames(240)
 	a.timer = timer
 	clear(a)
@@ -213,7 +215,8 @@ func kaboom(a, p) -> void:
 			late.append([from[e], due, gone[e]])
 	check(gone.size() == victims.size() and late.is_empty(), "each enemy when the wave gets there %s" % [late])
 	var burnt: Array = a.level.get_children().filter(func(c: Node) -> bool: return c is Decal)
-	check(burnt.size() >= mini(victims.size(), 4) / 2 and burnt.all(func(d: Decal) -> bool: return d.basis.y.y > 0 and absf(d.global_position.y - a.floor_y(a.wave)) < 9), "the crowd's shapes are burnt into the floor and the walls (%d of %d)" % [burnt.size(), victims.size()])
+	var astray: Array = burnt.filter(func(d: Decal) -> bool: return d.basis.y.y <= 0 or absf(d.global_position.y - a.floor_y(a.wave)) > 9)
+	check(burnt.size() >= mini(victims.size(), 4) / 2 and astray.is_empty(), "the crowd's shapes are burnt into the floor and the walls (%d of %d) %s" % [burnt.size(), victims.size(), astray.map(func(d: Decal) -> Array: return [d.basis.y, d.global_position, d.size])])
 	var glows: Array = burnt.map(func(d: Decal) -> float: return d.emission_energy)
 	check(glows.all(func(much: float) -> bool: return much > 0.5) and burnt.all(func(d: Decal) -> bool: return d.texture_emission != null), "and the shapes still glow %s" % [glows])
 	check(a.sight.sunk == 0 or p.health < 36, "the player sees as ever")
