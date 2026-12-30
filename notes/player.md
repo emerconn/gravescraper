@@ -42,7 +42,7 @@ Movement and view run on springs, so everything has weight. Most important: move
 
 - **C dodges** (`dodge`, then `lunge`, `DODGE`): one long, low stride of over 4 m that ends with a foot slamming down. Nothing hits the player for most of the stride.
 - **V hits with the gun** (`melee`, `strike` in `blows.gd`): pistols whip with the right hand alone and the bow with the left (`WHIPS`), every longer gun drives the butt into the enemies, as the user asked, and a gun with a bayonet stabs.
-- **V kept down** (`v`, `puts_away` in `blows.gd`; the user) puts away what the player hits with, or gets the axe out. With no enemy in reach the blow waits until the player lets go of V, so the player doesn't chop at nothing.
+- **V kept down** (`v`, `puts_away` in `blows.gd`) puts away what the player hits with ([left-hand](left-hand.md)).
 - **A blow knocks a zombie off balance** (`stagger` in `enemy.gd`) and spoils what the zombie was about to do.
 
 ## Over a railing (`hurdle.gd`)

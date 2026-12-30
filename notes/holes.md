@@ -22,7 +22,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 ## The rules here
 
 - **Smaller holes never change a path**, so no enemy gets stuck: enemies walk by the map, but see and strike through holes. The map only changes when a whole cell falls.
-- **Never use `TIME` in the two shaders for holes**, and draw as little as possible with a shader that writes `DEPTH`. The reasons are in [speed](speed.md). `with_holes` (`paint.gd`) replaces every `TIME` with `now`, which only moves while something burns.
+- **Never use `TIME` in the two shaders for holes**, and draw as little as possible with a shader that writes `DEPTH`. The reasons are in [light](light.md) (`TIME`) and [speed](speed.md) (`DEPTH`). `with_holes` (`paint.gd`) replaces every `TIME` with `now`, which only moves while something burns.
 - **After a change to the blocks call `shows_soon`**, and `shows` for a cell that falls: the pictures go to the graphics chip once per step, and lamps draw shadows again only when something has moved.
 - **Tell friends**: a bullet goes through `bullet`, a fist or a body through `shot`, and both tell the friends. `hits` and `picks` only do the work, for what each game works out alone.
 

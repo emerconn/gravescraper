@@ -15,12 +15,11 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 
 - **Draw everything new once in `warmup.gd`**, behind the loading screen: new effects, materials, text sizes, and the display's materials too. The engine compiles a shader the first time a new combination of features is drawn: 10 to 200 ms, on a player's first evening 0.6 seconds.
 - **Start materials from `Arena.plain()`.** Few different shaders keep the loading short.
-- **`duplicate()` before changing** a mesh or material from `mesh_box`, `matte` or `glow` (`boxes.gd`): all three hand out shared meshes and materials.
 - **Anything made of many boxes goes through `batch`** in `boxes.gd`, which draws thousands at once.
 - **A new kind of light is a new shader for everything the light touches.** `warmup.gd` draws everything once under a `SpotLight3D` (flashlight, church window, helicopter, slab), with and without lamps. Do the same before adding another kind of light. Never add a second `DirectionalLight3D`: lightning and the KABOOM borrow the moon for that reason.
 - **A canvas shader and a fog shader need the code before a material gets the shader:** `shader.code = ...` first, then `material.shader = shader`. Otherwise everything stays white, or the fog is fifty times too thick, without a word.
 - **`DEPTH` in a shader is dear:** the shader is worked out in full for everything that stands behind something. Draw only the few points that need `DEPTH` that way.
-- **`TIME` together with `discard`, or points moved by `TIME`,** makes the engine draw the shadows of every lamp in reach anew in every frame. Use a uniform that is only set while something moves (`now` in `paint.gd`).
+- **Never `TIME` together with `discard`, or points moved by `TIME`:** [light](light.md) says why.
 - **What lies on the player's eyes** is drawn over all 7 million dots of the screen, not only the 2 million of the world, so that shader does no work for what isn't there.
 
 ## Heavy work in one step
