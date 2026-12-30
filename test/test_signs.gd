@@ -505,6 +505,8 @@ func photographs(a, p) -> void:
 	var folder := "user://photographs_%d" % OS.get_process_id()
 	check(album.folder.begins_with("user://"), "a test never writes among the player's pictures (%s)" % album.folder)
 	album.folder = folder
+	var shown := []
+	album.opens = func(path: String) -> void: shown.append(path)
 	for old: Dictionary in album.photos.duplicate():
 		album.forget(old)
 	var die := func(many: int) -> void:
@@ -569,7 +571,14 @@ func photographs(a, p) -> void:
 	for i in 60:
 		await process_frame
 	var files := DirAccess.get_files_at(folder)
-	check(files.size() == 1 and album.says(album.photos[2]) == "KEPT", "a click keeps the picture %s" % [files])
+	check(files.size() == 1 and album.says(album.photos[2]).begins_with("KEPT. CLICK"), "a click keeps the picture %s" % [files])
+	check(shown.is_empty(), "the first click leaves the player in the full screen")
+	point.call("press")
+	point.call("release")
+	for i in 60:
+		await process_frame
+	check(files and shown == [ProjectSettings.globalize_path(folder.path_join(files[0]))] and DirAccess.get_files_at(folder) == files, "the second click shows the file in the folder %s" % [shown])
+	check(album.photos[2].name.get_aabb().size.x < album.PAPER.x, "and the text stays on the paper (%.2f m)" % album.photos[2].name.get_aabb().size.x)
 	check(files and Image.load_from_file(folder.path_join(files[0])).get_size() == Vector2i(64, 40), "as large as the picture is")
 	check(a.over and album.photos.size() == album.MOST, "and doesn't start the game")
 	prints = album.photos.map(func(m: Dictionary) -> WeakRef: return weakref(m.picture))

@@ -1,6 +1,6 @@
 extends Node
 # Photographs of a run (issue 39). arena.gd says when something happens, the album takes a picture a few frames later, when the bodies fly, and at the end the
-# best pictures hang in the player's grave (grave.gd). A click there keeps a picture as a file. Nobody is told while the player plays.
+# best pictures hang in the player's grave (grave.gd). A click there keeps a picture as a file, and one more click shows the file. Nobody is told while the player plays.
 # A picture never stops the game: `Lens` hands over what the engine has drawn of the world, before the display comes on top, and the graphics chip copies that
 # onto a print, with the same film as on the screen (film.gd). Only a click reads a print back.
 
@@ -72,6 +72,7 @@ class Lens extends CompositorEffect:
 			to.call_deferred(drawn.get_color_texture(), Vector2(drawn.get_internal_size()))
 
 static var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("Gravescraper") if DisplayServer.get_name() != "headless" else "user://photographs"
+static var opens := OS.shell_show_in_file_manager # Finder or Explorer, with the file marked
 static var toned: ShaderMaterial
 static var printed: Shader
 
@@ -259,7 +260,9 @@ func pin(grave: Node3D) -> void:
 		picture.position = Vector3(0, PAPER.y / 2 - 0.04 - SHOWN.y / 2, 0.012)
 		p.on.add_child(picture)
 		p.on.add_child(Arena.mesh_box(Vector3(0.045, 0.045, 0.06), Arena.matte(Color("4a4642")), Vector3(0.02, PAPER.y / 2 - 0.045, 0.03)))
-		p.name = grave.written(says(p), minf(0.062, 1.45 / says(p).length()), grave.INK)
+		p.name = grave.written(says(p), 0.062, grave.INK)
+		p.high = p.name.pixel_size
+		fits(p)
 		p.name.position = Vector3(0, -PAPER.y / 2 + 0.075, 0.013)
 		p.name.rotation.z = randf_range(-0.02, 0.02)
 		p.on.add_child(p.name)
@@ -274,6 +277,10 @@ func pin(grave: Node3D) -> void:
 
 static func says(p: Dictionary) -> String:
 	return p.kept if p.kept else "FLOOR %d. %s" % [p.floor, p.line]
+
+# A long text gets smaller letters, so that the text stays on the paper.
+static func fits(p: Dictionary) -> void:
+	p.name.pixel_size = p.high * minf(1.45 / 0.062 / says(p).length(), 1.0)
 
 # In every frame that the dead player lies there: one print after the other drops onto the wall, and the print under the mouse comes closer.
 func hangs(grave: Node3D, delta: float) -> void:
@@ -307,8 +314,11 @@ func hangs(grave: Node3D, delta: float) -> void:
 	for n: Node3D in grave.legend:
 		n.visible = hung <= COMES[grave.how] and grave.pages.shows(n)
 
-# The player wants that picture. The picture is read back here, and becomes a file on another thread.
+# The player wants that picture. The picture is read back here, and becomes a file on another thread. The next click shows the file, and not the first, because the folder's
+# window takes the player out of the full screen.
 func keep(p: Dictionary) -> void:
+	if p.has("file"):
+		opens.call(ProjectSettings.globalize_path(p.file))
 	if p.kept:
 		return
 	p.kept = "KEEPING"
@@ -318,4 +328,9 @@ func keep(p: Dictionary) -> void:
 	Arena.Gore.later(func() -> int:
 		image.clear_mipmaps()
 		image.convert(Image.FORMAT_RGB8)
-		return image.save_png(file), func(went: int) -> void: p.kept = "KEPT" if went == OK else "THE PICTURE CAN'T BE KEPT")
+		return image.save_png(file), func(went: int) -> void:
+			p.kept = "KEPT. CLICK TO SEE THE FILE" if went == OK else "THE PICTURE CAN'T BE KEPT"
+			if went == OK:
+				p.file = file
+			if is_instance_valid(p.name): # or the next game has begun
+				fits(p))
