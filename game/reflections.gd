@@ -112,6 +112,7 @@ func _init(from: Node3D) -> void:
 	msaa_3d = Viewport.MSAA_2X # like the view, or the engine makes every shader twice
 	positional_shadow_atlas_size = 0 # nobody sees the shadows of lamps in a puddle
 	render_target_update_mode = UPDATE_DISABLED
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF # a viewport glides unless told otherwise, and the camera would look between two sides (notes/glide.md)
 	eye.fov = 90
 	eye.cull_mask = 1 # no enemy and nothing in the player's hands, or both would stand still in every puddle
 	add_child(eye)

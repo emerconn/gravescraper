@@ -7450,6 +7450,7 @@ func rigs() -> void:
 	a.reflections.to_take = 0
 	a.reflections.step(0.1)
 	check(((a.reflections.eye.position - p.position) * Vector3(1, 0, 1)).length() < 0.1 and absf(a.reflections.eye.position.y - ground - a.reflections.LOW) < 0.1 and a.reflections.eye.cull_mask & a.SEEN == 0, "what the puddles reflect is seen from where the player is, close to the floor, and without enemies")
+	check(not a.reflections.eye.is_physics_interpolated(), "and the camera looks straight at each side, not on the way there from the side before") # a viewport glides unless told otherwise, and each puddle reflected another wall
 	a.free()
 
 # Space before a railing (hurdle.gd): over the railings of ramps and walkways from both sides, on several towers. Never into steel, never off the tower, and both hands

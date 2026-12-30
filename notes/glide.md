@@ -21,6 +21,7 @@ The game moves 60 times a second and the user's screen shows 120 frames. Without
 - **What comes into the tree or gets another parent** is reset by the engine, but a thing with `top_level` that gets a place only in the next step flies in from the middle of the world: the guts did, 40 metres (`laid` in `innards.gd`).
 - **Copies** (`MultiMesh`) glide when the node says so. When a copy shows another crow in the next step (`flock.gd`), call `reset_instance_physics_interpolation`.
 - **What follows a gliding thing in every frame,** like the ribbon behind an arrow (`trail.gd`), asks `get_global_transform_interpolated()`, or runs ahead of the thing.
+- **Every `SubViewport` glides unless told otherwise**, whatever the viewport hangs in. So the small camera for the puddles looked on the way from one side to the next, and every puddle reflected another wall (`reflections.gd`, 2026-12-29).
 - **`global_transform` is where the thing really is**, and the screen shows the thing up to one step behind. A shot looks for the body where the last picture showed the body (`late` in `shots.gd`). Never `get_position_delta()` for that: the function counts from the last `move_and_slide`, which the Climber and the Choir never call, and every shot missed.
 
 ## To check
