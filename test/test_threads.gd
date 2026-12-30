@@ -3,6 +3,7 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_threads.gd -- threads
 
 const Gore := preload("res://game/gore.gd")
+const Sfx := preload("res://game/sfx.gd")
 
 func _initialize() -> void:
 	if "quits" in OS.get_cmdline_user_args():
@@ -18,6 +19,8 @@ func _initialize() -> void:
 # The player quits while work of low priority still waits in line, as shaders do that the graphics chip needs for the first time. Godot 4.8 then freezes for good (#126038),
 # and so did the game. A separate game quits, because a test can't quit and go on.
 func gets_out() -> void:
+	while Sfx.started and (Sfx.all.is_empty() or Sfx.pending > 0): # the test still makes sounds, and on a full machine leaves too little to the game that quits
+		await process_frame
 	var game := OS.create_process(OS.get_executable_path(), ["--headless", "--script", "res://test/test_threads.gd", "--", "quits"])
 	var from := Time.get_ticks_msec()
 	while OS.is_process_running(game) and Time.get_ticks_msec() - from < 60000:
