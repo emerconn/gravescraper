@@ -166,6 +166,9 @@ static func model() -> Node3D:
 		root.add_child(Arena.mesh_box(Vector3(0.012, 0.016, 0.24), Arena.glow(Color("b06bff"), 3), Vector3(side * 0.07, 0.042, -0.02)))
 	return root
 
+func _init() -> void:
+	physics_interpolation_mode = Arena.GLIDES # until the coffin is down
+
 func _ready() -> void:
 	add_to_group("drones")
 	look = model()
@@ -278,6 +281,7 @@ func fly(delta: float) -> void:
 
 # The coffin is down, and as big as a real coffin.
 func open() -> void:
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF # from now on `_process` shakes the coffin
 	t = 0.0
 	look.hide()
 	coffin.show()

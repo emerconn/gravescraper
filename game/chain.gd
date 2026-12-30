@@ -48,6 +48,9 @@ var calm := 0 # steps since the chain moved
 var light: OmniLight3D
 var from_friend := false # a friend's: the chain only shows here, and the friend's machine says when the chain breaks
 
+func _init() -> void:
+	physics_interpolation_mode = Arena.GLIDES
+
 func launch(gun: Dictionary, from: Vector3) -> void:
 	longest = lerpf(WIDE[0], WIDE[1], power)
 	scrape = lerpf(SCRAPES[0], SCRAPES[1], power)
@@ -283,6 +286,7 @@ func move(tips: Array, delta: float) -> void:
 
 func show_links() -> void:
 	var many := clampi(int(long / LINK), 3, multimesh.instance_count)
+	var had := multimesh.visible_instance_count
 	multimesh.visible_instance_count = many
 	for k in many:
 		var along := (k + 0.5) / many * (POINTS - 1)
@@ -293,6 +297,8 @@ func show_links() -> void:
 			continue
 		var turned := Basis.looking_at(off, Vector3.UP if absf(off.y) < off.length() * 0.95 else Vector3.RIGHT)
 		multimesh.set_instance_transform(k, Transform3D(turned * Basis(Vector3.BACK, PI / 2 * (k % 2) + 0.4), at[i] + off * (along - i)))
+		if k >= had: # a link that has just come out
+			multimesh.reset_instance_physics_interpolation(k)
 
 # --- What the chain does to enemies ---
 

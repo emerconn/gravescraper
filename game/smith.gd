@@ -830,6 +830,7 @@ func tear_out(at: Vector3) -> void:
 	if from.distance_to(me.position) > 9:
 		from = me.position - me.basis.z * 5
 	stone = thing("stone", "", arena)
+	stone.physics_interpolation_mode = Arena.GLIDES
 	arena.game.add_child(stone)
 	stone.position = from + Vector3.DOWN * 0.9
 	stone_for = 0
@@ -926,6 +927,7 @@ static func rubble(arena: Node3D, at: Vector3, out: Vector3) -> void:
 
 func throw_scythe(g: Dictionary) -> void:
 	sickle = thing("sickle", "scythe %d %d" % [g.level, Guns.FITS.keys().find(g.fit) + 1], arena)
+	sickle.physics_interpolation_mode = Arena.GLIDES
 	arena.game.add_child(sickle)
 	away = {at = me.camera.global_transform * Vector3(0.25, -0.25, -0.8), way = me.aim_way(), faces = Vector2(me.rotation.y, me.camera.rotation.x), left = g.stats.thrown, back = false, done = [], turn = 0.0, tilt = randf_range(-0.25, 0.25)}
 	links = sickle.get_node("links")
@@ -1016,12 +1018,15 @@ func reel_in(delta: float) -> void:
 static func hang_chain(on: MultiMesh, from: Vector3, to: Vector3, sags: float, clock: float) -> void:
 	var far := from.distance_to(to)
 	var many := clampi(int(far / 0.12), 1, LINKS)
+	var had := on.visible_instance_count
 	on.visible_instance_count = many
 	for i in many:
 		var u := (i + 0.5) / many
 		var at := from.lerp(to, u) + Vector3.DOWN * sags * 4 * u * (1 - u) + Vector3(sin(u * 17 + clock * 30), cos(u * 13 + clock * 26), 0) * 0.035
 		var along := (to - from).normalized() + Vector3.DOWN * sags * 4 * (1 - 2 * u) / maxf(far, 0.5)
 		on.set_instance_transform(i, Transform3D(Basis.looking_at(along, Vector3.UP if absf(along.normalized().y) < 0.98 else Vector3.RIGHT) * Basis(Vector3.BACK, PI / 2 * (i % 2)).scaled_local(Vector3.ONE * 0.45), at))
+		if i >= had: # a link that has just come out
+			on.reset_instance_physics_interpolation(i)
 
 # --- Incense ---
 

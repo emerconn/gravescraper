@@ -74,6 +74,9 @@ var yaw := 0.0
 var level := 0 # how many Apaches were there before
 var veer := 0.0 # seconds left of swinging out after a salvo
 
+func _init() -> void:
+	physics_interpolation_mode = Arena.GLIDES
+
 func _ready() -> void:
 	add_to_group("drones")
 	var stick := Node3D.new()
@@ -125,6 +128,7 @@ func _physics_process(delta: float) -> void:
 			basis = Basis(Vector3.UP, heading)
 			show()
 			cone.show()
+			reset_physics_interpolation()
 			turn_to("rise")
 		else:
 			chopping(0.25 * since)
@@ -352,6 +356,7 @@ func rockets(delta: float) -> void:
 		burns(r, arena)
 		r.position = look.global_transform * Vector3(1.7 * (1 if salvo % 2 else -1), -0.55, -1.2)
 		r.way = (-basis.z + Vector3.DOWN * 0.1).normalized()
+		r.basis = Basis.looking_at(r.way)
 		velocity += basis.z * 0.5
 		arena.play_for_all("launch", r.position)
 		arena.sounds.passing("exhaust", r, r.position)
@@ -386,8 +391,10 @@ func light_up(at: Vector3) -> void:
 		return
 	cone.global_basis = Basis.looking_at(to.normalized(), Vector3.UP).scaled(look.scale)
 	var wall: Dictionary = arena.ray(from, from + to * 0.97, Arena.WORLD)
-	spot.show()
 	spot.position = aimed + Vector3.UP * 1.6 if not wall else wall.position - to.normalized() * 0.9
+	if not spot.visible:
+		spot.show()
+		spot.reset_physics_interpolation()
 	spot.omni_range = 7.0 if not wall else 3.5 # or the light would light up what's behind the wall
 
 # Away along a street, faster and faster.
@@ -464,6 +471,9 @@ class Rocket extends Node3D:
 	var to := Vector3.ZERO
 	var fast := 14.0
 	var since := 0.0
+	func _init() -> void:
+		physics_interpolation_mode = Arena.GLIDES
+
 	func _ready() -> void:
 		add_to_group("rockets") # friends hear about everything in here (`snap_drones` in mate.gd)
 	func _physics_process(delta: float) -> void:

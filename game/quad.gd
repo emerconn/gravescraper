@@ -40,8 +40,10 @@ var tumble := Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)
 var blinks := 0.0
 var laser := Arena.mesh_box(Vector3(0.012, 0.012, 1), Arena.glow(Color("ff2a1c"), 3))
 
-func _ready() -> void:
+func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
+
+func _ready() -> void:
 	add_to_group("drones")
 	look = model()
 	add_child(look)

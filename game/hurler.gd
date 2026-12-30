@@ -728,8 +728,10 @@ class Hook extends Node3D:
 	var links := MultiMeshInstance3D.new()
 	var had := 0 # the hurler's health when the hook got the player
 
-	func _ready() -> void:
+	func _init() -> void:
 		physics_interpolation_mode = Arena.GLIDES
+
+	func _ready() -> void:
 		iron = Bodies.prop("hook", Giants.hook())
 		iron.scale = Vector3.ONE * 1.5
 		add_child(iron)

@@ -21,8 +21,10 @@ var missed := false # the player slipped past the orb, so the orb is for the ene
 var blobs: Array[MeshInstance3D] = []
 var drips := CPUParticles3D.new()
 
-func _ready() -> void:
+func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
+
+func _ready() -> void:
 	add_to_group("acid")
 	var acid := Arena.glow(ACID, 1.1)
 	var dark := Arena.glow(Color("4f8a12"), 0.7)

@@ -36,8 +36,10 @@ static func take(arena: Node3D, at: Vector2i) -> RigidBody3D:
 	arena.game.add_child(me)
 	return me
 
-func _ready() -> void:
+func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
+
+func _ready() -> void:
 	mass = 110
 	collision_layer = Arena.DEAD
 	collision_mask = Arena.SOLID

@@ -243,6 +243,9 @@ class Boulder extends Node3D:
 	var spin := Vector3(randf_range(-7, 7), randf_range(-4, 4), randf_range(-7, 7))
 	var shade := MeshInstance3D.new()
 
+	func _init() -> void:
+		physics_interpolation_mode = Arena.GLIDES
+
 	func _ready() -> void:
 		add_to_group("boulders")
 		var stone := Wreck.rubble_look(arena)

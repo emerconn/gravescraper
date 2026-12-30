@@ -11,8 +11,10 @@ var trail := Color.TRANSPARENT # of dust or embers behind the lob
 var lands: Callable # with where the lob is, and what's under the lob
 var life := 6.0
 
-func _ready() -> void:
+func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
+
+func _ready() -> void:
 	add_to_group("lobs")
 
 func _physics_process(delta: float) -> void:

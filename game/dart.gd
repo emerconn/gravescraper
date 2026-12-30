@@ -35,8 +35,10 @@ var mark: Node3D
 var bank := 0.0
 var ribbon: Trail3D
 
-func _ready() -> void:
+func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
+
+func _ready() -> void:
 	add_to_group("drones")
 	look = model()
 	add_child(look)

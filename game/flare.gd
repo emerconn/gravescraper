@@ -35,6 +35,7 @@ static func lit(on: Node3D, where: Node3D, of: String, held := false) -> Node3D:
 	return f
 
 func _ready() -> void:
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF # the fire changes in every frame, whatever the flare hangs on (notes/glide.md)
 	light.light_color = Color(KINDS[kind][1])
 	light.omni_range = 5.0 if in_hand else 17.0
 	light.omni_attenuation = 1.3
@@ -58,7 +59,7 @@ func _process(delta: float) -> void:
 	strong = move_toward(strong, want, delta * (9 if want > strong else 14))
 	var shakes := strong * randf_range(0.72, 1.12) * (1.5 - minf(t * 2, 0.5)) # the flare blazes up when the flare catches
 	light.light_energy = BRIGHT * shakes * (0.18 if in_hand else 1.0)
-	light.global_position = global_position + Vector3.UP * (0.05 if in_hand else 0.45)
+	light.global_position = (global_position if in_hand else get_global_transform_interpolated().origin) + Vector3.UP * (0.05 if in_hand else 0.45)
 	var big := (0.026 if in_hand else 0.09) * shakes
 	for k in core.size():
 		core[k].visible = strong > 0.05

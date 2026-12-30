@@ -47,8 +47,10 @@ static func looking(is_bolt: bool, tail: Color) -> Mesh:
 		root.free()
 	return looks[key]
 
-func _ready() -> void:
+func _init() -> void:
 	physics_interpolation_mode = Arena.GLIDES
+
+func _ready() -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = looking(bolt, Color(stats.glow))
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -631,8 +631,10 @@ class Lying extends Node3D:
 	var gleam := OmniLight3D.new()
 	var t := 0.0
 
-	func _ready() -> void:
+	func _init() -> void:
 		physics_interpolation_mode = Arena.GLIDES
+
+	func _ready() -> void:
 		add_to_group("axes")
 		var axe_look := Self.model(bites)
 		axe_look.name = "look"

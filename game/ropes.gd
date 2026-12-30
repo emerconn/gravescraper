@@ -40,6 +40,7 @@ var yanked := 0.0 # seconds until the gallows wheel turns again
 var ticks := 0.0
 var spun := 0.0 # how far the drum on the gun has turned
 var drawn := 0 # how many copies the last picture used
+var whose := {} # copies: which piece of which rope each copy was a step ago
 
 func _ready() -> void:
 	line = Lifeline.new(arena)
@@ -57,6 +58,7 @@ static func copies_of(mesh: Mesh, many: int, coloured: bool) -> MultiMesh:
 	copies.use_colors = coloured
 	copies.mesh = mesh
 	copies.instance_count = many
+	copies.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip as soon as the ropes glide (notes/glide.md)
 	return copies
 
 # A piece of rope and a harpoon, for the warm-up.
@@ -616,6 +618,8 @@ func draws() -> void:
 	var h := 0
 	var l := 0
 	var copies := lines.multimesh
+	for one: MultiMeshInstance3D in [lines, hooks, loops]:
+		one.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF if held else Arena.GLIDES # a rope in the gun moves in every frame, like the gun
 	for rope: Rope in all:
 		var colour := Color.WHITE
 		if rope.stats.has("dyed"):
@@ -630,7 +634,7 @@ func draws() -> void:
 				continue
 			var z := off / -far
 			var x := (Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT).cross(z).normalized()
-			copies.set_instance_transform(n, Transform3D(x, z.cross(x), z * far * 1.02, a + off / 2))
+			put(copies, n, rope, k, Transform3D(x, z.cross(x), z * far * 1.02, a + off / 2))
 			copies.set_instance_color(n, colour)
 			n += 1
 		for i in 2:
@@ -639,14 +643,14 @@ func draws() -> void:
 				continue
 			var way := e.way
 			if e.kind == "enemy" and rope.is_there(e):
-				loops.multimesh.set_instance_transform(l, noose(rope, i))
+				put(loops.multimesh, l, rope, i, noose(rope, i))
 				l += 1
 			if e.kind in ["enemy", "thing"] and rope.is_there(e):
 				way = (e.who if e.kind == "thing" else rope.mesh_of(e)).global_basis * e.way
 			if way.length_squared() < 1e-6:
 				way = Vector3.DOWN
 			way = way.normalized()
-			hooks.multimesh.set_instance_transform(h, Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT), e.spot - way * 0.06))
+			put(hooks.multimesh, h, rope, i, Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT), e.spot - way * 0.06))
 			h += 1
 	copies.visible_instance_count = n
 	hooks.multimesh.visible_instance_count = h
@@ -655,6 +659,19 @@ func draws() -> void:
 	hooks.visible = h > 0
 	loops.visible = l > 0
 	drawn = n
+	for one: Array in [[copies, n], [hooks.multimesh, h], [loops.multimesh, l]]:
+		if whose.has(one[0]):
+			whose[one[0]].resize(one[1])
+
+# A copy that was a piece of another rope a step ago doesn't glide over there (notes/glide.md).
+func put(copies: MultiMesh, n: int, rope: Rope, k: int, to: Transform3D) -> void:
+	copies.set_instance_transform(n, to)
+	var were: Array = whose.get_or_add(copies, [])
+	if n >= were.size():
+		were.resize(n + 1)
+	if were[n] is not Array or were[n][0] != rope or were[n][1] != k:
+		were[n] = [rope, k]
+		copies.reset_instance_physics_interpolation(n)
 
 # --- With friends ---
 

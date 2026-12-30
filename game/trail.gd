@@ -117,7 +117,7 @@ func suits(s: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	var goes := over < 2 and is_instance_valid(of) and of.is_visible_in_tree()
-	var to := (of.global_transform if over else of.get_global_transform_interpolated()) * at if goes else global_position # where the player sees the arrow (notes/glide.md), and at last where the arrow is stuck
+	var to := (of.get_global_transform_interpolated() if not over and of.is_physics_interpolated() else of.global_transform) * at if goes else global_position # where the player sees the arrow (notes/glide.md), and at last where the arrow is stuck
 	if over == 1:
 		over = 2
 	if goes and holder:

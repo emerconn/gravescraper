@@ -102,6 +102,7 @@ class Lying extends RigidBody3D:
 	var dropping := false
 	var landed := false
 	func _init() -> void:
+		physics_interpolation_mode = Arena.GLIDES
 		collision_layer = Arena.DEAD
 		collision_mask = Arena.SOLID
 		mass = 3
