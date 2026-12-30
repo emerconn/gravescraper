@@ -187,7 +187,8 @@ func _ready() -> void:
 		orb.flesh = flesh
 		orb.process_mode = PROCESS_MODE_DISABLED
 		all.add_child(orb)
-	for smoke: CPUParticles3D in [Vents.puff(), Vents.flames()]:
+	for kind: String in Vents.JETS:
+		var smoke := Vents.jet(kind)
 		smoke.process_mode = PROCESS_MODE_ALWAYS
 		smoke.local_coords = true # or the particles don't get tiny with all the rest: an orange box stood before the headstone (the user, twice)
 		all.add_child(smoke)

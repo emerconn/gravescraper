@@ -1298,14 +1298,8 @@ func do_steam(t: Dictionary, delta: float) -> bool:
 		t.bite = 0.0
 		var many_jets := clampi(ceili(t.long / 0.9), 1, 9)
 		for k in many_jets:
-			var jet := Vents.puff()
-			jet.amount = 40
-			jet.lifetime = 0.95
-			jet.color = Color(1.0, 1.2, 1.35, 1.25)
-			jet.initial_velocity_min = 3.0
-			jet.initial_velocity_max = 5.5
-			jet.scale_amount_max = 1.9
-			jet.emission_box_extents = Vector3(absf(way.x), 0.1, absf(way.z)) * 0.8 + Vector3.ONE * 0.1
+			var jet := Vents.jet("wall")
+			jet.rotation.y = atan2(-way.z, way.x) # the long side of the box along the joint
 			jet.position = t.at.lerp(t.to, (k + 0.5) / many_jets) + Vector3.UP * 0.1
 			add_child(jet)
 			jet.emitting = true
@@ -1329,7 +1323,7 @@ func do_steam(t: Dictionary, delta: float) -> bool:
 			hot.life = 1.0
 			hot.shrinks = true
 		return false
-	for jet: CPUParticles3D in t.jets:
+	for jet: GPUParticles3D in t.jets:
 		jet.emitting = false
 	if t.step == 1:
 		t.step = 2

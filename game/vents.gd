@@ -35,16 +35,61 @@ void fragment() {
 }
 """
 
-static var steam_look: StandardMaterial3D
-static var fire_look: StandardMaterial3D
+const JETS := { # box: half the size of the place where the blocks come out. speed: the slowest and the fastest. tumbles: degrees a second. least, most: how wide, high and deep a block is
+	puff = {amount = 110, secs = 2.6, box = Vector3(0.45, 0.04, 0.45), speed = Vector2(0.35, 0.95), tumbles = 50, least = Vector3.ONE * 0.08, most = Vector3.ONE * 0.27, steam = Color(1, 0.95, 0.9, 0.34), drift = Vector3(0.12, 0.25, 0.05)}, # what a grate breathes out all the time
+	hiss = {amount = 90, secs = 0.7, box = Vector3(0.45, 0.04, 0.45), speed = Vector2(2.5, 4.5), tumbles = 50, least = Vector3.ONE * 0.08, most = Vector3.ONE * 0.27, steam = Color(1, 0.95, 0.9, 0.34)}, # before the fire
+	wall = {amount = 90, secs = 0.95, box = Vector3(0.9, 0.1, 0.1), speed = Vector2(3.0, 5.5), tumbles = 50, least = Vector3.ONE * 0.08, most = Vector3.ONE * 0.43, steam = Color(1, 1.2, 1.3, 0.6)}, # out of a joint of the floor (haunt.gd)
+	flames = {amount = 150, secs = 0.7, box = Vector3(0.45, 0.04, 0.45), speed = Vector2(2.6, 7.5), tumbles = 420, least = Vector3(0.05, 0.18, 0.04), most = Vector3(0.21, 0.62, 0.17)}}
+# Steam and fire are hard little blocks, splinters and slabs that tumble round all three axes, and the graphics chip moves every block (GPUParticles3D).
+# The fire is white hot at the bottom, then yellow, orange and red, and goes block by block as soot. The steam glows over the grate and gets pale and thin.
+const BLOCK := """
+shader_type spatial;
+#include "res://game/light.gdshaderinc"
+render_mode unshaded, shadows_disabled;
+varying vec3 cube;
+varying flat float u; // how far through the block's life
+varying flat float dice;
+varying float side; // no two sides are alike, or the blocks melt into one
+void vertex() {
+	cube = VERTEX;
+	u = INSTANCE_CUSTOM.y;
+	dice = fract(float(INSTANCE_ID) * 0.618 + 0.1);
+	side = dot(normalize(MODEL_NORMAL_MATRIX * NORMAL), vec3(0.4, 0.6, 0.0));
+	float far = length(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD); // right before the player's eyes only small splinters fly, or one block would hide everything
+	VERTEX *= mix(0.4, 1.0, smoothstep(0.5, 1.6, far)) * smoothstep(0.15, 0.4, far);
+#ifdef STEAM
+	VERTEX *= 0.35 + 0.65 * u;
+#else
+	VERTEX *= smoothstep(-0.5, 0.25, u) * mix(1.0, 0.25, smoothstep(0.25, 1.0, u));
+#endif
+}
+void fragment() {
+	float grain = fract(sin(dot(floor((cube + 0.5) * vec3(1.999, 3.999, 1.999)), vec3(12.9898, 78.233, 37.719)) + floor(dice * 97.0)) * 43758.5453);
+#ifdef STEAM
+	if (grain * 1.15 + 0.12 < u * u * 1.2) { discard; } // the block is eaten up, in smaller blocks
+	ALBEDO = to_light(COLOR.rgb * mix(vec3(1.0, 0.66, 0.4), vec3(0.92, 0.9, 0.88), smoothstep(0.0, 0.5, u)) * (0.85 + 0.15 * side));
+	ALPHA = clamp(COLOR.a * (0.75 + 0.5 * grain) * smoothstep(0.0, 0.2, u) * smoothstep(1.0, 0.3, u), 0.0, 1.0);
+#else
+	float heat = 0.95 - u * (0.55 + 0.5 * dice) + 0.13 * side, coal = 1.0 - smoothstep(0.05, 0.6, heat);
+	if (grain < coal * 1.3 - 0.45) { discard; }
+	vec3 fire = mix(vec3(0.66, 0.17, 0.012), vec3(1.0, 0.4, 0.025), smoothstep(0.3, 0.55, heat));
+	fire = mix(fire, vec3(1.0, 0.72, 0.24), smoothstep(0.6, 0.85, heat));
+	fire *= smoothstep(0.02, 0.32, heat) * mix(1.0, 1.7, smoothstep(0.8, 1.05, heat));
+	ALBEDO = to_light(fire * (1.0 - coal * 0.6 * fract(grain * 7.0)) + vec3(0.02, 0.017, 0.015));
+#endif
+}
+"""
+
 static var heat_look: ShaderMaterial
+static var looks := {} # whether steam: the material
+static var moves := {} # kind of jet: how the blocks fly
 
 var arena: Node3D
 var grates: Array[Vector3] = [] # on this floor, in metres
 var due: Array[float] = [] # seconds until each does something next
 var going := {} # grate: seconds since the grate began to hiss
 var fires := {} # grate: everything the player sees of the fire
-var steam: Array[CPUParticles3D] = []
+var steam: Array[GPUParticles3D] = []
 var shimmer: Array[MeshInstance3D] = []
 var think := 0.0
 var bite := 0.0
@@ -55,7 +100,7 @@ func add(at: Vector3) -> void:
 
 func _ready() -> void:
 	for i in STEAMING:
-		var s := puff()
+		var s := jet("puff")
 		steam.append(s)
 		add_child(s)
 		var h := MeshInstance3D.new()
@@ -77,87 +122,47 @@ static func heat() -> ShaderMaterial:
 		heat_look.render_priority = -1 # the shimmer draws what's behind the shimmer again, which would wipe out steam drawn before
 	return heat_look
 
-# Soft, see-through and slowly growing.
-static func puff() -> CPUParticles3D:
-	if not steam_look:
-		steam_look = StandardMaterial3D.new()
-		var soft := GradientTexture2D.new()
-		soft.fill = GradientTexture2D.FILL_RADIAL
-		soft.fill_from = Vector2(0.5, 0.5)
-		soft.fill_to = Vector2(0.5, 0.0)
-		soft.width = 64
-		soft.height = 64
-		soft.gradient = Gradient.new()
-		soft.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
-		steam_look.albedo_texture = soft
-		steam_look.albedo_color = Color(0.95, 0.8, 0.7, 0.62)
-		steam_look.vertex_color_use_as_albedo = true
-		steam_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		steam_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		steam_look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		steam_look.billboard_keep_scale = true
-	var s := CPUParticles3D.new()
-	s.mesh = QuadMesh.new()
-	s.mesh.size = Vector2.ONE * 0.95
-	s.material_override = steam_look
-	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	s.emitting = false
-	s.amount = 18
-	s.lifetime = 2.6
-	s.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	s.emission_box_extents = Vector3(0.5, 0.02, 0.5)
-	s.direction = Vector3.UP
-	s.spread = 12
-	s.gravity = Vector3(0.12, 0.25, 0.05)
-	s.initial_velocity_min = 0.35
-	s.initial_velocity_max = 0.8
-	s.angle_max = 360
-	s.scale_amount_min = 0.6
-	s.scale_amount_max = 1.2
-	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.35))
-	grow.add_point(Vector2(1, 1))
-	s.scale_amount_curve = grow
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0, 0.2, 1])
-	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)])
-	s.color_ramp = fade
-	return s
+static func look(steams: bool) -> ShaderMaterial:
+	if steams not in looks:
+		looks[steams] = ShaderMaterial.new()
+		looks[steams].shader = Shader.new()
+		looks[steams].shader.code = BLOCK if not steams else BLOCK.replace("shadows_disabled;", "shadows_disabled, depth_draw_never;\n#define STEAM")
+	return looks[steams]
 
-# White hot at the bottom, then yellow, orange and red, and the fire ends as soot.
-static func flames() -> CPUParticles3D:
-	if not fire_look:
-		fire_look = StandardMaterial3D.new()
-		fire_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fire_look.vertex_color_use_as_albedo = true
-		fire_look.vertex_color_is_srgb = true
-	var fire := CPUParticles3D.new()
-	fire.emitting = false
-	fire.mesh = Arena.box_mesh(Vector3.ONE * 0.42)
-	fire.material_override = fire_look
-	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	fire.amount = 90
-	fire.lifetime = 0.6
-	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	fire.emission_box_extents = Vector3(0.42, 0.05, 0.42)
-	fire.direction = Vector3.UP
-	fire.spread = 9
-	fire.gravity = Vector3.ZERO
-	fire.initial_velocity_min = 3
-	fire.initial_velocity_max = 7.5
-	fire.angle_max = 90
-	fire.angular_velocity_max = 260
-	fire.scale_amount_min = 0.25
-	var size := Curve.new()
-	size.add_point(Vector2(0, 0.7))
-	size.add_point(Vector2(0.25, 1))
-	size.add_point(Vector2(1, 0.1))
-	fire.scale_amount_curve = size
-	var hot := Gradient.new()
-	hot.offsets = PackedFloat32Array([0, 0.14, 0.38, 0.66, 0.86, 1])
-	hot.colors = PackedColorArray([Color("fff6cc"), Color("ffcc3c"), Color("ff7a14"), Color("d82c08"), Color("5c1408"), Color("1c1210")])
-	fire.color_ramp = hot
-	return fire
+# A jet of blocks that shoot up. All jets of one kind share one material, because a new material costs the main thread 4 ms.
+static func jet(kind: String) -> GPUParticles3D:
+	var k: Dictionary = JETS[kind]
+	if kind not in moves:
+		var how := ParticleProcessMaterial.new()
+		how.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		how.emission_box_extents = k.box
+		how.direction = Vector3.UP
+		how.spread = 10
+		how.gravity = k.get("drift", Vector3.ZERO)
+		how.color = k.get("steam", Color.WHITE)
+		how.initial_velocity_min = k.speed.x
+		how.initial_velocity_max = k.speed.y
+		how.use_rotation_3d = true
+		how.rotation_3d_min = Vector3.ONE * -180
+		how.rotation_3d_max = Vector3.ONE * 180
+		how.use_rotation_velocity_3d = true
+		how.rotation_velocity_3d_min = Vector3.ONE * -k.tumbles
+		how.rotation_velocity_3d_max = Vector3.ONE * k.tumbles
+		how.use_scale_3d = true
+		how.scale_3d_min = k.least
+		how.scale_3d_max = k.most
+		moves[kind] = how
+	var all := GPUParticles3D.new()
+	all.process_material = moves[kind]
+	all.draw_pass_1 = Arena.box_mesh(Vector3.ONE)
+	all.material_override = look(k.has("steam"))
+	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # or four lamps draw all shadows anew in every frame, also while no block flies (#58)
+	all.emitting = false
+	all.amount = k.amount
+	all.lifetime = k.secs
+	all.fixed_fps = 0
+	all.visibility_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 9, 8))
+	return all
 
 func _physics_process(delta: float) -> void:
 	if not grates or arena.level != get_parent():
@@ -212,19 +217,18 @@ func burn(i: int, delta: float, me: Vector3) -> void:
 		parts.hiss.emitting = false
 		parts.fire.emitting = true
 		parts.fire.restart()
-		parts.sparks.emitting = true
-		parts.sparks.restart()
 		arena.play("steam", global_position + grates[i])
 		arena.play("flame", global_position + grates[i])
 		arena.player.shake = maxf(arena.player.shake, 0.7 * clampf(1.2 - grates[i].distance_to(me) / 9, 0, 1))
 	if t < WARNING + BURNS:
 		parts.lamp.light_energy = 6 + sin(t * 47) * 1.6 + sin(t * 31) * 1.2
+		if int(t * 7) != int(before * 7):
+			arena.only_here(sparks.bind(global_position + grates[i]))
 		if bite <= 0:
 			bite = 0.25
 			scorch(grates[i], me)
 		return
 	parts.fire.emitting = false
-	parts.sparks.emitting = false
 	parts.lamp.light_energy = move_toward(parts.lamp.light_energy, 0, delta * 14)
 	parts.plate.visible = false
 	if t > WARNING + BURNS + 1.2:
@@ -233,6 +237,15 @@ func burn(i: int, delta: float, me: Vector3) -> void:
 		fires.erase(i)
 		going.erase(i)
 		due[i] = randf_range(EVERY[0], EVERY[1])
+
+# With all other bursts (bits.gd), because each jet is a separate job for the graphics chip.
+func sparks(at: Vector3) -> void:
+	var some = arena.burst(at + Vector3(randf_range(-0.4, 0.4), 0.1, randf_range(-0.4, 0.4)), Color("ffc060"), 6, 0.034)
+	some.direction = Vector3.UP
+	some.spread = 26
+	some.slowest = 5
+	some.fastest = 9
+	some.life = 1.1
 
 # Fire doesn't care who you are.
 func scorch(at: Vector3, me: Vector3) -> void:
@@ -255,32 +268,15 @@ static func in_fire(at: Vector3, who: Vector3) -> bool:
 
 # What a grate about to go off needs.
 func light_up(at: Vector3) -> Dictionary:
-	var parts := {plate = Arena.mesh_box(Vector3(1.24, 0.03, 1.24), Arena.glow(Color("ffb050"), 2.4), at + Vector3.UP * 0.035), lamp = OmniLight3D.new(), hiss = puff(), fire = flames(), sparks = CPUParticles3D.new()}
+	var parts := {plate = Arena.mesh_box(Vector3(1.24, 0.03, 1.24), Arena.glow(Color("ffb050"), 2.4), at + Vector3.UP * 0.035), lamp = OmniLight3D.new(), hiss = jet("hiss"), fire = jet("flames")}
 	parts.lamp.light_color = Color("ff7a2a")
 	parts.lamp.light_energy = 0
 	parts.lamp.omni_range = 8
 	parts.lamp.position = at + Vector3.UP * 1.2
-	var hiss: CPUParticles3D = parts.hiss
-	hiss.position = at
-	hiss.amount = 26
-	hiss.lifetime = 0.7
-	hiss.initial_velocity_min = 2.5
-	hiss.initial_velocity_max = 4.5
-	hiss.scale_amount_max = 0.7
-	parts.fire.position = at + Vector3.UP * 0.1
-	var sparks: CPUParticles3D = parts.sparks
-	sparks.position = parts.fire.position
-	sparks.mesh = Arena.box_mesh(Vector3.ONE * 0.05)
-	sparks.material_override = Arena.glow(Color("ffc060"))
-	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # or four lamps draw all shadows anew in every frame, also while no spark flies (#58)
-	sparks.amount = 30
-	sparks.lifetime = 1.1
-	sparks.direction = Vector3.UP
-	sparks.spread = 26
-	sparks.initial_velocity_min = 5
-	sparks.initial_velocity_max = 9
-	sparks.emitting = false
+	for blocks: GPUParticles3D in [parts.hiss, parts.fire]:
+		blocks.position = at + Vector3.UP * 0.1
+		blocks.visibility_aabb = AABB(Vector3.ONE * -100, Vector3.ONE * 200) # the chip only moves blocks in sight, and a fire behind the player would begin once the player turns round
 	for part: Node in parts.values():
 		add_child(part)
-	hiss.emitting = true
+	parts.hiss.emitting = true
 	return parts

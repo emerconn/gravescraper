@@ -68,7 +68,7 @@ const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -590,6 +590,10 @@ func places(what: String) -> Array:
 				ways.sort_custom(func(m: Vector2i, n: Vector2i) -> bool: return steps.call(m) > steps.call(n))
 				if not b.falls:
 					all.append([ground.call(b.at), Vector3(ways[0].x, 0, ways[0].y), minf(steps.call(ways[0]) * 2.0, 5.0), 3.2])
+		"grate": # that blasts out fire (vents.gd)
+			var vents: Node3D = arena.level.get_node_or_null("vents")
+			for at: Vector3 in vents.grates if vents else []:
+				all.append([vents.to_global(at), inside.call(vents.to_global(at), Vector3.RIGHT), 4.2])
 		"post": # to hold on to, on the floor that hangs from a crane
 			for at: Vector3 in arena.crane.posts if arena.crane else []:
 				all.append([ground.call(arena.level.position + at), Vector3.BACK, 0.7, 1.1])

@@ -72,7 +72,7 @@ func looks_at(tower: int, n: int, theme: String) -> void:
 	if not a.next:
 		a.floor_cleared()
 	await frames(400)
-	var sprays := a.find_children("*", "CPUParticles3D", true, false).filter(func(m: CPUParticles3D) -> bool: return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var sprays := a.find_children("*", "GeometryInstance3D", true, false).filter(func(m: GeometryInstance3D) -> bool: return (m is CPUParticles3D or m is GPUParticles3D) and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	check(sprays.is_empty(), "%s: no steam and no sparks throw a shadow, or the lamps around never rest (%s)" % [theme, sprays.map(whose)])
 	tells("%s (tower %d, floor %d)" % [theme, tower, n], takes_stock([a.level, a.next]))
 

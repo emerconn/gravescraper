@@ -52,7 +52,7 @@ The menu, the pause and the player's death are one place: the player's open grav
 ## While the game loads
 
 - **Nobody sees the game being built** (the user met an orange box before the headstone twice). `warmup.gd` draws everything there is once, right in front of the camera in the player's grave, so `hides` in `warmup.gd` puts a black sheet with the game's name over everything until that is done: half a minute on the first start of a new version, a second or two later on.
-- **`CPUParticles3D` in the warm-up** ignore the scale of the node above unless `local_coords` is on. The orange box was one such particle.
+- **Particles in the warm-up** ignore the scale of the node above unless `local_coords` is on. The orange box was one such particle.
 - **Starting again after dying** (`start_over` in `arena.gd`): the last picture lies over the new game (`veil`), or the screen would be grey for a second. Both sheets fade.
 
 ## Photographs

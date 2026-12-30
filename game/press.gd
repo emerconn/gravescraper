@@ -25,7 +25,7 @@ var whose := -1 # a friend's number, if the gun is the friend's. Only the friend
 var level := 0
 var hammers: Array[Node3D] = [] # left, right, top
 var gears: Array[Node3D] = []
-var steam: Array[CPUParticles3D] = []
+var steam: Array[GPUParticles3D] = []
 var lamp := OmniLight3D.new()
 var flare := Arena.mesh_box(Vector3.ONE, Arena.glow(Color("e9c4ff"), 4))
 var motor: Node
@@ -54,7 +54,7 @@ func _ready() -> void:
 		add_child(wheel)
 		gears.append(wheel)
 	for side: float in [-1, 1]:
-		var s := Vents.puff()
+		var s := Vents.jet("puff")
 		s.position = Vector3(side * 0.72, 2.75, 0)
 		steam.append(s)
 		add_child(s)

@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[86, "TODAY", "Splinters of fire", "god;floor 6;calm;wait 1;go grate", 0, "Wait by the glowing grates. A grate hisses, flickers and blows: the fire is splinters that tumble, white at the bottom and black at the top, and the steam is blocks. Wild enough? Steam thick enough?"],
 	[86, "TODAY", "Crisp edges of shadows", "god;ammo;give rifle;floor 17;calm;go wall;spawn walker 5", 861501, "Look at the shadow of the plant to the right on the wall, then at the walkers. The edges are crisp now, no longer a wide grey seam. Crisp enough? Does an edge crawl while you turn slowly?"],
 	[86, "TODAY", "The gun before a doorpost", "god;ammo;give minigun;give rifle;floor 2;calm;go door;spawn walker 3", 861501, "Go right up to the doorpost, a wall and a crate, look all round, and let an enemy come close. Gun, gloves and sleeves stay whole and never sink in. Does the gun ever look painted over the wall?"],
 	[86, "TODAY", "Sharper floors far away", "god;floor 1;calm;go middle", 861501, "Look along the floor to the far parapet, and walk there slowly. Joints and cracks far away are lines now, not mud. Does anything far away flicker while you walk or turn?"],
