@@ -7,3 +7,4 @@ reference/
 store/steam/
 node_modules/
 .wrangler/
+*.uid
