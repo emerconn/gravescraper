@@ -46,25 +46,65 @@ static func group(sound: String) -> String:
 		group_of[sound] = found
 	return group_of[sound]
 
-# The bus for a sound that would go to `base`.
-static func through(base: String, sound: String) -> String:
-	var of := group(sound)
-	if of == "" or base not in BASES:
-		return base
-	var name := base + " " + of
-	return name if AudioServer.get_bus_index(name) >= 0 else base
+# Keep the original sends. The quiet guns and blows have no tower echoes.
+const BLOWS := ["nuke", "fist_stop", "fist_go", "fist_floor", "bare_bone", "stone_knock", "hammer_blow",
+	"pistol_whip", "buttstroke", "punt", "club_bone", "club_stone", "club_split", "jaw_club", "harvest",
+	"slam", "fists", "pound", "ram", "plough", "crater", "body_wall", "wall_crash", "brute_flat", "slab_slam"]
+const WARNINGS := ["lunge", "rasp", "bellow", "defiance", "windup_teeth", "crow_warn", "heap_warn", "brute_reach", "bull_snort"]
+const EXTRAS := {"Warnings": "enemies", "Blows guns": "guns", "Blows enemies": "enemies", "Blows around": "around"}
 
-# How loud a group is. The buses are made the first time, behind all others, because a bus can only lead to a bus before.
+static func through(base: String, sound: String) -> String:
+	if base not in BASES or AudioServer.get_bus_index("World guns") < 0:
+		return base
+	var of := group(sound)
+	if base == "World":
+		if sound in BLOWS or (of == "guns" and (sound.begins_with("gun_") or Sfx.bus(sound) == "Rooftop" or sound in ["blast", "burst_fire", "barrage", "missile", "shrapnel", "belt_crack"])):
+			base = "Blows"
+		elif of == "enemies" and (sound in WARNINGS or sound in Sfx.Foley.calls):
+			return "Warnings"
+	return base + " " + of if of else base
+
+static func channel(name: String, send: String) -> int:
+	Sfx.add_bus()
+	var index := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(index, name)
+	AudioServer.set_bus_send(index, send)
+	return index
+
+# Godot mixes from right to left. Both keys must have passed the volume
+# sliders in the current block. Neither the echo nor a motor keeps the crowd down.
+static func setup() -> void:
+	for of: String in ["enemies", "around", "guns"]:
+		for base: String in BASES:
+			channel(base + " " + of, base)
+	channel("Blows", "World")
+	for name: String in EXTRAS:
+		channel(name, "World" if name == "Warnings" else "Blows")
+	for base: String in ["World", "Rooftop"]:
+		duck(AudioServer.get_bus_index(base + " enemies"), true)
+		duck(AudioServer.get_bus_index(base + " around"), false)
+
+static func duck(index: int, voices: bool) -> void:
+	for key: String in ["Rooftop guns", "Blows"]:
+		var effect := AudioEffectCompressor.new()
+		effect.sidechain = key
+		effect.gain = 0
+		effect.threshold = -13
+		effect.ratio = 2.4
+		effect.attack_us = 310
+		effect.release_ms = 95
+		effect.mix = 0.58 if voices else 0.15
+		AudioServer.add_bus_effect(index, effect)
+
 static func sets(of: String, level: float) -> void:
 	levels[of] = level
-	if AudioServer.get_bus_index(BASES[0]) < 0: # the sounds aren't there yet (sfx.gd)
+	if AudioServer.get_bus_index("World") < 0:
 		return
+	if AudioServer.get_bus_index("World guns") < 0:
+		setup()
+	var db := linear_to_db(maxf(level * level, 0.00001))
 	for base: String in BASES:
-		var name := base + " " + of
-		var at := AudioServer.get_bus_index(name)
-		if at < 0:
-			Sfx.add_bus()
-			at = AudioServer.bus_count - 1
-			AudioServer.set_bus_name(at, name)
-			AudioServer.set_bus_send(at, base)
-		AudioServer.set_bus_volume_db(at, linear_to_db(maxf(level * level, 0.00001))) # squared, because ears work that way
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(base + " " + of), db)
+	for name: String in EXTRAS:
+		if EXTRAS[name] == of:
+			AudioServer.set_bus_volume_db(AudioServer.get_bus_index(name), db)

@@ -400,9 +400,17 @@ func packages() -> void:
 # Guns, enemies and surroundings have a volume each, and a sound that belongs to no group goes the old way.
 func quiet_groups() -> void:
 	var a: Node3D = await new_game()
+	for base: String in ["World", "Rooftop"]:
+		for of: String in ["enemies", "around"]:
+			var target := AudioServer.get_bus_index(base + " " + of)
+			check(target > 0 and AudioServer.get_bus_effect_count(target) == 2, "the first shot already has room")
+			for key in ["Rooftop guns", "Blows"]:
+				check(AudioServer.get_bus_index(key) > target, "the shot reaches the compressor in the same block")
 	for of: String in Mixer.GROUPS:
 		a.hud.settings.change(of, 0.5)
 	check(Mixer.group("gun_rifle") == "guns" and Mixer.group("groan") == "enemies" and Mixer.group("wind") == "around" and Mixer.group("heart") == "", "each sound has a group")
+	for name: String in Mixer.EXTRAS:
+		check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(name)) + 12) < 0.1, name + " follows the slider too")
 	var bus: String = Mixer.through("World", "groan")
 	check(bus == "World enemies" and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus)) + 12) < 0.1 and AudioServer.get_bus_send(AudioServer.get_bus_index(bus)) == "World", "half the way up is quieter, on the way to the old bus (%s)" % bus)
 	check(Mixer.through("World", "heart") == "World" and Mixer.through("Master", "groan") == "Master", "everything else goes the old way")

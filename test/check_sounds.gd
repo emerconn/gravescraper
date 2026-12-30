@@ -201,6 +201,9 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 		tape.set_recording_active(false)
 		if captured:
 			var recording := tape.get_recording()
+			if only.begins_with("crowd_"):
+				assert(recording.get_length() >= 30)
+				recording.data = recording.data.slice(0, recording.mix_rate * 30 * 4)
 			if only in ["roof", "roof_pillow", "ammo_roof"]: # the headless mixer runs a little behind the physics clock
 				assert(recording.get_length() >= 60)
 				recording.data = recording.data.slice(0, recording.mix_rate * 60 * 4) # stereo, 16-bit
@@ -919,6 +922,81 @@ func encounter(a, which: String) -> bool:
 			assert(bells and (bells.min() < a.Sfx.LEVELS.knell) == quiet, str(bells))
 			assert(cleared and "rasp" in a.heard and ("gun_pillow" if quiet else "gun_revolver") in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
 			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
+		"ducking":
+			var mixer = a.sounds.Mixer
+			var bus := AudioServer.get_bus_index("World enemies")
+			assert(bus > 0 and AudioServer.get_bus_effect_count(bus) == 2)
+			for index in 2:
+				var comp := AudioServer.get_bus_effect(bus, index) as AudioEffectCompressor
+				assert(comp and AudioServer.get_bus_index(comp.sidechain) > bus and comp.gain == 0)
+			assert(mixer.through("World", "heavy_swing") == "Warnings")
+			assert(mixer.through("Behind", "lunge") == "Behind enemies")
+			assert(mixer.through("World", "mate_down") == "World")
+			var crowd = a.sounds.play_on("gears", null, 1.0, -10)
+			crowd.bus = "World enemies"
+			var dry := AudioEffectRecord.new()
+			var wet := AudioEffectRecord.new()
+			AudioServer.add_bus_effect(bus, dry, 0)
+			AudioServer.add_bus_effect(bus, wet)
+			for trial in ["gun_rifle", "fist_stop", "gun_pillow", "muted"]:
+				await create_timer(0.75).timeout
+				if trial == "muted":
+					mixer.sets("guns", 0.0)
+				dry.set_recording_active(true)
+				wet.set_recording_active(true)
+				a.play("gun_rifle" if trial == "muted" else trial)
+				await create_timer(0.165).timeout
+				dry.set_recording_active(false)
+				wet.set_recording_active(false)
+				var before := energy(dry.get_recording())
+				var after := energy(wet.get_recording())
+				var change := linear_to_db(sqrt(after / before))
+				print("SOUND %s crowd change %.2f dB" % [trial, change])
+				assert(absf(change) < 0.45 if trial == "muted" else change < -0.1)
+			mixer.sets("guns", 1.0)
+			a.hush(crowd)
+			AudioServer.remove_bus_effect(bus, 3)
+			AudioServer.remove_bus_effect(bus, 0)
+		"crowd_rifle", "crowd_smg", "crowd_sawed", "crowd_nuke":
+			seed(112)
+			var weapon := which.trim_prefix("crowd_")
+			a.hud.console.run("give " + ("rifle" if weapon == "nuke" else weapon) + " 1")
+			a.hud.console.run("floor 8")
+			a.timer = 1e9
+			a.hud.console.run("spawn walker 25")
+			var reduction := 0.0
+			for frame in 38 * 60:
+				await physics_frame
+				var peak := maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0))
+				reduction += maxf(peak + 0.5, 0) / (38 * 60)
+				if frame == 12 * 60 and weapon == "nuke":
+					a.hud.console.run("drop nuke")
+					get_nodes_in_group("warheads").back().shot()
+				if frame == 9 * 60:
+					a.play("mate_down", p.position + p.basis.z * 2)
+				if frame == 15 * 60 and weapon != "nuke":
+					a.hud.console.run("spawn brute")
+				if frame < 180 or frame % 6 or weapon == "nuke" and frame > 660:
+					continue
+				var crowd := get_nodes_in_group("enemies")
+				if crowd.size() < 12:
+					a.hud.console.run("spawn walker 12")
+				var target = null
+				for e in crowd:
+					if e.health > 0 and e.rising <= 0 and (not target or e.position.distance_squared_to(p.position) < target.position.distance_squared_to(p.position)):
+						target = e
+				if target:
+					aim(p, target.position + Vector3.UP * 1.32)
+				if frame % 240 < 120:
+					Input.action_press("shoot")
+				else:
+					Input.action_release("shoot")
+					if frame % 60 == 0:
+						p.click = 0.08
+			Input.action_release("shoot")
+			var report := "gun_" + ("sawed_off" if weapon == "sawed" else "rifle" if weapon == "nuke" else weapon)
+			assert(report in a.heard and (weapon != "nuke" or "nuke" in a.heard), str(a.heard.keys()))
+			print("SOUND %s estimated reduction %.2f dB" % [which, reduction])
 		"behind", "surrounded":
 			p.position = a.cell_center(9, 14)
 			p.rotation.y = PI
@@ -1085,7 +1163,7 @@ func encounter(a, which: String) -> bool:
 				assert(take.get_length() < a.Guns.ALL.smg.delay * 0.86 * 0.95)
 			a.sounds.outside_shot("gun_pillow", p.position + Vector3(4, 1.3, -9), 1.0, 0.0, 42)
 			var friend = get_first_node_in_group("playing_gun_pillow_42")
-			assert(friend and friend.bus == "World" and friend.unit_size == 3.0)
+			assert(friend and friend.bus == "Blows guns" and friend.unit_size == 3.0)
 			await create_timer(0.5).timeout
 		"fits":
 			p.endless = false
@@ -3287,3 +3365,11 @@ func encounter(a, which: String) -> bool:
 			push_error("Unknown encounter " + which)
 			return false
 	return true
+
+func energy(wave: AudioStreamWAV) -> float:
+	var data := wave.data
+	var total := 0.0
+	for i in range(0, data.size(), 2):
+		total += pow(data.decode_s16(i), 2)
+	assert(total > 0)
+	return total / data.size()

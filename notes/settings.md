@@ -46,6 +46,7 @@ The user (issue 81): "more settings options in the pause menu. keep the same lay
 
 ## Sound
 
+- Godot mixes from right to left. Create all groups on the first `sets`, with `Rooftop guns` and `Blows` after both crowds. A muted gun must leave the crowd alone.
 - **Each group has a bus in front of every bus of `sfx.gd`** ("World guns" leads to "World"), so the echo and the muffling stay. A new sound belongs into a list in `GROUPS`, or only VOLUME counts. The lists were sorted by the scripts that play each sound (2026-12-29). The player's own body, hits and the menu are in no group on purpose.
 
 ## While the player is in another app
