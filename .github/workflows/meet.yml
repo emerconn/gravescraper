@@ -29,18 +29,15 @@ jobs:
         run: node test.mjs
       - name: Put the meeting point online
         if: github.ref == 'refs/heads/main'
-        id: online
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_HIDE_BANNER: 'true'
-        run: |
-          npx wrangler deploy | tee "$RUNNER_TEMP/said"
-          echo "address=$(grep -om1 'gravescraper-meet\.[a-z0-9.-]*workers\.dev' "$RUNNER_TEMP/said")" >> "$GITHUB_OUTPUT"
+        run: npx wrangler deploy
       - name: Ask over the internet
         if: github.ref == 'refs/heads/main'
         env:
-          MEET: wss://${{ steps.online.outputs.address }}
+          MEET: wss://gravescraper.emerconn.com
         run: |
           sleep 10 # a new version needs some seconds to be everywhere, and now and then half a minute (2026-12-29)
           node test.mjs || { sleep 40; node test.mjs; }

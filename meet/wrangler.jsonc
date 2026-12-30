@@ -3,6 +3,7 @@
 	"name": "gravescraper-meet",
 	"main": "worker.js",
 	"compatibility_date": "2026-12-01",
+	"routes": [{"pattern": "gravescraper.emerconn.com", "custom_domain": true}], // Cloudflare makes the DNS entry and the certificate
 	"workers_dev": true,
 	"preview_urls": false,
 	"observability": {"logs": {"enabled": true, "invocation_logs": true}, "issues": {"enabled": true}}, // the user wants the logs and the list of errors (2026-12-29). What is only set in the dashboard goes off with the next upload. Each line of the logs has the address that a game came from, and Cloudflare keeps the lines for some days
