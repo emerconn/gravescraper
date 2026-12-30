@@ -28,7 +28,6 @@ uniform vec3 eye;
 uniform vec3 ahead; // the way the player looks, flat
 uniform vec3 fall = vec3(0.0, -21.0, 0.0); // metres a second
 uniform vec3 drifts = vec3(0.0, -1.5, 0.0); // the same for flakes and ash
-uniform float amount = 0.0;
 uniform float snow = 0.0;
 uniform float ember = 0.0; // embers from a boiler rise
 uniform float ash = 0.0; // share of the drops that are burning ash
@@ -113,10 +112,10 @@ void process() {
 			TRANSFORM = mat4(1.0);
 			TRANSFORM[3].xyz = eye + at;
 			TRANSFORM[0].xyz = way;
-			if (!hot && mine > amount) {
+			if (!hot && mine > AMOUNT_RATIO) {
 				CUSTOM.x = -2.0;
 			}
-			if (INDEX < ON_GUN + uint(dripping) * DRIPS && snow + ember + ash < 0.1 && amount > 0.1) {
+			if (INDEX < ON_GUN + uint(dripping) * DRIPS && snow + ember + ash < 0.1 && AMOUNT_RATIO > 0.1) {
 				vec4 edge = edges[(INDEX - ON_GUN) / DRIPS];
 				float along = dice(s) * 2.0 - 1.0;
 				CUSTOM = vec4(-1.0, 5.0, dice(s), 0.9 + 0.5 * dice(s));
@@ -244,6 +243,7 @@ func setup(from: Node3D) -> void:
 	draw_pass_1 = blocks()
 	material_override = drop
 	amount = MANY
+	amount_ratio = 0 # until `step` says how much falls
 	lifetime = 600 # then all drops start again, and nobody sees that. Longer, and the engine can't count short frames any more
 	explosiveness = 1
 	fixed_fps = 0
@@ -304,7 +304,8 @@ func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float,
 	var down: Basis = arena.city.outside.basis # straight down out there, however the player's floor leans (lean.gd)
 	var rises: bool = hot and now.rain < 0.1
 	var fall := down * (Vector3(wind * 5, -21, wind * 2.5) + gust)
-	for what: Array in [["fall", fall], ["drifts", down * (Vector3(wind * 2.6, 1.1 if rises else -1.5, wind) + gust)], ["amount", much], ["snow", float(now.snow > now.rain)], ["ember", float(rises)], ["ash", ash]]:
+	amount_ratio = much # how much of what could fall: the shader makes the others wait
+	for what: Array in [["fall", fall], ["drifts", down * (Vector3(wind * 2.6, 1.1 if rises else -1.5, wind) + gust)], ["snow", float(now.snow > now.rain)], ["ember", float(rises)], ["ash", ash]]:
 		falls.set_shader_parameter(what[0], what[1])
 
 # The rain falls around whichever camera looks, also in the player's grave, where the game stands still.
