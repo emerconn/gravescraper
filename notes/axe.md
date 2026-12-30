@@ -25,7 +25,7 @@ To try: `carry axe` in the console.
 - **The lowest rank in `holds.gd` but the graft:** whatever else needs the player's left hand gets the hand, and the axe waits in the player's belt and comes back without a key. Reloading the gun in the right hand borrows the hand too (`lends_a_hand`).
 - **V kept down puts the axe in the belt,** and V kept down again takes the axe out (`stows`, `draws`, and `v` in `blows.gd`; the user).
 - **The edge faces away from the player,** like anybody holds an axe (`REST`). Not the broad side to the player: the user found that unreal.
-- **Running** (`pose`; the user, 2026-12-30: "should just move like i am running with it in my hand"): the left arm pumps with the stride (`pumps` and `PUMPS` in `player.gd`, also for the club and the staff), and the heavy head of the axe follows the fist. Before, the axe lay flat and still, pointing back.
+- **Running** (`pose`; the user, 2026-12-30): the left arm pumps with the stride (`pumps` and `PUMPS` in `player.gd`, also for the club and the staff), and the heavy head of the axe follows the fist. Before, the axe lay flat and still, pointing back.
 - **Lying about** (`Lying`, `holds`): what stands in a crate or in the roof falls when the crate or roof breaks.
 
 ## What a boss wears (`prize.gd`)

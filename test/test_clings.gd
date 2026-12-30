@@ -183,6 +183,10 @@ func falls_early(a) -> void:
 		if a.level.has_meta("dressed"):
 			break
 		await physics_frame
+	for k in 600: # one cell in each step
+		if a.holes.unsettled.is_empty() and a.holes.later.is_empty():
+			break
+		await physics_frame
 	await frames(20)
 	var rags := 0
 	for m: MultiMeshInstance3D in a.clings.hung():
