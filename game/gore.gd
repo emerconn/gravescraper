@@ -27,9 +27,7 @@ const STAIN := Color(0.27, 0.025, 0.035, Tint.WET) # what's left of the skin aro
 # Nobody has tried yet whether more threads would be faster. What runs on several threads at once after all (the sounds) must be typed throughout, and nothing
 # there may divide whole numbers (`/`, `%`): Godot always looks up a division. A bit or `posmod` does the same.
 
-const IN_LINE := -2
-
-static var jobs: Array[Array] = [] # [task, where the answer goes, what to do with the answer]
+static var jobs: Array[Array] = [] # [where the answer goes, what to do with the answer], in the order of the line
 static var line: Array[Array] = [] # what's done one after another: [work, where the answer goes]
 static var lane := -1 # the task that does the line
 static var in_lane := false
@@ -66,9 +64,9 @@ static var at_once := false # for the tests, which count frames, and would depen
 static func later(work: Callable, then: Callable) -> void:
 	var answer := []
 	if at_once:
-		jobs.append([-1, [alone(work)], then])
+		jobs.append([[alone(work)], then])
 	else:
-		jobs.append([IN_LINE, answer, then])
+		jobs.append([answer, then])
 		gate.lock()
 		line.append([work, answer])
 		var idle := not in_lane
@@ -103,35 +101,22 @@ static func alone(work: Callable) -> Variant:
 	return made
 
 static func is_done(job: Array) -> bool:
-	if job[0] != IN_LINE:
-		return job[0] < 0 or WorkerThreadPool.is_task_completed(job[0])
 	gate.lock()
-	var done: bool = not job[1].is_empty()
+	var done: bool = not job[0].is_empty()
 	gate.unlock()
 	return done
 
 # Hands over what's finished, for as long as there's time. The arena calls this every frame.
 static func deliver(most: int) -> void:
 	var from := Time.get_ticks_usec()
-	var i := 0
-	var behind := false # the jobs after this job in the line can't be done either
-	while i < jobs.size():
-		var job := jobs[i]
-		if behind and job[0] == IN_LINE or not is_done(job):
-			behind = behind or job[0] == IN_LINE
-			i += 1
-			continue
-		if job[0] >= 0:
-			WorkerThreadPool.wait_for_task_completion(job[0])
-		jobs.remove_at(i)
-		job[2].call(job[1][0])
+	while jobs and is_done(jobs[0]): # the jobs behind an open job can't be done either
+		var job: Array = jobs.pop_front()
+		job[1].call(job[0][0])
 		if Time.get_ticks_usec() - from > most and not at_once:
 			return
 
-static func wait_for(job: Array) -> void:
-	if job[0] >= 0:
-		WorkerThreadPool.wait_for_task_completion(job[0])
-	elif job[0] == IN_LINE and lane >= 0:
+static func wait() -> void:
+	if lane >= 0:
 		WorkerThreadPool.wait_for_task_completion(lane) # the task stops when the line is empty
 		lane = -1
 
@@ -139,16 +124,16 @@ static func wait_for(job: Array) -> void:
 static func catch_up() -> void:
 	while jobs:
 		var job: Array = jobs.pop_front()
-		wait_for(job)
-		job[2].call(job[1][0])
+		if not is_done(job):
+			wait()
+		job[1].call(job[0][0])
 
 # Leaving while the threads are busy would hang.
 static func finish() -> void:
 	gate.lock()
 	line.clear()
 	gate.unlock()
-	for job in jobs:
-		wait_for(job)
+	wait()
 	jobs.clear()
 
 # Before the game quits. Work of low priority that still waits in line then freezes Godot 4.8 for good (#126038): the shaders that the graphics chip needs for the first
