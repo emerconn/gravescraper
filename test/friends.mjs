@@ -4,8 +4,8 @@
 //   node test/friends.mjs play Mac Mac                    the first app hosts, the second app joins, and up to two more, all on this computer. Without a window,
 //                                                         but WINDOW="guest 1" gives that guest a window. On Windows the Linux app runs in WSL.
 //                                                         With MEET=1 the guests come through the real meeting point on the internet, and never otherwise
-//   node test/friends.mjs everywhere <Linux, Mac or Windows>   on three computers at once, each with this command: every computer hosts once, and all
-//                                                         three join, so all nine pairs. The computers find each other through the real meeting point, as
+//   node test/friends.mjs everywhere <Linux, Mac or Windows>   on three computers at once, each with this command: every computer hosts a game and joins
+//                                                         all three games, all at the same time, so all nine pairs. The computers find each other through the real meeting point, as
 //                                                         players at home do (friends.yml), or at the addresses in PEERS:
 //                                                         PEERS="Linux=127.0.0.1:9001 Mac=127.0.0.1:9002 Windows=127.0.0.1:9003"
 //   node test/friends.mjs router                          whether the router here is strict, so that a pair behind two strict routers can't meet
@@ -13,7 +13,7 @@
 import {spawn, spawnSync} from 'node:child_process';
 import {createHash, randomBytes} from 'node:crypto';
 import {createSocket} from 'node:dgram';
-import {chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 
@@ -22,6 +22,7 @@ const LONG = 420; // seconds for everything, with the first start of an app on a
 const [what, ...rest] = process.argv.slice(2);
 process.chdir(root);
 let crash = false; // or an error: that never counts as chance
+let unpacked = false;
 if (what === 'build') build(rest.length ? rest : ['Mac', 'Windows', 'Linux']);
 else if (what === 'play') process.exit(await play(rest) || !crash && (console.log('ONCE, so the same again: zombies are random'), await play(rest)) ? 0 : 1);
 else if (what === 'everywhere') process.exit(await everywhere(...rest) ? 0 : 1);
@@ -62,19 +63,19 @@ function app(system) {
 	if (system === 'Windows') return [at + '.exe'];
 	if (system === 'Linux' && process.platform === 'win32') return ['wsl', '-d', 'linux', `./${at}.x86_64`];
 	if (system === 'Linux') chmodSync(at + '.x86_64', 0o755);
-	else if (existsSync(at + '.zip')) spawnSync('unzip', ['-q', '-o', at + '.zip', '-d', apps]);
+	else if (existsSync(at + '.zip') && !unpacked) unpacked = !spawnSync('unzip', ['-q', '-o', at + '.zip', '-d', apps]).status; // once, never over a game that runs
 	return [system === 'Linux' ? at + '.x86_64' : at + '.app/Contents/MacOS/Gravescraper'];
 }
 
 // Starts an app, and hands back what the app has said so far, and how the app ended.
-function start(name, system, args) {
+function start(name, system, args, label = name) {
 	const [command, ...more] = app(system);
 	const engine = process.env.WINDOW === name ? ['--windowed', '--resolution', '640x360'] : ['--headless', '--max-fps', '60']; // or the games without a window take the processor from the game that draws
-	const game = {name, said: '', code: null};
+	const game = {name: label, said: '', code: null};
 	const run = spawn(command, [...more, ...engine, '--audio-driver', 'Dummy', '--', `--seed=${name === 'host' ? 2 : 1}`, ...process.env.MEET ? name === 'host' ? ['--far=1'] : [] : ['--meet=off'], ...args], {stdio: ['ignore', 'pipe', 'pipe']});
 	for (const from of [run.stdout, run.stderr]) from.on('data', text => {
 		game.said += text;
-		for (const line of String(text).split('\n')) if (/^FRIENDS|ERROR/.test(line)) console.log(`${name.padEnd(8)}| ${line.trim().replace(/grave-\w+/, 'grave-…')}`);
+		for (const line of String(text).split('\n')) if (/^FRIENDS|ERROR/.test(line)) console.log(`${label.padEnd(8)}| ${line.trim().replace(/grave-\w+/, 'grave-…')}`);
 	});
 	game.over = new Promise(done => run.on('exit', (code, signal) => done(game.code = code ?? signal)).on('error', e => { game.said += e; done(game.code = 'no start: ' + e.message); }));
 	game.stop = () => run.kill('SIGKILL');
@@ -84,16 +85,17 @@ function start(name, system, args) {
 function pause(ms) { return new Promise(r => setTimeout(r, ms)); }
 function code(game) { return game.said.match(/CODE (grave-\w+)/)?.[1]; }
 function fine(game) { return /: FINE/.test(game.said); }
+function goes(game) { return /: GOES/.test(game.said); }
 
 // What went wrong with an app that should be through by now, or ''.
 async function judge(game) {
-	const goes = () => /: GOES/.test(game.said), last = game.said.match(/(?<=^FRIENDS \S+ \w+: )(?!GOES).*/gm)?.at(-1);
-	for (const end = Date.now() + 120000; fine(game) && !goes() && game.code === null && Date.now() < end;) await pause(200); // the host waits for the last guest to leave
+	const last = game.said.match(/(?<=^FRIENDS \S+ \w+: )(?!GOES).*/gm)?.at(-1);
+	for (const end = Date.now() + 120000; fine(game) && !goes(game) && game.code === null && Date.now() < end;) await pause(200); // the host waits for the last guest to leave
 	const from = Date.now();
-	if (goes()) await Promise.race([game.over, pause(150000)]); // an app only ends once all sounds are made (quit in arena.gd), which takes a slow machine half a minute
-	if (goes() && game.code !== null) console.log(`The ${game.name} ended ${Math.round((Date.now() - from) / 1000)} s later`);
+	if (goes(game)) await Promise.race([game.over, pause(150000)]); // an app only ends once all sounds are made (quit in arena.gd), which takes a slow machine half a minute
+	if (goes(game) && game.code !== null) console.log(`The ${game.name} ended ${Math.round((Date.now() - from) / 1000)} s later`);
 	let why = '';
-	if (game.code !== null && !goes()) why = `crashed (ended with ${game.code})`;
+	if (game.code !== null && !goes(game)) why = `crashed (ended with ${game.code})`;
 	else if (!fine(game)) why = 'did not get through, and last said: ' + last;
 	else if (game.code) why = 'ended with ' + game.code;
 	else if (game.code === null) why = 'never ended';
@@ -121,9 +123,10 @@ async function play([host, ...guests]) {
 	return games.length > 1 && !why.some(Boolean);
 }
 
-// Three computers, three rounds. Each computer tells the others over a small web page how far along the computer is: {round, codes, done}.
+// Three computers, and all at the same time: every computer hosts a game and joins all three games. Each computer tells the others over a small web page how far
+// along the computer is: {code: how to get into the game here, ends: whether the guest from here got through with each host, over: nothing left to do}.
 async function everywhere(me) {
-	const all = ['Linux', 'Mac', 'Windows'], mine = {round: -1, codes: [], done: [], over: false};
+	const all = ['Linux', 'Mac', 'Windows'], others = all.filter(o => o !== me), mine = {code: '', ends: {}, over: false};
 	const peers = process.env.PEERS && Object.fromEntries(process.env.PEERS.split(' ').map(p => p.split('=')));
 	let ask;
 	if (peers) {
@@ -150,45 +153,58 @@ async function everywhere(me) {
 			setTimeout(() => done(null), 5000);
 		});
 	}
-	const wait = async (who, is, secs) => { // or nothing, when the other computer didn't get that far. A line may carry 60 letters a minute, and the answers to two computers go over one line
-		for (const end = Date.now() + secs * 1000; Date.now() < end; await pause(peers ? 500 : 4000)) { const said = await ask(who); if (said && is(said)) return said; }
-		return null;
+	const said = {[me]: mine}, heard = {}; // the newest from each computer, and when
+	for (const who of others) (async () => { // a line may carry 60 letters a minute, and the answers to two computers go over one line
+		for (;; await pause(peers ? 500 : 3000)) { const news = await ask(who); if (news) { said[who] = news; heard[who] = Date.now(); } }
+	})();
+	const wait = async (is, secs) => { for (const end = Date.now() + secs * 1000; Date.now() < end; await pause(200)) if (is()) return true; return false; };
+	const is_lost = who => who !== me && !said[who].over && Date.now() - heard[who] > 40000;
+	const no_line = who => console.log(`::warning title=Not tested::NO LINE from ${me} to ${who}. That says nothing about the game.`);
+
+	await wait(() => others.every(o => said[o]), 1000); // a Mac may have to wait for a free machine
+	const here = all.filter(o => said[o]); // the others play without a computer that never came
+	for (const o of all) if (!said[o]) no_line(o);
+	console.log(`${here.join(', ')}: can hear each other.`);
+
+	const fewer = join(apps, 'fewer');
+	rmSync(fewer, {force: true});
+	const room = start('host', me, ['--friends=host', '--guests=' + here.length, '--fewer=' + fewer, ...peers ? ['--reach=' + peers[me].split(':')[0]] : []]);
+	const out = () => here.filter(g => said[g].ends[me] === false || is_lost(g)); // the guests who have given up
+	const hosts = async () => {
+		await wait(() => code(room) || room.code !== null, 300);
+		mine.code = code(room) ?? 'none';
+		let gone = 0;
+		await wait(() => {
+			if (out().length > gone) { // in one go, or the game reads half a file
+				writeFileSync(fewer + '-new', String(here.length - (gone = out().length)));
+				renameSync(fewer + '-new', fewer);
+			}
+			return fine(room) || goes(room) || room.code !== null;
+		}, LONG);
+		const why = await judge(room);
+		if (gone) console.log(`The game on ${me} went on without ${out().join(' and ')}${why && ', and the host ' + why}`);
+		else console.log(`${why ? 'FAIL' : 'PASS'} ${me} hosts all three${why && ': the host ' + why}`);
+		return !why;
 	};
-	const no_line = who => { console.log(`::warning title=Not tested::NO LINE from ${me} to ${who}. That says nothing about the game.`); return true; };
-	const others = all.filter(o => o !== me), says = [];
-	for (const o of others) if (!await wait(o, () => true, 1000)) return no_line(o); // a Mac may have to wait for a free machine
-	console.log('All three computers can hear each other.');
-	for (const [round, host] of all.entries()) {
-		mine.round = round;
-		for (const o of others) if (!await wait(o, said => said.round >= round, 600)) return no_line(o);
-		let room = null;
-		if (host === me) {
-			room = start('host', me, ['--friends=host', '--guests=3', ...peers ? ['--reach=' + peers[me].split(':')[0]] : []]);
-			for (const end = Date.now() + 300000; !code(room) && room.code === null && Date.now() < end;) await pause(200);
-			mine.codes[round] = code(room) ?? 'none';
-		}
-		const there = host === me ? mine : await wait(host, said => said.codes[round], 400);
-		if (!there) return no_line(host);
-		let why = 'the host never got ready';
-		if (there.codes[round] !== 'none') {
-			const guest = start('guest', me, ['--friends=guest', '--code=' + there.codes[round]]);
-			for (const end = Date.now() + LONG * 1000; !fine(guest) && guest.code === null && Date.now() < end;) await pause(200);
+	const joins = async host => {
+		await wait(() => said[host].code || is_lost(host), 400);
+		let why = 'never began, because the host never got ready';
+		if (said[host].code && said[host].code !== 'none') {
+			const guest = start('guest', me, ['--friends=guest', '--code=' + said[host].code], 'to ' + host);
+			await wait(() => fine(guest) || goes(guest) || guest.code !== null, LONG);
+			if (!fine(guest)) mine.ends[host] = false; // now, so the host doesn't wait for this guest
 			why = await judge(guest);
-			if (why && host !== me && !await ask(host)) return no_line(host);
 		}
-		says.push(`${why ? 'FAIL' : 'PASS'} ${host} hosts, ${me} joins${why && ': the guest ' + why}`);
-		mine.done[round] = true;
-		if (room) {
-			for (const o of others) await wait(o, said => said.done[round], LONG);
-			const why = await judge(room);
-			says.push(`${why ? 'FAIL' : 'PASS'} ${host} hosts all three${why && ': the host ' + why}`);
-		}
-		console.log(says.slice(room ? -2 : -1).join('\n'));
-	}
+		mine.ends[host] = !why;
+		if (why && is_lost(host)) { no_line(host); return true; }
+		console.log(`${why ? 'FAIL' : 'PASS'} ${host} hosts, ${me} joins${why && ': the guest ' + why}`);
+		return !why;
+	};
+	const well = await Promise.all([hosts(), ...here.map(joins)]);
 	mine.over = true;
-	for (const o of others) await wait(o, said => said.over, 60);
-	await pause(3000); // the others may still be asking whether this computer is through
-	return says.every(s => s.startsWith('PASS'));
+	await wait(() => here.every(o => said[o].over || is_lost(o)), LONG);
+	await pause(4000); // the others may still be asking whether this computer is through
+	return well.every(Boolean);
 }
 
 // A strict router gives each target another port. Then nobody can know the port beforehand, and two such routers never let two games meet (notes/meeting.md).

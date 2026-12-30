@@ -1,7 +1,7 @@
 extends Node
 # Plays the real app like a player with a mouse and a keyboard, for test/friends.mjs, which builds a copy of the game with this script inside. One app hosts and
 # the other apps join, all with a click on the button in the grave: the crash of 0.2.0 was in what came right after that click, and only in a release app.
-#   Gravescraper -- --friends=host [--guests=3] [--hunters=2] [--reach=1.2.3.4]     presses PLAY WITH FRIENDS and prints the code, walks, and sees the
+#   Gravescraper -- --friends=host [--guests=3] [--hunters=2] [--fewer=file] [--reach=1.2.3.4]     presses PLAY WITH FRIENDS and prints the code, walks, and sees the
 #                                                        enemies of so many guests die. `reach`: an address the guests come in by. With --far=1 no address in
 #                                                        the code is right, so the guests can only come through the meeting point
 #   Gravescraper -- --friends=guest --code=grave-...     presses JOIN WITH A COPIED CODE, sees the host move, and shoots an enemy until the enemy is dead.
@@ -105,12 +105,11 @@ func hosts() -> String:
 		say("CODE grave-" + Net.writes("192.0.2.1:9", "", Net.Host.us.secret))
 	else:
 		say("CODE " + game().coop.net.invites())
-	var guests := maxi(int(option("guests")), 1)
 	if not await gathers(guests):
 		return "no climb began out of the lobby"
 	enters()
 	way = "forward"
-	var hunters := int(option("hunters")) if option("hunters") else guests
+	var hunters := func() -> int: return mini(int(option("hunters")), guests()) if option("hunters") else guests()
 	var came := {many = 0, here = []} # a guest who comes late may get the number of a guest who has gone
 	var prey := {} # the enemies that the guests have made, and whether each is dead
 	var well := await sees(func(a) -> bool:
@@ -127,8 +126,14 @@ func hosts() -> String:
 			if not prey[tag] and not a.coop.roll.has(tag):
 				prey[tag] = true
 				say("sees the enemy %d die" % tag)
-		return came.many >= guests and prey.values().count(true) >= hunters, 400)
-	return "" if well else "%d of %d guests came, and %d of %d enemies of the guests died" % [came.many, guests, prey.values().count(true), prey.size()]
+		return came.many >= guests() and prey.values().count(true) >= hunters.call(), 400)
+	return "" if well else "%d of %d guests came, and %d of %d enemies of the guests died" % [came.many, guests(), prey.values().count(true), prey.size()]
+
+# How many guests the host waits for. When a guest has given up, test/friends.mjs writes a smaller number into the file `fewer`, and the others play on.
+func guests() -> int:
+	if option("fewer") and FileAccess.file_exists(option("fewer")):
+		return int(FileAccess.get_file_as_string(option("fewer")))
+	return maxi(int(option("guests")), 1)
 
 func joins() -> String:
 	if not await sees(func(_a) -> bool: return true, 240):
@@ -149,7 +154,7 @@ func joins() -> String:
 	if not there or not game().coop:
 		return "not in the room: %s%s" % [tries.line.refused if tries.line and tries.line.refused else "no answer", tries.how]
 	say("is in the room" + (", through the routers" if game().coop.net.found else ""))
-	if not await gathers(1):
+	if not await gathers(func() -> int: return 1):
 		return "no climb began out of the lobby"
 	enters()
 	var host: Node3D = game().coop.mates.get(game().coop.net.runs_room())
@@ -200,11 +205,11 @@ func hunts() -> String:
 	return ""
 
 # Everybody lies in the cemetery (lobby.gd), and a click beside all buttons rings the bell. When all bells ring, everybody climbs.
-func gathers(friends: int) -> bool:
+func gathers(friends: Callable) -> bool:
 	if not game().hud.grave or "lobby" not in game().hud.grave: # an older game
 		return true
 	var lobby := func(a) -> Node3D: return a.hud.grave.lobby if a.hud.grave else null
-	if not await sees(func(a) -> bool: return lobby.call(a) != null and lobby.call(a).is_open() and lobby.call(a).friends().size() >= friends or climbs(a), 390):
+	if not await sees(func(a) -> bool: return lobby.call(a) != null and lobby.call(a).is_open() and lobby.call(a).friends().size() >= friends.call() or climbs(a), 390):
 		return false
 	say("lies in the cemetery with %d friends" % lobby.call(game()).friends().size() if lobby.call(game()) else "comes when the climb has begun")
 	var next_click := [0]

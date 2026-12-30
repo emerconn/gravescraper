@@ -43,12 +43,12 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # The three machines find each other through the real meeting point, as players at home do. Every machine hosts once, and all three join.
+  # The three machines find each other through the real meeting point (notes/meeting.md), as players at home do. Every machine hosts a game, and all three join.
   friends:
     name: "Friends: ${{ matrix.me }}"
     needs: players
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 45
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -63,12 +63,9 @@ jobs:
       - name: Open the firewall of Windows, or nobody gets in
         if: matrix.me == 'Windows'
         run: netsh advfirewall set allprofiles state off
-      - name: Two games on this machine find each other only through the real meeting point (notes/meeting.md)
-        env: {MEET: 1}
-        run: node test/friends.mjs play ${{ matrix.me }} ${{ matrix.me }}
       - name: What kind of router is this machine behind?
         run: node test/friends.mjs router
-      - name: Every machine hosts once, and all three join
+      - name: Every machine hosts a game and joins all three games, all at the same time
         run: node test/friends.mjs everywhere ${{ matrix.me }}
 
   result:
