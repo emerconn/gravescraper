@@ -416,6 +416,8 @@ func settled_in(a, p, said: String) -> void:
 
 # The player's gun is in the Black Forge when the slab lands on the machine.
 func press(a, p, s, n: int) -> void:
+	if a.press_stand(): # the floor has one already
+		a.press_stand().free()
 	var machine = a.yard.stand("pap", "", away(a, 5.0), 0.0, 0.0)
 	await frames(5)
 	p.loadout.take("rifle")

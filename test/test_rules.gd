@@ -319,7 +319,7 @@ func edges() -> void:
 		await frames(5)
 		var ground: float = a.floor_y(n)
 		for cell: Vector2i in a.map:
-			if a.map[cell] != ".":
+			if a.map[cell] != "." or cell in a.level.get_meta("taken", {}): # nobody stands inside a machine
 				continue
 			for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 				if a.map.get(cell + way, " ") != " ":
