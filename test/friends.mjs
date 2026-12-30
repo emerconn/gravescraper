@@ -13,8 +13,9 @@
 import {spawn, spawnSync} from 'node:child_process';
 import {createHash, randomBytes} from 'node:crypto';
 import {createSocket} from 'node:dgram';
-import {chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
+import {homedir} from 'node:os';
 import {join} from 'node:path';
 
 const root = join(import.meta.dirname, '..'), apps = join(root, 'build/friends');
@@ -101,9 +102,22 @@ async function judge(game) {
 	else if (game.code === null) why = 'never ended';
 	else if (/^(SCRIPT )?ERROR/m.test(game.said)) why = 'printed an error';
 	if (game.code === null) game.stop();
+	if (/^SIG/.test(game.code) && process.platform === 'darwin') console.log(await crashed_at());
 	crash ||= /crashed|error/.test(why);
 	if (why) console.log(`The last lines of the ${game.name}:\n${game.said.split('\n').slice(-25).map(l => '     ' + l.replace(/grave-\w+/, 'grave-…')).join('\n')}`);
 	return why;
+}
+
+// Where a game on a Mac crashed, as the Mac writes down some seconds later.
+async function crashed_at() {
+	const folder = join(homedir(), 'Library/Logs/DiagnosticReports'), from = Date.now() - 60000;
+	for (const end = Date.now() + 20000; Date.now() < end; await pause(1000)) {
+		const file = existsSync(folder) && readdirSync(folder).filter(f => /^Gravescraper.*\.ips$/.test(f) && statSync(join(folder, f)).mtimeMs > from).sort().at(-1);
+		if (!file) continue;
+		const report = JSON.parse(readFileSync(join(folder, file), 'utf8').split('\n').slice(1).join('\n')), thread = report.threads[report.faultingThread];
+		return `The crash, ${report.exception?.signal} in the thread ${thread.name ?? thread.queue ?? report.faultingThread}:\n` + thread.frames.slice(0, 24).map(f => `     ${report.usedImages[f.imageIndex]?.name}+0x${f.imageOffset.toString(16)} ${f.symbol ?? ''}`).join('\n');
+	}
+	return 'The Mac wrote no crash report.';
 }
 
 async function play([host, ...guests]) {

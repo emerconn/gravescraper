@@ -55,7 +55,8 @@ func reports() -> String:
 	if not ResourceLoader.exists("res://game/report.gd"): # an older game
 		return ""
 	var report: GDScript = load("res://game/report.gd")
-	report.folder = OS.get_user_data_dir()
+	report.folder = OS.get_user_data_dir().path_join("friends %d" % OS.get_process_id()) # four games on one computer may save in the same second
+	DirAccess.make_dir_absolute(report.folder)
 	report.logs = "user://logs"
 	var file: String = report.make(game())
 	var zip := ZIPReader.new()
@@ -74,6 +75,7 @@ func reports() -> String:
 				return "an address stands in %s of the report" % one
 	zip.close()
 	DirAccess.remove_absolute(file)
+	DirAccess.remove_absolute(report.folder)
 	say("saved a report with %d files, %d bytes" % [many, size])
 	return ""
 
