@@ -83,11 +83,7 @@ func launch(gun: Dictionary, from: Vector3) -> void:
 		old[0].snap(POINTS / 2)
 	add_to_group("chains")
 	if get_tree().get_node_count_in_group("flashes") < 4: # lights cost a lot
-		light = OmniLight3D.new()
-		light.light_color = Color(stats.glow)
-		light.light_energy = 0.1 # until the chain is away from the player's hands
-		light.omni_range = 7
-		light.position = from
+		light = Arena.lamp_of(Color(stats.glow), 7, 0.1, from) # until the chain is away from the player's hands
 		light.add_to_group("flashes")
 		add_child(light)
 	hide()

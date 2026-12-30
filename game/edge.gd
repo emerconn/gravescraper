@@ -507,10 +507,7 @@ func goes(e: Dictionary, what: String) -> bool:
 		me.limbs.palm.get_child(0).add_child(patch)
 		skin = Arena.mesh_box(Vector3(0.05, 0.046, 0.14), Arena.matte(Color("b98a6c")))
 		me.limbs.add_child(skin)
-		glow = OmniLight3D.new()
-		glow.light_color = Color("ffa45c")
-		glow.light_energy = 1.7
-		glow.omni_range = 2.6
+		glow = Arena.lamp_of(Color("ffa45c"), 2.6, 1.7)
 		glow.omni_attenuation = 0.8
 		glow.light_specular = 0.0
 		me.limbs.add_child(glow)

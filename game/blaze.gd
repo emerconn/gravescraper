@@ -545,10 +545,7 @@ func shine(delta: float) -> void:
 	arena.mist.material.set_shader_parameter("fires", smokes)
 	arena.mist.material.set_shader_parameter("murky", clampf(cells.size() / 14.0, 0, 1))
 	while lamps.size() < groups.size():
-		var l := OmniLight3D.new()
-		l.light_color = Color("ff7a26")
-		l.light_energy = 0
-		l.omni_range = 10.0
+		var l := Arena.lamp_of(Color("ff7a26"), 10.0, 0)
 		l.omni_attenuation = 1.1
 		l.position = groups[lamps.size()][0]
 		add_child(l)

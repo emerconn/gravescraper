@@ -683,10 +683,7 @@ static func vivid(color: Color) -> Color:
 	return Color.from_hsv(color.h, minf(color.s * 1.6, 1), color.v) if color.h > 0.2 and color.h < 0.95 and color.s > 0.2 else color
 
 func light(color: Color, at: Vector3) -> void:
-	var lamp := OmniLight3D.new()
-	lamp.light_color = color
-	lamp.omni_range = 4.5 # throws no shadow (shade in arena.gd). With shadows the lamps of the coffins round the foot of the stairs cost more than a fire of 22 cells (#58)
-	lamp.position = at
+	var lamp := Arena.lamp_of(color, 4.5, 1.0, at) # throws no shadow (shade in arena.gd). With shadows the lamps of the coffins round the foot of the stairs cost more than a fire of 22 cells (#58)
 	add_child(lamp)
 
 # parts: [where, size, colour, turn around z]

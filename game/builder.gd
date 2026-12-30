@@ -135,11 +135,7 @@ func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3
 	Mason.site_of(root).lamps.append(at)
 	if arena.unlit:
 		return null
-	var lamp := OmniLight3D.new()
-	lamp.position = at
-	lamp.light_color = Color(look.lamp)
-	lamp.light_energy = LAMPLIGHT
-	lamp.omni_range = LAMP_REACH
+	var lamp := Arena.lamp_of(Color(look.lamp), LAMP_REACH, LAMPLIGHT, at)
 	if shine:
 		lamp.set_meta("shine", shine)
 	root.add_child(lamp)

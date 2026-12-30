@@ -718,11 +718,7 @@ func add_lamps(root: Node3D) -> void:
 		get_or_add_panels(root, at).append_array(parts)
 		root.add_child(shine)
 		root.add_child(dead)
-		var light := OmniLight3D.new()
-		light.position = here + Vector3.UP * (high - 0.45)
-		light.light_color = Color(look.lamp)
-		light.light_energy = LIT
-		light.omni_range = Arena.Builder.LAMP_REACH * 0.85
+		var light := Arena.lamp_of(Color(look.lamp), Arena.Builder.LAMP_REACH * 0.85, LIT, here + Vector3.UP * (high - 0.45))
 		root.add_child(light)
 		var mood: String = "dead" if arena.unlit else "flickers" if rng.randf() < 0.24 else "candle" if hangs else "on"
 		lamps.append({at = here, cell = at, light = light, on = shine, off = dead, mood = mood, t = rng.randf() * 9, lit = true})

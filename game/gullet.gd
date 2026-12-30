@@ -201,10 +201,7 @@ func builds() -> void:
 	slit = Arena.mesh_box(Vector3(0.05, 1.0, 0.05), Arena.glow(Color("ffb070"), 3.0), Vector3(0, 0, 0))
 	slit.hide()
 	throat.add_child(slit)
-	light = OmniLight3D.new()
-	light.light_color = Color("ff4a30")
-	light.omni_range = 5.0
-	light.light_energy = 1.6
+	light = Arena.lamp_of(Color("ff4a30"), 5.0, 1.6)
 	light.add_to_group("bare")
 	throat.add_child(light)
 	var body := StaticBody3D.new()

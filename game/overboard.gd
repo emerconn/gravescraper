@@ -352,10 +352,7 @@ func goes(e: Dictionary, by: Vector3) -> void:
 	me.shake = 1.6
 	m.cab.speed += Vector3(0, 1.6, 0.8)
 	put_loose_things()
-	glow = OmniLight3D.new()
-	glow.light_color = Color("ffa050")
-	glow.light_energy = 0.0
-	glow.omni_range = 14.0
+	glow = Arena.lamp_of(Color("ffa050"), 14.0, 0.0)
 	arena.game.add_child(glow)
 
 # Down a hole inside the tower the coffin simply falls, and the player keeps the levers.

@@ -178,10 +178,7 @@ func _init() -> void:
 	head.add_child(Arena.mesh_box(Vector3(0.8, 0.8, 0.05), Arena.glow(Color("d8300c"), 1.5), Vector3(0, 0, 0.85))) # the throat glows, and the teeth stand black before the glow
 	head.add_child(Arena.mesh_box(Vector3(0.5, 1.2, 0.05), Arena.glow(Color("d8300c"), 1.5), Vector3(0, 0, 0.84)))
 	head.add_child(Arena.mesh_box(Vector3(1.2, 0.5, 0.05), Arena.glow(Color("d8300c"), 1.5), Vector3(0, 0, 0.84)))
-	var light := OmniLight3D.new() # on whatever is about to be eaten, and on the lips
-	light.light_color = Color("ff6436")
-	light.light_energy = 1.5
-	light.omni_range = 11.0
+	var light := Arena.lamp_of(Color("ff6436"), 11.0, 1.5) # on whatever is about to be eaten, and on the lips
 	light.light_specular = 0.6
 	light.position.z = -2.1
 	light.add_to_group("bare")

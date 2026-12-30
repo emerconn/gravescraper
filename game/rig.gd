@@ -636,11 +636,7 @@ func add_derrick(hole: Rect2i, b: Arena.Mason.Site) -> void:
 		iron.append([Transform3D(Basis(Vector3.UP, k * 0.9), Vector3.UP * (tall - 4 - k * 2.4 - 0.4)), Vector3(1.6, 0.14, 0.32), paint.paint("8a9096", 0.9)])
 	Arena.batch(drill, iron)
 	flare_at = derrick.c + Vector3(derrick.wide.x * 0.9, tall + 1.5, 0)
-	flare = OmniLight3D.new()
-	flare.position = flare_at + Vector3.UP * 2
-	flare.light_color = Color("ff7a28")
-	flare.light_energy = 5
-	flare.omni_range = 40
+	flare = Arena.lamp_of(Color("ff7a28"), 40, 5, flare_at + Vector3.UP * 2)
 	flare.omni_attenuation = 0.7
 	add_child(flare)
 

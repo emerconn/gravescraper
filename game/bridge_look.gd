@@ -314,11 +314,7 @@ func pipe_at(k: int) -> Vector3:
 	return bridge.place.global_transform * (PIPES[k] + Vector3.UP * 1.3)
 
 func light(at: Vector3, color: Color, reach: float, bright: float) -> OmniLight3D:
-	var l := OmniLight3D.new()
-	l.position = at
-	l.light_color = color
-	l.omni_range = reach
-	l.light_energy = bright
+	var l := Arena.lamp_of(color, reach, bright, at)
 	l.add_to_group("bare") # the lamp swings and the fire flickers, and shadows would be drawn anew in every frame
 	bridge.place.add_child(l)
 	return l

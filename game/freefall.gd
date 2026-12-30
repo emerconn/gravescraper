@@ -287,10 +287,7 @@ func drops() -> void:
 	arena.play("backfall", null, 0.55, 6)
 	arena.play("tower_chest", null, 0.7, 4)
 	embers = crack(struck + Vector3.UP * 0.008, dice, 11.0, Arena.glow(Color("ff5a14"), 2.8), 0.5)
-	under_light = OmniLight3D.new()
-	under_light.light_color = Color("ff6a1c")
-	under_light.light_energy = 0.0
-	under_light.omni_range = 11.0
+	under_light = Arena.lamp_of(Color("ff6a1c"), 11.0, 0.0)
 	under_light.add_to_group("bare")
 	embers.add_child(under_light)
 	under_light.position = struck + Vector3.UP * 0.5
@@ -943,10 +940,7 @@ func smashes_in() -> void:
 		smoke.fastest = 4.0
 		smoke.life = 2.4
 		smoke.gravity = -0.4
-	var fire := OmniLight3D.new()
-	fire.light_color = Color("ff8a3c")
-	fire.light_energy = 5.0
-	fire.omni_range = 13.0
+	var fire := Arena.lamp_of(Color("ff8a3c"), 13.0, 5.0)
 	arena.level.add_child(fire)
 	fire.global_position = spot + Vector3(0, 3.0, 0)
 

@@ -273,11 +273,7 @@ func hang(cell: Vector2i) -> void:
 	air.position = at
 	air.visible = false
 	root.add_child(air)
-	var light := OmniLight3D.new()
-	light.position = at
-	light.light_color = Color("fff4fa")
-	light.light_energy = BRIGHT
-	light.omni_range = REACH
+	var light := Arena.lamp_of(Color("fff4fa"), REACH, BRIGHT, at)
 	light.omni_attenuation = 0.25
 	light.light_specular = 8.0 + balls.size() # by this number the shader knows a mirror ball, and which of the balls
 	light.light_volumetric_fog_energy = 0.0 # the haze would know nothing of the squares

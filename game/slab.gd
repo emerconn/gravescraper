@@ -142,11 +142,7 @@ func lists_rest() -> void:
 		var at := spot.snappedf(0.5)
 		if cells.has(Vector2i(((at + middle) / Arena.CELL).floor().x, ((at + middle) / Arena.CELL).floor().z)):
 			boxes.append_array(Look.lamp(at))
-			var lamp := OmniLight3D.new()
-			lamp.position = at + Vector3.DOWN * (Look.DEEP + 0.9)
-			lamp.light_color = Color("ffb35a")
-			lamp.light_energy = 10.0
-			lamp.omni_range = 17.0
+			var lamp := Arena.lamp_of(Color("ffb35a"), 17.0, 10.0, at + Vector3.DOWN * (Look.DEEP + 0.9))
 			own(lamp)
 			load.add_child(lamp)
 
@@ -161,10 +157,7 @@ func hangs_chains() -> void:
 		Arena.batch(c.lock, Look.lock())
 		Arena.shadeless(c.lock)
 		c.lock.scale = Vector3.ONE * Look.LOCKS
-		var shine := OmniLight3D.new()
-		shine.light_color = Look.HOT
-		shine.light_energy = 2.5
-		shine.omni_range = 7.0
+		var shine := Arena.lamp_of(Look.HOT, 7.0, 2.5)
 		shine.position.y = -0.4
 		own(shine)
 		c.lock.add_child(shine)

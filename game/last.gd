@@ -1395,10 +1395,7 @@ func falls_from(e: RefCounted) -> bool:
 		speed = off * THROWN + Vector3.DOWN * 1.5 # your boots kick you clear of the wall
 		if e.why == "bridge": # out of the offices everything slides back towards the player's tower, or the windows would be over before the player gets there
 			speed = -off * minf((start - e.foot).dot(off) * 0.35, 7.0) + Vector3.DOWN * 1.5
-	light = OmniLight3D.new()
-	light.omni_range = 13.0
-	light.light_color = Color("ffa050")
-	light.light_energy = 0.0
+	light = Arena.lamp_of(Color("ffa050"), 13.0, 0.0)
 	light.light_specular = 0.2
 	(arena.game if well else wall).add_child(light) # nobody sees the wall down the well, and nobody would see the light either
 	bring_along(e)
@@ -2253,10 +2250,7 @@ func glimmers() -> void:
 		lamp(me.position + out + Vector3.UP * 3.4, Color("6f93c0"), 4.5, 16.0)
 
 func lamp(at: Vector3, color: Color, bright: float, reach: float) -> void:
-	var street_lamp := OmniLight3D.new()
-	street_lamp.light_color = color
-	street_lamp.light_energy = bright
-	street_lamp.omni_range = reach
+	var street_lamp := Arena.lamp_of(color, reach, bright)
 	street_lamp.light_specular = 0.15
 	arena.level.add_child(street_lamp)
 	street_lamp.global_position = at
@@ -2470,10 +2464,7 @@ func sinks_in() -> void:
 		around[e] = here + way.rotated(Vector3.UP, [0.0, 0.75, -0.75, 1.5, -1.5, 2.3][around.size()]) * [1.95, 1.75, 1.75, 1.45, 1.45, 1.6][around.size()]
 	for side: Array in [[Vector3(3.2, -0.9, 0), Vector3(4.8, 1.7, 9)], [Vector3(-3.2, -0.9, 0), Vector3(4.8, 1.7, 9)], [Vector3(0, -0.9, 3.4), Vector3(9, 1.7, 4.2)], [Vector3(0, -0.9, -3.4), Vector3(9, 1.7, 4.2)]]:
 		pit.add_child(Arena.mesh_box(side[1], arena.mud, side[0]))
-	var candle := OmniLight3D.new() # from below, onto the zombies' faces
-	candle.light_color = Color("ff9a4a")
-	candle.light_energy = 2.6
-	candle.omni_range = 4.5
+	var candle := Arena.lamp_of(Color("ff9a4a"), 4.5, 2.6) # from below, onto the zombies' faces
 	candle.light_specular = 0.2
 	candle.position = Vector3(0.0, 0.12, 0.35)
 	pit.add_child(candle)

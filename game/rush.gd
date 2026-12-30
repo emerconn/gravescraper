@@ -1287,11 +1287,7 @@ func turn_last(e: Node3D) -> void:
 	e.pacing = 1.1
 	e.pacing_left = INF
 	e.called = Vector3.INF
-	ember = OmniLight3D.new()
-	ember.light_color = Color("ff2410")
-	ember.omni_range = 8.5
-	ember.light_energy = 0.0
-	ember.position = Vector3(0, 1.1, 0)
+	ember = Arena.lamp_of(Color("ff2410"), 8.5, 0.0, Vector3(0, 1.1, 0))
 	e.body.add_child(ember)
 	e.speed = MAD.crawl if e.crawling else maxf(e.speed, MAD.speed) # on every machine, because the zombie may turn to another player
 	if e.lives_here():

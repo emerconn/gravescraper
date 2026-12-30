@@ -171,11 +171,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	sparks.life = 0.8
 	arena.bits.flare(at, Color("ff8a30"), 5.0, reach * 0.5, 0.35 if reach < 3 else 0.7)
 	if arena.get_tree().get_node_count_in_group("flashes") < 4: # lights cost a lot
-		var light := OmniLight3D.new()
-		light.position = at + Vector3.UP * 0.4
-		light.light_color = Color("ff9a40")
-		light.light_energy = 9 * arena.hud.Settings.flashes()
-		light.omni_range = reach * 3.5
+		var light := Arena.lamp_of(Color("ff9a40"), reach * 3.5, 9 * arena.hud.Settings.flashes(), at + Vector3.UP * 0.4)
 		light.add_to_group("flashes")
 		arena.game.add_child(light)
 		var dim := light.create_tween()

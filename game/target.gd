@@ -67,11 +67,7 @@ func _ready() -> void:
 	add_child(lid)
 	draw(self, [[Vector3(0, 0.06, -0.02), Vector3(1.0, 0.12, 0.5), "3b2817"], [Vector3(0, 0.16, 0.02), Vector3(0.24, 0.12, 0.16), "5a636a"], [Vector3(-0.5, 1.4, -0.2), Vector3(0.09, 2.8, 0.09), "4a321c"], [Vector3(0.5, 1.4, -0.2), Vector3(0.09, 2.8, 0.09), "4a321c"], [Vector3(0, 2.76, -0.2), Vector3(1.2, 0.42, 0.08), "2e2a24"], [Vector3(0, 2.98, -0.19), Vector3(1.24, 0.03, 0.12), "8a6a2c"]])
 	draw(self, [[Vector3(0, 2.34, 0.12), Vector3(0.05, 0.05, 0.6), "2b2f33"], [Vector3(0, 2.3, 0.42), Vector3(0.6, 0.05, 0.14), "2b2f33"], [Vector3(0, 2.27, 0.42), Vector3(0.52, 0.02, 0.09), "!ffd8a0"]]) # a lamp on an arm
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color("ffd8a0")
-	lamp.light_energy = 2.2
-	lamp.omni_range = 4.5
-	lamp.position = Vector3(0, 2.1, 0.75)
+	var lamp := Arena.lamp_of(Color("ffd8a0"), 4.5, 2.2, Vector3(0, 2.1, 0.75))
 	add_child(lamp)
 	var boards := []
 	high = 0.12

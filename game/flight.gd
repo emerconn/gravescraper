@@ -1271,9 +1271,7 @@ func show(delta: float) -> void:
 				link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				me.arena.game.add_child(link)
 				beams[who].append(link)
-			glows[who] = OmniLight3D.new()
-			glows[who].light_color = Color(GLOW)
-			glows[who].omni_range = 4.5
+			glows[who] = Arena.lamp_of(Color(GLOW), 4.5)
 			me.arena.game.add_child(glows[who])
 		since[who] += delta
 		var worn := smoothstep(WEARS, HOLDS, since[who])

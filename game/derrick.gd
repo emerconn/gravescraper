@@ -405,9 +405,7 @@ func begins(at: float) -> void:
 	mast.position = Vector3.ZERO
 	Arena.shadeless(mast)
 	rags.hide()
-	torch = OmniLight3D.new()
-	torch.light_color = Color("ff8a3a")
-	torch.omni_range = 26
+	torch = Arena.lamp_of(Color("ff8a3a"), 26)
 	torch.omni_attenuation = 0.8
 	add_child(torch)
 	arena.hush(rig.get_node_or_null("motor_gas_jet"))

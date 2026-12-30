@@ -302,3 +302,11 @@ static func many_of(mesh: Mesh, many: int, each := "", shown := -1) -> MultiMesh
 	all.instance_count = many
 	all.visible_instance_count = shown
 	return all
+
+static func lamp_of(color: Color, reach: float, bright := 1.0, at := Vector3.ZERO) -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = color
+	lamp.omni_range = reach
+	lamp.light_energy = bright
+	lamp.position = at
+	return lamp

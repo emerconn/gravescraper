@@ -126,11 +126,7 @@ static func column(arena: Node3D, middle: Vector3, door: float) -> Node3D:
 		arena.quiet = true # every machine does the same
 		arena.shell.open_roof(middle + Vector3.UP * (arena.level.position.y + Arena.WALL_H), 0.8)
 		arena.quiet = false
-	var glow := OmniLight3D.new() # so that the player sees the way in
-	glow.light_color = Color("ff6a48")
-	glow.light_energy = 1.7
-	glow.omni_range = 4.4
-	glow.position = Vector3(sin(door), 0, cos(door)) * 0.3 + Vector3.DOWN * (Arena.FLOOR_H - 2.2)
+	var glow := Arena.lamp_of(Color("ff6a48"), 4.4, 1.7, Vector3(sin(door), 0, cos(door)) * 0.3 + Vector3.DOWN * (Arena.FLOOR_H - 2.2)) # so that the player sees the way in
 	root.add_child(glow)
 	for c: Vector2i in cells(middle):
 		arena.in_the_way(arena.cell_center(c.x, c.y))

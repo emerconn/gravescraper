@@ -191,11 +191,7 @@ static func befriend(who: Enemy) -> void:
 
 # What tells a friendly zombie from an enemy at a glance: green light in the eyes and on everything around, and green stitches that hold the friendly zombie together.
 func marks() -> void:
-	lamp = OmniLight3D.new()
-	lamp.light_color = COLOR
-	lamp.light_energy = 1.1
-	lamp.omni_range = 3.6
-	lamp.position = Vector3.UP * 1.3
+	lamp = Arena.lamp_of(COLOR, 3.6, 1.1, Vector3.UP * 1.3)
 	e.add_child(lamp)
 	e.skin.emission = COLOR
 	e.skin.emission_energy_multiplier = 0.1

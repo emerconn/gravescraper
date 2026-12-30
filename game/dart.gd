@@ -273,11 +273,7 @@ static func burn(in_arena: Node3D, at: Vector3) -> void:
 	dust.gravity = 0.3
 	dust.life = 1.5
 	dust.shrinks = true
-	var light := OmniLight3D.new()
-	light.position = at + Vector3.UP * 2.5
-	light.light_color = Color("ff8a38")
-	light.light_energy = 26 * in_arena.hud.Settings.flashes()
-	light.omni_range = 40
+	var light := Arena.lamp_of(Color("ff8a38"), 40, 26 * in_arena.hud.Settings.flashes(), at + Vector3.UP * 2.5)
 	light.add_to_group("flashes")
 	in_arena.game.add_child(light)
 	var dim := light.create_tween()

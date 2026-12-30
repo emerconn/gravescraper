@@ -441,11 +441,7 @@ func light_up(site: Node) -> void:
 		var open: Array = inside.panes.filter(func(p: Dictionary) -> bool: return p.broken)
 		open.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_squared_to(worst) < b.at.distance_squared_to(worst))
 		for p: Dictionary in open.slice(0, 5):
-			var night := OmniLight3D.new()
-			night.position = p.at - p.out * 0.9 + Vector3.DOWN * 0.3
-			night.light_color = Color("7fa8d8")
-			night.light_energy = 1.3
-			night.omni_range = 7.0
+			var night := Arena.lamp_of(Color("7fa8d8"), 7.0, 1.3, p.at - p.out * 0.9 + Vector3.DOWN * 0.3)
 			night.light_specular = 0.15 # or every stain under the light is a white square
 			site.root.add_child(night)
 	if dead:

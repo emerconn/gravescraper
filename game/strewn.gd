@@ -94,11 +94,7 @@ func build() -> void:
 		d.add(Vector3(0.09, at[0].y - DEEP, 0.09), foot + Vector3.UP * (at[0].y - DEEP) / 2, d.paint("121416"), Vector3(0, 0, 0.03))
 		d.add(Vector3(0.36, 0.07, 0.36), at[0] + Vector3.UP * 0.24, d.paint("121416"))
 		add_child(Arena.mesh_box(Vector3(0.22, 0.32, 0.22), Arena.glow(Color("ffb45a"), 2.4), at[0]))
-		var lamp := OmniLight3D.new()
-		lamp.position = at[0] + Vector3(0, 0.1, 0.5)
-		lamp.light_color = Color("ffa858")
-		lamp.omni_range = at[1]
-		lamp.light_energy = 4.5
+		var lamp := Arena.lamp_of(Color("ffa858"), at[1], 4.5, at[0] + Vector3(0, 0.1, 0.5))
 		add_child(lamp)
 		lamps.append(lamp)
 	Arena.batch(self, d.boxes)

@@ -33,10 +33,7 @@ func _ready() -> void:
 		pool.position.y = 0.02
 		add_child(pool)
 	if get_tree().get_node_count_in_group("flashes") < 4:
-		var light := OmniLight3D.new()
-		light.light_color = Orb.ACID
-		light.light_energy = 7
-		light.omni_range = 9
+		var light := Arena.lamp_of(Orb.ACID, 9, 7)
 		light.add_to_group("flashes")
 		add_child(light)
 		light.global_position = top

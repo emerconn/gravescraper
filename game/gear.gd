@@ -142,11 +142,7 @@ func _init(wearer: Node3D) -> void:
 			stick.rotation = Vector3(0.2, 0, 0.5)
 			stick.name = "stick"
 			e.pieces[mine[0]].mesh.add_child(stick)
-			glow = OmniLight3D.new()
-			glow.light_color = Belts.GREEN
-			glow.omni_range = 2.2
-			glow.light_energy = 0.35
-			glow.position = Vector3(0.35, 0.3, -0.45)
+			glow = Arena.lamp_of(Belts.GREEN, 2.2, 0.35, Vector3(0.35, 0.3, -0.45))
 			e.pieces[mine[0]].mesh.add_child(glow)
 		"axe":
 			var grip := Vector3(0.72, 0.5, -0.48).normalized() # which way the haft sticks out of the executioner's head
@@ -159,10 +155,7 @@ func _init(wearer: Node3D) -> void:
 			haft.mesh = Axe.haft()
 			haft.position = -Axe.HEAD_AT
 			m.add_child(haft)
-			glow = OmniLight3D.new()
-			glow.light_color = Color("c4dcff")
-			glow.omni_range = 4.2
-			glow.position = Vector3(0, -0.45, 0.45)
+			glow = Arena.lamp_of(Color("c4dcff"), 4.2, 1.0, Vector3(0, -0.45, 0.45))
 			m.add_child(glow)
 	e.arena.carriers.worn.append(self)
 

@@ -247,10 +247,7 @@ static func hatch(arena_of: Node3D, at: Vector3, into: Vector3) -> void:
 	body.add_child(shape)
 	on.add_child(body)
 	arena_of.in_the_way(at)
-	var light := OmniLight3D.new()
-	light.light_color = Color("ff9438")
-	light.light_energy = 3.2
-	light.omni_range = 6.0
+	var light := Arena.lamp_of(Color("ff9438"), 6.0, 3.2)
 	light.light_specular = 0.1
 	light.position = Vector3(0, 0.6, 0)
 	on.add_child(light)

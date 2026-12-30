@@ -1361,10 +1361,7 @@ func open_up(at: Vector3) -> void:
 		clod_at.append([Vector3(cos(a) * far * 0.72, 0, sin(a) * far * 0.92), randf_range(0.14, 0.3), randf() * TAU, 1 - far])
 		clods.multimesh.set_instance_color(i, ([Color("3a2818"), Color("261a10"), Color("4a3420"), Color("33251a")][i % 4] as Color).darkened(randf() * 0.3))
 	earth.add_child(clods)
-	lamp = OmniLight3D.new()
-	lamp.light_color = GREEN
-	lamp.omni_range = 7.5
-	lamp.light_energy = 0
+	lamp = Arena.lamp_of(GREEN, 7.5, 0)
 	lamp.position.y = 0.9
 	earth.add_child(lamp)
 	sounds("hole_wakes", at)

@@ -690,10 +690,7 @@ func begin(id: int, what: String, at: Vector3, to: Vector3, key: Vector2i) -> vo
 			sound("stone_nails", at + Vector3.UP * 4)
 			sound("gravel_rain", at + Vector3.UP * 4, 0.86)
 		"sky":
-			t.light = OmniLight3D.new()
-			t.light.light_color = Color("8fd0ff")
-			t.light.light_energy = 0.0
-			t.light.omni_range = 9.0
+			t.light = Arena.lamp_of(Color("8fd0ff"), 9.0, 0.0)
 			add_child(t.light)
 			sound("hair_rise", at + Vector3.UP * 2)
 		"slap":

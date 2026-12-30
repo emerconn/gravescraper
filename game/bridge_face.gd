@@ -479,16 +479,8 @@ func hangs() -> void:
 			y += long
 
 func lamps() -> void:
-	fire = OmniLight3D.new()
-	fire.position = Vector3(3.0, top() + 1.5, -3.0)
-	fire.light_color = Color("ff7a28")
-	fire.omni_range = 20
-	fire.light_energy = 7.0
-	shines = OmniLight3D.new() # what falls out of the opening onto the wall around the opening
-	shines.position = Vector3(0, 6.2, -3.2)
-	shines.light_color = Color("ffb070")
-	shines.omni_range = 14
-	shines.light_energy = 2.6
+	fire = Arena.lamp_of(Color("ff7a28"), 20, 7.0, Vector3(3.0, top() + 1.5, -3.0))
+	shines = Arena.lamp_of(Color("ffb070"), 14, 2.6, Vector3(0, 6.2, -3.2)) # what falls out of the opening onto the wall around the opening
 	for l: OmniLight3D in [fire, shines]:
 		l.add_to_group("bare")
 		upper.add_child(l)

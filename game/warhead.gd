@@ -132,11 +132,7 @@ static func cracks() -> Node3D:
 			root.add_child(b)
 			a += rng.randf_range(-0.3, 0.3)
 			y += tall * 0.8
-	var light := OmniLight3D.new()
-	light.light_color = LEAKS
-	light.omni_range = 3.4
-	light.light_energy = 2.2
-	light.position = Vector3(0.0, 0, 0.5)
+	var light := Arena.lamp_of(LEAKS, 3.4, 2.2, Vector3(0.0, 0, 0.5))
 	root.add_child(light)
 	return root
 

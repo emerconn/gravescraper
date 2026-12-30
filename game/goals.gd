@@ -238,10 +238,7 @@ func places(plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, man
 # --- What stands there ---
 
 func light(at: Vector3, color: Color, reach: float) -> OmniLight3D:
-	var lamp := OmniLight3D.new()
-	lamp.position = at
-	lamp.light_color = color
-	lamp.omni_range = reach
+	var lamp := Arena.lamp_of(color, reach, 1.0, at)
 	add_child(lamp)
 	lights.append(lamp)
 	return lamp
@@ -651,10 +648,7 @@ func wear(tag: int) -> void:
 	beacon.top_level = true
 	beacon.add_child(Arena.mesh_box(Vector3(0.1, 70, 0.1), Arena.glow(Color("fff0b0"), 2.0), Vector3(0, 36, 0)))
 	beacon.get_child(0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color("ffe08a")
-	lamp.omni_range = 6
-	lamp.light_energy = 3
+	var lamp := Arena.lamp_of(Color("ffe08a"), 6, 3)
 	beacon.add_child(lamp)
 	add_child(beacon)
 	marks[tag] = beacon

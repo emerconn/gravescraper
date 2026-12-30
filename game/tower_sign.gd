@@ -50,11 +50,7 @@ func _ready() -> void:
 	small = write(boards[1], 0.13, Color("d8c48e"))
 	keys = write(self, 0.09, Color("b9ab84"))
 	keys.position = Vector3(0, 1.02, 0.15)
-	var glows := OmniLight3D.new() # or nobody could read the sign
-	glows.position = Vector3(0, 2.5, 0.9)
-	glows.light_color = Color("ffb066")
-	glows.omni_range = 3.2
-	glows.light_energy = 1.6
+	var glows := Arena.lamp_of(Color("ffb066"), 3.2, 1.6, Vector3(0, 2.5, 0.9)) # or nobody could read the sign
 	glows.add_to_group("bare")
 	add_child(glows)
 

@@ -303,11 +303,7 @@ func open_grave() -> void:
 	tomb.waits_for_you()
 	var up: float = tomb.DEEP
 	run.ruins.shaft(self, grave + Vector3.UP * up, Vector2(2.5, 3.0), up, 34, 2.2, Color(1, 0.62, 0.26))
-	shines = OmniLight3D.new()
-	shines.position = grave + Vector3.UP * (up + 1.2)
-	shines.light_color = Color("ffa850")
-	shines.light_energy = 7.0
-	shines.omni_range = 17.0
+	shines = Arena.lamp_of(Color("ffa850"), 17.0, 7.0, grave + Vector3.UP * (up + 1.2))
 	add_child(shines)
 
 # What stood behind the tower goes with the tower, or at least the top, so that there's a gap where the sun comes up. A few towers each frame, while

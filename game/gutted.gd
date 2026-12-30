@@ -49,9 +49,7 @@ func _init(of: Node3D, at: Vector3, dice: int) -> void:
 		hot.append([])
 		add_child(ring)
 	for i in LIGHTS:
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color("ff8a3c")
-		lamp.omni_range = 19.0
+		var lamp := Arena.lamp_of(Color("ff8a3c"), 19.0)
 		lamp.omni_attenuation = 0.8
 		lamp.light_specular = 0.2
 		lamp.light_energy = 0.0
@@ -195,10 +193,7 @@ func close_up() -> void:
 		belts.append(belt)
 	var black := Arena.glow(Color.BLACK, 0.0)
 	for k in 2: # the fires far below light everything from underneath, and the night comes in from above
-		var far := OmniLight3D.new()
-		far.light_color = Color(["ff7a34", "7f9cc8"][k])
-		far.light_energy = [5.0, 1.6][k]
-		far.omni_range = [46.0, 44.0][k]
+		var far := Arena.lamp_of(Color(["ff7a34", "7f9cc8"][k]), [46.0, 44.0][k], [5.0, 1.6][k])
 		far.omni_attenuation = 0.7
 		far.light_specular = 0.1
 		far.add_to_group("bare")

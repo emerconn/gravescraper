@@ -76,10 +76,7 @@ func burns(d: Dressing, at: Vector3, warm: bool) -> void:
 		d.add(Vector3(0.035, 0.07, 0.035), there + Vector3.UP * (0.08 + tall), Arena.glow(Color("ffa040"), 4.0))
 	if not warm:
 		return
-	var light := OmniLight3D.new()
-	light.position = at + Vector3.UP * 0.5
-	light.light_color = Color("ff4a22")
-	light.omni_range = 4.2
+	var light := Arena.lamp_of(Color("ff4a22"), 4.2, 1.0, at + Vector3.UP * 0.5)
 	light.add_to_group("bare") # no shadow is worth the price that far away
 	add_child(light)
 	lights.append(light)
