@@ -4,6 +4,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Crow := preload("res://game/crow.gd")
 const MOST := 60
+const ALOFT := 1 << 9 # the crows' own render layer. The lamps leave that layer out (`shade` in arena.gd), and only the moon throws the shadow of a crow
 const GAP := [3.5, 6.5] # seconds between two dives, and after you've killed one. A second or two was no time at all
 
 var arena: Node3D
@@ -27,8 +28,8 @@ func _ready() -> void:
 			birds.material_override = Arena.coat
 		if name in ["eyes", "gut", "legs"]:
 			birds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		birds.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
-		birds.layers |= Arena.SEEN
+		birds.multimesh.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4) # on the copies, not on the node (notes/light.md)
+		birds.layers = ALOFT
 		birds.hide()
 		add_child(birds)
 		parts[name] = birds

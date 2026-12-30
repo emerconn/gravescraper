@@ -239,7 +239,6 @@ func stretch(from: Vector3) -> void:
 		links.multimesh.instance_count = LINKS
 		links.material_override = stone if not lit else Arena.glow(VEINS, 1.7)
 		links.top_level = true
-		links.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
 		if lit:
 			links.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(links)

@@ -192,13 +192,11 @@ func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
 	m.multimesh.mesh = mesh
 	m.multimesh.instance_count = many
 	m.material_override = skin
-	m.custom_aabb = AABB(Vector3.ONE * -400, Vector3.ONE * 800)
 	body.add_child(m)
 	return m
 
 # --- Where every part of the wheel is ---
 
-const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 const NOWHERE := Transform3D(Basis.IDENTITY, Vector3(0, -1e4, 0)) # for what shots meet, when the wing is gone: neither physics nor a shot (Gore.meet) can do anything with a part without a size, and both say so again and again
 
 func is_there(n: int) -> bool:
@@ -280,6 +278,7 @@ func arm(from: Vector3, to: Vector3, face: Vector3, long := 1.0) -> Transform3D:
 	return Transform3D(Basis(x * S, y * S * long, x.cross(y) * S), from + to * 0.4 * S * long)
 
 func place_arms(b: Basis, knots: Array[Transform3D], snake: float) -> void:
+	var hidden := Transform3D(Basis.from_scale(Vector3.ZERO), at) # an arm that is gone. In the middle of the wheel, or the box round all arms would reach far across the roof, and lamps there would draw all shadows anew
 	var count := [0, 0]
 	var put := func(k: int, where: Transform3D) -> void:
 		var which: int = k % 2
@@ -319,7 +318,7 @@ func place_arms(b: Basis, knots: Array[Transform3D], snake: float) -> void:
 				var late := sin(beat - 0.55 * (c + 1) - f * 0.12) # the tips are always a little behind
 				var bent := (way_out + back * late * 0.55 * (c + 0.6) + up * lift * 0.35 * c * (1 if snake < 0.5 else 2)).normalized()
 				if gone:
-					put.call(k, HIDDEN)
+					put.call(k, hidden)
 				else:
 					put.call(k, arm(from, bent, back))
 				from += bent * ARM_LONG
@@ -332,12 +331,12 @@ func place_arms(b: Basis, knots: Array[Transform3D], snake: float) -> void:
 		var there := is_there(n / 2)
 		var side := 1.0 if n % 2 else -1.0
 		var reach_for := (on.basis.y * (0.8 + 0.4 * sin(beat * 0.8 + n)) + on.basis.x * side * (0.8 + 0.3 * sin(beat * 1.1 + n * 2.0)) + on.basis.z * 0.5 * sin(beat * 0.9 + n * 1.7)).normalized()
-		put.call(k, arm(on.origin + on.basis.x * side * 0.5, reach_for, on.basis.z) if there else HIDDEN)
+		put.call(k, arm(on.origin + on.basis.x * side * 0.5, reach_for, on.basis.z) if there else hidden)
 		k += 1
 	for n in HOLDERS:
 		var on := knots[n * KNOTS / HOLDERS]
 		if snake > 0.3 or not is_there(n * KNOTS / HOLDERS):
-			put.call(k, HIDDEN)
+			put.call(k, hidden)
 		else:
 			var to := at - on.origin
 			put.call(k, arm(on.origin, to.normalized(), b.z, (to.length() - 1.4) / ARM_LONG))
@@ -346,7 +345,7 @@ func place_arms(b: Basis, knots: Array[Transform3D], snake: float) -> void:
 		for n in KNOTS:
 			var on := knots[n]
 			if not is_there(n):
-				heads[look].multimesh.set_instance_transform(n, HIDDEN)
+				heads[look].multimesh.set_instance_transform(n, hidden)
 				continue
 			var side := 1.0 if (n + look) % 2 else -1.0
 			var turned := on.basis * Basis(Vector3.UP, side * (1.1 + 0.4 * sin(beat * 0.5 + n + look * 3))) * Basis(Vector3.RIGHT, 0.4 * sin(beat * 0.6 + n * 2.0))

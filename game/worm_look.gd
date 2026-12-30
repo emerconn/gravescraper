@@ -204,7 +204,6 @@ func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
 	all.instance_count = many
 	all.visible_instance_count = 0
 	var one := Arena.drawn(all, skin)
-	one.custom_aabb = AABB(Vector3(-300, -300, -300), Vector3(600, 600, 600)) # or the engine works out the room of all rings anew in every frame
 	add_child(one)
 	return one
 

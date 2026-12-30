@@ -740,7 +740,6 @@ class Hook extends Node3D:
 		for i in LINKS:
 			links.multimesh.set_instance_color(i, Color("5c6368") if i % 2 else Color("737b80"))
 		links.material_override = Arena.ink(Arena.matte(Color.WHITE))[0]
-		links.custom_aabb = AABB(Vector3.ONE * -30, Vector3.ONE * 60)
 		links.top_level = true
 		add_child(links)
 		position = who.position + Vector3.UP * 3

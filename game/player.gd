@@ -242,7 +242,7 @@ func _ready() -> void:
 	sheen.omni_attenuation = 0.2
 	sheen.light_color = Color("cfdcff")
 	sheen.light_specular = 0
-	sheen.light_cull_mask = Arena.SEEN
+	sheen.light_cull_mask = Arena.SEEN | Arena.Flock.ALOFT
 	sheen.position = Vector3(0, 0.6, 0.3)
 	camera.add_child(sheen)
 	gun.add_child(flash_mesh)

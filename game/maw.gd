@@ -67,13 +67,13 @@ func _ready() -> void:
 		for b: Array in tooth.boxes:
 			teeth.multimesh.set_instance_color(n, b[2])
 			n += 1
-	teeth.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2)
+	teeth.multimesh.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2)
 	dress(teeth, self)
 	spit.multimesh = blocks([])
 	spit.multimesh.instance_count = LIPS * BEADS
 	for i in LIPS * BEADS:
 		spit.multimesh.set_instance_color(i, Tint.wet("b8968a") if i % 5 else Tint.wet("8a2830"))
-	spit.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2) # or the box is worked out again each time
+	spit.multimesh.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2) # or the box is worked out again each time
 	dress(spit, self)
 	chew(0.5, 0, 0)
 
@@ -348,7 +348,7 @@ class Stains extends MultiMeshInstance3D:
 		multimesh.visible_instance_count = 0
 		material_override = Arena.coat
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2)
+		multimesh.custom_aabb = AABB(-Vector3.ONE, Vector3.ONE * 2)
 		position.z = -0.085 # nearer than anything else gets
 
 	func add(many: int) -> void:

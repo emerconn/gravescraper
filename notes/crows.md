@@ -32,6 +32,7 @@ Crows circle overhead and dive one at a time, always from in front, always after
 ## How crows are drawn
 
 - **No nodes to look at**: each crow works out where the crow's parts are (`pose`, into `placed`) and the flock draws the parts in one call for each kind of part (`draw`).
+- **Only the moon throws the shadow of a crow** (`ALOFT` in `flock.gd`): the lamps leave crows out, or the shadow would stand still on the floor ([light](light.md)).
 - **From further away** crows are drawn lighter, or crows would be black on black.
 
 ## Sound

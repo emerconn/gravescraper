@@ -129,7 +129,6 @@ func _init(wearer: Node3D) -> void:
 			links.multimesh.mesh = link()
 			links.multimesh.instance_count = LINKS
 			links.top_level = true
-			links.custom_aabb = AABB(Vector3.ONE * -400, Vector3.ONE * 800)
 			links.multimesh.visible_instance_count = 0
 			e.add_child(links)
 		"ammo":
