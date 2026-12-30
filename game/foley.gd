@@ -3430,3 +3430,16 @@ static func four_tons(r: Dictionary) -> void:
 	r.cab_grit = mix([ticks(0, 0.38, 0.86, 4867, 13), ticks(0.062, 0.45, 0.53, 2356, 7), sweep(0, 0.44, 0.28, 3820, 1340)]).merged({rate = 22050, drive = 1.8, loud = 0.93})
 	r.loose_bolt = mix([steel(0, 1.1, 1473), steel(0.114, 0.67, 1369), steel(0.171, 0.41, 1298),
 		steel(0.207, 0.21, 1241), ring(0, 0.44, 0.56, 607)]).merged({rate = 22050, drive = 1.8, loud = 0.93})
+
+static func zipline(r: Dictionary) -> void:
+	r.zip_ready = mix([steel(0, 1.8, 2241), blow(0, 0.071, 0.76, 5700, 271), ring(0.001, 0.157, 0.65, 3245)]).merged({rate = 22050, drive = 1.8, loud = 0.93})
+	r.zip_miss = take("clack", mix([blow(0, 0.105, 1.44, 1430, 114), blow(0.044, 0.086, 0.95, 691, 78)]), 0.31)
+	r.zip_stop = mix([blow(0, 0.059, 1, 1550, 179), ticks(0, 0.037, 0.47, 1900, 2)]).merged({rate = 22050, drive = 1.8, loud = 0.93})
+	r.zip_up = take("handgun", mix([sweep(0, 0.18, 1.3, 547, 2325), blow(0.097, 0.18, 1.04, 1862, 138), steel(0.114, 0.64, 805)]), 0.47)
+	r.zip_launch = take("hiss", mix([blow(0, 0.15, 1.69, 4780, 116), steel(0, 1.04, 861), sweep(0.002, 0.23, 1.21, 7100, 1140, 0.1),
+		ticks(0.008, 0.17, 0.83, 2210, 19, 1)]), 0.19)
+	r.zip_bite = take("hammer", mix([steel(0, 1.47, 697), ring(0, 0.35, 0.97, 1280), ticks(0.025, 0.14, 0.96, 3998, 11)]), 0.5)
+	r.zip_taut = mix([blow(0, 0.29, 1.55, 1420, 61), sweep(0, 0.21, 0.79, 830, 4620),
+		{t = [[0, 0.25, 0.9, 688, 197, 0.003, 12], [0, 0.29, 0.55, 1016, 322, 0.004, 13]]}]).merged({rate = 22050, drive = 1.8, loud = 0.93})
+	r.zip_lift = take("gears", mix([blow(0, 0.15, 0.92, 1830, 87), ticks(0, 0.39, 0.7, 1723, 24, 1),
+		sweep(0.004, 0.56, 1.26, 439, 3921, 0.6), {t = [[0, 0.53, 0.47, 193, 811, 0.1, 1.37]]}]), 0.32)

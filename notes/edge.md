@@ -71,6 +71,8 @@ To try: `edge` in the console (`edge 1`: from the upper walkway of a rig, `edge 
 
 ## The zipline hook (`hook.gd`, issue 42)
 
+- Only `opens` plays the bright `zip_ready` snap. Early F presses the stop. A missed window drops the latch before the next snap.
+
 - **A place just for the hook** (`has`; the user, 2026-12-29: "the zipline should not consume a 3 or 4 spot"): never in a pocket, and one hook at most. Sold after floor 6 (`UNLOCKS` in `kit.gd`), and `kit.add("hook")` and `kit.full("hook")` know the separate place.
 - **Without a hook nothing changes:** the user wants falling and coming in through a window of a lower floor exactly as before.
 - **One tap of F at the right moment** (`aims`, `OPENS`, `LASTS`; the user's idea, the feeling is from `stab.gd`): the launcher comes up into the left fist and sways in the wind. Soon the launcher comes to rest on the ledge for half a second: the claw spreads, glints and clicks. The tag says what to wait for, and then F.

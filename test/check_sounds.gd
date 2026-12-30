@@ -972,6 +972,39 @@ func encounter(a, which: String) -> bool:
 				assert("door_boot" in a.heard and "door_bolts" in a.heard and "asphalt" not in a.heard)
 			else:
 				assert("asphalt" in a.heard and a.heard.loose_bolt - a.heard.asphalt > 1800)
+		"zip_wait", "zip_fire":
+			seed(811)
+			for command: String in ["floor 4", "calm", "give hook", "edge"]:
+				a.hud.console.run(command)
+			await frames(120)
+			a.hud.console.run("fall")
+			if which == "zip_fire":
+				await frames(18)
+				Input.action_press("use")
+				await frames(2)
+				Input.action_release("use")
+				assert(p.hook.has and "zip_stop" in a.heard and "zip_ready" not in a.heard)
+			for k in 280:
+				await physics_frame
+				if p.hook.can():
+					break
+			assert(p.hook.can() and "zip_ready" in a.heard and "zip_miss" not in a.heard)
+			var glint: int = a.heard.zip_ready
+			if which == "zip_wait":
+				await frames(40)
+				assert("zip_miss" in a.heard and a.heard.zip_miss > glint)
+				for k in 90:
+					await physics_frame
+					if p.hook.can():
+						break
+				assert(p.hook.can() and a.heard.zip_ready > a.heard.zip_miss)
+			await frames(9)
+			Input.action_press("use")
+			await frames(2)
+			Input.action_release("use")
+			await frames(170)
+			for cue in ["zip_launch", "zip_bite", "zip_taut", "zip_lift"]:
+				assert(cue in a.heard, str(a.heard.keys()))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

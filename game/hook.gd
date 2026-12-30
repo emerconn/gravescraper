@@ -156,14 +156,14 @@ func aims(delta: float) -> void:
 			left -= delta
 			if Input.is_action_just_pressed("use"): # not yet, and the launcher only jerks
 				me.arms.speed += Vector3(0, -0.3, 0.7)
-				arena.play("clack", null, 0.8, -3)
+				arena.play("zip_stop")
 			if left <= 0:
 				opens()
 		"opens":
 			if Input.is_action_pressed("use"):
 				fires()
 			elif t > LASTS:
-				arena.play("clack", null, 0.7, 2)
+				arena.play("zip_miss")
 				turn_to("waits")
 				plans(AGAIN)
 
@@ -183,7 +183,7 @@ func takes_up() -> void:
 	plans(OPENS if me.edge.t < 0.4 else AGAIN)
 	me.limbs.hold_on(fist, "fist")
 	fist()
-	arena.play("unpack", null, 1.15, 3)
+	arena.play("zip_up")
 
 # When the moment comes. Sooner if the fall is soon over.
 func plans(soon: Array) -> void:
@@ -195,7 +195,7 @@ func opens() -> void:
 		return
 	turn_to("opens")
 	me.arms.speed += Vector3(0, 0.5, -0.5)
-	arena.play("clack", null, 1.45, 7)
+	arena.play("zip_ready")
 
 # No more hook in this fall. The player keeps the hook.
 func misses() -> void:
@@ -225,8 +225,8 @@ func step(delta: float) -> bool:
 			if tip == goal:
 				turn_to("bites")
 				speed = me.last.speed if me.last.how == "falls" else Vector3.DOWN * 16
-				arena.play("snag", goal, 0.8, 6)
-				arena.play("chain_out", null, 0.8)
+				arena.play("zip_bite", goal)
+				arena.play("zip_taut")
 				sparks(goal)
 				e.crumbs(goal, 30, e.off, 3.0)
 			return false
@@ -238,7 +238,7 @@ func step(delta: float) -> bool:
 			if t >= BITES:
 				turn_to("pulls")
 				speed = Vector3.ZERO
-				arena.play("vault_clear", null, 0.8, 3)
+				arena.play("zip_lift")
 		"pulls":
 			var to: Vector3 = e.top(e.s) + e.off * 1.0 + Vector3.DOWN * 0.7
 			var fast := minf(PULLS * t, FASTEST)
@@ -274,8 +274,7 @@ func fires() -> void:
 	e.turns_in = 0.28
 	me.arms.speed += Vector3(0, -0.8, 2.2)
 	me.rattle(0.7)
-	arena.play("unspool", null, 1.2, 4)
-	arena.play("release_seal", null, 1.4)
+	arena.play("zip_launch")
 	arena.hud.learn.call("hook")
 
 # Over the edge.
