@@ -48,7 +48,7 @@ static func packs(path: String, arena: Node3D) -> bool:
 	if zip.open(path) != OK: # the system may ask the player whether the game may write there, and the player may say no
 		return false
 	var who := names()
-	var all := {"What is in here.txt": ABOUT, "report.json": JSON.stringify(about(arena), "\t")}
+	var all := {"What is in here.txt": ABOUT, "report.json": JSON.stringify(about(arena, who), "\t")}
 	for one: String in Diary.all():
 		all["diary/" + one] = homeless("\n".join(Array(FileAccess.get_file_as_string(Diary.folder.path_join(one)).split("\n")).map(only_error.bind(who))))
 	for one: String in newest(logs, LOGS):
@@ -200,7 +200,7 @@ static func mac_crash(text: String) -> String:
 
 # --- The computer, the settings, and the game right now ---
 
-static func about(arena: Node3D) -> Dictionary:
+static func about(arena: Node3D, who: Array) -> Dictionary:
 	var memory := OS.get_memory_info()
 	var driver := OS.get_video_adapter_driver_info()
 	var window := arena.get_window()
@@ -218,10 +218,11 @@ static func about(arena: Node3D) -> Dictionary:
 		settings[Settings.ALL[what][0] + " " + what] = Settings.now[what]
 	return {
 		made = Time.get_datetime_string_from_system(false, true), version = Version.text(), engine = Engine.get_version_info().string, crashed = Diary.crashed, diary = Diary.name_of_file,
-		system = {name = OS.get_name(), kind = OS.get_distribution_name(), version = OS.get_version_alias(), processor = OS.get_processor_name(), cores = OS.get_processor_count(), built_for = Engine.get_architecture_name(),
+		system = {name = OS.get_name(), kind = OS.get_distribution_name(), version = OS.get_version_alias(), model = clean(OS.get_model_name().strip_edges(), who), processor = OS.get_processor_name(), cores = OS.get_processor_count(), built_for = Engine.get_architecture_name(),
 			memory = "%.1f GB" % (memory.get("physical", 0) / 1073741824.0), free_with_swap = "%.1f GB" % (memory.get("available", 0) / 1073741824.0)},
 		graphics = {chip = RenderingServer.get_video_adapter_name(), maker = RenderingServer.get_video_adapter_vendor(), way = "%s %s" % [RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version()],
 			driver = " ".join(driver), kind = ["other", "in the processor", "separate", "virtual", "none, the processor draws"][clampi(RenderingServer.get_video_adapter_type(), 0, 4)]},
+		sound = {driver = AudioServer.get_driver_name(), rate = roundi(AudioServer.get_mix_rate()), delay = snappedf(AudioServer.get_output_latency() * 1000, 0.1)}, # never the name of the device: headphones are often called after the player
 		screens = screens,
 		window = {size = str(window.size), full = arena.hud.is_full(), rhythm = DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED, lines = roundi(arena.lines.lines)},
 		settings = settings,

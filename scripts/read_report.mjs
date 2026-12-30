@@ -54,7 +54,7 @@ function way(seed, at, spot) {
 	return `-- --seed=${seed} "--cmd=god;fps;floor ${floor};calm;go ${spot.slice(0, 3).join(' ')}"`;
 }
 
-const {system = {}, graphics = {}, window: view = {}, screens = [], now = {}} = about;
+const {system = {}, graphics = {}, sound = {}, window: view = {}, screens = [], now = {}} = about;
 line(`Gravescraper ${about.version}, report of ${about.made}, ${starts.length} starts of the game`);
 
 title('CRASHED');
@@ -121,8 +121,9 @@ else {
 
 title('COMPUTER');
 line(`${system.name} ${system.version} (${system.kind}), app for ${system.built_for}`);
-line(`${system.processor}, ${system.cores} cores, ${system.memory} of memory, ${system.free_with_swap} free with the swap file`);
+line(`${system.model ? `Model ${system.model}, ` : ''}${system.processor}, ${system.cores} cores, ${system.memory} of memory, ${system.free_with_swap} free with the swap file`);
 line(`${graphics.chip} (${graphics.maker}, ${graphics.kind}), ${graphics.way}, driver ${graphics.driver || 'not said'}`);
+if (sound.driver) line(`Sound through ${sound.driver}, ${sound.rate} a second, ${sound.delay} ms late`);
 for (const s of screens) line(`Screen ${s.size}, ${s.pictures} pictures a second, scale ${s.scale}${s.main ? ', with the game' : ''}`);
 line(`Window ${view.size}${view.full ? ', full screen' : ''}, ${view.rhythm ? 'in the rhythm of the screen' : 'without the rhythm of the screen'}, 3D view with ${view.lines} lines`);
 line(`Settings: ${Object.entries(about.settings ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);

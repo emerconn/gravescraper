@@ -174,4 +174,5 @@ func saves(a: Node3D) -> void:
 	check('"what":"error"' in errors and "x.pck" in errors and "NAME on NAME, ADDRESS, try" in errors, "an error in the diary says nothing about the friend either")
 	check("EXC_BAD_ACCESS" in str(all.values()) and "Gravescraper + 1234 hurt" in str(all.values()), "also where the game crashed")
 	var about: Dictionary = JSON.parse_string(all["report.json"])
+	check(about.sound.keys() == ["delay", "driver", "rate"] and about.sound.driver and about.sound.rate > 0 and about.system.model is String, "and the sound driver and the model of the computer, but not what the headphones are called: %s %s" % [about.sound, about.system.model])
 	check(about.version and about.system.cores > 0 and about.crashed.begins_with("2026-12-06") and about.now.floor == 4, "and the computer, the version and the floor %s" % [about])
