@@ -43,6 +43,7 @@ Many routers have UPnP turned off, and players shouldn't have to turn UPnP on (t
 | friendly | touchy | after 2 to 5 s, once after 11 |
 | touchy | friendly | after 0.9 s |
 | touchy | touchy | **never** |
+| strict | touchy | **never**, but the other way round the friend gets in: seen once in six runs on GitHub (2026-12-30, Linux strict, Mac touchy) |
 | looks friendly, but strict | friendly | after 5.5 to 7.8 s |
 | friendly | looks friendly, but strict | after 2.3 to 3.6 s |
 | the same router | | at once by the address at home, and after 1 s when the host's firewall keeps strangers out |
