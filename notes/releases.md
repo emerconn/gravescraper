@@ -49,6 +49,7 @@ So the user clicks twice, and no agent ever clicks for the user: neither button 
 - What a workflow does with GitHub's own token starts no other workflow. So the upload is a job in **Release the game**, and not a workflow that waits for the release.
 - **`check.yml` and `friends.yml` listen to `ready_for_review` and to nothing else about pull requests.** With `opened` or `synchronize`, GitHub puts runs that wait for an approval on every draft (GitHub's docs, 2026-12).
 - `always-update`: release-please puts the pull request on top of the newest `main` after every push, also when the list stays the same. So the tests see exactly what `main` will be after the merge, and old checks stay behind on the old commit.
+- **The text of a pull request holds 65,536 letters at most** (GitHub), and the 284 lines for 0.4.0 took 61,962 on 2026-12-30. So release before some 300 commits with `feat:` or `fix:` have piled up, or the end of the list is missing in the pull request.
 - `commit-search-depth`: release-please looks at only 500 commits without this line, and with more commits since the last release the oldest lines are missing in the list of what is new.
 - `pull-request-header` ends with an empty line (`\n`), because release-please puts `---` right below, and GitHub makes a big bold headline out of a line with `---` below.
 - `gh pr ready --undo` needs `contents: write`, and with less GitHub says "Resource not accessible by integration".
