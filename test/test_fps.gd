@@ -6138,6 +6138,22 @@ func wares() -> void:
 	con.run("see")
 	await frames(2)
 	check(con.seer == null, "and stops when the player types the command again")
+	var target: Node3D = dummy(a, p.position - p.basis.z * 3)
+	con.run("boxes")
+	await frames(4)
+	var lines: Array = con.solids.get_children().filter(func(l: MeshInstance3D) -> bool: return l.visible)
+	var colors := {}
+	for l: MeshInstance3D in lines:
+		var c: String = l.get_surface_override_material(0).albedo_color.to_html(false)
+		colors[c] = colors.get(c, 0) + 1
+	check(colors.get("ff4a3a", 0) > 0 and colors.get("5aff6a", 0) > 3 and colors.get("4aa8ff", 0) > 0 and lines.all(func(l: MeshInstance3D) -> bool: return l.mesh.get_surface_count() > 0), "console shows the bodies that bullets and boots meet: enemies, walls and fences %s" % [colors])
+	con.run("boxes 2")
+	await frames(3)
+	check(con.solids.get_children().filter(func(l: MeshInstance3D) -> bool: return l.visible).size() < lines.size(), "or only the bodies close by")
+	target.free()
+	await frames(2)
+	con.run("boxes")
+	check(con.solids == null, "and no lines when the player types the command again")
 	p.perks.clear()
 	clear(a)
 	con.run("floor 10")

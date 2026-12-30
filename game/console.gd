@@ -31,6 +31,7 @@ kill                kills every zombie
 calm                nobody comes on this floor unless you send for enemies (again to turn off)
 thrown [how many]   so many of the enemies you threw off climb back up
 see                 every enemy, through walls, and what the floor still waits for (again to turn off)
+boxes [metres]      the bodies that bullets and boots meet, as lines around you, 12 metres if you don't say (again to turn off). Green: walls and floors, blue: walls nobody sees, red: enemies, yellow: the rest
 clear               finishes this floor, so you can see the coffins
 die [brute]         an enemy drags you away by the ankle, or a brute does
 fall                your hand comes off the edge
@@ -62,7 +63,7 @@ address <1.2.3.4>    where friends find you on the internet, when you have opene
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
-const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
+const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball"] # and everything else that `go` finds
 
@@ -75,6 +76,7 @@ var fuzzy := FuzzySearch.new() # finds names in spite of one wrong letter
 var cycle: Array[String] = [] # whole lines Tab goes through
 var turn := 0
 var seer: Seer # while `see` is on
+var solids: Solids # and while `boxes` is on
 var todo: Array[String] = [] # commands that wait for a turn (does),
 var waits := 0.0 # and seconds until the next turn
 
@@ -274,6 +276,7 @@ func run(line: String) -> String:
 		"throw": return do_throw()
 		"ring": return do_ring(number)
 		"see": return do_see()
+		"boxes": return do_boxes(number)
 		"clear": return do_clear()
 		"tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above": return arena.rush.cheat(words[0])
 	return "No such command. Type help."
@@ -867,6 +870,17 @@ func do_see() -> String:
 	get_parent().add_child(seer)
 	return seer.waits_for()
 
+func do_boxes(far: int) -> String:
+	if solids and far < 0:
+		solids.queue_free()
+		solids = null
+		return "Off"
+	if not solids:
+		solids = Solids.new()
+		arena.add_child(solids)
+	solids.ball.radius = far if far > 0 else 12
+	return "Every body within %d metres" % solids.ball.radius
+
 func do_clear() -> String:
 	if arena.next:
 		return "The floor is clear already"
@@ -981,3 +995,49 @@ class Seer extends Control:
 				var at := size / 2 + way * size * 0.4
 				draw_colored_polygon(PackedVector2Array([at + way * 16, at + way.orthogonal() * 9, at - way.orthogonal() * 9]), color)
 				say.call(at - way * 14 - Vector2(60 * float(way.x > 0.3), 0), doing(e), color)
+
+# The bodies that bullets, boots and rays really meet, as lines. The engine's own switch for that (`debug_collisions_hint`) does nothing in a release app, and the user plays one.
+class Solids extends Node3D:
+	const Arena := preload("res://game/arena.gd")
+	const MOST := 1000
+	const COLORS := {Arena.ENEMY: "ff4a3a", Arena.FENCE | Arena.RAILS: "4aa8ff", Arena.SOLID | Arena.ROOF: "5aff6a"} # and yellow for the rest
+	var ball := SphereShape3D.new()
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var inks := {}
+
+	func _ready() -> void:
+		process_mode = PROCESS_MODE_ALWAYS
+		ask.shape = ball
+		ask.collision_mask &= ~Arena.PLAYER # or the lines are right before the eyes
+
+	func ink(layer: int) -> StandardMaterial3D:
+		var color: String = COLORS.get(COLORS.keys().filter(func(of: int) -> bool: return of & layer).pop_front(), "ffd84a")
+		if color not in inks:
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.disable_fog = true
+			m.use_z_clip_scale = true # a little nearer than the wall that the lines lie on
+			m.z_clip_scale = 0.99
+			m.albedo_color = Color(color)
+			inks[color] = m
+		return inks[color]
+
+	func _process(_delta: float) -> void:
+		var eyes := get_viewport().get_camera_3d()
+		if not eyes:
+			return
+		ask.transform.origin = eyes.global_position
+		var all := get_world_3d().direct_space_state.intersect_shape(ask, MOST).filter(func(hit: Dictionary) -> bool: return hit.collider is CollisionObject3D) # a body can go in between
+		while get_child_count() < all.size():
+			var fresh := MeshInstance3D.new()
+			fresh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(fresh)
+		for i in get_child_count():
+			var lines: MeshInstance3D = get_child(i)
+			lines.visible = i < all.size()
+			if lines.visible:
+				var body: CollisionObject3D = all[i].collider
+				var solid: CollisionShape3D = body.shape_owner_get_owner(body.shape_find_owner(all[i].shape))
+				lines.mesh = solid.shape.get_debug_mesh()
+				lines.global_transform = solid.global_transform
+				lines.set_surface_override_material(0, ink(body.collision_layer))
