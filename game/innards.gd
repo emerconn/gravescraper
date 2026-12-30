@@ -441,13 +441,13 @@ func spill(at: Vector3, over: Vector3) -> void:
 	guts.custom_aabb = AABB(Vector3.ONE * -1.4, Vector3.ONE * 2.8)
 	guts.visibility_range_end = 26
 	guts.top_level = true
-	add_child(guts)
 	var from: Vector3 = piece.mesh.global_transform * tied
 	var way: Vector3 = piece.mesh.global_basis * over
 	for i in LINKS:
 		guts.multimesh.set_instance_color(i, toned(Tint.wet(["d06a62", "b0444a", "c45a50", "7c1f2a"][randi() % 4]), e.kind))
 		links.append(from + Vector3(randfn(0, 0.03), randfn(0, 0.03), randfn(0, 0.03)) + way * 0.01 * i)
 		before.append(links[i] - (way * randf_range(0.01, 0.045) + Vector3(randfn(0, 0.008), 0.01, randfn(0, 0.008))))
+	add_child(guts) # only now: copies that glide and have nothing set yet make the game wait for the graphics chip (notes/glide.md)
 	swinging += 1
 	set_physics_process(true)
 	e.arena.only_here(e.arena.play.bind("uncoil", from, randf_range(0.91, 1.08)))

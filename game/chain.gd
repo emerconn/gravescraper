@@ -106,6 +106,7 @@ static func copies(many: int, glow: Color) -> MultiMesh:
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.mesh = link(glow)
 	m.instance_count = many
+	m.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip as soon as the links glide (notes/glide.md)
 	return m
 
 # Where the chain is tied to an arrow, or null once the arrow is gone.

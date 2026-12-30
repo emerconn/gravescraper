@@ -24,6 +24,7 @@ func _ready() -> void:
 		birds.multimesh.use_colors = true
 		birds.multimesh.mesh = Crow.models[name].mesh
 		birds.multimesh.instance_count = MOST
+		birds.multimesh.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip (notes/glide.md)
 		birds.multimesh.visible_instance_count = 0
 		if name not in ["eyes", "gut"]:
 			birds.material_override = Arena.coat

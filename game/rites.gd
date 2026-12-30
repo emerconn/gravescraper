@@ -58,6 +58,7 @@ func _ready() -> void:
 	threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	threads.custom_aabb = AABB(Vector3(-200, -200, -200), Vector3(400, 2000, 400))
 	threads.top_level = true
+	threads.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF # a piece belongs to another line as soon as there are more lines, and would fly over there
 	lamp.light_color = Color(rite.color)
 	lamp.omni_range = 9
 	lamp.position.y = 2.2

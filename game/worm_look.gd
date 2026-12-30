@@ -203,6 +203,7 @@ func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
 	all.transform_format = MultiMesh.TRANSFORM_3D
 	all.mesh = mesh
 	all.instance_count = many
+	all.set_instance_transform(0, Transform3D()) # or the game waits for the graphics chip, and copies that nobody sees count for the box (notes/glide.md)
 	all.visible_instance_count = 0
 	var one := Arena.drawn(all, skin)
 	add_child(one)

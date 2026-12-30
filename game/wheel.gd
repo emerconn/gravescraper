@@ -191,6 +191,7 @@ func copies(mesh: Mesh, many: int) -> MultiMeshInstance3D:
 	m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	m.multimesh.mesh = mesh
 	m.multimesh.instance_count = many
+	m.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)) # or the game waits for the graphics chip (notes/glide.md)
 	m.material_override = skin
 	body.add_child(m)
 	return m
