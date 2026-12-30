@@ -86,6 +86,8 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 ## Friends and memory
 
 - **Shots at one place at the same moment** arrive in another order on every machine, so a lump may fall on one machine and hold on another (`picks` takes the nearest blocks that are left). A cell that falls is told (`fell`), so the map stays the same for all.
+- **While a floor is still being dressed no wall may break**: the floor is solid some frames before the walls are drawn. A wall that fell in that moment was drawn all the same, with all rags, and a friend who had just joined walked through (2026-12-30). So every function that breaks a wall asks `waits`, and the call comes `later`, after the old holes (`was`). Never ask in the friends' messages: each game works out an explosion alone, and a friend lacked whole holes. `falls_early` in the suite `clings` checks both.
+- **Walls that come back are looked at once more** (`unsettled` in `recalls`): at the friend's a piece may have been about to fall, and only a whole cell that falls is told.
 - Messages `hole`, `fell` and `torn` (`coop.gd`). `about` packs all holes for the floor's note, and `recalls` brings the holes back. `all_broken` and `breaks_again` do the same for everything that breaks: for a friend who comes later, and for the next floor.
 
 ## Enemies come through (burrow.gd)

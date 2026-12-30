@@ -426,7 +426,7 @@ func sounds(what: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
 # --- On the way ---
 
 func moves(delta: float) -> void:
-	if arena.holes.was: # a friend who has just come: first the walls that the worm has eaten so far, or the worm finds walls where the others have none
+	if not arena.holes.is_ready(): # a friend who has just come: first the walls that the worm has eaten so far, or the worm finds walls where the others have none
 		return
 	t += delta
 	grows_hides()

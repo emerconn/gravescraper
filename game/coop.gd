@@ -1296,7 +1296,7 @@ func hear_heat(v: Array) -> void:
 
 # Something caught fire.
 func hear_blaze(v: Array) -> void:
-	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3, TYPE_INT]) and v[0] == arena.wave:
+	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3, TYPE_INT]) and v[0] == arena.wave and not arena.holes.waits(arena.blaze.starts.bind(v[1], v[2], v[3])):
 		arena.blaze.starts(v[1], v[2], v[3])
 
 # A cell of a wall came down, or of the floor.

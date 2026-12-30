@@ -24,6 +24,7 @@ func _initialize() -> void:
 	else:
 		hangs_together()
 		await many_shells(a)
+		await falls_early(a)
 		await clings(a)
 	a.queue_free()
 	await finish()
@@ -157,6 +158,36 @@ func adrift(a) -> Array:
 				if b[3].a < 0 and nail.y > 1.4 and (a.map.get(cell) != "#" or a.holes.is_gone(cell, nail + a.level.global_position)): # less than 0: against a wall. Lower, and the nail is in a parapet
 					out.append([cell, nail])
 	return out
+
+# A player joins, and walls come down while the floor is still being dressed. The walls were drawn all the same, with rags, and everybody walked through (2026-12-30).
+func falls_early(a) -> void:
+	var on: Array = themed().values()[0]
+	a.tower_seed = on[0]
+	for k in 600: # before that every floor is dressed at once
+		if a.loaded:
+			break
+		await process_frame
+	a.mason.rests = 0 # the mason dresses the floor in the frames to come, and not at once
+	a.go_to_floor(on[1], false)
+	check(not a.level.has_meta("dressed"), "a player joins, and the floor isn't dressed yet")
+	var all: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.holes.may_fall(c))
+	var walls := all.slice(0, -1)
+	var blown: Vector2i = all[-1] # by an explosion, which every game works out alone
+	a.holes.hits(a.cell_center(blown.x, blown.y) + Vector3.UP * (a.level.global_position.y + 1.2), 0.8)
+	for c: Vector2i in walls:
+		a.on_floor(a.wave, "holes", "falls_too", [c, Vector3.RIGHT])
+	for k in 600:
+		if a.level.has_meta("dressed"):
+			break
+		await physics_frame
+	await frames(20)
+	var rags := 0
+	for m: MultiMeshInstance3D in a.clings.hung():
+		for c: Vector2i in walls:
+			rags += m.get_meta("on").get(c, []).filter(func(b: Array) -> bool: return b[3].a < 0).size()
+	check(walls.size() > 5 and walls.all(func(c: Vector2i) -> bool: return a.map[c] == "." and c in a.holes.slot), "%d walls fall before the floor is dressed, and are not drawn again" % walls.size())
+	check(blown in a.holes.gone and a.holes.gone[blown].count(1) > 20, "an explosion in that moment tears a hole (%d blocks)" % (a.holes.gone[blown].count(1) if blown in a.holes.gone else 0))
+	check(rags == 0, "and nothing hangs where the walls were (%d blocks)" % rags)
 
 func clings(a) -> void:
 	var floors := themed()

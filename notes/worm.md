@@ -64,7 +64,7 @@ Idea 9 of issue 84 (the user, 2026-12-29): "A worm as thick as a tunnel eats thr
 - **The iron coffin** holds the worm by the mouth for a moment (`GRIP`, `held` for friends), and the mouth is soft.
 - **Soft skin** (`is_soft`): between the plates every shot counts, on a plate an eighth. The mouth counts double. A warhead down the throat kills the worm.
 - **The death** (`bursts`, `spills`): blood rains like after a boss, and out come bullets, the money of the eaten, an executioner's axe, and up to five eaten enemies.
-- **A friend who joins while the worm is on the way** is told the way and how far the worm is (`state`, `hear_state`), and sees the rest of the pass. Before, the friend had no hole and whole walls where the others had none. The suite is `amid4`.
+- **A friend who joins while the worm is on the way** is told the way and how far the worm is (`state`, `hear_state`), and sees the rest of the pass. Before, the friend had no hole and whole walls where the others had none. The suite is `amid4`. The worm of that friend waits until the walls are ready (`is_ready` in `holes.gd`).
 
 ## Tests
 

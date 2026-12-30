@@ -33,6 +33,7 @@ var stood := {} # cell: which lumps the body is made of, so that no body is made
 var tunnels := {} # cell: a hole that an enemy fits through, a metre wide and high: [0 along x or 1 along z, how many lumps across, how many up]
 var taken := {} # cell: which enemy is in the tunnel (burrow.gd)
 var was := {} # what the player had broken here before, until the floor is dressed
+var later := [] # and what breaks until then: [the call, whether friends are told]
 var uncut := {} # cell: the boxes that no hole has reached yet, drawn like everything else
 var reach := {} # cell: the box around all the blocks that are gone, in blocks
 var wider := {} # cells where that box has grown since the last `shows`
@@ -80,6 +81,7 @@ func moves_in() -> void:
 	stirred.clear()
 	fallen.clear()
 	through.clear()
+	later.clear()
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
 	was = Arena.Memory.unpack(site.note.get("holes", PackedByteArray())) if site else {}
@@ -158,7 +160,7 @@ func air(cell: Vector2i) -> PackedByteArray:
 func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 	if arena.upstairs(at): # the next floor, from the stairs
 		return arena.up_there("holes", "hits", [at, big, way])
-	if not is_instance_valid(arena.level):
+	if not is_instance_valid(arena.level) or waits(hits.bind(at, big, way)):
 		return 0
 	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
 	var low := cell_at(here - Vector3(big, 0, big))
@@ -181,7 +183,7 @@ func hits(at: Vector3, big: float, way := Vector3.ZERO) -> int:
 func picks(at: Vector3, most: int, way := Vector3.ZERO) -> int:
 	if arena.upstairs(at): # the next floor, from the stairs
 		return arena.up_there("holes", "picks", [at, most, way])
-	if not is_instance_valid(arena.level):
+	if not is_instance_valid(arena.level) or waits(picks.bind(at, most, way)):
 		return 0
 	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
 	var cells: Array[Vector2i] = []
@@ -292,7 +294,7 @@ func top(cell: Vector2i) -> float:
 
 # The first hit.
 func opens(cell: Vector2i) -> bool:
-	if slot.size() >= SLOTS or not arena.level.has_meta("walls"):
+	if slot.size() >= SLOTS or not arena.level.has_meta("dressed"):
 		return false
 	gone[cell] = air(cell).duplicate()
 	lumps[cell] = whole(cell).duplicate()
@@ -478,10 +480,11 @@ static func lump_of(block: Vector3i) -> int:
 
 # One cell in each step: whatever no longer hangs on anything falls, a cell that has lost too much comes down, and the rest gets new shapes.
 func step() -> void:
-	if was and arena.level.has_meta("dressed"):
-		recalls(was)
-		was = {}
-	if unsettled.is_empty() or not is_instance_valid(arena.level):
+	if not is_instance_valid(arena.level):
+		return
+	if (was or later) and arena.level.has_meta("dressed"):
+		catches_up()
+	if unsettled.is_empty():
 		return
 	var cell: Vector2i = unsettled.keys()[0]
 	var way: Vector3 = unsettled[cell] if unsettled[cell] else Vector3.UP * 0.2 # fire pushes nowhere, and no way at all means long ago
@@ -805,6 +808,8 @@ func falls_too(cell: Vector2i, way: Vector3) -> void:
 		falls(cell, way)
 
 func falls(cell: Vector2i, way: Vector3) -> void:
+	if kind(cell) == "#" and waits(falls_too.bind(cell, way)): # doors and windows are drawn already
+		return
 	if arena.coop and not arena.quiet:
 		arena.coop.net.tell("fell", [arena.wave, cell, way])
 	var boxes := boxes_of(cell)
@@ -902,6 +907,8 @@ func shot(at: Vector3, big: float, way: Vector3) -> void:
 	if arena.upstairs(at): # the next floor, from the stairs
 		arena.up_there("holes", "shot", [at, big, way])
 		return
+	if waits(shot.bind(at, big, way)):
+		return
 	arena.blaze.knocks(at)
 	if hits(at, big, way) and arena.coop and not arena.quiet:
 		arena.coop.net.tell("hole", [arena.wave, at, big, way, 0])
@@ -915,7 +922,7 @@ func bullet(at: Vector3, much: float, way: Vector3) -> void:
 	if arena.upstairs(at): # the next floor, from the stairs
 		arena.up_there("holes", "bullet", [at, much, way])
 		return
-	if at.y > arena.level.global_position.y + Arena.FLOOR_H: # what hangs over the player (slab.gd)
+	if at.y > arena.level.global_position.y + Arena.FLOOR_H or waits(bullet.bind(at, much, way)): # what hangs over the player (slab.gd)
 		return
 	arena.blaze.knocks(at)
 	var here: Vector3 = at - Vector3.UP * arena.level.global_position.y
@@ -1005,6 +1012,29 @@ func breaks_again(all: Variant) -> void:
 		Wreck.again(arena, all[3])
 	arena.quiet = quiet
 
+# While the floor is being dressed the walls are only about to be drawn. A wall that fell in that moment was drawn all the same, with rags on the wall, and everybody walked through.
+# So whatever breaks waits until the floor is dressed, and until everything is broken that was broken before. True if that is still to come.
+func waits(what: Callable) -> bool:
+	if is_ready():
+		return false
+	later.append([what, arena.quiet])
+	return true
+
+func is_ready() -> bool:
+	return is_instance_valid(arena.level) and arena.level.has_meta("dressed") and not was
+
+func catches_up() -> void:
+	if was:
+		var all := was
+		was = {}
+		recalls(all)
+	var quiet: bool = arena.quiet
+	for l: Array in later:
+		arena.quiet = l[1]
+		l[0].call()
+	later.clear()
+	arena.quiet = quiet
+
 # Everything that is gone, small enough to send and to keep.
 func about() -> PackedByteArray:
 	var all := {fell = fallen.keys(), gone = {}, through = through.keys()}
@@ -1046,6 +1076,7 @@ func recalls(all: Dictionary) -> void:
 					lumps[cell][l] -= 1
 		solid(cell)
 		arena.clings.lets_go(cell, Vector3.ZERO, false)
+		unsettled[cell] = Vector3.ZERO # at a friend's a piece may have been about to fall, and nobody says so
 	shows()
 	arena.quiet = quiet
 
