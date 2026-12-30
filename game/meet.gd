@@ -8,7 +8,7 @@ extends RefCounted
 
 const Wire := preload("res://game/wire.gd")
 const Door := preload("res://game/door.gd")
-const AT := "wss://gravescraper-meet.emerconn7.workers.dev" # --meet=ws://... takes another meeting point, and --meet=off none
+const AT := "wss://gravescraper.emerconn.com" # --meet=ws://... takes another meeting point, and --meet=off none
 const STUN := "stun.cloudflare.com" # --stun=1.2.3.4 takes another server, and --stun=1.2.3.4,2001:db8::1 two
 const PORTS: Array[int] = [3478, 53] # of that server: a strict router answers differently for each
 const ANSWER := 1500 # milliseconds for that server to answer,
