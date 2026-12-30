@@ -4,6 +4,7 @@ paths:
   - "game/album.gd"
   - "game/console.gd"
   - "game/version.gd"
+  - "game/pointer.gd"
 ---
 
 # The menu is a grave: settings, photographs, the console, the version
@@ -18,6 +19,7 @@ The menu, the pause and the player's death are one place: the player's open grav
 | `game/album.gd` | Photographs of the best moments: which moments are worth a picture, taking a picture on the graphics chip, the prints on the wall of the grave, and keeping a print as a file. |
 | `game/console.gd` | Cheat console for testing: `` ` `` in the game, or `-- "--cmd=god;give grav 2"` on the command line. `help` lists the commands. |
 | `game/version.gd` | Which version of the game this is. |
+| `game/pointer.gd` | The mouse pointer: a splinter of bone, and a dagger over whatever can be clicked. |
 
 ## The grave
 
@@ -33,6 +35,13 @@ The menu, the pause and the player's death are one place: the player's open grav
 - **The zombie who leans over the grave** never looks away from the player.
 - **What changes the picture up there must not be seen from down here** (`is_in`, which `city.gd` asks in `apply`): no dark, fire, lightning, blur or drained colours, and none of the tower's lamps (`LAMPS`), because only 32 lights are ever drawn and a cleared floor has more than that.
 - **Red** (`RUST`, `WET`): the game's name and what's cut in red are the red of blood, dark and with next to no yellow, or the lamp above turns the letters orange.
+
+## The mouse pointer (`pointer.gd`, issue 86)
+
+- **Two pictures of 12 by 12 blocks, given to the system** for the shapes arrow and pointing hand, so every script that asks for one of the two shapes gets the pictures, and the pointer is never late. Never a hand: hands have no fingers.
+- **The tip is the same block in both pictures** (`TIP`, `clicks_at`), so the pointer doesn't jump when the splinter turns into the dagger.
+- **How big:** a Mac takes one dot of the picture for one point and doubles the dots on a sharp screen. Windows and Linux take the picture dot for dot, so there a block grows with the enlarged desktop (`dots_for`), and again when the window goes to another screen.
+- **No test and no film shows the pointer,** because the system draws the pointer over the window. Only the pictures are checked (`pointers` in the suite `settings`).
 
 ## Brightness
 

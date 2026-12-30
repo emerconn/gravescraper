@@ -35,6 +35,7 @@ const Gargoyle := preload("res://game/gargoyle.gd")
 const Downpour := preload("res://game/downpour.gd")
 const Bits := preload("res://game/bits.gd")
 const Lines := preload("res://game/lines.gd")
+const Pointer := preload("res://game/pointer.gd")
 const Blaze := preload("res://game/blaze.gd")
 const Gush := preload("res://game/gush.gd")
 const Clots := preload("res://game/clots.gd")
@@ -339,6 +340,8 @@ func _ready() -> void:
 	add_child(hud)
 	get_window().size_changed.connect(lines.resized)
 	lines.resized()
+	if need_mouse:
+		Pointer.goes_with(get_window())
 	Bodies.Giants.make_all() # the biggest first
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	add_child(Warmup.new(self))

@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Settings.path = "user://settings_of_the_suite.cfg"
 	DirAccess.remove_absolute(Settings.path)
 	Settings.load_all()
-	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view", "hard_dots"]:
+	for part: String in Array(OS.get_cmdline_user_args()).filter(has_method) if OS.get_cmdline_user_args().size() > 1 else ["every_value", "in_the_middle", "broken_files", "every_page", "changed_keys", "every_key", "other_keyboards", "texts_with_keys", "once_not_held", "packages", "quiet_groups", "other_apps", "windows", "big_letters", "wide_view", "hard_dots", "pointers"]:
 		await call(part)
 	DirAccess.remove_absolute(Settings.path)
 	await finish()
@@ -114,6 +114,26 @@ func hard_dots() -> void:
 	check(big and is_soft.call(1200), "a 4K screen is hard too, until UPSCALING is on SMOOTH")
 	view.size = was
 	a.free()
+
+# The mouse pointer (pointer.gd): the tip is where the pointer clicks, in both pictures, and both are the right size on every desktop.
+func pointers() -> void:
+	var Pointer := preload("res://game/pointer.gd")
+	var wrong := []
+	for enlarged: float in [1.0, 1.25, 1.5, 1.75, 2.0, 3.0, 4.0]:
+		var dots := Pointer.dots_for(enlarged)
+		for what: String in ["splinter", "dagger"]:
+			var of := Pointer.picture(what, dots)
+			var tip := Vector2i(Pointer.clicks_at(dots))
+			var bright := []
+			for y in of.get_height():
+				for x in of.get_width():
+					var c := of.get_pixel(x, y)
+					if c.a > 0 and c.v > 0.2:
+						bright.append(Vector2i(x, y))
+			var first: Vector2i = bright.reduce(func(a: Vector2i, b: Vector2i) -> Vector2i: return b if b.x + b.y < a.x + a.y else a)
+			if of.get_width() > 128 or tip not in bright or (tip - first).length() > dots or absf(of.get_width() / 36.0 - minf(enlarged, 3.4)) > 0.35:
+				wrong.append([enlarged, what, of.get_size(), tip, first])
+	check(wrong.is_empty(), "the pointer clicks where the tip is, and is as big as the desktop %s" % [wrong])
 
 # A file of an older version, a file that a player has written by hand, and rubbish.
 func broken_files() -> void:
