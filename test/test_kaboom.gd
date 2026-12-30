@@ -79,6 +79,9 @@ func lightning(a, p) -> void:
 	var zombies := [dummy(a, p.position + Vector3(0, 0, -4)), dummy(a, p.position + Vector3(2, 0, -5), "runner")]
 	var lamps: Array = a.level.get_children().filter(func(n): return n is OmniLight3D and n.has_meta("shine"))
 	lamps.sort_custom(func(x, y): return x.global_position.distance_to(p.position) < y.global_position.distance_to(p.position))
+	var top := func(lamp: OmniLight3D) -> Vector3: return lamp.get_meta("shine").global_position + Vector3.UP * 0.2
+	while not bolt.breaks_for_good(top.call(lamps[0])): # another floor number is another throw of the dice
+		a.wave += 1
 	var l: OmniLight3D = lamps[0]
 	var shine: MeshInstance3D = l.get_meta("shine")
 	bolt.home(shine.global_position + Vector3.UP * 0.2)

@@ -42,7 +42,7 @@ A bolt near the player turns the picture black, white and blood red. A bolt out 
 ## Kinds of bolts
 
 - **No two bolts are alike** (shares at the top of `bolt.gd`): some fork and hit two towers (`FORKS`), some run across the whole sky and hit nothing (`crawl`), some stay behind the clouds (`glow`).
-- **A bolt on the player's own roof** (`HOME`, `home`, `burst`): one in seven, if a tall point is near (`rod`). A lamp bursts for good, and all the other lamps go out for a moment (`dip`).
+- **A bolt on the player's own roof** (`HOME`, `home`, `burst`): four in ten, if a tall point is near (`rod`), three times as many as before (the user, 2026-12-30). One lamp in three bursts for good (`breaks_for_good`), or a storm would put out the floor, and all lamps go out for a moment (`dip`).
 
 ## Sound
 

@@ -19,7 +19,7 @@ const GOES := 2.4 # seconds until all of one is dark
 const STAYS := Vector2(16, 32) # and the tower stays dark for so long
 const COMES := 6.0 # and this long until the tower's last floor is lit again
 const PALE := Color(0.78, 0.86, 1.0)
-const HOME := 0.14 # share of bolts that hit the player's own roof
+const HOME := 0.42 # share of bolts that hit the player's own roof. With 0.14 the user never saw one (2026-12-30)
 const REACH := Vector2(6, 26) # metres from the player, for bolts on the roof
 const HIDDEN := 0.12 # share of the rest that stay behind the clouds,
 const CRAWLS := 0.16 # that run across the whole sky over you and hit nothing,
@@ -324,7 +324,11 @@ func home(at: Vector3) -> void:
 	if far < 15:
 		arena.Sfx.stunned(get_tree(), 0.12, 0.18)
 
-# Sparks, white and then orange, what the bolt hit in pieces, and smoke. A lamp is done for.
+# One lamp in three breaks for good, or a storm would put out the whole floor. The same lamps for all friends.
+func breaks_for_good(at: Vector3) -> bool:
+	return hash([Vector3i(at * 4), arena.wave]) % 3 == 0
+
+# Sparks, white and then orange, what the bolt hit in pieces, and smoke.
 func burst(at: Vector3) -> void:
 	for k in 5:
 		var b = arena.burst(at, Color(["dcecff", "9fd0ff", "ffb450", "ff7a20", "5e574c"][k]), [50, 34, 60, 34, 20][k], [0.12, 0.2, 0.08, 0.13, 0.22][k])
@@ -352,10 +356,11 @@ func burst(at: Vector3) -> void:
 		arena.splat(under.position, under.normal, 1.6, arena.SOOT, 1)
 	for l in arena.level.get_children():
 		if l is OmniLight3D and l.has_meta("shine") and is_instance_valid(l.get_meta("shine")) and l.get_meta("shine").global_position.distance_to(at) < 0.8:
-			smash(l)
-			arena.play("lamp_shards", at)
 			stub = at
 			spits = SPITS
+			if breaks_for_good(at):
+				smash(l)
+				arena.play("lamp_shards", at)
 
 # The lamp is dead for good.
 func smash(l: OmniLight3D) -> void:
