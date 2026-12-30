@@ -25,6 +25,7 @@ The user (issue 44): "Make the tests loadable scenarios. Give me or put me whate
 
 ## Write a line
 
+- **At the end of a day with new things, write the lines** (the user, 2026-12-30: "you updated the test list?", and one line of nineteen was there). The new lines go to the top as TODAY, and the old group TODAY becomes YESTERDAY, then EARLIER.
 - **Look at every new line in a picture** (`TRY=19,24 OUT=folder node test/film.mjs test/tries.gd`, counted from 0): the suite can't see that the player stares at a wall. A power cut turns every tide into an ordinary crowd, so a line about a tide needs a floor without a job (tower 1: 2, 5, 10, 11, 13, 16).
 - **Two guns:** `give` twice in a row gives both guns, because the plain pistol goes first. Before that the second gun took the place of the first, and seven lines missed a gun.
 - **A line** says: issue, group, title (34 letters at most), commands, tower (0 is tower 1), and what to do and look for (200 letters at most). Numbers to judge go into the last part as a question.

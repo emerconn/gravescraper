@@ -21,7 +21,7 @@ spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
 rig                 the next floor of this tower with an oil derrick, and with the job to blow up the rig. go valve: to the nearest valve. rig blow: the derrick blows up now
-go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge, post
+go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge, post, crate, church window
                     or narrow passage, or in the middle of the floor. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
@@ -68,7 +68,7 @@ const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate"] # and everything else that `go` finds
+const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -594,6 +594,11 @@ func places(what: String) -> Array:
 			var vents: Node3D = arena.level.get_node_or_null("vents")
 			for at: Vector3 in vents.grates if vents else []:
 				all.append([vents.to_global(at), inside.call(vents.to_global(at), Vector3.RIGHT), 4.2])
+		"crate", "church": # church: a window right through a wall
+			for at: Vector2i in arena.map.keys().filter(func(c: Vector2i) -> bool: return arena.map[c] == "c") if what == "crate" else arena.shell.saints.keys() if arena.shell else []:
+				for way: Vector2i in arena.Floors.WAYS:
+					if range(1, 3).all(func(k: int) -> bool: return arena.map.get(at + way * k, " ") == ".") and (what == "crate" or absf(arena.shell.saints[at].out.dot(Vector3(way.x, 0, way.y))) > 0.5):
+						all.append([arena.cell_center(at.x, at.y) + up + Vector3(way.x, 0, way.y) * arena.CELL / 2, Vector3(way.x, 0, way.y), 1.2 if what == "crate" else 3.4, 0.8 if what == "crate" else 1.9])
 		"post": # to hold on to, on the floor that hangs from a crane
 			for at: Vector3 in arena.crane.posts if arena.crane else []:
 				all.append([ground.call(arena.level.position + at), Vector3.BACK, 0.7, 1.1])
