@@ -203,9 +203,7 @@ func body(m: MeshInstance3D, from: Transform3D, speed: Vector3) -> RigidBody3D:
 	b.transform = from
 	b.linear_velocity = speed
 	b.angular_velocity = speed.cross(Vector3.UP) * 2 + Vector3(0, 2, 0)
-	b.contact_monitor = true
-	b.max_contacts_reported = 1
-	b.body_entered.connect(func(_on: Node) -> void: arena.play("brass_pile", b.position, randf_range(0.85, 1.2), -2), CONNECT_ONE_SHOT)
+	arena.sounds.landing(b, "brass_pile")
 	add_child(b)
 	return b
 

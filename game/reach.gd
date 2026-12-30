@@ -272,9 +272,7 @@ static func gun_flies(arena: Node3D, what: Node3D, speed: Vector3) -> void:
 	b.add_child(m)
 	b.linear_velocity = speed
 	b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(8, 14), randf_range(-9, 9))
-	b.contact_monitor = true
-	b.max_contacts_reported = 1
-	b.body_entered.connect(func(_on: Node) -> void: arena.play("gun_lands", b.position), CONNECT_ONE_SHOT)
+	arena.sounds.landing(b, "gun_lands")
 	b.add_to_group("gibs")
 	arena.game.add_child(b)
 	b.create_tween().tween_callback(b.queue_free).set_delay(Arena.GIB_TIME)

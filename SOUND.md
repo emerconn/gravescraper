@@ -16,6 +16,8 @@ The player should be afraid before anything attacks, feel a racing heart, feel u
 
 Silence is the strongest sound you have. Something loud only frightens after something quiet.
 
+**Things that land** use the velocity at the contact point in `game/sounds.gd`. The speed across the floor adds nothing. Below 1.25 m/s the floor stays quiet. At 7.5 m/s use the hard take. A dozen lumps at once get one slap, nearest first.
+
 **Shots and big blows** pull the crowd back for the attack and leave the voices in the gaps. `game/mixer.gd` listens after the sliders. Keep danger calls, sounds behind the player and cries for help clear. A long release leaves the room empty after a shotgun blast.
 
 **Sound knows how much danger the player is in**, from 0 to 1. `game/danger.gd` reads how near the enemies are, how many, how many out of sight, the player's health and an empty magazine. The danger drives the player's breath, the groaning of the building, and how much of the rest of the world the player still hears. Danger rises fast and falls slowly until the last kill. Keep the script out of gameplay. **The player's heart only beats louder when the player is hurt or out of breath**, never because of shooting or a crowd: the user hated a heart that did.

@@ -67,4 +67,5 @@ Elsewhere: maps, themes and the choice between two floors in [plans](plans.md), 
 - **The climb**: each step clacks when the stone appears (`build_stairs`) and again when the step reaches the floor above (`seal_hole`). The bottom step seals the opening last. Stalls rising by the stairs use `paving` while `next` is there (`dig`). Check with `--fight=stair_seal,stairs`.
 - **After the last slabs pass over the grave**, `wayout.quiet` keeps new sounds on the old floor from breaking the silence (`sounds.gd`). The menu has a separate wind.
 - **A friend's shot** (`outside_shot` in `sounds.gd`) keeps `gun_pillow` on World, because the rooftop and street echoes would fill the gaps between shots. For 100 ms any `gun_pillow` softens fresh wounds, the kill bell and a walker's turn (`UNDER_PILLOW` in `sfx.gd`). Warnings from outside the view keep full volume. Each friend's gun has a separate key in `heard`.
+- `sounds.landing` uses the speed into the surface at first contact. Only flesh gets a splash from `gib_body`. The delayed stain no longer makes a second sound.
 - **The empty case** thrown to warm the shader is silent (`warmup.gd`).

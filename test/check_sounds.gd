@@ -922,6 +922,58 @@ func encounter(a, which: String) -> bool:
 			assert(bells and (bells.min() < a.Sfx.LEVELS.knell) == quiet, str(bells))
 			assert(cleared and "rasp" in a.heard and ("gun_pillow" if quiet else "gun_revolver") in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
 			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
+		"landings":
+			stand_at(a, p, Vector3(18, 0, 20))
+			var part := MeshInstance3D.new()
+			part.mesh = BoxMesh.new()
+			part.mesh.size = Vector3(0.22, 0.09, 0.14)
+			a.game.add_child(part)
+			for cue in ["gun_lands", "mag_drop", "brass_pile", "flesh_drop", "brass", "shell"]:
+				var first := 0.0
+				var first_pitch := 0.0
+				var hard: String = a.sounds.HARD[cue]
+				for speed in [0.0, 1.9, 5.3, 14.0]:
+					a.heard.erase(cue)
+					a.heard.erase(hard)
+					part.position = p.position + Vector3(0, 0.055 if not speed else 0.16, -1.1)
+					var b: RigidBody3D = a.toss(part, Vector3.DOWN * speed if speed else Vector3.RIGHT * 8, cue)
+					b.angular_velocity = Vector3.ZERO
+					await frames(7)
+					assert(not b.contact_monitor and not b.max_contacts_reported)
+					assert((cue in a.heard) == (speed > 0 and speed < 7.5) and (hard in a.heard) == (speed > 7.5), str([cue, speed, a.heard.keys()]))
+					if speed:
+						var voice = get_first_node_in_group("playing_" + (hard if speed > 7.5 else cue))
+						assert(voice)
+						if speed == 1.9:
+							first = voice.volume_db
+							first_pitch = voice.pitch_scale
+						elif speed > 7.5:
+							assert(voice.volume_db > first + 8 and voice.pitch_scale > first_pitch)
+					await frames(19)
+					b.queue_free()
+			part.queue_free()
+			a.box(a.game, p.position + Vector3(0, 1.2, -3.6), Vector3(4, 2.4, 0.2), null)
+			var prop := Node3D.new()
+			prop.add_child(Node3D.new())
+			a.game.add_child(prop)
+			prop.position = p.position + Vector3(0, 1.4, -1)
+			a.heard.erase("stock_smack")
+			p.reach.gun_flies(a, prop, Vector3.FORWARD * 15)
+			await frames(34)
+			assert("stock_smack" in a.heard)
+			var lumps := []
+			for i in range(12, 0, -1):
+				var size := Vector3.ONE * 0.18
+				var at: Vector3 = p.position + Vector3(i * 0.2, 0.5, -1)
+				var b = a.gib_body(a.mesh_box(size, null), Transform3D(Basis(), at), AABB(-size / 2, size), Vector3.DOWN * 14)
+				b.angular_velocity = Vector3.ZERO
+				lumps.append(b)
+			await frames(7)
+			for b in lumps:
+				assert(not b.contact_monitor and not b.max_contacts_reported)
+			var voices := get_nodes_in_group("landing_flesh")
+			assert(voices.size() == 1 and absf(voices[0].position.x - p.position.x - 0.2) < 0.02)
+			await frames(38)
 		"ducking":
 			var mixer = a.sounds.Mixer
 			var bus := AudioServer.get_bus_index("World enemies")
@@ -957,13 +1009,14 @@ func encounter(a, which: String) -> bool:
 			a.hush(crowd)
 			AudioServer.remove_bus_effect(bus, 3)
 			AudioServer.remove_bus_effect(bus, 0)
-		"crowd_rifle", "crowd_smg", "crowd_sawed", "crowd_nuke":
+		"crowd_rifle", "crowd_smg", "crowd_sawed", "crowd_nuke", "crowd_chunks":
 			seed(112)
-			var weapon := which.trim_prefix("crowd_")
+			var chunks := which == "crowd_chunks"
+			var weapon := "sawed" if chunks else which.trim_prefix("crowd_")
 			a.hud.console.run("give " + ("rifle" if weapon == "nuke" else weapon) + " 1")
-			a.hud.console.run("floor 8")
+			a.hud.console.run("floor 2" if chunks else "floor 8")
 			a.timer = 1e9
-			a.hud.console.run("spawn walker 25")
+			a.hud.console.run("spawn walker 12" if chunks else "spawn walker 25")
 			var reduction := 0.0
 			for frame in 38 * 60:
 				await physics_frame
@@ -994,6 +1047,8 @@ func encounter(a, which: String) -> bool:
 					if frame % 60 == 0:
 						p.click = 0.08
 			Input.action_release("shoot")
+			if chunks:
+				assert("flesh_drop" in a.heard or "flesh_burst" in a.heard, str(a.heard.keys()))
 			var report := "gun_" + ("sawed_off" if weapon == "sawed" else "rifle" if weapon == "nuke" else weapon)
 			assert(report in a.heard and (weapon != "nuke" or "nuke" in a.heard), str(a.heard.keys()))
 			print("SOUND %s estimated reduction %.2f dB" % [which, reduction])
@@ -1439,7 +1494,8 @@ func encounter(a, which: String) -> bool:
 			p.weapon().reserve = 0
 			p.position = pile.things[0].position * Vector3(1, 0, 1)
 			await frames(81)
-			for cue in ["brass_pile", "belt_haul", "brass_feeds", "full_load" if which == "ammo_full" else "short_belt"]:
+			assert("brass_pile" in a.heard or "links_crash" in a.heard, str(a.heard.keys()))
+			for cue in ["belt_haul", "brass_feeds", "full_load" if which == "ammo_full" else "short_belt"]:
 				assert(cue in a.heard, str([cue, a.heard.keys()]))
 			if which == "ammo_full":
 				assert("helmet_out" in a.heard and "helmet_stone" in a.heard)

@@ -57,6 +57,7 @@ Try things out in the console: `box` with a name from `DARES` in `reach.gd` (`bo
 
 ## Friends
 
+- Each friend runs `gun_flies` for a thrown find. Play the impact locally on each machine to avoid a second hit.
 - **`hole.says`** shows something on every friend's machine.
 - **Whose arm is in there** goes with how the friend looks (`reaches` in `mate.gd`, `arm_in` in `coop.gd`), and a box without an arm inside forgets what was going on (`calm`, `FORGETS`), so no machine has to say when the reaching is over.
 - **F takes a friend by the collar** and pulls the friend out (`Collar` in `reach.gd`).

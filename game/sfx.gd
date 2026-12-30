@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	stock_smack = 9.0, links_crash = 12.0, flesh_drop = 4.5, flesh_burst = 6.0, mag_bounce = 4.0,
 	floor_fire = 5.5, wood_flare = 5.0, torch_sparks = 4.0, wet_ash = 5.0, charred_wood = 6.0,
 	rib_snap = 3.0, heart_spray = 3.0, open_pulse = 3.5, emptied_lung = 3.0, uncoil = 4.0,
 	half_drop = 11.0, half_chest = 11.0,
@@ -189,6 +190,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	stock_smack = 3.0, links_crash = 1.0, flesh_drop = 0.0, flesh_burst = 1.5, mag_bounce = -4.0, brass_skip = -5.0, shell_skip = -2.5,
 	floor_fire = -4.0, wood_flare = -3.0, torch_sparks = -2.0, wet_ash = -4.0, charred_wood = 2.0,
 	rib_snap = -5.0, heart_spray = -5.0, open_pulse = -2.0, emptied_lung = -6.0, uncoil = -3.0,
 	half_drop = 2.0, half_chest = 2.0,
@@ -449,9 +451,10 @@ const VOICES := 18 # sounds at once; beyond 18 the small sounds make way
 const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk = 6, headshot = 4, kill = 5, knell = 8,
 	rib_snap = 7, heart_spray = 7, open_pulse = 8, emptied_lung = 8, uncoil = 7, blood_floor = 7, plop = 5,
 	shuffle = 6, drag = 6}
-const SMALL := ["rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
+const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	stock_smack = 2, links_crash = 2, flesh_drop = 2, flesh_burst = 2, mag_bounce = 2, brass_skip = 3, shell_skip = 2,
 	floor_fire = 1, wood_flare = 1, torch_sparks = 2, wet_ash = 2, charred_wood = 2,
 	rib_snap = 1, heart_spray = 1, open_pulse = 2, emptied_lung = 2, uncoil = 2,
 	half_drop = 3, half_chest = 3,

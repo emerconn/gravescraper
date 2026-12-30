@@ -25,6 +25,62 @@ var far_time := 3.8 # until the next sound from the city
 func _init(from: Arena) -> void:
 	arena = from
 
+const HARD := {gun_lands = "stock_smack", mag_drop = "mag_bounce", brass_pile = "links_crash",
+	flesh_drop = "flesh_burst", brass = "brass_skip", shell = "shell_skip"}
+var nearest := INF
+var lump_at := Vector3.ZERO
+var lump_speed := 0.0
+var next_lump := 0
+
+# A body can already be bouncing when the signal arrives.
+func landing(b: RigidBody3D, cue: String) -> void:
+	b.contact_monitor = true
+	b.max_contacts_reported = 1
+	b.body_entered.connect(contact.bind(b, cue), CONNECT_ONE_SHOT)
+
+func contact(_surface: Node, b: RigidBody3D, cue: String) -> void:
+	b.set_deferred("contact_monitor", false)
+	b.set_deferred("max_contacts_reported", 0)
+	var state := PhysicsServer3D.body_get_direct_state(b.get_rid())
+	if not state or state.get_contact_count() == 0:
+		return
+	var normal := state.get_contact_local_normal(0)
+	var speed := state.get_contact_local_velocity_at_position(0) - state.get_contact_collider_velocity_at_position(0)
+	# Only the closing speed counts. A fast slide along stone stays quiet.
+	var closing := -speed.dot(normal)
+	if closing < 1.25:
+		return
+	var at := b.global_position
+	if cue != "flesh_drop":
+		impact(cue, at, closing)
+		return
+	if Time.get_ticks_msec() < next_lump or not is_instance_valid(arena.player):
+		return
+	var distance := at.distance_squared_to(arena.player.position)
+	if distance < nearest and distance < 24 * 24:
+		if nearest == INF:
+			splat_nearest.call_deferred()
+		nearest = distance
+		lump_at = at
+		lump_speed = closing
+
+# The nearest lump in a shower wins one voice. Let the spray die away.
+func splat_nearest() -> void:
+	nearest = INF
+	if not is_instance_valid(arena) or not arena.is_inside_tree():
+		return
+	next_lump = Time.get_ticks_msec() + 155
+	if arena.get_tree().get_node_count_in_group("landing_flesh") < 2:
+		var voice := impact("flesh_drop", lump_at, lump_speed)
+		if voice:
+			voice.add_to_group("landing_flesh")
+
+func impact(cue: String, at: Vector3, speed: float) -> Node:
+	var force := clampf((speed - 1.25) / 10, 0, 1)
+	var gain := linear_to_db(0.065 + 1.18 * pow(force, 0.76))
+	var pitch := lerpf(0.86, 1.12, force)
+	return play(HARD.get(cue, cue) if speed >= 7.5 else cue, at, pitch, gain)
+
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "") -> Node:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return null # Nothing on the old floor can break the silence in the grave.

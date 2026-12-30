@@ -1626,8 +1626,34 @@ static func haul(r: Dictionary) -> void:
 		{v = [[0.01, 0.39, 0.82, 90, 237, 0.65, 0.24, 0.73]]}, ticks(0.069, 0.43, 0.56, 1660, 13, 0.89)]), 0.82)
 	r.gun_spin = take("swing", mix([sweep(0, 0.24, 1.1, 371, 3590, 0.52), sweep(0.165, 0.227, 0.81, 467, 2180, 0.56),
 		ring(0.012, 0.261, 0.48, 781), ticks(0.074, 0.25, 0.52, 1860, 7, 0.89)]), 0.66)
-	r.gun_lands = take("rack", mix([blow(0, 0.16, 1.21, 3730, 76), blow(0.078, 0.16, 0.73, 1490, 128),
-		ring(0.02, 0.36, 0.67, 819), ticks(0.122, 0.34, 0.75, 2370, 7, 0.89)]), 0.79)
+	r.gun_lands = take("lock", mix([steel(0, 1.32, 1197), blow(0.002, 0.052, 0.64, 2650, 241),
+		steel(0.027, 0.66, 943), steel(0.083, 0.43, 1464)]), 0.18)
+	# The corner of the receiver bites first, then the stock and loose action.
+	r.stock_smack = take("collision", mix([steel(0, 1.14, 926), blow(0, 0.141, 1.62, 4810, 74),
+		ring(0.003, 0.215, 0.74, 432), steel(0.013, 0.94, 1201), blow(0.046, 0.093, 1.16, 3161, 158),
+		steel(0.063, 0.7, 1664), ticks(0.085, 0.111, 0.52, 1418, 4)]), 0.34)
+	r.mag_bounce = take("mag_in", mix([steel(0, 1.27, 1183), blow(0.001, 0.048, 1.46, 5260, 186),
+		steel(0.022, 0.89, 1817), steel(0.113, 0.69, 1094), steel(0.158, 0.43, 1381)]), 0.54)
+	r.brass_skip = take("casing", mix([steel(0, 0.85, 2441), ring(0.001, 0.23, 1.2, 3489),
+		ring(0.083, 0.16, 0.67, 2931), ticks(0.133, 0.117, 0.46, 3491, 4)]), 0.61)
+	r.shell_skip = take("casing", mix([blow(0, 0.073, 1.33, 3920, 292), steel(0.004, 0.62, 1891),
+		blow(0.064, 0.069, 0.81, 2781, 267), blow(0.147, 0.046, 0.52, 2910, 326)]), 0.28)
+	r.links_crash = take("lock", mix([blow(0, 0.181, 1.47, 4320, 102), steel(0.006, 0.94, 981),
+		ticks(0.011, 0.116, 1.09, 2691, 9), blow(0.055, 0.146, 0.96, 2043, 159),
+		ticks(0.129, 0.287, 0.8, 1884, 12, 0.98), ring(0.013, 0.204, 0.61, 1532)]), 0.44)
+	r.flesh_drop = take("grasp", mix([blow(0, 0.114, 1.41, 2100, 96), sweep(0.009, 0.106, 0.81, 1851, 358, 0.09),
+		blow(0.043, 0.081, 0.51, 1570, 145)]), 0.59)
+	r.flesh_burst = []
+	for i in 3:
+		# A heavy slap squeezes out a sheet, then scattered drops.
+		var slap := mix([blow(0, 0.194, 1.61, 2170, 63 + 9 * i), blow(0.009, 0.073, 1.17, 4930, 159),
+			sweep(0.014, 0.248, 1.17, 4730, 381, 0.093), blow(0.061, 0.092, 0.67, 1710, 113)])
+		for j in 9:
+			var t := randf_range(0.047, 0.297)
+			var hz := randf_range(276, 887)
+			slap = mix([slap, {t = [[t, 0.029, 0.49, hz, hz * 2.1, 0.001, 111]]},
+				sweep(t, 0.051, 0.63, 3240, 469, 0.05)])
+		r.flesh_burst.append(take(["gore", "grasp", "squelch"][i], slap, 0.56, i))
 	r.gun_blunt = take("knuckle", mix([blow(0, 0.19, 1.36, 3530, 64), blow(0.038, 0.26, 0.99, 1380, 48),
 		ring(0.001, 0.32, 0.54, 731), ticks(0.029, 0.16, 0.72, 1960, 7, 0.91)]), 0.83)
 	r.arm_yank = take("effort", mix([{v = [[0, 0.204, 0.79, 73, 132, 0.69, 0.33, 0.74]]},

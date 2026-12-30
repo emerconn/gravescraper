@@ -1785,10 +1785,8 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 	b.add_to_group("gibs")
 	game.add_child(b)
 	var life := b.create_tween()
-	if landing: # An empty may bounce off a wall or sail right over the edge.
-		b.contact_monitor = true
-		b.max_contacts_reported = 1
-		b.body_entered.connect(func(_on: Node) -> void: play(landing, b.position, randf_range(0.86, 1.12)), CONNECT_ONE_SHOT)
+	if landing:
+		sounds.landing(b, landing)
 	life.tween_callback(b.queue_free).set_delay(GIB_TIME)
 	return b
 
@@ -1864,12 +1862,13 @@ func gib_body(m: MeshInstance3D, from: Transform3D, box: AABB, speed: Vector3, l
 	b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
 	b.add_to_group("gibs")
 	game.add_child(b)
+	if not look:
+		sounds.landing(b, "flesh_drop")
 	var life := b.create_tween()
 	life.tween_callback(func() -> void:
 		if look:
 			return
-		stains.drip(b.position, 0.25)
-		play("plop", b.position)).set_delay(randf_range(0.5, 0.9))
+		stains.drip(b.position, 0.25)).set_delay(randf_range(0.5, 0.9))
 	life.tween_callback(func() -> void:
 		memory.drop(b)
 		b.queue_free()).set_delay(GIB_TIME)
