@@ -867,8 +867,11 @@ func back_in_the_dark() -> void:
 func on_strings() -> void:
 	clear(a)
 	fresh()
-	var stairs: Rect2i = a.stairs_of(2).cells
-	var from: Vector3 = a.cell_center(9, 6) + Vector3.UP * a.level.position.y
+	var free := func(c: Vector2i) -> bool: return a.map.get(c, " ") == "."
+	var roomy: Array = a.map.keys().filter(func(c: Vector2i) -> bool: # with a fixed cell the zombie once began in a wall, and came out on the wrong side
+		return free.call(c + Vector2i(0, 4)) and range(20).all(func(i: int) -> bool: return free.call(c + Vector2i(i % 5 - 1, i / 5 - 2))))
+	check(not roomy.is_empty(), "there's room for a zombie on strings")
+	var from: Vector3 = a.cell_center(roomy[0].x, roomy[0].y) + Vector3.UP * a.level.position.y
 	stand_at(a, p, from + Vector3(0, 0, 8))
 	for kind: String in ["walker", "brute"]:
 		clear(a)
@@ -878,9 +881,7 @@ func on_strings() -> void:
 		await secs(0.4)
 		h.picture()
 		var id: int = h.handles[e.get_instance_id()]
-		var to: Vector3 = from + Vector3(-4, 0, -2) # away from you
-		if a.map.get(a.cell_of(to), " ") not in ".S":
-			to = from + Vector3(4, 0, -2)
+		var to: Vector3 = from + Vector3(4, 0, -2) # away from you
 		var far: float = e.position.distance_to(to)
 		for i in 14:
 			says(Phone.HOLD, [id] + at(to))
