@@ -70,6 +70,7 @@ What the wave does to the player is in `game/fall.gd` ([flight](flight.md)) and 
 
 - **Burnt shapes** (`burnt.gd`, issue #39): where the wave takes an enemy, or throws the player down, the shape stays, black and with raised arms, on the floor and on the wall behind, and the stone around the shape is bleached.
 - **How a shape is made** (`shape`, `burns` in `burnt.gd`): one of the engine's decals with one of six pictures of blocks, thrown along the fire's light (`shines` in `kaboom.gd`). At most `MOST` on a floor, gone with the floor.
+- **The shapes glow at first** (`hot`, `GLOWS`, `COOLS` in `burnt.gd`, issue 86): a second picture of the same decal, embers in patches, thickest along the edge, gone after 25 to 40 seconds, because a player who was thrown down stands again only some ten seconds after the wave, and the glow is half gone by then. A thin line all along the edge looked like a neon sign. The pictures are made in the warm-up.
 - **Shapes lie on the walls' render layer only**, and enemies and what the player holds are not on that layer (`show_in_the_dark` in `arena.gd`): otherwise the shape would lie on every enemy who walks by.
 
 ## Sound

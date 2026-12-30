@@ -96,6 +96,7 @@ func _ready() -> void:
 	for k in Carrier.Axe.LASTS: # what's left of the blade after each blow
 		Carrier.Axe.worn(k)
 	Player.Smith.Ice.make()
+	City.Kaboom.Burnt.shape(0) # the pictures of all burnt shapes: 5 ms, and not in the middle of a KABOOM
 	Gore.deliver(20000) # what other threads have made by now
 	for part: String in Bodies.Giants.TITAN: # the giants' parts are big, so getting the parts to the graphics chip takes a moment
 		var m := MeshInstance3D.new()

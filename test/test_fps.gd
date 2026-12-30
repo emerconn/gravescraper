@@ -3514,6 +3514,8 @@ func kaboom(a, p) -> void:
 	check(gone.size() == victims.size() and late.is_empty(), "each enemy when the wave gets there %s" % [late])
 	var burnt: Array = a.level.get_children().filter(func(c: Node) -> bool: return c is Decal)
 	check(burnt.size() >= mini(victims.size(), 4) / 2 and burnt.all(func(d: Decal) -> bool: return d.basis.y.y > 0 and absf(d.global_position.y - a.floor_y(a.wave)) < 9), "the crowd's shapes are burnt into the floor and the walls (%d of %d)" % [burnt.size(), victims.size()])
+	var glows: Array = burnt.map(func(d: Decal) -> float: return d.emission_energy)
+	check(glows.all(func(much: float) -> bool: return much > 0.5) and burnt.all(func(d: Decal) -> bool: return d.texture_emission != null), "and the shapes still glow %s" % [glows])
 	check(a.sight.sunk == 0 or p.health < 36, "the player sees as ever")
 	var well: int = p.health
 	p.health = 10
@@ -3544,6 +3546,7 @@ func kaboom(a, p) -> void:
 		now = values.call()
 	check(worst < 0.13, "without a jump (%.2f)" % worst)
 	await frames(60 * 34)
+	check(burnt.all(func(d: Variant) -> bool: return is_instance_valid(d) and d.emission_energy < 0.05), "the first burnt shapes have gone dark, and are still there")
 	var night := func() -> bool: return a.moonlight.basis.is_equal_approx(moon[0]) and is_equal_approx(a.moonlight.light_energy, moon[1]) and is_equal_approx(a.air.ambient_light_energy, moon[2]) and k.power == 1 and k.glare == 0 and k.fire == 0
 	for i in 200: # unless there's lightning right now
 		if night.call():
