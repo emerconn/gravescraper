@@ -6159,6 +6159,11 @@ func wares() -> void:
 	var choice: String = con.entry.text
 	con.complete()
 	check(choice == "spawn walker" and con.entry.text == "spawn runner", "Tab again goes to the next one")
+	for slip: Array in [["flor", "floor"], ["folor", "floor"], ["spwan", "spawn"], ["reprot", "report"], ["give rifel", "give rifle"], ["give pistl", "give pistol"], ["spawn runer", "spawn runner"]]:
+		con.suggest(slip[0])
+		check(con.cycle and con.cycle[0] == slip[1], "%s means %s %s" % [slip[0], slip[1], con.cycle])
+	con.suggest("fal")
+	check(con.cycle.slice(0, 2) == ["fall", "freefall"], "what begins like that still comes first %s" % [con.cycle])
 	con.suggest("zzz")
 	check(not con.hint.visible, "no suggestions for nonsense")
 	strip(a)

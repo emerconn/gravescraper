@@ -65,6 +65,7 @@ The menu, the pause and the player's death are one place: the player's open grav
 
 - **`see`** shows everybody through walls, what each enemy is doing and what the floor still waits for (`Seer`): the user couldn't find the last enemy.
 - **`go`** puts the player in front of something, `calm` keeps new enemies away, `ride` puts the player into the iron coffin, and `wait 2` between two commands waits two seconds (`does`).
+- **Names are found in spite of a slip** (`suggest`; the engine's `FuzzySearch`): names that begin like the typed letters first, names with the letters inside second, and slips last, from three letters on. `max_misses` is 1 and only a score over 0 counts: with 2, or with lower scores, `gve` also found `edge`, `above` and `bridge`.
 - **A new command** is a line in `HELP`, a word in `COMMANDS` (or Tab doesn't know the command) and a branch in `run`.
 
 ## Sound

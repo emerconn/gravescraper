@@ -60,7 +60,7 @@ try [words]         starts the thing to try with the given words in the title. W
 wait <seconds>      between two commands on one line: floor 2;wait 3;go door
 address <1.2.3.4>    where friends find you on the internet, when you have opened a port for the game yourself. 1.2.3.4:5678 for another port than the game's
 haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a friend with a phone could do to you. haunt invite: the code
-Names can be shortened: give grav. Tab fills in the names."""
+Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const COMMANDS := ["god", "give", "pap", "money", "health", "ammo", "perk", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "thrown", "see", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help"]
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit"} # stands (shop.gd)
@@ -71,6 +71,7 @@ var out := Label.new()
 var entry := LineEdit.new()
 var past: Array[String] = []
 var hint := Label.new() # what you could be typing
+var fuzzy := FuzzySearch.new() # finds names in spite of one wrong letter
 var cycle: Array[String] = [] # whole lines Tab goes through
 var turn := 0
 var seer: Seer # while `see` is on
@@ -93,6 +94,7 @@ func before_you() -> Vector3:
 
 func _ready() -> void:
 	visible = false
+	fuzzy.max_misses = 1
 	var back := StyleBoxFlat.new()
 	back.bg_color = Color(0, 0, 0, 0.8)
 	back.set_content_margin_all(12)
@@ -155,13 +157,17 @@ func names(command: String) -> Array:
 		"arm": return arena.Graft.WAYS.keys() + arena.Graft.Club.KINDS + ["gargoyle"]
 	return []
 
-# Shows what the last word could be, best matches first.
+# Shows what the last word could be: first the names that begin like that, then the names with that somewhere inside, and last what the player may have meant.
 func suggest(line: String) -> void:
 	var words := line.to_lower().split(" ")
 	var typed := words[-1]
 	var pool: Array = COMMANDS if words.size() == 1 else names(words[0]) if words.size() == 2 else []
 	var found := pool.filter(func(n: String) -> bool: return n.begins_with(typed))
 	found += pool.filter(func(n: String) -> bool: return typed in n and n not in found)
+	if typed.length() > 2:
+		for near in fuzzy.search_all(typed, PackedStringArray(pool)):
+			if near.score > 0 and near.target not in found:
+				found.append(near.target)
 	hint.text = "   ".join(found)
 	hint.visible = not found.is_empty()
 	cycle.clear()
