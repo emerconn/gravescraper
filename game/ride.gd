@@ -428,7 +428,7 @@ func bucks() -> void:
 	me.neck.speed += Vector3(-1.7, 0, side * -1.8)
 	me.arms.speed += Vector3(side * -0.6, 1.5, 0.4)
 	me.wrist.speed += Vector3(2.4, side * 1.6, side * 2.0)
-	me.shake = maxf(me.shake, 0.55)
+	me.rattle(0.55)
 	arena.play_for_all("brute_empty", beast.position + Vector3.UP * 2, beast.throat * 1.7)
 	arena.play("cloth_shift", null, 0.8)
 	loses(COSTS.buck)
@@ -457,7 +457,7 @@ func reaches_back(delta: float) -> void:
 			arena.spray(saddle.head() + Vector3.UP * 0.1, Vector3.UP, 0.8)
 			beast.trunk.speed += Vector3(-8, 0, (arm * 2 - 1) * -5)
 			beast.hurt(beast.max_health / 14)
-			me.shake = maxf(me.shake, 0.7)
+			me.rattle(0.7)
 			grip = minf(grip + DUCKED, 1.0)
 			arena.hud.learn.call("ducked")
 		else:
@@ -466,7 +466,7 @@ func reaches_back(delta: float) -> void:
 			me.body.speed += Vector3(-side * 3.2, -1.0, 1.2)
 			me.neck.speed += Vector3(2.0, side * 1.5, side * 3.4)
 			me.wrist.speed += Vector3(3.0, -side * 4, side * 5)
-			me.shake = maxf(me.shake, 1.2)
+			me.rattle(1.2)
 			me.safe = 0.0
 			me.hurt(FIST.hurts, beast.position + forward())
 			if over: # that was the last of the player's health
@@ -485,7 +485,7 @@ func goes_mad() -> void:
 	next_buck = 0.8
 	beast.glare(Color("ff2a14"), 1.9)
 	arena.play_for_all("roar", beast.position + Vector3.UP * 2, 0.8)
-	me.shake = maxf(me.shake, 0.8)
+	me.rattle(0.8)
 	beast.trunk.speed.x += 6
 
 # --- Off ---
@@ -519,7 +519,7 @@ func thrown() -> void:
 	arena.play("collar_torn", null, 0.7)
 	arena.play_for_all("defiance", beast.position + Vector3.UP * 2, 0.95)
 	arena.spray(saddle.head(), Vector3.UP + forward().cross(Vector3.UP) * -1.0, 1.4)
-	me.shake = maxf(me.shake, 1.3)
+	me.rattle(1.3)
 	me.neck.speed += Vector3(3.0, 0, [-3.0, 3.0].pick_random())
 	var b := beast
 	var ran := going
@@ -643,7 +643,7 @@ func bursts() -> void:
 		return
 	var hard := 1.0 if broke == "wall" else 0.5
 	beast.trunk.speed += Vector3(-6 * hard, 0, randf_range(-3, 3))
-	me.shake = maxf(me.shake, 1.35 * hard)
+	me.rattle(1.35 * hard)
 	me.body.speed += Vector3(0, -1.2, -2.2) * hard
 	me.neck.speed += Vector3(-2.4, 0, randf_range(-1.5, 1.5)) * hard
 	me.wrist.speed += Vector3(-3, randf_range(-2, 2), 2) * hard
@@ -667,7 +667,7 @@ func meets_wall(before: Vector3, delta: float) -> void:
 		next_crash = 0.4
 		var at: Vector3 = beast.position - out * 0.6 * beast.size + Vector3.UP * 1.4
 		beast.trunk.speed += Vector3(-6, 0, randf_range(-4, 4))
-		me.shake = maxf(me.shake, 1.0)
+		me.rattle(1.0)
 		me.body.speed += me.basis.inverse() * -out * 2.4
 		arena.play_for_all("shoulder", at, 0.8)
 		beast.puff(at, 1.2)
@@ -681,7 +681,7 @@ func meets_wall(before: Vector3, delta: float) -> void:
 			var grit = arena.burst(beast.position - out * 0.6 * beast.size + Vector3.UP * randf_range(1.0, 1.9), beast.dust, 6, 0.05)
 			grit.direction = out + Vector3.UP - going.normalized()
 			grit.fastest = 4
-		me.shake = maxf(me.shake, 0.4)
+		me.rattle(0.4)
 		loses(COSTS.scrape * delta)
 
 # How far the brute can run that way, and what comes then: edge, wall or free. Whatever breaks doesn't count.
@@ -753,7 +753,7 @@ func tramples() -> void:
 				continue
 			next_crash = 0.8
 			arena.play_for_all("hull_bowl", at)
-			me.shake = maxf(me.shake, 1.3)
+			me.rattle(1.3)
 			going *= 0.3
 			beast.trunk.speed += Vector3(-7, 0, randf_range(-3, 3))
 			if e.kind == "brute" and spur > 0:
@@ -767,7 +767,7 @@ func tramples() -> void:
 			return
 		run_over += 1
 		beast.trunk.speed.x -= 2.2
-		me.shake = maxf(me.shake, 0.6)
+		me.rattle(0.6)
 		arena.play("brute_through", at)
 		var side: float = signf((e.position - beast.position).dot(beast.basis.x))
 		var to: Vector3 = (way + beast.basis.x * side * randf_range(0.5, 1.3)).normalized() # to the side, or the player rides blind
@@ -792,7 +792,7 @@ func tips_over(e: Dictionary) -> void:
 	t = 0.0
 	rim = e
 	fist = -1.0
-	me.shake = maxf(me.shake, 1.4)
+	me.rattle(1.4)
 	me.body.speed += Vector3(0, -0.6, -2.4)
 	me.neck.speed += Vector3(-3.2, 0, 0)
 	arena.play_for_all("wreck", e.foot + Vector3.UP)
@@ -846,7 +846,7 @@ func goes_with() -> void:
 
 # On the brute's chest, across the floor, with the player on the back.
 func goes_down() -> void:
-	me.shake = maxf(me.shake, 1.2)
+	me.rattle(1.2)
 	me.neck.speed += Vector3(-3.4, 0, 0)
 	me.body.speed += Vector3(0, -2.6, -1.2)
 	arena.play_for_all("brute_flat", beast.position)

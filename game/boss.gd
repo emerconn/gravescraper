@@ -94,7 +94,7 @@ func takes(amount: int) -> int:
 # How far the player is from the blow matters less than for any other enemy: the whole roof feels the blow.
 func quake(at: Vector3, much: float) -> void:
 	var p = arena.player
-	p.shake = maxf(p.shake, much * clampf(1.4 - at.distance_to(p.position) / 26, 0.25, 1))
+	p.rattle(much * clampf(1.4 - at.distance_to(p.position) / 26, 0.25, 1))
 	p.body.speed.y -= 0.6 * much * clampf(1.3 - at.distance_to(p.position) / 16, 0, 1)
 	for g: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):
 		if not g.freeze and g.position.distance_to(at) < 9 * much:
@@ -280,7 +280,7 @@ class Boulder extends Node3D:
 		for e in arena.near(position, REACH):
 			if not e.boss and (not arena.coop or arena.coop.mine(e)):
 				arena.hurl(e, e.position - position, 9, 120)
-		p.shake = maxf(p.shake, clampf(1.7 - position.distance_to(p.position) / 9, 0, 1.4))
+		p.rattle(clampf(1.7 - position.distance_to(p.position) / 9, 0, 1.4))
 		arena.play("headstone", position)
 		Wreck.dust(arena, position, 1.1)
 		if arena.is_roof(position):

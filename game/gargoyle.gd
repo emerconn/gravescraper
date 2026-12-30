@@ -349,7 +349,7 @@ func land(missed: bool) -> void:
 
 func thud() -> void:
 	arena.play("stonefall", position)
-	arena.player.shake = maxf(arena.player.shake, clampf(1.5 - position.distance_to(arena.player.position) / 12, 0, 1.2))
+	arena.player.rattle(clampf(1.5 - position.distance_to(arena.player.position) / 12, 0, 1.2))
 	for i in 9: # a ring of dust
 		var dust = arena.burst(position + Vector3.UP * 0.15, Color("5a5249").darkened(randf() * 0.4), 12, 0.22)
 		dust.life = 0.8

@@ -133,7 +133,7 @@ func hits(shell: Node3D, at: Vector2i, fast: float) -> void:
 			me.wrist.speed += Vector3(2.4, -1.8, -2.6) * hard * (1 - me.heft * 0.7)
 			if hard < 1:
 				return
-			me.shake = maxf(me.shake, 0.55)
+			me.rattle(0.55)
 			me.velocity -= into * maxf(me.velocity.dot(into), 0) * 0.14
 			splinters()
 

@@ -425,7 +425,7 @@ func clang() -> void:
 	dust.life = 0.7
 	dust.shrinks = true
 	arena.mark(at + Vector3.DOWN * 0.08, Vector3.UP, 0.7, Arena.SOOT)
-	arena.player.shake = maxf(arena.player.shake, 0.8 * clampf(1.3 - at.distance_to(arena.player.position) / 8, 0, 1))
+	arena.player.rattle(0.8 * clampf(1.3 - at.distance_to(arena.player.position) / 8, 0, 1))
 
 # The ammo is going off all over the soldier.
 func dances(delta: float) -> bool:

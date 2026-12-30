@@ -112,7 +112,7 @@ func hears(what: int) -> void:
 		me.body.speed += Vector3(0, 0.6, 2.6)
 		me.neck.speed += Vector3(1.4, 0, 0.6)
 		me.torso.speed.y += 1.5
-		me.shake = maxf(me.shake, 0.4)
+		me.rattle(0.4)
 		arena.play("friend_heave")
 
 # Sixty times a second, before the player moves: a step to the edge, and out over the edge.

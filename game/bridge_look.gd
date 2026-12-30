@@ -547,22 +547,22 @@ func cracks(before: float) -> void:
 	var passes := func(at: float) -> bool: return before < at and t >= at
 	if passes.call(0.02):
 		arena.play("crown_break", near, 0.6, 5)
-		me.shake = maxf(me.shake, 0.9)
+		me.rattle(0.9)
 		heeds(1.6)
 	for k in Topple.JETS.size():
 		if passes.call(Topple.JETS[k]):
 			arena.play(["groan_steel", "front_tear", "groan_steel", "above_gives"][k], near, [0.6, 0.7, 0.5, 0.6][k], 4)
-			me.shake = maxf(me.shake, 0.5 + 0.1 * k)
+			me.rattle(0.5 + 0.1 * k)
 	if passes.call(bridge.BREAKS):
 		arena.play("crown_break", near, 0.72, 7)
-		me.shake = maxf(me.shake, 1.3)
+		me.rattle(1.3)
 		heeds(4.0)
 	if passes.call(bridge.SLAMS - 2.6):
 		arena.play("groan_steel", near, 0.42, 7)
 	if passes.call(bridge.SLAMS - 1.2):
 		arena.play("backdraft", near, 0.6, 6)
 	if t > bridge.BREAKS:
-		me.shake = maxf(me.shake, 0.25 + 0.9 * fell())
+		me.rattle(0.25 + 0.9 * fell())
 
 # Everybody looks at the tower.
 func heeds(secs: float) -> void:
@@ -624,4 +624,4 @@ func ends() -> void:
 	throng.hide()
 	arena.play("rumble", null, 0.5, 6)
 	arena.play("slab_slam", arena.player.camera.global_position + bridge.out * 6 + Vector3.DOWN * 5, 0.4, 6)
-	arena.player.shake = maxf(arena.player.shake, 1.5)
+	arena.player.rattle(1.5)

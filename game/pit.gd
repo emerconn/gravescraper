@@ -219,7 +219,7 @@ func _physics_process(delta: float) -> void:
 			swing = -[3.0, 3.8, 5.0][k]
 			if not from_friend: # the others are told
 				arena.play_for_all("let_out", mouth(), 1.18 - k * 0.14, k * 1.5)
-			arena.player.shake = maxf(arena.player.shake, 0.15 + k * 0.08)
+			arena.player.rattle(0.15 + k * 0.08)
 	if t < OPENS:
 		return
 	if once("opens"):
@@ -278,7 +278,7 @@ func open() -> void:
 	coffin.show()
 	coffin.scale = Vector3.ONE * 0.36
 	arena.play("plant_pit", position)
-	arena.player.shake = maxf(arena.player.shake, clampf(1.0 - arena.player.position.distance_to(position) / 16, 0.2, 0.8))
+	arena.player.rattle(clampf(1.0 - arena.player.position.distance_to(position) / 16, 0.2, 0.8))
 	arena.only_here(func() -> void: # every machine makes separate dust and cracks
 		Wreck.dust(arena, position + Vector3.UP * 0.1, 1.2)
 		Wreck.cracks(arena, position + Vector3.UP * 0.01, 1.7, 7))
@@ -290,7 +290,7 @@ func fling_open() -> void:
 		ring.show()
 	arena.play("uncork", mouth())
 	hum = arena.sounds.play_on("vortex", mouth())
-	arena.player.shake = maxf(arena.player.shake, 0.6)
+	arena.player.rattle(0.6)
 	arena.only_here(func() -> void:
 		for color: String in ["b06bff", "ff8a2a"]:
 			var b = arena.burst(mouth(), Color(color), 40, 0.09)
@@ -426,7 +426,7 @@ func tug(delta: float) -> void:
 	var much := 1 - far / YOU
 	me.velocity += (off * Vector3(1, 0, 1)).normalized() * much * 30 * delta
 	me.neck.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * much * 0.5
-	me.shake = maxf(me.shake, much * 0.6)
+	me.rattle(much * 0.6)
 	if far < 1.5 and me.safe <= 0:
 		me.hurt(18, position)
 
@@ -482,7 +482,7 @@ func _process(delta: float) -> void:
 		angle = 0
 		if rest < 0 and once("slams"):
 			arena.play("snap_shut", mouth())
-			arena.player.shake = maxf(arena.player.shake, 0.5)
+			arena.player.rattle(0.5)
 		swing *= -0.3 if absf(swing) > 0.6 else 0.0
 	lid.rotation.z = angle
 	seam.visible = t > 0.3 and t < OPENS or rest < 0

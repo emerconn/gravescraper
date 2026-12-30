@@ -192,7 +192,7 @@ func breaks(e: Dictionary) -> bool:
 		arena.coop.net.tell("gap", [arena.wave, there, 2.9])
 	arena.play_for_all("iron_wall", there)
 	arena.play("gravel", there)
-	me.shake = maxf(me.shake, 1.4)
+	me.rattle(1.4)
 	return true
 
 # The dash has come to the edge of the tower (`run_down` in mech.gd). The coffin breaks the parapet. A player who looks out there flies on with the coffin, and a player
@@ -240,7 +240,7 @@ func teeters(e: Dictionary, from: float) -> void:
 	fence(false)
 	arena.play_for_all("groan_steel", e.foot + Vector3.UP, 1.25, 4)
 	arena.play("heel_check", null, 0.7, 5)
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	me.edge.crumbs(e.foot, 40, off, 2.4)
 
 func teeter(flat: Vector3, delta: float) -> Vector3:
@@ -267,7 +267,7 @@ func teeter(flat: Vector3, delta: float) -> Vector3:
 		me.edge.crumbs(edge.foot + Vector3.UP.cross(off) * randf_range(-0.6, 0.6), 9, off, 1.6)
 		var grit = arena.burst(edge.foot + Vector3.UP * 0.05, Color("ffb050"), 4, 0.03)
 		grit.shine = 2.5
-	me.shake = maxf(me.shake, 0.2 + 0.35 * maxf(tips, 0))
+	me.rattle(0.2 + 0.35 * maxf(tips, 0))
 	var wants := lerpf(SIDE + 0.06, 0.1, smoothstep(0, 1, maxf(tips, 0)))
 	return off * clampf((far - wants) * 9, -3.4, 2.6) + (flat - off * flat.dot(off)) * 0.3
 
@@ -527,7 +527,7 @@ func cockpit(delta: float) -> void:
 	if is_instance_valid(wind):
 		wind.pitch_scale = 0.6 + 0.75 * fast
 		wind.volume_db = Arena.Sfx.LEVELS.fall_wind - 11 * (1 - smoothstep(0, 0.7, fast))
-	me.shake = maxf(me.shake, 0.35 + 0.65 * fast * fast)
+	me.rattle(0.35 + 0.65 * fast * fast)
 	m.cab.speed += Vector3(randfn(0, 0.12), randfn(0, 0.12) + 0.05, randfn(0, 0.08)) * (0.5 + fast)
 	m.gun_push.speed += Vector3(randfn(0, 0.3), 0.28, randfn(0, 0.2)) # the arms float up
 	m.ram_push.speed += Vector3(randfn(0, 0.25), 0.24, randfn(0, 0.2))
@@ -686,7 +686,7 @@ func lies(delta: float) -> void:
 	for sound: Array in [[0.32, "gravel", 0.7, 2.0], [0.7, "groan_steel", 0.7, 2.0], [1.05, "glass_elbow", 0.8, 0.0], [1.35, "settling", 0.8, 2.0], [1.75, "groan_steel", 1.1, -2.0], [2.1, "clank" if "clank" in Arena.Sfx.all else "clack", 0.6, 2.0]]:
 		if before < sound[0] and t >= sound[0]:
 			arena.play(sound[1], null, sound[2], sound[3])
-			me.shake = maxf(me.shake, 0.4)
+			me.rattle(0.4)
 			m.cab.speed += Vector3(0.1, -0.5, 0)
 	if t >= LIES.white and m.cabin.has_node("white"):
 		m.cabin.get_node("white").free()

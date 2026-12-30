@@ -356,7 +356,7 @@ func closes() -> void:
 		arena.play("door_fist", captive.position + Vector3.UP)
 		arena.shell.break_door(door, ahead())
 		arena.hud.learn.call("punch")
-		me.shake = maxf(me.shake, 0.9)
+		me.rattle(0.9)
 		me.body.speed += Vector3(0, 0, -1.2)
 	arena.play("neck_slap")
 	arena.play("neck_lock", captive.mouth(), captive.throat)
@@ -366,7 +366,7 @@ func closes() -> void:
 	captive.jolt += Vector3(0.35, 0, 0)
 	me.body.speed += Vector3(0.1, -0.5, 0.9)
 	me.neck.speed += Vector3(-0.5, 0.2, 0.3)
-	me.shake = maxf(me.shake, 0.3)
+	me.rattle(0.3)
 	if kick_bomb:
 		hit()
 
@@ -524,7 +524,7 @@ func catches(damage: int, at: Vector3) -> bool:
 	lag_speed += randf_range(-1.6, 1.6)
 	me.body.speed += Vector3(randf_range(-0.2, 0.2), -0.2, 0.7)
 	me.arms.speed += Vector3(0.2, -0.2, 0.5)
-	me.shake = maxf(me.shake, 0.4)
+	me.rattle(0.4)
 	captive.trunk.speed += Vector3(-4, randf_range(-6, 6), randf_range(-3, 3))
 	arena.play("shield_hit", captive.position + Vector3.UP, 0.8, 3)
 	if captive.frozen > 0: # a frozen zombie shatters
@@ -653,7 +653,7 @@ func ripped_away(off: Vector3) -> void:
 	arena.play("yanked_away", e.position + Vector3.UP)
 	arena.spray(e.position + Vector3.UP * 1.2, aside_of + Vector3.UP * 0.4, 2.6)
 	me.velocity -= off.normalized() * 5
-	me.shake = maxf(me.shake, 1.2)
+	me.rattle(1.2)
 	me.body.speed += Vector3(-0.6, -0.8, 1.4)
 	me.neck.speed += Vector3(1.6, 1.0, -1.6)
 	me.arms.speed += Vector3(0.6, 0.6, 1.0)
@@ -698,7 +698,7 @@ func boot() -> void:
 	var out := ahead()
 	me.body.speed += Vector3(0, -0.7, -2.0)
 	me.neck.speed += Vector3(-1.0, -0.2, -0.3)
-	me.shake = maxf(me.shake, 0.55)
+	me.rattle(0.55)
 	me.velocity -= out * 1.5 # the zombie weighs 70 kilos
 	arena.play("shield_boot", null, 0.86, 3)
 	if arena.coop:

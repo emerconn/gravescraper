@@ -541,7 +541,7 @@ func feels(before: float) -> void:
 		arena.only_here(hail)
 
 func shake(much: float) -> void:
-	arena.player.shake = maxf(arena.player.shake, much)
+	arena.player.rattle(much)
 
 # Everybody looks at the falling tower for a moment, and goes on.
 func look_there() -> void:

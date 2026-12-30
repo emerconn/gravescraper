@@ -1054,7 +1054,7 @@ func flood() -> void:
 	breathing = 0.0
 	arena.play("rush_front", arena.player.position + side * 9 + Vector3.UP)
 	arena.play("many_throats", arena.player.position + side * 15 + Vector3.UP)
-	arena.player.shake = maxf(arena.player.shake, 0.55)
+	arena.player.rattle(0.55)
 	if flavour == "brute":
 		arena.play("rush_brute", arena.player.position + side * 13 + Vector3.UP * 2)
 
@@ -1120,7 +1120,7 @@ func show_breath(delta: float) -> void:
 	if hands:
 		grasp()
 	if breathing > 0 and flavour == "brute" and fmod(breath - breathing, 0.72) < delta: # something heavy is on the way
-		arena.player.shake = maxf(arena.player.shake, 0.2 + 0.35 * (1 - breathing / breath))
+		arena.player.rattle(0.2 + 0.35 * (1 - breathing / breath))
 		arena.play("rush_heel", from + side * (9 + 8 * breathing / breath), 0.91)
 	if breathing > 0:
 		if Engine.get_physics_frames() % 8 == 0: # and a zombie that has just got up
@@ -1338,7 +1338,7 @@ func show_last() -> void:
 	ember.light_energy = move_toward(ember.light_energy, 7.0 if taking else 4.0 + sin(clock * 17) * 1.2, 0.1)
 	if taking and ember.light_energy >= 6.9:
 		e.set_meta("full", true)
-		arena.player.shake = maxf(arena.player.shake, 0.5)
+		arena.player.rattle(0.5)
 	if e.skin and e.frozen <= 0: # the zombie glows from inside, and is bigger than before
 		e.skin.emission = Color("ff1406")
 		e.skin.emission_energy_multiplier = ember.light_energy * 0.045
@@ -1407,7 +1407,7 @@ func died(e: Node3D) -> void:
 		return
 	e.final = false
 	Arena.rid(ember)
-	arena.player.shake = maxf(arena.player.shake, 0.7)
+	arena.player.rattle(0.7)
 	if not arena.quiet: # or the player who killed the zombie says how the body came apart
 		e.blow_apart.call_deferred(1.0)
 	for k in 5:

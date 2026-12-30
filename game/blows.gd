@@ -204,7 +204,7 @@ func blow_lands() -> void:
 		found = true
 	if found:
 		arena.play("pistol_whip" if me.weapon().id in WHIPS else "buttstroke")
-		me.shake = maxf(me.shake, 0.55)
+		me.rattle(0.55)
 		me.kick.speed += Vector3(-1.5, 0.6, 1.2)
 	found = arena.lean.kicks_off() or arena.worm.beaten(MELEE.reach, MELEE.damage * sqrt(arena.Enemy.toughness(arena.wave)) * tired) or found
 	arena.shakes(me.position - me.basis.z * 1.0 + Vector3.UP * 1.1, 1.0, 0.12 * tired) # you can hammer at a chain too
@@ -324,7 +324,7 @@ func cuts_bomb(w: Node3D) -> void:
 	arena.play_for_all("blade_casing", w.position)
 	var sparks = arena.burst(w.position + Vector3.UP * 0.2, Color("ffd890"), 40, 0.05)
 	sparks.fastest = 9
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	w.shot()
 
 # And the warhead a zombie carries: only if the blade gets to the warhead before the blade gets to the zombie, so from behind, or when the player looks right at the warhead. Cut the zombie
@@ -341,7 +341,7 @@ func cuts_load(e: Node3D, normal: Vector3) -> bool:
 		return false
 	arena.hud.hit_marker(false)
 	arena.play_for_all("blade_chain", eye + bomb)
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	e.gear.hit(e.gear.mine[0], Vector3.ZERO, 100)
 	return true
 

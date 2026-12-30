@@ -363,7 +363,7 @@ func holds_you(e: Dictionary) -> void:
 	me.neck.speed += Vector3(into.z * 3.6, 0, -into.x * 3.2)
 	me.arms.speed += Vector3(-into.x * 1.2, 2.4, 0.8)
 	me.wrist.speed += Vector3(3.0, randf_range(-2, 2), -into.x * 4.0)
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	arena.play("hip_stone")
 	crumbs(e.foot + e.off * e.deep + Vector3.UP * e.high, 34, e.off, 3.2)
 
@@ -519,7 +519,7 @@ func goes(e: Dictionary, what: String) -> bool:
 		f.down = false
 	if e.pane >= 0:
 		arena.shell.break_pane(e.pane, off)
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	arena.play("drop_breath")
 	arena.play_for_all("feet_out", foot + Vector3.UP)
 	arena.hud.learn.call("edge")
@@ -535,7 +535,7 @@ func catches() -> void:
 		arena.play("rim_grind")
 	arena.play_for_all("rim_slap", at)
 	crumbs(at, 26, off, 3.0)
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 
 # And all of you is on that hand.
 func jerks(much := 1.0) -> void:
@@ -544,7 +544,7 @@ func jerks(much := 1.0) -> void:
 	me.neck.speed += Vector3(1.6, 0, -spins * 1.2) * much
 	me.arms.speed += Vector3(0.4, -2.2, 0.3) * much
 	me.wrist.speed += Vector3(-3.0, 1.4 * spins, 2.4) * much
-	me.shake = maxf(me.shake, 1.0 * much)
+	me.rattle(1.0 * much)
 	for l in legs:
 		l.speed += (off * randf_range(0.6, 1.4) + Vector3.UP * 1.1) * much
 	struggles = 1.0
@@ -899,7 +899,7 @@ func goes_over_enemies() -> void:
 	to = at
 	pace_up = 1.0
 	drop.speed = Vector3.ZERO
-	me.shake = maxf(me.shake, 0.6)
+	me.rattle(0.6)
 	arena.hud.learn.call("swung")
 	arena.play("vault_clear")
 	crumbs(top(s), 26, off, 2.4)

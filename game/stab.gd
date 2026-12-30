@@ -77,7 +77,7 @@ func seize(by: Node3D) -> void:
 	me.held_for = 0
 	me.neck.speed += Vector3(4, randf_range(-1, 1), 2)
 	me.body.speed += Vector3(0, 0.3, 1.2)
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	for side: int in [1, -1]:
 		var h := Node3D.new()
 		Armory.shape(h, "fist", side, Vector2(0.03, 0))
@@ -100,7 +100,7 @@ func struggle(delta: float) -> void:
 		me.grip += RIP
 		slid[int(slid[1] > slid[0])] = 0.0 # the hand that slipped most takes hold again
 		me.neck.speed += Vector3(randf_range(-1.6, -0.6), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))
-		me.shake = maxf(me.shake, 0.35)
+		me.rattle(0.35)
 		arena.play("squirm", null, 1.2)
 	if me.grip >= 1:
 		me.grip = 0
@@ -266,14 +266,14 @@ func mouth(delta: float) -> void:
 		head.speed += Vector3(-7, randf_range(-3, 3), randf_range(-3, 3))
 		me.neck.speed += Vector3(-1.9, 0.6, 0.9)
 		me.body.speed += Vector3(0.1, -0.7, -0.9)
-		me.shake = maxf(me.shake, 0.7)
+		me.rattle(0.7)
 		arena.play("skewer")
 	for k in TWISTS.size():
 		if once(TWISTS[k]):
 			arena.play("twist", null, 1.1 - k * 0.1)
 			arena.play("whine", null, 1.09 - k * 0.18, 1 - k * 3)
 			me.neck.speed += Vector3(randf_range(-0.5, 0.6), -0.9, -1.8 + k * 0.4)
-			me.shake = maxf(me.shake, 0.55)
+			me.rattle(0.55)
 			arm.speed += Vector3(randf_range(-1.8, 1.8), randf_range(-0.6, 1.2), randf_range(-0.6, 0.8))
 			head.speed += Vector3(randf_range(-6, 6), randf_range(-8, 8), -9)
 		if once(TWISTS[k] + 0.07): # flesh comes off as the blade turns
@@ -347,7 +347,7 @@ func belly(delta: float) -> void:
 			arm.speed += Vector3(randf_range(-0.4, 0.4), -1.5, -0.7)
 			me.neck.speed += Vector3(-1.3, randf_range(-0.4, 0.4), randf_range(-0.7, 0.7))
 			me.body.speed += Vector3(0, -0.3, -0.25)
-			me.shake = maxf(me.shake, 0.5)
+			me.rattle(0.5)
 			arena.play("stab%d" % k, null, 1.0, 3.0 - k * 0.47)
 			if k < 4:
 				arena.play("whine", null, 1.18 - k * 0.09, 3 - k * 3)

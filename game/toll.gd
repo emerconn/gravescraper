@@ -153,7 +153,7 @@ func stroke(n: int) -> void:
 		arena.play("wake_bronze" if n == 1 else "death_knell", here)
 		if n == 1:
 			arena.play("answer_dead"))
-	arena.player.shake = maxf(arena.player.shake, 0.8 if n == 1 else 1.5)
+	arena.player.rattle(0.8 if n == 1 else 1.5)
 	for k in 9 * n: # the dust comes out of every joint
 		var at: Vector3 = arena.player.position + Vector3(randfn(0, 5), 3.9 if arena.shell else 5.4, randfn(0, 5))
 		var dust = arena.burst(at, Color("a89a84").darkened(randf() * 0.4), 14, 0.14)
@@ -201,7 +201,7 @@ func _physics_process(delta: float) -> void:
 		if position.y < -Arena.FLOOR_H - 0.4:
 			arena.play("sink_bronze", global_position, 0.76)
 			arena.play("stonefall", global_position, 0.7, 6)
-			arena.player.shake = maxf(arena.player.shake, 1.2)
+			arena.player.rattle(1.2)
 			if arena.collapse:
 				arena.collapse.ruins.cloud(global_position + Vector3.UP * 1.5, Vector3.ZERO, 2.6)
 			queue_free()

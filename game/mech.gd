@@ -368,7 +368,7 @@ func come() -> void:
 # A shockwave along the roof: every enemy right there is crushed, and the rest is thrown over.
 func strike(at: Vector3, power: float, wide: float, crush: float) -> void:
 	dent(at, wide)
-	me.shake = maxf(me.shake, clampf(1.7 - at.distance_to(me.position) / 12, 0, 1.5) * power / 1.2)
+	me.rattle(clampf(1.7 - at.distance_to(me.position) / 12, 0, 1.5) * power / 1.2)
 	var tough := sqrt(arena.Enemy.toughness(arena.wave))
 	for e: Node3D in arena.near(at, wide):
 		if e.rising > 0.8 or e == gripped:
@@ -574,7 +574,7 @@ func boarding() -> void:
 		lid = 0
 		show_inside(true)
 		light_up(0.0)
-		me.shake = maxf(me.shake, 0.9)
+		me.rattle(0.9)
 		me.neck.speed.x += 1.6
 		cab.speed.z += 0.8
 		arena.play("hatch_shut")
@@ -591,7 +591,7 @@ func boarding() -> void:
 	if t > BOARD.starts:
 		if once(BOARD.starts):
 			arena.play("crank")
-			me.shake = maxf(me.shake, 0.6)
+			me.rattle(0.6)
 			look.eye.show()
 			levers.map(func(l: Node3D) -> void: l.show())
 			Arena.rid_all(me.grabbing) # whatever the hands still held, there are two levers
@@ -888,7 +888,7 @@ func ram(move: Vector2) -> void:
 	cab_turn.speed.x += 1.0
 	lean.speed.x += 3.0
 	me.body.speed.z += 0.7
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	arena.play_for_all("booster", me.position)
 	arena.play("thrust")
 
@@ -904,7 +904,7 @@ func run_down(delta: float) -> Vector3:
 		if not e.slams:
 			arena.spray(middle, (ram_way + Vector3.UP * 0.3).normalized(), 1.6)
 			arena.play("bulldoze", middle)
-		me.shake = maxf(me.shake, 0.8)
+		me.rattle(0.8)
 		cab.speed.z += 0.5
 		if e.giant:
 			e.bash(me.position)
@@ -925,7 +925,7 @@ func run_down(delta: float) -> Vector3:
 		return Vector3.ZERO
 	if me.is_on_wall() and me.get_wall_normal().dot(ram_way) < -0.6: # that was a wall that stays, beside the stairs
 		ramming = 0
-		me.shake = maxf(me.shake, 1.2)
+		me.rattle(1.2)
 		cab.speed.z -= 2.0
 		me.neck.speed.x -= 1.4
 		arena.play_for_all("iron_wall", me.position + ram_way)
@@ -948,7 +948,7 @@ func bursts() -> void:
 	if through < 2:
 		ramming = maxf(ramming, 0.2)
 	through += 1
-	me.shake = maxf(me.shake, 1.3)
+	me.rattle(1.3)
 	cab.speed.z -= 1.4
 	me.neck.speed.x -= 0.8
 	arena.play_for_all("iron_wall", me.position + ram_way)
@@ -989,7 +989,7 @@ func clang(e: Node3D, out: Vector3, fast: float) -> void:
 # How the clang feels at the levers: the cabin, the arms and the player's head go on the way the coffin was going.
 func jars(out: Vector3, hard: float) -> void:
 	var by: Vector3 = me.basis.inverse() * out
-	me.shake = maxf(me.shake, 0.55 * hard)
+	me.rattle(0.55 * hard)
 	cab.speed -= by * 1.5 * hard
 	cab_turn.speed += Vector3(-by.z, 0, by.x) * 1.8 * hard
 	lag.speed += Vector3(-by.z * 2.4, by.x * 1.5, randf_range(-1, 1)) * hard
@@ -999,7 +999,7 @@ func jars(out: Vector3, hard: float) -> void:
 
 # The coffin leans on a brute that stands firm.
 func grinds(_e: Node3D, out: Vector3) -> void:
-	me.shake = maxf(me.shake, 0.22)
+	me.rattle(0.22)
 	cab.speed += Vector3(randfn(0, 0.2), randfn(0, 0.2), 0)
 	contact_sound = 0.08
 	if not is_instance_valid(grind):
@@ -1064,7 +1064,7 @@ func break_through(flat: Vector3) -> void:
 		if arena.map.get(cell) == "c" and absf(me.position.y - ground()) < 1.0:
 			arena.smash(cell, way)
 			me.velocity *= 0.75
-			me.shake = maxf(me.shake, 0.5)
+			me.rattle(0.5)
 			cab.speed.z += 0.6
 			me.body.speed.z += 0.25
 
@@ -1122,7 +1122,7 @@ func stomp(at: Vector3, hard: float) -> void:
 	arena.play("foot_piston", null, randf_range(0.86, 1.01), linear_to_db(hard) + 1)
 	if arena.coop:
 		arena.coop.net.tell("heard", ["foot_piston", at, 0.91, 0.0])
-	me.shake = maxf(me.shake, 0.32 * hard)
+	me.rattle(0.32 * hard)
 	me.body.speed += Vector3(side * 0.12, -0.75 * hard, 0)
 	me.neck.speed += Vector3(-0.1, 0, -side * 0.09) * hard
 	cab.speed += Vector3(side * 0.1, -0.7 * hard, 0)
@@ -1241,7 +1241,7 @@ func fire() -> void:
 	gun_push.speed += Vector3(randf_range(-0.4, 0.4), randf_range(0.1, 0.5), 3.6)
 	me.neck.speed += Vector3(0.09, randf_range(-0.07, 0.07), randf_range(-0.05, 0.05))
 	cab.speed += Vector3(randf_range(-0.12, 0.12), randf_range(-0.12, 0.12), 0.18)
-	me.shake = maxf(me.shake, 0.3)
+	me.rattle(0.3)
 	arena.play("gatling", null, 0.94 + heat * 0.1)
 	if arena.coop and Engine.get_physics_frames() % 2 == 0:
 		arena.coop.net.tell("heard", ["gatling", me.position, 0.95, 0.0])
@@ -1309,7 +1309,7 @@ func hits_home(holds: bool) -> void:
 	var tough := sqrt(arena.Enemy.toughness(arena.wave))
 	me.body.speed.z -= 0.6
 	cab.speed.z -= 0.9
-	me.shake = maxf(me.shake, 0.4)
+	me.rattle(0.4)
 	arena.play("piston")
 	var found: Array = []
 	for e: Node3D in arena.near(me.position, PUNCH.reach + 0.8):
@@ -1329,11 +1329,11 @@ func hits_home(holds: bool) -> void:
 			arena.stains.crater(wall.position, wall.normal, ahead, true)
 			arena.holes.shot(wall.position + ahead * 0.1, 0.8, ahead)
 			arena.play("iron_wall", wall.position, 1.07)
-			me.shake = maxf(me.shake, 0.8)
+			me.rattle(0.8)
 		return
 	arena.hud.hit_marker(false)
 	arena.play("hammer_blow")
-	me.shake = maxf(me.shake, 0.8)
+	me.rattle(0.8)
 	var first: Node3D = found[0][1]
 	if holds and not first.boss and first.frozen <= 0 and not (first.kind == "brute" and (first.parts or first.crawling)): # the fist can't lift a brute that lies on the floor
 		take_hold(first)
@@ -1388,7 +1388,7 @@ func crush() -> void:
 	fist = 0.3
 	arena.play("vise_burst" if piece < 0 else "vise_tear", at)
 	arena.play("vise_spray")
-	me.shake = maxf(me.shake, 1.1)
+	me.rattle(1.1)
 	cab.speed.z += 1.6
 	cab_turn.speed += Vector3(1.2, 0, randf_range(-1.5, 1.5))
 	me.neck.speed.x += 1.2
@@ -1464,7 +1464,7 @@ func hit(damage: int, at: Vector3) -> void:
 	side = side.normalized()
 	arena.hud.hurt_flash(atan2(side.x, -side.z))
 	var hard := clampf(damage / 25.0, 0.5, 2.0)
-	me.shake = maxf(me.shake, 0.55 * hard)
+	me.rattle(0.55 * hard)
 	me.body.speed -= side * 0.45 * hard
 	me.neck.speed += Vector3(-side.z * 0.5, 0, side.x * 0.6) * hard
 	cab.speed -= side * 1.1 * hard
@@ -1591,7 +1591,7 @@ func complain(delta: float) -> void:
 		if Engine.get_physics_frames() % 5 == 0:
 			var fire = arena.burst(me.position + me.basis * Vector3(randfn(0, 0.5), randf_range(0.6, 2.4), randf_range(0.3, 0.9)), Color("ff8a30"), 8, 0.12)
 			fire.shine = 2
-		me.shake = maxf(me.shake, 0.35 + t * 0.4)
+		me.rattle(0.35 + t * 0.4)
 	elif share() < 0.5 and Engine.get_physics_frames() % 9 == 0:
 		var smoke = arena.burst(me.position + me.basis * Vector3(randfn(0, 0.3), 2.3, 0.6), Color("2c2826"), 3, 0.25)
 		smoke.direction = Vector3.UP
@@ -1663,7 +1663,7 @@ func go_off() -> void:
 		if e.rising < 0.8:
 			arena.later.append([e.get_instance_id(), "hurt", [int(BOMB.hurts * arena.Enemy.toughness(arena.wave))]])
 	arena.explode(at + Vector3.UP * 1.5, 4.5, "plate_rain")
-	me.shake = maxf(me.shake, clampf(2.2 - at.distance_to(me.position) / 12, 0, 1.9))
+	me.rattle(clampf(2.2 - at.distance_to(me.position) / 12, 0, 1.9))
 	for k in 3: # the wreck burns on for a while
 		var ember = arena.burst(at, Color(["ff6a18", "ffb040", "2c2826"][k]), 40, [0.3, 0.1, 0.5][k])
 		ember.direction = Vector3.UP

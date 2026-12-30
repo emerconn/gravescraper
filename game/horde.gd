@@ -408,7 +408,7 @@ func lets_go() -> void:
 			ramp = null
 		arena.play("many_throats", crest() + place.out * 3, 0.7, 6)
 		arena.play("wall_cry", crest() + place.out * 2 + Vector3.DOWN * 4, 0.8, 4)
-		arena.player.shake = maxf(arena.player.shake, 0.8)
+		arena.player.rattle(0.8)
 
 func crest() -> Vector3:
 	return place.at + place.along * place.crest
@@ -529,7 +529,7 @@ func _process(delta: float) -> void:
 		if trembles <= 0: # the tower shakes under so many hands
 			trembles = randf_range(0.5, 0.9)
 			var near := 1 - clampf(arena.player.position.distance_to(crest()) / 40, 0, 0.7)
-			arena.player.shake = maxf(arena.player.shake, 0.32 * near * clampf(t / RISES, 0.3, 1))
+			arena.player.rattle(0.32 * near * clampf(t / RISES, 0.3, 1))
 			arena.play("many_boots" if randf() < 0.5 else "many_elbows", crest() + place.along * randf_range(-6, 6) + Vector3.DOWN * maxf(LONG * (1 - t / RISES), 1), randf_range(0.6, 0.8), 3)
 		roars -= delta
 		if roars <= 0 and t > RISES * 0.6:

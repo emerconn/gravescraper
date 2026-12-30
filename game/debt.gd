@@ -883,7 +883,7 @@ func crumbles(edge: Array, much: float) -> void:
 			b.fastest = 1.8
 			b.life = 1.1
 			b.smallest = 0.3)
-	arena.player.shake = maxf(arena.player.shake, 0.35 * much * clampf(1.4 - at.distance_to(arena.player.position) / 6, 0, 1))
+	arena.player.rattle(0.35 * much * clampf(1.4 - at.distance_to(arena.player.position) / 6, 0, 1))
 
 # What the display says when the player is at the edge and has never seen a hanging zombie.
 func prompt() -> String:
@@ -962,7 +962,7 @@ func quiver(delta: float) -> void:
 	if t > HUSH:
 		phase = "over"
 		arena.play("hands_over")
-		arena.player.shake = maxf(arena.player.shake, 0.8)
+		arena.player.rattle(0.8)
 		return
 	if not now and t > HUSH - PLANS:
 		t = HUSH - PLANS
@@ -1146,7 +1146,7 @@ func come_over(r: Dictionary) -> void:
 	var e := go_live(r, tag)
 	if r.kind == "brute":
 		arena.play_for_all("bellow", r.spot[0] + Vector3.UP, 0.8, 3)
-		arena.player.shake = maxf(arena.player.shake, 0.7)
+		arena.player.rattle(0.7)
 	arena.alive += 1
 	back = 30.0
 	if arena.coop:

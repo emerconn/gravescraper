@@ -92,7 +92,7 @@ func noise() -> void:
 	if mood != "glide":
 		flyby(arena, self, velocity, since if mood == "dive" and mark else -1, goal)
 	if mood == "dive" and mark:
-		arena.player.shake = maxf(arena.player.shake, 0.55 * comes ** 3)
+		arena.player.rattle(0.55 * comes ** 3)
 
 # Leave a hole in the wind at the top. The first note bends as the nose
 # tips over. The rest of the climb in pitch follows distance to the mark.
@@ -239,7 +239,7 @@ static func blaze(in_arena: Node3D, at: Vector3) -> void:
 	var far: float = at.distance_to(p.position)
 	var near := clampf(1.5 - far / 26, 0, 1)
 	var away: Vector3 = ((p.position - at) * Vector3(1, 0, 1)).normalized()
-	p.shake = maxf(p.shake, 2.0 * near)
+	p.rattle(2.0 * near)
 	p.velocity += away * 5.0 * clampf(1.4 - far / 14, 0, 1)
 	p.body.speed += p.basis.inverse() * away * 3.4 * near + Vector3.DOWN * 1.6 * near
 	p.neck.speed += Vector3(randf_range(-3, 1.5), randf_range(-1.5, 1.5), randf_range(-3, 3)) * near

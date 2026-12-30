@@ -176,7 +176,7 @@ func fly(delta: float) -> void:
 		t = -1.0
 		lies(to)
 		arena.play("prize_roof", to)
-		arena.player.shake = maxf(arena.player.shake, 0.7)
+		arena.player.rattle(0.7)
 		arena.only_here(func() -> void:
 			arena.Enemy.Boss.Wreck.cracks(arena, to + Vector3.UP * 0.01, 1.3)
 			var ring = arena.burst(to + Vector3.UP * 0.1, color, 40, 0.07)

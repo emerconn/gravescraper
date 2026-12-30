@@ -246,7 +246,7 @@ func crater(at: Vector3, normal: Vector3, way: Vector3, solid: bool) -> void:
 	var back := (way.bounce(normal) + normal).normalized()
 	arena.spray(at + normal * 0.2, back, 3.0)
 	arena.spray(at + normal * 0.2, normal, 2.0)
-	arena.player.shake = maxf(arena.player.shake, clampf(1.5 - at.distance_to(arena.player.position) / 14, 0, 1.1))
+	arena.player.rattle(clampf(1.5 - at.distance_to(arena.player.position) / 14, 0, 1.1))
 	if not solid:
 		return
 	var side := normal.cross(Vector3.RIGHT if absf(normal.x) < 0.9 else Vector3.UP).normalized()

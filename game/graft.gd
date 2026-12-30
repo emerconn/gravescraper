@@ -821,11 +821,11 @@ func pulls(delta: float) -> void:
 	if pulling == 0:
 		pull_sound = arena.play("unseal_arm")
 	pulling += delta
-	me.shake = maxf(me.shake, 0.35 * pulling / PULLS)
+	me.rattle(0.35 * pulling / PULLS)
 	if pulling < PULLS:
 		return
 	arena.spray(arm.lower.mesh.global_transform * Vector3(0, arm.lower.size.y / 2, 0), Vector3.UP + ahead() * 0.4, 1.6)
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	me.body.speed += Vector3(0.4, 0.3, 1.3)
 	me.neck.speed += Vector3(1.2, -0.5, -0.5)
 	arena.hud.learn.call("torn")
@@ -905,7 +905,7 @@ func put_on() -> void:
 		me.neck.speed += Vector3(-0.5, 0.4, 0.5)
 	if reached(STEPS.first[1]):
 		arena.play("wrist_well")
-		me.shake = maxf(me.shake, 0.35)
+		me.rattle(0.35)
 		points.speed += Vector3(1.0, 2.5, 0)
 	if reached(STEPS.second[0]): # with all of the player's weight behind the shove
 		arena.play("past_elbow")
@@ -914,7 +914,7 @@ func put_on() -> void:
 		me.neck.speed += Vector3(-0.9, 0.7, 0.9)
 	if reached(STEPS.second[1]):
 		arena.play("socket_pop")
-		me.shake = maxf(me.shake, 0.7)
+		me.rattle(0.7)
 		points.speed += Vector3(-1.5, 4.5, 0)
 		arena.spray(tip, ahead() + Vector3.UP * 0.3, 1.6) # and all that was in there comes out at the other end
 	if t > STEPS.first[1] and t < STEPS.twitches:
@@ -927,7 +927,7 @@ func put_on() -> void:
 		arena.play("first_fist") # the arm shows the fist to the player
 	if reached(STEPS.closes[1]):
 		Gore.dress(arm.lower.mesh, arm.lower, arm.lower.cells)
-		me.shake = maxf(me.shake, 0.3)
+		me.rattle(0.3)
 		points.speed += Vector3(0, 2.0, 1.0)
 	if t >= STEPS.done:
 		has_arm()
@@ -1081,7 +1081,7 @@ func spent() -> bool:
 # The last blow. Half of the bone stays in the enemy's face, and the rest falls off the player.
 func breaks(e: Variant) -> void:
 	arena.play("bone_splits")
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	me.body.speed += Vector3(0.4, -0.3, -0.7)
 	var white = arena.burst(tip, Color("d8cdb0"), 26, 0.045)
 	white.fastest = 7
@@ -1299,7 +1299,7 @@ func punches() -> void:
 
 # The blow lands, and the player feels the blow.
 func lands(hard: float) -> void:
-	me.shake = maxf(me.shake, 1.25 * hard)
+	me.rattle(1.25 * hard)
 	me.velocity *= 0.35
 	hand.speed += Vector3(0, 0.3, 1.6) * hard
 	points.speed += Vector3(-1.5, 0.5, 2.0) * hard
@@ -1365,7 +1365,7 @@ func pounds(hard: float) -> void:
 	if meat() == 0:
 		arena.play("bare_bone")
 	lands(1.2)
-	me.shake = maxf(me.shake, 1.7 * minf(hard, 1.4))
+	me.rattle(1.7 * minf(hard, 1.4))
 	me.body.speed += Vector3(0, -3.2 * minf(hard, 1.4), -0.6)
 	me.neck.speed += Vector3(-2.2, 0, 0.4)
 	me.arms.speed.y -= 1.6
@@ -1425,7 +1425,7 @@ func squeeze(delta: float) -> void:
 	var th: RefCounted = me.holds.on.throat
 	var e: Node3D = th.captive
 	e.jolt += Vector3(randfn(0, 0.12), randfn(0, 0.12), randfn(0, 0.12))
-	me.shake = maxf(me.shake, 0.25)
+	me.rattle(0.25)
 	if before < SQUEEZES and squeezing >= SQUEEZES:
 		squeezing = -1.0
 		var at: Vector3 = e.pieces[1].mesh.global_position
@@ -1434,7 +1434,7 @@ func squeeze(delta: float) -> void:
 		arena.spray(at, Vector3.UP, 3.0)
 		arena.spray(at, (me.basis.z + Vector3.UP * 0.6).normalized(), 2.4)
 		arena.spray(at, ahead(), 2.4)
-		me.shake = maxf(me.shake, 0.8)
+		me.rattle(0.8)
 		me.neck.speed += Vector3(0.8, 0, 0.3)
 		e.kick = ahead() * 4 + Vector3.UP * 2
 		e.pop(1)

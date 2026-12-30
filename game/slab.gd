@@ -331,7 +331,7 @@ func over_you(far: float) -> Vector3:
 	return arena.player.position + Vector3.UP * far
 
 func shakes(much: float) -> void:
-	arena.player.shake = maxf(arena.player.shake, much)
+	arena.player.rattle(much)
 
 # Dust and crumbs fall out of the slab, around the player.
 func sheds(many: int) -> void:
@@ -700,7 +700,7 @@ func clears_below() -> void:
 func bangs() -> void:
 	var me: CharacterBody3D = arena.player
 	arena.hud.banner_stays = minf(arena.hud.banner_stays, arena.hud.banner_time) # the blow knocks the letters down
-	me.shake = maxf(me.shake, 3.0)
+	me.rattle(3.0)
 	me.body.speed += Vector3.DOWN * 3.5
 	me.neck.speed += Vector3(-4, 0, randf_range(-4, 4))
 	arena.play("wreck", null, 0.5, 9)

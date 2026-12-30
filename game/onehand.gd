@@ -132,7 +132,7 @@ func kicks() -> void:
 		me.body.speed += Vector3(0.3, 0.2, 0.55) * g.push * 0.5
 		me.neck.speed += Vector3(0.5, -0.3, -0.5) * g.push * 0.6
 		me.torso.speed.y -= g.push * 0.8
-		me.shake = maxf(me.shake, 0.25 * g.push)
+		me.rattle(0.25 * g.push)
 	if me.weapon().id in ["revolver", "sawed_off"]:
 		arena.play("wrist_kick", null, 1.2 if me.weapon().id == "revolver" else 0.9, -5)
 
@@ -185,7 +185,7 @@ func chews(at: Vector3, out: Vector3) -> void:
 	dust.life = 0.8
 	dust.shrinks = true
 	arena.mark(at + Vector3.UP * 0.01, Vector3.UP, randf_range(0.18, 0.4), Color("15130f"))
-	me.shake = maxf(me.shake, 0.32)
+	me.rattle(0.32)
 	if randf() < 0.3:
 		arena.play("rake_deck", at, randf_range(1.1, 1.5), -8)
 
@@ -247,7 +247,7 @@ func stab(g: Dictionary) -> void:
 			if shot.hits:
 				me.shots.arrow_hits(shot.hits[0], g, s, way)
 				me.kick.speed += Vector3(-0.8, 0.5, 1.2)
-				me.shake = maxf(me.shake, 0.45)
+				me.rattle(0.45)
 				arena.play("shaft_stick")
 				return
 			if shot.wall and arena.worm.shot(shot.what, shot.end, s.damage, way):

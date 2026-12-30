@@ -36,7 +36,7 @@ func saved() -> void:
 	by_friend = true
 	mood = ""
 	stepped = Engine.get_physics_frames()
-	me.shake = maxf(me.shake, 0.8)
+	me.rattle(0.8)
 	arena.hud.announce("A FRIEND'S ROPE\nHold on")
 	if me.edge.how == "hangs":
 		by_friend = false
@@ -73,7 +73,7 @@ func step(delta: float) -> bool:
 		me.hook.gone()
 		arena.ropes.sound("rope_slam", null, 0.7, 4)
 		arena.ropes.crumbs(top, 24)
-		me.shake = maxf(me.shake, 1.3)
+		me.rattle(1.3)
 	me.safe = maxf(me.safe, 0.5)
 	var sway: Vector3 = e.along * sin(t * 1.7) * 0.35 * exp(-t * 0.18) + e.off * 0.2 * absf(sin(t * 2.3)) * exp(-t * 0.3)
 	match mood:
@@ -94,7 +94,7 @@ func step(delta: float) -> bool:
 			e.roll = sin(t * 1.7) * 0.06 * arena.hud.movement.value
 			if t > HOLDS * 0.6 and randf() < delta * 3: # one strand after another
 				arena.ropes.sound("snag", null, 1.3, -4)
-				me.shake = maxf(me.shake, 0.4)
+				me.rattle(0.4)
 			if e.wants_up > 0 or by_friend:
 				e.wants_up = 0.0
 				turn_to("climbs")

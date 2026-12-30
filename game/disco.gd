@@ -422,7 +422,7 @@ func bursts(b: Dictionary) -> void:
 			bits.shine = [1.0, 3.0, 3.0, 3.0, 0.0][k])
 	arena.play("pane", at, 1.12)
 	arena.play("lamp_shards", at, 0.86, 3)
-	arena.player.shake = maxf(arena.player.shake, clampf(0.6 - at.distance_to(arena.player.position) / 16, 0, 0.4))
+	arena.player.rattle(clampf(0.6 - at.distance_to(arena.player.position) / 16, 0, 0.4))
 	for e in arena.near(at, 1.3):
 		if arena.is_ours(e) and e.rising <= 0 and not e.parts:
 			e.hurt(HURTS)

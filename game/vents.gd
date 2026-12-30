@@ -219,7 +219,7 @@ func burn(i: int, delta: float, me: Vector3) -> void:
 		parts.fire.restart()
 		arena.play("steam", global_position + grates[i])
 		arena.play("flame", global_position + grates[i])
-		arena.player.shake = maxf(arena.player.shake, 0.7 * clampf(1.2 - grates[i].distance_to(me) / 9, 0, 1))
+		arena.player.rattle(0.7 * clampf(1.2 - grates[i].distance_to(me) / 9, 0, 1))
 	if t < WARNING + BURNS:
 		parts.lamp.light_energy = 6 + sin(t * 47) * 1.6 + sin(t * 31) * 1.2
 		if int(t * 7) != int(before * 7):

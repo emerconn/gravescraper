@@ -181,4 +181,4 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	if ground:
 		for i in 4:
 			arena.splat(ground.position + Vector3(randfn(0, 0.25), 0, randfn(0, 0.25)) * big, ground.normal, 1.3 * big, Arena.SOOT, 1)
-	arena.player.shake = maxf(arena.player.shake, big * clampf(1.3 - at.distance_to(arena.player.position) / 14, 0, 1))
+	arena.player.rattle(big * clampf(1.3 - at.distance_to(arena.player.position) / 14, 0, 1))

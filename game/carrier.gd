@@ -304,7 +304,7 @@ func crack(at: Vector3, ours: bool) -> void:
 	arena.play("shell_scraps", at)
 	var away: Vector3 = p.position + Vector3.UP - at
 	var far := away.length()
-	p.shake = maxf(p.shake, 2.0 * clampf(1.5 - far / 14, 0, 1))
+	p.rattle(2.0 * clampf(1.5 - far / 14, 0, 1))
 	if far > CRACK.reach or arena.over or arena.ray(at + Vector3.UP * 0.3, p.position + Vector3.UP * 1.2, Arena.WORLD):
 		return
 	if p.dodged < p.DODGE.safe: # the blast goes over the player

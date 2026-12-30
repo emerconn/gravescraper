@@ -497,7 +497,7 @@ func grabs(p: CharacterBody3D) -> void:
 	p.body.speed += Vector3(-0.8, -1.6, -2.4)
 	p.arms.speed += Vector3(-0.8, -1.4, -1.0)
 	p.wrist.speed += Vector3(-3, 3, 3)
-	p.shake = maxf(p.shake, 0.8)
+	p.rattle(0.8)
 	arena.play("seam_catch", rim)
 	arena.play("mouth_at_wrist", who.mouth(), who.throat)
 	who.glare(Color("fff0b0"), 1.6)
@@ -557,7 +557,7 @@ func on_your_arm() -> void:
 		p.body.speed += Vector3(-0.3, -1.1, -1.0)
 		p.arms.speed += Vector3(randf_range(-0.6, 0.2), -0.7, -0.4)
 		p.wrist.speed += Vector3(randf_range(-2, 1), randf_range(-1.5, 1.5), randf_range(-2, 2))
-		p.shake = maxf(p.shake, 0.3)
+		p.rattle(0.3)
 		arena.play("seam_strain" if climbs < 0.5 else "seam_fails", null, 0.85 + 0.26 * climbs, 3 * climbs)
 		arena.play("mouth_at_wrist", who.mouth(), who.throat * (0.9 + 0.22 * climbs), 6 * climbs - 2)
 		arena.play("ledge_gust", rim, 0.92 + 0.24 * climbs, 4 * climbs)
@@ -681,7 +681,7 @@ func lands_on(p: CharacterBody3D, off: Vector3) -> void:
 	p.neck.speed += Vector3(4.2, randf_range(-1.2, 1.2), randf_range(-2.4, 2.4))
 	p.arms.speed += Vector3(1.3, -1.0, 1.5)
 	p.wrist.speed += Vector3(3.5, -4.5, -5)
-	p.shake = maxf(p.shake, 1.0)
+	p.rattle(1.0)
 	arena.play("shoulders_down", who.position)
 
 func ends() -> void:

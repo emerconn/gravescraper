@@ -142,7 +142,7 @@ func snap(i: int, n: int) -> void:
 	b.life = 0.4
 	arena.spray(at, Vector3.UP, 0.3)
 	arena.play("skull" if i == 1 else "join_bone", at, 0.84 if i in [0, 1, 6] else 1.08)
-	arena.player.shake = maxf(arena.player.shake, 0.3 * clampf(1.3 - at.distance_to(arena.player.position) / 9, 0, 1))
+	arena.player.rattle(0.3 * clampf(1.3 - at.distance_to(arena.player.position) / 9, 0, 1))
 	if not piece.has("on"):
 		return
 	arena.play("stitch", at, 0.95 + n * 0.018)

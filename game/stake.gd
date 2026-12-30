@@ -134,7 +134,7 @@ func slam() -> void:
 	dust.direction = out
 	dust.spread = 80
 	dust.fastest = 4
-	arena.player.shake = maxf(arena.player.shake, 0.5 * clampf(1.4 - who.position.distance_to(arena.player.position) / 12, 0, 1))
+	arena.player.rattle(0.5 * clampf(1.4 - who.position.distance_to(arena.player.position) / 12, 0, 1))
 	who.jolt = Vector3(0.6, randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
 	for e in arena.near(there, 1.2):
 		if e != who:

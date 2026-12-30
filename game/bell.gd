@@ -291,7 +291,7 @@ func stroke(much: float) -> void:
 	var toll := "fire_bell" if look == "fire" else "ship_bell" if look == "ship" else "gallows_bell"
 	arena.play(toll, at, lerpf(0.96, 1.01, much), lerpf(-3, 4, much))
 	arena.rush.dip = maxf(arena.rush.dip, 0.35 + 0.65 * much)
-	arena.player.shake = maxf(arena.player.shake, 0.75 * much * clampf(1.3 - at.distance_to(arena.player.position) / 26, 0.25, 1))
+	arena.player.rattle(0.75 * much * clampf(1.3 - at.distance_to(arena.player.position) / 26, 0.25, 1))
 	arena.only_here(wave.bind(at, much))
 
 func wave(at: Vector3, much: float) -> void:

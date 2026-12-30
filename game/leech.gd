@@ -566,7 +566,7 @@ func climbs_on() -> bool:
 	body.transform = Transform3D.IDENTITY
 	throat.press.speed += Vector3(2.4, 0.8, 0)
 	throat.captive.trunk.speed += Vector3(-6, randf_range(-3, 3), 0)
-	arena.player.shake = maxf(arena.player.shake, 0.5)
+	arena.player.rattle(0.5)
 	arena.play("ride_back", position)
 	arena.play("rider_cry", position)
 	return true
@@ -700,7 +700,7 @@ func tear() -> void:
 	arena.play("gulp", null, 1.12)
 	p.neck.speed += Vector3(randf_range(1.4, 2.6), randf_range(-2.2, 2.2), randf_range(-3, 3))
 	p.body.speed += Vector3(0, -0.25, -0.6)
-	p.shake = maxf(p.shake, 0.6)
+	p.rattle(0.6)
 	gush(26, Arena.BLOOD, 0.011)
 	gush(9, Color("b8746a"), 0.02) # and flesh
 	stain(randi_range(3, 5))

@@ -178,7 +178,7 @@ func comes(who: int) -> void:
 	sound("tower_chest", arena.player.position + Vector3.UP * 5)
 	blink = 2.5
 	stirs = 1.3
-	arena.player.shake = maxf(arena.player.shake, 0.8)
+	arena.player.rattle(0.8)
 	if leads():
 		if Phone.us:
 			Phone.us.known = true
@@ -432,7 +432,7 @@ func above(at: Vector3, heavy: bool) -> void:
 			var foot: Vector3 = under + goes.limit_length(1).normalized() * minf(k * 0.8, goes.length()) if not heavy else under
 			if here and arena.next:
 				sound("trap_set" if heavy else "ceiling_walk", foot, 0.91 + 0.13 * (k % 2), 3 if fresh else -3)
-			arena.player.shake = maxf(arena.player.shake, 0.55 if heavy else 0.32)
+			arena.player.rattle(0.55 if heavy else 0.32)
 			var was: bool = arena.apart
 			arena.apart = true
 			for big in 2: # what comes loose under the steps
@@ -910,7 +910,7 @@ func struck(hand: Node3D, at: Vector3, told := false) -> void:
 		if not told:
 			tell(["struck", t.id])
 			arena.hud.hit_marker(true)
-		arena.player.shake = maxf(arena.player.shake, clampf(0.6 - at.distance_to(arena.player.position) / 20, 0, 0.5))
+		arena.player.rattle(clampf(0.6 - at.distance_to(arena.player.position) / 20, 0, 0.5))
 		if t.get("hard", 1) > 1:
 			t.hard -= 1
 			hand.hit(at, true, t.hard)
@@ -958,7 +958,7 @@ func hurt_you(much: int, from: Vector3, over := false) -> void:
 	if p.fall.helpless() or p.down or arena.over:
 		return
 	if p.health <= 1 and not p.suit: # and the tower doesn't keep zombies off the player either
-		p.shake = maxf(p.shake, 0.6)
+		p.rattle(0.6)
 		return
 	if over and p.dodging <= 0 and p.safe <= p.HURT_DELAY: # a scratch a moment ago is no shelter from a ceiling
 		p.safe = 0.0
@@ -1043,7 +1043,7 @@ func do_door(t: Dictionary, delta: float) -> bool:
 		sound("sealed_in", here_at + Vector3.UP)
 		if stood_open:
 			sound("slam_door", here_at + Vector3.UP)
-			arena.player.shake = maxf(arena.player.shake, clampf(0.9 - here_at.distance_to(arena.player.position) / 12, 0, 0.8))
+			arena.player.rattle(clampf(0.9 - here_at.distance_to(arena.player.position) / 12, 0, 0.8))
 			slam_dust(here_at, d.along)
 			caught_in(t.key, d, here_at)
 	elif t.t < WARNS.door + LASTS.door and d.held > 0:
@@ -1153,7 +1153,7 @@ func do_rise(t: Dictionary, delta: float) -> bool:
 		var way: Vector3 = (t.to - t.at).normalized() if t.long > 0.3 else -p.basis.z
 		arena.dig(t.to + Vector3.UP * 0.1, 1.6)
 		sound("grab_ankle", t.to)
-		p.shake = maxf(p.shake, clampf(0.9 - t.to.distance_to(p.position) / 12, 0, 0.7))
+		p.rattle(clampf(0.9 - t.to.distance_to(p.position) / 12, 0, 0.7))
 		if flat(p.position, t.to) < GRABS and absf(p.position.y - t.to.y) < 0.6 and p.is_on_floor() and p.dodging <= 0 and p.safe <= 0 and not p.down and p.holds.can_you(p.Holds.HURT) and p.holds.take("leg", Leg.new(self, t)): # by the leg
 			var ahead: Vector3 = (-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized()
 			var hand := grow(t, 0.88) # out of the floor right before the player, where the player sees the hand, and never around the player's eyes
@@ -1203,14 +1203,14 @@ func has_you(t: Dictionary, delta: float) -> void:
 		lets_loose(t)
 		if torn:
 			t.hand.twitch = 1.0
-			p.shake = maxf(p.shake, 0.6)
+			p.rattle(0.6)
 			sound("wriggle_free")
 			blood_at(t.hand.middle())
 		return
 	p.dragged = Vector3.DOWN * 0.4
 	p.body.speed += Vector3(18 * sin(clock * 23), -210 * 0.4, -30 * 0.4) * delta
 	p.neck.speed += Vector3(-170 * 0.44, 0, 34 * sin(clock * 17)) * delta
-	p.shake = maxf(p.shake, 0.24)
+	p.rattle(0.24)
 	p.dodged = maxf(p.dodged, p.DODGE.again) # the player can always tear loose, with enough breath for the dodge
 	if p.stamina < 0.1:
 		p.stamina = 0.1
@@ -1298,7 +1298,7 @@ func do_steam(t: Dictionary, delta: float) -> bool:
 			t.jets.append(jet)
 		t.voice = arena.sounds.play_on("scaled_pipe", (t.at + t.to) / 2, 0.87)
 		sound("blowoff", (t.at + t.to) / 2)
-		arena.player.shake = maxf(arena.player.shake, clampf(0.7 - t.to.distance_to(arena.player.position) / 14, 0, 0.5))
+		arena.player.rattle(clampf(0.7 - t.to.distance_to(arena.player.position) / 14, 0, 0.5))
 	if t.t < WARNS.steam + LASTS.steam:
 		t.bite -= delta
 		if t.bite <= 0:
@@ -1425,7 +1425,7 @@ func do_sky(t: Dictionary, delta: float) -> bool:
 			t.light.position = top + Vector3.UP * 0.3
 			t.light.light_energy = (1.0 + 5.0 * share) * randf_range(0.4, 1.0)
 			if t.top[2] is CharacterBody3D and t.top[2] == arena.player: # the player is the tallest: the player's hair stands up
-				arena.player.shake = maxf(arena.player.shake, 0.12 + 0.35 * share)
+				arena.player.rattle(0.12 + 0.35 * share)
 		if randf() < delta * (4 + 10 * share):
 			sound("streamer", t.at + Vector3.UP * 2, randf_range(0.73, 1.06) + share * 0.61, -5 + 6 * share)
 		return false
@@ -1454,7 +1454,7 @@ func strike(t: Dictionary, top: Vector3, you: bool) -> void:
 	arena.player.smith.spark(top, 60, 0.09)
 	arena.apart = was_apart
 	sound("ground_strike", top)
-	arena.player.shake = maxf(arena.player.shake, clampf(1.6 - top.distance_to(arena.player.position) / 14, 0.3, 1.4))
+	arena.player.rattle(clampf(1.6 - top.distance_to(arena.player.position) / 14, 0.3, 1.4))
 	if you:
 		hurt_you(30, top + arena.player.basis.z * 0.3, true)
 	for l in lamps:
@@ -1559,7 +1559,7 @@ func comes_down(t: Dictionary, size: float) -> void:
 	var p = arena.player
 	sound("flat_palm", middle)
 	sound("slab_return", middle)
-	p.shake = maxf(p.shake, clampf(1.7 - middle.distance_to(p.position) / 16, 0.2, 1.5))
+	p.rattle(clampf(1.7 - middle.distance_to(p.position) / 16, 0.2, 1.5))
 	Wreck.cracks(arena, middle, 0.8 * size, 12)
 	for k in 26: # everything flies out from under the hand
 		var at: Vector3 = from.lerp(t.to, randf()) + side * wide * [-1.0, 1.0][k % 2] + Vector3.UP * 0.1
@@ -1642,7 +1642,7 @@ func claws(t: Dictionary) -> void:
 	var p = arena.player
 	sound("claw_crash", t.to)
 	sound("claw_shut", t.to + Vector3.UP)
-	p.shake = maxf(p.shake, clampf(1.3 - t.to.distance_to(p.position) / 14, 0, 1.0))
+	p.rattle(clampf(1.3 - t.to.distance_to(p.position) / 14, 0, 1.0))
 	for k in 3:
 		var bits = arena.burst(t.to + Vector3.UP * 0.1, [Color("ffd070"), Color("8a8272"), Color("ffb040")][k], [24, 16, 14][k], [0.045, 0.16, 0.03][k])
 		bits.shine = [3.5, 0.0, 3.5][k]
@@ -1695,7 +1695,7 @@ func lifts_you(t: Dictionary, delta: float) -> void:
 	p.dragged = ((to - p.position) * 8).limit_length(5.0) + Vector3.UP * 0.001
 	p.neck.speed += Vector3(-60 * sin(clock * 9), 0, 80 * sin(clock * 6.1)) * delta
 	p.body.speed += Vector3(20 * sin(clock * 8), 14 * sin(clock * 13), 0) * delta
-	p.shake = maxf(p.shake, 0.2)
+	p.rattle(0.2)
 	has_there(t.hand, p.position, (-p.camera.global_basis.z * Vector3(1, 0, 1)).normalized())
 
 # --- The dark ---
@@ -1743,7 +1743,7 @@ func do_dark(t: Dictionary, _delta: float) -> bool:
 		t.step = 3
 		arena.lights_out = false
 		sound("surge_back")
-		p.shake = maxf(p.shake, 0.4)
+		p.rattle(0.4)
 		if arena.near(p.position, 14).size() > 0:
 			sound("closer")
 		for o: Array in t.order:
@@ -2016,7 +2016,7 @@ func do_knock(t: Dictionary, _delta: float) -> bool:
 		dust.spread = 60
 		dust.fastest = 3.5
 		dust.life = 1.0
-		arena.player.shake = maxf(arena.player.shake, clampf(0.1 + 0.4 * much - at.distance_to(arena.player.position) / 20, 0, 0.35))
+		arena.player.rattle(clampf(0.1 + 0.4 * much - at.distance_to(arena.player.position) / 20, 0, 0.35))
 	return false
 
 # A bare foot, wet, and nobody above the foot. Footprints don't use the places blood has (`splat`), or drumming on a phone would wipe the floor.
@@ -2122,7 +2122,7 @@ func rumble(t: Dictionary, delta: float) -> void:
 		b.fastest = 4.5
 		b.life = 0.8
 		b.smallest = 0.4
-	arena.player.shake = maxf(arena.player.shake, clampf(0.45 - front.distance_to(arena.player.position) / 16, 0, 0.35))
+	arena.player.rattle(clampf(0.45 - front.distance_to(arena.player.position) / 16, 0, 0.35))
 	if fmod(t.t, 0.3) < delta:
 		sound("fault_run", front, randf_range(0.84, 1.29))
 

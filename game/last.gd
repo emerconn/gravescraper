@@ -717,7 +717,7 @@ func hits_corners(delta: float) -> void:
 		dust.fastest = 3.5
 		dust.life = 0.9
 		arena.play_for_all("backfall", at, randf_range(0.9, 1.15), 2)
-		me.shake = maxf(me.shake, 1.5 * hard)
+		me.rattle(1.5 * hard)
 		me.neck.speed += Vector3(1.5, randf_range(-1, 1), signf(way.cross(Vector3.UP).dot(hit.get_normal())) * 3.5) * hard
 		me.body.speed += me.basis.inverse() * hit.get_normal() * 2.2 * hard
 		return
@@ -730,7 +730,7 @@ func hauled_on() -> void:
 	me.neck.speed += Vector3(randf_range(1.0, 2.0), randf_range(-0.8, 0.8), randf_range(-1.8, 1.8))
 	me.arms.speed += Vector3(randf_range(-0.6, 0.6), 1.3, 0.8)
 	me.wrist.speed += Vector3(2.0, randf_range(-1.6, 1.6), randf_range(-2, 2))
-	me.shake = maxf(me.shake, 0.75)
+	me.rattle(0.75)
 	me.scuff(way, 16)
 
 func jerks() -> void:
@@ -742,7 +742,7 @@ func jerks() -> void:
 	me.neck.speed += Vector3(randf_range(0.5, 1.1), randf_range(-0.4, 0.4), randf_range(-0.9, 0.9)) * (0.4 if held != null else 1.0)
 	me.arms.speed += Vector3(randf_range(-0.3, 0.3), 0.7, 0.4)
 	me.wrist.speed += Vector3(1.2, randf_range(-1, 1), randf_range(-1.2, 1.2))
-	me.shake = maxf(me.shake, 0.32)
+	me.rattle(0.32)
 	if held == null:
 		me.scuff(way, 5)
 
@@ -754,7 +754,7 @@ func bleeds() -> void:
 	var under: Dictionary = arena.ray(me.position + Vector3.UP * 0.8 - way * 0.2, me.position + Vector3.DOWN * 0.3 - way * 0.2, Arena.SOLID | Arena.DEAD)
 	if under and under.collider is RigidBody3D:
 		bumps.speed.y += 2.2
-		me.shake = maxf(me.shake, 0.6)
+		me.rattle(0.6)
 		arena.play("over_bones", me.position, randf_range(0.8, 1.1))
 		under.collider.apply_central_impulse((way + Vector3.UP * 0.6) * under.collider.mass * 1.5)
 	if brute():
@@ -843,7 +843,7 @@ func railing(no: int) -> Array:
 func taken_by(h: Hauler) -> void:
 	grudge.append(h.e)
 	arena.play_for_all("ankle_lock", ankle(h.k), randf_range(0.94, 1.04) * (1.0 if h != brute() else 0.7), 0.0 if h != brute() else 4.0)
-	me.shake = maxf(me.shake, 0.8 if h != brute() else 1.6)
+	me.rattle(0.8 if h != brute() else 1.6)
 	me.neck.speed += Vector3(1.6, 0, 1.2 - 2.4 * h.k)
 	beat = 0.0
 	if lead() == h:
@@ -929,7 +929,7 @@ func kick() -> void:
 	me.soon(0.13, func() -> void:
 		if how == "drags" and one.still():
 			arena.play("boot_teeth", null, randf_range(0.9, 1.1))
-			me.shake = maxf(me.shake, 0.6)
+			me.rattle(0.6)
 			me.body.speed += me.basis.inverse() * way * -0.8
 			one.kicked())
 
@@ -959,7 +959,7 @@ func reaches() -> void:
 		me.limbs.hold_on(glove, "fist")
 		arena.play("dig_glove")
 		arena.play("effort" if "effort" in Arena.Sfx.all else "struggle_up", null, 0.95)
-		me.shake = maxf(me.shake, 0.5)
+		me.rattle(0.5)
 	else:
 		rakes = GRIPS.rakes
 		me.limbs.hold_on(glove, "open")
@@ -976,7 +976,7 @@ func holds_on(delta: float) -> void:
 		if held_for <= 0:
 			arena.play("glove_off")
 			crumbs(held.at, 16)
-			me.shake = maxf(me.shake, 0.7)
+			me.rattle(0.7)
 			drops_hand()
 	elif rakes > 0:
 		rakes -= delta
@@ -1033,7 +1033,7 @@ func gets_free() -> void:
 func gives_room() -> void:
 	arena.rush.lets_up()
 	me.safe = maxf(me.safe, 3.0)
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	arena.play("rush_out")
 	for e in arena.near(me.position, ROOM.far):
 		if e.boss or e.giant or e.clutch or e.rising > 0 or e.lurks:
@@ -1105,7 +1105,7 @@ func slung(delta: float) -> void:
 	pull = move_toward(pull, 0, delta * 4)
 	if fmod(t, 0.42) < delta:
 		arena.play("whip", null, 0.6 + 0.25 * t, 3)
-		me.shake = maxf(me.shake, 0.5)
+		me.rattle(0.5)
 	if h.whirls(delta):
 		thrown(h)
 
@@ -1469,7 +1469,7 @@ func fall(delta: float) -> void:
 		if flat.dot(off) < 0:
 			if not touching and flat.dot(off) < -2.5:
 				arena.play("backfall", null, 1.2)
-				me.shake = maxf(me.shake, 1.0)
+				me.rattle(1.0)
 			flat -= off * flat.dot(off)
 	if clung and gap < TOUCH + 0.25: # there's no hand free for the wall, but there's the zombie between the player and the wall
 		scrapes_off()
@@ -1543,7 +1543,7 @@ func tumbles(flat: Vector3, down: float) -> Vector3:
 		flat = (flat - out * flat.dot(out)) * 0.6 + out * randf_range(2.6, 4.2)
 		e.spins = signf(randf() - 0.5) * 1.5
 		me.neck.speed += Vector3(randf_range(-2, 2), randf_range(-2, 2), 3.0 * e.spins) * arena.hud.movement.value
-		me.shake = maxf(me.shake, 1.6)
+		me.rattle(1.6)
 		arena.play("hull_hit", at, randf_range(0.7, 0.85), 4)
 		arena.play("spine_wall", null, randf_range(0.9, 1.1))
 		arena.spray(at, out * 1.5 + Vector3.UP * (3 + down * 0.4), 1.4)
@@ -1596,7 +1596,7 @@ func scrapes_off() -> void:
 	var at: Vector3 = me.edge.eyes - off * (from_wall(me.edge.eyes) - 0.05) + Vector3.DOWN * 0.7
 	slammed = t + 0.35
 	arena.play("spine_wall")
-	me.shake = maxf(me.shake, 1.6)
+	me.rattle(1.6)
 	me.neck.speed += Vector3(2.0, randf_range(-1, 1), 2.0)
 	for k in 3:
 		arena.spray(at + Vector3.UP * 0.3 * k, off * 0.6 + Vector3.UP * 1.2, 1.0)
@@ -1609,10 +1609,10 @@ func brakes(delta: float, down: float) -> void:
 	if grinding <= 0:
 		me.limbs.hold_on(me.edge.glove, "open")
 		arena.play("dig_glove", null, 0.9, 4)
-		me.shake = maxf(me.shake, 0.8)
+		me.rattle(0.8)
 	grinding = 1.0
 	scraped += delta
-	me.shake = maxf(me.shake, 0.25 + 0.3 * down / FASTEST)
+	me.rattle(0.25 + 0.3 * down / FASTEST)
 	me.neck.speed += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * delta * 14
 	var at := scrape_at()
 	var ahead: Vector3 = (-me.basis.z).slide(off).normalized()
@@ -1700,7 +1700,7 @@ func kicks() -> void:
 		if how != "falls" or not partner or partner.mood != "clings":
 			return
 		arena.play("jaw_heel", null, randf_range(0.9, 1.1))
-		me.shake = maxf(me.shake, 0.8)
+		me.rattle(0.8)
 		arena.spray(partner.e.mouth(), partner.at.normalized(), 0.8)
 		kicks_left -= 1
 		if kicks_left <= 0:
@@ -2048,7 +2048,7 @@ func beside() -> Vector3:
 func grabbed_by() -> void:
 	arena.play("coat_fists")
 	arena.play("face_in_wind", null, partner.e.throat)
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	me.neck.speed += Vector3(1.5, 1.5, -2)
 
 func stop_wind() -> void:
@@ -2108,7 +2108,7 @@ func drops_in(from: Vector3, into: Vector3) -> void:
 	me.velocity = Vector3.DOWN * 9
 	me.edge.yours()
 	me.edge.lands = true
-	me.shake = maxf(me.shake, 0.8)
+	me.rattle(0.8)
 
 # You're on the floor below. into: which way you were flung.
 func arrives_below(from: Vector3, into: Vector3, by_the_ceiling := false, on_purpose := false) -> void:
@@ -2485,7 +2485,7 @@ func sinks(delta: float) -> void:
 		held = {at = goal.at + way * 0.12 + way.cross(Vector3.UP) * -0.56 + Vector3.UP * 0.12, normal = Vector3.UP}
 		me.limbs.hold_on(glove, "open")
 		arena.play("dig_glove", null, 0.74)
-		me.shake = maxf(me.shake, 0.6)
+		me.rattle(0.6)
 	if t > 0.5 and t < SINKS.bottom and Engine.get_physics_frames() % 7 == 0: # spadefuls
 		var from: Vector3 = goal.at + Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 0.9), randf_range(-0.8, 0.8))
 		for big in 2:
@@ -2499,7 +2499,7 @@ func sinks(delta: float) -> void:
 		if before < at and t >= at:
 			arena.play("eyes_full", null, randf_range(0.8, 1.1))
 			me.neck.speed += Vector3(randf_range(-1.5, 0.5), randf_range(-1, 1), randf_range(-1.5, 1.5))
-			me.shake = maxf(me.shake, 0.5)
+			me.rattle(0.5)
 	me.fall.lids = minf(1.0, 1.15 - 0.55 * smoothstep(0.6, SINKS.bottom, t) - 0.5 * absf(sin(t * 7)) * smoothstep(0.7, 1.4, t)) * (1 - smoothstep(SINKS.bottom + 0.2, SINKS.bottom + 0.4, t))
 	if before < SINKS.bottom and t >= SINKS.bottom:
 		drops_hand()

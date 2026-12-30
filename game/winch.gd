@@ -312,7 +312,7 @@ func bursts_open(c: Links.Chain) -> void:
 	sound("chain_out", rng.randf_range(0.6, 0.8), 2, foot)
 	if silent:
 		return
-	arena.player.shake = maxf(arena.player.shake, clampf(1.3 - arena.player.position.distance_to(foot) / 30, 0.3, 1.0))
+	arena.player.rattle(clampf(1.3 - arena.player.position.distance_to(foot) / 30, 0.3, 1.0))
 	arena.only_here(func() -> void:
 		for n in 2:
 			var sparks = arena.burst(foot + Vector3.UP * n * 0.4, Color("ffd070"), 60, 0.06)

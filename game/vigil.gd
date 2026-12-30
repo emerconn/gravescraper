@@ -280,7 +280,7 @@ func pound(delta: float) -> void:
 			if i > 3:
 				arena.play("nail_slip", here, 0.72 + hard * 0.47)
 			coffin.jolt(0.35 + hard)
-			arena.player.shake = maxf(arena.player.shake, hard * 0.35 * clampf(1.5 - far / 10, 0, 1))
+			arena.player.rattle(hard * 0.35 * clampf(1.5 - far / 10, 0, 1))
 			var dust = arena.burst(here, Color("6a4c30"), int(8 + 14 * hard), 0.06)
 			dust.direction = coffin.global_basis.z
 			dust.slowest = 1
@@ -296,7 +296,7 @@ func burst_out() -> void:
 	coffin.burst_open()
 	arena.play("nailstorm", here + Vector3.UP)
 	arena.play("unboxed", here + Vector3.UP, e.throat)
-	arena.player.shake = maxf(arena.player.shake, 0.9)
+	arena.player.rattle(0.9)
 	var upright := Basis(e.pieces[0].node.global_basis.orthonormalized().y.cross(Vector3.UP).normalized(), e.pieces[0].node.global_basis.orthonormalized().y.angle_to(Vector3.UP)) if absf(e.pieces[0].node.global_basis.orthonormalized().y.y) < 0.98 else Basis()
 	var turn := Transform3D(upright, here + out * 0.75 + Vector3.UP * 0.95) * Transform3D(Basis(), -e.parts[0].position)
 	for b: RigidBody3D in e.parts:

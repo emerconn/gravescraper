@@ -451,7 +451,7 @@ func stamps(delta: float) -> void:
 		edge.hit_by(self, HURTS.stamp + arena.wave / 3, edge.COSTS.stamp)
 		if edge.hangs():
 			edge.drop.speed.y -= 1.6
-			me.shake = maxf(me.shake, 1.1)
+			me.rattle(1.1)
 		turn_to("grinds")
 	else: # only stone, and the zombie put all the zombie's weight into the stamp
 		arena.hud.learn.call("boot")
@@ -568,7 +568,7 @@ func heaves(delta: float) -> void:
 		arena.play("brute_grip", on_top(x, 0.1))
 		edge.crumbs(on_top(x, 0.0), 40, edge.off, 3.4)
 		edge.jerks(0.5)
-		me.shake = maxf(me.shake, 1.2)
+		me.rattle(1.2)
 		for w: RefCounted in edge.above.duplicate():
 			if w != self and absf(w.x - x) < 1.0:
 				w.struck(2.0)
@@ -634,7 +634,7 @@ func pounds(delta: float) -> void:
 	lumps.life = 1.4
 	for k in 5:
 		arena.splat(at + edge.along * randf_range(-0.4, 0.4) - edge.off * randf_range(0, 0.35) + Vector3.UP * 0.01, Vector3.UP, randf_range(0.3, 0.6), Color("0b0a09"), 0.03)
-	me.shake = maxf(me.shake, 2.0)
+	me.rattle(2.0)
 	if absf(edge.hand_now() - aims) < FIST.wide and edge.hangs() and not edge.taken and edge.by < 0:
 		arena.play("crush_glove", at, 0.86, 1)
 		arena.spray(at + Vector3.UP * 0.05, edge.off, 0.9)
@@ -699,7 +699,7 @@ func pulled(_delta := 0.0) -> void:
 		edge.swing.speed += edge.off * 0.9
 		if heavy: # the player's whole body swings out of the brute's way
 			edge.swing.speed += edge.along * signf(edge.s - x) * 2.8 + edge.off * 0.6
-		me.shake = maxf(me.shake, 0.6 if not heavy else 1.6)
+		me.rattle(0.6 if not heavy else 1.6)
 	if t - _delta < PULL.sits and t >= PULL.sits:
 		arena.play("rim_quake" if heavy else "rim_tailbone", pivot, 1.0 if stands else 0.87)
 		arena.play("brute_over" if heavy else "past_ear", pivot, e.throat, 0, e)

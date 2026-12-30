@@ -303,7 +303,7 @@ func lands(hard: float) -> void:
 		dust.shrinks = true
 		var sparks = arena.burst(position + Vector3.DOWN * 0.25, Color("ffc060"), int(14 * much), 0.04)
 		sparks.fastest = 6 * much)
-	arena.player.shake = maxf(arena.player.shake, much * 0.9 * clampf(1.2 - position.distance_to(arena.player.position) / 9, 0, 1))
+	arena.player.rattle(much * 0.9 * clampf(1.2 - position.distance_to(arena.player.position) / 9, 0, 1))
 
 # --- What the player does to the warhead ---
 
@@ -394,7 +394,7 @@ func goes_up(where: Vector3) -> void:
 	shine(beacon, 1.0)
 	arena.play("motor_split", position)
 	arena.sounds.passing("warhead_motor", self, position)
-	arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.4 - position.distance_to(arena.player.position) / 16, 0.3, 1))
+	arena.player.rattle(1.2 * clampf(1.4 - position.distance_to(arena.player.position) / 16, 0.3, 1))
 	arena.only_here(func() -> void:
 		var out = arena.burst(global_position, Color("ff8a20"), 60, 0.4)
 		out.shine = 3
@@ -514,7 +514,7 @@ class Plume extends Node3D:
 		add_child(light)
 		arena.play("floor_column" if out == Vector3.ZERO else "street_column", middle)
 		arena.play("plume_bass", null, 0.85 if out == Vector3.ZERO else 1.0, 0 if out == Vector3.ZERO else 3)
-		arena.player.shake = maxf(arena.player.shake, 1.7)
+		arena.player.rattle(1.7)
 		arena.player.body.speed += Vector3(0, 1.4, 0)
 		arena.player.neck.speed += Vector3(1.6, randfn(0, 0.8), randfn(0, 1.2))
 		for g: RigidBody3D in arena.get_tree().get_nodes_in_group("gibs"):

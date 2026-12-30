@@ -375,7 +375,7 @@ func has_your_leg(e: Node3D) -> void:
 	clutch = e
 	e.slipping = {v = Vector3.ZERO, t = 0.0, falls = false, spin = 0.0, beat = 0.0, hp = e.health, missed = true}
 	arena.play("ankle_jolt", e.position, e.throat)
-	arena.player.shake = maxf(arena.player.shake, 0.9)
+	arena.player.rattle(0.9)
 	arena.player.body.speed += Vector3(0, -2.4, 0) + arena.player.basis.inverse() * way * 1.8
 
 # Zombies that held on don't just hang there: the zombies come up the slope to the player, bellies down, in jerks. A zombie that is hit is gone.
@@ -475,7 +475,7 @@ func hang_on(e: Node3D, delta: float) -> void:
 	if int(s.t / PULLS) != int((s.t + delta) / PULLS): # hand over hand, and each time your fist slips a little
 		arena.play("boot_pull", null, 1.13 - s.t * 0.12)
 		arena.play("post_slip", null, 0.81 + s.t * 0.1, -4)
-		me.shake = maxf(me.shake, 0.55)
+		me.rattle(0.55)
 		me.body.speed += Vector3(0, -1.5, 0) + me.basis.inverse() * way * 1.2
 		me.neck.speed += Vector3(-0.6, 0, randf_range(-1, 1))
 	s.t += delta
@@ -604,7 +604,7 @@ func dig_in(e: Node3D, delta: float) -> void:
 	if not e.has_meta("dug"):
 		e.set_meta("dug", true)
 		arena.play("fists", e.position)
-		arena.player.shake = maxf(arena.player.shake, clampf(1.1 - e.position.distance_to(arena.player.position) / 14, 0, 0.8))
+		arena.player.rattle(clampf(1.1 - e.position.distance_to(arena.player.position) / 14, 0, 0.8))
 		for side: float in [-1, 1]:
 			var at: Vector3 = e.position + e.basis * Vector3(side * 0.5, 0.05, -0.7) * e.size
 			var dust = arena.burst(at, Color("7a7264"), 20, 0.09)
@@ -746,7 +746,7 @@ func take(at: Vector3) -> void:
 	skids = 0
 	me.body.speed += me.basis.inverse() * way * 1.5 * hard + Vector3.DOWN * hard
 	me.neck.speed += Vector3(-0.8, 0, 1.4 * signf(way.dot(me.basis.x))) * hard
-	me.shake = maxf(me.shake, 0.5 * hard)
+	me.rattle(0.5 * hard)
 	arena.play("post_grip", null, 1.12 - hard * 0.2, 5 * (hard - 0.75))
 	if hard > 0.6:
 		arena.play("effort")
@@ -756,7 +756,7 @@ func slides_to(at: Vector3) -> void:
 	var me: CharacterBody3D = arena.player
 	var along: Vector3 = ((at - grip) * Vector3(1, 0, 1)).normalized()
 	grip = at
-	me.shake = maxf(me.shake, 1.2)
+	me.rattle(1.2)
 	me.body.speed += me.basis.inverse() * (along * 2.2 + way * 1.4) + Vector3.DOWN * 2.0
 	me.neck.speed += Vector3(-1.6, 0, 2.2 * signf(along.dot(me.basis.x) + 0.01))
 	arena.play("post_slip", at)

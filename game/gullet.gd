@@ -146,7 +146,7 @@ func slides() -> void:
 	me.position = from + Tunnel.bend(down) + Vector3.UP * (level.position.y - down)
 	if waits:
 		return
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	me.neck.speed += Vector3(randfn(0, 0.5), 0, sin(t * 9.0) * 0.7)
 	me.fall.lids = 1.0 - smoothstep(Tunnel.SLIDES * 0.75, Tunnel.SLIDES, t)
 	if Engine.get_physics_frames() % 9 == 0:
@@ -168,7 +168,7 @@ func climbs() -> void:
 	me.neck.speed += Vector3(sin(t * 9.0) * 0.6, 0, cos(t * 4.5) * 0.8)
 	if Engine.get_physics_frames() % 21 == 0:
 		arena.play("glove_grit", null, 0.8, 2)
-		me.shake = maxf(me.shake, 0.4)
+		me.rattle(0.4)
 	if not arena.next or arena.next != worm.climb_of: # the player who leads has sent the next floor away
 		spat(from, "")
 	elif t >= CLIMBS:
@@ -241,7 +241,7 @@ func churns(delta: float) -> void:
 	for k in 3:
 		teeth[k].rotation.z = t * [4.0, -5.5, 7.0][k]
 	light.light_energy = 1.3 + 0.7 * sin(t * 8.0) + 3.0 * cut / needs
-	me.shake = maxf(me.shake, 0.55)
+	me.rattle(0.55)
 	me.neck.speed += Vector3(sin(t * 5.0), 0, cos(t * 4.0)) * 0.5
 	if Engine.get_physics_frames() % 24 == 0:
 		arena.play("squeeze", null, 0.7, 2)

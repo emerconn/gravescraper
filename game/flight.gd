@@ -200,7 +200,7 @@ func kicks(off: Dictionary) -> void:
 # What the kick does to the player, and to what the gun points at.
 func splash(off: Dictionary, much: float) -> void:
 	var to: Vector3 = -me.aim_way()
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	me.body.speed += me.basis.inverse() * to * -2.2
 	me.neck.speed += Vector3(1.8, 0, randf_range(-1.2, 1.2))
 	me.arms.speed += Vector3(0, -1.6, 1.4)
@@ -344,7 +344,7 @@ func thrown(points: Array, on_something: bool, from: Vector3) -> void:
 	if in_the_way() > 1:
 		fast = AMONG
 	me.velocity = way * fast
-	me.shake = maxf(me.shake, 1.1)
+	me.rattle(1.1)
 	me.body.speed += me.basis.inverse() * way * -3.0
 	me.neck.speed += Vector3(2.4, 0, [-1.8, 1.8].pick_random())
 	me.arms.speed += Vector3(0, -1.0, 2.2)
@@ -534,7 +534,7 @@ func drops_dead() -> void:
 	arena.play_for_all("back_sack", me.position)
 	arena.spray(me.position + Vector3.UP * 0.2, Vector3.UP + me.velocity * FLAT * 0.1, 2.0)
 	broken(me.position, Vector3.UP, 0.8)
-	me.shake = maxf(me.shake, 1.4)
+	me.rattle(1.4)
 	me.velocity *= 0.3
 	ends()
 
@@ -554,7 +554,7 @@ func goes_on(speed: Vector3) -> void:
 # The ceiling, with your head.
 func bumps() -> void:
 	me.velocity.y = -1.0
-	me.shake = maxf(me.shake, 0.8)
+	me.rattle(0.8)
 	me.body.speed.y -= 2.0
 	me.neck.speed += Vector3(-2.0, 0, randf_range(-1, 1))
 	arena.play("crown_stop")
@@ -566,7 +566,7 @@ func crash(at: Vector3, normal: Vector3) -> void:
 	if normal.y <= 0.6: # or `lands` does the ring
 		arena.play_for_all("back_stone", at)
 		ring(at, normal, 1.0)
-	me.shake = maxf(me.shake, 1.6)
+	me.rattle(1.6)
 	for e in arena.near(me.position, 2.1):
 		if can_hit(e) and (normal.y <= 0.6 or e.boss or e.kind == "brute"): # the other enemies on the floor get the blow from `lands`
 			blow(e, way, BOOTS.flies)
@@ -624,7 +624,7 @@ func cuts(e: Node3D, stats: Dictionary, to: Vector3) -> void:
 	var side := to.cross(Vector3.UP).normalized() * float([-1, 1].pick_random())
 	me.blows.cut_down(e, stats, Vector3.UP.rotated(to, randf_range(-0.6, 0.6)), (to + side * 0.6).normalized())
 	arena.spray(e.middle(), (to + Vector3.UP * 0.5).normalized(), 2.4)
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	if e.health > 0:
 		e.stagger(to, 9)
 
@@ -634,7 +634,7 @@ func blow(e: Node3D, to: Vector3, hurts: int, bounces := true) -> void:
 	arena.play("heel_row", e.position, randf_range(0.92, 1.14))
 	arena.spray(e.middle(), (to + Vector3.UP * 0.4).normalized(), 1.8)
 	arena.hud.hit_marker(false)
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	me.body.speed += me.basis.inverse() * to * 1.2 + Vector3.DOWN * 0.5
 	if e.giant:
 		e.bash(me.position)
@@ -658,7 +658,7 @@ func blow(e: Node3D, to: Vector3, hurts: int, bounces := true) -> void:
 		return
 	if bounces and how == "flies" or bounces and how == "leaps" and (me.velocity * FLAT).length() > 6:
 		arena.play_for_all("rib_stop", e.position)
-		me.shake = maxf(me.shake, 1.4)
+		me.rattle(1.4)
 		goes_on(-to * 4.2 + Vector3.UP * 4.5)
 
 # --- Down again ---
@@ -723,7 +723,7 @@ func lands() -> void:
 		looks_up = -0.34
 		turn_left = 0.0
 		turned = 0.45
-	me.shake = maxf(me.shake, 1.0 + 0.6 * hard)
+	me.rattle(1.0 + 0.6 * hard)
 	if not room:
 		arena.play_for_all("slab_knee", at, lerpf(1.14, 0.91, hard), 6 * (hard - 1))
 	ring(at + me.basis * Vector3(me.fall.side() * 0.12, 0, -0.75), Vector3.UP, hard) # before the player, where the player sees the ring
@@ -1043,7 +1043,7 @@ func throws() -> void:
 	threw_at = clock
 	gives_up(false)
 	arena.hud.learn.call("threw")
-	me.shake = maxf(me.shake, 0.6)
+	me.rattle(0.6)
 	me.body.speed.z += 1.6
 
 # Where the throw goes: [the place, whether there's something there]. Aimed at a crowd the friend goes through the whole crowd and comes down at the end.

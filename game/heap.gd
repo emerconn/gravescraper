@@ -813,7 +813,7 @@ func shows_rise(before: float) -> void:
 			arena.rest.named = true
 			arena.hud.announce("THE REST OF THE DEAD" + ("\nshoot the heap in two" if arena.hud.learnt("heap") < 3 else ""))
 			arena.hud.learn.call("heap")
-		arena.player.shake = maxf(arena.player.shake, 0.5)
+		arena.player.rattle(0.5)
 	for k in 4:
 		if now(before, 0.15 + k * 0.2):
 			arena.dig(from_hole + Vector3(randfn(0, 0.2), 0.15, randfn(0, 0.2)), 0.8 + k * 0.35)
@@ -821,7 +821,7 @@ func shows_rise(before: float) -> void:
 		arena.dig(from_hole + Vector3.UP * 0.2, 3.2)
 		arena.spray(from_hole + Vector3.UP * 0.5, Vector3.UP, 3.0)
 		arena.play("grave_splits", from_hole)
-		arena.player.shake = maxf(arena.player.shake, 1.0)
+		arena.player.rattle(1.0)
 	if now(before, COMES.up):
 		arena.play("heap_wakes" if skulls else "neck_stumps", from_hole + Vector3.UP * 1.8)
 		var ring = arena.burst(from_hole + Vector3.UP * 0.4, GREEN, 40, 0.05)
@@ -1080,7 +1080,7 @@ func takes_hold() -> void:
 	rear = 0.55
 	cries("sewn_grip", arena.player.position + Vector3.UP, 0.8, 5)
 	arena.player.neck.speed += Vector3(-2, randf_range(-1, 1), randf_range(-2, 2))
-	arena.player.shake = maxf(arena.player.shake, 0.7)
+	arena.player.rattle(0.7)
 
 # The heap's hands are on the player's shoulders and the heads go for the player. The heap turns the player round, so the player sees the heap. Shoot the arms, hit the heap, or
 # tear yourself away with a dodge.
@@ -1120,7 +1120,7 @@ func beaten_off() -> void:
 	links[0].knocks += (links[0].at - arena.player.camera.global_position).normalized() * 4 + Vector3.UP
 	arena.spray(links[0].at + Vector3.UP * 0.3, way * -1 + Vector3.UP * 0.5, 1.2)
 	arena.play("skull_butt", links[0].at, 0.9, 3)
-	arena.player.shake = maxf(arena.player.shake, 0.6)
+	arena.player.rattle(0.6)
 
 func lets_go(threw := false) -> void:
 	if act != "holds":
@@ -1280,7 +1280,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			arena.play("heap_slam", where, 0.7, 4)
 			arena.play("street_quake", where, 1.1, -2)
 			arena.dig(where + Vector3.UP * 0.1, 1.4 * much)
-			me.shake = maxf(me.shake, clampf(1.35 * much - off.length() / 14, 0, 1.1))
+			me.rattle(clampf(1.35 * much - off.length() / 14, 0, 1.1))
 			for k in 10:
 				var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 10 + randf() * 0.4)
 				var dust = arena.burst(where + out * 0.4 + Vector3.UP * 0.12, Color("5a5249").darkened(randf() * 0.4), 9, 0.2)
@@ -1314,7 +1314,7 @@ func deed(what: String, where: Vector3, to: Vector3, much: float) -> void:
 			arena.play("heap_wall", where, 0.9, 5)
 			arena.play("heap_pile", where, 1.0, 3)
 			arena.spray(where + Vector3.UP * 0.5, -to, 2.0)
-			me.shake = maxf(me.shake, clampf(1.1 - off.length() / 12, 0, 0.9))
+			me.rattle(clampf(1.1 - off.length() / 12, 0, 0.9))
 			for l in links:
 				l.knocks += Vector3(randfn(0, 3), randf_range(1, 5), randfn(0, 3))
 			for k in 3:

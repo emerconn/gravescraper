@@ -236,7 +236,7 @@ func cracking(delta: float) -> void:
 	cracked -= delta
 	if cracked <= 0 and t < DROPS:
 		cracked = lerpf(0.55, 0.12, t / DROPS)
-		me.shake = maxf(me.shake, 0.35 + 0.6 * t / DROPS)
+		me.rattle(0.35 + 0.6 * t / DROPS)
 		var at := me.position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(1.5, 8)
 		arena.play(["spall", "masonry", "brace_fist"].pick_random(), at, randf_range(0.6, 0.95))
 		if arena.is_roof(at):
@@ -519,7 +519,7 @@ func falling(delta: float) -> void:
 	if is_instance_valid(wind):
 		wind.pitch_scale = 0.62 + 0.4 * smoothstep(0, 5, t)
 		wind.volume_db = Arena.Sfx.LEVELS.fall_wind - 11 * (1 - smoothstep(0, 4, t)) - 4
-	me.shake = maxf(me.shake, 0.32 + 0.25 * smoothstep(FALLS - 4, FALLS, t))
+	me.rattle(0.32 + 0.25 * smoothstep(FALLS - 4, FALLS, t))
 	if not roof_said and t > FALLS - 4.2:
 		roof_said = true
 		arena.play("horror_back", null, 0.8)
@@ -772,7 +772,7 @@ func hit() -> bool:
 	me.blow = 0.0
 	me.limbs.kicked = 0.0
 	me.limbs.only_boot = true
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	arena.play("boot_face", all[0].e.position)
 	all[0].kicked()
 	return true

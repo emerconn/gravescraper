@@ -126,7 +126,7 @@ func _physics_process(delta: float) -> void:
 		arena.only_here(arena.burst.bind(global_transform * BED, COLOR, 60, 0.048))
 		arena.hush(motor)
 		arena.play("flare", global_position + BED)
-		arena.player.shake = maxf(arena.player.shake, 0.9 * closeness())
+		arena.player.rattle(0.9 * closeness())
 	if at >= TIME:
 		offering = true
 		for s in steam:
@@ -145,7 +145,7 @@ func strike(above: bool) -> void:
 		p.spread = 60
 		p.fastest = 5
 	arena.play("die_stamp" if above else "hammer", spot, randf_range(0.92, 1.08))
-	arena.player.shake = maxf(arena.player.shake, 0.5 * closeness())
+	arena.player.rattle(0.5 * closeness())
 	held.rotation += Vector3(randfn(0, 0.12), randfn(0, 0.05), randfn(0, 0.07))
 
 # How far out a hammer is at a moment, 1 when the hammer hits: the hammer draws back slowly and comes down fast.

@@ -66,7 +66,7 @@ func step(delta: float) -> void:
 	grip = arm() if by < 0 or by > 1 else grip.interpolate_with(arm(), 1 - exp(-delta * 14))
 	var u := clampf(t / BURSTS, 0, 1)
 	m.ram_push.at += Vector3(randfn(0, 0.003), randfn(0, 0.003), 0) * u
-	m.me.shake = maxf(m.me.shake, 0.22 * u)
+	m.me.rattle(0.22 * u)
 	if by >= 0:
 		wrestles()
 	elif foe.parts and foe.pieces.size() > 10:
@@ -155,7 +155,7 @@ func closes() -> void:
 		arena().play(["vise_cry", "vise_choke", "vise_wet"][n], foe.mouth(), foe.throat)
 	else:
 		arena().play(["vise_fury", "vise_pain", "vise_panic"][n], foe.mouth(), foe.throat * 1.52)
-	m.me.shake = maxf(m.me.shake, 0.5 + 0.12 * n)
+	m.me.rattle(0.5 + 0.12 * n)
 	m.cab.speed += Vector3(randfn(0, 0.3), -0.3, 0.7 + 0.2 * n)
 	m.cab_turn.speed += Vector3(0.6, 0, randf_range(-1, 1))
 	m.lag.speed.x -= 0.8
@@ -174,7 +174,7 @@ func wrestles() -> void:
 	if t > 0.3 and randf() < 0.06:
 		m.cab.speed += Vector3(randfn(0, 0.8), randfn(0, 0.5), randfn(0, 0.6))
 		m.lag.speed += Vector3(randfn(0, 1), randfn(0, 1), 0)
-		m.me.shake = maxf(m.me.shake, 0.4)
+		m.me.rattle(0.4)
 
 # --- The end of the squeeze ---
 

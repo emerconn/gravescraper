@@ -309,7 +309,7 @@ func step(delta: float) -> void:
 		if now.call(SINKS): # you're not up yet
 			planted = null
 			daze = 1.0
-			me.shake = maxf(me.shake, 0.8)
+			me.rattle(0.8)
 			me.body.speed += Vector3(side() * 0.8, -1.2, 0)
 			me.arms.speed.y += 0.6
 			arena.play("collapse")
@@ -341,7 +341,7 @@ func step(delta: float) -> void:
 			arena.play("knees_up", null, pace)
 	elif how == "knocked":
 		if now.call(BACK.knocked):
-			me.shake = maxf(me.shake, 1.1)
+			me.rattle(1.1)
 			me.arms.speed += Vector3(0.5 * right, 1.2, 0.3)
 			me.wrist.speed += Vector3(2, -1.2, -2.4)
 			arena.play("floored", null)
@@ -354,7 +354,7 @@ func step(delta: float) -> void:
 			planted = null
 	elif how == "stagger" and now.call(0.34):
 		me.body.speed.y -= 1.0
-		me.shake = maxf(me.shake, 0.6)
+		me.rattle(0.6)
 		arena.play("knee")
 	if how != "lands": # a landing is no hiding place
 		me.safe = maxf(me.safe, CARE if t < TIMES[how].over else 0.0)
@@ -368,7 +368,7 @@ func step(delta: float) -> void:
 
 # The tower isn't done with the wave either: the roof jerks, everything on the roof hops, and the player slides a little.
 func aftershock() -> void:
-	me.shake = maxf(me.shake, 1.0)
+	me.rattle(1.0)
 	me.body.speed += Vector3(randf_range(-0.8, 0.8), 0.7, randf_range(-0.5, 0.5))
 	me.neck.speed += Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.2, 1.2))
 	if room(0.5) > 0.4:
@@ -402,7 +402,7 @@ func rain(blind: bool) -> void:
 		var look: Material = Arena.matte([Color("4c4a46"), Color("5e5648"), Color("3a3633")].pick_random()) if k == 0 or randf() < 0.4 else Arena.glow(Color("ff7a28"), 2.0)
 		lump = arena.gib_body(Arena.mesh_box(size, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), under.position + Vector3(k * 0.4, 9 + k * 2, 0)), AABB(-size / 2, size), Vector3(randfn(0, 0.6), -13, randfn(0, 0.6)), look)
 	lump.create_tween().tween_callback(func() -> void: # the tween goes with the lump, if the game starts again meanwhile
-		me.shake = maxf(me.shake, 0.75)
+		me.rattle(0.75)
 		me.body.speed.y += 0.5
 		arena.play(["slab", "duct", "rebar"].pick_random(), under.position, randf_range(0.71, 1.09))
 		var dust = arena.burst(under.position + Vector3.UP * 0.1, Color("6a5a48"), 26, 0.09)
@@ -428,7 +428,7 @@ func spit() -> void:
 func land() -> void:
 	daze = 1.0
 	arena.faint = 0.8
-	me.shake = maxf(me.shake, 1.5)
+	me.rattle(1.5)
 	me.arms.speed += Vector3(0.6 * right, 1.4, 0.3)
 	me.wrist.speed += Vector3(2.5, -1.5, -3)
 	arena.play("out_cold" if me.down else "backfall")

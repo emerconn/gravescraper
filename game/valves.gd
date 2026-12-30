@@ -220,7 +220,7 @@ func step(delta: float) -> void:
 		rig.derrick.push(angry)
 	rig.speed = 1.0 + many * 2.2 + 3.0 * flees
 	if many:
-		arena.player.shake = maxf(arena.player.shake, 0.05 * many + 0.45 * flees)
+		arena.player.rattle(0.05 * many + 0.45 * flees)
 		groans -= delta
 		if groans <= 0:
 			groans = randf_range(5, 9) / many
@@ -256,7 +256,7 @@ func shuts(i: int, long_since := false) -> void:
 	arena.play("brake_seats", here, 0.8, 5)
 	arena.play("blowoff", here, 0.8, 4)
 	arena.only_here(leaks.bind(here, 2.5))
-	arena.player.shake = maxf(arena.player.shake, 0.9)
+	arena.player.rattle(0.9)
 	if shut() < MANY:
 		arena.hud.announce("%d OF 3 SHUT" % shut())
 	else:

@@ -118,7 +118,7 @@ func dives(delta: float) -> void:
 		turn_to("clings")
 		bites = 0.7
 		arena.play("coat_fists" if place_ == "coat" else "ankle_jolt")
-		me.shake = maxf(me.shake, 0.9)
+		me.rattle(0.9)
 		me.neck.speed += Vector3(1.2, randf_range(-1, 1), randf_range(-1.6, 1.6))
 		fall.taken(self)
 	elif t > 9.0: # and never for ever after the same place

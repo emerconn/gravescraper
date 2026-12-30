@@ -282,7 +282,7 @@ func wrench() -> void:
 		arena.play("skull_lever")
 		me.body.speed += Vector3(0.1, 0.3, 1.2)
 		me.neck.speed += Vector3(-0.6, 0.6, 0.5)
-		me.shake = maxf(me.shake, 0.4)
+		me.rattle(0.4)
 		e.trunk.speed += Vector3(-6, 3, -4)
 		arena.spray(head_top(e), (Vector3.UP + me.basis.z * 0.4).normalized(), 1.3)
 	if t < PULL.out:
@@ -327,7 +327,7 @@ func comes_out(e: Node3D) -> void:
 	arena.play("skull_splits")
 	me.body.speed += Vector3(0, 0.6, 1.8)
 	me.neck.speed += Vector3(1.4, -0.4, -0.6)
-	me.shake = maxf(me.shake, 0.8)
+	me.rattle(0.8)
 	arena.spray(head_top(e), (Vector3.UP * 1.2 + me.basis.z * 0.5).normalized(), 3.0)
 	arena.stains.bleed(e.pieces[0].mesh, Vector3(0, 0.24, 0), Vector3.UP, 2.5)
 	e.sliced = true
@@ -387,7 +387,7 @@ func strike() -> void:
 			continue
 		if not hit:
 			arena.play("axe_bite", null, 1.14 - bites * 0.029)
-			me.shake = maxf(me.shake, 0.5)
+			me.rattle(0.5)
 		if not hit:
 			arena.hud.learn.call("cuts")
 		hit = true
@@ -449,7 +449,7 @@ func chop(way: Vector3, nobody: bool) -> bool:
 	if stone and nobody and not done:
 		rings(stone)
 	if done:
-		me.shake = maxf(me.shake, 0.5)
+		me.rattle(0.5)
 		me.kick.speed += Vector3(-0.8, 0, 0.8)
 	return not done.is_empty() or not stone.is_empty() and nobody
 
@@ -469,7 +469,7 @@ func rings(hit: Dictionary) -> void:
 	dust.life = 0.8
 	dust.shrinks = true
 	arena.mark(hit.position + hit.normal * 0.01, hit.normal, 0.5, Arena.SOOT)
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	me.body.speed += Vector3(0, 0, 1.6)
 	me.wrist.speed += Vector3(2.5, 2.0, 1.5)
 	lag.speed += Vector3(9, 5, 7)

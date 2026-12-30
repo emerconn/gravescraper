@@ -175,7 +175,7 @@ func start(from: Node3D = null) -> void:
 	arena.next = null
 	arena.hud.announce("RUN\nWhere light comes up, jump in", true)
 	arena.play("crown_break", arena.player.position + Vector3.UP * 12 + way_down * 7)
-	arena.player.shake = maxf(arena.player.shake, 1.4)
+	arena.player.rattle(1.4)
 	ruins.new_floor(arena.level.position.y)
 	fell = arena.player.position.y
 	if arena.player.position.y > arena.level.position.y + 4: # the player was up there already, when a friend rang the bell: that floor gives way first
@@ -757,7 +757,7 @@ func open_up(n: int) -> void:
 			for k in 5:
 				ruins.cloud(middle + Vector3(randfn(0, 1.0), randf_range(-1.6, -0.6), randfn(0, 1.0)), Vector3(randfn(0, 1.0), 0, randfn(0, 1.0)), randf_range(1.0, 1.9), ruins.clock + randf() * 0.4)
 			ruins.ring(middle, 26, 4.5)
-			arena.player.shake = maxf(arena.player.shake, 1.2)
+			arena.player.rattle(1.2)
 			await get_tree().create_timer(0.5, false).timeout
 			if not is_instance_valid(root) or arena.level != root:
 				return
@@ -1011,7 +1011,7 @@ func land() -> void:
 	if far < 3.5 or slope or me.suit or me.flight.how != "" or me.fall.how == "lands":
 		return
 	me.fall.lands(clampf((far - 4) / 6, 0, 1), me.velocity) # on one knee and a fist, and the landing costs the player time
-	me.shake = maxf(me.shake, 1.1)
+	me.rattle(1.1)
 	arena.play("body_fall", me.position, clampf(1.18 - far * 0.04, 0.7, 1.0))
 	if not me.god:
 		me.health = maxi(me.health - DROP_HURTS, mini(me.health, 1))
@@ -1042,7 +1042,7 @@ func slide(delta: float) -> void:
 			me.velocity = Vector3(was.way.x, 0, was.way.y) * minf(fast, 9.0)
 			me.body.speed.y -= 2.5
 			me.arms.speed.y -= 1.5
-			me.shake = maxf(me.shake, 0.6)
+			me.rattle(0.6)
 			arena.play("boot_brake")
 			fell = me.position.y
 		return
@@ -1092,7 +1092,7 @@ func drown(delta: float) -> void:
 	hits -= delta
 	if hits <= 0:
 		hits = randf_range(0.5, 0.75)
-		me.shake = maxf(me.shake, 1.3)
+		me.rattle(1.3)
 		me.velocity *= 0.4
 		me.neck.speed += Vector3(-2.5, 0, randf_range(-3, 3))
 		me.body.speed.y -= 3
@@ -1195,7 +1195,7 @@ func threaten(delta: float) -> void:
 			ruins.ring(l.at, 30, 4.0)
 			ruins.cloud(l.at + Vector3.DOWN * 0.3, Vector3.ZERO, 1.7)
 			var far: float = (me.position - l.at).length()
-			me.shake = maxf(me.shake, clampf(1.1 - far / 14, 0, 0.9))
+			me.rattle(clampf(1.1 - far / 14, 0, 0.9))
 			if far < 1.35:
 				me.hurt(14, l.at + Vector3.UP * 2)
 				me.velocity *= 0.2
@@ -1343,7 +1343,7 @@ func _process(delta: float) -> void:
 	env.volumetric_fog_emission = env.volumetric_fog_emission.lerp(Color("4a4238"), 0.35 + 0.35 * near).lerp(Color("2a241e"), deep)
 	env.ambient_light_energy += 0.42
 	env.ambient_light_color = env.ambient_light_color.lerp(Color("d8b894"), 0.6)
-	arena.player.shake = maxf(arena.player.shake, 0.12 + 0.42 * near * near + deep * 0.8)
+	arena.player.rattle(0.12 + 0.42 * near * near + deep * 0.8)
 	var lean := LEANS * clampf(front / maxf(top, 1), 0, 1) if t > HEAD_START else 0.0
 	arena.lean.to(way_down, lean)
 	if not is_instance_valid(roar) or not roar.is_inside_tree():

@@ -156,7 +156,7 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 	var off: float = at.distance_to(arena.player.position)
 	if off < reach + 6:
 		arena.city.bolt.glow(0.9, at)
-		arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.4 - off / 12, 0.3, 1))
+		arena.player.rattle(1.2 * clampf(1.4 - off / 12, 0.3, 1))
 
 # Lightning has struck the floor there: every enemy in the mark is held, and the current goes no further.
 func strikes_down(at: Vector3, reach: float, lasts: float, burns: float) -> void:

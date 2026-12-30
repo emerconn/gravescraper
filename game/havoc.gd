@@ -162,7 +162,7 @@ func slides(hazard: Dictionary, delta: float) -> void:
 			run.ruins.grit(hazard.at + Vector3(randfn(0, 0.8), 0.1, randfn(0, 0.8)), hazard.way * randf() * 2, 0.12)
 		return
 	if hazard.fast == 0:
-		arena.player.shake = maxf(arena.player.shake, 0.4)
+		arena.player.rattle(0.4)
 	hazard.fast = minf(hazard.fast + PULLS * delta, TOP)
 	if hazard.has("sinks"): # out in the air
 		hazard.sinks += 18 * delta
@@ -209,7 +209,7 @@ func through_wall(at: Vector3, way: Vector3) -> void:
 	arena.play("through_stone", at, 0.86)
 	run.ruins.ring(at, 30, 4.0)
 	run.ruins.cloud(at + Vector3.UP * 0.3, way * 2, 2.0)
-	arena.player.shake = maxf(arena.player.shake, clampf(1.2 - arena.player.position.distance_to(at) / 16, 0, 1))
+	arena.player.rattle(clampf(1.2 - arena.player.position.distance_to(at) / 16, 0, 1))
 
 func breaks(hazard: Dictionary) -> void:
 	var node: Node3D = hazard.node
@@ -220,7 +220,7 @@ func breaks(hazard: Dictionary) -> void:
 	arena.breaks.crumble(hazard.boxes, at - Vector3.UP * ground, -hazard.way * 0.4, ground)
 	arena.play("crate_burst", at)
 	run.ruins.ring(at, 36, 4.5)
-	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - arena.player.position.distance_to(at) / 14, 0, 0.9))
+	arena.player.rattle(clampf(1.1 - arena.player.position.distance_to(at) / 14, 0, 0.9))
 	hazard.over = true
 
 # Anybody in the way of the danger.
@@ -246,7 +246,7 @@ func meets(hazard: Dictionary, hurts: int) -> void:
 
 func throws(me: Node3D, way: Vector3, hurts: int, at: Vector3) -> void:
 	arena.play("crate_blow", me.position)
-	me.shake = maxf(me.shake, 1.5)
+	me.rattle(1.5)
 	me.hurt(hurts, at)
 	run.floors_you(way)
 	me.velocity += way * 5
@@ -315,7 +315,7 @@ func falls(hazard: Dictionary, delta: float) -> void:
 		run.ruins.cloud(middle + hazard.side * (k - 2) * 1.3 + hazard.out * 1.6, hazard.out * randf_range(1, 3), randf_range(0.9, 1.6))
 	arena.play("wall_flat", middle)
 	var me = arena.player
-	me.shake = maxf(me.shake, clampf(1.7 - me.position.distance_to(middle) / 9, 0, 1.5))
+	me.rattle(clampf(1.7 - me.position.distance_to(middle) / 9, 0, 1.5))
 	var off: Vector3 = me.position - node.position
 	if absf(off.dot(hazard.side)) < 3.2 and off.dot(hazard.out) > 0 and off.dot(hazard.out) < 4.2 and off.y < 2 and off.y > -1 and not me.edge.how:
 		throws(me, hazard.out, 30, node.position)

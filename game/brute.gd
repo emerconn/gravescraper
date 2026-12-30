@@ -201,13 +201,13 @@ func bump(was: Vector3) -> void:
 		if headlong and reeling > 0:
 			push = was * 0.85
 		trunk.speed += Vector3(-5, 0, randf_range(-3, 3))
-		arena.player.shake = maxf(arena.player.shake, 1.1 * clampf(1.3 - position.distance_to(arena.player.position) / 10, 0, 1))
+		arena.player.rattle(1.1 * clampf(1.3 - position.distance_to(arena.player.position) / 10, 0, 1))
 		return
 	going = going.slide(out)
 	if hard < (1.5 if wild > 0.5 else 2.4):
 		return
 	var at := position - out * 0.5 * size
-	arena.player.shake = maxf(arena.player.shake, 1.2 * clampf(1.3 - position.distance_to(arena.player.position) / 10, 0, 1))
+	arena.player.rattle(1.2 * clampf(1.3 - position.distance_to(arena.player.position) / 10, 0, 1))
 	trunk.speed += Vector3(-6, 0, randf_range(-4, 4))
 	for arm in swings:
 		arm.speed.x += 7
@@ -263,7 +263,7 @@ func carry_off() -> void:
 	if into < CRASH or me.dodged < me.DODGE.safe:
 		return
 	me.velocity += to.normalized() * into * 1.6 + Vector3.UP * 2.2
-	me.shake = maxf(me.shake, 1.2)
+	me.rattle(1.2)
 	trunk.speed.x -= 4
 	arena.play("ram")
 
@@ -470,7 +470,7 @@ func slam(dist: float) -> void:
 	puff(ahead, 1.8)
 	if blow == 2:
 		arena.dig(ahead, 0.7)
-	me.shake = maxf(me.shake, 1.1 * clampf(1.3 - dist / 7, 0, 1))
+	me.rattle(1.1 * clampf(1.3 - dist / 7, 0, 1))
 	rattle(ahead, 3.5, 1.6)
 	if dist > MELEE_RANGE * size * 1.2 or absf(me.position.y - position.y) > 2 or (position - me.position).normalized().dot(basis.z) < (0.2 if boss else AHEAD) \
 			or me.dodged < me.DODGE.safe: # stepped aside
@@ -696,7 +696,7 @@ func foot_down(n: int) -> void:
 		return
 	if n % 2 == 0 or n < 2 and wild < 0.5: # on the knuckles two limbs come down almost at once
 		arena.play("knuckle" if n > 1 else "tread" if boss else "stomp", spots[n], 0.94 if boss else 1.0, minf(hard - 1, 0) * 8)
-	arena.player.shake = maxf(arena.player.shake, 0.72 * hard * clampf(1.15 - far / 12, 0, 1) * (1.0 if not rider else 0.45))
+	arena.player.rattle(0.72 * hard * clampf(1.15 - far / 12, 0, 1) * (1.0 if not rider else 0.45))
 	puff(spots[n], hard)
 	rattle(spots[n], 2.4, hard)
 
@@ -724,7 +724,7 @@ func puff(at: Vector3, much: float) -> void:
 func drops(at: Vector3) -> void:
 	puff(at, 2.5)
 	rattle(at, 4, 1.5)
-	arena.player.shake = maxf(arena.player.shake, 1.0 * clampf(1.2 - at.distance_to(arena.player.position) / 12, 0, 1))
+	arena.player.rattle(1.0 * clampf(1.2 - at.distance_to(arena.player.position) / 12, 0, 1))
 
 # Whatever lies about jumps.
 func rattle(at: Vector3, reach_of: float, hard: float) -> void:
@@ -916,5 +916,5 @@ func falls(delta: float) -> void:
 	remove_from_group("bodies")
 	if position.y < arena.city.STREET + 6 or parts[0].linear_velocity.length() < 0.5:
 		arena.play("street_quake")
-		arena.player.shake = maxf(arena.player.shake, 0.5)
+		arena.player.rattle(0.5)
 		queue_free()

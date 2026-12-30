@@ -719,7 +719,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			grit.spread = 22
 			grit.fastest = 8
 			grit.life = 0.8
-			arena.player.shake = maxf(arena.player.shake, 0.5)
+			arena.player.rattle(0.5)
 		"rings":
 			arena.play("headstone", at, 0.93)
 			if belled:

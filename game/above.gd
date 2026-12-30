@@ -228,7 +228,7 @@ func walk_about() -> void:
 		arena.play("slab_heel", at + Vector3.DOWN * 0.4, randf_range(0.86, 0.95) + 0.12 * (stepped[k] % 2), 4)
 		if stepped[k] % 3 == 0:
 			arena.play("slab_dust", at + Vector3.DOWN, randf_range(0.85, 1.05), -1)
-		arena.player.shake = maxf(arena.player.shake, 0.16 * clampf(1.4 - at.distance_to(arena.player.position) / 14, 0, 1))
+		arena.player.rattle(0.16 * clampf(1.4 - at.distance_to(arena.player.position) / 14, 0, 1))
 
 func fall_of(at: Vector3, much: float) -> void:
 	var low: float = arena.floor_y(arena.wave) + (Arena.WALL_H - 0.05 if arena.shell and arena.shell.is_covered(at) else Arena.FLOOR_H - Arena.SLAB_H - 0.05)

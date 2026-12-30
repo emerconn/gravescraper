@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 	if not look.visible:
 		look.show()
 		arena.play_for_all("pillar_down", position)
-		arena.player.shake = maxf(arena.player.shake, 1.2)
+		arena.player.rattle(1.2)
 		arena.explode(position + Vector3.UP * 0.5, 4.0)
 	if t > COMES + LASTS + GOES or arena.is_cleared() and t > COMES + 1:
 		queue_free()
@@ -126,7 +126,7 @@ func burn() -> void:
 	arena.smash(arena.cell_of(position), velocity.normalized() + Vector3.UP * 0.5)
 	var me = arena.player
 	var far: float = (me.position - position).length()
-	me.shake = maxf(me.shake, clampf(0.75 - far / 18, 0, 0.6))
+	me.rattle(clampf(0.75 - far / 18, 0, 0.6))
 	if far < WIDE and not me.suit and me.safe <= 0:
 		me.hurt(14, position)
 

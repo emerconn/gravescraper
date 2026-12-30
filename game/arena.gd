@@ -1132,7 +1132,7 @@ func choose_way(way: Dictionary, told := false) -> void:
 		player.position = by_stairs(0, 1.5) + Vector3.UP * (floor_y(wave) + 0.05)
 		player.velocity = Vector3.ZERO
 	play("settle", player.position + Vector3.UP * FLOOR_H, 0.94)
-	player.shake = maxf(player.shake, 0.7)
+	player.rattle(0.7)
 	mason.due = Mason.AHEAD # in case you change your mind again
 	hud.announce("%s\n%s" % [Floors.NAMES[way.plan], Floors.TWISTS[way.twist].name] if way else Floors.NAMES.get(Floors.plan_of(tower_seed, wave + 1), "THE USUAL"))
 

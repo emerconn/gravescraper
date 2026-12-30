@@ -134,7 +134,7 @@ func through() -> void:
 	me.arena.shell.break_pane(edge.pane, edge.out)
 	me.body.speed += Vector3(0, -0.4, -1.4)
 	me.arms.speed += Vector3(-0.8, 0.2, -1.6)
-	me.shake = maxf(me.shake, 0.4)
+	me.rattle(0.4)
 
 # Something hit you, or took hold of you.
 func let_go() -> void:
@@ -152,7 +152,7 @@ func thrown_in() -> void:
 	me.neck.speed += Vector3(4.5, randf_range(-1, 1), randf_range(-2, 2))
 	me.body.speed += Vector3(0, 0.6, 1.6)
 	me.arms.speed += Vector3(randf_range(-0.6, 0.6), 1.2, 1.8)
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 
 # A pipe runs around the outside just below the edge. The player only ever sees the pipe from out there, so the pipe is only there then.
 func show_pipe() -> void:

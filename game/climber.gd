@@ -739,7 +739,7 @@ func grab_you(before: float) -> void:
 	me.dragged = ((palm + Vector3.DOWN * 0.9 - me.position) * 9).limit_length(16)
 	if me.dragged.length() < 0.05:
 		me.dragged = Vector3.UP * 0.05
-	me.shake = maxf(me.shake, 0.3 + 0.4 * to_jaw)
+	me.rattle(0.3 + 0.4 * to_jaw)
 	if health < had - max_health * GRAB.free or me.down or arena.over or me.leech or me.suit:
 		let_go()
 		does("howls", head_at, -out(), 0.4)
@@ -1025,7 +1025,7 @@ var fell_in := 0 # the phase the climber was in when the climber began to fall
 
 func lands_down_there() -> void:
 	arena.play("street", null, 0.85)
-	arena.player.shake = maxf(arena.player.shake, 0.9)
+	arena.player.rattle(0.9)
 	for k in 6: # the player can see the dust from up there
 		var dust = arena.burst(trunk_at + Vector3(randfn(0, 6), 2, randfn(0, 6)), Color("6a5a48"), 40, 2.4)
 		dust.direction = Vector3.UP

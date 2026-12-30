@@ -203,7 +203,7 @@ func runs_into(e: Node3D, out: Vector3, into: float) -> Variant:
 	if me.dodging <= 0:
 		me.stamina = maxf(me.stamina - (BREATH.floors if falls else BREATH.stagger), 0)
 	var hard := 1.0 if falls else 0.65
-	me.shake = maxf(me.shake, 0.6 * hard)
+	me.rattle(0.6 * hard)
 	me.body.speed += (by * 1.7 + Vector3.DOWN * 0.7) * hard
 	me.neck.speed += Vector3(-by.z * 1.5, 0, (me.basis.inverse() * side).x * 1.3) * hard
 	me.arms.speed += (by * 1.6 + Vector3.UP * 0.5) * hard

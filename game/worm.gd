@@ -232,7 +232,7 @@ func leads_up() -> void:
 		Wreck.dust(arena, climb + Vector3.UP * (ground() + 4.0), 2.4)
 		Wreck.dust(arena, climb + Vector3.UP * (ground() + 0.5), 2.0))
 	sounds("floor_rips", climb, 0.7, 6)
-	arena.player.shake = maxf(arena.player.shake, 0.9)
+	arena.player.rattle(0.9)
 
 func looks_anew() -> void:
 	Arena.rid(column)
@@ -516,7 +516,7 @@ func signs() -> void:
 				sounds("fissure", at, 0.8, 3)
 		step += 1.3
 	var far: float = (arena.player.position - from - Vector3.UP * ground()).length()
-	arena.player.shake = maxf(arena.player.shake, (0.25 + 0.5 * t / SIGNS) * clampf(1.5 - far / 26, 0.35, 1.0))
+	arena.player.rattle((0.25 + 0.5 * t / SIGNS) * clampf(1.5 - far / 26, 0.35, 1.0))
 
 # The first moment over the floor.
 func breaks_out() -> void:
@@ -532,7 +532,7 @@ func breaks_out() -> void:
 		arena.dig(at, 4.0))
 	sounds("floor_rips" if not outside else "wall_peel", from, 0.75, 8)
 	sounds("heap_rush", from, 0.62, 8)
-	arena.player.shake = maxf(arena.player.shake, 2.0 * clampf(1.6 - arena.player.position.distance_to(at) / 20, 0.4, 1.0))
+	arena.player.rattle(2.0 * clampf(1.6 - arena.player.position.distance_to(at) / 20, 0.4, 1.0))
 # What shots meet goes along with the body.
 func carries_hides() -> void:
 	for i in hides.size():
@@ -651,7 +651,7 @@ func meets_player() -> void:
 			return
 		me.move_and_collide(out * minf(2.15 - near, 0.3)) # never into a wall
 		me.velocity += out * 5.0 - body.parts[i].basis.z * 2.5
-		me.shake = maxf(me.shake, 1.2)
+		me.rattle(1.2)
 		if me.safe <= 0:
 			me.hurt(18, at)
 			me.safe = maxf(me.safe, 0.7)
@@ -667,7 +667,7 @@ func holds_worm(delta: float) -> bool:
 		return false
 	gripped -= delta
 	me.velocity = -here.basis.z * FLAT * 1.5
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	if Engine.get_physics_frames() % 20 == 0:
 		me.suit.hit(10, here.origin)
 		sounds("grind_bone", here.origin, 0.8, 5)
@@ -771,7 +771,7 @@ func dies(delta: float) -> void:
 	var middle: Vector3 = body.parts[body.splits].origin
 	if t < 1.1:
 		body.place(way, s + 1.5 * sin(t * 1.4), clock * 1.6, minf(t * 1.4, 1.0))
-		arena.player.shake = maxf(arena.player.shake, 0.8)
+		arena.player.rattle(0.8)
 		return
 	if was < 1.1:
 		parted = clock

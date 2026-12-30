@@ -459,7 +459,7 @@ func _process(delta: float) -> void:
 func bump(out: Vector3) -> void:
 	var by := basis.inverse() * out
 	dodging = 0
-	shake = maxf(shake, 0.6)
+	rattle(0.6)
 	body.speed += by * 2.4 + Vector3.DOWN * 0.8
 	neck.speed += Vector3(-by.z * 1.6, 0, by.x * 1.4)
 	arms.speed += by * 1.8 + Vector3.UP * 0.6
@@ -564,7 +564,7 @@ func lunge(delta: float) -> Vector3:
 				e.hurt(30)
 				e.launch(dodge_way + basis.x * randf_range(-0.4, 0.4), 10)
 				arena.play("collision", e.position, 1.1)
-				shake = maxf(shake, 0.6)
+				rattle(0.6)
 	for e in arena.near(position + Vector3.UP * 1.2, 1.4): # the player's shoulder in the knees of an enemy up on the parapet
 		if e.upset is Arena.Enemy.Brink and e.get_instance_id() not in jarred and e.upset.mood != "lands":
 			jarred.append(e.get_instance_id())
@@ -582,7 +582,7 @@ func lunge(delta: float) -> Vector3:
 		neck.speed += Vector3(-1.5 + way.z * 0.6, 0, way.x * 2.4)
 		arms.speed += Vector3(way.x * 1.2, -1.7, way.z * 0.7)
 		wrist.speed += Vector3(-2.6, -way.x * 2.6, -way.x * 3.6)
-		shake = maxf(shake, 0.4)
+		rattle(0.4)
 		arena.play("brake", null, 1.0 - heft * 0.1)
 		scuff(dodge_way, 16)
 	elif dodging <= 0: # the other foot catches up
@@ -1063,7 +1063,7 @@ func wade() -> void:
 				e.hurt(40)
 				e.launch(-basis.z, 15)
 				stamina -= 0.08
-				shake = maxf(shake, 0.6)
+				rattle(0.6)
 				shots.land("hit", 200)
 	arena.carriers.wade(flat)
 	var loose: Array = [] + get_tree().get_nodes_in_group("gibs")
@@ -1096,7 +1096,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	arena.Epitaph.hurts(arena, from)
 	var side := to_local(from)
 	arena.hud.hurt_flash(atan2(side.x, -side.z))
-	shake = maxf(shake, 0.75 + damage * 0.015)
+	rattle(0.75 + damage * 0.015)
 	# The hit throws the player the way the hit was going: the head and the feet, and the gun even more.
 	var away := -Vector3(side.x, 0, side.z).normalized() * clampf(damage / 22.0, 0.7, 1.4)
 	velocity += basis * away * 1.8
@@ -1155,3 +1155,6 @@ func get_up(with: int) -> void:
 	health = mini(with, max_health)
 	safe = maxf(safe, 2)
 
+# The view shakes at least this much. A bigger shake goes on.
+func rattle(much: float) -> void:
+	shake = maxf(shake, much)

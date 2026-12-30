@@ -1216,7 +1216,7 @@ func burrows(delta: float) -> void:
 		arena.only_here(arena.mark.bind(at + Vector3.UP * 0.02, Vector3.UP, randf_range(0.8, 1.5), Color("2f2015", 0.5)))
 		if is_instance_valid(earth):
 			arena.sounds.engine(earth, "under_tiles", 0.75 + 0.48 * k, k * 4, at)
-		arena.player.shake = maxf(arena.player.shake, 0.25 + 0.35 * k)
+		arena.player.rattle(0.25 + 0.35 * k)
 	if digs < DIGS:
 		return
 	if is_instance_valid(earth):
@@ -1485,7 +1485,7 @@ func stamp() -> void:
 	shaken = 1.0
 	arena.dig(hole + Vector3.UP * 0.2, 1.3)
 	sounds("heel_pulp", hole, 1.14 - 0.05 * mini(pulped, DEEP))
-	arena.player.shake = maxf(arena.player.shake, 0.5)
+	arena.player.rattle(0.5)
 	lose_some(1)
 
 # So many of the parts in the grave are done for.
@@ -1536,7 +1536,7 @@ func cave_in(what: int) -> void:
 	for k in 3:
 		arena.dig(hole + Vector3(randfn(0, 0.3), 0.1, randfn(0, 0.4)), 2.2)
 	sounds("soil_caves", hole)
-	arena.player.shake = maxf(arena.player.shake, clampf(1.1 - hole.distance_to(arena.player.position) / 12, 0, 0.9))
+	arena.player.rattle(clampf(1.1 - hole.distance_to(arena.player.position) / 12, 0, 0.9))
 	arena.hud.announce("THE DEAD STAY DOWN")
 	get_tree().create_timer(0.35, false).timeout.connect(bring_up.bind(what)) # that was enough for one frame
 

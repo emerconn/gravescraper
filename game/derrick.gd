@@ -450,7 +450,7 @@ func is_over(cold := false) -> void:
 	leaves_stump()
 
 func shake(much: float) -> void:
-	arena.player.shake = maxf(arena.player.shake, much)
+	arena.player.rattle(much)
 
 func blast(at: Vector3, reach: float, sound: String) -> void:
 	arena.breaks.show_blast(to_global(at), reach, sound)

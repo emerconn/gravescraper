@@ -296,7 +296,7 @@ func run_through(e, hurts: float) -> void:
 	arena.hud.hit_marker(false)
 	sound("impale", null, 0.96)
 	me.shots.land("hit", 200)
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	me.kick.speed += Vector3(-1.6, 0.5, 1.6)
 	me.body.speed.z += 0.7
 
@@ -571,7 +571,7 @@ func wind(delta: float) -> void:
 		if Vector2(to.x, to.z).length() < 0.9:
 			e.hurt(int(60 * sqrt(e.toughness(arena.wave))))
 			sound("rope_slam", e.position)
-			me.shake = maxf(me.shake, 0.5)
+			me.rattle(0.5)
 			me.arms.speed += Vector3(0, -0.8, 1.4)
 			cut()
 			return
@@ -719,7 +719,7 @@ func grind(delta: float) -> void:
 			e.shove(way * 2 + Vector3.UP * 2)
 		break # one enemy at a time, because bodies are thick
 	if found:
-		me.shake = maxf(me.shake, 0.45)
+		me.rattle(0.45)
 		me.wrist.speed += Vector3(randfn(0, 1.6), randfn(0, 1.6), randfn(0, 2.2))
 		sound("shred", null, randf_range(0.83, 1.11))
 		arena.burst(me.gun.global_transform * Vector3(0, 0.1, -0.7), Color("ffc060"), 5)
@@ -739,7 +739,7 @@ func strike_down(at: Vector3, s: Dictionary) -> void:
 	spark(at + Vector3.UP * 0.4, 50, 0.09)
 	for e in arena.near(at, 4):
 		light(e, 3.0, maxi(int(s.damage * 0.06), 1))
-	me.shake = maxf(me.shake, 1.5)
+	me.rattle(1.5)
 	veering += 30
 
 # --- The jar ---
@@ -762,7 +762,7 @@ func discharge(g: Dictionary, s: Dictionary) -> Dictionary:
 	s.damage = int(s.damage * pow(many, 1.25))
 	s.chain += 4 * (many - 1)
 	s.wide = 0.07 * many
-	me.shake = maxf(me.shake, 0.25 * many)
+	me.rattle(0.25 * many)
 	me.kick.speed += Vector3(1.1, 0, randf_range(-1, 1)) * many
 	me.shove.speed.z += 0.7 * many
 	spark(me.flash_mesh.global_position, 10 * many, 0.02)
@@ -834,7 +834,7 @@ func tear_out(at: Vector3) -> void:
 	stone_for = 0
 	arena.dig(from + Vector3.UP * 0.1, 1.2)
 	sound("roots", from)
-	me.shake = maxf(me.shake, 0.6)
+	me.rattle(0.6)
 
 func drop_stone() -> void:
 	if stone:
@@ -863,7 +863,7 @@ func hurl_stone(s: Dictionary) -> void:
 	flying.append([stone, me.aim_way() * STONE.fast + Vector3.UP * 0.8, s.damage * 2, [], 60.0])
 	stone = null
 	sound("fling_stone")
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 
 func fly_stones(delta: float) -> void:
 	for f: Array in flying.duplicate():
@@ -911,7 +911,7 @@ func break_stone(hit: Dictionary, way: Vector3, hurts: int) -> void:
 		dust.life = [0.9, 1.7][k]
 		dust.gravity = [1.0, 0.05][k]
 		dust.shrinks = true
-	me.shake = maxf(me.shake, 1.2 - at.distance_to(me.position) * 0.05)
+	me.rattle(1.2 - at.distance_to(me.position) * 0.05)
 
 static func rubble(arena: Node3D, at: Vector3, out: Vector3) -> void:
 	for k in 7:
@@ -965,7 +965,7 @@ func caught_scythe(gently := true) -> void:
 		me.arms.speed += Vector3(0.8, 0.6, 3.4)
 		me.wrist.speed += Vector3(2.5, -2.5, 2)
 		me.body.speed.z += 0.9
-		me.shake = maxf(me.shake, 0.35)
+		me.rattle(0.35)
 		sound("catch_chain")
 
 func reel_in(delta: float) -> void:
@@ -1220,7 +1220,7 @@ func toll(secs: float) -> void:
 	swings += Vector3(26, 0, 12)
 	next_clink = clock + secs
 	sound("coffin_bell")
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	me.kick.speed += Vector3(1.0, 0.4, 0.6)
 	for i in 72: # the player sees the ring go out over the floor, and past the enemies' heads
 		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 72)
@@ -1254,7 +1254,7 @@ func curse(s: Dictionary) -> Dictionary:
 	s.wide = 0.09
 	s.glow = "ff2412"
 	sound("damned")
-	me.shake = maxf(me.shake, 1.3)
+	me.rattle(1.3)
 	me.kick.speed += Vector3(4.2, randf_range(-1, 1), randf_range(-2, 2))
 	me.shove.speed.z += 2.4
 	me.body.speed.z += 1.1

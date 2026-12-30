@@ -135,7 +135,7 @@ static func shoulder(p: CharacterBody3D) -> void:
 			p.jarred.append(e.get_instance_id())
 			e.stagger(away, 7)
 			p.arena.play("side_brush", e.middle())
-			p.shake = maxf(p.shake, 0.35)
+			p.rattle(0.35)
 
 # How close the blow was. The player's head goes one way and the enemy's hand the other, the air of the blow goes past the player's ears, and a drop or two gets on
 # the player's eyes. Every movement goes through the springs, so the view movement slider turns the movement down.
@@ -151,7 +151,7 @@ static func feel(p: CharacterBody3D, threat: Node3D, to: Vector3) -> void:
 		p.peer.duck()
 		p.neck.speed += Vector3(5.5, 0, side * 1.2)
 		p.arms.speed += Vector3(0, -1.6, 1.2)
-		p.shake = maxf(p.shake, 0.5)
+		p.rattle(0.5)
 		a.play("coat_over", eye * Vector3(0, 0.6, -0.4), 1.0, 0, threat)
 		a.hud.eyes.land(Vector2(a.hud.eyes.wide * randf_range(0.35, 0.65), randf_range(0.05, 0.3)), randf_range(0.015, 0.03), 0.8, Vector2(0, 0.08))
 		return
@@ -159,7 +159,7 @@ static func feel(p: CharacterBody3D, threat: Node3D, to: Vector3) -> void:
 	p.body.speed += Vector3(-side * 1.5, -1.1, 0.7)
 	p.arms.speed += Vector3(-side * 0.9, 0.5, 0.8)
 	p.wrist.speed += Vector3(1.5, side * 2.2, side * 3.0)
-	p.shake = maxf(p.shake, 0.45)
+	p.rattle(0.45)
 	var at := eye * Vector3(side * 0.3, 0.05, -0.35)
 	if threat.is_in_group("acid"):
 		a.play("acid_past", at)

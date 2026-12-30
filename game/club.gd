@@ -209,7 +209,7 @@ func lands() -> void:
 		else:
 			arena.play_for_all("jaw_club" if is_head() else "arm_flop", at, 0.93 + worn_of(code) * 0.09)
 	arena.hud.hit_marker(true)
-	me.shake = maxf(me.shake, 0.45)
+	me.rattle(0.45)
 	tip_was = tip + right * 0.12 # the limb's hand bounces off
 	if broken:
 		snaps()

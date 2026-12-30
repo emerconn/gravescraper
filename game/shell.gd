@@ -288,7 +288,7 @@ func smash_pane(p: Dictionary, way: Vector3) -> void:
 			b.life = 1.3
 			b.smallest = 0.3
 	arena.play("pane", middle, randf_range(0.84, 1.13))
-	arena.player.shake = maxf(arena.player.shake, clampf(0.5 - middle.distance_to(arena.player.position) / 20, 0, 0.35))
+	arena.player.rattle(clampf(0.5 - middle.distance_to(arena.player.position) / 20, 0, 0.35))
 
 # --- The ceiling ---
 
@@ -550,7 +550,7 @@ func burst_door(d: Dictionary, way: Vector3) -> void:
 		b.life = 1.1
 		b.smallest = 0.3
 	arena.play("doorburst", middle, randf_range(0.89, 1.08))
-	arena.player.shake = maxf(arena.player.shake, clampf(0.9 - middle.distance_to(arena.player.position) / 10, 0, 0.6))
+	arena.player.rattle(clampf(0.9 - middle.distance_to(arena.player.position) / 10, 0, 0.6))
 
 # No piece of the door stays standing in the doorway, where the piece would look like half a door.
 func tip_over(planks: Array[RigidBody3D], way: Vector3) -> void:
@@ -613,7 +613,7 @@ func open_door(at: Vector2i, way: Vector3, fast: float, told := true, glove := 0
 		arena.play("door_hinge", here + Vector3.UP, 0.86, -4)
 	if fast < 6 or not told:
 		return
-	arena.player.shake = maxf(arena.player.shake, 0.4) # shouldered open: a zombie that stands behind the door gets the door in the face
+	arena.player.rattle(0.4) # shouldered open: a zombie that stands behind the door gets the door in the face
 	for e in arena.near(here + way * 1.1, 1.5):
 		if arena.is_ours(e) and e.rising <= 0 and not e.parts and not e.boss:
 			e.hurt(25)
@@ -643,12 +643,12 @@ func shoulder(at: Vector2i, d: Dictionary, far: float) -> void:
 		arena.player.velocity = d.along * signf(far) * 3.4
 		arena.player.body.speed.z += 1.0
 		arena.player.arms.speed.z += 1.2
-		arena.player.shake = maxf(arena.player.shake, 0.3)
+		arena.player.rattle(0.3)
 		d.shoved = 1.0
 		arena.play("push_back", d.node.global_position + Vector3.UP * 1.3)
 	elif runs and fast > 4.0:
 		d.rammed = now + 28
-		arena.player.shake = maxf(arena.player.shake, 0.6)
+		arena.player.rattle(0.6)
 		arena.player.body.speed.z += 1.5
 		arena.play_for_all("ram_door", d.node.global_position + Vector3.UP * 1.3)
 		arena.player.velocity = d.along * signf(far) * 3.0 # the door throws the player back, and the player comes again

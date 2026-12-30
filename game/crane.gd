@@ -510,7 +510,7 @@ func lurch(delta: float) -> void:
 	arena.play("chain_out", arena.player.position + Vector3.UP * 9, 0.7, 2)
 	arena.play("strain", arena.player.position + Vector3.UP * 7, 0.8, 3)
 	var me: CharacterBody3D = arena.player
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	me.body.speed += me.basis.inverse() * arena.lean.way * 0.8 + Vector3.DOWN * 0.9
 	for c in chains:
 		c.jig = maxf(c.jig, 0.8)
@@ -537,7 +537,7 @@ func lift_off() -> void:
 	arena.play("fault", null, 1.1, -2)
 	arena.play("girder", arena.player.position + Vector3.UP * 12)
 	arena.play("chain_out", arena.player.position + Vector3.UP * 6)
-	arena.player.shake = maxf(arena.player.shake, 1.2)
+	arena.player.rattle(1.2)
 	arena.lean.kick(chains[randi() % 4].way, 9)
 	arena.hud.announce("THE CRANE TAKES YOU ALONG")
 	for k in 24: # dust out of the gap all around
@@ -746,7 +746,7 @@ func groan(c: Dictionary, delta: float) -> void:
 		c.left = 0.2
 		return
 	c.t += delta
-	arena.player.shake = maxf(arena.player.shake, 0.45)
+	arena.player.rattle(0.45)
 	if randf() < 0.4:
 		var sparks = arena.burst(get_parent().position + c.at + c.line.normalized() * randf_range(0.5, 5), Color("ffd070"), 8, 0.04)
 		sparks.shine = 3.0
@@ -771,7 +771,7 @@ func snap(k: int) -> void:
 	arena.play("shackle_burst", at)
 	arena.play("corner_gives")
 	var me: CharacterBody3D = arena.player
-	me.shake = maxf(me.shake, 1.7)
+	me.rattle(1.7)
 	me.body.speed += me.basis.inverse() * c.way * 1.6 + Vector3.DOWN * 2.6
 	me.neck.speed += Vector3(-1.6, 0, 2.0 * signf(c.way.dot(me.basis.x)))
 	me.arms.speed += Vector3(0, 2.0, 0.6)
@@ -818,7 +818,7 @@ func hang_down(delta: float) -> void:
 	var u: float = (falling.t - falling.ends) / HEAVES # in heaves, with the drum turning
 	var goes := smoothstep(0, 1, u) - sin(u * TAU * 4) * 0.035
 	arena.lean.to(c.way * lerpf(deep, 0.0, goes) + crooked * goes, (c.way * lerpf(deep, 0.0, goes) + crooked * goes).length(), 6.0, 3.4)
-	me.shake = maxf(me.shake, 0.3)
+	me.rattle(0.3)
 	pulls(1.0 - 0.25 * sin(u * TAU * 4), 7.0)
 	if u >= 1:
 		falling = {}
@@ -835,7 +835,7 @@ func slips_again(c: Dictionary) -> void:
 	arena.lean.speed += c.way * 0.5
 	arena.play("drum_slips", me.position + Vector3.UP * 9)
 	arena.play("slab", null, 0.7)
-	me.shake = maxf(me.shake, 1.3)
+	me.rattle(1.3)
 	me.body.speed += me.basis.inverse() * c.way * 1.8 + Vector3.DOWN * 2.2
 	me.neck.speed += Vector3(-1.4, 0, 1.6 * signf(c.way.dot(me.basis.x)))
 	if arena.lean.grip != null:
@@ -1203,7 +1203,7 @@ func land_zombies() -> void:
 			continue
 		arena.play("crater" if "crater" in arena.Sfx.all else "slab", at, 1.2, 2)
 		var near := clampf(1.2 - at.distance_to(arena.player.position) / 14, 0, 1)
-		arena.player.shake = maxf(arena.player.shake, near)
+		arena.player.rattle(near)
 		arena.mark(at, Vector3.UP, 1.2, Color("6e0606"), 1.0)
 		var dust = arena.burst(at, Color("7a7264"), 26, 0.1)
 		dust.direction = Vector3.UP

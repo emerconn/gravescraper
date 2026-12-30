@@ -830,7 +830,7 @@ func catches() -> void:
 	me.drawn = me.DRAW
 	me.neck.speed += Vector3(0.5, 0.3, 0.2)
 	me.body.speed.z += 0.5
-	me.shake = maxf(me.shake, 0.25)
+	me.rattle(0.25)
 	arena.play("gun_lands", null, 1.05)
 	arena.play("glove", null, 1.1, 2)
 	if me.limbs.place == palm:
@@ -919,7 +919,7 @@ func sounds() -> void:
 			arena.play("updraft", ears + ears.direction_to(now.origin) * 9, 1.15 - 0.1 * (i % 3), 3 if i < 3 else 0)
 	if once("over", OVER - 0.7):
 		arena.play("updraft", now.origin, 0.9, 4)
-		me.shake = maxf(me.shake, 0.9)
+		me.rattle(0.9)
 	if once("rope", DROPS):
 		arena.play("payout", now * Copter.HOOK, 1.1, 3)
 	if once("lands", DROPS + 0.7):
@@ -927,7 +927,7 @@ func sounds() -> void:
 	if stage in ["lies", "hangs"] and order and once("yank", grabs[mine()] + LIFTS - GRABS):
 		arena.play("cord_snap", null, 0.85, 3)
 		arena.play("soil", null, 0.9)
-		me.shake = maxf(me.shake, 1.0)
+		me.rattle(1.0)
 		me.neck.speed += Vector3(1.6, 0, 0.8)
 	for i in 4: # walls that rush past
 		if stage == "hangs" and once("past%d" % i, [14.0, 16.2, 18.4, 20.6][i]):

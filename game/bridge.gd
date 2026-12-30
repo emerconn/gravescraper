@@ -223,7 +223,7 @@ func slams() -> void:
 	arena.play("slab_slam", me.camera.global_position + out * 6, 0.42, 8)
 	arena.play("floor_rips", me.camera.global_position + out * 5, 0.6, 7)
 	arena.play("rumble", null, 0.55, 6)
-	me.shake = maxf(me.shake, 2.2)
+	me.rattle(2.2)
 	me.neck.speed += Vector3(-2.6, randf_range(-0.8, 0.8), 1.4) * arena.hud.movement.value
 	if me.edge.hangs() and me.edge.off.dot(out) > 0.9 and absf((me.edge.eyes - middle()).dot(across)) < Look.WIDE / 2: # right where the tower comes down: the slam throws the player back up onto the floor
 		me.edge.let_go()
@@ -301,7 +301,7 @@ func plays(delta: float) -> void:
 		var left := ceili(FLEES - flees)
 		if left != ceili(FLEES - before) and left > 0:
 			arena.play("groan_steel" if left % 2 else "above_gives", deep_in(6.0), 0.6 + 0.05 * left, 5)
-			arena.player.shake = maxf(arena.player.shake, 1.0)
+			arena.player.rattle(1.0)
 		if flees >= FLEES:
 			tears()
 			return
@@ -323,7 +323,7 @@ func hears() -> void:
 	if fmod(into, EVERY) < 1.0 / 60:
 		arena.play("many_throats", deep_in(LONG * 0.6), 0.75, 7)
 		arena.play("rush_front", deep_in(LONG * 0.5), 0.9, 3)
-		arena.player.shake = maxf(arena.player.shake, 0.6)
+		arena.player.rattle(0.6)
 	elif fmod(into, 2.9) < 1.0 / 60:
 		arena.play("many_boots" if randf() < 0.6 else "many_elbows", deep_in(randf_range(8, 20)), randf_range(0.65, 0.85), 3)
 
@@ -441,7 +441,7 @@ func bursts(k: int) -> void:
 		arena.blast(at, 4.2, 260, true, "")
 	arena.hud.announce("GAS PIPE %d OF %d" % [pipes(), PIPES] if pipes() < PIPES else "RUN! THE BRIDGE IS COMING DOWN", true)
 	arena.play("floor_rips", at, 0.8, 4)
-	arena.player.shake = maxf(arena.player.shake, 1.4)
+	arena.player.rattle(1.4)
 
 # --- The end ---
 
@@ -453,7 +453,7 @@ func gives() -> void:
 	goal.shares[FLEE] = maxf(goal.shares[FLEE], 0.001)
 	look.gives()
 	arena.play("crown_break", deep_in(5.0), 0.6, 7)
-	arena.player.shake = maxf(arena.player.shake, 1.6)
+	arena.player.rattle(1.6)
 	if goal.shares[HOLD] >= 1:
 		arena.hud.announce("THE BRIDGE GIVES UNDER THE WEIGHT\nget off the bridge", true)
 
@@ -485,7 +485,7 @@ func tears() -> void:
 	look.tears()
 	arena.play("floor_rips", middle(), 0.5, 7)
 	arena.play("slab_slam", middle() + out * 4, 0.5, 7)
-	arena.player.shake = maxf(arena.player.shake, 2.0)
+	arena.player.rattle(2.0)
 	var me: CharacterBody3D = arena.player
 	if is_on_bridge(me.position) and me.edge.how == "":
 		drops(me)

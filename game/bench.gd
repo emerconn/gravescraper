@@ -478,7 +478,7 @@ func works(delta: float) -> void:
 		var axis := middle if spins else Vector3.ZERO # a barrel turns around the barrel, and not around the whole gun
 		node.global_transform = there * Transform3D(Basis.IDENTITY, axis + way * (1 - far)) * Transform3D(Basis(Vector3.BACK, (1 - s) * TAU * 1.5 if spins else 0.0), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -axis)
 		if int(s * 3) != int(clampf((u - delta - BRINGS) / (TURNS - BRINGS), 0, 1) * 3): # each turn and each knock
-			me.shake = maxf(me.shake, 0.12)
+			me.rattle(0.12)
 		# Two contacts in either direction, including the faster swap.
 		var start: float = TAKES if job.off else BRINGS
 		var step := (TURNS - BRINGS) / 3

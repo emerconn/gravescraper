@@ -355,7 +355,7 @@ func _physics_process(delta: float) -> void:
 			fast *= 0.55
 			chase += 5
 			knocked = 0.5
-			me.shake = maxf(me.shake, 1.5)
+			me.rattle(1.5)
 			me.neck.speed += Vector3(-3, 0, randf_range(-4, 4))
 			me.body.speed += Vector3(randf_range(-2, 2), 2.5, 0)
 			me.arms.speed.y += 3
@@ -370,7 +370,7 @@ func _physics_process(delta: float) -> void:
 	me.edge.left_at = me.dragged
 	me.body.speed.y -= 150 * delta
 	me.neck.speed += Vector3(randfn(0, 9), 0, randfn(0, 9) - drift * 0.4) * delta * 4
-	me.shake = maxf(me.shake, 0.35 + 0.5 * smoothstep(0.5, 1, s / ends))
+	me.rattle(0.35 + 0.5 * smoothstep(0.5, 1, s / ends))
 	if Engine.get_physics_frames() % 2 == 0 and s < long():
 		var sparks = arena.burst(to + turn.x * randf_range(-0.3, 0.3) - turn.z * 0.9 + turn.y * 0.1, Color("ffb050") if Engine.get_physics_frames() % 4 else Color("9a8f80"), 9, 0.05)
 		sparks.direction = turn.y - turn.z * 2
@@ -386,7 +386,7 @@ func _physics_process(delta: float) -> void:
 	if s >= ends - 0.6: # nothing under you any more
 		flown = 0.0
 		off_from = me.position
-		me.shake = maxf(me.shake, 1.2)
+		me.rattle(1.2)
 		me.body.speed += Vector3(0, 3, 0)
 		me.arms.speed += Vector3(0, 3.5, 1)
 		arena.hush(roar)

@@ -470,7 +470,7 @@ func feel(delta: float) -> void:
 				moves.speed += Vector3(0, -2.1, -0.9) * hard
 				tips.speed += Vector3(2.6, 0, randf_range(-0.5, 0.5)) * hard
 				me.wrist.speed += Vector3(-1.6, 0.4, 0.8) * hard
-				me.shake = maxf(me.shake, 0.5 * hard)
+				me.rattle(0.5 * hard)
 		"hair": # pulls, and pulls again, and turns the player's shoulder to the hair
 			to = Vector3(sin(felt * 3.1) * 0.03, 0.02, 0.03)
 			turn = 0.9 * smoothstep(0, 0.8, felt)
@@ -550,7 +550,7 @@ func escaped(busy := false) -> void:
 	if not arena.is_cleared():
 		arena.wake(dark.snaps)
 	hole.says("breathes")
-	me.shake = maxf(me.shake, 0.55)
+	me.rattle(0.55)
 	me.neck.speed += Vector3(0.8, 0, randf_range(-0.8, 0.8))
 
 func leave() -> void:
@@ -578,7 +578,7 @@ func caught() -> void:
 		return
 	hole.says("nips")
 	bleeds()
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	moves.speed += Vector3(0, -0.6, -1.6)
 	me.neck.speed += Vector3(-1.4, 0, 1.6)
 	if not arena.over and not me.god:
@@ -591,7 +591,7 @@ func caught() -> void:
 func pulled() -> void:
 	if how == "in":
 		quick = 2.0
-		me.shake = maxf(me.shake, 0.5)
+		me.rattle(0.5)
 		if dark.thing and not is_alive(dark.thing.what):
 			close_hand()
 		else:
@@ -634,7 +634,7 @@ func comes_out(delta: float) -> void:
 		me.body.speed += Vector3(0, 0.5, 0)
 		me.neck.speed += Vector3(0.8, 0, -0.6)
 		me.torso.speed.y += 1.0
-		me.shake = maxf(me.shake, 0.4)
+		me.rattle(0.4)
 		swing.speed = Vector3(randf_range(-3, 3), 0, 7)
 		into_the_light()
 	elif away <= 0:
@@ -791,7 +791,7 @@ func bitten(by: String) -> void:
 	bleeds()
 	me.wrist.speed += Vector3(4, 2, -3)
 	me.arms.speed += Vector3(0.5, 1.0, 0.6)
-	me.shake = maxf(me.shake, 1.2)
+	me.rattle(1.2)
 	hurt()
 
 func hurt() -> void:
@@ -805,7 +805,7 @@ func pull_at_find() -> void:
 	moves.speed += Vector3(randf_range(-0.3, 0.3), 0.3, 1.5)
 	tips.speed.x -= 1.2
 	me.neck.speed += Vector3(randf_range(0.2, 1.0), randf_range(-1, 1), randf_range(-1.4, 1.4))
-	me.shake = maxf(me.shake, 0.35)
+	me.rattle(0.35)
 	arena.play("arm_yank", null, 0.8 + grip * 0.4)
 
 # The player shoots into the hole, right beside the player's own arm. The creature doesn't like the shot.
@@ -817,7 +817,7 @@ func shot_at(at: Vector3) -> void:
 		grip += 0.2
 		hole.says("shot")
 		stir.speed += Vector3(randf_range(-2, 2), randf_range(-1, 1), 1.2)
-		me.shake = maxf(me.shake, 0.6)
+		me.rattle(0.6)
 	else: # one of many pellets
 		grip += 0.03
 
@@ -832,7 +832,7 @@ func chewed(delta: float) -> void:
 		moves.speed += Vector3(randf_range(-0.8, 0.8), randf_range(-1.2, -0.3), -2.4) # against the boards again
 		tips.speed += Vector3(randf_range(1.5, 3.0), randf_range(-1, 1), randf_range(-1.6, 1.6))
 		me.neck.speed += Vector3(randf_range(-1.6, 0.4), randf_range(-1.5, 1.5), randf_range(-0.6, 2.0))
-		me.shake = maxf(me.shake, 0.85)
+		me.rattle(0.85)
 		hurt()
 	var fights := sin(clock * 23) * 0.012 + sin(clock * 17) * 0.01
 	stir.step(Vector3(fights, 0.02, 0.05 - grip * 0.09), delta)
@@ -845,7 +845,7 @@ func chewed(delta: float) -> void:
 # And the parasite comes with the player's arm.
 func tears_loose() -> void:
 	hole.says("lets_go")
-	me.shake = maxf(me.shake, 0.8)
+	me.rattle(0.8)
 	arena.play_for_all("gum_tear", rim())
 	gore(arena, rim(), shop.global_basis.z + Vector3.UP * 0.3, 2.4)
 	got = {} if arena.is_cleared() else {what = "wet"} if dark.lives == "wet" else {what = "arm"}
@@ -894,7 +894,7 @@ func tug() -> void:
 	hole.says("tugs")
 	arena.hud.announce("THE BOX WANTS THE GUN BACK", true)
 	arena.play("arm_yank", null, 0.81, 1)
-	me.shake = maxf(me.shake, 0.9)
+	me.rattle(0.9)
 	stir.speed.z += 2.6
 	moves.speed += Vector3(0, -0.8, -2.6)
 	tips.speed.x += 2.5
@@ -909,7 +909,7 @@ func tugged(delta: float) -> void:
 		stir.speed.z += 2.2
 		moves.speed += Vector3(randf_range(-0.6, 0.6), -0.5, -1.9)
 		tips.speed += Vector3(1.8, randf_range(-0.6, 0.6), 0)
-		me.shake = maxf(me.shake, 0.5)
+		me.rattle(0.5)
 	moves_to = Vector3(sin(clock * 19) * 0.012, -0.05, -0.04 + grip * 0.16)
 	deep = move_toward(deep, 0.45 - grip * 0.35, delta * 2.5) # your arm is out already, and you lean back with all your weight
 	stir.step(Vector3(sin(clock * 21) * 0.02, sin(clock * 16) * 0.012, 0), delta)
@@ -931,7 +931,7 @@ func tugged(delta: float) -> void:
 func climbs_out() -> void:
 	var e := breaks_out()
 	over()
-	me.shake = maxf(me.shake, 1.4)
+	me.rattle(1.4)
 	me.neck.speed += Vector3(2.0, 0.8, -1.4)
 	gore(arena, me.camera.global_position - me.camera.global_basis.z * 0.5, Vector3.UP, 1.6)
 	me.grabs.take_throat(e)
@@ -978,7 +978,7 @@ func on_my_arm(delta: float) -> void:
 			choke = ARM.chokes
 			me.neck.speed += Vector3(1.4, randf_range(-1, 1), randf_range(-1.6, 1.6))
 			me.body.speed += Vector3(0, -0.5, 0.5)
-			me.shake = maxf(me.shake, 0.5)
+			me.rattle(0.5)
 			arena.play("windpipe")
 			if not me.god and not arena.over:
 				me.hurt(mini(ARM.damage, me.health - 1), me.position - me.basis.z, true)
@@ -991,7 +991,7 @@ func knocked() -> void:
 	blows += 1
 	gore(arena, held_end(), me.basis.z * -1 + Vector3.UP * 0.4, 1.0)
 	arena.play("gun_blunt", null, 1.11)
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	climbs = maxf(climbs - ARM.falls_back, 0)
 	swing.speed += Vector3(randf_range(-12, 12), 6, -14)
 	if blows >= ARM.blows: # the arm lets go, and the player doesn't: now the arm belongs to the player (club.gd)
@@ -1044,7 +1044,7 @@ func cut(sound: String) -> void:
 	gore(arena, held_end(), way + Vector3.UP * 0.5, 2.6)
 	arena.play(sound, null, 0.95, 2)
 	arena.hud.hit_marker(false)
-	me.shake = maxf(me.shake, 0.5)
+	me.rattle(0.5)
 	drop_arm(me.velocity + way * 5 + Vector3.UP * 2.5)
 	over()
 
@@ -1056,7 +1056,7 @@ func shoots_into_box() -> void:
 	arena.play("rip", null, 0.9)
 	arena.hud.hit_marker(false)
 	me.arms.speed += Vector3(-0.8, 0.9, 0.8)
-	me.shake = maxf(me.shake, 0.6)
+	me.rattle(0.6)
 	drop_arm(me.velocity + out * 6 + Vector3.UP * 2.5)
 	over()
 

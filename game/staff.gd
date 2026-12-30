@@ -249,7 +249,7 @@ func begins() -> void:
 	var ritual := self # the ritual goes on without the player, and then the ritual still has to know where the light was
 	begun = true
 	Feud.raises(arena, func() -> Vector3: return ritual.light)
-	me.shake = maxf(me.shake, 0.4)
+	me.rattle(0.4)
 
 # The light goes out, the wood and the bones fly apart, and the dead hand falls.
 func bursts() -> void:

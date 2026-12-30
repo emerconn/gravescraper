@@ -168,7 +168,7 @@ static func drink(kit: RefCounted, delta: float) -> void:
 			arena.play("crumple", null, 1.13 - k * 0.13, k * 1.5 - 2)
 			me.neck.speed += Vector3(-0.35, randf_range(-0.15, 0.15), 0)
 			me.body.speed.z -= 0.12
-			me.shake = maxf(me.shake, 0.18 + k * 0.05)
+			me.rattle(0.18 + k * 0.05)
 			foam(me, where + half, Color(Perks.ALL[id].color).lightened(0.3), 12 - k * 5) # the last drops, out of the lid
 	if kit.once(THROWN):
 		me.neck.speed += Vector3(-0.3, 0.5, 0)
@@ -222,7 +222,7 @@ static func give(kit: RefCounted) -> void:
 	kit.arena.hud.announce(perk.name)
 	kit.arena.play("rush_soda")
 	me.neck.speed += Vector3(1.0, 0, 0)
-	me.shake = maxf(me.shake, 0.4)
+	me.rattle(0.4)
 	var rush = kit.arena.burst(me.camera.global_position - me.camera.global_basis.z * 0.9 - Vector3.UP * 0.7, Color(perk.color), 40, 0.03)
 	rush.shine = 0.8
 	rush.direction = Vector3.UP

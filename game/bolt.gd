@@ -311,7 +311,7 @@ func home(at: Vector3) -> void:
 	var me: CharacterBody3D = arena.player
 	var far := at.distance_to(me.position)
 	var hard := clampf(1.5 - far / 24, 0.35, 1.2)
-	me.shake = maxf(me.shake, 1.35 * hard)
+	me.rattle(1.35 * hard)
 	me.neck.speed += Vector3(-1.4, 0.5, 0.5) * hard * arena.hud.movement.value # you flinch, too
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if e.position.distance_to(at) < 34:

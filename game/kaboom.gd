@@ -496,7 +496,7 @@ func gale(sucked := false, big := 1.0) -> void:
 # The player feels the wave in the building before the wave is there: dust jumps off the floor, whatever lies about hops, and the player's gun rattles.
 func tremble(much: float) -> void:
 	var me: CharacterBody3D = arena.player
-	me.shake = maxf(me.shake, much * 0.5)
+	me.rattle(much * 0.5)
 	me.wrist.speed += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * much * 0.9
 	me.arms.speed += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * much * 0.25
 	if Engine.get_physics_frames() % 5:
@@ -534,7 +534,7 @@ func shed(at: Vector3) -> void:
 	var top: float = arena.WALL_H if at.y - arena.player.position.y > 1.6 or arena.player.position.distance_to(at) > 2 else at.y - arena.player.position.y
 	for k in 6:
 		await arena.get_tree().create_timer(0.03 + k * 0.1, false).timeout
-		arena.player.shake = maxf(arena.player.shake, 1.25 - k * 0.15)
+		arena.player.rattle(1.25 - k * 0.15)
 		for n in 5:
 			var spot := at + across * randf_range(-2.2, 2.2) - way * 0.1
 			spot.y = arena.player.position.y + randf_range(0.5, 1.0) * top

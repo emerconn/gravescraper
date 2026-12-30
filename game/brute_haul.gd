@@ -133,7 +133,7 @@ func lets_go_of_you() -> void:
 		var shoulder: Vector3 = e.pieces[3 + arm * 2].node.global_position if not e.pieces[3 + arm * 2].has("gone") else e.position + Vector3.UP * 1.6
 		for n in 3:
 			arena.spray(shoulder, (Vector3.UP * (0.6 + 0.4 * n) - last.way * 0.5 + e.random_direction() * 0.5).normalized(), 2.6)
-		me.shake = maxf(me.shake, 1.6)
+		me.rattle(1.6)
 		arena.play_for_all("brute_cut", e.position + Vector3.UP * 1.6)
 	let_go()
 	if e.health > 0 and e.frozen <= 0:
@@ -211,7 +211,7 @@ func comes(delta: float) -> void:
 		turn_to("looms")
 		last.clears(self)
 		arena.play_for_all("defiance", e.mouth(), 0.92)
-		me.shake = maxf(me.shake, 1.2)
+		me.rattle(1.2)
 	elif t > COMES.gives_up:
 		let_go()
 

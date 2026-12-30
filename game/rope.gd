@@ -465,7 +465,7 @@ func meets(a: Vector3, b: Vector3) -> void:
 		arena.later.append([who.get_instance_id(), "smash", [int(stats.slams * much)]])
 	if fixed < 0:
 		arena.play_for_all("body_wall", (a + b) / 2, 1.05)
-		arena.player.shake = maxf(arena.player.shake, 0.35 * clampf(1.4 - a.distance_to(arena.player.position) / 14, 0, 1))
+		arena.player.rattle(0.35 * clampf(1.4 - a.distance_to(arena.player.position) / 14, 0, 1))
 	if stats.has("fuse"):
 		burns = 0.0
 	fast = 0

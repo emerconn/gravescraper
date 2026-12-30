@@ -357,7 +357,7 @@ func bullets(s: Dictionary) -> void:
 	if "words" in me.perks and me.weapon().ammo == 0: # that was the last one
 		s = s.duplicate()
 		s.damage *= 4
-		me.shake = maxf(me.shake, 0.5)
+		me.rattle(0.5)
 	for i: int in s.get("pellets", 1):
 		var off := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * scatter(s)
 		var dir := (me.aim_way() + me.camera.global_basis.x * off.x + me.camera.global_basis.y * off.y).normalized()
@@ -409,7 +409,7 @@ func bullets(s: Dictionary) -> void:
 			hits += 1
 			if hits % 5 == 0 and e.rising <= 0:
 				e.launch(-me.camera.global_basis.z, 15)
-				me.shake = maxf(me.shake, 0.4)
+				me.rattle(0.4)
 	if struck:
 		arena.hud.hit_marker(headshot)
 		# A moment after the bang. The more the shot hurts, the deeper the sound.

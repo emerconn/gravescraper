@@ -530,7 +530,7 @@ func runs(i: int) -> void:
 	var here := to_global(spots[i])
 	is_on(i)
 	arena.play("diesel", here)
-	arena.player.shake = maxf(arena.player.shake, 0.6)
+	arena.player.rattle(0.6)
 	arena.hud.announce("%d OF 3 RUNNING" % shares.filter(func(s: float) -> bool: return s >= 1).size() if share() < 0.999 else "LIGHTS")
 	if share() < 0.999: # and all enemies have heard the generator
 		arena.rush.surge(many_come(), 2.4)
@@ -563,7 +563,7 @@ func play_drill(delta: float) -> void:
 	if arena.rig:
 		arena.rig.speed = 3.0 if close else 0.15
 	if close:
-		arena.player.shake = maxf(arena.player.shake, 0.13 + 0.12 * shares[0])
+		arena.player.rattle(0.13 + 0.12 * shares[0])
 		if fmod(clock, 0.42) < delta:
 			arena.play("bore", here, 0.94 + 0.17 * shares[0], randf_range(-2, 1))
 			var hole: Vector3 = drill_head()
@@ -677,7 +677,7 @@ func finish(quietly := false) -> void:
 	arena.play({power = "current", drill = "gusher", marked = "reckoning", blowout = "crown_break", bridge = "crown_break"}[kind])
 	if valves and arena.rig and arena.rig.derrick:
 		arena.rig.derrick.blows()
-	arena.player.shake = maxf(arena.player.shake, 1.0)
+	arena.player.rattle(1.0)
 	arena.city.bolt.glow(0.8)
 
 # Every enemy that is left dies, one after another, each in the way of this floor. All but one, and that enemy gets everything the other enemies had.
@@ -685,7 +685,7 @@ func finish_off(delta: float) -> void:
 	ends += delta
 	if kind == "drill" and ends < 6 and arena.rig:
 		arena.only_here(gush.bind(drill_head()))
-		arena.player.shake = maxf(arena.player.shake, 0.35)
+		arena.player.rattle(0.35)
 	if arena.next or not leads():
 		return
 	next_kill -= delta

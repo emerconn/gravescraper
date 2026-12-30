@@ -806,7 +806,7 @@ class Hook extends Node3D:
 					arena.play("rip_down", who.position)
 				else:
 					me.dragged = to.normalized() * REELS * smoothstep(0, 0.2, t) + Vector3.DOWN * 2
-					me.shake = maxf(me.shake, 0.4)
+					me.rattle(0.4)
 					if int(before * 9) != int(t * 9):
 						arena.play("hook_link", null, 0.82 + 0.34 * minf(t, 1.0))
 			"back":

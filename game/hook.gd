@@ -233,7 +233,7 @@ func step(delta: float) -> bool:
 		"bites": # the rope stretches, and the player's arm nearly comes off
 			e.eyes += speed * delta * (1 - clampf(t / BITES, 0, 1)) ** 2
 			e.struggles = 1.0
-			me.shake = maxf(me.shake, 1.3 * (1 - t / BITES))
+			me.rattle(1.3 * (1 - t / BITES))
 			me.neck.speed += Vector3(0.7, 0, randf_range(-0.5, 0.5))
 			if t >= BITES:
 				turn_to("pulls")
@@ -243,7 +243,7 @@ func step(delta: float) -> bool:
 			var to: Vector3 = e.top(e.s) + e.off * 1.0 + Vector3.DOWN * 0.7
 			var fast := minf(PULLS * t, FASTEST)
 			e.roll = sin(t * 9) * 0.08 * arena.hud.movement.value
-			me.shake = maxf(me.shake, 0.25)
+			me.rattle(0.25)
 			for l in e.legs:
 				l.speed += (Vector3.DOWN * 20 + e.off * 6) * delta
 			if e.eyes.distance_to(to) <= fast * delta:
@@ -273,7 +273,7 @@ func fires() -> void:
 	e.turned = 0.0
 	e.turns_in = 0.28
 	me.arms.speed += Vector3(0, -0.8, 2.2)
-	me.shake = maxf(me.shake, 0.7)
+	me.rattle(0.7)
 	arena.play("unspool", null, 1.2, 4)
 	arena.play("release_seal", null, 1.4)
 	arena.hud.learn.call("hook")
