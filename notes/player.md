@@ -5,7 +5,6 @@ paths:
   - "game/blows.gd"
   - "game/limbs.gd"
   - "game/hurdle.gd"
-  - "game/near.gd"
 ---
 
 # The player: how the player moves, the player's body and arms
@@ -21,7 +20,6 @@ Movement and view run on springs, so everything has weight. Most important: move
 | `game/blows.gd` | Hitting by hand (`player.blows`): V, the blow with the gun, and the slashes of the scythe: what the blow hits, and how gun, hands and blade move. |
 | `game/limbs.gd` | The player's own body: arms with elbows, the legs under the player, the player's shadow, the blood on the player's clothes, and the left hand when the left hand lets go of the gun. |
 | `game/hurdle.gd` | Over a railing with a hand on the railing (`player.hurdle`): which railing, where the player lands, the way there, and what hand, boots and view do meanwhile. |
-| `game/near.gd` | Keeps the gun, the gloves on the gun and the sleeves whole before a wall, a crate or an enemy (`player.near`). |
 
 ## The rules here
 
@@ -29,6 +27,7 @@ Movement and view run on springs, so everything has weight. Most important: move
 - **The view:** `camera` only turns where the player points the camera; everything else moves `head`, which the camera sits on. Move the weapon more than the view and turn the view as little as possible, or players get seasick.
 - **Anything multiplied by `gait`** must be zero, or go through a spring, when a foot lands, or the value jumps.
 - **Whatever needs both hands** goes in `hand_free` in `limbs.gd`.
+- **What the player holds never sinks into a wall** (`near.gd`): read [near](near.md) before you hang something on the gun, give something new to a hand, or change a material there.
 - **Something a moment later** (`soon` in `player.gd`): a timer of the tree outlives the game, and a helper that isn't a node (a blow, the throat, the bow) then uses what is freed. T and NEXT in the middle of a stab with an arrow ended the app.
 
 ## Moving
@@ -76,16 +75,6 @@ The user, beside a ramp of a rig: "i cant jump over the stairs when [the stairs 
 
 - **The gun goes over the left arm** (`clears`, `off_arm`, `OVER` in `limbs.gd`; the user, 2026-12-29: never shoot through the arm): whatever the left hand holds, each step measures how near the gun and the first metre of the shot come to the left arm, and the right hand lifts the gun just far enough, tipped to the left, with the elbow out. The gun only moves and tips, so the shot goes where the shot would have gone. `clears` is the last thing in a step that moves the gun: a new pose for the gun goes before `clears`.
 - **Which holds need that** (measured with a look all round): the post and the railing on the crane's floor, the ear of the brute, and the edge while the player looks along the wall. With a throat, a club, the staff, the axe or the brute's arm the left arm is never in the way.
-
-## The gun never sinks into a wall (`near.gd`, issue 86, 2026-12-30)
-
-- **Twins of the materials** (`twin`): while something solid is within `ROOM` of the gun, whatever the player holds wears a twin of the usual material, and the chip takes a twin for 5 to 6 cm away (`Z_CLIP_SCALE` in the shader). Size, light and shadow stay.
-- **Only near something solid**, because a twin also lies over empty shells, smoke and rain between gun and eyes. With nothing near, the picture and the work are as before.
-- **Counted with a robot player close to walls**: part of the gun was in a wall for 2 seconds of each minute with the pistol and 5 to 15 with longer guns, and never since then. Frames and shadows cost the same.
-- **The lift before a wall straight ahead stays** (`close` in `player.gd`), or a long barrel looks painted over the wall.
-- **Never `Z_CLIP_SCALE` in the shader that everything shares** (`paint.gd`): the engine then draws all shadows without the cheap shared shader. For the same reason a shadow never wears a twin (`plain`, in `shade.gd`).
-- **A glove on something in the world never wears a twin** (railing, edge, throat, door, an enemy the player holds off), or the glove lies over what the glove holds. What the player carries in the left hand (axe, club, staff, a brute's arm) does, but not in a blow.
-- **A new setting of a material on the gun** that changes while the player holds the gun goes through `Near.tell`, or the twin doesn't hear of the setting.
 
 ## The free hand (`touch` in `limbs.gd`)
 

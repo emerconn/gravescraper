@@ -21,7 +21,7 @@ class Engine_ extends Node3D:
 
 const PARTS := { # the suite was the longest of all, so there are two
 	false: ["pairs"],
-	true: ["near_a_wall", "one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]}
+	true: ["near_a_wall", "out_of_the_hands", "one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]}
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
@@ -995,6 +995,63 @@ func near_a_wall(a, p) -> void:
 			forgotten[id] = many
 		all[id].free()
 	check(forgotten.is_empty() and all.size() > 45, "every attachment, every part, every thing out of a pocket and every can has a twin (%d) %s" % [all.size(), forgotten])
+
+# Whatever leaves the player's hands near a wall is an ordinary thing again, or the thing would be seen through every wall. And a hand that is in something, or on something, stays there.
+func out_of_the_hands(a, p) -> void:
+	you(a, p)
+	p.guns.assign([a.Guns.make("rifle")])
+	p.loadout.equip(0)
+	var wall := Node3D.new()
+	a.game.add_child(wall)
+	a.box(wall, p.position + p.basis * Vector3(0, 1.5, -0.95), Vector3(2, 3, 0.4), a.matte(Color.GRAY))
+	await frames(60)
+	check(p.near.wearing.size() > 0, "the player stands right before a wall")
+	Club.new(p, "head", 4, p.camera.global_transform)
+	await frames(40)
+	var held: int = twins([p.holds.on.club.upper])[0]
+	p.holds.drop("club")
+	await frames(10)
+	var lies := get_nodes_in_group("gibs").filter(func(b: Variant) -> bool: return is_instance_valid(b))
+	check(held > 1 and lies.size() > 0 and twins(lies)[0] == 0, "a zombie's head that the player drops there has ordinary eyes (%d in the hand, %d lies there)" % [held, lies.size()])
+	p.graft.puts_on_at_once("brute")
+	await frames(40)
+	held = twins(p.near.in_left_hand())[0]
+	p.graft.falls_off(Vector3(0, 3, 0))
+	await frames(10)
+	lies = get_nodes_in_group("gibs").filter(func(b: Variant) -> bool: return is_instance_valid(b))
+	check(held > 1 and lies.size() > 1 and twins(lies)[0] == 0, "and so is a brute's arm that falls off there (%d on the player, %d lie there)" % [held, lies.size()])
+	# Open hands come for the fists while the player drinks
+	p.kit.drink(p.Kit.Soda.sold()[0])
+	await until(func() -> bool: return p.kit.t > p.Kit.Soda.PRESSED + 0.1, 4)
+	var palms := twins(p.grabbing)
+	check(p.kit.how == "soda" and palms[0] == palms[1] and palms[1] > 2, "the open hands that crush a can lie before the wall (%d of %d)" % palms)
+	await until(func() -> bool: return p.kit.how == "", 4)
+	# A flare that catches fire in the hand
+	p.kit.have[0] = "apache"
+	await frames(30)
+	await tap("kit1")
+	await until(func() -> bool: return p.kit.t > 0.6, 3)
+	var burns := twins([p.kit.prop]) if is_instance_valid(p.kit.prop) else [0, 1]
+	check(burns[0] == burns[1] and burns[1] > 4, "the fire of a flare in the hand lies before the wall (%d of %d)" % burns)
+	await until(func() -> bool: return p.kit.how == "", 4)
+	clear(a)
+	wall.free()
+	await frames(60)
+	# Into the iron coffin
+	p.kit.have[0] = "mech"
+	await tap("kit1")
+	await until(func() -> bool: return p.kit.flying.size() > 0 and is_instance_valid(p.kit.flying[-1]) and p.kit.flying[-1].get("mood") == "open", 12)
+	var coffin = p.kit.flying[-1]
+	p.position = coffin.position + Vector3(0, 0, 1.15)
+	p.rotation.y = 0
+	await frames(30)
+	var before: int = p.near.wearing.size()
+	coffin.board()
+	await frames(30)
+	check(before > 0 and p.suit == coffin and twins(p.limbs.arms[0] + p.limbs.arms[1])[0] == 0, "at the levers of the iron coffin the sleeves are ordinary sleeves (%d wore twins before)" % before)
+	coffin.free()
+	p.suit = null
+	you(a, p)
 
 # --- What kind the held enemy is ---
 

@@ -1796,6 +1796,8 @@ func toss(what: MeshInstance3D, speed: Vector3, landing := "mag_drop") -> RigidB
 
 # A loose lump of zombie, made from some of a piece's blocks (null for the whole piece), with other pieces still hanging from the lump.
 func add_gib(piece: Dictionary, cells: Variant, speed: Vector3, with := []) -> RigidBody3D:
+	if piece.mesh.material_override in Player.Near.usual: # off the brute's arm on the player
+		player.near.takes_off()
 	var box: AABB = Gore.extent(piece, cells) if cells != null else Gore.bounds(piece)
 	if box.size == Vector3.ZERO:
 		return null

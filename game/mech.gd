@@ -530,6 +530,7 @@ func board() -> void:
 	me.camera.fov = me.USUAL # whatever the player has set: the glass and the gauges are made for that view. At 110 the glass was a small hole, and at 60 the gauges were cut off
 	me.camera.rotation.z = 0
 	me.gun.hide()
+	me.near.takes_off() # the sleeves lie behind the levers and the display in there
 	me.flash_mesh.hide()
 	me.limbs.on = ""
 	me.limbs.foe = null

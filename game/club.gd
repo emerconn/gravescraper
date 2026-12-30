@@ -153,6 +153,7 @@ func falls(speed: Vector3) -> void:
 	me.holds.end("club")
 	if not is_instance_valid(upper):
 		return
+	me.near.takes_off()
 	var m := MeshInstance3D.new()
 	var whole: MeshInstance3D = upper.get_child(0)
 	m.mesh = whole.mesh

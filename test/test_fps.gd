@@ -4366,6 +4366,10 @@ func dummy(a, at: Vector3, kind := "walker"):
 
 func clear(a) -> void:
 	a.player.last.stops()
+	for b in get_nodes_in_group("gibs"):
+		for m: Node in b.find_children("*", "MeshInstance3D", true, false):
+			if m.material_override in a.Player.Near.usual: # near.gd
+				check(false, "nothing that has left the player's hands is seen through walls (%s)" % b.get_path_to(m))
 	for e in get_nodes_in_group("enemies"):
 		e.remove_from_group("enemies")
 		e.free()

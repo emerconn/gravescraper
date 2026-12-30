@@ -3769,6 +3769,7 @@ func down() -> void:
 			check(low < 0.7, "TWO sees ONE on the floor (%.2f m)" % low)
 		elif who == 1:
 			check(nearest > 0.5 and nearest < 1.2 and low > 1.2, "TWO walks into ONE and gets no further (%.2f m)" % nearest)
+			check(p.near.wearing.size() > 0, "and TWO's gun stays whole before ONE (%d)" % p.near.wearing.size()) # near.gd
 		else:
 			check(fell == sprints, "ONE is knocked over" if sprints else "that doesn't knock ONE over")
 			check(p.weapon().ammo == fired and p.health == 100 and not p.down, "can't shoot meanwhile, and isn't hurt")

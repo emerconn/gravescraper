@@ -122,7 +122,8 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **bridge**: the tower next door falls. `bridge` `bridge_look` `bridge_face` `throng`
 
 **The player**
-- **player**: moving, body, arms. `player` `loadout` `blows` `limbs` `hurdle` `near`
+- **player**: moving, body, arms. `player` `loadout` `blows` `limbs` `hurdle`
+- **near**: the gun before a wall. `near`
 - **edge**: hanging from the edge, the zipline hook. `edge` `wrist` `hook`
 - **tread**: enemies at the edge. `tread`
 - **brink**: pushing over, leaning out. `brink` `ledge` `peer`

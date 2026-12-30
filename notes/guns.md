@@ -84,7 +84,7 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 ## Wear, blood and shells
 
 - **A gun shows what the gun has been through** (`grime.gd`, and `forged` in `paint.gd`): the barrel glows from the muzzle back after a burst, blood of an enemy who bleeds close in front of the player sticks to gun and gloves, dries brown and wears off, rain stands on the gun in drops and washes the gun, and towers and lit windows slide along bare steel as the player turns.
-- **The grime costs no draw**: all of the grime is in the one material every gun and glove has (near a wall in a twin of the material, `near.gd`). The grime only shows within 1.5 m of the player's eyes, or a gun on a wall would be bloody as well. Where a block is comes from `spot`, so a stain stays in place while the gun moves.
+- **The grime costs no draw**: all of the grime is in the one material every gun and glove has (near a wall in a twin of the material, [near](near.md)). The grime only shows within 1.5 m of the player's eyes, or a gun on a wall would be bloody as well. Where a block is comes from `spot`, so a stain stays in place while the gun moves.
 - **Empty shells** (`brass.gd`) are worked out once as the shells fly out, and the shader does the rest, so hundreds may lie about (`MOST`). `lie` keeps where each shell lies, and the shells drop once more when a crate goes (`drops`), each in the shell's own place in the swarm.
 
 ## Pack-a-Punch, on the floor before a boss

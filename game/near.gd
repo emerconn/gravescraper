@@ -8,7 +8,8 @@ const Arena := preload("res://game/arena.gd")
 const PULLS := 0.5 # everything the player holds then counts as 5 to 6 cm away
 const ROOM := 0.2 # metres around the gun, the sleeves and what is in the left hand in which something solid counts: enough for a fast turn, and for the arms of an enemy
 const STAYS := 0.4 # seconds until the usual materials are back
-const BESIDE := ["face", "knife", "bench", "box", "jaws", "throat", "vault", "hurdle", "staggered"] # there the gun or the hands are meant to be in or under something
+const FRIEND := 1.7 # metres to a friend, who has no body that a query would find (`elbow` in coop.gd)
+const BESIDE := ["face", "knife", "bench", "box", "jaws", "throat", "vault", "hurdle", "staggered", "cord"] # there the gun or the hands are meant to be in, on or under something
 
 static var twins := {} # a material: the twin
 static var usual := {} # and back
@@ -57,7 +58,7 @@ static func tell(mat: ShaderMaterial, what: String, value: Variant) -> void:
 func step(delta: float) -> void:
 	calm = 0.0 if meets() else calm + delta
 	var all := held() if calm < STAYS else []
-	var now := all.map(func(n: Node) -> int: return n.get_instance_id())
+	var now := all.map(func(n: Node) -> int: return hash([n.get_instance_id(), n.get_child_count()])) # a flare catches fire in the player's hand, and an open hand comes for a fist
 	if now == wearing:
 		return
 	takes_off()
@@ -79,7 +80,8 @@ static func puts_on(all: Array) -> Array:
 				m.material_override = twin(m.material_override if m.material_override or not one else m.multimesh.mesh.surface_get_material(0))
 	return dressed
 
-# From the next step on everything wears the usual materials, or twins of something else.
+# From the next step on everything wears the usual materials, or twins of something else. Whatever copies a thing out of the player's hands calls takes_off first: the copy lies
+# somewhere in the world, and with a twin the copy would be seen through every wall.
 func takes_off() -> void:
 	for w: Array in worn:
 		if is_instance_valid(w[0]) and w.size() < 3:
@@ -141,8 +143,8 @@ func meets() -> bool:
 	var asks := PhysicsShapeQueryParameters3D.new()
 	asks.shape = shape
 	asks.transform = Transform3D(at.basis.orthonormalized(), at * all.get_center())
-	asks.collision_mask = Arena.AIR | (Arena.ENEMY if me.blow > me.blows.BLOW_TIME and not me.blows.slashes() else 0) # a blow goes into the enemy
-	return not me.get_world_3d().direct_space_state.intersect_shape(asks, 1).is_empty()
+	asks.collision_mask = Arena.AIR | Arena.ROOF | Arena.ENEMY # the bell and the empty iron coffin are on the layer of the ceilings
+	return not me.get_world_3d().direct_space_state.intersect_shape(asks, 1).is_empty() or me.arena.coop and me.arena.coop.mates.values().any(func(m: Node3D) -> bool: return m.visible and m.global_position.distance_to(me.position) < FRIEND)
 
 # Something of each kind, for warmup.gd.
 static func sample(kinds: Array) -> Node3D:
