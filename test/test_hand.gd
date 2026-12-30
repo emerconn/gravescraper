@@ -21,7 +21,7 @@ class Engine_ extends Node3D:
 
 const PARTS := { # the suite was the longest of all, so there are two
 	false: ["pairs"],
-	true: ["one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]}
+	true: ["near_a_wall", "one_handed", "taking_hold", "by_the_throat", "whats_left", "which_target", "right_before_wall", "in_the_middle", "through_a_door"]}
 func _initialize() -> void:
 	var a: Node3D = await new_game(true)
 	a.timer = INF
@@ -884,6 +884,94 @@ func right_before_wall(a, p) -> void:
 	check(p.grabs.what == "shop", "up against the crate you look down at the crate")
 	p.camera.rotation.x = 0
 	crate.free()
+	clear(a)
+
+# --- The gun never sinks into a wall (near.gd) ---
+
+# How many things under some nodes the graphics chip takes for nearer than the things are, and how many there are.
+func twins(all: Array) -> Array:
+	var many := [0, 0]
+	for root: Node in all:
+		for m: Node in [root] + root.find_children("*", "GeometryInstance3D", true, false):
+			var looks := [m.material_override] if (m is MeshInstance3D or m is MultiMeshInstance3D) and m.material_override else []
+			if m is MeshInstance3D and not looks:
+				looks = range(m.mesh.get_surface_count()).map(func(i: int) -> Material: return m.get_active_material(i))
+			for look: Material in looks:
+				many[0] += int("Z_CLIP_SCALE" in look.shader.code)
+				many[1] += 1
+	return many
+
+func near_a_wall(a, p) -> void:
+	you(a, p)
+	var stands := Vector3(18, 0, 20)
+	var wrong := []
+	var things := Node3D.new()
+	a.game.add_child(things)
+	var post := func(on: bool, at := Vector3(0.32, 1.5, -0.66)) -> void: # a doorpost right before the gun
+		for old in things.get_children():
+			old.free()
+		if on:
+			a.box(things, stands + p.basis * at, Vector3(0.36, 3, 0.4), a.matte(Color.GRAY))
+	for id: String in a.Guns.ALL:
+		post.call(false)
+		clear(a)
+		stand_at(a, p, stands)
+		p.guns.assign([a.Guns.make(id)])
+		p.loadout.equip(0)
+		await frames(40)
+		var mine: Array = p.hands + [p.fire] + p.limbs.arms[0]
+		if twins(mine)[0]:
+			wrong.append([id, "with nothing near", twins(mine)])
+		post.call(true)
+		await frames(3)
+		var now := twins(mine)
+		if now[0] != now[1] or now[1] < 6:
+			wrong.append([id, "before a post", now])
+		if p.hands.size() == 1 and p.limbs.palm.visible == false and twins(p.limbs.arms[1])[0] != twins(p.limbs.arms[1])[1]:
+			wrong.append([id, "the left arm on the gun", twins(p.limbs.arms[1])])
+		await frames(20) # until the shadow has looked for new pieces
+		if twins(p.find_children("*", "Node3D", false, false).filter(func(n: Node) -> bool: return n.get_script() == a.Player.Shade))[0]:
+			wrong.append([id, "a shadow with a separate shader"])
+		var other: Node3D = a.Guns.model(id) # on a rack
+		if twins([things, other])[0]:
+			wrong.append([id, "the wall, or the same gun on a rack"])
+		other.free()
+	check(wrong.is_empty(), "with a post right before the gun every gun, both gloves, the sleeves and the fire lie before the post, and nothing else does %s" % [wrong.slice(0, 6)])
+	post.call(false)
+	await frames(40)
+	check(twins(p.hands + p.limbs.arms[0])[0] == 0 and p.near.worn.is_empty(), "and all is as before once the player has gone")
+	# What the player holds in the world is before the glove
+	p.guns.assign([a.Guns.make("pistol")])
+	p.loadout.equip(0)
+	await frames(60)
+	var e = dummy(a, p.position - p.basis.z * 0.85)
+	await until(func() -> bool: return p.limbs.landed, 3)
+	check(p.limbs.on == "zombie" and twins(p.hands)[0] > 0 and twins(p.limbs.arms[1] + [p.limbs.palm])[0] == 0, "a zombie the player holds off: the gun lies before the zombie, and the left glove doesn't (%s, %s of the gun, %s of the arm)" % [p.limbs.on, twins(p.hands), twins(p.limbs.arms[1] + [p.limbs.palm])])
+	e.position = p.position - p.basis.z * 1.0
+	Throat.new(p, e)
+	await frames(5)
+	check(p.holds.has("throat") and twins(p.hands + p.limbs.arms[0] + [p.limbs.palm])[0] == 0, "with a zombie by the throat nothing does, because the gun is under the zombie's chin")
+	p.holds.drop("throat")
+	clear(a)
+	# What the player carries in the left hand
+	post.call(true, Vector3(-0.3, 1.5, -0.62))
+	Club.new(p, "arm1", 4, p.camera.global_transform)
+	await frames(30)
+	var club = p.holds.on.get("club")
+	var arm := twins([club.upper, club.fore, p.limbs.palm] + p.limbs.arms[1]) if club else [0, 1]
+	check(arm[0] == arm[1], "a zombie's arm in the left hand lies before a post, too (%d of %d)" % arm)
+	p.holds.drop("club")
+	# A magazine that flies away is an ordinary thing
+	p.weapon().ammo = 0
+	await tap("reload")
+	var flew := []
+	for i in 90:
+		await physics_frame
+		for b in get_nodes_in_group("gibs"):
+			if b not in flew:
+				flew.append(b)
+	check(flew.size() > 0 and twins(flew.filter(func(b: Variant) -> bool: return is_instance_valid(b)))[0] == 0 and twins(p.hands)[0] > 0, "and the magazine that falls out of the gun is before the post only when the magazine really is (%d)" % flew.size())
+	things.free()
 	clear(a)
 
 # --- What kind the held enemy is ---

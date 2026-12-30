@@ -5,6 +5,7 @@ extends Node3D
 # all twins at once, and never more often than the game steps (enemies don't move more often either). A small movement also waits for the next beat, the same beat for everything that sways
 # or creeps: three bodies that each moved the shadow at another moment kept the lamps as busy as before.
 
+const Near := preload("res://game/near.gd")
 const TURNS := 2.5 # times as far as a piece may move, the end of an axis one metre long may go
 const BEAT := 6 # steps: ten times a second
 const SOON := 4.0 # times as far as a piece may move, and the shadow doesn't wait for the beat: a player who walks
@@ -48,7 +49,7 @@ func gathers() -> void:
 			twin.mesh = m.mesh
 		else:
 			twin.multimesh = m.multimesh
-		twin.material_override = m.material_override
+		twin.material_override = Near.plain(m.material_override)
 		twin.layers = own if own else m.layers
 		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		twin.visible = m.is_visible_in_tree()

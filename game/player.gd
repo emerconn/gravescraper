@@ -9,6 +9,7 @@ const Fire := preload("res://game/fire.gd")
 const Grime := preload("res://game/grime.gd")
 const Sfx := preload("res://game/sfx.gd")
 const Limbs := preload("res://game/limbs.gd")
+const Near := preload("res://game/near.gd")
 const Shade := preload("res://game/shade.gd")
 const Stab := preload("res://game/stab.gd")
 const Kit := preload("res://game/kit.gd")
@@ -151,6 +152,7 @@ var glimmer := OmniLight3D.new() # on a dark floor you still see what you're abo
 var flash_mesh := Node3D.new() # where the barrel ends, and the light of a shot
 var fire := Fire.new() # and what comes out of the barrel
 var grime: Grime # and what the gun has been through
+var near := Near.new(self) # so that the gun never sinks into a wall or an enemy
 var flash_time := 0.0
 var fall := Fall.new(self) # thrown off your feet
 var dragged := Vector3.ZERO # by the enemy that has the player's legs (holds.gd), and how fast
@@ -401,6 +403,7 @@ func _physics_process(delta: float) -> void:
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]
 	limbs.step(delta)
+	near.step(delta)
 	flash_mesh.position.z = weapon().stats.muzzle + hands[hand].position.z
 	flash_mesh.visible = flash_time > 0
 	fire.position = flash_mesh.position
@@ -450,8 +453,8 @@ func _process(delta: float) -> void:
 	if lens:
 		var way := camera.global_basis.inverse() * aim_way()
 		var look := Guns.Lens.look(optic(), aim > 0.02 or optic() != "acog")
-		look.set_shader_parameter("aim", Vector2(way.x, way.y) / -way.z if aim > 0.02 else Vector2.ONE * 9)
-		lens.material_override = look
+		Near.tell(look, "aim", Vector2(way.x, way.y) / -way.z if aim > 0.02 else Vector2.ONE * 9)
+		lens.material_override = look if not near.wearing else Near.twin(look)
 
 # The player ran into a friend. The friend goes down, and the player is thrown back a little. out: away from the friend.
 func bump(out: Vector3) -> void:
@@ -969,6 +972,7 @@ func reload_event(e: Array, id: String) -> void:
 
 # A part of the gun in this hand flies off. Friends see the part as well.
 func throw_out(part: Node3D, i: int, speed: Vector3) -> void:
+	near.takes_off()
 	arena.toss(part.get_child(0), speed)
 	if arena.coop:
 		arena.coop.net.tell("falls", [String(part.name), i, speed])

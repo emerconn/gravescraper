@@ -244,6 +244,14 @@ func _ready() -> void:
 	fire.lasts = 9.0
 	all.add_child(fire)
 	fire.go()
+	var flame := MultiMeshInstance3D.new()
+	flame.multimesh = fire.multimesh
+	flame.material_override = fire.material_override
+	var held := [flame, Guns.model("pistol"), arena.player.limbs.arms[0][0].duplicate(), Arena.mesh_box(Vector3.ONE, Arena.matte(Color("d8d0b4"))), Carrier.Axe.model()] # and what the player holds near a wall (near.gd)
+	Guns.Extras.draw(held[1], [[Vector3.ONE, Vector3.ZERO, "505860", "", Vector3.ZERO], [Vector3.ONE, Vector3.ZERO, "!ff2010", "", Vector3.ZERO]])
+	for scoped: bool in [false, true]:
+		held.append(Arena.mesh_box(Vector3.ONE, Guns.Lens.look("acog" if scoped else "dot", true)))
+	all.add_child(Player.Near.sample(held))
 	var here := arena.player.camera.global_position - arena.player.camera.global_basis.z * 2
 	for smokes: bool in [false, true]: # the bits fly for longer than the warm-up takes
 		var b := arena.burst(here, Color("6a0808"), 1, 0.001)

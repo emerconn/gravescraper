@@ -1,10 +1,11 @@
 extends RefCounted
 # What the gun in the player's hands has been through: a barrel that glows after a long burst and cools from behind, blood of enemies the player killed right
 # in front of the player, on the gun and on the player's gloves, that dries and wears off, rain that stands on the gun in drops, and the city that slides along the gun's
-# steel as you turn. All guns and gloves share one material (Armory.paint), so this only tells that where your muzzle is and how much there is of
+# steel as you turn. All guns and gloves share one material (Armory.paint, and near a wall a twin of that, near.gd), so this only tells that where your muzzle is and how much there is of
 # each. The shader (`forged` in paint.gd) does the rest, block by block, and only within an arm's length of your eyes.
 
 const Armory := preload("res://game/armory.gd")
+const Near := preload("res://game/near.gd")
 const NEAR := 2.6 # metres in which blood gets on you
 const COOLS := 0.085 # share of the heat a second. The barrel's smoke is gone long before
 const DRIES := 14.0 # seconds until the blood is brown
@@ -66,8 +67,8 @@ func step(delta: float) -> void:
 
 func tells(muzzle: Vector3, way: Vector3, near_by := NEAR_BY) -> void:
 	var paint := Armory.paint()
-	paint.set_shader_parameter("muzzle", Vector4(muzzle.x, muzzle.y, muzzle.z, hot))
-	paint.set_shader_parameter("barrel", way)
-	paint.set_shader_parameter("been", Vector3(blood, old, rain))
-	paint.set_shader_parameter("clean", float(me.weapon().get("clean", 0.0)) if me.guns else 0.0)
-	paint.set_shader_parameter("wiped", Vector4(wiped.x, wiped.y, wiped.z, near_by))
+	Near.tell(paint, "muzzle", Vector4(muzzle.x, muzzle.y, muzzle.z, hot))
+	Near.tell(paint, "barrel", way)
+	Near.tell(paint, "been", Vector3(blood, old, rain))
+	Near.tell(paint, "clean", float(me.weapon().get("clean", 0.0)) if me.guns else 0.0)
+	Near.tell(paint, "wiped", Vector4(wiped.x, wiped.y, wiped.z, near_by))

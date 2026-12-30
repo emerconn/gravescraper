@@ -7,6 +7,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const Gore := preload("res://game/gore.gd")
 const Armory := preload("res://game/armory.gd")
+const Near := preload("res://game/near.gd")
 const Bodies := preload("res://game/bodies.gd")
 const THIGH := 0.44
 const SHIN := 0.43
@@ -157,7 +158,7 @@ func dries(delta: float, rain: float) -> void:
 	for piece: Dictionary in stains.values():
 		piece.blood = maxf(piece.blood - delta * lerpf(WEARS, WASHES, rain), 0)
 		stained = stained or piece.blood > 0
-		piece.look.set_shader_parameter("soiled", Vector3(piece.blood, dry, piece.nr))
+		Near.tell(piece.look, "soiled", Vector3(piece.blood, dry, piece.nr))
 
 # An enemy has the player's boot, or the player has found another pair.
 func bares(i: int, on := true) -> void:
