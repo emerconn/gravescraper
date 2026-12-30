@@ -342,7 +342,12 @@ class Site extends Node:
 			if frame.derrick and how.has("holes"): # the tower is coming down, and the derrick fell long ago
 				frame.derrick.is_over(true)
 		# dress() makes the bare boxes look like something.
-		for r in Arena.pieces(plan, "#", 99):
+		var whole := plan # the walls without a window
+		if inside and inside.saints:
+			whole = plan.duplicate()
+			for at: Vector2i in inside.saints:
+				whole[at] = "w"
+		for r in Arena.pieces(whole, "#", 99):
 			arena.box(root, Vector3(r.position.x + r.size.x / 2.0, Arena.WALL_H / 2 / Arena.CELL, r.position.y + r.size.y / 2.0) * Arena.CELL, Vector3(r.size.x * Arena.CELL, Arena.WALL_H, r.size.y * Arena.CELL), null)
 		if tired(): await go
 		for r in Arena.pieces(map, "c", 1): # each crate alone, because crates can break
@@ -365,7 +370,7 @@ class Site extends Node:
 			arena.builder.add_lamps(root, plan, look, posts, number)
 		if tired(): await go
 		var falls: bool = how.has("holes") # the tower is coming down, and nothing may stand in the way (collapse.gd)
-		var taken: Dictionary = arena.builder.add_shops(root, plan, number) if not falls else {}
+		var taken: Dictionary = arena.builder.add_shops(root, plan, number, inside.saints if inside else {}) if not falls else {}
 		if how.has("dark"): # nothing is for sale down there
 			for s in root.get_children():
 				if s is Arena.Shop:

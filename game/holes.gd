@@ -132,6 +132,15 @@ func kind(cell: Vector2i) -> String:
 func is_frame(cell: Vector2i) -> bool:
 	return kind(cell) in ["D", "W"]
 
+# A wall with a window right through the wall (saints in shell.gd): solid, but with an opening.
+func has_window(cell: Vector2i) -> bool:
+	return cell in arena.level.get_meta("saints", {}) and kind(cell) == "#"
+
+# The glass is broken, so enemies may crawl through, too (burrow.gd).
+func looks_through(cell: Vector2i) -> void:
+	if has_window(cell) and not waits(looks_through.bind(cell)) and (cell in gone or opens(cell)):
+		bores(cell)
+
 func frames() -> Dictionary: # shell.gd
 	return arena.level.get_meta("frames", {})
 
@@ -144,7 +153,7 @@ func air(cell: Vector2i) -> PackedByteArray:
 		return airy[cell]
 	var all := PackedByteArray()
 	all.resize(N.x * N.y * N.z)
-	if is_frame(cell):
+	if is_frame(cell) or has_window(cell):
 		all.fill(2)
 		var corner := Vector3(cell.x, 0, cell.y) * Arena.CELL - Vector3.ONE * 0.03
 		for b: Array in boxes_of(cell):
@@ -413,7 +422,7 @@ static var wholes := {}
 func whole(cell: Vector2i) -> PackedByteArray:
 	if cell in full_of:
 		return full_of[cell]
-	if is_frame(cell):
+	if is_frame(cell) or has_window(cell):
 		var some := PackedByteArray()
 		some.resize(ROUGH.x * ROUGH.y * ROUGH.z)
 		var none := air(cell)
@@ -436,7 +445,7 @@ static func bit_of(i: int) -> int:
 
 # The bits of all lumps of a whole wall, a whole crate or a whole frame.
 func whole_bits(cell: Vector2i) -> PackedByteArray:
-	var key: Variant = cell if is_frame(cell) else top(cell)
+	var key: Variant = cell if is_frame(cell) or has_window(cell) else top(cell)
 	if key not in full_bits:
 		var all := PackedByteArray()
 		all.resize(ROUGH.x * ROUGH.y * ROUGH.z)
@@ -559,7 +568,7 @@ func rests_on_both(cell: Vector2i) -> bool:
 # Is there a way through for an enemy on both hands (burrow.gd)?
 func bores(cell: Vector2i) -> void:
 	tunnels.erase(cell)
-	if arena.map[cell] != "#":
+	if arena.map[cell] != "#" or has_window(cell) and arena.shell and not arena.shell.saints[cell].broken: # through glass goes nobody
 		return
 	for up in 3: # the lowest hole is the best
 		for across: int in [1, 0, 2]:
@@ -748,7 +757,7 @@ static func is_wall(s: CollisionShape3D) -> bool:
 func parts(cell: Vector2i) -> void:
 	if cell in bodies:
 		return
-	if is_frame(cell):
+	if is_frame(cell) or has_window(cell):
 		bodies[cell] = arena.level.get_meta("frame_bodies")[cell]
 		return
 	var high := Arena.CRATE_H if arena.map[cell] == "c" else Arena.WALL_H
@@ -835,6 +844,8 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 	if what != "#":
 		frames().erase(cell)
 		fallen[cell] = true
+		arena.shell.loses(cell, way)
+	elif arena.shell and cell in arena.shell.saints:
 		arena.shell.loses(cell, way)
 	if what != "W": # there's no floor under a window
 		var lies: Array = Arena.Memory.rubble(boxes, middle, 12)
@@ -1011,7 +1022,7 @@ func breaks_again(all: Variant) -> void:
 			arena.smash(at, Vector3.UP)
 	if all[1].size() in range(1, 60000):
 		was = Arena.Memory.unpack(all[1]) # as soon as the floor is dressed
-	if arena.shell and all[2].size() == 6 and all[2].all(func(w: Variant) -> bool: return w is Array):
+	if arena.shell and all[2].size() == 7 and all[2].all(func(w: Variant) -> bool: return w is Array):
 		arena.shell.catch_up(all[2])
 	if not Wreck.list(arena):
 		Wreck.again(arena, all[3])

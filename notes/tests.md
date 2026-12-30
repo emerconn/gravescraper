@@ -59,7 +59,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 |---|---|---|
 | `notes`, `unused` | `check_notes.mjs`, `check_words.mjs`, `unused.sh` | Notes, pronouns, commit words. No name or line in the game that nobody needs |
 | `rules` | `test_rules.gd` | The basic rules, and the edge |
-| `inside`, `high`, `floors` | `test_rooms.gd`, `high` in `test_rules.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
+| `inside`, `high`, `floors`, `vaults` | `test_rooms.gd`, `high` in `test_rules.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
 | `rig`, `rig2`, `railings`, `hoist` | `test_rig.gd`, `test_hoist.gd` | Rigs: nothing flies through walkways. Over railings. The floor that hangs from the crane and leans |
 | `goals`, `wages` | `test_goals.gd` | The jobs on a floor, and the current. A job stops paying |
 | `edge`, `debt` | `test_over.gd`, `test_debt.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |

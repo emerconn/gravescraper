@@ -18,7 +18,9 @@ func _initialize() -> void:
 		["floors"]:
 			await floors()
 			await hangings()
-		_: check(false, "pass inside or floors after --")
+		["vaults"]:
+			await vaults()
+		_: check(false, "pass inside, floors or vaults after --")
 	await finish()
 
 # Off the floor again, however the zombie came to lie there.
@@ -649,3 +651,112 @@ func on_the_stairs(a, root: Node3D, n: int, low: float) -> Array:
 		elif m is CollisionShape3D and m.shape is BoxShape3D and not m.disabled and m.get_parent() is StaticBody3D and m.get_parent().collision_layer & (a.WORLD | a.GRATE):
 			looks.call(at.orthonormalized(), m.shape.size, m)
 	return found.keys()
+
+# Church windows right through the wall: glass that breaks, light on both sides, and a way through for the player and the enemies. And what else the player vaults over (hurdle.gd).
+func vaults() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	a.Floors.picked.clear()
+	a.tower_seed = 126785
+	a.go_to_floor(4)
+	a.timer = INF
+	for k in 600:
+		if a.level.has_meta("dressed"):
+			break
+		await physics_frame
+	await frames(20)
+	clear(a)
+	a.alive = 100
+	var up: Vector3 = a.level.global_position
+	var all: Dictionary = a.shell.saints
+	check(all.size() > 9, "a church has %d windows right through the walls, of %d cells of wall" % [all.size(), a.map.values().count("#")])
+	var bad := all.keys().filter(func(c: Vector2i) -> bool:
+		var pane: Vector3 = a.cell_center(c.x, c.y) + up + Vector3.UP * 2.0
+		var out: Vector3 = all[c].out
+		return not a.ray(pane - out * 1.6, pane + out * 1.6, a.WORLD).is_empty() or a.ray(pane - out * 1.6 + Vector3.DOWN * 1.2, pane + out * 1.6 + Vector3.DOWN * 1.2, a.WORLD).is_empty() \
+			or a.holes.whole(c).count(0) < 24 or all[c].glass.size() < 5)
+	check(bad.is_empty(), "each window is open in the middle, solid below, and has glass %s" % [bad.slice(0, 4)])
+	var lit := all.values().filter(func(s: Dictionary) -> bool: return s.lights.size() == 2).size()
+	check(lit * 3 > all.size(), "and throws colours on the floor on both sides (%d of %d)" % [lit, all.size()])
+	var cell: Vector2i = all.keys().filter(func(c: Vector2i) -> bool: return a.shell.saints[c].lights.size() == 2)[0]
+	var one: Dictionary = all[cell]
+	var pane: Vector3 = a.cell_center(cell.x, cell.y) + up + Vector3.UP * 2.0
+	var before := func(far: float, high: float) -> void:
+		p.velocity = Vector3.ZERO
+		p.position = pane - one.out * far + Vector3.DOWN * 1.95
+		p.rotation.y = atan2(-one.out.x, -one.out.z)
+		p.camera.rotation.x = high
+	before.call(3.0, 0.13)
+	p.guns.assign([a.Guns.make("pistol")])
+	p.loadout.equip(0)
+	await frames(60)
+	check(not one.broken and cell not in a.holes.tunnels, "the glass is whole, and nobody crawls through")
+	var lights: Array = one.lights.duplicate()
+	Input.action_press("shoot")
+	await frames(3)
+	Input.action_release("shoot")
+	await frames(10)
+	check(one.broken and lights.all(func(l: Variant) -> bool: return not is_instance_valid(l)) and a.holes.tunnels.get(cell, [0, 0, 9])[2] == 2, "a shot breaks the glass, the colours on the floor go out, and enemies may crawl through %s" % [a.holes.tunnels.get(cell)])
+	check(cell in a.shell.broken()[6], "and a friend who comes later hears of that")
+	# Space, in all the ways
+	var goes := func(run: bool, secs: float) -> Dictionary:
+		var said := {how = "", onto = false, first = 0.0, both = 9.0}
+		var h = p.hurdle
+		Input.action_press("forward")
+		if run:
+			Input.action_press("sprint")
+		var pressed := false
+		for k in int(secs * 60):
+			await physics_frame
+			if not pressed and (run and p.velocity.length() > 5 or not run and k > 1):
+				var hit: Dictionary = a.ray(p.position + Vector3.UP * 0.6, p.position + Vector3.UP * 0.6 - p.basis.z * 1.1, a.WORLD)
+				if hit or not run:
+					Input.action_press("jump")
+					pressed = true
+			elif pressed:
+				Input.action_release("jump")
+			if h.how:
+				said.how = h.how
+				said.onto = h.onto
+				if not said.onto and h.t / h.long < h.leaves: # one boot goes ahead of the other
+					var ahead: float = (p.limbs.feet[0].at - p.limbs.feet[1].at).dot(h.out)
+					said.first = maxf(said.first, ahead)
+			elif said.how and not run:
+				break
+		for key: String in ["forward", "sprint", "jump"]:
+			Input.action_release(key)
+		await frames(30)
+		return said
+	before.call(1.75, 0.0)
+	await frames(10)
+	var said: Dictionary = await goes.call(false, 1.6)
+	check(said.how == "vault" and (p.position - pane).dot(one.out) > 0.9 or said.onto, "the player gets through the window %s" % [said])
+	var crates: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and [-3, -2, -1, 1, 2, 3].all(func(k: int) -> bool: return a.map.get(c + Vector2i(k, 0)) == "."))
+	if crates.is_empty():
+		crates = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "c" and [-2, -1, 1, 2].all(func(k: int) -> bool: return a.map.get(c + Vector2i(k, 0)) == "."))
+	var top: Vector3 = a.cell_center(crates[0].x, crates[0].y) + up
+	for run: bool in [true, false]:
+		p.velocity = Vector3.ZERO
+		p.position = top + Vector3(-4.4 if run else -1.5, 0.05, 0)
+		p.rotation.y = -PI / 2
+		p.camera.rotation.x = 0.0
+		await frames(20)
+		said = await goes.call(run, 1.5)
+		if run:
+			check(said.how == "vault" and not said.onto and p.position.x > top.x + 1.0 and said.first > 0.35, "out of a run the player goes right over a crate, one leg ahead of the other (%.2f m) %s" % [said.first, said])
+		else:
+			check(said.how == "vault" and said.onto and absf(p.position.y - top.y - a.CRATE_H) < 0.1 and p.is_on_floor(), "slowly the player gets up onto the crate %s %s" % [said, p.position - top])
+	p.position = top + Vector3(-1.5, 0.05, 0)
+	await frames(20)
+	Input.action_press("jump")
+	await frames(4)
+	Input.action_release("jump")
+	check(p.hurdle.how == "" and p.velocity.y > 1, "and Space alone is a jump, as ever")
+	await frames(60)
+	# The wall with the window falls
+	var other: Vector2i = all.keys().filter(func(c: Vector2i) -> bool: return not all[c].broken and a.holes.may_fall(c))[0]
+	a.holes.falls(other, all[other].out)
+	await frames(30)
+	check(a.map[other] == "." and all[other].broken and a.ray(a.cell_center(other.x, other.y) + up + Vector3(0, 0.6, 0) - all[other].out * 1.4, a.cell_center(other.x, other.y) + up + Vector3(0, 0.6, 0) + all[other].out * 1.4, a.WORLD).is_empty(), "a wall with a window comes down with the glass")
+	a.free()

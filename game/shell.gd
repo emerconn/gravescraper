@@ -11,6 +11,7 @@ const SILL := Arena.PARAPET_H
 const HEAD := 3.5 # the top of the windows. Windows and doors end at whole blocks (holes.gd), or a strip as thin as paper would stay in the air
 const BAY := 4.0 # about how wide each is
 const DOOR := Vector3(1.9, 3.0, 0.12) # high enough for the iron coffin
+const SOLID_ROUND := [[Vector3(0, 0.5, 0), Vector3(2, 1, 2)], [Vector3(0, 3.5, 0), Vector3(2, 1, 2)], [Vector3(-0.75, 2, 0), Vector3(0.5, 2, 2)], [Vector3(0.75, 2, 0), Vector3(0.5, 2, 2)]] # the wall around a window right through the wall
 const HOLDS := 1.3 # how much a door stands: a walker's strength for so many seconds
 const WARNS := 1.25 # seconds of dust before a zombie comes through the ceiling
 const LIT := 3.1 # how bright a lamp is
@@ -69,6 +70,7 @@ var roof := StaticBody3D.new()
 var panes: Array[Dictionary] = [] # {at: the middle, out: which way is outside, wide, broken, i: which copy, bars: the pane's boxes}
 var sheets := MultiMeshInstance3D.new()
 var doors := {} # cell: {node, body, leaves, along: which way the door leads, angle, speed, strain, shut, goal, broken}
+var saints := {} # cell of a church wall with a window right through the wall: {out: from one side to the other, kind: which picture, broken, glass: the pane's box, lights}
 var frames := {} # cell: the boxes of the door frame or the window frame there, because a frame breaks cell by cell (holes.gd)
 var lamps := [] # {light, on, off, cell, mood, t}
 var disco: Disco # the mirror balls of a nightclub, or null
@@ -107,6 +109,11 @@ func setup(from: Node3D, floor_number: int, of: Dictionary, b: Arena.Mason.Site)
 		if plan[at] == "D":
 			if b.tired(): await b.go
 			hang(at)
+		elif look.wall == "arch" and plan[at] == "#" and hash([arena.tower_seed, number, at, "saint"]) % 100 < 85:
+			for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				var side := Vector2i(way.y, way.x)
+				if plan.get(at + way) == "." and plan.get(at - way) == "." and plan.get(at + side) == "#" and plan.get(at - side) == "#":
+					saints[at] = {out = Vector3(way.x, 0, way.y), kind = hash([arena.tower_seed, at, "picture"]) % Arena.Dressing.Stained.PICTURES.size(), broken = false, glass = [], lights = []}
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(sheets) and not sheets.get_parent(): # the shell never got the windows
@@ -171,6 +178,10 @@ func put_frames(root: Node3D, b: Arena.Mason.Site) -> void:
 		if b.tired(): await b.go
 		all.append_array(frames[cell])
 		bodies[cell] = Arena.hard(root, frames[cell].filter(is_thick).map(func(f: Array) -> Array: return [f[0].origin, f[1]]))
+	for cell: Vector2i in saints:
+		var turned: bool = saints[cell].out.x != 0 # the wall runs along z
+		bodies[cell] = Arena.hard(root, SOLID_ROUND.map(func(s: Array) -> Array: return [arena.cell_center(cell.x, cell.y) + (Vector3(0, s[0].y, s[0].x) if turned else s[0]), Vector3(s[1].z, s[1].y, s[1].x) if turned else s[1]]))
+	root.set_meta("saints", saints)
 	root.set_meta("frames", frames)
 	root.set_meta("frame_bodies", bodies)
 	await arena.builder.batch_slowly(root, all, b)
@@ -181,6 +192,9 @@ static func is_thick(box: Array) -> bool:
 
 # The frame in that cell came down (holes.gd). The door goes along, and so do the panes beside and the splinters that hung from above.
 func loses(cell: Vector2i, way: Vector3) -> void:
+	if cell in saints:
+		break_saint(cell, way, false)
+		return
 	if cell in doors and way:
 		break_door(cell, way, false)
 	for p in panes:
@@ -226,6 +240,18 @@ func pierce(from: Vector3, to: Vector3) -> bool:
 	var b := to_local(to)
 	if disco:
 		disco.pierced(a, b)
+	for cell: Vector2i in saints:
+		var s: Dictionary = saints[cell]
+		if s.broken:
+			continue
+		var pane: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0
+		var here: float = (a - pane).dot(s.out)
+		var there: float = (b - pane).dot(s.out)
+		if here * there > 0 or here == there:
+			continue
+		var at := a.lerp(b, here / (here - there)) - pane
+		if absf(at.y) < 1.05 and absf(at.dot(s.out.cross(Vector3.UP))) < 0.55:
+			break_saint(cell, (b - a).normalized())
 	if arena.is_roof(to) and arena.is_roof(from):
 		return false
 	for p in panes:
@@ -256,6 +282,48 @@ func break_pane(i: int, way: Vector3, told := true) -> void:
 	if arena.coop and told and not arena.quiet:
 		arena.coop.net.tell("shell", [number, "pane", Vector2i(i, 0), way])
 	arena.only_here(smash_pane.bind(p, way))
+
+# The picture in the middle of a church wall. From now on the player sees, shoots and climbs through there, and so do the enemies.
+func break_saint(cell: Vector2i, way: Vector3, told := true) -> void:
+	var s: Dictionary = saints[cell]
+	if s.broken:
+		return
+	s.broken = true
+	if arena.coop and told and not arena.quiet:
+		arena.coop.net.tell("shell", [number, "saint", cell, way])
+	if s.glass:
+		Arena.Holes.hides(s.glass)
+	for l: Variant in s.lights:
+		if is_instance_valid(l):
+			l.queue_free() # no picture, no colours on the floor
+	if arena.shell == self:
+		arena.holes.looks_through(cell)
+	if way:
+		arena.only_here(shatters.bind(cell, way))
+
+# In the colours of the glass, and some pieces stay in the lead.
+func shatters(cell: Vector2i, way: Vector3) -> void:
+	var s: Dictionary = saints[cell]
+	var middle: Vector3 = arena.cell_center(cell.x, cell.y) + Vector3.UP * 2.0
+	var side: Vector3 = s.out.cross(Vector3.UP)
+	var colours: Array = Arena.Dressing.Stained.GLASS.values()
+	for k in 9:
+		var from := to_global(middle + side * randf_range(-0.35, 0.35) + Vector3.UP * (k - 4) * 0.2)
+		var b = arena.burst(from, Color(colours.pick_random()).lightened(0.15), 14 if k % 3 else 8, 0.05 if k % 3 else 0.11)
+		b.direction = way + Vector3.UP * 0.2
+		b.spread = 48
+		b.slowest = 1.5
+		b.fastest = 8.5
+		b.life = 1.4
+		b.smallest = 0.3
+	var stays := []
+	for k in 9:
+		var at := Vector2(0.4 * (1 if k % 2 else -1), randf_range(-0.9, 0.7)) if k < 6 else Vector2(randf_range(-0.35, 0.35), -0.93)
+		var size := Vector3(randf_range(0.08, 0.2), randf_range(0.1, 0.34), 0.03)
+		stays.append([Transform3D(Basis.looking_at(s.out).rotated(s.out, randf_range(-0.6, 0.6)), middle + side * at.x + Vector3.UP * at.y), size, Arena.matte(Color(colours.pick_random()).darkened(0.35))])
+	Arena.batch(get_parent(), stays)
+	arena.play("pane", to_global(middle), randf_range(0.9, 1.2))
+	arena.player.rattle(clampf(0.5 - to_global(middle).distance_to(arena.player.position) / 20, 0, 0.35))
 
 # The hole a broken pane leaves, with the splinters that stay in the frame.
 func open_pane(p: Dictionary) -> void:
@@ -834,6 +902,9 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 		"door":
 			if which in doors:
 				break_door(which, way, false)
+		"saint":
+			if which in saints:
+				break_saint(which, way, false)
 		"open", "push":
 			if which in doors and absf(way.dot(doors[which].along)) > 0.5:
 				open_door(which, way, 4.0, false, 0.8 * float(what == "push"))
@@ -841,7 +912,7 @@ func hear(what: String, which: Vector2i, way: Vector3) -> void:
 # What's broken or open, for a friend who joins later.
 func broken() -> Array:
 	return [range(panes.size()).filter(func(i: int) -> bool: return panes[i].broken), Floors.covered(arena.tower_seed, number).keys().filter(func(c: Vector2i) -> bool: return c not in covered), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].broken),
-		doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal > 0 and not doors[c].broken), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal < 0 and not doors[c].broken), disco.fallen() if disco else []]
+		doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal > 0 and not doors[c].broken), doors.keys().filter(func(c: Vector2i) -> bool: return doors[c].goal < 0 and not doors[c].broken), disco.fallen() if disco else [], saints.keys().filter(func(c: Vector2i) -> bool: return saints[c].broken)]
 
 func catch_up(all: Array) -> void:
 	for i: Variant in all[0]:
@@ -860,6 +931,9 @@ func catch_up(all: Array) -> void:
 	for c: Variant in all[5]:
 		if c is Vector2i and disco:
 			disco.is_gone(c)
+	for c: Variant in all[6]:
+		if c is Vector2i and c in saints:
+			break_saint(c, Vector3.ZERO, false)
 
 # A floor that is built again as the player left the floor (memory.gd): all the breaking happened long ago, so there's no noise and nothing flies.
 func as_left(all: Array) -> void:
@@ -885,6 +959,9 @@ func as_left(all: Array) -> void:
 						b[3].set_instance_transform(b[4], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)))
 	for c: Vector2i in all[5] if disco else []:
 		disco.is_gone(c)
+	for c: Vector2i in all[6] if all.size() > 6 else []:
+		if c in saints:
+			saints[c].broken = true # before the glass is there (dress in builder.gd)
 	for k in 3:
 		for c: Vector2i in all[2 + k]:
 			if c not in doors:
@@ -912,6 +989,10 @@ func shock(at: Vector3, reach: float) -> void:
 			break_pane(p.i, (to_global(p.at) - at).normalized())
 	if at.y > global_position.y + Arena.WALL_H - reach * 0.75:
 		open_roof(at, reach * 0.35)
+	for c: Vector2i in saints:
+		var pane: Vector3 = to_global(arena.cell_center(c.x, c.y) + Vector3.UP * 2.0)
+		if not saints[c].broken and pane.distance_to(at) < reach + 0.5:
+			break_saint(c, (pane - at).normalized())
 	for c: Vector2i in doors:
 		var d: Dictionary = doors[c]
 		if not d.broken and (d.node.global_position + Vector3.UP * 1.3).distance_to(at) < reach * 0.9:

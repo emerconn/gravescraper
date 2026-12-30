@@ -239,7 +239,7 @@ static func pack_limb(g: RigidBody3D, here: Vector3) -> PackedByteArray:
 func break_again(site: Node, inside: Node3D) -> void:
 	var note: Dictionary = site.note
 	var area := Floors.area(site.tower, site.number)
-	if inside and note.walls.size() == 5:
+	if inside and note.walls.size() == 6:
 		inside.as_left([Array(note.panes)] + note.walls.map(func(bits: PackedByteArray) -> Array: return which(area, bits)))
 	if not note.wrecks:
 		return

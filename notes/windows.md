@@ -22,7 +22,14 @@ The user, 2026-12-29, about the first windows (twelve plain squares each): "just
 
 ## Where the pictures show
 
-- **In the walls** (`church_window` in `dressing.gd`): one box of glass with the picture (`glass` in `paint.gd` lays the picture on the box once), in a stone frame with a pointed arch. Clouds before the moon and lightning change the light. The windows go dark with the lamps (`candles`).
-- **On the floor** (`shines`, `light`): a spotlight throws the very same picture, and the lead lies there as shadow.
+- **In the walls** (`saints` in `shell.gd`, `pierced` and `church_window` in `dressing.gd`; the user, 2026-12-30: one piece in the middle of the wall, mirrored from the other side): walls with free floor on both sides have an arch right through, and one box of glass in the middle (`glass` in `paint.gd` lays the picture on the box once), in a stone frame. Clouds before the moon and lightning change the light. The windows go dark with the lamps (`candles`).
+- **On the floor** (`shines`, `light`): a spotlight on each side throws the colours of the picture, blurred (`blurred`), the more the further from the wall, and without lead. The sharp picture on the floor looked like a cartoon (the user, 2026-12-30). The light goes out from 45 m on: with 13 m the user saw the colours go on and off.
 - **In the big windows of the outer wall** (`church` in the shader of `shell.gd`): all pictures beside each other (`beside`), 32 blocks each, one narrow window after the other. The city shows through the glass.
 - **Not brighter than `GLOWS`**: with 1.5 white glass burnt out, and the angel had no eyes.
+
+## Right through the wall
+
+- **The wall piece stays `#` in the map**, with an opening of four blocks (`has_window` in [holes](holes.md)): solid around the window (`SOLID_ROUND`), blocks that never were there in the opening (`air`). So nobody's way changes, and holes, falling walls and memory work as in every wall.
+- **Glass stops nothing**: whatever flies through breaks the glass (`pierce`, `shock`, `break_saint`), the colours on the floor go out, and enemies may crawl through (`looks_through`, [holes](holes.md)). The player vaults through ([player](player.md)).
+- **Friends** hear of the glass as `shell` with `saint`, and the seventh list of `broken` has the broken windows.
+- **No shop stands before a window** (`add_shops` in `builder.gd`).

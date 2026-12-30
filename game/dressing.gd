@@ -46,6 +46,7 @@ func built(color: String, what: String, shine := 0.0) -> Material:
 
 static var candles := {} # everything small that glows in a theme, as [color, power]: rush.gd lets the glow go down with the lamps
 
+var saints := {} # the windows right through a wall (shell.gd)
 var glows := false # whether anything on this side of the wall has been lit
 
 func lit(color: String, power := 2.0) -> Material:
@@ -66,7 +67,7 @@ const APART := 2.2 # metres between two small lights of different colours. Close
 
 # A small light for something that glows, unless there's one of that colour already nearby: each light costs wherever the light reaches.
 func shines(at: Vector3, color: String, power: float, reach: float, way := Vector3.ZERO, window := 0) -> void:
-	if lights.any(func(l: Array) -> bool: return l[1] == color and l[0].distance_to(at) <= (3.0 if way else reach * 0.8)):
+	if lights.any(func(l: Array) -> bool: return l[1] == color and l[0].distance_to(at) <= (3.0 if way else reach * 0.8) and (not way or (l[4] * Vector3(1, 0, 1)).dot(way) > 0)): # a window right through a wall shines on both sides
 		return
 	var others := lights.filter(func(l: Array) -> bool: return l[1] != color and not way and not l[4] and l[0].distance_to(at) <= APART)
 	if others and hash(Vector3i(at * 8)) % 2: # the place decides which colour shines. Once the first colour always did, and no orange tube in the club lit anything
@@ -392,15 +393,11 @@ func wall_tank(at: Vector3, sides: Array) -> void:
 # A picture of glass and lead (stained.gd), deep in a stone frame with a pointed arch.
 func church_window(face: Vector3, way: Vector3, turned: bool, kind: int) -> void:
 	const BLOCK := 1 / 32.0
-	const FOOT := 1.1 # metres over the floor
+	const FOOT := 1.0 # metres over the floor
 	const OUT := 18.8 # blocks from the middle to the outside of the frame
 	glows = true
 	shines(face + way * 0.15 + Vector3.UP * 3.3, "ffffff", 34.0, 6.5, way * 0.8 + Vector3.DOWN, kind)
 	var there := func(x: float, y: float, out: float) -> Vector3: return face + way * out + Vector3.UP * (FOOT + y * BLOCK) + aside(x * BLOCK, turned)
-	var glass := Stained.paint(kind)
-	if look:
-		candles[["ffffff", Stained.GLOWS, kind]] = glass
-	add(flat(Stained.WIDE * BLOCK, Stained.TALL * BLOCK, 0.03, turned), there.call(0, Stained.TALL / 2.0, -0.095), glass)
 	add(flat(1.34, 0.1, 0.24, turned), there.call(0, -1.6, -0.03), paint("7a7269"))
 	for side: float in [-1, 1]:
 		add(flat((OUT - 15) * BLOCK, Stained.SPRINGS * BLOCK, 0.16, turned), there.call(side * (OUT + 15) / 2, Stained.SPRINGS / 2.0, -0.03), paint("6a635e"))
@@ -415,15 +412,38 @@ func church_window(face: Vector3, way: Vector3, turned: bool, kind: int) -> void
 	add(flat(OUT * 2 * BLOCK, 0.12, 0.13, turned), there.call(0, Stained.TALL + 1.92, -0.045), paint("6a635e"))
 	add(flat(0.2, 0.2, 0.22, turned), there.call(0, Stained.TALL + 0.5, -0.01), paint("7a7269"))
 
+# The wall around a window that goes right through the wall, and the one pane in the middle: from the other side the picture is the other way round, as in a real church (the user, 2026-12-30).
+func pierced(at: Vector3, s: Dictionary) -> void:
+	const BLOCK := 1 / 30.0 # the opening is just a metre wide, four blocks of the wall (holes.gd)
+	var turned: bool = s.out.x != 0
+	var stone := built("554f4b", "ashlar")
+	add(flat(1.8, 1.0, 1.8, turned), at + Vector3.UP * 0.5, stone)
+	add(flat(1.8, H - 3.0, 1.8, turned), at + Vector3.UP * (3.0 + (H - 3.0) / 2), stone)
+	for side: float in [-1, 1]:
+		add(flat(0.9 - 15 * BLOCK, 2.0, 1.8, turned), at + Vector3.UP * 2.0 + aside(side * (0.9 + 15 * BLOCK) / 2, turned), stone)
+		for k in 7: # the arch, all the way through
+			var inner: float = Stained.half(Stained.SPRINGS + k * (Stained.TALL - Stained.SPRINGS) / 7.0 + 2.6)
+			if inner < 14.8:
+				var high: float = (Stained.TALL - Stained.SPRINGS) / 7.0 / 32.0
+				add(flat((15 - inner) * BLOCK, high, 1.8, turned), at + Vector3.UP * (1.0 + Stained.SPRINGS / 32.0 + (k + 0.5) * high) + aside(side * (15 + inner) / 2 * BLOCK, turned), stone)
+	var glass := Stained.paint(s.kind)
+	if look:
+		candles[["ffffff", Stained.GLOWS, s.kind]] = glass
+	s.glass = [Transform3D(Basis(), at + Vector3.UP * 2.0), flat(1.0, 2.0, 0.04, turned), glass]
+
 func wall_arch(at: Vector3, sides: Array) -> void:
-	add(Vector3(1.8, H, 1.8), at + Vector3.UP * H / 2, built("554f4b", "ashlar"))
+	var saint: Variant = saints.get(Vector2i(on.x, on.z))
+	if saint:
+		pierced(at, saint)
+	else:
+		add(Vector3(1.8, H, 1.8), at + Vector3.UP * H / 2, built("554f4b", "ashlar"))
 	add(Vector3(2.0, 0.5, 2.0), at + Vector3.UP * 0.25, paint("6a635e"))
 	add(Vector3(2.0, 0.3, 2.0), at + Vector3.UP * (H - 0.15), paint("6a635e"))
 	var each := func(way: Vector3, face: Vector3, turned: bool) -> void:
 		for k: float in [-0.86, 0.86]: # buttresses
 			add(flat(0.24, H - 0.6, 0.2, turned), face - way * 0.02 + Vector3.UP * (H / 2 + 0.1) + aside(k, turned), paint("6a635e"))
-		if rng.randf() < 0.55: # stained glass
-			church_window(face, way, turned, rng.randi() % Stained.PICTURES.size())
+		if saint: # stained glass
+			church_window(face, way, turned, saint.kind)
 		elif rng.randf() < 0.6: # a saint without a head
 			add(flat(0.5, 0.5, 0.3, turned), face + Vector3.UP * 0.75, paint("6a635e"))
 			add(flat(0.36, 1.1, 0.24, turned), face + Vector3.UP * 1.55, paint("8a857c"))

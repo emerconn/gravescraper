@@ -183,8 +183,10 @@ func post_by(at: Vector3, out: Vector3) -> float:
 # Everything that makes a floor look like the floor's theme, a little each frame so the game never stops for the dressing.
 func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, taken: Dictionary, inside: Shell, b: Mason.Site) -> void:
 	var d := Dressing.new(look, hash([arena.tower_seed, floor_number, "dressing"]))
-	if inside and inside.disco:
-		d.bare = inside.disco.cells
+	if inside:
+		d.saints = inside.saints
+		if inside.disco:
+			d.bare = inside.disco.cells
 	var hangs := Flutter.Hangs.new(hash([arena.tower_seed, floor_number, "hangs"]), look)
 	var gates: Dictionary = Rig.of(arena.tower_seed, floor_number).get("gates", {})
 	var rig := Rig.of(arena.tower_seed, floor_number)
@@ -288,6 +290,11 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 			var small := Dressing.light(l)
 			root.add_child(small)
 			Clings.note(root, l[6], l[0], small)
+			if l[4] and Vector2i(l[6].x, l[6].z) in d.saints:
+				d.saints[Vector2i(l[6].x, l[6].z)].lights.append(small)
+	var glass := d.saints.values().filter(func(s: Dictionary) -> bool: return s.glass and not s.broken).map(func(s: Dictionary) -> Array: return s.glass)
+	if glass:
+		Arena.batch(root, glass)
 	if d.grates and not b.how.has("dark"):
 		var vents := Vents.new()
 		vents.name = "vents"
@@ -310,7 +317,7 @@ func batch_slowly(root: Node3D, all: Array, site: Mason.Site) -> void:
 # What's out on the floor during the fight: ammo, and the mystery box as far from the stairs as the box can get. The other shops come up by the
 # stairs afterwards (open_market). Against walls and parapets, never in a passage. Returns the cells the shops stand in and which
 # way the shops' backs are.
-func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
+func add_shops(root: Node3D, plan: Dictionary, floor_number: int, saints := {}) -> Dictionary:
 	var taken := {}
 	if floor_number < 2:
 		return taken
@@ -321,7 +328,7 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int) -> Dictionary:
 	for at: Vector2i in plan:
 		for way in Floors.WAYS:
 			var side := Vector2i(way.y, way.x)
-			if plan[at] == "." and [at, way] not in gates and plan[at + way] in "# " and not Floors.kept_clear(at, floor_number) and plan[at + way + side] in "# " and plan[at + way - side] in "# " \
+			if plan[at] == "." and [at, way] not in gates and plan[at + way] in "# " and not Floors.kept_clear(at, floor_number) and plan[at + way + side] in "# " and plan[at + way - side] in "# " and at + way not in saints \
 				and [at + side, at - side, at - way, at - way + side, at - way - side].all(func(c: Vector2i) -> bool: return plan[c] == "."):
 				spots.append([at, way])
 	if Arena.Goals.of(arena.tower_seed, floor_number) == "bridge": # nothing is for sale where the tower next door comes in
