@@ -2493,7 +2493,7 @@ func shows() -> void:
 		for d in get_nodes_in_group("bodies"):
 			d.grab(d.position + Vector3(3, 2.5, 3))
 		await wait(1.5)
-		FileAccess.open(notes + "/lies", FileAccess.WRITE).store_string(var_to_str(e.parts[0].position if e.parts else Vector3.INF))
+		FileAccess.open(notes + "/lies", FileAccess.WRITE).store_string(var_to_str(e.parts[0].position if is_instance_valid(e) and e.parts else Vector3.INF))
 	await all_at("carried")
 	if is_instance_valid(e) and e.parts:
 		var there: Vector3 = str_to_var(FileAccess.get_file_as_string(notes + "/lies"))
