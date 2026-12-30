@@ -59,6 +59,7 @@ func ask(number: int, how := {}) -> Site:
 	s.wanted = not how.has("ready")
 	s.by = Time.get_ticks_msec() + int(how.soon * 1000) if how.has("soon") else 0
 	s.root = Node3D.new()
+	s.root.name = "floor %d" % number # the suites name what is left behind in memory
 	s.root.position.y = Arena.floor_y(number) + how.get("high", 0.0)
 	s.root.add_child(s)
 	if s.by:
