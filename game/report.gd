@@ -89,10 +89,10 @@ static func ends_of(path: String) -> String:
 static func homeless(text: String) -> String:
 	for home: String in [OS.get_environment("HOME"), OS.get_environment("USERPROFILE")]:
 		if home.length() > 3: # and /Users/al is not the beginning of /Users/albert. Without UCP a big Ö is another letter than a small ö
-			var way := "[\\\\/]+".join(Array(home.replace("\\", "/").split("/", false)).map(func(part: String) -> String: return "\\Q%s\\E" % part))
-			text = RegEx.create_from_string("(*UCP)(?i)[\\\\/]*%s(?![\\w.-]*\\w)" % way).sub(text, "~", true)
+			var way := r"[\\/]+".join(Array(home.replace("\\", "/").split("/", false)).map(func(part: String) -> String: return r"\Q%s\E" % part))
+			text = RegEx.create_from_string(r"(*UCP)(?i)[\\/]*%s(?![\w.-]*\w)" % way).sub(text, "~", true)
 	if not words:
-		for what: String in ["(?i)(?:[a-z]:)?[\\\\/]+(?:users|home|documents and settings)[\\\\/]+[^\\\\/\\s\"':;,)]+(?: [^\\\\/\\s\"':;,)]+)*(?=[\\\\/])", "(?i)(?:[a-z]:)?[\\\\/]+(?:users|home)[\\\\/]+[^\\\\/\\s\"':;,)]+"]:
+		for what: String in [r"(?i)(?:[a-z]:)?[\\/]+(?:users|home|documents and settings)[\\/]+[^\\/\s\"':;,)]+(?: [^\\/\s\"':;,)]+)*(?=[\\/])", r"(?i)(?:[a-z]:)?[\\/]+(?:users|home)[\\/]+[^\\/\s\"':;,)]+"]:
 			words.append(RegEx.create_from_string(what))
 	for what in words:
 		text = what.sub(text, "~", true)
@@ -102,12 +102,12 @@ static func homeless(text: String) -> String:
 # side by side or three colons in all, so the time of day stays.
 static func clean(text: String, who := names()) -> String:
 	text = homeless(text)
-	for pair: Array in [["(?i)\\b[a-z]:[\\\\/]+(?:[^\\\\/:*?\"<>|\\r\\n']+[\\\\/]+)*", ".../"], ["(?i)/(?:volumes|media|mnt|run/media|opt|srv)/(?:[^/:\"\\r\\n']+/)*", ".../"], ["(?i)\\bgrave-\\w+", "CODE"], ["(?i)\\b(?:https?|wss?)://(?!godotengine\\.org|docs\\.godotengine\\.org)\\S+", "LINK"],
-			["(?<![\\d.])(?<!version: )(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?![\\d.]*\\d)(?::\\d+)?", "ADDRESS"],
-			["(?i)(?<![\\w:.])(?=(?:[0-9a-f]*:){3}|[0-9a-f:]*::)[0-9a-f:]{3,}(?:%\\w+)?(?!\\w)", "ADDRESS"], ["[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+", "MAIL"]]:
+	for pair: Array in [[r"(?i)\b[a-z]:[\\/]+(?:[^\\/:*?\"<>|\r\n']+[\\/]+)*", ".../"], [r"(?i)/(?:volumes|media|mnt|run/media|opt|srv)/(?:[^/:\"\r\n']+/)*", ".../"], [r"(?i)\bgrave-\w+", "CODE"], [r"(?i)\b(?:https?|wss?)://(?!godotengine\.org|docs\.godotengine\.org)\S+", "LINK"],
+			[r"(?<![\d.])(?<!version: )(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.]*\d)(?::\d+)?", "ADDRESS"],
+			[r"(?i)(?<![\w:.])(?=(?:[0-9a-f]*:){3}|[0-9a-f:]*::)[0-9a-f:]{3,}(?:%\w+)?(?!\w)", "ADDRESS"], [r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "MAIL"]]:
 		text = RegEx.create_from_string(pair[0]).sub(text, pair[1], true)
 	for name: String in who:
-		text = RegEx.create_from_string("(*UCP)(?i)(?<![\\p{L}\\d])(?<!res://game/)\\Q%s\\E(?![\\p{L}\\d])" % name).sub(text, "NAME", true)
+		text = RegEx.create_from_string(r"(*UCP)(?i)(?<![\p{L}\d])(?<!res://game/)\Q%s\E(?![\p{L}\d])" % name).sub(text, "NAME", true)
 	return text
 
 # A line of a diary. The game says nothing private there, but what the engine said in an error can hold anything.

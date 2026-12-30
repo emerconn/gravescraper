@@ -111,7 +111,7 @@ static func says(text: String) -> String:
 
 static func put(text: String) -> String:
 	if not reads:
-		reads = RegEx.create_from_string("\\[([A-Z0-9][A-Z0-9 /]*)\\]|(?<![\\w'$.])([B-HJ-Z])(?![\\w'.]\\w)(?![\\w'])|(?:\\b[Pp]ress ([1-4])\\b)|(?:(?:(?<=ress [1-4] and )|(?<=with [1-4] or )|(?<=with )(?=[1-4] or [1-4]))([1-4])\\b)|\\b(A)(?= (?:or|and) D\\b)|(?i:(?:the )?\\bright (?:click|mouse button)\\b)|(?i:\\b(?<!right )click(?:ing)?\\b)|\\b(SPACE|Space|SHIFT|Shift|WASD)\\b")
+		reads = RegEx.create_from_string(r"\[([A-Z0-9][A-Z0-9 /]*)\]|(?<![\w'$.])([B-HJ-Z])(?![\w'.]\w)(?![\w'])|(?:\b[Pp]ress ([1-4])\b)|(?:(?:(?<=ress [1-4] and )|(?<=with [1-4] or )|(?<=with )(?=[1-4] or [1-4]))([1-4])\b)|\b(A)(?= (?:or|and) D\b)|(?i:(?:the )?\bright (?:click|mouse button)\b)|(?i:\b(?<!right )click(?:ing)?\b)|\b(SPACE|Space|SHIFT|Shift|WASD)\b")
 	var out := ""
 	var from := 0
 	for m in reads.search_all(text):
