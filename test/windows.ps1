@@ -10,6 +10,7 @@ $picture.Save("$PWD/screen.png")
 Get-Content log.txt
 if ($game.HasExited) { "::error title=Windows app::The game crashed: $($game.ExitCode)"; exit 1 }
 $game.Kill()
+$game.WaitForExit() # or a file is still in use, and the copy fails
 # What the app has prepared for the graphics chip goes into the app of the next release (scripts/shaders/plugin.gd). No failure if something is missing: the app prepares the rest.
 Copy-Item "$env:APPDATA/Gravescraper/shader_cache" shaders -Recurse
 "$((Get-ChildItem shaders -Recurse -File).Count) shaders are ready for the release"
