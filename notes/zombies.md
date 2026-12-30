@@ -37,7 +37,7 @@ Other notes: [wounds](wounds.md) (losing parts, blades, blood, organs), [thrown]
 ## Walking
 
 - **Weight** (`walk`): the weight goes over one leg before the other leg lifts, and hips, chest (`trunk`, a spring) and head follow.
-- **Feet that stay put** (`tread`): a foot or fist has a spot on the floor (`spots`), leaves the spot for part of each step and lands where the foot will be needed, which calls `foot_down`. `on_sole` keeps the toes or heel on that spot. `footing` in `test_fps.gd` measures how far feet slide.
+- **Feet that stay put** (`tread`): a foot or fist has a spot on the floor (`spots`), leaves the spot for part of each step and lands where the foot will be needed, which calls `foot_down`. `on_sole` keeps the toes or heel on that spot. `footing` in `test_gore.gd` measures how far feet slide.
 - **Near and far** (`CLOSE`, `shamble`): only within `CLOSE` of the player do the feet stay put. Further off zombies walk the cheap way, every second or third step, because a crowd is 30 and more. Keep that split, and measure after a change.
 - **No two zombies walk alike**: `lame`, `stiff`, `broken` (neck), `jerky`, `sway`, `carry`. Zombies hurry, dawdle and stop to listen (`be_moody`) without being slower on the whole.
 - **In a crowd** (`jostle`): zombies knock shoulders and turn sideways to get past other zombies. Zombies trip over bodies and find the balance again (`stumble_on`), and feel along walls (`wall_at`).

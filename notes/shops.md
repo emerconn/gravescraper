@@ -46,7 +46,7 @@ When a floor is cleared, `open_market` in `yard.gd` brings up one yard in front 
 - **Builds** (the user wants to lean into the roguelike side): an upgrade should change what the player does and feed other upgrades of the same build, not only raise a number. `Perks.deal` leans towards what the player has started (`LEANING`).
 - **Upgrades for two builds** (`also` in `perks.gd`): six upgrades link two builds and count for both, so all six turn up when the player has started on either.
 - **An upgrade's effect is where the effect happens**: search for the upgrade's id in quotes. A new upgrade is a line in `ALL` in `perks.gd`.
-- **Each upgrade has a test** in `test/test_fps.gd`, under "What the upgrades do" or in `more_upgrades`.
+- **Each upgrade has a test** in `test/test_wares.gd`, under "What the upgrades do" or in `more_upgrades`.
 
 ## Sodas
 

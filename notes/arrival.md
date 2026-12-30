@@ -22,7 +22,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 | `game/copter.gd` | What the helicopter and the soldier look like, and how the soldier's joints move. |
 | `game/pilot.gd` | How a helicopter flies: a smooth curve, the speed that a pilot could fly there, and the body that leans because of the forces. |
 | `game/beam.gd` | The light of a searchlight in the air, also for the Apache, and what a searchlight throws on a wall. |
-| `test/test_arrival.gd` | The suite `arrives`. The suite `flown` in `test/test_coop.gd` has two players on two ropes. |
+| `test/test_arrival.gd` | The suite `arrives`. The suite `flown` in `test/test_coop_lobby.gd` has two players on two ropes. |
 
 ## When the scene comes
 

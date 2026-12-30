@@ -51,7 +51,7 @@ paths:
 - **When the shoulder goes first although the player walks** (`hand_free`): a pair, a bow, a minigun, a scythe, reloading, aiming, shooting, and everything in `holds.gd` that has the left hand. Backwards and sideways the player's back opens the door.
 - **Thrown, dragged or in the iron coffin** (`walks`) the player goes through as before, without hands.
 - **Friends** see arms and gun anyway. `push` and `open` are heard as late as the friend's body is shown (`hear_later` in `coop.gd`), or the door would open before the friend's hand is there.
-- **To look at every step:** the scene of the suite `inside` (`through_doors` in `test_fps.gd`) measures after everything is drawn (`Late`). A number read right after `physics_frame` is one step old.
+- **To look at every step:** the scene of the suite `inside` (`through_doors` in `test_rooms.gd`) measures after everything is drawn (`Late`). A number read right after `physics_frame` is one step old.
 
 ## Who comes in
 

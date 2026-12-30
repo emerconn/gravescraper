@@ -37,7 +37,7 @@ Coffins, pews, desks, hedges, carpet and boards catch fire, glow in the seams, t
 
 ## Tests
 
-- Suite `blaze`, and "a fire" in `amid2` (`test_coop.gd`).
+- Suite `blaze`, and "a fire" in `amid2` (`test_coop_events.gd`).
 
 ## Sound
 

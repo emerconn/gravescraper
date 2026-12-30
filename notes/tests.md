@@ -21,10 +21,10 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 ## Run suites
 
-- **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot in Docker, on a copy of the project.
+- **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. 
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script explain `--`.
-- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in five to seven minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites.
-- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, and with `wait` at the end. The log has one fold for each suite, and `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
+- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about five minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`.
+- **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link. `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
 - **How rare is a failure?** `TIMES=10 scripts/try.sh hangs` runs the suite on ten machines.
 - **At most five games at once** (`GAMES` in `scripts/test.sh`), for all agents together, because the user plays on this computer. The co-op suites run in real time and fail on a busy machine, so `test.sh` gives the co-op suites more of the processor (`--cpu-shares`).
 - **Never edit files while a suite runs:** a second try reads the files again.
@@ -53,21 +53,23 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 ## Which suite checks what
 
+`coop` means one of `test/test_coop_*.gd`: `test/coop.sh` looks for the function with the name of the suite.
+
 | Suite | Script | What the suite checks |
 |---|---|---|
 | `notes`, `unused` | `check_notes.mjs`, `check_words.mjs`, `unused.sh` | Notes, pronouns, commit words. No name or line in the game that nobody needs |
-| `rules` | `test_fps.gd` | The basic rules, and the edge |
-| `inside`, `high`, `floors` | `test_fps.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
-| `rig`, `rig2`, `railings`, `hoist` | `test_fps.gd` | Rigs: nothing flies through walkways. Over railings. The floor that hangs from the crane and leans |
-| `goals`, `wages` | `test_fps.gd` | The jobs on a floor, and the current. A job stops paying |
-| `edge`, `debt` | `test_fps.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
-| `guns`, `aims`, `fits`, `bow`, `rope` | `test_fps.gd`, `test_rope.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow |
-| `gore`, `wares`, `noises` | `test_fps.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
-| `fliers`, `drones`, `mech` | `test_fps.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
-| `kaboom`, `topple` | `test_fps.gd` | The KABOOM. The skyscraper falls |
+| `rules` | `test_rules.gd` | The basic rules, and the edge |
+| `inside`, `high`, `floors` | `test_rooms.gd`, `high` in `test_rules.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
+| `rig`, `rig2`, `railings`, `hoist` | `test_rig.gd`, `test_hoist.gd` | Rigs: nothing flies through walkways. Over railings. The floor that hangs from the crane and leans |
+| `goals`, `wages` | `test_goals.gd` | The jobs on a floor, and the current. A job stops paying |
+| `edge`, `debt` | `test_over.gd`, `test_debt.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
+| `guns`, `aims`, `fits`, `bow`, `rope` | `test_guns.gd`, `test_fits.gd`, `test_rope.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow |
+| `gore`, `wares`, `noises` | `test_gore.gd`, `test_wares.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
+| `fliers`, `drones`, `mech` | `test_fliers.gd`, `test_mech.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
+| `kaboom`, `topple` | `test_kaboom.gd` | The KABOOM. The skyscraper falls |
 | `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
 | `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm*.gd` | Worm |
-| `bot` | `test_fps.gd` | A bot clears and climbs three floors |
+| `bot` | `test_rules.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Edge. Hook. The coffin falls |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
 | `hand`, `hand2`, `arm`, `staff`, `ride` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back |
@@ -91,17 +93,17 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts ([trials](trials.md)) |
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
 | `chaos`, `seams`, `snarl` | `test_chaos.gd` | A bot and the console do everything. `snarl`: ropes |
-| `climb`, `fight`, `join`, `down` | `test_coop.gd` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
-| `kinds`, `wings`, `faces`, `chiefs` | `test_coop.gd` | Special enemies, fliers, parasites and bosses, the same for both players |
-| `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
-| `storm`, `amid3`, `amid4` | `test_coop.gd` | Three break everything. A friend joins amid lightning or the worm |
-| `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
-| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
-| `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
-| `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
-| `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
-| `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `test_coop.gd` | Helicopter. The lobby |
-| `alone`, `hosts` | `test_coop.gd` | Games through a slow line see the same. Strangers, too many players, another version, a host who leaves |
+| `climb`, `fight`, `join`, `down` | `coop` | Two climb together. Three do everything at once. A friend joins. A friend goes down |
+| `kinds`, `wings`, `faces`, `chiefs` | `coop` | Special enemies, fliers, parasites and bosses, the same for both players |
+| `shows`, `walls`, `bang` | `coop` | Whatever one player does, breaks or blows up, the friend sees |
+| `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or the worm |
+| `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges` | `coop` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
+| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped` | `coop` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
+| `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
+| `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
+| `bells`, `late`, `amid`, `amid2`, `unfound` | `coop` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
+| `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `coop` | Helicopter. The lobby |
+| `alone`, `hosts` | `coop` | Games through a slow line see the same. Strangers, too many players, another version, a host who leaves |
 | `routers` | `routers.sh`, `routers.gd` | Two games meet through routers ([meeting](meeting.md)) |
 
 ## Files

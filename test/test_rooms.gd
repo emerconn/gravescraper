@@ -1,0 +1,651 @@
+extends "res://test/test_fps.gd"
+# Ceilings, windows, doors, getting up, and 2,400 generated floors.
+# docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_rooms.gd -- inside
+
+const GetUp := preload("res://game/getup.gd")
+# The hand or the shoulder is on a door before the door moves, whatever the player has in hand (threshold.gd).
+class Late extends Node: # comes after all that is drawn, so the glove is where the player sees the glove
+	signal drawn
+	func _process(_delta: float) -> void:
+		drawn.emit()
+
+func _initialize() -> void:
+	match Array(OS.get_cmdline_user_args()):
+		["inside"]:
+			await indoors()
+			await through_doors()
+			await gets_up()
+		["floors"]:
+			await floors()
+			await hangings()
+		_: check(false, "pass inside or floors after --")
+	await finish()
+
+# Off the floor again, however the zombie came to lie there.
+func gets_up() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	a.timer = INF
+	p.god = true
+	p.position = Vector3(30, 0, 30)
+	var bad := []
+	var ways := {}
+	for kind: String in ["walker", "runner", "spitter", "host", "brute", "summoner", "floater", "walker without legs"]:
+		for lies: String in ["belly", "back", "back", "side", "sits"]: # twice on the back: four of ten roll over all the same, and once in 600 runs all seven did
+			clear(a)
+			a.alive = 100
+			for b in get_nodes_in_group("bodies") + get_nodes_in_group("gibs"):
+				b.free()
+			var e = dummy(a, Vector3(16, 0, 14), kind.split(" ")[0])
+			e.rotation.y = randf() * TAU
+			if "without" in kind:
+				e.sever(2, Vector3.UP)
+				e.lose(2)
+			await frames(3)
+			e.limp()
+			var turned: Basis = {belly = Basis(Vector3.RIGHT, -PI / 2), back = Basis(Vector3.RIGHT, PI / 2), side = Basis(Vector3.BACK, PI / 2), sits = Basis()}[lies].rotated(Vector3.UP, randf() * TAU)
+			var stood: Transform3D = e.transform.translated(Vector3.UP * 0.9).affine_inverse() # as the zombie faced, or `back` was the belly half of the time
+			for b in e.parts: # the whole zombie, laid down like that
+				b.transform = Transform3D(turned, Vector3(16, 0.45, 14)) * (stood * b.transform)
+				b.linear_velocity = Vector3.ZERO
+			var hull_was := [e.hull.position.y, e.hull.shape.height]
+			var health: int = e.health
+			var secs := 0.0
+			var jumps := 0.0
+			var worst := []
+			var was := []
+			for i in 60 * 9:
+				await physics_frame
+				if e.rouse:
+					ways[e.rouse.keys[0] == GetUp.SUPINE] = true
+					secs += 1.0 / 60
+					var now := [1, 8, 10, 7, 9].map(func(k: int) -> Vector3: return e.pieces[k].mesh.global_position if not e.pieces[k].has("gone") else Vector3.ZERO)
+					if was:
+						for k in now.size():
+							if now[k].distance_to(was[k]) / e.size > jumps:
+								jumps = now[k].distance_to(was[k]) / e.size
+								worst = [k, e.rouse.n, snappedf(e.rouse.t, 0.01)]
+					was = now
+				elif secs > 0:
+					break
+			await frames(40)
+			var ok: bool = e.parts.is_empty() and e.getting_up <= 0 and e.health == health and secs > (0.3 if "without" in kind or kind == "runner" else 1.0) and secs < (6.5 if kind == "brute" else 5.0) and jumps < 0.22 \
+				and absf(e.position.y) < 0.2 and Vector2(e.position.x - 16, e.position.z - 14).length() < 2.5
+			if "without" not in kind:
+				ok = ok and (e.pieces[1].mesh.global_position.y > 1.0 * e.size) and absf(e.hull.position.y - hull_was[0]) < 0.01 and absf(e.hull.shape.height - hull_was[1]) < 0.01
+			if not ok:
+				bad.append([kind, lies, "%.1f s" % secs, "%.2f m at once" % jumps, worst, e.position, e.pieces[1].mesh.global_position.y, e.hull.position.y, hull_was])
+	check(bad.is_empty() and ways.size() == 2, "a zombie on the floor gets up, off the belly or the back, and no part of the zombie jumps %s" % [bad.slice(0, 9)])
+	# Hit while the zombie gets up
+	clear(a)
+	a.alive = 100
+	var e = dummy(a, Vector3(16, 0, 14))
+	e.limp()
+	for i in 300:
+		await physics_frame
+		if e.rouse and e.rouse.n > 1:
+			break
+	check(e.rouse != null and e.hull.rotation.x > 1, "what shots meet lies on the floor as well")
+	e.launch(Vector3.BACK, 7)
+	await frames(3)
+	check(e.rouse == null and not e.parts.is_empty() and absf(e.hull.rotation.x) < 0.01, "and the zombie can be thrown halfway up")
+	await frames(60 * 7)
+	check(e.parts.is_empty() and e.rouse == null and e.getting_up <= 0 and e.pieces[1].mesh.global_position.y > 1.0, "and gets up again")
+	for how: String in ["leg", "ice", "butt", "loose"]:
+		clear(a)
+		a.alive = 100
+		e = dummy(a, Vector3(16, 0, 14))
+		e.limp()
+		for i in 300:
+			await physics_frame
+			if e.rouse and e.rouse.n > 1:
+				break
+		match how:
+			"leg":
+				e.sever(2, Vector3.UP)
+				e.lose(2)
+				await frames(60)
+				check(e.rouse == null and e.crawling and e.hull.rotation.x > 1 and e.getting_up <= 0, "without a leg the zombie stays down there and crawls")
+			"ice":
+				e.chill(1.0, 1, 100)
+				var at: int = e.rouse.n
+				await frames(60)
+				check(e.frozen > 0 and e.rouse != null and e.rouse.n == at, "ice stops the zombie halfway")
+				await frames(60 * 8)
+				check(not is_instance_valid(e) or e.health <= 0 or e.rouse == null, "and then the zombie goes on")
+			"butt":
+				e.stagger(Vector3.BACK, 7)
+				await frames(3)
+				check(e.rouse == null and not e.parts.is_empty(), "a blow puts the zombie down again")
+			"loose":
+				e.loose.fill(1.0)
+				e.loosened = 0.5
+				await frames(60)
+				check(e.loose[0] == 0, "what was hit doesn't stay stiff")
+	a.free()
+
+# Floors with a ceiling, windows and doors.
+# Every church window is a picture of many pieces with lead between the pieces, and no two are alike (the user, about twelve plain squares).
+func church_windows(a) -> void:
+	var Stained = a.Dressing.Stained
+	var bad := []
+	var seen := {}
+	for k: int in Stained.PICTURES.size():
+		var skin: Image = Stained.draw(k)[0]
+		var lead := 0
+		var many := 0
+		var colours := {}
+		for y in Stained.TALL:
+			for x in Stained.WIDE:
+				if absf(x - Stained.WIDE / 2.0 + 0.5) < Stained.half(Stained.TALL - y - 0.5):
+					var c := skin.get_pixel(x, y)
+					many += 1
+					if c.v < 0.09:
+						lead += 1
+					else:
+						colours[int(c.h * 12) * 10 + int(c.s * 3)] = true
+		seen[skin.get_data()] = true
+		if lead < many * 0.18 or lead > many * 0.6 or colours.size() < 6:
+			bad.append([k, lead, many, colours.size()])
+	check(bad.is_empty() and seen.size() == Stained.PICTURES.size() and seen.size() >= 8, "every church window is a picture of coloured glass and lead, each another one %s" % [bad])
+
+func through_doors() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	a.go_to_floor(2)
+	a.timer = INF
+	a.alive = 100
+	await frames(90)
+	var late := Late.new()
+	late.process_priority = 1000
+	a.add_child(late)
+	var doors: Array = a.shell.doors.values()
+	# From three metres before the door to a metre behind the door. Says when the door began to move, how near the glove and the elbow were, and how long all that took.
+	var goes := func(d: Dictionary, gun: String, keys: Array, before := Callable(), turned := 0.0) -> Dictionary:
+		p.guns.assign([a.Guns.make(gun)] if gun != "pair" else [a.Guns.make("pistol", 1)])
+		p.loadout.equip(0)
+		p.position = d.node.global_position - d.along * 3.0 + Vector3.UP * 0.05
+		p.rotation.y = atan2(-d.along.x, -d.along.z) + turned
+		p.camera.rotation = Vector3.ZERO
+		p.velocity = Vector3.ZERO
+		p.stamina = 1.0
+		await frames(50)
+		if before:
+			await before.call()
+		var t = p.threshold
+		var said := {how = "", glove = 9.0, elbow = 9.0, steps = 0, on_wood = 0, off_wood = 0, slowest = 99.0, early = false, place = Callable(), back = 0}
+		for key: String in keys:
+			Input.action_press(key)
+		for i in 200:
+			await physics_frame
+			await late.drawn
+			var far: float = (p.position - d.node.global_position).dot(d.along)
+			said.steps += int(far > -2.0)
+			var glove: float = (p.limbs.palm.global_position - t.glove().origin).length()
+			if t.how and is_same(t.d, d) and not t.met:
+				said.early = said.early or not d.shut or absf(d.angle) > 0.01
+			if t.met and is_same(t.d, d) and not said.how:
+				said.how = t.how
+				said.glove = glove if p.limbs.palm.visible else 9.0
+				said.elbow = absf((p.limbs.arms[1][0].global_transform * Vector3(0, 0, 0.165) - d.node.global_position).dot(d.along))
+				said.out = p.limbs.out
+				said.place = p.limbs.place
+			if said.how and t.how == "hand":
+				said.on_wood += int(glove < 0.02)
+				said.off_wood += int(glove >= 0.02)
+			if said.how:
+				said.slowest = minf(said.slowest, p.velocity.dot(d.along))
+			if far > 1.0:
+				break
+		for key: String in keys:
+			Input.action_release(key)
+		for i in 60:
+			await physics_frame
+			said.back += int(p.limbs.palm.visible)
+		said.open = not d.shut and absf(d.angle) > 1.5
+		return said
+	var d: Dictionary = doors[0]
+	var first: Dictionary = await goes.call(d, "pistol", ["forward"])
+	check(first.how == "hand" and first.open and not first.early, "walking, the player's hand opens a door, and the door waits for the hand %s" % first)
+	check(first.glove < 0.03 and first.out >= 1, "the glove is on the wood as the door begins to move (%.3f m)" % first.glove)
+	check(first.on_wood > 7 and first.off_wood < 3, "and the glove stays on the wood while the door swings away (%d steps, %d off the wood)" % [first.on_wood, first.off_wood])
+	check(first.back < 30 and not p.limbs.palm.visible and p.hands[0].get_node("left").visible, "then the hand is back on the gun (%d steps)" % first.back)
+	var again: Dictionary = await goes.call(d, "pistol", ["forward"])
+	check(again.how == "" and again.steps >= first.steps - 6, "an open door needs no hand, and the way through a shut door takes no longer (%d and %d steps)" % [first.steps, again.steps])
+	var runs: Dictionary = await goes.call(doors[1], "pistol", ["forward", "sprint"])
+	check(runs.how == "shoulder" and runs.open and not runs.early and runs.elbow < 0.25 and runs.back < 30 and p.hands[0].get_node("left").visible, "running, the player's shoulder is at the door as the door flies open (%.2f m) %s" % [runs.elbow, runs])
+	check(runs.slowest > p.SPEED * 0.9, "and the player keeps most of the speed (%.1f m/s)" % runs.slowest)
+	var long: Dictionary = await goes.call(doors[2], "rifle", ["forward"])
+	check(long.how == "hand" and long.glove < 0.03 and long.back < 30 and p.weapon().id == "rifle", "the right hand holds a rifle alone for that moment")
+	# With no hand free the shoulder goes first, and the left hand keeps what the left hand holds
+	var n := 3
+	for what: String in ["pair", "bow", "minigun", "reload", "aim", "axe", "graft"]:
+		var gun: String = what if what in ["pair", "bow", "minigun"] else "pistol"
+		var place := [Callable()]
+		var got: Dictionary = await goes.call(doors[n], gun, ["forward", "aim"] if what == "aim" else ["forward"], func() -> void:
+			match what:
+				"reload":
+					p.weapon().ammo = 3
+					p.reload_time = 2.5
+					p.reloading = 2.5
+				"axe":
+					a.carriers.lays("axe", Transform3D(Basis(), p.position), Vector3.ZERO).taken(true)
+					await frames(60)
+				"graft":
+					p.graft.puts_on_at_once("brute")
+					await frames(20)
+			place[0] = p.limbs.place)
+		check(got.how == "shoulder" and got.open and got.elbow < (0.35 if what != "aim" else 0.5) and got.place == place[0], "with %s in the way the shoulder opens the door, and no hand lets go %s" % [what, got])
+		if what == "axe":
+			check(p.axe != null and p.holds.has("axe"), "the axe is still in the player's hand")
+			p.holds.drop("axe")
+			p.axe.gone()
+		n += 1
+	p.graft.gone()
+	var backwards: Dictionary = await goes.call(doors[n], "pistol", ["back"], Callable(), PI)
+	check(backwards.how == "back" and backwards.open and backwards.glove > 8, "backwards the player's back opens the door %s" % backwards)
+	a.free()
+
+func indoors() -> void:
+	var church: Node3D = await new_game()
+	church_windows(church)
+	church.free()
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	a.go_to_floor(2)
+	a.timer = INF
+	a.alive = 100
+	await frames(90) # until the whole floor is there
+	var s = a.shell
+	var ground: float = a.floor_y(2)
+	check(s and s.covered.size() > 150 and s.panes.size() > 8 and s.doors.size() >= 6, "floor 2 is inside: %d panels, %d windows, %d doors" % [s.covered.size(), s.panes.size(), s.doors.size()])
+	check(s.covered.keys().all(func(c: Vector2i) -> bool: return not a.stairs_of(2).cells.has_point(c)), "with the sky open over the stairs")
+	var missing: Array = s.covered.keys().filter(func(c: Vector2i) -> bool: return a.level.get_meta("panels").get(c, []).is_empty())
+	check(missing.is_empty(), "and something to see everywhere else (%d bare)" % missing.size())
+	# Doors: the player pushes doors, doors push back, and zombies break doors.
+	var cell: Vector2i = s.doors.keys()[0]
+	var d: Dictionary = s.doors[cell]
+	var at: Vector3 = a.cell_center(cell.x, cell.y) + Vector3.UP * (ground + 0.05)
+	var stand := func(far: float) -> void:
+		p.position = at - d.along * far
+		p.velocity = Vector3.ZERO
+		p.rotation.y = atan2(-d.along.x, -d.along.z)
+		p.camera.rotation = Vector3.ZERO
+	stand.call(2.0)
+	await frames(20)
+	check(d.shut and not a.ray(at + Vector3.UP - d.along * 1.5, at + Vector3.UP + d.along * 1.5, a.WORLD).is_empty(), "a door is shut, and hides what's behind the door")
+	var lamps: Array = a.bounce.lights.filter(func(l: Variant) -> bool: return is_instance_valid(l) and l.get_parent() == a.level)
+	var unseen := func() -> Array: return lamps.filter(func(l: Light3D) -> bool: return l.layers == 0)
+	for i in 600: # another thread works out who sees what
+		if not a.bounce.asked and unseen.call():
+			break
+		await physics_frame
+	var behind := func(l: Light3D) -> bool: return not a.ray(p.camera.global_position, l.global_position, a.WORLD).is_empty()
+	check(unseen.call().size() > 3 and unseen.call().all(behind), "lamps in other rooms aren't drawn (%d of %d), and lamps in sight are" % [unseen.call().size(), lamps.size()])
+	var hues := {} # two tubes of different colours close to each other, at a hundred places: the chip pays for one light, and each colour shines at some places
+	for i in 100:
+		var room := preload("res://game/dressing.gd").new(a.Floors.theme(a.tower_seed, 2), i)
+		room.shines(Vector3(i * 2.0, 1.9, i % 7), "2ae8ff", 2.0, 5.0)
+		room.shines(Vector3(i * 2.0 + 1.2, 1.9, i % 7), "ffd02a", 2.0, 5.0)
+		hues[room.lights[0][1]] = hues.get(room.lights[0][1], 0) + 1
+		if room.lights.size() != 1:
+			hues.both = 0
+	check(hues.size() == 2 and hues.values().min() > 25, "tubes of two colours take turns in lighting the room %s" % hues)
+	Input.action_press("forward")
+	await frames(60)
+	Input.action_release("forward")
+	check(unseen.call().all(behind), "and once the door is open, the lamps behind the door are drawn")
+	check((p.position - at).dot(d.along) > 1.0 and not d.shut, "the player just walks through the door")
+	var swung := func(o: Dictionary, way: Vector3) -> bool: # both halves are on the far side
+		return o.leaves.all(func(l: Node3D) -> bool: return (l.global_transform * Vector3(s.DOOR.x / 2, 1, 0) - o.node.global_position).dot(way) > 0.8)
+	check(swung.call(d, d.along), "and the door opens the way the player is going")
+	for k in 2:
+		var o: Dictionary = s.doors.values()[2 + k]
+		var way: Vector3 = o.along * (1 - k * 2)
+		p.position = o.node.global_position - way * 2.0 + Vector3.UP * 0.05
+		p.rotation.y = atan2(-way.x, -way.z)
+		p.velocity = Vector3.ZERO
+		await frames(10)
+		Input.action_press("forward")
+		await frames(60)
+		Input.action_release("forward")
+		check(swung.call(o, way), "from either side (%.2f)" % o.angle)
+	p.position = at + d.along * 3
+	await frames(60 * 5)
+	check(not d.shut and absf(d.angle) > 1.6 and d.shape.disabled, "and the door stays open behind the player (%.2f)" % d.angle)
+	var runs = dummy(a, at - d.along * 2.0)
+	runs.speed = 2.0
+	await frames(100)
+	check(not d.broken and (runs.position - at).dot(d.along) > -0.5, "zombies just come through an open door")
+	clear(a)
+	a.alive = 100
+	cell = s.doors.keys()[1]
+	d = s.doors[cell]
+	at = a.cell_center(cell.x, cell.y) + Vector3.UP * (ground + 0.05)
+	var z = dummy(a, at - d.along * 2.0)
+	z.speed = 2.0
+	p.position = at + d.along * 2.2
+	var hits := 0
+	for i in 60 * 6:
+		await physics_frame
+		hits += int(absf(d.speed) > 0.5)
+		if d.broken:
+			break
+	check(d.broken and hits > 5, "a zombie hammers on the door until the door breaks (%d steps)" % hits)
+	await frames(60)
+	check((z.position - at).dot(d.along) > -0.8, "and comes in")
+	# A zombie nailed to a door comes off the door
+	var nailed: Vector2i = s.doors.keys()[12]
+	var nailed_door: Dictionary = s.doors[nailed]
+	var side: Vector3 = nailed_door.along.cross(Vector3.UP) * 0.7
+	var hung = dummy(a, nailed_door.node.global_position - nailed_door.along * 0.45 + side)
+	hung.limp()
+	hung.health = 10
+	hung.hurt(10)
+	for b in hung.parts:
+		b.linear_velocity = Vector3.ZERO
+	hung.parts[0].position = nailed_door.node.global_position - nailed_door.along * 0.35 + side + Vector3.UP * 1.3
+	hung.parts[0].freeze = true
+	await frames(10)
+	check(hung.parts[0].freeze, "a zombie hangs on a door")
+	s.open_door(nailed, nailed_door.along, 3.0)
+	await frames(5)
+	check(not is_instance_valid(hung) or not hung.parts or not hung.parts[0].freeze, "and comes down when the door opens, also near the door's edge")
+	# Nothing of a broken door stays standing in the frame, where the rest would look like a shut door
+	clear(a)
+	a.alive = 100
+	var stands := []
+	for turn in 2:
+		for c: Vector2i in s.doors.keys().slice(2 + turn * 4, 6 + turn * 4):
+			s.break_door(c, s.doors[c].along * (1 - turn * 2))
+		await frames(60 * 4) # the last push against a wedged piece comes after 2.85 s, and then the piece still has to fall
+		for g in get_nodes_in_group("gibs"):
+			for c: Vector2i in s.doors:
+				var off: Vector3 = g.position - s.doors[c].node.global_position
+				var far := off.dot(s.doors[c].along)
+				if absf(far) < 0.4 and (off - s.doors[c].along * far - Vector3.UP * off.y).length() < 0.8 and off.y > 0.7: # a piece may lean on the wall beside the frame
+					stands.append([c, off, g.basis.y.y, g.linear_velocity.length()])
+	check(stands.is_empty(), "nothing of a broken door stays up in the frame %s" % [stands.slice(0, 4)])
+	# The ceiling
+	clear(a)
+	a.alive = 100
+	var above: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == "." and c.distance_to(cell) > 4)[0]
+	var under: Vector3 = a.cell_center(above.x, above.y) + Vector3.UP * ground
+	p.position = under + Vector3.UP * 0.05
+	await frames(40)
+	check(a.cover > 0.3, "the floor is darker and quieter under the ceiling (%.2f)" % a.cover)
+	p.guns.assign([a.Guns.make("revolver")])
+	p.loadout.equip(0)
+	await frames(40)
+	p.camera.rotation.x = 1.4
+	var many: int = s.covered.size()
+	for i in 8:
+		p.shots.shoot(p.weapon())
+		p.loadout.fill(p.weapon())
+		await frames(20)
+	check(s.covered.size() < many and s.covered.size() > many - 4, "shots bring a panel down (%d of %d)" % [many - s.covered.size(), many])
+	many = s.covered.size()
+	var bang: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == "." and c.distance_to(above) > 5)[0]
+	a.blast(a.cell_center(bang.x, bang.y) + Vector3.UP * (ground + 2.5), 5.0, 100)
+	check(s.covered.size() < many, "and explosions tear the ceiling open (%d)" % (many - s.covered.size()))
+	# A zombie that ends up on top of the ceiling comes down with the ceiling
+	var on_top: Vector2i = s.covered.keys().filter(func(c: Vector2i) -> bool: return s.plan[c] == "." and s.covered.has(c + Vector2i.RIGHT) and s.covered.has(c + Vector2i.DOWN))[3]
+	var high = dummy(a, a.cell_center(on_top.x, on_top.y) + Vector3.UP * (ground + 4.4))
+	await frames(2)
+	high.limp()
+	high.thrown = true
+	await frames(60 * 6)
+	check(is_instance_valid(high) and high.parts.is_empty() and high.position.y < ground + 0.5, "no zombie stays on top of the ceiling, where the player would never find the zombie (%.1f m up)" % (high.position.y - ground))
+	clear(a)
+	a.alive = 100
+	# Windows: a flying zombie goes through the window, and a window is the way off the tower.
+	var pane: Dictionary = s.panes.filter(func(w: Dictionary) -> bool: return not w.broken and a.map.get(a.cell_of(w.at - w.out * 3), " ") in ".S" and a.map.get(a.cell_of(w.at - w.out * 5), " ") in ".S")[0]
+	var here: Vector3 = s.to_global(pane.at)
+	p.position = here - pane.out * 5
+	p.position.y = ground + 0.05
+	var flown = dummy(a, here - pane.out * 2.5 - Vector3.UP * (here.y - ground))
+	await frames(5)
+	var before: int = a.score
+	flown.throw_to([here, here + pane.out * 15], 100, false)
+	await frames(100)
+	check(pane.broken and (not is_instance_valid(flown) or flown.position.y < ground - 3), "a thrown zombie goes through the window, and down")
+	# A zombie falls in
+	clear(a)
+	a.alive = 0
+	var came := {}
+	p.position = under + Vector3.UP * 0.05
+	a.to_spawn = 50
+	for i in 40:
+		s.warn(p.position)
+		s.loosens = 0
+		var panels: int = s.covered.size()
+		var shut_panes: int = s.panes.filter(func(w: Dictionary) -> bool: return not w.broken).size()
+		a.spawn_enemy("walker")
+		came.roof = came.get("roof", 0) + int(s.covered.size() < panels)
+		came.window = came.get("window", 0) + int(s.panes.filter(func(w: Dictionary) -> bool: return not w.broken).size() < shut_panes)
+		await frames(20)
+	await frames(60 * 4)
+	var astray := []
+	for i in 15: # a zombie in a window has to climb down first, past everybody else
+		astray = get_nodes_in_group("enemies").filter(func(e) -> bool: return e.health > 0 and (absf(e.position.y - ground) > 0.5 and e.rising <= 0 and not e.parts) and e.position.distance_to(p.position) > 3) # in such a crowd one stands on the windowsill and hits you from there
+		if not astray:
+			break
+		await frames(60)
+	check(came.roof > 5 and astray.is_empty(), "zombies come through the ceiling (%s), and get up %s" % [came, astray.map(func(e): return e.position)])
+	# A KABOOM takes the roof off
+	clear(a)
+	a.alive = 100
+	many = s.covered.size()
+	a.kaboom()
+	await frames(60 * 8)
+	check(many > 100 and s.covered.is_empty() and s.panes.all(func(w: Dictionary) -> bool: return w.broken), "a KABOOM takes the whole roof off (%d panels)" % many)
+	await frames(60 * 5)
+	# And the player gets out of the inside floor again
+	p.god = true
+	clear(a)
+	a.to_spawn = 0
+	for i in 40:
+		a.bleeds.takes(p.position, 1.0)
+	a.floor_cleared()
+	await frames(60 * 4)
+	a.enter_next()
+	await frames(10)
+	check(a.wave == 3 and (a.shell == null) == not a.Floors.is_inside(a.tower_seed, 3), "and on the next floor you're somewhere else")
+	var light := [a.bounce.part, a.bounce.fall.get_shader_parameter("gives")]
+	var read: PackedInt64Array = a.bounce.walls # what another thread may be reading right now
+	var had := read.duplicate()
+	a.bounce.moves_in(3)
+	check(read == had and had.size() == a.bounce.CELLS, "and a new floor leaves the old list of walls alone, because another thread may still be reading that list")
+	check(light == [a.bounce.part, a.bounce.fall.get_shader_parameter("gives")], "the light that bounces knows that floor, and not the floor below")
+	for i in 60 * 20: # until the stairs have closed, and the tower reaches up to under this floor
+		if not a.leaving:
+			break
+		await physics_frame
+	var shape: Array = a.ground_plan(a.tower_seed, 3)
+	check(a.bleeds.plan == shape and a.bleeds.count > 10, "and the blood of the floor below runs down the tower's wall as the tower is now, not through the air (%d streaks)" % a.bleeds.count)
+	a.free()
+
+# Cloth, tape and chains in the wind (flutter.gd): the same for everybody, few things to draw, and an explosion blows everything away and lets everything swing back.
+func hangings() -> void:
+	var a: Node3D = await new_game()
+	var there := []
+	var same := true
+	for n: int in [1, 2, 3, 7]:
+		var twice := []
+		for again in 2:
+			a.go_to_floor(n)
+			while not a.Mason.site_of(a.level).done:
+				await physics_frame
+			var all: Array = a.level.find_children("*", "MultiMeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.material_override == a.Flutter.look())
+			twice.append([all.size(), all.reduce(func(sum: int, m: Node) -> int: return sum + m.multimesh.instance_count, 0), all.map(func(m: Node) -> AABB: return m.custom_aabb)])
+		same = same and twice[0] == twice[1]
+		there.append([twice[0][0], twice[0][1]])
+	check(same and there.all(func(t: Array) -> bool: return t[0] > 0 and t[0] < 24 and t[1] > 40 and t[1] < 5000), "things hang in the wind on every kind of floor, in the same places each time, as few things to draw %s" % [there])
+	a.go_to_floor(1)
+	await frames(30)
+	var calm: float = a.flutter.strong
+	a.explode(a.player.position + Vector3(4, 1, 0), 4)
+	var pushed := [0.0, 0.0]
+	for i in 100:
+		await physics_frame
+		var now: float = a.flutter.pushes[0][1] if a.flutter.pushes else 0.0
+		pushed = [maxf(pushed[0], now), minf(pushed[1], now)]
+	check(calm > 0.05 and pushed[0] > 3 and pushed[1] < -0.1 and a.flutter.pushes.is_empty(), "an explosion blows everything away, everything swings back, and then only the wind is left %s" % [pushed])
+	var wears := [0, 0, 0]
+	for i in 150: # until there was one of each
+		if i >= 30 and wears[1] > 5 and wears[2] > 3 and wears[0] > 0:
+			break
+		var e = dummy(a, Vector3(6 + i % 6 * 2, 0, 24 + i / 6 % 5))
+		if not e.rags:
+			wears[0] += 1
+			continue
+		var on: int = 0 if e.rags.get_parent() == e.pieces[0].mesh else 1
+		wears[1 + on] += 1
+		if on == 1 and wears[2] == 1:
+			e.sever(1, Vector3.UP)
+			check(not e.rags.is_visible_in_tree(), "the hair goes with the head")
+	check(wears[1] > 5 and wears[2] > 3 and wears[0] > 0, "many zombies have rags or hair that hang in the wind, never both %s" % [wears])
+	a.free()
+
+func floors() -> void:
+	await way_up()
+	var a: Node3D = await new_game()
+	var bad := []
+	var seen := {}
+	var themes := {}
+	var shells := {}
+	var count := 0
+	var others := 0
+	for tower in range(1, 201):
+		a.tower_seed = tower * 2477
+		for n: int in [1, 2, 3, 4, 5, 6, 8, 11, 14, 17, 20, 43]:
+			count += 1
+			a.Floors.picked.clear()
+			if tower % 2 and n > 1 and n % 5: # the one you can climb to instead
+				a.Floors.picked[n] = a.Floors.other_way(a.tower_seed, n)
+				others += int(a.Floors.plan_of(a.tower_seed, n) == a.Floors.picked[n].plan)
+			var map: Dictionary = a.Floors.generate(a.tower_seed, n)
+			seen["".join(map.values())] = true
+			themes[a.Floors.theme(a.tower_seed, n).name] = true
+			a.use_map(n)
+			var all: Rect2i = a.Floors.area(a.tower_seed, n)
+			var ok: bool = map.size() == all.get_area()
+			ok = ok and map == a.Floors.make(a.tower_seed, n) and "H" in map.values()
+			for x in range(a.Floors.landing(n).position.x, a.Floors.landing(n).end.x):
+				for y in range(a.Floors.landing(n).position.y, a.Floors.landing(n).end.y):
+					ok = ok and map.get(Vector2i(x, y), " ") in ". P" # the edge may be right behind the landing
+			for x in range(a.Floors.lane(n).position.x, a.Floors.lane(n).end.x):
+				for y in range(a.Floors.lane(n).position.y, a.Floors.lane(n).end.y):
+					ok = ok and map[Vector2i(x, y)] == "."
+			for c in 9: # and always room for the coffins too
+				ok = ok and map[Vector2i(1 + c, 13) if n % 2 else Vector2i(8 + c, 2)] == "."
+			ok = ok and a.Floors.theme(a.tower_seed, n).name != a.Floors.theme(a.tower_seed, n + 1).name
+			shells[a.Floors.shell(a.tower_seed, n)] = shells.get(a.Floors.shell(a.tower_seed, n), 0) + 1
+			if a.Floors.is_inside(a.tower_seed, n):
+				var over: Dictionary = a.Floors.covered(a.tower_seed, n)
+				ok = ok and over.size() > 200 and "D" in map.values() and over.keys().all(func(c): return map[c] != " ")
+			for st in a.STAIRS:
+				for x in st.cells.size.x + 2:
+					for y in st.cells.size.y + 2:
+						ok = ok and not a.grid.is_point_solid(st.cells.position + Vector2i(x - 1, y - 1))
+			for s in a.spawns:
+				for g in [stairs_foot(a, n), stairs_foot(a, n + 1)]: # up, and back to where you came in
+					ok = ok and a.path(s, g)[-1] == a.cell_of(g)
+			for x in range(all.position.x, all.end.x):
+				for y in range(all.position.y, all.end.y):
+					var here: Vector3 = a.cell_center(x, y) + Vector3.UP * a.floor_y(n)
+					ok = ok and a.spawns.any(func(s): return s.distance_to(here) > 10)
+			if not ok:
+				bad.append([a.tower_seed, n])
+	a.Floors.picked.clear()
+	check(bad.is_empty() and others == 900, "%d generated floors are all fair and climbable, %d floors the other way %s" % [count, others, bad.slice(0, 5)])
+	check(seen.size() > count * 0.99, "floors are different (%d of %d unique)" % [seen.size(), count])
+	check(themes.size() == a.Floors.THEMES.size() and shells.size() == 3 and shells.rig > count / 7, "every theme turns up, and no floor looks like the next one (%s)" % [shells])
+
+	var ours := corners(Transform2D(0, Vector2(a.COLS, a.ROWS) * a.CELL / 2), Vector2.ONE * (a.Floors.REACH * a.CELL + 2) * 2)
+	var inside := []
+	for tower in range(1, 201):
+		a.city.list.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(["city", tower])
+		a.city.skyline(rng)
+		for house: Array in a.city.list:
+			if absf(house[1].x - a.city.middle.x) < 120 and absf(house[1].z - a.city.middle.z) < 120 \
+				and Geometry2D.intersect_polygons(ours, corners(Transform2D(-house[2], Vector2(house[1].x, house[1].z)), Vector2(house[0].x, house[0].z))):
+				inside.append([tower, house[0]])
+	check(inside.is_empty(), "no neighbour reaches into our tower (%d do) %s" % [inside.size(), inside.slice(0, 3)])
+	a.free()
+
+func corners(at: Transform2D, size: Vector2) -> PackedVector2Array:
+	return at * PackedVector2Array([-size / 2, Vector2(size.x, -size.y) / 2, size / 2, Vector2(-size.x, size.y) / 2])
+
+# The way up has to be free, from the first step to the head room over the last step: the girders under the crane's floor went right through the stairs (2026-12-29).
+# Builds floors of many towers and looks at every box, once for the stairs that come up through the hole in that floor, and once for the stairs that lead up from there.
+func way_up() -> void:
+	var a: Node3D = await new_game()
+	var bad := {}
+	var many := 0
+	var plans := {}
+	for k in 24:
+		for n: int in [7, 2 + k]:
+			var tower: int = [99695, 1, 861501][k] if k < 3 else k * 2477
+			if n == 7 and k > 2:
+				continue
+			a.tower_seed = tower
+			a.Floors.picked.clear()
+			if k % 2 and n > 1 and not a.Floors.one_way(n):
+				a.Floors.picked[n] = a.Floors.other_way(tower, n)
+			var site = a.mason.ask(n)
+			site.finish(k % 5 == 0) # the scenery takes long, and stays away from the stairs anyway (kept_clear)
+			plans[a.Floors.plan_of(tower, n)] = true
+			many += 1
+			for of: Array in [[n - 1, -a.FLOOR_H], [n, 0.0]]:
+				for what: String in on_the_stairs(a, site.root, of[0], of[1]):
+					bad.get_or_add("%s, %s" % [a.Floors.plan_of(tower, n), what], []).append("%d:%d" % [tower, n])
+			site.root.free()
+			await process_frame
+	for what: String in bad:
+		print("WRONG in the way on the stairs: %s, on %s" % [what, bad[what].slice(0, 4)])
+	check(bad.is_empty() and plans.size() > 7, "nothing stands or hangs in the way on any stairs (%d floors, %d plans)" % [many, plans.size()])
+	a.free()
+
+# Every box and every solid thing of a floor that reaches into the room a player needs on the stairs up from floor n. low: how high floor n is, seen from the floor.
+func on_the_stairs(a, root: Node3D, n: int, low: float) -> Array:
+	var up: int = a.stairs_of(n).up
+	var hole: Rect2 = a.stairwell(n)
+	var room: Array[AABB] = []
+	for i in a.STEPS + 2: # two more on the floor up there. Behind the two a wall may stand, with a pot of flowers before the wall
+		var z: float = (hole.position.y if up > 0 else hole.end.y) + up * i * hole.size.y / a.STEPS
+		var high: float = minf(i + 1, a.STEPS) * a.FLOOR_H / a.STEPS + 0.05
+		room.append(AABB(Vector3(hole.position.x + 0.15, low + high, minf(z, z + up * hole.size.y / a.STEPS)), Vector3(hole.size.x - 0.3, 2.0, hole.size.y / a.STEPS)))
+	var whole := AABB(room[0])
+	for r in room:
+		whole = whole.merge(r)
+	var found := {}
+	var looks := func(at: Transform3D, size: Vector3, what: Node) -> void:
+		var box := at * AABB(-size / 2, size)
+		if not box.intersects(whole):
+			return
+		var back := at.affine_inverse()
+		if room.any(func(r: AABB) -> bool: return box.intersects(r) and (back * r).intersects(AABB(-size / 2, size))):
+			var from: Node = what
+			while from != root and not from.get_script():
+				from = from.get_parent()
+			found["%s %s, %.1f m up" % ["solid" if what is CollisionShape3D else "box", from.get_script().resource_path.get_file() if from != root else "of the floor", box.get_center().y - low]] = true
+	for m: Node in root.find_children("*", "Node3D", true, false):
+		var at := Transform3D()
+		var from: Node = m
+		while from != root:
+			if from is Node3D:
+				at = from.transform * at
+			from = from.get_parent()
+		if m is MultiMeshInstance3D and m.has_meta("boxes"):
+			for b: Array in m.get_meta("boxes"):
+				looks.call(at * b[0].orthonormalized(), b[1] * b[0].basis.get_scale(), m)
+		elif m is MeshInstance3D and m.mesh is BoxMesh:
+			looks.call(at.orthonormalized(), m.mesh.size * at.basis.get_scale(), m)
+		elif m is CollisionShape3D and m.shape is BoxShape3D and not m.disabled and m.get_parent() is StaticBody3D and m.get_parent().collision_layer & (a.WORLD | a.GRATE):
+			looks.call(at.orthonormalized(), m.shape.size, m)
+	return found.keys()

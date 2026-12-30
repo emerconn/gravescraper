@@ -28,7 +28,7 @@ Up to four players in one tower, each in a separate game that shows the same fig
 - **Step 7, something in the player's hands:** a line in `LOOSE` (`mate.gd`), the place in `snap_hands` and the look in `loose_one`.
 - **Step 8, something in the air:** a word in `AIR` (`mate.gd`). What a gun throws gets a line in `in_air` and a look in `thing` (`smith.gd`), and what comes out of the pockets gets a line in `snap_drones` and a look in `take_drones` (`mate.gd`).
 - **Step 9, something that begins with a floor or changes during a floor:** a friend who joins in the middle gets everything a floor begins with from `given` in `arena.gd`, also on floor 1, and then how far each event is, from `state` and `hear_state` in `coop.gd`. The new thing belongs in both, with a scene in `amid` (`test_coop.gd`).
-- **Step 10, look from a friend's side:** test the new thing in `shows` (`test_coop.gd`). A new kind of zombie: see Zombies below.
+- **Step 10, look from a friend's side:** test the new thing in `shows` (`test_coop_world.gd`). A new kind of zombie: see Zombies below.
 
 ## The rules here
 

@@ -1,16 +1,16 @@
-# Every suite, once: the machine on GitHub that runs the suite (test/groups.mjs), then <script>:<suite>, where fps means test/test_fps.gd. coop means test/coop.sh.
+# Every suite, once: the machine on GitHub that runs the suite (test/groups.mjs), then <script>:<suite>. coop means test/coop.sh.
 # A machine has four cores, a suite takes one core and a game with friends half a core for each player, so a machine is done when the cores have done the work of all
 # suites. Friends play in real time: suites with friends never share a machine with other suites. The longest suite comes first, and nothing slow belongs on Quick look.
 Quick look: check:notes
-Basics and first floors: fps:rig2 rush:rush fps:hoist freefall:freefall4 fps:bot fps:floors settings:settings fps:rules heap:fights waydown:ring fps:high check:unused
-Kinds of floors: rush:ends flush:flush worm:meal rush:lies blaze:blaze fps:inside mason:dark bulk:bulk holes:holes mason:past fps:rig mason:pieces clings:stands clings:balls holes:doorways holes:upstairs holes:dashes
+Basics and first floors: rig:rig2 rush:rush hoist:hoist freefall:freefall4 rules:bot rooms:floors settings:settings rules:rules heap:fights waydown:ring rules:high check:unused
+Kinds of floors: rush:ends flush:flush worm:meal rush:lies blaze:blaze rooms:inside mason:dark bulk:bulk holes:holes mason:past rig:rig mason:pieces clings:stands clings:balls holes:doorways holes:upstairs holes:dashes
 Tides, the bell and jobs: clings:clings trials:trials3 heap:hunts rush:turns waydown:trouble bridge:bridge horde:horde bridge:bridge2 bridge:bridge3 derrick:job derrick:valves derrick:headroom derrick:shaft slab:slab2 derrick:skipped slab:slab slab:slab3
-Guns and attachments: trials:trials2 fps:edge fps:gore rope:rope fps:guns fps:aims freefall:freefall2 fps:fits worm:throat fps:wares freefall:freefall fps:bow worm:burst fps:topple
-Your hands and the box: freefall:freefall5 hand:hand ride:ride box:box hand:hand2 arm:arm staff:staff carriers:carry fps:noises
-Hanging, flying and dying: flight:flight lost:lost freefall:freefall3 fps:railings last:dying edge:ledge slab:slab4 hook:hook slab:slab5
-Crawlers, climbers and falls: worm2:mistakes start:starts crowds:crowds fps:goals heap:hunts2 slab:slab7 fps:debt heap:heap heap:rest waydown:down1
-Crows and bosses: fps:kaboom rush:bell fps:drones fps:fliers bosses:wheel trials:trials bosses:climber arrival:arrives bosses:ram bosses:hurler check:routers
-Chaos, threads and the phone: tower:tower edge:ledge2 chaos:chaos crossing:crossing fps:wages fps:mech overboard:overboard worm:worm chaos:seams snarl:snarl threads:threads
+Guns and attachments: trials:trials2 over:edge gore:gore rope:rope guns:guns guns:aims freefall:freefall2 fits:fits worm:throat wares:wares freefall:freefall guns:bow worm:burst kaboom:topple
+Your hands and the box: freefall:freefall5 hand:hand ride:ride box:box hand:hand2 arm:arm staff:staff carriers:carry wares:noises
+Hanging, flying and dying: flight:flight lost:lost freefall:freefall3 rig:railings last:dying edge:ledge slab:slab4 hook:hook slab:slab5
+Crawlers, climbers and falls: worm2:mistakes start:starts crowds:crowds goals:goals heap:hunts2 slab:slab7 debt:debt heap:heap heap:rest waydown:down1
+Crows and bosses: kaboom:kaboom rush:bell fliers:drones fliers:fliers bosses:wheel trials:trials bosses:climber arrival:arrives bosses:ram bosses:hurler check:routers
+Chaos, threads and the phone: tower:tower edge:ledge2 chaos:chaos crossing:crossing goals:wages mech:mech overboard:overboard worm:worm chaos:seams snarl:snarl threads:threads
 The way down: last:dying2 waydown:real worm2:robot signs:signs waydown:down3 slab:slab6 waydown:down2 waydown:again report:report
 Friends in tides and bells: coop:storm coop:plunge coop:plunge2 coop:bells coop:hoisted coop:called coop:crushed coop:crushed2 coop:tides coop:bang
 Friends see the same: coop:amid3 coop:amid2 coop:chiefs coop:leftovers coop:bridges coop:haunted coop:unfound
