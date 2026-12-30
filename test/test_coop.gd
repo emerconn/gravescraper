@@ -436,7 +436,10 @@ func same_world(at: String) -> void:
 	await all_at("quiet, " + at)
 	await wait(2.5) # what burns goes on burning, and the last messages come
 	await same(at)
-	await until(func() -> bool: return a.up_due.is_empty() and a.holes.was.is_empty(), 5)
+	for k in 3: # what comes from a friend can bring down more, and then the friends hear of that as well
+		await until(func() -> bool: return a.up_due.is_empty() and a.holes.was.is_empty() and a.holes.compares.is_empty() and (not a.upper or a.upper.holes.compares.is_empty()), 8)
+		await all_at("even %d, %s" % [k, at])
+		await wait(0.4)
 	var mine := world()
 	FileAccess.open(notes + "/%d.world %s" % [who, at], FileAccess.WRITE).store_string(var_to_str(mine))
 	await all_at("saw " + at)
@@ -458,7 +461,7 @@ func same_world(at: String) -> void:
 			var far := {}
 			for cell: Vector2i in mine_blocks.merged(other_blocks):
 				var much: int = mine_blocks.get(cell, 0) - other_blocks.get(cell, 0)
-				if absi(much) > 128: # an eighth of the cell
+				if much:
 					far[cell] = [mine_blocks.get(cell, 0), other_blocks.get(cell, 0)]
 			if far:
 				off.append("%s, blocks: %s" % [floor_, far])

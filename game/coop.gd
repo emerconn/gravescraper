@@ -963,6 +963,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"smash": hear_smash(v)
 		"ramming": hear_ramming(v)
 		"hole": hear_hole(v)
+		"blocks": hear_blocks(v)
 		"heat": hear_heat(v)
 		"blaze": hear_blaze(v)
 		"fell", "torn": hear_fell(what, v)
@@ -1288,6 +1289,11 @@ func hear_hole(v: Array) -> void:
 			arena.on_floor(v[0], "holes", "picks", [v[1], mini(v[4], 60), v[3].limit_length(1)])
 		else:
 			arena.on_floor(v[0], "holes", "hits", [v[1], clampf(v[2], 0, 1.4), v[3].limit_length(1)])
+
+# Which blocks of some cells are gone for a friend, now that nobody shoots there any more.
+func hear_blocks(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_PACKED_BYTE_ARRAY]) and v[1].size() in range(1, 9000):
+		arena.on_floor(v[0], "holes", "joins", [Arena.Memory.unpack(v[1])])
 
 # A friend's fire touches something.
 func hear_heat(v: Array) -> void:

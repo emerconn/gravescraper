@@ -483,6 +483,10 @@ func step_walls() -> void:
 		quiet = false
 	holes.step()
 	clings.step()
+	if coop and not coop.waiting and Engine.get_physics_frames() % 20 == 0:
+		holes.agrees()
+		if next and is_up():
+			up_there("holes", "agrees")
 
 # Something flies from here to there, and the glass in between breaks.
 func pierce(from: Vector3, to: Vector3) -> void:

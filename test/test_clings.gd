@@ -161,7 +161,7 @@ func adrift(a) -> Array:
 
 # A player joins, and walls come down while the floor is still being dressed. The walls were drawn all the same, with rags, and everybody walked through (2026-12-30).
 func falls_early(a) -> void:
-	var on: Array = themed().values()[0]
+	var on: Array = themed().values().filter(func(f: Array) -> bool: return Floors.generate(f[0], f[1]).values().count("D") > 0)[0]
 	a.tower_seed = on[0]
 	for k in 600: # before that every floor is dressed at once
 		if a.loaded:
@@ -171,11 +171,14 @@ func falls_early(a) -> void:
 	a.go_to_floor(on[1], false)
 	check(not a.level.has_meta("dressed"), "a player joins, and the floor isn't dressed yet")
 	var all: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.holes.may_fall(c))
+	var door: Vector2i = a.shell.doors.keys()[0]
+	all = all.filter(func(c: Vector2i) -> bool: return absi(c.x - door.x) + absi(c.y - door.y) > 1) # the door would fall with the walls beside
 	var walls := all.slice(0, -1)
 	var blown: Vector2i = all[-1] # by an explosion, which every game works out alone
 	a.holes.hits(a.cell_center(blown.x, blown.y) + Vector3.UP * (a.level.global_position.y + 1.2), 0.8)
 	for c: Vector2i in walls:
 		a.on_floor(a.wave, "holes", "falls_too", [c, Vector3.RIGHT])
+	a.holes.hits(a.cell_center(door.x, door.y) + Vector3.UP * (a.level.global_position.y + 1.2), 1.4)
 	for k in 600:
 		if a.level.has_meta("dressed"):
 			break
@@ -187,6 +190,7 @@ func falls_early(a) -> void:
 			rags += m.get_meta("on").get(c, []).filter(func(b: Array) -> bool: return b[3].a < 0).size()
 	check(walls.size() > 5 and walls.all(func(c: Vector2i) -> bool: return a.map[c] == "." and c in a.holes.slot), "%d walls fall before the floor is dressed, and are not drawn again" % walls.size())
 	check(blown in a.holes.gone and a.holes.gone[blown].count(1) > 20, "an explosion in that moment tears a hole (%d blocks)" % (a.holes.gone[blown].count(1) if blown in a.holes.gone else 0))
+	check(a.shell.doors[door].broken, "and breaks a door")
 	check(rags == 0, "and nothing hangs where the walls were (%d blocks)" % rags)
 
 func clings(a) -> void:

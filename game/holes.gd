@@ -13,6 +13,7 @@ const SLOTS := 254 # broken cells that the chip can look up at the same time
 const ROUGH := Vector3i(4, 8, 4) # the same cell in lumps of 8 blocks, half a metre each, for everything solid
 const FALLS := 0.45 # of the lower two metres gone, and the whole cell comes down. A crate breaks when so much of the crate is gone
 const WORM := {wide = 1.62, middle = 1.6} # how far from the middle of the way the worm reaches, and how high over the floor the round part begins
+const CALM := 60 # steps without a hit, and a broken cell is compared with the friends' cell
 const ACROSS := 16 # cells next to each other in the picture of the blocks, each 64 dots wide and 16 high
 
 var blocks := Image.create_empty(ACROSS * 64, 256, false, Image.FORMAT_RG8) # red: gone. green: burnt (blaze.gd), up to a half while the block glows, and more than a half once the block is cold
@@ -33,6 +34,7 @@ var stood := {} # cell: which lumps the body is made of, so that no body is made
 var tunnels := {} # cell: a hole that an enemy fits through, a metre wide and high: [0 along x or 1 along z, how many lumps across, how many up]
 var taken := {} # cell: which enemy is in the tunnel (burrow.gd)
 var was := {} # what the player had broken here before, until the floor is dressed
+var compares := {} # cell: the step in which the friends hear which blocks are gone
 var later := [] # and what breaks until then: [the call, whether friends are told]
 var uncut := {} # cell: the boxes that no hole has reached yet, drawn like everything else
 var reach := {} # cell: the box around all the blocks that are gone, in blocks
@@ -82,6 +84,7 @@ func moves_in() -> void:
 	fallen.clear()
 	through.clear()
 	later.clear()
+	compares.clear()
 	holder = null
 	var site: Node = Arena.Mason.site_of(arena.level)
 	was = Arena.Memory.unpack(site.note.get("holes", PackedByteArray())) if site else {}
@@ -267,6 +270,8 @@ func breaks_out(cell: Vector2i, i: int) -> void:
 
 func takes(cell: Vector2i, i: int) -> void:
 	gone[cell][i] = 1
+	if arena.coop: # one after the other, so that the others mostly have nothing to add
+		compares[cell] = Engine.get_physics_frames() + CALM + arena.coop.net.me * 20
 	bits[cell][i >> 1 & 3 | i >> 4 << 2 & 28 | i >> 8 << 5] &= ~(1 << bit_of(i))
 	blocks.set_pixelv(dot(cell, i), Color.WHITE)
 	var corner := Vector3(i % N.x, i / N.x % N.y, i / (N.x * N.y))
@@ -1077,8 +1082,42 @@ func recalls(all: Dictionary) -> void:
 		solid(cell)
 		arena.clings.lets_go(cell, Vector3.ZERO, false)
 		unsettled[cell] = Vector3.ZERO # at a friend's a piece may have been about to fall, and nobody says so
+		compares.erase(cell)
 	shows()
 	arena.quiet = quiet
+
+# Shots at one place at the same moment arrive in another order on every machine, and take other blocks. But blocks only ever go. So once a wall is calm the friends hear which
+# blocks are gone, and everybody takes out what is gone for any of the players.
+func agrees() -> void:
+	var now := Engine.get_physics_frames()
+	var calm := {}
+	for cell: Vector2i in compares.keys():
+		if compares[cell] <= now and calm.size() < 6:
+			compares.erase(cell)
+			if kind(cell):
+				calm[cell] = gone[cell]
+	if calm:
+		arena.coop.net.tell("blocks", [arena.wave, Arena.Memory.pack(calm)])
+
+func joins(all: Dictionary) -> void:
+	if waits(joins.bind(all)):
+		return
+	for cell: Variant in all.keys().slice(0, 6):
+		var there: Variant = all[cell]
+		if not cell is Vector2i or not there is PackedByteArray or there.size() != N.x * N.y * N.z or not kind(cell) or cell not in gone and not opens(cell):
+			continue
+		var here: PackedByteArray = gone[cell].duplicate()
+		var more := false # is something gone here that the friend still has?
+		for i in here.size() if here != there else 0:
+			if there[i] == 1 and not here[i]:
+				breaks_out(cell, i)
+				unsettled.get_or_add(cell, Vector3.ZERO)
+				stirred.erase(cell)
+				shows_soon()
+			elif here[i] == 1 and there[i] != 1:
+				more = true
+		if not more:
+			compares.erase(cell)
 
 # Drawn once while the game loads (warmup.gd), or the first shot at a wall would wait for the shader.
 static func sample(mat: ShaderMaterial) -> MultiMeshInstance3D:
