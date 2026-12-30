@@ -276,6 +276,46 @@ func hauling_up(before: float, now: float) -> void:
 	if before < 0.82 and now >= 0.82:
 		play("lift_mate")
 
+# Room size, damping, speaker return and predelay in milliseconds.
+const CHURCH := Vector4(0.91, 0.30, 0.206, 86)
+const TILE := Vector4(0.34, 0.055, 0.157, 22)
+const CLOSE := Vector4(0.21, 0.86, 0.035, 24)
+const SHAFT := Vector4(0.94, 0.96, 0.176, 36)
+const CAB := Vector4(0.28, 0.7, 0.083, 21)
+
+func room_at(wall: String) -> Vector4:
+	match wall:
+		"arch": return CHURCH
+		"tile", "tank": return TILE
+		"crypt": return SHAFT
+	return CLOSE
+
+func listen_room(delta: float, bridge: bool) -> void:
+	var p := arena.player
+	var at := p.position
+	var target := Sfx.SKY
+	var enclosed := 1.0
+	if p.suit:
+		target = CAB
+	elif bridge or arena.worm.gullet or p.last.how == "falls" and (p.last.through or p.last.well):
+		target = SHAFT
+	elif arena.shell and at.y <= arena.shell.top() and at.y >= arena.level.position.y - 0.5:
+		var cell := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))
+		if arena.map.get(cell, " ") != " ":
+			target = room_at(arena.shell.look.wall)
+			# Console arrivals stand under the open stairwell, still between walls.
+			var lobby: bool = Arena.stairs_of(arena.shell.number).cells.grow(1).has_point(cell)
+			enclosed = lerpf(0.72 if lobby else 0.28, 1.0, arena.cover)
+			if arena.holes.tunnels or arena.holes.through:
+				for way: Vector2i in Arena.Floors.WAYS:
+					if cell + way in arena.holes.tunnels or cell + way in arena.holes.through:
+						enclosed *= 0.64
+						break
+			target.z *= enclosed
+	if target == Sfx.SKY:
+		enclosed = arena.dry * 0.14
+	Sfx.move_room(target, enclosed, delta)
+
 # Wind, the city, and the sound of being hunted.
 func listen(delta: float) -> void:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
@@ -297,11 +337,13 @@ func listen(delta: float) -> void:
 		rain.play()
 	var injury := maxf(clampf(1 - (arena.player.health - 10) / 35.0, 0, 1), arena.player.edge.worn())
 	var hurt := maxf(injury, arena.player.fall.stunned)
-	var inside: bool = arena.shell != null and arena.shell.is_covered(arena.player.position) or arena.goal != null and arena.goal.bridge != null and arena.goal.bridge.holds(arena.player.position) # in a building, or in the offices of the fallen tower
+	var bridge: bool = arena.goal != null and arena.goal.bridge != null and arena.goal.bridge.holds(arena.player.position)
+	var inside := bridge or arena.shell != null and arena.shell.is_covered(arena.player.position)
 	arena.cover = move_toward(arena.cover, float(inside), delta * 1.6)
 	var site := Mason.site_of(arena.level)
 	arena.gloom = move_toward(arena.gloom, float(site != null and site.how.has("dark")), delta * 1.6)
 	arena.dry = move_toward(arena.dry, float(inside or arena.is_under_next(arena.player.position) or arena.rig != null and arena.rig.covers(arena.player.position)), delta * 1.6)
+	listen_room(delta, bridge)
 	var before := arena.danger.beat
 	arena.danger.listen(arena, delta, hurt)
 	if arena.danger.beat > before: # the player hears the beat, so the player sees the beat

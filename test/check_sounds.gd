@@ -38,6 +38,12 @@ func _initialize() -> void:
 		var a: Node3D = load("res://game/arena.tscn").instantiate()
 		a.need_mouse = false
 		a.tower_seed = 552994 if scenes[i] in ["fallout", "quench"] else 1
+		if scenes[i] in ["room_tile", "room_worm"]:
+			a.tower_seed = 861501
+		if scenes[i] == "room_club":
+			a.tower_seed = 311
+		if scenes[i] == "room_morgue":
+			a.tower_seed = 11
 		if scenes[i] in ["innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
@@ -201,6 +207,9 @@ func record_scene(a: Node3D, tape: AudioEffectRecord, only: String, phones: bool
 		tape.set_recording_active(false)
 		if captured:
 			var recording := tape.get_recording()
+			if only.begins_with("room_"):
+				assert(recording.get_length() >= 24)
+				recording.data = recording.data.slice(0, recording.mix_rate * 24 * 4)
 			if only.begins_with("crowd_"):
 				assert(recording.get_length() >= 30)
 				recording.data = recording.data.slice(0, recording.mix_rate * 30 * 4)
@@ -727,7 +736,13 @@ func encounter(a, which: String) -> bool:
 			Input.action_press("dodge")
 			await frames(2)
 			Input.action_release("dodge")
-			await frames(201)
+			var shaft_wet := 0.0
+			for frame in 201:
+				await physics_frame
+				if a.wave == 3:
+					shaft_wet = maxf(shaft_wet, a.Sfx.place.z)
+			if which == "shaft":
+				assert(shaft_wet > 0.09, str(shaft_wet))
 			assert(a.wave == (2 if which == "shaft" else 3) and "knee" in a.heard, str(a.heard.keys()))
 			assert("palm_free" in a.heard and "glove_off" not in a.heard)
 			assert(("ceiling_in" if which == "shaft" else "grate_drop") in a.heard, str(a.heard.keys()))
@@ -922,6 +937,97 @@ func encounter(a, which: String) -> bool:
 			assert(bells and (bells.min() < a.Sfx.LEVELS.knell) == quiet, str(bells))
 			assert(cleared and "rasp" in a.heard and ("gun_pillow" if quiet else "gun_revolver") in a.heard, str([a.to_spawn, a.alive, a.heard.keys()]))
 			assert(a.danger.level == 0 and a.heard.heart < a.heard.exhale and a.heard.exhale < a.heard.answer)
+		"acoustics":
+			a.go_to_floor(2)
+			a.timer = 1e9
+			var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
+			for cell: Vector2i in a.shell.covered:
+				if a.map.get(cell) == ".":
+					p.position = a.cell_center(cell.x, cell.y) + a.level.position
+					break
+			await frames(120)
+			var full := room.wet
+			assert(a.cover > 0.99)
+			var phones: bool = a.Sfx.headphones
+			a.Sfx.output(not phones)
+			assert(absf(room.wet / full - (1.0 / 1.375 if phones else 1.375)) < 0.001)
+			a.Sfx.output(phones)
+			a.play("gun_rifle")
+			var here: Vector2i = a.cell_of(p.position)
+			a.holes.tunnels[here + Vector2i.RIGHT] = [0, 1, 1]
+			await frames(28)
+			assert(room.wet < full * 0.75)
+			a.holes.tunnels.erase(here + Vector2i.RIGHT)
+			a.shell.open_roof(p.position, 0.5)
+			await frames(73)
+			assert(a.cover < 0.01 and room.wet < full * 0.32)
+			a.play("gun_rifle")
+			await frames(60)
+		"room_roof", "room_church", "room_tile", "room_club", "room_worm", "room_morgue":
+			seed(91)
+			var tunnel := which == "room_worm"
+			var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
+			var skyline: AudioEffectDelay = AudioServer.get_bus_effect(2, 0)
+			var outside: AudioEffectDelay = AudioServer.get_bus_effect(4, 0)
+			a.hud.console.run("give rifle")
+			a.hud.console.run("worm floor" if tunnel else "floor 1" if which == "room_roof" else "floor 6" if which == "room_club" else "floor 2")
+			a.timer = 1e9
+			a.alive = 1000
+			var expected: Vector4 = {"room_roof": a.Sfx.SKY, "room_church": a.sounds.CHURCH, "room_tile": a.sounds.TILE,
+				"room_morgue": a.sounds.TILE, "room_club": a.sounds.CLOSE, "room_worm": a.sounds.SHAFT}[which]
+			var reduction := 0.0
+			var peak_wet := 0.0
+			var jumped := false
+			for frame in 30 * 60:
+				var before := room.wet
+				await physics_frame
+				assert(absf(room.wet - before) < 0.066)
+				peak_wet = maxf(peak_wet, room.wet)
+				var peak := maxf(AudioServer.get_bus_peak_volume_left_db(1, 0), AudioServer.get_bus_peak_volume_right_db(1, 0))
+				reduction += maxf(peak + 0.5, 0) / (30 * 60)
+				if frame == 85:
+					print("SOUND %s tower %d floor %d %s cover %.2f room %s" % [which, a.tower_seed, a.wave, a.Floors.theme(a.tower_seed, a.wave).name, a.cover, a.Sfx.place])
+					if not tunnel:
+						assert(absf(room.room_size - expected.x) < 0.005 and absf(room.predelay_msec - expected.w) < 0.5, str([a.wave, p.position, a.shell.look.wall if a.shell else "outside", a.cover, a.Sfx.place, room.room_size, room.predelay_msec]))
+						assert(absf(room.damping - expected.y) < 0.005)
+						assert(absf(room.wet - expected.z * (1.0 if which == "room_roof" else 0.72) * (1.375 if a.Sfx.headphones else 1.0)) < 0.003)
+						assert((skyline.tap1_level_db < -29 and outside.tap1_level_db < -16) == (which != "room_roof"))
+					p.click = 0.05
+				if frame == 168 and a.shell and not tunnel:
+					var near: Vector3 = Vector3.INF
+					for cell: Vector2i in a.shell.covered:
+						if a.map.get(cell) != ".":
+							continue
+						var spot: Vector3 = a.cell_center(cell.x, cell.y) + a.level.position
+						if spot.distance_squared_to(p.position) < near.distance_squared_to(p.position):
+							near = spot
+					p.position = near
+				if frame == 209:
+					a.play("scream", p.position - p.basis.z * 3 + Vector3.UP)
+				if frame == 315:
+					if tunnel:
+						a.Worm.Tunnel.goes_on(a, p.position)
+						var hole: Vector3 = a.Worm.Tunnel.mouths(a)[0]
+						p.position = hole + Vector3.UP * (a.level.position.y + 0.3)
+						p.velocity = Vector3.ZERO
+					else:
+						assert(absf(room.wet - expected.z * (1.375 if a.Sfx.headphones else 1.0)) < 0.003)
+						a.play("heavy_swing", p.position + p.basis.z * 1.5 + Vector3.UP)
+				if tunnel and a.worm.gullet and not jumped and absf(room.room_size - expected.x) < 0.025 and room.damping > 0.93:
+					jumped = true
+					# The player slides with both hands full. A second rifle fires down the hole.
+					a.play("gun_rifle", p.position + Vector3.UP * 2)
+				if frame == 465:
+					a.hud.console.run("spawn walker 5")
+				if frame in [510, 565, 601]:
+					p.click = 0.06
+				if frame == 660:
+					a.hud.console.run("drop nuke")
+					get_nodes_in_group("warheads").back().shot()
+			assert(not tunnel or jumped)
+			assert("gun_rifle" in a.heard and "scream" in a.heard and "nuke" in a.heard, str(a.heard.keys()))
+			assert(AudioServer.get_bus_effect(1, 0) == room)
+			print("SOUND %s wet %.3f estimated reduction %.2f dB" % [which, peak_wet, reduction])
 		"landings":
 			stand_at(a, p, Vector3(18, 0, 20))
 			var part := MeshInstance3D.new()
@@ -1796,6 +1902,7 @@ func encounter(a, which: String) -> bool:
 			suit.board()
 			await create_timer(2.6).timeout
 			assert(suit.worn() and "bolt_lock" in a.heard)
+			assert(absf(a.Sfx.place.z - a.sounds.CAB.z) < 0.005)
 			if which != "mech":
 				p.position = Vector3(18, 0, 26)
 				p.rotation.y = 0

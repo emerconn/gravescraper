@@ -1329,15 +1329,42 @@ static func add_bus() -> void:
 	AudioServer.add_bus()
 	AudioServer.unlock()
 
+# Room size, damping, speaker return, milliseconds before the first reflection.
+const SKY := Vector4(0.44, 0.73, 0.009, 113)
+static var place := SKY
+static var shelter := 0.0
+
+# World survives a restart, so the next arena starts from the last return.
+static func move_room(target: Vector4, enclosed: float, delta: float) -> void:
+	if place == target and shelter == enclosed:
+		return
+	var blend := 1.0 - exp(-delta * 8.0)
+	place = target if place.is_equal_approx(target) else place.lerp(target, blend)
+	shelter = move_toward(shelter, enclosed, delta * 2.0)
+	acoustics()
+
+static func room_wet() -> float:
+	return place.z * (1.375 if headphones else 1.0)
+
+static func acoustics() -> void:
+	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
+	room.room_size = place.x
+	room.damping = place.y
+	room.wet = room_wet()
+	room.predelay_msec = place.w
+	# Across feeds Rooftop. Fade both sets of outdoor taps before the
+	# shared World return, leaving the dry sound and the rear cues alone.
+	var skyline: AudioEffectDelay = AudioServer.get_bus_effect(2, 0)
+	skyline.tap1_level_db = -19 - 18 * shelter
+	skyline.tap2_level_db = -23 - 18 * shelter
+	var outside: AudioEffectDelay = AudioServer.get_bus_effect(4, 0)
+	outside.tap1_level_db = -10 - 12 * shelter
+	outside.tap2_level_db = -15 - 12 * shelter
+
 static func setup_buses() -> void:
 	add_bus()
 	AudioServer.set_bus_name(1, "World")
-	var room := AudioEffectReverb.new()
-	room.room_size = 0.68
-	room.damping = 0.65
-	room.wet = 0.055
-	room.predelay_msec = 74
-	AudioServer.add_bus_effect(1, room)
+	AudioServer.add_bus_effect(1, AudioEffectReverb.new())
 	var ears := AudioEffectLowPassFilter.new()
 	ears.cutoff_hz = 20000
 	AudioServer.add_bus_effect(1, ears)
@@ -1347,10 +1374,8 @@ static func setup_buses() -> void:
 	AudioServer.set_bus_send(2, "World")
 	var skyline := AudioEffectDelay.new()
 	skyline.tap1_delay_ms = 117
-	skyline.tap1_level_db = -19
 	skyline.tap1_pan = -0.72
 	skyline.tap2_delay_ms = 263
-	skyline.tap2_level_db = -23
 	skyline.tap2_pan = 0.6
 	AudioServer.add_bus_effect(2, skyline)
 	add_bus()
@@ -1372,10 +1397,8 @@ static func setup_buses() -> void:
 	AudioServer.set_bus_send(4, "Rooftop")
 	var outside := AudioEffectDelay.new()
 	outside.tap1_delay_ms = 68
-	outside.tap1_level_db = -10
 	outside.tap1_pan = 0.39
 	outside.tap2_delay_ms = 194
-	outside.tap2_level_db = -15
 	outside.tap2_pan = -0.6
 	outside.feedback_active = false
 	AudioServer.add_bus_effect(4, outside)
@@ -1391,6 +1414,9 @@ static func setup_buses() -> void:
 	AudioServer.add_bus_effect(1, width)
 	AudioServer.add_bus_effect(0, blackout)
 	AudioServer.add_bus_effect(0, tone_control)
+	place = SKY
+	shelter = 0.0
+	acoustics()
 	output(false)
 	var limit := AudioEffectHardLimiter.new()
 	limit.ceiling_db = -0.5
@@ -1407,7 +1433,7 @@ static func output(phones: bool) -> void:
 	behind.tap1_active = phones
 	behind.tap2_active = phones
 	AudioServer.get_bus_effect(3, 0).cutoff_hz = 2150 if phones else 3550
-	AudioServer.get_bus_effect(1, 0).wet = 0.066 if phones else 0.048
+	AudioServer.get_bus_effect(1, 0).wet = room_wet()
 	for i in 6:
 		tone_control.set_band_gain_db(i, 0.0 if phones else [-5.0, -1.5, 2.6, 0.3, 0.0, -0.6][i])
 
