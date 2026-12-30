@@ -137,8 +137,17 @@ func joins() -> String:
 	say("presses JOIN")
 	if not await press("JOIN WITH A COPIED CODE", option("code")):
 		return "no button to join with"
-	if not await sees(func(a) -> bool: return a.get_instance_id() != alone and a.coop and a.coop.net.is_in() and not a.coop.waiting and a.coop.mates.size() > 0, 240):
-		return "not in the room: " + (game().coop.net.refused if game() and game().coop else "no room")
+	var tries := {line = null, how = ""} # the line to the host, and how far the search came: after a refusal the game forgets both
+	var there := await sees(func(a) -> bool:
+		if a.get_instance_id() == alone:
+			return false
+		if a.coop:
+			tries.line = a.coop.net
+			tries.how = search(a.coop.net.get("seeker"), tries.how)
+			return a.coop.net.is_in() and not a.coop.waiting and a.coop.mates.size() > 0
+		return tries.line != null, 240) # the player goes on alone
+	if not there or not game().coop:
+		return "not in the room: %s%s" % [tries.line.refused if tries.line and tries.line.refused else "no answer", tries.how]
 	say("is in the room" + (", through the routers" if game().coop.net.found else ""))
 	if not await gathers(1):
 		return "no climb began out of the lobby"
@@ -157,6 +166,14 @@ func joins() -> String:
 	var end := Time.get_ticks_msec() + 5000
 	await sees(func(_a) -> bool: return Time.get_ticks_msec() > end, 10)
 	return "" if game().coop and game().coop.net.is_in() and game().coop.mates.size() > 0 else "the line broke"
+
+# How far a friend's search has come, without any address: strangers can read what GitHub prints.
+func search(seeker: Variant, before: String) -> String:
+	if not seeker:
+		return before
+	return " (the meeting point %s, the host %s, %d places to knock at, knocks from %d places, routers here and there strict: %s, %s)" % [
+		"is there" if seeker.post.is_open() else "failed" if seeker.post.failed else "is being rung", "wrote back" if seeker.answered else "never wrote back",
+		seeker.way.there.size(), seeker.way.heard.size(), seeker.way.strict, seeker.way.there_strict]
 
 # Makes an enemy, and shoots until the enemy is dead.
 func hunts() -> String:
