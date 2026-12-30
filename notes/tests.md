@@ -23,7 +23,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 
 - **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. Every suite is one Godot in Docker, on a copy of the project.
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script explain `--`.
-- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about three minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites.
+- **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in five to seven minutes. The command says at once what breaks, shows the page of the run at the end, and removes the branch `try/…`. `scripts/try.sh edge carry` runs only two suites.
 - **Read a run:** `node scripts/report.mjs` shows the newest run on `main` on one page: what is broken and why, which systems played together, what failed only by chance, and the longest suites. Also for a branch, a number or a link, and with `wait` at the end. The log has one fold for each suite, and `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed, also by chance.
 - **How rare is a failure?** `TIMES=10 scripts/try.sh hangs` runs the suite on ten machines.
 - **At most five games at once** (`GAMES` in `scripts/test.sh`), for all agents together, because the user plays on this computer. The co-op suites run in real time and fail on a busy machine, so `test.sh` gives the co-op suites more of the processor (`--cpu-shares`).
@@ -79,7 +79,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |
 | `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
-| `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
+| `shaft`, `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
 | `bridge`, `bridge2`, `bridge3`, `crossing` | `test_bridge.gd` | The fallen skyscraper |
 | `slab` to `slab7` | `test_slab.gd` | The next floor crushes the crowd. Mistakes. A bot |
 | `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing, not even blood, hangs in the air. Mirror balls |
@@ -96,7 +96,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `shows`, `walls`, `bang` | `test_coop.gd` | Whatever one player does, breaks or blows up, the friend sees |
 | `storm`, `amid3`, `amid4` | `test_coop.gd` | Three break everything. A friend joins amid lightning or the worm |
 | `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges` | `test_coop.gd` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
-| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
+| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped` | `test_coop.gd` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
 | `hangs`, `over`, `owed`, `fallen` | `test_coop.gd` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `test_coop.gd` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `test_coop.gd` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |

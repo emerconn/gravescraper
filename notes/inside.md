@@ -20,7 +20,7 @@ paths:
 - **Panels** one cell big lie at `WALL_H`, on the layer `ROOF` just for ceilings, because nearly everything that asks about `WORLD` means walls, and looking up must still find the sky. `covered` says which cells still have a panel.
 - **What takes a panel down**: shots wear a panel down (`wear`), explosions near the ceiling and whatever flies through open the panel (`shock`, `open_roof`, `burst_through`: drones, rockets, zombies thrown over the walls), and a KABOOM carries the whole roof off (`sweep`). What lies on a wall stays there when the push comes from above.
 - **What nothing holds comes down** (`unheld` in `clings.gd`; issue 64): a panel that no way of panels joins to a wall, a door or a window falls after the others. The light of a neon tube goes with the panel.
-- **The rain** reads a small picture of what is covered (`shade`, `shade_at`). Whatever rain does to the player asks `dry` ([floors](floors.md)).
+- **The rain** stops at plates that only the rain sees, and `leaks` takes the plate away with the panel ([rain](rain.md)). Whatever rain does to the player asks `dry` ([floors](floors.md)).
 - **Nothing that needs the sky** comes to an inside floor: no crows, no bloated, no gargoyles (`given` in `arena.gd`).
 
 ## Windows

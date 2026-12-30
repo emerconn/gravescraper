@@ -47,7 +47,7 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 - **The haze over the city's first 64 metres** is `volumetric_fog_density` and `volumetric_fog_emission` in `city.gd`. `through_air` in `kaboom.gd` goes on from there, so the skyline stands in the same air as the floor.
 - **`mist.gd` adds what is on this floor only**: thicker air in rooms (`AIRS`, by kind of wall), so a lamp has a glow, a zombie before a lamp is a black shape, and moonlight falls through every hole in shafts. And mist that lies on the floor.
 - **What moves the mist**: every body pushes the mist aside and leaves a wake, a blast sweeps the mist away for some seconds (`sweep`), rain beats the mist down, and a KABOOM blows all of the mist away (`swept`).
-- **Blood in the air has the same fog as everything else** (2026-12-29; see [stains](stains.md)): without fog far blood was bright red in front of a pale wall. The film knows blood behind haze (`dusty` in `film.gd`).
+- **Blood in the air has the same fog as everything else** ([stains](stains.md) says why).
 - **Fog knows nothing of a light's picture**, so a church window's light counts next to nothing in the fog (`light_volumetric_fog_energy`), or the fog would be white.
 - **The moon** counts six times in clear air, and less the thicker the haze is, or the haze is a white wall.
 - **Pictures of fog** need some 60 frames before each picture (`shot` in `film.mjs`), because the engine smooths fog over many frames. All fog together costs 0.1 to 0.2 ms.

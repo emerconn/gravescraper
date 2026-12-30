@@ -29,7 +29,7 @@ The bell hangs on every ordinary floor and calls all enemies at once. Zombies wa
 
 - **What the player hears and sees** (`above.gd`): steps cross the next floor over the player's head, stop at the hole, and where the steps stopped (`arrives`) a hand comes over the edge, then a face: one zombie kneels, one zombie hangs head down like a bat. The first zombie comes alone, so the player can follow the steps by ear.
 - **When** (`begin`): after about half of the floors and always after floor 2, never before a boss, never after floor 1. After some other floors a zombie only walks about.
-- **The zombies are real** and in the group `enemies`, but `lurk`, with `hold` instead of the zombie's own step, and count in `alive`. Ask `rush.above.waiting()` before taking such a zombie for an enemy on the player's floor.
+- **The zombies are real** and in the group `enemies`, but with `lurks` on, and with `hold` instead of the zombie's own step, and count in `alive`. Ask `rush.above.waiting()` before taking such a zombie for an enemy on the player's floor.
 - **The next floor** (`join`): the zombies wait for as long as the player shops, back off as the player climbs, and are the first of the next floor, which has as many fewer enemies.
 
 ## Sound

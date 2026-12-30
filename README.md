@@ -64,7 +64,7 @@ scripts/build.sh                          # build/Gravescraper.app, about 8 seco
 FOR="Mac Windows Linux" scripts/build.sh  # all three apps
 open build/Gravescraper.app
 SUITES="guns aims" scripts/test.sh         # some tests, without a window (all suites: test/suites.txt)
-scripts/try.sh                            # everything on GitHub, about three minutes, and what is broken
+scripts/try.sh                            # everything on GitHub, five to seven minutes, and what is broken
 node scripts/report.mjs                   # is anything broken on main?
 ```
 

@@ -33,7 +33,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
   1. Commit, `git fetch origin`, `git rebase origin/main`, `scripts/build.sh`, and the suites that fit the change.
   2. While the release pull request is ready (`gh pr list --head release-please--branches--main --json isDraft` says `false`), wait: a push makes the pull request a draft again. Only a push that mends a red check may go.
   3. `git push origin HEAD:main`, as a separate command. If GitHub refuses, another agent was faster: begin again at 1. Never force a push.
-  4. **Never sit and wait for the runs** (three minutes): look later, and mend at once what is red.
+  4. **Never sit and wait for the runs** (five to seven minutes): look later, and mend at once what is red.
   5. When the job is over, leave and remove the worktree and the branch, then `git pull --ff-only` and `scripts/build.sh` in the main checkout: the user plays `build/Gravescraper.app` from there. `build.sh` refuses while the game is running: build later, and never close the user's game.
 - **Close an issue as soon as the work is done.**
 - **Codex makes the sounds, Claude Code everything else.** Claude Code can't hear: when a feature borrows a sound or changes an action, comment on [the Codex sound log](https://github.com/emerconn/gravescraper/issues/40) with the file, the action, the temporary cue and how to trigger the sound. Complaints go there too. Leave the issue body, `sfx.gd`, `foley.gd`, `shapes.gd` and the sound tests to Codex. Codex touches the rest of the game only where a sound is played.
@@ -56,7 +56,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 | Build the Mac app, 8 seconds | `scripts/build.sh` |
 | Does every script parse? | `docker run --rm -v "$PWD":/game godot-arm --check-only --script game/arena.gd`, never `--quit-after` |
 | Up to six suites, 10 to 60 seconds | `SUITES="guns aims fits" scripts/test.sh 2>&1 \| grep -E "^FAIL\|ONCE\|TOOK\|ERROR\|PASSED"` |
-| Everything, 3 minutes on GitHub | commit, then `scripts/try.sh`, or `scripts/try.sh edge carry` for some suites |
+| Everything, 5 to 7 minutes on GitHub | commit, then `scripts/try.sh`, or `scripts/try.sh edge carry` for some suites |
 | What is broken on `main`? | `node scripts/report.mjs` |
 | See the change | `node test/film.mjs scene.gd`, then look at `reference/film.png` |
 | Frame rate before and after | `test/moments.gd` with `AT=<commit>` ([measuring](notes/measuring.md)) |
@@ -123,7 +123,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 
 **The player**
 - **player**: moving, body, arms. `player` `loadout` `blows` `limbs` `hurdle`
-- **edge**: hanging from the edge. `edge` `wrist` `hook`
+- **edge**: hanging from the edge, the zipline hook. `edge` `wrist` `hook`
 - **tread**: enemies at the edge. `tread`
 - **brink**: pushing over, leaning out. `brink` `ledge` `peer`
 - **debt**: enemies climb back. `debt` `strewn`
@@ -136,7 +136,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **box**: mystery box. `reach` `dark` `hole`
 
 **Guns and shops**
-- **guns**: `guns` `shots` `armory` `forge` `fire` `grime` `brass` `lens` `press`
+- **guns**: looks, reloads, shots, Pack-a-Punch. `guns` `shots` `armory` `forge` `fire` `grime` `brass` `lens` `press`
 - **bow**: `arrow` `stake` `chain`
 - **rope**: enemies tied together. `ropes` `rope` `ballast` `lifeline`
 - **attachments**: `fits` `sets` `extras` `torch` `bench` `rack` `smith` `ice` `lob`
@@ -181,7 +181,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **display**: `hud` `signs` `eyes` `sight` `chest` `letters`
 - **grave**: menu, photos. `grave` `album` `console` `version` `pointer`
 - **settings**: menu pages. `settings` `pages` `keys` `mixer` `glare`
-- **arrival**: start. `arrival` `copter` `pilot` `beam`
+- **arrival**: start, the helicopter. `arrival` `copter` `pilot` `beam`
 - **trials**: things to try. `trials` `trial_page`
 - **report**: `report` `diary`
 - **together**: what friends must see. `coop` `mate`

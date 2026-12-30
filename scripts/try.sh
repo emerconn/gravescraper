@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks the last commit on GitHub before the commit lands, says at once what breaks, and shows the result. Three minutes for everything:
+# Checks the last commit on GitHub before the commit lands, says at once what breaks, and shows the result. Five to seven minutes for everything:
 #   scripts/try.sh                       everything: all suites, the apps, and real apps that play together
 #   scripts/try.sh edge carry            only some suites
 #   TIMES=10 scripts/try.sh hangs        ten times, to find out how rare a failure is

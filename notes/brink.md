@@ -20,7 +20,7 @@ The slow way to throw an enemy off the roof, close up, and how the player looks 
 ## The rules here
 
 - **Never check for edges anywhere else** (`takes`, `NEAR`): every small push (`stagger`) near an edge ends up in `brink.gd` automatically, whatever the push comes from.
-- **No enemy may stay in the stone** (`slips_through` in `ragdoll.gd`): an enemy that goes limp with the chest on one side of a parapet and the legs on the other hangs there by the joints for good, alive, below the window or under the floor, and the floor never ends. So whatever sends a body over an edge calls `slips_through`: nothing solid holds the body until all of the body is out. Never give the body collisions back by the clock.
+- **No enemy may stay in the stone:** whatever sends a body over an edge calls `slips_through` in `ragdoll.gd`, or the floor never ends ([thrown](thrown.md) says why).
 - **The ways into the stone that were found:** the player swung up over an enemy that was only just coming, got up while an enemy was on the way past or on the player's leg, hit an enemy just as the enemy crossed the stone, or tipped an enemy over beside a corner.
 - **What saves a stuck enemy:** an enemy that isn't on the stone yet when the player swings up is thrown back onto the roof (`booted` in `tread.gd`). An enemy that is alive and limp for `WEDGED` seconds (`enemy.gd`) gets out without help, over the edge or out of a grave.
 - **`upset` in `enemy.gd`** holds `brink.gd` or `headlong.gd`. Both need `step`, `pushed`, `hit` and `lets_go`, and `limp` ends both.

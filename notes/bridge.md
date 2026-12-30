@@ -78,4 +78,4 @@ Once in a run, as the job of an open floor, the tower next door leans over and g
 - **The next floor waits** until the tower is down (`is_down`), also after `clear` in the console (`clears`).
 - **What lay on the bridge falls along** (`let_fall` in `breaks.gd`): the dead, arrows, and ammo, which has no layer and once hung in the air.
 - **Only the stump stays** in the city for the rest of the run, also for a friend who joins later (`was_here`), and for a player who fell with the bridge. When the player leaves the floor before the bridge tears off, the tower stands again until the player is back.
-- **What the bridge costs** (2026-12-29): 0.06 ms of script a step during the fall, up to 0.17 ms in the fight, without the enemies. Frame rates are not measured yet.
+- **What the bridge costs** (2026-12-29): 0.06 ms of script a step during the fall, up to 0.17 ms in the fight, without the enemies.

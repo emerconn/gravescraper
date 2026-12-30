@@ -36,7 +36,7 @@ Shots take blocks out of a body, parts come off, and what is inside shows. The u
 
 ## The dead aren't done
 
-- **Everything works on bodies** (`maul`; the user wants gore and physics to go on after death): shots, blasts, nails, boots, the gravity gun and the butt of a gun, on bodies and on loose heads and limbs. Any new weapon does something to bodies.
+- **Everything works on bodies** (`maul`): shots, blasts, nails, boots, the gravity gun and the butt of a gun, on bodies and on loose heads and limbs. Any new weapon does something to bodies.
 - **The `DEAD` layer** (`boxes.gd`): bodies and loose parts are on a layer that shots hit but go through, so a body never shields the living.
 
 ## Blades
