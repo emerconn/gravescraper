@@ -50,6 +50,7 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 - **"late", "step" and the slowest frame** say more than the average. "scripts and physics" is the longest step of each second, not a usual step.
 - **`NOT IN THE WARM-UP`** (the engine's counters `PIPELINE_COMPILATIONS_...`): the graphics chip had to compile a program in the middle of the game. 13 ms here, but 0.6 seconds on every player's first evening with a new version. Draw the new thing in `warmup.gd`.
 - **"shaders made"** should be 0 while playing.
+- **After a slow frame the engine makes up for 4 steps at most** (`max_physics_steps_per_frame`; the engine's usual 8 until 2026-12-30), and the rest of the time is gone. In a fight with 24 enemies the frame after a hitch of 100 ms took 21.5 ms with 8, 15.3 with 4 and 12.5 with 3, so the screen misses one picture instead of two. With 3 the game would already be slower than the clock under 20 frames a second, with 4 only under 15. Friends stay together: a machine with such a hitch every 0.4 s lost 0.9 s in 12, and stood in the right place for the friend all the while, because every message brings the clock along (`newest` in `mate.gd`). Suites with `--fixed-fps` never leave a step out.
 - **Usual costs (2026-12-28):** the chip needs 3 to 5 of 8.3 ms, so the chip decides. A physics step in a fight takes 1.6 to 2.3 ms, three quarters of the step scripts. An enemy who walks costs 0.1 ms, the player 0.35 ms. So look for work that is done again although nothing changed.
 
 ## Pictures that can be compared (`still`)
