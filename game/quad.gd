@@ -38,6 +38,7 @@ var heading := 0.0
 var spin := 40.0
 var tumble := Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3))
 var blinks := 0.0
+var lit := 0 # the enemy the laser was on a step ago
 var laser := Arena.mesh_box(Vector3(0.012, 0.012, 1), Arena.glow(Color("ff2a1c"), 3))
 
 func _init() -> void:
@@ -173,6 +174,9 @@ func aim(delta: float) -> void:
 		var from := gun.global_position + to * 0.4
 		laser.look_at_from_position((from + chest(foe)) / 2, chest(foe), Vector3.UP if absf(to.y) < 0.97 else Vector3.RIGHT)
 		laser.scale = Vector3(1, 1, maxf(from.distance_to(chest(foe)), 0.01))
+		if foe.get_instance_id() != lit: # not on the way there from the last enemy, or from the middle of the world
+			laser.reset_physics_interpolation()
+	lit = foe.get_instance_id() if good else 0
 	if not good or wait > 0 or since < CATCHES + 0.5 or (-gun.global_basis.z).angle_to(to) > 0.07:
 		return
 	wait = RATE

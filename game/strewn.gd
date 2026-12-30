@@ -236,6 +236,7 @@ func run(delta: float) -> void:
 func body(r: Dictionary) -> Node3D:
 	var e: Node3D = arena.debt.build(r, self)
 	e.process_mode = PROCESS_MODE_DISABLED
+	e.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF # the body comes down in every frame (notes/glide.md)
 	return e
 
 func come_down(o: Array) -> void:

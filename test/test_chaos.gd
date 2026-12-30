@@ -163,7 +163,7 @@ func census() -> void:
 func streaks() -> void:
 	if not is_instance_valid(a) or not a.is_inside_tree():
 		return
-	for e: Node3D in get_nodes_in_group("enemies") + a.debt.climbing.filter(func(c: Dictionary) -> bool: return is_instance_valid(c.body)).map(func(c: Dictionary) -> Node3D: return c.body):
+	for e: Node3D in get_nodes_in_group("enemies") + a.debt.climbing.filter(func(c: Dictionary) -> bool: return is_instance_valid(c.body) and c.state != "falls").map(func(c: Dictionary) -> Node3D: return c.body):
 		var off: float = e.get_global_transform_interpolated().origin.distance_to(e.global_position)
 		if off > 1.2 and e.is_visible_in_tree():
 			wrong("an enemy is shown far from where the enemy is", "%s, %.1f m, rising %.1f, parts %d, steps %s" % [e.kind, off, e.rising, e.parts.size(), e.is_physics_processing()])
