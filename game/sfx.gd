@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	mast_load = 23.0, mast_coil = 25.0, mast_spit = 16.0, ground_charge = 12.0, mast_strike = 26.0,
+	floor_arc = 12.0, short_out = 19.0, mast_ping = 17.0, mast_kink = 18.0, mast_lost = 18.0,
 	zip_bite = 24.0,
 	ankle_steel = 14.0, door_bolts = 18.0, empty_hull = 24.0,
 	stock_smack = 9.0, links_crash = 12.0, flesh_drop = 4.5, flesh_burst = 6.0, mag_bounce = 4.0,
@@ -192,6 +194,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	mast_load = 6.0, mast_coil = 3.0, mast_spit = -3.0, ground_charge = 6.0, mast_strike = 9.0,
+	floor_arc = 5.0, nerve_arc = 4.0, short_out = 3.0, mast_ping = 0.0, mast_kink = 5.0,
+	mast_lost = 8.0,
 	zip_ready = 6.0, zip_miss = 2.0, zip_stop = -6.0, zip_up = 2.0, zip_launch = 6.0,
 	zip_bite = 6.0, zip_taut = 4.0, zip_lift = 4.0,
 	ankle_steel = 5.0, pin_shear = 2.0, slit_wind = 3.0, cab_warning = -4.0, door_boot = 8.0,
@@ -461,6 +466,8 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	mast_coil = 1, mast_spit = 2, ground_charge = 1, mast_strike = 1, nerve_arc = 1,
+	mast_ping = 2,
 	zip_ready = 1, zip_miss = 1, zip_stop = 1,
 	ankle_steel = 2, pin_shear = 2, slit_wind = 1, cab_warning = 1, empty_hull = 2,
 	stock_smack = 2, links_crash = 2, flesh_drop = 2, flesh_burst = 2, mag_bounce = 2, brass_skip = 3, shell_skip = 2,
@@ -1051,6 +1058,7 @@ static func recipes() -> Dictionary:
 	Foley.pursuit(r)
 	Foley.four_tons(r)
 	Foley.zipline(r)
+	Foley.storm_mast(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

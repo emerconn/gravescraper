@@ -49,6 +49,7 @@ var t := 0.0 # seconds since the current came
 var heat := 0.0 # 0-1
 var marks: Marks
 var hum: Node
+var warning: Node
 var next_arc := 0.0
 var landing: Array[Vector3] = [] # marks whose stones still have to fly
 
@@ -200,7 +201,7 @@ func wears(share: float) -> void:
 # What a hit on steel looks like, for everybody.
 func rings(at: Vector3) -> void:
 	arena.shock.sparks(at, 12, 0.05, 7.0, Color("ffc070"))
-	arena.play("girder", at, randf_range(1.3, 1.7), -8)
+	arena.play("mast_ping", at, randf_range(0.91, 1.14))
 	if stage:
 		arena.shock.strand(at, somewhere(), 5, 0.05, 0.2, 1.0, 0.1)
 
@@ -281,15 +282,15 @@ func deed(what: String, at: Vector3, much: float) -> void:
 			lamp.show()
 			climber.chief.dim_lamps(much - 0.6)
 			climber.chief.quake(at, 0.7)
-			arena.play("cord_fault", at, 0.7, 2)
-			hum = arena.sounds.play_on("cord_hum", at, 0.5, 5.0, self)
+			arena.play("mast_load", at)
+			hum = arena.sounds.play_on("mast_coil", at, 0.5, 0.0, self)
 			arena.bits.flare(at, LIGHT, 3.0, 8.0, 0.5)
 		"marks":
 			if not is_instance_valid(marks) or marks.goes >= 0:
 				marks = Marks.new()
 				marks.arena = arena
 				arena.game.add_child(marks)
-				arena.play("arc_jump", at, 0.7, 4)
+				warning = arena.play("ground_charge", at)
 			marks.add(at)
 		"strikes":
 			strikes()
@@ -297,19 +298,21 @@ func deed(what: String, at: Vector3, much: float) -> void:
 			ends()
 			for k in 3:
 				arena.shock.sparks(somewhere(), 14, 0.05, 6.0)
-			arena.play("cord_burn", at)
+			arena.play("short_out", at)
 			if is_instance_valid(marks):
 				marks.fades()
 		"bends":
 			set_stage(int(much))
 			burst(at)
-			arena.play("girder", at, 0.95, 6)
+			arena.play("mast_kink", at)
 		"snaps":
 			snaps(at)
 
 func ends() -> void:
 	loaded = false
 	arena.hush(hum)
+	arena.hush(warning)
+	warning = null
 	hum = null
 
 # Pieces of the antenna, sparks and a bang.
@@ -318,7 +321,7 @@ func burst(at: Vector3) -> void:
 	arena.shock.sparks(at, 30, 0.06, 8.0, Color("ffb050"))
 	arena.shock.smoke(at, 10, 0.35)
 	arena.bits.flare(at, LIGHT, 3.0, 7.0, 0.4)
-	arena.play("cord_fault", at, 1.2, 2)
+	arena.play("mast_spit", at, 1.24, 4)
 	for k in 5:
 		arena.shock.strand(somewhere(), at + climber.random_direction() * randf_range(1.5, 3.5), 7, 0.1, 0.35, 1.0, randf_range(0.12, 0.3))
 	for k in 3:
@@ -340,8 +343,7 @@ func snaps(at: Vector3) -> void:
 	burst(tip())
 	arena.city.bolt.glow(0.9, at)
 	climber.chief.quake(at, 1.6)
-	arena.play("uproot", at, 0.9, 5)
-	arena.play("girder", at, 0.7, 8)
+	arena.play("mast_lost", at)
 
 # From the antenna to a mark: over whatever stands between, and through whatever lies over the mark. Current runs through steel and wet stone, so what the
 # player sees under a ceiling or a walkway comes out of the ceiling. Returns pieces of the way: [from, to].
@@ -366,7 +368,7 @@ func strikes() -> void:
 		in_mark = marks.holds(me.position)
 		marks.queue_free()
 	arena.city.bolt.strike(from) # out of the clouds into the antenna, and the picture is black, white and red for a moment
-	arena.play("roof_bolt", from, 0.8, 4)
+	arena.play("mast_strike", from)
 	climber.chief.quake(from, 1.2)
 	for at in all:
 		var hurried := randf_range(0.2, 0.36)
@@ -382,9 +384,10 @@ func strikes() -> void:
 	if in_mark and not climber.chief.helpless():
 		all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(me.position) < b.distance_squared_to(me.position))
 		if climber.chief.strikes(HURTS, all[0], ((me.position - all[0]) * Vector3(1, 0, 1)).normalized() * 6 + Vector3.UP * 4.5): # and some of the current stays in the player's arms
+			arena.play("nerve_arc")
 			arena.shock.tingles = 1.6
 	if all:
-		arena.play("cord_fault", all[0], 0.85, 5)
+		arena.play("floor_arc", all[0])
 	landing = all
 
 # Stones out of the floor, soot and smoke: a few marks in each step.
@@ -448,14 +451,15 @@ func crawls() -> void:
 	if randf() < 0.35:
 		arena.only_here(shock.sparks.bind(somewhere(), 7, 0.05, 5.0))
 	if randf() < 0.3:
-		arena.play("arc_jump", tip(), randf_range(0.7, 1.2), randf_range(-3, 2))
+		arena.play("mast_spit", tip(), randf_range(0.7, 1.2), randf_range(-3, 2))
 	if is_instance_valid(marks) and marks.at and randf() < 0.7: # the current already feels for the marks
 		var at: Vector3 = marks.at.pick_random()
 		shock.strand(at + Vector3.UP * 0.05, at + Vector3(randfn(0, 0.3), randf_range(0.6, 1.8), randfn(0, 0.3)), 5, 0.045, 0.14, 0.9, 0.09)
 
 func _exit_tree() -> void:
-	if is_instance_valid(arena) and is_instance_valid(hum):
+	if is_instance_valid(arena):
 		arena.hush(hum)
+		arena.hush(warning)
 
 # --- The marks on the floor ---
 

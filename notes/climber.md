@@ -36,6 +36,8 @@ The user, 2026-12-30: "doesnt look realistic, at all". Before, the hand hovered 
 
 ## Lightning out of the antenna (issue #73)
 
+- Only the first mark starts `ground_charge`. The warning stays above gunfire and ends with the coil on a strike, a cancelled attack or a broken mast. The snap in the player’s arms needs a hit.
+
 - **The antenna comes with the first fall**, at two thirds of the health, so the player sees the antenna before the lightning begins at half (`BELOW` in `antenna.gd`). The first lightning comes as soon as the Climber is down to half, later about every other time (`often` in `STORM`), never twice in a row (`last_act`).
 - **How the attack goes** (`storm` in `climber.gd`): the current fills the antenna, marks light up, `WARNS` seconds later all marks are struck at once. Each step is a `does`, so friends see the same marks.
 - **Always fair** (`plan`): the first mark lies where the player stands, and a lane as wide as `LANE` on the longest free way stays without marks. With no way out there are no marks at all. `helpless` (`boss.gd`) says when the player can't walk away: no lightning begins then, and no lightning hurts.

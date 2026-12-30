@@ -12,7 +12,8 @@ const GROUPS := {
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",
 		"pulled_under", "uncork", "let_out", "plant_pit", "extinct", "pillar_down", "sentence", "vortex", "gun_hook", "rake_deck", "drone_brass", "belt_brass", "cannon_brass", "swallowed_load", "links_taut", "cut_through", "mill_steel", "peg_back", "gun_down", "pin", "ricochet", "mag_drop", "casing_hiss", "reload_minigun", "rotor", "quad",
 		"winch", "gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
-	enemies = ["groan", "snarl", "scream", "roar", "rasp", "lunge", "bellow", "defiance", "gurgle", "shriek", "scuttle", "shuffle", "squelch", "crawl", "crawls", "squirm", "hatch", "rear", "whine", "howl", "caw", "squawk", "peck", "inflate", "deflate", "stomp", "tread", "knuckle",
+	enemies = ["mast_load", "mast_coil", "mast_spit", "ground_charge", "mast_strike", "floor_arc", "short_out", "mast_ping", "mast_kink", "mast_lost",
+		"groan", "snarl", "scream", "roar", "rasp", "lunge", "bellow", "defiance", "gurgle", "shriek", "scuttle", "shuffle", "squelch", "crawl", "crawls", "squirm", "hatch", "rear", "whine", "howl", "caw", "squawk", "peck", "inflate", "deflate", "stomp", "tread", "knuckle",
 		"chant", "invoke", "reborn", "crowd_gasp", "many_throats", "convict_roar", "heap_chorus", "heap_groan", "grate_claws", "ceiling_walk", "crow_warn",
 		"jostle", "leak", "fissure", "stone_hit", "pluck", "flop", "lip", "gulp", "gnaw", "fang", "suction", "unfold", "hook_out", "passage", "brittle", "ice_slide", "rim_blow", "tread_crush", "wing_rake", "lock_ribs", "hand_slam", "hook_blow", "hook_link", "sever_rite", "beam", "stitch",
 		"join_bone", "spiral", "wall_crash", "downpour", "bladder", "raw", "plummet", "gut", "hook_in", "whirl", "hook_cast", "fury", "heart_hit", "open_chest", "entomb", "quarry", "furrow", "snort", "pluck_wing", "mill", "scorch", "wheel_cut", "inhale", "silenced", "wail", "choir",
@@ -50,7 +51,7 @@ static func group(sound: String) -> String:
 const BLOWS := ["nuke", "fist_stop", "fist_go", "fist_floor", "bare_bone", "stone_knock", "hammer_blow",
 	"pistol_whip", "buttstroke", "punt", "club_bone", "club_stone", "club_split", "jaw_club", "harvest",
 	"slam", "fists", "pound", "ram", "plough", "crater", "body_wall", "wall_crash", "brute_flat", "slab_slam"]
-const WARNINGS := ["lunge", "rasp", "bellow", "defiance", "windup_teeth", "crow_warn", "heap_warn", "brute_reach", "bull_snort"]
+const WARNINGS := ["ground_charge", "lunge", "rasp", "bellow", "defiance", "windup_teeth", "crow_warn", "heap_warn", "brute_reach", "bull_snort"]
 const EXTRAS := {"Warnings": "enemies", "Blows guns": "guns", "Blows enemies": "enemies", "Blows around": "around"}
 
 static func through(base: String, sound: String) -> String:

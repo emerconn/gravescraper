@@ -1005,6 +1005,38 @@ func encounter(a, which: String) -> bool:
 			await frames(170)
 			for cue in ["zip_launch", "zip_bite", "zip_taut", "zip_lift"]:
 				assert(cue in a.heard, str(a.heard.keys()))
+		"mast", "mast_off":
+			seed(188)
+			a.hud.console.run("floor 10")
+			a.timer = INF
+			a.hud.console.run("bolt climber")
+			var giant = a.boss
+			var mast = giant.antenna
+			for k in 600:
+				await physics_frame
+				if "ground_charge" in a.heard:
+					break
+			assert("ground_charge" in a.heard and is_instance_valid(mast.hum), str(a.heard.keys()))
+			var start: int = a.heard.ground_charge
+			if which == "mast":
+				await frames(75)
+				assert("mast_strike" in a.heard and "floor_arc" in a.heard and "nerve_arc" in a.heard)
+				assert(a.heard.mast_strike - start > 750 and a.heard.ground_charge == start)
+			else:
+				await frames(12)
+				giant.begin("hangs")
+				giant.rest = INF
+				await frames(63)
+				assert("short_out" in a.heard and "mast_strike" not in a.heard)
+				mast.rings(mast.tip())
+				await frames(18)
+				mast.wears(1.0)
+				await frames(38)
+				mast.rounds = mast.ROUNDS
+				mast.wears(1.0)
+				assert("mast_kink" in a.heard and "mast_lost" in a.heard)
+			assert(not mast.hum and not mast.warning)
+			await frames(110)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

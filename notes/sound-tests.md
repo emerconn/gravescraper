@@ -40,6 +40,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `--fight=leech,face_slip` checks the leap, seal, bite and a single feeding loop. The loop must last across bites and stop when the player pulls the parasite off or loses the hold.
 - `--fight=box_sleeve,fourth,full_hand,sleeve` checks the arm climbing your sleeve out of the box, the fourth escape with each hand state, then the enemy hanging from your sleeve at the edge.
 - `--fight=chant_cut,chant_floor,priest_cut` interrupts a cast just after the reply begins. Check both voices and the beam. `amid`, `amid2` and `hangs` also check the bell, running motors and the sounds of the rescuer's grip.
+- `--fight=mast,mast_off` records the Climber on floor 10, including a strike, a cancelled warning and shooting the mast off.
 - `--fight=zip_fire,zip_wait` checks an early tap, the missed window, a second glint and the shot through to the upward pull.
 - `--fight=iron_tip,iron_drop,iron_escape` checks the last loose bolt after the street impact and the separate door kick and release on escape.
 - `--fight=spinup,mech` taps the trigger below firing speed, resumes during the coast, holds until the vent and automatic restart, then checks leaving the suit and ejection.
