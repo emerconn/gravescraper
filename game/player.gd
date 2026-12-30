@@ -34,6 +34,7 @@ const Shots := preload("res://game/shots.gd")
 const Blows := preload("res://game/blows.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
+const PUMPS := Vector3(0.08, 0.1, -0.15) # how far the left fist goes from the middle of the stride to the front, as the eyes see the fist
 const SPRINT_TIME := 4.5 # seconds until you're out of breath
 const REST_TIME := 5.0 # seconds to get all the breath back
 const REST_DELAY := 0.8
@@ -100,6 +101,7 @@ var grabbing: Array[Node3D] = [] # the player's hands, on the parasite
 var stowed := 0.0 # 1 with your gun out of the way
 var safe := 0.0
 var bob := 0.0
+var bob_was := 0.0 # one step ago
 var shake := 0.0 # 0-2, from explosions
 var in_air := 0.0
 var sprinting := false
@@ -690,12 +692,17 @@ func lean_out(delta: float) -> void:
 			to *= clampf((from.distance_to(hit.position) - 0.25) / LEAN.x, 0, 1)
 	lean = lerpf(lean, to, 1 - exp(-delta * 11))
 
+# Where the left arm is in a stride: 1 in front, as the right foot lands, and -1 behind. late: how far something heavy in the hand comes after the fist. Between two steps too, or the arm jerks on a fast screen.
+func pumps(late := 0.0) -> float:
+	return -cos(lerpf(bob_was, bob, seen) - late)
+
 # Steps, leaning, landing and breathing. The view moves less than the gun does, and hardly turns, or you'd get seasick.
 func move_head(delta: float, run: float) -> void:
 	pace = lerpf(pace, run if is_on_floor() else 0.25, 1 - exp(-delta * (9 if is_on_floor() else 5)))
 	breath += delta * (1.4 + (1 - float(health) / max_health) * 2.2 + pace + (1 - stamina) * 3.5)
 	if is_on_floor():
 		var before := int(bob / PI)
+		bob_was = bob
 		var stride := run * SPEED * lerpf(1.75, 1.35, dash) * delta / gait.z # longer when you run
 		if run > 0.3:
 			feet = rotation.y

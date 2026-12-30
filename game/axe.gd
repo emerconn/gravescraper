@@ -559,8 +559,9 @@ static func turned(way: Vector3, edge: Vector3) -> Basis:
 func pose() -> Transform3D:
 	var bob := Vector3(cos(me.bob) * 0.02, absf(sin(me.bob)) * 0.02, 0) * minf(me.pace, 1.4)
 	var rest := Transform3D(turned(REST[1], REST[2]), REST[0] + bob)
-	if me.dash > 0:
-		rest = rest.interpolate_with(Transform3D(turned(Vector3(-0.35, 0.2, 0.9), Vector3(-0.3, -1, 0)), Vector3(-0.4, -0.42, -0.36) + bob * 2), smoothstep(0, 1, me.dash) * 0.8)
+	if me.dash > 0: # the head of the axe is the heaviest part, and comes a little after the fist: up to the shoulder behind, and down in front
+		var goes := Basis(Vector3.BACK, me.pumps() * -0.2) * Basis(Vector3.RIGHT, me.pumps(0.8) * -0.34)
+		rest = rest.interpolate_with(Transform3D(goes * turned(Vector3(-0.2, 0.8, -0.55), REST[2]), Vector3(-0.4, -0.47, -0.4) + bob + me.PUMPS * me.pumps()), smoothstep(0, 1, me.dash))
 	rest.origin = me.fall.wards(rest.origin + me.arms.at * 1.2)
 	rest.basis = Basis.from_euler(lag.at) * rest.basis.slerp(turned(Vector3(0.4, 0.95, -0.1), REST[2]), me.fall.warding()) # upright against the light, or the haft would end right before the player's eyes
 	if swing >= AGAIN + 0.1:

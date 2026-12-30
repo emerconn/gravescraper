@@ -284,6 +284,7 @@ func pose() -> Array:
 	else:
 		way += Vector3(sin(t * 1.3) * 0.02, 0, sin(t * 0.9) * 0.03)
 	at += me.arms.at + me.shove.at * 0.4 + Vector3(-me.wrist.at.y, me.wrist.at.x, 0) * 0.35 # the staff goes along with the player's steps, as the gun does
+	at += me.PUMPS * me.pumps() * 0.6 * smoothstep(0, 1, me.dash)
 	return [me.fall.wards(at), way.normalized()]
 
 func fist() -> Transform3D:
