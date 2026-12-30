@@ -52,7 +52,7 @@ const TELLS := [{}, {"ffb040": "ffe14a", "5dc8ff": "3f9bff", "ff5a4a": "ff7a1c",
 
 const Mixer := preload("res://game/mixer.gd")
 
-const OLD := "Godot/app_userdata/Gravescraper/settings.cfg" # where versions up to 0.3.0 kept the settings. Goes once the testers have a newer version
+const OLD := "godot/app_userdata/Gravescraper/settings.cfg" # where versions up to 0.3.0 kept the settings. A small g, or Linux finds nothing. Goes once the testers have a newer version
 static var path := "user://settings.cfg"
 static var file := ConfigFile.new() # also the player's best result and what the player has learnt (hud.gd)
 static var now := {} # every setting right now
