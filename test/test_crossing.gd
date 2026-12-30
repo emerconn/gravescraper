@@ -76,7 +76,7 @@ func puts() -> void:
 	elif r.randf() < 0.1:
 		p.hook.has = true
 
-# Nobody falls for ever, and nobody stands against a wall in the offices for ever.
+# Nobody falls for ever, and nobody stands against a wall in the offices for ever. On a floor that the bot has tipped with the console nobody gets up the bridge, and no floor with a bridge leans in the real game.
 func watches() -> void:
 	if not is_instance_valid(a) or a.over or a.collapse:
 		return
@@ -88,7 +88,7 @@ func watches() -> void:
 			fell_for[id] = fell_for.get(id, 0) + 1
 			if fell_for[id] == 5:
 				wrong("an enemy falls for ever", "%s at %s" % [e.kind, e.position])
-		if b and b.is_open() and e.health > 0 and e.parts.is_empty() and b.is_on_bridge(e.position) and e.frozen <= 0 and e.volts == null and e.rising <= 0 and e.held <= 0 and not e.clutch and e.kind in ["walker", "runner", "brute"]:
+		if b and b.is_open() and a.lean.far < 12 and e.health > 0 and e.parts.is_empty() and b.is_on_bridge(e.position) and e.frozen <= 0 and e.volts == null and e.rising <= 0 and e.held <= 0 and not e.clutch and e.kind in ["walker", "runner", "brute"]:
 			var was: Array = stuck_for.get(id, [Vector3.INF, 0])
 			stuck_for[id] = [e.position, was[1] + 1 if was[0].distance_to(e.position) < 0.7 else 0]
 			if stuck_for[id][1] == 4 and p.position.distance_to(e.position) > 3 and not dying() and not p.edge.how and not p.suit:
