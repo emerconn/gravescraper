@@ -46,7 +46,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 
 - **Bullets and bodies** meet lumps of half a metre (`lumps`, `solid`), one cell in each step.
 - **Each damaged cell has a separate body** (`stands`, `parts`), because any change in the body of the whole floor makes physics put the whole floor together again. No new body when no lump changed (`stood`), or every shot costs a frame.
-- **`drops`** follows block after block that touch, from the floor or a cell beside, and whatever the way doesn't reach falls. `bits` has a bit for each block of a lump, so that costs a tenth of a millisecond. Going by whole lumps left single blocks in the air after every other explosion, and once 54 blocks of a window frame. When the side of a cell changes, `stirs` has the cell beside looked at again.
+- **`drops`** follows block after block that touch, from the floor or a cell beside, and whatever the way doesn't reach falls. `bits` has a bit for each block of a lump, so that costs a tenth of a millisecond. Going by whole lumps left single blocks in the air. When the side of a cell changes, `stirs` has the cell beside looked at again.
 
 ## Coming down
 
@@ -62,7 +62,7 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **Most of such a cell is air** (`air`): `gone` has a 2 there, and 1 only for what was taken.
 - **In a frame nothing hangs**: a doorway holds on to the walls on both sides and falls with the first of the two, a window's posts stand on the parapet and carry the lintel, and a piece of lintel without a post holds on to the pieces beside. With the rule for walls a lintel stayed in the air over nothing.
 - **What goes along** (`loses` in `shell.gd`): the leaves of the door, and the glass beside. The door also bursts when a third of the posts is gone.
-- **Sizes end at whole blocks** (`HEAD`, `DOOR`), or a strip as thin as paper stays in the air. The thin trim of a door is never solid, or the way through gets narrower.
+- **Sizes end at whole blocks** (`HEAD`, `DOOR`). The thin trim of a door is never solid, or the way through gets narrower.
 - **A frame may always fall**: no way depends on a frame, and the fence outside of the windows stays.
 
 ## The next floor, from the stairs (issue 57)
@@ -79,14 +79,15 @@ A shot takes some blocks out of a wall, an explosion hundreds (issue 39). The sa
 - **The user** has complained about floating blood more than once, so nothing may ever hang in the air. The suite `clings` breaks the walls of every theme and looks for anything that hangs from nothing, and `stands` sprays blood at every stand, wall and crate.
 - **`lets_go(cell, way)`** takes everything off a cell, or only what hung on blocks that are gone. Rags, tape and chains swing out, fall and stay on the floor (`falls` in `flutter.gd`), a lamp falls and bursts, a torch's light goes out, arrows drop, nailed enemies come loose, and blood flies off with the pieces (`sheds` in `stains.gd`).
 - **Something new on a wall** that isn't one of the wall's boxes (`walls` of the floor) needs a line with `Clings.note` in `builder.gd`, or hangs in the air one day. A light made with `shines` gets the line alone.
-- **No way at all means long ago**: with `Vector3.ZERO` nothing flies and nothing falls. An explosion once gave no way, so walls that blew up went without a sound and left all blood in the air. `hits` gives every wall a way out from the explosion.
-- **How far out**: nails sit 14 cm in front of the wall, saints and sinks stand out 25 cm. A test with 12 cm found no rag, no tape and no chain, ever. So everything on a wall knows the wall's cell, and nobody measures.
+- **No way at all means long ago**: with `Vector3.ZERO` nothing flies and nothing falls. An explosion once gave no way, so walls that blew up went without a sound and left all blood in the air. `hits` gives every wall a way.
+- **How far out**: nails sit 14 cm in front of the wall, saints and sinks stand out 25 cm. So everything on a wall knows the wall's cell, and nobody measures.
 - **A piece of the floor** (`floor_goes`) takes litter, rubble, fallen rags, light, blood and bodies along (`litter` of the floor: whatever lies on a cell for good needs an entry there), and a piece of parapet whatever is tied there (`unties`).
 
 ## Friends and memory
 
 - **Shots at one place at the same moment** arrive in another order on every machine, and take other blocks. Blocks only ever go, so a second after the last hit each game tells which blocks of the cell are gone (`agrees`), and everybody takes out the blocks of all (`joins`). `storm` allows not one block of difference. A cell that falls is told at once (`fell`).
-- **While a floor is still being dressed no wall may break**: the floor is solid some frames before the walls are drawn. A wall that fell in that moment was drawn all the same, a door stayed whole, and a friend who had just joined walked through. So every function that breaks a wall asks `waits`, and the call comes `later`, after the old holes (`was`). Not only in friends' messages: each game works out explosions. `falls_early` in the suite `clings` checks both.
+- **What goes out just before a line breaks never arrives**, and a wall stood for the friends for good (2026-12-30). So a player who comes back tells the friends everything broken (`wrecked`, `lately_broken`), but not which doors are open: a friend may have shut a door since.
+- **While a floor is still being dressed no wall may break**: the floor is solid some frames before the walls are drawn. A wall that fell in that moment was drawn all the same, and a friend who had just joined walked through. So every function that breaks a wall asks `waits`, and the call comes `later`, after the old holes (`was`). `falls_early` in the suite `clings` checks that.
 - **Walls that come back are looked at once more** (`unsettled` in `recalls`): at the friend's a piece may have been about to fall.
 - Messages `hole`, `blocks`, `fell` and `torn` (`coop.gd`). `about` packs all holes for the floor's note, and `recalls` brings the holes back. `all_broken` and `breaks_again` do the same for everything that breaks: for a friend who comes later, and for the next floor.
 

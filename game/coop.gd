@@ -964,6 +964,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"ramming": hear_ramming(v)
 		"hole": hear_hole(v)
 		"blocks": hear_blocks(v)
+		"wrecked": hear_wrecked(v)
 		"heat": hear_heat(v)
 		"blaze": hear_blaze(v)
 		"fell", "torn": hear_fell(what, v)
@@ -1294,6 +1295,13 @@ func hear_hole(v: Array) -> void:
 func hear_blocks(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_PACKED_BYTE_ARRAY]) and v[1].size() in range(1, 9000):
 		arena.on_floor(v[0], "holes", "joins", [Arena.Memory.unpack(v[1])])
+
+# Everything that is broken for a friend whose line broke.
+func hear_wrecked(v: Array) -> void:
+	if fits(v, [TYPE_INT, TYPE_ARRAY]):
+		arena.quiet = true
+		arena.on_floor(v[0], "holes", "adds_broken", [v[1]])
+		arena.quiet = false
 
 # A friend's fire touches something.
 func hear_heat(v: Array) -> void:
@@ -2107,6 +2115,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 			arena.collapse.catch_up(s.get("fates"))
 		return # the friends will start again soon, and say so
 	var new: bool = arena.wave == 0 or arena.over
+	var elsewhere: bool = forced or s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or (arena.next != null) != s.cleared or Floors.picked != s.picked
 	net.again = s.again
 	net.tower = s.tower
 	arena.over = false
@@ -2117,7 +2126,7 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	dead.clear()
 	for tag: Variant in s.dead:
 		dead[tag] = true
-	if forced or s.tower != arena.tower_seed or maxi(s.wave, 1) != maxi(arena.wave, 1) or (arena.next != null) != s.cleared or Floors.picked != s.picked:
+	if elsewhere:
 		arena.tower_seed = s.tower
 		Floors.picked = s.picked
 		if s.get("note") is PackedByteArray and s.note.size() in range(1, 30000): # the friends fell to a floor the friends had been on
@@ -2141,6 +2150,10 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 		arena.carriers.came = s.brought
 	arena.debt.recall(s.get("owed"))
 	arena.debt.joins(s.get("night"))
+	if not new and not elsewhere: # the line broke. What went out last never got to the friends, and a wall that fell in that moment stood for the friends for good
+		net.tell("wrecked", [arena.wave, arena.holes.lately_broken()])
+		if arena.next and arena.is_up():
+			net.tell("wrecked", [arena.wave + 1, arena.up_there("holes", "lately_broken")])
 	arena.holes.breaks_again(s.wrecked)
 	if s.get("burnt") is Array:
 		arena.blaze.was = s.burnt

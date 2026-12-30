@@ -1024,9 +1024,22 @@ func breaks_again(all: Variant) -> void:
 		was = Arena.Memory.unpack(all[1]) # as soon as the floor is dressed
 	if arena.shell and all[2].size() == 7 and all[2].all(func(w: Variant) -> bool: return w is Array):
 		arena.shell.catch_up(all[2])
-	if not Wreck.list(arena):
-		Wreck.again(arena, all[3])
+	var there: Array = Wreck.list(arena).duplicate()
+	Wreck.again(arena, all[3].filter(func(w: Variant) -> bool: return w is Array and w.size() == 3 and w[1] is Vector3 and not there.any(func(o: Array) -> bool: return o[0] == w[0] and o[1].distance_to(w[1]) < 0.5)))
 	arena.quiet = quiet
+
+# For friends who have been here all the time: everything broken, but not which doors are open. A door that a friend has shut since then would open again.
+func lately_broken() -> Array:
+	var all := all_broken()
+	for k: int in [3, 4]:
+		if all[2]:
+			all[2][k] = []
+	return all
+
+# What a friend has broken while the friend's line was bad.
+func adds_broken(all: Array) -> void:
+	if not waits(adds_broken.bind(all)):
+		breaks_again(all)
 
 # While the floor is being dressed the walls are only about to be drawn. A wall that fell in that moment was drawn all the same, with rags on the wall, and everybody walked through.
 # So whatever breaks waits until the floor is dressed, and until everything is broken that was broken before. True if that is still to come.

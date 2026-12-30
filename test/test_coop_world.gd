@@ -1014,6 +1014,21 @@ func storm() -> void:
 		return
 	check(await until(func() -> bool: return a.coop.mates.size() == many - 1 and not a.coop.waiting, 25), "all are there again")
 	await same_world("after THREE came back")
+	if who == 1: # TWO brings down a wall, and nobody hears of that, because then the line of TWO breaks
+		var walls: Array = a.map.keys().filter(func(c: Vector2i) -> bool: return a.map[c] == "#" and a.holes.may_fall(c) and c not in a.holes.gone)
+		walls.sort()
+		var cell: Vector2i = walls[-1]
+		a.coop.net.paced = -INF
+		for k in 6:
+			a.explode(a.cell_center(cell.x, cell.y) + Vector3((k % 2) * 1.6 - 0.8, a.level.global_position.y + 0.6 + k % 3, 0.9), 3.0)
+			await wait(0.3)
+		check(a.map[cell] == "." and not a.coop.net.said.is_empty(), "a wall falls while the line of TWO is bad")
+		a.coop.net.hang_on()
+		a.coop.net.paced = 0.0
+		check(await until(func() -> bool: return a.coop.mates.size() == many - 1 and not a.coop.waiting and a.coop.net.lost < 0, 25), "and TWO comes back")
+	await all_at("TWO is back")
+	check(await until(func() -> bool: return a.coop.mates.size() == many - 1 and not a.coop.waiting, 25), "everybody sees everybody")
+	await same_world("what TWO broke before the line broke")
 	if who == 0: # the leader
 		a.to_spawn = 0
 		a.slay_all()
