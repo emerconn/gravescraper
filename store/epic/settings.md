@@ -28,6 +28,19 @@ Players only get the new version after three steps by hand, and no tool can take
 
 Do this right after the release, for all stores: only the same version plays together.
 
+The upload tool has a command for the labels, but Epic doesn't support the command for self-service developers (Epic's guide to BuildPatchTool 1.8.8, 2026-12-30).
+
+## Keys for friends, before the game is on sale
+
+From Epic's guide (2026-12-30), not tried yet:
+
+1. The offer is there, and both builds are active in Dev, each with a platform.
+2. **Product Settings, Player Groups**: a group with the Epic account ID of each friend, and access to Dev. Without the group a key from Dev only works for members of the organization. Brand Review is only for games with Epic Account Services, and the game has none.
+3. **Epic Games Store, Access Keys, Generate Keys**: Dev, the offer, purpose Testing, one key for each friend.
+4. The friend redeems the key in the Epic launcher.
+
+Keys for the press only work once the offer is live.
+
 ## The pictures
 
 `node store/make.mjs epic` draws the pictures in this folder, in Epic's sizes (Storefront Media Guide, 2026-12-30).
