@@ -533,6 +533,15 @@ func under_walkways() -> void:
 					before[c] = c.mood
 			check(did.get("claw", 0) > 0, "crows get at you %s, on floor %d %s" % [name, here[1], did])
 		check(through.is_empty(), "and never through a walkway on floor %d %s" % [here[1], through])
+		# An explosion tears a hole into the floor below a walkway. Nobody falls in, and nothing stands in the way up on the walkway (the user, 2026-12-30)
+		var torn: Array = under.filter(func(d: Vector3i) -> bool: return a.map[Vector2i(d.x, d.z)] == "." and Vector3i(d.x + 1, 1, d.z) in decks)
+		var hole: Vector3i = torn[torn.size() / 2]
+		var below: Vector3 = a.cell_center(hole.x, hole.z) + Vector3.UP * ground
+		var lump: Node3D = a.Holes.Wreck.hole(a, below + Vector3.UP * 0.1)
+		await frames(3)
+		var blocked := func(high: float) -> bool: return not a.ray(below + Vector3(2, high, 0), below + Vector3.UP * high, a.FENCE).is_empty()
+		check(lump and blocked.call(1.0) and not range(8).any(func(k: int) -> bool: return blocked.call(a.rig.HIGH + 0.1 + k * 0.25)), "a hole in the floor has a fence down there, and none on the walkway above")
+		lump.queue_free()
 		# One on the steel right over you
 		empty.call()
 		var at: Vector3 = spots["under a walkway"]

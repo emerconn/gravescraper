@@ -92,7 +92,8 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 	if look:
 		var middle: Vector3 = arena.cell_center(c.x, c.y)
 		list(arena).append(["hole", at, 1.0])
-		arena.box(patches(arena), middle + Vector3.UP * Arena.FLOOR_H / 2, Vector3(Arena.CELL, Arena.FLOOR_H, Arena.CELL), null, Arena.FENCE)
+		var high: float = Arena.FLOOR_H if not arena.rig or Vector3i(c.x, 1, c.y) not in arena.rig.rig.decks else arena.Rig.HIGH - 0.4 # never through a walkway, or an invisible wall stands up there (the user)
+		arena.box(patches(arena), middle + Vector3.UP * high / 2, Vector3(Arena.CELL, high, Arena.CELL), null, Arena.FENCE)
 		var stone := rubble_look(arena)
 		var all := [[Transform3D(Basis(), middle + Vector3.DOWN * (Arena.SLAB_H - 0.03)), Vector3(Arena.CELL, 0.02, Arena.CELL), arena.pit]]
 		var rng := Arena.seeded(hash(c))
