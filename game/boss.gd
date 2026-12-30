@@ -289,7 +289,7 @@ class Boulder extends Node3D:
 		for k in 5:
 			var lump := Vector3(randf_range(0.2, 0.5), randf_range(0.15, 0.4), randf_range(0.2, 0.5)) * big
 			var look := Arena.matte((stone * [0.6, 0.75, 0.9][k % 3]).clamp())
-			arena.gib_body(Arena.mesh_box(lump, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())), position + Vector3.UP * 0.4), AABB(-lump / 2, lump), Vector3(randfn(0, 3), randf_range(2, 6), randfn(0, 3)), look)
+			arena.gib_body(Arena.mesh_box(lump, look), Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())), position + Vector3.UP * 0.4), AABB(-lump / 2, lump), ((to - from) * Vector3(1, 0, 1)).normalized() * randf_range(2, 9) + Vector3(randfn(0, 2.2), randf_range(1.5, 5), randfn(0, 2.2)), look) # the pieces fly on
 		queue_free()
 
 func boulder(from: Vector3, to: Vector3, hurts: int, big := 0.9, takes := 0.0) -> void:

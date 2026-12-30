@@ -31,10 +31,10 @@ const HOLDS := 0.09 # share of the climber's health a hand takes before the hand
 const DANGLES := 6.0 # seconds you have for the other one
 const RESTS := [1.1, 0.8, 0.45]
 const COMES := {steps = [0.4, 1.3, 2.0, 2.5, 2.9, 3.25], first = 3.5, second = 4.7, head = 5.4, roars = 7.0, over = 8.0}
-const SLAP := {follows = [1.0, 0.85, 0.62], falls = 0.13, lies = [1.35, 1.1, 0.7], high = 7.0, wide = 2.3, hurts = 32}
+const SLAP := {follows = [1.0, 0.85, 0.62], falls = 0.13, whips = 0.32, lies = [1.35, 1.1, 0.7], high = 7.0, wide = 2.3, hurts = 32}
 const SWEEP := {drags = 0.75, fast = 11.0, far = 8.0, hurts = 24, high = 0.8}
 const GRAB := {follows = 1.15, snaps = 0.16, wide = 1.8, holds = 2.7, bites = 42, free = 0.02}
-const TOSS := {tears = 0.7, lifts = 1.5, over = 2.7, hurts = 24}
+const TOSS := {tears = 0.7, whips = 1.4, swings = 0.44, lets_go = 1.63, over = 2.7, hurts = 24}
 const FEED := {down = 0.7, up = 1.5, opens = 2.1, over = 2.7}
 const STORM := {marks = 0.65, strikes = 0.65 + Antenna.WARNS, over = 2.7, often = 0.5} # seconds, and how often the climber wants lightning
 const REELS := 2.6 # seconds after the antenna has come off
@@ -84,6 +84,7 @@ var far_off := 0.0 # seconds the player has been out of the climber's reach
 var k_now := 0 # the hand that does something
 var again := 0 # slaps still to come
 var goal := Vector3.ZERO
+var from := Vector3.ZERO # where a blow or a throw begins
 var sweep_way := 1.0
 var has_you := false
 var had := 0
@@ -256,6 +257,11 @@ func side_of(k: int) -> float:
 func hold_body(lean: float, aside := 0.0) -> void:
 	trunk_to = spot(-lerpf(HANG.out, HANG.over, lean), aside, lerpf(HANG.down, HANG.up, lean) + sin(clock_of * 1.3) * 0.18)
 	head_to = trunk_to - out() * lerpf(2.3, 2.9, lean) + Vector3.UP * lerpf(5.3, 3.1, lean)
+
+# The body goes with the arm, and the head a little more.
+func goes_along(by: Vector3) -> void:
+	trunk_to += by
+	head_to += by * 1.2
 
 func move_all(delta: float) -> void:
 	clock_of += delta
@@ -619,7 +625,11 @@ func lean_for(deep: float) -> float:
 func other() -> int:
 	return 1 - k_now
 
-# Up, over the player, and down with the hand's whole weight. The roof gets dark under the hand.
+# On a curve from one place to another.
+static func arc(a: Vector3, over: Vector3, b: Vector3, u: float) -> Vector3:
+	return a.lerp(over, u).lerp(over.lerp(b, u), u)
+
+# Up and back over the shoulder, and down with the whole weight of arm and body. The roof gets dark under the hand.
 func slap(before: float) -> void:
 	var me = arena.player
 	var follows: float = SLAP.follows[chief.phase]
@@ -637,19 +647,50 @@ func slap(before: float) -> void:
 		arena.play("shade", hands[k_now].at)
 	if is_instance_valid(shade):
 		shade.position = Vector3(goal.x, ground + 0.04, goal.z)
-	if t < follows:
-		move_hand(k_now, goal + Vector3.UP * (SLAP.high * smoothstep(0, 0.45, t) + 1.2), -out(), Vector3.DOWN, 0.12, 55)
+	var lands: float = follows + SLAP.falls
+	var side := side_of(k_now)
+	var top := goal + Vector3.UP * SLAP.high + out() * 3.2 + right() * side * 1.4 # up, and back over the climber's shoulder
+	if t < lands - SLAP.whips: # the fingers come off the edge last, then the hand hangs up there and trembles, and the body goes back with the arm
+		var up := smoothstep(0, 0.4, t)
+		move_hand(k_now, hands[k_now].at.lerp(top, 0.35 + 0.65 * up) + Vector3(randfn(0, 0.05), randfn(0, 0.05), 0) * up, (Vector3.UP + out() * 0.35).lerp(-out() + Vector3.UP * 0.2, 1 - up), (-out() + Vector3.DOWN * 0.3).lerp(Vector3.DOWN, 1 - up), lerpf(0.5, -0.12, up), 42)
+		goes_along((out() * 1.1 + right() * side * 0.7 + Vector3.UP * 0.5) * up)
+		rears = 0.5 * up
+		to_jaw = 0.7 * smoothstep(0.5, 1.0, t / (lands - SLAP.whips))
 		return
-	if t < follows + SLAP.falls:
-		move_hand(k_now, goal + Vector3.UP * 0.3, -out(), Vector3.DOWN, 0.0, 900)
+	if t < lands: # body first, then the arm, and the wrist last: slow at first, and all of the speed at the end
+		var u := clampf((t - lands + SLAP.whips) / SLAP.whips, 0, 1)
+		var h := hands[k_now]
+		if now(before, lands - SLAP.whips):
+			from = h.at
+			trunk_speed += -out() * 7 + Vector3.DOWN * 5
+			head_speed += -out() * 6 + Vector3.DOWN * 4
+			arena.play("shade", h.at, 1.3, 3)
+		var was := h.at
+		var s := pow(u, 2.3)
+		h.at = arc(from, from.lerp(goal, 0.4) + Vector3.UP * 2.4 - out() * 1.8, goal + Vector3.UP * 0.42, s)
+		h.speed = (h.at - was) / maxf(t - before, 0.001)
+		var flat := smoothstep(0.45, 1.0, u)
+		move_hand(k_now, h.at, (Vector3.UP + out() * 0.35).lerp(-out(), flat), (-out() + Vector3.DOWN * 0.3).lerp(Vector3.DOWN, flat), lerpf(-0.12, -0.2, u), 900)
+		goes_along(-out() * 1.6 * u + Vector3.DOWN * 0.8 * u)
+		rears = 0.5 * (1 - u)
 		return
-	if now(before, follows + SLAP.falls):
+	if now(before, lands):
 		drop_shade()
 		hands[k_now].at = goal + Vector3.UP * 0.42
-		hands[k_now].speed = Vector3.ZERO
+		hands[k_now].speed = Vector3.UP * 7 # the hand is heavy, and jumps all the same
+		hands[k_now].turn = palm_turn(-out(), Vector3.DOWN)
+		trunk_speed += Vector3.UP * 5 + out() * 2
+		head_speed += Vector3.DOWN * 9
 		does("slaps", goal, -out(), 9.0 if chief.phase > 0 else 0.0)
-	move_hand(k_now, goal + Vector3.UP * 0.4, -out(), Vector3.DOWN, 0.04 + 0.1 * maxf(sin(t * 9), 0), 60)
-	if t > follows + SLAP.falls + lies:
+	rears = 0.0
+	to_jaw = 0.0
+	var lain := t - lands
+	var claws := smoothstep(0.25, 0.5, lain / lies) # the fingers dig in,
+	var drags := smoothstep(0.55, 1.0, lain / lies) # and the hand goes back over the stone
+	move_hand(k_now, goal + Vector3.UP * (0.4 + 0.12 * claws) + out() * 1.3 * drags, -out(), Vector3.DOWN, lerpf(-0.2, 0.42, claws), 85)
+	if drags > 0 and drags < 1 and randf() < 0.35:
+		grit(hands[k_now].at - out() * 1.2, out())
+	if t > lands + lies:
 		if again > 0 and can_reach(me.position) and not arena.over:
 			again -= 1
 			k_now = other() if randf() < 0.7 else k_now
@@ -764,17 +805,45 @@ func toss_lumps(before: float) -> void:
 	var me = arena.player
 	hold_on(other())
 	hands[k_now].on = false
-	var from := spot(-0.4, side_of(k_now) * 6.2, 1.2)
-	hold_body(0.25, side_of(k_now) * 0.8)
-	if t < TOSS.tears:
-		move_hand(k_now, from, -out(), Vector3.DOWN, 0.2 + 0.7 * smoothstep(0.3, TOSS.tears, t), 60)
-	elif t < TOSS.lifts:
-		move_hand(k_now, spot(-1.0, side_of(k_now) * 5.0, 7.5), Vector3.UP, -out(), 0.8, 40)
-	else:
-		move_hand(k_now, spot(5.0, side_of(k_now) * 2.5, 4.0), -out(), Vector3.DOWN, 0.1, 160)
+	var side := side_of(k_now)
+	var wall := spot(-0.4, side * 6.2, 1.2)
+	var h := hands[k_now]
+	hold_body(0.25, side * 0.8)
+	if t < TOSS.tears: # the fist shuts, and the whole body pulls, twice, until the stone gives
+		var pull := pow(maxf(sin((t - 0.26) / (TOSS.tears - 0.26) * TAU), 0), 0.6) if t > 0.26 else 0.0
+		move_hand(k_now, wall + (Vector3.UP * 0.35 + out() * 0.55) * pull, -out(), Vector3.DOWN, 0.2 + 0.7 * smoothstep(0.1, 0.26, t), 120)
+		goes_along((out() * 0.9 - right() * side * 1.2 + Vector3.UP * 0.4) * pull)
+		rears = 0.35 * pull
+		if pull > 0.8 and randf() < 0.5:
+			grit(wall, Vector3.UP)
+	elif t < TOSS.whips: # low and far out with the lump, then up behind the shoulder, and the body turns away
+		var u := smoothstep(0, 1, (t - TOSS.tears) / (TOSS.whips - TOSS.tears))
+		var to := arc(wall + Vector3.UP * 1.5, spot(-5.2, side * 7.4, 1.0), spot(-2.6, side * 4.6, 8.2), u)
+		move_hand(k_now, to, (Vector3.UP * 0.4 + out()).lerp(Vector3.UP + out() * 0.7, u), (Vector3.UP).lerp(-out() + Vector3.UP * 0.5, u), 0.8, 75)
+		goes_along((out() * 1.3 + right() * side * 1.3 + Vector3.DOWN * 0.3) * u)
+		rears = 0.45 * u
+		to_jaw = 0.8 * u
+	elif t < TOSS.whips + TOSS.swings: # body first, then the arm: over the head, down, and across
+		var u := (t - TOSS.whips) / TOSS.swings
+		if now(before, TOSS.whips):
+			from = h.at
+			trunk_speed += -out() * 8 - right() * side * 3
+			head_speed += -out() * 7 + Vector3.DOWN * 3
+		var was := h.at
+		h.at = arc(from, spot(3.6, side * 3.4, 9.4), spot(5.6, side * -0.6, 1.4), pow(u, 1.5))
+		h.speed = (h.at - was) / maxf(t - before, 0.001)
+		move_hand(k_now, h.at, (Vector3.UP + out() * 0.7).lerp(-out() + Vector3.DOWN * 0.5, smoothstep(0.2, 0.9, u)), (-out() + Vector3.UP * 0.5).lerp(Vector3.DOWN, smoothstep(0.2, 0.9, u)), lerpf(0.8, -0.15, smoothstep(0.35, 0.55, u)), 900)
+		goes_along((-out() * 1.8 - right() * side * 1.4 + Vector3.DOWN * 0.6) * u)
+		rears = 0.0
+	else: # the arm swings through, and the climber hangs there for a moment and gets the breath back
+		move_hand(k_now, spot(2.2, side * -0.4, 1.0 + 0.12 * sin(t * 5)), -out() + Vector3.DOWN * 0.4, Vector3.DOWN, 0.35, 26)
+		goes_along((-out() * 0.8 - right() * side * 0.8) * (1 - smoothstep(TOSS.over - 0.5, TOSS.over, t)))
+		to_jaw = 0.25
 	if now(before, TOSS.tears):
-		does("tears", from, right() * side_of(k_now), k_now)
-	if now(before, TOSS.lifts + 0.13):
+		does("tears", wall, right() * side, k_now)
+		h.speed += Vector3.UP * 16 + out() * 12 # the stone comes loose all at once
+		trunk_speed += out() * 6
+	if now(before, TOSS.lets_go):
 		var to: Vector3 = me.position + (me.velocity * Vector3(1, 0, 1) * 0.6).limit_length(4)
 		does("throws", hands[k_now].at, Vector3(to.x, ground, to.z), 3.0 + chief.phase)
 	if t > TOSS.over:

@@ -24,6 +24,16 @@ The boss that hangs on the outside of the tower. What all bosses share, and the 
 - **Hands** (`perches`, `worn`, `HOLDS`): `perches` are the places on the edge the Climber can hang from. What a hand takes adds up in `worn` until the hand lets go.
 - **A fall costs a third once and not twice** (`fell_in`): the phase in which the Climber began to fall.
 
+## The slap and the throw
+
+The user, 2026-12-30: "doesnt look realistic, at all". Before, the hand hovered flat over the player and dropped eight metres in an eighth of a second, while the body did nothing.
+
+- **The order is always the same**: the body winds up, the body moves, the arm comes after, the wrist last, and then the weight lands and body and head feel the hit (`goes_along`, `trunk_speed`, `head_speed`).
+- **A blow goes along a curve** (`arc`) and is set directly, faster and faster (`pow`): a spring would be fastest in the middle. `h.speed` is kept, so the spring goes on from there.
+- **On the floor** the hand jumps once, the fingers spread, claw, and the hand drags back over the stone (`grit`).
+- **The throw** (`TOSS`): two pulls at the wall, the stone comes loose with a jerk, low and far out, up behind the shoulder, over the head. The rocks leave the hand on the way (`lets_go`) and the arm swings through. Pieces of a broken rock fly on the way the rock flew (`Boulder` in `boss.gd`).
+- **When a blow lands never changes** (`follows`, `falls`, `lets_go`): the player reads the shadow and the arm. `whips` only says how much of that time is the blow.
+
 ## Lightning out of the antenna (issue #73)
 
 - **The antenna comes with the first fall**, at two thirds of the health, so the player sees the antenna before the lightning begins at half (`BELOW` in `antenna.gd`). The first lightning comes as soon as the Climber is down to half, later about every other time (`often` in `STORM`), never twice in a row (`last_act`).
