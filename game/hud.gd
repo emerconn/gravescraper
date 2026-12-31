@@ -1201,7 +1201,7 @@ func paint_cross() -> void:
 		var beats := 0.6 + 0.4 * sin(time * 16)
 		var where := at + (Vector2(-13, 62) if not signs.said or not signs.area.intersects(Rect2(at + Vector2(-20, 56), Vector2(44, 44))) else Vector2(40, -14)) # not on a paper tag
 		signs.takes("empty", Rect2(at + Vector2(-60, 56), Vector2(120, 44)), true)
-		if p.one.alone() and not p.one.reloads(p.weapon()) and not p.holds.has("club") and not p.holds.has("staff"): # you need the other hand for that
+		if p.one.alone() and not p.one.reloads(p.weapon()) and not p.holds.has("club") and not p.holds.has("staff") and not p.holds.has("doll"): # you need the other hand for that
 			if p.holds.has("throat"): # and a zombie is in the other hand
 				key(where, "V", 20)
 		elif p.weapon().reserve:

@@ -65,6 +65,7 @@ const ALL := {
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # the player has a zombie by the throat (throat.gd)
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and then only the zombie's arm (club.gd)
 	staff = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the necromancer's, hand and all (staff.gd)
+	doll = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # a summoner's, with an enemy's face (doll.gd)
 	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by the collar, to pull the friend's arm out of the box
 }
 const STRONG := 3 # the rank from which on something has you, and not you something

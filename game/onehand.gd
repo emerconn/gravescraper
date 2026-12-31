@@ -150,10 +150,11 @@ func fumbles() -> void:
 		me.holds.drop("staff")
 		again = 0.6
 		return
-	if me.holds.has("club"):
-		me.holds.drop("club")
-		again = 0.6
-		return
+	for small: String in ["club", "doll"]:
+		if me.holds.has(small):
+			me.holds.drop(small)
+			again = 0.6
+			return
 	arena.play("no_hand", null, 1.25, -6)
 	me.wrist.speed += Vector3(1.6, 0.6, -1.8)
 	me.arms.speed += Vector3(-0.3, -0.4, 0.4)

@@ -33,6 +33,7 @@ const ALL := [
 	["THE LEFT HAND", "A bigger arm", "[F] Put on the arm of a brute", "Shove your hand in, and hit with V.", ["put on"], "god;floor 6;calm;wait 1;go middle;arm brute;spawn walker 6", 0, true],
 	["THE LEFT HAND", "The slam", "[V] Keep V down with the big arm", "Jump, and slam the floor.", ["pounds"], "god;floor 6;calm;wait 1;go middle;arm brute;spawn walker 9", 0, true],
 	["THE LEFT HAND", "The staff", "[F] Take the staff, V: raise", "The dead can work for you.", ["raised"], "god;floor 8;calm;wait 1;go middle;arm necromancer;spawn walker 5", 0, true],
+	["THE LEFT HAND", "The doll", "[V] Keep V down, and shake the mouse", "What happens to the doll happens to the enemy whose face the doll wears.", ["doll_shaken", "doll_torn"], "god;ammo;floor 8;calm;wait 1;go middle;doll;spawn walker 6", 0, true],
 	["THE LEFT HAND", "A ride", "[F] Climb onto the back of a brute", "Pull the ears to steer. Jump off in time.", ["ride"], "god;floor 6;calm;wait 1;saddle", 0, true],
 	["THE EDGE", "Push enemies over", "[V] Shove the enemy over the edge", "The edge is the best gun you have.", ["shove", "tip"], "god;floor 1;calm;spawn walker 4;go edge", 0, false],
 	["THE EDGE", "Look down", "[WASD] Walk on into the edge", "Lean out over the parapet. Some of the dead hold on down there.", ["lookover"], "god;floor 1;calm;go edge", 0, false],

@@ -118,6 +118,8 @@ func in_left_hand() -> Array:
 		return [on.club.upper] + ([on.club.fore] if on.club.fore else [])
 	if me.holds.has("staff"):
 		return [on.staff.look]
+	if me.holds.has("doll"):
+		return [on.doll.look]
 	if me.holds.has("graft") and not me.graft.blow and me.graft.look:
 		return [me.graft.look]
 	return []

@@ -1229,3 +1229,54 @@ func rides() -> void:
 		Ride.tears_out(a, there[1].foot + there[1].off * 0.2)
 	check(await until(func() -> bool: return a.Enemy.Boss.Wreck.list(a).size() == 1, 6), "the piece of parapet is gone for everybody")
 	await all_at("the end")
+
+# ONE has a summoner's doll with the face of an enemy who hunts TWO. TWO sees the doll in the fist of ONE, the enemy in the air, and the arm that ONE tears off.
+func dolls() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	await empty_floor()
+	var p = a.player
+	p.god = true
+	p.position = Vector3(18 + who * 3, 0, 18)
+	p.rotation.y = 0
+	var Doll := preload("res://game/doll.gd")
+	var mate := func(): return a.coop.mates.values()[0]
+	await all_at("begin")
+	var b = Doll.lies(a, 3, Vector3(18, 0.6, 16.6), Vector3.ZERO, 7)
+	await wait(0.6)
+	if who == 0:
+		var e = put("walker", Vector3(18, 0, 10), 1)
+		e.health = 100000
+		e.max_health = 100000
+	check(await until(func() -> bool: return a.coop.roll.size() == 1, 5), "there's one enemy")
+	await all_at("there")
+	if a.coop.roll.is_empty():
+		return
+	var enemy = a.coop.roll.values()[0]
+	if who == 0:
+		Doll.takes(p, b)
+		await wait(0.5)
+		p.holds.on.doll.meets(enemy)
+		await all_at("a face")
+		p.holds.on.doll.hit()
+		await wait(1.0)
+		await all_at("torn")
+		Input.action_press("melee")
+		await wait(1.2)
+		check(p.holds.on.doll.shaking and a.coop.mine(enemy), "ONE shakes the doll, and the enemy is on the machine of ONE")
+		await all_at("shaken")
+		await all_at("seen shaken")
+		Input.action_release("melee")
+	else:
+		await all_at("a face")
+		var LOOSE: Array = mate.call().LOOSE
+		var seen := func(): return mate.call().loose.get(LOOSE.find("doll"))
+		check(await until(func() -> bool: return seen.call() != null and seen.call().visible and seen.call().face == Doll.Look.face_of(enemy), 3), "TWO sees the doll with the enemy's face")
+		check(get_nodes_in_group("dolls").is_empty(), "and the doll on the floor is gone for TWO, too")
+		await all_at("torn")
+		check(await until(func() -> bool: return enemy.pieces[3].has("gone") and seen.call().has_lost(0), 3), "the enemy and the doll have lost the same arm")
+		await all_at("shaken")
+		check(await until(func() -> bool: return enemy.position.y > 0.5, 3), "and the enemy hangs in the air (%.1f)" % enemy.position.y)
+		await all_at("seen shaken")
+	await wait(4.0)
+	await same("after the doll")

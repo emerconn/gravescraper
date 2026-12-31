@@ -47,7 +47,7 @@ func v(delta: float) -> void:
 	if Input.is_action_just_pressed("melee"):
 		v_down = 0.0
 		var slams: bool = me.graft.worn() and not (me.axe and me.axe.out()) # V kept down slams with the brute's arm (graft.gd), but with no enemy about V is for the axe
-		v_waits = (me.holds.has("club") or me.holds.has("staff") or me.axe != null and (me.axe.can_draw() or me.axe.out())) and in_front("enemies", me.axe.REACH if me.axe and me.axe.out() else MELEE.reach).is_empty() and not (slams and arena.near(me.position, 7.0))
+		v_waits = me.holds.has("doll") or (me.holds.has("club") or me.holds.has("staff") or me.axe != null and (me.axe.can_draw() or me.axe.out())) and in_front("enemies", me.axe.REACH if me.axe and me.axe.out() else MELEE.reach).is_empty() and not (slams and arena.near(me.position, 7.0))
 		if not v_waits:
 			melee()
 	elif v_down < 0:
@@ -66,6 +66,8 @@ func puts_away() -> bool:
 	if me.holds.has("staff"):
 		me.holds.on.staff.put_down()
 		return true
+	if me.holds.has("doll"):
+		return me.holds.on.doll.put_down()
 	if me.holds.has("club"):
 		me.holds.drop("club")
 		arena.hud.learn.call("dropped club")

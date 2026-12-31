@@ -16,6 +16,7 @@ const Reach := preload("res://game/reach.gd")
 const Axe := preload("res://game/axe.gd")
 const Wrist := preload("res://game/wrist.gd")
 const Staff := preload("res://game/staff.gd")
+const Doll := preload("res://game/doll.gd")
 const Ride := preload("res://game/ride.gd")
 # The first entry there is what F takes. near: metres. ahead: how much in front of the player: 1 is exactly where the player looks, 0 beside the player. early: how
 # long before that a press of F still counts, in seconds.
@@ -30,6 +31,7 @@ const ALL := {
 	collar = {near = 1.9, ahead = 0.5}, # of a friend whose arm is in the mystery box (reach.gd)
 	gift = {}, # held out to you by a hand in a grave (rest.gd)
 	staff = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead necromancer's, with the necromancer's hand on the staff (staff.gd)
+	doll = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead summoner's (doll.gd)
 	ride = {early = 0.4}, # a brute that shows the player the back (ride.gd)
 	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's arm that the player shot off, to put on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # an enemy's (throat.gd), and how near if there's a shut door between the player and the enemy, because the enemy can't come any nearer
@@ -38,7 +40,7 @@ const ALL := {
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
 }
 const TEACHES := 4 # times the tag tells the player about an enemy's throat
-const SMALL := ["throat", "axe", "collar", "club", "staff"] # what doesn't push an arm out of the player's hand (rank in holds.gd)
+const SMALL := ["throat", "axe", "collar", "club", "staff", "doll"] # what doesn't push an arm out of the player's hand (rank in holds.gd)
 
 var me: CharacterBody3D
 var arena: Node3D
@@ -79,7 +81,7 @@ func step(delta: float) -> void:
 	if what not in ["", "bell"] and pressed <= ALL[what].get("early", 0.0): # the bell is for V
 		pressed = 9.0
 		if what in SMALL:
-			for small: String in ["club", "staff"]:
+			for small: String in ["club", "staff", "doll"]:
 				if me.holds.has(small):
 					me.holds.drop(small)
 		call("take_" + what, target)
@@ -135,7 +137,7 @@ func in_reach(n: Node3D, high := 1.5) -> bool:
 # --- What there is ---
 
 func find_axe() -> Variant:
-	if me.axe or not me.holds.free_for("axe") and not me.holds.has("club") and not me.holds.has("staff") or not me.fall.armed():
+	if me.axe or not me.holds.free_for("axe") and not me.holds.has("club") and not me.holds.has("staff") and not me.holds.has("doll") or not me.fall.armed():
 		return null
 	var there: Array = arena.get_tree().get_nodes_in_group("axes").filter(func(a: Node3D) -> bool: return a.stuck)
 	var skulls := {} # a head: whose. A zombie on the floor is long, so there the head counts and not the feet
@@ -253,6 +255,10 @@ func take_throat(e: Node3D) -> void:
 func find_staff() -> Variant: return Staff.finds(me, ALL.staff.near, ALL.staff.ahead)
 func says_staff(_b: Node3D) -> String: return "[F] Take the staff, hand and all"
 func take_staff(b: Node3D) -> void: Staff.takes(me, b)
+
+func find_doll() -> Variant: return Doll.finds(me, ALL.doll.near, ALL.doll.ahead)
+func says_doll(_b: Node3D) -> String: return "[F] Take the doll"
+func take_doll(b: Node3D) -> void: Doll.takes(me, b)
 
 func find_ride() -> Variant: return Ride.finds(me)
 func says_ride(_e: Node3D) -> String: return "[F] Climb onto the brute's back" if arena.hud.learnt("ride") < 6 else ""

@@ -48,6 +48,7 @@ const ARROWS := {
 	press = NICE,
 	limb = NICE, # a brute's arm you could put on
 	staff = NICE, # a dead necromancer's
+	doll = NICE, # a dead summoner's
 	gather = NICE,
 	bell = NICE,
 	lock = NICE, # of the slab over the player
@@ -87,6 +88,8 @@ const TEACHES := {
 	"Keep V down: take your axe out": [10, 8.0],
 	"Keep F down: pull your hand out": [10, 8.0],
 	"Keep V down to let go": [6, 6.0],
+	"Tear off an arm": [12, 8.0],
+	"Shake the mouse": [6, 5.0],
 	"Put this one on instead": [4, 4.0],
 	"SHOVE YOUR HAND IN": [4, 6.0],
 	"THE LIMBS GATHER": [6, 7.0],
@@ -351,6 +354,10 @@ func arrow_limb() -> Array: # no player knows that a hand can go in, until the p
 func arrow_staff() -> Array: # until the player has had one
 	var one: Node3D = me.grabs.closest(me.grabs.Staff.lying(me), 25.0, -1.0) if hud.learnt("staff") < 1 else null
 	return lies(["TAKE THE STAFF", one.global_position + Vector3.UP * 0.7, Color("8aff7a"), 2.3]) if one else []
+
+func arrow_doll() -> Array:
+	var one: Node3D = me.grabs.closest(me.grabs.Doll.lying(me), 25.0, -1.0) if hud.learnt("doll") < 1 else null
+	return lies(["TAKE THE DOLL", one.global_position + Vector3.UP * 0.4, Color("ff8a70"), 2.3]) if one else []
 
 func arrow_gather() -> Array:
 	return pointed(arena.rest.next_place(), Color("8aff7a")) if not arena.collapse else []

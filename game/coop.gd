@@ -1023,7 +1023,8 @@ func hear(from: int, what: String, v: Array) -> void:
 		"pal_hit":
 			if fits(v, [TYPE_INT, TYPE_INT]) and is_instance_valid(pals.get(v[0])) and mine(pals[v[0]]):
 				pals[v[0]].feud.shot(clampi(v[1], 0, 100000))
-		"staff": hear_staff(v)
+		"staff": takes_away("staffs", v)
+		"doll": takes_away("dolls", v)
 		"lies": arena.Graft.lies_too(arena, v) # and this arm has just come off a zombie, or off the friend
 		"heard": hear_heard(v)
 		"slam": hear_slam(v)
@@ -1483,10 +1484,10 @@ func hear_pal_falls(from: int, v: Array) -> void:
 		dead[v[0]] = true
 		drop_pal(pals[v[0]])
 
-# A friend has taken a necromancer's staff.
-func hear_staff(v: Array) -> void:
+# A friend has taken a necromancer's staff, or a summoner's doll.
+func takes_away(group: String, v: Array) -> void:
 	if fits(v, [TYPE_INT]):
-		for b: Node in arena.get_tree().get_nodes_in_group("staffs"):
+		for b: Node in arena.get_tree().get_nodes_in_group(group):
 			if b.who and b.who == v[0]:
 				b.queue_free()
 

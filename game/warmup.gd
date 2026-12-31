@@ -159,6 +159,9 @@ func _ready() -> void:
 		m.mesh = Leech.meshes[n]
 		all.add_child(m)
 	leech.position = Vector3.ZERO
+	var doll := Rites.Doll.Look.new()
+	doll.process_mode = PROCESS_MODE_DISABLED
+	all.add_child(doll)
 	for part: String in Bodies.PARTS: # what's under a gargoyle's stone
 		for look in Bodies.LOOKS:
 			var under := Arena.shown(Bodies.model("gargoyle_raw", look, part).mesh, Arena.flesh)

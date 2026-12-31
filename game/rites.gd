@@ -7,6 +7,7 @@ extends "res://game/enemy.gd"
 # both hands, fast, until the player has got away.
 
 const Staff := preload("res://game/staff.gd")
+const Doll := preload("res://game/doll.gd")
 const RITES := { # full: seconds until the ritual is complete. first and again: seconds before the ritual starts, and after the ritual was broken off
 	summoner = {color = "ff1020", full = 6.0, first = 1.5, again = 5.0},
 	necromancer = {color = "18ff4a", full = 3.6, first = 2.5, again = 6.0},
@@ -34,6 +35,7 @@ var chant := 0.0
 var incantation: Node
 var current: Node
 var staff: Node3D # in the necromancer's right hand. Without the staff the necromancer raises nobody
+var doll: Node3D # that hangs from the hand of two summoners in three
 var born := Engine.get_physics_frames()
 
 func _ready() -> void:
@@ -119,6 +121,8 @@ func subjects() -> Array:
 func _physics_process(delta: float) -> void:
 	if is_instance_valid(staff) and pieces[10].has("gone"): # cut or shot away. A necromancer that was put together without the arm (memory.gd, debt.gd) never had the staff
 		drops_staff(Vector3.UP * 2, health > 0 and Engine.get_physics_frames() - born > 2)
+	if is_instance_valid(doll) and pieces[10].has("gone"):
+		drops_doll()
 	if clutch: # nobody casts anything with a fist round the throat
 		super(delta)
 		return
@@ -273,7 +277,19 @@ func drops_staff(speed_now: Vector3, falls := true) -> void:
 		at.origin.y = maxf(at.origin.y, ground + 0.4) # out of the ground, if the necromancer still was in the grave
 		Staff.lies(arena, Staff.Club.code_of(self, 1), at, speed_now, tag)
 
+# The player can take the doll, and do to enemies what the summoner did (doll.gd).
+func drops_doll() -> void:
+	if not is_instance_valid(doll):
+		return
+	if position.y > ground - 2 and not is_queued_for_deletion():
+		var at := doll.global_position
+		Doll.lies(arena, Doll.FACES, Vector3(at.x, maxf(at.y, ground + 0.4), at.z), kick * 0.4 + Vector3.UP * 2, tag)
+	doll.queue_free()
+	doll = null
+
 func sever(i: int, speed_now: Vector3) -> void:
+	if i in [5, 10]:
+		drops_doll()
 	if i in [5, 10] and is_instance_valid(staff):
 		drops_staff(speed_now)
 		if i == 10:
@@ -284,6 +300,7 @@ func sever(i: int, speed_now: Vector3) -> void:
 func die() -> void:
 	stop_casting()
 	drops_staff(kick * 0.5 + Vector3.UP * 1.5)
+	drops_doll()
 	remove_from_group(kind + "s")
 	super()
 
@@ -441,6 +458,10 @@ func dress() -> void:
 				skull.append([BONE if b[0] > 0.25 else "746842", Vector3(0.035, b[0], 0.035), Vector3(side * b[1], b[2], 0.02), Vector3(0.12, 0, -side * b[3])])
 		pieces[1].mesh.add_child(Bodies.prop("stag", skull))
 		pieces[0].mesh.add_child(Bodies.prop("mantle", [[dark, Vector3(0.64, 0.12, 0.4), Vector3(0, 0.22, 0.01)], [cloth, Vector3(0.5, 0.75, 0.05), Vector3(0, -0.14, 0.18)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(-0.1, 0.13, -0.19)], [BONE, Vector3(0.05, 0.12, 0.03), Vector3(0, 0.11, -0.19)], [BONE, Vector3(0.05, 0.1, 0.03), Vector3(0.1, 0.13, -0.19)]]))
+		if tag % 3:
+			doll = Doll.Look.new()
+			doll.position = Vector3(0, -0.2, -0.02)
+			pieces[10].mesh.add_child(doll)
 	else: # a hood, a cloak and a staff with a light in a ribcage
 		pieces[1].mesh.add_child(Bodies.prop("hood", [[cloth, Vector3(0.48, 0.09, 0.46), Vector3(0, 0.235, 0.0)], [cloth, Vector3(0.48, 0.5, 0.08), Vector3(0, -0.01, 0.235)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(-0.225, 0.0, 0.01)], [cloth, Vector3(0.05, 0.46, 0.44), Vector3(0.225, 0.0, 0.01)],
 			[dark, Vector3(0.3, 0.1, 0.3), Vector3(0, 0.31, 0.07)], [dark, Vector3(0.15, 0.1, 0.2), Vector3(0, 0.36, 0.17), Vector3(-0.4, 0, 0)]]))

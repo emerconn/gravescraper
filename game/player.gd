@@ -273,6 +273,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Settings.now.flipped:
 			turn.y *= -1
 		turn = smith.ties(turn)
+		if holds.has("doll"):
+			turn = holds.on.doll.shakes(turn)
 		if arena.arrival and arena.arrival.carries():
 			turn *= arena.arrival.lets_look()
 		turned += turn

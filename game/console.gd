@@ -29,6 +29,7 @@ go <place> [number] puts you in front of the nearest door, window, wall, stairs,
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
+doll                the summoner's doll in front of you, and some enemies to give the doll a face
 raise               three friendly zombies, as with the necromancer's staff
 kill                kills every zombie
 bet [name, won or lost]   a bet with the dead, on this floor from now on. Won or lost: how the bet you have ends
@@ -73,7 +74,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school"]
+const COMMANDS := ["god", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit"] # and everything else that `go` finds
@@ -255,6 +256,7 @@ func run(line: String) -> String:
 		"drop": return do_drop(arg)
 		"carry": return do_carry(arg)
 		"spawn": return do_spawn(arg, number)
+		"doll": return do_doll()
 		"raise": return do_raise()
 		"arm": return do_arm(arg)
 		"floor": return do_floor(number)
@@ -493,6 +495,10 @@ func do_arm(arg: String) -> String:
 		return "The necromancer's hand and staff, in front of you. F takes the staff, V raises three friendly zombies"
 	arena.Graft.out_of_nothing(arena, id, before_you() + Vector3.UP * 0.6)
 	return "An arm, in front of you. F takes the arm"
+
+func do_doll() -> String:
+	arena.player.grabs.Doll.lies(arena, 3, before_you() + Vector3.UP * 0.8, Vector3.UP)
+	return "A doll, in front of you. F takes the doll. Shoot an enemy, then V, or keep V down and shake the mouse"
 
 func do_floor(number: int) -> String:
 	if number < 1:

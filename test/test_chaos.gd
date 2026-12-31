@@ -15,7 +15,7 @@ const HELD := ["forward", "back", "left", "right", "sprint", "shoot", "aim", "le
 const TAPS := ["dodge", "melee", "jump", "reload", "use", "slot1", "slot2", "kit1", "kit2", "gadget"]
 const Trials := preload("res://game/trials.gd")
 const Settings := preload("res://game/settings.gd")
-const FINE := ["axe", "graft", "club", "staff", "haul", "throat"] # what may still have your hand afterwards
+const FINE := ["axe", "graft", "club", "staff", "doll", "haul", "throat"] # what may still have your hand afterwards
 
 var a: Node3D
 var p
@@ -779,7 +779,7 @@ func free_again() -> bool:
 				for k in 5:
 					await tap_key("use", 2)
 					await steps(4)
-			elif p.holds.has("staff"): # with no enemy left only R, or V kept down, puts the staff away
+			elif p.holds.has("staff") or p.holds.has("doll"): # with no enemy left only R, or V kept down, puts the staff away
 				await tap_key("reload")
 			elif p.holds.has("club"): # and V kept down drops the arm
 				await tap_key("melee", 50)
@@ -1035,7 +1035,7 @@ func pairs(part: int, parts: int, only := []) -> void:
 	seed(part)
 	r.seed = part
 	var all := []
-	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench", "coffin", "door"]
+	var firsts: Array = ["suit", "floored", "staggered", "knocked", "face", "knife", "fist", "rope", "leg", "sleeve", "rail", "sewn", "pocket", "soda", "cord", "throat", "club", "staff", "doll", "box", "jaws", "haul", "tug", "axe", "edge", "over", "falls", "stump", "graft", "lifted", "flies", "leaps", "landed", "slope", "apache", "lean", "aim", "reload", "dodge", "brink", "dragged", "past the floors", "bench", "coffin", "door"]
 	for x: String in firsts:
 		for y: String in firsts + EVENTS:
 			if x != y and (not only or [x, y] == [only[0].replace("_", " "), only[1].replace("_", " ")]):
@@ -1276,6 +1276,9 @@ func into(what: String) -> void:
 		"club":
 			if p.holds.can_you(p.Holds.USE):
 				load("res://game/club.gd").new(p, "arm0", 0, p.global_transform)
+		"doll":
+			if p.holds.can_you(p.Holds.USE):
+				load("res://game/doll.gd").new(p, 3, p.global_transform)
 		"staff":
 			if p.holds.can_you(p.Holds.USE):
 				load("res://game/staff.gd").new(p, 0, p.global_transform)

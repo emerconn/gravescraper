@@ -490,7 +490,7 @@ func comes_up() -> String:
 		return ""
 	if me.hands.size() > 1 and me.one.away <= 0:
 		return "left"
-	if ["club", "staff", "axe"].any(me.holds.has):
+	if ["club", "staff", "doll", "axe"].any(me.holds.has):
 		return "fist"
 	return "gun" if me.holds.one_hand() or me.reloading > 0 else "hand"
 

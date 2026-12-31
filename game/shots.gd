@@ -270,7 +270,13 @@ func deal(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	var saves := strikes(hit, s, dir, hurts)
 	arena.gushes = ""
 	me.knacks.hits(hit, was_alive)
+	marks(hit.collider)
 	return saves
+
+# The player's doll takes the face of an enemy that the player shoots.
+func marks(e: Variant) -> void:
+	if me.holds.has("doll"):
+		me.holds.on.doll.meets(e)
 
 func strikes(hit: Dictionary, s: Dictionary, dir: Vector3, hurts: int) -> bool:
 	var e = hit.collider
@@ -535,6 +541,7 @@ func lightning(s: Dictionary) -> void:
 		from = to
 		at = nearest(at.position, 7, done)
 	if done:
+		marks(done[0])
 		arena.hud.hit_marker(false)
 	if shot.wall and not done and arena.worm.shot(shot.what, shot.end, s.damage, me.aim_way()):
 		return
@@ -558,6 +565,7 @@ func beam(s: Dictionary) -> void:
 		if hit.collider.frozen > 0 and me.held_for < 0.1: # let go and click again to shatter the frozen enemy
 			hit.collider.hurt(1)
 			continue
+		marks(hit.collider)
 		hit.collider.chill(s.chill, s.damage, s.shatter)
 	trail(shot.end, Color(s.glow), 0.04)
 	arena.burst(shot.end, Color(s.glow), 4)
