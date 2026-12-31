@@ -38,7 +38,7 @@ To try: `edge` in the console (`edge 1`: from the upper walkway of a rig, `edge 
 
 ## Hanging there
 
-- **The arm** (`hangs_at`): the player's eyes go round the shoulder of the hanging arm, so that arm is always as long as an arm.
+- **The arm** (`hangs_at`): the player's eyes go round the shoulder of the hanging arm, so that arm is always as long as an arm. With the wall on the right the arm would go right through the player's eyes, so the player ducks under the arm there (`from_shoulder`, `DUCKS`; the user, 2026-12-31: "im able to look through my arm"). `limbs.gd` asks the same function.
 - **The grip is only shown, never written** (`grip`, `seen_grip`, `worn`, `spent`): the glove slides off the stone in jerks, the player sinks, grit falls, the world gets quiet and the player's heart pounds. In the last third (`LAST`) the glove turns sideways and the wrist comes out of the sleeve.
 - **What costs grip** (`LASTS`, `KICKS`, `COSTS`): hanging still takes some 20 seconds. A shot costs what the gun kicks, and each zombie on the player's leg costs as much as hanging does.
 - **The light from below** (`glow`) is the light of the street: without `glow` nobody could tell a black boot from the night.

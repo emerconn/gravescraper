@@ -46,6 +46,7 @@ const BESIDE_STUB := 0.62 # and from the broken end of a parapet
 # metres within which the zombie waits. winds: seconds, angle: how far out. over: seconds until the player is above the zombies, lifts: metres above the roof.
 # up: metres a second from there, and in: how far onto the roof you go, the furthest that has a floor.
 const SWINGS := {far = 4.5, winds = 0.7, angle = 1.3, over = 0.34, lifts = 1.0, up = 3.6, into = [2.1, 1.6, 1.0], costs = 0.14, wide = 1.7}
+const DUCKS := Vector3(0.0, -0.28, -0.1) # and how much lower and further ahead the eyes are while the arm goes over the player's head
 const EYES := Vector3(0.22, 0.09, -0.08) # from the shoulder you hang by to your eyes, the way you face
 const HIPS := 0.74 # how far the hips are under the player's eyes
 const HOLDS := 1.3 # seconds a friend has the player by the wrist before the friend pulls
@@ -661,10 +662,15 @@ func fly(delta: float) -> void:
 func skids() -> float:
 	return SKIDS * (1 - smoothstep(TIMES.catches, TIMES.over, t)) if how == "over" else 0.0
 
+# From the shoulder to the eyes. With the wall on the right the hanging arm went right through the player's head, and the player looked through the arm (the user, 2026-12-31): so the player
+# ducks under the arm there.
+func from_shoulder() -> Vector3:
+	return EYES + DUCKS * smoothstep(0.1, 0.6, -me.basis.x.dot(off))
+
 # From the player's hand down to the shoulder, and from there to the eyes. The eyes go round that shoulder when the player looks about, so the arm
 # always keeps the same length.
 func hangs_at() -> Vector3:
-	var to_eyes: Vector3 = me.basis * EYES
+	var to_eyes: Vector3 = me.basis * from_shoulder()
 	var e := smoothstep(0, 1, seen_grip)
 	var in_by := lerpf(DEEP[0], DEEP[1], e) - 0.055 # your wrist is nearer
 	var out := maxf(0.24, lerpf(CLEAR[0], CLEAR[1], e) - to_eyes.dot(off))

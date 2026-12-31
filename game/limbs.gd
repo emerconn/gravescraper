@@ -703,7 +703,7 @@ func hand_of(side: int) -> Node3D:
 func socket(side: float, wrist: Vector3) -> Vector3:
 	var stance: float = STANCE.get(me.weapon().id, 0.8) * float(me.hands.size() == 1) * (1.0 + me.draw * 0.5)
 	if side < 0 and me.edge.how: # the player hangs by the left arm, so the shoulder is up beside the player's ear
-		var up: Vector3 = -me.edge.EYES
+		var up: Vector3 = -me.edge.from_shoulder()
 		up += (wrist - up).normalized() * clampf(wrist.distance_to(up) - ARM * EASY, 0, GIVES)
 		return Vector3(up.x, up.y, maxf(up.z, -0.02))
 	var root := Vector3(side * (0.21 - 0.05 * stance), -0.25 + 0.03 * stance * -side, SHOULDER)
