@@ -678,8 +678,8 @@ class Lying extends Node3D:
 	# A player has the axe now. yours: the player at this machine.
 	func taken(yours: bool) -> void:
 		arena.carriers.gone(self)
-		if yours:
-			Self.new(arena.player).pick_up(self)
+		if yours and not Self.new(arena.player).pick_up(self): # the leader's yes took a moment, and by now an enemy has grabbed the player: the axe falls back, or nobody would have the axe
+			arena.carriers.lays("axe", global_transform, Vector3(randfn(0, 0.5), 2.5, randfn(0, 0.5)), bites)
 		queue_free()
 
 	func sticks(at: Vector3) -> void:
