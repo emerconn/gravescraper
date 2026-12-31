@@ -1,21 +1,22 @@
 extends Node3D
-# A wonder weapon the player doesn't have, sticking in a boss from the first second the player sees the boss: a promise the player looks at for the whole fight. At the boss's
+# A wonder weapon the player doesn't have, sticking in a boss from the first second the player sees the boss: a promise the player looks at for the whole fight. Only the
+# wheel gives nothing away (SURPRISE): nobody sees or hears the gun before the gun bursts out of the eye. At the boss's
 # last change the boss tears the gun out and hurls the gun away, and there the gun stands in the roof, still smoking. F takes the gun, and there's only
 # one gun for all players (carrier.gd decides which player was first). If the player's hands are full, the gun the player gives up stays there instead.
 
 const Arena := preload("res://game/arena.gd")
 const Guns := preload("res://game/guns.gd")
-const LONG := 1.55 # metres, as big as the shops show guns, or the player would never see the gun on a boss so big
+const LONG := 1.55 # metres, as big as the shops show guns, everywhere: in the boss, in the air and in the floor. A gun of 8 metres in the eye of the wheel looked stupid (the user)
 const FLIES := 1.25 # seconds
 const SUITS := {boss = "scythe", hurler = "tesla", climber = "gravity", wheel = "freeze", tailor = "scythe"} # what looks best in each
-# Where the gun sticks: in which of the boss's parts, where on the part, which way the gun goes in, as that part sees the way, and how much bigger the gun looks there,
-# or the player would never make the gun out. big: the gun gets back to normal size on the way down.
+const SURPRISE := ["wheel"] # bosses with the gun inside, out of sight (the user)
+# Where the gun sticks: in which of the boss's parts, where on the part, and which way the gun goes in, as that part sees the way.
 const IN := {
-	boss = {part = 0, at = Vector3(-0.4, 0.28, 0.14), into = Vector3(0.74, -0.66, -0.12), big = 1.5},
-	hurler = {part = 0, at = Vector3(0.34, 0.3, 0.05), into = Vector3(-0.45, -0.85, 0.1), big = 1.45},
-	tailor = {part = 0, at = Vector3(-0.2, 0.34, 0.12), into = Vector3(0.5, -0.8, -0.1), big = 1.4},
-	climber = {part = 1, at = Vector3(0.24, 0.36, -0.14), into = Vector3(-0.84, -0.54, 0.12), big = 4.0}, # the climber's skull, over the eye, which looks at the player the whole fight
-	wheel = {part = 1, at = Vector3(0.36, -0.26, -0.34), into = Vector3(-0.8, 0.42, 0.42), big = 5.5}, # the wheel's eye, for the same reason, beside the slit
+	boss = {part = 0, at = Vector3(-0.4, 0.28, 0.14), into = Vector3(0.74, -0.66, -0.12)},
+	hurler = {part = 0, at = Vector3(0.34, 0.3, 0.05), into = Vector3(-0.45, -0.85, 0.1)},
+	tailor = {part = 0, at = Vector3(-0.2, 0.34, 0.12), into = Vector3(0.5, -0.8, -0.1)},
+	climber = {part = 1, at = Vector3(0.24, 0.36, -0.14), into = Vector3(-0.84, -0.54, 0.12)}, # the climber's skull, over the eye, which looks at the player the whole fight
+	wheel = {part = 1, at = Vector3.ZERO, into = Vector3(-0.8, 0.42, 0.42)}, # inside the wheel's eye
 }
 
 var arena: Node3D
@@ -23,13 +24,11 @@ var weapon := ""
 var gun := {} # or a player's own gun, left here in exchange for the prize
 var id := 0 # the boss's tag
 var on: Node3D # the boss, while the gun is in the boss
-var home := 0 # which of the boss's parts
 var look := Node3D.new()
 var light := OmniLight3D.new()
 var color := Color.WHITE
 var from := Transform3D()
 var to := Vector3.ZERO
-var was_big := 1.0
 var turned := 0.0
 var t := -1.0 # seconds in the air
 var lying := false
@@ -70,18 +69,13 @@ func stick_in(boss: Node3D) -> void:
 	on = boss
 	id = boss.tag
 	build()
-	home = IN[boss.kind].part
-	hang()
-
-func hang() -> void:
+	visible = boss.kind not in SURPRISE
 	var where: Dictionary = IN[on.kind]
-	var part: Node3D = on.pieces[home].node if on.kind not in ["hurler", "boss", "tailor"] else on.pieces[home].mesh
-	if get_parent():
-		get_parent().remove_child(self)
+	var part: Node3D = on.pieces[where.part]["mesh" if on.kind in ["hurler", "boss", "tailor"] else "node"]
 	part.add_child(self)
 	var into: Vector3 = where.into.normalized()
 	var b := Basis.looking_at(into, Vector3.BACK if absf(into.y) > 0.9 or on.kind in ["boss", "hurler", "tailor"] else Vector3.UP) # so the player sees the gun from the side
-	transform = Transform3D(b.scaled(Vector3.ONE * where.big / maxf(part.global_basis.get_scale().x, 0.01)), where.at)
+	transform = Transform3D(b.scaled(Vector3.ONE / maxf(part.global_basis.get_scale().x, 0.01)), where.at)
 
 func _physics_process(delta: float) -> void:
 	clock += delta
@@ -98,20 +92,15 @@ func _physics_process(delta: float) -> void:
 		sticks(delta)
 	elif lying and Engine.get_physics_frames() % 20 == 0:
 		still_stands()
-	if Engine.get_physics_frames() % 8 == 0:
+	if visible and Engine.get_physics_frames() % 8 == 0:
 		arena.only_here(glows)
 
 # While the gun is in the boss.
 func sticks(delta: float) -> void:
 	if not is_instance_valid(on):
 		return
-	arena.sounds.engine(self, "prize_pulse", 1.0 + 0.34 * (1.0 - tearing / 1.1) if tearing > 0 else 1.0, 6 * cos(TAU * clock / 1.5) - 3)
-	if on.pieces[home].has("gone"): # a zombie in the wheel let go of the ring
-		for i: int in [0] + range(2, 13):
-			if on.kind == "wheel" and not on.pieces[i].has("gone"):
-				home = i
-				hang()
-				break
+	if visible:
+		arena.sounds.engine(self, "prize_pulse", 1.0 + 0.34 * (1.0 - tearing / 1.1) if tearing > 0 else 1.0, 6 * cos(TAU * clock / 1.5) - 3)
 	if on.chief.phase >= 2 and tearing < 0 and arena.is_ours(on):
 		tearing = 1.1
 	if tearing > 0:
@@ -148,7 +137,7 @@ func flies_to(spot: Vector3) -> void:
 		return
 	lying = false
 	from = Transform3D(global_basis.orthonormalized(), global_position)
-	was_big = global_basis.get_scale().x
+	show()
 	to = spot
 	if is_instance_valid(on):
 		arena.only_here(arena.spray.bind(global_position, (spot - global_position).normalized() + Vector3.UP, 4.0))
@@ -167,7 +156,7 @@ func fly(delta: float) -> void:
 	var high := maxf(4.0, from.origin.y - to.y) * 0.5
 	position = from.origin.lerp(to, u) + Vector3.UP * 4 * high * u * (1 - u)
 	turned += delta * 11
-	basis = (from.basis * Basis(Vector3(1, 0.3, 0.2).normalized(), turned)).scaled_local(Vector3.ONE * lerpf(was_big, 1.0, smoothstep(0.2, 1, u)))
+	basis = from.basis * Basis(Vector3(1, 0.3, 0.2).normalized(), turned)
 	arena.only_here(func() -> void:
 		var tail = arena.burst(position, color, 4, 0.07)
 		tail.shine = 3.0

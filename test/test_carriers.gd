@@ -1067,12 +1067,15 @@ func prizes(a, p) -> void:
 		a.carriers.arm(b)
 		var prize = a.carriers.prize
 		await frames(3)
-		var seen: bool = prize.is_visible_in_tree() and prize.on == b and prize.global_position.distance_to(b.middle() if b.giant else b.position + Vector3.UP * 2) < 14
+		var hidden: bool = kind in Prize.SURPRISE
+		check(prize.is_visible_in_tree() != hidden and get_nodes_in_group("playing_prize_pulse").is_empty() == hidden, "the %s %s" % [kind, "gives nothing away" if hidden else "shows the prize"])
+		check(absf(prize.global_basis.get_scale().x - 1) < 0.05, "the prize in the %s has the normal size (%.2f)" % [kind, prize.global_basis.get_scale().x])
+		var seen: bool = prize.on == b and prize.global_position.distance_to(b.middle() if b.giant else b.position + Vector3.UP * 2) < 14
 		check(seen and prize.weapon in Prize.wonders() and prize.weapon != "scythe", "a %s sticks in the %s, and you don't have one" % [prize.weapon, kind])
 		b.health = b.max_health / 4
 		b.chief.sure = false
 		await until(func() -> bool: return prize.lying, 6)
-		check(prize.lying and a.is_roof(prize.global_position) and prize.on == null and absf(prize.global_basis.get_scale().x - 1) < 0.05, "the prize is torn loose at the last change and stands on the roof (%s)" % prize.global_position)
+		check(prize.lying and prize.is_visible_in_tree() and a.is_roof(prize.global_position) and prize.on == null and absf(prize.global_basis.get_scale().x - 1) < 0.05, "the prize is torn loose at the last change and stands on the roof (%s)" % prize.global_position)
 		check(p.position.distance_to(prize.global_position) < 11, "near you (%.1f m)" % p.position.distance_to(prize.global_position))
 		if kind == "boss":
 			clear(a)

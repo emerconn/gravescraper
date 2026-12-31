@@ -6,6 +6,8 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "The surprise in the Choir", "god;ammo;give rifle 2;give minigun 2;floor 15", 7, "Nothing sticks in the eye any more. At one third of the health a special gun bursts out of the eye and lands near you. A good surprise?"],
+	[0, "TODAY", "A normal gun in a boss", "god;ammo;give rifle 2;floor 5", 0, "The special gun in the head of the boss has the normal size now. Beat the boss and take the gun with F. Easy enough to see during the fight?"],
 	[100, "TODAY", "The ropes of the title", "", 0, "Look up in the menu as far as the mouse goes: no rope ends any more. Then click CLIMB OUT and watch the ropes come down after the letters. Real? Too wild for a moment?"],
 	[98, "TODAY", "The curve of the scythe", "god;ammo;give scythe;give scythe 2;floor 1;sky clear;calm;go middle;spawn walker 9", 0, "The blade is one smooth curve down to a sharp point now, plain and out of the Black Forge. Look, slash, and try LONG BLADE at the gunsmith. Sharp enough?"],
 	[99, "TODAY", "Wind on the walls", "god;floor 1;sky storm;calm;go 8 13 180", 0, "Stand still and watch cloth and tape on the walls and the parapet. A gust swells, runs down the strip, and the strip swings back and settles. Then type sky clear. Like real cloth?"],
@@ -251,7 +253,6 @@ const ALL := [
 	[0, "FLOORS", "The skyscraper falls", "god;floor 1;calm;topple", 0, "Look out of the tower. The tower next door leans, and falls past the floor."],
 	[0, "FLOORS", "The Butcher", "god;ammo;give rifle 2;give minigun 2;floor 20", 7, "Fight the boss, also once without god. Too much health, or too little?"],
 	[0, "FLOORS", "The Choir", "god;ammo;give rifle 2;give minigun 2;floor 15", 7, "Fight the boss, also once without god. Which of the five bosses is weakest?"],
-	[0, "FLOORS", "The weapon in a boss", "god;ammo;give rifle 2;floor 5", 0, "Look at the head of the boss: a weapon sticks in the head for the whole fight. Beat the boss and take the weapon with F."],
 	[0, "FLOORS", "The bell of a dead boss", "floor 5;clear;wait 5;go stairs", 0, "Hit the huge bell by the stairs twice with V. The tower comes down behind you, all the way to the street. Can you get out?"],
 	[0, "FLOORS", "The first gun", "money 1000;floor 1;clear;wait 5;go gun", 0, "A gun rack stands beside the stairs. Buy the gun with F. Is the gun a good first choice, and the price fair?"],
 	[0, "FLOORS", "Crows and walkways", "god;ammo;give smg 1;floor 16;go generator", 905298, "Stand in the ring of the drill and watch the crows. No crow flies through steel, and a crow may land over your head and drop in."],
