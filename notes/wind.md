@@ -4,6 +4,7 @@ paths:
   - "game/drapes.gd"
   - "game/mist.gd"
   - "game/city.gd"
+  - "game/gusts.gdshaderinc"
 ---
 
 # The air: wind, what hangs in the wind, mist and fog
@@ -15,6 +16,7 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 | File | What the file does |
 |---|---|
 | `game/flutter.gd` | The one wind, and everything that hangs in the wind: rags, hair, banners, tape, plastic, chains. |
+| `game/gusts.gdshaderinc` | The gusts: which gust came by last at a place, and how many seconds ago. For everything that hangs and for the rain. |
 | `game/drapes.gd` | The strips of cloth in doorways, with weight: bodies take the strips along, and the strips swing back. |
 | `game/mist.gd` | The air on the player's floor, and the mist that bodies and blasts push aside. |
 | `game/city.gd` | Weather (`WEATHER`): how strong the wind blows, and how thick the haze is over the city (`apply`). |
@@ -23,7 +25,13 @@ There is one wind for rain, rags, chains and mist, and one fog for near and far 
 
 - **The wind is a set of numbers that all shaders share** (`wind`, `wind_pull`, `puff0` to `puff3`, `puffs` in `project.godot`), told by `_process` in `flutter.gd`.
 - **Strength**: the wind blows the way the rain slants, as hard as the weather in `city.gd` says, drops before the enemies come (`rush.hush`), and is weak under a ceiling.
-- **A gust** is a front that runs over the floor at 8 to 21 m/s, so the player sees the gust come. Mist drifts with the same wind (`drift`).
+- **A gust** is a front that runs over the floor at 5 to 9 m/s, one every 34 metres, so the player sees the gust come (`gust` in `gusts.gdshaderinc`). The gust swells in a third of a second and dies down in two or three, and each gust has a separate strength, length and direction. Mist drifts with the same wind (`drift`).
+- **No steady beat**: `lull` in `flutter.gd` makes the wind stronger and weaker and the front faster and slower, over half a minute.
+- **The front must not run faster when the wind is strong**: the seconds since the front came by would change at once when the player walks out of the storm into a room, and all cloth would jump.
+- **The sound works out the same front** (`gust` in `sounds.gd`, with 34 metres, 0.13 and 0.14 written out once more, and `run`). A change to the front belongs there too.
+- **What a gust does to cloth** (`sway` in `LOOK`; the user, 2026-12-31: "too jerky", not real, not natural). Before, the gust was there within 1.7 metres, and the whole strip leaned at once: up to 18 cm from one frame to the next in calm air, now 5 cm at most. `sway` is a weight on a nail in a wind that swells and dies down, worked out exactly, so no script has to remember where the cloth was: the cloth comes late, swings past the resting place once or twice and calms down. Long and heavy things swing slowly, short and light things fast.
+- **A wave runs down a strip** because each block feels the gust 0.3 seconds later for each metre from the nail. The shader adds up the strip bit by bit from the nail down, so a bent strip never gets longer. Before, every block was laid out from the nail, and in the wind of a rotor single blocks were stretched to bars a metre long.
+- **What still hits the whole strip at once** (`rough`): explosions, a KABOOM, a rotor, and the way a zombie runs.
 - **An Apache** (`rotors`, `wind` in `gunship.gd`): while the Apache is still below the roof, the rotor draws all the air (`pull`) to the place where the Apache will come up. As soon as the Apache is over the edge, the wind turns round and presses everything away.
 - **Pushes**: the wave of a KABOOM comes from `city.gust` as `pull`. `blast` is for explosions, called by `show_blast`: things fly away from the blast and swing back once. Four pushes at most, Apaches first.
 

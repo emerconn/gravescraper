@@ -9,17 +9,6 @@ const FIELD := Vector3(32, 24, 32) # metres around the player that the picture s
 const FRESH := 0.1 # seconds between two pictures, because enemies walk. A picture draws the whole floor once more, some 280 draws. With nobody there three times as long
 const ONLY_RAIN := 1 << 24 # the render layer that no camera sees, only the rain: grating, which has gaps, and glass roofs, which the picture leaves out
 
-# The gust that also swings the flags (LOOK in flutter.gd): a front that runs over the floor, hits all at once and dies down slowly. Metres a second, sideways.
-const GUSTS := """
-global uniform vec4 wind;
-vec3 gusts(vec3 at) {
-	float strong = length(wind.xy);
-	vec2 way = wind.xy / max(strong, 0.001);
-	float u = (dot(at.xz, way) - wind.z) / 34.0 + 0.13 * sin(dot(at.xz, vec2(-way.y, way.x)) * 0.14), past = 1.0 - fract(u);
-	float mine = fract(sin(dot(vec3(floor(u), 3.0, 7.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-	return vec3(way.x, 0.0, way.y) * strong * 11.0 * smoothstep(0.0, 0.05, past) * exp(-past * 3.6) * (0.35 + 0.65 * mine);
-}
-"""
 const EDGES := 64 # near the player, that water drips from
 const BLASTS := 4 # explosions at once that push the rain aside
 const FRONT := 48.0 # m/s: slower than real life, or nobody would see the front run out
@@ -44,7 +33,18 @@ const uint DRIPS = 5u; // and the next only drip from edges, five from each
 const float HIGH = 10.0; // metres over the eyes where a drop begins
 const float LASTS = 0.4; // seconds a drop flies apart
 const vec2 THROWS = vec2(9.0, 34.0); // m/s that a blast throws a drop, at the end of the blast's reach and more towards the middle. The drops fall at 21
-//GUSTS
+#include "res://game/dice.gdshaderinc"
+#include "res://game/gusts.gdshaderinc"
+
+vec3 gusts(vec3 at) { // metres a second, sideways
+	vec2 all = vec2(0.0);
+	for (int back = 0; back < 2; back++) {
+		float dies, since;
+		vec2 blows = gust(at.xz, back, dies, since);
+		all += blows * (exp(-dies * since) - exp(-6.0 * dies * since));
+	}
+	return vec3(all.x, 0.0, all.y) * 4.8;
+}
 
 float dice(inout uint s) {
 	s = s * 747796405u + 2891336453u;
@@ -258,7 +258,7 @@ var roofed := 0.0 # how dry everything on the player's floor is again, because t
 
 func setup(from: Node3D) -> void:
 	arena = from
-	falls = Arena.shaded(FALLS.replace("EDGES", str(EDGES)).replace("BLASTS", str(BLASTS)).replace("//GUSTS", GUSTS))
+	falls = Arena.shaded(FALLS.replace("EDGES", str(EDGES)).replace("BLASTS", str(BLASTS)))
 	drop = Arena.shaded(DROP)
 	dusts(false) # every game has the same material
 	process_material = falls

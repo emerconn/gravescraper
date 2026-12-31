@@ -187,7 +187,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **disco**: `disco` `disco.gdshaderinc`
 - **colours**: `film`
 - **rain**: `rain`
-- **wind**: `flutter` `drapes` `mist` `city`
+- **wind**: `flutter` `gusts.gdshaderinc` `drapes` `mist` `city`
 - **outside**: `city` `clouds` `street`
 - **lightning**: `bolt`
 - **kaboom**: `kaboom` `burnt`

@@ -23,7 +23,6 @@ shader_type spatial;
 #include "res://game/rift.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
-global uniform vec4 wind; // x, z: which way and how strong, then how far the gusts have run, and a clock that runs faster the harder the wind blows
 global uniform vec4 wind_pull; // x, z: what pulls everything the same way, then where down is on a floor that leans
 global uniform vec4 puff0; // where something pushes the air away, and how far
 global uniform vec4 puff1;
@@ -41,6 +40,17 @@ varying vec3 spot;
 varying flat float veil; // 1: light shines through
 
 #include "res://game/dice.gdshaderinc"
+#include "res://game/gusts.gdshaderinc"
+const vec3 PLACES = vec3(0.1127, 0.5, 0.8873), SHARES = vec3(0.2778, 0.4444, 0.2778); // three places stand for the whole way from the nail to the block (Gauss)
+// How far a weight on a nail swings in a gust, exactly: the weight swings late, past the resting place, and calms down. quick: 6.283 for one swing a second, calms: 1 for a weight that never swings back.
+float sway(float since, float dies, float quick, float calms) {
+	if (since <= 0.0) {
+		return 0.0;
+	}
+	float own = calms * quick, beat = quick * sqrt(1.0 - calms * calms);
+	vec2 ends = vec2(dies, 6.0 * dies), much = quick * quick / (quick * quick - 2.0 * own * ends + ends * ends) * vec2(1.0, -1.0);
+	return dot(much, exp(-ends * since)) - exp(-own * since) * ((much.x + much.y) * cos(beat * since) + dot(much, own - ends) / beat * sin(beat * since));
+}
 vec3 push(vec4 from, float strong, vec3 at) {
 	vec3 off = at - from.xyz;
 	float far = length(off);
@@ -59,15 +69,9 @@ void vertex() {
 	bool swings = veil > 0.5 && down_there <= 0.0; // cloth in a doorway has weight: a script says where
 	int strip = int(INSTANCE_CUSTOM.z) * 7;
 	nail.y = mix(nail.y, max(nail.y, bounce_at.y + 0.03 + 0.05 * number), step(0.001, down_there));
-	// The gust: a front that runs over the floor, hits all at once and dies down slowly.
-	float strong = length(wind.xy);
-	vec2 way = wind.xy / max(strong, 0.001);
-	float u = (dot(nail.xz, way) - wind.z) / 34.0 + 0.13 * sin(dot(nail.xz, vec2(-way.y, way.x)) * 0.14), past = 1.0 - fract(u);
-	float gust = smoothstep(0.0, 0.05, past) * exp(-past * 3.6) * (0.35 + 0.65 * rnd(vec3(floor(u), 3.0, 7.0)));
 	vec3 pushed = push(puff0, puffs.x, nail) + push(puff1, puffs.y, nail) + push(puff2, puffs.z, nail) + push(puff3, puffs.w, nail);
-	vec2 blows = wind.xy * (0.45 + 2.3 * gust) + wind_pull.xy + pushed.xz - going.xz * 0.5 * worn;
-	float hard = length(blows);
-	vec2 leans = blows * light + wind_pull.zw; // how far to the side for each metre down
+	vec2 rough = wind_pull.xy + pushed.xz - going.xz * 0.5 * worn; // hits the whole thing at once
+	vec2 leans = rough * light + wind_pull.zw; // how far to the side for each metre down
 	if (worn < 0.5 && !swings) {
 		for (int i = 0; i < 10; i++) {
 			vec3 off = nail - vec3(0.0, whole * 0.75, 0.0) - bodies[i].xyz;
@@ -76,29 +80,48 @@ void vertex() {
 		}
 	}
 	leans += (out_.xz + across.xz * (number - 0.5) * 2.4) * down_there * down_there * 24.0; // and the rest swings out and lies down
+	// The wind: long and heavy things swing slowly, short and light things fast, and no two alike. The further down, the later, so a wave runs down from the nail.
+	float quick = 3.8 / sqrt(whole) * (0.8 + 0.35 * light) * (0.85 + 0.3 * fract(number * 7.0)), ran = wind.z - dot(nail.xz, wind.xy) / max(length(wind.xy), 0.001) - number * 9.0;
+	vec2 gusts[2];
+	float dies[2], since[2], hard;
+	for (int i = 0; i < 2; i++) {
+		gusts[i] = gust(nail.xz, i, dies[i], since[i]);
+	}
+	vec3 ends[2], at = nail; // where the block begins and where the block ends
+	for (int i = 0; i < 4; i++) { // from the nail down, bit by bit, so nothing gets longer. The last bit is the block
+		float s = i < 3 ? from * PLACES[i] : from + size.y * 0.5;
+		vec2 blows = wind.xy * (0.45 + 0.14 * sin((ran - s * 1.8) / 1.5) + 0.08 * sin((ran - s * 1.8) / 0.83));
+		for (int k = 0; k < 2; k++) {
+			blows += gusts[k] * sway(since[k] - 0.3 * (number + s), dies[k], quick, 0.1 + 0.12 * light);
+		}
+		hard = length(blows) * 0.35 + length(rough);
+		blows *= light;
+		vec2 to = (blows / (1.0 + 0.25 * length(blows)) + leans) * (0.55 + 0.9 * s / whole); // the nearer to level, the harder to lift
+		float into = dot(to, out_.xz) + 0.1 / whole; // a wall is in the way, and the cloth lies down against the wall softly
+		to += out_.xz * (sqrt(into * into + 0.02) - into) * 0.5 * wall;
+		ends[0] = at;
+		at += normalize(vec3(to.x, -1.0, to.y)) * (i < 3 ? from * SHARES[i] : size.y);
+	}
+	ends[1] = at;
 	float phase = dot(nail, vec3(1.9, 0.7, 2.3)) + INSTANCE_CUSTOM.z * 6.283, clock = wind.w;
-	float flaps = light * (0.1 + 0.2 * min(hard, 3.0)) * (1.0 + 0.35 * min(hard * hard, 9.0) * light);
-	vec3 ends[2];
-	float twist = 0.0;
-	for (int i = 0; i < 2; i++) { // where the block begins and where the block ends
+	float flaps = min(light * (0.15 + 0.6 * hard), 1.2) * (1.0 - 0.5 * wall) * (1.0 - down_there), twist = 0.0;
+	for (int i = 0; i < 2; i++) { // slow waves, and the loose end of light things flutters
 		float s = from + size.y * float(i), q = s / whole;
-		float wave = sin(clock * 1.7 + phase - s * 4.5) * 0.6 + sin(clock * 4.3 + phase * 1.7 - s * 10.0) * 0.55 * min(hard, 1.0);
-		vec2 to = leans * (0.55 + 0.45 * q) + out_.xz * wave * flaps * q;
-		float into = dot(to, out_.xz);
-		to += out_.xz * (max(into, abs(into) * 0.12 + 0.02) - into) * wall; // a wall is in the way
-		ends[i] = nail + normalize(vec3(to.x, -1.0, to.y)) * s;
+		float wave = (sin(clock * 1.7 + phase - s * 4.5) + wall) * 0.25 * min(s, 1.2) + (sin(clock * 4.3 + phase * 1.7 - s * 10.0) + wall) * 0.09 * min(light * hard * 2.0, 1.0); // before a wall only away from the wall
+		vec3 off = (ends[i] - nail) / max(s, 0.01);
+		ends[i] += (vec3(0.0, dot(off, out_), 0.0) - out_ * off.y) * wave * flaps * q;
 		if (swings) {
 			float n = s / 0.4;
 			int k = min(int(n), 7);
-			vec4 off = mix(k > 0 ? strips[strip + k - 1] : vec4(0.0), strips[strip + min(k, 6)], fract(n));
-			ends[i] += off.xyz;
-			twist = off.w * q;
+			vec4 to = mix(k > 0 ? strips[strip + k - 1] : vec4(0.0), strips[strip + min(k, 6)], fract(n));
+			ends[i] += to.xyz;
+			twist = to.w * q;
 		}
 	}
 	vec3 y = ends[0] - ends[1];
 	float high = length(y);
 	y /= high;
-	across += out_ * sin(clock * 1.1 + phase + from * 2.5) * 0.7 * light * min(hard, 1.0) * (1.0 - wall) + vec3(0.0, 0.001, 0.0); // what hangs free turns as well
+	across += out_ * sin(clock * 1.1 + phase + from * 2.5) * 0.7 * light * min(hard * 2.0, 1.0) * (1.0 - wall) + vec3(0.0, 0.001, 0.0); // what hangs free turns as well
 	across = across * cos(twist) + out_ * sin(twist);
 	vec3 x = normalize(across - y * dot(across, y)), z = cross(x, y);
 	spot = VERTEX * size + INSTANCE_CUSTOM.z * 7.0 + from;
@@ -186,7 +209,8 @@ func _process(delta: float) -> void:
 		return
 	var me: Vector3 = arena.player.position
 	var indoors: float = arena.cover if arena.shell else 0.0
-	strong = lerpf(strong, arena.city.now.wind * (1 - arena.rush.hush) * (1 - 0.75 * indoors), 1 - exp(-delta * 3)) # the wind drops before the enemies come, as the rain's wind does
+	var lull := 0.85 + 0.25 * sin(clock * 0.11 + 2 * sin(clock * 0.043)) # so the gusts don't come in a steady beat
+	strong = lerpf(strong, arena.city.now.wind * lull * (1 - arena.rush.hush) * (1 - 0.75 * indoors), 1 - exp(-delta * 3)) # the wind drops before the enemies come, as the rain's wind does
 	var storm: Vector3 = arena.city.gust() * 0.17 # the wave of a KABOOM, and the wind that blows back
 	var to := Vector2(storm.x, storm.z)
 	pushes.clear()
@@ -203,7 +227,7 @@ func _process(delta: float) -> void:
 			pushes.append([Vector4(b[0].x, b[0].y, b[0].z, b[1]), b[2] * exp(-b[3] * 3.4) * cos(b[3] * 5.5)])
 	blasts = blasts.filter(func(b: Array) -> bool: return b[3] < BLOWS)
 	var much: float = pull.length() + (pushes[0][1] if pushes else 0.0)
-	run += delta * (8 + 13 * strong)
+	run += delta * 8 * lull # about as fast as gusts.gdshaderinc believes
 	clock += delta * (1.1 + 3.2 * strong + 1.6 * clampf(much, 0, 4))
 	drift -= Vector3(WAY.x, 0, WAY.y) * delta * 0.13 * (0.5 + strong) + Vector3(pull.x, 0, pull.y) * delta * 0.25 # less than 0, because the shader looks up where the mist came from
 	var down: Vector3 = arena.lean.down
