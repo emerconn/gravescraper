@@ -4,6 +4,7 @@ paths:
   - "game/copter.gd"
   - "game/pilot.gd"
   - "game/beam.gd"
+  - "game/hemp.gd"
   - "game/clinger.gd"
   - "test/test_arrival.gd"
 ---
@@ -22,6 +23,7 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 | `game/copter.gd` | What the helicopter and the soldier look like, and how the soldier's joints move. |
 | `game/pilot.gd` | How a helicopter flies: a smooth curve, the speed that a pilot could fly there, and the body that leans because of the forces. |
 | `game/beam.gd` | The light of a searchlight in the air, also for the Apache, and what a searchlight throws on a wall. |
+| `game/hemp.gd` | The rope: three twisted strands of blocks, and a shader that bends each piece along a curve. |
 | `test/test_arrival.gd` | The suite `arrives`. The suite `flown` in `test/test_coop_lobby.gd` has two players on two ropes. |
 
 ## When the scene comes
@@ -44,6 +46,9 @@ To try: `arrive` in the console, also as `"--cmd=arrive"`.
 - **Where the player lands** (`finds_spot`): `EDGE` metres from an edge without a lamp post, so the helicopter can stand right outside the parapet (`BESIDE`, or the skids go through the stone), with the soldier's face and salute close enough to read. Floor 1 is always open.
 - **The player on the rope** (`drive`, `show_at`): as in the iron coffin, `player.gd` hands everything over. The player turns around the rope, and the rope stays before the player. The rope feels less than half of the helicopter's turns (`SWAY`), or the player would fly into the walls.
 - **The player's arms are long only while the rope pulls** (`HANGS`), and then the rope is at the player's chest. With the hands over the head all the time the arms hid the city.
+- **The rope bends like a rope** (`hemp.gd`; the user, 2026-12-30: "two pieces of blocks phasing through each other", "a perfectly straight line", "not natural"). The rope was 40 straight boxes. Now each piece runs along a curve, and two pieces that meet run the same way, so no joint shows. A copy's transform there holds no turn, but where the piece begins, how far the piece goes, and which way the rope runs at both ends. The pieces are counted from the lower end, so the strands stay in the hands while the helicopter takes the rope in.
+- **What moves the rope** (`bends`, `BOWS`): the wind bends the rope backwards, the middle stays behind in every turn and swings back, the rotor shakes the upper half, and the jerk at the start runs along the rope. The rope swings in one, two and three bows at once, like a string. Hook and hands stay where hook and hands were (`hold`), so nothing else has to know about the bows. The end under the boots flies behind and flaps.
+- **A fist follows the forearm** (`grips`; the user: hands "perfectly up and down, looks unnatural"): the fist goes round the rope to the side of the shoulder and tips along the forearm, up to `SLANT`, so the rope runs slantwise through the palm. `rope` in the suite measures wrists (7 degrees at most), kinks and bows at the end of a frame: earlier in the frame the player is half a metre ahead of the rope.
 - **After the click the view stays still** (`joins`; the user, 2026-12-30: "the camera should not move, the gravescraper text should fall down, then, the helicopter starts to fly in and i can look around"). The scene begins at `-LETTERS`: the player's eyes take over the menu's camera exactly, without a blink, a nod or another width of view, the letters fall, and the mouse turns nothing yet (`lets_look`). At 0 the helicopter shows, sounds and comes, and in the grave only the mouse moves the view.
 - **Everything of the menu goes in plain view** (`parted` in `grave.gd`): the writing goes out one by one, the headstone sinks, the zombies step back. The menu's colours stay until the rope pulls (`apply` in `city.gd`), or the light jumps at the click: the old blink had hidden all of that.
 - **On the rope and on the roof the player's eyes go to what there is to see** while the mouse rests (`turns_eyes`). The mouse always wins.

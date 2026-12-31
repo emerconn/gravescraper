@@ -3,7 +3,7 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_arrival.gd -- arrives    With the name of a function after the suite, only that function.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower", "apart", "flies_well"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["whole", "rope", "menu", "lets_go", "lowest", "skips", "interrupted", "leaves_alone", "every_tower", "apart", "flies_well"]:
 		await call(part)
 	await finish()
 
@@ -17,6 +17,57 @@ func arrives(tower := 1) -> Node3D:
 func until(a: Node3D, when: float) -> void:
 	while is_instance_valid(a.arrival) and a.arrival.t < when:
 		await physics_frame
+
+# Tells when everything has been put in place for the picture: hands and rope move in _process, and the player already in the step before.
+class Last extends Node:
+	signal shown
+	func _init() -> void:
+		process_priority = 1000
+	func _process(_delta: float) -> void:
+		shown.emit()
+
+# The user, 2026-12-30, about the rope and the hands on the rope: "perfectly up and down, looks unnatural", "two pieces of blocks phasing through each other", "a perfectly straight line".
+func rope() -> void:
+	var a: Node3D = await arrives()
+	var last := Last.new()
+	a.add_child(last)
+	var s = a.arrival
+	var p = a.player
+	await until(a, s.LIFTS + 1.6)
+	var bent := [] # metres that the rope is out of the straight line, at each moment
+	var kinks := [0.0, 0.0] # degrees between two pieces, over the hand and under the hand
+	var beside := 0.0 # from the rope to the middle of a fist
+	var wrists := 0.0 # degrees that a wrist bends
+	var slants := [99.0, 0.0] # and that a fist is tipped against the rope
+	while s.t < s.ROOF - 1:
+		p.rotation.y += 0.02 # the player looks all round
+		p.camera.rotation.x = sin(s.t * 0.9) * 0.9
+		await last.shown
+		var points: PackedVector3Array = s.ropes[0].at
+		var hand := points.size() - 9 # the point in the upper hand
+		var most := 0.0
+		for k in range(1, hand):
+			most = maxf(most, points[k].distance_to(Geometry3D.get_closest_point_to_segment_uncapped(points[k], points[0], points[hand])))
+		bent.append(most)
+		for k in range(2, points.size()):
+			kinks[int(k > hand)] = maxf(kinks[int(k > hand)], rad_to_deg((points[k] - points[k - 1]).angle_to(points[k - 1] - points[k - 2])))
+		for i in 2:
+			var fist: Node3D = p.grabbing[i]
+			var near := INF
+			for k in range(1, points.size()):
+				near = minf(near, fist.global_position.distance_to(Geometry3D.get_closest_point_to_segment(fist.global_position, points[k - 1], points[k])))
+			beside = maxf(beside, near)
+			wrists = maxf(wrists, rad_to_deg(fist.global_basis.z.angle_to(-p.limbs.arms[i][1].global_basis.z)))
+			var slant := rad_to_deg(fist.global_basis.y.angle_to(points[hand - 1] - points[hand]))
+			slants = [minf(slants[0], slant), maxf(slants[1], slant)]
+	bent.sort()
+	check(bent[bent.size() / 2] > 0.12 and bent[-1] < 1.0, "the rope is hardly ever straight, and never flies about (%.2f m out of the line, at most %.2f)" % [bent[bent.size() / 2], bent[-1]])
+	check(kinks[0] < 9 and kinks[1] < 45, "no kink between two pieces of the rope (%d degrees, and %d at the loose end)" % kinks)
+	check(beside < 0.03, "the rope runs through both fists (%.3f m)" % beside)
+	check(slants[1] > 25, "a fist tips along the arm (%d to %d degrees)" % slants)
+	check(wrists < 15, "and no wrist bends (%d degrees)" % wrists)
+	await process_frame
+	a.free()
 
 # Nobody touches a key.
 func whole() -> void:

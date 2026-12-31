@@ -143,6 +143,7 @@ func _ready() -> void:
 		for part in thing.get_children(): # also the item's searchlight, or the searchlight's shader is made in the middle of a fight
 			part.show()
 	all.add_child(Arena.Arrival.Copter.new()) # what a run begins with
+	all.add_child(Arena.Arrival.Hemp.sample())
 	all.add_child(Player.Kit.Mech.Pane.sample())
 	for part: String in Player.Kit.Mech.Look.INSIDE:
 		all.add_child(Player.Kit.Mech.Look.part(part))

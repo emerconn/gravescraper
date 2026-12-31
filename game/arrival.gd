@@ -13,6 +13,7 @@ const Pilot := preload("res://game/pilot.gd")
 const City := preload("res://game/city.gd")
 const Guns := preload("res://game/guns.gd")
 const Clinger := preload("res://game/clinger.gd")
+const Hemp := preload("res://game/hemp.gd")
 
 # Seconds of the scene. Below 0 the letters of the title fall, before the helicopter comes
 const LETTERS := 2.6
@@ -37,16 +38,19 @@ const WHOOSHES := [1.2, 3.0, 4.8, 37.0, 38.8]
 
 const ROPE := 11.0 # metres from the helicopter to the first player's hands
 const TAKEN_IN := 8.5 # and over the roof
-const TAIL := 2.6 # that hang down under each player
+const TAIL := Hemp.LONG * 8 # that hang down under each player. Whole pieces, so two pieces meet in the upper hand
 const HOOKS := [[Vector3.ZERO], [Vector3(0, 0, 0.95), Vector3(0, 0, -0.95)], [Vector3(0.6, 0, 1.6), Vector3(-0.75, 0, 0), Vector3(0.6, 0, -1.6)], [Vector3(0, 0, 1.75), Vector3(-1.15, 0, 0), Vector3(0, 0, -1.75), Vector3(1.15, 0, 0)]] # where the ropes of one to four players hang, from the middle of the belly: in the order in which the players land (`lands_at`), or the players swing through each other over the roof
 const LOWER := [0.0, 0.75, 0.35, 1.1] # metres that the players hang under each other, so everybody sees the others' faces
 const STOOD := 1.45 # the ropes are so much shorter for friends, who stand up in the graves (lobby.gd)
 const RUSH := 0.35 # seconds the ropes wait for the slowest of several players,
 const LATE := 0.6 # and how much later the slowest player is pulled out
-const STEPS := 40 # pieces of the rope
 const SWAY := 0.42 # share of the helicopter's turns that the rope feels, or the player would fly into the buildings
 const HANGS := [Vector3(0.04, -0.27, 0.33), Vector3(0.12, 0.1, 0.38)] # the player's eyes, seen from the upper hand on the rope: with long arms as the rope pulls, and then with the rope at the chest, or the player's own arms would hide the city
 const HIPS := Vector3(0, -0.68, 0.17)
+const BOWS := [[1.05, 0.13], [1.9, 0.1], [3.1, 0.09]] # the rope swings in one, two and three bows between helicopter and hand: how often a second, and how soon each bow calms down
+const BENDS := 0.025 # metres that the wind bends the rope for each metre a second,
+const LAGS := 0.03 # and how far the middle of the rope stays behind when the helicopter speeds up or turns, for each metre a second a second
+const SLANT := 0.72 # how far a fist tips along the forearm, at most: then the rope runs slantwise through the palm
 const FLAT := Vector3(1, 0, 1)
 const FEET := 1.7 # metres over the roof that the player's boots hang
 const EDGE := 1.8 # from where the player lands to the edge of the roof
@@ -85,7 +89,8 @@ var now := Transform3D()
 var swing := Vector2.ZERO # how far the rope hangs out to the side, x and z
 var swings := Vector2.ZERO
 var swing_was := Vector2.ZERO
-var ropes: Array[MultiMeshInstance3D] = [] # one for each player
+var ropes: Array[Hemp] = [] # one for each player
+var bows: Array[Array] = [] # and how far each rope is out of the straight line in each of the BOWS: [x and z, the same a step ago, how fast]
 var rests: Array[Vector3] = [] # where each rope ends in the grave of that player. Empty without the lobby
 var grabbed := {} # who has taken the rope, and when
 var slowest := -1 # who gets a zombie on the leg (clinger.gd)
@@ -465,14 +470,10 @@ func lines_up() -> void:
 		add_child(clinger)
 	takes_turns()
 
-func new_rope() -> MultiMeshInstance3D:
-	var rope := Arena.drawn(Arena.box_copies(STEPS), Arena.coat)
-	rope.top_level = true
-	rope.custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
-	rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in STEPS:
-		rope.multimesh.set_instance_color(i, Color("d9c084") if i % 4 else Color("6b2a1c"))
+func new_rope() -> Hemp:
+	var rope := Hemp.new(ROPE + LOWER[-1] + TAIL)
 	add_child(rope)
+	bows.append(BOWS.map(func(_bow: Array) -> Array: return [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]))
 	return rope
 
 func lobby_of() -> Node3D:
@@ -516,10 +517,39 @@ func hang(delta: float) -> void:
 		swing = (swing + swings * delta).limit_length(0.62)
 	else:
 		swing *= exp(-delta * 3)
+	bends(delta)
 	if stage == "":
 		return
 	if carries() and order and stage == "lies" and t > grabs[mine()] + LIFTS - GRABS:
 		stage = "hangs"
+
+# The rope is never a straight line (the user, 2026-12-30: "not natural or immersive"): the wind bends the rope, the middle stays behind in every turn and swings back, the rotor shakes the upper
+# half, and the jerk that pulls the player out runs along the rope.
+func bends(delta: float) -> void:
+	for i in ropes.size():
+		var jerks: bool = t - delta <= grabs[i] + LIFTS - GRABS and t > grabs[i] + LIFTS - GRABS
+		for n in BOWS.size():
+			var bow: Array = bows[i][n]
+			var fast: float = TAU * BOWS[n][0]
+			var shakes := Vector2(sin(t * 5.3 + i * 2 + n) + sin(t * 8.9 + n * 3), cos(t * 4.7 + i + n * 2) + sin(t * 7.7 + n)) * 0.02
+			var to: Vector2 = shakes - (Vector2(speed.x, speed.z) * BENDS + Vector2(lean.x, lean.z) * LAGS) * [1.0, -0.12, 0.06][n]
+			if jerks:
+				bow[2] += Vector2(randf_range(-1, 1), randf_range(-1, 1)).normalized() * [1.0, 1.6, 1.8][n]
+			bow[1] = bow[0]
+			bow[2] += ((to.limit_length(0.75) - bow[0]) * fast * fast - bow[2] * fast * 2 * BOWS[n][1]) * delta
+			bow[0] += bow[2] * delta
+
+# How far that rope is out of the straight line, that share of the way from the helicopter to the hand, or how fast that changes on the way (slopes).
+func bowed(i: int, u: float, share: float, slopes := false) -> Vector3:
+	var off := Vector2.ZERO
+	for n in BOWS.size():
+		var much: Vector2 = bows[i][n][1].lerp(bows[i][n][0], u)
+		off += much * (sin(PI * (n + 1) * share) if not slopes else PI * (n + 1) * cos(PI * (n + 1) * share))
+	return Vector3(off.x, 0, off.y)
+
+# Which way that rope runs through the player's hands, down.
+func through_hands(i: int, u: float) -> Vector3:
+	return (hold(i, u) - hook(i, u) + bowed(i, u, 1.0, true)).normalized()
 
 func hook(i: int, u: float) -> Vector3:
 	return was.interpolate_with(now, u) * (Copter.HOOK + HOOKS[clampi(order.size() - 1, 0, 3)][mini(i, 3)])
@@ -563,28 +593,29 @@ func show_rope(i: int, u: float) -> void:
 	rope.visible = long > 0.2
 	if not rope.visible:
 		return
-	var way := (hand - top).normalized()
-	if t < LIFTS and not rests:
-		taut = long
+	var clock := t - (1 - u) / Engine.physics_ticks_per_second
+	var runs := through_hands(i, u)
+	var trails := (Vector3.DOWN - speed * FLAT * 0.055).normalized() # the end under the player's boots flies behind,
+	var across := trails.cross(Vector3(0.6, 0.3, 0.7)).normalized()
+	var wild := 0.12 + 0.24 * smoothstep(3, 20, speed.length()) # and flaps
 	var ground := grave_at().y - 0.44
-	var before := top
-	var points: Array[Vector3] = []
-	for k in STEPS + 1:
-		var far := long * k / STEPS
-		var at := top + way * far if far <= taut or not rests else hand + Vector3.DOWN * (far - taut)
-		var loose := maxf(far - taut, 0) # under the last player the rope whips about
-		at += (Vector3(sin(t * 7 - loose * 2.2), 0, cos(t * 5.3 - loose * 2.6)) * 0.16 * loose - speed * 0.012 * loose * loose) if t > LIFTS else Vector3(sin(t * 6 + far * 0.7), 0, cos(t * 5 + far * 0.8)) * 0.05 * sin(PI * k / STEPS)
+	var foot := top if not rests else rests[i]
+	var points := PackedVector3Array()
+	var last := hand
+	var was_at := taut
+	for far in Hemp.marks(long):
+		var at := top.lerp(hand, far / taut) + bowed(i, u, far / taut)
+		if far > taut:
+			var under := far - taut
+			var way := Vector3.DOWN if t < LIFTS else runs.lerp(trails, smoothstep(0.7, 1.9, under)) + (across * sin(clock * 9 - under * 4.2) + across.cross(trails) * sin(clock * 6.3 - under * 3.4)) * wild * smoothstep(0.7, 2.4, under)
+			last += way.normalized() * (far - was_at)
+			was_at = far
+			at = last
 		if at.y < ground and t < LIFTS + 2: # what's too long lies in coils in the grave
 			var coil := ground - at.y
-			var foot := top if not rests else rests[i]
 			at = Vector3(foot.x + sin(coil * 4.1) * 0.24 - 0.05, ground + coil * 0.03, foot.z + 0.25 + cos(coil * 4.1) * 0.24)
 		points.append(at)
-	for k in STEPS:
-		before = points[k]
-		var piece := points[k + 1] - before
-		var far := maxf(piece.length(), 0.01)
-		var turn := Basis(Quaternion(Vector3.UP, piece / far)) if piece.normalized().y > -0.999 else Basis(Vector3.RIGHT, PI)
-		rope.multimesh.set_instance_transform(k, Transform3D(turn.scaled_local(Vector3(0.028, far * 1.08, 0.028)), before + piece / 2))
+	rope.lies(points)
 
 # --- The player on the rope ---
 
@@ -637,16 +668,31 @@ func show_at(u: float, delta: float) -> void:
 	var side := me.basis.inverse() * Vector3(s.x, 0, s.y)
 	me.head.position = me.basis.inverse() * (from - me.position)
 	me.head.rotation = (Vector3(side.z * 0.12, 0, side.x * 0.35) * float(stage == "hangs") + me.carry.at + me.neck.at) * movement
-	var up := -down(u)
+	var up := -through_hands(mine(), u) if order else Vector3.UP
 	var eye: Transform3D = me.camera.global_transform
 	for i in 2:
 		var hand: Node3D = me.grabbing[i]
 		var side_way := 1.0 - i * 2
-		var on_rope := Transform3D(Basis(up.cross(me.basis.z).normalized(), up, me.basis.z).orthonormalized(), hold(mine(), u) + up * (0.02 - 0.17 * i))
-		var gripping := eye.affine_inverse() * on_rope
+		var gripping := eye.affine_inverse() * grips(side_way, hold(mine(), u) + up * (0.02 - 0.17 * i), up)
 		var rest := Transform3D(Basis.from_euler(Vector3(0.6, side_way * 0.3, 0)), Vector3(side_way * 0.26, -0.75, -0.3))
 		hand.transform = rest.interpolate_with(gripping, smoothstep(0, 1, hands_in[i]))
 	me.limbs.show_at(from - Vector3.UP * me.EYES, u)
+
+# A fist on the rope, as a real hand holds a rope: the fist goes round the rope to the side that the forearm comes from, and tips along the forearm, so the rope runs slantwise through the palm and
+# the wrist hardly bends (the user, 2026-12-30: "perfectly up and down, looks unnatural"). side: 1 for the right hand. up: which way the rope runs.
+func grips(side: float, at: Vector3, up: Vector3) -> Transform3D:
+	var fist: Node3D = me.grabbing[int(side < 0)].get_child(0)
+	var back := me.basis.z # out of the wrist, along the arm
+	var turn := Basis()
+	for again in 3:
+		var flat := (back - up * back.dot(up)).normalized()
+		var tips := clampf(asin(clampf(-back.dot(up), -1, 1)), -0.2, SLANT)
+		var y := up * cos(tips) + flat * sin(tips)
+		var z := flat * cos(tips) - up * sin(tips)
+		turn = Basis(y.cross(z), y, z)
+		var wrist: Vector3 = at + turn * fist.get_meta("wrist")
+		back = wrist.direction_to(me.limbs.fold(side, wrist, z)[1])
+	return Transform3D(turn, at)
 
 # Where the player's hips and boots hang (limbs.gd).
 func hips() -> Vector3:
