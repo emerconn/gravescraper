@@ -632,7 +632,7 @@ const LEVELS := {
 	hatch_shut = 4.0, confined = -2.0, bolt_lock = 1.0, crank = 2.0, shutters = 1.0, online = 2.0,
 	release_seal = 1.0, jets = 3.0, jet_roar = 1.0, booster = 3.0, thrust = 0.0, bulldoze = 2.0, iron_wall = 5.0,
 	gravel = 0.0, foot_piston = 3.0, heavy_round = 1.0, gatling = 4.0, vent_gun = 3.0, cock_fist = 1.0, piston = 1.0,
-	hammer_blow = 8.2, hammer_drive = 9.5, hammer_crush = 10.8, claw_lock = 2.0, squeeze = 2.0, sling = 2.0, hull_hit = 1.0,
+	hammer_blow = 8.2, hammer_drive = 10.7, hammer_crush = 12.0, claw_lock = 2.0, squeeze = 2.0, sling = 2.0, hull_hit = 1.0,
 	rocked = 5.0, alarm = -3.0, meltdown = 3.0, ejector = 5.0, escape_air = 2.0, core_burst = 10.0,
 	plate_rain = 4.0,
 	vortex = -5.0, inferno = -2.0,

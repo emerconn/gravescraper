@@ -1105,13 +1105,14 @@ static func iron_knuckles(weight: float) -> Array:
 			ticks(0.018, 0.092, 0.66, 1051, 5), blow(0.026, 0.124, 0.86, 3905, 84),
 			{t = [[0.005, 0.296 + 0.18 * weight, 1.59 + 0.39 * weight, 161, 57 - 14 * weight, 0.001, 12 - 4 * weight],
 				[0.009, 0.184 + 0.154 * weight, 1.12, 366, 119, 0.002, 18 - 6 * weight]]},
-			blow(stop, 0.18 + 0.2 * weight, 1.08 + 0.58 * weight, 780, 71 - 22 * weight), steel(stop, 1.31, 562 * pitch),
+			blow(stop, 0.18 + 0.2 * weight, 1.08 + 0.58 * weight, 780, 71 - 22 * weight), steel(stop, 1.31 + 0.97 * weight, 562 * pitch),
+			ring(stop + 0.004, 0.19, 1.52 * weight, 346 * pitch), blow(stop + 0.022, 0.15, 1.39 * weight, 3480, 105),
 			ring(stop, 0.26 + 0.23 * weight, 1.46, 204 - 22 * weight), sweep(stop + 0.017, 0.155 + 0.098 * weight, 0.61, 5482, 960, 0.08),
 			ring(stop + 0.019, 0.21 + 0.16 * weight, 0.49 + 0.46 * weight, 432 * pitch),
 			blow(stop + 0.087, 0.16 + 0.16 * weight, 0.32 + 0.54 * weight, 1340, 76),
 			steel(stop + 0.088, 0.79 + 0.26 * weight, 784 * pitch), steel(stop + 0.122, 0.66 + 0.11 * weight, 1154 * pitch),
 			ticks(stop + 0.127, 0.073 + 0.12 * weight, 0.29 + 0.25 * weight, 680, 5)]), 0.56, i)
-		hit.body.drive = 2.68
+		hit.body.drive = 2.68 + 2.65 * weight
 		blows.append(hit)
 	return blows
 
