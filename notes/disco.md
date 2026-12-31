@@ -38,4 +38,4 @@ The user, 2026-12-29: "the disco ball on the ceiling on the neon floor should be
 
 ## Sound
 
-- Borrowed: `lamp_shards` for a hit, `chain_snap` when the ball comes off, `pane` and `lamp_shards` on the floor. The motor is silent.
+- `--fight=mirrors` checks the six-second coast and restart, tile chips, the rod and the floor burst. One relay per change of power. Lamp flickers stay quiet. The motor belongs to the ball and stops on release or when the floor changes.

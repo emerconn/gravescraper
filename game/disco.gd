@@ -289,6 +289,8 @@ func _process(delta: float) -> void:
 		if here:
 			here = false
 			for b in balls:
+				if is_instance_valid(b.ball):
+					arena.hush(b.ball.get_node_or_null("motor_mirror_drive"))
 				shines(b, false)
 		return
 	if not here:
@@ -304,10 +306,16 @@ func _process(delta: float) -> void:
 			continue
 		var on := has_power(b)
 		if on != b.on:
+			if not b.falls and not arena.over:
+				arena.play("mirror_lit" if on else "mirror_dark", b.ball.global_position)
 			b.on = on
 			b.since = 0.0
 		b.since += delta
 		b.spin = move_toward(b.spin, float(on), delta * (0.4 if on else 0.16))
+		if not b.falls and not arena.over and b.spin > 0.04:
+			arena.sounds.engine(b.ball, "mirror_drive", 0.36 + 0.66 * b.spin + 0.019 * sin(3 * b.turned), linear_to_db(b.spin) - arena.danger.hush_db)
+		else:
+			arena.hush(b.ball.get_node_or_null("motor_mirror_drive"))
 		b.turned = fposmod(b.turned + by * b.spin, TAU)
 		b.ball.rotation.y = b.turned
 		shines(b, on if b.since > 0.5 else sin(b.since * 61 + b.i) > (0.1 if on else -0.2))
@@ -359,7 +367,7 @@ func hit(b: Dictionary, way: Vector3, told := true) -> void:
 			bits.fastest = 4.5
 			bits.shine = 1.2 if b.lit else 0.0
 			bits.life = 1.3)
-	arena.play("lamp_shards", at, randf_range(1.35, 1.6), -5)
+	arena.play("mirror_chip", at, randf_range(0.81, 1.24))
 	if b.hits >= HOLDS:
 		falls(b)
 
@@ -382,7 +390,8 @@ func falls(b: Dictionary) -> void:
 	b.rays.hide()
 	for lens: MeshInstance3D in b.lenses:
 		lens.material_override = arena.slate
-	arena.play("chain_snap", b.ball.global_position, 1.2, -4)
+	arena.hush(b.ball.get_node_or_null("motor_mirror_drive"))
+	arena.play("mirror_rod", b.ball.global_position)
 
 # The lamp in the ball goes along, so all squares of light race up the walls.
 func drops(b: Dictionary, delta: float) -> void:
@@ -415,8 +424,7 @@ func bursts(b: Dictionary) -> void:
 			bits.fastest = 8.0
 			bits.life = 1.8
 			bits.shine = [1.0, 3.0, 3.0, 3.0, 0.0][k])
-	arena.play("pane", at, 1.12)
-	arena.play("lamp_shards", at, 0.86, 3)
+	arena.play("mirror_burst", at)
 	arena.player.rattle(clampf(0.6 - at.distance_to(arena.player.position) / 16, 0, 0.4))
 	for e in arena.near(at, 1.3):
 		if arena.is_ours(e) and e.rising <= 0 and not e.parts:

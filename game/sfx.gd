@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	mirror_dark = 7.0, mirror_lit = 7.0, mirror_chip = 9.0, mirror_rod = 10.0, mirror_burst = 12.0,
+	mirror_drive = 5.0,
 	release_pin = 18.0, link_cascade = 16.0, link_pile = 9.0, loose_ping = 11.0, link_drag = 10.0,
 	yard_drum = 18.0, swing_start = 20.0, hook_brake = 18.0, link_strike = 13.0,
 	wheel_cry = 7.0, valve_stop = 11.0, oil_spit = 9.0, pipe_warn = 9.0, pipe_anger = 18.0,
@@ -233,6 +235,8 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	mirror_dark = 0.0, mirror_lit = 0.0, mirror_chip = 3.0, mirror_rod = 4.0, mirror_burst = 6.0,
+	mirror_drive = -6.0,
 	release_pin = 5.0, link_cascade = 2.0, link_pile = 1.0, loose_ping = 4.0, link_drag = 1.0,
 	yard_drum = -2.0, swing_start = 4.0, hook_brake = 5.0, link_strike = 4.0,
 	wheel_cry = -2.0, valve_stop = 6.0, oil_spit = 1.0, pipe_warn = 1.0, pipe_anger = 1.0,
@@ -560,6 +564,8 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	mirror_dark = 2, mirror_lit = 2, mirror_chip = 3, mirror_rod = 2, mirror_burst = 2,
+	mirror_drive = 3,
 	release_pin = 3, link_cascade = 3, link_pile = 2, loose_ping = 2, link_drag = 2,
 	yard_drum = 1, swing_start = 1, hook_brake = 1, link_strike = 3,
 	wheel_cry = 2, valve_stop = 2, oil_spit = 3, pipe_warn = 3, pipe_anger = 2,
@@ -1218,6 +1224,7 @@ static func recipes() -> Dictionary:
 	Foley.hangman(r)
 	Foley.oil_rig(r)
 	Foley.recover_chains(r)
+	Foley.mirror_balls(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

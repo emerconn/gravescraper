@@ -1923,6 +1923,36 @@ func encounter(a, which: String) -> bool:
 			for cue in ["link_cascade", "yard_drum", "swing_start", "hook_brake"]:
 				assert(cue in a.heard, cue)
 			assert(not get_first_node_in_group("playing_yard_drum"))
+		"mirrors":
+			a.Floors.picked.clear()
+			a.tower_seed = 349161
+			a.go_to_floor(6)
+			a.alive = 100
+			a.timer = INF
+			await frames(60)
+			a.hud.console.run("go ball")
+			var club = a.shell.disco
+			var b: Dictionary = club.balls[0]
+			var at: Vector3 = b.ball.global_position
+			stand_at(a, p, Vector3(at.x, a.level.position.y + 0.05, at.z + 1.7))
+			await frames(100)
+			var motor = b.ball.get_node("motor_mirror_drive")
+			assert(motor.pitch_scale > 0.95)
+			a.shell.cut_power(true)
+			await frames(181)
+			assert("mirror_dark" in a.heard and motor.pitch_scale < 0.79)
+			await frames(211)
+			assert(not is_instance_valid(motor))
+			a.shell.cut_power(false)
+			await frames(173)
+			assert("mirror_lit" in a.heard and b.ball.has_node("motor_mirror_drive"))
+			for k in club.HOLDS:
+				a.play("gun_rifle")
+				a.pierce(at - Vector3.RIGHT * 3, at + Vector3.RIGHT * 3)
+				await frames(15)
+			await frames(165)
+			assert("mirror_chip" in a.heard and "mirror_rod" in a.heard and "mirror_burst" in a.heard)
+			assert(b.ball == null)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9
