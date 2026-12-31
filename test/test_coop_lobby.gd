@@ -51,6 +51,9 @@ func gathers() -> void:
 	lobby().stands(true)
 	check(await until(func() -> bool: return lobby().people.values().all(func(p: Dictionary) -> bool: return p.up > 0.9), 6), "all stand up, and everybody sees that")
 	check(await until(func() -> bool: return lobby().plots.values().all(func(p: Node3D) -> bool: return p.visible and p.body.visible), 4), "with a body in every grave")
+	var own: Node3D = lobby().plots.values().filter(func(p: Node3D) -> bool: return p.mine)[0]
+	var hangs: Vector3 = own.handle.position - own.bell.position
+	check(hangs.y < -0.6 and Vector2(hangs.x, hangs.z).length() < 0.25, "the cord hangs straight down from the player's own bell (%s)" % hangs)
 	await all_at("standing")
 	if who == 1:
 		lobby().pulls()
@@ -64,6 +67,7 @@ func gathers() -> void:
 	await all_at("no bell")
 	await wait(1.0 + who * 0.4)
 	lobby().pulls()
+	check(await until(func() -> bool: return own.body.act == own.body.PULLS and own.handle.position.distance_to(own.body.transform * own.body.cord()) < 0.1, 2), "the handle of the cord comes to the hand that pulls")
 	check(await until(func() -> bool: return lobby() == null or lobby().wakes >= 0, 8), "all bells ring, and the dead wake up")
 	check(await until(func() -> bool: return a.wave == 1, 15), "all climb, and the first floor begins")
 	check(a.playing and a.coop.mates.size() == 2 and await until(func() -> bool: return a.coop.mates.values().all(func(m: Node3D) -> bool: return not m.away), 5), "everybody is up there")

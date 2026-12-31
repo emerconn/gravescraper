@@ -20,6 +20,7 @@ const WIDE := 1.7
 const HOOK := Vector3(-0.42, DEEP + 1.72, -0.32) # where the bell hangs, over the grave
 const OWN_HOOK := Vector3(-0.92, DEEP + 1.42, -1.6) # the player's own bell: up on the left, where the player who looks at the middle of the circle sees the bell ring, and not before any friend's face
 const FOOT := Vector3(-1.75, DEEP, -0.75) # and where the iron rod stands in the ground
+const CORD := 0.5 # metres of cord under the bell of the player at this machine
 const FULL := 0.55 # metres over the edge that the earth reaches when the player is buried: only the cap and one hand stick out
 const GOLD := Color("ffc24a")
 
@@ -42,6 +43,8 @@ var ready_now := false # what the player says
 var swing := 0.0
 var swinging := 0.0
 var glow := 0.0
+var pulled_to := Vector3.INF # where the handle of the cord is, and how fast the handle swings
+var pulls_away := Vector3.ZERO
 var strokes := 0 # of the bell, since the cord was pulled
 var is_dark := false # the friend's line is silent
 var opened := 0.0 # seconds since the ground began to break open
@@ -164,6 +167,23 @@ func hang_bell() -> void:
 	lantern.add_to_group("bare")
 	add_child(lantern)
 
+# Where the end of the cord is. A friend's bell hangs over the friend's hand. The player's own bell hangs further off, so the cord hangs straight down, comes to the hand for the pull, and swings
+# back: always at the place of the hand, the handle floated in the air over the bell (the user, 2026-12-30).
+func hangs(from: Vector3, delta: float) -> Vector3:
+	var hand := body.transform * body.cord()
+	if not mine:
+		return hand
+	var rests := from + Vector3.DOWN * CORD
+	if pulled_to == Vector3.INF:
+		pulled_to = rests
+	if body.act == body.PULLS and body.t < 0.66:
+		pulls_away = Vector3.ZERO
+		pulled_to = pulled_to.lerp(hand, 1 - exp(-delta * 26))
+	else:
+		pulls_away += ((rests - pulled_to) * 9.8 / CORD - pulls_away * 1.4) * delta
+		pulled_to += pulls_away * delta
+	return pulled_to
+
 # Loose earth like a hill, which rises as friends shovel. The blocks are so tall that nobody ever sees under the hill.
 func heap() -> void:
 	var d := Dressing.new({}, 90 + who)
@@ -231,8 +251,8 @@ func step(delta: float) -> void:
 	tongue.position.x = clampf(-swinging * 0.03, -0.1, 0.1)
 	glow = move_toward(glow, 0.5 if ready_now else 0.0, delta * 0.8)
 	shine.emission_energy_multiplier = glow * (2.4 if not mine else 1.6)
-	var from := bell.position + Vector3(sin(swing) * 0.1, -0.02, 0)
-	var to := body.transform * body.cord()
+	var from := bell.transform * (tongue.position + Vector3.DOWN * 0.05)
+	var to := hangs(from, delta)
 	cord.transform = Transform3D(Basis(Quaternion(Vector3.UP, (from - to).normalized())).scaled_local(Vector3(1, from.distance_to(to), 1)), (from + to) / 2)
 	handle.position = to
 	flame.scale = Vector3.ONE * (1 + 0.12 * sin(clock * 17) * sin(clock * 7.3)) * (1.0 + glow)
