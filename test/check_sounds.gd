@@ -2310,6 +2310,43 @@ func encounter(a, which: String) -> bool:
 			line.ends()
 			await frames(20)
 			assert(not line.train.has_node("motor_heavy_train"))
+		"divide":
+			p.god = true
+			var n := 1
+			while not a.Floors.splits(a.tower_seed, n):
+				n += 1
+			a.go_to_floor(n)
+			await frames(20)
+			a.timer = INF
+			a.rest.met = true
+			a.rest.rose = 99
+			a.slay_all()
+			var r = a.rift
+			for i in 600:
+				if a.level.has_meta("dressed"):
+					break
+				await physics_frame
+			var beside := Vector3(r.x0 - 0.8, 0.05, (r.from_z + r.to_z) * 0.5)
+			p.position = a.level.position + beside
+			p.rotation.y = -PI / 2
+			await frames(10)
+			r.goes()
+			await frames(60 * 17)
+			assert("get_clear" in a.heard and "tower_rip" in a.heard and "chasm_air" in a.heard)
+			for i in 60 * 20:
+				if r.gap() < 2.9:
+					break
+				await physics_frame
+			p.position = a.level.position + beside
+			await frames(3)
+			p.velocity = Vector3(5, 0, 0)
+			p.edge.yours()
+			r.leaps()
+			await frames(88)
+			assert("rift_heel" in a.heard)
+			r.comes_together()
+			await frames(60 * 6)
+			assert("wedged" in a.heard and not r.has_node("motor_chasm_air"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

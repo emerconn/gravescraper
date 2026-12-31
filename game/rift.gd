@@ -93,7 +93,12 @@ func is_open() -> bool:
 static func rests() -> void:
 	RenderingServer.global_shader_parameter_set("rift", Vector4.ZERO)
 
+func lip() -> Vector3:
+	return Vector3(global_position.x + (x0 + x1) * 0.5, global_position.y, arena.player.position.z)
+
 func _exit_tree() -> void:
+	if is_instance_valid(arena) and arena.is_inside_tree():
+		arena.hush(get_node_or_null("motor_chasm_air"))
 	rests()
 
 # --- How the halves stand ---
@@ -159,8 +164,7 @@ func begins() -> void:
 	add_child(line)
 	shine = Look.line(self, Arena.seeded(hash([arena.tower_seed, number, "line"])), 0.4, Arena.glow(Color("ffb35a"), 2.6))
 	add_child(shine)
-	arena.play("fault", arena.player.position)
-	arena.play("rumble")
+	arena.play("bedrock", arena.player.position)
 	arena.player.rattle(0.7)
 
 # How far along z the crack has run by then, and later the edge of what has fallen.
@@ -169,6 +173,7 @@ func ahead(share_of: float) -> float:
 
 func _physics_process(delta: float) -> void:
 	if not is_here() or arena.over:
+		arena.hush(get_node_or_null("motor_chasm_air"))
 		return
 	if mood == "whole":
 		if leads() and Engine.get_physics_frames() % 30 == 0 and wants():
@@ -185,6 +190,9 @@ func _physics_process(delta: float) -> void:
 			by = sways(t)
 			groans(was)
 		"swings": swings(delta)
+	if mood in ["falls", "sways", "swings"] and not knocked:
+		var edge := absf(arena.player.position.x - lip().x)
+		arena.sounds.engine(self, "chasm_air", clampf(1.48 - gap() * 0.14, 0.52, 1.25), -minf(24, edge * 1.6), lip() + Vector3.DOWN)
 	if hop:
 		flies(delta)
 	if spared and absf(arena.player.position.x - global_position.x - (x0 + x1) / 2) > WIDE / 2 + 0.45:
@@ -204,8 +212,10 @@ func cracks(was: float) -> void:
 		shine.multimesh.visible_instance_count = shown
 		var at := to_global(copies.get_instance_transform(shown - 1).origin)
 		arena.only_here(func() -> void: arena.dig(at, 0.5))
-		if shown % 6 == 0:
-			arena.play("floor_void" if shown % 12 else "strain", at, randf_range(0.8, 1.2), -4)
+		if t > 1.3 and int(was * 12) != int(t * 12):
+			arena.play("ice_line", at, randf_range(0.8, 1.2))
+	if was < RUNS and t >= RUNS:
+		arena.play("get_clear", lip())
 	arena.player.rattle(0.16 + 0.3 * smoothstep(RUNS, WARNS, t))
 	if int(t * 2) != int(was * 2) and int(t * 2) - 3 in range(Look.NEIGHBOURS):
 		Look.neighbour(self, int(t * 2) - 3)
@@ -227,8 +237,9 @@ func opens() -> void:
 	fence = Arena.hard(self, []) # grows with the gap (`goes_down`): a wall round a player who still stands on the strip pushes that player down through the floor
 	fence.collision_layer = Arena.FENCE
 	hollows(true)
-	arena.play("fault", arena.player.position, 0.75, 4)
-	arena.play("entomb", arena.player.position, 0.9)
+	var rip = arena.play("tower_rip", lip())
+	if rip:
+		rip.create_tween().tween_property(rip, "global_position", lip() + Vector3.DOWN * 80, 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	arena.hud.announce("THE TOWER SPLITS\nJump when the other half is near", true)
 
 # The rest of the tower under the floor, with a gap from the floor to the street, or whole again.
@@ -265,7 +276,7 @@ func goes_down(at: Vector2i) -> void:
 	arena.clings.floor_goes(at)
 	arena.only_here(func() -> void: arena.dig(to_global(middle), 1.6))
 	if at.x == strip.position.x:
-		arena.play("quarry" if at.y % 2 else "floor_void", to_global(middle), randf_range(0.8, 1.15))
+		arena.play("break_row", to_global(middle), randf_range(0.8, 1.15))
 		for side: float in [from_z, to_z]: # the parapet over the end of the strip goes along
 			if absf(middle.z - side) < Arena.CELL:
 				arena.untold(func() -> void: Arena.Holes.Wreck.gap(arena, to_global(Vector3((x0 + x1) / 2, 0, side)), WIDE + 1))
@@ -316,9 +327,11 @@ func groans(was: float) -> void:
 	if before * now >= 0:
 		return
 	var at := to_global(Vector3((x0 + x1) / 2, 0, arena.player.position.z - global_position.z))
-	arena.play("strain", at, 0.7 if now < 0 else 0.95, 3)
+	if (sways(was).x - sways(was - 0.1).x) * now <= 0:
+		arena.play("close_in" if now < 0 else "walk_apart", at)
+		if gap() < 2.7:
+			arena.play("edge_grind", at)
 	if gap() < 2.7: # so near that the broken edges grind
-		arena.play("quarry", at, 1.2)
 		arena.player.rattle(0.35)
 		for k in 3:
 			var there := to_global(Vector3(x0, 0, randf_range(from_z, to_z)))
@@ -345,7 +358,7 @@ func comes_together() -> void:
 	began = 0.0
 	start = by
 	knocked = false
-	arena.play("strain", arena.player.position, 0.6, 4)
+	arena.play("last_swing", lip())
 
 func swings(delta: float) -> void:
 	began += delta
@@ -367,6 +380,7 @@ func swings(delta: float) -> void:
 
 # The edges crash together, and what breaks off holds in the gap: from now on that is floor like any other.
 func jams(loud := true) -> void:
+	arena.hush(get_node_or_null("motor_chasm_air"))
 	hollows(false)
 	below.hide()
 	pieces.hide()
@@ -394,8 +408,7 @@ func jams(loud := true) -> void:
 	if not loud:
 		return
 	me.rattle(1.0)
-	arena.play("quarry", to_global(Vector3((x0 + x1) / 2, 0, me.position.z)), 0.7, 5)
-	arena.play("fault", me.position, 0.7, 3)
+	arena.play("wedged", lip())
 	arena.only_here(func() -> void:
 		for k in 9:
 			arena.dig(to_global(Vector3((x0 + x1) / 2 + randfn(0, 1), 0, lerpf(from_z, to_z, (k + 0.5) / 9))), 2.2))
@@ -428,7 +441,7 @@ func leaps() -> bool:
 	me.stamina -= 0.06 * float(me.sprinting)
 	me.body.speed.y -= 1.1
 	me.arms.speed.y -= 1.2
-	arena.play("vault_push")
+	arena.play("rift_push")
 	return true
 
 # Over the gap the player moves as fast as the player sees: the wider the gap looks, the slower in the game's own places.
@@ -443,7 +456,7 @@ func flies(delta: float) -> void:
 		lands()
 		me.body.speed.y -= 1.6
 		me.rattle(0.35)
-		arena.play("slab_knee", me.position, 1.2, -4)
+		arena.play("rift_heel", me.position)
 		return
 	if low < -0.25 and (over or hop.short) and (absf(here - (x1 if hop.out > 0 else x0)) < 0.5 or low < -1.6):
 		lands()
@@ -579,7 +592,7 @@ class Leap extends RefCounted:
 		from = me.position
 		time = 4.5 if crawls else 0.5 + 0.075 * wide
 		short = not crawls and (wide > most or randf() < rift.ENEMY.dares)
-		rift.arena.play("tip_cry" if short else "lunge", me.position, me.throat)
+		rift.arena.play("pipe_nails" if crawls else "other_side", me.position, me.throat)
 		return Vector3.ZERO
 
 	# In the air. True as long as the leap has the enemy.
@@ -595,7 +608,12 @@ class Leap extends RefCounted:
 		me.gaze = 0.0
 		me.unseen = 0.0
 		me.shamble((2.4 if not crawls else 1.0) * delta)
+		if crawls and int((t - delta) * 2) < int(t * 2):
+			rift.arena.play("pipe_nails", me.position, randf_range(0.82, 1.17))
 		if short and u > 0.62: # too far
+			var cry = rift.arena.play("missed_side", me.position, me.throat)
+			if cry:
+				cry.create_tween().tween_property(cry, "global_position", me.position + Vector3.DOWN * 35, 1.5)
 			ends()
 			me.unpaid = true
 			me.goes_limp()
@@ -603,7 +621,7 @@ class Leap extends RefCounted:
 		elif u >= 1:
 			ends()
 			me.jolt += Vector3(0.35, 0, 0)
-			rift.arena.play("scramble", me.position, me.throat)
+			rift.arena.play("rift_heel", me.position, me.throat, -4)
 		return true
 
 	func ends() -> void:

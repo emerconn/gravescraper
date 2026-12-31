@@ -46,4 +46,4 @@ No heap, no worm, no bell, no job, no free fall, no slab. A floor the player com
 
 ## Sound
 
-Every cue is borrowed (`fault`, `strain`, `quarry`, `floor_void`, `entomb`). The wishes are in #40.
+One crack, a gap, then the line ticks towards the player. The warning rises for the last 3.6 seconds. A falling whistle means a widening gap. Listen for the edges grinding before the jump. `--fight=divide` checks the jump, the last blow and silence over the sealed strip.
