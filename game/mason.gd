@@ -392,7 +392,7 @@ class Site extends Node:
 		if Goals.of(tower, number) and not falls:
 			var wants := Goals.new()
 			root.add_child(wants)
-			wants.setup(arena, number, plan, taken)
+			await wants.setup(arena, number, plan, taken, self)
 			if how.has("dark") or note and not arena.player.last.unfinished(number):
 				wants.is_over(how.has("dark"))
 		if note:

@@ -32,13 +32,15 @@ var siren := 0.0
 var groans := 0.0
 var struck := 0.0
 
-func setup(from: Node3D, plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator) -> void:
+# b: who builds the floor bit by bit (mason.gd), and says when to rest. All of this in one go took 5 ms.
+func setup(from: Node3D, plan: Dictionary, taken: Dictionary, rng: RandomNumberGenerator, b: Arena.Mason.Site) -> void:
 	goal = from
 	arena = goal.arena
 	goal.add_child(self)
 	var rig: Node3D = goal.get_parent().get_node("rig")
 	var hole: Rect2i = rig.rig.holes[0]
-	for spot: Array in places(rig, plan, taken, hole, rng):
+	for spot: Array in await places(rig, plan, taken, hole, rng, b):
+		if b.tired(): await b.go
 		var at: Vector3 = arena.cell_center(spot[0].x, spot[0].z) + Vector3.UP * spot[0].y * rig.HIGH
 		goal.spots.append(at)
 		fronts.append(Vector3(spot[1].x, 0, spot[1].y))
@@ -47,13 +49,14 @@ func setup(from: Node3D, plan: Dictionary, taken: Dictionary, rng: RandomNumberG
 		standpipe(at, fronts[-1])
 	var stubs := []
 	for i in goal.spots.size():
+		if b.tired(): await b.go
 		burst_pipes(i, plan, taken, rng, stubs)
 	Arena.batch(goal, stubs)
 
 # --- Where ---
 
 # Three places as [cell with the level, the way out to the player]. A valve never cuts a way off: an enemy who walked through the cell can walk around the valve.
-static func places(rig: Node3D, plan: Dictionary, taken: Dictionary, hole: Rect2i, rng: RandomNumberGenerator) -> Array:
+static func places(rig: Node3D, plan: Dictionary, taken: Dictionary, hole: Rect2i, rng: RandomNumberGenerator, b: Arena.Mason.Site) -> Array:
 	var found := []
 	var ramps := {} # cells with the end of a ramp
 	for r: Dictionary in rig.rig.ramps:
@@ -76,6 +79,7 @@ static func places(rig: Node3D, plan: Dictionary, taken: Dictionary, hole: Rect2
 		var best := []
 		var most := -INF
 		for d: Vector3i in Floors.shuffled(list, str(rng.randi())):
+			if b.tired(): await b.go
 			var worth := 0.0
 			if turn == 2: # as far from the other two as the floor allows
 				for other: Array in found:

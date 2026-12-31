@@ -87,7 +87,7 @@ static func usual(tower: int, n: int) -> String:
 	var good := KINDS.keys().filter(func(k: String) -> bool: return Floors.shell(tower, n) in KINDS[k].shells)
 	return good[rng.randi() % good.size()] if rng.randf() < OFTEN and (n - 1 < 5 or usual(tower, n - 1) == "") else ""
 
-func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary) -> void:
+func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary, b: Arena.Mason.Site) -> void:
 	arena = from
 	number = floor_number
 	name = "goal"
@@ -103,7 +103,7 @@ func setup(from: Node3D, floor_number: int, plan: Dictionary, taken: Dictionary)
 				generator(spots[-1], atan2(way.x, way.y))
 		"blowout":
 			valves = Valves.new()
-			valves.setup(self, plan, taken, rng)
+			await valves.setup(self, plan, taken, rng, b)
 		"bridge":
 			bridge = Bridge.new()
 			add_child(bridge)
