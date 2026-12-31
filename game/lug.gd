@@ -96,7 +96,7 @@ func pace() -> float:
 	return clampf(1.0 - (Loose.about(kind).get("kg", 0.0) - 3.0) * 0.022, 0.7, 1.0) if holds() else 1.0
 
 func says() -> String:
-	if arena.hud.learnt("threw") >= TEACHES or t < 0.3:
+	if arena.hud.learnt("pitched") >= TEACHES or t < 0.3:
 		return ""
 	return "[V] Throw   [F] Put down"
 
@@ -152,7 +152,7 @@ func throws() -> void:
 	var time := far.length() / fast
 	var goes: Vector3 = (far / maxf(time, 0.01) + Vector3.UP * 4.9 * time).normalized() * fast + me.velocity * 0.5
 	empties()
-	arena.hud.learn.call("threw")
+	arena.hud.learn.call("pitched")
 	arena.loose.sends(randi_range(1000, 1 << 30), what, whose, where, goes, me.camera.global_basis * Vector3(-7 + kg * 0.3, randf_range(-2, 2), randf_range(-2, 2)))
 	arena.play("flail", null, 1.1 - kg * 0.025, 1)
 	me.body.speed += Vector3(0, -0.2, -1.2 - kg * 0.08)
