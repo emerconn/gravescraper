@@ -200,6 +200,8 @@ func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D 
 		say_too(sound, at, pitch, louder, voice)
 	var out: Node = AudioStreamPlayer.new() if at == null else Mouth.new() if voice else Flyby.new() if flying or (source and sound in Flyby.MOTORS) else AudioStreamPlayer3D.new()
 	out.stream = stream if stream else Sfx.pick(sound)
+	if at != null and is_instance_valid(arena.player) and arena.player.tiny.is_small():
+		pitch *= lerpf(1.0, 0.74, arena.player.tiny.share())
 	out.pitch_scale = pitch * randf_range(0.95, 1.05)
 	out.volume_db = Sfx.LEVELS.get(sound, 0.0) + louder
 	if not urgent and now - arena.heard.get("gun_pillow", -1000) < 100:
@@ -841,6 +843,9 @@ func drain(injury := 0.0) -> void:
 		var up := smoothstep(fall.FOURS[0], fall.TIMES.down.over, fall.t) if fall.how == "down" else 1.0
 		muffled = lerpf(muffled, minf(muffled, injury * 0.75), up)
 	muffled = maxf(muffled, arena.sight.sunk * 0.89)
+	var tailor = arena.player.tiny.by
+	if is_instance_valid(tailor) and tailor.caught:
+		muffled = maxf(muffled, 0.83)
 	if is_instance_valid(arena.player.leech) and arena.player.leech.on:
 		muffled = maxf(muffled, 0.91 * smoothstep(0.54, 0.66, arena.player.leech.bite))
 	var k = arena.city.kaboom

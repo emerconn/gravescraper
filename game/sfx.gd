@@ -20,6 +20,10 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	pin_tip = 13.0, hem_rip = 21.0, pin_hum = 18.0, spool_turn = 15.0, lockstitch = 10.0,
+	stitch_taut = 13.0, dust_stride = 6.0, needle_flight = 15.0, needle_stone = 13.0, tape_out = 15.0,
+	tape_whip = 14.0, sole_flex = 9.0, sole_clap = 14.0, glass_bell = 13.0, glass_seal = 7.0,
+	glass_flaw = 7.0, bell_burst = 12.0, red_cord = 11.0, table_roof = 8.0,
 	bedrock = 29.0, ice_line = 13.0, get_clear = 20.0, tower_rip = 30.0, break_row = 10.0,
 	walk_apart = 17.0, close_in = 17.0, edge_grind = 16.0, chasm_air = 9.0, rift_heel = 9.0,
 	other_side = 11.0, missed_side = 10.0, pipe_nails = 9.0, last_swing = 24.0, wedged = 25.0,
@@ -248,6 +252,11 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	pin_tip = 4.0, hem_rip = 6.0, pin_hum = 4.0, spool_turn = 2.0, lockstitch = 0.0,
+	stitch_taut = 4.0, shrink = 4.0, regrow = 4.0, dust_stride = 3.0, needle_flight = 3.0,
+	needle_stone = 5.0, tape_out = 2.0, tape_whip = 4.0, sole_flex = 3.0, sole_clap = 7.0,
+	glass_bell = 2.0, glass_seal = 2.0, glass_flaw = 1.0, bell_burst = 5.0, red_cord = 5.0,
+	floor_cannon = 11.0, table_roof = 4.0,
 	bedrock = 8.0, ice_line = 1.0, get_clear = 4.0, tower_rip = 8.0, break_row = 1.0,
 	walk_apart = 1.0, close_in = 1.0, edge_grind = 4.0, chasm_air = -3.0, rift_push = 3.0,
 	rift_heel = 4.0, other_side = 2.0, missed_side = 3.0, pipe_nails = 0.0, last_swing = 4.0,
@@ -599,6 +608,11 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	pin_tip = 3, hem_rip = 1, pin_hum = 2, spool_turn = 2, lockstitch = 4,
+	stitch_taut = 3, shrink = 1, regrow = 1, dust_stride = 3, needle_flight = 1,
+	needle_stone = 2, tape_out = 2, tape_whip = 2, sole_flex = 1, sole_clap = 2,
+	glass_bell = 2, glass_seal = 2, glass_flaw = 3, bell_burst = 2, red_cord = 2,
+	floor_cannon = 1, table_roof = 2,
 	bedrock = 1, ice_line = 3, get_clear = 1, tower_rip = 1, break_row = 10,
 	walk_apart = 1, close_in = 1, edge_grind = 1, chasm_air = 1, rift_push = 1,
 	rift_heel = 2, other_side = 4, missed_side = 3, pipe_nails = 3, last_swing = 1,
@@ -1292,6 +1306,7 @@ static func recipes() -> Dictionary:
 	Foley.wager(r)
 	Foley.the_train(r)
 	Foley.breakaway(r)
+	Foley.needlework(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
@@ -1705,6 +1720,8 @@ static func bus(sound: String) -> String:
 		return "Contact"
 	if sound in LATCH or sound in ["slide_back", "belt_rack", "belt_seat", "belt_drop", "mag_strike", "mag_slap", "seat_pair", "fling_mag", "flip", "hinge", "eject", "feed", "cylinder", "drum"]:
 		return "Reload"
+	if sound in ["glass_flaw", "glass_seal", "bell_burst", "shrink", "regrow"]:
+		return "Contact"
 	if sound in ["clamp", "suction", "fang", "gnaw", "gulp", "lip"]:
 		return "Contact"
 	if sound in ["post_grip", "post_slip", "post_lost", "soles_slide", "ankle_jolt", "boot_pull", "boot_clear"]:

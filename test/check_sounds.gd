@@ -2347,6 +2347,55 @@ func encounter(a, which: String) -> bool:
 			r.comes_together()
 			await frames(60 * 6)
 			assert("wedged" in a.heard and not r.has_node("motor_chasm_air"))
+		"sewing":
+			a.go_to_floor(10)
+			a.timer = INF
+			a.to_spawn = 0
+			a.boss_due = false
+			a.carriers.came = true
+			await frames(8)
+			clear(a)
+			var mid: Vector3 = a.cell_center(a.area.get_center().x, a.area.get_center().y) + Vector3.UP * a.floor_y(10)
+			stand_at(a, p, mid)
+			p.god = true
+			var b = dummy(a, mid + Vector3.FORWARD * 7, "tailor")
+			b.charge = INF
+			b.attack = INF
+			b.ground = mid.y
+			b.chief.age = 1.0
+			b.curse_in = INF
+			await frames(5)
+			b.does("bows")
+			await frames(65)
+			b.begin("curse")
+			await frames(182)
+			assert(p.tiny.on() and "lockstitch" in a.heard)
+			p.position = b.tables[0].node.global_position + Vector3.UP * 0.02
+			p.velocity = Vector3.ZERO
+			b.position = p.position + Vector3.FORWARD * 1.8
+			await frames(5)
+			b.begin("stomp")
+			await frames(143)
+			assert("table_roof" in a.heard)
+			p.velocity = Vector3.ZERO
+			b.position = p.position + Vector3.FORWARD * 1.8
+			b.begin("jar")
+			for i in 180:
+				if b.caught:
+					break
+				await physics_frame
+			assert(b.caught)
+			await frames(48)
+			for i in 5:
+				b.hit()
+				await frames(12)
+			assert("bell_burst" in a.heard and not b.caught)
+			await frames(76)
+			b.fires(b.pistols[0])
+			await frames(62)
+			b.tears_thread()
+			await frames(87)
+			assert("regrow" in a.heard and "floor_cannon" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

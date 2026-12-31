@@ -6,7 +6,8 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["staff_call", "staff_light", "staff_dull", "staff_burst", "staff_dark", "staff_take", "staff_drop", "staff_floor",
+	guns = ["floor_cannon",
+		"staff_call", "staff_light", "staff_dull", "staff_burst", "staff_dark", "staff_take", "staff_drop", "staff_floor",
 		"oil_wipe", "steel_wipe", "steel_clean", "hull_breach",
 		"gun_hangman", "line_out", "barb_in", "hemp_bites", "hemp_holds", "hemp_parts", "hemp_torn", "knot_turn", "rope_palm", "knot_closes", "two_bodies", "fuse_spits", "charred_fibre",
 		"pistol_arc", "pistol_palm", "pistol_turn", "first_slide",
@@ -16,7 +17,8 @@ const GROUPS := {
 		"brass_feeds", "short_belt", "belt_haul", "tailspin", "lock_on", "battery", "shorted", "dive_air", "siren", "prop", "concussion", "exhaust", "blade_turn", "granite", "cable_snap", "dragon_breath", "crackle", "discharge", "damned", "quench", "die_stamp", "vise", "forge_open", "pit_burst", "snap_shut", "swallow_pit",
 		"pulled_under", "uncork", "let_out", "plant_pit", "extinct", "pillar_down", "sentence", "vortex", "gun_hook", "rake_deck", "drone_brass", "belt_brass", "cannon_brass", "swallowed_load", "links_taut", "cut_through", "mill_steel", "peg_back", "gun_down", "pin", "ricochet", "mag_drop", "casing_hiss", "reload_minigun", "rotor", "quad",
 		"gear_slam", "gun_lands", "stock_smack", "links_crash", "mag_bounce", "brass_skip", "shell_skip"],
-	enemies = ["other_side", "missed_side", "pipe_nails",
+	enemies = ["pin_tip", "hem_rip", "pin_hum", "spool_turn", "lockstitch", "stitch_taut", "dust_stride", "needle_flight", "needle_stone", "tape_out", "tape_whip", "sole_flex", "sole_clap", "glass_bell", "glass_seal", "glass_flaw", "bell_burst", "red_cord",
+		"other_side", "missed_side", "pipe_nails",
 		"throat_push", "held_heel",
 		"cramp_drag", "last_knock",
 		"rope_kick",
@@ -47,7 +49,8 @@ const GROUPS := {
 		"wall_load", "gift_taken", "gift_arm", "dives_in", "limb_door", "rib_drag", "floor_teeth", "shin_flop", "shin_slip", "stub_flip", "fingernails", "limb_pull", "nerve_jolt", "heap_trample", "heap_pile", "heap_wall", "heap_leaks", "heap_winded", "heap_rush", "heap_coil", "heap_warn", "heap_air", "palm_roll", "sole_roll", "last_chest", "back_unzips",
 		"heap_unwinds", "heap_fury", "last_throat", "sewn_head", "sewn_arm", "heap_folds", "thread_break", "heap_listens", "heap_slam", "heap_flung", "heap_spring", "sewn_loose", "skull_butt", "ear_bite", "sewn_grip", "stone_teeth", "heap_rakes", "teeth_clash", "heap_swipe", "draw_breath", "below", "chunk", "crop", "split", "stone_wing", "acid",
 		"lob", "spit", "awaken", "four_arms", "arm_flop", "flesh_drop", "flesh_burst"],
-	around = ["bedrock", "ice_line", "get_clear", "tower_rip", "break_row", "walk_apart", "close_in", "edge_grind", "chasm_air", "rift_heel", "last_swing", "wedged",
+	around = ["table_roof",
+		"bedrock", "ice_line", "get_clear", "tower_rip", "break_row", "walk_apart", "close_in", "edge_grind", "chasm_air", "rift_heel", "last_swing", "wedged",
 		"red_bell", "track_sings", "rail_gate", "yard_horn", "heavy_train", "car_whispers", "axle_pair", "cowcatcher", "car_scrape", "train_coat",
 		"bet_hand", "stake_down", "lost_hand", "mock_coins", "bet_lost", "stone_up", "wager_split", "bet_won", "bet_slabs",
 		"winch", "spent_motor", "idle_motor", "cage_dark", "cage_gives", "cage_spark",

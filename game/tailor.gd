@@ -412,14 +412,14 @@ func changes(phase: int, fresh: bool) -> void:
 		begin("turn")
 		going = Vector3.ZERO
 	var steps := create_tween()
-	arena.play("saint_glass", middle() + Vector3.UP, 0.8)
+	arena.play("glass_bell", middle() + Vector3.UP, 0.84)
 	chief.quake(position, 0.8)
 	steps.tween_callback(func() -> void:
 		Wounds.maims(self, 1, phase, false, 6)
-		arena.play("saint_glass", pieces[1].mesh.global_position, 1.2, 4)
+		arena.play("bell_burst", pieces[1].mesh.global_position, 1.34)
 		var china = arena.burst(pieces[1].mesh.global_position, Color("cfc8b8"), 40, 0.06)
 		china.fastest = 6
-		arena.play("abyss", pieces[1].mesh.global_position, 1.3, 2)
+		arena.play("pin_hum", pieces[1].mesh.global_position, 0.87)
 		chief.dim_lamps(0.5)).set_delay(1.6)
 
 func change(_before: float, delta: float) -> void:
@@ -438,7 +438,7 @@ func die() -> void:
 	Arena.rid(tape)
 	bow_out()
 	Wounds.maims(self, 1, 3, false, 7)
-	arena.play("abyss", position, 1.5, 2)
+	arena.play("pin_hum", position)
 	chief.quake(position, 1.2)
 	arena.enemy_died(self)
 
@@ -449,7 +449,7 @@ func last_steps(before: float, delta: float) -> void:
 	for k in 5:
 		var when := 0.5 + k * 0.3
 		if before < when and ending >= when:
-			arena.play("thread_break", pieces[k].mesh.global_position, 0.8 + k * 0.08, 3)
+			arena.play("red_cord", pieces[k].mesh.global_position, 0.85 + k * 0.08)
 			arena.spray(pieces[k].mesh.global_position, Vector3.UP + random_direction(), 3.0)
 	if ending > 2.1:
 		falls_down(-basis.z * 2)
@@ -512,14 +512,16 @@ class Loop extends Node3D:
 		var done := clampi(int(all * t / (sews - 0.25)), 0, all)
 		if done != seam.multimesh.visible_instance_count:
 			seam.multimesh.visible_instance_count = done
-			if done % 3 == 0:
-				arena.play("clack", position + Vector3.UP * 0.1, 1.5 + 0.5 * done / all, -9)
+			if done > 0 and (done >= TOWARDS or done % 2 == 0):
+				var tip := seam.multimesh.get_instance_transform(done - 1).origin
+				var near := float(done) / all
+				arena.play("lockstitch", to_global(tip), 0.79 + 0.62 * near, -5 + 7 * near)
 		(get_node("glow") as OmniLight3D).light_energy = 1.6 * t / sews
 		if t < sews:
 			return
 		lay(1 - smoothstep(0, TIGHT, t - sews))
 		if before < sews:
-			arena.play("link_tight", position, 1.4, 4)
+			arena.play("stitch_taut", position)
 		if not pulled and t > sews + TIGHT * 0.4:
 			pulled = true
 			var me = arena.player
@@ -569,7 +571,7 @@ class Tape extends Node3D:
 			return
 		met = true
 		if is_instance_valid(by) and by.chief.strikes(TAPE.hurts, position, off.normalized() * 4 + Vector3.UP.cross(off.normalized()) * 6 + Vector3.UP * 2.5):
-			arena.play("shove", null, 1.2)
+			arena.play("tape_whip", null, 0.78)
 
 # --- The jar ---
 
@@ -618,7 +620,7 @@ func in_the_jar(delta: float) -> void:
 	if jar and int(t_jar / 1.1) != int((t_jar - delta) / 1.1) and t_jar > down + JAR.lifts:
 		me.hurt(JAR.hurts, jar.global_position + Vector3.UP)
 		me.rattle(1.3)
-		arena.play("saint_glass", null, 1.9, -8)
+		arena.play("glass_bell", null, 1.12, -5)
 	if t_jar > down + JAR.lifts + JAR.holds:
 		drops_jar()
 
@@ -628,7 +630,7 @@ func breaks_glass() -> void:
 		var line := Arena.mesh_box(Vector3(0.006, randf_range(0.1, 0.4), 0.006), Arena.glow(Color("dff4ea"), 1.2), Vector3(randf_range(-0.28, 0.28), randf_range(0.1, 0.6), -0.312))
 		line.rotation.z = randf() * TAU
 		jar.add_child(line)
-	arena.play("saint_glass", null, 1.5 + 0.1 * cracks, -6)
+	arena.play("glass_flaw", null, 0.81 + 0.09 * cracks)
 	if cracks >= JAR.cracks:
 		drops_jar(true)
 
@@ -654,7 +656,7 @@ func drops_jar(in_face := false) -> void:
 			var bits = arena.burst(at, Color("b8dccb"), 26, [0.05, 0.08, 0.03][k])
 			bits.fastest = 6
 			bits.gravity = -9)
-	arena.play("saint_glass", at, 1.1, 3)
+	arena.play("bell_burst", at)
 	jar.queue_free()
 	jar = null
 	if in_face and health > 0:
@@ -667,7 +669,7 @@ func reels() -> void:
 		return
 	begin("reels")
 	chief.open = 1.6
-	arena.play("abyss", pieces[1].mesh.global_position, 1.4, 1)
+	arena.play("pin_hum", pieces[1].mesh.global_position, 1.19)
 	trunk.speed.x += 5
 
 # --- The spool and the thread ---
@@ -676,7 +678,7 @@ func reels() -> void:
 func shot(_what: Object, at: Vector3, damage: float, _dir: Vector3) -> void:
 	var me = arena.player
 	arena.burst(at, Color("ff7a40"), 8, 0.03)
-	arena.play("clack", at, 1.3, 2)
+	arena.play("stitch_taut", at, 0.78, -4)
 	if not me.tiny.on() or me.tiny.by != self:
 		wound(HIPS, Vector3.ZERO, int(damage))
 		hurt(int(damage))
@@ -690,8 +692,7 @@ func shot(_what: Object, at: Vector3, damage: float, _dir: Vector3) -> void:
 
 func tears_thread() -> void:
 	spool_worn = 0.0
-	arena.play("thread_break", spool.global_position, 1.0, 6)
-	arena.play("link_tight", null, 0.8, 3)
+	arena.play("red_cord", spool.global_position)
 	arena.burst(spool.global_position, Color("ff5a30"), 40, 0.05)
 	drops_jar()
 	arena.player.tiny.ends()
@@ -809,7 +810,7 @@ func fires(p: Dictionary) -> void:
 	var hit: Dictionary = arena.ray(eye + way * 0.5, eye + way * 60, Arena.WORLD | Arena.ENEMY)
 	var end: Vector3 = hit.position if hit else eye + way * 60
 	arena.tracer(muzzle, end, Color("ffd890"), 0.05, 0.12)
-	arena.play("gun_revolver", null, 0.72, 6)
+	arena.play("floor_cannon")
 	me.rattle(2.0)
 	me.velocity += -way * Vector3(1, 0, 1) * 1.6 + Vector3.UP * 1.0
 	var fire = arena.burst(muzzle, Color("ffb050"), 40, 0.05)
@@ -861,7 +862,7 @@ func table_takes(at: Vector3) -> bool:
 				arena.gib_body(m.duplicate(), m.global_transform, m.get_aabb(), Vector3(randfn(0, 2.5), randf_range(1, 4), randfn(0, 2.5)), m.material_override)
 			root.queue_free()
 			table.node = null
-			arena.play("splinter", at, 1.1, 4)
+			arena.play("table_roof", at)
 			return true
 	return false
 
@@ -870,7 +871,7 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 	var off: Vector3 = (me.position - at) * Vector3(1, 0, 1)
 	match what:
 		"pokes": # the point of the needle, straight up through the floor and down again
-			arena.play("pierce", at, 0.6, 4)
+			arena.play("pin_tip", at)
 			Wreck.cracks(arena, at + Vector3.UP * 0.01, 0.9, 5)
 			chief.quake(at, 0.35 + 0.1 * much)
 			var steel := Bodies.prop("needle", Giants.needle())
@@ -894,14 +895,14 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		"rises":
 			Wreck.pit(arena, at, 1.9)
 			Wreck.dust(arena, at + Vector3.UP * 0.3, 1.8)
-			arena.play("rip", at, 0.6, 5)
+			arena.play("hem_rip", at)
 			chief.quake(at, 1.4)
 			chief.dim_lamps(0.8)
 		"bows":
-			arena.play("abyss", position + Vector3.UP * 3, 1.5, 1)
+			arena.play("pin_hum", position + Vector3.UP * 3, 1.05)
 			arena.hud.announce(Boss.NAMES[kind], true)
 		"whispers":
-			arena.play("heap_unwinds", at + Vector3.UP * 3, 1.3, 2)
+			arena.play("spool_turn", at + Vector3.UP * 3)
 			chief.dim_lamps(0.35)
 		"sews":
 			var loop := Loop.new()
@@ -912,14 +913,14 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			loop.position = at + Vector3.UP * 0.01
 			arena.game.add_child(loop)
 		"glints": # a line on the floor, as wide as the needle strikes
-			arena.play("unchained", at + Vector3.UP * 2, 1.5)
+			arena.play("needle_flight", at + Vector3.UP * 2)
 			var line := Arena.mesh_box(Vector3(0.5, 0.02, 1), arena.pit)
 			line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			arena.game.add_child(line)
 			arena.stretch(line, Vector3(at.x, ground + 0.03, at.z), Vector3(to.x, ground + 0.03, to.z))
 			line.create_tween().tween_callback(line.queue_free).set_delay(0.25 + STAB.goes + 0.1)
 		"stabs":
-			arena.play("pierce", to, 0.7, 5)
+			arena.play("needle_stone", to)
 			Wreck.cracks(arena, Vector3(to.x, ground + 0.01, to.z), 1.6, 7)
 			Wreck.dust(arena, to, 0.8)
 			chief.quake(to, 1.0)
@@ -927,9 +928,9 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			if ((me.position - at.lerp(to, u)) * Vector3(1, 0, 1)).length() < STAB.wide and absf(me.position.y - ground) < 2:
 				chief.strikes(STAB.hurts, at, (to - at).normalized() * 6 + Vector3.UP * 2.5, true)
 		"winds":
-			arena.play("arc", at, 0.7)
+			arena.play("tape_out", at)
 		"whips":
-			arena.play("arc", at, 1.3, 4)
+			arena.play("tape_whip", at)
 			Arena.rid(tape)
 			tape = Tape.new()
 			tape.arena = arena
@@ -939,10 +940,10 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 			arena.game.add_child(tape)
 		"shades":
 			shows_shade(at, much)
-			arena.play("shade", at + Vector3.UP * 3)
+			arena.play("sole_flex", at + Vector3.UP * 3)
 		"stomps":
 			Arena.rid(shade)
-			arena.play("tread", at, 0.8, 5)
+			arena.play("sole_clap", at)
 			Wreck.dust(arena, at, 0.7)
 			Wreck.cracks(arena, at + Vector3.UP * 0.01, 0.9, 6)
 			chief.quake(at, 1.1)
@@ -957,10 +958,10 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 		"takes_jar":
 			shows_shade(at, much)
 			takes_jar(at)
-			arena.play("saint_glass", at + Vector3.UP * 2, 1.8, -8)
+			arena.play("glass_bell", at + Vector3.UP * 2)
 		"jars":
 			Arena.rid(shade)
-			arena.play("headstone", at, 1.5, -3)
+			arena.play("glass_seal", at)
 			if not jar:
 				return
 			if me.tiny.is_small() and off.length() < JAR.wide + 0.1 and me.dodged > me.DODGE.safe and not me.down:
@@ -969,6 +970,6 @@ func deed(what: String, at: Vector3, to: Vector3, much: float) -> void:
 				elif me.holds.take("fist", self):
 					caught = true
 					ammo_was = me.weapon().ammo
-					arena.play("jaw", null, 1.4)
+					arena.play("glass_bell", null, 0.78, -4)
 		_:
 			super(what, at, to, much)

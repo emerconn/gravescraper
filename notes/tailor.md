@@ -48,3 +48,7 @@ The fifth boss (issue 84, number 49; the user: "should be a new enemy that does 
 - **Everything measured in metres around the player's head has to be multiplied by `tiny.k`** (sway, steps, the gun before a wall): once forgotten, the gun of the tiny player swung ten times too far.
 - **The needle ends `LONG` before the tailor's body reaches the player:** once the needle ended behind the camera, and the player saw no stab at all.
 - **The fifth kind changed which boss a tower has.** After a new kind, look at all lines of `trials.gd` that name a boss and a tower.
+
+## Sound
+
+Each click comes from the newest stitch. The last stitches run twice as fast. As the player shrinks, new sounds in the world drop in pitch. The jar dulls the outside through the hearing filter, and the cracks reach the player through Contact. Check `--fight=sewing`.

@@ -59,13 +59,12 @@ func begins(who: Node3D, secs: float) -> void:
 	left = secs
 	strides.clear()
 	me.shake = 1.4
-	me.arena.play("gulp", null, 1.5)
-	me.arena.play("shade", null, 1.8, 3)
+	me.arena.play("shrink")
 
 func ends() -> void:
 	if on():
 		left = 0.0
-		me.arena.play("air_out", null, 0.7, 3)
+		me.arena.play("regrow")
 		me.rattle(1.0)
 	me.holds.end("small")
 
@@ -103,7 +102,7 @@ func feels_steps() -> void:
 		if strides.get(id, half) != half:
 			var far: float = Vector2(e.position.x - me.position.x, e.position.z - me.position.z).length()
 			me.rattle(0.9 * (1 - far / SHAKES) * e.size)
-			me.arena.play("stomp", e.position, 0.7, -6 + 6 * (1 - far / SHAKES))
+			me.arena.play("dust_stride", e.position, 1.0, -6 + 6 * (1 - far / SHAKES))
 			me.body.speed.y -= 0.9 * (1 - far / SHAKES)
 			if far < 0.4 * e.size and me.dodged > me.DODGE.safe:
 				me.hurt(9, e.position)
