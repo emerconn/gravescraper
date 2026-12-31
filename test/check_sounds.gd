@@ -5032,6 +5032,23 @@ func encounter(a, which: String) -> bool:
 			for cue in ["sky_tear", "city_roll", "city_crack", "roof_bolt", "lamp_sag"]:
 				assert(cue in a.heard)
 			assert(is_zero_approx(a.Sfx.blackout.volume_db))
+			# A lamp can be too far away to catch the old cut through the clap.
+			p.guns.assign([a.Guns.make("rifle")])
+			p.loadout.equip(0)
+			await frames(42)
+			Input.action_press("shoot")
+			await frames(36)
+			a.heard.erase("city_crack")
+			bolt.home(p.position + Vector3.RIGHT * 6)
+			for i in 24:
+				await physics_frame
+				assert(is_zero_approx(a.Sfx.blackout.volume_db))
+			assert("gun_rifle" in a.heard and "city_crack" in a.heard)
+			assert(get_first_node_in_group("playing_city_crack").bus == "Thunder")
+			await frames(100)
+			Input.action_release("shoot")
+			assert(is_zero_approx(a.sounds.Mixer.dip))
+			await frames(96)
 		"brass":
 			var at: Vector3 = a.by_stairs(0, 6.5) + Vector3.UP * 1.3
 			p.position = at - Vector3.UP * 1.3

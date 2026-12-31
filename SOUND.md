@@ -30,6 +30,8 @@ The feet stay inside while hanging or leaning through a window. Follow the camer
 
 **Shots and big blows** pull the crowd back for the attack and leave the voices in the gaps. `game/mixer.gd` listens after the sliders. Keep danger calls, sounds behind the player and cries for help clear. A long release leaves the room empty after a shotgun blast.
 
+**Close lightning** must leave the crackle and the clap intact. `Mixer.under_thunder` dips the fight for the flash and releases over 1.35 seconds. The old Master cut swallowed the clap 250 ms after the flash. Check `--fight=storm --both`.
+
 **Danger belongs to the tower.** `game/danger.gd` reads the crowd, distance, unseen enemies, wounds and an empty gun. Three 8 kHz loops of equal length run in step under the fight. `tower` in `sounds.gd` changes the mix with danger and keeps the hush before a tide. The tower falls quiet on a cleared floor, on the way down, in the menu and on death. Keep the player's heartbeat and gasps tied to wounds and exertion alone.
 
 **Power.** Everything else steps back for a moment before the biggest hits, and then the hits land with full force: a crack, a punch in the chest, and the answer from the towers. A kill is a reward, and a kill with a big gun is a bigger reward.

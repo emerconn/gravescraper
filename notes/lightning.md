@@ -51,3 +51,4 @@ A bolt near the player turns the picture black, white and blood red. A bolt out 
 - **A fork** has a second answer (`fork_reply`).
 - `bolt sky` tears across in `RUNS` and rolls back the other way.
 - `bolt near` leaves the burst lamp spitting. A nearby lamp crackles on the first weak strike before the steady buzz.
+- Keep Master up. A roof strike inside 26 m lowers the fight through the clap at 250 ms, then the fight returns under the rolling thunder. The closest strikes take 12 dB off the fight.

@@ -5,6 +5,7 @@ extends RefCounted
 
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
+const THUNDER := ["roof_bolt", "rod_spit", "lamp_shards", "city_crack", "city_roll", "fork_reply", "sky_tear", "cloud_roll"]
 const GROUPS := {
 	guns = ["gun_bone", "gun_shin", "gun_spit", "gun_teeth", "gun_humerus", "gun_flint", "gun_bladder", "gun_staff", "gristle_pull", "socket_grind", "socket_seat", "ribs_open", "teeth_pour", "teeth_seat", "ribs_shut", "tooth_grows", "knuckle_cup", "dice_stone", "joints_roll",
 		"gun_hoarse", "gun_glutton", "gun_ravenous", "belly_grumble", "belly_growl", "belly_whine", "iron_teeth", "bite_snarl", "hand_chew", "brass_chew", "full_burp", "meat_gulp", "snout_snap", "pocket_meat", "pocket_bite", "floor_tear", "stomach_spray",
@@ -66,7 +67,7 @@ const GROUPS := {
 		"wall_load", "gift_taken", "gift_arm", "dives_in", "limb_door", "rib_drag", "floor_teeth", "shin_flop", "shin_slip", "stub_flip", "fingernails", "limb_pull", "nerve_jolt", "heap_trample", "heap_pile", "heap_wall", "heap_leaks", "heap_winded", "heap_rush", "heap_coil", "heap_warn", "heap_air", "palm_roll", "sole_roll", "last_chest", "back_unzips",
 		"heap_unwinds", "heap_fury", "last_throat", "sewn_head", "sewn_arm", "heap_folds", "thread_break", "heap_listens", "heap_slam", "heap_flung", "heap_spring", "sewn_loose", "skull_butt", "ear_bite", "sewn_grip", "stone_teeth", "heap_rakes", "teeth_clash", "heap_swipe", "draw_breath", "below", "chunk", "crop", "split", "stone_wing", "acid",
 		"lob", "spit", "awaken", "four_arms", "arm_flop", "flesh_drop", "flesh_burst"],
-	around = ["banner_slap", "tape_rustle",
+	around = THUNDER + ["banner_slap", "tape_rustle",
 		"acid_flesh",
 		"hoist_horn", "hoist_plate", "hoist_start", "hoist_motor", "hoist_load", "rack_rung", "brake_slip", "storey_air", "storey_hit", "hoist_window", "iron_pass", "coat_hook", "hoist_stop", "buffer_spring", "cable_part", "cage_scrape", "cage_street",
 		"sail_lift", "sail_ribs", "sail_gasp", "sails_open", "sail_beat", "beat_dust", "sail_air", "torn_flap", "sail_hole", "sails_shut", "sail_joint", "sail_away",
@@ -104,11 +105,11 @@ const GROUPS := {
 		"shaft_air", "deep_steel", "loaded_concrete",
 		"office_slam", "under_footings", "tower_fault", "frame_bend", "facade_glass", "office_rush", "pipe_tap", "pipe_jet", "pipe_flash", "office_fire", "office_lock", "office_drop", "tower_below",
 		"ankle_steel", "pin_shear", "slit_wind", "cab_warning", "door_boot", "door_bolts", "asphalt", "empty_hull", "bent_hull", "cab_grit", "loose_bolt",
-		"wind", "rain", "thunder", "far", "lonely", "iron_wind", "knocking", "rainpipe", "lightning", "city_crack", "city_roll", "cloud_roll", "sky_tear", "fork_reply", "vane", "gears", "steam", "steam_line", "gas_jet", "drill_pipe", "drain_light", "cold_drip", "filament", "street", "street_quake",
+		"wind", "rain", "thunder", "far", "lonely", "iron_wind", "knocking", "rainpipe", "lightning", "vane", "gears", "steam", "steam_line", "gas_jet", "drill_pipe", "drain_light", "cold_drip", "filament", "street", "street_quake",
 		"tower_grind", "tower_swing", "tower_trip", "burning", "firefront", "ignite", "embers", "flame", "girder", "groan_steel", "bell", "toll", "broken_bell", "car_horn", "car_yelp",
 		"rain_body", "floor_fire", "torch_sparks", "wood_flare", "wet_ash", "charred_wood", "door_hinge", "door_stop", "door_latch", "breaker", "lamp_sag", "corner_tally", "corner_gives", "hiss", "splinter", "intruder", "giving", "batter", "backdraft", "forewarning", "stay", "underfoot", "bridge_step", "unboxed", "nailstorm", "nail_slip",
 		"lid_blow", "lid_taps", "blood_trail", "dead_air", "floor_claw", "falling_dead", "arc_fall", "flashover", "tube_out", "starter_tick", "bluebottle", "tube", "bell_scuff", "spent_bell", "stop_bell", "drop_clapper", "bell_hammer", "ship_bell", "fire_bell", "gallows_bell", "sink_bronze", "yield_iron", "answer_dead", "death_knell", "toll_reply", "wake_bronze",
-		"lock_frame", "hoist_bell", "above_gives", "floor_folds", "floor_rips", "crown_break", "pipe_stop", "pipe_rack", "wall_flat", "wall_peel", "crate_blow", "crate_burst", "crate_loose", "slab_crush", "through_stone", "slab_slam", "slab_warn", "pipe_roll", "crate_slide", "last_chase", "front_tear", "lamp_return", "rod_spit", "stall_roof", "pole_folds", "car_caves",
+		"lock_frame", "hoist_bell", "above_gives", "floor_folds", "floor_rips", "crown_break", "pipe_stop", "pipe_rack", "wall_flat", "wall_peel", "crate_blow", "crate_burst", "crate_loose", "slab_crush", "through_stone", "slab_slam", "slab_warn", "pipe_roll", "crate_slide", "last_chase", "front_tear", "lamp_return", "stall_roof", "pole_folds", "car_caves",
 		"street_body", "street_glass", "long_drop", "link_tight", "brake_seats", "drum_slips", "winch_horn", "shackle_burst", "ceiling", "topple", "teeter", "masonry", "stonefall", "gale", "livewire", "gusher", "updraft", "plaster", "horn_dies", "hearse_roof", "tower_wakes", "earth_rattle", "slab_return", "aftershock", "deck"],
 }
 
@@ -132,13 +133,15 @@ const BLOWS := ["nuke", "fist_stop", "fist_go", "fist_floor", "bare_bone", "ston
 	"pistol_whip", "buttstroke", "punt", "club_bone", "club_stone", "club_split", "jaw_club", "harvest",
 	"slam", "fists", "pound", "ram", "plough", "crater", "body_wall", "wall_crash", "brute_flat", "slab_slam"]
 const WARNINGS := ["worm_bore", "arm_wind", "ground_charge", "lunge", "rasp", "bellow", "defiance", "windup_teeth", "crow_warn", "heap_warn", "brute_reach", "bull_snort"]
-const EXTRAS := {"Warnings": "enemies", "Blows guns": "guns", "Blows enemies": "enemies", "Blows around": "around"}
+const EXTRAS := {"Warnings": "enemies", "Thunder": "around", "Blows guns": "guns", "Blows enemies": "enemies", "Blows around": "around"}
 
 static func through(base: String, sound: String) -> String:
 	if base not in BASES or AudioServer.get_bus_index("World guns") < 0:
 		return base
 	var of := group(sound)
 	if base == "World":
+		if sound in THUNDER:
+			return "Thunder"
 		if sound in BLOWS or (of == "guns" and (sound.begins_with("gun_") or Sfx.bus(sound) == "Rooftop" or sound in ["blast", "burst_fire", "barrage", "missile", "shrapnel", "belt_crack"])):
 			base = "Blows"
 		elif of == "enemies" and (sound in WARNINGS or sound in Sfx.Foley.calls):
@@ -154,12 +157,16 @@ static func channel(name: String, send: String) -> void:
 # Godot mixes from right to left. Both keys must have passed the volume
 # sliders in the current block. Neither the echo nor a motor keeps the crowd down.
 static func setup() -> void:
+	if roll and roll.is_valid():
+		roll.kill()
+	normal.clear()
+	dip = 0.0
 	for of: String in ["enemies", "around", "guns"]:
 		for base: String in BASES:
 			channel(base + " " + of, base)
 	channel("Blows", "World")
 	for name: String in EXTRAS:
-		channel(name, "World" if name == "Warnings" else "Blows")
+		channel(name, "Blows" if name.begins_with("Blows ") else "World")
 	for base: String in ["World", "Rooftop"]:
 		duck(AudioServer.get_bus_index(base + " enemies"), true)
 		duck(AudioServer.get_bus_index(base + " around"), false)
@@ -176,6 +183,35 @@ static func duck(index: int, voices: bool) -> void:
 		effect.mix = 0.58 if voices else 0.15
 		AudioServer.add_bus_effect(index, effect)
 
+# The crack follows the bolt by 250 ms. Hold the fight down through the
+# crack, then bring the fight back under the roll. Never turn down Master.
+static var roll: Tween
+static var dip := 0.0
+static var normal := {} # bus index to current slider level in dB
+
+static func under_thunder(tree: SceneTree, near: float) -> void:
+	var bus := AudioServer.get_bus_index("Thunder")
+	if bus < 0 or AudioServer.get_bus_volume_db(bus) <= -80:
+		return
+	if roll and roll.is_valid():
+		roll.kill()
+	var depth := maxf(dip, 12.0 * near * db_to_linear(AudioServer.get_bus_volume_db(bus)))
+	roll = tree.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	roll.tween_method(duck_fight, dip, depth, 0.035)
+	roll.tween_method(duck_fight, depth, 0.0, 1.35).set_delay(0.37).set_trans(Tween.TRANS_SINE)
+
+static func duck_fight(db: float) -> void:
+	dip = db
+	for index: int in normal:
+		AudioServer.set_bus_volume_db(index, normal[index] - dip)
+
+static func slider(name: String, db: float) -> void:
+	var index := AudioServer.get_bus_index(name)
+	if name not in ["Thunder", "Warnings", "Behind enemies"]:
+		normal[index] = db
+		db -= dip
+	AudioServer.set_bus_volume_db(index, db)
+
 static func sets(of: String, level: float) -> void:
 	if AudioServer.get_bus_index("World") < 0:
 		return
@@ -183,7 +219,7 @@ static func sets(of: String, level: float) -> void:
 		setup()
 	var db := linear_to_db(maxf(level * level, 0.00001))
 	for base: String in BASES:
-		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(base + " " + of), db)
+		slider(base + " " + of, db)
 	for name: String in EXTRAS:
 		if EXTRAS[name] == of:
-			AudioServer.set_bus_volume_db(AudioServer.get_bus_index(name), db)
+			slider(name, db)

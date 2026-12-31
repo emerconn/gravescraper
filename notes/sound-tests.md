@@ -81,7 +81,7 @@ How the game should sound, and how to listen, is in [SOUND.md](../SOUND.md). Bel
 - `--fight=ledge,rig` checks that the wind stops and footsteps below the grating still sound.
 - `--fight=leave_fire,leave_coffin,leave_stairs,stair_seal` changes floor during a burning cry, a moving lid and rising stone, then finishes the climb normally. No more callbacks from a discarded floor.
 - `--fight=fallout,quench,kaboom,leave_fire` checks one continuous fire after the nuke on floor 2 of 552994, a burning pallet breaking, rain on a second pallet and a change of floor with fire still burning.
-- `--fight=storm --headphones` plays thunder close to the left, far to the right, across the sky and finally on the roof.
+- `--fight=storm --both` plays thunder close to the left, far to the right, across the sky, on the roof and finally six metres away during rifle fire. Listen through the crackle and clap for the rifle coming back.
 - `--fight=pursuit` waits for the tower to bury the player and checks the speed and end of the tower's rumble. `--fight=escape` records the bot running from floor 5 to the grave.
 
 ## Files

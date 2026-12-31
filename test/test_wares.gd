@@ -313,9 +313,33 @@ func noises() -> void:
 	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
 	check(room.wet > 0.02 and room.wet < 0.05 and room.room_size < 0.3 and sfx.shelter == 1.0, "the fallen offices have a short, quiet echo with outdoor reflections turned down")
 	clear(a)
+	await close_thunder(a)
 	await window_echo(a, 1, "arch", 0.103)
 	await window_echo(a, 11, "tile", 0.0785)
 	a.free()
+
+func close_thunder(a: Node3D) -> void:
+	var guns := AudioServer.get_bus_index("Rooftop guns")
+	var crowd := AudioServer.get_bus_index("World enemies")
+	var thunder := AudioServer.get_bus_index("Thunder")
+	var base := AudioServer.get_bus_volume_db(guns)
+	a.heard.erase("city_crack")
+	a.city.bolt.home(a.player.position + Vector3.RIGHT * 6)
+	var lowest := 0.0
+	for i in 20:
+		await physics_frame
+		lowest = minf(lowest, a.Sfx.blackout.volume_db)
+	check(is_zero_approx(lowest), "the mix stays on through the flash and the clap")
+	for cue in ["roof_bolt", "city_crack"]:
+		var voice = get_first_node_in_group("playing_" + cue)
+		check(cue in a.heard and voice and voice.bus == "Thunder", cue + " still reaches the player over the fight")
+	check(is_zero_approx(AudioServer.get_bus_volume_db(thunder)), "the bolt and the clap stay at full level")
+	for bus in [guns, crowd]:
+		check(is_equal_approx(AudioServer.get_bus_volume_db(bus), base - 12), "a close strike lowers the fight without silence")
+	await frames(40)
+	var rising := AudioServer.get_bus_volume_db(guns)
+	await frames(55)
+	check(rising > base - 12 and rising < base and is_equal_approx(AudioServer.get_bus_volume_db(guns), base), "the fight returns under the rumble")
 
 func window_echo(a: Node3D, tower: int, wall: String, wet: float) -> void:
 	var p = a.player

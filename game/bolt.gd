@@ -321,9 +321,8 @@ func home(at: Vector3) -> void:
 			e.pacing = 0.0
 			e.pacing_left = randf_range(0.5, 1.1)
 	dip()
-	arena.play("roof_bolt", at, randf_range(0.92, 1.05))
-	if far < 15:
-		arena.Sfx.stunned(get_tree(), 0.12, 0.18)
+	if arena.play("roof_bolt", at, randf_range(0.92, 1.05)) and far < NEAR:
+		arena.sounds.Mixer.under_thunder(get_tree(), 1.0 - smoothstep(REACH.x, NEAR, far))
 
 # One lamp in three breaks for good, or a storm would put out the whole floor. The same lamps for all friends.
 func breaks_for_good(at: Vector3) -> bool:

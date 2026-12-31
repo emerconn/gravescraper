@@ -477,6 +477,23 @@ func quiet_groups() -> void:
 	check(Mixer.through("World", "heart") == "World" and Mixer.through("Master", "groan") == "Master", "everything else goes the old way")
 	for of: String in Mixer.GROUPS:
 		a.hud.settings.change(of, 1.0)
+	var guns := AudioServer.get_bus_index("Rooftop guns")
+	a.hud.settings.change("around", 0.0)
+	Mixer.under_thunder(self, 1.0)
+	await frames(6)
+	check(is_zero_approx(AudioServer.get_bus_volume_db(guns)), "silent lightning leaves the fight alone")
+	a.hud.settings.change("around", 1.0)
+	Mixer.under_thunder(self, 1.0)
+	await frames(6)
+	Mixer.under_thunder(self, 1.0)
+	a.hud.settings.change("guns", 0.5)
+	await frames(6)
+	check(absf(AudioServer.get_bus_volume_db(guns) + 24) < 0.1, "two bolts share one dip under the current gun slider")
+	for name in ["Thunder", "Warnings", "Behind enemies"]:
+		check(is_zero_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(name))), name + " stays clear under thunder")
+	await frames(110)
+	check(absf(AudioServer.get_bus_volume_db(guns) + 12) < 0.1, "the fight returns to the new gun level")
+	a.hud.settings.change("guns", 1.0)
 	a.hud.elsewhere = true
 	a.hud.is_loud()
 	var hushed := AudioServer.get_bus_volume_db(0)
