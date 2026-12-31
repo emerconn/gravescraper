@@ -66,6 +66,8 @@ In the console: `ring 5` starts the way down from floor 5, and never earns the p
 - **The player's view** is turned down the curve at first and to the player's grave at the end (less with the view movement slider), and in between the player turns the view.
 - **The grave is the real grave from the menu** (`waits_for_you` in `grave.gd`), so whatever changes there shows here. The player is flung off the end, over the player's own headstone, and in (`flies`).
 - **After that** (times at the top of `wayout.gd`): the whole tower goes over the player (`buries`), black, `HUSH` stops every sound, the sky gets light (`morning` lays a separate sky over the city's).
+- **What belonged to the tower goes with the tower** (`still_now`; the user, 2026-12-31): the blood on the outside (`bleeds`) once hung in the air where the tower had stood. The morning sky has the same soft clouds as the night (before: flat squares as big as houses), and what falls is brown dust (`dusts` in `rain.gd`), because white flakes glowed like lamps in the sun.
+- **To film the morning** without the whole run: `Toll.from_here(self, 1)`, then `wayout.go()`, `wayout.home_at_last()`, and set `wayout.since`.
 - **Nothing to click** on the grave's walls until the stone has been scratched (`OUT` in `grave.gd`; a click or the mouse brings the words sooner).
 - **Stones** (`hud.outs`, `remember` in `grave.gd`): the floors the player got out from, each a stone in the menu's cemetery.
 

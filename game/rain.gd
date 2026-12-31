@@ -152,6 +152,7 @@ shader_type spatial;
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled, blend_mix, specular_disabled;
 uniform float clear = 0.6; // metres before the eyes where nothing shows
+uniform float dust = 0.0; // 1: flakes are the dust of the fallen tower
 varying flat vec4 paint;
 varying flat float glows;
 varying vec3 there;
@@ -212,7 +213,8 @@ void vertex() {
 	} else if (n == 0 && kind < 3.5) { // flakes, ash and embers
 		size = vec3(kind < 1.5 ? 0.06 : 0.022) * big * (1.0 - max(t, 0.0) / 1.3) + 0.3 * dot_; // half as big, and nobody notices that snow falls
 		size *= (1.0 - smoothstep(10.0, 15.0, far)) * smoothstep(1.2, 2.6, far);
-		paint = kind < 1.5 ? vec4(0.85, 0.9, 0.95, 0.95) : vec4(0.05, 0.045, 0.045, 0.95);
+		size *= 1.0 - 0.62 * dust;
+		paint = kind < 1.5 ? vec4(mix(vec3(0.85, 0.9, 0.95), vec3(0.2, 0.15, 0.11), dust), 0.95) : vec4(0.05, 0.045, 0.045, 0.95);
 		if (kind > 2.5) {
 			paint.rgb = vec3(1.0, 0.31, 0.08);
 			glows = 2.6;
@@ -258,6 +260,7 @@ func setup(from: Node3D) -> void:
 	arena = from
 	falls = Arena.shaded(FALLS.replace("EDGES", str(EDGES)).replace("BLASTS", str(BLASTS)).replace("//GUSTS", GUSTS))
 	drop = Arena.shaded(DROP)
+	dusts(false) # every game has the same material
 	process_material = falls
 	draw_pass_1 = blocks()
 	material_override = drop
@@ -306,6 +309,10 @@ static func roof(cells: Array, high: float) -> MultiMeshInstance3D:
 	all.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	all.layers = ONLY_RAIN
 	return all
+
+# Flakes are snow, or the brown dust of the fallen tower (wayout.gd). White flakes in the light of the morning glowed like lamps.
+func dusts(on: bool) -> void:
+	drop.set_shader_parameter("dust", float(on))
 
 # The weather, in every frame of the game: what falls, which way, and how much. ash: how much of what falls is ash, hot: embers rise from the boilers.
 func step(delta: float, now: Dictionary, wind: float, gust: Vector3, ash: float, hot: bool) -> void:

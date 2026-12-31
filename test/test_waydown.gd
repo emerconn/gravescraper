@@ -34,6 +34,11 @@ func trip(a, p, tower: int, from: int, god := true, real := false, again := fals
 	check(said.wrong == 0 and said.stuck < 60 * 4, "never out of the world, and never stuck for long (%d, %.1f s), by %s" % [said.wrong, said.stuck / 60.0, str(said.kinds.keys())])
 	await frames(30)
 	check(a.over and a.collapse.how == "out" and said.kept == ([] if not real else [from]), "and the run is over, and there'll only be a stone for the run if the player rang the bell %s" % [said.kept])
+	for i in 60 * 5:
+		if c.wayout.quiet:
+			break
+		await frames(1)
+	check(c.wayout.quiet and not a.bleeds.visible, "in the morning no blood hangs where the tower was")
 	up_again(a, p)
 
 func down1(a, p) -> void:

@@ -37,17 +37,24 @@ uniform float day = 0.0;
 varying vec3 dir;
 """ + Kaboom.NOISE + """
 void vertex() { dir = VERTEX; }
+float heap(vec2 q) { // how much cloud is there
+	q += 0.5 * vec2(noise(q * 1.7 + 3.0), noise(q * 1.7 + 11.0));
+	return noise(q * vec2(0.8, 1.5)) * 0.5 + noise(q * vec2(2.1, 3.3) + 5.0) * 0.28 + noise(q * 6.8 + 17.0) * 0.14 + noise(q * 15.0 + 29.0) * 0.08;
+}
 void fragment() {
 	vec3 d = normalize(dir);
 	float up = max(d.y, 0.0), near = max(dot(d, sun), 0.0);
-	vec3 color = mix(vec3(1.0, 0.46, 0.2), vec3(0.16, 0.27, 0.5), pow(up, 0.55));
-	color += vec3(1.0, 0.55, 0.22) * (pow(near, 5.0) * 0.45 + pow(near, 40.0) * 0.8);
+	vec3 color = mix(vec3(1.0, 0.56, 0.3), vec3(0.72, 0.5, 0.5), smoothstep(0.0, 0.3, up));
+	color = mix(color, vec3(0.2, 0.33, 0.56), smoothstep(0.15, 0.85, up));
+	color += vec3(1.0, 0.55, 0.22) * (pow(near, 5.0) * 0.4 + pow(near, 40.0) * 0.7);
 	color = mix(color, vec3(5.0, 3.6, 1.9), smoothstep(0.9972, 0.9978, near));
-	vec2 q = floor(d.xz / (up + 0.22) * 9.0) / 9.0; // clouds, block by block
-	float c = noise(q * 1.3 + 4.0) * 0.6 + noise(q * 3.4) * 0.4;
-	color = mix(color, mix(vec3(0.5, 0.25, 0.27), vec3(1.6, 0.8, 0.42), pow(near, 3.0)), smoothstep(0.55, 0.7, c) * 0.75 * smoothstep(0.02, 0.2, up));
-	ALBEDO = color * day;
-	ALBEDO = to_light(ALBEDO);
+	vec2 q = d.xz / (up + 0.2) + TIME * vec2(0.006, 0.003); // soft clouds, as at night
+	float here = heap(q), sunny = heap(q + normalize(sun.xz) * 0.16); // less cloud on the side of the sun: the sun shines on that side
+	float cloud = smoothstep(0.38, 0.6, here) * smoothstep(0.03, 0.2, up), lit = clamp(0.45 + (here - sunny) * 3.2, 0.0, 1.0);
+	vec3 puff = mix(vec3(0.33, 0.25, 0.33), vec3(1.25, 0.74, 0.5), lit * (0.35 + 0.65 * near * near));
+	puff += vec3(1.0, 0.6, 0.3) * pow(near, 12.0) * (1.0 - cloud) * 0.8; // thin edges glow before the sun
+	color = mix(color, puff, cloud * 0.88);
+	ALBEDO = to_light(color * day);
 }
 """
 
@@ -537,7 +544,9 @@ func still_now() -> void:
 		shines.hide()
 	for m in run.ruins.shafts:
 		m.set_shader_parameter("much", 0.0)
-	arena.city.turn_to("snow") # dust, coming down
+	arena.city.turn_to("snow")
+	arena.city.rain.dusts(true) # what comes down is the dust of the tower
+	arena.bleeds.hide() # the blood on the outside went with the tower
 	arena.city.sky.hide()
 	sky.show()
 	for n in arena.get_children(): # the moon's time is over
