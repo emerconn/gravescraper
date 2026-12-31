@@ -66,7 +66,8 @@ The user wants 120 frames a second always, and as many as possible on screens wi
 - **Ribbons** behind blades, arrows and rockets are in [ribbons](ribbons.md).
 - **All bursts share `MOST` places,** and the blood of a crowd pushes out what's older. Anything that has to last while many die is fed bit by bit, like `blaze` in `dart.gd`.
 - **The boxes move along with the player** (`stay_near`), because the engine only draws a mesh whose box is in view.
-- **Smoke has a separate mesh** with `PUFF` blocks to a place, because a thread of smoke is many times one block.
+- **Smoke has a separate mesh** with `PUFF` clouds to a place, because a thread of smoke is many times one cloud. A cloud is a flat square that turns to the eyes, two or three times as wide as the size of the burst, and lit at the corners only. Of big clouds every third is left out, because soft clouds lie over each other anyway.
+- **`rough` smoke is still made of blocks**, in a third mesh: dust of broken stone, what an explosion, the derrick and the worm throw up, and blood that a burst body breathes out.
 - **Big blocks shrink right before the player's eyes,** or one block is all the player sees of an explosion.
 - **Blood and soot on surfaces** (`splat`) are flat, so `fit` makes big stains smaller until the stains stay on the surface underneath. Soot is the colour `SOOT`, which the shader (`MARKS`) crumbles into blocks: in plain black soot looked like boxes on the wall (the user).
 

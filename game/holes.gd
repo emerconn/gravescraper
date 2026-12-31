@@ -869,6 +869,7 @@ func falls(cell: Vector2i, way: Vector3) -> void:
 	for k in 3:
 		var dust = arena.burst(middle + Vector3.UP * (ground + 0.6 + k), Color("6a645a"), 16, 0.5)
 		dust.smoke = true
+		dust.rough = true
 		dust.life = 2.2
 		dust.slowest = 0.5
 		dust.fastest = 3.5
@@ -978,6 +979,7 @@ func chips(cell: Vector2i, at: Vector3, way: Vector3, out: int) -> void:
 		bits.smallest = 0.4
 	var dust: Arena.Bits.Burst = arena.burst(at - way * 0.2, Color("8a8278").lerp(color, 0.4), 3 if out else 2, 0.26)
 	dust.smoke = true
+	dust.rough = true
 	dust.life = 0.9
 	dust.direction = -way
 	dust.spread = 40

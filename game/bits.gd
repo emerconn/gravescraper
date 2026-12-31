@@ -3,13 +3,14 @@ extends MultiMeshInstance3D
 # once, so all bursts share one mesh, drawn in one go. A burst is written once, as one to three instances of 24 blocks, and the
 # shader works out where each block is from the block's age. Nothing has to be done for the blocks while the blocks fly.
 # What each block is made of shows without a setting: blood and slime are wet and stretch in the air, small blocks that glow are streaks,
-# what `burns` goes from white to black, and `smoke` is a second mesh that you can see through.
+# what `burns` goes from white to black, and `smoke` is a second mesh of soft clouds (the user, 2026-12-30). Only smoke that is `rough`, dust of broken stone, is still made of blocks.
 
 const EACH := 24 # blocks in one instance
 const Settings := preload("res://game/settings.gd")
 const MOST := 512 # instances
 const PUFF := 8 # and in one instance of smoke, because a thread of smoke is many times a single puff
 const PUFFS := 448 # instances of smoke
+const ROUGH := 160 # and of dust
 const BURNS := 32.0 # added to how many blocks an instance has
 const FLARES := 4
 # For everything here and in gush.gd: the time, which way is up, dice, and the light of the last shots and blasts.
@@ -56,6 +57,10 @@ varying vec3 cube;
 varying float thick;
 varying float coal;
 varying float parts;
+#ifdef SOFT
+uniform sampler2D swirls : repeat_enable, filter_linear_mipmap;
+uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
+#endif
 void vertex() {
 	mat4 m = MODEL_MATRIX; // what a burst is like: see throw()
 	float fast = length(m[0].xyz);
@@ -145,7 +150,16 @@ void vertex() {
 		if (size > 0.012 && length(at - CAMERA_POSITION_WORLD) < glass) { // smaller drops come from the pane
 			big = 0.0;
 		}
+#ifdef SOFT
+		// A cloud that turns to the eyes. A cloud is much wider than a block, but one of two big clouds is enough, because the big clouds lie over each other.
+		big *= mix(3.0, 1.8, smoothstep(0.08, 0.35, size)) * step(b.z * smoothstep(0.12, 0.3, size), 0.6);
+		cube = vec3(VERTEX.xy * 2.0, a.x);
+		VERTEX = seen + vec3(mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * VERTEX.xy * big, 0.0);
+		n = mat3(INV_VIEW_MATRIX) * vec3(0.0, 0.0, 1.0);
+		ROUGHNESS = 1.0; // light goes nearly all the way round
+#else
 		VERTEX = (VIEW_MATRIX * vec4(at + cube_at * big, 1.0)).xyz;
+#endif
 #ifdef SMOKE
 		shine += COLOR.rgb * flared(at, n, 1.0) * 0.75;
 #else
@@ -155,7 +169,19 @@ void vertex() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
 }
-#ifdef SMOKE
+#ifdef SOFT
+void fragment() { // like the steam over the grates (vents.gd): the cloud curls, gets wide and frays
+	vec2 at = cube.xy * 0.17 + vec2(cube.z * 7.3, cube.z * 3.1);
+	float big = texture(swirls, at + vec2(0.0, coal * 0.13)).r;
+	float fine = texture(swirls, at * 2.6 + (big - 0.5) * 0.3 - vec2(cube.z, coal * 0.21)).r;
+	float cloud = smoothstep(1.0, 0.1, length(cube.xy) + (big - 0.5) * 0.7) * smoothstep(0.22 + 0.32 * coal, 0.8, big * 0.55 + fine * 0.45);
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth, SCREEN_UV).r, 1.0);
+	ALBEDO = to_light(paint.rgb) * 1.8;
+	EMISSION = to_light(shine + paint.rgb * 0.035);
+	ROUGHNESS = 1.0;
+	ALPHA = clamp(paint.a * thick * cloud * 2.4, 0.0, 1.0) * smoothstep(0.0, 0.2, VERTEX.z - behind.z / behind.w); // no hard line on a wall
+}
+#elif defined(SMOKE)
 void fragment() {
 	// Each face is made of smaller blocks that aren't all there.
 	vec3 k = floor((cube + 0.5) * 3.999);
@@ -204,6 +230,7 @@ class Burst:
 	var gravity := -9.8
 	var shrinks := false # burns away, instead of only being gone
 	var burns := false # white, orange, red, black, whatever the burst's colour is. shine: how hot the burst is at first
+	var rough := false # smoke made of blocks: dust of broken stone, and what an explosion throws up
 	var smoke := false # the player sees through the smoke, the smoke grows, and what flares up nearby lights the smoke from inside. shine: how much thicker the smoke is than usual
 
 # One mesh full of blocks, or of something else that a shader moves (gush.gd).
@@ -246,16 +273,21 @@ var clock := 0.0
 var waiting: Array[Burst] = []
 var solid: Swarm
 var smoke: Swarm
+var dust: Swarm
 var swarms: Array[Swarm] = []
 var middle := Vector3.INF
 var flares: Array[Array] = [] # shots and blasts that still light up what's near: [where, colour, how bright, how far, for how long, since when]
 
 func _ready() -> void:
 	solid = Swarm.new(self, "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled;\n" + SHARED + LOOK, blocks(EACH), MOST)
-	var haze := MultiMeshInstance3D.new()
-	smoke = Swarm.new(haze, "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled, vertex_lighting, depth_draw_never;\n#define SMOKE\n" + SHARED + LOOK, blocks(PUFF), PUFFS)
-	add_child(haze)
-	swarms = [solid, smoke]
+	var hazes := [MultiMeshInstance3D.new(), MultiMeshInstance3D.new()]
+	var see_through := "shader_type spatial;\n#include \"res://game/light.gdshaderinc\"\nrender_mode skip_vertex_transform, shadows_disabled, vertex_lighting, depth_draw_never%s;\n#define SMOKE\n%s" + SHARED + LOOK
+	smoke = Swarm.new(hazes[0], see_through % [", diffuse_lambert_wrap, specular_disabled, cull_disabled", "#define SOFT\n"], blocks(PUFF, QuadMesh.new()), PUFFS)
+	smoke.look.set_shader_parameter("swirls", swirls())
+	dust = Swarm.new(hazes[1], see_through % ["", ""], blocks(PUFF), ROUGH)
+	for haze: Node in hazes:
+		add_child(haze)
+	swarms = [solid, smoke, dust]
 	stay_near(Vector3.ZERO)
 
 # To the shader of every swarm.
@@ -292,8 +324,20 @@ func glow() -> void:
 	tell("flares", where)
 	tell("flare_colors", how)
 
-static func blocks(each: int) -> ArrayMesh:
-	var box := BoxMesh.new().get_mesh_arrays()
+# Clouds in grey that go on without a seam, for smoke and steam.
+static var clouds: ImageTexture
+static func swirls() -> ImageTexture:
+	if not clouds:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.03
+		noise.fractal_octaves = 4
+		var picture := noise.get_seamless_image(128, 128)
+		picture.generate_mipmaps()
+		clouds = ImageTexture.create_from_image(picture)
+	return clouds
+
+static func blocks(each: int, one: PrimitiveMesh = BoxMesh.new()) -> ArrayMesh:
+	var box := one.get_mesh_arrays()
 	var all := []
 	all.resize(Mesh.ARRAY_MAX)
 	var points := PackedVector3Array()
@@ -339,7 +383,7 @@ func throw(b: Burst) -> void:
 	var way := b.direction.normalized() * maxf(b.fastest, 0.001)
 	var paint := b.color # the colour as on the screen: the shader turns the colour into light
 	paint.a = b.shine
-	var to := smoke if b.smoke else solid
+	var to := solid if not b.smoke else dust if b.rough else smoke
 	var custom := Color(deg_to_rad(b.spread), b.slowest / maxf(b.fastest, 0.001), maxf(b.smallest, 0.01) * (-1.0 if b.shrinks else 1.0), b.damping)
 	var each := PUFF if b.smoke else EACH
 	while left > 0:

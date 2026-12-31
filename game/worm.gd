@@ -580,6 +580,7 @@ func eats() -> void:
 		arena.only_here(func() -> void:
 			var dust: Arena.Bits.Burst = arena.burst(here.origin * FLAT + Vector3.UP * (ground() + 0.2), Color("5c554b"), 9, 0.3)
 			dust.smoke = true
+			dust.rough = true
 			dust.life = 1.6
 			dust.slowest = 0.8
 			dust.fastest = 4.0

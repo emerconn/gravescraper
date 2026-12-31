@@ -77,8 +77,8 @@ A gun is a line in `guns.gd` (numbers) and an entry in `armory.gd` (boxes, hands
 - **The fire goes by frames** (`_process`), because the flash comes on with the next step and lasts only two or three frames.
 - **Shots leave thin streaks** (`tracer` in `arena.gd`), because wide streaks hid the fire.
 - **Smoke of a shot** (`smokes`): out of the barrel and out of the gun's sides, no two shots alike, fast at first and soon stopped by the air, so the smoke fills the whole way instead of hanging in one place. `bits.flare` lights whatever blood and smoke is near, also from inside.
-- **Smoke of a hot barrel** (`warm`, `smoulder`): a thread of single small blocks, thicker the longer the player has shot, that curls as one because blocks that left at nearly the same time curl the same way.
-- **Smoke crumbles into smaller blocks** instead of fading, and is thin close to where the player aims (`seen` in `bits.gd`), or the smoke hides the enemies that come at the player.
+- **Smoke of a hot barrel** (`warm`, `smoulder`): a thread of small clouds, thicker the longer the player has shot, that curls as one because clouds that left at nearly the same time curl the same way.
+- **Smoke is soft** (the user, 2026-12-30: "yes make the gun smoke soft", after steam made of see-through blocks looked like glass): each puff is a cloud that curls, gets wide and frays, and is thin close to where the player aims (`seen` in `bits.gd`), or the smoke hides the enemies that come at the player.
 - **Everything else that shoots has a fire too** (`at_end`): the iron coffin, drones, the Apache, friends. A blade leaves a ribbon instead ([ribbons](ribbons.md)).
 
 ## Wear, blood and shells

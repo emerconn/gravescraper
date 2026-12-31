@@ -152,6 +152,7 @@ func show_blast(at: Vector3, reach: float, sound: String) -> void:
 	fire.gravity = 2.5
 	var smoke := arena.burst(at + Vector3.UP * 0.15 * reach, Color("241f1c"), 14 if reach < 3 else 40, 0.55 * big)
 	smoke.smoke = true
+	smoke.rough = true
 	smoke.shine = 0.1 if reach < 3 else 0.3
 	smoke.life = 1.1 if reach < 3 else 2.4
 	smoke.direction = Vector3.UP

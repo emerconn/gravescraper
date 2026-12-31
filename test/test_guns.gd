@@ -927,6 +927,14 @@ func guns() -> void:
 		check(hot > 0.3 and wisps > 4 if of[0] != "tesla" else hot == 0 and wisps == 0, "%s: %s when you let go (%.2f, %d)" % [of[0], "the barrel smokes" if hot else "nothing burns in the gun, so there's no smoke", hot, wisps])
 		await frames(60 * 4)
 		check(p.fire.warm == 0, "%s: and then the barrel is cold" % of[0])
+	# Smoke is soft, and dust of broken stone is still made of blocks
+	for stone: bool in [false, true]:
+		var were := [a.bits.smoke.next, a.bits.dust.next]
+		var cloud = a.burst(p.position + Vector3(0, 1, -3), Color("8a8278"), 3, 0.2)
+		cloud.smoke = true
+		cloud.rough = stone
+		await frames(2)
+		check((a.bits.dust.next != were[1]) == stone and (a.bits.smoke.next != were[0]) != stone, "%s" % ["dust of stone is made of blocks" if stone else "smoke is made of soft clouds"])
 	# The gun shows what the gun has been through
 	p.guns.assign([a.Guns.make("smg"), a.Guns.make("revolver")])
 	p.loadout.equip(0)

@@ -408,6 +408,7 @@ func blows(from: Vector3, much: float) -> void:
 	var way: Vector3 = piece.mesh.global_basis * out + Vector3.UP * 0.25
 	var mist = e.arena.burst(from, Color("8a0c12"), 3, 0.16)
 	mist.smoke = true
+	mist.rough = true
 	mist.direction = way
 	mist.spread = 17
 	mist.slowest = 0.8 + 1.2 * much

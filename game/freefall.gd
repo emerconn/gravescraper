@@ -938,6 +938,7 @@ func smashes_in() -> void:
 	for i in 3:
 		var smoke: Variant = arena.burst(spot + Vector3(randfn(0, 1.5), 0.8 + i, randfn(0, 1.5)), Color("9a9080"), 40, 0.15)
 		smoke.smoke = true
+		smoke.rough = true
 		smoke.slowest = 0.5
 		smoke.fastest = 4.0
 		smoke.life = 2.4

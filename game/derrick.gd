@@ -643,6 +643,7 @@ func fountain() -> void:
 	if step % 6 == 0 and much > 0.02:
 		var smoke = arena.burst(head + Vector3.UP * (6 + 18 * much), Color("1a1412"), 8, 2.6)
 		smoke.smoke = true
+		smoke.rough = true
 		smoke.direction = Vector3.UP + Vector3(0.3, 0, 0.1)
 		smoke.spread = 24
 		smoke.slowest = 5
@@ -771,6 +772,7 @@ func down_there(at: Vector3) -> void:
 	for k in 4:
 		var smoke = arena.burst(at + Vector3(randfn(0, 7), 4, randfn(0, 7)), Color("2a2420"), 16, 8.0)
 		smoke.smoke = true
+		smoke.rough = true
 		smoke.direction = Vector3.UP
 		smoke.spread = 55
 		smoke.slowest = 5

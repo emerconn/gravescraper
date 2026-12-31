@@ -1711,7 +1711,7 @@ func pack_bits() -> PackedByteArray:
 		out.encode_s8(i + 20, clampi(roundi(b.gravity * 9), -127, 127))
 		out[i + 21] = fine(b.life, 6)
 		out[i + 22] = fine(b.smallest, 1)
-		out[i + 23] = int(b.shrinks) | int(b.smoke) << 1 | int(b.burns) << 2
+		out[i + 23] = int(b.shrinks) | int(b.smoke) << 1 | int(b.burns) << 2 | int(b.rough) << 3
 	return out
 
 func show_bits(from: PackedByteArray, ground: Vector3) -> void:
@@ -1745,6 +1745,7 @@ func show_bits(from: PackedByteArray, ground: Vector3) -> void:
 			b.shrinks = from[i + 23] & 1
 			b.smoke = from[i + 23] & 2
 			b.burns = from[i + 23] & 4
+			b.rough = from[i + 23] & 8
 		seen += 1
 		i += long
 

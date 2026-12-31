@@ -149,17 +149,8 @@ static func heat() -> ShaderMaterial:
 
 static func look(steams: bool) -> ShaderMaterial:
 	if steams not in looks:
-		looks[steams] = Arena.shaded(VAPOUR, {swirls = swirls()}) if steams else Arena.shaded(BLOCK)
+		looks[steams] = Arena.shaded(VAPOUR, {swirls = Arena.Bits.swirls()}) if steams else Arena.shaded(BLOCK)
 	return looks[steams]
-
-# Clouds in grey that go on without a seam.
-static func swirls() -> ImageTexture:
-	var clouds := FastNoiseLite.new()
-	clouds.frequency = 0.03
-	clouds.fractal_octaves = 4
-	var picture := clouds.get_seamless_image(128, 128)
-	picture.generate_mipmaps()
-	return ImageTexture.create_from_image(picture)
 
 # A jet that shoots up. All jets of one kind share one material, because a new material costs the main thread 4 ms.
 static func jet(kind: String) -> GPUParticles3D:

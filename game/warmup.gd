@@ -247,9 +247,10 @@ func _ready() -> void:
 		held.append(Arena.mesh_box(Vector3.ONE, Guns.Lens.look("acog" if scoped else "dot", true)))
 	all.add_child(Player.Near.sample(held))
 	var here := arena.player.camera.global_position - arena.player.camera.global_basis.z * 2
-	for smokes: bool in [false, true]: # the bits fly for longer than the warm-up takes
+	for k in 3: # blocks, soft smoke and dust. The bits fly for longer than the warm-up takes
 		var b := arena.burst(here, Color("6a0808"), 1, 0.001)
-		b.smoke = smokes
+		b.smoke = k > 0
+		b.rough = k > 1
 		b.life = 6.0
 	arena.gush.throw("jet", here, Vector3.UP * 0.01, 0.0005, 0.1, 6.0)
 	arena.brass.out("pistol", here, Vector3.RIGHT, Vector3.ZERO, false)
