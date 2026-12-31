@@ -875,8 +875,7 @@ func end(t: Dictionary) -> void:
 		var d: Dictionary = arena.shell.doors[t.key]
 		d.held = 0.0
 		if d.shut and not d.broken:
-			for leaf: Node3D in d.leaves:
-				leaf.rotation.y = 0.0
+			arena.shell.poses(d)
 	if t.what == "hold":
 		cut(t)
 	if t.what == "dark":
@@ -1056,15 +1055,15 @@ func do_door(t: Dictionary, delta: float) -> bool:
 			one.twitch = maxf(one.twitch, 0.25 + 0.75 * maxf(d.strain / s.HOLDS, shoved))
 		if d.shut and absf(d.angle) < 0.02: # the door bulges, and strains under the hands
 			for i in 2:
-				d.leaves[i].rotation.y = pulls * (i * 2 - 1) * signf(sin(clock * 1.15))
+				d.leaves[i].transform = s.leaf_at(i, pulls * signf(sin(clock * 1.15)), 0.0, 0.3)
 		var grown: float = clampf((t.t - WARNS.door) / 0.6, 0, 1)
 		t.roots.multimesh.visible_instance_count = int(t.roots.multimesh.instance_count * grown)
 	else:
 		if is_instance_valid(t.get("roots")):
 			t.roots.queue_free()
 			t.roots = null
-			for i in 2:
-				d.leaves[i].rotation.y = d.angle * (i * 2 - 1)
+			if d.hangs < 0:
+				s.poses(d)
 		for one: StoneHand in hands:
 			one.out = move_toward(one.out, 0, delta * 2.0)
 		return hands.all(func(one: StoneHand) -> bool: return one.out <= 0)

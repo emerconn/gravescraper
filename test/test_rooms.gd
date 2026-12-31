@@ -14,6 +14,7 @@ func _initialize() -> void:
 		["inside"]:
 			await indoors()
 			await through_doors()
+			await hinges_and_cloth()
 			await gets_up()
 		["floors"]:
 			await floors()
@@ -22,6 +23,75 @@ func _initialize() -> void:
 			await vaults()
 		_: check(false, "pass inside, floors or vaults after --")
 	await finish()
+
+# Doors that hang crooked, and strips of cloth in a doorway with a lantern behind (issue 86, picked by the user).
+func hinges_and_cloth() -> void:
+	var a: Node3D = await new_game(true)
+	var p = a.player
+	var hangs := 0
+	var burst := 0
+	for tower: int in [861501, 1, 967332]:
+		a.tower_seed = tower
+		a.go_to_floor(4 if tower == 967332 else 2)
+		a.timer = INF
+		clear(a)
+		check(await until_dressed(a), "tower %d is dressed" % tower)
+		p.position = a.by_stairs(0, 0) + Vector3.UP * (a.level.global_position.y + 0.1)
+		var s = a.shell
+		for at: Vector2i in s.doors:
+			var d: Dictionary = s.doors[at]
+			var whole: Transform3D = d.leaves[0].transform
+			s.batter(at, s.HOLDS * 0.5, d.along)
+			await frames(20)
+			var free: Transform3D = d.leaves[d.sag - 1].transform
+			if d.sag == 0 or d.broken or free.basis.y.angle_to(Vector3.UP) < 0.05 or (free * Vector3(0.95, 0, 0)).y < -0.03:
+				check(false, "a blow leaves the door crooked, and the corner over the floor (%s, %s)" % [d.sag, free])
+			s.batter(at, s.HOLDS, d.along)
+			burst += int(d.broken)
+			await frames(3)
+			var stays: int = s.left_hanging(at)
+			if d.hangs != stays or d.leaves.map(func(l: Node3D) -> bool: return l.visible) != [stays == 0, stays == 1] or whole == free:
+				check(false, "the leaf that stays is the same on every machine (%d, %d)" % [d.hangs, stays])
+			hangs += int(stays >= 0)
+		await frames(60 * 14)
+		var low := 9.0
+		for d: Dictionary in s.doors.values().filter(func(o: Dictionary) -> bool: return o.hangs >= 0):
+			var leaf: MeshInstance3D = d.leaves[d.hangs]
+			for v: Vector3 in leaf.mesh.get_faces():
+				low = minf(low, (leaf.transform * v).y)
+			check(d.rests and leaf.transform.basis.y.angle_to(Vector3.UP) > 0.1, "a leaf on one hinge comes to rest, crooked (%.2f)" % leaf.transform.basis.y.angle_to(Vector3.UP))
+		check(low > 0.3, "and hangs free over the floor (%.2f m)" % low)
+		# The cloth
+		check(s.veils.size() > 0, "a floor of rooms has cloth in some doorways (%d)" % s.veils.size())
+		for at: Vector2i in s.veils:
+			var out: Vector3 = s.veils[at].out
+			var middle: Vector3 = a.cell_center(at.x, at.y) + Vector3.UP * (a.level.global_position.y + 1.5)
+			var here := middle - out * 1.8
+			var there := middle + out * 1.8
+			var many := func() -> int: return a.clings.hung().reduce(func(sum: int, m: Node) -> int: return sum + m.get_meta("on").get(at, []).size(), 0)
+			check(many.call() > 60 and s.hides(here, there) and not s.hides(here, here + out.cross(Vector3.UP)) and a.ray(here, there, a.WORLD).is_empty() and a.map[at] == "D", "%s: cloth hangs in the doorway, no enemy sees through, and everybody walks and shoots through (%d)" % [at, many.call()])
+			a.pierce(here, there)
+			check(many.call() > 60 and a.flutter.blasts.size() > 0, "a shot only moves the cloth")
+			a.explode(middle + out, 3.0)
+			await frames(3)
+			check(many.call() == 0 and not s.hides(here, there) and at in s.broken()[2], "an explosion takes the cloth down, and the floor remembers that")
+	check(burst > 15 and hangs > burst / 4 and hangs < burst * 3 / 4, "some doors keep a leaf on one hinge, and some go whole (%d of %d)" % [hangs, burst])
+	# An explosion in the rain
+	var rain = a.city.rain
+	rain.visible = true
+	rain.blast(Vector3.ZERO, 3.0)
+	check(rain.blasts.size() == 1, "an explosion pushes the rain")
+	for i in 120:
+		await process_frame
+	check(rain.blasts.is_empty() and rain.calm, "and then the rain falls as before")
+	a.free()
+
+func until_dressed(a: Node3D) -> bool:
+	for i in 600:
+		await physics_frame
+		if a.level.has_meta("dressed") and a.holes.is_ready() and not a.clings.hung().is_empty():
+			return true
+	return false
 
 # Off the floor again, however the zombie came to lie there.
 func gets_up() -> void:
