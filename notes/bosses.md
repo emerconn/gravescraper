@@ -48,6 +48,8 @@ Every fifth floor (`BOSS_EVERY`) has a boss with three phases: the ram, the hurl
 - **A boss gets the player anywhere**: an enemy that hasn't seen the player for `LOST` seconds (`enemy.gd`) goes under and comes up near the player, the ram and the hurler too. `gets_you` in `test/test_bosses.gd` checks that.
 - **Dying takes a boss a while** (`ending` in `brute.gd`, `wheel.gd`): the boss is in the group `bowing`, everybody has been told and paid already, and the next floor waits until the boss is done.
 
+- **A boss looks at the player when the boss comes up** (`grips` in `_ready`: from when to when the hands are in the floor, and the boss doesn't turn).
+
 ## With friends
 
 - **What a boss does to everybody** goes through `does(what, at, way, much)` (`enemy.gd`), which runs `deed` on each machine, with `quiet` on: what the player sees of the deed, what the deed does to `arena.player`, and to the zombies that are `mine`.

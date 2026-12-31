@@ -51,6 +51,7 @@ func _ready() -> void:
 	wind_up = 0.62
 	charge = 2.0
 	rising = ENTERS.over
+	grips = Vector2(ENTERS.over - ENTERS.hands[0] + 0.05, ENTERS.over - ENTERS.out + 0.15)
 	own = 15
 	pieces.resize(own)
 	loose.resize(own)

@@ -272,6 +272,7 @@ var strafe: float = [-1.0, 1.0].pick_random()
 var sees := false
 var screamed := false
 var rising := RISE
+var grips := Vector2(RISE * 0.98, RISE * 0.14) # while `rising` is between the two numbers an arm goes through the earth, and the body doesn't turn
 var unseen := 0.0
 var nearest_way := 999 # how many cells the zombie still had to go at best since the zombie last saw the player
 var passes := -1.0 # seconds that nothing solid holds the zombie's parts, and after that until all the parts are out of the wall or floor
@@ -825,9 +826,6 @@ func climb(delta: float) -> void:
 		arena.debt.scale_wall(self, delta)
 		return
 	var before := 1 - rising / RISE
-	if before < 0.02 and not vaults: # turns where nobody sees the body, or the arms would be dragged in a circle through the earth
-		var way := facing() - position
-		rotation.y = atan2(-way.x, -way.z)
 	rising -= delta * haste
 	if peeks > 0 and before >= 0.46: # the zombie's hands are on the edge, and the face just over the edge
 		peeks -= delta
@@ -868,7 +866,12 @@ func climb(delta: float) -> void:
 	pelvis.position = pelvis.position.lerp(Vector3(0, 0.69, 0), 0.3)
 	var heave := sin(t * 40) * 0.12
 	turn(HIPS, -0.1, 0, heave * 0.5)
-	turn(0, lerpf(-0.55 if t > 0.4 and t < 0.85 else -0.15, 0.1, stares), heave, heave)
+	var strains := 0.0
+	if t < 0.38 and not vaults: # the shoulder of the hand that reaches out goes up until the elbow is out of the earth, or the hand could hardly move
+		var up := look % 2 if t < 0.26 else 1 - look % 2
+		var arm := pieces[3 + up * 2]
+		strains = 0.5 * (up * 2 - 1) * clampf((top - (in_body(arm.home) * arm.node.position).y - 0.16) * 8, 0, 1)
+	turn(0, lerpf(-0.55 if t > 0.4 and t < 0.85 else -0.15, 0.1, stares), heave, heave + strains)
 	turn(1, lerpf(0.6 if t > 0.36 else -0.5, 0.0, stares), sin(t * 23) * 0.35 * (1 - stares), tilt)
 	for k in 2:
 		var side := 1.0 if k else -1.0
@@ -881,9 +884,10 @@ func climb(delta: float) -> void:
 				reach(i, Vector3(side * 0.18, top + 0.45 if t > out else top - 0.3, -0.12) + shakes * 0.06, Vector3(side, 0, 0.6), 0.6)
 			else: # the arm goes up through one place in the earth, and only what is over the earth shakes
 				var shoulder: Vector3 = in_body(pieces[i].home) * pieces[i].node.position
-				var way := Vector3(side * 0.34, maxf(top, shoulder.y + 0.2), -0.04) - shoulder
+				var way := Vector3(pieces[i].at.x * 0.55, maxf(top, shoulder.y + 0.12), -0.04) - shoulder
 				var elbow := shoulder + way.normalized() * ARM
-				reach(i, elbow + (way.normalized() + shakes * 0.9 * clampf((ARM - way.length()) * 10, 0, 1)).normalized() * HAND, way, 0.9, 0.0002)
+				var bent := shakes * 0.35 + Vector3.FORWARD * 0.8 # always a little forward, or the elbow would twist the whole arm
+				reach(i, elbow + (way.normalized() + bent / size * clampf((ARM - 0.04 - way.length()) * 14, 0, 1)).normalized() * HAND, way + Vector3.BACK * 0.05, 1.0, 0.0002)
 		elif t < 0.86:
 			reach(i, Vector3(side * 0.46, top + 0.08, -0.34), Vector3(side, 0.8, 0.6), 0.45)
 		else:
@@ -922,7 +926,9 @@ func _physics_process(delta: float) -> void:
 	var to := target - position
 	var flat := Vector3(to.x, 0, to.z)
 	var dist: float = flat.length() - arena.player.girth
-	if dist > 0.1 and (rising <= 0 or vaults):
+	if dist > 0.1 and rising > grips.x and not vaults:
+		turns_below()
+	elif dist > 0.1 and (rising < grips.y or vaults):
 		face(facing() - position, delta)
 	groan -= delta
 	if groan <= 0 and arena.debt.phase != "hush":
@@ -1151,6 +1157,13 @@ func goes_under(at: Vector3) -> void:
 	velocity = Vector3.ZERO
 	ground = at.y
 	position = at + Vector3.DOWN * DEPTH * size
+	route = [] # that was the way from the old place
+	turns_below()
+
+# At once, because nobody sees the body yet. Later the arms would be dragged in a circle through the earth.
+func turns_below() -> void:
+	var way := facing() - position
+	rotation.y = atan2(-way.x, -way.z)
 
 func face(way: Vector3, delta: float) -> void:
 	var light: bool = arena.city.kaboom.stares()

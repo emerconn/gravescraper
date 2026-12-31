@@ -45,6 +45,7 @@ func _ready() -> void:
 	hunch = 0.55
 	tilt = 0.12
 	rising = ENTERS.over
+	grips = Vector2(ENTERS.over - ENTERS.bursts, ENTERS.over - ENTERS.out)
 	charge = 1.2
 	own = 12
 	pieces.resize(own)

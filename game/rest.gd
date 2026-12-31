@@ -1566,7 +1566,7 @@ func bring_up(what: int) -> void:
 		for k in 5:
 			box.add_child(Arena.mesh_box(Vector3(0.035, 0.09, 0.035), Arena.glow(Color("ffb648"), 0.7), Vector3(-0.12 + k * 0.06, 0.14, 0)))
 	earth.add_child(box)
-	gift = {what = what, limb = limb, box = box, t = 0.0, taken = -1.0, tip = hole + Vector3.UP * 0.1}
+	gift = {what = what, limb = limb, box = box, t = 0.0, taken = -1.0, way = Vector3.UP}
 
 # A dead arm, straight up out of the earth, with something in the hand.
 func hold_out(delta: float) -> void:
@@ -1591,9 +1591,8 @@ func hold_out(delta: float) -> void:
 	var root := hole + Vector3.UP * 0.03
 	var sways := Vector3(sin(clock * 1.1) * 0.05, 0, cos(clock * 0.9) * 0.05)
 	var gropes_about := Vector3(sin(clock * 9), 0, cos(clock * 8)) * 0.3 * float(gift.taken > 0) # the hand is empty. The hand feels for the gift
-	var tip := root + (Vector3.UP + sways + gropes_about).normalized() * maxf(l.long() - deep, 0.05) * 0.97
-	gift.tip = (gift.tip as Vector3).lerp(tip, 1 - exp(-delta * 9))
-	l.pose(root, gift.tip, Vector3.RIGHT, deep)
+	gift.way = (gift.way as Vector3).lerp((Vector3.UP + sways + gropes_about).normalized(), 1 - exp(-delta * 9)) # only the way is late: with a hand that was late too the elbow folded halfway up
+	l.pose(root, root + gift.way * maxf(l.long() - deep, 0.05) * 0.97, Vector3.RIGHT, deep)
 	gift.box.visible = gift.taken < 0 and up > 0.02
 	gift.box.global_position = l.bones[1].mesh.global_transform * Vector3(0, -0.27, 0) # on the hand
 	gift.box.rotation.y = sin(clock * 0.7) * 0.3

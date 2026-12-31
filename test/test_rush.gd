@@ -1252,17 +1252,38 @@ func rooted() -> void:
 		friend.step(1 / 60.0)
 		return {friend = [[friend.hands[0], friend.limbs.arms[0][1], friend.limbs.arms[0][0]], friend.global_position.y + friend.eyes().origin.y - 0.12]})
 	friend.free()
-	clear(a) # and an enemy who climbs out (enemy.gd)
-	for look in 4:
-		var e: Node3D = a.make_enemy("walker")
-		e.look = look
+	for kind: String in ["walker", "runner", "spitter", "host", "summoner", "brute"]: # and the hands of an enemy who climbs out (enemy.gd). The bloated comes with the head first
+		clear(a)
+		a.player.position = ground + Vector3(0, 0, 6)
+		for look in 2:
+			var e: Node3D = a.make_enemy(kind)
+			e.look = look
+			a.game.add_child(e)
+			e.goes_under(ground + Vector3.RIGHT * look * 4)
+			e.attack = 999.0
+		await watches("each hand of a " + kind, 60, func() -> Dictionary:
+			var all := {}
+			for e in get_nodes_in_group("enemies"):
+				var t: float = 1 - e.rising / e.RISE
+				var k: int = e.look % 2 if t < 0.26 else 1 - e.look % 2 # one hand, and then the other hand
+				if t < 0.26 or t > 0.27 and t < 0.34 and kind != "brute": # by then the shoulder of a brute is out of the earth
+					all[[e, k]] = [[e.pieces[e.lower_of(3 + k * 2)].mesh, e.pieces[3 + k * 2].mesh], ground.y]
+			return all, 0.1)
+	# No enemy stands there with the back to the player: three bosses did for five seconds. The player walks half around the grave meanwhile
+	for kind: String in ["walker", "brute", "boss", "hurler", "tailor"]:
+		clear(a)
+		a.player.position = ground + Vector3(0, 0, 9)
+		var e: Node3D = a.make_enemy(kind)
+		e.position = ground
 		a.game.add_child(e)
-		e.goes_under(ground + Vector3.RIGHT * look * 2)
+		e.ground = ground.y
 		e.attack = 999.0
-	await watches("the first hand of an enemy", 60, func() -> Dictionary:
-		var all := {}
-		for e in get_nodes_in_group("enemies"):
-			if 1 - e.rising / e.RISE < 0.26:
-				all[e] = [[e.pieces[e.lower_of(3 + (e.look % 2) * 2)].mesh, e.pieces[3 + (e.look % 2) * 2].mesh], ground.y]
-		return all, 0.05)
+		var past := func() -> float: return rad_to_deg(absf(angle_difference(e.rotation.y, atan2(e.position.x - a.player.position.x, e.position.z - a.player.position.z))))
+		var secs: float = e.rising
+		await frames(6)
+		check(past.call() < 5, "%s: looks at the player before the first hand is out (%d degrees past the player)" % [kind, past.call()])
+		while e.rising > 0:
+			await physics_frame
+			a.player.position = ground + Vector3(0, 0, 9).rotated(Vector3.UP, (1 - e.rising / secs) * PI / 2)
+		check(past.call() < 75, "%s: and turns on the way up, while the player walks a quarter of a circle (%d degrees past)" % [kind, past.call()])
 	a.free()

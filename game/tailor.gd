@@ -50,6 +50,7 @@ func _ready() -> void:
 	wind_up = 0.6
 	damage = 26
 	rising = ENTERS.over
+	grips = Vector2.ONE * (ENTERS.over - ENTERS.rises) # no arm goes through the floor, so the tailor turns on the way up
 	hunch = 0.3
 	charge = 1.4
 	hull.shape.radius = 0.5

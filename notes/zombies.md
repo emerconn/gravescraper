@@ -32,7 +32,9 @@ Other notes: [wounds](wounds.md) (losing parts, blades, blood, organs), [thrown]
 - **Pieces**: a body has 11 jointed pieces (listed at the top of `enemy.gd`; `ON` says what hangs from what), the ram 12 and the hurler 15. `own` is how many pieces an enemy was made with, and only halves come after the first `own` pieces.
 - **Second pair of arms** (`move_spare` in `hurler.gd`): the line to friends carries 11 poses, so the hurler works out the second pair of arms from the rest.
 - **Posing joints**: joints are posed every frame. `turn` and `bring` move a joint, `reach` puts a hand or foot on a spot by bending the elbow or knee. The movements are `walk`, `crawl`, `climb` (out of the grave) and `hit_out` (a blow, which lands at `WIND_UP`).
-- **Nobody turns while buried** (`climb`): the enemy turns to the player before the first hand is out, and then holds still until both feet are on the floor, or the arm is dragged half a metre through the earth.
+- **Nobody turns while an arm goes through the earth** (`grips`): the enemy turns to the player at once below the floor (`turns_below`), holds still until the hands let go of the edge, and then turns on. With a body that turned all the time the arm was dragged half a metre through the earth.
+- **An enemy with a separate `climb` needs separate `grips`** (`ram.gd`, `hurler.gd`, `tailor.gd`): when only the `climb` of `enemy.gd` turned, three bosses came up, roared and bowed with the back to the player (2026-12-31). The suite `buried` asks each boss.
+- **One shoulder goes up for the hand that reaches out** (`strains` in `climb`): with level shoulders the elbow stayed under the earth and only a stump trembled. The elbow bends forward and hardly sideways, or the thick arm of a brute twists in the hole.
 - **Posing the upper body** (casting, dying, burning) comes after `walk`, or the walk turns the joints back.
 
 ## Walking
