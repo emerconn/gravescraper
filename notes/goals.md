@@ -59,4 +59,6 @@ Three generators in the dark, a rig to blow up, a drill to hold, three marked zo
 
 ## Sound
 
+The wheel squeals higher with each valve. `pipe_warn` gives 0.9 s to get clear before the oil. Check the three wheels, pressure, nine seconds of warning and the fall with `--fight=blowout`.
+
 - When a friend joins in the middle of a floor, lamps that are on already stay quiet. Every running generator needs a motor, also after the goal has ended. The join can come before the sounds are made, and the 30 ms limit for one sound spreads starts at the same moment over several frames. Check with `--fight=join_loading,join_power,power_tide`.

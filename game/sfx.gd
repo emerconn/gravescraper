@@ -20,6 +20,9 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	wheel_cry = 7.0, valve_stop = 11.0, oil_spit = 9.0, pipe_warn = 9.0, pipe_anger = 18.0,
+	rig_warn = 23.0, well_burst = 27.0, drill_loose = 24.0, leg_shear = 18.0, beam_fold = 21.0,
+	mast_down = 27.0, rig_road = 15.0,
 	gun_hangman = 14.0, line_out = 9.0, barb_in = 8.0, hemp_bites = 9.0, hemp_holds = 8.0,
 	hemp_parts = 7.0, hemp_torn = 10.0, knot_turn = 7.0, rope_palm = 6.0, knot_closes = 8.0,
 	noose_gasp = 9.0, two_bodies = 12.0, fuse_spits = 10.0, charred_fibre = 10.0,
@@ -228,6 +231,9 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	wheel_cry = -2.0, valve_stop = 6.0, oil_spit = 1.0, pipe_warn = 1.0, pipe_anger = 1.0,
+	rig_warn = 4.0, well_burst = 8.0, drill_loose = 6.0, leg_shear = 5.0, beam_fold = 7.0,
+	mast_down = 2.0, rig_road = 6.0,
 	gun_hangman = 8.0, line_out = 1.0, barb_in = 3.0, hemp_bites = 2.0, hemp_holds = 2.0,
 	hemp_parts = 0.0, hemp_torn = 4.0, knot_turn = 0.0, rope_palm = 1.0, knot_closes = 3.0,
 	noose_gasp = 4.0, two_bodies = 7.0, fuse_spits = -4.0, charred_fibre = 3.0,
@@ -550,6 +556,9 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	wheel_cry = 2, valve_stop = 2, oil_spit = 3, pipe_warn = 3, pipe_anger = 2,
+	rig_warn = 1, well_burst = 1, drill_loose = 1, leg_shear = 3, beam_fold = 1,
+	mast_down = 1, rig_road = 1,
 	gun_hangman = 2, line_out = 2, barb_in = 2, hemp_bites = 2, hemp_holds = 2,
 	hemp_parts = 2, hemp_torn = 2, knot_turn = 2, rope_palm = 2, knot_closes = 2,
 	noose_gasp = 2, two_bodies = 2, fuse_spits = 4, charred_fibre = 2,
@@ -1201,6 +1210,7 @@ static func recipes() -> Dictionary:
 	Foley.swings_back(r)
 	Foley.failing_floor(r)
 	Foley.hangman(r)
+	Foley.oil_rig(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

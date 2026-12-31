@@ -1871,6 +1871,33 @@ func encounter(a, which: String) -> bool:
 				rope.snaps()
 				await frames(100)
 				assert("hemp_torn" in a.heard)
+		"blowout":
+			a.Floors.picked.clear()
+			a.tower_seed = 5
+			a.go_to_floor(3)
+			a.timer = INF
+			a.alive = 100
+			p.god = true
+			await frames(65)
+			var g = a.goal
+			var d = a.rig.derrick
+			for i in 3:
+				var front: Vector3 = g.valves.fronts[i]
+				stand_at(a, p, g.to_global(g.spots[i]) + front * 1.2 + Vector3.UP * 0.05)
+				p.rotation.y = atan2(front.x, front.z)
+				for k in g.Valves.NOTCHES:
+					g.pull(i)
+					await frames(roundi(180.0 / g.Valves.NOTCHES))
+				await frames(26)
+				assert(g.valves.shut() == i + 1)
+			await frames(60 * 9)
+			assert("pipe_warn" in a.heard and "oil_spit" in a.heard and "rig_warn" in a.heard)
+			assert("drill_loose" in a.heard and "wheel_cry" in a.heard and "valve_stop" in a.heard)
+			await frames(60 * 3)
+			assert(get_first_node_in_group("playing_mast_down"))
+			await frames(60 * 16)
+			assert(d.gone and "beam_fold" in a.heard and "leg_shear" in a.heard)
+			assert("rig_road" in a.heard and not get_first_node_in_group("playing_mast_down"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

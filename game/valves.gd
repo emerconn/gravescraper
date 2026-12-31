@@ -219,7 +219,7 @@ func step(delta: float) -> void:
 		if goal.shares[i] > goal.heard[i] + 0.05: # a player turned the wheel, here or on a friend's machine
 			var here: Vector3 = goal.to_global(goal.spots[i]) + Vector3.UP * WHEEL.y
 			goal.heard[i] = goal.shares[i]
-			arena.play("yield_iron", here, lerpf(0.8, 1.25, goal.shares[i]), -3)
+			arena.play("wheel_cry", here, 0.63 + many * 0.21 + goal.shares[i] * 0.27, many * 2 - 2)
 			arena.only_here(leaks.bind(here, 0.4))
 	var angry := many * 0.27 + 0.19 * minf(flees * 3, 1)
 	if rig.derrick:
@@ -230,12 +230,12 @@ func step(delta: float) -> void:
 		groans -= delta
 		if groans <= 0:
 			groans = randf_range(5, 9) / many
-			arena.play("groan_steel", goal.to_global(rig.derrick.c + Vector3.UP * 8) if rig.derrick else null, randf_range(0.6, 0.9), -4 + many)
+			arena.play("pipe_anger", goal.to_global(rig.derrick.c + Vector3.UP * 8) if rig.derrick else null, 0.7 + angry * 0.53, -6 + 10 * angry)
 	if flees > 0:
 		siren -= delta
 		if siren <= 0:
 			siren = lerpf(1.3, 0.75, flees)
-			arena.play("winch_horn", goal.to_global(rig.derrick.c + Vector3.UP * 7) if rig.derrick else null, 0.8, 4)
+			arena.play("rig_warn", goal.to_global(rig.derrick.c + Vector3.UP * 7) if rig.derrick else null, 0.82 + flees * 0.26)
 			arena.city.bolt.glow(0.25)
 	spouts(delta)
 
@@ -259,15 +259,15 @@ func shuts(i: int, long_since := false) -> void:
 	if long_since:
 		return
 	var here: Vector3 = goal.to_global(goal.spots[i]) + Vector3.UP * 1.9
-	arena.play("brake_seats", here, 0.8, 5)
-	arena.play("blowoff", here, 0.8, 4)
+	arena.play("valve_stop", here, 0.77 + shut() * 0.1)
+	arena.play("oil_spit", here, 0.8, 3)
 	arena.only_here(leaks.bind(here, 2.5))
 	arena.player.rattle(0.9)
 	if shut() < MANY:
 		arena.hud.announce("%d OF 3 SHUT" % shut())
 	else:
 		arena.hud.announce("GET AWAY FROM THE RIG", true)
-		arena.play("groan_steel", goal.to_global(arena.rig.derrick.c), 0.45, 6)
+		arena.play("pipe_anger", goal.to_global(arena.rig.derrick.c), 0.65, 6)
 	arena.rush.surge(goal.many_come(), 0.6 if shut() == MANY else 1.6)
 
 # Every pipe that has burst hisses, throws oil and rests, over and over.
@@ -280,12 +280,11 @@ func spouts(delta: float) -> void:
 		j.t += delta
 		var at: Vector3 = goal.to_global(j.at) + Vector3.UP * 0.25
 		if before < 0 and j.t >= 0:
-			arena.play("hiss", at, 1.1)
+			arena.play("pipe_warn", at)
 		if j.t > 0 and j.t < HISS and Engine.get_physics_frames() % 6 == 0:
 			arena.only_here(leaks.bind(at, 0.25))
 		if before < HISS and j.t >= HISS:
-			arena.play("gusher", at, 1.5, -7)
-			arena.play("steam_line", at, 0.9)
+			arena.play("oil_spit", at, randf_range(0.68, 0.89))
 		if j.t > HISS and j.t < HISS + SPOUTS:
 			if Engine.get_physics_frames() % 2 == 0:
 				arena.only_here(jet.bind(at, j.way))

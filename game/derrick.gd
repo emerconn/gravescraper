@@ -390,8 +390,9 @@ func blows(quick := false) -> void:
 	begins(HURRY.from if quick else 0.0)
 	pace = HURRY.pace if quick else 0.86
 	arena.only_here(blast.bind(c + Vector3.UP * 0.8, 6.5, ""))
-	arena.play("gusher")
-	arena.play("backdraft", to_global(c), 0.7, 5)
+	if not quick:
+		arena.play("drill_loose", to_global(c), 0.9, 0, rig.drills[0])
+	arena.play("oil_spit", to_global(c), 0.59, 6)
 	arena.city.bolt.glow(0.9)
 	shake(1.6)
 	throws(to_global(c), maxf(wide.x, wide.y) + 4.5)
@@ -434,6 +435,7 @@ func has_to_go() -> void:
 
 # Only the stump is left, and has been for long.
 func is_over(cold := false) -> void:
+	arena.hush(get_node_or_null("motor_mast_down"))
 	gone = true
 	pressure = 0.0
 	for n: Node3D in [mast, foot] + rig.drills + rig.beacons:
@@ -507,14 +509,13 @@ func feels(before: float) -> void:
 		if passes(CUTS[k], before):
 			var leg: Vector3 = picture[order(points, way)[k]]
 			blast(leg + Vector3.DOWN, 4.5, "")
-			arena.play(["front_tear", "groan_steel", "crown_break", "groan_steel"][k], to_global(leg), [0.8, 0.7, 0.8, 0.55][k], 3)
+			arena.play("leg_shear", to_global(leg), 1.12 - k * 0.12)
 			throws(to_global(Vector3(leg.x, 0, leg.z)), 4.0, 25)
 			shake(1.1)
 			scraps(leg, 3)
 	if passes(KICK, before):
 		blast(c - way * wide.length() * 0.6 + Vector3.UP * 1.5, 7, "")
-		arena.play("groan_steel", to_global(c + Vector3.UP * 6), 0.42, 6)
-		arena.play("floor_rips", to_global(c + Vector3.UP * 4), 0.6, 5)
+		arena.play("beam_fold", to_global(c + Vector3.UP * 4), 0.81)
 		shake(1.5)
 		leaves_stump()
 		foot.hide()
@@ -522,8 +523,10 @@ func feels(before: float) -> void:
 	if t > KICK and t < fall.over:
 		shake(0.35 + 0.35 * clampf((t - KICK) / 2, 0, 1))
 		crushes(picture)
-	if t > OUT_BY and t < fall.over and passes(OUT_BY + 0.1, before):
-		arena.play("hull_grind", to_global(c + way * wide.length()), 0.5, 6)
+	if t > KICK:
+		var down := maxf(t - fall.over, 0)
+		var centre := to_global(middle_of(picture) + spreads(down))
+		arena.sounds.engine(self, "mast_down", 1.21 - 0.67 * smoothstep(0, 4, down), -5 + 8 * smoothstep(KICK, KICK + 2, t), centre)
 	var low: float = arena.City.STREET - global_position.y + 1.5 # and far below, the street
 	if t > fall.over and drops(t - fall.over) + middle_of(fall.pictures[-1]).y < low:
 		var there := middle_of(fall.pictures[-1]) + spreads(t - fall.over)
@@ -567,8 +570,7 @@ func crushes(picture: PackedVector3Array) -> void:
 		rim.y = arena.level.position.y
 		Wreck.gap(arena, rim, 5.0)
 		blast(torn + Vector3.UP, 3.6, "")
-		arena.play("floor_rips", rim, 0.8, 5)
-		arena.play("slab_slam", rim, 0.7, 5)
+		arena.play("leg_shear", rim, 0.59, 4)
 		shake(1.3)
 	var sparks := 0
 	for i in range(4, picture.size()):
@@ -781,8 +783,5 @@ func down_there(at: Vector3) -> void:
 	for s: Dictionary in street.spots:
 		if not s.hidden and s.at.origin.distance_to(at) < 13:
 			street.hits(s, false)
-	street.heard("street_column", at, 0.7, 9)
-	street.heard("slab_slam", at, 0.45, 12)
-	street.heard("car_caves", at, 0.8, 6)
-	arena.play("rumble", null, 0.7, 3)
+	street.heard("rig_road", at, 0.81, 10)
 	shake(0.9)

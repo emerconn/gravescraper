@@ -679,7 +679,7 @@ func finish(quietly := false) -> void:
 			arena.shell.cut_power(false)
 		return
 	arena.hud.announce({power = "THE CURRENT IS BACK", drill = "THE DRILL STRUCK OIL", marked = "ALL OTHER ENEMIES FALL TOO", blowout = "BLOWOUT", bridge = "THE BRIDGE IS DOWN"}[kind], valves != null or bridge != null)
-	arena.play({power = "current", drill = "gusher", marked = "reckoning", blowout = "crown_break", bridge = "crown_break"}[kind])
+	arena.play({power = "current", drill = "oil_spit", marked = "reckoning", blowout = "well_burst", bridge = "crown_break"}[kind])
 	if valves and arena.rig and arena.rig.derrick:
 		arena.rig.derrick.blows()
 	arena.player.rattle(1.0)
