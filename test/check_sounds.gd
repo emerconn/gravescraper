@@ -2425,6 +2425,33 @@ func encounter(a, which: String) -> bool:
 			c.turns_to("falls")
 			await frames(167)
 			assert("coat_falls" in a.heard)
+		"chambers":
+			p.god = true
+			a.hud.console.run("bowels")
+			await frames(20)
+			a.timer = INF
+			a.rest.met = true
+			a.rest.rose = 99
+			a.slay_all()
+			var b = a.bowels
+			await frames(180)
+			var cell: Vector2i = b.mouths.keys().filter(func(c: Vector2i) -> bool: return not b.mouths[c].sleeps)[0]
+			var m: Dictionary = b.mouths[cell]
+			p.position = a.level.position + m.at + m.along * 3 + Vector3.UP * 0.05
+			p.rotation.y = atan2(m.along.x, m.along.z)
+			b.tells("trembles", cell, 0)
+			await frames(63)
+			b.tells("opens", cell, 1)
+			await frames(78)
+			assert("gum_smack" in a.heard and "gape_hurt" in a.heard)
+			a.hud.console.run("bowels heart")
+			await frames(136)
+			b.stabbed(b.to_global(b.middle), 100, Vector3.LEFT)
+			await frames(163)
+			assert("valve_beat" in a.heard and "muscle_beat" in a.heard)
+			b.stabbed(b.to_global(b.middle), b.most, Vector3.LEFT)
+			await frames(60 * 9)
+			assert("empty_lung" in a.heard and not b.has_node("motor_wall_lung"))
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

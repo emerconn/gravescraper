@@ -144,6 +144,8 @@ func speaker(sound: String, at: Variant, source: Node3D) -> Enemy:
 func play(sound: String, at = null, pitch := 1.0, louder := 0.0, source: Node3D = null, who := "", stream: AudioStream = null, flying := false) -> Node:
 	if arena.over and arena.collapse and arena.collapse.how == "out" and is_instance_valid(arena.collapse.wayout) and arena.collapse.wayout.quiet:
 		return null # Nothing on the old floor can break the silence in the grave.
+	if sound in ["step", "ally_step", "scuff"] and arena.bowels:
+		sound = "muscle_step"
 	var voice := speaker(sound, at, source)
 	if voice:
 		at = voice.mouth()

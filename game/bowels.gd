@@ -129,7 +129,13 @@ func is_here() -> bool:
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(shell) or not is_here() and arena.next != get_parent(): # the player sees the floor from the stairs already
+		arena.hush(get_node_or_null("motor_wall_lung"))
 		return
+	var breathing: bool = dead < 0 and is_here() and not arena.over and (arena.playing or not arena.need_mouse)
+	if breathing:
+		arena.sounds.engine(self, "wall_lung", 1.0, 0.0, arena.player.position + Vector3.DOWN)
+	else:
+		arena.hush(get_node_or_null("motor_wall_lung"))
 	var me: Vector3 = arena.player.position - global_position
 	var hurt := 1.0 - float(health) / most
 	var rate: float = lerpf(RATES[0], RATES[1], smoothstep(NEAR, NEAR * 0.4, me.distance_to(middle))) if hurt <= 0 else lerpf(RATES[1], RATES[2], hurt)
@@ -138,12 +144,14 @@ func _process(delta: float) -> void:
 		var was := clock
 		clock += delta * rate
 		if was < 0.3 and clock >= 0.3: # the chambers above, and the second half of the beat
+			if breathing:
+				arena.play("valve_beat", to_global(middle), 1.0 + hurt * 0.15)
 			runs = [0.0, runs[0]]
 		if clock >= 1:
 			clock -= 1
 			runs = [0.0, runs[0]]
-			if arena.playing or not arena.need_mouse:
-				arena.play("heart_hit", to_global(middle), 0.62 + 0.25 * hurt, lerpf(-4.0, 5.0, smoothstep(26.0, 3.0, me.distance_to(middle))))
+			if breathing:
+				arena.play("muscle_beat", to_global(middle), 0.93 + hurt * 0.13)
 	for k in 2:
 		runs[k] += RUNS * delta
 	var life := 1.0 if dead < 0 else smoothstep(CRAMPS, CRAMPS * 0.7, dead)
@@ -211,12 +219,12 @@ func works(cell: Vector2i, m: Dictionary, delta: float) -> void:
 			goal = 0.86 + 0.09 * sin(m.t * 60.0)
 			if m.t > TREMBLES:
 				turns(m, "shuts")
-				arena.play("worm_maw", to_global(m.at) + Vector3.UP * 1.5, 1.5, -5)
+				arena.play("gum_smack", to_global(m.at) + Vector3.UP * 1.5)
 		"shuts":
 			if m.t > TIRES:
 				m.rests = RESTS.tired
 				turns(m, "opens")
-				arena.play("worm_flank", to_global(m.at) + Vector3.UP * 1.5, 0.7, -8)
+				arena.play("gape_yawn", to_global(m.at) + Vector3.UP * 1.5)
 			elif m.shape.disabled and m.open < 0.08 and not bites(m):
 				m.shape.disabled = false
 			elif not m.shape.disabled:
@@ -267,7 +275,7 @@ func bites(m: Dictionary) -> bool:
 		me.velocity = m.along * on * 7.0 + Vector3.UP * 1.5
 		me.rattle(0.8)
 	if fed:
-		arena.play("worm_gulp", here + Vector3.UP * 1.4)
+		arena.play("gut_chews", here + Vector3.UP * 1.4)
 		arena.only_here(func() -> void:
 			for k in 3:
 				arena.spray(here + Vector3.UP * (0.9 + 0.3 * k) + side * randf_range(-0.6, 0.6), m.along * (1 - k % 2 * 2) + Vector3.UP * 0.4, 1.2))
@@ -309,16 +317,16 @@ func happens(what: String, cell: Vector2i, much: int) -> void:
 		"trembles":
 			if m.state == "gapes":
 				turns(m, "trembles")
-				arena.play("worm_flank", here, 1.25, -6)
+				arena.play("lip_flutter", here)
 		"snaps":
 			if m.state in ["gapes", "opens", "trembles"]:
 				turns(m, "shuts")
-				arena.play("worm_maw", here, 1.6, -4)
+				arena.play("gum_smack", here)
 		"opens":
 			if m.state in ["shuts", "trembles"]:
 				turns(m, "opens")
 				m.rests = RESTS.shot if much else 2.0
-				arena.play("worm_entry" if much else "worm_flank", here, 1.7 if much else 0.9, -8)
+				arena.play("gape_hurt" if much else "gape_yawn", here)
 
 func state() -> Array:
 	return [health, dead >= 0, mouths.keys().filter(func(c: Vector2i) -> bool: return mouths[c].state == "slack")]
@@ -364,7 +372,7 @@ func bleeds(at: Vector3, dir: Vector3, damage: float) -> void:
 	lumps.spread = 45
 	lumps.life = 0.9
 	if bled.y == 1:
-		arena.play("flesh_drop", at, randf_range(0.8, 1.15), -4)
+		arena.play("wall_pulp", at, randf_range(0.82, 1.14))
 
 # A mouth does the opposite of what the mouth did.
 func struck(at: Vector3, damage: float, dir: Vector3, cell: Vector2i) -> void:
@@ -420,10 +428,10 @@ func hurts(much: int) -> void:
 		return
 	var whole := health == most
 	health = maxi(health - much, 0)
-	arena.play("heart_spray", to_global(middle), randf_range(0.8, 1.1))
+	arena.play("blood_jet", to_global(middle))
 	if whole: # the tower defends the heart, once
 		arena.player.rattle(0.7)
-		arena.play("last_roar", to_global(middle), 0.8)
+		arena.play("organ_cry")
 		for cell: Vector2i in mouths:
 			if mouths[cell].state == "gapes" and mouths[cell].busy <= 0:
 				turns(mouths[cell], "trembles")
@@ -441,8 +449,8 @@ func ends() -> void:
 	dead = 0.0
 	health = 0
 	var here := to_global(middle)
-	arena.play("heart_stops", here)
-	arena.play("fault", here, 0.8)
+	arena.hush(get_node_or_null("motor_wall_lung"))
+	arena.play("last_spasm", here)
 	arena.player.rattle(1.0)
 	for m: Dictionary in mouths.values():
 		if m.state != "slack":
@@ -466,7 +474,7 @@ func dies(delta: float) -> void:
 	if not told:
 		told = true
 		rots()
-		arena.play("entomb", to_global(middle), 0.7)
+		arena.play("empty_lung", to_global(middle))
 		if arena.next: # the coffins stand there already
 			arena.yard.one_more()
 		elif not arena.coop or arena.coop.leads():
@@ -510,6 +518,7 @@ func heals() -> void:
 			continue
 		w[0] = lost - 1
 		holes.mends(cell, deepest(holes.gone[cell]))
+		arena.play("knit_wall", at, randf_range(0.81, 1.13))
 
 # The lost block that touches most blocks, so a wound closes from the edges.
 static func deepest(gone: PackedByteArray) -> int:

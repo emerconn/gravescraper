@@ -41,4 +41,4 @@ Idea 39 of issue 84. The user (2026-12-30) wants one unique floor and no whole t
 
 ## Sound
 
-Every cue is borrowed (`worm_maw`, `worm_flank`, `worm_gulp`, `heart_hit`, `heart_spray`, `heart_stops`, `last_roar`). The wishes are in #40.
+The two halves of the beat follow the two pulses of light. The breath follows the listener until the first cramp. The last exhale leaves the room quiet. Try `--fight=chambers,ledger` for the mouth, heart and the three knocks against the beat.
