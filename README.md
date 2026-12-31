@@ -30,12 +30,16 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 ## The game
 
 **The climb**
+- On your very first climb a dead gravedigger teaches the first moves on floor 1. Shoot the gravedigger, and school is over. HOW TO PLAY in your grave lists every move, crosses off what you have done, and loads a lesson with one click.
 - The first run of the day begins in your own grave: a helicopter pulls you out on a rope and flies you up between the towers. Hold Space to skip the flight.
 - Every run is a new tower, made from a seed. The death screen shows the number, and `-- --seed=123456` climbs the same tower again.
 - Enemies come in tides. Or ring the bell yourself and have all enemies at once, for one more coffin.
 - A cleared floor brings three coffins by the stairs, each with an upgrade: one is free. Every fifth floor has a boss.
 - Floor 7 hangs from a crane on four chains, and leans to where the weight is. Two of the chains are yours to shoot.
 - Over some floors from floor 8 on the next floor hangs on four chains. Shoot three of the glowing locks and run into the light: the whole floor comes down and crushes everything else.
+- Some floors belong to something else: a railway with a night train at full speed, or a TV studio with a dead audience that throws guns for style and bones for boredom.
+- Stay too long on a floor, and three knocks come from below: THE COLLECTOR walks slowly, takes money, upgrades and guns, and cannot be killed. A push over the edge buys two minutes.
+- By the stairs a dead hand bets against you: hold the bet on the next floor, and there is one coffin more.
 - Once in a run, on a floor from 11 to 18, the floor breaks away in the middle of the fight, and the fight goes on in the air. WASD steers, V kicks a zombie off, F pulls you to a slab. Have something under your boots when the roof comes.
 - A dead boss leaves a bell. Hit the bell twice and the tower comes down, with you running ahead of the collapse, down to your own grave. That is the way to win.
 
@@ -44,6 +48,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 - From floor 3 on, a limb you shot off crawls to a grave. Stamp on the limb, or something made of all the limbs climbs out.
 - Some zombies wear what you want: a warhead that burns the city, belts of ammunition, an axe in the skull.
 - Each death brings coffin nails and a gravestone. Behind your grave stands a dead tree (THE DEAD TREE in the grave): nail something to a branch, and the next climb has new upgrades, floors, sodas and starting kits to choose from.
+- Your left hand takes whatever lies there: chairs, sinks, skulls, a doll with the face of an enemy. Throw things, or shake the doll. Run and jump onto a dead enemy, and the body is a sled.
 - Kills earn money for guns, ammo, healing, attachments and two rounds of Black Forge. The mystery box is a coffin with a hole: put your arm in, and hold F to go deeper.
 
 **The edge**
