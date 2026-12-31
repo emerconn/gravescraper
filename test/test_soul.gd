@@ -3,7 +3,7 @@ extends "res://test/test_fps.gd"
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_soul.gd -- soul    With the name of a function after `soul`, only that function.
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["slips_in", "three_saves", "falls_apart", "gun_and_door", "floor_ends", "dies_inside"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["slips_in", "three_saves", "falls_apart", "gun_and_door", "floor_ends", "dies_inside", "nobody_there"]:
 		var a: Node3D = await new_game()
 		a.timer = 99999.0
 		a.to_spawn = 0
@@ -143,6 +143,22 @@ func floor_ends(a, p) -> void:
 	check(a.next != null, "the floor ends with the dead player inside an enemy (%d alive)" % a.alive)
 	await frames(30)
 	check(not p.down and not a.soul.rides(), "and the player stands again")
+
+# No enemy is here for the player, so a zombie digs out of a grave.
+func nobody_there(a, p) -> void:
+	stand_at(a, p, Vector3(18, 0, 18))
+	a.to_spawn = 5
+	a.soul.alone = true
+	p.down = true
+	p.fall.knock_down(p.basis.z)
+	var before: int = a.alive
+	for i in 60 * 14:
+		await physics_frame
+		if a.soul.rides():
+			break
+	check(a.soul.rides() and a.soul.rider.e.rising > 0 and a.alive == before, "without an enemy a zombie digs out of a grave, and nobody counts that zombie (%.1f s, %d alive, %d before)" % [a.soul.waits, a.alive, before])
+	await frames(240)
+	check(a.soul.rides() and a.soul.rider.e.rising <= 0 and absf(a.soul.rider.e.position.y - a.level.position.y) < 0.3, "and the player walks on")
 
 func dies_inside(a, p) -> void:
 	await dead(a, p, ["walker", "walker"])

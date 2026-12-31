@@ -20,7 +20,9 @@ To try alone: `spawn walker 6;soul` in the console. The player's own body lies t
 
 ## How a dead player plays on
 
-- **After `LIES` seconds on the floor** the player slips into the nearest enemy who fits (`fits`), sooner with F, and into the next one (`NEXT`) when that body falls apart. A friend beside the player's own body still gets the player up, and a cleared floor does, too.
+- **While the dead drag the body** (`dragged`, [dragged](dragged.md)) the player may fight, or leave the body with SPACE. With enemies alive every death begins with the dragging, and until 2026-12-31 nothing but the end of the dragging let the player go: a player who did nothing waited 38 seconds, over the edge and back.
+- **After `LIES` seconds on the floor** with nobody at the body the player slips into the nearest enemy who fits (`fits`), sooner with SPACE, and into the next one (`NEXT`) when that body falls apart. A friend beside the player's own body still gets the player up, and a cleared floor does, too.
+- **Nobody waits in vain** (`digs_out`): without an enemy who fits, `COMES` seconds later one more zombie digs out of the grave nearest to the friends, only for the player.
 - **The enemy becomes a friendly zombie** (`Feud.befriend`, [rituals](rituals.md)), with a `Rider` instead of the usual `feud`. So the zombie leaves the count, other enemies fight the zombie, friends' shots hurt the zombie by half, and friends' machines show a puppet without extra code. `who` says which enemy has which player inside, and has to be known before `befriend` runs, here and on friends' machines (the message `in` goes out before `pal`).
 - **Never write `new(...)` in a function of `feud.gd` that a `Rider` calls:** there `new` makes another `Rider`, and the enemy who was only angry fell dead at once. So `Rider` has a separate `angers`.
 - **The zombie belongs to the dead player's machine:** `slips` takes the enemy over and says `yours` at once, or friends don't believe the word `pal`.

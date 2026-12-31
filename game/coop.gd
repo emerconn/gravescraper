@@ -589,7 +589,7 @@ func words() -> Array:
 	if waiting and net.others():
 		return ["JOINING", "waiting for the others to tell you what's going on", -1]
 	if arena.player.down and arena.player.last.lead():
-		return ["THE DEAD HAVE YOU", "shoot the enemy off your leg, kick (V), hold on to something (F)", -1]
+		return ["THE DEAD HAVE YOU", "shoot the enemy off your leg, kick (V), hold on (F), or leave your body and walk on inside an enemy (SPACE)", -1]
 	if arena.soul.words():
 		return arena.soul.words()
 	if arena.player.down:

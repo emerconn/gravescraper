@@ -11,7 +11,9 @@ const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Mate := preload("res://game/mate.gd")
 const FLAT := Vector3(1, 0, 1)
-const LIES := 5.0 # seconds in the player's own body first. F is faster
+const LIES := 5.0 # seconds in the player's own body first, while nobody drags the body. SPACE is faster, and leaves the body to the dead
+const SOONEST := 1.2 # seconds until SPACE does so
+const COMES := 4.0 # seconds without an enemy who fits, and one digs out of a grave
 const NEXT := 1.6 # and from one enemy to the next
 const SAVES := 3
 const NEAR := 5.5 # metres: an enemy this near to a living friend is about to get the friend
@@ -27,7 +29,8 @@ var rider: Rider # while the player at this machine is in there
 var who := {} # tag of an enemy: number of the player inside, also friends
 var saves := 0
 var saved := {} # tags of enemies that have counted
-var waits := 0.0
+var waits := 0.0 # seconds that nobody has had the body
+var lies := 0.0 # and that the player has been down
 var alone := false # the console has asked for this
 var eye: Camera3D # out of the enemy's head. Not there before the first time: the first camera in a game is the camera that everybody looks through
 var yaw := 0.0
@@ -62,17 +65,24 @@ func _physics_process(delta: float) -> void:
 	told -= delta
 	var p: Node3D = arena.player
 	if not p.down or arena.over or arena.collapse or arena.freefall.how or not arena.coop and not alone:
-		if rider or waits > 0:
+		if rider or lies > 0:
 			leaves()
 		return
 	if rider:
 		if not is_instance_valid(rider.e) or rider.e.is_queued_for_deletion() or rider.gone:
 			loses_body()
 		return
-	if p.last.how or arena.next or not living() or saves >= SAVES:
+	var dragged: bool = p.last.how == "drags" # the player may fight for the body, or leave the body
+	if p.last.how and not dragged or arena.next or not living() or saves >= SAVES:
 		return
-	waits += delta
-	if waits > (LIES if saved.is_empty() and not gun else NEXT) or Input.is_action_just_pressed("use") and waits > 0.6:
+	lies += delta
+	waits += delta * float(not dragged)
+	if Input.is_action_just_pressed("jump") and lies > SOONEST:
+		if dragged:
+			p.last.fills_in()
+			p.last.ends()
+		waits = maxf(waits, LIES)
+	if waits >= (LIES if gun.is_empty() else NEXT):
 		slips()
 
 # --- Into an enemy, and out again ---
@@ -92,6 +102,8 @@ func slips() -> bool:
 		if far < least:
 			least = far
 			best = e
+	if not best and waits > LIES + COMES: # nobody here, or nobody who fits: a dead friend never waits in vain
+		best = digs_out()
 	if not best:
 		return false
 	if arena.coop and not arena.coop.mine(best):
@@ -118,6 +130,19 @@ func slips() -> bool:
 	arena.play("awaken", best.position + Vector3.UP, best.throat)
 	arena.hud.announce("YOU WALK ON AS A %s\n%s" % [best.kind.to_upper(), "Hold or kill the enemies near your friends" if arena.coop else "Hold or kill the enemies near your body"], true)
 	return true
+
+# One more zombie, only for the player, out of the grave nearest to the friends.
+func digs_out() -> Enemy:
+	var one: Enemy = arena.make_enemy(["walker", "walker", "runner"].pick_random())
+	var at: Vector3 = arena.ways.pick_grave(living()[0]) if arena.spawns else arena.player.position + Vector3.RIGHT
+	one.position = at
+	arena.game.add_child(one)
+	arena.alive += 1 # until `befriend` takes the zombie out of the count
+	one.position = at + Vector3.DOWN * Enemy.DEPTH * one.size
+	one.ground = at.y
+	if arena.coop:
+		arena.coop.born(one, me(), -1)
+	return one
 
 # The player's own body as a friend sees the body: with a chest and a head, which the player at this machine otherwise never sees.
 func shows_corpse(on: bool) -> void:
@@ -164,6 +189,7 @@ func leaves() -> void:
 		arena.player.camera.current = true
 	rid_of_gun()
 	waits = 0.0
+	lies = 0.0
 	saves = 0
 	alone = false
 	saved.clear()
@@ -284,6 +310,7 @@ func _process(delta: float) -> void:
 	var at: Vector3 = e.global_position + Vector3.UP * 1.45 * e.size
 	if is_instance_valid(head.get("mesh")) and not head.has("gone"):
 		at = head.mesh.global_position + Vector3.UP * 0.08
+	at.y = maxf(at.y, e.ground + 0.25) if e.rising > 0 else at.y # out of the earth, and not from under the floor
 	var calm := e.parts.is_empty()
 	var from := eye.global_position if eye.global_position.distance_to(at) < 1.5 else at
 	eye.global_position = from.lerp(at, 0.5)
@@ -303,7 +330,7 @@ func words() -> Array:
 			keys_ = "[F] take your gun"
 		return ["%d OF %d SAVES" % [saves, SAVES], keys_, float(saves) / SAVES]
 	if arena.coop and waits > 0.6 and arena.coop.all_down <= 0:
-		return ["YOU'RE DOWN", "[F] walk on inside an enemy, or wait for a friend beside you", arena.coop.helped]
+		return ["YOU'RE DOWN", "[SPACE] walk on inside an enemy, or wait for a friend beside you", arena.coop.helped]
 	return []
 
 # --- The enemy with a player inside ---

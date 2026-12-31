@@ -24,7 +24,14 @@ func souls() -> void:
 	if who == 0:
 		p.hurt(500, p.position + Vector3.FORWARD)
 		check(p.down and not a.over, "ONE is down")
-		check(await until(func() -> bool: return a.soul.rides(), 14), "and slips into a zombie")
+		await until(func() -> bool: return p.last.lead() != null, 3) # the zombies drag the body away, and for a player who does nothing the way over the edge and back takes forty seconds
+		Input.action_press("jump")
+		await frames(2)
+		Input.action_release("jump")
+		if not await until(func() -> bool: return a.soul.rides(), 5):
+			check(false, "and slips into a zombie (down %s, last '%s', edge '%s', lies %.1f s, waits %.1f s, %s)" % [p.down, p.last.how, p.edge.how, a.soul.lies, a.soul.waits, c.roll.values().map(func(z) -> Array: return [z.kind, z.rising, z.parts.size(), z.feud, z.upset, a.soul.fits(z)])])
+			return
+		check(p.last.how == "" and p.down, "and leaves the body for a zombie")
 		var e = a.soul.rider.e
 		check(c.pals.has(e.tag) and not c.roll.has(e.tag), "and nobody counts that zombie")
 		await all_at("inside")
@@ -68,12 +75,14 @@ func souls() -> void:
 	else:
 		check(await until(func() -> bool: return c.mates[0].down, 6), "TWO sees that ONE is down")
 		check(await until(func() -> bool: return c.pals.size() == 1 and a.soul.who.size() >= 1, 14), "and that ONE is in a zombie (%d, %s)" % [c.pals.size(), a.soul.who])
-		var e = c.pals.values()[0] if c.pals else null
+		if c.pals.is_empty():
+			return
+		var e = c.pals.values()[0]
 		check(e != null and "sign" in e.feud and e.feud.sign != null and e.feud.sign.text == c.name_of(0), "with the name of ONE over the head")
 		check(not a.over, "and the game goes on")
 		await all_at("inside")
 		await noted(0, "walked")
-		check(await until(func() -> bool: return not c.mates[0].down, 40), "TWO sees ONE stand again")
+		check(await until(func() -> bool: return c.mates.has(0) and not c.mates[0].down, 40), "TWO sees ONE stand again")
 		check(await until(func() -> bool: return c.pals.is_empty(), 4), "and the zombie falls apart (%d)" % c.pals.size())
 	await all_at("over")
 
