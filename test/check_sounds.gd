@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2633,6 +2633,28 @@ func encounter(a, which: String) -> bool:
 			s.live.hits(0, true, false)
 			await frames(170)
 			assert("row_shock" in a.heard and "dead_boo" in a.heard)
+		"sundries":
+			stand_at(a, p, Vector3(18, 0, 20))
+			var at = p.position + Vector3(0, 1, 1.5)
+			for kind in ["mug", "brick", "stool", "bottle", "bell", "sink", "propane"]:
+				var num = randi_range(1000, 1 << 30)
+				var b = a.loose.throws(num, kind, 0, Transform3D(Basis(), at), Vector3.DOWN * 5, Vector3.ZERO, true)
+				if kind == "propane":
+					a.loose.shot(b, at, Vector3.RIGHT, 1)
+					await frames(120)
+					break
+				p.lug.takes(b)
+				await frames(28)
+				p.lug.throws()
+				await frames(30)
+				var drop = a.loose.throws(num + 1, kind, 0, Transform3D(Basis(), at), Vector3.ZERO, Vector3.ZERO, true)
+				if kind == "bell":
+					a.loose.does_rings(drop, at, true)
+				else:
+					a.loose.breaks(num + 1, at, Vector3.UP)
+				await frames(65)
+			for cue in ["lug_catch", "lug_strain", "split_china", "split_bottle", "hand_bell", "gas_whistle"]:
+				assert(cue in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

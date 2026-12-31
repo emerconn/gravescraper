@@ -66,12 +66,12 @@ func takes(b: RigidBody3D) -> void:
 	else:
 		me.limbs.hold_on(fist, "fist")
 	var kg: float = Loose.about(kind).kg
-	arena.play("cloth_grab", null, 1.15 - kg * 0.02)
-	arena.play(Loose.about(kind).sounds[0], from.origin, 1.0, -3)
+	arena.play("lug_grip", null, 1.15 - kg * 0.02)
+	arena.play(Loose.about(kind).sounds[0], from.origin, 1.2 - kg * 0.034, -3)
 	if flew: # caught
 		me.body.speed += Vector3(0, -0.6, 0.9) * minf(kg * 0.2, 1.5)
 		me.rattle(0.4)
-		arena.play_for_all("palm_stone", from.origin)
+		arena.play_for_all("lug_catch", from.origin, 1.17 - kg * 0.027)
 	me.body.speed.y -= 0.25 + kg * 0.07
 	me.neck.speed.x -= 0.2 + kg * 0.04
 
@@ -135,7 +135,7 @@ func puts_down(fast: Vector3) -> void:
 	dropped = randi_range(1000, 1 << 30)
 	rests = 1.0
 	arena.loose.sends(dropped, what, whose, where, fast, Vector3(0.4, 0.2, 0.3))
-	arena.play(Loose.about(what).sounds[0], where.origin, 0.9, -4)
+	arena.play(Loose.about(what).sounds[0], where.origin, 1.1 - Loose.about(what).kg * 0.03, -4)
 
 # Straight to where the player looks: a little higher the further away that is, because the thing falls on the way.
 func throws() -> void:
@@ -154,7 +154,9 @@ func throws() -> void:
 	empties()
 	arena.hud.learn.call("pitched")
 	arena.loose.sends(randi_range(1000, 1 << 30), what, whose, where, goes, me.camera.global_basis * Vector3(-7 + kg * 0.3, randf_range(-2, 2), randf_range(-2, 2)))
-	arena.play("flail", null, 1.1 - kg * 0.025, 1)
+	arena.play("lug_cast", null, 1.22 - kg * 0.035, kg * 0.29 - 2)
+	if kg > 3:
+		arena.play("lug_strain", null, 1.16 - kg * 0.022, kg * 0.7 - 10)
 	me.body.speed += Vector3(0, -0.2, -1.2 - kg * 0.08)
 	me.neck.speed += Vector3(-0.7 - kg * 0.05, 0, 0.3)
 	me.torso.speed.y -= 2.4

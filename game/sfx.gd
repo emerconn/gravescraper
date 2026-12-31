@@ -20,6 +20,12 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	lug_catch = 10.0, hand_bell = 16.0, pail_head = 13.0, foam_burst = 13.0, gas_whistle = 19.0,
+	hold_bone = 8.0, tap_bone = 12.0, split_bone = 15.0, hold_china = 8.0, tap_china = 12.0,
+	split_china = 15.0, hold_sheet = 8.0, tap_sheet = 12.0, split_sheet = 15.0, hold_bottle = 8.0,
+	tap_bottle = 12.0, split_bottle = 15.0, hold_block = 8.0, tap_block = 12.0, split_block = 15.0,
+	hold_timber = 8.0, tap_timber = 12.0, split_timber = 15.0, hold_rubber = 8.0, tap_rubber = 12.0,
+	split_rubber = 15.0, hold_scalp = 8.0, tap_scalp = 12.0, split_scalp = 15.0,
 	dead_palm = 15.0, dead_boo = 17.0, show_rise = 22.0, seat_wound = 17.0, row_shock = 21.0,
 	row_feast = 16.0, show_clock = 22.0, show_light = 21.0, row_toss = 7.0, show_skid = 9.0,
 	show_drop = 9.0, hop_clap = 8.0, cold_five = 8.0, tape_hum = 11.0, camera_arm = 9.0,
@@ -266,6 +272,13 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	lug_grip = -6.0, lug_cast = 0.0, lug_strain = -3.0, lug_catch = 2.0, hand_bell = -1.0,
+	pail_head = 3.0, foam_burst = 1.0, gas_whistle = 1.0, hold_bone = -4.0, tap_bone = 0.0,
+	split_bone = 1.0, hold_china = -4.0, tap_china = 0.0, split_china = 1.0, hold_sheet = -4.0,
+	tap_sheet = 0.0, split_sheet = 1.0, hold_bottle = -4.0, tap_bottle = 0.0, split_bottle = 1.0,
+	hold_block = -4.0, tap_block = 0.0, split_block = 1.0, hold_timber = -4.0, tap_timber = 0.0,
+	split_timber = 1.0, hold_rubber = -4.0, tap_rubber = 0.0, split_rubber = 1.0, hold_scalp = -4.0,
+	tap_scalp = 0.0, split_scalp = 1.0,
 	dead_palm = 1.0, dead_boo = 0.0, show_rise = 5.0, show_push = 4.0, seat_wound = 4.0,
 	row_shock = 4.0, row_feast = 5.0, show_clock = 2.0, show_light = 4.0, row_toss = 2.0,
 	show_skid = 3.0, show_drop = 2.0, hop_clap = 0.0, cold_five = 3.0, tape_hum = -10.0,
@@ -645,6 +658,13 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	lug_grip = 2, lug_cast = 2, lug_strain = 2, lug_catch = 2, hand_bell = 3,
+	pail_head = 2, foam_burst = 2, gas_whistle = 2, hold_bone = 2, tap_bone = 3,
+	split_bone = 3, hold_china = 2, tap_china = 3, split_china = 3, hold_sheet = 2,
+	tap_sheet = 3, split_sheet = 3, hold_bottle = 2, tap_bottle = 3, split_bottle = 3,
+	hold_block = 2, tap_block = 3, split_block = 3, hold_timber = 2, tap_timber = 3,
+	split_timber = 3, hold_rubber = 2, tap_rubber = 3, split_rubber = 3, hold_scalp = 2,
+	tap_scalp = 3, split_scalp = 3,
 	dead_palm = 12, dead_boo = 6, show_rise = 1, show_push = 1, seat_wound = 3,
 	row_shock = 1, row_feast = 2, show_clock = 2, show_light = 1, row_toss = 4,
 	show_skid = 2, show_drop = 3, hop_clap = 3, cold_five = 2, tape_hum = 1,
@@ -1376,6 +1396,7 @@ static func recipes() -> Dictionary:
 	Foley.doll_sounds(r)
 	Foley.trapped_voice(r)
 	Foley.show_sounds(r)
+	Foley.loose_sounds(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

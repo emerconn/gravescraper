@@ -21,7 +21,7 @@ The suites are `throws` (`test_loose.gd`) and, with a friend, `loose` (`test_coo
 
 ## Something new to throw
 
-- **One line in `THINGS`** (`loose.gd`): weight, damage, the speed that breaks the thing, one hand or both, colour of the splinters, two sounds, in which themes the thing lies and how often, and the boxes. The suite takes and throws every kind.
+- **One line in `THINGS`** (`loose.gd`): weight, damage, the speed that breaks the thing, one hand or both, colour of the splinters, three sounds, in which themes the thing lies and how often, and the boxes. The suite takes and throws every kind.
 - **What a thing does when the thing breaks or hits** is `does`, and a function `does_<name>`. The function runs on every machine; `ours` says whether this machine decides what happens to enemies.
 - **`code`** is only for heads: whose head, as in `club.gd`.
 
@@ -53,3 +53,5 @@ The suites are `throws` (`test_loose.gd`) and, with a friend, `loose` (`test_coo
 - **Catching** is F on something that flies by: the thing belongs to the catcher as soon as the thrower hears `take`.
 - **A friend who comes in the middle** gets `list` with the `state`: what is gone, and where the rest has moved.
 - **In a friend's hands** the thing is `thing` in `LOOSE` (`mate.gd`).
+
+`THINGS.sounds` gives the grip, bump and break for each material. Weight slows the arm and adds breath. The bell follows speed. `sundries` records a catch, throws, breaks and a gas leak.

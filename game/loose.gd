@@ -20,50 +20,50 @@ const CALLS := {reach = 24.0, bell = 9.0, brain = 6.5} # metres that a bell or a
 const HATS := 8.0 # seconds an enemy stumbles about with a bucket over the eyes
 
 # kg: the weight. hurts: what a hit does at full speed. tough: metres a second that break the thing, 99 for never. both: takes both hands. does: what happens when the thing breaks,
-# or hits (`does_`). bits: the colour of the splinters. sounds: [picked up or put down, hits]. lies: in which themes (`wall` in floors.gd), and how often.
+# or hits (`does_`). bits: the colour of the splinters. sounds: [picked up or put down, hits, breaks]. lies: in which themes (`wall` in floors.gd), and how often.
 # boxes: [width, height, depth, x, y, z, colour, shine, turned round y, z], from the floor up.
 const THINGS := {
-	skull = {name = "the skull", kg = 1.0, hurts = 70, tough = 8.0, bits = "a89a78", sounds = ["bone_chips", "skull_chips"], lies = {crypt = 3, arch = 1, bowels = 5}, boxes = [[0.2, 0.15, 0.22, 0, 0.16, 0.02, "a89a78"], [0.16, 0.08, 0.17, 0, 0.08, -0.015, "9a8c6a"], [0.12, 0.05, 0.13, 0, 0.025, -0.02, "8a7c5c"],
+	skull = {name = "the skull", kg = 1.0, hurts = 70, tough = 8.0, bits = "a89a78", sounds = ["hold_bone", "tap_bone", "split_bone"], lies = {crypt = 3, arch = 1, bowels = 5}, boxes = [[0.2, 0.15, 0.22, 0, 0.16, 0.02, "a89a78"], [0.16, 0.08, 0.17, 0, 0.08, -0.015, "9a8c6a"], [0.12, 0.05, 0.13, 0, 0.025, -0.02, "8a7c5c"],
 		[0.058, 0.055, 0.02, -0.05, 0.125, -0.092, "0e0a08"], [0.058, 0.055, 0.02, 0.05, 0.125, -0.092, "0e0a08"], [0.026, 0.035, 0.02, 0, 0.078, -0.094, "0e0a08"]]},
-	urn = {name = "the urn", kg = 3.0, hurts = 120, tough = 6.0, bits = "6d6a60", sounds = ["clack", "pottery"], does = "ashes", lies = {crypt = 2, arch = 1}, boxes = [[0.16, 0.05, 0.16, 0, 0.025, 0, "3a3c38"], [0.24, 0.2, 0.24, 0, 0.15, 0, "5d6058"], [0.18, 0.06, 0.18, 0, 0.28, 0, "4c4f48"],
+	urn = {name = "the urn", kg = 3.0, hurts = 120, tough = 6.0, bits = "6d6a60", sounds = ["hold_china", "tap_china", "split_china"], does = "ashes", lies = {crypt = 2, arch = 1}, boxes = [[0.16, 0.05, 0.16, 0, 0.025, 0, "3a3c38"], [0.24, 0.2, 0.24, 0, 0.15, 0, "5d6058"], [0.18, 0.06, 0.18, 0, 0.28, 0, "4c4f48"],
 		[0.22, 0.04, 0.22, 0, 0.33, 0, "a88642", 0.7], [0.07, 0.05, 0.07, 0, 0.375, 0, "a88642", 0.7]]},
-	candle = {name = "the candlestick", kg = 2.0, hurts = 130, tough = 99, bits = "a88642", sounds = ["clack", "ricochet"], lies = {crypt = 1, arch = 3}, boxes = [[0.2, 0.035, 0.2, 0, 0.018, 0, "a88642", 0.8], [0.045, 0.34, 0.045, 0, 0.2, 0, "a88642", 0.8], [0.12, 0.03, 0.12, 0, 0.38, 0, "a88642", 0.8],
+	candle = {name = "the candlestick", kg = 2.0, hurts = 130, tough = 99, bits = "a88642", sounds = ["hold_sheet", "tap_sheet", "split_sheet"], lies = {crypt = 1, arch = 3}, boxes = [[0.2, 0.035, 0.2, 0, 0.018, 0, "a88642", 0.8], [0.045, 0.34, 0.045, 0, 0.2, 0, "a88642", 0.8], [0.12, 0.03, 0.12, 0, 0.38, 0, "a88642", 0.8],
 		[0.055, 0.14, 0.055, 0, 0.46, 0, "d8cfb4"]]},
-	lantern = {name = "the lantern", kg = 1.6, hurts = 60, tough = 5.0, bits = "c8a060", sounds = ["clack", "shatter"], does = "oil", lit = "ff9a40", lies = {crypt = 2, tank = 2, hedge = 1, bowels = 1}, boxes = [[0.18, 0.05, 0.18, 0, 0.025, 0, "26221c", 0.6], [0.13, 0.17, 0.13, 0, 0.135, 0, "*ff9a40"],
+	lantern = {name = "the lantern", kg = 1.6, hurts = 60, tough = 5.0, bits = "c8a060", sounds = ["hold_bottle", "tap_bottle", "split_bottle"], does = "oil", lit = "ff9a40", lies = {crypt = 2, tank = 2, hedge = 1, bowels = 1}, boxes = [[0.18, 0.05, 0.18, 0, 0.025, 0, "26221c", 0.6], [0.13, 0.17, 0.13, 0, 0.135, 0, "*ff9a40"],
 		[0.022, 0.18, 0.022, 0.075, 0.135, 0.075, "26221c", 0.6], [0.022, 0.18, 0.022, -0.075, 0.135, 0.075, "26221c", 0.6], [0.022, 0.18, 0.022, 0.075, 0.135, -0.075, "26221c", 0.6], [0.022, 0.18, 0.022, -0.075, 0.135, -0.075, "26221c", 0.6],
 		[0.18, 0.04, 0.18, 0, 0.24, 0, "26221c", 0.6], [0.08, 0.06, 0.08, 0, 0.285, 0, "26221c", 0.6]]},
-	bell = {name = "the bell", kg = 4.0, hurts = 150, tough = 99, bits = "c89a3c", sounds = ["clack", "ship_bell"], does = "rings", lies = {arch = 3, crypt = 1}, boxes = [[0.28, 0.06, 0.28, 0, 0.03, 0, "a88642", 0.9], [0.23, 0.08, 0.23, 0, 0.1, 0, "b8924a", 0.9], [0.18, 0.1, 0.18, 0, 0.19, 0, "a88642", 0.9],
+	bell = {name = "the bell", kg = 4.0, hurts = 150, tough = 99, bits = "c89a3c", sounds = ["hold_sheet", "tap_sheet", "split_sheet"], does = "rings", lies = {arch = 3, crypt = 1}, boxes = [[0.28, 0.06, 0.28, 0, 0.03, 0, "a88642", 0.9], [0.23, 0.08, 0.23, 0, 0.1, 0, "b8924a", 0.9], [0.18, 0.1, 0.18, 0, 0.19, 0, "a88642", 0.9],
 		[0.1, 0.03, 0.1, 0, 0.255, 0, "b8924a", 0.9], [0.045, 0.16, 0.045, 0, 0.35, 0, "4a2e18"]]},
-	cone = {name = "the cone", kg = 1.6, hurts = 40, tough = 99, bits = "c8501a", sounds = ["cloth_grab", "belly_slap"], does = "hat", lies = {container = 4}, boxes = [[0.34, 0.04, 0.34, 0, 0.02, 0, "26282c"], [0.24, 0.14, 0.24, 0, 0.11, 0, "c8501a"], [0.19, 0.1, 0.19, 0, 0.23, 0, "d8d4c4"], [0.13, 0.14, 0.13, 0, 0.35, 0, "c8501a"]]},
-	brick = {name = "the brick", kg = 3.2, hurts = 160, tough = 12.0, bits = "7a4030", sounds = ["paving", "masonry"], lies = {container = 3, tank = 2, crypt = 1}, boxes = [[0.24, 0.11, 0.13, 0, 0.055, 0, "7a4634"]]},
-	bucket = {name = "the bucket", kg = 1.4, hurts = 50, tough = 99, bits = "8b9599", sounds = ["clack", "ricochet"], does = "hat", lies = {container = 2, tank = 2, hedge = 1, tile = 1, bowels = 1}, boxes = [[0.22, 0.03, 0.22, 0, 0.015, 0, "5f686c", 0.7], [0.27, 0.26, 0.025, 0, 0.15, 0.125, "8b9599", 0.7], [0.27, 0.26, 0.025, 0, 0.15, -0.125, "8b9599", 0.7],
+	cone = {name = "the cone", kg = 1.6, hurts = 40, tough = 99, bits = "c8501a", sounds = ["hold_rubber", "tap_rubber", "split_rubber"], does = "hat", lies = {container = 4}, boxes = [[0.34, 0.04, 0.34, 0, 0.02, 0, "26282c"], [0.24, 0.14, 0.24, 0, 0.11, 0, "c8501a"], [0.19, 0.1, 0.19, 0, 0.23, 0, "d8d4c4"], [0.13, 0.14, 0.13, 0, 0.35, 0, "c8501a"]]},
+	brick = {name = "the brick", kg = 3.2, hurts = 160, tough = 12.0, bits = "7a4030", sounds = ["hold_block", "tap_block", "split_block"], lies = {container = 3, tank = 2, crypt = 1}, boxes = [[0.24, 0.11, 0.13, 0, 0.055, 0, "7a4634"]]},
+	bucket = {name = "the bucket", kg = 1.4, hurts = 50, tough = 99, bits = "8b9599", sounds = ["hold_sheet", "tap_sheet", "split_sheet"], does = "hat", lies = {container = 2, tank = 2, hedge = 1, tile = 1, bowels = 1}, boxes = [[0.22, 0.03, 0.22, 0, 0.015, 0, "5f686c", 0.7], [0.27, 0.26, 0.025, 0, 0.15, 0.125, "8b9599", 0.7], [0.27, 0.26, 0.025, 0, 0.15, -0.125, "8b9599", 0.7],
 		[0.025, 0.26, 0.225, 0.123, 0.15, 0, "7c868a", 0.7], [0.025, 0.26, 0.225, -0.123, 0.15, 0, "7c868a", 0.7], [0.3, 0.02, 0.02, 0, 0.29, 0.13, "4a5054", 0.7], [0.3, 0.02, 0.02, 0, 0.29, -0.13, "4a5054", 0.7]]},
-	propane = {name = "the gas bottle", kg = 13.0, hurts = 220, tough = 6.5, both = true, bits = "c03a2a", sounds = ["clack", "ricochet"], does = "bursts", lies = {container = 2, tank = 2}, boxes = [[0.28, 0.05, 0.28, 0, 0.025, 0, "7a2018", 0.5], [0.32, 0.4, 0.24, 0, 0.25, 0, "b8362a", 0.5], [0.24, 0.4, 0.32, 0, 0.25, 0, "b8362a", 0.5],
+	propane = {name = "the gas bottle", kg = 13.0, hurts = 220, tough = 6.5, both = true, bits = "c03a2a", sounds = ["hold_sheet", "tap_sheet", "split_sheet"], does = "bursts", lies = {container = 2, tank = 2}, boxes = [[0.28, 0.05, 0.28, 0, 0.025, 0, "7a2018", 0.5], [0.32, 0.4, 0.24, 0, 0.25, 0, "b8362a", 0.5], [0.24, 0.4, 0.32, 0, 0.25, 0, "b8362a", 0.5],
 		[0.324, 0.09, 0.244, 0, 0.29, 0, "d8d4c4"], [0.244, 0.09, 0.324, 0, 0.29, 0, "d8d4c4"], [0.22, 0.05, 0.22, 0, 0.475, 0, "b8362a", 0.5], [0.06, 0.07, 0.06, 0, 0.53, 0, "a88642", 0.8], [0.15, 0.03, 0.03, 0, 0.57, 0, "26282c", 0.6]]},
-	jerrycan = {name = "the can of petrol", kg = 9.0, hurts = 150, tough = 7.5, bits = "4a5a3a", sounds = ["clack", "ricochet"], does = "petrol", lies = {container = 2, tank = 1}, boxes = [[0.34, 0.4, 0.15, 0, 0.2, 0, "5a6a42", 0.3], [0.26, 0.05, 0.156, 0, 0.13, 0, "4a5a36", 0.3], [0.26, 0.05, 0.156, 0, 0.27, 0, "4a5a36", 0.3],
+	jerrycan = {name = "the can of petrol", kg = 9.0, hurts = 150, tough = 7.5, bits = "4a5a3a", sounds = ["hold_sheet", "tap_sheet", "split_sheet"], does = "petrol", lies = {container = 2, tank = 1}, boxes = [[0.34, 0.4, 0.15, 0, 0.2, 0, "5a6a42", 0.3], [0.26, 0.05, 0.156, 0, 0.13, 0, "4a5a36", 0.3], [0.26, 0.05, 0.156, 0, 0.27, 0, "4a5a36", 0.3],
 		[0.22, 0.03, 0.05, 0.03, 0.44, 0, "46542f", 0.3], [0.07, 0.06, 0.08, -0.13, 0.43, 0, "26282c", 0.5]]},
-	pot = {name = "the flower pot", kg = 4.0, hurts = 140, tough = 5.5, bits = "9a5a34", sounds = ["clack", "pottery"], lies = {hedge = 4}, boxes = [[0.2, 0.18, 0.2, 0, 0.09, 0, "9a5a34"], [0.27, 0.07, 0.27, 0, 0.215, 0, "a8643c"], [0.22, 0.02, 0.22, 0, 0.255, 0, "2c1f14"], [0.03, 0.24, 0.03, 0, 0.37, 0, "4a5a2a", 0, 0.3, 0.1],
+	pot = {name = "the flower pot", kg = 4.0, hurts = 140, tough = 5.5, bits = "9a5a34", sounds = ["hold_china", "tap_china", "split_china"], lies = {hedge = 4}, boxes = [[0.2, 0.18, 0.2, 0, 0.09, 0, "9a5a34"], [0.27, 0.07, 0.27, 0, 0.215, 0, "a8643c"], [0.22, 0.02, 0.22, 0, 0.255, 0, "2c1f14"], [0.03, 0.24, 0.03, 0, 0.37, 0, "4a5a2a", 0, 0.3, 0.1],
 		[0.16, 0.1, 0.15, 0.02, 0.46, 0, "35592c", 0, 0.5, 0.2], [0.11, 0.1, 0.11, -0.01, 0.54, 0.02, "8a1424", 0, 0.7, 0]]},
-	gnome = {name = "the gnome", kg = 6.0, hurts = 200, tough = 13.0, bits = "b04030", sounds = ["clack", "masonry"], lies = {hedge = 2}, boxes = [[0.24, 0.07, 0.24, 0, 0.035, 0, "2a2622"], [0.22, 0.17, 0.17, 0, 0.155, 0, "2f5a8a"], [0.226, 0.03, 0.176, 0, 0.13, 0, "26221c"], [0.16, 0.13, 0.15, 0, 0.3, 0, "c89a7c"],
+	gnome = {name = "the gnome", kg = 6.0, hurts = 200, tough = 13.0, bits = "b04030", sounds = ["hold_block", "tap_block", "split_block"], lies = {hedge = 2}, boxes = [[0.24, 0.07, 0.24, 0, 0.035, 0, "2a2622"], [0.22, 0.17, 0.17, 0, 0.155, 0, "2f5a8a"], [0.226, 0.03, 0.176, 0, 0.13, 0, "26221c"], [0.16, 0.13, 0.15, 0, 0.3, 0, "c89a7c"],
 		[0.17, 0.13, 0.06, 0, 0.235, -0.09, "d8d4c8"], [0.035, 0.035, 0.03, -0.04, 0.33, -0.08, "0e0a08"], [0.035, 0.035, 0.03, 0.04, 0.33, -0.08, "0e0a08"], [0.045, 0.045, 0.05, 0, 0.3, -0.095, "d8806a"], [0.18, 0.07, 0.17, 0, 0.395, 0.005, "b02a20"], [0.13, 0.08, 0.13, 0, 0.465, 0.015, "b02a20"], [0.07, 0.09, 0.07, 0, 0.545, 0.03, "b02a20"]]},
-	chair = {name = "the chair", kg = 7.0, hurts = 170, tough = 6.5, both = true, bits = "5a4a34", sounds = ["cloth_grab", "crate_snaps"], lies = {office = 4, tile = 1, bowels = 2}, boxes = [[0.44, 0.06, 0.42, 0, 0.45, 0, "3a4a5a"], [0.42, 0.4, 0.05, 0, 0.78, 0.2, "3a4a5a"], [0.04, 0.45, 0.04, 0.19, 0.225, 0.18, "8b9094", 0.8], [0.04, 0.45, 0.04, -0.19, 0.225, 0.18, "8b9094", 0.8],
+	chair = {name = "the chair", kg = 7.0, hurts = 170, tough = 6.5, both = true, bits = "5a4a34", sounds = ["hold_timber", "tap_timber", "split_timber"], lies = {office = 4, tile = 1, bowels = 2}, boxes = [[0.44, 0.06, 0.42, 0, 0.45, 0, "3a4a5a"], [0.42, 0.4, 0.05, 0, 0.78, 0.2, "3a4a5a"], [0.04, 0.45, 0.04, 0.19, 0.225, 0.18, "8b9094", 0.8], [0.04, 0.45, 0.04, -0.19, 0.225, 0.18, "8b9094", 0.8],
 		[0.04, 0.45, 0.04, 0.19, 0.225, -0.18, "8b9094", 0.8], [0.04, 0.45, 0.04, -0.19, 0.225, -0.18, "8b9094", 0.8], [0.04, 0.2, 0.04, 0.15, 0.55, 0.21, "8b9094", 0.8], [0.04, 0.2, 0.04, -0.15, 0.55, 0.21, "8b9094", 0.8]]},
-	monitor = {name = "the screen", kg = 8.0, hurts = 190, tough = 6.0, both = true, bits = "9ab8c8", sounds = ["clack", "shatter"], lies = {office = 2}, boxes = [[0.24, 0.04, 0.24, 0, 0.02, 0, "9a978c"], [0.1, 0.05, 0.1, 0, 0.06, 0, "8a877c"], [0.42, 0.34, 0.2, 0, 0.25, -0.06, "b0ada0"], [0.32, 0.26, 0.18, 0, 0.25, 0.12, "a09d90"],
+	monitor = {name = "the screen", kg = 8.0, hurts = 190, tough = 6.0, both = true, bits = "9ab8c8", sounds = ["hold_bottle", "tap_bottle", "split_bottle"], lies = {office = 2}, boxes = [[0.24, 0.04, 0.24, 0, 0.02, 0, "9a978c"], [0.1, 0.05, 0.1, 0, 0.06, 0, "8a877c"], [0.42, 0.34, 0.2, 0, 0.25, -0.06, "b0ada0"], [0.32, 0.26, 0.18, 0, 0.25, 0.12, "a09d90"],
 		[0.35, 0.27, 0.02, 0, 0.26, -0.165, "101a20", 0.9]]},
-	mug = {name = "the mug", kg = 0.4, hurts = 45, tough = 5.0, bits = "c8c4b4", sounds = ["clack", "pottery"], lies = {office = 3}, boxes = [[0.1, 0.11, 0.1, 0, 0.055, 0, "c8c0ac"], [0.102, 0.03, 0.102, 0, 0.06, 0, "b01818"], [0.075, 0.006, 0.075, 0, 0.112, 0, "2a1810"], [0.04, 0.07, 0.02, 0.07, 0.055, 0, "c8c0ac"]]},
-	extinguisher = {name = "the extinguisher", kg = 9.0, hurts = 200, tough = 7.0, both = true, bits = "b02a20", sounds = ["clack", "ricochet"], does = "foam", lies = {office = 2, tile = 1, neon = 1, tank = 1}, boxes = [[0.17, 0.46, 0.13, 0, 0.23, 0, "b8241c", 0.4], [0.13, 0.46, 0.17, 0, 0.23, 0, "b8241c", 0.4], [0.174, 0.12, 0.134, 0, 0.26, 0, "d8d4c4"],
+	mug = {name = "the mug", kg = 0.4, hurts = 45, tough = 5.0, bits = "c8c4b4", sounds = ["hold_china", "tap_china", "split_china"], lies = {office = 3}, boxes = [[0.1, 0.11, 0.1, 0, 0.055, 0, "c8c0ac"], [0.102, 0.03, 0.102, 0, 0.06, 0, "b01818"], [0.075, 0.006, 0.075, 0, 0.112, 0, "2a1810"], [0.04, 0.07, 0.02, 0.07, 0.055, 0, "c8c0ac"]]},
+	extinguisher = {name = "the extinguisher", kg = 9.0, hurts = 200, tough = 7.0, both = true, bits = "b02a20", sounds = ["hold_sheet", "tap_sheet", "split_sheet"], does = "foam", lies = {office = 2, tile = 1, neon = 1, tank = 1}, boxes = [[0.17, 0.46, 0.13, 0, 0.23, 0, "b8241c", 0.4], [0.13, 0.46, 0.17, 0, 0.23, 0, "b8241c", 0.4], [0.174, 0.12, 0.134, 0, 0.26, 0, "d8d4c4"],
 		[0.08, 0.05, 0.08, 0, 0.485, 0, "26282c", 0.5], [0.04, 0.04, 0.2, 0, 0.53, 0.03, "26282c", 0.5], [0.03, 0.3, 0.03, 0.1, 0.36, 0, "16181c"]]},
-	sink = {name = "the sink", kg = 15.0, hurts = 300, tough = 5.5, both = true, bits = "c8d0cc", sounds = ["paving", "pottery"], lies = {tile = 2}, boxes = [[0.56, 0.06, 0.4, 0, 0.03, 0, "c0c8c4", 0.4], [0.56, 0.16, 0.06, 0, 0.13, 0.17, "ccd4d0", 0.4], [0.56, 0.16, 0.06, 0, 0.13, -0.17, "ccd4d0", 0.4], [0.06, 0.16, 0.28, 0.25, 0.13, 0, "ccd4d0", 0.4], [0.06, 0.16, 0.28, -0.25, 0.13, 0, "ccd4d0", 0.4],
+	sink = {name = "the sink", kg = 15.0, hurts = 300, tough = 5.5, both = true, bits = "c8d0cc", sounds = ["hold_china", "tap_china", "split_china"], lies = {tile = 2}, boxes = [[0.56, 0.06, 0.4, 0, 0.03, 0, "c0c8c4", 0.4], [0.56, 0.16, 0.06, 0, 0.13, 0.17, "ccd4d0", 0.4], [0.56, 0.16, 0.06, 0, 0.13, -0.17, "ccd4d0", 0.4], [0.06, 0.16, 0.28, 0.25, 0.13, 0, "ccd4d0", 0.4], [0.06, 0.16, 0.28, -0.25, 0.13, 0, "ccd4d0", 0.4],
 		[0.05, 0.14, 0.05, 0, 0.27, 0.16, "8b9599", 0.9], [0.05, 0.04, 0.14, 0, 0.33, 0.1, "8b9599", 0.9]]},
-	stool = {name = "the stool", kg = 5.0, hurts = 150, tough = 8.5, bits = "6a4c2c", sounds = ["clack", "crate_snaps"], lies = {tile = 2, arch = 2, neon = 2}, boxes = [[0.34, 0.06, 0.34, 0, 0.52, 0, "6a4c2c"], [0.045, 0.5, 0.045, 0.12, 0.25, 0.12, "4a3420"], [0.045, 0.5, 0.045, -0.12, 0.25, 0.12, "4a3420"], [0.045, 0.5, 0.045, 0.12, 0.25, -0.12, "4a3420"], [0.045, 0.5, 0.045, -0.12, 0.25, -0.12, "4a3420"],
+	stool = {name = "the stool", kg = 5.0, hurts = 150, tough = 8.5, bits = "6a4c2c", sounds = ["hold_timber", "tap_timber", "split_timber"], lies = {tile = 2, arch = 2, neon = 2}, boxes = [[0.34, 0.06, 0.34, 0, 0.52, 0, "6a4c2c"], [0.045, 0.5, 0.045, 0.12, 0.25, 0.12, "4a3420"], [0.045, 0.5, 0.045, -0.12, 0.25, 0.12, "4a3420"], [0.045, 0.5, 0.045, 0.12, 0.25, -0.12, "4a3420"], [0.045, 0.5, 0.045, -0.12, 0.25, -0.12, "4a3420"],
 		[0.24, 0.035, 0.035, 0, 0.18, 0.12, "4a3420"], [0.24, 0.035, 0.035, 0, 0.18, -0.12, "4a3420"]]},
-	bedpan = {name = "the bedpan", kg = 1.2, hurts = 60, tough = 99, bits = "8b9599", sounds = ["clack", "ricochet"], lies = {tile = 3}, boxes = [[0.28, 0.03, 0.26, 0, 0.015, 0, "9aa4a8", 0.9], [0.3, 0.07, 0.03, 0, 0.06, 0.125, "a8b2b6", 0.9], [0.3, 0.07, 0.03, 0, 0.06, -0.125, "a8b2b6", 0.9], [0.03, 0.07, 0.22, 0.135, 0.06, 0, "a8b2b6", 0.9], [0.03, 0.07, 0.22, -0.135, 0.06, 0, "a8b2b6", 0.9],
+	bedpan = {name = "the bedpan", kg = 1.2, hurts = 60, tough = 99, bits = "8b9599", sounds = ["hold_sheet", "tap_sheet", "split_sheet"], lies = {tile = 3}, boxes = [[0.28, 0.03, 0.26, 0, 0.015, 0, "9aa4a8", 0.9], [0.3, 0.07, 0.03, 0, 0.06, 0.125, "a8b2b6", 0.9], [0.3, 0.07, 0.03, 0, 0.06, -0.125, "a8b2b6", 0.9], [0.03, 0.07, 0.22, 0.135, 0.06, 0, "a8b2b6", 0.9], [0.03, 0.07, 0.22, -0.135, 0.06, 0, "a8b2b6", 0.9],
 		[0.2, 0.03, 0.05, 0.22, 0.08, 0, "8b9599", 0.9]]},
-	jar = {name = "the brain in a jar", kg = 2.4, hurts = 60, tough = 4.5, bits = "a8d8c8", sounds = ["clack", "shatter"], does = "brain", lies = {tile = 2, crypt = 1, bowels = 2}, boxes = [[0.2, 0.03, 0.2, 0, 0.015, 0, "3a3c38"], [0.17, 0.2, 0.17, 0, 0.13, 0, "~9ad8b8"], [0.12, 0.09, 0.14, 0, 0.12, 0, "c87a80"], [0.09, 0.03, 0.12, 0.012, 0.175, 0.005, "d88a90"], [0.18, 0.04, 0.18, 0, 0.25, 0, "3a3c38", 0.5]]},
-	bottle = {name = "the bottle", kg = 0.8, hurts = 75, tough = 4.0, bits = "3a7a4a", sounds = ["clack", "shatter"], lies = {neon = 6, office = 1, container = 1, bowels = 1}, boxes = [[0.085, 0.19, 0.085, 0, 0.095, 0, "2f6a3c", 0.9], [0.055, 0.04, 0.055, 0, 0.21, 0, "2f6a3c", 0.9], [0.035, 0.1, 0.035, 0, 0.275, 0, "2f6a3c", 0.9], [0.088, 0.08, 0.088, 0, 0.09, 0, "d8c890"], [0.04, 0.02, 0.04, 0, 0.33, 0, "a88642", 0.8]]},
-	speaker = {name = "the speaker", kg = 12.0, hurts = 230, tough = 7.0, both = true, bits = "2a2632", sounds = ["clack", "crate_snaps"], lies = {neon = 2}, boxes = [[0.36, 0.56, 0.32, 0, 0.28, 0, "17141c"], [0.26, 0.26, 0.02, 0, 0.2, -0.165, "3a3642", 0.6], [0.1, 0.1, 0.02, 0, 0.2, -0.18, "0e0c12"], [0.14, 0.14, 0.02, 0, 0.44, -0.165, "3a3642", 0.6], [0.05, 0.05, 0.02, 0, 0.44, -0.18, "0e0c12"]]},
+	jar = {name = "the brain in a jar", kg = 2.4, hurts = 60, tough = 4.5, bits = "a8d8c8", sounds = ["hold_bottle", "tap_bottle", "split_bottle"], does = "brain", lies = {tile = 2, crypt = 1, bowels = 2}, boxes = [[0.2, 0.03, 0.2, 0, 0.015, 0, "3a3c38"], [0.17, 0.2, 0.17, 0, 0.13, 0, "~9ad8b8"], [0.12, 0.09, 0.14, 0, 0.12, 0, "c87a80"], [0.09, 0.03, 0.12, 0.012, 0.175, 0.005, "d88a90"], [0.18, 0.04, 0.18, 0, 0.25, 0, "3a3c38", 0.5]]},
+	bottle = {name = "the bottle", kg = 0.8, hurts = 75, tough = 4.0, bits = "3a7a4a", sounds = ["hold_bottle", "tap_bottle", "split_bottle"], lies = {neon = 6, office = 1, container = 1, bowels = 1}, boxes = [[0.085, 0.19, 0.085, 0, 0.095, 0, "2f6a3c", 0.9], [0.055, 0.04, 0.055, 0, 0.21, 0, "2f6a3c", 0.9], [0.035, 0.1, 0.035, 0, 0.275, 0, "2f6a3c", 0.9], [0.088, 0.08, 0.088, 0, 0.09, 0, "d8c890"], [0.04, 0.02, 0.04, 0, 0.33, 0, "a88642", 0.8]]},
+	speaker = {name = "the speaker", kg = 12.0, hurts = 230, tough = 7.0, both = true, bits = "2a2632", sounds = ["hold_timber", "tap_timber", "split_timber"], lies = {neon = 2}, boxes = [[0.36, 0.56, 0.32, 0, 0.28, 0, "17141c"], [0.26, 0.26, 0.02, 0, 0.2, -0.165, "3a3642", 0.6], [0.1, 0.1, 0.02, 0, 0.2, -0.18, "0e0c12"], [0.14, 0.14, 0.02, 0, 0.44, -0.165, "3a3642", 0.6], [0.05, 0.05, 0.02, 0, 0.44, -0.18, "0e0c12"]]},
 }
-const HEAD := {name = "the head", kg = 4.5, hurts = 110, tough = 9.0, bits = "8a1410", sounds = ["cloth_grab", "jaw_club"]} # of a dead enemy. `code` says whose (club.gd)
+const HEAD := {name = "the head", kg = 4.5, hurts = 110, tough = 9.0, bits = "8a1410", sounds = ["hold_scalp", "tap_scalp", "split_scalp"]} # of a dead enemy. `code` says whose (club.gd)
 
 static var models := {} # kind: {boxes, size, copies: [the copies of a box, what the copies are made of]}
 
@@ -405,7 +405,7 @@ func breaks(number: int, at: Vector3, way: Vector3, told := false) -> void:
 			arena.spray(at, (way + Vector3.UP).normalized(), 2.4)
 			for i in 3:
 				arena.splat(Vector3(at.x, arena.level.position.y, at.z) + way * i * 0.4, Vector3.UP, 1.0, Arena.BLOOD))
-		arena.play("plop", at)
+		arena.play(t.sounds[2], at)
 		return
 	var m := model(kind)
 	var pieces := []
@@ -424,7 +424,7 @@ func breaks(number: int, at: Vector3, way: Vector3, told := false) -> void:
 			chips.fastest = 7.5
 			chips.life = 0.9
 			chips.smallest = 0.35)
-	arena.play(t.sounds[1], at, randf_range(0.8, 0.95), 4)
+	arena.play(t.sounds[2], at, randf_range(0.93, 1.12) * clampf(1.12 - t.kg * 0.03, 0.67, 1.1), 3)
 	if t.has("does") and has_method("does_" + t.does):
 		call("does_" + t.does, null, at, not told)
 
@@ -486,7 +486,7 @@ func does_bursts(_b: Variant, at: Vector3, ours: bool) -> void:
 
 # Cold white powder: puts out every fire around, and nobody in the cloud sees anything.
 func does_foam(_b: Variant, at: Vector3, ours: bool) -> void:
-	arena.play("gas_jet", at, 1.3)
+	arena.play("foam_burst", at)
 	cloud(at, "dfe6e8", 60, 1.5, 3.6)
 	cloud(at + Vector3.UP * 0.4, "c8d2d6", 30, 1.0, 4.6)
 	for cell: Vector2i in arena.blaze.cells.keys(): # on every machine
@@ -508,7 +508,7 @@ func does_brain(_b: Variant, at: Vector3, ours: bool) -> void:
 
 # The bell rings with every bump, and the dead come to a bell.
 func does_rings(b: Variant, at: Vector3, ours: bool) -> void:
-	arena.play("ship_bell", at, 1.35)
+	arena.play("hand_bell", at, randf_range(0.96, 1.05), clampf(b.linear_velocity.length() * 1.5 - 13, -14, 1) if is_instance_valid(b) else -6)
 	if ours and b:
 		call_to(b, CALLS.bell)
 
@@ -561,7 +561,7 @@ func puts_on(e: Node3D, kind: String, number: int, told := false) -> void:
 	on.scale = Vector3.ONE * (1.32 if kind == "bucket" else 1.15)
 	e.pieces[1].mesh.add_child(on)
 	hats.append({e = e, look = on, kind = kind, left = HATS, number = number, mine = not told})
-	arena.play(about(kind).sounds[1], e.position + Vector3.UP * 1.6, 0.8, 3)
+	arena.play("pail_head", e.position + Vector3.UP * 1.6, 1.0 if kind == "bucket" else 0.74)
 
 # The hands get the bucket off in the end.
 func wears_out(delta: float) -> void:
@@ -589,7 +589,7 @@ func shot(b: RigidBody3D, at: Vector3, dir: Vector3, force: float) -> void:
 	if t.get("does") in ["bursts", "petrol"]:
 		if number not in leaks:
 			leaks[number] = 0.9
-			arena.play_for_all("gas_jet", at, 1.25)
+			arena.play_for_all("gas_whistle", at)
 			wakes(b)
 			b.apply_impulse((dir * 1.5 + Vector3.UP * 2.0) * b.mass, at - b.global_position)
 		return
