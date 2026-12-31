@@ -43,3 +43,5 @@ Issue 84, idea 26, picked by the user on 2026-12-30, who wants a separate level 
 ## Friends
 
 - One audience for all. Each game judges the player's own kills and tells the verdict (message `show`, `hear`), so all needles go up alike. A friend who joins gets `state`.
+
+Each clap comes from a seat. A shot at the audience leaves a second before the gasp and boos. The studio hum follows the power. Try `--fight=broadcast`.

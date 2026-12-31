@@ -2616,6 +2616,23 @@ func encounter(a, which: String) -> bool:
 				assert(cue in a.heard, cue)
 			d.bursts()
 			await frames(73)
+		"broadcast":
+			a.Horde.prepare()
+			a.hud.console.run("show")
+			a.timer = INF
+			a.to_spawn = 0
+			await frames(120)
+			var s = a.studio
+			p.position = s.to_global(s.middle) + Vector3.UP * 0.1
+			p.velocity = Vector3.ZERO
+			await frames(305)
+			assert("dead_palm" in a.heard and "show_light" in a.heard)
+			for call in ["roar", "gun", "hands", "bone"]:
+				a.hud.console.run("show " + call)
+				await frames(99)
+			s.live.hits(0, true, false)
+			await frames(170)
+			assert("row_shock" in a.heard and "dead_boo" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

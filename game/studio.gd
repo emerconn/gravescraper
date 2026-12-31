@@ -440,6 +440,8 @@ func aims(c: Dictionary, delta: float) -> void:
 	if c.arm:
 		var to: Vector3 = c.base.to_local(star) * Vector3(1, 0, 1)
 		var wants := clampf(atan2(-to.x, -to.z), -1.0, 1.0)
+		if absf(c.arm.rotation.y - wants) > 0.27 and Time.get_ticks_msec() - arena.heard.get("camera_arm", -2000) > 1350:
+			arena.play("camera_arm", c.head.global_position, randf_range(0.82, 1.07))
 		c.arm.rotation.y = lerp_angle(c.arm.rotation.y, wants, 1 - exp(-delta * 1.3))
 		c.arm.rotation.x = 0.27 + 0.05 * sin(clock * 0.6 + c.base.position.x)
 		from = to_local(c.arm.to_global(Vector3(0, c.hangs, -c.long)))

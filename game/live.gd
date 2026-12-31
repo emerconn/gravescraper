@@ -68,11 +68,14 @@ var tossed := {} # what the audience has thrown: number, and the thing
 
 func _physics_process(delta: float) -> void:
 	if arena.studio != studio or arena.over:
+		arena.hush(studio.get_node_or_null("motor_tape_hum"))
 		return
 	t += delta
 	guards(delta)
 	if dark or not studio.crowd:
+		arena.hush(studio.get_node_or_null("motor_tape_hum"))
 		return
+	arena.sounds.engine(studio, "tape_hum", 1.0, -4 if on else 0, studio.to_global(studio.middle) + Vector3.UP * 3)
 	if not ran:
 		if t > 2.0 and (in_hall(arena.player.global_position) or t > 45):
 			starts()
@@ -81,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	if counts < 4 and t > counts * 0.8:
 		counts += 1
 		says(["3", "2", "1", "LIVE"][counts - 1])
-		arena.play("starter_tick" if counts < 4 else "prize_draw", studio.to_global(studio.middle), 1.0, 2)
+		arena.play("show_clock" if counts < 4 else "show_light", studio.to_global(studio.middle))
 		if counts == 4:
 			on = true
 			clapping = 3.5
@@ -212,7 +215,7 @@ func gains(best: String, sum: float, many: int, seen: int, mine: bool) -> void:
 		booing = 0.0
 	if sum > 13 or mood > 0.9 and cheering < -4:
 		cheering = 2.4
-		arena.play("many_throats", studio.to_global(studio.spot(0, 13, 1.5)), randf_range(0.9, 1.1), 3)
+		arena.play("show_rise", studio.to_global(studio.spot(0, 13, 1.5)))
 	if pot >= next:
 		given += 1
 		next = pot + GIFT + 5 * given
@@ -327,7 +330,7 @@ func throws_out() -> void:
 	var from: Vector3 = p.global_position
 	var to := lane(from)
 	thrown += 1
-	arena.play("push_back")
+	arena.play("show_push")
 	says("OFF THE SEATS")
 	if thrown > 2:
 		p.global_position = to + Vector3.UP * 0.05
@@ -355,7 +358,7 @@ func carries(delta: float) -> void:
 func eats(e: Node3D, at: Vector3) -> void:
 	for k in 4:
 		arena.spray(at + Vector3.UP * 0.4, Vector3(randf_range(-1, 1), 1.2, randf_range(-1, 1)).normalized(), 2.4)
-	arena.play_for_all("crowd_pulp", at, 0.9, 3)
+	arena.play_for_all("row_feast", at)
 	arena.slay(e)
 	if e.pieces.size() >= e.own and not e.burst:
 		arena.later.append([e.get_instance_id(), "blow_apart", [0.9]])
@@ -402,8 +405,9 @@ func hits(i: int, head: bool, mine: bool) -> void:
 	s.head = head
 	var at: Vector3 = studio.to_global(s.at) + Vector3.UP * (1.32 if head else 0.95)
 	arena.only_here(arena.spray.bind(at, (at - arena.player.camera.global_position).normalized() + Vector3.UP * 0.5, 1.7))
-	arena.play("head" if head else "gore", at)
-	arena.play("crowd_gasp", at, randf_range(0.8, 1.0))
+	arena.play("seat_wound", at, 1.27 if head else 0.94)
+	palms = 1.0 # the audience takes a breath before the boos
+	arena.play("row_shock", at)
 	mood = maxf(mood - 0.13, 0)
 	clapping = 0.0
 	cheering = 0.0
@@ -420,14 +424,14 @@ func sounds(delta: float) -> void:
 		return
 	palms -= delta
 	while palms < 0:
-		palms += 0.055 if claps > 0.2 else 0.24
+		palms += randf_range(0.028, 0.082) if claps > 0.2 else randf_range(0.19, 0.29)
 		var s: Dictionary = studio.seats[randi() % studio.seats.size()]
 		if s.gone >= 0:
 			continue
 		if claps > 0.2:
-			arena.play("rush_palm", studio.to_global(s.at) + Vector3.UP, randf_range(1.0, 1.7), -9 + 5 * claps)
+			arena.play("dead_palm", studio.to_global(s.at) + Vector3.UP, randf_range(0.69, 1.34), -7 + 5 * claps)
 		else:
-			arena.play("groan", studio.to_global(s.at) + Vector3.UP, randf_range(0.55, 0.8), -3)
+			arena.play("dead_boo", studio.to_global(s.at) + Vector3.UP, randf_range(0.73, 1.28))
 
 # --- Friends ---
 
@@ -524,7 +528,7 @@ class Tossed extends Node3D:
 				look.add_child(Arena.mesh_box(Vector3(0.05, 0.05, 0.9), Arena.matte(Color("6a4a2a"))))
 				look.add_child(Arena.mesh_box(Vector3(0.05, 0.3, 0.24), Arena.matte(Color("8a9096")), Vector3(0, 0.1, -0.36)))
 		Arena.shadeless(look)
-		arena.play("whirl" if what != "bone" else "bone_sails", from, randf_range(0.9, 1.15), 2)
+		arena.sounds.passing("row_toss", self, from, 1.24 if what == "bone" else 0.92)
 
 	# From now on this gun lies here, or nothing.
 	func becomes(g: Dictionary) -> void:
@@ -574,7 +578,7 @@ class Tossed extends Node3D:
 				t = 0.0
 				look.rotation = Vector3(0, randf() * TAU, PI / 2 if what == "gun" else 0.0)
 				look.position.y = 0.09 if what == "gun" else 0.1
-				arena.play("mag_drop" if what == "gun" else "flesh_drop", to, 0.8, 3)
+				arena.play("show_skid" if what == "gun" else "show_drop", to)
 				if what == "gun":
 					add_child(Arena.lamp_of(Color("ffd48a"), 2.6, 1.0, Vector3.UP * 0.6))
 
@@ -589,7 +593,7 @@ class Tossed extends Node3D:
 			palms[i].position.x = (0.035 + 0.12 * maxf(beat, 0)) * (1 if i else -1)
 		look.position.y = 0.1 + 0.09 * maxf(beat, 0)
 		if beat < 0 and sin((t - delta) * 16) >= 0:
-			arena.play("palm_close", global_position, randf_range(1.2, 1.5), -6)
+			arena.play("hop_clap", global_position, randf_range(0.91, 1.17))
 		var off: Vector3 = (arena.player.global_position - global_position) * Vector3(1, 0, 1)
 		if off.length() > 0.1:
 			look.rotation.y = lerp_angle(look.rotation.y, atan2(-off.x, -off.z), 1 - exp(-delta * 5))
@@ -598,8 +602,7 @@ class Tossed extends Node3D:
 			global_position = on
 		if off.length() < 0.9 and absf(arena.player.global_position.y - global_position.y) < 1.2 and not arena.player.down: # five for a job well done
 			arena.earn(PAYS * arena.wave, true)
-			arena.play("palm_stone", global_position, 1.3)
-			arena.play("coins")
+			arena.play("cold_five", global_position)
 			arena.burst(global_position + Vector3.UP * 0.4, Color("ffd48a"), 26)
 			live.tell(["took", id, "", 0])
 			leaves()
