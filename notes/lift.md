@@ -15,16 +15,19 @@ Until 2026-12-31 the lift came after every boss and skipped four floors. The use
 
 | File | What the file does |
 |---|---|
-| `game/lift.gd` | What always stands on that floor, the lift, the way up, the storeys that slam down, who jumps on, falling off, the arrival, friends. |
+| `game/lift.gd` | How the stairs break and the lift comes, the way up, the storeys that slam down, who jumps on, falling off, the arrival, friends. |
 | `game/lift_look.gd` | The broken stairs, the deck with the cage, the masts, the motor with the row of lamps, the storeys, the counterweight. |
 
 ## The floor
 
 - **Which floor, and why 14:** the last floor before a boss is the only one where nothing else big comes (no falling floor, no chains, no crane). Before floors 5 and 10 the first runs and the bridge need the room.
 - **The place is always the same** (`DECK`, `MOUTH`, `BROKEN`): floor 14 and floor 15 both end one cell beside the stairs (`area` in `floors.gd`), and there hangs the lift. Suite `-- sides` looks at 120 towers.
-- **The floor has the gap in the parapet from the start** (`gates`, asked by `gates_of` in `builder.gd`), closed by `bars`. A new thing along the edge of a floor has to ask `gates_of`.
+- **Nothing shows before the floor is cleared** (the user, 2026-12-31): no broken stairs, no lift and no word on the display. The stairs are built with the floor, but hidden and soft (`wrecks`, `is_hard`), and where the lift will be stands an ordinary piece of parapet (`bars`), because `gates` leaves a gap in the parapet of the floor (`gates_of` in `builder.gd`).
+- **What happens then** (`breaks`, `frames`): the stairs grow as on every floor (`GROWS`), the upper half cracks off and comes down (`CRACKS`, `CRASHES`), the steel frame shoots up past the edge (`FRAME`), and the lift comes up the frame (`COMES`) and breaks the parapet away. The lift is ready some nine seconds after the last enemy.
+- **A player who stands where the stairs grow is pushed aside** (`stands_aside`).
+- **A floor the player comes back to** has the broken stairs from the start (`known`).
 - **Fewer enemies than elsewhere** (two of three, `start_wave`), because the ride is the second half of the fight.
-- **The lift hangs `HANGS` metres up** until the floor is cleared, so nobody gets on early. Then `lower_next` in `arena.gd` wakes the lift instead of a floor, and no stairs grow (`build_stairs`). `next` is an empty node far up then, so everything that asks `arena.next` knows that the floor is cleared.
+- **`lower_next` in `arena.gd` wakes the lift** instead of a floor, and no whole stairs grow (`build_stairs`). `next` is an empty node far up then, so everything that asks `arena.next` knows that the floor is cleared.
 - **`stairs_foot` is the place before the lift there**, so the arrow, the lamps and the zombies between the player and the way up are right.
 - **A player who falls from floor 15 back down** finds the lift again, and nobody jumps on (`calm`).
 
@@ -43,7 +46,9 @@ Until 2026-12-31 the lift came after every boss and skipped four floors. The use
 - **Who comes** (`JUMPERS`, `DROPS`, `sends`): by the height and not by the clock, so a fast lift meets more enemies at once. Who hasn't jumped when the windows are gone has missed the lift.
 - **What the lift costs** (2026-12-31, 1728x1080x2): 290 frames a second with a crowd aboard, 301 while the lift waits.
 - **How hard** (`-- robot` on the way from floor 5 to 10, when the lift still did that, a bot that never misses, 2026-12-31): 40 to 50 seconds, and up to half of all health. With a quarter fewer enemies the bot lost nothing on three of four towers.
-- **The storeys** (`stacks`) slam down just ahead of the lift, because the tower has no more floors yet. The boss's floor comes last.
+- **All storeys come down in one piece** (`stacks`, `block`; the user, 2026-12-31), with the boss's floor on top, when the player pulls the lever, and only then the lift moves. Before, each storey fell alone, just ahead of the lift.
+- **The enemies in the windows are real enemies** (`prepares`, `pounds`, `jumps`; the user: "look fake and like shit"): whole bodies, two deep, who look at the player and beat against the glass. The enemy who jumps is the very enemy who stood there. Before, each was a box with a box for a head from the night train. The enemies are made one by one while the player takes a coffin, and drawn only near the deck.
+- **The frame has a head** (`LONG` metres over the deck) that comes nearer on the way up, and the cables end there (`stretches`).
 - **Falling off** (`catches`): a chain with a hook hangs under the deck, and the player comes to on the deck again for 40 health (`wakes` in `edge.gd`), alone and with friends. With less health the fall is the end. No window and no cradle there (`falls_from`, `catches_rope` in `last.gd`): both would hang beside a tower that sinks.
 
 ## Friends

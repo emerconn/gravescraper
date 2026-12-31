@@ -343,7 +343,7 @@ class Site extends Node:
 		if not hoisted and not lifts:
 			posts = await arena.builder.add_edges(root, plan, look, inside, frame, self)
 		if Floors.plan_of(tower, number) == "shaft":
-			Arena.Lift.wrecks(root, arena)
+			Arena.Lift.wrecks(root, arena, true if note or how.has("dark") else false)
 		if Floors.plan_of(tower, number) == "railway" and not how.has("holes"):
 			var line := Arena.Train.new()
 			root.add_child(line)

@@ -1012,7 +1012,7 @@ func start_wave() -> void:
 		coop.net.tell("wave", [wave, to_spawn])
 	if goal:
 		player.last.goes_on()
-	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).name if bowels else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else "THE STAIRS ARE BROKEN" if lift and lift.is_way() else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
+	hud.announce("FLOOR %d\n%s" % [wave, goal.title() if goal else Floors.theme(tower_seed, wave).name if bowels else "%s\n%s" % [Floors.NAMES.railway, Floors.TWISTS[twist()].name] if train and twist() else "THE NEXT FLOOR HANGS ON CHAINS" if slab else Floors.TWISTS[twist()].name if twist() else Floors.NAMES.railway if train else "THE BLACK FORGE IS OUT THERE" if Floors.has_press(wave) and wave <= Floors.PRESSES else Floors.theme(tower_seed, wave).name], true)
 	danger.quiet = 0
 	danger.knock = 0 if boss_due else 1.3
 
@@ -1574,7 +1574,7 @@ func brings_brute(at: Vector3, facing: float, kind := "brute") -> Enemy:
 	return null
 
 # climbs: the edge over which this enemy has to come, {at, edge, legs} (`sends_up` in rush.gd).
-func spawn_enemy(kind := "", climbs := {}) -> Enemy:
+func spawn_enemy(kind := "", climbs := {}, look := -1) -> Enemy:
 	var legs: bool = climbs.get("legs", kind != "" or randf() >= LEGLESS or wave < 2)
 	var carries := ""
 	var any := kind == "" # nobody asked for this one
@@ -1616,6 +1616,8 @@ func spawn_enemy(kind := "", climbs := {}) -> Enemy:
 	var e := make_enemy(kind)
 	if carries:
 		e.look = Carrier.look_of(carries)
+	elif look >= 0:
+		e.look = look
 		e.brings = true
 	if kind in Enemy.BOSSES:
 		boss = e

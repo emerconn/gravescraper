@@ -103,15 +103,19 @@ func fights() -> void:
 	a.go_to_floor(a.Floors.LIFT)
 	await frames(200)
 	var l = a.lift
-	check(l != null and l.mood == "hangs" and l.site.solid and l.site.root.position.y > a.floor_y(a.wave) + 6, "the lift hangs over the player's head from the start")
+	var stairs: Node3D = a.level.get_node_or_null("broken_stairs")
+	check(l != null and l.mood == "hangs" and l.site == null and l.masts == null and stairs != null and not stairs.visible and a.grid.is_point_solid(l.BROKEN.position) == false, "during the fight nothing shows of the lift or of the broken stairs (the user)")
+	p.position = a.cell_center(l.BROKEN.position.x, l.BROKEN.position.y + 2) + Vector3.UP * (a.floor_y(a.wave) + 0.1)
+	await frames(20)
+	check(a.is_roof(p.position) and absf(p.position.y - a.floor_y(a.wave)) < 0.2, "the player walks where the stairs will be")
 	check(a.to_spawn + a.alive > 10 and a.to_spawn + a.alive < a.usual(a.wave), "%d enemies, fewer than on other floors" % [a.to_spawn + a.alive])
-	check(a.level.has_node("broken_stairs") and a.level.has_node("bars"), "the broken stairs lie there, and bars close the way to the lift")
+	check(a.level.has_node("bars"), "the parapet goes on where the lift will be")
 	p.position = Vector3(l.MOUTH.x - 1.5, a.floor_y(a.wave) + 0.05, l.MOUTH.z)
 	p.rotation.y = -PI / 2
 	Input.action_press("forward")
 	await frames(90)
 	Input.action_release("forward")
-	check(a.is_roof(p.position), "nobody walks through the bars (%s)" % p.position)
+	check(a.is_roof(p.position), "nobody walks through the parapet there (%s)" % p.position)
 	check(a.path(a.by_stairs(0, 3) + Vector3.UP * a.floor_y(a.wave), a.stairs_foot()).size() > 1, "a way leads around the broken stairs")
 	for i in 60 * 120:
 		if a.next:
@@ -120,11 +124,34 @@ func fights() -> void:
 			a.timer = minf(a.timer, 0.1)
 			a.slay_all()
 		await frames(1)
-	check(a.next != null and l.mood in ["comes", "waits"] and a.steps.is_empty(), "with the floor cleared the lift comes, and no stairs grow (%s)" % l.mood)
-	await until_(func() -> bool: return l.mood == "waits", 300)
-	check(l.mood == "waits" and not a.level.has_node("bars") and absf(l.site.root.position.y - a.floor_y(a.wave)) < 0.01, "the plate lies on the floor and the bars are gone")
+	p.position = a.cell_center(l.BROKEN.position.x, l.BROKEN.position.y + 2) + Vector3.UP * (a.floor_y(a.wave) + 0.1) # right where the stairs grow
+	check(a.next != null and l.mood == "comes" and a.steps.is_empty(), "with the floor cleared the stairs and the lift come (%s)" % l.mood)
+	await until_(func() -> bool: return l.t > l.GROWS + 0.2, 300)
+	check(stairs.visible and absf(stairs.position.y) < 0.01 and stairs.get_node("upper").transform.is_equal_approx(l.Look.stood()) and l.up == 0 and l.masts.position.y + l.Look.LONG < a.floor_y(a.wave), "the stairs stand there whole, and the frame is still below the edge")
+	check(a.is_roof(p.position) and not Rect2(l.BROKEN.position * 2, l.BROKEN.size * 2).has_point(Vector2(p.position.x, p.position.z)), "a player who stood there was pushed aside (%s)" % p.position)
+	await until_(func() -> bool: return l.t > l.CRASHES + 0.1, 300)
+	check(stairs.get_node("upper").transform.is_equal_approx(l.Look.fell()) and l.up == 0, "then the upper half lies on the floor")
+	check(a.path(a.by_stairs(0, 3) + Vector3.UP * a.floor_y(a.wave), a.stairs_foot()).size() > 1, "and the way leads around the broken stairs")
+	await until_(func() -> bool: return l.t > l.FRAME[1] + 0.1, 400)
+	check(l.masts.position.y + l.Look.LONG > a.floor_y(a.wave) + 40 and l.up < 0.2, "the frame is up before the lift comes")
+	await until_(func() -> bool: return l.mood == "waits", 600)
+	check(l.mood == "waits" and not a.level.has_node("bars") and absf(l.site.root.position.y - a.floor_y(a.wave)) < 0.01, "the plate lies on the floor and the parapet there is gone")
 	await until_(func() -> bool: return not a.yard.coffins.is_empty(), 200)
 	check(not a.yard.coffins.is_empty() and not a.reached_next(), "the coffins stand there as on every floor")
+	await until_(func() -> bool: return l.storeys.size() == l.STOREYS - 1 and l.storeys.all(func(s: Dictionary) -> bool: return s.windows.all(func(w: Dictionary) -> bool: return w.has("next"))), 900)
+	var behind: Array = l.storeys.reduce(func(all: Array, s: Dictionary) -> Array: return all + s.windows.map(func(w: Dictionary) -> Node3D: return w.who) + s.windows.map(func(w: Dictionary) -> Node3D: return w.next), [])
+	check(behind.size() == 40 and behind.all(func(e: Node3D) -> bool: return e != null and e.pieces.size() > 10 and not e.is_in_group("enemies")) and not l.wall.visible and a.is_cleared(), "%d whole enemies wait behind the windows, out of sight and out of the count" % behind.size())
+	p.position = l.at(l.middle) + Vector3.UP * 0.05
+	l.pulls()
+	await frames(20)
+	var falls: Array = l.storeys.map(func(s: Dictionary) -> float: return snappedf(s.node.position.y - s.k * a.FLOOR_H, 0.01))
+	check(l.wall.visible and falls.size() == 4 and falls.all(func(y: float) -> bool: return y == falls[0] and y > 5) and l.high == 0, "all storeys come down in one piece, before the lift moves %s" % [falls])
+	await until_(func() -> bool: return l.high > 2, 900)
+	check(l.block <= 0 and l.storeys.all(func(s: Dictionary) -> bool: return s.node.position.y == s.k * a.FLOOR_H) and l.there.root.visible, "and none comes later")
+	var was: Array = l.storeys[0].windows.map(func(w: Dictionary) -> Array: return [w.who.kind, w.who.look] if is_instance_valid(w.who) else [])
+	await until_(func() -> bool: return l.storeys[0].jumped > 0, 900)
+	var jumped: Array = get_nodes_in_group("enemies").filter(func(e: Node) -> bool: return e.health > 0)
+	check(not jumped.is_empty() and [jumped[0].kind, jumped[0].look] in was, "the enemy who jumps is the enemy who stood behind the glass %s" % [was])
 	a.queue_free()
 	await frames(3)
 
@@ -252,13 +279,13 @@ func lift2() -> void:
 				p.god = true
 				a.go_back(n)
 				await until_(func() -> bool: return a.wave == n and a.is_dark() and a.lift != null, 900)
-				check(a.is_dark() and a.lift != null and a.lift.mood == "hangs", "back on floor %d in the dark, and the lift hangs there again" % a.wave)
+				check(a.is_dark() and a.lift != null and a.lift.mood == "hangs", "back on floor %d in the dark, and the lift comes again once the floor is cleared" % a.wave)
 				for i in 60 * 40:
 					if a.next:
 						break
 					a.slay_all()
 					await frames(1)
-				await until_(func() -> bool: return a.lift.mood == "waits", 300)
+				await until_(func() -> bool: return a.lift.mood == "waits", 900)
 				p.position = a.lift.at(a.lift.middle) + Vector3.UP * 0.05
 				await frames(5)
 				a.lift.pulls()

@@ -43,7 +43,23 @@ static func masts(turned: Basis) -> Node3D:
 				all.append(at(c + Vector3(0, y + SECTION / 2, z), Vector3(1.6, 0.045, 0.04), rust, Basis(Vector3.BACK, 1.12 * (1 if k % 2 else -1))))
 			for x: float in [-0.35, 0.35]:
 				all.append(at(c + Vector3(x, y, 0), Vector3(0.05, 0.06, 0.6), steel))
+	for z: float in [-4.65, 0.5]: # the head of the frame, with the wheels that the cables run over
+		all.append(at(Vector3(-0.8, LONG + 0.2, z), Vector3(14.6, 0.4, 0.4), rust))
+	for x: float in [-7.6, -5.75, -0.6, 0.6, 5.75]:
+		all.append(at(Vector3(x, LONG + 0.25, -2.0), Vector3(0.3, 0.36, 5.8), steel))
+	for x: float in [-7.4, -0.5, 0.5]:
+		for k in 2:
+			all.append(at(Vector3(x, LONG + 0.5, 0.2), Vector3(0.2, 1.0, 1.0), black, Basis(Vector3.RIGHT, k * PI / 4)))
 	Arena.batch(root, all)
+	Arena.shadeless(root)
+	return root
+
+# Cables one metre long, which lift.gd stretches up to the head of the frame.
+static func ropes(aside: Array) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ropes"
+	for x: float in aside:
+		root.add_child(Arena.mesh_box(Vector3(0.06, 1, 0.06), black, Vector3(x, 0.5, 0)))
 	Arena.shadeless(root)
 	return root
 
@@ -83,8 +99,6 @@ static func cage() -> Array:
 	for x: float in [-4.85, -1.2, 1.2, 4.85]:
 		all.append(at(Vector3(x, TALL + 0.05, 0), Vector3(0.22, 0.26, Z * 2 - 0.1), steel))
 	all.append(at(Vector3(0, TALL + 0.35, 0), Vector3(2.7, 0.4, 0.5), black))
-	for x: float in [-0.5, 0.5]:
-		all.append(at(Vector3(x, TALL + 35, 0), Vector3(0.06, 70, 0.06), black))
 	all.append(at(Vector3(0, TALL - 0.3, 0), Vector3(0.05, 0.5, 0.05), black))
 	all.append(at(Vector3(0, TALL - 0.62, 0), Vector3(0.7, 0.12, 0.7), black))
 	all.append(at(Vector3(0, TALL - 0.72, 0), Vector3(0.44, 0.1, 0.44), Arena.glow(Color("ffd890"), 5)))
@@ -161,11 +175,14 @@ static func plate() -> Node3D:
 
 static func counterweight() -> Node3D:
 	var root := Node3D.new()
-	var all := [at(Vector3(0, 1.5, 0), Vector3(1.6, 3.0, 2.4), black), at(Vector3(0, 3.2, 0), Vector3(0.4, 0.4, 1.0), rust), at(Vector3(0, 40, 0), Vector3(0.07, 74, 0.07), black)]
+	var all := [at(Vector3(0, 1.5, 0), Vector3(1.6, 3.0, 2.4), black), at(Vector3(0, 3.2, 0), Vector3(0.4, 0.4, 1.0), rust)]
 	for k in 4:
 		all.append(at(Vector3(0, 0.4 + k * 0.74, 0), Vector3(1.66, 0.2, 2.46), yellow))
 	Arena.batch(root, all)
 	Arena.shadeless(root)
+	var rope := ropes([0.0])
+	rope.position.y = 3.3
+	root.add_child(rope)
 	return root
 
 # The railing that closes the floor at the top once the lift is gone.
@@ -179,8 +196,8 @@ static func barrier() -> Node3D:
 	Arena.batch(root, all)
 	return root
 
-# The stairs up, broken long ago (LIFT in floors.gd): the flight still climbs over half way, gets narrower where pieces are gone, and ends in the air with bent bars out of the torn end. The upper
-# half has come down and lies crooked behind that. Measured on the floor: the well is 4 metres wide around x 30, and the flight went from z 10 up to z 22.
+# The stairs up, which break as soon as the stairs are there (lift.gd): the flight still climbs over half way, gets narrower where pieces are gone, and ends in the air with bent bars out of the torn
+# end. The upper half comes down (`stood`, `fell`) and lies crooked behind that. The three children are `flight`, `upper` and `rubble`. Measured on the floor: the well is 4 metres wide around x 30, and the flight went from z 10 up to z 22.
 const LUMPS := [[Vector3(30, 0.35, 11.2), Vector3(4, 0.7, 2.4)], [Vector3(30, 1.1, 13.4), Vector3(4, 2.2, 2.0)], [Vector3(29.4, 2.9, 15.7), Vector3(2.8, 1.3, 2.8)], [Vector3(29.9, 0.6, 19.4), Vector3(3.8, 1.2, 4.6)]] # what stops a bullet: middle and size
 const WIDTHS := [4.0, 3.7, 4.0, 4.0, 3.6, 4.0, 3.8, 3.3, 3.5, 2.6, 2.9, 1.7] # of the steps that still stand
 static func stairs(arena: Node3D) -> Node3D:
@@ -207,30 +224,43 @@ static func stairs(arena: Node3D) -> Node3D:
 		var bends := Basis(Vector3.RIGHT, rng.randf_range(0.6, 1.3)) * Basis(Vector3.BACK, rng.randf_range(-0.6, 0.6))
 		var from := Vector3(28.2 + k * 0.3, 3.2 - maxf(k - 4, 0) * 0.16, 17.1 - maxf(k - 4, 0) * 0.32)
 		all.append(at(from + bends.y * 0.5, Vector3(0.05, rng.randf_range(0.9, 1.7), 0.05), rust, bends))
-	var fell := Transform3D(Basis(Vector3.UP, 0.16) * Basis(Vector3.BACK, 0.2) * Basis(Vector3.RIGHT, 0.2), Vector3(29.9, 0.72, 19.6)) # the upper half on the floor
-	all.append([fell * Transform3D(Basis(), Vector3(0, -0.22, 0)), Vector3(3.5, 0.4, 4.6), torn])
+	var upper := [[Transform3D(Basis(), Vector3(0, -0.22, 0)), Vector3(3.5, 0.4, 4.6), torn]]
 	for i in 7:
 		var gone := i in [1, 4]
-		all.append([fell * Transform3D(Basis(Vector3.RIGHT, 0.46), Vector3(-0.7 if gone else 0.0, 0.08, (i - 3) * run)), Vector3(3.5 if not gone else 2.0, 0.13, run * 0.92), stone])
+		upper.append([Transform3D(Basis(Vector3.RIGHT, 0.46), Vector3(-0.7 if gone else 0.0, 0.08, (i - 3) * run)), Vector3(3.5 if not gone else 2.0, 0.13, run * 0.92), stone])
 		if not gone:
-			all.append([fell * Transform3D(Basis(Vector3.RIGHT, 0.46), Vector3(0, 0.15, (i - 3) * run - 0.24)), Vector3(3.51, 0.04, 0.05), arena.amber if i == 2 else black])
+			upper.append([Transform3D(Basis(Vector3.RIGHT, 0.46), Vector3(0, 0.15, (i - 3) * run - 0.24)), Vector3(3.51, 0.04, 0.05), arena.amber if i == 2 else black])
 	for k in 6:
-		all.append([fell * Transform3D(Basis(Vector3.RIGHT, 1.35 + k * 0.1), Vector3(-1.4 + k * 0.55, -0.15, -2.6)), Vector3(0.05, 0.9, 0.05), rust])
+		upper.append([Transform3D(Basis(Vector3.RIGHT, 1.35 + k * 0.1), Vector3(-1.4 + k * 0.55, -0.15, -2.6)), Vector3(0.05, 0.9, 0.05), rust])
+	var rubble := []
 	for k in 30: # rubble under the torn end and around the fallen half
 		var size := rng.randf_range(0.12, 0.55)
 		var where := Vector2(rng.randf_range(28.3, 31.7), rng.randf_range(15.6, 18.0)) if k < 14 else Vector2([28.1, 31.9][k % 2] + rng.randf_range(-0.2, 0.2), rng.randf_range(12.0, 21.8))
-		all.append(at(Vector3(where.x, size * 0.3, where.y), Vector3(size, size * 0.8, size * rng.randf_range(0.7, 1.3)), [stone, torn][k % 2], Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))))
-	Arena.batch(root, all)
+		rubble.append(at(Vector3(where.x, size * 0.3, where.y), Vector3(size, size * 0.8, size * rng.randf_range(0.7, 1.3)), [stone, torn][k % 2], Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))))
+	for part: Array in [["flight", all], ["upper", upper], ["rubble", rubble]]:
+		var node := Node3D.new()
+		node.name = part[0]
+		root.add_child(node)
+		Arena.batch(node, part[1])
+	root.get_node("upper").transform = fell()
 	return root
 
-# One storey of the tower: a wall with windows and dark rooms behind the windows. y: 0 is the storey's floor, z: 0 the front of the wall. In five windows before the deck stand the enemies who
-# will jump. Returns {node, windows: [{at, who, pane}]}.
+# Where the upper half is before the stairs break, and where the upper half lies then.
+static func stood() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, -0.4636), Vector3(30, 4.75, 19.6))
+
+static func fell() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, 0.16) * Basis(Vector3.BACK, 0.2) * Basis(Vector3.RIGHT, 0.2), Vector3(29.9, 0.72, 19.6))
+
+# One storey of the tower: a wall with windows and lit rooms behind the windows. y: 0 is the storey's floor, z: 0 the front of the wall. Behind the five windows before the deck lift.gd puts real
+# enemies, two deep. Returns {node, windows: [{at, x, pane, kinds, looks}]}.
 static func storey(arena: Node3D, k: int, seed: int) -> Dictionary:
 	var rng := Arena.seeded(seed)
 	var root := Node3D.new()
 	var look: Dictionary = Arena.Floors.shuffled(Arena.Floors.THEMES.duplicate(), "%d storeys" % arena.tower_seed)[k]
 	var stone: Paint = Paint.wall("brick" if k % 2 else "rock", Color(look.stone).lightened(0.04 * (k % 3)), 0.0, {still = 0.0})
 	var trim: Material = Arena.matte(Color(look.stone).darkened(0.35))
+	var wood: Material = Arena.matte(Color("4a3626"))
 	var tall := Arena.FLOOR_H
 	var sill := 0.8
 	var all := [at(Vector3(0, -0.25, -6), Vector3(HALF * 2, 0.5, 11.9), trim), at(Vector3(0, tall - 0.55, -6), Vector3(HALF * 2, 0.1, 11.8), trim), at(Vector3(0, tall - 0.2, 0.1), Vector3(HALF * 2 + 0.4, 0.34, 0.5), trim),
@@ -238,7 +268,7 @@ static func storey(arena: Node3D, k: int, seed: int) -> Dictionary:
 	for side: float in [-1, 1]:
 		all.append(at(Vector3(side * (HALF - 0.15), tall / 2, -6), Vector3(0.3, tall, 11.9), stone))
 	var windows: Array[Dictionary] = []
-	var glass: Material = Arena.Dressing.new({}, 0).glass("a8d8c0", 0.16)
+	var glass: Material = Arena.Dressing.new({}, 0).glass("a8d8c0", 0.13)
 	var many := 9
 	for i in many:
 		var x := (i - (many - 1) / 2.0) * APART
@@ -254,22 +284,35 @@ static func storey(arena: Node3D, k: int, seed: int) -> Dictionary:
 				all.append(at(Vector3(x, sill + 0.35 + b * 0.6, 0.02), Vector3(WINDOW.x + 0.2, 0.4, 0.06), arena.planks, Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12))))
 			all.append(at(Vector3(x, sill + WINDOW.y / 2, -0.2), Vector3(WINDOW.x, WINDOW.y, 0.04), black))
 			continue
-		all.append(at(Vector3(x, sill + WINDOW.y / 2, -2.6), Vector3(APART, WINDOW.y + 1.6, 0.06), Arena.glow(Color(["c8803c", "a8703e", "b04a34"][(i + k) % 3]), 0.4))) # the paper on the wall behind
-		all.append(at(Vector3(x + APART / 2, 2.0, -1.4), Vector3(0.12, 4.0, 2.4), trim))
-		var pane := Arena.mesh_box(Vector3(WINDOW.x, WINDOW.y, 0.03), glass, Vector3(x, sill + WINDOW.y / 2, -0.1))
-		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pane := Node3D.new() # with a wooden cross, and all of that flies when an enemy jumps
+		pane.position = Vector3(x, sill + WINDOW.y / 2, -0.1)
+		pane.add_child(Arena.mesh_box(Vector3(WINDOW.x, WINDOW.y, 0.03), glass))
+		pane.add_child(Arena.mesh_box(Vector3(0.07, WINDOW.y, 0.06), trim))
+		pane.add_child(Arena.mesh_box(Vector3(WINDOW.x, 0.07, 0.06), trim, Vector3(0, 0.3, 0)))
+		Arena.shadeless(pane)
 		root.add_child(pane)
-		var who := Node3D.new()
-		Arena.batch(who, Train.passenger(Vector3(x + rng.randf_range(-0.25, 0.25), -0.5, -1.55), 1.0, rng, false))
-		Arena.shadeless(who)
-		root.add_child(who)
-		windows.append({at = Vector3(x, sill + WINDOW.y / 2, 0), who = who, pane = pane})
+		windows.append({at = Vector3(x, sill + WINDOW.y / 2, 0), x = x, pane = pane, kinds = range(2).map(func(_n: int) -> String: return "runner" if rng.randf() < 0.3 else "spitter" if rng.randf() < 0.14 else "walker"),
+			looks = range(2).map(func(_n: int) -> int: return rng.randi() % Arena.Bodies.LOOKS), hits = rng.randf() * 9})
+	var paper: Material = Arena.Rift.Look.glowing(k % 5, 0.55) # the rooms: papered walls with a lamp on, as in the open storeys of the crack
+	all.append(at(Vector3(0, 2.7, -4.6), Vector3(12.2, 5.4, 0.14), paper))
+	all.append(at(Vector3(0, 0.02, -2.4), Vector3(12.0, 0.04, 4.3), Arena.Rift.Look.glowing(k % 5, 0.3)))
+	for x: float in [-6.1, -2.4, 2.4, 6.1]:
+		all.append(at(Vector3(x, 2.7, -2.5), Vector3(0.16, 5.4, 4.2), paper))
+	for x: float in [-4.2, 0.0, 4.2]: # a lamp on a cord, and what stands along the back wall
+		all.append(at(Vector3(x, 4.7, -2.6), Vector3(0.05, 1.5, 0.05), black))
+		all.append(at(Vector3(x, 3.85, -2.6), Vector3(0.46, 0.24, 0.46), Arena.glow(Color("ffc880"), 2.6)))
+		var stands := x + rng.randf_range(-0.6, 0.6)
+		all.append(at(Vector3(stands, 1.0, -4.25), Vector3(1.3, 2.0, 0.5), wood))
+		for b in 4:
+			all.append(at(Vector3(stands - 0.45 + b * 0.3, 1.35 + b % 2 * 0.45, -3.98), Vector3(0.2, 0.3, 0.1), Arena.matte(Color(["7a3a2a", "3a5a6a", "8a7a4a"][(b + k) % 3]))))
+		all.append(at(Vector3(stands + 1.25, 2.3, -4.5), Vector3(0.6, 0.8, 0.06), black)) # a picture on the wall
 	for x: float in [-9.0, -3.0, 3.0, 9.0] if k == 1 else []: # over the open floor the first storey stands on legs
 		for z: float in [-1.0, -11.0]:
 			all.append(at(Vector3(x, -3.2, z), Vector3(0.6, 5.6, 0.6), rust))
 	Arena.batch(root, all)
 	Arena.shadeless(root)
-	var lamp := Arena.lamp_of(Color("ffb060"), 7.0, 2.4, Vector3(0, 2.6, -1.0))
-	lamp.add_to_group("bare")
-	root.add_child(lamp)
+	for x: float in [-3.4, 3.4]: # on the enemies' faces
+		var lamp := Arena.lamp_of(Color("ffb870"), 6.5, 2.2, Vector3(x, 3.3, -1.7))
+		lamp.add_to_group("bare")
+		root.add_child(lamp)
 	return {node = root, windows = windows}
