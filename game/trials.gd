@@ -6,6 +6,7 @@ extends RefCounted
 # switch on and off, so only once. "" starts in the menu, and "friend" starts nothing, because the player needs a friend for that: the page only takes the verdict.
 
 const ALL := [
+	[0, "TODAY", "Things on the floor shine", "god;ammo;floor 2;calm;go middle;arm brute;arm necromancer;doll", 0, "A band of light runs over the arm, the staff and the doll every two seconds, and over chairs and bottles near you. Easy to find now? Too much, or right?"],
 	[0, "TODAY", "A laser on both pistols", "god;ammo;give pistol 1;give laser;floor 2;spawn walker 6", 0, "Both pistols of the pair have a laser now, and both beams meet at the crosshair. The pistol in the holster has none. Too much red, or right?"],
 	[0, "TODAY", "A flashlight on both pistols", "god;ammo;give pistol 1;give torch;floor 2;spawn walker 6", 0, "Both pistols of the pair have a flashlight now. Look at a near wall and down a dark room. Too bright, or right?"],
 	[0, "TODAY", "The surprise in the Choir", "god;ammo;give rifle 2;give minigun 2;floor 15", 7, "Nothing sticks in the eye any more, and nothing in the head of the Climber. At one third of the health a special gun bursts out and lands near you. A good surprise?"],
@@ -43,6 +44,9 @@ const ALL := [
 	[89, "TODAY", "Hanged by the neck", "god;ammo;floor 4;calm;rope hang", 861501, "An enemy hangs by the neck and fights: hands at the noose, legs that run, weaker and weaker. Watch to the end, about ten seconds. Cruel enough, or too long?"],
 	[89, "TODAY", "Dying takes a moment", "god;ammo;give rifle;floor 1;sky clear;calm;spawn walker 9", 0, "Shoot enemies one by one and watch each on the floor: curled up, bent back, one leg runs on, and a last twitch some time later. Real? Too much?"],
 	[89, "TODAY", "Enemies fight the fall", "god;ammo;give grav;floor 1;sky clear;calm;spawn walker 9", 0, "Lift enemies with the gravity gun and throw some over the edge. In the air arms and legs row, and an enemy who falls outside turns to the wall and claws. Look down after the enemy."],
+	[84, "TODAY", "Church glass holds and breaks", "god;ammo;floor 21;calm;go church", 564421, "Climb onto the sill and walk into the glass: the glass holds, and the stone around stays lit. Cut the glass with the scythe, vault through, or sprint and jump through. Does the glass feel like glass?"],
+	[84, "TODAY", "Down the worm's hole", "god;ammo;floor 9;worm", 0, "Wait for the hole, and jump in. Nothing black in the way, and no floor in the tube. Then climb back up: nothing hangs over the stairs."],
+	[84, "TODAY", "Hang and look to the left", "god;give scythe;floor 5;edge", 0, "Hang from the edge and turn all the way round. The arm goes over your head, and you never look through the arm."],
 	[89, "TODAY", "A zombie who pushes your fist", "god;ammo;floor 1;sky clear;calm;spawn walker 3", 0, "F takes one by the throat. Walk backwards: both heels dig in. Now and then both hands push against your fist and the whole body goes back. Does your arm feel the weight?"],
 	[85, "TODAY", "Friends over a relay", "friend", 0, "Two computers, each on another phone's hotspot. One player hosts, the other player joins. After some seconds the game says PLAYING OVER A RELAY. Does the fight feel as quick as without a hotspot?"],
 	[84, "TODAY", "Live on air", "god;ammo;give rifle;give sawed;show;go stage", 0, "Walk onto the stage, and wait for the enemies. Kill in many ways: by hand, by throwing, three at once, thrown to the seats. Watch the needle and the audience. Funny? Do the presents come too often?"],

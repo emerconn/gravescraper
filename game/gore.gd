@@ -202,6 +202,48 @@ static func holds(piece: Dictionary, at: Vector3) -> bool:
 			return true
 	return false
 
+# Keeps one lump of blocks that hang together and drops the rest: the lump at a place, where the next piece of a limb hangs, or else the biggest lump. Returns whether there is one.
+static func clump(piece: Dictionary, near: Variant = null) -> bool:
+	if not piece.has("cells"):
+		return true
+	var cells: PackedByteArray = piece.cells
+	var g := grid(piece.dims)
+	var seen := PackedByteArray()
+	seen.resize(cells.size())
+	var best := PackedInt32Array()
+	var closest := 0.12
+	var i := cells.find(1)
+	while i >= 0:
+		if not seen[i]:
+			var lump := PackedInt32Array([i])
+			seen[i] = 1
+			var far := INF
+			var done := 0
+			while done < lump.size():
+				var at := lump[done]
+				done += 1
+				if near != null:
+					far = minf(far, center(piece, g.at[at]).distance_to(near))
+				for side in 6:
+					var next: int = g.near[at * 6 + side]
+					if next >= 0 and cells[next] and not seen[next]:
+						seen[next] = 1
+						lump.append(next)
+			if near != null and far < closest or near == null and lump.size() > best.size():
+				closest = far
+				best = lump
+		i = cells.find(1, i + 1) if i + 1 < cells.size() else -1
+	if best.is_empty():
+		return false
+	var left := PackedByteArray()
+	left.resize(cells.size())
+	for k in best:
+		left[k] = 1
+	if left != cells:
+		piece.cells = left
+		measure(piece)
+	return true
+
 # Whether something is still held there: an eye lies in the socket, or hangs before the face, where there's no block.
 static func around(piece: Dictionary, cells: PackedByteArray, at: Vector3) -> bool:
 	var c := cell_at(piece, at)

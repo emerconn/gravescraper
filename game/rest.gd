@@ -739,6 +739,7 @@ class Stray:
 			Gore.carve(bone, met, clampf(0.05 + force * 0.008, 0.08, 0.17))
 			bone.erase("torn")
 			Gore.loose(bone)
+			falls_apart()
 			Gore.dress(bone.mesh, bone, bone.cells)
 			break
 		hits += force / 10
@@ -751,6 +752,27 @@ class Stray:
 		b.angular_velocity = Vector3(randfn(0, 9), randfn(0, 9), randfn(0, 9))
 		speaks("dead_hit", 0, 1.2)
 		rest.tell("fly", self, b.linear_velocity)
+
+	# After a shot: what hangs on nothing any more falls alone, and lies still.
+	func falls_apart() -> void:
+		var first: Dictionary = bones[0]
+		if gait == "head" or b.has_meta("worth"):
+			return
+		stiffen()
+		var ons: Array = limbs.map(func(l: Limb) -> Array: return l.bones) + fixed.map(func(f: Array) -> Array: return [f[0]]) if gait in ["trunk", "slab"] else [bones.slice(1)] if bones.size() > 1 else []
+		var gone := []
+		for k: int in Arena.Wounds.shot_apart(first, ons.map(func(on: Array) -> Dictionary: return on[0])):
+			arena.add_gib(ons[k][0], null, b.linear_velocity + Vector3(randfn(0, 1), 2, randfn(0, 1)), ons[k].slice(1))
+			for bone: Dictionary in ons[k]:
+				gone.append(bone.mesh)
+				bone.mesh.hide()
+				bone.mesh.queue_free()
+		Gore.dress(first.mesh, first, first.cells)
+		if gone:
+			bones = bones.filter(func(bone: Dictionary) -> bool: return bone.mesh not in gone)
+			limbs.clear()
+			fixed.clear()
+			sort_out()
 
 	func kick(speed: Vector3) -> void:
 		tumble()
@@ -965,6 +987,9 @@ func part_ways(e: Node3D, told_so := false) -> void:
 		var torso: Dictionary = e.pieces[r]
 		if torso.root != Vector3.ZERO or torso.has("gear") or torso.has("gone") or torso.has("on") and not e.pieces[torso.on].has("gone"):
 			continue
+		var on := range(1, e.pieces.size()).filter(func(j: int) -> bool: return e.pieces[j].get("on", -1) == r and not e.pieces[j].has("gone") and not e.pieces[j].has("gear"))
+		for k: int in Arena.Wounds.shot_apart(torso, on.map(func(j: int) -> Dictionary: return e.pieces[j])):
+			e.sever(on[k], Vector3.UP * 2)
 		var all := [r]
 		for k: int in all: # the list grows during the loop
 			for j in range(1, e.pieces.size()):

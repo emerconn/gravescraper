@@ -444,6 +444,10 @@ static func sever(e: Enemy, i: int, speed_now: Vector3) -> void:
 	var piece := e.pieces[i]
 	if piece.has("gone") or piece.has("gear"): # gear falls off when the carrier dies (carrier.gd)
 		return
+	if not e.boss and e.kind != "brute": # the player puts on a brute's arm in one piece (graft.gd)
+		var on := hanging_from(e, i)
+		for k in shot_apart(piece, on.map(func(j: int) -> Dictionary: return e.pieces[j])):
+			e.sever(on[k], speed_now)
 	var rest := []
 	for j in hanging_from(e, i):
 		rest += [j] + hanging_from(e, j)
@@ -461,6 +465,20 @@ static func sever(e: Enemy, i: int, speed_now: Vector3) -> void:
 		Innards.ends(off.get_child(1), piece, e)
 	e.arena.play("rip", e.position)
 	remove_piece(e, i)
+
+# A thigh with nothing left at the knee holds no shin. Of a piece that has come off only one lump stays, or bits hang in the air beside the limb (the user, 2026-12-31).
+# Returns which of the others hang on nothing now.
+static func shot_apart(piece: Dictionary, others: Array) -> Array:
+	if not piece.has("cells") or piece.cells == piece.solid:
+		return []
+	var had: PackedByteArray = piece.cells
+	var back: Transform3D = piece.mesh.global_transform.affine_inverse()
+	var spots := others.map(func(o: Dictionary) -> Vector3: return back * (o.mesh.global_transform * o.hinge))
+	if spots.size() != 1 or piece.root == Vector3.ZERO or not Gore.clump(piece, spots[0]):
+		Gore.clump(piece)
+	if piece.cells != had:
+		piece.stale = maxi(piece.get("stale", 0), 1) # the mesh still shows what fell off (add_gib)
+	return range(others.size()).filter(func(k: int) -> bool: return not Gore.holds(piece, spots[k]))
 
 # The pieces attached to this one.
 static func hanging_from(e: Enemy, i: int) -> Array:

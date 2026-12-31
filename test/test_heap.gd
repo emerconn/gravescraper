@@ -522,12 +522,54 @@ func fresh_floor(a) -> void:
 	a.rest.level = null
 	await frames(2)
 
+# A shin on a thigh whose middle is shot out hung in the air, with bits beside the shin (the user, 2026-12-31).
+func in_one_piece(a) -> void:
+	var guts := func(piece: Dictionary) -> void: # nothing left in the middle
+		if not piece.has("cells"):
+			a.Gore.split(piece)
+		piece.cells = piece.cells.duplicate()
+		var d: Vector3i = piece.dims
+		for i in piece.cells.size():
+			var y: int = i / d.x % d.y
+			if y > d.y * 0.15 and y < d.y * 0.7:
+				piece.cells[i] = 0
+		a.Gore.measure(piece)
+	var lumps := func(piece: Dictionary) -> bool:
+		if not piece.has("cells"): # nobody has shot the piece
+			return true
+		var was: PackedByteArray = piece.cells
+		var one: Dictionary = piece.duplicate()
+		a.Gore.clump(one)
+		return one.cells == was
+	var e = dummy(a, MID, "walker")
+	var thigh: int = range(e.own).filter(func(i: int) -> bool: return e.pieces[i].what[2].begins_with("thigh"))[0]
+	guts.call(e.pieces[thigh])
+	e.sever(thigh, Vector3.UP)
+	check(a.rest.strays.size() > 0 and a.rest.strays.all(func(x) -> bool: return x.bones.all(lumps)), "a leg shot through comes off in lumps that hang together (%s)" % [a.rest.strays.map(func(x) -> int: return x.bones.size())])
+	var stray = await loose(a, MID, thigh)
+	check(stray.bones.size() == 2, "a whole leg crawls with thigh and shin")
+	guts.call(stray.bones[0])
+	stray.bones[0].cells.fill(0)
+	var d: Vector3i = stray.bones[0].dims
+	for x in d.x: # only the hip is left
+		stray.bones[0].cells[x + d.x * (d.y - 1)] = 1
+	a.Gore.measure(stray.bones[0])
+	stray.falls_apart()
+	check(stray.bones.size() == 1 and stray.limbs.size() == 1, "and a shin that hangs on nothing any more falls off")
+	await frames(30)
+	for x in a.rest.strays:
+		if is_instance_valid(x.b):
+			x.b.queue_free()
+	a.rest.strays.clear()
+	await frames(2)
+
 func rest(a, p) -> void:
 	you(a, p, Vector3(26, 0, 30))
 	a.wave = 2
 	var s = await loose(a, MID)
 	check(s == null and a.rest.strays.is_empty(), "on the first floors what's off is off")
 	a.wave = 3
+	await in_one_piece(a)
 	for floor_now: int in [5, 10]:
 		a.wave = floor_now
 		check(not a.rest.is_open(), "and not where a boss is (%d)" % floor_now)

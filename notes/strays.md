@@ -18,6 +18,7 @@ Nothing the player shoots off is gone (issue #38): arms, legs, heads and halves 
 - **Where** (`is_open`): on floors from 3 on without a boss, a crane or a job to do, and not on a floor in the dark (`is_dark`).
 - **Which parts**: `sever` and `cut_limb` hand each loose part to `keep`, and bodies cut in half or shot down to a chest come apart (`part_ways`). Only what the player cut or shot off moves: what an explosion tore off (`blown`) or a gun burst (`burst`) stays dead.
 - **A `Stray` is still the same rigid body**, and only sets the stray's speed: as soon as anything else moves the stray, the stray is a thing that flies (`tumble`) until the stray lies still. So whatever throws loose parts about works on strays without knowing of strays.
+- **One lump** (`falls_apart`, `shot_apart` in `wounds.gd`; the user, 2026-12-31): a shot thigh with nothing left at the knee held a shin in the air, with bits beside the shin. Now what hangs on nothing falls alone, and of the piece one lump stays, also when a limb comes off a body (`sever`).
 - **What destroys strays has to say so**: `burst`, `burn`, `scorched`, `crushed`, `blasted`, `booted` (V: look ahead to kick, down to stamp, and on the grave the player stamps on what's in the grave).
 - **Gaits**: each kind of part has a different way to go, a function named after the part's `gait`, and a hand that holds on stays in place.
 - **Green thread** (`fray`) hangs out of parts that move, or the player would take moving parts for the gore on the floor.
