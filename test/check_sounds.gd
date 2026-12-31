@@ -2882,6 +2882,20 @@ func encounter(a, which: String) -> bool:
 				assert(("banner_slap" if heavy else "tape_rustle") in a.heard, str(a.heard.keys()))
 				fixture.queue_free()
 				await frames(6)
+		"title_drop":
+			var old = a.Arrival.off
+			a.hud.lie_down()
+			a.need_mouse = true
+			a.playing = false
+			await frames(5)
+			a.Arrival.off = false
+			a.loaded = true
+			a.playing = true
+			await frames(230)
+			a.Arrival.off = old
+			var ropes = a.hud.grave.gallows
+			assert(ropes.whipped > 0 and ropes.piled > ropes.whipped)
+			await frames(57)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

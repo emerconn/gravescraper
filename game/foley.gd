@@ -4708,3 +4708,8 @@ static func flag_sounds(r: Dictionary) -> void:
 	r.banner_slap = mix([sweep(0, 0.344, 1, 315, 1791, 0.47), blow(0.089, 0.148, 0.91, 1514, 147), blow(0.179, 0.137, 0.54, 871, 177),
 		ticks(0.11, 0.21, 0.37, 1497, 9)]).merged({rate = 22050, drive = 1.59, loud = 0.93})
 	r.tape_rustle = mix([sweep(0, 0.201, 1, 1043, 4167, 0.57), ticks(0.041, 0.19, 0.61, 2173, 17), sweep(0.157, 0.243, 0.78, 2479, 644, 0.37)]).merged({rate = 22050, drive = 1.4, loud = 0.93})
+
+static func ropes_sounds(r: Dictionary) -> void:
+	r.cord_whips = mix([sweep(0, 0.19, 1, 291, 4571, 0.81), blow(0.142, 0.069, 0.91, 4341, 321), sweep(0.164, 0.191, 0.67, 2871, 219, 0.26)]).merged({rate = 22050, drive = 2.03, loud = 0.93})
+	r.cord_grass = mix([blow(0, 0.128, 1.06, 1197, 159), blow(0.062, 0.113, 0.76, 1654, 214), sweep(0.012, 0.34, 0.86, 3128, 477, 0.25),
+		ticks(0.037, 0.317, 0.68, 1421, 15)]).merged({rate = 22050, drive = 1.69, loud = 0.93})

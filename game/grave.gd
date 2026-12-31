@@ -272,6 +272,7 @@ func hang_title() -> void:
 		for side: float in [-1.0, 1.0] if TITLE[i] not in "AVP" else [0.0]:
 			ropes.append(gallows.ties(tilt, Vector3(side * wide * 0.3, -0.83, 0.03), x * 0.69 + side * wide * 0.3, x * 0.8 + side * 0.4))
 		letters.append({home = on.position, ropes = ropes, hangs = side_of(i), snaps = INF, node = tilt, swing = randf_range(-0.05, 0.05), speed = 0.0, turn = 0.0, spin = 0.0, phase = randf() * TAU, x = x * 0.69, front = one.get_meta("front"), bad = i == 7})
+	gallows.noise = noise
 	title.add_child(gallows)
 
 # Rounded at the top, block by block, with room for five lines.

@@ -30,6 +30,9 @@ var lines: Array[Line] = []
 var clock := 0.0
 var owed := 0.0 # seconds that the falling ropes still have to fall
 var grass := 0.0
+var noise: Callable
+var whipped := -1.0
+var piled := -1.0
 
 func _init(high: float) -> void:
 	super(0.0)
@@ -126,6 +129,14 @@ func falls(l: Line, foot: Vector3, delta: float) -> void:
 			at = Vector3(was[k].x, grass + 0.03, was[k].z)
 		l.at[k] = at
 		l.fast[k] = ((at - was[k]) / delta + pull).limit_length(24)
+	# The loose ends pass the letters and hit the grass in bunches.
+	if noise.is_valid():
+		if was[-1].y > grass + 9 and l.at[-1].y <= grass + 9 and clock - whipped > 0.16:
+			whipped = clock
+			noise.call("cord_whips", randf_range(0.8, 1.24))
+		if was[-1].y > grass + 0.05 and l.at[-1].y <= grass + 0.05 and clock - piled > 0.13:
+			piled = clock
+			noise.call("cord_grass", randf_range(0.79, 1.18))
 
 # One piece of rope for the shader of hemp.gd: a square rope, twisted by a quarter turn, light on two sides and dark on two.
 static func twine() -> ArrayMesh:
