@@ -53,7 +53,7 @@ func _initialize() -> void:
 			a.tower_seed = 11
 		if scenes[i] in ["ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
-		if scenes[i] in ["blocks", "burrow"]:
+		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
 				var first: Dictionary = a.Floors.generate(tower_seed, 1)
 				if first.keys().filter(func(c: Vector2i) -> bool: return first[c] == "#" and first.get(c + Vector2i.LEFT) == "." and first.get(c + Vector2i.RIGHT) == ".").size() >= 8 and a.Floors.generate(tower_seed, 3).values().count("c") >= 4:
@@ -1563,7 +1563,7 @@ func encounter(a, which: String) -> bool:
 			assert(h.gone >= 0 and "swarm_break" in a.heard)
 			await frames(430)
 			assert(not h.swarm and not has_group("playing_wall_swarm"))
-		"blocks", "burrow":
+		"blocks", "burrow", "breach":
 			await frames(90)
 			var h = a.holes
 			var best := []
@@ -1580,6 +1580,16 @@ func encounter(a, which: String) -> bool:
 			stand_at(a, p, middle + way * 2.1)
 			p.rotation.y = atan2(way.x, way.z)
 			p.god = true
+			if which == "breach":
+				a.hud.console.run("ride")
+				await frames(390)
+				assert(p.suit and p.suit.worn())
+				p.position = middle + way * (p.suit.WIDE + 0.5)
+				p.suit.ram_way = -way
+				p.suit.bursts()
+				await frames(180)
+				assert("hull_breach" in a.heard and p.suit.through > 0)
+				return true
 			if which == "burrow":
 				for k in 9:
 					for y in [0.25, 0.75]:
@@ -1953,6 +1963,39 @@ func encounter(a, which: String) -> bool:
 			await frames(165)
 			assert("mirror_chip" in a.heard and "mirror_rod" in a.heard and "mirror_burst" in a.heard)
 			assert(b.ball == null)
+		"rag":
+			p.guns.assign([a.Guns.make("rifle")])
+			p.loadout.equip(0)
+			p.position = Vector3(18, 0, 3)
+			p.rotation.y = PI
+			var bench = a.yard.stand("bench", "", Vector3(18, 0, 4.55), PI, 0.0)
+			await frames(60)
+			p.grime.blood = 0.8
+			bench.use()
+			await frames(40)
+			for i in 50:
+				aim(p, bench.to_global(Vector3(-0.1, 0.8, bench.BOARDS)))
+				await physics_frame
+				if bench.item == "rag":
+					break
+			assert(bench.item == "rag", p.holds.on.bench.says())
+			p.holds.on.bench.use()
+			var count := 0
+			var last := -1
+			for i in 240:
+				await physics_frame
+				if last != a.heard.get("oil_wipe", -1):
+					last = a.heard.oil_wipe
+					count += 1
+			assert(count == 4 and p.weapon().clean == 1.0 and a.heard.steel_wipe < a.heard.steel_clean, str(count, a.heard, p.weapon().clean))
+		"grave_fists":
+			stand_at(a, p, Vector3(18, 0, 20))
+			var r = a.rush
+			r.inhale(p.position, Vector3.LEFT, Vector3.ZERO, 3.0, "crawlers", [["grave", p.position + Vector3(-1, 0, -3), Vector3.UP], ["edge", p.position + Vector3(2, 0, -4), Vector3.FORWARD]])
+			await frames(167)
+			r.relent()
+			await frames(123)
+			assert("fist_earth" in a.heard and "fist_recedes" in a.heard)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

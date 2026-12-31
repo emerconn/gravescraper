@@ -1027,7 +1027,7 @@ func grasp() -> void:
 	for h: Dictionary in hands.duplicate(): # bigger than real hands, because the floor is dark
 		if h.left < 0 and h.there and (on > h.goes or not dark and mood != "feint"):
 			h.left = clock
-			arena.play("dig", h.at, randf_range(1.2, 1.5), -8)
+			arena.play("fist_earth" if h.get("clods", []) else "fist_recedes", h.at, randf_range(0.8, 1.13))
 		if h.left < 0 and (on < h.up or not dark and mood != "feint"):
 			continue
 		var back := clampf((clock - h.left) / GOES_BACK, 0, 1) if h.left >= 0 else 0.0

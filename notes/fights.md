@@ -83,3 +83,5 @@ A floor breathes: a few strays, a quiet with the lamps going out, a tide from th
 ## Sound
 
 - **Power, crane, returning** (`--fight=power_tide,crane_tide,returning`) checks the crowd answering the first generator, the lamps over the crane wind, and the hush before the thrown zombies come back. Keep `arena.timer` running for the generator or `surge` never starts.
+
+`--fight=grave_fists` follows the two hands. Only a fist with clods drags earth. A hand at a window or over the parapet scrapes away.

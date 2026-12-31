@@ -83,3 +83,5 @@ The player throws a flare, the iron coffin comes down from the sky, and the play
 
 - `--fight=ram_brute,vise,pane` records the iron coffin. The clang goes to friends, the cabin rattle stays with the driver. The grind runs only while the coffin presses against a brute. The brute's weight still hits the floor on the actual collision (`topple`).
 - Inside the iron coffin, drops follow the rain that reaches the pane. A hard hit makes the player breathe on the glass. Leaving silences both, even if the suit stays on the floor.
+
+`--fight=breach` checks the dash through a wall. Only a real hole earns `hull_breach`. Keep `iron_wall` for a wall that stops the suit.

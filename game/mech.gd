@@ -951,8 +951,7 @@ func bursts() -> void:
 	me.rattle(1.3)
 	cab.speed.z -= 1.4
 	me.neck.speed.x -= 0.8
-	arena.play_for_all("iron_wall", me.position + ram_way)
-	arena.play("gravel", me.position + ram_way)
+	arena.play_for_all("hull_breach", me.position + ram_way)
 
 # Whether the front of the coffin reaches the enemy.
 func in_reach(e: Node3D) -> bool:

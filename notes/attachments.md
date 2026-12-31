@@ -88,3 +88,5 @@ In the console, `give laser` puts the part on the gun in the player's hands, and
 - Bone Mill counts the cuts on each warhead. Each contact gets louder and higher with depth until the shell gives way. `--fight=mill,mill_crowd,apache` checks the build, release and air support.
 - The Grave Chain rattles under tension only when the chain resists a turn, at most once per 320 ms (`links_taut` in `smith.gd`). Check `--fight=tight_chain,chain_bomb,blade_load,blade_bomb` for a turn against the chain and blade strikes on both kinds of warhead.
 - Fire on a zombie makes separate pops only away from the roar of a burning floor. Keep the cry and the first ignition on the zombie.
+
+`--fight=rag` checks the four strokes on the rifle. Fade the oil away and bring up dry cloth over steel. The shine ends with the rag lifting off the gun.

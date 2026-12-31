@@ -323,7 +323,8 @@ func wipe(delta: float) -> void:
 	var was: float = (before - WIPES.has) / WIPES.stroke
 	for k in strokes:
 		if was < k and u >= k:
-			arena.play("cloth_shift", null, 1.15 + 0.08 * k)
+			arena.play("oil_wipe", null, 0.93 + 0.05 * k, -5.0 * k)
+			arena.play("steel_wipe", null, 0.89 + 0.06 * k, -4.5 * (3 - k))
 		if was < k + WIPES.wipes and u >= k + WIPES.wipes: # that stroke is done
 			me.grime.blood *= WIPES.left[k + 1] / WIPES.left[k]
 			g.clean = maxf(g.get("clean", 0.0), 1 - WIPES.left[k + 1])
@@ -339,7 +340,7 @@ func wipe(delta: float) -> void:
 		g.bloody = 0.0
 		if gun.has_node("gore"):
 			gun.get_node("gore").hide()
-		arena.play("install", along(0.5), 1.5, -8)
+		arena.play("steel_clean", along(0.5))
 		shines = OmniLight3D.new()
 		shines.add_to_group("bare")
 		shines.light_color = Color("fff4e0")
