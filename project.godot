@@ -8,6 +8,7 @@ config/version="0.5.0"
 ; x-release-please-end
 config/icon="res://game/icon.png"
 config/use_custom_user_dir=true
+config/project_settings_override="user://start.cfg"
 config/auto_accept_quit=false
 run/flush_stdout_on_print=true
 run/main_scene="res://game/arena.tscn"

@@ -364,6 +364,7 @@ func note(n: Array) -> void:
 				lost_line = false
 			for id: int in mates.keys():
 				drop_mate(id)
+				arena.voices.gone(id) # the numbers may be others now
 			for e: Enemy in arena.get_tree().get_nodes_in_group("allies"): # the player's own friendly zombies, from before there were friends, or under the player's old number
 				e.whose = net.me
 				pals[e.tag] = e
@@ -392,6 +393,7 @@ func note(n: Array) -> void:
 # A friend is gone for good, and so is the friend's gun in the press.
 func forget(id: int) -> void:
 	drop_mate(id)
+	arena.voices.gone(id)
 	var machine = arena.press_stand()
 	if machine and machine.press.whose == id:
 		machine.press.give_back()
@@ -881,7 +883,7 @@ func show_puppet(e: Enemy, at: float, delta: float) -> void:
 
 func take_in(m: Array) -> void: # [from, how often the friend started again, what happened, how things look]
 	for message: Array in m[2]:
-		if message[0] in ["hello", "state", "again", "graft"]:
+		if message[0] in ["hello", "state", "again", "graft", "ears"]:
 			hear(m[0], message[0], message[1])
 		elif m[1] != net.again & 255:
 			continue
@@ -1030,6 +1032,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"over": hear_over(v)
 		"want_again": hear_want_again()
 		"again": hear_again(v)
+		"ears": arena.voices.hear_ears(from, v)
 
 # A new friend, who needs to know everything.
 func hear_hello(from: int, v: Array) -> void:

@@ -32,6 +32,7 @@ const ALL := {
 	enemies = ["sound", 1.0, Vector3(0, 1, 0.05)],
 	around = ["sound", 1.0, Vector3(0, 1, 0.05)],
 	hush = ["sound", true, [true, false]], # quiet while the player is in another app
+	voice = ["voice", 0, [0, 1, 2]], # talking with friends (voices.gd): off, while a key is down, or an open microphone
 	screen = ["video", -1, [-1, 0, 1, 2, 3, 4, 5, 6, 7]], # the first is 0, and -1 is wherever the system opens the game
 	size = ["video", 0, [0, 1, 2, 3, 4, 5, 6]], # of the window, one of SIZES
 }
@@ -260,6 +261,7 @@ func does(what: String) -> void:
 				arena.hud.fit_sheet()
 		"guns", "enemies", "around": Mixer.sets(what, now[what])
 		"hush": arena.hud.is_loud()
+		"voice": arena.voices.turns()
 
 # How much of the screen the game has right now, as `full` counts.
 func mode() -> int:

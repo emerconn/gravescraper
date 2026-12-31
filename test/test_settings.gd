@@ -277,7 +277,7 @@ func changed_keys() -> void:
 	g.pages.opens("CONTROLS")
 	g.react(0.016)
 	var line := func(what: String) -> Dictionary: return g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.has("plate") and s.name.text == Keys.WHAT[what])[0]
-	check(Keys.START.keys().all(func(what: String) -> bool: return line.call(what).on.text == Keys.names[what]), "every key is on the page")
+	check(Keys.WHAT.keys().all(func(what: String) -> bool: return line.call(what).on.text == Keys.names[what]), "every key is on the page")
 	check(Keys.clash().is_empty(), "no two actions share a key on the first day %s" % [Keys.clash()])
 	line.call("use").use.call()
 	g._input(key(KEY_E))
@@ -287,13 +287,20 @@ func changed_keys() -> void:
 	g._input(key(KEY_ESCAPE))
 	check(Keys.now.lean_right == [KEY_E] and g.pages.waits_for == "", "Esc keeps the old key")
 	line.call("lean_right").use.call()
-	g._input(key(-MOUSE_BUTTON_XBUTTON1))
-	check(Keys.now.lean_right == [-MOUSE_BUTTON_XBUTTON1] and Keys.clash().is_empty(), "a mouse button works as well, and nothing is red any more")
+	g._input(key(-MOUSE_BUTTON_XBUTTON2))
+	check(Keys.now.lean_right == [-MOUSE_BUTTON_XBUTTON2] and Keys.clash().is_empty(), "a mouse button works as well, and nothing is red any more")
+	g.pages.opens("SOUND")
+	g.react(0.016)
+	var talk: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.has("plate") and s.name.text == "key to talk")[0]
+	talk.use.call()
+	g._input(key(KEY_N))
+	g.react(0.016)
+	check(Keys.now.talk == [KEY_N] and talk.on.text == "N" and not talk.red.call(), "the key to talk with friends changes on the page SOUND")
 	g.pages.opens("MENU")
 	g.shut()
 	a.player.listen(false)
 	a.player.listen(true)
-	check(InputMap.event_is_action(key(KEY_E), "use") and not InputMap.event_is_action(key(KEY_F), "use") and InputMap.event_is_action(key(-MOUSE_BUTTON_XBUTTON1), "lean_right"), "the engine knows the new keys, and forgets the old keys")
+	check(InputMap.event_is_action(key(KEY_E), "use") and not InputMap.event_is_action(key(KEY_F), "use") and InputMap.event_is_action(key(-MOUSE_BUTTON_XBUTTON2), "lean_right"), "the engine knows the new keys, and forgets the old keys")
 	Input.parse_input_event(key(KEY_E))
 	await physics_frame
 	check(Input.is_action_pressed("use"), "and the new key does what the old key did")
@@ -322,7 +329,7 @@ func every_key() -> void:
 	var deaf := []
 	var wide := []
 	for code: int in [-MOUSE_BUTTON_MIDDLE, -MOUSE_BUTTON_XBUTTON2, -MOUSE_BUTTON_WHEEL_DOWN, KEY_UP, KEY_RIGHT, KEY_CTRL, KEY_TAB, KEY_ENTER, KEY_KP_7, KEY_KP_ENTER, KEY_PAGEDOWN, KEY_T, KEY_COMMA, KEY_F5]:
-		for what: String in Keys.START:
+		for what: String in Keys.WHAT:
 			var spot: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.has("plate") and s.text.call() == Keys.WHAT[what])[0]
 			spot.use.call()
 			g._input(key(code))
@@ -335,7 +342,7 @@ func every_key() -> void:
 				wide.append([what, Keys.names[what], snappedf(ends - spot.at.x, 0.01)])
 	check(deaf.is_empty(), "every action takes every key %s" % [deaf])
 	check(wide.is_empty(), "and every key has room on the wall %s" % [wide])
-	check(Keys.clash().size() == Keys.START.size(), "everything on one key is red, and the player is locked out")
+	check(Keys.clash().size() == Keys.WHAT.size(), "everything on one key is red, and the player is locked out")
 	g._input(key(KEY_ESCAPE))
 	g.react(0.016)
 	var back: Dictionary = g.spots.filter(func(s: Dictionary) -> bool: return g.pages.has(s) and s.name.text == "START VALUES")[0]

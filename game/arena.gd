@@ -77,6 +77,7 @@ const Arrival := preload("res://game/arrival.gd")
 const Epitaph := preload("res://game/epitaph.gd")
 const Warmup := preload("res://game/warmup.gd")
 const Sounds := preload("res://game/sounds.gd")
+const Voices := preload("res://game/voices.gd")
 const Builder := preload("res://game/builder.gd")
 const Stains := preload("res://game/stains.gd")
 const Breaks := preload("res://game/breaks.gd")
@@ -179,6 +180,7 @@ var builder := Builder.new(self) # and what stands on the floors
 var memory := Memory.new(self) # what the player left on the floors the player has been to
 var steps: Array[MeshInstance3D] = [] # of the stairs up to the next floor, bottom first
 var sounds := Sounds.new(self) # who hears what
+var voices: Voices # friends who talk
 var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
@@ -353,6 +355,8 @@ func _ready() -> void:
 	Bodies.make_all(Enemy.KINDS.keys() + ["gargoyle_raw"] + Bodies.GUISES)
 	add_child(Warmup.new(self))
 	add_child(Diary.new(self))
+	voices = Voices.new(self)
+	add_child(voices)
 	var first := not Net.begun # what the command line says about friends counts once, not after every death
 	Net.begun = true
 	if first and Net.reads(option("join")):

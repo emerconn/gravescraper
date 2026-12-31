@@ -265,7 +265,43 @@ func write_sound() -> void:
 	slider(3, hud.volume, "VOLUME", share, "skull", "Everything together")
 	choice(0, "hush", "IN THE BACKGROUND", {true: "QUIET", false: "AS LOUD"}, "How loud the game is while another app is in front")
 	button(3, func() -> String: return "SOUND: HEADPHONES" if hud.output.button_pressed else "SOUND: SPEAKERS", func() -> void: hud.output.button_pressed = not hud.output.button_pressed, "Best with headphones")
-	start_values(["guns", "enemies", "around", "hush"], [[hud.volume, 1.0]])
+	var voices = hud.arena.voices
+	button(1, voice_says, turns_voice, "Friends hear each other from where each friend stands. Off: no microphone, and no traffic")
+	button(2, func() -> String: return "MICROPHONE: " + short(Settings.read("voice", "microphone", "Default")) if Settings.now.voice else "", voices.next_microphone, "Bluetooth headphones make the whole game sound worse while the headphones' own microphone is on")
+	button(4, func() -> String: return ("HEAR YOURSELF" if voices.tries <= 0 else "TALK NOW: %d" % ceili(voices.tries) if voices.hears_nothing < 3 else "THE SYSTEM KEEPS THE MICROPHONE") if Settings.now.voice else "", voices.tries_out, "Your own voice for some seconds. With headphones on, or the loudspeakers whistle")
+	for k in 3:
+		var id := func() -> int:
+			var all: Array = voices.net().others() if voices.net() else []
+			all.sort()
+			return all[k] if k < all.size() else -1
+		var name := func() -> String: return hud.arena.coop.name_of(id.call()) if id.call() >= 0 else ""
+		line += 1
+		says("How loud this friend's voice is", grave.cell(FEET.x[k] - 0.32, FEET.y[0], func() -> String: return "%d%%" % roundi(voices.loudness.get(id.call(), 1.0) * 100) if id.call() >= 0 else "", name, func() -> void: voices.loudness[id.call()] = LOUD[(LOUD.find(voices.loudness.get(id.call(), 1.0)) + 1) % LOUD.size()] if id.call() >= 0 else 1.0))
+		says("A friend who is muted sends nothing to you", grave.cell(FEET.x[k] - 0.32, FEET.y[1], func() -> String: return "" if id.call() < 0 else "MUTED" if voices.muted.get(id.call(), false) else "HEARD", func() -> String: return "voice" if id.call() >= 0 else "", func() -> void: voices.mutes(id.call())))
+	line += 1
+	var key: Dictionary = grave.cell(FEET.x[0] - 0.32, FEET.y[2], func() -> String: return Keys.names.talk if waits_for != "talk" else "?" if fmod(grave.clock, 0.5) < 0.3 else " ", func() -> String: return "key to talk", func() -> void: waits_for = "talk" if waits_for != "talk" else "")
+	key.red = func() -> bool: return waits_for == "talk" or "talk" in clash
+	says("Click to change the key. Red: two actions share a key", key)
+	start_values(["guns", "enemies", "around", "hush", "voice"], [[hud.volume, 1.0]])
+
+const LOUD := [1.0, 1.5, 2.0, 0.25, 0.5, 0.75]
+
+# OFF, a key or an open microphone. On a Mac the microphone only comes with the next start of the game (voices.gd).
+func voice_says() -> String:
+	var now: int = Settings.now.voice
+	if now and OS.get_name() == "macOS" and not ProjectSettings.get_setting("audio/driver/enable_input", false):
+		return "VOICES: START THE GAME AGAIN"
+	return "VOICES: " + ["OFF", "HOLD " + Keys.cap("B"), "OPEN MICROPHONE"][now]
+
+func turns_voice() -> void:
+	hud.settings.turn("voice")
+
+# The name of a microphone, in letters that the game has.
+static func short(name: String) -> String:
+	var all := ""
+	for c in name.to_upper().left(22):
+		all += c if c >= "A" and c <= "Z" or c >= "0" and c <= "9" else " "
+	return all.strip_edges()
 
 # While the player chooses a new key, the next key or mouse button goes here. Returns whether the event was for that.
 func hears(event: InputEvent) -> bool:

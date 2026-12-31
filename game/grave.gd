@@ -419,6 +419,8 @@ func cell(x: float, y: float, plate: Callable, what: Callable, use: Callable, sm
 	var bone := Arena.mesh_box(Vector3(1, 0.092 * small, 0.03), Arena.glow(Color("c9bd9a"), 0.25))
 	bone.material_override = bone.material_override.duplicate()
 	put(1, Vector2(x, y), bone, 0.0)
+	bone.set_meta("bare", true) # until there is a text on the plate
+	bone.hide()
 	var on := written("", 0.05 * small, INK)
 	put(1, Vector2(x, y), on, 0.02)
 	var name := written("", 0.048 * small, CLAY)
@@ -1345,6 +1347,11 @@ func react(delta: float) -> void:
 				if s.on.text != s.plate.call():
 					s.on.text = s.plate.call()
 					fit_plate(s)
+				s.bone.visible = s.on.text != "" # no plate for a friend who isn't there (page SOUND)
+				if s.bone.visible:
+					s.bone.remove_meta("bare")
+				else:
+					s.bone.set_meta("bare", true)
 				var red: bool = s.has("red") and s.red.call()
 				s.bone.material_override.albedo_color = WET if red else Color("c9bd9a")
 				s.bone.material_override.emission = WET if red else Color("c9bd9a")

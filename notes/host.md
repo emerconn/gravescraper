@@ -50,7 +50,7 @@ One player's game is the server, and friends connect to that computer over UDP. 
 - **Trust nobody before the secret** (49 bits): a message that isn't locked with the secret ends the stranger's line (`wrong`). `KNOCKS` strangers at a time, `KNOCK` seconds each, `FIRST` bytes, and no word from the game. Only ENet's own greeting tells a stranger that something listens there. The port may be open to the whole internet.
 - **A friend's letter may not name every address** (`is_place` in `meet.gd`), and the host tries only `TRIES` ways a minute: a changed game could else make the host send packets to anybody.
 - **After that `wrong` ends nothing:** anybody can send a broken packet in a player's name, so such a packet is only thrown away.
-- **A friend can still be a changed game:** messages have a longest length (`LONGEST`), a number for each second (`RATE`) and a longest queue (`JAMMED`).
+- **A friend can still be a changed game:** messages have a longest length (`LONGEST`), a number for each second (`RATE`, with 25 a second for a [voice](voices.md)) and a longest queue (`JAMMED`).
 - **Nonsense throws the player out for good** (`throw_out`): the address stays out, except for players from the same home who were in the room before (`known`). The room passes every message on to everybody, so the host's game sees all the nonsense there is.
 - **Never a `WebSocketPeer` where strangers can knock:** in Godot 4.8 the request `GET /`, `A:b`, `B:c`, `C:d` ends the whole game with `Index p_index = 2 is out of bounds`.
 - **The room passes messages on unread:** `bytes_to_var`, `decode_var` and `has_encoded_var` print an `ERROR` for each broken message.

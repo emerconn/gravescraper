@@ -16,6 +16,7 @@ const PATIENCE := 15.0 # seconds the player waits for a broken line before the p
 const TRY := 3.0 # seconds for the host to answer,
 const SOON := 0.7 # then the meeting point helps as well,
 const SEARCH := 20.0 # and seconds for all that together
+const WORDS := 100 # pieces of voices that wait at most
 const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789" # none that look alike
 
 static var us: RefCounted
@@ -31,6 +32,7 @@ var secret := new_code() # lets you have your place back when your line breaks
 var line: Wire.Line
 var greeted := -1.0 # when this game said who the player is, on the clock of `dialled`
 var inbox: Array[PackedByteArray] = []
+var words: Array[Array] = [] # pieces of the friends' voices: [who, the piece] (voices.gd)
 var me := -1 # your number, 0 to 3
 var here := {} # number: since when. The player who has been here longest runs the waves
 var quiet := {} # number: seconds since that player last said anything
@@ -219,6 +221,11 @@ func speak(looks: PackedByteArray) -> void:
 	line.say(out, not said.is_empty())
 	said = []
 
+# A piece of the player's voice. to: a bit for each player who wants to hear the player. The host's game passes the piece on to nobody else.
+func speaks(piece: PackedByteArray, to: int) -> void:
+	if is_in() and to:
+		line.speaks(PackedByteArray([255, again & 255, 255, 255, 255, 255, to]) + piece)
+
 # Collects what has arrived. Call `poll` every frame, also when the game is paused.
 func poll(delta: float) -> void:
 	paced += delta
@@ -235,7 +242,12 @@ func poll(delta: float) -> void:
 		Host.us.news.clear()
 	if refused:
 		return
-	inbox.append_array(line.hears())
+	for message in line.hears():
+		if message[0] == Host.ALL or message.size() <= 7 or message.decode_u32(2) != Wire.VOICE:
+			inbox.append(message)
+		elif message[0] in here and message[0] != me and words.size() < WORDS:
+			quiet[int(message[0])] = 0.0
+			words.append([int(message[0]), message.slice(7)])
 	if lost > PATIENCE or sought > SEARCH:
 		refused = "broke" if been else "blocked" if seeker and seeker.answered else "far"
 		hangs_up()
@@ -275,6 +287,7 @@ func hang_on() -> void:
 	company = here.size() > 1
 	here.clear()
 	said.clear()
+	words.clear()
 	news.append(["lost", me])
 	line.close()
 	dial()

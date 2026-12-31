@@ -9,6 +9,7 @@ const JAM := 65536 # bytes on the way that the other end hasn't confirmed: what 
 const JAMMED := 1 << 20 # so many, and the other end doesn't read any more
 const SILENT := 10 # seconds without a sign of life, and the line is dead. Messages that a bad line held up for that long may come all at once
 const PULSE := 2 # seconds between two signs of life, when there's nothing else to say
+const VOICE := 0xffffffff # stands in a piece of a voice where other messages say how long the list of what happened is (net.gd, host.gd)
 const DAY := 86400000 # milliseconds. ENet never decides alone that a line is dead: after a sleep of this computer ENet would be wrong
 
 # The lock. Neither the lock nor the first message of a line may ever change, or two versions can't tell each other any more that the versions are different.
@@ -68,7 +69,7 @@ class Seal:
 		return clear.slice(0, maxi(clear.size() - clear[-1], 0))
 
 # One end of a line. Nothing here ever waits. In front of each message stand two numbers: which message this is, with the end the message comes from in the highest
-# bit, and the last message that has arrived from the other end. So nobody can send an old message of the line again, and each end knows how much is still on the way.
+# bit and a voice in the next bit, and the last message that has arrived from the other end. So nobody can send an old message of the line again, and each end knows how much is still on the way.
 # The friend's first message begins with random bytes, and out of the bytes both ends make a stamp for this one line (`marks`). So a message of one line opens on no
 # other line, and the room lets nobody in with a first message that the room knows already (`greet` in host.gd). Without that, a stranger who had recorded a
 # friend's packets came in with the packets and threw the friend out (2026-12-29).
@@ -89,6 +90,8 @@ class Line:
 	var wrong := false # something came that doesn't open. Anybody can send that in another player's name, so only a stranger has to go for that
 	var sent := 0
 	var took := 0
+	var spoke := 0 # the same for the pieces of voices, which have a separate lane (`speaks`)
+	var listened := 0
 	var on_way: Array[Vector2i] = [] # number and bytes of each message the other end hasn't confirmed yet
 	var waits := 0 # the bytes of all the messages together
 	var heard := Time.get_ticks_msec() # when the other end last said anything,
@@ -150,6 +153,19 @@ class Line:
 		socket.flush()
 		said = Time.get_ticks_msec()
 
+	# A piece of a voice (voices.gd). A late word is worth nothing, so a piece is never sent again, goes only when the line has room, and has a separate lane: on the
+	# other lane ENet holds everything back until a lost message has come after all, and the voice would stutter.
+	func speaks(message: PackedByteArray) -> void:
+		if not is_open() or not mark or waits > JAM:
+			return
+		spoke += 1
+		var out := PackedByteArray()
+		out.resize(8)
+		out.encode_u32(0, int(room) << 31 | 1 << 30 | spoke)
+		out.encode_u32(4, took)
+		peer.send(1, seal.locks(out + message, stamp), 0)
+		socket.flush()
+
 	# The messages that have arrived. Call `hears` every frame.
 	func hears() -> Array[PackedByteArray]:
 		if alone and socket:
@@ -162,12 +178,17 @@ class Line:
 		var beats := 0
 		for packet in came:
 			var clear := seal.opens(packet, stamp) if packet.size() <= most + MORE else PackedByteArray()
-			if clear.size() < 9 or clear.decode_u32(0) >> 31 == int(room) or clear.decode_u32(0) & 0x7fffffff <= took:
+			var number := clear.decode_u32(0) if clear.size() >= 9 else 0
+			var voice := number >> 30 & 1 == 1
+			if clear.size() < 9 or number >> 31 == int(room) or number & 0x3fffffff <= (listened if voice else took):
 				wrong = true
 				continue
 			if not mark:
 				marks(packet)
-			took = clear.decode_u32(0) & 0x7fffffff
+			if voice:
+				listened = number & 0x3fffffff
+			else:
+				took = number & 0x3fffffff
 			while on_way and on_way[0].x <= clear.decode_u32(4):
 				waits -= on_way.pop_front().y
 			heard = now
@@ -210,12 +231,12 @@ static func is_free(port: int) -> bool:
 # A port where lines come in, or with 0 any port. Null if the port is taken.
 static func door(port: int, many: int) -> ENetConnection:
 	var socket := ENetConnection.new()
-	return socket if is_free(port) and socket.create_host_bound("*", port, many, 1) == OK else null
+	return socket if is_free(port) and socket.create_host_bound("*", port, many, 2) == OK else null
 
 # A line to a room somewhere else, from any port, or from the one port the routers let through.
 static func calls(ip: String, port: int, seal: Seal, from := 0) -> Line:
 	var socket := door(from, 1)
-	var peer := socket.connect_to_host(ip, port, 1) if socket else null
+	var peer := socket.connect_to_host(ip, port, 2) if socket else null
 	var line := Line.new(socket, peer, seal)
 	line.alone = true
 	line.address = ip

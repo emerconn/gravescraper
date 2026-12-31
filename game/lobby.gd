@@ -792,6 +792,7 @@ func writes_page() -> void:
 	pages.button(3, func() -> String: return "THE LAST TOWER AGAIN" if leads() and is_open() and sign_post.last_tower() > 0 else "", func() -> void: sign_post.picks_last(), "The tower of the last climb")
 	pages.button(4, func() -> String: return "TOWER " + sign_post.typed + "_" if sign_post.typed else "TOWER %d" % sign_post.shows_number() if sign_post.shows_number() > 0 else "", Callable(), "Type digits for a certain tower" if leads() else "")
 	pages.button(5, func() -> String: return "CLIMB WITHOUT WAITING" if may_hurry() and company() else "", func() -> void: forces(), "Friends who sleep are pulled out of the grave")
+	pages.button(6, pages.voice_says, pages.turns_voice, "Talk with friends. More on the page SOUND: mute, how loud, which key, which microphone")
 	for id in 4:
 		pages.cell(id % 2, id / 2, state_of.bind(id), name_of(id), Callable())
 	for i in 4:

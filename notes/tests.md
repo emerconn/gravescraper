@@ -94,17 +94,18 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts ([trials](trials.md)) |
 | `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
 | `chaos`, `seams`, `snarl` | `test_chaos.gd` | A bot and the console do everything. `snarl`: ropes |
-| `climb`, `fight`, `join`, `down`, `stalls` | `coop` | Two climb together. Three at once. A friend joins. A friend goes down |
-| `kinds`, `wings`, `faces`, `chiefs` | `coop` | Special enemies, fliers, parasites and bosses, the same for both players |
-| `shows`, `walls`, `bang` | `coop` | Whatever one player does, breaks or blows up, the friend sees |
-| `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or the worm |
+| `climb`, `fight`, `join`, `down`, `stalls` | `coop` | Two climb together. Three fight. A friend joins. A friend goes down |
+| `kinds`, `wings`, `faces`, `chiefs` | `coop` | Special enemies, fliers, parasites and bosses, the same for both |
+| `shows`, `walls`, `bang` | `coop` | What one player does or breaks, the friend sees |
+| `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or worm |
 | `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges` | `coop` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
 | `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped` | `coop` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
 | `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `coop` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
 | `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `coop` | Helicopter. The lobby |
-| `alone`, `hosts` | `coop` | Games through a slow line see the same. Strangers, too many players, another version, a host who leaves |
+| `alone`, `hosts` | `coop` | Games through a slow line see the same. Strangers, too many players, a host who leaves |
+| `talks`, `hollers` | `coop` | [Voices](voices.md) |
 | `routers`, `relay` | `routers.sh`, `test_relay.gd` | Two games meet: routers, a [relay](relay.md) |
 
 ## Files

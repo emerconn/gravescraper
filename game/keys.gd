@@ -8,12 +8,12 @@ extends RefCounted
 const Settings := preload("res://game/settings.gd")
 const START := {forward = [KEY_W], left = [KEY_A], back = [KEY_S], right = [KEY_D], sprint = [KEY_SHIFT], jump = [KEY_SPACE], dodge = [KEY_C], melee = [KEY_V],
 	use = [KEY_F], reload = [KEY_R], shoot = [-MOUSE_BUTTON_LEFT], aim = [-MOUSE_BUTTON_RIGHT], lean_left = [KEY_Q], lean_right = [KEY_E], gadget = [KEY_G, -MOUSE_BUTTON_MIDDLE], swap = [-MOUSE_BUTTON_WHEEL_UP, -MOUSE_BUTTON_WHEEL_DOWN],
-	slot1 = [KEY_1], slot2 = [KEY_2], kit1 = [KEY_3], kit2 = [KEY_4]}
+	slot1 = [KEY_1], slot2 = [KEY_2], kit1 = [KEY_3], kit2 = [KEY_4], talk = [KEY_B, -MOUSE_BUTTON_XBUTTON1]} # `talk` stands on the page SOUND (voices.gd)
 const WHAT := {forward = "forwards", left = "left", back = "back", right = "right", sprint = "sprint", jump = "jump", dodge = "dodge", melee = "hit",
 	use = "take, buy", reload = "reload", shoot = "shoot", aim = "aim", lean_left = "lean left", lean_right = "lean right", gadget = "gadget", swap = "other gun",
 	slot1 = "gun 1", slot2 = "gun 2", kit1 = "pocket 1", kit2 = "pocket 2"}
 const FIRST_DAY := {"W": "forward", "A": "left", "S": "back", "D": "right", "SHIFT": "sprint", "SPACE": "jump", "C": "dodge", "V": "melee", "F": "use", "R": "reload", "CLICK": "shoot", "RIGHT": "aim",
-	"Q": "lean_left", "E": "lean_right", "G": "gadget", "1": "slot1", "2": "slot2", "3": "kit1", "4": "kit2"} # what a text calls a key
+	"Q": "lean_left", "E": "lean_right", "G": "gadget", "1": "slot1", "2": "slot2", "3": "kit1", "4": "kit2", "B": "talk"} # what a text calls a key
 const MOUSE := {-MOUSE_BUTTON_LEFT: "CLICK", -MOUSE_BUTTON_RIGHT: "RIGHT", -MOUSE_BUTTON_MIDDLE: "MIDDLE", -MOUSE_BUTTON_WHEEL_UP: "WHEEL UP", -MOUSE_BUTTON_WHEEL_DOWN: "WHEEL DOWN", -MOUSE_BUTTON_XBUTTON1: "MOUSE 4", -MOUSE_BUTTON_XBUTTON2: "MOUSE 5"}
 const SHORT := {KEY_SPACE: "SPACE", KEY_SHIFT: "SHIFT", KEY_CTRL: "CTRL", KEY_ALT: "ALT", KEY_META: "CMD", KEY_CAPSLOCK: "CAPS", KEY_ENTER: "ENTER", KEY_KP_ENTER: "ENTER 2", KEY_BACKSPACE: "BACK", KEY_DELETE: "DEL", KEY_INSERT: "INS",
 	KEY_UP: "UP KEY", KEY_DOWN: "DOWN KEY", KEY_LEFT: "LEFT KEY", KEY_RIGHT: "RIGHT KEY", KEY_PAGEUP: "PG UP", KEY_PAGEDOWN: "PG DOWN"} # short enough for a plate of bone
@@ -167,6 +167,10 @@ static func unbind() -> void:
 		for name: String in [of, of + " key"]:
 			if InputMap.has_action(name):
 				InputMap.action_erase_events(name)
+
+# Whether the player holds the key of that action down right now, also in the menu, where no action has a key.
+static func is_down(action: String) -> bool:
+	return now[action].any(func(code: int) -> bool: return Input.is_physical_key_pressed(code) if code > 0 else Input.is_mouse_button_pressed(-code))
 
 # For the player who presses once to aim or to sprint, and once more to stop.
 static func presses(event: InputEvent) -> void:

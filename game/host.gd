@@ -18,7 +18,8 @@ const Version := preload("res://game/version.gd")
 const ALL := 255
 const MOST := 4 # players
 const FIRST := 100 # bytes in the first message of a line
-const RATE := 40 # messages a second from one player
+const RATE := 40 + 30 # messages a second from one player: what happens, and a voice
+const WORD := 400 # bytes in a piece of a voice, at most
 const KNOCKS := 8 # strangers at once: more, and the stranger who has waited longest goes
 const KNOCK := 5 # seconds a stranger has to say the first message, and a refused friend to read why
 const QUIET := 3000 # milliseconds without a word from a player, who says something every two seconds at least
@@ -270,6 +271,12 @@ func pass_on(from: Guest, message: PackedByteArray) -> void:
 	from.counted = now
 	if from.budget < 0:
 		return from.close()
+	if message.size() > 7 and message.decode_u32(2) == Wire.VOICE: # a voice goes only to the players who want to hear the speaker (voices.gd): the seventh byte has a bit for each
+		message[0] = from.id
+		for p in players():
+			if p != from and message[6] >> p.id & 1 and message.size() < WORD:
+				p.speaks(message)
+		return
 	var sure := message.size() < 6 or message.decode_u32(2) > 0 # something happened (net.gd), and not only how things look
 	message[0] = from.id
 	for p in players():
