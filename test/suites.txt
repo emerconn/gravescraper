@@ -13,7 +13,7 @@ Crows and bosses: kaboom:kaboom rush:bell fliers:drones fliers:fliers bosses:whe
 Chaos, threads and the phone: tower:tower edge:ledge2 chaos:chaos crossing:crossing goals:wages mech:mech overboard:overboard worm:worm chaos:seams snarl:snarl threads:threads
 The way down: last:dying2 waydown:real worm2:robot signs:signs waydown:down3 slab:slab6 waydown:down2 waydown:again report:report
 Friends in tides and bells: coop:storm coop:plunge coop:plunge2 coop:bells coop:hoisted coop:called coop:crushed coop:crushed2 coop:tides coop:bang
-Friends see the same: coop:talks coop:hollers coop:amid3 coop:amid2 coop:chiefs coop:leftovers coop:bridges coop:haunted coop:unfound
+Friends see the same: coop:talks coop:hollers coop:overheard coop:amid3 coop:amid2 coop:chiefs coop:leftovers coop:bridges coop:haunted coop:unfound
 Friends go down: coop:hangs coop:amid coop:down coop:owed coop:heirs coop:amid4 coop:fallen coop:crushed3 coop:crushed4 coop:crushed5
 Friends join late: coop:shows coop:hosts coop:flown coop:join coop:late coop:stalls coop:gathers coop:picks coop:parts coop:deserted coop:alone
 Friends fight together: coop:climb coop:restless coop:fight coop:kinds coop:latecomer coop:wings coop:faces

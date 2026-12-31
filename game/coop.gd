@@ -499,11 +499,11 @@ func hand_over() -> void:
 		if not mine(e) or not e.calm():
 			continue
 		var best := -1
-		var near: float = e.position.distance_to(arena.player.position) - NEARER if there.has(net.me) else INF
+		var near: float = e.position.distance_to(arena.player.position) - NEARER - arena.noise.lure(net.me, e.position) if there.has(net.me) else INF
 		if there.has(net.me) and (e.sore > 0 or e.came_back): # zombies that climbed back up came for one player
 			continue
 		for id: int in there:
-			var far: float = e.position.distance_to(there[id])
+			var far: float = e.position.distance_to(there[id]) - arena.noise.lure(id, e.position) # a loud player counts as nearer (noise.gd)
 			if id != net.me and far < near:
 				best = id
 				near = far
@@ -1033,6 +1033,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"want_again": hear_want_again()
 		"again": hear_again(v)
 		"ears": arena.voices.hear_ears(from, v)
+		"loud": arena.noise.hear(from, v)
 
 # A new friend, who needs to know everything.
 func hear_hello(from: int, v: Array) -> void:

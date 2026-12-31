@@ -216,6 +216,14 @@ func next_in() -> float:
 		gap = arena.horde.GAPS
 	return randf_range(gap[0], gap[1])
 
+# A scream (noise.gd): two who were still on the way come at once. No more than the floor has anyway, never in a breath or a tide, and never while a KABOOM or a boss keeps everybody away.
+func hurries_in() -> void:
+	if arena.timer > 2.5 or arena.to_spawn <= 0 or arena.debt.phase or mood not in ["calm", "lull", "stream", ""]:
+		return
+	if mood in ["calm", "lull"]:
+		left_in = maxi(left_in, 0) + 2
+	arena.timer = minf(arena.timer, 0.4)
+
 # How many zombies the next tide brings, of the zombies still to come.
 func tide_size() -> int:
 	var after := tides - tide - 1

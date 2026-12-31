@@ -33,6 +33,7 @@ const ALL := {
 	around = ["sound", 1.0, Vector3(0, 1, 0.05)],
 	hush = ["sound", true, [true, false]], # quiet while the player is in another app
 	voice = ["voice", 0, [0, 1, 2]], # talking with friends (voices.gd): off, while a key is down, or an open microphone
+	overheard = ["voice", false, [false, true]], # enemies hear the voices. Only the setting of the host counts, for everybody in the room
 	screen = ["video", -1, [-1, 0, 1, 2, 3, 4, 5, 6, 7]], # the first is 0, and -1 is wherever the system opens the game
 	size = ["video", 0, [0, 1, 2, 3, 4, 5, 6]], # of the window, one of SIZES
 }

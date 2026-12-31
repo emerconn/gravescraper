@@ -105,8 +105,8 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `coop` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
 | `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `coop` | Helicopter. The lobby |
 | `alone`, `hosts` | `coop` | Games through a slow line see the same. Strangers, too many players, a host who leaves |
-| `talks`, `hollers` | `coop` | [Voices](voices.md) |
-| `routers`, `relay` | `routers.sh`, `test_relay.gd` | Two games meet: routers, a [relay](relay.md) |
+| `talks`, `hollers`, `overheard` | `coop` | [Voices](voices.md) |
+| `routers`, `relay` | `routers.sh`, `test_relay.gd` | Routers, a [relay](relay.md) |
 
 ## Files
 

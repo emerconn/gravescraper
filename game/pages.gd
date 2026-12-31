@@ -269,6 +269,7 @@ func write_sound() -> void:
 	button(1, voice_says, turns_voice, "Friends hear each other from where each friend stands. Off: no microphone, and no traffic")
 	button(2, func() -> String: return "MICROPHONE: " + short(Settings.read("voice", "microphone", "Default")) if Settings.now.voice else "", voices.next_microphone, "Bluetooth headphones make the whole game sound worse while the headphones' own microphone is on")
 	button(4, func() -> String: return ("HEAR YOURSELF" if voices.tries <= 0 else "TALK NOW: %d" % ceili(voices.tries) if voices.hears_nothing < 3 else "THE SYSTEM KEEPS THE MICROPHONE") if Settings.now.voice else "", voices.tries_out, "Your own voice for some seconds. With headphones on, or the loudspeakers whistle")
+	button(5, func() -> String: return "ENEMIES HEAR YOUR VOICE: " + ("ON" if voices.is_overheard() else "OFF") if Settings.now.voice or hud.arena.coop else "", func() -> void: hud.settings.turn("overheard") if voices.hosts() or not hud.arena.coop else hud.tells("ONLY THE HOST DECIDES THAT"), "The host decides for everybody. A whisper reaches hardly any enemy, and a scream brings a crowd")
 	for k in 3:
 		var id := func() -> int:
 			var all: Array = voices.net().others() if voices.net() else []
@@ -282,7 +283,7 @@ func write_sound() -> void:
 	var key: Dictionary = grave.cell(FEET.x[0] - 0.32, FEET.y[2], func() -> String: return Keys.names.talk if waits_for != "talk" else "?" if fmod(grave.clock, 0.5) < 0.3 else " ", func() -> String: return "key to talk", func() -> void: waits_for = "talk" if waits_for != "talk" else "")
 	key.red = func() -> bool: return waits_for == "talk" or "talk" in clash
 	says("Click to change the key. Red: two actions share a key", key)
-	start_values(["guns", "enemies", "around", "hush", "voice"], [[hud.volume, 1.0]])
+	start_values(["guns", "enemies", "around", "hush", "voice", "overheard"], [[hud.volume, 1.0]])
 
 const LOUD := [1.0, 1.5, 2.0, 0.25, 0.5, 0.75]
 

@@ -7,6 +7,7 @@ const TONE := 700.0 # of the made-up voice
 var made := 0 # samples so far
 var from := 0
 var talks_now := false
+var force := 1.0 # 0.2 is a whisper and 4 a scream
 var ears: AudioEffectCapture # what comes out of the friend's bus
 
 # As much sound as a microphone would have given since the last call: a buzz in syllables with pauses for breath, or the hum of a room.
@@ -19,7 +20,7 @@ func voice() -> PackedVector2Array:
 	out.resize(maxi(many, 0))
 	for i in out.size():
 		var t := (made - many + i) / 48000.0
-		var x := 0.12 * sin(TAU * TONE * t) * (0.6 + 0.4 * sin(TAU * 4 * t)) if talks_now and fmod(t, 1.6) < 1.3 else 0.0
+		var x := 0.12 * force * sin(TAU * TONE * t) * (0.6 + 0.4 * sin(TAU * 4 * t)) if talks_now and fmod(t, 1.6) < 1.3 else 0.0
 		x += 0.0015 * sin(t * 311.0)
 		out[i] = Vector2(x, x)
 	return out
@@ -78,8 +79,10 @@ func talks() -> void:
 	talks_now = who == 0
 	await wait(1)
 	if who == 1:
+		await until(func() -> bool: return a.voices.place_of(0) != null and a.voices.place_of(0).distance_to(Vector3(24, 1.6, 16)) < 1, 5) # on a slow computer ONE is shown there a little later
+		await wait(0.3)
 		var heard: Array = await hears(0, 2.0)
-		check(heard[0] > 0.004 and heard[1] > heard[0] * 1.3, "TWO hears ONE, from the right (left %.4f, right %.4f)" % [heard[0], heard[1]])
+		check(heard[0] > 0.004 and heard[1] > heard[0] * 1.3, "TWO hears ONE, from the right (left %.4f, right %.4f, ONE at %s, TWO at %s, turned %.2f)" % [heard[0], heard[1], a.voices.place_of(0), p.position, a.get_viewport().get_camera_3d().global_rotation.y])
 		check(heard[2] > 0.5, "and that is the voice of ONE, not noise (%.2f)" % heard[2])
 		check(a.voices.speakers[0].talks(), "the display says who talks")
 		p.rotation.y = PI
@@ -201,3 +204,122 @@ func hollers() -> void:
 		await wait(0.5)
 		check(not AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index("Voice 0"), 3), "without the echo of a ghost")
 	await all_at("alive")
+
+# ONE speaks so loud for so long. How many metres away an enemy hears ONE, at most.
+func speaks(how: float, secs: float) -> float:
+	force = how
+	talks_now = true
+	var most := 0.0
+	var ends := Time.get_ticks_msec() + int(secs * 1000)
+	while Time.get_ticks_msec() < ends:
+		await process_frame
+		most = maxf(most, a.voices.carries())
+	talks_now = false
+	return most
+
+# Enemies hear the voices when the host wants so: a whisper reaches nobody, a cough hardly anybody, and a scream brings a crowd.
+func overheard() -> void:
+	Voices.feed = voice
+	await in_order([0, 1])
+	await enter_room()
+	sets("voice", Voices.OPEN)
+	sets("overheard", false)
+	await empty_floor()
+	var p = a.player
+	p.god = true
+	p.position = [Vector3(6, 0, 6), Vector3(28, 0, 28)][who]
+	await all_at("stand")
+	await wait(1)
+	var e: Node3D
+	if who == 1:
+		e = put("walker", Vector3(18, 0, 18), 1, 0.0) # 14 m from TWO, and 17 m from ONE
+		e.think = INF
+		e.sees = true # or the enemy goes into the ground after a while, and comes out somewhere else
+	await all_at("an enemy")
+	if who == 0:
+		await speaks(1, 6) # the game learns how loud ONE speaks as usual
+		await speaks(4, 2.5)
+	else:
+		await wait(8.5)
+		check(a.noise.loud.is_empty() and a.coop.mine(e), "at first no enemy hears a voice")
+	await all_at("deaf")
+	await wait(3)
+	# The host decides for everybody
+	if who == 0:
+		sets("overheard", true)
+	check(await until(func() -> bool: return a.voices.is_overheard(), 5), "the host has said that enemies hear the voices")
+	await all_at("the rule")
+	if who == 0:
+		Voices.habit = 0.055
+		await wait(3)
+		var whisper: float = await speaks(0.2, 3)
+		await wait(3)
+		var cough: float = await speaks(4, 0.25)
+		await wait(3)
+		var usual: float = await speaks(1, 4)
+		check(whisper < 2.5 and cough < 14 and usual > 6 and usual < 16, "a whisper reaches %.1f m, a cough %.1f, and the usual voice %.1f" % [whisper, cough, usual])
+		await wait(3)
+	else:
+		await wait(17)
+		check(a.coop.mine(e), "all that is no reason for an enemy 17 m away to turn to ONE (%s)" % [a.noise.loud])
+	await all_at("softly")
+	if who == 0:
+		var scream: float = await speaks(4, 3)
+		check(scream > 28, "a scream reaches %.1f m" % scream)
+		check(await until(func() -> bool: return a.coop.roll.size() == 1 and a.coop.mine(a.coop.roll.values()[0]), 5), "and the enemy who was after TWO comes for ONE")
+	else:
+		check(await until(func() -> bool: return a.noise.loud.has(0), 6) and await until(func() -> bool: return not a.coop.mine(e), 6), "TWO loses the enemy to the scream of ONE")
+	await all_at("the scream")
+	if who == 0: # an enemy who doesn't see anybody stops, listens and hurries on, and doesn't stop again
+		e = a.coop.roll.values()[0]
+		e.think = INF
+		e.sees = false
+		e.storms = false # an enemy of a tide never stops
+		e.lost = 3.0
+		e.unseen = 5.0
+		a.noise.listened.clear()
+		a.noise.made(p.position, 40.0, 0)
+		check(e.harks > 0.3 and e.hears.distance_to(p.position) < 0.1 and e.lost == 0, "an enemy who has lost ONE stands still and turns to the voice (%.2f s, %.1f m away, storms %s)" % [e.harks, e.position.distance_to(p.position), e.storms])
+		check(e.unseen >= 5.0, "but may still go into the ground when the enemy is stuck")
+		e.harks = 0.0
+		e.strike = 9.0
+		a.noise.made(p.position, 40.0, 0)
+		check(e.harks == 0 and e.pacing > 1.4, "the next word only makes the enemy hurry")
+		e.sees = true
+		a.noise.listened.clear()
+		a.noise.made(p.position, 40.0, 0)
+		check(e.harks == 0, "and an enemy who sees ONE never stops")
+		# The clock: a scream brings enemies who were still to come, but not while a test, a KABOOM or a boss has stopped the clock
+		a.noise.brought = 0.0
+		a.noise.made(p.position, 40.0, 0)
+		check(a.timer == INF, "a stopped clock stays stopped")
+		a.noise.brought = 0.0
+		a.timer = 2.0
+		a.rush.mood = "lull"
+		a.rush.left_in = 0
+		var all: int = a.to_spawn
+		a.noise.made(p.position, 40.0, 0)
+		check(a.timer <= 0.4 and a.rush.left_in == 2 and a.to_spawn == all, "a scream brings two enemies at once, and no more than the floor has")
+		a.timer = INF
+		a.rush.left_in = 0
+		a.noise.made(p.position, 40.0, 0)
+		check(a.timer == INF and a.rush.left_in == 0, "and not again right away")
+		a.coop.net.tell("loud", ["here", 9])
+		a.coop.net.tell("loud", [Vector3(NAN, 0, 0), 20.0, 0])
+		a.coop.net.tell("loud", [Vector3.ZERO, 9000.0, 0])
+		a.coop.net.tell("loud", [Vector3.ZERO, 20.0, 1])
+	await all_at("the ears")
+	await wait(0.5)
+	if who == 1:
+		check(not a.noise.loud.has(1) and a.noise.loud[0][1] <= 45, "nonsense makes no noise")
+	# A dead player talks on, and no enemy hears the ghost
+	if who == 0:
+		p.down = true
+		await wait(0.5)
+		a.noise.loud.clear()
+		var ghost: float = await speaks(4, 2)
+		check(ghost > 20 and a.noise.loud.is_empty(), "nobody hears a ghost")
+		p.down = false
+	else:
+		await wait(2.5)
+	await all_at("the end")

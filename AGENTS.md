@@ -192,7 +192,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **host**: joining. `net` `host` `door`
 - **meeting**: `meet` `wire`
 - **relay**: between strict routers. `relay`
-- **voices**: friends talk. `voices`
+- **voices**: friends talk, enemies hear. `voices` `noise`
 - **tower**: a phone. `haunt` `stone_hand` `phone` `qr` `tower.html`
 
 **Tools**

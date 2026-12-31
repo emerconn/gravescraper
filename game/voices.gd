@@ -28,6 +28,9 @@ const USUAL := 64 # how loud a piece is when the player speaks as usual
 const OFF := 0 # what the setting `voice` may be,
 const KEY := 1 # talking while a key is down,
 const OPEN := 2 # or always
+const HEARD := 14.0 # metres away an enemy hears a player who speaks as usual without a pause (with pauses some 10), when the host wants enemies to hear voices
+const LOUDER := 1.6 # seconds until a louder voice counts in full: a cough is over by then,
+const QUIETER := 0.6 # and until silence does
 const START := "user://start.cfg" # what the engine reads before the game begins (application/config/project_settings_override)
 const SWITCH := "audio/driver/enable_input"
 
@@ -44,16 +47,21 @@ static var is_open := false # the microphone
 static var failed := -INF # when the microphone last wouldn't open, in milliseconds
 static var hears_nothing := 0.0 # seconds of perfect silence: the system keeps the microphone from the game
 static var number := 0 # of the next piece
+static var habit := 0.05 # how loud the player has spoken on the whole, which says what a whisper and a scream are. `usual` follows within a second, for the loudness on the line
+static var spoken := 0 # pieces that count in `habit`
+static var overheard := false # what the host has said: enemies hear the voices
 
 var arena: Node3D
 var speakers := {} # number: Speaker
-var told := -1 # what the friends know about which friends the player wants to hear
+var told := [] # what the friends know: which friends the player wants to hear, and from the host whether enemies hear the voices
 var told_to := 0 # and which friends know that
 var speaking := 0.0 # seconds that the player's voice still goes out
 var level := 0.0 # how loud the player is right now, for the display
 var tries := 0.0 # seconds left of trying the microphone out
 var echo: Speaker # the player's own voice then
 var signs := Control.new()
+var strain := 0.0 # how loud the player has been for the last seconds, 1 as usual
+var since := 0.0 # seconds until the enemies hear the player again
 
 func _init(from: Node3D) -> void:
 	arena = from
@@ -95,8 +103,29 @@ func listeners() -> int:
 	return all
 
 func hear_ears(from: int, v: Array) -> void:
-	if v.size() == 1 and v[0] is int:
-		wants[from] = v[0] & 15
+	if v.size() != 2 or not v[0] is int or not v[1] is int:
+		return
+	wants[from] = v[0] & 15
+	if v[1] in [0, 1] and not hosts() and overheard != (v[1] == 1):
+		overheard = v[1] == 1
+		if mode() != OFF:
+			arena.hud.tells("ENEMIES HEAR YOUR VOICE\nWhisper, or a crowd comes" if overheard else "ENEMIES DON'T HEAR YOU ANY MORE\nTalk as loud as you like")
+
+# --- Whether enemies hear the voices, and from how far away ---
+
+func hosts() -> bool:
+	return arena.Net.Host.us != null
+
+# The host decides for everybody in the room. A player alone sees the player's own setting.
+func is_overheard() -> bool:
+	return Settings.now.overheard if hosts() or not net() else overheard
+
+# How many metres away an enemy still hears the player. A whisper reaches hardly anybody, and a scream of two seconds everybody.
+func carries() -> float:
+	return minf(HEARD * pow(strain, 1.5), arena.Noises.MOST)
+
+func is_heard() -> bool:
+	return is_overheard() and net() and tries <= 0 and carries() >= 2 and not arena.player.down and not (arena.hud.grave and arena.hud.grave.how) and not arena.coop.busy
 
 # The room has changed, or the numbers in the room.
 func gone(id: int) -> void:
@@ -115,17 +144,23 @@ func mutes(id: int) -> void:
 func _process(delta: float) -> void:
 	var line := net()
 	if line:
-		var now := ears()
+		var now := [ears(), int(Settings.now.overheard) if hosts() else -1]
 		if now != told or hash(line.here) != told_to:
 			told = now
 			told_to = hash(line.here)
-			line.tell("ears", [now])
+			line.tell("ears", now)
 	tries = maxf(tries - delta, 0.0)
 	opens(listeners() != 0 or tries > 0)
 	speaking = maxf(speaking - delta, 0.0)
 	level = maxf(level - delta * 4, 0.0)
 	if is_open:
 		gathers()
+	else:
+		strain = 0.0
+	since -= delta
+	if since <= 0 and is_heard():
+		since = 0.5
+		arena.noise.made(arena.player.camera.global_position, carries(), net().me)
 	if line:
 		for word: Array in line.words:
 			if ears() >> word[0] & 1 and word[1].size() == 2 + PACKED: # a changed game sends voices that nobody asked for
@@ -222,8 +257,14 @@ func packs(part: PackedVector2Array, many: int) -> void:
 	var was := speaking > 0
 	if wants_to_speak(loud):
 		speaking = HOLDS if mode() == OPEN and tries <= 0 else LETS_GO
-	if loud > still * 2.5 and loud > 0.003:
+	var voiced := loud > still * 2.5 and loud > 0.003
+	if voiced:
 		usual = clampf(lerpf(usual, loud, 0.03), 0.01, 0.3)
+	if voiced and speaking > 0:
+		spoken = mini(spoken + 1, 1500)
+		habit = clampf(lerpf(habit, loud, 1.0 / (spoken + 25)), 0.005, 0.3)
+	var force := minf(loud / habit, 6.0) if voiced and speaking > 0 else 0.0
+	strain = lerpf(strain, force, 0.04 / (LOUDER if force > strain else QUIETER))
 	for i in EARLY:
 		tail[i] = out[PIECE + i].x
 	if not was and speaking <= 0:
@@ -484,7 +525,7 @@ func place_of(id: int) -> Variant:
 func paint() -> void:
 	var rows := []
 	if speaking > 0 and (listeners() or tries > 0):
-		rows.append(["YOU", net().me if net() else 0, level])
+		rows.append(["YOU" if not is_heard() else "YOU, HEARD %d M AWAY" % carries(), net().me if net() else 0, level])
 	for id: int in speakers:
 		if speakers[id].talks():
 			rows.append([arena.coop.name_of(id) if arena.coop else "", id, speakers[id].loud])

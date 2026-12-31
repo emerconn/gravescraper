@@ -78,6 +78,7 @@ const Epitaph := preload("res://game/epitaph.gd")
 const Warmup := preload("res://game/warmup.gd")
 const Sounds := preload("res://game/sounds.gd")
 const Voices := preload("res://game/voices.gd")
+const Noises := preload("res://game/noise.gd")
 const Builder := preload("res://game/builder.gd")
 const Stains := preload("res://game/stains.gd")
 const Breaks := preload("res://game/breaks.gd")
@@ -181,6 +182,7 @@ var memory := Memory.new(self) # what the player left on the floors the player h
 var steps: Array[MeshInstance3D] = [] # of the stairs up to the next floor, bottom first
 var sounds := Sounds.new(self) # who hears what
 var voices: Voices # friends who talk
+var noise := Noises.new(self) # what enemies hear
 var danger := preload("res://game/danger.gd").new()
 var faint := 0.0 # how muffled things sound, 0-1
 var air: Environment
@@ -860,6 +862,7 @@ func _physics_process(delta: float) -> void:
 	if next and is_up():
 		up_there("", "step_walls")
 	blaze.step(delta)
+	noise.step(delta)
 	if coop:
 		coop.step(delta)
 	for p in get_tree().get_nodes_in_group("pickups"):
