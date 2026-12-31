@@ -117,6 +117,9 @@ func toys() -> void:
 	check(stand.price() == 0 and stand.item == "pit", "and the first one is free")
 	stand.use()
 	check(kit.have.has("pit") and stand.price() == kit.ALL.pit.price, "but only the first ($%d)" % stand.price())
+	kit.have.assign(["", ""])
+	a.cash = 99999
+	check(not stand.shown.visible and stand.blocked() != "" and stand.priced.text == "TAKEN", "one for each floor: the stand is empty, and sells nothing more (%s)" % stand.blocked())
 	a.free()
 
 # A walking tank from the sky: getting in, what the tank's arms and feet do, what the tank takes, and how the tank ends.

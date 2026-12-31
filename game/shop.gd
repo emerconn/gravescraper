@@ -42,6 +42,7 @@ var arena: Node3D
 var kind := "" # gun, ammo, heal, box, pap, redeal, kit, soda, way, bench or coffin
 var item := "" # which gun, upgrade or thing for your pockets
 var shown: Node3D # the gun on display, or what floats in the coffin
+var priced: Label3D # what the plaque of a consumable says about the price
 var lid: Node3D
 var press: Press # Black Forge
 var offers := {} # the other floor, or nothing for the usual one
@@ -446,6 +447,7 @@ func build_plinth(color: Color) -> void:
 	show_boxes([[Vector3(0, 0, -0.02), Vector3(1.24, 0.36, 0.04), "b8892f"], [Vector3(0, 0, 0), Vector3(1.18, 0.3, 0.03), "15181a"]], plaque)
 	for text: Label3D in [label(Kit.ALL[item].name, color, Vector3(0, 0.05, 0.03)), label("$%d" % price() if price() else "NEW, AND FREE", Color("ffc860"), Vector3(0, -0.08, 0.03))]:
 		text.reparent(plaque, false)
+		priced = text # the last one
 		text.pixel_size = minf(0.0034, 1.1 / (text.text.length() * 27.0)) if text.position.y > 0 else 0.0026
 	light(color.lerp(Color("fff2dc"), 0.6), Vector3(0, 2.05, 0.75))
 	get_child(-1).light_energy = 2.2
@@ -928,6 +930,8 @@ func blocked() -> String:
 			if not Bench.all_for(held):
 				return "No part here goes on your %s" % held.stats.name
 		"kit":
+			if item in taken:
+				return "You took the only one"
 			if p.kit.full(item):
 				return "You have the hook" if item == "hook" else "You can't carry more. Use one with 3 or 4"
 		"gun":
@@ -1057,6 +1061,10 @@ func use() -> void:
 			arena.bets.takes(self)
 		"kit":
 			gifted = true
+			taken.append(item) # one for each floor, and the stand is empty then (the user)
+			shown.hide()
+			if priced:
+				priced.text = "TAKEN"
 			p.kit.add(item)
 			arena.play("case_latch")
 			arena.hud.announce(Kit.news(item))

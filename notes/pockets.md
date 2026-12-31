@@ -29,6 +29,7 @@ Usables are things the player sets off that then fight for the player (issue #31
 
 ## Rules for every usable
 
+- **One for each floor** (`taken` in `shop.gd`; the user, 2026-12-31): whatever the player buys leaves the stand, and the plaque says TAKEN.
 - **Usables cost something**: usables are used up, take both hands for a second, and cost more than the kills pay.
 - **Whatever interrupts the player** (`cancel` in `kit.gd`), the player keeps the usable.
 - **As many in the air as the player likes** (the user asked), so the drones have to keep apart and not all go for the same zombie.
