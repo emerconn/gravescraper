@@ -919,10 +919,13 @@ func _physics_process(delta: float) -> void:
 			player.health = mini(player.health + HEAL, player.max_health)
 			play("heal")
 			hud.did("medkit")
-	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged and not (arrival and arrival.carries()): # nobody should ever get there, but the fall would never end
-		player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
-		player.velocity = Vector3.ZERO
-		play("recovered")
+	if player.position.y < level.position.y - FLOOR_H * 2 and not player.dragged and not player.wings.flew and not (arrival and arrival.carries()): # nobody should ever get there but on wings, and the fall would never end
+		if not player.suit and not collapse and not player.edge.how and not is_roof(player.position): # over the fence from the top of a wall: that is a fall like any other
+			player.wings.falls_off()
+		else:
+			player.position = by_stairs(0, 1.5) + Vector3.UP * (level.position.y + 0.05) # the iron coffin goes along with you
+			player.velocity = Vector3.ZERO
+			play("recovered")
 	awe -= delta
 	if awe > 0 and player.fall.helpless() and not player.down:
 		awe = maxf(awe, AWE)

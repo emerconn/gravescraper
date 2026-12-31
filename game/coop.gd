@@ -1052,6 +1052,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"staff": takes_away(from, "staffs", v)
 		"doll": takes_away(from, "dolls", v)
 		"wings": takes_away(from, "lost_wings", v)
+		"wings_off": hear_wings_off(v)
 		"laid": hear_laid(v)
 		"lies": arena.Graft.lies_too(arena, v) # and this arm has just come off a zombie, or off the friend
 		"heard": hear_heard(v)
@@ -1571,6 +1572,16 @@ func takes_away(from: int, group: String, v: Array) -> void:
 	var held: Variant = {"staffs": p.holds.on.get("staff"), "dolls": p.holds.on.get("doll"), "lost_wings": p.wings}[group]
 	if net.is_older(from) and is_instance_valid(held) and held.who == v[0]:
 		held.loses()
+
+# The wings of a friend are rotten through, and fall off the friend's back.
+func hear_wings_off(v: Array) -> void:
+	if not fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3]) or not v[0].is_finite() or not v[2].is_finite() or not is_finite(v[1]):
+		return
+	var look: Node3D = arena.Player.Wings.Look.new()
+	arena.game.add_child(look)
+	look.global_transform = Transform3D(Basis(Vector3.UP, v[1]).scaled(look.scale), v[0])
+	arena.Player.Wings.breaks_off(arena, look, v[2].limit_length(30))
+	look.queue_free()
 
 func hear_heard(v: Array) -> void:
 	var tagged := fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT])

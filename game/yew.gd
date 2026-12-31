@@ -35,8 +35,9 @@ const HANGS := {
 	heir = Vector2(1.95, 4.65), trade = Vector2(3.3, 4.75), surprise = Vector2(4.65, 4.6),
 	happy = Vector2(2.1, 3.3), encore = Vector2(3.1, 3.4), breather = Vector2(4.1, 3.4), stubborn = Vector2(5.1, 3.3), sleight = Vector2(6.1, 3.1),
 	march = Vector2(2.4, 2.1), charity = Vector2(3.5, 2.0), glass = Vector2(4.6, 2.05), gas = Vector2(5.7, 1.9),
+	flap = Vector2(4.5, 5.95), flap2 = Vector2(5.55, 5.95), gust = Vector2(6.35, 5.2), dive = Vector2(5.3, 4.7),
 }
-const SIGN := {butcher = Vector2(-1.3, 2.72), evictor = Vector2(-1.3, 4.02), coffins = Vector2(-0.95, 5.2), undertaker = Vector2(-0.95, 6.75), cold = Vector2(0.95, 6.75), guns = Vector2(0.95, 5.2), sodas = Vector2(1.15, 3.9), ways = Vector2(1.4, 1.62), kits = Vector2(-3.2, 1.0)}
+const SIGN := {wings = Vector2(4.2, 7.0), butcher = Vector2(-1.3, 2.72), evictor = Vector2(-1.3, 4.02), coffins = Vector2(-0.95, 5.2), undertaker = Vector2(-0.95, 6.75), cold = Vector2(0.95, 6.75), guns = Vector2(0.95, 5.2), sodas = Vector2(1.15, 3.9), ways = Vector2(1.4, 1.62), kits = Vector2(-3.2, 1.0)}
 const CORD := 0.5
 const BIG := 1.28 # how much bigger than life the things on the tree are
 const CANS := {breather = ["feet"], stubborn = ["skull"], sleight = ["hands"], encore = ["grip"], happy = ["skull", "feet"]}
@@ -160,7 +161,12 @@ func grows(d: Dressing, rng: RandomNumberGenerator, branch: String) -> void:
 	points.sort_custom(func(a: Vector3, b: Vector3) -> bool: return absf(a.x) < absf(b.x))
 	var side: float = signf(points[-1].x)
 	var low: float = points[0].y - 0.75 if branch not in ["undertaker", "cold"] else 4.4
-	bough(d, rng, [Vector3(side * 0.2, low, 0), Vector3(side * 0.7, lerpf(low, points[0].y, 0.7), 0)] + points, 0.32, 0.1)
+	if branch == "wings": # high up on the right, where another branch ends. On the left the words on the display would cover the wings
+		points.assign(["flap", "flap2", "gust"].map(holds))
+		bough(d, rng, [holds("pick")] + points, 0.16, 0.09)
+		bough(d, rng, [holds("flap"), holds("dive")], 0.11, 0.08)
+	else:
+		bough(d, rng, [Vector3(side * 0.2, low, 0), Vector3(side * 0.7, lerpf(low, points[0].y, 0.7), 0)] + points, 0.32, 0.1)
 	var tip: Vector3 = points[-1]
 	grave.limb(d, rng, tip, Vector3(side, rng.randf_range(0.1, 0.5), rng.randf_range(-0.5, 0.0)), 0.55, 0.1, 2)
 	for at: Vector3 in points: # twigs that point up and back, never over what hangs there
@@ -248,6 +254,8 @@ func shape(id: String) -> Node3D:
 		crow(root, Color(Arena.Floors.TWISTS[id].color))
 	elif on == "kits":
 		chest(root, id)
+	elif on == "wings":
+		wings(root, id)
 	else:
 		coffin_things(root, id)
 	return root
@@ -272,6 +280,26 @@ func crow(root: Node3D, color: Color) -> void:
 	boxes(root, [[Vector3(0, 0.02, 0), Vector3(0.2, 0.3, 0.2), "4a5064", 0.12], [Vector3(0.1, -0.05, 0.02), Vector3(0.08, 0.3, 0.18), "383d4e", 0.3], [Vector3(-0.03, 0.22, 0.03), Vector3(0.17, 0.16, 0.17), "4a5064"], [Vector3(-0.15, 0.2, 0.05), Vector3(0.12, 0.05, 0.05), "8a7a58"],
 		[Vector3(0.14, -0.2, -0.02), Vector3(0.1, 0.2, 0.12), "383d4e", 0.35], [Vector3(-0.03, -0.17, 0.05), Vector3(0.03, 0.12, 0.03), "8a7a58"], [Vector3(0.05, -0.17, 0.05), Vector3(0.03, 0.12, 0.03), "8a7a58"]])
 	root.add_child(Arena.mesh_box(Vector3(0.05, 0.05, 0.03), Arena.glow(color, 3.5), Vector3(-0.05, 0.24, 0.12)))
+
+# A gargoyle's wings: one pair, two pairs, tucked in over a broken floor, and in a storm.
+func wings(root: Node3D, id: String) -> void:
+	var pair := func(at: Vector3, big: float, lift: float, bend: float) -> Array:
+		var all := [[at, Vector3(0.07, 0.2, 0.07) * big, "d8cdb0"], [at + Vector3(0, 0, -0.03), Vector3(0.13, 0.15, 0.06) * big, "4a2420"]]
+		for side: float in [-1.0, 1.0]:
+			var from := at + Vector3(side * 0.05, 0.05, 0) * big
+			for half: float in [lift, lift - bend]:
+				var way := Vector3(side * cos(half), sin(half), 0) * 0.21 * big
+				all.append([from + way / 2, Vector3(0.23, 0.035, 0.045) * big, "a08e68", side * half])
+				for k in 3:
+					var long := [0.17, 0.24, 0.15][k] * big as float
+					all.append([from + way * (k + 0.5) / 3 + Vector3(0, -long / 2, 0.004 * k), Vector3(0.062 * big, long, 0.02), ["8a3a30", "74302a", "983f34"][k]])
+				from += way
+		return all
+	match id:
+		"flap": boxes(root, pair.call(Vector3(0, 0.03, 0), 1.0, 0.75, 1.0))
+		"flap2": boxes(root, pair.call(Vector3(0, 0.17, -0.03), 0.8, 0.8, 1.0) + pair.call(Vector3(0, -0.14, 0.05), 0.8, 0.8, 1.0))
+		"dive": boxes(root, pair.call(Vector3(0, 0.12, 0), 0.9, 1.2, 2.5) + [[Vector3(-0.13, -0.24, 0.02), Vector3(0.22, 0.07, 0.16), "8d8a80", 0.42], [Vector3(0.13, -0.24, 0.02), Vector3(0.22, 0.07, 0.16), "9a968a", -0.42], [Vector3(0, -0.13, 0.04), Vector3(0.05, 0.14, 0.05), "d8cdb0"]])
+		"gust": boxes(root, pair.call(Vector3(0, 0.1, 0), 0.85, 0.35, 0.5) + [[Vector3(-0.17, -0.17, 0.05), Vector3(0.3, 0.03, 0.03), "d6dcd6", 0.12], [Vector3(-0.22, -0.25, 0.05), Vector3(0.18, 0.03, 0.03), "aeb8b4", 0.12], [Vector3(0.17, -0.17, 0.05), Vector3(0.3, 0.03, 0.03), "d6dcd6", -0.12], [Vector3(0.22, -0.25, 0.05), Vector3(0.18, 0.03, 0.03), "aeb8b4", -0.12]])
 
 # A child's coffin with the kit's things: open for the kit the player takes along.
 func chest(root: Node3D, id: String) -> void:

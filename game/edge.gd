@@ -1165,6 +1165,32 @@ func comes_out(e: Dictionary, here: Vector3, fast: Vector3) -> void:
 		me.last.speed = fast
 	me.hook.begins()
 
+# The wings carry the player no longer, out there past that edge (wings.gd): the player falls on from there, that fast. near: with friends, whether the window cleaner's cradle
+# still catches the player.
+func comes_down(e: Dictionary, here: Vector3, fast: Vector3, near: bool) -> void:
+	if not goes(e, "wings"):
+		return
+	if near and me.last.catches_rope(self):
+		me.last.sunk = clampf(top(s).y - here.y, 0.01, me.last.CRADLE * 0.9)
+		return
+	var long: bool = me.last.falls_from(self)
+	me.last.spent = friends() # nobody up there can reach the player any more
+	leave_enemies()
+	how = "falls"
+	t = 0.0
+	eyes = here
+	eyes_was = here
+	from = here
+	yaw_left = 0.0
+	pitch_left = 0.0
+	turned = 0.0
+	falls_long = TIMES.falls
+	me.hook.spare = 0.0
+	me.hook.begins()
+	arena.play_for_all("air_lost", eyes)
+	if long:
+		me.last.speed = fast
+
 func friends() -> bool:
 	return arena.coop != null and not arena.coop.net.others().is_empty()
 

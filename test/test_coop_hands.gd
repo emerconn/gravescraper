@@ -1401,7 +1401,7 @@ func hands() -> void:
 	await all_at("healed")
 	await same("after the hand")
 
-# ONE takes a dead gargoyle's wings and flies. TWO sees the wings on the back of ONE, folded and open, and ONE in the air.
+# ONE takes a dead gargoyle's wings and flies. TWO sees the wings on the back of ONE, folded and open, ONE in the air, and the gust of ONE.
 func winged() -> void:
 	await in_order([0, 1])
 	await enter_room()
@@ -1412,6 +1412,7 @@ func winged() -> void:
 	p.rotation.y = 0
 	var Wings := preload("res://game/wings.gd")
 	var mate := func(): return a.coop.mates.values()[0]
+	a.timer = INF # no enemy comes, however long the flight takes
 	await all_at("begin")
 	var b = Wings.lies(a, Transform3D(Basis(), Vector3(18, 0.6, 16.4)), Vector3.ZERO, 7)
 	await wait(0.6)
@@ -1428,10 +1429,18 @@ func winged() -> void:
 		p.wings.opens()
 		for k in 6:
 			await wait(0.5)
-			p.wings.beats()
+			p.wings.beats(p.wings.BEATS.up)
 		await all_at("up")
 		await all_at("seen up")
 		p.wings.folds()
+		check(await until(func() -> bool: return p.is_on_floor() and not p.wings.flew, 8), "ONE is down again")
+		await wait(1.5)
+		p.wings.Nails.open.assign(["flap", "dive", "gust"])
+		await all_at("before the gust")
+		await wait(0.4)
+		check(p.wings.gusts(), "ONE blows")
+		await all_at("gust seen")
+		p.wings.life = 0.0
 	else:
 		await all_at("worn")
 		var pair := func(): return mate.call().loose.get(mate.call().LOOSE.find("wings"))
@@ -1441,5 +1450,9 @@ func winged() -> void:
 		check(await until(func() -> bool: return mate.call().global_position.y > 1.5 and pair.call().get_meta("spread", 0.0) > 0.9, 6), "and sees ONE fly with open wings (%.1f m)" % mate.call().global_position.y)
 		await all_at("up")
 		await all_at("seen up")
+		await all_at("before the gust")
+		check(await until(func() -> bool: return pair.call().get_meta("spread", 0.0) > 0.8 and mate.call().global_position.y < 0.5, 5), "and TWO sees the wings of ONE thrown open on the floor, for the gust")
+		await all_at("gust seen")
+		check(await until(func() -> bool: return get_nodes_in_group("torn_wings").size() == 2 and (pair.call() == null or not pair.call().visible), 5), "and the rotten wings fall off the back of ONE")
 	await wait(3.0)
 	await same("after the flight")

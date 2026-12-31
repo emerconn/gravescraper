@@ -415,6 +415,9 @@ func step(delta: float) -> void:
 	arena = me.arena
 	t += delta
 	kept_out -= delta
+	if arena.next and how == "":
+		level = arena.level
+		gets_down()
 	works = move_toward(works, 0.0, delta * 0.5)
 	keep(delta)
 	if how and (arena.level != level or me.suit):
@@ -426,7 +429,7 @@ func moves(speed: Vector3, wants: Vector3, delta: float) -> Vector3:
 	match how:
 		"lifted": return hang(speed, wants, delta)
 		"flies": return fly(wants, delta)
-	if me.wings.open:
+	if me.wings.open or me.wings.stoop >= 0:
 		return me.wings.moves(speed, wants, delta)
 	var out := not over_roof(me.position)
 	var flat := speed * FLAT
@@ -526,12 +529,9 @@ func after(delta: float) -> void:
 				fell = -speed.y
 				if me.is_on_ceiling():
 					bumps()
-				if me.wings.open: # nothing falls. At the stone under the edge the hand takes the edge
-					if me.wings.sinks_away():
-						goes_down()
-					elif not over_roof(me.position) and me.position.y < level.position.y - 0.3 and me.is_on_wall():
-						catches(false)
-				elif not over_roof(me.position) and not catches(false) and me.position.y < level.position.y - (3.0 if not arena.rig else 6.5):
+				if me.wings.open: # nothing falls
+					me.wings.after(delta)
+				elif not over_roof(me.position) and (me.wings.stoop >= 0 or not catches(false)) and me.position.y < level.position.y - (3.0 if not arena.rig else 6.5):
 					goes_down()
 				elif t > 6: # wherever that is, you can't stay there
 					put_back()
@@ -679,6 +679,8 @@ func stands_well() -> bool:
 		return true
 	if arena.next and (high > Arena.FLOOR_H - 0.4 or arena.stairwell(arena.wave).has_point(Vector2(me.position.x, me.position.z))): # up there already, or on the stairs
 		return true
+	if me.wings.flew and firm and over_roof(me.position) and has_room(): # on wings the player lands on whatever is solid: a container, a wall, a stand (the user, 2026-12-31)
+		return true
 	if arena.shell and high > Arena.WALL_H - 0.3: # through the panel, and in
 		for near: Vector3 in [Vector3.ZERO, Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.4), Vector3(0, 0, -0.4)]:
 			arena.shell.drop(arena.cell_of(me.position + near), Vector3.DOWN)
@@ -688,6 +690,25 @@ func stands_well() -> bool:
 	if t > 0.3:
 		arena.play("scuff", null, 0.9, 4)
 	return false
+
+# Whether a whole player fits there: under a ceiling, the next floor or an invisible fence the boots slip.
+func has_room() -> bool:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = CapsuleShape3D.new()
+	ask.shape.radius = 0.36
+	ask.shape.height = 1.6
+	ask.collision_mask = LOOSE | Arena.FENCE
+	ask.transform.origin = me.position + Vector3.UP * 1.05
+	return me.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty()
+
+# The next floor comes down over the wall on which the player stands, and there is no room for a head between the two: the player jumps down.
+func gets_down() -> void:
+	var high: float = me.position.y - level.position.y if is_instance_valid(level) else 0.0
+	if how or not arena.next or arena.lift or me.edge.how or me.suit or not me.is_on_floor() or high < Arena.FLOOR_H - Arena.SLAB_H - 1.9 or high > Arena.FLOOR_H - 0.6 or arena.map.get(arena.cell_of(me.position)) != "#":
+		return
+	if begins("leaps"):
+		me.velocity = ((nearest_floor() - me.position) * FLAT).normalized() * 4.5 + Vector3.UP
+		arena.play("scuff", null, 0.9, 4)
 
 func nearest_floor() -> Vector3:
 	var at: Vector2i = arena.cell_of(me.position)
@@ -706,6 +727,9 @@ func nearest_floor() -> Vector3:
 	return best if best != Vector3.INF else arena.by_stairs(0, 1.5) + Vector3.UP * level.position.y
 
 func put_back() -> void:
+	if me.wings.flew and me.position.y < level.position.y - 1:
+		me.wings.falls_off()
+		return
 	me.position = nearest_floor() + Vector3.UP * 0.05
 	ends()
 
@@ -725,7 +749,7 @@ func lands() -> void:
 	if hard < 0.42: # the friend only let the player down
 		return
 	me.velocity = Vector3.ZERO
-	me.fall.lands(hard, speed)
+	me.fall.lands(hard, speed if me.wings.stoop < 0 else Vector3.ZERO) # a dive ends where the dive hits, also on top of a container
 	if mine and me.camera.rotation.x < -0.38: # and you look up at what you've done, unless you're looking somewhere yourself
 		looks_up = -0.34
 		turn_left = 0.0
@@ -744,6 +768,7 @@ func lands() -> void:
 			e.hurt(int(hurts * sqrt(e.toughness(arena.wave))))
 		else:
 			arena.hurl(e, out if out.length() > 0.1 else speed * FLAT, 10, int(hurts * sqrt(e.toughness(arena.wave))))
+	me.wings.slams(at)
 
 # The player has come up over the edge, and there's a ring of floor around the player with no enemy inside.
 func gives_way(at: Vector3) -> void:
@@ -942,6 +967,9 @@ func take_edge(r: Dictionary) -> void:
 
 # Past the whole edge.
 func goes_down() -> void:
+	if me.wings.flew: # a flight on wings can end a long way out, and nothing puts the player back on the roof
+		me.wings.falls_off()
+		return
 	var r := rim(9.0)
 	if not r:
 		var there: Array = me.edge.nearest()

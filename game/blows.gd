@@ -54,7 +54,7 @@ func v(delta: float) -> void:
 		return
 	elif Input.is_action_pressed("melee"):
 		v_down += delta
-		if v_down >= V_LONG and puts_away():
+		if v_down >= V_LONG and (me.wings.gusts() or puts_away()):
 			v_down = -1.0
 	else:
 		v_down = -1.0

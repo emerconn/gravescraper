@@ -121,11 +121,11 @@ static func hole(arena: Node3D, at: Vector3) -> Node3D:
 	return null
 
 # Thin black lines that all go through one place.
-static func cracks(arena: Node3D, at: Vector3, reach: float, many := 9) -> void:
+static func cracks(arena: Node3D, at: Vector3, reach: float, many := 9, told := false) -> void: # told: only this machine knows, so friends are told
 	for i in many:
 		var a := i * PI / many + randf_range(-0.15, 0.15)
 		var off := Vector3(cos(a), 0, sin(a)) * randf_range(-0.2, 0.2) * reach
-		arena.splat(at + off, Vector3.UP, reach * randf_range(0.7, 1.5), Color("0b0a09"), 0.03)
+		(arena.mark if told else arena.splat).call(at + off, Vector3.UP, reach * randf_range(0.7, 1.5), Color("0b0a09"), 0.03)
 
 # A hole an enemy came up through. The floor can't be seen through there, but black among the broken slabs looks like a hole.
 static func pit(arena: Node3D, at: Vector3, wide: float) -> void:

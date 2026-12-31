@@ -7,7 +7,7 @@ extends Node3D
 const Arena := preload("res://game/arena.gd")
 const FLAT := Vector3(1, 0, 1)
 const STOREYS := 18
-const DARK := 3 # storeys that have no light
+const DARK := 3 # storeys that have no light, unless the player comes on wings: then the floor right below has lit windows (wings.gd)
 const APART := 2.7 # metres between two windows
 const SIDES := 4 # so many to the left and to the right of you
 const OPEN := Vector2(1.5, 2.3) # how big the windows are
@@ -23,6 +23,8 @@ var plan := [] # of the floor the player fell from: the tower's wall follows thi
 var front := 0.0 # how far out the wall is where the player began
 var top := 0.0 # the middle of the first storey
 var shut := false # every window is nailed shut: this time there's no way in
+var dark := DARK
+var sides := SIDES
 var windows: Array[Dictionary] = [] # that you can get in by: at, s, y
 var storey := 0
 var rng := RandomNumberGenerator.new()
@@ -30,12 +32,14 @@ var turn := Basis()
 var boxes := []
 var streaks := Arena.Bleeds.new()
 
-func _init(from: Node3D, at: Vector3, foot: Vector3, out: Vector3, way: Vector3, nailed: bool, times: int) -> void:
+func _init(from: Node3D, at: Vector3, foot: Vector3, out: Vector3, way: Vector3, nailed: bool, times: int, first_lit := DARK, wide := SIDES) -> void:
 	arena = from
 	off = out
 	along = way
 	origin = at * FLAT
 	shut = nailed
+	dark = first_lit
+	sides = wide
 	turn = Basis(along, Vector3.UP, off)
 	rng.seed = hash([arena.tower_seed, arena.wave, times])
 	plan = Arena.ground_plan(arena.tower_seed, arena.wave)
@@ -71,7 +75,7 @@ func stone_at(s: float) -> float:
 	return real if real > edge - 9.0 and absf(real - front) < 6 else front if absf(s) < 7.5 else -INF
 
 func _process(_delta: float) -> void:
-	for i in 2:
+	for i in 2 if sides <= SIDES else 1: # a wide wall is twice the work
 		if storey < STOREYS + 2:
 			build(storey)
 			storey += 1
@@ -91,11 +95,12 @@ func build(i: int) -> void:
 		var number := number_sign(str(n - i))
 		number.transform = Transform3D(turn, origin + along * APART * 0.5 + off * (stone_at(APART * 0.5) + 0.05) + Vector3.UP * (y + 2.2))
 		add_child(number)
-	for side in 7: # a ledge under each
-		var by := (side - 3) * 3.0
+	var ledges := roundi(sides * APART / 3) - 1
+	for side in ledges * 2 + 1: # a ledge under each
+		var by := (side - ledges) * 3.0
 		if absf(stone_at(by) - front) < 6:
 			box(origin + along * by + off * (stone_at(by) + 0.05) + Vector3.UP * (y - 2.6), Vector3(3.0, 0.34, 0.3), Arena.matte(Color("4a453e")))
-	for k in range(-SIDES, SIDES + 1):
+	for k in range(-sides, sides + 1):
 		var s := k * APART
 		var out := stone_at(s)
 		if out < edge - 9.0 or absf(out - front) > 6:
@@ -103,12 +108,12 @@ func build(i: int) -> void:
 		var stone: Material = [arena.brick, arena.stone, arena.brick][(k + i * 2 + 9) % 3]
 		if i == 0: # what the facade stands on up there, or the player would see into the facade from above
 			box(origin + along * s + off * (out - DEEP / 2) + Vector3.UP * (y + 3.0), Vector3(APART, 0.3, DEEP + 0.2), Arena.matte(Color("3d3933")))
-		if absi(k) == SIDES or stone_at(s + APART * signf(k)) == -INF: # and round the corner
+		if absi(k) == sides or stone_at(s + APART * signf(k)) == -INF: # and round the corner
 			box(origin + along * (s + APART / 2 * signf(k)) + off * (out - DEEP / 2) + Vector3.UP * y, Vector3(0.06, Arena.FLOOR_H, DEEP), stone)
 		var middle := origin + along * (s + (i % 2) * 0.4) + off * out + Vector3.UP * y
 		var x := -(i % 2) * 0.4 # the middle of the stone, seen from the window
-		var lit := i >= DARK and i < STOREYS and not shut and (absi(k) < 2 or rng.randf() < 0.7)
-		var room := lit and absi(k) < SIDES
+		var lit := i >= dark and i < STOREYS and not shut and (absi(k) < 2 or rng.randf() < 0.7)
+		var room := lit and absi(k) < sides
 		if room: # stone all round the room
 			var left := APART / 2 - OPEN.x / 2 + x
 			var right := APART / 2 - OPEN.x / 2 - x

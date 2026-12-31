@@ -23,12 +23,13 @@ The user (issue 7): the tree mostly unlocks options, with one branch for each bu
 - **A new thing on the tree** is a line in `ALL` (`nails.gd`) and a place in `HANGS` (`yew.gd`). `after` names what has to hang there first, always on the same branch.
 - **A new upgrade** is also a line in `perks.gd` with `grown = true`, and **a new twist** a line in `TWISTS` (`floors.gd`) with `grown = true`. Without `grown` an upgrade or a twist is open from the first climb, and that is right for most new things.
 - **Everything that was in the game before the tree** is open from the first climb: 22 upgrades, 5 twists, every gun and soda. New guns and floors stay open as well, unless there is a reason.
+- **What the player can do with something found on a floor** can hang there too: the branch WINGS (the user, 2026-12-31: "put the wings on the skill tree") brings beats, a dive and a gust for a gargoyle's wings, and `wings.gd` asks `Nails.has`. Without the branch the wings still have to be worth taking.
 - **What an upgrade does** is a function in `knacks.gd`, called with one line from where the effect happens. `player.knacks` is there for every player.
 
 ## Nails
 
 - **What a climb pays** (`PAYS`): one nail for each cleared floor after floor 1, two for each floor reached for the first time, one for a job, three for a boss, five for getting out, two for the first death ever. Floor 1 alone pays nothing, so dying there again and again is worth nothing.
-- **How fast:** a player who dies on floors 3 to 6 brings home 2 to 10 nails, and nothing costs more than 7. The whole tree costs some 120 nails, 15 to 25 climbs.
+- **How fast:** a player who dies on floors 3 to 6 brings home 2 to 10 nails, and nothing costs more than 7. The whole tree costs some 145 nails, 18 to 30 climbs.
 - **A player who leaves in the middle of a climb** (`quit` in `arena.gd`) gets the nails so far, and a stone.
 - **A friend who joins on floor 5** is only paid from floor 5 on (`since`), and gets no record for floors that others have climbed.
 - **Help from the console** (every command that is not in `HARMLESS`, `console.gd`) makes the climb worth nothing.
@@ -54,6 +55,7 @@ The user (issue 7): the tree mostly unlocks options, with one branch for each bu
 - **Only before a climb and after a climb** (`bars` in `pages.gd`; the user, 2026-12-31): in the pause of a running climb there's no tab, and `tree` in the console shows no tree.
 - **The way there** is the tab THE DEAD TREE, a door and no page (`door` in `pages.gd`), so `names` stays the list of pages. The tab glows while the player can pay for something. Who has set VIEW MOVEMENT to nothing is there at once.
 - **Built when the player first goes there**, hidden otherwise: no frame and no light is lost in the menu.
+- **The branch WINGS** grows out of the end of COLD STORAGE, high up on the right (`grows`): on the left the words on the display covered the wings.
 - **What the player reads** is only about the thing under the mouse, in three lines. Everything else says what the thing is without words: colour and flame for what the player owns, pale in the moonlight with a price for the rest, no price for what the branch hasn't grown to yet.
 - **THE HANGED MAN** starts with the rope and nothing else on purpose: a kit costs something, so no kit is the right choice every time.
 

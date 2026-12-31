@@ -59,7 +59,7 @@ Every key and mouse button can be changed on the page CONTROLS of the menu, and 
 **The edge**
 - A hard blow takes you over the edge, or Space against the parapet. You hang by one hand and shoot with the other: Space pulls you up, A and D move your hand away from boots, F pulls an enemy over by the ankle, V kicks an enemy off your leg. A friend takes your wrist with F.
 - About half of the enemies you throw off climb back up. Lean out and look down.
-- A dead gargoyle leaves wings. SPACE in the air opens the wings, and each beat lifts you, over the edge and back.
+- A dead gargoyle leaves wings. SPACE in the air opens the wings, and you glide. Off the tower nothing brings you back: fly in through a lit window of the floor below, or die in the street. The dead tree has more beats, a dive that slams the floor, and a gust that blows enemies away.
 - A warhead at the edge can be ridden down to the street. Nobody comes back from that ride, but the floor is won.
 - With friends death is not the end: a friend who fell off the tower slips into an enemy, fights on for the living, and climbs out of a grave after three saves.
 - Without health, zombies drag you to the edge by your leg. Shoot the zombies before the throw, because then the game is over. After any other fall, get in through a window, one floor down, in the dark.

@@ -3,7 +3,7 @@ extends RefCounted
 # gravestone for each climb. yew.gd is the place in the cemetery where the player sees and buys all of that.
 #
 # The tree gives more to choose from and hardly any strength: new upgrades for the coffins (perks.gd, `grown`), new twists for the choice between two floors
-# (floors.gd, `grown`), deeper sodas, and kits that start a climb in another way, for a price. Everything that was in the game before the tree is open from the
+# (floors.gd, `grown`), deeper sodas, more to do with a gargoyle's wings (wings.gd), and kits that start a climb in another way, for a price. Everything that was in the game before the tree is open from the
 # first climb. What the new upgrades do is in knacks.gd.
 # With friends every player has a tree alone. Coffins, sodas and kits belong to one player anyway, and the twists are the leader's (Floors.grown).
 
@@ -32,6 +32,7 @@ const BRANCHES := {
 	guns = {name = "GUNS", color = "c8d0d8"},
 	sodas = {name = "SODAS", color = "ff8a5a"},
 	ways = {name = "WAYS UP", color = "a8e05a"},
+	wings = {name = "WINGS", color = "e0785a"},
 }
 # Everything that hangs on the tree. on: which branch. price: in nails. after: what has to hang there first. Upgrades and twists have the name in the script of each.
 const ALL := {
@@ -65,6 +66,10 @@ const ALL := {
 	charity = {on = "ways", price = 4, after = "march"},
 	glass = {on = "ways", price = 5, after = "march"},
 	gas = {on = "ways", price = 6, after = "charity"},
+	flap = {on = "wings", price = 3, name = "SECOND WIND", what = "with a gargoyle's wings: SPACE in the air beats the wings once more, and you rise"},
+	flap2 = {on = "wings", price = 5, after = "flap", name = "THIRD WIND", what = "with a gargoyle's wings: two more beats in each flight, not one"},
+	dive = {on = "wings", price = 4, after = "flap", name = "FALLEN ANGEL", what = "with a gargoyle's wings: C in the air tucks the wings in, and you slam the floor"},
+	gust = {on = "wings", price = 5, after = "dive", name = "FOUL WIND", what = "with a gargoyle's wings: keep V down, and one beat blows all enemies near you away"},
 }
 const KITS := ["digger", "bearer", "barman", "hanged", "will"]
 

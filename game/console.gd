@@ -31,7 +31,7 @@ go <place> [number] puts you in front of the nearest door, tracks, window, wall,
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
 tip [degrees]       the floor leans the way you look, 14 if you don't say. 0 is level again
-wings [on]          a dead gargoyle's wings in front of you, or on your back at once
+wings [on, rotten]  a dead gargoyle's wings in front of you, or on your back at once. rotten: on your back, and nearly gone
 doll                the summoner's doll in front of you, and some enemies to give the doll a face
 hand [bad|off|back] a bite makes your left hand go bad. off: the hand is sawn off, and crawls. back: medicine
 raise               three friendly zombies, as with the necromancer's staff
@@ -556,7 +556,8 @@ func do_arm(arg: String) -> String:
 func do_wings(arg: String) -> String:
 	var p = arena.player
 	var b: Node3D = p.Wings.lies(arena, Transform3D(p.basis, before_you() + Vector3.UP * 0.8), Vector3.UP)
-	if arg == "on":
+	if arg in ["on", "rotten"]:
+		b.life = 0.07 if arg == "rotten" else b.life
 		p.wings.takes(b)
 		return "Wings on your back. Jump, and SPACE once more in the air"
 	return "Wings, in front of you. F puts the wings on. Jump, and SPACE once more in the air"

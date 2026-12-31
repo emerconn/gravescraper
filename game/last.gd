@@ -1372,6 +1372,7 @@ func falls_from(e: RefCounted) -> bool:
 	off = e.off
 	along = e.along
 	start = e.eyes
+	var glided: bool = e.why == "wings" # the wings have let go of the player out there (wings.gd): the player knows where the wall is, and the fall is as long as from the edge
 	touching = false
 	scraped = 0.0
 	passed = -1
@@ -1379,13 +1380,20 @@ func falls_from(e: RefCounted) -> bool:
 	turns_down = false
 	well = is_well(start + off * 0.6)
 	prepare()
-	through = not cast_off and not well and (is_hole(start, off) or e.chosen)
-	if not cast_off or not is_instance_valid(wall) or wall.is_queued_for_deletion(): # the wall that flew past the coffin flies on past the player
+	through = not cast_off and not well and (e.chosen or is_hole(start, off) and (not glided or e.in_shaft(arena.cell_of(start))))
+	var flown_by: Facade = me.wings.wall_of(off)
+	if flown_by: # the wall that the player has seen from the air stays
+		wall = flown_by
+	elif not cast_off or not is_instance_valid(wall) or wall.is_queued_for_deletion(): # the wall that flew past the coffin flies on past the player
 		Arena.rid(wall)
 		wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
 		wall.visible = not well and (not adrift() or arena.crane.mood == "rests") # beside the tower there's only air, and down the shaft the shaft's own walls
 		arena.game.add_child(wall)
 	front = wall.front
+	if glided:
+		start.y = maxf(start.y, e.foot.y + e.high)
+		t = LOST
+		turns_down = true
 	if through: # there's a hole in the middle of the floor, and the player lands on the next floor
 		wall.set_process(false)
 		speed = off * 0.8 + Vector3.DOWN * 2.0
@@ -1663,7 +1671,7 @@ func rushes(delta: float, down: float, near: Dictionary) -> void:
 	var e: RefCounted = me.edge
 	var at: float = (wall.top - e.eyes.y) / Arena.FLOOR_H
 	light.global_position = e.eyes + off * 1.1 + Vector3.UP * (fposmod(at + 0.5, 1.0) - 0.5) * Arena.FLOOR_H
-	light.light_energy = 1.9 * float(at > Facade.DARK - 0.6 and at < Facade.STOREYS and not no_window())
+	light.light_energy = 1.9 * float(at > wall.dark - 0.6 and at < Facade.STOREYS and not no_window())
 	light.light_color = Color("ffa050")
 	if well: # one red lamp after another
 		light.global_position = e.eyes + off * 0.6 + Vector3.UP * (fposmod(at, 1.0) - 0.5) * Arena.FLOOR_H
@@ -1680,7 +1688,7 @@ func rushes(delta: float, down: float, near: Dictionary) -> void:
 	if floori(at) != passed:
 		passed = floori(at)
 		if at > 0:
-			var lit: bool = not no_window() and passed >= Facade.DARK and passed < Facade.STOREYS
+			var lit: bool = not no_window() and passed >= wall.dark and passed < Facade.STOREYS
 			arena.sounds.room_pass(lit, down)
 	air_in -= delta
 	if air_in <= 0:

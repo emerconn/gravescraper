@@ -37,7 +37,9 @@ func table() -> void:
 			lost.append(id)
 		if Nails.name_of(id).length() > 24 or Nails.what_of(id).length() > 88 or id in a.Perks.ALL and Nails.what_of(id).length() > 42:
 			long.append(id)
-	check(Nails.ALL.size() == 30 and lost.is_empty(), "thirty things hang on the tree, each on a branch %s" % [lost])
+	check(Nails.ALL.size() == 34 and lost.is_empty(), "thirty-four things hang on the tree, each on a branch %s" % [lost])
+	for id: String in ["flap", "flap2", "dive", "gust"]:
+		check(Nails.ALL[id].on == "wings" and Nails.in_reach(id) == (id == "flap"), "%s hangs on the branch of the wings" % Nails.name_of(id))
 	check(long.is_empty(), "and each says in few words what the thing does %s" % [long])
 	check(cost > 90 and cost < 160, "the whole tree costs %d nails" % cost)
 	var hidden: Array = a.Perks.ALL.keys().filter(func(id: String) -> bool: return a.Perks.ALL[id].has("grown")) + a.Floors.TWISTS.keys().filter(func(id: String) -> bool: return a.Floors.TWISTS[id].has("grown"))
@@ -155,7 +157,7 @@ func place() -> void:
 		await frames(1)
 		if yew.up >= 1:
 			break
-	check(yew.up >= 1 and yew.visible and yew.things.size() == 30 and yew.stones.size() == 2 and grave.pages.page == "MENU", "the player stands before the tree, with a stone for each climb")
+	check(yew.up >= 1 and yew.visible and yew.things.size() == 34 and yew.stones.size() == 2 and grave.pages.page == "MENU", "the player stands before the tree, with a stone for each climb")
 	check(not grave.writing.any(func(n: Node3D) -> bool: return n.visible), "no writing of the grave is in the way")
 	var seen := []
 	var size: Vector2 = root.get_visible_rect().size
