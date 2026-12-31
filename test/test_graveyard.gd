@@ -303,13 +303,17 @@ func ways_up() -> void:
 	var spot: Vector3 = p.position + Vector3(4, 0, 0)
 	var one = dummy(a, spot)
 	var beside := []
-	for k in 5: # an enemy sometimes clings to life for a moment, but never all of five
+	for k in 5: # a hit enemy sometimes clings to life for a moment, but hardly ever all of five
 		beside.append(dummy(a, spot + Vector3(1.4, 0, k * 0.8 - 1.6)))
 		beside[k].health = 40
 	one.hurt(200000)
 	check(beside.all(func(e) -> bool: return e.health > 0), "BAD GAS: there is a moment to get away")
+	check(p.knacks.bloats.size() == 1 and p.knacks.bloats[0][3], "in which the body swells")
 	await frames(110)
-	check(beside.any(func(e: Variant) -> bool: return not is_instance_valid(e) or e.health <= 0), "then the body bursts, and takes along the next enemy")
+	check(p.knacks.bloats.all(func(b: Array) -> bool: return b[0] != one), "then the body bursts, wherever the body lies by then")
+	p.knacks.bursts(spot + Vector3(1.4, 1.0, 0), true) # one body in twenty is hurled out of reach of the neighbours before the body bursts
+	await frames(20)
+	check(beside.any(func(e: Variant) -> bool: return not is_instance_valid(e) or e.health <= 0), "and a burst takes along the enemies around")
 	a.free()
 
 func range_with(perks: Array) -> Array:
