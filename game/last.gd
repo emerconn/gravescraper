@@ -1021,6 +1021,7 @@ func puts_hand() -> void:
 
 # Nobody has you for a moment, and you're up on one knee.
 func gets_free() -> void:
+	arena.hud.did("freed")
 	me.down = false
 	gets_off()
 	me.fall.t = 7.9
@@ -1377,7 +1378,7 @@ func falls_from(e: RefCounted) -> bool:
 	well = is_well(start + off * 0.6)
 	prepare()
 	through = not cast_off and not well and (is_hole(start, off) or e.chosen)
-	if not cast_off or not is_instance_valid(wall): # the wall that flew past the coffin flies on past the player
+	if not cast_off or not is_instance_valid(wall) or wall.is_queued_for_deletion(): # the wall that flew past the coffin flies on past the player
 		Arena.rid(wall)
 		wall = Facade.new(arena, start, e.foot, off, along, no_window(), fallen)
 		wall.visible = not well and (not adrift() or arena.crane.mood == "rests") # beside the tower there's only air, and down the shaft the shaft's own walls
@@ -1489,6 +1490,7 @@ func fall(delta: float) -> void:
 		arena.hush(rasping)
 		rasping = null
 	if drags_hand:
+		arena.hud.did("brake")
 		brakes(delta, down)
 		down = maxf(down - (BRAKES if not no_window() and scraped < GLOVE * (1.5 if tough else 1.0) else 7.0) * delta, 3.4)
 		if near:
@@ -1712,6 +1714,7 @@ func kicks() -> void:
 
 # Boots first, through the glass, into a stranger's room. The player only sees the beginning of the room.
 func goes_in(w: Dictionary) -> void:
+	arena.hud.did("window")
 	places(INTO.over)
 	enters = {t = 0.0, w = w, from = me.edge.eyes, broke = false, dark = false}
 	if partner:

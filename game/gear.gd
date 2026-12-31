@@ -484,7 +484,7 @@ func show(delta: float) -> void:
 
 func show_bomb(delta: float) -> void:
 	var piece: Dictionary = e.pieces[mine[0]]
-	if piece.has("gone"):
+	if piece.has("gone") or not is_instance_valid(piece.node) or not is_instance_valid(piece.mesh):
 		return
 	if e.parts or e.clutch or e.stake or e.pinned > 0 or e.frozen > 0 and e.lives_here():
 		spoil()
