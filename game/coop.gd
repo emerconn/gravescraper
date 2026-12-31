@@ -268,6 +268,8 @@ func run(delta: float, in_menu: bool) -> void:
 	for e: Variant in roll.values() + pals.values():
 		if is_instance_valid(e) and not mine(e) and not e.parts and mates.has(e.whose):
 			show_puppet(e, mates[e.whose].clock, delta)
+	for id: int in mates:
+		mates[id].goes_along()
 	while due and due[0][0] <= clock:
 		var d: Array = due.pop_front()
 		if mates.has(d[1]):

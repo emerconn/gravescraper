@@ -326,6 +326,15 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d %d %d" % [Guns.ALL.keys()[b[0]], b[1] & 3, b[1] >> 2, b[12]]] + hands_of(hands))
 	return true
 
+# Where the friend sits on a brute: a little further up than the friend's own eyes are, or only the head would show.
+func on_mount() -> Vector3:
+	return arena.player.grabs.Ride.seat(mount) - Vector3.UP * (arena.player.EYES - 0.25)
+
+# Once the enemies have moved in this frame, too: a friend put onto the brute before was a frame late, on a slow computer 1.6 m behind the brute.
+func goes_along() -> void:
+	if is_instance_valid(mount) and mount.ridden >= 0 and mount.parts.is_empty() and visible:
+		global_position = on_mount()
+
 # Every frame: the friend's clock goes on, a little faster or slower if the clock is off.
 func run(delta: float) -> void:
 	body.dries(delta, arena.city.pours * (1 - arena.dry) if arena else 0.0)
@@ -343,7 +352,7 @@ func run(delta: float) -> void:
 	var was := global_position
 	global_position = catch_up(was if visible and not aloft and not hanging else Vector3.INF, now, delta)
 	if is_instance_valid(mount) and mount.ridden >= 0 and mount.parts.is_empty(): # the brute's pose and the friend's come over the line apart, and the friend would sit in the air behind the brute
-		global_position = arena.player.grabs.Ride.seat(mount) - Vector3.UP * (arena.player.EYES - 0.25) # a little further up than the friend's own eyes are, or only the head would show
+		global_position = on_mount()
 	else:
 		mount = null
 	show()

@@ -61,5 +61,5 @@ To try: `saddle` in the console, then F.
 ## Friends
 
 - **Hardly anything is sent for the ride alone:** the brute belongs to the rider's machine, the pose goes over the line as for every enemy, and the friend's body copies the rider's body. Only the piece of parapet has a message (`ramming`).
-- **Who sits there** is the second byte of `shows` in `brute.gd` (`ridden`). With that number `mate.gd` puts the friend onto the brute (`mount`, `seat`): the poses of brute and friend arrive apart, and the friend sat in the air, 1.6 m behind the brute. A rider who has jumped off doesn't count (`over`), or friends see the rider run over the edge with the brute.
+- **Who sits there** is the second byte of `shows` in `brute.gd` (`ridden`). With that number `mate.gd` puts the friend onto the brute (`mount`, `seat`): the poses of brute and friend arrive apart, and the friend sat in the air, 1.6 m behind the brute. `goes_along` puts the friend there once more after the enemies have moved in the same frame (2026-12-31). A rider who has jumped off doesn't count (`over`), or friends see the rider run over the edge with the brute.
 - **A friend who comes in the middle** of a ride sees the rider too, and the gap in the parapet: a line in `amid3` tests that.
