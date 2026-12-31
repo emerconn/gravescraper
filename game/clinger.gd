@@ -139,11 +139,10 @@ func lets_go(by_edge: bool) -> void:
 		bleeds(60)
 
 func bleeds(many: int) -> void:
-	arena.quiet = true # every machine sheds the blood of the machine's own
-	var blood = arena.burst(middle(), Arena.BLOOD, many, 0.06)
-	blood.spread = 180
-	blood.fastest = 5.0
-	arena.quiet = false
+	arena.untold(func() -> void: # every machine sheds the blood of the machine's own
+		var blood = arena.burst(middle(), Arena.BLOOD, many, 0.06)
+		blood.spread = 180
+		blood.fastest = 5.0)
 
 func _process(delta: float) -> void:
 	var u := Engine.get_physics_interpolation_fraction()

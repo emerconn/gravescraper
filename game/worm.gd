@@ -522,12 +522,11 @@ func signs() -> void:
 # The first moment over the floor.
 func breaks_out() -> void:
 	var at := from + Vector3.UP * ground()
-	arena.quiet = true
-	if outside:
-		Wreck.gap(arena, at, 3.6)
-	else:
-		Tunnel.mouth(arena, from)
-	arena.quiet = false
+	arena.untold(func() -> void:
+		if outside:
+			Wreck.gap(arena, at, 3.6)
+		else:
+			Tunnel.mouth(arena, from))
 	arena.only_here(func() -> void:
 		Wreck.dust(arena, at + Vector3.UP * 0.5, 2.6)
 		arena.dig(at, 4.0))
@@ -548,6 +547,7 @@ func eats() -> void:
 	var here := way.at(s)
 	var ahead: Vector3 = -here.basis.z * FLAT
 	var many := 0
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true # every machine does the same
 	while meal and meal[0][0] < s + 1.4 and many < 1 + int(meal[0][0] < s - 0.5):
 		var m: Array = meal.pop_front()
@@ -567,7 +567,7 @@ func eats() -> void:
 		var g: Array = arches.pop_front()
 		Tunnel.arch(arena, g[1], atan2(g[2].x, g[2].z))
 		sounds("tooth_crack", g[1], 0.72, 5)
-	arena.quiet = false
+	arena.quiet = was_quiet
 	if s < ends + 1.5 and s > ends - 2.0 and to not in Tunnel.mouths(arena) and here.origin.y < ground() + 1.4:
 		Tunnel.mouth(arena, to)
 		sounds("worm_dive", to)
@@ -860,6 +860,7 @@ func hear(who: int, v: Array) -> void:
 	if v.size() < 3 or not v[0] is String or not v[1] is int or v[1] != arena.wave or arena.next and v[0] == "comes":
 		return
 	var fits: Callable = Arena.Coop.fits
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true
 	match v[0]:
 		"in":
@@ -891,7 +892,7 @@ func hear(who: int, v: Array) -> void:
 		"dies":
 			if fits.call(v.slice(2), [TYPE_FLOAT]) and mood in ["signs", "goes"]:
 				bursts(clampf(v[2], starts, ends + 20))
-	arena.quiet = false
+	arena.quiet = was_quiet
 
 # For a friend who joins in the middle: how often the worm still comes, the health, where a column leads up, and the pass that goes on now: the way, and how far the
 # worm is (below zero: seconds of the signs that are left), where the ceiling came down last, and which walls are still to be eaten. The holes are in the

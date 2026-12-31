@@ -1331,6 +1331,7 @@ func goes_down() -> void:
 # The leading player's machine says how the floor leans and when a chain goes. The rest happens on every machine alone.
 func hear(what: String, v: Array) -> void:
 	var fits := func(kinds: Array) -> bool: return arena.Coop.fits(v, kinds)
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true
 	match what:
 		"lean":
@@ -1350,7 +1351,7 @@ func hear(what: String, v: Array) -> void:
 				set_loose(v[1])
 		"crane_home":
 			home()
-	arena.quiet = false
+	arena.quiet = was_quiet
 
 const MOODS := ["rests", "goes", "hangs", "comes", "lands", "down"]
 
@@ -1361,6 +1362,7 @@ func about() -> Array:
 func catch_up(v: Array) -> void:
 	if v.size() != 10 or not arena.Coop.fits([v[0], v[1], v[3], v[4], v[5], v[7], v[8], v[9]], [TYPE_INT, TYPE_FLOAT, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR3, TYPE_VECTOR3, TYPE_FLOAT, TYPE_BOOL]) or v[2] is not Array or v[2].size() != 4 or v[6] is not Array:
 		return
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true
 	mood = MOODS[clampi(v[0], 0, MOODS.size() - 1)]
 	t = v[1]
@@ -1391,7 +1393,7 @@ func catch_up(v: Array) -> void:
 		if i is int and i in range(rails.size()):
 			burst(i)
 	told = v[7].limit_length(MOST * 2)
-	arena.quiet = false
+	arena.quiet = was_quiet
 
 # --- What you see ---
 

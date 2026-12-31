@@ -230,10 +230,9 @@ func open_up() -> void:
 	opened = true
 	appear()
 	var middle := from + Vector3.UP * 1.0
-	arena.quiet = true
-	arena.player.shake = 1.4
-	Wreck.gap(arena, from, 3.4)
-	arena.quiet = false
+	arena.untold(func() -> void:
+		arena.player.shake = 1.4
+		Wreck.gap(arena, from, 3.4))
 	if arena.shell:
 		for p: Dictionary in arena.shell.panes:
 			if not p.broken and p.out.z < -0.5 and absf(p.at.x - from.x) < 5 and absf(p.at.z - from.z) < 1.5:

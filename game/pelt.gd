@@ -306,14 +306,13 @@ func fills(whose: int, load: bool) -> void:
 		lobby.fills(whose, FILLS if load else THROWN)
 
 func bursts(kind: int, at: Vector3) -> void:
-	arena.quiet = true
-	var colors: Array = [["e2d6b2", "b9ab84"], ["e2d6b2", "9a8c6a"], ["553b26", "3a2a1c"]][mini(kind, 2)]
-	for k in 2:
-		var bits = arena.burst(lobby.to_global(at), Color(colors[k]), 7 if kind != CLOD else 9, 0.05 if k else 0.035)
-		bits.spread = 85
-		bits.slowest = 1.0
-		bits.fastest = 4.0
-	arena.quiet = false
+	arena.untold(func() -> void:
+		var colors: Array = [["e2d6b2", "b9ab84"], ["e2d6b2", "9a8c6a"], ["553b26", "3a2a1c"]][mini(kind, 2)]
+		for k in 2:
+			var bits = arena.burst(lobby.to_global(at), Color(colors[k]), 7 if kind != CLOD else 9, 0.05 if k else 0.035)
+			bits.spread = 85
+			bits.slowest = 1.0
+			bits.fastest = 4.0)
 	if kind in [BONE, SKULL]:
 		lobby.noise("club_bone", lobby.to_global(at), 1.2 if kind == BONE else 0.85)
 
@@ -368,16 +367,15 @@ func crow_falls(i: int, way: Vector3) -> void:
 	c.dead = true
 	c.speed = way * 3.5 + Vector3.UP * 3.0
 	lobby.noise("squawk", c.node.global_position, randf_range(0.9, 1.1), 3.0)
-	arena.quiet = true
-	for k in 2:
-		var feathers = arena.burst(c.node.global_position + Vector3.UP * 0.25, Color(["101014", "26262e"][k]), 22, [0.07, 0.045][k])
-		feathers.spread = 180
-		feathers.slowest = 0.6
-		feathers.fastest = 3.6
-		feathers.gravity = 0.25
-		feathers.damping = 2.0
-		feathers.life = 1.8
-	arena.quiet = false
+	arena.untold(func() -> void:
+		for k in 2:
+			var feathers = arena.burst(c.node.global_position + Vector3.UP * 0.25, Color(["101014", "26262e"][k]), 22, [0.07, 0.045][k])
+			feathers.spread = 180
+			feathers.slowest = 0.6
+			feathers.fastest = 3.6
+			feathers.gravity = 0.25
+			feathers.damping = 2.0
+			feathers.life = 1.8)
 	for k in crows.size(): # the others have seen enough
 		if k != i and crows[k].gone < 0 and randf() < 0.5:
 			scares(k)

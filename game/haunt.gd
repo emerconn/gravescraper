@@ -1798,14 +1798,7 @@ func strokes(all: Array, time: float) -> void:
 
 # Every machine makes the tower's sounds without help.
 func sound(what: String, at: Variant = null, pitch := 1.0, louder := 0.0) -> void:
-	quietly(arena.play.bind(what, at, pitch, louder))
-
-# What every machine shows without help, and friends needn't be told.
-func quietly(what: Callable) -> void:
-	var was: bool = arena.quiet
-	arena.quiet = true
-	what.call()
-	arena.quiet = was
+	arena.untold(arena.play.bind(what, at, pitch, louder))
 
 # --- On strings ---
 
@@ -2410,6 +2403,7 @@ func hear(from: int, v: Array) -> void:
 			leaves()
 	elif here and leads() or v[0] == "here" and here and whose < from and whose in arena.coop.net.here: # two other friends have a tower each. The doubt is over in a moment
 		return
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true
 	match v[0]:
 		"here":
@@ -2449,7 +2443,7 @@ func hear(from: int, v: Array) -> void:
 				for t in touches:
 					if t.id == rest[0] and t.what == "sky" and t.step == 0:
 						strike(t, rest[1], rest[2] == arena.coop.net.me)
-	arena.quiet = false
+	arena.quiet = was_quiet
 
 # --- For the console and the tests: what a finger would do, near you and for free ---
 

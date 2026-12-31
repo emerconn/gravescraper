@@ -872,26 +872,24 @@ static func joins(to: Node3D, v: Array) -> void:
 	for k in 4:
 		if k < v[2].size() and v[2][k] is float:
 			s.chains[k].left = clampf(v[2][k], 0.01, 1)
-	to.quiet = true
-	for k: Variant in v[3].slice(0, NEEDS):
-		if k is int and k in range(4):
-			s.breaks(k)
-	if MOODS[v[0]] == "falls":
-		s.t = clampf(v[1], 0, FALLS - 0.1)
-	elif MOODS[v[0]] == "down":
-		to.player.position = s.safe_place()
-		s.blow()
-	to.quiet = false
+	to.untold(func() -> void:
+		for k: Variant in v[3].slice(0, NEEDS):
+			if k is int and k in range(4):
+				s.breaks(k)
+		if MOODS[v[0]] == "falls":
+			s.t = clampf(v[1], 0, FALLS - 0.1)
+		elif MOODS[v[0]] == "down":
+			to.player.position = s.safe_place()
+			s.blow())
 
 func hear(what: String, v: Array) -> void:
-	arena.quiet = true
-	if what == "lock" and arena.Coop.fits(v, [TYPE_INT, TYPE_INT, TYPE_FLOAT]) and v[1] in range(chains.size()):
-		strain(v[1], clampf(v[2], 0, 1), chains[v[1]].body.global_position)
-	elif what == "lock_goes" and arena.Coop.fits(v, [TYPE_INT, TYPE_INT]) and v[1] in range(4):
-		if tasks or mood == "arrives":
-			cheat(0)
-		breaks(v[1])
-	arena.quiet = false
+	arena.untold(func() -> void:
+		if what == "lock" and arena.Coop.fits(v, [TYPE_INT, TYPE_INT, TYPE_FLOAT]) and v[1] in range(chains.size()):
+			strain(v[1], clampf(v[2], 0, 1), chains[v[1]].body.global_position)
+		elif what == "lock_goes" and arena.Coop.fits(v, [TYPE_INT, TYPE_INT]) and v[1] in range(4):
+			if tasks or mood == "arrives":
+				cheat(0)
+			breaks(v[1]))
 
 # --- And up (floor_cleared, enter_next and settle_in in arena.gd) ---
 

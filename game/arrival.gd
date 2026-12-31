@@ -904,18 +904,17 @@ func winds(delta: float) -> void:
 			way = (way - out * 1.4).normalized()
 		if not arena.is_roof(at):
 			return
-	arena.quiet = true # every friend's machine blows dust of the machine's own
-	for k in 2:
-		var grit = arena.burst(at, Color("6e675b") if k else Color("4a3a28"), 7 if k else 4, 0.12 if k else 0.07)
-		grit.direction = way + Vector3.UP * 0.22
-		grit.spread = 24
-		grit.slowest = 5
-		grit.fastest = 13
-		grit.damping = 4
-		grit.gravity = 0.8
-		grit.life = 1.0
-		grit.smallest = 0.3
-	arena.quiet = false
+	arena.untold(func() -> void: # every friend's machine blows dust of the machine's own
+		for k in 2:
+			var grit = arena.burst(at, Color("6e675b") if k else Color("4a3a28"), 7 if k else 4, 0.12 if k else 0.07)
+			grit.direction = way + Vector3.UP * 0.22
+			grit.spread = 24
+			grit.slowest = 5
+			grit.fastest = 13
+			grit.damping = 4
+			grit.gravity = 0.8
+			grit.life = 1.0
+			grit.smallest = 0.3)
 
 func sounds() -> void:
 	if t < 0: # only letters fall

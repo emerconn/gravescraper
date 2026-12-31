@@ -1745,10 +1745,7 @@ func shatter(bone: Dictionary, lumps: int, dir: Vector3) -> void:
 
 # Every machine plays the sounds alone: every player has the same parts crawling about.
 func sounds(sound: String, at: Vector3, pitch := 1.0, louder := 0.0) -> void:
-	var was: bool = arena.quiet
-	arena.quiet = true
-	arena.play(sound, at, pitch, louder)
-	arena.quiet = was
+	arena.untold(arena.play.bind(sound, at, pitch, louder))
 
 # --- The trail ---
 
@@ -1896,6 +1893,7 @@ func hear(from: int, v: Array) -> void:
 		return
 	var id: int = v[1]
 	var s := find(id)
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true
 	match v[0]:
 		"opens":
@@ -1975,7 +1973,7 @@ func hear(from: int, v: Array) -> void:
 				if plan:
 					recipes[id] = plan
 					comes_out()
-	arena.quiet = false
+	arena.quiet = was_quiet
 	if v[0] == "stamped":
 		give_in()
 

@@ -852,9 +852,7 @@ func last_steps(before: float, delta: float) -> void:
 	if is_on_wall():
 		var cell: Vector2i = arena.cell_of(position + last * 1.4)
 		if arena.map.get(cell) == "c":
-			arena.quiet = true
-			arena.smash(cell, last)
-			arena.quiet = false
+			arena.untold(arena.smash.bind(cell, last))
 		elif arena.is_roof(position + last * 2.2):
 			last = Vector3.ZERO
 			falls_down(going * 0.4)

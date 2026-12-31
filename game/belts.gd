@@ -321,10 +321,7 @@ class Cookoff extends Node3D:
 				dir = (near.pick_random().position + Vector3(randfn(0, 0.25), randf_range(0.5, 1.5), randfn(0, 0.25)) - from).normalized()
 		var hit: Dictionary = arena.ray(from + dir * 0.4, from + dir * 16, Arena.WORLD | Arena.ENEMY | Arena.PLAYER)
 		var to: Vector3 = hit.position if hit else from + dir * 16
-		var was: bool = arena.quiet
-		arena.quiet = true
-		arena.tracer(from, to, Color("ffd27a"), 0.022, 0.06)
-		arena.quiet = was
+		arena.untold(arena.tracer.bind(from, to, Color("ffd27a"), 0.022, 0.06))
 		arena.only_here(func() -> void:
 			var flash = arena.burst(from, Color("ffd890"), 5, 0.12)
 			flash.shine = 4

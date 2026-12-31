@@ -139,9 +139,7 @@ func hears_pal(from: int, tag: int) -> void:
 	if e.is_physics_processing():
 		give_up(e, from)
 	e.whose = from
-	arena.quiet = true
-	arena.Feud.befriend(e)
-	arena.quiet = false
+	arena.untold(arena.Feud.befriend.bind(e))
 
 # What is left of the friendly zombies of a player who is gone falls apart.
 func pals_of(id: int) -> Array:
@@ -151,11 +149,10 @@ func drop_pal(e: Enemy) -> void:
 	pals.erase(e.tag)
 	if not e.feud:
 		return
-	arena.quiet = true
-	e.set_physics_process(true)
-	e.glides()
-	e.feud.falls()
-	arena.quiet = false
+	arena.untold(func() -> void:
+		e.set_physics_process(true)
+		e.glides()
+		e.feud.falls())
 
 # Whether an enemy turns on this friendly zombie. The machine that moves the friendly zombie moves the enemy from then on, or the two would fight in different places.
 # Not right after a friend has taken the enemy over, and not if another player's friendly zombie is nearer.
@@ -1053,9 +1050,7 @@ func hear_lost(v: Array) -> void:
 func hear_charred(v: Array) -> void:
 	var e := anyone(v[0]) if fits(v, [TYPE_INT]) else null
 	if e and has_body(e):
-		arena.quiet = true
-		e.blacken()
-		arena.quiet = false
+		arena.untold(e.blacken)
 
 func hear_chilled(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_FLOAT]) and roll.has(v[0]) and roll[v[0]].skin and roll[v[0]].frozen <= 0:
@@ -1065,12 +1060,11 @@ func hear_chilled(v: Array) -> void:
 func hear_ripped(v: Array) -> void:
 	var e := body_of(v[0]) if fits(v, [TYPE_INT, TYPE_INT]) else null
 	if e and has_body(e):
-		arena.quiet = true
-		unload(e, v[1])
-		for i in range(1, mini(e.pieces.size(), e.own)):
-			if v[1] >> i & 1 and not e.pieces[i].has("gone"):
-				e.sever(i, e.random_direction() * 3 + Vector3.UP * 3)
-		arena.quiet = false
+		arena.untold(func() -> void:
+			unload(e, v[1])
+			for i in range(1, mini(e.pieces.size(), e.own)):
+				if v[1] >> i & 1 and not e.pieces[i].has("gone"):
+					e.sever(i, e.random_direction() * 3 + Vector3.UP * 3))
 
 func hear_died(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_VECTOR3]):
@@ -1088,9 +1082,7 @@ func in_lobby() -> bool:
 # A friend has left the menu, and the helicopter is on the way for everybody (arrival.gd).
 func hear_arrive(v: Array) -> void:
 	if fits(v, [TYPE_FLOAT]) and v[0] >= -arena.Arrival.LETTERS and v[0] < arena.Arrival.GONE and arena.wave == 0 and not arena.arrival and not arena.over:
-		arena.quiet = true
-		arena.arrives(v[0])
-		arena.quiet = false
+		arena.untold(arena.arrives.bind(v[0]))
 
 func hear_wave(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT]):
@@ -1229,9 +1221,7 @@ func hear_goal(v: Array) -> void:
 # A friend has hit a gas pipe on the bridge.
 func hear_pipe(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT, TYPE_FLOAT]) and arena.goal and arena.goal.number == v[0] and arena.goal.bridge and arena.goal.bridge.is_open():
-		arena.quiet = true
-		arena.goal.bridge.strain(v[1], clampf(v[2], 0, 1), arena.goal.bridge.look.pipe_at(clampi(v[1], 0, 2)))
-		arena.quiet = false
+		arena.untold(arena.goal.bridge.strain.bind(v[1], clampf(v[2], 0, 1), arena.goal.bridge.look.pipe_at(clampi(v[1], 0, 2))))
 
 func hear_marked(v: Array) -> void:
 	if fits(v, [TYPE_INT]) and arena.goal and arena.goal.kind == "marked" and arena.goal.marks.size() < 3:
@@ -1258,12 +1248,11 @@ func hear_gap(v: Array) -> void:
 
 func hear_shell(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_STRING, TYPE_VECTOR2I, TYPE_VECTOR3]): # not one that you've left
-		arena.quiet = true
-		if arena.shell and arena.shell.number == v[0]:
-			arena.shell.hear(v[1], v[2], v[3].limit_length(1))
-		elif v[0] > arena.wave:
-			arena.on_floor(v[0], "shell", "hear", [v[1], v[2], v[3].limit_length(1)])
-		arena.quiet = false
+		arena.untold(func() -> void:
+			if arena.shell and arena.shell.number == v[0]:
+				arena.shell.hear(v[1], v[2], v[3].limit_length(1))
+			elif v[0] > arena.wave:
+				arena.on_floor(v[0], "shell", "hear", [v[1], v[2], v[3].limit_length(1)]))
 
 # Over the edge, and the place where the zombie comes down.
 func hear_plunge(v: Array) -> void:
@@ -1272,16 +1261,12 @@ func hear_plunge(v: Array) -> void:
 
 func hear_smash(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]): # `on_floor` leaves out what broke on a floor that you've left
-		arena.quiet = true
-		arena.on_floor(v[0], "", "smash", [v[1], v[2]])
-		arena.quiet = false
+		arena.untold(arena.on_floor.bind(v[0], "", "smash", [v[1], v[2]]))
 
 # A friend's brute went through the parapet (ride.gd).
 func hear_ramming(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_VECTOR3]) and v[0] == arena.wave:
-		arena.quiet = true
-		arena.player.grabs.Ride.tears_out(arena, v[1])
-		arena.quiet = false
+		arena.untold(arena.player.grabs.Ride.tears_out.bind(arena, v[1]))
 
 # A friend's shot met a wall.
 func hear_hole(v: Array) -> void:
@@ -1299,9 +1284,7 @@ func hear_blocks(v: Array) -> void:
 # Everything that is broken for a friend whose line broke.
 func hear_wrecked(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_ARRAY]):
-		arena.quiet = true
-		arena.on_floor(v[0], "holes", "adds_broken", [v[1]])
-		arena.quiet = false
+		arena.untold(arena.on_floor.bind(v[0], "holes", "adds_broken", [v[1]]))
 
 # A friend's fire touches something.
 func hear_heat(v: Array) -> void:
@@ -1315,12 +1298,11 @@ func hear_blaze(v: Array) -> void:
 
 # A cell of a wall came down, or of the floor.
 func hear_fell(what: String, v: Array) -> void:
-	arena.quiet = true
-	if what == "fell" and fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]):
-		arena.on_floor(v[0], "holes", "falls_too", [v[1], v[2].limit_length(1)])
-	elif what == "torn" and fits(v, [TYPE_INT, TYPE_VECTOR3]):
-		arena.on_floor(v[0], "holes", "pit", [v[1]])
-	arena.quiet = false
+	arena.untold(func() -> void:
+		if what == "fell" and fits(v, [TYPE_INT, TYPE_VECTOR2I, TYPE_VECTOR3]):
+			arena.on_floor(v[0], "holes", "falls_too", [v[1], v[2].limit_length(1)])
+		elif what == "torn" and fits(v, [TYPE_INT, TYPE_VECTOR3]):
+			arena.on_floor(v[0], "holes", "pit", [v[1]]))
 
 func hear_crane(what: String, v: Array) -> void:
 	if v and v[0] is int and arena.crane and arena.crane.number == v[0]:
@@ -1396,9 +1378,7 @@ func hear_halved(v: Array) -> void:
 			go_live(e)
 		if e.on or e.in_hand:
 			e.let_go()
-		arena.quiet = true
-		e.halve(Vector3.ZERO, v[1].normalized(), v[2], 0, 6.0)
-		arena.quiet = false
+		arena.untold(e.halve.bind(Vector3.ZERO, v[1].normalized(), v[2], 0, 6.0))
 
 # What goes with how the friend looks is shown when the friend's body gets there.
 func hear_later(from: int, what: String, v: Array) -> void:
@@ -1407,9 +1387,7 @@ func hear_later(from: int, what: String, v: Array) -> void:
 
 func hear_ice(v: Array) -> void:
 	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT]):
-		arena.quiet = true
-		arena.player.smith.glaze(v[0], clampf(v[1], 0, 30), true)
-		arena.quiet = false
+		arena.untold(arena.player.smith.glaze.bind(v[0], clampf(v[1], 0, 30), true))
 
 func hear_sky(v: Array) -> void:
 	if fits(v, [TYPE_VECTOR3, TYPE_BOOL]): # whether the lightning hits what's there, or a player's weather vane called the lightning
@@ -1420,9 +1398,7 @@ func hear_sky(v: Array) -> void:
 
 func hear_boom(v: Array) -> void:
 	if fits(v, [TYPE_VECTOR3, TYPE_FLOAT, TYPE_STRING]) and v[2] in ["", "meat", "masonry", "airburst", "rocket", "detonate", "core_burst", "plate_rain"]:
-		arena.quiet = true
-		arena.explode(v[0], clampf(v[1], 0.5, 12), v[2])
-		arena.quiet = false
+		arena.untold(arena.explode.bind(v[0], clampf(v[1], 0.5, 12), v[2]))
 
 func hear_kaboom(v: Array) -> void:
 	if fits(v, [TYPE_VECTOR3]) and (v[0] * Vector3(1, 0, 1)).length() > 0.5:
@@ -1497,9 +1473,7 @@ func hear_heard(v: Array) -> void:
 	var tagged := fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT, TYPE_INT])
 	if tagged or fits(v, [TYPE_STRING, TYPE_VECTOR3, TYPE_FLOAT, TYPE_FLOAT]):
 		var speaker = anyone(v[4]) if tagged and arena.sounds.spoken(v[0]) else null
-		arena.quiet = true
-		arena.play(v[0], v[1], clampf(v[2], 0.2, 4), clampf(v[3], -30, 10), speaker if is_instance_valid(speaker) else null)
-		arena.quiet = false
+		arena.untold(arena.play.bind(v[0], v[1], clampf(v[2], 0.2, 4), clampf(v[3], -30, 10), speaker if is_instance_valid(speaker) else null))
 
 func hear_slam(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and not mine(roll[v[0]]):
@@ -1518,10 +1492,9 @@ func hear_deed(v: Array) -> void:
 
 func hear_chip(v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_INT]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle" and roll[v[0]].crust > 0:
-		arena.quiet = true
-		roll[v[0]].provoked = true
-		roll[v[0]].chip(maxi(v[1], 0))
-		arena.quiet = false
+		arena.untold(func() -> void:
+			roll[v[0]].provoked = true
+			roll[v[0]].chip(maxi(v[1], 0)))
 
 func hear_watch(from: int, v: Array) -> void:
 	if fits(v, [TYPE_INT, TYPE_BOOL]) and roll.has(v[0]) and roll[v[0]].kind == "gargoyle":
@@ -1566,6 +1539,7 @@ func hear_again(v: Array) -> void:
 
 # What a friend does, at the moment the player sees the friend do so.
 func reveal(from: int, what: String, v: Array) -> void:
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true
 	match what:
 		"shell": hear_shell(v)
@@ -1610,7 +1584,7 @@ func reveal(from: int, what: String, v: Array) -> void:
 		"bits":
 			if fits(v, [TYPE_INT, TYPE_PACKED_BYTE_ARRAY]) and absi(v[0] - arena.wave) < 2:
 				show_bits(v[1], Vector3.UP * Arena.floor_y(v[0]))
-	arena.quiet = false
+	arena.quiet = was_quiet
 
 # --- What the player does to zombies ---
 
@@ -1810,10 +1784,9 @@ func raise(v: Array) -> void:
 		if v[9] >> i & 1:
 			e.vanish(e.pieces[i])
 	if e.kind == "gargoyle" and v[14] < e.crust:
-		arena.quiet = true
-		e.chip(e.crust - maxi(v[14], 0))
-		e.speed = clampf(v[13], 0, 12) # the speed with the stone off already
-		arena.quiet = false
+		arena.untold(func() -> void:
+			e.chip(e.crust - maxi(v[14], 0))
+			e.speed = clampf(v[13], 0, 12)) # the speed with the stone off already
 	if e.kind == "leech":
 		e.host = body_of(v[14])
 	elif v[10]:
@@ -1909,9 +1882,7 @@ func hear_raised(old: int, v: Array) -> void:
 			n.revivals[e].clean()
 			n.revivals.erase(e)
 			n.working_on.erase(e)
-	arena.quiet = true
-	e.rise_again()
-	arena.quiet = false
+	arena.untold(e.rise_again)
 	for i in range(1, 11):
 		if v[9] >> i & 1:
 			e.vanish(e.pieces[i])
@@ -1961,20 +1932,17 @@ func feel(e: Enemy, much: int) -> void:
 		e.health = 1
 		e.told = 1
 		return
-	arena.quiet = true
-	e.die()
-	arena.quiet = false
+	arena.untold(e.die)
 
 func lose(e: Enemy, gone: int, crawls: bool) -> void:
 	report(e)
-	arena.quiet = true
-	unload(e, gone)
-	for i in range(1, mini(e.pieces.size(), e.own)):
-		if gone >> i & 1 and not e.pieces[i].has("gone"):
-			e.sever(i, e.random_direction() * 2 + Vector3.UP * 3)
-			if mine(e) and i > 1 and e.health > 0:
-				e.lose(i)
-	arena.quiet = false
+	arena.untold(func() -> void:
+		unload(e, gone)
+		for i in range(1, mini(e.pieces.size(), e.own)):
+			if gone >> i & 1 and not e.pieces[i].has("gone"):
+				e.sever(i, e.random_direction() * 2 + Vector3.UP * 3)
+				if mine(e) and i > 1 and e.health > 0:
+					e.lose(i))
 	if crawls and not e.crawling and has_body(e):
 		e.crawling = true
 		e.set_hull()
@@ -2003,6 +1971,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 		arena.pay(e, e.points)
 	elif arena.slab and arena.slab.is_on(): # and so does the next floor that crushes a crowd (slab.gd)
 		arena.pay(e, e.points)
+	var was_quiet: bool = arena.quiet
 	arena.quiet = true
 	e.follows = true
 	if not mine(e):
@@ -2029,7 +1998,7 @@ func bury(tag: int, gone: int, how: int, kick: Vector3) -> void:
 			e.die()
 		if how & 1 and not e.burst:
 			e.blow_apart(1)
-	arena.quiet = false
+	arena.quiet = was_quiet
 
 # Called for every zombie that dies here, whatever killed the zombie.
 func gone(e: Enemy) -> void:
@@ -2212,13 +2181,12 @@ func hear_state(from: int, s: Dictionary, forced: bool) -> void:
 	if s.get("rush") is Dictionary:
 		arena.rush.won = s.rush.get("won") is bool and s.rush.won # one more coffin, for you as well
 	if s.cleared and not arena.next:
-		arena.quiet = true
-		if arena.crane:
-			arena.crane.down_now()
-		if arena.rig and arena.rig.derrick:
-			arena.rig.derrick.has_to_go()
-		arena.floor_cleared()
-		arena.quiet = false
+		arena.untold(func() -> void:
+			if arena.crane:
+				arena.crane.down_now()
+			if arena.rig and arena.rig.derrick:
+				arena.rig.derrick.has_to_go()
+			arena.floor_cleared())
 	if arena.next and s.get("up_there"):
 		arena.on_floor(arena.wave + 1, "holes", "breaks_again", [s.up_there])
 	if arena.next and s.get("above") is Array:

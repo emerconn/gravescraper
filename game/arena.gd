@@ -477,10 +477,8 @@ func step_walls() -> void:
 	if up_due and is_up():
 		var all := up_due.duplicate()
 		up_due.clear()
-		quiet = true
 		for did: Callable in all:
-			did.call()
-		quiet = false
+			untold(did)
 	holes.step()
 	clings.step()
 	if coop and not coop.waiting and Engine.get_physics_frames() % 20 == 0:
@@ -1991,6 +1989,14 @@ func explode(at: Vector3, reach: float, sound := "") -> void:
 		if lamp.global_position.distance_to(at) < reach:
 			lamp.goes_out()
 	only_here(breaks.show_blast.bind(at, reach, sound))
+
+# What a friend has done already, or what every machine shows alone: nothing in there is told to friends, or paid. Never set `quiet` by hand: who sets the flag back to false
+# in the middle of another friend's doing lets the rest of that doing go out once more.
+func untold(what: Callable) -> void:
+	var was := quiet
+	quiet = true
+	what.call()
+	quiet = was
 
 # For what happens on every friend's machine anyway, like an explosion the friends have been told about: the friends don't get the explosion's bursts as well.
 func only_here(what: Callable) -> void:

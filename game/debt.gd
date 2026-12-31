@@ -541,10 +541,7 @@ func sleep() -> void:
 
 # Every machine works out alone what the zombies do on the wall, so friends aren't told about the sounds.
 func sound(what: String, at: Vector3, pitch := 1.0, louder := 0.0, on: Node3D = null) -> void:
-	var was: bool = arena.quiet
-	arena.quiet = true
-	arena.play(what, at, pitch, louder, on)
-	arena.quiet = was
+	arena.untold(arena.play.bind(what, at, pitch, louder, on))
 
 # --- How the zombies climb ---
 

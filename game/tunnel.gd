@@ -123,9 +123,7 @@ static func column(arena: Node3D, middle: Vector3, door: float) -> Node3D:
 	hangs(root, "stones", Vector3.ZERO, Arena.Gore.alone(walls.bind(Wreck.rubble_look(arena), hash(Vector2i(middle.x, middle.z)), Arena.FLOOR_H, door)))
 	solid(root, Arena.FLOOR_H - Arena.SLAB_H, door)
 	if arena.shell: # or the ceiling would close the column
-		arena.quiet = true # every machine does the same
-		arena.shell.open_roof(middle + Vector3.UP * (arena.level.position.y + Arena.WALL_H), 0.8)
-		arena.quiet = false
+		arena.untold(arena.shell.open_roof.bind(middle + Vector3.UP * (arena.level.position.y + Arena.WALL_H), 0.8)) # every machine does the same
 	var glow := Arena.lamp_of(Color("ff6a48"), 4.4, 1.7, Vector3(sin(door), 0, cos(door)) * 0.3 + Vector3.DOWN * (Arena.FLOOR_H - 2.2)) # so that the player sees the way in
 	root.add_child(glow)
 	for c: Vector2i in cells(middle):

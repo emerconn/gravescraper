@@ -721,14 +721,13 @@ func thumps(at: Vector3, hard: float) -> void:
 	throws_dirt(at, 22, 4.0)
 
 func throws_dirt(at: Vector3, many: int, fast: float) -> void:
-	arena.quiet = true # every machine shows the dirt of the machine's own
-	for k in 2:
-		var dirt = arena.burst(at, Color(["3a2a1c", "553b26"][k]), many / 2 + 1, [0.09, 0.05][k])
-		dirt.direction = Vector3.UP
-		dirt.spread = 48
-		dirt.slowest = fast * 0.4
-		dirt.fastest = fast * 1.3
-	arena.quiet = false
+	arena.untold(func() -> void: # every machine shows the dirt of the machine's own
+		for k in 2:
+			var dirt = arena.burst(at, Color(["3a2a1c", "553b26"][k]), many / 2 + 1, [0.09, 0.05][k])
+			dirt.direction = Vector3.UP
+			dirt.spread = 48
+			dirt.slowest = fast * 0.4
+			dirt.fastest = fast * 1.3)
 
 # What stands on the wall at the player's feet: the big word, and the line under that word.
 func words() -> Array:

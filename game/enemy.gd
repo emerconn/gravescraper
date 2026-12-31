@@ -1395,10 +1395,7 @@ func does(what: String, at := Vector3.ZERO, way := Vector3.ZERO, much := 0.0) ->
 	happen(what, at, way, much)
 
 func happen(what: String, at: Vector3, way: Vector3, much: float) -> void:
-	var was: bool = arena.quiet
-	arena.quiet = true
-	arena.only_here(deed.bind(what, at, way, much))
-	arena.quiet = was
+	arena.untold(arena.only_here.bind(deed.bind(what, at, way, much)))
 
 func deed(what: String, at: Vector3, _way: Vector3, much: float) -> void:
 	if what == "ring":

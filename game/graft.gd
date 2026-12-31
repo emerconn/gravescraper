@@ -1505,6 +1505,7 @@ static func lies_too(where: Node3D, v: Array) -> void:
 		return
 	var e: Node3D = where.coop.anyone(v[5])
 	var whole := []
+	var was_quiet: bool = where.quiet
 	where.quiet = true
 	if e and e.pieces.size() >= e.own and not e.giant and v[6] < e.pieces.size(): # and the arm isn't on the enemy any more
 		var lower: Dictionary = e.pieces[e.lower_of(v[6])]
@@ -1527,7 +1528,7 @@ static func lies_too(where: Node3D, v: Array) -> void:
 		if whole:
 			whole.map(Gore.measure)
 			where.rest.keep(b, e, v[6], whole)
-	where.quiet = false
+	where.quiet = was_quiet
 
 # Both pieces of the arm, as a falling body. at: where the upper piece is.
 static func lay(where: Node3D, limb: Dictionary, at: Transform3D, speed: Vector3) -> RigidBody3D:

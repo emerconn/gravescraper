@@ -185,10 +185,9 @@ func slides(hazard: Dictionary, delta: float) -> void:
 	var c: Vector2i = arena.cell_of(front)
 	var there: String = arena.map.get(c, " ")
 	if there in "#cD": # and into what's there
-		arena.quiet = true
-		if there == "c":
-			arena.smash(c, hazard.way)
-		arena.quiet = false
+		arena.untold(func() -> void:
+			if there == "c":
+				arena.smash(c, hazard.way))
 		breaks(hazard)
 	elif there == " ":
 		var holes: Dictionary = run.plans[arena.wave].blocked if arena.wave in run.plans else {}
@@ -203,9 +202,7 @@ func slides(hazard: Dictionary, delta: float) -> void:
 # The crate hits the parapet at the edge, and takes the parapet along.
 func through_wall(at: Vector3, way: Vector3) -> void:
 	var side := Vector3(signf(way.x), 0, 0) if absf(way.x) > absf(way.z) and arena.map.get(arena.cell_of(at + Vector3(signf(way.x) * 1.4, 0, 0)), " ") == " " else Vector3(0, 0, signf(way.z))
-	arena.quiet = true
-	Wreck.gap(arena, at + side * 0.4, 2.8)
-	arena.quiet = false
+	arena.untold(Wreck.gap.bind(arena, at + side * 0.4, 2.8))
 	arena.play("through_stone", at, 0.86)
 	run.ruins.ring(at, 30, 4.0)
 	run.ruins.cloud(at + Vector3.UP * 0.3, way * 2, 2.0)

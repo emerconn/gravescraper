@@ -345,10 +345,7 @@ func busy(but: Node3D = null) -> bool:
 
 # The warhead went off, over there. Every machine has seen the warhead fly, so nobody has to be told.
 func flash(way: Vector3) -> void:
-	var was: bool = arena.quiet
-	arena.quiet = true
-	arena.kaboom(way)
-	arena.quiet = was
+	arena.untold(arena.kaboom.bind(way))
 
 # An explosion, near whatever lies there.
 func blasted(at: Vector3, reach: float, damage: int) -> void:
