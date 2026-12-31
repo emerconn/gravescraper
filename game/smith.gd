@@ -398,7 +398,8 @@ func burn(delta: float) -> void:
 			continue
 		f[1] -= delta
 		f[3] -= delta
-		var at: Vector3 = e.pieces.pick_random().mesh.global_position if e.pieces.size() > 1 else e.position + Vector3.UP
+		var on: Variant = e.pieces.pick_random().mesh if e.pieces.size() > 1 else null # a piece may have come off and gone by now
+		var at: Vector3 = on.global_position if is_instance_valid(on) else e.position + Vector3.UP
 		if randf() < delta * 26:
 			arena.city.kaboom.flame(at, randf_range(0.14, 0.34), 5)
 			if e.skin and e.health > 0 and e.cold <= 0 and e.kind != "floater":
