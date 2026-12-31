@@ -1378,6 +1378,44 @@ func encounter(a, which: String) -> bool:
 			assert(fall.veil > 0.95 and not get_first_node_in_group("playing_wall_air"))
 			assert(AudioServer.get_bus_effect(1, 1).cutoff_hz < 4700)
 			await frames(60 * 3)
+		"locks", "drop_slab":
+			a.Floors.picked.clear()
+			a.tower_seed = range(1, 99).filter(func(t: int) -> bool: return a.Floors.has_slab(t))[0]
+			a.go_to_floor(8)
+			a.timer = INF
+			a.alive = 100
+			var slab = a.slab
+			if which == "locks":
+				await frames(545)
+				assert(slab.mood == "hangs" and "plate_lower" in a.heard and "plate_seat" in a.heard)
+				for k in 2:
+					for j in 3:
+						slab.strain(k, 0.36, slab.chains[k].lock.global_position)
+						await frames(22)
+					await frames(118)
+				for cue in ["pin_bite", "pin_tears", "lock_splits", "weight_creak", "lock_falls"]:
+					assert(cue in a.heard, cue)
+			else:
+				slab.cheat(0)
+				p.position = slab.safe_place() - Vector3.UP * 1.1
+				for k in 8:
+					put.call("walker", k - 4, 7)
+				await frames(63)
+				slab.cheat(3)
+				var lowest := 1.0
+				for k in 320:
+					await physics_frame
+					lowest = minf(lowest, AudioServer.playback_speed_scale)
+					if slab.is_down():
+						break
+				assert(slab.is_down() and lowest < 0.65 and AudioServer.playback_speed_scale == 1.0)
+				assert(not get_first_node_in_group("playing_plate_scream"))
+				for cue in ["chain_pays", "last_pin", "plate_air", "plate_blow", "crowd_pulp", "pit_dust", "hole_ring"]:
+					assert(cue in a.heard, cue)
+				await frames(18)
+				assert(AudioServer.get_bus_effect(1, 1).cutoff_hz < 4000)
+				await frames(197)
+				assert(AudioServer.get_bus_effect(1, 1).cutoff_hz > 12500)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

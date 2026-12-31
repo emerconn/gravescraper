@@ -236,11 +236,11 @@ func works(delta: float) -> void:
 			high = HIGH + FROM * (1 - smoothstep(0, ARRIVES, t)) ** 1.6
 			beam.light_energy = SHINES * smoothstep(ARRIVES * 0.5, ARRIVES, t)
 			if t - delta < 0.1 and t >= 0.1:
-				arena.play("groan_steel", over_you(16), 0.6)
+				arena.play("plate_lower", over_you(16))
 			if t >= ARRIVES:
 				mood = "hangs"
 				t = 0.0
-				arena.play("brake_seats", over_you(14), 0.7, 4)
+				arena.play("plate_seat", over_you(14))
 				shakes(0.5)
 				sheds(10)
 				explains()
@@ -325,7 +325,7 @@ func hangs(delta: float) -> void:
 		dusts = randf_range(3.0, 7.0) / (1 + gone.size())
 		sheds(3 + gone.size() * 3)
 		if randf() < 0.4:
-			arena.play("strain", over_you(15), randf_range(0.7, 0.9), 2)
+			arena.play("weight_creak", over_you(15), 0.96 - 0.08 * gone.size(), 2 * gone.size())
 
 func over_you(far: float) -> Vector3:
 	return arena.player.position + Vector3.UP * far
@@ -371,14 +371,14 @@ func strain(k: int, share: float, at: Vector3) -> void:
 	sparks.shine = 3.0
 	sparks.fastest = 9.0
 	c.jig = 1.0
-	arena.play("ding", at, 0.7 + c.left * 0.4, 5)
+	arena.play("pin_bite", at, 1.23 - 0.41 * c.left)
 	if c.state != "holds" or mood != "hangs":
 		return
 	c.left -= share
 	if arena.coop and not arena.quiet:
 		arena.coop.net.tell("lock", [number, k, float(share)])
 	if c.left < 0.4:
-		arena.play("link_tight", at, 0.8, 4)
+		arena.play("pin_tears", at, 1.2 - 0.4 * c.left)
 	if c.left <= 0 and (not arena.coop or arena.coop.leads()):
 		breaks(k)
 
@@ -401,14 +401,14 @@ func breaks(k: int) -> void:
 	drop.tween_property(c.lock, "rotation", Vector3(5, 3, 8), 1.7)
 	drop.chain().tween_callback(func() -> void:
 		c.lock.hide()
-		arena.play("masonry", c.lock.global_position, 0.8))
+		arena.play("lock_falls", c.lock.global_position))
 	for n in 3:
 		var sparks = arena.burst(at + Vector3.UP * n, Color("ffd070"), 44, 0.06)
 		sparks.shine = 4.0
 		sparks.fastest = 15.0
-	arena.play("shackle_burst", at, 0.8, 6)
-	arena.play("corner_gives", over_you(9), 0.8, 4)
-	arena.play("groan_steel", over_you(12), 0.8, 4)
+	arena.play("lock_splits", at)
+	arena.play("corner_sag", over_you(9), 0.73 + gone.size() * 0.12)
+	arena.play("weight_creak", over_you(12), 1.02 - gone.size() * 0.11, 2.5 * gone.size())
 	lean_speed += c.way * 0.12
 	shakes(1.4)
 	sheds(16)
@@ -470,8 +470,7 @@ func comes_loose() -> void:
 	site.place(2.4)
 	Arena.shadeless(load) # or all lamps of the floor would draw all shadows anew in every frame of the fall
 	arena.hud.announce("RUN TO THE LIGHT\nEverything else gets crushed", true)
-	arena.play("groan_steel", over_you(8), 0.5, 8)
-	arena.play("topple", over_you(10), 0.6, 5)
+	arena.play("plate_scream", over_you(8), 1.0, 0, self)
 	stares(FALLS + 0.5)
 
 func height(at: float) -> float:
@@ -491,15 +490,19 @@ func falls(delta: float) -> void:
 		sheds(6)
 	for at: float in [0.7, 1.4]:
 		if t - delta < at and t >= at:
-			arena.play("drum_slips", over_you(9), 0.7, 5)
+			arena.play("chain_pays", over_you(9), 0.74 + 0.27 * at)
 	if t - delta < SLIPS and t >= SLIPS:
 		for c in chains:
 			if c.state == "holds":
 				c.state = "flies"
 				c.t = 0.0
 				c.lock.hide()
-		arena.play("front_tear", over_you(7), 0.55, 8)
-		arena.play("shackle_burst", over_you(9), 0.6, 6)
+		arena.play("plate_air", over_you(7), 1.0, 0, self)
+		arena.play("last_pin", over_you(9))
+	if t - delta < FALLS - 0.11 and t >= FALLS - 0.11:
+		for cue in ["plate_scream", "plate_air"]:
+			for sound in get_tree().get_nodes_in_group("playing_" + cue):
+				arena.hush(sound)
 	if high < SLOW.high and not slowed and not rushes and not arena.coop and t < FALLS:
 		slows()
 	if high < SLOW.high:
@@ -703,10 +706,12 @@ func bangs() -> void:
 	me.rattle(3.0)
 	me.body.speed += Vector3.DOWN * 3.5
 	me.neck.speed += Vector3(-4, 0, randf_range(-4, 4))
-	arena.play("wreck", null, 0.5, 9)
-	arena.play("masonry", me.position, 0.5, 6)
-	arena.play("rumble", null, 0.5, 6)
-	arena.play("flatten", me.position, 0.6, 8)
+	arena.play("plate_blow")
+	if doomed:
+		arena.play("crowd_pulp", me.position, 0.9, minf(3, doomed.size() * 0.35))
+	arena.play("pit_dust", me.position)
+	if in_light(me.position):
+		arena.play("hole_ring")
 
 # Dust and blood out of the crack all around the hole.
 func jets() -> void:
@@ -912,8 +917,8 @@ func brings_next() -> bool:
 	site.rests = false
 	site.place(0.7)
 	arena.next = site.root
-	arena.play("winch_horn", over_you(12), 0.7)
-	arena.play("groan_steel", over_you(10), 0.6)
+	arena.play("chain_pays", over_you(12), 0.67)
+	arena.play("plate_lower", over_you(10), 1.46)
 	return true
 
 func lowers() -> void:
@@ -932,7 +937,7 @@ func lowers() -> void:
 	if t >= LOWERS:
 		site.rests = true
 		shakes(0.8)
-		arena.play("settle", over_you(6), 0.7, 4)
+		arena.play("plate_seat", over_you(6), 0.71, 3)
 		sheds(14)
 		lets_go_of_next()
 
@@ -971,7 +976,7 @@ func builds_steps() -> void:
 		arena.steps.append(step)
 		if rise > 0:
 			build.tween_callback(step.show).set_delay(0.09)
-			build.tween_callback(arena.play.bind("stone_step", step.global_position, lerpf(0.81, 1.23, float(i) / Arena.STEPS), -1))
+			build.tween_callback(arena.play.bind("pit_step", step.global_position, lerpf(0.81, 1.23, float(i) / Arena.STEPS), -1))
 	build.tween_callback(func() -> void:
 		var points := PackedVector3Array()
 		for x: float in [well.position.x, well.end.x]:
@@ -1006,7 +1011,7 @@ static func sheds_frame(from: Node3D) -> void:
 		if n.get("pit"):
 			n.pit.queue_free()
 			frame = n.load
-		from.play("groan_steel", from.player.position + Vector3.DOWN * 4, 0.7)
+		from.play("weight_creak", from.player.position + Vector3.DOWN * 4, 0.64)
 		var drop := n.create_tween().set_parallel()
 		drop.tween_property(frame, "position:y", frame.position.y - 90, 3.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		drop.tween_property(frame, "rotation", Vector3(0.12, 0, -0.09), 3.4).set_ease(Tween.EASE_IN)

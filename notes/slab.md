@@ -68,4 +68,4 @@ On some open floors the next floor hangs over the fight from the beginning (`are
 
 ## Sound
 
-- Everything is borrowed from the crane and the derrick: `groan_steel`, `corner_gives`, `shackle_burst`, `drum_slips`, `front_tear`, and `wreck`, `masonry`, `rumble` and `flatten` for the blow. The wishes are in the sound log (#40).
+- The lock rings higher with damage. Each lost corner makes the load louder and deeper. Cut the steel and wind 0.11 game seconds before the blow so the silence follows slow motion. Only a crowd under the slab adds the wet crush. Hearing in the light closes after the first crack and opens over 2.6 seconds.

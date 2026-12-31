@@ -565,6 +565,9 @@ func drain(injury := 0.0) -> void:
 		# Keep the edge of the bang clear before your hearing goes.
 		var after: float = k.since - k.met
 		muffled = maxf(muffled, 1 - smoothstep(0.43, 1.1, after)) * smoothstep(0.083, 0.4, after)
+	if arena.slab and arena.slab.is_down() and arena.slab.in_light(arena.player.position):
+		var since := arena.slab.t
+		muffled = maxf(muffled, 0.69 * smoothstep(0.055, 0.16, since) * (1 - smoothstep(0.4, 2.6, since)))
 	Sfx.muffle(maxf(muffled, 0.55 * arena.city.topple.veil))
 	arena.air.adjustment_saturation = 1 - maxf(arena.faint * 0.7, arena.debt.still * 0.55)
 	arena.air.adjustment_contrast = 1 + arena.faint * 0.15

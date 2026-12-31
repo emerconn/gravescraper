@@ -20,6 +20,9 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	plate_lower = 17.0, plate_seat = 15.0, weight_creak = 16.0, pin_bite = 19.0, pin_tears = 19.0,
+	lock_falls = 14.0, lock_splits = 21.0, corner_sag = 12.0, plate_scream = 11.0, chain_pays = 11.0,
+	last_pin = 12.0, plate_air = 10.0, crowd_pulp = 9.0, pit_dust = 10.0, pit_step = 6.0,
 	sky_fault = 12.0, jet_burst = 12.0, spire_break = 15.0, core_bend = 14.0, bent_girder = 13.0,
 	wall_air = 12.0, facade_rips = 12.0, block_crush = 9.0, dust_front = 11.0,
 	stone_air = 8.0,
@@ -204,6 +207,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	plate_lower = 1.5, plate_seat = 3.8, weight_creak = 0.0, pin_bite = 5.0, pin_tears = 3.0,
+	lock_falls = 4.5, lock_splits = 7.0, corner_sag = 3.5, plate_scream = 4.7, chain_pays = 4.0,
+	last_pin = 5.0, plate_air = 4.0, plate_blow = 7.0, crowd_pulp = 5.7, pit_dust = 1.0,
+	hole_ring = -1.8, pit_step = 1.0,
 	sky_fault = 6.0, jet_burst = 3.6, spire_break = 7.0, core_bend = 2.7, bent_girder = 5.0,
 	wall_air = 5.8, facade_rips = 3.7, block_crush = 2.0, street_wave = 5.0, dust_front = 2.0,
 	stone_air = 1.0,
@@ -489,6 +496,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	plate_lower = 1, plate_seat = 1, weight_creak = 2, pin_bite = 3, pin_tears = 2,
+	lock_falls = 2, lock_splits = 2, corner_sag = 2, plate_scream = 1, chain_pays = 2,
+	last_pin = 1, plate_air = 1, plate_blow = 1, crowd_pulp = 1, pit_dust = 1,
+	hole_ring = 1, pit_step = 3,
 	sky_fault = 1, jet_burst = 2, spire_break = 1, core_bend = 1, bent_girder = 1,
 	wall_air = 1, facade_rips = 1, block_crush = 3, street_wave = 1, dust_front = 1,
 	stone_air = 3,
@@ -1097,6 +1108,7 @@ static func recipes() -> Dictionary:
 	Foley.pressure(r)
 	Foley.flying_rock(r)
 	Foley.skyline(r)
+	Foley.suspended_floor(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
