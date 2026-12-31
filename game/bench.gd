@@ -304,7 +304,7 @@ func refuses(what: String) -> void:
 
 func is_dirty() -> bool:
 	var g: Dictionary = me.weapon()
-	return me.grime.blood > 0.02 or g.get("clean", 0.0) < 0.97 or g.get("bloody", 0.0) > 0
+	return me.grime.blood > 0.02 or g.get("clean", 0.0) < 0.97 or g.get("bloody", 0.0) > 0 and is_instance_valid(gun) and gun.has_node("gore") # the blood goes with the spike
 
 # Along the gun, 0 at the muzzle and 1 at the butt, on the side that is up. As the world sees the place.
 func along(share: float) -> Vector3:

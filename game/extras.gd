@@ -54,10 +54,11 @@ static func alter(stats: Dictionary, parts: Dictionary) -> void:
 
 # --- What a part looks like ---
 
-static func draw(root: Node3D, boxes: Array, from := Vector3.ZERO) -> void:
+# light: how the gun glows, for a box with the colour "!".
+static func draw(root: Node3D, boxes: Array, from := Vector3.ZERO, light := Color("7dffc8")) -> void:
 	var all := []
 	for b: Array in boxes:
-		all.append([Transform3D(Basis.from_euler(b[4]), b[1] - from), b[0], Arena.glow(Color(b[2].substr(1)), 2.5) if b[2].begins_with("!") else Arena.matte(Color(b[2]))])
+		all.append([Transform3D(Basis.from_euler(b[4]), b[1] - from), b[0], Arena.glow(Color(b[2].substr(1)) if b[2] != "!" else light, 2.5) if b[2].begins_with("!") else Arena.matte(Color(b[2]))])
 	Arena.batch(root, all)
 
 # --- On the gun in the player's hands ---
@@ -84,7 +85,7 @@ static func put_on(gun: Node3D, id: String, parts: Dictionary) -> void:
 			if group:
 				piece.name = part
 				on.add_child(piece)
-			draw(piece, groups[group], on.position if group else Vector3.ZERO)
+			draw(piece, groups[group], on.position if group else Vector3.ZERO, gun.get_meta("glow", Color("7dffc8")))
 		if one.has("lens"):
 			var group: String = one.boxes[0][3] if one.boxes[0][3] in groups else ""
 			var lens := Node3D.new()
