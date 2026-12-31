@@ -460,6 +460,9 @@ func step(delta: float) -> void:
 		elif e.unheard > UNHEARD and leads():
 			take(e)
 	arena.alive = roll.size()
+	for m: Mate in mates.values():
+		if m.sled:
+			arena.player.sled.follows(m, m.sled, delta)
 	for e: Enemy in arena.get_tree().get_nodes_in_group("bodies"):
 		if e.touched > 0:
 			e.touched -= delta
@@ -992,7 +995,7 @@ func hear(from: int, what: String, v: Array) -> void:
 		"breaks": hear_breaks(from, what, v)
 		"knock": hear_knock(from, v)
 		"halved": hear_halved(v)
-		"shot", "noise", "bits", "falls", "rubble", "wounds", "bodies", "sliced", "loosed", "chained", "snapped": hear_later(from, what, v)
+		"shot", "noise", "bits", "falls", "rubble", "wounds", "bodies", "sliced", "loosed", "chained", "snapped", "sled": hear_later(from, what, v)
 		"ice": hear_ice(v)
 		"rest": arena.rest.hear(from, v) # what crawls to the grave (rest.gd)
 		"sky": hear_sky(v)
@@ -1554,6 +1557,10 @@ func reveal(from: int, what: String, v: Array) -> void:
 	arena.quiet = true
 	match what:
 		"shell": hear_shell(v)
+		"sled":
+			if fits(v, [TYPE_INT]):
+				mates[from].sled = v[0]
+				mates[from].rode_at = mates[from].global_position
 		"shot": # what arena.tracer needs, for each streak
 			for s: Variant in v.slice(0, 40):
 				if s is Array and fits(s, [TYPE_VECTOR3, TYPE_VECTOR3, TYPE_COLOR, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT]):

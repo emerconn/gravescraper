@@ -134,6 +134,7 @@ func shoot(g: Dictionary) -> void:
 	me.recoil[me.hand] = 1.0
 	jump_back(g.id)
 	me.flight.recoils(g.id)
+	me.sled.recoils(KICK.get(g.id, 0.5))
 	me.flash_time = 0.04 if not s.has("flies") else 0.0
 	var dark := maxf(arena.gloom, arena.rush.dusk * 0.75)
 	me.flash.omni_range = 7 + 11 * dark # where there's no other light you see by your shots

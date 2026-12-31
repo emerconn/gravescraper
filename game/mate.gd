@@ -61,6 +61,8 @@ var hauled := false # an enemy has the friend by the leg (last.gd)
 var away := false # in the menu
 var up := false # at the top of the stairs
 var reaches := false # with an arm in the mystery box
+var sled := 0 # the dead enemy the friend slides on (sled.gd)
+var rode_at := Vector3.ZERO # and where the friend was a step ago
 var mount: Node3D # the brute the friend sits on (ride.gd)
 var hanging := false # from the edge, by one hand (edge.gd)
 var aloft := 0 # off the ground (flight.gd): 1 a gravity gun has the friend, 2 through the air

@@ -72,14 +72,14 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `bot` | `test_rules.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Edge. Hook. The coffin falls |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
-| `hand`, `hand2`, `arm`, `staff`, `ride` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back |
+| `hand`, `hand2`, `arm`, `staff`, `ride`, `sled` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd`, `test_loose.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back. Sled |
 | `bets` | `test_bets.gd` | Bets |
 | `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
 | `crowds` | `test_crowds.gd` | A crowd walks to a far player, and all arrive. `-- crowds narrow 1:2-9` measures narrow passages |
 | `bulk`, `struggles` | `test_bulk.gd`, `test_muscles.gd` | No body walks through another. Muscles |
 | `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
-| `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun. The heap finds the player on real floors |
-| `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides. Feints, and tides of one kind. The last zombie. One big event at a time. The bell, and who waits over the stairs |
+| `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun |
+| `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides and feints. The last zombie. One big event at a time. The bell, and who waits over the stairs |
 | `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter |
 | `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
 | `shaft`, `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
@@ -88,7 +88,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing, not even blood, hangs in the air. Mirror balls |
 | `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
 | `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
-| `ring`, `down1`, `down2`, `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down from floors 5, 10 and 25. Ten real towers. What can come between. Known floors |
+| `ring`, `down1` to `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down. Ten real towers. What can come between. Known floors |
 | `tower` | `test_tower.gd` | A phone plays against the player |
 | `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar. Work on other threads. No enemy gets lost |
 | `trials` to `trials3` | `test_trials.gd` | Every thing to try starts ([trials](trials.md)) |
@@ -99,7 +99,7 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 | `shows`, `walls`, `bang` | `coop` | What one player does or breaks, the friend sees |
 | `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or worm |
 | `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges` | `coop` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
-| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped` | `coop` | A fist, the box, the staff, a friend in the air, on a brute, in the worm |
+| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped`, `loose` | `coop` | Fist, box, staff, a friend in the air, on a brute, in the worm, on the sled |
 | `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
 | `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
 | `bells`, `late`, `amid`, `amid2`, `unfound` | `coop` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |

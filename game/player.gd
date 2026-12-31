@@ -25,6 +25,7 @@ const Peer := preload("res://game/peer.gd")
 const Edge := preload("res://game/edge.gd")
 const Flight := preload("res://game/flight.gd")
 const Hurdle := preload("res://game/hurdle.gd")
+const Sled := preload("res://game/sled.gd")
 const Last := preload("res://game/last.gd")
 const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
@@ -167,6 +168,7 @@ var hurdle := Hurdle.new(self) # over a railing, with a hand on the railing
 var bought := {} # every attachment the player has paid for, or has found on a gun, in this run: the attachment never costs anything again
 var extras := Guns.Extras.new(self) # standard attachments on the gun in the player's hands
 var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
+var sled := Sled.new(self) # a dead enemy under your boots
 var last := Last.new(self) # how you die: dragged, over the edge, falling
 var bulk := Bulk.new(self) # nobody walks through anybody
 var threshold := Threshold.new(self) # your hand or your shoulder on a shut door
@@ -358,11 +360,14 @@ func _physics_process(delta: float) -> void:
 		velocity = flight.moves(flies, basis * Vector3(move.x, 0, move.y), delta)
 	elif hurdle.how:
 		velocity = hurdle.moves(delta)
+	elif sled.body:
+		velocity = sled.moves(flies, delta)
+		flat = Vector3.ZERO
 	else:
 		if arena.coop:
 			velocity = arena.coop.elbow(velocity)
 		if not edge.how and not smith.haul and not dragged and not fall.helpless() and not down and not arena.over:
-			velocity = bulk.on_foot(velocity, move != Vector2.ZERO, delta)
+			velocity = sled.aims(bulk.on_foot(velocity, move != Vector2.ZERO, delta))
 	var falling := velocity.y
 	if edge.how:
 		edge.step(delta)
@@ -372,6 +377,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		arena.freefall.keeps_in()
 		flight.after(delta)
+		sled.after(delta)
 		edge.left_at = velocity
 	climb = lerpf(climb, get_real_velocity().y if is_on_floor() and in_air == 0 else 0.0, 1 - exp(-delta * 12))
 	if is_on_floor() and in_air > 0.1: # landed: the player's knees give, and the landing costs the player speed
@@ -402,6 +408,7 @@ func _physics_process(delta: float) -> void:
 	edge.pose()
 	flight.pose(delta)
 	hurdle.pose()
+	sled.pose()
 	limbs.clears(delta)
 	shown_was = shown
 	shown = [position, head.position, head.rotation - carry.at * arena.hud.movement.value, gun.transform]

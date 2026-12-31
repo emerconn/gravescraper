@@ -1477,11 +1477,11 @@ static func show_in_the_dark(model: Node) -> void:
 		part.layers = part.layers & ~1 | SEEN # not the walls' layer, or what's burnt into the walls (burnt.gd) would lie on every enemy who walks by
 
 # For the console: a brute who is there at once, or null.
-func brings_brute(at: Vector3, facing: float) -> Enemy:
+func brings_brute(at: Vector3, facing: float, kind := "brute") -> Enemy:
 	var before := get_tree().get_nodes_in_group("enemies")
-	spawn_enemy("brute")
+	spawn_enemy(kind)
 	for e: Enemy in get_tree().get_nodes_in_group("enemies"):
-		if e not in before and e.kind == "brute":
+		if e not in before and e.kind == kind:
 			if e.parts.is_empty():
 				e.unearth()
 			e.vaults = Vector3.ZERO

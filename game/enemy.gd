@@ -1714,6 +1714,8 @@ func tumble(delta: float) -> void:
 	if soft and health > 0:
 		Headlong.flies(self)
 	if health <= 0:
+		if torso.linear_velocity.length_squared() > 4:
+			arena.pools.smears(self)
 		if not keeps and (not arena.crane or not arena.crane.keeps()): # bodies count on the crane
 			left -= delta * (0.4 if get_tree().get_node_count_in_group("necromancers") else 1.0) # something to work with
 		drip_time -= delta

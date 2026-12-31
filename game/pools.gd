@@ -15,6 +15,7 @@ const RESTS := 240.0 # seconds after the last drop when nothing moves any more
 const KEEPS := 900 # stains that are written down, for the day the player comes back to the floor (memory.gd)
 const NEAR := 0.5 # metres to a cell of the rough map of wet places that the main thread keeps, for boots. Reading the picture back would take a whole frame
 const STAYS_WET := 45.0 # seconds that a boot gets bloody there
+const SMEAR := 0.45 # and a body that slides, from one smear to the next
 const STEP := 0.42 # metres an enemy goes from one print to the next
 const DROP := """
 shader_type texture_blit;
@@ -160,6 +161,19 @@ func drags(at: Vector3, way: Vector3, long: float, wide: float, much := 0.5) -> 
 		return false
 	leaves(at, long, clampf(wide / long, 0.1, 1.0), along(way), much)
 	return true
+
+# A body that slides over the floor leaves a red trail, whatever makes the body slide (sled.gd, a throw, a blast).
+func smears(e: Node3D) -> void:
+	var at: Vector3 = e.parts[0].position
+	var mine: Array = boots.get_or_add(e.get_instance_id(), [0.0, at, 1.0])
+	if mine[1] == Vector3.INF or absf(at.y - arena.level.global_position.y) > 0.45:
+		mine[1] = at
+	var went: Vector3 = (at - mine[1]) * Vector3(1, 0, 1)
+	if went.length() < SMEAR:
+		return
+	mine[1] = at
+	if went.length() < 1.5:
+		lands(Vector3(at.x, arena.level.global_position.y, at.z) - went / 2, Vector3.UP, went.length() * 2.6, Arena.BLOOD, 0.45, along(went))
 
 # A boot comes down there. In a fresh pool the boot gets bloody, and the next steps leave prints, fainter and fainter.
 func treads(who: Object, at: Vector3, way: Vector3, big := 1.0) -> void:

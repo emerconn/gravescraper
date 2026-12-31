@@ -261,7 +261,7 @@ func tag_held() -> Array: return me.holds.said(true)
 func tag_holding() -> Array: return me.holds.said(false)
 func tag_belt() -> Array: return line(me.axe.waits()) if me.axe else []
 func tag_risk() -> Array: return line(me.flight.risk())
-func tag_over() -> Array: return line(me.edge.offers())
+func tag_over() -> Array: return line(me.edge.offers() if me.edge.offers() else me.sled.offers())
 func tag_kick() -> Array: return line(me.flight.tag())
 func tag_shove() -> Array: return line(arena.Enemy.Brink.prompt(me))
 func tag_door() -> Array: return line(arena.haunt.prompt()) if arena.haunt else []
