@@ -37,7 +37,7 @@
 // TRY=19,24 node test/film.mjs test/tries.gd takes a picture of the things to try with the numbers 19 and 24 (game/trials.gd), as the player meets each thing.
 // PICTURES=0 only measures. Only one agent measures at a time, in all worktrees together, and nobody takes pictures meanwhile (`turn`).
 import {spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {cpus, loadavg} from 'node:os';
 import {join, resolve} from 'node:path';
 import {sheet} from './sheet.mjs';
@@ -390,22 +390,32 @@ if (hidden) {
 }
 const wrong = built && (built.stdout + built.stderr).match(/SCRIPT ERROR.*\n.*/g);
 const children = [], shots = [], lock = join(shared, 'measuring'), draws = join(shared, 'drawing-' + process.pid);
-const free = () => { rmSync(draws, {force: true}); if (existsSync(lock) && +readFileSync(lock, 'utf8') === process.pid) rmSync(lock); };
+const free = () => { rmSync(draws, {force: true}); rmSync(join(shared, 'waiting-' + process.pid), {force: true}); if (existsSync(lock) && +readFileSync(lock, 'utf8') === process.pid) rmSync(lock); };
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => { end(); free(); process.exit(1); }); // or the app goes on without us
 // Waits until nobody measures, and for measuring also until nobody takes pictures. Up to four agents take pictures at the same time.
+// First come, first served (`ticket`): with twelve agents one measurement followed the other, and pictures waited for half an hour (2026-12-30).
 async function turn(measures) {
-	for (;; await sleep(500)) {
-		if (existsSync(lock) && !lives(readFileSync(lock, 'utf8'))) rmSync(lock, {force: true});
-		if (!measures) {
-			writeFileSync(draws, '');
-			if (!existsSync(lock) && readdirSync(shared).filter(f => f.startsWith('drawing-') && lives(f.slice(8))).length <= 4) return;
-			rmSync(draws);
-			continue;
+	const ticket = join(shared, 'waiting-' + process.pid);
+	writeFileSync(ticket, '');
+	const came = statSync(ticket).mtimeMs;
+	const others = kind => readdirSync(shared).filter(f => f.startsWith(kind) && lives(f.slice(kind.length)) && +f.slice(kind.length) !== process.pid);
+	const earlier = () => others('waiting-').some(f => { try { return statSync(join(shared, f)).mtimeMs < came; } catch { return false; } });
+	try {
+		for (;; await sleep(500)) {
+			if (existsSync(lock) && !lives(readFileSync(lock, 'utf8'))) rmSync(lock, {force: true});
+			if (!measures) {
+				if (existsSync(lock) || others('drawing-').length >= 4) continue;
+				writeFileSync(draws, '');
+				if (!existsSync(lock)) return;
+				rmSync(draws); // a measurement came at the same moment
+				continue;
+			}
+			if (earlier()) continue;
+			try { writeFileSync(lock, String(process.pid), {flag: 'wx'}); } catch { continue; }
+			while (others('drawing-').length) await sleep(500);
+			return;
 		}
-		try { writeFileSync(lock, String(process.pid), {flag: 'wx'}); } catch { continue; }
-		while (readdirSync(shared).some(f => f.startsWith('drawing-') && lives(f.slice(8)))) await sleep(500);
-		return;
-	}
+	} finally { rmSync(ticket, {force: true}); }
 }
 async function run() {
 	if (wrong) throw Error(wrong.join('\n'));
