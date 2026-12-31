@@ -45,17 +45,21 @@ func souls() -> void:
 			if not foe or not a.soul.rides():
 				check(false, "there is a zombie for save %d (inside: %s)" % [n + 1, a.soul.rides()])
 				break
-			c.take(foe)
-			foe.position = c.mates[1].global_position + Vector3(1.8, 0, 0)
-			e = a.soul.rider.e
-			a.soul.rider.life = 9999.0
-			e.position = foe.position + Vector3(1.3, 0, 0)
-			a.soul.yaw = PI / 2
-			await frames(2)
-			Input.action_press("aim")
-			await until(func() -> bool: return a.soul.saves > n or not p.down, 4)
-			Input.action_release("aim")
-			await wait(0.3)
+			for tries in 4: # the zombie walks on meanwhile, and now and then out of reach
+				if a.soul.saves > n or not p.down or not is_instance_valid(foe):
+					break
+				if not c.mine(foe):
+					c.take(foe)
+				foe.position = c.mates[1].global_position + Vector3(1.8, 0, 0)
+				e = a.soul.rider.e
+				a.soul.rider.life = 9999.0
+				e.position = foe.position + Vector3(1.3, 0, 0)
+				a.soul.yaw = PI / 2
+				await frames(2)
+				Input.action_press("aim")
+				await until(func() -> bool: return a.soul.saves > n or not p.down, 1)
+				Input.action_release("aim")
+				await wait(0.3)
 			check(a.soul.saves == n + 1 or not p.down, "save %d" % (n + 1))
 			if n < 2 and is_instance_valid(foe):
 				foe.position = Vector3(30, 0, 30)
