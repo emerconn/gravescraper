@@ -295,7 +295,7 @@ const MODELS := {
 			jaw = [[0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(-0.15, 0, 0)], [0.44, Vector3.ZERO, Vector3(-0.8, 0, 0)], [0.52, Vector3.ZERO, Vector3.ZERO], [0.6, Vector3.ZERO, Vector3(-0.45, 0, 0)], [0.66, Vector3.ZERO, Vector3.ZERO], [0.73, Vector3.ZERO, Vector3(-0.3, 0, 0)], [0.78, Vector3.ZERO, Vector3.ZERO]],
 			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.04, Vector3(-0.2, -0.6, 0.1), Vector3.ZERO], [0.24, Vector3(-0.22, -0.5, -0.1), Vector3(0.4, 0.6, 0)], [0.4, Vector3(-0.06, -0.05, -0.3), Vector3(0.3, 0.5, 0.2)], [0.5, Vector3(-0.02, -0.03, -0.17), Vector3(0.1, 0.2, 0)], [0.66, Vector3(0, -0.016, -0.09), Vector3(0.4, 0, 0)], [0.8, Vector3.ZERO, Vector3.ZERO]],
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.12, -0.3, 0.12), Vector3(0.2, 0, 0)], [0.24, Vector3(-0.22, -0.47, 0.0), Vector3(0.2, 0, 0)], [0.4, Vector3(-0.06, -0.03, -0.31), Vector3(0.1, 0.3, 0)], [0.49, Vector3(-0.04, -0.02, -0.2), Vector3(0.1, 0.3, 0)], [0.55, Vector3(-0.2, -0.12, -0.1), Vector3(0, 0.2, 0.4)], [0.8, Vector3(-0.08, -0.06, 0.03), Vector3.ZERO], [0.9, Vector3.ZERO, Vector3.ZERO]]},
-		events = [[0.12, "", "cloth_grab", 1.1, -3], [0.51, "chomp", "jaw", 1.0], [0.65, "chomp", "jaw", 1.12, -3], [0.8, "gulps"]],
+		events = [[0.12, "", "pocket_meat", 1.1, -3], [0.51, "chomp", "snout_snap", 1.0], [0.65, "chomp", "snout_snap", 1.12, -3], [0.8, "gulps"]],
 	},
 	bone = { # the bare frame of the bone gun: two forearm bones, a stump and a handle. Barrel, ribs, jaw, skull and arm come from the dead (bones.gd)
 		pivots = {jaw = Vector3(0, -0.05, 0.07), hammer = Vector3(0, 0.03, 0.085)}, grip = Vector3(0, -0.11, 0.105), fore = Vector3(0, -0.03, -0.15),

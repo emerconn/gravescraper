@@ -51,7 +51,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["feeding", "hydrant", "wrist", "borrowed", "sundries", "straw", "sled_run", "spoken", "ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] in ["blocks", "burrow", "breach"]:
 			for tower_seed in range(1, 200): # same long way round as the holes suite
@@ -2759,6 +2759,32 @@ func encounter(a, which: String) -> bool:
 			await frames(163)
 			assert(not is_instance_valid(jet))
 			for cue in ["reel_glass", "valve_start", "wet_hide", "wet_arc", "brass_whip", "valve_shut"]:
+				assert(cue in a.heard, cue + str(a.heard.keys()))
+		"feeding":
+			a.wave = 1
+			stand_at(a, p, Vector3(18, 0, 14))
+			p.guns.assign([a.Guns.make("glutton", 0, "stomach"), a.Guns.make("rifle")])
+			p.slot = 1
+			p.loadout.equip(0)
+			await frames(50)
+			var g = p.weapon()
+			for fill in [0.07, 0.49, 1.0]:
+				g.fed = fill
+				p.shots.shoot(g)
+				await frames(67)
+			p.glutton.throws_up(g)
+			await frames(80)
+			g.ammo = 2
+			Input.action_press("reload")
+			await frames(2)
+			Input.action_release("reload")
+			await frames(148)
+			for secs in [9.5, 15.0, 19.7]:
+				g.since = secs
+				p.glutton.grumble = 0
+				await frames(71)
+			await frames(57)
+			for cue in ["gun_hoarse", "gun_glutton", "gun_ravenous", "stomach_spray", "pocket_bite", "meat_gulp"]:
 				assert(cue in a.heard, cue + str(a.heard.keys()))
 		"acoustics":
 			a.go_to_floor(2)

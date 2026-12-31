@@ -39,3 +39,5 @@ Numbers are in `guns.gd`, blocks and the reload in `armory.gd`, attachments in `
 
 - **With a body before the player** (`body_near`, `FEAST`) the gun dips down and tears three times at the body, for nothing, also with empty pockets. `update_gun` in `shots.gd` asks `feasts`, or the spare meat on the display jumped up and down.
 - **Else out of the pocket:** the left hand holds meat before the snout (`reload` in `armory.gd`). `chomp` in the events is both.
+
+`feeding` records three stomach levels, the pocket reload, the second stomach and hunger. The three hunger calls lead up to the snarl. Reload bites follow the meal on the floor or in the glove.

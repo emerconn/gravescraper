@@ -127,6 +127,11 @@ func shoot(g: Dictionary) -> void:
 		report = ["gun_scythe", "gun_reverse", "gun_cleave", "gun_reap", "gun_hook"][me.blows.combo]
 	var speed: float = [1.0, 0.93, 0.86][g.level]
 	var gain := -1.5 if s.has("blast") else 0.0
+	if report == "gun_glutton":
+		var full: float = me.glutton.fed(g)
+		report = "gun_hoarse" if full < 0.26 else "gun_ravenous" if full > 0.72 else report
+		speed *= 1.13 - 0.23 * full
+		gain += 2.0 * full - 1.0
 	var close_shot: bool = me.holds.has("throat") and me.holds.on.throat.ready() and mode not in ["well", "frost", "swing"]
 	arena.play(report, null, speed * (0.86 if close_shot else 1.0), gain - (4 if close_shot else 0))
 	if arena.coop:

@@ -20,6 +20,8 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	gun_hoarse = 20.0, gun_glutton = 28.0, gun_ravenous = 34.0, snout_snap = 9.0, pocket_meat = 9.0,
+	stomach_spray = 18.0,
 	reel_glass = 14.0, box_fall = 12.0, drag_canvas = 13.0, valve_start = 16.0, hose_kick = 11.0,
 	nozzle_roar = 12.0, wet_wall = 13.0, wet_hide = 13.0, wet_pane = 16.0, valve_shut = 12.0,
 	brass_whip = 12.0, wet_arc = 18.0,
@@ -285,6 +287,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	gun_hoarse = 6.0, gun_glutton = 8.0, gun_ravenous = 10.0, belly_grumble = 0.0, belly_growl = 0.0,
+	belly_whine = 0.0, iron_teeth = 1.0, bite_snarl = 3.0, hand_chew = 3.0, brass_chew = -2.0,
+	full_burp = 0.0, meat_gulp = -2.0, snout_snap = -1.0, pocket_meat = -1.0, pocket_bite = 0.0,
+	floor_tear = 1.0, stomach_spray = 5.0,
 	reel_glass = 1.0, box_fall = 3.0, drag_canvas = -4.0, reel_grip = -2.0, valve_start = 1.0,
 	hose_kick = 1.0, nozzle_roar = -5.0, wet_wall = -2.0, wet_hide = 0.0, wet_pane = 2.0,
 	valve_shut = 1.0, brass_whip = 0.0, canvas_end = 1.0, wet_arc = 3.0,
@@ -688,6 +694,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	gun_hoarse = 3, gun_glutton = 4, gun_ravenous = 4, belly_grumble = 1, belly_growl = 1,
+	belly_whine = 1, iron_teeth = 2, bite_snarl = 1, hand_chew = 1, brass_chew = 1,
+	full_burp = 1, meat_gulp = 3, snout_snap = 3, pocket_meat = 2, pocket_bite = 2,
+	floor_tear = 2, stomach_spray = 2,
 	reel_glass = 1, box_fall = 2, drag_canvas = 2, reel_grip = 2, valve_start = 2,
 	hose_kick = 2, nozzle_roar = 2, wet_wall = 3, wet_hide = 3, wet_pane = 2,
 	valve_shut = 2, brass_whip = 3, canvas_end = 2, wet_arc = 2,
@@ -1449,6 +1459,7 @@ static func recipes() -> Dictionary:
 	Foley.giant_sounds(r)
 	Foley.wrist_sounds(r)
 	Foley.hose_sounds(r)
+	Foley.glutton_sounds(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

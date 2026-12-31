@@ -6,7 +6,8 @@ extends RefCounted
 const Sfx := preload("res://game/sfx.gd")
 const BASES := ["World", "Rooftop", "Behind", "Across", "Contact", "Reload"]
 const GROUPS := {
-	guns = ["rounds_home",
+	guns = ["gun_hoarse", "gun_glutton", "gun_ravenous", "belly_grumble", "belly_growl", "belly_whine", "iron_teeth", "bite_snarl", "hand_chew", "brass_chew", "full_burp", "meat_gulp", "snout_snap", "pocket_meat", "pocket_bite", "floor_tear", "stomach_spray",
+		"rounds_home",
 		"bone_grip",
 		"straw_cry",
 		"straw_grip", "straw_skin", "straw_death", "straw_jerk", "straw_husk", "straw_lands", "straw_spill", "straw_teeth", "straw_pin", "doll_rattle", "straw_knock",

@@ -27,7 +27,7 @@ const FEAST := {
 		[0.57, Vector3(-0.02, -0.06, -0.08), Vector3(-0.65, 0.45, 0.4)], [0.68, Vector3(-0.05, -0.15, -0.2), Vector3(-0.95, 0.1, 0.0)], [0.76, Vector3(-0.05, -0.02, -0.02), Vector3(-0.2, 0.1, -0.2)], [0.87, Vector3(-0.03, 0.05, 0.04), Vector3(0.6, 0.12, 0.0)], [1, Vector3.ZERO, Vector3.ZERO]],
 	jaw = [[0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3.ZERO, Vector3(-0.7, 0, 0)], [0.29, Vector3.ZERO, Vector3(-0.85, 0, 0)], [0.32, Vector3.ZERO, Vector3.ZERO], [0.44, Vector3.ZERO, Vector3(-0.8, 0, 0)], [0.49, Vector3.ZERO, Vector3(-0.85, 0, 0)], [0.52, Vector3.ZERO, Vector3.ZERO], [0.64, Vector3.ZERO, Vector3(-0.8, 0, 0)], [0.71, Vector3.ZERO, Vector3.ZERO],
 		[0.8, Vector3.ZERO, Vector3(-0.3, 0, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]]}
-const TEARS := [[0.31, "chomp", "jaw", 0.95], [0.51, "chomp", "jaw", 1.08], [0.7, "chomp", "jaw", 0.9], [0.86, "gulps"]]
+const TEARS := [[0.31, "chomp", "snout_snap", 0.95], [0.51, "chomp", "snout_snap", 1.08], [0.7, "chomp", "snout_snap", 0.9], [0.86, "gulps"]]
 const VOMIT := {least = 0.35, reach = 8.5, wide = 0.55, hurts = 420} # the SECOND STOMACH. wide: the cosine of the angle to either side
 
 var me: CharacterBody3D
@@ -93,11 +93,11 @@ func step(delta: float) -> void:
 				if g.stats.has("muzzled"): # behind the iron the gun only snaps
 					g.since = BITES - AGAIN
 					snaps(1.0)
-					arena.play("teeth_clash", null, 0.9)
+					arena.play("iron_teeth")
 				else:
 					bite = 0.0
 					bitten = false
-					arena.play("waker_growl", null, 1.35)
+					arena.play("bite_snarl")
 			talks(g, delta)
 		elif g.since >= BITES:
 			gnaws(g)
@@ -109,7 +109,7 @@ func talks(g: Dictionary, delta: float) -> void:
 		return
 	var much := hunger(g)
 	grumble = randf_range(1.6, 3.0) * (1.3 - 0.7 * much)
-	arena.play("waker_growl", null, randf_range(1.5, 1.8) - 0.4 * much, -9 + 8 * much)
+	arena.play("belly_grumble" if much < 0.43 else "belly_growl" if much < 0.78 else "belly_whine", null, randf_range(0.9, 1.12), -5 + 6 * much)
 	bulge.speed += Vector3(1.6, 0, 0)
 	if g.since > SHAKES:
 		me.rattle(0.12 + 0.2 * much)
@@ -132,7 +132,7 @@ func biting(g: Dictionary, delta: float) -> void:
 		var hurts := mini(HURTS, me.health - least)
 		if hurts > 0:
 			me.hurt(hurts, at, true)
-		arena.play("chew_bone", null, 1.1, 3)
+		arena.play("hand_chew")
 		arena.spray(at, (me.camera.global_basis * Vector3(-0.5, 0.7, 0.4)).normalized(), 0.9)
 		me.rattle(1.1)
 		me.wrist.speed += Vector3(4.5, -3.0, 3.5)
@@ -152,7 +152,7 @@ func biting(g: Dictionary, delta: float) -> void:
 func gnaws(g: Dictionary) -> void:
 	g.since = BITES - AGAIN
 	var other: Dictionary = me.weapon()
-	arena.play("gnaw", null, 1.2, -2)
+	arena.play("brass_chew")
 	me.rattle(0.35)
 	if other.has("away") or other.stats.has("heat") or other.reserve <= 0 or me.endless:
 		return
@@ -212,12 +212,12 @@ func eats(delta: float) -> void:
 			g.fed = minf(was + m.worth, 1)
 			swallows(1.0)
 			if was < 1 and g.fed >= 1:
-				arena.play("retch", null, 0.8, 1) # full: a burp
+				arena.play("full_burp") # full: a burp
 
 func swallows(much: float) -> void:
 	snaps(1.0)
 	bulge.speed += Vector3(7, 0, 3) * much
-	arena.play("gulp", null, randf_range(0.85, 1.1), -3)
+	arena.play("meat_gulp", null, randf_range(0.89, 1.16))
 	arena.burst(mouth(), Color("8a1412"), 5, 0.02)
 
 # Where the mouth is.
@@ -273,7 +273,7 @@ func chomp(g: Dictionary) -> void:
 	g.fed = minf(fed(g) + (0.14 if feasts() else 0.05), 1)
 	bulge.speed += Vector3(5, 0, 2)
 	arena.hud.did("fed the gun")
-	arena.play("chew_bone", null, randf_range(0.9, 1.2), -2)
+	arena.play("floor_tear" if feasts() else "pocket_bite", null, randf_range(0.9, 1.12))
 	if not feasts():
 		arena.burst(mouth(), Color("8a1412"), 9, 0.025)
 		return
@@ -304,7 +304,7 @@ func throws_up(g: Dictionary) -> void:
 	me.kick.speed += Vector3(4.5, randfn(0, 1), 0) * much
 	me.shove.speed.z += 2.6 * much
 	me.rattle(1.2)
-	arena.play_for_all("retch", mouth(), 0.62, 6)
+	arena.play_for_all("stomach_spray", mouth())
 	var way: Vector3 = me.aim_way()
 	for k in 5:
 		var bile = arena.burst(mouth() + way * 0.3, [Color("7a1412"), Color("b8b04a"), Color("58200e"), Color("d8c8a0"), Color("8a9a2a")][k], [46, 40, 34, 12, 30][k], [0.09, 0.06, 0.14, 0.05, 0.11][k])

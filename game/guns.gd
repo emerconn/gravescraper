@@ -96,7 +96,7 @@ const ALL := {
 		pap = {name = "THE HARVEST", what = "longer reach, twice the healing", damage = 900, reach = 5.5, heal = 15},
 	},
 	glutton = { # a living gun (glutton.gd): how much of the damage a shot does depends on how full the gun is. bursts: radius of what a full shot blows apart. heals: with each meal
-		weight = 4.6, name = "HUNGRY GUN", what = "kills feed the gun. No kills, and the gun bites", wonder = true, report = "sawed_off", damage = 120, pierce = 0, knock = 9.0, delay = 0.44, mag = 6, reserve = 42, reload = 2.0, glow = "ff3a2a",
+		weight = 4.6, name = "HUNGRY GUN", what = "kills feed the gun. No kills, and the gun bites", wonder = true, report = "glutton", damage = 120, pierce = 0, knock = 9.0, delay = 0.44, mag = 6, reserve = 42, reload = 2.0, glow = "ff3a2a",
 		muzzle = -0.4,
 		pap = {name = "GLUTTONY", what = "full, each shot bursts in the crowd", damage = 210, mag = 8, reserve = 64, bursts = 2.6},
 		again = {what = "bursts, and each meal heals you", heals = 5},
