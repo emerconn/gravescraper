@@ -901,7 +901,7 @@ func blocked() -> String:
 			if p.guns.all(p.loadout.is_full):
 				return "Your guns are full"
 		"heal":
-			if p.health >= p.max_health:
+			if p.health >= p.max_health and p.rot.how == "":
 				return "You're not hurt"
 		"bet": return arena.bets.refuses()
 		"redeal":
@@ -943,7 +943,7 @@ func prompt() -> String:
 		"box": what = "Hold F to reach in"
 		"pap": what = "Take %s" % Guns.make(press.id, press.level + 1).stats.name if press.offering else "Forge your %s (%d of %d)" % [arena.player.weapon().stats.name, arena.player.weapon().level + 1, Guns.MAX_LEVEL]
 		"ammo": what = "Ammo for all your guns"
-		"heal": what = "Back to full health"
+		"heal": what = {bad = "Cure your hand", off = "Have a hand sewn on"}.get(arena.player.rot.how, "Back to full health")
 		"redeal": what = "Three other coffins"
 		"bet": what = "Shake hands on the bet"
 		"kit": what = Kit.ALL[item].name
@@ -1025,6 +1025,7 @@ func use() -> void:
 			arena.play("bandolier")
 		"heal":
 			p.health = p.max_health
+			p.rot.heals()
 			arena.play("bandage")
 		"pap":
 			if press.offering:

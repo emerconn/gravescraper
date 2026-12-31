@@ -1324,3 +1324,40 @@ func bombed() -> void:
 	check(await until(func() -> bool: return a.next != null, 60), "the floor is cleared for both")
 	check(await until(func() -> bool: return not p.down and p.health > 0, 6), "and both stand again")
 	await all_at("the end")
+
+# The hand of ONE goes bad: TWO sees the veins, the stump, and the hand that crawls along beside ONE.
+func hands() -> void:
+	await in_order([0, 1])
+	await enter_room()
+	await empty_floor()
+	var p = a.player
+	p.god = true
+	p.position = Vector3(18 + who * 3, 0, 18)
+	p.rotation.y = 0
+	var mate := func(): return a.coop.mates.values()[0]
+	var arm := func(): return mate.call().body.get_meta("rot", 0)
+	await all_at("begin")
+	if who == 0:
+		p.rot.goes_bad()
+		p.rot.t = 70.0
+		p.rot.quiet = 1000.0
+	else:
+		check(await until(func() -> bool: return arm.call() == 3, 4), "TWO sees black veins up to the shoulder of ONE (%d)" % arm.call())
+	await all_at("veins")
+	if who == 0:
+		p.rot.falls_off(p.position + Vector3(0, 1.2, -1), Vector3.UP)
+		await wait(4.0)
+	await all_at("off")
+	if who == 0:
+		await all_at("seen")
+		p.rot.heals()
+	else:
+		check(await until(func() -> bool: return arm.call() == p.rot.OFF, 4), "TWO sees the stump (%d)" % arm.call())
+		var crawls := func() -> Array: return mate.call().drones.values().filter(func(d: Array) -> bool: return d[1] == "hand" and d[0].visible)
+		check(await until(func() -> bool: return crawls.call().size() == 1 and crawls.call()[0][0].global_position.distance_to(mate.call().global_position) < 5, 4), "and the hand that crawls beside ONE")
+		var gloves: Array = [0, 2].filter(func(k: int) -> bool: return mate.call().loose.has(k) and mate.call().loose[k].visible)
+		check(gloves.is_empty(), "and no glove on the stump %s" % [gloves])
+		await all_at("seen")
+		check(await until(func() -> bool: return arm.call() == 6 and crawls.call().is_empty(), 4), "medicine: the hand is on the arm again, with a seam")
+	await all_at("healed")
+	await same("after the hand")

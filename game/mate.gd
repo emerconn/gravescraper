@@ -19,6 +19,7 @@ const Stab := preload("res://game/stab.gd")
 const Club := preload("res://game/club.gd")
 const Lying := preload("res://game/loose.gd")
 const Staff := preload("res://game/staff.gd")
+const Rot := preload("res://game/rot.gd")
 const Doll := preload("res://game/doll.gd")
 const Rodeo := preload("res://game/rodeo.gd")
 const Reach := preload("res://game/reach.gd")
@@ -41,7 +42,7 @@ const BEHIND := 0.1 # seconds: the player sees friends where the friends were th
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing a friend has in the air: what, which one, where, and how the thing is turned
 const AIR := ["drone", "kamikaze", "apache", "rocket", "sickle", "stone", "urn", "rope", "mark",
-	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit"] # what a thing in the air can be: from a friend's pockets (kit.gd), then from a friend's guns (smith.gd)
+	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit", "hand"] # what a thing in the air can be: from a friend's pockets (kit.gd), then from a friend's guns (smith.gd)
 
 var travelled := 0.0
 var arena: Node3D
@@ -146,7 +147,7 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
 	out[4] = floor_now & 255
 	out[12] = parts_as(g.id, g.get("extras", {}))
-	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 or p.holds.has("rodeo") else 0) << 1 | int(p.last.lead() != null) << 3
+	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 or p.holds.has("rodeo") else 0) << 1 | int(p.last.lead() != null) << 3 | p.rot.stage() << 4
 	var feet := stands_at(p)
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
 	var i := START
@@ -197,6 +198,8 @@ static func snap_hands(p: CharacterBody3D) -> PackedByteArray:
 		all.append([3 - i, 0, p.grabbing[i]])
 	if p.stab.how and is_instance_valid(p.stab.knife) and p.stab.knife.is_visible_in_tree():
 		all.append([4 + int(p.stab.knife.get_child(1).visible), 0, p.stab.knife])
+	if is_instance_valid(p.rot.knife):
+		all.append([5, 0, p.rot.knife])
 	if p.axe and is_instance_valid(p.axe.look) and p.axe.look.visible:
 		all.append([LOOSE.find("axe"), p.axe.bites, p.axe.look])
 	if p.graft.look and p.graft.look.visible:
@@ -312,6 +315,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	hanging = b[5] & 1
 	aloft = b[5] >> 1 & 3
 	hauled = b[5] & 8
+	Rot.dress(body, b[5] >> 4 & 7)
 	var where: Array[Transform3D] = []
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))
@@ -367,6 +371,10 @@ func run(delta: float) -> void:
 	show_loose(a[6], b[6] if body.visible else {}, t)
 	if yours != null and loose.has(2):
 		loose[2].global_position = yours
+	if body.get_meta("rot", 0) in [Rot.RAW, Rot.OFF]: # no glove on a stump
+		for which: int in [0, 2]:
+			if loose.has(which):
+				loose[which].hide()
 	fly(delta)
 	sign.position = parts[-1].global_position - global_position + Vector3.UP * 0.42
 	var near: float = parts[-1].global_position.distance_to(arena.player.camera.global_position)
@@ -390,6 +398,8 @@ static func snap_drones(p: CharacterBody3D, floor_now: int) -> PackedByteArray:
 			all.append(["drone" if d is Kit.Quad else "kamikaze" if d is Kit.Dart else "apache", d.get_instance_id(), d.look.global_transform])
 			if d is Kit.Dart and is_instance_valid(d.mark): # where the kamikaze comes down
 				all.append(["mark", d.mark.get_instance_id(), d.mark.global_transform])
+	if is_instance_valid(p.rot.hand):
+		all.append(["hand", p.rot.hand.get_instance_id(), p.rot.hand.model.global_transform])
 	for r: Node3D in p.get_tree().get_nodes_in_group("rockets"):
 		all.append(["rocket", r.get_instance_id(), r.global_transform])
 	all = (all + p.smith.in_air()).slice(0, 60)

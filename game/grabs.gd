@@ -46,6 +46,8 @@ const ALL := {
 const TEACHES := 4 # times the tag tells the player about an enemy's throat
 const SMALL := ["throat", "axe", "collar", "club", "staff", "doll"] # what doesn't push an arm out of the player's hand (rank in holds.gd)
 
+const HANDS := ["wrist", "axe", "collar", "staff", "doll", "ride", "arm", "throat", "club"] # what nobody can take with a stump (rot.gd)
+
 var me: CharacterBody3D
 var arena: Node3D
 var what := "" # what F would take hold of now
@@ -72,6 +74,8 @@ func step(delta: float) -> void:
 	if me.down or arena.over:
 		return
 	for kind: String in ALL:
+		if me.rot.how == "off" and kind in HANDS:
+			continue
 		var found: Variant = call("find_" + kind)
 		if found == null:
 			continue

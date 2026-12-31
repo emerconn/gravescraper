@@ -32,6 +32,7 @@ const Last := preload("res://game/last.gd")
 const Bulk := preload("res://game/bulk.gd")
 const MEETS := Arena.SOLID | Arena.FENCE | Arena.ROOF | Kit.Mech.SUIT # what stops you
 const Graft := preload("res://game/graft.gd")
+const Rot := preload("res://game/rot.gd")
 const Loadout := preload("res://game/loadout.gd")
 const Shots := preload("res://game/shots.gd")
 const Blows := preload("res://game/blows.gd")
@@ -190,6 +191,7 @@ var blows := Blows.new(self) # hitting by hand, with the gun or the scythe
 var ledge := Ledge.new(self) # leaning out over the edge
 var axe: RefCounted # that the player pulled out of an enemy (axe.gd), in the hand or in the belt
 var graft := Graft.new(self) # a dead enemy's arm, on the player's arm
+var rot := Rot.new(self) # what a bite has done to the player's left hand
 
 # A weight on a spring: the weight lags, overshoots a little and settles.
 class Spring:
@@ -410,6 +412,7 @@ func _physics_process(delta: float) -> void:
 	if axe:
 		axe.step(delta)
 	graft.step(delta)
+	rot.step(delta)
 	take_aim(delta)
 	lean_out(delta)
 	ledge.step(delta)
@@ -474,9 +477,11 @@ func _process(delta: float) -> void:
 	grime.step(delta)
 	extras.show()
 	holds.show_at(position + behind, delta)
+	rot.poses()
 	reach.shown_at(position + behind, t)
 	graft.flow(delta)
 	limbs.show_at(position + behind, t)
+	rot.draws()
 	reach.show_held()
 	if lens:
 		var way := camera.global_basis.inverse() * aim_way()
@@ -1063,7 +1068,7 @@ func move_grip(delta: float) -> void:
 	gun.position.y -= smoothstep(0, 1, stowed) * 0.7
 	stab.step(delta)
 	kit.step(delta)
-	if not stab.how and not kit.how and not holds.has("bench") and not holds.has("load") and not holds.has("rodeo"):
+	if not stab.how and not kit.how and not holds.has("bench") and not holds.has("load") and not holds.has("rodeo") and not rot.sawing:
 		stab.hold_on(delta)
 
 # Does something in so many seconds, unless another game has begun by then. A timer of the tree outlives the game, and what a helper of the player's (a blow, the
@@ -1133,6 +1138,7 @@ func hurt(damage: int, from: Vector3, bite := false) -> void:
 	safe = HURT_DELAY
 	shots.trophies = 0
 	health = maxi(health - damage, 0)
+	rot.bitten()
 	arena.Epitaph.hurts(arena, from)
 	knacks.struck(from)
 	var side := to_local(from)

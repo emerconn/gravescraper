@@ -68,6 +68,9 @@ const ALL := {
 	throat = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | LOOK | SHOOT | HURT}, # the player has a zombie by the throat (throat.gd)
 	club = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and then only the zombie's arm (club.gd)
 	staff = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # the necromancer's, hand and all (staff.gd)
+	bad = {rank = 1, needs = LEFT, leaves = MOVE | JUMP | LOOK | SHOOT | HURT}, # the player's own hand does what the hand likes, for a second or two (rot.gd)
+	sawing = {rank = 2, needs = LEFT | RIGHT, leaves = MOVE | LOOK | HURT, pace = 0.25, away = true}, # and the player saws the hand off
+	handless = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # and from then on the player has one hand
 	doll = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | USE | HURT}, # a summoner's, with an enemy's face (doll.gd)
 	collar = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # or a friend, by the collar, to pull the friend's arm out of the box
 }

@@ -19,7 +19,7 @@ Which suite checks what is in [suites](suites.md). Pictures and frame rates are 
 
 ## Run suites
 
-- **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds for all together. 
+- **A few suites here** (six at most): `SUITES="guns aims fits" scripts/test.sh 2>&1 | grep -E "^FAIL|ONCE|TOOK|ERROR|PASSED"`, 10 to 60 seconds together.
 - **One test alone:** `docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_edge.gd -- ledge <function>`. The first lines of each test script explain `--`.
 - **Everything on GitHub:** commit, then `scripts/try.sh`: all suites, the apps, and real apps that play together, in about five minutes. The command says at once what breaks.
 - **Read a run:** `node scripts/report.mjs` shows the newest run on `main`: what is broken and why, what failed only by chance, and the longest suites. `node scripts/report.mjs <run> chaos` shows what `chaos` said wherever `chaos` failed.

@@ -579,6 +579,7 @@ static func key(poses: Array, at: float) -> Array:
 # Every frame, before the player's arms are drawn: where the big arm wants to be, and how far the arm has got.
 func flow(delta: float) -> void:
 	if how == "":
+		braced = move_toward(braced, float(cradling()), delta / 0.16) # across a stump (rot.gd)
 		return
 	delta = minf(delta, 0.05)
 	var way := way_of(arm)
@@ -1448,14 +1449,14 @@ func squeeze(delta: float) -> void:
 
 # A gun that needs two hands is laid across that arm, and your right one does what the left one always did (limbs.gd).
 func cradles() -> bool:
-	return how == "on" and me.holds.has("graft") and blow == ""
+	return how == "on" and me.holds.has("graft") and blow == "" or me.rot.props()
 
 func cradling() -> bool:
 	return cradles() and me.reloading > 0 and me.weapon().id != "pistol" and me.heat < 1 and me.one.alone()
 
 # Which of the gun's hands the player sees during the reload: the hand that does all the work, and that hand is the player's right hand.
 func swaps_hands() -> void:
-	if braced <= 0 or how != "on" or me.hands.size() > 1:
+	if braced <= 0 or how != "on" and me.rot.how != "off" or me.hands.size() > 1:
 		return
 	var works := braced > 0.5 and cradling()
 	var left: Node3D = me.hands[0].get_node_or_null("left")
@@ -1466,7 +1467,7 @@ func swaps_hands() -> void:
 
 # From where the gun would be to where the gun is then: down and out of the way while the other hand goes in, or lying on the player's arm.
 func gun_at(hip: Transform3D) -> Transform3D:
-	if how == "":
+	if how == "" and braced <= 0:
 		return hip
 	if how == "taking":
 		var down: float = smoothstep(0, 0.16, t) * (1 - smoothstep(STEPS.closes[1], STEPS.done, t))

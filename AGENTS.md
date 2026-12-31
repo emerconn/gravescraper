@@ -140,6 +140,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **throat**: throats, clubs. `throat` `club`
 - **graft**: the brute's arm, the staff. `graft` `staff`
 - **doll**: the summoner's doll. `doll` `doll_look`
+- **bad-hand**: the left hand goes bad. `rot` `lefty`
 - **box**: mystery box. `reach` `dark` `hole`
 
 **Guns and shops**
