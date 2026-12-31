@@ -459,7 +459,9 @@ func listen_room(delta: float, bridge: bool) -> void:
 	var enclosed := 1.0
 	if p.suit:
 		target = CAB
-	elif bridge or arena.worm.gullet or p.last.how == "falls" and (p.last.through or p.last.well):
+	elif bridge:
+		target = CLOSE
+	elif arena.worm.gullet or p.last.how == "falls" and (p.last.through or p.last.well):
 		target = SHAFT
 	elif arena.shell and at.y <= arena.shell.top() and at.y >= arena.level.position.y - 0.5:
 		var cell := Vector2i(floori(at.x / Arena.CELL), floori(at.z / Arena.CELL))

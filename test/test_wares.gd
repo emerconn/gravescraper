@@ -309,6 +309,9 @@ func noises() -> void:
 	await frames(8)
 	var picks := range(20).map(func(_i) -> AudioStreamWAV: return sfx.pick("gore"))
 	check(get_node_count_in_group("playing_gore") == 1 and range(19).all(func(i) -> bool: return picks[i] != picks[i + 1]), "hits sound wet, and never the same twice in a row")
+	a.sounds.listen_room(1.0, true)
+	var room: AudioEffectReverb = AudioServer.get_bus_effect(1, 0)
+	check(room.wet > 0.02 and room.wet < 0.05 and room.room_size < 0.3 and sfx.shelter == 1.0, "the fallen offices have a short, quiet echo with outdoor reflections turned down")
 	clear(a)
 	a.free()
 
