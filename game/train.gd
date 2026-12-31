@@ -427,6 +427,23 @@ func calls() -> String:
 	comes(1 if randf() < 0.5 else -1)
 	return "Look along the tracks, and count the seconds"
 
+# A crowd on the far side, who listen to the rails for a while before the crowd comes across.
+func crowd(many: int) -> void:
+	var all: Rect2i = Floors.beyond(number, arena.area.grow(-1))
+	var free: Array = arena.map.keys().filter(func(c: Vector2i) -> bool: return all.has_point(c) and arena.map[c] == ".")
+	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return absf(arena.cell_center(a.x, a.y).z - position.z) < absf(arena.cell_center(b.x, b.y).z - position.z))
+	var near: Array = free.slice(0, many * 3)
+	near.shuffle()
+	for k in mini(many, near.size()):
+		arena.spawn_enemy("walker")
+		var e: Arena.Enemy = arena.get_tree().get_nodes_in_group("enemies")[-1]
+		e.vaults = Vector3.ZERO
+		e.rising = 0
+		e.ground = Arena.floor_y(number)
+		e.position = arena.cell_center(near[k].x, near[k].y) + Vector3(randf_range(-0.5, 0.5), e.ground, randf_range(-0.5, 0.5))
+		e.hark(randf_range(4.5, 7.0))
+		e.hears = to_global(Vector3(from - 200, 2, 0))
+
 func hear(v: Array) -> void:
 	if Arena.Coop.fits(v, [TYPE_INT, TYPE_INT, TYPE_FLOAT]) and v[0] == number and absi(v[1]) == 1 and v[2] >= -COMES and v[2] < gone() + LEAVES:
 		if t < INF:

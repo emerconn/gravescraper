@@ -24,7 +24,7 @@ spawn <enemy> [how many]   spawn heap 14: one, made of 14 pieces. crawler: a wal
 arm <whose>         an arm that came off, in front of you: arm brute, arm runner. arm necromancer: the necromancer's staff
 floor <number>      go straight to a floor. 7 hangs from a crane
 rig                 the next floor of this tower with an oil derrick, and with the job to blow up the rig. go valve: to the nearest valve. rig blow: the derrick blows up now
-go <place> [number] puts you in front of the nearest door, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge, post, crate, church window,
+go <place> [number] puts you in front of the nearest door, tracks, window, wall, stairs, coffin, gunsmith, target, press, soda, box, generator, valve, ramp, walkway, grave, edge, post, crate, church window,
                     cloth in a doorway or narrow passage, or in the middle of the floor. go door 2: the second nearest. go 9 14 90: a place on the map, and which way you look
 arrive              how a run begins: a helicopter fetches you from the grave. From the menu the helicopter comes when you climb out
 back [number]       a floor you've been on, just as you left that floor, in the dark. The floor below if you don't say
@@ -80,7 +80,7 @@ const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "v
 const COMMANDS := ["god", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
-const SPOTS := ["door", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
+const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
 
 var arena: Node3D
 var out := Label.new()
@@ -326,6 +326,8 @@ func do_train() -> String:
 		var n: int = arena.Floors.first_train(arena.tower_seed)
 		arena.Floors.picked[n] = arena.Floors.other_way(arena.tower_seed, n)
 		do_floor(n)
+		if arena.train:
+			arena.train.crowd(12)
 	if not arena.train:
 		return "Only the player who leads can go there"
 	return arena.train.calls()
@@ -675,6 +677,11 @@ func places(what: String) -> Array:
 					if far > most:
 						most = far
 						all = [[arena.cell_center(at.x, at.y) + up, Vector3(way.x, 0, way.y), 0.0]]
+		"tracks": # of the night train: four metres beside the tracks, with the crossing signs, the arch and the far side in view
+			for side: float in [-1, 1] if arena.train else []:
+				var line: Node3D = arena.train
+				var near := signf(arena.ROWS * arena.CELL / 2.0 - line.global_position.z)
+				all.append([line.global_position + Vector3(lerpf(line.from, line.to, 0.5 - side * 0.04), 0, 0), Vector3(side * 5.5, 0, near * 4.4).normalized(), 7.0])
 		"ball": # of a nightclub: a few steps off, on the side with the most room
 			for b: Dictionary in arena.shell.disco.balls if arena.shell and arena.shell.disco else []:
 				var steps := func(way: Vector2i) -> int: return range(1, 7).filter(func(k: int) -> bool: return range(1, k + 1).all(func(i: int) -> bool: return arena.map.get(b.cell + way * i, " ") == ".")).size()

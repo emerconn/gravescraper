@@ -7,7 +7,7 @@ paths:
 
 # The night train: tracks right through a floor, and a train that takes everybody along
 
-An elevated railway runs through the floor (issue 84, number 17), and again and again a train goes through at full speed (`arena.train`, null elsewhere). The most important thing to keep: the player sees and hears the train ten seconds before, and one step aside is the answer. `train` in the console puts the player on such a floor with a train on the way, and once more calls the next train.
+An elevated railway runs through the floor (issue 84, number 17), and again and again a train goes through at full speed (`arena.train`, null elsewhere). The most important thing to keep: the player sees and hears the train ten seconds before, and one step aside is the answer. `train` in the console puts the player on such a floor with a train on the way, and once more calls the next train. `go tracks` stands beside the tracks with everything in view, and `train` brings a crowd to the far side (`crowd`), or the player began in front of a parapet.
 
 ## Files
 
@@ -33,6 +33,7 @@ An elevated railway runs through the floor (issue 84, number 17), and again and 
 - **The player loses 60 of 100** and flies aside over the tracks' edge (`leaps` in `flight.gd`). A player in stronger hands is pushed off, and the iron coffin takes the blow.
 - **Shots and bodies meet `hull`**, a box that is as long as the part of the train on the floor. What the player sees of the train has no body.
 - **Measured** (`-- lures`, 2026-12-31): the player waits across the tracks: 0 to 3 enemies a train. The player leads the crowd across four seconds before the train: up to 16.
+- **What the train costs** (2026-12-31, 1728x1080x2, on a busy computer): 235 frames a second while the train goes through 12 walkers, 296 without a train.
 - **No floor waits for the train**, and trains go on after the fight, while the player shops.
 
 ## The look
