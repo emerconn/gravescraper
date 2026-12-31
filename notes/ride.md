@@ -54,6 +54,10 @@ To try: `saddle` in the console, then F.
 - **Whatever is stronger in `holds.gd`** ends the ride: a parasite, a KABOOM, a friend's gravity gun, the last blow. So do ice, current, a lost leg, another floor, and a friend who takes the brute over.
 - **Nobody rides a brute that a friend rides** (`ridden`), and no brute lets anybody up again within `AGAIN` seconds.
 
+## Sound
+
+- Each lost strand snaps higher. A buck can tear several strands at once, so the game spaces the tears 55 ms apart. The reaching arm sounds on the side of the raised hand. A duck leaves a skull crack. The two-part bellow warns of the edge.
+
 ## Friends
 
 - **Hardly anything is sent for the ride alone:** the brute belongs to the rider's machine, the pose goes over the line as for every enemy, and the friend's body copies the rider's body. Only the piece of parapet has a message (`ramming`).

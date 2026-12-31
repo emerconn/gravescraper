@@ -93,7 +93,9 @@ func tears(grip: float) -> void:
 	if most < left:
 		snapped = 0.0
 		pull.speed += Vector3(-1.2, 0.5, 1.0)
-		me.arena.play("collar_torn", null, 1.5 - 0.08 * (STRANDS - left), -4)
+		var tears_out: Tween = me.arena.game.create_tween()
+		for strand in range(left, most, -1):
+			tears_out.tween_callback(me.arena.play.bind("ear_strand", null, 0.72 + 0.13 * (STRANDS - strand))).set_delay(0.055 if strand < left else 0.0)
 		me.arena.spray(root().origin, (me.camera.global_position - root().origin).normalized() * 0.3 + Vector3.UP * 0.5, 0.45)
 	left = most
 

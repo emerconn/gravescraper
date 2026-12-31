@@ -49,7 +49,7 @@ func _initialize() -> void:
 			a.tower_seed = 311
 		if scenes[i] == "room_morgue":
 			a.tower_seed = 11
-		if scenes[i] in ["innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
+		if scenes[i] in ["ride_grip", "ride_duck", "innards", "pillow_hits", "miss", "duck", "plough", "spat", "ridden", "barge", "haymaker", "arm_slam", "strangle", "bare_arm", "pane", "vise", "ram_brute", "staff", "staff_drop", "mill", "mill_crowd", "braced", "hull_slope", "below", "tip_over", "strays", "heel_grave", "stray_kick", "stray_stamp", "heap_run", "heap_blind", "heap_heads", "heap_arms", "heap_throw"]:
 			strip(a) # the same clear lane as slips in test_fps.gd
 		if scenes[i] == "brute_rush":
 			a.Floors.generate(a.tower_seed, 1)[CRATE] = "c" # this floor has no crates
@@ -1416,6 +1416,52 @@ func encounter(a, which: String) -> bool:
 				assert(AudioServer.get_bus_effect(1, 1).cutoff_hz < 4000)
 				await frames(197)
 				assert(AudioServer.get_bus_effect(1, 1).cutoff_hz > 12500)
+		"ride_grip", "ride_duck", "ride_rim":
+			stand_at(a, p, Vector3(18, 0, 22))
+			p.rotation.y = 0
+			await frames(12)
+			var brute = dummy(a, p.position - Vector3.BACK * 1.7, "brute")
+			brute.rotation.y = 0
+			brute.speed = 1.35
+			await physics_frame
+			var ride = p.grabs.Ride.new(p, brute)
+			ride.next_fist = 99.0
+			ride.next_buck = 99.0
+			await frames(45)
+			if which == "ride_rim":
+				var rim: Array = p.edge.nearest()
+				brute.position = rim[0]
+				ride.tips_over(rim[1])
+				await frames(9)
+				Input.action_press("jump")
+				await frames(5)
+				Input.action_release("jump")
+				await frames(114)
+				assert("rim_bellow" in a.heard and "neck_jump" in a.heard and "rim_scream" in a.heard)
+			else:
+				ride.next_fist = 0.0
+				for i in 114:
+					await physics_frame
+					ride.veer_for = 1.0
+					ride.veer = 1.0
+					if which == "ride_duck":
+						if ride.fist > 0.78:
+							Input.action_press("dodge")
+						else:
+							Input.action_release("dodge")
+				Input.action_release("dodge")
+				assert("over_reach" in a.heard and ("own_skull" if which == "ride_duck" else "palm_close") in a.heard)
+				ride.spurs()
+				Input.action_press("forward")
+				for i in 155:
+					await physics_frame
+					ride.veer_for = 1.0
+					ride.veer = 1.0
+				Input.action_release("forward")
+				assert("ear_strand" in a.heard and "fist_run" in a.heard and "spur_crack" in a.heard, str(a.heard.keys()))
+				if p.holds.has("ride"):
+					ride.thrown()
+				await frames(94)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

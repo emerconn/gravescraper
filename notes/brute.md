@@ -26,6 +26,7 @@ The brute must look like 300 kilos: slow to start, slow to stop, slow to turn. T
 
 ## With a player on the back, or by the leg
 
+- A galloping mount plays one blow per front hand in `foot_down`. Skip the rear feet during the gallop. Keep the usual stride when the arm reaches back.
 - **`rider` and `lugs`** in `brute.gd` are asked how the brute holds hips, chest and arms (`bearing`, `uses_arm`, `on_knuckles`): `ride.gd` ([ride](ride.md)) and `brute_haul.gd` ([dragged](dragged.md)). A brute that drags the player walks on two feet, also in a rage.
 
 ## Shots and pushes

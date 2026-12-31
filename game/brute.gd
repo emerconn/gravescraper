@@ -694,7 +694,10 @@ func foot_down(n: int) -> void:
 	var far := position.distance_to(arena.player.position)
 	if rising > 0 or far > 14 or is_limb_gone(n):
 		return
-	if n % 2 == 0 or n < 2 and wild < 0.5: # on the knuckles two limbs come down almost at once
+	if rider and rider.gallops() and wild > 0.5:
+		if n > 1:
+			arena.play_for_all("fist_run", spots[n], 0.84 + 0.023 * flow.length() + side * 0.04)
+	elif n % 2 == 0 or n < 2 and wild < 0.5: # on the knuckles two limbs come down almost at once
 		arena.play("knuckle" if n > 1 else "tread" if boss else "stomp", spots[n], 0.94 if boss else 1.0, minf(hard - 1, 0) * 8)
 	arena.player.rattle(0.72 * hard * clampf(1.15 - far / 12, 0, 1) * (1.0 if not rider else 0.45))
 	puff(spots[n], hard)
