@@ -20,6 +20,10 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	hoist_horn = 19.0, hoist_plate = 15.0, hoist_start = 16.0, hoist_motor = 17.0, hoist_load = 17.0,
+	rack_rung = 13.0, brake_slip = 17.0, storey_air = 25.0, storey_hit = 25.0, hoist_window = 16.0,
+	deck_cry = 25.0, deck_body = 13.0, iron_pass = 19.0, coat_hook = 18.0, buffer_spring = 14.0,
+	cable_part = 16.0, cage_scrape = 15.0, cage_street = 24.0,
 	sails_open = 18.0, sail_beat = 19.0, beat_dust = 8.0, sail_air = 9.0, sails_shut = 14.0,
 	sail_joint = 8.0, sail_away = 16.0,
 	gun_hoarse = 20.0, gun_glutton = 28.0, gun_ravenous = 34.0, snout_snap = 9.0, pocket_meat = 9.0,
@@ -289,6 +293,10 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	hoist_horn = 2.0, hoist_plate = 3.0, hoist_start = 3.0, hoist_motor = -3.0, hoist_load = -1.0,
+	rack_rung = -4.0, brake_slip = 2.0, storey_air = 3.0, storey_hit = 7.0, hoist_window = 2.0,
+	deck_cry = 4.0, deck_body = 2.0, iron_pass = 4.0, coat_hook = 3.0, hoist_stop = 4.0,
+	buffer_spring = 1.0, cable_part = 3.0, cage_scrape = 2.0, cage_street = 1.0,
 	sail_lift = 1.0, sail_ribs = 3.0, sail_gasp = 0.0, sails_open = 2.0, sail_beat = 3.0,
 	beat_dust = -4.0, sail_air = -9.0, torn_flap = -3.0, sail_hole = 2.0, sails_shut = 2.0,
 	sail_joint = 3.0, sail_away = 1.0,
@@ -699,6 +707,10 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	hoist_horn = 2, hoist_plate = 2, hoist_start = 1, hoist_motor = 1, hoist_load = 1,
+	rack_rung = 3, brake_slip = 2, storey_air = 2, storey_hit = 2, hoist_window = 3,
+	deck_cry = 2, deck_body = 3, iron_pass = 1, coat_hook = 1, hoist_stop = 1,
+	buffer_spring = 1, cable_part = 1, cage_scrape = 1, cage_street = 1,
 	sail_lift = 2, sail_ribs = 2, sail_gasp = 2, sails_open = 2, sail_beat = 3,
 	beat_dust = 2, sail_air = 1, torn_flap = 2, sail_hole = 3, sails_shut = 2,
 	sail_joint = 2, sail_away = 2,
@@ -1469,6 +1481,7 @@ static func recipes() -> Dictionary:
 	Foley.hose_sounds(r)
 	Foley.glutton_sounds(r)
 	Foley.sail_sounds(r)
+	Foley.hoist_sounds(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)

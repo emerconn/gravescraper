@@ -132,7 +132,7 @@ func wakes() -> void:
 	if mood == "hangs":
 		mood = "comes"
 		t = 0.0
-		arena.play("winch_horn", at(middle), 0.9, 2)
+		arena.play("hoist_horn", at(middle), 1.11, -2)
 
 # Whether everybody is on the way up. No enemy but the lift's own comes meanwhile, and no floor is cleared.
 func rides() -> bool:
@@ -215,7 +215,7 @@ func lays(on: Node3D) -> void:
 		way.add_child(fence)
 	plate.scale.z = long / Look.PLATE
 	plate.rotation.x = 0
-	arena.play("slab_slam", at(MOUTH), 1.3)
+	arena.play("hoist_plate", at(MOUTH))
 	arena.player.rattle(0.9)
 	dust(at(MOUTH), 24, 3.0)
 
@@ -310,8 +310,8 @@ func goes() -> void:
 	if way:
 		way.queue_free()
 	begins(plan, calm)
-	arena.play("winch_horn", null, 0.8, 4)
-	arena.play("drum_slips", at(middle), 0.8, 5)
+	arena.play("hoist_horn")
+	arena.play("hoist_start", at(middle))
 	me.rattle(2.0)
 	me.body.speed.y -= 2.5
 	me.neck.speed += Vector3(1.4, 0, 0.6)
@@ -420,7 +420,7 @@ func stacks(delta: float) -> void:
 		wall.add_child(one.node)
 		one.merge({k = k, falls = LANDS, jumped = 0, dropped = 0})
 		storeys.append(one)
-		arena.play("office_drop", at(middle) + Vector3.UP * 14, 0.9)
+		arena.play("storey_air", at(middle) + Vector3.UP * 14)
 	for s in storeys:
 		if s.falls <= 0:
 			continue
@@ -432,6 +432,7 @@ func stacks(delta: float) -> void:
 		var before: float = there.root.position.y
 		var from: float = ground() + HIGH - high
 		if not there.root.visible:
+			arena.play("storey_air", at(middle) + Vector3.UP * 14)
 			there.root.show()
 			there.root.position.y = from + 45
 			before = from + 46
@@ -442,7 +443,7 @@ func stacks(delta: float) -> void:
 		there.root.hide()
 
 func slams(where: Vector3) -> void:
-	arena.play("slab_slam", where, 0.8, 6)
+	arena.play("storey_hit", where, randf_range(0.9, 1.07))
 	arena.player.rattle(1.7)
 	arena.player.neck.speed += Vector3(-1.2, randf_range(-0.4, 0.4), 0)
 	for k in 9:
@@ -491,7 +492,8 @@ func jumps(s: Dictionary, kind: String) -> void:
 	e.position = here + out * 0.35 + Vector3.DOWN * 0.7
 	e.limp()
 	e.shove(out * randf_range(4.6, 6.4) + across * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(1.6, 2.6))
-	arena.play_for_all("boots_through", here)
+	arena.play_for_all("hoist_window", here)
+	arena.sounds.deck_hit(e)
 	var glass = arena.burst(here, Color("bfe4ea"), 40, 0.05)
 	glass.direction = out
 	glass.spread = 50
@@ -502,14 +504,16 @@ func drops(kind: String) -> void:
 	e.position = at(middle) + turn * Vector3(randf_range(-3.4, 3.4), 13, randf_range(-1.5, 2.6))
 	e.limp()
 	e.shove(Vector3.DOWN * 9)
-	arena.play_for_all("falling_dead", e.position)
+	arena.play_for_all("deck_cry", e.position)
+	arena.sounds.deck_hit(e)
 
 # --- What the motor says ---
 
 func strains(delta: float) -> void:
 	var me = arena.player
 	var much := clampf((load - 1) / (FULL - 1), 0, 1)
-	arena.sounds.engine(gear, "gears", 0.45 + 0.55 * pace / FASTEST, 2.0)
+	arena.sounds.engine(gear, "hoist_motor", 0.61 + 0.52 * pace / FASTEST - 0.11 * much, 2.0 + much * 2)
+	arena.sounds.engine(gear, "hoist_load", 1.15 - 0.37 * much, -28.0 + 30.0 * sqrt(much))
 	me.rattle(0.06 + 0.16 * much)
 	var smokes := gear.to_global(Vector3(0, 1.5, 0))
 	if randf() < delta * (1.5 + 14 * much):
@@ -527,17 +531,17 @@ func strains(delta: float) -> void:
 		sparks.fastest = 6
 		sparks.shine = 4
 	if int(high / Look.SECTION) != int((high - pace * delta) / Look.SECTION):
-		arena.play("link_tight", at(middle) + across * 5 * (1 if randf() < 0.5 else -1), randf_range(0.9, 1.3), -8)
+		arena.play("rack_rung", at(middle) + across * 5 * (1 if randf() < 0.5 else -1), randf_range(0.93, 1.08))
 	if load > FULL * 0.7 and randf() < delta * 0.6:
-		arena.play("groan_steel", at(middle) + Vector3.UP * 4, randf_range(0.8, 1.0), 3)
+		arena.play("brake_slip", at(middle) + Vector3.UP * 4, randf_range(0.87, 1.05))
 	if weight.visible and absf(weight.position.y - ground() - 2) < pace * delta * 2.2: # the counterweight goes past
-		arena.play("yard_pass", weight.position, 0.7, 6)
+		arena.play("iron_pass", weight.position)
 		me.rattle(1.2)
 
 # A player who has fallen off comes to on the deck again: under the lift hangs a chain with a hook. `wakes` in edge.gd takes the price.
 func catches() -> Vector3:
 	arena.hud.announce("CAUGHT\nThe hook under the lift had the coat", true)
-	arena.play("chain_pays", at(middle), 0.8, 4)
+	arena.play("coat_hook", at(middle))
 	return at(middle + turn * Vector3(randf_range(-2, 2), 0.05, 1.5))
 
 # --- The top ---
@@ -589,13 +593,12 @@ func arrives() -> void:
 	changes = false
 	arena.wave = number - 1
 	arena.start_wave()
-	var motor: Node = gear.get_node_or_null("motor_gears")
-	if motor:
-		arena.hush(motor)
+	arena.hush(gear.get_node_or_null("motor_hoist_motor"))
+	arena.hush(gear.get_node_or_null("motor_hoist_load"))
 	door.collision_layer = 0
 	lays(deck)
-	arena.play("collision", null, 0.8, 5)
-	arena.play("brake_seats", at(middle), 0.8, 5)
+	arena.play("hoist_stop")
+	arena.play("buffer_spring", at(middle))
 	me.rattle(3.0)
 	me.body.speed.y += 3.0
 	me.neck.speed += Vector3(-2.4, 0.5, 0.8)
@@ -619,8 +622,13 @@ func leaves(delta: float) -> void:
 		if off and t > 1.5 or t > 14:
 			lever = 0.01
 			bars(there.root) # behind the player, where the plate was
-			arena.play("yield_iron", at(middle), 0.9, 4)
-			arena.play("shackle_burst", at(middle) + Vector3.UP * 4, 0.9, 5)
+			arena.play("cage_scrape", at(middle))
+			arena.play("cable_part", at(middle) + Vector3.UP * 4)
+			var below := at(middle) + Vector3.DOWN * 16
+			var floor_now = arena.level
+			me.soon(5.8, func() -> void:
+				if is_instance_valid(floor_now) and me.arena.level == floor_now and not me.arena.over:
+					me.arena.play("cage_street", below))
 		return
 	lever += delta
 	var falls := maxf(lever - 0.7, 0)

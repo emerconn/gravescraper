@@ -2807,6 +2807,31 @@ func encounter(a, which: String) -> bool:
 			assert(not is_instance_valid(gliding))
 			for cue in ["sails_open", "sail_beat", "torn_flap", "sail_hole", "sails_shut", "sail_joint"]:
 				assert(cue in a.heard, cue + str(a.heard.keys()))
+		"hoist":
+			a.hud.console.run("lift")
+			for i in 1800:
+				if a.lift and a.lift.mood == "waits" and not a.lift.asked:
+					break
+				await physics_frame
+			var cage = a.lift
+			p.position = cage.at(cage.middle) + Vector3.UP * 0.08
+			await frames(9)
+			cage.pulls()
+			await frames(49)
+			var motor = cage.gear.get_node_or_null("motor_hoist_motor")
+			var strain = cage.gear.get_node_or_null("motor_hoist_load")
+			assert(is_instance_valid(motor) and is_instance_valid(strain))
+			for i in 5100:
+				if cage.mood != "rides":
+					break
+				if i % 216 == 215:
+					a.slay_all()
+				await physics_frame
+			await frames(34)
+			assert(cage.mood == "top" and not is_instance_valid(motor) and not is_instance_valid(strain))
+			assert("storey_hit" in a.heard and "iron_pass" in a.heard)
+			p.position = cage.at(cage.MOUTH - cage.out * 1.2) + Vector3.UP * 0.05
+			await frames(522)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

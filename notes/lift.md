@@ -54,4 +54,4 @@ Until 2026-12-31 the lift came after every boss and skipped four floors. The use
 
 ## Sound
 
-- All cues are borrowed: `gears` for the motor, `slab_slam` for storeys and plate, `boots_through` for the glass, `groan_steel` and `link_tight` for the strain, `yard_pass` for the counterweight, `collision` for the top, `shackle_burst` for the fall of the lift.
+- `hoist` records the ride on 14. The motor follows speed and a second rough layer follows load. Both end at the buffer. The body on the planks waits for the chest to reach the deck. The crash below follows the cable break by 5.8 seconds.

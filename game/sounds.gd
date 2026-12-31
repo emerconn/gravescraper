@@ -910,3 +910,17 @@ func on_stone(e: Node3D, joint: int, last: bool) -> void:
 	var limb: Vector3 = e.pieces[joint].part.global_position
 	if limb.distance_squared_to(arena.player.position) < 81 and absf(limb.y - e.ground) < e.size * 0.95:
 		play(cue, limb, randf_range(0.79, 1.18), randf_range(-3, 1))
+
+# Wait for the body, even if the cage slows or the enemy misses the deck.
+func deck_hit(e: Node3D) -> void:
+	var tree := arena.get_tree()
+	var lift = arena.lift
+	for frame in 100:
+		await tree.physics_frame
+		if not is_instance_valid(lift) or not lift.rides() or not is_instance_valid(e) or e.parts.is_empty() or not is_instance_valid(e.parts[0]):
+			return
+		var at: Vector3 = e.parts[0].global_position
+		if at.y < lift.ground() + 0.54:
+			if lift.on_deck(at):
+				play_for_all("deck_body", at, randf_range(0.87, 1.11))
+			return
