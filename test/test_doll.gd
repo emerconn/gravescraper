@@ -5,7 +5,7 @@ extends "res://test/test_fps.gd"
 const Doll := preload("res://game/doll.gd")
 
 func _initialize() -> void:
-	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["falling", "carrying", "faces", "tearing", "shaking", "crowd", "letting", "bosses", "others"]:
+	for part: String in OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else ["falling", "carrying", "faces", "one_shot", "tearing", "shaking", "crowd", "letting", "bosses", "others"]:
 		var a: Node3D = await new_game(true)
 		a.timer = INF
 		a.wave = 1
@@ -109,7 +109,7 @@ func faces(a, p) -> void:
 	check(doll.look.code >> 6 > 0, "and bleeds when the enemy bleeds")
 	two.hurt(100000)
 	await frames(5)
-	check(p.holds.has("doll") and doll.look.face == Doll.Look.NOBODY and doll.left == 3, "an enemy that dies of shots costs no straw")
+	check(p.holds.has("doll") and doll.victim == one and doll.left == 3, "an enemy that dies of shots costs no straw, and the doll takes the next face")
 	for k in 3:
 		var e = walker(a, Vector3(18, 0, 10))
 		doll.meets(e)
@@ -121,6 +121,21 @@ func faces(a, p) -> void:
 		e.hurt(100000)
 		await frames(5)
 	check(not p.holds.has("doll") and lying().is_empty(), "after three faces the straw is worn out")
+
+# A gun that kills with one shot (the user): the face of the nearest living enemy, and of the next when that enemy dies as well.
+func one_shot(a, p) -> void:
+	var doll = await given(a, p)
+	var row := range(4).map(func(k: int) -> Node3D: return walker(a, Vector3(18, 0, 14 - 2 * k), "runner" if k % 2 else "walker"))
+	await frames(3)
+	p.shots.deal({collider = row[0], head = false, piece = 0, on_piece = Vector3(0, 0, -0.15), position = row[0].middle()}, p.weapon().stats, Vector3.FORWARD, 99999)
+	check(row[0].health <= 0 and doll.alive() and doll.victim == row[1] and doll.look.face == Doll.Look.face_of(row[1]), "a shot that kills gives the doll the face of the nearest living enemy")
+	row[1].hurt(99999)
+	await frames(3)
+	check(doll.alive() and doll.victim == row[2] and doll.left == 3, "and when that enemy dies too, the face of the next, for no straw")
+	doll.done = true
+	row[2].hurt(99999)
+	await frames(3)
+	check(not doll.alive() and doll.left == 2, "a face that the player has used is not handed on")
 
 func tearing(a, p) -> void:
 	for kind: String in ["walker", "brute", "floater", "gargoyle", "necromancer"]:

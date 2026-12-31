@@ -37,6 +37,7 @@ var victim: Variant # the enemy whose face the doll wears,
 var worn := false # and whether there is such an enemy
 var done := false # the player has done something to that enemy
 var had := 0 # the enemy's health one step ago
+var last := Vector3.ZERO # and where the enemy was
 var used := 0 # limbs that a boss has cost the doll, a bit for each
 var from: Transform3D
 var t := 0.0
@@ -160,9 +161,17 @@ static func mighty(e: Node3D) -> bool:
 
 # The player has shot that enemy. A doll that has been used on an enemy stays with that enemy until the enemy is dead.
 func meets(e: Variant) -> void:
-	if over or shaking or torn >= 0 or letting >= 0 or alive() and (done or victim == e) or not fits(e):
+	if over or shaking or torn >= 0 or letting >= 0 or alive() and (done or victim == e):
 		return
+	if not alive() and e is Arena.Enemy and e.health <= 0: # a gun that kills with one shot left the doll without a face (the user)
+		last = e.position
+		e = next_to(last)
+	if fits(e):
+		takes_face(e)
+
+func takes_face(e: Arena.Enemy) -> void:
 	victim = e
+	last = e.position
 	worn = true
 	had = e.health
 	used = 0
@@ -171,6 +180,18 @@ func meets(e: Variant) -> void:
 	arena.play("straw_skin")
 	arena.tracer(look.heart(), e.middle(), Color("8a1418"), 0.012, 0.25)
 	straws(8)
+
+# The living enemy nearest to there, or null. A boss only when nobody else is left.
+func next_to(at: Vector3) -> Variant:
+	var best: Variant = null
+	var least := INF
+	for e: Node in arena.get_tree().get_nodes_in_group("enemies"):
+		if fits(e) and e.rising <= 0:
+			var far: float = e.position.distance_to(at) + 999.0 * float(mighty(e))
+			if far < least:
+				least = far
+				best = e
+	return best
 
 static func fits(e: Variant) -> bool:
 	return e is Arena.Enemy and e.health > 0 and e.pieces.size() > 6 and not (e.feud and e.feud.friend) and not e.clutch and not e.goes_down
@@ -183,6 +204,7 @@ func watches(delta: float) -> void:
 			dies()
 		return
 	var e: Arena.Enemy = victim
+	last = e.position
 	var gone := used
 	for k in 4:
 		gone |= int(e.pieces[LIMBS[k]].has("gone") and not mighty(e)) << k
@@ -196,12 +218,17 @@ func watches(delta: float) -> void:
 		arena.stains.drip(look.heart(), 0.2)
 	had = e.health
 
-# The enemy is dead, or gone. If the player had a hand in that, the straw is thinner now.
+# The enemy is dead, or gone. If the player had a hand in that, the straw is thinner now. If not, the doll takes the face of the next enemy: an exploding bullet kills the first and the
+# neighbour too.
 func dies() -> void:
 	worn = false
 	victim = null
 	shaking = false
 	used = 0
+	var other: Variant = null if done else next_to(last)
+	if other:
+		takes_face(other)
+		return
 	left -= int(done)
 	done = false
 	straws(20)
