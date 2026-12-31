@@ -44,6 +44,8 @@ The user has a 120 Hz screen and wants 120 always: 8.3 ms a frame, and every oth
 - **What keeps the lamps busy?** Compare `global_transform` of everything that throws a shadow, and of every lamp, over 60 frames. In a cleared floor that was the player's breath, a swinging lantern, creeping lamps of a fire, and bodies that sank (#58).
 - **Nothing has to reach the screen:** `measure` draws by hand and never shows the picture. When a notification lies over the window, macOS holds every window at 120 frames a second, also in full screen.
 - **"busy" is under 100%.** Over 100% the numbers say more about other programs.
+- **What you measure really happened.** Count in the scene, and print the count. A `dummy` has 100,000 health, so `hurt(9999)` killed nobody, and two equal numbers compared nothing with nothing (2026-12-30).
+- **On a busy computer compare processor time, not the clock:** in Docker the first number in `/proc/self/schedstat` is what the main thread has worked, in nanoseconds. Read the number with `FileAccess.open` and `get_buffer(64)`: `get_file_as_string` takes every file in `/proc` for empty.
 
 ## Read the output
 
