@@ -94,7 +94,14 @@ func lets_slide() -> void:
 	me.last.missed.clear()
 	me.last.prepare()
 	me.last.places(Tunnel.SLIDES)
+	shows_below(false)
 	arena.play("tunnel_slime")
+
+# The floor below is put there while the player slides, right across the tube. The player saw a black ceiling in the tube, fell through, and saw a whole floor for a moment (the user, 2026-12-31).
+func shows_below(shown: bool) -> void:
+	var site: Variant = me.last.site
+	if is_instance_valid(site) and site.root != arena.level:
+		site.root.visible = shown
 
 # --- holds.gd ---
 
@@ -337,6 +344,8 @@ func ends(mine: bool) -> void:
 	me.collision_mask = me.MEETS
 	me.edge.chosen = false
 	me.fall.lids = 1.0
+	if how == "slides":
+		shows_below(true)
 	Arena.rid(throat)
 	if not mine and is_instance_valid(level) and arena.level == level and not arena.over and me.position.y < level.position.y:
 		spat(place_to_land() if how == "swallowed" else from, "")

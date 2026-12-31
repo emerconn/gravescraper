@@ -208,11 +208,18 @@ func throat() -> void:
 	p.health = 80
 	p.position = hole + Vector3.UP * (a.level.position.y + 0.3)
 	p.velocity = Vector3.ZERO
+	var seen := 0
+	var there := 0
 	for k in 240:
 		await frames(1)
 		if a.wave == n - 1:
 			break
+		var below: Variant = p.last.site
+		if p.holds.has("gullet") and is_instance_valid(below) and below.root.is_inside_tree():
+			there += 1
+			seen += int(below.root.is_visible_in_tree())
 	check(a.wave == n - 1, "a step into the hole, and the player slides down to the floor below")
+	check(there > 5 and seen == 0 and a.level.is_visible_in_tree(), "on the way down nothing of that floor shows in the tube, and then all of the floor (%d of %d steps)" % [seen, there])
 	await frames(60)
 	check(p.is_on_floor() and p.health in range(60, 81) and not p.holds.has("gullet") and p.collision_mask == p.MEETS and p.last.fallen == 0, "awake, armed and nearly unhurt (%d of 80 health)" % p.health)
 	a.lower_next()

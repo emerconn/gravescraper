@@ -278,10 +278,14 @@ class Site extends Node:
 				arena.city.raise_to(root.position.y, Arena.ground_plan(tower, number))
 				if Floors.is_inside(tower, number): # and what's between this floor's ceiling and the floor above, or the floor above hangs in the air
 					var gap := Arena.FLOOR_H - Arena.SLAB_H - Arena.WALL_H - Shell.THICK
+					var under: Dictionary = Floors.generate(tower, number).duplicate()
+					for r: Rect2i in how.get("lid", []) + [Arena.stairs_of(number).cells]: # not under the holes of the floor above, or the player falls through a black floor that isn't there (the user, 2026-12-31)
+						for c: Vector2i in Arena.cells_of(r):
+							under.erase(c)
 					var neck := Node3D.new()
 					neck.name = "neck"
-					Arena.batch(neck, Arena.ground_plan(tower, number).map(func(r: Rect2) -> Array:
-						return [Transform3D(Basis(), Vector3(r.get_center().x, Arena.FLOOR_H - Arena.SLAB_H - gap / 2, r.get_center().y)), Vector3(r.size.x, gap, r.size.y), Arena.matte(Color(Floors.theme(tower, number).stone).darkened(0.6))]))
+					Arena.batch(neck, Arena.pieces(under, ".#cPSHD/T", 99).map(func(r: Rect2i) -> Array:
+						return [Transform3D(Basis(), Vector3(r.get_center().x + 0.5 * (r.size.x % 2), 0, r.get_center().y + 0.5 * (r.size.y % 2)) * Arena.CELL + Vector3.UP * (Arena.FLOOR_H - Arena.SLAB_H - gap / 2)), Vector3(r.size.x * Arena.CELL, gap, r.size.y * Arena.CELL), Arena.matte(Color(Floors.theme(tower, number).stone).darkened(0.6))]))
 					loose.append(neck)
 		while loose:
 			root.add_child(loose.pop_front())
