@@ -31,6 +31,15 @@ void blit() { // red: how much. green: which one, for the shape. blue: how the d
 	COLOR0 = vec4(much, much > 0.015 ? 1.0 : 0.0, 0.0, 1.0);
 }
 """
+const SPLASH := """
+shader_type texture_blit;
+render_mode blend_add;
+float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void blit() { // water: the third channel. red: how much
+	vec2 q = UV * 2.0 - 1.0;
+	COLOR0 = vec4(0.0, 0.0, MODULATE.r * smoothstep(1.0, 0.1, length(q) * (0.75 + 0.5 * rnd(floor(FRAGCOORD.xy) + MODULATE.g * 97.0))), 1.0);
+}
+"""
 const RUN := """
 shader_type texture_blit;
 render_mode blend_disabled;
@@ -41,7 +50,7 @@ uniform float keeps = 1.0; // 0 wipes the picture
 void blit() {
 	ivec2 c = ivec2(FRAGCOORD.xy);
 	vec4 me = texelFetch(was, c, 0);
-	float much = me.r, wet = me.g, comes = 0.0, goes = 0.0;
+	float much = me.r, wet = me.g, comes = 0.0, goes = 0.0, water = me.b, beside = 0.0;
 	for (int k = 0; k < 4; k++) {
 		ivec2 d = ivec2(k == 0 ? 1 : (k == 1 ? -1 : 0), k == 2 ? 1 : (k == 3 ? -1 : 0));
 		vec4 n = texelFetch(was, clamp(c + d, ivec2(0), ivec2(1023)), 0);
@@ -50,15 +59,19 @@ void blit() {
 		float in_ = n.g * min(max(n.r - 0.55, 0.0), max(n.r - me.r - slope, 0.0));
 		comes += in_;
 		wet = max(wet, in_ > 0.01 ? n.g : 0.0);
+		beside += n.b;
 	}
 	much = clamp(much + 0.2 * (comes - goes), 0.0, 1.0);
 	wet = max(wet - dries * (1.0 + 2.0 * (1.0 - much)), 0.0);
-	COLOR0 = vec4(vec2(much, wet) * keeps, 0.0, 1.0);
+	water = max(water + (beside * 0.25 - water) * 0.35 * step(0.2, max(water, beside * 0.25)) - dries * 3.2, 0.0); // spreads, and is dry in half a minute
+	much = max(much - water * 0.16, 0.0); // and washes the blood away
+	COLOR0 = vec4(vec2(much, wet) * keeps, water * keeps, 1.0);
 }
 """
 
 static var drop: ShaderMaterial
 static var run: ShaderMaterial
+static var splash: ShaderMaterial
 static var blank: ImageTexture
 static var spare: DrawableTexture2D # is painted along with every picture and never looked at. The engine leaves the second picture of the last `blit_rect_multi` (laid.gd) attached, and then cuts off every stroke at the size of that picture: whatever was painted right after a wall of 256 dots was laid out was gone
 
@@ -92,6 +105,7 @@ func moves_in() -> void:
 	if not drop:
 		drop = Arena.shaded(DROP)
 		run = Arena.shaded(RUN)
+		splash = Arena.shaded(SPLASH)
 		blank = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RGBA8))
 		spare = DrawableTexture2D.new()
 		spare.setup(WIDE, WIDE, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color.BLACK)
@@ -103,6 +117,7 @@ func moves_in() -> void:
 	part = Rect2i(Vector2i((Vector2(area.position) * Arena.CELL + Vector2.ONE * SHIFT) * DOTS), Vector2i(Vector2(area.size) * Arena.CELL * DOTS)).grow(4).intersection(Rect2i(0, 0, WIDE, WIDE))
 	well = Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()
 	paint(Vector3.ZERO, 0.1, 1.0, 0.0, 0.0) # both shaders are read while the game loads, and not in the first fight
+	waters(Vector3.ZERO, 0.1, 0.0)
 	flows(0.0)
 	ground.set_shader_parameter("blood", pictures[0])
 	ground.set_shader_parameter("bled", 1.0)
@@ -216,6 +231,16 @@ func paint(at: Vector3, size: float, thin: float, turned: float, much: float) ->
 	var where := Rect2i(Vector2i((middle - Vector2.ONE * wide / 2.0).round()), Vector2i.ONE * wide)
 	if part.encloses(where) or not part.has_area():
 		pictures[0].blit_rect_multi(where, [blank], [spare], Color(much, randf(), fposmod(turned, 1.0), clampf(thin, 0.05, 1.0)), 0, drop)
+
+# Water from a hose lands there (hose.gd).
+func waters(at: Vector3, size: float, much := 0.5) -> void:
+	if pictures.is_empty() or much > 0 and not is_floor(at, Vector3.UP):
+		return
+	var wide := maxi(ceili(size * 1.4 * DOTS), 4)
+	var where := Rect2i(Vector2i(((Vector2(at.x, at.z) + Vector2.ONE * SHIFT) * DOTS - Vector2.ONE * wide / 2.0).round()), Vector2i.ONE * wide)
+	if part.encloses(where):
+		pictures[0].blit_rect_multi(where, [blank], [spare], Color(much, randf(), 0, 1), 0, splash)
+		quiet = 0.0
 
 # The blood runs on a little and dries a little.
 func flows(delta: float) -> void:

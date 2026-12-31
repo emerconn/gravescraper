@@ -22,7 +22,7 @@ uniform float roughness = 1.0;
 uniform sampler2D laid : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white; // colour, and how rough
 uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black; // which way the block slopes, how high the block is, and how much metal, or of the block's own colour
 uniform sampler2D about : filter_linear, repeat_enable, hint_default_transparent; // what stands near, a dot for each cell: walls, graves, puddles
-uniform sampler2D blood : filter_linear, repeat_enable, hint_default_black; // this floor from above: how much blood lies there, and how fresh the blood is (pools.gd)
+uniform sampler2D blood : filter_linear, repeat_enable, hint_default_black; // this floor from above: how much blood lies there, how fresh the blood is, and how much water (pools.gd)
 uniform float bled = 0.0; // 1: the floor the player is on
 uniform float wide = 0.0; // blocks the pictures cover. 0: there are none
 uniform float blocks = 32.0; // to a metre
@@ -226,6 +226,11 @@ void fragment() {
 				metal *= 1.0 - dirt;
 				float wet_ = max(wet, soaked);
 				float pool = wet_ * clamp((near.b - 0.12 - high * 0.42) * 24.0, 0.0, 1.0); // water stands in what lies low
+				if (bled > 0.5) { // and where a fire hose has been
+					float water = texture(blood, (at + 32.0) / 128.0).b;
+					wet_ = max(wet_, clamp(water * 5.0, 0.0, 1.0));
+					pool = max(pool, clamp((water - 0.1 - high * 0.3) * 14.0, 0.0, 1.0));
+				}
 				paint *= 1.0 - wet_ * 0.15 - pool * 0.3;
 				rough = mix(rough * (1.0 - wet_ * 0.45), 0.08, pool);
 				metal *= 1.0 - pool;

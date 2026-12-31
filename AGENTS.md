@@ -104,6 +104,7 @@ First-person shooter in Godot 4.8 (GDScript), a native app for Mac first, Window
 - **ride**: `ride` `saddle`
 - **sled**: a ride on the dead. `sled`
 - **loose**: throwing. `loose` `lug`
+- **hose**: `hose` `nozzle`
 - **shock**: `shock`
 - **kinds**: bloated, gargoyles, spitters. `floater` `downpour` `gargoyle` `orb`
 - **parasite**: `leech` `stab` `maw`

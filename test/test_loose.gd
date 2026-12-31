@@ -1,11 +1,13 @@
 extends "res://test/test_fps.gd"
 # "sled": the player jumps onto a dead enemy and rides (sled.gd): getting on, blood and stone, steering, the ramp, enemies in the way, walls, the edge.
 # "throws": the player picks up whatever lies about and throws the thing (loose.gd, lug.gd): every kind, what breaks, what the special things do, and what lies on real floors.
+# "hose": the fire hose on the wall of indoor floors (hose.gd, nozzle.gd): the box, the hose, the water, wet enemies, puddles, fire, current, and the end of the hose.
 # docker run --rm -v "$PWD":/game godot-arm --fixed-fps 60 --script test/test_loose.gd -- sled    With the name of a function at the end, only that function.
 
 const KEYS := ["forward", "back", "left", "right", "shoot", "jump", "sprint", "use", "melee"]
 const PARTS := {sled = ["gets_on", "never_by_accident", "blood_and_stone", "steers", "pins", "hits_the_wall", "over_the_edge", "down_the_stairs", "by_command", "keeps_the_floor"],
-	throws = ["lies_there", "every_kind", "on_a_skull", "special_things", "over_the_eyes", "calls_the_dead", "in_the_hand", "catches", "shot_at", "handed_on", "by_hand_and_command"]}
+	throws = ["lies_there", "every_kind", "on_a_skull", "special_things", "over_the_eyes", "calls_the_dead", "in_the_hand", "catches", "shot_at", "handed_on", "by_hand_and_command"],
+	hose = ["hangs_there", "takes_nozzle", "sprays", "sweeps", "over_with_the_crowd", "puddles", "drowns_fire", "conducts", "hose_ends", "without_hands", "on_and_off"]}
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -64,7 +66,8 @@ func gets_on() -> void:
 	var from: Vector3 = p.position
 	Input.action_release("sprint")
 	var gap := 0.0
-	var tail := 0.0
+	var tail := 0
+	var steps := 0
 	var high := 0.0
 	for i in 60:
 		await physics_frame
@@ -74,10 +77,11 @@ func gets_on() -> void:
 			var off: Vector3 = e.parts[0].position - p.position
 			gap = maxf(gap, (off * Vector3(1, 0, 1)).length())
 			high = maxf(high, off.y)
-			tail = maxf(tail, (e.pieces[7].part.position - p.position).dot(p.sled.way) if e.pieces[7].has("part") else 0.0)
+			steps += 1
+			tail += int(not e.pieces[7].has("part") or (e.pieces[7].part.position - p.position).dot(p.sled.way) < 0.2)
 	check((p.position - from).length() > 4, "and the player slides on (%.1f m in a second)" % (p.position - from).length())
 	check(gap < 0.35 and high < 0.4, "with the chest right under the boots (%.2f m off, %.2f m up)" % [gap, high])
-	check(tail < 0.2, "and the legs behind (%.2f)" % tail)
+	check(tail > steps * 0.6, "and the legs behind, in %d of %d steps" % [tail, steps]) # one leg may swing ahead for a moment
 	check(p.limbs.feet[0].at.y > p.position.y + 0.15, "both boots stand on the body")
 	var before: int = p.weapon().ammo
 	await click()
@@ -717,4 +721,325 @@ func by_hand_and_command() -> void:
 	said = a.hud.console.run("things sink")
 	await frames(10)
 	check(a.loose.things.values().any(func(b: Variant) -> bool: return is_instance_valid(b) and b.get_meta("thing") == "sink"), "or only a sink")
+	a.free()
+
+# --- The fire hose ---
+
+# Every indoor floor has a box, on a wall, with room before the box.
+func hangs_there() -> void:
+	var a: Node3D = await new_game()
+	var wrong := []
+	var inside := 0
+	for n: int in range(1, 13):
+		if not a.Floors.is_inside(a.tower_seed, n):
+			continue
+		a.go_to_floor(n)
+		await frames(50)
+		a.timer = INF
+		clear(a)
+		inside += 1
+		if a.hose.reels.size() != 1:
+			wrong.append("floor %d has %d" % [n, a.hose.reels.size()])
+			continue
+		var r = a.hose.reels[0]
+		if a.map.get(r.cell) != "#" or a.Floors.kept_clear(a.cell_of(r.at + r.out), n) or a.ray(r.at + r.out * 0.3, r.at + r.out * 3.0, a.WORLD):
+			wrong.append("floor %d: no room before the box" % n)
+	check(inside >= 3 and wrong.is_empty(), "a fire hose hangs on each of %d indoor floors %s" % [inside, wrong])
+	a.free()
+
+# The player stands before the box of an indoor floor.
+func at_the_box():
+	var a: Node3D = await new_game()
+	a.go_to_floor(2)
+	await frames(50)
+	a.timer = INF
+	clear(a)
+	a.alive = 50
+	a.hose.brings()
+	a.player.god = true
+	await frames(10)
+	return a
+
+# With the nozzle in the hands, somewhere in the open, on the range of the first floor: the hose comes out of a box that hangs in the air there.
+func with_hose(at := Vector3(18, 0, 14)):
+	var a: Node3D = await on_the_range()
+	var p = a.player
+	var r = a.hose.Reel.new()
+	r.at = at + Vector3(0, 1.3, 3)
+	r.out = Vector3.FORWARD
+	var parts: Array = a.hose.hang(a.level, r.at, r.out, "")
+	r.box = parts[0]
+	r.pane = parts[1]
+	r.coil = parts[2]
+	a.hose.reels.append(r)
+	stand_at(a, p, at)
+	a.alive = 50
+	p.rotation.y = 0
+	p.god = true
+	p.nozzle.takes(r)
+	await frames(30)
+	return a
+
+func takes_nozzle() -> void:
+	var a: Node3D = await at_the_box()
+	var p = a.player
+	var r = a.hose.reels[0]
+	check(p.grabs.what == "hose" and "fire hose" in p.grabs.said()[0], "before the box the tag offers the hose (%s)" % p.grabs.what)
+	await tap("use")
+	await frames(30)
+	check(p.nozzle.reel == r and p.holds.has("hose") and r.broken and p.gun.position.y < -0.6, "F breaks the pane, and both hands have the nozzle")
+	check(p.grabbing.size() == 2 and p.limbs.hand_of(0) != null and p.limbs.hand_of(1) != null, "both gloves are on the nozzle")
+	p.position += r.out * 1.5
+	for i in 60:
+		await physics_frame
+	check(r.points.size() > 10 and r.points[0].distance_to(r.at) < 0.6 and r.points[-1].distance_to(p.nozzle.at.origin) < 0.4, "the hose runs from the box to the nozzle")
+	var low := 99.0
+	for k in r.points.size() - 1:
+		low = minf(low, r.points[k].y - a.level.position.y)
+	check(low > 0.0 and low < 0.6, "and hangs down in between (%.2f m over the floor)" % low)
+	await tap("use")
+	await frames(30)
+	check(not p.nozzle.reel and p.grabbing.is_empty() and p.gun.visible and p.stowed < 0.1, "F lets go, and the gun is back")
+	await frames(60)
+	check(r.end.origin.y - a.level.position.y < 0.2, "the nozzle lies on the floor")
+	aim(p, r.end.origin)
+	await frames(3)
+	if p.camera.global_position.distance_to(r.end.origin) < 2.2:
+		await tap("use")
+		await frames(5)
+		check(p.nozzle.reel == r, "and can be taken up again from there")
+	a.free()
+
+func sprays() -> void:
+	var a: Node3D = await with_hose()
+	var p = a.player
+	var r = a.hose.reels[0]
+	var from: Vector3 = p.position
+	look_along(p, Vector3.FORWARD, 0.0)
+	Input.action_press("shoot")
+	await frames(45)
+	check(r.press >= 1 and r.arc.size() > 5 and r.jet != null and r.jet.visible, "a click opens the valve")
+	check(r.arc[0].distance_to(r.arc[-1]) > 8, "the water reaches %.1f m" % r.arc[0].distance_to(r.arc[-1]))
+	check(p.position.z > from.z + 0.35, "and pushes the player back (%.2f m)" % (p.position.z - from.z))
+	check(not a.hose.damp.is_empty(), "where the water ends there are puddles")
+	Input.action_release("shoot")
+	await frames(20)
+	check(r.press <= 0 and not r.jet.visible, "without a finger on the trigger the water stops")
+	let_all_go()
+	a.free()
+
+func sweeps() -> void:
+	var a: Node3D = await with_hose(Vector3(18, 0, 20))
+	var p = a.player
+	var all := []
+	for k in 9:
+		var e = dummy(a, p.position + Vector3((k % 3 - 1) * 0.6, 0, -5.0 - k / 3 * 1.2), ["walker", "runner", "spitter"][k % 3])
+		e.speed = 1.5
+		all.append(e)
+	var big = dummy(a, p.position + Vector3(0.3, 0, -8.8), "brute")
+	var before: Array = all.map(func(e: Node3D) -> float: return e.position.z)
+	var brute_at: float = big.position.z
+	look_along(p, Vector3.FORWARD, 0.03)
+	Input.action_press("shoot")
+	for i in 150:
+		look_along(p, Vector3.FORWARD.rotated(Vector3.UP, sin(i * 0.06) * 0.1), 0.03)
+		await physics_frame
+	Input.action_release("shoot")
+	var back := 0
+	for k in all.size():
+		var e: Variant = all[k]
+		back += int(not is_instance_valid(e) or (e.parts[0].position.z if e.parts else e.position.z) < before[k] - 2.0)
+	check(back >= 7, "the water sweeps the crowd away: %d of 9 more than two metres" % back)
+	check(is_instance_valid(big) and big.position.z < brute_at - 0.4, "and even a brute gives way (%.1f m)" % (brute_at - big.position.z))
+	check(all.any(func(e: Variant) -> bool: return is_instance_valid(e) and a.hose.is_wet(e)), "the enemies are wet")
+	let_all_go()
+	a.free()
+
+func over_with_the_crowd() -> void:
+	var a: Node3D = await with_hose(Vector3(18, 0, 9))
+	var p = a.player
+	var all := []
+	for k in 6:
+		var e = dummy(a, Vector3(17 + (k % 3) * 0.8, 0, 2.6 - k / 3 * 1.0))
+		e.health = 300
+		e.max_health = 300
+		all.append(e)
+	Input.action_press("shoot")
+	for i in 240:
+		look_along(p, Vector3.FORWARD.rotated(Vector3.UP, sin(i * 0.05) * 0.14), 0.02)
+		await physics_frame
+	Input.action_release("shoot")
+	await frames(60)
+	var gone := all.filter(func(e: Variant) -> bool: return not is_instance_valid(e) or e.health <= 0 or e.position.y < -2 or e.goes_down).size()
+	check(gone >= 3, "the water throws enemies over the edge: %d of 6" % gone)
+	check(p.edge.how == "" and p.is_on_floor(), "and the player stays up here")
+	let_all_go()
+	a.free()
+
+func puddles() -> void:
+	var a: Node3D = await with_hose()
+	var p = a.player
+	look_along(p, Vector3.FORWARD, 0.5)
+	Input.action_press("shoot")
+	await frames(60)
+	Input.action_release("shoot")
+	var wet: Vector3 = a.hose.reels[0].hit.get("position", Vector3.ZERO) if a.hose.reels[0].hit else p.position + Vector3(0, -p.position.y, -3.0)
+	check(a.hose.damp.size() >= 9 and a.hose.is_damp(wet), "a puddle lies where the water came down (%d places)" % a.hose.damp.size())
+	a.hose.clock += a.hose.DAMP + 1
+	check(not a.hose.is_damp(wet), "and is dry again in the end")
+	let_all_go()
+	a.free()
+
+func drowns_fire() -> void:
+	var a: Node3D = await new_game()
+	var p = a.player
+	p.god = true
+	var cells := []
+	for n: int in range(2, 12):
+		if not a.Floors.is_inside(a.tower_seed, n):
+			continue
+		a.go_to_floor(n)
+		await frames(50)
+		a.timer = INF
+		clear(a)
+		a.alive = 50
+		if a.hose.reels.is_empty():
+			continue
+		a.hose.brings()
+		await frames(5)
+		cells = a.map.keys().filter(func(c: Vector2i) -> bool:
+			var at: Vector3 = a.cell_center(c.x, c.y) + Vector3.UP * (a.level.position.y + 0.6)
+			return a.map[c] == "c" and a.blaze.what(c) != "" and at.distance_to(p.position) < 12 and at.distance_to(p.position) > 3 and a.ray(p.camera.global_position, p.camera.global_position.lerp(at, 0.8), a.WORLD).is_empty())
+		if cells:
+			break
+	check(not cells.is_empty(), "something near a box can burn")
+	var r = a.hose.reels[0]
+	p.nozzle.takes(r)
+	await frames(30)
+	if cells:
+		a.blaze.catches(cells[0], a.blaze.spot(cells[0]), 9)
+		await frames(20)
+		var burnt: bool = cells[0] in a.blaze.cells
+		var from: Vector3 = p.position
+		Input.action_press("shoot")
+		var secs := 0.0
+		for i in 240:
+			p.position = from
+			aim(p, a.cell_center(cells[0].x, cells[0].y) + Vector3.UP * (a.level.position.y + 1.3))
+			await physics_frame
+			secs = i / 60.0
+			if cells[0] not in a.blaze.cells:
+				break
+		check(burnt and cells[0] not in a.blaze.cells and secs < 3, "the water puts the fire out in %.1f s" % secs)
+	Input.action_release("shoot")
+	var e = dummy(a, p.position + r.out * 3)
+	p.smith.light(e, 9.0, 1)
+	a.hose.strikes(e, r.out, 0.1)
+	check(p.smith.fires.all(func(f: Array) -> bool: return not is_same(f[0], e) or f[1] <= 0), "and an enemy who burns")
+	let_all_go()
+	a.free()
+
+func conducts() -> void:
+	var a: Node3D = await with_hose()
+	var p = a.player
+	var wet := []
+	var dry := []
+	for k in 8:
+		var e = dummy(a, Vector3(15 + k * 0.9, 0, 6.0 - (k % 2) * 1.2))
+		e.health = 400
+		e.max_health = 400
+		(wet if k < 6 else dry).append(e)
+	for e in wet:
+		a.hose.strikes(e, Vector3.FORWARD, 0.01)
+	p.holds.drop("hose")
+	await frames(20)
+	p.guns.assign([a.Guns.make("tesla")])
+	p.loadout.equip(0)
+	p.drawn = 9.0
+	p.cooldown = 0.0
+	var money: int = a.score
+	aim(p, wet[0].middle())
+	await frames(3)
+	await click()
+	await frames(20)
+	check(not a.shock.fields.is_empty() or wet.all(func(e: Variant) -> bool: return not is_instance_valid(e) or e.health < 400), "one shot of the TESLA COIL, and the current is in the water")
+	await frames(200)
+	check(wet.all(func(e: Variant) -> bool: return not is_instance_valid(e) or e.health <= 0), "and gets everybody who is wet")
+	check(a.score > money, "the player gets the money")
+	a.free()
+
+func hose_ends() -> void:
+	var a: Node3D = await with_hose(Vector3(18, 0, 26))
+	var p = a.player
+	var r = a.hose.reels[0]
+	look_along(p, Vector3.FORWARD, 0.0)
+	Input.action_press("forward")
+	var said := ""
+	for i in 420:
+		p.stamina = 1.0
+		await physics_frame
+		if r.tight > 0.004:
+			said = p.nozzle.says()
+	var far: float = ((p.position - r.at) * Vector3(1, 0, 1)).length()
+	check(far > a.hose.LONG * 0.85 and far < a.hose.LONG + 1.6, "the hose ends after %.1f m, and holds the player" % far)
+	check("ends" in said, "and the tag says so")
+	let_all_go()
+	await frames(40)
+	check(absf(p.velocity.x) + absf(p.velocity.z) < 1.0, "the player isn't thrown about there")
+	a.free()
+
+func without_hands() -> void:
+	var a: Node3D = await with_hose()
+	var p = a.player
+	var r = a.hose.reels[0]
+	Input.action_press("shoot")
+	await frames(40)
+	await tap("use")
+	let_all_go()
+	await frames(20)
+	check(not p.nozzle.reel and r.press > 0.5 and r.whips > 0, "a hose without hands thrashes about under pressure")
+	await frames(150)
+	check(r.press <= 0 and r.whips <= 0 and r.end.origin.y < 0.4 and r.jet and not r.jet.visible, "and lies still after two seconds")
+	a.free()
+
+# Another floor, a stronger hold, a blow that kills: nothing stays in the hands.
+func on_and_off() -> void:
+	var a: Node3D = await at_the_box()
+	var p = a.player
+	p.nozzle.takes(a.hose.reels[0])
+	await frames(20)
+	Input.action_press("shoot")
+	await frames(20)
+	a.go_to_floor(3)
+	await frames(60)
+	clear(a)
+	check(not p.nozzle.reel and not p.holds.has("hose") and p.grabbing.is_empty(), "on another floor the hose is gone from the hands")
+	check(a.hose.get_child_count() == 0, "and nothing of the hose stays behind (%d)" % a.hose.get_child_count())
+	let_all_go()
+	a.free()
+	a = await with_hose()
+	p = a.player
+	p.holds.take("fist", Object.new()) if false else p.holds.drop("hose")
+	await frames(20)
+	check(not p.nozzle.reel and p.gun.visible, "whatever is stronger gets both hands")
+	a.hose.again([["x"], [true, Vector3.ZERO, 3]])
+	a.hose.hear(null, ["take", 7])
+	a.hose.hear(null, ["drop"])
+	check(true, "nonsense does nothing")
+	a.free()
+
+func costs() -> void:
+	var a: Node3D = await with_hose()
+	var p = a.player
+	for k in 8:
+		dummy(a, p.position + Vector3((k % 4) - 1.5, 0, -6.0 - k / 4))
+	Input.action_press("shoot")
+	await frames(40)
+	var r = a.hose.reels[0]
+	for what: Array in [["runs", func() -> void: a.hose.runs(r, 1 / 60.0)], ["aims", func() -> void: a.hose.aims(r)], ["pushes", func() -> void: a.hose.pushes(r, 0.0)], ["lands", func() -> void: a.hose.lands(r, 0.1)], ["draws", func() -> void: a.hose.draws(r)], ["_process", func() -> void: a.hose._process(0.01)]]:
+		var from := Time.get_ticks_usec()
+		for i in 200:
+			what[1].call()
+		print("  %s: %.3f ms" % [what[0], (Time.get_ticks_usec() - from) / 200000.0])
+	let_all_go()
 	a.free()

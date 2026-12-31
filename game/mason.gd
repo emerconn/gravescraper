@@ -407,6 +407,7 @@ class Site extends Node:
 			arena.memory.break_again(self, inside)
 		built = true
 		await go
+		arena.hose.lays(root, torn, look.wall, number, taken, inside) # before the dressing, so no cloth hangs over the box
 		await arena.builder.dress(root, torn, look, number, taken, inside, self)
 		await arena.loose.lays(root, torn, look.wall, number, taken, self)
 		root.set_meta("dressed", true) # and walls may break (holes.gd)

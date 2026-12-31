@@ -53,6 +53,7 @@ const Rest := preload("res://game/rest.gd")
 const Heap := preload("res://game/heap.gd")
 const Carrier := preload("res://game/carrier.gd")
 const Loose := preload("res://game/loose.gd")
+const Hose := preload("res://game/hose.gd")
 const Lean := preload("res://game/lean.gd")
 const Crane := preload("res://game/crane.gd")
 const Mast := preload("res://game/mast.gd")
@@ -163,6 +164,7 @@ var level: Node3D # the floor being fought on
 var shell: Shell # what makes the floor the inside of a building, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes the floor an oil rig, or null
+var hose := Hose.new() # on the walls of indoor floors
 var loose := Loose.new() # what lies about and can be thrown
 var carriers := Carrier.new() # which enemies bring an item, and which brought items lie about
 var crane: Crane # the crane that the floor hangs from, or null
@@ -347,6 +349,8 @@ func _ready() -> void:
 	game.add_child(carriers)
 	loose.arena = self
 	game.add_child(loose)
+	hose.arena = self
+	game.add_child(hose)
 	rush.arena = self
 	game.add_child(rush)
 	bets.arena = self
@@ -1283,6 +1287,7 @@ func settle_in(floor_number: int) -> void:
 	worm.stops()
 	collector.stops()
 	loose.moves_in()
+	hose.moves_in()
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
 	rig = level.get_node_or_null("rig")

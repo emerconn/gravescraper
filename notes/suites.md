@@ -28,7 +28,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `bot` | `test_rules.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Edge. Hook. The coffin falls |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
-| `hand`, `hand2`, `arm`, `staff`, `ride`, `doll`, `sled`, `throws`, `rot` | `test_hand.gd`, `test_<suite>.gd`, `test_loose.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back. Sled. Things to throw |
+| `hand`, `hand2`, `arm`, `staff`, `ride`, `doll`, `sled`, `throws`, `hose`, `rot` | `test_hand.gd`, `test_<suite>.gd`, `test_loose.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back. Sled. Things to throw. The fire hose |
 | `bets`, `show` | `test_bets.gd`, `test_show.gd` | Bets. The studio with the dead audience |
 | `box`, `carry`, `rodeo` | `test_box.gd`, `test_carriers.gd`, `test_rodeo.gd` | The mystery box. Zombies that wear what the player wants. The ride on the warhead |
 | `graveyard` | `test_graveyard.gd` | The dead tree |

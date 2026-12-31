@@ -219,6 +219,13 @@ func pairs(a, p) -> void:
 		load = func() -> void: # and what takes both hands
 			if p.holds.can_you(Holds.USE):
 				p.lug.takes(a.loose.throws(randi_range(1000, 1 << 30), "sink", 0, p.global_transform, Vector3.ZERO, Vector3.ZERO, true)),
+		hose = func() -> void: # the nozzle of a fire hose (nozzle.gd)
+			if p.holds.can_you(Holds.USE):
+				var r = a.hose.Reel.new()
+				r.at = p.position + Vector3(0, 1.3, -1.5)
+				r.out = Vector3.BACK
+				a.hose.reels.append(r)
+				p.nozzle.takes(r),
 		wrist = func() -> void: p.holds.take("wrist", Holder.new()),
 		stump = func() -> void:
 			if p.holds.can_you(Holds.USE):
@@ -247,7 +254,7 @@ func pairs(a, p) -> void:
 	}
 	var arm := ["box", "jaws", "haul"] # one after the other, all in reach.gd
 	check(starts.keys().all(func(k: String) -> bool: return k in Holds.ALL) and starts.size() == Holds.ALL.size(), "each of the holds is tried")
-	var asks := ["ride", "suit", "soda", "cord", "throat", "club", "staff", "doll", "box", "bench", "axe", "stump", "lug", "load", "rodeo"] # what you do yourself, with F
+	var asks := ["ride", "suit", "soda", "cord", "throat", "club", "staff", "doll", "box", "bench", "axe", "stump", "lug", "load", "rodeo", "hose"] # what you do yourself, with F
 	var wrong := []
 	var stuck := []
 	var both := 0
@@ -293,7 +300,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

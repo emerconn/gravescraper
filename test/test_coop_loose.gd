@@ -1,6 +1,6 @@
 extends "res://test/test_coop.gd"
 # "loose": what one player does with the things and bodies that lie around, as a friend sees that: riding on a dead enemy (sled.gd), things in the hand, thrown, caught and broken
-# (loose.gd).
+# (loose.gd), and the fire hose (hose.gd).
 
 func loose() -> void:
 	await in_order([0, 1])
@@ -9,6 +9,7 @@ func loose() -> void:
 	a.player.god = true
 	await sleds()
 	await throws()
+	await waters()
 	await all_at("the end")
 
 func sleds() -> void:
@@ -105,3 +106,48 @@ func throws() -> void:
 		p.lug.puts_down(Vector3.ZERO)
 	await wait(0.5)
 	check(await agree("the things in the end", things_there().size()), "and in the end the same things lie there for both")
+
+# The host takes a fire hose that hangs in the air on the range, and the friend sees nozzle, hose, water, puddles and the crowd that goes.
+func waters() -> void:
+	var p = a.player
+	var at := Vector3(18, 0, 22)
+	var r = a.hose.Reel.new()
+	r.at = at + Vector3(0, 1.3, 3)
+	r.out = Vector3.FORWARD
+	var parts: Array = a.hose.hang(a.level, r.at, r.out, "")
+	r.box = parts[0]
+	r.pane = parts[1]
+	r.coil = parts[2]
+	a.hose.reels.append(r)
+	p.position = at if who == 0 else at + Vector3(8, 0, -4)
+	p.rotation.y = 0.0
+	p.camera.rotation.x = 0.0
+	await wait(0.6)
+	await all_at("the box hangs there")
+	if who == 0:
+		for k in 4:
+			put("walker", at + Vector3((k % 2) * 0.8 - 0.4, 0, -6.0 - k / 2), 0, 0.0)
+	check(await until(func() -> bool: return a.coop.roll.size() >= 4, 6), "everybody knows the enemies")
+	await all_at("before the water")
+	var far := func() -> int: return a.coop.roll.values().filter(func(e: Variant) -> bool: return not is_instance_valid(e) or e.position.z < at.z - 9.5).size()
+	if who == 0:
+		p.nozzle.takes(r)
+		await wait(0.8)
+		Input.action_press("shoot")
+		check(await until(func() -> bool: return far.call() + 4 - a.coop.roll.size() >= 3, 6), "the water sweeps the enemies away")
+		await wait(0.6)
+		Input.action_release("shoot")
+	else:
+		var mate = a.coop.mates.values()[0]
+		var which: int = mate.LOOSE.find("nozzle")
+		check(await until(func() -> bool: return r.broken and mate.loose.has(which) and mate.loose[which].visible, 6), "sees the nozzle in the friend's hands")
+		check(await until(func() -> bool: return r.press > 0.5 and r.arc.size() > 4 and r.jet and r.jet.visible, 6), "and the water")
+		check(await until(func() -> bool: return a.hose.damp.size() > 8, 6), "and puddles")
+		check(await until(func() -> bool: return far.call() + 4 - a.coop.roll.size() >= 2, 6), "and the enemies go")
+		check(r.points[-1].distance_to(mate.global_position) < 2.5, "the hose runs to the friend (%.1f m)" % r.points[-1].distance_to(mate.global_position))
+	await all_at("the water is off")
+	if who == 0:
+		p.nozzle.use()
+	check(await until(func() -> bool: return r.who == null and r.press <= 0 and r.nozzle.visible, 6), "and the nozzle lies on the floor for both")
+	a.hose.moves_in()
+	await all_at("no hose any more")

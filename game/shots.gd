@@ -552,6 +552,7 @@ func lightning(s: Dictionary) -> void:
 	if shot.wall and not done: # lightning tears stone apart
 		arena.holes.shot(shot.end, minf(0.62 * pow(s.damage / 260.0, 0.3), 1.3), me.aim_way())
 		arena.wears(shot, s, me.aim_way())
+	arena.hose.conducts(done[0] if done else null, shot.end)
 	if s.has("sky"):
 		me.smith.strike_down(done[0].position if done else shot.end, s)
 	for e in arena.near(shot.end, 5, "bodies"): # the dead twitch

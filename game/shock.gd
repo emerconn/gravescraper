@@ -79,6 +79,7 @@ class Field:
 	var next := 0 # which enemy is looked at next, in case the enemy has come near meanwhile
 	var high := 1.42 # metres from the source down to the floor
 	var burns := HURTS # share of an enemy's health
+	var pays := false # the player gets the money
 	var mute := false # no hum: where lightning has struck (antenna.gd)
 
 var arena: Node3D
@@ -159,8 +160,8 @@ func discharge(at: Vector3, lasts := LASTS, reach := REACH) -> void:
 		arena.city.bolt.glow(0.9, at)
 		arena.player.rattle(1.2 * clampf(1.4 - off / 12, 0.3, 1))
 
-# Lightning has struck the floor there: every enemy in the mark is held, and the current goes no further.
-func strikes_down(at: Vector3, reach: float, lasts: float, burns: float) -> void:
+# Lightning has struck the floor there: every enemy in the mark is held, and the current goes no further. only: for current through water, which enemies are wet (hose.gd). That pays.
+func strikes_down(at: Vector3, reach: float, lasts: float, burns: float, only := Callable()) -> void:
 	var f := Field.new()
 	f.high = 0.5
 	f.at = at + Vector3.UP * f.high
@@ -170,7 +171,10 @@ func strikes_down(at: Vector3, reach: float, lasts: float, burns: float) -> void
 	f.burns = burns
 	f.mute = true
 	f.t = 0.0
-	f.left = arena.near(at, reach + 1.5).filter(func(e: Node3D) -> bool: return arena.is_ours(e) and can(e))
+	f.left = arena.near(at, reach + 1.5).filter(func(e: Node3D) -> bool: return arena.is_ours(e) and can(e) and (not only.is_valid() or only.call(e)))
+	if only.is_valid():
+		f.pays = true
+		f.jumps = JUMPS * WET
 	fields.append(f)
 	show()
 	spreads(f)
@@ -210,6 +214,7 @@ func gets_at(f: Field, e: Node3D) -> bool:
 	h.waits = maxf((from.waits if from else 0.0) + way * NEAR_TO - f.t, 0.001)
 	h.long = maxf(f.lasts - f.t, 0.7) + randf_range(-0.1, 0.45)
 	h.share = f.burns
+	h.pays = f.pays
 	f.who.append(h)
 	held[e.get_instance_id()] = h
 	return true
@@ -491,6 +496,7 @@ class Held:
 	var next_smoke := randf_range(0.8, 1.6)
 	var bursts := INF # when one of the enemy's eyes bursts
 	var hurts := randf_range(0.7, 1.3) # when the current hurts the enemy
+	var pays := false
 	var share := HURTS # and how much of the enemy's health that costs
 	var shot := -9 # the last step in which the player hit the enemy
 	var heavy := false # too much to bend: the brute fights the current standing, until one knee gives way,
@@ -850,7 +856,8 @@ class Held:
 			if not who.giant:
 				who.health -= much
 			return
-		who.points = 0
+		if not pays:
+			who.points = 0
 		who.spared = 0
 		who.doomed = true
 		who.hurt(maxi(who.health, 1))

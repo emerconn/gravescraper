@@ -53,6 +53,7 @@ const ALL := {
 	hurdle = {rank = 3.4, needs = LEGS, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # and the same while the left hand is busy
 	lug = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # a brick, a skull, a bell: something to throw (lug.gd)
 	load = {rank = 1, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, away = true}, # and what takes both hands: a chair, a sink
+	hose = {rank = 1, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, pace = 0.82, away = true}, # the nozzle of a fire hose (nozzle.gd)
 	sled = {rank = 3, needs = LEGS, leaves = LOOK | SHOOT | USE | HURT, pace = 0.0}, # the player slides over the floor on a dead enemy (sled.gd)
 	sleeve = {rank = 3, needs = LEGS | LEFT, leaves = DODGE | LOOK | SHOOT | HURT}, # a zombie the player pushed over the edge, and the zombie hangs on the player's sleeve (brink.gd)
 	slope = {rank = 4, needs = LEGS, leaves = LOOK | SHOOT | USE | HURT}, # you slide down a slab, or the front of the tower (collapse.gd)

@@ -39,6 +39,7 @@ const ALL := {
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or the player would swap the best gun when the player only wanted the enemy off
 	tossed = {near = 2.1, ahead = 0.6}, # a gun that a dead spectator has thrown (live.gd)
 	club = {near = 2.0, ahead = 0.3}, # or an ordinary arm, to beat enemies with (club.gd)
+	hose = {}, # the fire hose on the wall, or the nozzle on the floor (hose.gd)
 	rodeo = {early = 0.25}, # a warhead at the edge, or just over the edge, to ride down (rodeo.gd)
 	thing = {early = 0.45}, # whatever lies about to be thrown, or flies by (loose.gd)
 	warhead = {near = 1.9, ahead = 0.75}, # that lies there (warhead.gd)
@@ -297,6 +298,10 @@ func find_arm() -> Variant:
 func says_arm(b: Node3D) -> String: return me.graft.prompt(b)
 func more_arm(b: Node3D) -> Array[String]: return me.graft.quality(b)
 func take_arm(b: Node3D) -> void: me.graft.takes(b)
+
+func find_hose() -> Variant: return arena.hose.finds(me) if me.holds.free_for("hose") and me.fall.armed() else null
+func says_hose(n: Node3D) -> String: return "[F] Take the fire hose" if not arena.hose.reel_of(n).broken else "[F] Take the nozzle"
+func take_hose(n: Node3D) -> void: me.nozzle.takes(arena.hose.reel_of(n))
 
 func find_thing() -> Variant:
 	if me.holds.has("axe") or me.holds.has("club") or me.holds.has("staff") or not me.holds.free_for("lug") or not me.fall.armed():

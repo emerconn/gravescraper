@@ -56,6 +56,7 @@ const ALL := [
 	["THE FLOOR", "Turn a valve", "[F] Keep F down at the wheel", "Oil in the eyes is part of the job.", ["valve"], "god;floor 3;calm;go valve", 5, true],
 	["THE FLOOR", "Stop what crawls away", "[V] Stamp on the limb", "Arms and legs that nobody stops do not simply stop.", ["stamp"], "god;floor 13;calm;wait 1;go grave;spawn walker 8", 0, true],
 	["THE FLOOR", "The warhead", "[F] Roll the warhead", "Then run. Behind a wall is good. Far away is better.", ["warhead"], "god;ammo;floor 2;calm;wait 1;go middle;drop nuke;spawn walker 9", 0, true],
+	["THE FLOOR", "The fire hose", "[F] Take the hose from the red box", "Every floor indoors has a hose. Water pushes, puts out fires, and carries current.", ["hose"], "god;ammo;floor 2;calm;wait 1;hose;spawn walker 8", 861501, false],
 	["THE FLOOR", "Ride a body", "[SPACE] Run, and jump onto a dead enemy", "Lean with A and D, brake with S. Blood is quick, and so are stairs.", ["sled"], "god;ammo;give rifle;floor 2;calm;wait 1;sled", 861501, true],
 	["THE FLOOR", "Hold on", "[CLICK] Shoot a chain, and get to a post", "The floor hangs on four chains. Chains break. At a post your hand takes hold.", ["rail"], "god;ammo;give rifle;floor 7;calm;wait 14;go middle", 0, true],
 	["BETWEEN THE FLOORS", "Open a coffin", "[F] Open the coffin", "One upgrade after each floor, for nothing. Upgrades like company: take what fits.", ["coffin"], "god;floor 1;clear;wait 5;go coffin", 0, false],

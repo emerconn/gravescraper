@@ -254,6 +254,14 @@ func _ready() -> void:
 	held.append(Arena.Loose.look("jar")) # glass and copies of a box in the player's hands (lug.gd)
 	all.add_child(Player.Near.sample(held))
 	all.add_child(Arena.Loose.look("lantern"))
+	var jet := Arena.Hose.jet_of() # the hose, and the water
+	jet.top_level = false
+	jet.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.2), Vector3.ZERO))
+	all.add_child(jet)
+	var line := Arena.Hose.line_of()
+	line.lies(PackedVector3Array([Vector3(0, 0.3, 0), Vector3.ZERO, Vector3(0.1, -0.3, 0)]))
+	line.top_level = false
+	all.add_child(line)
 	var here := arena.player.camera.global_position - arena.player.camera.global_basis.z * 2
 	for k in 3: # blocks, soft smoke and dust. The bits fly for longer than the warm-up takes
 		var b := arena.burst(here, Color("6a0808"), 1, 0.001)
