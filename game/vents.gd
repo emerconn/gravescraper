@@ -15,7 +15,7 @@ const BITES := 0.25 # seconds from one time to the next
 const HEAT := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
-render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled; // the picture behind has fog already. With fog once more a pale box stood over the grate (the user)
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 varying float seed;
 void vertex() {
@@ -30,8 +30,8 @@ void fragment() {
 	float much = edge.x * edge.y;
 	float a = sin(UV.y * 18.0 + TIME * 7.0 + seed) + sin(UV.y * 10.0 + UV.x * 9.0 + TIME * 4.6);
 	float b = sin(UV.x * 25.0 + TIME * 5.3 + seed) + sin(UV.y * 14.0 + TIME * 6.1);
-	ALBEDO = to_screen(texture(screen, SCREEN_UV + vec2(a, b) * 0.0015 * much).rgb) + vec3(0.05, 0.015, 0.0) * much;
-	ALPHA = smoothstep(0.0, 0.25, much);
+	ALBEDO = to_screen(texture(screen, SCREEN_UV + vec2(a, b) * 0.0015 * much).rgb) + vec3(0.02, 0.006, 0.0) * much;
+	ALPHA = smoothstep(0.0, 0.7, much); // no edge
 	ALBEDO = to_light(ALBEDO);
 }
 """
