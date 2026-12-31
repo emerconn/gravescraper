@@ -239,7 +239,7 @@ func dress(root: Node3D, plan: Dictionary, look: Dictionary, floor_number: int, 
 					if at not in inside.covered: # the ceiling is down already
 						var was := d.boxes.slice(above)
 						d.boxes.resize(above)
-						if b.note and plan[at] in ".S":
+						if b.note and plan[at] in ".S" and not Memory.over_hole(floor_number, b.how, middle, 1.5): # a piece is up to a metre long
 							d.boxes.append_array(Memory.rubble(was, middle, 5))
 							litter.get_or_add(at, []).append_array(d.boxes.slice(above))
 							above = d.boxes.size()

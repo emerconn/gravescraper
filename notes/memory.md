@@ -33,7 +33,7 @@ When the player leaves a floor, the tower notes what the player did to the floor
 ## Building a floor again
 
 - **`arena.mason.ask(n, {remembered = true, dark = true})`** builds the floor. `site.dead` are zombies like any other body, only stiff, with the eyes out. `arena.come_to(site)` puts the player there and returns the floor the player was on, for the caller to clear away. `memory.stir(site)` after that starts the fight, with friends only in the game that leads.
-- **When the player climbs** to a floor the player has been on before, the floor remembers the player too (`above` in `mason.gd`), with the lamps on.
+- **When the player climbs** to a floor the player has been on before, the floor remembers the player too (`above` in `mason.gd`), with the lamps on. The hole over the stairs is open again there, so nothing lies in the hole (`over_hole`): no pieces of the ceiling, blood, limbs, bodies or coffins (the user, 2026-12-31).
 - **`break_again` lends the arena** the floor under construction (`level`, `map`, `grid`, `wave`) and gives everything back at the end, because `wreck.gd` only knows the player's floor. So never `await` in there.
 - **The usual floor sent away** for the other gravestone drops the dead onto the player's floor (`rain`), and the note forgets the dead.
 

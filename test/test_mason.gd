@@ -352,6 +352,13 @@ func past(a, p) -> void:
 	site.finish()
 	check(site.root.get_node("shell").covered.is_empty() and a.memory.notes[2].size() < 9000, "a floor without a roof comes back without a roof (%d bytes)" % a.memory.notes[2].size())
 	site.root.free()
+	# The player climbs back up there: nothing of the ceiling lies in the open hole over the stairs, or the pieces would hang in the air (the user, 2026-12-31).
+	site = a.mason.ask(2, {remembered = true, open = true, high = 100.0})
+	site.finish()
+	var open_hole: Rect2 = a.stairwell(1)
+	var lies: Array = site.root.get_meta("litter").values().reduce(func(all: Array, some: Array) -> Array: return all + some, [])
+	check(lies.size() > 100 and not lies.any(func(b: Array) -> bool: return open_hole.has_point(Vector2(b[0].origin.x, b[0].origin.z))), "of %d pieces on the floor none lies over the hole of the stairs" % lies.size())
+	site.root.free()
 	# Only so many.
 	for n in range(1, Memory.MOST + 4):
 		a.wave = n

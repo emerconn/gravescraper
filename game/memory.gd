@@ -275,6 +275,10 @@ static func rubble(from: Array, middle: Vector3, many: int) -> Array:
 		all.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.12, 0.12)) * flat, middle + Vector3(rng.randf_range(-0.95, 0.95), size[thin] / 2 + 0.01 + k * 0.004, rng.randf_range(-0.95, 0.95))), size, b[2]])
 	return all
 
+# The hole over the stairs is open again on a floor above the player, and what lay on the closed lid would hang in the air there (the user, 2026-12-31: "nothing should ever be above the stairs").
+static func over_hole(number: int, how: Dictionary, at: Vector3, beside := 0.5) -> bool:
+	return number > 1 and how.has("open") and Arena.stairwell(number - 1).grow(beside).has_point(Vector2(at.x, at.z))
+
 # And once the floor is dressed: the blood, the dead and what's left of the dead, and the coffins.
 func haunt(site: Node) -> void:
 	var note: Dictionary = site.note
@@ -287,6 +291,8 @@ func haunt(site: Node) -> void:
 		var wide := blood.get_u8() / 50.0
 		var deep := blood.get_u8() / 50.0
 		var color := Color.hex(blood.get_u32())
+		if over_hole(site.number, site.how, at.origin, 0.0):
+			continue
 		if color.a < 0.4: # on the floor
 			site.blood.append([Vector2(at.origin.x, at.origin.z), wide, deep / maxf(wide, 0.02), fposmod(at.basis.get_euler().y / TAU, 1.0), color.r])
 		else:
@@ -312,8 +318,11 @@ func haunt(site: Node) -> void:
 		site.root.add_child(stains)
 	for limb: PackedByteArray in note.limbs:
 		if site.tired(): await site.go
-		lay_limb(site, limb)
+		if not over_hole(site.number, site.how, Vector3(limb.decode_s16(4), 0, limb.decode_s16(8)) / 400.0): # where pack_limb puts the first piece
+			lay_limb(site, limb)
 	for coffin: Array in note.coffins:
+		if over_hole(site.number, site.how, coffin[1]):
+			continue
 		if site.tired(): await site.go
 		var shop_coffin := Shop.new()
 		shop_coffin.arena = arena
@@ -327,6 +336,8 @@ func haunt(site: Node) -> void:
 		if site.come_back:
 			arena.in_the_way(shop_coffin.position)
 	for body: PackedByteArray in note.dead:
+		if over_hole(site.number, site.how, Vector3(body.decode_float(11), 0, body.decode_float(19))): # where pack_body puts the middle
+			continue
 		while not site.solid or not site.rests: # the dead lie in the world, and not on the floor
 			await site.go
 		if site.tired(): await site.go
