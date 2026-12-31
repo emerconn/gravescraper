@@ -307,9 +307,9 @@ func find_thing() -> Variant:
 	if me.holds.has("axe") or me.holds.has("club") or me.holds.has("staff") or not me.holds.free_for("lug") or not me.fall.armed():
 		return null
 	return arena.loose.finds(me, 1.9)
-func says_thing(b: Node3D) -> String: return "[F] Take " + arena.loose.about(b.get_meta("thing", "head")).name if arena.hud.learnt("took") < 6 or b.linear_velocity.length() < 1 else "[F] Catch"
+func says_thing(b: Node3D) -> String: return "[F] Take " + arena.loose.about(b.get_meta("thing", "head")).name if arena.hud.learnt("lugged") < 6 or b.linear_velocity.length() < 1 else "[F] Catch"
 func take_thing(b: Node3D) -> void:
-	arena.hud.learn.call("took")
+	arena.hud.learn.call("lugged")
 	me.lug.takes(b)
 
 func find_club() -> Variant: return me.graft.finds_club(ALL.club.near, ALL.club.ahead)

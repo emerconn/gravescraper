@@ -30,6 +30,7 @@ const ALL := [
 	["THE LEFT HAND", "Throw things", "[F] Take a thing, V: throw", "Chairs, sinks, skulls, bells. Heavy things take both hands. A friend can catch.", ["threw"], "god;ammo;floor 2;calm;wait 1;go middle;things;spawn walker 6", 861501, false],
 	["THE LEFT HAND", "The axe", "[F] Pull the axe out, V: chop", "Some of the dead still carry an axe in the skull.", ["cuts"], "god;floor 2;calm;wait 1;go middle;drop axe;spawn walker 5", 0, false],
 	["THE LEFT HAND", "Away with that", "[V] Keep V down to put things away", "What your left hand holds goes into your belt, or on the floor.", ["stowed", "dropped club"], "god;floor 2;calm;wait 1;go middle;drop axe", 0, false],
+	["THE LEFT HAND", "Throw things", "[F] Take what lies there, V: throw", "Sinks, skulls, bells, heads. Some things break, some ring, and some blow up.", ["lugged"], "god;floor 2;calm;wait 1;go middle;things;spawn walker 6", 0, false],
 	["THE LEFT HAND", "Off my face", "[F] Rip the parasite off, fast", "Then watch for the right moment.", ["leech"], "ammo;floor 2;calm;wait 1;go middle;spawn host 3", 0, true],
 	["THE LEFT HAND", "A bigger arm", "[F] Put on the arm of a brute", "Shove your hand in, and hit with V.", ["put on"], "god;floor 2;calm;wait 1;go middle;arm brute;spawn walker 6", 0, true],
 	["THE LEFT HAND", "The slam", "[V] Keep V down with the big arm", "Jump, and slam the floor.", ["pounds"], "god;floor 2;calm;wait 1;go middle;arm brute;spawn walker 9", 0, true],

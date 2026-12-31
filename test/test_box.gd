@@ -21,6 +21,7 @@ func _initialize() -> void:
 
 # You, in front of a new box, with nobody else there.
 func fresh(a, p, wave := 6) -> Node3D:
+	p.rot.healed = 999 # no bite of the box makes the hand go bad here (rot.gd)
 	Input.action_release("use")
 	Input.action_release("back")
 	Input.action_release("aim")
