@@ -42,7 +42,7 @@ const BEHIND := 0.1 # seconds: the player sees friends where the friends were th
 const FLASH := 0.05
 const DRONE := 15 # bytes for each thing a friend has in the air: what, which one, where, and how the thing is turned
 const AIR := ["drone", "kamikaze", "apache", "rocket", "sickle", "stone", "urn", "rope", "mark",
-	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit", "hand"] # what a thing in the air can be: from a friend's pockets (kit.gd), then from a friend's guns (smith.gd)
+	"mech_hull", "mech_lid", "mech_thigh", "mech_shin", "mech_foot", "mech_upper", "mech_gun", "mech_barrels", "mech_ram", "mech_fist", "mech_jaw_up", "mech_jaw_low", "mech_eye", "judge", "pit", "hand", "meat"] # what a thing in the air can be: from a friend's pockets (kit.gd), then from a friend's guns (smith.gd)
 
 var travelled := 0.0
 var arena: Node3D

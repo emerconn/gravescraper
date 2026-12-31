@@ -97,6 +97,7 @@ func step(delta: float) -> void:
 	stabbed += delta
 	lobbed += delta
 	arena.only_here(burn.bind(delta))
+	me.glutton.step(delta)
 	fizz(delta)
 	wind(delta)
 	conduct(delta)
@@ -135,6 +136,8 @@ func step(delta: float) -> void:
 # One shot, as the shot is about to go off, with the round already gone from the magazine. Returns what the shot can do.
 func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 	swings += Vector3(randf_range(5, 9), 0, randf_range(-4, 4))
+	if g.id == "glutton":
+		s = me.glutton.loads(g, s)
 	if s.has("tolls") and g.ammo == 0 and not me.endless:
 		toll.call_deferred(s.tolls)
 	if s.has("switch") and s.has("blast") and g.ammo % 3: # the blasts would be in the way of one another
@@ -180,6 +183,7 @@ func hits(hit: Dictionary, s: Dictionary) -> void:
 			arena.coop.net.tell("smothered", [e.tag, s.smothers])
 
 func killed(e: Node3D) -> void:
+	me.glutton.killed(e)
 	for g: Dictionary in me.guns:
 		if g.stats.has("urn") and not g.has("away") and g.get("ash", 0) < g.stats.urn:
 			g.ash = g.get("ash", 0) + 1
@@ -193,6 +197,8 @@ func killed(e: Node3D) -> void:
 
 # What G does.
 func use(g: Dictionary) -> void:
+	if g.stats.has("stomach"):
+		me.glutton.throws_up(g)
 	if g.stats.has("wheel") and (arena.ropes.yanked > 0 or not arena.ropes.yanks()):
 		sound("deny")
 	if not g.stats.has("urn"):
@@ -208,6 +214,8 @@ func gauge() -> Array:
 	var g: Dictionary = me.weapon()
 	if g.stats.has("urn"):
 		return ["URN", float(g.get("ash", 0)) / g.stats.urn, "G"]
+	if g.stats.has("stomach"):
+		return ["STOMACH", me.glutton.fed(g), "G"]
 	if g.stats.has("wheel"):
 		return ["WHEEL", 1 - clampf(arena.ropes.yanked / arena.ropes.YANKS, 0, 1), "G"]
 	if g.stats.has("storms"):
@@ -220,6 +228,8 @@ func gauge() -> Array:
 
 # How long this reload takes, as a share of the usual one.
 func reloads(g: Dictionary) -> float:
+	if g.id == "glutton":
+		me.glutton.begins_reload()
 	flick = g.stats.has("taped") and not g.get("turned", false)
 	g.turned = flick
 	return Guns.FITS[g.fit].quick if flick else 1.0
@@ -227,11 +237,15 @@ func reloads(g: Dictionary) -> float:
 func tracks(id: String) -> Dictionary:
 	if me.one.alone() and id == "pistol":
 		return me.one.BELT
+	if id == "glutton" and me.glutton.feasts():
+		return me.glutton.FEAST
 	return Guns.FITS.tape.reload if flick and has("taped") else Armory.MODELS[id].get("reload", {})
 
 func events(id: String) -> Array:
 	if me.one.alone() and id == "pistol":
 		return me.one.EVENTS
+	if id == "glutton" and me.glutton.feasts():
+		return me.glutton.TEARS
 	return Guns.FITS.tape.events if flick and has("taped") else Armory.MODELS[id].get("events", [])
 
 # --- The pillow ---
@@ -1171,6 +1185,9 @@ func in_air() -> Array:
 	lobs = lobs.filter(func(l: Variant) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion())
 	for l: Node3D in lobs:
 		all.append(["urn", l.get_instance_id(), l.global_transform])
+	for m: Dictionary in me.glutton.snack:
+		if is_instance_valid(m.on):
+			all.append(["meat", m.on.get_instance_id(), m.on.global_transform])
 	if rope and rope.visible:
 		all.append(["rope", rope.get_instance_id(), Transform3D(Basis.IDENTITY, rope_end)])
 	return all
@@ -1203,6 +1220,8 @@ static func thing(what: String, held: String, arena: Node3D) -> Node3D:
 		"urn":
 			for n: String in ["urn", "ash"]:
 				root.add_child(Armory.shown(Guns.meshes("urn", 0)[n]))
+		"meat":
+			root.add_child(Arena.mesh_box(Vector3(0.09, 0.07, 0.11), Arena.matte(Color("8a1f1a"))))
 		"rocket":
 			root.free()
 			return Kit.Gunship.rocket()
@@ -1288,6 +1307,8 @@ func pose(delta: float, t: float) -> void:
 	if me.holds.has("bench"): # the gun lies on the bench, and the model in the player's hands is still the gun without the new part
 		return
 	var s: Dictionary = me.weapon().stats
+	if me.weapon().id == "glutton":
+		me.glutton.pose(delta, t)
 	var on: bool = fanning() and me.held_for > 0.05 and t < 0 and me.weapon().ammo > 0
 	fans = move_toward(fans, float(on), delta * (11 if on else 6))
 	for gun: Node3D in me.hands:

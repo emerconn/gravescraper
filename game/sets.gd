@@ -254,6 +254,25 @@ static func build() -> Dictionary:
 	add.call("gravity", "quick", "cell", "QUICK CELL", "reloads 33% faster", 1300, [box(Vector3(0.07, 0.03, 0.08), Vector3(0, -0.075, 0.01), RED), box(Vector3(0.03, 0.03, 0.02), Vector3(0, -0.095, 0.034), STEEL), box(Vector3(0.074, 0.008, 0.06), Vector3(0, -0.07, 0.01), "!b06bff")], {times = {reload = 0.67}})
 	add.call("gravity", "lead", "body", "LEAD RINGS", "what you throw does 30% more damage", 1700, ring(Vector3(0, 0, -0.03), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.15, 0.03, "3a3f42") + ring(Vector3(0, 0, 0.06), 0.156, 0.01, BRASS), {times = {damage = 1.3}})
 
+	lit.call("glutton", "rail", Vector3(0.064, 0.004, -0.2), Vector3(-0.014, 0, 0), "", {delay = 0.95})
+	var gold := []
+	for x: float in [-0.026, -0.009, 0.009, 0.026]:
+		var fang: bool = absf(x) > 0.02
+		gold.append(box(Vector3(0.014, 0.024 if fang else 0.018, 0.014), Vector3(x, -0.022 if fang else -0.017, -0.392), BRASS))
+	for side: float in [-1.0, 1.0]:
+		for k: int in [1, 3]:
+			gold.append(box(Vector3(0.0135, 0.022, 0.0135), Vector3(side * 0.0375, -0.02, -0.262 - 0.029 * k), BRASS))
+	add.call("glutton", "gold", "muzzle", "GOLD TEETH", "20% more damage", 1900, gold, {times = {damage = 1.2}})
+	var spikes := ring(Vector3(0, 0, -0.168), 0.092, 0.014, LEATHER)
+	for k in 7:
+		var turn := Basis(Vector3.BACK, k * PI / 6)
+		spikes.append(box(Vector3(0.026, 0.01, 0.01), turn * Vector3(0.058, 0, 0) + Vector3(0, 0, -0.168), BRIGHT, "", Vector3(0, 0, k * PI / 6)))
+	add.call("glutton", "collar", "collar", "SPIKED COLLAR", "kicks 35% less", 1400, spikes, {times = {kick = 0.65}, sets = {}})
+	add.call("glutton", "belly", "belly", "STRETCHED BELLY", "50% more in the stomach, but eats 20% slower", 1600, [box(Vector3(0.1, 0.03, 0.11), Vector3(0, -0.064, -0.02), "8a4238", "belly"), box(Vector3(0.012, 0.012, 0.1), Vector3(-0.03, -0.076, -0.02), BONE, "belly"), box(Vector3(0.012, 0.012, 0.1), Vector3(0.03, -0.076, -0.02), BONE, "belly"),
+		box(Vector3(0.084, 0.008, 0.012), Vector3(0, -0.08, -0.05), DARK, "belly"), box(Vector3(0.084, 0.008, 0.012), Vector3(0, -0.08, -0.02), DARK, "belly"), box(Vector3(0.084, 0.008, 0.012), Vector3(0, -0.08, 0.01), DARK, "belly")], {times = {mag = 1.5, reload = 1.2}})
+	add.call("glutton", "tongue", "tongue", "TONGUE RING", "eats 33% faster", 1300, [box(Vector3(0.05, 0.026, 0.012), Vector3(0, -0.036, -0.34), BRASS, "tongue"), box(Vector3(0.05, 0.026, 0.0115), Vector3(0, -0.036, -0.322), BRIGHT, "tongue"), box(Vector3(0.018, 0.018, 0.034), Vector3(0, -0.027, -0.331), RED, "tongue")], {times = {reload = 0.67}})
+	add.call("glutton", "sinew", "trigger", "RAW NERVE", "shoots 15% faster", 1700, [box(Vector3(0.008, 0.008, 0.14), Vector3(-0.03, -0.044, -0.0), "!d8241c"), box(Vector3(0.016, 0.03, 0.014), Vector3(-0.012, -0.066, 0.05), "a01812"), box(Vector3(0.03, 0.01, 0.014), Vector3(-0.02, -0.05, 0.05), "a01812")], {times = {delay = 0.85}})
+
 	add.call("scythe", "torch", "hook", "LANTERN", "lights up the dark ahead of the blade", 700, [box(Vector3(0.012, 0.05, 0.012), Vector3(0, -0.04, -0.78), DARK), box(Vector3(0.06, 0.012, 0.06), Vector3(0, -0.07, -0.78), DARK), box(Vector3(0.044, 0.06, 0.044), Vector3(0, -0.105, -0.78), "!ffd890"), box(Vector3(0.06, 0.014, 0.06), Vector3(0, -0.14, -0.78), DARK),
 		box(Vector3(0.008, 0.06, 0.008), Vector3(0.026, -0.105, -0.754), DARK), box(Vector3(0.008, 0.06, 0.008), Vector3(-0.026, -0.105, -0.754), DARK), box(Vector3(0.05, 0.05, 0.02), Vector3(0, 0, -0.78), BRASS)], {light = "torch", lens = Vector3(0, -0.105, -0.83)})
 	add.call("scythe", "edge", "blade", "WHETTED EDGE", "20% more damage", 1600, [box(Vector3(0.2, 0.01, 0.014), Vector3(-0.12, 0, -0.96), "e8f2f4"), box(Vector3(0.18, 0.01, 0.014), Vector3(-0.3, 0, -0.943), "e8f2f4"), box(Vector3(0.16, 0.01, 0.014), Vector3(-0.46, 0, -0.905), "e8f2f4")], {times = {damage = 1.2}})

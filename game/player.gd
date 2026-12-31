@@ -36,6 +36,7 @@ const Graft := preload("res://game/graft.gd")
 const Rot := preload("res://game/rot.gd")
 const Loadout := preload("res://game/loadout.gd")
 const Shots := preload("res://game/shots.gd")
+const Glutton := preload("res://game/glutton.gd")
 const Blows := preload("res://game/blows.gd")
 const SPEED := 5.0
 const SPRINT := 1.5 # times as fast
@@ -175,6 +176,7 @@ var extras := Guns.Extras.new(self) # standard attachments on the gun in the pla
 var hook := Kit.Hook.new(self) # out of a fall and back up (hook.gd)
 var nozzle := Nozzle.new(self) # of a fire hose, in both hands
 var lug := Lug.new(self) # what you have picked up to throw
+var glutton := Glutton.new(self) # the hungry gun
 var sled := Sled.new(self) # a dead enemy under your boots
 var last := Last.new(self) # how you die: dragged, over the edge, falling
 var bulk := Bulk.new(self) # nobody walks through anybody
@@ -979,6 +981,10 @@ func reload_event(e: Array, id: String) -> void:
 			at = camera.global_position - basis.z * 0.6 + basis.x * (-0.65 if what == "fling_left" else 0.65)
 		arena.play(e[2], at, e[3] if e.size() > 3 else 1.0, e[4] if e.size() > 4 else 0.0)
 	match what:
+		"chomp":
+			glutton.chomp(weapon())
+		"gulps":
+			glutton.swallows(0.7)
 		"teeth":
 			one.racks()
 		"seat": # shoved home

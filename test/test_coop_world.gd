@@ -726,6 +726,32 @@ func shows() -> void:
 			return m.held.begins_with("rifle") and gun.has_node("rifle_long") and gun.has_node("rifle_cheek") and gun.get_node("mag").has_node("rifle_mag") and gun.has_node("urn") and not gun.has_node("rifle_foregrip") and gun.find_children("*", "SpotLight3D", true, false).size() == 1
 		check(await until(seen, 5), "TWO sees every part on the gun of ONE, and the flashlight shines")
 	await all_at("parts")
+	# The hungry gun: the belly full or empty, the jaw, and the meat that flies into the mouth
+	var belly := func() -> float:
+		var gun: Node3D = a.coop.mates.values()[0].guns[0].get_child(-1)
+		return gun.get_node("belly").scale.x if gun.has_node("belly") else 0.0
+	if who == 0:
+		p.guns.assign([a.Guns.make("glutton")])
+		p.loadout.equip(0)
+		p.weapon().fed = 1.0
+		await wait(1.0)
+	else:
+		check(await until(func() -> bool: return belly.call() > 1.15, 6), "TWO sees the full belly of the hungry gun of ONE (%.2f)" % belly.call())
+	await all_at("full")
+	if who == 0:
+		p.weapon().fed = 0.0
+		p.weapon().since = 15.0
+		await wait(1.0)
+	else:
+		check(await until(func() -> bool: return belly.call() < 0.95 and belly.call() > 0, 6), "and the empty belly (%.2f)" % belly.call())
+	await all_at("empty")
+	if who == 0:
+		for k in 5:
+			p.glutton.serves(p.position + Vector3(0, 1.5, -6), 0.1 * k, 0.1)
+		await wait(1.2)
+	else:
+		check(await until(func() -> bool: return two_sees.call("meat"), 5), "and the meat on the way into the mouth")
+	await all_at("meat")
 	if who == 0:
 		p.guns.assign([a.Guns.make("pistol")])
 		p.loadout.equip(0)

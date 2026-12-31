@@ -22,7 +22,7 @@ const MAX_LEVEL := 2
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
 const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 62.0, eye = 0.2}} # little, so you still see what comes from the sides
 # Before that, irons that suit the gun (add_irons). The rest have a post and a notch.
-const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", hangman = "ring", minigun = "web", tesla = "loop", gravity = "claws", freeze = "fangs"}
+const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", hangman = "ring", minigun = "web", tesla = "loop", glutton = "tusks", gravity = "claws", freeze = "fangs"}
 const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
@@ -94,6 +94,12 @@ const ALL := {
 		weight = 5.0, name = "SOUL SCYTHE", what = "cuts all in front of you, and heals", wonder = true, mode = "swing", damage = 350, reach = 3.8, heal = 8, delay = 0.62, auto = true, mag = 0, reserve = 0, reload = 1.0, run = 1.1, glow = "6bffd0",
 		muzzle = -0.6,
 		pap = {name = "THE HARVEST", what = "longer reach, twice the healing", damage = 900, reach = 5.5, heal = 15},
+	},
+	glutton = { # a living gun (glutton.gd): how much of the damage a shot does depends on how full the gun is. bursts: radius of what a full shot blows apart. heals: with each meal
+		weight = 4.6, name = "HUNGRY GUN", what = "kills feed the gun. No kills, and the gun bites", wonder = true, report = "sawed_off", damage = 120, pierce = 0, knock = 9.0, delay = 0.44, mag = 6, reserve = 42, reload = 2.0, glow = "ff3a2a",
+		muzzle = -0.4,
+		pap = {name = "GLUTTONY", what = "full, each shot bursts in the crowd", damage = 210, mag = 8, reserve = 64, bursts = 2.6},
+		again = {what = "bursts, and each meal heals you", heals = 5},
 	},
 	freeze = {
 		weight = 6.0, name = "FREEZE RAY", what = "freezes and shatters enemies", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,
@@ -468,11 +474,12 @@ static func add_irons(add: Callable, kind: String, line: float, front: float, ba
 					add.call(Vector3(0.008, high * 0.5, 0.012), Vector3(side * (wide + 0.009), low + high * 0.76, z), "o", side * 0.45)
 					add.call(Vector3(0.007, 0.007, 0.012), Vector3(side * wide, line, z), lit)
 				add.call(Vector3(wide * 2 + 0.03, 0.008, 0.02), Vector3(0, low + 0.002, z), "d")
-		"fangs": # a peak of ice seen through a gap
+		"fangs", "tusks": # a peak of ice seen through a gap, or the same of bone
+			var tooth := "e" if kind == "fangs" else "o"
 			line += 0.024
 			for side: float in [-1, 1]:
-				add.call(Vector3(0.008, line - foot + 0.01, 0.012), Vector3(side * 0.011, (line + foot) / 2 - 0.002, front), "e", side * 0.42)
-				add.call(Vector3(0.01, line - deck + 0.014, 0.014), Vector3(side * 0.023, (line + deck) / 2 + 0.002, back), "e", side * -0.3)
+				add.call(Vector3(0.008, line - foot + 0.01, 0.012), Vector3(side * 0.011, (line + foot) / 2 - 0.002, front), tooth, side * 0.42)
+				add.call(Vector3(0.01, line - deck + 0.014, 0.014), Vector3(side * 0.023, (line + deck) / 2 + 0.002, back), tooth, side * -0.3)
 			add.call(Vector3(0.005, 0.006, 0.013), Vector3(0, line - 0.001, front), lit)
 			add.call(Vector3(0.036, 0.008, 0.014), Vector3(0, deck + 0.003, back), steel)
 		_:

@@ -26,6 +26,7 @@ const GUNS := {
 	hangman = {hangs = -0.18, at = Vector3(0.04, -0.03, 0.05), roll = -0.3, stiff = 34, damp = 7, up = 5.2, pull = -2.0, side = 1.2, twist = -2.0, back = 1.4, slow = 1.2},
 	tesla = {hangs = -0.3, at = Vector3(0.03, 0.0, 0.04), roll = -0.2, stiff = 17, damp = 5.4, up = 3.4, pull = -4.6, side = 1.0, twist = 2.0, back = 1.6, push = 1.2, slow = 1.3},
 	gravity = {hangs = -0.24, at = Vector3(0.03, 0.0, 0.04), roll = -0.2, stiff = 20, damp = 6, up = 4.6, pull = -1.0, side = 1.6, twist = -3.0, back = 2.0, push = 2.4, slow = 1.3},
+	glutton = {hangs = -0.22, at = Vector3(0.03, -0.01, 0.04), roll = -0.25, stiff = 30, damp = 6.5, up = 5.4, pull = -2.4, side = 1.8, twist = -3.0, back = 1.5, push = 1.0, slow = 1.2},
 	freeze = {hangs = -0.2, at = Vector3(0.03, 0.0, 0.04), roll = -0.2, stiff = 22, damp = 5, up = 0.42, side = 0.5, back = 0.05, weaves = 0.26},
 	scythe = {hangs = 0.0, at = Vector3.ZERO, roll = 0.0, stiff = 60, damp = 10, slow = 1.7},
 	bow = {hangs = 0.0, at = Vector3.ZERO, roll = 0.0, stiff = 60, damp = 10},

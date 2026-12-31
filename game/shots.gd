@@ -13,7 +13,7 @@ const TROPHIES := 20 # at most
 const HEADSHOT := 2.0 # a pistol needs two, so you see the first one take a chunk
 const LIMB := 0.6 # arms and legs come off before the shots kill
 const OVERHEAT := 2.5
-const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35, hangman = 1.9} # how hard each gun jumps
+const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35, hangman = 1.9, glutton = 1.6} # how hard each gun jumps
 
 var me: Player
 var arena: Node3D:
@@ -48,9 +48,10 @@ func update_gun(delta: float) -> void:
 		bloom = 0
 		if me.reloading <= 0:
 			me.heat = 0
-			var moved := mini(s.mag - g.ammo, g.reserve)
+			var free: bool = me.glutton.feasts() # out of a body on the floor
+			var moved := mini(s.mag - g.ammo, g.reserve if not free else s.mag)
 			g.ammo += moved
-			g.reserve -= moved
+			g.reserve -= moved * int(not free)
 		return
 	var trigger := Input.is_action_pressed("shoot")
 	me.held_for = me.held_for + delta if trigger else 0.0
@@ -63,7 +64,7 @@ func update_gun(delta: float) -> void:
 		me.axe.lends_a_hand()
 	elif alone and Input.is_action_just_pressed("reload") and not me.one.reloads(g) and s.mag:
 		me.one.fumbles()
-	if g.ammo < s.mag and g.reserve > 0 and (load or me.one.again > 0) and not me.sprinting and not me.smith.roped() and not arena.ropes.held and (not alone or me.one.reloads(g)):
+	if g.ammo < s.mag and (g.reserve > 0 or g.id == "glutton" and me.glutton.body_near() != null) and (load or me.one.again > 0) and not me.sprinting and not me.smith.roped() and not arena.ropes.held and (not alone or me.one.reloads(g)):
 		me.reload_time = s.reload * (0.5 if "hands" in me.perks else 1.0) * me.smith.reloads(g) * (me.one.LONGER if alone else 1.0) * (1.5 if me.down else 1.0)
 		me.reloading = me.reload_time
 		arena.hud.did("reload")

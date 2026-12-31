@@ -39,6 +39,7 @@ const STUFF := {
 	r = {color = "8e3020", metal = 0.1, rough = 0.55, how = "paint", bare = "9aa2aa", wears = 0.45, dirt = "3a1a12"}, # red lead
 	t = {color = "74796f", metal = 0.0, rough = 0.95, how = "stone", bare = "a2a89e", wears = 0.35, dirt = "343a2a"},
 	e = {color = "c4e4f0", metal = 0.0, rough = 0.2, how = "ice", bare = "ffffff", wears = 0.5, dirt = "7ab4d2"},
+	h = {color = "b0605c", metal = 0.02, rough = 0.36, how = "leather", bare = "e8a698", wears = 0.34, dirt = "5a1a20"}, # living skin
 	v = {color = "7a0a08", metal = 0.1, rough = 0.25, how = "wet", bare = "b01410", wears = 0.0, dirt = "300404"}, # an enemy's blood
 	glove = {color = "786454", metal = 0.0, rough = 0.7, how = "leather", bare = "b89c80", wears = 0.6, dirt = "3a2c24"},
 }
