@@ -7,6 +7,7 @@ const G := 11.0
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 render_mode skip_vertex_transform, shadows_disabled;
 """ + Bits.SHARED + """
 uniform float lowest = -1e6; // the shells on floors the player has left are gone
@@ -39,7 +40,7 @@ void vertex() {
 		float near = min(1.0, 0.45 + age * 1.4); // right beside the player's eyes the shell would be as big as a bottle
 		at += x * VERTEX.x * m[2].y * near + y * VERTEX.y * m[2].y * near + z * VERTEX.z * m[2].x * near;
 		light = flared(at, n, 0.2);
-		VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+		VERTEX = (VIEW_MATRIX * vec4(at + riven(at), 1.0)).xyz;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
 }

@@ -313,6 +313,12 @@ class Site extends Node:
 			for r: Rect2i in how.holes:
 				for at: Vector2i in Arena.cells_of(r):
 					torn[at] = "O"
+		var splits: bool = Floors.plan_of(tower, number) == "rift" and not note and not how.has("holes") and not how.has("dark")
+		if splits: # the strip that falls later is made of pieces (rift.gd)
+			torn = plan.duplicate()
+			for at: Vector2i in plan:
+				if plan[at] != " " and Floors.rift(number).has_point(at):
+					torn[at] = "O"
 		# Leave a hole for the stairs coming up.
 		for r: Rect2i in Arena.pieces(torn, ".#cPSHD/T", 8, Arena.stairs_of(number - 1).cells if number > 1 else Rect2i()):
 			arena.builder.slab(root, Rect2(r.position * Arena.CELL, r.size * Arena.CELL), ground)
@@ -403,6 +409,10 @@ class Site extends Node:
 			await hung.setup(arena, number, plan, look, taken, self)
 			if note or falls: # the floor was put back on the tower before the player left
 				hung.is_over(note.get("rails", []))
+		if splits:
+			var rift := Arena.Rift.new()
+			root.add_child(rift)
+			await rift.setup(arena, number, plan, self)
 		if Rush.Bell.hangs(tower, number) and not falls:
 			Rush.Bell.hang(arena, root, plan, number, taken)
 		if tired(): await go

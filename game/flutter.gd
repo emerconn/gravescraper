@@ -20,6 +20,7 @@ const IRON := 0.2
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
 global uniform vec4 wind; // x, z: which way and how strong, then how far the gusts have run, and a clock that runs faster the harder the wind blows
@@ -106,7 +107,7 @@ void vertex() {
 		here.y = max(here.y, bounce_at.y + 0.02 + VERTEX.y * 0.01);
 	}
 	NORMAL = mat3(VIEW_MATRIX) * (x * NORMAL.x + y * NORMAL.y + z * NORMAL.z);
-	VERTEX = (VIEW_MATRIX * vec4(here, 1.0)).xyz;
+	VERTEX = (VIEW_MATRIX * vec4(here + riven(here), 1.0)).xyz;
 }
 void fragment() {
 	float iron = step(COLOR.a, 0.4), plastic = step(COLOR.a, 0.8) - iron, far = clamp(length(fwidth(spot)) * 30.0 - 0.3, 0.0, 1.0);

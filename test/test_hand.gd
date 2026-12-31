@@ -208,6 +208,7 @@ func pairs(a, p) -> void:
 			p.edge.goes(there[1], "blow"),
 		vault = func() -> void: p.holds.take("vault", Holder.new()), # over a railing (hurdle.gd)
 		hurdle = func() -> void: p.holds.take("hurdle", Holder.new()),
+		leap = func() -> void: p.holds.take("leap", Holder.new()), # to the other half of a floor (rift.gd)
 		sled = func() -> void: # on a dead enemy who lies there (sled.gd)
 			var e = dummy(a, p.position)
 			e.limp()
@@ -304,7 +305,7 @@ func pairs(a, p) -> void:
 				p.stab.finish()
 			clear(a)
 			p.flight.ends()
-			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "strap", "small", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
+			for id: String in ["fist", "rope", "leg", "sewn", "rail", "throat", "club", "staff", "doll", "collar", "sleeve", "edge", "vault", "hurdle", "leap", "wrist", "slope", "ankle", "claw", "bad", "sawing", "handless", "strap", "small", "gullet", "bench", "airborne", "sled", "lug", "load", "rodeo", "hose"] + arm:
 				p.holds.drop(id)
 			if p.axe: # the axe would come back out of the player's belt
 				p.holds.drop("axe")

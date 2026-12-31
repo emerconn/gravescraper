@@ -351,7 +351,7 @@ func _physics_process(delta: float) -> void:
 			blows.v_down = -1.0
 		if Input.is_action_just_pressed("jump") and is_on_floor():
 			holds.drop("throat") # you don't jump with 70 kilos on your arm
-		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not hurdle.vault() and not edge.vault():
+		if Input.is_action_pressed("jump") and is_on_floor() and holds.can_you(Holds.JUMP) and not hurdle.vault() and not (arena.rift and arena.rift.leaps()) and not edge.vault():
 			velocity.y = JUMP * tiny.hop()
 			edge.jumped = true
 			arena.hud.did("jump")

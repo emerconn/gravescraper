@@ -155,8 +155,9 @@ func add_light(root: Node3D, at: Vector3, look: Dictionary, shine: MeshInstance3
 func add_lamps(root: Node3D, plan: Dictionary, look: Dictionary, lamps: Array[Vector3], floor_number: int) -> void:
 	var spots := []
 	var gates := gates_of(root, plan)
+	var breaks := Floors.rift(floor_number) if Floors.plan_of(arena.tower_seed, floor_number) == "rift" else Rect2i() # nothing stands on what falls later
 	for at: Vector2i in plan:
-		if plan[at] in ".S":
+		if plan[at] in ".S" and not breaks.has_point(at):
 			for way in Floors.WAYS:
 				if plan[at + way] in "# " and [at, way] not in gates:
 					spots.append([at, way])
@@ -385,6 +386,8 @@ func add_shops(root: Node3D, plan: Dictionary, floor_number: int, saints := {}) 
 			if plan[at] == "." and [at, way] not in gates and plan[at + way] in "# " and not Floors.kept_clear(at, floor_number) and plan[at + way + side] in "# " and plan[at + way - side] in "# " and at + way not in saints \
 				and [at + side, at - side, at - way, at - way + side, at - way - side].all(func(c: Vector2i) -> bool: return plan[c] == "."):
 				spots.append([at, way])
+	if Floors.plan_of(arena.tower_seed, floor_number) == "rift":
+		spots = spots.filter(func(spot: Array) -> bool: return not Floors.rift(floor_number).grow(1).has_point(spot[0]))
 	if Arena.Goals.of(arena.tower_seed, floor_number) == "bridge": # nothing is for sale where the tower next door comes in
 		var gap: Array[Vector2i] = Arena.Goals.Bridge.cells_of(Arena.Goals.Bridge.find(plan), -3, 0)
 		spots = spots.filter(func(spot: Array) -> bool: return spot[0] not in gap)

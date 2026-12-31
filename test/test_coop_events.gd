@@ -910,6 +910,10 @@ func amid4() -> void:
 			a.lift.due.values().map(func(d: Dictionary) -> void: d.merge({jumps = 0, drops = 0}, true)) # nobody comes aboard while both games are compared
 			a.to_spawn = 0
 			a.slay_all()],
+		["the halves sway", range(1, 40).filter(func(k: int) -> bool: return load("res://game/floors.gd").splits(1, k))[0], func() -> void:
+			await until(func() -> bool: return a.level.has_meta("dressed"), 9)
+			a.rift.goes()
+			await until(func() -> bool: return a.rift.mood == "sways", 14)],
 	])
 
 # The first boss's floor from there on beside which a lift has room.
@@ -1120,6 +1124,7 @@ func whole_game() -> Dictionary:
 		over = [R.above.waiting(), R.above.many], steps = R.above.stepped.duplicate(), night = [a.debt.phase, a.debt.coming.size(), a.debt.climbing.size()],
 		derrick = [a.rig.derrick.is_down(), a.level.get_meta("wrecks", []).size()] if a.rig and a.rig.derrick else [],
 		worm = [a.Worm.Tunnel.mouths(a), a.level.get_meta("wrecks", []).filter(func(w: Array) -> bool: return w[0] == "arch").size(), a.worm.left],
+		rift = [a.rift.mood, a.rift.cells.filter(func(c: Vector2i) -> bool: return a.map[c] == " ").size()] if a.rift else [],
 		bowels = [a.bowels.health, a.bowels.dead >= 0, a.bowels.mouths.values().map(func(m: Dictionary) -> String: return m.state)] if a.bowels else [],
 		goal = [a.goal.kind, a.goal.done, a.goal.gone, a.goal.shares.map(func(x: float) -> float: return snappedf(x, 0.25)), a.goal.marks.size(), a.goal.bites if not a.coop.leads() or a.goal.kind != "drill" else a.goal.bites] if a.goal else [],
 		cut = a.shell.lamps.map(func(l: Dictionary) -> bool: return l.get("cut", false)) if a.shell else [],

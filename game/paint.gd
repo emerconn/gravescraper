@@ -13,6 +13,7 @@ shader_type spatial;
 #include "res://game/around.gdshaderinc"
 #include "res://game/seen.gdshaderinc"
 #include "res://game/disco.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 render_mode ambient_light_disabled; // the engine would look for what each dot reflects, also on dry stone (reflections.gd)
 uniform vec4 albedo_color = vec4(1.0);
 uniform vec4 emission = vec4(0.0, 0.0, 0.0, 1.0);
@@ -62,6 +63,7 @@ varying flat vec3 under;
 varying flat float up;
 varying float high_up;
 varying vec3 lies_at; // where in the world, for light()
+varying vec3 swayed; // how far this point is drawn from the point's own place (rift.gdshaderinc)
 varying float reflects; // 1: water or fresh blood lies here, as flat as glass
 const float PORE = 160.0; // blocks to a metre of skin
 
@@ -163,6 +165,11 @@ void vertex() {
 	if (forged > 0.5) {
 		half_face = UV2; // how the block looked when the gun was new (like_new in forge.gd)
 	}
+	swayed = vec3(0.0);
+	if (rift.w > 0.5) {
+		swayed = riven(world);
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * swayed;
+	}
 }
 
 void fragment() {
@@ -175,7 +182,7 @@ void fragment() {
 	reflects = 0.0;
 	float soaked = 0.0, falls = 0.0; // by the rain, and how much rain falls there now
 	if (rain.z > 0.0 && flesh < 0.5 && forged < 0.5) {
-		vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - swayed;
 		falls = mix(1.0, texture(bounced, (lies.xz + (mat3(INV_VIEW_MATRIX) * NORMAL).xz * 0.6 + 32.0) / 128.0).a, step(abs(lies.y - bounce_at.y - 2.0), 3.0)); // only where the sky can be seen
 		soaked = rain.z * smoothstep(0.4, 0.75, falls) * (1.0 - rain.w * step(lies.y, bounce_at.y + 5.95)); // the next floor is a roof (6 m up)
 		falls = rain.x * smoothstep(0.8, 0.95, falls);
@@ -280,7 +287,7 @@ void fragment() {
 			}
 		}
 		if (living > 0.5) {
-			vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+			vec3 lies = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - swayed;
 			float far = distance(lies, pulse_at.xyz), dead = smoothstep(0.0, 1.5, pulse.w - far), vein = form.a * (1.0 - reflects);
 			vec2 late = pulse.xy - far;
 			vec2 runs = step(vec2(0.0), late) * exp(-late * 0.75);
@@ -431,7 +438,7 @@ void fragment() {
 		float glint = step(0.92, grain) * pow(max(sin(when + dot(slant, vec2(cos(when * 3.0), sin(when * 3.0))) * 7.0 + TIME * (0.5 + fract(grain * 13.0))), 0.0), 20.0) * (1.0 - far * 0.6);
 		shine = paint * 0.24 + vec3(0.75, 0.93, 1.0) * glint * 1.9; // a little light from the ice, or nobody would see the ice on a dark floor
 	}
-	vec3 here_ = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, faces = mat3(INV_VIEW_MATRIX) * NORMAL;
+	vec3 here_ = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - swayed, faces = mat3(INV_VIEW_MATRIX) * NORMAL;
 	//HOLE_SHOWN
 	if (heart_at.w > 0.0) { // nearly dead: each heartbeat runs out as a ring of light, block by block
 		vec3 off = (floor(here_ * 6.0 + faces * 0.1) + 0.5) / 6.0 - heart_at.xyz;
@@ -456,7 +463,7 @@ void fragment() {
 			here_.xz += off_middle;
 			faces = mat3(INV_VIEW_MATRIX) * normalize(leans);
 		}
-		EMISSION += reflects_back(here_, normalize(here_ - CAMERA_POSITION_WORLD), faces, mat3(INV_VIEW_MATRIX) * plain, rough, mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, metal), metal, air, rnd(floor(at * 32.0)), up > 0.5 ? 1.0 : reflects);
+		EMISSION += reflects_back(here_, normalize(here_ + swayed - CAMERA_POSITION_WORLD), faces, mat3(INV_VIEW_MATRIX) * plain, rough, mix(vec3(0.16 * SPECULAR * SPECULAR), ALBEDO, metal), metal, air, rnd(floor(at * 32.0)), up > 0.5 ? 1.0 : reflects);
 	}
 }
 
@@ -504,15 +511,15 @@ vec2 block_at(vec3 w) { // gone, and how burnt. w: where, over the floor. What s
 bool is_gone(vec3 w) { return block_at(w).r > 0.5; }
 """
 const HOLE_LEFT := """
-	if (is_gone((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0) - mat3(INV_VIEW_MATRIX) * NORMAL * 0.004)) { discard; }
+	if (is_gone((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - swayed - vec3(0.0, ground, 0.0) - mat3(INV_VIEW_MATRIX) * NORMAL * 0.004)) { discard; }
 """
 const HOLE_SEEN := """
-	vec3 from_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(0.0, ground, 0.0), broken = vec3(0.0), broken_way = mat3(INV_VIEW_MATRIX) * NORMAL;
+	vec3 from_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - swayed - vec3(0.0, ground, 0.0), broken = vec3(0.0), broken_way = mat3(INV_VIEW_MATRIX) * NORMAL;
 	vec3 behind = from_here - broken_way * 0.004;
 	bool there = false;
 	DEPTH = FRAGCOORD.z;
 	if (is_gone(behind + 0.0007) || is_gone(behind - 0.0007)) { // a hair more than what's left out of the outside, or there would be gaps between the two
-		vec3 dir = PROJECTION_MATRIX[3][3] > 0.5 ? -INV_VIEW_MATRIX[2].xyz : normalize(from_here + vec3(0.0, ground, 0.0) - INV_VIEW_MATRIX[3].xyz);
+		vec3 dir = PROJECTION_MATRIX[3][3] > 0.5 ? -INV_VIEW_MATRIX[2].xyz : normalize(from_here + swayed + vec3(0.0, ground, 0.0) - INV_VIEW_MATRIX[3].xyz);
 		dir += vec3(0.00001);
 		vec3 p = from_here + dir * 0.003, c = floor(p * 4.0), way = sign(dir), next = ((c + step(vec3(0.0), dir)) * 0.25 - p) / dir, each = 0.25 / abs(dir);
 		float t = 0.0;
@@ -547,7 +554,7 @@ const HOLE_SHOWN := """
 		metal = 0.0;
 		shine = vec3(0.0);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (faces + (vec3(grain, rnd(floor(flat_ * 32.0) + 9.0), lump) - 0.5) * 0.35));
-		LIGHT_VERTEX = (VIEW_MATRIX * vec4(here_, 1.0)).xyz;
+		LIGHT_VERTEX = (VIEW_MATRIX * vec4(here_ + swayed, 1.0)).xyz;
 		vec4 seen_there = PROJECTION_MATRIX * vec4(LIGHT_VERTEX, 1.0);
 		DEPTH = seen_there.z / seen_there.w;
 	}

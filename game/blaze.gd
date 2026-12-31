@@ -31,6 +31,7 @@ const TONGUES := 36 # copies to a cell, for a hedge. Everything lower has fewer
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 render_mode unshaded, skip_vertex_transform, shadows_disabled;
 uniform float now = 0.0;
 uniform vec3 wind = vec3(0.0);
@@ -79,7 +80,7 @@ void vertex() { // one copy is one tongue. The copy: how wide the cell is, how h
 		float turn = b.z * 3.1416 + now * (b.y - 0.5) * 3.0, co = cos(turn), si = sin(turn);
 		vec3 box = vec3(VERTEX.x * co - VERTEX.z * si, VERTEX.y * 1.5, VERTEX.x * si + VERTEX.z * co);
 		fire = hue * smoothstep(0.08, 0.4, heat) * mix(1.0, 2.3, smoothstep(0.6, 1.0, heat)) * (0.6 + 0.4 * abs(NORMAL.y));
-		VERTEX = (VIEW_MATRIX * vec4(at + box * size, 1.0)).xyz;
+		VERTEX = (VIEW_MATRIX * vec4(at + riven(at) + box * size, 1.0)).xyz;
 	}
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }

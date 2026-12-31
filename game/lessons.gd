@@ -51,6 +51,7 @@ const ALL := [
 	["THE EDGE", "Wings", "[SPACE] Open the wings in the air", "SPACE beats the wings, C folds the wings. Dead skin doesn't last.", ["glided"], "god;floor 1;calm;wait 1;go middle;wings on", 0, true],
 	["THE EDGE", "Not today", "[V] Kick, F: hold on, CLICK: shoot", "The dead drag you to the edge when you lie there. Get free before the edge.", ["freed"], "floor 10;calm;wait 1;go middle;spawn walker 3;wait 4;die", 0, true],
 	["THE EDGE", "The last ride", "[F] Ride the warhead down", "Nobody comes back from that ride, but the floor is won.", ["rodeo"], "god;floor 2;calm;wait 5;rodeo", 0, true],
+	["THE EDGE", "To the other half", "[SPACE] Jump when the gap is small", "Run up, and wait for the wind. A little too short, and your hand gets the rim.", ["leaped"], "god;crack;wait 14", 0, true],
 	["THE FLOOR", "Get well", "[WASD] Walk over the medkit", "One on every floor, for the moment when the heart turns black.", ["medkit"], "god;floor 1;calm;health -70;go medkit", 0, false],
 	["THE FLOOR", "Up the stairs", "[WASD] Walk up the stairs", "Nobody left, and the next floor comes down with stairs.", ["stairs"], "god;floor 1;clear;wait 5;go stairs", 0, false],
 	["THE FLOOR", "Ring the bell", "[V] Hit the bell, or shoot the bell", "Everybody comes at once. Live, and there is one coffin more.", ["bell"], "god;ammo;give rifle;floor 2;wait 1;bell", 0, false],

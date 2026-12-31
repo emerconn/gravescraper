@@ -102,7 +102,7 @@ func begin() -> void:
 	stops()
 	dusty = 0.0
 	cleared = false
-	if arena.wave >= FROM and arena.wave % arena.BOSS_EVERY != 0 and not arena.crane and not arena.is_dark():
+	if arena.wave >= FROM and arena.wave % arena.BOSS_EVERY != 0 and not arena.crane and not arena.rift and not arena.is_dark(): # on a floor that splits everybody has to wait for the wind
 		left = FIGHT + EACH * arena.to_spawn + (JOB if arena.goal else 0.0)
 
 # The player is on another floor. A Collector who is here stays behind, and is gone when the stairs have closed.

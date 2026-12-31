@@ -221,6 +221,20 @@ func late(e: Variant, from: Vector3) -> Vector3:
 
 # Everything along a line of fire: zombies the shot goes through, then where the shot stops.
 func trace(dir: Vector3, pierce: int, from := me.camera.global_position, reach := 100.0, skip: Array[RID] = []) -> Dictionary:
+	var parts: Array = arena.rift.bends(from, dir, reach) if arena.rift else []
+	if parts.size() < 2:
+		return trace_on(dir, pierce, from, reach, skip)
+	var all := {hits = [], dead = [], end = from, wall = false}
+	for p: Array in parts: # over the gap to the other half of the floor, where the player sees everything elsewhere (rift.gd)
+		var found := trace_on(p[1], pierce - all.hits.size(), p[0], p[2], skip)
+		found.hits = all.hits + found.hits
+		found.dead = all.dead + found.dead
+		all = found
+		if found.wall or found.hits.size() > pierce:
+			break
+	return all
+
+func trace_on(dir: Vector3, pierce: int, from: Vector3, reach: float, skip: Array[RID]) -> Dictionary:
 	var found := {hits = [], dead = [], end = from + dir * reach, wall = false}
 	while true:
 		var hit: Dictionary = arena.ray(from, from + dir * reach, Arena.WORLD | Arena.ENEMY | Arena.DEAD | Arena.ROOF, skip)

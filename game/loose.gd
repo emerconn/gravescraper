@@ -145,6 +145,7 @@ func made(kind: String, code := 0) -> RigidBody3D:
 
 # The mason puts the things of a floor down, from the tower's seed.
 func lays(root: Node3D, plan: Dictionary, wall: String, number: int, taken: Dictionary, site: Node) -> void:
+	var breaks: Rect2i = Floors.rift(number) if Floors.plan_of(arena.tower_seed, number) == "rift" else Rect2i() # that strip falls later (rift.gd)
 	var all := []
 	root.set_meta("loose", all)
 	var kinds := []
@@ -157,7 +158,7 @@ func lays(root: Node3D, plan: Dictionary, wall: String, number: int, taken: Dict
 	var by_wall := []
 	var open := []
 	for at: Vector2i in plan:
-		if plan[at] != "." or Floors.kept_clear(at, number) or at in taken:
+		if plan[at] != "." or Floors.kept_clear(at, number) or at in taken or breaks.has_point(at):
 			continue
 		var walls := Floors.WAYS.filter(func(way: Vector2i) -> bool: return plan.get(at + way, " ") in ["#", "c"])
 		(by_wall if walls else open).append([at, walls])

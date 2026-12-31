@@ -13,6 +13,7 @@ const STAINS := 10 # that land in one physics step
 const MARKS := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 varying flat float wet;
 varying vec3 at;
@@ -35,6 +36,7 @@ void vertex() {
 	wet = step(0.9, COLOR.a);
 	on_cell = INSTANCE_CUSTOM;
 	into = -normalize(MODEL_MATRIX[1].xyz) * 0.05;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * riven(middle);
 }
 bool is_bare(vec3 w) { // nothing stands there any more. What is gone takes the mark along, block by block
 	if (on_cell.z < 0.5 || w.y < ground - 0.1 || w.y > ground + 4.6) { return false; } // on the next floor there are other holes (`strips`)

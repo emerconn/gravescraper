@@ -205,7 +205,7 @@ func job() -> void:
 	var a: Node3D = await new_game()
 	var p = a.player
 	p.god = true
-	for of: Array in [[5, 3], [1, 11]]:
+	for of: Array in [[5, 3], [1, range(6, 60).filter(func(n: int) -> bool: return a.Goals.of(1, n) == "blowout")[0]]]:
 		await up_to(a, of[0], of[1])
 		var g = a.goal
 		var d = a.rig.derrick

@@ -326,7 +326,7 @@ func watch(delta: float) -> void:
 				arena.play("grate_drop")
 			me.fall.lands(0.8, me.velocity)
 	falls_for = falls_for + delta if lands else 0.0
-	if how or me.suit or me.down or arena.over or me.flight.how or arena.freefall.how == "falls": # flight.gd has another way of getting the player here
+	if how or me.suit or me.down or arena.over or me.flight.how or me.holds.has("leap") or arena.freefall.how == "falls": # flight.gd has another way of getting the player here
 		pinned = 0.0
 		return
 	leans_on(delta)

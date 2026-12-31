@@ -14,6 +14,7 @@ const LEAVES := {jet = 70, sheet = 130, arc = 130, spurt = 24} # blocks that go 
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 render_mode skip_vertex_transform, shadows_disabled;
 """ + Bits.SHARED + """
 varying vec3 paint;
@@ -114,7 +115,7 @@ void vertex() {
 		paint = mix(vec3(0.3, 0.0, 0.006), vec3(0.74, 0.014, 0.009), thin) * (kind == 1 ? 0.45 + 0.65 * own.x : 0.75 + 0.4 * own.x);
 		vec3 at = m[3].xyz + mid + q;
 		lit = paint * (1.0 - 1.0 / (1.0 + flared(at, n, 0.35).r));
-		VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+		VERTEX = (VIEW_MATRIX * vec4(at + riven(at), 1.0)).xyz;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
 }

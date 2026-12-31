@@ -1131,6 +1131,8 @@ func find_way(target: Vector3) -> void:
 		unseen = 0.0
 	if not burrow and arena.holes.tunnels:
 		burrow = Burrow.find(self, target)
+	if not burrow and arena.rift:
+		burrow = arena.rift.finds(self, target)
 
 # Down into the ground here, and up again there.
 func goes_under(at: Vector3) -> void:

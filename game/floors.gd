@@ -28,7 +28,8 @@ const STAGE := 3.0 # half as wide as the round stage in the hall is, in cells,
 const SEATS := 5.1 # how far from the middle of the stage the rope before the dead audience is,
 const ARC := 1.05 # and how far the seats go round the stage to each side
 const ALIVE := 6 # from this floor on: the first floor under a roof is made of flesh, once in a run (bowels.gd)
-const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95, railway = 1.5} # walls and shafts take up a lot of the room
+const SPLIT := 8 # from this floor on: the first floor without another big moment breaks in two, once in a run (rift.gd)
+const ROOMY := {inside = 1.55, rig = 1.6, crane = 0.95, railway = 1.5, rift = 1.2} # walls and shafts take up a lot of the room
 
 # How a theme looks is up to dressing.gd; "wall" and "crate" say which dressing.gd builders to use. Each theme has two separate colours, so the player knows
 # the theme by the colours alone: lamp is the light, shade is what the moon, the air and the dark are toned with. left: how much of all other colours is left (film.gd).
@@ -66,6 +67,7 @@ const PLANS := {
 	nave = {wide = 0.62, shell = "inside"}, # a long hall of columns, with chapels off the hall
 	studio = {wide = 1.1, shell = "inside", once = true}, # a round stage, a dead audience around the stage, and painted scenery (studio.gd)
 	bowels = {wide = 1.1, shell = "inside", once = true}, # chambers without a straight wall, a throat from each to the next, and somewhere a heart
+	rift = {wide = 1.45, shell = "open", once = true}, # breaks in two in the middle of the fight, along the cells of `rift`
 	gantry = {wide = 1.15, shell = "rig"}, # walkways over the floor, and two shafts in the floor
 	derrick = {wide = 1.1, shell = "rig"}, # one big shaft with a drill in the shaft
 	stacks = {wide = 1.2, shell = "rig"}, # platforms everywhere
@@ -74,7 +76,7 @@ const PLANS := {
 	lift = {wide = 1.0, shell = "open", once = true}, # the deck of the lift on the outside of the tower (lift.gd). Never a floor that the player climbs to
 }
 # What each is called where you choose your next floor.
-const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", bowels = "THE BOWELS", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN", lift = "THE LIFT"}
+const NAMES := {yard = "OPEN GROUND", streets = "STREETS", rooms = "ROOMS", aisles = "LONG AISLES", maze = "A MAZE", rings = "RINGS", nave = "A GREAT NAVE", islands = "ISLANDS", wards = "CORRIDORS", hall = "HALL AND CHAMBERS", bowels = "THE BOWELS", rift = "OPEN GROUND", studio = "A SHOW", gantry = "GANTRIES", derrick = "THE DRILL", stacks = "HIGH PLATFORMS", crane = "FROM A CRANE", railway = "THE NIGHT TRAIN", lift = "THE LIFT"}
 # What can be different about the other floor the player could climb to: worse in one way, and worth the trouble in another. from: which floor.
 # arena.gd does all the twists: search for the name in quotes.
 const TWISTS := {
@@ -96,6 +98,7 @@ const PATCHES := [
 	[["####", "....", "....", "...."], ["#...", "#...", "#...", "#..."], ["##..", "....", "....", "..##"], ["....", "....", "##.#", "...."]],
 	[["....", "....", "....", "...."], ["....", "....", "..c.", "...."]],
 ]
+const STAIRS_IN: Array[Vector2i] = [Vector2i(2, 5), Vector2i(14, 5)] # a cell of the stairs in each half (STAIRS in arena.gd)
 const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 static var made := {} # the last few maps, because each takes a moment
@@ -105,6 +108,7 @@ static var drawing := {} # and the map that another thread is working on: [task,
 static var picked := {} # floor number: {plan, twist}, where you chose the other one
 static var grown: Array[String] = [] # what the leader has nailed to the dead tree (nails.gd): the twists in there are open
 static var living := {} # tower: which floor is made of flesh
+static var splitting := {} # and which floor breaks in two
 static var courses := {} # tower and block: the shells of the block's floors
 
 static func block_of(floor_number: int) -> int:
@@ -188,6 +192,9 @@ static func usual_theme(tower: int, floor_number: int) -> Dictionary:
 		return THEMES[THEMES.find_custom(func(t: Dictionary) -> bool: return t.wall == "flat")]
 	if lives(tower, floor_number):
 		return THEMES[THEMES.find_custom(func(t: Dictionary) -> bool: return t.name == "THE BOWELS")]
+	if splits(tower, floor_number): # looks like any floor, until the crack comes
+		var beside := [floor_number - 1, floor_number + 1].filter(func(n: int) -> bool: return n % Arena.BOSS_EVERY != 0).map(func(n: int) -> String: return usual_theme(tower, n).name) # a boss's floor asks for this one
+		return shuffled(themes_of("open"), "%d split" % tower).filter(func(t: Dictionary) -> bool: return t.name not in beside)[0]
 	var turn := turn_of(tower, floor_number)
 	if floor_number % Arena.BOSS_EVERY == 0:
 		return other_theme(tower, floor_number, THEMES.filter(func(t: Dictionary) -> bool: return t.shell != "crane" and not t.has("once")))
@@ -243,7 +250,7 @@ static func hoisted(tower: int, floor_number: int) -> bool:
 
 # Whether the next floor hangs over this one on chains (slab.gd): only out in the open, never under a boss's floor, with the crane or on a rig.
 static func slabbed(tower: int, floor_number: int) -> bool:
-	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or falls(tower, floor_number) or shell(tower, floor_number) != "open" or plan_of(tower, floor_number) in ["crane", "railway"] or plan_of(tower, floor_number + 1) == "crane":
+	if floor_number < SLAB or floor_number % Arena.BOSS_EVERY in [0, Arena.BOSS_EVERY - 1] or falls(tower, floor_number) or splits(tower, floor_number) or shell(tower, floor_number) != "open" or plan_of(tower, floor_number) in ["crane", "railway"] or plan_of(tower, floor_number + 1) == "crane":
 		return false
 	var rng := Arena.seeded(hash("%d/%d/chains" % [tower, floor_number]))
 	return has_slab(tower) if floor_number == SLAB else rng.randf() < SLABS
@@ -291,6 +298,21 @@ static func lives(tower: int, floor_number: int) -> bool:
 		living[tower] = n
 	return living[tower] == floor_number
 
+# The floor that breaks in two. Never a floor that lies in the open anyway: the slab, the bridge and the falling floor need every open floor.
+static func splits(tower: int, floor_number: int) -> bool:
+	if floor_number < SPLIT:
+		return false
+	if tower not in splitting:
+		var n := SPLIT
+		while n % Arena.BOSS_EVERY == 0 or hoisted(tower, n) or falls(tower, n) or lives(tower, n) or on_air(tower, n) or turn_of(tower, n)[0] == "open":
+			n += 1
+		splitting[tower] = n
+	return splitting[tower] == floor_number
+
+# The strip of cells that breaks away there, two cells wide and as deep as the floor: between the stairs the player came by and the stairs the player leaves by.
+static func rift(floor_number: int) -> Rect2i:
+	return Rect2i(11 if floor_number & 1 else 5, -99, 2, 199)
+
 # The cell in which the heart of that floor beats, with walls all round.
 static func heart(tower: int, floor_number: int) -> Vector2i:
 	generate(tower, floor_number)
@@ -298,7 +320,7 @@ static func heart(tower: int, floor_number: int) -> Vector2i:
 
 # Some floors everybody has to meet, so there's only one way up to such a floor.
 static func one_way(floor_number: int, tower := 0) -> bool:
-	return floor_number % Arena.BOSS_EVERY == 0 or floor_number == HOIST or tower > 0 and lives(tower, floor_number)
+	return floor_number % Arena.BOSS_EVERY == 0 or floor_number == HOIST or tower > 0 and (lives(tower, floor_number) or splits(tower, floor_number))
 
 # Black Forge is out there while you fight: on the floor before the first boss, and after that boss on every floor (the user, 2026-12-30).
 const PRESSES := 6 # from this floor on
@@ -338,6 +360,8 @@ static func usual_plan(tower: int, floor_number: int) -> String:
 		return "crane"
 	if lives(tower, floor_number):
 		return "bowels"
+	if splits(tower, floor_number):
+		return "rift"
 	var turn := turn_of(tower, floor_number)
 	if floor_number == 2: # a corridor full of doors, to begin with
 		return "wards"
@@ -359,7 +383,7 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 	var rng := Arena.seeded(hash("%d/%d/size" % [tower, floor_number]))
 	var plan := plan_of(tower, floor_number)
 	var cells := roundi(mini(START + (floor_number - 1) * GROW, MOST) * ROOMY.get(plan, ROOMY.get(PLANS[plan].shell, 1.0)))
-	var shape: float = PLANS[plan].wide if rng.randf() < 0.6 else 1 / PLANS[plan].wide
+	var shape: float = PLANS[plan].wide if rng.randf() < 0.6 or plan == "rift" else 1 / PLANS[plan].wide
 	var least := Vector2i(Arena.COLS, Arena.ROWS) # with that ring
 	var size := Vector2i(maxi(roundi(sqrt(cells * shape)), least.x - 2), 0)
 	size.y = maxi(roundi(float(cells) / size.x), least.y + (9 if plan == "railway" else -2)) # with the tracks, and what lies behind the tracks
@@ -379,6 +403,8 @@ static func area(tower: int, floor_number: int) -> Rect2i:
 			from[i] = ends[1 - floor_number % 2]
 		elif plan == "studio" and i == 0:
 			from[i] = [least.x - size.x, 0][rng.randi() % 2]
+		elif plan == "rift" and i == 0: # room on both sides of the crack
+			from[i] = ends[floor_number & 1]
 		elif plan == "crane": # the same on every side of the hook
 			from[i] = (least[i] - size[i]) / 2
 	return Rect2i(from, size)
@@ -466,11 +492,12 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 		"hall": hall(rng, map, inside)
 		"studio": studio(rng, map, all)
 		"bowels": bowels(rng, map, inside)
+		"rift": halves(rng, map, inside, floor_number)
 		"gantry", "derrick", "stacks": yard(rng, map, inside)
 	var shafts: Array[Rect2i] = []
 	if PLANS[plan].shell == "rig":
 		shafts = Rig.shafts(rng, map, inside, floor_number, plan)
-	elif plan not in ["islands", "crane", "railway", "studio", "bowels"] and rng.randf() < 0.4: # the same on both sides
+	elif plan not in ["islands", "crane", "railway", "studio", "bowels", "rift"] and rng.randf() < 0.4: # the same on both sides
 		for at: Vector2i in map:
 			var other := Vector2i(all.position.x + all.end.x - 1 - at.x, at.y)
 			if at.x < other.x:
@@ -480,7 +507,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	fill(map, landing(floor_number), ".")
 	fill(map, lane(floor_number), ".")
 	var indoors: bool = PLANS[plan].shell == "inside"
-	if floor_number > 1 and plan not in ["islands", "crane", "railway", "studio", "bowels"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
+	if floor_number > 1 and plan not in ["islands", "crane", "railway", "studio", "bowels", "rift"] and PLANS[plan].shell != "rig" and rng.randf() < (0.7 if not indoors else 0.25):
 		cut_away(rng, map, inside, floor_number)
 	if floor_number == 1:
 		fill(map, Rect2i(7, Arena.ROWS - 4, 3, 3), ".")
@@ -488,6 +515,8 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	if indoors:
 		wall_in(rng, map, floor_number)
 	join(map, inside)
+	if plan == "rift":
+		joins_halves(map, inside, floor_number)
 	if plan == "bowels":
 		heart_at = walls_up(rng, map, floor_number)
 	if indoors:
@@ -495,7 +524,7 @@ static func draw(tower: int, floor_number: int, all: Rect2i, plan: String) -> Ar
 	elif PLANS[plan].shell == "rig":
 		laid = Rig.lay(rng, map, inside, floor_number, plan, shafts)
 		join(map, inside)
-	bury(rng, map, floor_number, inside if plan == "crane" else Rect2i(), beyond(floor_number, inside) if plan == "railway" else Rect2i())
+	bury(rng, map, floor_number, inside if plan == "crane" else Rect2i(), beyond(floor_number, inside) if plan == "railway" else Rect2i(), rift(floor_number).grow(1) if plan == "rift" else Rect2i())
 	return [map, laid, roof_of(tower, floor_number, map) if indoors else {}, heart_at]
 
 # Inside, the stairs and the space for the shops are separate rooms, with walls around the rooms and ways out every few metres.
@@ -579,9 +608,9 @@ static func kept_clear(at: Vector2i, floor_number: int) -> bool:
 	return near_stairs(at) or landing(floor_number).has_point(at) or lane(floor_number).has_point(at)
 
 # Opens a way to every place that is walled off. Over a gap that makes a bridge.
-static func join(map: Dictionary, inside: Rect2i) -> void:
+static func join(map: Dictionary, inside: Rect2i, from_stairs: Vector2i = Arena.STAIRS[0].cells.position) -> void:
 	var reached := {}
-	flood(map, reached, Arena.STAIRS[0].cells.position)
+	flood(map, reached, from_stairs)
 	for start: Vector2i in map:
 		if map[start] in "#c /" or start in reached:
 			continue
@@ -614,12 +643,12 @@ static func flood(map: Dictionary, reached: Dictionary, start: Vector2i) -> void
 				queue.append(at + way)
 
 # Graves all over, so there's always one near the player but not too near, and somewhere the one medkit.
-# hangs: the floor hangs from chains at the corners, so the corners have to stay clear. most: where three of four graves belong
-static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int, hangs := Rect2i(), most := Rect2i()) -> void:
+# hangs: the floor hangs from chains at the corners, so the corners have to stay clear. most: where three of four graves belong. breaks: what falls down the tower later (rift.gd)
+static func bury(rng: RandomNumberGenerator, map: Dictionary, floor_number: int, hangs := Rect2i(), most := Rect2i(), breaks := Rect2i()) -> void:
 	var free: Array[Vector2i] = []
 	for at: Vector2i in map:
 		var corner := mini(at.x - hangs.position.x, hangs.end.x - 1 - at.x) < 3 and mini(at.y - hangs.position.y, hangs.end.y - 1 - at.y) < 3
-		if map[at] == "." and not kept_clear(at, floor_number) and not (hangs.has_area() and corner):
+		if map[at] == "." and not kept_clear(at, floor_number) and not (hangs.has_area() and corner) and not breaks.has_point(at):
 			free.append(at)
 	var graves: Array[Vector2i] = []
 	var want := clampi(free.size() / GRAVES, 8, 20)
@@ -966,6 +995,21 @@ static func bowels(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i) 
 		for c: Vector2i in [[at], [at, by], [at, by], [by], []][kind]:
 			if inside.has_point(c):
 				map[c] = "#" if kind == 0 else "c"
+
+# Open ground with cover, and nothing on the strip that breaks away or beside the strip: there everybody runs up to jump.
+static func halves(rng: RandomNumberGenerator, map: Dictionary, inside: Rect2i, floor_number: int) -> void:
+	yard(rng, map, inside)
+	fill(map, rift(floor_number).grow(1), ".")
+
+# Every place has to be reached without the strip.
+static func joins_halves(map: Dictionary, inside: Rect2i, floor_number: int) -> void:
+	var strip := rift(floor_number)
+	var half := map.duplicate()
+	fill(half, strip, " ")
+	for side: Rect2i in [Rect2i(inside.position, Vector2i(strip.position.x - inside.position.x, inside.size.y)), Rect2i(strip.end.x, inside.position.y, inside.end.x - strip.end.x, inside.size.y)]:
+		join(half, side, STAIRS_IN[int(side.position.x > strip.position.x)])
+		for at in Arena.cells_of(side):
+			map[at] = half[at]
 
 # Three by three cells of wall for the heart, far from the stairs, where most of that was wall before. Every other place can still be reached.
 static func walls_up(rng: RandomNumberGenerator, map: Dictionary, floor_number: int) -> Vector2i:

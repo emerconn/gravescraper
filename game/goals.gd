@@ -73,7 +73,7 @@ static func of(tower: int, n: int) -> String:
 
 # And what goal the floor would have, whatever the player chose.
 static func usual(tower: int, n: int) -> String:
-	if n < 3 or n % Arena.BOSS_EVERY == 0 or Floors.hoisted(tower, n) or Floors.slabbed(tower, n) or Floors.falls(tower, n) or Floors.on_air(tower, n) or Floors.lives(tower, n):
+	if n < 3 or n % Arena.BOSS_EVERY == 0 or Floors.hoisted(tower, n) or Floors.slabbed(tower, n) or Floors.falls(tower, n) or Floors.on_air(tower, n) or Floors.lives(tower, n) or Floors.splits(tower, n):
 		return ""
 	if Floors.usual_plan(tower, n) in Rig.DERRICKS:
 		return "blowout"

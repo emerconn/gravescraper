@@ -16,6 +16,7 @@ const JUMPS := 14.0 # metres in one frame: whatever the ribbon goes after has be
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 render_mode cull_disabled, shadows_disabled, vertex_lighting, specular_disabled;
 instance uniform float how = 0.0;
 instance uniform float across = 6.0;
@@ -26,6 +27,7 @@ instance uniform vec3 goes = vec3(0.0); // how far the holder of the blade walks
 void vertex() { // CUSTOM0: which way the ribbon goes, and half as wide as the ribbon is
 	mat3 turned = transpose(mat3(MODEL_MATRIX));
 	VERTEX += turned * goes * (1.0 - COLOR.a);
+	VERTEX += turned * riven((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	vec3 off = VERTEX + turned * (NODE_POSITION_WORLD - CAMERA_POSITION_WORLD);
 	vec3 side = cross(off, CUSTOM0.xyz);
 	if (dot(side, side) > 0.0) { // always broad side to the eyes, and thin right before the eyes

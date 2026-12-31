@@ -27,6 +27,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
 | `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm*.gd` | Worm |
 | `bowels`, `mouths` | `test_bowels.gd`, `coop` | The floor made of flesh: mouths, wounds that close, the heart, alone and with a friend |
+| `rift`, `apart` | `test_rift.gd`, `coop` | The floor that splits in two: the strip, the jump, shots and enemies across, the end, alone and with a friend |
 | `bot` | `test_rules.gd` | A bot clears and climbs three floors |
 | `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Edge. Hook. The coffin falls |
 | `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |

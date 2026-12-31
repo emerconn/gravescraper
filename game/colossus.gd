@@ -382,13 +382,13 @@ func place_arm(k: int, wrist: Vector3, fingers: Vector3) -> void:
 # Whether floor n leaves the outside to the giant: no boss, no crane, no show and no other tower that falls. Nobody sees a walk through the windows of a church, and no hand finds a hold on a rig. For a visit right beside the tower no crane may wait for the next floor either.
 static func fits(tower: int, n: int, which: int) -> bool:
 	var theme: Dictionary = Arena.Floors.theme(tower, n)
-	return n % Arena.BOSS_EVERY != 0 and n <= LAST and Arena.Floors.plan_of(tower, n) not in ["crane", "studio"] and (theme.wall != "arch" if which < HANDS else theme.shell != "rig") and (which < 2 or Arena.Floors.plan_of(tower, n + 1) != "crane") and not Arena.Floors.slabbed(tower, n) and not Arena.Floors.falls(tower, n) and Arena.Goals.of(tower, n) != "bridge"
+	return n % Arena.BOSS_EVERY != 0 and n <= LAST and Arena.Floors.plan_of(tower, n) not in ["crane", "studio", "rift"] and (theme.wall != "arch" if which < HANDS else theme.shell != "rig") and (which < 2 or Arena.Floors.plan_of(tower, n + 1) != "crane") and not Arena.Floors.slabbed(tower, n) and not Arena.Floors.falls(tower, n) and Arena.Goals.of(tower, n) != "bridge"
 
 # For the console: that visit at once, or the next visit. From another floor the player gets to the first floor for that visit.
 func calls(which: int) -> int:
 	which = clampi(which if which >= 0 else visit, 0, VISITS.size() - 1)
 	var n: int = VISITS[which].floor
-	while not fits(arena.tower_seed, n, which):
+	while n < LAST and not fits(arena.tower_seed, n, which):
 		n += 1
 	if arena.wave < VISITS[which].floor or not fits(arena.tower_seed, arena.wave, which) or arena.next:
 		arena.go_to_floor(n)

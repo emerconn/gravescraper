@@ -855,9 +855,9 @@ func leads() -> bool:
 	return not arena.coop or arena.coop.leads()
 
 # Whether anything moves on this floor. Not where a boss is, not where you have a job to do already, and not on one that hangs from a
-# crane, which has enough to do already.
+# crane or splits in two, which has enough to do already.
 func is_open() -> bool:
-	return arena.wave >= FROM and arena.wave % Arena.BOSS_EVERY != 0 and not risen and not caved and not arena.next and not arena.over and not arena.is_dark() and not arena.crane and (not arena.goal or arena.goal.kind == "marked" and not arena.goal.done)
+	return arena.wave >= FROM and arena.wave % Arena.BOSS_EVERY != 0 and not risen and not caved and not arena.next and not arena.over and not arena.is_dark() and not arena.crane and not arena.rift and (not arena.goal or arena.goal.kind == "marked" and not arena.goal.done)
 
 # Whether the parts come out of the ground on this floor, if there are enough parts. Elsewhere the parts only go down.
 func may_rise() -> bool:

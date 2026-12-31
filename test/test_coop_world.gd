@@ -376,9 +376,10 @@ func walls() -> void:
 
 # Each player shuts a valve, and the derrick falls for both.
 func rig_blows() -> void:
+	var n: int = range(6, 60).filter(func(k: int) -> bool: return a.Goals.of(a.tower_seed, k) == "blowout")[0]
 	if who == 0:
-		a.go_to_floor(11)
-	check(await until(func() -> bool: return a.wave == 11 and a.goal != null and a.goal.valves != null, 10), "both are on a rig with a derrick")
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.goal != null and a.goal.valves != null, 10), "both are on a rig with a derrick")
 	a.timer = INF
 	a.to_spawn = 0
 	await wait(1)
@@ -1262,3 +1263,47 @@ func mouths() -> void:
 	check(await until(func() -> bool: return b.dead >= 0, 4), "TWO kills the heart, and the heart is dead for both")
 	check(await until(func() -> bool: return b.told and b.mouths.values().all(func(o: Dictionary) -> bool: return o.state == "slack"), 6), "every mouth hangs open for both")
 	await all_at("dead")
+
+# THE CRACK (rift.gd): one player on each half. Both see the same gap at the same moment, enemies come across for both, and the halves come together for both.
+func apart() -> void:
+	await in_order([0, 1])
+	await enter_room(false)
+	a.timer = INF
+	a.player.god = true
+	var n := range(1, 40).filter(func(k: int) -> bool: return load("res://game/floors.gd").splits(1, k))[0] as int
+	if who == 0:
+		a.go_to_floor(n)
+	check(await until(func() -> bool: return a.wave == n and a.rift != null and a.level.has_meta("dressed"), 15), "both are on the floor that splits")
+	a.timer = INF
+	var r = a.rift
+	var stand := func() -> void:
+		a.player.position = a.level.position + Vector3(r.x0 - 4 if who == 0 else r.x1 + 4, 0.05, lerpf(r.from_z, r.to_z, 0.5))
+	stand.call()
+	await all_at("whole")
+	if who == 0:
+		r.goes()
+	check(await until(func() -> bool: return r.mood == "sways", 14), "the floor splits for both (%s)" % r.mood)
+	stand.call()
+	await wait(6)
+	FileAccess.open(notes + "/gap %d" % who, FileAccess.WRITE).store_string(str(r.t))
+	await all_at("sways")
+	await wait(0.3)
+	var other := float(FileAccess.get_file_as_string(notes + "/gap %d" % (1 - who)))
+	check(absf(other - r.t) < 1.5, "both see the halves sway by the same clock (%.2f s apart)" % absf(other - r.t))
+	check(not r.cells.any(func(c: Vector2i) -> bool: return a.map[c] != " "), "and the strip is gone for both")
+	a.player.position = a.level.position + Vector3(r.x1 + 4, 0.05, lerpf(r.from_z, r.to_z, 0.4 + 0.2 * who)) # both on one half now, and the enemy on the other
+	await wait(0.5)
+	if who == 0:
+		put("walker", a.level.position + Vector3(r.x0 - 3, 0, lerpf(r.from_z, r.to_z, 0.5)), 1)
+	check(await until(func() -> bool: return a.coop.roll.size() >= 1, 5), "both know the enemy")
+	var tag: int = a.coop.roll.keys()[0]
+	check(await until(func() -> bool: return not a.coop.roll.has(tag) or not is_instance_valid(a.coop.roll[tag]) or a.coop.roll[tag].position.x - a.level.position.x > r.x1 or a.coop.roll[tag].position.y < a.level.position.y - 2, 40), "an enemy jumps over to the players, or falls")
+	await all_at("across")
+	a.slay_all()
+	a.timer = INF
+	await wait(1)
+	if who == 0:
+		r.lets_go()
+	check(await until(func() -> bool: return r.mood == "jammed", 12), "the halves come together for both (%s)" % r.mood)
+	check(await until(func() -> bool: return r.cells.all(func(c: Vector2i) -> bool: return a.map[c] == "."), 3), "and both can walk across")
+	await all_at("jammed")

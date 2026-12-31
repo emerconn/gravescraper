@@ -358,6 +358,7 @@ void main() {
 const LOOK := """
 shader_type spatial;
 #include "res://game/light.gdshaderinc"
+#include "res://game/rift.gdshaderinc"
 #include "res://game/around.gdshaderinc"
 render_mode skip_vertex_transform, cull_disabled, ambient_light_disabled;
 global uniform vec4 air_light; // the air's own light, which the engine would add. But the engine would also look for what each dot reflects, and that was a quarter of what landed blood cost
@@ -386,7 +387,7 @@ void vertex() { // three sides are enough: always the three sides that the playe
 	}
 	vec3 round_ = normalize(m[0].xyz) * (n.x + v.x) + normalize(m[1].xyz) * (n.y + v.y * 0.6) + normalize(m[2].xyz) * (n.z + v.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(mine.w < 0.0 ? m[2].xyz : round_, 0.0)).xyz);
-	VERTEX = (VIEW_MATRIX * m * vec4(v, 1.0)).xyz;
+	VERTEX = (VIEW_MATRIX * (m * vec4(v, 1.0) + vec4(riven(m[3].xyz), 0.0))).xyz;
 }
 float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {

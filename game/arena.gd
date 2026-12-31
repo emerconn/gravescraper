@@ -46,6 +46,7 @@ const Clots := preload("res://game/clots.gd")
 const Brass := preload("res://game/brass.gd")
 const Rites := preload("res://game/rites.gd")
 const Bowels := preload("res://game/bowels.gd")
+const Rift := preload("res://game/rift.gd")
 const Vents := preload("res://game/vents.gd")
 const Shell := preload("res://game/shell.gd")
 const Rig := preload("res://game/rig.gd")
@@ -166,6 +167,7 @@ var ways := Ways.new(self) # where things and enemies can go
 var level: Node3D # the floor being fought on
 var shell: Shell # what makes the floor the inside of a building, or null
 var bowels: Bowels # what lives in a floor of flesh, or null
+var rift: Rift # what splits this floor in two, or null
 var goal: Goals # what this floor wants from you besides killing everybody, or null
 var rig: Rig # what makes the floor an oil rig, or null
 var hose := Hose.new() # on the walls of indoor floors
@@ -1049,6 +1051,8 @@ func floor_cleared() -> void:
 		return
 	if slab and not slab.lets_go(): # the next floor is on the way down as a weapon, and then floor_cleared comes again
 		return
+	if rift and not rift.lets_go(): # the halves come together first, or half of the floor has no stairs, and then floor_cleared comes again
+		return
 	if rig and rig.derrick and not rig.derrick.is_down(): # the next floor would come down right through the derrick (the user), so the derrick falls first, and then floor_cleared comes again
 		if goal: # nobody comes any more
 			goal.finish(true)
@@ -1302,6 +1306,8 @@ func settle_in(floor_number: int) -> void:
 	clots.moves_in()
 	shell = level.get_node_or_null("shell")
 	bowels = level.get_node_or_null("bowels")
+	rift = level.get_node_or_null("rift")
+	Rift.rests()
 	rig = level.get_node_or_null("rig")
 	goal = level.get_node_or_null("goal")
 	train = level.get_node_or_null("train")

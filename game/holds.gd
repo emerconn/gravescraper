@@ -50,6 +50,7 @@ const ALL := {
 	haul = {rank = 2, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # what you've dragged out of there (reach.gd)
 	ride = {rank = 3.6, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # the player sits on a brute, with an ear in the left hand (ride.gd)
 	vault = {rank = 3.4, needs = LEGS | LEFT, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # over a railing with the left hand on the railing (hurdle.gd)
+	leap = {rank = 3.4, needs = LEGS, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # over the gap to the other half of the floor (rift.gd)
 	hurdle = {rank = 3.4, needs = LEGS, leaves = LOOK | SHOOT | HURT, pace = 0.0}, # and the same while the left hand is busy
 	lug = {rank = 1, needs = LEFT, leaves = MOVE | DODGE | JUMP | LOOK | SHOOT | HURT}, # a brick, a skull, a bell: something to throw (lug.gd)
 	load = {rank = 1, needs = LEFT | RIGHT, leaves = MOVE | JUMP | LOOK | HURT, away = true}, # and what takes both hands: a chair, a sink
