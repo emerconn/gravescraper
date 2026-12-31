@@ -4,6 +4,7 @@ extends RefCounted
 # A weapon has one part in each place, and a special attachment (fits.gd) takes a place, too.
 
 const Armory := preload("res://game/armory.gd")
+const Bones := preload("res://game/bones.gd")
 const DARK := "23282c"
 const STEEL := "5a636a"
 const BRIGHT := "c8d2d6"
@@ -21,7 +22,7 @@ const HOLE := "050506"
 static var ALL: Dictionary = build()
 
 static func of(gun: String) -> Array:
-	return ALL.keys().filter(func(part: String) -> bool: return ALL[part].gun == gun)
+	return ALL.keys().filter(func(part: String) -> bool: return ALL[part].gun == gun and not ALL[part].has("grown")) # nobody sells the bones of the bone gun (bones.gd)
 
 # --- Shapes that several weapons use, each time in other sizes ---
 
@@ -273,6 +274,11 @@ static func build() -> Dictionary:
 	add.call("glutton", "tongue", "tongue", "TONGUE RING", "eats 33% faster", 1300, [box(Vector3(0.05, 0.026, 0.012), Vector3(0, -0.036, -0.34), BRASS, "tongue"), box(Vector3(0.05, 0.026, 0.0115), Vector3(0, -0.036, -0.322), BRIGHT, "tongue"), box(Vector3(0.018, 0.018, 0.034), Vector3(0, -0.027, -0.331), RED, "tongue")], {times = {reload = 0.67}})
 	add.call("glutton", "sinew", "trigger", "RAW NERVE", "shoots 15% faster", 1700, [box(Vector3(0.008, 0.008, 0.14), Vector3(-0.03, -0.044, -0.0), "!d8241c"), box(Vector3(0.016, 0.03, 0.014), Vector3(-0.012, -0.066, 0.05), "a01812"), box(Vector3(0.03, 0.01, 0.014), Vector3(-0.02, -0.05, 0.05), "a01812")], {times = {delay = 0.85}})
 
+	lit.call("bone", "rail", Vector3(0.058, 0.02, -0.08), Vector3(-0.016, 0, 0), "", {spread = 0.5})
+	add.call("bone", "tendon", "wrap", "TENDON WRAP", "kicks 30% less", 900, ring(Vector3(0, 0.008, -0.1), 0.064, 0.016, "9a3a2c") + ring(Vector3(0, 0.008, -0.078), 0.062, 0.012, "7a2a20"), {times = {kick = 0.7}})
+	add.call("bone", "fangs", "teeth", "SHARP TEETH", "20% more damage", 1700, [box(Vector3(0.011, 0.011, 0.044), Vector3(0.034, 0.03, -0.18), "f4ecd4"), box(Vector3(0.011, 0.011, 0.044), Vector3(-0.034, 0.03, -0.18), "f4ecd4"), box(Vector3(0.011, 0.011, 0.034), Vector3(0.034, -0.012, -0.176), "f4ecd4"), box(Vector3(0.011, 0.011, 0.034), Vector3(-0.034, -0.012, -0.176), "f4ecd4")], {times = {damage = 1.2}})
+	add.call("bone", "grease", "joints", "BONE GREASE", "reloads 33% faster", 1200, [box(Vector3(0.05, 0.01, 0.05), Vector3(0, 0.032, 0.0), "d0b050"), box(Vector3(0.012, 0.024, 0.012), Vector3(0.03, 0.02, 0.012), "e0c468"), box(Vector3(0.012, 0.018, 0.012), Vector3(-0.031, 0.022, -0.01), "e0c468")], {times = {reload = 0.67}})
+
 	add.call("scythe", "torch", "hook", "LANTERN", "lights up the dark ahead of the blade", 700, [box(Vector3(0.012, 0.05, 0.012), Vector3(0, -0.04, -0.78), DARK), box(Vector3(0.06, 0.012, 0.06), Vector3(0, -0.07, -0.78), DARK), box(Vector3(0.044, 0.06, 0.044), Vector3(0, -0.105, -0.78), "!ffd890"), box(Vector3(0.06, 0.014, 0.06), Vector3(0, -0.14, -0.78), DARK),
 		box(Vector3(0.008, 0.06, 0.008), Vector3(0.026, -0.105, -0.754), DARK), box(Vector3(0.008, 0.06, 0.008), Vector3(-0.026, -0.105, -0.754), DARK), box(Vector3(0.05, 0.05, 0.02), Vector3(0, 0, -0.78), BRASS)], {light = "torch", lens = Vector3(0, -0.105, -0.83)})
 	add.call("scythe", "edge", "blade", "WHETTED EDGE", "20% more damage", 1600, [box(Vector3(0.2, 0.01, 0.014), Vector3(-0.12, 0, -0.96), "e8f2f4"), box(Vector3(0.18, 0.01, 0.014), Vector3(-0.3, 0, -0.943), "e8f2f4"), box(Vector3(0.16, 0.01, 0.014), Vector3(-0.46, 0, -0.905), "e8f2f4")], {times = {damage = 1.2}})
@@ -294,4 +300,4 @@ static func build() -> Dictionary:
 	for z: float in [-0.14, -0.19, -0.24, -0.29]:
 		cold += ring(Vector3(0, 0.005, z), 0.078, 0.014, "!5cc8ff" if z < -0.2 else STEEL)
 	add.call("freeze", "coil", "coil", "COLD COIL", "freezes enemies 35% faster", 1700, cold, {times = {chill = 1.35}})
-	return all
+	return all.merged(Bones.parts())

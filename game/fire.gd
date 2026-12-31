@@ -45,6 +45,8 @@ const ALL := {
 	gravity = {lasts = 0.2, light = 1.0, cold = true, draws_in = true, tint = "b06bff", ball = [0.04, 3], star = [11, 0.34, 0.026, 0.2, 5], last = {sign = ["hole", 0.05, 0.1]}},
 	glutton = {lasts = 0.11, light = 1.3, smoke = [2, 0.06, 4.0, 0.6], rolls = true, tint = "ff4a30", ball = [0.075, 5], jet = [[Vector3(0, 0.04, -1), Vector3.ZERO, 0.36, 0.08, 6], [Vector3(-0.35, -0.2, -1), Vector3(-0.02, 0, 0), 0.24, 0.045, 4], [Vector3(0.35, -0.2, -1), Vector3(0.02, 0, 0), 0.24, 0.045, 4]],
 		last = {sign = ["fangs", 0.034, 0.16]}},
+	bone = {lasts = 0.07, light = 0.9, smoke = [3, 0.055, 4.0, 0.7], dust = "d8cba0", rolls = true, ball = [0.05, 4], ring = [8, 0.1, 0.022, 0.03], jet = [[Vector3(0, 0.02, -1), Vector3.ZERO, 0.28, 0.05, 5]],
+		last = {sign = ["skull", 0.03, 0.14]}},
 	freeze = {lasts = 0.07, light = 0.7, cold = true, rolls = true, tint = "a8f0ff", ball = [0.02, 2], star = [6, 0.15, 0.022, 1.1, 3], last = {sign = ["flake", 0.017, 0.07]}},
 	crossbow = {lasts = 0.12, light = 0.0, smoke = [3, 0.035, 2.5, 0.6], cold = true, dust = "b9a88a", star = [7, 0.13, 0.012, 0.3, 3], last = {sign = ["heart", 0.022, 0.05]}},
 	hangman = {lasts = 0.09, light = 1.2, smoke = [3, 0.055, 4.5, 0.7], dust = "b9a88a", rolls = true, ball = [0.07, 5], ring = [12, 0.13, 0.03, 0.03], jet = [[Vector3(0, 0.05, -1), Vector3.ZERO, 0.34, 0.07, 6]],

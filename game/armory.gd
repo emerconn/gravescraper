@@ -297,6 +297,24 @@ const MODELS := {
 			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.1, Vector3(-0.12, -0.3, 0.12), Vector3(0.2, 0, 0)], [0.24, Vector3(-0.22, -0.47, 0.0), Vector3(0.2, 0, 0)], [0.4, Vector3(-0.06, -0.03, -0.31), Vector3(0.1, 0.3, 0)], [0.49, Vector3(-0.04, -0.02, -0.2), Vector3(0.1, 0.3, 0)], [0.55, Vector3(-0.2, -0.12, -0.1), Vector3(0, 0.2, 0.4)], [0.8, Vector3(-0.08, -0.06, 0.03), Vector3.ZERO], [0.9, Vector3.ZERO, Vector3.ZERO]]},
 		events = [[0.12, "", "cloth_grab", 1.1, -3], [0.51, "chomp", "jaw", 1.0], [0.65, "chomp", "jaw", 1.12, -3], [0.8, "gulps"]],
 	},
+	bone = { # the bare frame of the bone gun: two forearm bones, a stump and a handle. Barrel, ribs, jaw, skull and arm come from the dead (bones.gd)
+		pivots = {jaw = Vector3(0, -0.05, 0.07), hammer = Vector3(0, 0.03, 0.085)}, grip = Vector3(0, -0.11, 0.105), fore = Vector3(0, -0.03, -0.15),
+		parts = [
+			["o", Vector3(0.027, 0.027, 0.26), Vector3(-0.0145, 0.012, -0.03), "", Vector3.ZERO, ["round"]], ["o", Vector3(0.023, 0.023, 0.25), Vector3(0.0165, 0.006, -0.028), "", Vector3.ZERO, ["round"]], # two bones of a forearm
+			["o", Vector3(0.068, 0.046, 0.036), Vector3(0, 0.008, -0.152), "", Vector3.ZERO, ["round"]], ["o", Vector3(0.05, 0.056, 0.024), Vector3(0, 0.008, -0.13)], # the wrist, which every barrel sits on
+			["v", Vector3(0.064, 0.054, 0.036), Vector3(0, 0.004, 0.112), "", Vector3.ZERO, ["round"]], ["c", Vector3(0.072, 0.062, 0.03), Vector3(0, 0.004, 0.078), "", Vector3.ZERO, ["round"]], ["c", Vector3(0.066, 0.056, 0.016), Vector3(0, 0.006, 0.05), "", Vector3.ZERO, ["round"]], # the stump, in a rag
+			["o", Vector3(0.03, 0.03, 0.13), Vector3(0, 0.012, -0.228), "", Vector3.ZERO, ["round", ["f", 1, 1, "%"]]], # a single finger bone for a barrel, until the player finds a better bone
+			["v", Vector3(0.036, 0.05, 0.05), Vector3(0, -0.028, -0.05), "mag", Vector3.ZERO, ["round"]], ["c", Vector3(0.042, 0.012, 0.056), Vector3(0, -0.02, -0.05), "mag"], ["o", Vector3(0.014, 0.024, 0.014), Vector3(-0.008, -0.056, -0.05), "mag", Vector3(0.3, 0, 0.2)], # a pouch of teeth
+			["o", Vector3(0.012, 0.054, 0.012), Vector3(0, -0.044, 0.044), "jaw", Vector3(0.3, 0, 0)], ["v", Vector3(0.012, 0.0095, 0.08), Vector3(0, -0.084, 0.036)], ["v", Vector3(0.0105, 0.07, 0.0095), Vector3(0, -0.051, -0.004)], # a tooth for a trigger
+			["o", Vector3(0.016, 0.044, 0.018), Vector3(0, 0.046, 0.094), "hammer", Vector3(-0.3, 0, 0)], ["o", Vector3(0.0145, 0.014, 0.024), Vector3(0, 0.066, 0.106), "hammer"], # a claw for a hammer
+			["o", Vector3(0.044, 0.024, 0.06), Vector3(0, -0.028, 0.088)], ["o", Vector3(0.04, 0.146, 0.056), Vector3(0, -0.1, 0.105), "", Vector3(-0.3, 0, 0)], ["c", Vector3(0.048, 0.07, 0.062), Vector3(0, -0.112, 0.109), "", Vector3(-0.3, 0, 0), ["round"]], ["o", Vector3(0.054, 0.022, 0.068), Vector3(0, -0.176, 0.128), "", Vector3(-0.3, 0, 0)]], # the handle
+		reload = { # the left hand tears the ribs out, stuffs a fist full of teeth in, and slams the ribs home
+			gun = [[0, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.05, 0.05, 0.03), Vector3(0.35, 0.35, 0.45)], [0.24, Vector3(-0.04, 0.04, 0.05), Vector3(0.3, 0.45, 0.6)], [0.5, Vector3(-0.05, 0.03, 0.04), Vector3(0.36, 0.4, 0.5)], [0.62, Vector3(-0.05, 0.1, 0.02), Vector3(0.55, 0.35, 0.35)], [0.76, Vector3(-0.03, 0.02, 0.05), Vector3(0.2, 0.15, -0.25)], [0.86, Vector3(-0.02, 0.03, 0.0), Vector3(0.3, 0.1, 0.0)], [1, Vector3.ZERO, Vector3.ZERO]],
+			mag = [[0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3.ZERO, Vector3.ZERO], [0.24, Vector3(-0.05, -0.2, 0.05), Vector3(0.3, 0, -0.4)], [0.36, Vector3(-0.12, -0.42, 0.12), Vector3(0.7, 0.3, -0.6)], [0.48, Vector3(-0.08, -0.26, 0.06), Vector3(0.3, 0, -0.2)], [0.6, Vector3.ZERO, Vector3.ZERO]],
+			left = [[0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0, -0.07, 0.1), Vector3(0.3, 0, 0)], [0.24, Vector3(-0.05, -0.27, 0.15), Vector3(0.3, 0, -0.3)], [0.36, Vector3(-0.12, -0.49, 0.22), Vector3(0.3, 0, -0.3)], [0.48, Vector3(-0.08, -0.33, 0.16), Vector3(0.3, 0, 0)], [0.6, Vector3(0, -0.07, 0.1), Vector3(0.3, 0, 0)], [0.74, Vector3(-0.05, 0.05, 0.2), Vector3(0, 0, 0.4)], [0.9, Vector3.ZERO, Vector3.ZERO]],
+			hammer = [[0, Vector3.ZERO, Vector3.ZERO], [0.74, Vector3.ZERO, Vector3.ZERO], [0.82, Vector3.ZERO, Vector3(0.7, 0, 0)], [0.86, Vector3.ZERO, Vector3.ZERO]]},
+		events = [[0.15, "", "rib_snap", 1.2, -3], [0.4, "", "bone_chips", 1.0, 1], [0.6, "seat", "bone_splits", 1.15, -2], [0.84, "rack", "bare_bone", 0.9]],
+	},
 	scythe = {
 		hands = ["shaft", "shaft", "shaft"], grip = Vector3(0, 0, 0.32), fore = Vector3(0, 0, -0.12),
 		parts = [

@@ -37,6 +37,7 @@ const ALL := {
 	doll = {near = 2.1, ahead = 0.6, early = 0.25}, # a dead summoner's (doll.gd)
 	wings = {near = 2.3, ahead = 0.55, early = 0.25}, # a dead gargoyle's (wings.gd)
 	ride = {early = 0.4}, # a brute that shows the player the back (ride.gd)
+	bone = {early = 0.25}, # out of a dead body, with the bone gun in the hands (bones.gd)
 	arm = {near = 2.1, ahead = 0.65, early = 0.25}, # a brute's arm that the player shot off, to put on (graft.gd)
 	throat = {near = 1.8, ahead = 0.72, early = 0.25, door = 2.2}, # an enemy's (throat.gd), and how near if there's a shut door between the player and the enemy, because the enemy can't come any nearer
 	prize = {near = 2.1, ahead = 0.75}, # what stuck in a boss (prize.gd). After the throat, or the player would swap the best gun when the player only wanted the enemy off
@@ -195,6 +196,11 @@ func find_rodeo() -> Variant: return Rodeo.finds(me)
 func says_rodeo(_w: Node3D) -> String: return "[F] Ride the warhead down"
 func more_rodeo(_w: Node3D) -> Array[String]: return ["nobody comes back from that ride, but the floor is won", "V kicks the warhead over the edge"]
 func take_rodeo(w: Node3D) -> void: Rodeo.begins(me, w)
+
+func find_bone() -> Variant: return me.bones.finds()
+func says_bone(_e: Node3D) -> String: return me.bones.says()
+func more_bone(_e: Node3D) -> Array[String]: return me.bones.more()
+func take_bone(_e: Node3D) -> void: me.bones.takes()
 
 func find_warhead() -> Variant:
 	return closest(arena.get_tree().get_nodes_in_group("warheads").filter(func(w: Node3D) -> bool: return w.mood == "lies" and absf(w.position.y - me.position.y) < 1.5), ALL.warhead.near, ALL.warhead.ahead)

@@ -173,6 +173,16 @@ const ALL := {
 		parts = [
 			["t", Vector3(0.024, 0.1, 0.09), Vector3(-0.078, 0.01, 0.05)], ["t", Vector3(0.024, 0.024, 0.066), Vector3(-0.078, 0.07, 0.05)], ["k", Vector3(0.004, 0.05, 0.01), Vector3(-0.0915, 0.024, 0.05)], ["k", Vector3(0.004, 0.01, 0.034), Vector3(-0.0915, 0.034, 0.05)], ["k", Vector3(0.004, 0.006, 0.05), Vector3(-0.0915, -0.014, 0.05)], ["c", Vector3(0.034, 0.018, 0.1), Vector3(-0.078, -0.042, 0.05)],
 			["d", Vector3(0.13, 0.012, 0.012), Vector3(-0.01, 0.03, 0.09), "clamps"], ["d", Vector3(0.13, 0.012, 0.012), Vector3(-0.01, 0.03, 0.01), "clamps"], ["d", Vector3(0.012, 0.012, 0.16), Vector3(-0.07, -0.05, -0.06), "", Vector3(0, 0.1, 0)], ["s", Vector3(0.09, 0.012, 0.09), Vector3(-0.078, -0.055, -0.17), "", Vector3(0.25, 0, 0)], ["s", Vector3(0.05, 0.011, 0.04), Vector3(-0.078, -0.072, -0.225), "", Vector3(0.25, 0, 0)], ["c", Vector3(0.07, 0.014, 0.04), Vector3(-0.078, -0.046, -0.18), "", Vector3(0.3, 0.2, 0)]]}, # and the shovel the gun digs with
+	wick = {gun = "bone", takes = ["teeth"], name = "MARROW CANDLE", tag = "CANDLE", what = "shots set enemies on fire", price = 1900,
+		times = {damage = 0.9}, sets = {burns = 4.0},
+		parts = [ # burns on the left, on a plate of bone, with wax down the side
+			["o", Vector3(0.05, 0.0095, 0.05), Vector3(-0.056, 0.01, 0.01)], ["o", Vector3(0.03, 0.014, 0.022), Vector3(-0.032, 0.0, 0.01)], ["p", Vector3(0.028, 0.05, 0.028), Vector3(-0.056, 0.038, 0.01), "", Vector3.ZERO, ["round"]], ["p", Vector3(0.0095, 0.03, 0.0095), Vector3(-0.072, 0.03, 0.006)],
+			["!ffb040 2.4", Vector3(0.0125, 0.02, 0.0125), Vector3(-0.056, 0.074, 0.01), "flame"], ["!ff6a1a 1.8", Vector3(0.0095, 0.014, 0.0095), Vector3(-0.056, 0.09, 0.01), "flame"]], pivots = {flame = Vector3(-0.056, 0.064, 0.01)}},
+	knuckles = {gun = "bone", takes = ["joints"], name = "KNUCKLEBONES", tag = "BONES", what = "after 8 kills G rolls five new bones", price = 2200,
+		sets = {rolls = true}, pivots = {dice = Vector3(-0.06, 0.02, 0.02)},
+		parts = [ # a leather cup with four small bones
+			["c", Vector3(0.05, 0.036, 0.05), Vector3(-0.06, 0.0, 0.02), "", Vector3.ZERO, ["round"]], ["w", Vector3(0.056, 0.0095, 0.056), Vector3(-0.06, 0.016, 0.02), "", Vector3.ZERO, ["round"]], ["c", Vector3(0.03, 0.016, 0.02), Vector3(-0.032, 0.0, 0.02)],
+			["o", Vector3(0.018, 0.016, 0.018), Vector3(-0.07, 0.026, 0.01), "dice", Vector3(0.3, 0.4, 0)], ["o", Vector3(0.018, 0.016, 0.018), Vector3(-0.05, 0.027, 0.014), "dice", Vector3(0, 0.9, 0.4)], ["o", Vector3(0.018, 0.016, 0.018), Vector3(-0.062, 0.028, 0.034), "dice", Vector3(0.5, 0.1, 0.2)], ["o", Vector3(0.016, 0.014, 0.016), Vector3(-0.06, 0.04, 0.02), "dice", Vector3(0.2, 0.6, 0.6)]]},
 	cage = {gun = "glutton", takes = ["muzzle"], name = "DOG MUZZLE", tag = "MUZZLE", what = "never bites, but eats only half", price = 1800,
 		sets = {muzzled = true},
 		parts = [ # an iron basket round the snout, off a big dog

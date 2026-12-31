@@ -13,7 +13,7 @@ const TROPHIES := 20 # at most
 const HEADSHOT := 2.0 # a pistol needs two, so you see the first one take a chunk
 const LIMB := 0.6 # arms and legs come off before the shots kill
 const OVERHEAT := 2.5
-const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35, hangman = 1.9, glutton = 1.6} # how hard each gun jumps
+const KICK := {pistol = 0.8, sawed_off = 2.6, smg = 0.42, revolver = 2.0, rifle = 0.6, nail_gun = 0.55, minigun = 0.38, tesla = 1.5, gravity = 1.4, freeze = 0.05, crossbow = 1.5, bow = 0.35, hangman = 1.9, bone = 1.1, glutton = 1.6} # how hard each gun jumps
 
 var me: Player
 var arena: Node3D:

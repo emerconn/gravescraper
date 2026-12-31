@@ -18,7 +18,7 @@ How to run suites, and how to write a new one, is in [tests](tests.md). A new su
 | `rig`, `rig2`, `railings`, `hoist` | `test_rig.gd`, `test_hoist.gd` | Rigs: nothing flies through walkways. Over railings. The floor that hangs from the crane and leans |
 | `goals`, `wages` | `test_goals.gd` | The jobs on a floor, and the current. A job stops paying |
 | `edge`, `debt` | `test_over.gd`, `test_debt.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
-| `guns`, `aims`, `fits`, `bow`, `rope`, `glutton` | `test_guns.gd`, `test_fits.gd`, `test_rope.gd`, `test_glutton.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow. The hungry gun |
+| `guns`, `aims`, `fits`, `bow`, `rope`, `glutton`, `bones` | `test_guns.gd`, `test_fits.gd`, `test_rope.gd`, `test_glutton.gd`, `test_bones.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow. The hungry gun, the bone gun |
 | `gore`, `wares`, `noises` | `test_gore.gd`, `test_wares.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
 | `fliers`, `drones`, `mech` | `test_fliers.gd`, `test_mech.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
 | `kaboom`, `topple` | `test_kaboom.gd` | KABOOM, topple |

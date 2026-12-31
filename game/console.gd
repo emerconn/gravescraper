@@ -13,6 +13,7 @@ money [amount]      10000 if you don't say
 school                 the gravedigger teaches the first moves, on floor 1
 health [amount]     heals you, or adds this much, even past your most. health -90 leaves next to nothing
 ammo                endless ammo (again to turn off)
+bones [enemy]       five bones of that kind for the bone gun, or one of each kind by chance. The gun comes along
 starve [seconds]    the hungry gun has eaten nobody for so long, 17 seconds if you don't say. give hungry: the gun
 perk <name|all>
 tree                to the dead tree in your cemetery
@@ -86,7 +87,7 @@ haunt <lamp, door, rise, roof, sky, slap, hold, dark, knock or off>   what a fri
 Names can be shortened: give grav. Tab fills in the names, also after a slip of the finger: flor, rifel."""
 const DROPS := {nuke = {what = "bomb", name = "A warhead"}, ammo = {what = "ammo", name = "Belts and a crate"}, axe = {what = "axe", name = "An axe"}}
 const HARMLESS := ["help", "tree", "lobby", "arrive", "sound", "fps", "dots", "vsync", "pause", "report", "crash", "try", "wait", "address", "haunt", "see", "boxes"] # a climb with one of the other commands brings no coffin nails (nails.gd)
-const COMMANDS := ["god", "lift", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "show", "show", "show", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings", "tiny"]
+const COMMANDS := ["god", "lift", "soul", "train", "collector", "give", "pap", "money", "health", "ammo", "perk", "tree", "box", "carry", "drop", "spawn", "arm", "floor", "rig", "go", "arrive", "back", "tip", "bridge", "raise", "kill", "calm", "bet", "show", "thrown", "dots", "vsync", "see", "boxes", "clear", "tide", "feint", "runners", "crawlers", "brute", "horde", "bell", "last", "above", "die", "fall", "edge", "ring", "throw", "bolt", "slab", "topple", "freefall", "worm", "burn", "shock", "rope", "sky", "ride", "saddle", "sled", "sound", "fps", "pause", "lobby", "report", "crash", "try", "wait", "haunt", "address", "help", "school", "doll", "things", "rodeo", "colossus", "hand", "hose", "bowels", "starve", "wings", "tiny", "bones"]
 const VSYNC := ["off", "on", "fast"] # as `rhythm` in settings.gd counts
 const PLACES := {coffin = "coffin", gunsmith = "bench", press = "pap", soda = "soda", box = "box", gun = "gun", ammo = "ammo", medicine = "heal", shovel = "redeal", pocket = "kit", bet = "bet"} # stands (shop.gd)
 const SPOTS := ["door", "tracks", "window", "wall", "stairs", "target", "generator", "valve", "ramp", "railing", "walkway", "grave", "edge", "post", "narrow", "middle", "ball", "grate", "crate", "church", "cloth", "medkit", "stage"] # and everything else that `go` finds
@@ -260,6 +261,7 @@ func run(line: String) -> String:
 		"god": return do_god()
 		"ammo": return do_ammo()
 		"starve": return do_starve(number)
+		"bones": return do_bones(arg)
 		"money": return do_money(number)
 		"health": return do_health(arg)
 		"give": return do_give(arg, number)
@@ -975,6 +977,18 @@ func do_address(arg: String) -> String:
 	if Host.us:
 		arena.copy_code()
 	return "The code says %s now. There, the router has to lead friends to UDP port %d of this computer%s" % [arg, Host.us.port if Host.us else Host.Door.PORT, ". The new code is copied" if Host.us else ""]
+
+func do_bones(arg: String) -> String:
+	var p = arena.player
+	var bones: Script = Guns.Extras.Sets.Bones
+	var kind: String = find(arg, bones.LOOKS) if arg else ""
+	if arg and not kind:
+		return "Whose bones? " + ", ".join(bones.KINDS)
+	if p.weapon().id != "bone":
+		p.loadout.take("bone")
+	for place: String in bones.PLACES:
+		p.loadout.add_extra("bone_%s_%s" % [place, kind if kind else bones.KINDS.pick_random()])
+	return "A gun of bones: " + ", ".join(p.weapon().extras.values().map(func(part: String) -> String: return Guns.Extras.ALL[part].name.to_lower()))
 
 func do_starve(seconds: int) -> String:
 	for g: Dictionary in arena.player.guns:

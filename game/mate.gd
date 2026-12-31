@@ -35,7 +35,7 @@ const LOOKS := [
 	{name = "THE SEXTON", color = "7dff8a", coat = "38463a", hair = "7a4a20", skin = "6a4530"},
 ]
 const PARTS := 14 # hips, both legs, both arms, chest, shoulders, head
-const START := 13
+const START := 16
 const BYTES := START + (PARTS + 2) * 12 # what `snap` takes, with a gun in each hand
 const GUN := 0.8 # the gun's size: before the player's own eyes the gun is smaller
 const BLOCKS := {chest = Vector3i(9, 12, 6), shoulders = Vector3i(12, 5, 7), head = Vector3i(7, 9, 8)}
@@ -149,8 +149,8 @@ static func snap(p: CharacterBody3D, floor_now: int, is_away: bool, is_up: bool)
 	out[2] = clampi(roundi(255.0 * p.health / p.max_health), 0, 255)
 	out[3] = int(p.gun.visible and p.stowed < 0.5) | int(p.limbs.arms[0][0].visible) << 1 | int(p.limbs.arms[1][0].visible) << 2 | int(p.down) << 3 | int(is_away) << 4 | int(is_up) << 5 | int(p.suit != null and not p.limbs.hips.visible) << 6 | int(p.reach.in_there()) << 7
 	out[4] = floor_now & 255
-	out[12] = parts_as(g.id, g.get("extras", {}))
 	out[5] = int(p.edge.how in ["over", "hangs", "up"]) | (1 if p.flight.how == "lifted" else 2 if p.flight.how or p.edge.how == "falls" or p.arena.freefall.how == "falls" or p.last.sinks_at > 0 or p.holds.has("rodeo") else 0) << 1 | int(p.last.lead() != null) << 3 | p.rot.stage() << 4 | int(p.tiny.on()) << 7
+	out.encode_u32(12, parts_as(g.id, g.get("extras", {})))
 	var feet := stands_at(p)
 	put_place(out, 6, feet - Vector3.UP * Arena.floor_y(floor_now))
 	var i := START
@@ -310,7 +310,7 @@ static func turn_of(from: PackedByteArray, i: int) -> Quaternion:
 
 # A snapshot has arrived. The snapshot is unpacked once, not for every frame. False if the snapshot is nonsense.
 func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArray()) -> bool:
-	if b.size() < BYTES or b[0] >= Guns.ALL.size() or b[1] & 3 > 2 or b[1] >> 2 > Guns.FITS.size() or b[12] >> Guns.Extras.Sets.of(Guns.ALL.keys()[b[0]]).size():
+	if b.size() < BYTES or b[0] >= Guns.ALL.size() or b[1] & 3 > 2 or b[1] >> 2 > Guns.FITS.size() or Guns.ALL.keys()[b[0]] != "bone" and b.decode_u32(12) >> Guns.Extras.Sets.of(Guns.ALL.keys()[b[0]]).size():
 		return false
 	wave = floor_here + (b[4] - floor_here + 128 & 255) - 128
 	health = b[2] / 255.0
@@ -329,7 +329,7 @@ func take(b: PackedByteArray, at: float, floor_here: int, hands := PackedByteArr
 	for i in PARTS + 2:
 		where.append(Transform3D(Basis(turn_of(b, START + i * 12 + 6)), small(b, START + i * 12)))
 	newest = at
-	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d %d %d" % [Guns.ALL.keys()[b[0]], b[1] & 3, b[1] >> 2, b[12]]] + hands_of(hands))
+	track.append([at, place(b, 6) + Vector3.UP * Arena.floor_y(wave), where, b[3], "%s %d %d %d" % [Guns.ALL.keys()[b[0]], b[1] & 3, b[1] >> 2, b.decode_u32(12)]] + hands_of(hands))
 	return true
 
 # Where the friend sits on a brute: a little further up than the friend's own eyes are, or only the head would show.
@@ -778,6 +778,8 @@ static func catch_up(last: Vector3, now: Array, delta: float) -> Vector3:
 # Which attachment that is.
 # The standard parts on a gun (sets.gd) as one number, and back: a bit for each part that the gun can have.
 static func parts_as(id: String, extras: Dictionary) -> int:
+	if id == "bone":
+		return Guns.Extras.Sets.Bones.as_number(extras, Guns.Extras.Sets.of(id))
 	var all: Array = Guns.Extras.Sets.of(id)
 	var sum := 0
 	for part: String in extras.values():
@@ -785,6 +787,8 @@ static func parts_as(id: String, extras: Dictionary) -> int:
 	return sum
 
 static func parts_of(id: String, sum: int) -> Dictionary:
+	if id == "bone":
+		return Guns.Extras.Sets.Bones.from_number(sum, Guns.Extras.Sets.of(id))
 	var all: Array = Guns.Extras.Sets.of(id)
 	var on := {}
 	for i in all.size():

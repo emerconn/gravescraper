@@ -22,7 +22,7 @@ const MAX_LEVEL := 2
 const OPTICS := {smg = "holo", rifle = "acog", revolver = "acog", nail_gun = "dot", crossbow = "dot", tesla = "holo", freeze = "dot"}
 const SIGHTS := {iron = {fov = 68.0, eye = 0.3}, dot = {fov = 66.0, eye = 0.24}, holo = {fov = 65.0, eye = 0.23}, acog = {fov = 62.0, eye = 0.2}} # little, so you still see what comes from the sides
 # Before that, irons that suit the gun (add_irons). The rest have a post and a notch.
-const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", hangman = "ring", minigun = "web", tesla = "loop", glutton = "tusks", gravity = "claws", freeze = "fangs"}
+const IRONS := {sawed_off = "bead", smg = "hood", revolver = "ramp", rifle = "ring", nail_gun = "frame", crossbow = "bead", hangman = "ring", minigun = "web", tesla = "loop", glutton = "tusks", bone = "tusks", gravity = "claws", freeze = "fangs"}
 const LEVEL_COLORS := ["", "c04dff", "ff4d2e"]
 
 const ALL := {
@@ -100,6 +100,11 @@ const ALL := {
 		muzzle = -0.4,
 		pap = {name = "GLUTTONY", what = "full, each shot bursts in the crowd", damage = 210, mag = 8, reserve = 64, bursts = 2.6},
 		again = {what = "bursts, and each meal heals you", heals = 5},
+	},
+	bone = { # a bare frame. What the gun does comes from the bones of the dead (bones.gd). heads: how much more a head takes. melts, grows, returns, heals: in bones.gd
+		weight = 3.0, name = "BONE GUN", what = "put the bones of the dead on the gun with F", wonder = true, bones = true, report = "nail_gun", damage = 62, delay = 0.3, spread = 0.006, mag = 10, reserve = 120, reload = 1.7, glow = "ffcf7a",
+		muzzle = -0.295,
+		pap = {name = "FAMILY TOMB", what = "every bone does more", damage = 125, mag = 16, reserve = 200},
 	},
 	freeze = {
 		weight = 6.0, name = "FREEZE RAY", what = "freezes and shatters enemies", wonder = true, mode = "frost", damage = 6, chill = 0.2, pierce = 1, delay = 0.08, auto = true, mag = 60, reserve = 300, reload = 2.3, glow = "a8f0ff", shatter = 150,

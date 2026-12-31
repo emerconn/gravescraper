@@ -7,6 +7,7 @@ extends RefCounted
 
 const ALL := [
 	[84, "TODAY", "The lift", "god;ammo;give rifle 2;lift", 0, "Walk onto the deck and pull the lever with F. Enemies jump out of the windows and drop from above. Throw enemies and bodies off, and the lift gets faster. Too slow with a crowd, or right?"],
+	[84, "TODAY", "A gun out of bones", "ammo;give rifle;give bone;floor 4;wait 2;spawn brute;spawn runner 3;spawn spitter 3", 0, "Shoot all, then F at a dead chest, head, leg or arm: the bone goes on the gun. Mix kinds and shoot. Does each bone feel like the enemy? Which mix is too strong?"],
 	[84, "TODAY", "The hungry gun", "ammo;give rifle;give hungry;floor 2;wait 2;spawn walker 9", 0, "Kills feed the gun, and a full gun shoots through a crowd. R feeds the gun, best with a body before you. Wait 20 seconds and look at the eye. Is the hunger clear without a bar? Is the bite fair?"],
 	[84, "TODAY", "Wings of a dead gargoyle", "god;ammo;floor 1;sky clear;calm;go middle;wings on;spawn walker 6", 0, "Jump, and SPACE once more in the air. SPACE beats the wings, C folds. Fly over the edge and back, and open the wings in a fall. Heavy enough? Do the wings ever block the view?"],
 	[84, "TODAY", "THE TAILOR makes you tiny", "ammo;give rifle 2;floor 10", 51, "Stay in the loop of light once, and you are as small as a rat. Hide under a table, fire a pistol that lies about with F, shoot the red spool. Funny and frightening? Fair?"],

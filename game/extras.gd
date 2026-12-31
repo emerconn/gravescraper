@@ -23,7 +23,7 @@ func _init(player: CharacterBody3D) -> void:
 # --- What goes on what ---
 
 static func fits_on(g: Dictionary, part: String) -> bool:
-	return ALL[part].gun == g.id and not (g.stats.has("dual") and ALL[part].has("hold"))
+	return ALL[part].gun == g.id and not ALL[part].has("grown") and not (g.stats.has("dual") and ALL[part].has("hold"))
 
 # The parts by place that can be on a gun beside that special attachment: never two parts in one place.
 static func beside(parts: Dictionary, special: String) -> Dictionary:
@@ -65,10 +65,13 @@ static func draw(root: Node3D, boxes: Array, from := Vector3.ZERO) -> void:
 # Each part is a child of the gun, and what moves with a group of the gun (a magazine, the barrels) hangs on that group. Always in the same order, because friends'
 # machines count the children of the gun (mate.gd).
 static func put_on(gun: Node3D, id: String, parts: Dictionary) -> void:
-	for part: String in Sets.of(id):
+	for part: String in Sets.of(id) + ([] if id != "bone" else Sets.Bones.PLACES).map(func(place: String) -> String: return parts.get(place, "")):
 		if part not in parts.values():
 			continue
 		var one: Dictionary = ALL[part]
+		if one.has("grown"):
+			Sets.Bones.hang(gun, part)
+			continue
 		var root := Node3D.new()
 		root.name = part
 		gun.add_child(root)

@@ -98,6 +98,7 @@ func step(delta: float) -> void:
 	lobbed += delta
 	arena.only_here(burn.bind(delta))
 	me.glutton.step(delta)
+	me.bones.step(delta)
 	fizz(delta)
 	wind(delta)
 	conduct(delta)
@@ -170,6 +171,7 @@ func loads(g: Dictionary, s: Dictionary) -> Dictionary:
 
 # An enemy was hit, and has already been hurt.
 func hits(hit: Dictionary, s: Dictionary) -> void:
+	me.bones.hits(hit, s)
 	var e = hit.collider
 	if s.has("live"):
 		electrify(e, maxi(int(s.damage * 0.35), 1))
@@ -184,6 +186,7 @@ func hits(hit: Dictionary, s: Dictionary) -> void:
 
 func killed(e: Node3D) -> void:
 	me.glutton.killed(e)
+	me.bones.killed()
 	for g: Dictionary in me.guns:
 		if g.stats.has("urn") and not g.has("away") and g.get("ash", 0) < g.stats.urn:
 			g.ash = g.get("ash", 0) + 1
@@ -199,6 +202,8 @@ func killed(e: Node3D) -> void:
 func use(g: Dictionary) -> void:
 	if g.stats.has("stomach"):
 		me.glutton.throws_up(g)
+	if g.stats.has("rolls"):
+		me.bones.rolls(g)
 	if g.stats.has("wheel") and (arena.ropes.yanked > 0 or not arena.ropes.yanks()):
 		sound("deny")
 	if not g.stats.has("urn"):
@@ -214,6 +219,8 @@ func gauge() -> Array:
 	var g: Dictionary = me.weapon()
 	if g.stats.has("urn"):
 		return ["URN", float(g.get("ash", 0)) / g.stats.urn, "G"]
+	if g.stats.has("rolls"):
+		return ["BONES", float(g.get("rolled", 0)) / me.bones.ROLLS, "G"]
 	if g.stats.has("stomach"):
 		return ["STOMACH", me.glutton.fed(g), "G"]
 	if g.stats.has("wheel"):
@@ -1309,6 +1316,8 @@ func pose(delta: float, t: float) -> void:
 	var s: Dictionary = me.weapon().stats
 	if me.weapon().id == "glutton":
 		me.glutton.pose(delta, t)
+	elif me.weapon().id == "bone":
+		me.bones.pose()
 	var on: bool = fanning() and me.held_for > 0.05 and t < 0 and me.weapon().ammo > 0
 	fans = move_toward(fans, float(on), delta * (11 if on else 6))
 	for gun: Node3D in me.hands:

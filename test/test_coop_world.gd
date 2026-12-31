@@ -752,6 +752,24 @@ func shows() -> void:
 	else:
 		check(await until(func() -> bool: return two_sees.call("meat"), 5), "and the meat on the way into the mouth")
 	await all_at("meat")
+	# The bone gun: the bones of five enemies, and then the barrel of a sixth
+	var grown := func(parts: Array) -> bool:
+		var gun: Node3D = a.coop.mates.values()[0].guns[0].get_child(-1)
+		return parts.all(func(part: String) -> bool: return gun.has_node(part) or gun.find_child(part, true, false) != null)
+	var five := {barrel = "bone_barrel_gargoyle", mag = "bone_mag_brute", trigger = "bone_trigger_spitter", sight = "bone_sight_summoner", stock = "bone_stock_runner"}
+	if who == 0:
+		p.guns.assign([a.Guns.make("bone", 0, "", five)])
+		p.loadout.equip(0)
+		await wait(1.0)
+	else:
+		check(await until(func() -> bool: return grown.call(five.values()), 6), "TWO sees the five bones on the bone gun of ONE")
+	await all_at("bones")
+	if who == 0:
+		p.loadout.add_extra("bone_barrel_floater")
+		await wait(1.0)
+	else:
+		check(await until(func() -> bool: return grown.call(["bone_barrel_floater", "bone_mag_brute"]) and not grown.call(["bone_barrel_gargoyle"]), 6), "and another barrel as soon as ONE has the barrel")
+	await all_at("barrel")
 	if who == 0:
 		p.guns.assign([a.Guns.make("pistol")])
 		p.loadout.equip(0)

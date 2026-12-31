@@ -22,6 +22,7 @@ const ALL := [
 	["THE GUN", "The other gun", "[1] First gun, 2: second gun", "The mouse wheel swaps as well.", ["swap"], "god;ammo;give rifle;floor 1;calm", 0, false],
 	["THE GUN", "Hit", "[V] Hit", "Costs breath, never ammunition. Throws an enemy off balance.", ["hit"], "god;floor 1;calm;spawn walker 3", 0, false],
 	["THE GUN", "Stamp", "[V] Stamp on what crawls", "What has no legs any more still has teeth.", ["crushes", "stamp"], "god;floor 1;calm;spawn crawler 3", 0, false],
+	["THE GUN", "A gun out of bones", "[F] Take a bone out of a dead body", "Chest, head, legs and arms all fit somewhere. What the enemy could do, the bone can do.", ["boned"], "ammo;give bone;floor 1;calm;spawn brute;spawn runner 3", 0, true],
 	["THE GUN", "A hungry gun", "[R] Feed the gun", "Kills are better food, and a dead body on the floor is free. An empty stomach bites.", ["fed the gun"], "ammo;give hungry;floor 1;calm;spawn walker 5", 0, true],
 	["THE LEFT HAND", "By the throat", "[F] Take the enemy by the throat", "Your left hand is free with a small gun.", ["throat"], "god;floor 1;calm;spawn walker 4", 0, false],
 	["THE LEFT HAND", "A shield", "[F] Hold the enemy before you", "Whatever comes at you hits the enemy in your fist first.", ["shield"], "god;floor 1;calm;spawn walker 7", 0, false],

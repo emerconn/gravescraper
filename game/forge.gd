@@ -94,8 +94,11 @@ static func stuff(code: String, glow: Color, level: int) -> Array:
 	if code == "g" or code[0] == "!": # the stuff shines, and "!ff2a1a 0.9" says how much
 		var much := 2.0 + level * 0.6 if code == "g" else float(code.get_slice(" ", 1)) if " " in code else 2.2
 		return [glow if code == "g" else Color(code.substr(1, 6)), Color.WHITE, Color.BLACK, 0.0, 1.0, "glow", 0.0, much]
-	var material: Dictionary = STUFF[code]
+	var material: Dictionary = STUFF[code[0] if ":" in code else code]
 	var color := Color(material.color)
+	if ":" in code: # the same stuff in another colour: "o:8c9296" is gray bone (bones.gd)
+		color = Color(code.get_slice(":", 1))
+		return [color, color.lightened(0.35), color.darkened(0.62), material.metal, material.rough, material.how, material.wears, 0.0]
 	if level > 0 and material.metal > 0.2: # stained with the gun's own light
 		color = color.lerp(glow.darkened(0.4), 0.55)
 	return [color, Color(material.bare), Color(material.dirt), material.metal, material.rough, material.how, material.wears, 0.0]
