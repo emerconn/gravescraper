@@ -294,10 +294,14 @@ func dies() -> void:
 			return
 		strong = float(t > twitches) * 0.8
 		if t > twitches:
+			if t - e.get_physics_process_delta_time() <= twitches:
+				e.arena.sounds.on_stone(e, limb + 5, true)
 			put(limb, 1.1 if limb in [2, 4] else 0.9)
 			put(limb + 5, -0.9 if limb in [2, 4] else 1.2)
 		return
 	var u := t / lasts
+	if t >= 0.18 and t - e.get_physics_process_delta_time() < 0.18:
+		e.arena.sounds.on_stone(e, 7 if limb % 2 == 0 else 9, false)
 	var tight := smoothstep(0.0, 0.18, u)
 	strong = tight * (1 - smoothstep(0.55, 1.0, u)) * (0.9 if e.health <= 0 else 1.0)
 	var shakes := 0.07 * sin(t * 51) * tight

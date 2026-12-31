@@ -2164,6 +2164,18 @@ func encounter(a, which: String) -> bool:
 			remote.note(["lost"])
 			assert("lost_line" in a.heard)
 			await frames(124)
+		"last_motion":
+			stand_at(a, p, Vector3(18, 0, 12))
+			for i in 6:
+				var e = dummy(a, Vector3(16 + i * 0.79, 0, 7))
+				e.health = 80
+				e.max_health = 80
+				e.launch(Vector3.RIGHT, 4)
+				await frames(20 if i == 0 else 4)
+				e.hurt(90)
+				e.sliced = true
+			await frames(300)
+			assert("cramp_drag" in a.heard and "last_knock" in a.heard and a.heard.last_knock > a.heard.cramp_drag)
 		"acoustics":
 			a.go_to_floor(2)
 			a.timer = 1e9

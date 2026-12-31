@@ -4091,3 +4091,9 @@ static func left_alone(r: Dictionary) -> void:
 
 static func fading_kicks(r: Dictionary) -> void:
 	r.rope_kick = mix([sweep(0, 0.107, 1.09, 1532, 321, 0.51), {t = [[0.011, 0.119, 0.53, 375, 163, 0.05, 5]]}, ticks(0.037, 0.12, 0.73, 811, 7)]).merged({rate = 22050, drive = 1.59, loud = 0.93})
+
+static func after_death(r: Dictionary) -> void:
+	r.cramp_drag = mix([sweep(0, 0.292, 1.13, 373, 1829, 0.67), sweep(0.135, 0.369, 1.23, 1891, 292, 0.11), ticks(0.022, 0.31, 0.78, 1641, 13),
+		blow(0.118, 0.108, 0.62, 1292, 147), ticks(0.29, 0.207, 0.76, 756, 7)]).merged({rate = 22050, drive = 1.58, loud = 0.93})
+	r.last_knock = mix([blow(0, 0.119, 1.12, 1129, 142), sweep(0.002, 0.16, 1.09, 483, 93, 0.12), ticks(0.016, 0.073, 0.53, 1303, 3),
+		sweep(0.052, 0.127, 0.68, 2110, 371, 0.18)]).merged({rate = 22050, drive = 1.81, loud = 0.93})

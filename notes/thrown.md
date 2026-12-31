@@ -62,3 +62,4 @@ What a limp enemy does in every step is `tumble` in `enemy.gd`. Getting up is in
 - **Walls** (`play_wall_hit` in `sfx.gd`): the first half second of `launch` pushes the torso even against a wall. `play_wall_hit` checks for a sudden loss of forward speed before the next push and on landing. A wall behind the stopped chest gets one crash. The gravity gun and the chain already know the point of impact.
 - `--fight=fist_wall,late_wall,chain_wall,gravity_wall,gravity_floor` checks early and late hits, a dead walker and a floor landing without a wall sound.
 - The running legs in `hangs` pull a creak from the rope at each half turn of the stride. Leave the final shivers silent.
+- `--fight=last_motion` follows a cramp and the last knock on the floor. Missing limbs and bodies high in the air stay quiet. A crowd shares the gaps.

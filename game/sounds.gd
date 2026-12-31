@@ -856,3 +856,14 @@ func drain(injury := 0.0) -> void:
 	Sfx.muffle(maxf(muffled, 0.55 * arena.city.topple.veil))
 	arena.air.adjustment_saturation = 1 - maxf(arena.faint * 0.7, arena.debt.still * 0.55)
 	arena.air.adjustment_contrast = 1 + arena.faint * 0.15
+
+# One scrape and one last knock near the ground. A crowd shares the gaps.
+func on_stone(e: Node3D, joint: int, last: bool) -> void:
+	var cue := "last_knock" if last else "cramp_drag"
+	if arena.over or Time.get_ticks_msec() - arena.heard.get(cue, -500) < 223:
+		return
+	if e.pieces.size() <= joint or not is_instance_valid(e.pieces[joint].get("part")):
+		return
+	var limb: Vector3 = e.pieces[joint].part.global_position
+	if limb.distance_squared_to(arena.player.position) < 81 and absf(limb.y - e.ground) < e.size * 0.95:
+		play(cue, limb, randf_range(0.79, 1.18), randf_range(-3, 1))

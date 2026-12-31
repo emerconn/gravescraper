@@ -20,6 +20,7 @@ const LATCH := ["mag_out", "mag_in", "rack", "clack", "shell_in", "lock"]
 # How many large pieces come free, and how long the smaller pieces keep falling.
 const BREAKS := {head = [3, 0.29], chest = [5, 0.47], rip = [2, 0.19], slice = [1, 0.15], crack = [2, 0.08]}
 const RANGE := {
+	cramp_drag = 6.0, last_knock = 6.0,
 	rope_kick = 9.0,
 	rush_knuckles = 9.0, ally_shot = 8.0,
 	haul_roar = 15.0, haul_inhale = 9.0, ankle_crush = 7.0, haul_skid = 6.0, haul_corner = 6.0,
@@ -239,6 +240,7 @@ const RANGE := {
 	chant = 10.0, invoke = 10.0, beam = 9.0, sever_rite = 9.0,
 	stomp = 6.0, pound = 7.0, slam = 8.0, blast = 9.0, impact = 6.0, grasp = 7.0, hoist = 9.0, hurl = 9.0, collision = 6.0}
 const LEVELS := {
+	cramp_drag = -4.0, last_knock = -3.0,
 	rope_kick = -4.0,
 	host_gone = 0.0, coat_release = 7.0,
 	print_pin = -8.0, instant_camera = -7.0, turn_page = -9.0, line_flick = -17.0, ink_key = -5.0,
@@ -578,6 +580,7 @@ const UNDER_PILLOW := {gore = 9, crack = 9, rip = 9, head = 9, chest = 8, chunk 
 const SMALL := ["flesh_drop", "flesh_burst", "mag_bounce", "brass_skip", "shell_skip", "rib_snap", "heart_spray", "open_pulse", "emptied_lung", "uncoil", "cannon_brass", "belt_brass", "drone_brass", "blood_floor", "feathers", "flutter", "chip", "bubble", "shell", "brass", "mag_drop", "dead_hit", "drag", "scramble", "crawl", "jostle", "gear", "ally_step", "embers", "scuttle", "squirm", "shuffle", "casing", "plop", "chunk", "thud", "crack", "impact", "groan", "gore"]
 const APPROACH := ["convict_chain", "bomb_catch", "fuse_burn", "convict_roar", "false_sigh", "last_cry", "rush_entry", "eyes_open", "blood_trail", "dead_air", "unboxed", "bridge_step", "underfoot", "mate_down", "windup_teeth", "from_below", "bull_snort", "batter", "giving", "intruder", "twitch", "heave_up", "scrape", "plummet", "dive", "drag", "scramble", "crawl", "tread", "shuffle", "squelch", "rasp", "lunge", "groan", "snarl", "scream", "stomp", "knuckle", "scuttle", "crow_warn", "awaken", "pressure"]
 const MOST := {
+	cramp_drag = 2, last_knock = 2,
 	rope_kick = 2,
 	host_gone = 1, coat_release = 1,
 	print_pin = 3, instant_camera = 1, turn_page = 1, line_flick = 3, ink_key = 1,
@@ -1254,6 +1257,7 @@ static func recipes() -> Dictionary:
 	Foley.paper(r)
 	Foley.left_alone(r)
 	Foley.fading_kicks(r)
+	Foley.after_death(r)
 	Foley.falling(r)
 	Foley.dragged(r)
 	Foley.guns(r)
