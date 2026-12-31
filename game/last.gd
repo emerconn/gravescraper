@@ -143,6 +143,7 @@ var sinks_at := 0.0 # how fast
 var t_up := 0.0
 var pullers := {} # and who is hauling you up
 var together := false # all of you fall, because nobody was left standing
+var gone := false # with friends: the player has fallen off the tower and is dead. No body lies here any more, and the player plays on inside an enemy (soul.gd)
 var missed := {} # and who has hit the street already
 var spent := false # your arms gave out there
 var fellows := [] # everybody who fell with you
@@ -601,6 +602,7 @@ func hauled_out() -> void:
 
 # The player is somewhere else altogether: none of this goes on. For the console and the tests.
 func stops() -> void:
+	is_back()
 	opens = -1.0
 	doomed = false
 	cast_off = false
@@ -1900,6 +1902,7 @@ func side_by_side(all: Array) -> Array:
 func plunge(note: PackedByteArray, how_often: int, all: Array, spots := []) -> void:
 	arena = me.arena
 	ends()
+	is_back()
 	arena.memory.notes[arena.wave - 1] = note
 	fallen = how_often
 	together = true
@@ -2029,15 +2032,29 @@ func hang_cradle(top: Vector3, out: Vector3) -> void:
 	n.create_tween().tween_callback(n.queue_free).set_delay(40.0)
 
 # No friend came in time. The player lies by the stairs until the floor is cleared or a friend gets the player up, and no zombie drags the player.
-func lies_there() -> void:
+# off: the player has fallen into the street, so nobody can help the player up.
+func lies_there(off := false) -> void:
 	spent = false
 	if not friends():
 		me.done_for(me.position + me.basis.z)
 		return
+	if off:
+		dies()
 	me.down = true
 	me.lose_sodas()
 	me.fall.knock_down(me.basis.z)
 	arena.play("down")
+
+func dies() -> void:
+	gone = true
+	arena.Epitaph.falls(arena)
+	arena.soul.tells(["gone"])
+
+# On both feet again, or on another floor.
+func is_back() -> void:
+	if gone:
+		gone = false
+		arena.soul.tells(["back"])
 
 func eyes_at() -> Vector3:
 	return me.edge.eyes

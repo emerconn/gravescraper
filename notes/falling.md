@@ -54,7 +54,7 @@ To try: `die` and `fall` in the console. `last.stops()` ends the whole chain at 
 ## Dying with friends
 
 - **Dragged the same, slower,** and nobody can help the player up until a friend has shot the zombie off the player (`hauled` in `mate.gd` tells the friends). Over the edge a friend can take the player's wrist (`wrist.gd`).
-- **The cradle** (`catches_rope`, `sunk`, `CRADLE`): if the player's hand slips the friends don't split up. The player hangs in what's left of a window cleaner's cradle under the edge, and F up there hauls, faster with two. If nobody comes, the player is down until the next floor (`lies_there`).
+- **The cradle** (`catches_rope`, `sunk`, `CRADLE`): if the player's hand slips the friends don't split up. The player hangs in what's left of a window cleaner's cradle under the edge, and F up there hauls, faster with two. If nobody comes, the player falls into the street and is dead (`gone`), and only then plays on inside an enemy ([soul](soul.md)). Until 2026-12-31 the body lay by the stairs again.
 - **Nobody left standing** (`takes_all`, `plunge`): the zombies take all players at once and run the players over the edge, next to each other along the same edge (`side_by_side`) and at the same moment (`SWEEPS`).
 - **The friends see each other fall face to face** (`beside_you`), and `mate.gd` shows the friends level with the player, however late the friends' messages are.
 - **Everybody comes to the same floor** (`pulled_in`): the floor below as the player who leads remembers the floor, and the first player through a window takes the others in.

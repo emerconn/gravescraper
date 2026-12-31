@@ -525,12 +525,12 @@ func help(delta: float) -> void:
 	var other := false
 	for id: int in mates:
 		var m: Mate = mates[id]
-		if net.silent(id) or m.away or m.global_position.distance_to(arena.player.position) > BY:
+		if net.silent(id) or m.away or arena.soul.gone.has(id) or m.global_position.distance_to(arena.player.position) > BY:
 			continue
 		by = by or not m.down
 		other = other or m.down and not m.hauled # the hauler has to let go of the friend first
 	var before := maxf(helped, helping)
-	if by and arena.player.last.lead(): # first the friends have to get the hauler off the player
+	if by and (arena.player.last.lead() or arena.player.last.gone): # first the friends have to get the hauler off the player, and who fell off the tower has no body here
 		by = false
 	helped = move_toward(helped, 1.0 if by else 0.0, delta / HELP) if arena.player.down else 0.0
 	helping = move_toward(helping, 1.0, delta / HELP) if other and not arena.player.down else 0.0
@@ -589,7 +589,7 @@ func words() -> Array:
 	if waiting and net.others():
 		return ["JOINING", "waiting for the others to tell you what's going on", -1]
 	if arena.player.down and arena.player.last.lead():
-		return ["THE DEAD HAVE YOU", "shoot the enemy off your leg, kick (V), hold on (F), or leave your body and walk on inside an enemy (SPACE)", -1]
+		return ["THE DEAD HAVE YOU", "shoot the enemy off your leg, kick (V), hold on (F)", -1]
 	if arena.soul.words():
 		return arena.soul.words()
 	if arena.player.down:

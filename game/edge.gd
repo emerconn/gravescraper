@@ -1173,12 +1173,15 @@ func wakes(left: int) -> void:
 	if me.last.how == "falls":
 		me.last.hauled_out()
 	me.last.cast_off = false
+	var over: Vector3 = inside(s) # where the player went over
 	ends()
 	me.position = arena.by_stairs(0, 1.5) + Vector3.UP * (arena.level.position.y + 0.05) if not (arena.lift and arena.lift.rides()) else arena.lift.catches()
 	me.fall.comes_to()
 	if left <= 0 or me.last.spent:
 		me.health = 0
-		me.last.lies_there()
+		if me.last.friends():
+			me.position = over # the gun lies there (soul.gd)
+		me.last.lies_there(true)
 	else:
 		me.health = left
 		arena.play("wake_stone")

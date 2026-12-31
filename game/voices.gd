@@ -509,7 +509,7 @@ static func bus_of(id: int) -> String:
 # Down, and waiting for a friend. A friend who is being dragged away still lives, and screams.
 func is_dead(id: int) -> bool:
 	var mate: Node3D = arena.coop.mates.get(id) if arena.coop else null
-	return mate != null and mate.down and not mate.hauled and not (arena.hud.grave and arena.hud.grave.lobby and arena.hud.grave.lobby.is_here())
+	return mate != null and mate.down and arena.soul.gone.has(id) and not (arena.hud.grave and arena.hud.grave.lobby and arena.hud.grave.lobby.is_here())
 
 func place_of(id: int) -> Variant:
 	if id < 0 or not arena.coop:

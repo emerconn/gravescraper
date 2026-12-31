@@ -362,7 +362,7 @@ func run(delta: float) -> void:
 		global_position = on_mount()
 	else:
 		mount = null
-	show()
+	visible = not (down and arena.soul.gone and arena.soul.gone.has(arena.coop.mates.find_key(self))) # in the street, and on the way inside an enemy
 	body.visible = not b[3] & 64 # inside the iron coffin
 	if aloft == 2 and arena.player.last.together and arena.player.last.how == "falls": # at that speed even a tenth of a second is a storey, so the player would never see the friend's face. A friend who holds on to the wall still stays behind
 		var off: float = global_position.y + b[2][PARTS - 1].origin.y - arena.player.edge.eyes.y

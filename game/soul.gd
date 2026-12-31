@@ -1,7 +1,7 @@
 extends Node3D
-# DEAD FRIENDS PLAY ON (issue 84, number 22). A player who is down doesn't only wait: after some seconds the player slips into an enemy, looks out of the enemy's eyes, and walks and strikes with the enemy's body. The
-# player hits other enemies, holds an enemy fast, opens doors, and picks up the player's own gun, which lies where the player fell, and shoots badly. An enemy who was about to get a living friend and is held or killed is a
-# save. After three saves the player climbs out of a grave. The old way still works: a friend beside the body gets the player up.
+# DEAD FRIENDS PLAY ON (issue 84, number 22). A player who has fallen off the tower for good, with friends still alive (`gone` in last.gd), slips into an enemy, looks out of the enemy's eyes, and walks and strikes with the enemy's body. The
+# player hits other enemies, holds an enemy fast, opens doors, and picks up the player's own gun, which lies where the player went over the edge, and shoots badly. An enemy who was about to get a living friend and is held or killed is a
+# save. After three saves the player climbs out of a grave. A player who only lies there or is dragged away still has a body, and fights or waits for a friend (the user, 2026-12-31).
 # The enemy with the player inside is a friendly zombie (feud.gd) with other thoughts (`Rider`): in no count, so no floor waits, other enemies fight that enemy, and friends' shots hurt that enemy by mistake. When the
 # body falls apart the player slips into the next one. The friends see the player's name over the head, and eyes in the player's colour.
 # Alone the console shows the same (`soul`): then the player's own body lies there, and the enemies come for the body.
@@ -11,8 +11,7 @@ const Arena := preload("res://game/arena.gd")
 const Enemy := preload("res://game/enemy.gd")
 const Mate := preload("res://game/mate.gd")
 const FLAT := Vector3(1, 0, 1)
-const LIES := 5.0 # seconds in the player's own body first, while nobody drags the body. SPACE is faster, and leaves the body to the dead
-const SOONEST := 1.2 # seconds until SPACE does so
+const DARK := 1.5 # seconds from the street into the first enemy
 const COMES := 4.0 # seconds without an enemy who fits, and one digs out of a grave
 const NEXT := 1.6 # and from one enemy to the next
 const SAVES := 3
@@ -29,8 +28,8 @@ var rider: Rider # while the player at this machine is in there
 var who := {} # tag of an enemy: number of the player inside, also friends
 var saves := 0
 var saved := {} # tags of enemies that have counted
-var waits := 0.0 # seconds that nobody has had the body
-var lies := 0.0 # and that the player has been down
+var gone := {} # number of a friend who has fallen off the tower: true. No body of that friend lies here
+var waits := 0.0 # seconds without an enemy to be in
 var alone := false # the console has asked for this
 var eye: Camera3D # out of the enemy's head. Not there before the first time: the first camera in a game is the camera that everybody looks through
 var yaw := 0.0
@@ -64,25 +63,20 @@ func living() -> Array:
 func _physics_process(delta: float) -> void:
 	told -= delta
 	var p: Node3D = arena.player
-	if not p.down or arena.over or arena.collapse or arena.freefall.how or not arena.coop and not alone:
-		if rider or lies > 0:
+	if not p.down or arena.over or arena.collapse or arena.freefall.how or not p.last.gone and not alone:
+		if rider or waits > 0:
 			leaves()
 		return
 	if rider:
 		if not is_instance_valid(rider.e) or rider.e.is_queued_for_deletion() or rider.gone:
 			loses_body()
 		return
-	var dragged: bool = p.last.how == "drags" # the player may fight for the body, or leave the body
-	if p.last.how and not dragged or arena.next or not living() or saves >= SAVES:
+	if p.last.how or arena.next or not living() or saves >= SAVES:
 		return
-	lies += delta
-	waits += delta * float(not dragged)
-	if Input.is_action_just_pressed("jump") and lies > SOONEST:
-		if dragged:
-			p.last.fills_in()
-			p.last.ends()
-		waits = maxf(waits, LIES)
-	if waits >= (LIES if gun.is_empty() else NEXT):
+	waits += delta
+	if p.last.gone and gun.is_empty():
+		p.fall.t = p.last.LIES_SHUT # the eyes stay shut
+	if waits >= (DARK if gun.is_empty() else NEXT):
 		slips()
 
 # --- Into an enemy, and out again ---
@@ -102,7 +96,7 @@ func slips() -> bool:
 		if far < least:
 			least = far
 			best = e
-	if not best and waits > LIES + COMES: # nobody here, or nobody who fits: a dead friend never waits in vain
+	if not best and waits > NEXT + COMES: # nobody here, or nobody who fits: a dead friend never waits in vain
 		best = digs_out()
 	if not best:
 		return false
@@ -126,7 +120,7 @@ func slips() -> bool:
 	eye.current = true
 	if best.pieces[1].has("mesh"):
 		best.pieces[1].mesh.hide() # or the player would look at the inside of the skull
-	shows_corpse(true)
+	shows_corpse(not arena.player.last.gone)
 	arena.play("awaken", best.position + Vector3.UP, best.throat)
 	arena.hud.announce("YOU WALK ON AS A %s\n%s" % [best.kind.to_upper(), "Hold or kill the enemies near your friends" if arena.coop else "Hold or kill the enemies near your body"], true)
 	return true
@@ -189,7 +183,6 @@ func leaves() -> void:
 		arena.player.camera.current = true
 	rid_of_gun()
 	waits = 0.0
-	lies = 0.0
 	saves = 0
 	alone = false
 	saved.clear()
@@ -210,14 +203,14 @@ func saves_one(e: Enemy) -> void:
 	if saves >= SAVES:
 		climbs_out()
 
-func climbs_out() -> void:
+func climbs_out(health := REBORN) -> void:
 	var p: Node3D = arena.player
 	var near: Array = living()
 	var at: Vector3 = arena.ways.pick_grave(near[0] if near else p.position) if arena.spawns else p.position
 	leaves()
 	p.position = at + Vector3.UP * 0.1
 	p.velocity = Vector3.ZERO
-	p.get_up(REBORN)
+	p.get_up(health)
 	p.safe = 3.0
 	for k in 4:
 		p.soon(0.05 + k * 0.3, func() -> void: arena.dig(at + Vector3(randf_range(-0.4, 0.4), 0.1, randf_range(-0.4, 0.4)), [1.4, 1.0, 1.2, 0.7][k]))
@@ -237,7 +230,6 @@ func drops_gun() -> void:
 	var at: Vector3 = p.position + p.basis.x * 0.9 + p.basis.z * 0.4
 	at.y = p.position.y + 0.07
 	lays_gun(g.id, g.level, at)
-	tells(["gun", g.id, g.level, at])
 
 func lays_gun(id: String, level: int, at: Vector3) -> void:
 	rid_of_gun()
@@ -329,8 +321,8 @@ func words() -> Array:
 		elif gun and rider.e.position.distance_to(gun.at) < 2.2:
 			keys_ = "[F] take your gun"
 		return ["%d OF %d SAVES" % [saves, SAVES], keys_, float(saves) / SAVES]
-	if arena.coop and waits > 0.6 and arena.coop.all_down <= 0:
-		return ["YOU'RE DOWN", "[SPACE] walk on inside an enemy, or wait for a friend beside you", arena.coop.helped]
+	if arena.player.last.gone:
+		return ["YOU FELL OFF THE TOWER", "but the dead take you in", -1]
 	return []
 
 # --- The enemy with a player inside ---
@@ -516,8 +508,8 @@ func hear(from: int, v: Array) -> void:
 		"in":
 			if fits_.call([TYPE_INT]):
 				who[v[1]] = from
-		"gun":
-			pass # only the dead player needs the gun
+		"gone": gone[from] = true
+		"back": gone.erase(from)
 		"save":
 			if fits_.call([TYPE_INT]):
 				said = "%s SAVED A FRIEND, %d OF %d" % [arena.coop.name_of(from), clampi(v[1], 1, SAVES), SAVES]
@@ -529,13 +521,18 @@ func hear(from: int, v: Array) -> void:
 				for k in 4:
 					arena.player.soon(0.05 + k * 0.3, arena.dig.bind(v[1] + Vector3(randf_range(-0.4, 0.4), 0.1, randf_range(-0.4, 0.4)), [1.4, 1.0, 1.2, 0.7][k]))
 
-# For a friend who comes in the middle: which player is in which enemy.
-func state() -> Dictionary:
-	return who
+# For a friend who comes in the middle: which player is in which enemy, and who has fallen off the tower.
+func state() -> Array:
+	return [who, gone.keys() + ([me()] if arena.player.last.gone else [])]
 
 func hear_state(v: Variant) -> void:
-	if v is Dictionary and v.size() < 40 and v.keys().all(func(k: Variant) -> bool: return k is int and v[k] is int):
-		who = v
+	if not v is Array or not arena.Coop.fits(v, [TYPE_DICTIONARY, TYPE_ARRAY]) or v[0].size() > 40 or not v[0].keys().all(func(k: Variant) -> bool: return k is int and v[0][k] is int):
+		return
+	who = v[0]
+	gone.clear()
+	for id: Variant in v[1]:
+		if id is int:
+			gone[id] = true
 
 # --- For the console: what a dead friend does, alone ---
 
@@ -548,5 +545,5 @@ func calls() -> String:
 	alone = true
 	p.down = true
 	p.fall.knock_down(p.basis.z)
-	waits = LIES - 2.0
+	waits = -0.5
 	return "You die, and in two seconds you look out of an enemy's eyes. Hold (right) or kill (click) three enemies who come for your body"

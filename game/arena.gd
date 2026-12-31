@@ -1071,6 +1071,8 @@ func floor_cleared() -> void:
 	var called := rush.finish()
 	if coop and coop.leads():
 		coop.net.tell("clear", [wave, called, Floors.opened()])
+	if player.last.gone:
+		soul.climbs_out(player.max_health / 2)
 	if player.down:
 		player.get_up(player.max_health / 2)
 	var before: bool = player.last.settled.has(wave) # and the player fell from the floor afterwards

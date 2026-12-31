@@ -1216,6 +1216,7 @@ func lose_sodas() -> void:
 
 # A friend helped you, or the fight is over.
 func get_up(with: int) -> void:
+	last.is_back()
 	if down:
 		arena.play("help_up")
 	down = false
