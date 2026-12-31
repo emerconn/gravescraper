@@ -152,6 +152,8 @@ func ram(a, p) -> void:
 	b.hurt(b.max_health * 5)
 	await frames(190)
 	check(b.chief.phase == 2 and is_instance_valid(b.heart) and b.wild > 0.5, "then the ram's heart lies bare, and the ram goes on all fours")
+	await frames(150)
+	check(a.sight.night > 7.5 and a.sight.visible, "and no lamp shines around the ram any more (%.1f m)" % a.sight.night)
 	await keeps_face(b, 0.7, 2, "nearly dead, one eye hanging on a nerve,")
 	check(b.eyes[1].get_parent() == b.nerve and b.pieces[1].left < 0.9, "and part of the ram's head is gone")
 	var costs := func(at: Vector3) -> int:

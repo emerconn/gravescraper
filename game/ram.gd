@@ -22,6 +22,7 @@ const QUAKE := {lifts = 0.85, reach = [15.0, 17.0, 17.0]}
 const SWIPE := {back = 0.5, lands = 0.66, over = 1.2, reach = 3.7, hurts = 27}
 const LOB := {digs = 0.4, lifts = 0.95, goes = 1.15, over = 1.6, hurts = 24}
 const RESTS := [2.6, 1.8, 1.0] # seconds between two attacks
+const NIGHT := [0.0, 5.5, 8.5] # metres around the ram without light, in each phase
 const LAST := {kneels = 1.9, rises = 0.7, fast = 9.5, most = 5.0}
 
 var runs := 0 # charges the ram has left
@@ -382,6 +383,10 @@ func changes(phase: int, fresh: bool) -> void:
 			bellow()
 			Wounds.maims(self, 1, 2)
 			hang_eye()).set_delay(0.45)
+
+# How far around the ram the light goes out (sight.gd): not at all until the bell is off, and with the heart bare half of the roof. The user picked that from issue 86.
+func benights() -> float:
+	return NIGHT[chief.phase] * (1 + 0.05 * sin(clock * 1.9)) if health > 0 else 0.0
 
 func bellow() -> void:
 	arena.play("toll" if belled else "roar", position + Vector3.UP * 3, 0.89, 3)
