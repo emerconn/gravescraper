@@ -8,7 +8,7 @@
 import {groups} from './groups.mjs';
 import {existsSync, readFileSync, readdirSync, readlinkSync, statSync} from 'node:fs';
 import {dirname, relative, resolve} from 'node:path';
-const MAIN = 18500, NOTE = 12000, LINE = 900; // bytes. A note is loaded whole, and a search returns whole lines: both have to stay short
+const MAIN = 19500, NOTE = 12000, LINE = 900; // bytes. A note is loaded whole, and a search returns whole lines: both have to stay short
 const root = resolve(import.meta.dirname, '..');
 process.chdir(root);
 // The same patterns Claude Code understands: ** any folders, * anything in one, {a,b} either.

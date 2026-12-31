@@ -1,8 +1,6 @@
 ---
 paths:
   - "test/test_*.gd"
-  - "test/suites.txt"
-  - "test/groups.mjs"
   - "test/coop.sh"
   - "test/unused.sh"
   - "test/check_notes.mjs"
@@ -17,7 +15,7 @@ paths:
 
 # Tests: run the right suites fast, and write new suites
 
-Pictures and frame rates are in [measuring](measuring.md), the scenes for listening in [sound-tests](sound-tests.md).
+Which suite checks what is in [suites](suites.md). Pictures and frame rates are in [measuring](measuring.md), the scenes for listening in [sound-tests](sound-tests.md).
 
 ## Run suites
 
@@ -50,66 +48,6 @@ Pictures and frame rates are in [measuring](measuring.md), the scenes for listen
 - **Every loop that waits needs an end**, or the test looks like a game that hangs.
 - **Measure free room with the body** (`test_move`), not with rays: rays look over a low ledge, where the bot got stuck.
 - **In `carry`** a horizontal scythe cut can take just the legs: check that the crawler still has the warhead before the kill. Clear loose arms before checking F and V on the dropped shell: a club in reach takes F.
-
-## Which suite checks what
-
-`coop` means one of `test/test_coop_*.gd`: `test/coop.sh` looks for the function with the name of the suite.
-
-| Suite | Script | What the suite checks |
-|---|---|---|
-| `notes`, `unused` | `check_notes.mjs`, `check_words.mjs`, `unused.sh` | Notes, pronouns, commit words. No name or line in the game that nobody needs |
-| `rules` | `test_rules.gd` | The basic rules, and the edge |
-| `inside`, `high`, `floors`, `vaults` | `test_rooms.gd`, `high` in `test_rules.gd` | Ceilings, windows, doors, getting up. Floor 102. 2,400 generated floors |
-| `rig`, `rig2`, `railings`, `hoist` | `test_rig.gd`, `test_hoist.gd` | Rigs: nothing flies through walkways. Over railings. The floor that hangs from the crane and leans |
-| `goals`, `wages` | `test_goals.gd` | The jobs on a floor, and the current. A job stops paying |
-| `edge`, `debt` | `test_over.gd`, `test_debt.gd` | Late dodges, enemies over the edge. Enemies who climb back, leaning out |
-| `guns`, `aims`, `fits`, `bow`, `rope` | `test_guns.gd`, `test_fits.gd`, `test_rope.gd` | Every gun at every level. Blades, sights, shots. Attachments. The bow |
-| `gore`, `wares`, `noises` | `test_gore.gd`, `test_wares.gd` | Wounds, pickups, stairs, fire, spitters. Reloads, blows, upgrades, console, boss. Every sound, really made |
-| `fliers`, `drones`, `mech` | `test_fliers.gd`, `test_mech.gd` | Crows, floaters. Gargoyles, drones, Apache. The iron coffin |
-| `kaboom`, `topple` | `test_kaboom.gd` | KABOOM, topple |
-| `freefall` to `freefall5` | `test_freefall.gd` | Free fall |
-| `worm`, `throat`, `burst`, `meal`, `mistakes`, `robot` | `test_worm*.gd` | Worm |
-| `bot` | `test_rules.gd` | A bot clears and climbs three floors |
-| `ledge`, `ledge2`, `hook`, `overboard` | `test_edge.gd`, `test_hook.gd`, `test_overboard.gd` | Edge. Hook. The coffin falls |
-| `dying`, `dying2`, `flight` | `test_last.gd`, `test_flight.gd` | Dragged, falling, one floor down and up again. The player is thrown |
-| `hand`, `hand2`, `arm`, `staff`, `ride`, `sled` | `test_hand.gd`, `test_arm.gd`, `test_staff.gd`, `test_ride.gd`, `test_loose.gd` | Every pair of holds, one-handed guns, throats. Brute: arm, back. Sled |
-| `bets` | `test_bets.gd` | Bets |
-| `box`, `carry` | `test_box.gd`, `test_carriers.gd` | The mystery box. Zombies that wear what the player wants |
-| `graveyard` | `test_graveyard.gd` | The dead tree |
-| `crowds` | `test_crowds.gd` | A crowd walks to a far player, and all arrive. `-- crowds narrow 1:2-9` measures narrow passages |
-| `bulk`, `struggles` | `test_bulk.gd`, `test_muscles.gd` | No body walks through another. Muscles |
-| `ram`, `hurler`, `climber`, `wheel` | `test_bosses.gd` | One boss each |
-| `collector` | `test_afterlife.gd` | THE COLLECTOR |
-| `rest`, `heap`, `fights`, `hunts`, `hunts2` | `test_heap.gd` | What crawls. What climbs out of the grave, against every gun |
-| `rush`, `lies`, `ends`, `turns`, `bell` | `test_rush.gd` | Tides and feints. The last zombie. One big event at a time. The bell, and who waits over the stairs |
-| `starts`, `arrives` | `test_start.gd`, `test_arrival.gd` | The first floors for a new player. The helicopter |
-| `pieces`, `past`, `dark` | `test_mason.gd` | Floors built bit by bit. Floors that come back. The fight on such a floor |
-| `shaft`, `valves`, `job`, `skipped`, `headroom` | `test_derrick.gd` | BLOW THE RIG. No floor reaches the next floor |
-| `bridge`, `bridge2`, `bridge3`, `crossing` | `test_bridge.gd` | The fallen skyscraper |
-| `slab` to `slab7`, `train` | `test_slab.gd`, `test_train.gd` | The next floor crushes the crowd. The night train |
-| `clings`, `stands`, `balls` | `test_clings.gd` | No scenery floats (`-- together`). Walls break, and nothing hangs in the air. Mirror balls |
-| `holes`, `doorways`, `upstairs`, `dashes`, `blaze`, `horde` | `test_holes.gd`, `test_blaze.gd`, `test_horde.gd` | Walls, doors and windows break. Fire spreads. Thousands on the wall |
-| `flush` | `test_flush.gd` | No two faces lie in the same place, in any theme |
-| `ring`, `down1` to `down3`, `real`, `trouble`, `again` | `test_waydown.gd` | The boss's bell. A bot runs down. Ten real towers. What can come between. Known floors |
-| `tower` | `test_tower.gd` | A phone plays against the player |
-| `signs`, `threads`, `lost` | `test_signs.gd`, `test_threads.gd`, `test_lost.gd` | No text lies on anything, and blood on the eyes is no bar. Work on other threads. No enemy gets lost |
-| `trials` to `trials3`, `lessons` to `lessons3`, `school` | `test_trials.gd`, `test_lessons.gd` | Every thing to try and every lesson starts |
-| `report`, `settings` | `test_report.gd`, `test_settings.gd` | The report a friend saves. Settings and menu pages |
-| `chaos`, `seams`, `snarl` | `test_chaos.gd` | A bot and the console do everything. `snarl`: ropes |
-| `climb`, `fight`, `join`, `down`, `stalls` | `coop` | Two climb together. Three fight. A friend joins. A friend goes down |
-| `kinds`, `wings`, `faces`, `chiefs` | `coop` | Special enemies, fliers, parasites and bosses, the same for both |
-| `shows`, `walls`, `bang` | `coop` | What one player does or breaks, the friend sees |
-| `storm`, `amid3`, `amid4` | `coop` | Three break everything. A friend joins amid lightning or worm |
-| `hoisted`, `plunge`, `plunge2`, `crushed` to `crushed5`, `tides`, `called`, `bridges` | `coop` | Crane, falling floor, slab, tides, bell and bridge, the same for all |
-| `grip`, `reach`, `raised`, `lifts`, `rides`, `eaten`, `roped`, `loose` | `coop` | Fist, box, staff, a friend in the air, on a brute, in the worm, on the sled |
-| `hangs`, `over`, `owed`, `fallen` | `coop` | A friend's hand at the edge. Pushed off by a friend. Enemies who come back for the right player. A friend one floor down |
-| `brings`, `leftovers`, `heirs`, `haunted` | `coop` | One warhead, axe and wonder weapon for both. What crawls. A late friend alone with the heap. A player is the tower |
-| `collects` | `coop` | THE COLLECTOR with a friend |
-| `bells`, `late`, `amid`, `amid2`, `unfound` | `coop` | The way down together. A friend who comes in the middle of an event. The last enemy on a friend's machine |
-| `flown`, `gathers`, `parts`, `deserted`, `picks`, `restless`, `latecomer` | `coop` | Helicopter. The lobby |
-| `alone`, `hosts` | `coop` | Games through a slow line see the same. Strangers, too many players, a host who leaves |
-| `talks`, `hollers`, `overheard` | `coop` | [Voices](voices.md) |
-| `routers`, `relay` | `routers.sh`, `test_relay.gd` | Routers, a [relay](relay.md) |
 
 ## Files
 
